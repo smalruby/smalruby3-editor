@@ -531,18 +531,36 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
-        // Back to the Japanese tab and away again before the check ends
-        await driver.executeAsyncScript(`
-            const done = arguments[arguments.length - 1];
+        // Back to the Japanese tab and away again before the check starts (it waits for a frame)
+        await driver.executeScript(`
             document.querySelector('[data-testid="gui-tab-japanese"]').click();
-            setTimeout(() => {
-                document.querySelector('[role="tab"]').click();
-                done();
-            }, 30);
+            document.querySelector('[role="tab"]').click();
         `);
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
         expect(await isExtensionButtonDisabled(driver)).toBe(true);
+    });
+
+    // "Use all blocks" pressed on the Code tab before the check of the Japanese tab ends: the check
+    // does not narrow the blocks again (issue #2607).
+    test('use all blocks during the check of the Japanese tab keeps all the blocks', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('x = 1\n');
+        await waitForEditorValue(driver, 'x = 1');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+
+        await setConfirmResult(driver, true);
+        await driver.executeScript(`
+            document.querySelector('[data-testid="gui-tab-japanese"]').click();
+            document.querySelector('[role="tab"]').click();
+            document.querySelector('[data-testid="dncl-mode-notice-exit-button"]').click();
+        `);
+        await driver.sleep(2000);
+        expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(false);
+        expect(await isExtensionButtonDisabled(driver)).toBe(false);
     });
 
     // The console extension added for `表示する` belongs to the Japanese tab (issue #2607).
