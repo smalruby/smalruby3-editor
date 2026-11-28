@@ -5270,7 +5270,7 @@
       1
     ],
     "converterErrors": [],
-    "blocks": "data_setvariableto(VARIABLE = @n, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: smalrubyConsole_input) #\"@ruby:method:to_i\")",
+    "blocks": "data_setvariableto(VARIABLE = @n, VALUE: smalrubyConsole_inputInteger)",
     "shown": {
       "ruby": "@n = console.gets.to_i",
       "ja": "n = 【整数を入力】",
@@ -5460,7 +5460,7 @@
       3
     ],
     "converterErrors": [],
-    "blocks": "data_setvariableto(VARIABLE = @aa, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: smalrubyConsole_input) #\"@ruby:method:to_i\")\ndata_setvariableto(VARIABLE = @bb, VALUE: smalrubyConsole_input)\ndata_setvariableto(VARIABLE = @cc, VALUE: \"1\")",
+    "blocks": "data_setvariableto(VARIABLE = @aa, VALUE: smalrubyConsole_inputInteger)\ndata_setvariableto(VARIABLE = @bb, VALUE: smalrubyConsole_input)\ndata_setvariableto(VARIABLE = @cc, VALUE: \"1\")",
     "shown": {
       "ruby": "@aa = console.gets.to_i\n@bb = console.gets\n@cc = 1",
       "ja": "aa = 【整数を入力】\nbb = 【外部からの入力】\ncc = 1",
@@ -8250,7 +8250,7 @@
       1
     ],
     "converterErrors": [],
-    "blocks": "data_setvariableto(VARIABLE = @n, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: smalrubyConsole_input) #\"@ruby:method:to_i\")",
+    "blocks": "data_setvariableto(VARIABLE = @n, VALUE: smalrubyConsole_inputInteger)",
     "shown": {
       "ruby": "@n = console.gets.to_i",
       "ja": "n = 【整数を入力】",

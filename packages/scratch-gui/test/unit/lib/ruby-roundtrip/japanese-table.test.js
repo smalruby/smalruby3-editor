@@ -186,8 +186,16 @@ defineBlockRubyTable('Japanese mode ⇔ Ruby ⇔ blocks', [
         `,
     },
     {
-        name: 'an input of an integer (#1758)',
+        name: 'an input of an integer (#1758, #2612)',
         ja: 'x = 【整数を入力】',
+        ruby: '@x = console.gets.to_i',
+        blocks: 'data_setvariableto(VARIABLE = @x, VALUE: smalrubyConsole_inputInteger)',
+    },
+    {
+        name: 'an input of an integer of the projects before #2612 (the floor of the input)',
+        ja: 'x = 【整数を入力】',
+        jaOnly: 'toJa',
+        only: 'toRuby',
         ruby: '@x = console.gets.to_i',
         blocks: `data_setvariableto(VARIABLE = @x, VALUE: operator_mathop(OPERATOR = "floor",
             NUM: smalrubyConsole_input) #"@ruby:method:to_i")`,

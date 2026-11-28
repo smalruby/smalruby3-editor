@@ -38,6 +38,14 @@ const SmalrubyConsoleConverter = {
             const { receiver } = params;
             return converter.changeRubyExpressionBlock(receiver, 'smalrubyConsole_input', 'value');
         });
+
+        // console.gets.to_i (`【整数を入力】`) is one block, which reads full-width digits too
+        // (issue #2612). It is tried before the `to_i` of the operators (the floor).
+        converter.registerOnSend('block', 'to_i', 0, (params) => {
+            const { receiver } = params;
+            if (receiver.opcode !== 'smalrubyConsole_input') return null;
+            return converter.changeBlock(receiver, 'smalrubyConsole_inputInteger', 'value');
+        });
     },
 };
 

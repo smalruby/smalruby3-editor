@@ -20,5 +20,9 @@ export default function (Generator) {
         return ['console.gets', Generator.ORDER_FUNCTION_CALL];
     };
 
+    Generator.smalrubyConsole_inputInteger = function () {
+        return ['console.gets.to_i', Generator.ORDER_FUNCTION_CALL];
+    };
+
     return Generator;
 }

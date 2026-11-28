@@ -9,7 +9,7 @@ const makeRuntime = () => {
     return { runtime, blocks };
 };
 
-test('getInfo has the two blocks of the console', (t) => {
+test('getInfo has the blocks of the console', (t) => {
     const { blocks } = makeRuntime();
     const info = blocks.getInfo();
     t.equal(info.id, 'smalrubyConsole');
@@ -18,6 +18,7 @@ test('getInfo has the two blocks of the console', (t) => {
         [
             ['print', 'command'],
             ['input', 'reporter'],
+            ['inputInteger', 'reporter'],
         ],
     );
     t.ok(info.translationMap.ja);
@@ -64,6 +65,46 @@ test('inputs and questions of 聞いて待つ wait in the one queue', (t) => {
     runtime.emit('ANSWER', 'b');
     Promise.all([first, second]).then(([, answer]) => {
         t.equal(answer, 'b');
+        t.end();
+    });
+});
+
+test('inputInteger reads the answer as an integer, as Ruby to_i (#2612)', (t) => {
+    const cases = [
+        ['41', 41],
+        ['41.9', 41],
+        ['-3', -3],
+        ['+5', 5],
+        ['  7', 7],
+        ['1_000', 1000],
+        ['41abc', 41],
+        ['abc', 0],
+        ['', 0],
+        // Full-width, as typed with the IME on
+        ['４１', 41],
+        ['４１．９', 41],
+        ['－３', -3],
+        ['ー３', -3],
+        ['\u2212３', -3],
+        ['＋５', 5],
+        ['\u3000７', 7],
+    ];
+    cases.forEach(([text, expected]) => {
+        t.equal(SmalrubyConsoleBlocks.toInteger(text), expected, JSON.stringify(text));
+    });
+    t.end();
+});
+
+test('inputInteger asks a question with no words and reports the integer', (t) => {
+    const { runtime, blocks } = makeRuntime();
+    const target = { visible: false, isStage: false };
+    runtime.on('QUESTION', (question) => {
+        if (question !== null) runtime.emit('ANSWER', '４１');
+    });
+    blocks.inputInteger({}, { target }).then((value) => {
+        t.equal(value, 41);
+        // The answer itself (答え) stays as typed
+        t.equal(runtime._primitives.sensing_answer(), '４１');
         t.end();
     });
 });
