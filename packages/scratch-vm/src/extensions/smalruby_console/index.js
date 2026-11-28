@@ -20,6 +20,11 @@ const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
  */
 const FULL_WIDTH_NUMBER_CHARS = /[０-９＋－．ー\u2212\u3000]/g;
 
+/**
+ * Turn the full-width characters of a number into the half-width ones.
+ * @param {string} text - The text.
+ * @returns {string} The text with the half-width characters.
+ */
 const toHalfWidth = (text) =>
     text.replace(FULL_WIDTH_NUMBER_CHARS, (c) => {
         if (c === 'ー' || c === '\u2212') return '-';
@@ -67,6 +72,11 @@ class SmalrubyConsoleBlocks {
         return PRINT_EVENT;
     }
 
+    /**
+     * Read a text as an integer as Ruby's `String#to_i` (full-width digits too).
+     * @param {string} text - The text.
+     * @returns {number} The integer.
+     */
     static toInteger(text) {
         return toInteger(text);
     }
