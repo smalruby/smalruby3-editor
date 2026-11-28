@@ -21,8 +21,9 @@ export default function (Generator) {
     const toSnakeCaseLowercase = function (name) {
         return (
             name
-                // Replace any sequence of non-alphanumeric characters except underscores with underscore
-                .replace(/[^a-zA-Z0-9_]+/g, '_')
+                // Replace any sequence of characters that are neither letters, digits nor underscores
+                // with underscore. Letters include non-ASCII ones such as Japanese (issue #2611).
+                .replace(/[^\p{L}\p{N}_]+/gu, '_')
                 // Convert camelCase to snake_case: insert underscore before uppercase letters
                 .replace(/([a-z])([A-Z])/g, '$1_$2')
                 // Convert to lowercase
