@@ -1,4 +1,9 @@
-import { registerCustomPasteAction, setupPasteTransform } from '../../../../src/containers/ruby-tab/editor-setup';
+import {
+    OVERFLOW_WIDGET_OPTIONS,
+    registerCustomPasteAction,
+    setupPasteDuplicateHider,
+    setupPasteTransform,
+} from '../../../../src/containers/ruby-tab/editor-setup';
 
 const makeEditor = ({ readOnly = false, textFocus = true } = {}) => {
     const domNode = document.createElement('div');
@@ -76,5 +81,58 @@ describe('registerCustomPasteAction', () => {
             pasteOnNewLine: false,
             multicursorText: null,
         });
+    });
+});
+
+// Issue #2608: with fixedOverflowWidgets, Monaco puts a Shadow DOM menu at the end of the page, out
+// of reach of its color variables (on .monaco-editor / .monaco-component), so the menu had no
+// background. Without the Shadow DOM the menu is a .context-view.monaco-component in the page.
+describe('the context menu of the editor (Issue #2608)', () => {
+    test('the menu is not in a Shadow DOM so that it gets the colors of the theme', () => {
+        expect(OVERFLOW_WIDGET_OPTIONS).toEqual({ fixedOverflowWidgets: true, useShadowDOM: false });
+    });
+});
+
+describe('setupPasteDuplicateHider', () => {
+    const makeMenu = () => {
+        const view = document.createElement('div');
+        view.className = 'context-view monaco-component';
+        return view;
+    };
+    const addPasteItems = (view) => {
+        view.innerHTML =
+            '<ul><li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li>' +
+            '<li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li></ul>';
+        return Array.from(view.querySelectorAll('.action-item'));
+    };
+    const disconnect = ({ pasteMutationObserver, bodyMutationObserver }) => {
+        if (pasteMutationObserver) pasteMutationObserver.disconnect();
+        if (bodyMutationObserver) bodyMutationObserver.disconnect();
+    };
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test('hides the first of the two Paste items of a menu in the page', async () => {
+        const view = makeMenu();
+        document.body.appendChild(view);
+        const observers = setupPasteDuplicateHider();
+        const items = addPasteItems(view);
+        await Promise.resolve();
+        expect(items[0].style.display).toBe('none');
+        expect(items[1].style.display).toBe('');
+        disconnect(observers);
+    });
+
+    test('finds the menu made after the editor', async () => {
+        const observers = setupPasteDuplicateHider();
+        const view = makeMenu();
+        document.body.appendChild(view);
+        await Promise.resolve();
+        const items = addPasteItems(view);
+        await Promise.resolve();
+        expect(items[0].style.display).toBe('none');
+        disconnect(observers);
     });
 });
