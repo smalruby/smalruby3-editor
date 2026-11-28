@@ -7,7 +7,6 @@ describe('autoCorrect', () => {
         fullwidthAlpha: false,
         fullwidthSymbols: false,
         fullwidthSpace: false,
-        replaceInStrings: true,
     };
 
     describe('fullwidth numbers', () => {
@@ -116,42 +115,56 @@ describe('autoCorrect', () => {
         });
     });
 
-    describe('string handling (replaceInStrings)', () => {
-        test('should replace inside double-quoted strings when replaceInStrings is on', () => {
-            expect(autoCorrect('"ＡＢＣ"', allOn)).toBe('"ABC"');
+    describe('strings (kept as they are written)', () => {
+        test('should keep what is written in a double-quoted string', () => {
+            expect(autoCorrect('x = "ＡＢＣ"', allOn)).toBe('x = "ＡＢＣ"');
         });
 
-        test('should replace inside single-quoted strings when replaceInStrings is on', () => {
-            expect(autoCorrect("'１２３'", allOn)).toBe("'123'");
+        test('should keep what is written in a single-quoted string', () => {
+            expect(autoCorrect("x = '１２３'", allOn)).toBe("x = '１２３'");
         });
 
-        test('should NOT replace inside double-quoted strings when replaceInStrings is off', () => {
-            const settings = { ...allOn, replaceInStrings: false };
+        test('should still correct the code outside strings', () => {
+            expect(autoCorrect('ｘ = "ＡＢＣ"', allOn)).toBe('x = "ＡＢＣ"');
+        });
+
+        test('should keep a full-width ! in a string (Issue #2621)', () => {
+            expect(autoCorrect('puts("こんにちは！ＡＢＣ")', allOn)).toBe('puts("こんにちは！ＡＢＣ")');
+        });
+
+        test('should take full-width quotes as the ends of a string and make them half-width', () => {
+            expect(autoCorrect('puts（＂こんにちは！＂）', allOn)).toBe('puts("こんにちは！")');
+            expect(autoCorrect('puts（＇Ａ！＇）', allOn)).toBe("puts('Ａ！')");
+        });
+
+        test('should take smart quotes as the ends of a string and make them half-width', () => {
+            expect(autoCorrect('puts（\u201CＡ！\u201D）', allOn)).toBe('puts("Ａ！")');
+            expect(autoCorrect('puts（\u201DＡ！\u201D）', allOn)).toBe('puts("Ａ！")');
+            expect(autoCorrect('puts（\u2018Ａ！\u2019）', allOn)).toBe("puts('Ａ！')");
+        });
+
+        test('should end a string at a quote of the same kind, half-width or full-width', () => {
+            expect(autoCorrect('puts（＂Ａ"）＋ｘ', allOn)).toBe('puts("Ａ")+x');
+            expect(autoCorrect('puts（"Ａ＂）＋ｘ', allOn)).toBe('puts("Ａ")+x');
+        });
+
+        test('should not end a double-quoted string at a single quote', () => {
+            expect(autoCorrect('puts("Ａ＇Ｂ")', allOn)).toBe('puts("Ａ＇Ｂ")');
+        });
+
+        test('should keep the strings of the Japanese tab', () => {
+            expect(autoCorrect('表示する（"こんにちは！ＡＢＣ"）', allOn, { japanese: true })).toBe(
+                '表示する("こんにちは！ＡＢＣ")',
+            );
+            expect(autoCorrect('表示する（「こんにちは！ＡＢＣ」）', allOn, { japanese: true })).toBe(
+                '表示する(「こんにちは！ＡＢＣ」)',
+            );
+            expect(autoCorrect("表示する（'Ａ！'）", allOn, { japanese: true })).toBe("表示する('Ａ！')");
+        });
+
+        test('should ignore an old saved replaceInStrings setting', () => {
+            const settings = { ...allOn, replaceInStrings: true };
             expect(autoCorrect('x = "ＡＢＣ"', settings)).toBe('x = "ＡＢＣ"');
-        });
-
-        test('should NOT replace inside single-quoted strings when replaceInStrings is off', () => {
-            const settings = { ...allOn, replaceInStrings: false };
-            expect(autoCorrect("x = '１２３'", settings)).toBe("x = '１２３'");
-        });
-
-        test('should still replace outside strings when replaceInStrings is off', () => {
-            const settings = { ...allOn, replaceInStrings: false };
-            expect(autoCorrect('ｘ = "ＡＢＣ"', settings)).toBe('x = "ＡＢＣ"');
-        });
-
-        test('should handle escaped fullwidth chars in strings (keep original)', () => {
-            // \１ should NOT be replaced even when replaceInStrings is on
-            expect(autoCorrect('"\\１\\２"', allOn)).toBe('"\\１\\２"');
-        });
-
-        test('should replace non-escaped fullwidth but keep escaped ones in same string', () => {
-            expect(autoCorrect('"Ａ\\１Ｂ"', allOn)).toBe('"A\\１B"');
-        });
-
-        test('should handle strings with escaped backslash before fullwidth', () => {
-            // \\\１ means escaped backslash followed by fullwidth 1, so １ should be replaced
-            expect(autoCorrect('"\\\\１"', allOn)).toBe('"\\\\1"');
         });
     });
 
@@ -163,10 +176,9 @@ describe('autoCorrect', () => {
         });
 
         test('should handle string spanning context with code around it', () => {
-            const settings = { ...allOn, replaceInStrings: false };
             const input = 'ｘ = "ＡＢＣ"\nｙ = １';
             const expected = 'x = "ＡＢＣ"\ny = 1';
-            expect(autoCorrect(input, settings)).toBe(expected);
+            expect(autoCorrect(input, allOn)).toBe(expected);
         });
     });
 
@@ -193,16 +205,14 @@ describe('autoCorrect', () => {
 
     describe('edge cases', () => {
         test('should handle unclosed string at end of input', () => {
-            const settings = { ...allOn, replaceInStrings: false };
             // Unclosed string - treat rest as string, don't replace inside
             const input = 'x = "ＡＢＣ';
-            expect(autoCorrect(input, settings)).toBe('x = "ＡＢＣ');
+            expect(autoCorrect(input, allOn)).toBe('x = "ＡＢＣ');
         });
 
         test('should handle escaped quote inside string', () => {
-            const settings = { ...allOn, replaceInStrings: false };
             const input = 'x = "hello\\"ＡＢＣ"';
-            expect(autoCorrect(input, settings)).toBe('x = "hello\\"ＡＢＣ"');
+            expect(autoCorrect(input, allOn)).toBe('x = "hello\\"ＡＢＣ"');
         });
 
         test('should handle mixed fullwidth and halfwidth', () => {
@@ -228,12 +238,11 @@ describe('autoCorrect', () => {
         });
 
         test('should not take a # in a string as a comment', () => {
-            expect(autoCorrect('puts("#１")　＋ １', allOn)).toBe('puts("#1") + 1');
+            expect(autoCorrect('puts("#１")　＋ １', allOn)).toBe('puts("#１") + 1');
         });
 
-        test('should keep comments also when replaceInStrings is off', () => {
-            const settings = { ...allOn, replaceInStrings: false };
-            expect(autoCorrect('"ＡＢ" ＋ １ # ，', settings)).toBe('"ＡＢ" + 1 # ，');
+        test('should keep both a string and a comment on the same line', () => {
+            expect(autoCorrect('"ＡＢ" ＋ １ # ，', allOn)).toBe('"ＡＢ" + 1 # ，');
         });
 
         test('should not take // as a comment in Ruby', () => {
@@ -254,7 +263,7 @@ describe('autoCorrect', () => {
         });
 
         test('should not take a # in a 「…」 of the Japanese tab as a comment', () => {
-            expect(autoCorrect('表示する（「#１」）', allOn, { japanese: true })).toBe('表示する(「#1」)');
+            expect(autoCorrect('表示する（「#１」）', allOn, { japanese: true })).toBe('表示する(「#１」)');
         });
 
         test('should keep ％ in the Japanese tab, as the Japanese tab writes it (B17-1)', () => {
@@ -280,7 +289,6 @@ describe('autoCorrect', () => {
                 fullwidthAlpha: true,
                 fullwidthSymbols: true,
                 fullwidthSpace: true,
-                replaceInStrings: true,
             });
         });
     });

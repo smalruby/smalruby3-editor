@@ -8,7 +8,6 @@ const defaultSettings = {
     fullwidthAlpha: true,
     fullwidthSymbols: true,
     fullwidthSpace: true,
-    replaceInStrings: true,
 };
 
 // Fullwidth ASCII symbols mapped to halfwidth equivalents.
@@ -117,6 +116,12 @@ const replaceChar = (ch, settings) => {
     return ch;
 };
 
+// The quotes that open and close a string, half-width, full-width and smart
+// ones alike: an IME writes `＂` or `“`, and they become `"` only after the
+// string is found, so the full-width ones have to be read as quotes too.
+const DOUBLE_QUOTES = '"\uFF02\u201C\u201D';
+const SINGLE_QUOTES = "'\uFF07\u2018\u2019";
+
 /**
  * Whether `ch` is a `/`, half-width or full-width.
  * @param {string} ch - A character.
@@ -145,27 +150,27 @@ const isSlash = (ch) => ch === '/' || ch === '\uFF0F';
 const findRegions = (code, options = {}) => {
     const strings = [];
     const comments = [];
-    const closeOf = (ch) => {
-        if (ch === '"' || ch === "'") return ch;
-        if (ch === '\u201C') return '\u201D';
-        if (ch === '\u2018') return '\u2019';
+    // The quotes that close a string opened by `ch`, or null if `ch` opens none.
+    const closersOf = (ch) => {
+        if (DOUBLE_QUOTES.includes(ch)) return DOUBLE_QUOTES;
+        if (SINGLE_QUOTES.includes(ch)) return SINGLE_QUOTES;
         if (options.japanese && ch === '\u300C') return '\u300D';
         return null;
     };
     let i = 0;
     while (i < code.length) {
         const ch = code[i];
-        const closeQuote = closeOf(ch);
-        if (closeQuote) {
+        const closers = closersOf(ch);
+        if (closers) {
             const start = i;
             i++; // skip opening quote
             while (i < code.length) {
                 // A `\` in a 「…」 is text (the Japanese tab takes it as it is).
-                if (code[i] === '\\' && closeQuote !== '\u300D') {
+                if (code[i] === '\\' && closers !== '\u300D') {
                     i += 2; // skip escaped character
                     continue;
                 }
-                if (code[i] === closeQuote) {
+                if (closers.includes(code[i])) {
                     break;
                 }
                 if (options.japanese && code[i] === '\n') {
@@ -215,25 +220,10 @@ const isInString = (index, regions) => {
 };
 
 /**
- * Check if a character at the given index is escaped (preceded by an odd number of backslashes).
- * @param {string} code - The source code.
- * @param {number} index - The character index.
- * @returns {boolean} True if the character is escaped.
- */
-const isEscaped = (code, index) => {
-    let backslashes = 0;
-    let j = index - 1;
-    while (j >= 0 && code[j] === '\\') {
-        backslashes++;
-        j--;
-    }
-    return backslashes % 2 === 1;
-};
-
-/**
  * Apply fullwidth-to-halfwidth auto-correction to Ruby source code (or the
- * Japanese tab's code). What is written in a comment stays as it is, and so
- * does the `％` of the Japanese tab.
+ * Japanese tab's code). What is written in a string or a comment stays as it
+ * is: it is what is shown or meant, as `"こんにちは！"` (Issue #2621). So does
+ * the `％` of the Japanese tab.
  * @param {string} code - The Ruby source code.
  * @param {object} settings - The auto-correct settings.
  * @param {object} [options] - How the source is read (see `findRegions`).
@@ -248,23 +238,13 @@ const autoCorrect = (code, settings, options = {}) => {
     const regions = findRegions(code, options);
 
     const result = code.replace(pattern, (match, offset) => {
-        if (isInComment(offset, regions.comments)) {
+        if (isInComment(offset, regions.comments) || isInString(offset, regions.strings)) {
             return match;
         }
 
         // The Japanese tab writes the remainder as `％` (docs/smalruby-dncl-spec.ja.md),
         // so it stays as it is, not to go back and forth (Issue #2557, B17-1).
         if (options.japanese && match === JAPANESE_REMAINDER) {
-            return match;
-        }
-
-        // If replaceInStrings is off, skip characters inside string literals
-        if (!settings.replaceInStrings && isInString(offset, regions.strings)) {
-            return match;
-        }
-
-        // If replaceInStrings is on but char is escaped inside a string, keep it
-        if (settings.replaceInStrings && isEscaped(code, offset)) {
             return match;
         }
 
