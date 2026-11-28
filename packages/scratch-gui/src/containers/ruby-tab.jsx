@@ -104,7 +104,11 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
-import { japaneseScriptsToStart, shouldRunJapaneseOnGreenFlag } from './ruby-tab/dncl-green-flag';
+import {
+    japaneseScriptsToRun,
+    japaneseScriptsToStart,
+    shouldRunJapaneseOnGreenFlag,
+} from './ruby-tab/dncl-green-flag';
 import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
@@ -1422,7 +1426,7 @@ const RubyTab = (props) => {
                         const blocks = vm.editingTarget.blocks;
                         const allTopBlocks = greenFlag
                             ? japaneseScriptsToStart(blocks, vm.runtime)
-                            : blocks.getScripts();
+                            : japaneseScriptsToRun(blocks);
                         if (allTopBlocks.length === 0) {
                             if (!greenFlag) onShowAlert('cannotExecuteLine');
                             return;
