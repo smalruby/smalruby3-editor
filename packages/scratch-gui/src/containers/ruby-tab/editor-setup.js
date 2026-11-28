@@ -70,32 +70,23 @@ const setupPasteTransform = (editor, transformText) => {
 };
 
 /**
- * The options of the editor for its widgets out of the editor (the suggestions, the menu).
- * fixedOverflowWidgets lets them go over the edge of the tab. With it, Monaco puts its Shadow DOM
- * context menu at the end of the page, out of reach of the theme's color variables (set on
- * .monaco-editor / .monaco-component), so the menu had no background and its text lay on the code
- * (Issue #2608). Without the Shadow DOM the menu is a .context-view.monaco-component in the page
- * and gets the colors.
+ * Give the editor's context menu the colors of the theme (Issue #2608).
+ * With fixedOverflowWidgets, Monaco puts the menu in a Shadow DOM (`.shadow-root-host`) in the
+ * container of the editor, out of `.monaco-editor`. The theme sets its colors (`--vscode-menu-*`)
+ * as variables on `.monaco-editor` / `.monaco-component` only, so the menu had no background and
+ * its text lay on the code. CSS variables go into a Shadow DOM from its host, so the container
+ * takes `.monaco-component`. We keep the Shadow DOM: without it, the menu is in the container
+ * (overflow: hidden) and is cut at the edge of the editor.
+ * @param {object} editor - The Monaco editor instance.
  */
-const OVERFLOW_WIDGET_OPTIONS = {
-    fixedOverflowWidgets: true,
-    useShadowDOM: false,
-};
-
-/**
- * The element that holds Monaco's context menu: the context view in the page, or the Shadow DOM
- * of `.shadow-root-host` if the editor uses one.
- * @returns {Element|ShadowRoot|null} the root of the menu, or null before the first menu.
- */
-const findContextMenuRoot = () => {
-    const view = document.querySelector('.context-view');
-    if (view) return view;
-    const host = document.querySelector('.shadow-root-host');
-    return host && host.shadowRoot ? host.shadowRoot : null;
+const shareThemeColorsWithContextMenu = (editor) => {
+    const container = editor.getContainerDomNode();
+    if (container) container.classList.add('monaco-component');
 };
 
 /**
  * Hide the original (broken) Paste action in Monaco Editor v0.55.1 context menu.
+ * Monaco renders context menus in a Shadow DOM (.shadow-root-host).
  * Returns MutationObserver references for cleanup.
  * @returns {object} Observer refs for cleanup:
  *   { pasteMutationObserver: MutationObserver|null, bodyMutationObserver: MutationObserver|null }.
@@ -104,9 +95,9 @@ const setupPasteDuplicateHider = () => {
     let pasteMutationObserver = null;
     let bodyMutationObserver = null;
 
-    const hideDuplicatePaste = (root) => {
+    const hideDuplicatePaste = (shadowRoot) => {
         const pasteLabels = Array.from(
-            root.querySelectorAll('.action-label[aria-label="Paste"], .action-label[aria-label="貼り付け"]'),
+            shadowRoot.querySelectorAll('.action-label[aria-label="Paste"], .action-label[aria-label="貼り付け"]'),
         );
         if (pasteLabels.length >= 2) {
             const firstPasteItem = pasteLabels[0].closest('.action-item');
@@ -116,27 +107,27 @@ const setupPasteDuplicateHider = () => {
         }
     };
 
-    const setupObserver = (root) => {
+    const setupObserver = (host) => {
         if (pasteMutationObserver) return;
 
         pasteMutationObserver = new MutationObserver(() => {
-            hideDuplicatePaste(root);
+            hideDuplicatePaste(host.shadowRoot);
         });
-        pasteMutationObserver.observe(root, {
+        pasteMutationObserver.observe(host.shadowRoot, {
             childList: true,
             subtree: true,
         });
-        hideDuplicatePaste(root);
+        hideDuplicatePaste(host.shadowRoot);
     };
 
-    const menuRoot = findContextMenuRoot();
-    if (menuRoot) {
-        setupObserver(menuRoot);
+    const shadowRootHost = document.querySelector('.shadow-root-host');
+    if (shadowRootHost && shadowRootHost.shadowRoot) {
+        setupObserver(shadowRootHost);
     } else {
         bodyMutationObserver = new MutationObserver(() => {
-            const root = findContextMenuRoot();
-            if (root) {
-                setupObserver(root);
+            const host = document.querySelector('.shadow-root-host');
+            if (host && host.shadowRoot) {
+                setupObserver(host);
                 bodyMutationObserver.disconnect();
                 bodyMutationObserver = null;
             }
@@ -202,9 +193,9 @@ const registerLanguageAndProviders = (monaco, editor, vm, quickFixProvider, exis
 };
 
 export {
-    OVERFLOW_WIDGET_OPTIONS,
     registerCustomPasteAction,
     setupPasteTransform,
+    shareThemeColorsWithContextMenu,
     setupPasteDuplicateHider,
     registerLanguageAndProviders,
 };

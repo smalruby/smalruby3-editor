@@ -114,7 +114,7 @@ import {
 import {
     registerCustomPasteAction,
     setupPasteTransform,
-    OVERFLOW_WIDGET_OPTIONS,
+    shareThemeColorsWithContextMenu,
     setupPasteDuplicateHider,
     registerLanguageAndProviders,
 } from './ruby-tab/editor-setup';
@@ -654,6 +654,7 @@ const RubyTab = (props) => {
                 });
             }, 0);
         });
+        shareThemeColorsWithContextMenu(editor);
         const observers = setupPasteDuplicateHider();
         pasteMutationObserverRef.current = observers.pasteMutationObserver;
         bodyMutationObserverRef.current = observers.bodyMutationObserver;
@@ -2148,7 +2149,7 @@ const RubyTab = (props) => {
                             // ja-notation and the snippets write it), so Enter after `:` and Tab
                             // indent by 4 there too.
                             tabSize: dnclMode ? 4 : 2,
-                            ...OVERFLOW_WIDGET_OPTIONS,
+                            fixedOverflowWidgets: true,
                             wordBasedSuggestions: 'off',
                             autoIndent: 'full',
                             // Android Chrome でキーボード出現により親 div の高さが

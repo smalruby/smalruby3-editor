@@ -1,8 +1,8 @@
 import {
-    OVERFLOW_WIDGET_OPTIONS,
     registerCustomPasteAction,
     setupPasteDuplicateHider,
     setupPasteTransform,
+    shareThemeColorsWithContextMenu,
 } from '../../../../src/containers/ruby-tab/editor-setup';
 
 const makeEditor = ({ readOnly = false, textFocus = true } = {}) => {
@@ -84,26 +84,29 @@ describe('registerCustomPasteAction', () => {
     });
 });
 
-// Issue #2608: with fixedOverflowWidgets, Monaco puts a Shadow DOM menu at the end of the page, out
-// of reach of its color variables (on .monaco-editor / .monaco-component), so the menu had no
-// background. Without the Shadow DOM the menu is a .context-view.monaco-component in the page.
-describe('the context menu of the editor (Issue #2608)', () => {
-    test('the menu is not in a Shadow DOM so that it gets the colors of the theme', () => {
-        expect(OVERFLOW_WIDGET_OPTIONS).toEqual({ fixedOverflowWidgets: true, useShadowDOM: false });
+// Issue #2608: with fixedOverflowWidgets, Monaco puts the context menu in a Shadow DOM in the
+// container of the editor, out of `.monaco-editor` where the theme sets its color variables, so the
+// menu had no background. CSS variables go into a Shadow DOM from its host.
+describe('shareThemeColorsWithContextMenu (Issue #2608)', () => {
+    test('the container of the editor takes the color variables of the theme', () => {
+        const container = document.createElement('div');
+        shareThemeColorsWithContextMenu({ getContainerDomNode: () => container });
+        expect(container.classList.contains('monaco-component')).toBe(true);
+    });
+
+    test('does nothing without a container', () => {
+        expect(() => shareThemeColorsWithContextMenu({ getContainerDomNode: () => null })).not.toThrow();
     });
 });
 
 describe('setupPasteDuplicateHider', () => {
-    const makeMenu = () => {
-        const view = document.createElement('div');
-        view.className = 'context-view monaco-component';
-        return view;
-    };
-    const addPasteItems = (view) => {
-        view.innerHTML =
-            '<ul><li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li>' +
-            '<li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li></ul>';
-        return Array.from(view.querySelectorAll('.action-item'));
+    const addPasteItems = (root) => {
+        const list = document.createElement('ul');
+        list.innerHTML =
+            '<li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li>' +
+            '<li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li>';
+        root.appendChild(list);
+        return Array.from(list.querySelectorAll('.action-item'));
     };
     const disconnect = ({ pasteMutationObserver, bodyMutationObserver }) => {
         if (pasteMutationObserver) pasteMutationObserver.disconnect();
@@ -114,25 +117,17 @@ describe('setupPasteDuplicateHider', () => {
         document.body.innerHTML = '';
     });
 
-    test('hides the first of the two Paste items of a menu in the page', async () => {
-        const view = makeMenu();
-        document.body.appendChild(view);
+    test('hides the first of the two Paste items of the menu in the Shadow DOM made after the editor', async () => {
         const observers = setupPasteDuplicateHider();
-        const items = addPasteItems(view);
+        const host = document.createElement('div');
+        host.className = 'shadow-root-host';
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        document.body.appendChild(host);
+        await Promise.resolve();
+        const items = addPasteItems(shadowRoot);
         await Promise.resolve();
         expect(items[0].style.display).toBe('none');
         expect(items[1].style.display).toBe('');
-        disconnect(observers);
-    });
-
-    test('finds the menu made after the editor', async () => {
-        const observers = setupPasteDuplicateHider();
-        const view = makeMenu();
-        document.body.appendChild(view);
-        await Promise.resolve();
-        const items = addPasteItems(view);
-        await Promise.resolve();
-        expect(items[0].style.display).toBe('none');
         disconnect(observers);
     });
 });
