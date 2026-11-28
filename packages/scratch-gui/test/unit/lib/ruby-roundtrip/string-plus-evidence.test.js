@@ -49,6 +49,11 @@ describe('Ruby to blocks: string + from the evidence of the code (issue #1659)',
             ['@a + 1.to_s', '@a = gets\nsay(@a + 1.to_s)'],
             ['@a + @b, @b set to a string literal', '@a = gets\n@b = "x"\nsay(@a + @b)'],
             ['a local += "x"', 'a = gets\na += "x"'],
+            // `console.gets` is `【外部からの入力】` of the Japanese mode (issue #2610).
+            ['@x = console.gets', '@x = console.gets\nconsole.puts(@x + "さん")'],
+            ['@y = @x + "さん", @x = console.gets', '@x = console.gets\n@y = @x + "さん"\nconsole.puts(@y)'],
+            ['a local = console.gets', 'a = console.gets\nconsole.puts(a + "さん")'],
+            ['set to the joined console.gets', 'a = console.gets\nb = a + "さん"\nconsole.puts(b)'],
             [
                 'a local in a method',
                 dedent`

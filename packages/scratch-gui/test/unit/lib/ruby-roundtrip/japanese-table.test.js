@@ -171,6 +171,21 @@ defineBlockRubyTable('Japanese mode ⇔ Ruby ⇔ blocks', [
         blocks: 'data_setvariableto(VARIABLE = @x, VALUE: smalrubyConsole_input)',
     },
     {
+        name: 'a string joined to an input (issue #2610)',
+        ja: `
+            x = 【外部からの入力】
+            表示する(x + "さん")
+        `,
+        ruby: `
+            @x = console.gets
+            console.puts(@x + "さん")
+        `,
+        blocks: `
+            data_setvariableto(VARIABLE = @x, VALUE: smalrubyConsole_input)
+            smalrubyConsole_print(TEXT: operator_join(STRING1: @x, STRING2: "さん"))
+        `,
+    },
+    {
         name: 'an input of an integer (#1758)',
         ja: 'x = 【整数を入力】',
         ruby: '@x = console.gets.to_i',
