@@ -1,5 +1,6 @@
 // The green flag runs the Japanese program while the Japanese tab is open (Issue #2552).
 import {
+    japaneseScriptsToRun,
     japaneseScriptsToStart,
     shouldRunJapaneseOnGreenFlag,
 } from '../../../../src/containers/ruby-tab/dncl-green-flag';
@@ -20,12 +21,25 @@ describe('shouldRunJapaneseOnGreenFlag', () => {
     });
 });
 
-describe('japaneseScriptsToStart', () => {
-    const makeBlocks = (opcodes) => ({
-        getScripts: () => Object.keys(opcodes),
-        getBlock: (id) => ({ id, opcode: opcodes[id] }),
-        getOpcode: (block) => block.opcode,
+const makeBlocks = (opcodes) => ({
+    getScripts: () => Object.keys(opcodes),
+    getBlock: (id) => ({ id, opcode: opcodes[id] }),
+    getOpcode: (block) => block.opcode,
+});
+
+describe('japaneseScriptsToRun', () => {
+    test('runs the top-level scripts, in the written order', () => {
+        const blocks = makeBlocks({ a: 'data_setvariableto', b: 'control_repeat' });
+        expect(japaneseScriptsToRun(blocks)).toEqual(['a', 'b']);
     });
+
+    test('does not run the body of a defined function (Issue #2609)', () => {
+        const blocks = makeBlocks({ d: 'procedures_definition', a: 'smalrubyConsole_print' });
+        expect(japaneseScriptsToRun(blocks)).toEqual(['a']);
+    });
+});
+
+describe('japaneseScriptsToStart', () => {
     const makeRuntime = (runningTopBlocks = []) => ({
         getIsHat: (opcode) => opcode === 'event_whenflagclicked' || opcode === 'event_whenkeypressed',
         threads: runningTopBlocks.map((topBlock) => ({ topBlock, status: 0 })),
@@ -38,6 +52,11 @@ describe('japaneseScriptsToStart', () => {
 
     test('leaves the hat scripts to the green flag itself', () => {
         const blocks = makeBlocks({ a: 'data_setvariableto', f: 'event_whenflagclicked', k: 'event_whenkeypressed' });
+        expect(japaneseScriptsToStart(blocks, makeRuntime())).toEqual(['a']);
+    });
+
+    test('does not run the body of a defined function (Issue #2609)', () => {
+        const blocks = makeBlocks({ d: 'procedures_definition', a: 'smalrubyConsole_print' });
         expect(japaneseScriptsToStart(blocks, makeRuntime())).toEqual(['a']);
     });
 
