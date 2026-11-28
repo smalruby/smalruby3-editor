@@ -114,6 +114,7 @@ import {
 import {
     registerCustomPasteAction,
     setupPasteTransform,
+    shareThemeColorsWithContextMenu,
     setupPasteDuplicateHider,
     registerLanguageAndProviders,
 } from './ruby-tab/editor-setup';
@@ -656,6 +657,7 @@ const RubyTab = (props) => {
                 });
             }, 0);
         });
+        shareThemeColorsWithContextMenu(editor);
         const observers = setupPasteDuplicateHider();
         pasteMutationObserverRef.current = observers.pasteMutationObserver;
         bodyMutationObserverRef.current = observers.bodyMutationObserver;
