@@ -28,6 +28,20 @@ defineBlockRubyTable('Console blocks ⇔ Ruby', [
         ruby: 'console.puts("答えは" + console.gets)',
     },
     {
+        name: 'the integer of the input is one block (#2612)',
+        blocks: 'data_setvariableto(VARIABLE = @x, VALUE: smalrubyConsole_inputInteger)',
+        ruby: '@x = console.gets.to_i',
+    },
+    {
+        blocks: 'smalrubyConsole_print(TEXT: operator_add(NUM1: smalrubyConsole_inputInteger, NUM2: 1))',
+        ruby: 'console.puts(console.gets.to_i + 1)',
+    },
+    {
+        name: 'to_i of another value is still the floor',
+        blocks: 'data_setvariableto(VARIABLE = @x, VALUE: operator_mathop(OPERATOR = "floor", NUM: @y) #"@ruby:method:to_i")',
+        ruby: '@x = @y.to_i',
+    },
+    {
         name: "Ruby's puts is still say",
         blocks: 'looks_sayforsecs(MESSAGE: @x, SECS: 1) #"@ruby:method:puts"',
         ruby: 'puts(@x)',

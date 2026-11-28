@@ -13,6 +13,35 @@ const blockIconURI = require('./console-icon-uri');
  */
 const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
 
+/**
+ * The full-width characters the IME types for a number, and their half-width ones
+ * (`ー` and `−` (U+2212) are the minus the IME often types for `-`; U+3000 is the space).
+ * @type {RegExp}
+ */
+const FULL_WIDTH_NUMBER_CHARS = /[０-９＋－．ー\u2212\u3000]/g;
+
+const toHalfWidth = (text) =>
+    text.replace(FULL_WIDTH_NUMBER_CHARS, (c) => {
+        if (c === 'ー' || c === '\u2212') return '-';
+        if (c === '\u3000') return ' ';
+        return String.fromCharCode(c.charCodeAt(0) - 0xfee0);
+    });
+
+/**
+ * Read a text as an integer as Ruby's `String#to_i`: the digits at the start (after
+ * spaces and a sign), 0 when there are none. Full-width digits and signs are read as
+ * the half-width ones: the students often type numbers with the IME on, and the
+ * Japanese mode takes both widths when it reads (docs/dncl/policy.md).
+ * @param {string} text - The text.
+ * @returns {number} The integer.
+ */
+const toInteger = (text) => {
+    const match = /^\s*([+-]?\d+(?:_\d+)*)/.exec(toHalfWidth(Cast.toString(text)));
+    if (!match) return 0;
+    const n = Number(match[1].replace(/_/g, ''));
+    return n === 0 ? 0 : n;
+};
+
 const setupTranslations = () => {
     const localeSetup = formatMessage.setup();
     if (localeSetup && localeSetup.translations[localeSetup.locale]) {
@@ -36,6 +65,10 @@ class SmalrubyConsoleBlocks {
 
     static get PRINT_EVENT() {
         return PRINT_EVENT;
+    }
+
+    static toInteger(text) {
+        return toInteger(text);
     }
 
     constructor(runtime) {
@@ -87,6 +120,16 @@ class SmalrubyConsoleBlocks {
                     }),
                     disableMonitor: true,
                 },
+                {
+                    opcode: 'inputInteger',
+                    blockType: BlockType.REPORTER,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.inputInteger',
+                        default: 'input an integer',
+                        description: 'wait for an answer in the console and report it as an integer',
+                    }),
+                    disableMonitor: true,
+                },
             ],
             translationMap: translations,
         };
@@ -112,6 +155,17 @@ class SmalrubyConsoleBlocks {
         const answer = this.runtime._primitives.sensing_answer;
         if (!ask || !answer) return '';
         return Promise.resolve(ask({ QUESTION: '' }, util)).then(() => Cast.toString(answer()));
+    }
+
+    /**
+     * Wait for an answer and report it as an integer (`【整数を入力】`, Ruby's
+     * `console.gets.to_i`). The answer (`答え`) stays as typed.
+     * @param {object} args - The arguments (none).
+     * @param {object} util - The block utility.
+     * @returns {Promise<number>} The integer.
+     */
+    inputInteger(args, util) {
+        return Promise.resolve(this.input(args, util)).then(toInteger);
     }
 }
 
