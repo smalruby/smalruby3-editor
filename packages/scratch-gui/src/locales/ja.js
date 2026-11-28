@@ -2079,6 +2079,7 @@ export default {
     'gui.rubyTab.dnclArrayIndexHint':
         '{access} は配列の範囲外になります。スモウルビーの日本語では、配列の添字は 0 から始まります（最初の要素は {array}[0]、最後の要素は {array}[{last}]）。問題文で添字が 1 から始まるときは、{fixed} のように添字を 1 ずらして書くか、プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いてください（メニューの「添字が 1 から始まる問題」で書けます）。',
     'gui.rubyToolbar.copyProblemForm': '行番号と罫線つきでコピー',
+    'gui.rubyToolbar.autoCorrectSwitch': '自動置換',
     'gui.rubyToolbar.rulesSwitch': '行番号と罫線',
     'gui.rubyToolbar.rulesSwitchTitle': '行番号と罫線を表示して、問題と同じ形で読む',
     'gui.rubyToolbar.problemSettingsHeading': '問題の約束',

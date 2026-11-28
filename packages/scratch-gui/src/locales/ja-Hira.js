@@ -2130,6 +2130,7 @@ export default {
     'gui.rubyTab.dnclArrayIndexHint':
         '{access} ははいれつのはんいがいになります。スモウルビーのにほんごでは、はいれつのそえじは 0 からはじまります（さいしょのようそは {array}[0]、さいごのようそは {array}[{last}]）。もんだいぶんでそえじが 1 からはじまるときは、{fixed} のようにそえじを 1 ずらしてかくか、プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいてください（メニューの「そえじが 1 からはじまるもんだい」でかけます）。',
     'gui.rubyToolbar.copyProblemForm': 'ぎょうばんごうとけいせんつきでコピー',
+    'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
     'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
     'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
     'gui.rubyToolbar.problemSettingsHeading': 'もんだいのやくそく',

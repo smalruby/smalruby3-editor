@@ -232,7 +232,7 @@ Monaco Editor + ルビーツールバー。
 | ▶ 実行                       | `ruby-toolbar-execute`                       | 実行 (サイドレールの ▶ と機能重複)                         |
 | Undo / Redo                  | `ruby-toolbar-undo` / `ruby-toolbar-redo`    | 元に戻す / やり直す                                         |
 | 検索 (🔍)                    | `ruby-toolbar-search`                        | テキスト検索                                                |
-| 自動置換                     | `ruby-toolbar-auto-correct`                  | 自動置換トグル                                              |
+| 自動置換                     | `ruby-toolbar-auto-correct`                  | 自動置換のスイッチ                                          |
 | 前/次のスプライト            | `ruby-toolbar-prev-sprite` / `-next-sprite`  | スプライト切替                                              |
 | ふりがな (mode tab)          | `ruby-toolbar-mode-furigana`                 | ふりがなモード                                              |
 | Ruby (mode tab)              | `ruby-toolbar-mode-ruby`                     | Ruby モード                                                 |

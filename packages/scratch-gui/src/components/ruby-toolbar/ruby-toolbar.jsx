@@ -328,23 +328,24 @@ const RubyToolbar = (props) => {
                 )}
             </div>
 
-            {/* Auto Correct Toggle */}
+            {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
+                can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                 <button
-                    className={`${styles.autoCorrectButton} ${
-                        props.autoCorrectEnabled ? styles.autoCorrectButtonActive : ''
-                    }`}
+                    className={styles.switch}
                     data-testid="ruby-toolbar-auto-correct"
+                    type="button"
+                    role="switch"
+                    aria-checked={!!props.autoCorrectEnabled}
                     onClick={handleToggleAutoCorrect}
-                    aria-label={intl.formatMessage(
-                        props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff,
-                    )}
-                    aria-pressed={props.autoCorrectEnabled}
                     title={intl.formatMessage(
                         props.autoCorrectEnabled ? messages.autoCorrectOn : messages.autoCorrectOff,
                     )}
                 >
-                    <img src={iconAutoCorrect} alt="" />
+                    <span className={styles.switchTrack} aria-hidden="true">
+                        <span className={styles.switchThumb} />
+                    </span>
+                    <span className={styles.switchLabel}>{intl.formatMessage(messages.autoCorrectSwitch)}</span>
                 </button>
             </div>
 

@@ -1749,6 +1749,7 @@ export default {
     'gui.rubyTab.dnclArrayIndexHint':
         '{access} reads past the end of the array. In the Japanese tab of Smalruby, array indices start at 0 (the first element is {array}[0] and the last is {array}[{last}]). If the problem counts from 1, shift the index by 1, like {fixed}, or write "すべての配列の添字は 1 から始まる。" at the top of the program (the menu "A problem whose indices start at 1" writes it).',
     'gui.rubyToolbar.copyProblemForm': 'Copy with line numbers and rules',
+    'gui.rubyToolbar.autoCorrectSwitch': 'Auto-correct',
     'gui.rubyToolbar.rulesSwitch': 'Line numbers and rules',
     'gui.rubyToolbar.rulesSwitchTitle': 'Show the line numbers and the rules, in the form of the test questions',
     'gui.rubyToolbar.problemSettingsHeading': 'Rules of the problem',
