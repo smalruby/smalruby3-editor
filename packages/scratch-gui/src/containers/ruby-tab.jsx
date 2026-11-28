@@ -274,6 +274,9 @@ const RubyTab = (props) => {
     }, []);
     // Set when the Japanese tab gives way from outside the editor: that switch is not stopped.
     const externalDnclExitRef = useRef(false);
+    // Counts the requests to leave Japanese from outside the editor, so that a check of the Japanese
+    // tab that ends on the Code tab after "use all blocks" does not narrow the blocks again (issue #2607).
+    const externalDnclExitCountRef = useRef(0);
     const dnclModeRef = useRef(dnclMode);
     dnclModeRef.current = dnclMode;
     // The toggle reads it through a ref so that a stale callback (requestAnimationFrame) sees the latest lock
@@ -947,8 +950,10 @@ const RubyTab = (props) => {
     // Japanese (the errors are shown on the Ruby lines) or the lesson does not allow Japanese.
     // `ruby` is the Ruby to write in Japanese when the editor may not show it yet: coming back
     // from the Code tab, the editor can still hold the Japanese of before (issue #2577).
+    // `externalExitCount` is the count of the requests to leave Japanese when the Japanese tab was
+    // opened: one made after it keeps Ruby (issue #2607).
     const switchLanguage = useCallback(
-        async (enabling, { ruby: givenRuby = null } = {}) => {
+        async (enabling, { ruby: givenRuby = null, externalExitCount = externalDnclExitCountRef.current } = {}) => {
             if (enabling === dnclModeRef.current) return true;
             // A lesson that does not allow the Japanese mode (#1741): never enter it (leaving it is always fine).
             if (enabling && dnclModeLockedRef.current) return false;
@@ -1020,8 +1025,19 @@ const RubyTab = (props) => {
                     setDnclValidating(false);
                 }
             }
-            // The tab was changed while the program was being checked: stay in Ruby.
-            if (enabling && activeTabIndexRef.current !== JAPANESE_TAB_INDEX) return false;
+            // The Ruby tab was opened while the program was being checked: stay in Ruby. Another tab
+            // (the Code tab) does not change the language: the program is still written in Japanese,
+            // and the Code tab keeps the blocks and the notice of Japanese (issue #2607). All the blocks
+            // asked for meanwhile ("use all blocks", the extension button), or a lesson that does not
+            // allow Japanese started meanwhile, also stay in Ruby.
+            if (
+                enabling &&
+                (activeTabIndexRef.current === RUBY_TAB_INDEX ||
+                    externalDnclExitCountRef.current !== externalExitCount ||
+                    dnclModeLockedRef.current)
+            ) {
+                return false;
+            }
 
             // Suppress handleEditorChange during mode switch to prevent a
             // re-render race: model.setValue triggers onChange synchronously,
@@ -1091,11 +1107,18 @@ const RubyTab = (props) => {
     // Japanese, go to the Ruby tab, where the errors are shown on the Ruby lines.
     const enterJapaneseTab = useCallback(
         async (options) => {
-            if (activeTabIndexRef.current !== JAPANESE_TAB_INDEX) return;
+            // The Code tab is left alone: the program stays written in Japanese (issue #2607).
+            if (activeTabIndexRef.current === RUBY_TAB_INDEX) {
+                onSetDnclMode(false);
+                return;
+            }
             const switched = await switchLanguage(true, options);
-            if (!switched && activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
+            if (switched) return;
+            // The program cannot be written in Japanese (or the Ruby tab was opened meanwhile).
+            onSetDnclMode(false);
+            if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
         },
-        [switchLanguage, onActivateTab],
+        [switchLanguage, onActivateTab, onSetDnclMode],
     );
 
     // The errors of the blocks of the Japanese on its lines (a dry run of the conversion, the
@@ -1576,6 +1599,7 @@ const RubyTab = (props) => {
     useEffect(() => {
         const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
+        if (exitDnclModeExternallyRequested) externalDnclExitCountRef.current += 1;
         if (activeTabIndex === JAPANESE_TAB_INDEX) {
             externalDnclExitRef.current = true;
             onActivateTab(RUBY_TAB_INDEX);
@@ -2030,7 +2054,10 @@ const RubyTab = (props) => {
                 if (wasDncl) {
                     dnclModeRef.current = false;
                     setDnclMode(false);
-                    onSetDnclMode(false);
+                    // Coming back to the Japanese tab, the program is still written in Japanese while
+                    // it is checked: the Code tab, opened before the check ends, keeps the notice and
+                    // the blocks of Japanese. enterJapaneseTab clears it when Japanese fails (issue #2607).
+                    if (!wantJapanese) onSetDnclMode(false);
                     setFuriganaEnabled(isJapaneseLocale(locale) && loadBool(FURIGANA_ENABLED_KEY, true));
                     if (typeof window !== 'undefined' && window.localStorage) {
                         window.localStorage.setItem(DNCL_MODE_KEY, 'false');
@@ -2046,9 +2073,10 @@ const RubyTab = (props) => {
                 // Ruby and send the student to the Ruby tab (issue #2577).
                 if (wantJapanese) {
                     const ruby = RubyGenerator.targetToCode(vm.editingTarget, { version: rubyVersion });
+                    const externalExitCount = externalDnclExitCountRef.current;
                     requestAnimationFrame(() => {
                         setTimeout(() => {
-                            enterJapaneseTab({ ruby });
+                            enterJapaneseTab({ ruby, externalExitCount });
                         }, 0);
                     });
                 }
