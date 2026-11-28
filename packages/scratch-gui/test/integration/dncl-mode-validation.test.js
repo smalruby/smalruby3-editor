@@ -520,6 +520,76 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         );
     });
 
+    // The Japanese tab checks the program before it shows it in Japanese. Leaving it for the Code tab
+    // during the check keeps writing in Japanese: the notice and the narrowed blocks stay (issue #2607).
+    test('leaving the Japanese tab for the Code tab right away keeps the notice', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('x = 1\n');
+        await waitForEditorValue(driver, 'x = 1');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+
+        // Back to the Japanese tab and away again before the check starts (it waits for a frame)
+        await driver.executeScript(`
+            document.querySelector('[data-testid="gui-tab-japanese"]').click();
+            document.querySelector('[role="tab"]').click();
+        `);
+        await driver.sleep(2000);
+        expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
+        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+    });
+
+    // "Use all blocks" pressed on the Code tab before the check of the Japanese tab ends: the check
+    // does not narrow the blocks again (issue #2607).
+    test('use all blocks during the check of the Japanese tab keeps all the blocks', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('x = 1\n');
+        await waitForEditorValue(driver, 'x = 1');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+
+        await setConfirmResult(driver, true);
+        await driver.executeScript(`
+            document.querySelector('[data-testid="gui-tab-japanese"]').click();
+            document.querySelector('[role="tab"]').click();
+            document.querySelector('[data-testid="dncl-mode-notice-exit-button"]').click();
+        `);
+        await driver.sleep(2000);
+        expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(false);
+        expect(await isExtensionButtonDisabled(driver)).toBe(false);
+    });
+
+    // The console extension added for `表示する` belongs to the Japanese tab (issue #2607).
+    test('the console extension added by the Japanese tab keeps the notice and the restriction', async () => {
+        await loadInRubyMode(driver);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram('表示する("こんにちは")\n');
+        await waitForEditorValue(driver, '表示する("こんにちは")');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    "return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')",
+                ),
+            10000,
+            'The console extension was not added',
+        );
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+
+        // Back and forth again: the notice is shown each time the Code tab is opened
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+    });
+
     test('DNCL to furigana switch restores block palette on Code tab', async () => {
         // Start in DNCL mode
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
