@@ -107,6 +107,11 @@ const messages = defineMessages({
         defaultMessage: 'More options',
         description: 'Tooltip for three-dot menu button',
     },
+    autoCorrectSwitch: {
+        id: 'gui.rubyToolbar.autoCorrectSwitch',
+        defaultMessage: 'Auto-correct',
+        description: 'Label of the auto-correct switch of the Ruby toolbar',
+    },
     autoCorrectSettings: {
         id: 'gui.rubyToolbar.autoCorrectSettings',
         defaultMessage: 'Auto-Correct Settings',
