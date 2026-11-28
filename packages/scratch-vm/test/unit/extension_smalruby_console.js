@@ -26,6 +26,14 @@ test('getInfo has the blocks of the console', (t) => {
     t.end();
 });
 
+test('print starts with the same greeting as the say block', (t) => {
+    // The say block's default text is the ASCII `!` in ja / ja-Hira, so the console matches it
+    const translations = require('../../src/extensions/smalruby_console/translations.json');
+    t.equal(translations.ja['smalrubyConsole.print.defaultText'], 'こんにちは!');
+    t.equal(translations['ja-Hira']['smalrubyConsole.print.defaultText'], 'こんにちは!');
+    t.end();
+});
+
 test('print emits the line as a string', (t) => {
     const { runtime, blocks } = makeRuntime();
     const lines = [];
