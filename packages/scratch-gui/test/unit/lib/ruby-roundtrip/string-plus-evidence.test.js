@@ -1,7 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (string `+` from the evidence of the whole code, issue #1659) ===
 /**
  * `@a + "x"` is the string `+` (`operator_join`) when the code sets `@a` only to strings
- * (`gets`, `answer`, a string literal, `to_s`), even where the converter has not seen the
+ * (`gets`, `answer`, `console.gets`, a string literal, `to_s`), even where the converter has not seen the
  * string yet (in a method that reads `@a` first). A name that the code sets to a number stays
  * the number `+` (`operator_add`).
  */
@@ -93,6 +93,9 @@ describe('Ruby to blocks: string + from the evidence of the code (issue #1659)',
             ['@a = gets then @a + @b', '@a = gets\nsay(@a + @b)'],
             // Two numbers asked with gets and added: keep the addition the program runs as.
             ['@a + @b, both set by gets', '@a = gets\n@b = gets\nsay(@a + @b)'],
+            // The same for `console.gets` (`【外部からの入力】` of the Japanese mode, issue #2610).
+            ['@x = console.gets then @x + 1', '@x = console.gets\nconsole.puts(@x + 1)'],
+            ['@x + @y, both set by console.gets', '@x = console.gets\n@y = console.gets\nconsole.puts(@x + @y)'],
         ])('%s', async (_name, code) => {
             await expectRoundTrip(converter, target, code);
             expect(opcodesOf()).toContain('operator_add');
