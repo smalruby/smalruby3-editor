@@ -455,8 +455,8 @@ Smalruby のルビータブ（Ruby / ふりがな）と日本語タブ（DNCL）
 |---|---|---|
 | **DNCL** `表示する(args)` → Ruby | `console.puts(args)` | コンソールの拡張機能の形 |
 | **DNCL** `表示する(args)` → Block | `smalrubyConsole_print`（`(args) を表示する`） | Ruby に戻すと `console.puts(args)` |
-| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = console.gets` / `x を (入力する) にする` | `【整数を入力】` は `console.gets.to_i`（`入力する` の切り捨て） |
-| Block `smalrubyConsole_print` / `smalrubyConsole_input` → **DNCL** | `表示する(...)` / `【外部からの入力】` | |
+| **DNCL** `x = 【外部からの入力】` → Ruby / Block | `@x = console.gets` / `x を (入力する) にする` | `【整数を入力】` は `console.gets.to_i` / `整数を入力する`（全角の数字も数として読む） |
+| Block `smalrubyConsole_print` / `smalrubyConsole_input` / `smalrubyConsole_inputInteger` → **DNCL** | `表示する(...)` / `【外部からの入力】` / `【整数を入力】` | 前の作品の `((入力する) の切り捨て)` も `【整数を入力】` |
 | Block `looks_sayforsecs(msg, n)` → **Ruby** | `say(msg, n)` | 秒数を保持 |
 | Block `looks_sayforsecs(msg, n)`（Ruby の `puts` / `say`）→ **DNCL** | `表示する(msg)` | **秒数 n は無視**。もう一度日本語から変換すると、コンソールのブロックになる |
 | Block `sensing_askandwait("")` + 次の `答え` の代入 → **DNCL** | `【外部からの入力】` | コンソールの前の日本語のプログラム。もう一度日本語から変換すると、コンソールのブロックになる |
