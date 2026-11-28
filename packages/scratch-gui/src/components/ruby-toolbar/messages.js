@@ -95,12 +95,12 @@ const messages = defineMessages({
     autoCorrectOn: {
         id: 'gui.rubyToolbar.autoCorrectOn',
         defaultMessage: 'Disable auto-correct',
-        description: 'Tooltip for auto-correct toggle button when ON',
+        description: 'Tooltip for the auto-correct switch when ON',
     },
     autoCorrectOff: {
         id: 'gui.rubyToolbar.autoCorrectOff',
         defaultMessage: 'Enable auto-correct',
-        description: 'Tooltip for auto-correct toggle button when OFF',
+        description: 'Tooltip for the auto-correct switch when OFF',
     },
     moreOptions: {
         id: 'gui.rubyToolbar.moreOptions',
