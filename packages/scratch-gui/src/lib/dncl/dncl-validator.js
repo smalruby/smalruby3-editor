@@ -302,7 +302,7 @@ const findDeclaredNames = (source) => {
  * command of a `do` block, and a keyword that jumps in a loop at the head of a
  * line (`break if i == 5`, issue #1716). The names the Japanese mode has
  * are the DNCL keywords and built-in functions, the Ruby names the converter
- * passes as they are (`puts`, `say`, `rand`, ...) and the functions the
+ * passes as they are (`rand`, `to_i`, ...) and the functions the
  * source defines. A variable (a name not called) is not taken, so a
  * variable may have the name of a command.
  * @param {string} source - The Japanese (its line numbers and `｜` marks blanked out).
