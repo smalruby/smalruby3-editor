@@ -25,7 +25,7 @@ const messages = defineMessages({
 });
 
 /**
- * Whether the project uses the console extension, kept up to date from the VM.
+ * Whether the console extension is loaded, kept up to date from the VM.
  * @param {?object} vm - The VM.
  * @returns {boolean} True if it is loaded.
  */
@@ -56,8 +56,8 @@ const useConsoleExtensionLoaded = (vm) => {
 
 /**
  * The console button next to the green flag and stop: switches the stage and the
- * console. Shown when the project uses the console extension (or the console is shown),
- * and always in the Japanese tab, where the console is the stage of the program (B07: a
+ * console. Shown when the console extension is loaded (always in the Japanese mode) or the
+ * console is shown, and always in the Japanese tab, where the console is the stage of the program (B07: a
  * project that prints nothing could not show the console again once hidden).
  * The number is how many lines were printed while the console was hidden.
  * @param {object} props - The props.
