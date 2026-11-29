@@ -2092,7 +2092,7 @@ export default {
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのまま残ります。',
     'gui.problemSettingsModal.request': 'ほかの約束を頼む',
     'gui.problemSettingsModal.requestConfirm':
-        'Smalruby の開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？',
+        'スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？',
     'gui.problemSettingsModal.requestContent': '日本語モードの問題の約束を足してほしい。\n足したい約束の文:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
     'gui.problemSettingsModal.ok': '決定',

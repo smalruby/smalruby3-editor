@@ -58,7 +58,7 @@ const messages = defineMessages({
     },
     requestConfirm: {
         defaultMessage:
-            'You ask the developers of Smalruby to add a rule of the problem. Do you open the page to send feedback?',
+            'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
         description: 'Confirm dialog before the feedback form opens to ask for a rule of the problem',
         id: 'gui.problemSettingsModal.requestConfirm',
     },

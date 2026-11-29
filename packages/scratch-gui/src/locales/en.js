@@ -1763,7 +1763,7 @@ export default {
     'gui.problemSettingsModal.othersKept': 'The other comments stay as they are.',
     'gui.problemSettingsModal.request': 'Ask for another rule',
     'gui.problemSettingsModal.requestConfirm':
-        'You ask the developers of Smalruby to add a rule of the problem. Do you open the page to send feedback?',
+        'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
     'gui.problemSettingsModal.requestContent':
         'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
     'gui.problemSettingsModal.cancel': 'Cancel',

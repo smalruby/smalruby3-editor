@@ -2143,7 +2143,7 @@ export default {
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのままのこります。',
     'gui.problemSettingsModal.request': 'ほかのやくそくをたのむ',
     'gui.problemSettingsModal.requestConfirm':
-        'Smalruby のかいはつしゃに、もんだいのやくそくをたしてほしいとたのみます。フィードバックのがめんをひらきますか？',
+        'スモウルビーのかいはつしゃに、もんだいのやくそくをたしてほしいとたのみます。フィードバックのがめんをひらきますか？',
     'gui.problemSettingsModal.requestContent':
         'にほんごモードのもんだいのやくそくをたしてほしい。\nたしたいやくそくのぶん:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
