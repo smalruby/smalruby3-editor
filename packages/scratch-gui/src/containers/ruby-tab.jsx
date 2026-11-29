@@ -4,11 +4,13 @@ import { settingsOfSource } from '@smalruby/ja-notation';
 import VM from '@smalruby/scratch-vm';
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
+import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
+import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
 import RubyToolbar from '../components/ruby-toolbar/ruby-toolbar.jsx';
@@ -28,7 +30,7 @@ import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
-import { dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
+import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
 import {
@@ -235,6 +237,7 @@ const RubyTab = (props) => {
     const [autoCorrectEnabled, setAutoCorrectEnabled] = useState(() => loadBool(AUTO_CORRECT_ENABLED_KEY, true));
     const [autoCorrectSettings, setAutoCorrectSettings] = useState(loadAutoCorrectSettings);
     const [showAutoCorrectModal, setShowAutoCorrectModal] = useState(false);
+    const [showProblemSettingsModal, setShowProblemSettingsModal] = useState(false);
     const [showScriptPreview, setShowScriptPreview] = useState(false);
     const [previewCode, setPreviewCode] = useState('');
     const [dnclValidating, setDnclValidating] = useState(false);
@@ -817,10 +820,11 @@ const RubyTab = (props) => {
         }
     }, []);
 
-    // A pattern of settings picked from the menu (docs/dncl/design.md 4 章):
+    // A pattern of settings picked in the popup of 「問題の約束」 (docs/dncl/design.md 4 章):
     // the sentences at the top are written for it, and the program again by
     // them, so it means the same. One undo step takes it back.
     const handleSelectSettingsPattern = useCallback((patternId) => {
+        setShowProblemSettingsModal(false);
         if (!editorRef.current || !getPrism()) return;
         replaceEditorText(
             editorRef.current,
@@ -828,6 +832,21 @@ const RubyTab = (props) => {
             'smalruby.dnclSettingsPattern',
         );
     }, []);
+
+    const handleOpenProblemSettings = useCallback(() => {
+        handleDismissBubbleStable();
+        setShowProblemSettingsModal(true);
+    }, [handleDismissBubbleStable]);
+
+    const handleCloseProblemSettings = useCallback(() => {
+        setShowProblemSettingsModal(false);
+    }, []);
+
+    // The rules the program is written by, read from the sentences at its top (#2606).
+    const problemSettingsPatternId = useMemo(
+        () => (dnclMode ? dnclSettingsPatternId(dnclDisplayCode) : null),
+        [dnclMode, dnclDisplayCode],
+    );
 
     const handleInsertClass = useCallback(() => {
         if (!editorRef.current) return;
@@ -2145,14 +2164,21 @@ const RubyTab = (props) => {
                     onCopyProblemForm={handleCopyProblemForm}
                     readMode={problemFormShown}
                     onToggleReadMode={handleToggleReadMode}
-                    onSelectSettingsPattern={handleSelectSettingsPattern}
                     locale={locale}
                 />
                 {/* The name of the language over the editor of the Japanese tab
                     (docs/dncl/design.md 1 章) */}
                 {(dnclMode || dnclValidating) && (
                     <div className={styles.languageBand} data-testid="ruby-tab-language-band">
-                        {intl.formatMessage(languageBandMessages.japanese)}
+                        <span className={styles.languageName}>
+                            {intl.formatMessage(languageBandMessages.japanese)}
+                        </span>
+                        {dnclMode && (
+                            <ProblemSettingsBandItem
+                                patternId={problemSettingsPatternId}
+                                onChange={handleOpenProblemSettings}
+                            />
+                        )}
                     </div>
                 )}
                 <div
@@ -2243,6 +2269,13 @@ const RubyTab = (props) => {
                     settings={autoCorrectSettings}
                     onSettingChange={handleAutoCorrectSettingChange}
                     onRequestClose={handleCloseAutoCorrectSettings}
+                />
+            )}
+            {showProblemSettingsModal && (
+                <ProblemSettingsModal
+                    currentPatternId={problemSettingsPatternId}
+                    onDecide={handleSelectSettingsPattern}
+                    onRequestClose={handleCloseProblemSettings}
                 />
             )}
             {showScriptPreview && (

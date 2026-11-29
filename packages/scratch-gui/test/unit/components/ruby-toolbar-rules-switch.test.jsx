@@ -106,9 +106,6 @@ describe('ruby-toolbar: the more menu', () => {
             'ruby-toolbar-menu-copy-problem-form',
             'ruby-toolbar-menu-preview',
             'ruby-toolbar-menu-download-japanese',
-            'ruby-toolbar-menu-settings-heading',
-            'ruby-toolbar-menu-settings-pattern-example',
-            'ruby-toolbar-menu-settings-pattern-index-from-one',
             'ruby-toolbar-menu-auto-correct-settings',
         ]);
     });
@@ -123,8 +120,6 @@ describe('ruby-toolbar: the more menu', () => {
         expect(byTestId(container, 'ruby-toolbar-menu-download-japanese')).toHaveTextContent(
             '日本語のプログラムを保存（.txt）',
         );
-        expect(byTestId(container, 'ruby-toolbar-menu-settings-heading')).toHaveTextContent('問題の約束');
-        expect(byTestId(container, 'ruby-toolbar-menu-settings-pattern-example')).not.toHaveTextContent('設定');
     });
 
     test('saving the Japanese program calls its handler and closes the menu', () => {

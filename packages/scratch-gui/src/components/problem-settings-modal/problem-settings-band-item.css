@@ -1,0 +1,22 @@
+/* The rules of the problem stay whole in a narrow band; the name of the language gives way. */
+.item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex-shrink: 0;
+    margin-left: 0.375rem;
+}
+
+.separator {
+    opacity: 0.7;
+}
+
+.change {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}

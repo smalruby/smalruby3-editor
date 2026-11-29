@@ -143,11 +143,6 @@ const messages = defineMessages({
         defaultMessage: 'Show the line numbers and the rules, in the form of the test questions',
         description: 'Tooltip of the switch of the line numbers and the rules of the Japanese mode',
     },
-    problemSettingsHeading: {
-        id: 'gui.rubyToolbar.problemSettingsHeading',
-        defaultMessage: 'Rules of the problem',
-        description: 'Heading in the More menu of the Japanese mode over the patterns of the settings',
-    },
     previewRubyOfJapanese: {
         id: 'gui.rubyToolbar.previewRubyOfJapanese',
         defaultMessage: 'Preview the program in Ruby',
@@ -157,17 +152,6 @@ const messages = defineMessages({
         id: 'gui.rubyToolbar.saveJapaneseProgram',
         defaultMessage: 'Save the Japanese program (.txt)',
         description: 'More menu item of the Japanese mode: save the Japanese program as a text file',
-    },
-    settingsPatternExample: {
-        id: 'gui.rubyToolbar.settingsPatternExample',
-        defaultMessage: 'The form of the examples (indices from 0)',
-        description: 'More menu item of the Japanese mode: write the program by the settings of the examples',
-    },
-    settingsPatternIndexFromOne: {
-        id: 'gui.rubyToolbar.settingsPatternIndexFromOne',
-        defaultMessage: 'A problem whose indices start at 1',
-        description:
-            'More menu item of the Japanese mode: write the program by the settings of a problem whose indices start at 1',
     },
     previewRubyScript: {
         id: 'gui.rubyToolbar.previewRubyScript',

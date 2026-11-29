@@ -47,6 +47,8 @@ src/components/*
 # Smalruby-only directories (all contents included)
 !src/components/auto-correct-modal/
 !src/components/auto-correct-modal/**
+!src/components/problem-settings-modal/
+!src/components/problem-settings-modal/**
 !src/components/block-display-modal/
 !src/components/block-display-modal/**
 !src/components/bug-report-consent/

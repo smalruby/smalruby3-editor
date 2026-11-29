@@ -119,12 +119,10 @@
 | 行番号と罫線つきでコピー | `ruby-toolbar-menu-copy-problem-form` | 上の「コピー」 |
 | ルビーに直したものを確認 | `ruby-toolbar-menu-preview` | ルビータブの「ルビースクリプトを確認」と同じ画面。画面の題はメニューと同じ「ルビーに直したものを確認」 |
 | 日本語のプログラムを保存（.txt） | `ruby-toolbar-menu-download-japanese` | エディタのテキスト（行番号と罫線を付けない形）を、**UTF-8** のテキストファイル `<作品の名前>_<スプライトの名前>_japanese.txt` に保存する。読み込みなおせるように、行番号と罫線は付けない |
-| 見出し「問題の約束」 | `ruby-toolbar-menu-settings-heading` | — |
-| 例示の形（添字は 0 から） | `ruby-toolbar-menu-settings-pattern-example` | 下の「設定（冒頭の説明文）」 |
-| 添字が 1 から始まる問題 | `ruby-toolbar-menu-settings-pattern-index-from-one` | 同上 |
 | 自動置換設定 | `ruby-toolbar-menu-auto-correct-settings` | ルビータブと同じ |
 
 「ルビースクリプトを保存」と「クラスを挿入」は Ruby のための項目なので、日本語タブには出さない。ルビータブのメニューは変わらない。
+「問題の約束」はメニューに置かず、エディタの上の緑の帯から開く（下の「設定（冒頭の説明文）」）。メニューの中の見出しと項目では、とても大事な設定なのに何のことか分からなかったため。
 
 ### ブロック制限の通知と、すべてのブロックに戻す導線
 
@@ -371,7 +369,8 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。設定のパターンのメニューも使う）（`offerDnclIndexSetting`）
-- `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）。その他メニューの設定のパターン（`ruby-toolbar-menu-settings-pattern-example` / `ruby-toolbar-menu-settings-pattern-index-from-one`。見出し「問題の約束」の下。いまのパターンに ✓）
+- `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
+- `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、緑の帯のいまの約束と「変える」（`problem-settings-band-item.jsx`）。下の「設定（冒頭の説明文）」
 - `packages/scratch-gui/src/lib/dncl/dncl-download.js` — 「日本語のプログラムを保存（.txt）」のファイル名（`dnclTextFilename`）と中身（`dnclTextBlob`。UTF-8 のテキスト）
 
 #### UI / 状態管理
@@ -416,14 +415,17 @@ DNCL モードは特定のブロックに紐づくものではなく、**Ruby �
 | コメントの記号（`commentMarker`） | `// 「//」から行の終わりまでは，処理の対象とならない。` | `#` | `//` のとき、`//` はコメント（整数の商は `÷`）。`#` もコメントとして読む。Ruby では `#`、日本語に戻すときは `//` で書く |
 | 論理演算子の説明（`logicNote`） | `# 「and」は「かつ」を意味する論理演算子であり，…` の型の文 | 書かない | 変換は変えない（書き方はいつも `and` / `or` / `not`）。説明文があるかどうかだけを持つ |
 
-- 説明文は手で書いてもよいし、その他メニュー（⋯）の**設定のパターン**（見出し「問題の約束」の下）から選んでもよい（日本語タブのときだけ出る）。
+- 説明文は手で書いてもよいし、**「問題の約束」のポップアップ**で設定のパターンから選んでもよい（日本語タブのときだけ）。
+  - エディタの上の緑の帯に、いまの約束を出す: 「日本語（共通テスト用プログラム表記）｜ 問題の約束: 添字は 0 から　変える」（`ruby-tab-problem-settings`）。冒頭の文がどちらのパターンにもちょうど合わないとき（`//` をコメントにしたときなど）は「そのほか」。帯が狭いときは、言葉の名前のほうを「…」で切って約束を残す。
+  - 「変える」（`ruby-tab-problem-settings-change`）でポップアップ（`components/problem-settings-modal/`。自動置換設定と同じ大きさ・作り）を開く。中身は、説明の 2 文、パターンのカード（ラジオ。何が変わるかの小さな例つき）、選んだパターンで**プログラムの先頭に入る文**（`problem-settings-modal-sentences`。何も入らないときは「いまの約束の文は消えます」）、「ほかのコメントはそのまま残ります。」、「キャンセル」「決定」。
+  - はじめは、いまのパターンのカードが選ばれている。「そのほか」のときはどれも選ばれておらず、選ぶまで「決定」は押せない。
 
-  | パターン（メニュー） | 添字 | コメント | 論理演算子の説明 | data-testid |
-  |---|---|---|---|---|
-  | 例示の形（添字は 0 から） | 0 から | `#` | 書かない | `ruby-toolbar-menu-settings-pattern-example` |
-  | 添字が 1 から始まる問題 | 1 から | `#` | 書く（`and` / `or` / `not` の 3 文） | `ruby-toolbar-menu-settings-pattern-index-from-one` |
+  | パターン（カード） | 例（`Data = [10, 20, 30]` のとき `Data[1]` は） | 添字 | コメント | 論理演算子の説明 | data-testid |
+  |---|---|---|---|---|---|
+  | 例示の形（添字は 0 から） | 20 | 0 から | `#` | 書かない | `problem-settings-modal-pattern-example` |
+  | 添字が 1 から始まる問題 | 10 | 1 から | `#` | 書く（`and` / `or` / `not` の 3 文） | `problem-settings-modal-pattern-index-from-one` |
 
-  選ぶと、冒頭の設定の文を消してパターンの文を先頭に書き（ほかのコメントは残す）、プログラムを Ruby にしてからその設定で日本語に戻す（`dnclWithSettingsPattern`）。意味は変わらないので、添字は書きかわる（0 からで `A[0]` のプログラムを 1 からにすると `A[1]`）。Ruby にできないプログラムは、冒頭の文だけを書きかえる。1 回の Undo で戻る。メニューの ✓ は、冒頭の文がどちらかのパターンにちょうど合うときに付く（`//` をコメントにしたときなどはどちらにも付かない）。
+  「決定」（`problem-settings-modal-ok`）で、冒頭の設定の文を消してパターンの文を先頭に書き（ほかのコメントは残す）、プログラムを Ruby にしてからその設定で日本語に戻す（`dnclWithSettingsPattern`）。意味は変わらないので、添字は書きかわる（0 からで `A[0]` のプログラムを 1 からにすると `A[1]`）。Ruby にできないプログラムは、冒頭の文だけを書きかえる。1 回の Undo で戻る。「キャンセル」（`problem-settings-modal-cancel`）では何も変えない。
 - 自動置換（既定でオン）はコメントの中を変えないので、説明文の `，` は `，` のまま残る（`#` と、設定で `//` をコメントにしたときの `//` の後ろ。`「…」` の中の `#` はコメントにしない）。`,` で書いた文も同じ設定として読む。
 - 作品を保存して開き直しても設定は残る: 冒頭の文は Ruby のコメントになり、最初のブロックのコメントとして作品に保存される（`test/unit/lib/dncl/dncl-settings-project.test.js` が、ブロックにして保存し、開き直して日本語に戻すと同じ文と設定になることを確かめる）。
 - 添字が 1 から始まる設定のプログラムには、範囲外の添字の警告（`dncl-array-index-hint.js`）を出さない。
@@ -689,7 +691,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-roundtrip.test.js` — DNCL ↔ Ruby round-trip 安定性
   - `dncl-script-order.test.js` — ブロックを通っても書いた順に戻ること（関数をプログラムの後ろに定義した形・先に定義した形）と、ルビータブの Ruby は関数の定義を先に出すこと
   - `dncl-display-sync.test.js` — ターゲットが変わって Ruby が空ならエディタを空にすること、ブロックを全部消したら空にすること、設定・コメントだけの日本語と誤りのある日本語は空の Ruby で消さないこと
-- エディタ側の単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-index-setting.test.js`（注釈なし・設定済みでは聞かない・「いいえ」で何も変えない・「はい」で冒頭に 1 回の編集、違うところだけの書きかえ）、`test/unit/components/ruby-toolbar-settings-pattern.test.jsx`（メニューのパターン・✓・選んだときの呼び出し）、`dncl-problem-form-view.test.js`（罫線のデコレーションの位置・タブの字下げ・空の行の縦線・行番号の桁と欄の幅・読むモードと書くモードの切りかえ: フォーカス・クリック・入力・5 秒の待ち・貼り付け・ボタン・日本語モードの出入り）、`test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx`（自動置換のスイッチ: 両方のタブで `role="switch"`・`aria-checked`・押すと切りかわる）、`test/unit/components/ruby-toolbar-rules-switch.test.jsx`（日本語タブにスプライトを選ぶ部品が無い・スイッチは日本語タブだけ・`role="switch"` と `aria-checked`・フォーカスを動かさない・その他メニューの項目と並び・.txt の保存）、`test/unit/lib/dncl/dncl-download.test.js`（.txt のファイル名と UTF-8）。`marker-navigation.test.js`（誤りの表示を閉じるときにフォーカスを動かさない）。統合テスト `test/integration/dncl-problem-form.test.js`（スイッチ・入力・5 秒の待ち・クリック・貼り付け・緑の旗での切りかえ、読み込み直した直後の 1 回目の実行ボタン、Ruby に戻すと行番号と空白の点が戻ること）
+- エディタ側の単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-index-setting.test.js`（注釈なし・設定済みでは聞かない・「いいえ」で何も変えない・「はい」で冒頭に 1 回の編集、違うところだけの書きかえ）、`test/unit/components/problem-settings-modal.test.jsx`（「問題の約束」のポップアップ: はじめに選ばれるカード・先頭に入る文・決定で選んだパターン・キャンセルで変えない・「そのほか」では決定できない。緑の帯のいまの約束と「変える」）、`dncl-problem-form-view.test.js`（罫線のデコレーションの位置・タブの字下げ・空の行の縦線・行番号の桁と欄の幅・読むモードと書くモードの切りかえ: フォーカス・クリック・入力・5 秒の待ち・貼り付け・ボタン・日本語モードの出入り）、`test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx`（自動置換のスイッチ: 両方のタブで `role="switch"`・`aria-checked`・押すと切りかわる）、`test/unit/components/ruby-toolbar-rules-switch.test.jsx`（日本語タブにスプライトを選ぶ部品が無い・スイッチは日本語タブだけ・`role="switch"` と `aria-checked`・フォーカスを動かさない・その他メニューの項目と並び・.txt の保存）、`test/unit/lib/dncl/dncl-download.test.js`（.txt のファイル名と UTF-8）。`marker-navigation.test.js`（誤りの表示を閉じるときにフォーカスを動かさない）。統合テスト `test/integration/dncl-problem-form.test.js`（スイッチ・入力・5 秒の待ち・クリック・貼り付け・緑の旗での切りかえ、読み込み直した直後の 1 回目の実行ボタン、Ruby に戻すと行番号と空白の点が戻ること）
 - 補完と色分けの単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-snippets.test.js`（スニペットが標準の形（`:` と字下げ 4 つ・閉じのことばの行なし・`繰り返す:`）で、場所を埋めて入れたものがそのまま Ruby とブロックになり、Ruby から同じ日本語に戻ること）、`dncl-mode.test.js`（開始の行の後の字下げ・`and` / `or` / `not`・`繰り返す` の付いたことば・`を返す`・全角の `％` の色分け）
 - Round-trip テスト (左結合演算子の括弧除去): `packages/scratch-gui/test/unit/lib/ruby-roundtrip-puts-concat.test.js`
 - ブロック制限 UX の単体テスト:
