@@ -103,6 +103,10 @@ const isExtensionButtonDisabled = (d) =>
 const isExtensionLibraryOpen = (d) =>
     d.executeScript(`return document.querySelector('[class*="library-scroll-grid"]') !== null`);
 
+// The palette of the Japanese mode has 5 categories (control, operators, variables, my blocks and the
+// console, B32): more than that means that the full palette is back.
+const DNCL_TOOLBOX_CATEGORY_COUNT = 5;
+
 const getToolboxCategoryCount = (d) =>
     d.executeScript(
         `const toolbox = document.querySelector('.blocklyToolbox');` +
@@ -426,7 +430,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
                 `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
         );
         // Non-DNCL mode should have more categories than DNCL mode (which filters heavily)
-        expect(categoryCount).toBeGreaterThan(3);
+        expect(categoryCount).toBeGreaterThan(DNCL_TOOLBOX_CATEGORY_COUNT);
     });
 
     test('notice banner is shown on Code tab in DNCL mode', async () => {
@@ -466,7 +470,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         // Banner disappears and full toolbox is restored without tab switching
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
         await driver.wait(
-            async () => (await getToolboxCategoryCount(driver)) > 3,
+            async () => (await getToolboxCategoryCount(driver)) > DNCL_TOOLBOX_CATEGORY_COUNT,
             10000,
             'Toolbox categories were not restored after exiting DNCL mode via banner',
         );
@@ -539,7 +543,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
         await driver.wait(
-            async () => (await getToolboxCategoryCount(driver)) > 3,
+            async () => (await getToolboxCategoryCount(driver)) > DNCL_TOOLBOX_CATEGORY_COUNT,
             10000,
             'Toolbox categories were not restored after the Ruby tab',
         );
@@ -645,6 +649,6 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
                 `if (!toolbox || toolbox.style.display === 'none') return 0;` +
                 `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
         );
-        expect(categoryCount).toBeGreaterThan(3);
+        expect(categoryCount).toBeGreaterThan(DNCL_TOOLBOX_CATEGORY_COUNT);
     });
 });
