@@ -2,6 +2,7 @@
 // Japanese can write (docs/dncl/policy.md, "誤りの出ない作り"). Each block of the palette is
 // put alone, written in the Japanese and turned back: no error, and the same Ruby comes back.
 // The list of the blocks is the table of docs/dncl/README.md ("関連ブロック").
+import SmalrubyConsoleExtension from '@smalruby/scratch-vm/src/extensions/smalruby_console/index.js';
 import { DNCL_ALLOWED_BLOCKS, isDnclAllowedBlock } from '../../../../src/lib/dncl/dncl-block-filter';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
@@ -113,7 +114,11 @@ const dynamicPaletteOpcodes = () => {
     return filterDynamicCategoryXmlList(flyout, DNCL_ALLOWED_BLOCKS).map((e) => e.getAttribute('type'));
 };
 
-const CONSOLE_OPCODES = ['smalrubyConsole_print', 'smalrubyConsole_input', 'smalrubyConsole_inputInteger'];
+// The console category is shown whole in the Japanese mode (make-toolbox-xml), so its blocks are
+// the ones of the extension: a new console block has to be added to the table too.
+const CONSOLE_OPCODES = new SmalrubyConsoleExtension()
+    .getInfo()
+    .blocks.map((block) => `smalrubyConsole_${block.opcode}`);
 
 /**
  * Ruby → blocks → Ruby, as the code tab does.
