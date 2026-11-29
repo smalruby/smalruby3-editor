@@ -130,6 +130,36 @@ const SINGLE_QUOTES = "'\uFF07\u2018\u2019";
 const isSlash = (ch) => ch === '/' || ch === '\uFF0F';
 
 /**
+ * Whether a Ruby `#{` (half-width or full-width) starts at `index`.
+ * @param {string} code - The source code.
+ * @param {number} index - The character index.
+ * @returns {boolean} True for `#{`, `#\uFF5B`, `\uFF03{` and `\uFF03\uFF5B`.
+ */
+const isInterpolationStart = (code, index) =>
+    (code[index] === '#' || code[index] === '\uFF03') && (code[index + 1] === '{' || code[index + 1] === '\uFF5B');
+
+/**
+ * The index of the `}` that closes a `#{`, counting the braces in between
+ * (`#{h[{a: 1}]}`), or of the end of the line if it is not closed on its line.
+ * @param {string} code - The source code.
+ * @param {number} index - The index just after the `{` of `#{`.
+ * @returns {number} The index of the closing `}` (or `\uFF5D`), or of the `\n` (or the length of the code).
+ */
+const findInterpolationEnd = (code, index) => {
+    let depth = 0;
+    for (let i = index; i < code.length; i++) {
+        if (code[i] === '\n') return i;
+        if (code[i] === '{' || code[i] === '\uFF5B') {
+            depth++;
+        } else if (code[i] === '}' || code[i] === '\uFF5D') {
+            if (depth === 0) return i;
+            depth--;
+        }
+    }
+    return code.length;
+};
+
+/**
  * Find the string literals and the comments of the source with a simple state
  * machine. A string region is `[start, end]` (the indexes of its quotes); a
  * comment region is `[start, end]` from the first character after its mark to
@@ -139,8 +169,13 @@ const isSlash = (ch) => ch === '/' || ch === '\uFF0F';
  *
  * A comment starts with `#` (or `＃`). With `slashComments`, `//` (or `／／`)
  * starts one too (the Japanese tab, when its settings say so). With
- * `japanese`, `「…」` is a string as well and a string ends at the end of its
- * line, as the Japanese tab reads it.
+ * `japanese`, `「…」` is a string as well. Without `japanese`, a `#{…}` in
+ * a double-quoted string is code: the string is split into two regions there.
+ *
+ * A string ends at the end of its line, in both tabs. While a quote is being
+ * typed, the rest of the program has one quote too many: if a string went on
+ * to the next lines, the strings below would be read as code and be changed.
+ * The Japanese tab reads a string so too.
  * @param {string} code - The source code.
  * @param {object} [options] - How the source is read.
  * @param {boolean} [options.japanese] - Whether it is the Japanese tab's code.
@@ -162,7 +197,9 @@ const findRegions = (code, options = {}) => {
         const ch = code[i];
         const closers = closersOf(ch);
         if (closers) {
-            const start = i;
+            // A `#{…}` in a Ruby double-quoted string is code, not text.
+            const interpolates = !options.japanese && closers === DOUBLE_QUOTES;
+            let start = i;
             i++; // skip opening quote
             while (i < code.length) {
                 // A `\` in a 「…」 is text (the Japanese tab takes it as it is).
@@ -170,10 +207,21 @@ const findRegions = (code, options = {}) => {
                     i += 2; // skip escaped character
                     continue;
                 }
+                if (interpolates && isInterpolationStart(code, i)) {
+                    // The string stops before `#` and starts again at the `}`,
+                    // so `#`, `{`, `}` and the code between can be made half-width.
+                    strings.push([start, i]);
+                    start = findInterpolationEnd(code, i + 2);
+                    i = start;
+                    // Not closed on its line: the string ends with the line.
+                    if (code[i] !== '}' && code[i] !== '\uFF5D') break;
+                    i++;
+                    continue;
+                }
                 if (closers.includes(code[i])) {
                     break;
                 }
-                if (options.japanese && code[i] === '\n') {
+                if (code[i] === '\n') {
                     break;
                 }
                 i++;

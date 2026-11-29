@@ -166,6 +166,22 @@ describe('autoCorrect', () => {
             const settings = { ...allOn, replaceInStrings: true };
             expect(autoCorrect('x = "ＡＢＣ"', settings)).toBe('x = "ＡＢＣ"');
         });
+
+        test('should correct the code of a #{} in a double-quoted string', () => {
+            expect(autoCorrect('puts("ｘは#{ｘ ＋ １}！")', allOn)).toBe('puts("ｘは#{x + 1}！")');
+            expect(autoCorrect('puts("#｛ｎａｍｅ｝さん！")', allOn)).toBe('puts("#{name}さん！")');
+            expect(autoCorrect('puts("＃｛ｎａｍｅ｝さん！")', allOn)).toBe('puts("#{name}さん！")');
+        });
+
+        test('should end a #{} at its own } and keep the string after it', () => {
+            expect(autoCorrect('puts("#{ｈ[{ａ: １}]}ＡＢ")', allOn)).toBe('puts("#{h[{a: 1}]}ＡＢ")');
+        });
+
+        test('should not take #{} as code in single quotes, after a \\ or in the Japanese tab', () => {
+            expect(autoCorrect("puts('#{ｘ}')", allOn)).toBe("puts('#{ｘ}')");
+            expect(autoCorrect('puts("\\#{ｘ}")', allOn)).toBe('puts("\\#{ｘ}")');
+            expect(autoCorrect('表示する("#{ｘ}")', allOn, { japanese: true })).toBe('表示する("#{ｘ}")');
+        });
     });
 
     describe('multiline code', () => {
@@ -179,6 +195,15 @@ describe('autoCorrect', () => {
             const input = 'ｘ = "ＡＢＣ"\nｙ = １';
             const expected = 'x = "ＡＢＣ"\ny = 1';
             expect(autoCorrect(input, allOn)).toBe(expected);
+        });
+
+        test('should not change the strings of the next lines while a quote is being typed', () => {
+            expect(autoCorrect('ｙ = \u201D\nputs("ＡＢＣ")', allOn)).toBe('y = "\nputs("ＡＢＣ")');
+            expect(autoCorrect("ｙ = '\nputs('ＡＢＣ')", allOn)).toBe("y = '\nputs('ＡＢＣ')");
+        });
+
+        test('should end a #{} that is not closed on its line with the line', () => {
+            expect(autoCorrect('puts("#{ｘ\nputs("ＡＢＣ")', allOn)).toBe('puts("#{x\nputs("ＡＢＣ")');
         });
     });
 
