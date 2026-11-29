@@ -103,6 +103,10 @@ const isExtensionButtonDisabled = (d) =>
 const isExtensionLibraryOpen = (d) =>
     d.executeScript(`return document.querySelector('[class*="library-scroll-grid"]') !== null`);
 
+// The palette of the Japanese mode has 5 categories (control, operators, variables, my blocks and the
+// console, B32): more than that means that the full palette is back.
+const DNCL_TOOLBOX_CATEGORY_COUNT = 5;
+
 const getToolboxCategoryCount = (d) =>
     d.executeScript(
         `const toolbox = document.querySelector('.blocklyToolbox');` +
@@ -227,18 +231,22 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(true);
     });
 
-    test('the console extension is added only when the program prints', async () => {
+    test('the Japanese mode loads the console extension, and the project saves it only when the program prints', async () => {
         const isConsoleExtensionLoaded = () =>
             driver.executeScript("return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')");
+        const isConsoleExtensionSaved = () =>
+            driver.executeScript(
+                "return JSON.parse(window.smalruby.vm.toJSON()).extensions.includes('smalrubyConsole')",
+            );
         await loadInRubyMode(driver);
         await fillInRubyProgram('@x = 10\n');
         await waitForEditorValue(driver, '@x = 10');
 
-        // Opening the Japanese tab shows only the screen of the console
+        // Opening the Japanese tab loads the extension, so that the palette has the console (B32)
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
         await waitForTestIdPresence(driver, 'smalruby-console', true);
-        expect(await isConsoleExtensionLoaded()).toBe(false);
+        await driver.wait(isConsoleExtensionLoaded, 10000, 'The console extension was not loaded');
 
         // A program that does not print or read keeps the project without the extension
         await fillInRubyProgram('x = 3\n');
@@ -253,15 +261,36 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             10000,
             'The program was not converted into blocks',
         );
-        expect(await isConsoleExtensionLoaded()).toBe(false);
+        expect(await isConsoleExtensionSaved()).toBe(false);
 
-        // A program that prints is converted into the blocks of the console extension
+        // A program that prints is saved with the extension
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
         await fillInRubyProgram('表示する("こんにちは")\n');
         await waitForEditorValue(driver, '表示する("こんにちは")');
         await clickCodeTab(driver);
-        await driver.wait(isConsoleExtensionLoaded, 10000, 'The console extension was not added');
+        await driver.wait(isConsoleExtensionSaved, 10000, 'The project was not saved with the extension');
+    });
+
+    // A new project in the Japanese mode: the palette has the console from the start (B32).
+    test('the palette of a new project in the Japanese mode has the console', async () => {
+        await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    "return [...document.querySelectorAll('.blocklyToolbox .blocklyToolboxCategory')]" +
+                        ".some((e) => e.textContent.includes('コンソール'))",
+                ),
+            10000,
+            'The palette has no console',
+        );
+        expect(
+            await driver.executeScript(
+                "return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')",
+            ),
+        ).toBe(true);
     });
 
     // The Japanese program has no hat, so the green flag runs it as the run button does (Issue #2552).
@@ -401,7 +430,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
                 `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
         );
         // Non-DNCL mode should have more categories than DNCL mode (which filters heavily)
-        expect(categoryCount).toBeGreaterThan(3);
+        expect(categoryCount).toBeGreaterThan(DNCL_TOOLBOX_CATEGORY_COUNT);
     });
 
     test('notice banner is shown on Code tab in DNCL mode', async () => {
@@ -441,7 +470,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         // Banner disappears and full toolbox is restored without tab switching
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
         await driver.wait(
-            async () => (await getToolboxCategoryCount(driver)) > 3,
+            async () => (await getToolboxCategoryCount(driver)) > DNCL_TOOLBOX_CATEGORY_COUNT,
             10000,
             'Toolbox categories were not restored after exiting DNCL mode via banner',
         );
@@ -514,7 +543,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
         await driver.wait(
-            async () => (await getToolboxCategoryCount(driver)) > 3,
+            async () => (await getToolboxCategoryCount(driver)) > DNCL_TOOLBOX_CATEGORY_COUNT,
             10000,
             'Toolbox categories were not restored after the Ruby tab',
         );
@@ -620,6 +649,6 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
                 `if (!toolbox || toolbox.style.display === 'none') return 0;` +
                 `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
         );
-        expect(categoryCount).toBeGreaterThan(3);
+        expect(categoryCount).toBeGreaterThan(DNCL_TOOLBOX_CATEGORY_COUNT);
     });
 });

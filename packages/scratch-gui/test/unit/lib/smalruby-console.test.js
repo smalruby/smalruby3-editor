@@ -1,6 +1,8 @@
 import { getStageDimensions } from '../../../src/lib/screen-utils';
 import {
     hideSmalrubyConsole,
+    loadSmalrubyConsoleExtension,
+    shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
     showSmalrubyConsole,
     stageCanvasSize,
@@ -54,6 +56,47 @@ describe('shouldShowSmalrubyConsoleByDefault', () => {
                 activeTabIndex: BLOCKS_TAB_INDEX,
             }),
         ).toBe(false);
+    });
+});
+
+describe('shouldLoadSmalrubyConsoleExtension', () => {
+    test('loads the console extension in the Japanese mode, so that the palette has the console (B32)', () => {
+        expect(shouldLoadSmalrubyConsoleExtension({ dnclMode: true })).toBe(true);
+    });
+
+    test('does not load it out of the Japanese mode', () => {
+        expect(shouldLoadSmalrubyConsoleExtension({ dnclMode: false })).toBe(false);
+    });
+
+    test('does not load it in a lesson that does not allow the Japanese mode', () => {
+        expect(shouldLoadSmalrubyConsoleExtension({ dnclMode: true, dnclModeLocked: true })).toBe(false);
+    });
+});
+
+describe('loadSmalrubyConsoleExtension', () => {
+    const makeVm = (loaded) => ({
+        extensionManager: {
+            isExtensionLoaded: jest.fn(() => loaded),
+            loadExtensionURL: jest.fn(() => Promise.resolve()),
+        },
+    });
+
+    test('loads the console extension when it is not loaded yet', async () => {
+        const vm = makeVm(false);
+        await loadSmalrubyConsoleExtension(vm);
+        expect(vm.extensionManager.isExtensionLoaded).toHaveBeenCalledWith('smalrubyConsole');
+        expect(vm.extensionManager.loadExtensionURL).toHaveBeenCalledWith('smalrubyConsole');
+    });
+
+    test('does nothing when it is loaded already', async () => {
+        const vm = makeVm(true);
+        await loadSmalrubyConsoleExtension(vm);
+        expect(vm.extensionManager.loadExtensionURL).not.toHaveBeenCalled();
+    });
+
+    test('does nothing without the extension manager', async () => {
+        await expect(loadSmalrubyConsoleExtension(null)).resolves.toBeUndefined();
+        await expect(loadSmalrubyConsoleExtension({})).resolves.toBeUndefined();
     });
 });
 
