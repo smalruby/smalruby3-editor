@@ -1,7 +1,8 @@
 // === Smalruby: This file is Smalruby-specific (DNCL block filter) ===
 
 /**
- * Blocks allowed in DNCL mode.
+ * Blocks allowed in DNCL mode: only the blocks the Japanese can write and turn back into the
+ * same blocks (docs/dncl/README.md, "関連ブロック").
  *
  * Each entry is a block opcode or prefix pattern (ending with `_`).
  * Prefix patterns match all blocks in that category
@@ -23,26 +24,19 @@ const DNCL_ALLOWED_BLOCKS = [
     // Console: 表示する and 【外部からの入力】 (docs/dncl/design.md, chapter 5)
     'smalrubyConsole_',
 
-    // Variables: all
+    // Variables: no "show variable" / "hide variable" (the Japanese has no stage, #2629)
     'data_variable',
     'data_setvariableto',
     'data_changevariableby',
-    'data_showvariable',
-    'data_hidevariable',
 
-    // Lists: all
+    // Lists: the ones the Japanese writes (`L[i]`, `L に x を追加する`, `要素数(L)`, `含む(L, x)`).
+    // No "delete", "delete all", "insert", "item # of", "show list" and "hide list" (#2629).
     'data_listcontents',
     'data_addtolist',
-    'data_deleteoflist',
-    'data_deletealloflist',
-    'data_insertatlist',
     'data_replaceitemoflist',
     'data_itemoflist',
-    'data_itemnumoflist',
     'data_lengthoflist',
     'data_listcontainsitem',
-    'data_showlist',
-    'data_hidelist',
 
     // Procedures (My Blocks): all
     'procedures_definition',
