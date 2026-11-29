@@ -136,8 +136,11 @@ describe('the palette of the Japanese mode (#2629)', () => {
     });
 
     test('has none of the blocks the Japanese cannot write', () => {
-        Object.keys(NOT_IN_PALETTE).forEach((opcode) => expect(isDnclAllowedBlock(opcode)).toBe(false));
-        expect(dynamicPaletteOpcodes()).not.toEqual(expect.arrayContaining(['data_showvariable']));
+        const dynamic = dynamicPaletteOpcodes();
+        Object.keys(NOT_IN_PALETTE).forEach((opcode) => {
+            expect(isDnclAllowedBlock(opcode)).toBe(false);
+            expect(dynamic).not.toContain(opcode);
+        });
     });
 
     test.each(Object.entries(PALETTE))('%s is written in the Japanese and comes back', async (opcode, ruby) => {
