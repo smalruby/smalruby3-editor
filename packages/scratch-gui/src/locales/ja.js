@@ -1911,7 +1911,6 @@ export default {
     'gui.autoCorrectModal.fullwidthAlpha': '全角アルファベット → 半角アルファベット',
     'gui.autoCorrectModal.fullwidthSymbols': '全角記号 → 半角記号',
     'gui.autoCorrectModal.fullwidthSpace': '全角スペース → 半角スペース',
-    'gui.autoCorrectModal.replaceInStrings': '文字列も置き換える',
 
     ...lessonsMessages,
     ...activityDiagramMessages,
