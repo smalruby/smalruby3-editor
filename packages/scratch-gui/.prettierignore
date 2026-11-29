@@ -288,6 +288,7 @@ src/lib/*
 !src/lib/libraries/
 # Individual Smalruby files
 !src/lib/auto-correct.js
+!src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
@@ -747,6 +748,7 @@ test/unit/lib/*
 !test/unit/lib/ruby-to-blocks-converter/**
 # Individual Smalruby files
 !test/unit/lib/analytics.test.js
+!test/unit/lib/feedback-form.test.js
 !test/unit/lib/smalruby-console.test.js
 !test/unit/lib/image-viewer-math.test.js
 !test/unit/lib/auto-correct.test.js
