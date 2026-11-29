@@ -22,7 +22,7 @@ const told = (line, column, name) => ({
 
 describe('Ruby → DNCL: the variables of the stage (issue #1706)', () => {
     test('a variable of the stage is told where it is written and read', () => {
-        expect(rubyToDncl(lines('$a = 1', 'say($a)')).errors).toEqual([told(1, 1, '$a'), told(2, 5, '$a')]);
+        expect(rubyToDncl(lines('$a = 1', 'console.puts($a)')).errors).toEqual([told(1, 1, '$a'), told(2, 14, '$a')]);
     });
 
     test('a list of the stage is told, not the command it calls', () => {
@@ -34,6 +34,9 @@ describe('Ruby → DNCL: the variables of the stage (issue #1706)', () => {
     });
 
     test('a variable of the sprite is still written in the Japanese', () => {
-        expect(rubyToDncl(lines('@a = 1', 'say(@a)'))).toEqual({ dncl: lines('a = 1', '表示する(a)'), errors: [] });
+        expect(rubyToDncl(lines('@a = 1', 'console.puts(@a)'))).toEqual({
+            dncl: lines('a = 1', '表示する(a)'),
+            errors: [],
+        });
     });
 });

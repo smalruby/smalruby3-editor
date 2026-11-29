@@ -75,14 +75,48 @@ const UNSUPPORTED_COMMAND_ERROR_ID = 'unsupportedCommand';
 const isRubyCommandName = (name) => /^[A-Za-z_]/.test(name);
 
 /**
+ * The Ruby commands of the blocks of the stage that have a console block for the
+ * same thing: the "say" block (`say`, and `puts` / `print` / `p`, which the Ruby
+ * tab makes the say block) and "ask and wait" with "answer". The Japanese tab
+ * does not have them, so `表示する` and `【外部からの入力】` mean only the console,
+ * and their errors tell the console block to use (#2623).
+ */
+const STAGE_BLOCK_COMMANDS = {
+    say: 'say',
+    puts: 'say',
+    print: 'say',
+    p: 'say',
+    ask: 'ask',
+    ask_and_wait: 'ask',
+    answer: 'ask',
+};
+
+/**
+ * The block of the stage a Ruby command is (`say` or `ask`), or null.
+ * @param {string} name - The name of the command.
+ * @returns {?string} `say`, `ask` or null.
+ */
+const stageBlockOf = (name) =>
+    Object.prototype.hasOwnProperty.call(STAGE_BLOCK_COMMANDS, name) ? STAGE_BLOCK_COMMANDS[name] : null;
+
+/** The messages of the blocks of the stage the Japanese tab does not have, by `stageBlockOf`. */
+const STAGE_BLOCK_MESSAGES = {
+    say: '「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。',
+    ask: '「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。',
+};
+
+/**
  * The message of the unsupported command error.
  * @param {string} name - The name of the command.
  * @returns {string} The message.
  */
-const unsupportedCommandMessage = (name) =>
-    isRubyCommandName(name)
+const unsupportedCommandMessage = (name) => {
+    const stageBlock = stageBlockOf(name);
+    if (stageBlock) return STAGE_BLOCK_MESSAGES[stageBlock];
+    return isRubyCommandName(name)
         ? `「${name}」は日本語タブでは書けない命令です。ルビータブでは書けます。`
         : `「${name}」は定義されていない関数です。「関数 ${name}(…):」で定義してください。`;
+};
 
 /**
  * A line that starts with a Ruby keyword that jumps in a loop (`break`,
@@ -344,6 +378,7 @@ export {
     isRubyCommandName,
     POST_TEST_LOOP_ERROR_ID,
     POST_TEST_LOOP_MESSAGE,
+    stageBlockOf,
     STAGE_VARIABLE_ERROR_ID,
     stageVariableMessage,
     UNSUPPORTED_COMMAND_ERROR_ID,

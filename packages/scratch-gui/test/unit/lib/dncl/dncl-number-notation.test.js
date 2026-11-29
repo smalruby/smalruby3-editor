@@ -90,19 +90,19 @@ describe('Ruby → DNCL: the same numbers are told on the Ruby line (issue #1745
         ['@a = 0x5', '0x5', 6],
         ['@a = 1_000', '1_000', 6],
         ['@a = 1e3', '1e3', 6],
-        ['puts(0b101)', '0b101', 6],
+        ['console.puts(0b101)', '0b101', 14],
     ])('%s', (ruby, name, column) => {
         const { errors } = rubyToDncl(ruby);
         expect(numberErrors(errors)).toEqual([{ line: 1, column, name }]);
     });
 
     test('the line is the Ruby line', () => {
-        const { errors } = rubyToDncl(['@a = 1', 'puts(@a)', '@b = 1e3'].join('\n'));
+        const { errors } = rubyToDncl(['@a = 1', 'console.puts(@a)', '@b = 1e3'].join('\n'));
         expect(numberErrors(errors)).toEqual([{ line: 3, column: 6, name: '1e3' }]);
     });
 
     test('decimal numbers and numbers in strings have no error', () => {
-        expect(rubyToDncl('@a = 1.5\nputs("0x5")\n@b = 1.to_s # 1e3').errors).toEqual([]);
+        expect(rubyToDncl('@a = 1.5\nconsole.puts("0x5")\n@b = 1.to_s # 1e3').errors).toEqual([]);
     });
 });
 
@@ -136,7 +136,7 @@ describe('an integer with leading zeros (issue #1745)', () => {
         expect(numberErrors(rubyToDncl(ruby).errors)).toEqual([{ line: 1, column, name }]);
     });
 
-    test.each(['@a = 0', '@a = 0.5', '@a = 10', '@a = 1.05', '@a01 = 1', 'puts("017")'])(
+    test.each(['@a = 0', '@a = 0.5', '@a = 10', '@a = 1.05', '@a01 = 1', 'console.puts("017")'])(
         'Ruby %s has no number error',
         (ruby) => {
             expect(rubyToDncl(ruby).errors).toEqual([]);

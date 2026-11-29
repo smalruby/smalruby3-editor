@@ -208,7 +208,6 @@ describe('trailing # comment on block lines (Issue #1696)', () => {
                 'i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # a # b\n    表示する(i) # p\nを繰り返す # inc # e',
                 '@i = 1\nwhile @i <= 3 # a # b\n  console.puts(@i) # p\n  @i += 1\nend # inc # e',
             ],
-            ['input', 'ask("") # q\n@x = answer # a', 'x = 【外部からの入力】 # q # a', '@x = console.gets # q # a'],
         ])('%s', (name, ruby, dncl, rubyBack) => {
             expect(toDncl(ruby)).toBe(dncl);
             expect(toRuby(dncl)).toBe(rubyBack);

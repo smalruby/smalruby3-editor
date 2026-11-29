@@ -2153,6 +2153,10 @@ export default {
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
         '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください。',
+    'gui.rubyTab.dnclSayBlockError':
+        '「いう」は、にほんごタブではつかえないブロックです。コンソールの「(…) をひょうじする」をつかってください。',
+    'gui.rubyTab.dnclAskBlockError':
+        '「きいてまつ」と「こたえ」は、にほんごタブではつかえないブロックです。コンソールの「にゅうりょくする」をつかってください。',
     'gui.rubyTab.dnclUnsupportedCommandError':
         '「{name}」は、にほんごタブではかけないめいれいです。ルビータブではかけます。',
     'gui.rubyTab.dnclUnsupportedNotationError': '「{name}」は、にほんごタブではかけません。ルビータブではかけます。',

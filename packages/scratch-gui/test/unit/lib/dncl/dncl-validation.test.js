@@ -65,14 +65,14 @@ describe('DNCL mode switch validation', () => {
         });
 
         test('simple variable assignment and say', async () => {
-            const code = '@x = 10\nsay("hello", 1)\n';
+            const code = '@x = 10\nconsole.puts("hello")\n';
             const { valid, errors } = await validateForDncl(code);
             expect(errors).toHaveLength(0);
             expect(valid).toBe(true);
         });
 
         test('variable with if and say', async () => {
-            const code = ['@x = 10', 'if @x > 5', '  say("big", 1)', 'end', ''].join('\n');
+            const code = ['@x = 10', 'if @x > 5', '  console.puts("big")', 'end', ''].join('\n');
             const { valid } = await validateForDncl(code);
             expect(valid).toBe(true);
         });
@@ -80,14 +80,14 @@ describe('DNCL mode switch validation', () => {
 
     describe('invalid code (should block switch)', () => {
         test('when_flag_clicked breaks in DNCL round-trip', async () => {
-            const code = 'when_flag_clicked do\n  say("hello", 1)\nend\n';
+            const code = 'when_flag_clicked do\n  console.puts("hello")\nend\n';
             const { valid, errors } = await validateForDncl(code);
             expect(valid).toBe(false);
             expect(errors.length).toBeGreaterThan(0);
         });
 
         test('when_key_pressed is not supported in DNCL', async () => {
-            const code = 'when_key_pressed("a") do\n  say("hello", 1)\nend\n';
+            const code = 'when_key_pressed("a") do\n  console.puts("hello")\nend\n';
             const { valid, errors } = await validateForDncl(code);
             expect(valid).toBe(false);
             expect(errors.length).toBeGreaterThan(0);
@@ -130,7 +130,7 @@ describe('DNCL mode switch validation', () => {
         });
 
         test('when_clicked is not supported in DNCL', async () => {
-            const code = 'when_clicked do\n  say("hello", 1)\nend\n';
+            const code = 'when_clicked do\n  console.puts("hello")\nend\n';
             const { valid, errors } = await validateForDncl(code);
             expect(valid).toBe(false);
             expect(errors.length).toBeGreaterThan(0);
@@ -139,7 +139,7 @@ describe('DNCL mode switch validation', () => {
 
     describe('error message', () => {
         test('errors use the localized validation message', async () => {
-            const code = 'when_key_pressed("a") do\n  say("hello", 1)\nend\n';
+            const code = 'when_key_pressed("a") do\n  console.puts("hello")\nend\n';
             const { errors } = await validateForDncl(code);
             for (const err of errors) {
                 expect(err.text).toBe(DNCL_VALIDATION_MESSAGE);

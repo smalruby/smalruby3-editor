@@ -35,4 +35,19 @@ describe('makeToolboxXML: extensions in the Japanese mode', () => {
         expect(xml).toContain('id="smalrubyConsole"');
         expect(xml).toContain('id="pen"');
     });
+
+    test('hides the looks and sensing categories (say, ask and answer; #2623)', () => {
+        const xml = toolbox(true);
+        expect(xml).not.toContain('id="looks"');
+        expect(xml).not.toContain('id="sensing"');
+        expect(xml).not.toContain('looks_sayforsecs');
+        expect(xml).not.toContain('sensing_askandwait');
+        expect(xml).toContain('id="operators"');
+    });
+
+    test('shows the looks and sensing categories out of the Japanese mode', () => {
+        const xml = toolbox(false);
+        expect(xml).toContain('id="looks"');
+        expect(xml).toContain('id="sensing"');
+    });
 });

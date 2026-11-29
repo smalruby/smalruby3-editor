@@ -167,23 +167,16 @@ const isConsole = (node, r) => {
 };
 
 /**
- * A call without a receiver that is `表示する`: the "say" of Ruby's `puts`,
- * `print`, `p` (the programs of the Japanese mode before the console, and of
- * the Ruby tab). Written again from the Japanese, it prints in the console.
+ * `console.puts(x)` (the console block) that is `表示する`. `puts`, `print`,
+ * `p` and `say` without a receiver are the "say" block of the stage, which the
+ * Japanese tab does not have, so `表示する` means only the console (#2623):
+ * they are told as commands with no Japanese, and the blocks are not changed.
  * @param {object} call - The call.
  * @param {object} r - The helpers of ja-notation.
  * @returns {?object} The Japanese.
  */
-const display = (call, r) => (call.receiver ? null : r.call('表示する', displayArgs(call.args, r)));
-
-/**
- * `puts` that is `表示する`: `console.puts(x)` (the console block) or `puts(x)`.
- * @param {object} call - The call.
- * @param {object} r - The helpers of ja-notation.
- * @returns {?object} The Japanese.
- */
-const consoleOrDisplay = (call, r) =>
-    call.receiver && isConsole(call.receiver, r) ? r.call('表示する', displayArgs(call.args, r)) : display(call, r);
+const consoleDisplay = (call, r) =>
+    call.receiver && isConsole(call.receiver, r) ? r.call('表示する', displayArgs(call.args, r)) : null;
 
 /**
  * A method of one value that is a built-in of one argument (`x.to_i` → `整数(x)`).
@@ -195,16 +188,7 @@ const builtinOfReceiver = (name) => (call, r) =>
 
 /** What the calls of Smalruby's Ruby are in the Japanese. */
 const rubyCalls = {
-    puts: consoleOrDisplay,
-    print: display,
-    p: display,
-    // `say(x, 2)` shows for 2 seconds: the Japanese has no time, so it is dropped.
-    say: (call, r) => {
-        if (call.receiver) return null;
-        const last = call.args[call.args.length - 1];
-        const timed = call.args.length >= 2 && /^(?:Integer|Float)Node$/.test(r.typeOf(last));
-        return r.call('表示する', displayArgs(timed ? call.args.slice(0, -1) : call.args, r));
-    },
+    puts: consoleDisplay,
     rand: (call, r) =>
         call.receiver
             ? null
@@ -233,17 +217,6 @@ const rubyCalls = {
 };
 
 /**
- * Whether a call is `answer` (the answer of the last question).
- * @param {object} node - The node.
- * @param {object} r - The helpers of ja-notation.
- * @returns {boolean} True if it is.
- */
-const isAnswer = (node, r) => {
-    const call = r.callOf(node);
-    return Boolean(call && call.name === 'answer' && !call.receiver && call.args && call.args.length === 0);
-};
-
-/**
  * Whether a node is `console.gets` (the input block of the console).
  * @param {object} node - The node.
  * @param {object} r - The helpers of ja-notation.
@@ -261,29 +234,16 @@ const isConsoleInput = (node, r) => {
 };
 
 /**
- * An input: `console.gets` (the input block of the console) on its own line, or
- * `ask("")` and the answer on the next line (the programs of the Japanese mode
- * before the console); made an integer for `【整数を入力】`.
+ * An input: `console.gets` (the input block of the console) on its own line,
+ * made an integer for `【整数を入力】`. `ask` and `answer` (the question of the
+ * stage) are not inputs: the Japanese tab does not have them, so
+ * `【外部からの入力】` means only the console (#2623).
  */
 const rubyInput = {
     kindOfAlone: (value, r) => {
         if (isConsoleInput(value, r)) return 'external';
         const call = r.callOf(value);
         if (call && call.name === 'to_i' && call.args && call.args.length === 0 && isConsoleInput(call.receiver, r)) {
-            return 'integer';
-        }
-        return null;
-    },
-    isQuestion: (call, r) =>
-        !call.receiver &&
-        (call.name === 'ask' || call.name === 'ask_and_wait') &&
-        call.args &&
-        call.args.length === 1 &&
-        r.text(call.args[0]) === '""',
-    kindOf: (value, r) => {
-        if (isAnswer(value, r)) return 'external';
-        const call = r.callOf(value);
-        if (call && call.name === 'to_i' && call.args && call.args.length === 0 && isAnswer(call.receiver, r)) {
             return 'integer';
         }
         return null;
