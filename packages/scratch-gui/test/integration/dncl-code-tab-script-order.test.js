@@ -109,6 +109,18 @@ describe('The Japanese tab after the Code tab (Issue #2577)', () => {
         expect(await getEditorValue(driver)).toBe(FUNCTIONS_BETWEEN_CALLS);
     });
 
+    // Running takes the Ruby the blocks give back, which puts the function definitions first: the
+    // run must keep the written order (Issue #2620).
+    test('running after the Code tab keeps the order of the functions', async () => {
+        await openJapaneseTabWith(driver, FUNCTIONS_BETWEEN_CALLS);
+        await throughCodeTab(driver, 1500);
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await pause(2000);
+        expect(await getEditorValue(driver)).toBe(FUNCTIONS_BETWEEN_CALLS);
+        await throughCodeTab(driver, 1500);
+        expect(await getEditorValue(driver)).toBe(FUNCTIONS_BETWEEN_CALLS);
+    });
+
     // 30 round trips take about a minute, longer on a slow CI runner than the 95 s of the helper.
     test('coming back from the Code tab 30 times never falls back to the Ruby tab', async () => {
         await openJapaneseTabWith(driver, FUNCTION_AFTER_MAIN);
