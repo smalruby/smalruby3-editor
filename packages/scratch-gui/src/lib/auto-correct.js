@@ -203,7 +203,8 @@ const findRegions = (code, options = {}) => {
             i++; // skip opening quote
             while (i < code.length) {
                 // A `\` in a 「…」 is text (the Japanese tab takes it as it is).
-                if (code[i] === '\\' && closers !== '\u300D') {
+                // A `\` at the end of a line does not carry the string on to the next line.
+                if (code[i] === '\\' && closers !== '\u300D' && code[i + 1] !== '\n') {
                     i += 2; // skip escaped character
                     continue;
                 }

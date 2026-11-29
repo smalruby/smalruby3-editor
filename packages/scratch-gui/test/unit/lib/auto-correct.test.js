@@ -202,6 +202,10 @@ describe('autoCorrect', () => {
             expect(autoCorrect("ｙ = '\nputs('ＡＢＣ')", allOn)).toBe("y = '\nputs('ＡＢＣ')");
         });
 
+        test('should end a string with its line also after a \\ at the end of the line', () => {
+            expect(autoCorrect('puts("ａ\\\nputs("ＡＢＣ")', allOn)).toBe('puts("ａ\\\nputs("ＡＢＣ")');
+        });
+
         test('should end a #{} that is not closed on its line with the line', () => {
             expect(autoCorrect('puts("#{ｘ\nputs("ＡＢＣ")', allOn)).toBe('puts("#{x\nputs("ＡＢＣ")');
         });
