@@ -40,10 +40,23 @@ describe('isDnclAllowedBlock', () => {
         expect(isDnclAllowedBlock('sensing_touchingobject')).toBe(false);
     });
 
-    test('allows all data blocks', () => {
+    test('allows the data blocks the Japanese writes', () => {
         expect(isDnclAllowedBlock('data_setvariableto')).toBe(true);
         expect(isDnclAllowedBlock('data_addtolist')).toBe(true);
         expect(isDnclAllowedBlock('data_lengthoflist')).toBe(true);
+    });
+
+    test('rejects the data blocks the Japanese cannot write (#2629)', () => {
+        [
+            'data_showvariable',
+            'data_hidevariable',
+            'data_showlist',
+            'data_hidelist',
+            'data_deleteoflist',
+            'data_deletealloflist',
+            'data_insertatlist',
+            'data_itemnumoflist',
+        ].forEach((opcode) => expect(isDnclAllowedBlock(opcode)).toBe(false));
     });
 
     test('rejects all motion blocks', () => {

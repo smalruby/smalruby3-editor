@@ -226,12 +226,13 @@ class Blocks extends React.Component {
         // === Smalruby: Start of lesson dynamic category filtering ===
         // Variables / My Blocks are built by these callbacks each time the flyout is shown, so the
         // lesson / tutorial allowedBlocks has to be applied here (make-toolbox-xml cannot see them).
+        // The Japanese mode narrows them too (getDynamicCategoryAllowedIds).
         this.workspace.registerToolboxCategoryCallback(
             'VARIABLE',
             ws => applyBlockDefaultsToElements(
                 filterDynamicCategoryXmlList(
                     this.ScratchBlocks.ScratchVariables.getVariablesCategory(ws),
-                    this.getTutorialAllowedBlockIds()
+                    this.getDynamicCategoryAllowedIds()
                 ),
                 this.getTutorialBlockDefaults()
             )
@@ -241,7 +242,7 @@ class Blocks extends React.Component {
             ws => applyBlockDefaultsToElements(
                 filterDynamicCategoryXmlList(
                     this.ScratchBlocks.ScratchProcedures.getProceduresCategory(ws),
-                    this.getTutorialAllowedBlockIds()
+                    this.getDynamicCategoryAllowedIds()
                 ),
                 this.getTutorialBlockDefaults()
             )
@@ -786,6 +787,19 @@ class Blocks extends React.Component {
         return ids;
     }
     // === Smalruby: End of lesson dynamic category filtering ===
+
+    // === Smalruby: Start of DNCL dynamic category filtering ===
+    /**
+     * The opcodes the Variables / My Blocks flyouts keep, or null when they are not narrowed.
+     * The Japanese mode keeps only the blocks the Japanese can write (no "show variable",
+     * "delete of list" and so on, #2629), the same list as the other categories.
+     * @returns {?Array.<string>} allowed opcodes.
+     */
+    getDynamicCategoryAllowedIds () {
+        if (this.props.dnclMode) return DNCL_ALLOWED_BLOCKS;
+        return this.getTutorialAllowedBlockIds();
+    }
+    // === Smalruby: End of DNCL dynamic category filtering ===
 
     // === Smalruby: Start of lesson palette block defaults ===
     /**
