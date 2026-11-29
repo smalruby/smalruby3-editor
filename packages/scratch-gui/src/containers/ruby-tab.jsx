@@ -62,6 +62,8 @@ import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
 import {
     hideSmalrubyConsole,
+    loadSmalrubyConsoleExtension,
+    shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
     showSmalrubyConsole,
 } from '../lib/smalruby-console.js';
@@ -1655,14 +1657,21 @@ const RubyTab = (props) => {
 
     // The console is the stage of the Japanese mode (docs/dncl/design.md 5 章): it is shown while the
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
-    // tab shows it too, B31), and the Ruby tab gives the stage back. Only the screen is shown: the
-    // console extension is added by the conversion when the program prints or reads
-    // (`表示する` / `入力する`). The editing target is a dependency so that the console comes back
-    // after a project is loaded.
+    // tab shows it too, B31), and the Ruby tab gives the stage back. The editing target is a dependency
+    // so that the console comes back after a project is loaded.
     const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({ dnclMode, dnclModeLocked, activeTabIndex });
     useEffect(() => {
         if (showsConsoleByDefault) onShowSmalrubyConsole?.();
     }, [showsConsoleByDefault, editingTarget]);
+    // The palette of the Japanese mode offers the console blocks (`表示する` / `【外部からの入力】`)
+    // from the start, in a new project too (B32). Loading the extension does not change the project:
+    // a project saves only the extensions its blocks use.
+    useEffect(() => {
+        if (!shouldLoadSmalrubyConsoleExtension({ dnclMode, dnclModeLocked })) return;
+        loadSmalrubyConsoleExtension(vm).catch((error) => {
+            console.error('Failed to load the console extension:', error); // eslint-disable-line no-console
+        });
+    }, [dnclMode, dnclModeLocked, editingTarget]);
     useEffect(() => {
         if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
     }, [activeTabIndex]);

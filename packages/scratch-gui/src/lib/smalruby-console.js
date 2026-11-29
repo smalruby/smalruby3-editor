@@ -9,10 +9,8 @@ const SMALRUBY_CONSOLE_EXTENSION_ID = 'smalrubyConsole';
 
 /**
  * Show the console in place of the stage, unless the user hid it with the `>_` button.
- * The Japanese tab calls this: the console is the stage of a Japanese program. Only the screen is shown: the console extension is
- * added to the project by the conversion from Japanese to Ruby, when the program has
- * `表示する` or `入力する` (its blocks), so a program that does not print or read keeps
- * the project without the extension.
+ * The Japanese tab calls this: the console is the stage of a Japanese program. Only the screen is
+ * shown here: the extension is loaded by `loadSmalrubyConsoleExtension`.
  * @param {Function} dispatch - The Redux dispatch.
  */
 const showSmalrubyConsole = (dispatch) => {
@@ -32,6 +30,33 @@ const showSmalrubyConsole = (dispatch) => {
  */
 const shouldShowSmalrubyConsoleByDefault = ({ dnclMode, dnclModeLocked = false, activeTabIndex }) =>
     Boolean(dnclMode) && !dnclModeLocked && activeTabIndex !== RUBY_TAB_INDEX;
+
+/**
+ * Whether the console extension should be loaded: in the Japanese mode, the palette of the Code
+ * tab must offer `表示する` and `【外部からの入力】` (the console blocks) even before the program
+ * prints or reads (B32, docs/dncl/policy.md の「誤りの出ない作り」).
+ * @param {object} state - The state of the editor.
+ * @param {boolean} state.dnclMode - Whether the program is written in Japanese.
+ * @param {boolean} [state.dnclModeLocked] - Whether a lesson does not allow the Japanese mode.
+ * @returns {boolean} Whether to load the console extension.
+ */
+const shouldLoadSmalrubyConsoleExtension = ({ dnclMode, dnclModeLocked = false }) =>
+    Boolean(dnclMode) && !dnclModeLocked;
+
+/**
+ * Load the console extension unless it is loaded. Loading adds the category to the palette only:
+ * a project saves the extensions its blocks use, so a program that does not print or read keeps
+ * the project without the extension.
+ * @param {object} vm - The VM.
+ * @returns {Promise} Resolved once the extension is loaded.
+ */
+const loadSmalrubyConsoleExtension = (vm) => {
+    const extensionManager = vm && vm.extensionManager;
+    if (!extensionManager || extensionManager.isExtensionLoaded(SMALRUBY_CONSOLE_EXTENSION_ID)) {
+        return Promise.resolve();
+    }
+    return extensionManager.loadExtensionURL(SMALRUBY_CONSOLE_EXTENSION_ID);
+};
 
 /**
  * Show the stage again in place of the console (the Ruby tab). The next Japanese tab
@@ -59,6 +84,8 @@ const stageCanvasSize = (rect, stageSize) => {
 export {
     SMALRUBY_CONSOLE_EXTENSION_ID,
     hideSmalrubyConsole,
+    loadSmalrubyConsoleExtension,
+    shouldLoadSmalrubyConsoleExtension,
     shouldShowSmalrubyConsoleByDefault,
     showSmalrubyConsole,
     stageCanvasSize,
