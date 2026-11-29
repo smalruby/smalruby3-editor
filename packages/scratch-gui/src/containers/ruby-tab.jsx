@@ -59,7 +59,11 @@ import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
-import { hideSmalrubyConsole, showSmalrubyConsole } from '../lib/smalruby-console.js';
+import {
+    hideSmalrubyConsole,
+    shouldShowSmalrubyConsoleByDefault,
+    showSmalrubyConsole,
+} from '../lib/smalruby-console.js';
 import { getUrlParams } from '../lib/url-params';
 import { showAlertWithTimeout, closeAlertWithId } from '../reducers/alerts';
 import {
@@ -1633,18 +1637,24 @@ const RubyTab = (props) => {
         if (exitDnclModeExternallyRequested) onClearExitDnclModeRequest?.();
     }, [exitDnclModeExternallyRequested, dnclModeLocked, locale, activeTabIndex]);
 
-    // The console is the stage of the Japanese tab (docs/dncl/design.md 5 章): it is shown while the
-    // Japanese tab shows the program in Japanese, and the Ruby tab gives the stage back. Only the
-    // screen is shown: the console extension is added by the conversion when the program prints
-    // or reads (`表示する` / `入力する`). The editing target is a dependency so that the console
-    // comes back after a project is loaded.
-    const japaneseTabActive = activeTabIndex === JAPANESE_TAB_INDEX;
+    // The console is the stage of the Japanese mode (docs/dncl/design.md 5 章): it is shown while the
+    // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
+    // tab shows it too, B31), and the Ruby tab gives the stage back. Only the screen is shown: the
+    // console extension is added by the conversion when the program prints or reads
+    // (`表示する` / `入力する`). The editing target is a dependency so that the console comes back
+    // after a project is loaded.
+    const showsConsoleByDefault = shouldShowSmalrubyConsoleByDefault({ dnclMode, dnclModeLocked, activeTabIndex });
     useEffect(() => {
-        if (dnclMode && japaneseTabActive) onShowSmalrubyConsole?.();
-    }, [dnclMode, japaneseTabActive, editingTarget]);
+        if (showsConsoleByDefault) onShowSmalrubyConsole?.();
+    }, [showsConsoleByDefault, editingTarget]);
     useEffect(() => {
         if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
     }, [activeTabIndex]);
+    // A lesson that does not allow Japanese gives the stage back too, even when it starts in the
+    // Code tab of the Japanese mode (the console shown there would hide the stage of the lesson).
+    useEffect(() => {
+        if (dnclModeLocked && dnclModeRef.current) onHideSmalrubyConsole?.();
+    }, [dnclModeLocked]);
 
     // Furigana toggle effect
     useEffect(() => {
