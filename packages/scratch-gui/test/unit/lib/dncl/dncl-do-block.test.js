@@ -87,12 +87,12 @@ describe('Ruby → DNCL: the end of a do block (issue #1665)', () => {
     });
 
     test('a do inside a string does not open a block', () => {
-        const ruby = lines('while @a < 1', '  puts("do")', '  say("a do", 1)', 'end');
+        const ruby = lines('while @a < 1', '  console.puts("do")', '  console.puts("a do")', 'end');
         expect(convert(ruby)).toBe(lines('a < 1 の間繰り返す:', '    表示する("do")', '    表示する("a do")'));
     });
 
     test('a do in a comment at the end of the line does not open a block', () => {
-        const ruby = lines('while @a < 1', '  move(1) # what to do', '  puts("#") # do', 'end');
+        const ruby = lines('while @a < 1', '  move(1) # what to do', '  console.puts("#") # do', 'end');
         expect(convert(ruby)).toBe(
             lines('a < 1 の間繰り返す:', '    move(1) # what to do', '    表示する("#") # do'),
         );

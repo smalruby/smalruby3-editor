@@ -147,7 +147,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
     test('valid code allows DNCL switch', async () => {
         await loadInRubyMode(driver);
-        await fillInRubyProgram('@x = 10\nsay("hello", 1)\n');
+        await fillInRubyProgram('@x = 10\nconsole.puts("hello")\n');
         await waitForEditorValue(driver, '@x = 10');
 
         // The Ruby tab has no Japanese button any more: Japanese is the Japanese tab
@@ -330,7 +330,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
     test('when_flag_clicked blocks DNCL switch', async () => {
         await loadInRubyMode(driver);
-        await fillInRubyProgram('when_flag_clicked do\n  say("hello", 1)\nend\n');
+        await fillInRubyProgram('when_flag_clicked do\n  console.puts("hello")\nend\n');
         await waitForEditorValue(driver, 'when_flag_clicked');
 
         await clickJapaneseTab(driver);

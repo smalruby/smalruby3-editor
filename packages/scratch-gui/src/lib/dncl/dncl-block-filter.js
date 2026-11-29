@@ -17,12 +17,8 @@ const DNCL_ALLOWED_BLOCKS = [
     // Operators: all
     'operator_',
 
-    // Looks: say with duration (表示する of the programs before the console)
-    'looks_sayforsecs',
-
-    // Sensing: ask/answer (【外部からの入力】 of the programs before the console)
-    'sensing_askandwait',
-    'sensing_answer',
+    // No looks and sensing blocks: 表示する and 【外部からの入力】 are the console only, not
+    // "say" and "ask and wait" of the stage (#2623).
 
     // Console: 表示する and 【外部からの入力】 (docs/dncl/design.md, chapter 5)
     'smalrubyConsole_',
@@ -72,7 +68,7 @@ const isDnclAllowedBlock = (opcode) =>
 /**
  * Categories that are completely hidden in DNCL mode.
  */
-const DNCL_HIDDEN_CATEGORIES = ['motion', 'sound', 'events'];
+const DNCL_HIDDEN_CATEGORIES = ['motion', 'looks', 'sound', 'events', 'sensing'];
 
 /**
  * Check if a category is hidden in DNCL mode.

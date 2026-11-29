@@ -28,15 +28,15 @@ describe('isDnclAllowedBlock', () => {
         expect(isDnclAllowedBlock('control_stop')).toBe(false);
     });
 
-    test('allows looks_sayforsecs (表示する) but not looks_say or looks_show', () => {
-        expect(isDnclAllowedBlock('looks_sayforsecs')).toBe(true);
+    test('rejects the looks blocks, also the say block (#2623)', () => {
+        expect(isDnclAllowedBlock('looks_sayforsecs')).toBe(false);
         expect(isDnclAllowedBlock('looks_say')).toBe(false);
         expect(isDnclAllowedBlock('looks_show')).toBe(false);
     });
 
-    test('allows sensing_askandwait (【外部からの入力】) but not sensing_touchingobject', () => {
-        expect(isDnclAllowedBlock('sensing_askandwait')).toBe(true);
-        expect(isDnclAllowedBlock('sensing_answer')).toBe(true);
+    test('rejects the sensing blocks, also ask and answer (#2623)', () => {
+        expect(isDnclAllowedBlock('sensing_askandwait')).toBe(false);
+        expect(isDnclAllowedBlock('sensing_answer')).toBe(false);
         expect(isDnclAllowedBlock('sensing_touchingobject')).toBe(false);
     });
 
@@ -72,6 +72,11 @@ describe('isDnclHiddenCategory', () => {
 
     test('hides events category', () => {
         expect(isDnclHiddenCategory('events')).toBe(true);
+    });
+
+    test('hides looks and sensing categories (#2623)', () => {
+        expect(isDnclHiddenCategory('looks')).toBe(true);
+        expect(isDnclHiddenCategory('sensing')).toBe(true);
     });
 
     test('does not hide control', () => {

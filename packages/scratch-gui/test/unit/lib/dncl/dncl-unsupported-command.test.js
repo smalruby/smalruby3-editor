@@ -190,7 +190,7 @@ describe('Ruby → DNCL: a command the Japanese mode does not have is told on it
     });
 
     test('code the Japanese mode has has no error', () => {
-        expect(rubyToDncl(lines('@x = 10', 'say("hello", 1)', 'console.puts(rand(1..6))')).errors).toEqual([]);
+        expect(rubyToDncl(lines('@x = 10', 'console.puts("hello")', 'console.puts(rand(1..6))')).errors).toEqual([]);
     });
 });
 

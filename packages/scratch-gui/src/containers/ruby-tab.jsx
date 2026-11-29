@@ -35,6 +35,7 @@ import {
     FORBIDDEN_PREFIX_ERROR_ID,
     isRubyCommandName,
     POST_TEST_LOOP_ERROR_ID,
+    stageBlockOf,
     STAGE_VARIABLE_ERROR_ID,
     UNSUPPORTED_COMMAND_ERROR_ID,
     UNSUPPORTED_NOTATION_ERROR_ID,
@@ -938,6 +939,21 @@ const RubyTab = (props) => {
                     },
                     { name: err.name },
                 );
+            }
+            // The say block and ask and answer of the stage tell the console block to use (#2623).
+            if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && stageBlockOf(err.name) === 'say') {
+                return intl.formatMessage({
+                    id: 'gui.rubyTab.dnclSayBlockError',
+                    defaultMessage:
+                        'The "say" block cannot be used in the Japanese tab. Use "print (…)" of the console instead.',
+                });
+            }
+            if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && stageBlockOf(err.name) === 'ask') {
+                return intl.formatMessage({
+                    id: 'gui.rubyTab.dnclAskBlockError',
+                    defaultMessage:
+                        'The "ask and wait" and "answer" blocks cannot be used in the Japanese tab. Use "input" of the console instead.',
+                });
             }
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID) {
                 return intl.formatMessage(

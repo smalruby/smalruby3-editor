@@ -1,6 +1,6 @@
 {
   "ruby-07ab982fbe": {
-    "ja": "もし direction > 90 ならば:\n    表示する(文字列(y_position))",
+    "ja": "もし direction > 90 ならば:\n    puts(文字列(y_position))",
     "errors": [
       {
         "line": 1,
@@ -11,6 +11,13 @@
       },
       {
         "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 2,
         "column": 8,
         "id": "unsupportedCommand",
         "name": "y_position",
@@ -18,13 +25,28 @@
       }
     ],
     "back": {
-      "ruby": "if @direction > 90\n  console.puts(@y_position.to_s)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-479055452c": {
-    "ja": "表示する(costume_number)",
+    "ja": "puts(costume_number)",
     "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
       {
         "line": 1,
         "column": 6,
@@ -34,8 +56,16 @@
       }
     ],
     "back": {
-      "ruby": "console.puts(@costume_number)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1365258296": {
@@ -55,7 +85,7 @@
     }
   },
   "ruby-22a7460321": {
-    "ja": "i = 1\ni <= x_position の間繰り返す:\n    表示する(i)\n    i += costume_number",
+    "ja": "i = 1\ni <= x_position の間繰り返す:\n    puts(i)\n    i += costume_number",
     "errors": [
       {
         "line": 2,
@@ -63,6 +93,13 @@
         "id": "unsupportedCommand",
         "name": "x_position",
         "message": "「x_position」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       },
       {
         "line": 4,
@@ -73,8 +110,16 @@
       }
     ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= @x_position\n  console.puts(@i)\n  @i += @costume_number\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-604fe0a397": {
@@ -102,11 +147,27 @@
     }
   },
   "ruby-2fdccc8f04": {
-    "ja": "表示する(\"x_position\")\na = 1 # x_position",
-    "errors": [],
+    "ja": "puts(\"x_position\")\na = 1 # x_position",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"x_position\")\n@a = 1 # x_position",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-58cf3ef45c": {
@@ -126,19 +187,51 @@
     }
   },
   "ruby-b5bb6c47cd": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-07b0faa6ff": {
-    "ja": "関数 greet():\n    表示する(\"hi\")\na = greet",
-    "errors": [],
+    "ja": "関数 greet():\n    puts(\"hi\")\na = greet",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "def greet()\n  console.puts(\"hi\")\nend\n@a = greet",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-115bfe2a31": {
@@ -158,11 +251,48 @@
     }
   },
   "ruby-c86e6cfe97": {
-    "ja": "a = 【外部からの入力】\nb = 乱数(1..6)\nc = 整数(a) + 要素数(b)\n表示する(真 and not 偽)",
-    "errors": [],
+    "ja": "ask(\"\")\na = answer\nb = 乱数(1..6)\nc = 整数(a) + 要素数(b)\nputs(真 and not 偽)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 5,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@a = console.gets\n@b = rand(1..6)\n@c = @a.to_i + @b.length\nconsole.puts(true && !false)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        },
+        {
+          "line": 5,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-0560bfb414": {
@@ -197,11 +327,27 @@
     }
   },
   "ruby-d3d541db91": {
-    "ja": "a, b = 1, 2\n表示する(a + b)",
-    "errors": [],
+    "ja": "a, b = 1, 2\nputs(a + b)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@a, @b = 1, 2\nconsole.puts(@a + @b)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-5185405f54": {
@@ -421,11 +567,27 @@
     }
   },
   "ruby-b58350ef0e": {
-    "ja": "表示する(文字列(a + 1))",
-    "errors": [],
+    "ja": "puts(文字列(a + 1))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts((@a + 1).to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-0aa55ce178": {
@@ -565,147 +727,435 @@
     }
   },
   "ruby-40184cb496": {
-    "ja": "表示する(-1, \"個\")",
-    "errors": [],
+    "ja": "puts(文字列(-1) + \"個\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(-1.to_s + \"個\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-0a2ba5c834": {
-    "ja": "i を 10 から 1 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 1 まで 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 1\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-eac61b8424": {
-    "ja": "i を 10 から 1 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 1 まで 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 1\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-0edccbf106": {
-    "ja": "i を 10 から 1 まで a + 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 1 まで a + 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 1\n  console.puts(@i)\n  @i += -(@a + 1)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1826f3c819": {
-    "ja": "i を 10 から 1 まで a + 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 1 まで a + 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 1\n  console.puts(@i)\n  @i += -(@a + 1)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ecb792978f": {
-    "ja": "i を 10 から 1 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 1 まで 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 1\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-40fd298179": {
-    "ja": "i を 1 から 10 まで 2 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 2 ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 2\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-666e4eeb94": {
-    "ja": "i を 0 から 10 まで 整数(s) ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 0 から 10 まで 整数(s) ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 0\nwhile @i <= 10\n  console.puts(@i)\n  @i += @s.to_i\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6325bde02c": {
-    "ja": "i を 0 から 10 まで s ÷ 2 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 0 から 10 まで s ÷ 2 ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 0\nwhile @i <= 10\n  console.puts(@i)\n  @i += (@s / 2).to_i\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ce706afc40": {
-    "ja": "i を 10 から 0 まで s ÷ 2 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 0 まで s ÷ 2 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 0\n  console.puts(@i)\n  @i += -((@s / 2).to_i)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-f52610a623": {
-    "ja": "i を 0 から 10 まで s ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 0 から 10 まで s ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 0\nwhile @i <= 10\n  console.puts(@i)\n  @i += @s\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-39dda102a3": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)\n\n",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    puts(i)\n\n",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 1\nend\n\n",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ab7c89e93a": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)\n\n",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    puts(i)\n\n",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 1\nend\n\n",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-874b62cf69": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す: # a # b\n    表示する(i) # c\nを繰り返す # d # e",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す: # a # b\n    puts(i) # c\nを繰り返す # d # e",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10 # a # b\n  console.puts(@i) # c\n  @i += 1\nend # d # e",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-cc6af134bb": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す: # a # b\n    表示する(i) # c\nを繰り返す # d # e",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す: # a # b\n    puts(i) # c\nを繰り返す # d # e",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10 # a # b\n  console.puts(@i) # c\n  @i += 1\nend # d # e",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-b4101ddb2f": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    j = 1\n    j <= 3 の間繰り返す:\n        j += 1\n        表示する(j)",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    j = 1\n    j <= 3 の間繰り返す:\n        j += 1\n        puts(j)",
+    "errors": [
+      {
+        "line": 6,
+        "column": 5,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3\n  @j = 1\n  while @j <= 3\n    @j += 1\n    console.puts(@j)\n  end\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 5,
+          "column": 9,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1fe6a5d5b4": {
-    "ja": "i = 1\ni <= 3 の間繰り返す:\n    i += 1\n    j を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n        表示する(j)",
-    "errors": [],
+    "ja": "i = 1\ni <= 3 の間繰り返す:\n    i += 1\n    j を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n        puts(j)",
+    "errors": [
+      {
+        "line": 6,
+        "column": 5,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3\n  @i += 1\n  @j = 1\n  while @j <= 3\n    console.puts(@j)\n    @j += 1\n  end\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 5,
+          "column": 9,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-d1af138e90": {
-    "ja": "i = 1\ni <= 3 の間繰り返す:\n    i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n        表示する(i)\n    i += 1",
-    "errors": [],
+    "ja": "i = 1\ni <= 3 の間繰り返す:\n    i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n        puts(i)\n    i += 1",
+    "errors": [
+      {
+        "line": 5,
+        "column": 5,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3\n  @i = 1\n  while @i <= 3\n    console.puts(@i)\n    @i += 1\n  end\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 9,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ba0cf5440f": {
@@ -717,35 +1167,99 @@
     }
   },
   "ruby-038864683e": {
-    "ja": "i = 1\ni <= 10 の間繰り返す:\n    i += 1\n    表示する(i)",
-    "errors": [],
+    "ja": "i = 1\ni <= 10 の間繰り返す:\n    i += 1\n    puts(i)",
+    "errors": [
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  @i += 1\n  console.puts(@i)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-dd5f709880": {
-    "ja": "i = 10\ni >= 1 の間繰り返す:\n    表示する(i)\n    i += -a + 1",
-    "errors": [],
+    "ja": "i = 10\ni >= 1 の間繰り返す:\n    puts(i)\n    i += -a + 1",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 1\n  console.puts(@i)\n  @i += -@a + 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-c2b1b186e6": {
-    "ja": "i = 1\ni <= 10 の間繰り返す:\n    表示する(i)\n    i += 乱数(3)",
-    "errors": [],
+    "ja": "i = 1\ni <= 10 の間繰り返す:\n    puts(i)\n    i += 乱数(3)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += rand(3)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-c67674a2f5": {
-    "ja": "i = 1\ni <= 10 の間繰り返す:\n    表示する(i)\n    i -= 1",
-    "errors": [],
+    "ja": "i = 1\ni <= 10 の間繰り返す:\n    puts(i)\n    i -= 1",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i -= 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6f77dfe34c": {
@@ -757,27 +1271,75 @@
     }
   },
   "ruby-286ce10d66": {
-    "ja": "i = 1\ni <= 100 の間繰り返す:\n    表示する(i)\n    i += i",
-    "errors": [],
+    "ja": "i = 1\ni <= 100 の間繰り返す:\n    puts(i)\n    i += i",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 100\n  console.puts(@i)\n  @i += @i\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-850efac48d": {
-    "ja": "i = 1\ni <= 10 の間繰り返す:\n    i = i * 2\n    表示する(i)\n    i += 1",
-    "errors": [],
+    "ja": "i = 1\ni <= 10 の間繰り返す:\n    i = i * 2\n    puts(i)\n    i += 1",
+    "errors": [
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  @i = @i * 2\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-b2c1584066": {
-    "ja": "i = 1\ni <= 10 の間繰り返す:\n    i += 1\n    表示する(i)\n    i += 1",
-    "errors": [],
+    "ja": "i = 1\ni <= 10 の間繰り返す:\n    i += 1\n    puts(i)\n    i += 1",
+    "errors": [
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  @i += 1\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-b58097df4a": {
@@ -789,107 +1351,315 @@
     }
   },
   "ruby-519406224b": {
-    "ja": "i = 1 # a\ni <= 10 の間繰り返す: # b\n    i += 1 # c\n    表示する(i) # d\nを繰り返す # e",
-    "errors": [],
+    "ja": "i = 1 # a\ni <= 10 の間繰り返す: # b\n    i += 1 # c\n    puts(i) # d\nを繰り返す # e",
+    "errors": [
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1 # a\nwhile @i <= 10 # b\n  @i += 1 # c\n  console.puts(@i) # d\nend # e",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-aed0b4f4d6": {
-    "ja": "表示する(\"a\", \"b\", \"c\")",
-    "errors": [],
+    "ja": "puts(\"a\" + \"b\" + \"c\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"a\" + \"b\" + \"c\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-938a12a4d1": {
-    "ja": "表示する(\"添字\", \" \", \"要素\")",
-    "errors": [],
+    "ja": "puts(\"添字\" + \" \" + \"要素\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"添字\" + \" \" + \"要素\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1d4c1565e6": {
-    "ja": "表示する(1, \"は\", 2, \"番目\")",
-    "errors": [],
+    "ja": "puts(文字列(1) + \"は\" + 文字列(2) + \"番目\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(1.to_s + \"は\" + 2.to_s + \"番目\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-a4ab20af7b": {
-    "ja": "表示する(a, \"は\", b)",
-    "errors": [],
+    "ja": "puts(文字列(a) + \"は\" + 文字列(b))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a.to_s + \"は\" + @b.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-b18df705da": {
-    "ja": "表示する(a + b)",
-    "errors": [],
+    "ja": "puts(a + b)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a + @b)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-fe55f457b1": {
-    "ja": "表示する(a, \"は\", b)",
-    "errors": [],
+    "ja": "puts(文字列(a) + \"は\" + 文字列(b))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a.to_s + \"は\" + @b.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-c24aeb57ff": {
-    "ja": "表示する(x + 1)",
-    "errors": [],
+    "ja": "puts(x + 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@x + 1)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1b8659c531": {
-    "ja": "表示する(\"a\", \"b\", \"c\")",
-    "errors": [],
+    "ja": "say(\"a\" + \"b\" + \"c\", 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"a\" + \"b\" + \"c\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-7826b0588b": {
-    "ja": "表示する(not x, y)",
-    "errors": [],
+    "ja": "puts(文字列(not x) + 文字列(y))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts((!@x).to_s + @y.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-e9fb87e710": {
-    "ja": "表示する(a, b + 1)",
-    "errors": [],
+    "ja": "puts(文字列(a) + 文字列(b + 1))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a.to_s + (@b + 1).to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-c90253c67d": {
-    "ja": "表示する(\"合計\", a * 2)",
-    "errors": [],
+    "ja": "puts(\"合計\" + 文字列(a * 2))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"合計\" + (@a * 2).to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-edca6f4828": {
-    "ja": "表示する(a + 1, b)",
-    "errors": [],
+    "ja": "puts(文字列(a + 1) + 文字列(b))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts((@a + 1).to_s + @b.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-9d84e5391b": {
@@ -1122,7 +1892,7 @@
     }
   },
   "ruby-b633dac76d": {
-    "ja": "a < 1 の間繰り返す:\n    move(1) # what to do\n    表示する(\"#\") # do",
+    "ja": "a < 1 の間繰り返す:\n    move(1) # what to do\n    puts(\"#\") # do",
     "errors": [
       {
         "line": 2,
@@ -1130,6 +1900,13 @@
         "id": "unsupportedCommand",
         "name": "move",
         "message": "「move」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -1141,16 +1918,53 @@
           "id": "unsupportedCommand",
           "name": "move",
           "message": "「move」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+        },
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
   },
   "ruby-c14318c6c6": {
-    "ja": "a < 1 の間繰り返す:\n    表示する(\"do\")\n    表示する(\"a do\")",
-    "errors": [],
+    "ja": "a < 1 の間繰り返す:\n    puts(\"do\")\n    say(\"a do\", 1)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "while @a < 1\n  console.puts(\"do\")\n  console.puts(\"a do\")\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6da82361be": {
@@ -1726,19 +2540,51 @@
     }
   },
   "ruby-2d36aba646": {
-    "ja": "表示する(namae + \"には「く」がある\")",
-    "errors": [],
+    "ja": "puts(namae + \"には「く」がある\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@namae + \"には「く」がある\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-fc72d91bce": {
-    "ja": "表示する(\"「く」がある\")",
-    "errors": [],
+    "ja": "puts(\"「く」がある\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"「く」がある\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-26e711ac71": {
@@ -1766,19 +2612,51 @@
     }
   },
   "ruby-9eb75f7825": {
-    "ja": "next = 1\nnext < 10 の間繰り返す:\n    next += 1\nbreak を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    表示する(break)\nnext == 1",
-    "errors": [],
+    "ja": "next = 1\nnext < 10 の間繰り返す:\n    next += 1\nbreak を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    puts(break)\nnext == 1",
+    "errors": [
+      {
+        "line": 7,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@next = 1\nwhile @next < 10\n  @next += 1\nend\n@break = 1\nwhile @break <= 3\n  console.puts(@break)\n  @break += 1\nend\n@next == 1",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 5,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-4eeec74912": {
-    "ja": "next = 1\nbreak = next + 1\nnext += break\n表示する(next)",
-    "errors": [],
+    "ja": "next = 1\nbreak = next + 1\nnext += break\nputs(next)",
+    "errors": [
+      {
+        "line": 4,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@next = 1\n@break = @next + 1\n@next += @break\nconsole.puts(@next)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-b26155f79f": {
@@ -1851,7 +2729,7 @@
     }
   },
   "ruby-f5152fd5b3": {
-    "ja": "i = 0\ni < 10 の間繰り返す:\n    i += 1\n    next unless @i > 5\n    表示する(i)",
+    "ja": "i = 0\ni < 10 の間繰り返す:\n    i += 1\n    next unless @i > 5\n    puts(i)",
     "errors": [
       {
         "line": 4,
@@ -1866,6 +2744,13 @@
         "id": "unsupportedNotation",
         "name": "unless",
         "message": "「unless」は日本語タブでは書けません。ルビータブでは書けます。"
+      },
+      {
+        "line": 5,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -1912,7 +2797,7 @@
     }
   },
   "ruby-9fcce08e32": {
-    "ja": "h = {}\n表示する(h[:a])",
+    "ja": "h = {}\nputs(h[:a])",
     "errors": [
       {
         "line": 1,
@@ -1920,6 +2805,13 @@
         "id": "unsupportedNotation",
         "name": "{}",
         "message": "「{}」は日本語タブでは書けません。ルビータブでは書けます。"
+      },
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       },
       {
         "line": 2,
@@ -1933,14 +2825,11 @@
       "ruby": null,
       "errors": [
         {
-          "line": 1,
-          "column": 5,
-          "message": "「{」が読めません"
-        },
-        {
           "line": 2,
-          "column": 8,
-          "message": "「:」が読めません"
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
@@ -1948,6 +2837,13 @@
   "ruby-6c853477e1": {
     "ja": "puts(1) unless @x",
     "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
       {
         "line": 1,
         "column": 9,
@@ -1978,6 +2874,13 @@
         "id": "unsupportedNotation",
         "name": "case",
         "message": "「case」は日本語タブでは書けません。ルビータブでは書けます。"
+      },
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -1989,6 +2892,13 @@
           "id": "forbiddenPrefix",
           "name": "@",
           "message": "日本語タブでは変数に「@」は使えません"
+        },
+        {
+          "line": 3,
+          "column": 3,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
@@ -2105,11 +3015,27 @@
     }
   },
   "ruby-c1afea4390": {
-    "ja": "表示する(\"017\")",
-    "errors": [],
+    "ja": "puts(\"017\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"017\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-dc5f09ac8b": {
@@ -2185,16 +3111,39 @@
     }
   },
   "ruby-1a508f0d78": {
-    "ja": "a = 1.5\n表示する(\"0x5\")\nb = 文字列(1) # 1e3",
-    "errors": [],
+    "ja": "a = 1.5\nputs(\"0x5\")\nb = 文字列(1) # 1e3",
+    "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@a = 1.5\nconsole.puts(\"0x5\")\n@b = 1.to_s # 1e3",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-58f23a4a46": {
-    "ja": "表示する(0b101)",
+    "ja": "puts(0b101)",
     "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
       {
         "line": 1,
         "column": 6,
@@ -2217,8 +3166,15 @@
     }
   },
   "ruby-ae927b97f8": {
-    "ja": "a = 1\n表示する(a)\nb = 1e3",
+    "ja": "a = 1\nputs(a)\nb = 1e3",
     "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
       {
         "line": 3,
         "column": 6,
@@ -2408,6 +3364,20 @@
     "ja": "x = ask(\"\")\nx = answer\nbegin\n  @a = @a + 1\nend until @a >= 3",
     "errors": [
       {
+        "line": 1,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
         "line": 3,
         "column": 1,
         "id": "postTestLoop",
@@ -2462,19 +3432,51 @@
     }
   },
   "ruby-658999bfe3": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-7c3d4a151e": {
-    "ja": "i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 0\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-7d9eff81cc": {
@@ -2494,59 +3496,171 @@
     }
   },
   "ruby-2eb0608b25": {
-    "ja": "表示する(乱数(1..10) + 5)",
-    "errors": [],
+    "ja": "puts(乱数(1..10) + 5)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(rand(1..10) + 5)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-07a67412bc": {
-    "ja": "表示する(乱数(1..10))",
-    "errors": [],
+    "ja": "puts(乱数(1..10))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(rand(1..10))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ecaff604c6": {
-    "ja": "表示する(整数(x))",
-    "errors": [],
+    "ja": "puts(整数(x))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@x.to_i)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ed8c543996": {
-    "ja": "表示する(絶対値(x))",
-    "errors": [],
+    "ja": "puts(絶対値(x))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@x.abs)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-36e67b9821": {
-    "ja": "表示する(整数(x))",
-    "errors": [],
+    "ja": "say(整数(x), 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@x.to_i)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-2a2b54cea0": {
-    "ja": "表示する(乱数(1..10) + 5)",
-    "errors": [],
+    "ja": "say(乱数(1..10) + 5, 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(rand(1..10) + 5)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-2cf24538ea": {
-    "ja": "表示する(乱数(1..10))",
-    "errors": [],
+    "ja": "say(乱数(1..10), 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(rand(1..10))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-231463adce": {
@@ -2566,27 +3680,75 @@
     }
   },
   "ruby-c7d88b1360": {
-    "ja": "表示する(変数 + \"バナナ\")",
-    "errors": [],
+    "ja": "say(変数 + \"バナナ\", 2)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@変数 + \"バナナ\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-ff724274a8": {
-    "ja": "表示する(a, \"x\", b)",
-    "errors": [],
+    "ja": "say(文字列(a) + \"x\" + 文字列(b), 3)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a.to_s + \"x\" + @b.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-4182ed5257": {
-    "ja": "表示する(\"\\\"x←1\")",
-    "errors": [],
+    "ja": "puts(\"\\\"x←1\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"\\\"x←1\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-68f02ecfe3": {
@@ -2598,11 +3760,27 @@
     }
   },
   "ruby-aef6dd3674": {
-    "ja": "表示する(\"a\\\\b\")",
-    "errors": [],
+    "ja": "puts(\"a\\\\b\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"a\\\\b\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-3767102b20": {
@@ -2646,107 +3824,343 @@
     }
   },
   "ruby-51f023929a": {
-    "ja": "表示する(含む(a, \"x.include?(y)\"))",
-    "errors": [],
+    "ja": "puts(含む(a, \"x.include?(y)\"))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a.include?(\"x.include?(y)\"))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-7c40a7dd98": {
-    "ja": "表示する(含む(\"abc\", \"b\"))",
-    "errors": [],
+    "ja": "puts(含む(\"abc\", \"b\"))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"abc\".include?(\"b\"))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-95efd5952e": {
-    "ja": "表示する('a.include?(b)')",
-    "errors": [],
+    "ja": "puts('a.include?(b)')",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts('a.include?(b)')",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-7c9cf205bc": {
-    "ja": "表示する(\"a && b || c\")",
-    "errors": [],
+    "ja": "puts(\"a && b || c\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"a && b || c\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-8b7144e773": {
-    "ja": "表示する(\"a.include?(b)\")",
-    "errors": [],
+    "ja": "puts(\"a.include?(b)\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"a.include?(b)\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-387f30b057": {
-    "ja": "表示する(\"rand(3)\")",
-    "errors": [],
+    "ja": "puts(\"rand(3)\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"rand(3)\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-880093b718": {
-    "ja": "表示する(\"true false\")",
-    "errors": [],
+    "ja": "puts(\"true false\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"true false\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-2077d6f8a5": {
-    "ja": "表示する(\"x = 1\")",
-    "errors": [],
+    "ja": "puts(\"x = 1\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"x = 1\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-e869f18661": {
-    "ja": "表示する(\"x.to_i\")",
-    "errors": [],
+    "ja": "puts(\"x.to_i\")",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"x.to_i\")",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-5cd44d0965": {
-    "ja": "もし a == \"#\" ならば: # c\n    表示する(a)",
-    "errors": [],
+    "ja": "もし a == \"#\" ならば: # c\n    puts(a)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @a == \"#\" # c\n  console.puts(@a)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-3f4ace887d": {
-    "ja": "# はじめ\nもし a > 0 ならば: # c\n    # なか\n    表示する(a)\nを実行する\n# おわり",
-    "errors": [],
+    "ja": "# はじめ\nもし a > 0 ならば: # c\n    # なか\n    puts(a)\nを実行する\n# おわり",
+    "errors": [
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "# はじめ\nif @a > 0 # c\n  # なか\n  console.puts(@a)\nend\n# おわり",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-9b9e548db4": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # c\n    表示する(i)\nを繰り返す # d",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # c\n    puts(i)\nを繰り返す # d",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3 # c\n  console.puts(@i)\n  @i += 1\nend # d",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-60da6f11c5": {
-    "ja": "もし a > 0 ならば: # c1\n    表示する(a)\nそうでなくもし a < 0 ならば: # c2\n    表示する(b)\nそうでなければ: # c3\n    表示する(c)\nを実行する # c4",
-    "errors": [],
+    "ja": "もし a > 0 ならば: # c1\n    puts(a)\nそうでなくもし a < 0 ならば: # c2\n    puts(b)\nそうでなければ: # c3\n    puts(c)\nを実行する # c4",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 6,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @a > 0 # c1\n  console.puts(@a)\nelsif @a < 0 # c2\n  console.puts(@b)\nelse # c3\n  console.puts(@c)\nend # c4",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 6,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-4f97f20639": {
@@ -2758,43 +4172,130 @@
     }
   },
   "ruby-fe55ee722c": {
-    "ja": "もし a > 0 ならば:\n    表示する(a)\nを実行する # c",
-    "errors": [],
+    "ja": "もし a > 0 ならば:\n    puts(a)\nを実行する # c",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @a > 0\n  console.puts(@a)\nend # c",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-04fb04bc33": {
-    "ja": "もし a > 0 ならば: # c\n    表示する(a)",
-    "errors": [],
+    "ja": "もし a > 0 ならば: # c\n    puts(a)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @a > 0 # c\n  console.puts(@a)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-2fee7980cb": {
-    "ja": "x = 【外部からの入力】 # c",
-    "errors": [],
+    "ja": "ask(\"\")\nx = answer # c",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = console.gets # c",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-20e60df7bd": {
-    "ja": "a < 3 の間繰り返す: # loop\n    もし a > 1 ならば: # if\n        表示する(a)\n    を実行する # end if\n    a = a + 1 # step\nを繰り返す # end loop",
-    "errors": [],
+    "ja": "a < 3 の間繰り返す: # loop\n    もし a > 1 ならば: # if\n        puts(a)\n    を実行する # end if\n    a = a + 1 # step\nを繰り返す # end loop",
+    "errors": [
+      {
+        "line": 3,
+        "column": 5,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "while @a < 3 # loop\n  if @a > 1 # if\n    console.puts(@a)\n  end # end if\n  @a = @a + 1 # step\nend # end loop",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 9,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1d1ca8d69a": {
-    "ja": "表示する(1) # move(2)",
-    "errors": [],
+    "ja": "puts(1) # move(2)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(1) # move(2)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-72a937ee53": {
@@ -2822,35 +4323,113 @@
     }
   },
   "ruby-472e25dad1": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # a # b\n    表示する(i) # p\nを繰り返す # inc # e",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # a # b\n    puts(i) # p\nを繰り返す # inc # e",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3 # a # b\n  console.puts(@i) # p\n  @i += 1\nend # inc # e",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-dddf8c4e71": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # a # b\n    表示する(i) # p\nを繰り返す # inc # e",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す: # a # b\n    puts(i) # p\nを繰り返す # inc # e",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3 # a # b\n  console.puts(@i) # p\n  @i += 1\nend # inc # e",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-0dae47428d": {
-    "ja": "x = 【外部からの入力】 # q # a",
-    "errors": [],
+    "ja": "ask(\"\")\nx = answer # q # a",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = console.gets # q # a",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-4377582ea1": {
-    "ja": "x = 【外部からの入力】 # q # a",
-    "errors": [],
+    "ja": "ask(\"\") # q\nx = answer # a",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = console.gets # q # a",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-5215e56679": {
@@ -2870,27 +4449,75 @@
     }
   },
   "ruby-4d44dd4e74": {
-    "ja": "関数 あいさつ():\n    表示する(\"こんにちは\")\nあいさつ()",
-    "errors": [],
+    "ja": "関数 あいさつ():\n    puts(\"こんにちは\")\nあいさつ()",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "def あいさつ()\n  console.puts(\"こんにちは\")\nend\nあいさつ()",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-c2470cd865": {
-    "ja": "関数 greet():\n    表示する(\"hi\")\ngreet",
-    "errors": [],
+    "ja": "関数 greet():\n    puts(\"hi\")\ngreet",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "def greet()\n  console.puts(\"hi\")\nend\ngreet",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-4e74e19313": {
-    "ja": "move = 1\n表示する(move)",
-    "errors": [],
+    "ja": "move = 1\nputs(move)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@move = 1\nconsole.puts(@move)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-3ef3655316": {
@@ -2978,7 +4605,7 @@
     }
   },
   "ruby-9716caf4c3": {
-    "ja": "もし key_pressed?(\"space\") ならば:\n    表示する(1)",
+    "ja": "もし key_pressed?(\"space\") ならば:\n    puts(1)",
     "errors": [
       {
         "line": 1,
@@ -2986,6 +4613,13 @@
         "id": "unsupportedCommand",
         "name": "key_pressed?",
         "message": "「key_pressed?」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -2997,16 +4631,53 @@
           "id": "unsupportedCommand",
           "name": "key_pressed?",
           "message": "「key_pressed?」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+        },
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
   },
   "ruby-60b44a062e": {
-    "ja": "x = 10\n表示する(\"hello\")\n表示する(乱数(1..6))",
-    "errors": [],
+    "ja": "x = 10\nsay(\"hello\", 1)\nputs(乱数(1..6))",
+    "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 3,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = 10\nconsole.puts(\"hello\")\nconsole.puts(rand(1..6))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 3,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-b7c07e7a0c": {
@@ -3305,6 +4976,13 @@
         "id": "unsupportedCommand",
         "name": "when_clicked",
         "message": "「when_clicked」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -3316,6 +4994,13 @@
           "id": "unsupportedCommand",
           "name": "when_clicked",
           "message": "「when_clicked」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+        },
+        {
+          "line": 2,
+          "column": 3,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
@@ -3329,6 +5014,13 @@
         "id": "unsupportedCommand",
         "name": "when_flag_clicked",
         "message": "「when_flag_clicked」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -3340,6 +5032,13 @@
           "id": "unsupportedCommand",
           "name": "when_flag_clicked",
           "message": "「when_flag_clicked」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+        },
+        {
+          "line": 2,
+          "column": 3,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
@@ -3353,6 +5052,13 @@
         "id": "unsupportedCommand",
         "name": "when_key_pressed",
         "message": "「when_key_pressed」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ],
     "back": {
@@ -3364,24 +5070,63 @@
           "id": "unsupportedCommand",
           "name": "when_key_pressed",
           "message": "「when_key_pressed」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+        },
+        {
+          "line": 2,
+          "column": 3,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
         }
       ]
     }
   },
   "ruby-a63e74fb43": {
-    "ja": "x = 10\n表示する(\"hello\")\n",
-    "errors": [],
+    "ja": "x = 10\nsay(\"hello\", 1)\n",
+    "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = 10\nconsole.puts(\"hello\")\n",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-9c85040659": {
-    "ja": "x = 10\nもし x > 5 ならば:\n    表示する(\"big\")\n",
-    "errors": [],
+    "ja": "x = 10\nもし x > 5 ならば:\n    say(\"big\", 1)\n",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = 10\nif @x > 5\n  console.puts(\"big\")\nend\n",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-0c9195f1d2": {
@@ -3521,19 +5266,51 @@
     }
   },
   "ruby-cb7c62d16c": {
-    "ja": "回数 を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    表示する(回数)",
-    "errors": [],
+    "ja": "回数 を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    say(回数, 1)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@回数 = 1\nwhile @回数 <= 5\n  console.puts(@回数)\n  @回数 += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6ca50474fe": {
-    "ja": "合計 = 0\ni を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    合計 += i\n表示する(合計)",
-    "errors": [],
+    "ja": "合計 = 0\ni を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    合計 += i\nsay(合計, 1)",
+    "errors": [
+      {
+        "line": 7,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@合計 = 0\n@i = 1\nwhile @i <= 10\n  @合計 += @i\n  @i += 1\nend\nconsole.puts(@合計)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 4,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-931705aea0": {
@@ -3601,51 +5378,147 @@
     }
   },
   "ruby-49f0a595c1": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    say(i, 1)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-48a6e1d3b2": {
-    "ja": "i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    say(i, 1)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 0\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-144d02d4bf": {
-    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    say(i, 1)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-001b1ca44e": {
-    "ja": "i を 0 から n まで 2 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 0 から n まで 2 ずつ増やしながら繰り返す:\n    say(i, 1)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 0\nwhile @i <= @n\n  console.puts(@i)\n  @i += 2\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-f8540561d0": {
-    "ja": "i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    say(i, 1)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 10\nwhile @i >= 0\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-56bd6a584b": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    j を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n        表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    j を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n        say(i, 1)",
+    "errors": [
+      {
+        "line": 5,
+        "column": 5,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3\n  @j = 1\n  while @j <= 3\n    console.puts(@i)\n    @j += 1\n  end\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 3,
+          "column": 9,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-22ff6f6ae1": {
@@ -3721,83 +5594,264 @@
     }
   },
   "ruby-c7861c0594": {
-    "ja": "a = 【外部からの入力】",
-    "errors": [],
+    "ja": "ask(\"\")\na = answer",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@a = console.gets",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-05cb2fad0a": {
-    "ja": "n = 【整数を入力】",
-    "errors": [],
+    "ja": "ask(\"\")\nn = 整数(answer)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@n = console.gets.to_i",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-8422e45088": {
-    "ja": "a = 【外部からの入力】",
-    "errors": [],
+    "ja": "ask_and_wait(\"\")\na = answer",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask_and_wait",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@a = console.gets",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask_and_wait",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-cbc736d277": {
-    "ja": "表示する(a)",
-    "errors": [],
+    "ja": "p(a)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "p",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "p",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-2a47cf172b": {
-    "ja": "表示する(a)",
-    "errors": [],
+    "ja": "print(a)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "print",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "print",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-7c8d155ded": {
-    "ja": "表示する(a)",
-    "errors": [],
+    "ja": "puts(a)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-76b592ca14": {
-    "ja": "表示する(a)",
-    "errors": [],
+    "ja": "say(a, 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-a21298923f": {
-    "ja": "表示する(a, b, c)",
-    "errors": [],
+    "ja": "say(a, b, c, 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a.to_s + @b.to_s + @c.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-642afbeca7": {
-    "ja": "表示する(a)",
-    "errors": [],
+    "ja": "say(a, 0.5)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-d63c113b17": {
-    "ja": "表示する(a)",
-    "errors": [],
+    "ja": "say(a, 2)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@a)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-bed971a784": {
@@ -3833,35 +5887,127 @@
     }
   },
   "ruby-4ac041d396": {
-    "ja": "表示する(表示する(x))",
-    "errors": [],
+    "ja": "p(p(x))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "p",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 1,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "p",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(console.puts(@x))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "p",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 1,
+          "column": 3,
+          "id": "unsupportedCommand",
+          "name": "p",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6e3123c670": {
-    "ja": "表示する(表示する(x))",
-    "errors": [],
+    "ja": "puts(puts(x))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 1,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(console.puts(@x))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 1,
+          "column": 6,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-3235f43023": {
-    "ja": "表示する(乱数(乱数(乱数(1..10))))",
-    "errors": [],
+    "ja": "puts(乱数(乱数(乱数(1..10))))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(rand(rand(rand(1..10))))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1496e444fc": {
-    "ja": "表示する(乱数(乱数(1..10)))",
-    "errors": [],
+    "ja": "say(乱数(乱数(1..10)), 1)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "say",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(rand(rand(1..10)))",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "say",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-3f89cf26c3": {
@@ -3961,11 +6107,27 @@
     }
   },
   "ruby-424f214fbb": {
-    "ja": "佐々木 = 7\n表示する(佐々木)",
-    "errors": [],
+    "ja": "佐々木 = 7\nputs(佐々木)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@佐々木 = 7\nconsole.puts(@佐々木)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-bb37969227": {
@@ -4009,27 +6171,89 @@
     }
   },
   "ruby-54ff0e8e7d": {
-    "ja": "表示する(x)",
-    "errors": [],
+    "ja": "puts(x)",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(@x)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6ef00f586a": {
-    "ja": "もし x > 0 ならば:\n    表示する(x)",
-    "errors": [],
+    "ja": "もし x > 0 ならば:\n    puts(x)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @x > 0\n  console.puts(@x)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-61c7f55e11": {
-    "ja": "もし x > 0 ならば:\n    表示する(x)\nそうでなければ:\n    表示する(y)",
-    "errors": [],
+    "ja": "もし x > 0 ならば:\n    puts(x)\nそうでなければ:\n    puts(y)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      },
+      {
+        "line": 4,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @x > 0\n  console.puts(@x)\nelse\n  console.puts(@y)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        },
+        {
+          "line": 4,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-6fc293d44c": {
@@ -4049,19 +6273,51 @@
     }
   },
   "ruby-079cddd189": {
-    "ja": "i を 3 から 1 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 3 から 1 まで 1 ずつ減らしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 3\nwhile @i >= 1\n  console.puts(@i)\n  @i += -1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-d064a45827": {
-    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)",
-    "errors": [],
+    "ja": "i を 1 から 3 まで 1 ずつ増やしながら繰り返す:\n    puts(i)",
+    "errors": [
+      {
+        "line": 3,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@i = 1\nwhile @i <= 3\n  console.puts(@i)\n  @i += 1\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-1b6c2e6ab5": {
@@ -4089,11 +6345,34 @@
     }
   },
   "ruby-d1a9c0ec96": {
-    "ja": "x = 【外部からの入力】",
-    "errors": [],
+    "ja": "ask(\"\")\nx = answer",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "ask",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      },
+      {
+        "line": 2,
+        "column": 6,
+        "id": "unsupportedCommand",
+        "name": "answer",
+        "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "@x = console.gets",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "ask",
+          "message": "「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-a22ccc3dea": {
@@ -4105,11 +6384,27 @@
     }
   },
   "ruby-3cd5f2d94e": {
-    "ja": "もし x > 0 and x < 9 ならば:\n    表示する(x)",
-    "errors": [],
+    "ja": "もし x > 0 and x < 9 ならば:\n    puts(x)",
+    "errors": [
+      {
+        "line": 2,
+        "column": 3,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "if @x > 0 && @x < 9\n  console.puts(@x)\nend",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 2,
+          "column": 5,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-db39dd4f47": {
@@ -4129,11 +6424,27 @@
     }
   },
   "ruby-74967b1eaa": {
-    "ja": "表示する(\"合計\", x)",
-    "errors": [],
+    "ja": "puts(\"合計\" + 文字列(x))",
+    "errors": [
+      {
+        "line": 1,
+        "column": 1,
+        "id": "unsupportedCommand",
+        "name": "puts",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+      }
+    ],
     "back": {
-      "ruby": "console.puts(\"合計\" + @x.to_s)",
-      "errors": []
+      "ruby": null,
+      "errors": [
+        {
+          "line": 1,
+          "column": 1,
+          "id": "unsupportedCommand",
+          "name": "puts",
+          "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
+        }
+      ]
     }
   },
   "ruby-2b1c082691": {

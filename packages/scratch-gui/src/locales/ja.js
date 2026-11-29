@@ -2101,6 +2101,10 @@ export default {
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
         '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください。',
+    'gui.rubyTab.dnclSayBlockError':
+        '「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。',
+    'gui.rubyTab.dnclAskBlockError':
+        '「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。',
     'gui.rubyTab.dnclUnsupportedCommandError': '「{name}」は日本語タブでは書けない命令です。ルビータブでは書けます。',
     'gui.rubyTab.dnclUnsupportedNotationError': '「{name}」は日本語タブでは書けません。ルビータブでは書けます。',
     'gui.rubyTab.dnclUnsupportedNumberError':

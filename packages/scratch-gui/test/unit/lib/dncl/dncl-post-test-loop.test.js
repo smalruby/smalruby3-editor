@@ -34,9 +34,17 @@ describe('DNCL: the post-test loop is not supported (issue #1626)', () => {
         });
 
         test('the error line is the Ruby line even when lines before it are merged', () => {
-            const ruby = ['@x = ask("")', '@x = answer', 'begin', '  @a = @a + 1', 'end until @a >= 3'].join('\n');
+            const ruby = [
+                '@i = 1',
+                'while @i <= 3',
+                '  @i += 1',
+                'end',
+                'begin',
+                '  @a = @a + 1',
+                'end until @a >= 3',
+            ].join('\n');
             const { errors } = rubyToDncl(ruby);
-            expect(errors.map((e) => e.line)).toEqual([3, 5]);
+            expect(errors.map((e) => e.line)).toEqual([5, 7]);
         });
 
         test('nested in a while loop, the loop around it stays Japanese', () => {

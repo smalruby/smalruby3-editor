@@ -6,8 +6,6 @@
  */
 import { defineBlockRubyTable } from '../../helpers/block-ruby-table';
 
-const PUTS = '#"@ruby:method:puts"';
-
 defineBlockRubyTable('Japanese mode ⇔ Ruby ⇔ blocks', [
     { ja: 'x = 1', ruby: '@x = 1', blocks: 'data_setvariableto(VARIABLE = @x, VALUE: "1")' },
     {
@@ -206,26 +204,6 @@ defineBlockRubyTable('Japanese mode ⇔ Ruby ⇔ blocks', [
         ruby: '@_array_Data_[0] = console.gets',
         blocks: `data_replaceitemoflist(LIST = @_array_Data_,
             INDEX: operator_add(NUM1: 0, NUM2: 1) #"@ruby:array:index", ITEM: smalrubyConsole_input)`,
-    },
-    {
-        name: 'the input of a program before the console (ask and answer) is read as an input',
-        ja: 'x = 【外部からの入力】',
-        jaOnly: 'toJa',
-        ruby: `
-            ask("")
-            @x = answer
-        `,
-        blocks: `
-            sensing_askandwait(QUESTION: "")
-            data_setvariableto(VARIABLE = @x, VALUE: sensing_answer)
-        `,
-    },
-    {
-        name: 'the say of a program before the console (and of puts) is read as 表示する',
-        ja: '表示する(x)',
-        jaOnly: 'toJa',
-        ruby: 'puts(@x)',
-        blocks: `looks_sayforsecs(MESSAGE: @x, SECS: 1) ${PUTS}`,
     },
     {
         name: '表示する of a number prints the number',

@@ -107,18 +107,13 @@ describe('Ruby → DNCL: console.puts(...) flatten + .to_s unwrap', () => {
     });
 });
 
-describe('Ruby → DNCL: say(...) flatten too (for backward compat)', () => {
-    test('say(@a, 1) → 表示する(a) (existing behavior)', () => {
-        expect(rToD('say(@a, 1)')).toBe('表示する(a)');
+describe('Ruby → DNCL: console.puts(...) flatten', () => {
+    test('console.puts(@a) → 表示する(a)', () => {
+        expect(rToD('console.puts(@a)')).toBe('表示する(a)');
     });
 
-    test('say("a" + "b" + "c", 1) → 表示する("a", "b", "c") (NEW: flatten)', () => {
-        expect(rToD('say("a" + "b" + "c", 1)')).toBe('表示する("a", "b", "c")');
-    });
-
-    test('say(@a, @b, @c, 1) → 表示する(a, b, c) (existing multi-arg comma form)', () => {
-        // This existing pre-flatten form still works for backward compatibility
-        expect(rToD('say(@a, @b, @c, 1)')).toBe('表示する(a, b, c)');
+    test('console.puts("a" + "b" + "c") → 表示する("a", "b", "c")', () => {
+        expect(rToD('console.puts("a" + "b" + "c")')).toBe('表示する("a", "b", "c")');
     });
 });
 

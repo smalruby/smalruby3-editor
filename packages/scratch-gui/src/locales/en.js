@@ -1772,6 +1772,10 @@ export default {
         'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
     'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
         'Several variables cannot be assigned at once with ",". Assign them one by one.',
+    'gui.rubyTab.dnclSayBlockError':
+        'The "say" block cannot be used in the Japanese tab. Use "print (…)" of the console instead.',
+    'gui.rubyTab.dnclAskBlockError':
+        'The "ask and wait" and "answer" blocks cannot be used in the Japanese tab. Use "input" of the console instead.',
     'gui.rubyTab.dnclUnsupportedCommandError':
         '"{name}" is a command that cannot be written in the Japanese tab. You can write it in the Ruby tab.',
     'gui.rubyTab.dnclUnsupportedNotationError':

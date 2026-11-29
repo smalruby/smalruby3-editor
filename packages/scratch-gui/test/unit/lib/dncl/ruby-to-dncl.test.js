@@ -47,14 +47,6 @@ describe('rubyToDncl', () => {
     });
 
     describe('display and input', () => {
-        test('say → 表示する', () => {
-            expect(convert('say(@a, 1)')).toBe('表示する(a)');
-        });
-
-        test('say with multiple args', () => {
-            expect(convert('say(@a, @b, @c, 1)')).toBe('表示する(a, b, c)');
-        });
-
         test('console.puts (the console block) → 表示する (#1758)', () => {
             expect(convert('console.puts(@a)')).toBe('表示する(a)');
             expect(convert('console.puts(@a.to_s + "は" + @b.to_s)')).toBe('表示する(a, "は", b)');
@@ -69,28 +61,10 @@ describe('rubyToDncl', () => {
             expect(rubyToDncl('console.puts(console.gets)').errors).not.toEqual([]);
         });
 
-        test('ask + answer → 入力', () => {
-            expect(convert('ask("")\n@a = answer')).toBe('a = 【外部からの入力】');
-        });
-
-        test('ask + answer.to_i → 整数を入力 (Issue #1186)', () => {
-            expect(convert('ask("")\n@n = answer.to_i')).toBe('n = 【整数を入力】');
-        });
-
-        test('ask_and_wait + answer → 入力 (legacy)', () => {
-            expect(convert('ask_and_wait("")\n@a = answer')).toBe('a = 【外部からの入力】');
-        });
-
-        test('puts → 表示する', () => {
-            expect(convert('puts(@a)')).toBe('表示する(a)');
-        });
-
-        test('print → 表示する', () => {
-            expect(convert('print(@a)')).toBe('表示する(a)');
-        });
-
-        test('p → 表示する', () => {
-            expect(convert('p(@a)')).toBe('表示する(a)');
+        test('say / puts / print / p and ask / answer (the blocks of the stage) are errors (#2623)', () => {
+            ['say(@a, 1)', 'say(@a)', 'puts(@a)', 'print(@a)', 'p(@a)', 'ask("")\n@a = answer'].forEach((ruby) => {
+                expect(rubyToDncl(ruby).errors).not.toEqual([]);
+            });
         });
     });
 
@@ -138,40 +112,12 @@ describe('rubyToDncl', () => {
 
     describe('nested same-name calls', () => {
         test('rand(rand(rand(1..10))) fully converts', () => {
-            expect(convert('puts(rand(rand(rand(1..10))))')).toBe('表示する(乱数(乱数(乱数(1..10))))');
-        });
-
-        test('puts(puts(x)) fully converts', () => {
-            expect(convert('puts(puts(@x))')).toBe('表示する(表示する(x))');
-        });
-
-        test('p(p(x)) fully converts', () => {
-            expect(convert('p(p(@x))')).toBe('表示する(表示する(x))');
-        });
-
-        test('say with nested same-name in args', () => {
-            // say uses splitArgsAtTopLevel; rand(rand(...)) is recognized as a
-            // single argument and the trailing duration `, 1` is stripped.
-            expect(convert('say(rand(rand(1..10)), 1)')).toBe('表示する(乱数(乱数(1..10)))');
+            expect(convert('console.puts(rand(rand(rand(1..10))))')).toBe('表示する(乱数(乱数(乱数(1..10))))');
         });
 
         test('p does not match part of map(', () => {
             // The standalone check ensures map( does not become 表示する(ap(...))
             expect(convert('@a = @arr.map(&:to_s)')).toBe('a = @arr.map(&:to_s)');
-        });
-    });
-
-    describe('display: say with any duration', () => {
-        test('say with 1 second', () => {
-            expect(convert('say(@a, 1)')).toBe('表示する(a)');
-        });
-
-        test('say with 2 seconds', () => {
-            expect(convert('say(@a, 2)')).toBe('表示する(a)');
-        });
-
-        test('say with 0.5 seconds', () => {
-            expect(convert('say(@a, 0.5)')).toBe('表示する(a)');
         });
     });
 
@@ -215,13 +161,13 @@ describe('rubyToDncl', () => {
 
     describe('control flow: for loop (step syntax)', () => {
         test('ascending step for loop', () => {
-            expect(convert('(1..10).step(1) do |i|\n  say(@i, 1)\nend')).toBe(
+            expect(convert('(1..10).step(1) do |i|\n  console.puts(@i)\nend')).toBe(
                 'i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)',
             );
         });
 
         test('descending step for loop', () => {
-            expect(convert('10.step(0, -1) do |i|\n  say(@i, 1)\nend')).toBe(
+            expect(convert('10.step(0, -1) do |i|\n  console.puts(@i)\nend')).toBe(
                 'i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)',
             );
         });
@@ -229,17 +175,17 @@ describe('rubyToDncl', () => {
 
     describe('control flow: for loop (while pattern)', () => {
         test('ascending while-based for loop', () => {
-            const ruby = '@i = 1\nwhile @i <= 10\n  say(@i, 1)\n  @i += 1\nend';
+            const ruby = '@i = 1\nwhile @i <= 10\n  console.puts(@i)\n  @i += 1\nend';
             expect(convert(ruby)).toBe('i を 1 から 10 まで 1 ずつ増やしながら繰り返す:\n    表示する(i)');
         });
 
         test('descending while-based for loop', () => {
-            const ruby = '@i = 10\nwhile @i >= 0\n  say(@i, 1)\n  @i += -1\nend';
+            const ruby = '@i = 10\nwhile @i >= 0\n  console.puts(@i)\n  @i += -1\nend';
             expect(convert(ruby)).toBe('i を 10 から 0 まで 1 ずつ減らしながら繰り返す:\n    表示する(i)');
         });
 
         test('ascending while-based for loop with step 2', () => {
-            const ruby = '@i = 0\nwhile @i <= @n\n  say(@i, 1)\n  @i += 2\nend';
+            const ruby = '@i = 0\nwhile @i <= @n\n  console.puts(@i)\n  @i += 2\nend';
             expect(convert(ruby)).toBe('i を 0 から n まで 2 ずつ増やしながら繰り返す:\n    表示する(i)');
         });
 
@@ -249,7 +195,7 @@ describe('rubyToDncl', () => {
                 'while @i <= 3',
                 '  @j = 1',
                 '  while @j <= 3',
-                '    say(@i, 1)',
+                '    console.puts(@i)',
                 '    @j += 1',
                 '  end',
                 '  @i += 1',
@@ -314,7 +260,7 @@ describe('rubyToDncl', () => {
         });
 
         test('for-loop with CJK loop variable', () => {
-            const ruby = ['@回数 = 1', 'while @回数 <= 5', '  say(@回数, 1)', '  @回数 += 1', 'end'].join('\n');
+            const ruby = ['@回数 = 1', 'while @回数 <= 5', '  console.puts(@回数)', '  @回数 += 1', 'end'].join('\n');
             const dncl = ['回数 を 1 から 5 まで 1 ずつ増やしながら繰り返す:', '    表示する(回数)'].join('\n');
             expect(convert(ruby)).toBe(dncl);
         });
@@ -355,7 +301,7 @@ describe('rubyToDncl', () => {
                 '  @合計 += @i',
                 '  @i += 1',
                 'end',
-                'say(@合計, 1)',
+                'console.puts(@合計)',
             ].join('\n');
             const expectedDncl = [
                 '合計 = 0',

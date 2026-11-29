@@ -440,6 +440,13 @@
         "id": "unsupportedCommand",
         "name": "len",
         "message": "「len」は日本語タブでは書けない命令です。ルビータブでは書けます。"
+      },
+      {
+        "line": 4,
+        "column": 5,
+        "id": "unsupportedCommand",
+        "name": "print",
+        "message": "「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。"
       }
     ]
   },

@@ -50,13 +50,9 @@ const RUBY_LITERALS = new Set([
     'true',
     'false',
     'nil',
-    'answer',
-    'say',
-    'puts',
-    'print',
-    'ask',
+    // `say` / `puts` / `print` and `ask` / `answer` are the blocks of the stage, which the
+    // Japanese tab does not have: they are told as commands, not passed through (#2623).
     'rand',
-    'ask_and_wait',
     'return',
     'if',
     'elsif',
