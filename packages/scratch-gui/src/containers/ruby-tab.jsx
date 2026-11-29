@@ -1630,6 +1630,11 @@ const RubyTab = (props) => {
     useEffect(() => {
         if (activeTabIndex === RUBY_TAB_INDEX) onHideSmalrubyConsole?.();
     }, [activeTabIndex]);
+    // A lesson that does not allow Japanese gives the stage back too, even when it starts in the
+    // Code tab of the Japanese mode (the console shown there would hide the stage of the lesson).
+    useEffect(() => {
+        if (dnclModeLocked && dnclModeRef.current) onHideSmalrubyConsole?.();
+    }, [dnclModeLocked]);
 
     // Furigana toggle effect
     useEffect(() => {
