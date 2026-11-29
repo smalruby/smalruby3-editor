@@ -3,6 +3,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
+    align-self: stretch;
     flex-shrink: 0;
     margin-left: 0.375rem;
 }
@@ -12,7 +13,9 @@
 }
 
 .change {
-    padding: 0;
+    /* The whole height of the band can be pressed, not only the letters. */
+    align-self: stretch;
+    padding: 0 0.375rem;
     border: none;
     background: none;
     color: inherit;

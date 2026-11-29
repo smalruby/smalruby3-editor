@@ -177,7 +177,7 @@
 | `dncl-array-index-hint.js` | **範囲外の添字の警告**（`findArrayIndexHints`）。1 から始まる添字で書いたときのように配列の範囲外を読む `X[i]` / `X[3]` を見つける。ja-notation の `parse` で読んだ構文木を見る（読めないプログラムには出さない）。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclArrayIndexHint`）にして、添字が 0 から始まることと直し方を表示する。下の「配列の添字は 0 から」 |
 | `dncl-index-note.js` | **貼り付けたテキストの「添字は 1 から始まる」の注釈を見つける**（`hasOneBasedIndexNote`）。コメントだけを見る。下の「貼り付け時の添字の設定」 |
 | `dncl-script-order.js` | ブロックから日本語にするときの**スクリプトの並び**（`rubyInScriptOrder`）。ルビータブの Ruby は関数の定義を先に出すが、日本語タブには書いた順（スクリプトの並び）のまま、スクリプトの間に空の行を入れない Ruby（`RubyGenerator.targetToCode` の `keepScriptOrder`）を作って日本語にする。下の「ブロックを通ったときの並び」 |
-| `dncl-settings.js` | **設定のパターン**（`dnclSettingsPatternId` / `dnclWithSettingsPattern` / `dnclWithIndexFromOne`）。冒頭の説明文からいまのパターンを読み、パターンの説明文を書いてプログラムをその設定で表し直す（Ruby を通るので意味は変わらない）。下の「設定（冒頭の説明文）」 |
+| `dncl-settings.js` | **設定のパターン**（`dnclSettingsPatternId` / `dnclSettingsSentences` / `dnclWithSettingsPattern` / `dnclWithIndexFromOne`）。冒頭の説明文からいまのパターンを読み、パターンが先頭に書く文を出し（「問題の約束」のポップアップで見せる）、パターンの説明文を書いてプログラムをその設定で表し直す（Ruby を通るので意味は変わらない）。下の「設定（冒頭の説明文）」 |
 | `dncl-keywords.js` | DNCL キーワード定義（`もし`, `ならば`, `を繰り返す` など）|
 | `dncl-validator.js` | 日本語モードに無いことばの判定（`findUnsupportedCommands` / `isPostTestLoopLine`）と、その文言・id。ja-notation が読めない行の言いかえ（`ja-notation-errors.js`）が使う。文言と id は Ruby → 日本語の誤りにも使う |
 | `dncl-source-map.js` | DNCL 行 ↔ Ruby 行のマッピング（エラー位置表示用。詳細は下の「エラー行の対応（ソースマップ）」）|
@@ -368,7 +368,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-problem-form-view.js` — 読むモードを Monaco に描く（罫線のデコレーション、行番号 `(01)` の `lineNumbers`、読むモードと書くモードの切りかえ `createProblemFormView`: フォーカス・クリック・入力・5 秒の待ち・貼り付け・`showReadMode` / `toggle`）
 - `packages/scratch-gui/src/containers/ruby-tab/auto-correct-apply.js` — 自動置換した文を、書きかえがモデルのすべての受け手に届いてから入れる（`applyAutoCorrection`。受け手の中から入れると、エディタのワーカーが例外を出すため）。ルビータブも同じ
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。設定のパターンのメニューも使う）（`offerDnclIndexSetting`）
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-index-setting.js` — 貼り付け時の添字の設定の確認ダイアログと、冒頭への説明文の書きこみ（1 回の Undo。違うところだけを書きかえる `replaceEditorText`。「問題の約束」のポップアップも使う）（`offerDnclIndexSetting`）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — 日本語タブのツールバー（上の「日本語タブのツールバーとメニュー」）
 - `packages/scratch-gui/src/components/problem-settings-modal/` — 「問題の約束」のポップアップ（`problem-settings-modal.jsx`）と、緑の帯のいまの約束と「変える」（`problem-settings-band-item.jsx`）。下の「設定（冒頭の説明文）」
 - `packages/scratch-gui/src/lib/dncl/dncl-download.js` — 「日本語のプログラムを保存（.txt）」のファイル名（`dnclTextFilename`）と中身（`dnclTextBlob`。UTF-8 のテキスト）
@@ -419,6 +419,7 @@ DNCL モードは特定のブロックに紐づくものではなく、**Ruby �
   - エディタの上の緑の帯に、いまの約束を出す: 「日本語（共通テスト用プログラム表記）｜ 問題の約束: 添字は 0 から　変える」（`ruby-tab-problem-settings`）。冒頭の文がどちらのパターンにもちょうど合わないとき（`//` をコメントにしたときなど）は「そのほか」。帯が狭いときは、言葉の名前のほうを「…」で切って約束を残す。
   - 「変える」（`ruby-tab-problem-settings-change`）でポップアップ（`components/problem-settings-modal/`。自動置換設定と同じ大きさ・作り）を開く。中身は、説明の 2 文、パターンのカード（ラジオ。何が変わるかの小さな例つき）、選んだパターンで**プログラムの先頭に入る文**（`problem-settings-modal-sentences`。何も入らないときは「いまの約束の文は消えます」）、「ほかのコメントはそのまま残ります。」、「キャンセル」「決定」。
   - はじめは、いまのパターンのカードが選ばれている。「そのほか」のときはどれも選ばれておらず、選ぶまで「決定」は押せない。
+  - 背の低い画面（授業の PC の 1300×600・スマホの横向き）では、ポップアップを画面の上に寄せ、中身をスクロールできるようにする（共有のモーダルの外側はスクロールしないので、そのままでは「決定」が画面の外に出る）。
 
   | パターン（カード） | 例（`Data = [10, 20, 30]` のとき `Data[1]` は） | 添字 | コメント | 論理演算子の説明 | data-testid |
   |---|---|---|---|---|---|
