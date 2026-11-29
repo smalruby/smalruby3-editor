@@ -1,5 +1,6 @@
 // The entry the other parts of the GUI (the Japanese tab) use to show the
 // console of the console extension (docs/extension-smalruby-console/README.md).
+import { RUBY_TAB_INDEX } from '../reducers/editor-tab.js';
 import { resetSmalrubyConsole, showSmalrubyConsoleByDefault } from '../reducers/smalruby-console.js';
 import { getStageDimensions } from './screen-utils.js';
 
@@ -17,6 +18,20 @@ const SMALRUBY_CONSOLE_EXTENSION_ID = 'smalrubyConsole';
 const showSmalrubyConsole = (dispatch) => {
     dispatch(showSmalrubyConsoleByDefault());
 };
+
+/**
+ * Whether the console should be shown (unless the user hid it). The console is the stage
+ * of the Japanese mode: the Japanese tab shows it, and the other tabs keep it, except the
+ * Ruby tab, which gives the stage back. So a reload in the Code tab of the Japanese mode
+ * shows the console too (B31).
+ * @param {object} state - The state of the editor.
+ * @param {boolean} state.dnclMode - Whether the program is written in Japanese.
+ * @param {boolean} [state.dnclModeLocked] - Whether a lesson does not allow the Japanese mode.
+ * @param {number} state.activeTabIndex - The active tab.
+ * @returns {boolean} Whether to show the console.
+ */
+const shouldShowSmalrubyConsoleByDefault = ({ dnclMode, dnclModeLocked = false, activeTabIndex }) =>
+    Boolean(dnclMode) && !dnclModeLocked && activeTabIndex !== RUBY_TAB_INDEX;
 
 /**
  * Show the stage again in place of the console (the Ruby tab). The next Japanese tab
@@ -41,4 +56,10 @@ const stageCanvasSize = (rect, stageSize) => {
     return { width, height };
 };
 
-export { SMALRUBY_CONSOLE_EXTENSION_ID, hideSmalrubyConsole, showSmalrubyConsole, stageCanvasSize };
+export {
+    SMALRUBY_CONSOLE_EXTENSION_ID,
+    hideSmalrubyConsole,
+    shouldShowSmalrubyConsoleByDefault,
+    showSmalrubyConsole,
+    stageCanvasSize,
+};
