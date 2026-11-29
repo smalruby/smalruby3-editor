@@ -20,11 +20,11 @@ const SmalrubyConsoleConverter = {
             const block = converter.changeRubyExpressionBlock(receiver, 'smalrubyConsole_print', 'statement');
             const arg = args[0];
             if (!converter._isNumber(arg)) {
-                converter.addTextInput(block, 'TEXT', arg, 'こんにちは！');
+                converter.addTextInput(block, 'TEXT', arg, 'こんにちは!');
                 return block;
             }
             // A number is kept a number in the Ruby (`console.puts(3)`, not `"3"`).
-            converter.addTextInput(block, 'TEXT', arg.toString(), 'こんにちは！');
+            converter.addTextInput(block, 'TEXT', arg.toString(), 'こんにちは!');
             const isInteger = arg.type === 'int' || (arg.type !== 'float' && Number.isInteger(Number(arg)));
             block.comment = converter.createComment(
                 `@ruby:argument:1:type:${isInteger ? 'Integer' : 'Float'}`,
