@@ -1,5 +1,16 @@
 import { getStageDimensions } from '../../../src/lib/screen-utils';
-import { hideSmalrubyConsole, showSmalrubyConsole, stageCanvasSize } from '../../../src/lib/smalruby-console';
+import {
+    hideSmalrubyConsole,
+    shouldShowSmalrubyConsoleByDefault,
+    showSmalrubyConsole,
+    stageCanvasSize,
+} from '../../../src/lib/smalruby-console';
+import {
+    BLOCKS_TAB_INDEX,
+    COSTUMES_TAB_INDEX,
+    JAPANESE_TAB_INDEX,
+    RUBY_TAB_INDEX,
+} from '../../../src/reducers/editor-tab';
 import { resetSmalrubyConsole, showSmalrubyConsoleByDefault } from '../../../src/reducers/smalruby-console';
 
 describe('showSmalrubyConsole', () => {
@@ -11,6 +22,38 @@ describe('showSmalrubyConsole', () => {
 
         expect(dispatch).toHaveBeenCalledTimes(1);
         expect(dispatch).toHaveBeenCalledWith(showSmalrubyConsoleByDefault());
+    });
+});
+
+describe('shouldShowSmalrubyConsoleByDefault', () => {
+    test('shows the console in the Japanese tab of the Japanese mode', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(true);
+    });
+
+    test('shows the console in the other tabs of the Japanese mode (a reload in the Code tab, B31)', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: BLOCKS_TAB_INDEX })).toBe(true);
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: COSTUMES_TAB_INDEX })).toBe(true);
+    });
+
+    test('leaves the stage in the Ruby tab', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: true, activeTabIndex: RUBY_TAB_INDEX })).toBe(false);
+    });
+
+    test('leaves the stage out of the Japanese mode', () => {
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: false, activeTabIndex: BLOCKS_TAB_INDEX })).toBe(false);
+        expect(shouldShowSmalrubyConsoleByDefault({ dnclMode: false, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(
+            false,
+        );
+    });
+
+    test('leaves the stage in a lesson that does not allow the Japanese mode', () => {
+        expect(
+            shouldShowSmalrubyConsoleByDefault({
+                dnclMode: true,
+                dnclModeLocked: true,
+                activeTabIndex: BLOCKS_TAB_INDEX,
+            }),
+        ).toBe(false);
     });
 });
 

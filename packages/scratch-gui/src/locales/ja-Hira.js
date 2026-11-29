@@ -1966,7 +1966,6 @@ export default {
     'gui.autoCorrectModal.fullwidthAlpha': 'ぜんかくアルファベット → はんかくアルファベット',
     'gui.autoCorrectModal.fullwidthSymbols': 'ぜんかくきごう → はんかくきごう',
     'gui.autoCorrectModal.fullwidthSpace': 'ぜんかくスペース → はんかくスペース',
-    'gui.autoCorrectModal.replaceInStrings': 'もじれつもおきかえる',
 
     ...lessonsMessages,
     ...activityDiagramMessages,
