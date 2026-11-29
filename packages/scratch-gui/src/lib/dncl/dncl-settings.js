@@ -23,6 +23,20 @@ const dnclSettingsPatternId = (dncl) => {
 };
 
 /**
+ * The sentences a pattern writes at the top of a program (shown in the popup
+ * of 「問題の約束」 before they are written).
+ * @param {string} patternId - The id of the pattern.
+ * @returns {Array<string>} The sentences, with their comment mark.
+ */
+const dnclSettingsSentences = (patternId) => {
+    const pattern = SETTINGS_PATTERNS.find((p) => p.id === patternId);
+    if (!pattern) return [];
+    return withSettings('', pattern.settings)
+        .split('\n')
+        .filter((line) => line !== '');
+};
+
+/**
  * The same program written by the settings of a pattern: the sentences at the
  * top are written for the pattern and the program is written again by them, so
  * it means the same (`A[0]` becomes `A[1]` when the indexes come to start at
@@ -55,4 +69,10 @@ const dnclWithIndexFromOne = (dncl) => {
     return withSettings(dncl, { ...settings, indexBase: 1 });
 };
 
-export { dnclSettingsPatternId, dnclWithIndexFromOne, dnclWithSettingsPattern, SETTINGS_PATTERNS };
+export {
+    dnclSettingsPatternId,
+    dnclSettingsSentences,
+    dnclWithIndexFromOne,
+    dnclWithSettingsPattern,
+    SETTINGS_PATTERNS,
+};

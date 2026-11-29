@@ -1,5 +1,6 @@
 import {
     dnclSettingsPatternId,
+    dnclSettingsSentences,
     dnclWithIndexFromOne,
     dnclWithSettingsPattern,
 } from '../../../../src/lib/dncl/dncl-settings';
@@ -51,8 +52,27 @@ describe('dnclWithSettingsPattern', () => {
         expect(dnclWithSettingsPattern(dncl, 'indexFromOne')).toBe([INDEX_FROM_ONE, ...LOGIC_NOTES, dncl].join('\n'));
     });
 
+    test('the other comments at the top stay', () => {
+        const dncl = [INDEX_FROM_ONE, ...LOGIC_NOTES, '# 点数の合計', 'A = [5, 6]'].join('\n');
+        expect(dnclWithSettingsPattern(dncl, 'example')).toBe('# 点数の合計\nA = [5, 6]');
+    });
+
     test('an unknown pattern changes nothing', () => {
         expect(dnclWithSettingsPattern('A = [1]', 'nothing')).toBe('A = [1]');
+    });
+});
+
+describe('dnclSettingsSentences', () => {
+    test('the form of 例示 writes no sentence', () => {
+        expect(dnclSettingsSentences('example')).toEqual([]);
+    });
+
+    test('indexes from 1 writes its sentence and the logical operators', () => {
+        expect(dnclSettingsSentences('indexFromOne')).toEqual([INDEX_FROM_ONE, ...LOGIC_NOTES]);
+    });
+
+    test('an unknown pattern writes no sentence', () => {
+        expect(dnclSettingsSentences('nothing')).toEqual([]);
     });
 });
 

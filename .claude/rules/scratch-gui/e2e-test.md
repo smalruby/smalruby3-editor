@@ -62,10 +62,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-insert-class` | div | クラス挿入（ルビータブのみ） |
 | `ruby-toolbar-menu-preview` | div | プレビュー（日本語タブでは「ルビーに直したものを確認」） |
 | `ruby-toolbar-menu-download-japanese` | div | 日本語のプログラムを保存（.txt）。日本語タブのときだけ |
-| `ruby-toolbar-menu-settings-heading` | div | 見出し「問題の約束」。日本語タブのときだけ |
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
-| `ruby-toolbar-menu-settings-pattern-example` | div | 例示の形（添字は 0 から）。日本語タブのときだけ |
-| `ruby-toolbar-menu-settings-pattern-index-from-one` | div | 添字が 1 から始まる問題。日本語タブのときだけ |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
 
@@ -76,6 +73,18 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `gui-tab-ruby` | li | ルビータブ（いつも Ruby で開く） |
 | `gui-tab-japanese` | li | 日本語タブ（日本語の表示のときだけ。レッスンの `allowDnclMode` が false なら押せない） |
 | `ruby-tab-language-band` | div | 日本語タブのエディタの上の帯 |
+| `ruby-tab-problem-settings` | span | 帯の「問題の約束: 添字は 0 から」（いまの約束） |
+| `ruby-tab-problem-settings-change` | button | 帯の「変える」。「問題の約束」のポップアップを開く |
+
+### 問題の約束のポップアップ (`problem-settings-modal.jsx`)
+
+| data-testid | 要素 | 説明 |
+|------------|------|------|
+| `problem-settings-modal-pattern-example` | label | カード「例示の形（添字は 0 から）」（中に radio） |
+| `problem-settings-modal-pattern-index-from-one` | label | カード「添字が 1 から始まる問題」（中に radio） |
+| `problem-settings-modal-sentences` | div | 選んだパターンでプログラムの先頭に入る文 |
+| `problem-settings-modal-cancel` | button | キャンセル（何も変えない） |
+| `problem-settings-modal-ok` | button | 決定（選んだパターンで書く。何も選んでいないときは押せない） |
 
 ### コンソール拡張機能 (`smalruby-console`)
 

@@ -341,14 +341,6 @@
     background-color: $ui-black-transparent;
 }
 
-.moreMenuHeading {
-    padding: calc($space / 2) 0.75rem 0;
-    font-size: 0.75rem;
-    font-weight: bold;
-    color: $text-primary-transparent;
-    white-space: nowrap;
-}
-
 /*
  * スイッチ（Issue #2453）: 1 つのものを表示する / しない（使う / 使わない）を、押すたびに入れ替える。
  * 「行番号と罫線」と「自動置換」（Issue #2605）で使う。
