@@ -138,3 +138,11 @@ $frame-height: calc($library-header-height + 8px);
     opacity: 0.5;
     cursor: default;
 }
+
+/* 「ほかの約束を頼む」: a small link, so that it is not taken for one of the patterns. */
+.request-link {
+    align-self: flex-start;
+    font-size: 0.8rem;
+    color: hsla(163, 85%, 28%, 1); /* darker than $ui-green-2, to be read on white */
+    text-decoration: underline;
+}

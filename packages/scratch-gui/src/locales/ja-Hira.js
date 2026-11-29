@@ -2141,6 +2141,11 @@ export default {
     'gui.problemSettingsModal.sentencesLabel': 'プログラムのせんとうにはいるぶん:',
     'gui.problemSettingsModal.noSentences': '（なにもはいりません。いまのやくそくのぶんはきえます）',
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのままのこります。',
+    'gui.problemSettingsModal.request': 'ほかのやくそくをたのむ',
+    'gui.problemSettingsModal.requestConfirm':
+        'スモウルビーのかいはつしゃに、もんだいのやくそくをたしてほしいとたのみます。フィードバックのがめんをひらきますか？',
+    'gui.problemSettingsModal.requestContent':
+        'にほんごモードのもんだいのやくそくをたしてほしい。\nたしたいやくそくのぶん:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
     'gui.problemSettingsModal.ok': 'けってい',
     'gui.problemSettingsBand.label': 'もんだいのやくそく: {rules}',

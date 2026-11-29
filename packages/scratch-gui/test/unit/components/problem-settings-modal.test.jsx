@@ -112,3 +112,36 @@ describe('ProblemSettingsBandItem', () => {
         expect(props.onChange).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('ProblemSettingsModal: asking for another rule', () => {
+    let confirmSpy;
+    let openSpy;
+    beforeEach(() => {
+        confirmSpy = jest.spyOn(window, 'confirm');
+        openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+    });
+    afterEach(() => {
+        confirmSpy.mockRestore();
+        openSpy.mockRestore();
+    });
+
+    test('confirms, then opens the feedback form with the request filled in', () => {
+        confirmSpy.mockReturnValue(true);
+        const { container } = renderModal();
+        const link = byTestId(container, 'problem-settings-modal-request');
+        expect(link).toHaveTextContent('ほかの約束を頼む');
+        fireEvent.click(link);
+        expect(confirmSpy.mock.calls[0][0]).toContain('問題の約束を足してほしいと頼みます');
+        expect(openSpy).toHaveBeenCalledTimes(1);
+        const url = new URL(openSpy.mock.calls[0][0]);
+        expect(url.searchParams.get('entry.366340186')).toBe('機能要望');
+        expect(url.searchParams.get('entry.419674590')).toContain('日本語モードの問題の約束を足してほしい');
+    });
+
+    test('says no, and nothing opens', () => {
+        confirmSpy.mockReturnValue(false);
+        const { container } = renderModal();
+        fireEvent.click(byTestId(container, 'problem-settings-modal-request'));
+        expect(openSpy).not.toHaveBeenCalled();
+    });
+});

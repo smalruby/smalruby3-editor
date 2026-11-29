@@ -2090,6 +2090,10 @@ export default {
     'gui.problemSettingsModal.sentencesLabel': 'プログラムの先頭に入る文:',
     'gui.problemSettingsModal.noSentences': '（何も入りません。いまの約束の文は消えます）',
     'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのまま残ります。',
+    'gui.problemSettingsModal.request': 'ほかの約束を頼む',
+    'gui.problemSettingsModal.requestConfirm':
+        'スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？',
+    'gui.problemSettingsModal.requestContent': '日本語モードの問題の約束を足してほしい。\n足したい約束の文:\n',
     'gui.problemSettingsModal.cancel': 'キャンセル',
     'gui.problemSettingsModal.ok': '決定',
     'gui.problemSettingsBand.label': '問題の約束: {rules}',

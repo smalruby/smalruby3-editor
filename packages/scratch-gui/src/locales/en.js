@@ -1761,6 +1761,11 @@ export default {
     'gui.problemSettingsModal.sentencesLabel': 'The sentences written at the top of the program:',
     'gui.problemSettingsModal.noSentences': '(Nothing is written. The sentences of the rules now are removed.)',
     'gui.problemSettingsModal.othersKept': 'The other comments stay as they are.',
+    'gui.problemSettingsModal.request': 'Ask for another rule',
+    'gui.problemSettingsModal.requestConfirm':
+        'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
+    'gui.problemSettingsModal.requestContent':
+        'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
     'gui.problemSettingsModal.cancel': 'Cancel',
     'gui.problemSettingsModal.ok': 'OK',
     'gui.problemSettingsBand.label': 'Rules of the problem: {rules}',

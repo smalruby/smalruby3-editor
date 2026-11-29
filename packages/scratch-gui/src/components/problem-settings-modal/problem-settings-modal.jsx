@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { dnclSettingsSentences } from '../../lib/dncl/dncl-settings';
+import { FEEDBACK_KIND_REQUEST, feedbackFormUrl } from '../../lib/feedback-form';
 import intlShape from '../../lib/intlShape.js';
 import Box from '../box/box.jsx';
 import styles from './problem-settings-modal.css';
@@ -50,6 +51,23 @@ const messages = defineMessages({
         description: 'Note that the other comments of the program are kept',
         id: 'gui.problemSettingsModal.othersKept',
     },
+    request: {
+        defaultMessage: 'Ask for another rule',
+        description: 'Link to ask the developers of Smalruby to add a rule of the problem',
+        id: 'gui.problemSettingsModal.request',
+    },
+    requestConfirm: {
+        defaultMessage:
+            'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
+        description: 'Confirm dialog before the feedback form opens to ask for a rule of the problem',
+        id: 'gui.problemSettingsModal.requestConfirm',
+    },
+    requestContent: {
+        defaultMessage: 'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
+        description:
+            'The text filled in the feedback form to ask for a rule of the problem; the user writes the sentence after it',
+        id: 'gui.problemSettingsModal.requestContent',
+    },
     cancel: {
         defaultMessage: 'Cancel',
         description: 'Button to close the popup of the rules of the problem without changing them',
@@ -76,6 +94,21 @@ const ProblemSettingsModal = ({ intl, currentPatternId, onDecide, onRequestClose
     const handleDecide = useCallback(() => {
         if (choice) onDecide(choice);
     }, [choice, onDecide]);
+
+    // A rule changes how Smalruby reads the program, so the user cannot add one but can ask for one (#2635).
+    const handleRequest = useCallback(
+        (event) => {
+            event.preventDefault();
+            // eslint-disable-next-line no-alert
+            if (!window.confirm(intl.formatMessage(messages.requestConfirm))) return;
+            const url = feedbackFormUrl({
+                kind: FEEDBACK_KIND_REQUEST,
+                content: intl.formatMessage(messages.requestContent),
+            });
+            window.open(url, '_blank', 'noopener,noreferrer');
+        },
+        [intl],
+    );
 
     const sentences = choice ? dnclSettingsSentences(choice) : [];
 
@@ -127,6 +160,14 @@ const ProblemSettingsModal = ({ intl, currentPatternId, onDecide, onRequestClose
                         <div className={styles.note}>{intl.formatMessage(messages.othersKept)}</div>
                     </>
                 )}
+                <a
+                    className={styles.requestLink}
+                    data-testid="problem-settings-modal-request"
+                    href="#"
+                    onClick={handleRequest}
+                >
+                    {intl.formatMessage(messages.request)}
+                </a>
                 <div className={styles.buttonRow}>
                     <button
                         className={styles.cancelButton}
