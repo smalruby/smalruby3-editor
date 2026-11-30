@@ -9,7 +9,6 @@ import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
-import ProblemSettingsBandItem from '../components/problem-settings-modal/problem-settings-band-item.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -2214,6 +2213,8 @@ const RubyTab = (props) => {
                     onCopyProblemForm={handleCopyProblemForm}
                     readMode={problemFormShown}
                     onToggleReadMode={handleToggleReadMode}
+                    problemSettingsPatternId={problemSettingsPatternId}
+                    onOpenProblemSettings={handleOpenProblemSettings}
                     locale={locale}
                 />
                 {/* The name of the language over the editor of the Japanese tab
@@ -2223,12 +2224,6 @@ const RubyTab = (props) => {
                         <span className={styles.languageName}>
                             {intl.formatMessage(languageBandMessages.japanese)}
                         </span>
-                        {dnclMode && (
-                            <ProblemSettingsBandItem
-                                patternId={problemSettingsPatternId}
-                                onChange={handleOpenProblemSettings}
-                            />
-                        )}
                     </div>
                 )}
                 <div

@@ -1,21 +1,19 @@
-/* The rules of the problem stay whole in a narrow band; the name of the language gives way. */
+/* The rules of the problem in the center of the toolbar of the Japanese tab. They stay whole; the
+   empty space around them gives way. */
 .item {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
     align-self: stretch;
     flex-shrink: 0;
-    margin-left: 0.375rem;
-}
-
-.separator {
-    opacity: 0.7;
+    white-space: nowrap;
 }
 
 .change {
-    /* The whole height of the band can be pressed, not only the letters. */
+    /* The whole height of the toolbar (48px) can be pressed, so the touch area reaches 44px. */
     align-self: stretch;
-    padding: 0 0.375rem;
+    min-width: 2.75rem;
+    padding: 0 0.5rem;
     border: none;
     background: none;
     color: inherit;
