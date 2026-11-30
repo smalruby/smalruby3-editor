@@ -231,6 +231,43 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(true);
     });
 
+    test('a monitor shown while the console hides the stage gets its own place (#2655)', async () => {
+        const showMonitor = (name) =>
+            driver.executeScript(
+                `const vm = window.smalruby.vm;` +
+                    `const v = Object.values(vm.editingTarget.variables).find(x => x.name === '${name}');` +
+                    `vm.runtime.flyoutBlocks.changeBlock({id: v.id, element: 'checkbox', value: true});`,
+            );
+        const monitorPlaces = () =>
+            driver.executeScript(
+                `return [...document.querySelectorAll('[class*="monitor_monitor-container"]')]` +
+                    `.map(e => e.style.left + ',' + e.style.top)`,
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@first = 1\n@second = 2\nconsole.puts(@first)\n');
+        await waitForEditorValue(driver, '@second = 2');
+        await clickCodeTab(driver);
+        // The program prints, so the console extension comes with its button
+        await waitForTestIdPresence(driver, 'smalruby-console-button', true);
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+
+        // The stage is hidden behind the console, but keeps its size for the monitors
+        await showMonitor('first');
+        await driver.wait(async () => (await monitorPlaces()).length === 1, 10000, 'The first monitor was not shown');
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', false);
+        // The second monitor is placed away from the first, which the layout knows
+        await showMonitor('second');
+        await driver.wait(
+            async () => (await monitorPlaces()).length === 2,
+            10000,
+            'The second monitor was not shown',
+        );
+        const [first, second] = await monitorPlaces();
+        expect(second).not.toEqual(first);
+    });
+
     test('the Japanese mode loads the console extension, and the project saves it only when the program prints', async () => {
         const isConsoleExtensionLoaded = () =>
             driver.executeScript("return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')");
