@@ -742,6 +742,60 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect(await isExtensionButtonDisabled(driver)).toBe(true);
     });
 
+    // Issue #2654: from the Code tab, blocks that cannot be written in Japanese keep the student in the
+    // Code tab, which tells the block (in the name of the block) and how to fix it.
+    test('a lone input keeps the Code tab and tells the block under the notice', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@a = 1\n\nconsole.gets\n');
+        await waitForEditorValue(driver, 'console.gets');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    `return document.querySelector('[role="tab"]').getAttribute('aria-selected') === 'true'`,
+                ),
+            10000,
+            'The Code tab was not selected',
+        );
+
+        await clickJapaneseTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-code-tab-problem', true);
+        // Back in the Code tab, not in the Ruby tab nor in the Japanese tab
+        expect(
+            await driver.executeScript(
+                `return document.querySelector('[role="tab"]').getAttribute('aria-selected') === 'true'`,
+            ),
+        ).toBe(true);
+        expect(await isTabSelected(driver, 'gui-tab-ruby')).toBe(false);
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(false);
+        const detail = await driver.executeScript(
+            `return document.querySelector('[data-testid="dncl-code-tab-problem-detail"]').textContent`,
+        );
+        expect(detail).toContain('「入力する」のブロックが、それだけで置かれています。');
+        expect(detail).not.toContain('console');
+        // The block is glowed in the script area
+        await driver.wait(
+            () =>
+                driver.executeScript(`return document.querySelector('.blocklyMainBackground') !== null &&
+                document.querySelector('[filter="url(#blocklyStackGlowFilter)"]') !== null`),
+            10000,
+            'The block was not glowed',
+        );
+
+        // Deleting the block takes the row away, and then the Japanese tab opens
+        await driver.executeScript(`
+            const target = window.smalruby.vm.editingTarget;
+            const lone = Object.values(target.blocks._blocks)
+                .find(b => b.topLevel && b.opcode === 'smalrubyConsole_input');
+            window.smalruby.vm.runtime.getEditingTarget().blocks.deleteBlock(lone.id);
+            window.smalruby.vm.emitWorkspaceUpdate();
+        `);
+        await waitForTestIdPresence(driver, 'dncl-code-tab-problem', false);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);
+    });
+
     test('DNCL to furigana switch restores block palette on Code tab', async () => {
         // Start in DNCL mode
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);

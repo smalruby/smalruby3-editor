@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
+import DnclCodeTabProblem from '../../containers/dncl-code-tab-problem.jsx';
 import intlShape from '../../lib/intlShape.js';
 import styles from './dncl-mode-notice.css';
 
@@ -30,18 +31,24 @@ const DnclModeNotice = ({ dnclMode, onExitDnclMode, intl }) => {
         if (confirmed) onExitDnclMode?.();
     }, [onExitDnclMode, intl]);
 
-    if (!dnclMode) return null;
-
+    // The row of the blocks that cannot be written in Japanese is under the notice (Issue #2654).
+    // It is there also when the program is not written in Japanese yet (the first trip to the
+    // Japanese tab), with no notice above it.
     return (
-        <div className={styles.notice} data-testid="dncl-mode-notice">
-            <span className={styles.message}>{intl.formatMessage(messages.message)}</span>
-            <button
-                className={styles.exitButton}
-                data-testid="dncl-mode-notice-exit-button"
-                onClick={handleExitClick}
-            >
-                {intl.formatMessage(messages.exitButton)}
-            </button>
+        <div className={styles.stack}>
+            {dnclMode && (
+                <div className={styles.notice} data-testid="dncl-mode-notice">
+                    <span className={styles.message}>{intl.formatMessage(messages.message)}</span>
+                    <button
+                        className={styles.exitButton}
+                        data-testid="dncl-mode-notice-exit-button"
+                        onClick={handleExitClick}
+                    >
+                        {intl.formatMessage(messages.exitButton)}
+                    </button>
+                </div>
+            )}
+            <DnclCodeTabProblem />
         </div>
     );
 };

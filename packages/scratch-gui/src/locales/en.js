@@ -1742,6 +1742,28 @@ export default {
         'While you write in the Japanese tab, extensions and some blocks are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
+    'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
+    'gui.dnclCodeTabProblem.headingMany':
+        'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
+    'gui.dnclCodeTabProblem.alone': 'The "{name}" block is put by itself.',
+    'gui.dnclCodeTabProblem.aloneValue': 'A value block is put by itself.',
+    'gui.dnclCodeTabProblem.aloneVariable': 'The variable "{name}" is put by itself.',
+    'gui.dnclCodeTabProblem.useVariable':
+        'Use the value of the variable in a block, like "print ({name})". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.argumentOutside': 'The argument "{name}" is put out of the definition of its function.',
+    'gui.dnclCodeTabProblem.useArgument':
+        'Use it in the blocks under the definition of the function. If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': 'The function "{name}" is not defined.',
+    'gui.dnclCodeTabProblem.defineFunction':
+        'Make the block "{name}" again with "Make a Block", or delete this block.',
+    'gui.dnclCodeTabProblem.inputNotKept': 'The "{name}" block is used without putting it in a variable.',
+    'gui.dnclCodeTabProblem.keepInput':
+        'Put it in a variable, like "set (variable) to ({name})". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.useValue':
+        'Put the value in a variable or use it with "print". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.input': 'input',
+    'gui.dnclCodeTabProblem.inputInteger': 'input an integer',
+    'gui.dnclCodeTabProblem.next': 'Next',
     'gui.rubyTab.dnclDoubleSlashHint':
         'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
     'gui.rubyTab.dnclStringArithmeticHint':

@@ -43,7 +43,7 @@
 | 日本語 | `もし x > 0 ならば:` | 選ばれたタブの文字と上の線が緑（`$color-language-japanese`）。エディタの上に緑の帯「日本語（共通テスト用プログラム表記）」（`ruby-tab-language-band`）。エディタの地は淡い紙の色（`$color-japanese-paper`。Monaco のテーマ `smalruby-japanese-paper`）。行番号は `(01)` |
 
 - 2 つのタブは**同じエディタ**を使う（日本語タブは自分のパネルを持たず、ルビータブのパネルを出す）。プログラムの正はいつもブロック（とその Ruby）で、日本語のテキストは保存しない。
-- **日本語タブを開くと**: いまの Ruby を日本語にしてから見せる。日本語にできない Ruby（`move(10)` のような日本語に無い命令、後判定の繰り返しなど）のときは日本語にせず、**ルビータブに移って** Ruby の行にエラーを出す（日本語にして Ruby に戻し、ブロックにできるかまで試してから切りかえる）。調べているあいだは帯が出て、ルビータブのふりがな・Ruby のボタンは押せない。
+- **日本語タブを開くと**: いまの Ruby を日本語にしてから見せる。日本語にできない Ruby（`move(10)` のような日本語に無い命令、後判定の繰り返しなど）のときは日本語にせず、**ルビータブに移って** Ruby の行にエラーを出す（日本語にして Ruby に戻し、ブロックにできるかまで試してから切りかえる）。**コードタブから**開いたときは、ルビータブに移らず**コードタブに留めて**、日本語にできないブロックを示す（下の「コードタブから日本語タブへ」）。調べているあいだは帯が出て、ルビータブのふりがな・Ruby のボタンは押せない。
 - **右の列（コンソール）**: 日本語タブのあいだは、右の列をコンソールにする（決まりの文・値・理由は [`docs/design-system/code-tab.md`](../design-system/code-tab.md) の「コンソールを出しているときの右の列」）。コンソールを使うならコンソールだけ、スプライトや背景を使うならコンソールは出さない、という決まりはどのタブでも同じ。
   - コンソールは右の列の高さいっぱい（ステージの上の段と、下の札を除いた高さ）。幅はステージの大きさのボタン（小 240・中 360・大 480・狭い画面の大 408）に従う。
   - スプライトと背景の一覧は隠し、右の列の下に 1 行の札「**スプライト1** のプログラム」と「スプライトと背景を見る」を置く。押すとコンソールを隠して、ステージと一覧を見せる（選んだスプライトの日本語に切りかわり、札の名前も変わる）。コンソールを隠しているときに押すと、その場で一覧を開き閉じする。コンソールと一覧を同時には出さない。
@@ -145,6 +145,48 @@
 ```
 
 エディタはこのあと開いたタブに従う（ルビータブなら Ruby、日本語タブならまた日本語にしてブロックを絞る）。レッスンが日本語を許さないとき（`lesson-mode.jsx`）も同じシグナルを使う。
+
+### コードタブから日本語タブへ（日本語にできないブロックがあるとき）
+
+コードタブから日本語タブへ移るとき、日本語にできないブロックがあれば、**コードタブに留める**（日本語タブにもルビータブにも移らない）。ブロックを置いたのはコードタブなので、知らないルビータブへ連れていかず、置いた場所で直してもらう（[`policy.md`](policy.md) の「誤りの出ない作り」）。ルビータブから日本語タブへ移るときは、これまでどおりルビータブの Ruby の行に誤りを出す。
+
+![コードタブの日本語にできないブロックの段](screenshots/0110-code-tab-problem-1280x800.png)
+
+- **段**: 通知の帯（「日本語タブで書いています：ブロックが制限されています」）はそのまま残し、その下にもう 1 段、注意の色の段（`dncl-code-tab-problem`）を出す。まだ日本語で書いていない作品（帯が無いとき）は段だけを出す。見た目の決まりは [`../design-system/code-tab.md`](../design-system/code-tab.md) の「日本語にできないブロックの段」。
+- **文言**: 命令の名前（`console`）ではなく**ブロックの名前**で言い、直し方を書く。
+  - 単体の「入力する」「整数を入力する」:「「入力する」のブロックが、それだけで置かれています。「(変数) を (入力する) にする」のように、変数に入れて使ってください。使わないなら消してください。」
+  - 「入力する」を変数に入れずにほかのブロックの中で使ったとき（`表示する` の中など）:「「入力する」のブロックが、変数に入れずに使われています。」+ 同じ直し方。日本語の `【外部からの入力】` は代入の右辺（変数・配列の要素）にしか書けないため。
+  - 変数をそれだけで置いたとき・引数を定義の外に置いたとき・定義の無い関数を呼んだとき: 下の表の文言。
+  - そのほかの値のブロックがそれだけで日本語にできないとき（いまは無い）:「値のブロックが、それだけで置かれています。計算した値は、変数に入れるか「表示する」で使ってください。使わないなら消してください。」
+  - それ以外（ほかのタブで作った日本語に無いブロックなど）: ブロックが分かればそのブロックを示し、文は日本語タブの誤りの文（例:「「move」は日本語タブでは書けない命令です。」）を出す。ブロックが分からないときは、その文だけを出す。
+- **ブロックの示し方**: 原因のブロックへスクリプトエリアを動かし（`centerOnBlock`）、黄色く光らせる（scratch-blocks の `glowStack`。走っているスクリプトの光と同じ）。いくつもあるときは、見出しに「日本語にできないブロックが N つあります（i / N）」を出し、「次へ」（`dncl-code-tab-problem-next`）で次のブロックへ移って光らせる。
+- **消えるとき**: 原因のブロックを消す、ほかのスプライトを選ぶ、日本語タブかルビータブをもう一度開く。
+- **どのブロックか**: 日本語にする前の Ruby の誤りの行から、スクリプトを探す。スクリプトを書いた順に 1 つずつ足した Ruby の行数で、行がどのスクリプトのものかが分かる。そのスクリプトの中で、①それだけで置かれた値のブロック、②変数に入れていない「入力する」、③日本語モードのパレットに無いブロック、の順に探す（`src/lib/dncl/dncl-code-tab-problems.js`）。
+
+日本語モードのパレットにあるブロックを、生徒が試しに置くような置き方で置いたとき（コードタブ → 日本語タブ）:
+
+| 置き方 | 結果 |
+|---|---|
+| 制御（もし・もし〜でなければ・くり返し・〜まで繰り返す）をパレットの既定のまま（中が空・条件の穴が空）、くり返しの回数が空、中にブロックがある | 日本語にできる |
+| 演算すべて（18）をパレットの既定のまま（数の穴が空でも）それだけで置く | 日本語にできる |
+| 変数を〜にする（値が空でも）・変数を〜ずつ変える | 日本語にできる |
+| リストのブロックすべて（中身・追加・置きかえ・要素・要素数・含む）をそれだけで置く、添字が空 | 日本語にできる |
+| 関数の定義だけ（呼び出しが無い）、定義と呼び出し | 日本語にできる |
+| 表示する（値が空でも）、「変数を（入力する）にする」 | 日本語にできる |
+| 変数（`data_variable`）をそれだけで置く（その変数をプログラムのどこでも決めていないとき） | **日本語にできない**（日本語の `a` だけの行は、決めていない名前として誤りになる）→ 段:「変数「a」のブロックが、それだけで置かれています。「(a) を表示する」のように、ほかのブロックの中で使ってください。使わないなら消してください。」。プログラムのどこかで「a を〜にする」があれば日本語にできる |
+| 引数（`argument_reporter_*`）を関数の定義の外に置く | **日本語にできない** → 段:「引数「x」のブロックが、関数の定義の外に置かれています。その関数の定義の下のブロックの中で使ってください。使わないなら消してください。」 |
+| 定義の無い関数の呼び出し（定義を消した） | Ruby に何も出ず、日本語で書きかえると黙って消えるので、**日本語タブに入らない** → 段:「関数「f」が定義されていません。「ブロックを作る」で「f」を作り直すか、このブロックを消してください。」 |
+| 「入力する」「整数を入力する」をそれだけで置く | **日本語にできない** → 段（上の文言） |
+| 「入力する」を変数に入れずに使う（「表示する」の中など） | **日本語にできない** → 段（上の文言） |
+
+この表は `test/unit/lib/dncl/dncl-palette-placements.test.js`（すべての置き方が「日本語にできる」か「コードタブに留まって段が出る」のどちらかになること）と `dncl-value-block-alone.test.js` が確かめる。日本語にした Ruby の行に誤りが出ないとき（日本語から Ruby に戻せない・ブロックに戻せない）は、スクリプトを 1 つずつ（関数の定義と一緒に）確かめて、日本語にできないスクリプトを見つける。
+
+| data-testid | 要素 | 説明 |
+|---|---|---|
+| `dncl-code-tab-problem` | div | 帯の下の段（`role="alert"`） |
+| `dncl-code-tab-problem-heading` | span | 見出し（`⚠` + 数と i / N） |
+| `dncl-code-tab-problem-detail` | span | 何がいけないかと直し方 |
+| `dncl-code-tab-problem-next` | button | 「次へ」（2 つ以上のときだけ） |
 
 ### 生成AI に相談
 
@@ -380,12 +422,14 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/components/gui/language-tabs.css` / `icon--japanese.svg` — タブの言葉の色（ルビーは赤・日本語は緑）と日本語タブのアイコン（アイコンはほかのタブと同じ紫 `#855CD6`。緑は言葉の色だけに使う）
 - `packages/scratch-gui/src/reducers/editor-tab.js` — `JAPANESE_TAB_INDEX`（4）と `isTextTabIndex`（ルビータブか日本語タブか）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — ルビータブのふりがな・Ruby の切替（日本語タブでは出さない）
-- `packages/scratch-gui/src/containers/ruby-tab.jsx` — タブに合わせてエディタの言葉を切りかえる（`switchLanguage` / `enterJapaneseTab` / `leaveJapaneseTab`。日本語にできなければルビータブへ。ブロックにできない日本語はルビータブへ移さない）、緑の帯（`ruby-tab-language-band`）、外部からの終了要求
+- `packages/scratch-gui/src/containers/ruby-tab.jsx` — タブに合わせてエディタの言葉を切りかえる（`switchLanguage` / `enterJapaneseTab` / `leaveJapaneseTab`。日本語にできなければルビータブへ。コードタブから来たときはコードタブへ戻し、日本語にできないブロックを段で示す。ブロックにできない日本語はルビータブへ移さない）、緑の帯（`ruby-tab-language-band`）、外部からの終了要求
 - `packages/scratch-gui/src/containers/ruby-tab/editor-themes.js` — 日本語タブの紙の色の Monaco テーマ（色は `constants.js` の `JAPANESE_PAPER_COLOR` = トークン `$color-japanese-paper`）
 - `packages/scratch-gui/src/components/mobile-side-rail/mobile-side-rail.jsx` — スマホのサイドレールの「日本語」
-- `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）
+- `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）、コードタブで示す日本語にできないブロック（`codeTabProblems`）
 - `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
-- `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナー
+- `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナー（下に日本語にできないブロックの段を続ける）
+- `packages/scratch-gui/src/components/dncl-code-tab-problem/` / `src/containers/dncl-code-tab-problem.jsx` — 日本語にできないブロックの段（見出し・文・「次へ」）と、ブロックへ動かして光らせること・ブロックを消したら段を消すこと
+- `packages/scratch-gui/src/lib/dncl/dncl-code-tab-problems.js` — Ruby の誤りの行からスクリプトとブロックを探す・文言を選ぶ純粋関数（`scriptLines` / `codeTabProblems` / `findCulprit` / `problemWords`）
 - `packages/scratch-gui/src/components/extension-button/extension-button.jsx` — DNCL モード時の confirm ダイアログ（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — DnclModeNotice の配置と `onRequestExitDnclMode` の Redux 配線（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/containers/blocks.jsx` — DNCL モードのブロックフィルタ適用と即時再レンダリング（upstream ファイル、Smalruby マーカー付き）
@@ -739,7 +783,9 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `packages/scratch-gui/test/unit/reducers/dncl-mode-reducer.test.js` — `exitDnclModeExternallyRequested` シグナル
   - `packages/scratch-gui/test/unit/components/extension-button-dncl.test.jsx` — 拡張機能ボタンの confirm フロー
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
-- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）
+  - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
+  - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
+- 結合テスト: `packages/scratch-gui/test/integration/dncl-mode-validation.test.js`（DNCL バリデーション + 通知バナー/confirm フロー + コードタブから単体の「入力する」で日本語タブを開くとコードタブに留まり段が出ること）、`dncl-code-tab-script-order.test.js`（コードタブを通ったときの並びと、ルビータブに移らないこと）
 - 結合テスト: `packages/scratch-gui/test/integration/dncl-empty-target.test.js`（プログラムの無いステージを選ぶとエディタが空になり、そこに書いたものがステージだけに入ること）
 
 ## 関連ドキュメント

@@ -2071,6 +2071,27 @@ export default {
         '日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
+    'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
+    'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} つあります（{index} / {count}）',
+    'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.aloneValue': '値のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.aloneVariable': '変数「{name}」のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.useVariable':
+        '「({name}) を表示する」のように、ほかのブロックの中で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.argumentOutside': '引数「{name}」のブロックが、関数の定義の外に置かれています。',
+    'gui.dnclCodeTabProblem.useArgument':
+        'その関数の定義の下のブロックの中で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': '関数「{name}」が定義されていません。',
+    'gui.dnclCodeTabProblem.defineFunction':
+        '「ブロックを作る」で「{name}」を作り直すか、このブロックを消してください。',
+    'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、変数に入れずに使われています。',
+    'gui.dnclCodeTabProblem.keepInput':
+        '「(変数) を ({name}) にする」のように、変数に入れて使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.useValue':
+        '計算した値は、変数に入れるか「表示する」で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.input': '入力する',
+    'gui.dnclCodeTabProblem.inputInteger': '整数を入力する',
+    'gui.dnclCodeTabProblem.next': '次へ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。',
     'gui.rubyTab.dnclStringArithmeticHint':
