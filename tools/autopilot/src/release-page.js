@@ -25,7 +25,13 @@ const { isArtifactUrl, embedTemplateData } = require('./current-status');
 const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 
 /** テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。 */
-const RELEASE_PAGE_SCHEMA = 1;
+const RELEASE_PAGE_SCHEMA = 2;
+
+/**
+ * 決定待ちの群（答える順）。`now` = 先に答えてほしい（送るのに要る）、`soon` = できれば見てほしい、`any` = おまかせでよい。
+ * 人間が「設問が多すぎる」と言ったので、送るのに要るものを先に分けて見せる（モックアップで同意・#2474 の続き）。
+ */
+const DECISION_TIERS = ['now', 'soon', 'any'];
 
 /** 観点の本文の決まった行（プロンプトの書き方 `- 開く: …` と対） */
 const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']];
@@ -52,6 +58,29 @@ function splitPointBody(body) {
     }
     out.rest = rest.join('\n').trim();
     return out;
+}
+
+/**
+ * 観点の本文（決まった行のほか）に出てくる決定待ちの番号（`D12` など）。観点で人間の判断を聞いているものは先に答えてもらう。
+ * @param {Array<{rest?:string}>} points
+ * @returns {Set<string>}
+ */
+function decisionIdsInPoints(points) {
+    const ids = new Set();
+    for (const p of points || []) for (const m of String(p.rest || '').matchAll(/\bD(\d+)\b/g)) ids.add(`D${m[1]}`);
+    return ids;
+}
+
+/**
+ * 決定待ちの群。AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
+ * 採用しなかった指摘は `soon`、AI が決めて入れたものは `any`。
+ * @param {{id:string, kind:string}} d
+ * @param {Set<string>} askedInPoints {@link decisionIdsInPoints}
+ * @returns {'now'|'soon'|'any'}
+ */
+function decisionTier(d, askedInPoints) {
+    if (d.kind === 'diverge' || d.kind === 'question' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
+    return d.kind === 'not-adopted' ? 'soon' : 'any';
 }
 
 /**
@@ -83,6 +112,9 @@ function draftReleasePageData(p) {
         adopted: d.adopted || '',
     }));
     const round = check ? check.round : null;
+    const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
+    const asked = decisionIdsInPoints(points);
+    for (const d of decisions) d.tier = decisionTier(d, asked);
     return {
         schema: RELEASE_PAGE_SCHEMA,
         epic: p.epic,
@@ -96,7 +128,7 @@ function draftReleasePageData(p) {
         trackerUrl,
         checkUrl: check && check.id != null && trackerUrl ? `${trackerUrl}#issuecomment-${check.id}` : trackerUrl,
         answerDoc: round ? answerDocPath(round) : null,
-        points: check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [],
+        points,
         decisions,
     };
 }
@@ -160,7 +192,10 @@ function releasePageUrl(pages, issue) {
 module.exports = {
     RELEASE_PAGE_TOKEN,
     RELEASE_PAGE_SCHEMA,
+    DECISION_TIERS,
     answerDocPath,
+    decisionIdsInPoints,
+    decisionTier,
     splitPointBody,
     draftReleasePageData,
     renderReleasePageHtml,
