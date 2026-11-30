@@ -25,6 +25,9 @@
 #   - Bot 名義のコマンドのうちブランチにまだ無いもの（`bin/bot-gh`）を main へ symlink。
 #     プロンプトは daemon の checkout（main）のものを使うので、develop を取り込んでいない
 #     topic ブランチの worktree でも同じコマンドが動くようにする（Issue #2534）。
+#   - ブランチにだけある新しいワークスペースのパッケージ（main の `node_modules` にリンクが
+#     無いもの）は、worktree の `packages/node_modules/<name>` に相対 symlink を張る。
+#     共有の node_modules を汚さずに `@smalruby/<new-pkg>` を解決させる（Issue #2610）。
 #
 # 制約（lightweight モードの前提）:
 #   - **単一パッケージのソース編集**を想定。`@smalruby/<pkg>` は main checkout に
@@ -200,6 +203,17 @@ exclude_node_modules() {
         echo "excluded: node_modules symlinks via ${exclude}"
     fi
 
+    # ブランチにだけある新しいワークスペースのパッケージのリンク置き場も同様（Issue #2610）。
+    # 上の `node_modules` でも無視されるが、置き場をはっきりさせるために明示する。
+    local newpkg_marker="# autopilot: ignore worktree-local workspace package links (Issue #2610)"
+    if ! grep -qxF "${newpkg_marker}" "${exclude}" 2>/dev/null; then
+        {
+            echo "${newpkg_marker}"
+            echo "packages/node_modules"
+        } >> "${exclude}"
+        echo "excluded: worktree-local workspace package links via ${exclude}"
+    fi
+
     # scratch-gui の prepare 生成物 symlink も同様に保険で無視する（Issue #1001）。
     # これらは packages/scratch-gui/.gitignore が末尾スラッシュ（`src/generated/` 等）で
     # 無視するが、末尾スラッシュはディレクトリのみに一致し symlink には効かない（#801 と同型）。
@@ -322,6 +336,43 @@ link_husky_helpers() {
     mkdir -p "$(dirname "${dst}")"
     ln -s "${src}" "${dst}"
     echo "linked: .husky/_ -> main"
+}
+
+# ブランチにだけある新しいワークスペースのパッケージを、worktree の中で解決できるようにする（Issue #2610）。
+# 理由: 軽量モードは root の node_modules を main へ symlink する。npm workspaces のリンク
+# `node_modules/@smalruby/<pkg>` は main で npm install したパッケージにしか無いので、ブランチで
+# 足したパッケージ（例: topic ブランチの `packages/ja-notation` = `@smalruby/ja-notation`）を
+# import するテストや webpack が `Cannot find module` で落ちる。
+# 共有の node_modules（named volume）に書くとほかの worktree や人間の main を汚すので、
+# worktree の中の `packages/node_modules/<name>` に相対 symlink を張る。Node・jest・webpack は
+# `packages/<pkg>/...` から上へたどるときに `packages/node_modules` を見るので、これで解決できる。
+# そのパッケージ自身の依存（例: @ruby/prism）は、さらに上の root の node_modules（main）から解決される。
+# main に同じ名前のリンクがあるパッケージは触らない（従来どおり main に解決される）。
+# --full は npm install が本物のリンクを作るので対象外（軽量モードのみ）。
+link_new_workspace_packages() {
+    local wt="$1" pkgjson pkgdir pkg name dst rel
+    for pkgjson in "${wt}"/packages/*/package.json; do
+        [[ -f "${pkgjson}" ]] || continue
+        pkgdir=$(dirname "${pkgjson}")
+        pkg=$(basename "${pkgdir}")
+        name=$(node -e 'try { const n = require(process.argv[1]).name; if (typeof n === "string") process.stdout.write(n); } catch (e) {}' "${pkgjson}" 2>/dev/null || true)
+        [[ -n "${name}" ]] || continue
+        # 名前に変なものが入っていたら張らない（パスの外へ出さない）
+        [[ "${name}" =~ ^(@[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+$ ]] || continue
+        # main にリンクがある（-e は symlink の先も確かめる）ものは対象外
+        [[ -e "${MAIN_CHECKOUT}/node_modules/${name}" ]] && continue
+        dst="${wt}/packages/node_modules/${name}"
+        # scope 付きは 1 段深いので、packages/ へ戻る段数が変わる
+        if [[ "${name}" == @*/* ]]; then rel="../../${pkg}"; else rel="../${pkg}"; fi
+        # 解決できない symlink（パッケージを消した・名前を変えた等）は張り直す
+        if [[ -L "${dst}" && ! -e "${dst}" ]]; then
+            rm -f "${dst}"
+        fi
+        if [[ -e "${dst}" || -L "${dst}" ]]; then continue; fi
+        mkdir -p "$(dirname "${dst}")"
+        ln -s "${rel}" "${dst}"
+        echo "linked: packages/node_modules/${name} -> ${rel}"
+    done
 }
 
 # Bot 名義のコマンドのうち、ブランチにまだ無いものを main へ symlink する（Issue #2534）。
@@ -631,6 +682,8 @@ cmd_create() {
         link_husky_helpers "${wt}"
         # infra の依存は worktree の lock に合わせる（一致すれば symlink・違えば npm ci。#1454）
         link_infra_node_modules "${wt}"
+        # ブランチにだけある新しいワークスペースのパッケージを worktree の中でリンク（#2610）
+        link_new_workspace_packages "${wt}"
     fi
 
     # ブランチにまだ無い Bot 名義のコマンドを main へ symlink（--full でも同じ。#2534）
