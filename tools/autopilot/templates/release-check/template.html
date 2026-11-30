@@ -6,12 +6,14 @@
 <title>リリース確認</title>
 <style>
 /* SPDX-License-Identifier: MIT — autopilot のリリース確認ページ（tools/autopilot/templates/release-check・#2474）。
-   並び: EPIC の題とリンク → 確認の観点（OK / NG・メモ）→ 決定待ち（推奨でよい / 別の案 / コメント）→ 全体のコメント → 答えを送る。
+   並び: 残りの帯（上に固定）→ EPIC の題とリンク → 確認の観点（OK / NG・メモ）→ 決定待ちを 3 つの群
+   （先に答えてほしい = カード / できれば見てほしい = 1 行 / おまかせでよい = 1 行・閉じておく）→ 全体のコメント → 答えを送る。
    色・文字・間隔はモニターのデザインシステム（docs/autopilot/design-system.md）のトークンと同じ値。新しい色を足さない。 */
 :root {
   --ap-bg: #f4f6f7; --ap-surface: #ffffff; --ap-ink: #17202a; --ap-muted: #5a6672; --ap-faint: #8a949e; --ap-line: #d9dfe4;
   --ap-human: #5a44b4; --ap-human-wash: #ebe7fa; --ap-done: #2e7553; --ap-done-wash: #e0f0e7;
   --ap-stop: #8a3b5c; --ap-stop-wash: #f4e4ea; --ap-idle: #6b7785; --ap-idle-wash: #eceff2; --ap-on-solid: #ffffff;
+  --ap-notice: #7c6514; --ap-notice-wash: #f4eed9;
   --ap-primary: var(--ap-done); --ap-primary-wash: var(--ap-done-wash);
   --ap-font-ui: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --ap-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -25,12 +27,12 @@
   --ap-bg: #0f1418; --ap-surface: #161d23; --ap-ink: #e3e8ec; --ap-muted: #9aa6b1; --ap-faint: #6f7b86; --ap-line: #2a353e;
   --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
   --ap-stop: #e39ab6; --ap-stop-wash: #3a2230; --ap-idle: #9aa6b1; --ap-idle-wash: #222b33; --ap-on-solid: #15121f;
-  color-scheme: dark } }
+  --ap-notice: #d9bf6a; --ap-notice-wash: #332c17; color-scheme: dark } }
 :root[data-theme="dark"] {
   --ap-bg: #0f1418; --ap-surface: #161d23; --ap-ink: #e3e8ec; --ap-muted: #9aa6b1; --ap-faint: #6f7b86; --ap-line: #2a353e;
   --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
   --ap-stop: #e39ab6; --ap-stop-wash: #3a2230; --ap-idle: #9aa6b1; --ap-idle-wash: #222b33; --ap-on-solid: #15121f;
-  color-scheme: dark }
+  --ap-notice: #d9bf6a; --ap-notice-wash: #332c17; color-scheme: dark }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--ap-bg); color: var(--ap-ink); font-family: var(--ap-font-ui); font-size: var(--ap-human-font); line-height: 1.7; }
 .wrap { max-width: 860px; margin: 0 auto; padding: var(--ap-space-6) 16px 80px; display: grid; gap: var(--ap-space-6); }
@@ -69,34 +71,97 @@ textarea { min-height: 64px; resize: vertical; }
 .status { font-size: var(--ap-font-sm); color: var(--ap-muted); }
 .status.done { color: var(--ap-done); font-weight: 700; }
 .status.stop { color: var(--ap-stop); }
+/* 残りの帯 */
+.bar { position: sticky; top: 0; z-index: 5; background: var(--ap-surface); border-bottom: 1px solid var(--ap-line); }
+.bar-in { max-width: 860px; margin: 0 auto; padding: var(--ap-space-3) 16px; display: grid; gap: 6px; }
+.bar-top { display: flex; flex-wrap: wrap; gap: var(--ap-space-2) var(--ap-space-4); align-items: baseline; }
+.bar-top strong { font-size: var(--ap-font-lg); }
+.meter { display: flex; height: 8px; border-radius: var(--ap-radius-pill); overflow: hidden; background: var(--ap-idle-wash); }
+.meter span { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--ap-space-2) var(--ap-space-3); font-size: var(--ap-font-xs); }
+.tag { display: inline-flex; gap: var(--ap-space-2); align-items: center; padding: 0 var(--ap-space-3); border-radius: var(--ap-radius-pill); border: 1px solid var(--ap-line); background: var(--ap-surface); color: var(--ap-ink); font: inherit; font-size: var(--ap-font-xs); cursor: pointer; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.next { margin-left: auto; }
+/* 群 */
+.ghead { display: flex; flex-wrap: wrap; gap: 6px var(--ap-space-4); align-items: baseline; border-left: 4px solid var(--g); padding-left: 10px; }
+.ghead .why { flex-basis: 100%; font-size: var(--ap-font-sm); color: var(--ap-muted); }
+.count { font-size: var(--ap-font-sm); color: var(--ap-muted); }
+.bulk { min-height: 32px; padding: 0 var(--ap-space-4); border-radius: var(--ap-radius-md); border: 1px solid var(--ap-line); background: var(--ap-surface); color: var(--ap-ink); font: inherit; font-size: var(--ap-font-sm); cursor: pointer; }
+.chip.ans { background: var(--ap-done-wash); color: var(--ap-done); }
+.chip.ng { background: var(--ap-stop-wash); color: var(--ap-stop); }
+.chip.ask { background: var(--ap-human-wash); color: var(--ap-human); }
+.linkish { background: none; border: 0; padding: 0; color: var(--ap-human); font: inherit; font-size: var(--ap-font-sm); cursor: pointer; text-decoration: underline; justify-self: start; }
+/* 1 行の形（できれば・おまかせ） */
+.rows { background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); }
+.row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--ap-space-2) 10px; align-items: center; padding: var(--ap-space-3) var(--ap-space-4); border-top: 1px solid var(--ap-line); min-width: 0; }
+.row:first-child { border-top: 0; }
+.row .t { min-width: 0; font-size: var(--ap-font-md); overflow-wrap: anywhere; }
+.row .t .r { display: block; font-size: var(--ap-font-sm); color: var(--ap-muted); }
+.row .acts { flex-wrap: nowrap; gap: 6px; }
+.mini { min-height: 32px; min-width: 40px; padding: 0 10px; border-radius: var(--ap-radius-md); border: 1px solid var(--ap-line); background: var(--ap-surface); color: var(--ap-ink); font: inherit; font-size: var(--ap-font-sm); cursor: pointer; }
+.mini[aria-pressed="true"] { background: var(--ap-done-wash); border-color: var(--ap-done); color: var(--ap-done); font-weight: 700; }
+.mini.c[aria-pressed="true"] { background: var(--ap-human-wash); border-color: var(--ap-human); color: var(--ap-human); }
+.mini:disabled, .bulk:disabled { cursor: default; opacity: .8; }
+.row .more { grid-column: 1 / -1; display: grid; gap: 6px; font-size: var(--ap-font-sm); }
+details.fold > summary { cursor: pointer; color: var(--ap-human); font-size: var(--ap-font-sm); padding: var(--ap-space-2) 0; }
 footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px solid var(--ap-line); padding-top: var(--ap-space-4); }
-@media (max-width: 520px) { dl { grid-template-columns: 1fr; } dt { margin-top: var(--ap-space-2); } }
+@media (max-width: 520px) { dl { grid-template-columns: 1fr; } dt { margin-top: var(--ap-space-2); } .row { grid-template-columns: auto 1fr; } .row .acts { grid-column: 1 / -1; } .next { margin-left: 0; } }
 </style>
 </head>
 <body>
+<div class="bar" id="bar"></div>
 <div class="wrap" id="app"><p class="muted">読み込み中…</p></div>
 <script>
 const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, comment, updatedAt, submittedAt}
 const ans = { results: {}, decisions: {}, comment: '' };
 let db = null; let ref = null; let submitted = null; let dbState = 'loading'; let saveTimer = null; let saving = false; let dirty = false; let confirming = false;
+// 開いている項目（答えたものは 1 行にたたむ。'any' は「おまかせでよい」の群を開いているか）
+const open = new Set();
+// 決定待ちの群。データの tier が正（release-page.js の decisionTier）。古いデータ（schema 1）だけここで同じ規則で決める
+const TIERS = {
+  now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
+  soon: { name: 'できれば見てほしい', color: 'var(--ap-notice)', why: 'AI がレビューの指摘を採らなかったもの。推奨でよければ触らなくて構いません（送ると推奨のまま扱います）。' },
+  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が決めて、もう入れたもの。気になるものだけ開いてください。' },
+};
+const TIER_KEYS = ['now', 'soon', 'any'];
+const askedInPoints = new Set();
+for (const p of (DATA && DATA.points) || []) for (const m of String(p.rest || '').matchAll(/\bD(\d+)\b/g)) askedInPoints.add('D' + m[1]);
+function tierOf(x) {
+  if (TIER_KEYS.includes(x.tier)) return x.tier;
+  if (x.kind === 'diverge' || x.kind === 'question' || askedInPoints.has(x.id)) return 'now';
+  return x.kind === 'not-adopted' ? 'soon' : 'any';
+}
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function safeUrl(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }
 function link(href, text) { const u = safeUrl(href); if (!u) return el('span', null, text); const a = el('a', null, text); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }
 function when(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return String(v); const p = (n) => String(n).padStart(2, '0'); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 function locked() { return Boolean(submitted) || !db; }
+function points() { return (DATA && DATA.points) || []; }
+function decisions() { return (DATA && DATA.decisions) || []; }
+function verdictOf(p) { return (ans.results[p.id] || {}).verdict || null; }
+function choiceOf(x) { return (ans.decisions[x.id] || {}).choice || null; }
+function stats() {
+  const s = { pt: { n: points().length, done: points().filter(verdictOf).length } };
+  for (const k of TIER_KEYS) s[k] = { n: 0, done: 0 };
+  for (const x of decisions()) { const t = tierOf(x); s[t].n++; if (choiceOf(x)) s[t].done++; }
+  s.must = (s.pt.n - s.pt.done) + (s.now.n - s.now.done);
+  return s;
+}
 function payload(status) {
   const d = DATA || {};
-  const results = (d.points || []).filter((p) => ans.results[p.id] && ans.results[p.id].verdict)
+  const results = points().filter((p) => verdictOf(p))
     .map((p) => ({ id: p.id, verdict: ans.results[p.id].verdict, note: ans.results[p.id].note || '' }));
-  const decisions = (d.decisions || []).filter((x) => ans.decisions[x.id] && ans.decisions[x.id].choice)
+  const decs = decisions().filter((x) => choiceOf(x))
     .map((x) => { const a = ans.decisions[x.id]; return { id: x.id, title: x.title || '', choice: a.choice, alternative: a.choice === 'alternative' ? (a.alternative || '') : '', note: a.note || '' }; });
-  return { schema: 1, round: d.round, status, results, decisions, comment: ans.comment || '', updatedAt: Date.now() };
+  return { schema: 1, round: d.round, status, results, decisions: decs, comment: ans.comment || '', updatedAt: Date.now() };
 }
-// 送れるか: 何か 1 つは答えてあり、別の案は案かメモ・コメントはメモがある
+// 送れるか: 観点と「先に答えてほしい」に全部答えてあり、別の案は案かメモ・コメントはメモがある。ほかの決定待ちは答えなくてよい（推奨のまま扱う）
 function problems() {
-  const d = DATA || {}; const out = [];
-  for (const x of d.decisions || []) {
+  const out = [];
+  const s = stats();
+  if (s.must) out.push('観点と「先に答えてほしい」があと ' + s.must + ' 件です。ほかは答えなくても送れます（推奨のまま扱います）。');
+  for (const x of decisions()) {
     const a = ans.decisions[x.id];
     if (!a || !a.choice) continue;
     if (a.choice === 'alternative' && !(a.alternative || '').trim() && !(a.note || '').trim()) out.push(x.id + ' の別の案を書いてください');
@@ -132,70 +197,184 @@ function updateSend() {
   const btn = document.getElementById('send'); const why = document.getElementById('why');
   if (!btn) return;
   const pr = problems(); btn.disabled = locked() || pr.length > 0;
-  if (why) why.textContent = pr.length ? pr[0] : '';
+  if (why) why.textContent = pr.length ? pr[0] : '送れます。答えていない決定待ちは推奨のまま扱います。';
 }
-function segButton(label, cls, pressed, onClick) {
-  const b = el('button', cls, label); b.type = 'button'; b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
-  b.disabled = locked(); b.onclick = onClick; return b;
+function button(label, cls, pressed, onClick) {
+  const b = el('button', cls, label); b.type = 'button';
+  if (pressed != null) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+  b.onclick = onClick; return b;
 }
+function segButton(label, cls, pressed, onClick) { const b = button(label, cls, pressed, onClick); b.disabled = locked(); return b; }
 function noteBox(value, placeholder, onInput) {
   const t = el('textarea'); t.value = value || ''; t.placeholder = placeholder; t.disabled = locked();
   t.oninput = () => { onInput(t.value); scheduleSave(); }; return t;
 }
+function toggle(id) { if (open.has(id)) open.delete(id); else open.add(id); render(); }
+// ---- 残りの帯（上に固定） ----
+function renderBar() {
+  const bar = document.getElementById('bar'); bar.textContent = '';
+  if (!DATA) return;
+  const s = stats();
+  const inner = el('div', 'bar-in'); inner.dataset.testid = 'release-page-bar';
+  const top = el('div', 'bar-top');
+  top.append(el('strong', null, submitted ? '送りました' : s.must ? 'あと ' + s.must + ' 件で送れます' : '送れます（残りは推奨のまま扱います）'));
+  top.append(button('次の未回答へ ↓', 'tag next', null, gotoNext));
+  inner.append(top);
+  const total = s.pt.n + TIER_KEYS.reduce((a, k) => a + s[k].n, 0);
+  const meter = el('div', 'meter');
+  const seg = (n, color) => { const sp = el('span'); sp.style.width = (total ? 100 * n / total : 0) + '%'; sp.style.background = color; return sp; };
+  meter.append(seg(s.pt.done, 'var(--ap-human)'));
+  for (const k of TIER_KEYS) meter.append(seg(s[k].done, TIERS[k].color));
+  inner.append(meter);
+  const lg = el('div', 'legend');
+  const chip = (color, label, d, n, target) => {
+    const b = button('', 'tag', null, () => { const t = document.getElementById(target); if (t) t.scrollIntoView({ behavior: 'smooth' }); });
+    const dot = el('span', 'dot'); dot.style.background = color; b.append(dot, label + ' ' + d + '/' + n); return b;
+  };
+  lg.append(chip('var(--ap-human)', '観点', s.pt.done, s.pt.n, 'sec-points'));
+  for (const k of TIER_KEYS) if (s[k].n) lg.append(chip(TIERS[k].color, TIERS[k].name, s[k].done, s[k].n, 'sec-' + k));
+  inner.append(lg); bar.append(inner);
+}
+function gotoNext() {
+  const ids = points().filter((p) => !verdictOf(p)).map((p) => p.id);
+  for (const k of TIER_KEYS) for (const x of decisions()) if (tierOf(x) === k && !choiceOf(x)) ids.push(x.id);
+  const id = ids[0]; if (!id) return;
+  const x = decisions().find((d) => d.id === id);
+  if (x && tierOf(x) === 'any' && !open.has('any')) { open.add('any'); render(); }
+  const node = document.querySelector('[data-id="' + id + '"]');
+  if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+// ---- 観点 ----
 function renderPoint(p) {
-  const c = el('div', 'card'); c.dataset.testid = 'release-page-point';
-  const h = el('div', 'head'); h.append(el('span', 'id', p.id), el('h3', null, p.title || '')); c.append(h);
+  const a = ans.results[p.id] || {};
+  const c = el('div', 'card'); c.dataset.testid = 'release-page-point'; c.dataset.id = p.id;
+  const h = el('div', 'head'); h.append(el('span', 'id', p.id), el('h3', null, p.title || ''));
+  if (a.verdict) h.append(el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : '❌ NG'));
+  if (/人間の判断/.test(p.rest || '')) h.append(el('span', 'chip ask', '判断あり'));
+  c.append(h);
+  if (a.verdict && !open.has(p.id)) {
+    if (a.note) c.append(el('p', 'small muted', a.note.split('\n')[0].slice(0, 80) + (a.note.length > 80 ? '…' : '')));
+    c.append(button('開く', 'linkish', null, () => toggle(p.id)));
+    return c;
+  }
   const dl = el('dl');
   for (const [k, label] of [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']]) {
     if (!p[k]) continue; dl.append(el('dt', null, label), el('dd', null, p[k]));
   }
   if (dl.childNodes.length) c.append(dl);
   if (p.rest) c.append(el('div', 'rest', p.rest));
-  const a = ans.results[p.id] || {};
-  const set = (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { verdict: a.verdict === v ? null : v }); scheduleSave(); render(); };
+  const set = (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { verdict: a.verdict === v ? null : v }); open.delete(p.id); scheduleSave(); render(); };
   const seg = el('div', 'seg');
   seg.append(segButton('✅ OK', 'ok', a.verdict === 'ok', () => set('ok')), segButton('❌ NG', 'ng', a.verdict === 'ng', () => set('ng')));
   c.append(seg, noteBox(a.note, 'メモ（NG なら、どうなったか）', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); }));
+  if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
 }
-function renderDecision(x) {
-  const c = el('div', 'card'); c.dataset.testid = 'release-page-decision';
+// ---- 決定待ち ----
+function pick(x, v) {
+  const a = ans.decisions[x.id] || {};
+  ans.decisions[x.id] = Object.assign({}, a, { choice: a.choice === v ? null : v });
+  if (v === 'recommended') open.delete(x.id);
+  scheduleSave(); render();
+}
+function refs(x) {
+  const r = el('div', 'links small');
+  if (x.issue) r.append(link(x.issueUrl, '#' + x.issue));
+  if (x.pr) r.append(link(x.prUrl, 'PR #' + x.pr));
+  return r;
+}
+function choiceChip(choice) { return el('span', 'chip ans', choice === 'recommended' ? '👍 推奨' : choice === 'alternative' ? '🔀 別の案' : '💬 コメント'); }
+function alternativeInput(x, a) {
+  const setAlt = (v) => { ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { alternative: v }); };
+  if ((x.alternatives || []).length) {
+    const s = el('select'); s.disabled = locked();
+    s.append(el('option', null, '（案を選ぶか、下に書く）'));
+    s.firstChild.value = '';
+    for (const alt of x.alternatives) { const o = el('option', null, alt); o.value = alt; if (a.alternative === alt) o.selected = true; s.append(o); }
+    s.onchange = () => { setAlt(s.value); scheduleSave(); }; return s;
+  }
+  const i = el('input'); i.type = 'text'; i.value = a.alternative || ''; i.placeholder = 'どの案にするか'; i.disabled = locked();
+  i.oninput = () => { setAlt(i.value); scheduleSave(); }; return i;
+}
+function decisionNote(x, a) {
+  return noteBox(a.note, a.choice === 'comment' ? 'コメント（必須）' : 'メモ（なぜその案か）', (v) => { ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { note: v }); });
+}
+// 先に答えてほしいもの: 1 件 1 枚のカード
+function renderDecisionCard(x) {
+  const a = ans.decisions[x.id] || {};
+  const c = el('div', 'card'); c.dataset.testid = 'release-page-decision'; c.dataset.id = x.id;
   const h = el('div', 'head'); h.append(el('span', 'id', x.id), el('h3', null, x.title || ''));
   if (x.kindLabel) h.append(el('span', 'chip', x.kindLabel));
+  if (askedInPoints.has(x.id)) h.append(el('span', 'chip ask', '観点にも'));
+  if (a.choice) h.append(choiceChip(a.choice));
   c.append(h);
-  const refs = el('div', 'links small');
-  if (x.issue) refs.append(link(x.issueUrl, '#' + x.issue));
-  if (x.pr) refs.append(link(x.prUrl, 'PR #' + x.pr));
-  if (refs.childNodes.length) c.append(refs);
+  const r0 = refs(x); if (r0.childNodes.length) c.append(r0);
+  if (a.choice && !open.has(x.id)) { c.append(button('開く', 'linkish', null, () => toggle(x.id))); return c; }
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), el('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(el('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(el('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
-  const a = ans.decisions[x.id] || {};
-  const pick = (v) => { ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { choice: a.choice === v ? null : v }); scheduleSave(); render(); };
   const seg = el('div', 'seg');
-  seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick('recommended')),
-    segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick('alternative')),
-    segButton('💬 コメント', 'pick', a.choice === 'comment', () => pick('comment')));
+  seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick(x, 'recommended')),
+    segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick(x, 'alternative')),
+    segButton('💬 コメント', 'pick', a.choice === 'comment', () => pick(x, 'comment')));
   c.append(seg);
-  if (a.choice === 'alternative') {
-    const setAlt = (v) => { ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { alternative: v }); };
-    if ((x.alternatives || []).length) {
-      const s = el('select'); s.disabled = locked();
-      s.append(el('option', null, '（案を選ぶか、下に書く）'));
-      s.firstChild.value = '';
-      for (const alt of x.alternatives) { const o = el('option', null, alt); o.value = alt; if (a.alternative === alt) o.selected = true; s.append(o); }
-      s.onchange = () => { setAlt(s.value); scheduleSave(); }; c.append(s);
-    } else {
-      const i = el('input'); i.type = 'text'; i.value = a.alternative || ''; i.placeholder = 'どの案にするか'; i.disabled = locked();
-      i.oninput = () => { setAlt(i.value); scheduleSave(); }; c.append(i);
-    }
-  }
-  if (a.choice && a.choice !== 'recommended') {
-    c.append(noteBox(a.note, a.choice === 'comment' ? 'コメント（必須）' : 'メモ（なぜその案か）', (v) => { ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { note: v }); }));
-  }
+  if (a.choice === 'alternative') c.append(alternativeInput(x, a));
+  if (a.choice && a.choice !== 'recommended') c.append(decisionNote(x, a));
+  if (a.choice) c.append(button('たたむ', 'linkish', null, () => toggle(x.id)));
   return c;
 }
+// できれば・おまかせ: 1 行で並べ、👍 だけで答えられる
+function renderDecisionRow(x) {
+  const a = ans.decisions[x.id] || {};
+  const row = el('div', 'row'); row.dataset.testid = 'release-page-decision'; row.dataset.id = x.id;
+  row.append(el('span', 'id', x.id));
+  const t = el('div', 't'); t.append(x.title || '');
+  if (x.recommendation) t.append(el('span', 'r', 'AI: ' + x.recommendation));
+  row.append(t);
+  const acts = el('div', 'acts');
+  const talking = a.choice === 'comment' || a.choice === 'alternative';
+  acts.append(segButton('👍', 'mini', a.choice === 'recommended', () => pick(x, 'recommended')),
+    segButton('💬', 'mini c', talking, () => { open.add(x.id); pick(x, 'comment'); }),
+    button(open.has(x.id) ? '▴' : '▾', 'mini', null, () => toggle(x.id)));
+  acts.firstChild.title = '推奨でよい'; acts.childNodes[1].title = 'コメント'; acts.lastChild.title = 'くわしく';
+  row.append(acts);
+  if (open.has(x.id)) {
+    const m = el('div', 'more');
+    const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
+    if (x.adopted && x.adopted !== x.recommendation) m.append(el('p', 'muted', '入れたもの: ' + x.adopted));
+    if ((x.alternatives || []).length) m.append(el('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+    if (a.choice === 'alternative') m.append(alternativeInput(x, a));
+    if (talking) m.append(decisionNote(x, a));
+    row.append(m);
+  }
+  return row;
+}
+function renderTier(k) {
+  const T = TIERS[k]; const items = decisions().filter((x) => tierOf(x) === k);
+  if (!items.length) return null;
+  const sec = el('section', 'section'); sec.id = 'sec-' + k; sec.dataset.testid = 'release-page-tier-' + k;
+  const gh = el('div', 'ghead'); gh.style.setProperty('--g', T.color);
+  const left = items.filter((x) => !choiceOf(x));
+  gh.append(el('h2', null, T.name), el('span', 'count', items.length + ' 件・のこり ' + left.length));
+  if (k !== 'now' && left.length && !locked()) {
+    gh.append(button('残り ' + left.length + ' 件をまとめて 👍 推奨でよい', 'bulk', null, () => {
+      for (const x of left) ans.decisions[x.id] = Object.assign({}, ans.decisions[x.id], { choice: 'recommended' });
+      scheduleSave(); render();
+    }));
+  }
+  gh.append(el('p', 'why', T.why));
+  sec.append(gh);
+  if (k === 'now') { for (const x of items) sec.append(renderDecisionCard(x)); return sec; }
+  const body = el('div', 'rows'); for (const x of items) body.append(renderDecisionRow(x));
+  if (k === 'any') {
+    const d = el('details', 'fold'); d.append(el('summary', null, items.length + ' 件を開く'), body);
+    d.open = open.has('any'); d.ontoggle = () => { if (d.open) open.add('any'); else open.delete('any'); };
+    sec.append(d);
+  } else sec.append(body);
+  return sec;
+}
 function render() {
+  renderBar();
   const app = document.getElementById('app'); app.textContent = '';
   const d = DATA;
   if (!d) { app.append(el('p', 'muted', 'データがありません。')); return; }
@@ -208,18 +387,21 @@ function render() {
   if (d.prNumber || d.prUrl) links.append(link(d.prUrl, 'topic → develop の PR' + (d.prNumber ? ' #' + d.prNumber : '')));
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
   head.append(links);
-  head.append(el('p', null, d.lead || 'プレビューを開いて、観点ごとに OK / NG を選び、決定待ちに答えてから「答えを送る」を押してください。送るまでは下書きです。'));
+  head.append(el('p', null, d.lead || 'プレビューを開いて、観点ごとに OK / NG を選び、「先に答えてほしい」決定待ちに答えてから「答えを送る」を押してください。ほかの決定待ちは、答えなければ推奨のまま扱います。送るまでは下書きです。'));
   app.append(head);
 
-  const pts = el('section', 'section'); pts.append(el('h2', null, '確認の観点'));
-  if (!(d.points || []).length) pts.append(el('p', 'muted', '観点はありません。'));
-  for (const p of d.points || []) pts.append(renderPoint(p));
+  const s = stats();
+  const pts = el('section', 'section'); pts.id = 'sec-points';
+  const ph = el('div', 'ghead'); ph.style.setProperty('--g', 'var(--ap-human)');
+  ph.append(el('h2', null, '確認の観点'), el('span', 'count', s.pt.n + ' 件・のこり ' + (s.pt.n - s.pt.done)));
+  ph.append(el('p', 'why', 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたものは 1 行にたたみます。'));
+  pts.append(ph);
+  if (!points().length) pts.append(el('p', 'muted', '観点はありません。'));
+  for (const p of points()) pts.append(renderPoint(p));
   app.append(pts);
 
-  const dec = el('section', 'section'); dec.append(el('h2', null, '決定待ち'));
-  if (!(d.decisions || []).length) dec.append(el('p', 'muted', '決定待ちはありません。'));
-  for (const x of d.decisions || []) dec.append(renderDecision(x));
-  app.append(dec);
+  if (!decisions().length) { const dec = el('section', 'section'); dec.append(el('h2', null, '決定待ち'), el('p', 'muted', '決定待ちはありません。')); app.append(dec); }
+  for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
 
   const all = el('section', 'section'); all.append(el('h2', null, '全体のコメント'));
   all.append(noteBox(ans.comment, '観点に入らない気づき（直してほしいことは sub-issue になります）', (v) => { ans.comment = v; }));
@@ -242,9 +424,9 @@ function render() {
       const b = el('button', 'go', '答えを送る'); b.type = 'button'; b.id = 'send'; b.onclick = () => { confirming = true; render(); };
       acts.append(b);
     }
-    send.append(acts, el('p', 'small muted'), el('p'));
-    send.childNodes[send.childNodes.length - 2].id = 'why';
-    send.lastChild.id = 'status'; send.lastChild.className = 'status';
+    const why = el('p', 'small muted'); why.id = 'why';
+    const st = el('p', 'status'); st.id = 'status';
+    send.append(acts, why, st);
   }
   app.append(send);
   app.append(el('footer', null, 'このページは autopilot が作りました。答えは autopilot が読み、トラッカーに Bot のコメントとして残します。'));
