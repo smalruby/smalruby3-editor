@@ -247,6 +247,8 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await fillInRubyProgram('@first = 1\n@second = 2\nconsole.puts(@first)\n');
         await waitForEditorValue(driver, '@second = 2');
         await clickCodeTab(driver);
+        // The program prints, so the console extension comes with its button
+        await waitForTestIdPresence(driver, 'smalruby-console-button', true);
         await clickByTestId(driver, 'smalruby-console-button');
         await waitForTestIdPresence(driver, 'smalruby-console', true);
 
