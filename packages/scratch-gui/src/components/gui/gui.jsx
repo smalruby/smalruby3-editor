@@ -124,6 +124,9 @@ import {ModalFocusProvider} from '../../contexts/modal-focus-context.jsx';
 // === Smalruby: Start of Japanese right column ===
 import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.jsx';
 // === Smalruby: End of Japanese right column ===
+// === Smalruby: Start of feedback form URL ===
+import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
+// === Smalruby: End of feedback form URL ===
 
 // === Smalruby: Start of Japanese tab ===
 const japaneseTabMessages = defineMessages({
@@ -878,7 +881,7 @@ const GUIComponent = props => {
                                         <span className={styles.linkSeparator}>{'|'}</span>
                                         <a
                                             className={styles.feedbackLink}
-                                            href="https://docs.google.com/forms/d/e/1FAIpQLSemSOgv8TlJXF6vmFzVm5yUdcNZVMEKBcBcsKHnbW0RFmU3sg/viewform?usp=dialog"
+                                            href={`${FEEDBACK_FORM_URL}?usp=dialog`}
                                             rel="noopener noreferrer"
                                             target="_blank"
                                             onClick={handleFeedbackClick}
