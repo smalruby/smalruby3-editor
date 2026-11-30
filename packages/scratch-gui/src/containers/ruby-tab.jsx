@@ -124,6 +124,7 @@ import {
     problemFormLineNumbers,
     problemFormLineNumbersMinChars,
 } from './ruby-tab/dncl-problem-form-view';
+import { isScriptRunning, runScriptsInOrder } from './ruby-tab/dncl-run-in-order';
 import {
     registerCustomPasteAction,
     setupPasteTransform,
@@ -1370,17 +1371,30 @@ const RubyTab = (props) => {
     // Counts the green flags: a run of the Japanese program that a newer green flag has started
     // over gives way, or the two runs would replace the blocks under each other (Issue #2552).
     const greenFlagRunRef = useRef(0);
+    // The run of the Japanese program that starts its scripts one by one (Issue #2647).
+    const japaneseRunRef = useRef(null);
+    const stopJapaneseRun = () => {
+        if (japaneseRunRef.current) japaneseRunRef.current.stop();
+        japaneseRunRef.current = null;
+    };
     const handleExecuteLine = useCallback(
         // The green flag runs the Japanese program too (Issue #2552): it has stopped everything and
         // started the hat scripts already, so the scripts are started, not toggled.
         async (lineNumber, { greenFlag = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
-            if (!greenFlag && runningBlockIdRef.current) {
-                vm.runtime.toggleScript(runningBlockIdRef.current, {
-                    target: vm.editingTarget,
-                    stackClick: true,
-                });
+            // Between two scripts of the Japanese program no script glows: the run tells it runs.
+            const japaneseRun = japaneseRunRef.current;
+            if (!greenFlag && (runningBlockIdRef.current || (japaneseRun && japaneseRun.isRunning()))) {
+                // Stopping the Japanese program leaves the rest of its scripts unstarted.
+                stopJapaneseRun();
+                const topBlockId = runningBlockIdRef.current || japaneseRun.current();
+                if (runningBlockIdRef.current || isScriptRunning(vm.runtime.threads, topBlockId)) {
+                    vm.runtime.toggleScript(topBlockId, {
+                        target: vm.editingTarget,
+                        stackClick: true,
+                    });
+                }
                 return;
             }
 
@@ -1466,7 +1480,7 @@ const RubyTab = (props) => {
                     }
 
                     if (isDncl) {
-                        // Execute all top-level scripts sequentially
+                        // Execute the top-level scripts in the written order
                         const blocks = vm.editingTarget.blocks;
                         const allTopBlocks = greenFlag
                             ? japaneseScriptsToStart(blocks, vm.runtime)
@@ -1484,13 +1498,14 @@ const RubyTab = (props) => {
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
                         if (!greenFlag) vm.runtime.emit(CLEAR_CONSOLE_EVENT);
 
-                        // Execute each top-level script
-                        for (const topBlockId of allTopBlocks) {
-                            vm.runtime.toggleScript(topBlockId, {
-                                target: vm.editingTarget,
-                                stackClick: true,
-                            });
-                        }
+                        // Run the scripts one by one, in the written order: started together, a
+                        // script with a loop gives way to the later ones (Issue #2647). A new run
+                        // drops the rest of the last one.
+                        stopJapaneseRun();
+                        const target = vm.editingTarget;
+                        japaneseRunRef.current = runScriptsInOrder(vm.runtime, allTopBlocks, (topBlockId) =>
+                            vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+                        );
                         return;
                     }
 

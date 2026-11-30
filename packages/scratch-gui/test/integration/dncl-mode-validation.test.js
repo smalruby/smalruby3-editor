@@ -326,6 +326,92 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect((await consoleLines()).filter((line) => line.includes('こんにちは'))).toHaveLength(1);
     });
 
+    // A function definition splits the program into scripts: they run one by one, in the written
+    // order, or the later script without a loop would end first (Issue #2647).
+    test('the Japanese program runs its scripts in the written order', async () => {
+        const consoleLines = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-line"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        const program = [
+            '表示する(二倍(3))',
+            '関数 二倍(n):',
+            '    n * 2 を返す',
+            '合計 = 0',
+            'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
+            '    合計 = 合計 + i * 10',
+            '表示する("大きい", 合計)',
+            '関数 あいさつ(名前):',
+            '    表示する("やあ " + 名前)',
+            'あいさつ("たろう")',
+            '',
+        ].join('\n');
+        const waitForThreeLines = (message) =>
+            driver.wait(async () => (await consoleLines()).length >= 3, 10000, message);
+        const expectWrittenOrder = async () => {
+            await driver.sleep(500);
+            const lines = await consoleLines();
+            expect(lines).toHaveLength(3);
+            expect(lines[0]).toContain('6');
+            expect(lines[1]).toContain('大きい');
+            expect(lines[2]).toContain('やあ たろう');
+        };
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(program);
+        await waitForEditorValue(driver, 'あいさつ("たろう")');
+
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForThreeLines('The run button did not run the whole program');
+        await expectWrittenOrder();
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(
+            async () => (await consoleLines()).length < 3,
+            10000,
+            'The green flag did not start the program over',
+        );
+        await waitForThreeLines('The green flag did not run the whole program');
+        await expectWrittenOrder();
+    });
+
+    // Stopping the program leaves the rest of its scripts unstarted (Issue #2647).
+    test('stopping the Japanese program does not start the rest of its scripts', async () => {
+        const program = [
+            '数 = 0',
+            'i を 1 から 100000000 まで 1 ずつ増やしながら繰り返す:',
+            '    数 = i',
+            '関数 二倍(n):',
+            '    n * 2 を返す',
+            '終わり = 1',
+            '',
+        ].join('\n');
+        const variableValue = (name) =>
+            driver.executeScript(
+                'const variables = window.smalruby.vm.runtime.targets.flatMap((t) => Object.values(t.variables));' +
+                    `const variable = variables.find((v) => v.name === '${name}');` +
+                    'return variable ? variable.value : null;',
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(program);
+        await waitForEditorValue(driver, '終わり = 1');
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(async () => Number(await variableValue('数')) > 0, 10000, 'The loop did not start');
+        await driver.executeScript('window.smalruby.vm.stopAll()');
+        await driver.sleep(1000);
+        expect(Number(await variableValue('数'))).toBeLessThan(100000000);
+        expect(String(await variableValue('終わり'))).not.toBe('1');
+    });
+
     test('invalid code blocks DNCL switch and shows errors', async () => {
         await loadInRubyMode(driver);
         await fillInRubyProgram('move(10)\n');
