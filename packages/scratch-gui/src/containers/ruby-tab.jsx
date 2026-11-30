@@ -130,7 +130,7 @@ import {
     problemFormLineNumbers,
     problemFormLineNumbersMinChars,
 } from './ruby-tab/dncl-problem-form-view';
-import { isScriptRunning, runScriptsInOrder } from './ruby-tab/dncl-run-in-order';
+import { isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
 import {
     registerCustomPasteAction,
     setupPasteTransform,
@@ -1514,12 +1514,11 @@ const RubyTab = (props) => {
                 // Stopping the Japanese program leaves the rest of its scripts unstarted.
                 stopJapaneseRun();
                 const topBlockId = runningBlockIdRef.current || japaneseRun.current();
-                if (runningBlockIdRef.current || isScriptRunning(vm.runtime.threads, topBlockId)) {
-                    vm.runtime.toggleScript(topBlockId, {
-                        target: vm.editingTarget,
-                        stackClick: true,
-                    });
-                }
+                const isRunning = runningBlockIdRef.current || isScriptRunning(vm.runtime.threads, topBlockId);
+                // Stopping also drops the answer `入力する` waits for (Issue #2655).
+                stopFromToolbar(vm.runtime, vm.editingTarget, isRunning ? topBlockId : null, {
+                    wholeProgram: dnclModeRef.current,
+                });
                 return;
             }
 

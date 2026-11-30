@@ -274,7 +274,7 @@
 | 低い画面での圧縮 | 高さ 800px 以下で、タブの並びを 2.25rem（36px）に縮める | `gui.css` | `narrow-height vertical chrome compression` |
 | iPad の縦向き | 幅 744〜1023px でエディターの列を縮められるようにし、ステージを「小」にする | `gui.css`・`gui.jsx` | `iPad portrait narrow desktop layout` ほか |
 | レッスンの課題バー | メニューバーの下に 2.5rem の帯を出し、本体をその分縮める | `gui.css` | `lesson mode` |
-| コンソールを出しているときの右の列 | コンソールを右の列の高さいっぱいに出し、スプライトと背景の一覧を札の後ろに隠す（上の「コンソールを出しているときの右の列」）。コンソールを出しているあいだはステージを `display: none` にする（どのタブでも） | `gui.jsx`・`stage.jsx`・`stage.css`・`containers/stage.jsx` | `Japanese right column`（`gui.jsx`）・`console` |
+| コンソールを出しているときの右の列 | コンソールを右の列の高さいっぱいに出し、スプライトと背景の一覧を札の後ろに隠す（上の「コンソールを出しているときの右の列」）。コンソールを出しているあいだはステージを見えなくする（どのタブでも）。`display: none` にせず、大きさを保ったまま列の外へ出して `visibility: hidden` にする（モニターは出したときに自分の大きさを測るので、大きさが 0 だとモニターの並びに入らない） | `gui.jsx`・`stage.jsx`・`stage.css`・`containers/stage.jsx` | `Japanese right column`（`gui.jsx`）・`console` |
 | 日本語にできないブロックの段 | コードタブの通知の帯の下に、日本語にできないブロックと直し方を出す（上の「日本語にできないブロックの段」） | `dncl-mode-notice/`・`dncl-code-tab-problem/`・`containers/dncl-code-tab-problem.jsx` | なし（スモウルビーだけのファイル） |
 | アラートの重なり順 | `$z-index-alerts` を 490 → 520 にして、アラート（`.alerts-container`）をモーダル（510）より上に出す（クラスのセッション切れを見せるため。[`tokens.md`](tokens.md) の「スモウルビーとの差」） | `css/z-index.css` | `alerts above modals so session-expired is visible` |
 
