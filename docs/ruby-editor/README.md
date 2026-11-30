@@ -22,7 +22,7 @@ Ruby エディタは、Scratch ブロックと **Ruby コードを相互変換**
 
 エディタ上部のタブで「ブロック」「コスチューム」「サウンド」「**Ruby**」を切替。Ruby タブが Smalruby 独自。
 
-### Ruby タブの 3 モード
+### Ruby タブの 2 モードと日本語タブ
 
 ruby-toolbar 上部のセグメントで切替：
 
@@ -35,7 +35,7 @@ ruby-toolbar 上部のセグメントで切替：
 
 ふりがな・DNCL は独立した機能として個別ドキュメントあり（[`docs/furigana/`](../furigana/), [`docs/dncl/`](../dncl/)）。
 
-同じコードを 3 モードで表示した比較：
+同じコードをルビータブの 2 モードと日本語タブで表示した比較：
 
 **Ruby モード**（プレーンな Ruby）
 
@@ -45,9 +45,9 @@ ruby-toolbar 上部のセグメントで切替：
 
 ![ふりがなモード](screenshots/0102-furigana-mode-1280x800.png)
 
-**日本語 (DNCL) モード**（日本語キーワードに変換）
+**日本語タブ**（日本語のことばに直して見せる。画像は行番号と罫線を出した読むモード。見た目と操作は [`docs/dncl/`](../dncl/) が正）
 
-![DNCL モード](screenshots/0103-dncl-mode-1280x800.png)
+![日本語タブ](screenshots/0103-dncl-mode-1280x800.png)
 
 ### ruby-toolbar の操作
 
