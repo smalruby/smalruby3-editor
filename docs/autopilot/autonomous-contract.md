@@ -94,11 +94,20 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 
 | key | 型 | 説明 |
 |---|---|---|
-| `reason` | string | 人間に何を判断してほしいか |
+| `reason` | string（**必ず書く**） | 人間に何を判断してほしいか・人間が何をすればよいか。書き漏れて空のときは、daemon が `summary` を理由として受ける（`contract.js` の `normalizeResult`。Blocked にしない・#2632）。`summary` も空なら結果は不正で Blocked |
 | `commentUrl` | string | 投稿したコメントの URL |
 | `nextStatus` | string \| null | 提案する Status（任意。**Icebox / Close / Done は提案しない** — 提案段階で退避系へ動かすと出口の無い状態に固着する。`state-machine.md` 不変条件 I4）。実作業系フェーズ（implement / understand / review / address-review / verify）が `nextStatus` / `nextAiStatus` とも無しで終えたときは、daemon が **Blocked** にする（In Progress のままだと stalled 復帰が人間の返事を待たず起動し直すため・#1310）。それ以外のフェーズは Status を変えない |
 | `nextAiStatus` | string \| null | 提案する AI Status（任意。例: 実装前ディスカッションの `Discussing`） |
 | `questions` | object[] \| 省略 | 人間に選んでほしいこと（任意・`signal=hitl` のときだけ書ける）。daemon がモニターに出し、Issue にもマーカー付きで書く。下の表 |
+
+Bot のトークンが取れない（AWS SSO が切れた）など、環境のせいで続けられないときの例。`reason` に、人間がすること
+（再ログインして流し直す）を書く:
+
+```json
+{"issue":2621,"phase":"review","signal":"hitl","hitlKind":"environment",
+ "summary":"Bot のトークンが取れず、指摘のまとめコメントを書けない（Must 2 件の直しは push 済み）。",
+ "reason":"bin/bot-token が失敗した。人間が aws sso login --sso-session smalruby --use-device-code で再ログインし、bin/bot-token --whoami で確かめてから 🙋 を外して流し直す。"}
+```
 
 `questions[]` の 1 件（`contract.js` の `validateQuestions` が検証する。1 回に 10 問・1 問に 10 択まで）:
 
