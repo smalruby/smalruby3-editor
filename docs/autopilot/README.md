@@ -1429,6 +1429,10 @@ bin/autopilot-worktree list
 `npm install` / `build:dev` 無しで即作業できる（`@smalruby/*` は main の dist に解決される）。
 単一パッケージのソース編集を想定。クロスパッケージのソース編集は `--full`。
 
+ブランチにだけある新しいワークスペースのパッケージ（main の `node_modules` にリンクが無いもの。例: topic ブランチの
+`@smalruby/ja-notation`）は、worktree の中の `packages/node_modules/<name>` に相対 symlink を張って解決させる
+（`packages/<pkg>/...` から上へたどると `packages/node_modules` を通る）。共有の `node_modules`（named volume）には書かない。
+
 `infra/<project>/node_modules`（npm workspaces の外）は、main checkout の入っている版
 （`node_modules/.package-lock.json`）が worktree の `package-lock.json` と同じときだけ main へ symlink し、
 違う・main に無いときは lock でキーにした**共有の置き場**へ symlink する。
