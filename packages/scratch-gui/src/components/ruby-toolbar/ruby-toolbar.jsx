@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl';
 import analytics from '../../lib/analytics';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
 import { isTouchDevice } from '../../lib/touch-device.js';
+import ProblemSettingsBandItem from '../problem-settings-modal/problem-settings-band-item.jsx';
 import iconAutoCorrect from './icon--auto-correct.svg';
 import iconDownload from './icon--download.svg';
 import iconKeyboard from './icon--keyboard.svg';
@@ -325,9 +326,17 @@ const RubyToolbar = (props) => {
                 </button>
             </div>
 
-            {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453) */}
+            {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
+                of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
-                {!props.dnclMode && (
+                {props.dnclMode ? (
+                    props.onOpenProblemSettings && (
+                        <ProblemSettingsBandItem
+                            patternId={props.problemSettingsPatternId}
+                            onChange={props.onOpenProblemSettings}
+                        />
+                    )
+                ) : (
                     <TargetSelector
                         editingTarget={props.editingTarget}
                         vm={props.vm}
@@ -499,6 +508,8 @@ RubyToolbar.propTypes = {
     onCopyProblemForm: PropTypes.func,
     readMode: PropTypes.bool,
     onToggleReadMode: PropTypes.func,
+    problemSettingsPatternId: PropTypes.string,
+    onOpenProblemSettings: PropTypes.func,
     locale: PropTypes.string,
 };
 

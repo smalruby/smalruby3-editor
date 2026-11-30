@@ -1,21 +1,26 @@
-/* The rules of the problem stay whole in a narrow band; the name of the language gives way. */
+@import '../../css/colors.css';
+
+/* The rules of the problem in the center of the toolbar of the Japanese tab. They stay whole; the
+   empty space around them gives way. The letters are the same as the labels of the switches beside them. */
+
 .item {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
     align-self: stretch;
     flex-shrink: 0;
-    margin-left: 0.375rem;
-}
-
-.separator {
-    opacity: 0.7;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: $text-primary;
+    white-space: nowrap;
 }
 
 .change {
-    /* The whole height of the band can be pressed, not only the letters. */
-    align-self: stretch;
-    padding: 0 0.375rem;
+    /* The touch area reaches 44px (the toolbar is 48px high); the toolbar part centers its children,
+       so stretching would stop at the height of the letters. */
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 0.5rem;
     border: none;
     background: none;
     color: inherit;

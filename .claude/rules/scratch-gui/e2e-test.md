@@ -72,9 +72,9 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 |------------|------|------|
 | `gui-tab-ruby` | li | ルビータブ（いつも Ruby で開く） |
 | `gui-tab-japanese` | li | 日本語タブ（日本語の表示のときだけ。レッスンの `allowDnclMode` が false なら押せない） |
-| `ruby-tab-language-band` | div | 日本語タブのエディタの上の帯 |
-| `ruby-tab-problem-settings` | span | 帯の「問題の約束: 添字は 0 から」（いまの約束） |
-| `ruby-tab-problem-settings-change` | button | 帯の「変える」。「問題の約束」のポップアップを開く |
+| `ruby-tab-language-band` | div | 日本語タブのエディタの上の帯（言葉の名前） |
+| `ruby-tab-problem-settings` | span | 日本語タブのツールバーの「問題の約束: 添字は 0 から」（いまの約束） |
+| `ruby-tab-problem-settings-change` | button | ツールバーの「変える」。「問題の約束」のポップアップを開く |
 
 ### 問題の約束のポップアップ (`problem-settings-modal.jsx`)
 

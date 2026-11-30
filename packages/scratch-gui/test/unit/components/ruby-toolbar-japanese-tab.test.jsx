@@ -52,4 +52,24 @@ describe('ruby-toolbar: Japanese is the Japanese tab', () => {
         expect(byTestId(container, 'ruby-toolbar-mode-furigana')).toBeDisabled();
         expect(byTestId(container, 'ruby-toolbar-mode-ruby')).toBeDisabled();
     });
+
+    // #1731 D104: the rules of the problem sit in the toolbar between 自動置換 and 行番号と罫線,
+    // so that 「変える」 gets the whole height of the toolbar.
+    test('the Japanese tab shows the rules of the problem in the toolbar', () => {
+        const onOpenProblemSettings = jest.fn();
+        const { container } = renderToolbar({
+            dnclMode: true,
+            problemSettingsPatternId: 'example',
+            onOpenProblemSettings,
+        });
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toHaveTextContent('問題の約束: 添字は 0 から');
+        expect(byTestId(container, 'ruby-toolbar-sprite-search')).toBeNull();
+        fireEvent.click(byTestId(container, 'ruby-tab-problem-settings-change'));
+        expect(onOpenProblemSettings).toHaveBeenCalledTimes(1);
+    });
+
+    test('the Ruby tab has no rules of the problem', () => {
+        const { container } = renderToolbar({ onOpenProblemSettings: jest.fn() });
+        expect(byTestId(container, 'ruby-tab-problem-settings')).toBeNull();
+    });
 });
