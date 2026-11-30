@@ -22,7 +22,7 @@ Ruby エディタは、Scratch ブロックと **Ruby コードを相互変換**
 
 エディタ上部のタブで「ブロック」「コスチューム」「サウンド」「**Ruby**」を切替。Ruby タブが Smalruby 独自。
 
-### Ruby タブの 3 モード
+### Ruby タブの 2 モードと日本語タブ
 
 ruby-toolbar 上部のセグメントで切替：
 
@@ -30,11 +30,12 @@ ruby-toolbar 上部のセグメントで切替：
 |---|---|---|
 | **ふりがな** | `ruby-toolbar-mode-furigana` | Ruby + ふりがな（日本語ロケール時のみ）|
 | **Ruby** | `ruby-toolbar-mode-ruby` | プレーン Ruby |
-| **日本語 (DNCL)** | `ruby-toolbar-mode-dncl` | DNCL モード（日本語プログラミング）|
+
+日本語（DNCL）はルビータブのモードではなく、ルビータブの右の **日本語タブ**（`gui-tab-japanese`）で書く。2 つのタブは同じエディタを使い、日本語タブを開くと Ruby を日本語にして見せ、ルビータブを開くと Ruby に戻す。ルビータブと日本語タブのあいだを移ると GA の `mode_switch`（`label` は `dncl` / `furigana` / `ruby`）を送る（`containers/ruby-tab.jsx`）。ルビータブのふりがな・Ruby のボタンも `mode_switch` を送る（`ruby-toolbar.jsx`）。
 
 ふりがな・DNCL は独立した機能として個別ドキュメントあり（[`docs/furigana/`](../furigana/), [`docs/dncl/`](../dncl/)）。
 
-同じコードを 3 モードで表示した比較：
+同じコードをルビータブの 2 モードと日本語タブで表示した比較：
 
 **Ruby モード**（プレーンな Ruby）
 
@@ -44,9 +45,9 @@ ruby-toolbar 上部のセグメントで切替：
 
 ![ふりがなモード](screenshots/0102-furigana-mode-1280x800.png)
 
-**日本語 (DNCL) モード**（日本語キーワードに変換）
+**日本語タブ**（日本語のことばに直して見せる。画像は行番号と罫線を出した読むモード。見た目と操作は [`docs/dncl/`](../dncl/) が正）
 
-![DNCL モード](screenshots/0103-dncl-mode-1280x800.png)
+![日本語タブ](screenshots/0103-dncl-mode-1280x800.png)
 
 ### ruby-toolbar の操作
 
@@ -56,7 +57,7 @@ ruby-toolbar 上部のセグメントで切替：
 | 元に戻す/やり直す | Monaco の undo/redo |
 | 検索 | Monaco の find |
 | キーボード (`ruby-toolbar-keyboard`) | ソフトウェアキーボードの表示/非表示（タッチデバイスのみ表示）。Monaco 組み込みの iPad キーボードウィジェットは zoom ボタンと重なるため CSS で非表示にしており、その代替 |
-| 自動置換 (`ruby-toolbar-auto-correct`) | 自動置換のオン/オフ |
+| 自動置換 (`ruby-toolbar-auto-correct`) | 自動置換のオン/オフを切りかえるスイッチ（`role="switch"`・`aria-checked`。つまみとラベル「自動置換」。形はデザインシステムの「スイッチ」）。全角の数字・英字・記号・空白を半角にする。文字列（`"…"` `'…'`。日本語タブでは `「…」` も）とコメント（`#` の後ろ。日本語タブでは設定で `//` をコメントにしたときの `//` の後ろも）の中は変えない（`puts("こんにちは！")` の `！` は全角のまま。囲みの `＂` `“` と `＃` は半角になる）。ただし `"…"` の中の `#{…}` は式なので半角にする（`"#{ｘ ＋ １}"` は `"#{x + 1}"`）。文字列はその行の終わりまでと読む（打っている途中の閉じていない引用符で、下の行の文字列が変わらないように）。設定で変えられるのは、半角にする文字の種類だけ |
 | その他メニュー (`ruby-toolbar-more-menu`) | Ruby スクリプト保存、クラス挿入、プレビュー、自動置換設定 |
 | スプライト切替 | エディタ対象スプライトの prev/next |
 
