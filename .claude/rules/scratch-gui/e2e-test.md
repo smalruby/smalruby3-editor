@@ -87,6 +87,16 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `problem-settings-modal-ok` | button | 決定（選んだパターンで書く。何も選んでいないときは押せない） |
 | `problem-settings-modal-request` | a | ほかの約束を頼む（確かめてから、値を入れたフィードバックのフォームを開く） |
 
+### 日本語にできないブロックの段 (`dncl-code-tab-problem.jsx`)
+
+| data-testid | 要素 | 説明 |
+|------------|------|------|
+| `dncl-mode-notice` | div | コードタブの通知の帯（「日本語タブで書いています」） |
+| `dncl-code-tab-problem` | div | 帯の下の、日本語にできないブロックの段（コードタブから日本語タブへ移れなかったとき） |
+| `dncl-code-tab-problem-heading` | span | 段の見出し（数と i / N） |
+| `dncl-code-tab-problem-detail` | span | 何がいけないかと直し方 |
+| `dncl-code-tab-problem-next` | button | 「次へ」（2 つ以上のときだけ） |
+
 ### コンソール拡張機能 (`smalruby-console`)
 
 | data-testid | 要素 | 説明 |

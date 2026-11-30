@@ -2127,8 +2127,10 @@ export default {
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけでおかれています。',
     'gui.dnclCodeTabProblem.aloneValue': 'あたいのブロックが、それだけでおかれています。',
     'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、へんすうにいれずにつかわれています。',
-    'gui.dnclCodeTabProblem.keepInput': '「(へんすう) を ({name}) にする」のように、へんすうにいれてつかってください。つかわないならけしてください。',
-    'gui.dnclCodeTabProblem.useValue': 'けいさんしたあたいは、へんすうにいれるか「ひょうじする」でつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.keepInput':
+        '「(へんすう) を ({name}) にする」のように、へんすうにいれてつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.useValue':
+        'けいさんしたあたいは、へんすうにいれるか「ひょうじする」でつかってください。つかわないならけしてください。',
     'gui.dnclCodeTabProblem.input': 'にゅうりょくする',
     'gui.dnclCodeTabProblem.inputInteger': 'せいすうをにゅうりょくする',
     'gui.dnclCodeTabProblem.next': 'つぎへ',

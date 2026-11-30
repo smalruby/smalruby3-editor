@@ -24,11 +24,11 @@ import {
     STRING_PLUS_NUMBER_ERROR_ID,
     withJapaneseErrorIds,
 } from '../lib/dncl/dncl-block-check';
+import { codeTabProblems, scriptLines } from '../lib/dncl/dncl-code-tab-problems';
 import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
-import { codeTabProblems, scriptLines } from '../lib/dncl/dncl-code-tab-problems';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';

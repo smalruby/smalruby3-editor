@@ -2076,8 +2076,10 @@ export default {
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
     'gui.dnclCodeTabProblem.aloneValue': '値のブロックが、それだけで置かれています。',
     'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、変数に入れずに使われています。',
-    'gui.dnclCodeTabProblem.keepInput': '「(変数) を ({name}) にする」のように、変数に入れて使ってください。使わないなら消してください。',
-    'gui.dnclCodeTabProblem.useValue': '計算した値は、変数に入れるか「表示する」で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.keepInput':
+        '「(変数) を ({name}) にする」のように、変数に入れて使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.useValue':
+        '計算した値は、変数に入れるか「表示する」で使ってください。使わないなら消してください。',
     'gui.dnclCodeTabProblem.input': '入力する',
     'gui.dnclCodeTabProblem.inputInteger': '整数を入力する',
     'gui.dnclCodeTabProblem.next': '次へ',
