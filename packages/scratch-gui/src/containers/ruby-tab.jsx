@@ -1230,10 +1230,10 @@ const RubyTab = (props) => {
                 return;
             }
             let problems = null;
-            const target = rubyCodeTargetRef.current;
+            // The target is read when the reasons come: it is the one the Ruby was checked for.
             const onCannotWrite = fromCodeTab
                 ? (reasons) => {
-                      problems = codeTabProblemsOf(target, reasons);
+                      problems = codeTabProblemsOf(rubyCodeTargetRef.current, reasons);
                   }
                 : null;
             const switched = await switchLanguage(true, { ...options, onCannotWrite });
