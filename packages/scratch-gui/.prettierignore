@@ -886,6 +886,7 @@ test/unit/reducers/*
 !test/unit/reducers/bug-report-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js
 !test/unit/reducers/smalruby-console-reducer.test.js
+!test/unit/reducers/ruby-code-reducer.test.js
 !test/unit/reducers/cards_reducer.test.js
 !test/unit/reducers/dncl-mode-reducer.test.js
 !test/unit/reducers/lesson-mode-reducer.test.js

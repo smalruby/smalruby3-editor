@@ -13,11 +13,14 @@ import RubyGenerator from '../ruby-generator';
  * @param {object} target - The target the Ruby was generated from (null when there is none).
  * @param {string} code - The Ruby of the Ruby tab.
  * @param {string|number} version - The Ruby version the code was generated for.
+ * @param {?string} [blocksRuby] - The Ruby the blocks of the target give, when the caller has just
+ *     generated it: it is not generated again (issue #1731, D59).
  * @returns {string} The Ruby to turn into Japanese.
  */
-const rubyInScriptOrder = (target, code, version) => {
+const rubyInScriptOrder = (target, code, version, blocksRuby = null) => {
     if (!target || !target.blocks) return code;
-    if (RubyGenerator.targetToCode(target, { version }) !== code) return code;
+    const generated = typeof blocksRuby === 'string' ? blocksRuby : RubyGenerator.targetToCode(target, { version });
+    if (generated !== code) return code;
     return RubyGenerator.targetToCode(target, { version, keepScriptOrder: true });
 };
 

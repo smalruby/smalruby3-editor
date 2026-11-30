@@ -999,14 +999,22 @@ const RubyTab = (props) => {
     // from the Code tab, the editor can still hold the Japanese of before (issue #2577).
     // `externalExitCount` is the count of the requests to leave Japanese when the Japanese tab was
     // opened: one made after it keeps Ruby (issue #2607).
+    // `rubyTarget` is the target `ruby` was just generated from: the Ruby of its blocks is then not
+    // generated again to put the scripts in order (issue #1731, D59).
     const switchLanguage = useCallback(
-        async (enabling, { ruby: givenRuby = null, externalExitCount = externalDnclExitCountRef.current } = {}) => {
+        async (
+            enabling,
+            { ruby: givenRuby = null, rubyTarget = null, externalExitCount = externalDnclExitCountRef.current } = {},
+        ) => {
             if (enabling === dnclModeRef.current) return true;
             // A lesson that does not allow the Japanese mode (#1741): never enter it (leaving it is always fine).
             if (enabling && dnclModeLockedRef.current) return false;
 
             // Clear any existing errors before mode switch attempt.
             clearErrors();
+            // The Ruby of the blocks of the target the Japanese is written for, when it is known.
+            const blocksRubyFor = (target) =>
+                givenRuby !== null && rubyTarget !== null && rubyTarget === target ? givenRuby : null;
             // Ruby → Japanese parses the Ruby with prism.
             if (enabling) await loadPrism();
 
@@ -1019,7 +1027,12 @@ const RubyTab = (props) => {
                 try {
                     const currentRuby = givenRuby === null ? editorRef.current.getModel().getValue() : givenRuby;
                     // The Japanese keeps the scripts in the order they were written (issue #2550).
-                    const orderedRuby = rubyInScriptOrder(rubyCodeTargetRef.current, currentRuby, rubyVersion);
+                    const orderedRuby = rubyInScriptOrder(
+                        rubyCodeTargetRef.current,
+                        currentRuby,
+                        rubyVersion,
+                        blocksRubyFor(rubyCodeTargetRef.current),
+                    );
                     const dnclResult = rubyToDncl(orderedRuby, rubyCodeTargetRef.current);
 
                     // Code that has no DNCL form, such as the post-test loop
@@ -1111,7 +1124,12 @@ const RubyTab = (props) => {
                         dnclSourceMapRef.current = dryRun.sourceMap;
                     } else {
                         dncl = rubyToDncl(
-                            rubyInScriptOrder(rubyCodeTargetRef.current, currentRuby, rubyVersion),
+                            rubyInScriptOrder(
+                                rubyCodeTargetRef.current,
+                                currentRuby,
+                                rubyVersion,
+                                blocksRubyFor(rubyCodeTargetRef.current),
+                            ),
                             rubyCodeTargetRef.current,
                         ).dncl;
                         dnclSourceMapRef.current = dnclToRuby(dncl).sourceMap;
@@ -2141,19 +2159,24 @@ const RubyTab = (props) => {
                         monacoRef.current.editor.setModelLanguage(editorRef.current.getModel(), 'smalruby');
                     }
                 }
-                updateRubyCodeTargetState(vm.editingTarget, rubyVersion);
                 // Write the program in Japanese after React re-renders with the new
                 // Ruby code. The Ruby is given, not read from the editor: the editor
                 // may still hold the Japanese of before, which would be read as wrong
                 // Ruby and send the student to the Ruby tab (issue #2577).
+                // The Ruby is generated once here and given to the reducer and to the
+                // Japanese tab, which do not generate it again (issue #1731, D59).
                 if (wantJapanese) {
-                    const ruby = RubyGenerator.targetToCode(vm.editingTarget, { version: rubyVersion });
+                    const rubyTarget = vm.editingTarget;
+                    const ruby = RubyGenerator.targetToCode(rubyTarget, { version: rubyVersion });
+                    updateRubyCodeTargetState(rubyTarget, rubyVersion, ruby);
                     const externalExitCount = externalDnclExitCountRef.current;
                     requestAnimationFrame(() => {
                         setTimeout(() => {
-                            enterJapaneseTab({ ruby, externalExitCount });
+                            enterJapaneseTab({ ruby, rubyTarget, externalExitCount });
                         }, 0);
                     });
+                } else {
+                    updateRubyCodeTargetState(vm.editingTarget, rubyVersion);
                 }
             }
         }
@@ -2391,7 +2414,7 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(setProjectChanged());
     },
     updateRubyCodeErrorsState: (errors) => dispatch(updateRubyCodeErrors(errors)),
-    updateRubyCodeTargetState: (target, version) => dispatch(updateRubyCodeTarget(target, version)),
+    updateRubyCodeTargetState: (target, version, code) => dispatch(updateRubyCodeTarget(target, version, code)),
     onRevertRubyVersion: (version) => dispatch(setRubyVersion(version)),
     onShowAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
     onDismissAlert: (alertId) => dispatch(closeAlertWithId(alertId)),
