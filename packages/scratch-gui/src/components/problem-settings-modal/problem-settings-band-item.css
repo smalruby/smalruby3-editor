@@ -10,8 +10,9 @@
 }
 
 .change {
-    /* The whole height of the toolbar (48px) can be pressed, so the touch area reaches 44px. */
-    align-self: stretch;
+    /* The touch area reaches 44px (the toolbar is 48px high); the toolbar part centers its children,
+       so stretching would stop at the height of the letters. */
+    min-height: 2.75rem;
     min-width: 2.75rem;
     padding: 0 0.5rem;
     border: none;
