@@ -6,6 +6,7 @@ import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
+import rubyCodeReducer, { updateRubyCodeTarget } from '../../../../src/reducers/ruby-code';
 import {
     makeConverter,
     makeSpriteTarget,
@@ -65,5 +66,56 @@ describe('DNCL → blocks → DNCL keeps the order of the scripts', () => {
         `;
         const ruby = rubyInScriptOrder(target, await rubyTabRuby(first), '2');
         expect(rubyToDncl(ruby).dncl).toBe(`${first}\n`);
+    });
+});
+
+// Issue #1731 (D59): coming back from the code tab to the Japanese tab generated the Ruby of the
+// blocks 4 times (the reducer, the Ruby given to the Japanese tab, and twice in rubyInScriptOrder).
+describe('the number of times the Ruby is generated from the blocks', () => {
+    let target, runtime, converter;
+
+    beforeEach(async () => {
+        ({ target, runtime } = makeSpriteTarget());
+        setupRubyGenerator();
+        converter = makeConverter(target, runtime, { version: '2' });
+        await rubyToBlocksToRuby(
+            converter,
+            target,
+            dnclToRuby(dedent`
+                x = 合計(3)
+                関数 合計(n):
+                    n * 2 を返す
+            `).ruby,
+        );
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test('rubyInScriptOrder generates the Ruby once when the Ruby of the blocks is given', () => {
+        const ruby = RubyGenerator.targetToCode(target, { version: '2' });
+        const expected = rubyInScriptOrder(target, ruby, '2');
+        const spy = jest.spyOn(RubyGenerator, 'targetToCode');
+        expect(rubyInScriptOrder(target, ruby, '2', ruby)).toBe(expected);
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    test('rubyInScriptOrder keeps other Ruby without generating when the Ruby of the blocks is given', () => {
+        const ruby = RubyGenerator.targetToCode(target, { version: '2' });
+        const spy = jest.spyOn(RubyGenerator, 'targetToCode');
+        expect(rubyInScriptOrder(target, 'console.puts(1)\n', '2', ruby)).toBe('console.puts(1)\n');
+        expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('the way back from the code tab generates the Ruby twice', () => {
+        const spy = jest.spyOn(RubyGenerator, 'targetToCode');
+        // ruby-tab.jsx: generate the Ruby once, give it to the reducer and to the Japanese tab.
+        const ruby = RubyGenerator.targetToCode(target, { version: '2' });
+        const state = rubyCodeReducer(undefined, updateRubyCodeTarget(target, '2', ruby));
+        const ordered = rubyInScriptOrder(state.target, ruby, '2', ruby);
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(state.code).toBe(ruby);
+        expect(rubyToDncl(ordered).dncl).toMatch(/^x = 合計\(3\)\n関数 合計\(n\):/);
     });
 });
