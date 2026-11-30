@@ -1,6 +1,10 @@
 // The Japanese program runs its top-level scripts one by one, in the written order (Issue #2647).
 import EventEmitter from 'events';
-import { isScriptRunning, runScriptsInOrder } from '../../../../src/containers/ruby-tab/dncl-run-in-order';
+import {
+    isScriptRunning,
+    runScriptsInOrder,
+    stopFromToolbar,
+} from '../../../../src/containers/ruby-tab/dncl-run-in-order';
 
 const THREAD_STATUS_RUNNING = 0;
 const THREAD_STATUS_DONE = 4;
@@ -94,5 +98,62 @@ describe('runScriptsInOrder', () => {
         expect(started).toEqual([]);
         expect(run.isRunning()).toBe(false);
         expect(runtime.listenerCount('BEFORE_STEP')).toBe(0);
+    });
+});
+
+// The stop button of the toolbar drops the question of `入力する` that waits in the console
+// (Issue #2655): stopping a thread alone left it in the queue, and the next run asked twice.
+describe('stopFromToolbar', () => {
+    let runtime;
+    const target = { id: 'sprite' };
+    const other = { id: 'other' };
+
+    beforeEach(() => {
+        runtime = {
+            threads: [],
+            toggleScript: jest.fn((topBlockId) => {
+                const thread = runtime.threads.find((t) => t.topBlock === topBlockId);
+                if (thread) thread.isKilled = true;
+            }),
+            stopForTarget: jest.fn(),
+        };
+    });
+
+    test('stops the whole Japanese program, the questions of its sprite too', () => {
+        runtime.threads = [{ topBlock: 'a', target, status: THREAD_STATUS_RUNNING }];
+        stopFromToolbar(runtime, target, 'a', { wholeProgram: true });
+        expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
+        expect(runtime.toggleScript).not.toHaveBeenCalled();
+    });
+
+    test('stops the Japanese program even when the script it started last is done', () => {
+        stopFromToolbar(runtime, target, 'a', { wholeProgram: true });
+        expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
+    });
+
+    test('stops one script of the Ruby tab and drops the questions when nothing else runs', () => {
+        runtime.threads = [{ topBlock: 'a', target, status: THREAD_STATUS_RUNNING }];
+        stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
+        expect(runtime.toggleScript).toHaveBeenCalledWith('a', { target, stackClick: true });
+        expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
+    });
+
+    test('keeps the other scripts of the sprite running, with their questions', () => {
+        runtime.threads = [
+            { topBlock: 'a', target, status: THREAD_STATUS_RUNNING },
+            { topBlock: 'b', target, status: THREAD_STATUS_RUNNING },
+        ];
+        stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
+        expect(runtime.toggleScript).toHaveBeenCalledWith('a', { target, stackClick: true });
+        expect(runtime.stopForTarget).not.toHaveBeenCalled();
+    });
+
+    test('a script of another sprite does not keep the questions', () => {
+        runtime.threads = [
+            { topBlock: 'a', target, status: THREAD_STATUS_RUNNING },
+            { topBlock: 'x', target: other, status: THREAD_STATUS_RUNNING },
+        ];
+        stopFromToolbar(runtime, target, 'a', { wholeProgram: false });
+        expect(runtime.stopForTarget).toHaveBeenCalledWith(target);
     });
 });

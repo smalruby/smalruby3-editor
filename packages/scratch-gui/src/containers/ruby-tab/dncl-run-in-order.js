@@ -56,4 +56,28 @@ const runScriptsInOrder = (runtime, topBlockIds, start) => {
     return { stop, isRunning: () => running, current: () => topBlockIds[index] };
 };
 
-export { isScriptRunning, runScriptsInOrder };
+/**
+ * Stop what the stop button of the toolbar stops (Issue #2655). `入力する` waits in the queue of
+ * the questions of the sensing blocks, and stopping its thread alone leaves the question there:
+ * the next run then asked twice. Stopping the sprite (`stopForTarget`) drops its questions too.
+ * - The Japanese tab stops the whole program, all the scripts of the sprite.
+ * - The Ruby tab stops the one script. The questions are dropped when nothing else of the sprite
+ *   runs, so another script of the sprite keeps its question.
+ * @param {object} runtime - The VM runtime.
+ * @param {object} target - The sprite whose program runs.
+ * @param {?string} topBlockId - The id of the top block of the script to stop.
+ * @param {{wholeProgram: boolean}} options - Whether to stop the whole Japanese program.
+ */
+const stopFromToolbar = (runtime, target, topBlockId, { wholeProgram }) => {
+    if (wholeProgram) {
+        runtime.stopForTarget(target);
+        return;
+    }
+    if (topBlockId) runtime.toggleScript(topBlockId, { target, stackClick: true });
+    const othersRun = runtime.threads.some(
+        (thread) => thread.target === target && thread.status !== THREAD_STATUS_DONE && !thread.isKilled,
+    );
+    if (!othersRun) runtime.stopForTarget(target);
+};
+
+export { isScriptRunning, runScriptsInOrder, stopFromToolbar };
