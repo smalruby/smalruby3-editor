@@ -1,11 +1,17 @@
+@import '../../css/colors.css';
+
 /* The rules of the problem in the center of the toolbar of the Japanese tab. They stay whole; the
-   empty space around them gives way. */
+   empty space around them gives way. The letters are the same as the labels of the switches beside them. */
+
 .item {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
     align-self: stretch;
     flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: $text-primary;
     white-space: nowrap;
 }
 
