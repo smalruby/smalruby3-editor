@@ -1742,6 +1742,19 @@ export default {
         'While you write in the Japanese tab, extensions and some blocks are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
+    'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
+    'gui.dnclCodeTabProblem.headingMany':
+        'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
+    'gui.dnclCodeTabProblem.alone': 'The "{name}" block is put by itself.',
+    'gui.dnclCodeTabProblem.aloneValue': 'A value block is put by itself.',
+    'gui.dnclCodeTabProblem.inputNotKept': 'The "{name}" block is used without putting it in a variable.',
+    'gui.dnclCodeTabProblem.keepInput':
+        'Put it in a variable, like "set (variable) to ({name})". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.useValue':
+        'Put the value in a variable or use it with "print". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.input': 'input',
+    'gui.dnclCodeTabProblem.inputInteger': 'input an integer',
+    'gui.dnclCodeTabProblem.next': 'Next',
     'gui.rubyTab.dnclDoubleSlashHint':
         'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
     'gui.rubyTab.dnclStringArithmeticHint':

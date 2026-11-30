@@ -2071,6 +2071,16 @@ export default {
         '日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
+    'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
+    'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} つあります（{index} / {count}）',
+    'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.aloneValue': '値のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、変数に入れずに使われています。',
+    'gui.dnclCodeTabProblem.keepInput': '「(変数) を ({name}) にする」のように、変数に入れて使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.useValue': '計算した値は、変数に入れるか「表示する」で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.input': '入力する',
+    'gui.dnclCodeTabProblem.inputInteger': '整数を入力する',
+    'gui.dnclCodeTabProblem.next': '次へ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。',
     'gui.rubyTab.dnclStringArithmeticHint':

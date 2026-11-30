@@ -2122,6 +2122,16 @@ export default {
         'にほんごタブでかいているあいだは、かくちょうきのうといちぶのブロックはつかえません。\nすべてのブロックとかくちょうきのうをつかえるようにしますか？\n（にほんごタブにもどると、またせいげんされます）',
     'gui.dnclModeNotice.message': 'にほんごタブでかいています：ブロックがせいげんされています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックをつかう',
+    'gui.dnclCodeTabProblem.headingOne': 'にほんごにできないブロックがあります',
+    'gui.dnclCodeTabProblem.headingMany': 'にほんごにできないブロックが {count} つあります（{index} / {count}）',
+    'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.aloneValue': 'あたいのブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、へんすうにいれずにつかわれています。',
+    'gui.dnclCodeTabProblem.keepInput': '「(へんすう) を ({name}) にする」のように、へんすうにいれてつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.useValue': 'けいさんしたあたいは、へんすうにいれるか「ひょうじする」でつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.input': 'にゅうりょくする',
+    'gui.dnclCodeTabProblem.inputInteger': 'せいすうをにゅうりょくする',
+    'gui.dnclCodeTabProblem.next': 'つぎへ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（せいすうのわりざんです）。コメントには # をつかってください。',
     'gui.rubyTab.dnclStringArithmeticHint':

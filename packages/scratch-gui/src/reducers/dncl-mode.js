@@ -5,6 +5,7 @@ const SET_DNCL_MODE = 'scratch-gui/dncl-mode/SET_DNCL_MODE';
 const REQUEST_EXTERNAL_EXIT_DNCL_MODE = 'scratch-gui/dncl-mode/REQUEST_EXTERNAL_EXIT_DNCL_MODE';
 const CLEAR_EXTERNAL_EXIT_DNCL_MODE_REQUEST = 'scratch-gui/dncl-mode/CLEAR_EXTERNAL_EXIT_DNCL_MODE_REQUEST';
 const SET_JAPANESE_EDIT_ERROR = 'scratch-gui/dncl-mode/SET_JAPANESE_EDIT_ERROR';
+const SET_CODE_TAB_PROBLEMS = 'scratch-gui/dncl-mode/SET_CODE_TAB_PROBLEMS';
 
 const DNCL_MODE_KEY = 'smalruby:dnclMode';
 
@@ -48,6 +49,10 @@ const initialState = {
     // Whether the Japanese tab holds lines that make no Ruby. Such text is kept only in the
     // editor, so saving, submitting and running stop on it as they stop on a Ruby error (Issue #2560).
     japaneseEditError: false,
+    // The blocks that kept the code tab from opening the Japanese tab (Issue #2654): the code tab
+    // shows them under its notice. Each is `{blockId, targetId, kind, opcode, detail}`
+    // (src/lib/dncl/dncl-code-tab-problems.js).
+    codeTabProblems: [],
 };
 
 const reducer = function (state, action) {
@@ -76,6 +81,10 @@ const reducer = function (state, action) {
             return Object.assign({}, state, {
                 japaneseEditError: action.japaneseEditError,
             });
+        case SET_CODE_TAB_PROBLEMS:
+            return Object.assign({}, state, {
+                codeTabProblems: action.problems,
+            });
         default:
             return state;
     }
@@ -100,6 +109,10 @@ const setJapaneseEditError = function (japaneseEditError) {
     return { type: SET_JAPANESE_EDIT_ERROR, japaneseEditError: Boolean(japaneseEditError) };
 };
 
+const setCodeTabProblems = function (problems) {
+    return { type: SET_CODE_TAB_PROBLEMS, problems: Array.isArray(problems) ? problems : [] };
+};
+
 export {
     reducer as default,
     initialState as dnclModeInitialState,
@@ -109,4 +122,5 @@ export {
     requestExternalExitDnclMode,
     clearExternalExitDnclModeRequest,
     setJapaneseEditError,
+    setCodeTabProblems,
 };

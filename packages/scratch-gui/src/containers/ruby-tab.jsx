@@ -28,6 +28,7 @@ import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
+import { codeTabProblems, scriptLines } from '../lib/dncl/dncl-code-tab-problems';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
 import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl-settings';
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
@@ -71,6 +72,7 @@ import { showAlertWithTimeout, closeAlertWithId } from '../reducers/alerts';
 import {
     setDnclMode as setDnclModeAction,
     clearExternalExitDnclModeRequest,
+    setCodeTabProblems,
     setJapaneseEditError,
     getInitialDnclMode,
 } from '../reducers/dncl-mode';
@@ -218,6 +220,7 @@ const RubyTab = (props) => {
         onDismissV1Prompt,
         onSetDnclMode,
         onSetJapaneseEditError,
+        onSetCodeTabProblems,
         exitDnclModeExternallyRequested,
         dnclModeLocked,
         onClearExitDnclModeRequest,
@@ -295,6 +298,8 @@ const RubyTab = (props) => {
     const dnclModeRef = useRef(dnclMode);
     dnclModeRef.current = dnclMode;
     // The toggle reads it through a ref so that a stale callback (requestAnimationFrame) sees the latest lock
+    // The Japanese failed coming from the Code tab, which kept the notice (issue #2654).
+    const japaneseKeptForCodeTabRef = useRef(false);
     const dnclModeLockedRef = useRef(dnclModeLocked);
     dnclModeLockedRef.current = dnclModeLocked;
 
@@ -1001,10 +1006,18 @@ const RubyTab = (props) => {
     // opened: one made after it keeps Ruby (issue #2607).
     // `rubyTarget` is the target `ruby` was just generated from: the Ruby of its blocks is then not
     // generated again to put the scripts in order (issue #1731, D59).
+    // `onCannotWrite` takes the reasons when the program cannot be written in Japanese, instead of
+    // showing them on the Ruby lines: the Code tab tells them on its blocks (issue #2654). It gets
+    // `{rubyErrors, ruby}` (the errors on the lines of the Ruby `ruby`) or `{texts}`.
     const switchLanguage = useCallback(
         async (
             enabling,
-            { ruby: givenRuby = null, rubyTarget = null, externalExitCount = externalDnclExitCountRef.current } = {},
+            {
+                ruby: givenRuby = null,
+                rubyTarget = null,
+                externalExitCount = externalDnclExitCountRef.current,
+                onCannotWrite = null,
+            } = {},
         ) => {
             if (enabling === dnclModeRef.current) return true;
             // A lesson that does not allow the Japanese mode (#1741): never enter it (leaving it is always fine).
@@ -1039,6 +1052,10 @@ const RubyTab = (props) => {
                     // `begin ... end while` (Issue #1626), on its Ruby lines. The lines are
                     // those of the Ruby the editor shows, not of the Ruby in the script order.
                     if (dnclResult.errors.length > 0) {
+                        if (onCannotWrite) {
+                            onCannotWrite({ rubyErrors: dnclResult.errors, ruby: orderedRuby });
+                            return false;
+                        }
                         const lineErrors =
                             orderedRuby === currentRuby
                                 ? dnclResult.errors
@@ -1064,6 +1081,10 @@ const RubyTab = (props) => {
                             text: dnclErrorText(err),
                             type: 'error',
                         }));
+                        if (onCannotWrite) {
+                            onCannotWrite({ texts: errors.map((err) => err.text) });
+                            return false;
+                        }
                         showErrors(errors);
                         return false;
                     }
@@ -1073,6 +1094,10 @@ const RubyTab = (props) => {
                         version: rubyVersion,
                     });
                     if (!converter.result) {
+                        if (onCannotWrite) {
+                            onCannotWrite({ texts: [dnclValidationErrorMessage] });
+                            return false;
+                        }
                         const errors = converter.errors.map((err) => ({
                             ...err,
                             text: dnclValidationErrorMessage,
@@ -1168,22 +1193,65 @@ const RubyTab = (props) => {
         [vm, rubyCode.target, intl, rubyVersion, dnclValidationErrorMessage, dnclErrorText, onSetDnclMode],
     );
 
+    // The blocks of a target that keep the Code tab from opening the Japanese tab, to tell them on
+    // the Code tab (issue #2654): the block of each script with an error, or the reason alone when
+    // no block is found.
+    const codeTabProblemsOf = useCallback(
+        (target, { rubyErrors = null, ruby = null, texts = null }) => {
+            const targetId = target ? target.id : null;
+            const reasonOnly = (detail) => [{ blockId: null, targetId, kind: 'other', opcode: null, detail }];
+            if (!rubyErrors) return reasonOnly((texts && texts[0]) || dnclValidationErrorMessage);
+            const lines = target ? scriptLines(target, rubyVersion, ruby) : null;
+            const found = lines
+                ? codeTabProblems({ ...lines, errors: rubyErrors, getBlock: (id) => target.blocks.getBlock(id) })
+                : [];
+            if (found.length === 0) return reasonOnly(dnclErrorText(rubyErrors[0]));
+            return found.map((problem) => ({
+                blockId: problem.blockId,
+                targetId,
+                kind: problem.kind,
+                opcode: problem.opcode,
+                detail: dnclErrorText(problem.error),
+            }));
+        },
+        [rubyVersion, dnclErrorText, dnclValidationErrorMessage],
+    );
+
     // The Japanese tab was chosen: write the program in Japanese. When it cannot be written in
-    // Japanese, go to the Ruby tab, where the errors are shown on the Ruby lines.
+    // Japanese, go to the Ruby tab, where the errors are shown on the Ruby lines. Coming from the
+    // Code tab (`fromCodeTab`), go back to the Code tab instead, which tells the blocks to fix: the
+    // student made them there, and the Ruby tab does not tell what to fix (issue #2654). The program
+    // stays in the language it was in (the notice of the Code tab stays).
     const enterJapaneseTab = useCallback(
-        async (options) => {
+        async ({ fromCodeTab = false, ...options } = {}) => {
             // The Code tab is left alone: the program stays written in Japanese (issue #2607).
             if (activeTabIndexRef.current === RUBY_TAB_INDEX) {
                 onSetDnclMode(false);
                 return;
             }
-            const switched = await switchLanguage(true, options);
-            if (switched) return;
+            let problems = null;
+            const target = rubyCodeTargetRef.current;
+            const onCannotWrite = fromCodeTab
+                ? (reasons) => {
+                      problems = codeTabProblemsOf(target, reasons);
+                  }
+                : null;
+            const switched = await switchLanguage(true, { ...options, onCannotWrite });
+            if (switched) {
+                japaneseKeptForCodeTabRef.current = false;
+                return;
+            }
+            if (problems) {
+                onSetCodeTabProblems(problems);
+                japaneseKeptForCodeTabRef.current = true;
+                if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(BLOCKS_TAB_INDEX);
+                return;
+            }
             // The program cannot be written in Japanese (or the Ruby tab was opened meanwhile).
             onSetDnclMode(false);
             if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
         },
-        [switchLanguage, onActivateTab, onSetDnclMode],
+        [switchLanguage, codeTabProblemsOf, onActivateTab, onSetDnclMode, onSetCodeTabProblems],
     );
 
     // The errors of the blocks of the Japanese on its lines (a dry run of the conversion, the
@@ -2144,6 +2212,14 @@ const RubyTab = (props) => {
                 const becameVisible = isVisible && !prev.isVisible;
                 const wasDncl = becameVisible && dnclModeRef.current;
                 const wantJapanese = becameVisible && activeTabIndex === JAPANESE_TAB_INDEX;
+                // The blocks the Code tab told are told again only if the Japanese fails again.
+                if (becameVisible) onSetCodeTabProblems([]);
+                // The Code tab kept the notice after the Japanese failed (issue #2654): the Ruby tab
+                // writes in Ruby, so the blocks are not narrowed any more.
+                if (becameVisible && !wantJapanese && japaneseKeptForCodeTabRef.current) {
+                    japaneseKeptForCodeTabRef.current = false;
+                    onSetDnclMode(false);
+                }
                 if (wasDncl) {
                     dnclModeRef.current = false;
                     setDnclMode(false);
@@ -2172,7 +2248,7 @@ const RubyTab = (props) => {
                     const externalExitCount = externalDnclExitCountRef.current;
                     requestAnimationFrame(() => {
                         setTimeout(() => {
-                            enterJapaneseTab({ ruby, rubyTarget, externalExitCount });
+                            enterJapaneseTab({ ruby, rubyTarget, externalExitCount, fromCodeTab: true });
                         }, 0);
                     });
                 } else {
@@ -2385,6 +2461,7 @@ RubyTab.propTypes = {
     onDismissV1Prompt: PropTypes.func,
     onSetDnclMode: PropTypes.func,
     onSetJapaneseEditError: PropTypes.func,
+    onSetCodeTabProblems: PropTypes.func,
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
     onClearExitDnclModeRequest: PropTypes.func,
@@ -2426,6 +2503,7 @@ const mapDispatchToProps = (dispatch) => ({
     onDismissV1Prompt: () => dispatch(dismissV1Prompt()),
     onSetDnclMode: (dnclMode) => dispatch(setDnclModeAction(dnclMode)),
     onSetJapaneseEditError: (error) => dispatch(setJapaneseEditError(error)),
+    onSetCodeTabProblems: (problems) => dispatch(setCodeTabProblems(problems)),
     onClearExitDnclModeRequest: () => dispatch(clearExternalExitDnclModeRequest()),
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),

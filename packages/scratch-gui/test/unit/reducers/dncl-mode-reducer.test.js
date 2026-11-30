@@ -4,6 +4,7 @@ import reducer, {
     requestExternalExitDnclMode,
     clearExternalExitDnclModeRequest,
     setJapaneseEditError,
+    setCodeTabProblems,
 } from '../../../src/reducers/dncl-mode';
 
 describe('dncl-mode reducer', () => {
@@ -76,6 +77,25 @@ describe('dncl-mode reducer', () => {
 
         test('should not affect dnclMode', () => {
             const state = reducer({ ...dnclModeInitialState, dnclMode: true }, setJapaneseEditError(true));
+            expect(state.dnclMode).toBe(true);
+        });
+    });
+
+    // Issue #2654: the blocks that kept the code tab from opening the Japanese tab.
+    describe('setCodeTabProblems', () => {
+        test('should have no problem by default', () => {
+            expect(dnclModeInitialState.codeTabProblems).toEqual([]);
+        });
+
+        test('should set and clear the problems', () => {
+            const problems = [{ blockId: 'a', targetId: 't', kind: 'alone', opcode: 'smalrubyConsole_input' }];
+            const state = reducer(dnclModeInitialState, setCodeTabProblems(problems));
+            expect(state.codeTabProblems).toBe(problems);
+            expect(reducer(state, setCodeTabProblems(null)).codeTabProblems).toEqual([]);
+        });
+
+        test('should not affect dnclMode', () => {
+            const state = reducer({ ...dnclModeInitialState, dnclMode: true }, setCodeTabProblems([]));
             expect(state.dnclMode).toBe(true);
         });
     });
