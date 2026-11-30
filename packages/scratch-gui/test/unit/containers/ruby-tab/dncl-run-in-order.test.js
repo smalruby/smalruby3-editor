@@ -54,6 +54,14 @@ describe('runScriptsInOrder', () => {
         expect(started).toEqual(['a', 'b', 'c']);
     });
 
+    test('tells the script it has started last', () => {
+        const run = runScriptsInOrder(runtime, ['a', 'b'], start);
+        expect(run.current()).toBe('a');
+        finish('a');
+        step();
+        expect(run.current()).toBe('b');
+    });
+
     test('lets go of the runtime after the last script', () => {
         const run = runScriptsInOrder(runtime, ['a'], start);
         finish('a');

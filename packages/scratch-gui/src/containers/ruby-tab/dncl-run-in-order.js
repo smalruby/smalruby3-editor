@@ -25,7 +25,8 @@ const isScriptRunning = (threads, topBlockId) =>
  * @param {object} runtime - The VM runtime.
  * @param {Array<string>} topBlockIds - The ids of the top blocks, in the order to run.
  * @param {function(string): void} start - Starts the thread of a script.
- * @returns {{stop: function(): void, isRunning: function(): boolean}} The run, to stop the rest.
+ * @returns {{stop: function(): void, isRunning: function(): boolean, current: function(): string}}
+ *     The run, to stop the rest, and the script it has started last.
  */
 const runScriptsInOrder = (runtime, topBlockIds, start) => {
     let index = -1;
@@ -52,7 +53,7 @@ const runScriptsInOrder = (runtime, topBlockIds, start) => {
     runtime.on(BEFORE_STEP, handleStep);
     runtime.on(PROJECT_STOP_ALL, stop);
     startNext();
-    return { stop, isRunning: () => running };
+    return { stop, isRunning: () => running, current: () => topBlockIds[index] };
 };
 
 export { isScriptRunning, runScriptsInOrder };

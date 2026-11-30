@@ -124,7 +124,7 @@ import {
     problemFormLineNumbers,
     problemFormLineNumbersMinChars,
 } from './ruby-tab/dncl-problem-form-view';
-import { runScriptsInOrder } from './ruby-tab/dncl-run-in-order';
+import { isScriptRunning, runScriptsInOrder } from './ruby-tab/dncl-run-in-order';
 import {
     registerCustomPasteAction,
     setupPasteTransform,
@@ -1383,13 +1383,18 @@ const RubyTab = (props) => {
         async (lineNumber, { greenFlag = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
-            if (!greenFlag && runningBlockIdRef.current) {
+            // Between two scripts of the Japanese program no script glows: the run tells it runs.
+            const japaneseRun = japaneseRunRef.current;
+            if (!greenFlag && (runningBlockIdRef.current || (japaneseRun && japaneseRun.isRunning()))) {
                 // Stopping the Japanese program leaves the rest of its scripts unstarted.
                 stopJapaneseRun();
-                vm.runtime.toggleScript(runningBlockIdRef.current, {
-                    target: vm.editingTarget,
-                    stackClick: true,
-                });
+                const topBlockId = runningBlockIdRef.current || japaneseRun.current();
+                if (runningBlockIdRef.current || isScriptRunning(vm.runtime.threads, topBlockId)) {
+                    vm.runtime.toggleScript(topBlockId, {
+                        target: vm.editingTarget,
+                        stackClick: true,
+                    });
+                }
                 return;
             }
 
