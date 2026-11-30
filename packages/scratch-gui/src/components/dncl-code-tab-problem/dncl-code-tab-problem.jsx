@@ -29,6 +29,37 @@ const messages = defineMessages({
         description: 'A value block (a reporter) is put alone in the script area',
         defaultMessage: 'A value block is put by itself.',
     },
+    aloneVariable: {
+        id: 'gui.dnclCodeTabProblem.aloneVariable',
+        description: 'A variable block is put alone in the script area',
+        defaultMessage: 'The variable "{name}" is put by itself.',
+    },
+    useVariable: {
+        id: 'gui.dnclCodeTabProblem.useVariable',
+        description: 'How to fix a variable block put alone',
+        defaultMessage:
+            'Use the value of the variable in a block, like "print ({name})". If you do not use it, delete it.',
+    },
+    argumentOutside: {
+        id: 'gui.dnclCodeTabProblem.argumentOutside',
+        description: 'An argument block of a function is put out of its definition',
+        defaultMessage: 'The argument "{name}" is put out of the definition of its function.',
+    },
+    useArgument: {
+        id: 'gui.dnclCodeTabProblem.useArgument',
+        description: 'How to fix an argument block put out of its definition',
+        defaultMessage: 'Use it in the blocks under the definition of the function. If you do not use it, delete it.',
+    },
+    callWithoutDefinition: {
+        id: 'gui.dnclCodeTabProblem.callWithoutDefinition',
+        description: 'A block of a function is used, but the function is not defined',
+        defaultMessage: 'The function "{name}" is not defined.',
+    },
+    defineFunction: {
+        id: 'gui.dnclCodeTabProblem.defineFunction',
+        description: 'How to fix a call of a function that is not defined',
+        defaultMessage: 'Make the block "{name}" again with "Make a Block", or delete this block.',
+    },
     inputNotKept: {
         id: 'gui.dnclCodeTabProblem.inputNotKept',
         description: 'An input block is used in another block, not put in a variable',
@@ -70,7 +101,7 @@ const messages = defineMessages({
 const detailOf = (intl, problem) => {
     const words = problemWords(problem);
     if (!words.what) return problem.detail || '';
-    const values = { name: words.name ? intl.formatMessage(messages[words.name]) : '' };
+    const values = { name: words.nameKey ? intl.formatMessage(messages[words.nameKey]) : words.nameText || '' };
     return `${intl.formatMessage(messages[words.what], values)} ${intl.formatMessage(messages[words.how], values)}`;
 };
 
@@ -107,6 +138,7 @@ DnclCodeTabProblem.propTypes = {
             blockId: PropTypes.string,
             detail: PropTypes.string,
             kind: PropTypes.string,
+            name: PropTypes.string,
             opcode: PropTypes.string,
         }),
     ),

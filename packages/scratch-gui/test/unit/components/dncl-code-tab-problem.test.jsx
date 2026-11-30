@@ -35,6 +35,25 @@ describe('DnclCodeTabProblem', () => {
         expect(queryByTestId('dncl-code-tab-problem-next')).not.toBeInTheDocument();
     });
 
+    test('tells a lone variable and a call of a function not defined by their names', () => {
+        const { getByTestId, rerender } = renderRow({
+            problems: [{ blockId: 'v', kind: 'alone', opcode: 'data_variable', name: 'score' }],
+        });
+        expect(getByTestId('dncl-code-tab-problem-detail')).toHaveTextContent(
+            'The variable "score" is put by itself. Use the value of the variable in a block, like "print (score)".',
+        );
+        rerender(
+            <IntlProvider locale="en">
+                <DnclCodeTabProblem
+                    problems={[{ blockId: 'c', kind: 'callWithoutDefinition', opcode: 'procedures_call', name: 'f' }]}
+                />
+            </IntlProvider>,
+        );
+        expect(getByTestId('dncl-code-tab-problem-detail')).toHaveTextContent(
+            'The function "f" is not defined. Make the block "f" again with "Make a Block", or delete this block.',
+        );
+    });
+
     test('tells the other reasons by the error of the Japanese', () => {
         const { getByTestId } = renderRow({
             problems: [{ blockId: 'c', kind: 'notJapanese', opcode: 'motion_movesteps', detail: 'move is not.' }],

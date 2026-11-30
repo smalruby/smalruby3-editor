@@ -74,7 +74,7 @@ describe('a value block of the palette of the Japanese mode put alone (#2654)', 
         if (NOT_ALONE.includes(opcode)) {
             expect(japanese.errors).not.toEqual([]);
             const getBlock = (id) => target.blocks.getBlock(id);
-            expect(findCulprit(getBlock, lone.id)).toEqual({ blockId: lone.id, kind: 'alone', opcode });
+            expect(findCulprit(getBlock, lone.id)).toMatchObject({ blockId: lone.id, kind: 'alone', opcode });
             return;
         }
         expect(japanese.errors).toEqual([]);

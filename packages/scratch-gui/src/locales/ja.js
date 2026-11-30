@@ -2075,6 +2075,15 @@ export default {
     'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} つあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
     'gui.dnclCodeTabProblem.aloneValue': '値のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.aloneVariable': '変数「{name}」のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.useVariable':
+        '「({name}) を表示する」のように、ほかのブロックの中で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.argumentOutside': '引数「{name}」のブロックが、関数の定義の外に置かれています。',
+    'gui.dnclCodeTabProblem.useArgument':
+        'その関数の定義の下のブロックの中で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': '関数「{name}」が定義されていません。',
+    'gui.dnclCodeTabProblem.defineFunction':
+        '「ブロックを作る」で「{name}」を作り直すか、このブロックを消してください。',
     'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、変数に入れずに使われています。',
     'gui.dnclCodeTabProblem.keepInput':
         '「(変数) を ({name}) にする」のように、変数に入れて使ってください。使わないなら消してください。',

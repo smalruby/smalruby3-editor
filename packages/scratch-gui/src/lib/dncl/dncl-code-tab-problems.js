@@ -92,21 +92,42 @@ const isKeptInput = (getBlock, block) => {
 };
 
 /**
+ * The name a block shows: the variable of a variable block, the argument of an argument block, the
+ * function of a call.
+ * @param {object} block - The block.
+ * @returns {?string} The name, or null.
+ */
+const shownName = (block) => {
+    const fields = block.fields || {};
+    const field = fields.VARIABLE || fields.LIST || fields.VALUE;
+    if (field && typeof field.value === 'string') return field.value;
+    if (block.mutation && typeof block.mutation.proccode === 'string') {
+        return block.mutation.proccode.replace(/\s*%[snb]/g, '').trim();
+    }
+    return null;
+};
+
+/**
  * The block of a script that the Japanese cannot write.
  *
- * - `alone`: the script is a value block alone (`入力する` put by itself).
+ * - `alone`: the script is a value block alone (`入力する` put by itself). Not for an error of a
+ *   variable of the stage: the variable is the reason then.
  * - `inputNotKept`: an input that is not kept in a variable (`入力する` in `表示する`).
  * - `notJapanese`: a block that is not in the palette of the Japanese mode (a block made in
  *   another tab before).
  * - `other`: none of them is found: the first block of the script.
  * @param {function(string): ?object} getBlock - The block of an id.
  * @param {string} topId - The id of the first block of the script.
- * @returns {{blockId: string, kind: string, opcode: ?string}} The block and the kind of the reason.
+ * @param {?object} [error] - The error of the Japanese for the script.
+ * @returns {{blockId: string, kind: string, opcode: ?string, name: ?string}} The block, the kind of
+ *     the reason and the name the block shows (a variable, an argument), if any.
  */
-const findCulprit = (getBlock, topId) => {
+const findCulprit = (getBlock, topId, error = null) => {
     const top = getBlock(topId);
     const topOpcode = top ? top.opcode : null;
-    if (top && !top.next && isValueOpcode(topOpcode)) return { blockId: topId, kind: 'alone', opcode: topOpcode };
+    if (top && !top.next && isValueOpcode(topOpcode) && !(error && error.id === 'stageVariable')) {
+        return { blockId: topId, kind: 'alone', opcode: topOpcode, name: shownName(top) };
+    }
     const blocks = scriptBlocks(getBlock, topId);
     const input = blocks.find((block) => INPUT_OPCODES.includes(block.opcode) && !isKeptInput(getBlock, block));
     if (input) return { blockId: input.id, kind: 'inputNotKept', opcode: input.opcode };
@@ -149,7 +170,7 @@ const codeTabProblems = ({ scripts, lineEnds, errors, getBlock }) => {
     [...byScript.keys()]
         .sort((a, b) => a - b)
         .forEach((index) => {
-            const culprit = findCulprit(getBlock, scripts[index]);
+            const culprit = findCulprit(getBlock, scripts[index], byScript.get(index));
             if (seen.has(culprit.blockId)) return;
             seen.add(culprit.blockId);
             problems.push({ ...culprit, error: byScript.get(index) });
@@ -159,21 +180,65 @@ const codeTabProblems = ({ scripts, lineEnds, errors, getBlock }) => {
 
 /**
  * The words that tell a block that cannot be written (the keys of the messages of the code tab).
- * `what` and `how` are null when the error of the Japanese tells it (`detail`).
- * @param {{kind: string, opcode: ?string}} problem - The block.
- * @returns {{what: ?string, how: ?string, name: ?string}} The keys of what is wrong, how to fix it
- *     and the name of the block.
+ * `what` and `how` are null when the error of the Japanese tells it (`detail`). The name in the
+ * words is a message (`nameKey`: the name of a console block) or the name the block shows
+ * (`nameText`: a variable, an argument, a function).
+ * @param {{kind: string, opcode: ?string, name: ?string}} problem - The block.
+ * @returns {{what: ?string, how: ?string, nameKey: ?string, nameText: ?string}} The keys of what is
+ *     wrong and how to fix it, and the name.
  */
 const problemWords = (problem) => {
-    const name = {
-        smalrubyConsole_input: 'input',
-        smalrubyConsole_inputInteger: 'inputInteger',
-    }[problem && problem.opcode];
-    if (problem && problem.kind === 'alone') {
-        return name ? { what: 'alone', how: 'keepInput', name } : { what: 'aloneValue', how: 'useValue', name: null };
+    const none = { what: null, how: null, nameKey: null, nameText: null };
+    if (!problem) return none;
+    const nameKey =
+        {
+            smalrubyConsole_input: 'input',
+            smalrubyConsole_inputInteger: 'inputInteger',
+        }[problem.opcode] || null;
+    const nameText = problem.name || null;
+    const words = (what, how) => ({ what, how, nameKey, nameText: nameKey ? null : nameText });
+    if (problem.kind === 'alone') {
+        if (nameKey) return words('alone', 'keepInput');
+        if (problem.opcode === 'data_variable' && nameText) return words('aloneVariable', 'useVariable');
+        if (String(problem.opcode).startsWith('argument_reporter_') && nameText) {
+            return words('argumentOutside', 'useArgument');
+        }
+        return { ...words('aloneValue', 'useValue'), nameText: null };
     }
-    if (problem && problem.kind === 'inputNotKept' && name) return { what: 'inputNotKept', how: 'keepInput', name };
-    return { what: null, how: null, name: null };
+    if (problem.kind === 'inputNotKept' && nameKey) return words('inputNotKept', 'keepInput');
+    if (problem.kind === 'callWithoutDefinition' && nameText) return words('callWithoutDefinition', 'defineFunction');
+    return none;
+};
+
+/**
+ * The calls of functions that are not defined in the target (a definition deleted). The Ruby of
+ * the blocks has nothing for them, so the Japanese would drop them without a word: the code tab
+ * tells them instead (Issue #2654).
+ * @param {object} target - The target.
+ * @returns {Array<{blockId: string, kind: string, opcode: string, name: ?string}>} The calls.
+ */
+const callsWithoutDefinition = (target) => {
+    if (!target || !target.blocks || !target.blocks._blocks) return [];
+    const all = Object.values(target.blocks._blocks);
+    const defined = new Set(
+        all
+            .filter((block) => block.opcode === 'procedures_prototype' && block.mutation)
+            .map((block) => block.mutation.proccode),
+    );
+    return all
+        .filter(
+            (block) =>
+                block.opcode === 'procedures_call' &&
+                !block.shadow &&
+                block.mutation &&
+                !defined.has(block.mutation.proccode),
+        )
+        .map((block) => ({
+            blockId: block.id,
+            kind: 'callWithoutDefinition',
+            opcode: block.opcode,
+            name: shownName(block),
+        }));
 };
 
 /**
@@ -247,6 +312,54 @@ const scriptLines = (target, version, ruby) => {
     return { scripts, lineEnds };
 };
 
+/**
+ * The scripts the Japanese cannot write, when the errors are not on the lines of the Ruby (the
+ * Japanese makes no Ruby, or the Ruby makes no blocks). Each script is checked with the function
+ * definitions (a call needs its definition); a definition that cannot be written is checked alone.
+ * @param {object} params - The target and the check.
+ * @param {object} params.target - The target.
+ * @param {string|number} params.version - The Ruby version.
+ * @param {function(string): Promise<?object>} params.check - The error of a Ruby (null when the
+ *     Japanese can write it and the Ruby makes blocks again).
+ * @returns {Promise<Array<{blockId: string, kind: string, opcode: ?string, name: ?string, error: object}>>}
+ *     The blocks of the scripts that cannot be written.
+ */
+const failingScriptProblems = async ({ target, version, check }) => {
+    if (!target || !target.blocks) return [];
+    const scripts = scriptsOf(target);
+    const getBlock = (id) => target.blocks.getBlock(id);
+    const rubyOf = (ids) =>
+        RubyGenerator.targetToCode(targetWithScripts(target, ids), { version, keepScriptOrder: true });
+    const isDefinition = (id) => getBlock(id).opcode === 'procedures_definition';
+    const definitions = scripts.filter(isDefinition);
+    const failing = new Map();
+    let goodDefinitions = definitions;
+    if (definitions.length > 0 && (await check(rubyOf(definitions)))) {
+        goodDefinitions = [];
+        for (const id of definitions) {
+            const error = await check(rubyOf([id]));
+            if (error) failing.set(id, error);
+            else goodDefinitions.push(id);
+        }
+    }
+    for (const id of scripts) {
+        if (isDefinition(id)) continue;
+        const error = await check(rubyOf(scripts.filter((s) => s === id || goodDefinitions.includes(s))));
+        if (error) failing.set(id, error);
+    }
+    const problems = [];
+    const seen = new Set();
+    scripts
+        .filter((id) => failing.has(id))
+        .forEach((id) => {
+            const culprit = findCulprit(getBlock, id, failing.get(id));
+            if (seen.has(culprit.blockId)) return;
+            seen.add(culprit.blockId);
+            problems.push({ ...culprit, error: failing.get(id) });
+        });
+    return problems;
+};
+
 export {
     INPUT_OPCODES,
     VALUE_OPCODES,
@@ -255,6 +368,8 @@ export {
     scriptIndexOfLine,
     codeTabProblems,
     problemWords,
+    callsWithoutDefinition,
+    failingScriptProblems,
     remainingProblems,
     scriptLines,
 };

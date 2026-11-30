@@ -24,7 +24,12 @@ import {
     STRING_PLUS_NUMBER_ERROR_ID,
     withJapaneseErrorIds,
 } from '../lib/dncl/dncl-block-check';
-import { codeTabProblems, scriptLines } from '../lib/dncl/dncl-code-tab-problems';
+import {
+    callsWithoutDefinition,
+    codeTabProblems,
+    failingScriptProblems,
+    scriptLines,
+} from '../lib/dncl/dncl-code-tab-problems';
 import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
@@ -1197,24 +1202,49 @@ const RubyTab = (props) => {
     // the Code tab (issue #2654): the block of each script with an error, or the reason alone when
     // no block is found.
     const codeTabProblemsOf = useCallback(
-        (target, { rubyErrors = null, ruby = null, texts = null }) => {
+        async (target, { rubyErrors = null, ruby = null, texts = null }) => {
             const targetId = target ? target.id : null;
-            const reasonOnly = (detail) => [{ blockId: null, targetId, kind: 'other', opcode: null, detail }];
-            if (!rubyErrors) return reasonOnly((texts && texts[0]) || dnclValidationErrorMessage);
-            const lines = target ? scriptLines(target, rubyVersion, ruby) : null;
-            const found = lines
-                ? codeTabProblems({ ...lines, errors: rubyErrors, getBlock: (id) => target.blocks.getBlock(id) })
-                : [];
-            if (found.length === 0) return reasonOnly(dnclErrorText(rubyErrors[0]));
-            return found.map((problem) => ({
+            const toProblem = (problem) => ({
                 blockId: problem.blockId,
                 targetId,
                 kind: problem.kind,
                 opcode: problem.opcode,
-                detail: dnclErrorText(problem.error),
-            }));
+                name: problem.name || null,
+                detail: problem.error ? problem.error.text || dnclErrorText(problem.error) : null,
+            });
+            const lines = rubyErrors && target ? scriptLines(target, rubyVersion, ruby) : null;
+            let found = lines
+                ? codeTabProblems({ ...lines, errors: rubyErrors, getBlock: (id) => target.blocks.getBlock(id) })
+                : [];
+            if (found.length === 0 && target) {
+                // The errors are not on the lines of the Ruby (the Japanese makes no Ruby, or the Ruby
+                // makes no blocks): each script is checked by itself to find the block.
+                found = await failingScriptProblems({
+                    target,
+                    version: rubyVersion,
+                    check: async (scriptRuby) => {
+                        const japanese = rubyToDncl(scriptRuby, target);
+                        if (japanese.errors.length > 0) {
+                            return { ...japanese.errors[0], text: dnclErrorText(japanese.errors[0]) };
+                        }
+                        const back = dnclToRuby(japanese.dncl);
+                        if (back.errors && back.errors.length > 0) {
+                            return { ...back.errors[0], text: dnclErrorText(back.errors[0]) };
+                        }
+                        const converter = await targetCodeToBlocks(vm, target, back.ruby, intl, {
+                            version: rubyVersion,
+                        });
+                        return converter.result ? null : { text: dnclValidationErrorMessage };
+                    },
+                });
+            }
+            if (found.length > 0) return found.map(toProblem);
+            const reason = rubyErrors
+                ? dnclErrorText(rubyErrors[0])
+                : (texts && texts[0]) || dnclValidationErrorMessage;
+            return [{ blockId: null, targetId, kind: 'other', opcode: null, name: null, detail: reason }];
         },
-        [rubyVersion, dnclErrorText, dnclValidationErrorMessage],
+        [vm, intl, rubyVersion, dnclErrorText, dnclValidationErrorMessage],
     );
 
     // The Japanese tab was chosen: write the program in Japanese. When it cannot be written in
@@ -1229,11 +1259,22 @@ const RubyTab = (props) => {
                 onSetDnclMode(false);
                 return;
             }
-            let problems = null;
-            // The target is read when the reasons come: it is the one the Ruby was checked for.
+            const backToCodeTab = (problems) => {
+                onSetCodeTabProblems(problems);
+                japaneseKeptForCodeTabRef.current = true;
+                if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(BLOCKS_TAB_INDEX);
+            };
+            // A call of a function that is not defined has no Ruby: the Japanese would drop it.
+            const target = options.rubyTarget || rubyCodeTargetRef.current;
+            const calls = fromCodeTab ? callsWithoutDefinition(target) : [];
+            if (calls.length > 0) {
+                backToCodeTab(calls.map((call) => ({ ...call, targetId: target.id, detail: null })));
+                return;
+            }
+            let reasons = null;
             const onCannotWrite = fromCodeTab
-                ? (reasons) => {
-                      problems = codeTabProblemsOf(rubyCodeTargetRef.current, reasons);
+                ? (given) => {
+                      reasons = given;
                   }
                 : null;
             const switched = await switchLanguage(true, { ...options, onCannotWrite });
@@ -1241,10 +1282,9 @@ const RubyTab = (props) => {
                 japaneseKeptForCodeTabRef.current = false;
                 return;
             }
-            if (problems) {
-                onSetCodeTabProblems(problems);
-                japaneseKeptForCodeTabRef.current = true;
-                if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) onActivateTab(BLOCKS_TAB_INDEX);
+            if (reasons) {
+                // The target is the one the Ruby was checked for.
+                backToCodeTab(await codeTabProblemsOf(rubyCodeTargetRef.current, reasons));
                 return;
             }
             // The program cannot be written in Japanese (or the Ruby tab was opened meanwhile).

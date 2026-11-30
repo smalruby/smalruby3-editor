@@ -1,6 +1,7 @@
 // Issue #2654: going from the code tab to the Japanese tab, the blocks that the Japanese cannot
 // write keep the student in the code tab, which tells which block it is and how to fix it.
 import {
+    callsWithoutDefinition,
     codeTabProblems,
     findCulprit,
     isValueOpcode,
@@ -34,7 +35,7 @@ const getterOf = (blocks) => {
 describe('findCulprit', () => {
     test('a value block alone is the block itself', () => {
         const getBlock = getterOf([{ id: 'in', opcode: 'smalrubyConsole_input', topLevel: true }]);
-        expect(findCulprit(getBlock, 'in')).toEqual({
+        expect(findCulprit(getBlock, 'in')).toMatchObject({
             blockId: 'in',
             kind: 'alone',
             opcode: 'smalrubyConsole_input',
@@ -47,7 +48,7 @@ describe('findCulprit', () => {
             { id: 's', opcode: 'text', shadow: true, parent: 'p' },
             { id: 'in', opcode: 'smalrubyConsole_input', parent: 'p' },
         ]);
-        expect(findCulprit(getBlock, 'p')).toEqual({
+        expect(findCulprit(getBlock, 'p')).toMatchObject({
             blockId: 'in',
             kind: 'inputNotKept',
             opcode: 'smalrubyConsole_input',
@@ -62,7 +63,7 @@ describe('findCulprit', () => {
             { id: 'in2', opcode: 'smalrubyConsole_input', parent: 'rep' },
             { id: 'mv', opcode: 'motion_movesteps' },
         ]);
-        expect(findCulprit(getBlock, 'set')).toEqual({
+        expect(findCulprit(getBlock, 'set')).toMatchObject({
             blockId: 'mv',
             kind: 'notJapanese',
             opcode: 'motion_movesteps',
@@ -74,12 +75,20 @@ describe('findCulprit', () => {
             { id: 'if', opcode: 'control_if', inputs: { SUBSTACK: { block: 'say' } } },
             { id: 'say', opcode: 'looks_say', parent: 'if' },
         ]);
-        expect(findCulprit(getBlock, 'if')).toEqual({ blockId: 'say', kind: 'notJapanese', opcode: 'looks_say' });
+        expect(findCulprit(getBlock, 'if')).toMatchObject({
+            blockId: 'say',
+            kind: 'notJapanese',
+            opcode: 'looks_say',
+        });
     });
 
     test('nothing found: the first block of the script', () => {
         const getBlock = getterOf([{ id: 'set', opcode: 'data_setvariableto' }]);
-        expect(findCulprit(getBlock, 'set')).toEqual({ blockId: 'set', kind: 'other', opcode: 'data_setvariableto' });
+        expect(findCulprit(getBlock, 'set')).toMatchObject({
+            blockId: 'set',
+            kind: 'other',
+            opcode: 'data_setvariableto',
+        });
     });
 });
 
@@ -124,16 +133,33 @@ describe('problemWords', () => {
         expect(problemWords({ kind: 'alone', opcode: 'smalrubyConsole_input' })).toEqual({
             what: 'alone',
             how: 'keepInput',
-            name: 'input',
+            nameKey: 'input',
+            nameText: null,
         });
-        expect(problemWords({ kind: 'alone', opcode: 'smalrubyConsole_inputInteger' }).name).toBe('inputInteger');
+        expect(problemWords({ kind: 'alone', opcode: 'smalrubyConsole_inputInteger' }).nameKey).toBe('inputInteger');
+    });
+
+    test('a lone variable tells to use it in a block', () => {
+        expect(problemWords({ kind: 'alone', opcode: 'data_variable', name: 'a' })).toEqual({
+            what: 'aloneVariable',
+            how: 'useVariable',
+            nameKey: null,
+            nameText: 'a',
+        });
+    });
+
+    test('an argument out of its definition tells to use it in the definition', () => {
+        expect(problemWords({ kind: 'alone', opcode: 'argument_reporter_boolean', name: 'x' }).what).toBe(
+            'argumentOutside',
+        );
     });
 
     test('another lone value tells to use the value', () => {
         expect(problemWords({ kind: 'alone', opcode: 'operator_add' })).toEqual({
             what: 'aloneValue',
             how: 'useValue',
-            name: null,
+            nameKey: null,
+            nameText: null,
         });
     });
 
@@ -141,7 +167,17 @@ describe('problemWords', () => {
         expect(problemWords({ kind: 'inputNotKept', opcode: 'smalrubyConsole_input' })).toEqual({
             what: 'inputNotKept',
             how: 'keepInput',
-            name: 'input',
+            nameKey: 'input',
+            nameText: null,
+        });
+    });
+
+    test('a call of a function not defined tells to make it again', () => {
+        expect(problemWords({ kind: 'callWithoutDefinition', opcode: 'procedures_call', name: 'f' })).toEqual({
+            what: 'callWithoutDefinition',
+            how: 'defineFunction',
+            nameKey: null,
+            nameText: 'f',
         });
     });
 
@@ -149,8 +185,22 @@ describe('problemWords', () => {
         expect(problemWords({ kind: 'notJapanese', opcode: 'motion_movesteps' })).toEqual({
             what: null,
             how: null,
-            name: null,
+            nameKey: null,
+            nameText: null,
         });
+    });
+});
+
+describe('callsWithoutDefinition', () => {
+    test('finds a call whose definition is deleted', () => {
+        const blocks = {
+            c: { id: 'c', opcode: 'procedures_call', mutation: { proccode: 'f %s' } },
+            d: { id: 'd', opcode: 'procedures_call', mutation: { proccode: 'g' } },
+            p: { id: 'p', opcode: 'procedures_prototype', shadow: true, mutation: { proccode: 'g' } },
+        };
+        expect(callsWithoutDefinition({ id: 't', blocks: { _blocks: blocks } })).toEqual([
+            { blockId: 'c', kind: 'callWithoutDefinition', opcode: 'procedures_call', name: 'f' },
+        ]);
     });
 });
 

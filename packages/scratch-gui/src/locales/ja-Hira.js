@@ -2126,6 +2126,16 @@ export default {
     'gui.dnclCodeTabProblem.headingMany': 'にほんごにできないブロックが {count} つあります（{index} / {count}）',
     'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけでおかれています。',
     'gui.dnclCodeTabProblem.aloneValue': 'あたいのブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.aloneVariable': 'へんすう「{name}」のブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.useVariable':
+        '「({name}) をひょうじする」のように、ほかのブロックのなかでつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.argumentOutside':
+        'ひきすう「{name}」のブロックが、かんすうのていぎのそとにおかれています。',
+    'gui.dnclCodeTabProblem.useArgument':
+        'そのかんすうのていぎのしたのブロックのなかでつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': 'かんすう「{name}」がていぎされていません。',
+    'gui.dnclCodeTabProblem.defineFunction':
+        '「ブロックをつくる」で「{name}」をつくりなおすか、このブロックをけしてください。',
     'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、へんすうにいれずにつかわれています。',
     'gui.dnclCodeTabProblem.keepInput':
         '「(へんすう) を ({name}) にする」のように、へんすうにいれてつかってください。つかわないならけしてください。',
