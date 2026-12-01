@@ -175,10 +175,14 @@ describe('control course lesson 1 "センサーと LED をためそう" (#2170)'
     });
 
     test('1-1 adds the extension itself, the others start with it loaded', () => {
-        expect(challenge('ctrl-l1-measure').setup).toBeNull();
+        // 拡張機能は入れず、ネコだけをロボット（Retro Robot）に置きかえる（#2685）
+        expect(challenge('ctrl-l1-measure').setup).toEqual({ sprites: ['Retro Robot'] });
         expect(challenge('ctrl-l1-measure').steps[1].target).toBe(HINT_TARGETS.EXTENSION_BUTTON);
         L1.slice(1).forEach((id) =>
-            expect({ id, setup: challenge(id).setup }).toEqual({ id, setup: { extensions: ['smalrubotS1'] } }),
+            expect({ id, setup: challenge(id).setup }).toEqual({
+                id,
+                setup: { sprites: ['Retro Robot'], extensions: ['smalrubotS1'] },
+            }),
         );
     });
 
@@ -338,7 +342,10 @@ describe('control course lesson 2 "自動で動かそう" (#2171)', () => {
         expect(ja[lesson.name.id]).toBe('自動で動かそう');
         expect(lesson.challenges.map((c) => `${c.number} ${c.id}`)).toEqual(L2.map((id, i) => `${i + 1} ${id}`));
         L2.map(challenge).forEach((c) => {
-            expect({ id: c.id, setup: c.setup }).toEqual({ id: c.id, setup: { extensions: ['smalrubotS1'] } });
+            expect({ id: c.id, setup: c.setup }).toEqual({
+                id: c.id,
+                setup: { sprites: ['Retro Robot'], extensions: ['smalrubotS1'] },
+            });
             expect({ id: c.id, errors: validateGoal(c.goal) }).toEqual({ id: c.id, errors: [] });
             expect({ id: c.id, errors: validateQuiz(c.quiz) }).toEqual({ id: c.id, errors: [] });
         });
@@ -434,7 +441,10 @@ describe('control course lesson 3 "モーターで動かそう" (#2172)', () => 
         expect(ja[lesson.name.id]).toBe('モーターで動かそう');
         expect(lesson.challenges.map((c) => `${c.number} ${c.id}`)).toEqual(L3.map((id, i) => `${i + 1} ${id}`));
         L3.map(challenge).forEach((c) => {
-            expect({ id: c.id, setup: c.setup }).toEqual({ id: c.id, setup: { extensions: ['smalrubotS1'] } });
+            expect({ id: c.id, setup: c.setup }).toEqual({
+                id: c.id,
+                setup: { sprites: ['Retro Robot'], extensions: ['smalrubotS1'] },
+            });
             expect({ id: c.id, errors: validateGoal(c.goal) }).toEqual({ id: c.id, errors: [] });
             expect({ id: c.id, errors: validateQuiz(c.quiz) }).toEqual({ id: c.id, errors: [] });
         });
@@ -510,7 +520,7 @@ describe('control course lesson 4 "はなれた場所から計測・制御しよ
         L4.map(challenge).forEach((c) => {
             expect({ id: c.id, setup: c.setup }).toEqual({
                 id: c.id,
-                setup: { extensions: ['smalrubotS1', 'meshV2'] },
+                setup: { sprites: ['Retro Robot'], extensions: ['smalrubotS1', 'meshV2'] },
             });
             expect({ id: c.id, errors: validateGoal(c.goal) }).toEqual({ id: c.id, errors: [] });
             expect({ id: c.id, errors: validateQuiz(c.quiz) }).toEqual({ id: c.id, errors: [] });
@@ -607,6 +617,12 @@ describe('control course lesson 5 "計測・制御システムを作ろう" (#21
         expect(localizeCode(bell.setup.code, 'ja')).toMatch(/^when_receive\("よびだし"\)/);
         expect(localizeCode(bell.code, 'en')).toContain('broadcast("call")');
         expect(bell.setup.extensions).toEqual(['smalrubotS1', 'meshV2']);
+    });
+
+    test('every challenge starts with the robot (Retro Robot) instead of the cat (#2685)', () => {
+        L5.map(challenge).forEach((c) =>
+            expect({ id: c.id, sprites: c.setup.sprites }).toEqual({ id: c.id, sprites: ['Retro Robot'] }),
+        );
     });
 
     test('5-2: blinks while bright and is off while dark', () => {
