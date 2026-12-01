@@ -1071,7 +1071,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | 左「あなた宛て」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。下の「することごとの欄」） |
 | 右「状況板」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。上に並列の計画の 1 行 |
 | 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR・タスクの作成といま実行） |
-| 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル） |
+| 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（下の「下の帯の動作ログ」） |
 
 - **探す欄**（上の行・`monitor-inbox.js` の `matchesQuery`）: Issue の番号・PR の番号・ブランチ名・題名で、状況板と
   「あなた宛て」の両方を絞りこむ。当たった子のあるまとまりは開いて見せる。`/` で欄へ入り、`Esc` で消す。
@@ -1212,6 +1212,20 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 4. worker がテンプレートの改善の案を `templateNotes` に書くと、daemon が `current-status-notes.jsonl` にためる（モニタに数が出る）。
    採り方は `tools/autopilot/templates/current-status/IMPROVEMENTS.md`。形が決まったら、下書き（`draftDataFromMaterial`）だけで
    Claude なしに作れるようにする。
+
+### 下の帯の動作ログ（#2668）
+
+tick が走っているときなどに autopilot が動いていることを人間に伝えるため、下の帯の空いたところに、
+daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...` と同じ行）の**最新の行**を時刻つきで流す。
+
+- daemon は log の行を、stderr に書くのと同時にメモリの小さなリングバッファ（直近 50 行・時刻と通し番号つき）にも残す。
+  行は 1 行にまとめ、`sanitizeForSurface` で機密を伏せてから残す（`tools/autopilot/src/daemon-log.js` の純粋関数）。
+- モニターは `GET /daemon-log?since=<番号>` を 2 秒ごとに読む（daemon のメモリを読むだけで GitHub に触らない）。
+  新しい行が来るたびに帯の行が変わり、時刻が少しのあいだ濃くなる。daemon を再起動して番号が戻ったら取り直す。
+- 帯に入りきらない行は `…` で切る。押すと全文をツールチップで出し、もう一度押すか、外を押すか、`Esc` で閉じる。
+- `GET /daemon-log` の返り値は `{seq, lines:[{seq, at, text}]}`（`since` より新しい行だけ・古い順）。
+
+![下の帯の動作ログ（押して全文を出したところ）](./screenshots/monitor-daemon-log.png)
 
 ### 稼働バージョン表示と更新検知（#885）
 
