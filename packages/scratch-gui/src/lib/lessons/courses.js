@@ -3082,9 +3082,10 @@ const chatLesson5 = defineLesson({
 // どのチャレンジも新しい作品（ネコ）から始める。1-1 だけは生徒が拡張機能を足す（つなぎ方を覚える）
 const CTRL_EXTENSION = 'smalrubotS1';
 const CTRL_START = { extensions: [CTRL_EXTENSION] };
-// さかい目（しきい値）は生徒が決めるので、判定はセンサーの値の真ん中（0〜1023 の 512）より小さい／大きいで見る
-const CTRL_DARK = { lt: 512 };
-const CTRL_BRIGHT = { gte: 512 };
+// 判定は、答えのさかい目（しきい値）250 より小さい／大きいで見る。練習用の基板でスライダーを 250 の前後に動かせば
+// 通る。教室で決めたさかい目でも、それより十分小さい値と大きい値で試せば通る（判定は「そうした命令が 1 度でもあった」を見る）
+const CTRL_DARK = { lt: 250 };
+const CTRL_BRIGHT = { gte: 250 };
 // locale ごとの名前。変数の名前は ja-Hira が漢字を使わない・en は英語。判定はどの名前でも通す
 const CTRL_WORDS = {
     ja: { v: '$明るさ', dark: '暗い', bright: '明るい' },
@@ -3311,7 +3312,7 @@ const ctrlLesson1 = defineLesson({
                 '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
                 '  end\nend\n',
         },
-        // 4 さかい目を決めよう: 光センサーの値がさかい目（500）より小さければ「暗い」、そうでなければ「明るい」と
+        // 4 さかい目を決めよう: 光センサーの値がさかい目（250）より小さければ「暗い」、そうでなければ「明るい」と
         // 言う。さかい目は教室で測って決める（判定は言い分けたことを見る。値そのものは見ない）
         {
             id: 'ctrl-l1-threshold',
@@ -3322,7 +3323,7 @@ const ctrlLesson1 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if_else'],
-                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 250 } }],
                 looks: [
                     { opcode: 'looks_say', inputs: { MESSAGE: ctrlText('dark') } },
                     { opcode: 'looks_say', inputs: { MESSAGE: ctrlText('bright') } },
@@ -3334,13 +3335,13 @@ const ctrlLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  if false\n  else\n  end\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("light") < 500\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value("light") < 250\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: ctrlCode(
                         (w) =>
-                            `if studuino.sensor_value("light") < 500\n  say("${w.dark}")\n` +
+                            `if studuino.sensor_value("light") < 250\n  say("${w.dark}")\n` +
                             `else\n  say("${w.bright}")\nend\n`,
                     ),
                 },
@@ -3365,7 +3366,7 @@ const ctrlLesson1 = defineLesson({
             quiz: challengeQuiz('ctrl-l1-threshold', 0),
             code: ctrlCode(
                 (w) =>
-                    `when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") < 500\n` +
+                    `when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") < 250\n` +
                     `      say("${w.dark}")\n    else\n      say("${w.bright}")\n    end\n  end\nend\n`,
             ),
         },
@@ -3387,7 +3388,7 @@ const ctrlLesson2 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if_else'],
-                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 250 } }],
                 data: ['data_setvariableto', 'data_variable'],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_LED_ON, CTRL_LED_OFF],
             },
@@ -3401,13 +3402,13 @@ const ctrlLesson2 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: ctrlCode((w) => `${w.v} = studuino.sensor_value("light")\nif ${w.v} < 500\nelse\nend\n`),
+                    blocks: ctrlCode((w) => `${w.v} = studuino.sensor_value("light")\nif ${w.v} < 250\nelse\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: ctrlCode(
                         (w) =>
-                            `if ${w.v} < 500\n  studuino.led("left", true)\nelse\n` +
+                            `if ${w.v} < 250\n  studuino.led("left", true)\nelse\n` +
                             '  studuino.led("left", false)\nend\n',
                     ),
                 },
@@ -3433,7 +3434,7 @@ const ctrlLesson2 = defineLesson({
             code: ctrlCode(
                 (w) =>
                     `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("light")\n` +
-                    `    if ${w.v} < 500\n      studuino.led("left", true)\n    else\n` +
+                    `    if ${w.v} < 250\n      studuino.led("left", true)\n    else\n` +
                     '      studuino.led("left", false)\n    end\n  end\nend\n',
             ),
         },
@@ -3448,7 +3449,7 @@ const ctrlLesson2 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if_else'],
-                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 250 } }],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_LED_ON, CTRL_LED_OFF],
             },
             steps: withDiagramFirst('ctrl-l2-near-light', [
@@ -3458,12 +3459,12 @@ const ctrlLesson2 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("ir_a4") > 500\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value("ir_a4") > 250\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") > 500\n  studuino.led("left", true)\nelse\n' +
+                        'if studuino.sensor_value("ir_a4") > 250\n  studuino.led("left", true)\nelse\n' +
                         '  studuino.led("left", false)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -3481,7 +3482,7 @@ const ctrlLesson2 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l2-near-light', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 500\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n' +
                 '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
                 '  end\nend\n',
         },
@@ -3498,7 +3499,7 @@ const ctrlLesson2 = defineLesson({
                 control: ['control_forever', 'control_if_else'],
                 operators: [
                     'operator_and',
-                    { opcode: 'operator_lt', inputs: { OPERAND2: 500 } },
+                    { opcode: 'operator_lt', inputs: { OPERAND2: 250 } },
                     { opcode: 'operator_equals', inputs: { OPERAND2: 0 } },
                 ],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_LED_ON, CTRL_LED_OFF],
@@ -3517,7 +3518,7 @@ const ctrlLesson2 = defineLesson({
             quiz: challengeQuiz('ctrl-l2-read-diagram', 0),
             code:
                 'when_flag_clicked do\n  loop do\n' +
-                '    if studuino.sensor_value("light") < 500 && studuino.sensor_value("touch") == 0\n' +
+                '    if studuino.sensor_value("light") < 250 && studuino.sensor_value("touch") == 0\n' +
                 '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
                 '  end\nend\n',
         },
@@ -3615,7 +3616,7 @@ const ctrlLesson3 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if_else'],
-                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 250 } }],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_ARM],
             },
             steps: withDiagramFirst('ctrl-l3-auto-switch', [
@@ -3625,12 +3626,12 @@ const ctrlLesson3 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("light") < 500\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value("light") < 250\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("light") < 500\n  studuino.bend_arm(90, 1)\nelse\n' +
+                        'if studuino.sensor_value("light") < 250\n  studuino.bend_arm(90, 1)\nelse\n' +
                         '  studuino.bend_arm(0, 1)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -3648,7 +3649,7 @@ const ctrlLesson3 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l3-auto-switch', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") < 500\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") < 250\n' +
                 '      studuino.bend_arm(90, 1)\n    else\n      studuino.bend_arm(0, 1)\n    end\n  end\nend\n',
         },
         // 4 ぶつかったら止まる車: タッチセンサーを押したら（ぶつかったら）車を止め、そうでなければ前に進める
@@ -3788,7 +3789,7 @@ const ctrlLesson4 = defineLesson({
                 (w) => `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("light")\n  end\nend\n`,
             ),
         },
-        // 2 届いた明るさで LED（仕事をする側）: 相手から届いた「あかるさ」（メッシュのセンサーの値）が 500 より小さければ
+        // 2 届いた明るさで LED（仕事をする側）: 相手から届いた「あかるさ」（メッシュのセンサーの値）が 250 より小さければ
         // LED をつける。ひとりなら練習相手の「明るくする」「暗くする」ボタンで値を変える
         {
             id: 'ctrl-l4-receive-led',
@@ -3799,7 +3800,7 @@ const ctrlLesson4 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if_else'],
-                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_lt', inputs: { OPERAND2: 250 } }],
                 [CTRL_EXTENSION]: [CTRL_LED_ON, CTRL_LED_OFF],
                 meshV2: ['meshV2_getSensorValue'],
             },
@@ -3819,13 +3820,13 @@ const ctrlLesson4 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: ctrlL4Code((w) => `if mesh.sensor_value("${w.name}") < 500\nelse\nend\n`),
+                    blocks: ctrlL4Code((w) => `if mesh.sensor_value("${w.name}") < 250\nelse\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: ctrlL4Code(
                         (w) =>
-                            `if mesh.sensor_value("${w.name}") < 500\n  studuino.led("left", true)\nelse\n` +
+                            `if mesh.sensor_value("${w.name}") < 250\n  studuino.led("left", true)\nelse\n` +
                             '  studuino.led("left", false)\nend\n',
                     ),
                 },
@@ -3851,7 +3852,7 @@ const ctrlLesson4 = defineLesson({
             quiz: challengeQuiz('ctrl-l4-receive-led', 0),
             code: ctrlL4Code(
                 (w) =>
-                    `when_flag_clicked do\n  loop do\n    if mesh.sensor_value("${w.name}") < 500\n` +
+                    `when_flag_clicked do\n  loop do\n    if mesh.sensor_value("${w.name}") < 250\n` +
                     '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
                     '  end\nend\n',
             ),
@@ -3962,8 +3963,8 @@ const ctrlLesson5 = defineLesson({
                 control: ['control_forever', 'control_if_else', { opcode: 'control_wait', inputs: { DURATION: 3 } }],
                 operators: [
                     'operator_and',
-                    { opcode: 'operator_gt', inputs: { OPERAND2: 500 } },
-                    { opcode: 'operator_lt', inputs: { OPERAND2: 500 } },
+                    { opcode: 'operator_gt', inputs: { OPERAND2: 250 } },
+                    { opcode: 'operator_lt', inputs: { OPERAND2: 250 } },
                 ],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_LED_ON, CTRL_LED_OFF],
             },
@@ -3985,7 +3986,7 @@ const ctrlLesson5 = defineLesson({
             quiz: challengeQuiz('ctrl-l5-hallway', 0),
             code:
                 'when_flag_clicked do\n  loop do\n' +
-                '    if studuino.sensor_value("ir_a4") > 500 && studuino.sensor_value("light") < 500\n' +
+                '    if studuino.sensor_value("ir_a4") > 250 && studuino.sensor_value("light") < 250\n' +
                 '      studuino.led("left", true)\n      sleep(3)\n    else\n      studuino.led("left", false)\n' +
                 '    end\n  end\nend\n',
         },
@@ -4003,20 +4004,20 @@ const ctrlLesson5 = defineLesson({
                     'control_if_else',
                     { opcode: 'control_wait', inputs: { DURATION: 0.5 } },
                 ],
-                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 250 } }],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_LED_ON, CTRL_LED_OFF],
             },
             steps: withDiagramFirst('ctrl-l5-fridge', [
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks:
-                        'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") > 500\n    else\n' +
+                        'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") > 250\n    else\n' +
                         '    end\n  end\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("light") > 500\n  studuino.led("left", true)\n  sleep(0.5)\n' +
+                        'if studuino.sensor_value("light") > 250\n  studuino.led("left", true)\n  sleep(0.5)\n' +
                         '  studuino.led("left", false)\n  sleep(0.5)\nelse\n  studuino.led("left", false)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -4040,7 +4041,7 @@ const ctrlLesson5 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l5-fridge', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") > 500\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") > 250\n' +
                 '      studuino.led("left", true)\n      sleep(0.5)\n      studuino.led("left", false)\n      sleep(0.5)\n' +
                 '    else\n      studuino.led("left", false)\n    end\n  end\nend\n',
         },
@@ -4054,18 +4055,18 @@ const ctrlLesson5 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if', { opcode: 'control_wait', inputs: { DURATION: 2 } }],
-                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 500 } }],
+                operators: [{ opcode: 'operator_gt', inputs: { OPERAND2: 250 } }],
                 [CTRL_EXTENSION]: [CTRL_SENSOR, CTRL_ARM],
             },
             steps: withDiagramFirst('ctrl-l5-trash-can', [
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 500\n    end\n  end\nend\n',
+                    blocks: 'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n    end\n  end\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") > 500\n  studuino.bend_arm(90, 0.5)\n  sleep(2)\n' +
+                        'if studuino.sensor_value("ir_a4") > 250\n  studuino.bend_arm(90, 0.5)\n  sleep(2)\n' +
                         '  studuino.bend_arm(0, 0.5)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -4089,7 +4090,7 @@ const ctrlLesson5 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l5-trash-can', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 500\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n' +
                 '      studuino.bend_arm(90, 0.5)\n      sleep(2)\n      studuino.bend_arm(0, 0.5)\n    end\n  end\nend\n',
         },
         // 4 ぶつかる前にゆっくり止まる車: 近づいたら止まる車（土台）に、少し近いときはゆっくり（速さ 20）、遠いときは
