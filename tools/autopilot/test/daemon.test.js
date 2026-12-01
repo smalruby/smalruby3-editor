@@ -2178,6 +2178,37 @@ test('startHttp GET /board: usage をライブ読取して返す（worker 完了
     }
 });
 
+test('startHttp GET /daemon-log: メモリの直近の行を since より新しいものだけ返す（#2668）', async () => {
+    const { teeDaemonLog } = require('../src/daemon-log');
+    const state = { paused: false, running: new Map(), board: null };
+    const log = teeDaemonLog(() => {}, state, () => 1_000);
+    log('tick start');
+    log('dispatch #12 implement');
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0 }, state);
+    try {
+        const all = await httpRequestJson(port, 'GET', '/daemon-log');
+        assert.strictEqual(all.status, 200);
+        assert.strictEqual(all.body.seq, 2);
+        assert.deepStrictEqual(all.body.lines.map((l) => l.text), ['tick start', 'dispatch #12 implement']);
+        const since = await httpRequestJson(port, 'GET', '/daemon-log?since=1');
+        assert.deepStrictEqual(since.body.lines.map((l) => l.text), ['dispatch #12 implement']);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp GET /daemon-log: 行が無くても空で返す（#2668）', async () => {
+    const state = { paused: false, running: new Map(), board: null };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0 }, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'GET', '/daemon-log');
+        assert.strictEqual(status, 200);
+        assert.deepStrictEqual(body, { seq: 0, lines: [] });
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
 test('startHttp POST /refresh: レート残量が僅少でも usage は更新する（skipLowPriority 非適用・#1027）', async () => {
     const fs = require('node:fs');
     const os = require('node:os');

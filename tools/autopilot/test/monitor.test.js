@@ -648,3 +648,16 @@ test('MONITOR_HTML: あなた宛ての行は 2 行。1 行目は種類の札と�
     assert.match(MONITOR_HTML, /\.fy-row \{ display: flex; flex-direction: column;/);
     assert.doesNotMatch(MONITOR_HTML, /\.fy-row \{ display: grid/);
 });
+
+test('MONITOR_HTML: 下の帯に daemon の動作ログを流す（#2668）', () => {
+    // 帯の空いたところに最新の行。入りきらないときは CSS の … で切る
+    assert.match(MONITOR_HTML, /<button type="button" id="dlog" class="dlog" data-testid="daemon-log"/);
+    assert.match(MONITOR_HTML, /footer \.dlog \{[^}]*text-overflow: ellipsis/);
+    // 押すと全文のツールチップ
+    assert.match(MONITOR_HTML, /<div id="dlogtip" role="tooltip" class="titletip" hidden data-testid="daemon-log-tip">/);
+    assert.ok(MONITOR_HTML.includes('function showDaemonLogTip'));
+    // GitHub に触らない軽い口を読む・時刻の整形は daemon-log.js の関数を埋め込む（二重定義しない）
+    assert.ok(MONITOR_HTML.includes("fetch('/daemon-log'"));
+    assert.ok(MONITOR_HTML.includes('function daemonLogClock'));
+    assert.match(MONITOR_HTML, /setInterval\(loadDaemonLog, 2000\)/);
+});

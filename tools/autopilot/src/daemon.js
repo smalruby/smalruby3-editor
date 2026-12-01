@@ -120,6 +120,7 @@ const {
     loadSettings, buildClaudeCommand, snapshotRunAssets, resolveUsagePauseThresholds,
 } = require('./settings');
 const { readClaudeUsage } = require('./usage');
+const { teeDaemonLog, daemonLogSince } = require('./daemon-log');
 const scheduler = require('./scheduler');
 const { readVersion, checkAutopilotUpdate } = require('./version');
 const project = require('./project');
@@ -3257,6 +3258,12 @@ function startHttp(cfg, state, log) {
             res.writeHead(r ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8' });
             return res.end(r ? capture(r.session) : `#${issue} は実行中ではありません`);
         }
+        if (req.method === 'GET' && url.pathname === '/daemon-log') {
+            // モニターの下の帯に流す動作ログ（メモリの直近の行だけ・GitHub に触らない・#2668）
+            const buf = state.daemonLog || { seq: 0, lines: [] };
+            const since = url.searchParams.has('since') ? Number(url.searchParams.get('since')) : NaN;
+            return send(200, { seq: buf.seq, lines: daemonLogSince(buf.lines, since) });
+        }
         if (req.method === 'GET' && url.pathname === '/board') {
             // usage をライブ読取（ローカルファイル・API 予算ゼロ）してから返す。monitor の
             // 5 秒 poll でほぼライブ追従させる（worker 完了を待たない）（#1027）。
@@ -3503,7 +3510,9 @@ function usageFilePath() {
 
 /** デーモン起動 */
 async function main(opts = {}) {
-    const log = opts.log || ((m) => process.stderr.write(`[autopilot-daemon] ${m}\n`));
+    // 動作ログの直近の行をメモリにも残し、モニターの下の帯に流す（#2668）
+    const logHolder = {};
+    const log = teeDaemonLog(opts.log || ((m) => process.stderr.write(`[autopilot-daemon] ${m}\n`)), logHolder, () => Date.now());
     // projectId / fields / statusOrder は bot トークンが要るので、モニタを立てた後の
     // bootProjectInfo で入れる（SSO が切れた起動でもモニタから SSO ログインできるように・#1510）。
     const cfg = {
@@ -3554,6 +3563,7 @@ async function main(opts = {}) {
         handOffs: new Map(),
         usagePause: null, usageOverrides: {},
         version: null, autopilotUpdate: null,
+        daemonLog: logHolder.daemonLog,
     };
     // worker の端末（herdr | tmux）と、blocked で人間を待つ置き場（#2387）。
     // autopilot が止まるときは worker を全部一緒に止める（herdr は session ごと。ゾンビを残さない）。

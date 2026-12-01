@@ -31,12 +31,14 @@ const { INBOX_CLIENT_FNS } = require('./monitor-inbox');
 const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 // 虹色の ∞ + A のアイコン（#2413）。assets/make-icon.py が作る PNG の data URI（自己完結のまま埋める）
 const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
+// 下の帯に流す daemon の動作ログ（#2668）
+const { daemonLogClock } = require('./daemon-log');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     renderHumanWaitCell, canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS,
+    ...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock,
 ]
     .map(String).join('\n');
 
@@ -529,6 +531,12 @@ ${TOKEN_META_EMPTY}
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
   footer .upd-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border: 1px solid var(--ap-update-line); background: var(--ap-update);
                       color: var(--ap-on-solid); font-weight: 600; border-radius: .3rem; }
+  /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
+  footer .dlog { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
+                 background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
+  footer .dlog:focus-visible { outline: 2px solid var(--ap-focus); outline-offset: 2px; border-radius: var(--ap-radius-sm); }
+  footer .dlog .dlog-at { color: var(--ap-faint); font-variant-numeric: tabular-nums; margin-right: .4rem; }
+  footer .dlog.fresh .dlog-at { color: var(--ap-ink); }
   /* ---- モーダル（log・更新手順） ---- */
   #modal, #updmodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 50; }
   #updmodal { z-index: 60; }
@@ -656,7 +664,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <footer id="footer">
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
-  <span class="sp"></span>
+  <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip"></button>
   <span class="keyhint"><kbd>/</kbd> 探す · 数字キー <kbd>1</kbd> あなた宛て <kbd>2</kbd> 状況板 <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
 </footer>
 </div>
@@ -679,6 +687,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 </div></div>
 <div id="usagepop" role="dialog" aria-label="Claude 使用量の詳細" class="usagepop"><div id="usagepopbody"></div></div>
 <div id="titletip" role="tooltip" class="titletip" hidden data-testid="title-tip"></div>
+<div id="dlogtip" role="tooltip" class="titletip" hidden data-testid="daemon-log-tip"></div>
 <div id="prmenu" role="menu"></div>
 <div id="fixmodal" data-testid="fix-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="fixtitle">
   <div class="mbox-h"><h3 id="fixtitle">AI に直してもらう</h3><button type="button" class="ibtn" id="fixclose">✕ 閉じる</button></div>
@@ -1054,6 +1063,49 @@ function renderVersion(d) {
   } else {
     badge.style.display = 'none';
   }
+}
+
+// ---- 下の帯の daemon の動作ログ（#2668）。GitHub に触らず daemon のメモリの直近の行を読む ----
+let dlogSeq = NaN;
+let dlogLast = null;
+let dlogFreshTimer = null;
+async function loadDaemonLog() {
+  try {
+    const q = Number.isFinite(dlogSeq) ? '?since=' + dlogSeq : '';
+    const d = await fetch('/daemon-log' + q).then((r) => (r.ok ? r.json() : null));
+    if (!d) return;
+    // daemon が再起動して番号が戻ったら、取り直す
+    if (Number.isFinite(dlogSeq) && d.seq < dlogSeq) { dlogSeq = NaN; return loadDaemonLog(); }
+    dlogSeq = d.seq;
+    const last = (d.lines || [])[d.lines.length - 1];
+    if (last) renderDaemonLog(last);
+  } catch (e) { /* 応答なしは上の状態の表示に任せる */ }
+}
+function renderDaemonLog(line) {
+  dlogLast = line;
+  const el = document.getElementById('dlog');
+  el.innerHTML = '<span class="dlog-at">' + esc(daemonLogClock(line.at)) + '</span>' + esc(line.text);
+  el.setAttribute('aria-label', 'daemon のログ: ' + daemonLogClock(line.at) + ' ' + line.text + '（押すと全文）');
+  // 新しい行が来たら時刻を少しのあいだ濃くし、動いていることを伝える
+  el.classList.add('fresh');
+  clearTimeout(dlogFreshTimer);
+  dlogFreshTimer = setTimeout(() => el.classList.remove('fresh'), 1500);
+  if (!document.getElementById('dlogtip').hidden) showDaemonLogTip();
+}
+function showDaemonLogTip() {
+  const tip = document.getElementById('dlogtip');
+  const a = document.getElementById('dlog');
+  if (!dlogLast) return;
+  tip.innerHTML = esc(dlogLast.text) + '<span class="tip-meta">' + esc(daemonLogClock(dlogLast.at)) + ' · daemon のログ</span>';
+  tip.hidden = false;
+  a.setAttribute('aria-expanded', 'true');
+  const r = a.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(r.left, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = Math.max(8, r.top - tip.offsetHeight - 6) + 'px';
+}
+function closeDaemonLogTip() {
+  document.getElementById('dlogtip').hidden = true;
+  document.getElementById('dlog').setAttribute('aria-expanded', 'false');
 }
 
 // 更新手順モーダル: 実行はせず手順テキストのみ提示する（#885）
@@ -2136,6 +2188,13 @@ document.addEventListener('click', (ev) => {
   if (tipT) { closeMenus(); titleTipEvent({ type: 'click-title', key: tipT.dataset.tip }); return; }
   if (ev.target.closest('#titletip')) { closeMenus(); titleTipEvent({ type: 'click-tip' }); return; }
   if (tipState.open) titleTipEvent({ type: 'click-outside' });
+  // 下の帯のログ: 押すと全文を出し、もう一度押すか外を押すと閉じる（#2668）
+  if (ev.target.closest('#dlog')) {
+    if (document.getElementById('dlogtip').hidden) showDaemonLogTip(); else closeDaemonLogTip();
+    return;
+  }
+  if (ev.target.closest('#dlogtip')) { closeDaemonLogTip(); return; }
+  if (!document.getElementById('dlogtip').hidden) closeDaemonLogTip();
   const t = ev.target.closest('button, a, [data-act]');
   const inMenu = ev.target.closest('#rowmenu, #globalmenu');
   if (!t) { if (!inMenu) closeMenus(); return; }
@@ -2218,7 +2277,7 @@ findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { titleTipEvent({ type: 'escape' }); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）
@@ -2260,6 +2319,7 @@ document.getElementById('csmake').onclick = async () => {
 };
 applyInboxOpen();
 refresh(); setInterval(refresh, 5000);
+loadDaemonLog(); setInterval(loadDaemonLog, 2000);
 ${LEARN_TASKS_SCRIPT}</script></body></html>`;
 
 /**
