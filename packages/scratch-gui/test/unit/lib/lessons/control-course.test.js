@@ -619,7 +619,7 @@ describe('control course lesson 5 "計測・制御システムを作ろう" (#21
         expect(bell.setup.extensions).toEqual(['smalrubotS1', 'meshV2']);
     });
 
-    test('every lesson starts with the robot (Retro Robot) instead of the cat (#2685)', () => {
+    test('every challenge starts with the robot (Retro Robot) instead of the cat (#2685)', () => {
         L5.map(challenge).forEach((c) =>
             expect({ id: c.id, sprites: c.setup.sprites }).toEqual({ id: c.id, sprites: ['Retro Robot'] }),
         );
