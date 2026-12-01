@@ -61,3 +61,63 @@
     line-height: 1.4;
     color: hsla(225, 15%, 40%, 1);
 }
+
+/* Studuino が無い人向け: 生徒用の「接続する」の下に、枠だけの控えめなボタンで出す */
+.practiceButton {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.625rem 1.25rem;
+    border: 1px dashed hsla(225, 15%, 70%, 1);
+    border-radius: 0.5rem;
+    background-color: hsla(0, 100%, 100%, 1);
+    color: hsla(225, 15%, 40%, 1);
+    cursor: pointer;
+    text-align: left;
+    transition:
+        background-color 0.15s,
+        border-color 0.15s;
+}
+
+.practiceButton:hover {
+    background-color: hsla(215, 100%, 95%, 1);
+    border-color: hsla(215, 100%, 65%, 1);
+}
+
+.practiceTitle {
+    font-size: 0.9375rem;
+    font-weight: bold;
+    color: hsla(225, 15%, 30%, 1);
+}
+
+/* 先生用（教材の準備）: 下の段に小さなリンクで置く（生徒用のボタンより目立たせない） */
+.teacherRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    margin: 0.25rem 1.5rem 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid hsla(225, 15%, 90%, 1);
+    font-size: 0.75rem;
+    color: hsla(225, 15%, 40%, 1);
+}
+
+.teacherLink {
+    padding: 0;
+    border: none;
+    background: none;
+    color: hsla(215, 70%, 45%, 1);
+    font-size: 0.75rem;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.teacherLink:hover {
+    color: hsla(215, 100%, 35%, 1);
+}
+
+.teacherNote {
+    line-height: 1.4;
+}

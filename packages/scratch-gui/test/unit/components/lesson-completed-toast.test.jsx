@@ -411,4 +411,17 @@ describe('LessonCompletedToast: the readiness check result', () => {
                 expect({ id, text: jaHira[id] }).toEqual({ id, text: expect.not.stringMatching(/\p{Script=Han}/u) });
             });
     });
+
+    // 練習用の基板のパネルにかぶらないよう、コンテナが測った場所に置く（#2672）
+    test('is placed at the given place when placement is set', () => {
+        const { getByTestId } = renderToast({ placement: { left: 286, maxWidth: 524 } });
+        const toast = getByTestId('lesson-completed-toast');
+        expect(toast.style.left).toBe('286px');
+        expect(toast.style.maxWidth).toBe('524px');
+    });
+
+    test('keeps the default place without placement', () => {
+        const { getByTestId } = renderToast();
+        expect(getByTestId('lesson-completed-toast').getAttribute('style')).toBeNull();
+    });
 });

@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import LessonCompletedToast from '../components/lesson-completed-toast/lesson-completed-toast.jsx';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../lib/lessons/lesson-progress.js';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library.js';
 import { challengeOpenContext, readinessResult, recommendedChallenges } from '../lib/lessons/readiness.js';
+import { measureToastPlacement } from '../lib/lessons/toast-placement.js';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom.js';
 import {
     closeLesson,
@@ -86,6 +87,20 @@ const LessonGoalWatcher = ({
     useEffect(() => {
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
+
+    // 「できた！」を練習用の基板のパネルにかぶせない（#2672）。出すときと窓の大きさが変わったときに測る
+    const toastShown = challengeId !== null && justCompletedId === challengeId;
+    const [toastPlace, setToastPlace] = useState(null);
+    useEffect(() => {
+        if (!toastShown || typeof window === 'undefined') {
+            setToastPlace(null);
+            return () => {};
+        }
+        const update = () => setToastPlace(measureToastPlacement());
+        update();
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+    }, [toastShown]);
 
     // Debug / test hook (like window.smalruby.vm): attach a goal to the live VM without
     // opening a challenge, or open / complete a challenge without the lesson UI. Used by
@@ -203,6 +218,7 @@ const LessonGoalWatcher = ({
             quiz={challenge.quiz || null}
             readiness={readinessSummary}
             onOpenRecommended={readinessSummary ? handleOpenRecommended : null}
+            placement={toastPlace}
             skipLesson={skipOffer}
             onSkipLesson={skipOffer && onSkipLesson ? handleSkipLesson : null}
         />
