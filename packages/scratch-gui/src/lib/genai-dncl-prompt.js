@@ -138,7 +138,8 @@ const buildDnclTabPrompt = ({ kindId, kindLabel, text, code, errors, assignmentN
         `${kindLabel}：`,
         text.trim(),
     ];
-    if (errors && errors.length > 0) lines.push('', '【エディタに出ているエラー】', ...errors);
+    // A practice problem is a new program: the errors of the one in the editor would be asked to fix.
+    if (!practice && errors && errors.length > 0) lines.push('', '【エディタに出ているエラー】', ...errors);
     if (assignmentName) lines.push('', '【課題】', assignmentName);
     lines.push('', '【書き方と使える命令の例】', examplesBlock());
     if (practice) {

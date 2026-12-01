@@ -76,6 +76,12 @@ describe('buildDnclTabPrompt for practicing a problem like the exam', () => {
         expect(withCode).toContain('【いまのプログラム（参考。練習問題には使わなくてよい）】');
     });
 
+    test('leaves out the errors of the program in the editor', () => {
+        const withErrors = buildDnclTabPrompt({ ...practice, code: params.code, errors: params.errors });
+        expect(withErrors).not.toContain('【エディタに出ているエラー】');
+        expect(withErrors).not.toContain(params.errors[0]);
+    });
+
     test('other kinds keep the question of a fix', () => {
         expect(buildDnclTabPrompt({ ...params, kindId: 'how-think' })).toContain('【困っていること】');
     });
