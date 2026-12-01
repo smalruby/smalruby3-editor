@@ -123,8 +123,51 @@ test('決定待ち: 止めているものを先に出す', () => {
     const a = ef.normalizeDecision({ kind: 'ai-decision', title: 'a' }, { issue: 1 });
     const b = ef.daemonDecision({ kind: 'must-exhausted', mustCount: 2, round: 4 }, { issue: 1, pr: 5 });
     const body = ef.renderEpicDecisionsComment([a, b]);
-    assert.ok(body.indexOf('Must が残った') < body.indexOf('AI が決めたこと'));
+    assert.ok(body.indexOf('直しが上限') < body.indexOf('AI が決めたこと'));
     assert.match(body, /止めているもの 1 件/);
+});
+
+test('mustExhaustedBody / daemonDecision: Must が残ったときの文は変わらない (#2720)', () => {
+    const e = { kind: 'must-exhausted', mustCount: 2, round: 4 };
+    const body = ef.mustExhaustedBody(e, 9);
+    assert.match(body, /^<!-- autopilot-must-exhausted -->/);
+    assert.match(body, /🛑 Must の直しを 3 回しても、Must が 2 件残りました。この sub-issue だけ止めます。/);
+    assert.match(body, /PR のレビューのまとめコメントを見て/);
+    assert.equal(ef.daemonDecision(e, { issue: 1 }).title, '3 回直しても Must が 2 件残りました');
+});
+
+test('mustExhaustedBody / daemonDecision: CI だけが理由なら CI の check の名前を書く (#2720)', () => {
+    const e = { kind: 'must-exhausted', cause: 'ci', mustCount: 0, round: 4, failedChecks: ['integration-test-gui (2)', 'lint'] };
+    const body = ef.mustExhaustedBody(e, 9);
+    assert.match(body, /^<!-- autopilot-must-exhausted -->/);
+    assert.match(body, /🛑 直しを 3 回しても CI が落ちたままです（`integration-test-gui \(2\)`、`lint`）。レビューの指摘は残っていません。/);
+    assert.doesNotMatch(body, /Must が/);
+    assert.match(body, /EPIC #9 の「決定待ち」に載せました。/);
+    const d = ef.daemonDecision(e, { issue: 1, pr: 5 });
+    assert.equal(d.kind, 'must-exhausted');
+    assert.equal(d.title, '3 回直しても CI が落ちたままです（`integration-test-gui (2)`、`lint`）');
+    assert.match(d.recommendation, /レビューの指摘は残っていません/);
+    // 名前が取れないときも CI と分かる
+    assert.match(ef.mustExhaustedBody({ ...e, failedChecks: [] }, null), /直しを 3 回しても CI が落ちたままです。レビューの指摘/);
+});
+
+test('failedCheckNames: 落ちた check の名前（重複なし）', () => {
+    assert.deepEqual(ef.failedCheckNames([
+        { __typename: 'CheckRun', name: 'unit', status: 'COMPLETED', conclusion: 'SUCCESS' },
+        { __typename: 'CheckRun', name: 'integration-test-gui (2)', status: 'COMPLETED', conclusion: 'FAILURE' },
+        { __typename: 'CheckRun', name: 'integration-test-gui (2)', status: 'COMPLETED', conclusion: 'FAILURE' },
+        { __typename: 'CheckRun', name: 'build', status: 'IN_PROGRESS' },
+        { __typename: 'StatusContext', context: 'deploy', state: 'ERROR' },
+        { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'TIMED_OUT' },
+    ]), ['integration-test-gui (2)', 'deploy', '(名前なし)']);
+    assert.deepEqual(ef.failedCheckNames(null), []);
+});
+
+test('fixExhaustedEscalation: CI と Request changes で理由を分ける (#2720)', () => {
+    assert.deepEqual(ef.fixExhaustedEscalation({ action: 'fix', cause: 'ci', failedChecks: ['a'] }, 4),
+        { kind: 'must-exhausted', cause: 'ci', mustCount: 0, round: 4, failedChecks: ['a'] });
+    assert.deepEqual(ef.fixExhaustedEscalation({ action: 'fix', cause: 'review' }, 4),
+        { kind: 'must-exhausted', mustCount: 1, round: 4 });
 });
 
 test('ciStateFromRollup', () => {
@@ -153,7 +196,11 @@ test('autoMergePlan', () => {
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED' }), { nowMs: now }).action, 'fix');
     // 対応済みの Request changes だけなら（reviewDecision が残っていても）マージ
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED', unhandledRequestedReviews: 0 }), { nowMs: now }).action, 'merge');
-    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE' }] }), { nowMs: now }).action, 'fix');
+    const ciFail = ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'lint', status: 'COMPLETED', conclusion: 'FAILURE' }] }), { nowMs: now });
+    assert.equal(ciFail.action, 'fix');
+    assert.equal(ciFail.cause, 'ci');
+    assert.deepEqual(ciFail.failedChecks, ['lint']);
+    assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED' }), { nowMs: now }).cause, 'review');
     assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'QUEUED' }] }), { nowMs: now }).action, 'wait');
     // チェックが無い PR は push 直後なら待ち、しばらく経てばマージ
     assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [], updatedAt: '2026-11-24T00:55:00Z' }), { nowMs: now }).action, 'wait');
@@ -279,4 +326,30 @@ test('applyEpicAutoMerge: merge / conflict / fix / 直しの上限', async () =>
     assert.deepEqual(intentsBy.I3, { Status: 'In Progress', 'AI Status': 'Addressing Comments' });
     assert.deepEqual(intentsBy.I4, { Status: 'Blocked', 'AI Status': null });
     assert.deepEqual(done.map((d) => d.action), ['merge', 'conflict', 'fix', 'escalate', 'merge']);
+});
+
+test('applyEpicAutoMerge: CI が落ちたまま直しが上限 → CI の check の名前を書く (#2720)', async () => {
+    const items = [{ issue: 6, itemId: 'I6', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] }];
+    const contexts = ef.markAutoMergeContexts({ 6: { pr: 16, prBase: 'topic/x' } });
+    const failing = facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'integration-test-gui (2)', status: 'COMPLETED', conclusion: 'FAILURE' }] });
+    const findings = (round) => ({ id: round, body: renderReviewFindingsComment({ round, findings: [] }) });
+    const posted = [];
+    const intentsBy = {};
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async () => failing,
+        mergePr: async () => { throw new Error('マージしない'); },
+        listIssueComments: async () => [findings(1), findings(2), findings(3), findings(4)],
+        listPrReviews: async () => [],
+        applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
+        syncFaces: async () => {},
+        getParentIssueNumber: async () => null,
+        postIssueComment: async (repo, n, body) => posted.push({ n, body }),
+    };
+    const done = await em.applyEpicAutoMerge(items, contexts, cfg, { running: new Map() }, quiet, deps);
+    assert.deepEqual(done.map((d) => d.action), ['escalate']);
+    assert.deepEqual(intentsBy.I6, { Status: 'Blocked', 'AI Status': null });
+    assert.equal(posted.length, 1);
+    assert.match(posted[0].body, /CI が落ちたままです（`integration-test-gui \(2\)`）。レビューの指摘は残っていません/);
+    assert.doesNotMatch(posted[0].body, /Must が 1 件/);
 });

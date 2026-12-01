@@ -20,7 +20,7 @@
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
-    nextEpicDecisionsBody, mustExhaustedBody, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
+    nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
@@ -150,7 +150,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 if (deps.syncFaces) await deps.syncFaces({ ...item, hitlLabel: next !== 'fix' }, intents);
                 if (next !== 'fix') {
                     await applyEpicRunSideEffects(item, { reason: plan.reason }, {
-                        escalation: { kind: 'must-exhausted', mustCount: 1, round },
+                        escalation: fixExhaustedEscalation(plan, round),
                     }, { pr }, cfg, log, deps);
                 }
                 log(`#${item.issue}: PR #${pr} は ${plan.reason} → ${next === 'fix' ? 'address-review で直す' : '止める（直しが上限）'}`);

@@ -46,7 +46,7 @@ const EPIC_CHILD_ALLOWED_HITL = new Set(['diverge', 'must-exhausted', 'environme
  * - `ai-decision`: 決まっていなかったことを AI のおすすめで決めた
  * - `two-way`: 2 案に分かれた。おすすめを topic へ、もう 1 案を別ブランチの draft PR にした
  * - `diverge`: 3 案以上に分かれた。その sub-issue だけ止めた（指揮役が決定ページを作る）
- * - `must-exhausted`: 3 回直しても Must が残った（daemon が作る）
+ * - `must-exhausted`: 3 回直しても Must が残った、または CI が落ちたまま（daemon が作る。`cause: 'ci'` で見分ける・#2720）
  * - `unexpected-hitl`: EPIC の子で出すはずのない 🙋 が出た（daemon が作る）
  */
 const DECISION_KINDS = ['question', 'not-adopted', 'ai-decision', 'two-way', 'diverge', 'must-exhausted', 'unexpected-hitl'];
@@ -58,7 +58,7 @@ const DECISION_KIND_LABELS = {
     'ai-decision': 'AI が決めたこと',
     'two-way': '2 案（別ブランチあり）',
     diverge: '3 案以上（止めています）',
-    'must-exhausted': 'Must が残った（止めています）',
+    'must-exhausted': '直しが上限（止めています）',
     'unexpected-hitl': '想定外の確認（止めています）',
 };
 
@@ -208,13 +208,37 @@ function decisionsFromResult(result, fill = {}) {
 }
 
 /**
- * daemon 自身が作る決定待ち（Must が残った・想定外の 🙋）。
- * @param {{kind: string, mustCount?: number, round?: number, reason?: string}} e
+ * 直しが上限に来た理由の一言（#2720）。CI だけが理由のとき（`cause: 'ci'`）は、Must ではなく
+ * 落ちた CI の check の名前を書く（人間が見る所がレビューのまとめではなく CI になるため）。
+ * @param {{mustCount?: number, round?: number, cause?: string, failedChecks?: string[]}} e
+ * @returns {{fixes: number, ci: boolean, checks: string}} checks は `（`a`、`b`）` か空文字
+ */
+function exhaustedFacts(e) {
+    const names = Array.isArray(e.failedChecks) ? e.failedChecks.filter((n) => typeof n === 'string' && n) : [];
+    return {
+        fixes: (Number(e.round) || 1) - 1,
+        ci: e.cause === 'ci',
+        checks: names.length ? `（${names.map((n) => `\`${n}\``).join('、')}）` : '',
+    };
+}
+
+/**
+ * daemon 自身が作る決定待ち（Must が残った・CI が落ちたまま・想定外の 🙋）。
+ * @param {{kind: string, mustCount?: number, round?: number, reason?: string, cause?: string, failedChecks?: string[]}} e
  * @param {{issue: number, pr?: number|null}} where
  * @returns {object}
  */
 function daemonDecision(e, where) {
     if (e.kind === 'must-exhausted') {
+        const f = exhaustedFacts(e);
+        if (f.ci) {
+            return normalizeDecision({
+                kind: 'must-exhausted',
+                title: `${f.fixes} 回直しても CI が落ちたままです${f.checks}`,
+                recommendation: 'PR の CI の落ちた check を見て、直し方を決めてください（レビューの指摘は残っていません。🙋 を外すと再開します）',
+                alternatives: ['CI を流し直す（一時的な失敗のとき）', 'この sub-issue を見送る'],
+            }, where);
+        }
         return normalizeDecision({
             kind: 'must-exhausted',
             title: `${(Number(e.round) || 1) - 1} 回直しても Must が ${e.mustCount} 件残りました`,
@@ -343,20 +367,63 @@ function nextEpicDecisionsBody(existingComment, incoming) {
 }
 
 /**
- * Must が残ってその sub-issue を止めたときに、sub-issue に残す説明コメント。
- * @param {{mustCount: number, round: number}} e
+ * Must が残って（または CI が落ちたままで）その sub-issue を止めたときに、sub-issue に残す説明コメント。
+ * @param {{mustCount: number, round: number, cause?: string, failedChecks?: string[]}} e
  * @param {number|null} epic
  * @returns {string}
  */
 function mustExhaustedBody(e, epic) {
+    const f = exhaustedFacts(e);
     return [
         '<!-- autopilot-must-exhausted -->',
-        `🛑 Must の直しを ${(Number(e.round) || 1) - 1} 回しても、Must が ${e.mustCount} 件残りました。この sub-issue だけ止めます。`,
+        f.ci
+            ? `🛑 直しを ${f.fixes} 回しても CI が落ちたままです${f.checks}。レビューの指摘は残っていません。この sub-issue だけ止めます。`
+            : `🛑 Must の直しを ${f.fixes} 回しても、Must が ${e.mustCount} 件残りました。この sub-issue だけ止めます。`,
         '',
         epic ? `EPIC #${epic} の「決定待ち」に載せました。` : 'EPIC が見つからなかったため、決定待ちには載せていません。',
-        'PR のレビューのまとめコメントを見て方針を決め、`🙋 HITL` を外すと address-review から再開します。',
+        f.ci
+            ? 'PR の CI の落ちた check を見て方針を決め、`🙋 HITL` を外すと address-review から再開します。'
+            : 'PR のレビューのまとめコメントを見て方針を決め、`🙋 HITL` を外すと address-review から再開します。',
     ].join('\n');
 }
+
+/**
+ * statusCheckRollup から、落ちた check の名前を出す（重複なし・#2720）。
+ * CheckRun は `name`、StatusContext は `context`。名前が無いものは `(名前なし)`。
+ * @param {Array<object>} rollup
+ * @returns {string[]}
+ */
+function failedCheckNames(rollup) {
+    const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
+    const names = [];
+    for (const c of list) {
+        const isStatus = c.__typename === 'StatusContext' || (c.state && !c.status);
+        const failed = isStatus
+            ? CI_FAILURE_STATES.has(String(c.state || '').toUpperCase())
+            : String(c.status || '').toUpperCase() === 'COMPLETED' && CI_FAILURE_STATES.has(String(c.conclusion || '').toUpperCase());
+        if (!failed) continue;
+        const name = String((isStatus ? c.context : c.name) || '').trim() || '(名前なし)';
+        if (!names.includes(name)) names.push(name);
+    }
+    return names;
+}
+
+/**
+ * 自動マージの `fix`（CI の失敗・Request changes）が直しの上限に来たときの escalation（#2720）。
+ * CI のときは Must ではないので mustCount を 0 にし、落ちた check の名前を持たせる。
+ * @param {{cause?: string, failedChecks?: string[]}} plan {@link autoMergePlan} の結果
+ * @param {number} round
+ * @returns {{kind: 'must-exhausted', mustCount: number, round: number, cause?: 'ci', failedChecks?: string[]}}
+ */
+function fixExhaustedEscalation(plan, round) {
+    if (plan && plan.cause === 'ci') {
+        return { kind: 'must-exhausted', cause: 'ci', mustCount: 0, round, failedChecks: Array.isArray(plan.failedChecks) ? plan.failedChecks : [] };
+    }
+    return { kind: 'must-exhausted', mustCount: 1, round };
+}
+
+/** CI の失敗とみなす conclusion / state */
+const CI_FAILURE_STATES = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
 
 /**
  * statusCheckRollup（`gh pr view --json statusCheckRollup`）から CI の状態をまとめる。
@@ -368,7 +435,7 @@ function mustExhaustedBody(e, epic) {
 function ciStateFromRollup(rollup) {
     const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
     if (!list.length) return 'none';
-    const FAIL = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
+    const FAIL = CI_FAILURE_STATES;
     let pending = false;
     for (const c of list) {
         if (c.__typename === 'StatusContext' || (c.state && !c.status)) {
@@ -388,7 +455,8 @@ function ciStateFromRollup(rollup) {
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
  * @param {{nowMs?: number, graceMs?: number, defaultBase?: string}} [opts]
- * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string}}
+ * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[]}}
+ *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）
  */
 function autoMergePlan(facts, opts = {}) {
     if (!facts) return { action: 'skip', reason: 'PR がありません' };
@@ -399,12 +467,14 @@ function autoMergePlan(facts, opts = {}) {
     const pendingReviews = Number.isInteger(facts.unhandledRequestedReviews)
         ? facts.unhandledRequestedReviews
         : (facts.reviewDecision === 'CHANGES_REQUESTED' ? 1 : 0);
-    if (pendingReviews > 0) return { action: 'fix', reason: 'まだ対応していない Request changes があります' };
+    if (pendingReviews > 0) return { action: 'fix', cause: 'review', reason: 'まだ対応していない Request changes があります' };
     if (facts.mergeable === 'CONFLICTING') return { action: 'conflict', reason: 'base とコンフリクトしています' };
     if (facts.isDraft) return { action: 'wait', reason: 'draft のまま（PR 投影が Ready にするのを待つ）' };
     if (facts.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${facts.mergeable || '不明'}）` };
     const ci = ciStateFromRollup(facts.statusCheckRollup);
-    if (ci === 'failure') return { action: 'fix', reason: 'CI が落ちています' };
+    if (ci === 'failure') {
+        return { action: 'fix', cause: 'ci', reason: 'CI が落ちています', failedChecks: failedCheckNames(facts.statusCheckRollup) };
+    }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
         const grace = opts.graceMs == null ? AUTO_MERGE_NO_CHECKS_GRACE_MS : opts.graceMs;
@@ -450,5 +520,5 @@ module.exports = {
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
-    mustExhaustedBody, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
+    mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
 };
