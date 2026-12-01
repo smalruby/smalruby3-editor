@@ -865,6 +865,11 @@ daemon 側の実行は `src/epic-merge.js`。
   CI が通った（チェックが無い PR は push から 10 分待つ）・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
+  🙋 は Issue と PR のどちらかを外せば外れた扱い（PR の 🙋 だけを外しても自動マージの候補になる）。
+- **人間が 🙋 を外したら直しの回数を数え直す**（tick ステップ `applyEpicHumanReleases`）: CI のログ待ちや直しの上限で
+  止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
+  直した回数はこの印より後の review の round だけで数えるので、人間の答えのあとにもう一度直せる
+  （まだ対応していない Request changes も、自動マージを待たずに Must の直しの流れで address-review が対応する）。
 - **決定待ち**: `decisions`（review の Question・採用しなかった指摘・AI が決めたこと・2 案・3 案以上）と、daemon が
   止めた理由（Must が残った・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
   （`<!-- autopilot-epic-decisions count=N -->`・1 つ。中に機械用の JSON を base64 で埋める）に書き足す。**書くのは daemon だけ**。

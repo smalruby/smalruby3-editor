@@ -132,7 +132,7 @@ const learnTasks = require('./learn-tasks');
 // EPIC 単位の確認（#2385）: 判断は epic-flow.js、実行のつなぎは epic-merge.js
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
-    applyEpicRunSideEffects, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
+    applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict,
 } = require('./epic-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
@@ -1607,8 +1607,11 @@ async function dispatchInScope(item, cfg, state, log) {
             return;
         }
         // EPIC の流れ（#2385）では review の Must の数などで反映を上書きする（それ以外は applyResult のまま）
+        // 人間が 🙋 を外したあとは直しの回数を数え直す（#2721）。review のときだけ PR の印を読む
+        const epicFlow = isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH);
         const outcome = resolveRunOutcome(parsed.result, {
-            epicFlow: isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH), priorStatus: item.status, priorAiStatus: item.aiStatus,
+            epicFlow, priorStatus: item.status, priorAiStatus: item.aiStatus,
+            fixBaseRound: await epicFixBaseRound({ epicFlow, phase: parsed.result.phase, pr }, cfg, log),
         });
         // フェーズが Issue を閉じていたら Close にそろえる（#2540。Status が空に戻ると New Item として
         // また triage が走る）。プロンプトの nextStatus に頼らず、GitHub の状態を見て決める
@@ -2592,6 +2595,9 @@ async function tickInScope(cfg, state, log) {
     }
     // topic 宛ての PR（Review + 🙋 なし）を CI 通過・コンフリクト無しで自動マージ（#2385）。
     // マージした PR は直後の merge-progression が Close + GitHub の Issue を閉じる。
+    // 人間が 🙋 を外した topic 宛ての PR は、直しの回数を数え直す（#2721）。自動マージの直しの判断より先に
+    await applyEpicHumanReleases(items, contexts, cfg, log)
+        .catch((e) => log(`epic human release error: ${e.message}`));
     const autoMerged = await applyEpicAutoMerge(items, contexts, cfg, state, log, {
         resolveConflict: (it) => dispatchResolveConflict(it, cfg, state, log),
         hasCapacity: () => state.running.size < cfg.concurrency,
