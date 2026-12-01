@@ -89,6 +89,11 @@ test('freshnessMark: まだ一度も取っていなければ何も出さない�
 test('FRESH_SPIN_*: 1 秒を超えたら回し、出したら 0.6 秒は残す（#2691）', () => {
     assert.strictEqual(FRESH_SPIN_AFTER_MS, 1000);
     assert.strictEqual(FRESH_SPIN_HOLD_MS, 600);
+    // freshSpinPlan は埋め込むために値を自前で持つので、境目が定数とずれていないかを確かめる
+    assert.strictEqual(freshSpinPlan({ busySince: 0, now: FRESH_SPIN_AFTER_MS - 1 }).spin, false);
+    assert.strictEqual(freshSpinPlan({ busySince: 0, now: FRESH_SPIN_AFTER_MS }).spin, true);
+    assert.strictEqual(freshSpinPlan({ busySince: null, shownSince: 0, now: FRESH_SPIN_HOLD_MS - 1 }).spin, true);
+    assert.strictEqual(freshSpinPlan({ busySince: null, shownSince: 0, now: FRESH_SPIN_HOLD_MS }).spin, false);
 });
 
 test('freshSpinPlan: 読み直していなければ回さない', () => {
