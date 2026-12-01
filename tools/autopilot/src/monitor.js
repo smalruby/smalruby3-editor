@@ -688,8 +688,8 @@ ${LEARN_TASKS_CSS}</style></head><body>
     </div>
   </section>
   <div class="split" id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="sec-inbox"
-       aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-label="作業机の幅" data-testid="desk-split"
-       title="ドラッグで幅を変える · ダブルクリックで元に戻す"><span class="grip"></span><span class="tip">ドラッグで幅を変える · ダブルクリックで元に戻す</span></div>
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-label="作業机の幅" data-testid="desk-split">
+    <span class="grip"></span><span class="tip">ドラッグで幅を変える · ダブルクリックで元に戻す</span></div>
   <section class="panel" id="sec-board" data-sec="board" tabindex="-1" data-testid="board-panel">
     <div class="panel-h"><h2>${ICON_LIST}Issues</h2><span class="small" id="boardcount"></span><span class="sp"></span>
       <span class="fresh" id="boardfresh" data-testid="board-fresh"></span><kbd>2</kbd></div>
@@ -1713,7 +1713,9 @@ function setDesk(open, frac) {
   });
   split.addEventListener('dblclick', () => setDesk(true, parseDeskFrac(null)));
   split.addEventListener('keydown', (e) => {
-    const plan = deskKeyPlan(e.key, { open: inboxOpen, frac: deskFrac }, stage.clientWidth);
+    // 窓を狭めたあとは覚えた割合が見えている幅より広いことがあるので、見えている幅から動かす
+    const w = stage.clientWidth;
+    const plan = deskKeyPlan(e.key, { open: inboxOpen, frac: clampDeskFrac(deskFrac, w) }, w);
     if (!plan) return;
     e.preventDefault();
     setDesk(plan.open, plan.frac);

@@ -588,7 +588,10 @@ test('MONITOR_HTML: 作業机と Issues の仕切り — ドラッグ・ダブ�
     }
     assert.match(MONITOR_HTML, /const plan = deskDragPlan\(ev\.clientX - r\.left, r\.width\);/);
     assert.match(MONITOR_HTML, /split\.addEventListener\('dblclick', \(\) => setDesk\(true, parseDeskFrac\(null\)\)\);/);
-    assert.match(MONITOR_HTML, /deskKeyPlan\(e\.key, \{ open: inboxOpen, frac: deskFrac \}, stage\.clientWidth\)/);
+    // キーは見えている幅（窓に合わせて抑えた割合）から動かす
+    assert.match(MONITOR_HTML, /deskKeyPlan\(e\.key, \{ open: inboxOpen, frac: clampDeskFrac\(deskFrac, w\) \}, w\)/);
+    // 仕切りの案内は自前の .tip だけ（ブラウザの title を重ねない・design-system.md）
+    assert.ok(!/id="split"[^>]*title=/.test(MONITOR_HTML));
     // 幅は autopilot:deskWidth に、開け閉めは autopilot:inboxOpen のまま。読み書きは try/catch
     assert.ok(MONITOR_HTML.includes("const DESK_WIDTH_KEY = 'autopilot:deskWidth';"));
     assert.match(MONITOR_HTML, /try \{ deskFrac = parseDeskFrac\(localStorage\.getItem\(DESK_WIDTH_KEY\)\); \} catch/);
