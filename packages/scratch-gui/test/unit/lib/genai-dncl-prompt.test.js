@@ -25,7 +25,59 @@ describe('the kinds of trouble of the Japanese (DNCL) mode', () => {
             'エラーが出る',
             'どう書けばいいかわからない',
             '問題の考え方がわからない',
+            '試験に近い問題で練習したい',
         ]);
+    });
+});
+
+// A student studying for the test asks for a problem to practice, not a fix (#2661).
+describe('buildDnclTabPrompt for practicing a problem like the exam', () => {
+    const practice = {
+        kindId: 'exam-practice',
+        kindLabel: '試験に近い問題で練習したい',
+        text: '共通テストの配列の問題のような問題で練習したい',
+        code: '',
+        errors: [],
+        assignmentName: null,
+    };
+    const prompt = buildDnclTabPrompt(practice);
+
+    test('asks for a practice problem, a program that runs and how to check it', () => {
+        expect(prompt).toContain(
+            '【練習したいこと】\n試験に近い問題で練習したい：\n共通テストの配列の問題のような問題で練習したい',
+        );
+        expect(prompt).toContain('練習問題（問題文）');
+        expect(prompt).toContain('確かめ方');
+        expect(prompt).toContain(
+            '練習問題と、それを解く共通テスト用プログラム表記のプログラムと、確かめ方をください。',
+        );
+        expect(prompt).not.toContain('直したプログラムを、共通テスト用プログラム表記の形でください');
+        expect(prompt).not.toContain('【困っていること】');
+    });
+
+    test('asks for a new problem like the exam, not the exam itself', () => {
+        expect(prompt).toContain('試験の問題をそのまま写したり、思い出して再現したりしないでください');
+    });
+
+    test('keeps the rules of the standard form and the copy marks', () => {
+        expect(prompt).toContain('Python や Ruby ではなく');
+        expect(prompt).toContain('配列の添字は 0 から始まります');
+        expect(prompt).toContain('「を実行する」「を繰り返す」「と定義する」の行は書かないでください');
+        expect(prompt).toContain(COPY_START);
+        expect(prompt).toContain(COPY_END);
+        expect(prompt).not.toContain('直したプログラムは、');
+        expect(prompt).not.toContain('何を変えたか');
+    });
+
+    test('passes the program in the editor only as a reference', () => {
+        expect(prompt).not.toContain('【直すプログラム');
+        expect(prompt).not.toContain('【いまのプログラム');
+        const withCode = buildDnclTabPrompt({ ...practice, code: params.code });
+        expect(withCode).toContain('【いまのプログラム（参考。練習問題には使わなくてよい）】');
+    });
+
+    test('other kinds keep the question of a fix', () => {
+        expect(buildDnclTabPrompt({ ...params, kindId: 'how-think' })).toContain('【困っていること】');
     });
 });
 

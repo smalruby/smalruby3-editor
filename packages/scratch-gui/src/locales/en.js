@@ -1933,6 +1933,8 @@ export default {
     'gui.genaiConcierge.starter.howWrite': 'How should I write ...?',
     'gui.genaiConcierge.kind.howThink': "I don't know how to think about the problem",
     'gui.genaiConcierge.starter.howThink': "In a problem asking for ..., I don't know how to think",
+    'gui.genaiConcierge.kind.examPractice': 'I want to practice with a problem like the exam',
+    'gui.genaiConcierge.starter.examPractice': 'I want to practice a problem like ... of the common test',
     'gui.genaiConcierge.programShow': 'See the program',
     'gui.genaiConcierge.programHide': 'Hide the program',
     'gui.genaiConcierge.reflectionLabel': 'In one line of your own words, write what will change (required)',

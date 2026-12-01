@@ -6,7 +6,12 @@ import { DNCL_BUILTIN_NAMES } from './dncl/ja-notation-table';
 import { COPY_END, COPY_START, betweenCopyMarks } from './genai-prompt.js';
 
 // The kinds of trouble of DNCL mode, in order (labels in PROBLEM_KINDS of genai-prompt.js).
-const DNCL_TAB_KINDS = ['wrong-answer', 'error', 'how-write', 'how-think'];
+const DNCL_TAB_KINDS = ['wrong-answer', 'error', 'how-write', 'how-think', 'exam-practice'];
+
+// A student studying for the test asks for a problem to practice, not a fix (#2661). The AI
+// cannot reproduce the test's own problems (Claude made a general example; Gemini named one
+// the student cannot check), so it is asked for a new problem like it.
+const EXAM_PRACTICE_KIND = 'exam-practice';
 
 // How DNCL is written in Smalruby: the AI follows these. Each one is a whole program, so
 // the unit test checks it turns into ordinary blocks (genai-dncl-prompt.test.js). They are
@@ -72,8 +77,11 @@ const fence = (code) => `\`\`\`\n${(code || '').replace(/\s+$/, '')}\n\`\`\``;
 const examplesBlock = () =>
     fence(DNCL_COMMAND_EXAMPLES.map((example) => `# ${example.note}\n${example.code}`).join('\n\n'));
 
-const dnclRules = () => [
-    '生徒は自分のプログラムを言葉で説明するのが苦手です。「どこを直したいかな？」のような質問を返さず、すぐに直したプログラムを出してください。',
+// The rules of the answer. `practice`: a new problem and its program instead of a fix.
+const dnclRules = (practice) => [
+    practice
+        ? '「どんな問題がいいかな？」のような質問を返さず、すぐに練習問題とプログラムを出してください。'
+        : '生徒は自分のプログラムを言葉で説明するのが苦手です。「どこを直したいかな？」のような質問を返さず、すぐに直したプログラムを出してください。',
     '答えのプログラムは、Python や Ruby ではなく、下の「書き方と使える命令の例」の共通テスト用プログラム表記の形で書いてください。情報関係基礎の DNCL（「←」の代入や「を表示する」）とは別のものです。行番号と ｜ ⎿ の罫線は書かずに、字下げで書いてください（書いてあっても読めます）。',
     '配列の添字は 0 から始まります（最初の要素は Data[0]）。プログラムの最初に「# すべての配列の添字は 1 から始まる。」のような冒頭の説明文があるときは、その約束どおりに書き、説明文は消さないでください。問題文が「添字は 1 から始まる」と言っていてプログラムに説明文が無いときは、冒頭にその 1 行を書けば、問題文と同じ添字で書けます。',
     '代入は「=」で書いてください。',
@@ -81,13 +89,23 @@ const dnclRules = () => [
     'ブロックは字下げ（空白 4 つ）で表し、「もし 条件 ならば:」「そうでなければ:」「条件 の間繰り返す:」「i を 1 から 10 まで 1 ずつ増やしながら繰り返す:」「関数 名前(引数):」のように、始まりの行の終わりに「:」を書いてください。「を実行する」「を繰り返す」「と定義する」の行は書かないでください。',
     '「かつ」「または」「でない」ではなく、「and」「or」「not」を使ってください。',
     '繰り返しは「〜の間繰り返す」（前判定）と「〜ずつ増やしながら繰り返す」「〜ずつ減らしながら繰り返す」だけで書いてください。後判定の繰り返し（「繰り返し … を〜になるまで実行する」や Ruby の begin ... end while）は日本語では書けません。先に 1 回動かしたいときは、その 1 回をループの前に書いてから「〜の間繰り返す」にしてください。',
-    '答えは、生徒のプログラムを、変えないところも含めて全部書いてください。スモウルビーはエディタのプログラムを丸ごと入れかえます。',
-    'コードの前に、何を変えたかを「「もし x > 0 ならば:」の中に「表示する(x)」を足しました」のように、プログラムのことばで 1〜3 行で説明してください。',
+    ...(practice
+        ? [
+              '試験の問題をそのまま写したり、思い出して再現したりしないでください。生徒は本物の問題と同じかを確かめられません。生徒が書いた試験の問題と同じ考え方を練習できる、新しい練習問題を作ってください。',
+              'コードの前に、練習問題（問題文）を書いてください。何を入力し、何を表示すればよいかがわかるように書いてください。',
+              'プログラムは、そのまま動かせるように全部書いてください。スモウルビーはエディタのプログラムを丸ごと入れかえます。',
+          ]
+        : [
+              '答えは、生徒のプログラムを、変えないところも含めて全部書いてください。スモウルビーはエディタのプログラムを丸ごと入れかえます。',
+              'コードの前に、何を変えたかを「「もし x > 0 ならば:」の中に「表示する(x)」を足しました」のように、プログラムのことばで 1〜3 行で説明してください。',
+          ]),
     'コメントは # で書いてください。// は整数の割り算なので、コメントには使えません。ただし、冒頭に「# 「//」から行の終わりまでは，処理の対象とならない。」があるプログラムでは // がコメントで、整数の割り算は ÷ で書きます。',
     '「表示する(…)」はコンソールに 1 行出し、「【外部からの入力】」はコンソールで答えを受け取ります（キャラクターのふきだしではありません）。',
     '命令は、今のプログラムにある書き方か、下の「書き方と使える命令の例」の書き方で書いてください。イベント（旗が押されたとき など）・動き・見た目（言う・コスチューム など）・音・調べる（聞いて待つ・答え など）・拡張機能の命令は使えません。表示は「表示する」、入力は「【外部からの入力】」で書いてください。',
-    `直したプログラムは、「${COPY_START}」の行と「${COPY_END}」の行のあいだに、1 つの \`\`\` と \`\`\` で囲んで書いてください。印の外にはコードを書かないでください（生徒は印のあいだだけをコピーします）。`,
-    'コードの後に、動かして確かめることを 1 つだけ書いてください。',
+    `${practice ? 'プログラム' : '直したプログラム'}は、「${COPY_START}」の行と「${COPY_END}」の行のあいだに、1 つの \`\`\` と \`\`\` で囲んで書いてください。印の外にはコードを書かないでください（生徒は印のあいだだけをコピーします）。`,
+    practice
+        ? 'コードの後に、確かめ方（動かすと何が表示されるはずか）を書いてください。'
+        : 'コードの後に、動かして確かめることを 1 つだけ書いてください。',
     '高校生にわかる言葉で、短く答えてください。生徒の名前や学校名をたずねないでください。',
 ];
 
@@ -95,8 +113,10 @@ const dnclRules = () => [
  * The first prompt of the Japanese tab (#1402): the program in the editor as it is, the
  * answer in the standard form (indexes from 0 unless the sentence at the top says 1),
  * explained in the words of the program. Sounds, costumes and the other sprites are left
- * out: the Japanese has no commands for them.
+ * out: the Japanese has no commands for them. For practicing a problem like the exam
+ * (#2661) it asks for a practice problem, its program and how to check it instead.
  * @param {object} params - parameters.
+ * @param {?string} params.kindId - the id of the chosen kind of trouble.
  * @param {string} params.kindLabel - the chosen kind of trouble.
  * @param {string} params.text - the trouble in the student's own words.
  * @param {string} params.code - the DNCL in the editor.
@@ -104,21 +124,29 @@ const dnclRules = () => [
  * @param {?string} params.assignmentName - the classroom assignment, if any.
  * @returns {string} the prompt.
  */
-const buildDnclTabPrompt = ({ kindLabel, text, code, errors, assignmentName }) => {
+const buildDnclTabPrompt = ({ kindId, kindLabel, text, code, errors, assignmentName }) => {
+    const practice = kindId === EXAM_PRACTICE_KIND;
     const lines = [
         'あなたは高校生のプログラミング学習を手伝う先生です。',
         'スモウルビーの日本語タブで、大学入学共通テスト「情報I」の共通テスト用プログラム表記の形の日本語のプログラムを書いて練習している生徒から相談が来ました。スモウルビーは、この形のプログラムをそのまま動かせます。',
         '',
         '【守ってほしいこと】',
-        ...dnclRules().map((rule) => `・${rule}`),
+        ...dnclRules(practice).map((rule) => `・${rule}`),
         '',
-        '【困っていること】',
+        practice ? '【練習したいこと】' : '【困っていること】',
         `${kindLabel}：`,
         text.trim(),
     ];
     if (errors && errors.length > 0) lines.push('', '【エディタに出ているエラー】', ...errors);
     if (assignmentName) lines.push('', '【課題】', assignmentName);
     lines.push('', '【書き方と使える命令の例】', examplesBlock());
+    if (practice) {
+        lines.push('', '【答えの形】', '1. 練習問題（問題文）', '2. プログラム（印のあいだに）', '3. 確かめ方');
+        if (code && code.trim())
+            lines.push('', '【いまのプログラム（参考。練習問題には使わなくてよい）】', fence(code));
+        lines.push('', '練習問題と、それを解く共通テスト用プログラム表記のプログラムと、確かめ方をください。');
+        return lines.join('\n');
+    }
     lines.push('', '【直すプログラム（生徒がいま書いている日本語のプログラム）】');
     lines.push(code && code.trim() ? fence(code) : '（まだプログラムはありません）');
     lines.push('', '直したプログラムを、共通テスト用プログラム表記の形でください。');
@@ -167,4 +195,11 @@ const buildDnclRewritePrompt = ({ code, problems }) =>
         `コードの前に「${COPY_START}」、後に「${COPY_END}」の行を書き、コードは \`\`\` と \`\`\` で囲んでください。`,
     ].join('\n');
 
-export { DNCL_COMMAND_EXAMPLES, DNCL_TAB_KINDS, buildDnclRewritePrompt, buildDnclTabPrompt, extractDncl };
+export {
+    DNCL_COMMAND_EXAMPLES,
+    DNCL_TAB_KINDS,
+    EXAM_PRACTICE_KIND,
+    buildDnclRewritePrompt,
+    buildDnclTabPrompt,
+    extractDncl,
+};

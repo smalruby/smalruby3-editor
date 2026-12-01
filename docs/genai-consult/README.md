@@ -277,7 +277,8 @@ GENAI_LAB=1 GENAI_LAB_RUN=<名前> GENAI_LAB_MODELS=sonnet,haiku GENAI_LAB_REPEA
 - `GENAI_LAB_ONLY` で場面を絞る。`GENAI_LAB_JUDGE=none` で採点役を使わない。
 - 場面の作品がブロックになることは `fixtures.test.js` で確かめる。
 - `GENAI_LAB_SET=dncl` で日本語タブの場面（`dncl-scenarios.js`）を使う。`exam-` で始まる場面は、
-  試験の勉強（「共通テストの〇〇のようなプログラムを出して」）の相談。
+  試験の勉強（「共通テストの〇〇のようなプログラムを出して」）の相談（空欄の考え方を聞く `exam-blank` のほかは
+  種類「試験に近い問題で練習したい」）。
 - **学校の生成AI（Gemini）の答えで採点する**: `GENAI_LAB_PROMPTS_ONLY=1` で質問文だけを
   `<名前>/<場面>.prompt.md` に書き出し、Gemini（一時チャット）に送る。答えを
   `<名前>/gemini/<場面>-<n>.md` に置き、`GENAI_LAB_MODELS=gemini GENAI_LAB_ASK=0` で流すと、
@@ -365,8 +366,14 @@ Ruby タブの **Ruby モード・ふりがなモード・日本語 (DNCL) モ�
 切りかえは Ruby モードと同じで、質問文・答えのことば・確かめ方が日本語のプログラムになる
 （`src/lib/genai-dncl-prompt.js` と `src/lib/genai-dncl-answer.js`）。
 
-- **困りごと**: 「答えが合わない / エラーが出る / どう書けばいいかわからない / 問題の考え方がわからない」。
-  エディタにエラーの印があれば「エラーが出る」とエラー文（DNCL の行番号）を入れて始める。
+- **困りごと**: 「答えが合わない / エラーが出る / どう書けばいいかわからない / 問題の考え方がわからない /
+  試験に近い問題で練習したい」。エディタにエラーの印があれば「エラーが出る」とエラー文（DNCL の行番号）を入れて始める。
+- **試験に近い問題で練習したい**: 試験の勉強の相談（「共通テストの〜のような問題で練習したい」）。直すのではなく
+  0 から作ってもらう頼み方なので、質問文を「【練習したいこと】→ 練習問題（問題文）＋ 印のあいだのプログラム ＋
+  確かめ方（動かすと何が表示されるはずか）」の形にする。試験の問題そのものは写させず・再現させず、同じ考え方を
+  練習できる新しい問題を頼む（生成AI は本物の問題を正しく再現できず、生徒も本物と同じかを確かめられないため）。
+  エディタのプログラムは「直すプログラム」ではなく、あれば参考として入れる。確かめ方・入れ方はほかの種類と同じ
+  （答えのプログラムがエディタのプログラムに置きかわり、［元のプログラム］に切りかえて戻せる）。
 - **質問文**: エディタにいま出ている日本語のプログラムをそのまま入れる。答えは**標準の形**で（[`docs/dncl/design.md`](../dncl/design.md)
   の 6 章。情報関係基礎の DNCL ではない、行番号と罫線は書かずに字下げで（書いてあっても読む））、
   **配列の添字は 0 から**（冒頭に `# すべての配列の添字は 1 から始まる。` の説明文があればその約束どおりに書き、説明文は消さない。
@@ -464,7 +471,7 @@ Ruby タブの **Ruby モード・ふりがなモード・日本語 (DNCL) モ�
 | `genai-stepper` | ol | 進み具合の表示 |
 | `genai-step-<id>` | li | 各段階（`trouble` / `copy` / `paste`）。`data-status` は `done` / `current` / `todo`。終わった段階は中のボタンでもどれる |
 | `genai-close` | button | 閉じる（×） |
-| `genai-kind-<id>` | button | 困りごとの種類（`not-working` / `error` / `next` / `how` / `more-fun`。Ruby タブは `how` の代わりに `how-command`。日本語 (DNCL) モードは `wrong-answer` / `error` / `how-write` / `how-think`） |
+| `genai-kind-<id>` | button | 困りごとの種類（`not-working` / `error` / `next` / `how` / `more-fun`。Ruby タブは `how` の代わりに `how-command`。日本語 (DNCL) モードは `wrong-answer` / `error` / `how-write` / `how-think` / `exam-practice`） |
 | `genai-trouble-text` | textarea | 困りごとを自分のことばで書く欄（種類を選ぶと出る） |
 | `genai-make-prompt` | button | 相談文をつくる |
 | `genai-service-gemini` / `genai-service-chatgpt` / `genai-service-url` / `genai-service-change` | button / input / a | 開発用（`?features=genai` でクラス外）の生成AI 選択 |
