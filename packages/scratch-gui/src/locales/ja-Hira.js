@@ -1889,7 +1889,7 @@ export default {
     'gui.lessonPracticePartner.nothingReceived': '（まだ なにも とどいていない）',
     'gui.lessonPracticePartner.missingVariable': '「{name}」が まだ から。さきに みどりのはたを おして いれよう。',
     'gui.lessonPracticePartner.open': 'れんしゅうあいて',
-    'gui.studuinoPracticeBoard.practiceTitle': 'いまはれんしゅうようのきばん',
+    'gui.studuinoPracticeBoard.practiceTitle': 'いま れんしゅうよう きばん',
     'gui.studuinoPracticeBoard.practiceNote':
         'じっきがつながっていないので、ブロックはこのれんしゅうようのきばんでうごきます。',
     'gui.studuinoPracticeBoard.deviceTitle': 'じっき（Studuino）につながっています',
