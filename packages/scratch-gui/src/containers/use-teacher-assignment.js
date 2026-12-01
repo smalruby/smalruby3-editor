@@ -169,6 +169,20 @@ const useTeacherAssignment = ({
     // ［スターターから説明を作る］(#2517): 'idle' | 'confirm' (page 1 has text: asked
     // before the AI is called, so a［やめる］costs nothing) | 'running' | 'drafted' | 'failed'.
     const [starterDescribe, setStarterDescribe] = useState(STARTER_DESCRIBE_IDLE);
+    // Bumped by each press and each reset (another assignment loaded, the starter
+    // changed or removed): a draft that comes back after that is dropped instead of
+    // landing in the wrong page 1.
+    const starterDescribeRunRef = useRef(0);
+    const resetStarterDescribe = useCallback(() => {
+        starterDescribeRunRef.current += 1;
+        setStarterDescribe(STARTER_DESCRIBE_IDLE);
+    }, []);
+    // Another starter chosen: drop a draft still on its way (it is of the old starter)
+    // and the question, but keep the note on a draft already in page 1.
+    const dropStarterDescribeRun = useCallback(() => {
+        starterDescribeRunRef.current += 1;
+        setStarterDescribe((s) => (s.status === 'running' || s.status === 'confirm' ? STARTER_DESCRIBE_IDLE : s));
+    }, []);
     const describe = useCallback(
         (draft) =>
             buildLessonDescription({ course: draft && findCourse(draft.courseId), draft, locale: intl.locale }),
@@ -228,7 +242,7 @@ const useTeacherAssignment = ({
             lessonTouchedRef.current = false;
             declinedDescriptionRef.current = null;
             setDescriptionQuestion(false);
-            setStarterDescribe(STARTER_DESCRIBE_IDLE);
+            resetStarterDescribe();
         } catch (err) {
             if (err.status === 401) {
                 handleTeacher401();
@@ -238,7 +252,18 @@ const useTeacherAssignment = ({
         } finally {
             setIsLoading(false);
         }
-    }, [idToken, selectedClassroom, clearError, showError, intl, setIsLoading, setPhase, handleTeacher401, describe]);
+    }, [
+        idToken,
+        selectedClassroom,
+        clearError,
+        showError,
+        intl,
+        setIsLoading,
+        setPhase,
+        handleTeacher401,
+        describe,
+        resetStarterDescribe,
+    ]);
 
     // The description tab is the detail view's default — keep the editor
     // in sync with the opened assignment.
@@ -361,7 +386,8 @@ const useTeacherAssignment = ({
         clearError();
         setStarterMode('new');
         setStarterSource({ source: 'current-project' });
-    }, [clearError]);
+        dropStarterDescribeRun();
+    }, [clearError, dropStarterDescribeRun]);
 
     const handleUseFileAsStarter = useCallback(
         (file) => {
@@ -369,8 +395,9 @@ const useTeacherAssignment = ({
             clearError();
             setStarterMode('new');
             setStarterSource({ source: 'file', blob: file, name: file.name });
+            dropStarterDescribeRun();
         },
-        [clearError],
+        [clearError, dropStarterDescribeRun],
     );
 
     const handleChangePeerView = useCallback((value) => {
@@ -435,8 +462,8 @@ const useTeacherAssignment = ({
     const handleRemoveStarter = useCallback(() => {
         setStarterMode('none');
         setStarterSource(null);
-        setStarterDescribe(STARTER_DESCRIBE_IDLE);
-    }, []);
+        resetStarterDescribe();
+    }, [resetStarterDescribe]);
 
     /**
      * The project.json of the starter as it is now in the editor: the chosen file, the
@@ -478,6 +505,8 @@ const useTeacherAssignment = ({
                 setStarterDescribe({ status: 'confirm', message: '' });
                 return;
             }
+            const run = ++starterDescribeRunRef.current;
+            const stale = () => run !== starterDescribeRunRef.current;
             const failWith = (message) => setStarterDescribe({ status: 'failed', message });
             setStarterDescribe({ status: 'running', message: '' });
             let starterPseudocode = '';
@@ -486,13 +515,15 @@ const useTeacherAssignment = ({
                 starterPseudocode = project ? analyzeProject(project).pseudocode || '' : '';
             } catch (err) {
                 if (err && err.status === 401) {
-                    setStarterDescribe(STARTER_DESCRIBE_IDLE);
+                    if (!stale()) setStarterDescribe(STARTER_DESCRIBE_IDLE);
                     handleTeacher401();
                     return;
                 }
+                if (stale()) return;
                 failWith(intl.formatMessage(messages.starterDescribeReadFailed));
                 return;
             }
+            if (stale()) return;
             const payload = buildStarterDescribeRequest({
                 assignmentName: selectedClassroom.assignmentName,
                 starterPseudocode,
@@ -503,15 +534,22 @@ const useTeacherAssignment = ({
             }
             try {
                 const data = await classroomAPI.evaluateSubmissions(idToken, selectedClassroom.classroomId, payload);
-                const text = (data && data.description) || '';
+                if (stale()) return;
+                const text = String((data && data.description) || '').trim();
+                // An empty answer would only wipe page 1: keep it and say so.
+                if (!text) {
+                    failWith(translateError(intl, {}));
+                    return;
+                }
                 setEditorPages((pages) => pagesWithDraftDescription(pages, text));
                 setStarterDescribe({ status: 'drafted', message: '' });
             } catch (err) {
                 if (err && err.status === 401) {
-                    setStarterDescribe(STARTER_DESCRIBE_IDLE);
+                    if (!stale()) setStarterDescribe(STARTER_DESCRIBE_IDLE);
                     handleTeacher401();
                     return;
                 }
+                if (stale()) return;
                 failWith(translateError(intl, err));
             }
         },

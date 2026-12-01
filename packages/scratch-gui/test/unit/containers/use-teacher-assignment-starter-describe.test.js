@@ -156,6 +156,62 @@ describe('useTeacherAssignment — the description drafted from the starter (#25
         expect(hook.result.current.editorPages[0].text).toBe('');
     });
 
+    test('an empty answer keeps page 1 and shows what happened', async () => {
+        mockGetAssignment.mockResolvedValue({ assignment: { pages: [{ text: '先生の文' }] } });
+        mockEvaluate.mockResolvedValue({ mode: 'describe', description: '  ' });
+        const { hook } = setup();
+        await act(async () => {});
+        await useOpenProject(hook);
+        await act(async () => {
+            await hook.result.current.handleDescribeFromStarter({ confirmed: true });
+        });
+        expect(hook.result.current.editorPages[0].text).toBe('先生の文');
+        expect(hook.result.current.starterDescribe.status).toBe('failed');
+        expect(hook.result.current.starterDescribe.message).toBeTruthy();
+    });
+
+    test('a draft that comes back after another assignment is opened is dropped', async () => {
+        let resolveEvaluate;
+        mockEvaluate.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    resolveEvaluate = resolve;
+                }),
+        );
+        let classroom = { classroomId: 'c1', assignmentName: '01_うごかす' };
+        const deps = {
+            idToken: 'id-token',
+            handleTeacher401: jest.fn(),
+            clearError: jest.fn(),
+            showError: jest.fn(),
+            intl: { formatMessage: (m) => m.defaultMessage },
+            setIsLoading: jest.fn(),
+            phase: 'teacher-class-detail',
+            setPhase: jest.fn(),
+            vm: { toJSON: () => JSON.stringify(PROJECT) },
+        };
+        const hook = renderHook(() => useTeacherAssignment({ ...deps, selectedClassroom: classroom }));
+        await act(async () => {});
+        await useOpenProject(hook);
+        let pending;
+        await act(async () => {
+            pending = hook.result.current.handleDescribeFromStarter();
+        });
+        expect(hook.result.current.starterDescribe.status).toBe('running');
+        // The teacher opens another assignment while the AI is still working.
+        mockGetAssignment.mockResolvedValue({ assignment: { pages: [{ text: 'ほかの課題の文' }] } });
+        classroom = { classroomId: 'c2', assignmentName: '02_まわす' };
+        await act(async () => {
+            hook.rerender();
+        });
+        await act(async () => {
+            resolveEvaluate({ mode: 'describe', description: '旗が押されたら 10 歩動かそう' });
+            await pending;
+        });
+        expect(hook.result.current.editorPages[0].text).toBe('ほかの課題の文');
+        expect(hook.result.current.starterDescribe.status).toBe('idle');
+    });
+
     test('a starter with no blocks is not sent', async () => {
         const { hook } = setup({ vm: { toJSON: () => JSON.stringify({ targets: [] }) } });
         await act(async () => {});
