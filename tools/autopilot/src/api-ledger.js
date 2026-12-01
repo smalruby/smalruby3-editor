@@ -27,6 +27,9 @@ const API_USAGE_WINDOWS = [
     { key: '24h', label: '直近 24 時間', ms: 24 * 60 * 60 * 1000 },
 ];
 
+/** GitHub の上限の窓の長さ（REST・GraphQL とも 1 時間。reset はその窓の終わり） */
+const API_RATE_WINDOW_MS = 60 * 60 * 1000;
+
 /** GraphQL の問い合わせに足す点数の欄 */
 const RATE_LIMIT_SELECTION = 'rateLimit{cost remaining resetAt}';
 
@@ -344,7 +347,7 @@ const byCostDesc = (a, b) => (b.cost - a.cost) || (b.calls - a.calls);
  * - 窓（1 時間・24 時間）ごとに、トークン別・呼び出し元別の点数と回数、上限で失敗した回数、
  *   Bot へ切りかえた回数（#2690）を出す。呼び出し元はいちばん使っているものが上。
  * - トークン（指紋）と資源（`graphql` / `core`）ごとに、応答の頭で見た（`rateSource: headers`）最新の残りと、同じ窓
- *   （reset）で autopilot が使った点数の合計を並べ、差を「autopilot の外で使われた分」とする。
+ *   （同じ reset か、reset の 1 時間前から観測まで）で autopilot が使った点数の合計を並べ、差を「autopilot の外で使われた分」とする。
  * @param {object[]} records {@link buildLedgerRecord} の行
  * @param {number} nowMs
  * @returns {object}
@@ -387,8 +390,12 @@ function summarizeApiUsage(records, nowMs) {
     for (const [key, r] of latest) {
         const resetMs = Number.isFinite(r.reset) ? r.reset * 1000 : null;
         if (resetMs != null && resetMs <= nowMs) continue;
-        const same = rows.filter((x) => `${x.tokenId || x.tokenKind}|${x.resource}` === key
-            && (r.reset == null || x.reset === r.reset));
+        // 同じ窓の autopilot の分は、reset の一致に加えて時刻でも選ぶ（窓は reset の 1 時間前から観測まで）。
+        // reset の一致だけだと、`gh api rate_limit` で見た（別の reset を返すことがある）api 以外の呼び出し
+        // （item-list など）が落ち、「autopilot の外」が大きく出てしまう
+        const windowStart = (resetMs != null ? resetMs : r.atMs) - API_RATE_WINDOW_MS;
+        const same = rows.filter((x) => `${x.tokenId || x.tokenKind}|${x.resource}` === key && x.atMs <= r.atMs
+            && ((r.reset != null && x.reset === r.reset) || x.atMs > windowStart));
         const autopilotCost = same.reduce((s, x) => s + (Number.isFinite(x.cost) ? x.cost : 0), 0);
         const kinds = [...new Set(same.map((x) => x.tokenKind))].sort();
         const used = Number.isFinite(r.used) ? r.used
@@ -431,7 +438,7 @@ function renderApiUsageHtml(summary) {
             html += '<tr><td>' + e(r.tokenKinds.map(tokenName).join('・')) + '</td><td>' + e(r.resource) + '</td>'
                 + '<td>' + e(n(r.remaining)) + (r.limit ? ' / ' + e(r.limit) : '') + '</td><td>' + e(n(r.used)) + '</td>'
                 + '<td>' + e(r.autopilotCost) + '</td><td' + (r.outside ? ' class="warn"' : '') + '>' + e(n(r.outside)) + '</td>'
-                + '<td>' + e(r.resetAt ? r.resetAt.slice(11, 16) + ' UTC' : '—') + '</td></tr>';
+                + '<td>' + e(r.resetAt ? new Date(Date.parse(r.resetAt) + 9 * 3600 * 1000).toISOString().slice(11, 16) + ' JST' : '—') + '</td></tr>';
         }
         html += '</tbody></table>';
     }

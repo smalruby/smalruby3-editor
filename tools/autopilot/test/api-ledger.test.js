@@ -163,6 +163,21 @@ test('runInstrumentedGh: 失敗も記録し、上限の失敗に印を付ける�
     assert.ok(!JSON.stringify(records[0]).includes('rate limit exceeded'), 'エラーの文は記録しない');
 });
 
+test('runInstrumentedGh: 上限のエラーに応答の頭のリセット時刻を添える（#2690 の使い切りの期間に使う）', async () => {
+    const { readExhaustionFromError } = require('../src/phases');
+    const exec = async () => {
+        const e = new Error('Command failed: gh api graphql');
+        e.stderr = 'gh: API rate limit exceeded for user ID 1.';
+        e.stdout = `${headers(200, { resource: 'graphql', remaining: 0, reset: 1764583200 })}{"errors":[{"type":"RATE_LIMITED"}]}`;
+        throw e;
+    };
+    let err = null;
+    await runInstrumentedGh(['api', 'graphql', '-f', 'query=query{x}'], { token: SECRET, tokenKind: 'read', caller: 'x' },
+        { exec, file: '/ledger', append: () => {} }).catch((e) => { err = e; });
+    assert.match(err.stderr, /X-RateLimit-Reset: 1764583200$/);
+    assert.strictEqual(readExhaustionFromError(err, 1764580000000).until, 1764583200000);
+});
+
 test('runInstrumentedGh: 記録しない（file が null）ときは引数を変えない', async () => {
     const { exec, calls } = fakeExec(() => ({ stdout: 'raw' }));
     assert.strictEqual(await runInstrumentedGh(['api', 'x'], { token: 't', tokenKind: 'bot' }, { exec, file: null }), 'raw');
@@ -202,6 +217,22 @@ test('summarizeApiUsage: 窓・トークン別・呼び出し元別（点数の�
     const g = s.remaining.find((r) => r.resource === 'graphql');
     // 同じ窓で autopilot が使ったのは 101 点、GitHub の数えでは 2000 点 → 外で 1899 点
     assert.deepStrictEqual([g.remaining, g.used, g.autopilotCost, g.outside, g.tokenKinds], [3000, 2000, 101, 1899, ['read']]);
+});
+
+test('summarizeApiUsage: autopilot の分は時刻で窓を選ぶ（rate_limit の別の reset の推定も数え、窓の前と観測の後は数えない）', () => {
+    const now = Date.parse('2026-12-01T10:00:00Z');
+    const s = summarizeApiUsage([
+        // 窓（09:15〜10:15）の前
+        rec({ at: '2026-12-01T09:10:00.000Z', cost: 50, reset: Date.parse('2026-12-01T09:12:00Z') / 1000 }),
+        // api 以外の推定（rate_limit の reset は頭のものと違う）
+        rec({ at: '2026-12-01T09:20:00.000Z', caller: 'tick:listItems', cost: 100, rateSource: 'rate_limit',
+            remaining: 4900, used: 100, reset: Date.parse('2026-12-01T10:40:00Z') / 1000 }),
+        rec({ at: '2026-12-01T09:50:00.000Z', caller: 'tick:getIssueStates', cost: 2, costSource: 'measured', remaining: 3000, used: 2000 }),
+        // 観測の後（rate_limit の観測なので「いまの残り」には使わない）
+        rec({ at: '2026-12-01T09:55:00.000Z', caller: 'tick:listItems', cost: 100, rateSource: 'rate_limit', reset: null }),
+    ], now);
+    const g = s.remaining.find((r) => r.resource === 'graphql');
+    assert.deepStrictEqual([g.used, g.autopilotCost, g.outside], [2000, 102, 1898]);
 });
 
 test('renderApiUsageHtml: モニターへ埋め込めて（外を参照しない）、値を逃がす', () => {

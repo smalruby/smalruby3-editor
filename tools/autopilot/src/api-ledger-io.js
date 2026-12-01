@@ -135,6 +135,16 @@ async function runInstrumentedGh(args, opts, deps) {
     }
     const t1 = now();
     const after = call.api ? null : await graphqlRateSnapshot(deps.exec, env);
+    const rateLimited = Boolean(error && (isRateLimitError(error)
+        || parsed.responses.some((r) => (r.status === 403 || r.status === 429)
+            && r.headers['x-ratelimit-remaining'] === '0')));
+    // 上限のエラーには応答の頭のリセット時刻を添える。#2690 の「使い切り」の期間（readExhaustionFromError）は
+    // エラーの文の `X-RateLimit-Reset` を読むが、頭は stdout に出て上で取り除くので、そのままでは 1 時間の既定になる
+    const lastHeaders = parsed.responses.length ? parsed.responses[parsed.responses.length - 1].headers : null;
+    if (rateLimited && lastHeaders && /^\d+$/.test(lastHeaders['x-ratelimit-reset'] || '')
+        && !/X-RateLimit-Reset:/i.test(String(error.stderr || ''))) {
+        error.stderr = `${error.stderr || ''}\nX-RateLimit-Reset: ${lastHeaders['x-ratelimit-reset']}`;
+    }
     const record = buildLedgerRecord({
         atMs: t0,
         durationMs: t1 - t0,
@@ -147,9 +157,7 @@ async function runInstrumentedGh(args, opts, deps) {
         before,
         after,
         ok: !error,
-        rateLimited: Boolean(error && (isRateLimitError(error)
-            || parsed.responses.some((r) => (r.status === 403 || r.status === 429)
-                && r.headers['x-ratelimit-remaining'] === '0'))),
+        rateLimited,
         fallback: Boolean(opts.fallback),
     });
     append(deps.file, record);
