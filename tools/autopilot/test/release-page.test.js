@@ -131,3 +131,43 @@ test('planReleasePageState: artifact の URL だけを EPIC ごとに覚え、2 
     assert.equal(rp.releasePageUrl(s.pages, 10), url);
     assert.equal(rp.releasePageUrl(s.pages, 11), null);
 });
+
+test('releaseMonitorUrl / isMonitorUrl: モニターの URL は http の localhost と 127.0.0.1 だけを通す（#2687）', () => {
+    assert.equal(rp.releaseMonitorUrl(8787, 2158), 'http://localhost:8787/#2158');
+    assert.equal(rp.releaseMonitorUrl(0, 2158), null, 'port が無ければ作らない');
+    assert.equal(rp.releaseMonitorUrl(8787, null), 'http://localhost:8787/');
+    for (const ok of ['http://localhost:8787/', 'http://localhost:8787/#2158', 'http://127.0.0.1:9000/#1']) {
+        assert.equal(rp.isMonitorUrl(ok), true, ok);
+    }
+    for (const ng of ['https://evil.example/', 'http://evil.example:8787/', 'http://localhost.evil.example:8787/',
+        'javascript:alert(1)', 'http://localhost/', 'http://localhost:8787/x', 'http://localhost:8787/#a"b',
+        'http://user@localhost:8787/', ' http://localhost:8787/', null, 42]) {
+        assert.equal(rp.isMonitorUrl(ng), false, String(ng));
+    }
+});
+
+test('draftReleasePageData: monitorUrl は形の正しいものだけを入れ、無ければ null（#2687）', () => {
+    const base = { epic: 10, repo: 'o/r', comments: COMMENTS };
+    assert.equal(rp.draftReleasePageData({ ...base, monitorUrl: 'http://localhost:8787/#10' }).monitorUrl, 'http://localhost:8787/#10');
+    assert.equal(rp.draftReleasePageData(base).monitorUrl, null);
+    assert.equal(rp.draftReleasePageData({ ...base, monitorUrl: 'https://evil.example/' }).monitorUrl, null);
+});
+
+test('テンプレートの safeMonitorUrl は isMonitorUrl と同じものを通す（#2687）', () => {
+    const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'release-check', 'template.html'), 'utf8');
+    const line = tpl.split('\n').find((l) => l.startsWith('function safeMonitorUrl('));
+    assert.ok(line, 'テンプレートに safeMonitorUrl がある');
+    const ctx = {};
+    vm.runInNewContext(`${line}\nthis.f = safeMonitorUrl;`, ctx);
+    for (const u of ['http://localhost:8787/#2158', 'http://127.0.0.1:9000/', 'https://evil.example/', 'http://evil.example:8787/',
+        'javascript:alert(1)', 'http://localhost:8787/x', null]) {
+        assert.equal(ctx.f(u) !== null, rp.isMonitorUrl(u), String(u));
+    }
+});
+
+test('answerToReviewBody: AI が受け取った時刻（receivedAt）があっても同じに読む（#2687）', () => {
+    const doc = { status: 'submitted', round: 2, results: [{ id: 'R1', verdict: 'ok', note: '' }], decisions: [], comment: '' };
+    const want = { issue: 10, round: 2 };
+    assert.deepEqual(rp.answerToReviewBody({ ...doc, receivedAt: '2026-12-01T09:42:00Z' }, want), rp.answerToReviewBody(doc, want));
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody({ ...doc, receivedAt: 'x' }, want)).ok, true);
+});

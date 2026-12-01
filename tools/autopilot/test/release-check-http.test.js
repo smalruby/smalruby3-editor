@@ -185,6 +185,9 @@ test('loadReleasePages / rememberReleasePage: EPIC ごとに URL を状態ファ
     assert.equal(releasePageEnv(restarted, 10).AUTOPILOT_ARTIFACT_URL, PAGE);
     assert.equal(releasePageEnv(restarted, 11).AUTOPILOT_ARTIFACT_URL, '', 'まだ無い EPIC は初回');
     assert.match(releasePageEnv(restarted, 10).AUTOPILOT_RELEASE_PAGE_TEMPLATE, /templates[\\/]release-check[\\/]template\.html$/);
+    // 送ったあとの「モニターで開く」は daemon の port と EPIC の番号から作る（#2687）
+    assert.equal(releasePageEnv(restarted, 10).AUTOPILOT_MONITOR_URL, 'http://localhost:8787/#10');
+    assert.equal(releasePageEnv(restarted, 10, { port: 8788 }).AUTOPILOT_MONITOR_URL, 'http://localhost:8788/#10');
     rememberReleasePage(restarted, 10, { artifactUrl: PAGE, round: 2 }, 200, () => {}, deps);
     assert.deepEqual(loadReleasePages(deps), { 10: { url: PAGE, round: 2, updatedAt: 200 } });
 });
