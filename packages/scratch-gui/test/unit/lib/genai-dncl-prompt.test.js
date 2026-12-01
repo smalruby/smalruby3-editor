@@ -98,6 +98,17 @@ describe('buildDnclTabPrompt', () => {
         expect(prompt).toContain('「x = a」のようにほかの変数に写してから');
     });
 
+    // All the answers to an exam-like practice wrote `関数 goukei(Data):`, which Ruby cannot take (#2660).
+    test('says the names of the arguments of a function begin with a small letter', () => {
+        expect(prompt).toContain('関数の引数の名前は小文字で始めてください');
+        expect(prompt).toContain('「関数 goukei(data):」');
+    });
+
+    // Gemini wrote `繰り返しを抜ける`, which the Japanese tab has no sentence for (#2660).
+    test('says there is no sentence to leave a loop on the way', () => {
+        expect(prompt).toContain('繰り返しを途中で抜ける文はありません');
+    });
+
     test('asks for the explanation in the words of the program, and the code between the markers', () => {
         expect(prompt).toContain('プログラムのことばで 1〜3 行で説明してください');
         expect(prompt).toContain(COPY_START);
