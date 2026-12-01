@@ -163,15 +163,17 @@ function humanAction(it, ctx) {
                 '子は ' + done + ' 済み。topic のプレビューで成果物を確かめる番', 'open', it.previewUrl || prUrl || issueUrl));
         }
         // 途中の相談: 子のうち、人間が答える・確かめるもの（方針が分かれた・止まった など）。先頭の 1 件を EPIC の行で示す。
-        // 🙋 の無い子（topic への自動マージを待つ Review など）は AI の番なので相談にしない
+        // 🙋 の無い子（topic への自動マージを待つ Review など）は AI の番なので相談にしない。
+        // 答えたのに 🙋 が付いたままの子（reminder・#2719）はゴーサインの行になるが、相談に含める
         const consult = kids.filter((k) => k.kind !== 'EPIC' && (k.hitl || k.hitlLabel || questions.indexOf(k.issue) >= 0))
             .map((k) => ({ k, a: humanAction(k, { running, questions, repoUrl: repo }) }))
-            .filter((x) => x.a && (x.a.kind === 'answer' || x.a.kind === 'check'))
+            .filter((x) => x.a && (x.a.kind === 'answer' || x.a.kind === 'check' || x.a.reminder))
             .sort((a, b) => a.k.issue - b.k.issue);
         if (consult.length) {
             const x = consult[0];
             const n = '#' + x.k.issue;
-            const what = x.k.status === 'Blocked' ? n + ' が止まりました（環境の問題など）。理由を確かめてください'
+            const what = x.a.reminder ? n + ': ' + x.a.state
+                : x.k.status === 'Blocked' ? n + ' が止まりました（環境の問題など）。理由を確かめてください'
                 : x.a.kind === 'answer' ? n + ' で方針が分かれました。選んでください'
                     : n + ': ' + x.a.state;
             const more = consult.length > 1 ? '（ほか ' + consult.slice(1).map((y) => '#' + y.k.issue).join('・') + ' も）' : '';

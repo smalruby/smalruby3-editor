@@ -223,3 +223,14 @@ test('forYouModel: 知らせの行はゴーサインの欄に入り、reminder �
     assert.ok(go);
     assert.equal(go.rows[0].reminder, true);
 });
+
+test('humanAction: EPIC の子が答えたのに 🙋 が付いたままなら、EPIC の行の「途中の相談」で知らせて外す', () => {
+    const epic = { issue: 2450, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 } };
+    const kid = { issue: 2457, status: 'Blocked', hitl: true, parent: { number: 2450 },
+        hitlAnswered: { ...ANSWERED, kind: 'comment', face: 'issue', url: 'https://x/c' },
+        delegate: { ok: true, action: 'release', nextPhase: 'address-review' } };
+    const r = humanAction(epic, { kids: [kid], repoUrl: 'https://github.com/o/r' });
+    assert.deepEqual([r.epicPhase, r.kind, r.act, r.targets], ['consult', 'go', 'delegate', [2457]]);
+    assert.match(r.state, /#2457: 答えたあと 🙋 が付いたまま/);
+});
