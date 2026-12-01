@@ -83,5 +83,25 @@ describe('AskAiButton', () => {
         );
         expect(screen.getByTestId('solo')).toHaveTextContent('AI');
         expect(screen.getByTestId('solo')).toHaveTextContent('AI に書いてもらう');
+        expect(screen.getByTestId('solo').firstChild).toBe(screen.getByTestId('ask-ai-mark'));
+    });
+
+    test('can mark the current step and say it is busy (grading steps, #2518)', () => {
+        render(
+            <AskAiButton ariaCurrent="step" busy testId="step" onClick={() => {}}>
+                全員を採点
+            </AskAiButton>,
+        );
+        expect(screen.getByTestId('step')).toHaveAttribute('aria-current', 'step');
+        expect(screen.getByTestId('step')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('does not mark a step that is not current', () => {
+        render(
+            <AskAiButton testId="plain" onClick={() => {}}>
+                全員を採点
+            </AskAiButton>,
+        );
+        expect(screen.getByTestId('plain')).not.toHaveAttribute('aria-current');
     });
 });

@@ -41,6 +41,7 @@ import {
 import { stackedSegments } from '../../lib/classroom-evaluation/overall-chart.js';
 import { buildLessonPayload, lessonDraftFromSaved } from '../../lib/classroom-lesson-settings.js';
 import { findCourse } from '../../lib/lessons/courses.js';
+import { AskAiButton } from '../ask-ai/ask-ai.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -182,34 +183,59 @@ const evalMessages = defineMessages({
 
 /* One numbered step of the footer flow. */
 /* While its step runs, the button shows a spinner and short words (#2419). The step name stays
-   laid under them (hidden), so the button keeps its width and the step row does not jump. */
-const StepButton = ({ children, current, dataTestId, disabled, number, running = null, onClick }) => (
-    <ClassroomButton
-        ariaBusy={running ? true : null}
-        ariaCurrent={current ? 'step' : null}
-        dataTestId={dataTestId}
-        disabled={disabled}
-        variant={current ? 'primary' : 'secondary'}
-        onClick={onClick}
-    >
-        <span className={styles.evalStepNumber}>{number}</span>
-        {running ? (
-            <span className={styles.evalStepLabel}>
-                <span aria-hidden="true" className={styles.evalStepLabelHidden}>
-                    {children}
+   laid under them (hidden), so the button keeps its width and the step row does not jump.
+   A step that calls the AI is drawn with the ask-AI button (rainbow border and the "AI" mark, #2518),
+   so every AI button looks the same; the current one gets the light purple face instead of the blue. */
+const StepButton = ({ ai = false, children, current, dataTestId, disabled, number, running = null, onClick }) => {
+    const content = (
+        <React.Fragment>
+            <span className={styles.evalStepNumber}>{number}</span>
+            {running ? (
+                <span className={styles.evalStepLabel}>
+                    <span aria-hidden="true" className={styles.evalStepLabelHidden}>
+                        {children}
+                    </span>
+                    <span className={styles.evalStepRunning} data-testid={`${dataTestId}-running`}>
+                        <Spinner small className={styles.evalSpinner} level="info-blue" />
+                        {running}
+                    </span>
                 </span>
-                <span className={styles.evalStepRunning} data-testid={`${dataTestId}-running`}>
-                    <Spinner small className={styles.evalSpinner} level="info-blue" />
-                    {running}
-                </span>
-            </span>
-        ) : (
-            children
-        )}
-    </ClassroomButton>
-);
+            ) : (
+                children
+            )}
+        </React.Fragment>
+    );
+    if (ai) {
+        return (
+            <AskAiButton
+                ariaCurrent={current ? 'step' : null}
+                busy={Boolean(running)}
+                className={styles.evalStepAi}
+                disabled={disabled}
+                testId={dataTestId}
+                onClick={onClick}
+            >
+                {content}
+            </AskAiButton>
+        );
+    }
+    return (
+        <ClassroomButton
+            ariaBusy={running ? true : null}
+            ariaCurrent={current ? 'step' : null}
+            dataTestId={dataTestId}
+            disabled={disabled}
+            variant={current ? 'primary' : 'secondary'}
+            onClick={onClick}
+        >
+            {content}
+        </ClassroomButton>
+    );
+};
 
 StepButton.propTypes = {
+    /** The step calls the AI: drawn with the ask-AI button (#2518). */
+    ai: PropTypes.bool,
     children: PropTypes.node.isRequired,
     current: PropTypes.bool.isRequired,
     dataTestId: PropTypes.string.isRequired,
@@ -1179,6 +1205,7 @@ const TeacherEvaluation = ({
             </StepButton>
             {arrow}
             <StepButton
+                ai
                 current={step === 'grade'}
                 dataTestId="classroom-eval-run-grade"
                 running={runningLabel('grade')}
@@ -1201,6 +1228,7 @@ const TeacherEvaluation = ({
             </StepButton>
             {arrow}
             <StepButton
+                ai
                 current={step === 'comment'}
                 dataTestId="classroom-eval-run-comment"
                 running={runningLabel('comment')}

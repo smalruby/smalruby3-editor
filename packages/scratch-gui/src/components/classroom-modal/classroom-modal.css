@@ -758,6 +758,13 @@ $teacher-screen-padding-top: $space-small;
     font-weight: bold;
 }
 
+/* AI を使う手順（3・5）は「AI に相談」のボタン（#2518）。ほかの手順のボタンと同じく折り返さず、並びの中央にそろえる
+   （ask-ai.css の .button の align-self より強くするため、親のクラスを付ける） */
+.eval-steps .eval-step-ai {
+    align-self: center;
+    white-space: nowrap;
+}
+
 .eval-step-arrow {
     color: #a0a4b3;
 }

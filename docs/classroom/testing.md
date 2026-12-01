@@ -662,9 +662,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-eval-group` | span | その席のまとまり（「まとまり: LED だけ」） |
 | `classroom-eval-steps` | div | フッターの手順（1〜6 のボタンと矢印。作品を出さないレッスンの課題のときは 1〜3） |
 | `classroom-eval-rubric` | button | 手順 2「基準をつくる」（いまは［基準］のタブを開くだけ。押すと手順 3 へ進む） |
-| `classroom-eval-run-grade` | button | 手順 3「全員を採点」（AI） |
+| `classroom-eval-run-grade` | button | 手順 3「全員を採点」（AI。「AI に相談」の `AskAiButton`） |
 | `classroom-eval-confirm` | button | 手順 4「確定」（評価が 1 つも無いときは押せない） |
-| `classroom-eval-run-comment` | button | 手順 5「コメントを下書き」 |
+| `classroom-eval-run-comment` | button | 手順 5「コメントを下書き」（AI。「AI に相談」の `AskAiButton`） |
+| `ask-ai-mark` | span | 「AI に相談」のボタン（`AskAiButton`）の文字の前の「AI」の印。採点の手順 3・5 と［基準］タブの「AI に相談」のボタンの中に出る |
 | `classroom-eval-return-comments` | button | 手順 6「返却」 |
 | `classroom-eval-load-running` / `classroom-eval-run-grade-running` / `classroom-eval-confirm-running` / `classroom-eval-run-comment-running` / `classroom-eval-return-comments-running` | span | 処理中の手順のボタンの中のスピナーと短い言葉（ボタンは `aria-busy="true"`） |
 | `classroom-eval-leave-confirm-message` | p | 離れる確認の文。消えるもの（「保存できなかった採点は消えます。」／「返却していないコメントは消えます。」／両方）と入口の問い（「戻りますか？」／「この画面を離れますか？」／「読み込み直しますか？」）。読み込み・AI・返却の途中なら先頭に「処理の途中です。離れると、そこで止まります。」。`data-kind` は `back` / `leave` / `reload`、`data-lost` は消えるもの（`grades` / `comments` を空白区切り）。出ている間は手順のボタンと書き出しメニューを隠す |

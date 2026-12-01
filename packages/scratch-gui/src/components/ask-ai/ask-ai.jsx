@@ -4,10 +4,12 @@
  * AI は費用の都合で、先生がボタンを押したときだけ動かす。なぜそこに AI のボタンがあるのかが分かるよう、
  * 紫の囲みの中に「ここで AI がすること」を 1 文で書き、押したときだけ動くと添える。
  * ボタンには「AI」の印を付ける。一度実行したボタン（used）はもう押せない（費用・二重の呼び出しを防ぐ）。
+ * ボタンの枠は虹色で、色がゆっくりめぐる（#2518。押せないときと動きを減らす設定では止まる）。
  *
  * 「AI に相談といえばこの見た目」として、どの画面でもこの部品を使う
  * （決まりは docs/design-system/components/ask-ai.md）。
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
@@ -37,25 +39,36 @@ const messages = defineMessages({
 });
 
 /**
- * 「AI」の印つきのボタン。囲みの外で単独で使うこともできる。
+ * 「AI」の印つきのボタン。囲みの外で単独で使うこともできる（採点の手順のボタンなど・#2518）。
  * @param {object} props - component props
  * @param {React.ReactNode} props.children - ボタンの文字（「AI に説明の案を書いてもらう」など）
  * @param {boolean} [props.disabled] - 押せない
  * @param {boolean} [props.busy] - AI が動いている（読み上げに伝える）
+ * @param {string} [props.ariaCurrent] - 手順のうち、いまの手順（`"step"`）を示す
+ * @param {string} [props.className] - 置く所の並びに合わせるためのクラス（採点の手順の並びなど）
  * @param {string} [props.testId] - data-testid
  * @param {Function} props.onClick - 押したとき
  * @returns {React.ReactElement} the button
  */
-export const AskAiButton = ({ busy = false, children, disabled = false, testId, onClick }) => (
+export const AskAiButton = ({
+    ariaCurrent = null,
+    busy = false,
+    children,
+    className,
+    disabled = false,
+    testId,
+    onClick,
+}) => (
     <button
         aria-busy={busy}
-        className={styles.button}
+        aria-current={ariaCurrent}
+        className={classNames(styles.button, className)}
         data-testid={testId}
         disabled={disabled}
         type="button"
         onClick={onClick}
     >
-        <span aria-hidden="true" className={styles.mark}>
+        <span aria-hidden="true" className={styles.mark} data-testid="ask-ai-mark">
             {'AI'}
         </span>
         <span>{children}</span>
@@ -63,8 +76,10 @@ export const AskAiButton = ({ busy = false, children, disabled = false, testId, 
 );
 
 AskAiButton.propTypes = {
+    ariaCurrent: PropTypes.string,
     busy: PropTypes.bool,
     children: PropTypes.node,
+    className: PropTypes.string,
     disabled: PropTypes.bool,
     testId: PropTypes.string,
     onClick: PropTypes.func.isRequired,

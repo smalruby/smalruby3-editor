@@ -67,6 +67,14 @@ const currentStepIds = (getByTestId) =>
     STEP_IDS.filter((id) => getByTestId(id).getAttribute('aria-current') === 'step');
 
 describe('TeacherEvaluation steps (#2424)', () => {
+    test('only the steps that call the AI are ask-AI buttons with the "AI" mark (#2518)', () => {
+        const { getByTestId } = renderEvaluation();
+        const withMark = STEP_IDS.filter(
+            (id) => getByTestId(id).querySelector('[data-testid="ask-ai-mark"]') !== null,
+        );
+        expect(withMark).toEqual(['classroom-eval-run-grade', 'classroom-eval-run-comment']);
+    });
+
     test('the six step buttons are in the footer in order, with the load step current first', () => {
         const { getByTestId } = renderEvaluation();
         const footerButtons = [...getByTestId('classroom-eval-steps').querySelectorAll('button')].map((b) =>
