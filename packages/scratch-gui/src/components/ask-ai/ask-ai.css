@@ -26,26 +26,51 @@
     font-size: $font-size-small;
 }
 
+/* ボタンの枠は虹色で、色がゆっくりめぐる（#2518）。AI を使うものの見た目を 1 つにする。
+   地は padding-box の単色、枠は conic-gradient の border-box で塗り、角度を @property で回す
+   （autopilot のモニターの .go と同じ作り）。 */
+@property --ai-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
 .button {
+    --ai-ring: conic-gradient(
+        from var(--ai-angle),
+        $color-ai-1,
+        $color-ai-2,
+        $color-ai-3,
+        $color-ai-4,
+        $color-ai-5,
+        $color-ai-6,
+        $color-ai-1
+    );
     display: inline-flex;
     align-self: flex-start;
     align-items: center;
     gap: 0.375rem;
     min-height: $size-button-height;
     padding: 0 0.75rem;
-    border: 1.5px solid $color-ai-border;
+    border: $size-ai-border solid transparent;
     border-radius: $radius-small;
-    background-color: $color-surface;
+    background:
+        linear-gradient($color-surface, $color-surface) padding-box,
+        var(--ai-ring) border-box;
     color: $color-ai-text;
     font: inherit;
     font-size: $font-size-medium;
     font-weight: $font-weight-bold;
     cursor: pointer;
-    transition: $transition-standard;
+    animation: ask-ai-ring $motion-ai linear infinite;
 }
 
-.button:hover:not(:disabled) {
-    border-color: $color-ai-text;
+/* 乗せたとき・採点の手順でいまの手順のとき: 地を淡い紫にする（文字は地に 9:1 以上） */
+.button:hover:not(:disabled),
+.button[aria-current='step'] {
+    background:
+        linear-gradient($color-ai-background, $color-ai-background) padding-box,
+        var(--ai-ring) border-box;
 }
 
 .button:focus-visible {
@@ -53,12 +78,25 @@
     outline-offset: 2px;
 }
 
-/* 一度実行した・動いている・画面が止めた: クラス管理の押せないボタンと同じ淡い地（はっきり押せない） */
+/* 一度実行した・動いている・画面が止めた: 虹を消してめぐりも止め、
+   クラス管理の押せないボタンと同じ淡い地にする（はっきり押せない） */
 .button:disabled {
-    border-color: $color-disabled;
-    background-color: $color-disabled;
+    background: $color-disabled;
     color: $color-disabled-text;
     cursor: default;
+    animation: none;
+}
+
+@keyframes ask-ai-ring {
+    to {
+        --ai-angle: 360deg;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .button {
+        animation: none;
+    }
 }
 
 /* 「AI」の印: 濃い紫の地に白い文字（10:1）。押せないときは淡い灰色の地にする */

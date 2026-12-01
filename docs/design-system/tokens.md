@@ -186,9 +186,8 @@
 | `$color-seat-returned` / `$color-seat-returned-text` | `#ffe1bf` / `#7a3e00` | 座席: 返却済み（↩）。文字は地に 6.7:1 |
 | `$color-seat-not-started` / `$color-seat-not-started-text` | `#eceef3` / `$text-primary` | 座席: レッスンを始めていない。文字は地に 5.5:1 |
 | `$color-disabled` / `$color-disabled-text` | `#eceef3` / `#9ca0ad` | クラス管理の押せないボタン（主・副・テキストとも同じ）。押せない部品は WCAG 1.4.3 の対象外なので、はっきり淡くする（文字は地に 2.3:1） |
-| `$color-ai-1`〜`$color-ai-6` | `#7b6cf0` `#3fa9e6` `#3cc59a` `#e9b93c` `#ee7f8c` `#b77ad9` | クラス管理で **AI を使うボタン**の虹色の枠（`ClassroomButton` の `ai`）。autopilot のモニターの「AI に任せる」の輪（`--ap-go-1`〜`--ap-go-6` のライト）と同じ 6 色にして、AI を使うものの見た目を 1 つにする。虹色は AI を使うボタンだけに使う。枠は飾りなので文字のコントラストの対象にしない |
-| `$color-ai-wash` | `#f4f1ff` | AI を使う副ボタンにマウスを乗せたときの淡い紫の地（文字の `$color-action-dark` は地に 4.8:1） |
-| `$color-ai-background` / `$color-ai-text` / `$color-ai-border` | `#f1ecff` / `#4b2a91` / `#b9a3ef` | 「AI に相談」の囲みとボタン（[`components/ask-ai.md`](components/ask-ai.md)）。淡い紫の地・濃い紫の文字（地に 9:1 以上）・紫の点線の枠。「AI」の印は文字の色を地にして白い文字（10:1） |
+| `$color-ai-1`〜`$color-ai-6` | `#7b6cf0` `#3fa9e6` `#3cc59a` `#e9b93c` `#ee7f8c` `#b77ad9` | **AI を使うボタン**（「AI に相談」の `AskAiButton`）の虹色の枠（[`components/ask-ai.md`](components/ask-ai.md)）。autopilot のモニターの「AI に任せる」の輪（`--ap-go-1`〜`--ap-go-6` のライト）と同じ 6 色にして、AI を使うものの見た目を 1 つにする。虹色は AI を使うボタンだけに使う。枠は飾りなので文字のコントラストの対象にしない |
+| `$color-ai-background` / `$color-ai-text` / `$color-ai-border` | `#f1ecff` / `#4b2a91` / `#b9a3ef` | 「AI に相談」の囲みとボタン（[`components/ask-ai.md`](components/ask-ai.md)）。淡い紫の地（囲み・ボタンに乗せたとき・いまの手順のボタン）・濃い紫の文字（地に 9:1 以上）・囲みの紫の点線の枠。「AI」の印は文字の色を地にして白い文字（10:1） |
 | `$color-step-now` / `$color-step-done` / `$color-step-todo` | `$color-action` / `$color-seat-submitted` / `$color-border` | 縦のステッパーの番号の丸と枠（[`components/inner-stepper.md`](components/inner-stepper.md)）。いまの小手順と枠は操作の青、済んだ小手順は提出済みの緑（白い ✓ が 5.1:1）、まだの小手順は枠線の色 |
 | `$color-grade-s` / `$color-grade-a` / `$color-grade-b` / `$color-grade-c` | `#1e4a8c` / `$color-action` / `#9dbce8` / `#dbe6f6` | 評価 S/A/B/C のグラフの色（総合評価の積み上げ帯と点）。S → C の順の評価なので、操作の青の 1 色の濃さで並べる（赤は使わない） |
 | `$color-grade-on-dark` / `$color-grade-on-light` | `#ffffff` / `#1a2a4a` | 評価の色の上の文字。S・A の地には白（8.7:1 / 4.7:1）、B・C の地には濃い紺（7.3:1 / 11:1） |
