@@ -1215,8 +1215,8 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   併記し、90 秒以上更新が無ければ据え置き（stale）の色にする（基準は usage ファイルの mtime）。Claude の印を押す
   （Enter / Space）と、セッション / 週間の使用率とリセット日時（JST）のポップオーバー。未取得は「—」。
 - **データ**: ブラウザは 5 秒ごとに `GET /board`（daemon のキャッシュ）と `GET /learnings`・`GET /tasks`
-  （手元のファイル）を読むだけで、GitHub には触らない。board の再取得（`listItems` ≈ 100 GraphQL ポイント）は
-  専用のタイマーを持たず、すぐ最新にしたいときは ⋯ の「更新」（`POST /refresh`）。
+  （手元のファイル）を読むだけで、GitHub には触らない。board の再取得（`listItems` は REST＋ETag。変わっていなければ 0 点、
+  変わったページだけ 1 ページ 1 点）は専用のタイマーを持たず、すぐ最新にしたいときは ⋯ の「更新」（`POST /refresh`）。
 
 ### EPIC ごとの進み具合と「現在地」
 
@@ -1316,11 +1316,28 @@ Bot 単独・GraphQL 偏重だとレート制限に当たる（実測: Bot の G
 | 対策 | 内容 |
 |---|---|
 | **トークン分散** | **書き込み**（コメント・ラベル・Draft/Ready・Project 編集・close）= Bot（名義が見える操作）。**読み取り**（一覧・PR/Issue 情報・レビュー状態・アクティビティ）= 個人トークン（`AUTOPILOT_READ_TOKEN` → env `GH_TOKEN` → `gh auth token` → Bot フォールバック）。`AUTOPILOT_READS=bot` で従来動作。**読み取りのトークンが上限のエラーを返したら、その 1 回を Bot で流し直し**、応答の `X-RateLimit-Reset`（取れなければ 1 時間）まで読み取りのトークンを「使い切り」と覚えて、そのあいだの読み取りを Bot へ回す（`project.js` の `ghWithReadFallback`。判断は `phases.js` の `shouldRetryReadWithBot` / `readExhaustionFromError` / `isReadExhausted`）。書き込みは Bot のまま |
-| **GraphQL / REST の使い分け** | バッチ読み（ボード enrichment・closed 状態一括確認・レビュー状態）= GraphQL（alias 50〜100 件/回）。単発読み（PR 情報 `/pulls/N`・Issue メタ `/issues/N`・コメント一覧）= REST。別枠の予算を並行活用する |
+| **GraphQL / REST の使い分け** | バッチ読み（ボード enrichment・closed 状態一括確認・レビュー状態）= GraphQL（alias 50〜100 件/回）。単発読み（PR 情報 `/pulls/N`・Issue メタ `/issues/N`・コメント一覧）= REST。別枠の予算を並行活用する。**Project の項目の一覧（`listItems`）は REST＋ETag**（下の「Project の項目を REST＋ETag で読む」） |
 | **問い合わせ対象の限定** | Issue/PR の広い問い合わせは **`🤖 autopilot` ラベル付き限定**（label healing が非終端 item に毎 tick 担保）。**ステータス限定**: 終端（Close/Done）は定常問い合わせから除外。旧「リポジトリ全体の closed 一覧（最大 1000 件 × 毎 tick）」は廃止し、**非終端 item + `autopilot-after` 依存先だけ**の state をバッチ確認（`getIssueStates`） |
 | **書き込み削減** | sticky コメントは**内容が変わったときだけ** PATCH（`stickyUpsertPlan`）。Issue ラベルは item-list の値を再利用して面同期の再取得を廃止 |
 | **残量監視・自動退避** | `rate_limit`（レート消費なし）を tick ごとに Bot / 個人の両方で確認し、最小残量をモニタに表示。**残量 < 200 で低優先処理（PR 面投影・ボード更新）を自動スキップ**（warn は < 500）。dispatch・merge 検知は継続し、回復で自動復帰。`rate_limit` の口は同じ人の別のトークンの消費を数えないことがあるので、**読み取りの「使い切り」のあいだは read の GraphQL を残り 0 として扱う**（`withReadExhaustion`）。`/status`・`/board` の `readFallback` に「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」を出し、モニターの最下部の帯にも出す。ボタンの口（`POST /delegate`・`POST /answer`）が上限で失敗したときは、gh のコマンド行ではなく何が起きたかと戻る時刻を返す（`rateLimitSurfaceMessage`） |
 | **呼び出しの記録** | すべての gh の呼び出しを、呼び出し元の名前・点数つきで 1 行ずつ記録する（下の「API の呼び出しの記録」） |
+
+### Project の項目を REST＋ETag で読む（#2698）
+
+`listItems`（tick・ボードの取り直し・`findItemId`）は、`gh project item-list`（GraphQL・1 回約 100 点）ではなく、
+REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）で読む。
+
+- **ETag**: 1 ページ 100 件で、ページごとに応答の `ETag` と `Link` と中身を daemon のメモリに覚え、次は `If-None-Match` を送る。
+  **304（変わっていない）は上限に数えない**ので、一覧が変わっていなければ 0 点。変わったページだけ 200（REST の `core` で 1 点）。
+  再起動のあとは 1 回だけ全部取り直す（フィールドの一覧 1 点 + ページ数）。
+- **トークンごとに覚える**: ETag はトークンごとに違う（Bot の ETag を読み取りのトークンで送ると 200 になる）。tick は読み取りの
+  トークン、ボードの取り直しや `findItemId` は Bot で読むので、覚えはトークンごと（sha256 の頭をキーにし、トークンそのものは置かない）。
+  Bot のトークンは 1 時間ごとに替わるので、覚えるのは 4 つまでにし、古いものから捨てる。
+- **形**: フィールドの値は `fields=<Status / AI Status / Kind / Size / Priority の id>` を付けたときだけ返る。ラベル・担当は
+  `content.labels` / `content.assignees`、項目の id は `node_id`。`src/project-rest.js` の `restItemToGhItem` で item-list の
+  形にしてから `normalizeProjectItem` を通すので、daemon から見える形は変わらない（並び順も同じ手動の並び順）。
+- **戻し方**: env `AUTOPILOT_ITEMS_READS=graphql` で従来の `gh project item-list` に戻せる。
+- **確かめ方**: `GET /api-usage`・モニターの ⋯「API の使い方」の `listItems` の行が、REST で 0 点（304）になっていること。
 
 ### API の呼び出しの記録（#2697）
 
@@ -1336,7 +1353,9 @@ Bot 単独・GraphQL 偏重だとレート制限に当たる（実測: Bot の G
   **引数・URL・本文・エラーの文は書かない**（秘密を入れない）。
 - **点数の取り方**:
   - `gh api`（REST・GraphQL）には `--include` を足し、応答の頭（`X-RateLimit-*`）と状態を読む。頭は本文から取り除いて
-    呼び出し側へ返す（エラーの `stdout` からも除く）。REST は 1 ページ 1 点、304（変わっていない）は 0 点。
+    呼び出し側へ返す（エラーの `stdout` からも除く）。REST は 1 ページ 1 点、304（変わっていない）は 0 点（gh は 304 を
+    終了コード 1 で返すが、記録では成功として扱う）。呼び出し側が自分で `--include` を付けたとき（ETag を読む `listItems`）は、
+    頭を読んで記録しつつ、頭ごと呼び出し側へ返す。
   - `gh api graphql` の問い合わせ（mutation でなく `--jq` で絞らないもの）には `rateLimit{cost remaining resetAt}` を足し、
     本文の点数を読む（`measured`）。
   - `gh project item-list` / `gh pr view` など api 以外は、呼ぶ前後に `gh api rate_limit`（点数を使わない）を見て、残りの差で

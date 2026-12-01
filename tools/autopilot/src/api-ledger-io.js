@@ -123,14 +123,17 @@ async function runInstrumentedGh(args, opts, deps) {
     const t0 = now();
     let parsed = { body: '', responses: [] };
     let error = null;
+    // 呼び出し側が自分で --include を付けたとき（#2698）は、記録のために頭を読むが、頭ごと返す
+    let raw = '';
     try {
         const { stdout } = await deps.exec('gh', inst.args, execOpts);
-        parsed = inst.included ? parseIncludedOutput(stdout) : { body: stdout, responses: [] };
+        raw = stdout;
+        parsed = inst.included || inst.callerIncluded ? parseIncludedOutput(stdout) : { body: stdout, responses: [] };
     } catch (e) {
         error = e;
-        if (inst.included && e && e.stdout != null) {
+        if ((inst.included || inst.callerIncluded) && e && e.stdout != null) {
             parsed = parseIncludedOutput(e.stdout);
-            e.stdout = parsed.body;
+            if (inst.included) e.stdout = parsed.body;
         }
     }
     const t1 = now();
@@ -156,13 +159,14 @@ async function runInstrumentedGh(args, opts, deps) {
         graphqlCost: inst.injected ? graphqlCostFromBody(parsed.body) : null,
         before,
         after,
-        ok: !error,
+        // 304（変わっていない）は gh が終了コード 1 を返すが、失敗ではない（#2698）
+        ok: !error || (parsed.responses.length > 0 && parsed.responses.every((r) => r.status === 304)),
         rateLimited,
         fallback: Boolean(opts.fallback),
     });
     append(deps.file, record);
     if (error) throw error;
-    return parsed.body;
+    return inst.callerIncluded ? raw : parsed.body;
 }
 
 /**

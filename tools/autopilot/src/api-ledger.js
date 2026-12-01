@@ -110,13 +110,15 @@ function injectRateLimitSelection(doc) {
  * - `gh api` には `--include` を足し、応答の頭（`X-RateLimit-*`）と状態（304 など）を取る。
  * - GraphQL の問い合わせには点数の欄を足す（`--jq` で絞るものは本文に出ないので足さない）。
  * api 以外（`gh project item-list` など）は書きかえない（応答の頭が取れないので、前後の残りの差で推定する）。
+ * 呼び出し側が自分で `--include` を付けたとき（ETag・Link を読む・#2698）は `callerIncluded` を立てる
+ * （記録のために頭を読むが、呼び出し側には頭ごと返す）。
  * @param {string[]} args
- * @returns {{args:string[], included:boolean, injected:boolean}}
+ * @returns {{args:string[], included:boolean, callerIncluded:boolean, injected:boolean}}
  */
 function instrumentGhArgs(args) {
     const call = classifyGhCall(args);
     const a = Array.isArray(args) ? args.map(String) : [];
-    if (!call.api) return { args: a, included: false, injected: false };
+    if (!call.api) return { args: a, included: false, callerIncluded: false, injected: false };
     const out = [...a];
     let injected = false;
     if (call.kind === 'graphql' && !call.jq && !call.paginate) {
@@ -128,9 +130,10 @@ function instrumentGhArgs(args) {
             break;
         }
     }
-    const included = !out.includes('--include') && !out.includes('-i');
+    const callerIncluded = out.includes('--include') || out.includes('-i');
+    const included = !callerIncluded;
     if (included) out.splice(1, 0, '--include');
-    return { args: out, included, injected };
+    return { args: out, included, callerIncluded, injected };
 }
 
 const STATUS_LINE_RE = /^HTTP\/[\d.]+ (\d{3})/;
