@@ -7,7 +7,7 @@
  * daemon.js の apply* ステップと同じ形の関数をこのファイルに置く）。I/O はすべて deps で
  * 差し替えられる（テストは実 GitHub に触らない）。
  *
- * - {@link applyEpicRunSideEffects}: run の結果の decisions・Must が残ったときの止め方を、
+ * - {@link applyEpicRunSideEffects}: run の結果の decisions・直しが上限に来たとき（Must が残った・CI が落ちたまま）の止め方を、
  *   EPIC の「決定待ち」まとめコメントと sub-issue のコメントに書く
  * - {@link applyEpicAutoMerge}: topic 宛ての PR（Review + 🙋 なし）を、CI 通過・コンフリクト無しで
  *   マージする（Close と Issue を閉じるのは同じ tick の merge-progression）
@@ -62,7 +62,7 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
 
 /**
  * run の結果の副作用（EPIC の流れ）。decisions と daemon が作る決定待ち（Must が残った・
- * 想定外の 🙋）を EPIC に書き、Must が残って止めたときは sub-issue に説明を残す。
+ * CI が落ちたまま・想定外の 🙋）を EPIC に書き、直しが上限で止めたときは sub-issue に説明を残す。
  * 失敗しても run の反映は止めない（ログだけ）。
  * @param {object} item
  * @param {object} result 検証済み結果

@@ -161,6 +161,8 @@ test('failedCheckNames: 落ちた check の名前（重複なし）', () => {
         { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'TIMED_OUT' },
     ]), ['integration-test-gui (2)', 'deploy', '(名前なし)']);
     assert.deepEqual(ef.failedCheckNames(null), []);
+    // コメントのバッククォートを壊さない
+    assert.deepEqual(ef.failedCheckNames([{ __typename: 'CheckRun', name: 'a`b', status: 'COMPLETED', conclusion: 'FAILURE' }]), ["a'b"]);
 });
 
 test('fixExhaustedEscalation: CI と Request changes で理由を分ける (#2720)', () => {

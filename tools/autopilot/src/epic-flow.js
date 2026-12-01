@@ -387,9 +387,24 @@ function mustExhaustedBody(e, epic) {
     ].join('\n');
 }
 
+/** CI の失敗とみなす conclusion / state */
+const CI_FAILURE_STATES = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
+
+/** statusCheckRollup の 1 件が StatusContext か（そうでなければ CheckRun） */
+function isStatusContext(c) {
+    return c.__typename === 'StatusContext' || Boolean(c.state && !c.status);
+}
+
+/** statusCheckRollup の 1 件が失敗か（CheckRun は COMPLETED かつ conclusion が失敗系、StatusContext は state が失敗系） */
+function isFailedCheck(c) {
+    if (isStatusContext(c)) return CI_FAILURE_STATES.has(String(c.state || '').toUpperCase());
+    return String(c.status || '').toUpperCase() === 'COMPLETED' && CI_FAILURE_STATES.has(String(c.conclusion || '').toUpperCase());
+}
+
 /**
  * statusCheckRollup から、落ちた check の名前を出す（重複なし・#2720）。
  * CheckRun は `name`、StatusContext は `context`。名前が無いものは `(名前なし)`。
+ * コメントでバッククォートに入れるので、名前の中のバッククォートは `'` にする。
  * @param {Array<object>} rollup
  * @returns {string[]}
  */
@@ -397,12 +412,8 @@ function failedCheckNames(rollup) {
     const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
     const names = [];
     for (const c of list) {
-        const isStatus = c.__typename === 'StatusContext' || (c.state && !c.status);
-        const failed = isStatus
-            ? CI_FAILURE_STATES.has(String(c.state || '').toUpperCase())
-            : String(c.status || '').toUpperCase() === 'COMPLETED' && CI_FAILURE_STATES.has(String(c.conclusion || '').toUpperCase());
-        if (!failed) continue;
-        const name = String((isStatus ? c.context : c.name) || '').trim() || '(名前なし)';
+        if (!isFailedCheck(c)) continue;
+        const name = String((isStatusContext(c) ? c.context : c.name) || '').replace(/`/g, "'").trim() || '(名前なし)';
         if (!names.includes(name)) names.push(name);
     }
     return names;
@@ -422,9 +433,6 @@ function fixExhaustedEscalation(plan, round) {
     return { kind: 'must-exhausted', mustCount: 1, round };
 }
 
-/** CI の失敗とみなす conclusion / state */
-const CI_FAILURE_STATES = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR']);
-
 /**
  * statusCheckRollup（`gh pr view --json statusCheckRollup`）から CI の状態をまとめる。
  * - CheckRun: status が COMPLETED でなければ pending、conclusion が失敗系なら failure
@@ -435,17 +443,15 @@ const CI_FAILURE_STATES = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_
 function ciStateFromRollup(rollup) {
     const list = Array.isArray(rollup) ? rollup.filter(Boolean) : [];
     if (!list.length) return 'none';
-    const FAIL = CI_FAILURE_STATES;
     let pending = false;
     for (const c of list) {
-        if (c.__typename === 'StatusContext' || (c.state && !c.status)) {
+        if (isFailedCheck(c)) return 'failure';
+        if (isStatusContext(c)) {
             const s = String(c.state || '').toUpperCase();
-            if (FAIL.has(s)) return 'failure';
             if (s === 'PENDING' || s === 'EXPECTED' || !s) pending = true;
             continue;
         }
-        if (String(c.status || '').toUpperCase() !== 'COMPLETED') { pending = true; continue; }
-        if (FAIL.has(String(c.conclusion || '').toUpperCase())) return 'failure';
+        if (String(c.status || '').toUpperCase() !== 'COMPLETED') pending = true;
     }
     return pending ? 'pending' : 'success';
 }
