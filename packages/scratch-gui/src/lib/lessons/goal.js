@@ -18,7 +18,8 @@
 //   partQuiz  画面の部分をクリックして答えるクイズ（「どこでしょう？」）に、決めた数だけ正しく答えた（snapshot.ui）
 //   readinessCheck じゅんびチェック（#2299）の問いに、決めた数だけ答えた（正しいかは見ない・snapshot.ui）
 //   boardCommand 拡張機能（Studuino）が基板に出した命令（LED・モーター・サーボ）。`whenSensor` で、そのときに読んで
-//             いたセンサーの値も見る（「暗いときに LED をオンにした」）。実機でも練習用の基板でも同じ記録（#2193）
+//             いたセンサーの値も見る（「暗いときに LED をオンにした」。配列なら、どれか 1 つに合えばよい）。
+//             実機でも練習用の基板でも同じ記録（#2193）
 //   sensorRead  拡張機能（Studuino）がセンサーの値を読んだ（どのセンサーか・いくつだったか）
 //
 // プログラムの形は見ない（ブロックの並びや個数は条件にしない）。
@@ -558,8 +559,10 @@ const evaluateBoardCommand = (condition, facts) =>
             return false;
         }
         if (isUnset(condition.whenSensor)) return true;
+        // 配列なら、どれか 1 つに合えばよい（向きの違うセンサーを両方通す・#2674）
+        const specs = Array.isArray(condition.whenSensor) ? condition.whenSensor : [condition.whenSensor];
         return Object.entries(command.sensors).some(([port, read]) =>
-            sensorMatches(condition.whenSensor, port, read),
+            specs.some((spec) => sensorMatches(spec, port, read)),
         );
     });
 
@@ -842,7 +845,12 @@ export const validateGoal = (goal) => {
                 }
                 if (!isMatcher(condition.value)) errors.push(`${at}: boardCommand.value must be a matcher`);
                 if (!isMatcher(condition.speed)) errors.push(`${at}: boardCommand.speed must be a matcher`);
-                if (!isUnset(condition.whenSensor)) {
+                if (Array.isArray(condition.whenSensor)) {
+                    if (condition.whenSensor.length === 0) errors.push(`${at}.whenSensor: must not be empty`);
+                    condition.whenSensor.forEach((spec, i) => {
+                        errors.push(...validateSensorSpec(spec, `${at}.whenSensor[${i}]`));
+                    });
+                } else if (!isUnset(condition.whenSensor)) {
                     errors.push(...validateSensorSpec(condition.whenSensor, `${at}.whenSensor`));
                 }
                 break;

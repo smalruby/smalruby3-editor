@@ -1186,6 +1186,28 @@ describe('boardCommand and sensorRead: the Studuino commands and sensor reads (#
         expect(satisfied(lightOrIr, record([read('A7', 'sound', 10), led('A0', 'on')]))).toBe(false);
     });
 
+    // 明るさを赤外線センサーではかると暗い＝大きい、光センサーでは暗い＝小さい。向きの違うセンサーを両方通す（#2674）
+    test('whenSensor can be an array: any one of the specs will do', () => {
+        const dark = [
+            {
+                type: 'boardCommand',
+                kind: 'led',
+                value: 'on',
+                whenSensor: [
+                    { port: 'A4', value: { gt: 250 } },
+                    { port: 'A6', value: { lt: 250 } },
+                ],
+            },
+        ];
+        expect(validateGoal(dark)).toEqual([]);
+        expect(satisfied(dark, record([read('A4', 'irPhotoreflector', 300), led('A0', 'on')]))).toBe(true);
+        expect(satisfied(dark, record([read('A6', 'light', 30), led('A0', 'on')]))).toBe(true);
+        expect(satisfied(dark, record([read('A4', 'irPhotoreflector', 30), led('A0', 'on')]))).toBe(false);
+        expect(satisfied(dark, record([read('A6', 'light', 300), led('A0', 'on')]))).toBe(false);
+        expect(validateGoal([{ ...dark[0], whenSensor: [] }])).toHaveLength(1);
+        expect(validateGoal([{ ...dark[0], whenSensor: ['light'] }])).toHaveLength(1);
+    });
+
     test('a new run (the record cleared) does not use the sensor values of the run before', () => {
         const facts = record([read('A6', 'light', 30)]);
         clearBoardSensors(facts);

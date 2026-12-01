@@ -227,7 +227,7 @@ describe('control course lesson 1 "センサーと LED をためそう" (#2170)'
         expect(allowedOpcodes(challenge('ctrl-l1-threshold'))).toEqual({
             event: ['event_whenflagclicked'],
             control: ['control_forever', 'control_if_else'],
-            operators: ['operator_lt'],
+            operators: ['operator_gt'],
             looks: ['looks_say', 'looks_say'],
             smalrubotS1: [ext('getSensorValue')],
         });
@@ -355,14 +355,14 @@ describe('control course lesson 2 "自動で動かそう" (#2171)', () => {
         expect(allowedOpcodes(challenge('ctrl-l2-auto-light'))).toEqual({
             event: ['event_whenflagclicked'],
             control: ['control_forever', 'control_if_else'],
-            operators: ['operator_lt'],
+            operators: ['operator_gt'],
             data: ['data_setvariableto', 'data_variable'],
             smalrubotS1: [ext('getSensorValue'), ext('turnLedOn'), ext('turnLedOff')],
         });
         expect(allowedOpcodes(challenge('ctrl-l2-near-light')).operators).toEqual(['operator_gt']);
         expect(allowedOpcodes(challenge('ctrl-l2-read-diagram')).operators).toEqual([
             'operator_and',
-            'operator_lt',
+            'operator_gt',
             'operator_equals',
         ]);
     });
@@ -531,8 +531,8 @@ describe('control course lesson 4 "はなれた場所から計測・制御しよ
         });
         const led = normalizePartner(challenge('ctrl-l4-receive-led').partner, 'ja-Hira');
         expect(led.buttons.map((b) => [b.label, b.set[0].name, b.set[0].value])).toEqual([
-            ['あかるくする', 'あかるさ', '800'],
-            ['くらくする', 'あかるさ', '100'],
+            ['あかるくする', 'あかるさ', '30'],
+            ['くらくする', 'あかるさ', '300'],
         ]);
         expect(normalizePartner(challenge('ctrl-l4-signal-motor').partner, 'en').buttons[0].broadcast).toBe('move');
     });
@@ -683,7 +683,7 @@ describe('control course border value 250 (#2671)', () => {
             const code = localizeCode(challenge(id).code, locale);
             expect(code).not.toMatch(/[<>] 500\b/);
         });
-        expect(localizeCode(challenge('ctrl-l1-threshold').code, locale)).toContain('< 250');
+        expect(localizeCode(challenge('ctrl-l1-threshold').code, locale)).toContain('> 250');
         courseTexts(messagesOf[locale]).forEach(([key, text]) => {
             expect(`${key}: ${text}`).not.toMatch(/\b500\b(?! → 900)/);
         });
@@ -703,5 +703,121 @@ describe('control course border value 250 (#2671)', () => {
         expect(task).toContain('思ったとおりにならなければ');
         expect(task).not.toContain('言い分けなければ');
         expect(jaHira['gui.lessons.challenge.ctrl-l1-threshold.task']).toContain('おもったとおりに ならなければ');
+    });
+});
+
+// リリース確認 round 1・R5（#2674）: コースの基準のセンサーを赤外線センサー（フォトリフレクタ）(A4) にする。天井に
+// 向けて明るさをはかると、明るいと小さく（30 くらい）、暗いと大きい（300 くらい）。光センサー (A6) は代わりに使ってよい
+describe('control course with the infrared sensor as the base (#2674)', () => {
+    const ALL_IDS = [...L1, ...L2, ...L3, ...L4, ...L5];
+    const ir = (value) => read(value, 'A4', 'irPhotoreflector');
+    const light = (value) => read(value, 'A6', 'light');
+    const codesOf = (c) => [c.code, ...(c.steps || []).map((step) => step.blocks)].filter(Boolean);
+    const messagesOf = { ja, 'ja-Hira': jaHira, en };
+
+    test.each(['ja', 'ja-Hira', 'en'])('no answer or hint (%s) reads the light sensor', (locale) => {
+        ALL_IDS.forEach((id) => {
+            codesOf(challenge(id)).forEach((code) => {
+                expect(`${id}: ${localizeCode(code, locale)}`).not.toContain('sensor_value("light")');
+            });
+        });
+    });
+
+    test('dark is bigger than 250: the answers compare the infrared sensor with "> 250"', () => {
+        expect(localizeCode(challenge('ctrl-l1-measure').code, 'ja')).toContain('studuino.sensor_value("ir_a4")');
+        expect(localizeCode(challenge('ctrl-l1-threshold').code, 'ja')).toContain(
+            'if studuino.sensor_value("ir_a4") > 250\n      say("暗い")',
+        );
+        expect(localizeCode(challenge('ctrl-l2-auto-light').code, 'ja')).toContain('if $明るさ > 250');
+        expect(challenge('ctrl-l2-read-diagram').code).toContain(
+            'studuino.sensor_value("ir_a4") > 250 && studuino.sensor_value("touch") == 0',
+        );
+        expect(challenge('ctrl-l3-auto-switch').code).toContain(
+            'if studuino.sensor_value("ir_a4") > 250\n      studuino.bend_arm(90, 1)',
+        );
+        expect(localizeCode(challenge('ctrl-l4-receive-led').code, 'ja')).toContain(
+            'mesh.sensor_value("あかるさ") > 250',
+        );
+        // ろうか: 近さは A5、明るさは天井に向けた A4（どちらも「大きい側」）
+        expect(challenge('ctrl-l5-hallway').code).toContain(
+            'studuino.sensor_value("ir_a5") > 250 && studuino.sensor_value("ir_a4") > 250',
+        );
+        // 冷蔵庫: 開くと明るい＝小さい
+        expect(challenge('ctrl-l5-fridge').code).toContain('if studuino.sensor_value("ir_a4") < 250\n');
+    });
+
+    test.each([
+        ['ctrl-l2-auto-light', 'led', 'on', 'off'],
+        ['ctrl-l3-auto-switch', 'servo', 90, 0],
+    ])(
+        '%s: on when the infrared sensor is above 250 (dark), off below; the light sensor the other way',
+        (id, kind, on, off) => {
+            const c = challenge(id);
+            const cmd = (value) => (kind === 'led' ? led(value) : { kind: 'servo', port: 'D10', value });
+            const run = (facts) =>
+                flagRun(facts, [
+                    ['control_forever'],
+                    ['control_if_else'],
+                    [ext('getSensorValue'), { POSITION: 'ir_a4' }],
+                    ['data_setvariableto', { VARIABLE: '明るさ', VALUE: 300 }],
+                    [kind === 'led' ? ext('turnLedOn') : ext('bendArm')],
+                    [kind === 'led' ? ext('turnLedOff') : ext('bendArm')],
+                ]);
+            const passes = (entries) => {
+                const facts = createFacts();
+                run(facts);
+                board(facts, entries);
+                return satisfied(c, facts);
+            };
+            expect(passes([ir(300), cmd(on), ir(30), cmd(off)])).toBe(true);
+            expect(passes([ir(30), cmd(on), ir(300), cmd(off)])).toBe(false);
+            // 光センサーを代わりに使う学校（暗い＝小さい）
+            expect(passes([light(30), cmd(on), light(300), cmd(off)])).toBe(true);
+            expect(passes([light(300), cmd(on), light(30), cmd(off)])).toBe(false);
+        },
+    );
+
+    test('5-2 fridge: blinks while it is bright (the infrared sensor below 250)', () => {
+        const c = challenge('ctrl-l5-fridge');
+        const passes = (entries) => {
+            const facts = createFacts();
+            flagRun(facts, [
+                ['control_forever'],
+                ['control_if_else'],
+                [ext('getSensorValue'), { POSITION: 'ir_a4' }],
+                ['control_wait', { DURATION: 0.5 }],
+                [ext('turnLedOn')],
+                [ext('turnLedOff')],
+                [ext('turnLedOn')],
+                [ext('turnLedOff')],
+            ]);
+            board(facts, entries);
+            return satisfied(c, facts);
+        };
+        expect(passes([ir(30), led('on'), led('off'), ir(300), led('off')])).toBe(true);
+        expect(passes([ir(300), led('on'), led('off'), ir(30), led('off')])).toBe(false);
+        expect(passes([light(300), led('on'), led('off'), light(30), led('off')])).toBe(true);
+    });
+
+    test('4-2: the practice partner makes it bright with a small value and dark with a big value', () => {
+        const [bright, dark] = normalizePartner(challenge('ctrl-l4-receive-led').partner, 'ja').buttons;
+        expect(Number(bright.set[0].value)).toBeLessThan(250);
+        expect(Number(dark.set[0].value)).toBeGreaterThan(250);
+    });
+
+    test.each(['ja', 'ja-Hira', 'en'])('the texts (%s) use the infrared sensor (A4) as the base', (locale) => {
+        const m = messagesOf[locale];
+        const sensor = { ja: '赤外線センサー', 'ja-Hira': 'せきがいせんセンサー', en: 'infrared sensor' }[locale];
+        [
+            'ctrl-l1-measure.task',
+            'ctrl-l1-threshold.task',
+            'ctrl-l2-auto-light.step2',
+            'ctrl-l3-auto-switch.task',
+            'ctrl-l4-send.task',
+            'ctrl-l5-hallway.task',
+            'ctrl-l5-fridge.task',
+        ].forEach((key) => {
+            expect(`${key}: ${m[`gui.lessons.challenge.${key}`]}`).toContain(sensor);
+        });
     });
 });

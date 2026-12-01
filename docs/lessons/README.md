@@ -689,12 +689,17 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 - **練習用の基板**: 実機がつながっていなければ、拡張機能の練習用の基板で動く。センサーの値を変えて試すページは
   `practice-board`（`HINT_TARGETS.PRACTICE_BOARD`。パネルか、たたんだときの「練習用の基板」のボタン）を指す。ヒントの吹き出しは
   パネルにかぶせない（`hint-targets.js` の `AVOID_SELECTORS`）。
+- **基準のセンサー**: 赤外線センサー（フォトリフレクタ）(A4)（Ruby `ir_a4`）。光センサーを入れている学校は少ないので、光センサー (A6) は
+  代わりに使ってよいセンサーにする。明るさをはかるときは赤外線センサーを天井に向け、**明るいと小さく（30 くらい）、暗いと大きい（300 くらい）**。
+  さかい目 250 より大きい＝暗い、で、近さ（大きい＝近い）と同じ「大きい側」にそろう。拡張機能の値は基板の生の値（0〜1023）のまま。
 - **判定**: 拡張機能の命令とセンサーの値の記録（`boardCommand` / `sensorRead`）と、同じスクリプトで「ずっと」「もし」と
-  センサーのブロックが動いたこと（`uses`）で見る。`whenSensor` にはセンサーの種類（`port` / `sensor`）を書かない（代わりの
-  センサーでも「できた」）。
+  センサーのブロックが動いたこと（`uses`）で見る。代わりのセンサーでも「できた」にする。明るさは向きがセンサーで逆
+  （光センサーは暗い＝小さい）なので、明るさの `whenSensor` はポートで分けた 2 つ（A4・A5・A7 は 250 より大きい／A6 は 250 より小さい
+  ＝暗い）のどれかに合えばよい（`courses.js` の `CTRL_DARK` / `CTRL_BRIGHT`）。近さの `whenSensor` はセンサーの種類を書かない
+  （`CTRL_NEAR` / `CTRL_FAR`）。
 - **変数**: 「明るさ」（ja-Hira「あかるさ」、en `brightness`。Ruby の `$`）。判定はどの名前でも通す。
 - **アクティビティ図**: 全チャレンジ `activityDiagram: true`。ヒントの 1 ページ目は「課題の説明と、アクティビティ図を理解しよう」
-  （`withDiagramFirst`）。図の「処理」の箱は、アーテックロボのブロックを教科書の図のように書く（「LED (A0) をつける」「光センサーの値」
+  （`withDiagramFirst`）。図の「処理」の箱は、アーテックロボのブロックを教科書の図のように書く（「LED (A0) をつける」「赤外線センサーの値」
   「0.5秒 DC モーター (M1) を正転させる」「1秒でアームを90度にする」「車を止める」。`activity-diagram/labels.js` と
   `activity-diagram.locale.js` の `studuino.*`）。
 
@@ -702,10 +707,10 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
-| 1 | `ctrl-l1-measure` | 拡張機能を足し、光センサーの値を変数「明るさ」に入れて、ずっと言う | `loop do` 〔`$明るさ = studuino.sensor_value("light")` → `say($明るさ)`〕 | 拡張機能を読みこんだ ＋ 旗のスクリプトで `control_forever`・「明るさ」への `data_setvariableto`・センサーの値・`looks_say` が 2 種類の値で動いた（値が変わった）＋ センサーを読んだ | ②Studuino（インタフェース） |
+| 1 | `ctrl-l1-measure` | 拡張機能を足し、天井に向けた赤外線センサー (A4) の値を変数「明るさ」に入れて、ずっと言う | `loop do` 〔`$明るさ = studuino.sensor_value("ir_a4")` → `say($明るさ)`〕 | 拡張機能を読みこんだ ＋ 旗のスクリプトで `control_forever`・「明るさ」への `data_setvariableto`・センサーの値・`looks_say` が 2 種類の値で動いた（値が変わった）＋ センサーを読んだ | ②Studuino（インタフェース） |
 | 2 | `ctrl-l1-blink` | LED (A0) を 1 秒ごとにつけたり消したりする | `loop do` 〔`studuino.led("left", true)` → `sleep(1)` → `studuino.led("left", false)` → `sleep(1)`〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_wait` と LED のオン・オフが 2 回ずつ動いた ＋ LED のオン・オフの命令 | ②仕事を行う部分 |
 | 3 | `ctrl-l1-touch-led` | タッチセンサー (A2) を押しているあいだだけ LED をつける | `if studuino.sensor_value("touch") == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ センサーが 0 のときに LED オン ＋ 1 以上のときに LED オフ | ②デジタル |
-| 4 | `ctrl-l1-threshold` | 光センサーの値がさかい目 250 より小さければ「暗い」、そうでなければ「明るい」と言う | `if studuino.sensor_value("light") < 250` 〔`say("暗い")`〕 `else` 〔`say("明るい")`〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・`<` か `>` ＋ 「暗い」（ja-Hira「くらい」、en "dark"）と「明るい」（「あかるい」・"bright"）の両方を言った | ①部屋の明るさで値が変わるから |
+| 4 | `ctrl-l1-threshold` | 赤外線センサー (A4) の値がさかい目 250 より大きければ「暗い」、そうでなければ「明るい」と言う | `if studuino.sensor_value("ir_a4") > 250` 〔`say("暗い")`〕 `else` 〔`say("明るい")`〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・`<` か `>` ＋ 「暗い」（ja-Hira「くらい」、en "dark"）と「明るい」（「あかるい」・"bright"）の両方を言った | ①部屋の明るさで値が変わるから |
 
 - **タッチセンサー**は押すと 0、はなすと 1（拡張機能のライブラリと同じ）。3 は「0 のときにオン・1 以上のときにオフ」で見るので、
   タッチセンサーが無ければ、ほかのセンサー（練習用の基板ならスライダーを 0 にする）で試しても通る。
@@ -715,13 +720,13 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
-| 1 | `ctrl-l2-auto-light` | 自動点灯 LED ライト: 明るさを変数「明るさ」に入れ、250 より小さければ LED をつけ、そうでなければ消す | `loop do` 〔`$明るさ = studuino.sensor_value("light")` → `if $明るさ < 250` 〔オン〕 `else` 〔オフ〕〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・「明るさ」への `data_setvariableto` ＋ 値が 250 より小さいときに LED オン ＋ 250 以上のときに LED オフ | ①1 回はかるだけで、あとは変わらない |
-| 2 | `ctrl-l2-near-light` | 近づいたらつけよう: 赤外線センサー（フォトリフレクタ）(A4) の値が 250 より大きければ LED をつける | `if studuino.sensor_value("ir_a4") > 250` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ 250 以上のときにオン ＋ 250 より小さいときにオフ | ①何を計測したいか |
-| 3 | `ctrl-l2-read-diagram` | 読んで作る（夜だけ押しボタン式）: 暗い「かつ」タッチセンサーを押しているときだけ LED をつける | `if studuino.sensor_value("light") < 250 && studuino.sensor_value("touch") == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_if_else`・`operator_and` とセンサーの値 2 回 ＋ 250 より小さいときにオン ＋ 250 以上（明るい）のときにオフ | ①「〜かつ〜」 |
+| 1 | `ctrl-l2-auto-light` | 自動点灯 LED ライト: 明るさを変数「明るさ」に入れ、250 より大きければ（暗い）LED をつけ、そうでなければ消す | `loop do` 〔`$明るさ = studuino.sensor_value("ir_a4")` → `if $明るさ > 250` 〔オン〕 `else` 〔オフ〕〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・「明るさ」への `data_setvariableto` ＋ 暗いとき（赤外線センサーなら 250 より大きい）に LED オン ＋ 明るいときに LED オフ | ①1 回はかるだけで、あとは変わらない |
+| 2 | `ctrl-l2-near-light` | 近づいたらつけよう: 赤外線センサー（フォトリフレクタ）(A4) の値が 250 より大きければ LED をつける | `if studuino.sensor_value("ir_a4") > 250` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ 250 より大きいときにオン ＋ 250 までのときにオフ（どのセンサーでも） | ①何を計測したいか |
+| 3 | `ctrl-l2-read-diagram` | 読んで作る（夜だけ押しボタン式）: 暗い「かつ」タッチセンサーを押しているときだけ LED をつける | `if studuino.sensor_value("ir_a4") > 250 && studuino.sensor_value("touch") == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_if_else`・`operator_and` とセンサーの値 2 回 ＋ 暗いときにオン ＋ 明るいときにオフ | ①「〜かつ〜」 |
 
 - **判定は答えのさかい目 250 の前後で見る**。練習用の基板でスライダーを 250 の前後に動かせば通る。生徒が教室で決めた値（400 など）でも、
   十分暗くしてつけ・明るくして消せば通る（その命令が 1 度でもあればよい）。
-  逆の向き（明るいときにつける）は通らない。
+  逆の向き（明るいときにつける）は通らない。光センサーで試すときは向きが逆（暗い＝250 より小さい）でも通る。
 - 2 は 1 とプログラムの形が同じで、センサーと判断だけが変わる（教科書の「センサーの選択」）。
 
 レッスン 3「モーターで動かそう」（`ctrl-l3`。ja-Hira「モーターで うごかそう」、en "Move It with Motors"。ワークシート第 4 時）:
@@ -730,7 +735,7 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 |---|----|------|-----------|------------------------|-------------|
 | 1 | `ctrl-l3-dc-motor` | DC モーター (M1) を 0.5 秒正転 → 1 秒待つ → 0.5 秒逆転 | `studuino.dc_motor("M1", "normal", 0.5)` → `sleep(1)` → `studuino.dc_motor("M1", "reverse", 0.5)` | 旗のスクリプトで `control_wait` ＋ モーターの正転と逆転の命令（どのモーター・どのブロックでもよい） | ①逆転させる |
 | 2 | `ctrl-l3-servo` | 1 秒でアームを 0 度 → 1 秒待つ → 1 秒で 90 度 | `studuino.bend_arm(0, 1)` → `sleep(1)` → `studuino.bend_arm(90, 1)` | 旗のスクリプトでアームが 2 回動いた ＋ 30 度までの角度 ＋ 60 度からの角度 | ①決めた角度で止まる |
-| 3 | `ctrl-l3-auto-switch` | 自動スイッチ: 暗いときはアームを 90 度、明るいときは 0 度 | `if studuino.sensor_value("light") < 250` 〔`bend_arm(90, 1)`〕 `else` 〔`bend_arm(0, 1)`〕 | `control_forever`・`control_if_else`・センサーの値・アーム ＋ 250 より小さいときに 60 度から ＋ 250 以上のときに 30 度まで | ①ギヤ比を変えて大きい歯車を回す |
+| 3 | `ctrl-l3-auto-switch` | 自動スイッチ: 暗いときはアームを 90 度、明るいときは 0 度 | `if studuino.sensor_value("ir_a4") > 250` 〔`bend_arm(90, 1)`〕 `else` 〔`bend_arm(0, 1)`〕 | `control_forever`・`control_if_else`・センサーの値・アーム ＋ 暗いときに 60 度から ＋ 明るいときに 30 度まで | ①ギヤ比を変えて大きい歯車を回す |
 | 4 | `ctrl-l3-bumper-car` | ぶつかったら止まる車: タッチセンサーが押されたら止め、そうでなければ進める | `if studuino.sensor_value("touch") == 0` 〔`action("stop")`〕 `else` 〔`action("forward")`〕 | `control_forever`・`control_if_else`・センサーの値・`action` ＋ 1 以上のときにモーター正転 ＋ 0 のときに停止 | ①エレベーターのドア |
 
 - **サーボの角度**は、生徒がスイッチに合わせて変えるので、判定は 30 度まで／60 度からで見る（ちょうど 0 度・90 度でなくてよい）。
@@ -743,8 +748,8 @@ ja / ja-Hira とも「あかるさ」「うごけ」（en `brightness` / `move`�
 
 | # | id | 課題 | 答え（ja） | 練習相手 | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|---------|------------------------|-------------|
-| 1 | `ctrl-l4-send` | 計測する側: 光センサーの値を共有する変数「あかるさ」に入れ続ける | `loop do` 〔`$あかるさ = studuino.sensor_value("light")`〕 | `watch: ['あかるさ']` だけ（届いた値を見せる） | 旗のスクリプトで `control_forever`・センサーの値・「あかるさ」への `data_setvariableto` を 2 種類以上の値で ＋ ステージの変数「あかるさ」 | ①はなれた場所のようすで機器が動く |
-| 2 | `ctrl-l4-receive-led` | 仕事をする側: 届いた「あかるさ」が 250 より小さければ LED をつける | `if mesh.sensor_value("あかるさ") < 250` 〔オン〕 `else` 〔オフ〕 | 「明るくする」（あかるさ = 800）・「暗くする」（= 100） | 旗のスクリプトで `control_forever`・`control_if_else`・「あかるさ」の `meshV2_getSensorValue`・LED のオンとオフ ＋ LED のオン・オフの命令 | ①はなれた場所のようすで動かせる |
+| 1 | `ctrl-l4-send` | 計測する側: 赤外線センサー (A4) の値を共有する変数「あかるさ」に入れ続ける | `loop do` 〔`$あかるさ = studuino.sensor_value("ir_a4")`〕 | `watch: ['あかるさ']` だけ（届いた値を見せる） | 旗のスクリプトで `control_forever`・センサーの値・「あかるさ」への `data_setvariableto` を 2 種類以上の値で ＋ ステージの変数「あかるさ」 | ①はなれた場所のようすで機器が動く |
+| 2 | `ctrl-l4-receive-led` | 仕事をする側: 届いた「あかるさ」が 250 より大きければ（暗い）LED をつける | `if mesh.sensor_value("あかるさ") > 250` 〔オン〕 `else` 〔オフ〕 | 「明るくする」（あかるさ = 30）・「暗くする」（= 300）。赤外線センサーで測った値 | 旗のスクリプトで `control_forever`・`control_if_else`・「あかるさ」の `meshV2_getSensorValue`・LED のオンとオフ ＋ LED のオン・オフの命令 | ①はなれた場所のようすで動かせる |
 | 3 | `ctrl-l4-signal-motor` | スペースキーで合図「うごけ」を送り、受け取ったら DC モーター (M1) を 1 秒正転 | `when_key_pressed("space")` 〔`broadcast("うごけ")`〕／`when_receive("うごけ")` 〔`studuino.dc_motor("M1", "normal", 1)`〕 | 「うごけ」ボタン（合図を送る） | スペースキーのスクリプトで「うごけ」を送った ＋ 「うごけ」を受け取ったスクリプトでモーターのブロック ＋ モーター正転の命令 | ①合図は「いま」、変数は値を伝える |
 
 - **ペアの進め方**: 1 人が 4-1、もう 1 人が 4-2 を同時にやり、終わったら交代する（課題の文に書く）。役の入れかえ（`roles`）は使わない
@@ -758,9 +763,9 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 
 | # | id | テーマ | 答え（ja）の要点 | 始め方 | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------|------------------------|-------------|
-| 1 | `ctrl-l5-hallway` | 読んで作る: 暗いろうかを自動で照らす（近づいた かつ 暗い → LED を 3 秒） | `if ir_a4 > 250 && light < 250` 〔オン → `sleep(3)`〕 `else` 〔オフ〕 | 拡張機能だけ | `control_forever`・`control_if_else`・`operator_and`・`control_wait`・センサーの値 2 回 ＋ LED のオンとオフ | ①つかない |
-| 2 | `ctrl-l5-fridge` | 冷蔵庫の開けっぱなしを知らせる（明るいあいだ LED を点滅） | `if light > 250` 〔オン・0.5 秒・オフ・0.5 秒〕 `else` 〔オフ〕 | 拡張機能だけ | `control_forever`・`control_if_else`・センサーの値・`control_wait`・LED オン 2 回 ＋ 250 以上でオン ＋ 250 より小さいときにオフ | ①開くと中が明るくなるから |
-| 3 | `ctrl-l5-trash-can` | 自動で開くごみ箱（近づいたらアームでふたを開けて 2 秒後に閉める） | `if ir_a4 > 250` 〔`bend_arm(90, 0.5)`・`sleep(2)`・`bend_arm(0, 0.5)`〕 | 拡張機能だけ | `control_forever`・`control_if`・センサーの値・`control_wait`・アーム 2 回 ＋ 250 以上で 60 度から ＋ 30 度まで | ①手がよごれず、衛生的 |
+| 1 | `ctrl-l5-hallway` | 読んで作る: 暗いろうかを自動で照らす（近づいた かつ 暗い → LED を 3 秒） | `if ir_a5 > 250 && ir_a4 > 250` 〔オン → `sleep(3)`〕 `else` 〔オフ〕（近さは A5、明るさは天井に向けた A4） | 拡張機能だけ | `control_forever`・`control_if_else`・`operator_and`・`control_wait`・センサーの値 2 回 ＋ LED のオンとオフ | ①つかない |
+| 2 | `ctrl-l5-fridge` | 冷蔵庫の開けっぱなしを知らせる（明るいあいだ LED を点滅） | `if ir_a4 < 250` 〔オン・0.5 秒・オフ・0.5 秒〕 `else` 〔オフ〕 | 拡張機能だけ | `control_forever`・`control_if_else`・センサーの値・`control_wait`・LED オン 2 回 ＋ 明るいとき（赤外線センサーなら 250 まで）にオン ＋ 暗いときにオフ | ①開くと中が明るくなるから |
+| 3 | `ctrl-l5-trash-can` | 自動で開くごみ箱（近づいたらアームでふたを開けて 2 秒後に閉める） | `if ir_a4 > 250` 〔`bend_arm(90, 0.5)`・`sleep(2)`・`bend_arm(0, 0.5)`〕 | 拡張機能だけ | `control_forever`・`control_if`・センサーの値・`control_wait`・アーム 2 回 ＋ 250 より大きいときに 60 度から ＋ 30 度まで | ①手がよごれず、衛生的 |
 | 4 | `ctrl-l5-slow-car` | ぶつかる前にゆっくり止まる車（少し近いと速さ 20、遠いと 60） | 土台の「でなければ」に `if ir_a4 > 300` 〔左右の速さ 20〕 `else` 〔60〕を足す | `setup.code` = 近づいたら止まる車（`ir_a4 > 700` で `action("stop")`） | `control_forever`・センサーの値・`setMotorSpeed`・`action` ＋ 速さ 30 までで正転 ＋ 50 からで正転 ＋ 停止 | ①赤外線センサー |
 | 5 | `ctrl-l5-doorbell` | はなれた場所に知らせる（IoT・タッチセンサーで合図「よびだし」） | 旗 → ずっと 〔`if touch == 0` 〔`broadcast("よびだし")`・`sleep(1)`〕〕 | `setup.code` = 受け取ったら LED を 3 回点滅（メッシュも読みこむ・練習相手の「よびだし」ボタン） | 旗のスクリプトで `control_forever`・センサーの値・「よびだし」を送る ＋ 受け取ったスクリプトで LED オン ＋ LED オンの命令 | ①病院のナースコール |
 
@@ -902,6 +907,7 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
   `value` と `speed` は matcher。LED の `value` は `on` / `off`、モーターは `normal` / `reverse` / `stop`、サーボは角度。
 - `whenSensor: {port, sensor, value}`: 命令を出したときに、**最後に読んでいたセンサーの値**（ポートごと）のどれかが合った。
   `port` も `sensor` も書かなければ、どのセンサーでもよい（手元に無いセンサーの代わりに、ほかのセンサーで試してもよいため）。
+  配列にすると、どれか 1 つに合えばよい（向きの違うセンサーを両方通す。例: 暗い＝赤外線センサーは大きい・光センサーは小さい）。
   緑の旗・作品の読みこみで記録が消えたら、その前に読んだ値は使わない（前の実行の値で合わない）。
 - 命令・読みの事実はチャレンジのあいだ残る（上限はそれぞれ 1000 件）。一度でも満たせばよい。
 
@@ -910,6 +916,19 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 [
     { type: 'boardCommand', kind: 'led', value: 'on', whenSensor: { sensor: 'light', value: { lt: 50 } } },
     { type: 'boardCommand', kind: 'led', value: 'off', whenSensor: { sensor: 'light', value: { gte: 50 } } },
+]
+
+// 暗いとき（赤外線センサー (A4) > 250、または光センサー (A6) < 250）に LED をオンにした
+[
+    {
+        type: 'boardCommand',
+        kind: 'led',
+        value: 'on',
+        whenSensor: [
+            { port: 'A4', value: { gt: 250 } },
+            { port: 'A6', value: { lt: 250 } },
+        ],
+    },
 ]
 
 // どれかのセンサーの値で車を前に動かした（センサーの種類はしばらない）
