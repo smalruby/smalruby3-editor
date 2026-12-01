@@ -1624,7 +1624,7 @@ async function dispatch(item, cfg, state, log) {
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
         if (phase === 'release-check') {
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
-            // 確認ページ（#2474）の URL を覚え、次の round と「あなた宛て」のボタンに使う
+            // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
             // 全部 OK（#2544）なら「develop へマージする」を出す材料を覚える（ほかの結果なら消す）
             releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
@@ -2922,7 +2922,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 previewUrl: (state.releasePreviews && state.releasePreviews[it.issue]) || null,
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
-                // 全部 OK でマージを待っている EPIC（#2544）。「あなた宛て」の主ボタンを「develop へマージする」にする
+                // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「develop へマージする」にする
                 releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
@@ -3078,6 +3078,10 @@ function boardResponse(cfg, state) {
         notice: authNoticeKind(state),
         assignee: cfg.assignee,
         concurrency: cfg.concurrency,
+        // モニターの見出しの「更新中…」と「（古い）」の印（#2681）。手元の状態を読むだけ（GitHub に触らない）
+        ticking: !!state.ticking,
+        boardRefreshing: !!state.boardRefreshing,
+        intervalMs: cfg.intervalMs || null,
         running: [...state.running.entries()].map(([issue, v]) => ({
             issue, phase: v.phase, since: v.since, weight: (state.weights && state.weights.get(issue)) || null,
         })),
@@ -3098,7 +3102,7 @@ function boardResponse(cfg, state) {
         currentStatus: state.currentStatus || null,
         // モニターで答える質問（答え待ちと、答えて worker を待っているもの）
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
-        // 「あなた宛て」の人間待ち（🙋）と「AI に任せる」が押せるか（#2404）
+        // 「作業机」の人間待ち（🙋）と「AI に任せる」が押せるか（#2404）
         humanWait: humanWaitRows(state.board ? state.board.items : [], {
             running: state.running.keys(),
             questionIssues: (state.answerStore ? state.answerStore.list() : []).filter((q) => q.status === 'open').map((q) => q.issue),

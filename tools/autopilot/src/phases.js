@@ -1589,7 +1589,7 @@ const HUMAN_WAIT_REASONS = [
  * 人間が「何待ちで止まっているか」を 1 つに決める（純粋関数・#1315）。
  * 🙋 の item は Spike → Review → DoD → リリース確認 → Blocked → 依存待ち（⏳・🚀 after-release）→ 続きの確認 →
  * EPIC の見守り → ゴーサイン → 分解 → 人間の作業 → そのほか の順で最初に当たる理由。
- * 「あなた宛て」の「すること」（human-action.js の humanAction）と同じ分け方にそろえ、そのほか を減らす（#2466）。
+ * 「作業机」の「すること」（human-action.js の humanAction）と同じ分け方にそろえ、そのほか を減らす（#2466）。
  * 🙋 が無い item は依存待ち（⏳ waiting）だけを返し、ほかは null（人間待ちではない）。
  * @param {object} item { status, aiStatus, hitlLabel, labels }
  * @returns {string|null} {@link HUMAN_WAIT_REASONS} の key または null
@@ -4313,7 +4313,7 @@ function planDelegate(item, opts = {}) {
 }
 
 /**
- * モニターの「あなた宛て」の人間待ち（🙋 HITL）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
+ * モニターの「作業机」の人間待ち（🙋 HITL）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
  * （{@link planDelegate}）を付ける。終端の item は出さない。Board 順のまま。
  * @param {object[]} items board の items
  * @param {object} [opts] { running:Iterable<number>, questionIssues:Iterable<number> }

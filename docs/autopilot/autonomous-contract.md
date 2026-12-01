@@ -86,9 +86,9 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `createdSubIssues` | number[] | decompose で作成した sub-issue 番号 |
 | `subIssueSizes` | object \| null | decompose で作成した leaf ごとの size（`{"<issue番号>":"small"\|"middle"\|"large"}`）。daemon が `createdSubIssues` と合わせて各 sub-issue の Status=`Sprint Backlog`/Kind=`Issue`/Size を設定する（#914） |
 | `prUrl` | string \| null | implement で作成/更新した PR |
-| `previewUrl` | string \| null | 任意。release-check が見つけた topic → develop の PR のプレビューの URL。daemon が覚えてモニターの「あなた宛て」の行に出す（#2430） |
-| `artifactUrl` | string \| null | 任意。release-check が作った・更新した確認ページ（`https://claude.ai/artifact/…`）。daemon が EPIC ごとに状態ファイルに覚え、次の round の `AUTOPILOT_ARTIFACT_URL` と「あなた宛て」の「確認ページを開く」に使う（#2474）。current-status の job も同じ名前で使う |
-| `allOk` / `pr` / `headSha` | boolean / number / string | 任意。release-check が結果を受けて全部 OK だったとき（`hitl: true`）。topic → develop の PR の番号と、そのときの head の SHA（結果のコメントの目印 `allOk=1 pr=… head=…` と同じ値）。daemon が覚えて、モニターの「あなた宛て」の主ボタンを「develop へマージする」にする（#2544）。ほかの結果では覚えたものを消す |
+| `previewUrl` | string \| null | 任意。release-check が見つけた topic → develop の PR のプレビューの URL。daemon が覚えてモニターの「作業机」の行に出す（#2430） |
+| `artifactUrl` | string \| null | 任意。release-check が作った・更新した確認ページ（`https://claude.ai/artifact/…`）。daemon が EPIC ごとに状態ファイルに覚え、次の round の `AUTOPILOT_ARTIFACT_URL` と「作業机」の「確認ページを開く」に使う（#2474）。current-status の job も同じ名前で使う |
+| `allOk` / `pr` / `headSha` | boolean / number / string | 任意。release-check が結果を受けて全部 OK だったとき（`hitl: true`）。topic → develop の PR の番号と、そのときの head の SHA（結果のコメントの目印 `allOk=1 pr=… head=…` と同じ値）。daemon が覚えて、モニターの「作業机」の主ボタンを「develop へマージする」にする（#2544）。ほかの結果では覚えたものを消す |
 
 `signal=hitl` のとき追加で:
 

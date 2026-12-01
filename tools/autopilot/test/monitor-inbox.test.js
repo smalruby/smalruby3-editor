@@ -1,6 +1,6 @@
 'use strict';
 /**
- * monitor-inbox.test.js — モニター D「あなた宛て＋表」の判断の純粋関数（#2404）。
+ * monitor-inbox.test.js — モニター D「作業机＋表」の判断の純粋関数（#2404）。
  */
 const { test } = require('node:test');
 const assert = require('node:assert');

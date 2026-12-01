@@ -1,15 +1,15 @@
 'use strict';
 /**
- * monitor-inbox.js — モニター D「あなた宛て＋表」（#2404）の判断の純粋関数。
+ * monitor-inbox.js — モニター D「作業机＋表」（#2404）の判断の純粋関数。
  *
  * monitor.js がブラウザへ `fn.toString()` で埋め込むので、どの関数も**モジュールの外を参照しない**
  * （ほかの関数も呼ばない・定数も中に持つ）。I/O・`Date.now()` は持ち込まない（時刻は引数で受ける）。
- * - 状況板の行の「意味の色」（AI が作業中 / 人間の番 / 止まった / 終わった / 待っている）
- * - あなた宛て（答えが要る・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
- * - 状況板の行（EPIC と sub-issue）の絞り込みと並び
+ * - Issues の行の「意味の色」（AI が作業中 / 人間の番 / 止まった / 終わった / 待っている）
+ * - 作業机（答えが要る・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
+ * - Issues の行（EPIC と sub-issue）の絞り込みと並び
  * - 質問の答え（AI の推奨 / 選んだ答え）の組み立て
  * - 数字キー 1〜4 の行き先
- * - あなた宛てのタイトルのツールチップ（開く・閉じるの判定、置き場所、中身）
+ * - 作業机のタイトルのツールチップ（開く・閉じるの判定、置き場所、中身）
  */
 
 /**
@@ -52,7 +52,7 @@ function epicSem(group, members, runningIssues) {
 }
 
 /**
- * あなた宛ての中身。答えが要る質問（まだ答えていないもの）・確かめてほしい学び・人間待ち。
+ * 作業机の中身。答えが要る質問（まだ答えていないもの）・確かめてほしい学び・人間待ち。
  * 質問のある Issue と、worker が動いている Issue は人間待ちに重ねて出さない。依存待ち（⏳）は
  * 人間の番ではないので出さない。
  *
@@ -143,7 +143,7 @@ function inboxModel(board, learnings) {
 }
 
 /**
- * 「あなた宛て」を開け閉めするキー（`[`）。入力欄の中と、⌘ / Ctrl / Alt との組み合わせでは効かない。
+ * 「作業机」を開け閉めするキー（`[`）。入力欄の中と、⌘ / Ctrl / Alt との組み合わせでは効かない。
  * キーの位置ではなく文字（`key`）で見る（JIS 配列では `[` の位置がちがう）。
  * @param {{key:string, metaKey?:boolean, ctrlKey?:boolean, altKey?:boolean, inInput?:boolean}} ev
  * @returns {boolean}
@@ -153,7 +153,7 @@ function isInboxToggleKey(ev) {
 }
 
 /**
- * 状況板の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
+ * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
  * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
  * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
  * @param {object[]} groups /board の epicGroups
@@ -163,9 +163,9 @@ function isInboxToggleKey(ev) {
  */
 /**
  * 探す欄の文字が、Issue・PR に当たるか（純粋関数）。人間も AI も番号で話すので、Issue の番号だけでなく
- * PR の番号とブランチ名でも引ける（「PR #2513 をレビューして」と頼まれて、状況板の行が Issue の番号でも見つかるように）。
+ * PR の番号とブランチ名でも引ける（「PR #2513 をレビューして」と頼まれて、Issues の行が Issue の番号でも見つかるように）。
  * 先頭の `#` は外し、大文字・小文字は区別しない。空の文字はどれにも当たる。
- * @param {object} it `{issue, title, prs: [{number, branch}]}`（board の item・forYou の行・状況板のまとまり）
+ * @param {object} it `{issue, title, prs: [{number, branch}]}`（board の item・forYou の行・Issues のまとまり）
  * @param {string} query 探す欄の文字
  * @returns {boolean}
  */

@@ -533,7 +533,7 @@ function releasePageEnv(state, issue, cfg = {}) {
 }
 
 /**
- * worker の結果の `artifactUrl` を覚え、状態ファイルと board のキャッシュ（「あなた宛て」のボタン）に載せる。
+ * worker の結果の `artifactUrl` を覚え、状態ファイルと board のキャッシュ（「作業机」のボタン）に載せる。
  * 同じ EPIC の 2 回目からは同じ場所を上書きする（URL が変わらなければ値もそのまま）。
  * @param {object} state
  * @param {number} issue
