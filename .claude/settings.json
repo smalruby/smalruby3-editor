@@ -26,7 +26,6 @@
       "Bash(tail:*)",
       "Bash(tee:*)",
       "Bash(wc:*)",
-      "mcp__serena",
       "mcp__playwright",
       "mcp__context7"
     ],
@@ -35,5 +34,18 @@
   },
   "env": {
     "BASH_DEFAULT_TIMEOUT_MS": "600000"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '会話の要約から再開しました。人間への文章（途中経過・報告・質問・ツールの説明）は、要約が英語でも、いつも漢字かな交じりの日本語で書く。行為者は「AI」と「人間」で書く。正は .claude/rules/communication.md。'"
+          }
+        ]
+      }
+    ]
   }
 }

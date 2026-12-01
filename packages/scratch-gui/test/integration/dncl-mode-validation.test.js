@@ -25,11 +25,6 @@ const uri = path.resolve(__dirname, '../../build/index.html');
 
 const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
 
-const isActiveByTestId = (d, testId) =>
-    d.executeScript(
-        `return document.querySelector('[data-testid="${testId}"]')` + `?.className?.includes('Active') ?? false`,
-    );
-
 const waitForEditorValue = (d, expected) =>
     d.wait(
         async () => {
@@ -58,12 +53,24 @@ const waitForActiveState = (d, testId, expected) =>
 const clickCodeTab = (d) => d.executeScript(`document.querySelector('[role="tab"]').click()`);
 
 /**
- * Click the Ruby tab (last tab: Code / Costumes / Sounds / Ruby).
- * Uses index instead of text matching because the label is locale-dependent.
+ * Click the Ruby tab (the label is locale-dependent).
  * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
  */
-const clickRubyTab = (d) =>
-    d.executeScript(`const tabs = document.querySelectorAll('[role="tab"]'); tabs[tabs.length - 1].click()`);
+const clickRubyTab = (d) => clickByTestId(d, 'gui-tab-ruby');
+
+/**
+ * Click the Japanese tab (docs/dncl/design.md 1 章).
+ * @param {import('selenium-webdriver').WebDriver} d - WebDriver instance.
+ */
+const clickJapaneseTab = (d) => clickByTestId(d, 'gui-tab-japanese');
+
+const isTabSelected = (d, testId) =>
+    d.executeScript(
+        `return document.querySelector('[data-testid="${testId}"]')?.getAttribute('aria-selected') === 'true'`,
+    );
+
+const waitForTabSelected = (d, testId) =>
+    d.wait(() => isTabSelected(d, testId), 10000, `Tab ${testId} was not selected`);
 
 const existsByTestId = (d, testId) =>
     d.executeScript(`return document.querySelector('[data-testid="${testId}"]') !== null`);
@@ -95,6 +102,10 @@ const isExtensionButtonDisabled = (d) =>
 
 const isExtensionLibraryOpen = (d) =>
     d.executeScript(`return document.querySelector('[class*="library-scroll-grid"]') !== null`);
+
+// The palette of the Japanese mode has 5 categories (control, operators, variables, my blocks and the
+// console, B32): more than that means that the full palette is back.
+const DNCL_TOOLBOX_CATEGORY_COUNT = 5;
 
 const getToolboxCategoryCount = (d) =>
     d.executeScript(
@@ -129,7 +140,7 @@ const loadInRubyMode = async () => {
 
 let driver;
 
-describe('DNCL mode validation on switch', () => {
+describe('the Japanese tab (DNCL) and the check on switching to it', () => {
     beforeAll(async () => {
         driver = await getDriver();
     });
@@ -140,11 +151,302 @@ describe('DNCL mode validation on switch', () => {
 
     test('valid code allows DNCL switch', async () => {
         await loadInRubyMode(driver);
-        await fillInRubyProgram('@x = 10\nsay("hello", 1)\n');
+        await fillInRubyProgram('@x = 10\nconsole.puts("hello")\n');
         await waitForEditorValue(driver, '@x = 10');
 
-        await clickByTestId(driver, 'ruby-toolbar-mode-dncl');
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        // The Ruby tab has no Japanese button any more: Japanese is the Japanese tab
+        expect(await existsByTestId(driver, 'ruby-toolbar-mode-dncl')).toBe(false);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await waitForTestIdPresence(driver, 'ruby-tab-language-band', true);
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);
+        // The console is the stage of the Japanese tab
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+        // and back in the Ruby tab the program is Ruby again, on the stage
+        await clickRubyTab(driver);
+        await waitForMonacoLanguage(driver, 'smalruby');
+        await waitForEditorValue(driver, '@x = 10');
+        await waitForTestIdPresence(driver, 'ruby-tab-language-band', false);
+        await waitForTestIdPresence(driver, 'smalruby-console', false);
+    });
+
+    test('the console fills the right column in every tab, and the button keeps it hidden across the tabs', async () => {
+        const isInSlot = () =>
+            driver.executeScript(
+                'return document.querySelector(\'[data-testid="smalruby-console-slot"] [data-testid="smalruby-console"]\') !== null',
+            );
+        const isVisibleByTestId = (testId) =>
+            driver.executeScript(
+                `const e = document.querySelector('[data-testid="${testId}"]'); return e !== null && !e.hidden`,
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+        expect(await isInSlot()).toBe(true);
+        // The sprites and backdrops wait behind the strip
+        expect(await isVisibleByTestId('japanese-right-column-strip')).toBe(true);
+        expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(false);
+        // The sprites are used with the stage, never with the console: the strip hides the console
+        await clickByTestId(driver, 'japanese-right-column-show-targets');
+        await waitForTestIdPresence(driver, 'smalruby-console', false);
+        expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(true);
+
+        // A program that prints nothing: the button is there, and shows and hides (B07)
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+        // only the console again
+        expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(false);
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', false);
+        expect(await existsByTestId(driver, 'smalruby-console-button')).toBe(true);
+
+        // It stays hidden after the Code tab (B08)
+        await clickCodeTab(driver);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await driver.sleep(500);
+        expect(await existsByTestId(driver, 'smalruby-console')).toBe(false);
+
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+
+        // The Code tab keeps the console shown, and only the console: it fills the column in place of
+        // the stage and the sprites, behind the strip
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+        expect(await isInSlot()).toBe(true);
+        expect(await isVisibleByTestId('japanese-right-column-strip')).toBe(true);
+        expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(false);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+
+        // The Ruby tab gives the stage and the sprites back
+        await clickRubyTab(driver);
+        await waitForTestIdPresence(driver, 'smalruby-console', false);
+        await waitForTestIdPresence(driver, 'japanese-right-column-strip', false);
+        expect(await isVisibleByTestId('japanese-right-column-targets')).toBe(true);
+    });
+
+    test('a monitor shown while the console hides the stage gets its own place (#2655)', async () => {
+        const showMonitor = (name) =>
+            driver.executeScript(
+                `const vm = window.smalruby.vm;` +
+                    `const v = Object.values(vm.editingTarget.variables).find(x => x.name === '${name}');` +
+                    `vm.runtime.flyoutBlocks.changeBlock({id: v.id, element: 'checkbox', value: true});`,
+            );
+        const monitorPlaces = () =>
+            driver.executeScript(
+                `return [...document.querySelectorAll('[class*="monitor_monitor-container"]')]` +
+                    `.map(e => e.style.left + ',' + e.style.top)`,
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@first = 1\n@second = 2\nconsole.puts(@first)\n');
+        await waitForEditorValue(driver, '@second = 2');
+        await clickCodeTab(driver);
+        // The program prints, so the console extension comes with its button
+        await waitForTestIdPresence(driver, 'smalruby-console-button', true);
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+
+        // The stage is hidden behind the console, but keeps its size for the monitors
+        await showMonitor('first');
+        await driver.wait(async () => (await monitorPlaces()).length === 1, 10000, 'The first monitor was not shown');
+        await clickByTestId(driver, 'smalruby-console-button');
+        await waitForTestIdPresence(driver, 'smalruby-console', false);
+        // The second monitor is placed away from the first, which the layout knows
+        await showMonitor('second');
+        await driver.wait(
+            async () => (await monitorPlaces()).length === 2,
+            10000,
+            'The second monitor was not shown',
+        );
+        const [first, second] = await monitorPlaces();
+        expect(second).not.toEqual(first);
+    });
+
+    test('the Japanese mode loads the console extension, and the project saves it only when the program prints', async () => {
+        const isConsoleExtensionLoaded = () =>
+            driver.executeScript("return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')");
+        const isConsoleExtensionSaved = () =>
+            driver.executeScript(
+                "return JSON.parse(window.smalruby.vm.toJSON()).extensions.includes('smalrubyConsole')",
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+
+        // Opening the Japanese tab loads the extension, so that the palette has the console (B32)
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await waitForTestIdPresence(driver, 'smalruby-console', true);
+        await driver.wait(isConsoleExtensionLoaded, 10000, 'The console extension was not loaded');
+
+        // A program that does not print or read keeps the project without the extension
+        await fillInRubyProgram('x = 3\n');
+        await waitForEditorValue(driver, 'x = 3');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return Object.values(window.smalruby.vm.editingTarget.blocks._blocks)' +
+                        ".some((b) => b.opcode === 'data_setvariableto')",
+                ),
+            10000,
+            'The program was not converted into blocks',
+        );
+        expect(await isConsoleExtensionSaved()).toBe(false);
+
+        // A program that prints is saved with the extension
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram('表示する("こんにちは")\n');
+        await waitForEditorValue(driver, '表示する("こんにちは")');
+        await clickCodeTab(driver);
+        await driver.wait(isConsoleExtensionSaved, 10000, 'The project was not saved with the extension');
+    });
+
+    // A new project in the Japanese mode: the palette has the console from the start (B32).
+    test('the palette of a new project in the Japanese mode has the console', async () => {
+        await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    "return [...document.querySelectorAll('.blocklyToolbox .blocklyToolboxCategory')]" +
+                        ".some((e) => e.textContent.includes('コンソール'))",
+                ),
+            10000,
+            'The palette has no console',
+        );
+        expect(
+            await driver.executeScript(
+                "return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')",
+            ),
+        ).toBe(true);
+    });
+
+    // The Japanese program has no hat, so the green flag runs it as the run button does (Issue #2552).
+    test('the green flag runs the Japanese program on the Japanese tab', async () => {
+        const consoleLines = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-line"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram('表示する("こんにちは")\n');
+        await waitForEditorValue(driver, '表示する("こんにちは")');
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(
+            async () => (await consoleLines()).some((line) => line.includes('こんにちは')),
+            10000,
+            'The green flag did not run the Japanese program',
+        );
+
+        // The green flag starts over: the lines of the last run are cleared.
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(
+            async () => (await consoleLines()).some((line) => line.includes('こんにちは')),
+            10000,
+            'The second green flag did not run the Japanese program',
+        );
+        await driver.sleep(500);
+        expect((await consoleLines()).filter((line) => line.includes('こんにちは'))).toHaveLength(1);
+    });
+
+    // A function definition splits the program into scripts: they run one by one, in the written
+    // order, or the later script without a loop would end first (Issue #2647).
+    test('the Japanese program runs its scripts in the written order', async () => {
+        const consoleLines = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-line"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        const program = [
+            '表示する(二倍(3))',
+            '関数 二倍(n):',
+            '    n * 2 を返す',
+            '合計 = 0',
+            'i を 1 から 3 まで 1 ずつ増やしながら繰り返す:',
+            '    合計 = 合計 + i * 10',
+            '表示する("大きい", 合計)',
+            '関数 あいさつ(名前):',
+            '    表示する("やあ " + 名前)',
+            'あいさつ("たろう")',
+            '',
+        ].join('\n');
+        const waitForThreeLines = (message) =>
+            driver.wait(async () => (await consoleLines()).length >= 3, 10000, message);
+        const expectWrittenOrder = async () => {
+            await driver.sleep(500);
+            const lines = await consoleLines();
+            expect(lines).toHaveLength(3);
+            expect(lines[0]).toContain('6');
+            expect(lines[1]).toContain('大きい');
+            expect(lines[2]).toContain('やあ たろう');
+        };
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(program);
+        await waitForEditorValue(driver, 'あいさつ("たろう")');
+
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForThreeLines('The run button did not run the whole program');
+        await expectWrittenOrder();
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(
+            async () => (await consoleLines()).length < 3,
+            10000,
+            'The green flag did not start the program over',
+        );
+        await waitForThreeLines('The green flag did not run the whole program');
+        await expectWrittenOrder();
+    });
+
+    // Stopping the program leaves the rest of its scripts unstarted (Issue #2647).
+    test('stopping the Japanese program does not start the rest of its scripts', async () => {
+        const program = [
+            '数 = 0',
+            'i を 1 から 100000000 まで 1 ずつ増やしながら繰り返す:',
+            '    数 = i',
+            '関数 二倍(n):',
+            '    n * 2 を返す',
+            '終わり = 1',
+            '',
+        ].join('\n');
+        const variableValue = (name) =>
+            driver.executeScript(
+                'const variables = window.smalruby.vm.runtime.targets.flatMap((t) => Object.values(t.variables));' +
+                    `const variable = variables.find((v) => v.name === '${name}');` +
+                    'return variable ? variable.value : null;',
+            );
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(program);
+        await waitForEditorValue(driver, '終わり = 1');
+
+        await driver.executeScript('window.smalruby.vm.greenFlag()');
+        await driver.wait(async () => Number(await variableValue('数')) > 0, 10000, 'The loop did not start');
+        await driver.executeScript('window.smalruby.vm.stopAll()');
+        await driver.sleep(1000);
+        expect(Number(await variableValue('数'))).toBeLessThan(100000000);
+        expect(String(await variableValue('終わり'))).not.toBe('1');
     });
 
     test('invalid code blocks DNCL switch and shows errors', async () => {
@@ -152,7 +454,7 @@ describe('DNCL mode validation on switch', () => {
         await fillInRubyProgram('move(10)\n');
         await waitForEditorValue(driver, 'move(10)');
 
-        await clickByTestId(driver, 'ruby-toolbar-mode-dncl');
+        await clickJapaneseTab(driver);
         // Validation is async; wait for it to complete and errors to appear
         await driver.wait(
             async () => {
@@ -163,23 +465,27 @@ describe('DNCL mode validation on switch', () => {
             'DNCL validation errors did not appear',
         );
 
-        expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-dncl')).toBe(false);
+        // The program cannot be written in Japanese: back in the Ruby tab with the errors
+        await waitForTabSelected(driver, 'gui-tab-ruby');
+        // and the stage stays (the console is for the program in Japanese)
+        expect(await existsByTestId(driver, 'smalruby-console')).toBe(false);
+        expect(await driver.executeScript('return window.monacoEditor.getModel().getLanguageId()')).toBe('smalruby');
 
         const errors = await getErrors();
         // The command is named (issue #1679). Message is locale-dependent;
         // check for either Japanese or English.
         expect(
-            errors[0].message.includes('「move」は日本語モードでは書けない命令です') ||
+            errors[0].message.includes('「move」は日本語タブでは書けない命令です') ||
                 errors[0].message.includes('"move" is a command that cannot be written in Japanese mode'),
         ).toBe(true);
     });
 
     test('when_flag_clicked blocks DNCL switch', async () => {
         await loadInRubyMode(driver);
-        await fillInRubyProgram('when_flag_clicked do\n  say("hello", 1)\nend\n');
+        await fillInRubyProgram('when_flag_clicked do\n  console.puts("hello")\nend\n');
         await waitForEditorValue(driver, 'when_flag_clicked');
 
-        await clickByTestId(driver, 'ruby-toolbar-mode-dncl');
+        await clickJapaneseTab(driver);
         await driver.wait(
             async () => {
                 const errors = await getErrors();
@@ -189,25 +495,42 @@ describe('DNCL mode validation on switch', () => {
             'DNCL validation errors did not appear',
         );
 
-        expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-dncl')).toBe(false);
+        await waitForTabSelected(driver, 'gui-tab-ruby');
     });
 
-    test('DNCL to Ruby switch is not affected', async () => {
+    // `@` / `$` typed in the Japanese mode are told while typing, at the character (issue #1674).
+    test('an @ typed in DNCL mode is marked at the @', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram('x = 1\ny = @z\n');
+        await waitForEditorValue(driver, 'y = @z');
+        await driver.wait(
+            async () => (await getErrors()).some((error) => error.line === 2),
+            10000,
+            'The error of @ did not appear',
+        );
+        const error = (await getErrors()).find((e) => e.line === 2);
+        expect(error.column).toBe(5);
+        expect(error.message).toBe('日本語タブでは変数に「@」は使えません');
+    });
 
-        await clickByTestId(driver, 'ruby-toolbar-mode-ruby');
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', false);
+    test('an old link ?rubyMode=dncl&tab=ruby opens the Japanese tab, and the Ruby tab shows Ruby', async () => {
+        await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
+        await waitForMonacoLanguage(driver, 'dncl');
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);
+
+        await clickRubyTab(driver);
+        await waitForMonacoLanguage(driver, 'smalruby');
     });
 
     test('DNCL to Ruby switch restores block palette and extension button on Code tab', async () => {
         // Start in DNCL mode
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
 
         // Switch back to Ruby mode
-        await clickByTestId(driver, 'ruby-toolbar-mode-ruby');
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', false);
+        await clickRubyTab(driver);
+        await waitForMonacoLanguage(driver, 'smalruby');
 
         // Switch to Code tab
         await clickCodeTab(driver);
@@ -230,12 +553,12 @@ describe('DNCL mode validation on switch', () => {
                 `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
         );
         // Non-DNCL mode should have more categories than DNCL mode (which filters heavily)
-        expect(categoryCount).toBeGreaterThan(3);
+        expect(categoryCount).toBeGreaterThan(DNCL_TOOLBOX_CATEGORY_COUNT);
     });
 
     test('notice banner is shown on Code tab in DNCL mode', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
 
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
@@ -245,7 +568,7 @@ describe('DNCL mode validation on switch', () => {
 
     test('banner exit button: cancel keeps DNCL mode', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -260,7 +583,7 @@ describe('DNCL mode validation on switch', () => {
 
     test('banner exit button: OK exits DNCL mode and restores full toolbox', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -270,7 +593,7 @@ describe('DNCL mode validation on switch', () => {
         // Banner disappears and full toolbox is restored without tab switching
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
         await driver.wait(
-            async () => (await getToolboxCategoryCount(driver)) > 3,
+            async () => (await getToolboxCategoryCount(driver)) > DNCL_TOOLBOX_CATEGORY_COUNT,
             10000,
             'Toolbox categories were not restored after exiting DNCL mode via banner',
         );
@@ -279,7 +602,7 @@ describe('DNCL mode validation on switch', () => {
 
     test('extension button: cancel keeps DNCL mode and does not open library', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -295,7 +618,7 @@ describe('DNCL mode validation on switch', () => {
 
     test('extension button: OK exits DNCL mode and opens extension library', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
 
@@ -313,7 +636,6 @@ describe('DNCL mode validation on switch', () => {
 
     test('Ruby tab shows Ruby code after exiting DNCL mode via banner', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
         await waitForMonacoLanguage(driver, 'dncl');
 
         await clickCodeTab(driver);
@@ -322,20 +644,167 @@ describe('DNCL mode validation on switch', () => {
         await clickByTestId(driver, 'dncl-mode-notice-exit-button');
         await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
 
-        // Reopen the Ruby tab: the wasDncl restore path must be skipped
+        // The Ruby tab shows Ruby
         await clickRubyTab(driver);
         await waitForMonacoLanguage(driver, 'smalruby');
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', false);
+    });
+
+    test('the Japanese tab narrows the blocks of the Code tab until the Ruby tab is opened', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('x = 1\n');
+        await waitForEditorValue(driver, 'x = 1');
+
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        // Leaving the Japanese tab for the Code tab keeps writing in Japanese
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+
+        // The Ruby tab writes in Ruby: the Code tab has all its blocks again
+        await clickRubyTab(driver);
+        await waitForMonacoLanguage(driver, 'smalruby');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
+        await driver.wait(
+            async () => (await getToolboxCategoryCount(driver)) > DNCL_TOOLBOX_CATEGORY_COUNT,
+            10000,
+            'Toolbox categories were not restored after the Ruby tab',
+        );
+    });
+
+    // The Japanese tab checks the program before it shows it in Japanese. Leaving it for the Code tab
+    // during the check keeps writing in Japanese: the notice and the narrowed blocks stay (issue #2607).
+    test('leaving the Japanese tab for the Code tab right away keeps the notice', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('x = 1\n');
+        await waitForEditorValue(driver, 'x = 1');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+
+        // Back to the Japanese tab and away again before the check starts (it waits for a frame)
+        await driver.executeScript(`
+            document.querySelector('[data-testid="gui-tab-japanese"]').click();
+            document.querySelector('[role="tab"]').click();
+        `);
+        await driver.sleep(2000);
+        expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
+        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+    });
+
+    // "Use all blocks" pressed on the Code tab before the check of the Japanese tab ends: the check
+    // does not narrow the blocks again (issue #2607).
+    test('use all blocks during the check of the Japanese tab keeps all the blocks', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('x = 1\n');
+        await waitForEditorValue(driver, 'x = 1');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+
+        await setConfirmResult(driver, true);
+        await driver.executeScript(`
+            document.querySelector('[data-testid="gui-tab-japanese"]').click();
+            document.querySelector('[role="tab"]').click();
+            document.querySelector('[data-testid="dncl-mode-notice-exit-button"]').click();
+        `);
+        await driver.sleep(2000);
+        expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(false);
+        expect(await isExtensionButtonDisabled(driver)).toBe(false);
+    });
+
+    // The console extension added for `表示する` belongs to the Japanese tab (issue #2607).
+    test('the console extension added by the Japanese tab keeps the notice and the restriction', async () => {
+        await loadInRubyMode(driver);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram('表示する("こんにちは")\n');
+        await waitForEditorValue(driver, '表示する("こんにちは")');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    "return window.smalruby.vm.extensionManager.isExtensionLoaded('smalrubyConsole')",
+                ),
+            10000,
+            'The console extension was not added',
+        );
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+
+        // Back and forth again: the notice is shown each time the Code tab is opened
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await clickCodeTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
+        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+    });
+
+    // Issue #2654: from the Code tab, blocks that cannot be written in Japanese keep the student in the
+    // Code tab, which tells the block (in the name of the block) and how to fix it.
+    test('a lone input keeps the Code tab and tells the block under the notice', async () => {
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@a = 1\n\nconsole.gets\n');
+        await waitForEditorValue(driver, 'console.gets');
+        await clickCodeTab(driver);
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    `return document.querySelector('[role="tab"]').getAttribute('aria-selected') === 'true'`,
+                ),
+            10000,
+            'The Code tab was not selected',
+        );
+
+        await clickJapaneseTab(driver);
+        await waitForTestIdPresence(driver, 'dncl-code-tab-problem', true);
+        // Back in the Code tab, not in the Ruby tab nor in the Japanese tab
+        expect(
+            await driver.executeScript(
+                `return document.querySelector('[role="tab"]').getAttribute('aria-selected') === 'true'`,
+            ),
+        ).toBe(true);
+        expect(await isTabSelected(driver, 'gui-tab-ruby')).toBe(false);
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(false);
+        const detail = await driver.executeScript(
+            `return document.querySelector('[data-testid="dncl-code-tab-problem-detail"]').textContent`,
+        );
+        expect(detail).toContain('「入力する」のブロックが、それだけで置かれています。');
+        expect(detail).not.toContain('console');
+        // The block is glowed in the script area
+        await driver.wait(
+            () =>
+                driver.executeScript(`return document.querySelector('.blocklyMainBackground') !== null &&
+                document.querySelector('[filter="url(#blocklyStackGlowFilter)"]') !== null`),
+            10000,
+            'The block was not glowed',
+        );
+
+        // Deleting the block takes the row away, and then the Japanese tab opens
+        await driver.executeScript(`
+            const target = window.smalruby.vm.editingTarget;
+            const lone = Object.values(target.blocks._blocks)
+                .find(b => b.topLevel && b.opcode === 'smalrubyConsole_input');
+            window.smalruby.vm.runtime.getEditingTarget().blocks.deleteBlock(lone.id);
+            window.smalruby.vm.emitWorkspaceUpdate();
+        `);
+        await waitForTestIdPresence(driver, 'dncl-code-tab-problem', false);
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        expect(await isTabSelected(driver, 'gui-tab-japanese')).toBe(true);
     });
 
     test('DNCL to furigana switch restores block palette on Code tab', async () => {
         // Start in DNCL mode
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', true);
+        await waitForMonacoLanguage(driver, 'dncl');
 
         // Switch to furigana mode
+        await clickRubyTab(driver);
         await clickByTestId(driver, 'ruby-toolbar-mode-furigana');
-        await waitForActiveState(driver, 'ruby-toolbar-mode-dncl', false);
+        await waitForActiveState(driver, 'ruby-toolbar-mode-furigana', true);
 
         // Switch to Code tab
         await clickCodeTab(driver);
@@ -357,6 +826,6 @@ describe('DNCL mode validation on switch', () => {
                 `if (!toolbox || toolbox.style.display === 'none') return 0;` +
                 `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
         );
-        expect(categoryCount).toBeGreaterThan(3);
+        expect(categoryCount).toBeGreaterThan(DNCL_TOOLBOX_CATEGORY_COUNT);
     });
 });
