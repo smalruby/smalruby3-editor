@@ -652,6 +652,18 @@ export default {
     'gui.classroom.assignmentEditor.removeStarter': 'Remove Starter',
     'gui.classroom.assignmentEditor.starterRemoveWarning':
         'The existing starter project will be deleted when you save.',
+    'gui.classroom.assignmentEditor.starterDescribe': 'Draft the description from the starter',
+    'gui.classroom.assignmentEditor.starterDescribeRunning': 'Drafting the description…',
+    'gui.classroom.assignmentEditor.starterDescribeNeedsStarter': 'Set a starter project to use this.',
+    'gui.classroom.assignmentEditor.starterDescribeConfirm': "Replace page 1's text with the AI's draft?",
+    'gui.classroom.assignmentEditor.starterDescribeReplace': 'Replace',
+    'gui.classroom.assignmentEditor.starterDescribeCancel': 'Cancel',
+    'gui.classroom.assignmentEditor.starterDescribeDrafted':
+        "This is the AI's draft. Read it, fix it, and then save.",
+    'gui.classroom.assignmentEditor.starterDescribeNoBlocks':
+        'The starter project has no blocks, so there is nothing to describe. Add blocks to the starter and try again.',
+    'gui.classroom.assignmentEditor.starterDescribeReadFailed':
+        'The starter project could not be read. Choose the starter again and try again.',
     'gui.classroom.assignmentEditor.save': 'Save Assignment',
     'gui.classroom.assignmentEditor.limitsNote':
         'Up to 10 pages, 500 characters and one image per page, one starter project.',

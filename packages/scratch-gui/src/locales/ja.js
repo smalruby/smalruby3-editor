@@ -691,6 +691,18 @@ export default {
     'gui.classroom.assignmentEditor.removeStarter': 'スターターを削除',
     'gui.classroom.assignmentEditor.starterRemoveWarning':
         '保存すると、設定済みのスタータープロジェクトは削除されます。',
+    'gui.classroom.assignmentEditor.starterDescribe': 'スターターから説明を作る',
+    'gui.classroom.assignmentEditor.starterDescribeRunning': '説明を作っています…',
+    'gui.classroom.assignmentEditor.starterDescribeNeedsStarter': 'スタータープロジェクトを入れると使えます。',
+    'gui.classroom.assignmentEditor.starterDescribeConfirm': '1 ページめの文を、AI の案で置きかえますか？',
+    'gui.classroom.assignmentEditor.starterDescribeReplace': '置きかえる',
+    'gui.classroom.assignmentEditor.starterDescribeCancel': 'やめる',
+    'gui.classroom.assignmentEditor.starterDescribeDrafted':
+        'AI の案です。合っているか読んで、直してから保存してください。',
+    'gui.classroom.assignmentEditor.starterDescribeNoBlocks':
+        'スタータープロジェクトにブロックが無いので、説明を作れません。スターターにブロックを入れてから、もう一度押してください。',
+    'gui.classroom.assignmentEditor.starterDescribeReadFailed':
+        'スタータープロジェクトを読み込めませんでした。スターターを選び直してから、もう一度押してください。',
     'gui.classroom.assignmentEditor.save': '課題を保存',
     'gui.classroom.assignmentEditor.limitsNote':
         'ページは10ページまで、1ページ500文字と画像1枚まで、スターターは1つです。',
