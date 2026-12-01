@@ -583,7 +583,7 @@ test('MONITOR_HTML: 作業机と Issues の仕切り — ドラッグ・ダブ�
     assert.match(MONITOR_HTML, /grid-template-columns: var\(--desk-w, 36%\) 12px minmax\(0, 1fr\);/);
     assert.match(MONITOR_HTML, /\.split \{ display: none; \}/);
     // 判断は monitor-split.js の純粋関数を埋め込んで使う
-    for (const fn of ['clampDeskFrac', 'parseDeskFrac', 'deskDragPlan', 'deskKeyPlan', 'freshnessMark']) {
+    for (const fn of ['clampDeskFrac', 'parseDeskFrac', 'deskDragPlan', 'deskKeyPlan', 'freshnessMark', 'freshSpinPlan']) {
         assert.match(MONITOR_HTML, new RegExp(`function ${fn}\\(`));
     }
     assert.match(MONITOR_HTML, /const plan = deskDragPlan\(ev\.clientX - r\.left, r\.width\);/);
@@ -611,11 +611,23 @@ test('MONITOR_HTML: 名前とアイコンは「作業机」と「Issues」、見
     // 印は daemon の ticking / boardRefreshing と、作業机の読み直し（fetch の包みが知らせる）
     assert.ok(MONITOR_HTML.includes('data-testid="desk-fresh"'));
     assert.ok(MONITOR_HTML.includes('data-testid="board-fresh"'));
-    assert.match(MONITOR_HTML, /busy: Boolean\(d\.ticking \|\| d\.boardRefreshing\), at: d\.updatedAt/);
+    assert.match(MONITOR_HTML, /freshSpinFor\('board', Boolean\(d\.ticking \|\| d\.boardRefreshing\), now\)/);
+    assert.match(MONITOR_HTML, /freshnessMark\(\{ busy: boardSpin, at: d\.updatedAt/);
     assert.match(MONITOR_HTML, /const DESK_READS = \['\/board', '\/blocked', '\/learnings', '\/tasks'\];/);
     // 古いときは注意の色。reduced-motion では回る速さを落とす
     assert.match(MONITOR_HTML, /\.fresh\.stale \{ color: var\(--ap-notice\); \}/);
     assert.match(MONITOR_HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.spin, \.pico\.spinning \{ animation-duration: 2\.4s; \} \}/);
+});
+
+test('MONITOR_HTML: 回る印は 1 秒を超えたときだけ、✓ の場所だけを入れかえる（#2691）', () => {
+    // 判断は freshSpinPlan。境目はイベントが無いのでタイマーで描き直す
+    assert.match(MONITOR_HTML, /const plan = freshSpinPlan\(\{ busySince: s\.busySince, shownSince: s\.shownSince, now \}\);/);
+    assert.match(MONITOR_HTML, /setTimeout\(renderFresh, plan\.recheckInMs \+ 10\)/);
+    // 印は同じ 13px の場所に入れ、文（「HH:MM 時点」）は置きかえない
+    assert.match(MONITOR_HTML, /\.fresh \.slot \{ width: 13px; height: 13px;/);
+    assert.ok(MONITOR_HTML.includes(`'<span class="slot">' + icon + '</span>' + esc(mark.text)`));
+    // 閉じた帯の机のアイコンも同じ規則
+    assert.match(MONITOR_HTML, /rail\.classList\.toggle\('spinning', deskSpin\)/);
 });
 
 test('MONITOR_HTML: 作業机は動詞のボタン → 行の中の確かめ → 行う（#2466）', () => {

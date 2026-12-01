@@ -1152,13 +1152,17 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   （9 : 16）に戻る。左端から 160px 以内まで引くと閉じ、閉じた帯を押すと閉じる前の幅で開く。仕切りにフォーカスがあるときは
   ← → で 16px、Enter で開け閉め、Home で既定の幅。左は 300px、右は 420px より狭くならない。開け閉めは
   `localStorage` の `autopilot:inboxOpen`、幅（作業机の割合）は `autopilot:deskWidth` に覚える。900px 未満（タブ）では出さない。
-- **見出しの「更新中…」と「時点」**: 各ペインの見出しの右に、取り直している最中は「更新中…」、止まっていれば「✓ HH:MM 時点」を出す。
-  Issues は daemon の tick 中・ボードの取り直し中（`GET /board` の `ticking` / `boardRefreshing`）に更新中で、時刻は `updatedAt`。
-  作業机は tick 中と、モニターが `/board`・`/blocked`・`/learnings`・`/tasks` を読み直しているあいだに更新中で、時刻は最後に読み直した時刻。
-  interval（`GET /board` の `intervalMs`）の 2 倍より古いと、注意の色で「（古い）」を足す。GitHub の API は増やさない。
+- **見出しの「時点」と回る印**: 各ペインの見出しの右に「✓ HH:MM 時点」を出す。読み直しが 1 秒を超えたときだけ、✓ の場所を
+  回る印に入れかえ（文はそのまま・見出しの幅は変わらない）、出したら 0.6 秒は残す。1 秒未満で終われば印は変えず、時刻だけが進む。
+  時刻がまだ無いときだけ「更新中…」を出す。
+  Issues は daemon の tick 中・ボードの取り直し中（`GET /board` の `ticking` / `boardRefreshing`）が読み直しで、時刻は `updatedAt`。
+  作業机は tick 中と、モニターが `/board`・`/blocked`・`/learnings`・`/tasks` を読み直しているあいだが読み直しで、時刻は最後に読み直した時刻。
+  interval（`GET /board` の `intervalMs`）の 2 倍より古いと、注意の色で「（古い）」を足す（回る印のあいだも残す）。GitHub の API は増やさない。
 
   ![作業机と Issues（ライト・Issues が古いとき）](./screenshots/monitor-desk-split-light.png)
-  ![更新中（ダーク）](./screenshots/monitor-desk-fresh-dark.png)
+  ![読み直しが 1 秒を超えたとき（ダーク・✓ の場所だけが回る）](./screenshots/monitor-desk-fresh-dark.png)
+  ![読み直しが 1 秒を超えたとき（ライト）](./screenshots/monitor-desk-fresh-light.png)
+  ![読み直しが 1 秒を超えたとき（スマホの幅）](./screenshots/monitor-desk-fresh-phone.png)
   ![仕切りのドラッグ](./screenshots/monitor-desk-dragging.png)
   ![左端まで引いて閉じた帯](./screenshots/monitor-desk-closed.png)
   ![スマホの幅のタブ](./screenshots/monitor-desk-phone.png)
@@ -1203,7 +1207,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 - **判断の置き場**: 意味の色・作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
   `src/monitor-inbox.js` の純粋関数（`itemSem` / `epicSem` / `inboxModel` / `boardRows` / `recommendedAnswers` /
   `chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
-  `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
+  `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark` / `freshSpinPlan`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
   （二重定義しない）。
 - **Claude 使用量**: 値は worker の status line が書く usage ファイル（`tools/autopilot/bin/usage-statusline.sh` →
   `os.tmpdir()/autopilot-claude-usage.json`。`rate_limits` は status line の stdin にしか無い）を daemon が毎 tick・
