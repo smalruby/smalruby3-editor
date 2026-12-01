@@ -41,7 +41,7 @@ test('instrumentGhArgs: api に --include を足し、GraphQL の query に点�
     assert.strictEqual(injectRateLimitSelection('query{ rateLimit{cost} a }').injected, false);
     // api 以外は変えない
     const p = instrumentGhArgs(['pr', 'view', '3']);
-    assert.deepStrictEqual(p, { args: ['pr', 'view', '3'], included: false, injected: false });
+    assert.deepStrictEqual(p, { args: ['pr', 'view', '3'], included: false, callerIncluded: false, injected: false });
 });
 
 test('parseIncludedOutput: 頭を取り除き、ページごとの状態を読む（--paginate・304）', () => {
@@ -276,4 +276,21 @@ test('project.js: gh の呼び出しはすべて呼び出し元の名前（calle
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'project.js'), 'utf8');
     assert.strictEqual((src.match(/\{ token \}/g) || []).length, 0, 'caller の無い { token } が残っている');
     assert.ok((src.match(/\{ token, caller(: '\w+')? \}/g) || []).length >= 40);
+});
+
+test('runInstrumentedGh: 呼び出し側の --include は頭ごと返し、304 は 0 点・成功として記録する（#2698）', async () => {
+    const records = [];
+    const deps = (handler) => ({ ...fakeExec(handler), file: '/ledger', append: (f, r) => records.push(r) });
+    const okDeps = deps(() => ({ stdout: `${headers(200)}[{"a":1}]` }));
+    const out = await runInstrumentedGh(['api', '--include', 'orgs/o/projectsV2/4/items'],
+        { token: SECRET, tokenKind: 'read', caller: 'listItems' }, okDeps);
+    assert.ok(out.startsWith('HTTP/2.0 200'), '頭ごと返す');
+    assert.strictEqual(okDeps.calls[0].args.filter((x) => x === '--include').length, 1, '--include を二重に足さない');
+    assert.deepStrictEqual([records[0].cost, records[0].status, records[0].ok], [1, 200, true]);
+
+    const err = Object.assign(new Error('gh: HTTP 304'), { stdout: headers(304) });
+    const nmDeps = deps(() => { throw err; });
+    await assert.rejects(runInstrumentedGh(['api', '--include', '-H', 'If-None-Match: W/"e"', 'orgs/o/projectsV2/4/items'],
+        { token: SECRET, tokenKind: 'read', caller: 'listItems' }, nmDeps), (e) => e.stdout.startsWith('HTTP/2.0 304'));
+    assert.deepStrictEqual([records[1].cost, records[1].status, records[1].ok], [0, 304, true]);
 });

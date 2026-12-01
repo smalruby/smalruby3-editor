@@ -1,0 +1,678 @@
+{
+  "gh": [
+    {
+      "assignees": [
+        "takaokouji"
+      ],
+      "content": {
+        "number": 2438,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "feat(classroom): improve the grading screen from teacher feedback (rubric steps, AI actions, grade distribution)",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/2438"
+      },
+      "id": "PVTI_lADOAE31pc4Bb4n_zhL_D0Y",
+      "kind": "EPIC",
+      "labels": [
+        "🤖 autopilot",
+        "🧭 tracking"
+      ],
+      "priority": "P0",
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "status": "Close",
+      "title": "feat(classroom): improve the grading screen from teacher feedback (rubric steps, AI actions, grade distribution)"
+    },
+    {
+      "assignees": [
+        "takaokouji"
+      ],
+      "content": {
+        "number": 680,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "feat(tutorial): Phase 3 - Block チュートリアル 4 シリーズ (書籍プロモーション)",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/680"
+      },
+      "id": "PVTI_lADOAE31pc4Bb4n_zgxGXUM",
+      "kind": "EPIC",
+      "labels": [
+        "🤖 autopilot",
+        "🧭 tracking",
+        "💤 later"
+      ],
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "status": "Close",
+      "title": "feat(tutorial): Phase 3 - Block チュートリアル 4 シリーズ (書籍プロモーション)"
+    },
+    {
+      "content": {
+        "number": 833,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "fix(mobile): モバイルでカメラボタンが動作しない（要再現確認）",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/833"
+      },
+      "id": "PVTI_lADOAE31pc4Bb4n_zgxLJk8",
+      "kind": "Issue",
+      "labels": [
+        "🤖 autopilot"
+      ],
+      "linked pull requests": [
+        "https://github.com/smalruby/smalruby3-editor/pull/837"
+      ],
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "status": "Close",
+      "title": "fix(mobile): モバイルでカメラボタンが動作しない（要再現確認）"
+    },
+    {
+      "content": {
+        "number": 738,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "feat: スモウルビー甲子園 拡張機能の本格対応（ブロック挙動 + 実サーバー通信）[Epic]",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/738"
+      },
+      "current Step": "PR #761(Epic統合)を develop へ人間レビュー待ち。sub #739-743 は topic 統合で close 済み",
+      "hITL": "Yes",
+      "id": "PVTI_lADOAE31pc4Bb4n_zgxE764",
+      "kind": "EPIC",
+      "labels": [
+        "🤖 autopilot",
+        "🙋 HITL"
+      ],
+      "linked pull requests": [
+        "https://github.com/smalruby/smalruby3-editor/pull/761"
+      ],
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "status": "Close",
+      "title": "feat: スモウルビー甲子園 拡張機能の本格対応（ブロック挙動 + 実サーバー通信）[Epic]"
+    },
+    {
+      "content": {
+        "number": 2640,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "feat(dncl): limit the menu of the math function block to the japanese choices",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/2640"
+      },
+      "id": "PVTI_lADOAE31pc4Bb4n_zhMvDeE",
+      "labels": [
+        "🤖 autopilot"
+      ],
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "title": "feat(dncl): limit the menu of the math function block to the japanese choices"
+    },
+    {
+      "aI Status": "Implementing",
+      "assignees": [
+        "takaokouji"
+      ],
+      "content": {
+        "number": 850,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "feat(tutorial): rubyBasics カテゴリ追加",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/850"
+      },
+      "id": "PVTI_lADOAE31pc4Bb4n_zgxWCkI",
+      "kind": "Issue",
+      "labels": [
+        "🤖 autopilot",
+        "🙋 HITL"
+      ],
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "size": "small",
+      "status": "Close",
+      "title": "feat(tutorial): rubyBasics カテゴリ追加"
+    },
+    {
+      "assignees": [
+        "takaokouji"
+      ],
+      "content": {
+        "number": 849,
+        "repository": "smalruby/smalruby3-editor",
+        "title": "feat(tutorial): deck 起動時の setup 基盤機構 (setup プロパティ)",
+        "type": "Issue",
+        "url": "https://github.com/smalruby/smalruby3-editor/issues/849"
+      },
+      "id": "PVTI_lADOAE31pc4Bb4n_zgxWCII",
+      "kind": "Issue",
+      "labels": [
+        "🤖 autopilot"
+      ],
+      "linked pull requests": [
+        "https://github.com/smalruby/smalruby3-editor/pull/855"
+      ],
+      "repository": "https://github.com/smalruby/smalruby3-editor",
+      "size": "middle",
+      "status": "Close",
+      "title": "feat(tutorial): deck 起動時の setup 基盤機構 (setup プロパティ)"
+    }
+  ],
+  "rest": [
+    {
+      "id": 318705478,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zhL_D0Y",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 2438,
+        "title": "feat(classroom): improve the grading screen from teacher feedback (rubric steps, AI actions, grade distribution)",
+        "state": "closed",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          },
+          {
+            "id": 11451495780,
+            "name": "🧭 tracking",
+            "color": "1d76db"
+          }
+        ],
+        "assignees": [
+          {
+            "login": "takaokouji",
+            "id": 52317
+          }
+        ]
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "a41254a7",
+            "name": {
+              "raw": "Close",
+              "html": "Close"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": {
+            "id": "21d2fdd8",
+            "name": {
+              "raw": "EPIC",
+              "html": "EPIC"
+            },
+            "color": "GRAY"
+          }
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": {
+            "id": "8f8a727e",
+            "name": {
+              "raw": "P0",
+              "html": "P0"
+            },
+            "color": "RED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 205937987,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zgxGXUM",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 680,
+        "title": "feat(tutorial): Phase 3 - Block チュートリアル 4 シリーズ (書籍プロモーション)",
+        "state": "closed",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          },
+          {
+            "id": 11451495780,
+            "name": "🧭 tracking",
+            "color": "1d76db"
+          },
+          {
+            "id": 12826778764,
+            "name": "💤 later",
+            "color": "94a3b8"
+          }
+        ],
+        "assignees": [
+          {
+            "login": "takaokouji",
+            "id": 52317
+          }
+        ]
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "a41254a7",
+            "name": {
+              "raw": "Close",
+              "html": "Close"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": {
+            "id": "21d2fdd8",
+            "name": {
+              "raw": "EPIC",
+              "html": "EPIC"
+            },
+            "color": "GRAY"
+          }
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": 206251599,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zgxLJk8",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 833,
+        "title": "fix(mobile): モバイルでカメラボタンが動作しない（要再現確認）",
+        "state": "closed",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          }
+        ],
+        "assignees": []
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "a41254a7",
+            "name": {
+              "raw": "Close",
+              "html": "Close"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": {
+            "id": "f3813ff9",
+            "name": {
+              "raw": "Issue",
+              "html": "Issue"
+            },
+            "color": "GRAY"
+          }
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": 205844398,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zgxE764",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 738,
+        "title": "feat: スモウルビー甲子園 拡張機能の本格対応（ブロック挙動 + 実サーバー通信）[Epic]",
+        "state": "closed",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          },
+          {
+            "id": 11360125429,
+            "name": "🙋 HITL",
+            "color": "fbca04"
+          }
+        ],
+        "assignees": []
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "a41254a7",
+            "name": {
+              "raw": "Close",
+              "html": "Close"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": {
+            "id": "21d2fdd8",
+            "name": {
+              "raw": "EPIC",
+              "html": "EPIC"
+            },
+            "color": "GRAY"
+          }
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": 321850849,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zhMvDeE",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 2640,
+        "title": "feat(dncl): limit the menu of the math function block to the japanese choices",
+        "state": "open",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          }
+        ],
+        "assignees": []
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": 206965314,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zgxWCkI",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 850,
+        "title": "feat(tutorial): rubyBasics カテゴリ追加",
+        "state": "closed",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          },
+          {
+            "id": 11360125429,
+            "name": "🙋 HITL",
+            "color": "fbca04"
+          }
+        ],
+        "assignees": [
+          {
+            "login": "takaokouji",
+            "id": 52317
+          }
+        ]
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "a41254a7",
+            "name": {
+              "raw": "Close",
+              "html": "Close"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": {
+            "id": "8791aaeb",
+            "name": {
+              "raw": "small",
+              "html": "small"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": {
+            "id": "f3813ff9",
+            "name": {
+              "raw": "Issue",
+              "html": "Issue"
+            },
+            "color": "GRAY"
+          }
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "6b3484c8",
+            "name": {
+              "raw": "Implementing",
+              "html": "Implementing"
+            },
+            "color": "YELLOW"
+          }
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": 206964866,
+      "node_id": "PVTI_lADOAE31pc4Bb4n_zgxWCII",
+      "content_type": "Issue",
+      "archived_at": null,
+      "content": {
+        "number": 849,
+        "title": "feat(tutorial): deck 起動時の setup 基盤機構 (setup プロパティ)",
+        "state": "closed",
+        "labels": [
+          {
+            "id": 11360125362,
+            "name": "🤖 autopilot",
+            "color": "5319e7"
+          }
+        ],
+        "assignees": [
+          {
+            "login": "takaokouji",
+            "id": 52317
+          }
+        ]
+      },
+      "fields": [
+        {
+          "id": 363179516,
+          "name": "Status",
+          "data_type": "single_select",
+          "value": {
+            "id": "a41254a7",
+            "name": {
+              "raw": "Close",
+              "html": "Close"
+            },
+            "color": "GREEN"
+          }
+        },
+        {
+          "id": 363179832,
+          "name": "Size",
+          "data_type": "single_select",
+          "value": {
+            "id": "302b628f",
+            "name": {
+              "raw": "middle",
+              "html": "middle"
+            },
+            "color": "YELLOW"
+          }
+        },
+        {
+          "id": 363179833,
+          "name": "Kind",
+          "data_type": "single_select",
+          "value": {
+            "id": "f3813ff9",
+            "name": {
+              "raw": "Issue",
+              "html": "Issue"
+            },
+            "color": "GRAY"
+          }
+        },
+        {
+          "id": 363185937,
+          "name": "AI Status",
+          "data_type": "single_select",
+          "value": null
+        },
+        {
+          "id": 449723464,
+          "name": "Priority",
+          "data_type": "single_select",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "node_id": "PVTI_draft",
+      "content_type": "DraftIssue",
+      "content": {
+        "title": "draft"
+      },
+      "fields": []
+    }
+  ]
+}

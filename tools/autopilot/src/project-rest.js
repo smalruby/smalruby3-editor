@@ -1,0 +1,138 @@
+'use strict';
+/**
+ * project-rest.js — Project の項目を REST（`/orgs/{owner}/projectsV2/{n}/items`）で読むための
+ * **純粋関数**（#2698）。I/O（gh の呼び出し・ETag の覚え）は project.js の `listItems`。
+ *
+ * なぜ REST か: `gh project item-list` は GraphQL で 1 回約 100 点。REST は ETag を返し、
+ * `If-None-Match` で 304（変わっていない）なら上限に数えない。一覧はたいてい変わっていないので、
+ * 多くの回が 0 点になる。REST と item-list は同じ項目を同じ順（手動の並び順）で返す（#2698 で確かめた）。
+ */
+
+const { parseIncludedOutput } = require('./api-ledger');
+
+/** 1 ページの件数（REST の上限） */
+const PROJECT_ITEMS_PER_PAGE = 100;
+
+/** ページ送りの上限（壊れた Link で回り続けないための保険。100 件 × 50 = 5000 件） */
+const PROJECT_ITEMS_MAX_PAGES = 50;
+
+/**
+ * REST で値を取る Project フィールドと、gh の item-list が使うキーの対応。
+ * gh はフィールド名の先頭を小文字にしたキーで返す（"AI Status" → "aI Status"）。
+ * `normalizeProjectItem` が読むキーに合わせる。
+ */
+const PROJECT_ITEM_FIELD_KEYS = {
+    Status: 'status',
+    'AI Status': 'aI Status',
+    Kind: 'kind',
+    Size: 'size',
+    Priority: 'priority',
+};
+
+/**
+ * Project の REST の基のパス。
+ * @param {'orgs'|'users'} ownerType
+ * @param {string} owner
+ * @param {number|string} number
+ * @returns {string}
+ */
+function projectRestBasePath(ownerType, owner, number) {
+    return `${ownerType === 'users' ? 'users' : 'orgs'}/${encodeURIComponent(owner)}/projectsV2/${encodeURIComponent(String(number))}`;
+}
+
+/**
+ * フィールドの一覧（`GET .../fields`）から、値を取るフィールドの id を並べる。
+ * Project に無いフィールドは飛ばす（Priority を足す前の Project など）。
+ * @param {Array<{id:number, name:string}>} fields
+ * @returns {number[]}
+ */
+function projectItemFieldIds(fields) {
+    const list = Array.isArray(fields) ? fields : [];
+    return list.filter((f) => f && Object.prototype.hasOwnProperty.call(PROJECT_ITEM_FIELD_KEYS, f.name)
+        && Number.isFinite(Number(f.id))).map((f) => Number(f.id));
+}
+
+/**
+ * 1 ページ目のパス。
+ * @param {string} basePath {@link projectRestBasePath}
+ * @param {number[]} fieldIds {@link projectItemFieldIds}
+ * @returns {string}
+ */
+function projectItemsFirstPath(basePath, fieldIds) {
+    const fields = (fieldIds || []).length ? `&fields=${fieldIds.join(',')}` : '';
+    return `${basePath}/items?per_page=${PROJECT_ITEMS_PER_PAGE}${fields}`;
+}
+
+/**
+ * 応答の `Link` から次のページのパスを取る（`https://api.github.com/` を外す）。無ければ null。
+ * @param {string|null|undefined} link
+ * @returns {string|null}
+ */
+function nextPagePath(link) {
+    // URL の中（`fields=1,2`）にもカンマがあるので、カンマで割らずに `<...>; rel="next"` を探す
+    const re = /<([^>]+)>\s*;\s*rel="([^"]*)"/g;
+    let m;
+    while ((m = re.exec(String(link || '')))) {
+        if (m[2].split(/\s+/).includes('next')) return m[1].replace(/^https:\/\/api\.github\.com\//, '');
+    }
+    return null;
+}
+
+/**
+ * `gh api --include` の出力（成功でも 304 の失敗でも）から、最後の応答の状態・ETag・Link と本文を読む。
+ * @param {string} stdout
+ * @returns {{status:number|null, etag:string|null, link:string|null, body:string}}
+ */
+function readConditionalResponse(stdout) {
+    const parsed = parseIncludedOutput(stdout);
+    const last = parsed.responses.length ? parsed.responses[parsed.responses.length - 1] : null;
+    const h = last ? last.headers : {};
+    return {
+        status: last ? last.status : null,
+        etag: h.etag || null,
+        link: h.link || null,
+        body: parsed.body,
+    };
+}
+
+/**
+ * 単一選択の値の名前（REST は `{name:{raw, html}}`）。
+ * @param {*} value
+ * @returns {string|null}
+ */
+function singleSelectName(value) {
+    if (!value) return null;
+    const name = value.name;
+    if (typeof name === 'string') return name;
+    if (name && typeof name.raw === 'string') return name.raw;
+    return null;
+}
+
+/**
+ * REST の項目を、gh の item-list の項目の形にする（`normalizeProjectItem` にそのまま渡せる形）。
+ * 値の無いフィールドは、gh と同じくキーを置かない。番号の無いもの（下書きの Issue）は null。
+ * @param {object} raw REST の項目
+ * @returns {object|null}
+ */
+function restItemToGhItem(raw) {
+    const c = raw && raw.content;
+    if (!c || typeof c.number !== 'number') return null;
+    const out = {
+        id: raw.node_id,
+        content: { number: c.number, title: c.title },
+        labels: (Array.isArray(c.labels) ? c.labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean),
+        assignees: (Array.isArray(c.assignees) ? c.assignees : []).map((a) => (typeof a === 'string' ? a : a && a.login)).filter(Boolean),
+    };
+    for (const f of Array.isArray(raw.fields) ? raw.fields : []) {
+        if (!f || !Object.prototype.hasOwnProperty.call(PROJECT_ITEM_FIELD_KEYS, f.name)) continue;
+        const v = singleSelectName(f.value);
+        if (v != null) out[PROJECT_ITEM_FIELD_KEYS[f.name]] = v;
+    }
+    return out;
+}
+
+module.exports = {
+    PROJECT_ITEMS_PER_PAGE, PROJECT_ITEMS_MAX_PAGES, PROJECT_ITEM_FIELD_KEYS,
+    projectRestBasePath, projectItemFieldIds, projectItemsFirstPath, nextPagePath,
+    readConditionalResponse, singleSelectName, restItemToGhItem,
+};

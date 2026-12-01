@@ -19,6 +19,7 @@ const {
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
+const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
 
 const execFileP = promisify(execFile);
@@ -200,12 +201,13 @@ async function getFields(owner, number, token) {
     return map;
 }
 
-/** 指定 Issue 番号に対応する project item id を返す（無ければ null） */
+/**
+ * 指定 Issue 番号に対応する project item id を返す（無ければ null）。
+ * {@link listItems} を使う（REST＋ETag なので、変わっていなければ 0 点・#2698）。
+ */
 async function findItemId(owner, number, issueNumber, token) {
-    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'findItemId' });
-    const items = JSON.parse(out).items || [];
-    const it = items.find(i => i.content && i.content.number === issueNumber);
-    return it ? it.id : null;
+    const it = (await listItems(owner, number, token)).find((i) => i.issue === issueNumber);
+    return it ? it.itemId : null;
 }
 
 /**
@@ -235,12 +237,93 @@ function normalizeProjectItem(i) {
     };
 }
 
+// listItems の REST＋ETag の覚え（#2698）。キーは `owner/number`。daemon のメモリだけに持ち、
+// 再起動のあとは 1 回だけ取り直す。値は { base, fieldIds, pages: Map<path, {etag, link, items}> }
+const restItemsCache = new Map();
+
+/**
+ * REST を 1 回、`--include` 付きで流し、状態・ETag・Link・本文を返す。gh は 304 を終了コード 1 で返すので、
+ * 304 と 404 は投げずに状態として返す（404 は orgs / users の見分けに使う）。
+ * @param {Function} ghFn gh と同じ形
+ * @param {string} path
+ * @param {string|null} etag 前回の ETag（あれば If-None-Match で送る）
+ * @param {{token?:string, caller:string}} opts
+ * @returns {Promise<{status:number|null, etag:string|null, link:string|null, body:string}>}
+ */
+async function ghRestConditional(ghFn, path, etag, opts) {
+    const args = ['api', '--include', ...(etag ? ['-H', `If-None-Match: ${etag}`] : []), path];
+    try {
+        return projectRest.readConditionalResponse(await ghFn(args, opts));
+    } catch (e) {
+        const r = projectRest.readConditionalResponse(e && e.stdout);
+        if (r.status === 304 || r.status === 404) return r;
+        throw e;
+    }
+}
+
+/**
+ * Project の全 item を REST で読む（#2698）。ページごとに ETag を覚え、次からは `If-None-Match` を送る。
+ * 304（変わっていない）は上限に数えないので、多くの回が 0 点になる。正規化は gh の item-list と同じ
+ * （{@link projectRest.restItemToGhItem} → {@link normalizeProjectItem}）。
+ * @param {string} owner
+ * @param {number} number
+ * @param {string} token
+ * @param {{gh?:Function, cache?:Map}} [deps] テスト用
+ * @returns {Promise<Array<object>>}
+ */
+async function listItemsRest(owner, number, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const cache = deps.cache || restItemsCache;
+    const key = `${owner}/${number}`;
+    let entry = cache.get(key);
+    if (!entry) {
+        let base = projectRest.projectRestBasePath('orgs', owner, number);
+        let res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
+        if (res.status === 404) {
+            base = projectRest.projectRestBasePath('users', owner, number);
+            res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
+        }
+        if (res.status !== 200) throw new Error(`project fields: HTTP ${res.status}`);
+        entry = { base, fieldIds: projectRest.projectItemFieldIds(JSON.parse(res.body)), pages: new Map() };
+        cache.set(key, entry);
+    }
+    const pages = new Map();
+    const items = [];
+    let path = projectRest.projectItemsFirstPath(entry.base, entry.fieldIds);
+    for (let n = 0; path && n < projectRest.PROJECT_ITEMS_MAX_PAGES; n++) {
+        const prev = entry.pages.get(path);
+        const res = await ghRestConditional(ghFn, path, prev ? prev.etag : null, { token, caller: 'listItems' });
+        let page;
+        if (res.status === 304 && prev) {
+            page = prev;
+        } else if (res.status === 200) {
+            const raw = JSON.parse(res.body);
+            page = {
+                etag: res.etag,
+                link: res.link,
+                items: (Array.isArray(raw) ? raw : []).map(projectRest.restItemToGhItem).filter(Boolean).map(normalizeProjectItem),
+            };
+        } else {
+            throw new Error(`project items: HTTP ${res.status}`);
+        }
+        pages.set(path, page);
+        items.push(...page.items);
+        path = projectRest.nextPagePath(page.link);
+    }
+    // 辿らなかったページの覚えは捨てる（件数が減ったとき・並びが変わったとき）
+    entry.pages = pages;
+    return items.map((i) => ({ ...i, labels: [...i.labels], assignees: [...i.assignees] }));
+}
+
 /**
  * Project の全 item をフィールド値つきで返す（daemon のポーリング用）。
+ * 既定は REST＋ETag（{@link listItemsRest}・#2698）。`AUTOPILOT_ITEMS_READS=graphql` で従来の
+ * `gh project item-list`（GraphQL・1 回約 100 点）に戻せる。
  * 正規化は {@link normalizeProjectItem}（純粋）に委譲する。
  * @returns {Array<{issue, itemId, status, aiStatus, labels, hitlLabel, kind, size, title}>}
  */
 async function listItems(owner, number, token) {
+    if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return listItemsRest(owner, number, token);
     const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'listItems' });
     const items = JSON.parse(out).items || [];
     return items
@@ -1043,7 +1126,7 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    getProject, getFields, listItems, listItemsRest, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

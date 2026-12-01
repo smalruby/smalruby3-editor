@@ -28,7 +28,7 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 
 ## 1b. 俯瞰ボード再取得の GraphQL 節約（read 一点集中の緩和）
 
-`refreshBoard`（`gh project item-list` ≈ 100 GraphQL pt / enrichment）は read GraphQL の最大消費源。
+`refreshBoard`（`listItems` / enrichment）は read の最大消費源だった（`listItems` は REST＋ETag になり、変わっていなければ 0 点・下の 2.）。
 以下を守る（純粋関数 `shouldReuseItemsCache` / `shouldRefreshBoardPeriodic` + daemon の I/O）:
 
 - **listItems の重複排除**: `tick` が取得した item スナップショットを `state.itemsCache` に保存し、
@@ -47,6 +47,12 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   （例: `getIssueMeta` は body/labels/state を REST 1 回で取る。GraphQL の
   `gh issue view` を 2 回呼ぶより安い）。
 - N 件ループで単発 GraphQL を N 回叩く実装は逸脱（alias バッチにするか REST へ）。
+- **何度も読む一覧**（Project の項目 `listItems`）= **REST＋ETag**（#2698）。ページごとに `ETag` を daemon の
+  メモリに覚え、次から `If-None-Match` を送る。**304（変わっていない）は上限に数えない**ので、変わっていなければ 0 点
+  （`gh project item-list` は GraphQL で 1 回約 100 点）。正規化は `project-rest.js` の `restItemToGhItem` →
+  `normalizeProjectItem` で item-list と同じ形にする。`AUTOPILOT_ITEMS_READS=graphql` で従来へ戻せる。
+  ETag を使うときは `gh api --include` を呼び出し側で付けて頭を読む（gh は 304 を終了コード 1 で返すので、
+  `e.stdout` の状態で見分ける）。`gh project item-list` を新しく足さない（`findItemId` も `listItems` を使う）。
 
 ## 3. 問い合わせ対象の限定
 
@@ -73,7 +79,7 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   GraphQL を残り 0 として `rateLimitPlan` に渡し、低い優先の処理を止める。
 - 人間のボタンの口が上限で失敗したら、gh のコマンド行を返さず、`rateLimitSurfaceMessage` で何が起きたかと
   戻る時刻を返す。
-- **新しい定期ポーリングタイマーを安易に追加しない**。俯瞰ボードの再取得（`listItems` ≈
+- **新しい定期ポーリングタイマーを安易に追加しない**。俯瞰ボードの再取得（当時の `listItems` ≈
   100 GraphQL ポイント/回）を 60 秒タイマーで回した旧実装は、read トークンの GraphQL 予算
   5000/h を単独で超過した。更新はオンデマンド（`POST /refresh`）か tick 便乗にする。
   ブラウザ側のポーリングは**キャッシュ（`GET /board`）を読むだけ**にして GitHub に触らせない。
