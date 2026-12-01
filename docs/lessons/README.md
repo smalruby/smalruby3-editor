@@ -684,8 +684,9 @@ design.md の「中 2 のコース」。コースの ✓ もこれで数える�
 
 ![じゅんびチェックの結果（くり返しと変数をまちがえて「おすすめ」が出たところ・1300×600）](screenshots/0902-ctrl-readiness-result-recommended-1300x600.png)
 
-- **始め方**: 新しい作品（ネコ）から始める。1-1 だけは生徒が拡張機能を足し（ヒントの 2 ページ目が「拡張機能を追加」を指す）、
-  ほかは `setup.extensions: ['smalrubotS1']` で読みこんでおく。
+- **始め方**: 新しい作品から始め、ネコをロボット（ライブラリの「Retro Robot」）に置きかえる（どのチャレンジも
+  `setup.sprites: ['Retro Robot']`。スプライトの名前は言語によらず「Retro Robot」）。1-1 だけは生徒が拡張機能を足し
+  （ヒントの 2 ページ目が「拡張機能を追加」を指す）、ほかは `setup.extensions: ['smalrubotS1']` で読みこんでおく。
 - **練習用の基板**: 実機がつながっていなければ、拡張機能の練習用の基板で動く。センサーの値を変えて試すページは
   `practice-board`（`HINT_TARGETS.PRACTICE_BOARD`。パネルか、たたんだときの「練習用の基板」のボタン）を指す。ヒントの吹き出しは
   パネルにかぶせない（`hint-targets.js` の `AVOID_SELECTORS`）。

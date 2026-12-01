@@ -3079,9 +3079,11 @@ const chatLesson5 = defineLesson({
 // 拡張機能が練習用の基板を使う（パネルのスライダー・ボタンでセンサーの値を変える）。判定は拡張機能が出した命令と
 // 読んだセンサーの値の記録（goal の boardCommand / sensorRead）で見て、実機でも練習用の基板でも同じに通す。
 // 手元に無いセンサーの代わりにほかのセンサーを使ってもよいので、`whenSensor` にはセンサーの種類を書かない（#2158 Q7）。
-// どのチャレンジも新しい作品（ネコ）から始める。1-1 だけは生徒が拡張機能を足す（つなぎ方を覚える）
+// どのチャレンジも新しい作品から始め、ネコをロボット（ライブラリの Retro Robot）に置きかえる（setup.sprites・#2685）。
+// 1-1 だけは生徒が拡張機能を足す（つなぎ方を覚える）
 const CTRL_EXTENSION = 'smalrubotS1';
-const CTRL_START = { extensions: [CTRL_EXTENSION] };
+const CTRL_SPRITES = ['Retro Robot'];
+const CTRL_START = { sprites: CTRL_SPRITES, extensions: [CTRL_EXTENSION] };
 // 基準のセンサーは赤外線センサー（フォトリフレクタ）(A4)。授業では天井に向けて明るさセンサーとしても使い、明るいと
 // 小さく（30 くらい）、暗いと大きい（300 くらい）。光センサー (A6) を入れている学校が少ないので、光センサーは代わりに
 // 使ってよいセンサーにまわす（#2674）。拡張機能の値は基板の生の値（0〜1023）のまま
@@ -3187,6 +3189,8 @@ const ctrlLesson1 = defineLesson({
             id: 'ctrl-l1-measure',
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
             task: challengeMessage('ctrl-l1-measure', 'task'),
+            // 拡張機能は子どもが足すので、ロボットへの置きかえだけ
+            setup: { sprites: CTRL_SPRITES },
             activityDiagram: true,
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
@@ -3721,7 +3725,7 @@ const ctrlLesson3 = defineLesson({
 // 仕事をする側（4-2）に分かれ、合図でもモーターを動かす（4-3）。ペアなら 1 人が 4-1、もう 1 人が 4-2 を同時にやって
 // 交代する。ひとりのときはチャットのコースと同じ練習相手（シマネコ）。メッシュのつなぎ方のページはチャットのコースの
 // 共通の文（connectStep）。メッシュで相手に届く名前は ja と ja-Hira で同じ（漢字を使わない）、en は別の名前
-const CTRL_MESH_START = { extensions: [CTRL_EXTENSION, 'meshV2'] };
+const CTRL_MESH_START = { sprites: CTRL_SPRITES, extensions: [CTRL_EXTENSION, 'meshV2'] };
 const CTRL_L4_WORDS = {
     ja: {
         v: '$あかるさ',
