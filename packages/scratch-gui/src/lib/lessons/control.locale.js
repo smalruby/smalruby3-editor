@@ -94,7 +94,7 @@ export const ja = {
     [`${C}ctrl-l1-touch-led.step2`]: '「旗が押されたとき」の下に、「制御」の「ずっと」をつなげよう。',
     [`${C}ctrl-l1-touch-led.step3`]: '「ずっと」の中に、「制御」の「もし〜なら でなければ」を入れよう。',
     [`${C}ctrl-l1-touch-led.step4`]:
-        '「もし」の白いところに「演算」の「〜 = 0」を入れ、左に「アーテックロボ」の「〜の値」を入れて、▼で「タッチセンサー (A2)」を選ぼう。',
+        '「もし」と「なら」のあいだに「演算」の「〜 = 0」を入れ、左に「アーテックロボ」の「〜の値」を入れて、▼で「タッチセンサー (A2)」を選ぼう。',
     [`${C}ctrl-l1-touch-led.step5`]:
         '「もし」の中に「左 のLED をオンにする」、「でなければ」の中に「左 のLED をオフにする」を入れよう。',
     [`${C}ctrl-l1-touch-led.step6`]:
@@ -112,23 +112,23 @@ export const ja = {
         'とびとびの値で表すのがデジタル、光の強さのように切れ目なく変わる量がアナログ。光センサーの値も、Studuino で 0〜1023 のデジタルの数になるよ。',
     [`${C}ctrl-l1-threshold.name`]: 'さかい目を決めよう',
     [`${C}ctrl-l1-threshold.task`]:
-        '光センサーの値がさかい目の 500 より小さければ「暗い」、そうでなければ「明るい」と言い続けよう。\n思ったとおりに言い分けなければ、手をかざして値を確かめ、500 を変えよう',
+        '光センサーの値がさかい目の 250 より小さければ「暗い」、そうでなければ「明るい」と言い続けよう。\n思ったとおりにならなければ、手をかざして値を確かめ、250 を変えよう',
     [`${C}ctrl-l1-threshold.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。ひし形で、計測した値がさかい目より小さいかどうかで道が分かれるよ。',
     [`${C}ctrl-l1-threshold.step2`]: '「旗が押されたとき」の下に、「制御」の「ずっと」をつなげよう。',
     [`${C}ctrl-l1-threshold.step3`]: '「ずっと」の中に、「制御」の「もし〜なら でなければ」を入れよう。',
     [`${C}ctrl-l1-threshold.step4`]:
-        '「もし」の白いところに「演算」の「〜 < 500」を入れ、左に「アーテックロボ」の「光センサー (A6) の値」を入れよう。',
+        '「もし」と「なら」のあいだに「演算」の「〜 < 250」を入れ、左に「アーテックロボ」の「光センサー (A6) の値」を入れよう。',
     [`${C}ctrl-l1-threshold.step5`]:
         '「もし」の中に「暗い と言う」、「でなければ」の中に「明るい と言う」を入れよう。',
     [`${C}ctrl-l1-threshold.step6`]:
-        '緑の旗を押して、センサーに手をかざしたり、はなしたりしよう。練習用の基板なら、スライダーを 500 より小さく、大きく動かそう。',
+        '緑の旗を押して、センサーに手をかざしたり、はなしたりしよう。練習用の基板なら、スライダーを 250 より小さく、大きく動かそう。',
     [`${C}ctrl-l1-threshold.debug1`]:
-        'いつも同じことを言うときは、1-1 のように明るいときと暗いときの値をはかって、そのあいだの数に 500 を変えよう。',
+        'いつも同じことを言うときは、1-1 のように明るいときと暗いときの値をはかって、そのあいだの数に 250 を変えよう。',
     [`${C}ctrl-l1-threshold.debug2`]: '逆に言うときは、「<」を「>」にするか、「暗い」と「明るい」を入れかえよう。',
-    [`${C}ctrl-l1-threshold.quiz.question`]: 'さかい目の 500 を、教室ごとに変えることがあるのはなぜ？',
+    [`${C}ctrl-l1-threshold.quiz.question`]: 'さかい目の 250 を、教室ごとに変えることがあるのはなぜ？',
     [`${C}ctrl-l1-threshold.quiz.choice1`]: '部屋の明るさで値が変わるから',
-    [`${C}ctrl-l1-threshold.quiz.choice2`]: '500 は大きすぎて使えないから',
+    [`${C}ctrl-l1-threshold.quiz.choice2`]: '250 は小さすぎて使えないから',
     [`${C}ctrl-l1-threshold.quiz.choice3`]: 'センサーが 1 つしか無いから',
     [`${C}ctrl-l1-threshold.quiz.explanation`]:
         'センサーの値は、部屋の明るさや机の色で変わる。だから、実際にはかってからさかい目を決めるよ。決めた数がしきい値だよ。',
@@ -136,19 +136,19 @@ export const ja = {
     'gui.lessons.lesson.ctrl-l2.name': '自動で動かそう',
     [`${C}ctrl-l2-auto-light.name`]: '自動点灯 LED ライト',
     [`${C}ctrl-l2-auto-light.task`]:
-        '明るさを計測して変数「明るさ」に入れ、さかい目の 500 より小さい（暗い）ときは LED (A0) をつけ、そうでなければ消す、をずっとくり返そう。\n暗くなったら自動で点くライトの完成だよ',
+        '明るさを計測して変数「明るさ」に入れ、さかい目の 250 より小さい（暗い）ときは LED (A0) をつけ、そうでなければ消す、をずっとくり返そう。\n暗くなったら自動で点くライトの完成だよ',
     [`${C}ctrl-l2-auto-light.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。「明るさを計測する」→ ひし形で「暗い？」と判断 →「LED をつける／消す」の仕事 → もどる線でまた計測。これが計測・制御システムの形だよ。',
     [`${C}ctrl-l2-auto-light.step2`]:
         '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「明るさを (光センサー (A6) の値) にする」を入れよう（変数「明るさ」が無ければ「変数を作る」で作ろう）。',
     [`${C}ctrl-l2-auto-light.step3`]:
-        'その下に「もし〜なら でなければ」をつなげ、白いところに「〜 < 500」を入れて、左に (明るさ) を入れよう。',
+        'その下に「もし〜なら でなければ」をつなげ、「もし」と「なら」のあいだに「〜 < 250」を入れて、左に (明るさ) を入れよう。',
     [`${C}ctrl-l2-auto-light.step4`]:
         '「もし」の中に「左 のLED をオンにする」、「でなければ」の中に「左 のLED をオフにする」を入れよう。',
     [`${C}ctrl-l2-auto-light.step5`]:
-        '緑の旗を押して、センサーを手でおおったり、はなしたりしよう。練習用の基板なら、光センサーのスライダーを 500 より小さく、大きく動かそう。',
+        '緑の旗を押して、センサーを手でおおったり、はなしたりしよう。練習用の基板なら、光センサーのスライダーを 250 より小さく、大きく動かそう。',
     [`${C}ctrl-l2-auto-light.debug1`]:
-        'LED がつきっぱなしのときは、「<」の向きと 500 の数を見よう。レッスン 1 で決めたさかい目に変えてもいいよ。',
+        'LED がつきっぱなしのときは、「<」の向きと 250 の数を見よう。レッスン 1 で決めたさかい目に変えてもいいよ。',
     [`${C}ctrl-l2-auto-light.debug2`]:
         'すぐ止まってしまうときは、全部のブロックが「ずっと」の中に入っているか見よう。',
     [`${C}ctrl-l2-auto-light.quiz.question`]: 'このライトのプログラムから「ずっと」をなくすと、どうなる？',
@@ -159,19 +159,19 @@ export const ja = {
         '計測・制御システムは、計測 → 判断 → 仕事 をくり返す。くり返さないと、1 回はかったあとは明るさが変わっても LED は変わらないよ。',
     [`${C}ctrl-l2-near-light.name`]: '近づいたらつけよう',
     [`${C}ctrl-l2-near-light.task`]:
-        '赤外線センサー（フォトリフレクタ）(A4) の値が 500 より大きい（何かが近づいた）ときは LED (A0) をつけ、そうでなければ消そう。\nセンサーを替えると、同じ形のプログラムで別のシステムになるよ',
+        '赤外線センサー（フォトリフレクタ）(A4) の値が 250 より大きい（何かが近づいた）ときは LED (A0) をつけ、そうでなければ消そう。\nセンサーを替えると、同じ形のプログラムで別のシステムになるよ',
     [`${C}ctrl-l2-near-light.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。2-1 と同じ形で、計測するセンサーと、ひし形の判断だけがちがうよ。',
     [`${C}ctrl-l2-near-light.step2`]:
         '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら でなければ」を入れよう。',
     [`${C}ctrl-l2-near-light.step3`]:
-        '白いところに「〜 > 500」を入れ、左に「〜の値」を入れて、▼で「赤外線センサー（フォトリフレクタ）(A4)」を選ぼう。',
+        '「もし」と「なら」のあいだに「〜 > 250」を入れ、左に「〜の値」を入れて、▼で「赤外線センサー（フォトリフレクタ）(A4)」を選ぼう。',
     [`${C}ctrl-l2-near-light.step4`]:
         '「もし」の中に「左 のLED をオンにする」、「でなければ」の中に「左 のLED をオフにする」を入れよう。',
     [`${C}ctrl-l2-near-light.step5`]:
         '緑の旗を押して、センサーに手を近づけたり、はなしたりしよう。練習用の基板なら、赤外線センサー (A4) のスライダーを動かそう。',
     [`${C}ctrl-l2-near-light.debug1`]:
-        '近づけてもつかないときは、「>」の向きと 500 の数を見よう。手を近づけたときの値をはかって決めてもいいよ。',
+        '近づけてもつかないときは、「>」の向きと 250 の数を見よう。手を近づけたときの値をはかって決めてもいいよ。',
     [`${C}ctrl-l2-near-light.debug2`]:
         '赤外線センサーが無ければ、▼でほかのセンサーを選んでもいいよ（光センサーなら、明るくするとつく）。',
     [`${C}ctrl-l2-near-light.quiz.question`]: '人が近づいたことを知りたいときに、センサーを選ぶ決め手は？',
@@ -182,7 +182,7 @@ export const ja = {
         'センサーは、計測したいもの（明るさ・近さ・ふれたか・音）に合わせて選ぶ。センサーを替えると、同じ形のプログラムで別のシステムになるよ。',
     [`${C}ctrl-l2-read-diagram.name`]: '図から作ろう：夜だけ押しボタン式',
     [`${C}ctrl-l2-read-diagram.task`]:
-        '図を読んで、暗い（光センサーの値が 500 より小さい）「かつ」タッチセンサーを押している ときだけ LED (A0) をつけ、そうでなければ消すプログラムを作ろう。',
+        '図を読んで、暗い（光センサーの値が 250 より小さい）「かつ」タッチセンサーを押している ときだけ LED (A0) をつけ、そうでなければ消すプログラムを作ろう。',
     [`${C}ctrl-l2-read-diagram.explanation`]:
         '夜だけ、ボタンを押すと明かりがつくしくみ。ひし形の判断は、2 つの条件の両方に合うかどうか。図だけを見て作ってみよう。',
     [`${C}ctrl-l2-read-diagram.quiz.question`]: '2 つの条件の両方に合うときだけ動かすには、どのブロックを使う？',
@@ -235,19 +235,20 @@ export const ja = {
         'サーボモーターは角度を決めて止まるので、スイッチを押す・ふたを開けるのに向いている。DC モーターはタイヤを回すのに向いているよ。',
     [`${C}ctrl-l3-auto-switch.name`]: '自動スイッチを作ろう',
     [`${C}ctrl-l3-auto-switch.task`]:
-        '光センサーの値が 500 より小さい（暗い）ときはアームを 90 度にしてスイッチを押し、そうでなければ 0 度にもどそう。\n暗くなったら自動でスイッチを入れるしくみだよ',
+        '光センサーの値が 250 より小さい（暗い）ときはアームを 90 度にしてスイッチを押し、そうでなければ 0 度にもどそう。\n暗くなったら自動でスイッチを入れるしくみだよ',
     [`${C}ctrl-l3-auto-switch.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。自動点灯 LED ライトの「LED」を「アーム」に替えた形だよ。',
     [`${C}ctrl-l3-auto-switch.step2`]:
         '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら でなければ」を入れよう。',
-    [`${C}ctrl-l3-auto-switch.step3`]: '白いところに「〜 < 500」を入れ、左に「光センサー (A6) の値」を入れよう。',
+    [`${C}ctrl-l3-auto-switch.step3`]:
+        '「もし」と「なら」のあいだに「〜 < 250」を入れ、左に「光センサー (A6) の値」を入れよう。',
     [`${C}ctrl-l3-auto-switch.step4`]:
         '「もし」の中に「1 秒でアームを 90 度に曲げる」、「でなければ」の中に「1 秒でアームを 0 度に曲げる」を入れよう。',
     [`${C}ctrl-l3-auto-switch.step5`]:
         '緑の旗を押して、センサーを手でおおったり、はなしたりしよう。練習用の基板なら、光センサーのスライダーを動かして、アームの角度を見よう。',
     [`${C}ctrl-l3-auto-switch.debug1`]: '逆に動くときは、「<」の向きか、90 と 0 を入れかえよう。',
     [`${C}ctrl-l3-auto-switch.debug2`]:
-        '光センサーが無ければ、▼でほかのセンサーを選んでもいいよ（値が 500 より小さいときに 90 度になる）。',
+        '光センサーが無ければ、▼でほかのセンサーを選んでもいいよ（値が 250 より小さいときに 90 度になる）。',
     [`${C}ctrl-l3-auto-switch.quiz.question`]:
         'アームの力が足りずスイッチを押せない。力（トルク）を大きくする工夫は？',
     [`${C}ctrl-l3-auto-switch.quiz.choice1`]: 'ギヤ比を変えて大きい歯車を回す',
@@ -263,7 +264,7 @@ export const ja = {
     [`${C}ctrl-l3-bumper-car.step2`]:
         '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら でなければ」を入れよう。',
     [`${C}ctrl-l3-bumper-car.step3`]:
-        '白いところに「〜 = 0」を入れ、左に「〜の値」を入れて、▼で「タッチセンサー (A2)」を選ぼう。',
+        '「もし」と「なら」のあいだに「〜 = 0」を入れ、左に「〜の値」を入れて、▼で「タッチセンサー (A2)」を選ぼう。',
     [`${C}ctrl-l3-bumper-car.step4`]:
         '「もし」の中に「止める (M1, M2)」、「でなければ」の中に「進める (M1, M2)」を入れよう（「アーテックロボ」のいちばん上のブロックの ▼）。',
     [`${C}ctrl-l3-bumper-car.step5`]:
@@ -301,13 +302,13 @@ export const ja = {
         'IoT は、身のまわりのモノがネットワークにつながり、はなれた場所のセンサーの値などで機器を動かすしくみ。メッシュはそのネットワークの役目だよ。',
     [`${C}ctrl-l4-receive-led.name`]: '届いた明るさで LED',
     [`${C}ctrl-l4-receive-led.task`]:
-        '仕事をする側になろう。メッシュで届いた「あかるさ」が 500 より小さい（相手のところが暗い）ときは LED (A0) をつけ、そうでなければ消そう。\nひとりなら、練習相手の「明るくする」「暗くする」ボタンで、あかるさを変えよう',
+        '仕事をする側になろう。メッシュで届いた「あかるさ」が 250 より小さい（相手のところが暗い）ときは LED (A0) をつけ、そうでなければ消そう。\nひとりなら、練習相手の「明るくする」「暗くする」ボタンで、あかるさを変えよう',
     [`${C}ctrl-l4-receive-led.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。計測は相手（シマネコ）がして、自分は届いた値で判断して仕事をするよ。計測する側と仕事をする側が別の場所にある。',
     [`${C}ctrl-l4-receive-led.step3`]:
         '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら でなければ」を入れよう。',
     [`${C}ctrl-l4-receive-led.step4`]:
-        '白いところに「〜 < 500」を入れ、左に「メッシュ」の「(　) センサーの値」を入れて、▼で「あかるさ」を選ぼう。相手のあかるさが届くと ▼ に出る（ひとりなら、先に練習相手のパネルの「暗くする」を押そう）。',
+        '「もし」と「なら」のあいだに「〜 < 250」を入れ、左に「メッシュ」の「(　) センサーの値」を入れて、▼で「あかるさ」を選ぼう。相手のあかるさが届くと ▼ に出る（ひとりなら、先に練習相手のパネルの「暗くする」を押そう）。',
     [`${C}ctrl-l4-receive-led.step5`]:
         '「もし」の中に「左 のLED をオンにする」、「でなければ」の中に「左 のLED をオフにする」を入れよう。',
     [`${C}ctrl-l4-receive-led.step6`]:
@@ -344,7 +345,7 @@ export const ja = {
     'gui.lessons.lesson.ctrl-l5.name': '計測・制御システムを作ろう',
     [`${C}ctrl-l5-hallway.name`]: '図から作ろう：暗いろうかを自動で照らす',
     [`${C}ctrl-l5-hallway.task`]:
-        '図を読んで、人が近づいた（赤外線センサー (A4) の値が 500 より大きい）「かつ」暗い（光センサーの値が 500 より小さい）ときに、LED (A0) を 3 秒つけるプログラムを作ろう。\nできたら、自分の工夫を足して作品にしよう',
+        '図を読んで、人が近づいた（赤外線センサー (A4) の値が 250 より大きい）「かつ」暗い（光センサーの値が 250 より小さい）ときに、LED (A0) を 3 秒つけるプログラムを作ろう。\nできたら、自分の工夫を足して作品にしよう',
     [`${C}ctrl-l5-hallway.explanation`]:
         '夜のろうかで、人が来たときだけ明かりをつけて電気を節約するシステム。図だけを見て作ってみよう。',
     [`${C}ctrl-l5-hallway.quiz.question`]: 'このシステムで、昼に人が来たら LED はどうなる？',
@@ -355,15 +356,15 @@ export const ja = {
         '「近づいた」かつ「暗い」の両方に合うときだけつく。昼は明るいので、人が来てもつかない。むだな電気を使わない工夫だよ。',
     [`${C}ctrl-l5-fridge.name`]: '冷蔵庫の開けっぱなしを知らせる',
     [`${C}ctrl-l5-fridge.task`]:
-        '冷蔵庫の中の光センサーの値が 500 より大きい（とびらが開いて明るい）あいだ、LED (A0) を 0.5 秒ごとに点滅させて知らせよう。閉じたら（暗い）消そう。\nできたら、時間をはかって長く開いたときだけ知らせるなど、自分の工夫を足そう',
+        '冷蔵庫の中の光センサーの値が 250 より大きい（とびらが開いて明るい）あいだ、LED (A0) を 0.5 秒ごとに点滅させて知らせよう。閉じたら（暗い）消そう。\nできたら、時間をはかって長く開いたときだけ知らせるなど、自分の工夫を足そう',
     [`${C}ctrl-l5-fridge.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。明るい（開いている）ほうの道で、LED をつけて消すをくり返すよ。',
     [`${C}ctrl-l5-fridge.step2`]:
-        '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら でなければ」を入れて、白いところに「(光センサー (A6) の値) > 500」を入れよう。',
+        '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら でなければ」を入れて、「もし」と「なら」のあいだに「(光センサー (A6) の値) > 250」を入れよう。',
     [`${C}ctrl-l5-fridge.step3`]:
         '「もし」の中に「LED をオンにする・0.5 秒待つ・LED をオフにする・0.5 秒待つ」、「でなければ」の中に「LED をオフにする」を入れよう。',
     [`${C}ctrl-l5-fridge.step4`]:
-        '緑の旗を押して、センサーを明るくしたり暗くしたりしよう。練習用の基板なら、光センサーのスライダーを 500 より大きく、小さく動かそう。',
+        '緑の旗を押して、センサーを明るくしたり暗くしたりしよう。練習用の基板なら、光センサーのスライダーを 250 より大きく、小さく動かそう。',
     [`${C}ctrl-l5-fridge.debug1`]: '点滅しないときは、「オフにする」のあとにも「0.5 秒待つ」があるか見よう。',
     [`${C}ctrl-l5-fridge.debug2`]: '光センサーが無ければ、▼でほかのセンサーを選んでもいいよ。',
     [`${C}ctrl-l5-fridge.quiz.question`]: '「開けっぱなし」を知らせるのに、光センサーを選んだのはなぜ？',
@@ -374,15 +375,15 @@ export const ja = {
         '冷蔵庫の中は、とびらを閉じると暗く、開けると明るくなる。知りたいこと（開いたか）が、計測できる量（明るさ）に変わるセンサーを選ぶよ。',
     [`${C}ctrl-l5-trash-can.name`]: '自動で開くごみ箱',
     [`${C}ctrl-l5-trash-can.task`]:
-        '手を近づけたら（赤外線センサー (A4) の値が 500 より大きい）、0.5 秒でアームを 90 度にしてふたを開け、2 秒待って 0 度にもどして閉めよう。\nできたら、開いている時間や角度など、自分の工夫を足そう',
+        '手を近づけたら（赤外線センサー (A4) の値が 250 より大きい）、0.5 秒でアームを 90 度にしてふたを開け、2 秒待って 0 度にもどして閉めよう。\nできたら、開いている時間や角度など、自分の工夫を足そう',
     [`${C}ctrl-l5-trash-can.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。近づいたときだけ「開ける → 待つ → 閉める」の仕事をするよ。',
     [`${C}ctrl-l5-trash-can.step2`]:
-        '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら」を入れて、白いところに「(赤外線センサー (A4) の値) > 500」を入れよう。',
+        '「旗が押されたとき」の下に「ずっと」をつなげ、その中に「もし〜なら」を入れて、「もし」と「なら」のあいだに「(赤外線センサー (A4) の値) > 250」を入れよう。',
     [`${C}ctrl-l5-trash-can.step3`]:
         '「もし」の中に「0.5 秒でアームを 90 度に曲げる・2 秒待つ・0.5 秒でアームを 0 度に曲げる」を入れよう。',
     [`${C}ctrl-l5-trash-can.step4`]:
-        '緑の旗を押して、センサーに手を近づけよう。練習用の基板なら、赤外線センサー (A4) のスライダーを 500 より大きくして、アームの角度を見よう。',
+        '緑の旗を押して、センサーに手を近づけよう。練習用の基板なら、赤外線センサー (A4) のスライダーを 250 より大きくして、アームの角度を見よう。',
     [`${C}ctrl-l5-trash-can.debug1`]: 'ふたがすぐ閉まるときは、「2 秒待つ」の数を大きくしよう。',
     [`${C}ctrl-l5-trash-can.debug2`]: 'ふたが重くて開かないときは、てこを使うなど、しくみを工夫しよう。',
     [`${C}ctrl-l5-trash-can.quiz.question`]: 'ふたをさわらずに開けられると、どんなよいことがある？',
@@ -399,7 +400,7 @@ export const ja = {
     [`${C}ctrl-l5-slow-car.step2`]:
         '最初から入っているのは、近い（700 より大きい）と止まり、そうでなければ進む車のプログラム。この「でなければ」の中に足していくよ。',
     [`${C}ctrl-l5-slow-car.step3`]:
-        '「でなければ」の中の「進める (M1, M2)」の上に、「もし〜なら でなければ」を入れ、白いところに「(赤外線センサー (A4) の値) > 300」を入れよう。',
+        '「でなければ」の中の「進める (M1, M2)」の上に、「もし〜なら でなければ」を入れ、「もし」と「なら」のあいだに「(赤外線センサー (A4) の値) > 300」を入れよう。',
     [`${C}ctrl-l5-slow-car.step4`]:
         '新しい「もし」の中に「左 のDCモーターの速度を 20 にする」「右 の〜を 20 にする」、「でなければ」の中に 60 の 2 つを入れよう。',
     [`${C}ctrl-l5-slow-car.step5`]:
@@ -528,7 +529,7 @@ export const jaHira = {
     [`${C}ctrl-l1-touch-led.step2`]: '「はたが おされたとき」の したに、「せいぎょ」の「ずっと」を つなげよう。',
     [`${C}ctrl-l1-touch-led.step3`]: '「ずっと」の なかに、「せいぎょ」の「もし〜なら でなければ」を いれよう。',
     [`${C}ctrl-l1-touch-led.step4`]:
-        '「もし」の しろいところに「えんざん」の「〜 = 0」を いれ、ひだりに「アーテックロボ」の「〜の あたい」を いれて、▼で「タッチセンサー (A2)」を えらぼう。',
+        '「もし」と「なら」の あいだに「えんざん」の「〜 = 0」を いれ、ひだりに「アーテックロボ」の「〜の あたい」を いれて、▼で「タッチセンサー (A2)」を えらぼう。',
     [`${C}ctrl-l1-touch-led.step5`]:
         '「もし」の なかに「ひだり の LED を オンにする」、「でなければ」の なかに「ひだり の LED を オフにする」を いれよう。',
     [`${C}ctrl-l1-touch-led.step6`]:
@@ -546,43 +547,43 @@ export const jaHira = {
         'とびとびの あたいで あらわすのが デジタル、ひかりの つよさのように きれめなく かわる りょうが アナログ。ひかりセンサーの あたいも、スタディーノで 0〜1023 の デジタルの かずに なるよ。',
     [`${C}ctrl-l1-threshold.name`]: 'さかいめを きめよう',
     [`${C}ctrl-l1-threshold.task`]:
-        'ひかりセンサーの あたいが さかいめの 500 より ちいさければ「くらい」、そうでなければ「あかるい」と いいつづけよう。\nおもったとおりに いいわけなければ、てを かざして あたいを たしかめ、500 を かえよう',
+        'ひかりセンサーの あたいが さかいめの 250 より ちいさければ「くらい」、そうでなければ「あかるい」と いいつづけよう。\nおもったとおりに ならなければ、てを かざして あたいを たしかめ、250 を かえよう',
     [`${C}ctrl-l1-threshold.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。ひしがたで、けいそくした あたいが さかいめより ちいさいかどうかで みちが わかれるよ。',
     [`${C}ctrl-l1-threshold.step2`]: '「はたが おされたとき」の したに、「せいぎょ」の「ずっと」を つなげよう。',
     [`${C}ctrl-l1-threshold.step3`]: '「ずっと」の なかに、「せいぎょ」の「もし〜なら でなければ」を いれよう。',
     [`${C}ctrl-l1-threshold.step4`]:
-        '「もし」の しろいところに「えんざん」の「〜 < 500」を いれ、ひだりに「アーテックロボ」の「ひかりセンサー (A6) の あたい」を いれよう。',
+        '「もし」と「なら」の あいだに「えんざん」の「〜 < 250」を いれ、ひだりに「アーテックロボ」の「ひかりセンサー (A6) の あたい」を いれよう。',
     [`${C}ctrl-l1-threshold.step5`]:
         '「もし」の なかに「くらい と いう」、「でなければ」の なかに「あかるい と いう」を いれよう。',
     [`${C}ctrl-l1-threshold.step6`]:
-        'みどりのはたを おして、センサーに てを かざしたり、はなしたり しよう。れんしゅうようの きばんなら、スライダーを 500 より ちいさく、おおきく うごかそう。',
+        'みどりのはたを おして、センサーに てを かざしたり、はなしたり しよう。れんしゅうようの きばんなら、スライダーを 250 より ちいさく、おおきく うごかそう。',
     [`${C}ctrl-l1-threshold.debug1`]:
-        'いつも おなじことを いうときは、1-1 のように あかるいときと くらいときの あたいを はかって、その あいだの かずに 500 を かえよう。',
+        'いつも おなじことを いうときは、1-1 のように あかるいときと くらいときの あたいを はかって、その あいだの かずに 250 を かえよう。',
     [`${C}ctrl-l1-threshold.debug2`]:
         'ぎゃくに いうときは、「<」を「>」に するか、「くらい」と「あかるい」を いれかえよう。',
-    [`${C}ctrl-l1-threshold.quiz.question`]: 'さかいめの 500 を、きょうしつごとに かえることが あるのは なぜ？',
+    [`${C}ctrl-l1-threshold.quiz.question`]: 'さかいめの 250 を、きょうしつごとに かえることが あるのは なぜ？',
     [`${C}ctrl-l1-threshold.quiz.choice1`]: 'へやの あかるさで あたいが かわるから',
-    [`${C}ctrl-l1-threshold.quiz.choice2`]: '500 は おおきすぎて つかえないから',
+    [`${C}ctrl-l1-threshold.quiz.choice2`]: '250 は ちいさすぎて つかえないから',
     [`${C}ctrl-l1-threshold.quiz.choice3`]: 'センサーが 1 つしか ないから',
     [`${C}ctrl-l1-threshold.quiz.explanation`]:
         'センサーの あたいは、へやの あかるさや つくえの いろで かわる。だから、じっさいに はかってから さかいめを きめるよ。きめた かずが しきいちだよ。',
     'gui.lessons.lesson.ctrl-l2.name': 'じどうで うごかそう',
     [`${C}ctrl-l2-auto-light.name`]: 'じどう てんとう LED ライト',
     [`${C}ctrl-l2-auto-light.task`]:
-        'あかるさを けいそくして へんすう「あかるさ」に いれ、さかいめの 500 より ちいさい（くらい）ときは LED (A0) を つけ、そうでなければ けす、を ずっと くりかえそう。\nくらく なったら じどうで つく ライトの かんせいだよ',
+        'あかるさを けいそくして へんすう「あかるさ」に いれ、さかいめの 250 より ちいさい（くらい）ときは LED (A0) を つけ、そうでなければ けす、を ずっと くりかえそう。\nくらく なったら じどうで つく ライトの かんせいだよ',
     [`${C}ctrl-l2-auto-light.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。「あかるさを けいそくする」→ ひしがたで「くらい？」と はんだん →「LED を つける／けす」の しごと → もどるせんで また けいそく。これが けいそく・せいぎょ システムの かたちだよ。',
     [`${C}ctrl-l2-auto-light.step2`]:
         '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「あかるさを (ひかりセンサー (A6) の あたい) にする」を いれよう（へんすう「あかるさ」が なければ「へんすうを つくる」で つくろう）。',
     [`${C}ctrl-l2-auto-light.step3`]:
-        'その したに「もし〜なら でなければ」を つなげ、しろいところに「〜 < 500」を いれて、ひだりに (あかるさ) を いれよう。',
+        'その したに「もし〜なら でなければ」を つなげ、「もし」と「なら」の あいだに「〜 < 250」を いれて、ひだりに (あかるさ) を いれよう。',
     [`${C}ctrl-l2-auto-light.step4`]:
         '「もし」の なかに「ひだり の LED を オンにする」、「でなければ」の なかに「ひだり の LED を オフにする」を いれよう。',
     [`${C}ctrl-l2-auto-light.step5`]:
-        'みどりのはたを おして、センサーを てで おおったり、はなしたり しよう。れんしゅうようの きばんなら、ひかりセンサーの スライダーを 500 より ちいさく、おおきく うごかそう。',
+        'みどりのはたを おして、センサーを てで おおったり、はなしたり しよう。れんしゅうようの きばんなら、ひかりセンサーの スライダーを 250 より ちいさく、おおきく うごかそう。',
     [`${C}ctrl-l2-auto-light.debug1`]:
-        'LED が つきっぱなしの ときは、「<」の むきと 500 の かずを みよう。レッスン 1 で きめた さかいめに かえても いいよ。',
+        'LED が つきっぱなしの ときは、「<」の むきと 250 の かずを みよう。レッスン 1 で きめた さかいめに かえても いいよ。',
     [`${C}ctrl-l2-auto-light.debug2`]:
         'すぐ とまって しまうときは、ぜんぶの ブロックが「ずっと」の なかに はいっているか みよう。',
     [`${C}ctrl-l2-auto-light.quiz.question`]: 'この ライトの プログラムから「ずっと」を なくすと、どうなる？',
@@ -593,19 +594,19 @@ export const jaHira = {
         'けいそく・せいぎょ システムは、けいそく → はんだん → しごと を くりかえす。くりかえさないと、1 かい はかった あとは あかるさが かわっても LED は かわらないよ。',
     [`${C}ctrl-l2-near-light.name`]: 'ちかづいたら つけよう',
     [`${C}ctrl-l2-near-light.task`]:
-        'せきがいせんセンサー（フォトリフレクタ）(A4) の あたいが 500 より おおきい（なにかが ちかづいた）ときは LED (A0) を つけ、そうでなければ けそう。\nセンサーを かえると、おなじ かたちの プログラムで べつの システムに なるよ',
+        'せきがいせんセンサー（フォトリフレクタ）(A4) の あたいが 250 より おおきい（なにかが ちかづいた）ときは LED (A0) を つけ、そうでなければ けそう。\nセンサーを かえると、おなじ かたちの プログラムで べつの システムに なるよ',
     [`${C}ctrl-l2-near-light.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。2-1 と おなじ かたちで、けいそくする センサーと、ひしがたの はんだんだけが ちがうよ。',
     [`${C}ctrl-l2-near-light.step2`]:
         '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら でなければ」を いれよう。',
     [`${C}ctrl-l2-near-light.step3`]:
-        'しろいところに「〜 > 500」を いれ、ひだりに「〜の あたい」を いれて、▼で「せきがいせんセンサー（フォトリフレクタ）(A4)」を えらぼう。',
+        '「もし」と「なら」の あいだに「〜 > 250」を いれ、ひだりに「〜の あたい」を いれて、▼で「せきがいせんセンサー（フォトリフレクタ）(A4)」を えらぼう。',
     [`${C}ctrl-l2-near-light.step4`]:
         '「もし」の なかに「ひだり の LED を オンにする」、「でなければ」の なかに「ひだり の LED を オフにする」を いれよう。',
     [`${C}ctrl-l2-near-light.step5`]:
         'みどりのはたを おして、センサーに てを ちかづけたり、はなしたり しよう。れんしゅうようの きばんなら、せきがいせんセンサー (A4) の スライダーを うごかそう。',
     [`${C}ctrl-l2-near-light.debug1`]:
-        'ちかづけても つかないときは、「>」の むきと 500 の かずを みよう。てを ちかづけたときの あたいを はかって きめても いいよ。',
+        'ちかづけても つかないときは、「>」の むきと 250 の かずを みよう。てを ちかづけたときの あたいを はかって きめても いいよ。',
     [`${C}ctrl-l2-near-light.debug2`]:
         'せきがいせんセンサーが なければ、▼で ほかの センサーを えらんでも いいよ（ひかりセンサーなら、あかるく すると つく）。',
     [`${C}ctrl-l2-near-light.quiz.question`]: 'ひとが ちかづいたことを しりたいときに、センサーを えらぶ きめては？',
@@ -616,7 +617,7 @@ export const jaHira = {
         'センサーは、けいそくしたいもの（あかるさ・ちかさ・ふれたか・おと）に あわせて えらぶ。センサーを かえると、おなじ かたちの プログラムで べつの システムに なるよ。',
     [`${C}ctrl-l2-read-diagram.name`]: 'ずから つくろう：よるだけ おしボタンしき',
     [`${C}ctrl-l2-read-diagram.task`]:
-        'ずを よんで、くらい（ひかりセンサーの あたいが 500 より ちいさい）「かつ」タッチセンサーを おしている ときだけ LED (A0) を つけ、そうでなければ けす プログラムを つくろう。',
+        'ずを よんで、くらい（ひかりセンサーの あたいが 250 より ちいさい）「かつ」タッチセンサーを おしている ときだけ LED (A0) を つけ、そうでなければ けす プログラムを つくろう。',
     [`${C}ctrl-l2-read-diagram.explanation`]:
         'よるだけ、ボタンを おすと あかりが つく しくみ。ひしがたの はんだんは、2 つの じょうけんの りょうほうに あうかどうか。ずだけを みて つくってみよう。',
     [`${C}ctrl-l2-read-diagram.quiz.question`]:
@@ -671,20 +672,20 @@ export const jaHira = {
         'サーボモーターは かくどを きめて とまるので、スイッチを おす・ふたを あけるのに むいている。DC モーターは タイヤを まわすのに むいているよ。',
     [`${C}ctrl-l3-auto-switch.name`]: 'じどう スイッチを つくろう',
     [`${C}ctrl-l3-auto-switch.task`]:
-        'ひかりセンサーの あたいが 500 より ちいさい（くらい）ときは アームを 90 どに して スイッチを おし、そうでなければ 0 どに もどそう。\nくらく なったら じどうで スイッチを いれる しくみだよ',
+        'ひかりセンサーの あたいが 250 より ちいさい（くらい）ときは アームを 90 どに して スイッチを おし、そうでなければ 0 どに もどそう。\nくらく なったら じどうで スイッチを いれる しくみだよ',
     [`${C}ctrl-l3-auto-switch.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。じどう てんとう LED ライトの「LED」を「アーム」に かえた かたちだよ。',
     [`${C}ctrl-l3-auto-switch.step2`]:
         '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら でなければ」を いれよう。',
     [`${C}ctrl-l3-auto-switch.step3`]:
-        'しろいところに「〜 < 500」を いれ、ひだりに「ひかりセンサー (A6) の あたい」を いれよう。',
+        '「もし」と「なら」の あいだに「〜 < 250」を いれ、ひだりに「ひかりセンサー (A6) の あたい」を いれよう。',
     [`${C}ctrl-l3-auto-switch.step4`]:
         '「もし」の なかに「1 びょうで アームを 90 どに まげる」、「でなければ」の なかに「1 びょうで アームを 0 どに まげる」を いれよう。',
     [`${C}ctrl-l3-auto-switch.step5`]:
         'みどりのはたを おして、センサーを てで おおったり、はなしたり しよう。れんしゅうようの きばんなら、ひかりセンサーの スライダーを うごかして、アームの かくどを みよう。',
     [`${C}ctrl-l3-auto-switch.debug1`]: 'ぎゃくに うごくときは、「<」の むきか、90 と 0 を いれかえよう。',
     [`${C}ctrl-l3-auto-switch.debug2`]:
-        'ひかりセンサーが なければ、▼で ほかの センサーを えらんでも いいよ（あたいが 500 より ちいさいときに 90 どに なる）。',
+        'ひかりセンサーが なければ、▼で ほかの センサーを えらんでも いいよ（あたいが 250 より ちいさいときに 90 どに なる）。',
     [`${C}ctrl-l3-auto-switch.quiz.question`]:
         'アームの ちからが たりず スイッチを おせない。ちから（トルク）を おおきくする くふうは？',
     [`${C}ctrl-l3-auto-switch.quiz.choice1`]: 'ギヤひを かえて おおきい はぐるまを まわす',
@@ -700,7 +701,7 @@ export const jaHira = {
     [`${C}ctrl-l3-bumper-car.step2`]:
         '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら でなければ」を いれよう。',
     [`${C}ctrl-l3-bumper-car.step3`]:
-        'しろいところに「〜 = 0」を いれ、ひだりに「〜の あたい」を いれて、▼で「タッチセンサー (A2)」を えらぼう。',
+        '「もし」と「なら」の あいだに「〜 = 0」を いれ、ひだりに「〜の あたい」を いれて、▼で「タッチセンサー (A2)」を えらぼう。',
     [`${C}ctrl-l3-bumper-car.step4`]:
         '「もし」の なかに「とめる (M1, M2)」、「でなければ」の なかに「すすめる (M1, M2)」を いれよう（「アーテックロボ」の いちばん うえの ブロックの ▼）。',
     [`${C}ctrl-l3-bumper-car.step5`]:
@@ -736,13 +737,13 @@ export const jaHira = {
         'IoT は、みのまわりの モノが ネットワークに つながり、はなれた ばしょの センサーの あたいなどで ききを うごかす しくみ。メッシュは その ネットワークの やくめだよ。',
     [`${C}ctrl-l4-receive-led.name`]: 'とどいた あかるさで LED',
     [`${C}ctrl-l4-receive-led.task`]:
-        'しごとを する がわに なろう。メッシュで とどいた「あかるさ」が 500 より ちいさい（あいての ところが くらい）ときは LED (A0) を つけ、そうでなければ けそう。\nひとりなら、れんしゅうあいての「あかるくする」「くらくする」ボタンで、あかるさを かえよう',
+        'しごとを する がわに なろう。メッシュで とどいた「あかるさ」が 250 より ちいさい（あいての ところが くらい）ときは LED (A0) を つけ、そうでなければ けそう。\nひとりなら、れんしゅうあいての「あかるくする」「くらくする」ボタンで、あかるさを かえよう',
     [`${C}ctrl-l4-receive-led.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。けいそくは あいて（シマネコ）が して、じぶんは とどいた あたいで はんだんして しごとを するよ。けいそくする がわと しごとを する がわが べつの ばしょに ある。',
     [`${C}ctrl-l4-receive-led.step3`]:
         '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら でなければ」を いれよう。',
     [`${C}ctrl-l4-receive-led.step4`]:
-        'しろいところに「〜 < 500」を いれ、ひだりに「メッシュ」の「(　) センサーの あたい」を いれて、▼で「あかるさ」を えらぼう。あいての あかるさが とどくと ▼ に でる（ひとりなら、さきに れんしゅうあいての パネルの「くらくする」を おそう）。',
+        '「もし」と「なら」の あいだに「〜 < 250」を いれ、ひだりに「メッシュ」の「(　) センサーの あたい」を いれて、▼で「あかるさ」を えらぼう。あいての あかるさが とどくと ▼ に でる（ひとりなら、さきに れんしゅうあいての パネルの「くらくする」を おそう）。',
     [`${C}ctrl-l4-receive-led.step5`]:
         '「もし」の なかに「ひだり の LED を オンにする」、「でなければ」の なかに「ひだり の LED を オフにする」を いれよう。',
     [`${C}ctrl-l4-receive-led.step6`]:
@@ -781,7 +782,7 @@ export const jaHira = {
     'gui.lessons.lesson.ctrl-l5.name': 'けいそく・せいぎょ システムを つくろう',
     [`${C}ctrl-l5-hallway.name`]: 'ずから つくろう：くらい ろうかを じどうで てらす',
     [`${C}ctrl-l5-hallway.task`]:
-        'ずを よんで、ひとが ちかづいた（せきがいせんセンサー (A4) の あたいが 500 より おおきい）「かつ」くらい（ひかりセンサーの あたいが 500 より ちいさい）ときに、LED (A0) を 3 びょう つける プログラムを つくろう。\nできたら、じぶんの くふうを たして さくひんに しよう',
+        'ずを よんで、ひとが ちかづいた（せきがいせんセンサー (A4) の あたいが 250 より おおきい）「かつ」くらい（ひかりセンサーの あたいが 250 より ちいさい）ときに、LED (A0) を 3 びょう つける プログラムを つくろう。\nできたら、じぶんの くふうを たして さくひんに しよう',
     [`${C}ctrl-l5-hallway.explanation`]:
         'よるの ろうかで、ひとが きたときだけ あかりを つけて でんきを せつやくする システム。ずだけを みて つくってみよう。',
     [`${C}ctrl-l5-hallway.quiz.question`]: 'この システムで、ひるに ひとが きたら LED は どうなる？',
@@ -792,15 +793,15 @@ export const jaHira = {
         '「ちかづいた」かつ「くらい」の りょうほうに あうときだけ つく。ひるは あかるいので、ひとが きても つかない。むだな でんきを つかわない くふうだよ。',
     [`${C}ctrl-l5-fridge.name`]: 'れいぞうこの あけっぱなしを しらせる',
     [`${C}ctrl-l5-fridge.task`]:
-        'れいぞうこの なかの ひかりセンサーの あたいが 500 より おおきい（とびらが ひらいて あかるい）あいだ、LED (A0) を 0.5 びょうごとに てんめつさせて しらせよう。とじたら（くらい）けそう。\nできたら、じかんを はかって ながく ひらいたときだけ しらせるなど、じぶんの くふうを たそう',
+        'れいぞうこの なかの ひかりセンサーの あたいが 250 より おおきい（とびらが ひらいて あかるい）あいだ、LED (A0) を 0.5 びょうごとに てんめつさせて しらせよう。とじたら（くらい）けそう。\nできたら、じかんを はかって ながく ひらいたときだけ しらせるなど、じぶんの くふうを たそう',
     [`${C}ctrl-l5-fridge.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。あかるい（ひらいている）ほうの みちで、LED を つけて けすを くりかえすよ。',
     [`${C}ctrl-l5-fridge.step2`]:
-        '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら でなければ」を いれて、しろいところに「(ひかりセンサー (A6) の あたい) > 500」を いれよう。',
+        '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら でなければ」を いれて、「もし」と「なら」の あいだに「(ひかりセンサー (A6) の あたい) > 250」を いれよう。',
     [`${C}ctrl-l5-fridge.step3`]:
         '「もし」の なかに「LED を オンにする・0.5 びょう まつ・LED を オフにする・0.5 びょう まつ」、「でなければ」の なかに「LED を オフにする」を いれよう。',
     [`${C}ctrl-l5-fridge.step4`]:
-        'みどりのはたを おして、センサーを あかるく したり くらく したり しよう。れんしゅうようの きばんなら、ひかりセンサーの スライダーを 500 より おおきく、ちいさく うごかそう。',
+        'みどりのはたを おして、センサーを あかるく したり くらく したり しよう。れんしゅうようの きばんなら、ひかりセンサーの スライダーを 250 より おおきく、ちいさく うごかそう。',
     [`${C}ctrl-l5-fridge.debug1`]:
         'てんめつしないときは、「オフにする」の あとにも「0.5 びょう まつ」が あるか みよう。',
     [`${C}ctrl-l5-fridge.debug2`]: 'ひかりセンサーが なければ、▼で ほかの センサーを えらんでも いいよ。',
@@ -812,15 +813,15 @@ export const jaHira = {
         'れいぞうこの なかは、とびらを とじると くらく、あけると あかるく なる。しりたいこと（ひらいたか）が、けいそくできる りょう（あかるさ）に かわる センサーを えらぶよ。',
     [`${C}ctrl-l5-trash-can.name`]: 'じどうで ひらく ごみばこ',
     [`${C}ctrl-l5-trash-can.task`]:
-        'てを ちかづけたら（せきがいせんセンサー (A4) の あたいが 500 より おおきい）、0.5 びょうで アームを 90 どに して ふたを あけ、2 びょう まって 0 どに もどして しめよう。\nできたら、ひらいている じかんや かくどなど、じぶんの くふうを たそう',
+        'てを ちかづけたら（せきがいせんセンサー (A4) の あたいが 250 より おおきい）、0.5 びょうで アームを 90 どに して ふたを あけ、2 びょう まって 0 どに もどして しめよう。\nできたら、ひらいている じかんや かくどなど、じぶんの くふうを たそう',
     [`${C}ctrl-l5-trash-can.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。ちかづいたときだけ「あける → まつ → しめる」の しごとを するよ。',
     [`${C}ctrl-l5-trash-can.step2`]:
-        '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら」を いれて、しろいところに「(せきがいせんセンサー (A4) の あたい) > 500」を いれよう。',
+        '「はたが おされたとき」の したに「ずっと」を つなげ、その なかに「もし〜なら」を いれて、「もし」と「なら」の あいだに「(せきがいせんセンサー (A4) の あたい) > 250」を いれよう。',
     [`${C}ctrl-l5-trash-can.step3`]:
         '「もし」の なかに「0.5 びょうで アームを 90 どに まげる・2 びょう まつ・0.5 びょうで アームを 0 どに まげる」を いれよう。',
     [`${C}ctrl-l5-trash-can.step4`]:
-        'みどりのはたを おして、センサーに てを ちかづけよう。れんしゅうようの きばんなら、せきがいせんセンサー (A4) の スライダーを 500 より おおきく して、アームの かくどを みよう。',
+        'みどりのはたを おして、センサーに てを ちかづけよう。れんしゅうようの きばんなら、せきがいせんセンサー (A4) の スライダーを 250 より おおきく して、アームの かくどを みよう。',
     [`${C}ctrl-l5-trash-can.debug1`]: 'ふたが すぐ しまるときは、「2 びょう まつ」の かずを おおきく しよう。',
     [`${C}ctrl-l5-trash-can.debug2`]: 'ふたが おもくて ひらかないときは、てこを つかうなど、しくみを くふうしよう。',
     [`${C}ctrl-l5-trash-can.quiz.question`]: 'ふたを さわらずに あけられると、どんな よいことが ある？',
@@ -837,7 +838,7 @@ export const jaHira = {
     [`${C}ctrl-l5-slow-car.step2`]:
         'さいしょから はいっているのは、ちかい（700 より おおきい）と とまり、そうでなければ すすむ くるまの プログラム。この「でなければ」の なかに たしていくよ。',
     [`${C}ctrl-l5-slow-car.step3`]:
-        '「でなければ」の なかの「すすめる (M1, M2)」の うえに、「もし〜なら でなければ」を いれ、しろいところに「(せきがいせんセンサー (A4) の あたい) > 300」を いれよう。',
+        '「でなければ」の なかの「すすめる (M1, M2)」の うえに、「もし〜なら でなければ」を いれ、「もし」と「なら」の あいだに「(せきがいせんセンサー (A4) の あたい) > 300」を いれよう。',
     [`${C}ctrl-l5-slow-car.step4`]:
         'あたらしい「もし」の なかに「ひだり の DC モーターの そくどを 20 にする」「みぎ の〜を 20 にする」、「でなければ」の なかに 60 の 2 つを いれよう。',
     [`${C}ctrl-l5-slow-car.step5`]:
@@ -967,7 +968,7 @@ export const en = {
     [`${C}ctrl-l1-touch-led.step2`]: 'Attach "forever" from "Control" under "when flag clicked".',
     [`${C}ctrl-l1-touch-led.step3`]: 'Put "if then else" from "Control" into "forever".',
     [`${C}ctrl-l1-touch-led.step4`]:
-        'Put "= 0" from "Operators" into the white part of "if", put "value" from "ArtecRobo" on its left, and choose "touch sensor (A2)" with ▼.',
+        'Put "= 0" from "Operators" between "if" and "then", put "value" from "ArtecRobo" on its left, and choose "touch sensor (A2)" with ▼.',
     [`${C}ctrl-l1-touch-led.step5`]: 'Put "turn left LED on" into "if" and "turn left LED off" into "else".',
     [`${C}ctrl-l1-touch-led.step6`]:
         'Click the green flag, and press and release the touch sensor. On the practice board, press the "touch sensor (A2)" button of the panel.',
@@ -984,40 +985,40 @@ export const en = {
         'Digital shows things with separate steps; analog is an amount that changes smoothly, like the strength of light. Studuino turns the light sensor value into a digital number from 0 to 1023.',
     [`${C}ctrl-l1-threshold.name`]: 'Decide the Border Value',
     [`${C}ctrl-l1-threshold.task`]:
-        'Keep saying "dark" when the light sensor value is less than the border value 500, and "bright" when it is not.\nIf it does not say the right word, check the values with your hand and change 500',
+        'Keep saying "dark" when the light sensor value is less than the border value 250, and "bright" when it is not.\nIf it does not say the right word, check the values with your hand and change 250',
     [`${C}ctrl-l1-threshold.step1`]:
         'Understand the task and the activity diagram. At the diamond, the path splits by whether the measured value is less than the border value.',
     [`${C}ctrl-l1-threshold.step2`]: 'Attach "forever" from "Control" under "when flag clicked".',
     [`${C}ctrl-l1-threshold.step3`]: 'Put "if then else" from "Control" into "forever".',
     [`${C}ctrl-l1-threshold.step4`]:
-        'Put "< 500" from "Operators" into the white part of "if", and put "light sensor (A6) value" from "ArtecRobo" on its left.',
+        'Put "< 250" from "Operators" between "if" and "then", and put "light sensor (A6) value" from "ArtecRobo" on its left.',
     [`${C}ctrl-l1-threshold.step5`]: 'Put "say dark" into "if" and "say bright" into "else".',
     [`${C}ctrl-l1-threshold.step6`]:
-        'Click the green flag, and hold your hand over the sensor and take it away. On the practice board, move the slider below and above 500.',
+        'Click the green flag, and hold your hand over the sensor and take it away. On the practice board, move the slider below and above 250.',
     [`${C}ctrl-l1-threshold.debug1`]:
-        'If it always says the same word, measure the values when bright and dark as in 1-1, and change 500 to a number between them.',
+        'If it always says the same word, measure the values when bright and dark as in 1-1, and change 250 to a number between them.',
     [`${C}ctrl-l1-threshold.debug2`]: 'If it says the opposite, change "<" to ">", or swap "dark" and "bright".',
-    [`${C}ctrl-l1-threshold.quiz.question`]: 'Why might you change the border value 500 in each classroom?',
+    [`${C}ctrl-l1-threshold.quiz.question`]: 'Why might you change the border value 250 in each classroom?',
     [`${C}ctrl-l1-threshold.quiz.choice1`]: 'The room light changes the value',
-    [`${C}ctrl-l1-threshold.quiz.choice2`]: '500 is too big to use',
+    [`${C}ctrl-l1-threshold.quiz.choice2`]: '250 is too small to use',
     [`${C}ctrl-l1-threshold.quiz.choice3`]: 'There is only one sensor',
     [`${C}ctrl-l1-threshold.quiz.explanation`]:
         'Sensor values change with the light of the room and the color of the desk. So measure first, then decide the border value (the threshold).',
     'gui.lessons.lesson.ctrl-l2.name': 'Move It Automatically',
     [`${C}ctrl-l2-auto-light.name`]: 'Automatic LED Light',
     [`${C}ctrl-l2-auto-light.task`]:
-        'Forever: measure the brightness into the variable "brightness", turn on the LED (A0) when it is less than the border value 500 (dark), and turn it off when it is not.\nThis is a light that turns on by itself when it gets dark',
+        'Forever: measure the brightness into the variable "brightness", turn on the LED (A0) when it is less than the border value 250 (dark), and turn it off when it is not.\nThis is a light that turns on by itself when it gets dark',
     [`${C}ctrl-l2-auto-light.step1`]:
         'Understand the task and the activity diagram. "Measure the brightness" → judge "dark?" at the diamond → the work "turn the LED on / off" → back along the line to measure again. This is the shape of a measurement and control system.',
     [`${C}ctrl-l2-auto-light.step2`]:
         'Attach "forever" under "when flag clicked", and put "set brightness to (light sensor (A6) value)" into it (if there is no variable "brightness", make it with "Make a Variable").',
     [`${C}ctrl-l2-auto-light.step3`]:
-        'Attach "if then else" under it, put "< 500" into its white part, and put (brightness) on the left.',
+        'Attach "if then else" under it, put "< 250" between "if" and "then", and put (brightness) on the left.',
     [`${C}ctrl-l2-auto-light.step4`]: 'Put "turn left LED on" into "if" and "turn left LED off" into "else".',
     [`${C}ctrl-l2-auto-light.step5`]:
-        'Click the green flag, and cover the sensor with your hand and take it away. On the practice board, move the light sensor slider below and above 500.',
+        'Click the green flag, and cover the sensor with your hand and take it away. On the practice board, move the light sensor slider below and above 250.',
     [`${C}ctrl-l2-auto-light.debug1`]:
-        'If the LED stays on, check the direction of "<" and the number 500. You may use the border value you decided in lesson 1.',
+        'If the LED stays on, check the direction of "<" and the number 250. You may use the border value you decided in lesson 1.',
     [`${C}ctrl-l2-auto-light.debug2`]: 'If it stops at once, check that all the blocks are inside "forever".',
     [`${C}ctrl-l2-auto-light.quiz.question`]: 'What happens if you take "forever" out of this light program?',
     [`${C}ctrl-l2-auto-light.quiz.choice1`]: 'It measures once and never changes',
@@ -1027,17 +1028,17 @@ export const en = {
         'A measurement and control system repeats measure → judge → work. Without repeating, the LED does not change after the first measurement even if the brightness changes.',
     [`${C}ctrl-l2-near-light.name`]: 'Light Up When Something Comes Near',
     [`${C}ctrl-l2-near-light.task`]:
-        'Turn on the LED (A0) when the infrared sensor (photoreflector) (A4) value is more than 500 (something came near), and turn it off when it is not.\nWith another sensor, the same shape of program becomes another system',
+        'Turn on the LED (A0) when the infrared sensor (photoreflector) (A4) value is more than 250 (something came near), and turn it off when it is not.\nWith another sensor, the same shape of program becomes another system',
     [`${C}ctrl-l2-near-light.step1`]:
         'Understand the task and the activity diagram. It has the same shape as 2-1; only the sensor and the judgement at the diamond are different.',
     [`${C}ctrl-l2-near-light.step2`]: 'Attach "forever" under "when flag clicked", and put "if then else" into it.',
     [`${C}ctrl-l2-near-light.step3`]:
-        'Put "> 500" into its white part, put "value" on the left, and choose "infrared sensor (photoreflector) (A4)" with ▼.',
+        'Put "> 250" between "if" and "then", put "value" on the left, and choose "infrared sensor (photoreflector) (A4)" with ▼.',
     [`${C}ctrl-l2-near-light.step4`]: 'Put "turn left LED on" into "if" and "turn left LED off" into "else".',
     [`${C}ctrl-l2-near-light.step5`]:
         'Click the green flag, and bring your hand near the sensor and take it away. On the practice board, move the infrared sensor (A4) slider.',
     [`${C}ctrl-l2-near-light.debug1`]:
-        'If it does not light up when you come near, check the direction of ">" and the number 500. You may measure the value with your hand near and decide.',
+        'If it does not light up when you come near, check the direction of ">" and the number 250. You may measure the value with your hand near and decide.',
     [`${C}ctrl-l2-near-light.debug2`]:
         'If you have no infrared sensor, you may choose another sensor with ▼ (with the light sensor, it lights up when it is bright).',
     [`${C}ctrl-l2-near-light.quiz.question`]: 'To know that a person came near, what decides which sensor to use?',
@@ -1048,7 +1049,7 @@ export const en = {
         'Choose the sensor for what you want to measure (brightness, nearness, touch, sound). With another sensor, the same shape of program becomes another system.',
     [`${C}ctrl-l2-read-diagram.name`]: 'Build from the Diagram: Night Push Button',
     [`${C}ctrl-l2-read-diagram.task`]:
-        'Read the diagram and make a program that turns on the LED (A0) only when it is dark (light sensor value less than 500) "and" the touch sensor is pressed, and turns it off when not.',
+        'Read the diagram and make a program that turns on the LED (A0) only when it is dark (light sensor value less than 250) "and" the touch sensor is pressed, and turns it off when not.',
     [`${C}ctrl-l2-read-diagram.explanation`]:
         'A light that turns on with a button only at night. The diamond checks whether both of 2 conditions are true. Try to make it only from the diagram.',
     [`${C}ctrl-l2-read-diagram.quiz.question`]:
@@ -1102,19 +1103,19 @@ export const en = {
         'A servo motor stops at a set angle, so it is good for pressing a switch or opening a lid. A DC motor is good for turning tires.',
     [`${C}ctrl-l3-auto-switch.name`]: 'Make an Automatic Switch',
     [`${C}ctrl-l3-auto-switch.task`]:
-        'When the light sensor value is less than 500 (dark), move the arm to 90 degrees to press the switch; when it is not, move it back to 0 degrees.\nIt turns the switch on by itself when it gets dark',
+        'When the light sensor value is less than 250 (dark), move the arm to 90 degrees to press the switch; when it is not, move it back to 0 degrees.\nIt turns the switch on by itself when it gets dark',
     [`${C}ctrl-l3-auto-switch.step1`]:
         'Understand the task and the activity diagram. It is the automatic LED light with the "LED" changed to the "arm".',
     [`${C}ctrl-l3-auto-switch.step2`]: 'Attach "forever" under "when flag clicked", and put "if then else" into it.',
     [`${C}ctrl-l3-auto-switch.step3`]:
-        'Put "< 500" into its white part, and put "light sensor (A6) value" on the left.',
+        'Put "< 250" between "if" and "then", and put "light sensor (A6) value" on the left.',
     [`${C}ctrl-l3-auto-switch.step4`]:
         'Put "bend the arm to 90 degrees in 1 seconds" into "if" and "bend the arm to 0 degrees in 1 seconds" into "else".',
     [`${C}ctrl-l3-auto-switch.step5`]:
         'Click the green flag, and cover the sensor with your hand and take it away. On the practice board, move the light sensor slider and watch the angle of the arm.',
     [`${C}ctrl-l3-auto-switch.debug1`]: 'If it moves the opposite way, change the direction of "<" or swap 90 and 0.',
     [`${C}ctrl-l3-auto-switch.debug2`]:
-        'If you have no light sensor, you may choose another sensor with ▼ (it goes to 90 degrees when the value is less than 500).',
+        'If you have no light sensor, you may choose another sensor with ▼ (it goes to 90 degrees when the value is less than 250).',
     [`${C}ctrl-l3-auto-switch.quiz.question`]:
         'The arm is not strong enough to press the switch. How can you make the force (torque) bigger?',
     [`${C}ctrl-l3-auto-switch.quiz.choice1`]: 'Change the gear ratio to turn a big gear',
@@ -1129,7 +1130,7 @@ export const en = {
         'Understand the task and the activity diagram. The diamond judges "bumped?" and decides to stop or to go.',
     [`${C}ctrl-l3-bumper-car.step2`]: 'Attach "forever" under "when flag clicked", and put "if then else" into it.',
     [`${C}ctrl-l3-bumper-car.step3`]:
-        'Put "= 0" into its white part, put "value" on the left, and choose "touch sensor (A2)" with ▼.',
+        'Put "= 0" between "if" and "then", put "value" on the left, and choose "touch sensor (A2)" with ▼.',
     [`${C}ctrl-l3-bumper-car.step4`]:
         'Put "stop (M1, M2)" into "if" and "move forward (M1, M2)" into "else" (▼ of the top block of "ArtecRobo").',
     [`${C}ctrl-l3-bumper-car.step5`]:
@@ -1165,12 +1166,12 @@ export const en = {
         'With IoT, things around us connect to a network and machines move by sensor values from far away. The mesh works as that network.',
     [`${C}ctrl-l4-receive-led.name`]: 'Light the LED by the Brightness That Arrived',
     [`${C}ctrl-l4-receive-led.task`]:
-        'Be the working side. Turn on the LED (A0) when the "brightness" that arrived over the mesh is less than 500 (dark at your partner), and off when it is not.\nAlone, change the brightness with the "Brighten" and "Darken" buttons of the practice partner',
+        'Be the working side. Turn on the LED (A0) when the "brightness" that arrived over the mesh is less than 250 (dark at your partner), and off when it is not.\nAlone, change the brightness with the "Brighten" and "Darken" buttons of the practice partner',
     [`${C}ctrl-l4-receive-led.step1`]:
         'Understand the task and the activity diagram. Your partner (Shimacat) measures, and you judge by the value that arrived and do the work. The measuring side and the working side are in different places.',
     [`${C}ctrl-l4-receive-led.step3`]: 'Attach "forever" under "when flag clicked", and put "if then else" into it.',
     [`${C}ctrl-l4-receive-led.step4`]:
-        'Put "< 500" into its white part, put "( ) sensor value" from "Mesh" on the left, and choose "brightness" with ▼. It appears in ▼ when the brightness of your partner arrives (alone, press "Darken" of the practice partner panel first).',
+        'Put "< 250" between "if" and "then", put "( ) sensor value" from "Mesh" on the left, and choose "brightness" with ▼. It appears in ▼ when the brightness of your partner arrives (alone, press "Darken" of the practice partner panel first).',
     [`${C}ctrl-l4-receive-led.step5`]: 'Put "turn left LED on" into "if" and "turn left LED off" into "else".',
     [`${C}ctrl-l4-receive-led.step6`]:
         'Click the green flag, and press "Darken" and "Brighten" of the practice partner panel (in a pair, your partner holds a hand over the sensor of 4-1).',
@@ -1210,7 +1211,7 @@ export const en = {
     'gui.lessons.lesson.ctrl-l5.name': 'Build a Measurement and Control System',
     [`${C}ctrl-l5-hallway.name`]: 'Build from the Diagram: Light a Dark Hallway',
     [`${C}ctrl-l5-hallway.task`]:
-        'Read the diagram and make a program that turns on the LED (A0) for 3 seconds when a person comes near (infrared sensor (A4) value more than 500) "and" it is dark (light sensor value less than 500).\nThen add your own ideas to make your work',
+        'Read the diagram and make a program that turns on the LED (A0) for 3 seconds when a person comes near (infrared sensor (A4) value more than 250) "and" it is dark (light sensor value less than 250).\nThen add your own ideas to make your work',
     [`${C}ctrl-l5-hallway.explanation`]:
         'A system that saves power by lighting a hallway at night only when a person comes. Try to make it only from the diagram.',
     [`${C}ctrl-l5-hallway.quiz.question`]:
@@ -1222,14 +1223,14 @@ export const en = {
         'It lights only when both "near" and "dark" are true. In the daytime it is bright, so it does not light even when a person comes. It saves power.',
     [`${C}ctrl-l5-fridge.name`]: 'Tell That the Fridge Is Left Open',
     [`${C}ctrl-l5-fridge.task`]:
-        'While the light sensor in the fridge is more than 500 (the door is open and it is bright), blink the LED (A0) every 0.5 seconds. When it is closed (dark), turn it off.\nThen add your own ideas, such as telling only when it stays open for a long time',
+        'While the light sensor in the fridge is more than 250 (the door is open and it is bright), blink the LED (A0) every 0.5 seconds. When it is closed (dark), turn it off.\nThen add your own ideas, such as telling only when it stays open for a long time',
     [`${C}ctrl-l5-fridge.step1`]:
         'Understand the task and the activity diagram. On the bright (open) path, it repeats turning the LED on and off.',
     [`${C}ctrl-l5-fridge.step2`]:
-        'Attach "forever" under "when flag clicked", put "if then else" into it, and put "(light sensor (A6) value) > 500" into its white part.',
+        'Attach "forever" under "when flag clicked", put "if then else" into it, and put "(light sensor (A6) value) > 250" between "if" and "then".',
     [`${C}ctrl-l5-fridge.step3`]: 'Put "LED on, wait 0.5, LED off, wait 0.5" into "if", and "LED off" into "else".',
     [`${C}ctrl-l5-fridge.step4`]:
-        'Click the green flag and make the sensor bright and dark. On the practice board, move the light sensor slider above and below 500.',
+        'Click the green flag and make the sensor bright and dark. On the practice board, move the light sensor slider above and below 250.',
     [`${C}ctrl-l5-fridge.debug1`]: 'If it does not blink, check that "wait 0.5 seconds" is also after "off".',
     [`${C}ctrl-l5-fridge.debug2`]: 'If you have no light sensor, you may choose another sensor with ▼.',
     [`${C}ctrl-l5-fridge.quiz.question`]: 'Why did we choose the light sensor to tell that the fridge is left open?',
@@ -1240,15 +1241,15 @@ export const en = {
         'Inside a fridge it is dark when the door is closed and bright when open. Choose a sensor that turns what you want to know (open?) into something you can measure (brightness).',
     [`${C}ctrl-l5-trash-can.name`]: 'A Trash Can That Opens by Itself',
     [`${C}ctrl-l5-trash-can.task`]:
-        'When a hand comes near (infrared sensor (A4) value more than 500), move the arm to 90 degrees in 0.5 seconds to open the lid, wait 2 seconds, and move it back to 0 degrees to close it.\nThen add your own ideas, such as the open time or the angle',
+        'When a hand comes near (infrared sensor (A4) value more than 250), move the arm to 90 degrees in 0.5 seconds to open the lid, wait 2 seconds, and move it back to 0 degrees to close it.\nThen add your own ideas, such as the open time or the angle',
     [`${C}ctrl-l5-trash-can.step1`]:
         'Understand the task and the activity diagram. Only when something is near, it does the work "open → wait → close".',
     [`${C}ctrl-l5-trash-can.step2`]:
-        'Attach "forever" under "when flag clicked", put "if then" into it, and put "(infrared sensor (A4) value) > 500" into its white part.',
+        'Attach "forever" under "when flag clicked", put "if then" into it, and put "(infrared sensor (A4) value) > 250" between "if" and "then".',
     [`${C}ctrl-l5-trash-can.step3`]:
         'Put "bend the arm to 90 degrees in 0.5 seconds, wait 2 seconds, bend the arm to 0 degrees in 0.5 seconds" into "if".',
     [`${C}ctrl-l5-trash-can.step4`]:
-        'Click the green flag and bring your hand near the sensor. On the practice board, move the infrared sensor (A4) slider above 500 and watch the angle of the arm.',
+        'Click the green flag and bring your hand near the sensor. On the practice board, move the infrared sensor (A4) slider above 250 and watch the angle of the arm.',
     [`${C}ctrl-l5-trash-can.debug1`]: 'If the lid closes too soon, make the number of "wait 2 seconds" bigger.',
     [`${C}ctrl-l5-trash-can.debug2`]:
         'If the lid is too heavy to open, improve the mechanism, for example with a lever.',
@@ -1266,7 +1267,7 @@ export const en = {
     [`${C}ctrl-l5-slow-car.step2`]:
         'The program already in the project is a car that stops when near (more than 700) and goes when not. You add to its "else".',
     [`${C}ctrl-l5-slow-car.step3`]:
-        'Above "move forward (M1, M2)" in "else", put "if then else", and put "(infrared sensor (A4) value) > 300" into its white part.',
+        'Above "move forward (M1, M2)" in "else", put "if then else", and put "(infrared sensor (A4) value) > 300" between "if" and "then".',
     [`${C}ctrl-l5-slow-car.step4`]:
         'Put "set left DC motor speed to 20" and "set right ... to 20" into the new "if", and the two with 60 into its "else".',
     [`${C}ctrl-l5-slow-car.step5`]:

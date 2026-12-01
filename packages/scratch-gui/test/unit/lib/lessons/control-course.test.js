@@ -654,3 +654,54 @@ describe('control course lesson 5 "計測・制御システムを作ろう" (#21
         expect(satisfied(c, facts)).toBe(true);
     });
 });
+
+// リリース確認 round 1・R2（#2671）: さかい目はコース全体で 250。判定の真ん中も 250 にそろえ、条件（六角形）を
+// 「白いところ」と呼ばない
+describe('control course border value 250 (#2671)', () => {
+    const CONTROL_IDS = [...L1, ...L2, ...L3, ...L5, 'ctrl-l4-receive-led'];
+    const messagesOf = { ja, 'ja-Hira': jaHira, en };
+    const courseTexts = (messages) =>
+        Object.entries(messages)
+            .filter(([key]) => CONTROL_IDS.some((id) => key.startsWith(`gui.lessons.challenge.${id}.`)))
+            .map(([key, text]) => [key, text]);
+
+    test('2-1: a student with the border 250 passes by moving the slider to 200 and 300', () => {
+        const c = challenge('ctrl-l2-auto-light');
+        const facts = createFacts();
+        flagRun(facts, [
+            ['control_forever'],
+            ['control_if_else'],
+            [ext('getSensorValue'), { POSITION: 'light' }],
+            ['data_setvariableto', { VARIABLE: '明るさ', VALUE: 200 }],
+        ]);
+        board(facts, [read(200), led('on'), read(300), led('off')]);
+        expect(satisfied(c, facts)).toBe(true);
+    });
+
+    test.each(['ja', 'ja-Hira', 'en'])('the answers and the texts (%s) use 250, not 500', (locale) => {
+        CONTROL_IDS.forEach((id) => {
+            const code = localizeCode(challenge(id).code, locale);
+            expect(code).not.toMatch(/[<>] 500\b/);
+        });
+        expect(localizeCode(challenge('ctrl-l1-threshold').code, locale)).toContain('< 250');
+        courseTexts(messagesOf[locale]).forEach(([key, text]) => {
+            expect(`${key}: ${text}`).not.toMatch(/\b500\b(?! → 900)/);
+        });
+    });
+
+    test.each(['ja', 'ja-Hira', 'en'])('the texts (%s) do not call the condition of "if" white', (locale) => {
+        courseTexts(messagesOf[locale]).forEach(([key, text]) => {
+            expect(`${key}: ${text}`).not.toMatch(/「もし」の\s?(白|しろ)いところ|white part of "if"/);
+            // 「〜 < 250」などの比べるブロック（条件）を「白いところ」に入れる、と書かない
+            expect(`${key}: ${text}`).not.toMatch(/(白いところ|しろいところ|its white part)に?「?\(?[^」]*[<>=]/);
+            expect(`${key}: ${text}`).not.toMatch(/white part[^.]*[<>=]|[<>=][^.]*into its white part/);
+        });
+    });
+
+    test('1-4 says "思ったとおりにならなければ"', () => {
+        const task = ja['gui.lessons.challenge.ctrl-l1-threshold.task'];
+        expect(task).toContain('思ったとおりにならなければ');
+        expect(task).not.toContain('言い分けなければ');
+        expect(jaHira['gui.lessons.challenge.ctrl-l1-threshold.task']).toContain('おもったとおりに ならなければ');
+    });
+});
