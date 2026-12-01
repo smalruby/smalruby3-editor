@@ -2821,6 +2821,48 @@ $seat-tile-min: 36px;
     margin-bottom: 0.5rem;
 }
 
+/* ［スターターから説明を作る］(#2517)。右の列はボタンと、押せない理由の 1 行だけ（R6: 列に余白が無い）。 */
+.assignment-starter-describe {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+    margin-top: 0.4rem;
+}
+
+.assignment-starter-describe-button {
+    width: 100%;
+    justify-content: center;
+}
+
+.assignment-starter-describe-line {
+    margin: 0;
+    color: #575e75;
+    font-size: 0.75rem;
+}
+
+/* 確認・案を入れた知らせ・失敗は、ページの上に 1 行で出す（レッスンの「上書きしますか？」と同じ置き場）。
+   確認と失敗は .confirm-note の色（赤は使わない・R4）。 */
+.starter-describe-notice {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.25rem 0;
+    padding: 0.25rem 0.5rem;
+    border-radius: $radius-medium;
+    font-size: 0.8rem;
+}
+
+.starter-describe-notice-text {
+    flex: 1 1 auto;
+}
+
+.starter-describe-drafted {
+    background: #eef3ff;
+    color: #575e75;
+}
+
 .assignment-starter-warning {
     color: #b3661a;
     font-size: 0.85rem;

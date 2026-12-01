@@ -314,6 +314,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-assignment-starter-current` | button | 今開いているプロジェクトをスターターに設定 |
 | `classroom-assignment-starter-file` | button | .sb3 ファイルをスターターに設定 |
 | `classroom-assignment-starter-remove` | button | スターターを削除 |
+| `classroom-assignment-describe-starter-section` | div | ［スターターから説明を作る］の欄（スターターのボタンの下・Issue #2517） |
+| `classroom-assignment-describe-starter` | button | ［スターターから説明を作る］（AI のボタン。スターターが無いときと作っているあいだは `disabled`。作っているあいだは `aria-busy="true"`） |
+| `classroom-assignment-describe-starter-reason` | p | 押せない理由（スターターが無いときだけ） |
+| `classroom-assignment-describe-starter-confirm` | div | 1 ページめに文があるときの「置きかえますか？」（ページの上） |
+| `classroom-assignment-describe-starter-cancel` / `classroom-assignment-describe-starter-replace` | button | ［やめる］（AI を呼ばない）/［置きかえる］ |
+| `classroom-assignment-describe-starter-drafted` | p | 「AI の案です。…直してから保存してください。」（ページの上） |
+| `classroom-assignment-describe-starter-error` | p | 失敗の 1 行（ページの上） |
 | `classroom-assignment-pages` | div | ページの編集欄の枠（この枠の中だけスクロールする） |
 | `classroom-assignment-advanced-toggle` | button | 「詳しい設定」の開閉（`aria-expanded`） |
 | `classroom-assignment-advanced-summary` | span | 閉じた「詳しい設定」のいまの値（「前回から: しない・他者参照: しない・メッシュ: 6人まで」） |

@@ -154,6 +154,24 @@ const buildDescribeRequest = ({ assignmentName, starterPseudocode = '', works })
 };
 
 /**
+ * The body of `describe` from the starter alone (the assignment's ［説明］ tab, before any
+ * work is submitted · #2517). The server accepts no works only when the starter is not blank.
+ * @param {object} args - inputs
+ * @param {string} args.assignmentName - the assignment's name
+ * @param {string} [args.starterPseudocode] - the starter
+ * @returns {?object} the request body, or null when the starter is blank
+ */
+const buildStarterDescribeRequest = ({ assignmentName, starterPseudocode = '' }) => {
+    if (!String(starterPseudocode || '').trim()) return null;
+    return {
+        mode: 'describe',
+        assignmentName: assignmentName || '',
+        starterPseudocode,
+        submissions: [],
+    };
+};
+
+/**
  * The body of `grade` for the representatives only (the AI's proposal shown next
  * to the teacher's answer), or for a chunk of everyone.
  * @param {object} args - inputs
@@ -536,6 +554,7 @@ export {
     buildFairnessRequest,
     buildGradeRequest,
     buildRubricRequest,
+    buildStarterDescribeRequest,
     copiedDescriptionDraft,
     descriptionSaveRequest,
     editableLevels,

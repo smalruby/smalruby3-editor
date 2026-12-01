@@ -711,6 +711,18 @@ export default {
     'gui.classroom.assignmentEditor.removeStarter': 'スターターをさくじょ',
     'gui.classroom.assignmentEditor.starterRemoveWarning':
         'ほぞんすると、せっていずみのスタータープロジェクトはさくじょされます。',
+    'gui.classroom.assignmentEditor.starterDescribe': 'スターターからせつめいをつくる',
+    'gui.classroom.assignmentEditor.starterDescribeRunning': 'せつめいをつくっています…',
+    'gui.classroom.assignmentEditor.starterDescribeNeedsStarter': 'スタータープロジェクトをいれるとつかえます。',
+    'gui.classroom.assignmentEditor.starterDescribeConfirm': '1 ページめのぶんを、AI のあんでおきかえますか？',
+    'gui.classroom.assignmentEditor.starterDescribeReplace': 'おきかえる',
+    'gui.classroom.assignmentEditor.starterDescribeCancel': 'やめる',
+    'gui.classroom.assignmentEditor.starterDescribeDrafted':
+        'AI のあんです。あっているかよんで、なおしてからほぞんしてください。',
+    'gui.classroom.assignmentEditor.starterDescribeNoBlocks':
+        'スタータープロジェクトにブロックがないので、せつめいをつくれません。スターターにブロックをいれてから、もういちどおしてください。',
+    'gui.classroom.assignmentEditor.starterDescribeReadFailed':
+        'スタータープロジェクトをよみこめませんでした。スターターをえらびなおしてから、もういちどおしてください。',
     'gui.classroom.assignmentEditor.save': 'かだいをほぞん',
     'gui.classroom.assignmentEditor.limitsNote':
         'ページは10ページまで、1ページ500もじとがぞう1まいまで、スターターは1つです。',

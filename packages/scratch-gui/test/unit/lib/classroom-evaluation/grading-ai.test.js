@@ -5,6 +5,7 @@ import {
     buildFairnessRequest,
     buildGradeRequest,
     buildRubricRequest,
+    buildStarterDescribeRequest,
     copiedDescriptionDraft,
     descriptionSaveRequest,
     editableLevels,
@@ -122,6 +123,17 @@ describe('request builders', () => {
         expect(body.submissions).toHaveLength(5);
         expect(body.submissions[0]).toEqual({ seatNumber: 1, signals: { a: 1 }, pseudocode: works[0].pseudocode });
         expect(buildDescribeRequest({ assignmentName: 'x', works: [] })).toBeNull();
+    });
+
+    test('describe from the starter alone sends no works (#2517)', () => {
+        expect(buildStarterDescribeRequest({ assignmentName: '02_LED', starterPseudocode: STARTER })).toEqual({
+            mode: 'describe',
+            assignmentName: '02_LED',
+            starterPseudocode: STARTER,
+            submissions: [],
+        });
+        expect(buildStarterDescribeRequest({ assignmentName: 'x', starterPseudocode: '  \n' })).toBeNull();
+        expect(buildStarterDescribeRequest({ assignmentName: 'x' })).toBeNull();
     });
 
     test('grade adds the levels and examples of the rubric, and leaves out an empty starter', () => {

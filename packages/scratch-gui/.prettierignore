@@ -537,6 +537,7 @@ test/integration/*
 !test/integration/smalruby-lessons-en.test.js
 !test/integration/smalruby-lessons-next-challenge.test.js
 !test/integration/smalruby-lessons-classroom-assignment.test.js
+!test/integration/classroom-assignment-starter-describe.test.js
 !test/integration/v1-detection-prompt.test.js
 !test/integration/palette-toggle-position.test.js
 !test/integration/version-update-notification.test.js
@@ -568,6 +569,7 @@ test/unit/*
 test/unit/components/*
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
+!test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
 !test/unit/components/inner-stepper.test.jsx
 !test/unit/components/carousel.test.jsx
@@ -707,6 +709,7 @@ test/unit/containers/*
 !test/unit/containers/use-student-assignment.test.js
 !test/unit/containers/use-teacher-assignment.test.js
 !test/unit/containers/use-teacher-assignment-lesson-description.test.js
+!test/unit/containers/use-teacher-assignment-starter-describe.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
