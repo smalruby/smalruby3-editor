@@ -1330,6 +1330,9 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - **ETag**: 1 ページ 100 件で、ページごとに応答の `ETag` と `Link` と中身を daemon のメモリに覚え、次は `If-None-Match` を送る。
   **304（変わっていない）は上限に数えない**ので、一覧が変わっていなければ 0 点。変わったページだけ 200（REST の `core` で 1 点）。
   再起動のあとは 1 回だけ全部取り直す（フィールドの一覧 1 点 + ページ数）。
+- **トークンごとに覚える**: ETag はトークンごとに違う（Bot の ETag を読み取りのトークンで送ると 200 になる）。tick は読み取りの
+  トークン、ボードの取り直しや `findItemId` は Bot で読むので、覚えはトークンごと（sha256 の頭をキーにし、トークンそのものは置かない）。
+  Bot のトークンは 1 時間ごとに替わるので、覚えるのは 4 つまでにし、古いものから捨てる。
 - **形**: フィールドの値は `fields=<Status / AI Status / Kind / Size / Priority の id>` を付けたときだけ返る。ラベル・担当は
   `content.labels` / `content.assignees`、項目の id は `node_id`。`src/project-rest.js` の `restItemToGhItem` で item-list の
   形にしてから `normalizeProjectItem` を通すので、daemon から見える形は変わらない（並び順も同じ手動の並び順）。

@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fixture = require('./fixtures/project-items-rest-vs-gh.json');
 const {
     projectRestBasePath, projectItemFieldIds, projectItemsFirstPath, nextPagePath,
-    readConditionalResponse, restItemToGhItem,
+    readConditionalResponse, restItemToGhItem, restCacheTokenKey, PROJECT_ITEMS_TOKEN_CACHES,
 } = require('../src/project-rest');
 const { normalizeProjectItem, listItemsRest } = require('../src/project');
 
@@ -101,6 +101,34 @@ test('listItemsRest: ページを送って全部読み、2 回目は If-None-Mat
     assert.deepStrictEqual(calls.map((c) => c.args[c.args.length - 1]), [p1, p2], 'フィールドは取り直さない');
     assert.ok(calls.every((c) => c.args.includes('--include')));
     assert.deepStrictEqual(calls.map((c) => c.args.find((a) => /^If-None-Match/.test(a))), ['If-None-Match: W/"p1"', 'If-None-Match: W/"p2"']);
+});
+
+test('listItemsRest: ETag はトークンごとに覚え、ほかのトークンの ETag を送らない（#2698 のレビュー）', async () => {
+    const state = { e1: 'W/"p1"', e2: 'W/"p2"' };
+    const { routes } = routes2Pages(state);
+    const { gh, calls } = fakeGh(routes);
+    const cache = new Map();
+    await listItemsRest('smalruby', 4, 'READ', { gh, cache });
+    calls.length = 0;
+    await listItemsRest('smalruby', 4, 'BOT', { gh, cache });
+    assert.ok(calls.every((c) => !c.args.some((a) => /^If-None-Match/.test(a))), 'はじめてのトークンは ETag を送らない');
+    calls.length = 0;
+    // BOT を流したあとでも READ の覚えは残り、READ の ETag で 304 になる
+    const again = await listItemsRest('smalruby', 4, 'READ', { gh, cache });
+    assert.deepStrictEqual(again, fixture.gh.map(normalizeProjectItem));
+    assert.deepStrictEqual(calls.map((c) => c.args.find((a) => /^If-None-Match/.test(a))), ['If-None-Match: W/"p1"', 'If-None-Match: W/"p2"']);
+});
+
+test('listItemsRest: 覚えるトークンは上限まで。古いものから捨てる', async () => {
+    const { routes } = routes2Pages({ e1: 'W/"p1"', e2: 'W/"p2"' });
+    const { gh } = fakeGh(routes);
+    const cache = new Map();
+    for (let i = 0; i <= PROJECT_ITEMS_TOKEN_CACHES; i++) await listItemsRest('smalruby', 4, `T${i}`, { gh, cache });
+    const byToken = cache.get('smalruby/4').byToken;
+    assert.strictEqual(byToken.size, PROJECT_ITEMS_TOKEN_CACHES);
+    assert.ok(!byToken.has(restCacheTokenKey('T0')));
+    assert.ok(byToken.has(restCacheTokenKey(`T${PROJECT_ITEMS_TOKEN_CACHES}`)));
+    assert.ok(![...byToken.keys()].some((k) => k.includes('T')), 'トークンそのものを覚えに置かない');
 });
 
 test('listItemsRest: 変わったページだけ取り直す', async () => {

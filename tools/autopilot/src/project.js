@@ -238,7 +238,8 @@ function normalizeProjectItem(i) {
 }
 
 // listItems の REST＋ETag の覚え（#2698）。キーは `owner/number`。daemon のメモリだけに持ち、
-// 再起動のあとは 1 回だけ取り直す。値は { base, fieldIds, pages: Map<path, {etag, link, items}> }
+// 再起動のあとは 1 回だけ取り直す。値は { base, fieldIds, byToken: Map<tokenKey, Map<path, {etag, link, items}>> }。
+// ETag はトークンごとに違う（ほかのトークンの ETag を送ると 200）ので、ページの覚えはトークンごとに分ける
 const restItemsCache = new Map();
 
 /**
@@ -284,14 +285,16 @@ async function listItemsRest(owner, number, token, deps = {}) {
             res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
         }
         if (res.status !== 200) throw new Error(`project fields: HTTP ${res.status}`);
-        entry = { base, fieldIds: projectRest.projectItemFieldIds(JSON.parse(res.body)), pages: new Map() };
+        entry = { base, fieldIds: projectRest.projectItemFieldIds(JSON.parse(res.body)), byToken: new Map() };
         cache.set(key, entry);
     }
+    const tokenKey = projectRest.restCacheTokenKey(token);
+    const known = entry.byToken.get(tokenKey) || new Map();
     const pages = new Map();
     const items = [];
     let path = projectRest.projectItemsFirstPath(entry.base, entry.fieldIds);
     for (let n = 0; path && n < projectRest.PROJECT_ITEMS_MAX_PAGES; n++) {
-        const prev = entry.pages.get(path);
+        const prev = known.get(path);
         const res = await ghRestConditional(ghFn, path, prev ? prev.etag : null, { token, caller: 'listItems' });
         let page;
         if (res.status === 304 && prev) {
@@ -310,8 +313,13 @@ async function listItemsRest(owner, number, token, deps = {}) {
         items.push(...page.items);
         path = projectRest.nextPagePath(page.link);
     }
-    // 辿らなかったページの覚えは捨てる（件数が減ったとき・並びが変わったとき）
-    entry.pages = pages;
+    // 辿らなかったページの覚えは捨てる（件数が減ったとき・並びが変わったとき）。使ったトークンを最後に置き、
+    // 上限を超えたら古いトークンの覚えから捨てる（Bot のトークンは 1 時間ごとに替わる）
+    entry.byToken.delete(tokenKey);
+    entry.byToken.set(tokenKey, pages);
+    while (entry.byToken.size > projectRest.PROJECT_ITEMS_TOKEN_CACHES) {
+        entry.byToken.delete(entry.byToken.keys().next().value);
+    }
     return items.map((i) => ({ ...i, labels: [...i.labels], assignees: [...i.assignees] }));
 }
 

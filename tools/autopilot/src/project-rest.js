@@ -8,6 +8,7 @@
  * 多くの回が 0 点になる。REST と item-list は同じ項目を同じ順（手動の並び順）で返す（#2698 で確かめた）。
  */
 
+const crypto = require('crypto');
 const { parseIncludedOutput } = require('./api-ledger');
 
 /** 1 ページの件数（REST の上限） */
@@ -15,6 +16,23 @@ const PROJECT_ITEMS_PER_PAGE = 100;
 
 /** ページ送りの上限（壊れた Link で回り続けないための保険。100 件 × 50 = 5000 件） */
 const PROJECT_ITEMS_MAX_PAGES = 50;
+
+/**
+ * ETag を覚えるトークンの数の上限。ETag はトークンごとに違う（Bot の ETag を読み取りのトークンで送ると 200・
+ * #2698 のレビューで確かめた）ので、トークンごとに覚える。Bot のトークンは 1 時間ごとに替わるので、
+ * 古いものから捨てる（読み取り・Bot・替わる前後の Bot が入れば足りる）。
+ */
+const PROJECT_ITEMS_TOKEN_CACHES = 4;
+
+/**
+ * ETag の覚えのキー（トークンそのものを覚えに置かないよう、sha256 の頭にする）。
+ * @param {string|null|undefined} token
+ * @returns {string}
+ */
+function restCacheTokenKey(token) {
+    if (!token) return 'default';
+    return crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 16);
+}
 
 /**
  * REST で値を取る Project フィールドと、gh の item-list が使うキーの対応。
@@ -132,7 +150,7 @@ function restItemToGhItem(raw) {
 }
 
 module.exports = {
-    PROJECT_ITEMS_PER_PAGE, PROJECT_ITEMS_MAX_PAGES, PROJECT_ITEM_FIELD_KEYS,
-    projectRestBasePath, projectItemFieldIds, projectItemsFirstPath, nextPagePath,
+    PROJECT_ITEMS_PER_PAGE, PROJECT_ITEMS_MAX_PAGES, PROJECT_ITEMS_TOKEN_CACHES, PROJECT_ITEM_FIELD_KEYS,
+    restCacheTokenKey, projectRestBasePath, projectItemFieldIds, projectItemsFirstPath, nextPagePath,
     readConditionalResponse, singleSelectName, restItemToGhItem,
 };

@@ -48,7 +48,8 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   `gh issue view` を 2 回呼ぶより安い）。
 - N 件ループで単発 GraphQL を N 回叩く実装は逸脱（alias バッチにするか REST へ）。
 - **何度も読む一覧**（Project の項目 `listItems`）= **REST＋ETag**（#2698）。ページごとに `ETag` を daemon の
-  メモリに覚え、次から `If-None-Match` を送る。**304（変わっていない）は上限に数えない**ので、変わっていなければ 0 点
+  メモリに**トークンごとに**覚え、次から `If-None-Match` を送る（ほかのトークンの ETag を送ると 200 になる）。
+  **304（変わっていない）は上限に数えない**ので、変わっていなければ 0 点
   （`gh project item-list` は GraphQL で 1 回約 100 点）。正規化は `project-rest.js` の `restItemToGhItem` →
   `normalizeProjectItem` で item-list と同じ形にする。`AUTOPILOT_ITEMS_READS=graphql` で従来へ戻せる。
   ETag を使うときは `gh api --include` を呼び出し側で付けて頭を読む（gh は 304 を終了コード 1 で返すので、
