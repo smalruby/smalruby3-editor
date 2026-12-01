@@ -2883,7 +2883,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         if (shouldReuseItemsCache({ now: cfg.now(), cache: state.itemsCache, maxAgeMs, forceFetch: deps.forceFetch })) {
             items = state.itemsCache.items;
         } else {
-            items = await listItems(cfg.owner, cfg.project, token);
+            // モニターの「更新」（forceFetch）は、project.listItems の使い回し（#2705）も越えて取り直す
+            items = await listItems(cfg.owner, cfg.project, token, { force: Boolean(deps.forceFetch) });
             state.itemsCache = { items, at: cfg.now() };
         }
         // 先に表示対象へ絞る: selectBoardItems（= isAssignee）はディレクティブ非依存なので、

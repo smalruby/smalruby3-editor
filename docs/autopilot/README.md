@@ -1339,6 +1339,20 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - **戻し方**: env `AUTOPILOT_ITEMS_READS=graphql` で従来の `gh project item-list` に戻せる。
 - **確かめ方**: `GET /api-usage`・モニターの ⋯「API の使い方」の `listItems` の行が、REST で 0 点（304）になっていること。
 
+### Project の一覧を短い間にくり返し取らない（#2705）
+
+`project.listItems` の入口で、直近に取った一覧を使い回す。tick・`POST /tick`・`/inject`・`/delegate`・リリース確認・
+ボードの取り直し・`findItemId` は、どれもこの入口を通る。
+
+- **60 秒以内なら使い回す**: 既定は 60 秒。env `AUTOPILOT_ITEMS_MEMO_MS` で変えられ、`0` で使い回さない。
+  覚えるのは daemon のメモリだけ（トークンを問わず 1 つ。一覧の中身はトークンで変わらない）。
+- **取りに行っている最中なら分け合う**: 同じ時に 2 つの道から呼ばれても、取りに行くのは 1 回。
+- **書いたら捨てる**: daemon が Project を書いたとき（`setField`・`addIssue`・`editLabels`）は覚えを捨て、次は取り直す。
+  取りに行っている最中に書き込みがあれば、その結果は覚えない（書き込みより前の一覧なので）。
+- **「更新」は取り直す**: モニターの「更新」（`POST /refresh`）は使い回さない。
+- 呼び出しごとに別の配列を返すので、daemon が受け取った一覧を書きかえても覚えは変わらない。
+- 判断は `phases.js` の `listItemsMemoAction`（純粋関数）、覚えと取得は `project.js` の `listItemsMemoized`。
+
 ### API の呼び出しの記録（#2697）
 
 何がどれだけ API を使っているかを数字で見るため、`project.js` の `gh()` を通るすべての呼び出しを記録する。

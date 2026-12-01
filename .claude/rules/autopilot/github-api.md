@@ -34,6 +34,10 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 - **listItems の重複排除**: `tick` が取得した item スナップショットを `state.itemsCache` に保存し、
   直後に走る `refreshBoard` は十分新しければ（既定 interval の半分以内）**再取得しない**。
   `POST /refresh` は `forceFetch=true` で明示的に取り直す。
+- **listItems の使い回し（#2705）**: `project.listItems` の入口で、直近 60 秒に取った一覧を使い回し、取りに行っている
+  最中なら結果を分け合う（判断は `listItemsMemoAction`）。daemon が Project を書く関数（`setField`・`addIssue`・
+  `editLabels`）は `invalidateItemsMemo()` で覚えを捨てる。**Project の項目を書く関数を新しく足すときも、書いたあとに
+  `invalidateItemsMemo()` を呼ぶ**（呼ばないと、60 秒のあいだ古い一覧で判断する）。
 - **未観測時の抑制**: 定期（main loop）の board 追従は `maybeRefreshBoardPeriodic` を通し、
   直近に `GET /board` が読まれていない間は board の read を撃たない。ただしトラッカー sticky が
   古くなり過ぎないよう、アップキープ間隔（既定 30 分）を超えたら 1 度は走らせる。

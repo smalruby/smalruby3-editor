@@ -2156,6 +2156,43 @@ function shouldReuseItemsCache({ now, cache, maxAgeMs, forceFetch = false }) {
     return toMs(now) - toMs(cache.at) < maxAgeMs;
 }
 
+/** Project の一覧を使い回す長さの既定（#2705）。tick・inject・delegate・ボードの取り直しが続けて来ても 1 回にする */
+const ITEMS_MEMO_TTL_MS = 60_000;
+
+/**
+ * `project.listItems` の入口で、Project の一覧をどう手に入れるかを決める（純粋関数・#2705）。
+ * 2026-12-01 の記録（#2697）では、一覧の取得が 1 回 100〜300 点で、tick・`POST /tick`・`/inject`・
+ * ボードの取り直しが続けて同じ一覧を取り直し、トークンの 1 時間ぶんの大半を使っていた。
+ * - `join`: いま取りに行っている最中なので、その結果を待って分け合う（`force` でも同じ。取り立てなので新しい）
+ * - `reuse`: 直近に取った一覧が `maxAgeMs` より新しいので使い回す
+ * - `fetch`: 取りに行く（覚えが無い・古い・`force`・`maxAgeMs` が 0 以下）
+ * daemon が Project を書いたときは、呼び出し側が覚えを捨てるので、ここでは時刻だけを見る。
+ * @param {object} p
+ * @param {number|string} p.now
+ * @param {?{at?:number|string, items?:object[], inflight?:object}} p.memo
+ * @param {number} p.maxAgeMs
+ * @param {boolean} [p.force] モニターの「更新」（`POST /refresh`）
+ * @returns {'join'|'reuse'|'fetch'}
+ */
+function listItemsMemoAction({ now, memo, maxAgeMs, force = false }) {
+    if (memo && memo.inflight) return 'join';
+    if (force) return 'fetch';
+    if (!memo || !Array.isArray(memo.items) || memo.at == null) return 'fetch';
+    if (!(maxAgeMs > 0)) return 'fetch';
+    return toMs(now) - toMs(memo.at) < maxAgeMs ? 'reuse' : 'fetch';
+}
+
+/**
+ * 一覧を使い回す長さを env から読む（純粋関数）。数でない・負の値は既定に戻す。0 は使い回さない。
+ * @param {string|undefined} raw `AUTOPILOT_ITEMS_MEMO_MS`
+ * @returns {number}
+ */
+function itemsMemoTtlMs(raw) {
+    if (raw == null || String(raw).trim() === '') return ITEMS_MEMO_TTL_MS;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : ITEMS_MEMO_TTL_MS;
+}
+
 /**
  * 定期（main loop）の refreshBoard を実行すべきか（純粋関数）。俯瞰ボードは *表示専用* なので、
  * 誰も見ていない間は listItems / enrichment の read を撃たない。ただしトラッカー sticky が
@@ -4631,6 +4668,9 @@ module.exports = {
     BOARD_WATCH_TTL_MS,
     BOARD_UPKEEP_MS,
     shouldReuseItemsCache,
+    ITEMS_MEMO_TTL_MS,
+    listItemsMemoAction,
+    itemsMemoTtlMs,
     shouldRefreshBoardPeriodic,
     TRACKER_STICKY_MARKER,
     needsTrackerSticky,
