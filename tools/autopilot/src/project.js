@@ -17,6 +17,7 @@ const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
     autopilotHeadBranch, normalizeBoardEnrichment, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
+    listItemsMemoAction, itemsMemoTtlMs,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
@@ -324,13 +325,10 @@ async function listItemsRest(owner, number, token, deps = {}) {
 }
 
 /**
- * Project の全 item をフィールド値つきで返す（daemon のポーリング用）。
- * 既定は REST＋ETag（{@link listItemsRest}・#2698）。`AUTOPILOT_ITEMS_READS=graphql` で従来の
- * `gh project item-list`（GraphQL・1 回約 100 点）に戻せる。
- * 正規化は {@link normalizeProjectItem}（純粋）に委譲する。
- * @returns {Array<{issue, itemId, status, aiStatus, labels, hitlLabel, kind, size, title}>}
+ * Project の全 item を GitHub から取る（使い回しなし。{@link listItems} が使い回しを足す）。
+ * @returns {Promise<Array<object>>}
  */
-async function listItems(owner, number, token) {
+async function fetchItems(owner, number, token) {
     if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return listItemsRest(owner, number, token);
     const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'listItems' });
     const items = JSON.parse(out).items || [];
@@ -339,12 +337,79 @@ async function listItems(owner, number, token) {
         .map(normalizeProjectItem);
 }
 
+// listItems の使い回し（#2705）。キーは `owner/number`。tick・inject・delegate・ボードの取り直し・findItemId が
+// 続けて来ても、直近に取った一覧（既定 60 秒）を使い、取りに行っている最中なら結果を分け合う。
+// daemon が Project を書いたら（setField・addIssue・editLabels）覚えを捨てる。値は { at, items, inflight }
+const itemsMemo = new Map();
+let itemsMemoEpoch = 0;
+
+/**
+ * 覚えを捨てる。取りに行っている最中の結果も、書き込みより前のものなので覚えに入れない（世代の数で見分ける）。
+ * @param {Map} [memo] テスト用（既定は project.js の覚え）
+ */
+function invalidateItemsMemo(memo = itemsMemo) {
+    itemsMemoEpoch++;
+    for (const [key, cur] of memo) {
+        if (cur.inflight) memo.set(key, { inflight: cur.inflight });
+        else memo.delete(key);
+    }
+}
+
+const copyItems = (items) => items.map((i) => ({ ...i, labels: [...(i.labels || [])], assignees: [...(i.assignees || [])] }));
+
+/**
+ * {@link listItems} の中身（テスト用に取り出し・時計と取得を差し替えられる）。
+ * @param {string} owner
+ * @param {number} number
+ * @param {string} token
+ * @param {{force?:boolean}} opts
+ * @param {{fetch?:Function, now?:Function, memo?:Map, ttlMs?:number}} [deps]
+ * @returns {Promise<Array<object>>}
+ */
+async function listItemsMemoized(owner, number, token, opts = {}, deps = {}) {
+    const memo = deps.memo || itemsMemo;
+    const now = deps.now || Date.now;
+    const fetch = deps.fetch || fetchItems;
+    const ttlMs = deps.ttlMs != null ? deps.ttlMs : itemsMemoTtlMs(process.env.AUTOPILOT_ITEMS_MEMO_MS);
+    const key = `${owner}/${number}`;
+    const cur = memo.get(key);
+    const action = listItemsMemoAction({ now: now(), memo: cur, maxAgeMs: ttlMs, force: Boolean(opts.force) });
+    if (action === 'join') return copyItems(await cur.inflight);
+    if (action === 'reuse') return copyItems(cur.items);
+    const epoch = itemsMemoEpoch;
+    const inflight = fetch(owner, number, token);
+    memo.set(key, { inflight });
+    try {
+        const items = await inflight;
+        if (epoch === itemsMemoEpoch) memo.set(key, { at: now(), items });
+        else memo.delete(key);
+        return copyItems(items);
+    } catch (e) {
+        if (memo.get(key) && memo.get(key).inflight === inflight) memo.delete(key);
+        throw e;
+    }
+}
+
+/**
+ * Project の全 item をフィールド値つきで返す（daemon のポーリング用）。
+ * 既定は REST＋ETag（{@link listItemsRest}・#2698）。`AUTOPILOT_ITEMS_READS=graphql` で従来の
+ * `gh project item-list`（GraphQL・1 回約 100 点）に戻せる。
+ * 直近 60 秒に取った一覧は使い回す（#2705・`AUTOPILOT_ITEMS_MEMO_MS` で長さを変え、0 で使い回さない）。
+ * モニターの「更新」は `{force: true}` で取り直す。
+ * 正規化は {@link normalizeProjectItem}（純粋）に委譲する。
+ * @returns {Array<{issue, itemId, status, aiStatus, labels, hitlLabel, kind, size, title}>}
+ */
+async function listItems(owner, number, token, opts = {}) {
+    return listItemsMemoized(owner, number, token, opts);
+}
+
 /** Issue を project に追加して item id を返す（既にあれば既存を返す） */
 async function addIssue(owner, number, repo, issueNumber, token) {
     const existing = await findItemId(owner, number, issueNumber, token);
     if (existing) return existing;
     const url = `https://github.com/${repo}/issues/${issueNumber}`;
     const out = await gh(['project', 'item-add', String(number), '--owner', owner, '--url', url, '--format', 'json'], { token, caller: 'addIssue' });
+    invalidateItemsMemo();
     return JSON.parse(out).id;
 }
 
@@ -356,16 +421,21 @@ async function setField(ctx, itemId, fieldName, value, token) {
     const f = ctx.fields[fieldName];
     if (!f) throw new Error(`unknown field: ${fieldName}`);
     const base = ['project', 'item-edit', '--id', itemId, '--project-id', ctx.projectId, '--field-id', f.id];
-    if (value === null) {
-        await gh([...base, '--clear'], { token, caller: 'setField' });
-        return;
-    }
-    if (f.type === 'ProjectV2SingleSelectField') {
-        const optId = f.options[value];
-        if (!optId) throw new Error(`field ${fieldName} has no option "${value}"`);
-        await gh([...base, '--single-select-option-id', optId], { token, caller: 'setField' });
-    } else {
-        await gh([...base, '--text', String(value)], { token, caller: 'setField' });
+    // 書いたら一覧の使い回しを捨てる（#2705）。書き込みが失敗しても捨てる（どこまで書けたか分からない）
+    try {
+        if (value === null) {
+            await gh([...base, '--clear'], { token, caller: 'setField' });
+            return;
+        }
+        if (f.type === 'ProjectV2SingleSelectField') {
+            const optId = f.options[value];
+            if (!optId) throw new Error(`field ${fieldName} has no option "${value}"`);
+            await gh([...base, '--single-select-option-id', optId], { token, caller: 'setField' });
+        } else {
+            await gh([...base, '--text', String(value)], { token, caller: 'setField' });
+        }
+    } finally {
+        invalidateItemsMemo();
     }
 }
 
@@ -571,7 +641,11 @@ async function editLabels(repo, number, type, diff, token) {
     const args = [type, 'edit', String(number), '--repo', repo];
     for (const l of add) args.push('--add-label', l);
     for (const l of remove) args.push('--remove-label', l);
-    await gh(args, { token, caller: 'editLabels' });
+    try {
+        await gh(args, { token, caller: 'editLabels' });
+    } finally {
+        invalidateItemsMemo(); // 一覧の labels が変わる（#2705）
+    }
 }
 
 /**
@@ -1134,7 +1208,7 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, listItemsRest, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
