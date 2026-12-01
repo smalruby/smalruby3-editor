@@ -821,3 +821,32 @@ describe('control course with the infrared sensor as the base (#2674)', () => {
         });
     });
 });
+
+// リリース確認 round 1・R8（#2675）: ja-Hira の部品の名前は読みのかっこを付けない（練習用の基板で文字が切れる・重なる）。
+// アルファベット（LED・DC）はそのまま書き、ブロック・メニュー・練習用の基板・コースの文で同じ名前にそろえる
+describe('control course ja-Hira names of the parts (#2675)', () => {
+    const READINGS = /フォトリフレクタ|エルイーディー|ディーシー|DC モーター/;
+    const hiraKeys = Object.keys(jaHira).filter(
+        (key) =>
+            key.startsWith('smalrubotS1.') ||
+            key.startsWith('gui.studuinoPracticeBoard.') ||
+            key.startsWith('gui.lessons.challenge.ctrl-') ||
+            key.startsWith('gui.lessons.lesson.ctrl-') ||
+            key.startsWith('gui.lessons.activityDiagram.studuino.'),
+    );
+
+    test('the blocks, the menus, the practice board and the texts have no reading in parentheses', () => {
+        expect(hiraKeys.length).toBeGreaterThan(100);
+        hiraKeys.forEach((key) => {
+            expect(`${key}: ${jaHira[key]}`).not.toMatch(READINGS);
+        });
+    });
+
+    test('the practice board and the block menu use the short names', () => {
+        expect(jaHira['gui.studuinoPracticeBoard.sensorA4']).toBe('せきがいせんセンサー (A4)');
+        expect(jaHira['smalrubotS1.sensorPositionsMenu.irA4']).toBe('せきがいせんセンサー (A4)');
+        expect(jaHira['gui.studuinoPracticeBoard.led']).toBe('LED ({port})');
+        expect(jaHira['gui.studuinoPracticeBoard.motor']).toBe('DCモーター ({port})');
+        expect(jaHira['smalrubotS1.controlMotor']).toBe('DCモーター [MOTOR] を [DIRECTION]');
+    });
+});
