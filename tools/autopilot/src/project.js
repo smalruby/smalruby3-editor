@@ -19,6 +19,7 @@ const {
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
+const apiLedgerIo = require('./api-ledger-io');
 
 const execFileP = promisify(execFile);
 
@@ -109,6 +110,22 @@ async function boardToken() {
 }
 
 /**
+ * 記録に書くトークンの種類（#2697）。値で見分ける（値そのものは記録しない）。
+ * `board` は refreshBoard の文脈の中で Bot のトークンを使った呼び出し（{@link boardToken} の既定）。
+ * @param {string} token
+ * @returns {'bot'|'read'|'board'|'unknown'}
+ */
+function tokenKindOf(token) {
+    if (token && token === tokenCache.token) {
+        return apiLedgerIo.currentApiScopes().includes('refreshBoard') ? 'board' : 'bot';
+    }
+    if (token && (token === readTokenCache.token || token === knownReadToken
+        || token === process.env.AUTOPILOT_READ_TOKEN
+        || token === process.env.GH_TOKEN)) return 'read';
+    return 'unknown';
+}
+
+/**
  * gh を 1 回流す。読み取りのトークンが上限のエラーを返したら、その 1 回を Bot のトークンで流し直し、
  * 読み取りのトークンを「使い切り」と覚える（#2690）。使い切りのあいだは、読み取りのトークンを渡されても
  * 初めから Bot で読む（tick の頭で解決したトークンを持ち回る呼び出し元があるため）。書き込み（Bot）は
@@ -116,7 +133,7 @@ async function boardToken() {
  * Bot でも通らなければ、そのエラーに `readFallbackTried` を付けて投げる（人間向けの文に使う）。
  * @param {string[]} args gh の引数
  * @param {string|undefined} token 渡されたトークン（無ければ Bot）
- * @param {object} deps { run(args, token), botToken, readTokenValue, getExhaustion, setExhaustion, now }
+ * @param {object} deps { run(args, token, fallback), botToken, readTokenValue, getExhaustion, setExhaustion, now }
  * @returns {Promise<string>} stdout
  */
 async function ghWithReadFallback(args, token, deps) {
@@ -130,12 +147,12 @@ async function ghWithReadFallback(args, token, deps) {
     const isRead = requested === readTok && requested !== bot;
     const use = isRead && isReadExhausted(deps.getExhaustion(), deps.now()) ? bot : requested;
     try {
-        return await deps.run(args, use);
+        return await deps.run(args, use, use !== requested);
     } catch (e) {
         if (use !== requested || !shouldRetryReadWithBot({ token: use, readToken: readTok, botToken: bot, error: e })) throw e;
         deps.setExhaustion(readExhaustionFromError(e, deps.now()));
         try {
-            return await deps.run(args, bot);
+            return await deps.run(args, bot, true);
         } catch (e2) {
             e2.readFallbackTried = true;
             throw e2;
@@ -143,13 +160,18 @@ async function ghWithReadFallback(args, token, deps) {
     }
 }
 
-async function gh(args, { token } = {}) {
+/**
+ * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
+ * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
+ * （`.claude/rules/autopilot/github-api.md`）。上限に当たって Bot へ切りかえた呼び出しは `fallback` を付けて記録する（#2690）。
+ * @param {string[]} args
+ * @param {{token?:string, caller?:string}} [opts]
+ * @returns {Promise<string>} stdout
+ */
+async function gh(args, { token, caller } = {}) {
     return ghWithReadFallback(args, token, {
-        run: async (a, t) => {
-            const env = { ...process.env, GH_TOKEN: t };
-            const { stdout } = await execFileP('gh', a, { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
-            return stdout;
-        },
+        run: (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
+            { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) }),
         botToken,
         readTokenValue: () => knownReadToken,
         getExhaustion: () => readExhaustion,
@@ -160,14 +182,14 @@ async function gh(args, { token } = {}) {
 
 /** Project の id と number を取得 */
 async function getProject(owner, number, token) {
-    const out = await gh(['project', 'view', String(number), '--owner', owner, '--format', 'json'], { token });
+    const out = await gh(['project', 'view', String(number), '--owner', owner, '--format', 'json'], { token, caller: 'getProject' });
     const j = JSON.parse(out);
     return { id: j.id, number: j.number, title: j.title, url: j.url };
 }
 
 /** フィールド定義を name -> {id, type, options:{optName:id}} で返す */
 async function getFields(owner, number, token) {
-    const out = await gh(['project', 'field-list', String(number), '--owner', owner, '--format', 'json'], { token });
+    const out = await gh(['project', 'field-list', String(number), '--owner', owner, '--format', 'json'], { token, caller: 'getFields' });
     const fields = JSON.parse(out).fields;
     const map = {};
     for (const f of fields) {
@@ -180,7 +202,7 @@ async function getFields(owner, number, token) {
 
 /** 指定 Issue 番号に対応する project item id を返す（無ければ null） */
 async function findItemId(owner, number, issueNumber, token) {
-    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token });
+    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'findItemId' });
     const items = JSON.parse(out).items || [];
     const it = items.find(i => i.content && i.content.number === issueNumber);
     return it ? it.id : null;
@@ -219,7 +241,7 @@ function normalizeProjectItem(i) {
  * @returns {Array<{issue, itemId, status, aiStatus, labels, hitlLabel, kind, size, title}>}
  */
 async function listItems(owner, number, token) {
-    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token });
+    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'listItems' });
     const items = JSON.parse(out).items || [];
     return items
         .filter((i) => i.content && typeof i.content.number === 'number')
@@ -231,7 +253,7 @@ async function addIssue(owner, number, repo, issueNumber, token) {
     const existing = await findItemId(owner, number, issueNumber, token);
     if (existing) return existing;
     const url = `https://github.com/${repo}/issues/${issueNumber}`;
-    const out = await gh(['project', 'item-add', String(number), '--owner', owner, '--url', url, '--format', 'json'], { token });
+    const out = await gh(['project', 'item-add', String(number), '--owner', owner, '--url', url, '--format', 'json'], { token, caller: 'addIssue' });
     return JSON.parse(out).id;
 }
 
@@ -244,15 +266,15 @@ async function setField(ctx, itemId, fieldName, value, token) {
     if (!f) throw new Error(`unknown field: ${fieldName}`);
     const base = ['project', 'item-edit', '--id', itemId, '--project-id', ctx.projectId, '--field-id', f.id];
     if (value === null) {
-        await gh([...base, '--clear'], { token });
+        await gh([...base, '--clear'], { token, caller: 'setField' });
         return;
     }
     if (f.type === 'ProjectV2SingleSelectField') {
         const optId = f.options[value];
         if (!optId) throw new Error(`field ${fieldName} has no option "${value}"`);
-        await gh([...base, '--single-select-option-id', optId], { token });
+        await gh([...base, '--single-select-option-id', optId], { token, caller: 'setField' });
     } else {
-        await gh([...base, '--text', String(value)], { token });
+        await gh([...base, '--text', String(value)], { token, caller: 'setField' });
     }
 }
 
@@ -347,7 +369,7 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`,
             '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
-        { token },
+        { token, caller: 'findPrForIssue' },
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
@@ -357,7 +379,7 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'open',
             '--json', 'number,isDraft,headRefName,baseRefName,labels', '--limit', '10'],
-        { token },
+        { token, caller: 'findPrForIssue' },
     );
     return selectHeadPr(JSON.parse(listOut));
 }
@@ -397,7 +419,7 @@ async function getGateContext(repo, issueNumber, token) {
  */
 async function getPrInfo(repo, prNumber, token) {
     // REST（1 呼び出し = 1 リクエスト）。gh pr view は GraphQL 予算を使うため使わない。
-    const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token });
+    const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrInfo' });
     const j = JSON.parse(out);
     return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name) };
 }
@@ -409,7 +431,7 @@ async function getPrInfo(repo, prNumber, token) {
  */
 async function getIssueMeta(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const out = await ghFn(['api', `repos/${repo}/issues/${issueNumber}`], { token });
+    const out = await ghFn(['api', `repos/${repo}/issues/${issueNumber}`], { token, caller: 'getIssueMeta' });
     const j = JSON.parse(out);
     return {
         body: j.body || '',
@@ -458,7 +480,7 @@ async function editLabels(repo, number, type, diff, token) {
     const args = [type, 'edit', String(number), '--repo', repo];
     for (const l of add) args.push('--add-label', l);
     for (const l of remove) args.push('--remove-label', l);
-    await gh(args, { token });
+    await gh(args, { token, caller: 'editLabels' });
 }
 
 /**
@@ -468,7 +490,7 @@ async function editLabels(repo, number, type, diff, token) {
 async function setPrDraft(repo, prNumber, action, token) {
     const args = ['pr', 'ready', String(prNumber), '--repo', repo];
     if (action === 'draft') args.push('--undo');
-    await gh(args, { token });
+    await gh(args, { token, caller: 'setPrDraft' });
 }
 
 /**
@@ -484,7 +506,7 @@ async function listIssueComments(repo, number, token) {
     const out = (await gh(
         ['api', '--paginate', `repos/${repo}/issues/${number}/comments`,
             '--jq', '.[] | "\\(.id) \\(.body | @base64)"'],
-        { token },
+        { token, caller: 'listIssueComments' },
     )).trim();
     if (!out) return [];
     return out.split('\n').filter(Boolean).map((line) => {
@@ -526,12 +548,12 @@ async function upsertMarkedComment(repo, number, markers, body, token, deps = {}
  */
 async function applyUpsertPlan(repo, number, plan, body, token) {
     if (plan.action === 'post') {
-        await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token });
+        await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'applyUpsertPlan' });
     } else if (plan.action === 'patch') {
-        await gh(['api', '--method', 'PATCH', `repos/${repo}/issues/comments/${plan.keepId}`, '-f', `body=${body}`], { token });
+        await gh(['api', '--method', 'PATCH', `repos/${repo}/issues/comments/${plan.keepId}`, '-f', `body=${body}`], { token, caller: 'applyUpsertPlan' });
     }
     for (const dup of plan.deleteIds) {
-        await gh(['api', '--method', 'DELETE', `repos/${repo}/issues/comments/${dup}`], { token });
+        await gh(['api', '--method', 'DELETE', `repos/${repo}/issues/comments/${dup}`], { token, caller: 'applyUpsertPlan' });
     }
 }
 
@@ -565,7 +587,7 @@ async function applyCommentPlans(repo, number, planFn, token, deps = {}) {
  * @param {string} body コメント本文
  */
 async function postIssueComment(repo, number, body, token) {
-    await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token });
+    await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'postIssueComment' });
 }
 
 /**
@@ -594,7 +616,7 @@ async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
         'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{merged state}}}}}';
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
-        { token },
+        { token, caller: 'hasMergedPullRequest' },
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
@@ -606,7 +628,7 @@ async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
             '--json', 'number,state', '--limit', '20'],
-        { token },
+        { token, caller: 'hasMergedPullRequest' },
     );
     const headPrs = JSON.parse(listOut);
     return hasMergedHeadPr([...nodes, ...(Array.isArray(headPrs) ? headPrs : [])]);
@@ -629,7 +651,7 @@ async function listClosedIssueNumbers(repo, token, deps = {}) {
     const out = await ghFn(
         ['api', '--paginate', `repos/${repo}/issues?state=closed&labels=${label}&per_page=100`,
             '--jq', '.[] | select(.pull_request | not) | .number'],
-        { token },
+        { token, caller: 'listClosedIssueNumbers' },
     );
     return new Set(out.trim().split('\n').filter(Boolean).map(Number));
 }
@@ -656,7 +678,7 @@ async function getIssueStates(repo, issueNumbers, token, deps = {}) {
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         let raw;
         try {
-            raw = await ghFn(['api', 'graphql', '-f', `query=${query}`], { token });
+            raw = await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getIssueStates' });
         } catch (e) {
             // gh api graphql は alias の 1 つが NOT_FOUND（autopilot-after の番号 typo 等）でも
             // exit 1 になるが、**partial data は stdout に残る**。ここで捨てると typo 1 件で
@@ -691,7 +713,7 @@ async function getIssueStates(repo, issueNumbers, token, deps = {}) {
  */
 async function closeIssue(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['issue', 'close', String(issueNumber), '--repo', repo], { token });
+    await ghFn(['issue', 'close', String(issueNumber), '--repo', repo], { token, caller: 'closeIssue' });
 }
 
 /**
@@ -719,7 +741,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(
             ['api', 'graphql', '-H', 'GraphQL-Features: sub_issues', '-f', `query=${query}`],
-            { token },
+            { token, caller: 'getBoardEnrichment' },
         ));
         const repoData = (res.data && res.data.repository) || {};
         for (const n of chunk) {
@@ -740,7 +762,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
     const out = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
             '--json', 'number,state,isDraft,mergeable', '--limit', '10'],
-        { token },
+        { token, caller: 'listHeadPrs' },
     );
     const arr = JSON.parse(out);
     return (Array.isArray(arr) ? arr : []).map((p) => ({
@@ -757,7 +779,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
  */
 async function getRateLimit(token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const out = JSON.parse(await ghFn(['api', 'rate_limit'], { token }));
+    const out = JSON.parse(await ghFn(['api', 'rate_limit'], { token, caller: 'getRateLimit' }));
     const r = out.resources || {};
     const pick = (x) => (x ? { remaining: x.remaining, limit: x.limit, reset: x.reset } : undefined);
     return { core: pick(r.core), graphql: pick(r.graphql) };
@@ -780,7 +802,7 @@ async function getParentIssueNumber(repo, issueNumber, token, deps = {}) {
 async function getPrMergeFacts(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt'], { token });
+        'number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt'], { token, caller: 'getPrMergeFacts' });
     return JSON.parse(out);
 }
 
@@ -790,7 +812,7 @@ async function getPrMergeFacts(repo, prNumber, token, deps = {}) {
  */
 async function mergePr(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['pr', 'merge', String(prNumber), '--repo', repo, '--merge'], { token });
+    await ghFn(['pr', 'merge', String(prNumber), '--repo', repo, '--merge'], { token, caller: 'mergePr' });
 }
 
 /**
@@ -800,7 +822,7 @@ async function mergePr(repo, prNumber, token, deps = {}) {
  */
 async function listPrReviews(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const out = await ghFn(['api', '--paginate', `repos/${repo}/pulls/${prNumber}/reviews`, '--jq', '.[] | @json'], { token });
+    const out = await ghFn(['api', '--paginate', `repos/${repo}/pulls/${prNumber}/reviews`, '--jq', '.[] | @json'], { token, caller: 'listPrReviews' });
     return String(out).split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
@@ -834,7 +856,7 @@ async function getEpicPrFacts(repo, epic, topic, base, token, deps = {}) {
             '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `epic=${epic}`,
             '-f', `topic=${topic}`, '-f', `base=${base}`, '-f', `ref=refs/heads/${topic}`,
             '-f', `sync=${topicSyncBranch(topic, base)}`],
-        { token },
+        { token, caller: 'getEpicPrFacts' },
     );
     const r = (JSON.parse(out).data || {}).repository || {};
     const nodes = (x) => (x && Array.isArray(x.nodes) ? x.nodes.filter(Boolean) : []);
@@ -863,7 +885,7 @@ async function createDraftPr(repo, { head, base, title, body, draft = true }, to
     const ghFn = deps.gh || gh;
     const out = await ghFn(['api', '--method', 'POST', `repos/${repo}/pulls`,
         '-f', `title=${title}`, '-f', `head=${head}`, '-f', `base=${base}`, '-f', `body=${body}`,
-        '-F', `draft=${draft ? 'true' : 'false'}`, '--jq', '.number'], { token });
+        '-F', `draft=${draft ? 'true' : 'false'}`, '--jq', '.number'], { token, caller: 'createDraftPr' });
     return Number(String(out).trim());
 }
 
@@ -873,14 +895,14 @@ async function createDraftPr(repo, { head, base, title, body, draft = true }, to
  */
 async function createBranchFrom(repo, branch, from, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const sha = String(await ghFn(['api', `repos/${repo}/git/ref/heads/${from}`, '--jq', '.object.sha'], { token })).trim();
-    await ghFn(['api', '--method', 'POST', `repos/${repo}/git/refs`, '-f', `ref=refs/heads/${branch}`, '-f', `sha=${sha}`], { token });
+    const sha = String(await ghFn(['api', `repos/${repo}/git/ref/heads/${from}`, '--jq', '.object.sha'], { token, caller: 'createBranchFrom' })).trim();
+    await ghFn(['api', '--method', 'POST', `repos/${repo}/git/refs`, '-f', `ref=refs/heads/${branch}`, '-f', `sha=${sha}`], { token, caller: 'createBranchFrom' });
 }
 
 /** PR の本文を書きかえる（REST・Bot 名義） */
 async function updatePrBody(repo, prNumber, body, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/pulls/${prNumber}`, '-f', `body=${body}`], { token });
+    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/pulls/${prNumber}`, '-f', `body=${body}`], { token, caller: 'updatePrBody' });
 }
 
 /**
@@ -891,7 +913,7 @@ async function updatePrBody(repo, prNumber, body, token, deps = {}) {
 async function listRecentMergedPrs(repo, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'list', '--repo', repo, '--state', 'merged', '--limit', String(deps.limit || 100),
-        '--json', 'number,baseRefName,headRefName'], { token });
+        '--json', 'number,baseRefName,headRefName'], { token, caller: 'listRecentMergedPrs' });
     const arr = JSON.parse(out);
     return Array.isArray(arr) ? arr : [];
 }
@@ -937,9 +959,9 @@ async function applyIntents(ctx, itemId, intents, token) {
  */
 async function getPrMergeStatus(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const pr = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}`], { token }));
-    const files = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}/files?per_page=100`], { token }));
-    const runs = JSON.parse(await ghFn(['api', `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`], { token }));
+    const pr = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrMergeStatus' }));
+    const files = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}/files?per_page=100`], { token, caller: 'getPrMergeStatus' }));
+    const runs = JSON.parse(await ghFn(['api', `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`], { token, caller: 'getPrMergeStatus' }));
     return {
         state: pr.state,
         merged: Boolean(pr.merged),
@@ -953,8 +975,8 @@ async function getPrMergeStatus(repo, prNumber, token, deps = {}) {
 
 
 /** `gh api --paginate ... --jq '.[] | @json'` を 1 行 1 つの JSON として読む（内部用） */
-async function paginateJson(ghFn, path, token) {
-    const out = await ghFn(['api', '--paginate', path, '--jq', '.[] | @json'], { token });
+async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
+    const out = await ghFn(['api', '--paginate', path, '--jq', '.[] | @json'], { token, caller });
     return String(out || '').split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
@@ -970,10 +992,10 @@ async function paginateJson(ghFn, path, token) {
 async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles'], { token });
+        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles'], { token, caller: 'getEpicMergeFacts' });
     const facts = JSON.parse(out);
     if (opts.files === false) return facts;
-    const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token);
+    const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');
     return { ...facts, files: files.map((f) => ({ path: String((f && f.filename) || '') })).filter((f) => f.path) };
 }
 
@@ -984,9 +1006,9 @@ async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
 async function listPrFeedbackSources(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     return {
-        reviews: await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/reviews`, token),
-        reviewComments: await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/comments`, token),
-        issueComments: await paginateJson(ghFn, `repos/${repo}/issues/${prNumber}/comments`, token),
+        reviews: await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/reviews`, token, 'listPrFeedbackSources'),
+        reviewComments: await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/comments`, token, 'listPrFeedbackSources'),
+        issueComments: await paginateJson(ghFn, `repos/${repo}/issues/${prNumber}/comments`, token, 'listPrFeedbackSources'),
     };
 }
 
@@ -996,13 +1018,13 @@ async function listPrFeedbackSources(repo, prNumber, token, deps = {}) {
  */
 async function listSubIssueBodies(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    return (await paginateJson(ghFn, `repos/${repo}/issues/${issueNumber}/sub_issues`, token)).map((x) => String((x && x.body) || ''));
+    return (await paginateJson(ghFn, `repos/${repo}/issues/${issueNumber}/sub_issues`, token, 'listSubIssueBodies')).map((x) => String((x && x.body) || ''));
 }
 
 /** draft の PR を Ready にする（Bot 名義・#2544）。deps で差し替えられる setPrDraft */
 async function markPrReady(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['pr', 'ready', String(prNumber), '--repo', repo], { token });
+    await ghFn(['pr', 'ready', String(prNumber), '--repo', repo], { token, caller: 'markPrReady' });
 }
 
 /**
@@ -1013,14 +1035,15 @@ async function markPrReady(repo, prNumber, token, deps = {}) {
 async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'list', '--repo', repo, '--head', topic, '--base', base, '--state', 'merged',
-        '--json', 'number', '--limit', '1'], { token });
+        '--json', 'number', '--limit', '1'], { token, caller: 'findMergedTopicPr' });
     const arr = JSON.parse(out || '[]');
     return Array.isArray(arr) && arr[0] && arr[0].number ? arr[0].number : null;
 }
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
-    botToken, readToken, boardToken, gh, ghWithReadFallback, getReadExhaustion, onReadExhaustion, getProject, getFields, listItems, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    getProject, getFields, listItems, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

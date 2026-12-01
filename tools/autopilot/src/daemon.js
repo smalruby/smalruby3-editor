@@ -125,6 +125,7 @@ const { teeDaemonLog, daemonLogSince } = require('./daemon-log');
 const scheduler = require('./scheduler');
 const { readVersion, checkAutopilotUpdate } = require('./version');
 const project = require('./project');
+const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
 const learnTasks = require('./learn-tasks');
 // EPIC 単位の確認（#2385）: 判断は epic-flow.js、実行のつなぎは epic-merge.js
@@ -1438,6 +1439,10 @@ async function collectContinuationContexts(items, running, log, deps = {}) {
 
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
+    return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
+}
+
+async function dispatchInScope(item, cfg, state, log) {
     const phase = item.phase;
     const meta = PHASE_BY_COMMAND[phase];
     if (!meta) return;
@@ -2457,6 +2462,11 @@ async function syncFacesAfterIntents(item, intents, cfg, log) {
  *   - picked: このサイクルで dispatch を起動した issue 番号（並行上限内の actionable）
  */
 async function tick(cfg, state, log) {
+    // tick の中の gh の記録は、呼び出し元が `tick:<関数>` になる（#2697）
+    return apiLedgerIo.withApiScope('tick', () => tickInScope(cfg, state, log));
+}
+
+async function tickInScope(cfg, state, log) {
     // Claude 使用率はローカルの小さな JSON（API 予算を消費しない）。毎 tick 読み直して
     // モニタが worker 完了を待たずライブ追従できるようにする（#1027）。pause 中も更新する
     // （稼働中 worker があれば statusline が書き続けるため）。rate 状態には依存させない。
@@ -2995,9 +3005,11 @@ async function applyTrackerStickies(boardItems, cfg, log, deps = {}) {
  */
 async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     const boardBefore = state.board;
-    await refreshBoard(cfg, state, log, deps);
+    // ボードの読み直しの gh は、記録のトークンの種類が `board` になる（project.tokenKindOf・#2697）
+    await apiLedgerIo.withApiScope('refreshBoard', () => refreshBoard(cfg, state, log, deps));
     if (state.ratePlan && state.ratePlan.skipLowPriority) return;
-    await applyTrackerStickies(state.board ? state.board.items : [], cfg, log, deps);
+    await apiLedgerIo.withApiScope('trackerStickies',
+        () => applyTrackerStickies(state.board ? state.board.items : [], cfg, log, deps));
     // 子が全部済んだトラッカーをリリース確認に入れる（#2430）。ボードの値だけで決める（追加の read なし）。
     // いま取り直したボードのときだけ見る。refreshBoard が別の再取得の最中で戻ったときの古いボードは、
     // dispatch の意図（NG から子を作って EPIC Decomposed に戻した）だけが当たり、子の数が古いままなので、
@@ -3247,7 +3259,10 @@ function startHttp(cfg, state, log) {
     // 守りを外した状態では決して待たない。
     if (!cfg.httpToken) cfg.httpToken = newHttpToken();
     const monitorHtml = monitorHtmlWithToken(cfg.httpToken);
-    const server = http.createServer((req, res) => {
+    // HTTP の口から呼ばれた gh の記録は、呼び出し元が `http/<パス>:<関数>` になる（#2697）
+    const server = http.createServer((req, res) => apiLedgerIo.withApiScope(
+        `http${new URL(req.url, 'http://localhost').pathname}`, () => handleHttpRequest(req, res)));
+    function handleHttpRequest(req, res) {
         const url = new URL(req.url, 'http://localhost');
         const send = (code, obj) => {
             res.writeHead(code, { 'content-type': 'application/json' });
@@ -3291,6 +3306,10 @@ function startHttp(cfg, state, log) {
             const buf = state.daemonLog || { seq: 0, lines: [] };
             const since = url.searchParams.has('since') ? Number(url.searchParams.get('since')) : NaN;
             return send(200, { seq: buf.seq, lines: daemonLogSince(buf.lines, since) });
+        }
+        if (req.method === 'GET' && url.pathname === '/api-usage') {
+            // GitHub API の使い方の集計（記録のファイルを読むだけ・GitHub に触らない・#2697）
+            return send(200, apiLedgerIo.readApiUsage(apiLedgerIo.ledgerPath(project.REPO_ROOT), cfg.now()));
         }
         if (req.method === 'GET' && url.pathname === '/board') {
             // usage をライブ読取（ローカルファイル・API 予算ゼロ）してから返す。monitor の
@@ -3480,7 +3499,7 @@ function startHttp(cfg, state, log) {
             return;
         }
         send(404, { error: 'not found' });
-    });
+    }
     // コンテナの 127.0.0.1 だけで待つ（devpod のポート転送はコンテナ内の localhost へつなぐ）。
     // 必要なら cfg.httpHost（env AUTOPILOT_HTTP_HOST）で変える。
     const host = cfg.httpHost || DEFAULT_HTTP_HOST;

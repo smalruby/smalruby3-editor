@@ -37,12 +37,13 @@ const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
 // 下の帯に流す daemon の動作ログ（#2668）
 const { daemonLogClock } = require('./daemon-log');
+const { renderApiUsageHtml } = require('./api-ledger');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     renderHumanWaitCell, canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock,
+    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml,
 ]
     .map(String).join('\n');
 
@@ -577,7 +578,15 @@ ${TOKEN_META_EMPTY}
   footer .dlog .dlog-at { color: var(--ap-faint); font-variant-numeric: tabular-nums; margin-right: .4rem; }
   footer .dlog.fresh .dlog-at { color: var(--ap-ink); }
   /* ---- モーダル（log・更新手順） ---- */
-  #modal, #updmodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 50; }
+  #modal, #updmodal, #apimodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 50; }
+  #apimodal.open { display: flex; }
+  #apimodal .mbox { width: min(94vw, 52rem); }
+  #apimodal .body { padding: .6rem 1rem 1rem; overflow: auto; font-size: var(--ap-font-sm); line-height: 1.5; }
+  #apimodal h4 { margin: .8rem 0 .3rem; }
+  #apimodal table.apiu { border-collapse: collapse; width: 100%; }
+  #apimodal table.apiu th, #apimodal table.apiu td { border-bottom: 1px solid var(--ap-line-soft); padding: .2rem .4rem; text-align: left; white-space: nowrap; }
+  #apimodal table.apiu td.warn { color: var(--ap-stop); font-weight: 600; }
+  #apimodal .tblx { overflow-x: auto; }
   #updmodal { z-index: 60; }
   #modal.open, #updmodal.open { display: flex; }
   .mbox { background: var(--ap-surface); color: var(--ap-ink); width: min(92vw, 70rem); max-height: 85vh; border-radius: var(--ap-radius-md);
@@ -671,6 +680,8 @@ ${LEARN_TASKS_CSS}</style></head><body>
   <button type="button" role="menuitem" id="csmake" data-testid="current-status-make">現在地を作る<span class="note">autopilot 全体を 1 枚に</span></button>
   <a role="menuitem" id="cslink" data-testid="current-status-link" target="_blank" rel="noopener" hidden>現在地を開く</a>
   <div class="menu-note" id="csnote" data-testid="current-status-updated"></div>
+  <hr>
+  <button type="button" role="menuitem" id="apiusage" data-testid="api-usage-open">API の使い方<span class="note">GitHub の API を何に使ったか</span></button>
 </div>
 <div id="alerts"></div>
 <nav id="viewtabs" class="tabs" role="tablist" aria-label="表示する欄"></nav>
@@ -729,6 +740,11 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <div id="updmodal"><div class="mbox">
   <div class="mbox-h"><h3>⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
   <div class="body" id="updbody"></div>
+</div></div>
+<div id="apimodal" data-testid="api-usage-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="apititle">
+  <div class="mbox-h"><h3 id="apititle">API の使い方</h3><button type="button" class="ibtn" id="apireload">↻ 更新</button><button type="button" class="ibtn" id="apiclose">✕ 閉じる</button></div>
+  <div class="body"><div class="small muted">autopilot が GitHub の API を呼んだ記録（tmp/autopilot-api-ledger.jsonl）の集計です。点数の「推定」は前後の残りの差から出したもの。「autopilot の外」は、GitHub が数えた使用から autopilot の分を引いたものです。</div>
+    <div class="tblx" id="apibody" data-testid="api-usage-body"></div></div>
 </div></div>
 <div id="usagepop" role="dialog" aria-label="Claude 使用量の詳細" class="usagepop"><div id="usagepopbody"></div></div>
 <div id="titletip" role="tooltip" class="titletip" hidden data-testid="title-tip"></div>
@@ -2288,6 +2304,22 @@ async function loadLog() {
     /* ネットワーク断は次回ポーリングで自然回復させる */
   }
 }
+// API の使い方（#2697）: 記録の集計を読むだけ（GitHub に触らない）。表は api-ledger.js の renderApiUsageHtml
+async function loadApiUsage() {
+  const el = document.getElementById('apibody');
+  el.innerHTML = '<p class="muted">読み込み中…</p>';
+  try {
+    const d = await fetch('/api-usage').then((r) => (r.ok ? r.json() : null));
+    el.innerHTML = d && d.disabled ? '<p class="muted">記録は止めてあります（AUTOPILOT_API_LEDGER=off）。</p>' : renderApiUsageHtml(d);
+  } catch (e) {
+    el.innerHTML = '<p class="muted">読めませんでした: ' + esc(e.message || e) + '</p>';
+  }
+}
+function openApiUsage() {
+  document.getElementById('apimodal').classList.add('open');
+  loadApiUsage();
+}
+function closeApiUsage() { document.getElementById('apimodal').classList.remove('open'); }
 function closeModal() {
   document.getElementById('modal').classList.remove('open');
   logIssue = null;
@@ -2315,6 +2347,10 @@ document.getElementById('mreload').onclick = loadLog;
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('updbadge').onclick = openUpdateModal;
 document.getElementById('updclose').onclick = closeUpdateModal;
+document.getElementById('apiusage').onclick = openApiUsage;
+document.getElementById('apiclose').onclick = closeApiUsage;
+document.getElementById('apireload').onclick = loadApiUsage;
+document.getElementById('apimodal').addEventListener('click', (e) => { if (e.target.id === 'apimodal') closeApiUsage(); });
 document.getElementById('updmodal').addEventListener('click', (e) => { if (e.target.id === 'updmodal') closeUpdateModal(); });
 document.getElementById('drawerclose').onclick = closeDrawer;
 document.getElementById('scrim').onclick = closeDrawer;
@@ -2445,7 +2481,7 @@ findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）
