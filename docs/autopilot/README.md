@@ -1111,6 +1111,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。子に答え待ちの質問があれば一文で示す（子は「答えが要る」の欄に出る） |
   | 🧭 EPIC で子が全部済んだ（Release Check の前） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
   | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
+  | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | ゴーサイン | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「答えたのに 🙋 が付いたまま」 |
   | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
   | Blocked | 確かめる | Issue を見る | Issue を開く |
   | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
@@ -1126,6 +1127,15 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   ボタンを押すと行の中で「これを行います: …」と確かめ、「行う」で初めて行う。前の「AI に任せる」「AI に直してもらう」
   「確認の結果を書く」は「⋯」のメニューに残す。一文・「押すと」の `#N` は別タブで開くリンク。
   `GET /board` の `waitReason`（`humanWaitReason`）も同じ分け方（`continue` / `epic` / `go` / `decompose` / `hand`）にそろえた。
+
+- **答えたのに 🙋 が付いたまま**（#2719）: ゲートは 🙋 を外したときだけ開く（I2）ので、人間がコメントや Request changes で
+  答えても 🙋 を外し忘れると、AI は動かない。そこで daemon はボードを作るときに、🙋 の付いた item（終端・Icebox・分解済み EPIC・
+  人間の作業の Backlog を除く）の Issue と open PR の timeline（直近 30 件）を 1 回の GraphQL で読み（`project.getHitlActivity`・
+  ボードのトークン）、**最後に 🙋 が付いたあとに人間（author が User）のコメントかレビュー（Request changes・コメント・承認）があり、
+  Issue と PR の両方に 🙋 が残っている**ときだけ、ボードの item に `hitlAnswered`（`{at, kind, face, url, state}`）を載せる
+  （判定は `phases.js` の `hitlAnsweredAfter`）。片方の面を外していれば解除なので出さない。🙋 を付けた時刻が timeline に
+  見つからないときも出さない。モニターは行に「答えたあと 🙋 が付いたまま — 外すと再開します」と出し、ボタン「🙋 を外して再開する」
+  を付ける（行に `data-reminder="1"`）。**自動では外さない**（人間が押したときだけ外す）。
 
 - **EPIC を AI に任せる流れ**（`humanAction` の `epicPhase`・#2475）: 分解済みの EPIC は、ボードの値（子の Status・AI Status・🙋・
   Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）だけで「いま」を 1 つに決め、「作業机」の EPIC の行に出す。

@@ -15,7 +15,7 @@ const { promisify } = require('util');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
 } = require('./phases');
@@ -940,6 +940,45 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
 }
 
 /**
+ * 🙋 の付いた item の Issue と open PR の timeline（🙋 を付けた時刻・コメント・レビュー）を読む（#2719）。
+ * 「答えたのに 🙋 が付いたまま」をモニターで知らせるための材料で、判定は phases.js の hitlAnsweredAfter。
+ * 表示専用の読み取りなので、ボードと同じトークン（boardToken）で、alias で 20 件ずつ 1 回の GraphQL にまとめる
+ * （`.claude/rules/autopilot/github-api.md` の 2.）。timeline は直近 30 件だけ（🙋 が見つからなければ知らせない）。
+ * @param {string} repo `owner/name`
+ * @param {Array<{issue:number, pr:(number|null)}>} targets phases.js の selectHitlActivityTargets
+ * @param {string} token
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Object<number, {issue:(object|null), pr:(object|null)}>>}
+ */
+async function getHitlActivity(repo, targets, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    const out = {};
+    const list = (targets || []).filter((t) => t && Number.isInteger(t.issue));
+    const author = 'author{ __typename login }';
+    const issueItems = 'labels(first:30){nodes{name}} timelineItems(last:30,itemTypes:[LABELED_EVENT,ISSUE_COMMENT]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} } ... on IssueComment{ createdAt url ' + author + ' } }}';
+    const prItems = 'labels(first:30){nodes{name}} timelineItems(last:30,itemTypes:[LABELED_EVENT,ISSUE_COMMENT,PULL_REQUEST_REVIEW]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} } ... on IssueComment{ createdAt url ' + author + ' } '
+        + '... on PullRequestReview{ submittedAt state url ' + author + ' } }}';
+    for (let i = 0; i < list.length; i += 20) {
+        const chunk = list.slice(i, i + 20);
+        const fields = chunk.map((t) => `i${t.issue}: issue(number:${t.issue}){ ${issueItems} }`
+            + (Number.isInteger(t.pr) ? ` p${t.issue}: pullRequest(number:${t.pr}){ ${prItems} }` : '')).join(' ');
+        const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
+        const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlActivity' }));
+        const repoData = (res.data && res.data.repository) || {};
+        for (const t of chunk) {
+            out[t.issue] = {
+                issue: normalizeHitlTimeline(repoData[`i${t.issue}`] || null),
+                pr: Number.isInteger(t.pr) ? normalizeHitlTimeline(repoData[`p${t.issue}`] || null) : null,
+            };
+        }
+    }
+    return out;
+}
+
+/**
  * autopilot の head ブランチ（topic/autopilot-<N>）の PR を全状態で列挙する。
  * 非デフォルト base 宛て PR は close リンクに出ないため、ボード表示の補完に使う（#831 と同じ理由）。
  * @returns {Promise<Array<{number:number, state:string, isDraft:boolean}>>}
@@ -1238,7 +1277,7 @@ module.exports = {
     applyUpsertPlan, applyCommentPlans,
     listIssueComments,
     postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

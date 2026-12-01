@@ -194,6 +194,23 @@ function humanAction(it, ctx) {
             'AI が base を取り込んでコンフリクトを解消し、push する。🙋 と Status はそのまま（済んだら' + back + 'へ）',
             'PR #' + openPr.number + ' が base とコンフリクトしている', 'resolve', prUrl, [it.issue]);
     }
+    // 答えたのに 🙋 が付いたまま（#2719）: 最後に 🙋 が付いたあとに人間がコメント・レビューしたのに、Issue と PR の
+    // 両方に 🙋 が残っている（daemon が hitlAnswered を載せる）。自動では外さない（I2）。その場で外すボタンを出す。
+    // 人間の作業（Backlog）は人間が自分でコメントするのがふつうなので出さない
+    const answered = it.hitl && it.hitlAnswered && (s !== 'Backlog' || ai === 'Discussing') ? it.hitlAnswered : null;
+    if (answered) {
+        const what = answered.kind === 'review'
+            ? (answered.state === 'CHANGES_REQUESTED' ? 'Request changes' : answered.state === 'APPROVED' ? '承認' : 'レビューのコメント')
+            : 'コメント';
+        const where = answered.face === 'pr' ? 'PR' : 'Issue';
+        const state = '答えたあと 🙋 が付いたまま — 外すと再開します（' + where + ' に' + what + 'があります）';
+        const row = delegateOk
+            ? r('go', '🙋 を外して再開する', '🙋 を外す。AI が次の作業（' + (it.delegate.nextPhase || '次のフェーズ') + '）を始める',
+                state, 'delegate', null, [it.issue])
+            : r('check', '答えを見る', '答えた場所を開く。済んでいれば GitHub で 🙋 を外すと AI が先へ進む',
+                state, 'open', answered.url || prUrl || issueUrl);
+        return Object.assign(row, { reminder: true });
+    }
     if (s === 'Review' || s === 'DoD') {
         const what = s === 'Review' ? 'あなたのレビュー待ち' : '動作の確認（DoD）待ち';
         const pr = prUrl ? 'PR #' + openPr.number : 'Issue';
