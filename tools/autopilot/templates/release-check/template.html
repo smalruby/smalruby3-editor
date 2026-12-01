@@ -411,7 +411,7 @@ function render() {
   if (submitted) {
     send.append(el('h2', null, '送りました'));
     send.append(el('p', 'status done', when(submitted.submittedAt) + ' に送りました。送った答えは変えられません。'));
-    send.append(el('p', null, 'モニターの「あなた宛て」で、この EPIC の行の ⋯ から「確認ページの答えを AI に渡す」を押してください（トラッカーの 🙋 を外しても同じです）。AI が答えを読み、NG と直しが要るものごとに sub-issue を作ります。'));
+    send.append(el('p', null, 'モニターの「作業机」で、この EPIC の行の ⋯ から「確認ページの答えを AI に渡す」を押してください（トラッカーの 🙋 を外しても同じです）。AI が答えを読み、NG と直しが要るものごとに sub-issue を作ります。'));
   } else {
     send.append(el('h2', null, '答えを送る'));
     send.append(el('p', 'small muted', '押すまでは下書きとしてこのページに保存します。送ったあとは変えられません。'));

@@ -170,7 +170,7 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
 
   優先度の順に見て、重いものが上限やメモリ・CPU で始められないときも、後ろの軽いものは始める
   （軽い仕事で空きを埋める）。決めた理由（例「空き 4.5GB・負荷 0.32/CPU・実行中 1（重い 1）→ 2 件開始
-  （重い 1・軽い 1）。待ち 重いものの上限 2 で 1 件」）を daemon のログとモニターの状況板の上の「並列:」の行に出す。
+  （重い 1・軽い 1）。待ち 重いものの上限 2 で 1 件」）を daemon のログとモニターの Issues の上の「並列:」の行に出す。
 - **モニターでの操作**: 「並列:」の行の −/+ で全体・重いの上限を一時的に変えられる（`POST /scheduler`。
   再起動で消える。ずっと変えるなら `settings.json`）。各行の ▲▼（行に乗せると出る）か行の ⋯ で `Priority` を 1 段上げ下げする
   （`POST /priority`。自分に値が無ければ継いだ値・既定から動かす）。**EPIC の行で動かすと、自分の値を
@@ -334,7 +334,7 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
 
 判断と本文の組み立ては `phases.js`（`planMonitorQuestionsComment` / `planMonitorAnswer` / `planMonitorAnswerComments` /
 `renderMonitorAnswersForPrompt` ほか）、置き場と受け口と GitHub のつなぎは `monitor-answers.js`、書き込みは `project.js`
-（`applyCommentPlans`）。モニターでは「あなた宛て」の「答えが要る」に出る（下の「Web モニタ」）。
+（`applyCommentPlans`）。モニターでは「作業机」の「答えが要る」に出る（下の「Web モニタ」）。
 
 **worker 以外が質問を出す — `bin/autopilot-ask`**: セッションの AI や人間が「人間の判断が要る Issue」を作るときは、
 本文に案を書くだけにしない（モニターは決まった形の質問のコメントしか読まないので、「答える」に出ず、ゴーサインの行に
@@ -364,7 +364,7 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 
 ### モニターの「AI に任せる」（人間待ちを autopilot に渡す）
 
-モニターの「あなた宛て」には、🙋 HITL の付いた Issue（人間待ち）が並ぶ（`GET /board` の `humanWait`）。
+モニターの「作業机」には、🙋 HITL の付いた Issue（人間待ち）が並ぶ（`GET /board` の `humanWait`）。
 各行の「AI に任せる」（`POST /delegate` body `{issue}`）は、人間が GitHub で 🙋 を外す・Status を動かすのと
 同じ意味の操作をする（`.claude/rules/human-wait.md` の表）。押せるかどうかは `humanWait[].delegate` に出る。
 
@@ -476,7 +476,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    （PR が競合していないか・`preview-deploy` が成功したか・URL が開けるか）を確かめる。まだなら
    `**プレビュー**: まだありません — <理由>` と書き（`releasePreviewLine`）、**開けない URL を「確かめる場所」として
    人間に渡さない**（観点だけを先に出す）。
-3. **人間が確かめる**: モニターの「あなた宛て」の行（札「🚀 リリース確認」）のボタンが **「確認ページを開く」**（別タブ）になる
+3. **人間が確かめる**: モニターの「作業机」の行（札「🚀 リリース確認」）のボタンが **「確認ページを開く」**（別タブ）になる
    （確認ページがまだ無いときは、プレビューへのリンクと、確認の結果を書くダイアログを出す）。確認ページで観点ごとの OK / NG・
    決定待ちごとの答え・全体のコメントを書いて「答えを送る」を押し、モニターの行の ⋯ にある
    **「確認ページの答えを AI に渡す」**（またはトラッカーの 🙋 を外す）で AI に渡す。worker が答えを読み、
@@ -507,7 +507,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
 5. **develop へのマージは人間が決める**（#2544）。全部 OK のとき、release-check は結果の目印を
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
    topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
-   「あなた宛て」の行の主ボタンを **「develop へマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
+   「作業机」の行の主ボタンを **「develop へマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
    - 押すと「これを行います: topic → develop の PR #N の draft を外して develop へマージし、EPIC #M を Close にする」と確かめる。
      平日の 12:50〜13:15 の外（16:15 以降の予備も含む）なら、ここに「⚠️ いまは平日のマージの時間の外です」と出す
      （`developMergeWindow`。日本時間・祝日は見ない）。
@@ -530,7 +530,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
      次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
    - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
      （古い EPIC・途中で人間がマージした・閉じるのに失敗した）のとき、終端でない 🧭 トラッカーについて同じ read で見つけ、
-     「あなた宛て」の主ボタンを **「EPIC を閉じる」** にする（`selectEpicCloseOffers`。材料は daemon のメモリだけ）。
+     「作業机」の主ボタンを **「EPIC を閉じる」** にする（`selectEpicCloseOffers`。材料は daemon のメモリだけ）。
      確かめに開いたままの子の一覧を出す。押すと `POST /release-check/close?issue=N` で PR を読み直し（`planEpicClose`）、
      同じ `finishEpicMerge` で閉じる。**開いたままの子は閉じない**（リリース後の作業は EPIC が閉じるのを待って始まるもの。
      閉じるかは人間が決める）。Release Check でない EPIC は開いた子があり得るので、自動では閉じない。
@@ -574,7 +574,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 ![答えを送ったあと](screenshots/release-check-page-sent-light.png)
 
-![「あなた宛て」のリリース確認の行](screenshots/monitor-release-check-row-light.png)
+![「作業机」のリリース確認の行](screenshots/monitor-release-check-row-light.png)
 
 ![「確認の結果を書く」のダイアログ](screenshots/monitor-release-check-dialog-light.png)
 
@@ -1055,12 +1055,12 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
 
 ---
 
-## Web モニタ（あなた宛て＋表）
+## Web モニタ（作業机＋表）
 
-daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意した並べ方 **D「あなた宛て＋表」** の画面を出す。
-見た目の決まりは [`design-system.md`](./design-system.md)。左に**人間がすること**（あなた宛て）、右に
-**全体の状況**（状況板）を並べ、幅の広い画面では**ページ自体はスクロールせず、各列の中だけが動く**。
-幅 900px 未満では「人間の番 / 状況板 / 実行履歴 / 学び・タスク」のタブ（件数つき）に切りかわる。
+daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意した並べ方 **D「作業机＋表」** の画面を出す。
+見た目の決まりは [`design-system.md`](./design-system.md)。左に**人間がすること**（作業机）、右に
+**全体の状況**（Issues）を並べ、幅の広い画面では**ページ自体はスクロールせず、各列の中だけが動く**。
+幅 900px 未満では「作業机 / Issues / 実行履歴 / 学び・タスク」のタブ（件数つき・作業机と Issues はアイコンつき）に切りかわる。
 
 ![モニター D（ライト）](./screenshots/monitor-d-wide-light.png)
 
@@ -1068,20 +1068,20 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 |---|---|
 | 上の 1 行 | 動いている / 一時停止中（AUTH ⚠・USAGE ⏸・起動中・SSO 待ちも）・worker の数（実行中 / 上限・重いもの）・**Claude** の使用量（セッション / 週間の細い棒）・**GitHub API** の残り・更新からの経過・**探す欄**（下）・件数バッジ「実行履歴 N」「タスク N」（押すと右から開く）・一時停止 / 再開・**⋯**（更新 `POST /refresh`・tick `POST /tick`・現在地を作る `POST /current-status` と現在地を開く） |
 | アラートの帯 | 認証（再接続・device code）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
-| 左「あなた宛て」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。下の「することごとの欄」） |
-| 右「状況板」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。上に並列の計画の 1 行 |
+| 左「作業机」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。下の「することごとの欄」） |
+| 右「Issues」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。上に並列の計画の 1 行 |
 | 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR・タスクの作成といま実行） |
 | 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（下の「下の帯の動作ログ」） |
 
-- **探す欄**（上の行・`monitor-inbox.js` の `matchesQuery`）: Issue の番号・PR の番号・ブランチ名・題名で、状況板と
-  「あなた宛て」の両方を絞りこむ。当たった子のあるまとまりは開いて見せる。`/` で欄へ入り、`Esc` で消す。
+- **探す欄**（上の行・`monitor-inbox.js` の `matchesQuery`）: Issue の番号・PR の番号・ブランチ名・題名で、Issues と
+  「作業机」の両方を絞りこむ。当たった子のあるまとまりは開いて見せる。`/` で欄へ入り、`Esc` で消す。
   モニターを `http://localhost:8787/#2513` のように `#番号` 付きで開くと、その番号で探した状態で開く
   （AI が人間に PR のレビューなどを頼むときは、このリンクを添える）。閉じたもの（Close / Done）はボードに無いので探せない。
 - **することごとの欄**（`human-action.js` の `forYouModel` / `humanAction`）: 人間待ちを、人間がすることで分ける。
   順は 確かめる → 答える → ゴーサインを出す → 分解を始めるか決める → 人間の作業、欄の中は優先度（P0→P3）→ 番号順。
   見出しは「することがある · N」と内訳。人間の番ではないもの（🚀 after-release・⏳ 待ち・AI が作業中・子を進めている EPIC）は
   数えず、最後に「人間の番ではない」としてたたむ。決まりの理由は [`design-system.md`](./design-system.md) の
-  「『あなた宛て』は人間がすることで分ける」。
+  「『作業机』は人間がすることで分ける」。
 
   | 状態 | すること | ボタン | 押すと |
   |---|---|---|---|
@@ -1106,7 +1106,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   `GET /board` の `waitReason`（`humanWaitReason`）も同じ分け方（`continue` / `epic` / `go` / `decompose` / `hand`）にそろえた。
 
 - **EPIC を AI に任せる流れ**（`humanAction` の `epicPhase`・#2475）: 分解済みの EPIC は、ボードの値（子の Status・AI Status・🙋・
-  Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）だけで「いま」を 1 つに決め、「あなた宛て」の EPIC の行に出す。
+  Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）だけで「いま」を 1 つに決め、「作業机」の EPIC の行に出す。
 
   1. **任せる前**（`before-delegate`）: 🙋 の付いた子（Sprint Backlog）が残る。人間は「この EPIC を AI に任せる」を 1 回押す
      （確かめてから、子ごとに `POST /delegate` で 🙋 を外す）。
@@ -1121,23 +1121,36 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   ![EPIC の「いま」（ダーク）](./screenshots/monitor-for-you-epic-dark.png)
   ![EPIC の「いま」（スマホの幅）](./screenshots/monitor-for-you-epic-phone.png)
 
-  ![あなた宛て（ライト・確かめの表示）](./screenshots/monitor-for-you-light.png)
-  ![あなた宛て（ダーク）](./screenshots/monitor-for-you-dark.png)
-  ![あなた宛て（スマホの幅）](./screenshots/monitor-for-you-phone.png)
-- **「あなた宛て」の開け閉め**（幅 900px 以上）: 見出しの左のサイドバーの印か `[` キーで閉じると、細い帯（44px）に
-  なり、答え・学び・人間待ちの件数を縦に残す（帯のどこを押しても開く）。数字キー `1` でも開く。開け閉めは
-  `localStorage` の `autopilot:inboxOpen` に覚える。900px 未満（タブ）では出さない。
-- **タイトルのツールチップ**（「あなた宛て」の質問・まとまりの見出し・人間待ちの行）: … で切れたタイトルの全文と
+  ![作業机（ライト・確かめの表示）](./screenshots/monitor-for-you-light.png)
+  ![作業机（ダーク）](./screenshots/monitor-for-you-dark.png)
+  ![作業机（スマホの幅）](./screenshots/monitor-for-you-phone.png)
+- **「作業机」の開け閉めと仕切り**（幅 900px 以上）: 見出しの左のサイドバーの印か `[` キーで閉じると、細い帯（44px）に
+  なり、机のアイコンと答え・学び・人間待ちの件数を縦に残す（帯のどこを押しても開く）。数字キー `1` でも開く。
+  左右のあいだの**仕切り**（`data-testid="desk-split"`）をドラッグすると作業机の幅が変わり、ダブルクリックで既定の幅
+  （9 : 16）に戻る。左端から 160px 以内まで引くと閉じ、閉じた帯を押すと閉じる前の幅で開く。仕切りにフォーカスがあるときは
+  ← → で 16px、Enter で開け閉め、Home で既定の幅。左は 300px、右は 420px より狭くならない。開け閉めは
+  `localStorage` の `autopilot:inboxOpen`、幅（作業机の割合）は `autopilot:deskWidth` に覚える。900px 未満（タブ）では出さない。
+- **見出しの「更新中…」と「時点」**: 各ペインの見出しの右に、取り直している最中は「更新中…」、止まっていれば「✓ HH:MM 時点」を出す。
+  Issues は daemon の tick 中・ボードの取り直し中（`GET /board` の `ticking` / `boardRefreshing`）に更新中で、時刻は `updatedAt`。
+  作業机は tick 中と、モニターが `/board`・`/blocked`・`/learnings`・`/tasks` を読み直しているあいだに更新中で、時刻は最後に読み直した時刻。
+  interval（`GET /board` の `intervalMs`）の 2 倍より古いと、注意の色で「（古い）」を足す。GitHub の API は増やさない。
+
+  ![作業机と Issues（ライト・Issues が古いとき）](./screenshots/monitor-desk-split-light.png)
+  ![更新中（ダーク）](./screenshots/monitor-desk-fresh-dark.png)
+  ![仕切りのドラッグ](./screenshots/monitor-desk-dragging.png)
+  ![左端まで引いて閉じた帯](./screenshots/monitor-desk-closed.png)
+  ![スマホの幅のタブ](./screenshots/monitor-desk-phone.png)
+- **タイトルのツールチップ**（「作業机」の質問・まとまりの見出し・人間待ちの行）: … で切れたタイトルの全文と
   `#番号`、今の状態（例「In Progress · 見守り」）を小さなポップオーバー（`#titletip`、`role="tooltip"`）で出す。
   マウスは乗せると出て外れると消える。押す / タップすると出たままになり、もう一度押す・ツールチップを押す・外を押す・`Esc` で消える。
   タブキーでタイトルに移っても出る（`aria-describedby`）。開くのは常に 1 つ。切り替わるのはタイトルの文字の部分だけで、
-  `#番号` のリンクやボタンの動作は変わらない。「あなた宛て」を細い帯に畳んでいるときは出さない。開け閉めの判定は
+  `#番号` のリンクやボタンの動作は変わらない。「作業机」を細い帯に畳んでいるときは出さない。開け閉めの判定は
   `titleTipNext`、置き場所は `titleTipPlace`、中身は `titleTipInfo`（どれも `monitor-inbox.js`）。
 
   ![タイトルのツールチップ（幅の広い画面）](./screenshots/monitor-title-tip-wide.png)
   ![タイトルのツールチップ（スマホの幅でタップ）](./screenshots/monitor-title-tip-phone.png)
-- **数字キー** `1` あなた宛て・`2` 状況板・`3` 実行履歴・`4` 学び・タスク。入力欄の中と ⌘ / Ctrl / Alt との
-  組み合わせでは効かない（ブラウザのタブの切りかえと重なるため）。`[` は「あなた宛て」の開け閉め（同じ条件）。
+- **数字キー** `1` 作業机・`2` Issues・`3` 実行履歴・`4` 学び・タスク。入力欄の中と ⌘ / Ctrl / Alt との
+  組み合わせでは効かない（ブラウザのタブの切りかえと重なるため）。`[` は「作業机」の開け閉め（同じ条件）。
   `Esc` でメニュー・欄・モーダルを閉じる。
 - **「AI に任せる」**（虹色の輪のボタン）: 人間待ちの行では「⋯」のメニューから `POST /delegate`（下の「モニターの『AI に任せる』」）。
   Review / DoD で押すと差し戻し（address-review）に進むので、そのときの文言は **「AI に直してもらう」**。
@@ -1151,23 +1164,24 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   worker の log・🔀 コンフリクトを解消（`POST /resolve-conflict`）・💤 あとで / ↩ 今やる（`POST /later`）・
   優先度を上げる / 下げる（`POST /priority`）・`check autopilot #N` のコピー。一時停止・やめる は今後の操作（押せない）。
 - **「開く」ボタンは置かない**。`#番号` が GitHub へのリンク。
-- **状況板の列**: 左端に **Issue · PR**（「Issue」「PR」の短いリンクと外部リンクのアイコン。別のタブで GitHub を開き、
+- **Issues の列**: 左端に **Issue · PR**（「Issue」「PR」の短いリンクと外部リンクのアイコン。別のタブで GitHub を開き、
   `#番号` はマウスを乗せると出る。PR は open だけ並べ、merged / closed があれば ▼ で全部。番号の無い
   「EPIC に属さない」の行は空）・題名・優先（行に乗せるかフォーカスすると ▲▼。場所は取ってあるので列は動かない）・状態の札（AI が作業中 / 人間の番 / 止まった / 終わった /
   待っている・依存待ち）・次の動き（実行中のフェーズと log、AI Status、Awaiting Continuation は専用バッジと残タスク数）・
   時刻（実行の経過、EPIC は次の確認の見込み）・進み（sub-issue の棒）・人間待ち（EPIC は数、sub-issue は理由の印）。
   次の動きの `#番号` も別のタブで開くリンク。sub-issue の行には Size（S/M/L）・🧭・⏳・💤 と、
   自分がオーナーでない共同担当の行に 👁 + オーナー（担当は題名の title）。
-- **💤 あとでやる**（#1190）: 状況板はふだん `💤 later` の Issue を隠し、チップ「💤 あとで N」で見る。
+- **💤 あとでやる**（#1190）: Issues はふだん `💤 later` の Issue を隠し、チップ「💤 あとで N」で見る。
   切りかえは行の ⋯ で、**楽観的更新**（先に画面で動かし、失敗したら元に戻してトースト）。daemon も Issue ごとに
-  直列化して最後の目標に畳み込む。あとでやる の中の人間待ちも「あなた宛て」に出る（💤 の印つき）。
+  直列化して最後の目標に畳み込む。あとでやる の中の人間待ちも「作業机」に出る（💤 の印つき）。
 - **コンフリクト**（#1348）: GitHub が判定した `mergeable` で、コンフリクトしている OPEN の PR の「PR」のリンクに枠（title に理由）。
-  「あなた宛て」では、レビューより先に「コンフリクトを解消してもらう」を主ボタンにする（行の ⋯ の 🔀 も残す）。
+  「作業机」では、レビューより先に「コンフリクトを解消してもらう」を主ボタンにする（行の ⋯ の 🔀 も残す）。
 - **除外**: Close / Done / Icebox はボードに出さない。`--assignee` 起動時は自分が Assignees のいずれかの item に限る
   （共同担当も観察のため出る。観察中の item は `refreshBoard` の周期か「更新」でだけ最新になる）。
-- **判断の置き場**: 意味の色・あなた宛ての組み立て・状況板の行の絞り込み・答えの組み立て・数字キーは
+- **判断の置き場**: 意味の色・作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
   `src/monitor-inbox.js` の純粋関数（`itemSem` / `epicSem` / `inboxModel` / `boardRows` / `recommendedAnswers` /
-  `chosenAnswers` / `digitTarget` / `isInboxToggleKey`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
+  `chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
+  `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
   （二重定義しない）。
 - **Claude 使用量**: 値は worker の status line が書く usage ファイル（`tools/autopilot/bin/usage-statusline.sh` →
   `os.tmpdir()/autopilot-claude-usage.json`。`rate_limits` は status line の stdin にしか無い）を daemon が毎 tick・
@@ -1180,7 +1194,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 
 ### EPIC ごとの進み具合と「現在地」
 
-状況板の行は **EPIC ごと**（`GET /board` の `epicGroups`）。ボードの item を親の EPIC で束ね、
+Issues の行は **EPIC ごと**（`GET /board` の `epicGroups`）。ボードの item を親の EPIC で束ね、
 EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さない · P0」〜「EPIC に属さない · P3」のまとまりにする
 （`src/epic-summary.js` の `groupItemsByEpic`。key は `solo-P0`〜`solo-P3`）。優先度の決め方は作業を始める順番
 （`scheduler.effectivePriority`）と同じで、Priority の無い Issue は既定の P2 に入る。中身が 0 件の優先度のまとまりは作らない。
@@ -1195,7 +1209,7 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 | 優先度 | Project の `Priority`（P0〜P3）。EPIC に無ければ子の中でいちばん高いもの |
 
 並びは 優先度 → 段 → 番号。優先度の無い EPIC は作業を始める順番と同じく既定の P2 の位置に置く。同じ優先度では EPIC のまとまりが上、「EPIC に属さない · Pn」がその下
-（例: P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC）。状況板の並びが AI の作業の順番とずれないようにするため。
+（例: P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC）。Issues の並びが AI の作業の順番とずれないようにするため。
 ▲▼ で優先度を変えた Issue は、次の再描画でその優先度のまとまりへ移る。親の EPIC は enrichment の GraphQL に `parent{number title}` を足して取る
 （追加の問い合わせは無い）。
 
@@ -1630,7 +1644,7 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 #### 監視（Web モニタ）
 
 ブラウザで **`http://localhost:8787/`** を開くと**モニター**が表示される
-（5 秒ごとに `/board` をポーリング。詳細は上の「Web モニタ（あなた宛て＋表）」）。
+（5 秒ごとに `/board` をポーリング。詳細は上の「Web モニタ（作業机＋表）」）。
 
 上の行の ⋯ の「tick を 1 回走らせる」は interval（既定 5 分）を待たず `POST /tick` を叩いて 1 サイクルだけ
 即実行する（レビュー直後など「今すぐ次を処理させたい」とき用）。実行中は再入防止で `409 busy`、
@@ -1781,11 +1795,12 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/bin/release-page-render.js` | トラッカーのコメント → 確認ページのデータの下書き、下書き → HTML |
 | `tools/autopilot/bin/release-page-answer.js` | 確認ページで送られた答え（db の文書）→ トラッカーの結果のコメント（Bot） |
 | `tools/autopilot/src/daemon.js` | 常駐 daemon（ポーリング・ディスパッチ・HTTP 制御・認証ヘルスチェック・俯瞰ボード） |
-| `tools/autopilot/src/monitor.js` | Web モニタ（あなた宛て＋表・自己完結 HTML） |
+| `tools/autopilot/src/monitor.js` | Web モニタ（作業机＋表・自己完結 HTML） |
 | `tools/autopilot/src/icon-data.js` | モニターのアイコン（favicon・見出し）の data URI。`tools/autopilot/assets/make-icon.py` が作る |
 | `tools/autopilot/assets/` | アイコンの元（`autopilot-icon-512.png`）と作り方（`make-icon.py`） |
-| `tools/autopilot/src/human-action.js` | 「あなた宛て」で人間がすること（確かめる / 答える / ゴーサイン / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
-| `tools/autopilot/src/monitor-inbox.js` | モニターの判断の純粋関数（意味の色・あなた宛て・人間待ちの札とまとまり・状況板の行・答えの組み立て・数字キー）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / ゴーサイン / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/monitor-split.js` | 作業机と Issues の仕切りの幅（割合のはみ出しの抑え・左端で閉じる判定・キー）と見出しの「時点」の文（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/monitor-inbox.js` | モニターの判断の純粋関数（意味の色・作業机・人間待ちの札とまとまり・Issues の行・答えの組み立て・数字キー）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/epic-summary.js` | EPIC ごとのまとめ・次の確認の見込み・現在地の材料・モニタの EPIC 欄の HTML（純粋） |
 | `tools/autopilot/src/current-status.js` | 現在地の job の結果の解釈・テンプレートの下書きと描画（純粋） |
 | `tools/autopilot/src/current-status-job.js` | 現在地の job の起動と状態ファイル（URL・最終更新・改善メモ） |

@@ -2043,6 +2043,18 @@ test('boardResponse: state.claudeUsage を含める（無ければ null）', () 
     assert.deepStrictEqual(withUsage.claudeUsage, usage);
 });
 
+test('boardResponse: tick 中・ボードの取り直し中と interval を返す（モニターの「更新中」の印・#2681）', () => {
+    const cfg = { assignee: 'me', concurrency: 2, intervalMs: 60000 };
+    const idle = boardResponse(cfg, { running: new Map() });
+    assert.strictEqual(idle.ticking, false);
+    assert.strictEqual(idle.boardRefreshing, false);
+    assert.strictEqual(idle.intervalMs, 60000);
+    const busy = boardResponse(cfg, { running: new Map(), ticking: true, boardRefreshing: true });
+    assert.strictEqual(busy.ticking, true);
+    assert.strictEqual(busy.boardRefreshing, true);
+    assert.strictEqual(boardResponse({ concurrency: 1 }, { running: new Map() }).intervalMs, null);
+});
+
 test('statusResponse: state.claudeUsage を含める', () => {
     const cfg = { assignee: null, concurrency: 1 };
     const usage = { session: { percent: 5 }, weekly: { percent: 9 }, updatedAt: 2 };

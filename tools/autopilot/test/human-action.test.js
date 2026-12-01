@@ -1,6 +1,6 @@
 'use strict';
 /**
- * human-action.test.js — 「あなた宛て」の「人間がすること」（#2466）。
+ * human-action.test.js — 「作業机」の「人間がすること」（#2466）。
  * 2026-11-26 のボードと同じ形のデータで、同意したモックアップと同じ分け方・順になるかを見る。
  */
 const { test } = require('node:test');
@@ -374,7 +374,7 @@ test('質問のある Sprint Backlog + 🙋 の Issue は、ゴーサインで�
     assert.deepStrictEqual(inboxModel(askBoard([2600]), null).questions.map((q) => q.issue), [2600]);
 });
 
-test('リリース確認の段階の EPIC の子に質問があると、「あなた宛て」に出る（リリース確認のボタンも残る）', () => {
+test('リリース確認の段階の EPIC の子に質問があると、「作業机」に出る（リリース確認のボタンも残る）', () => {
     const board = askBoard([2552, 2555]);
     const inbox = inboxModel(board, null);
     assert.deepStrictEqual(inbox.questions.map((q) => q.issue), [2552, 2555]);

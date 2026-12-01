@@ -4,16 +4,18 @@
  *
  * daemon の HTTP サーバが `GET /` で本 HTML を返す。ページは `/board`（daemon の手元のキャッシュ）を
  * 5 秒ごとに読むだけで、GitHub には触らない（`.claude/rules/autopilot/github-api.md`）。
- * 外部依存なし（インライン CSS/JS）。並べ方は人間と同意した D「あなた宛て＋表」（#2404）。
+ * 外部依存なし（インライン CSS/JS）。並べ方は人間と同意した D「作業机＋表」（#2404。名前と仕切りは #2681）。
  *
  * - 上の 1 行: 動いている / 一時停止中・worker の数・Claude の使用量・GitHub API の残り・更新からの経過・
  *   「実行履歴 N」「タスク N」の件数バッジ（押すと右から開く）・一時停止 / 再開・⋯（更新 / tick / 現在地を作る）
- * - 左「あなた宛て」（ゆったり）: 答えが要る（`POST /answer`）・止まっている worker（blocked-panel.js）・
+ * - 左「作業机」（ゆったり）: 答えが要る（`POST /answer`）・止まっている worker（blocked-panel.js）・
  *   学び・確かめてほしい・人間待ち（「AI に任せる」= `POST /delegate`、⋯ に GitHub で開く・コピー・あとで など）
- * - 右「状況板」（詰めた表）: EPIC ごとの行と、開くと sub-issue の行。絞り込みの文字とチップ
+ * - 右「Issues」（詰めた表）: EPIC ごとの行と、開くと sub-issue の行。絞り込みの文字とチップ
  * - 幅の広い画面ではページ自体はスクロールせず、各列の中だけ動く。900px 未満はタブにする
+ * - 左右の間の仕切りをドラッグして作業机の幅を変える（ダブルクリックで既定・左端まで引くと閉じる・#2681）。
+ *   開け閉めと幅はブラウザに覚える。各ペインの見出しに「更新中…」か「HH:MM 時点」を出す
  * - 数字キー 1〜4（入力欄の外・⌘/Ctrl なし）で欄へ移る / 横の欄を開く
- * - 判断（意味の色・あなた宛ての組み立て・行の絞り込み・答えの組み立て）は monitor-inbox.js と
+ * - 判断（意味の色・作業机の組み立て・行の絞り込み・答えの組み立て・仕切りの幅）は monitor-inbox.js・monitor-split.js と
  *   phases.js の純粋関数を `fn.toString()` で埋め込んで共有する（二重定義しない）
  */
 
@@ -25,9 +27,11 @@ const {
 } = require('./phases');
 // 学び・タスクの欄（EPIC #2384）。部品は monitor-learn-tasks.js にまとめ、ここは横の欄に埋め込むだけ
 const { LEARN_TASKS_CSS, LEARN_TASKS_HTML, LEARN_TASKS_SCRIPT } = require('./monitor-learn-tasks');
-// D「あなた宛て＋表」の判断（#2404）
+// D「作業机＋表」の判断（#2404）
 const { INBOX_CLIENT_FNS } = require('./monitor-inbox');
-// あなた宛ての「人間がすること」（#2466）
+// 作業机と Issues の仕切りの幅・見出しの「時点」の印（#2681）
+const { SPLIT_CLIENT_FNS } = require('./monitor-split');
+// 作業机の「人間がすること」（#2466）
 const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 // 虹色の ∞ + A のアイコン（#2413）。assets/make-icon.py が作る PNG の data URI（自己完結のまま埋める）
 const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
@@ -38,7 +42,7 @@ const { daemonLogClock } = require('./daemon-log');
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     renderHumanWaitCell, canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock,
+    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock,
 ]
     .map(String).join('\n');
 
@@ -49,12 +53,18 @@ const TOKEN_META_EMPTY = '<meta name="autopilot-token" content="">';
 const ICON_SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#goGrad)" d="M12 1.5c.5 4.9 2.6 8 7.6 9.2.5.1.5.8 0 .9-5 1.2-7.1 4.3-7.6 9.2-.1.6-.9.6-1 0-.5-4.9-2.6-8-7.6-9.2-.5-.1-.5-.8 0-.9 5-1.2 7.1-4.3 7.6-9.2.1-.6.9-.6 1 0Z"/>'
     + '<path fill="url(#goGrad)" d="M19.5 1.8c.2 1.6.9 2.4 2.4 2.7.2 0 .2.3 0 .3-1.5.3-2.2 1.1-2.4 2.7 0 .2-.3.2-.3 0-.2-1.6-.9-2.4-2.4-2.7-.2 0-.2-.3 0-.3 1.5-.3 2.2-1.1 2.4-2.7 0-.2.3-.2.3 0Z"/></svg>';
 /** ⋯（ほかの操作） */
-// 「あなた宛て」の開け閉め: 左に列のある四角（サイドバーの切りかえの形として広く見かける形）
+// 「作業机」の開け閉め: 左に列のある四角（サイドバーの切りかえの形として広く見かける形）
 const ICON_SIDEBAR = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4">'
     + '<rect x="1.7" y="2.7" width="12.6" height="10.6" rx="2"/><path d="M6 2.9v10.2"/></g></svg>';
 const ICON_MORE = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></g></svg>';
-/** 外部サイトへのリンク（箱から矢印が出る形・#2471）。状況板の「Issue」「PR」の後ろに付ける */
+/** 外部サイトへのリンク（箱から矢印が出る形・#2471）。Issues の表の「Issue」「PR」の後ろに付ける */
 const ICON_EXT = '<svg class="ext" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// 作業机（机の形）と Issues（行の並び）のアイコン。同意したモックアップの ICONS.desk / ICONS.list（#2681）
+const ICON_DESK = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M1.5 6.5h13M3 6.5v7M13 6.5v7M9.5 6.5v4h3.5"/><path d="M5 6.5 6.4 2.5h3.2"/></g></svg>';
+const ICON_LIST = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M5.5 4h8.5M5.5 8h8.5M5.5 12h8.5"/><circle cx="2.5" cy="4" r=".6" fill="currentColor"/><circle cx="2.5" cy="8" r=".6" fill="currentColor"/>'
+    + '<circle cx="2.5" cy="12" r=".6" fill="currentColor"/></g></svg>';
 /** GitHub API の印（git の枝分かれの形。ロゴではない） */
 const ICON_GITHUB = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M11.5 7.3c0 2.6-2.4 3-5.4 3.8"/></g></svg>';
 
@@ -133,7 +143,7 @@ ${TOKEN_META_EMPTY}
     --ap-size-l:var(--ap-ink-2); --ap-size-l-wash:var(--ap-line);
     --ap-prio:var(--ap-muted); --ap-prio-wash:transparent;
     --ap-prio0:var(--ap-ink); --ap-prio0-wash:transparent; --ap-prio1:var(--ap-ink); --ap-prio1-wash:transparent;
-    /* あなた宛ての「すること」（#2466・同意したモックアップの値）。確かめる / ゴーサイン / 人間の作業 */
+    /* 作業机の「すること」（#2466・同意したモックアップの値）。確かめる / ゴーサイン / 人間の作業 */
     --ap-act-check:#0b7a75; --ap-act-check-wash:#e3f4f2; --ap-act-go:#2f6fd6; --ap-act-go-wash:#e7effc;
     --ap-act-hand:#9a5b00; --ap-act-hand-wash:#fbf0dd;
 
@@ -181,7 +191,7 @@ ${TOKEN_META_EMPTY}
     --ap-overlay:rgba(0,0,0,.6); --ap-shadow-menu:rgba(0,0,0,.45); --ap-shadow-pop:rgba(0,0,0,.55);
     --ap-term-bg:#0b0f12; --ap-term-ink:#e3e8ec;
   }
-  /* ---- D「あなた宛て＋表」（#2404・docs/autopilot/design-system.md） ---- */
+  /* ---- D「作業机＋表」（#2404・docs/autopilot/design-system.md） ---- */
   .c-ai { --c: var(--ap-ai); --w: var(--ap-ai-wash); }
   .c-human { --c: var(--ap-human); --w: var(--ap-human-wash); }
   .c-done { --c: var(--ap-done); --w: var(--ap-done-wash); }
@@ -201,7 +211,18 @@ ${TOKEN_META_EMPTY}
   .panel { background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); min-width: 0; }
   .panel-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border-bottom: 1px solid var(--ap-line-soft);
              position: sticky; top: 0; z-index: 2; background: var(--ap-surface); border-radius: var(--ap-radius-md) var(--ap-radius-md) 0 0; }
-  .panel-h h2 { margin: 0; font-size: var(--ap-font-md); font-weight: 600; }
+  .panel-h h2 { margin: 0; font-size: var(--ap-font-md); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pico { color: var(--ap-ink-soft); }
+  /* 見出しの「更新中…」「✓ HH:MM 時点」（#2681）。古いときは注意の色 */
+  .fresh { display: inline-flex; align-items: center; gap: 5px; font-size: var(--ap-font-xs); color: var(--ap-faint); white-space: nowrap; }
+  .fresh.busy { color: var(--ap-ai); }
+  .fresh.stale { color: var(--ap-notice); }
+  .fresh svg { width: 13px; height: 13px; flex: none; }
+  .spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--ap-ai) 25%, transparent);
+          border-top-color: var(--ap-ai); animation: spin .8s linear infinite; flex: none; }
+  .pico.spinning { animation: spin 1.1s linear infinite; color: var(--ap-ai); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin, .pico.spinning { animation-duration: 2.4s; } }
   .small { font-size: var(--ap-font-xs); color: var(--ap-muted); }
   .muted { color: var(--ap-muted); }
   .sp { flex: 1; }
@@ -263,7 +284,7 @@ ${TOKEN_META_EMPTY}
               background: var(--ap-surface); color: var(--ap-ink); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md);
               padding: .6rem .75rem; font-size: var(--ap-font-xs); line-height: 1.5; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
   .usagepop.open { display: block; }
-  /* あなた宛てのタイトルの全文（#2416）。ブラウザの title は使わない（スマホで出ず、出るまで遅い） */
+  /* 作業机のタイトルの全文（#2416）。ブラウザの title は使わない（スマホで出ず、出るまで遅い） */
   [data-tip] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   [data-tip]:focus-visible { outline: 2px solid var(--ap-focus); outline-offset: 2px; border-radius: var(--ap-radius-sm); }
   .titletip { position: fixed; z-index: 45; max-width: min(28rem, calc(100vw - 16px)); cursor: pointer;
@@ -306,7 +327,7 @@ ${TOKEN_META_EMPTY}
   @keyframes goSpin { to { --go-angle: 360deg; } }
   @media (prefers-reduced-motion: reduce) { .go, .pulse { animation: none; } }
   .acts-r { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
-  /* ---- あなた宛て（ゆったり） ---- */
+  /* ---- 作業机（ゆったり） ---- */
   .human { font-size: var(--ap-human-font); }
   .feed-h { padding: 6px 16px; font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); background: var(--ap-surface-2);
             border-bottom: 1px solid var(--ap-line-soft); }
@@ -332,10 +353,10 @@ ${TOKEN_META_EMPTY}
   .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .more { background: transparent; border: 0; color: var(--ap-muted); padding: 0; text-decoration: underline; text-underline-offset: 3px; }
   .empty { padding: 14px 16px; color: var(--ap-muted); }
-  /* 止まっている worker の欄（blocked-panel.js）は、あなた宛ての中に置く */
+  /* 止まっている worker の欄（blocked-panel.js）は、作業机の中に置く */
   #blockedpanel { margin: 0; padding: 0 16px; }
   #blockedpanel:empty { display: none; }
-  /* ---- 状況板（詰めた表） ---- */
+  /* ---- Issues（詰めた表） ---- */
   .filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--ap-line-soft); }
   .filter input { flex: 1 1 200px; min-width: 0; border: 1px solid var(--ap-line); background: var(--ap-surface); color: var(--ap-ink);
                   border-radius: var(--ap-radius-md); padding: 3px 10px; font: inherit; }
@@ -376,7 +397,7 @@ ${TOKEN_META_EMPTY}
   #board td[colspan] { box-shadow: none; }
   /* 狭い画面では固定する題名を短く切り、右の列が見える幅を残す */
   @media (max-width: 599px) { #board td.title { min-width: 110px; max-width: 130px; } }
-  /* 人間待ちの理由は表では印だけ（言葉は title とあなた宛てに出ている） */
+  /* 人間待ちの理由は表では印だけ（言葉は title と作業机に出ている） */
   #board .hw-cell { text-decoration: none; }
   #board .hw-cell .subtext { display: none; }
   .exp { border: 0; background: transparent; color: var(--ap-muted); width: 20px; padding: 0; font-size: 12px; }
@@ -432,7 +453,8 @@ ${TOKEN_META_EMPTY}
   @media (min-width: 900px) {
     body { height: 100vh; overflow: hidden; }
     .app { height: 100vh; min-height: 0; }
-    .stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 9fr) minmax(0, 16fr); }
+    /* 幅は作業机の割合（--desk-w）。仕切り（.split）が左右の間の 12px を受け持つ（#2681） */
+    .stage { flex: 1; min-height: 0; display: grid; column-gap: 0; grid-template-columns: var(--desk-w, 36%) 12px minmax(0, 1fr); }
     .stage > section { overflow: auto; min-height: 0; }
   }
   @media (max-width: 899px) {
@@ -448,7 +470,7 @@ ${TOKEN_META_EMPTY}
   .t1 .ilink, .t1 .small { flex: none; white-space: nowrap; }
   .gprio { font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-faint); }
   .gprio.p0, .gprio.p1 { color: var(--ap-ink); }
-  /* ---- あなた宛ての「すること」（#2466・docs/autopilot/design-system.md） ---- */
+  /* ---- 作業机の「すること」（#2466・docs/autopilot/design-system.md） ---- */
   .a-check { --c: var(--ap-act-check); --w: var(--ap-act-check-wash); }
   .a-answer { --c: var(--ap-human); --w: var(--ap-human-wash); }
   .a-go, .a-decompose { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
@@ -480,14 +502,28 @@ ${TOKEN_META_EMPTY}
                 padding: 8px 10px; font-size: var(--ap-font-sm); display: flex; flex-direction: column; gap: 6px; }
   .fy-confirm .cbtns { display: flex; flex-wrap: wrap; gap: 6px; }
   .fy-fold > summary { cursor: pointer; padding: 8px 16px; font-size: var(--ap-font-sm); color: var(--ap-muted); }
-  /* ---- 「あなた宛て」の開け閉め（幅の広い画面だけ） ---- */
+  /* ---- 「作業机」の開け閉めと仕切り（幅の広い画面だけ・#2681） ---- */
   .paneltoggle { display: none; padding: 2px 5px; margin-left: -4px; color: var(--ap-muted); }
   .paneltoggle svg.i { width: 16px; height: 16px; }
   .rail { display: none; }
+  .split { display: none; }
   @media (min-width: 900px) {
     .stage { transition: grid-template-columns var(--ap-motion-pane) ease; }
+    .stage.dragging { transition: none; user-select: none; cursor: col-resize; }
     .paneltoggle { display: inline-flex; }
-    .stage.inbox-closed { grid-template-columns: var(--ap-rail-w) minmax(0, 1fr); }
+    .stage.inbox-closed { grid-template-columns: var(--ap-rail-w) 12px minmax(0, 1fr); }
+    .split { position: relative; display: flex; justify-content: center; cursor: col-resize; touch-action: none; outline: none; }
+    .split::before { content: ""; width: 2px; border-radius: 2px; margin-block: 8px; background: transparent; transition: background .12s; }
+    .split:hover::before, .split:focus-visible::before, .stage.dragging .split::before { background: var(--ap-ai); }
+    .split .grip { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 6px; height: 28px; border-radius: 3px;
+                   background: var(--ap-line-strong); }
+    .split:hover .grip, .split:focus-visible .grip, .stage.dragging .split .grip { background: var(--ap-ai); }
+    .split .tip { position: absolute; top: 8px; left: 14px; z-index: 3; white-space: nowrap; font-size: 11px; background: var(--ap-ink); color: var(--ap-surface);
+                  padding: 2px 8px; border-radius: var(--ap-radius-md); pointer-events: none; opacity: 0; transition: opacity .12s; }
+    .split:hover .tip, .split:focus-visible .tip { opacity: 1; }
+    .stage.dragging .split .tip { opacity: 0; }
+    .split .readout { position: absolute; bottom: 10px; left: 14px; z-index: 3; font-size: 11px; font-family: var(--ap-font-mono); background: var(--ap-surface);
+                      border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 1px 6px; color: var(--ap-muted); white-space: nowrap; }
     .stage.inbox-closed #inbox-body { display: none; }
     .stage.inbox-closed #sec-inbox { overflow: hidden; }
     .stage.inbox-closed .rail { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; height: 100%;
@@ -637,21 +673,26 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <nav id="viewtabs" class="tabs" role="tablist" aria-label="表示する欄"></nav>
 <div class="stage" id="stage">
   <section class="panel human on" id="sec-inbox" data-sec="inbox" tabindex="-1" data-testid="inbox">
-    <button type="button" class="rail" id="inbox-rail" aria-expanded="false" aria-controls="inbox-body" title="あなた宛てを開く ([)"
-            aria-label="あなた宛てを開く" data-testid="inbox-rail">${ICON_SIDEBAR}<span id="railbadges"></span></button>
+    <button type="button" class="rail" id="inbox-rail" aria-expanded="false" aria-controls="inbox-body" title="作業机を開く ([)"
+            aria-label="作業机を開く" data-testid="inbox-rail">${ICON_DESK}<span id="railbadges"></span></button>
     <div id="inbox-body">
     <div class="panel-h"><button type="button" class="ibtn icon paneltoggle" id="inboxtoggle" aria-expanded="true" aria-controls="inbox-body"
-            title="あなた宛てを閉じる ([)" aria-label="あなた宛てを閉じる" data-testid="inbox-toggle">${ICON_SIDEBAR}</button>
-      <h2>あなた宛て</h2><span class="small" id="inboxcount"></span><span class="sp"></span><kbd>1</kbd></div>
+            title="作業机を閉じる ([)" aria-label="作業机を閉じる" data-testid="inbox-toggle">${ICON_SIDEBAR}</button>
+      <h2>${ICON_DESK}作業机</h2><span class="small" id="inboxcount"></span><span class="sp"></span>
+      <span class="fresh" id="deskfresh" data-testid="desk-fresh"></span><kbd>1</kbd></div>
     <div id="inbox-q" data-testid="inbox-questions"></div>
     ${BLOCKED_PANEL_HTML}
     <div id="inbox-learn" data-testid="inbox-learnings"></div>
     <div id="inbox-wait" data-testid="inbox-waits"></div>
-    <div id="inbox-empty" class="empty" hidden>いま、あなた宛てのものはありません。</div>
+    <div id="inbox-empty" class="empty" hidden>いま、作業机に載っているものはありません。</div>
     </div>
   </section>
+  <div class="split" id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="sec-inbox"
+       aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-label="作業机の幅" data-testid="desk-split"
+       title="ドラッグで幅を変える · ダブルクリックで元に戻す"><span class="grip"></span><span class="tip">ドラッグで幅を変える · ダブルクリックで元に戻す</span></div>
   <section class="panel" id="sec-board" data-sec="board" tabindex="-1" data-testid="board-panel">
-    <div class="panel-h"><h2>状況板</h2><span class="small" id="boardcount"></span><span class="sp"></span><kbd>2</kbd></div>
+    <div class="panel-h"><h2>${ICON_LIST}Issues</h2><span class="small" id="boardcount"></span><span class="sp"></span>
+      <span class="fresh" id="boardfresh" data-testid="board-fresh"></span><kbd>2</kbd></div>
     <div class="filter">
       <span id="chips"></span>
     </div>
@@ -665,7 +706,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
-  <span class="keyhint"><kbd>/</kbd> 探す · 数字キー <kbd>1</kbd> あなた宛て <kbd>2</kbd> 状況板 <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
+  <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> Issues <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
 </footer>
 </div>
 <div id="scrim" class="scrim" hidden></div>
@@ -725,6 +766,14 @@ ${LEARN_TASKS_CSS}</style></head><body>
   const meta = document.querySelector('meta[name="autopilot-token"]');
   let token = meta ? meta.content : '';
   const origFetch = window.fetch.bind(window);
+  // 作業机の中身を読み直すあいだを知らせる（見出しの「更新中…」・#2681）。どの欄の読み込みも同じ形で拾うためここで見る
+  const DESK_READS = ['/board', '/blocked', '/learnings', '/tasks'];
+  const deskEvent = (detail) => window.dispatchEvent(new CustomEvent('ap-desk-read', { detail }));
+  const trackDeskRead = (p) => {
+    deskEvent({ phase: 'start' });
+    return p.then((res) => { deskEvent({ phase: 'end', ok: res.ok }); return res; },
+      (e) => { deskEvent({ phase: 'end', ok: false }); throw e; });
+  };
   const send = (input, opts) => {
     const headers = new Headers(opts.headers || {});
     headers.set('X-Autopilot-Token', token);
@@ -746,6 +795,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
     const opts = init || {};
     const method = String(opts.method || (input && input.method) || 'GET').toUpperCase();
     const url = new URL(typeof input === 'string' ? input : (input && input.url) || '', location.href);
+    if (method === 'GET' && url.origin === location.origin && DESK_READS.indexOf(url.pathname) >= 0) return trackDeskRead(origFetch(input, init));
     if (method === 'GET' || method === 'HEAD' || url.origin !== location.origin) return origFetch(input, init);
     const res = await send(input, opts);
     if (!(await isStaleToken(res))) return res;
@@ -913,7 +963,7 @@ let usageForceConfirm = false; // 強制再開の 2 段階目（確認）を表�
 const BOARD_FILTER_KEY = 'autopilot:boardFilter';
 let boardFilter = 'all';
 try { const f = localStorage.getItem(BOARD_FILTER_KEY); if (f) boardFilter = f; } catch (e) { /* storage 不可でも動く */ }
-// 状況板で開いているまとまり（key）。EPIC に属さない Issue は優先度ごとのまとまり（solo-P0〜P3・#2411）で、最初から開く
+// Issues の表で開いているまとまり（key）。EPIC に属さない Issue は優先度ごとのまとまり（solo-P0〜P3・#2411）で、最初から開く
 const openGroups = new Set(['solo-P0', 'solo-P1', 'solo-P2', 'solo-P3']);
 let view = 'inbox';                     // 900px 未満のタブ
 const qPick = {};                       // 質問の答え: issue → { 質問 id → key }
@@ -1179,7 +1229,7 @@ async function forceResume() {
   refresh();
 }
 
-// アラートの帯: 認証・使用量・レート・起動中だけ（Blocked と「あとでやる の人間の番」は、あなた宛ての行に出す）
+// アラートの帯: 認証・使用量・レート・起動中だけ（Blocked と「あとでやる の人間の番」は、作業机の行に出す）
 function renderAlerts(d) {
   const parts = usageAlerts(d);
   if (d.notice === 'starting') {
@@ -1275,7 +1325,7 @@ function renderCurrentStatus(d) {
     + (s.lastError ? ' · ⚠ ' + s.lastError : '');
 }
 
-// ---- あなた宛て ----
+// ---- 作業机 ----
 function seedAnswers(entry) {
   if (qPick[entry.issue]) return;
   qPick[entry.issue] = {};
@@ -1285,7 +1335,7 @@ function seedAnswers(entry) {
     if (a.note) qNote[entry.issue][a.q] = a.note;
   }
 }
-// ---- あなた宛てのタイトルのツールチップ（#2416）。開け閉めの判定は titleTipNext（monitor-inbox.js） ----
+// ---- 作業机のタイトルのツールチップ（#2416）。開け閉めの判定は titleTipNext（monitor-inbox.js） ----
 let tipState = { open: null, via: null };
 let tipInfos = {};   // 直近の描画での key → titleTipInfo(...)。行は 5 秒ごとに作り直すので key で引き直す
 function tipTitle(tag, key, w, text) {
@@ -1430,7 +1480,7 @@ function renderInbox(d) {
   showTitleTip();
 }
 
-// ---- 探す欄（#2601）: 状況板と「あなた宛て」を同じ文字で絞りこむ ----
+// ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
 // 当たらない行を外す（件数も絞った後の数にする）。欄が空になったまとまりは出さない
 function filterForYou(fy, q) {
@@ -1451,7 +1501,7 @@ function markHit(text, q) {
   return esc(t.slice(0, i)) + '<mark class="hit">' + esc(t.slice(i, i + k.length)) + '</mark>' + esc(t.slice(i + k.length));
 }
 
-// ---- 状況板 ----
+// ---- Issues ----
 const FILTERS = [['all', 'すべて'], ['human', '人間の番'], ['ai', 'AI が作業中'], ['stop', '止まった'], ['later', '💤 あとで']];
 function renderChips(laterCount) {
   document.getElementById('chips').innerHTML = FILTERS.map(([k, label]) => '<button type="button" class="chip" data-f="' + k + '"'
@@ -1599,7 +1649,7 @@ function renderHistory(d) {
     || '<tr><td colspan="5" class="muted">（まだ実行履歴はありません）</td></tr>';
 }
 
-// ---- 「あなた宛て」の開け閉め（幅の広い画面だけ。閉じても細い帯に件数を残す） ----
+// ---- 「作業机」の開け閉め（幅の広い画面だけ。閉じても細い帯に件数を残す） ----
 const INBOX_OPEN_KEY = 'autopilot:inboxOpen';
 let inboxOpen = true;
 try { inboxOpen = localStorage.getItem(INBOX_OPEN_KEY) !== 'false'; } catch (e) { /* storage 不可でも開いたまま動く */ }
@@ -1610,10 +1660,98 @@ function setInboxOpen(open) {
   if (!inboxOpen) titleTipEvent({ type: 'gone' });
 }
 function applyInboxOpen() {
-  document.getElementById('stage').classList.toggle('inbox-closed', !inboxOpen);
+  const stage = document.getElementById('stage');
+  stage.classList.toggle('inbox-closed', !inboxOpen);
   document.getElementById('inboxtoggle').setAttribute('aria-expanded', String(inboxOpen));
   document.getElementById('inbox-rail').setAttribute('aria-expanded', String(inboxOpen));
+  const f = clampDeskFrac(deskFrac, stage.clientWidth);
+  stage.style.setProperty('--desk-w', (f * 100).toFixed(2) + '%');
+  document.getElementById('split').setAttribute('aria-valuenow', String(inboxOpen ? Math.round(f * 100) : 0));
 }
+
+// ---- 作業机の幅（#2681）。左のペインの割合で覚える。判断は monitor-split.js の純粋関数 ----
+const DESK_WIDTH_KEY = 'autopilot:deskWidth';
+let deskFrac = parseDeskFrac(null);
+try { deskFrac = parseDeskFrac(localStorage.getItem(DESK_WIDTH_KEY)); } catch (e) { /* storage 不可でも既定の幅で動く */ }
+function setDesk(open, frac) {
+  deskFrac = frac;
+  try { localStorage.setItem(DESK_WIDTH_KEY, String(deskFrac)); } catch (e) { /* storage 不可でも動く */ }
+  setInboxOpen(open);
+}
+(() => {
+  const split = document.getElementById('split');
+  const stage = document.getElementById('stage');
+  split.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !wideLayout()) return;
+    e.preventDefault();
+    split.setPointerCapture(e.pointerId);
+    stage.classList.add('dragging');
+    titleTipEvent({ type: 'gone' });
+    // 左端まで引いて閉じたときは、引きはじめの幅を覚えておく（閉じた帯を押すとこの幅で開く）
+    const startFrac = inboxOpen ? deskFrac : clampDeskFrac(deskFrac, stage.clientWidth);
+    const readout = document.createElement('span');
+    readout.className = 'readout';
+    split.appendChild(readout);
+    const move = (ev) => {
+      const r = stage.getBoundingClientRect();
+      const plan = deskDragPlan(ev.clientX - r.left, r.width);
+      if (!plan.open) { inboxOpen = false; readout.textContent = '離すと閉じる'; }
+      else { inboxOpen = true; deskFrac = plan.frac; readout.textContent = Math.round(plan.frac * r.width) + 'px · ' + Math.round(plan.frac * 100) + '%'; }
+      applyInboxOpen();
+    };
+    const up = () => {
+      stage.classList.remove('dragging');
+      split.removeEventListener('pointermove', move);
+      split.removeEventListener('pointerup', up);
+      split.removeEventListener('pointercancel', up);
+      readout.remove();
+      setDesk(inboxOpen, inboxOpen ? deskFrac : startFrac);
+    };
+    split.addEventListener('pointermove', move);
+    split.addEventListener('pointerup', up);
+    split.addEventListener('pointercancel', up);
+  });
+  split.addEventListener('dblclick', () => setDesk(true, parseDeskFrac(null)));
+  split.addEventListener('keydown', (e) => {
+    const plan = deskKeyPlan(e.key, { open: inboxOpen, frac: deskFrac }, stage.clientWidth);
+    if (!plan) return;
+    e.preventDefault();
+    setDesk(plan.open, plan.frac);
+  });
+  // 窓の大きさが変わったら、左 300px・右 420px の抑えを当て直す（覚えた割合は変えない）
+  window.addEventListener('resize', applyInboxOpen);
+})();
+
+// ---- 見出しの「更新中…」「✓ HH:MM 時点」（#2681）。daemon の tick・ボードの取り直しと、作業机の読み直し ----
+// 作業机は、答え（/board）・止まっている worker（/blocked）・学びとタスク（/learnings・/tasks）をモニターが読み直すあいだも更新中（fetch の包みが知らせる）
+let deskReading = 0;
+let deskReadAt = null;
+const ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></g></svg>';
+function paintFresh(id, mark, busyTip) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'fresh' + (mark.state === 'busy' ? ' busy' : mark.state === 'stale' ? ' stale' : '');
+  el.innerHTML = mark.state === 'busy' ? '<span class="spin"></span>' + esc(mark.text)
+    : mark.state === 'none' ? '' : (mark.state === 'stale' ? ICON_CLOCK : ICON_CHECK) + esc(mark.text);
+  el.title = mark.state === 'busy' ? busyTip : (mark.state === 'none' ? '' : '最後に取り直した時刻');
+}
+function renderFresh() {
+  const d = lastBoard || {};
+  const now = Date.now();
+  const deskBusy = deskReading > 0 || Boolean(d.ticking);
+  paintFresh('deskfresh', freshnessMark({ busy: deskBusy, at: deskReadAt, now, intervalMs: d.intervalMs }), '読み直しています');
+  paintFresh('boardfresh', freshnessMark({ busy: Boolean(d.ticking || d.boardRefreshing), at: d.updatedAt, now, intervalMs: d.intervalMs }),
+    d.boardRefreshing ? 'GitHub から取り直しています' : 'tick を走らせています');
+  // 閉じた帯の机のアイコンも、作業机の更新中は回す
+  const rail = document.querySelector('#inbox-rail > svg');
+  if (rail) rail.classList.toggle('spinning', deskBusy);
+}
+window.addEventListener('ap-desk-read', (ev) => {
+  deskReading = Math.max(0, deskReading + (ev.detail.phase === 'start' ? 1 : -1));
+  if (ev.detail.phase === 'end' && ev.detail.ok) deskReadAt = Date.now();
+  renderFresh();
+});
 // 閉じた帯の件数（答え・学び・人間待ち）。0 件も薄く出して「無い」ことが分かるようにする
 function renderRail(m) {
   const b = (cls, n, label, tip) => '<span class="rb ' + cls + (n ? '' : ' zero') + '" title="' + esc(tip + ' ' + n + ' 件') + '"><b>' + n + '</b><span>' + label + '</span></span>';
@@ -1623,6 +1761,7 @@ function renderRail(m) {
 const wideLayout = () => window.matchMedia('(min-width: 900px)').matches;
 
 // ---- 900px 未満のタブ ----
+const TAB_ICONS = ${JSON.stringify({ inbox: ICON_DESK, board: ICON_LIST })};
 function renderTabs() {
   const d = lastBoard || {};
   const m = lastInbox;
@@ -1632,9 +1771,9 @@ function renderTabs() {
     hist: (d.history || []).length,
     tasks: (lastTasks && lastTasks.tasks ? lastTasks.tasks.length : 0) + (lastLearn ? lastLearn.count || 0 : 0),
   };
-  const defs = [['inbox', '人間の番'], ['board', '状況板'], ['hist', '実行履歴'], ['tasks', '学び・タスク']];
+  const defs = [['inbox', '作業机'], ['board', 'Issues'], ['hist', '実行履歴'], ['tasks', '学び・タスク']];
   document.getElementById('viewtabs').innerHTML = defs.map(([id, label], i) => '<button type="button" class="tab" role="tab" data-tab="' + id + '"'
-    + ' aria-selected="' + (view === id) + '">' + label + '<span class="cnt' + (id === 'inbox' && counts[id] ? ' hum' : (id === 'tasks' && counts[id] ? ' has' : '')) + '">'
+    + ' aria-selected="' + (view === id) + '">' + (TAB_ICONS[id] || '') + label + '<span class="cnt' + (id === 'inbox' && counts[id] ? ' hum' : (id === 'tasks' && counts[id] ? ' has' : '')) + '">'
     + counts[id] + '</span><kbd>' + (i + 1) + '</kbd></button>').join('');
   document.querySelectorAll('.stage > section').forEach((s) => s.classList.toggle('on', s.dataset.sec === view));
 }
@@ -1732,7 +1871,7 @@ function openRowMenu(anchor, issue) {
 }
 
 // ---- 操作 ----
-// あなた宛ての動詞のボタン（#2466）: 「行う」を押したときだけ行う。EPIC にまとめたゴーサインは子ごとに POST /delegate
+// 作業机の動詞のボタン（#2466）: 「行う」を押したときだけ行う。EPIC にまとめたゴーサインは子ごとに POST /delegate
 function findForYou(issue) {
   return lastForYou.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(lastForYou.idle).find((w) => w.issue === issue) || null;
 }
@@ -2014,7 +2153,7 @@ async function movePriority(issue, step) {
     rerender();
   } catch (e) { toast('#' + issue + ' の優先度を変えられませんでした: ' + e.message, true); }
 }
-// 並列の計画の 1 行（EPIC #2384）。上限の ± は状況板の上に置く
+// 並列の計画の 1 行（EPIC #2384）。上限の ± は Issues の表の上に置く
 function renderSchedule(d) {
   const el = document.getElementById('schedule');
   if (!el) return;
@@ -2049,7 +2188,7 @@ function rerender() {
   renderTabs();
 }
 
-// 学び・タスクの数（あなた宛て・バッジ・タブ）。どちらも daemon の手元のファイルを読むだけ（GitHub に触らない）
+// 学び・タスクの数（作業机・バッジ・タブ）。どちらも daemon の手元のファイルを読むだけ（GitHub に触らない）
 async function loadSide() {
   const get = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [l, t] = await Promise.all([get('/learnings'), get('/tasks')]);
@@ -2073,7 +2212,9 @@ async function refresh() {
     renderBoard(d);
     renderHistory(d);
     renderTabs();
+    renderFresh();
   } catch (e) {
+    renderFresh();
     const st = document.getElementById('state');
     st.className = 'st c-stop';
     st.innerHTML = '<span class="dot ring"></span><b>応答なし</b>';

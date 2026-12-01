@@ -1,5 +1,5 @@
 'use strict';
-// 状況板の左端の Issue・PR のリンクと、列を動かさない優先度の ▲▼（#2471）
+// Issues の左端の Issue・PR のリンクと、列を動かさない優先度の ▲▼（#2471）
 const test = require('node:test');
 const assert = require('node:assert');
 const { MONITOR_HTML } = require('../src/monitor');
@@ -16,7 +16,7 @@ const pickFn = (name, args) => {
         `${m[0]}; return ${name};`)(esc, repoUrl, splitPrsForTitle, prMenuBtn, '<svg class="ext"></svg>');
 };
 
-test('状況板の見出し: 左端が Issue · PR の列・右端の PR の列は無い', () => {
+test('Issues の見出し: 左端が Issue · PR の列・右端の PR の列は無い', () => {
     assert.match(MONITOR_HTML, /<th><\/th><th>Issue · PR<\/th><th>題名<\/th><th>優先<\/th><th>状態<\/th><th>次の動き<\/th><th>時刻<\/th><th>進み<\/th><th>人間待ち<\/th><th><\/th>/);
     assert.doesNotMatch(MONITOR_HTML, /<th>PR<\/th>/);
     assert.doesNotMatch(MONITOR_HTML, /colspan="11"/);
@@ -85,7 +85,7 @@ test('linkNums: 次の動きの #番号を別のタブで開くリンクにす�
     assert.match(h, /&lt;b&gt;/);
 });
 
-test('探す欄: 上の行に置き、状況板の中の絞り込み欄は無い（#2601）', () => {
+test('探す欄: 上の行に置き、Issues の中の絞り込み欄は無い（#2601）', () => {
     const top = MONITOR_HTML.match(/<header class="panel topline"[\s\S]*?<\/header>/)[0];
     assert.match(top, /<input id="q" type="search"[^>]*data-testid="monitor-find"/);
     assert.match(top, /placeholder="#番号・PR・題名で探す"/);
