@@ -314,15 +314,22 @@ test('fixResetRound / fixResetPlan / roundSinceReset: 人間の解除で直し�
     assert.equal(ef.fixResetRound([...four, reset]), 4);
     assert.deepEqual(ef.fixResetPlan([...four, reset]), { action: 'skip' });
     assert.deepEqual(ef.fixResetPlan([...four, reset, findings(5)]), { action: 'post', round: 5 });
+    // 印の round が 1 回目。直せる回数は最初と同じ 3 回（round 4 相当で止める）
     assert.equal(ef.roundSinceReset(4, 4), 1);
-    assert.equal(ef.roundSinceReset(6, 4), 2);
+    assert.equal(ef.roundSinceReset(5, 4), 2);
+    assert.equal(ef.roundSinceReset(6, 4), 3);
+    assert.equal(ef.roundSinceReset(7, 4), 4);
     assert.equal(ef.roundSinceReset(3, 0), 3);
+    assert.equal(ef.roundSinceReset(2, 4), 1);
 });
 
 test('resolveRunOutcome: 数え直したあとの review は直しに戻る（fixBaseRound）', () => {
     const result = { issue: 7, phase: 'review', signal: 'done', summary: 's', hitl: false, mustCount: 1, round: 5 };
     assert.equal(ef.resolveRunOutcome(result, { epicFlow: true }).plan, 'escalate');
     assert.equal(ef.resolveRunOutcome(result, { epicFlow: true, fixBaseRound: 4 }).plan, 'fix');
+    // 数え直したあとも 3 回直して残れば止める
+    assert.equal(ef.resolveRunOutcome({ ...result, round: 7 }, { epicFlow: true, fixBaseRound: 4 }).plan, 'escalate');
+    assert.equal(ef.resolveRunOutcome({ ...result, round: 6 }, { epicFlow: true, fixBaseRound: 4 }).plan, 'fix');
 });
 
 test('applyEpicHumanReleases: 解除で数え直しの印を書き、二度は書かない', async () => {

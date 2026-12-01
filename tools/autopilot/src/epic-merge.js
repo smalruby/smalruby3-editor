@@ -194,7 +194,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 }
             } else if (plan.action === 'fix') {
                 // 直した回数は PR のレビューのまとめコメントの round から数える（状態ファイルを持たない）
-                // 人間が 🙋 を外したあと（数え直しの印より後）の round だけで数える（#2721）
+                // 人間が 🙋 を外したあとは、数え直しの印の round を 1 回目として数える（#2721）
                 const comments = await listComments(cfg.repo, pr, readTok);
                 const base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
                 const round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);

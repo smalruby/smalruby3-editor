@@ -79,7 +79,7 @@ const EPIC_DECISIONS_DATA_RE = /<!--\s*autopilot-epic-decisions-data:([A-Za-z0-9
 
 /**
  * 人間が 🙋 を外したところで、Must の直しの回数を数え直す印（PR の会話コメント。書くのは daemon だけ・#2721）。
- * `round=N` は、その時点までの review の round。直した回数は N より後の round だけで数える。
+ * `round=N` は、その時点までの review の round。round N を数え直しの 1 回目（まだ直していない）として数える。
  */
 const FIX_RESET_MARKER = '<!-- autopilot-fix-reset';
 
@@ -512,13 +512,17 @@ function fixResetPlan(comments) {
 }
 
 /**
- * 数え直しの印より後の round（1 から）。直した回数は {@link mustFixPlan} がこれから数える。
+ * 数え直したあとの round（1 から）。直した回数は {@link mustFixPlan} がこれから数える。
+ * 印の round は、人間の答えのあとまだ直していない 1 回目にあたる（印の round の次の review は 2 回目）。
+ * こうすると数え直したあとも、直せる回数は最初と同じ {@link MAX_MUST_FIX_ROUNDS} 回になる。
  * @param {number} round review の round（いちばん新しいもの）
- * @param {number} [base] 数え直しの印の round（{@link fixResetRound}）
+ * @param {number} [base] 数え直しの印の round（{@link fixResetRound}）。0 は印が無い
  * @returns {number}
  */
 function roundSinceReset(round, base = 0) {
-    return Math.max(1, (Number(round) || 1) - (Number(base) || 0));
+    const r = Number(round) || 1;
+    const b = Number(base) || 0;
+    return Math.max(1, b > 0 ? r - b + 1 : r);
 }
 
 /**

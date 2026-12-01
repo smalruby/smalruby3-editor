@@ -89,7 +89,7 @@ EPIC の sub-issue（`autopilot-base: topic/...`）では、人間は EPIC の�
   #24 の直しに回る。
 - 人間が 🙋 を外したとき（Review で片方の面に 🙋 が残る解除・モニターの解除・Blocked の解除。`isHumanRelease`）は、
   daemon が PR に数え直しの印（`<!-- autopilot-fix-reset round=N -->`・`applyEpicHumanReleases`）を書く。
-  直しの回数はこの印より後の round だけで数えるので、上限で止めたあとや CI のログ待ちのあとでも、もう一度直しに入る。
+  直しの回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、上限で止めたあとや CI のログ待ちのあとでも、もう一度直しに入る。
 - checkpoint（#22）は 🙋 を付けずに続きを再開する（反復上限の Blocked は従来どおり）。
 - 結果の `decisions` と、daemon が止めた理由は、EPIC の Issue の「決定待ち」まとめコメントに daemon が書く。
 
