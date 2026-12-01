@@ -67,6 +67,17 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   5000/h を単独で超過した。更新はオンデマンド（`POST /refresh`）か tick 便乗にする。
   ブラウザ側のポーリングは**キャッシュ（`GET /board`）を読むだけ**にして GitHub に触らせない。
 
+## 6. すべての呼び出しを記録する（呼び出し元の名前を付ける・#2697）
+
+- GitHub への呼び出しは **`project.js` の `gh()` を通す**（`execFile('gh', ...)` を新しく直に書かない）。`gh()` が
+  `tmp/autopilot-api-ledger.jsonl` に 1 行ずつ記録する（判断は `api-ledger.js`、書き出しは `api-ledger-io.js`）。
+- **新しい呼び出しには `caller`（関数の名前）を必ず付ける**: `gh(args, { token, caller: 'getIssueStates' })`。
+  `deps.gh` で差し替える関数でも同じ（`test/api-ledger.test.js` が `{ token }` だけの呼び出しを落とす）。
+- daemon の新しい大きな処理（tick の外から走るもの）は `apiLedgerIo.withApiScope('<名前>', fn)` で包み、記録の
+  呼び出し元が `<名前>:<関数>` になるようにする。
+- 記録に秘密（引数・URL・本文・エラーの文）を入れない。名前は `sanitizeCallerName` を通る。
+- 何がどれだけ使っているかは `GET /api-usage`・モニターの ⋯「API の使い方」で見る。予算を減らす変更の前後で比べる。
+
 ## 認証まわりの規約
 
 - worker（プロンプト）の gh 操作は `bin/bot-gh ...`、コミットは

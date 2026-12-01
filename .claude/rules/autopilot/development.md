@@ -32,6 +32,8 @@
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |
+| `src/api-ledger.js` | GitHub API の呼び出しの記録の**純粋関数**（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計）。`renderApiUsageHtml` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（#2697） | I/O・時計を持ち込まない |
+| `src/api-ledger-io.js` | 記録の I/O（gh を走らせて追記・`withApiScope` の文脈・`/api-usage` の読み取り）。`project.js` の `gh()` と daemon から呼ぶ | 判断を書かない（api-ledger.js へ）。記録の失敗で gh の呼び出しを止めない |
 | `src/usage.js` / `src/version.js` / `src/pw-check.js` | usage ファイル読取 / 稼働バージョン・更新検知 / headless UI 確認ヘルパー | — |
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）・タスク（E1）の判断の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/learn-tasks.js` | 学び・タスクの I/O（`tmp/` の置き場・Issue に結びつかない worker・`/learnings*` `/tasks*`）。daemon からは tick と startHttp の 2 か所でだけ呼ぶ | 判断を書かない（learnings.js / tasks.js へ）。GitHub は project.js 経由 |

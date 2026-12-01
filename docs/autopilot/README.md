@@ -1294,6 +1294,39 @@ Bot 単独・GraphQL 偏重だとレート制限に当たる（実測: Bot の G
 | **問い合わせ対象の限定** | Issue/PR の広い問い合わせは **`🤖 autopilot` ラベル付き限定**（label healing が非終端 item に毎 tick 担保）。**ステータス限定**: 終端（Close/Done）は定常問い合わせから除外。旧「リポジトリ全体の closed 一覧（最大 1000 件 × 毎 tick）」は廃止し、**非終端 item + `autopilot-after` 依存先だけ**の state をバッチ確認（`getIssueStates`） |
 | **書き込み削減** | sticky コメントは**内容が変わったときだけ** PATCH（`stickyUpsertPlan`）。Issue ラベルは item-list の値を再利用して面同期の再取得を廃止 |
 | **残量監視・自動退避** | `rate_limit`（レート消費なし）を tick ごとに Bot / 個人の両方で確認し、最小残量をモニタに表示。**残量 < 200 で低優先処理（PR 面投影・ボード更新）を自動スキップ**（warn は < 500）。dispatch・merge 検知は継続し、回復で自動復帰 |
+| **呼び出しの記録** | すべての gh の呼び出しを、呼び出し元の名前・点数つきで 1 行ずつ記録する（下の「API の呼び出しの記録」） |
+
+### API の呼び出しの記録（#2697）
+
+何がどれだけ API を使っているかを数字で見るため、`project.js` の `gh()` を通るすべての呼び出しを記録する。
+
+- **置き場**: `tmp/autopilot-api-ledger.jsonl`（daemon の checkout の `tmp/`。1 行 1 件の JSON を追記）。8 MB を超えたら
+  `.1` へ移して新しく始める（古い `.1` は消える。おおよそ 1〜2 日分）。env `AUTOPILOT_API_LEDGER` で場所を変えられ、`off` で記録しない。
+- **1 行に書くこと**: 時刻（`at`）・トークンの種類（`tokenKind`: `bot` / `read` / `board` / `unknown`）・トークンの指紋（`tokenId`。
+  sha256 の先頭 12 字。値そのものではない）・`api`（`rest` / `graphql`）・呼び出し元（`caller`）・点数（`cost`）と
+  その出どころ（`costSource`: `measured` / `estimate` / `unknown`）・応答の状態（`status`）・ページ数（`requests`）・残り
+  （`remaining` / `limit` / `used` / `reset` / `resource`）とその出どころ（`rateSource`: `headers` / `rate_limit`）・成否（`ok`）・
+  上限で失敗したか（`rateLimited`）・Bot へ切りかえた呼び出しか（`fallback`。#2690 が付ける）・かかった時間（`ms`）。
+  **引数・URL・本文・エラーの文は書かない**（秘密を入れない）。
+- **点数の取り方**:
+  - `gh api`（REST・GraphQL）には `--include` を足し、応答の頭（`X-RateLimit-*`）と状態を読む。頭は本文から取り除いて
+    呼び出し側へ返す（エラーの `stdout` からも除く）。REST は 1 ページ 1 点、304（変わっていない）は 0 点。
+  - `gh api graphql` の問い合わせ（mutation でなく `--jq` で絞らないもの）には `rateLimit{cost remaining resetAt}` を足し、
+    本文の点数を読む（`measured`）。
+  - `gh project item-list` / `gh pr view` など api 以外は、呼ぶ前後に `gh api rate_limit`（点数を使わない）を見て、残りの差で
+    推定する（`estimate`）。同じトークンをほかで同時に使うと差に混ざる。また `rate_limit` の GraphQL は、実際の応答の頭と
+    違う窓の数を返すことがある（2026-12-01 に実測）ので、推定は目安。
+- **トークンの種類**: 値で見分ける。`board` は、daemon の `refreshBoard` の文脈の中で Bot のトークンを使った呼び出し。
+- **呼び出し元の名前**: `project.js` の関数の名前（`caller`）に、daemon の文脈をつなぐ（`tick:getIssueStates`・
+  `refreshBoard:getBoardEnrichment`・`dispatch:setField`・`http/delegate:findPrForIssue`・`trackerStickies:upsertMarkedComment`）。
+  文脈は `api-ledger-io.js` の `withApiScope`（`AsyncLocalStorage`）で付ける。
+
+**見方**: `GET /api-usage` が、直近 1 時間・24 時間の、トークン別・呼び出し元別の点数と回数（点数の多い順）、上限で失敗した回数、
+Bot へ切りかえた回数を返す（記録のファイルを読むだけ・GitHub に触らない）。モニターでは ⋯ の「API の使い方」で表にする。
+「いまの残り」は、応答の頭で見た最新の残り（トークンと資源ごと）と、同じ窓で autopilot が使った点数の合計を並べ、
+GitHub の数えた使用から autopilot の分を引いた差を **「autopilot の外」**（人間がほかで使う gh など）として出す。
+
+![API の使い方（⋯ のメニューから開く）](./screenshots/monitor-api-usage.png)
 
 ---
 
@@ -1687,6 +1720,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `GET /` | Web モニタ（俯瞰ボード HTML） |
 | `GET /board` | 俯瞰ボードデータ（items + running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides`）を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
 | `GET /status.json` | 現在地の材料（`buildStatusMaterial`）: `groups`（EPIC ごと）・`priorities`（優先している順）・`running`・`waitingHuman`・`nextInterview`・`pendingDecisionsTotal`・`blocked`・`recentHistory`・`currentStatus` |
+| `GET /api-usage` | GitHub API の呼び出しの記録の集計（`{generatedAt, windows:[{key:'1h'\|'24h', calls, cost, rateLimited, fallbacks, failures, byToken, byCaller}], remaining:[{tokenKinds, resource, remaining, used, autopilotCost, outside, resetAt}]}`）。記録のファイルを読むだけで GitHub に触らない（上の「API の呼び出しの記録」） |
 | `GET /status` | `{paused, pausedBy, pausedAt, authError, reauthHint, reauth, booting, bootWait, notice, assignee, concurrency, claudeUsage, usagePause, usageOverrides, version, autopilotUpdate, running:[{issue,phase}], monitorQuestions}`。`pausedBy` は `human` / `auth` / `usage`。`usagePause` は判定結果（`pause, window, percent, threshold, resetsAt, thresholds, forced[]`） |
 | `GET /log?issue=<n>` | 実行中 item の画面（herdr / tmux の pane。人間観測用） |
 | `GET /blocked` | 止まっている（人間の答えを待つ）worker の一覧（画面・理由・選択肢）と、答えの履歴 |
@@ -1794,6 +1828,8 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/templates/release-check/` | 確認ページのテンプレート（`template.html`。形の正） |
 | `tools/autopilot/bin/release-page-render.js` | トラッカーのコメント → 確認ページのデータの下書き、下書き → HTML |
 | `tools/autopilot/bin/release-page-answer.js` | 確認ページで送られた答え（db の文書）→ トラッカーの結果のコメント（Bot） |
+| `tools/autopilot/src/api-ledger.js` | API の呼び出しの記録の判断（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計・モニターの表。純粋） |
+| `tools/autopilot/src/api-ledger-io.js` | API の呼び出しの記録の I/O（gh を走らせて追記・呼び出し元の文脈 `withApiScope`・`GET /api-usage` の読み取り） |
 | `tools/autopilot/src/daemon.js` | 常駐 daemon（ポーリング・ディスパッチ・HTTP 制御・認証ヘルスチェック・俯瞰ボード） |
 | `tools/autopilot/src/monitor.js` | Web モニタ（作業机＋表・自己完結 HTML） |
 | `tools/autopilot/src/icon-data.js` | モニターのアイコン（favicon・見出し）の data URI。`tools/autopilot/assets/make-icon.py` が作る |

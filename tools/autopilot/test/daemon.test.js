@@ -2209,6 +2209,30 @@ test('startHttp GET /daemon-log: メモリの直近の行を since より新し�
     }
 });
 
+test('startHttp GET /api-usage: 記録のファイルを読んで集計を返す（GitHub に触らない・#2697）', async () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daemon-api-usage-'));
+    const file = path.join(dir, 'ledger.jsonl');
+    const at = new Date(Date.now() - 60 * 1000).toISOString();
+    fs.writeFileSync(file, `${JSON.stringify({ at, tokenKind: 'read', api: 'graphql', caller: 'tick:listItems', cost: 100,
+        costSource: 'estimate', ok: true, rateLimited: false, fallback: false })}\n`);
+    const prev = process.env.AUTOPILOT_API_LEDGER;
+    process.env.AUTOPILOT_API_LEDGER = file;
+    const state = { paused: false, running: new Map(), board: null };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => Date.now() }, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'GET', '/api-usage');
+        assert.strictEqual(status, 200);
+        const h1 = body.windows.find((w) => w.key === '1h');
+        assert.deepStrictEqual(h1.byCaller.map((c) => [c.caller, c.cost]), [['tick:listItems', 100]]);
+    } finally {
+        if (prev === undefined) delete process.env.AUTOPILOT_API_LEDGER; else process.env.AUTOPILOT_API_LEDGER = prev;
+        await new Promise((r) => server.close(r));
+    }
+});
+
 test('startHttp GET /daemon-log: 行が無くても空で返す（#2668）', async () => {
     const state = { paused: false, running: new Map(), board: null };
     const { server, port } = await startTestHttp({ ...makeCfg(), port: 0 }, state);

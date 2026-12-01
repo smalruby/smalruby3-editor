@@ -704,3 +704,11 @@ test('MONITOR_HTML: 下の帯に daemon の動作ログを流す（#2668）', ()
     assert.ok(MONITOR_HTML.includes('function daemonLogClock'));
     assert.match(MONITOR_HTML, /setInterval\(loadDaemonLog, 2000\)/);
 });
+
+test('MONITOR_HTML: ⋯ の「API の使い方」で /api-usage の集計を表で見せる（#2697）', () => {
+    assert.match(MONITOR_HTML, /<button type="button" role="menuitem" id="apiusage" data-testid="api-usage-open">API の使い方/);
+    assert.match(MONITOR_HTML, /<div id="apimodal" data-testid="api-usage-modal">/);
+    // GitHub に触らない口を読む・表は api-ledger.js の関数を埋め込む（二重定義しない）
+    assert.ok(MONITOR_HTML.includes("fetch('/api-usage'"));
+    assert.ok(MONITOR_HTML.includes('function renderApiUsageHtml'));
+});
