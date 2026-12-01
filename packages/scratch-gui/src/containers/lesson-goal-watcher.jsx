@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import LessonCompletedToast from '../components/lesson-completed-toast/lesson-completed-toast.jsx';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../lib/lessons/lesson-progress.js';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library.js';
 import { challengeOpenContext, readinessResult, recommendedChallenges } from '../lib/lessons/readiness.js';
+import { measureToastPlacement } from '../lib/lessons/toast-placement.js';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom.js';
 import {
     closeLesson,
@@ -86,6 +87,31 @@ const LessonGoalWatcher = ({
     useEffect(() => {
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
+
+    // 「できた！」を練習用の基板のパネルにかぶせない（#2672）。出すとき・窓の大きさが変わったとき・
+    // パネルが出る/消える/ひらく/たたむとき（document.body の直下に portal で描かれ、要素が入れ替わる）に測る
+    const toastShown = challengeId !== null && justCompletedId === challengeId;
+    const [toastPlace, setToastPlace] = useState(null);
+    useEffect(() => {
+        if (!toastShown || typeof window === 'undefined') {
+            setToastPlace(null);
+            return () => {};
+        }
+        const update = () => {
+            const next = measureToastPlacement();
+            setToastPlace((prev) =>
+                prev && next && prev.left === next.left && prev.maxWidth === next.maxWidth ? prev : next,
+            );
+        };
+        update();
+        window.addEventListener('resize', update);
+        const observer = typeof MutationObserver === 'function' ? new MutationObserver(update) : null;
+        if (observer) observer.observe(document.body, { childList: true });
+        return () => {
+            window.removeEventListener('resize', update);
+            if (observer) observer.disconnect();
+        };
+    }, [toastShown]);
 
     // Debug / test hook (like window.smalruby.vm): attach a goal to the live VM without
     // opening a challenge, or open / complete a challenge without the lesson UI. Used by
@@ -203,6 +229,7 @@ const LessonGoalWatcher = ({
             quiz={challenge.quiz || null}
             readiness={readinessSummary}
             onOpenRecommended={readinessSummary ? handleOpenRecommended : null}
+            placement={toastPlace}
             skipLesson={skipOffer}
             onSkipLesson={skipOffer && onSkipLesson ? handleSkipLesson : null}
         />

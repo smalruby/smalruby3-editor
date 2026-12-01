@@ -1749,13 +1749,16 @@ export default {
 
     // SmalrubotS1 dedicated flow messages
     'gui.connection.smalrubotS1Initial.intro':
-        'スタディーノをどのようにつかいますか？ はじめてのばあいは、まずファームウェアをかきこんでください。',
+        'スタディーノを USB ケーブルでつないで、［せつぞくする］をおしてください。',
     'gui.connection.smalrubotS1Initial.connect': 'せつぞくする（せいとよう）',
     'gui.connection.smalrubotS1Initial.connectDescription':
         'ファームウェアがかきこまれているスタディーノにせつぞくします。',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'ファームウェアをかきこむ（せんせいよう）',
     'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
-        'あたらしいスタディーノにファームウェアをかきこみます。',
+        'あたらしいスタディーノごとに 1 かいだけおこないます。せいとはつかいません。',
+    'gui.connection.smalrubotS1Initial.practice': 'アーテックロボ（スタディーノ）がないひとはこちら',
+    'gui.connection.smalrubotS1Initial.practiceDescription':
+        'このがめんをとじて、コードエリアのみぎうえにでるれんしゅうようのきばんですすめます。',
     'gui.connection.smalrubotS1Initial.helpButton': 'ヘルプ',
     'gui.connection.smalrubotS1Unsupported.title': 'WebSerial にたいおうしていません',
     'gui.connection.smalrubotS1Unsupported.description':
