@@ -664,7 +664,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <footer id="footer">
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
-  <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip"></button>
+  <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
   <span class="keyhint"><kbd>/</kbd> 探す · 数字キー <kbd>1</kbd> あなた宛て <kbd>2</kbd> 状況板 <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
 </footer>
 </div>
@@ -1077,7 +1077,8 @@ async function loadDaemonLog() {
     // daemon が再起動して番号が戻ったら、取り直す
     if (Number.isFinite(dlogSeq) && d.seq < dlogSeq) { dlogSeq = NaN; return loadDaemonLog(); }
     dlogSeq = d.seq;
-    const last = (d.lines || [])[d.lines.length - 1];
+    const lines = d.lines || [];
+    const last = lines[lines.length - 1];
     if (last) renderDaemonLog(last);
   } catch (e) { /* 応答なしは上の状態の表示に任せる */ }
 }
@@ -2190,6 +2191,7 @@ document.addEventListener('click', (ev) => {
   if (tipState.open) titleTipEvent({ type: 'click-outside' });
   // 下の帯のログ: 押すと全文を出し、もう一度押すか外を押すと閉じる（#2668）
   if (ev.target.closest('#dlog')) {
+    closeMenus();
     if (document.getElementById('dlogtip').hidden) showDaemonLogTip(); else closeDaemonLogTip();
     return;
   }
