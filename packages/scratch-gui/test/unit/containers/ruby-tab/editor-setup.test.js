@@ -1,4 +1,9 @@
-import { registerCustomPasteAction, setupPasteTransform } from '../../../../src/containers/ruby-tab/editor-setup';
+import {
+    registerCustomPasteAction,
+    setupPasteDuplicateHider,
+    setupPasteTransform,
+    shareThemeColorsWithContextMenu,
+} from '../../../../src/containers/ruby-tab/editor-setup';
 
 const makeEditor = ({ readOnly = false, textFocus = true } = {}) => {
     const domNode = document.createElement('div');
@@ -76,5 +81,53 @@ describe('registerCustomPasteAction', () => {
             pasteOnNewLine: false,
             multicursorText: null,
         });
+    });
+});
+
+// Issue #2608: with fixedOverflowWidgets, Monaco puts the context menu in a Shadow DOM in the
+// container of the editor, out of `.monaco-editor` where the theme sets its color variables, so the
+// menu had no background. CSS variables go into a Shadow DOM from its host.
+describe('shareThemeColorsWithContextMenu (Issue #2608)', () => {
+    test('the container of the editor takes the color variables of the theme', () => {
+        const container = document.createElement('div');
+        shareThemeColorsWithContextMenu({ getContainerDomNode: () => container });
+        expect(container.classList.contains('monaco-component')).toBe(true);
+    });
+
+    test('does nothing without a container', () => {
+        expect(() => shareThemeColorsWithContextMenu({ getContainerDomNode: () => null })).not.toThrow();
+    });
+});
+
+describe('setupPasteDuplicateHider', () => {
+    const addPasteItems = (root) => {
+        const list = document.createElement('ul');
+        list.innerHTML =
+            '<li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li>' +
+            '<li class="action-item"><a class="action-label" aria-label="貼り付け"></a></li>';
+        root.appendChild(list);
+        return Array.from(list.querySelectorAll('.action-item'));
+    };
+    const disconnect = ({ pasteMutationObserver, bodyMutationObserver }) => {
+        if (pasteMutationObserver) pasteMutationObserver.disconnect();
+        if (bodyMutationObserver) bodyMutationObserver.disconnect();
+    };
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test('hides the first of the two Paste items of the menu in the Shadow DOM made after the editor', async () => {
+        const observers = setupPasteDuplicateHider();
+        const host = document.createElement('div');
+        host.className = 'shadow-root-host';
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        document.body.appendChild(host);
+        await Promise.resolve();
+        const items = addPasteItems(shadowRoot);
+        await Promise.resolve();
+        expect(items[0].style.display).toBe('none');
+        expect(items[1].style.display).toBe('');
+        disconnect(observers);
     });
 });

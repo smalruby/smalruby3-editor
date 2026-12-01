@@ -147,15 +147,15 @@ describe('Japanese mode: 乱数(n) with a value and 乱数() (issue #2049)', () 
 
 describe('Japanese mode: only a bare rand becomes 乱数() (issue #2049)', () => {
     test.each([
-        ['表示する("rand")', 'puts("rand")'],
-        ['表示する(brand)', 'puts(brand)'],
-        ['表示する(rand_x)', 'puts(rand_x)'],
+        ['表示する("rand")', 'console.puts("rand")'],
+        ['表示する(brand)', 'console.puts(brand)'],
+        ['表示する(rand_x)', 'console.puts(rand_x)'],
         ['x = { rand: 1 }', 'x = { rand: 1 }'],
     ])('%s stays', (dncl, ruby) => {
         expect(rubyToDncl(ruby).dncl).toBe(dncl);
     });
 
     test('rand next to rand(n)', () => {
-        expect(rubyToDncl('puts(rand + rand(3))').dncl).toBe('表示する(乱数() + 乱数(3))');
+        expect(rubyToDncl('console.puts(rand + rand(3))').dncl).toBe('表示する(乱数() + 乱数(3))');
     });
 });

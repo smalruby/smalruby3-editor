@@ -13,7 +13,7 @@
 ### 1. Issue を取得して理解する
 
 ```bash
-GH_TOKEN="$(bin/bot-token)" gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
+bin/bot-gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
   --json title,body,comments,labels
 ```
 
@@ -44,7 +44,7 @@ echo AUTOPILOT_DONE
 **対話で聞かず**、確認したい点を箇条書きで bot コメントに投稿してから HITL で終了する:
 
 ```bash
-GH_TOKEN="$(bin/bot-token)" gh issue comment "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO" --body-file <(cat <<'EOF'
+bin/bot-gh issue comment "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO" --body-file <(cat <<'EOF'
 🤖 autopilot understand — 確認したい点
 - <質問1>
 - <質問2>
@@ -60,6 +60,10 @@ echo AUTOPILOT_HITL
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
+  Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
+  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
@@ -72,7 +76,7 @@ echo AUTOPILOT_HITL
 
 - `AskUserQuestion` を使わない。確認は番兵 + コメントで。
 - 冪等: 既に同じ確認コメントを出していれば二重投稿しない。
-- `gh` は `GH_TOKEN="$(bin/bot-token)"`、コミットは `bin/bot-git`。Project は直接書かない。
+- `gh` は `bin/bot-gh`、コミットは `bin/bot-git`。Project は直接書かない。
 
 ---
 

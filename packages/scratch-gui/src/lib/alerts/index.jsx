@@ -19,6 +19,7 @@ const AlertLevels = {
 };
 
 const alerts = [
+    // === Smalruby: Start of ruby alerts ===
     {
         alertId: 'convertRubyToBlocksError',
         clearList: ['convertRubyToBlocksError'],
@@ -28,6 +29,20 @@ const alerts = [
                 defaultMessage="Could not convert Ruby to Code. Please fix Ruby!"
                 description="Message indicating that project could not be converted Ruby to Blocks"
                 id="gui.smalruby3.alerts.convertRubyToBlocksError"
+            />
+        ),
+        level: AlertLevels.WARN,
+        maxDisplaySecs: 5
+    },
+    {
+        alertId: 'convertJapaneseError',
+        clearList: ['convertJapaneseError'],
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                defaultMessage="The Japanese program has lines that cannot be read. Please fix the marked lines!"
+                description="Message shown when the Japanese tab or the sprite is left while the Japanese program has errors"
+                id="gui.smalruby3.alerts.convertJapaneseError"
             />
         ),
         level: AlertLevels.WARN,
@@ -47,6 +62,7 @@ const alerts = [
         level: AlertLevels.WARN,
         maxDisplaySecs: 5
     },
+    // === Smalruby: End of ruby alerts ===
     {
         alertId: 'createSuccess',
         alertType: AlertTypes.STANDARD,
@@ -260,6 +276,7 @@ const alerts = [
         iconSpinner: true,
         level: AlertLevels.SUCCESS
     },
+    // === Smalruby: Start of ruby alerts ===
     {
         alertId: 'cannotExecuteLine',
         clearList: ['cannotExecuteLine'],
@@ -274,6 +291,7 @@ const alerts = [
         level: AlertLevels.WARN,
         maxDisplaySecs: 5
     },
+    // === Smalruby: End of ruby alerts ===
     {
         alertId: 'settingThumbnail',
         alertType: AlertTypes.STANDARD,
