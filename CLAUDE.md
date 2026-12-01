@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**人間への文章（途中経過・報告・質問・ツールの説明）は、会話の要約から再開したあとも、いつも漢字かな交じりの日本語で書く。** 行為者は「AI」と「人間」で書く。詳しくは `.claude/rules/communication.md`。
+
 ## Project Overview
 
 This is the **Smalruby 3 Editor** monorepo - a Ruby-based visual programming environment forked from MIT's Scratch 3.0. The monorepo contains all packages needed to build and run the Smalruby editor.
@@ -15,6 +17,7 @@ This project uses npm workspaces with the following packages:
 - **`packages/scratch-render`**: WebGL-based rendering engine for sprites and backdrops
 - **`packages/scratch-svg-renderer`**: SVG processing for vector images
 - **`packages/task-herder`**: Asynchronous task queue with throttling and concurrency control
+- **`packages/ja-notation`**: Japanese program notation (日本語モード) ⇔ Ruby through syntax trees (MIT, no dependency, ESM source; tests are `node --test` on JSON data)
 
 The `infra/` directory contains AWS CDK infrastructure projects (independent from npm workspaces):
 

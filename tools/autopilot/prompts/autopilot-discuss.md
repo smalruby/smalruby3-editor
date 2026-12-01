@@ -45,7 +45,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 ### 1. Issue とスレッド全体を読む
 
 ```bash
-GH_TOKEN="$(bin/bot-token)" gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
+bin/bot-gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
   --json number,title,body,labels,comments
 ```
 
@@ -105,6 +105,10 @@ echo AUTOPILOT_ERROR
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
+  Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
+  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
@@ -116,7 +120,7 @@ echo AUTOPILOT_ERROR
 ## 注意
 
 - **Project フィールドは書き換えない**（反映は daemon/CLI が結果ファイルを見て行う）。
-- `gh` には必ず `GH_TOKEN="$(bin/bot-token)"` を付ける。
+- `gh` は必ず `bin/bot-gh` で呼ぶ（Bot のトークンが取れないときは gh を動かさない）。
 - `AskUserQuestion` を使わない。判断は番兵 + コメントで返す。
 - コードは書かない（実装は implement フェーズの仕事）。設計方針・影響範囲・代替案の議論に徹する。
 

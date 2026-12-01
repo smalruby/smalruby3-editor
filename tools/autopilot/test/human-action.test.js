@@ -83,6 +83,11 @@ test('humanAction: 状態ごとの すること・ボタン・押すと', () => 
     // リリース確認は確認の結果を書くダイアログ
     r = a({ status: 'In Progress', aiStatus: 'Release Check', tracker: true, subIssues: { total: 2, completed: 2 } });
     assert.deepStrictEqual([r.kind, r.act], ['check', 'release']);
+    // 確認ページ（#2474）があれば、そのページを別タブで開く
+    r = a({ status: 'In Progress', aiStatus: 'Release Check', tracker: true, subIssues: { total: 2, completed: 2 },
+        releasePageUrl: 'https://claude.ai/artifact/p1' });
+    assert.deepStrictEqual([r.kind, r.button, r.act, r.url], ['check', '確認ページを開く', 'open', 'https://claude.ai/artifact/p1']);
+    assert.match(r.happens, /1 枚で見て、答えを送る/);
     // Sprint Backlog の EPIC の子は topic 宛て、属さないものは develop 宛て
     assert.match(a({ status: 'Sprint Backlog', parent: { number: 5 } }).happens, /topic 宛て/);
     assert.match(a({ status: 'Sprint Backlog' }).happens, /develop 宛て/);
@@ -261,4 +266,145 @@ test('EPIC: 🙋 の無い子（topic への自動マージ待ちの Review な�
     });
     assert.strictEqual(r.epicPhase, 'autonomous');
     assert.strictEqual(r.kind, 'idle');
+});
+
+test('humanAction: Review / DoD の PR がコンフリクトしていれば、先に AI に解消してもらう（#2524）', () => {
+    const a = (it, ctx) => humanAction(Object.assign({ issue: 2474, hitl: true }, it), Object.assign({ repoUrl: REPO }, ctx));
+    const conflict = [{ number: 2482, state: 'OPEN', mergeable: 'CONFLICTING' }];
+    for (const status of ['Review', 'DoD']) {
+        const r = a({ status, prs: conflict });
+        assert.deepStrictEqual([r.kind, r.button, r.act, r.targets], ['check', 'コンフリクトを解消してもらう', 'resolve', [2474]]);
+        assert.strictEqual(r.state, 'PR #2482 が base とコンフリクトしている');
+        assert.match(r.happens, /base を取り込んでコンフリクトを解消し、push する。🙋 と Status はそのまま/);
+        assert.match(r.happens, status === 'Review' ? /済んだらレビューへ/ : /済んだら動作の確認（DoD）へ/);
+    }
+    // 🙋 が付いていて OPEN の PR を持つほかの状態でも同じ
+    const blocked = a({ status: 'Blocked', prs: conflict });
+    assert.strictEqual(blocked.act, 'resolve');
+    assert.match(blocked.happens, /済んだらいまの作業へ/);
+    // worker が走っていればコンフリクトの扱いにしない（AI の番）
+    assert.strictEqual(a({ status: 'Review', prs: conflict }, { running: [2474] }).kind, 'idle');
+    // コンフリクトが無い・まだ分からない・閉じた PR ならいままでどおり「PR を見る」
+    for (const prs of [[{ number: 2482, state: 'OPEN', mergeable: 'MERGEABLE' }], [{ number: 2482, state: 'OPEN' }],
+        [{ number: 2482, state: 'CLOSED', mergeable: 'CONFLICTING' }]]) {
+        const r = a({ status: 'Review', prs });
+        assert.deepStrictEqual([r.button, r.act], [prs[0].state === 'OPEN' ? 'PR を見る' : 'Issue を見る', 'open']);
+    }
+});
+
+test('EPIC: 途中の相談の子の PR がコンフリクトしていれば、EPIC の行も「コンフリクトを解消してもらう」（#2524）', () => {
+    const r = humanAction(EPIC_ITEMS[EPIC_ITEMS.length - 3], {
+        kids: [{ issue: 2457, status: 'Review', hitl: true, parent: { number: 2450 },
+            prs: [{ number: 2470, state: 'OPEN', mergeable: 'CONFLICTING' }] }],
+        repoUrl: REPO,
+    });
+    assert.deepStrictEqual([r.epicPhase, r.kind, r.button, r.act, r.targets], ['consult', 'check', 'コンフリクトを解消してもらう', 'resolve', [2457]]);
+    assert.match(r.state, /#2457: PR #2470 が base とコンフリクトしている/);
+    // 子の worker が走っていれば相談にしない
+    const r2 = humanAction(EPIC_ITEMS[EPIC_ITEMS.length - 3], {
+        kids: [{ issue: 2457, status: 'Review', hitl: true, parent: { number: 2450 },
+            prs: [{ number: 2470, state: 'OPEN', mergeable: 'CONFLICTING' }] }],
+        running: [2457], repoUrl: REPO,
+    });
+    assert.notStrictEqual(r2.act, 'resolve');
+});
+
+test('EPIC: 最後の確認で topic → develop の PR がコンフリクトしていれば、確かめる前に解消してもらう（#2536）', () => {
+    const conflict = [{ number: 2206, state: 'OPEN', mergeable: 'CONFLICTING' }];
+    const epic = (extra) => Object.assign({ issue: 1731, kind: 'EPIC', tracker: true, status: 'In Progress', hitl: true,
+        subIssues: { total: 2, completed: 2 }, prs: conflict }, extra);
+    const rows = [
+        epic({ aiStatus: 'Release Check', releasePageUrl: 'https://claude.ai/artifact/x' }),
+        epic({ aiStatus: 'Release Check' }),
+        epic({ aiStatus: 'Release Check', releaseMerge: { pr: 2206, round: 1 } }),
+        epic({ aiStatus: 'EPIC Decomposed' }),
+    ];
+    for (const it of rows) {
+        const r = humanAction(it, { repoUrl: REPO });
+        assert.deepStrictEqual([r.epicPhase, r.kind, r.button, r.act, r.targets],
+            ['final-check', 'check', 'コンフリクトを解消してもらう', 'resolve', [1731]]);
+        assert.strictEqual(r.url, REPO + '/pull/2206');
+        assert.match(r.state, /PR #2206 が develop とコンフリクトしている/);
+        assert.match(r.happens, /develop を topic ブランチに取り込む PR を作り/);
+    }
+    // コンフリクトが無ければ、いままでどおり確認
+    const ok = [{ number: 2206, state: 'OPEN', mergeable: 'MERGEABLE' }];
+    assert.strictEqual(humanAction(epic({ aiStatus: 'Release Check', prs: ok, releasePageUrl: 'u' }), { repoUrl: REPO }).button, '確認ページを開く');
+    assert.strictEqual(humanAction(epic({ aiStatus: 'EPIC Decomposed', prs: ok }), { repoUrl: REPO }).button, 'プレビューで確かめる');
+    // 自律で進んでいる途中（子が残っている）は AI の番なので、人間のボタンにしない
+    const auto = humanAction(epic({ aiStatus: 'EPIC Decomposed', subIssues: { total: 3, completed: 2 } }),
+        { kids: [kid(9, 1731, { status: 'In Progress', aiStatus: 'Implementing' })], repoUrl: REPO });
+    assert.deepStrictEqual([auto.epicPhase, auto.kind], ['autonomous', 'idle']);
+    // 取り込みが走っていれば（EPIC の番号で running）AI が作業中
+    assert.strictEqual(humanAction(rows[0], { running: [1731], repoUrl: REPO }).kind, 'idle');
+});
+
+// ---- 質問を隠さない（#2565）: bin/autopilot-ask で書いた質問がある Issue は、ゴーサインではなく「答える」 ----
+const { inboxModel } = require('../src/monitor-inbox');
+
+// 2026-11-28 の #1731（リリース確認）と、その子 #2552・#2555（Sprint Backlog + 🙋・本文に案があるだけだった）
+const ASK_ITEMS = [
+    { issue: 1731, title: 'EPIC: 日本語モード', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true,
+        priority: 'P1', subIssues: { total: 48, completed: 46 }, prs: [{ number: 2206, state: 'OPEN' }] },
+    kid(2552, 1731, { status: 'Sprint Backlog', hitl: true, priority: 'P2' }),
+    kid(2555, 1731, { status: 'Sprint Backlog', hitl: true, priority: 'P2' }),
+    { issue: 2600, title: 'single', status: 'Sprint Backlog', hitl: true },
+];
+const askBoard = (asked) => ({
+    items: ASK_ITEMS,
+    humanWait: ASK_ITEMS.filter((it) => it.hitl).map((it) => ({
+        issue: it.issue, waitReason: it.kind === 'EPIC' ? 'release' : 'go',
+        delegate: it.tracker ? { ok: true, action: 'release-check', nextPhase: 'release-check' } : { ok: true, action: 'release', nextPhase: 'implement' },
+    })),
+    running: [],
+    monitorQuestions: asked.map((n) => ({ issue: n, status: 'open', round: 1, questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }] }] })),
+});
+
+test('質問のある Sprint Backlog + 🙋 の Issue は、ゴーサインではなく「答える」', () => {
+    const it = { issue: 2600, status: 'Sprint Backlog', hitl: true, delegate: { ok: true } };
+    assert.strictEqual(humanAction(it, {}).kind, 'go');
+    const a = humanAction(it, { questions: [2600] });
+    assert.deepStrictEqual([a.kind, a.button, a.act], ['answer', '答える', 'answer']);
+    // 待ち（⏳）・リリース後（🚀）でも、開いている質問があれば答える番
+    assert.strictEqual(humanAction(Object.assign({}, it, { labels: ['⏳ waiting'] }), { questions: [2600] }).kind, 'answer');
+    assert.strictEqual(humanAction(Object.assign({}, it, { status: 'Blocked' }), { questions: [2600] }).kind, 'answer');
+    // ボードでも: ゴーサインの欄に出ず、「答えが要る」の欄に出る
+    const m = forYouModel(askBoard([2600]), { repoUrl: REPO });
+    assert.ok(!allRows(m).some((w) => w.issue === 2600));
+    assert.deepStrictEqual(inboxModel(askBoard([2600]), null).questions.map((q) => q.issue), [2600]);
+});
+
+test('リリース確認の段階の EPIC の子に質問があると、「あなた宛て」に出る（リリース確認のボタンも残る）', () => {
+    const board = askBoard([2552, 2555]);
+    const inbox = inboxModel(board, null);
+    assert.deepStrictEqual(inbox.questions.map((q) => q.issue), [2552, 2555]);
+    assert.ok(!inbox.waits.some((w) => w.issue === 2552 || w.issue === 2555), '人間待ち（ゴーサイン）に重ねない');
+    const m = forYouModel(board, { repoUrl: REPO });
+    const e = allRows(m).find((w) => w.issue === 1731);
+    assert.deepStrictEqual([e.epicPhase, e.kind, e.button], ['final-check', 'check', '確認ページを開く']);
+    assert.match(e.state, /子 #2552・#2555 に答え待ちの質問があります（「答えが要る」の欄で答えてください）/);
+    assert.ok(!allRows(m).some((w) => w.issue === 2552 || w.issue === 2555));
+});
+
+test('自律で進行中・任せる前の EPIC でも、質問のある子はゴーサインにまとめず、相談として出す', () => {
+    const epic = { issue: 10, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 } };
+    const kids = [
+        { issue: 11, status: 'Sprint Backlog', hitl: true, parent: { number: 10 } },
+        { issue: 12, status: 'Sprint Backlog', hitl: true, parent: { number: 10 } },
+    ];
+    const a = humanAction(epic, { kids, questions: [12] });
+    assert.deepStrictEqual([a.epicPhase, a.kind, a.targets], ['before-delegate', 'go', [11]]);
+    // 任せる前の行でも、質問のある子を一文で指す（子の質問は「答えが要る」の欄に出る）
+    assert.match(a.state, /^子 #12 に答え待ちの質問があります（「答えが要る」の欄で答えてください）。/);
+    const b = humanAction(epic, { kids: [kids[1]], questions: [12] });
+    assert.deepStrictEqual([b.epicPhase, b.kind, b.act, b.targets], ['consult', 'answer', 'answer', [12]]);
+});
+
+test('forYouModel: 行に開いている PR の番号を持たせる（探す欄で PR の番号から引ける・#2601）', () => {
+    const m = forYouModel({ items: [
+        { issue: 2512, title: 'redirect', status: 'Review', hitl: true, prs: [{ number: 2513, state: 'OPEN', branch: 'topic/autopilot-2512' }, { number: 2500, state: 'CLOSED' }] },
+    ] }, { repoUrl: 'https://github.com/smalruby/smalruby3-editor' });
+    const row = m.sections.reduce((a, s) => a.concat(s.rows), []).concat(m.idle).find((w) => w.issue === 2512);
+    assert.deepStrictEqual(row.prs, [{ number: 2513, state: 'OPEN', branch: 'topic/autopilot-2512' }]);
 });

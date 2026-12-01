@@ -47,8 +47,8 @@ DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addr
 ### 1. 対象 PR と DoD を特定
 
 ```bash
-PR=$(GH_TOKEN="$(bin/bot-token)" gh pr list --repo "$AUTOPILOT_REPO" --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
-GH_TOKEN="$(bin/bot-token)" gh pr view "$PR" --repo "$AUTOPILOT_REPO" --json body,statusCheckRollup
+PR=$(bin/bot-gh pr list --repo "$AUTOPILOT_REPO" --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
+bin/bot-gh pr view "$PR" --repo "$AUTOPILOT_REPO" --json body,statusCheckRollup
 ```
 
 PR 本文/Issue の **Definition of Done** の各項目を読む。
@@ -56,7 +56,7 @@ PR 本文/Issue の **Definition of Done** の各項目を読む。
 ### 2. CI を確認
 
 ```bash
-GH_TOKEN="$(bin/bot-token)" gh pr checks "$PR" --repo "$AUTOPILOT_REPO"
+bin/bot-gh pr checks "$PR" --repo "$AUTOPILOT_REPO"
 ```
 
 すべて green でなければ HITL（または address-review へ戻す）。
@@ -222,6 +222,10 @@ echo AUTOPILOT_HITL
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
+  Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
+  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。

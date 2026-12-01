@@ -235,6 +235,13 @@ export default {
     'gui.classroom.studentJoined.success': 'さんかしました！',
     'gui.classroom.studentJoined.seat': 'しゅっせきばんごう{seatNumber}',
     'gui.classroom.studentJoined.start': 'はじめる',
+    'gui.askAi.lead': 'ここで AI がすること:',
+    'gui.askAi.onlyWhenPressed': 'AI はボタンをおしたときだけうごきます。',
+    'gui.askAi.used': 'ここの AI はじっこうずみです。',
+    'gui.askAi.running': 'AI がかんがえています…',
+    'gui.innerStepper.done': 'すみ',
+    'gui.innerStepper.now': 'いまここ',
+    'gui.innerStepper.todo': 'まだ',
     'gui.classroom.stepBand.label': 'すすむじゅん',
     'gui.classroom.stepBand.join': '① さんか',
     'gui.classroom.stepBand.seat': '② ばんごう',
@@ -421,16 +428,7 @@ export default {
     'gui.classroom.evaluation.hintDetail':
         'さきにすうにんをてでさいてんすると、AIがせんせいのきじゅんにあわせます。きまつのせいせきはせいとにはみえません。へんきゃくされるのはポジティブなコメントだけです。',
     'gui.classroom.evaluation.export': 'かきだし',
-    'gui.classroom.evaluation.settingsChange': 'かえる',
-    'gui.classroom.evaluation.settingsDone': 'とじる',
-    'gui.classroom.evaluation.axisNameHeader': 'かんてん',
-    'gui.classroom.evaluation.axisDescriptionHeader': 'どこをみるか',
     'gui.classroom.evaluation.load': 'ていしゅつをよみこむ',
-    'gui.classroom.evaluation.rubric': 'さいてんのかんてん:',
-    'gui.classroom.evaluation.strictness': 'さいてんのきびしさ:',
-    'gui.classroom.evaluation.strictnessLenient': 'ややあまめ',
-    'gui.classroom.evaluation.strictnessStandard': 'ひょうじゅん',
-    'gui.classroom.evaluation.strictnessStrict': 'ややきびしめ',
     'gui.classroom.evaluation.runComment': 'コメントをしたがき',
     'gui.classroom.evaluation.exportCsv': 'さいてんけっか（CSV）',
     'gui.classroom.evaluation.exportAuditCsv': 'けんしょうようデータ（CSV）',
@@ -1009,11 +1007,24 @@ export default {
     'gui.classroom.evaluation.countDrafts': 'AI のあん',
     'gui.classroom.evaluation.countConfirmed': 'かくてい',
     'gui.classroom.evaluation.countReturned': 'へんきゃくずみ',
+    'gui.classroom.evaluation.distributionGraded': 'ひょうかのついた {graded} にんのうち',
+    'gui.classroom.evaluation.distributionGradedNotSubmitted':
+        'ひょうかのついた {graded} にんのうち（みていしゅつの {notSubmitted} にんはかぞえない）',
+    'gui.classroom.evaluation.distributionSa': 'S+A {count} にん（{percent}）',
+    'gui.classroom.evaluation.distributionSaTarget': 'もくひょう {min}% いじょう',
+    'gui.classroom.evaluation.distributionS': 'S {count} にん（{percent}）',
+    'gui.classroom.evaluation.distributionSTarget': 'めやす {min}〜{max}%',
+    'gui.classroom.evaluation.distributionOff': 'めやすからはずれています',
     'gui.classroom.evaluation.tabRubric': 'きじゅん',
     'gui.classroom.evaluation.tabStudent': 'せいと',
     'gui.classroom.evaluation.tabShape': 'かたち',
     'gui.classroom.gradingShapes.lead':
         'さくひんを かたちの ふだで まとめました。かたちごとに ひょうかを えらんで、まとめて つけられます。ちがう さくひんは、ひらいて 1 にんずつ なおします。',
+    'gui.classroom.gradingShapes.todo':
+        'きじゅんが できたら、まず かたちごとに ひょうかが そろって いるかを みて ください。「ひょうかが わかれて います」の かたちから みると はやく すみます。',
+    'gui.classroom.gradingShapes.arrived': 'きじゅんが できたので、かたちごとの ひょうかを たしかめましょう。',
+    'gui.classroom.gradingShapes.arrivedUngraded':
+        'きじゅんが できました。［ぜんいんをさいてん］の あと、ここで かたちごとに ひょうかが そろって いるかを たしかめましょう。',
     'gui.classroom.gradingShapes.count': '{count} にん（{seats}）',
     'gui.classroom.gradingShapes.now': 'いま: {grades}',
     'gui.classroom.gradingShapes.mixed': 'おなじ かたちなのに ひょうかが わかれています',
@@ -1031,7 +1042,7 @@ export default {
         'せつめいはかかれていません。AI はかだいめいとさくひんからさいてんします。',
     'gui.classroom.evaluation.rubricTitle': 'きじゅん',
     'gui.classroom.evaluation.noRubric':
-        'このかだいにはまだきじゅんがありません。すうけんのさくひんからきじゅんをつくるてじゅんは、ここにはいります。それまでは、したのさいてんのかんてんで AI がさいてんします。',
+        'このかだいにはまだきじゅんがありません。きじゅんがないときは、うごくこと・かだいのようけん・くふうのかんてんで AI がさいてんします。',
     'gui.classroom.evaluation.notSubmitted': 'みていしゅつ',
     'gui.classroom.evaluation.seatListName': 'しゅっせきばんごう',
     'gui.classroom.evaluation.notLoaded': 'ていしゅつをよみこむと、さくひんをみてさいてんできます。',
@@ -1294,6 +1305,10 @@ export default {
         'もうしわけありません。スモウルビーがクラッシュしたようです。このバグはじどうてきにスモウルビーチームにほうこくされました。ページをさいよみこみしてください。',
     'gui.smalruby3.gui.defaultProjectTitle': 'スモウルビーのプロジェクト',
     'gui.smalruby3.gui.rubyTab': 'ルビー',
+    'gui.smalruby3.gui.japaneseTab': 'にほんご',
+    'gui.smalruby3.gui.japaneseTabTitle': 'プログラムを にほんご（きょうつうテストようプログラムひょうき）で かく',
+    'gui.smalruby3.gui.japaneseTabLockedInLesson': 'このレッスンでは にほんごタブを つかえません',
+    'gui.rubyTab.japaneseLanguageBand': 'にほんご（きょうつうテストようプログラムひょうき）',
     'gui.smalruby3.SpriteInfo.sizeIcon': 'おおきさ（%）',
     'gui.smalruby3.SpriteInfo.directionIcon': 'むき（ど）',
     'gui.smalruby3.previewInfo.betawelcome': 'スモウルビー3.0 ベータばんにようこそ!',
@@ -1313,6 +1328,8 @@ export default {
         'ざんねんながら、ブラウザーやコンピューターが{webGlLink}ようです。このぎじゅつはスモウルビー3.0のじっこうにひっすです。',
     'gui.smalruby3.alerts.convertRubyToBlocksError':
         'ルビーからコードにへんかんできませんでした。ルビーをなおしてください！',
+    'gui.smalruby3.alerts.convertJapaneseError':
+        'にほんごのプログラムによめないぎょうがあります。しるしのあるぎょうをなおしてください！',
     'gui.alerts.cannotExecuteLine': 'このぎょうはじっこうできません。',
     'gui.smalruby3.telemetryOptIn.label': 'スモウルビーをかいぜんするためのりようじょうきょうのほうこく',
     'gui.smalruby3.telemetryOptIn.body1':
@@ -1925,13 +1942,10 @@ export default {
     // Ruby Toolbar messages
     'gui.rubyToolbar.executeLine': 'カーソルぎょうをじっこう',
     'gui.rubyToolbar.executeAll': 'すべてじっこう',
-    'gui.rubyToolbar.dnclLabel': 'にほんご',
     'gui.rubyToolbar.modeFurigana': 'Rubyふりがなモード',
     'gui.rubyToolbar.modeFuriganaLine1': 'ルビー',
     'gui.rubyToolbar.modeFuriganaLine2': 'Ruby',
     'gui.rubyToolbar.modeRuby': 'Rubyモード',
-    'gui.rubyToolbar.modeDncl': 'にほんごモード',
-    'gui.rubyToolbar.modeDnclLockedInLesson': 'このレッスンでは にほんごモードに きりかえられません',
     'gui.rubyToolbar.stopExecution': 'じっこうをていし',
     'gui.rubyToolbar.search': 'けんさく',
     'gui.rubyToolbar.keyboardShow': 'キーボードをひょうじ',
@@ -1963,7 +1977,6 @@ export default {
     'gui.autoCorrectModal.fullwidthAlpha': 'ぜんかくアルファベット → はんかくアルファベット',
     'gui.autoCorrectModal.fullwidthSymbols': 'ぜんかくきごう → はんかくきごう',
     'gui.autoCorrectModal.fullwidthSpace': 'ぜんかくスペース → はんかくスペース',
-    'gui.autoCorrectModal.replaceInStrings': 'もじれつもおきかえる',
 
     ...lessonsMessages,
     ...activityDiagramMessages,
@@ -2117,46 +2130,90 @@ export default {
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.extensionButton.dnclExtensionConfirm':
-        'にほんごモードではかくちょうきのうはつかえません。\nRubyふりがなモードにもどすとかくちょうきのうがつかえるようになります。\nもどしますか？',
-    'gui.dnclModeNotice.message': 'にほんごモード：ブロックがせいげんされています',
-    'gui.dnclModeNotice.exitButton': 'Rubyふりがなモードにもどす',
+        'にほんごタブでかいているあいだは、かくちょうきのうといちぶのブロックはつかえません。\nすべてのブロックとかくちょうきのうをつかえるようにしますか？\n（にほんごタブにもどると、またせいげんされます）',
+    'gui.dnclModeNotice.message': 'にほんごタブでかいています：ブロックがせいげんされています',
+    'gui.dnclModeNotice.exitButton': 'すべてのブロックをつかう',
+    'gui.dnclCodeTabProblem.headingOne': 'にほんごにできないブロックがあります',
+    'gui.dnclCodeTabProblem.headingMany': 'にほんごにできないブロックが {count} つあります（{index} / {count}）',
+    'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.aloneValue': 'あたいのブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.aloneVariable': 'へんすう「{name}」のブロックが、それだけでおかれています。',
+    'gui.dnclCodeTabProblem.useVariable':
+        '「({name}) をひょうじする」のように、ほかのブロックのなかでつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.argumentOutside':
+        'ひきすう「{name}」のブロックが、かんすうのていぎのそとにおかれています。',
+    'gui.dnclCodeTabProblem.useArgument':
+        'そのかんすうのていぎのしたのブロックのなかでつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': 'かんすう「{name}」がていぎされていません。',
+    'gui.dnclCodeTabProblem.defineFunction':
+        '「ブロックをつくる」で「{name}」をつくりなおすか、このブロックをけしてください。',
+    'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、へんすうにいれずにつかわれています。',
+    'gui.dnclCodeTabProblem.keepInput':
+        '「(へんすう) を ({name}) にする」のように、へんすうにいれてつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.useValue':
+        'けいさんしたあたいは、へんすうにいれるか「ひょうじする」でつかってください。つかわないならけしてください。',
+    'gui.dnclCodeTabProblem.input': 'にゅうりょくする',
+    'gui.dnclCodeTabProblem.inputInteger': 'せいすうをにゅうりょくする',
+    'gui.dnclCodeTabProblem.next': 'つぎへ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（せいすうのわりざんです）。コメントには # をつかってください。',
+    'gui.rubyTab.dnclStringArithmeticHint':
+        'もじれつと - * / をつかうと、ひだりからじゅんにけいさんされます。"a" + x - 1 は、もじれつ "a" + x から 1 をひきます。かずのけいさんは "a" + (x - 1) のようにかっこでかこんでください。',
     'gui.rubyTab.dnclArrayIndexHint':
-        '{access} ははいれつのはんいがいになります。スモウルビーのにほんごでは、はいれつのそえじは 0 からはじまります（さいしょのようそは {array}[0]、さいごのようそは {array}[{last}]）。もんだいぶんでそえじが 1 からはじまるときは、{fixed} のようにそえじを 1 ずらしてかいてください。',
-    'gui.rubyTab.dnclIndexShiftConfirm':
-        'スモウルビーのにほんごでは、はいれつのそえじは 0 からはじまります。はりつけたプログラムのはいれつのそえじを 1 ずつへらしますか？',
-    'gui.rubyTab.dnclIndexShiftDone':
-        '{count} かしょのはいれつのそえじを 1 ずつへらしました（みどりのしるし）。\nくりかえしのはんい（「i を 1 から n まで」など）はかきかえていません。0 はじまりにあわせて、ひつようならじぶんでなおしてください。',
-    'gui.rubyTab.dnclIndexShiftChangedHeading': 'かきかえたかしょ:',
-    'gui.rubyTab.dnclIndexShiftChangedItem': '{line} ぎょうめ: {before} → {after}',
-    'gui.rubyTab.dnclIndexShiftSuspectsHeading':
-        'もしかしたらここもなおすひつようがあるかもしれません（きいろのしるし）:',
-    'gui.rubyTab.dnclIndexShiftSuspectItem': '{line} ぎょうめ: {text}（{reason}）',
-    'gui.rubyTab.dnclIndexShiftMore': '…ほか {count} かしょ',
-    'gui.rubyTab.dnclIndexShiftChangedHover': 'そえじを 1 へらしました: {before} → {after}',
-    'gui.rubyTab.dnclIndexShiftReasonAssignOne':
-        'へんすうに 1 をいれています。そえじにつかうなら 0 にするひつようがあるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonLoopFromOne':
-        '1 からはじまるくりかえしです。0 からはじめるひつようがあるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonLoopFromN':
-        'せんとうのようそをとばすくりかえしです。はじまりを 1 ちいさくするひつようがあるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonLoopToLength':
-        'ようそすうまでくりかえしています。0 はじまりでは 要素数(X) - 1 までです',
-    'gui.rubyTab.dnclIndexShiftReasonLessEqual':
-        'そえじにつかうへんすうを <= でくらべています。0 はじまりでは < にするひつようがあるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonNegativeIndex':
-        'そえじが -1 になりました。ここはもともと 0 はじまりだったかもしれないので、たしかめてください',
+        '{access} ははいれつのはんいがいになります。スモウルビーのにほんごでは、はいれつのそえじは 0 からはじまります（さいしょのようそは {array}[0]、さいごのようそは {array}[{last}]）。もんだいぶんでそえじが 1 からはじまるときは、{fixed} のようにそえじを 1 ずらしてかくか、プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいてください（メニューの「そえじが 1 からはじまるもんだい」でかけます）。',
+    'gui.rubyToolbar.copyProblemForm': 'ぎょうばんごうとけいせんつきでコピー',
+    'gui.rubyToolbar.autoCorrectSwitch': 'じどうちかん',
+    'gui.rubyToolbar.rulesSwitch': 'ぎょうばんごうとけいせん',
+    'gui.rubyToolbar.rulesSwitchTitle': 'ぎょうばんごうとけいせんをひょうじして、もんだいとおなじかたちでよむ',
+    'gui.problemSettingsModal.title': 'もんだいのやくそく',
+    'gui.problemSettingsModal.explanation':
+        'きょうつうテストのもんだいは、はじめにやくそく（はいれつのそえじが 0 からはじまるか 1 からはじまるか など）をかきます。とくもんだいのやくそくにあわせてえらんでください。',
+    'gui.problemSettingsModal.patternExample': 'れいじのかたち（そえじは 0 から）',
+    'gui.problemSettingsModal.patternIndexFromOne': 'そえじが 1 からはじまるもんだい',
+    'gui.problemSettingsModal.example': '{array} のとき {item} は {value}',
+    'gui.problemSettingsModal.sentencesLabel': 'プログラムのせんとうにはいるぶん:',
+    'gui.problemSettingsModal.noSentences': '（なにもはいりません。いまのやくそくのぶんはきえます）',
+    'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのままのこります。',
+    'gui.problemSettingsModal.request': 'ほかのやくそくをたのむ',
+    'gui.problemSettingsModal.requestConfirm':
+        'スモウルビーのかいはつしゃに、もんだいのやくそくをたしてほしいとたのみます。フィードバックのがめんをひらきますか？',
+    'gui.problemSettingsModal.requestContent':
+        'にほんごモードのもんだいのやくそくをたしてほしい。\nたしたいやくそくのぶん:\n',
+    'gui.problemSettingsModal.cancel': 'キャンセル',
+    'gui.problemSettingsModal.ok': 'けってい',
+    'gui.problemSettingsBand.label': 'もんだいのやくそく: {rules}',
+    'gui.problemSettingsBand.example': 'そえじは 0 から',
+    'gui.problemSettingsBand.indexFromOne': 'そえじは 1 から',
+    'gui.problemSettingsBand.other': 'そのほか',
+    'gui.problemSettingsBand.change': 'かえる',
+    'gui.rubyToolbar.previewRubyOfJapanese': 'ルビーになおしたものをかくにん',
+    'gui.rubyToolbar.saveJapaneseProgram': 'にほんごのプログラムをほぞん（.txt）',
+    'gui.rubyTab.dnclIndexSettingConfirm':
+        'はりつけたプログラムには、はいれつのそえじは 1 からはじまるとかいてあります。プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいて、そえじが 1 からはじまるせっていにしますか？',
+    'gui.rubyTab.dnclForbiddenPrefixError': 'にほんごタブでは、へんすうに「{name}」はつかえません',
     'gui.rubyTab.dnclPostTestLoopError':
-        'あとではんていするくりかえし（さきに 1 かいうごかしてからじょうけんをたしかめるくりかえし）は、にほんごではかけません。さいしょの 1 かいをループのまえにかいてから、「〜のあいだくりかえす」にしてください。Ruby モードではかけます。',
+        'あとではんていするくりかえし（さきに 1 かいうごかしてからじょうけんをたしかめるくりかえし）は、にほんごではかけません。さいしょの 1 かいをループのまえにかいてから、「〜のあいだくりかえす」にしてください。ルビータブではかけます。',
+    'gui.rubyTab.dnclStageVariableError':
+        'ステージのへんすう（{name}）は、にほんごタブではかけません。ルビータブではかけます。',
     'gui.rubyTab.dnclUndefinedFunctionError':
-        '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…)」でていぎしてください。',
+        '「{name}」は、ていぎされていないかんすうです。「関数 {name}(…):」でていぎしてください。',
+    'gui.rubyTab.dnclStringPlusNumberError':
+        'もじれつとかずを「+」でつなぐときは、かずを「文字列({number})」のようにもじれつにしてください（れい: {fixed}）。かずを「{inline}」のようにもじれつのなかにかいてもかまいません。',
+    'gui.rubyTab.dnclMultipleAssignmentError':
+        '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください（れい: {example}）。',
+    'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
+        '「,」でくぎって、いくつかのへんすうにまとめてだいにゅうすることはできません。1 つずつだいにゅうしてください。',
+    'gui.rubyTab.dnclSayBlockError':
+        '「いう」は、にほんごタブではつかえないブロックです。コンソールの「(…) をひょうじする」をつかってください。',
+    'gui.rubyTab.dnclAskBlockError':
+        '「きいてまつ」と「こたえ」は、にほんごタブではつかえないブロックです。コンソールの「にゅうりょくする」をつかってください。',
     'gui.rubyTab.dnclUnsupportedCommandError':
-        '「{name}」は、にほんごモードではかけないめいれいです。Ruby モードではかけます。',
+        '「{name}」は、にほんごタブではかけないめいれいです。ルビータブではかけます。',
+    'gui.rubyTab.dnclUnsupportedNotationError': '「{name}」は、にほんごタブではかけません。ルビータブではかけます。',
     'gui.rubyTab.dnclUnsupportedNumberError':
-        '「{name}」は、にほんごモードではかけないかずのかきかたです（16 しんすう、_ のくぎり、しすうひょうきなど）。「1000」「0.5」のようにかいてください。Ruby モードではかけます。',
+        '「{name}」は、にほんごタブではかけないかずのかきかたです（16 しんすう、_ のくぎり、しすうひょうきなど）。「1000」「0.5」のようにかいてください。ルビータブではかけます。',
     'gui.rubyTab.dnclValidationError':
-        'にほんごモードではたいおうしていないきじゅつです。\nたいおうしているめいれいのみにしてから、モードきりかえをおこなってください。',
+        'にほんごタブではたいおうしていないきじゅつです。\nたいおうしているめいれいのみにしてから、にほんごタブをひらいてください。',
     'gui.mobile.drawer.title': 'メニュー',
     'gui.mobile.sideRail.backpack': 'バックパック',
     'gui.mobile.drawer.section.file': 'ファイル',
@@ -2271,7 +2328,7 @@ export default {
     'gui.genaiConcierge.indexHintsTitle':
         'ちゅうい: そえじが 1 からはじまっているかもしれません。スモウルビーのにほんごでは、はいれつのそえじは 0 からはじまります。',
     'gui.genaiConcierge.indexHint':
-        '{access} ははいれつのはんいがいになります（さいごのようそは {array}[{last}]）。もんだいぶんでそえじが 1 からはじまるときは、{fixed} のようにそえじを 1 ずらしてかいてください。',
+        '{access} ははいれつのはんいがいになります（さいごのようそは {array}[{last}]）。もんだいぶんでそえじが 1 からはじまるときは、{fixed} のようにそえじを 1 ずらしてかくか、プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいてください（メニューの「そえじが 1 からはじまるもんだい」でかけます）。',
     'gui.genaiConcierge.lineOf': '{line} ぎょうめ',
     'gui.genaiConcierge.spriteLineOf': '「{sprite}」の {line} ぎょうめ',
     'gui.genaiConcierge.spriteOf': '「{sprite}」',
@@ -2407,6 +2464,17 @@ export default {
     'gui.meshStatus.practicingShort': 'れんしゅうちゅう',
     'gui.meshPractice.blocked': 'レッスンのれんしゅうあいてがうごいているので、このれんしゅうあいてはやすみます。',
     'gui.meshPractice.activeLabel': 'れんしゅうちゅう',
+    'gui.smalrubyConsole.title': 'コンソール',
+    'gui.smalrubyConsole.clear': 'けす',
+    'gui.smalrubyConsole.close': 'ステージにもどる',
+    'gui.smalrubyConsole.inputLabel': 'こたえをにゅうりょくして Enter キーをおす',
+    'gui.smalrubyConsole.empty': 'プログラムがひょうじしたものが、ここにでます。',
+    'gui.smalrubyConsole.showButton': 'コンソールをだす',
+    'gui.smalrubyConsole.hideButton': 'コンソールをかくす',
+    'gui.japaneseRightColumn.program': '{name} のプログラム',
+    'gui.japaneseRightColumn.stage': 'ステージ',
+    'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',
+    'gui.japaneseRightColumn.hideTargets': 'スプライトとはいけいをかくす',
     'gui.meshStatus.button': 'メッシュのじょうたいとりれき',
     'gui.menuBar.meshV2Status': 'じょうたいとりれきをみる',
     'gui.connection.meshV2.openStatus': 'じょうたいとりれき',
@@ -2443,22 +2511,40 @@ export default {
     'gui.classroom.overallGrade.average': 'へいきん',
     'gui.classroom.overallGrade.overall': 'そうごう',
     'gui.classroom.overallGrade.fileName': 'そうごうひょうか',
+    'gui.classroom.overallChart.sab': 'S+A+B {count} にん（{percent}）',
+    'gui.classroom.overallChart.sabTarget': 'もくひょう {min}% いじょう',
+    'gui.classroom.overallChart.off': 'もくひょうに とどいていません',
+    'gui.classroom.overallChart.graded': 'そうごうの ついた {graded} にんのうち',
+    'gui.classroom.overallChart.now': 'いま',
+    'gui.classroom.overallChart.before': 'ひらいたとき',
+    'gui.classroom.overallChart.dots': 'へいきん',
+    'gui.classroom.overallChart.cutLine': '{grade} の くぎり',
+    'gui.classroom.overallChart.dragHint': 'せんを ドラッグ（または やじるしの キー）で くぎりを うごかせます。',
+    'gui.classroom.overallChart.dotTitle': '{seat} ばん: {average}（{grade}）',
     // 課題の採点の［基準］のタブ（#2425）
     'gui.classroom.gradingRubric.added': 'スターターからたしただいほん',
     'gui.classroom.gradingRubric.ai': 'AI',
     'gui.classroom.gradingRubric.answer': 'せいかい',
     'gui.classroom.gradingRubric.cancel': 'やめる',
     'gui.classroom.gradingRubric.compare': 'さくひんをならべてみる',
-    'gui.classroom.gradingRubric.copy': 'ほかのかだいからきじゅんをコピー…',
+    'gui.classroom.gradingRubric.copy': 'せつめいときじゅんをコピー…',
+    'gui.classroom.gradingRubric.copyDescriptionDraft':
+        'せつめいは 2-1 にしたがきとしてはいります。せいとにみせるせつめいにはんえいするかは、そこできめます。',
+    'gui.classroom.gradingRubric.copyNoRubric': 'このかだいにはきじゅんがありません。せつめいだけコピーします。',
+    'gui.classroom.gradingRubric.copyNoDescription': 'このかだいにはせつめいがありません。きじゅんだけコピーします。',
+    'gui.classroom.gradingRubric.copyDescription': 'せつめい',
     'gui.classroom.gradingRubric.copyAssignment': 'かだい',
     'gui.classroom.gradingRubric.copyChoose': 'えらんでください',
     'gui.classroom.gradingRubric.copyClass': 'クラス',
     'gui.classroom.gradingRubric.copyDo': 'コピーする',
     'gui.classroom.gradingRubric.copyExamples': 'せいかいのれい {count} けんもいっしょにコピーします。',
-    'gui.classroom.gradingRubric.copyNone': 'このかだいにはきじゅんがありません。',
-    'gui.classroom.gradingRubric.copyTitle': 'ほかのかだいからきじゅんをコピー',
+    'gui.classroom.gradingRubric.copyNone': 'このかだいにはせつめいもきじゅんもありません。',
+    'gui.classroom.gradingRubric.copyTitle': 'ほかのかだいからせつめいときじゅんをコピー',
     'gui.classroom.gradingRubric.copyWarn': 'このかだいのきじゅんは、コピーしたきじゅんでおきかわります。',
-    'gui.classroom.gradingRubric.describe': 'AI にせつめいのあんをだしてもらう',
+    'gui.classroom.gradingRubric.describe': 'AI にせつめいのあんをかいてもらう',
+    'gui.classroom.gradingRubric.describeCopied':
+        'ほかのかだいからコピーしたせつめいです（したがき）。せいとにみせているかだいのせつめいにはんえいするかをえらんでください。',
+    'gui.classroom.gradingRubric.describeRewrite': 'AI にせつめいをつくりなおしてもらう',
     'gui.classroom.gradingRubric.describeFix': 'なおしてほぞん',
     'gui.classroom.gradingRubric.describeOk': 'あっている（かだいにほぞん）',
     'gui.classroom.gradingRubric.describeOnlyHere': 'ほぞんせず、このさいてんだけでつかう',
@@ -2472,13 +2558,17 @@ export default {
     'gui.classroom.gradingRubric.descriptionSaveFailed':
         'かだいにせつめいをほぞんできませんでした。このさいてんだけでつかいます。',
     'gui.classroom.gradingRubric.differs': 'ちがう',
-    'gui.classroom.gradingRubric.draft': 'AI にきじゅんのぶんをかいてもらう',
+    'gui.classroom.gradingRubric.draft': 'AI にきじゅんのぶんのあんをかいてもらう',
     'gui.classroom.gradingRubric.editRubric': 'きじゅんをつくりなおす',
     'gui.classroom.gradingRubric.examplesNote':
         'せいかいのれい {count} けんもいっしょにほぞんし、ぜんいんのさいてんのときに AI にわたします。',
     'gui.classroom.gradingRubric.fairness': 'フェアのかくにん',
     'gui.classroom.gradingRubric.fairnessNone': 'きくことはありません。にたさくひんはおなじひょうかになっています。',
-    'gui.classroom.gradingRubric.fairnessRun': 'フェアかたしかめる',
+    'gui.classroom.gradingRubric.fairnessNoWorks': 'フェアのかくにんをするさくひんはありません。',
+    'gui.classroom.gradingRubric.fairnessNext': 'つぎへ',
+    'gui.classroom.gradingRubric.proposedNotice': 'AI のあんがでました。せいかいをえらんでください。',
+    'gui.classroom.gradingRubric.chooseHint': 'せいかいをえらぶ',
+    'gui.classroom.gradingRubric.fairnessRun': 'AI にフェアかたしかめてもらう',
     'gui.classroom.gradingRubric.groupAsk': '「{group}」のまとまりのほかの {count} けんも {grade} にしますか？',
     'gui.classroom.gradingRubric.groupNo': 'この 1 けんだけ',
     'gui.classroom.gradingRubric.groupYes': '{count} けんもかえる',
@@ -2490,7 +2580,7 @@ export default {
     'gui.classroom.gradingRubric.noExample': 'せいかいのれいがない（AI のすいそく）',
     'gui.classroom.gradingRubric.notLoaded': 'ていしゅつをよみこむ（てじゅん 1）と、だいひょうのさくひんがでます。',
     'gui.classroom.gradingRubric.openWork': 'さくひんをひらく',
-    'gui.classroom.gradingRubric.propose': 'AI のあんをだす',
+    'gui.classroom.gradingRubric.propose': 'AI にだいひょう {count} けんのあんをだしてもらう',
     'gui.classroom.gradingRubric.reason': 'りゆう（ひとこと・にんい）',
     'gui.classroom.gradingRubric.repMeta': '{size} けん・だいひょう {seat} ばん',
     'gui.classroom.gradingRubric.reps':
@@ -2506,5 +2596,24 @@ export default {
         'スターターをよみこめませんでした。さくひんのだいほんはすべて「たした」ものとしてみます。',
     'gui.classroom.gradingRubric.starterNone':
         'このかだいにはスターターがありません。さくひんのだいほんはすべて「たした」ものとしてみます。',
-    'gui.classroom.gradingRubric.working': 'AI がかんがえています…',
+    'gui.classroom.gradingRubric.working': 'しょりしています…',
+    'gui.classroom.gradingRubric.stepsTitle': 'てじゅん 2　きじゅんをつくる（2-1 → 2-4 のじゅんに）',
+    'gui.classroom.gradingRubric.stepDescribe': 'かだいのせつめい',
+    'gui.classroom.gradingRubric.stepExamples': 'だいひょうのさくひんにせいかいをつける',
+    'gui.classroom.gradingRubric.stepFairness': 'フェアのかくにん',
+    'gui.classroom.gradingRubric.stepSentences': 'きじゅんのぶん',
+    'gui.classroom.gradingRubric.aiDescribe':
+        'スターターとすうけんのさくひんから、かだいのせつめいのあんをかきます。',
+    'gui.classroom.gradingRubric.aiDescribeRewrite':
+        'スターターとすうけんのさくひんから、かだいのせつめいをかきなおします。ほぞんすると、いまのせつめいをうわがきします。',
+    'gui.classroom.gradingRubric.aiPropose':
+        'だいひょうのさくひんすべてに S/A/B/C のあんとりゆうをつけます。せんせいはそれをみてせいかいをつけます。',
+    'gui.classroom.gradingRubric.aiFairness':
+        'つけたせいかいと、おなじまとまりのほかのさくひんをくらべ、ひょうかがわれそうなところをしつもんします。',
+    'gui.classroom.gradingRubric.aiDraft':
+        'せいかいのれいから S/A/B/C のきじゅんのぶんのあんをかきます。せんせいはなおしてからほぞんします。',
+    'gui.classroom.gradingRubric.summaryDescribe': 'せつめい: {text}',
+    'gui.classroom.gradingRubric.summaryExamples': 'せいかいをつけた: {done}/{total} けん',
+    'gui.classroom.gradingRubric.summaryFairness': '{count} けんのしつもんにこたえた',
+    'gui.classroom.gradingRubric.summarySentences': 'きじゅんのぶんをほぞんしました。',
 };
