@@ -276,6 +276,16 @@ GENAI_LAB=1 GENAI_LAB_RUN=<名前> GENAI_LAB_MODELS=sonnet,haiku GENAI_LAB_REPEA
   モデルに聞き直さずに採点だけやり直せる。
 - `GENAI_LAB_ONLY` で場面を絞る。`GENAI_LAB_JUDGE=none` で採点役を使わない。
 - 場面の作品がブロックになることは `fixtures.test.js` で確かめる。
+- `GENAI_LAB_SET=dncl` で日本語タブの場面（`dncl-scenarios.js`）を使う。`exam-` で始まる場面は、
+  試験の勉強（「共通テストの〇〇のようなプログラムを出して」）の相談。
+- **学校の生成AI（Gemini）の答えで採点する**: `GENAI_LAB_PROMPTS_ONLY=1` で質問文だけを
+  `<名前>/<場面>.prompt.md` に書き出し、Gemini（一時チャット）に送る。答えを
+  `<名前>/gemini/<場面>-<n>.md` に置き、`GENAI_LAB_MODELS=gemini GENAI_LAB_ASK=0` で流すと、
+  置いた答えだけを採点する（足りない答えは「未回答」に並ぶ）。
+  - 画面からコピーした答えにはコードの囲み（```）が残らないので、「印」の列は ✗ になる。
+    スモウルビーは「▼▼」〜「▲▲」の間を読むので、囲みが無くてもブロックにはできる。
+  - Gemini の入力欄は、送らなかった文を下書きとして覚えていて、次に開いたときに戻す。
+    続けて送るときは、入力欄を空にしてから貼る（まざった相談を送ってしまう）。
 
 ## Ruby タブ
 
