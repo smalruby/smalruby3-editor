@@ -6475,15 +6475,13 @@
     "rubyLines": [
       1
     ],
-    "converterErrors": [
-      {
-        "row": 0,
-        "column": 0,
-        "type": "error",
-        "text": "\"表示する(乱数(乱数(1..10)))\" is the wrong instruction.\nCheck the spelling or use a supported block.",
-        "source": null
-      }
-    ]
+    "converterErrors": [],
+    "blocks": "smalrubyConsole_print(TEXT: operator_random(FROM: 0, TO: operator_subtract(NUM1: operator_random(FROM: 1, TO: 10), NUM2: 1)) #\"@ruby:rand:n\")",
+    "shown": {
+      "ruby": "console.puts(rand(rand(1..10)))",
+      "ja": "表示する(乱数(乱数(1..10)))",
+      "errors": []
+    }
   },
   "ja-51b3580448": {
     "ruby": null,
