@@ -17,6 +17,7 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
 | `AUTOPILOT_RELEASE_PAGE_RENDER` | ページのデータの下書きと HTML を作るコマンド（`node $AUTOPILOT_RELEASE_PAGE_RENDER ...`） |
 | `AUTOPILOT_RELEASE_PAGE_TEMPLATE` | ページのテンプレート（形の正。変えない） |
 | `AUTOPILOT_RELEASE_PAGE_ANSWER` | ページで送られた答えを結果のコメントにするコマンド |
+| `AUTOPILOT_MONITOR_URL` | この EPIC の行で探した状態で開くモニターの URL（ページの「モニターで開く ↗」。下書きに入る） |
 
 - コードを変えない・コミットしない・PR をマージしない。**develop へのマージは人間**（モニターの「develop へマージする」か GitHub。#2544）。
 - Project のフィールドと 🙋 は書かない（daemon が結果を見て書く・単一ライター）。書くのはコメントと sub-issue だけ。
@@ -71,7 +72,13 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    db の下書きは残る）へ進み、トラッカーの観点のコメントの末尾と結果の `summary` に「確認ページの答えはまだ送られていない
    （下書きのまま）」と 1 行書く（人間が「答えを送る」を押し忘れたと分かるように）。形が悪くて断られたら（`ok:false`）、理由をトラッカーにコメントして、
    観点のコメントとページはそのままで 🙋 で人間に返す（`hitl:true`・`nextAiStatus:"Release Check"`）。
-4. `action:"post"` なら、トラッカーのコメントを取り直してから上の node を流し直す（`result` の段になる）。
+4. `action` が `post` か `skip`（送った答えを受けた）なら、**AI が受け取ったことをページに知らせる**（#2687）。
+   **ArtifactData** の `update` で、2. で読んだのと同じ文書（`collection: "answers"`・`doc_id: "round-R"`）に
+   `{"receivedAt": "<いまの ISO の時刻>"}` だけを足す。`if_version` は 2. で読んだときの version。`status` などほかの
+   フィールドは変えない（`submitted` のまま）。ページはこれを見て、送る欄と上の帯を緑の「✓ AI が受け取りました」にする。
+   既に `receivedAt` があれば書かない。**書き戻しに失敗しても（version が違う・db に届かない）フェーズは止めない**。
+   結果の `summary` に「確認ページに受け取りを書き戻せなかった（<理由>）」と 1 行書いて先へ進む。
+5. `action:"post"` なら、トラッカーのコメントを取り直してから上の node を流し直す（`result` の段になる）。
 
 上の node の出力（0.5 のあと）で段を決める:
 
@@ -142,6 +149,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    node "$AUTOPILOT_RELEASE_PAGE_RENDER" --comments tmp/release-check-comments-$N.json --epic "$N" --title "<EPIC の題>" \
      --repo "$REPO" --pr <topic → develop の PR の番号（無ければ省く）> --draft tmp/release-page-data-$N.json
    ```
+
+   - 送ったあとの「モニターで開く ↗」の URL（`monitorUrl`）は、daemon が渡す `AUTOPILOT_MONITOR_URL` から下書きに入る
+     （`http://localhost:<port>/#<N>`。http の localhost / 127.0.0.1 のほかは入らない）。変えない。
 
    - 下書きは、いちばん新しい観点のコメントと、EPIC の「決定待ち」まとめコメント（`<!-- autopilot-epic-decisions`。
      採用しなかった指摘もここにある）から作る。決定待ちは D1, D2 … の順。

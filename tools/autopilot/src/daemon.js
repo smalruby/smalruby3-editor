@@ -62,6 +62,7 @@ const {
     BOARD_UPKEEP_MS,
     selectClosedCheckIssues,
     rateLimitPlan,
+    withReadExhaustion, readFallbackNotice,
     isRateLimitError,
     bootRateLimitWait,
     restoredHumanPause,
@@ -2633,6 +2634,23 @@ async function tickInScope(cfg, state, log) {
 }
 
 /**
+ * 読み取りのトークンが tick の途中で「使い切り」になったら、次の見張りを待たずに計画へ写す（#2690）。
+ * 使い切りのあいだは低い優先の処理（PR 面投影・俯瞰ボード）をすぐ止める。
+ * @param {object} cfg
+ * @param {object} state
+ * @param {Function} log
+ * @returns {Function} project.onReadExhaustion に渡す関数
+ */
+function readExhaustionHandler(cfg, state, log) {
+    return (exhaustion) => {
+        state.readExhaustion = exhaustion;
+        state.ratePlan = rateLimitPlan(withReadExhaustion(state.rateLimits || {}, exhaustion, nowOf(cfg)), cfg.rateThresholds);
+        const notice = readFallbackNotice(exhaustion, nowOf(cfg));
+        if (notice) log(`rate limit: ${notice}`);
+    };
+}
+
+/**
  * Bot / 個人（読み取り）両トークンの rate_limit 残量を取得し、実行計画
  * （{@link rateLimitPlan}）を state に置く。rate_limit エンドポイント自体はレート消費なし。
  * 取得失敗は前回の計画を維持する（保守的に動き続ける）。
@@ -2646,7 +2664,10 @@ async function refreshRateLimits(cfg, state, log, deps = {}) {
         if (readTok !== botTok) limits.read = await getRateLimit(readTok);
         state.rateLimits = limits;
         const prev = state.ratePlan || {};
-        state.ratePlan = rateLimitPlan(limits, cfg.rateThresholds);
+        // rate_limit の口の答えより、実際の応答で分かった「使い切り」を優先する（#2690）
+        const exhaustion = deps.readExhaustion !== undefined ? deps.readExhaustion : project.getReadExhaustion();
+        state.readExhaustion = exhaustion;
+        state.ratePlan = rateLimitPlan(withReadExhaustion(limits, exhaustion, nowOf(cfg)), cfg.rateThresholds);
         if (state.ratePlan.warn && !prev.warn) {
             log(`rate limit warning: ${state.ratePlan.minAt} remaining=${state.ratePlan.minRemaining}`);
         }
@@ -3102,6 +3123,8 @@ function boardResponse(cfg, state) {
         schedulerLimits: currentSchedulerLimits(cfg, state),
         schedulerOverrides: state.schedulerOverrides || {},
         rate: state.ratePlan || null,
+        // 「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」（#2690）
+        readFallback: readFallbackNotice(state.readExhaustion, nowOf(cfg)),
         claudeUsage: state.claudeUsage || null,
         usagePause: state.usagePause || null,
         usageOverrides: state.usageOverrides || {},
@@ -3184,6 +3207,7 @@ function statusResponse(cfg, state) {
         concurrency: cfg.concurrency,
         rate: state.ratePlan || null,
         rateLimits: state.rateLimits || null,
+        readFallback: readFallbackNotice(state.readExhaustion, nowOf(cfg)),
         claudeUsage: state.claudeUsage || null,
         usagePause: state.usagePause || null,
         usageOverrides: state.usageOverrides || {},
@@ -3596,6 +3620,8 @@ async function main(opts = {}) {
         file: path.join(currentStatusJob.stateDir(), 'monitor-answers.json'), now: cfg.now, log,
     });
     state.monitorReleases = {};
+    // 読み取りのトークンが上限に当たったら Bot へ切りかえた、を state と見張りの計画へ写す（#2690）
+    project.onReadExhaustion(readExhaustionHandler(cfg, state, log));
     state.blockedHub = createBlockedHub({ now: cfg.now, log, file: path.join(os.tmpdir(), 'autopilot-blocked-log.jsonl') });
     process.on('exit', () => { try { shutdownTerminal(); } catch { /* noop */ } });
     // 現在地の artifact の URL・最終更新（#2388）は再起動をまたいで残す
@@ -3687,7 +3713,7 @@ module.exports = {
     bootProjectInfo, wakeBoot, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
     parseSsoDeviceOutput, startReauth,
-    refreshBoard, recordHistory, refreshRateLimits, patchBoardCache, patchLaterCache, setLaterLabel,
+    refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchLaterCache, setLaterLabel,
     applyTrackerStickies, refreshBoardAndProjectTrackers, maybeRefreshBoardPeriodic,
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile,

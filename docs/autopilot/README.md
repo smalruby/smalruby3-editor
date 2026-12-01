@@ -558,6 +558,20 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。
+- **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
+  「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
+  そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
+  - 送る前の確認（「送る（あとで変えられません）」の上）に、もう 1 つ操作があるという一言を注意の色で出す。
+  - 送ったあとの送る欄は、注意の色の 3 段の手順（① 答えを送った → ② モニターで AI に渡す → ③ AI が sub-issue を作る）。
+    ② に道順（作業机 → #N の行 → ⋯ → ✨ 確認ページの答えを AI に渡す）と「モニターで開く ↗」を出す。送った直後は送る欄まで
+    動かし、枠を 3 回だけ脈打たせる（`prefers-reduced-motion` では脈打たせない）。上の帯は「送りました」のまま。
+  - 「モニターで開く ↗」の URL はデータの `monitorUrl`（daemon の port と EPIC の番号から作る `http://localhost:<port>/#N`。
+    worker に `AUTOPILOT_MONITOR_URL` で渡す）。ページは `https://` のほかに、http の localhost / 127.0.0.1 の形だけを通す
+    （`isMonitorUrl`）。無い・形が違うときはボタンを出さず、道順の文だけにする。
+  - release-check の worker は、答えを読んで結果のコメントを書いたあと（`action` が `post` か `skip`）、同じ答えの文書に
+    ArtifactData の `update` で `receivedAt` を足す（`status` は変えない。失敗してもフェーズは止めない）。ページは
+    `receivedAt` があれば、送る欄と上の帯を緑の「✓ AI が受け取りました」にする（開きっぱなしでも変わる）。答えの読み取り
+    （`answerToReviewBody`）は `receivedAt` を見ない。
 - **読むのは worker**: db を読めるのは Claude の ArtifactData だけ（daemon は Node で claude.ai の認証を持たない）。人間が
   「確認ページの答えを AI に渡す」で 🙋 を外すと release-check が起き、db の答えを読んで `bin/release-page-answer.js`
   （`postReleasePageAnswer`。モニターと同じ `normalizeReleaseReviewBody` で検証する）でトラッカーに結果のコメントを書く。
@@ -572,7 +586,15 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 ![確認ページ（スマホの幅）](screenshots/release-check-page-phone.png)
 
-![答えを送ったあと](screenshots/release-check-page-sent-light.png)
+![送る前の確認（もう 1 つ操作があるという一言）](screenshots/release-check-page-confirm-light.png)
+
+![答えを送ったあと（次の操作の手順）](screenshots/release-check-page-sent-light.png)
+
+![答えを送ったあと（ダーク）](screenshots/release-check-page-sent-dark.png)
+
+![答えを送ったあと（スマホの幅）](screenshots/release-check-page-sent-phone.png)
+
+![AI が受け取ったあと](screenshots/release-check-page-received-light.png)
 
 ![「作業机」のリリース確認の行](screenshots/monitor-release-check-row-light.png)
 
@@ -1130,13 +1152,17 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   （9 : 16）に戻る。左端から 160px 以内まで引くと閉じ、閉じた帯を押すと閉じる前の幅で開く。仕切りにフォーカスがあるときは
   ← → で 16px、Enter で開け閉め、Home で既定の幅。左は 300px、右は 420px より狭くならない。開け閉めは
   `localStorage` の `autopilot:inboxOpen`、幅（作業机の割合）は `autopilot:deskWidth` に覚える。900px 未満（タブ）では出さない。
-- **見出しの「更新中…」と「時点」**: 各ペインの見出しの右に、取り直している最中は「更新中…」、止まっていれば「✓ HH:MM 時点」を出す。
-  Issues は daemon の tick 中・ボードの取り直し中（`GET /board` の `ticking` / `boardRefreshing`）に更新中で、時刻は `updatedAt`。
-  作業机は tick 中と、モニターが `/board`・`/blocked`・`/learnings`・`/tasks` を読み直しているあいだに更新中で、時刻は最後に読み直した時刻。
-  interval（`GET /board` の `intervalMs`）の 2 倍より古いと、注意の色で「（古い）」を足す。GitHub の API は増やさない。
+- **見出しの「時点」と回る印**: 各ペインの見出しの右に「✓ HH:MM 時点」を出す。読み直しが 1 秒を超えたときだけ、✓ の場所を
+  回る印に入れかえ（文はそのまま・見出しの幅は変わらない）、出したら 0.6 秒は残す。1 秒未満で終われば印は変えず、時刻だけが進む。
+  時刻がまだ無いときだけ「更新中…」を出す。
+  Issues は daemon の tick 中・ボードの取り直し中（`GET /board` の `ticking` / `boardRefreshing`）が読み直しで、時刻は `updatedAt`。
+  作業机は tick 中と、モニターが `/board`・`/blocked`・`/learnings`・`/tasks` を読み直しているあいだが読み直しで、時刻は最後に読み直した時刻。
+  interval（`GET /board` の `intervalMs`）の 2 倍より古いと、注意の色で「（古い）」を足す（回る印のあいだも残す）。GitHub の API は増やさない。
 
   ![作業机と Issues（ライト・Issues が古いとき）](./screenshots/monitor-desk-split-light.png)
-  ![更新中（ダーク）](./screenshots/monitor-desk-fresh-dark.png)
+  ![読み直しが 1 秒を超えたとき（ダーク・✓ の場所だけが回る）](./screenshots/monitor-desk-fresh-dark.png)
+  ![読み直しが 1 秒を超えたとき（ライト）](./screenshots/monitor-desk-fresh-light.png)
+  ![読み直しが 1 秒を超えたとき（スマホの幅）](./screenshots/monitor-desk-fresh-phone.png)
   ![仕切りのドラッグ](./screenshots/monitor-desk-dragging.png)
   ![左端まで引いて閉じた帯](./screenshots/monitor-desk-closed.png)
   ![スマホの幅のタブ](./screenshots/monitor-desk-phone.png)
@@ -1181,7 +1207,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 - **判断の置き場**: 意味の色・作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
   `src/monitor-inbox.js` の純粋関数（`itemSem` / `epicSem` / `inboxModel` / `boardRows` / `recommendedAnswers` /
   `chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
-  `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
+  `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark` / `freshSpinPlan`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
   （二重定義しない）。
 - **Claude 使用量**: 値は worker の status line が書く usage ファイル（`tools/autopilot/bin/usage-statusline.sh` →
   `os.tmpdir()/autopilot-claude-usage.json`。`rate_limits` は status line の stdin にしか無い）を daemon が毎 tick・
@@ -1289,11 +1315,11 @@ Bot 単独・GraphQL 偏重だとレート制限に当たる（実測: Bot の G
 
 | 対策 | 内容 |
 |---|---|
-| **トークン分散** | **書き込み**（コメント・ラベル・Draft/Ready・Project 編集・close）= Bot（名義が見える操作）。**読み取り**（一覧・PR/Issue 情報・レビュー状態・アクティビティ）= 個人トークン（`AUTOPILOT_READ_TOKEN` → env `GH_TOKEN` → `gh auth token` → Bot フォールバック）。`AUTOPILOT_READS=bot` で従来動作 |
+| **トークン分散** | **書き込み**（コメント・ラベル・Draft/Ready・Project 編集・close）= Bot（名義が見える操作）。**読み取り**（一覧・PR/Issue 情報・レビュー状態・アクティビティ）= 個人トークン（`AUTOPILOT_READ_TOKEN` → env `GH_TOKEN` → `gh auth token` → Bot フォールバック）。`AUTOPILOT_READS=bot` で従来動作。**読み取りのトークンが上限のエラーを返したら、その 1 回を Bot で流し直し**、応答の `X-RateLimit-Reset`（取れなければ 1 時間）まで読み取りのトークンを「使い切り」と覚えて、そのあいだの読み取りを Bot へ回す（`project.js` の `ghWithReadFallback`。判断は `phases.js` の `shouldRetryReadWithBot` / `readExhaustionFromError` / `isReadExhausted`）。書き込みは Bot のまま |
 | **GraphQL / REST の使い分け** | バッチ読み（ボード enrichment・closed 状態一括確認・レビュー状態）= GraphQL（alias 50〜100 件/回）。単発読み（PR 情報 `/pulls/N`・Issue メタ `/issues/N`・コメント一覧）= REST。別枠の予算を並行活用する |
 | **問い合わせ対象の限定** | Issue/PR の広い問い合わせは **`🤖 autopilot` ラベル付き限定**（label healing が非終端 item に毎 tick 担保）。**ステータス限定**: 終端（Close/Done）は定常問い合わせから除外。旧「リポジトリ全体の closed 一覧（最大 1000 件 × 毎 tick）」は廃止し、**非終端 item + `autopilot-after` 依存先だけ**の state をバッチ確認（`getIssueStates`） |
 | **書き込み削減** | sticky コメントは**内容が変わったときだけ** PATCH（`stickyUpsertPlan`）。Issue ラベルは item-list の値を再利用して面同期の再取得を廃止 |
-| **残量監視・自動退避** | `rate_limit`（レート消費なし）を tick ごとに Bot / 個人の両方で確認し、最小残量をモニタに表示。**残量 < 200 で低優先処理（PR 面投影・ボード更新）を自動スキップ**（warn は < 500）。dispatch・merge 検知は継続し、回復で自動復帰 |
+| **残量監視・自動退避** | `rate_limit`（レート消費なし）を tick ごとに Bot / 個人の両方で確認し、最小残量をモニタに表示。**残量 < 200 で低優先処理（PR 面投影・ボード更新）を自動スキップ**（warn は < 500）。dispatch・merge 検知は継続し、回復で自動復帰。`rate_limit` の口は同じ人の別のトークンの消費を数えないことがあるので、**読み取りの「使い切り」のあいだは read の GraphQL を残り 0 として扱う**（`withReadExhaustion`）。`/status`・`/board` の `readFallback` に「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」を出し、モニターの最下部の帯にも出す。ボタンの口（`POST /delegate`・`POST /answer`）が上限で失敗したときは、gh のコマンド行ではなく何が起きたかと戻る時刻を返す（`rateLimitSurfaceMessage`） |
 | **呼び出しの記録** | すべての gh の呼び出しを、呼び出し元の名前・点数つきで 1 行ずつ記録する（下の「API の呼び出しの記録」） |
 
 ### API の呼び出しの記録（#2697）

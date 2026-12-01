@@ -25,7 +25,14 @@ const { isArtifactUrl, embedTemplateData } = require('./current-status');
 const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 
 /** テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。 */
-const RELEASE_PAGE_SCHEMA = 2;
+const RELEASE_PAGE_SCHEMA = 3;
+
+/**
+ * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
+ * `http://localhost:<port>/` と `http://127.0.0.1:<port>/`（後ろに `#<番号>` だけ）を通す。テンプレートの
+ * `safeMonitorUrl` も同じ正規表現にする（テストで同じものを通すかを確かめる）。
+ */
+const MONITOR_URL_RE = /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/(?:#\d+)?$/;
 
 /**
  * 決定待ちの群（答える順）。`now` = 先に答えてほしい（送るのに要る）、`soon` = できれば見てほしい、`any` = おまかせでよい。
@@ -42,6 +49,24 @@ const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['sour
  * @returns {string}
  */
 function answerDocPath(round) { return `answers/round-${round}`; }
+
+/**
+ * モニターの URL として通してよいか。
+ * @param {*} u
+ * @returns {boolean}
+ */
+function isMonitorUrl(u) { return typeof u === 'string' && MONITOR_URL_RE.test(u); }
+
+/**
+ * EPIC の行で探した状態で開くモニターの URL（`docs/autopilot/README.md` の「探す欄」）。port が無ければ null。
+ * @param {number} port daemon の HTTP の port
+ * @param {(number|null)} epic トラッカーの番号
+ * @returns {string|null}
+ */
+function releaseMonitorUrl(port, epic) {
+    if (!Number.isInteger(port) || port <= 0) return null;
+    return `http://localhost:${port}/${Number.isInteger(epic) && epic > 0 ? `#${epic}` : ''}`;
+}
 
 /**
  * 観点の本文から「開く / する / OK / 出どころ」を取り出す。ほかの行は `rest` に残す。
@@ -87,7 +112,7 @@ function decisionTier(d, askedInPoints) {
  * トラッカーのコメントからページのデータの下書きを作る。観点はいちばん新しい round の観点のコメント、決定待ちは
  * EPIC の「決定待ち」まとめコメント（採用しなかった指摘もここに入る）から取る。
  * @param {{epic:number, title?:string, repo?:string, comments:object[], prNumber?:(number|null), prUrl?:(string|null),
- *   generatedAt?:(string|null)}} p comments はトラッカーの会話コメント（REST の形）
+ *   generatedAt?:(string|null), monitorUrl?:(string|null)}} p comments はトラッカーの会話コメント（REST の形）
  * @returns {object} テンプレートのデータ（schema = RELEASE_PAGE_SCHEMA）
  */
 function draftReleasePageData(p) {
@@ -126,6 +151,7 @@ function draftReleasePageData(p) {
         prNumber: p.prNumber || null,
         prUrl: p.prUrl || pullUrl(p.prNumber),
         trackerUrl,
+        monitorUrl: isMonitorUrl(p.monitorUrl) ? p.monitorUrl : null,
         checkUrl: check && check.id != null && trackerUrl ? `${trackerUrl}#issuecomment-${check.id}` : trackerUrl,
         answerDoc: round ? answerDocPath(round) : null,
         points,
@@ -146,6 +172,7 @@ function renderReleasePageHtml(template, data) {
 /**
  * ページの db の答えを `POST /release-check/review` と同じ形にする。送っていない（下書き）・round が違う・
  * 形が違うものは null。中身の検証は release-check.js の normalizeReleaseReviewBody が行う（閲覧者が書いた値なので必ず通す）。
+ * worker が読んだあとに書き戻す `receivedAt`（AI が受け取った時刻・#2687）は見ない（あっても同じに読む）。
  * @param {object|null} doc db の文書の中身（`{status, round, results, decisions, comment}`）
  * @param {{issue:number, round:number}} want
  * @returns {object|null}
@@ -193,7 +220,10 @@ module.exports = {
     RELEASE_PAGE_TOKEN,
     RELEASE_PAGE_SCHEMA,
     DECISION_TIERS,
+    MONITOR_URL_RE,
     answerDocPath,
+    isMonitorUrl,
+    releaseMonitorUrl,
     decisionIdsInPoints,
     decisionTier,
     splitPointBody,

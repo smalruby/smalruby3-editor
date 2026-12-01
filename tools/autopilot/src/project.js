@@ -16,6 +16,7 @@ const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
     autopilotHeadBranch, normalizeBoardEnrichment, hasMergedHeadPr, botTokenFromOutput,
+    isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
 const apiLedgerIo = require('./api-ledger-io');
@@ -44,10 +45,16 @@ async function botToken() {
  *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devpod では人間の PAT）→ `gh auth token` → Bot。
  * **書き込みには使わない**（コメント・ラベル・Project 編集は名義が見える Bot のまま）。
  * `AUTOPILOT_READS=bot` で従来動作（読みも Bot）に戻せる。
+ * 読み取りのトークンが上限で「使い切り」のあいだは Bot を返す（#2690・{@link ghWithReadFallback}）。
  * @returns {Promise<string>}
  */
 let readTokenCache = { token: null, at: 0 };
-async function readToken() {
+// 最後に解決した読み取りのトークン。gh() が「読み取りのトークンで呼ばれたか」を見分けるのに使う（#2690）
+let knownReadToken = null;
+// 読み取りのトークンの「使い切り」（{since, until} か null・#2690）。判断は phases.js の純粋関数
+let readExhaustion = null;
+let readExhaustionListener = null;
+async function personalReadToken() {
     if (process.env.AUTOPILOT_READS === 'bot') return botToken();
     if (process.env.AUTOPILOT_READ_TOKEN) return process.env.AUTOPILOT_READ_TOKEN;
     if (process.env.GH_TOKEN) return process.env.GH_TOKEN;
@@ -66,6 +73,26 @@ async function readToken() {
     } catch { /* 個人トークン無し → Bot へフォールバック */ }
     readTokenCache = { token: await botToken(), at: now };
     return readTokenCache.token;
+}
+async function readToken() {
+    knownReadToken = await personalReadToken();
+    if (isReadExhausted(readExhaustion, Date.now())) return botToken();
+    return knownReadToken;
+}
+
+/** いまの「使い切り」（{since, until} か null）。`/status` とモニターの帯・見張りに使う（#2690） */
+function getReadExhaustion() {
+    return readExhaustion;
+}
+
+/** 「使い切り」を覚えた・変えたときに呼ぶ関数を 1 つ登録する（daemon が state に写す・#2690） */
+function onReadExhaustion(fn) {
+    readExhaustionListener = typeof fn === 'function' ? fn : null;
+}
+
+function setReadExhaustion(ex) {
+    readExhaustion = ex;
+    if (readExhaustionListener) readExhaustionListener(ex);
 }
 
 /**
@@ -92,23 +119,65 @@ function tokenKindOf(token) {
     if (token && token === tokenCache.token) {
         return apiLedgerIo.currentApiScopes().includes('refreshBoard') ? 'board' : 'bot';
     }
-    if (token && (token === readTokenCache.token || token === process.env.AUTOPILOT_READ_TOKEN
+    if (token && (token === readTokenCache.token || token === knownReadToken
+        || token === process.env.AUTOPILOT_READ_TOKEN
         || token === process.env.GH_TOKEN)) return 'read';
     return 'unknown';
 }
 
 /**
- * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
- * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
- * （`.claude/rules/autopilot/github-api.md`）。`fallback` は上限に当たって Bot へ切りかえた呼び出し（#2690）。
- * @param {string[]} args
- * @param {{token?:string, caller?:string, fallback?:boolean}} [opts]
+ * gh を 1 回流す。読み取りのトークンが上限のエラーを返したら、その 1 回を Bot のトークンで流し直し、
+ * 読み取りのトークンを「使い切り」と覚える（#2690）。使い切りのあいだは、読み取りのトークンを渡されても
+ * 初めから Bot で読む（tick の頭で解決したトークンを持ち回る呼び出し元があるため）。書き込み（Bot）は
+ * そのまま流し、名義は変えない。判断は phases.js の純粋関数（{@link shouldRetryReadWithBot} など）。
+ * Bot でも通らなければ、そのエラーに `readFallbackTried` を付けて投げる（人間向けの文に使う）。
+ * @param {string[]} args gh の引数
+ * @param {string|undefined} token 渡されたトークン（無ければ Bot）
+ * @param {object} deps { run(args, token, fallback), botToken, readTokenValue, getExhaustion, setExhaustion, now }
  * @returns {Promise<string>} stdout
  */
-async function gh(args, { token, caller, fallback } = {}) {
-    const tok = token || await botToken();
-    return apiLedgerIo.runInstrumentedGh(args, { token: tok, tokenKind: tokenKindOf(tok), caller, fallback },
-        { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) });
+async function ghWithReadFallback(args, token, deps) {
+    const readTok = deps.readTokenValue();
+    // 読み取りのトークンでない呼び出し（Bot の書き込みなど）は従来どおりそのまま流す。読み取りのトークンでの
+    // 呼び出しは Bot が取れなくても止めない（Bot の認証切れで個人の読み取りまで巻き添えにしない）
+    if (token && token !== readTok) return deps.run(args, token);
+    const bot = token ? await deps.botToken().catch(() => null) : await deps.botToken();
+    if (!bot) return deps.run(args, token);
+    const requested = token || bot;
+    const isRead = requested === readTok && requested !== bot;
+    const use = isRead && isReadExhausted(deps.getExhaustion(), deps.now()) ? bot : requested;
+    try {
+        return await deps.run(args, use, use !== requested);
+    } catch (e) {
+        if (use !== requested || !shouldRetryReadWithBot({ token: use, readToken: readTok, botToken: bot, error: e })) throw e;
+        deps.setExhaustion(readExhaustionFromError(e, deps.now()));
+        try {
+            return await deps.run(args, bot, true);
+        } catch (e2) {
+            e2.readFallbackTried = true;
+            throw e2;
+        }
+    }
+}
+
+/**
+ * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
+ * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
+ * （`.claude/rules/autopilot/github-api.md`）。上限に当たって Bot へ切りかえた呼び出しは `fallback` を付けて記録する（#2690）。
+ * @param {string[]} args
+ * @param {{token?:string, caller?:string}} [opts]
+ * @returns {Promise<string>} stdout
+ */
+async function gh(args, { token, caller } = {}) {
+    return ghWithReadFallback(args, token, {
+        run: (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
+            { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) }),
+        botToken,
+        readTokenValue: () => knownReadToken,
+        getExhaustion: () => readExhaustion,
+        setExhaustion: setReadExhaustion,
+        now: Date.now,
+    });
 }
 
 /** Project の id と number を取得 */
@@ -973,7 +1042,8 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
-    botToken, readToken, boardToken, gh, tokenKindOf, getProject, getFields, listItems, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    getProject, getFields, listItems, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

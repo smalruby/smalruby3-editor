@@ -10,6 +10,8 @@
  * - 仕切りを左端から 160px 以内まで引くと閉じる
  * - キーボードでは ← → で 16px、Enter で開け閉め、Home で既定の幅
  * - 「HH:MM 時点」は interval の 2 倍より古いと「（古い）」
+ * 回る印の規則は Issue #2691 のモックアップから: 読み直しが 1 秒を超えたときだけ ✓ の場所を回る印にし、
+ * 出したら 0.6 秒は残す（短い読み直しで見出しを動かさない・すぐ消えてちらつかない）。
  */
 
 /** 左のペインの既定の割合（いまの 9 : 16） */
@@ -83,28 +85,64 @@ function deskKeyPlan(key, cur, stageWidth) {
     return { open: true, frac: Math.min(hi, Math.max(lo, px / w)) };
 }
 
+/** 読み直しがこれより長いときだけ回る印を出す（ms・#2691） */
+const FRESH_SPIN_AFTER_MS = 1000;
+/** 一度出した回る印を残す最短の時間（ms・#2691） */
+const FRESH_SPIN_HOLD_MS = 600;
+
 /**
- * ペインの見出しの印。取り直し中は「更新中…」、止まっていれば「HH:MM 時点」（✓ は画面で付ける）。
- * interval の 2 倍より古いと state を stale にして「（古い）」を足す（注意の色で出す）。
+ * 見出しの回る印を出すか。読み直しが始まってから 1 秒たっても終わっていなければ回し、
+ * 一度出したら 0.6 秒は残す。recheckInMs は、次に見直す時刻までの ms（イベントが無くても印を変えるため。
+ * null なら読み直しの始まり・終わりまで見直さなくてよい）。
+ * @param {{busySince?:number|null, shownSince?:number|null, now:number}} p
+ *   busySince = いまの読み直しが始まった時刻（読み直していなければ null）、shownSince = 回る印を出した時刻
+ * @returns {{spin:boolean, shownSince:number|null, recheckInMs:number|null}}
+ */
+function freshSpinPlan(p) {
+    const AFTER = 1000, HOLD = 600;
+    const o = p || {};
+    const now = Number(o.now) || 0;
+    const num = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+    const busySince = num(o.busySince);
+    const shownSince = num(o.shownSince);
+    const busyFor = busySince == null ? null : now - busySince;
+    if (busyFor != null && busyFor >= AFTER) {
+        return { spin: true, shownSince: shownSince == null ? now : shownSince, recheckInMs: null };
+    }
+    const untilBusy = busyFor == null ? null : AFTER - busyFor;
+    if (shownSince != null && now - shownSince < HOLD) {
+        const left = HOLD - (now - shownSince);
+        return { spin: true, shownSince, recheckInMs: untilBusy == null ? left : Math.min(left, untilBusy) };
+    }
+    return { spin: false, shownSince: null, recheckInMs: untilBusy };
+}
+
+/**
+ * ペインの見出しの印。文はいつも「HH:MM 時点」で、回る印のあいだも置きかえない（spin で印の場所だけを変える・#2691）。
+ * 時刻がまだ無くて回すときだけ「更新中…」。interval の 2 倍より古いと state を stale にして「（古い）」を足す
+ * （注意の色で出す。回る印のあいだも残す）。
  * @param {{busy?:boolean, at?:number|null, now?:number, intervalMs?:number}} p
- *   at = 最後に取り直した時刻（ms epoch）、interval が無ければ 5 分とみなす
- * @returns {{state:'busy'|'ok'|'stale'|'none', text:string}}
+ *   busy = 回る印を出すか（`freshSpinPlan` の spin）、at = 最後に取り直した時刻（ms epoch）、
+ *   interval が無ければ 5 分とみなす
+ * @returns {{state:'busy'|'ok'|'stale'|'none', text:string, spin:boolean}}
  */
 function freshnessMark(p) {
     const o = p || {};
-    if (o.busy) return { state: 'busy', text: '更新中…' };
-    if (o.at == null || !Number.isFinite(Number(o.at))) return { state: 'none', text: '' };
+    const spin = Boolean(o.busy);
+    if (o.at == null || !Number.isFinite(Number(o.at))) {
+        return spin ? { state: 'busy', text: '更新中…', spin } : { state: 'none', text: '', spin };
+    }
     const d = new Date(Number(o.at));
     const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     const interval = Number(o.intervalMs) > 0 ? Number(o.intervalMs) : 300000;
     const stale = Number(o.now) - Number(o.at) > interval * 2;
-    return stale ? { state: 'stale', text: hm + ' 時点（古い）' } : { state: 'ok', text: hm + ' 時点' };
+    return stale ? { state: 'stale', text: hm + ' 時点（古い）', spin } : { state: 'ok', text: hm + ' 時点', spin };
 }
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
-const SPLIT_CLIENT_FNS = [clampDeskFrac, parseDeskFrac, deskDragPlan, deskKeyPlan, freshnessMark];
+const SPLIT_CLIENT_FNS = [clampDeskFrac, parseDeskFrac, deskDragPlan, deskKeyPlan, freshnessMark, freshSpinPlan];
 
 module.exports = {
     DESK_DEFAULT_FRAC, clampDeskFrac, parseDeskFrac, deskDragPlan, deskKeyPlan, freshnessMark,
-    SPLIT_CLIENT_FNS,
+    FRESH_SPIN_AFTER_MS, FRESH_SPIN_HOLD_MS, freshSpinPlan, SPLIT_CLIENT_FNS,
 };

@@ -3115,3 +3115,29 @@ test('startHttp: /pause は人間の pause をファイルに残し、/resume �
         fs.rmSync(file, { force: true });
     }
 });
+
+test('refreshRateLimits / readExhaustionHandler: 読み取りの使い切りのあいだは低い優先の処理を止め、帯の文を出す（#2690）', async () => {
+    const { refreshRateLimits, readExhaustionHandler, statusResponse, boardResponse } = require('../src/daemon');
+    const now = Date.parse('2026-12-01T21:56:00+09:00');
+    const cfg = { now: () => now };
+    const state = { running: new Map() };
+    const ex = { since: now, until: Date.parse('2026-12-01T22:01:00+09:00') };
+    const getRateLimit = async (tok) => (tok === 'bot-t'
+        ? { graphql: { remaining: 4485, limit: 5000 } } : { graphql: { remaining: 3054, limit: 5000 } });
+    // rate_limit の口は余裕ありと答えるが、実際の応答で使い切りと分かっている
+    await refreshRateLimits(cfg, state, () => {}, { token: 'bot-t', readToken: 'read-t', getRateLimit, readExhaustion: ex });
+    assert.equal(state.ratePlan.minRemaining, 0);
+    assert.equal(state.ratePlan.skipLowPriority, true);
+    const notice = '読み取りのトークンを使い切り・22:01 まで Bot で読んでいます';
+    assert.equal(statusResponse(cfg, state).readFallback, notice);
+    assert.equal(boardResponse(cfg, state).readFallback, notice);
+    // 期限を過ぎたら元に戻る
+    await refreshRateLimits(cfg, state, () => {}, { token: 'bot-t', readToken: 'read-t', getRateLimit, readExhaustion: null });
+    assert.equal(state.ratePlan.skipLowPriority, false);
+    assert.equal(statusResponse(cfg, state).readFallback, null);
+    // tick の途中で使い切りになったら、次の見張りを待たずに計画へ写す
+    const logs = [];
+    readExhaustionHandler(cfg, state, (m) => logs.push(m))(ex);
+    assert.equal(state.ratePlan.skipLowPriority, true);
+    assert.deepEqual(logs, [`rate limit: ${notice}`]);
+});

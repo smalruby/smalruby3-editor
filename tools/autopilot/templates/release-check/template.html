@@ -8,6 +8,8 @@
 /* SPDX-License-Identifier: MIT — autopilot のリリース確認ページ（tools/autopilot/templates/release-check・#2474）。
    並び: 残りの帯（上に固定）→ EPIC の題とリンク → 確認の観点（OK / NG・メモ）→ 決定待ちを 3 つの群
    （先に答えてほしい = カード / できれば見てほしい = 1 行 / おまかせでよい = 1 行・閉じておく）→ 全体のコメント → 答えを送る。
+   送ったあとの送る欄は 3 段の手順（送った → モニターで AI に渡す → AI が sub-issue を作る）。AI に渡すまでは注意の色、
+   AI が受け取った（db の答えに receivedAt がある）ら緑にする（#2687。モックアップで同意した形）。
    色・文字・間隔はモニターのデザインシステム（docs/autopilot/design-system.md）のトークンと同じ値。新しい色を足さない。 */
 :root {
   --ap-bg: #f4f6f7; --ap-surface: #ffffff; --ap-ink: #17202a; --ap-muted: #5a6672; --ap-faint: #8a949e; --ap-line: #d9dfe4;
@@ -71,8 +73,28 @@ textarea { min-height: 64px; resize: vertical; }
 .status { font-size: var(--ap-font-sm); color: var(--ap-muted); }
 .status.done { color: var(--ap-done); font-weight: 700; }
 .status.stop { color: var(--ap-stop); }
+a.go { display: inline-flex; align-items: center; gap: var(--ap-space-2); text-decoration: none; }
+/* 送る前の一言と、送ったあとの手順（#2687） */
+.confirm-note { border-left: 3px solid var(--ap-notice); padding-left: 10px; font-size: var(--ap-font-md); }
+.send.wait { border: 2px solid var(--ap-notice); background: var(--ap-notice-wash); }
+.send.recv { border: 2px solid var(--ap-done); background: var(--ap-done-wash); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.steps .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--ap-font-md); border: 2px solid var(--ap-line); background: var(--ap-surface); color: var(--ap-muted); }
+.steps li.done .n { background: var(--ap-done); border-color: var(--ap-done); color: var(--ap-on-solid); }
+.steps li.now .n { background: var(--ap-notice); border-color: var(--ap-notice); color: var(--ap-on-solid); }
+.steps li.now .what { font-weight: 700; font-size: var(--ap-font-lg); }
+.steps .what { min-width: 0; }
+.steps .sub { display: block; font-size: var(--ap-font-sm); color: var(--ap-muted); font-weight: 400; }
+.steps .btn { display: block; margin-top: var(--ap-space-3); }
+.path { display: inline-flex; flex-wrap: wrap; gap: var(--ap-space-2); align-items: center; font-size: var(--ap-font-md); }
+.path span { background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); padding: 0 6px; white-space: nowrap; color: var(--ap-ink); }
+@media (prefers-reduced-motion: no-preference) { .pulse { animation: pulse 1.6s ease-in-out 3; } }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 6px var(--ap-notice-wash); } }
 /* 残りの帯 */
 .bar { position: sticky; top: 0; z-index: 5; background: var(--ap-surface); border-bottom: 1px solid var(--ap-line); }
+.bar.recv { background: var(--ap-done-wash); border-bottom: 2px solid var(--ap-done); }
+.bar.recv strong { color: var(--ap-done); }
 .bar-in { max-width: 860px; margin: 0 auto; padding: var(--ap-space-3) 16px; display: grid; gap: 6px; }
 .bar-top { display: flex; flex-wrap: wrap; gap: var(--ap-space-2) var(--ap-space-4); align-items: baseline; }
 .bar-top strong { font-size: var(--ap-font-lg); }
@@ -116,6 +138,8 @@ const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, comment, updatedAt, submittedAt}
 const ans = { results: {}, decisions: {}, comment: '' };
 let db = null; let ref = null; let submitted = null; let dbState = 'loading'; let saveTimer = null; let saving = false; let dirty = false; let confirming = false;
+// 送った直後か（送る欄を見えるところまで動かし、枠を 3 回だけ脈打たせる・#2687）
+let justSent = false;
 // 開いている項目（答えたものは 1 行にたたむ。'any' は「おまかせでよい」の群を開いているか）
 const open = new Set();
 // 決定待ちの群。データの tier が正（release-page.js の decisionTier）。古いデータ（schema 1）だけここで同じ規則で決める
@@ -134,8 +158,12 @@ function tierOf(x) {
 }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function safeUrl(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; }
+// モニターは手元の daemon なので http の localhost / 127.0.0.1 だけを通す（release-page.js の MONITOR_URL_RE と同じ・#2687）
+function safeMonitorUrl(u) { return typeof u === 'string' && /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/(?:#\d+)?$/.test(u) ? u : null; }
 function link(href, text) { const u = safeUrl(href); if (!u) return el('span', null, text); const a = el('a', null, text); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; }
 function when(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return String(v); const p = (n) => String(n).padStart(2, '0'); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+// AI が答えを読んだ時刻（release-check の worker が db の答えに書き戻す receivedAt）
+function receivedAt() { return submitted && submitted.receivedAt ? submitted.receivedAt : null; }
 function locked() { return Boolean(submitted) || !db; }
 function points() { return (DATA && DATA.points) || []; }
 function decisions() { return (DATA && DATA.decisions) || []; }
@@ -189,7 +217,7 @@ async function submit() {
   clearTimeout(saveTimer);
   const p = payload('submitted'); p.submittedAt = Date.now();
   const btn = document.getElementById('send'); if (btn) btn.disabled = true;
-  try { await ref.set(p); submitted = p; confirming = false; render(); }
+  try { await ref.set(p); submitted = p; confirming = false; justSent = true; render(); }
   catch (e) { setStatus('送れませんでした（' + ((e && e.code) || 'error') + '）。もう一度押してください', 'stop'); if (btn) btn.disabled = false; }
 }
 function setStatus(text, cls) { const s = document.getElementById('status'); if (s) { s.textContent = text; s.className = 'status' + (cls ? ' ' + cls : ''); } }
@@ -212,10 +240,16 @@ function noteBox(value, placeholder, onInput) {
 function toggle(id) { if (open.has(id)) open.delete(id); else open.add(id); render(); }
 // ---- 残りの帯（上に固定） ----
 function renderBar() {
-  const bar = document.getElementById('bar'); bar.textContent = '';
+  const bar = document.getElementById('bar'); bar.textContent = ''; bar.className = 'bar';
   if (!DATA) return;
   const s = stats();
   const inner = el('div', 'bar-in'); inner.dataset.testid = 'release-page-bar';
+  if (receivedAt()) {
+    bar.classList.add('recv');
+    const top = el('div', 'bar-top');
+    top.append(el('strong', null, '✓ AI が受け取りました（' + when(receivedAt()) + '）'), el('span', 'small', 'NG と直しが要るものごとに sub-issue を作ります。結果はトラッカーにコメントで出ます。'));
+    inner.append(top); bar.append(inner); return;
+  }
   const top = el('div', 'bar-top');
   top.append(el('strong', null, submitted ? '送りました' : s.must ? 'あと ' + s.must + ' 件で送れます' : '送れます（残りは推奨のまま扱います）'));
   top.append(button('次の未回答へ ↓', 'tag next', null, gotoNext));
@@ -373,6 +407,40 @@ function renderTier(k) {
   } else sec.append(body);
   return sec;
 }
+// ---- 送ったあと: 3 段の手順（#2687） ----
+function step(cls, n, title, subs, extra) {
+  const li = el('li', cls); li.append(el('span', 'n', n));
+  const w = el('span', 'what', title);
+  for (const x of subs) { const sb = el('span', 'sub'); sb.append(x); w.append(sb); }
+  if (extra) w.append(extra);
+  li.append(w); return li;
+}
+function monitorPath(epic) {
+  const p = el('span', 'path');
+  ['作業机', (epic ? '#' + epic + ' ' : 'この EPIC ') + 'の行', '⋯', '✨ 確認ページの答えを AI に渡す'].forEach((t, i) => { if (i) p.append('→'); p.append(el('span', null, t)); });
+  return p;
+}
+function renderSent(send, d) {
+  const recv = receivedAt();
+  send.classList.add(recv ? 'recv' : 'wait');
+  send.append(el('h2', null, recv ? '✓ AI が受け取りました' : '送りました。次にすること'));
+  const ol = el('ol', 'steps'); ol.dataset.testid = 'release-page-steps';
+  ol.append(step('done', '✓', '答えを送った', [when(submitted.submittedAt) + '。送った答えは変えられません。']));
+  const tracker = 'トラッカー' + (d.epic ? ' #' + d.epic : '');
+  if (recv) ol.append(step('done', '✓', 'AI に渡した', [when(recv) + ' に AI が答えを読みました。']));
+  else {
+    const u = safeMonitorUrl(d.monitorUrl);
+    let btn = null;
+    if (u) {
+      btn = el('span', 'btn');
+      const a = el('a', 'go', 'モニターで開く ↗'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.dataset.testid = 'release-page-open-monitor';
+      btn.append(a);
+    }
+    ol.append(step('now', '2', 'モニターで AI に渡す', [monitorPath(d.epic), '（' + tracker + ' の 🙋 を外しても同じです）。押すまで AI は答えを読みません。'], btn));
+  }
+  ol.append(step(recv ? 'now' : '', '3', 'AI が NG と直しが要るものごとに sub-issue を作る', ['結果は' + tracker + ' にコメントで出ます。']));
+  send.append(ol);
+}
 function render() {
   renderBar();
   const app = document.getElementById('app'); app.textContent = '';
@@ -408,15 +476,13 @@ function render() {
   app.append(all);
 
   const send = el('section', 'send'); send.dataset.testid = 'release-page-send';
-  if (submitted) {
-    send.append(el('h2', null, '送りました'));
-    send.append(el('p', 'status done', when(submitted.submittedAt) + ' に送りました。送った答えは変えられません。'));
-    send.append(el('p', null, 'モニターの「作業机」で、この EPIC の行の ⋯ から「確認ページの答えを AI に渡す」を押してください（トラッカーの 🙋 を外しても同じです）。AI が答えを読み、NG と直しが要るものごとに sub-issue を作ります。'));
-  } else {
+  if (submitted) renderSent(send, d);
+  else {
     send.append(el('h2', null, '答えを送る'));
     send.append(el('p', 'small muted', '押すまでは下書きとしてこのページに保存します。送ったあとは変えられません。'));
     const acts = el('div', 'acts');
     if (confirming) {
+      send.append(el('p', 'confirm-note', '送ったあと、もう 1 つ操作があります。モニターで「確認ページの答えを AI に渡す」を押すまで、AI は答えを読みません。'));
       const yes = el('button', 'go', '送る（あとで変えられません）'); yes.type = 'button'; yes.id = 'send'; yes.onclick = submit;
       const no = el('button', 'plain', 'やめる'); no.type = 'button'; no.onclick = () => { confirming = false; render(); };
       acts.append(yes, no);
@@ -429,6 +495,11 @@ function render() {
     send.append(acts, why, st);
   }
   app.append(send);
+  if (justSent) {
+    justSent = false; send.classList.add('pulse');
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    send.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+  }
   app.append(el('footer', null, 'このページは autopilot が作りました。答えは autopilot が読み、トラッカーに Bot のコメントとして残します。'));
   if (!submitted) {
     updateSend();
@@ -459,9 +530,10 @@ render();
     if (snap.metadata && snap.metadata.hasPendingWrites) return;
     const wasFirst = first;
     if (!snap.metadata || !snap.metadata.fromCache) { first = false; clearTimeout(slow); dbState = 'ready'; }
-    const before = Boolean(submitted);
+    const before = Boolean(submitted); const recvBefore = receivedAt();
     if (snap.exists) applyDoc(snap.data());
-    if (wasFirst || submitted !== null && !before) render();
+    // 開きっぱなしでも、AI が受け取った（receivedAt が付いた）ら緑に変える
+    if (wasFirst || submitted !== null && !before || receivedAt() !== recvBefore) render();
   }, (e) => { clearTimeout(slow); first = false; dbState = 'none'; db = null; render(); });
 })();
 </script>

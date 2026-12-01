@@ -17,7 +17,13 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   生まない* 読み取りなので、read（個人）トークンの GraphQL 予算に一点集中させず、遊んでいる
   Bot の GraphQL 予算へ振り分けて実効予算を分散する。dispatch 判断の tick 系 read（listItems /
   getIssueStates）は従来どおり `readToken()` のまま。`AUTOPILOT_BOARD_READS=read` で従来へ戻せる。
-- 上記 2 例外以外で、新しい読み取りを Bot トークンで書く / 新しい書き込みを個人トークンで書くのは
+- **例外: 読み取りのトークンが上限に当たったとき**（#2690）= `project.js` の `gh()`（`ghWithReadFallback`）が
+  **その 1 回を Bot で流し直し**、応答の `X-RateLimit-Reset`（取れなければ 1 時間）まで読み取りのトークンを
+  「使い切り」と覚えて、そのあいだは `readToken()` も Bot を返す。期限を過ぎたら読み取りのトークンに戻る。
+  切りかえるのは読み取りだけ（書き込みは初めから Bot）。判断は `phases.js` の純粋関数
+  （`shouldRetryReadWithBot` / `readExhaustionFromError` / `isReadExhausted`）に置き、gh の呼び出しごとに
+  自前で流し直しを書かない。
+- 上記の例外以外で、新しい読み取りを Bot トークンで書く / 新しい書き込みを個人トークンで書くのは
   逸脱（前者は予算の一点集中の逆・名義の混同、後者は名義の混在）。
 
 ## 1b. 俯瞰ボード再取得の GraphQL 節約（read 一点集中の緩和）
@@ -62,6 +68,11 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 - `gh api rate_limit` は**レート消費なし**。tick ごとに Bot / 個人の両方を確認し、
   `rateLimitPlan`（純粋関数）で計画を立てる: **最小残量 < 200 で低優先処理
   （PR 面投影・俯瞰ボード更新）を自動スキップ**、< 500 で warn。dispatch・merge 検知は継続。
+- `rate_limit` の口の答えより、**実際の応答の上限のエラーを優先**する（同じ人の別のトークンの消費を数えず、
+  残り 3054 と答えたのに実際は 0 だった例がある）。「使い切り」のあいだは `withReadExhaustion` で read の
+  GraphQL を残り 0 として `rateLimitPlan` に渡し、低い優先の処理を止める。
+- 人間のボタンの口が上限で失敗したら、gh のコマンド行を返さず、`rateLimitSurfaceMessage` で何が起きたかと
+  戻る時刻を返す。
 - **新しい定期ポーリングタイマーを安易に追加しない**。俯瞰ボードの再取得（`listItems` ≈
   100 GraphQL ポイント/回）を 60 秒タイマーで回した旧実装は、read トークンの GraphQL 予算
   5000/h を単独で超過した。更新はオンデマンド（`POST /refresh`）か tick 便乗にする。

@@ -219,6 +219,7 @@ ${TOKEN_META_EMPTY}
   .fresh.busy { color: var(--ap-ai); }
   .fresh.stale { color: var(--ap-notice); }
   .fresh svg { width: 13px; height: 13px; flex: none; }
+  .fresh .slot { width: 13px; height: 13px; display: inline-grid; place-items: center; flex: none; }
   .spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--ap-ai) 25%, transparent);
           border-top-color: var(--ap-ai); animation: spin .8s linear infinite; flex: none; }
   .pico.spinning { animation: spin 1.1s linear infinite; color: var(--ap-ai); }
@@ -568,6 +569,8 @@ ${TOKEN_META_EMPTY}
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
   footer .upd-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border: 1px solid var(--ap-update-line); background: var(--ap-update);
                       color: var(--ap-on-solid); font-weight: 600; border-radius: .3rem; }
+  /* 読み取りのトークンを使い切って Bot で読んでいるあいだの帯（#2690） */
+  footer .readfb { padding: .05rem .55rem; border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn); color: var(--ap-usage-warn-ink); white-space: nowrap; }
   /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
   footer .dlog { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
                  background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
@@ -716,6 +719,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <footer id="footer">
   <span id="version" class="ver" title="稼働中コード（起動時のブランチ @ コミット）"></span>
   <button type="button" id="updbadge" class="upd-badge" style="display:none" title="tools/autopilot に更新があります">⬆️ 更新あり</button>
+  <span id="readfb" class="readfb" data-testid="read-fallback" role="status" hidden></span>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
   <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> Issues <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
 </footer>
@@ -1121,6 +1125,10 @@ function renderVersion(d) {
   } else {
     el.innerHTML = '<span class="muted">version —</span>';
   }
+  // 読み取りのトークンを使い切って Bot で読んでいるあいだだけ出す（#2690）
+  const fb = document.getElementById('readfb');
+  fb.textContent = d.readFallback || '';
+  fb.hidden = !d.readFallback;
   lastUpdate = d.autopilotUpdate || null;
   const badge = document.getElementById('updbadge');
   if (lastUpdate && lastUpdate.available) {
@@ -1740,30 +1748,45 @@ function setDesk(open, frac) {
   window.addEventListener('resize', applyInboxOpen);
 })();
 
-// ---- 見出しの「更新中…」「✓ HH:MM 時点」（#2681）。daemon の tick・ボードの取り直しと、作業机の読み直し ----
-// 作業机は、答え（/board）・止まっている worker（/blocked）・学びとタスク（/learnings・/tasks）をモニターが読み直すあいだも更新中（fetch の包みが知らせる）
+// ---- 見出しの「✓ HH:MM 時点」と回る印（#2681・#2691）。daemon の tick・ボードの取り直しと、作業机の読み直し ----
+// 作業机は、答え（/board）・止まっている worker（/blocked）・学びとタスク（/learnings・/tasks）をモニターが読み直すあいだも読み直し中（fetch の包みが知らせる）
+// 読み直しが 1 秒を超えたときだけ、✓ の場所（同じ 13px）を回る印にし、出したら 0.6 秒は残す（freshSpinPlan）。文は置きかえないので見出しの幅が変わらない
 let deskReading = 0;
 let deskReadAt = null;
+const freshSpin = { desk: { busySince: null, shownSince: null, timer: null }, board: { busySince: null, shownSince: null, timer: null } };
 const ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4 6.6 11.3 12.5 4.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_CLOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></g></svg>';
+// 読み直しの始まりを覚え、回る印を出すかを決める。1 秒・0.6 秒の境目はイベントが無いので、タイマーで描き直す
+function freshSpinFor(key, busy, now) {
+  const s = freshSpin[key];
+  if (!busy) s.busySince = null;
+  else if (s.busySince == null) s.busySince = now;
+  const plan = freshSpinPlan({ busySince: s.busySince, shownSince: s.shownSince, now });
+  s.shownSince = plan.shownSince;
+  clearTimeout(s.timer);
+  s.timer = plan.recheckInMs == null ? null : setTimeout(renderFresh, plan.recheckInMs + 10);
+  return plan.spin;
+}
 function paintFresh(id, mark, busyTip) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.className = 'fresh' + (mark.state === 'busy' ? ' busy' : mark.state === 'stale' ? ' stale' : '');
-  el.innerHTML = mark.state === 'busy' ? '<span class="spin"></span>' + esc(mark.text)
-    : mark.state === 'none' ? '' : (mark.state === 'stale' ? ICON_CLOCK : ICON_CHECK) + esc(mark.text);
-  el.title = mark.state === 'busy' ? busyTip : (mark.state === 'none' ? '' : '最後に取り直した時刻');
+  // 「（古い）」の注意の色は回る印のあいだも文に残す（回る印は自分の AI の色を持つ）
+  el.className = 'fresh' + (mark.state === 'stale' ? ' stale' : mark.spin ? ' busy' : '');
+  const icon = mark.spin ? '<span class="spin"></span>' : mark.state === 'stale' ? ICON_CLOCK : ICON_CHECK;
+  el.innerHTML = mark.state === 'none' ? '' : '<span class="slot">' + icon + '</span>' + esc(mark.text);
+  el.title = mark.spin ? busyTip : (mark.state === 'none' ? '' : '最後に取り直した時刻');
 }
 function renderFresh() {
   const d = lastBoard || {};
   const now = Date.now();
-  const deskBusy = deskReading > 0 || Boolean(d.ticking);
-  paintFresh('deskfresh', freshnessMark({ busy: deskBusy, at: deskReadAt, now, intervalMs: d.intervalMs }), '読み直しています');
-  paintFresh('boardfresh', freshnessMark({ busy: Boolean(d.ticking || d.boardRefreshing), at: d.updatedAt, now, intervalMs: d.intervalMs }),
+  const deskSpin = freshSpinFor('desk', deskReading > 0 || Boolean(d.ticking), now);
+  const boardSpin = freshSpinFor('board', Boolean(d.ticking || d.boardRefreshing), now);
+  paintFresh('deskfresh', freshnessMark({ busy: deskSpin, at: deskReadAt, now, intervalMs: d.intervalMs }), '読み直しています');
+  paintFresh('boardfresh', freshnessMark({ busy: boardSpin, at: d.updatedAt, now, intervalMs: d.intervalMs }),
     d.boardRefreshing ? 'GitHub から取り直しています' : 'tick を走らせています');
-  // 閉じた帯の机のアイコンも、作業机の更新中は回す
+  // 閉じた帯の机のアイコンも、同じ 1 秒の規則で回す
   const rail = document.querySelector('#inbox-rail > svg');
-  if (rail) rail.classList.toggle('spinning', deskBusy);
+  if (rail) rail.classList.toggle('spinning', deskSpin);
 }
 window.addEventListener('ap-desk-read', (ev) => {
   deskReading = Math.max(0, deskReading + (ev.detail.phase === 'start' ? 1 : -1));

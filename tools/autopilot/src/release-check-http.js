@@ -35,7 +35,7 @@ const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
     selectMergedReleaseEpics, selectEpicCloseOffers, planEpicClose, EPIC_CLOSE_REFUSE_TEXT, releaseMergeCandidate,
 } = require('./release-merge');
-const { answerToReviewBody, planReleasePageState, releasePageUrl } = require('./release-page');
+const { answerToReviewBody, planReleasePageState, releasePageUrl, releaseMonitorUrl } = require('./release-page');
 const { stateDir } = require('./current-status-job');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
@@ -529,6 +529,8 @@ function releasePageEnv(state, issue, cfg = {}) {
         AUTOPILOT_RELEASE_PAGE_TEMPLATE: path.join(releasePageTemplateDir(cfg), 'template.html'),
         AUTOPILOT_RELEASE_PAGE_RENDER: path.join(__dirname, '..', 'bin', 'release-page-render.js'),
         AUTOPILOT_RELEASE_PAGE_ANSWER: path.join(__dirname, '..', 'bin', 'release-page-answer.js'),
+        // 送ったあとの「モニターで開く」（#2687）。この EPIC の行で探した状態で開く
+        AUTOPILOT_MONITOR_URL: releaseMonitorUrl(Number(cfg.port) || 8787, issue) || '',
     };
 }
 
