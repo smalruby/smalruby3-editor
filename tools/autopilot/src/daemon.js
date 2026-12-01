@@ -111,6 +111,7 @@ const {
     usageForceOverrides,
     usagePauseAction,
     watchdogFromSettings,
+    selectArchivableItems, archiveBookkeeping, archiveAfterDays,
 } = require('./phases');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -2629,8 +2630,52 @@ async function tickInScope(cfg, state, log) {
         log(`rate limit low (${state.ratePlan.minAt}=${state.ratePlan.minRemaining}) — PR 投影をスキップ`);
     } else {
         await applyPrProjection(items, cfg, state, log);
+        // 終わってから日がたった項目のアーカイブも低い優先（#2706）
+        await applyAutoArchive(items, cfg, state, log);
     }
     return { paused: false, picked: picked.map((it) => it.issue) };
+}
+
+/**
+ * 終わってから日がたった Project の項目をアーカイブする（#2706）。一覧の取得はアーカイブしていない項目を全部読むので、
+ * 終わった項目が積もると 1 回の点数が増える。選ぶのは phases.js の `selectArchivableItems`（閉じた時刻は一覧の REST の
+ * 値を使い、新しい読み取りはしない）。人間がアーカイブを戻した項目は、しばらく選ばない（`archiveBookkeeping`）。
+ * 覚え（アーカイブした・戻された）は daemon のメモリだけに持つ。
+ * @param {object[]} items
+ * @param {object} cfg
+ * @param {object} state
+ * @param {Function} log
+ * @param {{archiveItem?:Function, token?:string}} [deps]
+ * @returns {Promise<number[]>} アーカイブした Issue
+ */
+async function applyAutoArchive(items, cfg, state, log, deps = {}) {
+    const archive = deps.archiveItem || project.archiveItem;
+    const now = cfg.now();
+    const book = archiveBookkeeping(items, { now, archived: state.archivedItems, skipUntil: state.archiveSkipUntil });
+    state.archivedItems = book.archived;
+    state.archiveSkipUntil = book.skipUntil;
+    for (const issue of book.restored) log(`#${issue}: Project のアーカイブが戻されたので、しばらく自動でアーカイブしない`);
+    const targets = selectArchivableItems(items, {
+        now,
+        afterDays: cfg.archiveAfterDays != null ? cfg.archiveAfterDays : archiveAfterDays(process.env.AUTOPILOT_ARCHIVE_AFTER_DAYS),
+        running: new Set(state.running ? state.running.keys() : []),
+        skipUntil: state.archiveSkipUntil,
+    });
+    if (!targets.length) return [];
+    const token = deps.token || await project.botToken();
+    const done = [];
+    for (const item of targets) {
+        try {
+            await archive(cfg.projectId, item.itemId, token);
+            state.archivedItems.set(item.issue, Number(new Date(now)));
+            done.push(item.issue);
+        } catch (e) {
+            log(`#${item.issue}: Project のアーカイブに失敗: ${sanitizeForSurface(e.message)}`);
+            break; // 上限などで失敗したら、この tick はやめる（次の tick でまた選ぶ）
+        }
+    }
+    if (done.length) log(`閉じてから日がたった ${done.length} 項目を Project でアーカイブした（${done.map((n) => `#${n}`).join(' ')}）`);
+    return done;
 }
 
 /**
@@ -3706,7 +3751,7 @@ module.exports = {
     main, tick, runTickOnce, dispatch, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
-    applyDodHandoffs, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
+    applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels,
     applyDecomposeSubIssueSetup,

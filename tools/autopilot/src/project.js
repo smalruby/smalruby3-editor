@@ -235,6 +235,9 @@ function normalizeProjectItem(i) {
         // Project の Priority（P0〜P3・EPIC #2384）。gh の item-list はフィールド名を小文字始まりで返す
         priority: i.priority ?? i.Priority ?? null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
+        // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
+        contentState: (i.content && i.content.state) || null,
+        closedAt: (i.content && i.content.closedAt) || null,
     };
 }
 
@@ -434,6 +437,25 @@ async function setField(ctx, itemId, fieldName, value, token) {
         } else {
             await gh([...base, '--text', String(value)], { token, caller: 'setField' });
         }
+    } finally {
+        invalidateItemsMemo();
+    }
+}
+
+/**
+ * Project の項目をアーカイブする（#2706）。アーカイブした項目は一覧（REST）に出なくなり、Project の画面の
+ * 「アーカイブした項目」から戻せる。書いたら一覧の使い回しを捨てる（#2705）。
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} [token]
+ * @param {{gh?:Function}} [deps]
+ */
+async function archiveItem(projectId, itemId, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try {
+        await ghFn(['api', 'graphql',
+            '-f', 'query=mutation($p:ID!,$i:ID!){archiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}',
+            '-f', `p=${projectId}`, '-f', `i=${itemId}`], { token: token || await botToken(), caller: 'archiveItem' });
     } finally {
         invalidateItemsMemo();
     }
@@ -1208,7 +1230,7 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

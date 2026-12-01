@@ -1353,6 +1353,25 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - 呼び出しごとに別の配列を返すので、daemon が受け取った一覧を書きかえても覚えは変わらない。
 - 判断は `phases.js` の `listItemsMemoAction`（純粋関数）、覚えと取得は `project.js` の `listItemsMemoized`。
 
+### 終わった項目を Project でアーカイブする（#2706）
+
+一覧の取得（`listItems`）はアーカイブしていない項目を全部読むので、終わった項目が積もると 1 回の点数が増える
+（2026-12-01 は 576 項目のうち 545 項目が終わった項目で、手でまとめてアーカイブした）。daemon は tick の低い優先の処理
+（PR 面投影のあと）で、次の項目を Project でアーカイブする。
+
+- **選ぶ項目**: Status が Close / Done で、GitHub の Issue（または PR）が閉じていて、閉じてから **7 日**以上たったもの。
+  1 回の tick で多くても 20 項目。古く閉じたものから。実行中の項目は選ばない。
+- **新しい読み取りはしない**: 閉じた時刻（`closedAt`）と状態（`contentState`）は、一覧の REST の項目（`content.closed_at` /
+  `content.state`）から取る。`AUTOPILOT_ITEMS_READS=graphql`（`gh project item-list`）で読んでいるあいだは、閉じた時刻が無いので
+  アーカイブしない。
+- **人間が戻したとき**: Project の画面の「アーカイブした項目」から戻すと、一覧にまた出る。daemon はそれを見て、その項目を
+  **30 日**はアーカイブしない（覚えは daemon のメモリだけ。再起動すると忘れる）。
+- **状態は変えない**: Status・AI Status・ラベルはそのまま。先行 Issue（`autopilot-after`）の判定は GitHub で閉じているかで決まるので、
+  アーカイブして一覧から消えても変わらない。
+- **長さを変える**: env `AUTOPILOT_ARCHIVE_AFTER_DAYS`（既定 7。`0` でアーカイブしない）。
+- 判断は `phases.js` の `selectArchivableItems` / `archiveBookkeeping`、アーカイブは `project.js` の `archiveItem`、
+  呼び出しは daemon の `applyAutoArchive`。レートの残りが少ない tick では、ほかの低い優先の処理と一緒に飛ばす。
+
 ### API の呼び出しの記録（#2697）
 
 何がどれだけ API を使っているかを数字で見るため、`project.js` の `gh()` を通るすべての呼び出しを記録する。
