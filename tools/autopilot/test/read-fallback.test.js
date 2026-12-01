@@ -59,16 +59,19 @@ test('withReadExhaustion: 使い切りのあいだ rateLimitPlan が低い優先
 });
 
 test('readFallbackNotice: 使い切りのあいだだけ帯の文を返す', () => {
-    const until = new Date(2026, 11, 1, 22, 1).getTime();
+    const until = Date.parse('2026-12-01T22:01:00+09:00');
     const ex = { since: until - 1000, until };
     assert.equal(readFallbackNotice(ex, until - 1), '読み取りのトークンを使い切り・22:01 まで Bot で読んでいます');
     assert.equal(readFallbackNotice(ex, until), null);
     assert.equal(readFallbackNotice(null, until), null);
-    assert.equal(clockHm(new Date(2026, 0, 2, 3, 4).getTime()), '03:04');
+    assert.equal(clockHm(Date.parse('2026-01-02T03:04:00+09:00')), '03:04');
+    // daemon はコンテナ（TZ=UTC）で動く。人間に見せる時刻は日本時間（UTC 13:01 → 22:01、日をまたいでも 00 時）
+    assert.equal(clockHm(Date.parse('2026-12-01T13:01:00Z')), '22:01');
+    assert.equal(clockHm(Date.parse('2026-12-01T15:05:00Z')), '00:05');
 });
 
 test('rateLimitSurfaceMessage: コマンド行を入れず、何が起きたかと戻る時刻を返す', () => {
-    const until = new Date(2026, 11, 1, 22, 1).getTime();
+    const until = Date.parse('2026-12-01T22:01:00+09:00');
     const ex = { since: until - 1000, until };
     const both = Object.assign(rateErr(), { readFallbackTried: true });
     const msg = rateLimitSurfaceMessage(both, { exhaustion: ex, nowMs: until - 1000 });
@@ -77,6 +80,9 @@ test('rateLimitSurfaceMessage: コマンド行を入れず、何が起きたか�
     // Bot の書き込みが上限に当たった（流し直していない）ときは別の文
     const write = rateLimitSurfaceMessage(rateErr(), { exhaustion: null, nowMs: until - READ_EXHAUSTION_DEFAULT_MS });
     assert.equal(write, 'GitHub の上限に達しました（22:01 に戻ります）');
+    // Bot の書き込みの上限には、読み取りの使い切りの期限（別の窓）を使わない
+    const writeDuringEx = rateLimitSurfaceMessage(rateErr(), { exhaustion: { since: NOW, until: NOW + 60_000 }, nowMs: NOW });
+    assert.equal(writeDuringEx, `GitHub の上限に達しました（${clockHm(NOW + READ_EXHAUSTION_DEFAULT_MS)} に戻ります）`);
     // 上限でないエラーは null（呼び出し側がふつうに伏せて出す）
     assert.equal(rateLimitSurfaceMessage(new Error('HTTP 404'), { nowMs: NOW }), null);
 });
@@ -128,4 +134,21 @@ test('ghWithReadFallback: Bot でも上限なら readFallbackTried を付けて�
     await assert.rejects(ghWithReadFallback(['api'], 'bot', deps), (e) => !e.readFallbackTried);
     assert.deepEqual(calls, ['bot']);
     assert.equal(exhaustion, null, '書き込みの上限では読み取りを使い切りにしない');
+});
+
+test('ghWithReadFallback: Bot が取れなくても、読み取りのトークンの読み取りと渡されたトークンの呼び出しは止めない', async () => {
+    const calls = [];
+    const deps = {
+        run: async (args, token) => { calls.push(token); return 'ok-from-' + token; },
+        botToken: async () => { throw new Error('bot-token: SSO expired'); },
+        readTokenValue: () => 'read',
+        getExhaustion: () => null,
+        setExhaustion: () => {},
+        now: () => NOW,
+    };
+    assert.equal(await ghWithReadFallback(['api'], 'read', deps), 'ok-from-read');
+    assert.equal(await ghWithReadFallback(['api'], 'other', deps), 'ok-from-other');
+    assert.deepEqual(calls, ['read', 'other']);
+    // トークンを渡さない（Bot で書く）呼び出しは、従来どおり Bot が取れなければ失敗する
+    await assert.rejects(ghWithReadFallback(['api'], undefined, deps), /SSO expired/);
 });

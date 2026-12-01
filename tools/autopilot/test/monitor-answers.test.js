@@ -501,7 +501,7 @@ test('handleDelegateHttp: GET /delegate/findings only; other paths are not handl
 });
 
 test('delegateOnce: 上限で失敗したら、コマンド行を入れずに戻る時刻を返す（#2690）', async () => {
-    const until = new Date(2026, 11, 1, 22, 1).getTime();
+    const until = Date.parse('2026-12-01T22:01:00+09:00');
     const state = { running: new Map(), board: { items: [wait()] } };
     const ctx = { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => until - 60_000 };
     const io = {

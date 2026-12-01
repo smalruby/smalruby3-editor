@@ -567,8 +567,9 @@ ${TOKEN_META_EMPTY}
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
   footer .upd-badge { padding: .05rem .55rem; font-size: var(--ap-font-xs); border: 1px solid var(--ap-update-line); background: var(--ap-update);
                       color: var(--ap-on-solid); font-weight: 600; border-radius: .3rem; }
-  /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
+  /* 読み取りのトークンを使い切って Bot で読んでいるあいだの帯（#2690） */
   footer .readfb { padding: .05rem .55rem; border-radius: var(--ap-radius-sm); border: 1px solid var(--ap-usage-warn); color: var(--ap-usage-warn-ink); white-space: nowrap; }
+  /* daemon の動作ログの最新の行（#2668）。入りきらないときは … で切り、押すと全文 */
   footer .dlog { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer;
                  background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; }
   footer .dlog:focus-visible { outline: 2px solid var(--ap-focus); outline-offset: 2px; border-radius: var(--ap-radius-sm); }

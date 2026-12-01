@@ -120,9 +120,13 @@ async function boardToken() {
  * @returns {Promise<string>} stdout
  */
 async function ghWithReadFallback(args, token, deps) {
-    const bot = await deps.botToken();
-    const requested = token || bot;
     const readTok = deps.readTokenValue();
+    // 読み取りのトークンでない呼び出し（Bot の書き込みなど）は従来どおりそのまま流す。読み取りのトークンでの
+    // 呼び出しは Bot が取れなくても止めない（Bot の認証切れで個人の読み取りまで巻き添えにしない）
+    if (token && token !== readTok) return deps.run(args, token);
+    const bot = token ? await deps.botToken().catch(() => null) : await deps.botToken();
+    if (!bot) return deps.run(args, token);
+    const requested = token || bot;
     const isRead = requested === readTok && requested !== bot;
     const use = isRead && isReadExhausted(deps.getExhaustion(), deps.now()) ? bot : requested;
     try {

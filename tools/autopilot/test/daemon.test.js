@@ -3094,10 +3094,10 @@ test('startHttp: /pause は人間の pause をファイルに残し、/resume �
 
 test('refreshRateLimits / readExhaustionHandler: 読み取りの使い切りのあいだは低い優先の処理を止め、帯の文を出す（#2690）', async () => {
     const { refreshRateLimits, readExhaustionHandler, statusResponse, boardResponse } = require('../src/daemon');
-    const now = new Date(2026, 11, 1, 21, 56).getTime();
+    const now = Date.parse('2026-12-01T21:56:00+09:00');
     const cfg = { now: () => now };
     const state = { running: new Map() };
-    const ex = { since: now, until: new Date(2026, 11, 1, 22, 1).getTime() };
+    const ex = { since: now, until: Date.parse('2026-12-01T22:01:00+09:00') };
     const getRateLimit = async (tok) => (tok === 'bot-t'
         ? { graphql: { remaining: 4485, limit: 5000 } } : { graphql: { remaining: 3054, limit: 5000 } });
     // rate_limit の口は余裕ありと答えるが、実際の応答で使い切りと分かっている

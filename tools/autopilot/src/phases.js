@@ -3387,14 +3387,19 @@ function withReadExhaustion(limitsByToken, exhaustion, nowMs) {
     return { ...(limitsByToken || {}), read: { ...read, graphql } };
 }
 
+const CLOCK_HM_FORMAT = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
 /**
- * ms epoch を手元の時刻の `HH:MM` にする（#2690。時計は持ち込まず、渡された時刻を整えるだけ）。
+ * ms epoch を日本時間の `HH:MM` にする（#2690。時計は持ち込まず、渡された時刻を整えるだけ）。
+ * daemon はコンテナ（TZ=UTC）で動くので、手元の時刻（getHours）だと人間の時計と 9 時間ずれる。
+ * モニターの日時（`Asia/Tokyo` 指定）とそろえる。
  * @param {number} ms
  * @returns {string}
  */
 function clockHm(ms) {
-    const d = new Date(ms);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return CLOCK_HM_FORMAT.format(ms);
 }
 
 /**
@@ -3411,7 +3416,7 @@ function readFallbackNotice(exhaustion, nowMs) {
 /**
  * 人間のボタンの口（`POST /delegate` など）が上限で失敗したときに返す文（#2690）。gh のコマンド行は入れず、
  * 何が起きたかといつ戻るかだけを書く。上限のエラーでなければ null（呼び出し側がふつうに伏せて出す）。
- * 戻る時刻は、応答のリセット時刻 → 読み取りの使い切りの期限 → いまから 1 時間、の順に使う。
+ * 戻る時刻は、応答のリセット時刻 → 読み取りの使い切りの期限（Bot で流し直した読み取りのとき）→ いまから 1 時間、の順に使う。
  * @param {Error|string} err
  * @param {{exhaustion?:object|null, nowMs:number}} ctx
  * @returns {string|null}
@@ -3419,8 +3424,9 @@ function readFallbackNotice(exhaustion, nowMs) {
 function rateLimitSurfaceMessage(err, { exhaustion = null, nowMs }) {
     if (!isRateLimitError(err)) return null;
     const reset = rateLimitResetFromError(err);
-    const back = reset !== null && reset > nowMs ? reset
-        : isReadExhausted(exhaustion, nowMs) ? exhaustion.until : nowMs + READ_EXHAUSTION_DEFAULT_MS;
+    // 読み取りの使い切りの期限は、読み取りを Bot で流し直した失敗のときだけ使う（Bot の書き込みの上限とは別の窓）
+    const readBack = err && err.readFallbackTried && isReadExhausted(exhaustion, nowMs) ? exhaustion.until : null;
+    const back = reset !== null && reset > nowMs ? reset : readBack || nowMs + READ_EXHAUSTION_DEFAULT_MS;
     if (err && err.readFallbackTried) {
         return `GitHub の読み取りの上限に達しました（${clockHm(back)} に戻ります）。Bot のトークンで流し直しても通りませんでした`;
     }
