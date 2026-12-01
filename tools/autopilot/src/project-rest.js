@@ -137,7 +137,8 @@ function restItemToGhItem(raw) {
     if (!c || typeof c.number !== 'number') return null;
     const out = {
         id: raw.node_id,
-        content: { number: c.number, title: c.title },
+        // state / closed_at は、閉じてから日がたった項目の自動のアーカイブに使う（#2706・新しい読み取りを増やさない）
+        content: { number: c.number, title: c.title, state: c.state || null, closedAt: c.closed_at || null },
         labels: (Array.isArray(c.labels) ? c.labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean),
         assignees: (Array.isArray(c.assignees) ? c.assignees : []).map((a) => (typeof a === 'string' ? a : a && a.login)).filter(Boolean),
     };

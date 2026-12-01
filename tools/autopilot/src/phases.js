@@ -2182,6 +2182,79 @@ function listItemsMemoAction({ now, memo, maxAgeMs, force = false }) {
     return toMs(now) - toMs(memo.at) < maxAgeMs ? 'reuse' : 'fetch';
 }
 
+/** 閉じてからこの日数がたった終端の項目を Project でアーカイブする（#2706） */
+const ARCHIVE_AFTER_DAYS = 7;
+/** 1 回の tick でアーカイブするのは多くてもこの数（点を一度に使わない・#2706） */
+const ARCHIVE_MAX_PER_TICK = 20;
+/** 人間がアーカイブを戻した項目は、この日数は対象から外す（#2706） */
+const ARCHIVE_RESTORE_SKIP_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * アーカイブするまでの日数を env から読む（純粋関数・#2706）。数でない・負の値は既定に戻す。0 はアーカイブしない。
+ * @param {string|undefined} raw `AUTOPILOT_ARCHIVE_AFTER_DAYS`
+ * @returns {number}
+ */
+function archiveAfterDays(raw) {
+    if (raw == null || String(raw).trim() === '') return ARCHIVE_AFTER_DAYS;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : ARCHIVE_AFTER_DAYS;
+}
+
+/**
+ * 終わってから日がたった Project の項目を選ぶ（純粋関数・#2706）。一覧の取得（REST）は、アーカイブしていない
+ * 項目を全部読むので、終わった項目が積もると 1 回の点数が増える（2026-12-01 は 576 項目のうち 545 が終わった項目）。
+ * 選ぶのは、Status が Close / Done で、GitHub の Issue（または PR）が閉じていて（`contentState` が closed / merged）、
+ * 閉じた時刻（`closedAt`）から `afterDays` 日以上たったもの。閉じた時刻が無い項目（gh の item-list で読んだとき）は選ばない。
+ * 実行中の項目と、人間がアーカイブを戻した項目（`skipUntil` の期限の前）も選ばない。古く閉じたものから `max` 件まで。
+ * @param {object[]} items Project の一覧（`normalizeProjectItem` の形）
+ * @param {object} p
+ * @param {number|string} p.now
+ * @param {number} [p.afterDays] 0 以下はアーカイブしない
+ * @param {number} [p.max]
+ * @param {Set<number>} [p.running] 実行中の Issue
+ * @param {Map<number, number>} [p.skipUntil] Issue → この時刻（ms）まで対象から外す
+ * @returns {object[]} アーカイブする項目
+ */
+function selectArchivableItems(items, { now, afterDays = ARCHIVE_AFTER_DAYS, max = ARCHIVE_MAX_PER_TICK, running, skipUntil } = {}) {
+    if (!(afterDays > 0) || !(max > 0)) return [];
+    const nowMs = toMs(now);
+    const limit = afterDays * DAY_MS;
+    return (items || [])
+        .filter((it) => it && TERMINAL_STATUSES.has(it.status) && it.itemId)
+        .filter((it) => it.contentState === 'closed' || it.contentState === 'merged')
+        .filter((it) => it.closedAt && Number.isFinite(toMs(it.closedAt)) && nowMs - toMs(it.closedAt) >= limit)
+        .filter((it) => !(running && running.has(it.issue)))
+        .filter((it) => !(skipUntil && skipUntil.has(it.issue) && toMs(skipUntil.get(it.issue)) > nowMs))
+        .sort((a, b) => toMs(a.closedAt) - toMs(b.closedAt))
+        .slice(0, max);
+}
+
+/**
+ * アーカイブした項目が一覧に戻ってきたか（人間が Project の画面で戻した）を見て、覚えを直す（純粋関数・#2706）。
+ * 戻した項目は `ARCHIVE_RESTORE_SKIP_DAYS` 日は対象から外す（すぐまたアーカイブしない）。期限の過ぎた外しは捨てる。
+ * @param {object[]} items いまの一覧
+ * @param {object} p
+ * @param {number|string} p.now
+ * @param {Map<number, number>} p.archived Issue → アーカイブした時刻（ms）
+ * @param {Map<number, number>} p.skipUntil Issue → 外す期限（ms）
+ * @returns {{archived: Map<number, number>, skipUntil: Map<number, number>, restored: number[]}}
+ */
+function archiveBookkeeping(items, { now, archived, skipUntil }) {
+    const nowMs = toMs(now);
+    const present = new Set((items || []).map((it) => it && it.issue));
+    const nextArchived = new Map(archived || []);
+    const nextSkip = new Map([...(skipUntil || [])].filter(([, until]) => toMs(until) > nowMs));
+    const restored = [];
+    for (const issue of nextArchived.keys()) {
+        if (!present.has(issue)) continue;
+        nextArchived.delete(issue);
+        nextSkip.set(issue, nowMs + ARCHIVE_RESTORE_SKIP_DAYS * DAY_MS);
+        restored.push(issue);
+    }
+    return { archived: nextArchived, skipUntil: nextSkip, restored };
+}
+
 /**
  * 一覧を使い回す長さを env から読む（純粋関数）。数でない・負の値は既定に戻す。0 は使い回さない。
  * @param {string|undefined} raw `AUTOPILOT_ITEMS_MEMO_MS`
@@ -4671,6 +4744,12 @@ module.exports = {
     ITEMS_MEMO_TTL_MS,
     listItemsMemoAction,
     itemsMemoTtlMs,
+    ARCHIVE_AFTER_DAYS,
+    ARCHIVE_MAX_PER_TICK,
+    ARCHIVE_RESTORE_SKIP_DAYS,
+    archiveAfterDays,
+    selectArchivableItems,
+    archiveBookkeeping,
     shouldRefreshBoardPeriodic,
     TRACKER_STICKY_MARKER,
     needsTrackerSticky,

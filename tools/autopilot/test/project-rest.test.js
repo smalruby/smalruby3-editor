@@ -47,11 +47,15 @@ test('project-rest: パスと Link の読み取り', () => {
     assert.strictEqual(readConditionalResponse(head(304)).status, 304);
 });
 
+// gh の item-list は Issue の状態と閉じた時刻を返さない（REST だけが持つ・#2706）。置きかえの前後を比べるときは除く
+const sansContent = (items) => items.map(({ contentState, closedAt, ...rest }) => rest);
+
 test('restItemToGhItem: 置きかえの前後で正規化の結果が同じ（実際の Project から取った項目・#2698）', () => {
     const before = fixture.gh.filter((i) => i.content && typeof i.content.number === 'number').map(normalizeProjectItem);
     const after = fixture.rest.map(restItemToGhItem).filter(Boolean).map(normalizeProjectItem);
     assert.ok(before.length >= 5);
-    assert.deepStrictEqual(after, before);
+    assert.deepStrictEqual(sansContent(after), sansContent(before));
+    assert.ok(after.some((i) => i.contentState === 'closed'), 'REST は Issue の状態を持つ');
     assert.ok(after.some((i) => i.hitlLabel), '🙋 のある項目を含む');
     assert.ok(after.some((i) => i.aiStatus && i.size), 'AI Status と Size のある項目を含む');
     assert.ok(after.some((i) => i.priority), 'Priority のある項目を含む');
@@ -90,14 +94,14 @@ test('listItemsRest: ページを送って全部読み、2 回目は If-None-Mat
     const expected = fixture.gh.map(normalizeProjectItem);
 
     const first = await listItemsRest('smalruby', 4, 'TOKEN', { gh, cache });
-    assert.deepStrictEqual(first, expected);
+    assert.deepStrictEqual(sansContent(first), sansContent(expected));
     assert.deepStrictEqual(calls.map((c) => c.args[c.args.length - 1]), ['orgs/smalruby/projectsV2/4/fields', p1, p2]);
     assert.ok(calls.every((c) => c.opts.token === 'TOKEN' && c.opts.caller));
     assert.ok(calls.every((c) => !c.args.some((a) => /^If-None-Match/.test(a))), '1 回目は ETag を送らない');
 
     calls.length = 0;
     const second = await listItemsRest('smalruby', 4, 'TOKEN', { gh, cache });
-    assert.deepStrictEqual(second, expected);
+    assert.deepStrictEqual(sansContent(second), sansContent(expected));
     assert.deepStrictEqual(calls.map((c) => c.args[c.args.length - 1]), [p1, p2], 'フィールドは取り直さない');
     assert.ok(calls.every((c) => c.args.includes('--include')));
     assert.deepStrictEqual(calls.map((c) => c.args.find((a) => /^If-None-Match/.test(a))), ['If-None-Match: W/"p1"', 'If-None-Match: W/"p2"']);
@@ -115,7 +119,7 @@ test('listItemsRest: ETag はトークンごとに覚え、ほかのトークン
     calls.length = 0;
     // BOT を流したあとでも READ の覚えは残り、READ の ETag で 304 になる
     const again = await listItemsRest('smalruby', 4, 'READ', { gh, cache });
-    assert.deepStrictEqual(again, fixture.gh.map(normalizeProjectItem));
+    assert.deepStrictEqual(sansContent(again), sansContent(fixture.gh.map(normalizeProjectItem)));
     assert.deepStrictEqual(calls.map((c) => c.args.find((a) => /^If-None-Match/.test(a))), ['If-None-Match: W/"p1"', 'If-None-Match: W/"p2"']);
 });
 
@@ -146,7 +150,7 @@ test('listItemsRest: 変わったページだけ取り直す', async () => {
         : ok(changed, { etag: state.e1, link: '<https://api.github.com/organizations/5/projectsV2/4/items?per_page=100&fields=16,37,33,32,64&after=C1>; rel="next"' }));
     const items = await listItemsRest('smalruby', 4, 'T', { gh, cache });
     assert.strictEqual(items[0].status, 'Review');
-    assert.deepStrictEqual(items.slice(1), fixture.gh.map(normalizeProjectItem).slice(1));
+    assert.deepStrictEqual(sansContent(items.slice(1)), sansContent(fixture.gh.map(normalizeProjectItem).slice(1)));
 });
 
 test('listItemsRest: orgs に無ければ users の Project を読む', async () => {
