@@ -558,6 +558,20 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。
+- **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
+  「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
+  そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
+  - 送る前の確認（「送る（あとで変えられません）」の上）に、もう 1 つ操作があるという一言を注意の色で出す。
+  - 送ったあとの送る欄は、注意の色の 3 段の手順（① 答えを送った → ② モニターで AI に渡す → ③ AI が sub-issue を作る）。
+    ② に道順（作業机 → #N の行 → ⋯ → ✨ 確認ページの答えを AI に渡す）と「モニターで開く ↗」を出す。送った直後は送る欄まで
+    動かし、枠を 3 回だけ脈打たせる（`prefers-reduced-motion` では脈打たせない）。上の帯は「送りました」のまま。
+  - 「モニターで開く ↗」の URL はデータの `monitorUrl`（daemon の port と EPIC の番号から作る `http://localhost:<port>/#N`。
+    worker に `AUTOPILOT_MONITOR_URL` で渡す）。ページは `https://` のほかに、http の localhost / 127.0.0.1 の形だけを通す
+    （`isMonitorUrl`）。無い・形が違うときはボタンを出さず、道順の文だけにする。
+  - release-check の worker は、答えを読んで結果のコメントを書いたあと（`action` が `post` か `skip`）、同じ答えの文書に
+    ArtifactData の `update` で `receivedAt` を足す（`status` は変えない。失敗してもフェーズは止めない）。ページは
+    `receivedAt` があれば、送る欄と上の帯を緑の「✓ AI が受け取りました」にする（開きっぱなしでも変わる）。答えの読み取り
+    （`answerToReviewBody`）は `receivedAt` を見ない。
 - **読むのは worker**: db を読めるのは Claude の ArtifactData だけ（daemon は Node で claude.ai の認証を持たない）。人間が
   「確認ページの答えを AI に渡す」で 🙋 を外すと release-check が起き、db の答えを読んで `bin/release-page-answer.js`
   （`postReleasePageAnswer`。モニターと同じ `normalizeReleaseReviewBody` で検証する）でトラッカーに結果のコメントを書く。
@@ -572,7 +586,15 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 ![確認ページ（スマホの幅）](screenshots/release-check-page-phone.png)
 
-![答えを送ったあと](screenshots/release-check-page-sent-light.png)
+![送る前の確認（もう 1 つ操作があるという一言）](screenshots/release-check-page-confirm-light.png)
+
+![答えを送ったあと（次の操作の手順）](screenshots/release-check-page-sent-light.png)
+
+![答えを送ったあと（ダーク）](screenshots/release-check-page-sent-dark.png)
+
+![答えを送ったあと（スマホの幅）](screenshots/release-check-page-sent-phone.png)
+
+![AI が受け取ったあと](screenshots/release-check-page-received-light.png)
 
 ![「作業机」のリリース確認の行](screenshots/monitor-release-check-row-light.png)
 
