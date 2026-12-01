@@ -499,3 +499,24 @@ test('handleDelegateHttp: GET /delegate/findings only; other paths are not handl
     assert.equal(r2.code, 405);
     assert.equal(handleDelegateHttp({ method: 'GET' }, res(), new URL('http://x/board'), ctx), false);
 });
+
+test('delegateOnce: 上限で失敗したら、コマンド行を入れずに戻る時刻を返す（#2690）', async () => {
+    const until = new Date(2026, 11, 1, 22, 1).getTime();
+    const state = { running: new Map(), board: { items: [wait()] } };
+    const ctx = { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => until - 60_000 };
+    const io = {
+        ...delegateIo([]),
+        getIssueLabels: async () => {
+            const e = new Error('Command failed: gh api graphql -f query=... closedByPullRequestsReferences');
+            e.stderr = 'gh: API rate limit already exceeded for user ID 52317.';
+            e.readFallbackTried = true;
+            throw e;
+        },
+        readExhaustion: () => ({ since: until - 120_000, until }),
+    };
+    const r = await delegateOnce(ctx, { issue: 9 }, io);
+    assert.equal(r.status, 502);
+    assert.equal(r.body.error, 'GitHub の読み取りの上限に達しました（22:01 に戻ります）。Bot のトークンで流し直しても通りませんでした');
+    assert.doesNotMatch(r.body.error, /gh api|closedByPullRequestsReferences/);
+    assert.equal(state.board.items[0].hitlLabel, true);
+});

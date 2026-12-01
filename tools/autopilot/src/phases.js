@@ -3315,6 +3315,118 @@ function isRateLimitError(err) {
     return /rate limit exceeded|secondary rate limit|API rate limit/i.test(text);
 }
 
+/**
+ * 読み取りのトークンを「使い切り」と覚える既定の長さ（#2690）。応答からリセット時刻が取れないとき
+ * （gh のエラーは応答の頭を出さないことが多い）は、GitHub の 1 時間の窓に合わせて 1 時間とする。
+ */
+const READ_EXHAUSTION_DEFAULT_MS = 60 * 60_000;
+
+/**
+ * エラーの文に `X-RateLimit-Reset: <epoch 秒>` があればそのリセット時刻を返す純粋関数（#2690）。
+ * `gh api -i` などで応答の頭が付いてきたときだけ取れる。
+ * @param {Error|string|null|undefined} err
+ * @returns {number|null} リセット時刻（ms epoch）
+ */
+function rateLimitResetFromError(err) {
+    if (!err) return null;
+    const text = typeof err === 'string' ? err : `${err.message || ''}\n${err.stderr || ''}`;
+    const m = /X-RateLimit-Reset:\s*(\d+)/i.exec(text);
+    if (!m) return null;
+    const n = Number(m[1]);
+    return n < 1e12 ? n * 1000 : n;
+}
+
+/**
+ * 読み取りのトークンが上限のエラーを返したときの「使い切り」の期間を決める純粋関数（#2690）。
+ * `rate_limit` の口は同じ人の別のトークンの消費を数えないことがあり（実測で残り 3054 と答えたのに
+ * 実際は 0）、実際の応答のエラーのほうを信じる。リセット時刻が取れない・過去なら 1 時間。
+ * @param {Error|string} err 上限のエラー
+ * @param {number} nowMs いまの時刻（ms epoch）
+ * @returns {{since:number, until:number}}
+ */
+function readExhaustionFromError(err, nowMs) {
+    const reset = rateLimitResetFromError(err);
+    const until = reset !== null && reset > nowMs ? reset : nowMs + READ_EXHAUSTION_DEFAULT_MS;
+    return { since: nowMs, until };
+}
+
+/**
+ * いま読み取りのトークンが「使い切り」か（#2690）。期限を過ぎたら false（= 読み取りのトークンに戻る）。
+ * @param {{until:number}|null} exhaustion
+ * @param {number} nowMs
+ * @returns {boolean}
+ */
+function isReadExhausted(exhaustion, nowMs) {
+    return !!(exhaustion && typeof exhaustion.until === 'number' && nowMs < exhaustion.until);
+}
+
+/**
+ * その失敗を Bot のトークンで 1 回流し直すかを決める純粋関数（#2690）。
+ * 流し直すのは **読み取りのトークン**での上限のエラーだけ。Bot で書いたもの（名義が見える書き込み）や、
+ * 読みも Bot の設定（`AUTOPILOT_READS=bot`）では流し直さない。
+ * @param {{token:string, readToken:string, botToken:string, error:any}} p
+ * @returns {boolean}
+ */
+function shouldRetryReadWithBot({ token, readToken, botToken, error }) {
+    if (!token || !readToken || token !== readToken || token === botToken) return false;
+    return isRateLimitError(error);
+}
+
+/**
+ * rate_limit の口の残りに「使い切り」を重ねる純粋関数（#2690）。使い切りのあいだは read の GraphQL を
+ * 残り 0 として {@link rateLimitPlan} に渡し、低い優先の処理を止める（rate_limit の口の答えより実際の応答を優先）。
+ * @param {object} limitsByToken {@link rateLimitPlan} の入力
+ * @param {{until:number}|null} exhaustion
+ * @param {number} nowMs
+ * @returns {object} 使い切りでなければ入力そのまま
+ */
+function withReadExhaustion(limitsByToken, exhaustion, nowMs) {
+    if (!isReadExhausted(exhaustion, nowMs)) return limitsByToken;
+    const read = (limitsByToken && limitsByToken.read) || {};
+    const graphql = { ...(read.graphql || {}), remaining: 0, reset: Math.floor(exhaustion.until / 1000) };
+    return { ...(limitsByToken || {}), read: { ...read, graphql } };
+}
+
+/**
+ * ms epoch を手元の時刻の `HH:MM` にする（#2690。時計は持ち込まず、渡された時刻を整えるだけ）。
+ * @param {number} ms
+ * @returns {string}
+ */
+function clockHm(ms) {
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * `/status` とモニターの最下部の帯に出す文（#2690）。使い切りのあいだだけ文を返し、ほかは null。
+ * @param {{until:number}|null} exhaustion
+ * @param {number} nowMs
+ * @returns {string|null}
+ */
+function readFallbackNotice(exhaustion, nowMs) {
+    if (!isReadExhausted(exhaustion, nowMs)) return null;
+    return `読み取りのトークンを使い切り・${clockHm(exhaustion.until)} まで Bot で読んでいます`;
+}
+
+/**
+ * 人間のボタンの口（`POST /delegate` など）が上限で失敗したときに返す文（#2690）。gh のコマンド行は入れず、
+ * 何が起きたかといつ戻るかだけを書く。上限のエラーでなければ null（呼び出し側がふつうに伏せて出す）。
+ * 戻る時刻は、応答のリセット時刻 → 読み取りの使い切りの期限 → いまから 1 時間、の順に使う。
+ * @param {Error|string} err
+ * @param {{exhaustion?:object|null, nowMs:number}} ctx
+ * @returns {string|null}
+ */
+function rateLimitSurfaceMessage(err, { exhaustion = null, nowMs }) {
+    if (!isRateLimitError(err)) return null;
+    const reset = rateLimitResetFromError(err);
+    const back = reset !== null && reset > nowMs ? reset
+        : isReadExhausted(exhaustion, nowMs) ? exhaustion.until : nowMs + READ_EXHAUSTION_DEFAULT_MS;
+    if (err && err.readFallbackTried) {
+        return `GitHub の読み取りの上限に達しました（${clockHm(back)} に戻ります）。Bot のトークンで流し直しても通りませんでした`;
+    }
+    return `GitHub の上限に達しました（${clockHm(back)} に戻ります）`;
+}
+
 /** 起動時のレート制限待ち: 1 回に待つ最短・最長（ms）。最長を過ぎたら残量を見直す */
 const BOOT_RATE_LIMIT_MIN_WAIT_MS = 30_000;
 const BOOT_RATE_LIMIT_MAX_WAIT_MS = 10 * 60_000;
@@ -4483,6 +4595,8 @@ module.exports = {
     stickyUpsertPlan,
     rateLimitPlan,
     isRateLimitError, bootRateLimitWait, restoredHumanPause, humanPauseFileAction,
+    READ_EXHAUSTION_DEFAULT_MS, rateLimitResetFromError, readExhaustionFromError, isReadExhausted,
+    shouldRetryReadWithBot, withReadExhaustion, clockHm, readFallbackNotice, rateLimitSurfaceMessage,
     DEFAULT_USAGE_PAUSE_THRESHOLDS,
     USAGE_WINDOW_FALLBACK_MS,
     usageResetMs,

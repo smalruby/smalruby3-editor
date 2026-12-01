@@ -1289,11 +1289,11 @@ Bot 単独・GraphQL 偏重だとレート制限に当たる（実測: Bot の G
 
 | 対策 | 内容 |
 |---|---|
-| **トークン分散** | **書き込み**（コメント・ラベル・Draft/Ready・Project 編集・close）= Bot（名義が見える操作）。**読み取り**（一覧・PR/Issue 情報・レビュー状態・アクティビティ）= 個人トークン（`AUTOPILOT_READ_TOKEN` → env `GH_TOKEN` → `gh auth token` → Bot フォールバック）。`AUTOPILOT_READS=bot` で従来動作 |
+| **トークン分散** | **書き込み**（コメント・ラベル・Draft/Ready・Project 編集・close）= Bot（名義が見える操作）。**読み取り**（一覧・PR/Issue 情報・レビュー状態・アクティビティ）= 個人トークン（`AUTOPILOT_READ_TOKEN` → env `GH_TOKEN` → `gh auth token` → Bot フォールバック）。`AUTOPILOT_READS=bot` で従来動作。**読み取りのトークンが上限のエラーを返したら、その 1 回を Bot で流し直し**、応答の `X-RateLimit-Reset`（取れなければ 1 時間）まで読み取りのトークンを「使い切り」と覚えて、そのあいだの読み取りを Bot へ回す（`project.js` の `ghWithReadFallback`。判断は `phases.js` の `shouldRetryReadWithBot` / `readExhaustionFromError` / `isReadExhausted`）。書き込みは Bot のまま |
 | **GraphQL / REST の使い分け** | バッチ読み（ボード enrichment・closed 状態一括確認・レビュー状態）= GraphQL（alias 50〜100 件/回）。単発読み（PR 情報 `/pulls/N`・Issue メタ `/issues/N`・コメント一覧）= REST。別枠の予算を並行活用する |
 | **問い合わせ対象の限定** | Issue/PR の広い問い合わせは **`🤖 autopilot` ラベル付き限定**（label healing が非終端 item に毎 tick 担保）。**ステータス限定**: 終端（Close/Done）は定常問い合わせから除外。旧「リポジトリ全体の closed 一覧（最大 1000 件 × 毎 tick）」は廃止し、**非終端 item + `autopilot-after` 依存先だけ**の state をバッチ確認（`getIssueStates`） |
 | **書き込み削減** | sticky コメントは**内容が変わったときだけ** PATCH（`stickyUpsertPlan`）。Issue ラベルは item-list の値を再利用して面同期の再取得を廃止 |
-| **残量監視・自動退避** | `rate_limit`（レート消費なし）を tick ごとに Bot / 個人の両方で確認し、最小残量をモニタに表示。**残量 < 200 で低優先処理（PR 面投影・ボード更新）を自動スキップ**（warn は < 500）。dispatch・merge 検知は継続し、回復で自動復帰 |
+| **残量監視・自動退避** | `rate_limit`（レート消費なし）を tick ごとに Bot / 個人の両方で確認し、最小残量をモニタに表示。**残量 < 200 で低優先処理（PR 面投影・ボード更新）を自動スキップ**（warn は < 500）。dispatch・merge 検知は継続し、回復で自動復帰。`rate_limit` の口は同じ人の別のトークンの消費を数えないことがあるので、**読み取りの「使い切り」のあいだは read の GraphQL を残り 0 として扱う**（`withReadExhaustion`）。`/status`・`/board` の `readFallback` に「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」を出し、モニターの最下部の帯にも出す。ボタンの口（`POST /delegate`・`POST /answer`）が上限で失敗したときは、gh のコマンド行ではなく何が起きたかと戻る時刻を返す（`rateLimitSurfaceMessage`） |
 
 ---
 

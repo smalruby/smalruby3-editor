@@ -21,7 +21,7 @@ const {
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
     normalizeDelegateBody, planDelegate, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
-    normalizeQuestionsRegistration, planQuestionsRegistration,
+    normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage,
 } = require('./phases');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
@@ -34,7 +34,22 @@ function defaultIo() {
         applyCommentPlans: project.applyCommentPlans, getIssueLabels: project.getIssueLabels,
         findPrForIssue: project.findPrForIssue, editLabels: project.editLabels, applyIntents: project.applyIntents,
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
+        readExhaustion: project.getReadExhaustion,
     };
+}
+
+/**
+ * ボタンの口の失敗を人間に返す文（#2690）。上限のエラーは gh のコマンド行を出さず、何が起きたかと
+ * いつ戻るかにする（{@link rateLimitSurfaceMessage}）。ほかは従来どおり伏せて出す。
+ * @param {Error} e
+ * @param {object} ctx { now }
+ * @param {object} io { readExhaustion }
+ * @returns {string}
+ */
+function surfaceError(e, ctx, io) {
+    const nowMs = ((ctx && ctx.now) || Date.now)();
+    const exhaustion = io && typeof io.readExhaustion === 'function' ? io.readExhaustion() : null;
+    return rateLimitSurfaceMessage(e, { exhaustion, nowMs }) || sanitizeForSurface(e.message);
 }
 
 /** body の上限（メモ 2000 字 × 質問 10 問 + 余裕） */
@@ -273,7 +288,7 @@ async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
             (comments) => planMonitorAnswerComments(comments, issue, entry, plan.records), token, { readToken });
         written = done.filter((p) => p.action !== 'skip').length;
     } catch (e) {
-        const msg = sanitizeForSurface(e.message);
+        const msg = surfaceError(e, ctx, io);
         log(`#${issue}: monitor answer failed: ${msg}`);
         return { status: 502, body: { error: msg } };
     }
@@ -314,7 +329,7 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
         const pr = await io.findPrForIssue(cfg.repo, issue, readToken);
         if (pr && (pr.labels || []).includes(HITL_LABEL)) await io.editLabels(cfg.repo, pr.number, 'pr', { remove: [HITL_LABEL] }, token);
     } catch (e) {
-        return { ok: false, error: sanitizeForSurface(e.message) };
+        return { ok: false, error: surfaceError(e, ctx, io) };
     }
     if (!state.monitorReleases) state.monitorReleases = {};
     state.monitorReleases[issue] = (ctx.now || Date.now)();
@@ -394,7 +409,7 @@ async function delegateOnce(ctx, body, deps = {}) {
                 }
                 instruction = { pr, action: post.action };
             } catch (e) {
-                const error = sanitizeForSurface(e.message);
+                const error = surfaceError(e, ctx, io);
                 log(`#${n.issue}: delegate instruction failed: ${error}`);
                 return { status: 502, body: { error, issue: n.issue } };
             }
@@ -436,7 +451,7 @@ async function findingsOnce(ctx, issueRaw, deps = {}) {
         const view = reviewFindingsView(await io.listIssueComments(cfg.repo, pr, await io.readToken()));
         return { status: 200, body: { issue: n.issue, pr, ...view } };
     } catch (e) {
-        return { status: 502, body: { error: sanitizeForSurface(e.message), issue: n.issue } };
+        return { status: 502, body: { error: surfaceError(e, ctx, io), issue: n.issue } };
     }
 }
 
