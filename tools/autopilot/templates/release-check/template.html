@@ -497,7 +497,8 @@ function render() {
   app.append(send);
   if (justSent) {
     justSent = false; send.classList.add('pulse');
-    send.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    send.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
   }
   app.append(el('footer', null, 'このページは autopilot が作りました。答えは autopilot が読み、トラッカーに Bot のコメントとして残します。'));
   if (!submitted) {
