@@ -78,7 +78,8 @@ const applyToBlock = (block, def) => {
         let field = Array.from(shadow.children).find((c) => c.tagName.toLowerCase() === 'field');
         if (!field) {
             // フィールドを書いていないメニューの影（「[マウスのポインター ▼] に触れた」など）は足す。
-            // メニューの影のフィールドは、入力と同じ名前（TOUCHINGOBJECTMENU など）
+            // 多くのメニューの影は、フィールドが入力と同じ名前（TOUCHINGOBJECTMENU など）。名前が違うもの
+            // （BROADCAST_INPUT → BROADCAST_OPTION）には効かない（scratch-blocks は無い名前のフィールドを読み飛ばす）
             field = block.ownerDocument.createElementNS(shadow.namespaceURI, 'field');
             field.setAttribute('name', name);
             shadow.appendChild(field);
