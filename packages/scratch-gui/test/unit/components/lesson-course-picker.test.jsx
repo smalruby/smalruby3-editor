@@ -44,7 +44,7 @@ describe('コースの一覧（#2794）', () => {
             'aria-pressed',
             'true',
         );
-        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer']);
+        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'chihou-quiz-wo-tsukurou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-junior-high'));
         fireEvent.click(getByTestId('classroom-lesson-course-category-hardware'));
@@ -66,7 +66,11 @@ describe('コースの一覧（#2794）', () => {
         expect(rowIds(getByTestId)[0]).toBe('jidou-sensor-motor');
         expect(getByTestId('classroom-lesson-course-jidou-sensor-motor')).toHaveAttribute('aria-pressed', 'true');
         fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-middle'));
-        expect(rowIds(getByTestId)).toEqual(['jidou-sensor-motor', 'kyou-kara-programmer']);
+        expect(rowIds(getByTestId)).toEqual([
+            'jidou-sensor-motor',
+            'kyou-kara-programmer',
+            'chihou-quiz-wo-tsukurou',
+        ]);
     });
 
     test('コースを選ぶと、全部のチャレンジと既定の必須・発展が入る', () => {

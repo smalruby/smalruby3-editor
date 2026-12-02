@@ -4660,6 +4660,370 @@ const polygonLesson1 = defineLesson({
     ],
 });
 
+// コース「ちほうクイズをつくろう」（社会・小学 4 年・書籍の第 3 章「なぞなぞゲームをつくろう！」への入り口・#2797）。
+// 書籍とは題材を変え、県の名前から地方（8 地方区分）を当てるクイズにする。聞いて答える → 点数（変数）→ リストから順に出す
+// まで必須、まちがえた県をためる（リストに追加）・ふるさとの紹介（スプライトを押したとき）は発展。どれもブロックだけで作る。
+// 答えはひらがなで入力する（かな入力で時間がかかるので、県の名前は課題とリストに入れておく）。
+// 判定は言った文字・変数・リストの中身で見る（プログラムの形は見ない）
+const REGION_WORDS = {
+    ja: {
+        score: '$得点',
+        number: '$番号',
+        prefectures: '$県名',
+        regions: '$地方',
+        weak: '$にがて',
+        quiz: [
+            ['鳥取', 'ちゅうごく'],
+            ['宮城', 'とうほく'],
+            ['香川', 'しこく'],
+        ],
+        question: (name) => `${name}県は何地方？`,
+        questionSuffix: '県は何地方？',
+        correct: 'せいかい！',
+        wrong: 'ざんねん！ ちゅうごく地方だよ',
+        answerIs: 'こたえは ',
+        review: 'にがて: ',
+        introGuide: '町の 建物を おしてね',
+        intro: [
+            'ここは わたしの すんでいる 町だよ',
+            'おいしい くだものが とれるよ',
+            '夏には 大きな おまつりが あるよ',
+        ],
+    },
+    'ja-Hira': {
+        score: '$とくてん',
+        number: '$ばんごう',
+        prefectures: '$けんめい',
+        regions: '$ちほう',
+        weak: '$にがて',
+        quiz: [
+            ['とっとり', 'ちゅうごく'],
+            ['みやぎ', 'とうほく'],
+            ['かがわ', 'しこく'],
+        ],
+        question: (name) => `${name}けんは なにちほう？`,
+        questionSuffix: 'けんは なにちほう？',
+        correct: 'せいかい！',
+        wrong: 'ざんねん！ ちゅうごくちほうだよ',
+        answerIs: 'こたえは ',
+        review: 'にがて: ',
+        introGuide: 'まちの たてものを おしてね',
+        intro: [
+            'ここは わたしの すんでいる まちだよ',
+            'おいしい くだものが とれるよ',
+            'なつには おおきな おまつりが あるよ',
+        ],
+    },
+    en: {
+        score: '$score',
+        number: '$number',
+        prefectures: '$prefectures',
+        regions: '$regions',
+        weak: '$review',
+        quiz: [
+            ['Tottori', 'Chugoku'],
+            ['Miyagi', 'Tohoku'],
+            ['Kagawa', 'Shikoku'],
+        ],
+        question: (name) => `Which region is ${name} in?`,
+        questionSuffix: null,
+        correct: 'Correct!',
+        wrong: 'Sorry! It is Chugoku.',
+        answerIs: 'The answer is ',
+        review: 'Review: ',
+        introGuide: 'Click the building',
+        intro: ['This is the town I live in', 'We grow tasty fruit', 'We have a big festival in summer'],
+    },
+};
+const regionCode = (make) =>
+    Object.fromEntries(Object.entries(REGION_WORDS).map(([locale, words]) => [locale, make(words)]));
+// どの locale の名前でも（判定は、locale をまたいだ作品のためにどれでも通す）。変数・リストの名前は `$` を外す
+const regionNames = (key) => [...new Set(Object.values(REGION_WORDS).map((words) => words[key].replace(/^\$/, '')))];
+const REGION_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+// 1 の答え（鳥取県 → 中国地方）。表記のゆれ（ちゅうごく／ちゅうごくちほう／中国地方／Chugoku）はどれも正解
+const REGION_CORRECT_ANSWER = /^\s*(中国|ちゅうごく|chugoku)(地方|ちほう)?\s*$/i;
+const REGION_WRONG_ANSWER = /^(?!\s*(中国|ちゅうごく|chugoku)(地方|ちほう)?\s*$)/i;
+// 1 のセリフ。正しいときは「せいかい」（「不正解」「Incorrect」はふくめない）、まちがえたときは「せいかい」を言わずに
+// 地方の名前を言う（分けずにいつも「せいかい！ ちゅうごく地方だよ」と言うプログラムを通さない）
+const REGION_CORRECT_TEXT = /(?<![ふ不])(せいかい|正解)|\bcorrect/i;
+const REGION_WRONG_TEXT = new RegExp(
+    `^(?![\\s\\S]*(${REGION_CORRECT_TEXT.source}))[\\s\\S]*(中国|ちゅうごく|chugoku)`,
+    'i',
+);
+// 2〜4 の問題の文（locale ごと）と、リストから作る問題の文（「(県名) と (県は何地方？)」。en は前に置く）
+const regionQuestion = (w, i) => w.question(w.quiz[i][0]);
+const regionListQuestion = (w) =>
+    w.questionSuffix === null
+        ? `"Which region is " + ${w.prefectures}[${w.number} - 1] + " in?"`
+        : `${w.prefectures}[${w.number} - 1] + "${w.questionSuffix}"`;
+const indent = (text, depth) => text.replace(/^(?=.)/gm, '  '.repeat(depth));
+
+// 1 の答え: 旗で 1 問聞いて、あっていれば「せいかい！」、ちがえば答えを言う
+const regionAskBody = (w) =>
+    `ask("${regionQuestion(w, 0)}")\nif answer == "${w.quiz[0][1]}"\n  say("${w.correct}", 2)\nelse\n` +
+    `  say("${w.wrong}", 2)\nend\n`;
+const REGION_ASK = regionCode((w) => `when_flag_clicked do\n${indent(regionAskBody(w), 1)}end\n`);
+// 2 の答え: 得点を 0 にして 3 問を順に出し、あっていたら得点を 1 ふやし、最後に得点を言う
+const regionScoreQuestion = (w, i) =>
+    `ask("${regionQuestion(w, i)}")\nif answer == "${w.quiz[i][1]}"\n  ${w.score} += 1\nend\n`;
+const REGION_SCORE = regionCode(
+    (w) =>
+        `when_flag_clicked do\n  ${w.score} = 0\n` +
+        `${indent([0, 1, 2].map((i) => regionScoreQuestion(w, i)).join(''), 1)}  say(${w.score}, 2)\nend\n`,
+);
+// 3 の答え: 2 つのリストに 3 つずつ入れ、番号を 1 から 1 ずつふやして、リストの順に全部出す
+const regionFillLists = (w) =>
+    `${w.prefectures}.clear\n${w.quiz.map(([name]) => `${w.prefectures}.push("${name}")\n`).join('')}` +
+    `${w.regions}.clear\n${w.quiz.map(([, region]) => `${w.regions}.push("${region}")\n`).join('')}`;
+const regionListLoop = (w, onWrong = '') =>
+    `${w.number} = 1\n3.times do\n  ask(${regionListQuestion(w)})\n` +
+    `  if answer == ${w.regions}[${w.number} - 1]\n    say("${w.correct}", 2)\n  else\n` +
+    `    say("${w.answerIs}" + ${w.regions}[${w.number} - 1], 2)\n${indent(onWrong, 2)}  end\n` +
+    `  ${w.number} += 1\nend\n`;
+const REGION_LIST = regionCode(
+    (w) => `when_flag_clicked do\n${indent(regionFillLists(w) + regionListLoop(w), 1)}end\n`,
+);
+// 4 の答え: まちがえた県を「にがて」にため、最後に「にがて」を言う
+const regionWeakBody = (w) => {
+    const loop = regionListLoop(w, `${w.weak}.push(${w.prefectures}[${w.number} - 1])\n`);
+    return `${regionFillLists(w)}${w.weak}.clear\n${loop}say("${w.review}" + ${w.weak}, 2)\n`;
+};
+const REGION_WEAK = regionCode((w) => `when_flag_clicked do\n${indent(regionWeakBody(w), 1)}end\n`);
+// 5 の答え（足したスプライトの「Buildings」に入れる）: 押したら紹介の文を 3 つ順に言う
+const REGION_INTRO_SPRITE = 'Buildings';
+const REGION_INTRO = regionCode(
+    (w) => `when_clicked do\n${w.intro.map((text) => `  say("${text}", 2)\n`).join('')}end\n`,
+);
+// 5 の答えのネコ: 旗で、建物を押すよう言う（「プログラムを入れる」は code が要るので、紹介とは別に入れる）
+const REGION_INTRO_GUIDE = regionCode((w) => `when_flag_clicked do\n  say("${w.introGuide}", 2)\nend\n`);
+const REGION_ASK_BLOCK = {
+    opcode: 'sensing_askandwait',
+    inputs: { QUESTION: regionCode((w) => regionQuestion(w, 0)) },
+};
+const REGION_SAY = (key) => ({
+    opcode: 'looks_sayforsecs',
+    inputs: { MESSAGE: regionCode((w) => w[key]) },
+});
+const REGION_EVENT = { event: ['event_whenflagclicked'] };
+const REGION_SENSING = { sensing: [REGION_ASK_BLOCK, 'sensing_answer'] };
+const REGION_IF = { control: ['control_if', 'control_if_else'] };
+const REGION_OPERATORS = { operators: ['operator_equals'] };
+const REGION_LOOKS = { looks: [REGION_SAY('correct'), REGION_SAY('wrong')] };
+
+const regionLesson1 = defineLesson({
+    id: 'region-l1',
+    challenges: [
+        // 1 ちほうクイズを出そう: 旗で 1 問聞き、あっていれば「せいかい！」、ちがえば答えを言う。判定は、正しい答えの
+        // ときにせいかいと言い、まちがった答えのときに地方の名前を言ったこと（表記のゆれは正規表現で通す）
+        {
+            id: 'region-l1-ask',
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('region-l1-ask', 'task'),
+            allowedBlocks: { ...REGION_EVENT, ...REGION_SENSING, ...REGION_IF, ...REGION_OPERATORS, ...REGION_LOOKS },
+            steps: withTitles('region-l1-ask', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode((w) => `when_flag_clicked do\n  ask("${regionQuestion(w, 0)}")\nend\n`),
+                    spotlight: true,
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode(
+                        (w) =>
+                            `ask("${regionQuestion(w, 0)}")\nif false\n  say("${w.correct}", 2)\nelse\n` +
+                            `  say("${w.wrong}", 2)\nend\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: regionCode((w) => `answer == "${w.quiz[0][1]}"\n`) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('region-l1-ask', 2),
+            goal: [
+                { type: 'said', trigger: REGION_FLAG, text: REGION_CORRECT_TEXT, answer: REGION_CORRECT_ANSWER },
+                { type: 'said', trigger: REGION_FLAG, text: REGION_WRONG_TEXT, answer: REGION_WRONG_ANSWER },
+            ],
+            quiz: challengeQuiz('region-l1-ask', 1),
+            code: REGION_ASK,
+        },
+        // 2 3 問出して点数をつけよう: 変数「得点」を 0 にし、3 つのちがう問題を順に出して、あっていたら 1 ふやし、
+        // 最後に得点を言う
+        {
+            id: 'region-l1-score',
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('region-l1-score', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                ...REGION_SENSING,
+                control: ['control_if'],
+                ...REGION_OPERATORS,
+                data: ['data_setvariableto', 'data_changevariableby', 'data_variable'],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('region-l1-score', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode(
+                        (w) => `when_flag_clicked do\n  ${w.score} = 0\n${indent(regionScoreQuestion(w, 0), 1)}end\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode((w) => regionScoreQuestion(w, 1) + regionScoreQuestion(w, 2)),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: REGION_SCORE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('region-l1-score', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: REGION_FLAG,
+                    together: true,
+                    blocks: [
+                        'data_setvariableto',
+                        { opcode: 'sensing_askandwait', distinct: 'QUESTION', count: 3 },
+                        'data_changevariableby',
+                    ],
+                },
+                { type: 'said', trigger: REGION_FLAG, equalsVariable: regionNames('score') },
+            ],
+            code: REGION_SCORE,
+        },
+        // 3 リストから順番に出そう: リスト「県名」「地方」に 3 つずつ入れ、番号を 1 から 1 ずつふやして、
+        // 「(番号) 番目」の県を聞き、同じ番号の地方と比べる
+        {
+            id: 'region-l1-list',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('region-l1-list', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                ...REGION_SENSING,
+                control: ['control_repeat', 'control_if_else'],
+                operators: ['operator_equals', 'operator_join'],
+                data: [
+                    'data_setvariableto',
+                    'data_changevariableby',
+                    'data_variable',
+                    'data_deletealloflist',
+                    'data_addtolist',
+                    'data_itemoflist',
+                ],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('region-l1-list', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode((w) => `when_flag_clicked do\n${indent(regionFillLists(w), 1)}end\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode((w) => `${w.number} = 1\n3.times do\n  ask(${regionListQuestion(w)})\nend\n`),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: REGION_LIST },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('region-l1-list', 2),
+            goal: [
+                { type: 'list', name: regionNames('prefectures'), length: { gte: 3 } },
+                { type: 'list', name: regionNames('regions'), length: { gte: 3 } },
+                {
+                    type: 'uses',
+                    trigger: REGION_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat',
+                        { opcode: 'data_itemoflist', count: 3 },
+                        { opcode: 'sensing_askandwait', distinct: 'QUESTION', count: 3 },
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('region-l1-list', 2),
+            code: REGION_LIST,
+        },
+        // 4（発展）にがてをおぼえよう: まちがえた県をリスト「にがて」にためて、最後に「にがて」を言う
+        {
+            id: 'region-l1-weak',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('region-l1-weak', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                ...REGION_SENSING,
+                control: ['control_repeat', 'control_if_else'],
+                operators: ['operator_equals', 'operator_join'],
+                data: [
+                    'data_setvariableto',
+                    'data_changevariableby',
+                    'data_variable',
+                    'data_listcontents',
+                    'data_deletealloflist',
+                    'data_addtolist',
+                    'data_itemoflist',
+                ],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('region-l1-weak', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: regionCode(
+                        (w) =>
+                            `if answer == ${w.regions}[${w.number} - 1]\n  say("${w.correct}", 2)\nelse\n` +
+                            `  say("${w.answerIs}" + ${w.regions}[${w.number} - 1], 2)\n` +
+                            `  ${w.weak}.push(${w.prefectures}[${w.number} - 1])\nend\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: REGION_WEAK },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('region-l1-weak', 2),
+            goal: [
+                { type: 'list', name: regionNames('weak'), length: { gte: 1 } },
+                {
+                    type: 'uses',
+                    trigger: REGION_FLAG,
+                    together: true,
+                    blocks: ['data_addtolist', 'data_listcontents'],
+                },
+            ],
+            code: REGION_WEAK,
+        },
+        // 5（発展）ふるさとを紹介しよう: スプライトを 1 つ足し、押したら紹介の文を 3 つ順に言う
+        {
+            id: 'region-l1-intro',
+            advanced: true,
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('region-l1-intro', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked', 'event_whenthisspriteclicked'],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('region-l1-intro', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: REGION_INTRO },
+                // ネコ（遊ぶ人への案内）。判定には入れない
+                { target: HINT_TARGETS.SPRITE_LIST },
+                { target: HINT_TARGETS.PALETTE, blocks: REGION_INTRO_GUIDE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('region-l1-intro', 2),
+            goal: [
+                { type: 'sprites', min: 2 },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: ['looks_sayforsecs', 'looks_say'], distinct: 'MESSAGE', count: 3 }],
+                },
+            ],
+            // 紹介のプログラムは足したスプライト（いなければライブラリから足す）に入れ、code はネコに入れる
+            code: REGION_INTRO_GUIDE,
+            spriteCodes: [{ sprite: REGION_INTRO_SPRITE, code: REGION_INTRO }],
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -4714,6 +5078,17 @@ export const COURSES = [
         // 書籍の第 5 章の入口（算数・小学 5 年「正多角形と円」・#1635）
         audience: { grades: [5, 5], subject: SUBJECTS.MATH },
         lessons: [polygonLesson1],
+    }),
+    defineCourse({
+        id: 'chihou-quiz-wo-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 書籍の第 3 章の入口（社会・小学 4 年「都道府県」と地方の区分・#2797）。「きょうからプログラマー」の
+        // 聞いて答えよう・クイズと重なるが、前提にしない（やっていない子も始められる）
+        audience: { grades: [4, 4], subject: SUBJECTS.SOCIAL_STUDIES },
+        lessons: [regionLesson1],
+        // 書籍の第 3 章（このあと、なぞなぞゲームと町の紹介マップを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 
