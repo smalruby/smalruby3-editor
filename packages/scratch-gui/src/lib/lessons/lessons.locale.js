@@ -6,6 +6,7 @@ import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale'
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
+import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
 
 export const ja = {
     // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
@@ -445,6 +446,7 @@ export const ja = {
     ...controlJa,
     ...polygonJa,
     ...microbitJa,
+    ...regionJa,
 };
 
 export const jaHira = {
@@ -907,6 +909,7 @@ export const jaHira = {
     ...controlJaHira,
     ...polygonJaHira,
     ...microbitJaHira,
+    ...regionJaHira,
 };
 
 export const en = {
@@ -1355,4 +1358,5 @@ export const en = {
     ...controlEn,
     ...polygonEn,
     ...microbitEn,
+    ...regionEn,
 };

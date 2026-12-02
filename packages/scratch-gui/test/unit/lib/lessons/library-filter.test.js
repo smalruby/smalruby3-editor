@@ -148,7 +148,7 @@ describe('groupStatusesByCategory (#2792)', () => {
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
             { category: 'basics', courses: ['kyou-kara-programmer'] },
             { category: 'sound-and-shapes', courses: ['seitakakkei-wo-kakou'] },
-            { category: 'apps-and-games', courses: ['chat-wo-tsukurou'] },
+            { category: 'apps-and-games', courses: ['chat-wo-tsukurou', 'chihou-quiz-wo-tsukurou'] },
             { category: 'hardware', courses: ['jidou-sensor-motor', 'manpokei-wo-tsukurou'] },
         ]);
     });

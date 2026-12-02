@@ -74,13 +74,14 @@ describe('LessonsLibrary', () => {
         // Ruby・日本語のボタンは、コースができたら出す
         expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
-        // ブロックのコースは 5 つ（4 つを超えた）なので、コースのボタンを見出しの順に出す（#2799）
+        // コースが 4 つを超えたら（いまは 6 つ）、コースのボタンを出す。並びはカテゴリの順
         expect(
             getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
         ).toEqual([
             'kyou-kara-programmer',
             'seitakakkei-wo-kakou',
             'chat-wo-tsukurou',
+            'chihou-quiz-wo-tsukurou',
             'jidou-sensor-motor',
             'manpokei-wo-tsukurou',
         ]);
@@ -347,6 +348,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-manpokei-wo-tsukurou'),
         );
         expect(audienceOf('manpokei-wo-tsukurou')).toBe('理科・小学 6 年生');
+        expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
+            getByTestId('lessons-library-course-chihou-quiz-wo-tsukurou'),
+        );
+        expect(audienceOf('chihou-quiz-wo-tsukurou')).toBe('社会・小学 4 年生');
     });
 
     test('the assignment-only table has no category heading (one course), but keeps the mark', () => {

@@ -39,6 +39,13 @@ const shakeMicrobit = async (vm, times) => {
     }
 };
 
+// 「ちほうクイズをつくろう」の 3 問の答え（鳥取・宮城・香川。locale ごと・#2797）
+const REGION_ANSWERS = {
+    ja: ['ちゅうごく', 'とうほく', 'しこく'],
+    'ja-Hira': ['ちゅうごく', 'とうほく', 'しこく'],
+    en: ['Chugoku', 'Tohoku', 'Shikoku'],
+};
+
 // チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
 export const OPERATIONS = {
     'blocks-l1-key-sound': async ({ press }) => press(' '),
@@ -284,5 +291,38 @@ export const OPERATIONS = {
         await sleep(100);
         tilt.set('RIGHT');
         await sleep(100);
+    },
+    // コース「ちほうクイズをつくろう」（#2797）: 旗で聞かれた問題に答える。答えは locale ごと（REGION_ANSWERS）
+    'region-l1-ask': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        await answer(REGION_ANSWERS[locale][0]);
+        await sleep(2200);
+        vm.greenFlag();
+        await answer(REGION_ANSWERS[locale][1]);
+    },
+    'region-l1-score': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        for (const text of REGION_ANSWERS[locale]) await answer(text);
+    },
+    'region-l1-list': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        for (const text of REGION_ANSWERS[locale]) {
+            await answer(text);
+            await sleep(2100);
+        }
+    },
+    // 2 問目をまちがえる（宮城 → 中国地方）
+    'region-l1-weak': async ({ vm, answer, locale }) => {
+        vm.greenFlag();
+        const [first, , third] = REGION_ANSWERS[locale];
+        for (const text of [first, first, third]) {
+            await answer(text);
+            await sleep(2100);
+        }
+    },
+    // 足したスプライト（Buildings）を押す
+    'region-l1-intro': async ({ clickSprite }) => {
+        await clickSprite('Buildings');
+        await sleep(6300);
     },
 };
