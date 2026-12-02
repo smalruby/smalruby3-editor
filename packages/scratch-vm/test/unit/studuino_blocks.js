@@ -91,8 +91,8 @@ test('ポートのメニュー: 割り当てたポートだけを「部品 (ポ�
     const ext = new SmalrubotS1Blocks(runtime);
     // 既定はロボットカーの配線
     t.same(ext.studuinoIrPhotoreflectorPorts(), [
-        { text: 'IR photoreflector (A4)', value: 'A4' },
-        { text: 'IR photoreflector (A5)', value: 'A5' },
+        { text: 'infrared sensor (photoreflector) (A4)', value: 'A4' },
+        { text: 'infrared sensor (photoreflector) (A5)', value: 'A5' },
     ]);
     setStuduinoSettings(runtime, { mode: 'studuino', ports: { A6: 'light_sensor', A3: 'light_sensor' } });
     t.same(ext.studuinoLightSensorPorts(), [

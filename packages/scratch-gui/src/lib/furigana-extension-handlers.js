@@ -15,7 +15,7 @@ const STUDUINO_PART_LABELS = {
     buzzer: 'ブザー',
     light_sensor: '光センサー',
     sound_sensor: '音センサー',
-    ir_photoreflector: '赤外線フォトリフレクタ',
+    ir_photoreflector: '赤外線センサー（フォトリフレクタ）',
     temperature_sensor: '温度センサー',
     touch_sensor: 'タッチセンサー',
     push_switch: 'ボタン',

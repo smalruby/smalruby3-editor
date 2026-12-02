@@ -91,6 +91,9 @@ import {getCurrentChallenge} from '../reducers/lesson-mode.js';
 // === Smalruby: Start of classroom teacher work bar ===
 import {isTeacherWorkBarVisible} from '../lib/classroom-teacher-work.js';
 // === Smalruby: End of classroom teacher work bar ===
+// === Smalruby: Start of studuino mode extension button ===
+import {isStuduinoMode} from '../reducers/studuino-mode';
+// === Smalruby: End of studuino mode extension button ===
 
 import GUIComponent from '../components/gui/gui.jsx';
 import {GUIStoragePropType} from '../gui-config';
@@ -340,6 +343,9 @@ const mapStateToProps = (state, ownProps) => {
         // 課題バー（containers/lesson-mode.jsx）が出ているあいだ、その高さの分だけ本体を縮める
         lessonTaskBarVisible: Boolean(getCurrentChallenge(state)),
         // === Smalruby: End of lesson mode ===
+        // === Smalruby: Start of studuino mode extension button ===
+        studuinoMode: isStuduinoMode(state),
+        // === Smalruby: End of studuino mode extension button ===
         vm: state.scratchGui.vm
     };
 };

@@ -265,6 +265,9 @@ const GUIComponent = props => {
         // === Smalruby: Start of lesson mode ===
         lessonTaskBarVisible,
         // === Smalruby: End of lesson mode ===
+        // === Smalruby: Start of studuino mode extension button ===
+        studuinoMode,
+        // === Smalruby: End of studuino mode extension button ===
         cardsVisible,
         canChangeLanguage,
         canChangeColorMode,
@@ -971,6 +974,9 @@ const GUIComponent = props => {
                                         dnclMode={dnclMode}
                                         onExtensionButtonClick={onExtensionButtonClick}
                                         onRequestExitDnclMode={onRequestExitDnclMode}
+                                        // === Smalruby: Start of studuino mode extension button ===
+                                        studuinoMode={studuinoMode}
+                                        // === Smalruby: End of studuino mode extension button ===
                                     />
                                     {/* === Smalruby: End of DNCL extension button === */}
                                     <Box className={styles.watermark}>
@@ -1115,6 +1121,9 @@ GUIComponent.propTypes = {
     // === Smalruby: Start of lesson mode ===
     lessonTaskBarVisible: PropTypes.bool,
     // === Smalruby: End of lesson mode ===
+    // === Smalruby: Start of studuino mode extension button ===
+    studuinoMode: PropTypes.bool,
+    // === Smalruby: End of studuino mode extension button ===
     blocksId: PropTypes.string,
     canChangeLanguage: PropTypes.bool,
     canChangeColorMode: PropTypes.bool,

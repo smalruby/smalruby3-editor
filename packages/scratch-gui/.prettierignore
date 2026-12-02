@@ -631,6 +631,7 @@ test/unit/components/*
 !test/unit/components/genai-answer-steps-index-hints.test.jsx
 !test/unit/components/genai-answer-steps-words.test.jsx
 !test/unit/components/extension-button-dncl.test.jsx
+!test/unit/components/extension-button-studuino.test.jsx
 !test/unit/components/connected-step.test.jsx
 !test/unit/components/lesson-completed-toast.test.jsx
 !test/unit/components/lesson-completed-quiz.test.jsx
