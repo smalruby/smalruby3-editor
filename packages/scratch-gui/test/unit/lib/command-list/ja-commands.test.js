@@ -10,6 +10,7 @@ describe('command-list: snippetToCommandText', () => {
         expect(snippetToCommandText('もし ${1:条件} ならば:\n    ${2}')).toBe('もし □ ならば:\n    □');
         expect(snippetToCommandText('${1:i} を ${2:1} から ${3:10} まで')).toBe('i を 1 から 10 まで');
         expect(snippetToCommandText('表示する(${1})')).toBe('表示する(□)');
+        expect(snippetToCommandText('表示する($1)$0')).toBe('表示する(□)□');
     });
 });
 
@@ -61,5 +62,7 @@ describe('command-list: the Japanese commands', () => {
     test('takes a full-width colon too', () => {
         expect(JA_COMMAND_LANGUAGE.opensBlock('そうでなければ：')).toBe(true);
         expect(JA_COMMAND_LANGUAGE.opensBlock('表示する(":")')).toBe(false);
+        expect(JA_COMMAND_LANGUAGE.opensBlock('もし x > 0 ならば:  # 正のとき')).toBe(true);
+        expect(JA_COMMAND_LANGUAGE.opensBlock('表示する(x)  # 例:')).toBe(false);
     });
 });

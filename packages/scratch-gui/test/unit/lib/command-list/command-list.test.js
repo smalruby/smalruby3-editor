@@ -189,6 +189,27 @@ describe('command-list: insertCommand (a statement)', () => {
         expect(r.text).toBe('x = 12\nputs(□)');
     });
 
+    test('goes at the indent of the line when the cursor is in the indent', () => {
+        const r = insert('3.times do\n  x = 1', 11, 11, 'puts');
+        expect(r.text).toBe('3.times do\n  puts(□)\n  x = 1');
+        expect(r.selection).toEqual({ start: 18, end: 19 });
+    });
+
+    test('goes after the spaces of a line of spaces when the cursor is in them', () => {
+        const r = insert('  ', 0, 0, 'puts');
+        expect(r.text).toBe('  puts(□)');
+    });
+
+    test('copies a full-width space indent', () => {
+        const r = insert('\u3000\u3000x = 1', 6, 6, 'puts');
+        expect(r.text).toBe('\u3000\u3000x = 1\n\u3000\u3000puts(□)');
+    });
+
+    test('goes at the start of a text that starts with a line end', () => {
+        const r = insert('\nx = 1', 0, 0, 'puts');
+        expect(r.text).toBe('puts(□)\nx = 1');
+    });
+
     test('keeps the CRLF line ends of the text', () => {
         const r = insert('a\r\nb', 1, 1, 'puts');
         expect(r.text).toBe('a\r\nputs(□)\r\nb');

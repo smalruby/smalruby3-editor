@@ -7,17 +7,18 @@
 // reading in hiragana for the search. The operators, the variables and the
 // arrays have no snippet, so their written forms are here.
 import { DNCL_SNIPPETS } from '../../containers/ruby-tab/dncl-snippets';
+import { codeOfLine } from '../dncl/dncl-trailing-comment';
 import { BLANK, defineCommandLanguage } from './command-list';
 
 /**
  * The written form of a snippet: a placeholder of a word (`${1:条件}`) or an
- * empty one (`${2}`) is a blank, and one of a value (`${1:i}`, `${3:10}`) keeps
+ * empty one (`${2}`, `$0`) is a blank, and one of a value (`${1:i}`, `${3:10}`) keeps
  * the value, so a loop reads as an example (`i を 1 から 10 まで`).
  * @param {string} insertText - The snippet in the syntax of Monaco.
  * @returns {string} The written form.
  */
 const snippetToCommandText = (insertText) =>
-    insertText.replace(/\$\{\d+(?::([^}]*))?\}/g, (_, value) =>
+    insertText.replace(/\$(?:\d+|\{\d+(?::([^}]*))?\})/g, (_, value) =>
         value && /^[A-Za-z0-9_]+$/.test(value) ? value : BLANK,
     );
 
@@ -276,12 +277,13 @@ const JA_COMMANDS = [
 
 /**
  * The Japanese tab: the inside of a block is 4 spaces deeper, and a line that
- * ends with a colon (`もし … ならば:`, also a full-width one) opens a block.
+ * ends with a colon (`もし … ならば:`, also a full-width one, and before a
+ * `# comment`) opens a block.
  */
 const JA_COMMAND_LANGUAGE = defineCommandLanguage({
     id: 'ja',
     indentUnit: '    ',
-    opensBlock: (line) => /[:：]\s*$/.test(line),
+    opensBlock: (line) => /[:：]$/.test(codeOfLine(line)),
     commands: JA_COMMANDS,
 });
 

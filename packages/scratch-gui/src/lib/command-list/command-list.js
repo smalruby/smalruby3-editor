@@ -95,7 +95,7 @@ const filterCommands = (language, query) => {
  * @param {number} offset - The offset.
  * @returns {number} The start.
  */
-const lineStartOf = (text, offset) => text.lastIndexOf('\n', offset - 1) + 1;
+const lineStartOf = (text, offset) => (offset <= 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1);
 
 /**
  * The end of the line that has the offset, before its line end (`\n` or `\r\n`).
@@ -108,6 +108,14 @@ const lineEndOf = (text, offset) => {
     if (newline < 0) return text.length;
     return text[newline - 1] === '\r' ? newline - 1 : newline;
 };
+
+/**
+ * The indent at the start of a text (spaces, tabs and the full-width space,
+ * which the Japanese mode reads as an indent too).
+ * @param {string} text - The text.
+ * @returns {string} The indent.
+ */
+const leadingIndent = (text) => text.match(/^[ \t\u3000]*/)[0];
 
 /**
  * The blank at or after an offset, going round to the first one, for Tab.
@@ -126,7 +134,8 @@ const findNextBlank = (text, offset) => {
  *
  * - A value goes at the cursor, in place of the selection (a selected blank).
  * - A statement goes at the cursor when only spaces are before it on the line
- *   (and the rest of the line goes to its own line). With text before it, it
+ *   (and the rest of the line goes to its own line); in the indent of a line,
+ *   it goes at the indent of the line. With text before it, it
  *   goes on a new line after the line, at its indent, one level deeper when the
  *   line opens a block. So a statement never breaks a line in two.
  *
@@ -154,19 +163,24 @@ const insertCommand = ({ text, selectionStart, selectionEnd }, command, language
         const lineStart = lineStartOf(text, selectionStart);
         const before = text.slice(lineStart, selectionStart);
         if (before.trim() === '') {
-            commandText = withIndent(before, '');
             const lineEnd = lineEndOf(text, selectionEnd);
             const rest = text.slice(selectionEnd, lineEnd);
+            // The cursor in the indent of a line (a click at its left) puts the
+            // command at the indent of the line, not in the middle of it, so the
+            // command and the rest of the line keep a right indent.
+            const restIndent = leadingIndent(rest);
+            const indent = before + restIndent;
+            commandText = withIndent(indent, restIndent);
             edit = {
                 start: selectionStart,
-                end: selectionEnd,
-                text: rest.trim() === '' ? commandText : commandText + eol + before,
+                end: selectionEnd + restIndent.length,
+                text: rest.trim() === '' ? commandText : commandText + eol + indent,
             };
             commandStart = selectionStart;
         } else {
             const lineEnd = lineEndOf(text, selectionEnd);
             const line = text.slice(lineStartOf(text, selectionEnd), lineEnd);
-            let indent = line.match(/^[ \t]*/)[0];
+            let indent = leadingIndent(line);
             if (language.opensBlock(line)) indent += language.indentUnit;
             commandText = withIndent(indent, indent);
             edit = { start: lineEnd, end: lineEnd, text: eol + commandText };
