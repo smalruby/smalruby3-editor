@@ -82,4 +82,5 @@ firewall を変えなくてよいので、これを先に頼む。
   `playwright-chromium` の postinstall がブラウザを落とし、Playwright が runner の OS（ubuntu-26.04）に
   対応していないと `Playwright does not support chromium on ubuntu26.04-x64` で落ちる。
   `.github/actions/install-dependencies` で `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` を付けて回避。
-- **apt の取得の一時的な失敗**（libpango など）: 流し直すと通る。
+- **apt の取得の一時的な失敗**（libpango など）: 流し直すと通る。apt は node_modules の
+  キャッシュが外れたとき（lock を変えた PR など）だけ走る。

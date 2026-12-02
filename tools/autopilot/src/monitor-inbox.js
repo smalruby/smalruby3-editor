@@ -252,6 +252,43 @@ function recommendedAnswers(entry, notes) {
 }
 
 /**
+ * 選択肢の頭に出す印（A・B・C…）。key は機械のための id で、セッションの質問では `quarter1` のように
+ * 長いので画面に出さない（1 文字の枠からはみ出して文に重なった・#2808）。26 個を超えたら番号にする。
+ * @param {number} i 選択肢の並び順（0 始まり）
+ * @returns {string}
+ */
+function optionMark(i) {
+    return i >= 0 && i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+}
+
+/**
+ * 畳んだ行と「AI に任せる」のボタンに出す推奨の言い方。key は出さず、1 問なら「印＋ラベルの頭」、
+ * 2 問以上なら「Q1: A・Q2: B」（#2808）。推奨の無い問い・選択肢に無い推奨は飛ばす。
+ * ブラウザへ埋め込むので、ほかの関数を呼ばない（印の計算は optionMark と同じ）。
+ * @param {object} entry monitorQuestions の 1 件
+ * @returns {string} 推奨が 1 つも無ければ空
+ */
+function recommendedSummary(entry) {
+    const MAX = 12;
+    const qs = (entry && entry.questions) || [];
+    const parts = [];
+    qs.forEach((q, qi) => {
+        const opts = q.options || [];
+        const i = q.recommended ? opts.findIndex((o) => o.key === q.recommended) : -1;
+        if (i < 0) return;
+        const mark = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+        if (qs.length === 1) {
+            const label = String(opts[i].label || '');
+            const head = Array.from(label);
+            parts.push(mark + (label ? ' ' + (head.length > MAX ? head.slice(0, MAX).join('') + '…' : label) : ''));
+        } else {
+            parts.push('Q' + (qi + 1) + ': ' + mark);
+        }
+    });
+    return parts.join('・');
+}
+
+/**
  * 人間が選んだ答え（とメモ）。`requireAll` のときは全部の質問に選んだ答えがあるときだけ ok。
  * 「メモだけ保存」では選んだ答えかメモのある質問だけを送る（どちらも無い質問は送らない）。
  * @param {object} entry monitorQuestions の 1 件
@@ -459,12 +496,12 @@ function renderMiniMarkdown(src) {
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 };
