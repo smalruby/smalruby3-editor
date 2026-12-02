@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (DNCL to Ruby transpiler) ===
 import { jaToRuby } from '@smalruby/ja-notation';
 import { DnclSourceMap } from './dncl-source-map';
+import { findBlanks } from './dncl-validator';
 import { jaNotationErrors } from './ja-notation-errors';
 import { SMALRUBY_JA_NOTATION } from './ja-notation-table';
 
@@ -21,6 +22,11 @@ import { SMALRUBY_JA_NOTATION } from './ja-notation-table';
  *   `DnclSourceMap` between `source` and `ruby`, or `null` on errors).
  */
 const dnclToRuby = (source) => {
+    // A blank `□` left from the list of commands is told before anything
+    // else, at the `□` (issue #2776): the line around it is not finished, so
+    // the other errors of the line would only mislead.
+    const blanks = findBlanks(source);
+    if (blanks.length > 0) return { ruby: null, errors: blanks, sourceMap: null };
     let result;
     try {
         result = jaToRuby(source, SMALRUBY_JA_NOTATION);

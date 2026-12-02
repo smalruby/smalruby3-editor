@@ -39,6 +39,7 @@ import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
 import {
+    BLANK_ERROR_ID,
     FORBIDDEN_PREFIX_ERROR_ID,
     isRubyCommandName,
     POST_TEST_LOOP_ERROR_ID,
@@ -918,6 +919,14 @@ const RubyTab = (props) => {
     const dnclErrorText = useCallback(
         (err) => {
             if (err.id === POST_TEST_LOOP_ERROR_ID) return dnclPostTestLoopErrorMessage;
+            // A blank `□` left from the list of commands (Issue #2776).
+            if (err.id === BLANK_ERROR_ID) {
+                return intl.formatMessage({
+                    id: 'gui.rubyTab.dnclBlankError',
+                    defaultMessage:
+                        'Write something in the place of □ (delete □ and write a value, a name or an expression).',
+                });
+            }
             // Ruby prism cannot read (Japanese typed in the Ruby tab): its words are Japanese, as
             // the Japanese tab is only in the Japanese locales (Issue #2547).
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
@@ -1975,6 +1984,7 @@ const RubyTab = (props) => {
         const lines = dnclDisplayCode.split('\n');
         const translated = (err) =>
             err.id === POST_TEST_LOOP_ERROR_ID ||
+            err.id === BLANK_ERROR_ID ||
             err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
             err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
             err.id === FORBIDDEN_PREFIX_ERROR_ID;
@@ -1987,9 +1997,11 @@ const RubyTab = (props) => {
             .filter((err) => err.line <= lines.length)
             .map((err) => {
                 const lineEnd = lines[err.line - 1].length + 1;
-                // A command, a number and `@` / `$` (issue #1674) are marked where they are written.
+                // A command, a number, `@` / `$` (issue #1674) and a blank `□` (issue #2776) are
+                // marked where they are written.
                 const command =
                     (err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
+                        err.id === BLANK_ERROR_ID ||
                         err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
                         err.id === FORBIDDEN_PREFIX_ERROR_ID) &&
                     err.column + err.name.length <= lineEnd;
