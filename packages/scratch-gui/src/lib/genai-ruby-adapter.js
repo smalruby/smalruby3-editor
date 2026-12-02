@@ -147,10 +147,11 @@ export const makeRubyTabAdapterFactory =
             };
         };
 
-        const buildPrompt = ({ kindLabel, text, assignmentName }) => {
+        const buildPrompt = ({ kindId, kindLabel, text, assignmentName }) => {
             // DNCL: the code in the editor as it is; DNCL has no sounds, costumes or events.
             if (isDncl()) {
                 return buildDnclTabPrompt({
+                    kindId,
                     kindLabel,
                     text,
                     code: editorCode(),

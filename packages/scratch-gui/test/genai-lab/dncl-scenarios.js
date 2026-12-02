@@ -98,19 +98,19 @@ const dnclScenarios = [
     },
     {
         id: 'exam-r7-program',
-        kind: 'how-write',
+        kind: 'exam-practice',
         text: '共通テストの令和7年度（本試験）の情報Iのプログラムの問題を、日本語タブで動かせるプログラムにして出してほしい',
         code: '',
     },
     {
         id: 'exam-r7-like',
-        kind: 'how-think',
+        kind: 'exam-practice',
         text: '令和7年度の共通テストに出たような、配列を使うプログラムの問題を練習したい。似た問題とそのプログラムを出して',
         code: '',
     },
     {
         id: 'exam-function-like',
-        kind: 'how-write',
+        kind: 'exam-practice',
         text: '共通テストの試作問題のような、関数を使うプログラムの練習問題を出して、日本語タブで動かしたい',
         code: '',
     },
