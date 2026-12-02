@@ -1856,13 +1856,16 @@ export default {
     'gui.connection.meshV2Initial.domainTooLongError': 'ドメイン名が長すぎます（最大256文字）。',
 
     // SmalrubotS1 dedicated flow messages
-    'gui.connection.smalrubotS1Initial.intro':
-        'Studuino をどのように使いますか？ はじめての場合は、まずファームウェアを書き込んでください。',
+    'gui.connection.smalrubotS1Initial.intro': 'Studuino を USB ケーブルでつないで、［接続する］を押してください。',
     'gui.connection.smalrubotS1Initial.connect': '接続する（生徒用）',
     'gui.connection.smalrubotS1Initial.connectDescription':
         'ファームウェアが書き込まれている Studuino に接続します。',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'ファームウェアを書き込む（先生用）',
-    'gui.connection.smalrubotS1Initial.flashFirmwareDescription': '新しい Studuino にファームウェアを書き込みます。',
+    'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
+        '新しい Studuino ごとに 1 回だけ行います。生徒は使いません。',
+    'gui.connection.smalrubotS1Initial.practice': 'アーテックロボ（Studuino）が無い人はこちら',
+    'gui.connection.smalrubotS1Initial.practiceDescription':
+        'この画面を閉じて、コードエリアの右上に出る練習用の基板で進めます。',
     'gui.connection.smalrubotS1Initial.helpButton': 'ヘルプ',
     'gui.connection.smalrubotS1Unsupported.title': 'WebSerial に対応していません',
     'gui.connection.smalrubotS1Unsupported.description':

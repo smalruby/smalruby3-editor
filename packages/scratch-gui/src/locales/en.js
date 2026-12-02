@@ -1565,12 +1565,15 @@ export default {
         'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Do you still want to join?',
 
     // SmalrubotS1 dedicated flow messages
-    'gui.connection.smalrubotS1Initial.intro':
-        'How do you want to use Studuino? If this is your first time, please write the firmware first.',
+    'gui.connection.smalrubotS1Initial.intro': 'Connect the Studuino with a USB cable and press "Connect".',
     'gui.connection.smalrubotS1Initial.connect': 'Connect (for students)',
     'gui.connection.smalrubotS1Initial.connectDescription': 'Connect to a Studuino with firmware already written.',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'Write firmware (for teachers)',
-    'gui.connection.smalrubotS1Initial.flashFirmwareDescription': 'Write firmware to a new Studuino.',
+    'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
+        'Only once for each new Studuino. Students do not need this.',
+    'gui.connection.smalrubotS1Initial.practice': 'No ArtecRobo (Studuino)? Click here',
+    'gui.connection.smalrubotS1Initial.practiceDescription':
+        'Close this window and go on with the practice board shown at the upper right of the code area.',
     'gui.connection.smalrubotS1Initial.helpButton': 'Help',
     'gui.connection.smalrubotS1Unsupported.title': 'WebSerial is not supported',
     'gui.connection.smalrubotS1Unsupported.description':

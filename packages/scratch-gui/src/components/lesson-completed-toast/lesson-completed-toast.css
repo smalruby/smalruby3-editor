@@ -33,6 +33,26 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     --accent: $motion-primary;
     --accent-ink: $motion-primary;
     --accent-on: $ui-white;
+    /* ふわっと出す（#2672）。急に出ると作業に割り込まれた感じがするため、少し上からフェードで入れる */
+    animation: toast-fade-in 0.45s ease-out;
+}
+
+@keyframes toast-fade-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -0.5rem);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+/* 動きを減らす設定の人には、動かさずにすぐ出す */
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        animation: none;
+    }
 }
 
 /* いっとき隠す（hidden 属性。.toast の display: flex が UA の display: none より強いので書く） */

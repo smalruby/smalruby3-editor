@@ -141,6 +141,27 @@ describe('StuduinoPracticeBoard container', () => {
         expect(screen.getByTestId('studuino-practice-board-servo-degree')).toHaveTextContent('45°');
     });
 
+    // 印は文字ではなく大きめの絵（SVG）で、停止・正転・逆転で形がちがう（#2673）
+    test('draws a large icon for each DC motor direction', () => {
+        const { vm, emit } = makeVm();
+        renderContainer({ vm });
+        const iconOf = (port) => screen.getByTestId(`studuino-practice-board-motor-${port}-icon`);
+        expect(iconOf('M1').tagName.toLowerCase()).toBe('svg');
+        expect(Number(iconOf('M1').getAttribute('width'))).toBeGreaterThanOrEqual(20);
+        expect(iconOf('M1')).toHaveAttribute('data-icon', 'stop');
+
+        act(() => {
+            emit(
+                makeState({
+                    motors: { M1: { direction: 'normal', speed: 50 }, M2: { direction: 'reverse', speed: 50 } },
+                }),
+            );
+        });
+        expect(iconOf('M1')).toHaveAttribute('data-icon', 'normal');
+        expect(iconOf('M2')).toHaveAttribute('data-icon', 'reverse');
+        expect(iconOf('M1').innerHTML).not.toBe(iconOf('M2').innerHTML);
+    });
+
     test('while a real board is connected, says so and has no controls', () => {
         const { vm, emit } = makeVm();
         renderContainer({ vm });
