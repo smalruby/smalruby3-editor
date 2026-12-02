@@ -41,13 +41,19 @@
 
 ### カタログ（課題ボード →「みんなの課題からさがす」）
 
+ボードのサブ画面（左上の ✕ で課題一覧へ戻る・ボードの中身は隠す）。絞り込み（学校の種類・教科・学年・タグ）はラベル付きで、選ぶとすぐ絞り込む（タグは Enter か、入力が止まって 0.5 秒で）。カードの学校・教科・学年は補助の文字、タグは「#タグ」、推薦は緑の枠・限定公開は灰色の枠の札（文字で意味を書く）。
+
 ![カタログ](screenshots/0102-catalog.png)
 
 ### 詳細プレビュー（クレジット・補足資料リンク・取り込み）
 
+1 枚のサブ画面（左上の ✕ で一覧へ・見出しは課題の題）。主ボタンは右下の［このクラスに取り込む］1 つ（左に［キャンセル］）。取り下げる・再公開・通報は見出しの行の右端の ⋮ へ（自分の限定公開の「みんなの課題に公開」は ⋮ の先頭）。通報は ⋮ から開く小さなダイアログで、理由の欄にラベル「通報の理由」。
+
 ![詳細プレビュー](screenshots/0103-detail.png)
 
 ### 取り込み完了（ボードに新しい課題として出現）
+
+課題一覧の上に成功のアラート（デザインシステムの成功の色の組）が出て、「課題を開く」で取り込んだ課題を開ける。
 
 ![取り込み完了](screenshots/0104-imported.png)
 
@@ -88,7 +94,7 @@
 | ファイル | 役割 |
 |---------|------|
 | `src/components/classroom-modal/shared-assignment-form.jsx` | 共有フォーム（属性・URL ガイダンス・CC BY 同意） |
-| `src/components/classroom-modal/shared-assignment-catalog.jsx` | カタログ（一覧・絞り込み・詳細・取り込み・自分の投稿・通報） |
+| `src/components/classroom-modal/shared-assignment-catalog.jsx` | カタログ（一覧・絞り込み・詳細・取り込み・自分の投稿・通報のダイアログ）。一覧と詳細は `TeacherSubView` のサブ画面 |
 | `src/containers/use-shared-assignments.js` | 共有/カタログの状態管理フック |
 | `src/lib/shared-assignment-taxonomy.js` | 学校種×教科の語彙（サーバーのミラー）+ parseTags |
 | `src/lib/shared-author-profile.js` | プロフィールの localStorage 永続化 |

@@ -882,3 +882,55 @@ describe('TeacherAssignmentBoard — the create menu has an icon on each item (#
         expect(hr.nextElementSibling.getAttribute('data-testid')).toBe('classroom-board-create-topic');
     });
 });
+
+describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
+    const catalogShared = (over = {}) => ({
+        showCatalog: true,
+        catalogTab: 'all',
+        catalogItems: [],
+        catalogCursor: null,
+        catalogLoading: false,
+        sharedDetail: null,
+        lastImported: null,
+        reportSent: false,
+        broadenTarget: null,
+        broadenDone: false,
+        handleOpenCatalog: jest.fn(),
+        handleCloseCatalog: jest.fn(),
+        handleCatalogTabChange: jest.fn(),
+        handleApplyCatalogFilters: jest.fn(),
+        handleLoadMoreCatalog: jest.fn(),
+        handleOpenSharedDetail: jest.fn(),
+        handleCloseSharedDetail: jest.fn(),
+        handleImportShared: jest.fn(),
+        handleSetSharedStatus: jest.fn(),
+        handleReportShared: jest.fn(),
+        handleOpenPasscodeImport: jest.fn(),
+        handleOpenShareFor: jest.fn(),
+        ...over,
+    });
+
+    test('the catalog is a sub view: the board is hidden and the path ends with みんなの課題 (A1)', () => {
+        renderStream({ shared: catalogShared() });
+        expect(byTestId('shared-catalog')).toBeInTheDocument();
+        expect(byTestId('classroom-board-tab-classwork')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-create-menu')).not.toBeInTheDocument();
+        expect(byTestId('classroom-breadcrumbs').textContent).toMatch(/みんなの課題$/);
+    });
+
+    test('after an import, a success alert links to the imported assignment (A13)', () => {
+        const props = defaultProps();
+        renderBoard({
+            ...props,
+            shared: catalogShared({
+                showCatalog: false,
+                lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+            }),
+        });
+        const alert = byTestId('shared-import-success');
+        expect(alert).toHaveAttribute('role', 'status');
+        expect(alert.textContent).toContain('ねこあつめ入門');
+        fireEvent.click(byTestId('shared-import-open'));
+        expect(props.onSelectClassroom).toHaveBeenCalledWith('c9');
+    });
+});

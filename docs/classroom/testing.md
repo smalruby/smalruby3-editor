@@ -553,30 +553,33 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-shared-catalog` | button (menuitem) | 作成メニューの「みんなの課題からさがす」 |
 | `classroom-board-passcode-import` | button (menuitem) | 作成メニューの「合言葉で取り込み」 |
 | `classroom-board-share-{classroomId}` | button (menuitem) | 課題行の ⋮ の「共有」（説明ページかスターターがある課題だけ） |
-| `shared-catalog` | div | みんなの課題カタログ（ボード内に展開） |
-| `shared-catalog-close` | button | カタログを閉じる |
+| `shared-catalog` | div | みんなの課題カタログ（ボードのサブ画面。開いている間はボードの中身を隠す） |
+| `shared-catalog-close` | button | 左上の ✕（名前は「課題一覧に戻る」）。課題一覧に戻る |
 | `shared-catalog-tab-all` / `shared-catalog-tab-mine` | button | すべて / 自分の投稿 タブ |
-| `shared-catalog-filter-level/subject/grade/tag` | select/input | 絞り込み（学校種・教科・学年・タグ） |
-| `shared-catalog-filter-apply` | button | 絞り込み実行 |
-| `shared-catalog-list` / `shared-catalog-item-{id}` / `shared-catalog-open-{id}` | ul/li/button | カード一覧（属性バッジ・投稿者・取り込み回数） |
+| `shared-catalog-filter-level/subject/grade/tag` | select/input | 絞り込み（学校の種類・教科・学年・タグ。ラベル付き）。選ぶとすぐ絞り込む。タグは Enter か、入力が止まって 0.5 秒で |
+| `shared-catalog-list` / `shared-catalog-item-{id}` / `shared-catalog-open-{id}` | ul/li/button | カード一覧（学校・教科・学年の補助の文字・「#タグ」・投稿者・取り込み回数） |
 | `shared-catalog-load-more` | button | 次ページ読み込み（cursor があるときのみ） |
 | `shared-catalog-empty` | p | 空メッセージ |
-| `shared-catalog-detail` | div | 詳細プレビュー |
-| `shared-detail-close` | button | 一覧に戻る |
+| `shared-catalog-detail` | div | 詳細（サブ画面。見出しは課題の題） |
+| `shared-detail-close` | button | 左上の ✕（名前は「みんなの課題に戻る」）。一覧に戻る |
+| `shared-detail-cancel` | button | 右下の［キャンセル］。一覧に戻る |
+| `shared-detail-more-menu` / `shared-detail-more-menu-list` | button/div | 見出しの行の右端の ⋮ とその中身 |
 | `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行 |
+| `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字 |
 | `shared-detail-starter` | p | スターター付きの説明 |
-| `shared-detail-url` | button | 補足資料リンク（クリックで確認表示） |
-| `shared-detail-url-confirm` / `shared-detail-url-open` / `shared-detail-url-cancel` | span/a/button | 外部ドメイン名付き確認 →「開く」（rel=noopener・新規タブ） |
-| `shared-detail-import` | button | このクラスに取り込む（published のみ表示） |
-| `shared-detail-report` | button | 通報フォームを開く（他人の投稿のみ） |
-| `shared-report-form` / `shared-report-reason` / `shared-report-submit` | div/textarea/button | 通報理由（必須）と送信 |
+| `shared-detail-url` | button | 補足資料（テキストボタン＋「↗」。押すと確認を出す） |
+| `shared-detail-url-confirm` / `shared-detail-url-open` / `shared-detail-url-cancel` | span/a/button | 外部ドメイン名付き確認 →「開く ↗」（rel=noopener・新規タブ） |
+| `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
+| `shared-detail-report` | button (menuitem) | ⋮ の「通報」（他人の投稿のみ） |
+| `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | form/textarea/button/button | 通報の小さなダイアログ（ラベル「通報の理由」・必須）と［キャンセル］［通報する］ |
 | `shared-report-sent` | p | 通報完了メッセージ |
-| `shared-detail-unlist` / `shared-detail-republish` | button | 自分の投稿の取り下げ / 再公開 |
-| `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開 / 推薦 バッジ（#1110） |
+| `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる / 再公開（自分の投稿） |
+| `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
 | `shared-detail-recommended-note` | p | 自分の限定公開が推薦を受けたときの注記（#1110） |
-| `shared-detail-broaden` | button | 「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
+| `shared-detail-broaden` | button (menuitem) | ⋮ の先頭の「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
 | `shared-broaden-done` | p | 全体公開の完了メッセージ（#1110） |
-| `shared-import-success` | p | 取り込み完了メッセージ（ボード上） |
+| `shared-import-success` | div | 取り込み完了の成功のアラート（ボード上） |
+| `shared-import-open` | button | 成功のアラートの「課題を開く」。取り込んだ課題を開く |
 | `classroom-share-suggestion-banner` / `classroom-share-suggestion-open` | div/button | 共有推奨バナーと「共有フォームを開く」CTA（#1106） |
 | `classroom-board-share-suggested-{classroomId}` | span | ボード行の「共有おすすめ」マーク（#1106） |
 | `classroom-teacher-header` | header | 紫のヘッダー（「← エディタに戻る｜クラス管理 › …」・ベル・アバター） |
