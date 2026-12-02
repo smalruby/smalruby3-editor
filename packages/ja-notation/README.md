@@ -82,7 +82,7 @@ npm run test:unit --workspace=packages/ja-notation
 データの中の `table` は、各実装がテストの中で作る表の名前です:
 
 - `none`: 表なし（名前はローカル変数、関数なし）
-- `plain`: `表示する` だけが `puts`
+- `plain`: `表示する` が `puts`、`整数(x)` が `x.to_i`（引数の要る関数）
 - `gets`: 入力が `gets` だけの値（`x = gets`、`【整数を入力】` は `gets.to_i`）。Ruby → 日本語では、入力だけを代入する行を入力として読む（表の `input.kindOfAlone`）
 - `keywords`: Ruby がキーワード引数をとる関数（`記録する(x)` は `record(result: x)`、`置く(a, b, c)` は `place(a, at: b, size: c)`）
 

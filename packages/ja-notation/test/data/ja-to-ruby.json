@@ -1,5 +1,5 @@
 {
-    "about": "jaToRuby(ja, table): the Ruby and the Japanese line of each Ruby line, or the errors (on Japanese lines) when there is no Ruby. The tables are made by each implementation: \"none\" is no table (names are local variables, no function), \"plain\" has only 表示する → puts, \"gets\" has the inputs as gets alone (see README.md).",
+    "about": "jaToRuby(ja, table): the Ruby and the Japanese line of each Ruby line, or the errors (on Japanese lines) when there is no Ruby. The tables are made by each implementation: \"none\" is no table (names are local variables, no function), \"plain\" has 表示する → puts and 整数(x) → x.to_i, \"gets\" has the inputs as gets alone (see README.md).",
     "cases": [
         {
             "title": "an assignment",
@@ -179,6 +179,55 @@
                     "name": "move"
                 }
             ]
+        },
+        {
+            "title": "a function of the table without () in an expression is an error",
+            "table": "plain",
+            "ja": "x = 表示する",
+            "errors": [
+                {
+                    "code": "missing-parentheses",
+                    "message": "「表示する()」のように「()」を付けてください",
+                    "line": 1,
+                    "column": 4,
+                    "name": "表示する"
+                }
+            ]
+        },
+        {
+            "title": "a function of the table without () alone on a line is an error",
+            "table": "plain",
+            "ja": "表示する",
+            "errors": [
+                {
+                    "code": "missing-parentheses",
+                    "message": "「表示する()」のように「()」を付けてください",
+                    "line": 1,
+                    "column": 0,
+                    "name": "表示する"
+                }
+            ]
+        },
+        {
+            "title": "a name of a function of the table that needs arguments is a variable (a variable of the sprite may have it)",
+            "table": "plain",
+            "ja": "x = 整数",
+            "ruby": "x = 整数",
+            "jaLines": [1]
+        },
+        {
+            "title": "a name of the table given a value is a variable",
+            "table": "plain",
+            "ja": "表示する = 1\nx = 表示する",
+            "ruby": "表示する = 1\nx = 表示する",
+            "jaLines": [1, 2]
+        },
+        {
+            "title": "a defined function without () is a call",
+            "table": "none",
+            "ja": "関数 f():\n⎿x = 1\ny = f",
+            "ruby": "def f()\n  x = 1\nend\ny = f",
+            "jaLines": [1, 2, 2, 3]
         },
         {
             "title": "the settings: indexes from 1",

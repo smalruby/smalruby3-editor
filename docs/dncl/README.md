@@ -328,6 +328,7 @@ ja-notation の誤りは `ja-notation-errors.js` が、生徒に見えている�
 | `bad-number` | 「「0x5」は日本語タブでは書けない数の書き方です（…）」（`unsupportedNumber`） |
 | `post-test-loop` | 後判定の繰り返しの文（`postTestLoop`） |
 | `unknown-command` | 「「move」は日本語タブでは書けない命令です。ルビータブでは書けます。」、日本語の名前は「「差分」は定義されていない関数です。「関数 差分(…):」で定義してください。」（`unsupportedCommand`） |
+| `missing-parentheses`（引数無しで呼べる表の関数を `()` 無しで書いた。`x = 乱数`） | 「「乱数()」のように「()」を付けてください」（ja-notation の文のまま。変数として読んで書いたとおりに動かないのを防ぐ。プログラムで値を入れた同じ名前の変数と、`関数` で定義した名前は対象外） |
 | `no-ja-form` | 「「case」は日本語タブでは書けません。ルビータブでは書けます。」（`unsupportedNotation`。Ruby → 日本語だけ） |
 | `stage-variable` | 「ステージの変数（$a）は日本語タブでは書けません。ルビータブでは書けます。」（`stageVariable`。Ruby → 日本語だけ） |
 | `unclosed` / `empty-block` / `block`（閉じのことば・`そうでなければ`） | 下の「閉じ忘れのエラー」の文 |
