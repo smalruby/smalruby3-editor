@@ -4694,10 +4694,9 @@ const MBIT_STEPS = { ja: '$歩数', 'ja-Hira': '$ほすう', en: '$steps' };
 const MBIT_STEPS_NAMES = ['歩数', 'ほすう', 'steps'];
 const mbitCode = (make) => Object.fromEntries(Object.entries(MBIT_STEPS).map(([locale, v]) => [locale, make(v)]));
 const MBIT_SHAKE = 'microbit.when("shake") do\n';
+const mbitCountUp = (v) => `${MBIT_SHAKE}  ${v} += 1\n  microbit.display_text(${v})\nend\n`;
 const MBIT_PEDOMETER = mbitCode(
-    (v) =>
-        `when_flag_clicked do\n  ${v} = 0\n  microbit.display_text(${v})\nend\n\n` +
-        `${MBIT_SHAKE}  ${v} += 1\n  microbit.display_text(${v})\nend\n`,
+    (v) => `when_flag_clicked do\n  ${v} = 0\n  microbit.display_text(${v})\nend\n\n${mbitCountUp(v)}`,
 );
 const MBIT_DICE = `${MBIT_SHAKE}  microbit.display_text(rand(1..6))\nend\n`;
 const MBIT_TILT_CODE =
@@ -4766,7 +4765,8 @@ const mbitLesson1 = defineLesson({
                     spotlight: true,
                 },
                 { target: HINT_TARGETS.PALETTE, blocks: `${MBIT_SHAKE}end\n` },
-                { target: HINT_TARGETS.CODE_AREA, blocks: MBIT_PEDOMETER },
+                // ふったときのハットの下につなげる 2 つ（文言が「その下に」なので、ハットとつないだ 1 つのかたまり）
+                { target: HINT_TARGETS.CODE_AREA, blocks: mbitCode(mbitCountUp) },
                 // 旗で 0 にもどしてから、micro:bit をふる
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -4793,7 +4793,7 @@ const mbitLesson1 = defineLesson({
         {
             id: 'mbit-l1-dice',
             advanced: true,
-            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
             task: challengeMessage('mbit-l1-dice', 'task'),
             setup: MBIT_START,
             allowedBlocks: {
@@ -4821,7 +4821,7 @@ const mbitLesson1 = defineLesson({
         {
             id: 'mbit-l1-tilt',
             advanced: true,
-            card: { category: CATEGORIES.MOTION, main: CATEGORIES.EXTENSIONS },
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.EXTENSIONS },
             task: challengeMessage('mbit-l1-tilt', 'task'),
             setup: MBIT_START,
             allowedBlocks: {

@@ -50,11 +50,14 @@ describe('コースの一覧（#2794）', () => {
         fireEvent.click(getByTestId('classroom-lesson-course-category-hardware'));
         expect(rowIds(getByTestId)).toEqual(['jidou-sensor-motor']);
 
-        fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-upper'));
+        fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-middle'));
         expect(getByTestId('classroom-lesson-course-empty')).toBeInTheDocument();
 
+        fireEvent.click(getByTestId('classroom-lesson-course-audience-elementary-upper'));
+        expect(rowIds(getByTestId)).toEqual(['manpokei-wo-tsukurou']);
+
         fireEvent.click(getByTestId('classroom-lesson-course-category-all'));
-        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'seitakakkei-wo-kakou']);
+        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'seitakakkei-wo-kakou', 'manpokei-wo-tsukurou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
         expect(rowIds(getByTestId)).toHaveLength(COURSES.length);

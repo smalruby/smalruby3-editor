@@ -758,12 +758,13 @@ describe('required and advanced challenges (#2793)', () => {
         expect(defineLesson({ id: 'x', checkCount: 5, challenges: FIVE }).checkCount).toBe(3);
     });
 
-    test('only the polygon course has advanced challenges (the others stay all required)', () => {
+    test('only the polygon and micro:bit courses have advanced challenges (the others stay all required)', () => {
+        const withAdvanced = ['seitakakkei-wo-kakou', 'manpokei-wo-tsukurou'];
         COURSES.forEach((c) =>
             [...c.warmupLessons, ...c.lessons].forEach((lesson) => {
                 const status = lessonProgress(lesson, emptyProgress());
                 expect(status.advancedTotal).toBe(lesson.challenges.filter((ch) => ch.advanced).length);
-                if (c.id !== 'seitakakkei-wo-kakou') expect(status.advancedTotal).toBe(0);
+                if (!withAdvanced.includes(c.id)) expect(status.advancedTotal).toBe(0);
             }),
         );
         const [polygon] = findCourse('seitakakkei-wo-kakou').lessons;
