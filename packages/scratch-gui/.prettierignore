@@ -495,6 +495,9 @@ test/helpers/*
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
 !test/helpers/dynamic-category-opcodes.js
+!test/helpers/lesson-goal-run.js
+!test/helpers/lesson-goal-operations.js
+!test/helpers/lesson-goal-partner.js
 
 # Level 2: test/integration/*
 test/integration/*
