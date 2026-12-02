@@ -4,6 +4,7 @@
 // The strings of the course "チャットをつくろう" are in chat.locale.js (spread at the end of each locale).
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
+import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 
 export const ja = {
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
@@ -427,6 +428,7 @@ export const ja = {
     'gui.lessons.progressConfirm.clear': '消す',
     ...chatJa,
     ...controlJa,
+    ...polygonJa,
 };
 
 export const jaHira = {
@@ -868,6 +870,7 @@ export const jaHira = {
     'gui.lessons.progressConfirm.clear': 'けす',
     ...chatJaHira,
     ...controlJaHira,
+    ...polygonJaHira,
 };
 
 export const en = {
@@ -1299,4 +1302,5 @@ export const en = {
     'gui.lessons.progressConfirm.clear': 'Clear',
     ...chatEn,
     ...controlEn,
+    ...polygonEn,
 };

@@ -143,10 +143,11 @@ describe('groupStatusesByCategory (#2792)', () => {
         ]);
     });
 
-    test('the real courses: きほん, アプリ・ゲーム, ハードウェア', () => {
+    test('the real courses: きほん, 音と図形, アプリ・ゲーム, ハードウェア', () => {
         const statuses = filterCourseStatuses(COURSES, emptyProgress(), '', nameOf);
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
             { category: 'basics', courses: ['kyou-kara-programmer'] },
+            { category: 'sound-and-shapes', courses: ['seitakakkei-wo-kakou'] },
             { category: 'apps-and-games', courses: ['chat-wo-tsukurou'] },
             { category: 'hardware', courses: ['jidou-sensor-motor'] },
         ]);
