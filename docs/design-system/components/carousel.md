@@ -50,3 +50,20 @@ import Carousel from '../carousel/carousel.jsx';
 - `interval`（ミリ秒）で間隔を変えられるが、既定の 7 秒を使う。
 - 画像は、本物の画面から伝えたい所だけを切り出す（画面全体を小さくしない）。クラス管理のログインの画像は `tools/playwright-verify/capture-classroom-login-carousel.mjs` が作る。
 - 新しく使う画面では、`data-testid` をその画面の一覧に足す（クラス管理は [`../../classroom/testing.md`](../../classroom/testing.md)）。
+
+## 1 行の小さなカルーセル（関連する教材）
+
+レッスンの「関連する教材」（[`../../lessons/README.md`](../../lessons/README.md) の「関連する教材（1 行のカルーセル）」）は、上の大きなカルーセルとは
+**別の部品**（`packages/scratch-gui/src/components/lesson-materials/`）にした。レッスン表のコース名の下や「できた！」の中のように
+置き場の高さが限られ、授業中に目を引きたくないため。値は、人間と同意したモックアップ（EPIC #2773 の相談のページの `.promo`）のもの。
+
+| 項目 | 決めたこと | わけ |
+|---|---|---|
+| 高さ | **36px**（`min-height`）。中は 1 行で、長い一言は省く（`text-overflow: ellipsis`） | レッスン表のカードや「できた！」のボタンを押し下げない |
+| 自動で送る | **送らない**。◀ ▶ で送るだけ（最後の次は最初に戻る）。教材が 1 つなら ◀ ▶ と点を出さない | 授業中に目が動かないように |
+| 地 | 薄い青 `#E5F0F8`（`$materials-bg`）・角丸 8px・内側 4px 8px | レッスン表の紫・チャレンジのカードの色と混ざらない、控えめな「紹介」の色 |
+| 字 | 0.8rem。札「関連する教材」とリンクと ◀ ▶ は濃い青 `#2F6F9F`（`$materials-ink`。白地で約 5.6:1・薄い青の地の上で約 4.7:1）・太字。一言は `$color-text-muted` | 題名とリンクだけが目に入る |
+| ◀ ▶ の押せる所 | 見た目は字の大きさのまま、押せる所だけを **44×44px** に広げる（`.arrow::after`） | iPad の授業でも押しやすく（`.claude/rules/scratch-gui/mobile-ui.md` のタッチ要素の決まり）。行の高さは変えない |
+| 点 | 6px の丸。いまは濃い青、ほかは `#DDD8EC`（`$materials-dot`）。読み上げはスライドの「2 / 3」で伝える | 上の大きなカルーセルと同じく、点は押せない |
+| アイコン | 📖 書籍・🌐 教科書会社のページ・📄 スモウルビーのワークシート（`materialIcon`） | 何のリンクかが字を読む前に分かる |
+| リンク | 題名に下線と ↗。新しいタブ（`target="_blank"`・`rel="noopener noreferrer"`） | エディタの作業を消さない |

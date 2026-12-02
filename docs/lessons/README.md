@@ -52,8 +52,10 @@
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
 | `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
 | `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
+| `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。書いていなければ `[]`（出さない） |
 
 `COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
+`validateCourse` は教材も確かめる（知らない `kind`・`https://` でない `url`・同じ id が 2 つ → `materials`）。
 いまのコース:
 
 | コース | カテゴリ | 対象 | 印（ja） |
@@ -1688,6 +1690,52 @@ partner: {
 
 ひらがな表示で確かめるときは URL に `?locale=ja-Hira` を付ける（大文字・小文字は区別しない。`ja-hira` でもよい）。
 
+### 関連する教材（1 行のカルーセル）
+
+コースの `materials` を、**1 行の小さなカルーセル**（1 度に 1 つ・◀ ▶ で送る・**自動では送らない**）で紹介する。
+授業中に目が動かないように、チャレンジ中の画面（課題バー）には出さず、選ぶときと終わったときだけに出す。
+
+| 出す場所 | いつ |
+|---|---|
+| レッスン表 | コースを**開いている**とき、コース名の下（レッスンの上）。たたんだコースには出さない。課題のチャレンジだけのレッスン表（クラスの課題の「はじめる」）でも出す |
+| 「できた！」の画面 | レッスンの**必須が全部できた**とき（「レッスン n ぜんぶできた！」「レッスン n クリア！」）と「課題クリア！」。ボタンの上に出す。チャレンジの途中の「できた！」には出さない |
+
+- 1 つの教材は、アイコン（📖 書籍・🌐 教科書会社のページ・📄 スモウルビーのワークシート）・題名・一言。左に「関連する教材」の札、
+  右に ◀ 点 ▶（教材が 1 つなら出さない。最後の次は最初に戻る）。一言が長いときは 1 行に収めて省く（…）。
+- `url` のある教材は題名がリンク（↗）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
+  （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。
+- 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
+  [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
+- 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、
+  「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・
+  `containers/lesson-goal-watcher.jsx`）。
+
+いまのコースの教材:
+
+| コース | 教材 | リンク |
+|---|---|---|
+| きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
+| チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
+| 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+
+新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。
+
+| data-testid | 要素 | 説明 |
+|------------|------|------|
+| `lesson-materials` | section | カルーセル全体（教材が無いコースでは無い）。`aria-roledescription="carousel"`・`aria-label`「関連する教材」 |
+| `lesson-materials-item` | div | いま見せている教材。`data-material-id`・`data-kind` |
+| `lesson-materials-icon` | span | 種類のアイコン |
+| `lesson-materials-title` | span | 題名 |
+| `lesson-materials-note` | span | 一言 |
+| `lesson-materials-link` | a | 題名のリンク（`url` のある教材だけ。新しいタブ） |
+| `lesson-materials-prev` / `lesson-materials-next` | button | 前の教材・次の教材（教材が 2 つ以上のときだけ） |
+| `lesson-materials-dot` | span | いまどこかの点。`data-current` |
+
+![レッスン表で開いたコースの関連する教材（1300×600）](screenshots/1001-lessons-library-related-materials-1300x600.png)
+
+![「レッスン 1 ぜんぶできた！」の関連する教材（1300×600）](screenshots/1002-completed-toast-related-materials-1300x600.png)
+
 ### data-testid（レッスン表）
 
 | data-testid | 要素 | 説明 |
@@ -2575,6 +2623,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `other_challenge` | 課題バーの「ほかのチャレンジへ」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_end` | 課題バーの「レッスンをおえる」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
+| `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
 
 - **ヒントの滞在時間**（`hint_view` の `seconds`）: ページごとに、**そのページを出してから、次のページ・前のページへ
@@ -2690,6 +2739,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/containers/lesson-mode.jsx` | チャレンジを開く流れ（新しい作品 → setup → レッスンモード）と課題バーのマウント。`gui.jsx` のエディタ列の先頭に常時マウント |
 | `packages/scratch-gui/src/components/lesson-task-bar/` | 課題バー（1 行・40px） |
 | `packages/scratch-gui/src/components/lessons-library/` | レッスン表（モーダル） |
+| `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・コースのボタンを出すか（`showCourseNav`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |

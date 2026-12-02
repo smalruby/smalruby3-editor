@@ -125,6 +125,11 @@
     white-space: nowrap;
 }
 
+/* 関連する教材（#2795）: コース名の下、レッスンの上に 1 行 */
+.course-materials {
+    margin-bottom: 0.75rem;
+}
+
 /* コース = 大きい見出し。右にプログレスバーと「5 / 11」 */
 .course-header {
     display: flex;

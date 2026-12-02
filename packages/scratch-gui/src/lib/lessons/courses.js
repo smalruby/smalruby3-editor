@@ -64,6 +64,22 @@ export const SUBJECTS = Object.freeze({
     INFORMATICS: 'informatics',
 });
 
+/**
+ * 関連する教材の種類（#2795）。レッスン表と「できた！」の 1 行のカルーセルで、題名の前のアイコンになる
+ * （components/lesson-materials の `materialIcon`）。
+ */
+export const MATERIAL_KINDS = Object.freeze({
+    // 書籍（『小学生から楽しむ きらきら Ruby プログラミング』の章など）
+    BOOK: 'book',
+    // 教科書会社のページ
+    TEXTBOOK: 'textbook',
+    // スモウルビーのワークシート（assignments/）
+    WORKSHEET: 'worksheet',
+});
+
+// スモウルビーの標準課題（ワークシート）の一覧のページ（assignments/index.html）。シリーズの位置へは `#<シリーズの id>` で飛ぶ
+export const ASSIGNMENTS_URL = 'https://smalruby.app/assignments/';
+
 // 対象の学年は、小 1 = 1 〜 中 3 = 9 〜 高 3 = 12 の通しの数
 const GRADE_MIN = 1;
 const GRADE_MAX = 12;
@@ -283,9 +299,19 @@ export const defineLesson = ({
  * @param {Array<string>} [def.baseChallenges] - コースの土台のチャレンジ id（じゅんびチェックで聞く・#2299）。
  * @param {string} [def.category] - カテゴリ（`COURSE_CATEGORIES`・#2792）。
  * @param {{grades: Array<number>, subject: string}} [def.audience] - 対象の学年の範囲（通しの数）と教科（`SUBJECTS`）。
+ * @param {Array<{id: string, kind: string, url: ?string}>} [def.materials] - 関連する教材（#2795）。題名と一言は
+ *   `gui.lessons.material.<id>.title` / `.note`。`url` が無ければリンクなしで出す。
  * @returns {object} コース。
  */
-export const defineCourse = ({ id, language, lessons, baseChallenges = [], category = null, audience = null }) => ({
+export const defineCourse = ({
+    id,
+    language,
+    lessons,
+    baseChallenges = [],
+    category = null,
+    audience = null,
+    materials = [],
+}) => ({
     id,
     language,
     // カテゴリ（`COURSE_CATEGORIES`）。レッスン表の見出し。無ければ null（見出しの無い最後のまとまりに出す）
@@ -303,12 +329,25 @@ export const defineCourse = ({ id, language, lessons, baseChallenges = [], categ
     // コースの土台のチャレンジ（#2299）: このコースを始める前にできていてほしいことを教えるチャレンジ id（ほかのコースの
     // チャレンジでもよい）。じゅんびチェック（レッスン 0 の `readinessCheck`）は、この 1 つに 1 問ずつ聞く
     baseChallenges: [...baseChallenges],
+    // 関連する教材（#2795）: レッスン表のコース名の下と「できた！」の 1 行のカルーセルで紹介する
+    materials: materials.map(({ id: materialId, kind, url = null }) => ({
+        id: materialId,
+        kind,
+        url,
+        title: message(`gui.lessons.material.${materialId}.title`),
+        note: message(`gui.lessons.material.${materialId}.note`),
+    })),
 });
+
+// 教材のリンクは https だけ（新しいタブで開く外のページ）。無ければ null（リンクなしで書名だけを出す）
+const isMaterialValid = (material) =>
+    Object.values(MATERIAL_KINDS).includes(material.kind) &&
+    (material.url === null || (typeof material.url === 'string' && material.url.startsWith('https://')));
 
 const isGrade = (value) => Number.isInteger(value) && value >= GRADE_MIN && value <= GRADE_MAX;
 
 /**
- * コースのカテゴリと対象、レッスンの必須を確かめる（`COURSES` のコースはどれも持つ。テストで使う）。
+ * コースのカテゴリと対象、レッスンの必須、関連する教材を確かめる（`COURSES` のコースはどれも持つ。テストで使う）。
  * @param {object} course - コース。
  * @returns {Array<string>} おかしい項目の名前（無ければ空）。
  */
@@ -319,6 +358,10 @@ export const validateCourse = (course) => {
     const lessons = [...course.warmupLessons, ...course.lessons];
     if (lessons.some((l) => l.challenges.length > 0 && l.challenges.every((c) => c.advanced))) {
         errors.push('lessons.required');
+    }
+    const materials = course.materials || [];
+    if (!materials.every(isMaterialValid) || new Set(materials.map((m) => m.id)).size !== materials.length) {
+        errors.push('materials');
     }
     const audience = course.audience;
     if (!audience) return [...errors, 'audience'];
@@ -4825,6 +4868,8 @@ export const COURSES = [
         audience: { grades: [3, 9], subject: SUBJECTS.GENERAL },
         // レッスン 0 は warmup（コースの数に入れない・レッスン表では最初に出す）
         lessons: [blocksLesson0, blocksLesson1, blocksLesson2, blocksLesson3],
+        // 書籍の第 1 章（内容はこのコースで網羅している）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'chat-wo-tsukurou',
@@ -4833,6 +4878,14 @@ export const COURSES = [
         audience: { grades: [8, 8], subject: SUBJECTS.TECHNOLOGY },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#2299）
         lessons: [chatLesson0, chatLesson1, chatLesson2, chatLesson3, chatLesson4, chatLesson5],
+        materials: [
+            {
+                id: 'kairyudo-twoway-web',
+                kind: MATERIAL_KINDS.TEXTBOOK,
+                url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+            },
+            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}#jhs-tech-d2-chat` },
+        ],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-ask-answer', 'blocks-l1-count', 'blocks-l1-broadcast'],
     }),
@@ -4843,6 +4896,13 @@ export const COURSES = [
         audience: { grades: [9, 9], subject: SUBJECTS.TECHNOLOGY },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#2359）
         lessons: [ctrlLesson0, ctrlLesson1, ctrlLesson2, ctrlLesson3, ctrlLesson4, ctrlLesson5],
+        materials: [
+            {
+                id: 'worksheet-d3-control',
+                kind: MATERIAL_KINDS.WORKSHEET,
+                url: `${ASSIGNMENTS_URL}#jhs-tech-d3-control`,
+            },
+        ],
         // じゅんびチェックで聞く土台: どこでしょう？・くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
     }),

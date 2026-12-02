@@ -504,4 +504,43 @@ describe('LessonCompletedToast: required and advanced challenges (#2793)', () =>
             '☆ はってんの 2 つも できました。すごい！',
         );
     });
+
+    describe('related materials (#2795)', () => {
+        const materials = [
+            {
+                id: 'worksheet-d3-control',
+                kind: 'worksheet',
+                url: 'https://smalruby.app/assignments/',
+                title: { id: 'gui.lessons.material.worksheet-d3-control.title', defaultMessage: 'x' },
+                note: { id: 'gui.lessons.material.worksheet-d3-control.note', defaultMessage: 'y' },
+            },
+        ];
+
+        test('not while the lesson goes on', () => {
+            const { queryByTestId } = renderToast({ materials });
+            expect(queryByTestId('lesson-materials')).toBeNull();
+        });
+
+        test('shown when the required ones of the lesson are done, and opening one is told', () => {
+            const onOpenMaterial = jest.fn();
+            const { getByTestId } = renderToast({
+                action: 'library',
+                challenges: allDone,
+                materials,
+                onOpenMaterial,
+            });
+            expect(getByTestId('lesson-materials')).toBeInTheDocument();
+            fireEvent.click(getByTestId('lesson-materials-link'));
+            expect(onOpenMaterial).toHaveBeenCalledWith('worksheet-d3-control');
+        });
+
+        test('shown on the assignment cleared toast too', () => {
+            const { getByTestId } = renderToast({
+                assignmentCleared: true,
+                assignmentChallenges: allDone,
+                materials,
+            });
+            expect(getByTestId('lesson-materials')).toBeInTheDocument();
+        });
+    });
 });
