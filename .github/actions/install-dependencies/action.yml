@@ -18,7 +18,8 @@ runs:
     # The -dev libraries are only for building canvas during `npm ci`. When the node_modules cache
     # hits, npm ci does not run, so skip the detection and apt entirely (13-106 s per job).
     # canvas is not in package-lock.json (it is only a devDependency of scratch-paint and an optional
-    # peer of jsdom), so no native module needs the runtime shared libraries either.
+    # peer of jsdom), so no native module needs the runtime shared libraries either. Chrome for the
+    # integration tests uses the runtime pango/cairo libraries that the runner image already ships.
     - if: steps.restore-node-modules-cache.outputs.cache-hit != 'true'
       name: Install missing system libraries
       shell: bash
