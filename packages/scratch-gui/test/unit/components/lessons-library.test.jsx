@@ -65,7 +65,7 @@ const renderLibrary = (props = {}, { locale = 'en', messages = en } = {}) => {
 
 describe('LessonsLibrary', () => {
     test('shows the title, the search box and only the languages that have a course', () => {
-        const { getByTestId, queryByTestId, getByText } = renderLibrary();
+        const { getAllByTestId, getByTestId, queryByTestId, getByText } = renderLibrary();
         expect(getByTestId('lessons-library')).toBeInTheDocument();
         expect(getByText('Choose a Lesson')).toBeInTheDocument();
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
@@ -74,8 +74,16 @@ describe('LessonsLibrary', () => {
         // Ruby・日本語のボタンは、コースができたら出す
         expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
-        // コースが 4 つまではコースのボタンを出さない
-        expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();
+        // ブロックのコースは 5 つ（4 つを超えた）なので、コースのボタンを見出しの順に出す（#2799）
+        expect(
+            getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
+        ).toEqual([
+            'kyou-kara-programmer',
+            'seitakakkei-wo-kakou',
+            'chat-wo-tsukurou',
+            'jidou-sensor-motor',
+            'manpokei-wo-tsukurou',
+        ]);
     });
 
     test('shows the blocks course with the 3 lessons and their challenge cards in order', () => {
@@ -335,6 +343,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
         );
         expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
+        expect(getByTestId('lessons-library-category-hardware')).toContainElement(
+            getByTestId('lessons-library-course-manpokei-wo-tsukurou'),
+        );
+        expect(audienceOf('manpokei-wo-tsukurou')).toBe('理科・小学 6 年生');
     });
 
     test('the assignment-only table has no category heading (one course), but keeps the mark', () => {

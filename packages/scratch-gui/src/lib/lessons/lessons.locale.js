@@ -4,6 +4,7 @@
 // The strings of the course "チャットをつくろう" are in chat.locale.js (spread at the end of each locale).
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
+import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 
 export const ja = {
@@ -429,6 +430,7 @@ export const ja = {
     ...chatJa,
     ...controlJa,
     ...polygonJa,
+    ...microbitJa,
 };
 
 export const jaHira = {
@@ -871,6 +873,7 @@ export const jaHira = {
     ...chatJaHira,
     ...controlJaHira,
     ...polygonJaHira,
+    ...microbitJaHira,
 };
 
 export const en = {
@@ -1303,4 +1306,5 @@ export const en = {
     ...chatEn,
     ...controlEn,
     ...polygonEn,
+    ...microbitEn,
 };

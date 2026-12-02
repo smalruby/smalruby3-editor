@@ -13,6 +13,32 @@ export const L4_SEND_REPEAT =
     'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
     '    broadcast("シマラビのメッセージ")\n    ask($シマラビのメッセージ)\n  end\nend\n';
 
+// micro:bit をつながない jest で、micro:bit More のブロック（ハット・センサー）の関数を差しかえる。make は
+// 差しかえた関数（引数を受けて値を返す）。戻り値の set で、関数が見る値を変える
+const stubMicrobit = (vm, name, initial, make = (state) => (args) => state.value === args.DIRECTION) => {
+    const state = { value: initial };
+    vm.runtime._primitives[`microbitMore_${name}`] = make(state);
+    vm.runtime.targets.forEach((target) => target.blocks.resetCache());
+    return {
+        set: (value) => {
+            state.value = value;
+        },
+    };
+};
+
+// micro:bit を times 回ふる（「ゆさぶられたとき」は、ふった・ふっていないの切りかわりで動くハット）。つないでいないと
+// 「表示する」が終わらずスクリプトが動いたままになり、次にふっても始まらないので、表示するは何もしない
+const shakeMicrobit = async (vm, times) => {
+    stubMicrobit(vm, 'display', null, () => () => {});
+    const shake = stubMicrobit(vm, 'whenGesture', false, (state) => () => state.value);
+    for (let i = 0; i < times; i += 1) {
+        shake.set(true);
+        await sleep(100);
+        shake.set(false);
+        await sleep(100);
+    }
+};
+
 // チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
 export const OPERATIONS = {
     'blocks-l1-key-sound': async ({ press }) => press(' '),
@@ -239,4 +265,24 @@ export const OPERATIONS = {
     'polygon-l1-heptagon': async ({ vm }) => vm.greenFlag(),
     'polygon-l1-star': async ({ vm }) => vm.greenFlag(),
     'polygon-l1-circle': async ({ vm }) => vm.greenFlag(),
+    // コース「マイクロビットで万歩計をつくろう」（#2799）: 模様は緑の旗で出す
+    'mbit-l1-heart': async ({ vm }) => vm.greenFlag(),
+    'mbit-l1-draw': async ({ vm }) => vm.greenFlag(),
+    // 旗で 0 にもどしてから、3 回ふる
+    'mbit-l1-pedometer': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(100);
+        await shakeMicrobit(vm, 3);
+    },
+    'mbit-l1-dice': async ({ vm }) => shakeMicrobit(vm, 1),
+    // 旗で動かし、左と右にかたむける
+    'mbit-l1-tilt': async ({ vm }) => {
+        const tilt = stubMicrobit(vm, 'isTilted', null);
+        vm.greenFlag();
+        await sleep(100);
+        tilt.set('LEFT');
+        await sleep(100);
+        tilt.set('RIGHT');
+        await sleep(100);
+    },
 };
