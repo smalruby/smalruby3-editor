@@ -4628,7 +4628,7 @@ const MBIT_START = Object.freeze({ extensions: [MBIT_EXTENSION] });
 const mbitOpcode = (name) => `${MBIT_EXTENSION}_${name}`;
 const MBIT_MATRIX = mbitOpcode('displayMatrix');
 const MBIT_GESTURE = mbitOpcode('whenGesture');
-// 「(  ) を表示する」と「(  ) を表示する 間隔 (  ) ミリ秒」のどちらで出してもよい
+// 「[ ] を表示する」と「文字 [ ] を [ ] ミリ秒間隔で流す」のどちらで出してもよい
 const MBIT_TEXT = [mbitOpcode('display'), mbitOpcode('displayText')];
 const MBIT_TILT = [mbitOpcode('isTilted'), mbitOpcode('getTiltAngle'), mbitOpcode('getRoll')];
 // ハートの模様（上の段から 5 マスずつ。1 が光る）
