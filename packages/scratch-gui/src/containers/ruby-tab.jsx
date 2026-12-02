@@ -9,6 +9,7 @@ import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
+import CommandList from '../components/command-list/command-list.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -17,6 +18,13 @@ import { CLEAR_EVENT as CLEAR_CONSOLE_EVENT } from '../components/smalruby-conso
 import analytics from '../lib/analytics';
 import { autoCorrect, defaultSettings as defaultAutoCorrectSettings } from '../lib/auto-correct';
 import collectMetadata from '../lib/collect-metadata.js';
+import {
+    isCommandListOverlay,
+    isNarrowEditor,
+    loadCommandListOpen,
+    saveCommandListOpen,
+} from '../lib/command-list/command-list-view';
+import { JA_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -48,6 +56,7 @@ import {
     UNSUPPORTED_COMMAND_ERROR_ID,
     UNSUPPORTED_NOTATION_ERROR_ID,
     UNSUPPORTED_NUMBER_ERROR_ID,
+    findBlanks,
 } from '../lib/dncl/dncl-validator';
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
@@ -74,6 +83,7 @@ import {
     showSmalrubyConsole,
 } from '../lib/smalruby-console.js';
 import { getUrlParams } from '../lib/url-params';
+import useIsNarrowScreen from '../lib/use-is-narrow-screen';
 import { showAlertWithTimeout, closeAlertWithId } from '../reducers/alerts';
 import {
     setDnclMode as setDnclModeAction,
@@ -105,6 +115,7 @@ import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
 import GenaiConcierge from './genai-concierge.jsx';
 import RubyDownloader from './ruby-downloader.jsx';
 import { applyAutoCorrection } from './ruby-tab/auto-correct-apply';
+import { insertCommandInEditor, registerBlankTab } from './ruby-tab/command-list-monaco';
 import {
     FONT_SIZES,
     DEFAULT_FONT_SIZE,
@@ -312,6 +323,17 @@ const RubyTab = (props) => {
     // --- Instance refs ---
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
+    // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
+    // tab only, for now), whether it is open (the browser remembers it), and whether the editor
+    // is so narrow that it is a drawer over the editor.
+    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
+    const commandListLanguageRef = useRef(commandListLanguage);
+    commandListLanguageRef.current = commandListLanguage;
+    const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
+    const [narrowEditor, setNarrowEditor] = useState(false);
+    const narrowScreen = useIsNarrowScreen();
+    const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
+    const blankTabRef = useRef(null);
     const containerRef = useRef(null);
     const resizeObserverRef = useRef(null);
     const completionProviderManagerRef = useRef(null);
@@ -698,6 +720,7 @@ const RubyTab = (props) => {
         if (containerRef.current) {
             resizeObserverRef.current = new ResizeObserver(() => {
                 editor.layout();
+                if (containerRef.current) setNarrowEditor(isNarrowEditor(containerRef.current.clientWidth));
             });
             resizeObserverRef.current.observe(containerRef.current);
         }
@@ -714,6 +737,12 @@ const RubyTab = (props) => {
         // An else or a closing line typed in the Japanese mode goes back to the
         // depth of its block (Issue #2554).
         dnclAutoOutdentRef.current = createDnclAutoOutdent(editor, () => dnclModeRef.current);
+        // Tab goes to the next blank □ a command of the command list left (Issue #2777); a □ in a
+        // string or a comment is not a blank, as the check of the Japanese tells (Issue #2776).
+        if (blankTabRef.current) blankTabRef.current.dispose();
+        blankTabRef.current = registerBlankTab(editor, monaco, (text) =>
+            commandListLanguageRef.current ? findBlanks(text) : [],
+        );
 
         contentChangeListenerRef.current = editor.onDidChangeModelContent(() => {
             updateUndoRedoState();
@@ -753,6 +782,35 @@ const RubyTab = (props) => {
     }, []);
 
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
+
+    const handleToggleCommandList = useCallback(() => {
+        setCommandListOpen((open) => {
+            saveCommandListOpen(!open);
+            return !open;
+        });
+    }, []);
+
+    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
+    // does not cover the editor again each time the tab opens.
+    const handleCloseCommandListDrawer = useCallback(() => {
+        saveCommandListOpen(false);
+        setCommandListOpen(false);
+    }, []);
+
+    const handleInsertCommand = useCallback(
+        (command) => {
+            if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
+            insertCommandInEditor(editorRef.current, monacoRef.current, command, commandListLanguageRef.current);
+            // A drawer closes for now when a command goes in, so the student sees it in the
+            // editor; the browser still remembers the list as open.
+            if (commandListOverlay) setCommandListOpen(false);
+        },
+        [commandListOverlay],
+    );
+
+    useEffect(() => {
+        if (blankTabRef.current) blankTabRef.current.refresh();
+    }, [dnclMode]);
 
     const handleZoomIn = useCallback(() => {
         const currentSize = rubyCode.fontSize || DEFAULT_FONT_SIZE;
@@ -1730,6 +1788,10 @@ const RubyTab = (props) => {
                 dnclAutoOutdentRef.current.dispose();
                 dnclAutoOutdentRef.current = null;
             }
+            if (blankTabRef.current) {
+                blankTabRef.current.dispose();
+                blankTabRef.current = null;
+            }
             if (configChangeListenerRef.current) {
                 configChangeListenerRef.current.dispose();
                 configChangeListenerRef.current = null;
@@ -2365,6 +2427,8 @@ const RubyTab = (props) => {
                     onToggleReadMode={handleToggleReadMode}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
+                    commandListOpen={commandListOpen}
+                    onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
                 />
                 {/* The name of the language over the editor of the Japanese tab
@@ -2376,9 +2440,26 @@ const RubyTab = (props) => {
                         </span>
                     </div>
                 )}
+                {commandListLanguage && commandListOpen && (
+                    <div
+                        className={classNames(styles.commandListSlot, {
+                            [styles.commandListSlotWithBand]: dnclMode || dnclValidating,
+                            [styles.commandListSlotOverlay]: commandListOverlay,
+                        })}
+                    >
+                        <CommandList
+                            language={commandListLanguage}
+                            overlay={commandListOverlay}
+                            onInsert={handleInsertCommand}
+                            onClose={handleCloseCommandListDrawer}
+                        />
+                    </div>
+                )}
                 <div
                     className={classNames(styles.editorWrapper, {
                         [styles.editorWrapperWithBand]: dnclMode || dnclValidating,
+                        [styles.editorWrapperWithCommandList]:
+                            commandListLanguage && commandListOpen && !commandListOverlay,
                     })}
                 >
                     <Editor

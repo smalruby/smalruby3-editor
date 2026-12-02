@@ -109,6 +109,21 @@
 | スプライトを選ぶ ◀ ▶ と入力欄（`ruby-toolbar-prev-sprite` など） | **出さない**（スプライトはスプライトのペインで選ぶ） | 出す |
 | ふりがな / Ruby | 出さない | 出す |
 | 「行番号と罫線」のスイッチ（`ruby-toolbar-rules`） | 出す（上の「読むモードと書くモード」） | 出さない |
+| 「☰ 命令」（`ruby-toolbar-command-list`・命令一覧が出ているあいだは `aria-pressed="true"`） | 出す（下の「命令一覧」） | 出さない（命令の表を足せば出る） |
+
+### 命令一覧
+
+命令を覚えなくても書けるように、エディタの左に**命令一覧**を出す（[`policy.md`](./policy.md) の「書くのはスモウルビーが支える」）。見た目の決まりはデザインシステムの [`command-list.md`](../design-system/components/command-list.md)。
+
+![命令一覧](screenshots/0111-command-list-1300x600.png)
+
+- **中身**: ブロックのパレットと同じなかまに分け（制御・演算・変数・配列・関数・表示と入力）、見出しに色の丸、各行の左になかまの色の帯を付ける。命令は書いたときの形をそのまま等幅で見せ、右に「文 / 値」の印を付ける。字下げした中の `□` だけの行は見せない（`もし □ ならば:` と `もし〜そうでなければ` が見分けられるように、`そうでなければ:` の行は見せる）。
+- **絞り込み**: 上の入力欄（`command-list-search`）に打つたびに絞る。命令の名前・書く形・ひらがなの読みで探す（カタカナも全角の英数字も同じに見る）。なかまの名前では探さない。合う命令が無いときは「合う命令がありません。ほかのことばで探してください。」と出す（`command-list-empty`）。
+- **入れる**: 命令（`command-list-command-<id>`）を押すと、エディタに入れて最初の `□` を選ぶ（値はカーソルの位置・文は行の決まった位置。決まりは `command-list.js` の `insertCommand`）。押してもエディタのフォーカスは外れない（読むモードにもどらない）。入れたものは 1 回の「元に戻す」で消える。テキストに `□` があるあいだは、**Tab で次の `□`** へ移る（最後の次は最初にもどる。文字列とコメントの中の `□` は空欄ではないので飛ばす。空欄の判定は日本語のチェックの `findBlanks` と同じ）。補完の候補が出ているときとスニペットの入力中は、そちらの Tab が先。空欄の `□` が無いときの Tab はいつもの字下げ。
+- **開け閉め**: ツールバーの「☰ 命令」。開いているかはブラウザが覚え（`smalruby:commandListOpen`。はじめは開いている）、読み直しても保つ。
+- **スマホ・狭い幅**: スマホの画面（`useIsNarrowScreen`）か、エディタの幅が 560px より狭いときは、エディタの上に重なる引き出しになる（幅は画面の 82%・最大 280px）。命令を入れると閉じる（ブラウザが覚える「開いている」はそのまま）。見出しの ◀（`command-list-close`）でも閉じる（こちらは「☰ 命令」と同じく閉じたことを覚えるので、スマホで日本語タブを開くたびに引き出しがエディタを覆うことはない）。行・ボタン・入力欄は 44px 以上。
+
+![スマホの命令一覧（引き出し）](screenshots/0112-command-list-drawer-844x390.png)
 
 `⋯` メニュー（日本語タブ。上から）:
 
@@ -408,6 +423,9 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-mode.js` — Monaco の DNCL 言語定義（トークナイザ、シンタックスハイライト）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-snippets.js` — DNCL コード補完スニペット。ブロックは標準の形（`もし 条件 ならば:` / `〜の間繰り返す:` / `関数 名前(引数):` と字下げ 4 つ。閉じのことばの行は入れない）で入れる
 - `packages/scratch-gui/src/lib/command-list/command-list.js` — 命令一覧の言語に依らない部品（純粋関数）。カテゴリと色（ブロックのパレットと同じ）・絞り込み（名前・書く形・ひらがなの読み。カテゴリ名では探さない）・入れ方（値はカーソルの位置、文は前が空白ならその位置（字下げの途中なら行の字下げの位置）・文字があれば行の終わりで改行して正しい字下げ）・次の `□` を探す。言語は `defineCommandLanguage` で命令の表と字下げの決まりを渡す（ルビーの表を足せる口）
+- `packages/scratch-gui/src/lib/command-list/command-list-view.js` — 命令一覧の開け閉めの記憶（`smalruby:commandListOpen`）・引き出しにするか（`isCommandListOverlay`）・行に見せる書く形（`commandShownLines`）
+- `packages/scratch-gui/src/components/command-list/command-list.jsx` — 命令一覧の画面（言語に依らない。命令の表を渡せばルビータブでも使える）
+- `packages/scratch-gui/src/containers/ruby-tab/command-list-monaco.js` — 選んだ命令を Monaco に入れる・Tab で次の `□` へ（空欄の `□` があるあいだだけの文脈キー `smalrubyCommandListBlank`。どの `□` が空欄かは言語が渡す。日本語タブは `findBlanks`）
 - `packages/scratch-gui/src/lib/command-list/ja-commands.js` — 日本語タブの命令の表。ブロックと組み込み関数の書く形は `dncl-snippets.js` から作り（二重に持たない）、カテゴリ・値か文か・ひらがなの読みを足す。論理は標準の形の `and` / `or` / `not` で入れる
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-auto-outdent.js` — 書くときの字下げの戻し（`そうでなければ` / `そうでなくもし` を対応する `もし` の深さへ、終わりの行を閉じるブロックの深さへ。`outdentIndent` / `createDnclAutoOutdent`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
@@ -525,6 +543,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   - `'true'` で開き直すと、コードタブのブロックを絞った状態（バナーあり）で始まる。最初のタブはこれまでどおりコードタブで、日本語タブを開けば続きを日本語で書ける
   - 日本語タブができる前は「ルビータブを日本語モードで開くか」の意味だった。同じ「最後に日本語で書いていた」の意味として読み続ける（移しかえはしない）。ただしルビータブはいつも Ruby で開く
 - `smalruby:furiganaEnabled` — ルビータブのふりがな（日本語タブを開いても変えない）
+- `smalruby:commandListOpen` — 命令一覧が開いているか（`'false'` のときだけ閉じて出す。はじめは開いている）
 
 ### URL パラメータ
 

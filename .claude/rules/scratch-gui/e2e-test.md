@@ -56,6 +56,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-auto-correct` | button | 自動置換のスイッチ（ルビータブ・日本語タブ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-mode-furigana` | button | ふりがなモード |
 | `ruby-toolbar-mode-ruby` | button | Rubyモード |
+| `ruby-toolbar-command-list` | button | 命令一覧を出す・しまう「☰ 命令」（日本語タブのみ。`aria-pressed`。ブラウザが覚える） |
 | `ruby-toolbar-rules` | button | 日本語タブの「行番号と罫線」のスイッチ（読むモード／書くモード。日本語タブのみ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-more-menu` | button | その他メニュー |
 | `ruby-toolbar-menu-download` | div | Rubyスクリプト保存（ルビータブのみ） |
@@ -75,6 +76,17 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-tab-language-band` | div | 日本語タブのエディタの上の帯（言葉の名前） |
 | `ruby-tab-problem-settings` | span | 日本語タブのツールバーの「問題の約束: 添字は 0 から」（いまの約束） |
 | `ruby-tab-problem-settings-change` | button | ツールバーの「変える」。「問題の約束」のポップアップを開く |
+
+### 命令一覧 (`command-list.jsx`)
+
+| data-testid | 要素 | 説明 |
+|------------|------|------|
+| `command-list` | aside | エディタの左の命令一覧（日本語タブ。スマホ・狭い幅では引き出し） |
+| `command-list-search` | input | 絞り込み（打つたびに絞る。ひらがなの読みでも探せる） |
+| `command-list-category-<id>` | section | なかまのまとまり（`control` / `operators` / `variables` / `lists` / `functions` / `console`） |
+| `command-list-command-<id>` | button | 命令の行（押すとエディタに入れて最初の `□` を選ぶ。id は `ja-commands.js`） |
+| `command-list-empty` | p | 合う命令が無いときの一言 |
+| `command-list-close` | button | 引き出しを閉じる（引き出しのときだけ） |
 
 ### 問題の約束のポップアップ (`problem-settings-modal.jsx`)
 
