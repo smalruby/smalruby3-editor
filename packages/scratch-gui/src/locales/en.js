@@ -2063,6 +2063,12 @@ export default {
     'gui.smalrubyConsole.empty': 'What the program prints appears here.',
     'gui.smalrubyConsole.showButton': 'Show the console',
     'gui.smalrubyConsole.hideButton': 'Hide the console',
+    'gui.smalrubyConsole.warning': 'Warning',
+    'gui.smalrubyConsole.warningCount': ' ({count} times)',
+    'gui.smalrubyConsole.goToLine': 'Go to line {label}',
+    'gui.dnclRuntimeWarning.indexOutOfRange':
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+    'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',
     'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',

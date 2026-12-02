@@ -2430,6 +2430,12 @@ export default {
     'gui.smalrubyConsole.empty': 'プログラムが表示したものが、ここに出ます。',
     'gui.smalrubyConsole.showButton': 'コンソールを出す',
     'gui.smalrubyConsole.hideButton': 'コンソールを隠す',
+    'gui.smalrubyConsole.warning': '注意',
+    'gui.smalrubyConsole.warningCount': '（{count} 回）',
+    'gui.smalrubyConsole.goToLine': '{label} の行へ移る',
+    'gui.dnclRuntimeWarning.indexOutOfRange':
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+    'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',

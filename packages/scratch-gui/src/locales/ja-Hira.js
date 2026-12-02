@@ -2485,6 +2485,12 @@ export default {
     'gui.smalrubyConsole.empty': 'プログラムがひょうじしたものが、ここにでます。',
     'gui.smalrubyConsole.showButton': 'コンソールをだす',
     'gui.smalrubyConsole.hideButton': 'コンソールをかくす',
+    'gui.smalrubyConsole.warning': 'ちゅうい',
+    'gui.smalrubyConsole.warningCount': '（{count} かい）',
+    'gui.smalrubyConsole.goToLine': '{label} のぎょうへ うつる',
+    'gui.dnclRuntimeWarning.indexOutOfRange':
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
+    'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',

@@ -1,0 +1,198 @@
+// === Smalruby: This file is Smalruby-specific (runtime warnings of the Japanese mode) ===
+//
+// The VM reports a block that silently gives a wrong result (the runtime checks of
+// scratch-vm/src/smalruby/runtime-checks/). These are the parts the GUI needs to tell
+// it in the Japanese mode (Issue #2782, docs/dncl/README.md): the words of each check,
+// the Japanese line of the block, and the key that puts the same warning on one row.
+import { defineMessages } from 'react-intl';
+import { jaCodeOfLine } from './dncl-source-map';
+import { rubyVariable } from './ja-notation-table';
+
+const messages = defineMessages({
+    indexOutOfRange: {
+        id: 'gui.dnclRuntimeWarning.indexOutOfRange',
+        defaultMessage:
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+        description: 'A warning in the console when the index of a string or an array is out of range (check C1)',
+    },
+    aString: {
+        id: 'gui.dnclRuntimeWarning.aString',
+        defaultMessage: 'the string',
+        description: 'The name of a string in a runtime warning when it has no name',
+    },
+});
+
+/**
+ * The words of each check of the table of the VM (`message` of a row of checks.js).
+ * To add a check, add its words here and in the locales (`describe` builds the values).
+ */
+const DESCRIBERS = {};
+
+/**
+ * The Japanese name of a Scratch variable or list of the Japanese mode:
+ * `_array_A_` and `_var_A_` are `A`.
+ * @param {string} name - The Scratch name.
+ * @returns {string} The Japanese name.
+ */
+const japaneseName = (name) => rubyVariable(`@${name}`) || name;
+
+/**
+ * The index as the program counts it. The VM index starts at 1; the program counts
+ * from 0, or from 1 with the setting `# すべての配列の添字は 1 から始まる。` (D8, for
+ * strings and arrays alike).
+ * @param {*} vmIndex - The index the block got.
+ * @param {number} indexBase - Where the indexes of the program start (0 or 1).
+ * @returns {string} The index to show.
+ */
+const shownIndex = (vmIndex, indexBase) => {
+    const text = String(vmIndex).trim();
+    const number = Number(text);
+    if (text === '' || !Number.isFinite(number)) return String(vmIndex);
+    return String(number - 1 + indexBase);
+};
+
+/**
+ * How the student wrote the string of a "letter of" block: the name of its variable, or the
+ * text itself in quotes. Null when it is made by a calculation.
+ * @param {?object} blocks - The blocks of the target.
+ * @param {?string} blockId - The id of the "letter of" block.
+ * @returns {?string} The string as written.
+ */
+const stringOfLetterBlock = (blocks, blockId) => {
+    const block = blocks && blockId ? blocks.getBlock(blockId) : null;
+    if (!block || block.opcode !== 'operator_letter_of') return null;
+    const input = block.inputs && block.inputs.STRING;
+    const source = input && input.block ? blocks.getBlock(input.block) : null;
+    if (!source || !source.fields) return null;
+    if (source.opcode === 'data_variable' && source.fields.VARIABLE) {
+        return japaneseName(source.fields.VARIABLE.value);
+    }
+    if (source.opcode === 'text' && source.fields.TEXT) return `"${source.fields.TEXT.value}"`;
+    return null;
+};
+
+DESCRIBERS.indexOutOfRange = (event, { indexBase, blocks }) => {
+    const { kind, operation, index, length } = event.values;
+    const isString = kind === 'string';
+    let name = null;
+    if (isString) {
+        name = stringOfLetterBlock(blocks, event.blockId);
+    } else if (typeof event.values.name === 'string') {
+        name = japaneseName(event.values.name);
+    }
+    // Insert can add one past the end.
+    const count = operation === 'insert' ? length + 1 : length;
+    const shown = shownIndex(index, indexBase);
+    return {
+        message: messages.indexOutOfRange,
+        values: {
+            kind: isString ? 'string' : 'list',
+            operation: operation === 'read' ? 'read' : 'other',
+            index: shown,
+            length: String(length),
+            empty: count > 0 ? 'no' : 'yes',
+            first: String(indexBase),
+            last: String(indexBase + count - 1),
+        },
+        name,
+        index: shown,
+    };
+};
+
+/**
+ * What a violation the VM reported means, ready to be put in words.
+ * @param {object} event - The `SMALRUBY_RUNTIME_CHECK_VIOLATION` event of the VM.
+ * @param {object} options - The options.
+ * @param {number} options.indexBase - Where the indexes of the program start (0 or 1).
+ * @param {?object} [options.blocks] - The blocks of the target (to read how a string is written).
+ * @returns {?object} The warning (`checkId`, `blockId`, the message and its values), or null
+ *     when the check has no words in the GUI.
+ */
+const describeViolation = (event, { indexBase = 0, blocks = null } = {}) => {
+    const describe = event && DESCRIBERS[event.message];
+    if (!describe || !event.values) return null;
+    return { checkId: event.checkId, blockId: event.blockId || null, ...describe(event, { indexBase, blocks }) };
+};
+
+/**
+ * The words of a warning, without the mark and the line number the console adds.
+ * @param {object} described - What `describeViolation` gives.
+ * @param {object} intl - The intl object of react-intl.
+ * @returns {string} The words.
+ */
+const runtimeWarningText = (described, intl) => {
+    const name = described.name || intl.formatMessage(messages.aString);
+    return intl.formatMessage(described.message, {
+        ...described.values,
+        name,
+        expression: `${name}[${described.index}]`,
+    });
+};
+
+/**
+ * The key of a row of warnings: the same check on the same line is one row in a run (D3).
+ * A warning whose line is not known is grouped by its block.
+ * @param {object} warning - The warning.
+ * @param {string} warning.checkId - The check id.
+ * @param {?number} warning.line - The line of the editor.
+ * @param {?string} [warning.blockId] - The block id.
+ * @returns {string} The key.
+ */
+const runtimeWarningKey = ({ checkId, line, blockId }) =>
+    line ? `${checkId}:line:${line}` : `${checkId}:block:${blockId}`;
+
+/**
+ * Find the Japanese line of a block: the Ruby line of the block (or of the nearest block
+ * around it that has one), then its Japanese line by the source map.
+ * @param {object} options - The options.
+ * @param {function(string): ?number} options.rubyLineOfBlock - The Ruby line of a block, from
+ *     the conversion the program was run with.
+ * @param {?object} options.sourceMap - The `DnclSourceMap` of that Ruby (null when unknown).
+ * @param {?object} options.blocks - The blocks of the target.
+ * @returns {function(?string): ?number} Gives the 1-based Japanese line of a block, or null.
+ */
+const blockLineResolver =
+    ({ rubyLineOfBlock, sourceMap, blocks }) =>
+    (blockId) => {
+        if (!sourceMap) return null;
+        const seen = new Set();
+        let id = blockId;
+        while (id && !seen.has(id)) {
+            seen.add(id);
+            const rubyLine = rubyLineOfBlock(id);
+            if (rubyLine) return sourceMap.rubyLineToDnclLine(rubyLine);
+            const block = blocks ? blocks.getBlock(id) : null;
+            id = block ? block.parent : null;
+        }
+        return null;
+    };
+
+/**
+ * The line in the editor now of a line of the program as it was run. Running writes the
+ * program again from the blocks, and that can move the lines: the line is found again by
+ * its code, the nearest one with the same code.
+ * @param {?number} line - The 1-based line in the program as it was run.
+ * @param {Array<string>} runLines - The lines of the program as it was run.
+ * @param {Array<string>} currentLines - The lines of the editor now.
+ * @returns {?number} The 1-based line in the editor, or null when it is gone.
+ */
+const relocateLine = (line, runLines, currentLines) => {
+    if (!line || line > runLines.length) return null;
+    const code = jaCodeOfLine(runLines[line - 1]);
+    const same = (n) => n >= 1 && n <= currentLines.length && jaCodeOfLine(currentLines[n - 1]) === code;
+    for (let distance = 0; distance < currentLines.length; distance++) {
+        if (same(line + distance)) return line + distance;
+        if (same(line - distance)) return line - distance;
+    }
+    return null;
+};
+
+export {
+    blockLineResolver,
+    describeViolation,
+    japaneseName,
+    relocateLine,
+    runtimeWarningKey,
+    runtimeWarningText,
+    shownIndex,
+};
