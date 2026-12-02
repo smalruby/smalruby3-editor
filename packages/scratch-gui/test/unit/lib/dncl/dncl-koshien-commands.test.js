@@ -62,6 +62,13 @@ describe('dnclToRuby: the koshien commands (#2732)', () => {
         expect(rubyOf(ja).split('\n')[0]).toBe(ruby);
     });
 
+    test('a function of the program with the name of a command is the function of the program', () => {
+        expect(dnclToRuby(['関数 移動する(x):', '⎿  表示する(x)', '移動する(3)'].join('\n'))).toMatchObject({
+            ruby: 'def 移動する(x)\n  console.puts(x)\nend\n移動する(3)',
+            errors: [],
+        });
+    });
+
     describe('the commands that put their result into a list return it (R2)', () => {
         test('ゴールまでの最短経路: the list is the variable on the left, of the sprite (R3)', () => {
             expect(rubyOf('経路 = ゴールまでの最短経路()', '移動する(経路[1])')).toBe(

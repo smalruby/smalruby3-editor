@@ -526,6 +526,13 @@
             "ja": "選ぶ(\"a\")",
             "ruby": "pick(\"a\")",
             "jaLines": [1]
+        },
+        {
+            "title": "a function the program defines is called rather than the function of the table with its name",
+            "table": "results",
+            "ja": "関数 探す(a):\n    返す a\n探す(1)\nx = 集める(1)\n関数 集める(a):\n    返す a",
+            "ruby": "def 探す(a)\n  return a\nend\n探す(1)\nx = 集める(1)\ndef 集める(a)\n  return a\nend",
+            "jaLines": [1, 2, 2, 3, 4, 5, 6, 6]
         }
     ]
 }

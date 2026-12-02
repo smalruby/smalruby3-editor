@@ -186,6 +186,28 @@ const assignedFunction = (s, functions) => {
 };
 
 /**
+ * The function table without the names the program defines as functions of
+ * its own: a call of one is the person's function (as a name alone is, see
+ * `name`), not silently a function of the table with the same name.
+ * @param {object} program - The JaAST.
+ * @param {object} functions - The function table.
+ * @returns {object} The function table the program uses.
+ */
+const ownFunctionsFirst = (program, functions) => {
+    const own = new Set();
+    walkStatements(program.body, (s) => {
+        if (s.type === 'FunctionDef') own.add(s.name);
+    });
+    if (own.size === 0) return functions;
+    // Not `Object.fromEntries`: it is not in the browsers the editor supports (.browserslistrc).
+    const table = {};
+    Object.keys(functions).forEach((name) => {
+        if (!own.has(name)) table[name] = functions[name];
+    });
+    return table;
+};
+
+/**
  * What the whole program says about its names, before any is built: which
  * are arrays, which are given a value, which are functions.
  * @param {object} program - The JaAST.
@@ -244,7 +266,7 @@ class RubyBuilder {
      */
     constructor(program, options) {
         this.options = options;
-        this.functions = options.functions || {};
+        this.functions = ownFunctionsFirst(program, options.functions || {});
         this.passthrough = options.passthrough || new Set();
         this.names = analyze(program, this.functions);
         this.settings = settingsOf(program);
