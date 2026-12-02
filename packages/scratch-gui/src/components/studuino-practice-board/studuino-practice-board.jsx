@@ -175,9 +175,10 @@ const MOTOR_ICON_HEIGHT = 18;
  * @param {object} props - props.
  * @param {string} props.direction - 'normal' / 'reverse' / 'stop'。
  * @param {string} props.port - M1 または M2。
+ * @param {string} [props.testId] - data-testid（Studuino モードのパネルが自分の名前で付ける）。
  * @returns {React.ReactElement} 印の絵。
  */
-const MotorIcon = ({ direction, port }) => {
+const MotorIcon = ({ direction, port, testId }) => {
     const arrow = (
         <g fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5">
             <path d="M11 4 A7 7 0 1 1 4 11" />
@@ -189,7 +190,7 @@ const MotorIcon = ({ direction, port }) => {
             aria-hidden="true"
             className={classNames(styles.motorIcon, styles[`motor-${direction}`])}
             data-icon={direction}
-            data-testid={`studuino-practice-board-motor-${port}-icon`}
+            data-testid={testId || `studuino-practice-board-motor-${port}-icon`}
             height={MOTOR_ICON_HEIGHT}
             viewBox="0 2 22 18"
             width={MOTOR_ICON_WIDTH}
@@ -205,6 +206,7 @@ const MotorIcon = ({ direction, port }) => {
 MotorIcon.propTypes = {
     direction: PropTypes.oneOf(MOTOR_DIRECTIONS).isRequired,
     port: PropTypes.string.isRequired,
+    testId: PropTypes.string,
 };
 
 /**
@@ -525,5 +527,5 @@ StuduinoPracticeBoard.propTypes = {
 };
 
 // Studuino モードの練習用の基板のパネル（studuino-mode-practice-board.jsx）も使う
-export { ServoNeedle, TouchButton };
+export { MotorIcon, ServoNeedle, TouchButton };
 export default StuduinoPracticeBoard;

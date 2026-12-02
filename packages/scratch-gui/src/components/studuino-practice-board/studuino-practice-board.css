@@ -223,6 +223,20 @@
     color: $color-text-muted;
 }
 
+/* Studuino モードのブザーの印。鳴っているあいだは正転と同じ色にする */
+.buzzer-icon {
+    flex-shrink: 0;
+    width: 22px;
+    font-size: 1rem;
+    line-height: 1;
+    text-align: center;
+    color: $color-text-muted;
+}
+
+.buzzer-icon-on {
+    color: $color-success;
+}
+
 .needle {
     flex-shrink: 0;
 }

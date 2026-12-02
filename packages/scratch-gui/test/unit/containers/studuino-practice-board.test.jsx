@@ -304,6 +304,29 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         expect(screen.getByTestId('studuino-mode-practice-board-part-A1')).toHaveTextContent('playing 440 Hz');
     });
 
+    test('shows the same DC motor picture as the normal board and a buzzer icon', () => {
+        const { vm, emitStuduino } = makeStuduinoVm();
+        renderContainer({ vm, studuinoMode: true });
+        act(() => {
+            emitStuduino(
+                makeStuduinoState({
+                    ports: [
+                        { port: 'M1', part: 'dc_motor', direction: 'reverse', speed: 100 },
+                        { port: 'M2', part: 'dc_motor', direction: 'brake', speed: 0 },
+                        { port: 'A1', part: 'buzzer', on: false, pitch: 0 },
+                    ],
+                }),
+            );
+        });
+        expect(screen.getByTestId('studuino-mode-practice-board-motor-M1-icon')).toHaveAttribute(
+            'data-icon',
+            'reverse',
+        );
+        // ブレーキ・空転は停止の絵
+        expect(screen.getByTestId('studuino-mode-practice-board-motor-M2-icon')).toHaveAttribute('data-icon', 'stop');
+        expect(screen.getByTestId('studuino-mode-practice-board-buzzer-A1-icon')).toHaveTextContent('♪');
+    });
+
     test('a slider and a press button change the inputs', () => {
         const { vm, ext } = makeStuduinoVm();
         renderContainer({ vm, studuinoMode: true });
