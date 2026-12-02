@@ -486,7 +486,7 @@ describe('コースを選んだときの既定（#2794）', () => {
         expect(defaultLessonDraft(null)).toBeNull();
     });
 
-    test('チェックで入れ直したチャレンジは、レッスンの既定の印で入る（必須は ★・発展は ☆）', () => {
+    test('withDefaultMarks: 新しく入ったチャレンジに、レッスンの既定の印を付ける（必須は ★・発展は ☆）', () => {
         let draft = defaultLessonDraft(marked);
         let next = setChallengeChecked(draft, marked, 'a', false);
         next = withDefaultMarks(next, setChallengeChecked(next, marked, 'a', true), marked);
@@ -497,7 +497,7 @@ describe('コースを選んだときの既定（#2794）', () => {
         expect(draft.requiredChallengeIds).toEqual(['a', 'b', 'd']);
     });
 
-    test('前から選んでいたチャレンジの印は、先生が付けたまま', () => {
+    test('withDefaultMarks: 前から選んでいたチャレンジの印は、先生が付けたまま', () => {
         // 'b' を発展にしてから、レッスン 2 のチャレンジを外して入れ直す
         let draft = setChallengeRequired(defaultLessonDraft(marked), 'b', false);
         draft = setChallengeChecked(draft, marked, 'd', false);
@@ -505,7 +505,7 @@ describe('コースを選んだときの既定（#2794）', () => {
         expect(draft.requiredChallengeIds).toEqual(['a', 'd']);
     });
 
-    test('外すだけなら印は変えない', () => {
+    test('withDefaultMarks: 外すだけなら印は変えない', () => {
         const draft = defaultLessonDraft(marked);
         const after = setChallengeChecked(draft, marked, 'b', false);
         expect(withDefaultMarks(draft, after, marked)).toBe(after);

@@ -166,11 +166,11 @@ export const setChallengeChecked = (draft, course, challengeId, checked) => {
 };
 
 /**
- * Give the challenges a check just added the lesson's default mark (#2794):
- * required (★・A) unless the challenge is advanced (S). Without this, a
- * challenge added back by its checkbox would show up as advanced although
- * the lesson makes it required. The marks of the challenges that were
- * already chosen stay as the teacher set them.
+ * Give the newly added challenges the lesson's default mark (#2794):
+ * required (★・A) unless the challenge is advanced (S). The marks of the
+ * challenges that were already chosen stay as the teacher set them. Used for
+ * the first lesson of［＋ 作成 ▾］→「レッスン」; the checkboxes of the lesson
+ * field still add challenges without a mark (a decision left to the EPIC).
  * @param {?object} before - draft before the check (null = nothing chosen)
  * @param {object} after - draft after the check (setLessonChecked / setChallengeChecked)
  * @param {object} course - the draft's course

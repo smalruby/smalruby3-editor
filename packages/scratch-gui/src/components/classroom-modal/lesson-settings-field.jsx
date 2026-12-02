@@ -22,7 +22,6 @@ import {
     setChallengeRequired,
     setCompletion,
     setLessonChecked,
-    withDefaultMarks,
 } from '../../lib/classroom-lesson-settings.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import styles from './classroom-modal.css';
@@ -229,17 +228,11 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
         [draft, onChange],
     );
     const handleLessonChange = useCallback(
-        (e) =>
-            onChange(
-                withDefaultMarks(draft, setLessonChecked(draft, course, e.target.value, e.target.checked), course),
-            ),
+        (e) => onChange(setLessonChecked(draft, course, e.target.value, e.target.checked)),
         [draft, course, onChange],
     );
     const handleChallengeChange = useCallback(
-        (e) =>
-            onChange(
-                withDefaultMarks(draft, setChallengeChecked(draft, course, e.target.value, e.target.checked), course),
-            ),
+        (e) => onChange(setChallengeChecked(draft, course, e.target.value, e.target.checked)),
         [draft, course, onChange],
     );
     const handleRequiredClick = useCallback(
