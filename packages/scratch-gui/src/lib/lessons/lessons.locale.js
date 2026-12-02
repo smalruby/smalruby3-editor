@@ -5,6 +5,7 @@
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
+import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
 import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
 
 export const ja = {
@@ -445,6 +446,7 @@ export const ja = {
     ...controlJa,
     ...polygonJa,
     ...rhythmJa,
+    ...regionJa,
 };
 
 export const jaHira = {
@@ -907,6 +909,7 @@ export const jaHira = {
     ...controlJaHira,
     ...polygonJaHira,
     ...rhythmJaHira,
+    ...regionJaHira,
 };
 
 export const en = {
@@ -1355,4 +1358,5 @@ export const en = {
     ...controlEn,
     ...polygonEn,
     ...rhythmEn,
+    ...regionEn,
 };

@@ -64,6 +64,7 @@
 | リズムをつくろう | 音と図形 | `{grades: [3, 3], subject: 'music'}` | 音楽・小学 3 年生 |
 | 正多角形をかこう | 音と図形 | `{grades: [5, 5], subject: 'math'}` | 算数・小学 5 年生 |
 | チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
+| ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
@@ -107,7 +108,7 @@
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
-「リズムをつくろう」「正多角形をかこう」は 1〜3 が必須、4〜5 が発展。
+「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
@@ -883,6 +884,38 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 このあと書籍の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、正八角形を並べてペンの色を少しずつ変える
 幾何学模様をかける（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/math5-polygon.html`（下の節）。
 
+### コース「ちほうクイズをつくろう」のチャレンジ
+
+社会・小学 4 年「都道府県の様子」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 3 章
+「なぞなぞゲームをつくろう！」への入り口・カテゴリはアプリ・ゲーム）。コース id は `chihou-quiz-wo-tsukurou`、文言は
+`region.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`region-l1`
+「県と地方のクイズ」）で、チャレンジ id は `region-l1-...`。
+
+- **書籍とは題材を変える**: 県の名前から地方（8 地方区分）を当てるクイズ。学ぶ考え方（聞いて答える・分岐・変数・リスト）は章と合わせる。
+- **「きょうからプログラマー」の「聞いて答えよう」「クイズ」と重なってよい**（前提にしない。じゅんびチェックの土台も持たない）。
+  一度試しただけではどう使えるのかまだ分からないので、ここで目的のある使い方をして学びを確かにする。やっていない子も始められる。
+- **答えはひらがなで入力する**（ja も。かな入力なら変換しなくてよい）。問題は鳥取県（ちゅうごく）・宮城県（とうほく）・香川県（しこく）。
+  en は Tottori / Miyagi / Kagawa → Chugoku / Tohoku / Shikoku。変数・リストの名前は ja「得点」「番号」「県名」「地方」「にがて」、
+  ja-Hira「とくてん」「ばんごう」「けんめい」「ちほう」「にがて」、en `score` / `number` / `prefectures` / `regions` / `review`（判定はどれでも通す）。
+- 1 の判定は、**表記のゆれ**（ちゅうごく／ちゅうごくちほう／中国地方／Chugoku）をどれも正しい答えとして見る。子どものプログラムが
+  「ちゅうごく」だけを正解にしていて「ちゅうごくちほう」で「ざんねん」と言っても、まちがえたときを試したことにはしない（ほかの地方で試す）。
+- 3・4 の「◯番目」は変数「番号」で数える（Ruby の答えは `$県名[$番号 - 1]`。ブロックは「(県名) の (番号) 番目」）。
+- 4 は書籍とちがい、まちがえた県を「にがて」にためて、最後に「にがて: 」とリストの中身（全部をつないだ文字）を言う
+  （もう一度問題を出すのは、2 つのリストの番号を合わせる手間が大きいので、言うだけにした）。
+- 5 は足したスプライトを押して紹介する。答えのプログラムはライブラリの建物（`Buildings`）に入れ（`spriteCodes`）、
+  ネコには旗で「建物を押してね」と言う案内を入れる（`code`。判定には入れない）。ヒントに、住所や名前を書かない注意を入れる。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `region-l1-ask` | ちほうクイズを出そう: 旗で「鳥取県は何地方？」と聞き、あっていれば「せいかい！」、ちがえば「ざんねん！ ちゅうごく地方だよ」（クイズ: もし〜なら でなければ） | 旗のスクリプトで、正しい答えのときに「せいかい」と言い（`said` の `answer`）、まちがった答えのときに「せいかい」を言わずに地方の名前を言った（分けずにいつも「せいかい！ ちゅうごく地方だよ」と言うプログラムは通さない。「不正解」「Incorrect」は「せいかい」に数えない） |
+| 2 | `region-l1-score` | 3 問出して点数をつけよう: 変数「得点」を 0 にし、3 問を順に出して、あっていたら 1 ふやし、最後に得点を言う | 旗の 1 回の実行で `data_setvariableto`・ちがう問題の `sensing_askandwait` × 3（`distinct: 'QUESTION'`）・`data_changevariableby`（`together`）＋ 得点の値を言った（`equalsVariable`） |
+| 3 | `region-l1-list` | リストから順番に出そう: 「県名」「地方」に 3 つずつ入れ、番号を 1 からふやして 3 回くり返す（クイズ: 問題をふやすにはどこを直す？） | リスト「県名」「地方」が 3 つ以上 ＋ 旗の 1 回の実行で `control_repeat`・`data_itemoflist` × 3・ちがう問題の `sensing_askandwait` × 3 |
+| 4（発展） | `region-l1-weak` | にがてをおぼえよう: まちがえた県をリスト「にがて」にため、最後に「にがて: 」とつないで言う | リスト「にがて」が 1 つ以上 ＋ 旗の 1 回の実行で `data_addtolist`・`data_listcontents` |
+| 5（発展） | `region-l1-intro` | ふるさとを紹介しよう: スプライトを 1 つ足し、押したらちがう紹介の文を 3 つ順に言う | スプライト 2 つ以上 ＋ 押したときのスクリプトで、ちがう文の「言う」が 3 つ（`distinct: 'MESSAGE'`） |
+
+このあと書籍の第 3 章で、乱数で出題し続けるなぞなぞゲームや、自分で描いた町の地図に紹介の場所を置いた紹介マップを作れる
+（関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch3`）。指導案は `assignments/src/es-lesson-plan/social4-region.html`（下の節）。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -891,7 +924,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 （ねらい・授業展開 45 分・評価とルーブリック・教科とのつながり）だけを書く。
 
 - 置き場: 原本（HTML）は `assignments/src/es-lesson-plan/`。雛形は `template.html`、見本は第 5 章（算数・小学 5 年）の
-  `math5-polygon.html`。第 2 章（音楽・小学 3 年）は `music3-rhythm.html`。PDF は同じ場所の `render.mjs` で作る（手順は `assignments/src/README.md`）。
+  `math5-polygon.html`。各コースの指導案: 第 2 章（音楽・小学 3 年）の `music3-rhythm.html`・第 3 章（社会・小学 4 年）の `social4-region.html`。PDF は同じ場所の `render.mjs` で作る（手順は `assignments/src/README.md`）。
 - 各コースの指導案は、雛形を写して、それぞれのコースの Issue で作る。公開（`assignments/<課題の ID>/` に置く）は、
   コースができてレッスンの ID が決まってから行う。
 - ルーブリック: **S** = 必須 3 つ＋発展 2 つ／**A** = 必須 3 つ（本時の目標）／**B** = 必須の 1〜2 つ／**C（支援）** = まだ 1 つもできていない。
@@ -1715,6 +1748,7 @@ partner: {
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+| ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 
 新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。
 
@@ -2526,7 +2560,7 @@ partner: {
 | `screenshots/0304-lessons-library-cleared-1300x600.png` | コースのチャレンジが全部できた状態（コース名の前に ✓。そのコースはたたまれ、次のコースが開く） |
 | `screenshots/0306-lessons-library-667x375.png` | レッスン表（SP 横 667×375） |
 | `screenshots/0307-lessons-library-search-1300x600.png` | 検索したとき（「キー」） |
-| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである。コースが 5 つなのでコースのボタンの段が出る） |
+| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである）。コースが 5 つを超えるので、上にコースのボタンが出ている |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
@@ -2673,6 +2707,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/rhythm.locale.js` | コース「リズムをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
