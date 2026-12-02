@@ -43,6 +43,11 @@ const { ja } = rubyToJa('x = 1\nwhile x < 10\n  x += 2\nend', { parse });
 表（`table`）の欄は `src/build-ruby.js`（日本語 → Ruby）と `src/read-ruby.js`（Ruby → 日本語）の JSDoc にあります。
 スモウルビーの表は `packages/scratch-gui/src/lib/dncl/ja-notation-table.js` です（このパッケージには入れません）。
 
+キーワード引数（`koshien.calc_route(result: x)` のような Ruby）は、日本語には書き方を出しません。日本語では位置の引数だけを書き、
+表がキーワードに対応づけます。日本語 → Ruby は表の `build` の中で `ruby.keywords({result: x})` を引数の最後に置き、
+Ruby → 日本語はキーワード引数で終わる呼び出しを表の `keywordCalls` だけが読みます（`calls` には渡しません。
+キーワードを落として読むことが無いように）。`**h`・`:k => v`・値を省いた `k:` は読まず、日本語では書けない命令として伝えます。
+
 ## JaAST の形
 
 JaAST はただの JSON（クラスなし）なので、ほかの言語の実装とテストのデータを分け合えます。正は [`src/ja-ast.js`](src/ja-ast.js) です。
@@ -79,6 +84,7 @@ npm run test:unit --workspace=packages/ja-notation
 - `none`: 表なし（名前はローカル変数、関数なし）
 - `plain`: `表示する` だけが `puts`
 - `gets`: 入力が `gets` だけの値（`x = gets`、`【整数を入力】` は `gets.to_i`）。Ruby → 日本語では、入力だけを代入する行を入力として読む（表の `input.kindOfAlone`）
+- `keywords`: Ruby がキーワード引数をとる関数（`記録する(x)` は `record(result: x)`、`置く(a, b, c)` は `place(a, at: b, size: c)`）
 
 誤りは `{code, message, line, column, name?}` をそのまま比べます（`message` もライブラリの出力です）。
 

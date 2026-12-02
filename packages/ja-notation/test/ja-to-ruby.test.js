@@ -23,3 +23,16 @@ describe('jaToRuby', () => {
         });
     });
 });
+
+// The keywords a table gives (`ruby.keywords`) are Ruby labels: a table that
+// gives another one is a mistake of the table, not of the program.
+describe('RUBY.keywords', () => {
+    test('a keyword that is not a Ruby label is not written', () => {
+        const table = {
+            functions: {
+                記録する: { build: (args, ruby) => ruby.send(null, 'record', [ruby.keywords({ 'a b': args[0] })]) },
+            },
+        };
+        assert.throws(() => jaToRuby('記録する(1)', table), /cannot write the keyword "a b"/);
+    });
+});

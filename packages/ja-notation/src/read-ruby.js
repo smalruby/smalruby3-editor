@@ -72,6 +72,7 @@ class RubyReader {
         this.index = new SourceIndex(source);
         this.options = options;
         this.calls = options.calls || {};
+        this.keywordCalls = options.keywordCalls || {};
         this.passthrough = options.passthrough || new Set();
         this.errors = [];
         // Where each error is (character index), to tell whether a RubyCode has one in it.
@@ -1253,6 +1254,13 @@ class RubyReader {
     *callExpression(node, where) {
         const call = callOf(node);
         const { name, receiver, args } = call;
+        if (!call.block && call.keywordArgs) {
+            // Only the tables made for keyword arguments see them: a table of
+            // positional arguments would leave the keywords out of the Japanese.
+            const table = this.keywordCalls[name];
+            const read = table ? table({ ...call, ...call.keywordArgs }, this.helpers()) : null;
+            if (read) return { ...read, ...where };
+        }
         if (call.block || !args) {
             if (!this.isKnownCall(call)) this.failCall(call);
             return yield this.raw(node);
@@ -1411,6 +1419,11 @@ const nameCounters = (program, counterLoops, reservedNames = []) => {
  *   Japanese of a call (`puts(x)` → `表示する(x)`), or null when it is not one.
  *   `call` is `{name, receiver, args, hasParens, node}` (prism nodes); the
  *   helpers read them (`expression`, `call`, `callOf`, `typeOf`, `unwrap`, `text`).
+ * @param {object} [options.keywordCalls] - `{method: (call, helpers) => ?JaAST}`: the
+ *   Japanese of a call that ends with keyword arguments (`record(result: x)` →
+ *   `記録する(x)`), or null when it is not one. `call` is as for `calls`, with
+ *   `args` the arguments before the keywords and `keywords` `{keyword: node}`.
+ *   A call with keyword arguments is read only here (`calls` is not asked).
  * @param {object} [options.input] - The inputs: `isQuestion(call, helpers)` and
  *   `kindOf(valueNode, helpers)` read a question with the assignment of its answer
  *   on the next line (`ask("")` / `x = answer`), `kindOfAlone(valueNode, helpers)`

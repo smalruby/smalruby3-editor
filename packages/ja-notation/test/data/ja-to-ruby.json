@@ -350,6 +350,40 @@
             "ja": "もし x > 0 ならば:\n    y = 1\nそうでなければ:\n    y = 2\n# C",
             "ruby": "if x > 0\n  y = 1\nelse\n  y = 2\nend\n# C",
             "jaLines": [1, 2, 3, 4, 4, 5]
+        },
+        {
+            "title": "a function whose Ruby takes a keyword argument",
+            "table": "keywords",
+            "ja": "記録する(x)",
+            "ruby": "record(result: x)",
+            "jaLines": [1]
+        },
+        {
+            "title": "positional and keyword arguments, the keywords in the order of the table",
+            "table": "keywords",
+            "ja": "置く(1, a + 1, [1, 2])",
+            "ruby": "place(1, at: a + 1, size: [1, 2])",
+            "jaLines": [1]
+        },
+        {
+            "title": "a call with keyword arguments as the receiver of a method",
+            "table": "keywords",
+            "ja": "y = 記録する(x) + 1",
+            "ruby": "y = record(result: x) + 1",
+            "jaLines": [1]
+        },
+        {
+            "title": "a function with keyword arguments given the wrong number of arguments",
+            "table": "keywords",
+            "ja": "記録する(x, y)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "「記録する」の引数の数が違います",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
         }
     ]
 }

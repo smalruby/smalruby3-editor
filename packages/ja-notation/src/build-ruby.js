@@ -9,6 +9,9 @@
 // The settings of the program (./settings.js) are kept by changing the tree:
 // with indexes from 1, the index of `A[i]` is built as `i - 1`.
 //
+// The keyword arguments of a call (`f(a, result: x)`) are a `KeywordHashNode`
+// last in its `arguments` (made by the table with `ruby.keywords`).
+//
 // Every Ruby statement has `jaLine` (the Japanese line it comes from) and may
 // have `comment`; a block has `closeLine` / `closeAfter` (see ./ja-ast.js).
 import { each, run } from './run.js';
@@ -38,9 +41,28 @@ const isOperator = (node) => {
     return node.type === 'CallNode' && OPERATOR_NAMES.has(node.name) && node.receiver !== null;
 };
 
+/** A keyword of a keyword argument: a plain Ruby label (`result`, `sq_size`). */
+const KEYWORD_RE = /^[a-z_][A-Za-z0-9_]*$/;
+
 /** Helpers the function table builds its Ruby with. */
 const RUBY = {
     send: call,
+    /**
+     * The keyword arguments of a call (`result: x, size: 2`), put last in the
+     * arguments of `send`. The Japanese has no keyword arguments: a function
+     * of the table takes its arguments by position and gives them their
+     * keywords here, so the Ruby of a system that takes keywords can be built.
+     * @param {object} values - `{keyword: node}`, in the order they are written.
+     * @returns {object} The KeywordHashNode (`elements`: `{type: 'AssocNode', key, value}`).
+     */
+    keywords: (values) => ({
+        type: 'KeywordHashNode',
+        elements: Object.entries(values).map(([key, value]) => {
+            if (!KEYWORD_RE.test(key))
+                throw new Error(`ja-notation: cannot write the keyword ${JSON.stringify(key)}`);
+            return { type: 'AssocNode', key, value };
+        }),
+    }),
     /**
      * A string literal.
      * @param {string} text - The text.

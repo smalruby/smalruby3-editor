@@ -73,6 +73,11 @@ const TEXT = {
                 return node.name;
             case 'ArrayNode':
                 return `[${(yield each(node.elements, (x) => this.expression(x))).join(', ')}]`;
+            case 'KeywordHashNode':
+                // Only as the last argument of a call, which gives it its parentheses.
+                return (yield each(node.elements, function* (pair) {
+                    return `${pair.key}: ${yield TEXT.expression(pair.value)}`;
+                })).join(', ');
             case 'AndNode':
                 return yield this.binary(node, '&&', node.left, node.right, 'AndNode');
             case 'OrNode':

@@ -28,6 +28,8 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
  * - `none`: no table (the names are local variables, there is no function).
  * - `plain`: only `表示する` is `puts`.
  * - `gets`: an input is `gets` by itself (`x = gets`, `x = gets.to_i` for `【整数を入力】`).
+ * - `keywords`: functions whose Ruby takes keyword arguments: `記録する(x)` is
+ *   `record(result: x)` and `置く(a, b, c)` is `place(a, at: b, size: c)`.
  */
 const TABLES = {
     none: {},
@@ -40,6 +42,47 @@ const TABLES = {
             return { before: [], value: kind === 'integer' ? ruby.send(gets, 'to_i') : gets };
         },
     },
+    keywords: {
+        functions: {
+            記録する: {
+                build: (args, ruby) =>
+                    args.length === 1 ? ruby.send(null, 'record', [ruby.keywords({ result: args[0] })]) : null,
+            },
+            置く: {
+                build: (args, ruby) =>
+                    args.length === 3
+                        ? ruby.send(null, 'place', [args[0], ruby.keywords({ at: args[1], size: args[2] })])
+                        : null,
+            },
+        },
+    },
+};
+
+/**
+ * Whether the keyword arguments of a call are just these (in any order).
+ * @param {object} call - The call (`keywords` is `{name: node}`).
+ * @param {Array<string>} names - The keywords.
+ * @returns {boolean} True if they are.
+ */
+const hasKeywords = (call, names) => {
+    const keys = Object.keys(call.keywords);
+    return keys.length === names.length && names.every((name) => keys.includes(name));
+};
+
+// The Ruby → Japanese side of the `keywords` table.
+TABLES.keywords.keywordCalls = {
+    record: (call, r) =>
+        !call.receiver && call.args.length === 0 && hasKeywords(call, ['result'])
+            ? r.call('記録する', [r.expression(call.keywords.result)])
+            : null,
+    place: (call, r) =>
+        !call.receiver && call.args.length === 1 && hasKeywords(call, ['at', 'size'])
+            ? r.call('置く', [
+                  r.expression(call.args[0]),
+                  r.expression(call.keywords.at),
+                  r.expression(call.keywords.size),
+              ])
+            : null,
 };
 
 /**
