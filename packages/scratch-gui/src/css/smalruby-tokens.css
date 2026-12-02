@@ -167,6 +167,13 @@ $size-stepper-line: 2px;
 $size-tab-min-width: 5rem;
 /* AI を使うボタンの虹色の枠の太さ（#2518） */
 $size-ai-border: 2px;
+/* 命令一覧（エディタの左。docs/design-system/components/command-list.md）: 一覧の幅 240px・行の上下の余白 4px・
+   行の左のカテゴリの色の帯 4px */
+$size-command-list-width: 15rem;
+$space-command-list-row: 0.25rem;
+$size-category-bar: 4px;
+/* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
+$size-touch-target: 2.75rem;
 
 /* ---- 文字 ---- */
 

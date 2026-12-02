@@ -303,6 +303,21 @@ const RubyToolbar = (props) => {
                         <img src={iconKeyboard} alt="" />
                     </button>
                 )}
+                {/* The list of the commands beside the editor (Issue #2777. docs/design-system/components/command-list.md).
+                    Shown when the tab has one; the browser remembers whether it is open */}
+                {props.onToggleCommandList && (
+                    <button
+                        className={styles.commandListButton}
+                        data-testid="ruby-toolbar-command-list"
+                        type="button"
+                        onClick={props.onToggleCommandList}
+                        aria-pressed={!!props.commandListOpen}
+                        title={intl.formatMessage(messages.commandListTitle)}
+                    >
+                        <span aria-hidden="true">{'☰'}</span>
+                        {intl.formatMessage(messages.commandList)}
+                    </button>
+                )}
             </div>
 
             {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
@@ -510,6 +525,8 @@ RubyToolbar.propTypes = {
     onToggleReadMode: PropTypes.func,
     problemSettingsPatternId: PropTypes.string,
     onOpenProblemSettings: PropTypes.func,
+    commandListOpen: PropTypes.bool,
+    onToggleCommandList: PropTypes.func,
     locale: PropTypes.string,
 };
 

@@ -1,0 +1,73 @@
+// === Smalruby: This file is Smalruby-specific (how the command list is shown beside the editor) ===
+//
+// Whether the command list is open, which the browser remembers so a reload
+// keeps it (#2777), and when it becomes a drawer over the editor.
+import { BLANK } from './command-list';
+
+/** The key of localStorage that keeps whether the command list is open. */
+const COMMAND_LIST_OPEN_KEY = 'smalruby:commandListOpen';
+
+/**
+ * Below this width of the editor, the list (240px) beside it would leave the
+ * editor too narrow to write in (under about 320px), so the list is a drawer
+ * over the editor instead (docs/design-system/components/command-list.md).
+ */
+const COMMAND_LIST_OVERLAY_WIDTH = 560;
+
+/**
+ * Whether the command list is open. It is open the first time, so a student
+ * finds it.
+ * @returns {boolean} Whether it is open.
+ */
+const loadCommandListOpen = () => {
+    try {
+        if (typeof window === 'undefined' || !window.localStorage) return true;
+        return window.localStorage.getItem(COMMAND_LIST_OPEN_KEY) !== 'false';
+    } catch (_e) {
+        return true;
+    }
+};
+
+/**
+ * Remember whether the command list is open.
+ * @param {boolean} open - Whether it is open.
+ */
+const saveCommandListOpen = (open) => {
+    try {
+        if (typeof window === 'undefined' || !window.localStorage) return;
+        window.localStorage.setItem(COMMAND_LIST_OPEN_KEY, String(!!open));
+    } catch (_e) {
+        // A browser that keeps nothing opens the list each time.
+    }
+};
+
+/**
+ * Whether the command list is a drawer over the editor (a phone, or a narrow
+ * editor) rather than a column beside it.
+ * @param {object} view - The view.
+ * @param {boolean} view.narrowScreen - Whether the screen is a phone's (useIsNarrowScreen).
+ * @param {number} view.editorWidth - The width of the editor in px (0 before it is measured).
+ * @returns {boolean} Whether it is a drawer.
+ */
+const isCommandListOverlay = ({ narrowScreen, editorWidth }) =>
+    !!narrowScreen || (editorWidth > 0 && editorWidth < COMMAND_LIST_OVERLAY_WIDTH);
+
+/**
+ * The lines of a command the list shows: the lines as they are written, but
+ * not the lines of the body that are only a blank (the indented `□` under
+ * `もし □ ならば:`). So the commands that start alike differ in the list
+ * (`もし`, `もし〜そうでなければ` shows `そうでなければ:` too) and a row stays short.
+ * @param {string} text - The written form of the command.
+ * @returns {Array<string>} The lines.
+ */
+const commandShownLines = (text) =>
+    text.split('\n').filter((line, i) => i === 0 || (line.trim() !== '' && line.trim() !== BLANK));
+
+export {
+    commandShownLines,
+    COMMAND_LIST_OPEN_KEY,
+    COMMAND_LIST_OVERLAY_WIDTH,
+    isCommandListOverlay,
+    loadCommandListOpen,
+    saveCommandListOpen,
+};
