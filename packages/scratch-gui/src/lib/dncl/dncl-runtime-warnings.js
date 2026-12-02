@@ -61,7 +61,10 @@ const japaneseName = (name) => rubyVariable(`@${name}`) || name;
 const shownIndex = (vmIndex, indexBase) => {
     const text = String(vmIndex).trim();
     const number = Number(text);
-    if (text === '' || !Number.isFinite(number)) return String(vmIndex);
+    if (text === '' || !Number.isFinite(number)) {
+        // A text that is not a number is shown in quotes as it is written (`A["x"]`, `A[""]`).
+        return typeof vmIndex === 'string' ? `"${vmIndex}"` : String(vmIndex);
+    }
     return String(number - 1 + indexBase);
 };
 

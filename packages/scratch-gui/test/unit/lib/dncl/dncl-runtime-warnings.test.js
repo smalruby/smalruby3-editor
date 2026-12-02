@@ -109,7 +109,7 @@ describe('describeViolation (C1)', () => {
 
     test('keeps an index that is not a number as it is', () => {
         const described = describeViolation(listEvent('read', 'abc', 3), { indexBase: 0 });
-        expect(runtimeWarningText(described, jaIntl)).toMatch(/^A\[abc\]: 添字 abc は範囲の外です。/);
+        expect(runtimeWarningText(described, jaIntl)).toMatch(/^A\["abc"\]: 添字 "abc" は範囲の外です。/);
     });
 
     test('has the words in en and ja-Hira too', () => {
@@ -163,7 +163,17 @@ describe('describeViolation (C2)', () => {
             { indexBase: 1, blocks: sayBlocks },
         );
         expect(runtimeWarningText(described, jaIntl)).toBe(
-            '言う内容[x]: 添字 x は数ではありません。0 として読み、添字 0 として続けます。',
+            '言う内容["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。',
+        );
+    });
+
+    test('shows an empty text index in quotes', () => {
+        const described = describeViolation(
+            notIntegerEvent({ kind: 'list', operation: 'read', index: '', used: 0, name: '_array_A_' }),
+            { indexBase: 1 },
+        );
+        expect(runtimeWarningText(described, jaIntl)).toBe(
+            'A[""]: 添字 "" は数ではありません。0 として読み、添字 0 として続けます。',
         );
     });
 
@@ -185,10 +195,10 @@ describe('describeViolation (C2)', () => {
             },
         );
         expect(runtimeWarningText(text, intlOf('en', en))).toBe(
-            'A[x]: the index x is not a number. It is read as 0, and it goes on with the index 0.',
+            'A["x"]: the index "x" is not a number. It is read as 0, and it goes on with the index 0.',
         );
         expect(runtimeWarningText(text, intlOf('ja-Hira', jaHira))).toBe(
-            'A[x]: そえじ x は かずでは ありません。0 として よみ、そえじ 0 として つづけます。',
+            'A["x"]: そえじ "x" は かずでは ありません。0 として よみ、そえじ 0 として つづけます。',
         );
     });
 });
