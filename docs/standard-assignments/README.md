@@ -40,6 +40,7 @@ assignments/
   index.json            シリーズと課題の一覧
   LICENSE               CC0 1.0
   README.md             リポジトリを読む人向け（公開しない）
+  src/                  原本（ワークシートの HTML・画像・PDF を作るスクリプト。公開しない。src/README.md）
   <シリーズの ID>/
     series.json  rubric.pdf          最新
     <版>/series.json  <版>/rubric.pdf  版を固定
@@ -76,13 +77,13 @@ assignments/
 ## 公開のしかた
 
 - ビルドで `assignments/` をそのまま `build/assignments/`（本番は `dist/assignments/`）へコピーする
-  （`packages/scratch-gui/webpack.config.js` の CopyWebpackPlugin。マーカー `standard assignments`）。`README.md` はコピーしない。
+  （`packages/scratch-gui/webpack.config.js` の CopyWebpackPlugin。マーカー `standard assignments`）。`README.md` と原本の `src/` はコピーしない。
 - ブランチのプレビュー（`preview.smalruby.app/<slug>/assignments/`）でも見られる。
 
 ## 課題を足す・直す
 
-1. 原本（リポジトリの外）を直し、PDF を作り直す。公開版では、CC0 にできない素材と、公開しない資料への参照を外す。
-2. 新しい版のディレクトリ `<ID>/<新しい版>/` に置き、`<ID>/` をその版と同じ中身にする。`index.json` の版も上げる。
+1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
+2. 新しい版のディレクトリ `<ID>/<新しい版>/` に置き、`<ID>/` をその版と同じ中身にする（単元の公開スクリプトが行う）。`index.json` の版も上げる。
 3. 新しい課題・シリーズは `index.json` と `index.html` に足す。
 4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（最新と版の中身が同じか、ID・版・レッスンの ID が正しいか、2 時間以上の課題の `schedule` と時間数が合っているか、一覧のページから全部の資料にリンクしているか）。
 
@@ -91,5 +92,6 @@ assignments/
 | ファイル                                                      | 役割                    |
 | ------------------------------------------------------------- | ----------------------- |
 | `assignments/`                                                | 標準課題の成果物        |
+| `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない） |
 | `packages/scratch-gui/webpack.config.js`                      | `assignments/` のコピー |
 | `packages/scratch-gui/test/unit/standard-assignments.test.js` | 決まりごとのテスト      |

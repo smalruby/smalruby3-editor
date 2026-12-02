@@ -383,11 +383,12 @@ const buildConfig = baseConfig.clone()
             },
             // === Smalruby: Start of standard assignments ===
             // Publish the repository's assignments/ at smalruby.app/assignments/ (CC0 materials).
+            // assignments/src/ holds the sources of the PDFs and is not published.
             {
                 from: '**/*',
                 context: path.resolve(__dirname, '../../assignments'),
                 to: 'assignments',
-                globOptions: { ignore: ['**/README.md'] }
+                globOptions: { ignore: ['**/README.md', 'src/**'] }
             }
             // === Smalruby: End of standard assignments ===
         ]
