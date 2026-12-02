@@ -340,6 +340,125 @@
             "ruby": "def f(i)\n  2.times do\n    a = i\n  end\nend\nj = 1\nk = 2",
             "ja": "関数 f(i):\n    i2 を 1 から 2 まで 1 ずつ増やしながら繰り返す:\n        a = i\nj = 1\nk = 2",
             "errors": []
+        },
+        {
+            "title": "a call with a keyword argument is read by the keyword table",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x)",
+            "ja": "x = 1\n記録する(x)",
+            "errors": []
+        },
+        {
+            "title": "the keyword arguments are read in any order",
+            "table": "keywords",
+            "ruby": "a = 1\nplace(1, size: [1, 2], at: a + 1)",
+            "ja": "a = 1\n置く(1, a + 1, [1, 2])",
+            "errors": []
+        },
+        {
+            "title": "a keyword the table does not read is told as an error and kept as Ruby",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x, other: 1)",
+            "ja": "x = 1\nrecord(result: x, other: 1)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword argument without its value is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(x:)",
+            "ja": "x = 1\nrecord(x:)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a double splat is not read as keyword arguments",
+            "table": "keywords",
+            "ruby": "h = 1\nrecord(**h)",
+            "ja": "h = 1\nrecord(**h)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword written with => is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(:result => x)",
+            "ja": "x = 1\nrecord(:result => x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword written as a string (\"k\": v) is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(\"result\": x)",
+            "ja": "x = 1\nrecord(\"result\": x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword given twice is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x, result: x)",
+            "ja": "x = 1\nrecord(result: x, result: x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a call with keyword arguments the table has no entry for is told as an error",
+            "table": "plain",
+            "ruby": "puts(1, sep: 2)",
+            "ja": "puts(1, sep: 2)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「puts」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "puts"
+                }
+            ]
         }
     ]
 }
