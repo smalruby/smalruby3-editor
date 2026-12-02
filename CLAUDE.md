@@ -343,7 +343,7 @@ http://localhost:8601?no_beforeunload=1&tab=ruby&ruby_version=2
 | Parameter | Values | Description |
 |-----------|--------|-------------|
 | `no_beforeunload` | `1`, `true` | **Always use this.** Disables beforeunload dialog that blocks navigation. |
-| `tab` | `code`, `costumes`, `sounds`, `ruby` | Activate a specific tab on startup. |
+| `tab` | `code`, `costumes`, `sounds`, `ruby`, `japanese` (`ja`, `dncl`) | Activate a specific tab on startup. `japanese` opens the Japanese tab (日本語モード), which is a separate tab from the Ruby tab (`gui-tab-japanese`). The Ruby tab always opens in Ruby. |
 | `ruby_version` | `1`, `2` | Set Ruby version, overriding localStorage. |
 
 ### Debug Globals
