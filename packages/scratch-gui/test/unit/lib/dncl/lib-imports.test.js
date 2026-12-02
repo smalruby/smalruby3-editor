@@ -8,6 +8,9 @@ import path from 'path';
 
 const SRC = path.resolve(__dirname, '../../../../src');
 
+// `import x from '...'`, `import '...'`, `import('...')` and `require('...')`
+const IMPORT_FROM_CONTAINERS = /(?:\bfrom\s+|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"][^'"]*containers\//;
+
 /**
  * The files under a directory, recursively.
  * @param {string} dir - The directory.
@@ -23,7 +26,7 @@ describe('the parts of the Japanese mode in src/lib', () => {
     test.each(['lib/dncl', 'lib/command-list'])('%s does not import from src/containers', (dir) => {
         const offenders = filesUnder(path.join(SRC, dir))
             .filter((file) => /\.jsx?$/.test(file))
-            .filter((file) => /from\s+['"][^'"]*containers\//.test(fs.readFileSync(file, 'utf8')))
+            .filter((file) => IMPORT_FROM_CONTAINERS.test(fs.readFileSync(file, 'utf8')))
             .map((file) => path.relative(SRC, file));
         expect(offenders).toEqual([]);
     });
