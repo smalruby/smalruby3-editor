@@ -346,7 +346,7 @@ ${TOKEN_META_EMPTY}
          border-radius: var(--ap-radius-md); background: var(--ap-surface); text-align: left; width: 100%; }
   .opt:hover { border-color: var(--ap-muted); }
   .opt[aria-pressed="true"] { border-color: var(--ap-human); box-shadow: inset 0 0 0 1px var(--ap-human); }
-  .opt .key { font-weight: 600; color: var(--ap-muted); flex: none; width: 1.4em; }
+  .opt .key { font-weight: 600; color: var(--ap-muted); flex: none; min-width: 1.4em; }
   .opt .desc { display: block; color: var(--ap-muted); font-size: var(--ap-font-sm); }
   .opt .rec { font-size: var(--ap-font-xs); color: var(--ap-human); border: 1px solid color-mix(in oklab, var(--ap-human) 40%, transparent);
               border-radius: 999px; padding: 0 8px; margin-left: 6px; white-space: nowrap; }
@@ -1400,24 +1400,25 @@ function questionCard(entry, open) {
   const rec = recommendedAnswers(entry, notes);
   const chosen = chosenAnswers(entry, picks, notes, true);
   const title = it ? shortTitle(it.title) : '#' + issue;
-  const recKeys = (entry.questions || []).map((q) => q.recommended).filter(Boolean).join('・');
+  // key は画面に出さない（長い key が文に重なった・#2808）。推奨は印とラベルの頭で言う
+  const recSay = recommendedSummary(entry);
   const head = '<div>' + tipTitle('b', 'q:' + issue, { issue, title: it ? it.title : title, status: it && it.status, tag: { label: '答えが要る' } }, title)
     + ' ' + ilink(issue, it && it.url)
     + ' <span class="small">' + esc([entry.phase, entry.reason].filter(Boolean).join(' · ')) + '</span></div>';
   if (!open) {
     return '<div class="q" data-testid="inbox-question" data-issue="' + issue + '"><div class="acts">' + head + '<span class="sp"></span>'
-      + '<span class="small">質問 ' + entry.questions.length + (recKeys ? ' · AI の推奨 ' + esc(recKeys) : '') + '</span>'
+      + '<span class="small">質問 ' + entry.questions.length + (recSay ? ' · AI の推奨 ' + esc(recSay) : '') + '</span>'
       + '<button type="button" class="btn" data-act="q-open" data-issue="' + issue + '">開いて答える</button></div></div>';
   }
   const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div><div class="opts">'
-    + (q.options || []).map((o) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
-      + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + esc(o.key) + '</span><span><span>' + esc(o.label) + '</span>'
+    + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
+      + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')
       + '</span></button>').join('')
     + '</div><textarea data-act="note" data-issue="' + issue + '" data-q="' + esc(q.id) + '" placeholder="メモ（任意）。答えと一緒に Issue に残ります">'
     + esc(notes[q.id] || '') + '</textarea></div>').join('');
   // 推奨の無い問いが 1 つでもあれば「AI に任せる」は出さない（人間が選ぶ）
-  const go = rec.ok ? goBtn('AI に任せる（推奨 ' + recKeys + ' で進める）', 'data-act="ans-rec" data-issue="' + issue + '" data-testid="inbox-answer-recommended"', true) : '';
+  const go = rec.ok ? goBtn('AI に任せる（推奨 ' + recSay + ' で進める）', 'data-act="ans-rec" data-issue="' + issue + '" data-testid="inbox-answer-recommended"', true) : '';
   return '<div class="q" data-testid="inbox-question" data-issue="' + issue + '">' + head + qs
     + '<div class="acts">' + go
     + '<button type="button" class="btn primary" data-act="ans-go" data-issue="' + issue + '" data-testid="inbox-answer-chosen"' + (chosen.ok ? '' : ' disabled') + '>選んだ答えで進める</button>'

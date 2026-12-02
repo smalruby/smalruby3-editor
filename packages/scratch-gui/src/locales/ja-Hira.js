@@ -2367,6 +2367,8 @@ export default {
     'gui.genaiConcierge.starter.howWrite': '〜するには、どうかけばいい？',
     'gui.genaiConcierge.kind.howThink': 'もんだいのかんがえかたがわからない',
     'gui.genaiConcierge.starter.howThink': '〜をもとめるもんだいで、どうかんがえればいいかわからない',
+    'gui.genaiConcierge.kind.examPractice': 'しけんにちかいもんだいでれんしゅうしたい',
+    'gui.genaiConcierge.starter.examPractice': 'きょうつうテストの〜のようなもんだいでれんしゅうしたい',
     'gui.genaiConcierge.programShow': 'プログラムをみる',
     'gui.genaiConcierge.programHide': 'プログラムをかくす',
     'gui.genaiConcierge.reflectionLabel': 'どこがかわるのか、じぶんのことばで 1 ぎょうかこう（ひっす）',

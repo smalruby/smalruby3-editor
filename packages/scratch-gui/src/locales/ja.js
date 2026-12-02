@@ -2314,6 +2314,8 @@ export default {
     'gui.genaiConcierge.starter.howWrite': '〜するには、どう書けばいい？',
     'gui.genaiConcierge.kind.howThink': '問題の考え方がわからない',
     'gui.genaiConcierge.starter.howThink': '〜を求める問題で、どう考えればいいかわからない',
+    'gui.genaiConcierge.kind.examPractice': '試験に近い問題で練習したい',
+    'gui.genaiConcierge.starter.examPractice': '共通テストの〜のような問題で練習したい',
     'gui.genaiConcierge.programShow': 'プログラムを見る',
     'gui.genaiConcierge.programHide': 'プログラムをかくす',
     'gui.genaiConcierge.reflectionLabel': 'どこが変わるのか、自分のことばで 1 行書こう（必須）',
