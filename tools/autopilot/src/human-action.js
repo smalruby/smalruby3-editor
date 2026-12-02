@@ -48,7 +48,8 @@ function developMergeWindow(nowMs) {
  * @param {object} it board item（GET /board の items に humanWait の delegate を重ねたもの）
  * @param {object} [ctx] { kids: object[]（親がこの item の board item）, running: number[], questions: number[], repoUrl: string,
  *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。マージの時間の外を確かめに出す） }
- * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase? }
+ * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl? }
+ *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
  *   consult（途中の相談）/ final-check（最後の確認）
  */
@@ -80,8 +81,9 @@ function humanAction(it, ctx) {
         && questions.indexOf(k.issue) < 0 && !(k.delegate && k.delegate.ok === false);
     // 宛て先: 🧱 infra の子は develop 宛て（infra-first）、ほかの EPIC の子は topic 宛て、EPIC に属さないものは develop 宛て
     const isInfra = (x) => (x.labels || []).indexOf('🧱 infra') >= 0;
-    // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）
-    const decomposed = ai === 'EPIC Decomposed' || sub.total > 0 || (Boolean(it.tracker) && s !== 'Backlog');
+    // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）。
+    // 止まった（Blocked）EPIC も子が 0 件なら未分解として扱い、「止まった」の行に出す（作業机の札と合わせる・#2768）
+    const decomposed = ai === 'EPIC Decomposed' || sub.total > 0 || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
 
     if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
@@ -139,6 +141,15 @@ function humanAction(it, ctx) {
         }
         return phase('final-check', r('check', '確認ページを開く', 'プレビューと ' + pr + ' を開き、確認の結果を書く欄を出す。結果は「確認の結果を書く」か PR のレビューで AI に返す',
             askedNote + '子は全部 topic に入りました（' + (sub.completed || 0) + '/' + (sub.total || 0) + ' 済み）。確認ページで答えてください', 'release', it.previewUrl || prUrl));
+    }
+    // 分解案の確認待ち（#2768）: decompose が分解案をコメントに書き、In Progress / Decomposing のまま 🙋 で待つ。
+    // Kind=EPIC は 🧭 tracker と見えるので、分解済みより先に見分けて人間の番のゴーサインにする（材料はボードの値だけ）。
+    // decompose が error で止まると Blocked / Decomposing / 🙋 になる。止まった理由を読まずに 🙋 を外させないよう In Progress に限る
+    if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) {
+        return Object.assign(r('go', '分解案で進める',
+            delegateOk ? '🙋 を外す。AI が分解案のとおりに sub-issue を作る' : 'Issue を開く。分解案を読んで、よければ GitHub で 🙋 を外す',
+            'AI が分解案をコメントに書いた。読んでよければゴーサイン（直してほしいときはコメントしてから）',
+            delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []), { proposalUrl: issueUrl });
     }
     if (decomposed) {
         const go = kids.filter(goKid).sort((a, b) => a.issue - b.issue);

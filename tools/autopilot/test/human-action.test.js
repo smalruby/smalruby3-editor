@@ -408,3 +408,38 @@ test('forYouModel: 行に開いている PR の番号を持たせる（探す欄
     const row = m.sections.reduce((a, s) => a.concat(s.rows), []).concat(m.idle).find((w) => w.issue === 2512);
     assert.deepStrictEqual(row.prs, [{ number: 2513, state: 'OPEN', branch: 'topic/autopilot-2512' }]);
 });
+
+test('EPIC: 分解案の確認待ち（In Progress / Decomposing + 🙋・#2768）は「人間の番」のゴーサインで「分解案で進める」', () => {
+    // #2730 の形: 🧭 tracker（Kind=EPIC）でも、Decomposing なら分解済みと見ない
+    const epic = { issue: 2730, title: 'EPIC: P0', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Decomposing', hitl: true,
+        priority: 'P0', url: REPO + '/issues/2730', subIssues: { total: 0, completed: 0 } };
+    const a = humanAction(Object.assign({}, epic, { delegate: { ok: true, action: 'release', nextPhase: 'decompose' } }), { repoUrl: REPO });
+    assert.strictEqual(a.kind, 'go');
+    assert.strictEqual(a.button, '分解案で進める');
+    assert.strictEqual(a.act, 'delegate');
+    assert.deepStrictEqual(a.targets, [2730]);
+    assert.strictEqual(a.proposalUrl, REPO + '/issues/2730');
+    assert.strictEqual(a.epicPhase, undefined);
+    // 作業机では「ゴーサインを出す」の欄に出し、P0 なので先頭に来る。「人間の番ではない」に入れない
+    const fy = forYouModel({ items: [epic, { issue: 2048, title: 'x', status: 'Sprint Backlog', hitl: true, priority: 'P2' }],
+        humanWait: [{ issue: 2730, delegate: { ok: true, action: 'release', nextPhase: 'decompose' } },
+            { issue: 2048, delegate: { ok: true, action: 'release', nextPhase: 'implement' } }] }, { repoUrl: REPO });
+    const go = fy.sections.find((s) => s.kind === 'go');
+    assert.deepStrictEqual(go.rows.map((w) => w.issue), [2730, 2048]);
+    assert.deepStrictEqual(fy.idle.map((w) => w.issue), []);
+    assert.strictEqual(fy.counts.go, 2);
+    // 🙋 を外せないときは押しても失敗するので、Issue（分解案）を開く
+    const no = humanAction(Object.assign({}, epic, { delegate: { ok: false, code: 'tracker' } }), { repoUrl: REPO });
+    assert.strictEqual(no.act, 'open');
+    assert.strictEqual(no.url, REPO + '/issues/2730');
+    // 🙋 が無い Decomposing（AI が分解中）は人間の番ではない
+    assert.strictEqual(humanAction(Object.assign({}, epic, { hitl: false }), { repoUrl: REPO, running: [2730] }).kind, 'idle');
+    // decompose が error で止まった（Blocked / Decomposing / 🙋）ものは分解案の確認ではない。「分解案で進める」を出さない
+    // 🧭 tracker に見えても子が 0 件なら「自律で進行中」にせず、止まった理由を見る行にする
+    const blocked = humanAction(Object.assign({}, epic, { status: 'Blocked',
+        delegate: { ok: true, action: 'release', nextPhase: 'decompose' } }), { repoUrl: REPO });
+    assert.strictEqual(blocked.kind, 'check');
+    assert.strictEqual(blocked.button, 'Issue を見る');
+    assert.strictEqual(blocked.proposalUrl, undefined);
+    assert.strictEqual(blocked.epicPhase, undefined);
+});

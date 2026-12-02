@@ -58,7 +58,7 @@ function epicSem(group, members, runningIssues) {
  *
  * 人間待ちの各行には「人間が何を待たれているか」の札（tag）を付ける。「そのほか」のような
  * あいまいな札にしない（全部が同じ札だと読む意味が無い）。決める順は、止まった → 続きの確認 →
- * 相談中 → レビュー → DoD の確認 → 分解待ち → 分解済みの EPIC（子が全部済めば topic の確認、まだなら見守り）→
+ * 相談中 → レビュー → DoD の確認 → 分解案の確認 → 分解待ち → 分解済みの EPIC（子が全部済めば topic の確認、まだなら見守り）→
  * 人間の作業 → 着手待ち → 人間の番（どれにも当たらないとき）。
  * @param {object} board /board の応答
  * @param {object|null} learnings /learnings の応答
@@ -99,6 +99,8 @@ function inboxModel(board, learnings) {
         if (ai === 'Discussing' || it.waitReason === 'spike') return { key: 'human', tag: 'discuss', label: '相談中' };
         if (s === 'Review') return { key: 'human', tag: 'review', label: 'レビュー' };
         if (s === 'DoD') return { key: 'human', tag: 'dod', label: 'DoD の確認' };
+        // 分解案の確認待ち（#2768）は人間の番。まだ分解していない EPIC（Backlog）の分解待ちは人間の番ではない
+        if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) return { key: 'human', tag: 'decompose-review', label: '分解案の確認' };
         if (dg && dg.ok && dg.nextPhase === 'decompose') return { key: 'idle', tag: 'decompose', label: '分解待ち' };
         if (decomposed) {
             const allDone = stageOf[it.issue] === 'topic-review' || (sub.total > 0 && sub.completed >= sub.total);
@@ -116,9 +118,10 @@ function inboxModel(board, learnings) {
             // Review / DoD で任せると差し戻し（address-review）になる。「OK」と取りちがえないよう文言を変える
             // リリース確認（#2430）は、押すと観点と OK / NG を選ぶダイアログを開く
             const release = Boolean(dg && dg.ok && dg.nextPhase === 'release-check');
-            const goLabel = dg && dg.ok
-                ? (release ? '確認の結果を書く' : dg.nextPhase === 'address-review' ? 'AI に直してもらう' : 'AI に任せる') : null;
             const tag = tagOf(it, dg);
+            const goLabel = dg && dg.ok
+                ? (release ? '確認の結果を書く' : dg.nextPhase === 'address-review' ? 'AI に直してもらう'
+                    : tag.tag === 'decompose-review' ? '分解案で進める' : 'AI に任せる') : null;
             return {
                 issue: it.issue, title: it.title || '', url: it.waitUrl || it.url || null,
                 reason: it.waitReason || 'other', status: it.status || null, hitl: Boolean(it.hitl),

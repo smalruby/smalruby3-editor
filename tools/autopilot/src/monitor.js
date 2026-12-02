@@ -1885,6 +1885,9 @@ function openRowMenu(anchor, issue) {
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
   // 全部 OK で「develop へマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
   if (it.releaseMerge && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
+  // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
+  const fyw = findForYou(issue);
+  if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
   // 前の「AI に任せる」は、いつも使うものではないので ⋯ に残す（#2466）
   const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
   // 確認ページ（#2474）で答えを送ったあと、🙋 を外して AI に読ませる。ダイアログは確認ページが開けないときの予備
