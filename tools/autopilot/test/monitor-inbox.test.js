@@ -178,6 +178,60 @@ test('boardRows: チップ（人間の番 / AI / 止まった）と文字の絞�
     assert.deepStrictEqual(boardRows(GROUPS, ITEMS, { query: '10' }).filter((r) => r.type === 'epic').map((r) => r.open), [false]);
 });
 
+// 札の混ざったまとまり（#2821）。13 は AI が作業中、16 は依存待ち、17 は止まった
+const MIX_ITEMS = ITEMS.concat([
+    { issue: 16, title: 'dep kid', status: 'Sprint Backlog', waitReason: 'waiting', parent: { number: 10, title: 'EPIC: E' } },
+    { issue: 17, title: 'blocked kid', status: 'Blocked', parent: { number: 10, title: 'EPIC: E' } },
+    { issue: 20, title: 'EPIC: F', kind: 'EPIC', status: 'In Progress', hitl: true },
+    { issue: 21, title: 'f kid', status: 'Sprint Backlog', parent: { number: 20, title: 'EPIC: F' } },
+    { issue: 30, title: 'solo human', status: 'Review', hitl: true, waitReason: 'review' },
+    { issue: 31, title: 'solo idle', status: 'Sprint Backlog' },
+]);
+const MIX_GROUPS = [
+    { key: '10', epic: 10, title: 'EPIC: E', running: [], waitingHuman: [{ waitReason: 'review' }], pendingDecisions: 0, total: 6, done: 0,
+        items: [{ issue: 11 }, { issue: 12 }, { issue: 13 }, { issue: 16 }, { issue: 17 }] },
+    { key: '20', epic: 20, title: 'EPIC: F', running: [], waitingHuman: [], pendingDecisions: 0, total: 1, done: 0, items: [{ issue: 21 }] },
+    { key: 'solo-P2', solo: true, epic: null, title: 'EPIC に属さない · P2', priority: 'P2', running: [], waitingHuman: [], pendingDecisions: 0, total: 3, done: 0,
+        items: [{ issue: 14 }, { issue: 30 }, { issue: 31 }] },
+];
+const shape = (rows) => rows.map((r) => r.type + ':' + (r.item ? r.item.issue : r.group ? r.group.key : r.key));
+
+test('boardRows: チップで絞ると、子の行もその札のものだけを出す（#2821）', () => {
+    const open = ['10', '20', 'solo-P2'];
+    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', open, running: [13] })),
+        ['epic:10', 'kid:11', 'kid:12', 'epic:20', 'epic:solo-P2', 'kid:30']);
+    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open, running: [13, 31] })),
+        ['epic:10', 'kid:13', 'epic:solo-P2', 'kid:31']);
+    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'stop', open, running: [13] })),
+        ['epic:10', 'kid:17']);
+    // EPIC の行の札・見出しの件数は、いまの意味のまま（まとまり全体）
+    const ai = boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open, running: [13] });
+    assert.strictEqual(ai[0].sem.key, 'stop');
+    assert.strictEqual(ai[0].humanN, 3);
+});
+
+test('boardRows: EPIC だけが当たるまとまりは、EPIC の行だけ（空の行を出さない・#2821）', () => {
+    const rows = boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', open: ['20'] });
+    assert.deepStrictEqual(shape(rows), ['epic:10', 'epic:20', 'epic:solo-P2']);
+    // 「すべて」のときの空のまとまりは、いまのまま空の行を出す
+    const g = [{ key: '40', epic: 40, title: 'EPIC: G', running: [], waitingHuman: [], pendingDecisions: 0, total: 0, done: 0, items: [] }];
+    assert.deepStrictEqual(shape(boardRows(g, [{ issue: 40, title: 'EPIC: G', hitl: true }], { open: ['40'] })), ['epic:40', 'empty:40']);
+});
+
+test('boardRows: 「EPIC に属さない」のまとまりは、当たる子が無ければ出さない（#2821）', () => {
+    const rows = boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'ai', open: ['solo-P2'], running: [13] });
+    assert.deepStrictEqual(shape(rows), ['epic:10']);
+});
+
+test('boardRows: チップと探す欄の文字を組み合わせると、両方に当たる子だけを出す（#2821）', () => {
+    // 「kid」は 16・17・21 に当たるが、人間の番ではない
+    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', query: 'kid' })), []);
+    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'stop', query: 'kid' })), ['epic:10', 'kid:17']);
+    // まとまりそのものに当たったら、開いたときにチップに当たる子だけを出す
+    assert.deepStrictEqual(shape(boardRows(MIX_GROUPS, MIX_ITEMS, { filter: 'human', query: '#10', open: ['10'], running: [13] })),
+        ['epic:10', 'kid:11', 'kid:12']);
+});
+
 test('recommendedAnswers: 全部の問いに推奨があるときだけ作る（メモも添える）', () => {
     const entry = { questions: [{ id: 'q1', recommended: 'a' }, { id: 'q2', recommended: 'b' }] };
     assert.deepStrictEqual(recommendedAnswers(entry, { q2: ' memo ' }), {
