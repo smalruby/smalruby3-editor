@@ -1,0 +1,108 @@
+/**
+ * The course list of an assignment's lesson settings (#2794): the teacher
+ * narrows the courses by audience (school grades) and category, and each row
+ * shows the subject, grades, the number of challenges and the equipment.
+ * Showing that a course is for elementary school happens here, not in the
+ * students' lessons library (#2792).
+ *
+ * Pure functions only; the view is components/classroom-modal/lesson-settings-field.jsx.
+ */
+import { COURSE_CATEGORY_ORDER } from './lessons/courses.js';
+
+/**
+ * The audience chips. `grades` is the range in the continuous numbering of
+ * courses.js (小 1 = 1 … 中 3 = 9); a course matches when its range overlaps.
+ */
+export const AUDIENCE_FILTERS = Object.freeze([
+    { id: 'all', grades: null },
+    { id: 'elementary-middle', grades: [3, 4] },
+    { id: 'elementary-upper', grades: [5, 6] },
+    { id: 'junior-high', grades: [7, 9] },
+]);
+
+/** The category chips (null = すべて), in the order of the lessons library headings. */
+export const CATEGORY_FILTERS = Object.freeze([null, ...COURSE_CATEGORY_ORDER]);
+
+/**
+ * Extensions that need a board on the desk. Other extensions (text to speech,
+ * mesh) run in the browser, so they are not equipment.
+ */
+const EQUIPMENT_BY_EXTENSION = Object.freeze({
+    microbit: 'microbit',
+    microbitMore: 'microbit',
+    smalrubotS1: 'studuino',
+});
+
+/**
+ * @param {object} course - course
+ * @param {string} audienceId - id of AUDIENCE_FILTERS
+ * @returns {boolean} whether the course is for the chosen grades
+ */
+export const matchesAudience = (course, audienceId) => {
+    const filter = AUDIENCE_FILTERS.find((f) => f.id === audienceId);
+    if (!filter || !filter.grades) return true;
+    const audience = course.audience;
+    if (!audience) return false;
+    const [from, to] = audience.grades;
+    return from <= filter.grades[1] && to >= filter.grades[0];
+};
+
+/**
+ * @param {Array<object>} courses - courses
+ * @param {{audience: string, category: ?string}} filter - chosen chips
+ * @returns {Array<object>} the courses that match both
+ */
+export const filterCourses = (courses, { audience, category }) =>
+    courses.filter((course) => matchesAudience(course, audience) && (!category || course.category === category));
+
+/**
+ * The rows of the list: the chosen course stays on top even when the chips
+ * would hide it, so the teacher always sees what is chosen.
+ * @param {Array<object>} courses - courses
+ * @param {{audience: string, category: ?string}} filter - chosen chips
+ * @param {?string} selectedId - the chosen course id
+ * @returns {Array<object>} rows
+ */
+export const pickerCourses = (courses, filter, selectedId) => {
+    const selected = selectedId ? courses.find((c) => c.id === selectedId) : null;
+    const rows = filterCourses(courses, filter).filter((c) => c !== selected);
+    return selected ? [selected, ...rows] : rows;
+};
+
+/**
+ * @param {object} course - course
+ * @returns {{total: number, required: number, advanced: number}} the challenges of the course by default mark
+ */
+export const courseChallengeCounts = (course) => {
+    const challenges = course.lessons.flatMap((lesson) => lesson.challenges);
+    const advanced = challenges.filter((c) => c.advanced).length;
+    return { total: challenges.length, required: challenges.length - advanced, advanced };
+};
+
+/**
+ * @param {object} challenge - challenge
+ * @returns {Array<string>} extension ids the challenge starts with or asks to add
+ */
+const challengeExtensions = (challenge) => [
+    ...((challenge.setup && challenge.setup.extensions) || []),
+    ...(Array.isArray(challenge.goal) ? challenge.goal : [])
+        .filter((g) => g && g.type === 'extension')
+        .map((g) => g.id),
+];
+
+/**
+ * The equipment the course needs (「micro:bit が要る」 on the row).
+ * @param {object} course - course
+ * @returns {Array<string>} equipment keys ('microbit' | 'studuino'), without duplicates
+ */
+export const courseEquipment = (course) => {
+    const found = new Set();
+    for (const lesson of course.lessons) {
+        for (const challenge of lesson.challenges) {
+            for (const id of challengeExtensions(challenge)) {
+                if (EQUIPMENT_BY_EXTENSION[id]) found.add(EQUIPMENT_BY_EXTENSION[id]);
+            }
+        }
+    }
+    return [...found];
+};
