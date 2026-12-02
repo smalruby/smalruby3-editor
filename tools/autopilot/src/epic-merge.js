@@ -18,13 +18,11 @@
  *   PR を作り（{@link runTopicSync}）、CI のあと topic にマージする（#2485）
  */
 
-const fs = require('fs');
-const path = require('path');
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
     nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
-    ciStateFromRollup, selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, parsePathsIgnore, parsePullRequestPaths,
+    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
@@ -32,29 +30,6 @@ const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan,
     epicConflictSyncTarget, isEpicBoardItem,
 } = require('./epic-pr');
-
-/** workflow の置き場と、paths-ignore を読む CI/CD の workflow。daemon の checkout のもの（#2838） */
-const WORKFLOWS_DIR = path.join(project.REPO_ROOT, '.github', 'workflows');
-const CI_WORKFLOW_FILE = 'ci-cd.yml';
-
-/**
- * チェック 0 件の PR が「CI の対象外のパスだけ」かを決める材料を読む（#2838）。
- * `ignore` は CI/CD の `on.pull_request.paths-ignore`（見つからなければ null = マージしない側）。
- * `targets` はほかの workflow の `on.pull_request.paths`（Test autopilot の `tools/autopilot/**` など）。
- * 読めないときは throw（呼び出し側がマージしない側に倒す）。
- * @returns {Promise<{ignore: string[]|null, targets: string[]}>}
- */
-async function readCiPathRules() {
-    const names = (await fs.promises.readdir(WORKFLOWS_DIR)).filter((n) => /\.ya?ml$/.test(n)).sort();
-    let ignore = null;
-    const targets = [];
-    for (const name of names) {
-        const text = await fs.promises.readFile(path.join(WORKFLOWS_DIR, name), 'utf8');
-        if (name === CI_WORKFLOW_FILE) ignore = parsePathsIgnore(text);
-        else targets.push(...(parsePullRequestPaths(text) || []));
-    }
-    return { ignore, targets };
-}
 
 /**
  * EPIC の「決定待ち」まとめコメントに決定待ちを書き足す（書くのは daemon だけ）。
@@ -192,19 +167,6 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
     const now = (cfg.now || Date.now)();
     const pctx = { projectId: cfg.projectId, fields: cfg.fields };
     const done = [];
-    // workflow の paths は tick ごとに 1 回だけ読む。読めなければ null（チェック 0 件はマージしない・#2838）
-    let ciPathRules;
-    const ciRules = async () => {
-        if (ciPathRules === undefined) {
-            try {
-                ciPathRules = await (deps.readCiPathRules || readCiPathRules)();
-            } catch (e) {
-                ciPathRules = null;
-                log(`CI の paths-ignore を読めません（チェック 0 件の PR はマージしない）: ${sanitizeForSurface(e.message || '')}`);
-            }
-        }
-        return ciPathRules || { ignore: null, targets: [] };
-    };
     // 「Actions が起動していないかも」はモニターの daemon のログに PR ごとに 1 回だけ出す（tick ごとに繰り返さない）
     if (!state.ciNotStartedWarned) state.ciNotStartedWarned = new Set();
     for (const item of candidates) {
@@ -216,8 +178,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 const reviews = await listReviews(cfg.repo, pr, readTok);
                 facts.unhandledRequestedReviews = selectRequestedReviews(reviews, await listComments(cfg.repo, pr, readTok)).length;
             }
-            const rules = facts && ciStateFromRollup(facts.statusCheckRollup) === 'none' ? await ciRules() : null;
-            plan = autoMergePlan(facts, { nowMs: now, ciIgnorePatterns: rules && rules.ignore, ciTargetPatterns: rules ? rules.targets : [] });
+            plan = autoMergePlan(facts, { nowMs: now });
         } catch (e) {
             log(`#${item.issue}: 自動マージの確認に失敗: ${sanitizeForSurface(e.message || '')}`);
             continue;
@@ -375,7 +336,6 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
     const getFacts = deps.getPrMergeFacts || project.getPrMergeFacts;
     const merge = deps.mergePr || project.mergePr;
     const post = deps.postIssueComment || project.postIssueComment;
-    const now = (cfg.now || Date.now)();
     const done = [];
     for (const t of byEpic.values()) {
         // 同じ tick の前の項目や起動時の確認が始めたものも見る（取り込みを二重に走らせない）
@@ -391,7 +351,7 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 const f = await getFacts(cfg.repo, topicPr.number, readTok);
                 topicPr = { number: topicPr.number, mergeable: (f && f.mergeable) || null };
             }
-            const plan = topicSyncPlan({ topicPr, syncPr, nowMs: now });
+            const plan = topicSyncPlan({ topicPr, syncPr });
             const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null };
             if (plan.action === 'none') {
                 delete state.topicSyncs[t.epic];

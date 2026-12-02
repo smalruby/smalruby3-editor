@@ -85,12 +85,9 @@ const FIX_RESET_MARKER = '<!-- autopilot-fix-reset';
 
 const FIX_RESET_ROUND_RE = /<!--\s*autopilot-fix-reset\s+round=(\d+)\s*-->/;
 
-/** CI のチェックが 1 つも無い PR を「通過」とみなすまでの猶予（push 直後はまだ登録されていない） */
-const AUTO_MERGE_NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
-
 /**
- * CI の対象のファイルがあるのにチェックが 0 件のまま、この時間がたったら「Actions が起動していないかも」と
- * 知らせる（#2838。2026-12-02 の GitHub の障害で、CI を 1 度も走らせずに topic へマージされた）
+ * チェックが 0 件のまま、この時間がたったら「Actions が起動していないかも」と知らせる（#2838。
+ * 2026-12-02 の GitHub の障害で、CI を 1 度も走らせずに topic へマージされた）
  */
 const CI_NOT_STARTED_WARN_MS = 30 * 60 * 1000;
 
@@ -476,121 +473,14 @@ function ciStateFromRollup(rollup) {
 }
 
 /**
- * workflow の YAML から `on.pull_request.<key>` のパスの一覧を読む（#2838）。
- * YAML の全体を解かず、ブロック形式の並び（`- 'docs/**'`）だけを読む。見つからなければ null。
- * @param {string|null|undefined} text
- * @param {'paths-ignore'|'paths'} key
- * @returns {string[]|null}
- */
-function parsePullRequestPathList(text, key) {
-    const lines = String(text || '').split(/\r?\n/);
-    const indentOf = (l) => l.length - l.trimStart().length;
-    const start = lines.findIndex((l) => /^\s*pull_request\s*:\s*(#.*)?$/.test(l));
-    if (start < 0) return null;
-    const prIndent = indentOf(lines[start]);
-    for (let i = start + 1; i < lines.length; i++) {
-        const l = lines[i];
-        if (!l.trim() || l.trim().startsWith('#')) continue;
-        if (indentOf(l) <= prIndent) break;
-        const m0 = /^\s*([\w-]+)\s*:\s*(#.*)?$/.exec(l);
-        if (!m0 || m0[1] !== key) continue;
-        const keyIndent = indentOf(l);
-        const out = [];
-        for (let j = i + 1; j < lines.length; j++) {
-            const m = lines[j];
-            if (!m.trim() || m.trim().startsWith('#')) continue;
-            if (indentOf(m) <= keyIndent && !m.trim().startsWith('-')) break;
-            const item = /^\s*-\s*(.*)$/.exec(m);
-            if (!item) break;
-            const v = item[1].replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2');
-            if (v) out.push(v);
-        }
-        return out.length ? out : null;
-    }
-    return null;
-}
-
-/**
- * CI/CD（`.github/workflows/ci-cd.yml`）の `on.pull_request.paths-ignore` の一覧を読む（#2838）。
- * 見つからなければ null（呼び出し側はマージしない側に倒す）。
- * @param {string|null|undefined} text
- * @returns {string[]|null}
- */
-function parsePathsIgnore(text) {
-    return parsePullRequestPathList(text, 'paths-ignore');
-}
-
-/**
- * ほかの workflow の `on.pull_request.paths`（そのパスを変えたときだけ走るテスト）を読む（#2838）。
- * `tools/autopilot/**`・`infra/**`・`ruby/**` は CI/CD の対象外でも、Test autopilot などが走る。
- * paths の無い workflow（commitlint など）は null。
- * @param {string|null|undefined} text
- * @returns {string[]|null}
- */
-function parsePullRequestPaths(text) {
-    return parsePullRequestPathList(text, 'paths');
-}
-
-/**
- * GitHub の paths の glob（`*` は `/` をまたがない・`**` はまたぐ・`?` は 1 文字）を正規表現にする。
- * @param {string} pattern
- * @returns {RegExp}
- */
-function pathGlobToRegExp(pattern) {
-    let re = '';
-    const p = String(pattern);
-    for (let i = 0; i < p.length; i++) {
-        const c = p[i];
-        if (c === '*') {
-            if (p[i + 1] === '*') {
-                i++;
-                if (p[i + 1] === '/') { i++; re += '(?:.*/)?'; } else re += '.*';
-            } else re += '[^/]*';
-        } else if (c === '?') re += '[^/]';
-        else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    }
-    return new RegExp(`^${re}$`);
-}
-
-/**
- * ファイルが CI の対象外（paths-ignore のどれかに当たる）か。
- * @param {string} file リポジトリの root からのパス
- * @param {string[]} patterns
- * @returns {boolean}
- */
-function isCiIgnoredPath(file, patterns) {
-    return (patterns || []).some((p) => pathGlobToRegExp(p).test(String(file || '')));
-}
-
-/**
- * PR の変えたファイルが全部 CI の対象外か（#2838）。一覧・パターンが空・読めないときは false（マージしない側）。
- * CI/CD の対象外でも、ほかの workflow の `paths` に当たるファイル（Test autopilot の `tools/autopilot/**` など）は対象。
- * @param {Array<string|{path: string}>|null|undefined} files `gh pr view --json files` の `files`
- * @param {string[]|null|undefined} patterns {@link parsePathsIgnore} の結果
- * @param {string[]} [targets] ほかの workflow の {@link parsePullRequestPaths} を合わせたもの
- * @returns {boolean}
- */
-function allFilesCiIgnored(files, patterns, targets = []) {
-    if (!Array.isArray(files) || !files.length || !Array.isArray(patterns) || !patterns.length) return false;
-    return files.every((f) => {
-        const path = typeof f === 'string' ? f : (f && f.path);
-        return !!path && isCiIgnoredPath(path, patterns) && !isCiIgnoredPath(path, targets);
-    });
-}
-
-/**
  * topic 宛ての PR を自動でマージしてよいかを決める（Must 0 は呼び出し側の前提 = Review + 🙋 なし）。
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
- *   + チェックが 0 件のときに見る `files` / `changedFiles`（`gh pr view --json files,changedFiles`・#2838）
- * @param {{nowMs?: number, graceMs?: number, warnMs?: number, defaultBase?: string, ciIgnorePatterns?: string[]|null,
- *   ciTargetPatterns?: string[]}} [opts]
- *   `ciIgnorePatterns` は CI/CD の `paths-ignore`（{@link parsePathsIgnore}）。無い・読めないときはチェック 0 件でマージしない。
- *   `ciTargetPatterns` はほかの workflow の `paths`（{@link parsePullRequestPaths}）。当たるファイルは対象外にしない
+ * @param {{nowMs?: number, warnMs?: number, defaultBase?: string}} [opts]
  * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[],
  *   ciNotStarted?: boolean}}
  *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）。
- *   CI の対象のファイルがあるのにチェックが 0 件の `wait` には `ciNotStarted`（長く続いて知らせるときだけ true）を付ける
+ *   チェックが 0 件の `wait` には `ciNotStarted`（長く続いて知らせるときだけ true）を付ける
  */
 function autoMergePlan(facts, opts = {}) {
     if (!facts) return { action: 'skip', reason: 'PR がありません' };
@@ -611,26 +501,19 @@ function autoMergePlan(facts, opts = {}) {
     }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
-        // チェックが 0 件なのは「変えたファイルが全部 CI の対象外」のときと「Actions が起動していない」ときがある。
-        // 前者だけマージする（#2838）。gh の files は 100 件で切れるので、件数が合わないときも読めない扱い
-        const files = Array.isArray(facts.files) ? facts.files : null;
-        const complete = files && (!Number.isInteger(facts.changedFiles) || facts.changedFiles === files.length);
+        // commitlint はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
+        // （GitHub の障害など）。CI を 1 度も走らせずにマージしないよう、チェックが付くまで待つ（#2838）
         const updated = Date.parse(facts.updatedAt || '') || 0;
-        const waited = opts.nowMs != null ? opts.nowMs - updated : Infinity;
-        if (!complete || !allFilesCiIgnored(files, opts.ciIgnorePatterns, opts.ciTargetPatterns || [])) {
-            const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
-            const ciNotStarted = waited >= warn;
-            return {
-                action: 'wait', ciNotStarted,
-                reason: ciNotStarted
-                    ? `CI がまだ起動していません（${Math.round(warn / 60000)} 分以上。Actions が起動していないかもしれない。GitHub の状態を見る: https://www.githubstatus.com/）`
-                    : 'CI がまだ起動していません',
-            };
-        }
-        const grace = opts.graceMs == null ? AUTO_MERGE_NO_CHECKS_GRACE_MS : opts.graceMs;
-        if (waited < grace) return { action: 'wait', reason: 'CI のチェックがまだ登録されていません' };
+        const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
+        const ciNotStarted = opts.nowMs != null && opts.nowMs - updated >= warn;
+        return {
+            action: 'wait', ciNotStarted,
+            reason: ciNotStarted
+                ? `CI がまだ起動していません（${Math.round(warn / 60000)} 分以上。Actions が起動していないかもしれない。GitHub の状態を見る: https://www.githubstatus.com/）`
+                : 'CI がまだ起動していません',
+        };
     }
-    return { action: 'merge', reason: ci === 'none' ? 'CI のチェックなし（対象外のパスだけ）' : 'CI 通過' };
+    return { action: 'merge', reason: 'CI 通過' };
 }
 
 /**
@@ -749,11 +632,10 @@ function markAutoMergeContexts(contexts, defaultBase = 'develop') {
 module.exports = {
     EPIC_FLOW_BASE_PREFIX, MAX_MUST_FIX_ROUNDS, HITL_KINDS, EPIC_CHILD_NO_HITL_PHASES, EPIC_CHILD_ALLOWED_HITL,
     DECISION_KINDS, DECISION_KIND_LABELS, BLOCKING_DECISION_KINDS, EPIC_DECISIONS_MARKER, EPIC_DECISIONS_DATA_RE,
-    AUTO_MERGE_NO_CHECKS_GRACE_MS, CI_NOT_STARTED_WARN_MS, FIX_RESET_MARKER,
+    CI_NOT_STARTED_WARN_MS, FIX_RESET_MARKER,
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
-    parsePathsIgnore, parsePullRequestPaths, isCiIgnoredPath, allFilesCiIgnored,
     isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
 };
