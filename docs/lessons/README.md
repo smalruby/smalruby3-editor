@@ -59,6 +59,7 @@
 | コース | カテゴリ | 対象 | 印（ja） |
 |---|---|---|---|
 | きょうからプログラマー | きほん | `{grades: [3, 9], subject: 'general'}` | 各教科・小学 3 年生〜 |
+| 正多角形をかこう | 音と図形 | `{grades: [5, 5], subject: 'math'}` | 算数・小学 5 年生 |
 | チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 
@@ -103,6 +104,7 @@
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
+「正多角形をかこう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。先生の「進み具合」の表は、必須の列に ★、発展の列に ☆ を付ける
@@ -821,6 +823,35 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 
 - **土台のプログラムもヒントに描く**（4・5 の 2 ページ目・3 ページ目）。帽子のブロックをどこかのヒントに描く決まりのため。
 - 5 の合図「よびだし」は ja / ja-Hira で同じ（en `call`）。自分の合図も自分に届くので、ひとりでもできる。
+
+### コース「正多角形をかこう」のチャレンジ
+
+算数・小学 5 年「正多角形と円」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 5 章
+「幾何学模様をかいてみよう！」への入り口・カテゴリは音と図形）。コース id は `seitakakkei-wo-kakou`、文言は
+`polygon.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`polygon-l1`
+「回る角度を見つけよう」）で、チャレンジ id は `polygon-l1-...`。
+
+- **必須の 3 つは書籍とほぼ同じ流れ**にする（文部科学省の指導案もこの流れのため）。正三角形で「ネコが回るのは内側の角ではなく
+  180 − 角」に気づき、くり返しで正方形・正六角形、**内角のきまり 180 ×（角の数 − 2）÷ 角の数** で正七角形をかく。
+  **発展の 2 つは書籍と変える**（星・円に近づける）。
+- **変数は使わない**。角の数は 7 などを直接書く。辺の数を変数にして正 n 角形をかき分けるのは書籍に任せる。
+- どのチャレンジも緑の旗でかく。ペン（拡張機能）はチャレンジを開くと読み込む（setup の `extensions: ['pen']`）。
+  答えのプログラムは左に回す（形がステージの真ん中から上にかける）。判定は右に回しても左に回しても通す。
+- 判定は**回る角度と回数**で見る（「図形が閉じた」「線を描いた」は `goal` で見られないので、その代わり）。
+  角度は計算した値（ブロックの引数の値）で見るので、3 は演算のブロックで書いても数を直接書いても角度は同じだが、
+  演算のブロック（`operator_multiply`・`operator_divide`）を使ったことも見る。
+- 1 の課題の全文に、内側の角（60 度）と回る角度（120 度）の絵（`images/turn-angle.svg`）を出す。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1 | `polygon-l1-triangle` | 正三角形をかこう: ペンを下ろし、1 辺 100 歩の正三角形。60 度回すとうまくいかない理由を考え、回す角度を直す（クイズ: 1 つの角で何度回った？） | `pen_penDown`・`motion_movesteps` × 3・回す（右か左）120 度 × 3 |
+| 2 | `polygon-l1-repeat` | くり返しで正多角形: 同じ組を「繰り返す」でまとめ、正方形と正六角形をかく（1 つの角は角の大きさの和から求める） | `control_repeat`・回す 90 度 × 4・回す 60 度 × 6（同じ実行でなくてよい） |
+| 3 | `polygon-l1-heptagon` | 計算して正七角形: 回す角度を 180 −（180 ×（7 − 2）÷ 7）と演算のブロックで計算する（クイズ: 回る角度はどれ？） | `control_repeat`・`operator_multiply`・`operator_divide`・回す 51.42〜51.44 度 × 7（1 回の実行の中で。`together`） |
+| 4（発展） | `polygon-l1-star` | 星をかこう: 同じ長さ・同じ角度を 5 回くり返して、とがりが 5 つの星（ヒントで正五角形の 72 度の 2 倍） | `control_repeat`・回す 144 度 × 5 |
+| 5（発展） | `polygon-l1-circle` | 円に近づけよう: 角の数を増やして正三十六角形をかき、円に近づくことを確かめる（回る角度は 3 と同じきまり） | `control_repeat`・回す × 36（角度は問わない） |
+
+このあと書籍の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、正八角形を並べてペンの色を少しずつ変える
+幾何学模様をかける（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/math5-polygon.html`（下の節）。
 
 ### 小学生向けのコースの標準課題（指導案）
 
@@ -1761,8 +1792,9 @@ partner: {
 - **チャレンジの画像**（`image`。任意）: `{src, alt}`。`src` は `src/lib/lessons/images/` に置いた画像を
   `courses.js` で import した URL（webpack の asset。バンドルに入るので file:// の integration テストでもそのまま
   読める）。`alt` は message descriptor（`gui.lessons.challenge.<id>.image`）。画像の文字は言語で変わるので、
-  画像の中には字を入れない（言葉は課題の文と `alt` に書く）。例: チャレンジ 2「矢印キーで動かそう」の
-  `images/arrow-keys.svg`（上・下の矢印キーとネコの動く向き）。
+  画像の中には字を入れない（言葉は課題の文と `alt` に書く。言語で変わらない数と記号（`60°`）は入れてよい）。
+  例: チャレンジ 2「矢印キーで動かそう」の `images/arrow-keys.svg`（上・下の矢印キーとネコの動く向き）、
+  「正多角形をかこう」1 の `images/turn-angle.svg`（内側の角 60° と回る角度 120°）。
 - **パレットを絞る**: チャレンジの `allowedBlocks`。Blocks コンテナの `tutorialAllowedBlocks`（名前はもとの
   チュートリアルのまま）にレッスンの分を渡す（`allowedBlocks` が null なら絞らない。上流のチュートリアルは絞らない）。
   - **「変数」「ブロック定義」も絞る**: この 2 つは scratch-blocks が flyout を開くたびに中身を作る動的カテゴリ
@@ -2415,7 +2447,7 @@ partner: {
 | `screenshots/0304-lessons-library-cleared-1300x600.png` | コースのチャレンジが全部できた状態（コース名の前に ✓。そのコースはたたまれ、次のコースが開く） |
 | `screenshots/0306-lessons-library-667x375.png` | レッスン表（SP 横 667×375） |
 | `screenshots/0307-lessons-library-search-1300x600.png` | 検索したとき（「キー」） |
-| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである） |
+| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである） |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
@@ -2559,6 +2591,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/chat.locale.js` | コース「チャットをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
 | `packages/scratch-gui/src/containers/lesson-readiness-check.jsx` | 問いのパネルのコンテナ（問いのブロックを XML にし、選ぶ・進むを dispatch） |
