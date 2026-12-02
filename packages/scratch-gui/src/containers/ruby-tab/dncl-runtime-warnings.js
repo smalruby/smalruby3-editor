@@ -149,8 +149,12 @@ class DnclRuntimeWarnings {
         }
         const warning = run.warnings.get(key);
         if (warning.line && !this._markers.has(key)) {
-            this._markers.set(key, { line: warning.line, message: warning.text });
-            this._setMarkers();
+            // The program may be edited while it runs: the wavy line goes on the line of the code now.
+            const line = this._lineInEditor(run, event.blockId);
+            if (line) {
+                this._markers.set(key, { line, message: warning.text });
+                this._setMarkers();
+            }
         }
         if (!this._timer) this._timer = setTimeout(() => this.flush(), FLUSH_MS);
     }
@@ -173,10 +177,8 @@ class DnclRuntimeWarnings {
             blocks: target ? target.blocks : null,
         });
         if (!described) return null;
-        const editor = this.getEditor();
-        const model = editor && editor.getModel();
-        const current = model ? model.getValue() : run.runLines.join('\n');
-        const line = relocateLine(run.lineOfBlock(event.blockId), run.runLines, current.split('\n'));
+        const current = this._editorText(run);
+        const line = this._lineInEditor(run, event.blockId, current);
         const key = runtimeWarningKey({ checkId: described.checkId, line, blockId: event.blockId });
         if (!run.warnings.has(key)) {
             run.warnings.set(key, {
@@ -187,6 +189,23 @@ class DnclRuntimeWarnings {
             });
         }
         return key;
+    }
+
+    _editorText(run) {
+        const editor = this.getEditor();
+        const model = editor && editor.getModel();
+        return model ? model.getValue() : run.runLines.join('\n');
+    }
+
+    /**
+     * The line of the editor now of a block of the run.
+     * @param {object} run - The run.
+     * @param {?string} blockId - The block.
+     * @param {string} [current] - The text of the editor now.
+     * @returns {?number} The 1-based line, or null when it is not found.
+     */
+    _lineInEditor(run, blockId, current = this._editorText(run)) {
+        return relocateLine(run.lineOfBlock(blockId), run.runLines, current.split('\n'));
     }
 
     _setMarkers() {

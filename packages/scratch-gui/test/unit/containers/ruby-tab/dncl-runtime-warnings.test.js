@@ -176,6 +176,19 @@ describe('DnclRuntimeWarnings', () => {
         warnings.dispose();
     });
 
+    test('draws the wavy line again on the line of the code when the program is edited while it runs', () => {
+        const { converter, editor, monaco, ruby, sourceMap, violate, warnings } = setup();
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+        violate(0);
+        expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 4 })]);
+        // A line is put on the top: editing takes the wavy line off.
+        editor.setValue(`x = 1\n${PROGRAM}`);
+        warnings.clearMarkers();
+        violate(0);
+        expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
+        warnings.dispose();
+    });
+
     test('moves the editor to the line pressed in the console', () => {
         const { editor, runtime, warnings } = setup();
         runtime.emit(GO_TO_LINE_EVENT, 4);
