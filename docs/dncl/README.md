@@ -421,12 +421,13 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 #### Monaco Editor 言語定義
 
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-mode.js` — Monaco の DNCL 言語定義（トークナイザ、シンタックスハイライト）
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-snippets.js` — DNCL コード補完スニペット。ブロックは標準の形（`もし 条件 ならば:` / `〜の間繰り返す:` / `関数 名前(引数):` と字下げ 4 つ。閉じのことばの行は入れない）で入れる
+- `packages/scratch-gui/src/lib/dncl/dncl-snippets.js` — DNCL コード補完スニペットのデータ（`DNCL_SNIPPETS`）。ブロックは標準の形（`もし 条件 ならば:` / `〜の間繰り返す:` / `関数 名前(引数):` と字下げ 4 つ。閉じのことばの行は入れない）で入れる。エディタの補完と命令一覧の両方が使うので `src/lib` に置く
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-snippets.js` — Monaco の補完の部品（`DnclSnippetsCompleter`）。データは `src/lib/dncl/dncl-snippets.js` から読む（`src/lib` から `src/containers` へは import しない）
 - `packages/scratch-gui/src/lib/command-list/command-list.js` — 命令一覧の言語に依らない部品（純粋関数）。カテゴリと色（ブロックのパレットと同じ）・絞り込み（名前・書く形・ひらがなの読み。カテゴリ名では探さない）・入れ方（値はカーソルの位置、文は前が空白ならその位置（字下げの途中なら行の字下げの位置）・文字があれば行の終わりで改行して正しい字下げ）・次の `□` を探す。言語は `defineCommandLanguage` で命令の表と字下げの決まりを渡す（ルビーの表を足せる口）
 - `packages/scratch-gui/src/lib/command-list/command-list-view.js` — 命令一覧の開け閉めの記憶（`smalruby:commandListOpen`）・引き出しにするか（`isCommandListOverlay`）・行に見せる書く形（`commandShownLines`）
 - `packages/scratch-gui/src/components/command-list/command-list.jsx` — 命令一覧の画面（言語に依らない。命令の表を渡せばルビータブでも使える）
 - `packages/scratch-gui/src/containers/ruby-tab/command-list-monaco.js` — 選んだ命令を Monaco に入れる・Tab で次の `□` へ（空欄の `□` があるあいだだけの文脈キー `smalrubyCommandListBlank`。どの `□` が空欄かは言語が渡す。日本語タブは `findBlanks`）
-- `packages/scratch-gui/src/lib/command-list/ja-commands.js` — 日本語タブの命令の表。ブロックと組み込み関数の書く形は `dncl-snippets.js` から作り（二重に持たない）、カテゴリ・値か文か・ひらがなの読みを足す。論理は標準の形の `and` / `or` / `not` で入れる
+- `packages/scratch-gui/src/lib/command-list/ja-commands.js` — 日本語タブの命令の表。ブロックと組み込み関数の書く形は `src/lib/dncl/dncl-snippets.js` から作り（二重に持たない）、カテゴリ・値か文か・ひらがなの読みを足す。論理は標準の形の `and` / `or` / `not` で入れる
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-auto-outdent.js` — 書くときの字下げの戻し（`そうでなければ` / `そうでなくもし` を対応する `もし` の深さへ、終わりの行を閉じるブロックの深さへ。`outdentIndent` / `createDnclAutoOutdent`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
@@ -799,7 +800,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-script-order.test.js` — ブロックを通っても書いた順に戻ること（関数をプログラムの後ろに定義した形・先に定義した形）と、ルビータブの Ruby は関数の定義を先に出すこと
   - `dncl-display-sync.test.js` — ターゲットが変わって Ruby が空ならエディタを空にすること、ブロックを全部消したら空にすること、設定・コメントだけの日本語と誤りのある日本語は空の Ruby で消さないこと
 - エディタ側の単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-index-setting.test.js`（注釈なし・設定済みでは聞かない・「いいえ」で何も変えない・「はい」で冒頭に 1 回の編集、違うところだけの書きかえ）、`test/unit/components/problem-settings-modal.test.jsx`（「問題の約束」のポップアップ: はじめに選ばれるカード・先頭に入る文・決定で選んだパターン・キャンセルで変えない・「そのほか」では決定できない。ツールバーのいまの約束と「変える」。`ruby-toolbar-japanese-tab.test.jsx` も、日本語タブのツールバーに出ること）、`dncl-problem-form-view.test.js`（罫線のデコレーションの位置・タブの字下げ・空の行の縦線・行番号の桁と欄の幅・読むモードと書くモードの切りかえ: フォーカス・クリック・入力・5 秒の待ち・貼り付け・ボタン・日本語モードの出入り）、`test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx`（自動置換のスイッチ: 両方のタブで `role="switch"`・`aria-checked`・押すと切りかわる）、`test/unit/components/ruby-toolbar-rules-switch.test.jsx`（日本語タブにスプライトを選ぶ部品が無い・スイッチは日本語タブだけ・`role="switch"` と `aria-checked`・フォーカスを動かさない・その他メニューの項目と並び・.txt の保存）、`test/unit/lib/dncl/dncl-download.test.js`（.txt のファイル名と UTF-8）。`marker-navigation.test.js`（誤りの表示を閉じるときにフォーカスを動かさない）。統合テスト `test/integration/dncl-problem-form.test.js`（スイッチ・入力・5 秒の待ち・クリック・貼り付け・緑の旗での切りかえ、読み込み直した直後の 1 回目の実行ボタン、Ruby に戻すと行番号と空白の点が戻ること）
-- 補完と色分けの単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-snippets.test.js`（スニペットが標準の形（`:` と字下げ 4 つ・閉じのことばの行なし・`繰り返す:`）で、場所を埋めて入れたものがそのまま Ruby とブロックになり、Ruby から同じ日本語に戻ること）、`dncl-mode.test.js`（開始の行の後の字下げ・`and` / `or` / `not`・`繰り返す` の付いたことば・`を返す`・全角の `％` の色分け）
+- 補完と色分けの単体テスト: `packages/scratch-gui/test/unit/lib/dncl/dncl-snippets.test.js`（スニペットが標準の形（`:` と字下げ 4 つ・閉じのことばの行なし・`繰り返す:`）で、場所を埋めて入れたものがそのまま Ruby とブロックになり、Ruby から同じ日本語に戻ること）、`packages/scratch-gui/test/unit/containers/ruby-tab/dncl-mode.test.js`（開始の行の後の字下げ・`and` / `or` / `not`・`繰り返す` の付いたことば・`を返す`・全角の `％` の色分け）
 - Round-trip テスト (左結合演算子の括弧除去): `packages/scratch-gui/test/unit/lib/ruby-roundtrip-puts-concat.test.js`
 - ブロック制限 UX の単体テスト:
   - `packages/scratch-gui/test/unit/reducers/dncl-mode-reducer.test.js` — `exitDnclModeExternallyRequested` シグナル

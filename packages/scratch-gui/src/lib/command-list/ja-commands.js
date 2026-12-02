@@ -6,7 +6,7 @@
 // table adds what the list needs: the category, value or statement, and the
 // reading in hiragana for the search. The operators, the variables and the
 // arrays have no snippet, so their written forms are here.
-import { DNCL_SNIPPETS } from '../../containers/ruby-tab/dncl-snippets';
+import { DNCL_SNIPPETS } from '../dncl/dncl-snippets';
 import { codeOfLine } from '../dncl/dncl-trailing-comment';
 import { BLANK, defineCommandLanguage } from './command-list';
 
