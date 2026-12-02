@@ -17,6 +17,17 @@ import { DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
 import styles from './classroom-modal.css';
 import { lessonSeatMessages } from './lesson-seat-tile.jsx';
 
+/**
+ * The tooltip of a column header: the full name, with ★ (required) or ☆ (advanced) in front.
+ * @param {object} column - a column of lessonProgressContext
+ * @param {string} label - the full name of the challenge and its lesson
+ * @returns {string} tooltip
+ */
+const headTitle = (column, label) => {
+    if (column.required) return `★ ${label}`;
+    return column.advanced ? `☆ ${label}` : label;
+};
+
 const messages = defineMessages({
     done: {
         defaultMessage: 'Done',
@@ -47,6 +58,11 @@ const messages = defineMessages({
         defaultMessage: '★ Required',
         description: 'Lesson progress table legend: ★ in a column header = a required challenge',
         id: 'gui.classroom.lessonProgress.legendRequired',
+    },
+    advanced: {
+        defaultMessage: '☆ Advanced',
+        description: 'Lesson progress table legend: ☆ in a column header = an advanced challenge (S of the rubric)',
+        id: 'gui.classroom.lessonProgress.legendAdvanced',
     },
     sortLabel: {
         defaultMessage: 'Sort',
@@ -366,6 +382,14 @@ const TeacherLessonProgress = ({
                     <span className={classNames(styles.statusLegendItem, styles.lessonRequiredMark)}>
                         {intl.formatMessage(messages.required)}
                     </span>
+                    {ctx.columns.some((column) => column.advanced) && (
+                        <span
+                            className={classNames(styles.statusLegendItem, styles.lessonAdvancedMark)}
+                            data-testid="classroom-lesson-progress-legend-advanced"
+                        >
+                            {intl.formatMessage(messages.advanced)}
+                        </span>
+                    )}
                 </div>
                 <label className={styles.lessonProgressSort}>
                     {intl.formatMessage(messages.sortLabel)}
@@ -399,12 +423,13 @@ const TeacherLessonProgress = ({
                                         )}
                                         data-testid={`classroom-lesson-progress-head-${column.id}`}
                                         key={column.id}
-                                        title={column.required ? `★ ${label}` : label}
+                                        title={headTitle(column, label)}
                                     >
                                         <span
                                             className={classNames(
                                                 styles.lessonProgressChallengeName,
                                                 column.required && styles.lessonRequiredMark,
+                                                column.advanced && styles.lessonAdvancedMark,
                                             )}
                                         >
                                             {challengeHeadText(column, name, intl.locale)}
