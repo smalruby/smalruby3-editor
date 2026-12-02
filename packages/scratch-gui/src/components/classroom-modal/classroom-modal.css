@@ -4139,8 +4139,14 @@ $seat-tile-min: 36px;
 
 .shared-form-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.625rem 0.875rem;
+}
+
+@media (max-width: 40rem) {
+    .shared-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .shared-form-field {
@@ -4229,8 +4235,16 @@ $seat-tile-min: 36px;
     margin-top: 0.15rem;
 }
 
+/* ［共有する］はいつも見える（R6）: 「詳しい設定」を開いて本文がスクロールしても、下に固定する。 */
 .shared-form .form-footer {
-    margin-top: $space-small;
+    position: sticky;
+    bottom: 0;
+    margin-top: 0;
+    padding: $space-small 0;
+    border-top: 1px solid $color-border;
+    background: $color-surface;
+    /* 本文の枠の下の余白に、スクロールした欄が透けて見えないよう白で覆う */
+    box-shadow: 0 1.5rem 0 $color-surface;
 }
 
 .shared-form-success {
