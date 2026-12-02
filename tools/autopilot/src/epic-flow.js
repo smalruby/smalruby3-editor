@@ -15,7 +15,9 @@
  * ctx の `autoMerge` フラグ（{@link markAutoMergeContexts} が立てる）だけを見る。
  */
 
-const { applyResult, hitlDesireFromResult, isTrackerItem, isCheckpointResult } = require('./phases');
+const {
+    applyResult, hitlDesireFromResult, isTrackerItem, isCheckpointResult, isGateReleased, nextReviewFindingsRound,
+} = require('./phases');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
 const EPIC_FLOW_BASE_PREFIX = 'topic/';
@@ -75,6 +77,14 @@ const EPIC_DECISIONS_MARKER = '<!-- autopilot-epic-decisions';
 /** まとめコメントに埋める機械用データ（base64 の JSON。`-->` を含まないように） */
 const EPIC_DECISIONS_DATA_RE = /<!--\s*autopilot-epic-decisions-data:([A-Za-z0-9+/=]*)\s*-->/;
 
+/**
+ * 人間が 🙋 を外したところで、Must の直しの回数を数え直す印（PR の会話コメント。書くのは daemon だけ・#2721）。
+ * `round=N` は、その時点までの review の round。round N を数え直しの 1 回目（まだ直していない）として数える。
+ */
+const FIX_RESET_MARKER = '<!-- autopilot-fix-reset';
+
+const FIX_RESET_ROUND_RE = /<!--\s*autopilot-fix-reset\s+round=(\d+)\s*-->/;
+
 /** CI のチェックが 1 つも無い PR を「通過」とみなすまでの猶予（push 直後はまだ登録されていない） */
 const AUTO_MERGE_NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
 
@@ -131,7 +141,8 @@ function mustFixPlan({ mustCount, round = 1, maxFixes = MAX_MUST_FIX_ROUNDS }) {
  * - **想定外の 🙋**（EPIC の子の triage / discuss / decompose / review で `hitlKind` が許可外）→
  *   🙋 は残す（安全側）が `warnings` に `unexpected-hitl` を足す（daemon が決定待ちに載せる）
  * @param {object} result 検証済み結果
- * @param {{epicFlow?: boolean, priorStatus?: string|null, priorAiStatus?: string|null, maxFixes?: number}} [ctx]
+ * @param {{epicFlow?: boolean, priorStatus?: string|null, priorAiStatus?: string|null, maxFixes?: number,
+ *   fixBaseRound?: number}} [ctx] `fixBaseRound` は数え直しの印の round（{@link fixResetRound}）
  * @returns {{intents: Array<{field:string,value:string|null}>, hitl: boolean,
  *   escalation: object|null, warnings: string[], plan: string|null}}
  */
@@ -140,7 +151,9 @@ function resolveRunOutcome(result, ctx = {}) {
     if (!result || !ctx.epicFlow) return base;
     const set = (pairs) => pairs.map(([field, value]) => ({ field, value }));
     if (result.phase === 'review' && result.signal === 'done' && Number.isInteger(result.mustCount)) {
-        const plan = mustFixPlan({ mustCount: result.mustCount, round: result.round, maxFixes: ctx.maxFixes });
+        // 人間が 🙋 を外したあとの round だけで数える（#2721・{@link fixResetRound}）
+        const round = roundSinceReset(result.round, ctx.fixBaseRound);
+        const plan = mustFixPlan({ mustCount: result.mustCount, round, maxFixes: ctx.maxFixes });
         if (plan === 'merge') {
             return { ...base, plan, intents: set([['Status', 'Review'], ['AI Status', null]]), hitl: false };
         }
@@ -152,7 +165,7 @@ function resolveRunOutcome(result, ctx = {}) {
             plan,
             intents: set([['Status', 'Blocked'], ['AI Status', null]]),
             hitl: true,
-            escalation: { kind: 'must-exhausted', mustCount: result.mustCount, round: Number(result.round) || 1 },
+            escalation: { kind: 'must-exhausted', mustCount: result.mustCount, round },
         };
     }
     const autoFix = ctx.priorStatus === 'In Progress' && ctx.priorAiStatus === 'Addressing Comments';
@@ -491,17 +504,101 @@ function autoMergePlan(facts, opts = {}) {
 }
 
 /**
- * 自動マージの候補（Review・🙋 なし・leaf・実行中でない・gate ctx で autoMerge が立っている）。
+ * 自動マージの候補（Review・🙋 が外れている（Issue と PR の OR）・leaf・実行中でない・gate ctx で autoMerge が立っている）。
  * @param {object[]} items
  * @param {Set<number>} running
  * @param {object} contexts issue → gate ctx（{@link markAutoMergeContexts} 済み）
  * @returns {object[]}
  */
 function selectAutoMergeCandidates(items, running, contexts = {}) {
-    return (items || []).filter((it) => it && it.status === 'Review' && !it.hitlLabel
+    // 🙋 は Issue と PR の OR で見る（I2）。item.hitlLabel（Issue の面）だけを見ると、PR の 🙋 だけを
+    // 外した解除で phaseForItem（autoMerge で null）と自動マージのどちらも動かなくなる（#2721）
+    return (items || []).filter((it) => it && it.status === 'Review' && isGateReleased(it, contexts[it.issue] || {})
         && it.kind !== 'EPIC' && !isTrackerItem(it)
         && !(running && running.has(it.issue))
         && contexts[it.issue] && contexts[it.issue].autoMerge && contexts[it.issue].pr);
+}
+
+/**
+ * 人間が 🙋 を外したところか（純粋関数・#2721）。EPIC の流れでは Review + 🙋 なしが自動マージ待ちの
+ * ふだんの形なので、「外れている」だけでは人間の解除と見分けられない。次のときだけ人間の解除とみなす:
+ * - Review: 解除されていて（{@link isGateReleased}）、まだどちらかの面に 🙋 が残っている、または
+ *   モニターの「答えて先へ進める」（`ctx.monitorReleased`）
+ * - Blocked: 解除されている（Blocked はいつも 🙋 を付けるので、外れていれば人間が外した）
+ * @param {object} item { status, hitlLabel }
+ * @param {object} [ctx] gate ctx { hitlSignals, monitorReleased }
+ * @returns {boolean}
+ */
+function isHumanRelease(item, ctx = {}) {
+    if (!item || !isGateReleased(item, ctx)) return false;
+    if (item.status === 'Blocked' || ctx.monitorReleased) return true;
+    if (item.status !== 'Review') return false;
+    const s = ctx.hitlSignals || {};
+    return Boolean(item.hitlLabel || s.issueLabel === true || s.prLabel === true);
+}
+
+/**
+ * 人間の解除を数え直しの対象にする item（topic 宛ての PR がある・Review / Blocked・{@link isHumanRelease}）。
+ * @param {object[]} items
+ * @param {object} contexts issue → gate ctx（{@link markAutoMergeContexts} 済み）
+ * @returns {object[]}
+ */
+function selectHumanReleases(items, contexts = {}) {
+    return (items || []).filter((it) => {
+        const ctx = it && contexts[it.issue];
+        return Boolean(ctx && ctx.autoMerge && ctx.pr && isHumanRelease(it, ctx));
+    });
+}
+
+/**
+ * PR の会話コメントから、いちばん新しい数え直しの印の round を読む（純粋関数）。無ければ 0。
+ * @param {Array<{body?: string}>} comments
+ * @returns {number}
+ */
+function fixResetRound(comments) {
+    let max = 0;
+    for (const c of comments || []) {
+        const m = FIX_RESET_ROUND_RE.exec((c && c.body) || '');
+        if (m && Number(m[1]) > max) max = Number(m[1]);
+    }
+    return max;
+}
+
+/**
+ * 数え直しの印のコメント本文（純粋関数）。
+ * @param {number} round その時点までの review の round
+ * @returns {string}
+ */
+function renderFixResetComment(round) {
+    return [
+        `${FIX_RESET_MARKER} round=${round} -->`,
+        `🔁 人間が \`🙋 HITL\` を外したので、Must の直しの回数を数え直します（ここまでの review: ${round} 回）。`,
+    ].join('\n');
+}
+
+/**
+ * 数え直しの印を書くか（純粋関数・冪等）。review がまだ無い、またはいまの round で印を書いてあれば書かない。
+ * @param {Array<{body?: string}>} comments PR の会話コメント
+ * @returns {{action: 'post', round: number}|{action: 'skip'}}
+ */
+function fixResetPlan(comments) {
+    const round = nextReviewFindingsRound(comments) - 1;
+    if (round < 1 || fixResetRound(comments) >= round) return { action: 'skip' };
+    return { action: 'post', round };
+}
+
+/**
+ * 数え直したあとの round（1 から）。直した回数は {@link mustFixPlan} がこれから数える。
+ * 印の round は、人間の答えのあとまだ直していない 1 回目にあたる（印の round の次の review は 2 回目）。
+ * こうすると数え直したあとも、直せる回数は最初と同じ {@link MAX_MUST_FIX_ROUNDS} 回になる。
+ * @param {number} round review の round（いちばん新しいもの）
+ * @param {number} [base] 数え直しの印の round（{@link fixResetRound}）。0 は印が無い
+ * @returns {number}
+ */
+function roundSinceReset(round, base = 0) {
+    const r = Number(round) || 1;
+    const b = Number(base) || 0;
+    return Math.max(1, b > 0 ? r - b + 1 : r);
 }
 
 /**
@@ -522,9 +619,10 @@ function markAutoMergeContexts(contexts, defaultBase = 'develop') {
 module.exports = {
     EPIC_FLOW_BASE_PREFIX, MAX_MUST_FIX_ROUNDS, HITL_KINDS, EPIC_CHILD_NO_HITL_PHASES, EPIC_CHILD_ALLOWED_HITL,
     DECISION_KINDS, DECISION_KIND_LABELS, BLOCKING_DECISION_KINDS, EPIC_DECISIONS_MARKER, EPIC_DECISIONS_DATA_RE,
-    AUTO_MERGE_NO_CHECKS_GRACE_MS,
+    AUTO_MERGE_NO_CHECKS_GRACE_MS, FIX_RESET_MARKER,
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
+    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
 };

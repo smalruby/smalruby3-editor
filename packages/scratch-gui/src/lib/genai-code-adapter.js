@@ -13,7 +13,7 @@
 //    - programs(): [{name, code, sounds, costumes}] of every sprite and the stage, as the
 //      AI reads them (the code tab: each target as Ruby). Also what Rubytee is sent.
 //    - editingName(): the name of the sprite in the editor (「ステージ」 for the stage), or null.
-//    - buildPrompt({kindLabel, text, assignmentName}): the question copied to the AI.
+//    - buildPrompt({kindId, kindLabel, text, assignmentName}): the question copied to the AI.
 //    - takeoverState(): the names Rubytee may use (the relay's stateContext).
 //    - takeoverMessage({kindLabel, text, exchanges}): the first message to Rubytee from the
 //      trouble and the consultation (genai-takeover.js), or null when the program is too long.

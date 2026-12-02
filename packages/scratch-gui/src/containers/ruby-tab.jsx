@@ -265,6 +265,10 @@ const RubyTab = (props) => {
     // Ruby → Japanese parses the Ruby with prism (ja-notation), so the Japanese is
     // shown once prism is loaded.
     const [prismReady, setPrismReady] = useState(() => Boolean(getPrism()));
+    // Whether Monaco has mounted. The editor comes after the first effects, and the tab is drawn
+    // anew when the window changes between the PC and the phone layouts: the Japanese is shown
+    // once the editor is there (issue #2765).
+    const [editorMounted, setEditorMounted] = useState(false);
     useEffect(() => {
         if (prismReady) return;
         let alive = true;
@@ -654,6 +658,7 @@ const RubyTab = (props) => {
     const handleEditorDidMount = useCallback((editor, monaco) => {
         editorRef.current = editor;
         monacoRef.current = monaco;
+        setEditorMounted(true);
         window.monacoEditor = editor;
         window.monaco = monaco;
 
@@ -1837,7 +1842,7 @@ const RubyTab = (props) => {
     const dnclShownTargetIdRef = useRef(rubyCodeTargetId);
     const dnclShownRubyRef = useRef(rubyCodeStr);
     useEffect(() => {
-        if (!dnclMode || !prismReady) return;
+        if (!dnclMode || !prismReady || !editorMounted) return;
         if (!editorRef.current || !monacoRef.current) return;
         const targetChanged = dnclShownTargetIdRef.current !== rubyCodeTargetId;
         const rubyChanged = dnclShownRubyRef.current !== rubyCodeStr;
@@ -1859,7 +1864,7 @@ const RubyTab = (props) => {
             setDnclEditError(false);
             setDnclDisplayCode(text);
         }
-    }, [rubyCodeStr, rubyCodeTargetId, dnclMode, prismReady, rubyVersion]);
+    }, [rubyCodeStr, rubyCodeTargetId, dnclMode, prismReady, editorMounted, rubyVersion]);
 
     // The read mode is drawn only in the Japanese mode.
     useEffect(() => {

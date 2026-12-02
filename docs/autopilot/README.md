@@ -332,6 +332,12 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
    `tmp/autopilot-answers-<issue>.md` に書き、`AUTOPILOT_ANSWERS_FILE` と起動の指示で渡す。worker を起こすと
    置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
 
+**画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
+選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
+1 問なら「印＋選択肢の頭（長ければ `…`）」、2 問以上なら「Q1: B・Q2: A」と言う（推奨の無い問いは飛ばす）。
+worker の 1 文字の key（`a` / `b`）も、セッションの長い key（`quarter1` など）も同じに見える
+（`monitor-inbox.js` の `optionMark` / `recommendedSummary`）。
+
 判断と本文の組み立ては `phases.js`（`planMonitorQuestionsComment` / `planMonitorAnswer` / `planMonitorAnswerComments` /
 `renderMonitorAnswersForPrompt` ほか）、置き場と受け口と GitHub のつなぎは `monitor-answers.js`、書き込みは `project.js`
 （`applyCommentPlans`）。モニターでは「作業机」の「答えが要る」に出る（下の「Web モニタ」）。
@@ -871,6 +877,11 @@ daemon 側の実行は `src/epic-merge.js`。
   「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
   `failedCheckNames`）。人間が見る所が、レビューのまとめではなく CI になるため。
+  🙋 は Issue と PR のどちらかを外せば外れた扱い（PR の 🙋 だけを外しても自動マージの候補になる）。
+- **人間が 🙋 を外したら直しの回数を数え直す**（tick ステップ `applyEpicHumanReleases`）: CI のログ待ちや直しの上限で
+  止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
+  直した回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、人間の答えのあとにもう一度直せる
+  （まだ対応していない Request changes も、自動マージを待たずに Must の直しの流れで address-review が対応する）。
 - **決定待ち**: `decisions`（review の Question・採用しなかった指摘・AI が決めたこと・2 案・3 案以上）と、daemon が
   止めた理由（Must が残った・CI が落ちたまま・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
   （`<!-- autopilot-epic-decisions count=N -->`・1 つ。中に機械用の JSON を base64 で埋める）に書き足す。**書くのは daemon だけ**。
