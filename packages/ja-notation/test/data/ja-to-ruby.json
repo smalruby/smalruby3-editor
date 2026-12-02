@@ -433,6 +433,106 @@
                     "column": 0
                 }
             ]
+        },
+        {
+            "title": "a function whose Ruby writes its result into the variable on the left",
+            "table": "results",
+            "ja": "x = 集める(1)",
+            "ruby": "collect(1, into: x_list)",
+            "jaLines": [1]
+        },
+        {
+            "title": "the variable a result is written into is an array",
+            "table": "results",
+            "ja": "x = 集める(1)\n表示する(x[0])",
+            "ruby": "collect(1, into: x_list)\nputs(x_list[0])",
+            "jaLines": [1, 2]
+        },
+        {
+            "title": "a function whose result is written into a variable, called alone",
+            "table": "results",
+            "ja": "集める(1)",
+            "errors": [
+                {
+                    "code": "needs-assign",
+                    "message": "「集める」は「変数 = 集める(…)」のように、変数に代入して書いてください",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
+        },
+        {
+            "title": "a function whose result is written into a variable, in an expression",
+            "table": "results",
+            "ja": "y = 集める(1) + 1",
+            "errors": [
+                {
+                    "code": "needs-assign",
+                    "message": "「集める」は「変数 = 集める(…)」のように、変数に代入して書いてください",
+                    "line": 1,
+                    "column": 4
+                }
+            ]
+        },
+        {
+            "title": "a function whose result is written into a variable, given to an element",
+            "table": "results",
+            "ja": "A[0] = 集める(1)",
+            "errors": [
+                {
+                    "code": "needs-assign",
+                    "message": "「集める」は「変数 = 集める(…)」のように、変数に代入して書いてください",
+                    "line": 1,
+                    "column": 7
+                }
+            ]
+        },
+        {
+            "title": "a function whose result is written into a variable, with the wrong number of arguments",
+            "table": "results",
+            "ja": "x = 集める(1, 2)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "「集める」の引数の数が違います",
+                    "line": 1,
+                    "column": 4
+                }
+            ]
+        },
+        {
+            "title": "an argument other than the first that is an array",
+            "table": "results",
+            "ja": "探す(1, B)",
+            "ruby": "find(1, B_list)",
+            "jaLines": [1]
+        },
+        {
+            "title": "a table that says why the arguments are wrong",
+            "table": "results",
+            "ja": "選ぶ(1)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "「選ぶ」には文字列を書いてください",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
+        },
+        {
+            "title": "a table that takes the arguments",
+            "table": "results",
+            "ja": "選ぶ(\"a\")",
+            "ruby": "pick(\"a\")",
+            "jaLines": [1]
+        },
+        {
+            "title": "a function the program defines is called rather than the function of the table with its name",
+            "table": "results",
+            "ja": "関数 探す(a):\n    返す a\n探す(1)\nx = 集める(1)\n関数 集める(a):\n    返す a",
+            "ruby": "def 探す(a)\n  return a\nend\n探す(1)\nx = 集める(1)\ndef 集める(a)\n  return a\nend",
+            "jaLines": [1, 2, 2, 3, 4, 5, 6, 6]
         }
     ]
 }
