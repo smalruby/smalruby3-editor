@@ -3,6 +3,7 @@ import { jaToRuby } from '@smalruby/ja-notation';
 import { DnclSourceMap } from './dncl-source-map';
 import { jaNotationErrors } from './ja-notation-errors';
 import { SMALRUBY_JA_NOTATION } from './ja-notation-table';
+import { wrapConnectGame } from './koshien-connect-game';
 
 /**
  * Transpile the Japanese of the Japanese mode (the standard form, the
@@ -38,10 +39,13 @@ const dnclToRuby = (source) => {
     if (result.ruby === null) {
         return { ruby: null, errors: jaNotationErrors(source, result.errors), sourceMap: null };
     }
+    // A koshien program starts at the connect HAT (`ゲームに接続する`, issue #2728).
+    const { ruby, jaLines, errors } = wrapConnectGame(result.program, result.ruby, result.jaLines) || result;
+    if (ruby === null) return { ruby: null, errors, sourceMap: null };
     return {
-        ruby: result.ruby,
+        ruby,
         errors: [],
-        sourceMap: new DnclSourceMap(result.jaLines, source.split('\n').length, { ja: source, ruby: result.ruby }),
+        sourceMap: new DnclSourceMap(jaLines, source.split('\n').length, { ja: source, ruby }),
     };
 };
 
