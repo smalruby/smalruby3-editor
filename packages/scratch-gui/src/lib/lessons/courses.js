@@ -511,6 +511,8 @@ const blocksLesson0 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
             debug: debugTips('blocks-l0-flag', 1),
+            // 「プログラムとは」の問い（書籍の第 1 章のたとえ・#2805）。旗でブロックが上から順に動くのを見たあとに聞く
+            quiz: challengeQuiz('blocks-l0-flag', 0),
             goal: [
                 {
                     type: 'uses',
@@ -546,7 +548,7 @@ const blocksLesson0 = defineLesson({
                 },
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
-            debug: debugTips('blocks-l0-change-number', 1),
+            debug: debugTips('blocks-l0-change-number', 2),
             goal: [
                 {
                     type: 'uses',
@@ -560,8 +562,10 @@ const blocksLesson0 = defineLesson({
             code: L0_FLAG_TURN_GOTO_CHANGED,
         },
         // 0-7 タブをめぐろう（タブ）: 絵（コスチューム）が 2 つあるシマラビで始める（スモウルビーのネコは絵が 1 つで、
-        // 絵を足す操作が要った・#2146）。2 つめの絵をえらんでコスチュームが変わり、コードタブにもどった（音の再生は
-        // 判定しない）。シマラビはこのチャレンジだけ（ほかのレッスン 0 と レッスン 1 の課題・ヒントはネコで書いている）
+        // 絵を足す操作が要った・#2146）。2 つめの絵をえらんでコスチュームが変わり、さいごにルビータブを開いた（音の再生は
+        // 判定しない）。ルビータブは、プログラムの書き方がブロックと Ruby の 2 つあることを見せる（書籍の第 1 章・#2805。
+        // 次のチャレンジはコースの既定でコードタブから始まる・challenge-setup.js）。シマラビはこのチャレンジだけ
+        // （ほかのレッスン 0 と レッスン 1 の課題・ヒントはネコで書いている）
         {
             id: 'blocks-l0-tabs',
             card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
@@ -583,12 +587,13 @@ const blocksLesson0 = defineLesson({
                     spotlight: true,
                     advanceOn: { focusClicked: true },
                 },
-                { target: HINT_TARGETS.CODE_TAB, spotlight: true },
+                { target: HINT_TARGETS.CODE_TAB, spotlight: true, advanceOn: { tab: 'code' } },
+                { target: HINT_TARGETS.RUBY_TAB, spotlight: true },
             ]),
             debug: debugTips('blocks-l0-tabs', 1),
             goal: [
                 { type: 'currentCostume', number: 2 },
-                { type: 'tab', tab: 'code' },
+                { type: 'tab', tab: 'ruby' },
             ],
         },
         // 0-8 なかまと背景をふやそう（スプライトリスト・背景）: スプライトが 2 つ以上・背景が変わった
@@ -799,9 +804,54 @@ const blocksLesson1 = defineLesson({
     ],
 });
 
+// 「おいかけよう」「つかまえよう」（書籍の第 1 章の「ネコがマウスを追いかけ、つかまえる」・#2805）。追いかける = 相手へ
+// 向ける + 進む を「ずっと」。つかまえる相手は、ライブラリのネズミ（Mouse1）
+const CHASE_CODE = 'when_flag_clicked do\n  loop do\n    point_towards("_mouse_")\n    move(10)\n  end\nend\n';
+const CATCH_MOUSE = 'Mouse1';
+const CATCH_MOUSE_CODE = 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n';
+const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
+const catchCode = (make) =>
+    Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
+const CATCH_CAT_LOOP = (said) =>
+    `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n    say("${said}")\n  end\nend\n`;
+const CATCH_CODE = catchCode(
+    (said) =>
+        `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
+        `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`,
+);
+
 const blocksLesson2 = defineLesson({
     id: 'blocks-l2',
     challenges: [
+        // おいかけよう（動き）: 旗で、ずっと「マウスのポインターへ向ける」と「10 歩動かす」。ネコがマウスを追いかける
+        {
+            id: 'blocks-l2-chase',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('blocks-l2-chase', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: ['control_forever'],
+                motion: ['motion_pointtowards', 'motion_movesteps'],
+            },
+            steps: withTitles('blocks-l2-chase', [
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\n  loop do\n  end\nend\n' },
+                // 「ずっと」の中に入れた並びで描く（#1582）
+                { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  point_towards("_mouse_")\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  point_towards("_mouse_")\n  move(10)\nend\n' },
+                { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
+            ]),
+            debug: debugTips('blocks-l2-chase', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+                },
+                { type: 'moved' },
+            ],
+            code: CHASE_CODE,
+        },
         // 5 もし〜なら（制御）: マウスがさわっているか・いないかでセリフを変える
         {
             id: 'blocks-l1-if',
@@ -842,7 +892,7 @@ const blocksLesson2 = defineLesson({
                 },
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
-            debug: debugTips('blocks-l1-if', 2),
+            debug: debugTips('blocks-l1-if', 3),
             // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った
             goal: [
                 {
@@ -924,7 +974,7 @@ const blocksLesson2 = defineLesson({
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
-            debug: debugTips('blocks-l1-ask-answer', 2),
+            debug: debugTips('blocks-l1-ask-answer', 3),
             // 秒数は 3.217 のような小数のまま言う（四捨五入は入れない）
             goal: [
                 {
@@ -1135,6 +1185,49 @@ const blocksLesson3 = defineLesson({
                     },
                 },
             ],
+        },
+        // つかまえよう（調べる）: ネズミを足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、
+        // ネズミにふれたら言う。言う文字は何でもよい（ローマ字をまだ習っていない子のため）
+        {
+            id: 'blocks-l3-catch',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('blocks-l3-catch', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: ['control_forever', 'control_if'],
+                motion: ['motion_goto', 'motion_pointtowards', 'motion_movesteps'],
+                sensing: ['sensing_touchingobject'],
+                looks: [{ opcode: 'looks_say', inputs: { MESSAGE: CATCH_SAY } }],
+            },
+            steps: withTitles('blocks-l3-catch', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: CATCH_MOUSE_CODE },
+                { target: HINT_TARGETS.SPRITE_LIST },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n  end\nend\n`,
+                },
+                // 「ずっと」の中の「もし」と、その中の「言う」を、入れる場所のまま描く（#1582）
+                { target: HINT_TARGETS.PALETTE, blocks: catchCode(CATCH_CAT_LOOP) },
+                { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
+            ]),
+            debug: debugTips('blocks-l3-catch', 2),
+            goal: [
+                { type: 'sprites', min: 2 },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [
+                        { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: { ne: '_mouse_' } } },
+                    ],
+                },
+                // 言う文字は何でもよい
+                { type: 'said', text: /\S/ },
+            ],
+            // code はネコのプログラム。ネズミのプログラムは spriteCodes で入れる（いなければライブラリから足す）
+            code: CATCH_CODE,
+            spriteCodes: [{ sprite: CATCH_MOUSE, code: CATCH_MOUSE_CODE }],
         },
         // 10 しゃべらせよう（拡張機能）: 音声合成を足して、ネコを押したらしゃべる
         {

@@ -68,7 +68,7 @@ describe('lesson-mode reducer', () => {
             }),
         );
         expect(isLessonMode(wrap(state))).toBe(true);
-        expect(getCurrentChallenge(wrap(state)).challenge.number).toBe(3);
+        expect(getCurrentChallenge(wrap(state)).challenge.number).toBe(4);
     });
 
     test('openChallenge ignores unknown ids', () => {

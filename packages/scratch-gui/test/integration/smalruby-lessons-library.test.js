@@ -58,7 +58,7 @@ describe('Smalruby Lessons Library', () => {
 
         await clickByTestId(driver, 'menu-bar-lessons');
         await findByXpath(byTestId('lessons-library'));
-        expect(await courseProgressText(driver)).toBe('0 / 11');
+        expect(await courseProgressText(driver)).toBe('0 / 13');
         expect(await countByTestId(driver, 'lessons-library-challenge-done')).toBe(0);
         expect(await countByTestId(driver, 'lessons-library-course-done')).toBe(0);
         // 本文は不透明（青いオーバーレイが透けない）
@@ -79,8 +79,8 @@ describe('Smalruby Lessons Library', () => {
         await driver.executeScript(`document.querySelector('[data-testid="lessons-library-search"] button').click()`);
         await driver.sleep(300);
         expect(await countByTestId(driver, 'lessons-library-no-match')).toBe(0);
-        // レッスン 0 の 8 つ（コースの数には入れない・#2134）+ 11
-        expect((await visibleChallengeIds(driver)).length).toBe(19);
+        // レッスン 0 の 8 つ（コースの数には入れない・#2134）+ 13
+        expect((await visibleChallengeIds(driver)).length).toBe(21);
 
         // チャレンジを押す → レッスン表が閉じてレッスンモードに入る
         await clickByTestId(driver, `lessons-library-challenge-${CHALLENGE_ID}`);
@@ -107,7 +107,7 @@ describe('Smalruby Lessons Library', () => {
         await findByXpath(byTestId('lessons-library'));
         await driver.sleep(500);
         expect(await countByTestId(driver, 'lesson-task-bar')).toBe(0);
-        expect(await courseProgressText(driver)).toBe('3 / 11');
+        expect(await courseProgressText(driver)).toBe('3 / 13');
         expect(await countByTestId(driver, 'lessons-library-challenge-done')).toBe(3);
         expect(await countByTestId(driver, 'lessons-library-challenge-required')).toBe(0);
 
@@ -180,7 +180,7 @@ describe('Smalruby Lessons Library', () => {
         await findByXpath(byTestId('menu-bar-lessons'));
         await clickByTestId(driver, 'menu-bar-lessons');
         await findByXpath(byTestId('lessons-library'));
-        expect(await courseProgressText(driver)).toBe('0 / 11');
+        expect(await courseProgressText(driver)).toBe('0 / 13');
         expect(
             await driver.executeScript(
                 `return document.querySelector('[data-testid="lessons-library-search"] input').placeholder`,

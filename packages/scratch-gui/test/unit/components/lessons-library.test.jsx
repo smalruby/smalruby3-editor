@@ -16,7 +16,7 @@ import ja from '../../../src/locales/ja';
 const store = configureStore()({ locales: { isRtl: false } });
 
 const LESSON = COURSES[0].lessons[0];
-// コースの 11 のチャレンジ（レッスン 1: 4・レッスン 2: 3・レッスン 3: 4）
+// コースの 13 のチャレンジ（レッスン 1: 4・レッスン 2: 4・レッスン 3: 5）
 const ALL_IDS = COURSES[0].lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
 const LESSON_IDS = ['blocks-l1', 'blocks-l2', 'blocks-l3'];
 
@@ -145,12 +145,12 @@ describe('LessonsLibrary', () => {
         expect(band.getAttribute('style')).toBeNull();
     });
 
-    test('shows the progress of the whole course as a bar and "0 / 11" before anything is done', () => {
+    test('shows the progress of the whole course as a bar and "0 / 13" before anything is done', () => {
         const { getByTestId } = renderLibrary();
-        expect(courseProgressText(getByTestId)).toBe('0 / 11');
+        expect(courseProgressText(getByTestId)).toBe('0 / 13');
         const bar = getByTestId(`lessons-library-course-${COURSE_ID}`).querySelector('[role="progressbar"]');
         expect(bar).toHaveAttribute('aria-valuenow', '0');
-        expect(bar).toHaveAttribute('aria-valuemax', '11');
+        expect(bar).toHaveAttribute('aria-valuemax', '13');
     });
 
     test('marks completed challenges with a check and counts them in the course progress', () => {
@@ -163,7 +163,7 @@ describe('LessonsLibrary', () => {
         );
         expect(getByTestId('lessons-library-challenge-blocks-l1-repeat')).toHaveAttribute('data-completed', 'true');
         expect(getByTestId('lessons-library-challenge-blocks-l1-if')).toHaveAttribute('data-completed', 'false');
-        expect(courseProgressText(getByTestId)).toBe('3 / 11');
+        expect(courseProgressText(getByTestId)).toBe('3 / 13');
         const bar = getByTestId(`lessons-library-course-${COURSE_ID}`).querySelector('[role="progressbar"]');
         expect(bar).toHaveAttribute('aria-valuenow', '3');
     });
@@ -175,7 +175,7 @@ describe('LessonsLibrary', () => {
 
     test('puts a check before the course name when every challenge of the course is done', () => {
         const { getByTestId } = renderLibrary({ progress: progressWith(ALL_IDS) });
-        expect(courseProgressText(getByTestId)).toBe('11 / 11');
+        expect(courseProgressText(getByTestId)).toBe('13 / 13');
         // 見出しのボタンの中で、開閉の印のすぐ後（名前の前）
         const toggle = getByTestId(`lessons-library-course-toggle-${COURSE_ID}`);
         expect(toggle.children[1]).toBe(getByTestId('lessons-library-course-done'));
@@ -204,7 +204,7 @@ describe('LessonsLibrary', () => {
         expect(queryByTestId('lessons-library-lesson-blocks-l2')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-lesson-blocks-l3')).not.toBeInTheDocument();
         // コースのバーは検索で変えない
-        expect(courseProgressText(getByTestId)).toBe('0 / 11');
+        expect(courseProgressText(getByTestId)).toBe('0 / 13');
         expect(queryByTestId('lessons-library-no-match')).not.toBeInTheDocument();
     });
 
@@ -271,7 +271,7 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveTextContent('レッスン 1');
         expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveTextContent('うごかしてみよう');
         expect(getByTestId('lessons-library-lesson-blocks-l3')).toHaveTextContent('おぼえて つたえよう');
-        expect(courseProgressText(getByTestId)).toBe('0 / 11');
+        expect(courseProgressText(getByTestId)).toBe('0 / 13');
     });
 
     test('without a focus, no lesson is focused and no challenge is marked as next', () => {
@@ -391,7 +391,7 @@ describe('LessonsLibrary', () => {
         const states = Array.from(l3.querySelectorAll('[data-testid="lessons-library-lesson-dot"]')).map((d) =>
             d.getAttribute('data-state'),
         );
-        expect(states).toEqual(['done', 'next', 'todo', 'todo']);
+        expect(states).toEqual(['done', 'next', 'todo', 'todo', 'todo']);
     });
 
     test('opens everything while searching, and goes back to the rule when the search is cleared', () => {
