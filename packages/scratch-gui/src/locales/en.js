@@ -1743,6 +1743,7 @@ export default {
     'gui.lessonsLibrary.done': 'Done',
     'gui.lessonsLibrary.next': 'Next!',
     'gui.lessonsLibrary.recommended': 'Recommended',
+    'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',
     'gui.classroom.studentStatus.lessonProgress': 'Progress',
     'gui.classroom.studentStatus.continueLesson': 'Continue the lesson',

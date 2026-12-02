@@ -152,6 +152,64 @@ describe('LessonsLibrary', () => {
         expect(band.getAttribute('style')).toBeNull();
     });
 
+    // 発展のチャレンジ（#2793）: ☆ と点線の枠。レッスン・コースの数には必須だけを数える
+    test('marks an advanced challenge with ☆ and counts only the required ones', () => {
+        const course = defineCourse({
+            id: 'five',
+            language: LANGUAGES.BLOCKS,
+            lessons: [
+                defineLesson({
+                    id: 'five-l1',
+                    challenges: [
+                        { id: 'five-r1' },
+                        { id: 'five-r2' },
+                        { id: 'five-r3' },
+                        { id: 'five-a1', advanced: true },
+                        { id: 'five-a2', advanced: true },
+                    ],
+                }),
+            ],
+        });
+        const courses = [course];
+        const { getByTestId, queryByTestId, rerender } = renderLibrary({
+            courses,
+            progress: progressWith(['five-r1', 'five-a1'], courses),
+        });
+        expect(getByTestId('lessons-library-challenge-five-r1')).toHaveAttribute('data-advanced', 'false');
+        const advanced = getByTestId('lessons-library-challenge-five-a2');
+        expect(advanced).toHaveAttribute('data-advanced', 'true');
+        expect(advanced.querySelector('[data-testid="lessons-library-challenge-advanced"]')).toHaveAttribute(
+            'aria-label',
+            'Advanced',
+        );
+        expect(
+            getByTestId('lessons-library-challenge-five-r2').querySelector(
+                '[data-testid="lessons-library-challenge-advanced"]',
+            ),
+        ).toBeNull();
+        expect(courseProgressText(getByTestId, 'five')).toBe('1 / 3');
+        expect(queryByTestId('lessons-library-course-done')).not.toBeInTheDocument();
+        // 先生が課題で必須（★）にしたら ★ を出し、☆ は出さない
+        rerender(
+            <Provider store={store}>
+                <IntlProvider locale="en" messages={en}>
+                    <LessonsLibrary
+                        courses={courses}
+                        progress={progressWith(['five-r1', 'five-r2', 'five-r3'], courses)}
+                        requiredChallengeIds={['five-a2']}
+                        onRequestClose={jest.fn()}
+                        onSelectChallenge={jest.fn()}
+                    />
+                </IntlProvider>
+            </Provider>,
+        );
+        expect(getByTestId('lessons-library-challenge-five-a2')).toHaveAttribute('data-advanced', 'false');
+        expect(getByTestId('lessons-library-challenge-five-a2')).toHaveAttribute('data-required', 'true');
+        // 必須の 3 つができたら、発展が残っていてもコースの ✓
+        expect(courseProgressText(getByTestId, 'five')).toBe('3 / 3');
+        expect(getByTestId('lessons-library-course-done')).toBeInTheDocument();
+    });
+
     test('shows the progress of the whole course as a bar and "0 / 13" before anything is done', () => {
         const { getByTestId } = renderLibrary();
         expect(courseProgressText(getByTestId)).toBe('0 / 13');

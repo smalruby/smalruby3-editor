@@ -195,6 +195,20 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     color: var(--accent-on);
 }
 
+/* 発展のチャレンジ（#2793）: 点線の丸 */
+.dot-advanced {
+    border-style: dashed;
+}
+
+/* 必須が全部できたときの「☆ 発展の n つにも挑戦できます」／「☆ 発展の n つもできました。すごい！」 */
+.advanced-line {
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--accent-ink);
+    overflow-wrap: anywhere;
+}
+
 /* じゅんびチェックの結果（「じゅんび OK！」か「おすすめ」のチャレンジ） */
 .readiness {
     margin-top: 10px;

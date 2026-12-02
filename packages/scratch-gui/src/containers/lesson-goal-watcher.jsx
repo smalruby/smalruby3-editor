@@ -218,6 +218,7 @@ const LessonGoalWatcher = ({
             challenges={found.lesson.challenges.map((c) => ({
                 id: c.id,
                 completed: isChallengeCompleted(progress, c.id),
+                advanced: c.advanced,
             }))}
             courseCompleted={courseProgress(course, progress).allCompleted}
             courseName={course.name}

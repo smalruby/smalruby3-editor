@@ -28,9 +28,10 @@
 | レッスン | チャレンジの並び | レッスン 1「うごかしてみよう」（4 個）・2「えらんで たずねよう」（3 個）・3「おぼえて つたえよう」（4 個） |
 | チャレンジ | いまの deck 1 本に当たる。毎回、新しい作品から始める | 「押したら話そう」 |
 
-段 1 には**「必須」も「できること」も無い**。レッスンやコースの「全部できた」は、そのチャレンジが全部できたとき
-（テーマを選ぶレッスンだけは、決めた数できたとき。下の「レッスン」の `checkCount`）。
-先生が必須にするチャレンジは、段 2 でクラス管理の「レッスンの課題」の側に持つ（レッスンのデータには持たない）。
+段 1 には**「できること」が無い**。レッスンやコースの「全部できた」（✓・「できた！」の場面）は、そのレッスンの
+**必須のチャレンジ**が全部できたとき（テーマを選ぶレッスンだけは、決めた数できたとき。下の「レッスン」の `checkCount`）。
+チャレンジは既定では必須で、新しいコースは一部を**発展**（`advanced: true`）にする（下の「必須と発展」）。
+先生が課題で必須（★）にするチャレンジは、段 2 でクラス管理の「レッスンの課題」の側に持つ。
 「できること」はバッジなどを考えるときにあらためて作る。
 
 ## データの形
@@ -86,15 +87,38 @@
 | `showPartNames` | boolean | チャレンジを開いたときから画面の部分の名前の札を出しておくか（下の「名前の札」。課題バーの「ガイド」で消せる）。**書いていなければ出さない**（`false`）。画面の部分の名前を覚えるレッスン 0 で使う |
 | `autoAdvanceHints` | boolean | ヒントのページの操作ができたら、吹き出しが**自分で次のページへ進む**か（ヒントの `advanceOn`・下の「ヒントの吹き出し」の「自分で次へ進む」）。**書いていなければ進まない**（`false`。「進める」で進む）。レッスン 0 だけ `true` |
 | `warmup` | boolean | コースの数に入れない、はじめのレッスンか（上の「コース」）。**書いていなければ数える**（`false`）。「きょうからプログラマー」のレッスン 0 だけ `true` |
-| `checkCount` | number | レッスンの ✓（「全部できた」）に要るできた数。**書いていなければチャレンジの数**（全部）。テーマを選んでやるレッスン（「チャットをつくろう」のレッスン 5）だけ `1` |
+| `checkCount` | number | レッスンの ✓（「全部できた」）に要る、**必須のチャレンジ**のできた数。**書いていなければ必須のチャレンジの数**（全部。発展は数えない）。書いても必須の数を超えない。テーマを選んでやるレッスン（「チャットをつくろう」のレッスン 5）だけ `1` |
 
-必須のチャレンジは持たない。`checkCount` を書いたレッスンは、その数だけできれば ✓ がつく。まだ残りのチャレンジがあるときの「できた！」は、
+`checkCount` を書いたレッスンは、その数だけできれば ✓ がつく。まだ残りのチャレンジがあるときの「できた！」は、
 見出しを「レッスン n クリア！」、2 行目を「「レッスン名」は n つできました。このレッスンはこれでクリア」にする（「ぜんぶ」とは言わない）。
 コースの ✓ はチャレンジのあるレッスンが全部 ✓ のとき（チャレンジが 0 のレッスンは外す）、レッスン表のコースの進み具合（数とバー）は
 レッスンごとに `checkCount` までを数える（バーがいっぱいになるのと ✓ をそろえる）。
 
 クラス管理の課題で絞ったレッスン表（「はじめる」で開いたとき・`restrictCourseStatus`）は、`checkCount` を使わず、**課題のチャレンジが
 全部**で数える（テーマを選ぶレッスンでも同じ。課題の残りは課題の帯が「あと n つ」で出し、先生は課題の「n つできたら」でテーマの数を決める）。
+
+#### 必須と発展
+
+新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
+早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
+「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
+これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
+
+| どこ | 必須 | 発展 |
+|---|---|---|
+| レッスン・コースの ✓、レッスン表の「n / m」とバー | 数える | 数えない |
+| 「できた！」の「このレッスンは、あと n つ」 | 数える | 数えない |
+| 「できた！」の場面（`completedAction`） | 全部できたらレッスンの場面（次のレッスンへ／レッスン表へ） | 残っていても先へ進める |
+| 「次はこれ！」（`lessonsLibraryFocus`） | 残っていれば先に選ぶ | 必須が全部できたら選ぶ |
+| レッスン表のカード | ふつう | 右上に **☆**・**点線の枠**（`data-advanced="true"`・「次はこれ！」やホバーでも点線のまま） |
+| 「できた！」の丸・閉じたレッスンの行の丸 | ふつう | 点線の丸（`data-advanced="true"`） |
+
+数え方は `lessonProgress` / `courseProgress`（`lesson-progress.js`）。`completedCount` は**必須の**できた数、`total` は発展も
+入れたチャレンジの数、発展は `advancedCompletedCount` / `advancedTotal` / `allAdvancedCompleted`（✓ がついて、発展もあって
+全部できた）に別に数える。
+
+チャレンジのあるレッスンは、**必須を 1 つ以上**持つ（発展だけのレッスンは、何もしないうちに ✓ がついてしまう）。
+`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る。
 
 #### 日本語タブ（`allowDnclMode`）
 
@@ -844,8 +868,8 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `markChallengeCompleted(progress, challengeId, completedAt)` | 「できた」にした新しい記録を返す |
 | `mergeProgress(progress, other)` | 2 つの記録を合わせる（同じチャレンジは早い日時を残す） |
 | `isChallengeCompleted(progress, challengeId)` | できたか |
-| `lessonProgress(lesson, progress)` | `{completedCount, total, allCompleted}`（レッスンの進み具合） |
-| `courseProgress(course, progress)` | `{completedCount, total, allCompleted, lessons}`。`lessons` はレッスンごとの `{lesson, number, completedCount, total, allCompleted, challenges: [{challenge, completed}]}`（レッスン表が見せるもの） |
+| `lessonProgress(lesson, progress)` | `{completedCount, total, checkCount, allCompleted, advancedCompletedCount, advancedTotal, allAdvancedCompleted}`（レッスンの進み具合。`completedCount` は必須のできた数・上の「必須と発展」） |
+| `courseProgress(course, progress)` | `{completedCount, total, allCompleted, advancedCompletedCount, advancedTotal, allAdvancedCompleted, lessons}`。`completedCount` / `total` は必須だけ（レッスンごとに `checkCount` まで）。`lessons` はレッスンごとの lessonProgress の値と `{lesson, number, challenges: [{challenge, completed}]}`（レッスン表が見せるもの） |
 | `exportProgress(progress)` | 送るための形 |
 
 ## できた の判定（`goal`）
@@ -1093,10 +1117,11 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `lesson-completed-toast` | div | 「できた！」の toast。`data-action` が場面（`next` / `otherLessons` / `library`）、`data-challenge-id` ができたチャレンジ（名前は出さないので、テストはこれで見る） |
-| `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」 |
+| `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」／「レッスン n クリア！」／「レッスン n 発展まで ぜんぶできた！」 |
 | `lesson-completed-toast-dots` | span | レッスンの中のできた数の丸 |
-| `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか） |
-| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n つ」（レッスンの途中だけ） |
+| `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか、`data-advanced` = 発展か（点線の丸）） |
+| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n つ」（レッスンの途中だけ。必須だけを数える） |
+| `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n つにも挑戦できます」、`true` なら「☆ 発展の n つもできました。すごい！」 |
 | `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n つ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
 | `lesson-completed-toast-next` | button | 「次のチャレンジへ」／「次のレッスンへ」／「レッスン表へ」。`data-action` が `next` / `otherLessons` / `library`（`COMPLETED_ACTIONS`） |
 | `lesson-completed-toast-close` | button | 「もう少し見る」（閉じるだけ） |
@@ -1127,6 +1152,14 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n つ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
 | `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n つ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
 | `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n つ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
+
+発展のあるレッスン（上の「必須と発展」）では、「レッスンが全部できた」は**必須が全部できた**ことを言う。そのときの
+`otherLessons` / `library` の場面は次のように変わる（課題クリアの場面は変えない）:
+
+| 発展 | タイトル | 2 行目 | 3 行目（`lesson-completed-toast-advanced`） |
+|---|---|---|---|
+| 残っている | レッスン n クリア！（「ぜんぶ」と言わない） | 「「レッスン名」は 3 つできました。このレッスンはこれでクリア」（コースが全部できたときは「これで全部です」） | ☆ 発展の n つにも挑戦できます |
+| 全部できた | レッスン n 発展まで ぜんぶできた！ | 「「レッスン名」の 3 つ、全部できました」（同上） | ☆ 発展の n つもできました。すごい！ |
 
 丸はレッスンのチャレンジの並び順で、できたもの = 塗り、いまできたもの = 塗り＋外側の輪。数（レッスン番号・
 レッスン名・コース名・できたかどうか）は `containers/lesson-goal-watcher.jsx` が `findChallenge` と記録
@@ -1528,6 +1561,8 @@ partner: {
   | broadcast | イベント 3・見た目 1 | イベント |
   | speak | 音声合成 1・イベント 1（同数） | 拡張機能（メイン） |
   | message-list | リスト 2・イベント 2・調べる 2（同数） | リスト（メイン） |
+- **発展のカード**: 発展のチャレンジ（`advanced: true`）は、右上に **☆**（色は `$text-primary-transparent`）と**点線の枠**
+  （`border-style: dashed`）。できたら ☆ は ✓ の左。レッスンの「n / m」とコースのバーには数えない（上の「必須と発展」）。
 - **出さないもの**: 「クリア！」「プログラマー デビュー！」、必須のマーク・必須のバー、「できること」の一覧。
   （段 2 で先生が必須にしたときだけ、バーを「必須」と「そのほか」の 2 本にする予定。今は作らない）
 - **検索**: チャレンジの名前（いまの locale の文言）の部分一致。前後の空白は無視し、大文字・小文字、全角・半角、カタカナ・ひらがなは
@@ -1610,12 +1645,13 @@ partner: {
 | `lessons-library-lesson-done` | span | レッスン名の前の ✓（レッスンが全部できたときだけ） |
 | `lessons-library-lesson-progress-text` | span | 見出しの右の「m / n」（レッスン） |
 | `lessons-library-lesson-dots` | span | 閉じたレッスンの丸の並び（閉じているときだけ） |
-| `lessons-library-lesson-dot` | span | 丸 1 つ（`data-state="done\|next\|todo"`） |
+| `lessons-library-lesson-dot` | span | 丸 1 つ（`data-state="done\|next\|todo"`、`data-advanced` = 発展か（点線の丸）） |
 | `lessons-library-challenge-<challengeId>` | button | チャレンジのカード（`data-completed="true\|false"`・`data-next`） |
 | `lessons-library-card-band` | span | カードの左の色の帯（`data-category` = なかま） |
 | `lessons-library-challenge-done` | span | カードの右上の ✓ |
 | `lessons-library-challenge-next` | span | 「次はこれ！」 |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
+| `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
 | `lesson-assignment-band-name` / `lesson-assignment-band-condition` | span | 帯の課題名・条件（「条件: 全部（6 つ）」） |
 | `lesson-assignment-dot` | span | クラスの画面の進み具合の丸 1 つ（`data-challenge-id` / `data-completed` / `data-required`）。課題の帯には出さない |

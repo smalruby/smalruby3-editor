@@ -128,12 +128,18 @@ describe('lesson progress', () => {
                 total: 4,
                 checkCount: 4,
                 allCompleted: false,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
             });
             expect(lessonProgress(lesson1, completeAll([1, 3, 5]))).toEqual({
                 completedCount: 2,
                 total: 4,
                 checkCount: 4,
                 allCompleted: false,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
             });
         });
 
@@ -164,6 +170,9 @@ describe('lesson progress', () => {
                 total: 3,
                 checkCount: 1,
                 allCompleted: true,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
             });
             // 書いていなければ全部
             expect(defineLesson({ id: 'all', challenges: [{ id: 'x' }, { id: 'y' }] }).checkCount).toBe(2);
@@ -251,6 +260,9 @@ describe('lesson progress', () => {
                 completedCount: 0,
                 total: 0,
                 allCompleted: false,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
                 lessons: [],
             });
         });
@@ -703,5 +715,122 @@ describe('lessonSkipOffer (「どこでしょう？」を 1 回もまちがえ�
                 courses,
             ),
         ).toBeNull();
+    });
+});
+
+// 必須と発展（#2793）: 新しいコースは 1 コース 5 チャレンジで、3 つが必須・2 つが発展（`advanced: true`）。
+// レッスン・コースの ✓（「できた！」）は必須だけで決め、発展は別に数える。印の無いいまのコースは全部が必須
+describe('required and advanced challenges (#2793)', () => {
+    const FIVE = [
+        { id: 'r1' },
+        { id: 'r2' },
+        { id: 'r3' },
+        { id: 'a1', advanced: true },
+        { id: 'a2', advanced: true },
+    ];
+    const elementaryCourses = () => [
+        defineCourse({
+            id: 'e',
+            language: 'blocks',
+            lessons: [
+                defineLesson({ id: 'e1', challenges: FIVE }),
+                defineLesson({ id: 'e2', challenges: [{ id: 'n1' }, { id: 'n2', advanced: true }] }),
+            ],
+        }),
+    ];
+    const done = (...ids) => {
+        const progress = emptyProgress();
+        ids.forEach((id) => {
+            progress.challenges[id] = { completedAt: NOW, courseId: 'e', lessonId: 'x' };
+        });
+        return progress;
+    };
+    const [e1] = elementaryCourses()[0].lessons;
+
+    test('a challenge is required unless it is marked advanced', () => {
+        expect(e1.challenges.map((c) => c.advanced)).toEqual([false, false, false, true, true]);
+        expect(lesson1.challenges.every((c) => c.advanced === false)).toBe(true);
+    });
+
+    test('checkCount is the number of required challenges', () => {
+        expect(e1.checkCount).toBe(3);
+        // 書いた checkCount も必須の数を超えない
+        expect(defineLesson({ id: 'x', checkCount: 5, challenges: FIVE }).checkCount).toBe(3);
+    });
+
+    test('the current courses have no advanced challenges (everything stays required)', () => {
+        COURSES.forEach((c) =>
+            [...c.warmupLessons, ...c.lessons].forEach((lesson) => {
+                const status = lessonProgress(lesson, emptyProgress());
+                expect(status.advancedTotal).toBe(0);
+            }),
+        );
+        expect(lessonProgress(lesson1, emptyProgress())).toEqual(
+            expect.objectContaining({ advancedCompletedCount: 0, advancedTotal: 0, allAdvancedCompleted: false }),
+        );
+    });
+
+    test('the lesson is all completed when only the required ones are done', () => {
+        expect(lessonProgress(e1, done('r1', 'r2', 'a1', 'a2')).allCompleted).toBe(false);
+        expect(lessonProgress(e1, done('r1', 'r2', 'r3'))).toEqual({
+            completedCount: 3,
+            total: 5,
+            checkCount: 3,
+            allCompleted: true,
+            advancedCompletedCount: 0,
+            advancedTotal: 2,
+            allAdvancedCompleted: false,
+        });
+    });
+
+    test('counts the advanced ones apart, and knows when they are all done too', () => {
+        const status = lessonProgress(e1, done('r1', 'r2', 'r3', 'a1', 'a2'));
+        expect(status).toEqual(
+            expect.objectContaining({
+                completedCount: 3,
+                allCompleted: true,
+                advancedCompletedCount: 2,
+                allAdvancedCompleted: true,
+            }),
+        );
+        // 発展だけできても、必須が残っていれば「発展もできた」にしない
+        expect(lessonProgress(e1, done('r1', 'a1', 'a2')).allAdvancedCompleted).toBe(false);
+    });
+
+    test('the course counts only the required ones in the bar and the check', () => {
+        const [course0] = elementaryCourses();
+        expect(courseProgress(course0, done('r1', 'r2', 'a1'))).toEqual(
+            expect.objectContaining({ completedCount: 2, total: 4, allCompleted: false }),
+        );
+        const required = courseProgress(course0, done('r1', 'r2', 'r3', 'n1'));
+        expect(required).toEqual(
+            expect.objectContaining({
+                completedCount: 4,
+                total: 4,
+                allCompleted: true,
+                advancedCompletedCount: 0,
+                advancedTotal: 3,
+                allAdvancedCompleted: false,
+            }),
+        );
+        const all = courseProgress(course0, done('r1', 'r2', 'r3', 'a1', 'a2', 'n1', 'n2'));
+        expect(all).toEqual(expect.objectContaining({ allCompleted: true, allAdvancedCompleted: true }));
+    });
+
+    test('「できた！」 moves on once the required ones are done, even with advanced ones left', () => {
+        const courses = elementaryCourses();
+        expect(completedAction('r2', done('r1', 'r2'), courses)).toBe(COMPLETED_ACTIONS.NEXT);
+        expect(completedAction('r3', done('r1', 'r2', 'r3'), courses)).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
+        expect(completedAction('n1', done('r1', 'r2', 'r3', 'n1'), courses)).toBe(COMPLETED_ACTIONS.LIBRARY);
+    });
+
+    test('「次のチャレンジ」 marks a required one before an advanced one', () => {
+        const courses = elementaryCourses();
+        // r2 が残っている: 並びで次の a1（発展）より先に、残っている必須（先頭にもどって r2）
+        expect(lessonsLibraryFocus('r3', done('r1', 'r3'), courses).nextChallengeId).toBe('r2');
+        // 必須が全部できて後ろのレッスンも全部できた: 残っている発展に印
+        expect(lessonsLibraryFocus('n1', done('r1', 'r2', 'r3', 'n1'), courses)).toEqual(
+            expect.objectContaining({ lessonId: 'e2', nextChallengeId: 'n2' }),
+        );
     });
 });

@@ -2117,6 +2117,7 @@ export default {
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': 'つぎはこれ！',
     'gui.lessonsLibrary.recommended': 'おすすめ',
+    'gui.lessonsLibrary.advanced': 'はってん',
     'gui.lessonsLibrary.required': 'ひっす',
     'gui.classroom.studentStatus.lessonProgress': 'すすみぐあい',
     'gui.classroom.studentStatus.continueLesson': 'レッスンを つづける',
