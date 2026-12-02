@@ -8,6 +8,24 @@ import { costume, sleep } from './lesson-goal-run';
 const L5_NG_WORD = { ja: 'ばか', 'ja-Hira': 'ばか', en: 'stupid' };
 const L5_PASSWORD = { ja: 'もみじ', 'ja-Hira': 'もみじ', en: 'maple' };
 
+// コース「キャッチゲームをつくろう」（#2798）: レンダラーが無いので、リンゴ（とそのクローン）の触れ方を y 座標で決める。
+// 下の端（y が -150 より下）に触れ、見えているときだけボウル（y が -80 より下）に触れる（隠れたら触れない）。
+// 落ちるのを待たないように、ターボモードで動かす
+const CATCH_BOWL_Y = -80;
+const CATCH_EDGE_Y = -150;
+const catchTouching = (target) => {
+    target.isTouchingObject = (object) =>
+        (object === '_edge_' && target.y < CATCH_EDGE_Y) ||
+        (object === 'Bowl' && target.visible && target.y < CATCH_BOWL_Y);
+};
+const catchRun = async (vm, cat, ms) => {
+    catchTouching(cat);
+    vm.runtime.on('targetWasCreated', (clone) => catchTouching(clone));
+    vm.setTurboMode(true);
+    vm.greenFlag();
+    await sleep(ms);
+};
+
 // 4-2 の答え（4-3 の送る側）。レッスン 4・5 のずるの確かめで、これに足した形を作る
 export const L4_SEND_REPEAT =
     'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
@@ -239,4 +257,13 @@ export const OPERATIONS = {
     'polygon-l1-heptagon': async ({ vm }) => vm.greenFlag(),
     'polygon-l1-star': async ({ vm }) => vm.greenFlag(),
     'polygon-l1-circle': async ({ vm }) => vm.greenFlag(),
+    // コース「キャッチゲームをつくろう」（#2798）: 1 は矢印キー、2〜5 は緑の旗（ボウルの触れ方は catchTouching）
+    'catch-l1-bowl': async ({ press }) => {
+        await press('ArrowRight');
+        await press('ArrowLeft');
+    },
+    'catch-l1-fall': async ({ vm, cat }) => catchRun(vm, cat, 300),
+    'catch-l1-catch': async ({ vm, cat }) => catchRun(vm, cat, 300),
+    'catch-l1-score': async ({ vm, cat }) => catchRun(vm, cat, 500),
+    'catch-l1-clone': async ({ vm, cat }) => catchRun(vm, cat, 2500),
 };

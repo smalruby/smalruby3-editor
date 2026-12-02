@@ -61,6 +61,7 @@
 | きょうからプログラマー | きほん | `{grades: [3, 9], subject: 'general'}` | 各教科・小学 3 年生〜 |
 | 正多角形をかこう | 音と図形 | `{grades: [5, 5], subject: 'math'}` | 算数・小学 5 年生 |
 | チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
+| キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
@@ -103,7 +104,7 @@
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
-「正多角形をかこう」は 1〜3 が必須、4〜5 が発展。
+「正多角形をかこう」「キャッチゲームをつくろう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 
 | どこ | 必須 | 発展 |
@@ -848,6 +849,35 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 
 このあと書籍の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、正八角形を並べてペンの色を少しずつ変える
 幾何学模様をかける（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/math5-polygon.html`（下の節）。
+
+### コース「キャッチゲームをつくろう」のチャレンジ
+
+学級活動・総合（小学 5 年生〜）のためのゲームのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 4 章
+「シューティングゲームをつくろう！」への入り口・カテゴリはアプリ・ゲーム）。コース id は `catch-game-wo-tsukurou`、文言は
+`catch.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`catch-l1`「リンゴをキャッチ」）で、
+チャレンジ id は `catch-l1-...`。
+
+- **題材は書籍と変える**（撃つのではなく、上から落ちるリンゴをボウルで受ける）。学ぶ考え方（キーで動かす・座標・
+  〜まで繰り返す・当たり判定・得点の変数・乱数・クローン）は章とそろえる。
+- どのチャレンジも新しい作品で、ネコをライブラリの **Bowl と Apple** に置きかえて始める（`setup.sprites`）。1 はボウル、
+  2 からはリンゴを編集する（`sprites` の 1 つめが編集中になる）。ボウルを下（y = -130）に置く旗のプログラムは 1 の始めから
+  入れておき、2 からはボウルに 1 の答えを入れておく（`setup.spriteCodes`）。3 からは前のチャレンジの答えから始める（`setup.code`）。
+- 4 からは、キャッチしたら「キャッチ！と 1 秒言う」の代わりに得点をふやす（言っているあいだはリンゴが止まるため）。
+- 変数は ja「得点」・ja-Hira「とくてん」・en `score`。言うことは「キャッチ！」（en "Caught!"）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `catch-l1-bowl` | ボウルを左右に動かそう: 右と左の矢印キーで、下のボウルを左右に動かす | 右向き矢印キーのスクリプトで x を増やす `motion_changexby`、左向き矢印キーのスクリプトで x を減らす `motion_changexby` |
+| 2 | `catch-l1-fall` | リンゴを落とそう: 旗でリンゴが上（y = 140）から落ち、端に触れるまで y を減らし、下まで来たら隠れる（クイズ: いつくり返しをやめる？） | 旗の 1 回の実行で `control_repeat_until`・y を減らす `motion_changeyby`・`looks_hide` |
+| 3 | `catch-l1-catch` | キャッチしよう: 落ちるあいだに、ボウルに触れたら「キャッチ！」と言って隠れる（クイズ: 「もし」をどこに入れる？） | 旗の 1 回の実行で `control_repeat_until` と、`Bowl` に触れたかの `sensing_touchingobject` ＋「キャッチ」（en "Caught"）で始まることを言った |
+| 4（発展） | `catch-l1-score` | 点数をつけよう: キャッチしたら得点を 1 ふやし、ずっと、乱数の x の上からまた落とす | 得点の変数が 3 以上 ＋ 旗の 1 回の実行で `control_forever`・`operator_random`・`data_changevariableby` |
+| 5（発展） | `catch-l1-clone` | たくさん落とそう: もとのリンゴは隠れて 1 秒ごとに自分のクローンを作り、クローンが落ちて端で消える | 旗のスクリプトで `control_create_clone_of` が 3 回 ＋ クローンされたときのスクリプトの 1 回の実行で y を減らす `motion_changeyby` と `control_delete_this_clone` |
+
+本物の VM のテスト（`challenge-goals-per-locale-catch.test.js`）は、レンダラーが無いので触れ方を y 座標で決める
+（下の端は y < -150、ボウルは見えていて y < -80。`test/helpers/lesson-goal-operations.js`）。
+
+このあと書籍の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れる（関連する教材の紹介の 1 文）。
+指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
 
 ### 小学生向けのコースの標準課題（指導案）
 
@@ -2588,6 +2618,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/chat.locale.js` | コース「チャットをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |

@@ -74,8 +74,8 @@ describe('LessonsLibrary', () => {
         // Ruby・日本語のボタンは、コースができたら出す
         expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
-        // コースが 4 つまではコースのボタンを出さない
-        expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();
+        // コースが 5 つになったので、コースのボタンを出す（4 つまでは出さない）
+        expect(queryByTestId('lessons-library-course-nav')).toBeInTheDocument();
     });
 
     test('shows the blocks course with the 3 lessons and their challenge cards in order', () => {
@@ -335,6 +335,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
         );
         expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
+        expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
+            getByTestId('lessons-library-course-catch-game-wo-tsukurou'),
+        );
+        expect(audienceOf('catch-game-wo-tsukurou')).toBe('学級活動・小学 5 年生〜');
     });
 
     test('the assignment-only table has no category heading (one course), but keeps the mark', () => {
