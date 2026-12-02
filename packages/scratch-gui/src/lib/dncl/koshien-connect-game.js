@@ -142,4 +142,29 @@ const wrapConnectGame = (program, ruby, jaLines) => {
     return { ruby: out.map(({ text }) => text).join('\n'), jaLines: out.map(({ ja }) => ja), errors: [] };
 };
 
-export { CONNECT_GAME, CONNECT_GAME_FUNCTION, wrapConnectGame };
+const OUTSIDE_MESSAGE = `「${CONNECT_GAME}」の外にある命令は日本語では書けません。「${CONNECT_GAME}」の下に入れてください`;
+
+/**
+ * The errors of the connect HAT read from Ruby (`koshien.when_connect_game(name:) do ... end` is
+ * `ゲームに接続する(名前)` and the statements below it; ./koshien-ja-notation.js). The Japanese has
+ * no end of the HAT: a statement out of it would come into it when the Japanese is turned back
+ * into Ruby, and a second HAT could not be written. So, when the program has the HAT, any other
+ * statement of the top level than a comment or a function definition, and a second HAT, are
+ * errors (on the Ruby lines), and the blocks are not changed.
+ * @param {object} program - The JaAST read from Ruby (`rubyToJa`).
+ * @returns {Array<{line: number, column: number, message: string}>} The errors.
+ */
+const connectGameRubyErrors = (program) => {
+    const hats = program.body.filter(
+        (s) => s.type === 'ExpressionStatement' && isConnectCall(s.expression) && s.closeLine,
+    );
+    if (hats.length === 0) return [];
+    const inHat = (s) => hats.some((hat) => s.line > hat.line && s.line <= hat.closeLine);
+    return program.body
+        .filter((s) => !hats.includes(s) && !mayComeBefore(s) && !inHat(s))
+        .map((s) => ({ line: s.line, column: 1, message: OUTSIDE_MESSAGE }))
+        .concat(hats.slice(1).map((hat) => ({ line: hat.line, column: 1, message: PLACE_MESSAGE })))
+        .sort((a, b) => a.line - b.line);
+};
+
+export { CONNECT_GAME, CONNECT_GAME_FUNCTION, connectGameRubyErrors, wrapConnectGame };

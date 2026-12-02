@@ -182,4 +182,140 @@ const KOSHIEN_FUNCTIONS = {
     },
 };
 
-export { KOSHIEN_FUNCTIONS, KOSHIEN_OBJECTS };
+// --- Ruby → Japanese (#2733): the blocks of the koshien extension read back ---
+//
+// Only the Ruby the Japanese above writes is read back, so the blocks are not changed by a round
+// trip through the Japanese tab. Any other Ruby of koshien (`koshien.player_x`, a list of the
+// stage, a missing list `nil`) stays a command with no Japanese (`docs/dncl/policy.md`).
+
+/**
+ * Whether a call is a method of `koshien`.
+ * @param {object} call - The call (`callOf`).
+ * @param {object} r - The helpers of ja-notation.
+ * @returns {boolean} True if it is.
+ */
+const isKoshienCall = (call, r) => {
+    const receiver = call.receiver && r.callOf(call.receiver);
+    return Boolean(
+        receiver &&
+        receiver.name === 'koshien' &&
+        !receiver.receiver &&
+        (!receiver.args || receiver.args.length === 0),
+    );
+};
+
+/**
+ * The reading of `koshien.method(args)` with the given number of arguments: the Japanese call.
+ * @param {string} name - The Japanese.
+ * @param {number} count - The number of arguments.
+ * @returns {function(object, object): ?object} The reading.
+ */
+const readCommand = (name, count) => (call, r) =>
+    isKoshienCall(call, r) && call.args.length === count
+        ? r.call(
+              name,
+              call.args.map((arg) => r.expression(arg)),
+          )
+        : null;
+
+/**
+ * Whether the keyword arguments of a call are just these (in any order).
+ * @param {object} call - The call (`keywords` is `{name: node}`).
+ * @param {Array<string>} names - The keywords.
+ * @returns {boolean} True if they are.
+ */
+const hasKeywords = (call, names) => {
+    const keys = Object.keys(call.keywords);
+    return keys.length === names.length && names.every((name) => keys.includes(name));
+};
+
+/**
+ * `変数 = 関数(…)` of a command that puts its result into a list (`result:`), or null when the
+ * list is not a variable of the Japanese (a list of the stage, `nil`).
+ * @param {object} call - The call.
+ * @param {object} r - The helpers of ja-notation.
+ * @param {string} name - The Japanese.
+ * @param {Array<object>} args - The Japanese arguments.
+ * @returns {?object} The assignment.
+ */
+const assignResult = (call, r, name, args) => {
+    const target = r.expression(call.keywords.result);
+    return target.type === 'Name' ? r.assign(target, r.call(name, args)) : null;
+};
+
+/** The Japanese name of each value of the menu of `地形・アイテム`. */
+const KOSHIEN_OBJECT_NAMES = Object.fromEntries(Object.entries(KOSHIEN_OBJECTS).map(([ja, value]) => [value, ja]));
+
+/** The calls of koshien without keyword arguments. */
+const KOSHIEN_RUBY_CALLS = {
+    get_map_area: readCommand('マップ情報を取得する', 1),
+    map: readCommand('マップ情報', 1),
+    map_all: readCommand('すべてのマップ情報', 0),
+    map_from: readCommand('保存したマップ情報', 2),
+    move_to: readCommand('移動する', 1),
+    set_dynamite: readCommand('ダイナマイトを置く', 1),
+    set_bomb: readCommand('爆弾を置く', 1),
+    player: readCommand('自分の座標', 0),
+    goal: readCommand('ゴールの座標', 0),
+    other_player: readCommand('相手の座標', 0),
+    enemy: readCommand('妨害キャラクターの座標', 0),
+    turn_over: readCommand('ターンを終了する', 0),
+    set_message: readCommand('メッセージを出す', 1),
+    position: readCommand('座標', 2),
+    position_of_x: readCommand('X座標', 1),
+    position_of_y: readCommand('Y座標', 1),
+    object: (call, r) => {
+        if (!isKoshienCall(call, r) || call.args.length !== 1 || r.typeOf(call.args[0]) !== 'StringNode') return null;
+        const value = r.text(call.args[0]).slice(1, -1);
+        if (!Object.prototype.hasOwnProperty.call(KOSHIEN_OBJECT_NAMES, value)) return null;
+        return r.call('地形・アイテム', [
+            { type: 'String', raw: `"${KOSHIEN_OBJECT_NAMES[value]}"`, line: 0, column: 0 },
+        ]);
+    },
+};
+
+/** The calls of koshien with keyword arguments: the commands that put their result into a list. */
+const KOSHIEN_RUBY_KEYWORD_CALLS = {
+    calc_route: (call, r) => {
+        if (!isKoshienCall(call, r) || call.args.length !== 0) return null;
+        if (hasKeywords(call, ['result'])) return assignResult(call, r, 'ゴールまでの最短経路', []);
+        if (!hasKeywords(call, ['result', 'src', 'dst', 'except_cells'])) return null;
+        const except = call.keywords.except_cells;
+        // No cell to avoid (`nil`) is `[]` in the Japanese.
+        const exceptJa =
+            r.typeOf(except) === 'NilNode'
+                ? { type: 'ArrayLiteral', elements: [], line: 0, column: 0 }
+                : r.expression(except);
+        return assignResult(call, r, '最短経路', [
+            r.expression(call.keywords.src),
+            r.expression(call.keywords.dst),
+            exceptJa,
+        ]);
+    },
+    locate_objects: (call, r) =>
+        isKoshienCall(call, r) &&
+        call.args.length === 0 &&
+        hasKeywords(call, ['result', 'sq_size', 'cent', 'objects'])
+            ? assignResult(call, r, '範囲内の地形・アイテム', [
+                  r.expression(call.keywords.cent),
+                  r.expression(call.keywords.sq_size),
+                  r.expression(call.keywords.objects),
+              ])
+            : null,
+};
+
+/** The connect HAT (`koshien.when_connect_game(name:) do ... end`): `ゲームに接続する(名前)` and the statements below it. */
+const KOSHIEN_RUBY_BLOCK_CALLS = {
+    when_connect_game: (call, r) =>
+        isKoshienCall(call, r) && call.args.length === 0 && hasKeywords(call, ['name'])
+            ? r.call(CONNECT_GAME, [r.expression(call.keywords.name)])
+            : null,
+};
+
+export {
+    KOSHIEN_FUNCTIONS,
+    KOSHIEN_OBJECTS,
+    KOSHIEN_RUBY_BLOCK_CALLS,
+    KOSHIEN_RUBY_CALLS,
+    KOSHIEN_RUBY_KEYWORD_CALLS,
+};

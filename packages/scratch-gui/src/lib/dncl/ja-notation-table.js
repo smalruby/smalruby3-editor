@@ -5,7 +5,12 @@
 // rule of its own. `dnclToRuby` (./dncl-to-ruby.js) converts the Japanese of the
 // editor with it (J3 of docs/ruby-editor/converter-roadmap.md).
 import { RUBY_LITERALS } from './dncl-keywords';
-import { KOSHIEN_FUNCTIONS } from './koshien-ja-notation';
+import {
+    KOSHIEN_FUNCTIONS,
+    KOSHIEN_RUBY_BLOCK_CALLS,
+    KOSHIEN_RUBY_CALLS,
+    KOSHIEN_RUBY_KEYWORD_CALLS,
+} from './koshien-ja-notation';
 
 /**
  * The Ruby name of a variable: a Scratch variable of the sprite (`@name`). A
@@ -257,7 +262,11 @@ const rubyInput = {
 /** The options of `rubyToJa` (ja-notation) for Smalruby's Ruby. */
 const SMALRUBY_RUBY_TO_JA = {
     variable: rubyVariable,
-    calls: rubyCalls,
+    // The koshien methods have names of their own (`map`, `object`, ...): each reads only a
+    // call of `koshien` and gives null for any other, so no name of rubyCalls is taken.
+    calls: { ...KOSHIEN_RUBY_CALLS, ...rubyCalls },
+    keywordCalls: KOSHIEN_RUBY_KEYWORD_CALLS,
+    blockCalls: KOSHIEN_RUBY_BLOCK_CALLS,
     input: rubyInput,
     passthrough: RUBY_LITERALS,
 };
