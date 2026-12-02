@@ -156,7 +156,8 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
 
 1. 各 leaf について sub-issue を作成し、**EPIC に親子リンク**する。**依存がある leaf は
    本文の先頭に依存ディレクティブを 1 行含める**（B-2 の記法）。**assignee が取得できていれば
-   必ず `--assignee` を付ける**（未 assign だと daemon の `ownsItem` に拾われず誰も着手しない）:
+   必ず `--assignee` を付ける**（未 assign だと daemon の `ownsItem` に拾われず誰も着手しない）。
+   **題名は日本語で書く**（`feat(<scope>): <日本語の要約>`。型と範囲だけ英語。`.claude/rules/communication.md`）:
 
    ```bash
    assign_args=(); [ -n "$assignee" ] && assign_args=(--assignee "$assignee")
