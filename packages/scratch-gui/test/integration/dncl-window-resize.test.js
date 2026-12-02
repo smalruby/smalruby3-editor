@@ -26,6 +26,23 @@ const waitForMonacoLanguage = (d, expected) =>
         `Monaco language did not become "${expected}"`,
     );
 
+// The layout changes after the window does, so the checks wait for the editor made anew (the old
+// one still holds the program until it is thrown away).
+const markEditor = (d) => d.executeScript('window.__dnclResizeOldEditor = window.monacoEditor;');
+
+const waitForNewEditor = (d, message) =>
+    d.wait(
+        () =>
+            d.executeScript(
+                'return Boolean(window.monacoEditor) && window.monacoEditor !== window.__dnclResizeOldEditor',
+            ),
+        10000,
+        message,
+    );
+
+const hasSideRail = (d) =>
+    d.executeScript('return Boolean(document.querySelector(\'[data-testid="mobile-side-rail"]\'))');
+
 const isProgram = (v) => v.includes('x = x + 1') && v.split('表示する(x)').length === 3;
 
 let driver;
@@ -47,11 +64,17 @@ describe('The Japanese tab keeps its program when the window becomes narrow and 
         await waitForEditorValue(driver, isProgram, 'The program was not written');
 
         // Narrower than 744px draws the phone layout, which makes the editor anew.
+        await markEditor(driver);
         await driver.manage().window().setRect({ width: 500, height: 900 });
+        await waitForNewEditor(driver, 'The editor was not made anew in the phone layout');
+        expect(await hasSideRail(driver)).toBe(true);
         await waitForMonacoLanguage(driver, 'dncl');
         await waitForEditorValue(driver, isProgram, 'The program was not shown in the phone layout');
 
+        await markEditor(driver);
         await driver.manage().window().setRect({ width: 1400, height: 900 });
+        await waitForNewEditor(driver, 'The editor was not made anew after the window became wide');
+        expect(await hasSideRail(driver)).toBe(false);
         await waitForMonacoLanguage(driver, 'dncl');
         await waitForEditorValue(driver, isProgram, 'The program was not shown after the window became wide');
     });
