@@ -49,6 +49,21 @@
 | `lessons` | レッスン[] | 並び順。**コースの数に入れるレッスンだけ**（`warmup` のレッスンは入らない） |
 | `warmupLessons` | レッスン[] | コースの数に入れない、はじめのレッスン（レッスン 0）。`defineCourse` が渡されたレッスンから `warmup: true` のものを分けて置く |
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
+| `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
+| `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
+
+`COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
+いまのコース:
+
+| コース | カテゴリ | 対象 | 印（ja） |
+|---|---|---|---|
+| きょうからプログラマー | きほん | `{grades: [3, 9], subject: 'general'}` | 各教科・小学 3 年生〜 |
+| チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
+| 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
+
+カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
+「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
+選ぶときに対象で伝える。
 
 `course.lessons` はコースの数（レッスン表の進みぐあいのバーと「n / 13」・コースの ✓・クラス管理の課題に選べるチャレンジ・
 先生の進みぐあいの表・ウェルカムの案内の数）に使う。レッスン 0 を `lessons` から外して `warmupLessons` に置くので、レッスン 0 を
@@ -1454,8 +1469,18 @@ partner: {
 - **コースのボタン（増えたとき）**: 1 ページに縦に並べる。いま選んでいる言語のコースが **4 つを超えたら**、帯の
   2 段目にコースのボタン（押すとそのコースまでスクロール）を出す（`showCourseNav` / `COURSE_NAV_THRESHOLD`。
   いまは 1 コースなので出ない）。
-- **コース** = 大きい見出し。右に**プログレスバー**と「**5 / 13**」（コース全体のできた数 / 全部の数。
-  `courseProgress`）。コースのチャレンジが**全部できたら名前の前に ✓**。
+- **カテゴリの見出し**: 言語のボタンで選んだコースを、カテゴリ（きほん／音と図形／アプリ・ゲーム／ハードウェア）の
+  小さな見出しで区切って並べる（チップで絞らない。スクロールで全部を見わたせるように）。見出しの順は `COURSE_CATEGORY_ORDER`、
+  見出しの中はコースの並び（`COURSES`）のまま。コースの無いカテゴリの見出しは出さない（検索で隠れたときも）。
+  カテゴリの無いコースは、最後に見出し無しで並べる（`groupStatusesByCategory`）。クラスの課題のチャレンジだけのレッスン表は
+  課題のコースだけなので、見出しで区切らない。見出しの文言は `gui.lessons.courseCategory.<category>`。
+- **コース** = 大きい見出し。名前の右に**教科・学年の小さな印**（「算数・小学 5 年生」。学年に幅があれば
+  「各教科・小学 3 年生〜」。`courseAudienceLabel`）、その右に**プログレスバー**と「**5 / 13**」（コース全体のできた数 / 全部の数。
+  `courseProgress`）。コースのチャレンジが**全部できたら名前の前に ✓**。印に「小学生」「小学生向け」とは書かない。
+  文言は `gui.lessons.subject.<subject>` と `gui.lessons.audience.*`（ja「小学 {grade} 年生」・ja-Hira「しょうがく {grade} ねんせい」・
+  en「Grade {number}」（通しの数））。
+
+  ![カテゴリの見出しと教科・学年の印（1300×600。コースをたたんだところ）](screenshots/0308-lessons-library-categories-1300x600.png)
 - **レッスン** = コースの中の小さい見出し（「レッスン 1」＋ 名前）。
 - **チャレンジ** = カード（左にブロックの色の帯 ＋ 右に名前。白地で横長・背が低い）。できたら右上に ✓。
   1300×600 で 4 列、SP 横で 3 列、SP 縦で 2 列。授業のパソコン（1300×600）では 3 つのレッスンの 11 枚が
@@ -1555,7 +1580,10 @@ partner: {
 | `lessons-library-tab-<blocks\|ruby\|dncl>` | button | 言語のボタン（コースがある言語だけ。`aria-pressed`） |
 | `lessons-library-course-nav` | div | コースのボタンの段（コースが 4 つを超えたときだけ） |
 | `lessons-library-course-nav-<courseId>` | button | コースのボタン（押すとそのコースまでスクロール） |
+| `lessons-library-category-<category>` | section | カテゴリのまとまり（見出しとコース。`aria-labelledby` = 見出し） |
+| `lessons-library-category-heading-<category>` | div | カテゴリの見出し（「きほん」など） |
 | `lessons-library-course-<courseId>` | section | コース（`data-expanded="true\|false"`） |
+| `lessons-library-course-audience` | span | コース名の横の「教科・学年」の印（`audience` のあるコースだけ） |
 | `lessons-library-course-toggle-<courseId>` | button | コースの見出し（押すと開閉。`aria-expanded`・`aria-controls`） |
 | `lessons-library-course-lessons-<courseId>` | div | コースのレッスンの入れ物（たたむと `hidden`） |
 | `lessons-library-course-done` | span | コース名の前の ✓（コースのチャレンジが全部できたときだけ） |
@@ -2331,6 +2359,7 @@ partner: {
 | `screenshots/0304-lessons-library-cleared-1300x600.png` | コースのチャレンジが全部できた状態（コース名の前に ✓。そのコースはたたまれ、次のコースが開く） |
 | `screenshots/0306-lessons-library-667x375.png` | レッスン表（SP 横 667×375） |
 | `screenshots/0307-lessons-library-search-1300x600.png` | 検索したとき（「キー」） |
+| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである） |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |

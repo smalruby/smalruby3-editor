@@ -6,6 +6,24 @@ import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale'
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 
 export const ja = {
+    // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
+    'gui.lessons.courseCategory.basics': 'きほん',
+    'gui.lessons.courseCategory.sound-and-shapes': '音と図形',
+    'gui.lessons.courseCategory.apps-and-games': 'アプリ・ゲーム',
+    'gui.lessons.courseCategory.hardware': 'ハードウェア',
+    'gui.lessons.subject.general': '各教科',
+    'gui.lessons.subject.math': '算数',
+    'gui.lessons.subject.music': '音楽',
+    'gui.lessons.subject.social-studies': '社会',
+    'gui.lessons.subject.science': '理科',
+    'gui.lessons.subject.class-activities': '学級活動',
+    'gui.lessons.subject.technology': '技術',
+    'gui.lessons.subject.informatics': '情報',
+    'gui.lessons.audience.elementary': '小学 {grade} 年生',
+    'gui.lessons.audience.juniorHigh': '中学 {grade} 年生',
+    'gui.lessons.audience.highSchool': '高校 {grade} 年生',
+    'gui.lessons.audience.from': '{grade}〜',
+    'gui.lessons.audience.label': '{subject}・{grades}',
     'gui.lessons.course.kyou-kara-programmer.name': 'きょうからプログラマー',
     'gui.lessons.course.kyou-kara-programmer.description':
         'キーやクリックでネコを動かしたり、音を鳴らしたり、質問したりしながら、くり返し・もし〜なら・変数・メッセージ・リストといったプログラムの基本を学べるよ。',
@@ -409,6 +427,24 @@ export const ja = {
 };
 
 export const jaHira = {
+    // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
+    'gui.lessons.courseCategory.basics': 'きほん',
+    'gui.lessons.courseCategory.sound-and-shapes': 'おと と ずけい',
+    'gui.lessons.courseCategory.apps-and-games': 'アプリ・ゲーム',
+    'gui.lessons.courseCategory.hardware': 'ハードウェア',
+    'gui.lessons.subject.general': 'かくきょうか',
+    'gui.lessons.subject.math': 'さんすう',
+    'gui.lessons.subject.music': 'おんがく',
+    'gui.lessons.subject.social-studies': 'しゃかい',
+    'gui.lessons.subject.science': 'りか',
+    'gui.lessons.subject.class-activities': 'がっきゅうかつどう',
+    'gui.lessons.subject.technology': 'ぎじゅつ',
+    'gui.lessons.subject.informatics': 'じょうほう',
+    'gui.lessons.audience.elementary': 'しょうがく {grade} ねんせい',
+    'gui.lessons.audience.juniorHigh': 'ちゅうがく {grade} ねんせい',
+    'gui.lessons.audience.highSchool': 'こうこう {grade} ねんせい',
+    'gui.lessons.audience.from': '{grade}〜',
+    'gui.lessons.audience.label': '{subject}・{grades}',
     'gui.lessons.course.kyou-kara-programmer.name': 'きょうからプログラマー',
     'gui.lessons.course.kyou-kara-programmer.description':
         'キーや クリックで ネコを うごかしたり、おとを ならしたり、しつもんしたり しながら、くりかえし・もし〜なら・へんすう・メッセージ・リストといった プログラムの きほんを まなべるよ。',
@@ -829,6 +865,24 @@ export const jaHira = {
 };
 
 export const en = {
+    // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
+    'gui.lessons.courseCategory.basics': 'Basics',
+    'gui.lessons.courseCategory.sound-and-shapes': 'Sound and Shapes',
+    'gui.lessons.courseCategory.apps-and-games': 'Apps and Games',
+    'gui.lessons.courseCategory.hardware': 'Hardware',
+    'gui.lessons.subject.general': 'All subjects',
+    'gui.lessons.subject.math': 'Math',
+    'gui.lessons.subject.music': 'Music',
+    'gui.lessons.subject.social-studies': 'Social Studies',
+    'gui.lessons.subject.science': 'Science',
+    'gui.lessons.subject.class-activities': 'Class Activities',
+    'gui.lessons.subject.technology': 'Technology',
+    'gui.lessons.subject.informatics': 'Informatics',
+    'gui.lessons.audience.elementary': 'Grade {number}',
+    'gui.lessons.audience.juniorHigh': 'Grade {number}',
+    'gui.lessons.audience.highSchool': 'Grade {number}',
+    'gui.lessons.audience.from': '{grade}+',
+    'gui.lessons.audience.label': '{subject} · {grades}',
     'gui.lessons.course.kyou-kara-programmer.name': 'Programmer from Today',
     'gui.lessons.course.kyou-kara-programmer.description':
         'Move the cat with keys and clicks, play sounds and ask questions while you learn the basics of programming: repeat, if, variables, messages and lists.',

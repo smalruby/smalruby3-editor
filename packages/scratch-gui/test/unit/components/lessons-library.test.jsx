@@ -246,6 +246,45 @@ describe('LessonsLibrary', () => {
         }
     });
 
+    test('shows the category headings between the courses, and the subject and grade next to the course name', () => {
+        const { getByTestId, getAllByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+        expect(getAllByTestId(/^lessons-library-category-heading-/).map((el) => el.textContent)).toEqual([
+            'きほん',
+            'アプリ・ゲーム',
+            'ハードウェア',
+        ]);
+        expect(getByTestId('lessons-library-category-basics')).toContainElement(
+            getByTestId(`lessons-library-course-${COURSE_ID}`),
+        );
+        expect(getByTestId('lessons-library-category-hardware')).toContainElement(
+            getByTestId('lessons-library-course-jidou-sensor-motor'),
+        );
+        const audienceOf = (courseId) =>
+            getByTestId(`lessons-library-course-${courseId}`).querySelector(
+                '[data-testid="lessons-library-course-audience"]',
+            ).textContent;
+        expect(audienceOf(COURSE_ID)).toBe('各教科・小学 3 年生〜');
+        expect(audienceOf('chat-wo-tsukurou')).toBe('技術・中学 2 年生');
+    });
+
+    test('the assignment-only table has no category heading (one course), but keeps the mark', () => {
+        const { getByTestId, queryByTestId } = renderLibrary({ assignmentChallengeIds: ['blocks-l1-repeat'] });
+        expect(queryByTestId(/^lessons-library-category-/)).not.toBeInTheDocument();
+        expect(getByTestId('lessons-library-course-audience')).toHaveTextContent('All subjects · Grade 3+');
+    });
+
+    test('a course without a category or an audience has no heading and no mark', () => {
+        const course = defineCourse({
+            id: 'plain',
+            language: LANGUAGES.BLOCKS,
+            lessons: [defineLesson({ id: 'plain-l1', challenges: [{ id: 'plain-a' }] })],
+        });
+        const { getByTestId, queryByTestId } = renderLibrary({ courses: [course] });
+        expect(getByTestId('lessons-library-course-plain')).toBeInTheDocument();
+        expect(queryByTestId(/^lessons-library-category-/)).not.toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-audience')).not.toBeInTheDocument();
+    });
+
     test('the language buttons switch the courses', () => {
         const ruby = defineCourse({
             id: 'ruby-course',

@@ -10,10 +10,17 @@ import { allowedBlockOpcode } from '../../../../src/lib/lessons/block-defaults';
 import { setupForChallenge } from '../../../../src/lib/lessons/challenge-setup';
 import {
     CATEGORIES,
+    COURSE_CATEGORIES,
+    COURSE_CATEGORY_ORDER,
     COURSES,
     LANGUAGES,
+    SUBJECTS,
+    courseAudienceLabel,
+    courseCategoryMessage,
+    validateCourse,
     UNDERSTAND_STEP_KIND,
     defineChallenge,
+    defineCourse,
     defineLesson,
     findChallenge,
     findCourse,
@@ -2723,5 +2730,110 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
             .forEach((id) =>
                 expect({ id, text: jaHira[id] }).toEqual({ id, text: expect.not.stringMatching(/\p{Script=Han}/u) }),
             );
+    });
+});
+
+describe('course category and audience (#2792)', () => {
+    const fakeIntl = (messages) => ({
+        formatMessage: ({ id }, values = {}) => messages[id].replace(/\{(\w+)\}/g, (_, key) => String(values[key])),
+    });
+
+    test('the 4 categories in the order of the lessons library', () => {
+        expect(COURSE_CATEGORY_ORDER).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
+        expect(Object.values(COURSE_CATEGORIES).sort()).toEqual([...COURSE_CATEGORY_ORDER].sort());
+    });
+
+    test('the courses are in the decided categories', () => {
+        expect(findCourse('kyou-kara-programmer').category).toBe(COURSE_CATEGORIES.BASICS);
+        expect(findCourse('chat-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
+        expect(findCourse('jidou-sensor-motor').category).toBe(COURSE_CATEGORIES.HARDWARE);
+    });
+
+    test('the courses have their audience (grades counted from 小 1 = 1, and a subject)', () => {
+        expect(findCourse('kyou-kara-programmer').audience).toEqual({ grades: [3, 9], subject: SUBJECTS.GENERAL });
+        expect(findCourse('chat-wo-tsukurou').audience).toEqual({ grades: [8, 8], subject: SUBJECTS.TECHNOLOGY });
+        expect(findCourse('jidou-sensor-motor').audience).toEqual({ grades: [9, 9], subject: SUBJECTS.TECHNOLOGY });
+    });
+
+    test('every course is valid', () => {
+        COURSES.forEach((course) =>
+            expect({ id: course.id, errors: validateCourse(course) }).toEqual({
+                id: course.id,
+                errors: [],
+            }),
+        );
+    });
+
+    test('defineCourse keeps the category and copies the audience; without them they are null', () => {
+        const grades = [5, 5];
+        const course = defineCourse({
+            id: 'c',
+            language: LANGUAGES.BLOCKS,
+            lessons: [],
+            category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+            audience: { grades, subject: SUBJECTS.MATH },
+        });
+        expect(course.category).toBe('sound-and-shapes');
+        expect(course.audience).toEqual({ grades: [5, 5], subject: 'math' });
+        expect(course.audience.grades).not.toBe(grades);
+        const bare = defineCourse({ id: 'd', language: LANGUAGES.BLOCKS, lessons: [] });
+        expect(bare.category).toBeNull();
+        expect(bare.audience).toBeNull();
+    });
+
+    test('validateCourse finds what is wrong with the category and the audience', () => {
+        const make = (category, audience) =>
+            defineCourse({ id: 'x', language: LANGUAGES.BLOCKS, lessons: [], category, audience });
+        const ok = { grades: [5, 6], subject: SUBJECTS.MATH };
+        expect(validateCourse(make(COURSE_CATEGORIES.BASICS, ok))).toEqual([]);
+        expect(validateCourse(make(undefined, ok))).toEqual(['category']);
+        expect(validateCourse(make('kids', ok))).toEqual(['category']);
+        expect(validateCourse(make(COURSE_CATEGORIES.BASICS, undefined))).toEqual(['audience']);
+        expect(validateCourse(make(COURSE_CATEGORIES.BASICS, { grades: [5, 6], subject: 'art' }))).toEqual([
+            'audience.subject',
+        ]);
+        [[6, 5], [0, 3], [3, 13], [3], [3.5, 4], ['3', 4]].forEach((grades) =>
+            expect({
+                grades,
+                errors: validateCourse(make(COURSE_CATEGORIES.BASICS, { grades, subject: SUBJECTS.MATH })),
+            }).toEqual({ grades, errors: ['audience.grades'] }),
+        );
+    });
+
+    test('every category and subject has its words in en / ja / ja-Hira, and ja-Hira has no kanji', () => {
+        const ids = [
+            ...COURSE_CATEGORY_ORDER.map((c) => courseCategoryMessage(c).id),
+            ...Object.values(SUBJECTS).map((s) => `gui.lessons.subject.${s}`),
+            ...['elementary', 'juniorHigh', 'highSchool', 'from', 'label'].map((k) => `gui.lessons.audience.${k}`),
+        ];
+        Object.entries(LOCALES).forEach(([locale, messages]) =>
+            ids.forEach((id) =>
+                expect({ locale, id, text: typeof messages[id] }).toEqual({ locale, id, text: 'string' }),
+            ),
+        );
+        ids.forEach((id) =>
+            expect({ id, text: jaHira[id] }).toEqual({ id, text: expect.not.stringMatching(/\p{Script=Han}/u) }),
+        );
+    });
+
+    test('courseAudienceLabel says the subject and the grade like 算数・小学 5 年生', () => {
+        const intl = fakeIntl(ja);
+        const label = (grades, subject) => courseAudienceLabel({ audience: { grades, subject } }, intl);
+        expect(label([5, 5], SUBJECTS.MATH)).toBe('算数・小学 5 年生');
+        expect(label([3, 9], SUBJECTS.GENERAL)).toBe('各教科・小学 3 年生〜');
+        expect(label([8, 8], SUBJECTS.TECHNOLOGY)).toBe('技術・中学 2 年生');
+        expect(label([9, 9], SUBJECTS.TECHNOLOGY)).toBe('技術・中学 3 年生');
+        expect(label([10, 12], SUBJECTS.INFORMATICS)).toBe('情報・高校 1 年生〜');
+        expect(courseAudienceLabel({ audience: null }, intl)).toBeNull();
+        expect(courseAudienceLabel({}, intl)).toBeNull();
+    });
+
+    test('courseAudienceLabel in en and ja-Hira', () => {
+        const course = { audience: { grades: [5, 5], subject: SUBJECTS.MATH } };
+        expect(courseAudienceLabel(course, fakeIntl(en))).toBe('Math · Grade 5');
+        expect(courseAudienceLabel({ audience: { grades: [3, 9], subject: SUBJECTS.GENERAL } }, fakeIntl(en))).toBe(
+            'All subjects · Grade 3+',
+        );
+        expect(courseAudienceLabel(course, fakeIntl(jaHira))).toBe('さんすう・しょうがく 5 ねんせい');
     });
 });

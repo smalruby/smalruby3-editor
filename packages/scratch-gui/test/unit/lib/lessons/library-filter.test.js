@@ -1,8 +1,15 @@
-import { COURSES, defineCourse, defineLesson, LANGUAGES } from '../../../../src/lib/lessons/courses';
+import {
+    COURSE_CATEGORIES,
+    COURSES,
+    defineCourse,
+    defineLesson,
+    LANGUAGES,
+} from '../../../../src/lib/lessons/courses';
 import { emptyProgress } from '../../../../src/lib/lessons/lesson-progress';
 import {
     COURSE_NAV_THRESHOLD,
     filterCourseStatuses,
+    groupStatusesByCategory,
     libraryLanguages,
     matchesQuery,
     normalizeQuery,
@@ -89,5 +96,58 @@ describe('showCourseNav', () => {
         expect(showCourseNav(many(1))).toBe(false);
         expect(showCourseNav(many(4))).toBe(false);
         expect(showCourseNav(many(5))).toBe(true);
+    });
+});
+
+describe('groupStatusesByCategory (#2792)', () => {
+    const withCategory = (id, category) =>
+        defineCourse({ id, language: LANGUAGES.BLOCKS, lessons: [makeLesson(`${id}-l1`, [`${id}-a`])], category });
+    const ids = (groups) =>
+        groups.map((g) => ({ category: g.category, courses: g.statuses.map((s) => s.course.id) }));
+
+    test('puts the courses under the categories in the order of the categories, keeping the course order', () => {
+        const courses = [
+            withCategory('hw', COURSE_CATEGORIES.HARDWARE),
+            withCategory('app1', COURSE_CATEGORIES.APPS_AND_GAMES),
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+            withCategory('app2', COURSE_CATEGORIES.APPS_AND_GAMES),
+        ];
+        const statuses = filterCourseStatuses(courses, emptyProgress(), '', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([
+            { category: 'basics', courses: ['basic'] },
+            { category: 'apps-and-games', courses: ['app1', 'app2'] },
+            { category: 'hardware', courses: ['hw'] },
+        ]);
+    });
+
+    test('leaves out the categories without a course (after the search too)', () => {
+        const courses = [
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+            withCategory('hw', COURSE_CATEGORIES.HARDWARE),
+        ];
+        const statuses = filterCourseStatuses(courses, emptyProgress(), 'hw-a', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([{ category: 'hardware', courses: ['hw'] }]);
+        expect(groupStatusesByCategory([])).toEqual([]);
+    });
+
+    test('the courses without a category come last, in a group without a heading', () => {
+        const courses = [
+            makeCourse('plain', [makeLesson('p-l1', ['p-a'])]),
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+        ];
+        const statuses = filterCourseStatuses(courses, emptyProgress(), '', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([
+            { category: 'basics', courses: ['basic'] },
+            { category: null, courses: ['plain'] },
+        ]);
+    });
+
+    test('the real courses: きほん, アプリ・ゲーム, ハードウェア', () => {
+        const statuses = filterCourseStatuses(COURSES, emptyProgress(), '', nameOf);
+        expect(ids(groupStatusesByCategory(statuses))).toEqual([
+            { category: 'basics', courses: ['kyou-kara-programmer'] },
+            { category: 'apps-and-games', courses: ['chat-wo-tsukurou'] },
+            { category: 'hardware', courses: ['jidou-sensor-motor'] },
+        ]);
     });
 });
