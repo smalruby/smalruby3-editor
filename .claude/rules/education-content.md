@@ -23,6 +23,12 @@
 - 試験・採点のファイル（`exams/`・`grading-g<N>/`・`exam.md`・名前に「期末試験」「定期テスト」）を
   このリポジトリに足さない。
 
+## `/education` を扱うとき
+
+- 触る前に `/education/CLAUDE.md` を読む（`claude --add-dir /education` で起動していれば自動で読み込まれる。
+  そうでなければ自分で Read する）。決まりはそちらが正。
+- `/education` の中身を、このリポジトリのファイル・Issue・PR・artifact に写さない。
+
 ## 機械の見張り
 
 `scripts/check-education-content.mjs` が、試験・採点のファイル名を見つけたら落とす。公開の原本の禁止の語は

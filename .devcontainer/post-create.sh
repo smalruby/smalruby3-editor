@@ -59,6 +59,23 @@ if ! grep -q 'tmux new-session' "${BASH_PROFILE}" 2>/dev/null; then
     echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
 fi
 
+# ----- private の教材リポジトリ (/education) を Claude Code に渡す -----
+# /education があれば、対話で起動する claude に --add-dir /education を付け、
+# /education の CLAUDE.md と .claude/rules も読み込ませる (設定の
+# permissions.additionalDirectories では読み込まれないため、起動の引数で渡す)。
+# autopilot の worker は daemon が別のコマンドで起動するので、/education を見ない。
+CLAUDE_EDUCATION='
+# Claude Code: private の教材リポジトリ (/education) を追加ディレクトリにする
+if [[ -d /education ]]; then
+    export CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1
+    alias claude="claude --add-dir /education"
+fi'
+
+if ! grep -q 'add-dir /education' "${BASH_PROFILE}" 2>/dev/null; then
+    echo "${CLAUDE_EDUCATION}" >> "${BASH_PROFILE}"
+    echo "post-create: claude --add-dir /education configured in ${BASH_PROFILE}"
+fi
+
 # ----- git クレデンシャル (HTTPS push 認証) -----
 # ホストの ~/.gitconfig は読み取り専用バインドマウント (fakeowner ro) のため
 # `gh auth setup-git` (global 書き込み) は失敗する。代わりに repo-local 設定で
