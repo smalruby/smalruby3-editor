@@ -8,7 +8,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
-import { findCourse } from '../../../src/lib/lessons/courses.js';
+import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import ja from '../../../src/locales/ja.js';
 
 const renderField = (draft, onChange = jest.fn()) => {
@@ -29,7 +29,7 @@ const rowIds = (getByTestId) =>
 describe('コースの一覧（#2794）', () => {
     test('行に教科・学年・チャレンジの数・機材を出す', () => {
         const { getByTestId } = renderField(null);
-        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'chat-wo-tsukurou', 'jidou-sensor-motor']);
+        expect(rowIds(getByTestId)).toEqual(COURSES.map((c) => c.id));
         const robot = getByTestId('classroom-lesson-course-jidou-sensor-motor');
         expect(robot).toHaveTextContent('Studuino が要る');
         expect(robot).toHaveTextContent('技術');
@@ -54,8 +54,10 @@ describe('コースの一覧（#2794）', () => {
         expect(getByTestId('classroom-lesson-course-empty')).toBeInTheDocument();
 
         fireEvent.click(getByTestId('classroom-lesson-course-category-all'));
+        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'seitakakkei-wo-kakou']);
+
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
-        expect(rowIds(getByTestId)).toHaveLength(3);
+        expect(rowIds(getByTestId)).toHaveLength(COURSES.length);
     });
 
     test('選んだコースは上に固定し、絞り込みで外れても出す', () => {
