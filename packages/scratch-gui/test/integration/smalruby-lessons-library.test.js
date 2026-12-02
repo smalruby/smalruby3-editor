@@ -158,11 +158,13 @@ describe('Smalruby Lessons Library', () => {
             'motion',
             'looks',
             'control',
+            'motion',
             'control',
             'sensing',
             'sensing',
             'variables',
             'events',
+            'motion',
             'extensions',
             'lists',
         ]);

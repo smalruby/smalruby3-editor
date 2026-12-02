@@ -21,7 +21,8 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 
 const course = COURSES[0];
 const describeJa = (draft) => buildLessonDescription({ course: findCourse(draft.courseId), draft, locale: 'ja' });
-const lesson2 = setLessonChecked(createLessonDraft(course.id), course, course.lessons[1].id, true);
+// 説明文はチャレンジの数で変わるので、レッスン 1（4 つ）と数のちがうレッスン 3（5 つ）を使う
+const lesson3 = setLessonChecked(createLessonDraft(course.id), course, course.lessons[2].id, true);
 
 const makeDeps = (classroomId = 'c1', phase = 'teacher-class-detail') => ({
     idToken: 'id-token',
@@ -49,8 +50,8 @@ describe('useTeacherAssignment — lesson description (#1780)', () => {
         await act(async () => {});
         act(() => hook.result.current.handleChangeLesson(firstLessonDraft()));
         expect(hook.result.current.editorPages[0].text).toBe(describeJa(firstLessonDraft()));
-        act(() => hook.result.current.handleChangeLesson(lesson2));
-        expect(hook.result.current.editorPages[0].text).toBe(describeJa(lesson2));
+        act(() => hook.result.current.handleChangeLesson(lesson3));
+        expect(hook.result.current.editorPages[0].text).toBe(describeJa(lesson3));
         // 「レッスンを使わない」: the generated text goes away
         act(() => hook.result.current.handleChangeLesson(null));
         expect(hook.result.current.editorPages[0].text).toBe('');
@@ -85,12 +86,12 @@ describe('useTeacherAssignment — lesson description (#1780)', () => {
         act(() => hook.result.current.handleLessonPanelClose());
         expect(hook.result.current.descriptionQuestion).toBe(false);
         // Changing and changing back to the declined description does not ask either.
-        act(() => hook.result.current.handleChangeLesson(lesson2));
+        act(() => hook.result.current.handleChangeLesson(lesson3));
         act(() => hook.result.current.handleChangeLesson(firstLessonDraft()));
         act(() => hook.result.current.handleLessonPanelClose());
         expect(hook.result.current.descriptionQuestion).toBe(false);
         // A new description asks again.
-        act(() => hook.result.current.handleChangeLesson(lesson2));
+        act(() => hook.result.current.handleChangeLesson(lesson3));
         act(() => hook.result.current.handleLessonPanelClose());
         expect(hook.result.current.descriptionQuestion).toBe(true);
     });
