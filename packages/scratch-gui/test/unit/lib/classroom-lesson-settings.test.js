@@ -11,6 +11,7 @@ import {
     completionTarget,
     computeLessonScore,
     createLessonDraft,
+    defaultLessonDraft,
     defaultRequiredPoints,
     droppedChallengeIds,
     effectiveScoring,
@@ -447,5 +448,40 @@ describe('#1778: 点の配り方は条件の数 n と必須の数 r から決め
         expect(
             isSameLessonScoring(lessonOf({ required: [] }), { total: 80, requiredPoints: 0, optionalPoints: 80 }),
         ).toBe(false);
+    });
+});
+
+describe('コースを選んだときの既定（#2794）', () => {
+    const marked = {
+        id: 'm',
+        lessons: [
+            { id: 'l1', challenges: [{ id: 'a' }, { id: 'b' }, { id: 'c', advanced: true }] },
+            { id: 'l2', challenges: [{ id: 'd' }, { id: 'e', advanced: true }] },
+        ],
+    };
+
+    test('全部のチャレンジを選び、発展でないものを必須（A）にする', () => {
+        const draft = defaultLessonDraft(marked);
+        expect(draft.courseId).toBe('m');
+        expect(draft.challengeIds).toEqual(['a', 'b', 'c', 'd', 'e']);
+        expect(draft.requiredChallengeIds).toEqual(['a', 'b', 'd']);
+        expect(draft.completion).toEqual({ type: 'all', count: null });
+        expect(draft.submitWork).toBe(false);
+        expect(draft.scoring).toBeNull();
+    });
+
+    test('印の無いいまのコースは全部が必須', () => {
+        const draft = defaultLessonDraft(course);
+        expect(draft.requiredChallengeIds).toEqual(draft.challengeIds);
+    });
+
+    test('先生が必須を外したチャレンジは、付け直すまで発展のまま', () => {
+        const draft = setChallengeRequired(defaultLessonDraft(marked), 'a', false);
+        expect(draft.requiredChallengeIds).toEqual(['b', 'd']);
+        expect(buildLessonPayload(draft).requiredChallengeIds).toEqual(['b', 'd']);
+    });
+
+    test('コースが無ければ null', () => {
+        expect(defaultLessonDraft(null)).toBeNull();
     });
 });

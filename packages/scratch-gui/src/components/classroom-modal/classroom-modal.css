@@ -2556,12 +2556,6 @@ $seat-tile-min: 36px;
     outline-offset: 2px;
 }
 
-.lesson-course-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
 .lesson-hint {
     margin: 0;
     color: #575e75;
@@ -2625,6 +2619,109 @@ $seat-tile-min: 36px;
     background: #fff1dd;
     color: #b35c00;
     font-weight: bold;
+}
+
+.lesson-advanced-button-on {
+    border-style: dashed;
+    border-color: #c28a00;
+    color: #7a5600;
+}
+
+/* コースの一覧（#2794）: 絞り込みのチップを 1 行に、一覧は枠の中だけスクロールする。 */
+.lesson-course-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.15rem;
+}
+
+.lesson-course-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.3rem;
+}
+
+.lesson-course-filter-label {
+    color: #575e75;
+    font-size: 0.7rem;
+    font-weight: bold;
+}
+
+.lesson-course-filter-label + .lesson-course-chip {
+    margin-left: 0;
+}
+
+.lesson-course-chip {
+    padding: 0 0.5rem;
+    border: 1px solid #c9cdd3;
+    border-radius: 0.7rem;
+    background: white;
+    color: #575e75;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.lesson-course-chip:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.lesson-course-chip-on {
+    border-color: $color-action;
+    background: hsla(215, 100%, 65%, 0.12);
+    color: #1f5fbf;
+    font-weight: bold;
+}
+
+.lesson-course-list {
+    flex: 0 0 auto;
+    /* 2 行と少し: 下にまだあることが見え、チャレンジの一覧の高さを残す。 */
+    max-height: 5.6rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.lesson-course-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 0.5rem;
+    width: 100%;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid #e5e8ec;
+    border-radius: 0.3rem;
+    background: white;
+    color: #575e75;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lesson-course-row:disabled {
+    cursor: default;
+}
+
+.lesson-course-row-on {
+    border-color: $color-action;
+    background: hsla(215, 100%, 65%, 0.1);
+}
+
+.lesson-course-name {
+    font-size: 0.8rem;
+    font-weight: bold;
+}
+
+.lesson-course-count {
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+
+.lesson-course-meta {
+    grid-column: 1 / -1;
+    font-size: 0.7rem;
 }
 
 .lesson-option-row {
@@ -6066,6 +6163,10 @@ $seat-tile-min: 36px;
 .lesson-required-mark {
     color: #c25e00;
     font-weight: bold;
+}
+
+.lesson-advanced-mark {
+    color: #7a5600;
 }
 
 .lesson-progress-bottom-head {

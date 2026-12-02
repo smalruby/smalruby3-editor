@@ -71,6 +71,24 @@ export const createLessonDraft = (courseId) => ({
 });
 
 /**
+ * The draft when the teacher picks a course (#2794): every challenge is
+ * chosen and the lesson's default marks are set — a challenge without
+ * `advanced` is required (★・A of the rubric), an advanced one is not (S).
+ * The teacher can change both afterwards.
+ * @param {?object} course - course (`lib/lessons/courses.js`)
+ * @returns {?object} new draft (null without a course)
+ */
+export const defaultLessonDraft = (course) => {
+    if (!course) return null;
+    const challenges = course.lessons.flatMap((lesson) => lesson.challenges);
+    return {
+        ...createLessonDraft(course.id),
+        challengeIds: challenges.map((c) => c.id),
+        requiredChallengeIds: challenges.filter((c) => !c.advanced).map((c) => c.id),
+    };
+};
+
+/**
  * @param {?object} draft - draft
  * @returns {{selected: number, required: number, optional: number}} counts
  */

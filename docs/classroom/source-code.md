@@ -39,6 +39,7 @@ smalruby3-editor/
 │   │   │   │   ├── teacher-create-form.jsx ← 課題作成フォーム
 │   │   │   │   ├── teacher-assignment-editor.jsx ← 課題詳細の説明タブの編集フォーム（ページ + スターター + 詳しい設定）
 │   │   │   │   ├── lesson-settings-field.jsx ← 説明タブの「レッスン」欄（コース・チャレンジ・★・完了の条件・作品の提出）
+│   │   │   │   ├── lesson-course-picker.jsx ← 「レッスン」欄のコースの一覧（対象・カテゴリのチップ・選んだコースを先頭に）
 │   │   │   │   ├── lesson-seat-tile.jsx ← レッスンの課題の座席タイルの中身（できた数 / 条件の数・バー・★ あと n・「!」）
 │   │   │   │   ├── seat-color-legend.jsx ← 座席の色の凡例と色の決め方（空席・参加済み・提出済み ✓・返却済み ↩・レッスンの段階。全画面で同じ意味）
 │   │   │   │   ├── teacher-lesson-progress.jsx ← 「進み具合」タブ（席 × チャレンジの表・並べ方）
@@ -105,6 +106,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-assignment-goal.js ← ゴールのカードの数（N・★ M・レッスン。課題の帯と同じ数え方・純粋）
 │   │   │   ├── classroom-read-wait.js ← 参加した直後に始めるボタンを待たせる秒（文字数で 2〜5 秒・純粋）
 │   │   │   ├── classroom-lesson-settings.js ← 課題のレッスンの設定の純粋ロジック（下書き ↔ API の lesson・完了の条件・採点の点）
+│   │   │   ├── classroom-course-picker.js ← コースの一覧の純粋ロジック（対象・カテゴリの絞り込み・チャレンジの数・機材）
 │   │   │   ├── classroom-lesson-progress.js ← 先生の進み具合の純粋ロジック（座席の色・表の記号・できた人・並べ方・CSV）
 │   │   │   ├── classroom-lesson-summary.js ← パネル・席の詳細・［授業］の行・採点・提出状況.csv のレッスンの要約（純粋ロジック）
 │   │   │   ├── classroom-class-color.js ← クラスの色（帯）を先生のクラスの作成日の順から選ぶ純粋関数
