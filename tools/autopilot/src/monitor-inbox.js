@@ -156,17 +156,6 @@ function isInboxToggleKey(ev) {
 }
 
 /**
- * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
- * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
- * 人間の番 / AI / 止まった のチップは、子の行もその札（`semOf`）のものだけを出し、まとまりは EPIC の行の札が
- * 当たるか当たる子があるときだけ出す（#2821）。
- * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
- * @param {object[]} groups /board の epicGroups
- * @param {object[]} items /board の items
- * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
- * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open } / { type:'kid', item, sem, key } / { type:'empty', key }
- */
-/**
  * 探す欄の文字が、Issue・PR に当たるか（純粋関数）。人間も AI も番号で話すので、Issue の番号だけでなく
  * PR の番号とブランチ名でも引ける（「PR #2513 をレビューして」と頼まれて、Issues の行が Issue の番号でも見つかるように）。
  * 先頭の `#` は外し、大文字・小文字は区別しない。空の文字はどれにも当たる。
@@ -185,6 +174,17 @@ function matchesQuery(it, query) {
         || String(p.branch || p.headRefName || '').toLowerCase().indexOf(q) >= 0));
 }
 
+/**
+ * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
+ * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
+ * 人間の番 / AI / 止まった のチップは、子の行もその札（`semOf`）のものだけを出し、まとまりは EPIC の行の札が
+ * 当たるか当たる子があるときだけ出す（#2821）。
+ * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
+ * @param {object[]} groups /board の epicGroups
+ * @param {object[]} items /board の items
+ * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
+ * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open } / { type:'kid', item, sem, key } / { type:'empty', key }
+ */
 function boardRows(groups, items, opts) {
     const o = opts || {};
     const byIssue = {};
