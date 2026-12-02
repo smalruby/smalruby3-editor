@@ -52,6 +52,12 @@ describe('dnclWithSettingsPattern', () => {
         expect(dnclWithSettingsPattern(dncl, 'indexFromOne')).toBe([INDEX_FROM_ONE, ...LOGIC_NOTES, dncl].join('\n'));
     });
 
+    test('a program whose Ruby cannot come back to the Japanese keeps its code', () => {
+        // The koshien connect HAT has no Japanese yet (#2728): the Japanese must not become Ruby.
+        const dncl = 'ゲームに接続する("player1")\nA = [5, 6]\n表示する(A[0])';
+        expect(dnclWithSettingsPattern(dncl, 'indexFromOne')).toBe([INDEX_FROM_ONE, ...LOGIC_NOTES, dncl].join('\n'));
+    });
+
     test('the other comments at the top stay', () => {
         const dncl = [INDEX_FROM_ONE, ...LOGIC_NOTES, '# 点数の合計', 'A = [5, 6]'].join('\n');
         expect(dnclWithSettingsPattern(dncl, 'example')).toBe('# 点数の合計\nA = [5, 6]');

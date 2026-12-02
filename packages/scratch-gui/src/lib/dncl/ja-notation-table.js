@@ -5,6 +5,7 @@
 // rule of its own. `dnclToRuby` (./dncl-to-ruby.js) converts the Japanese of the
 // editor with it (J3 of docs/ruby-editor/converter-roadmap.md).
 import { RUBY_LITERALS } from './dncl-keywords';
+import { CONNECT_GAME, CONNECT_GAME_FUNCTION } from './koshien-connect-game';
 
 /**
  * The Ruby name of a variable: a Scratch variable of the sprite (`@name`). A
@@ -91,7 +92,8 @@ const input = (kind, ruby) => {
 /** The options of ja-notation for Smalruby. */
 const SMALRUBY_JA_NOTATION = {
     variable,
-    functions,
+    // The koshien commands are not built-ins of the Japanese mode (DNCL_BUILTIN_NAMES).
+    functions: { ...functions, [CONNECT_GAME]: CONNECT_GAME_FUNCTION },
     input,
     passthrough: RUBY_LITERALS,
 };
