@@ -463,6 +463,7 @@ describe('lesson courses', () => {
             mode: null,
             explanation: null,
             wrongPlaceTip: null,
+            advanced: false,
             steps: [
                 { title: null, target: 'palette', focus: null, blocks: null, spotlight: true, advanceOn: null },
                 { title: null, target: null, focus: null, blocks: 'move(10)', spotlight: false, advanceOn: null },

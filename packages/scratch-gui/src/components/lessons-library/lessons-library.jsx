@@ -104,6 +104,13 @@ const messages = defineMessages({
         description: 'Label of the check on a completed challenge or course',
         defaultMessage: 'Done',
     },
+    advanced: {
+        id: 'gui.lessonsLibrary.advanced',
+        description:
+            'Label of the ☆ mark on an advanced challenge (not needed for the lesson check; for students who finish ' +
+            'the required ones early)',
+        defaultMessage: 'Advanced',
+    },
     required: {
         id: 'gui.lessonsLibrary.required',
         description: 'Label of the ★ mark on a challenge the teacher made required for the class assignment',
@@ -252,6 +259,8 @@ const ChallengeCard = ({
 }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onSelect(challenge.id), [challenge.id, onSelect]);
+    // 発展（#2793）は ☆ と点線の枠。先生が課題で必須（★）にしたときは ★ を出す（先生の設定が優先）
+    const advanced = Boolean(challenge.advanced) && !required;
     return (
         <li className={styles.cardItem}>
             <button
@@ -260,12 +269,14 @@ const ChallengeCard = ({
                     [styles.cardDone]: completed,
                     [styles.cardNext]: next,
                     [styles.cardRequired]: required,
+                    [styles.cardAdvanced]: advanced,
                     [styles.cardRecommended]: recommended,
                 })}
                 data-testid={`lessons-library-challenge-${challenge.id}`}
                 data-completed={completed ? 'true' : 'false'}
                 data-next={next ? 'true' : 'false'}
                 data-required={required ? 'true' : 'false'}
+                data-advanced={advanced ? 'true' : 'false'}
                 data-recommended={recommended ? 'true' : 'false'}
                 onClick={handleClick}
             >
@@ -295,6 +306,17 @@ const ChallengeCard = ({
                         {'★'}
                     </span>
                 ) : null}
+                {advanced ? (
+                    <span
+                        className={styles.advancedMark}
+                        data-testid="lessons-library-challenge-advanced"
+                        role="img"
+                        aria-label={intl.formatMessage(messages.advanced)}
+                        title={intl.formatMessage(messages.advanced)}
+                    >
+                        {'☆'}
+                    </span>
+                ) : null}
                 {completed ? (
                     <span
                         className={styles.cardCheck}
@@ -316,6 +338,8 @@ ChallengeCard.propTypes = {
         number: PropTypes.number.isRequired,
         name: PropTypes.object.isRequired,
         card: PropTypes.object,
+        // 発展のチャレンジ（☆ と点線の枠・#2793）
+        advanced: PropTypes.bool,
     }).isRequired,
     colorMode: PropTypes.string.isRequired,
     completed: PropTypes.bool.isRequired,

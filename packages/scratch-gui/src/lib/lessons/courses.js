@@ -205,6 +205,10 @@ export const defineChallenge = (def) =>
         // まちがった場所での操作にすぐ出す一言（任意）: {click: 'codeArea', blocks: [opcode], message}。そのブロックを
         // スクリプトエリアで押したら、ヒントの吹き出しに message を出す（lib/lessons/hint-advance.js の isWrongPlaceClick）
         wrongPlaceTip: null,
+        // 発展のチャレンジか（#2793）。false = 必須（ルーブリックの A）、true = 発展（できたら S。レッスン表では ☆ と
+        // 点線の枠）。レッスン・コースの ✓（「できた！」）は必須だけで決める（lesson-progress.js）。書いていなければ必須
+        // （印の無いいまのコースは全部が必須）。クラス管理の課題では、先生がこの既定を変えられる
+        advanced: false,
         ...def,
         // ヒント。title = 文言、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
         // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック、
@@ -225,16 +229,16 @@ export const defineChallenge = (def) =>
  * レッスンを定義する。何個めか（`number`。レッスンの中の番号）は並びから付ける（並びを
  * 変えたときに番号がずれないように、定義には書かない）。レッスンの「全部できた」（✓）は、ふつうは
  * チャレンジが全部できたとき（lesson-progress.js）。テーマを選んでやるレッスン（「チャットをつくろう」の
- * レッスン 5）だけ `checkCount` で数を決める。先生が必須にするチャレンジは段 2 でクラス管理の課題の
- * 側に持つ（#1529）。
+ * レッスン 5）だけ `checkCount` で数を決める。発展のチャレンジ（`advanced: true`・#2793）は ✓ に数えない。
+ * 先生が課題で必須にするチャレンジは、クラス管理の課題の側に持つ（#1529）。
  * @param {object} def - レッスンの定義。
  * @param {string} def.id - レッスン id。
  * @param {Array<object>} def.challenges - チャレンジの定義（並び順）。
  * @param {boolean} [def.allowDnclMode] - レッスンのあいだ Ruby タブを日本語モードに切りかえてよいか。
  *   書いていなければ不可（日本語モードのパレットの絞り込みがチャレンジの絞り込みに重なり、チャレンジの
  *   ブロックが出なくなるため・#1741）。setup で日本語モードにするレッスン（DNCL のコースなど）は true にする。
- * @param {number} [def.checkCount] - レッスンの ✓ に要るできた数。書いていなければチャレンジの数（全部）。
- *   テーマを 1 つ以上選んでやるレッスンは 1（#1616 の Q17）。
+ * @param {number} [def.checkCount] - レッスンの ✓ に要る、必須のチャレンジのできた数。書いていなければ必須の
+ *   チャレンジの数（全部。発展は数えない）。テーマを 1 つ以上選んでやるレッスンは 1（#1616 の Q17）。
  * @param {boolean} [def.showPartNames] - チャレンジを開いたときから画面の部分の名前の札を出しておくか
  *   （「ガイド」ボタンで消せる。画面の部分の名前を覚えるレッスン 0 で使う・#2133）。書いていなければ出さない。
  * @param {boolean} [def.autoAdvanceHints] - ヒントのページの操作ができたら、自分で次のページへ進めるか（ページの
@@ -252,16 +256,19 @@ export const defineLesson = ({
     showPartNames = false,
     autoAdvanceHints = false,
     warmup = false,
-}) => ({
-    id,
-    name: message(`gui.lessons.lesson.${id}.name`),
-    allowDnclMode: Boolean(allowDnclMode),
-    showPartNames: Boolean(showPartNames),
-    autoAdvanceHints: Boolean(autoAdvanceHints),
-    warmup: Boolean(warmup),
-    checkCount: checkCount === null ? challenges.length : Math.min(checkCount, challenges.length),
-    challenges: challenges.map((def, index) => defineChallenge({ ...def, number: index + 1 })),
-});
+}) => {
+    const requiredCount = challenges.filter((def) => !def.advanced).length;
+    return {
+        id,
+        name: message(`gui.lessons.lesson.${id}.name`),
+        allowDnclMode: Boolean(allowDnclMode),
+        showPartNames: Boolean(showPartNames),
+        autoAdvanceHints: Boolean(autoAdvanceHints),
+        warmup: Boolean(warmup),
+        checkCount: checkCount === null ? requiredCount : Math.min(checkCount, requiredCount),
+        challenges: challenges.map((def, index) => defineChallenge({ ...def, number: index + 1 })),
+    };
+};
 
 /**
  * コースを定義する。はじめのレッスン（`warmup: true` のレッスン 0）は `lessons` から外して `warmupLessons` に置く。
