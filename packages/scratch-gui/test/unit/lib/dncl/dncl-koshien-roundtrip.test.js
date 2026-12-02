@@ -106,8 +106,8 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
             koshien.turn_over
         `;
         expect(rubyToDncl(ruby).errors).toEqual([
-            { line: 1, column: 1, message: OUTSIDE },
-            { line: 5, column: 1, message: OUTSIDE },
+            { line: 1, column: 1, id: 'koshienConnectGame', message: OUTSIDE },
+            { line: 5, column: 1, id: 'koshienConnectGame', message: OUTSIDE },
         ]);
     });
 
@@ -120,7 +120,7 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
               koshien.turn_over
             end
         `;
-        expect(rubyToDncl(ruby).errors).toEqual([{ line: 4, column: 1, message: PLACE }]);
+        expect(rubyToDncl(ruby).errors).toEqual([{ line: 4, column: 1, id: 'koshienConnectGame', message: PLACE }]);
     });
 
     test.each([

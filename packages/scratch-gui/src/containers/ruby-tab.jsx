@@ -49,6 +49,7 @@ import {
     UNSUPPORTED_NUMBER_ERROR_ID,
 } from '../lib/dncl/dncl-validator';
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
+import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
 import downloadBlob from '../lib/download-blob';
 import FuriganaAnnotator from '../lib/furigana-annotator';
@@ -921,6 +922,8 @@ const RubyTab = (props) => {
             // Ruby prism cannot read (Japanese typed in the Ruby tab): its words are Japanese, as
             // the Japanese tab is only in the Japanese locales (Issue #2547).
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
+            // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
+            if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
                 // A Japanese name is a function to define, not a Ruby command.
                 return intl.formatMessage(
