@@ -180,7 +180,7 @@ describe('standard assignments (assignments/)', () => {
     });
 
     test('files have a known kind and audience', () => {
-        const KINDS = ['worksheet', 'rubric', 'map', 'script'];
+        const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
         [...seriesList, ...assignments].forEach((m) => {
             m.files.forEach((f) => {
                 expect(KINDS).toContain(f.kind);
