@@ -25,6 +25,7 @@ import {
     matchesQuery,
     normalizeQuery,
     showCourseNav,
+    sortCoursesByCategory,
 } from '../../lib/lessons/library-filter';
 import { initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
@@ -680,8 +681,9 @@ const LessonsLibrary = ({
     const [query, setQuery] = useState('');
     const contentRef = useRef(null);
 
+    // カテゴリの見出しの順に並べる（コースのボタン・はじめに開くコースも、見出しで区切った表と同じ順に・#2792）
     const languageCourses = useMemo(
-        () => courses.filter((course) => course.language === language),
+        () => sortCoursesByCategory(courses.filter((course) => course.language === language)),
         [courses, language],
     );
     const nameOf = useCallback((challenge) => intl.formatMessage(challenge.name), [intl]);

@@ -85,6 +85,23 @@ export const libraryLanguages = (courses) =>
 export const showCourseNav = (courses) => courses.length > COURSE_NAV_THRESHOLD;
 
 /**
+ * コースを、レッスン表に出す順（カテゴリの見出しの順 `COURSE_CATEGORY_ORDER`。カテゴリの中はもとの並び。カテゴリの
+ * 無いコースは最後）に並べ直す。コースのボタン・はじめに開くコースも、見出しで区切った表と同じ順にするため（#2792）。
+ * @param {Array<object>} courses - コース。
+ * @returns {Array<object>} 並べ直したコース（新しい配列）。
+ */
+export const sortCoursesByCategory = (courses) => {
+    const rank = (course) => {
+        const index = COURSE_CATEGORY_ORDER.indexOf(course.category);
+        return index < 0 ? COURSE_CATEGORY_ORDER.length : index;
+    };
+    return courses
+        .map((course, index) => ({ course, index }))
+        .sort((a, b) => rank(a.course) - rank(b.course) || a.index - b.index)
+        .map(({ course }) => course);
+};
+
+/**
  * コースの並び（`filterCourseStatuses` の結果）を、カテゴリの見出しごとのまとまりにする（#2792）。まとまりは
  * `COURSE_CATEGORY_ORDER` の順で、コースの無いカテゴリは出さない。まとまりの中はもとの並びのまま。カテゴリの無い
  * コースは、最後に見出しの無いまとまり（`category: null`）で出す。

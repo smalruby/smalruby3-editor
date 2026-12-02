@@ -14,6 +14,7 @@ import {
     matchesQuery,
     normalizeQuery,
     showCourseNav,
+    sortCoursesByCategory,
 } from '../../../../src/lib/lessons/library-filter';
 
 // チャレンジの名前（テストでは id をそのまま名前にする）
@@ -149,5 +150,22 @@ describe('groupStatusesByCategory (#2792)', () => {
             { category: 'apps-and-games', courses: ['chat-wo-tsukurou'] },
             { category: 'hardware', courses: ['jidou-sensor-motor'] },
         ]);
+    });
+});
+
+describe('sortCoursesByCategory (#2792)', () => {
+    const withCategory = (id, category) =>
+        defineCourse({ id, language: LANGUAGES.BLOCKS, lessons: [makeLesson(`${id}-l1`, [`${id}-a`])], category });
+
+    test('puts the courses in the order of the category headings, keeping the order in a category', () => {
+        const courses = [
+            makeCourse('plain', [makeLesson('p-l1', ['p-a'])]),
+            withCategory('hw', COURSE_CATEGORIES.HARDWARE),
+            withCategory('app1', COURSE_CATEGORIES.APPS_AND_GAMES),
+            withCategory('basic', COURSE_CATEGORIES.BASICS),
+            withCategory('app2', COURSE_CATEGORIES.APPS_AND_GAMES),
+        ];
+        expect(sortCoursesByCategory(courses).map((c) => c.id)).toEqual(['basic', 'app1', 'app2', 'hw', 'plain']);
+        expect(courses.map((c) => c.id)).toEqual(['plain', 'hw', 'app1', 'basic', 'app2']);
     });
 });
