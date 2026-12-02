@@ -1,0 +1,290 @@
+// === Smalruby: This file is Smalruby-specific (the commands of the Japanese tab in the command list) ===
+//
+// The commands of the Japanese mode for the command list (#2730), in the
+// standard form. The blocks and the built-in functions come from the snippets
+// of the editor (DNCL_SNIPPETS), so the written forms are not kept twice; this
+// table adds what the list needs: the category, value or statement, and the
+// reading in hiragana for the search. The operators, the variables and the
+// arrays have no snippet, so their written forms are here.
+import { DNCL_SNIPPETS } from '../../containers/ruby-tab/dncl-snippets';
+import { codeOfLine } from '../dncl/dncl-trailing-comment';
+import { BLANK, defineCommandLanguage } from './command-list';
+
+/**
+ * The written form of a snippet: a placeholder of a word (`${1:条件}`) or an
+ * empty one (`${2}`, `$0`) is a blank, and one of a value (`${1:i}`, `${3:10}`) keeps
+ * the value, so a loop reads as an example (`i を 1 から 10 まで`).
+ * @param {string} insertText - The snippet in the syntax of Monaco.
+ * @returns {string} The written form.
+ */
+const snippetToCommandText = (insertText) =>
+    insertText.replace(/\$(?:\d+|\{\d+(?::([^}]*))?\})/g, (_, value) =>
+        value && /^[A-Za-z0-9_]+$/.test(value) ? value : BLANK,
+    );
+
+/**
+ * A command made from a snippet.
+ * @param {string} label - The label of the snippet.
+ * @param {object} command - The rest of the command.
+ * @returns {object} The command.
+ */
+const fromSnippet = (label, command) => {
+    const snippet = DNCL_SNIPPETS.find((s) => s.label === label);
+    if (!snippet) throw new Error(`command-list: no snippet ${label}`);
+    return { ...command, text: snippetToCommandText(snippet.insertText) };
+};
+
+/**
+ * A built-in function made from its snippet (`整数(□)`).
+ * @param {string} id - The id.
+ * @param {string} name - The function.
+ * @param {string} reading - The reading.
+ * @returns {object} The command.
+ */
+const builtin = (id, name, reading) => fromSnippet(name, { id, name, category: 'operators', kind: 'value', reading });
+
+const JA_COMMANDS = [
+    // Control
+    fromSnippet('もし...ならば', {
+        id: 'if',
+        name: 'もし',
+        category: 'control',
+        kind: 'statement',
+        reading: 'もし じょうけん ぶんき',
+    }),
+    fromSnippet('もし...そうでなければ', {
+        id: 'if-else',
+        name: 'もし〜そうでなければ',
+        category: 'control',
+        kind: 'statement',
+        reading: 'もし そうでなければ じょうけん ぶんき',
+    }),
+    fromSnippet('もし...そうでなくもし', {
+        id: 'if-elsif',
+        name: 'もし〜そうでなくもし',
+        category: 'control',
+        kind: 'statement',
+        reading: 'もし そうでなくもし じょうけん ぶんき',
+    }),
+    fromSnippet('繰り返し（増やす）', {
+        id: 'for-up',
+        name: '増やしながら繰り返す',
+        category: 'control',
+        kind: 'statement',
+        reading: 'ふやしながら くりかえす ループ かいすう',
+    }),
+    fromSnippet('繰り返し（減らす）', {
+        id: 'for-down',
+        name: '減らしながら繰り返す',
+        category: 'control',
+        kind: 'statement',
+        reading: 'へらしながら くりかえす ループ かいすう',
+    }),
+    fromSnippet('条件の間繰り返す', {
+        id: 'while',
+        name: '〜の間繰り返す',
+        category: 'control',
+        kind: 'statement',
+        reading: 'あいだ くりかえす ループ じょうけん',
+    }),
+    // Operators
+    { id: 'add', name: '足す', category: 'operators', kind: 'value', text: '□ + □', reading: 'たす たしざん' },
+    { id: 'subtract', name: '引く', category: 'operators', kind: 'value', text: '□ - □', reading: 'ひく ひきざん' },
+    {
+        id: 'multiply',
+        name: 'かける',
+        category: 'operators',
+        kind: 'value',
+        text: '□ * □',
+        reading: 'かける かけざん',
+    },
+    { id: 'divide', name: '割る', category: 'operators', kind: 'value', text: '□ / □', reading: 'わる わりざん' },
+    {
+        id: 'quotient',
+        name: '商（整数）',
+        category: 'operators',
+        kind: 'value',
+        text: '□ ÷ □',
+        reading: 'しょう わる せいすう',
+    },
+    { id: 'remainder', name: '余り', category: 'operators', kind: 'value', text: '□ ％ □', reading: 'あまり わる' },
+    {
+        id: 'equal',
+        name: '等しい',
+        category: 'operators',
+        kind: 'value',
+        text: '□ == □',
+        reading: 'ひとしい おなじ くらべる',
+    },
+    {
+        id: 'not-equal',
+        name: '等しくない',
+        category: 'operators',
+        kind: 'value',
+        text: '□ != □',
+        reading: 'ひとしくない ちがう くらべる',
+    },
+    {
+        id: 'greater',
+        name: 'より大きい',
+        category: 'operators',
+        kind: 'value',
+        text: '□ > □',
+        reading: 'おおきい くらべる',
+    },
+    {
+        id: 'less',
+        name: 'より小さい',
+        category: 'operators',
+        kind: 'value',
+        text: '□ < □',
+        reading: 'ちいさい くらべる',
+    },
+    {
+        id: 'greater-or-equal',
+        name: '以上',
+        category: 'operators',
+        kind: 'value',
+        text: '□ >= □',
+        reading: 'いじょう くらべる',
+    },
+    {
+        id: 'less-or-equal',
+        name: '以下',
+        category: 'operators',
+        kind: 'value',
+        text: '□ <= □',
+        reading: 'いか くらべる',
+    },
+    // The standard form writes the logic as `and` / `or` / `not` (docs/dncl/design.md).
+    { id: 'and', name: 'かつ', category: 'operators', kind: 'value', text: '□ and □', reading: 'かつ ろんり' },
+    { id: 'or', name: 'または', category: 'operators', kind: 'value', text: '□ or □', reading: 'または ろんり' },
+    {
+        id: 'not',
+        name: 'でない',
+        category: 'operators',
+        kind: 'value',
+        text: 'not □',
+        reading: 'でない ひてい ろんり',
+    },
+    builtin('random', '乱数', 'らんすう らんだむ'),
+    builtin('integer', '整数', 'せいすう'),
+    builtin('string', '文字列', 'もじれつ'),
+    builtin('round', '四捨五入', 'ししゃごにゅう'),
+    builtin('floor', '切り捨て', 'きりすて'),
+    builtin('ceil', '切り上げ', 'きりあげ'),
+    builtin('abs', '絶対値', 'ぜったいち'),
+    builtin('sqrt', '平方根', 'へいほうこん るーと'),
+    builtin('includes', '含む', 'ふくむ もじれつ'),
+    // Variables
+    {
+        id: 'assign',
+        name: '代入する',
+        category: 'variables',
+        kind: 'statement',
+        text: '□ = □',
+        reading: 'だいにゅう へんすう',
+    },
+    {
+        id: 'increase',
+        name: '増やす',
+        category: 'variables',
+        kind: 'statement',
+        text: '□ += 1',
+        reading: 'ふやす へんすう',
+    },
+    // Lists
+    {
+        id: 'make-array',
+        name: '配列を作る',
+        category: 'lists',
+        kind: 'statement',
+        text: '□ = [1, 2, 3]',
+        reading: 'はいれつ りすと つくる',
+    },
+    fromSnippet('を追加する', {
+        id: 'push',
+        name: '要素を追加する',
+        category: 'lists',
+        kind: 'statement',
+        reading: 'ついか はいれつ',
+    }),
+    {
+        id: 'element',
+        name: '要素',
+        category: 'lists',
+        kind: 'value',
+        text: '□[□]',
+        reading: 'ようそ そえじ はいれつ',
+    },
+    {
+        id: 'assign-element',
+        name: '要素に代入する',
+        category: 'lists',
+        kind: 'statement',
+        text: '□[□] = □',
+        reading: 'ようそ だいにゅう はいれつ',
+    },
+    { ...builtin('length', '要素数', 'ようそすう ながさ はいれつ'), category: 'lists' },
+    // Functions
+    fromSnippet('関数定義', {
+        id: 'function',
+        name: '関数を作る',
+        category: 'functions',
+        kind: 'statement',
+        reading: 'かんすう ていぎ つくる',
+    }),
+    fromSnippet('を返す', {
+        id: 'return',
+        name: '値を返す',
+        category: 'functions',
+        kind: 'statement',
+        reading: 'かえす もどりち',
+    }),
+    // Display and input (the console)
+    fromSnippet('表示する', {
+        id: 'display',
+        name: '表示する',
+        category: 'console',
+        kind: 'statement',
+        reading: 'ひょうじ',
+    }),
+    {
+        id: 'input-integer',
+        name: '整数を入力',
+        category: 'console',
+        kind: 'value',
+        text: '【整数を入力】',
+        reading: 'にゅうりょく せいすう',
+    },
+    {
+        id: 'input-string',
+        name: '文字列を入力',
+        category: 'console',
+        kind: 'value',
+        text: '【文字列を入力】',
+        reading: 'にゅうりょく もじれつ',
+    },
+    {
+        id: 'input-external',
+        name: '外部からの入力',
+        category: 'console',
+        kind: 'value',
+        text: '【外部からの入力】',
+        reading: 'にゅうりょく がいぶ',
+    },
+];
+
+/**
+ * The Japanese tab: the inside of a block is 4 spaces deeper, and a line that
+ * ends with a colon (`もし … ならば:`, also a full-width one, and before a
+ * `# comment`) opens a block.
+ */
+const JA_COMMAND_LANGUAGE = defineCommandLanguage({
+    id: 'ja',
+    indentUnit: '    ',
+    opensBlock: (line) => /[:：]$/.test(codeOfLine(line)),
+    commands: JA_COMMANDS,
+});
+
+export { JA_COMMAND_LANGUAGE, snippetToCommandText };
