@@ -311,6 +311,13 @@ export default {
     'gui.classroom.studentJoined.success': '参加しました！',
     'gui.classroom.studentJoined.seat': '出席番号{seatNumber}',
     'gui.classroom.studentJoined.start': 'はじめる',
+    'gui.askAi.lead': 'ここで AI がすること:',
+    'gui.askAi.onlyWhenPressed': 'AI はボタンを押したときだけ動きます。',
+    'gui.askAi.used': 'ここの AI は実行済みです。',
+    'gui.askAi.running': 'AI が考えています…',
+    'gui.innerStepper.done': '済み',
+    'gui.innerStepper.now': 'いまここ',
+    'gui.innerStepper.todo': 'まだ',
     'gui.classroom.stepBand.label': '進む順',
     'gui.classroom.stepBand.join': '① 参加',
     'gui.classroom.stepBand.seat': '② 番号',
@@ -489,16 +496,7 @@ export default {
     'gui.classroom.evaluation.hintDetail':
         '先に数人を手で採点すると、AIが先生の基準に合わせます。期末の成績は生徒には見えません。返却されるのはポジティブなコメントだけです。',
     'gui.classroom.evaluation.export': '書き出し',
-    'gui.classroom.evaluation.settingsChange': '変える',
-    'gui.classroom.evaluation.settingsDone': '閉じる',
-    'gui.classroom.evaluation.axisNameHeader': '観点',
-    'gui.classroom.evaluation.axisDescriptionHeader': 'どこを見るか',
     'gui.classroom.evaluation.load': '提出を読み込む',
-    'gui.classroom.evaluation.rubric': '採点の観点:',
-    'gui.classroom.evaluation.strictness': '採点の厳しさ:',
-    'gui.classroom.evaluation.strictnessLenient': 'やや甘め',
-    'gui.classroom.evaluation.strictnessStandard': '標準',
-    'gui.classroom.evaluation.strictnessStrict': 'やや厳しめ',
     'gui.classroom.evaluation.runComment': 'コメントを下書き',
     'gui.classroom.evaluation.exportCsv': '採点結果（CSV）',
     'gui.classroom.evaluation.exportAuditCsv': '検証用データ（CSV）',
@@ -776,6 +774,18 @@ export default {
     'gui.classroom.assignmentEditor.removeStarter': 'スターターを削除',
     'gui.classroom.assignmentEditor.starterRemoveWarning':
         '保存すると、設定済みのスタータープロジェクトは削除されます。',
+    'gui.classroom.assignmentEditor.starterDescribe': 'スターターから説明を作る',
+    'gui.classroom.assignmentEditor.starterDescribeRunning': '説明を作っています…',
+    'gui.classroom.assignmentEditor.starterDescribeNeedsStarter': 'スタータープロジェクトを入れると使えます。',
+    'gui.classroom.assignmentEditor.starterDescribeConfirm': '1 ページめの文を、AI の案で置きかえますか？',
+    'gui.classroom.assignmentEditor.starterDescribeReplace': '置きかえる',
+    'gui.classroom.assignmentEditor.starterDescribeCancel': 'やめる',
+    'gui.classroom.assignmentEditor.starterDescribeDrafted':
+        'AI の案です。合っているか読んで、直してから保存してください。',
+    'gui.classroom.assignmentEditor.starterDescribeNoBlocks':
+        'スタータープロジェクトにブロックが無いので、説明を作れません。スターターにブロックを入れてから、もう一度押してください。',
+    'gui.classroom.assignmentEditor.starterDescribeReadFailed':
+        'スタータープロジェクトを読み込めませんでした。スターターを選び直してから、もう一度押してください。',
     'gui.classroom.assignmentEditor.save': '課題を保存',
     'gui.classroom.assignmentEditor.limitsNote':
         'ページは10ページまで、1ページ500文字と画像1枚まで、スターターは1つです。',
@@ -1063,11 +1073,24 @@ export default {
     'gui.classroom.evaluation.countDrafts': 'AI の案',
     'gui.classroom.evaluation.countConfirmed': '確定',
     'gui.classroom.evaluation.countReturned': '返却済み',
+    'gui.classroom.evaluation.distributionGraded': '評価のついた {graded} 人のうち',
+    'gui.classroom.evaluation.distributionGradedNotSubmitted':
+        '評価のついた {graded} 人のうち（未提出の {notSubmitted} 人は数えない）',
+    'gui.classroom.evaluation.distributionSa': 'S+A {count} 人（{percent}）',
+    'gui.classroom.evaluation.distributionSaTarget': '目標 {min}% 以上',
+    'gui.classroom.evaluation.distributionS': 'S {count} 人（{percent}）',
+    'gui.classroom.evaluation.distributionSTarget': '目安 {min}〜{max}%',
+    'gui.classroom.evaluation.distributionOff': '目安から外れています',
     'gui.classroom.evaluation.tabRubric': '基準',
     'gui.classroom.evaluation.tabStudent': '生徒',
     'gui.classroom.evaluation.tabShape': '形',
     'gui.classroom.gradingShapes.lead':
         '作品を形の札でまとめました。形ごとに評価を選んで、まとめて付けられます。ちがう作品は、開いて 1 人ずつ直します。',
+    'gui.classroom.gradingShapes.todo':
+        '基準ができたら、まず形ごとに評価がそろっているかを見てください。「評価が分かれています」の形から見ると早く済みます。',
+    'gui.classroom.gradingShapes.arrived': '基準ができたので、形ごとの評価を確かめましょう。',
+    'gui.classroom.gradingShapes.arrivedUngraded':
+        '基準ができました。［全員を採点］のあと、ここで形ごとに評価がそろっているかを確かめましょう。',
     'gui.classroom.gradingShapes.count': '{count} 人（{seats}）',
     'gui.classroom.gradingShapes.now': 'いま: {grades}',
     'gui.classroom.gradingShapes.mixed': '同じ形なのに評価が分かれています',
@@ -1084,7 +1107,7 @@ export default {
     'gui.classroom.evaluation.noDescription': '説明は書かれていません。AI は課題名と作品から採点します。',
     'gui.classroom.evaluation.rubricTitle': '基準',
     'gui.classroom.evaluation.noRubric':
-        'この課題にはまだ基準がありません。数件の作品から基準をつくる手順は、ここに入ります。それまでは、下の採点の観点で AI が採点します。',
+        'この課題にはまだ基準がありません。基準が無いときは、動くこと・課題の要件・工夫の観点で AI が採点します。',
     'gui.classroom.evaluation.notSubmitted': '未提出',
     'gui.classroom.evaluation.seatListName': '出席番号',
     'gui.classroom.evaluation.notLoaded': '提出を読み込むと、作品を見て採点できます。',
@@ -1342,6 +1365,10 @@ export default {
         '申し訳ありません。スモウルビーがクラッシュしたようです。このバグは自動的にスモウルビーチームに報告されました。ページを再読み込みしてください。',
     'gui.smalruby3.gui.defaultProjectTitle': 'スモウルビーのプロジェクト',
     'gui.smalruby3.gui.rubyTab': 'ルビー',
+    'gui.smalruby3.gui.japaneseTab': '日本語',
+    'gui.smalruby3.gui.japaneseTabTitle': 'プログラムを日本語（共通テスト用プログラム表記）で書く',
+    'gui.smalruby3.gui.japaneseTabLockedInLesson': 'このレッスンでは日本語タブを使えません',
+    'gui.rubyTab.japaneseLanguageBand': '日本語（共通テスト用プログラム表記）',
     'gui.smalruby3.SpriteInfo.sizeIcon': '大きさ（%）',
     'gui.smalruby3.SpriteInfo.directionIcon': '向き（度）',
     'gui.smalruby3.previewInfo.betawelcome': 'スモウルビー3.0 ベータ版にようこそ!',
@@ -1360,6 +1387,8 @@ export default {
         '残念ながら、ブラウザーやコンピューターが{webGlLink}ようです。この技術はスモウルビー3.0の実行に必須です。',
     'gui.smalruby3.alerts.convertRubyToBlocksError':
         'ルビーからコードに変換できませんでした。ルビーを修正してください！',
+    'gui.smalruby3.alerts.convertJapaneseError':
+        '日本語のプログラムに読めない行があります。印のある行を直してください！',
     'gui.alerts.cannotExecuteLine': 'この行は実行できません。',
     'gui.smalruby3.telemetryOptIn.label': 'スモウルビーを改善するための利用状況の報告',
     'gui.smalruby3.telemetryOptIn.body1':
@@ -1967,13 +1996,16 @@ export default {
     'gui.connection.meshV2Initial.domainTooLongError': 'ドメイン名が長すぎます（最大256文字）。',
 
     // SmalrubotS1 dedicated flow messages
-    'gui.connection.smalrubotS1Initial.intro':
-        'Studuino をどのように使いますか？ はじめての場合は、まずファームウェアを書き込んでください。',
+    'gui.connection.smalrubotS1Initial.intro': 'Studuino を USB ケーブルでつないで、［接続する］を押してください。',
     'gui.connection.smalrubotS1Initial.connect': '接続する（生徒用）',
     'gui.connection.smalrubotS1Initial.connectDescription':
         'ファームウェアが書き込まれている Studuino に接続します。',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'ファームウェアを書き込む（先生用）',
-    'gui.connection.smalrubotS1Initial.flashFirmwareDescription': '新しい Studuino にファームウェアを書き込みます。',
+    'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
+        '新しい Studuino ごとに 1 回だけ行います。生徒は使いません。',
+    'gui.connection.smalrubotS1Initial.practice': 'アーテックロボ（Studuino）が無い人はこちら',
+    'gui.connection.smalrubotS1Initial.practiceDescription':
+        'この画面を閉じて、コードエリアの右上に出る練習用の基板で進めます。',
     'gui.connection.smalrubotS1Initial.helpButton': 'ヘルプ',
     'gui.connection.smalrubotS1Unsupported.title': 'WebSerial に対応していません',
     'gui.connection.smalrubotS1Unsupported.description':
@@ -2010,13 +2042,10 @@ export default {
     // Ruby Toolbar messages
     'gui.rubyToolbar.executeLine': 'カーソル行を実行',
     'gui.rubyToolbar.executeAll': 'すべて実行',
-    'gui.rubyToolbar.dnclLabel': '日本語',
     'gui.rubyToolbar.modeFurigana': 'Rubyふりがなモード',
     'gui.rubyToolbar.modeFuriganaLine1': 'ルビー',
     'gui.rubyToolbar.modeFuriganaLine2': 'Ruby',
     'gui.rubyToolbar.modeRuby': 'Rubyモード',
-    'gui.rubyToolbar.modeDncl': '日本語モード',
-    'gui.rubyToolbar.modeDnclLockedInLesson': 'このレッスンでは日本語モードに切りかえられません',
     'gui.rubyToolbar.stopExecution': '実行を停止',
     'gui.rubyToolbar.search': '検索',
     'gui.rubyToolbar.keyboardShow': 'キーボードを表示',
@@ -2048,7 +2077,6 @@ export default {
     'gui.autoCorrectModal.fullwidthAlpha': '全角アルファベット → 半角アルファベット',
     'gui.autoCorrectModal.fullwidthSymbols': '全角記号 → 半角記号',
     'gui.autoCorrectModal.fullwidthSpace': '全角スペース → 半角スペース',
-    'gui.autoCorrectModal.replaceInStrings': '文字列も置き換える',
 
     ...lessonsMessages,
     ...activityDiagramMessages,
@@ -2230,43 +2258,87 @@ export default {
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.extensionButton.dnclExtensionConfirm':
-        '日本語モードでは拡張機能は使えません。\nRubyふりがなモードに戻すと拡張機能が使えるようになります。\n戻しますか？',
-    'gui.dnclModeNotice.message': '日本語モード：ブロックが制限されています',
-    'gui.dnclModeNotice.exitButton': 'Rubyふりがなモードに戻す',
+        '日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
+    'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
+    'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
+    'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
+    'gui.dnclCodeTabProblem.headingMany': '日本語にできないブロックが {count} つあります（{index} / {count}）',
+    'gui.dnclCodeTabProblem.alone': '「{name}」のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.aloneValue': '値のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.aloneVariable': '変数「{name}」のブロックが、それだけで置かれています。',
+    'gui.dnclCodeTabProblem.useVariable':
+        '「({name}) を表示する」のように、ほかのブロックの中で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.argumentOutside': '引数「{name}」のブロックが、関数の定義の外に置かれています。',
+    'gui.dnclCodeTabProblem.useArgument':
+        'その関数の定義の下のブロックの中で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': '関数「{name}」が定義されていません。',
+    'gui.dnclCodeTabProblem.defineFunction':
+        '「ブロックを作る」で「{name}」を作り直すか、このブロックを消してください。',
+    'gui.dnclCodeTabProblem.inputNotKept': '「{name}」のブロックが、変数に入れずに使われています。',
+    'gui.dnclCodeTabProblem.keepInput':
+        '「(変数) を ({name}) にする」のように、変数に入れて使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.useValue':
+        '計算した値は、変数に入れるか「表示する」で使ってください。使わないなら消してください。',
+    'gui.dnclCodeTabProblem.input': '入力する',
+    'gui.dnclCodeTabProblem.inputInteger': '整数を入力する',
+    'gui.dnclCodeTabProblem.next': '次へ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。',
+    'gui.rubyTab.dnclStringArithmeticHint':
+        '文字列と - * / を使うと、左から順に計算されます。"a" + x - 1 は、文字列 "a" + x から 1 を引きます。数の計算は "a" + (x - 1) のようにかっこで囲んでください。',
     'gui.rubyTab.dnclArrayIndexHint':
-        '{access} は配列の範囲外になります。スモウルビーの日本語では、配列の添字は 0 から始まります（最初の要素は {array}[0]、最後の要素は {array}[{last}]）。問題文で添字が 1 から始まるときは、{fixed} のように添字を 1 ずらして書いてください。',
-    'gui.rubyTab.dnclIndexShiftConfirm':
-        'スモウルビーの日本語では、配列の添字は 0 から始まります。貼り付けたプログラムの配列の添字を 1 ずつ減らしますか？',
-    'gui.rubyTab.dnclIndexShiftDone':
-        '{count} か所の配列の添字を 1 ずつ減らしました（緑の印）。\n繰り返しの範囲（「i を 1 から n まで」など）は書き換えていません。0 始まりに合わせて、必要なら自分で直してください。',
-    'gui.rubyTab.dnclIndexShiftChangedHeading': '書き換えた箇所:',
-    'gui.rubyTab.dnclIndexShiftChangedItem': '{line} 行目: {before} → {after}',
-    'gui.rubyTab.dnclIndexShiftSuspectsHeading': 'もしかしたらここも直す必要があるかもしれません（黄色の印）:',
-    'gui.rubyTab.dnclIndexShiftSuspectItem': '{line} 行目: {text}（{reason}）',
-    'gui.rubyTab.dnclIndexShiftMore': '…ほか {count} か所',
-    'gui.rubyTab.dnclIndexShiftChangedHover': '添字を 1 減らしました: {before} → {after}',
-    'gui.rubyTab.dnclIndexShiftReasonAssignOne':
-        '変数に 1 を入れています。添字に使うなら 0 にする必要があるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonLoopFromOne': '1 から始まる繰り返しです。0 から始める必要があるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonLoopFromN':
-        '先頭の要素を飛ばす繰り返しです。始まりを 1 小さくする必要があるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonLoopToLength': '要素数まで繰り返しています。0 始まりでは 要素数(X) - 1 までです',
-    'gui.rubyTab.dnclIndexShiftReasonLessEqual':
-        '添字に使う変数を <= で比べています。0 始まりでは < にする必要があるかもしれません',
-    'gui.rubyTab.dnclIndexShiftReasonNegativeIndex':
-        '添字が -1 になりました。ここはもともと 0 始まりだったかもしれないので、確かめてください',
+        '{access} は配列の範囲外になります。スモウルビーの日本語では、配列の添字は 0 から始まります（最初の要素は {array}[0]、最後の要素は {array}[{last}]）。問題文で添字が 1 から始まるときは、{fixed} のように添字を 1 ずらして書くか、プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いてください（メニューの「添字が 1 から始まる問題」で書けます）。',
+    'gui.rubyToolbar.copyProblemForm': '行番号と罫線つきでコピー',
+    'gui.rubyToolbar.autoCorrectSwitch': '自動置換',
+    'gui.rubyToolbar.rulesSwitch': '行番号と罫線',
+    'gui.rubyToolbar.rulesSwitchTitle': '行番号と罫線を表示して、問題と同じ形で読む',
+    'gui.problemSettingsModal.title': '問題の約束',
+    'gui.problemSettingsModal.explanation':
+        '共通テストの問題は、はじめに約束（配列の添字が 0 から始まるか 1 から始まるか など）を書きます。解く問題の約束に合わせて選んでください。',
+    'gui.problemSettingsModal.patternExample': '例示の形（添字は 0 から）',
+    'gui.problemSettingsModal.patternIndexFromOne': '添字が 1 から始まる問題',
+    'gui.problemSettingsModal.example': '{array} のとき {item} は {value}',
+    'gui.problemSettingsModal.sentencesLabel': 'プログラムの先頭に入る文:',
+    'gui.problemSettingsModal.noSentences': '（何も入りません。いまの約束の文は消えます）',
+    'gui.problemSettingsModal.othersKept': 'ほかのコメントはそのまま残ります。',
+    'gui.problemSettingsModal.request': 'ほかの約束を頼む',
+    'gui.problemSettingsModal.requestConfirm':
+        'スモウルビーの開発者に、問題の約束を足してほしいと頼みます。フィードバックの画面を開きますか？',
+    'gui.problemSettingsModal.requestContent': '日本語モードの問題の約束を足してほしい。\n足したい約束の文:\n',
+    'gui.problemSettingsModal.cancel': 'キャンセル',
+    'gui.problemSettingsModal.ok': '決定',
+    'gui.problemSettingsBand.label': '問題の約束: {rules}',
+    'gui.problemSettingsBand.example': '添字は 0 から',
+    'gui.problemSettingsBand.indexFromOne': '添字は 1 から',
+    'gui.problemSettingsBand.other': 'そのほか',
+    'gui.problemSettingsBand.change': '変える',
+    'gui.rubyToolbar.previewRubyOfJapanese': 'ルビーに直したものを確認',
+    'gui.rubyToolbar.saveJapaneseProgram': '日本語のプログラムを保存（.txt）',
+    'gui.rubyTab.dnclIndexSettingConfirm':
+        '貼り付けたプログラムには、配列の添字は 1 から始まると書いてあります。プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いて、添字が 1 から始まる設定にしますか？',
+    'gui.rubyTab.dnclForbiddenPrefixError': '日本語タブでは変数に「{name}」は使えません',
     'gui.rubyTab.dnclPostTestLoopError':
-        '後判定の繰り返し（先に 1 回動かしてから条件を確かめる繰り返し）は日本語では書けません。最初の 1 回をループの前に書いてから、「〜の間繰り返す」にしてください。Ruby モードでは書けます。',
+        '後判定の繰り返し（先に 1 回動かしてから条件を確かめる繰り返し）は日本語では書けません。最初の 1 回をループの前に書いてから、「〜の間繰り返す」にしてください。ルビータブでは書けます。',
+    'gui.rubyTab.dnclStageVariableError':
+        'ステージの変数（{name}）は日本語タブでは書けません。ルビータブでは書けます。',
     'gui.rubyTab.dnclUndefinedFunctionError':
-        '「{name}」は定義されていない関数です。「関数 {name}(…)」で定義してください。',
-    'gui.rubyTab.dnclUnsupportedCommandError':
-        '「{name}」は日本語モードでは書けない命令です。Ruby モードでは書けます。',
+        '「{name}」は定義されていない関数です。「関数 {name}(…):」で定義してください。',
+    'gui.rubyTab.dnclStringPlusNumberError':
+        '文字列と数を「+」でつなぐときは、数を「文字列({number})」のように文字列にしてください（例: {fixed}）。数を「{inline}」のように文字列の中に書いてもかまいません。',
+    'gui.rubyTab.dnclMultipleAssignmentError':
+        '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください（例: {example}）。',
+    'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
+        '「,」で区切って、いくつかの変数にまとめて代入することはできません。1 つずつ代入してください。',
+    'gui.rubyTab.dnclSayBlockError':
+        '「言う」は日本語タブでは使えないブロックです。コンソールの「(…) を表示する」を使ってください。',
+    'gui.rubyTab.dnclAskBlockError':
+        '「聞いて待つ」と「答え」は日本語タブでは使えないブロックです。コンソールの「入力する」を使ってください。',
+    'gui.rubyTab.dnclUnsupportedCommandError': '「{name}」は日本語タブでは書けない命令です。ルビータブでは書けます。',
+    'gui.rubyTab.dnclUnsupportedNotationError': '「{name}」は日本語タブでは書けません。ルビータブでは書けます。',
     'gui.rubyTab.dnclUnsupportedNumberError':
-        '「{name}」は日本語モードでは書けない数の書き方です（16 進数、_ の区切り、指数表記など）。「1000」「0.5」のように書いてください。Ruby モードでは書けます。',
+        '「{name}」は日本語タブでは書けない数の書き方です（16 進数、_ の区切り、指数表記など）。「1000」「0.5」のように書いてください。ルビータブでは書けます。',
     'gui.rubyTab.dnclValidationError':
-        '日本語モードでは対応していない記述です。\n対応している命令のみにしてから、モード切り替えを行ってください。',
+        '日本語タブでは対応していない記述です。\n対応している命令のみにしてから、日本語タブを開いてください。',
     'gui.mobile.drawer.title': 'メニュー',
     'gui.mobile.sideRail.backpack': 'バックパック',
     'gui.mobile.drawer.section.file': 'ファイル',
@@ -2381,7 +2453,7 @@ export default {
     'gui.genaiConcierge.indexHintsTitle':
         '注意: 添字が 1 から始まっているかもしれません。スモウルビーの日本語では、配列の添字は 0 から始まります。',
     'gui.genaiConcierge.indexHint':
-        '{access} は配列の範囲外になります（最後の要素は {array}[{last}]）。問題文で添字が 1 から始まるときは、{fixed} のように添字を 1 ずらして書いてください。',
+        '{access} は配列の範囲外になります（最後の要素は {array}[{last}]）。問題文で添字が 1 から始まるときは、{fixed} のように添字を 1 ずらして書くか、プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いてください（メニューの「添字が 1 から始まる問題」で書けます）。',
     'gui.genaiConcierge.lineOf': '{line} 行目',
     'gui.genaiConcierge.spriteLineOf': '「{sprite}」の {line} 行目',
     'gui.genaiConcierge.spriteOf': '「{sprite}」',
@@ -2406,6 +2478,8 @@ export default {
     'gui.genaiConcierge.starter.howWrite': '〜するには、どう書けばいい？',
     'gui.genaiConcierge.kind.howThink': '問題の考え方がわからない',
     'gui.genaiConcierge.starter.howThink': '〜を求める問題で、どう考えればいいかわからない',
+    'gui.genaiConcierge.kind.examPractice': '試験に近い問題で練習したい',
+    'gui.genaiConcierge.starter.examPractice': '共通テストの〜のような問題で練習したい',
     'gui.genaiConcierge.programShow': 'プログラムを見る',
     'gui.genaiConcierge.programHide': 'プログラムをかくす',
     'gui.genaiConcierge.reflectionLabel': 'どこが変わるのか、自分のことばで 1 行書こう（必須）',
@@ -2515,6 +2589,17 @@ export default {
     'gui.meshStatus.practicingShort': '練習中',
     'gui.meshPractice.blocked': 'レッスンの練習相手が動いているので、この練習相手は休みます。',
     'gui.meshPractice.activeLabel': '練習中',
+    'gui.smalrubyConsole.title': 'コンソール',
+    'gui.smalrubyConsole.clear': '消す',
+    'gui.smalrubyConsole.close': 'ステージにもどる',
+    'gui.smalrubyConsole.inputLabel': '答えを入力して Enter キーを押す',
+    'gui.smalrubyConsole.empty': 'プログラムが表示したものが、ここに出ます。',
+    'gui.smalrubyConsole.showButton': 'コンソールを出す',
+    'gui.smalrubyConsole.hideButton': 'コンソールを隠す',
+    'gui.japaneseRightColumn.program': '{name} のプログラム',
+    'gui.japaneseRightColumn.stage': 'ステージ',
+    'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',
+    'gui.japaneseRightColumn.hideTargets': 'スプライトと背景を隠す',
     'gui.meshStatus.button': 'メッシュの状態と履歴',
     'gui.menuBar.meshV2Status': '状態と履歴を見る',
     'gui.connection.meshV2.openStatus': '状態と履歴',
@@ -2550,22 +2635,40 @@ export default {
     'gui.classroom.overallGrade.average': '平均',
     'gui.classroom.overallGrade.overall': '総合',
     'gui.classroom.overallGrade.fileName': '総合評価',
+    'gui.classroom.overallChart.sab': 'S+A+B {count} 人（{percent}）',
+    'gui.classroom.overallChart.sabTarget': '目標 {min}% 以上',
+    'gui.classroom.overallChart.off': '目標に届いていません',
+    'gui.classroom.overallChart.graded': '総合のついた {graded} 人のうち',
+    'gui.classroom.overallChart.now': 'いま',
+    'gui.classroom.overallChart.before': '開いたとき',
+    'gui.classroom.overallChart.dots': '平均',
+    'gui.classroom.overallChart.cutLine': '{grade} の区切り',
+    'gui.classroom.overallChart.dragHint': '線をドラッグ（または矢印のキー）で区切りを動かせます。',
+    'gui.classroom.overallChart.dotTitle': '{seat} 番: {average}（{grade}）',
     // 課題の採点の［基準］のタブ（#2425）
     'gui.classroom.gradingRubric.added': 'スターターから足した台本',
     'gui.classroom.gradingRubric.ai': 'AI',
     'gui.classroom.gradingRubric.answer': '正解',
     'gui.classroom.gradingRubric.cancel': 'やめる',
     'gui.classroom.gradingRubric.compare': '作品を並べて見る',
-    'gui.classroom.gradingRubric.copy': 'ほかの課題から基準をコピー…',
+    'gui.classroom.gradingRubric.copy': '説明と基準をコピー…',
+    'gui.classroom.gradingRubric.copyDescriptionDraft':
+        '説明は 2-1 に下書きとして入ります。生徒に見せる説明に反映するかは、そこで決めます。',
+    'gui.classroom.gradingRubric.copyNoRubric': 'この課題には基準がありません。説明だけコピーします。',
+    'gui.classroom.gradingRubric.copyNoDescription': 'この課題には説明がありません。基準だけコピーします。',
+    'gui.classroom.gradingRubric.copyDescription': '説明',
     'gui.classroom.gradingRubric.copyAssignment': '課題',
     'gui.classroom.gradingRubric.copyChoose': '選んでください',
     'gui.classroom.gradingRubric.copyClass': 'クラス',
     'gui.classroom.gradingRubric.copyDo': 'コピーする',
     'gui.classroom.gradingRubric.copyExamples': '正解の例 {count} 件も一緒にコピーします。',
-    'gui.classroom.gradingRubric.copyNone': 'この課題には基準がありません。',
-    'gui.classroom.gradingRubric.copyTitle': 'ほかの課題から基準をコピー',
+    'gui.classroom.gradingRubric.copyNone': 'この課題には説明も基準もありません。',
+    'gui.classroom.gradingRubric.copyTitle': 'ほかの課題から説明と基準をコピー',
     'gui.classroom.gradingRubric.copyWarn': 'この課題の基準は、コピーした基準で置きかわります。',
-    'gui.classroom.gradingRubric.describe': 'AI に説明の案を出してもらう',
+    'gui.classroom.gradingRubric.describe': 'AI に説明の案を書いてもらう',
+    'gui.classroom.gradingRubric.describeCopied':
+        'ほかの課題からコピーした説明です（下書き）。生徒に見せている課題の説明に反映するかを選んでください。',
+    'gui.classroom.gradingRubric.describeRewrite': 'AI に説明を作り直してもらう',
     'gui.classroom.gradingRubric.describeFix': '直して保存',
     'gui.classroom.gradingRubric.describeOk': '合っている（課題に保存）',
     'gui.classroom.gradingRubric.describeOnlyHere': '保存せず、この採点だけで使う',
@@ -2578,13 +2681,17 @@ export default {
         '課題の説明が空です。課題が何かが分かると、AI はより正しく採点できます。',
     'gui.classroom.gradingRubric.descriptionSaveFailed': '課題に説明を保存できませんでした。この採点だけで使います。',
     'gui.classroom.gradingRubric.differs': 'ちがう',
-    'gui.classroom.gradingRubric.draft': 'AI に基準の文を書いてもらう',
+    'gui.classroom.gradingRubric.draft': 'AI に基準の文の案を書いてもらう',
     'gui.classroom.gradingRubric.editRubric': '基準をつくり直す',
     'gui.classroom.gradingRubric.examplesNote':
         '正解の例 {count} 件も一緒に保存し、全員の採点のときに AI に渡します。',
     'gui.classroom.gradingRubric.fairness': 'フェアの確認',
     'gui.classroom.gradingRubric.fairnessNone': '聞くことはありません。似た作品は同じ評価になっています。',
-    'gui.classroom.gradingRubric.fairnessRun': 'フェアか確かめる',
+    'gui.classroom.gradingRubric.fairnessNoWorks': 'フェアの確認をする作品はありません。',
+    'gui.classroom.gradingRubric.fairnessNext': '次へ',
+    'gui.classroom.gradingRubric.proposedNotice': 'AI の案が出ました。正解を選んでください。',
+    'gui.classroom.gradingRubric.chooseHint': '正解を選ぶ',
+    'gui.classroom.gradingRubric.fairnessRun': 'AI にフェアか確かめてもらう',
     'gui.classroom.gradingRubric.groupAsk': '「{group}」のまとまりのほかの {count} 件も {grade} にしますか？',
     'gui.classroom.gradingRubric.groupNo': 'この 1 件だけ',
     'gui.classroom.gradingRubric.groupYes': '{count} 件も変える',
@@ -2596,7 +2703,7 @@ export default {
     'gui.classroom.gradingRubric.noExample': '正解の例が無い（AI の推測）',
     'gui.classroom.gradingRubric.notLoaded': '提出を読み込む（手順 1）と、代表の作品が出ます。',
     'gui.classroom.gradingRubric.openWork': '作品を開く',
-    'gui.classroom.gradingRubric.propose': 'AI の案を出す',
+    'gui.classroom.gradingRubric.propose': 'AI に代表 {count} 件の案を出してもらう',
     'gui.classroom.gradingRubric.reason': '理由（ひとこと・任意）',
     'gui.classroom.gradingRubric.repMeta': '{size} 件・代表 {seat} 番',
     'gui.classroom.gradingRubric.reps':
@@ -2612,5 +2719,23 @@ export default {
         'スターターを読み込めませんでした。作品の台本はすべて「足した」ものとして見ます。',
     'gui.classroom.gradingRubric.starterNone':
         'この課題にはスターターがありません。作品の台本はすべて「足した」ものとして見ます。',
-    'gui.classroom.gradingRubric.working': 'AI が考えています…',
+    'gui.classroom.gradingRubric.working': '処理しています…',
+    'gui.classroom.gradingRubric.stepsTitle': '手順 2　基準をつくる（2-1 → 2-4 の順に）',
+    'gui.classroom.gradingRubric.stepDescribe': '課題の説明',
+    'gui.classroom.gradingRubric.stepExamples': '代表の作品に正解を付ける',
+    'gui.classroom.gradingRubric.stepFairness': 'フェアの確認',
+    'gui.classroom.gradingRubric.stepSentences': '基準の文',
+    'gui.classroom.gradingRubric.aiDescribe': 'スターターと数件の作品から、課題の説明の案を書きます。',
+    'gui.classroom.gradingRubric.aiDescribeRewrite':
+        'スターターと数件の作品から、課題の説明を書き直します。保存すると、いまの説明を上書きします。',
+    'gui.classroom.gradingRubric.aiPropose':
+        '代表の作品すべてに S/A/B/C の案と理由を付けます。先生はそれを見て正解を付けます。',
+    'gui.classroom.gradingRubric.aiFairness':
+        '付けた正解と、同じまとまりのほかの作品をくらべ、評価が割れそうな所を質問します。',
+    'gui.classroom.gradingRubric.aiDraft':
+        '正解の例から S/A/B/C の基準の文の案を書きます。先生は直してから保存します。',
+    'gui.classroom.gradingRubric.summaryDescribe': '説明: {text}',
+    'gui.classroom.gradingRubric.summaryExamples': '正解を付けた: {done}/{total} 件',
+    'gui.classroom.gradingRubric.summaryFairness': '{count} 件の質問に答えた',
+    'gui.classroom.gradingRubric.summarySentences': '基準の文を保存しました。',
 };

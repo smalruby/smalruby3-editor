@@ -1,15 +1,15 @@
 'use strict';
 /**
- * monitor-inbox.js — モニター D「あなた宛て＋表」（#2404）の判断の純粋関数。
+ * monitor-inbox.js — モニター D「作業机＋表」（#2404）の判断の純粋関数。
  *
  * monitor.js がブラウザへ `fn.toString()` で埋め込むので、どの関数も**モジュールの外を参照しない**
  * （ほかの関数も呼ばない・定数も中に持つ）。I/O・`Date.now()` は持ち込まない（時刻は引数で受ける）。
- * - 状況板の行の「意味の色」（AI が作業中 / 人間の番 / 止まった / 終わった / 待っている）
- * - あなた宛て（答えが要る・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
- * - 状況板の行（EPIC と sub-issue）の絞り込みと並び
+ * - Issues の行の「意味の色」（AI が作業中 / 人間の番 / 止まった / 終わった / 待っている）
+ * - 作業机（答えが要る・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
+ * - Issues の行（EPIC と sub-issue）の絞り込みと並び
  * - 質問の答え（AI の推奨 / 選んだ答え）の組み立て
  * - 数字キー 1〜4 の行き先
- * - あなた宛てのタイトルのツールチップ（開く・閉じるの判定、置き場所、中身）
+ * - 作業机のタイトルのツールチップ（開く・閉じるの判定、置き場所、中身）
  */
 
 /**
@@ -52,13 +52,13 @@ function epicSem(group, members, runningIssues) {
 }
 
 /**
- * あなた宛ての中身。答えが要る質問（まだ答えていないもの）・確かめてほしい学び・人間待ち。
+ * 作業机の中身。答えが要る質問（まだ答えていないもの）・確かめてほしい学び・人間待ち。
  * 質問のある Issue と、worker が動いている Issue は人間待ちに重ねて出さない。依存待ち（⏳）は
  * 人間の番ではないので出さない。
  *
  * 人間待ちの各行には「人間が何を待たれているか」の札（tag）を付ける。「そのほか」のような
  * あいまいな札にしない（全部が同じ札だと読む意味が無い）。決める順は、止まった → 続きの確認 →
- * 相談中 → レビュー → DoD の確認 → 分解待ち → 分解済みの EPIC（子が全部済めば topic の確認、まだなら見守り）→
+ * 相談中 → レビュー → DoD の確認 → 分解案の確認 → 分解待ち → 分解済みの EPIC（子が全部済めば topic の確認、まだなら見守り）→
  * 人間の作業 → 着手待ち → 人間の番（どれにも当たらないとき）。
  * @param {object} board /board の応答
  * @param {object|null} learnings /learnings の応答
@@ -99,6 +99,8 @@ function inboxModel(board, learnings) {
         if (ai === 'Discussing' || it.waitReason === 'spike') return { key: 'human', tag: 'discuss', label: '相談中' };
         if (s === 'Review') return { key: 'human', tag: 'review', label: 'レビュー' };
         if (s === 'DoD') return { key: 'human', tag: 'dod', label: 'DoD の確認' };
+        // 分解案の確認待ち（#2768）は人間の番。まだ分解していない EPIC（Backlog）の分解待ちは人間の番ではない
+        if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) return { key: 'human', tag: 'decompose-review', label: '分解案の確認' };
         if (dg && dg.ok && dg.nextPhase === 'decompose') return { key: 'idle', tag: 'decompose', label: '分解待ち' };
         if (decomposed) {
             const allDone = stageOf[it.issue] === 'topic-review' || (sub.total > 0 && sub.completed >= sub.total);
@@ -116,9 +118,10 @@ function inboxModel(board, learnings) {
             // Review / DoD で任せると差し戻し（address-review）になる。「OK」と取りちがえないよう文言を変える
             // リリース確認（#2430）は、押すと観点と OK / NG を選ぶダイアログを開く
             const release = Boolean(dg && dg.ok && dg.nextPhase === 'release-check');
-            const goLabel = dg && dg.ok
-                ? (release ? '確認の結果を書く' : dg.nextPhase === 'address-review' ? 'AI に直してもらう' : 'AI に任せる') : null;
             const tag = tagOf(it, dg);
+            const goLabel = dg && dg.ok
+                ? (release ? '確認の結果を書く' : dg.nextPhase === 'address-review' ? 'AI に直してもらう'
+                    : tag.tag === 'decompose-review' ? '分解案で進める' : 'AI に任せる') : null;
             return {
                 issue: it.issue, title: it.title || '', url: it.waitUrl || it.url || null,
                 reason: it.waitReason || 'other', status: it.status || null, hitl: Boolean(it.hitl),
@@ -143,7 +146,7 @@ function inboxModel(board, learnings) {
 }
 
 /**
- * 「あなた宛て」を開け閉めするキー（`[`）。入力欄の中と、⌘ / Ctrl / Alt との組み合わせでは効かない。
+ * 「作業机」を開け閉めするキー（`[`）。入力欄の中と、⌘ / Ctrl / Alt との組み合わせでは効かない。
  * キーの位置ではなく文字（`key`）で見る（JIS 配列では `[` の位置がちがう）。
  * @param {{key:string, metaKey?:boolean, ctrlKey?:boolean, altKey?:boolean, inInput?:boolean}} ev
  * @returns {boolean}
@@ -153,7 +156,7 @@ function isInboxToggleKey(ev) {
 }
 
 /**
- * 状況板の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
+ * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
  * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
  * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
  * @param {object[]} groups /board の epicGroups
@@ -161,6 +164,25 @@ function isInboxToggleKey(ev) {
  * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
  * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open } / { type:'kid', item, sem, key } / { type:'empty', key }
  */
+/**
+ * 探す欄の文字が、Issue・PR に当たるか（純粋関数）。人間も AI も番号で話すので、Issue の番号だけでなく
+ * PR の番号とブランチ名でも引ける（「PR #2513 をレビューして」と頼まれて、Issues の行が Issue の番号でも見つかるように）。
+ * 先頭の `#` は外し、大文字・小文字は区別しない。空の文字はどれにも当たる。
+ * @param {object} it `{issue, title, prs: [{number, branch}]}`（board の item・forYou の行・Issues のまとまり）
+ * @param {string} query 探す欄の文字
+ * @returns {boolean}
+ */
+function matchesQuery(it, query) {
+    const q = String(query == null ? '' : query).trim().toLowerCase().replace(/^#/, '');
+    if (!q) return true;
+    const o = it || {};
+    const title = String(o.title || '').replace(/^(EPIC:\s*|epic\([^)]*\):\s*|feat\([^)]*\):\s*)/i, '').toLowerCase();
+    if (o.issue != null && String(o.issue).indexOf(q) >= 0) return true;
+    if (title.indexOf(q) >= 0) return true;
+    return (o.prs || []).some((p) => p && ((p.number != null && String(p.number).indexOf(q) >= 0)
+        || String(p.branch || p.headRefName || '').toLowerCase().indexOf(q) >= 0));
+}
+
 function boardRows(groups, items, opts) {
     const o = opts || {};
     const byIssue = {};
@@ -170,8 +192,6 @@ function boardRows(groups, items, opts) {
     const open = o.open || [];
     const filter = o.filter || 'all';
     const q = String(o.query || '').trim().toLowerCase();
-    const short = (t) => String(t || '').replace(/^(EPIC:\s*|epic\([^)]*\):\s*|feat\([^)]*\):\s*)/i, '');
-    const hit = (num, title) => !q || String(num).indexOf(q.replace(/^#/, '')) >= 0 || short(title).toLowerCase().indexOf(q) >= 0;
     const semOf = (it) => {
         const s = it.status;
         if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
@@ -200,8 +220,8 @@ function boardRows(groups, items, opts) {
         if (filter === 'human' && !humanN && sem.key !== 'human') continue;
         if (filter === 'ai' && sem.key !== 'ai') continue;
         if (filter === 'stop' && sem.key !== 'stop') continue;
-        const groupHit = hit(g.epic == null ? '' : g.epic, g.title);
-        const kidHits = q ? kids.filter((k) => hit(k.issue, k.title)) : kids;
+        const groupHit = Boolean(q) && matchesQuery({ issue: g.epic, title: g.title, prs: epicItem ? epicItem.prs : [] }, q);
+        const kidHits = q ? kids.filter((k) => matchesQuery(k, q)) : kids;
         if (q && !groupHit && !kidHits.length) continue;
         index += 1;
         const isOpen = (q && !groupHit) || open.indexOf(String(g.key)) >= 0;
@@ -422,12 +442,12 @@ function renderMiniMarkdown(src) {
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, isInboxToggleKey, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
     agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
     agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 };

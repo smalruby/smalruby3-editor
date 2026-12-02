@@ -17,16 +17,16 @@ Investigate the codebase for `$ARGUMENTS`, produce a detailed design, and create
   gh issue view <number> --repo smalruby/smalruby3-editor
   ```
 - If the requirement is unclear, ask one clarifying question before proceeding
-- Read relevant memory files (`project_overview`, `style_and_conventions`) for context
+- Read `CLAUDE.md` and the related `.claude/rules/` files for context
 
 ## Phase 2: Codebase Investigation
 
-Investigate relevant parts of the codebase efficiently using Serena symbolic tools.
+Investigate relevant parts of the codebase efficiently with Grep, Glob and Read (or the LSP tool where it helps).
 
 1. **Identify affected packages** under `packages/` (scratch-gui, scratch-vm, etc.)
 2. **Explore related symbols and files**
-   - Use `get_symbols_overview`, `find_symbol`, `search_for_pattern` to locate related code
-   - Read only the bodies of symbols directly relevant to the feature
+   - Search for related names with Grep and Glob to locate related code
+   - Read only the parts of files directly relevant to the feature
    - Note key file paths, class/function names, and existing patterns
 3. **Identify constraints and risks**
    - Cross-package dependencies

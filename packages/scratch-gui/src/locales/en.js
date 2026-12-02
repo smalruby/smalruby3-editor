@@ -17,6 +17,10 @@ export default {
         'We are so sorry, but it looks like Smalruby has crashed. This bug has been automatically reported to the Smalruby Team. Please refresh your page to try again.',
     'gui.smalruby3.gui.defaultProjectTitle': 'Smalruby Project',
     'gui.smalruby3.gui.rubyTab': 'Ruby',
+    'gui.smalruby3.gui.japaneseTab': 'Japanese',
+    'gui.smalruby3.gui.japaneseTabTitle': 'Write the program in Japanese (the notation of the common test)',
+    'gui.smalruby3.gui.japaneseTabLockedInLesson': 'You cannot use the Japanese tab in this lesson',
+    'gui.rubyTab.japaneseLanguageBand': 'Japanese (the program notation of the common test)',
     'gui.smalruby3.SpriteInfo.sizeIcon': 'Size (%)',
     'gui.smalruby3.SpriteInfo.directionIcon': 'Direction (degrees)',
     'gui.rubyTab.paste': 'Paste',
@@ -288,6 +292,13 @@ export default {
     'gui.classroom.studentJoined.success': 'Joined successfully!',
     'gui.classroom.studentJoined.seat': 'Seat {seatNumber}',
     'gui.classroom.studentJoined.start': 'Start',
+    'gui.askAi.lead': 'What the AI does here:',
+    'gui.askAi.onlyWhenPressed': 'The AI runs only when you press the button.',
+    'gui.askAi.used': 'The AI has already run here.',
+    'gui.askAi.running': 'The AI is working…',
+    'gui.innerStepper.done': 'Done',
+    'gui.innerStepper.now': 'Now',
+    'gui.innerStepper.todo': 'Not yet',
     'gui.classroom.stepBand.label': 'Steps',
     'gui.classroom.stepBand.join': '① Join',
     'gui.classroom.stepBand.seat': '② Seat',
@@ -449,16 +460,7 @@ export default {
     'gui.classroom.evaluation.hintDetail':
         'Grading a few students by hand first calibrates the AI to your standard. Term grades are never shown to students; only the positive comments are returned.',
     'gui.classroom.evaluation.export': 'Export',
-    'gui.classroom.evaluation.settingsChange': 'Change',
-    'gui.classroom.evaluation.settingsDone': 'Done',
-    'gui.classroom.evaluation.axisNameHeader': 'Criterion',
-    'gui.classroom.evaluation.axisDescriptionHeader': 'What it looks for',
     'gui.classroom.evaluation.load': 'Load Submissions',
-    'gui.classroom.evaluation.rubric': 'Grading criteria:',
-    'gui.classroom.evaluation.strictness': 'Strictness:',
-    'gui.classroom.evaluation.strictnessLenient': 'Lenient',
-    'gui.classroom.evaluation.strictnessStandard': 'Standard',
-    'gui.classroom.evaluation.strictnessStrict': 'Strict',
     'gui.classroom.evaluation.runComment': 'Draft Comments',
     'gui.classroom.evaluation.exportCsv': 'Grades (CSV)',
     'gui.classroom.evaluation.exportAuditCsv': 'Audit data (CSV)',
@@ -728,6 +730,18 @@ export default {
     'gui.classroom.assignmentEditor.removeStarter': 'Remove Starter',
     'gui.classroom.assignmentEditor.starterRemoveWarning':
         'The existing starter project will be deleted when you save.',
+    'gui.classroom.assignmentEditor.starterDescribe': 'Draft the description from the starter',
+    'gui.classroom.assignmentEditor.starterDescribeRunning': 'Drafting the description…',
+    'gui.classroom.assignmentEditor.starterDescribeNeedsStarter': 'Set a starter project to use this.',
+    'gui.classroom.assignmentEditor.starterDescribeConfirm': "Replace page 1's text with the AI's draft?",
+    'gui.classroom.assignmentEditor.starterDescribeReplace': 'Replace',
+    'gui.classroom.assignmentEditor.starterDescribeCancel': 'Cancel',
+    'gui.classroom.assignmentEditor.starterDescribeDrafted':
+        "This is the AI's draft. Read it, fix it, and then save.",
+    'gui.classroom.assignmentEditor.starterDescribeNoBlocks':
+        'The starter project has no blocks, so there is nothing to describe. Add blocks to the starter and try again.',
+    'gui.classroom.assignmentEditor.starterDescribeReadFailed':
+        'The starter project could not be read. Choose the starter again and try again.',
     'gui.classroom.assignmentEditor.save': 'Save Assignment',
     'gui.classroom.assignmentEditor.limitsNote':
         'Up to 10 pages, 500 characters and one image per page, one starter project.',
@@ -973,11 +987,24 @@ export default {
     'gui.classroom.evaluation.countDrafts': 'AI drafts',
     'gui.classroom.evaluation.countConfirmed': 'Confirmed',
     'gui.classroom.evaluation.countReturned': 'Returned',
+    'gui.classroom.evaluation.distributionGraded': 'Of {graded} graded',
+    'gui.classroom.evaluation.distributionGradedNotSubmitted':
+        'Of {graded} graded ({notSubmitted} not submitted are not counted)',
+    'gui.classroom.evaluation.distributionSa': 'S+A {count} ({percent})',
+    'gui.classroom.evaluation.distributionSaTarget': 'target {min}% or more',
+    'gui.classroom.evaluation.distributionS': 'S {count} ({percent})',
+    'gui.classroom.evaluation.distributionSTarget': 'aim {min}–{max}%',
+    'gui.classroom.evaluation.distributionOff': 'Off the target',
     'gui.classroom.evaluation.tabRubric': 'Rubric',
     'gui.classroom.evaluation.tabStudent': 'Student',
     'gui.classroom.evaluation.tabShape': 'Shapes',
     'gui.classroom.gradingShapes.lead':
         'Works are grouped by their shape. Choose a grade for a shape and give it to all of its works at once. Open the works to change one of them.',
+    'gui.classroom.gradingShapes.todo':
+        'After the rubric is ready, first check that the works of each shape have the same grade. Look at the shapes marked "different grades" first.',
+    'gui.classroom.gradingShapes.arrived': "The rubric is ready, so let's check the grades shape by shape.",
+    'gui.classroom.gradingShapes.arrivedUngraded':
+        'The rubric is ready. After [Grade Everyone], check here that each shape has the same grade.',
     'gui.classroom.gradingShapes.count': '{count} works ({seats})',
     'gui.classroom.gradingShapes.now': 'Now: {grades}',
     'gui.classroom.gradingShapes.mixed': 'Same shape, different grades',
@@ -994,7 +1021,7 @@ export default {
     'gui.classroom.evaluation.noDescription': 'No description is written. The AI grades from the name and the works.',
     'gui.classroom.evaluation.rubricTitle': 'Rubric',
     'gui.classroom.evaluation.noRubric':
-        'This assignment has no rubric yet. Making one from a few works will come here. Until then the AI grades with the grading criteria below.',
+        'This assignment has no rubric yet. Without one, the AI grades on whether it runs, the assignment’s requirements and extra ideas.',
     'gui.classroom.evaluation.notSubmitted': 'Not submitted',
     'gui.classroom.evaluation.seatListName': 'Seats',
     'gui.classroom.evaluation.notLoaded': 'Load the submissions to see the works and grade them.',
@@ -1115,6 +1142,8 @@ export default {
     'gui.smalruby3.webglModal.description':
         'Unfortunately it looks like your browser or computer {webGlLink}. This technology is needed for Smalruby 3.0 to run.',
     'gui.smalruby3.alerts.convertRubyToBlocksError': 'Could not convert Ruby to Code. Please fix Ruby!',
+    'gui.smalruby3.alerts.convertJapaneseError':
+        'The Japanese program has lines that cannot be read. Please fix the marked lines!',
     'gui.alerts.cannotExecuteLine': 'This line cannot be executed.',
     'gui.smalruby3.telemetryOptIn.label': 'Report statistics to improve Smalruby',
     'gui.smalruby3.telemetryOptIn.body1':
@@ -1125,10 +1154,12 @@ export default {
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
-    'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive': '"{ SOURCE }" could not be converted the block.',
+    'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
+        '"{ SOURCE }" could not be converted to a block.\nCheck the spelling or use a supported value.',
     'gui.smalruby3.rubyToBlocksConverter.variableAndListSameName':
         '"{NAME}" is used as a list on line {LIST_LINE} and as a variable on line {VARIABLE_LINE}.\nIn Ruby, one name cannot be both a variable and a list. Rename one of them.',
-    'gui.smalruby3.rubyToBlocksConverter.wrongInstruction': '"{ SOURCE }" is the wrong instruction.',
+    'gui.smalruby3.rubyToBlocksConverter.wrongInstruction':
+        '"{ SOURCE }" is the wrong instruction.\nCheck the spelling or use a supported block.',
     'gui.smalruby3.rubyToBlocksConverter.withScreenRefreshOutsideLoop':
         'with_screen_refresh do ... end can only be the only command in the body of until or while.\nPut it in a loop (until ... / while ...) with nothing else, or use 10.times.with_screen_refresh do / loop.with_screen_refresh do.',
     'gui.smalruby3.rubyToBlocksConverter.arrayLiteralReceiver':
@@ -1669,12 +1700,15 @@ export default {
         'This group is for seats {seats}. You (seat {mySeat}) are not one of them. Do you still want to join?',
 
     // SmalrubotS1 dedicated flow messages
-    'gui.connection.smalrubotS1Initial.intro':
-        'How do you want to use Studuino? If this is your first time, please write the firmware first.',
+    'gui.connection.smalrubotS1Initial.intro': 'Connect the Studuino with a USB cable and press "Connect".',
     'gui.connection.smalrubotS1Initial.connect': 'Connect (for students)',
     'gui.connection.smalrubotS1Initial.connectDescription': 'Connect to a Studuino with firmware already written.',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'Write firmware (for teachers)',
-    'gui.connection.smalrubotS1Initial.flashFirmwareDescription': 'Write firmware to a new Studuino.',
+    'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
+        'Only once for each new Studuino. Students do not need this.',
+    'gui.connection.smalrubotS1Initial.practice': 'No ArtecRobo (Studuino)? Click here',
+    'gui.connection.smalrubotS1Initial.practiceDescription':
+        'Close this window and go on with the practice board shown at the upper right of the code area.',
     'gui.connection.smalrubotS1Initial.helpButton': 'Help',
     'gui.connection.smalrubotS1Unsupported.title': 'WebSerial is not supported',
     'gui.connection.smalrubotS1Unsupported.description':
@@ -1701,7 +1735,6 @@ export default {
     'gui.rubyToolbar.search': 'Search',
     'gui.rubyToolbar.keyboardShow': 'Show keyboard',
     'gui.rubyToolbar.keyboardHide': 'Hide keyboard',
-    'gui.rubyToolbar.modeDnclLockedInLesson': 'You cannot switch to the Japanese mode in this lesson',
     'gui.rubyToolbar.prevSprite': 'Previous sprite',
     'gui.rubyToolbar.nextSprite': 'Next sprite',
     'gui.rubyToolbar.undo': 'Undo',
@@ -1891,44 +1924,91 @@ export default {
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
     'gui.extensionButton.dnclExtensionConfirm':
-        'Extensions are not available in Japanese mode.\nReturn to Ruby furigana mode to enable extensions.\nSwitch now?',
-    'gui.dnclModeNotice.message': 'Japanese mode: blocks are restricted.',
-    'gui.dnclModeNotice.exitButton': 'Return to Ruby furigana mode',
+        'While you write in the Japanese tab, extensions and some blocks are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
+    'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
+    'gui.dnclModeNotice.exitButton': 'Use all blocks',
+    'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
+    'gui.dnclCodeTabProblem.headingMany':
+        'There are {count} blocks that cannot be written in Japanese ({index} / {count})',
+    'gui.dnclCodeTabProblem.alone': 'The "{name}" block is put by itself.',
+    'gui.dnclCodeTabProblem.aloneValue': 'A value block is put by itself.',
+    'gui.dnclCodeTabProblem.aloneVariable': 'The variable "{name}" is put by itself.',
+    'gui.dnclCodeTabProblem.useVariable':
+        'Use the value of the variable in a block, like "print ({name})". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.argumentOutside': 'The argument "{name}" is put out of the definition of its function.',
+    'gui.dnclCodeTabProblem.useArgument':
+        'Use it in the blocks under the definition of the function. If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.callWithoutDefinition': 'The function "{name}" is not defined.',
+    'gui.dnclCodeTabProblem.defineFunction':
+        'Make the block "{name}" again with "Make a Block", or delete this block.',
+    'gui.dnclCodeTabProblem.inputNotKept': 'The "{name}" block is used without putting it in a variable.',
+    'gui.dnclCodeTabProblem.keepInput':
+        'Put it in a variable, like "set (variable) to ({name})". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.useValue':
+        'Put the value in a variable or use it with "print". If you do not use it, delete it.',
+    'gui.dnclCodeTabProblem.input': 'input',
+    'gui.dnclCodeTabProblem.inputInteger': 'input an integer',
+    'gui.dnclCodeTabProblem.next': 'Next',
     'gui.rubyTab.dnclDoubleSlashHint':
         'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
+    'gui.rubyTab.dnclStringArithmeticHint':
+        'With a string, - * / are worked out from the left, so "a" + x - 1 subtracts from the string "a" + x. Put the number part in parentheses, like "a" + (x - 1).',
     'gui.rubyTab.dnclArrayIndexHint':
-        '{access} reads past the end of the array. In Smalruby Japanese mode, array indices start at 0 (the first element is {array}[0] and the last is {array}[{last}]). If the problem counts from 1, shift the index by 1, like {fixed}.',
-    'gui.rubyTab.dnclIndexShiftConfirm':
-        'In Smalruby Japanese mode, array indices start at 0. Shift the array indices of the pasted program down by 1?',
-    'gui.rubyTab.dnclIndexShiftDone':
-        'Shifted {count} array indices down by 1 (marked in green).\nLoop ranges (such as "i を 1 から n まで") were not changed. Fix them yourself if they should start at 0.',
-    'gui.rubyTab.dnclIndexShiftChangedHeading': 'Changed:',
-    'gui.rubyTab.dnclIndexShiftChangedItem': 'Line {line}: {before} → {after}',
-    'gui.rubyTab.dnclIndexShiftSuspectsHeading': 'These may also need fixing (marked in yellow):',
-    'gui.rubyTab.dnclIndexShiftSuspectItem': 'Line {line}: {text} ({reason})',
-    'gui.rubyTab.dnclIndexShiftMore': '…and {count} more',
-    'gui.rubyTab.dnclIndexShiftChangedHover': 'Index shifted down by 1: {before} → {after}',
-    'gui.rubyTab.dnclIndexShiftReasonAssignOne':
-        'sets a variable to 1; if it is used as an index, it may need to be 0',
-    'gui.rubyTab.dnclIndexShiftReasonLoopFromOne': 'the loop starts at 1; it may need to start at 0',
-    'gui.rubyTab.dnclIndexShiftReasonLoopFromN':
-        'the loop skips the first elements; its start may need to be 1 smaller',
-    'gui.rubyTab.dnclIndexShiftReasonLoopToLength':
-        'the loop runs up to the number of elements; with 0-based indices it ends at 要素数(X) - 1',
-    'gui.rubyTab.dnclIndexShiftReasonLessEqual':
-        'compares an index with <=; with 0-based indices it may need to be <',
-    'gui.rubyTab.dnclIndexShiftReasonNegativeIndex':
-        'the index became -1; this part was probably 0-based already, so check it',
+        '{access} reads past the end of the array. In the Japanese tab of Smalruby, array indices start at 0 (the first element is {array}[0] and the last is {array}[{last}]). If the problem counts from 1, shift the index by 1, like {fixed}, or write "すべての配列の添字は 1 から始まる。" at the top of the program (the menu "A problem whose indices start at 1" writes it).',
+    'gui.rubyToolbar.copyProblemForm': 'Copy with line numbers and rules',
+    'gui.rubyToolbar.autoCorrectSwitch': 'Auto-correct',
+    'gui.rubyToolbar.rulesSwitch': 'Line numbers and rules',
+    'gui.rubyToolbar.rulesSwitchTitle': 'Show the line numbers and the rules, in the form of the test questions',
+    'gui.problemSettingsModal.title': 'Rules of the problem',
+    'gui.problemSettingsModal.explanation':
+        'A problem of the common test first tells its rules (whether the indices of the arrays start at 0 or at 1, and so on). Pick the rules of the problem you solve.',
+    'gui.problemSettingsModal.patternExample': 'The form of the examples (indices from 0)',
+    'gui.problemSettingsModal.patternIndexFromOne': 'A problem whose indices start at 1',
+    'gui.problemSettingsModal.example': 'When {array}, {item} is {value}',
+    'gui.problemSettingsModal.sentencesLabel': 'The sentences written at the top of the program:',
+    'gui.problemSettingsModal.noSentences': '(Nothing is written. The sentences of the rules now are removed.)',
+    'gui.problemSettingsModal.othersKept': 'The other comments stay as they are.',
+    'gui.problemSettingsModal.request': 'Ask for another rule',
+    'gui.problemSettingsModal.requestConfirm':
+        'This asks the developers of Smalruby to add a rule of the problem. Open the page to send feedback?',
+    'gui.problemSettingsModal.requestContent':
+        'Please add a rule of the problem to the Japanese mode.\nThe sentence of the rule to add:\n',
+    'gui.problemSettingsModal.cancel': 'Cancel',
+    'gui.problemSettingsModal.ok': 'OK',
+    'gui.problemSettingsBand.label': 'Rules of the problem: {rules}',
+    'gui.problemSettingsBand.example': 'indices from 0',
+    'gui.problemSettingsBand.indexFromOne': 'indices from 1',
+    'gui.problemSettingsBand.other': 'other',
+    'gui.problemSettingsBand.change': 'Change',
+    'gui.rubyToolbar.previewRubyOfJapanese': 'Preview the program in Ruby',
+    'gui.rubyToolbar.saveJapaneseProgram': 'Save the Japanese program (.txt)',
+    'gui.rubyTab.dnclIndexSettingConfirm':
+        'The pasted program says that its array indices start at 1. Write "すべての配列の添字は 1 から始まる。" at the top of the program, so that the indices start at 1?',
+    'gui.rubyTab.dnclForbiddenPrefixError': '"{name}" cannot be used in a variable in the Japanese tab.',
     'gui.rubyTab.dnclPostTestLoopError':
-        'A post-test loop (a loop that runs once before it checks the condition) cannot be written in Japanese. Write the first run before the loop, then make it a "〜の間繰り返す" loop. You can write it in Ruby mode.',
+        'A post-test loop (a loop that runs once before it checks the condition) cannot be written in Japanese. Write the first run before the loop, then make it a "〜の間繰り返す" loop. You can write it in the Ruby tab.',
+    'gui.rubyTab.dnclStageVariableError':
+        'A variable of the stage ({name}) cannot be written in the Japanese tab. You can write it in the Ruby tab.',
     'gui.rubyTab.dnclUndefinedFunctionError':
-        '"{name}" is a function that is not defined. Define it with "関数 {name}(…)".',
+        '"{name}" is a function that is not defined. Define it with "関数 {name}(…):".',
+    'gui.rubyTab.dnclStringPlusNumberError':
+        'To join a string and a number with "+", make the number a string like "文字列({number})" (e.g. {fixed}). You may also write the number in the string, like {inline}.',
+    'gui.rubyTab.dnclMultipleAssignmentError':
+        'Several variables cannot be assigned at once with ",". Assign them one by one (e.g. {example}).',
+    'gui.rubyTab.dnclMultipleAssignmentErrorNoExample':
+        'Several variables cannot be assigned at once with ",". Assign them one by one.',
+    'gui.rubyTab.dnclSayBlockError':
+        'The "say" block cannot be used in the Japanese tab. Use "print (…)" of the console instead.',
+    'gui.rubyTab.dnclAskBlockError':
+        'The "ask and wait" and "answer" blocks cannot be used in the Japanese tab. Use "input" of the console instead.',
     'gui.rubyTab.dnclUnsupportedCommandError':
-        '"{name}" is a command that cannot be written in Japanese mode. You can write it in Ruby mode.',
+        '"{name}" is a command that cannot be written in the Japanese tab. You can write it in the Ruby tab.',
+    'gui.rubyTab.dnclUnsupportedNotationError':
+        '"{name}" cannot be written in the Japanese tab. You can write it in the Ruby tab.',
     'gui.rubyTab.dnclUnsupportedNumberError':
-        '"{name}" is a way of writing a number that cannot be used in Japanese mode (a hex number, _ between digits, an exponent and so on). Write it like "1000" or "0.5". You can write it in Ruby mode.',
+        '"{name}" is a way of writing a number that cannot be used in the Japanese tab (a hex number, _ between digits, an exponent and so on). Write it like "1000" or "0.5". You can write it in the Ruby tab.',
     'gui.rubyTab.dnclValidationError':
-        'This code contains constructs not supported in Japanese mode.\nPlease use only supported instructions before switching modes.',
+        'This code contains constructs not supported in the Japanese tab.\nPlease use only supported instructions before opening the Japanese tab.',
     'gui.mobile.drawer.title': 'Menu',
     'gui.mobile.drawer.section.file': 'File',
     'gui.mobile.drawer.section.language': 'Language',
@@ -2001,9 +2081,9 @@ export default {
     'gui.genaiConcierge.convertNgCode': 'This program has a problem',
     'gui.genaiConcierge.fixesTitle': 'What Smalruby fixed:',
     'gui.genaiConcierge.indexHintsTitle':
-        'Note: the indexes may start at 1. In Smalruby Japanese mode, array indices start at 0.',
+        'Note: the indexes may start at 1. In the Japanese tab of Smalruby, array indices start at 0.',
     'gui.genaiConcierge.indexHint':
-        '{access} reads past the end of the array (the last element is {array}[{last}]). If the problem counts from 1, shift the index by 1, like {fixed}.',
+        '{access} reads past the end of the array (the last element is {array}[{last}]). If the problem counts from 1, shift the index by 1, like {fixed}, or write "すべての配列の添字は 1 から始まる。" at the top of the program (the menu "A problem whose indices start at 1" writes it).',
     'gui.genaiConcierge.lineOf': 'Line {line}',
     'gui.genaiConcierge.spriteLineOf': '"{sprite}" line {line}',
     'gui.genaiConcierge.spriteOf': '"{sprite}"',
@@ -2027,6 +2107,8 @@ export default {
     'gui.genaiConcierge.starter.howWrite': 'How should I write ...?',
     'gui.genaiConcierge.kind.howThink': "I don't know how to think about the problem",
     'gui.genaiConcierge.starter.howThink': "In a problem asking for ..., I don't know how to think",
+    'gui.genaiConcierge.kind.examPractice': 'I want to practice with a problem like the exam',
+    'gui.genaiConcierge.starter.examPractice': 'I want to practice a problem like ... of the common test',
     'gui.genaiConcierge.programShow': 'See the program',
     'gui.genaiConcierge.programHide': 'Hide the program',
     'gui.genaiConcierge.reflectionLabel': 'In one line of your own words, write what will change (required)',
@@ -2135,6 +2217,17 @@ export default {
     'gui.meshStatus.practicingShort': 'practicing',
     'gui.meshPractice.blocked': 'The lesson practice partner is working now, so this practice partner rests.',
     'gui.meshPractice.activeLabel': 'Practicing',
+    'gui.smalrubyConsole.title': 'Console',
+    'gui.smalrubyConsole.clear': 'Clear',
+    'gui.smalrubyConsole.close': 'Back to the stage',
+    'gui.smalrubyConsole.inputLabel': 'Type the answer and press Enter',
+    'gui.smalrubyConsole.empty': 'What the program prints appears here.',
+    'gui.smalrubyConsole.showButton': 'Show the console',
+    'gui.smalrubyConsole.hideButton': 'Hide the console',
+    'gui.japaneseRightColumn.program': 'Program of {name}',
+    'gui.japaneseRightColumn.stage': 'the stage',
+    'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',
+    'gui.japaneseRightColumn.hideTargets': 'Hide the sprites and backdrops',
     'gui.meshStatus.button': 'Mesh status and history',
     'gui.menuBar.meshV2Status': 'Show status and history',
     'gui.connection.meshV2.openStatus': 'Status and history',
@@ -2171,22 +2264,40 @@ export default {
     'gui.classroom.overallGrade.average': 'Average',
     'gui.classroom.overallGrade.overall': 'Overall',
     'gui.classroom.overallGrade.fileName': 'overall_grade',
+    'gui.classroom.overallChart.sab': 'S+A+B {count} ({percent})',
+    'gui.classroom.overallChart.sabTarget': 'target {min}% or more',
+    'gui.classroom.overallChart.off': 'Below the target',
+    'gui.classroom.overallChart.graded': 'Of {graded} seats with an overall grade',
+    'gui.classroom.overallChart.now': 'Now',
+    'gui.classroom.overallChart.before': 'When opened',
+    'gui.classroom.overallChart.dots': 'Averages',
+    'gui.classroom.overallChart.cutLine': 'Cut of {grade}',
+    'gui.classroom.overallChart.dragHint': 'Drag a line (or use the arrow keys) to move the cut.',
+    'gui.classroom.overallChart.dotTitle': 'Seat {seat}: {average} ({grade})',
     // 課題の採点の［基準］のタブ（#2425）
     'gui.classroom.gradingRubric.added': 'Scripts added to the starter',
     'gui.classroom.gradingRubric.ai': 'AI',
     'gui.classroom.gradingRubric.answer': 'Right grade',
     'gui.classroom.gradingRubric.cancel': 'Cancel',
     'gui.classroom.gradingRubric.compare': 'Compare the Works',
-    'gui.classroom.gradingRubric.copy': 'Copy from Another Assignment…',
+    'gui.classroom.gradingRubric.copy': 'Copy the Description and Rubric…',
+    'gui.classroom.gradingRubric.copyDescriptionDraft':
+        'The description goes into 2-1 as a draft. You choose there whether the students see it.',
+    'gui.classroom.gradingRubric.copyNoRubric': 'This assignment has no rubric: only the description is copied.',
+    'gui.classroom.gradingRubric.copyNoDescription': 'This assignment has no description: only the rubric is copied.',
+    'gui.classroom.gradingRubric.copyDescription': 'Description',
     'gui.classroom.gradingRubric.copyAssignment': 'Assignment',
     'gui.classroom.gradingRubric.copyChoose': 'Choose…',
     'gui.classroom.gradingRubric.copyClass': 'Class',
     'gui.classroom.gradingRubric.copyDo': 'Copy',
     'gui.classroom.gradingRubric.copyExamples': '{count} examples are copied with it.',
-    'gui.classroom.gradingRubric.copyNone': 'This assignment has no rubric.',
-    'gui.classroom.gradingRubric.copyTitle': 'Copy a rubric from another assignment',
+    'gui.classroom.gradingRubric.copyNone': 'This assignment has no description and no rubric.',
+    'gui.classroom.gradingRubric.copyTitle': 'Copy the description and rubric from another assignment',
     'gui.classroom.gradingRubric.copyWarn': 'The rubric of this assignment is replaced by the copied one.',
-    'gui.classroom.gradingRubric.describe': 'Ask the AI to Guess It',
+    'gui.classroom.gradingRubric.describe': 'Ask the AI to Write a Description',
+    'gui.classroom.gradingRubric.describeCopied':
+        'This description was copied from another assignment (a draft). Choose whether to put it into the description the students see.',
+    'gui.classroom.gradingRubric.describeRewrite': 'Ask the AI to Rewrite the Description',
     'gui.classroom.gradingRubric.describeFix': 'Save as Edited',
     'gui.classroom.gradingRubric.describeOk': 'Right (Save to the Assignment)',
     'gui.classroom.gradingRubric.describeOnlyHere': 'Do Not Save, Use for This Grading Only',
@@ -2200,13 +2311,17 @@ export default {
     'gui.classroom.gradingRubric.descriptionSaveFailed':
         'The description could not be saved to the assignment. It is used for this grading only.',
     'gui.classroom.gradingRubric.differs': 'differs',
-    'gui.classroom.gradingRubric.draft': 'Let the AI Write the Rubric',
+    'gui.classroom.gradingRubric.draft': 'Ask the AI to Draft the Sentences',
     'gui.classroom.gradingRubric.editRubric': 'Rework the Rubric',
     'gui.classroom.gradingRubric.examplesNote':
         '{count} examples (the right grades) are saved with it and given to the AI when grading.',
     'gui.classroom.gradingRubric.fairness': 'Fairness check',
     'gui.classroom.gradingRubric.fairnessNone': 'Nothing to ask: similar works get the same grade.',
-    'gui.classroom.gradingRubric.fairnessRun': 'Check Fairness',
+    'gui.classroom.gradingRubric.fairnessNoWorks': 'There are no works to check for fairness.',
+    'gui.classroom.gradingRubric.fairnessNext': 'Next',
+    'gui.classroom.gradingRubric.proposedNotice': 'The AI has proposed grades. Choose the right grade for each work.',
+    'gui.classroom.gradingRubric.chooseHint': 'Choose the right grade',
+    'gui.classroom.gradingRubric.fairnessRun': 'Ask the AI to Check Fairness',
     'gui.classroom.gradingRubric.groupAsk': 'Change the other {count} works of the group “{group}” to {grade} too?',
     'gui.classroom.gradingRubric.groupNo': 'Only This One',
     'gui.classroom.gradingRubric.groupYes': 'Change {count} More',
@@ -2218,7 +2333,7 @@ export default {
     'gui.classroom.gradingRubric.noExample': 'No example (the AI’s guess)',
     'gui.classroom.gradingRubric.notLoaded': 'Load the submissions (step 1) to see the representative works.',
     'gui.classroom.gradingRubric.openWork': 'Open the Work',
-    'gui.classroom.gradingRubric.propose': 'Show the AI’s Proposals',
+    'gui.classroom.gradingRubric.propose': 'Ask the AI to Propose Grades for the {count} Works',
     'gui.classroom.gradingRubric.reason': 'Reason (a few words, optional)',
     'gui.classroom.gradingRubric.repMeta': '{size} works · seat {seat}',
     'gui.classroom.gradingRubric.reps': 'Representative works ({done}/{total}) — {works} works in {groups} groups',
@@ -2234,5 +2349,24 @@ export default {
         'The starter could not be read: every script of a work counts as added.',
     'gui.classroom.gradingRubric.starterNone':
         'This assignment has no starter: every script of a work counts as added.',
-    'gui.classroom.gradingRubric.working': 'The AI is working…',
+    'gui.classroom.gradingRubric.working': 'Working…',
+    'gui.classroom.gradingRubric.stepsTitle': 'Step 2  Make the rubric (2-1 → 2-4 in order)',
+    'gui.classroom.gradingRubric.stepDescribe': 'Assignment description',
+    'gui.classroom.gradingRubric.stepExamples': 'Give the representative works the right grade',
+    'gui.classroom.gradingRubric.stepFairness': 'Fairness check',
+    'gui.classroom.gradingRubric.stepSentences': 'Rubric sentences',
+    'gui.classroom.gradingRubric.aiDescribe':
+        'From the starter and a few works, it writes a draft of the assignment’s description.',
+    'gui.classroom.gradingRubric.aiDescribeRewrite':
+        'From the starter and a few works, it writes the description again. Saving it overwrites the current one.',
+    'gui.classroom.gradingRubric.aiPropose':
+        'It proposes S/A/B/C and a reason for every representative work. You give the right grade.',
+    'gui.classroom.gradingRubric.aiFairness':
+        'It compares your grades with the other works of each group and asks where they may differ.',
+    'gui.classroom.gradingRubric.aiDraft':
+        'From your right grades, it drafts the S/A/B/C sentences. You fix them and save.',
+    'gui.classroom.gradingRubric.summaryDescribe': 'Description: {text}',
+    'gui.classroom.gradingRubric.summaryExamples': 'Right grades given: {done}/{total}',
+    'gui.classroom.gradingRubric.summaryFairness': 'Answered {count} questions',
+    'gui.classroom.gradingRubric.summarySentences': 'The sentences are saved.',
 };

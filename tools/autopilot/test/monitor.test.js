@@ -40,11 +40,11 @@ test('MONITOR_HTML exposes a "poll now" (即時 tick) control', () => {
     assert.match(MONITOR_HTML, /\/tick['"],\s*\{\s*method:\s*'POST'/);
 });
 
-test('MONITOR_HTML: 並べ方 D — 左に「あなた宛て」、右に状況板、実行履歴とタスクは横の欄（#2404）', () => {
+test('MONITOR_HTML: 並べ方 D — 左に「作業机」、右に Issues、実行履歴とタスクは横の欄（#2404）', () => {
     for (const id of ['sec-inbox', 'sec-board', 'board', 'hist', 'modal', 'drawer', 'viewtabs', 'inbox-q', 'inbox-learn', 'inbox-wait']) {
         assert.match(MONITOR_HTML, new RegExp(`id="${id}"`), id);
     }
-    // あなた宛てが状況板より先（左）。実行履歴は横の欄（drawer）の中
+    // 作業机が Issues より先（左）。実行履歴は横の欄（drawer）の中
     assert.ok(MONITOR_HTML.indexOf('id="sec-inbox"') < MONITOR_HTML.indexOf('id="sec-board"'));
     assert.ok(MONITOR_HTML.indexOf('id="drawer"') < MONITOR_HTML.indexOf('id="hist"'));
     // 件数バッジ（実行履歴 N・タスク N）は上の行にあり、押すと横の欄を開く
@@ -84,6 +84,21 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
     assert.match(MONITOR_HTML, /\[hidden\] \{ display: none !important; \}/);
 });
 
+test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォーカスを戻して「頼みました」を出す（#2525）', () => {
+    // まとめてクリックを受ける所で、#globalmenu の中の button / a（更新・tick・現在地を作る・現在地を開く）なら閉じる
+    assert.match(MONITOR_HTML, /if \(inMenu && inMenu\.id === 'globalmenu'\) \{\s*if \(t\.disabled\) return;\s*closeMenus\(\);\s*document\.getElementById\('globalmenubtn'\)\.focus\(\{ preventScroll: true \}\);\s*return;/);
+    // 行の ⋯（data-mi）は従来どおり先に処理する（上の ⋯ の分岐より前）
+    const iMi = MONITOR_HTML.indexOf('if (t.dataset.mi != null)');
+    const iGlobal = MONITOR_HTML.indexOf("if (inMenu && inMenu.id === 'globalmenu')");
+    assert.ok(iMi > -1 && iMi < iGlobal);
+    // ⋯ のボタン自身の開け閉めは、閉じる分岐より前
+    assert.ok(MONITOR_HTML.indexOf("if (t.id === 'globalmenubtn')") < iGlobal);
+    // 押した直後に toast を出してから fetch する
+    assert.match(MONITOR_HTML, /toast\('tick を頼みました'\);\s*try \{ await fetch\('\/tick'/);
+    assert.match(MONITOR_HTML, /toast\('GitHub からの読み直しを頼みました'\);\s*try \{\s*const r = await fetch\('\/refresh'/);
+    assert.match(MONITOR_HTML, /toast\('現在地を作るよう頼みました'\);\s*try \{ await fetch\('\/current-status'/);
+});
+
 test('MONITOR_HTML: usage に更新からの経過（age）を併記し、据え置き中が分かる（#883）', () => {
     // claudeUsage.updatedAt から経過秒を出す関数がある
     assert.match(MONITOR_HTML, /function usageAge/);
@@ -115,7 +130,7 @@ test('MONITOR_HTML: log モーダルを開いている間 10 秒ごとに自動�
     assert.ok(autoFetches.length >= 1, 'loadLog must fetch /log');
 });
 
-test('MONITOR_HTML: 状況板の行に Size（S/M/L）を出す（#884）', () => {
+test('MONITOR_HTML: Issues の行に Size（S/M/L）を出す（#884）', () => {
     assert.match(MONITOR_HTML, /const sizeBadge = /);
     assert.match(MONITOR_HTML, /small:\s*\['S'/);
     assert.match(MONITOR_HTML, /middle:\s*\['M'/);
@@ -127,7 +142,7 @@ test('MONITOR_HTML: 状況板の行に Size（S/M/L）を出す（#884）', () =
     assert.match(MONITOR_HTML, /\.size-s \{[^}]*var\(--ap-size-s-wash\)/);
     assert.match(MONITOR_HTML, /\.size-l \{[^}]*var\(--ap-size-l-wash\)/);
     assert.match(MONITOR_HTML, /sizeBadge\(it\.size\)/);
-    // 状況板の列（Issue · PR・題名・優先・状態・次の動き・時刻・進み・人間待ち）と空の行の colspan（#2471）
+    // Issues の列（Issue · PR・題名・優先・状態・次の動き・時刻・進み・人間待ち）と空の行の colspan（#2471）
     assert.match(MONITOR_HTML, /<th><\/th><th>Issue · PR<\/th><th>題名<\/th><th>優先<\/th><th>状態<\/th><th>次の動き<\/th><th>時刻<\/th><th>進み<\/th><th>人間待ち<\/th><th><\/th>/);
     assert.match(MONITOR_HTML, /colspan="10"/);
 });
@@ -205,11 +220,29 @@ test('MONITOR_HTML: 上の行に Claude の使用量（名前・アイコン・�
     assert.match(MONITOR_HTML, /minRemaining/);
 });
 
-test('MONITOR_HTML: 状況板の表は列の中で横にスクロールし、ページを横にはみ出さない（#936 / #2404）', () => {
-    assert.match(MONITOR_HTML, /\.tbl-wrap \{ overflow-x: auto; \}/);
+test('MONITOR_HTML: Issues の表は列の中で横にスクロールし、ページを横にはみ出さない（#936 / #2404）', () => {
+    assert.match(MONITOR_HTML, /\.tbl-wrap \{ overflow-x: auto;[^}]*\}/);
     assert.match(MONITOR_HTML, /#board \{ border-collapse: collapse; width: 100%; min-width: \d+px;/);
     // ▲▼ は行に乗せたときだけ見せる（場所は取っておき、列を動かさない・#2471）
     assert.match(MONITOR_HTML, /#board tr:hover \.prio button, #board tr:focus-within \.prio button \{ visibility: visible; \}/);
+});
+
+test('MONITOR_HTML: 横にスクロールしても左の 3 列（開閉・Issue · PR・題名）は残る（#2527）', () => {
+    assert.match(MONITOR_HTML, /#board th:nth-child\(-n\+3\), #board td:nth-child\(-n\+3\) \{ position: sticky; z-index: 1; background-color: var\(--ap-surface\); \}/);
+    // 左上の見出しは縦・横どちらにスクロールしても上に出る
+    assert.match(MONITOR_HTML, /#board th:nth-child\(-n\+3\) \{ z-index: 3;/);
+    assert.match(MONITOR_HTML, /#board th:nth-child\(2\), #board td:nth-child\(2\) \{ left: var\(--stk-l2/);
+    assert.match(MONITOR_HTML, /#board th:nth-child\(3\), #board td:nth-child\(3\) \{ left: var\(--stk-l3[^}]*box-shadow: inset -1px 0 0 var\(--ap-line\)/);
+    // 乗せたとき・子の行でも、固定した列は不透明（透けない）
+    assert.match(MONITOR_HTML, /#board tr:hover > td:nth-child\(-n\+3\) \{ background: linear-gradient\(var\(--ap-tint-1\), var\(--ap-tint-1\)\) var\(--ap-surface\); \}/);
+    assert.match(MONITOR_HTML, /#board tr\.kid > td:nth-child\(-n\+3\) \{ background: var\(--ap-surface-2\); \}/);
+    // 右の列まで広がるセルには境目の線を引かない
+    assert.match(MONITOR_HTML, /#board td\[colspan\] \{ box-shadow: none; \}/);
+    // 表の中の z-index を表の中に閉じ、縦にスクロールしても欄の見出し（.panel-h）の上に出さない
+    assert.match(MONITOR_HTML, /\.tbl-wrap \{ overflow-x: auto; isolation: isolate; \}/);
+    // left は見出しの実際の幅から決め、見出しの大きさが変わるたびに測り直す（横の欄の開け閉めも含む）
+    assert.match(MONITOR_HTML, /function placeStickyCols\(\)/);
+    assert.match(MONITOR_HTML, /new ResizeObserver\(\(\) => placeStickyCols\(\)\); \[\.\.\.document\.querySelectorAll\('#board thead th'\)\]\.slice\(0, 2\)/);
 });
 
 test('MONITOR_HTML: Sub-issues セルは件数 (.sub-count) と %（.sub-pct）を別 span に分割する（#936）', () => {
@@ -465,7 +498,7 @@ test('MONITOR_HTML: 色は :root の --ap-* トークンで持ち、CSS に 16 �
     assert.doesNotMatch(blockedCss, /#[0-9a-fA-F]{3,6}\b|rgba?\(/);
 });
 
-test('MONITOR_HTML: あなた宛ての操作 — AI に任せる（/delegate）・答える（/answer）・数字キー（#2404）', () => {
+test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答える（/answer）・数字キー（#2404）', () => {
     // 「AI に任せる」は人間待ちの行から POST /delegate。失敗は toast に出す
     assert.match(MONITOR_HTML, /postJson\('\/delegate', \{ issue \}\)/);
     assert.match(MONITOR_HTML, /を任せられませんでした: ' \+ e\.message, true/);
@@ -522,13 +555,13 @@ test('MONITOR_HTML: 「AI に直してもらう」は指摘とコメント欄を
     assert.ok(!script.includes('<!--'));
 });
 
-test('MONITOR_HTML: 「あなた宛て」の開け閉め — 印のボタン・細い帯・[ キー・localStorage（#2404）', () => {
+test('MONITOR_HTML: 「作業机」の開け閉め — 印のボタン・細い帯・[ キー・localStorage（#2404 / #2681）', () => {
     // 見出しの切りかえと、閉じたときの帯。どちらも aria-controls で本文を指す
     assert.match(MONITOR_HTML, /id="inboxtoggle" aria-expanded="true" aria-controls="inbox-body"/);
     assert.match(MONITOR_HTML, /id="inbox-rail" aria-expanded="false" aria-controls="inbox-body"/);
-    assert.ok(MONITOR_HTML.includes('title="あなた宛てを閉じる ([)"'));
+    assert.ok(MONITOR_HTML.includes('title="作業机を閉じる ([)"'));
     // 閉じると帯の幅にし、本文を隠す（幅の広い画面だけ）。900px 未満では切りかえを出さない
-    assert.match(MONITOR_HTML, /\.stage\.inbox-closed \{ grid-template-columns: var\(--ap-rail-w\) minmax\(0, 1fr\); \}/);
+    assert.match(MONITOR_HTML, /\.stage\.inbox-closed \{ grid-template-columns: var\(--ap-rail-w\) 12px minmax\(0, 1fr\); \}/);
     assert.match(MONITOR_HTML, /\.paneltoggle \{ display: none;/);
     assert.match(MONITOR_HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.stage \{ transition: none; \} \}/);
     // [ は monitor-inbox.js の isInboxToggleKey で決める。状態は localStorage（try/catch）に覚える
@@ -538,11 +571,66 @@ test('MONITOR_HTML: 「あなた宛て」の開け閉め — 印のボタン・�
     // 数字キー 1 は閉じていれば開く
     assert.match(MONITOR_HTML, /if \(target === 'inbox' && !inboxOpen && wideLayout\(\)\) setInboxOpen\(true\);/);
     // 人間待ちは することごとの欄（forYouModel・#2466）。「EPIC に属さない」を行ごとに書かない
-    assert.match(MONITOR_HTML, /forYouModel\(Object\.assign\(\{\}, d, \{ items \}\), \{ repoUrl \}\)/);
+    assert.match(MONITOR_HTML, /forYouModel\(Object\.assign\(\{\}, d, \{ items \}\), \{ repoUrl, now: Date\.now\(\) \}\)/);
     assert.ok(!MONITOR_HTML.includes("w.from || 'EPIC に属さない'"));
 });
 
-test('MONITOR_HTML: あなた宛ては動詞のボタン → 行の中の確かめ → 行う（#2466）', () => {
+test('MONITOR_HTML: 作業机と Issues の仕切り — ドラッグ・ダブルクリック・キー・幅を覚える（#2681）', () => {
+    // 仕切りは role="separator" でフォーカスでき、テストとスクリプトのための data-testid を持つ
+    assert.match(MONITOR_HTML, /<div class="split" id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="sec-inbox"/);
+    assert.ok(MONITOR_HTML.includes('data-testid="desk-split"'));
+    // 幅は作業机の割合（--desk-w）。900px 未満では仕切りを出さない
+    assert.match(MONITOR_HTML, /grid-template-columns: var\(--desk-w, 36%\) 12px minmax\(0, 1fr\);/);
+    assert.match(MONITOR_HTML, /\.split \{ display: none; \}/);
+    // 判断は monitor-split.js の純粋関数を埋め込んで使う
+    for (const fn of ['clampDeskFrac', 'parseDeskFrac', 'deskDragPlan', 'deskKeyPlan', 'freshnessMark', 'freshSpinPlan']) {
+        assert.match(MONITOR_HTML, new RegExp(`function ${fn}\\(`));
+    }
+    assert.match(MONITOR_HTML, /const plan = deskDragPlan\(ev\.clientX - r\.left, r\.width\);/);
+    assert.match(MONITOR_HTML, /split\.addEventListener\('dblclick', \(\) => setDesk\(true, parseDeskFrac\(null\)\)\);/);
+    // キーは見えている幅（窓に合わせて抑えた割合）から動かす
+    assert.match(MONITOR_HTML, /deskKeyPlan\(e\.key, \{ open: inboxOpen, frac: clampDeskFrac\(deskFrac, w\) \}, w\)/);
+    // 仕切りの案内は自前の .tip だけ（ブラウザの title を重ねない・design-system.md）
+    assert.ok(!/id="split"[^>]*title=/.test(MONITOR_HTML));
+    // 幅は autopilot:deskWidth に、開け閉めは autopilot:inboxOpen のまま。読み書きは try/catch
+    assert.ok(MONITOR_HTML.includes("const DESK_WIDTH_KEY = 'autopilot:deskWidth';"));
+    assert.match(MONITOR_HTML, /try \{ deskFrac = parseDeskFrac\(localStorage\.getItem\(DESK_WIDTH_KEY\)\); \} catch/);
+    assert.match(MONITOR_HTML, /try \{ localStorage\.setItem\(DESK_WIDTH_KEY, String\(deskFrac\)\); \} catch/);
+});
+
+test('MONITOR_HTML: 名前とアイコンは「作業机」と「Issues」、見出しに更新中の印（#2681）', () => {
+    assert.match(MONITOR_HTML, /<h2><svg class="i pico"[^]*?<\/svg>作業机<\/h2>/);
+    assert.match(MONITOR_HTML, /<h2><svg class="i pico"[^]*?<\/svg>Issues<\/h2>/);
+    // 旧名（「あなた宛て」「状況板」）は残さない。文字コードで書くのは、名前の一括置きかえに巻きこまれないため
+    assert.ok(!MONITOR_HTML.includes('\u3042\u306a\u305f\u5b9b\u3066'));
+    assert.ok(!MONITOR_HTML.includes('\u72b6\u6cc1\u677f'));
+    assert.ok(!MONITOR_HTML.includes("'人間の番'], ['board'"));
+    assert.ok(MONITOR_HTML.includes("const defs = [['inbox', '作業机'], ['board', 'Issues'],"));
+    // data-testid は変えない
+    for (const id of ['inbox', 'inbox-rail', 'inbox-toggle', 'board-panel']) assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`));
+    // 印は daemon の ticking / boardRefreshing と、作業机の読み直し（fetch の包みが知らせる）
+    assert.ok(MONITOR_HTML.includes('data-testid="desk-fresh"'));
+    assert.ok(MONITOR_HTML.includes('data-testid="board-fresh"'));
+    assert.match(MONITOR_HTML, /freshSpinFor\('board', Boolean\(d\.ticking \|\| d\.boardRefreshing\), now\)/);
+    assert.match(MONITOR_HTML, /freshnessMark\(\{ busy: boardSpin, at: d\.updatedAt/);
+    assert.match(MONITOR_HTML, /const DESK_READS = \['\/board', '\/blocked', '\/learnings', '\/tasks'\];/);
+    // 古いときは注意の色。reduced-motion では回る速さを落とす
+    assert.match(MONITOR_HTML, /\.fresh\.stale \{ color: var\(--ap-notice\); \}/);
+    assert.match(MONITOR_HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.spin, \.pico\.spinning \{ animation-duration: 2\.4s; \} \}/);
+});
+
+test('MONITOR_HTML: 回る印は 1 秒を超えたときだけ、✓ の場所だけを入れかえる（#2691）', () => {
+    // 判断は freshSpinPlan。境目はイベントが無いのでタイマーで描き直す
+    assert.match(MONITOR_HTML, /const plan = freshSpinPlan\(\{ busySince: s\.busySince, shownSince: s\.shownSince, now \}\);/);
+    assert.match(MONITOR_HTML, /setTimeout\(renderFresh, plan\.recheckInMs \+ 10\)/);
+    // 印は同じ 13px の場所に入れ、文（「HH:MM 時点」）は置きかえない
+    assert.match(MONITOR_HTML, /\.fresh \.slot \{ width: 13px; height: 13px;/);
+    assert.ok(MONITOR_HTML.includes(`'<span class="slot">' + icon + '</span>' + esc(mark.text)`));
+    // 閉じた帯の机のアイコンも同じ規則
+    assert.match(MONITOR_HTML, /rail\.classList\.toggle\('spinning', deskSpin\)/);
+});
+
+test('MONITOR_HTML: 作業机は動詞のボタン → 行の中の確かめ → 行う（#2466）', () => {
     // ボタンを押すと行の中で「これを行います」と確かめ、「行う」で初めて doForYou が動く
     assert.match(MONITOR_HTML, /data-act="fy-ask"/);
     assert.ok(MONITOR_HTML.includes("'<div class=\"fy-confirm\" role=\"status\" data-testid=\"inbox-confirm\"><span>これを行います: '"));
@@ -551,11 +639,43 @@ test('MONITOR_HTML: あなた宛ては動詞のボタン → 行の中の確か�
     assert.match(MONITOR_HTML, /for \(const n of w\.targets\) await delegateIssue\(n, btn\)/);
     // 「押すと」はいつも出し、状態の一文と「押すと」の #N は別タブのリンクにする
     assert.ok(MONITOR_HTML.includes("'<div class=\"fy-happens\"><b>押すと:</b> ' + lr(w.happens)"));
-    assert.ok(MONITOR_HTML.includes("'<div class=\"fy-state\">' + ep + lr(w.state)"));
+    assert.ok(MONITOR_HTML.includes("'<div class=\"fy-state\">' + lr(w.state)"));
     // 人間の番ではないものは最後にたたむ
     assert.ok(MONITOR_HTML.includes('data-testid="inbox-idle"'));
     const ha = require('../src/human-action');
     for (const fn of ha.HUMAN_ACTION_CLIENT_FNS) assert.ok(MONITOR_HTML.includes(String(fn)), fn.name);
+});
+
+test('MONITOR_HTML: 作業机の主ボタンが resolve なら POST /resolve-conflict を呼び、送っている間は押せない（#2524）', async () => {
+    const vm = require('node:vm');
+    const cut = (from, to) => {
+        const i = MONITOR_HTML.indexOf(from);
+        const j = MONITOR_HTML.indexOf(to, i);
+        assert.ok(i > -1 && j > i, from);
+        return MONITOR_HTML.slice(i, j);
+    };
+    const src = cut('async function doForYou(', '\n// 「この EPIC を AI に任せる」')
+        + cut('let resolveRequested = {};', '\n// 楽観的更新');
+    const calls = [];
+    const toasts = [];
+    let refreshed = 0;
+    const ctx = vm.createContext({
+        fyConfirm: 1,
+        findForYou: (n) => (n === 2450 ? { issue: 2450, act: 'resolve', targets: [2457] } : null),
+        rerender: () => {}, toast: (m) => toasts.push(m), refresh: async () => { refreshed++; },
+        window: { open: () => {} },
+        fetch: async (url, opt) => { calls.push([url, opt && opt.method]); return { ok: true, json: async () => ({ ok: true }) }; },
+    });
+    vm.runInContext(src + '\nthis.go = (n, b) => doForYou(n, b);', ctx);
+    const btn = { disabled: false };
+    await ctx.go(2450, btn);
+    // EPIC の行（途中の相談）でも、解消するのは targets[0] の子の PR
+    assert.deepStrictEqual(calls, [['/resolve-conflict?issue=2457', 'POST']]);
+    assert.strictEqual(btn.disabled, true);
+    assert.match(toasts[0], /#2457 のコンフリクト解消を頼みました/);
+    assert.strictEqual(refreshed, 1);
+    // 行の ⋯ の「🔀 コンフリクトを解消」は残す
+    assert.ok(MONITOR_HTML.includes("label: '🔀 コンフリクトを解消'"));
 });
 
 test('MONITOR_HTML: monitor-inbox.js の純粋関数を verbatim で埋め込む（二重定義しない）', () => {
@@ -563,4 +683,44 @@ test('MONITOR_HTML: monitor-inbox.js の純粋関数を verbatim で埋め込む
     for (const fn of inbox.INBOX_CLIENT_FNS) {
         assert.ok(MONITOR_HTML.includes(String(fn)), `${fn.name} should be embedded verbatim`);
     }
+});
+
+test('MONITOR_HTML: 作業机の行は 2 行。1 行目は種類の札と題名だけ（#2483）', () => {
+    // 1 行目: 種類の札と題名だけ（番号のリンク・ボタンを置かない）
+    const title = MONITOR_HTML.match(/'<div class="fy-title" data-testid="inbox-wait-title">' \+ ([^\n]*?) \+ '<\/div>'/);
+    assert.ok(title, 'fy-title の 1 行目がある');
+    assert.doesNotMatch(title[1], /ilink|acts-r|moreBtn|btn/);
+    assert.match(title[1], /^kindChip \+ tipTitle\('span', 'i:' \+ w\.issue/);
+    // 2 行目: 番号のリンク・優先度・親 EPIC・ボタン・「⋯」
+    const meta = MONITOR_HTML.indexOf('\'<div class="fy-meta" data-testid="inbox-wait-meta">\' + ilink(w.issue, w.url)');
+    assert.ok(meta > 0, 'fy-meta の 2 行目は番号のリンクから始まる');
+    const metaEnd = MONITOR_HTML.indexOf("'</span></div>'", meta);
+    const metaSrc = MONITOR_HTML.slice(meta, metaEnd);
+    for (const part of ['gprio', 'parentChip', "'<span class=\"acts-r\">' + btn + moreBtn(w.issue)"]) {
+        assert.ok(metaSrc.includes(part), part);
+    }
+    // 題名は 1 行目の幅いっぱい（行を 3 列の grid にしない）
+    assert.match(MONITOR_HTML, /\.fy-row \{ display: flex; flex-direction: column;/);
+    assert.doesNotMatch(MONITOR_HTML, /\.fy-row \{ display: grid/);
+});
+
+test('MONITOR_HTML: 下の帯に daemon の動作ログを流す（#2668）', () => {
+    // 帯の空いたところに最新の行。入りきらないときは CSS の … で切る
+    assert.match(MONITOR_HTML, /<button type="button" id="dlog" class="dlog" data-testid="daemon-log"/);
+    assert.match(MONITOR_HTML, /footer \.dlog \{[^}]*text-overflow: ellipsis/);
+    // 押すと全文のツールチップ
+    assert.match(MONITOR_HTML, /<div id="dlogtip" role="tooltip" class="titletip" hidden data-testid="daemon-log-tip">/);
+    assert.ok(MONITOR_HTML.includes('function showDaemonLogTip'));
+    // GitHub に触らない軽い口を読む・時刻の整形は daemon-log.js の関数を埋め込む（二重定義しない）
+    assert.ok(MONITOR_HTML.includes("fetch('/daemon-log'"));
+    assert.ok(MONITOR_HTML.includes('function daemonLogClock'));
+    assert.match(MONITOR_HTML, /setInterval\(loadDaemonLog, 2000\)/);
+});
+
+test('MONITOR_HTML: ⋯ の「API の使い方」で /api-usage の集計を表で見せる（#2697）', () => {
+    assert.match(MONITOR_HTML, /<button type="button" role="menuitem" id="apiusage" data-testid="api-usage-open">API の使い方/);
+    assert.match(MONITOR_HTML, /<div id="apimodal" data-testid="api-usage-modal">/);
+    // GitHub に触らない口を読む・表は api-ledger.js の関数を埋め込む（二重定義しない）
+    assert.ok(MONITOR_HTML.includes("fetch('/api-usage'"));
+    assert.ok(MONITOR_HTML.includes('function renderApiUsageHtml'));
 });

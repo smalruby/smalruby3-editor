@@ -189,6 +189,34 @@ const hasUnsavedAssignmentChanges = ({
     return current.length !== saved.length || current.some((key, i) => key !== saved[i]);
 };
 
+/**
+ * ［スターターから説明を作る］ (#2517) can be pressed only when the assignment has a
+ * starter: a new one (file / the open project) or the saved one kept as it is.
+ * @param {string} starterMode - 'none' | 'keep' | 'new'
+ * @returns {boolean} whether there is a starter to read
+ */
+const canDescribeFromStarter = (starterMode) => starterMode === 'keep' || starterMode === 'new';
+
+/**
+ * Whether page 1 already holds text (the draft would replace it, so the teacher is asked first).
+ * @param {Array<object>} pages - editor pages
+ * @returns {boolean} page 1 has more than blanks
+ */
+const pageOneHasText = (pages) => Boolean(pages && pages[0] && String(pages[0].text || '').trim());
+
+/**
+ * The pages with the AI's draft in page 1 (cut to the page limit). Its image and the
+ * other pages stay.
+ * @param {Array<object>} pages - editor pages
+ * @param {string} text - the draft
+ * @returns {Array<object>} new pages
+ */
+const pagesWithDraftDescription = (pages, text) => {
+    const draft = String(text || '').slice(0, MAX_ASSIGNMENT_PAGE_TEXT_LENGTH);
+    if (!pages || pages.length === 0) return [{ text: draft }];
+    return pages.map((page, i) => (i === 0 ? { ...page, text: draft } : page));
+};
+
 export {
     MAX_ASSIGNMENT_PAGES,
     MAX_ASSIGNMENT_PAGE_TEXT_LENGTH,
@@ -197,6 +225,9 @@ export {
     MESH_GROUP_LIMIT_VALUES,
     PEER_VIEW_VALUES,
     buildAssignmentPayload,
+    canDescribeFromStarter,
+    pageOneHasText,
+    pagesWithDraftDescription,
     hasUnsavedAssignmentChanges,
     normalizeMeshGroupLimit,
     normalizePeerView,

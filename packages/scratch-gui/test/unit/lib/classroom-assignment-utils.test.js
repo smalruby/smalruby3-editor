@@ -5,6 +5,9 @@ import {
     MAX_ASSIGNMENT_PAGE_TEXT_LENGTH,
     PEER_VIEW_VALUES,
     buildAssignmentPayload,
+    canDescribeFromStarter,
+    pageOneHasText,
+    pagesWithDraftDescription,
     hasUnsavedAssignmentChanges,
     normalizeMeshGroupLimit,
     normalizePeerView,
@@ -243,5 +246,30 @@ describe('hasUnsavedAssignmentChanges (#2089 N3)', () => {
         expect(
             hasUnsavedAssignmentChanges({ ...base, pages: [{ text: 'p', imageKey: 'k1', imageUrl: 'https://x/2' }] }),
         ).toBe(false);
+    });
+});
+
+describe('the description drafted from the starter (#2517)', () => {
+    test('can be made only when there is a starter (new or kept)', () => {
+        expect(canDescribeFromStarter('new')).toBe(true);
+        expect(canDescribeFromStarter('keep')).toBe(true);
+        expect(canDescribeFromStarter('none')).toBe(false);
+    });
+
+    test('page 1 has text when it holds more than blanks', () => {
+        expect(pageOneHasText([{ text: 'こんにちは' }])).toBe(true);
+        expect(pageOneHasText([{ text: '  \n' }, { text: 'p2' }])).toBe(false);
+        expect(pageOneHasText([])).toBe(false);
+    });
+
+    test('the draft goes into page 1 (cut to the page limit); its image and the other pages stay', () => {
+        const pages = [{ text: 'old', imageKey: 'k', imageUrl: 'u' }, { text: 'p2' }];
+        expect(pagesWithDraftDescription(pages, 'new')).toEqual([
+            { text: 'new', imageKey: 'k', imageUrl: 'u' },
+            { text: 'p2' },
+        ]);
+        expect(pagesWithDraftDescription([], 'x')).toEqual([{ text: 'x' }]);
+        const long = 'あ'.repeat(MAX_ASSIGNMENT_PAGE_TEXT_LENGTH + 20);
+        expect(pagesWithDraftDescription([{ text: '' }], long)[0].text).toHaveLength(MAX_ASSIGNMENT_PAGE_TEXT_LENGTH);
     });
 });

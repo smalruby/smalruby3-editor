@@ -184,6 +184,8 @@ const BUTTON_MESSAGES = {
  * @param {?object} props.readiness - じゅんびチェックの結果（#2299。じゅんびチェックの「できた！」だけ）。全部 1 回で
  *   正解なら「じゅんび OK！」、ほかは正解の数と「おすすめ」のチャレンジ（押すとそのチャレンジを開く）。
  * @param {?Function} props.onOpenRecommended - 「おすすめ」のチャレンジを開く（チャレンジ id を渡す）。
+ * @param {?{left: number, maxWidth: number}} props.placement - 置く場所（練習用の基板のパネルを避けるとき・#2672）。
+ *   無ければ CSS の既定の場所（画面の上の真ん中）。
  * @param {object} props.intl - react-intl。
  * @returns {React.ReactElement} toast。
  */
@@ -207,6 +209,7 @@ const LessonCompletedToast = ({
     onSkipLesson = null,
     readiness = null,
     onOpenRecommended = null,
+    placement = null,
     intl,
 }) => {
     const handleOpenRecommended = useCallback(
@@ -248,6 +251,7 @@ const LessonCompletedToast = ({
             })}
             role="status"
             hidden={hidden}
+            style={placement ? { left: `${placement.left}px`, maxWidth: `${placement.maxWidth}px` } : null}
             data-testid="lesson-completed-toast"
             data-action={action}
             data-assignment-cleared={assignmentCleared ? 'true' : 'false'}
@@ -457,6 +461,11 @@ LessonCompletedToast.propTypes = {
     skipLesson: PropTypes.shape({ lessonNumber: PropTypes.number.isRequired }),
     // 「おすすめ」のチャレンジを開く（チャレンジ id）。readiness があるときだけ
     onOpenRecommended: PropTypes.func,
+    // 置く場所（練習用の基板のパネルを避けるとき・#2672）。無ければ画面の上の真ん中
+    placement: PropTypes.shape({
+        left: PropTypes.number.isRequired,
+        maxWidth: PropTypes.number.isRequired,
+    }),
     // じゅんびチェックの結果（containers/lesson-goal-watcher.jsx が lib/lessons/readiness.js から作る）
     readiness: PropTypes.shape({
         allCorrect: PropTypes.bool.isRequired,

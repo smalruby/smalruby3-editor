@@ -166,12 +166,16 @@ function packageCommands(dir, files, info) {
 }
 
 /**
- * リポジトリ root で流すコマンド。秘密の検査は軽いのでいつも流す。
+ * リポジトリ root で流すコマンド。秘密の検査と `.claude/rules` の paths の検査は軽いのでいつも流す
+ * （paths の検査は、ルールの見本にしたファイルを動かしたときにも落ちる）。
  * @param {string[]} files 変えたファイル（root からの相対パス・全部）
  * @returns {{cwd:string, args:string[]}[]}
  */
 function rootCommands(files) {
-    const cmds = [{ cwd: '.', args: ['npm', 'run', 'lint:secrets'] }];
+    const cmds = [
+        { cwd: '.', args: ['npm', 'run', 'lint:secrets'] },
+        { cwd: '.', args: ['npm', 'run', 'lint:rules'] },
+    ];
     if (files.some(f => HOSTING_TEST_RE.test(f))) {
         cmds.push({ cwd: '.', args: ['npm', 'run', 'test:hosting-scripts'] });
     }

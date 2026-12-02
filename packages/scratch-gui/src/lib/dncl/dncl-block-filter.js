@@ -1,7 +1,8 @@
 // === Smalruby: This file is Smalruby-specific (DNCL block filter) ===
 
 /**
- * Blocks allowed in DNCL mode.
+ * Blocks allowed in DNCL mode: only the blocks the Japanese can write and turn back into the
+ * same blocks (docs/dncl/README.md, "関連ブロック").
  *
  * Each entry is a block opcode or prefix pattern (ending with `_`).
  * Prefix patterns match all blocks in that category
@@ -17,33 +18,25 @@ const DNCL_ALLOWED_BLOCKS = [
     // Operators: all
     'operator_',
 
-    // Looks: 表示する only (say with duration)
-    'looks_sayforsecs',
+    // No looks and sensing blocks: 表示する and 【外部からの入力】 are the console only, not
+    // "say" and "ask and wait" of the stage (#2623).
 
-    // Sensing: 【外部からの入力】 only (ask/answer)
-    'sensing_askandwait',
-    'sensing_answer',
+    // Console: 表示する and 【外部からの入力】 (docs/dncl/design.md, chapter 5)
+    'smalrubyConsole_',
 
-    // Variables: all
+    // Variables: no "show variable" / "hide variable" (the Japanese has no stage, #2629)
     'data_variable',
     'data_setvariableto',
     'data_changevariableby',
-    'data_showvariable',
-    'data_hidevariable',
 
-    // Lists: all
+    // Lists: the ones the Japanese writes (`L[i]`, `L に x を追加する`, `要素数(L)`, `含む(L, x)`).
+    // No "delete", "delete all", "insert", "item # of", "show list" and "hide list" (#2629).
     'data_listcontents',
     'data_addtolist',
-    'data_deleteoflist',
-    'data_deletealloflist',
-    'data_insertatlist',
     'data_replaceitemoflist',
     'data_itemoflist',
-    'data_itemnumoflist',
     'data_lengthoflist',
     'data_listcontainsitem',
-    'data_showlist',
-    'data_hidelist',
 
     // Procedures (My Blocks): all
     'procedures_definition',
@@ -69,7 +62,7 @@ const isDnclAllowedBlock = (opcode) =>
 /**
  * Categories that are completely hidden in DNCL mode.
  */
-const DNCL_HIDDEN_CATEGORIES = ['motion', 'sound', 'events'];
+const DNCL_HIDDEN_CATEGORIES = ['motion', 'looks', 'sound', 'events', 'sensing'];
 
 /**
  * Check if a category is hidden in DNCL mode.

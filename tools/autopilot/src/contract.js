@@ -81,10 +81,20 @@ const MAX_OPTIONS = 10;
 function validateQuestions(obj, errors) {
     if (obj.questions == null) return;
     if (obj.signal !== 'hitl') { errors.push('questions is allowed only when signal=hitl'); return; }
-    const qs = obj.questions;
+    errors.push(...questionListErrors(obj.questions));
+}
+
+/**
+ * 質問の一覧（`questions`）そのものの検証。worker の結果と `bin/autopilot-ask`（#2565）が同じ形を通るように、
+ * 形の検証はここ 1 か所に置く。
+ * @param {*} qs
+ * @returns {string[]} エラー（空なら正しい）
+ */
+function questionListErrors(qs) {
+    const errors = [];
     if (!Array.isArray(qs) || qs.length === 0 || qs.length > MAX_QUESTIONS) {
         errors.push(`questions must be an array of 1..${MAX_QUESTIONS} items`);
-        return;
+        return errors;
     }
     const ids = new Set();
     qs.forEach((q, i) => {
@@ -110,6 +120,7 @@ function validateQuestions(obj, errors) {
         });
         if (q.recommended != null && !keys.has(q.recommended)) errors.push(`${at}.recommended must be one of the option keys`);
     });
+    return errors;
 }
 
 /**
@@ -162,7 +173,26 @@ function validateResult(obj) {
 }
 
 /**
- * 結果ファイルを読んで検証して返す。
+ * 結果ペイロードの小さな書き漏れを、検証の前に補う（#2632）。
+ * - `signal=hitl` で `reason` が無い（空）が `summary` があるときは、`summary` を理由として受ける。
+ *   worker は人間に返そうとしているのに、理由の書き漏れだけで Blocked にすると、人間がモニターで
+ *   「止まった」と見て、何をすればよいか分からなくなる（AWS SSO が切れて Bot のトークンが取れない review の
+ *   worker で実際に起きた）。`summary` も空なら補わず、validateResult が不正とする。
+ * 入力は変えず、補ったときだけ新しいオブジェクトを返す。
+ * @param {object} obj パース済み JSON
+ * @returns {object}
+ */
+function normalizeResult(obj) {
+    if (typeof obj !== 'object' || obj === null || obj.signal !== 'hitl') return obj;
+    // 文字列でない reason は書き漏れではないので補わない（validateResult が不正とする）
+    if (obj.reason != null && typeof obj.reason !== 'string') return obj;
+    if (typeof obj.reason === 'string' && obj.reason.trim()) return obj;
+    if (typeof obj.summary !== 'string' || !obj.summary.trim()) return obj;
+    return { ...obj, reason: obj.summary };
+}
+
+/**
+ * 結果ファイルを読んで検証して返す。書き漏れは normalizeResult で補ってから検証する。
  * @param {string} filePath
  * @returns {{ok: boolean, result?: object, errors: string[]}}
  */
@@ -179,6 +209,7 @@ function readResultFile(filePath) {
     } catch (e) {
         return { ok: false, errors: [`result file is not valid JSON: ${e.message}`] };
     }
+    obj = normalizeResult(obj);
     const { ok, errors } = validateResult(obj);
     return ok ? { ok: true, result: obj, errors: [] } : { ok: false, errors };
 }
@@ -204,5 +235,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, validateResult, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

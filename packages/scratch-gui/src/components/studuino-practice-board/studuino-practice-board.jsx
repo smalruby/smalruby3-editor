@@ -162,7 +162,50 @@ const sensorMessages = defineMessages({
 // スライダーで変えるセンサー（拡張機能の選択肢と同じ順）
 const ANALOG_SENSOR_PORTS = ['A6', 'A4', 'A5', 'A7'];
 
-const MOTOR_SYMBOLS = { normal: '↻', reverse: '↺', stop: '■' };
+const MOTOR_DIRECTIONS = ['normal', 'reverse', 'stop'];
+
+// DC モーターの印の大きさ（px）。文字の大きさの記号では小さすぎて見分けにくかった（#2673）。
+// 絵の上下の余白は viewBox で切って、行の高さを増やしすぎない（1300×600 でパネルがカメラのボタンにかからないように）
+const MOTOR_ICON_WIDTH = 22;
+const MOTOR_ICON_HEIGHT = 18;
+
+/**
+ * DC モーターの向きの印。正転 = 右回りの矢印、逆転 = 左回りの矢印、停止 = 四角。
+ * 色はクラス（motor-normal など）の currentColor で付ける。
+ * @param {object} props - props.
+ * @param {string} props.direction - 'normal' / 'reverse' / 'stop'。
+ * @param {string} props.port - M1 または M2。
+ * @returns {React.ReactElement} 印の絵。
+ */
+const MotorIcon = ({ direction, port }) => {
+    const arrow = (
+        <g fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5">
+            <path d="M11 4 A7 7 0 1 1 4 11" />
+            <polygon fill="currentColor" points="4 6.5 0.75 12 7.25 12" strokeLinejoin="round" strokeWidth="1" />
+        </g>
+    );
+    return (
+        <svg
+            aria-hidden="true"
+            className={classNames(styles.motorIcon, styles[`motor-${direction}`])}
+            data-icon={direction}
+            data-testid={`studuino-practice-board-motor-${port}-icon`}
+            height={MOTOR_ICON_HEIGHT}
+            viewBox="0 2 22 18"
+            width={MOTOR_ICON_WIDTH}
+        >
+            {direction === 'stop' && <rect fill="currentColor" height="12" rx="2" width="12" x="5" y="5" />}
+            {direction === 'normal' && arrow}
+            {/* 逆転は正転の矢印を左右に裏返す */}
+            {direction === 'reverse' && <g transform="matrix(-1 0 0 1 22 0)">{arrow}</g>}
+        </svg>
+    );
+};
+
+MotorIcon.propTypes = {
+    direction: PropTypes.oneOf(MOTOR_DIRECTIONS).isRequired,
+    port: PropTypes.string.isRequired,
+};
 
 /**
  * サーボの角度の簡単な針（半円の上を 0°=右・180°=左に動く）。
@@ -419,7 +462,7 @@ const StuduinoPracticeBoard = ({
                         </div>
                         {['M1', 'M2'].map((port) => {
                             const motor = motors[port] || { direction: 'stop', speed: 0 };
-                            const direction = MOTOR_SYMBOLS[motor.direction] ? motor.direction : 'stop';
+                            const direction = MOTOR_DIRECTIONS.includes(motor.direction) ? motor.direction : 'stop';
                             const stateMessage = {
                                 normal: messages.motorNormal,
                                 reverse: messages.motorReverse,
@@ -433,15 +476,11 @@ const StuduinoPracticeBoard = ({
                                     key={port}
                                 >
                                     <span className={styles.output}>
-                                        <span
-                                            aria-hidden="true"
-                                            className={classNames(styles.symbol, styles[`motor-${direction}`])}
-                                        >
-                                            {MOTOR_SYMBOLS[direction]}
-                                        </span>
+                                        <MotorIcon direction={direction} port={port} />
                                         {intl.formatMessage(messages.motor, { port })}
                                     </span>
-                                    <span className={styles.state}>
+                                    {/* 状態の文字も印と同じ色にして、向きを見分けやすくする */}
+                                    <span className={classNames(styles.state, styles[`motor-${direction}`])}>
                                         {intl.formatMessage(stateMessage, { speed: motor.speed })}
                                     </span>
                                 </div>

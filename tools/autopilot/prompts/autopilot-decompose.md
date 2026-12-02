@@ -43,7 +43,7 @@ EPIC の子をさらに分解するとき（`AUTOPILOT_EPIC_FLOW=1`）は分解�
 ### 0. 既存状態を確認（propose / create の判定）
 
 ```bash
-GH_TOKEN="$(bin/bot-token)" gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
+bin/bot-gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
   --json title,body,comments,labels
 ```
 
@@ -146,7 +146,7 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
 0. **assignee を確定する**（未 assign 対策・#914）。EPIC 自身の assignee を引き継ぐ:
 
    ```bash
-   assignee=$(GH_TOKEN="$(bin/bot-token)" gh issue view "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO" \
+   assignee=$(bin/bot-gh issue view "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO" \
      --json assignees --jq '.assignees[0].login // empty')
    ```
 
@@ -156,24 +156,25 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
 
 1. 各 leaf について sub-issue を作成し、**EPIC に親子リンク**する。**依存がある leaf は
    本文の先頭に依存ディレクティブを 1 行含める**（B-2 の記法）。**assignee が取得できていれば
-   必ず `--assignee` を付ける**（未 assign だと daemon の `ownsItem` に拾われず誰も着手しない）:
+   必ず `--assignee` を付ける**（未 assign だと daemon の `ownsItem` に拾われず誰も着手しない）。
+   **題名は日本語で書く**（`feat(<scope>): <日本語の要約>`。型と範囲だけ英語。`.claude/rules/communication.md`）:
 
    ```bash
    assign_args=(); [ -n "$assignee" ] && assign_args=(--assignee "$assignee")
 
    # 依存の無い基盤 leaf
-   url=$(GH_TOKEN="$(bin/bot-token)" gh issue create --repo "$AUTOPILOT_REPO" --title "<title>" \
+   url=$(bin/bot-gh issue create --repo "$AUTOPILOT_REPO" --title "<title>" \
      --body "<scope>"$'\n\nPart of #'"$AUTOPILOT_ISSUE" "${assign_args[@]}")
 
    # 依存のある後続 leaf は本文の "行頭" にディレクティブを置く（$prev は先行 leaf の番号）
    # ↓ 実際の本文では "autopilot-after"（ハイフンのみ・スペース無し）で書くこと
-   url=$(GH_TOKEN="$(bin/bot-token)" gh issue create --repo "$AUTOPILOT_REPO" --title "<title>" \
+   url=$(bin/bot-gh issue create --repo "$AUTOPILOT_REPO" --title "<title>" \
      --body "<!-- autopilot-after: #$prev -->"$'\n\n'"<scope>"$'\n\nPart of #'"$AUTOPILOT_ISSUE" "${assign_args[@]}")
 
    num=$(basename "$url")
-   dbid=$(GH_TOKEN="$(bin/bot-token)" gh api repos/$AUTOPILOT_REPO/issues/$num --jq .id)
-   GH_TOKEN="$(bin/bot-token)" gh api --method POST repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/sub_issues -F sub_issue_id="$dbid"
-   GH_TOKEN="$(bin/bot-token)" gh issue edit "$num" --repo "$AUTOPILOT_REPO" --add-label "🤖 autopilot"
+   dbid=$(bin/bot-gh api repos/$AUTOPILOT_REPO/issues/$num --jq .id)
+   bin/bot-gh api --method POST repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/sub_issues -F sub_issue_id="$dbid"
+   bin/bot-gh issue edit "$num" --repo "$AUTOPILOT_REPO" --add-label "🤖 autopilot"
    ```
 
    - **EPIC の `autopilot-base:`**（統合ブランチ）は、infra 以外の leaf の本文の行頭に**同じ値で
@@ -253,6 +254,10 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
+  Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
+  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
@@ -266,7 +271,7 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
 - **EPIC は完了させない**（子が全部 done になるまで In Progress）。本スキルは分解までで、EPIC を Close しない。
 - size は **leaf にのみ**付ける（EPIC は付けない）。
 - `AskUserQuestion` を使わない。承認は HITL（番兵 + コメント）で待つ。
-- `gh` には `GH_TOKEN="$(bin/bot-token)"`、コミットは `bin/bot-git`。
+- `gh` は `bin/bot-gh` で呼ぶ、コミットは `bin/bot-git`。
 
 ---
 

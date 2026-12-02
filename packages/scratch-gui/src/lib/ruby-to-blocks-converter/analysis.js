@@ -45,6 +45,7 @@ const LOCAL_NAME_NODE_TYPES = new Set([
 ]);
 const STRING_VALUE_NODE_TYPES = new Set(['StringNode', 'InterpolatedStringNode']);
 // Calls whose value is always a String (issue #1659): `gets` / `answer` (no receiver), and `x.to_s`.
+// `console.gets` is also one (`isConsoleReceiver`, issue #2610).
 const STRING_CALLS_WITHOUT_RECEIVER = new Set(['gets', 'answer']);
 // The variables a multiple assignment can set, and the kind of each (issue #1814).
 const MULTI_WRITE_TARGET_SCOPES = {
@@ -107,7 +108,21 @@ const lineFinderOf = (source) => {
 };
 
 /**
+ * Whether a prism node is the receiver `console` (no receiver, no arguments), as in
+ * `console.gets` (issue #2610).
+ * @param {?object} node - The prism node of the receiver.
+ * @returns {boolean} true if the node is `console`.
+ */
+const isConsoleReceiver = (node) =>
+    nodeTypeName(node) === 'CallNode' &&
+    String(node.name) === 'console' &&
+    !node.receiver &&
+    !node.arguments_ &&
+    !node.block;
+
+/**
  * Whether a prism node is a value that is always a String: a string literal, `gets`, `answer`,
+ * `console.gets` (`【外部からの入力】` of the Japanese mode),
  * `x.to_s`, or `x + "literal"` (so `a = a + "x"` keeps `a` a String, issue #1659).
  * @param {object} node - The prism node of the value.
  * @returns {boolean} true if the value is a String.
@@ -124,6 +139,7 @@ const isStringValueNode = (node) => {
     }
     if (args.length > 0) return false;
     if (name === 'to_s') return true;
+    if (name === 'gets' && isConsoleReceiver(node.receiver)) return true;
     return !node.receiver && STRING_CALLS_WITHOUT_RECEIVER.has(name);
 };
 

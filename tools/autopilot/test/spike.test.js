@@ -193,8 +193,8 @@ test('renderHumanWaitCell: 🙋 の欄を理由つきで出す', () => {
     assert.ok(!xss.includes('<b>x</b>') && !xss.includes('"><x'));
 });
 
-test('MONITOR_HTML: 状況板の人間待ちの欄は理由つきの印（埋め込み関数が自己完結）', () => {
-    // 人間待ちのまとめは「あなた宛て」の行（monitor-inbox.js の inboxModel）に移した（#2404）
+test('MONITOR_HTML: Issues の人間待ちの欄は理由つきの印（埋め込み関数が自己完結）', () => {
+    // 人間待ちのまとめは「作業机」の行（monitor-inbox.js の inboxModel）に移した（#2404）
     assert.match(MONITOR_HTML, /renderHumanWaitCell\(it, HUMAN_WAIT_REASONS\)/);
     assert.match(MONITOR_HTML, /function inboxModel\(board, learnings\)/);
     // 埋め込んだ関数だけでブラウザ側と同じ HTML が作れる（外部の定数に依存しない）

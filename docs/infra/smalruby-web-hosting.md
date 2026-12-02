@@ -117,8 +117,10 @@ ACM の DNS 検証は、公開 DNS から検証レコード（CNAME）が引け�
   `Last-Modified` から勝手に鮮度を見積もって古い `index.html` を使い続けることがある。
   `no-cache` だけを付けるとエッジにも残らない（MinTTL が 0 のため）。
 - ファイル名にハッシュが付いたもの（`*.<hash>.js`、`static/assets/*.<hash>.*`。
-  `/\.[0-9a-f]{8,}\./`）は
-  `Cache-Control: public, max-age=31536000, immutable` を付ける。
+  `/\.[0-9a-f]{8,}\./`）と、パスに版や `assetId`（md5）があるもの（`static/monaco/<版>/**`、
+  `static/smalruby-assets/<md5>.*`）は `Cache-Control: public, max-age=31536000, immutable` を付ける。
+  ブロックのアイコン（`static/blocks-media/**`）は `public, max-age=86400, stale-while-revalidate=604800`。
+  判定は `scripts/cache-policy.mjs` の 1 か所（表と理由は `docs/hosting/README.md` の「キャッシュ」）。
 - 置き直したら `/<slug>/*` を invalidation する（すぐに反映させたいとき）。
 - gui の JS（プレビューは `gui.js`、本番は `gui.<hash>.js`）は、事前に圧縮した `.br`（brotli q11）と
   `.gz`（gzip -9）も隣に置く。CloudFront は 10,000,000 バイトを超えるファイルを圧縮しないため。
@@ -183,7 +185,7 @@ aws s3 rm "s3://$BUCKET/test/index.html"
 | リソース | 内容 |
 |---|---|
 | S3 バケット `SiteBucket` | Block Public Access 全部 ON・`enforceSSL`・**バージョニングあり**。上書き・削除された古い版は 30 日で消し、残った削除マーカーも片付ける。**いまの版は期限で消さない**（プレビューとの違い）。`removalPolicy` は **`RETAIN`**（下の「本番のバケットを RETAIN にする理由」） |
-| CloudFront `SiteDistribution` | 代替ドメインは `smalruby.app` だけ（`www.smalruby.app` は今は無いので付けない）。証明書は `SiteCertificate`、TLS 1.2 以上（`TLSv1.2_2021`）・SNI。オリジンは S3 + OAC。viewer-request はプレビューと同じコード（`lib/functions/preview-viewer-request.js`）の別の関数 `SiteViewerRequest`（定額プランの配信には、ほかの配信に付いている関数を付けられない）。`/` → `/index.html`、拡張子の無い URL（`/admin` など）は `/<path>/` へ 301（規則は `docs/hosting/README.md` の「拡張子の無い URL」）。gui の JS（`/gui.<hash>.js`）は `Accept-Encoding` に応じて事前圧縮版の `.br` / `.gz` へ書きかえる（「URI の書きかえと `Vary`」）。存在しないファイル（S3 が返す 403 と 404）は、カスタムエラー応答で `/404.html` を応答コード 404 で返す（エラーのキャッシュは 60 秒。`SITE_NOT_FOUND_PAGE_PATH` / `SITE_ERROR_CACHING_MIN_TTL_SECONDS`。ページはビルドの `packages/scratch-gui/pages/404.html`）。CloudFront の定額プラン（Pro）に入れるため、カスタムのキャッシュポリシーと応答ヘッダポリシーは使わない（定額プランでは使えない）。キャッシュポリシーは AWS 管理の `CachingOptimized`（キーはプレビューと同じくクエリ文字列・ヘッダ・Cookie なし・gzip / br。TTL は CI が付ける `Cache-Control` に従う。**`Cache-Control` が無いと既定の 1 日**になる点がプレビューと違う）。HSTS（1 年・`includeSubDomains` なし）と `X-Content-Type-Options: nosniff` は viewer-response 関数（`lib/functions/site-viewer-response.js`）で付ける。同じ関数が、`Content-Encoding` のある応答（事前圧縮版）に `Vary: Accept-Encoding` も付ける（関数はオリジンのエラー（4xx / 5xx）と viewer-request 関数が返す 301 では動かないので、それらには付かない）。HTTP/2 と HTTP/3、Price Class は All（定額プランは料金クラスを持たない）。配信は定額プラン Pro に入っている。WAF の Web ACL（`SITE_WEB_ACL_ARN`・`CreatedByCloudFront-...`）はプランが作って配信に付けたもので、CDK は作らず `webAclId` で ARN を参照するだけ（消さない・中身を変えない。外すとプランの条件から外れる。変えるときはコンソールでプランと付いている Web ACL を確かめてから定数を書き換える）。標準ログ（従来の S3 配信・Cookie なし）を `SiteLogBucket` の `cloudfront/smalruby.app/` に出す |
+| CloudFront `SiteDistribution` | 代替ドメインは `smalruby.app` だけ（`www.smalruby.app` は今は無いので付けない）。証明書は `SiteCertificate`、TLS 1.2 以上（`TLSv1.2_2021`）・SNI。オリジンは S3 + OAC。viewer-request はプレビューと同じコード（`lib/functions/preview-viewer-request.js`）の別の関数 `SiteViewerRequest`（定額プランの配信には、ほかの配信に付いている関数を付けられない）。`/` → `/index.html`、拡張子の無い URL（`/admin` など）は `/<path>/` へ 301、前の配信の入口 `/ja.html` は `/` へ 301（規則は `docs/hosting/README.md` の「拡張子の無い URL」）。gui の JS（`/gui.<hash>.js`）は `Accept-Encoding` に応じて事前圧縮版の `.br` / `.gz` へ書きかえる（「URI の書きかえと `Vary`」）。存在しないファイル（S3 が返す 403 と 404）は、カスタムエラー応答で `/404.html` を応答コード 404 で返す（エラーのキャッシュは 60 秒。`SITE_NOT_FOUND_PAGE_PATH` / `SITE_ERROR_CACHING_MIN_TTL_SECONDS`。ページはビルドの `packages/scratch-gui/pages/404.html`）。CloudFront の定額プラン（Pro）に入れるため、カスタムのキャッシュポリシーと応答ヘッダポリシーは使わない（定額プランでは使えない）。キャッシュポリシーは AWS 管理の `CachingOptimized`（キーはプレビューと同じくクエリ文字列・ヘッダ・Cookie なし・gzip / br。TTL は CI が付ける `Cache-Control` に従う。**`Cache-Control` が無いと既定の 1 日**になる点がプレビューと違う）。HSTS（1 年・`includeSubDomains` なし）と `X-Content-Type-Options: nosniff` は viewer-response 関数（`lib/functions/site-viewer-response.js`）で付ける。同じ関数が、`Content-Encoding` のある応答（事前圧縮版）に `Vary: Accept-Encoding` も付ける（関数はオリジンのエラー（4xx / 5xx）と viewer-request 関数が返す 301 では動かないので、それらには付かない）。HTTP/2 と HTTP/3、Price Class は All（定額プランは料金クラスを持たない）。配信は定額プラン Pro に入っている。WAF の Web ACL（`SITE_WEB_ACL_ARN`・`CreatedByCloudFront-...`）はプランが作って配信に付けたもので、CDK は作らず `webAclId` で ARN を参照するだけ（消さない・中身を変えない。外すとプランの条件から外れる。変えるときはコンソールでプランと付いている Web ACL を確かめてから定数を書き換える）。標準ログ（従来の S3 配信・Cookie なし）を `SiteLogBucket` の `cloudfront/smalruby.app/` に出す |
 | ACM 証明書 `SiteCertificate` | `smalruby.app`（SAN なし）。CloudFront 用なので us-east-1 に、`DnsValidatedCertificate` で作り、`SiteHostedZone` で DNS 検証する（検証の CNAME はこのゾーンに書かれる）。スタックは分けない。ネームサーバーを Route 53 に変えてから足した（変える前だと検証が終わらず、デプロイが証明書を待ち続けて失敗する。プレビューの「証明書を後から足した理由」と同じ） |
 | S3 バケット `SiteLogBucket` | アクセスログ専用。Block Public Access 全部 ON・SSE-S3・`enforceSSL`。標準ログは ACL で書き込まれるので Object Ownership は `BucketOwnerPreferred`（ACL を無効にしない）。`SITE_ACCESS_LOG_RETENTION_DAYS`（30 日）を過ぎたログは消す。バージョニングなし・`removalPolicy` は `DESTROY`（ログが無くても配信は止まらない。中身が残っている間は削除が失敗して止まる）。方式を選んだ理由と個人情報の扱いは [`docs/hosting/README.md`](../hosting/README.md) の「アクセスログ（段 5）」 |
 | CI 用ロール `SiteDeployRole` | 既存の GitHub OIDC プロバイダを参照。信頼は `repo:smalruby/smalruby3-editor:ref:refs/heads/develop` と `...:environment:prod` だけ（プレビューより狭い）。権限はこのバケットの `ListBucket` / `PutObject` / `DeleteObject` と、このディストリビューションの invalidation だけ |
@@ -241,12 +243,13 @@ aws s3 rm "s3://$BUCKET/index.html"
   warning を出して飛ばす（GitHub Pages への配置は続ける）。
 - ジョブに `id-token: write` を足すため、ジョブの `permissions` で workflow の権限（`contents` / `issues` /
   `pull-requests` の write）も書き直している（ジョブに書くと workflow の分は引き継がれない）。
-- 置き方はプレビューと同じ「CI がアップロードするときの約束」: ハッシュ付きのファイルは
-  `public, max-age=31536000, immutable`、それ以外は `max-age=0, s-maxage=60`。`.wasm` / `.mjs` / `.hex` は
+- 置き方はプレビューと同じ「CI がアップロードするときの約束」（`scripts/cache-policy.mjs`）: ハッシュ・版・md5 が
+  パスにあるものは `public, max-age=31536000, immutable`、ブロックのアイコンは 1 日、それ以外は `max-age=0, s-maxage=60`。`.wasm` / `.mjs` / `.hex` は
   `Content-Type` を明示する。gui の JS の `.br` / `.gz` も置く（上の約束の最後の項目）。最後に
-  `--delete --size-only` で古いファイルを消す。
+  新しいビルドに無いものを片付ける（ハッシュ付きと版付きの Monaco は最後に置いてから 14 日残す。
+  `scripts/prune-old-assets.mjs`・`docs/hosting/README.md` の「前のビルドのファイルを残す」）。
 - 本体（`packages/scratch-gui/dist`）はバケットの直下、管理 SPA（`packages/admin/build`）は `admin/` に置く。
-  本体の `--delete` は `admin/*` を除き、管理 SPA の `--delete` は `admin/` の中だけに効く。
+  本体の片付けは `admin/` を除き、管理 SPA の片付けは `admin/` の中だけに効く。
   `.well-known/` などドットで始まるものも置く。GitHub Pages 用の `.nojekyll` と `CNAME` は置かない。
 - 置いたあとに `/*` を invalidation する。
 
@@ -340,7 +343,7 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
 5. GitHub OIDC で `PreviewDeployRoleArn` を AssumeRole し、`s3://<bucket>/<slug>/` に置く。上の
    「CI がアップロードするときの約束」どおり、ハッシュ付きのファイルとそれ以外で `Cache-Control` を
    分けて 2 回 sync し（その間に `gui.js.br` / `gui.js.gz` を `aws s3 cp` で置く）、最後に
-   `--delete --size-only` で新しいビルドに無いものを消す。その前に `postbuild.mjs` のあとで
+   本番と同じ決まり（`scripts/prune-old-assets.mjs`）で新しいビルドに無いものを片付ける。その前に `postbuild.mjs` のあとで
    `scripts/precompress-assets.mjs packages/scratch-gui/build` が `.br` / `.gz` を作る。
 6. **develop のときだけ**、バケットのルートに `auth-redirect.html` / `auth-redirect.js` を置く
    （全プレビューが共有するので、ブランチからは上書きしない）。
@@ -422,7 +425,7 @@ CI（`.github/workflows/ci-infra.yml` の `[web-hosting] Unit Tests` / `CDK Buil
 | `infra/smalruby-web-hosting/bin/smalruby-web-hosting.ts` | エントリポイント。stage とスタック名を決める |
 | `infra/smalruby-web-hosting/lib/web-hosting-stack.ts` | スタック本体（stg: ホストゾーン・プレビューの配信基盤・CI 用ロール / prod: 本番の配信基盤 `createSiteDelivery()`・ゾーン `createSiteZone()`） |
 | `infra/smalruby-web-hosting/lib/site-zone-records.ts` | `smalruby.app` のゾーンに写すレコードの値（お名前.com と同じ） |
-| `infra/smalruby-web-hosting/lib/functions/preview-viewer-request.js` | viewer-request の CloudFront Function のコード（ディレクトリの URL → `index.html`、拡張子の無い URL → `/<path>/` へ 301、gui の JS → `.br` / `.gz`）。本番とプレビューで共用（関数のリソースは別） |
+| `infra/smalruby-web-hosting/lib/functions/preview-viewer-request.js` | viewer-request の CloudFront Function のコード（ディレクトリの URL → `index.html`、拡張子の無い URL → `/<path>/` へ 301、`/ja.html` → `/` へ 301、gui の JS → `.br` / `.gz`）。本番とプレビューで共用（関数のリソースは別） |
 | `infra/smalruby-web-hosting/lib/functions/site-viewer-response.js` | 本番の viewer-response の CloudFront Function のコード（HSTS / nosniff・圧縮版に `Vary`） |
 | `infra/smalruby-web-hosting/lib/functions/preview-viewer-response.js` | プレビューの viewer-response の CloudFront Function のコード（圧縮版に `Vary` だけ） |
 | `infra/smalruby-web-hosting/test/web-hosting.test.ts` | スタックのテスト |
