@@ -129,6 +129,56 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         }
     });
 
+    test('the tag waits for an IME conversion to finish; its Enter does not filter (#2789)', () => {
+        jest.useFakeTimers();
+        try {
+            const shared = sharedState();
+            renderCatalog(shared);
+            const input = byTestId('shared-catalog-filter-tag');
+            fireEvent.compositionStart(input);
+            fireEvent.change(input, { target: { value: 'こうしえん' } });
+            fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS * 2);
+            });
+            expect(shared.handleApplyCatalogFilters).not.toHaveBeenCalled();
+
+            fireEvent.change(input, { target: { value: '甲子園' } });
+            fireEvent.compositionEnd(input, { target: { value: '甲子園' } });
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS);
+            });
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledTimes(1);
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledWith({ tag: '甲子園' });
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('a pending tag filter is dropped when the tab changes (#2789)', () => {
+        jest.useFakeTimers();
+        try {
+            const shared = sharedState();
+            renderCatalog(shared);
+            fireEvent.change(byTestId('shared-catalog-filter-tag'), { target: { value: '甲子園' } });
+            fireEvent.click(byTestId('shared-catalog-tab-mine'));
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS);
+            });
+            expect(shared.handleCatalogTabChange).toHaveBeenCalledWith('mine');
+            expect(shared.handleApplyCatalogFilters).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('the filters stay enabled while the list loads, so typing is not cut off (#2789)', () => {
+        renderCatalog(sharedState({ catalogLoading: true }));
+        expect(byTestId('shared-catalog-filter-tag')).not.toBeDisabled();
+        expect(byTestId('shared-catalog-filter-level')).not.toBeDisabled();
+        expect(byTestId('shared-catalog-filter-grade')).not.toBeDisabled();
+    });
+
     test('every filter has a visible label (#2789 A6・R1)', () => {
         renderCatalog(sharedState());
         expect(screen.getByLabelText('School level')).toBe(byTestId('shared-catalog-filter-level'));

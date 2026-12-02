@@ -528,6 +528,8 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
     const valuesRef = useRef({ schoolLevel, subject, grade, tag });
     valuesRef.current = { schoolLevel, subject, grade, tag };
     const tagTimerRef = useRef(null);
+    // While an IME conversion is open the text is not final yet (「こうしえん」 before「甲子園」).
+    const composingRef = useRef(false);
     const clearTagTimer = useCallback(() => {
         if (tagTimerRef.current) {
             clearTimeout(tagTimerRef.current);
@@ -566,10 +568,8 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
         },
         [apply],
     );
-    const handleTagChange = useCallback(
-        (e) => {
-            const value = e.target.value;
-            setTag(value);
+    const scheduleTagFilter = useCallback(
+        (value) => {
             clearTagTimer();
             tagTimerRef.current = setTimeout(() => {
                 tagTimerRef.current = null;
@@ -578,8 +578,34 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
         },
         [shared, clearTagTimer],
     );
+    const handleTagChange = useCallback(
+        (e) => {
+            setTag(e.target.value);
+            if (composingRef.current) {
+                clearTagTimer();
+            } else {
+                scheduleTagFilter(e.target.value);
+            }
+        },
+        [scheduleTagFilter, clearTagTimer],
+    );
+    const handleTagCompositionStart = useCallback(() => {
+        composingRef.current = true;
+        clearTagTimer();
+    }, [clearTagTimer]);
+    const handleTagCompositionEnd = useCallback(
+        (e) => {
+            composingRef.current = false;
+            scheduleTagFilter(e.target.value);
+        },
+        [scheduleTagFilter],
+    );
     const handleTagKeyDown = useCallback(
         (e) => {
+            // Enter that confirms an IME conversion must not filter. React's
+            // SyntheticKeyboardEvent omits isComposing, so read the native event
+            // (keyCode 229 as fallback).
+            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
             if (e.key === 'Enter') {
                 e.preventDefault();
                 apply({ tag: e.target.value });
@@ -590,8 +616,15 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
     const handleLoadMore = useCallback(() => {
         shared.handleLoadMoreCatalog(buildFilters(valuesRef.current));
     }, [shared]);
-    const handleTabAll = useCallback(() => shared.handleCatalogTabChange('all'), [shared]);
-    const handleTabMine = useCallback(() => shared.handleCatalogTabChange('mine'), [shared]);
+    // A pending tag filter belongs to the tab it was typed in; it must not reload the other tab.
+    const handleTabAll = useCallback(() => {
+        clearTagTimer();
+        shared.handleCatalogTabChange('all');
+    }, [shared, clearTagTimer]);
+    const handleTabMine = useCallback(() => {
+        clearTagTimer();
+        shared.handleCatalogTabChange('mine');
+    }, [shared, clearTagTimer]);
 
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const busy = isLoading || shared.catalogLoading;
@@ -693,6 +726,8 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                 </p>
             ) : null}
             {shared.catalogTab === 'all' ? (
+                // The filters stay enabled while the list loads: disabling them would drop the
+                // focus (and an IME conversion) while the teacher is still typing a tag.
                 <div className={styles.sharedCatalogFilters}>
                     <label className={styles.sharedFilterField}>
                         <span className={styles.sharedFilterLabel}>
@@ -705,7 +740,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                         <select
                             className={styles.input}
                             data-testid="shared-catalog-filter-level"
-                            disabled={busy}
+                            disabled={isLoading}
                             value={schoolLevel}
                             onChange={handleLevelChange}
                         >
@@ -734,7 +769,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                         <select
                             className={styles.input}
                             data-testid="shared-catalog-filter-subject"
-                            disabled={busy || subjects.length === 0}
+                            disabled={isLoading || subjects.length === 0}
                             value={subject}
                             onChange={handleSubjectChange}
                         >
@@ -763,7 +798,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                         <select
                             className={styles.input}
                             data-testid="shared-catalog-filter-grade"
-                            disabled={busy}
+                            disabled={isLoading}
                             value={grade}
                             onChange={handleGradeChange}
                         >
@@ -792,14 +827,14 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                         <span className={styles.sharedFilterLabel}>
                             {intl.formatMessage({
                                 defaultMessage: 'Tag',
-                                description: 'Placeholder of the tag filter',
+                                description: 'Label of the tag filter of the shared catalog',
                                 id: 'gui.classroom.shared.filterTag',
                             })}
                         </span>
                         <input
                             className={styles.input}
                             data-testid="shared-catalog-filter-tag"
-                            disabled={busy}
+                            disabled={isLoading}
                             placeholder={intl.formatMessage({
                                 defaultMessage: 'e.g. Koshien',
                                 description: 'Placeholder (an example) of the tag filter of the shared catalog',
@@ -808,6 +843,8 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                             type="text"
                             value={tag}
                             onChange={handleTagChange}
+                            onCompositionEnd={handleTagCompositionEnd}
+                            onCompositionStart={handleTagCompositionStart}
                             onKeyDown={handleTagKeyDown}
                         />
                     </label>
