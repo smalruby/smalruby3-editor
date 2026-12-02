@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
-    agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 } = require('../src/monitor-inbox');
 
@@ -224,8 +224,9 @@ test('agoLabel / shortTitle', () => {
 test('INBOX_CLIENT_FNS: どれも自己完結（モジュールの外を参照せずにブラウザで動く）', () => {
     const src = INBOX_CLIENT_FNS.map(String).join('\n');
     // eslint-disable-next-line no-new-func
-    const fns = new Function(`${src}; return { boardRows, inboxModel, digitTarget, titleTipNext, titleTipPlace, titleTipInfo };`)();
+    const fns = new Function(`${src}; return { boardRows, inboxModel, digitTarget, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo };`)();
     assert.strictEqual(fns.titleTipNext(null, { type: 'click-title', key: 'i:1' }).open, 'i:1');
+    assert.strictEqual(fns.titleTipDisabled('i:1', { wide: true, inboxOpen: false }), true);
     assert.strictEqual(fns.titleTipPlace({ top: 10, bottom: 30, left: 0, right: 50 }, { width: 100, height: 40 }, { width: 400, height: 800 }).side, 'below');
     assert.strictEqual(fns.titleTipInfo({ issue: 3, title: 't' }).issue, 3);
     assert.deepStrictEqual(fns.boardRows(GROUPS, ITEMS, { open: ['10'], later: [15] }).length, 4);
@@ -291,6 +292,20 @@ test('titleTipNext: 左の欄が畳まれているとき（disabled）は出さ�
     assert.deepStrictEqual(titleTipNext(null, { type: 'nope' }), CLOSED);
 });
 
+test('titleTipDisabled: 幅の広い画面で作業机を閉じているときは、作業机のタイトルだけ止める（#2819）', () => {
+    const closedWide = { wide: true, inboxOpen: false };
+    assert.strictEqual(titleTipDisabled('i:1', closedWide), true);
+    assert.strictEqual(titleTipDisabled('q:1', closedWide), true);
+    // Issues の表（b:）は作業机の開け閉めに関係なく出す
+    assert.strictEqual(titleTipDisabled('b:1', closedWide), false);
+    assert.strictEqual(titleTipDisabled('b:e:10', closedWide), false);
+    // 作業机が開いている・幅の狭い画面では止めない
+    assert.strictEqual(titleTipDisabled('i:1', { wide: true, inboxOpen: true }), false);
+    assert.strictEqual(titleTipDisabled('i:1', { wide: false, inboxOpen: false }), false);
+    // key の無い出来事（Esc・外のクリックなど）は止めない（閉じる側なので通す）
+    assert.strictEqual(titleTipDisabled(null, closedWide), false);
+});
+
 test('titleTipPlace: 下に入ればタイトルの下、入らなければ上。画面の端からはみ出さない', () => {
     const view = { width: 390, height: 600 };
     const tip = { width: 200, height: 60 };
@@ -315,6 +330,11 @@ test('titleTipInfo: 全文・番号・今の状態（Status · 札）', () => {
     // 同じ言葉は 2 回書かない
     assert.strictEqual(titleTipInfo({ issue: 8, title: 'z', status: 'Blocked', tag: { label: 'Blocked' } }).state, 'Blocked');
     assert.deepStrictEqual(titleTipInfo(null), { title: '', issue: null, state: null });
+});
+
+test('titleTipInfo: 担当などの補足（note）を中身に入れる（#2819）', () => {
+    assert.deepStrictEqual(titleTipInfo({ issue: 9, title: 't', status: 'Todo', note: '担当: a（駆動）' }),
+        { title: 't', issue: 9, state: 'Todo', note: '担当: a（駆動）' });
 });
 
 // ---- 指摘のまとめコメントの整形（#2415）
