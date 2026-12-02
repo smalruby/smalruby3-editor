@@ -1114,7 +1114,8 @@ describe('lesson courses', () => {
                 const hats = [code, ...built.map((s) => s.code)]
                     .join('\n')
                     .split('\n')
-                    .filter((line) => /^when_\w+/.test(line))
+                    // 拡張機能のハット（micro:bit More の `microbit.when("shake")` など・#2799）も帽子のブロック
+                    .filter((line) => /^(when_\w+|\w+\.when\w*\()/.test(line))
                     .map((line) => line.replace(/ do$/, ''));
                 expect(hats.length).toBeGreaterThan(0);
                 const drawn = c.steps.map((s) => localizeCode(s.blocks, locale) || '');
@@ -2751,6 +2752,7 @@ describe('course category and audience (#2792)', () => {
         expect(findCourse('chat-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
         expect(findCourse('jidou-sensor-motor').category).toBe(COURSE_CATEGORIES.HARDWARE);
         expect(findCourse('seitakakkei-wo-kakou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
+        expect(findCourse('manpokei-wo-tsukurou').category).toBe(COURSE_CATEGORIES.HARDWARE);
         expect(findCourse('rizumu-wo-tsukurou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
         expect(findCourse('chihou-quiz-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
     });
@@ -2760,6 +2762,7 @@ describe('course category and audience (#2792)', () => {
         expect(findCourse('chat-wo-tsukurou').audience).toEqual({ grades: [8, 8], subject: SUBJECTS.TECHNOLOGY });
         expect(findCourse('jidou-sensor-motor').audience).toEqual({ grades: [9, 9], subject: SUBJECTS.TECHNOLOGY });
         expect(findCourse('seitakakkei-wo-kakou').audience).toEqual({ grades: [5, 5], subject: SUBJECTS.MATH });
+        expect(findCourse('manpokei-wo-tsukurou').audience).toEqual({ grades: [6, 6], subject: SUBJECTS.SCIENCE });
         expect(findCourse('rizumu-wo-tsukurou').audience).toEqual({ grades: [3, 3], subject: SUBJECTS.MUSIC });
         expect(findCourse('chihou-quiz-wo-tsukurou').audience).toEqual({
             grades: [4, 4],

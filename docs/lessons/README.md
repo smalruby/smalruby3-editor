@@ -67,6 +67,7 @@
 | ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
+| マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -109,7 +110,7 @@
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
-「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「キャッチゲームをつくろう」は 1〜3 が必須、4〜5 が発展。
+「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
@@ -884,6 +885,38 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 
 このあと書籍の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、正八角形を並べてペンの色を少しずつ変える
 幾何学模様をかける（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/math5-polygon.html`（下の節）。
+
+### コース「マイクロビットで万歩計をつくろう」のチャレンジ
+
+理科・小学 6 年「電気の利用」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 6 章
+「マイクロビットを使ってみよう！」への入り口・カテゴリはハードウェア）。コース id は `manpokei-wo-tsukurou`、文言は
+`microbit.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`mbit-l1`
+「LED とセンサーを使おう」）で、チャレンジ id は `mbit-l1-...`。
+
+- **micro:bit More の拡張機能**（`microbitMore`。Ruby は `microbit.`）を使う。チャレンジを開くと拡張機能を読み込む
+  （setup の `extensions: ['microbitMore']`）。micro:bit をつなぐのは児童（1 の最初のヒント）。micro:bit には
+  **専用のファームウェア**を先生が入れておく（指導案の準備に書く）。
+- 明るさのセンサーは使わない。**LED の模様**と**加速度センサー**（ふる・かたむける）だけにする。LED に好きな絵をかくのは
+  子どもがみんな好きなので、必須に入れる。
+- 判定はブロックの記録で見る（LED に何が出たかは `goal` で見られない）。模様は「[模様] を表示する」の引数 `MATRIX`
+  （25 マスの 0 / 1 の文字。上の段から 5 マスずつ・1 が光る）を**正規表現**で比べる（数として比べると 25 けたが丸まる）。
+- 「ゆさぶられたとき」などのハットとセンサーのブロックは、micro:bit をつながないと動かない。3〜5 は実機が要る
+  （1・2 は旗で動くので、判定はつながなくても通る）。
+- 文字を出すのは「[ ] を表示する」（`microbitMore_display`）と「文字 [ ] を [ ] ミリ秒間隔で流す」のどちらでもよい。
+- 発展は、授業中に早く終わった子が進める（家に micro:bit が無い子が多いので、家でやる前提にしない）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `mbit-l1-heart` | LED に模様を出そう: micro:bit をつなぎ、旗でハートの模様を 5×5 の LED に出す | 「[模様] を表示する」がハート（`0101011111111110111000100`）で動いた（きっかけは問わない） |
+| 2 | `mbit-l1-draw` | 好きな絵をかこう: マス目に好きな絵をかいて LED に出す（クイズ: LED のマスはいくつ？） | 「[模様] を表示する」が、ハートと違い 1 マスでも光る模様で動いた |
+| 3 | `mbit-l1-pedometer` | ふって万歩計: ふるたびに変数「歩数」を 1 ふやして LED に出す。旗で 0 にもどす（クイズ: ふったことを感じとった部品は？） | 「ゆさぶられたとき」などジェスチャーのハットの 1 回の実行で、「歩数」を変えると表示（`together`）＋ 変数「歩数」（ja-Hira `ほすう`・en `steps`）が 3 以上 |
+| 4（発展） | `mbit-l1-dice` | ふってサイコロ: ふったら 1〜6 のどれかを LED に出す | ジェスチャーのハットの 1 回の実行で、「1 から 6 までの乱数」と表示（`together`） |
+| 5（発展） | `mbit-l1-tilt` | かたむけてネコを動かそう: 左にかたむけると左へ、右にかたむけると右へ | 旗のスクリプトの 1 回の実行で、`control_forever`・傾きのブロック（`isTilted` / `getTiltAngle` / `getRoll`）・x を負の数で変える・正の数で変える |
+
+このあと書籍の第 6 章で、micro:bit をふるとネコが進み、オニに見つかるとおわる「だるまさんが転んだ」を作れる
+（関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch6`）。指導案は `assignments/src/es-lesson-plan/science6-microbit.html`。
+本物の VM の確かめ（`challenge-goals-per-locale-microbit.test.js`）は、micro:bit をつながないので、ハット・センサー・表示の
+ブロックの関数を差しかえて動かす（`test/helpers/lesson-goal-operations.js`）。実機での確かめは人間が行う。
 
 ### コース「ちほうクイズをつくろう」のチャレンジ
 
@@ -2744,6 +2777,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/rhythm.locale.js` | コース「リズムをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |

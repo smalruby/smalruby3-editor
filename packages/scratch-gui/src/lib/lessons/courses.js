@@ -4660,6 +4660,205 @@ const polygonLesson1 = defineLesson({
     ],
 });
 
+// コース「マイクロビットで万歩計をつくろう」（理科・小学 6 年・書籍の第 6 章「マイクロビットを使ってみよう！」への入り口・
+// #2799）。micro:bit More の拡張機能（専用のファームウェアが要る）で、LED の模様と加速度センサー（ふる・かたむける）を使う。
+// 必須の 3 つは、決められた模様（ハート）・好きな絵・ふって数える万歩計。発展の 2 つ（ふってサイコロ・かたむけてネコを
+// 動かす）は、授業中に早く終わった子が進める。拡張機能は始めるときに読み込む（つなぐのは子ども）。
+// 判定はブロックの記録で見る（micro:bit の LED に何が出たかは見られない）。模様は 25 マスの 0 / 1 の文字（MATRIX）で比べる。
+// ハット（ふった・かたむけた）とセンサーは micro:bit をつながないと動かないので、3〜5 は実機が要る
+const MBIT_EXTENSION = 'microbitMore';
+const MBIT_START = Object.freeze({ extensions: [MBIT_EXTENSION] });
+const mbitOpcode = (name) => `${MBIT_EXTENSION}_${name}`;
+const MBIT_MATRIX = mbitOpcode('displayMatrix');
+const MBIT_GESTURE = mbitOpcode('whenGesture');
+// 「[ ] を表示する」と「文字 [ ] を [ ] ミリ秒間隔で流す」のどちらで出してもよい
+const MBIT_TEXT = [mbitOpcode('display'), mbitOpcode('displayText')];
+const MBIT_TILT = [mbitOpcode('isTilted'), mbitOpcode('getTiltAngle'), mbitOpcode('getRoll')];
+// ハートの模様（上の段から 5 マスずつ。1 が光る）
+const MBIT_HEART = '0101011111111110111000100';
+// 1 と違う、どこか 1 マスでも光る模様（数として比べると 25 けたが丸まるので、文字の正規表現で見る）
+const MBIT_OWN_PICTURE = new RegExp(`^(?!${MBIT_HEART}$)[01]*1[01]*$`);
+const MBIT_FLAG = { hat: 'event_whenflagclicked' };
+// Ruby の display_pattern は 5 段の文字（1〜9 が光る・それ以外は消える）
+const mbitPattern = (matrix) =>
+    `microbit.display_pattern(\n${matrix
+        .match(/.{5}/g)
+        .map((row) => `  "${row.replace(/0/g, '.')}"`)
+        .join(',\n')}\n)\n`;
+const MBIT_HEART_CODE = `when_flag_clicked do\n${mbitPattern(MBIT_HEART).replace(/^/gm, '  ')}end\n`;
+// 好きな絵の例（にこにこの顔）
+const MBIT_SMILE = '0000001010000001000101110';
+const MBIT_SMILE_CODE = `when_flag_clicked do\n${mbitPattern(MBIT_SMILE).replace(/^/gm, '  ')}end\n`;
+// 変数「歩数」の名前（ja-Hira は漢字を使わない・en は英語）。判定はどの名前でも通す
+const MBIT_STEPS = { ja: '$歩数', 'ja-Hira': '$ほすう', en: '$steps' };
+const MBIT_STEPS_NAMES = ['歩数', 'ほすう', 'steps'];
+const mbitCode = (make) => Object.fromEntries(Object.entries(MBIT_STEPS).map(([locale, v]) => [locale, make(v)]));
+const MBIT_SHAKE = 'microbit.when("shake") do\n';
+const mbitCountUp = (v) => `${MBIT_SHAKE}  ${v} += 1\n  microbit.display_text(${v})\nend\n`;
+const MBIT_PEDOMETER = mbitCode(
+    (v) => `when_flag_clicked do\n  ${v} = 0\n  microbit.display_text(${v})\nend\n\n${mbitCountUp(v)}`,
+);
+const MBIT_DICE = `${MBIT_SHAKE}  microbit.display_text(rand(1..6))\nend\n`;
+const MBIT_TILT_CODE =
+    'when_flag_clicked do\n  loop do\n    if microbit.tilted?("left")\n      self.x -= 10\n    end\n' +
+    '    if microbit.tilted?("right")\n      self.x += 10\n    end\n  end\nend\n';
+
+const mbitLesson1 = defineLesson({
+    id: 'mbit-l1',
+    challenges: [
+        // 1 LED に模様を出そう: 決められた模様（ハート）を 5×5 の LED に出す。最初に micro:bit をつなぐ
+        {
+            id: 'mbit-l1-heart',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('mbit-l1-heart', 'task'),
+            setup: MBIT_START,
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                // 拡張機能のカテゴリはパレットを絞っても全部出る（make-toolbox-xml）。ここは使うブロックの記録
+                [MBIT_EXTENSION]: [MBIT_MATRIX],
+            },
+            steps: withTitles('mbit-l1-heart', [
+                { target: HINT_TARGETS.PALETTE, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: MBIT_HEART_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('mbit-l1-heart', 2),
+            // どのきっかけで出してもよい（旗でも、A ボタンでも）
+            goal: [
+                { type: 'uses', blocks: [{ opcode: MBIT_MATRIX, args: { MATRIX: { matches: `^${MBIT_HEART}$` } } }] },
+            ],
+            code: MBIT_HEART_CODE,
+        },
+        // 2 好きな絵をかこう: マス目を押して好きな絵柄をかき、LED に出す。1 のハートと違い、どこか光る模様
+        {
+            id: 'mbit-l1-draw',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('mbit-l1-draw', 'task'),
+            setup: MBIT_START,
+            allowedBlocks: { event: ['event_whenflagclicked'], [MBIT_EXTENSION]: [MBIT_MATRIX] },
+            steps: withTitles('mbit-l1-draw', [
+                { target: HINT_TARGETS.PALETTE, blocks: MBIT_HEART_CODE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: MBIT_SMILE_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('mbit-l1-draw', 2),
+            goal: [{ type: 'uses', blocks: [{ opcode: MBIT_MATRIX, args: { MATRIX: MBIT_OWN_PICTURE } }] }],
+            quiz: challengeQuiz('mbit-l1-draw', 1),
+            code: MBIT_SMILE_CODE,
+        },
+        // 3 ふって万歩計: ふったら（加速度センサー）変数「歩数」を 1 ふやし、LED に出す。3 歩以上ふって確かめる
+        {
+            id: 'mbit-l1-pedometer',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('mbit-l1-pedometer', 'task'),
+            setup: MBIT_START,
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                data: ['data_setvariableto', 'data_changevariableby', 'data_variable'],
+                [MBIT_EXTENSION]: [MBIT_GESTURE, ...MBIT_TEXT],
+            },
+            steps: withTitles('mbit-l1-pedometer', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: mbitCode((v) => `when_flag_clicked do\n  ${v} = 0\nend\n`),
+                    spotlight: true,
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: `${MBIT_SHAKE}end\n` },
+                // ふったときのハットの下につなげる 2 つ（文言が「その下に」なので、ハットとつないだ 1 つのかたまり）
+                { target: HINT_TARGETS.CODE_AREA, blocks: mbitCode(mbitCountUp) },
+                // 旗で 0 にもどしてから、micro:bit をふる
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('mbit-l1-pedometer', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: MBIT_GESTURE },
+                    together: true,
+                    blocks: [
+                        {
+                            opcode: 'data_changevariableby',
+                            args: { VARIABLE: new RegExp(`^(${MBIT_STEPS_NAMES.join('|')})$`) },
+                        },
+                        { opcode: MBIT_TEXT },
+                    ],
+                },
+                { type: 'variable', name: MBIT_STEPS_NAMES, value: { gte: 3 } },
+            ],
+            quiz: challengeQuiz('mbit-l1-pedometer', 0),
+            code: MBIT_PEDOMETER,
+        },
+        // 4（発展）ふってサイコロ: ふったら 1〜6 のどれかを LED に出す
+        {
+            id: 'mbit-l1-dice',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('mbit-l1-dice', 'task'),
+            setup: MBIT_START,
+            allowedBlocks: {
+                operators: [{ opcode: 'operator_random', inputs: { FROM: 1, TO: 6 } }],
+                [MBIT_EXTENSION]: [MBIT_GESTURE, ...MBIT_TEXT],
+            },
+            steps: withTitles('mbit-l1-dice', [
+                { target: HINT_TARGETS.PALETTE, blocks: `${MBIT_SHAKE}end\n`, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: MBIT_DICE },
+                // micro:bit をふって確かめる（試す操作のヒントは最後。旗は使わないので、ステージを指す）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('mbit-l1-dice', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: MBIT_GESTURE },
+                    together: true,
+                    blocks: [{ opcode: 'operator_random', args: { FROM: 1, TO: 6 } }, { opcode: MBIT_TEXT }],
+                },
+            ],
+            code: MBIT_DICE,
+        },
+        // 5（発展）かたむけてネコを動かそう: 旗で、ずっと傾きを調べ、左なら x を減らし、右なら x を増やす
+        {
+            id: 'mbit-l1-tilt',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('mbit-l1-tilt', 'task'),
+            setup: MBIT_START,
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: ['control_forever', 'control_if'],
+                motion: [{ opcode: 'motion_changexby', inputs: { DX: 10 } }],
+                [MBIT_EXTENSION]: MBIT_TILT,
+            },
+            steps: withTitles('mbit-l1-tilt', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: 'when_flag_clicked do\n  loop do\n    if microbit.tilted?("left")\n    end\n  end\nend\n',
+                    spotlight: true,
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: MBIT_TILT_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('mbit-l1-tilt', 2),
+            // 傾きを調べるブロックと、x を減らす・増やすの両方（左にも右にも動いた）
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: MBIT_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_forever',
+                        { opcode: MBIT_TILT },
+                        { opcode: 'motion_changexby', args: { DX: { lt: 0 } } },
+                        { opcode: 'motion_changexby', args: { DX: { gt: 0 } } },
+                    ],
+                },
+            ],
+            code: MBIT_TILT_CODE,
+        },
+    ],
+});
+
 // コース「リズムをつくろう」（音楽・小学 3 年・書籍の第 2 章「音楽をつくろう！」への入り口・#2796）。
 // 書籍とは題材を変える: 書籍はメロディ（電子オルガン）から入るが、ここはドラムのリズムから入り、メロディは発展の 5 だけ。
 // 拍は Scratch の数え方のまま（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25 と書くので、
@@ -5527,6 +5726,16 @@ export const COURSES = [
         // 書籍の第 5 章の入口（算数・小学 5 年「正多角形と円」・#1635）
         audience: { grades: [5, 5], subject: SUBJECTS.MATH },
         lessons: [polygonLesson1],
+    }),
+    defineCourse({
+        id: 'manpokei-wo-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.HARDWARE,
+        // 書籍の第 6 章の入口（理科・小学 6 年・#2799）
+        audience: { grades: [6, 6], subject: SUBJECTS.SCIENCE },
+        lessons: [mbitLesson1],
+        // 書籍の第 6 章（このあと、だるまさんが転んだを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou',

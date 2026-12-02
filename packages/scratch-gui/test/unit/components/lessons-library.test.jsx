@@ -65,7 +65,7 @@ const renderLibrary = (props = {}, { locale = 'en', messages = en } = {}) => {
 
 describe('LessonsLibrary', () => {
     test('shows the title, the search box and only the languages that have a course', () => {
-        const { getByTestId, getAllByTestId, queryByTestId, getByText } = renderLibrary();
+        const { getAllByTestId, getByTestId, queryByTestId, getByText } = renderLibrary();
         expect(getByTestId('lessons-library')).toBeInTheDocument();
         expect(getByText('Choose a Lesson')).toBeInTheDocument();
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
@@ -85,6 +85,7 @@ describe('LessonsLibrary', () => {
             'chihou-quiz-wo-tsukurou',
             'catch-game-wo-tsukurou',
             'jidou-sensor-motor',
+            'manpokei-wo-tsukurou',
         ]);
     });
 
@@ -345,6 +346,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
         );
         expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
+        expect(getByTestId('lessons-library-category-hardware')).toContainElement(
+            getByTestId('lessons-library-course-manpokei-wo-tsukurou'),
+        );
+        expect(audienceOf('manpokei-wo-tsukurou')).toBe('理科・小学 6 年生');
         expect(getByTestId('lessons-library-category-sound-and-shapes')).toContainElement(
             getByTestId('lessons-library-course-rizumu-wo-tsukurou'),
         );

@@ -763,6 +763,7 @@ describe('required and advanced challenges (#2793)', () => {
         'seitakakkei-wo-kakou',
         'rizumu-wo-tsukurou',
         'chihou-quiz-wo-tsukurou',
+        'manpokei-wo-tsukurou',
         'catch-game-wo-tsukurou',
     ];
 

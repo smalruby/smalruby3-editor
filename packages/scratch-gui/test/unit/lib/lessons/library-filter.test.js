@@ -152,7 +152,7 @@ describe('groupStatusesByCategory (#2792)', () => {
                 category: 'apps-and-games',
                 courses: ['chat-wo-tsukurou', 'chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou'],
             },
-            { category: 'hardware', courses: ['jidou-sensor-motor'] },
+            { category: 'hardware', courses: ['jidou-sensor-motor', 'manpokei-wo-tsukurou'] },
         ]);
     });
 });
