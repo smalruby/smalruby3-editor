@@ -79,6 +79,7 @@ describe('LessonsLibrary', () => {
             getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
         ).toEqual([
             'kyou-kara-programmer',
+            'rizumu-wo-tsukurou',
             'seitakakkei-wo-kakou',
             'chat-wo-tsukurou',
             'chihou-quiz-wo-tsukurou',
@@ -344,6 +345,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
         );
         expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
+        expect(getByTestId('lessons-library-category-sound-and-shapes')).toContainElement(
+            getByTestId('lessons-library-course-rizumu-wo-tsukurou'),
+        );
+        expect(audienceOf('rizumu-wo-tsukurou')).toBe('音楽・小学 3 年生');
         expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
             getByTestId('lessons-library-course-chihou-quiz-wo-tsukurou'),
         );
