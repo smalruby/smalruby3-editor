@@ -12,7 +12,7 @@
  * visible at 1300×600 (R6).
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL, gradesForLevel, parseTags } from '../../lib/shared-assignment-taxonomy.js';
 import { detectSharedAuthorProfile, persistSharedAuthorProfile } from '../../lib/shared-author-profile.js';
@@ -96,6 +96,7 @@ const SharedAssignmentForm = ({
     submitLabel,
 }) => {
     const intl = useIntl();
+    const gradesLabelId = useId();
     const savedProfile = detectSharedAuthorProfile();
     // 編集モード (#1110: 限定公開 → 全体公開に広げる) では既存項目の値を
     // 初期値にする。新規共有では対象課題の名前から始める。
@@ -338,8 +339,8 @@ const SharedAssignmentForm = ({
                 </label>
             </div>
 
-            <div aria-labelledby="shared-form-grades-label" className={styles.sharedFormGrades} role="group">
-                <span id="shared-form-grades-label">
+            <div aria-labelledby={gradesLabelId} className={styles.sharedFormGrades} role="group">
+                <span id={gradesLabelId}>
                     <FieldLabel optional>
                         <FormattedMessage
                             defaultMessage="Grades"
