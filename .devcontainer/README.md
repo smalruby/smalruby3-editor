@@ -358,6 +358,11 @@ devpod では `/app` と並べて `/education` に置き、AI と人間が同じ
 
 `/education` は rw でマウントする（作業するリポジトリなので）。認証のファイルは置かない。
 
+Claude Code からは、`post-create.sh` が `~/.bash_profile` に入れる alias（`claude --add-dir /education`）と
+`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` で扱う。こうすると `/education` を読み書きでき、
+`/education/CLAUDE.md` と `.claude/rules` も読み込まれる。設定ファイルの `permissions.additionalDirectories` では
+読み書きだけができて、`CLAUDE.md` は読み込まれないので使わない。autopilot の worker には渡さない。
+
 ### Claude Code 認証は **マウントしない** (重要)
 
 `~/.claude.json` は host のものを意図的に共有しない。理由:
