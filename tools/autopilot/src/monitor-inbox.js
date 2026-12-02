@@ -158,6 +158,8 @@ function isInboxToggleKey(ev) {
 /**
  * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
  * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
+ * 人間の番 / AI / 止まった のチップは、子の行もその札（`semOf`）のものだけを出し、まとまりは EPIC の行の札が
+ * 当たるか当たる子があるときだけ出す（#2821）。
  * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
  * @param {object[]} groups /board の epicGroups
  * @param {object[]} items /board の items
@@ -217,19 +219,22 @@ function boardRows(groups, items, opts) {
         else if (g.total && g.done >= g.total) sem = { key: 'done', label: '終わった' };
         else sem = { key: 'idle', label: '待っている' };
         const humanN = members.filter((m) => m.hitl || (m.waitReason && m.waitReason !== 'waiting')).length + (g.pendingDecisions || 0);
-        if (filter === 'human' && !humanN && sem.key !== 'human') continue;
-        if (filter === 'ai' && sem.key !== 'ai') continue;
-        if (filter === 'stop' && sem.key !== 'stop') continue;
+        // チップ（人間の番 / AI / 止まった）は、画面に出る札で判定する（#2821）。子は子の札、EPIC は EPIC の行の札。
+        // 「EPIC に属さない」のまとまりの札は子を集めただけなので、当たる子が無ければ出さない
+        const chip = filter === 'human' || filter === 'ai' || filter === 'stop';
+        const chipKids = chip ? kids.filter((k) => semOf(k).key === filter) : kids;
+        if (chip && !chipKids.length && !(g.epic != null && sem.key === filter)) continue;
         const groupHit = Boolean(q) && matchesQuery({ issue: g.epic, title: g.title, prs: epicItem ? epicItem.prs : [] }, q);
-        const kidHits = q ? kids.filter((k) => matchesQuery(k, q)) : kids;
+        const kidHits = q ? chipKids.filter((k) => matchesQuery(k, q)) : chipKids;
         if (q && !groupHit && !kidHits.length) continue;
         index += 1;
         const isOpen = (q && !groupHit) || open.indexOf(String(g.key)) >= 0;
         rows.push({ type: 'epic', group: g, epicItem, sem, humanN, index, open: Boolean(isOpen) });
         if (!isOpen) continue;
-        const shown = q && !groupHit ? kidHits : kids;
+        const shown = q && !groupHit ? kidHits : chipKids;
         for (const k of shown) rows.push({ type: 'kid', item: k, sem: semOf(k), key: String(g.key) });
-        if (!shown.length) rows.push({ type: 'empty', key: String(g.key) });
+        // チップで絞ったときは、EPIC だけが当たったまとまりに空の行を出さない
+        if (!shown.length && !chip) rows.push({ type: 'empty', key: String(g.key) });
     }
     return rows;
 }
