@@ -416,6 +416,36 @@
             ]
         },
         {
+            "title": "a keyword written as a string (\"k\": v) is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(\"result\": x)",
+            "ja": "x = 1\nrecord(\"result\": x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword given twice is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x, result: x)",
+            "ja": "x = 1\nrecord(result: x, result: x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
             "title": "a call with keyword arguments the table has no entry for is told as an error",
             "table": "plain",
             "ruby": "puts(1, sep: 2)",

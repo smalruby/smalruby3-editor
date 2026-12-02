@@ -55,14 +55,19 @@ const RUBY = {
      * @param {object} values - `{keyword: node}`, in the order they are written.
      * @returns {object} The KeywordHashNode (`elements`: `{type: 'AssocNode', key, value}`).
      */
-    keywords: (values) => ({
-        type: 'KeywordHashNode',
-        elements: Object.entries(values).map(([key, value]) => {
-            if (!KEYWORD_RE.test(key))
-                throw new Error(`ja-notation: cannot write the keyword ${JSON.stringify(key)}`);
-            return { type: 'AssocNode', key, value };
-        }),
-    }),
+    keywords: (values) => {
+        const entries = Object.entries(values);
+        // `f(a, )` is not what a table means: it gives no keyword by mistake.
+        if (entries.length === 0) throw new Error('ja-notation: cannot write keyword arguments without a keyword');
+        return {
+            type: 'KeywordHashNode',
+            elements: entries.map(([key, value]) => {
+                if (!KEYWORD_RE.test(key))
+                    throw new Error(`ja-notation: cannot write the keyword ${JSON.stringify(key)}`);
+                return { type: 'AssocNode', key, value };
+            }),
+        };
+    },
     /**
      * A string literal.
      * @param {string} text - The text.
