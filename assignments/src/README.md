@@ -28,7 +28,7 @@ node assignments/src/check-public.mjs
 | [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `jhs-tech-d3-control-*`（中学校 技術 D(3) 計測・制御） | `worksheet.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `jhs-tech-d2-chat-*`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `es-pg-kyou-kara-programmer-01-first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
-| [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
+| [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
 
 ## 小学生向けの指導案
 

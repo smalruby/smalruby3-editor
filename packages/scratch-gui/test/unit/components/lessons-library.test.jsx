@@ -74,11 +74,12 @@ describe('LessonsLibrary', () => {
         // Ruby・日本語のボタンは、コースができたら出す
         expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
-        // コースが 4 つを超えたら（いまは 5 つ）、コースのボタンを出す。並びはカテゴリの順
+        // コースが 4 つを超えたら（いまは 6 つ）、コースのボタンを出す。並びはカテゴリの順
         expect(
             getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
         ).toEqual([
             'kyou-kara-programmer',
+            'rizumu-wo-tsukurou',
             'seitakakkei-wo-kakou',
             'chat-wo-tsukurou',
             'chihou-quiz-wo-tsukurou',
@@ -343,6 +344,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
         );
         expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
+        expect(getByTestId('lessons-library-category-sound-and-shapes')).toContainElement(
+            getByTestId('lessons-library-course-rizumu-wo-tsukurou'),
+        );
+        expect(audienceOf('rizumu-wo-tsukurou')).toBe('音楽・小学 3 年生');
         expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
             getByTestId('lessons-library-course-chihou-quiz-wo-tsukurou'),
         );

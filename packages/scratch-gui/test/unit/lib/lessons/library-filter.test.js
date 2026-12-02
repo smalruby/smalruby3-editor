@@ -147,7 +147,7 @@ describe('groupStatusesByCategory (#2792)', () => {
         const statuses = filterCourseStatuses(COURSES, emptyProgress(), '', nameOf);
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
             { category: 'basics', courses: ['kyou-kara-programmer'] },
-            { category: 'sound-and-shapes', courses: ['seitakakkei-wo-kakou'] },
+            { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
             { category: 'apps-and-games', courses: ['chat-wo-tsukurou', 'chihou-quiz-wo-tsukurou'] },
             { category: 'hardware', courses: ['jidou-sensor-motor'] },
         ]);

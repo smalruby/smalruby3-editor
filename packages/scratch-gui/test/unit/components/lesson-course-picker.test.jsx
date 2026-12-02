@@ -44,7 +44,11 @@ describe('コースの一覧（#2794）', () => {
             'aria-pressed',
             'true',
         );
-        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'chihou-quiz-wo-tsukurou']);
+        expect(rowIds(getByTestId)).toEqual([
+            'kyou-kara-programmer',
+            'rizumu-wo-tsukurou',
+            'chihou-quiz-wo-tsukurou',
+        ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-junior-high'));
         fireEvent.click(getByTestId('classroom-lesson-course-category-hardware'));
@@ -69,6 +73,7 @@ describe('コースの一覧（#2794）', () => {
         expect(rowIds(getByTestId)).toEqual([
             'jidou-sensor-motor',
             'kyou-kara-programmer',
+            'rizumu-wo-tsukurou',
             'chihou-quiz-wo-tsukurou',
         ]);
     });

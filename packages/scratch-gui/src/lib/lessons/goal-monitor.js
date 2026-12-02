@@ -161,6 +161,12 @@ export const describeThread = (thread, runtime) => {
 // メッセージを送るブロック（goal.js の BROADCAST_OPCODES と同じ）
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
 
+// 拍の数だけ待つ音楽のブロック。待つあいだ毎フレーム呼ばれるので、待ちの呼び直し（スタックのタイマーがもうある）は
+// 記録しない（「ドラムを 3 回鳴らした」を、鳴らした回数で数える・#2796）
+const MUSIC_TIMED_OPCODES = new Set(['music_playDrumForBeats', 'music_restForBeats', 'music_playNoteForBeats']);
+const isWaitingRecall = (opcode, util) =>
+    MUSIC_TIMED_OPCODES.has(opcode) && Boolean(util.stackFrame && util.stackFrame.timer);
+
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
 const blockMessageName = (container, block) => {
@@ -242,6 +248,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         // モニター（ステージの表示）のスレッドはプログラムではない
         if (!thread || thread.updateMonitor) return;
         if (BROADCAST_OPCODES.has(opcode) && !isSendingThread(thread, args)) return;
+        if (isWaitingRecall(opcode, util)) return;
         const run = runFor(thread);
         recordExecution(facts, run, opcode, copyArgs(args));
         lastRun = run;
