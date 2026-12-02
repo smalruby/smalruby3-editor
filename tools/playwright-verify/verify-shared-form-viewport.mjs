@@ -1,7 +1,8 @@
 // 「この課題を共有」の全体公開のフォーム (#2791) を 1300×600 で開き、R6 を測る:
 // ［共有する］の下端 (getBoundingClientRect().bottom <= 600) と、スクロールする本文の
 // scrollHeight / clientHeight。「詳しい設定」を閉じたとき（表示名を覚えている）と
-// 開いたときの両方を測る。共有はしない（フォームを開くだけ）。
+// 開いたとき（ボタンの行が下に固定されて見えるか）の両方を測る。共有はしない（フォームを開くだけ）。
+// 最後に、作ったクラス（と前に失敗した実行で残った同じ頭のクラス）をアーカイブする。
 //
 // Requires the dev server + the stg classroom API (DEV_BYPASS_TOKEN in .env).
 //
@@ -29,6 +30,8 @@ const TEACHER_URL = `${BASE_URL}/?no_beforeunload=1&devlogin=${encodeURIComponen
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const tid = (id) => `[data-testid="${id}"]`;
 const STAMP = `${Date.now()}`.slice(-6);
+// テスト用のクラス名の頭。最後にこの頭のクラスをアーカイブして片付ける。
+const CLASS_PREFIX = '共有フォーム検証-';
 
 const launchOpts = { headless: process.env.HEADLESS !== 'false' };
 if (process.env.CHANNEL) launchOpts.channel = process.env.CHANNEL;
@@ -71,6 +74,45 @@ const measure = () =>
         };
     });
 
+// 片付け: このスクリプトが作ったクラスを、クラス一覧の「設定」からアーカイブする
+// （手順は mesh-v2-classroom-binding.mjs の archiveTestClasses と同じ）。
+const archiveTestClasses = async () => {
+    try {
+        await page.goto(TEACHER_URL, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('[class*="gui_editor-wrapper"]', { timeout: 60000 });
+        await sleep(1000);
+        await page.click(tid('settings-menu'));
+        await sleep(300);
+        await page.click(tid('settings-classroom-management'));
+        await page.waitForSelector(tid('classroom-phase-teacher-class-list'), { timeout: 30000 });
+        await sleep(1500);
+        const groupIds = await page.$$eval(
+            '[data-testid^="classroom-class-card-"]',
+            (els, prefix) =>
+                els
+                    .filter((el) => el.textContent.includes(prefix))
+                    .map((el) => el.dataset.testid.replace('classroom-class-card-', '')),
+            CLASS_PREFIX,
+        );
+        for (const gid of groupIds) {
+            await page.click(tid(`classroom-class-settings-open-${gid}`));
+            await page.waitForSelector(tid('classroom-class-settings-archive'), { timeout: 5000 });
+            // 1 回目で確認を出し、2 回目でアーカイブする
+            await page.click(tid('classroom-class-settings-archive'));
+            await page.waitForSelector(tid('classroom-class-settings-archive-confirm-message'), { timeout: 5000 });
+            await page.click(tid('classroom-class-settings-archive'));
+            await page.waitForSelector(tid(`classroom-class-settings-open-${gid}`), {
+                state: 'detached',
+                timeout: 15000,
+            });
+            log('cleanup: archived class', gid);
+        }
+        if (groupIds.length === 0) log('cleanup: no test class to archive');
+    } catch (e) {
+        log('cleanup: could not archive the test class:', e.message);
+    }
+};
+
 let ok = false;
 try {
     await page.goto(TEACHER_URL, { waitUntil: 'domcontentloaded' });
@@ -89,7 +131,7 @@ try {
     await page.waitForSelector(tid('classroom-phase-teacher-class-list'), { timeout: 60000 });
 
     await page.click(tid('classroom-class-create'));
-    await page.fill(tid('classroom-class-create-name'), `共有フォーム${STAMP}`);
+    await page.fill(tid('classroom-class-create-name'), `${CLASS_PREFIX}${STAMP}`);
     await page.fill(tid('classroom-class-create-count'), '5');
     await page.click(tid('classroom-class-create-submit'));
     await page.waitForSelector(tid('classroom-board'), { timeout: 30000 });
@@ -132,12 +174,18 @@ try {
     log('open:', JSON.stringify(open));
     await page.screenshot({ path: resolve(SHOTS, 'shared-form-1300x600-advanced.png') });
 
-    ok = closed.submitBottom <= 600 && closed.scrollers.every((s) => s.scrollHeight <= s.clientHeight);
-    log(ok ? 'R6 OK (closed)' : 'R6 NG (closed)');
+    const closedOk =
+        closed.submitBottom <= 600 && closed.scrollers.every((s) => s.scrollHeight <= s.clientHeight);
+    // 開いたときは本文がスクロールしてよいが、［共有する］は下に固定されて見えること。
+    const openOk = open.submitBottom <= 600;
+    log(closedOk ? 'R6 OK (closed)' : 'R6 NG (closed)');
+    log(openOk ? 'R6 OK (open: the button row stays visible)' : 'R6 NG (open)');
+    ok = closedOk && openOk;
 } catch (e) {
     log('ERROR:', e.message);
     await page.screenshot({ path: resolve(SHOTS, 'shared-form-failure.png') }).catch(() => {});
 } finally {
+    await archiveTestClasses();
     await browser.close();
     process.exit(ok ? 0 : 1);
 }
