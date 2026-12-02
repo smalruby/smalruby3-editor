@@ -39,6 +39,12 @@ const shakeMicrobit = async (vm, times) => {
     }
 };
 
+// 音楽のブロックは拍の数だけ待つ（既定のテンポ 60 では 1 拍 1 秒）。テンポは作品（ステージ）のもの
+export const rhythmFlag = async (vm, stage) => {
+    stage.tempo = 500;
+    vm.greenFlag();
+};
+
 // 「ちほうクイズをつくろう」の 3 問の答え（鳥取・宮城・香川。locale ごと・#2797）
 const REGION_ANSWERS = {
     ja: ['ちゅうごく', 'とうほく', 'しこく'],
@@ -291,6 +297,19 @@ export const OPERATIONS = {
         await sleep(100);
         tilt.set('RIGHT');
         await sleep(100);
+    },
+    // コース「リズムをつくろう」（#2796）: 旗で鳴らす。テストを速くするため、テンポを最大（500）にする
+    'rhythm-l1-beat': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-repeat': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-ending': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-together': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    // 旗で楽器をえらんでから、1・2・3 のキーでド・レ・ミ
+    'rhythm-l1-melody': async ({ vm, stage, press }) => {
+        await rhythmFlag(vm, stage);
+        await sleep(100);
+        await press('1');
+        await press('2');
+        await press('3');
     },
     // コース「ちほうクイズをつくろう」（#2797）: 旗で聞かれた問題に答える。答えは locale ごと（REGION_ANSWERS）
     'region-l1-ask': async ({ vm, answer, locale }) => {

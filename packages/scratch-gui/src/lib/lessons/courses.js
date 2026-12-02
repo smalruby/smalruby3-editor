@@ -4859,6 +4859,205 @@ const mbitLesson1 = defineLesson({
     ],
 });
 
+// コース「リズムをつくろう」（音楽・小学 3 年・書籍の第 2 章「音楽をつくろう！」への入り口・#2796）。
+// 書籍とは題材を変える: 書籍はメロディ（電子オルガン）から入るが、ここはドラムのリズムから入り、メロディは発展の 5 だけ。
+// 拍は Scratch の数え方のまま（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25 と書くので、
+// そのちがいはヒント（1 の 2 ページ目）とクイズ（3）で触れる（人間の答え・2026-12-02）。
+// 音楽（拡張機能）は始めるときに読み込む。判定は鳴らしたドラム・音符と拍の数で見る（「1 小節の拍の合計がそろっている」は
+// 見られない）。鳴らした回数は、拍を待つあいだの呼び直しを数えない（goal-monitor.js の MUSIC_TIMED_OPCODES）
+const RHYTHM_START = Object.freeze({ extensions: ['music'] });
+const RHYTHM_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+// ドラムの番号（音楽の拡張機能の ▼ の番号）: 1 スネアドラム・2 バスドラム・5 オープンハイハット・6 クローズハイハット
+const RHYTHM_SNARE = 1;
+const RHYTHM_BASS = 2;
+const RHYTHM_HI_HAT = 6;
+const rhythmDrum = (drum, beats) => `music.play_drum(drum: ${drum}, beats: ${beats})\n`;
+const rhythmRest = (beats) => `music.rest(${beats})\n`;
+const rhythmScript = (body) => `when_flag_clicked do\n${body.replace(/^/gm, '  ')}end\n`;
+const rhythmRepeat = (times, body) => `${times}.times do\n${body.replace(/^/gm, '  ')}end\n`;
+// 1 小節「タン・タン・タン・ウン」（4 分音符 3 つと 4 分休符）
+const RHYTHM_MEASURE = rhythmDrum(RHYTHM_SNARE, 1).repeat(3) + rhythmRest(1);
+// 最後の小節「タン・タタ・タン・ウン」（2 拍目を 8 分音符 2 つに）
+const RHYTHM_LAST_MEASURE =
+    rhythmDrum(RHYTHM_SNARE, 1) +
+    rhythmDrum(RHYTHM_SNARE, 0.5).repeat(2) +
+    rhythmDrum(RHYTHM_SNARE, 1) +
+    rhythmRest(1);
+const RHYTHM_ONE = rhythmScript(RHYTHM_MEASURE);
+const RHYTHM_FOUR = rhythmScript(rhythmRepeat(4, RHYTHM_MEASURE));
+const RHYTHM_ENDING = rhythmScript(rhythmRepeat(3, RHYTHM_MEASURE) + RHYTHM_LAST_MEASURE);
+// 旗のスクリプトを 2 本: バスドラムは 1 拍ずつ、ハイハットは 8 分音符で刻む（どちらも 4 小節）
+const RHYTHM_BASS_SCRIPT = rhythmScript(rhythmRepeat(16, rhythmDrum(RHYTHM_BASS, 1)));
+const RHYTHM_TWO_DRUMS = RHYTHM_BASS_SCRIPT + rhythmScript(rhythmRepeat(32, rhythmDrum(RHYTHM_HI_HAT, 0.5)));
+// キーの 1・2・3 でド・レ・ミ（音符の番号 60・62・64）。楽器は旗でえらぶ
+const RHYTHM_KEYS = [
+    ['1', 60],
+    ['2', 62],
+    ['3', 64],
+];
+const rhythmKeyScript = (key, note) =>
+    `when_key_pressed("${key}") do\n  music.play_note(note: ${note}, beats: 1)\nend\n`;
+const RHYTHM_INSTRUMENT = 'when_flag_clicked do\n  music.instrument = 1\nend\n';
+const RHYTHM_KEY_SCRIPTS = RHYTHM_KEYS.map(([key, note]) => rhythmKeyScript(key, note)).join('');
+const RHYTHM_MELODY = `when_flag_clicked do\n  music.instrument = 3\nend\n${RHYTHM_KEY_SCRIPTS}`;
+const RHYTHM_EVENT = { event: ['event_whenflagclicked'] };
+const RHYTHM_DRUMS = {
+    music: [
+        { opcode: 'music_playDrumForBeats', inputs: { DRUM: RHYTHM_SNARE, BEATS: 1 } },
+        { opcode: 'music_restForBeats', inputs: { BEATS: 1 } },
+    ],
+};
+const RHYTHM_REPEAT = { control: ['control_repeat'] };
+const rhythmDrumBlock = (beats, extra = {}) => ({
+    opcode: 'music_playDrumForBeats',
+    args: { BEATS: beats },
+    ...extra,
+});
+
+const rhythmLesson1 = defineLesson({
+    id: 'rhythm-l1',
+    challenges: [
+        // 1 4 拍のリズム: 旗で「タン・タン・タン・ウン」（ドラム 3 つと休み 1 つ）
+        {
+            id: 'rhythm-l1-beat',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('rhythm-l1-beat', 'task'),
+            setup: RHYTHM_START,
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-beat', [
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n', spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: rhythmScript(rhythmDrum(RHYTHM_SNARE, 1)) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_ONE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-beat', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    together: true,
+                    blocks: [rhythmDrumBlock({ gte: 1 }, { count: 3 }), 'music_restForBeats'],
+                },
+            ],
+            quiz: challengeQuiz('rhythm-l1-beat', 1),
+            code: RHYTHM_ONE,
+        },
+        // 2 くり返して 4 小節: 1 の小節を「繰り返す」で 4 回（ドラムは 12 回鳴る）
+        {
+            id: 'rhythm-l1-repeat',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('rhythm-l1-repeat', 'task'),
+            setup: RHYTHM_START,
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-repeat', [
+                { target: HINT_TARGETS.PALETTE, blocks: RHYTHM_ONE, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_FOUR },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-repeat', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'music_playDrumForBeats', count: 12 }],
+                },
+            ],
+            code: RHYTHM_FOUR,
+        },
+        // 3 最後だけ変える: 3 回くり返したあと、最後の小節に 8 分音符（0.5 拍）を入れて終わる
+        {
+            id: 'rhythm-l1-ending',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('rhythm-l1-ending', 'task'),
+            setup: RHYTHM_START,
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-ending', [
+                { target: HINT_TARGETS.PALETTE, blocks: RHYTHM_FOUR, spotlight: true },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: rhythmScript(rhythmRepeat(3, RHYTHM_MEASURE) + RHYTHM_MEASURE),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_ENDING },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-ending', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', rhythmDrumBlock({ gt: 0, lt: 1 })],
+                },
+            ],
+            quiz: challengeQuiz('rhythm-l1-ending', 1),
+            code: RHYTHM_ENDING,
+        },
+        // 4（発展）2 つの楽器をいっしょに: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に鳴らす
+        {
+            id: 'rhythm-l1-together',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('rhythm-l1-together', 'task'),
+            setup: RHYTHM_START,
+            allowedBlocks: { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS },
+            steps: withTitles('rhythm-l1-together', [
+                { target: HINT_TARGETS.PALETTE, blocks: RHYTHM_BASS_SCRIPT, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_TWO_DRUMS },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('rhythm-l1-together', 2),
+            // 2 本の旗のスクリプトで、バスドラムとハイハット（オープンでもクローズでもよい）が鳴った。同時に鳴ったかは見ない
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: RHYTHM_FLAG,
+                    blocks: [
+                        { opcode: 'music_playDrumForBeats', args: { DRUM: RHYTHM_BASS } },
+                        { opcode: 'music_playDrumForBeats', args: { DRUM: /^[56]$/ } },
+                    ],
+                },
+            ],
+            code: RHYTHM_TWO_DRUMS,
+        },
+        // 5（発展）キーでメロディ: 1・2・3 のキーでド・レ・ミを、えらんだ楽器で鳴らす
+        {
+            id: 'rhythm-l1-melody',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('rhythm-l1-melody', 'task'),
+            setup: RHYTHM_START,
+            allowedBlocks: {
+                event: ['event_whenflagclicked', { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: '1' } }],
+                music: [
+                    { opcode: 'music_setInstrument', inputs: { INSTRUMENT: 1 } },
+                    { opcode: 'music_playNoteForBeats', inputs: { NOTE: 60, BEATS: 1 } },
+                ],
+            },
+            steps: withTitles('rhythm-l1-melody', [
+                { target: HINT_TARGETS.PALETTE, blocks: rhythmKeyScript('1', 60), spotlight: true },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: RHYTHM_KEY_SCRIPTS,
+                },
+                // 旗の下に「楽器を…にする」をつなげる（絵はそのスクリプトだけ）
+                { target: HINT_TARGETS.CODE_AREA, blocks: RHYTHM_INSTRUMENT },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('rhythm-l1-melody', 2),
+            goal: [
+                ...RHYTHM_KEYS.map(([key, note]) => ({
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key },
+                    blocks: [{ opcode: 'music_playNoteForBeats', args: { NOTE: note } }],
+                })),
+                { type: 'uses', blocks: ['music_setInstrument'] },
+            ],
+            code: RHYTHM_MELODY,
+        },
+    ],
+});
+
 // コース「ちほうクイズをつくろう」（社会・小学 4 年・書籍の第 3 章「なぞなぞゲームをつくろう！」への入り口・#2797）。
 // 書籍とは題材を変え、県の名前から地方（8 地方区分）を当てるクイズにする。聞いて答える → 点数（変数）→ リストから順に出す
 // まで必須、まちがえた県をためる（リストに追加）・ふるさとの紹介（スプライトを押したとき）は発展。どれもブロックだけで作る。
@@ -5269,6 +5468,16 @@ export const COURSES = [
         ],
         // じゅんびチェックで聞く土台: どこでしょう？・くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
+    }),
+    defineCourse({
+        id: 'rizumu-wo-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        // 書籍の第 2 章の入口（音楽・小学 3 年・#2796）
+        audience: { grades: [3, 3], subject: SUBJECTS.MUSIC },
+        lessons: [rhythmLesson1],
+        // 書籍の第 2 章（このあと、けんばんのスプライトで電子オルガンを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'seitakakkei-wo-kakou',

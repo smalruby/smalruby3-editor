@@ -759,7 +759,12 @@ describe('required and advanced challenges (#2793)', () => {
     });
 
     // 発展のあるコースは、必須と発展に分けた新しいコース（EPIC #2773）だけ
-    const COURSES_WITH_ADVANCED = ['seitakakkei-wo-kakou', 'chihou-quiz-wo-tsukurou', 'manpokei-wo-tsukurou'];
+    const COURSES_WITH_ADVANCED = [
+        'seitakakkei-wo-kakou',
+        'rizumu-wo-tsukurou',
+        'chihou-quiz-wo-tsukurou',
+        'manpokei-wo-tsukurou',
+    ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
         COURSES.forEach((c) =>

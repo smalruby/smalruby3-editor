@@ -61,6 +61,7 @@
 | コース | カテゴリ | 対象 | 印（ja） |
 |---|---|---|---|
 | きょうからプログラマー | きほん | `{grades: [3, 9], subject: 'general'}` | 各教科・小学 3 年生〜 |
+| リズムをつくろう | 音と図形 | `{grades: [3, 3], subject: 'music'}` | 音楽・小学 3 年生 |
 | 正多角形をかこう | 音と図形 | `{grades: [5, 5], subject: 'math'}` | 算数・小学 5 年生 |
 | チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
 | ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
@@ -108,7 +109,7 @@
 新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
-「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」は 1〜3 が必須、4〜5 が発展。
+「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」は 1〜3 が必須、4〜5 が発展。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
@@ -829,6 +830,32 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 - **土台のプログラムもヒントに描く**（4・5 の 2 ページ目・3 ページ目）。帽子のブロックをどこかのヒントに描く決まりのため。
 - 5 の合図「よびだし」は ja / ja-Hira で同じ（en `call`）。自分の合図も自分に届くので、ひとりでもできる。
 
+### コース「リズムをつくろう」のチャレンジ
+
+音楽・小学 3 年のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 2 章「音楽をつくろう！」への
+入り口・カテゴリは音と図形）。コース id は `rizumu-wo-tsukurou`、文言は `rhythm.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。レッスンは 1 つ（`rhythm-l1`「ドラムでリズムを組み立てよう」）で、チャレンジ id は `rhythm-l1-...`。
+
+- **書籍とは題材を変える**。書籍はメロディ（けんばんのスプライトの電子オルガン）から入るが、ここはドラムのリズムから入り、
+  メロディは発展の 5 だけにする。学ぶ考え方（順次・くり返し・同時に動くスクリプト）は章と合わせる。
+- **拍は Scratch の数え方のまま**（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25（1 小節 = 1）と書くので、
+  そのちがいを 1 のヒントの 2 ページ目と 3 のクイズの説明で言う（書籍・Ruby と対応が分かるように）。
+- 音楽（拡張機能）はチャレンジを開くと読み込む（setup の `extensions: ['music']`）。
+- 判定は**鳴らしたドラム・音符と拍の数**で見る。「1 小節の拍の合計がそろっている」「2 つが同時に鳴った」は `goal` で見られない。
+  拍の数だけ待つ音楽のブロック（ドラム・休む・音符）は、待つあいだ毎フレーム呼ばれるので、見張りは待ちの呼び直しを記録しない
+  （`goal-monitor.js` の `MUSIC_TIMED_OPCODES`。鳴らした回数で数える。下の「VM の見張り方」）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `rhythm-l1-beat` | 4 拍のリズムを鳴らそう: 旗で「タン・タン・タン・ウン」（ドラム 1 拍 × 3・休む 1 拍）（クイズ: 何拍？） | 旗・1 回の実行で 1 拍以上のドラム × 3 と `music_restForBeats`（`together`） |
+| 2 | `rhythm-l1-repeat` | くり返して 4 小節にしよう: 1 の小節を「繰り返す」で 4 回 | 旗・1 回の実行で `control_repeat` とドラム × 12（`together`） |
+| 3 | `rhythm-l1-ending` | 最後だけ変えよう: 3 回くり返したあと、最後の小節を「タン・タタ・タン・ウン」（8 分音符 = 0.5 拍）にして終わる（クイズ: 8 分音符は何拍？） | 旗・1 回の実行で `control_repeat` と 0 より大きく 1 より小さい拍のドラム（`together`） |
+| 4（発展） | `rhythm-l1-together` | 2 つの楽器をいっしょに鳴らそう: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に刻む | 旗・バスドラム（`DRUM` 2）とハイハット（`DRUM` 5 か 6）が鳴った（同時かは見ない） |
+| 5（発展） | `rhythm-l1-melody` | キーでメロディを鳴らそう: 1・2・3 のキーでド・レ・ミ（音符 60・62・64）を、えらんだ楽器で鳴らす | キー 1 で 60・キー 2 で 62・キー 3 で 64 の `music_playNoteForBeats`、どこかのスクリプトで `music_setInstrument` |
+
+このあと書籍の第 2 章で、けんばんの絵のスプライトを並べ、メッセージで音色を切りかえられる電子オルガンを作れる
+（関連する教材の紹介の 1 文・コースの `materials` の `kirakira-ruby-ch2`）。指導案は `assignments/src/es-lesson-plan/music3-rhythm.html`（下の節）。
+
 ### コース「正多角形をかこう」のチャレンジ
 
 算数・小学 5 年「正多角形と円」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 5 章
@@ -930,7 +957,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 （ねらい・授業展開 45 分・評価とルーブリック・教科とのつながり）だけを書く。
 
 - 置き場: 原本（HTML）は `assignments/src/es-lesson-plan/`。雛形は `template.html`、見本は第 5 章（算数・小学 5 年）の
-  `math5-polygon.html`。各コースの指導案: 第 3 章（社会・小学 4 年）の `social4-region.html`。PDF は同じ場所の `render.mjs` で作る（手順は `assignments/src/README.md`）。
+  `math5-polygon.html`。各コースの指導案: 第 2 章（音楽・小学 3 年）の `music3-rhythm.html`・第 3 章（社会・小学 4 年）の `social4-region.html`。PDF は同じ場所の `render.mjs` で作る（手順は `assignments/src/README.md`）。
 - 各コースの指導案は、雛形を写して、それぞれのコースの Issue で作る。公開（`assignments/<課題の ID>/` に置く）は、
   コースができてレッスンの ID が決まってから行う。
 - ルーブリック: **S** = 必須 3 つ＋発展 2 つ／**A** = 必須 3 つ（本時の目標）／**B** = 必須の 1〜2 つ／**C（支援）** = まだ 1 つもできていない。
@@ -1208,6 +1235,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 - 判定は、何か記録があったあとの次の step（runtime の `BEFORE_STEP`）で 1 回だけ行う（1 step に何度も判定しない）。
   スプライト・コスチューム・拡張機能の変化は `PROJECT_CHANGED` / `targetWasCreated` / `EXTENSION_ADDED` で判定を
   予約する。
+- 拍の数だけ待つ音楽のブロック（`music_playDrumForBeats` / `music_restForBeats` / `music_playNoteForBeats`）は、待つあいだ
+  毎フレーム呼ばれる。スタックのタイマー（`util.stackFrame.timer`）がもうある呼び直しは記録しない（鳴らした回数で数える）。
+  「待つ」など本体のブロックの数え方は変えない（呼ばれた回数のまま）。
 - 記録は上限つき（run 200 本・言った文字 500・答え 500・1 ブロックの引数の組み合わせ 50 種）。ずっと動く
   プログラムでも増え続けない。
 - 満たしたら見張りをやめる（1 チャレンジにつき「できた」は 1 回。同じチャレンジを開き直せばまた見張る）。
@@ -1751,6 +1781,7 @@ partner: {
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+| リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 
 新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。
@@ -2563,7 +2594,7 @@ partner: {
 | `screenshots/0304-lessons-library-cleared-1300x600.png` | コースのチャレンジが全部できた状態（コース名の前に ✓。そのコースはたたまれ、次のコースが開く） |
 | `screenshots/0306-lessons-library-667x375.png` | レッスン表（SP 横 667×375） |
 | `screenshots/0307-lessons-library-search-1300x600.png` | 検索したとき（「キー」） |
-| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである）。コースが 4 つを超えたので、上にコースのボタンの段が出る |
+| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである）。コースが 5 つを超えるので、上にコースのボタンが出ている |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
@@ -2708,6 +2739,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/chat.locale.js` | コース「チャットをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/rhythm.locale.js` | コース「リズムをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
