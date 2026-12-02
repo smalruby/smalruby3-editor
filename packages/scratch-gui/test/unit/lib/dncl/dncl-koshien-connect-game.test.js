@@ -113,6 +113,23 @@ describe('dnclToRuby: the koshien connect HAT (#2728)', () => {
         expect(jaLinesOf(result)).toEqual([1, 2, 3, 7, 7, 4, 5, 6, 6]);
     });
 
+    test('a call of a function whose name starts with `def` stays in the HAT', () => {
+        const ja = ['関数 def処理():', '    表示する(1)', 'ゲームに接続する("player1")', 'def処理()', 'a = 1'].join(
+            '\n',
+        );
+        expect(dnclToRuby(ja).ruby).toBe(
+            [
+                'def def処理()',
+                '  console.puts(1)',
+                'end',
+                'koshien.when_connect_game(name: "player1") do',
+                '  def処理()',
+                '  @a = 1',
+                'end',
+            ].join('\n'),
+        );
+    });
+
     test('a function may be defined before it', () => {
         const ja = ['関数 一歩進む():', '    表示する("進む")', 'ゲームに接続する("player1")', '一歩進む()'].join(
             '\n',

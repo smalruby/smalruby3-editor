@@ -115,8 +115,8 @@ const wrapConnectGame = (program, ruby, jaLines) => {
     lines.slice(k + 1).forEach((line) => {
         if (def) {
             def.push(line);
-            if (/^end\b/.test(line.text)) def = null;
-        } else if (/^def\b/.test(line.text)) {
+            if (/^end(?:\s|$)/.test(line.text)) def = null;
+        } else if (/^def\s/.test(line.text)) {
             // The comment lines just above the definition go with it.
             let start = body.length;
             while (start > 0 && isTopLevel(body[start - 1].text) && body[start - 1].text.startsWith('#')) start--;
