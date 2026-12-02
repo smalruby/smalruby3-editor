@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="170" viewBox="0 0 240 170">
+  <path d="M160 150 H226" fill="none" stroke="#575e75" stroke-width="2" stroke-dasharray="6 5"/>
+  <path d="M40 150 H160 L100 46.08 Z" fill="none" stroke="#0fbd8c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M138 150 A22 22 0 0 1 149 130.95" fill="none" stroke="#ffab19" stroke-width="4"/>
+  <path d="M194 150 A34 34 0 0 0 143 120.56" fill="none" stroke="#4c97ff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M143 120.56 L155 120.56 M143 120.56 L149 110.2" fill="none" stroke="#4c97ff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M52 162 H96 M88 156 L96 162 L88 168" fill="none" stroke="#575e75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="bold">
+    <text x="104" y="138" fill="#cf8b17">60°</text>
+    <text x="186" y="112" fill="#4c97ff">120°</text>
+  </g>
+</svg>

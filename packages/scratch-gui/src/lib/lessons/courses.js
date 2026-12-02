@@ -3,6 +3,7 @@
 // 文言は lessons.locale.js（message descriptor の id で引く）。
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
+import turnAngleImage from './images/turn-angle.svg';
 import { ROLE_STEP_KIND } from './lesson-role';
 import { ja } from './lessons.locale';
 import { applyChallengeMode } from './read-diagram';
@@ -4432,6 +4433,188 @@ const ctrlLesson5 = defineLesson({
     ],
 });
 
+// コース「正多角形をかこう」（算数・小学 5 年・書籍の第 5 章「幾何学模様をかいてみよう！」への入り口・#1635）。
+// 必須の 3 つは、文部科学省の指導案（算数 5 年「正多角形と円」）と同じ流れ（書籍とほぼ同じ）: 正三角形で「回るのは内側の
+// 角ではなく 180 − 角」に気づき、くり返しで正方形・正六角形、内角のきまり 180 ×（角の数 − 2）÷ 角の数 で正七角形。
+// 変数は使わない（角の数は 7 などを直接書く。辺の数を変数にして正 n 角形にするのは書籍に任せる）。発展の 2 つは書籍と変える。
+// どれも緑の旗でかき、ペンは始めるときに読み込む。左に回す（形がステージの真ん中から上にかける）。
+// 判定は回る角度と回数で見る（「図形が閉じた」「線を描いた」は見られないので、その代わり）
+const POLYGON_START = Object.freeze({ extensions: ['pen'] });
+const POLYGON_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+const POLYGON_TURNS = ['motion_turnright', 'motion_turnleft'];
+// 右に回しても左に回しても、同じ正多角形（向きが逆になるだけ）。degrees を書かなければ角度は問わない
+const polygonTurns = (count, degrees = null) => ({
+    opcode: POLYGON_TURNS,
+    count,
+    ...(degrees === null ? {} : { args: { DEGREES: degrees } }),
+});
+const POLYGON_PEN = 'when_flag_clicked do\n  pen.clear\n  pen.down\n';
+// 旗 → 全部消す → ペンを下ろす のあとに body（2 つ下げた行）をつなげたスクリプト
+const polygonCode = (body) => `${POLYGON_PEN}${body.replace(/^/gm, '  ')}end\n`;
+const polygonRepeat = (times, steps, degrees) =>
+    `${times}.times do\n  move(${steps})\n  turn_left(${degrees})\nend\n`;
+// 内角のきまりで、回る角度を 180 − 180 ×（角の数 − 2）÷ 角の数 と演算のブロックで書く
+const polygonAngle = (n) => `180 - 180 * (${n} - 2) / ${n}`;
+const POLYGON_TRIANGLE_60 = polygonCode('move(100)\nturn_left(60)\n'.repeat(3));
+const POLYGON_TRIANGLE = polygonCode('move(100)\nturn_left(120)\n'.repeat(3));
+const POLYGON_SQUARE = polygonCode(polygonRepeat(4, 100, 90));
+const POLYGON_SQUARE_HEXAGON = polygonCode(polygonRepeat(4, 100, 90) + polygonRepeat(6, 100, 60));
+const POLYGON_HEPTAGON = polygonCode(polygonRepeat(7, 70, polygonAngle(7)));
+const POLYGON_PENTAGON = polygonCode(polygonRepeat(5, 100, 72));
+const POLYGON_STAR = polygonCode(polygonRepeat(5, 100, 144));
+const POLYGON_CIRCLE = polygonCode(polygonRepeat(36, 10, polygonAngle(36)));
+const POLYGON_EVENT = { event: ['event_whenflagclicked'] };
+const POLYGON_PEN_BLOCKS = { pen: ['pen_clear', 'pen_penDown'] };
+const polygonMotion = (degrees) => ({
+    motion: [
+        { opcode: 'motion_movesteps', inputs: { STEPS: 100 } },
+        { opcode: 'motion_turnleft', inputs: { DEGREES: degrees } },
+        { opcode: 'motion_turnright', inputs: { DEGREES: degrees } },
+    ],
+});
+const POLYGON_REPEAT = { control: ['control_repeat'] };
+const POLYGON_OPERATORS = { operators: ['operator_subtract', 'operator_multiply', 'operator_divide'] };
+
+const polygonLesson1 = defineLesson({
+    id: 'polygon-l1',
+    challenges: [
+        // 1 正三角形をかこう: 正三角形の角（60 度）で回すと閉じない。回るのは 180 − 60 = 120 度（課題の絵）
+        {
+            id: 'polygon-l1-triangle',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('polygon-l1-triangle', 'task'),
+            image: { src: turnAngleImage, alt: challengeMessage('polygon-l1-triangle', 'image') },
+            setup: POLYGON_START,
+            allowedBlocks: { ...POLYGON_EVENT, ...POLYGON_PEN_BLOCKS, ...polygonMotion(60) },
+            steps: withTitles('polygon-l1-triangle', [
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n', spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PEN.concat('end\n') },
+                { target: HINT_TARGETS.PALETTE, blocks: POLYGON_TRIANGLE_60 },
+                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_TRIANGLE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('polygon-l1-triangle', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['pen_penDown', { opcode: 'motion_movesteps', count: 3 }, polygonTurns(3, 120)],
+                },
+            ],
+            quiz: challengeQuiz('polygon-l1-triangle', 1),
+            code: POLYGON_TRIANGLE,
+        },
+        // 2 くり返しで正多角形: 同じ組を「繰り返す」でまとめ、正方形（90 度 × 4）と正六角形（60 度 × 6）。1 つの角は
+        // 角の大きさの和から求める。2 つは同じ実行でなくてよい
+        {
+            id: 'polygon-l1-repeat',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            task: challengeMessage('polygon-l1-repeat', 'task'),
+            setup: POLYGON_START,
+            allowedBlocks: { ...POLYGON_EVENT, ...POLYGON_REPEAT, ...POLYGON_PEN_BLOCKS, ...polygonMotion(90) },
+            steps: withTitles('polygon-l1-repeat', [
+                { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PEN.concat('end\n'), spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: POLYGON_SQUARE },
+                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_SQUARE_HEXAGON },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('polygon-l1-repeat', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['control_repeat', polygonTurns(4, 90), polygonTurns(6, 60)],
+                },
+            ],
+            code: POLYGON_SQUARE_HEXAGON,
+        },
+        // 3 計算して正七角形: 1 つの角 180 ×（7 − 2）÷ 7 は割り切れないので、演算のブロックで計算して、回る角度
+        // 180 − 1 つの角 に使う（7 は直接書く）
+        {
+            id: 'polygon-l1-heptagon',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.OPERATORS },
+            task: challengeMessage('polygon-l1-heptagon', 'task'),
+            setup: POLYGON_START,
+            allowedBlocks: {
+                ...POLYGON_EVENT,
+                control: [{ opcode: 'control_repeat', inputs: { TIMES: 7 } }],
+                ...POLYGON_OPERATORS,
+                ...POLYGON_PEN_BLOCKS,
+                ...polygonMotion(15),
+            },
+            steps: withTitles('polygon-l1-heptagon', [
+                { target: HINT_TARGETS.PALETTE, blocks: polygonCode(polygonRepeat(7, 70, 15)), spotlight: true },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: polygonCode(polygonRepeat(7, 70, '180 * (7 - 2) / 7')),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_HEPTAGON },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('polygon-l1-heptagon', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    // 回る角度 180 − 900 ÷ 7 = 51.428…（計算した値で見る）
+                    blocks: [
+                        'control_repeat',
+                        'operator_multiply',
+                        'operator_divide',
+                        polygonTurns(7, { gt: 51.42, lt: 51.44 }),
+                    ],
+                },
+            ],
+            quiz: challengeQuiz('polygon-l1-heptagon', 1),
+            code: POLYGON_HEPTAGON,
+        },
+        // 4（発展）星をかこう: 同じ長さ・同じ角度をくり返して、とがりが 5 つの星（144 度 × 5）。正五角形（72 度）の 2 倍
+        {
+            id: 'polygon-l1-star',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('polygon-l1-star', 'task'),
+            setup: POLYGON_START,
+            allowedBlocks: { ...POLYGON_EVENT, ...POLYGON_REPEAT, ...POLYGON_PEN_BLOCKS, ...polygonMotion(72) },
+            steps: withTitles('polygon-l1-star', [
+                { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PENTAGON, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_STAR },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('polygon-l1-star', 2),
+            goal: [{ type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(5, 144)] }],
+            code: POLYGON_STAR,
+        },
+        // 5（発展）円に近づけよう: 角の数を増やすと円に近づく（正三十六角形。回る角度は 3 と同じきまり）
+        {
+            id: 'polygon-l1-circle',
+            advanced: true,
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('polygon-l1-circle', 'task'),
+            setup: POLYGON_START,
+            allowedBlocks: {
+                ...POLYGON_EVENT,
+                ...POLYGON_REPEAT,
+                ...POLYGON_OPERATORS,
+                ...POLYGON_PEN_BLOCKS,
+                ...polygonMotion(15),
+            },
+            steps: withTitles('polygon-l1-circle', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: polygonCode(polygonRepeat(12, 30, polygonAngle(12))),
+                    spotlight: true,
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_CIRCLE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('polygon-l1-circle', 2),
+            goal: [{ type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(36)] }],
+            code: POLYGON_CIRCLE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -4461,6 +4644,14 @@ export const COURSES = [
         lessons: [ctrlLesson0, ctrlLesson1, ctrlLesson2, ctrlLesson3, ctrlLesson4, ctrlLesson5],
         // じゅんびチェックで聞く土台: どこでしょう？・くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
+    }),
+    defineCourse({
+        id: 'seitakakkei-wo-kakou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        // 書籍の第 5 章の入口（算数・小学 5 年「正多角形と円」・#1635）
+        audience: { grades: [5, 5], subject: SUBJECTS.MATH },
+        lessons: [polygonLesson1],
     }),
 ];
 

@@ -233,4 +233,10 @@ export const OPERATIONS = {
     'chat-l5-stamp': async ({ click }) => {
         await click();
     },
+    // コース「正多角形をかこう」（#1635）: どれも緑の旗を押してかく
+    'polygon-l1-triangle': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-repeat': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-heptagon': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-star': async ({ vm }) => vm.greenFlag(),
+    'polygon-l1-circle': async ({ vm }) => vm.greenFlag(),
 };
