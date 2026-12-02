@@ -73,7 +73,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       - name: Lint
         run: npm run lint
 
@@ -96,7 +96,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       - name: Run scratch-vm Unit Tests
         run: npm run test:unit --workspace=packages/scratch-vm
 
@@ -139,7 +139,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       # The github-actions reporter shows each failed test (with the expected / received diff) as a
       # check-run annotation, which can be read from the container via api.github.com
       # (.claude/rules/ci-failure-logs.md). The CLI --reporters replaces the reporters of package.json
@@ -190,8 +190,15 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache when unchanged;
+      # build:dev the other workspaces (in the order of package.json) as `npm run build:dev` did.
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
       - name: Build packages
-        run: npm run build:dev
+        run: >-
+          npm run build:dev $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Create test-results directories
         run: mkdir -p packages/scratch-vm/test-results
       - name: Run scratch-vm Integration Tests
@@ -260,12 +267,19 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache when unchanged;
+      # build:dev the other workspaces (in the order of package.json) as `npm run build:dev` did.
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
       - name: Build packages
         # A dummy classroom endpoint so the classroom menus render; the integration tests stub
         # window.fetch for the classroom paths and never reach it (#1775).
         env:
           CLASSROOM_API_ENDPOINT: https://classroom.invalid
-        run: npm run build:dev
+        run: >-
+          npm run build:dev $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Create test-results directories
         run: mkdir -p packages/scratch-gui/test-results
       # Failed tests as check-run annotations: see the scratch-gui unit tests.
@@ -286,6 +300,24 @@ jobs:
         with:
           name: test-output-integration-gui-shard-${{ matrix.shard }}
           path: packages/scratch-gui/test-results/*
+
+  # The test jobs above are skipped on develop, so nothing would save the dist cache there. A cache
+  # saved by a PR is only visible to that PR, so warm it on develop for every PR to restore.
+  cache-dependency-dist:
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    env:
+      NODE_OPTIONS: --max-old-space-size=4000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          cache: 'npm'
+          node-version-file: '.nvmrc'
+      - name: Install Dependencies
+        uses: ./.github/actions/install-dependencies
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
 
   build-and-deploy:
     runs-on: ubuntu-26.04
