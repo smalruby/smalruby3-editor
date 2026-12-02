@@ -59,6 +59,19 @@ describe('DNCL: a blank □ left in the program (issue #2776)', () => {
         expect(dnclToRuby('x ← 1 # □ に値を書く').errors).toEqual([]);
     });
 
+    test('a □ in the strings and comments ja-notation reads is not a blank', () => {
+        // `“…”` is a string and a full-width `＃` a comment, as ja-notation reads them.
+        expect(dnclToRuby('表示する(“□”)').errors).toEqual([]);
+        expect(dnclToRuby('x ← 1 ＃ □ に値を書く').errors).toEqual([]);
+        // `//` is a comment when the settings at the top say so.
+        const slash = ['# 「//」から行の終わりまでは，処理の対象とならない。', 'x ← 1 // □ に値を書く'].join('\n');
+        expect(dnclToRuby(slash).errors).toEqual([]);
+    });
+
+    test('without the setting, `//` is integer division and a □ after it is a blank', () => {
+        expect(findBlanks('x ← 7 // □').map((e) => e.column)).toEqual([10]);
+    });
+
     test('a program without a blank makes Ruby', () => {
         expect(dnclToRuby('x ← 1\n表示する(x)').ruby).not.toBeNull();
     });

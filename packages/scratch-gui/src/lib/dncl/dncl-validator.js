@@ -1,4 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (the checks of the words of the Japanese mode) ===
+import { settingsOfSource } from '@smalruby/ja-notation';
 import { DNCL_KEYWORDS, RUBY_LITERALS } from './dncl-keywords';
 import { codeOfLine, commentIndex, stringEndAt } from './dncl-trailing-comment';
 import { findMatchingClose, NAME_PATTERN } from './paren-utils';
@@ -244,6 +245,36 @@ const BLANK = '□';
 const BLANK_MESSAGE = '□ のところに書いてください（□ を消して、値や名前、式を書きます）';
 
 /**
+ * The indexes of the blanks `□` in the code of a line. The strings and the
+ * comment are skipped as ja-notation reads them (its lexer), so that a program
+ * it reads is never stopped by a `□` in them: `"…"` / `'…'` / `「…」` and `“…”`,
+ * and a comment from `#` / `＃`, or from `//` when the settings say so.
+ * @param {string} line - A line of the Japanese.
+ * @param {boolean} slashComment - Whether `//` starts a comment.
+ * @returns {Array<number>} The indexes of the blanks.
+ */
+const blankIndexes = (line, slashComment) => {
+    const indexes = [];
+    let i = 0;
+    while (i < line.length) {
+        const ch = line[i];
+        if (ch === '#' || ch === '＃' || (slashComment && line.startsWith('//', i))) break;
+        let end = stringEndAt(line, i);
+        if (end === -1 && ch === '“') {
+            const close = line.indexOf('”', i + 1);
+            if (close !== -1) end = close + 1;
+        }
+        if (end !== -1) {
+            i = end;
+            continue;
+        }
+        if (ch === BLANK) indexes.push(i);
+        i++;
+    }
+    return indexes;
+};
+
+/**
  * Find the blanks `□` left in the Japanese (issue #2776). A `□` in a string
  * (`「□」`) or in a comment is not a blank. The columns are those of the lines
  * as written (with their line numbers and ruled lines).
@@ -251,11 +282,11 @@ const BLANK_MESSAGE = '□ のところに書いてください（□ を消し�
  * @returns {Array<object>} Errors with `line`, `column`, `id`, `name` and `message`.
  */
 const findBlanks = (source) => {
+    if (!source.includes(BLANK)) return [];
+    const slashComment = settingsOfSource(source).commentMarker === '//';
     const errors = [];
     source.split('\n').forEach((line, lineIndex) => {
-        if (!line.includes(BLANK)) return;
-        const code = codeWithoutStrings(line);
-        for (let i = code.indexOf(BLANK); i !== -1; i = code.indexOf(BLANK, i + 1)) {
+        blankIndexes(line, slashComment).forEach((i) => {
             errors.push({
                 line: lineIndex + 1,
                 column: i + 1,
@@ -263,7 +294,7 @@ const findBlanks = (source) => {
                 name: BLANK,
                 message: BLANK_MESSAGE,
             });
-        }
+        });
     });
     return errors;
 };
