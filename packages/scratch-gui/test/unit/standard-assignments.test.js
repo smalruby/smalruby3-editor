@@ -3,7 +3,7 @@
 // 形が崩れたり、最新（<id>/）と固定の版（<id>/<版>/）の中身がずれたりしないようにする。
 import fs from 'fs';
 import path from 'path';
-import { COURSES, courseLessons } from '../../src/lib/lessons/courses.js';
+import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
@@ -176,6 +176,18 @@ describe('standard assignments (assignments/)', () => {
         });
         assignments.forEach((a) => {
             a.files.forEach((f) => expect(html).toContain(`href="${a.id}/${f.file}"`));
+        });
+    });
+
+    test('the worksheets of the lesson courses link to a series section of the catalog page (#2795)', () => {
+        const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+        const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
+        expect(worksheets.length).toBeGreaterThan(0);
+        worksheets.forEach((m) => {
+            expect(m.url.startsWith(`${ASSIGNMENTS_URL}#`)).toBe(true);
+            const seriesId = m.url.slice(ASSIGNMENTS_URL.length + 1);
+            expect(seriesList.map((s) => s.id)).toContain(seriesId);
+            expect(html).toContain(`id="${seriesId}"`);
         });
     });
 

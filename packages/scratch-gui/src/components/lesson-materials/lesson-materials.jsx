@@ -84,6 +84,8 @@ const LessonMaterials = ({ materials, onOpen = null, className = null }) => {
                 className={styles.item}
                 role="group"
                 aria-roledescription="slide"
+                // 自動では送らないので、◀ ▶ で変わった教材を読み上げる（WAI-ARIA のカルーセルの形）
+                aria-live="polite"
                 aria-label={intl.formatMessage(messages.count, { index: (index % total) + 1, total })}
                 data-testid="lesson-materials-item"
                 data-material-id={current.id}

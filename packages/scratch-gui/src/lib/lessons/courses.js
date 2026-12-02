@@ -77,8 +77,8 @@ export const MATERIAL_KINDS = Object.freeze({
     WORKSHEET: 'worksheet',
 });
 
-// スモウルビーの標準課題（ワークシート）の一覧のページ（assignments/index.html）
-const ASSIGNMENTS_URL = 'https://smalruby.app/assignments/';
+// スモウルビーの標準課題（ワークシート）の一覧のページ（assignments/index.html）。シリーズの位置へは `#<シリーズの id>` で飛ぶ
+export const ASSIGNMENTS_URL = 'https://smalruby.app/assignments/';
 
 // 対象の学年は、小 1 = 1 〜 中 3 = 9 〜 高 3 = 12 の通しの数
 const GRADE_MIN = 1;
@@ -4685,7 +4685,7 @@ export const COURSES = [
                 kind: MATERIAL_KINDS.TEXTBOOK,
                 url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
             },
-            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: ASSIGNMENTS_URL },
+            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}#jhs-tech-d2-chat` },
         ],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-ask-answer', 'blocks-l1-count', 'blocks-l1-broadcast'],
@@ -4697,7 +4697,13 @@ export const COURSES = [
         audience: { grades: [9, 9], subject: SUBJECTS.TECHNOLOGY },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#2359）
         lessons: [ctrlLesson0, ctrlLesson1, ctrlLesson2, ctrlLesson3, ctrlLesson4, ctrlLesson5],
-        materials: [{ id: 'worksheet-d3-control', kind: MATERIAL_KINDS.WORKSHEET, url: ASSIGNMENTS_URL }],
+        materials: [
+            {
+                id: 'worksheet-d3-control',
+                kind: MATERIAL_KINDS.WORKSHEET,
+                url: `${ASSIGNMENTS_URL}#jhs-tech-d3-control`,
+            },
+        ],
         // じゅんびチェックで聞く土台: どこでしょう？・くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count'],
     }),

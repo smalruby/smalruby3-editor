@@ -14,7 +14,7 @@ export const ja = {
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': '新しいタブで開く',
     'gui.lessons.material.kirakira-ruby-ch1.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 1 章',
-    'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学んだことが、本の第 1 章にまとまっているよ',
+    'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学ぶことが、本の第 1 章にまとまっているよ',
     'gui.lessons.material.kairyudo-twoway-web.title': '開隆堂「やってみよう！プログラミング」',
     'gui.lessons.material.kairyudo-twoway-web.note': '教科書会社のページで、双方向性のあるコンテンツを作ってみよう',
     'gui.lessons.material.worksheet-d2-chat.title': 'ワークシート「双方向性のあるコンテンツ」',
@@ -455,7 +455,7 @@ export const jaHira = {
     'gui.lessons.material.kirakira-ruby-ch1.title':
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 1 しょう',
     'gui.lessons.material.kirakira-ruby-ch1.note':
-        'この コースで まなんだ ことが、ほんの だい 1 しょうに まとまって いるよ',
+        'この コースで まなぶ ことが、ほんの だい 1 しょうに まとまって いるよ',
     'gui.lessons.material.kairyudo-twoway-web.title': 'かいりゅうどう「やってみよう！プログラミング」',
     'gui.lessons.material.kairyudo-twoway-web.note':
         'きょうかしょ がいしゃの ページで、そうほうこうせいの ある コンテンツを つくって みよう',
@@ -914,7 +914,7 @@ export const en = {
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'Open in a new tab',
     'gui.lessons.material.kirakira-ruby-ch1.title': 'The book "Kirakira Ruby Programming", Chapter 1',
-    'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learned in this course is in Chapter 1 of the book',
+    'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learn in this course is in Chapter 1 of the book',
     'gui.lessons.material.kairyudo-twoway-web.title': 'Kairyudo "Let\'s Try Programming!"',
     'gui.lessons.material.kairyudo-twoway-web.note': "Make interactive content on the textbook publisher's page",
     'gui.lessons.material.worksheet-d2-chat.title': 'Worksheet "Interactive Content"',
