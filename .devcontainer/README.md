@@ -334,6 +334,7 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | ホスト側 | コンテナ内 | 用途 |
 |---|---|---|
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
+| `~/work/smalruby/education` | `/education` | private の教材リポジトリ（試験・採点・内部資料）。詳細は下記 |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot 設定 (非秘密)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
 | `~/.claude/settings.json` | 同上 (ro) | Claude Code グローバル設定 (host で編集、container は読むだけ) |
@@ -341,6 +342,21 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
 | `~/.claude/projects/-app` | `/root/.claude/projects/-app` (rw) | このプロジェクト固有 memory (host と共有) |
+
+### private の教材リポジトリ（`/education`）
+
+教材のうち公開しないもの（期末試験の問題・解答・採点・生徒の提出物・打ち合わせの資料）は、
+このリポジトリではなく private の `smalruby/education` に置く（分け方は `.claude/rules/education-content.md`）。
+devpod では `/app` と並べて `/education` に置き、AI と人間が同じコンテナから両方を扱う。
+
+1. ホストに clone する（例: `~/work/smalruby/education`）。
+2. `devcontainer.json` の `/education` の行をアンコメントし、`source` をホストの置き場所に合わせる。
+3. devcontainer を作り直す（`devpod up . --ide none --recreate`）。
+   `post-create.sh` が `/education` にも gh のクレデンシャルヘルパーを設定するので、
+   `git -C /education push` は `GH_TOKEN`（人間のトークン）で通る。
+4. 確かめる: `git -C /education status`・`git -C /education remote -v`。
+
+`/education` は rw でマウントする（作業するリポジトリなので）。認証のファイルは置かない。
 
 ### Claude Code 認証は **マウントしない** (重要)
 
