@@ -269,3 +269,9 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 .recommended-where {
     font-size: 12px;
 }
+
+/* 関連する教材（#2795）: ボタンの上に 1 行。トーストの幅に合わせ、長い一言は省く（…） */
+.materials {
+    margin-top: 10px;
+    max-width: 100%;
+}

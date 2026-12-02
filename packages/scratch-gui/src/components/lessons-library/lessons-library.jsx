@@ -31,6 +31,7 @@ import { initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
 import Divider from '../divider/divider.jsx';
 import Filter from '../filter/filter.jsx';
+import LessonMaterials from '../lesson-materials/lesson-materials.jsx';
 import styles from './lessons-library.css';
 
 const messages = defineMessages({
@@ -557,12 +558,19 @@ const CourseSection = ({
     recommendedChallengeIds,
     requiredChallengeIds,
     showProgress = true,
+    onOpenMaterial = null,
     onSelectChallenge,
     onToggleCourse,
     onToggleLesson,
 }) => {
     const intl = useIntl();
     const { course, completedCount, total, allCompleted } = status;
+    const handleOpenMaterial = useCallback(
+        (materialId) => {
+            if (onOpenMaterial) onOpenMaterial(course.id, materialId);
+        },
+        [course.id, onOpenMaterial],
+    );
     const percent = total > 0 ? Math.round((completedCount / total) * 100) : 0;
     const handleToggle = useCallback(() => onToggleCourse(course.id), [course.id, onToggleCourse]);
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
@@ -624,6 +632,15 @@ const CourseSection = ({
                     </div>
                 ) : null}
             </div>
+            {/* 関連する教材（#2795）: 開いたコースの名前の下に 1 行。課題だけのレッスン表でも出す */}
+            {expanded && course.materials && course.materials.length > 0 ? (
+                <LessonMaterials
+                    key={course.id}
+                    className={styles.courseMaterials}
+                    materials={course.materials}
+                    onOpen={handleOpenMaterial}
+                />
+            ) : null}
             {/* たたんだコースは見出しとバーだけ。レッスンは残して隠す */}
             <div
                 id={lessonsId}
@@ -661,6 +678,8 @@ CourseSection.propTypes = {
                 grades: PropTypes.arrayOf(PropTypes.number).isRequired,
                 subject: PropTypes.string.isRequired,
             }),
+            // 関連する教材（courses.js の defineCourse・#2795）。開いたコースの名前の下に 1 行で紹介する
+            materials: PropTypes.arrayOf(PropTypes.object),
         }).isRequired,
         completedCount: PropTypes.number.isRequired,
         total: PropTypes.number.isRequired,
@@ -678,6 +697,8 @@ CourseSection.propTypes = {
     requiredChallengeIds: PropTypes.arrayOf(PropTypes.string),
     // コース名の横の進み具合（バーと「n / 全部」）を出すか。課題のチャレンジだけのときは出さない
     showProgress: PropTypes.bool,
+    // 関連する教材のリンクを押したとき（コース id と教材の id を渡す。GA の計測）
+    onOpenMaterial: PropTypes.func,
     onSelectChallenge: PropTypes.func.isRequired,
     onToggleCourse: PropTypes.func.isRequired,
     onToggleLesson: PropTypes.func.isRequired,
@@ -697,6 +718,7 @@ const LessonsLibrary = ({
     recommendedChallengeIds = [],
     requiredChallengeIds = [],
     reviewChallenges = NO_REVIEW_CHALLENGES,
+    onOpenMaterial = null,
     onRequestClose,
     onSelectChallenge,
 }) => {
@@ -865,6 +887,7 @@ const LessonsLibrary = ({
                                     recommendedChallengeIds={recommendedChallengeIds}
                                     requiredChallengeIds={requiredChallengeIds}
                                     showProgress={!assignmentChallengeIds}
+                                    onOpenMaterial={onOpenMaterial}
                                     onSelectChallenge={onSelectChallenge}
                                     onToggleCourse={handleToggleCourse}
                                     onToggleLesson={handleToggleLesson}
@@ -926,6 +949,8 @@ LessonsLibrary.propTypes = {
     reviewChallenges: PropTypes.arrayOf(
         PropTypes.shape({ course: PropTypes.object.isRequired, challenge: PropTypes.object.isRequired }),
     ),
+    // 関連する教材のリンクを押したとき（コース id と教材の id。GA の計測・#2795）
+    onOpenMaterial: PropTypes.func,
     onRequestClose: PropTypes.func.isRequired,
     onSelectChallenge: PropTypes.func.isRequired,
 };
