@@ -164,6 +164,8 @@ describe('the goals of the course "正多角形をかこう" (#1635)', () => {
         expect(satisfied('polygon-l1-heptagon', [heptagon([right(51.4)])])).toBe(false);
         // 1 つの角の大きさ（128.57…）だけ回った
         expect(satisfied('polygon-l1-heptagon', [heptagon([...calc.slice(0, 3), right(900 / 7)])])).toBe(false);
+        // 演算のブロックを別の実行で動かしただけ（回す角度は自分で計算した 51.43）
+        expect(satisfied('polygon-l1-heptagon', [heptagon([right(51.43)]), [...PEN, ...calc]])).toBe(false);
         // 6 回しか回っていない
         expect(
             satisfied('polygon-l1-heptagon', [

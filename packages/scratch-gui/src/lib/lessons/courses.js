@@ -4556,6 +4556,8 @@ const polygonLesson1 = defineLesson({
                 {
                     type: 'uses',
                     trigger: POLYGON_FLAG,
+                    // 計算と回転は 1 回の実行の中で（別のスクリプトで演算のブロックだけ動かしても通さない）
+                    together: true,
                     // 回る角度 180 − 900 ÷ 7 = 51.428…（計算した値で見る）
                     blocks: [
                         'control_repeat',
