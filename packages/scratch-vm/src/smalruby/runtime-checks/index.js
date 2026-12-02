@@ -9,6 +9,7 @@
 // The GUI turns the checks on only while it runs a program in the Japanese mode,
 // so the Ruby mode and block-only projects keep the original functions and speed.
 
+const log = require('../../util/log');
 const { CHECKS } = require('./checks');
 
 const RUNTIME_CHECK_VIOLATION = 'SMALRUBY_RUNTIME_CHECK_VIOLATION';
@@ -161,14 +162,20 @@ class RuntimeChecks {
     }
 
     _emit(check, opcode, args, util, violation) {
-        this.runtime.emit(RUNTIME_CHECK_VIOLATION, {
-            checkId: check.id,
-            message: check.message,
-            opcode,
-            blockId: findBlockId(args, util),
-            targetId: util && util.target ? util.target.id : null,
-            values: violation,
-        });
+        // The listeners run inside the block, so an error in one of them must not
+        // stop the program either.
+        try {
+            this.runtime.emit(RUNTIME_CHECK_VIOLATION, {
+                checkId: check.id,
+                message: check.message,
+                opcode,
+                blockId: findBlockId(args, util),
+                targetId: util && util.target ? util.target.id : null,
+                values: violation,
+            });
+        } catch (e) {
+            log.warn(`runtime check ${check.id}: a violation listener failed`, e);
+        }
     }
 
     // Each cached block keeps the function it looked up, so drop the caches to

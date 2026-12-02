@@ -180,6 +180,18 @@ test('a check that throws does not stop the block', (t) => {
     t.end();
 });
 
+test('a violation listener that throws does not stop the block', (t) => {
+    const runtime = new Runtime();
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, () => {
+        throw new Error('listener');
+    });
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    t.equal(runtime._primitives.operator_letter_of({ STRING: 'abc', LETTER: 9 }, {}), '');
+    checks.disable();
+    t.end();
+});
+
 const makeProject = () => ({
     targets: [
         {

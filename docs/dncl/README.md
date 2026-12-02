@@ -453,6 +453,9 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
   `{checkId, message, opcode, blockId, targetId, values}`。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
   （見つからないときは、それを含む文のブロックの id）。
+  `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
+  `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
+  イベントの受け手が例外を投げても、ブロックの実行は止めない（警告をログに出すだけ）。
 - **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
 
 | id | チェック | 見張るブロック | `values` |
