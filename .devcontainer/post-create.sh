@@ -72,6 +72,12 @@ if command -v gh &>/dev/null; then
         git config --local credential.https://github.com.helper "${CRED_HELPER}"
         echo "post-create: configured gh as git credential helper for github.com"
     fi
+    # private の教材リポジトリ (/education。マウントしたときだけ) にも同じ設定を入れる。
+    # 書くのは /education 自身の local 設定で、この repo の .git/config は変えない。
+    if [[ -d /education/.git ]] && [[ "$(git -C /education config --local --get credential.https://github.com.helper 2>/dev/null)" != "${CRED_HELPER}" ]]; then
+        git -C /education config --local credential.https://github.com.helper "${CRED_HELPER}"
+        echo "post-create: configured gh as git credential helper for /education"
+    fi
 fi
 
 # ----- git / worktree セットアップ -----
