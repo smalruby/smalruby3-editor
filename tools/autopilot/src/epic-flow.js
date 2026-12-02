@@ -89,6 +89,12 @@ const FIX_RESET_ROUND_RE = /<!--\s*autopilot-fix-reset\s+round=(\d+)\s*-->/;
 const AUTO_MERGE_NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
 
 /**
+ * CI の対象のファイルがあるのにチェックが 0 件のまま、この時間がたったら「Actions が起動していないかも」と
+ * 知らせる（#2838。2026-12-02 の GitHub の障害で、CI を 1 度も走らせずに topic へマージされた）
+ */
+const CI_NOT_STARTED_WARN_MS = 30 * 60 * 1000;
+
+/**
  * PR の base が EPIC の流れ（topic への自動マージ・🙋 を 3 つだけ）か。
  * `autopilot-base:` で `topic/...` を指した Issue の PR が対象。develop（既定）は今までどおり人間。
  * @param {string|null|undefined} base
@@ -470,12 +476,95 @@ function ciStateFromRollup(rollup) {
 }
 
 /**
+ * workflow の YAML（`.github/workflows/ci-cd.yml`）から `on.pull_request.paths-ignore` の一覧を読む（#2838）。
+ * YAML の全体を解かず、ブロック形式の並び（`- 'docs/**'`）だけを読む。見つからなければ null
+ * （呼び出し側はマージしない側に倒す）。
+ * @param {string|null|undefined} text
+ * @returns {string[]|null}
+ */
+function parsePathsIgnore(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    const indentOf = (l) => l.length - l.trimStart().length;
+    const start = lines.findIndex((l) => /^\s*pull_request\s*:\s*(#.*)?$/.test(l));
+    if (start < 0) return null;
+    const prIndent = indentOf(lines[start]);
+    for (let i = start + 1; i < lines.length; i++) {
+        const l = lines[i];
+        if (!l.trim() || l.trim().startsWith('#')) continue;
+        if (indentOf(l) <= prIndent) break;
+        if (!/^\s*paths-ignore\s*:\s*(#.*)?$/.test(l)) continue;
+        const keyIndent = indentOf(l);
+        const out = [];
+        for (let j = i + 1; j < lines.length; j++) {
+            const m = lines[j];
+            if (!m.trim() || m.trim().startsWith('#')) continue;
+            if (indentOf(m) <= keyIndent && !m.trim().startsWith('-')) break;
+            const item = /^\s*-\s*(.*)$/.exec(m);
+            if (!item) break;
+            const v = item[1].replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2');
+            if (v) out.push(v);
+        }
+        return out.length ? out : null;
+    }
+    return null;
+}
+
+/**
+ * GitHub の paths の glob（`*` は `/` をまたがない・`**` はまたぐ・`?` は 1 文字）を正規表現にする。
+ * @param {string} pattern
+ * @returns {RegExp}
+ */
+function pathGlobToRegExp(pattern) {
+    let re = '';
+    const p = String(pattern);
+    for (let i = 0; i < p.length; i++) {
+        const c = p[i];
+        if (c === '*') {
+            if (p[i + 1] === '*') {
+                i++;
+                if (p[i + 1] === '/') { i++; re += '(?:.*/)?'; } else re += '.*';
+            } else re += '[^/]*';
+        } else if (c === '?') re += '[^/]';
+        else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+    return new RegExp(`^${re}$`);
+}
+
+/**
+ * ファイルが CI の対象外（paths-ignore のどれかに当たる）か。
+ * @param {string} file リポジトリの root からのパス
+ * @param {string[]} patterns
+ * @returns {boolean}
+ */
+function isCiIgnoredPath(file, patterns) {
+    return (patterns || []).some((p) => pathGlobToRegExp(p).test(String(file || '')));
+}
+
+/**
+ * PR の変えたファイルが全部 CI の対象外か（#2838）。一覧・パターンが空・読めないときは false（マージしない側）。
+ * @param {Array<string|{path: string}>|null|undefined} files `gh pr view --json files` の `files`
+ * @param {string[]|null|undefined} patterns {@link parsePathsIgnore} の結果
+ * @returns {boolean}
+ */
+function allFilesCiIgnored(files, patterns) {
+    if (!Array.isArray(files) || !files.length || !Array.isArray(patterns) || !patterns.length) return false;
+    return files.every((f) => {
+        const path = typeof f === 'string' ? f : (f && f.path);
+        return !!path && isCiIgnoredPath(path, patterns);
+    });
+}
+
+/**
  * topic 宛ての PR を自動でマージしてよいかを決める（Must 0 は呼び出し側の前提 = Review + 🙋 なし）。
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
- * @param {{nowMs?: number, graceMs?: number, defaultBase?: string}} [opts]
- * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[]}}
- *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）
+ *   + チェックが 0 件のときに見る `files` / `changedFiles`（`gh pr view --json files,changedFiles`・#2838）
+ * @param {{nowMs?: number, graceMs?: number, warnMs?: number, defaultBase?: string, ciIgnorePatterns?: string[]|null}} [opts]
+ *   `ciIgnorePatterns` は CI/CD の `paths-ignore`（{@link parsePathsIgnore}）。無い・読めないときはチェック 0 件でマージしない
+ * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[],
+ *   ciNotStarted?: boolean}}
+ *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）。
+ *   CI の対象のファイルがあるのにチェックが 0 件の `wait` には `ciNotStarted`（長く続いて知らせるときだけ true）を付ける
  */
 function autoMergePlan(facts, opts = {}) {
     if (!facts) return { action: 'skip', reason: 'PR がありません' };
@@ -496,9 +585,24 @@ function autoMergePlan(facts, opts = {}) {
     }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
-        const grace = opts.graceMs == null ? AUTO_MERGE_NO_CHECKS_GRACE_MS : opts.graceMs;
+        // チェックが 0 件なのは「変えたファイルが全部 CI の対象外」のときと「Actions が起動していない」ときがある。
+        // 前者だけマージする（#2838）。gh の files は 100 件で切れるので、件数が合わないときも読めない扱い
+        const files = Array.isArray(facts.files) ? facts.files : null;
+        const complete = files && (!Number.isInteger(facts.changedFiles) || facts.changedFiles === files.length);
         const updated = Date.parse(facts.updatedAt || '') || 0;
-        if (opts.nowMs != null && opts.nowMs - updated < grace) return { action: 'wait', reason: 'CI のチェックがまだ登録されていません' };
+        const waited = opts.nowMs != null ? opts.nowMs - updated : Infinity;
+        if (!complete || !allFilesCiIgnored(files, opts.ciIgnorePatterns)) {
+            const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
+            const ciNotStarted = waited >= warn;
+            return {
+                action: 'wait', ciNotStarted,
+                reason: ciNotStarted
+                    ? `CI がまだ起動していません（${Math.round(warn / 60000)} 分以上。Actions が起動していないかもしれない。GitHub の状態を見る: https://www.githubstatus.com/）`
+                    : 'CI がまだ起動していません',
+            };
+        }
+        const grace = opts.graceMs == null ? AUTO_MERGE_NO_CHECKS_GRACE_MS : opts.graceMs;
+        if (waited < grace) return { action: 'wait', reason: 'CI のチェックがまだ登録されていません' };
     }
     return { action: 'merge', reason: ci === 'none' ? 'CI のチェックなし（対象外のパスだけ）' : 'CI 通過' };
 }
@@ -619,10 +723,11 @@ function markAutoMergeContexts(contexts, defaultBase = 'develop') {
 module.exports = {
     EPIC_FLOW_BASE_PREFIX, MAX_MUST_FIX_ROUNDS, HITL_KINDS, EPIC_CHILD_NO_HITL_PHASES, EPIC_CHILD_ALLOWED_HITL,
     DECISION_KINDS, DECISION_KIND_LABELS, BLOCKING_DECISION_KINDS, EPIC_DECISIONS_MARKER, EPIC_DECISIONS_DATA_RE,
-    AUTO_MERGE_NO_CHECKS_GRACE_MS, FIX_RESET_MARKER,
+    AUTO_MERGE_NO_CHECKS_GRACE_MS, CI_NOT_STARTED_WARN_MS, FIX_RESET_MARKER,
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
+    parsePathsIgnore, isCiIgnoredPath, allFilesCiIgnored,
     isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
 };

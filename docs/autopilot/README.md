@@ -870,8 +870,17 @@ daemon 側の実行は `src/epic-merge.js`。
   あれば In Progress + Addressing Comments にして address-review が直し、もう一度 review。直した回数は
   review のまとめコメントの round で数え、3 回直しても残ったらその sub-issue だけ Blocked + 🙋 にする。
 - **topic への自動マージ**（tick ステップ `applyEpicAutoMerge`）: Review + 🙋 なしで PR の base が `topic/...` のものを、
-  CI が通った（チェックが無い PR は push から 10 分待つ）・コンフリクトが無い・まだ対応していない Request changes が
+  CI が通った・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
+  - **CI のチェックが 0 件の PR**は、「変えたファイルが全部 CI の対象外」のときと「Actions が起動していない」
+    （GitHub の障害など）ときの両方で起きる。そこで、**PR の変えたファイル（`gh pr view --json files`）が全部 CI/CD の
+    `paths-ignore`（`.github/workflows/ci-cd.yml` の `on.pull_request.paths-ignore`。daemon の checkout のものを読む）に
+    当たるときだけ**、push から 10 分待ってマージする（docs・`.claude`・`tools` だけの PR など）。
+  - CI の対象のファイルがあるのにチェックが 0 件なら、マージせずに待つ（理由「CI がまだ起動していません」）。
+    30 分続いたら、モニターの daemon のログに「Actions が起動していないかもしれない。GitHub の状態を見る」と
+    PR ごとに 1 回出す。CI が動き出せば、ふだんどおり結果を見てマージする。
+  - `paths-ignore` が読めない・変えたファイルの一覧が読めない（件数が合わない。gh は 100 件で切る）ときも、マージしない側に倒す。
+    判断は `epic-flow.js` の `autoMergePlan`（`parsePathsIgnore` / `allFilesCiIgnored`）。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
   CI の失敗だけで直しが上限に来たとき（Must は 0）は、止めた理由を「Must が残った」とは書かず、
   「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く

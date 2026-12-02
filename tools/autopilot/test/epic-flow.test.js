@@ -204,9 +204,31 @@ test('autoMergePlan', () => {
     assert.deepEqual(ciFail.failedChecks, ['lint']);
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED' }), { nowMs: now }).cause, 'review');
     assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'QUEUED' }] }), { nowMs: now }).action, 'wait');
-    // チェックが無い PR は push 直後なら待ち、しばらく経てばマージ
-    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [], updatedAt: '2026-11-24T00:55:00Z' }), { nowMs: now }).action, 'wait');
-    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [] }), { nowMs: now }).action, 'merge');
+    // チェックが無い PR は、変えたファイルが全部 CI の対象外のときだけ、push 直後の猶予のあとでマージ（#2838）
+    const ignore = ['docs/**', 'tools/**', '.claude/**'];
+    const docsOnly = { statusCheckRollup: [], files: [{ path: 'docs/a.md' }, { path: 'tools/autopilot/x.js' }], changedFiles: 2 };
+    assert.equal(ef.autoMergePlan(facts({ ...docsOnly, updatedAt: '2026-11-24T00:55:00Z' }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
+    assert.equal(ef.autoMergePlan(facts(docsOnly), { nowMs: now, ciIgnorePatterns: ignore }).action, 'merge');
+    // CI の対象のファイルがあるのにチェックが 0 件 → Actions が起動していない。猶予の前でも後でも待つ
+    const gui = { statusCheckRollup: [], files: [{ path: 'docs/a.md' }, { path: 'packages/scratch-gui/src/a.js' }], changedFiles: 2 };
+    const early = ef.autoMergePlan(facts({ ...gui, updatedAt: '2026-11-24T00:55:00Z' }), { nowMs: now, ciIgnorePatterns: ignore });
+    assert.equal(early.action, 'wait');
+    assert.equal(early.reason, 'CI がまだ起動していません');
+    assert.equal(early.ciNotStarted, false);
+    const after = ef.autoMergePlan(facts({ ...gui, updatedAt: '2026-11-24T00:45:00Z' }), { nowMs: now, ciIgnorePatterns: ignore });
+    assert.equal(after.action, 'wait');
+    assert.equal(after.ciNotStarted, false);
+    // 長く（30 分）続いたら、Actions が起動していないかもしれないと知らせる
+    const stale = ef.autoMergePlan(facts(gui), { nowMs: now, ciIgnorePatterns: ignore });
+    assert.equal(stale.action, 'wait');
+    assert.equal(stale.ciNotStarted, true);
+    assert.match(stale.reason, /Actions が起動していないかもしれない。GitHub の状態を見る/);
+    // 一覧が読めない（paths-ignore・変えたファイル・件数の不一致）→ マージしない
+    assert.equal(ef.autoMergePlan(facts(docsOnly), { nowMs: now }).action, 'wait');
+    assert.equal(ef.autoMergePlan(facts(docsOnly), { nowMs: now, ciIgnorePatterns: null }).action, 'wait');
+    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [] }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
+    assert.equal(ef.autoMergePlan(facts({ ...docsOnly, changedFiles: 150 }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
+    assert.equal(ef.autoMergePlan(facts({ ...docsOnly, files: [] , changedFiles: 0 }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
     assert.equal(ef.autoMergePlan(null).action, 'skip');
 });
 
@@ -279,6 +301,72 @@ test('applyEpicRunSideEffects: 親が無ければ書かない・何も無けれ�
     assert.equal(asked, 0);
     await em.applyEpicRunSideEffects({ issue: 7 }, { decisions: [{ kind: 'ai-decision', title: 'x' }] }, { warnings: [] }, {}, cfg, quiet, deps);
     assert.equal(asked, 1);
+});
+
+test('parsePathsIgnore: pull_request の paths-ignore だけを読む (#2838)', () => {
+    const yml = [
+        'name: CI/CD', '', 'on:', '  pull_request:', '    paths-ignore:', "      - '.claude/**'", '      - "docs/**"',
+        '      - README.md  # comment', '  push:', '    branches: [develop]', '    paths-ignore:', "      - 'packages/**'",
+        'jobs:', '  a:', '    runs-on: ubuntu-24.04',
+    ].join('\n');
+    assert.deepEqual(ef.parsePathsIgnore(yml), ['.claude/**', 'docs/**', 'README.md']);
+    assert.equal(ef.parsePathsIgnore('on:\n  pull_request:\n    branches: [develop]\n'), null);
+    assert.equal(ef.parsePathsIgnore(''), null);
+    assert.equal(ef.parsePathsIgnore(null), null);
+});
+
+test('isCiIgnoredPath / allFilesCiIgnored: GitHub の glob (#2838)', () => {
+    const ignore = ['.claude/**', 'docs/**', 'README.md', 'Dockerfile', 'bin/**'];
+    assert.equal(ef.isCiIgnoredPath('docs/autopilot/README.md', ignore), true);
+    assert.equal(ef.isCiIgnoredPath('.claude/rules/a.md', ignore), true);
+    assert.equal(ef.isCiIgnoredPath('README.md', ignore), true);
+    // README.md はルートだけ（* と違い / をまたがない）
+    assert.equal(ef.isCiIgnoredPath('packages/scratch-gui/README.md', ignore), false);
+    assert.equal(ef.isCiIgnoredPath('docsx/a.md', ignore), false);
+    assert.equal(ef.isCiIgnoredPath('packages/scratch-gui/src/a.js', ignore), false);
+    assert.equal(ef.isCiIgnoredPath('a.md', ['*.md']), true);
+    assert.equal(ef.isCiIgnoredPath('x/a.md', ['*.md']), false);
+    assert.equal(ef.isCiIgnoredPath('x/a.md', ['**/*.md']), true);
+    assert.equal(ef.allFilesCiIgnored([{ path: 'docs/a.md' }, 'bin/x'], ignore), true);
+    assert.equal(ef.allFilesCiIgnored([{ path: 'docs/a.md' }, { path: 'packages/a.js' }], ignore), false);
+    assert.equal(ef.allFilesCiIgnored([], ignore), false);
+    assert.equal(ef.allFilesCiIgnored(null, ignore), false);
+    assert.equal(ef.allFilesCiIgnored([{ path: 'docs/a.md' }], []), false);
+    assert.equal(ef.allFilesCiIgnored([{ path: 'docs/a.md' }], null), false);
+});
+
+test('applyEpicAutoMerge: CI の対象があるのにチェック 0 件はマージせず、長いと一度だけ知らせる (#2838)', async () => {
+    const items = [
+        { issue: 1, itemId: 'I1', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+        { issue: 2, itemId: 'I2', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+    ];
+    const contexts = ef.markAutoMergeContexts({ 1: { pr: 11, prBase: 'topic/x' }, 2: { pr: 12, prBase: 'topic/x' } });
+    const byPr = {
+        11: facts({ statusCheckRollup: [], files: [{ path: 'packages/scratch-gui/src/a.js' }], changedFiles: 1 }),
+        12: facts({ statusCheckRollup: [], files: [{ path: 'docs/a.md' }], changedFiles: 1 }),
+    };
+    const merged = [];
+    const lines = [];
+    const state = { running: new Map() };
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async (repo, pr) => byPr[pr],
+        readCiPathsIgnore: async () => ['docs/**'],
+        mergePr: async (repo, pr) => merged.push(pr),
+    };
+    const c = { ...cfg, now: () => Date.parse('2026-11-24T01:00:00Z') };
+    await em.applyEpicAutoMerge(items, contexts, c, state, (l) => lines.push(l), deps);
+    assert.deepEqual(merged, [12]);
+    assert.equal(lines.filter((l) => /Actions が起動していないかもしれない/.test(l)).length, 1);
+    // 次の tick では同じ知らせを繰り返さない
+    await em.applyEpicAutoMerge(items, contexts, c, state, (l) => lines.push(l), { ...deps, mergePr: async () => {} });
+    assert.equal(lines.filter((l) => /Actions が起動していないかもしれない/.test(l)).length, 1);
+    // paths-ignore が読めないときは docs だけでもマージしない
+    const merged2 = [];
+    await em.applyEpicAutoMerge(items, contexts, c, { running: new Map() }, quiet, {
+        ...deps, readCiPathsIgnore: async () => { throw new Error('ENOENT'); }, mergePr: async (repo, pr) => merged2.push(pr),
+    });
+    assert.deepEqual(merged2, []);
 });
 
 test('applyEpicAutoMerge: merge / conflict / fix / 直しの上限', async () => {

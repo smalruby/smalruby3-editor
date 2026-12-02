@@ -1023,12 +1023,14 @@ async function getParentIssueNumber(repo, issueNumber, token, deps = {}) {
 
 /**
  * 自動マージの判断に要る PR の事実（1 回の `gh pr view`）。epic-flow.js の autoMergePlan に渡す。
+ * `files` / `changedFiles` は、チェックが 0 件のときに変えたファイルが全部 CI の対象外かを見るため（#2838）。
  * @returns {Promise<object>}
  */
 async function getPrMergeFacts(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt'], { token, caller: 'getPrMergeFacts' });
+        'number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt,files,changedFiles'],
+    { token, caller: 'getPrMergeFacts' });
     return JSON.parse(out);
 }
 

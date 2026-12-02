@@ -18,11 +18,13 @@
  *   PR を作り（{@link runTopicSync}）、CI のあと topic にマージする（#2485）
  */
 
+const fs = require('fs');
+const path = require('path');
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
     nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
-    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset,
+    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, parsePathsIgnore,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
@@ -30,6 +32,18 @@ const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan,
     epicConflictSyncTarget, isEpicBoardItem,
 } = require('./epic-pr');
+
+/** CI/CD の workflow（paths-ignore を読む先）。daemon の checkout のもの（#2838） */
+const CI_WORKFLOW_PATH = path.join(project.REPO_ROOT, '.github', 'workflows', 'ci-cd.yml');
+
+/**
+ * CI/CD の `on.pull_request.paths-ignore` を読む（#2838）。読めない・見つからないときは null
+ * （autoMergePlan はチェック 0 件の PR をマージしない側に倒す）。
+ * @returns {Promise<string[]|null>}
+ */
+async function readCiPathsIgnore() {
+    return parsePathsIgnore(await fs.promises.readFile(CI_WORKFLOW_PATH, 'utf8'));
+}
 
 /**
  * EPIC の「決定待ち」まとめコメントに決定待ちを書き足す（書くのは daemon だけ）。
@@ -167,6 +181,21 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
     const now = (cfg.now || Date.now)();
     const pctx = { projectId: cfg.projectId, fields: cfg.fields };
     const done = [];
+    // paths-ignore は tick ごとに 1 回だけ読む。読めなければ null（チェック 0 件はマージしない・#2838）
+    let ciIgnorePatterns;
+    const ciIgnore = async () => {
+        if (ciIgnorePatterns === undefined) {
+            try {
+                ciIgnorePatterns = await (deps.readCiPathsIgnore || readCiPathsIgnore)();
+            } catch (e) {
+                ciIgnorePatterns = null;
+                log(`CI の paths-ignore を読めません（チェック 0 件の PR はマージしない）: ${sanitizeForSurface(e.message || '')}`);
+            }
+        }
+        return ciIgnorePatterns;
+    };
+    // 「Actions が起動していないかも」はモニターの daemon のログに PR ごとに 1 回だけ出す（tick ごとに繰り返さない）
+    if (!state.ciNotStartedWarned) state.ciNotStartedWarned = new Set();
     for (const item of candidates) {
         const pr = contexts[item.issue].pr;
         let plan;
@@ -176,12 +205,22 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 const reviews = await listReviews(cfg.repo, pr, readTok);
                 facts.unhandledRequestedReviews = selectRequestedReviews(reviews, await listComments(cfg.repo, pr, readTok)).length;
             }
-            plan = autoMergePlan(facts, { nowMs: now });
+            const noChecks = facts && !(Array.isArray(facts.statusCheckRollup) && facts.statusCheckRollup.length);
+            plan = autoMergePlan(facts, { nowMs: now, ciIgnorePatterns: noChecks ? await ciIgnore() : null });
         } catch (e) {
             log(`#${item.issue}: 自動マージの確認に失敗: ${sanitizeForSurface(e.message || '')}`);
             continue;
         }
         try {
+            const warnKey = `${pr}`;
+            if (plan.ciNotStarted) {
+                if (!state.ciNotStartedWarned.has(warnKey)) {
+                    state.ciNotStartedWarned.add(warnKey);
+                    log(`#${item.issue}: PR #${pr} を topic へマージせずに待っています: ${plan.reason}`);
+                }
+            } else {
+                state.ciNotStartedWarned.delete(warnKey);
+            }
             if (plan.action === 'merge') {
                 await merge(cfg.repo, pr, botTok);
                 log(`#${item.issue}: PR #${pr} を topic へ自動マージ（${plan.reason}）`);
