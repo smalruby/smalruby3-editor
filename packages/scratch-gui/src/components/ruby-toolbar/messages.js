@@ -134,13 +134,13 @@ const messages = defineMessages({
     },
     commandList: {
         id: 'gui.rubyToolbar.commandList',
-        defaultMessage: 'Commands',
-        description: 'Label of the button that shows or hides the list of commands beside the editor',
+        defaultMessage: 'Command list',
+        description: 'Label of the switch that shows or hides the list of commands beside the editor',
     },
     commandListTitle: {
         id: 'gui.rubyToolbar.commandListTitle',
-        defaultMessage: 'Show or hide the list of commands',
-        description: 'Tooltip of the button that shows or hides the list of commands beside the editor',
+        defaultMessage: 'Show the list of commands at the left of the editor',
+        description: 'Tooltip of the switch: what is shown while it is ON',
     },
     rulesSwitch: {
         id: 'gui.rubyToolbar.rulesSwitch',

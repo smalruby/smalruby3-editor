@@ -56,7 +56,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-auto-correct` | button | 自動置換のスイッチ（ルビータブ・日本語タブ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-mode-furigana` | button | ふりがなモード |
 | `ruby-toolbar-mode-ruby` | button | Rubyモード |
-| `ruby-toolbar-command-list` | button | 命令一覧を出す・しまう「☰ 命令」（日本語タブのみ。`aria-pressed`。ブラウザが覚える） |
+| `ruby-toolbar-command-list` | button | 命令一覧を出す・しまうスイッチ「命令一覧」（日本語タブのみ。`role="switch"`・`aria-checked`。ブラウザが覚える） |
 | `ruby-toolbar-rules` | button | 日本語タブの「行番号と罫線」のスイッチ（読むモード／書くモード。日本語タブのみ。`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-more-menu` | button | その他メニュー |
 | `ruby-toolbar-menu-download` | div | Rubyスクリプト保存（ルビータブのみ） |

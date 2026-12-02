@@ -1,6 +1,6 @@
 /* eslint-env jest */
-// The button 「☰ 命令」 of the toolbar (Issue #2777): shown when the tab has a command list,
-// pressed while the list is open.
+// The switch 「命令一覧」 of the toolbar (Issue #2777, #2826): shown when the tab has a command list,
+// the same switch as 自動置換 and 行番号と罫線, checked while the list is open.
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
@@ -22,25 +22,29 @@ const renderToolbar = (overrides = {}) =>
 
 const button = (container) => container.querySelector('[data-testid="ruby-toolbar-command-list"]');
 
-describe('ruby-toolbar: the button of the command list', () => {
+describe('ruby-toolbar: the switch of the command list', () => {
     test('is not shown when the tab has no command list', () => {
         expect(button(renderToolbar().container)).toBeNull();
     });
 
-    test('says 命令 and is pressed while the list is open', () => {
+    test('is a switch that says 命令一覧 and is checked while the list is open', () => {
         const { container } = renderToolbar({
             dnclMode: true,
             commandListOpen: true,
             onToggleCommandList: jest.fn(),
         });
-        expect(button(container)).toHaveTextContent('命令');
-        expect(button(container)).toHaveAttribute('aria-pressed', 'true');
+        expect(button(container)).toHaveTextContent(/^命令一覧$/);
+        expect(button(container)).toHaveAttribute('role', 'switch');
+        expect(button(container)).toHaveAttribute('aria-checked', 'true');
+        expect(button(container)).not.toHaveAttribute('aria-pressed');
+        expect(button(container).querySelector('[aria-hidden="true"]')).not.toBeNull();
+        expect(button(container)).toHaveAttribute('title', 'エディタの左に命令の一覧を出す');
     });
 
-    test('is not pressed while the list is closed, and toggles it', () => {
+    test('is not checked while the list is closed, and toggles it', () => {
         const onToggleCommandList = jest.fn();
         const { container } = renderToolbar({ dnclMode: true, commandListOpen: false, onToggleCommandList });
-        expect(button(container)).toHaveAttribute('aria-pressed', 'false');
+        expect(button(container)).toHaveAttribute('aria-checked', 'false');
         fireEvent.click(button(container));
         expect(onToggleCommandList).toHaveBeenCalled();
     });
