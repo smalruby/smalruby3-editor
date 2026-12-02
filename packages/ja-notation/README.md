@@ -48,6 +48,12 @@ const { ja } = rubyToJa('x = 1\nwhile x < 10\n  x += 2\nend', { parse });
 Ruby → 日本語はキーワード引数で終わる呼び出しを表の `keywordCalls` だけが読みます（`calls` には渡しません。
 キーワードを落として読むことが無いように）。`**h`・`:k => v`・値を省いた `k:` は読まず、日本語では書けない命令として伝えます。
 
+結果を引数の変数に書き込む Ruby（`koshien.calc_route(result: x)` のような）は、日本語では値を返す関数として書きます（`x = 最短経路()`）。
+表の関数に `assignsArray: true` を付けると、その関数は `変数 = 関数(…)` の形でだけ書け（ほかの所に書くと `needs-assign` の誤り）、
+左の変数は配列になり、`build(args, ruby, target)` の `target` にその変数の Ruby が渡ります。
+`arrayArgument` は `true`（1 つ目の引数）のほかに、配列の引数の位置（0 から）を数で書けます。
+`build` は、引数がちがう理由を `ruby.fail(message)` で返せます（`bad-arguments` の誤りの文になる）。
+
 ## JaAST の形
 
 JaAST はただの JSON（クラスなし）なので、ほかの言語の実装とテストのデータを分け合えます。正は [`src/ja-ast.js`](src/ja-ast.js) です。
@@ -85,6 +91,7 @@ npm run test:unit --workspace=packages/ja-notation
 - `plain`: `表示する` だけが `puts`
 - `gets`: 入力が `gets` だけの値（`x = gets`、`【整数を入力】` は `gets.to_i`）。Ruby → 日本語では、入力だけを代入する行を入力として読む（表の `input.kindOfAlone`）
 - `keywords`: Ruby がキーワード引数をとる関数（`記録する(x)` は `record(result: x)`、`置く(a, b, c)` は `place(a, at: b, size: c)`）
+- `results`: 配列は `名前_list`。`x = 集める(a)` は結果を `x` に書き込む（`collect(a, into: x_list)`）、`探す(a, B)` の 2 つ目は配列、`選ぶ(a)` は文字列でない引数の理由を言う
 
 誤りは `{code, message, line, column, name?}` をそのまま比べます（`message` もライブラリの出力です）。
 
