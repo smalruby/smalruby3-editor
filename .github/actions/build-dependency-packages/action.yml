@@ -28,6 +28,7 @@ runs:
           "${MESH_GRAPHQL_ENDPOINT-}" "${MESH_API_KEY-}" "${MESH_AWS_REGION-}" \
           "${MESH_DATA_UPDATE_INTERVAL_MS-}" "${MESH_EVENT_BATCH_INTERVAL_MS-}" \
           "${SCRATCH_API_PROXY_ENDPOINT-}" | sha256sum | cut -c1-16)"
+        # Bump v1 to throw every cached dist away (e.g. when a stale dist is suspected).
         echo "key=${RUNNER_OS}-dependency-dist-v1-${environment}-${sources}" >> "$GITHUB_OUTPUT"
     # Exact key only: a partial match would restore a dist built from other sources.
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
