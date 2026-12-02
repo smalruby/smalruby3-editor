@@ -352,6 +352,11 @@
     background-color: $data-primary;
 }
 
+/* 発展のチャレンジ（#2793）の丸は点線（カードの点線の枠とそろえる） */
+.dot-advanced {
+    border-style: dashed;
+}
+
 .lesson-number {
     color: $text-primary-transparent;
     font-size: 0.875rem;

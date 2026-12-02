@@ -111,11 +111,14 @@
 | 「できた！」の場面（`completedAction`） | 全部できたらレッスンの場面（次のレッスンへ／レッスン表へ） | 残っていても先へ進める |
 | 「次はこれ！」（`lessonsLibraryFocus`） | 残っていれば先に選ぶ | 必須が全部できたら選ぶ |
 | レッスン表のカード | ふつう | 右上に **☆**・**点線の枠**（`data-advanced="true"`・「次はこれ！」やホバーでも点線のまま） |
-| 「できた！」の丸 | ふつう | 点線の丸（`data-advanced="true"`） |
+| 「できた！」の丸・閉じたレッスンの行の丸 | ふつう | 点線の丸（`data-advanced="true"`） |
 
 数え方は `lessonProgress` / `courseProgress`（`lesson-progress.js`）。`completedCount` は**必須の**できた数、`total` は発展も
 入れたチャレンジの数、発展は `advancedCompletedCount` / `advancedTotal` / `allAdvancedCompleted`（✓ がついて、発展もあって
 全部できた）に別に数える。
+
+チャレンジのあるレッスンは、**必須を 1 つ以上**持つ（発展だけのレッスンは、何もしないうちに ✓ がついてしまう）。
+`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る。
 
 #### 日本語タブ（`allowDnclMode`）
 
@@ -1642,7 +1645,7 @@ partner: {
 | `lessons-library-lesson-done` | span | レッスン名の前の ✓（レッスンが全部できたときだけ） |
 | `lessons-library-lesson-progress-text` | span | 見出しの右の「m / n」（レッスン） |
 | `lessons-library-lesson-dots` | span | 閉じたレッスンの丸の並び（閉じているときだけ） |
-| `lessons-library-lesson-dot` | span | 丸 1 つ（`data-state="done\|next\|todo"`） |
+| `lessons-library-lesson-dot` | span | 丸 1 つ（`data-state="done\|next\|todo"`、`data-advanced` = 発展か（点線の丸）） |
 | `lessons-library-challenge-<challengeId>` | button | チャレンジのカード（`data-completed="true\|false"`・`data-next`） |
 | `lessons-library-card-band` | span | カードの左の色の帯（`data-category` = なかま） |
 | `lessons-library-challenge-done` | span | カードの右上の ✓ |

@@ -378,9 +378,12 @@ const LessonDots = ({ lessonStatus, nextChallengeId }) => (
         {lessonDots(lessonStatus, nextChallengeId).map((dot) => (
             <span
                 key={dot.id}
-                className={classNames(styles.dot, styles[`dot-${dot.state}`])}
+                className={classNames(styles.dot, styles[`dot-${dot.state}`], {
+                    [styles.dotAdvanced]: dot.advanced,
+                })}
                 data-testid="lessons-library-lesson-dot"
                 data-state={dot.state}
+                data-advanced={dot.advanced ? 'true' : 'false'}
             />
         ))}
     </span>

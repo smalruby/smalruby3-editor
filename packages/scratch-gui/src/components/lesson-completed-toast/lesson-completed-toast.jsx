@@ -255,6 +255,9 @@ const LessonCompletedToast = ({
     // 発展の行は、レッスンの場面（必須が全部できた）でだけ出す。課題クリアは先生の決めた課題の話なので出さない
     const showAdvanced = lessonDone && !assignmentCleared && advanced.length > 0;
     const advancedAllDone = showAdvanced && advancedRemaining === 0;
+    // タイトルの「発展まで ぜんぶできた！」は必須も全部できたときだけ（テーマを選ぶレッスンで必須が残っていれば
+    // 「クリア！」のまま。発展の行は「もできました」）
+    const titleAdvanced = advancedAllDone && remaining === 0;
     // 「できた！」の場面（レッスンの途中・課題クリアでない）でだけ、レッスンを飛ばす道を出す
     const skip = !lessonDone && skipLesson && onSkipLesson && onNextChallenge ? skipLesson : null;
     let detail = null;
@@ -280,7 +283,7 @@ const LessonCompletedToast = ({
         });
     }
     let titleMessage = messages.title;
-    if (advancedAllDone) titleMessage = messages.lessonTitleAdvanced;
+    if (titleAdvanced) titleMessage = messages.lessonTitleAdvanced;
     // テーマを選ぶレッスン・発展が残っているレッスンは「ぜんぶ」と言わない
     else if (lessonDone)
         titleMessage = remaining > 0 || advancedRemaining > 0 ? messages.lessonTitleSome : messages.lessonTitle;

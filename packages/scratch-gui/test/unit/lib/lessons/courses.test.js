@@ -2782,7 +2782,7 @@ describe('course category and audience (#2792)', () => {
         expect(bare.audience).toBeNull();
     });
 
-    test('validateCourse finds what is wrong with the category and the audience', () => {
+    test('validateCourse finds what is wrong with the category, the audience and the required ones', () => {
         const make = (category, audience) =>
             defineCourse({ id: 'x', language: LANGUAGES.BLOCKS, lessons: [], category, audience });
         const ok = { grades: [5, 6], subject: SUBJECTS.MATH };
@@ -2793,6 +2793,18 @@ describe('course category and audience (#2792)', () => {
         expect(validateCourse(make(COURSE_CATEGORIES.BASICS, { grades: [5, 6], subject: 'art' }))).toEqual([
             'audience.subject',
         ]);
+        // 発展だけのレッスン（#2793）
+        const advancedOnly = defineCourse({
+            id: 'y',
+            language: LANGUAGES.BLOCKS,
+            lessons: [
+                defineLesson({ id: 'y-l1', challenges: [{ id: 'y1' }, { id: 'y2', advanced: true }] }),
+                defineLesson({ id: 'y-l2', challenges: [{ id: 'y3', advanced: true }] }),
+            ],
+            category: COURSE_CATEGORIES.BASICS,
+            audience: ok,
+        });
+        expect(validateCourse(advancedOnly)).toEqual(['lessons.required']);
         [[6, 5], [0, 3], [3, 13], [3], [3.5, 4], ['3', 4]].forEach((grades) =>
             expect({
                 grades,

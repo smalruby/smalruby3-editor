@@ -307,13 +307,18 @@ export const defineCourse = ({ id, language, lessons, baseChallenges = [], categ
 const isGrade = (value) => Number.isInteger(value) && value >= GRADE_MIN && value <= GRADE_MAX;
 
 /**
- * コースのカテゴリと対象を確かめる（`COURSES` のコースはどれも持つ。テストで使う）。
+ * コースのカテゴリと対象、レッスンの必須を確かめる（`COURSES` のコースはどれも持つ。テストで使う）。
  * @param {object} course - コース。
  * @returns {Array<string>} おかしい項目の名前（無ければ空）。
  */
 export const validateCourse = (course) => {
     const errors = [];
     if (!COURSE_CATEGORY_ORDER.includes(course.category)) errors.push('category');
+    // チャレンジのあるレッスンは、必須を 1 つ以上持つ（発展だけのレッスンは、何もしないうちに ✓ がついてしまう・#2793）
+    const lessons = [...course.warmupLessons, ...course.lessons];
+    if (lessons.some((l) => l.challenges.length > 0 && l.challenges.every((c) => c.advanced))) {
+        errors.push('lessons.required');
+    }
     const audience = course.audience;
     if (!audience) return [...errors, 'audience'];
     const grades = audience.grades;

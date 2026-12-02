@@ -472,6 +472,16 @@ describe('LessonCompletedToast: required and advanced challenges (#2793)', () =>
         expect(line).toHaveTextContent('☆ You did the 2 advanced challenges too. Amazing!');
     });
 
+    test('does not say "all done" while some required ones are left (a lesson with checkCount)', () => {
+        const { getByTestId } = renderToast({
+            action: 'otherLessons',
+            challengeId: 'a2',
+            challenges: five(['r1', 'a1', 'a2']),
+        });
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 1 cleared!');
+        expect(getByTestId('lesson-completed-toast-advanced')).toHaveAttribute('data-all-done', 'true');
+    });
+
     test('a lesson without advanced challenges has no advanced line (the current courses)', () => {
         const { getByTestId, queryByTestId } = renderToast({ action: 'otherLessons', challenges: allDone });
         expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 1 complete!');
