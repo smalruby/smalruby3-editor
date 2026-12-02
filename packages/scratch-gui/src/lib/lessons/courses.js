@@ -5223,6 +5223,246 @@ const regionLesson1 = defineLesson({
     ],
 });
 
+// コース「キャッチゲームをつくろう」（学級活動・総合・小学 5 年生〜・書籍の第 4 章「シューティングゲームをつくろう！」への
+// 入り口・#2798）。書籍とは題材を変え（撃つのではなく、上から落ちるリンゴをボウルで受ける）、考え方（キーで動かす・座標・
+// 〜まで繰り返す・当たり判定・得点の変数・乱数・クローン）を章とそろえる。必須の 3 つでゲームの形（動かす・落とす・
+// 当たる）、発展の 2 つ（授業中に早く終わった子）で得点とクローン。どれも新しい作品で、ネコをライブラリの Bowl と Apple に
+// 置きかえて始める（1 はボウル、2 からはリンゴを編集する。ボウルを下に置くプログラムは始めから入れておく）。
+// 判定は動いた結果で見る（キーのスクリプトで x が増えた・減った、旗のスクリプトで「〜まで繰り返す」と y を減らす、など）
+const CATCH_BOWL = 'Bowl';
+const CATCH_APPLE = 'Apple';
+// 言語ごとの言葉（言うこと・得点の変数）。en は英語の UI で作った作品の名前
+const CATCH_WORDS = Object.freeze({
+    ja: Object.freeze({ say: 'キャッチ！', score: '得点' }),
+    'ja-Hira': Object.freeze({ say: 'キャッチ！', score: 'とくてん' }),
+    en: Object.freeze({ say: 'Caught!', score: 'score' }),
+});
+const catchLocalized = (make) =>
+    Object.fromEntries(Object.entries(CATCH_WORDS).map(([locale, words]) => [locale, make(words)]));
+const CATCH_SCORE_VARIABLE = Object.values(CATCH_WORDS).map((w) => w.score);
+const CATCH_SAID = /^(キャッチ|caught)/i;
+// ボウルを下に置く（始めから入れておく）と、左右の矢印キーで動かす（1 の答え）
+const CATCH_BOWL_START = 'when_flag_clicked do\n  go_to([0, -130])\nend\n';
+const CATCH_BOWL_RIGHT = 'when_key_pressed("right arrow") do\n  self.x += 10\nend\n';
+const CATCH_BOWL_CODE = `${CATCH_BOWL_START}\n${CATCH_BOWL_RIGHT}\nwhen_key_pressed("left arrow") do\n  self.x += -10\nend\n`;
+// 2 からはリンゴを編集する。ボウルは 1 の答えを入れておく（矢印キーで動かせる）
+const CATCH_APPLE_START = Object.freeze({
+    sprites: [CATCH_APPLE, CATCH_BOWL],
+    spriteCodes: [{ sprite: CATCH_BOWL, code: CATCH_BOWL_CODE }],
+});
+const CATCH_SPRITE_CODES = [{ sprite: CATCH_BOWL, code: CATCH_BOWL_CODE }];
+const CATCH_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
+// 行を 2 つ下げる（空の行と、最後の改行のあとは下げない）
+const catchIndent = (code) => code.replace(/^(?=.)/gm, '  ');
+// 端に触れるまで、y を 5 ずつ減らす（落ちる）。inner は「y を変える」の下に入れるもの
+const catchFall = (inner = '') => `until touching?("_edge_")\n  self.y += -5\n${catchIndent(inner)}end\n`;
+const catchFlag = (body) => `when_flag_clicked do\n${catchIndent(body)}end\n`;
+const catchTouch = (inside) => `if touching?("${CATCH_BOWL}")\n${catchIndent(inside)}end\n`;
+const catchCatchInside = (words) => `say("${words.say}", 1)\nhide\n`;
+const CATCH_L2_CODE = catchFlag(`go_to([0, 140])\nshow\n${catchFall()}hide\n`);
+const CATCH_L3_CODE = catchLocalized((w) =>
+    catchFlag(`go_to([0, 140])\nshow\n${catchFall(catchTouch(catchCatchInside(w)))}hide\n`),
+);
+// 4: 得点を 0 にして、ずっと「どこかの x の上から落とす」。キャッチしたら得点を 1 ふやして隠れる（言うと、そのあいだ
+// リンゴが止まるので、答えでは言わない）
+const catchScoreInside = (words) => `$${words.score} += 1\nhide\n`;
+const catchRandomDrop = (words) =>
+    `go_to([rand(-200..200), 140])\nshow\n${catchFall(catchTouch(catchScoreInside(words)))}hide\n`;
+const CATCH_L4_CODE = catchLocalized((w) =>
+    catchFlag(`$${w.score} = 0\nloop do\n${catchIndent(catchRandomDrop(w))}end\n`),
+);
+// 5: もとのリンゴは隠れて、1 秒ごとに自分のクローンを作る。クローンが落ちて、端に触れたら消える
+const catchCloneMaker = (words) =>
+    catchFlag(`$${words.score} = 0\nhide\nloop do\n  create_clone("_myself_")\n  sleep(1)\nend\n`);
+const catchCloneFall = (words) =>
+    `when_start_as_a_clone do\n${catchIndent(catchRandomDrop(words))}  delete_this_clone\nend\n`;
+const CATCH_L5_CODE = catchLocalized((w) => `${catchCloneMaker(w)}\n${catchCloneFall(w)}`);
+const CATCH_FALL_BLOCKS = {
+    event: ['event_whenflagclicked'],
+    control: ['control_repeat_until'],
+    motion: [
+        { opcode: 'motion_gotoxy', inputs: { X: 0, Y: 140 } },
+        { opcode: 'motion_changeyby', inputs: { DY: -5 } },
+    ],
+    looks: ['looks_show', 'looks_hide'],
+    // 「[端 ▼] に触れた」のメニューは入力の影なので inputs に書く（block-defaults.js）
+    sensing: [{ opcode: 'sensing_touchingobject', inputs: { TOUCHINGOBJECTMENU: '_edge_' } }],
+};
+const catchFallingY = { opcode: 'motion_changeyby', args: { DY: { lt: 0 } } };
+
+const catchLesson1 = defineLesson({
+    id: 'catch-l1',
+    challenges: [
+        // 1 ボウルを左右に動かそう: 右と左の矢印キーで x 座標を変える（ボウルを下に置くプログラムは入れてある）
+        {
+            id: 'catch-l1-bowl',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('catch-l1-bowl', 'task'),
+            setup: { sprites: [CATCH_BOWL, CATCH_APPLE], code: CATCH_BOWL_START },
+            allowedBlocks: {
+                event: [
+                    'event_whenflagclicked',
+                    { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: 'right arrow' } },
+                ],
+                motion: ['motion_gotoxy', { opcode: 'motion_changexby', inputs: { DX: 10 } }],
+            },
+            steps: withTitles('catch-l1-bowl', [
+                { target: HINT_TARGETS.CODE_AREA, blocks: CATCH_BOWL_START, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("right arrow") do\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: CATCH_BOWL_RIGHT },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: 'when_key_pressed("left arrow") do\n  self.x += -10\nend\n',
+                },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('catch-l1-bowl', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'right arrow' },
+                    blocks: [{ opcode: 'motion_changexby', args: { DX: { gt: 0 } } }],
+                },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'left arrow' },
+                    blocks: [{ opcode: 'motion_changexby', args: { DX: { lt: 0 } } }],
+                },
+            ],
+            code: CATCH_BOWL_CODE,
+        },
+        // 2 リンゴを落とそう: 旗で上へ行き、端に触れるまで y を減らして、下まで来たら隠れる
+        {
+            id: 'catch-l1-fall',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            task: challengeMessage('catch-l1-fall', 'task'),
+            setup: CATCH_APPLE_START,
+            allowedBlocks: CATCH_FALL_BLOCKS,
+            steps: withTitles('catch-l1-fall', [
+                { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: catchFlag('go_to([0, 140])\nshow\n') },
+                { target: HINT_TARGETS.PALETTE, blocks: catchFlag(`go_to([0, 140])\nshow\n${catchFall()}`) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: CATCH_L2_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('catch-l1-fall', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: CATCH_FLAG,
+                    together: true,
+                    blocks: ['control_repeat_until', catchFallingY, 'looks_hide'],
+                },
+            ],
+            quiz: challengeQuiz('catch-l1-fall', 1),
+            code: CATCH_L2_CODE,
+            spriteCodes: CATCH_SPRITE_CODES,
+        },
+        // 3 キャッチしよう: 落ちるあいだに、ボウルに触れたら「キャッチ！」と言って隠れる
+        {
+            id: 'catch-l1-catch',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.SENSING },
+            task: challengeMessage('catch-l1-catch', 'task'),
+            setup: { ...CATCH_APPLE_START, code: CATCH_L2_CODE },
+            allowedBlocks: {
+                ...CATCH_FALL_BLOCKS,
+                control: ['control_repeat_until', 'control_if'],
+                looks: [
+                    { opcode: 'looks_sayforsecs', inputs: { MESSAGE: catchLocalized((w) => w.say), SECS: 1 } },
+                    'looks_show',
+                    'looks_hide',
+                ],
+                // パレットの初期値は opcode ごとに 1 つ。「端に触れた」は始めのプログラムに入っているので、Bowl にする
+                sensing: [{ opcode: 'sensing_touchingobject', inputs: { TOUCHINGOBJECTMENU: CATCH_BOWL } }],
+            },
+            steps: withTitles('catch-l1-catch', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: catchLocalized((w) => catchTouch(catchCatchInside(w))),
+                    spotlight: true,
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: CATCH_L3_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('catch-l1-catch', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: CATCH_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat_until',
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: CATCH_BOWL } },
+                    ],
+                },
+                { type: 'said', text: CATCH_SAID },
+            ],
+            quiz: challengeQuiz('catch-l1-catch', 0),
+            code: CATCH_L3_CODE,
+            spriteCodes: CATCH_SPRITE_CODES,
+        },
+        // 4（発展）点数をつけよう: 得点を 0 にして、ずっと「どこかの x の上から落とす」。キャッチしたら得点を 1 ふやす
+        {
+            id: 'catch-l1-score',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('catch-l1-score', 'task'),
+            setup: { ...CATCH_APPLE_START, code: CATCH_L3_CODE },
+            steps: withTitles('catch-l1-score', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: catchLocalized((w) => `$${w.score} += 1\n`),
+                    spotlight: true,
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: 'go_to([rand(-200..200), 140])\n' },
+                { target: HINT_TARGETS.CODE_AREA, blocks: CATCH_L4_CODE },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('catch-l1-score', 2),
+            goal: [
+                { type: 'variable', name: CATCH_SCORE_VARIABLE, value: { gte: 3 } },
+                {
+                    type: 'uses',
+                    trigger: CATCH_FLAG,
+                    together: true,
+                    blocks: ['control_forever', 'operator_random', 'data_changevariableby'],
+                },
+            ],
+            code: CATCH_L4_CODE,
+            spriteCodes: CATCH_SPRITE_CODES,
+        },
+        // 5（発展）たくさん落とそう: もとのリンゴは隠れて 1 秒ごとにクローンを作り、クローンが落ちて端で消える
+        {
+            id: 'catch-l1-clone',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('catch-l1-clone', 'task'),
+            setup: { ...CATCH_APPLE_START, code: CATCH_L4_CODE },
+            steps: withTitles('catch-l1-clone', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: catchLocalized(catchCloneMaker),
+                    spotlight: true,
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: catchLocalized(catchCloneFall) },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('catch-l1-clone', 2),
+            goal: [
+                { type: 'uses', trigger: CATCH_FLAG, blocks: [{ opcode: 'control_create_clone_of', count: 3 }] },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'control_start_as_clone' },
+                    together: true,
+                    blocks: [catchFallingY, 'control_delete_this_clone'],
+                },
+            ],
+            code: CATCH_L5_CODE,
+            spriteCodes: CATCH_SPRITE_CODES,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -5298,6 +5538,16 @@ export const COURSES = [
         lessons: [regionLesson1],
         // 書籍の第 3 章（このあと、なぞなぞゲームと町の紹介マップを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
         materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
+    }),
+    defineCourse({
+        id: 'catch-game-wo-tsukurou',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 書籍の第 4 章の入口（学級活動・総合・小学 5 年生〜・#2798）
+        audience: { grades: [5, 6], subject: SUBJECTS.CLASS_ACTIVITIES },
+        lessons: [catchLesson1],
+        // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 

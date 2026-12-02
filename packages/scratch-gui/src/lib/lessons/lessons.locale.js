@@ -2,6 +2,7 @@
 // Kept next to the course data (like the tutorial category modules, #932) and
 // spread into src/locales/{en,ja,ja-Hira}.js. Keys: `gui.lessons.<course|lesson|challenge>.<field>`.
 // The strings of the course "チャットをつくろう" are in chat.locale.js (spread at the end of each locale).
+import { en as catchEn, ja as catchJa, jaHira as catchJaHira } from './catch.locale';
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
@@ -447,6 +448,7 @@ export const ja = {
     ...polygonJa,
     ...rhythmJa,
     ...regionJa,
+    ...catchJa,
 };
 
 export const jaHira = {
@@ -910,6 +912,7 @@ export const jaHira = {
     ...polygonJaHira,
     ...rhythmJaHira,
     ...regionJaHira,
+    ...catchJaHira,
 };
 
 export const en = {
@@ -1359,4 +1362,5 @@ export const en = {
     ...polygonEn,
     ...rhythmEn,
     ...regionEn,
+    ...catchEn,
 };

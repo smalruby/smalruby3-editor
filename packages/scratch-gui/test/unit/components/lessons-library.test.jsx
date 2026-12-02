@@ -83,6 +83,7 @@ describe('LessonsLibrary', () => {
             'seitakakkei-wo-kakou',
             'chat-wo-tsukurou',
             'chihou-quiz-wo-tsukurou',
+            'catch-game-wo-tsukurou',
             'jidou-sensor-motor',
         ]);
     });
@@ -352,6 +353,10 @@ describe('LessonsLibrary', () => {
             getByTestId('lessons-library-course-chihou-quiz-wo-tsukurou'),
         );
         expect(audienceOf('chihou-quiz-wo-tsukurou')).toBe('社会・小学 4 年生');
+        expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
+            getByTestId('lessons-library-course-catch-game-wo-tsukurou'),
+        );
+        expect(audienceOf('catch-game-wo-tsukurou')).toBe('学級活動・小学 5 年生〜');
     });
 
     test('the assignment-only table has no category heading (one course), but keeps the mark', () => {

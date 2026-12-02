@@ -2882,6 +2882,7 @@ describe('related materials (#2795)', () => {
                 'https://smalruby.app/assignments/#jhs-tech-d3-control',
             ],
         ]);
+        expect(materialsOf('catch-game-wo-tsukurou')).toEqual([['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, null]]);
     });
 
     test('every material has its title and note in en / ja / ja-Hira', () => {

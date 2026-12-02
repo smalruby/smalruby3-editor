@@ -759,7 +759,12 @@ describe('required and advanced challenges (#2793)', () => {
     });
 
     // 発展のあるコースは、必須と発展に分けた新しいコース（EPIC #2773）だけ
-    const COURSES_WITH_ADVANCED = ['seitakakkei-wo-kakou', 'rizumu-wo-tsukurou', 'chihou-quiz-wo-tsukurou'];
+    const COURSES_WITH_ADVANCED = [
+        'seitakakkei-wo-kakou',
+        'rizumu-wo-tsukurou',
+        'chihou-quiz-wo-tsukurou',
+        'catch-game-wo-tsukurou',
+    ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {
         COURSES.forEach((c) =>
@@ -773,6 +778,8 @@ describe('required and advanced challenges (#2793)', () => {
         expect(lessonProgress(region, emptyProgress()).advancedTotal).toBeGreaterThan(0);
         const [polygon] = findCourse('seitakakkei-wo-kakou').lessons;
         expect(lessonProgress(polygon, emptyProgress()).advancedTotal).toBeGreaterThan(0);
+        const [catchGame] = findCourse('catch-game-wo-tsukurou').lessons;
+        expect(lessonProgress(catchGame, emptyProgress()).advancedTotal).toBeGreaterThan(0);
         expect(lessonProgress(lesson1, emptyProgress())).toEqual(
             expect.objectContaining({ advancedCompletedCount: 0, advancedTotal: 0, allAdvancedCompleted: false }),
         );
