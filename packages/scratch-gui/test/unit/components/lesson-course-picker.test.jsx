@@ -61,7 +61,12 @@ describe('コースの一覧（#2794）', () => {
         expect(rowIds(getByTestId)).toEqual(['manpokei-wo-tsukurou']);
 
         fireEvent.click(getByTestId('classroom-lesson-course-category-all'));
-        expect(rowIds(getByTestId)).toEqual(['kyou-kara-programmer', 'seitakakkei-wo-kakou', 'manpokei-wo-tsukurou']);
+        expect(rowIds(getByTestId)).toEqual([
+            'kyou-kara-programmer',
+            'seitakakkei-wo-kakou',
+            'manpokei-wo-tsukurou',
+            'catch-game-wo-tsukurou',
+        ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
         expect(rowIds(getByTestId)).toHaveLength(COURSES.length);
