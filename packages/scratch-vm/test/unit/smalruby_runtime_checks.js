@@ -4,7 +4,13 @@ const Runtime = require('../../src/engine/runtime');
 const VirtualMachine = require('../../src/virtual-machine');
 const sb3 = require('../../src/serialization/sb3');
 const RuntimeChecks = require('../../src/smalruby/runtime-checks');
-const { CHECKS, judgeIndexOutOfRange } = require('../../src/smalruby/runtime-checks/checks');
+const {
+    CHECKS,
+    LIST_ITEM_LIMIT,
+    judgeIndexNotInteger,
+    judgeIndexOutOfRange,
+    judgeListLimit,
+} = require('../../src/smalruby/runtime-checks/checks');
 
 const WATCHED = [
     'operator_letter_of',
@@ -66,6 +72,72 @@ test('C1 judge: the special list indexes follow Scratch', (t) => {
     t.end();
 });
 
+test('C2 judge: an index that is not an integer', (t) => {
+    const facts = (index, kind = 'list', operation = 'read') =>
+        kind === 'list' ? { kind, operation, index, length: 3, name: 'A' } : { kind, operation, index, length: 3 };
+    t.equal(judgeIndexNotInteger(facts(1)), null, 'an integer');
+    t.equal(judgeIndexNotInteger(facts('2')), null, 'an integer as text');
+    t.equal(judgeIndexNotInteger(facts(' 3 ')), null, 'an integer as text with spaces');
+    t.equal(judgeIndexNotInteger(facts(9)), null, 'out of range is C1, not C2');
+    t.equal(judgeIndexNotInteger(facts(-1)), null, 'a negative integer is C1, not C2');
+    t.same(judgeIndexNotInteger(facts(2.5)), { kind: 'list', operation: 'read', index: 2.5, used: 2, name: 'A' });
+    t.same(judgeIndexNotInteger(facts('1.5', 'string')), {
+        kind: 'string',
+        operation: 'read',
+        index: '1.5',
+        used: 1,
+    });
+    t.same(judgeIndexNotInteger(facts(-0.5, 'list', 'replace')), {
+        kind: 'list',
+        operation: 'replace',
+        index: -0.5,
+        used: -1,
+        name: 'A',
+    });
+    t.same(judgeIndexNotInteger(facts('x')), { kind: 'list', operation: 'read', index: 'x', used: 0, name: 'A' });
+    t.ok(judgeIndexNotInteger(facts('')), 'an empty text');
+    t.ok(judgeIndexNotInteger(facts('x', 'string')), 'a text on a string');
+    t.end();
+});
+
+test('C2 judge: the special list indexes are not C2', (t) => {
+    for (const index of ['all', 'last', 'random', 'any']) {
+        t.equal(judgeIndexNotInteger({ kind: 'list', operation: 'delete', index, length: 3 }), null, index);
+    }
+    t.ok(judgeIndexNotInteger({ kind: 'string', operation: 'read', index: 'last', length: 3 }), 'not on a string');
+    t.end();
+});
+
+test('C8 judge: the most items an array can have', (t) => {
+    const facts = (operation, length, index = 1) => ({ operation, index, length, name: 'A' });
+    t.equal(LIST_ITEM_LIMIT, 200000);
+    t.equal(judgeListLimit(facts('add', 0)), null);
+    t.equal(judgeListLimit(facts('add', LIST_ITEM_LIMIT - 1)), null, 'the last item can be added');
+    t.same(judgeListLimit(facts('add', LIST_ITEM_LIMIT)), {
+        operation: 'add',
+        length: LIST_ITEM_LIMIT,
+        limit: LIST_ITEM_LIMIT,
+        name: 'A',
+    });
+    t.equal(judgeListLimit(facts('insert', LIST_ITEM_LIMIT - 1, 1)), null);
+    t.same(judgeListLimit(facts('insert', LIST_ITEM_LIMIT, 1)), {
+        operation: 'insert',
+        dropped: 'last',
+        index: 1,
+        length: LIST_ITEM_LIMIT,
+        limit: LIST_ITEM_LIMIT,
+        name: 'A',
+    });
+    t.equal(
+        judgeListLimit(facts('insert', LIST_ITEM_LIMIT, LIST_ITEM_LIMIT + 1)).dropped,
+        'item',
+        'inserting one past the end at the limit adds nothing',
+    );
+    t.equal(judgeListLimit(facts('insert', LIST_ITEM_LIMIT, 0)), null, 'out of range is C1, not C8');
+    t.equal(judgeListLimit(facts('insert', LIST_ITEM_LIMIT, 'x')), null, 'out of range is C1, not C8');
+    t.end();
+});
+
 test('check table: every row has id, message, opcodes and a judge', (t) => {
     const ids = new Set();
     for (const check of CHECKS) {
@@ -80,6 +152,10 @@ test('check table: every row has id, message, opcodes and a judge', (t) => {
     }
     const c1 = CHECKS.find((c) => c.id === 'C1');
     t.same(Object.keys(c1.opcodes).sort(), WATCHED.slice().sort(), 'C1 watches the 5 blocks');
+    const c2 = CHECKS.find((c) => c.id === 'C2');
+    t.same(Object.keys(c2.opcodes).sort(), WATCHED.slice().sort(), 'C2 watches the same blocks as C1');
+    const c8 = CHECKS.find((c) => c.id === 'C8');
+    t.same(Object.keys(c8.opcodes).sort(), ['data_addtolist', 'data_insertatlist'], 'C8 watches add and insert');
     t.end();
 });
 
@@ -152,6 +228,43 @@ test('enabled: wrapped blocks keep the result and report violations', (t) => {
     t.equal(events[0].blockId, 'stack-block', 'falls back to the stack block id');
     t.equal(events[0].targetId, 'sprite');
     t.equal(events[1].values.name, 'A');
+    t.end();
+});
+
+test('enabled: C2 and C8 are reported and the blocks keep their results', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    const full = { id: 'list-b', name: 'B', value: new Array(LIST_ITEM_LIMIT).fill(0) };
+    const list = { id: 'list-a', name: 'A', value: ['x', 'y', 'z'] };
+    const util = {
+        target: { id: 'sprite', lookupOrCreateList: (id) => (id === 'list-b' ? full : list) },
+        thread: { peekStack: () => 'stack-block', blockContainer: null },
+    };
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const p = runtime._primitives;
+
+    t.equal(p.data_itemoflist({ LIST: { id: 'list-a', name: 'A' }, INDEX: 2.5 }, util), 'y');
+    t.equal(p.operator_letter_of({ STRING: 'abc', LETTER: 1.5 }, util), 'a');
+    p.data_addtolist({ LIST: { id: 'list-b', name: 'B' }, ITEM: 1 }, util);
+    p.data_insertatlist({ LIST: { id: 'list-b', name: 'B' }, INDEX: 1, ITEM: 1 }, util);
+    t.equal(full.value.length, LIST_ITEM_LIMIT, 'the array did not grow');
+    t.equal(full.value[0], 1, 'insert put the item and removed the last one');
+    p.data_addtolist({ LIST: { id: 'list-a', name: 'A' }, ITEM: 'w' }, util);
+    t.same(list.value, ['x', 'y', 'z', 'w']);
+
+    t.same(
+        events.map((e) => [e.checkId, e.message, e.opcode, e.values.operation]),
+        [
+            ['C2', 'indexNotInteger', 'data_itemoflist', 'read'],
+            ['C2', 'indexNotInteger', 'operator_letter_of', 'read'],
+            ['C8', 'listLimit', 'data_addtolist', 'add'],
+            ['C8', 'listLimit', 'data_insertatlist', 'insert'],
+        ],
+    );
+    t.equal(events[2].values.name, 'B');
+    checks.disable();
     t.end();
 });
 

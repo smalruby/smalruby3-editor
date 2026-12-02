@@ -15,6 +15,20 @@ const messages = defineMessages({
             '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
         description: 'A warning in the console when the index of a string or an array is out of range (check C1)',
     },
+    indexNotInteger: {
+        id: 'gui.dnclRuntimeWarning.indexNotInteger',
+        defaultMessage:
+            '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+        description:
+            'A warning in the console when the index of a string or an array is not an integer, such as 1.5 or "x" (check C2)',
+    },
+    listLimit: {
+        id: 'gui.dnclRuntimeWarning.listLimit',
+        defaultMessage:
+            '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+        description:
+            'A warning in the console when an item is added to or inserted into an array that already has the most items (check C8)',
+    },
     aString: {
         id: 'gui.dnclRuntimeWarning.aString',
         defaultMessage: 'the string',
@@ -74,12 +88,7 @@ const stringOfLetterBlock = (blocks, blockId) => {
 DESCRIBERS.indexOutOfRange = (event, { indexBase, blocks }) => {
     const { kind, operation, index, length } = event.values;
     const isString = kind === 'string';
-    let name = null;
-    if (isString) {
-        name = stringOfLetterBlock(blocks, event.blockId);
-    } else if (typeof event.values.name === 'string') {
-        name = japaneseName(event.values.name);
-    }
+    const name = nameOfIndexed(event, blocks);
     // Insert can add one past the end.
     const count = operation === 'insert' ? length + 1 : length;
     const shown = shownIndex(index, indexBase);
@@ -96,6 +105,48 @@ DESCRIBERS.indexOutOfRange = (event, { indexBase, blocks }) => {
         },
         name,
         index: shown,
+    };
+};
+
+/**
+ * The name of the string or the array of a warning about an index (C1, C2).
+ * @param {object} event - The violation event.
+ * @param {?object} blocks - The blocks of the target.
+ * @returns {?string} The name, or null when it is not known.
+ */
+const nameOfIndexed = (event, blocks) => {
+    if (event.values.kind === 'string') return stringOfLetterBlock(blocks, event.blockId);
+    if (typeof event.values.name === 'string') return japaneseName(event.values.name);
+    return null;
+};
+
+DESCRIBERS.indexNotInteger = (event, { indexBase, blocks }) => {
+    const { index, used } = event.values;
+    const text = String(index).trim();
+    const isNumber = text !== '' && !Number.isNaN(Number(text));
+    const shown = shownIndex(index, indexBase);
+    return {
+        message: messages.indexNotInteger,
+        values: {
+            reason: isNumber ? 'notInteger' : 'notNumber',
+            index: shown,
+            used: shownIndex(used, indexBase),
+        },
+        name: nameOfIndexed(event, blocks),
+        index: shown,
+    };
+};
+
+DESCRIBERS.listLimit = (event) => {
+    const { operation, dropped, length, limit, name } = event.values;
+    let result = 'add';
+    if (operation === 'insert') result = dropped === 'item' ? 'item' : 'last';
+    return {
+        message: messages.listLimit,
+        values: { result, length: String(length), limit: String(limit) },
+        name: typeof name === 'string' ? japaneseName(name) : null,
+        // The warning is about the whole array, so the expression has no index.
+        index: null,
     };
 };
 
@@ -125,7 +176,7 @@ const runtimeWarningText = (described, intl) => {
     return intl.formatMessage(described.message, {
         ...described.values,
         name,
-        expression: `${name}[${described.index}]`,
+        expression: described.index === null ? name : `${name}[${described.index}]`,
     });
 };
 
