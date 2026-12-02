@@ -436,7 +436,31 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 
 ### scratch-vm
 
-なし（GUI 側のトランスパイルで完結）。
+#### 実行時の境界チェック（VM 側）
+
+日本語モードで実行しているあいだだけ、黙って結果がずれるブロックを見張る。upstream の VM のファイルは変えず、
+`runtime._primitives` の関数を包む（コンソール拡張が「聞いて待つ」を使うのと同じやり方）。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる |
+
+- **入り切り**: 切れているときは元の関数のまま（Ruby モード・ブロックだけの作品の動きと速さは変わらない）。
+  入り切りのたびに、ブロックが覚えている関数を捨てる（`blocks.resetCache()`）。
+- **流れ**: ブロックが動く前に `facts`（例: 削除する前の要素数）を読み、元の処理を動かしてから `judge(facts, 結果)` で判定する。
+  ブロックの動きは変えない（範囲の外は、いままでどおり空の値・何もしない）。
+- **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
+  `{checkId, message, opcode, blockId, targetId, values}`。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
+  （見つからないときは、それを含む文のブロックの id）。
+  `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
+  `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
+  イベントの受け手が例外を投げても、ブロックの実行は止めない（警告をログに出すだけ）。
+- **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+
+| id | チェック | 見張るブロック | `values` |
+|---|---|---|---|
+| C1 | 添字の範囲の外（読む・置きかえる・削除する・挿入する） | `operator_letter_of`・`data_itemoflist`・`data_replaceitemoflist`・`data_deleteoflist`・`data_insertatlist` | `kind`（`string` / `list`）・`operation`（`read` / `replace` / `delete` / `insert`）・`index`・`length`・`name`（配列のとき） |
 
 ### infra
 
