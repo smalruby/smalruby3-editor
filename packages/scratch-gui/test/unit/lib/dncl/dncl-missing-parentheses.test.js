@@ -48,6 +48,11 @@ describe('a function without () (issue #2729)', () => {
         expect(dnclToRuby(lines('関数 さいころ():', '⎿x = 乱数(1, 6)', 'y = さいころ')).errors).toEqual([]);
     });
 
+    test('a function that needs its argument is not asked for () (平方根)', () => {
+        expect(dnclToRuby('x = 平方根').errors).toEqual([]);
+        expect(dnclToRuby('x = 平方根()').ruby).toBeNull();
+    });
+
     test('Ruby → Japanese writes the () of a function without arguments', () => {
         expect(rubyToDncl('@x = rand').dncl).toContain('x = 乱数()');
     });

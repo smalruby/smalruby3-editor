@@ -73,7 +73,9 @@ const functions = {
     切り捨て: methodOfArgument('floor'),
     切り上げ: methodOfArgument('ceil'),
     絶対値: methodOfArgument('abs'),
-    平方根: { build: (args, ruby) => ruby.send(ruby.constant('Math'), 'sqrt', args) },
+    平方根: {
+        build: (args, ruby) => (args.length === 1 ? ruby.send(ruby.constant('Math'), 'sqrt', args) : null),
+    },
 };
 
 /**
