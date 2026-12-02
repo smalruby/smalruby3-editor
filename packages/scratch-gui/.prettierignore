@@ -120,6 +120,8 @@ src/components/*
 !src/components/koshien-mock-panel/
 !src/components/lesson-completed-toast/
 !src/components/lesson-completed-toast/**
+!src/components/lesson-materials/
+!src/components/lesson-materials/**
 !src/components/lesson-assignment-band/
 !src/components/lesson-assignment-band/**
 !src/components/lesson-progress-confirm/
@@ -307,6 +309,7 @@ src/lib/*
 !src/lib/classroom-assignment-goal.js
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
+!src/lib/classroom-course-picker.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
 !src/lib/classroom-lesson-description.js
@@ -585,6 +588,7 @@ test/unit/components/*
 !test/unit/components/koshien-mock-panel.test.jsx
 !test/unit/components/koshien-settings-modal.test.jsx
 !test/unit/components/lesson-settings-field-close.test.jsx
+!test/unit/components/lesson-course-picker.test.jsx
 !test/unit/components/lesson-settings-field-auto-open.test.jsx
 !test/unit/components/koshien-test-modal.test.jsx
 !test/unit/components/url-loader-modal.test.jsx
@@ -609,6 +613,7 @@ test/unit/components/*
 !test/unit/components/extension-button-dncl.test.jsx
 !test/unit/components/connected-step.test.jsx
 !test/unit/components/lesson-completed-toast.test.jsx
+!test/unit/components/lesson-materials.test.jsx
 !test/unit/components/lesson-completed-quiz.test.jsx
 !test/unit/components/lesson-assignment-band.test.jsx
 !test/unit/components/lesson-progress-confirm.test.jsx
@@ -802,6 +807,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-assignment-goal.test.js
 !test/unit/lib/classroom-read-wait.test.js
 !test/unit/lib/classroom-lesson-settings.test.js
+!test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
 !test/unit/lib/classroom-lesson-description.test.js

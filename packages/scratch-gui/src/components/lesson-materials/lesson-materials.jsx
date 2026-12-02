@@ -1,0 +1,173 @@
+// === Smalruby: This file is Smalruby-specific (related materials carousel of the lessons) ===
+// 関連する教材の 1 行のカルーセル（#2795）。レッスン表でコースを開いたとき（コース名の下）と、「できた！」の画面
+// （レッスンの必須が全部できたとき）に、コースの `materials` を 1 度に 1 つ出し、◀ ▶ で送る。自動では送らない
+// （授業中に目が動かないように）。外へのリンクは新しいタブで開き、押したことを onOpen で知らせる（GA の計測）。
+import classNames from 'classnames';
+import PropTypes from 'prop-types';
+import React, { useCallback, useState } from 'react';
+import { defineMessages, useIntl } from 'react-intl';
+import styles from './lesson-materials.css';
+
+const messages = defineMessages({
+    label: {
+        id: 'gui.lessons.materials.label',
+        defaultMessage: 'Related materials',
+        description: 'Label of the one-line carousel of the related materials (books, worksheets) of a lesson course',
+    },
+    prev: {
+        id: 'gui.lessons.materials.prev',
+        defaultMessage: 'Previous material',
+        description: 'Button to show the previous related material in the carousel',
+    },
+    next: {
+        id: 'gui.lessons.materials.next',
+        defaultMessage: 'Next material',
+        description: 'Button to show the next related material in the carousel',
+    },
+    count: {
+        id: 'gui.lessons.materials.count',
+        defaultMessage: '{index} / {total}',
+        description: 'Read aloud for the shown material: which one of how many',
+    },
+    openLink: {
+        id: 'gui.lessons.materials.openLink',
+        defaultMessage: 'Open in a new tab',
+        description: 'Tooltip of the link of a related material (it opens in a new tab)',
+    },
+});
+
+// 教材の種類（courses.js の MATERIAL_KINDS）のアイコン: 本・教科書会社のページ・スモウルビーのワークシート
+const MATERIAL_ICONS = Object.freeze({
+    book: '📖',
+    textbook: '🌐',
+    worksheet: '📄',
+});
+
+/**
+ * 教材の種類のアイコン。
+ * @param {string} kind - 種類（courses.js の `MATERIAL_KINDS`）。
+ * @returns {?string} アイコン（絵文字）。知らない種類は null。
+ */
+export const materialIcon = (kind) => MATERIAL_ICONS[kind] || null;
+
+/**
+ * 関連する教材の 1 行のカルーセル。教材が無ければ何も出さない。
+ * @param {object} props - props。
+ * @param {Array<object>} props.materials - コースの教材（courses.js の defineCourse の `materials`）。
+ * @param {?Function} props.onOpen - リンクを押したとき（教材の id を渡す）。
+ * @param {?string} props.className - 置く場所で足すクラス。
+ * @returns {?React.ReactElement} カルーセル。
+ */
+const LessonMaterials = ({ materials, onOpen = null, className = null }) => {
+    const intl = useIntl();
+    const [index, setIndex] = useState(0);
+    const total = materials.length;
+    const handlePrev = useCallback(() => setIndex((i) => (i - 1 + total) % total), [total]);
+    const handleNext = useCallback(() => setIndex((i) => (i + 1) % total), [total]);
+    const current = total > 0 ? materials[index % total] : null;
+    const handleOpen = useCallback(() => {
+        if (onOpen && current) onOpen(current.id);
+    }, [current, onOpen]);
+    if (!current) return null;
+    const title = intl.formatMessage(current.title);
+    return (
+        <section
+            className={classNames(styles.materials, className)}
+            aria-roledescription="carousel"
+            aria-label={intl.formatMessage(messages.label)}
+            data-testid="lesson-materials"
+        >
+            <span className={styles.label} aria-hidden="true">
+                {intl.formatMessage(messages.label)}
+            </span>
+            <div
+                className={styles.item}
+                role="group"
+                aria-roledescription="slide"
+                // 自動では送らないので、◀ ▶ で変わった教材を読み上げる（WAI-ARIA のカルーセルの形）
+                aria-live="polite"
+                aria-label={intl.formatMessage(messages.count, { index: (index % total) + 1, total })}
+                data-testid="lesson-materials-item"
+                data-material-id={current.id}
+                data-kind={current.kind}
+            >
+                <span className={styles.icon} aria-hidden="true" data-testid="lesson-materials-icon">
+                    {materialIcon(current.kind)}
+                </span>
+                <span className={styles.text}>
+                    {current.url ? (
+                        <a
+                            className={classNames(styles.title, styles.link)}
+                            href={current.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={intl.formatMessage(messages.openLink)}
+                            onClick={handleOpen}
+                            data-testid="lesson-materials-link"
+                        >
+                            <span data-testid="lesson-materials-title">{title}</span>
+                            <span aria-hidden="true">{' ↗'}</span>
+                        </a>
+                    ) : (
+                        <span className={styles.title} data-testid="lesson-materials-title">
+                            {title}
+                        </span>
+                    )}
+                    <span className={styles.note} data-testid="lesson-materials-note">
+                        {` ・ ${intl.formatMessage(current.note)}`}
+                    </span>
+                </span>
+            </div>
+            {total > 1 ? (
+                <span className={styles.nav}>
+                    <button
+                        type="button"
+                        className={styles.arrow}
+                        aria-label={intl.formatMessage(messages.prev)}
+                        title={intl.formatMessage(messages.prev)}
+                        onClick={handlePrev}
+                        data-testid="lesson-materials-prev"
+                    >
+                        {'◀'}
+                    </button>
+                    <span className={styles.dots} aria-hidden="true">
+                        {materials.map((m, i) => (
+                            <span
+                                key={m.id}
+                                className={classNames(styles.dot, { [styles.dotCurrent]: i === index % total })}
+                                data-testid="lesson-materials-dot"
+                                data-current={i === index % total ? 'true' : 'false'}
+                            />
+                        ))}
+                    </span>
+                    <button
+                        type="button"
+                        className={styles.arrow}
+                        aria-label={intl.formatMessage(messages.next)}
+                        title={intl.formatMessage(messages.next)}
+                        onClick={handleNext}
+                        data-testid="lesson-materials-next"
+                    >
+                        {'▶'}
+                    </button>
+                </span>
+            ) : null}
+        </section>
+    );
+};
+
+LessonMaterials.propTypes = {
+    materials: PropTypes.arrayOf(
+        PropTypes.shape({
+            id: PropTypes.string.isRequired,
+            kind: PropTypes.string.isRequired,
+            url: PropTypes.string,
+            title: PropTypes.object.isRequired,
+            note: PropTypes.object.isRequired,
+        }),
+    ).isRequired,
+    onOpen: PropTypes.func,
+    className: PropTypes.string,
+};
+
+export default LessonMaterials;
