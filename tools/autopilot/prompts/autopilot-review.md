@@ -180,7 +180,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 REPO="${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"
 # 冪等: 同じ内容の follow-up が既にあれば作り直さない
 bin/bot-gh issue list --repo "$REPO" --state open --search "<要点> in:title" --json number,title
-url=$(bin/bot-gh issue create --repo "$REPO" --title "<conventional な title>" \
+url=$(bin/bot-gh issue create --repo "$REPO" --title "<type>(<scope>): <日本語の要約>" \
   --body "<何が問題か・どう直すか・なぜこの PR で見送ったか>"$'\n\n'"Follow-up of #$AUTOPILOT_ISSUE (PR #$PR のレビュー指摘)")
 num=$(basename "$url")
 dbid=$(bin/bot-gh api "repos/$REPO/issues/$num" --jq .id)
