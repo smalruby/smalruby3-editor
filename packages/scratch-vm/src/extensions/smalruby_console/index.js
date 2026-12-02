@@ -32,6 +32,9 @@ const toHalfWidth = (text) =>
         return String.fromCharCode(c.charCodeAt(0) - 0xfee0);
     });
 
+// The digits at the start of a text (after spaces and a sign), as Ruby's `String#to_i` reads them.
+const INTEGER_AT_START = /^\s*([+-]?\d+(?:_\d+)*)/;
+
 /**
  * Read a text as an integer as Ruby's `String#to_i`: the digits at the start (after
  * spaces and a sign), 0 when there are none. Full-width digits and signs are read as
@@ -40,8 +43,6 @@ const toHalfWidth = (text) =>
  * @param {string} text - The text.
  * @returns {number} The integer.
  */
-const INTEGER_AT_START = /^\s*([+-]?\d+(?:_\d+)*)/;
-
 const toInteger = (text) => {
     const match = INTEGER_AT_START.exec(toHalfWidth(Cast.toString(text)));
     if (!match) return 0;

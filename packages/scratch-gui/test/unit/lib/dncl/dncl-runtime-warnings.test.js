@@ -280,10 +280,19 @@ describe('describeViolation (C3)', () => {
             calcEvent('C3', 'divisionByZero', { operation: 'mod', left: 'a', right: '0', result: 'NaN' }),
         );
         expect(allLocales(described)).toEqual([
-            '"a" ％ "0": 0 で割った余りは求められません。結果を NaN として続けます。',
-            '"a" ％ "0": 0 で わった あまりは もとめられません。けっかを NaN として つづけます。',
-            '"a" ％ "0": the remainder of dividing by 0 cannot be found. It goes on with NaN as the result.',
+            '"a" ％ 0: 0 で割った余りは求められません。結果を NaN として続けます。',
+            '"a" ％ 0: 0 で わった あまりは もとめられません。けっかを NaN として つづけます。',
+            '"a" ％ 0: the remainder of dividing by 0 cannot be found. It goes on with NaN as the result.',
         ]);
+    });
+
+    test('shows a number that reaches the block as a text (a number in a block or a variable) as the number', () => {
+        const described = describeViolation(
+            calcEvent('C3', 'divisionByZero', { operation: 'divide', left: '7', right: ' 0 ', result: 'Infinity' }),
+        );
+        expect(runtimeWarningText(described, jaIntl)).toBe(
+            '7 / 0: 0 で割ることはできません。結果を Infinity として続けます。',
+        );
     });
 });
 

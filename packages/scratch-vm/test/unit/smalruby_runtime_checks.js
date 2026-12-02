@@ -491,6 +491,7 @@ test('C7 judge: the n of 乱数(n) below 1', (t) => {
     t.equal(judgeRandomBelowOne({ fromRandN: true, to: 0 }), null, '乱数(1)');
     t.same(judgeRandomBelowOne({ fromRandN: true, to: -1 }), { n: 0, to: -1 }, '乱数(0)');
     t.same(judgeRandomBelowOne({ fromRandN: true, to: '-6' }), { n: -5, to: -6 }, '乱数(-5)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: 0.3 - 1 }), { n: 0.3, to: 0.3 - 1 }, '乱数(0.3): n is tidied');
     t.equal(judgeRandomBelowOne({ fromRandN: false, to: -1 }), null, 'a block not made from 乱数(n)');
     t.end();
 });

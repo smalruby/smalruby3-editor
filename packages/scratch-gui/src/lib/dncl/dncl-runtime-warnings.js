@@ -187,10 +187,16 @@ DESCRIBERS.listLimit = (event) => {
 
 /**
  * A value as it is written in a program: a text in quotes (`"abc"`), a number as it is.
+ * A number written in a block or kept in a variable reaches the block as a text (`"7"`),
+ * so a text the blocks read as a number is shown as the number (`7 / 0`, not `"7" / "0"`).
  * @param {*} value - The value a block got.
  * @returns {string} The value to show.
  */
-const shownValue = (value) => (typeof value === 'string' ? `"${value}"` : String(value));
+const shownValue = (value) => {
+    if (typeof value !== 'string') return String(value);
+    const text = value.trim();
+    return text === '' || Number.isNaN(Number(text)) ? `"${value}"` : text;
+};
 
 /** The operators of the calculation blocks, as the Japanese mode writes them. */
 const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '％' };

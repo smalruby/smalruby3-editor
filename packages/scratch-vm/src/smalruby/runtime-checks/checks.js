@@ -184,8 +184,9 @@ const judgeSqrtOfNegative = (facts) => {
 const judgeRandomBelowOne = (facts) => {
     if (!facts.fromRandN) return null;
     const to = Cast.toNumber(facts.to);
-    const n = to + 1;
-    if (n >= 1) return null;
+    if (to + 1 >= 1) return null;
+    // `乱数(0.3)` reaches the block as 0.3 - 1: tidy the error of the decimals (not 0.30000000000000004).
+    const n = Number((to + 1).toPrecision(12));
     return { n, to };
 };
 
