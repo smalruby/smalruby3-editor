@@ -259,7 +259,10 @@ class RubyBuilder {
 
     /**
      * A name as a value: a parameter, a function called with no arguments, a
-     * name of the Ruby system, or a variable.
+     * name of the Ruby system, or a variable. A function of the table with no
+     * arguments written without `()` is an error: it would be read as a variable and silently
+     * not do what is written (`自分の座標` for `自分の座標()`), unless the
+     * program gives the name a value, which makes it a variable.
      * @param {object} e - The Name.
      * @returns {object} The node.
      */
@@ -267,7 +270,24 @@ class RubyBuilder {
         if (this.params && this.params.has(e.name)) return this.read(e.name);
         if (this.names.functions.has(e.name)) return call(null, e.name, null);
         if (this.passthrough.has(e.name)) return call(null, e.name, null);
+        if (this.isTableFunctionAlone(e.name)) {
+            this.fail('missing-parentheses', `「${e.name}()」のように「()」を付けてください`, e, { name: e.name });
+        }
         return this.read(e.name);
+    }
+
+    /**
+     * Whether a name alone is a function of the table that is called with no
+     * arguments (its `build` makes Ruby from none), and not a variable the
+     * program gives a value. A function that needs arguments is not told: a
+     * variable of the sprite may have its name (`文字列`) without the program
+     * giving it a value.
+     * @param {string} name - The Japanese name.
+     * @returns {boolean} True if it is.
+     */
+    isTableFunctionAlone(name) {
+        if (!Object.hasOwn(this.functions, name) || this.names.declared.has(name)) return false;
+        return Boolean(this.functions[name].build([], RUBY));
     }
 
     /**
@@ -453,7 +473,8 @@ class RubyBuilder {
     /**
      * A statement that is an expression. A name alone is a variable when the
      * program gives it a value or it starts with an uppercase letter, a call
-     * when it is a function; else it is a command the Japanese does not have.
+     * when it is a function, an error asking for `()` when it is a function of
+     * the table with no arguments; else it is a command the Japanese does not have.
      * @param {object} s - The ExpressionStatement.
      * @yields {object} The walk of the expression (./run.js).
      * @returns {object} The node.
@@ -465,6 +486,7 @@ class RubyBuilder {
             !this.names.functions.has(e.name) &&
             !this.passthrough.has(e.name) &&
             !this.names.declared.has(e.name) &&
+            !this.isTableFunctionAlone(e.name) &&
             !/^[A-Z]/.test(e.name)
         ) {
             this.fail('unknown-command', `「${e.name}」は日本語モードでは書けない命令です`, e, { name: e.name });
