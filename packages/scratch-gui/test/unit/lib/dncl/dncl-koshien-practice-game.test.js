@@ -4,6 +4,8 @@
  * the Ruby of "AI を保存", and the blocks reach the goal in the practice game.
  */
 import VM from '@smalruby/scratch-vm';
+import fs from 'fs';
+import path from 'path';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { generateProjectCode } from '../../../../src/lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../../../../src/lib/ruby-to-blocks-converter';
@@ -55,6 +57,12 @@ const JAPANESE = [
     '⎿  ターンを終了する()',
 ].join('\n');
 
+// The example AIs of the docs (#2735): each is a ```text block after a marker
+// `<!-- koshien-example: name -->`, so the docs show programs that reach the goal.
+const DOCS = path.resolve(__dirname, '../../../../../../docs/dncl/koshien.md');
+const EXAMPLE_RE = /<!-- koshien-example: ([\w-]+) -->\s*```text\n([\s\S]*?)\n```/g;
+const docsExamples = () => [...fs.readFileSync(DOCS, 'utf8').matchAll(EXAMPLE_RE)].map((m) => [m[1], m[2]]);
+
 describe('a koshien AI written in the Japanese mode (#2732)', () => {
     let vm;
 
@@ -68,9 +76,10 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
 
     /**
      * A project with the koshien extension and the blocks of the Japanese in the sprite.
+     * @param {string} [japanese] - The Japanese program.
      * @returns {Promise<{sprite: object, stage: object}>} The targets.
      */
-    const loadJapanese = async () => {
+    const loadJapanese = async (japanese = JAPANESE) => {
         vm = new VM();
         await vm.loadProject({
             targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
@@ -83,7 +92,7 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
         const stage = vm.runtime.getTargetForStage();
         vm.setEditingTarget(sprite.id);
 
-        const { ruby, errors } = dnclToRuby(JAPANESE);
+        const { ruby, errors } = dnclToRuby(japanese);
         expect(errors).toEqual([]);
         const converter = await targetCodeToBlocks(vm, sprite, ruby, null, { version: '2' });
         expect(converter.errors).toEqual([]);
@@ -120,24 +129,51 @@ describe('a koshien AI written in the Japanese mode (#2732)', () => {
         expect(saved).toMatch(/koshien\.calc_route\(result: @経路\)/);
     });
 
+    /**
+     * Play the practice game on a map until the game is over.
+     * @param {string} mapId - The map.
+     * @returns {Promise<object>} The state of the practice game.
+     */
+    const play = async (mapId) => {
+        vm.runtime.getKoshienMockConfig = () => ({ mapId, side: 1, rival: 'stop', turnInterval: 0, seed: 1 });
+        vm.start();
+        vm.greenFlag();
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+            await sleep(100);
+            const s = vm.runtime.koshienMockState;
+            if (s && (s.finished || (s.game && s.game.over))) break;
+        }
+        return vm.runtime.koshienMockState;
+    };
+
+    const expectGoal = (state) => {
+        expect(state.finished).toBe(true);
+        expect(state.journal.filter((j) => j.kind === 'error')).toEqual([]);
+        expect(state.journal.some((j) => /ゴールしました/.test(j.text))).toBe(true);
+    };
+
     test.each(['meadow', 'canal', 'vault', 'maze'])(
         'it reaches the goal in the practice game on %s',
         async (mapId) => {
             await loadJapanese();
-            vm.runtime.getKoshienMockConfig = () => ({ mapId, side: 1, rival: 'stop', turnInterval: 0, seed: 1 });
-            vm.start();
-            vm.greenFlag();
-            const deadline = Date.now() + 30000;
-            while (Date.now() < deadline) {
-                await sleep(100);
-                const s = vm.runtime.koshienMockState;
-                if (s && (s.finished || (s.game && s.game.over))) break;
-            }
-            const state = vm.runtime.koshienMockState;
-            expect(state.finished).toBe(true);
-            expect(state.journal.filter((j) => j.kind === 'error')).toEqual([]);
-            expect(state.journal.some((j) => /ゴールしました/.test(j.text))).toBe(true);
+            expectGoal(await play(mapId));
         },
         60000,
     );
+
+    test('the docs have the example AIs (#2735)', () => {
+        expect(docsExamples().map(([name]) => name)).toEqual(['goal', 'items', 'functions']);
+    });
+
+    describe.each(docsExamples())('the example AI "%s" of the docs (#2735)', (name, japanese) => {
+        test.each(['meadow', 'canal', 'vault', 'maze'])(
+            'it reaches the goal in the practice game on %s',
+            async (mapId) => {
+                await loadJapanese(japanese);
+                expectGoal(await play(mapId));
+            },
+            60000,
+        );
+    });
 });
