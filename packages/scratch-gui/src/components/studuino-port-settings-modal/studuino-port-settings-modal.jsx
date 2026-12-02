@@ -70,7 +70,7 @@ const partMessages = defineMessages({
         id: 'gui.studuinoPortSettings.part.soundSensor',
     },
     ir_photoreflector: {
-        defaultMessage: 'IR photoreflector',
+        defaultMessage: 'Infrared sensor (photoreflector)',
         description: 'Studuino part name',
         id: 'gui.studuinoPortSettings.part.irPhotoreflector',
     },

@@ -25,7 +25,10 @@ const PART_LABELS = {
     buzzer: { id: 'smalrubotS1.studuino.part.buzzer', default: 'buzzer' },
     light_sensor: { id: 'smalrubotS1.studuino.part.lightSensor', default: 'light sensor' },
     sound_sensor: { id: 'smalrubotS1.studuino.part.soundSensor', default: 'sound sensor' },
-    ir_photoreflector: { id: 'smalrubotS1.studuino.part.irPhotoreflector', default: 'IR photoreflector' },
+    ir_photoreflector: {
+        id: 'smalrubotS1.studuino.part.irPhotoreflector',
+        default: 'infrared sensor (photoreflector)',
+    },
     temperature_sensor: { id: 'smalrubotS1.studuino.part.temperatureSensor', default: 'temperature sensor' },
     touch_sensor: { id: 'smalrubotS1.studuino.part.touchSensor', default: 'touch sensor' },
     push_switch: { id: 'smalrubotS1.studuino.part.pushSwitch', default: 'button' },
