@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>計測・制御のプログラミングによる問題解決 標準ワークシート（案）</title>
+<style>
+/* ============================================================
+   松江市立中学校 技術・家庭科「双方向性のあるコンテンツ」標準ワークシート（案）
+   2015 年版「計測と制御」標準ワークシートの紙面フォーマットを踏襲:
+   1ページ=1トピック / ページ全体を枠で囲む / 右上シリーズバナー /
+   記名欄 / フッタに出典と CC 表記
+   ============================================================ */
+@page { size: A4 portrait; margin: 0; }
+
+:root{
+  --ink:#1a1a1a; --line:#333; --thin:#888;
+  --in:#e3f2d9;      /* 入力 = 緑 */
+  --proc:#dce8f6;    /* 処理 = 青 */
+  --out:#fdebd2;     /* 出力 = 橙 */
+  --hl:#fff59d;      /* 具体例のハイライト = 黄 */
+  --ask:#e8f4fb;     /* 問いかけ枠 */
+  --teach:#eef7ee;   /* 教員用メモ */
+}
+
+*{ box-sizing:border-box; }
+html{ background:#e9e9ec; }
+body{
+  margin:0; color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.6pt; line-height:1.4;
+}
+
+/* ---------- 1 枚のワークシート ---------- */
+.sheet{
+  position:relative;
+  width:210mm; min-height:297mm;
+  margin:8mm auto; padding:7mm 7mm 14mm;
+  background:#fff; border:1px solid #bbb;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);
+  page-break-after:always; break-after:page;
+}
+.sheet::before{ /* ページ全体を囲む細枠（2015 年版の型） */
+  content:""; position:absolute; inset:4mm; border:1.2pt solid var(--line);
+  pointer-events:none;
+}
+.sheet > *{ position:relative; }
+.sheet-inner{ padding:2mm 3mm 0; }
+.sheet.dense{ font-size:8.9pt; }
+
+/* ---------- ヘッダ ---------- */
+.banner{
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:8.4pt; font-weight:700; letter-spacing:.02em; line-height:1.1;
+  padding:.6mm 2mm 0;
+}
+/* 単元名のチップ。2 つの単元のワークシートを印刷したとき、
+   どちらのものか**左上**でひと目で分かるようにする */
+.banner .unit{
+  background:var(--line); color:#fff;
+  padding:.4mm 2.4mm; border-radius:1mm;
+  font-size:8.8pt; letter-spacing:.06em;
+}
+.head{ display:flex; align-items:flex-end; gap:3mm; margin:1mm 0 0; }
+.num{
+  flex:0 0 auto; width:9.5mm; height:9.5mm; border:1.6pt solid var(--line);
+  border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:13pt; font-weight:700; line-height:1;
+}
+.title{ flex:1 1 auto; font-size:13.5pt; font-weight:700; letter-spacing:.01em;
+  border-bottom:2.2pt solid var(--line); padding-bottom:.5mm; }
+.hour{ font-size:9pt; font-weight:400; margin-left:2mm; white-space:nowrap; }
+.name-line{ text-align:right; font-size:10pt; margin:1.5mm 0 1.2mm; line-height:1; }
+/* 記入欄は自筆できる高さを確保する（下線の上に書くスペースを取る） */
+.name-line span{ display:inline-block; border-bottom:1pt solid var(--line);
+  min-width:12mm; height:7mm; margin:0 1mm; vertical-align:bottom; }
+.name-line .nm{ min-width:40mm; }
+/* 参加コードは 6 文字の半角英数字。授業中にスライドから転記するので氏名と同程度の幅を取る */
+.name-line .cd{ min-width:36mm; }
+
+/* ---------- 見出し ---------- */
+h2.sec{ font-size:10.6pt; margin:2.4mm 0 1mm; font-weight:700; }
+h3.sub{ font-size:10.5pt; margin:2.5mm 0 1mm; font-weight:700; }
+.lead{ margin:0 0 1.4mm; }
+
+/* ---------- 記入欄 ---------- */
+.write{ border:1pt solid var(--line); min-height:16mm; padding:1.2mm 2mm; }
+.write.sm{ min-height:12mm; }
+.write.lg{ min-height:28mm; }
+.write.xl{ min-height:45mm; }
+.rules{ margin:1mm 0 0; }
+/* 自筆できる行の高さ（1 行 8.4mm ≒ 従来の 1.5 倍） */
+.rules div{ border-bottom:1pt dotted var(--thin); height:8.4mm; }
+.blank{ display:inline-block; border-bottom:1pt solid var(--line); min-width:22mm;
+  height:6.6mm; vertical-align:bottom; text-align:center; }
+.blank.w1{ min-width:15mm; } .blank.w3{ min-width:44mm; } .blank.w4{ min-width:60mm; }
+/* 空欄を含む行は行送りを広げる（下線の上に書けるように） */
+.terms .t{ line-height:2.0; }
+
+/* 「★ やってみよう」枠（2015 年版の水色角丸） */
+.ask{ border:1.2pt solid #4d9fd0; border-radius:2.5mm; background:var(--ask);
+  padding:1.4mm 2.5mm; margin:1.2mm 0 1.8mm; }
+.ask .q{ font-weight:700; }
+.ask .rules div{ border-bottom:1pt dotted #7ab; }
+
+/* ---------- 課題 + 先生のチェック欄 ---------- */
+.task{ display:flex; align-items:center; gap:2mm; border:1.2pt solid var(--line);
+  background:#f7f7f7; padding:1mm 2mm; margin:1.8mm 0 1.2mm; }
+.task .tno{ font-weight:700; white-space:nowrap; }
+.task .tbody{ flex:1 1 auto; }
+
+/* ---------- 3 段対応表（動作の言語化 → 図 → プログラム） ---------- */
+table{ border-collapse:collapse; width:100%; }
+th,td{ border:1pt solid var(--line); padding:1mm 1.6mm; vertical-align:top; }
+th{ background:#f0f0f0; font-size:8.8pt; text-align:center; }
+.three th{ width:33.33%; }
+.three td{ height:auto; }
+.three .cap{ font-size:8.4pt; }
+
+/* ---------- 制作工程表 ---------- */
+.koutei th{ text-align:left; background:#dce8f6; width:34mm; font-weight:700; }
+.koutei .io th{ text-align:center; width:auto; }
+.koutei .io th.i{ background:var(--in); } .koutei .io th.p{ background:var(--proc); }
+.koutei .io th.o{ background:var(--out); }
+.koutei td.free{ height:18mm; }
+.koutei .design th{ background:#dce8f6; text-align:center; width:auto; }
+.koutei .design td{ height:58mm; }
+.koutei .friends th{ background:#f0f0f0; text-align:center; width:auto; }
+.koutei .friends td{ height:22mm; }
+
+/* ---------- 図・画像 ---------- */
+figure{ margin:0; }
+figure img{ display:block; max-width:100%; height:auto; border:1pt solid #ccc; }
+.annot img{ max-height:50mm; width:auto; }
+.blocks img, .two img, .two3 img{ max-height:34mm; width:auto; }
+.two img.big{ max-height:38mm; }
+/* プログラムのブロック画像は**列の幅いっぱい**に広げる。
+   高さ上限（max-height）で縛ると、列に余白があるのに小さいままになり、
+   印刷するとブロックの文字が読めなくなる（元画像は十分高解像度なので拡大はしない） */
+.blocks img, img.fill{ width:100%; height:auto; max-height:none; }
+/* 背の高いブロック画像は、幅いっぱいにせず高さの上限で縦横比を保つ（幅 100% と高さの上限を両方かけると引きのばされる） */
+.blocks img.big{ width:auto; max-width:100%; max-height:40mm; }
+/* 7 ページ: 2 本のプログラムを並べる枠。片方が正方形に近く背が高くなるため、
+   列幅いっぱいではなく上限を決めて中央に置く（紙面に収めつつ判読できる大きさ） */
+.two.progpair img{ width:100%; max-width:60mm; margin:0 auto; }
+/* 3 ページ: 機器の写真を横に並べる */
+.parts{ display:grid; grid-template-columns:repeat(7,1fr); gap:2mm; margin:1.5mm 0; }
+.parts figure{ text-align:center; }
+.parts img{ display:block; margin:0 auto; max-height:26mm; width:auto; max-width:100%; border:1pt solid #ccc; }
+img.ports{ max-height:62mm; }
+.parts figcaption{ font-size:7.2pt; line-height:1.25; margin-top:.6mm; }
+
+.two.compact img{ max-height:19mm; }
+/* スプライトの絵つきの説明ブロック（4 ページ ①欄） */
+.who{ display:flex; gap:2mm; align-items:flex-start; margin-bottom:2.5mm; }
+.who img{ flex:0 0 auto; width:11mm; height:auto; border:0; }
+.who > div{ flex:1 1 auto; }
+figcaption{ font-size:8pt; margin-top:.6mm; color:#333; }
+.blocks img{ border:1pt solid #ccc; background:#fafafa; }
+/* 画面図への番号ふきだし */
+.annot{ position:relative; display:inline-block; line-height:0; }
+.names td{ height:8.5mm; }
+.flow td{ line-height:1.9; }
+.names img.ico{ display:inline-block; vertical-align:-1.2mm; height:4.6mm; width:auto;
+  border:1pt solid #ddd; margin-right:1.2mm; }
+.annot .mk.sm{ width:4.2mm; height:4.2mm; font-size:7pt; }
+.names td:nth-child(1), .names td:nth-child(4){ text-align:center; font-weight:700; }
+.names td:nth-child(2), .names td:nth-child(5){ background:#fbfbfb; }
+.annot .mk{
+  position:absolute; width:5.4mm; height:5.4mm; border-radius:50%;
+  background:#d32f2f; color:#fff; font-size:8.2pt; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  border:.8pt solid #fff; box-shadow:0 0 0 .5pt #d32f2f;
+}
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:2.5mm; }
+.two3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:2.5mm; }
+pre.ruby{ background:#f6f6f4; border:1pt solid #ccc; padding:1.2mm 1.8mm; margin:.8mm 0 0;
+  font-family:"SFMono-Regular",Consolas,"Courier New",monospace; font-size:7.9pt;
+  line-height:1.3; white-space:pre; overflow-x:auto; }
+
+/* ---------- 用語・具体例 ---------- */
+.kw{ background:var(--hl); padding:0 .6mm; font-weight:700; }
+.terms{ display:grid; grid-template-columns:1fr 1fr; gap:1.2mm 2.5mm; margin:1.2mm 0; }
+.terms .t{ border:1pt solid var(--line); padding:1mm 1.6mm; }
+/* 見出しになるのは先頭の <b> だけ。全部の <b> をブロックにすると
+   文中の強調まで改行され、句点だけが行頭に落ちる */
+.terms .t > b:first-child{ display:block; font-size:9pt; }
+.note{ font-size:8.2pt; color:#444; }
+.warn{ border-left:3pt solid #d9534f; background:#fdf1f0; padding:1.2mm 2.2mm; margin:1.4mm 0; font-size:9pt; }
+
+/* ---------- めあて / ふりかえり ---------- */
+.goal, .reflect{ border:1.2pt solid var(--line); padding:1.2mm 2.2mm; margin:1.8mm 0 0; }
+.goal{ background:#f4f8fc; }
+.goal .lbl, .reflect .lbl{ font-weight:700; font-size:9pt; }
+.stars{ font-size:9pt; white-space:nowrap; }
+
+/* ---------- スモウルビーのレッスン（ワークシート → レッスンの片方向。d2 版と同じ部品） ---------- */
+.lesson{ display:flex; align-items:center; gap:2mm; border:1.2pt dashed #6a3fb5; background:#f6f1fd;
+  padding:0.8mm 2.2mm; margin:1.2mm 0 0; font-size:8.8pt; line-height:1.45; }
+.lesson .lbl{ font-weight:700; color:#5a2ea6; white-space:nowrap; }
+.lesson .lbody{ flex:1 1 auto; }
+.lesson .chk{ white-space:nowrap; font-size:8.5pt; }
+/* 先生用だけ「終わった □」に赤の ✓ を重ねる（.ans なので生徒用では出ない） */
+.lesson .chk-box{ position:relative; display:inline-block; }
+.lesson .chk-tick{ position:absolute; left:0.1em; top:-0.25em; font-size:1.3em; line-height:1; }
+.lesson .path{ font-size:8pt; color:#444; }
+.foot-eval{ display:flex; gap:2mm; align-items:stretch; margin-top:1.8mm; }
+.foot-eval .reflect{ flex:1 1 auto; margin:0; }
+.foot-eval .teacher{ flex:0 0 30mm; border:1.2pt solid var(--line); text-align:center;
+  font-size:8.5pt; padding:1.5mm 1mm; }
+.foot-eval .teacher b{ display:block; font-size:8.5pt; }
+.foot-eval .teacher .sp{ height:11mm; }
+
+/* ---------- 教員用メモ（画面のみ・印刷しない） ---------- */
+.teacher-note{
+  background:var(--teach); border:1pt dashed #4c8c4a; border-left:3pt solid #4c8c4a;
+  padding:1.1mm 2mm; margin:1.2mm 0 0; font-size:7.2pt; line-height:1.28;
+}
+.teacher-note b{ color:#2f6b2d; }
+/* 既定は生徒用。先生用に切り替えるとふりかえり枠と入れ替わり、答えが赤字で出る */
+.teacher-note{ display:none; }
+body.teacher .teacher-note{ display:block; }
+body.teacher .foot-eval{ display:none; }
+/* 括弧の中の記入欄（先生用では答えが赤字で入る） */
+.ans-in{ display:inline-block; min-width:16mm; height:6.6mm; vertical-align:bottom;
+  text-align:center; border-bottom:1pt dotted var(--thin); }
+.ans{ display:none; }
+body.teacher .ans{ display:inline; color:#d32f2f; font-weight:700; }
+body.teacher .ans.s{ font-size:7.6pt; line-height:1.35; font-weight:600; }
+.ex{ margin:0; }
+body.teacher .ex{ margin:0.4mm 0 0.6mm; line-height:1.35; }
+body.teacher .ex + .rules{ display:none; }
+body.teacher .pick{ color:#d32f2f; font-weight:700; border:1.2pt solid #d32f2f; border-radius:3mm; padding:0 1mm; }
+/* 先生用は「読む紙」なので、生徒の記入スペースは詰めて指導メモの場所を作る */
+body.teacher .rules div{ height:5.2mm; }
+body.teacher .write{ min-height:10mm; }
+body.teacher .write.sm{ min-height:8mm; }
+body.teacher .write.lg{ min-height:12mm; }
+body.teacher .write.xl{ min-height:16mm; }
+body.teacher .names td{ height:7mm; }
+/* 先生用は読む紙なので、記入用の空セルも詰める */
+body.teacher table td[style*="height"]{ height:auto !important; }
+body.teacher .koutei td.free{ height:9mm; }
+body.teacher .koutei .design td{ height:26mm; }
+body.teacher .parts img{ max-height:16mm; }
+body.hide-notes .teacher-note{ display:none; }
+
+/* ---------- フッタ（出典・ライセンス） ---------- */
+.foot{
+  position:absolute; left:8mm; right:8mm; bottom:5.5mm;
+  text-align:center; font-size:7.4pt; line-height:1.35; color:#333;
+}
+
+/* ---------- 画面操作（印刷しない） ---------- */
+.toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  background:#22303c; color:#fff; padding:6px 12px; font-size:13px;
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+}
+.toolbar b{ font-size:13px; }
+.toolbar label{ cursor:pointer; }
+.toolbar .sp{ flex:1 1 auto; }
+.toolbar a{ color:#8ecbff; }
+body{ padding-top:38px; }
+@media print{ .toolbar{ display:none; } body{ padding-top:0; }
+  html{ background:#fff; }
+  .sheet{ margin:0; border:0; box-shadow:none; width:auto; min-height:auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <b>計測・制御のプログラミングによる問題解決 標準ワークシート（案）</b>
+  <label><input type="checkbox" id="tg"> <b>先生用</b>（答え・指導メモを表示／ふりかえり枠と入れ替え）</label>
+  <span class="sp"></span>
+  <span>A4 縦・全 13 ページ／印刷は「背景のグラフィック」を ON。<b>チェックを外した状態が生徒用</b></span>
+  <a href="#" onclick="window.print();return false;">印刷</a>
+</div>
+<script>
+document.getElementById('tg').addEventListener('change', function(){
+  document.body.classList.toggle('teacher', this.checked);
+});
+</script>
+
+<!-- ===================================================================
+     0 ページ: 単元の見通し
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">0</div>
+    <div class="title">この単元でやること<span class="hour">（第 1 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead">この単元では、<b>センサーで身のまわりのようすを計測し、コンピューターのプログラムで
+    モーターや LED を動かすしくみ</b>を作ります。作ったら、身のまわりの困りごとを解決するシステムを
+    自分たちで考えて作ります。全部で 10 時間です。</p>
+
+    <h2 class="sec">1. 10 時間の流れ</h2>
+    <table>
+      <tr><th style="width:12mm">時間</th><th>やること</th><th style="width:54mm">できるようになること</th><th style="width:15mm;font-size:7.6pt">終わった<br>チェック</th></tr>
+      <tr><td style="text-align:center" rowspan="5"><b>前半</b><br>1〜5</td>
+        <td><b>1</b>　計測・制御システムのしくみを知る／スモウルビーを思い出す</td><td>用語を自分の言葉で説明できる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>2</b>　機器をつなぐ／<b>センサー</b>と <b>LED</b> をためす</td><td>センサーの値を読み、LED を光らせられる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>3</b>　<b>自動点灯 LED ライト</b>を作る</td><td>分岐と反復でシステムを作れる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>4</b>　<b>モーター・サーボモーター</b>でスイッチを動かす</td><td>力（トルク）の不足を工夫で解決できる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>5</b>　<b>ネットワーク</b>でつないで計測・制御する（IoT）</td><td>はなれた場所の値で機器を動かせる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center" rowspan="5"><b>後半</b><br>6〜10</td>
+        <td><b>6</b>　身のまわりの<b>問題を見つけて課題を決める</b></td><td>解決できる課題に絞り込める</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>7</b>　システムを<b>構想する</b>（制作工程表）</td><td>入力・処理・出力で設計できる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>8</b>　<b>制作（1）</b></td><td rowspan="2">作って、動かして、直せる</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>9</b>　<b>制作（2）</b>＋ 発表の準備</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>10</b>　<b>発表・評価・改善</b>／まとめ</td><td>評価をもとに改善できる</td><td><span class="ans">✓</span></td></tr>
+    </table>
+    <p class="note" style="margin:0.8mm 0 0">第 2〜5 時は「レッスン」→「自動でセンサーとモーターでうごかそう」で練習してから課題をやる。<b>第 6 時までにレッスン 1〜4 を終える。</b>
+    第 6〜10 時はレッスン 5 のテーマを参考にして、自分の作品を作る。</p>
+
+    <h2 class="sec">2. この単元の進め方</h2>
+    <div class="terms">
+      <div class="t" style="line-height:1.45"><b>2 人 1 組（制御基板が 2 人に 1 台）</b>パソコンは 1 人 1 台で、レッスンはそれぞれ進める。
+        基板は<b>交代でつなぎ</b>、つないでいないほうは画面の<b>「練習用の基板」</b>で進める。「できた」の記録は各自。<br>
+        <span style="line-height:2">ペアの相手：<span class="blank w3"><span class="ans s">例：山田 さくら</span></span></span></div>
+      <div class="t" style="line-height:1.45"><b>使うもの</b>スモウルビー（https://smalruby.app ）の拡張機能<b>「アーテックロボ」</b>＋
+        制御基板<b>スタディーノ（Studuino）</b>＋センサー・LED・モーター</div>
+    </div>
+
+    <h2 class="sec">3. 自分のめあて（この単元が終わったとき、どうなっていたいか）</h2>
+    <div class="write lg"><div class="ex"><span class="ans s">例：センサーで計測してモーターや LED を動かすしくみが分かり、家や学校の困りごとを自動で解決するシステムを自分で考えて作れるようになりたい。</span></div><div class="rules"><div></div><div></div></div></div>
+
+    <h2 class="sec">4. 提出するもの</h2>
+    <table>
+      <tr><th style="width:16mm">課題</th><th>内容</th><th style="width:30mm">提出のしかた</th></tr>
+      <tr><td style="text-align:center">①〜⑥</td><td>各時間のプログラム（スモウルビーの作品）</td><td>クラスの課題から提出</td></tr>
+      <tr><td style="text-align:center">⑦⑧</td><td>問題の発見・課題の設定（8 ページ）と制作工程表（9 ページ）</td><td>ワークシート</td></tr>
+      <tr><td style="text-align:center">⑨</td><td>作ったシステム（プログラム）と制作の記録（10 ページ）</td><td>作品 + ワークシート</td></tr>
+      <tr><td style="text-align:center">⑩</td><td>発表・評価・改善のまとめ（11・12 ページ）</td><td>ワークシート</td></tr>
+    </table>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜0 ページの使い方</b><br>
+      ・第 1 時の最初に配り、<b>「3. 自分のめあて」だけ記入させる</b>（3 分）。あとは見通しの提示に使う。<br>
+      ・<b>前半＝知識・技能、後半＝問題解決</b>の 2 部構成を最初に伝える。後半で作れるものは前半の範囲で決まる。<br>
+      ・<b>準備でいちばん時間がかかるのは機器の配付と接続確認</b>（3 ページ）。第 2 時の前に<b>先生が 1 セット通しで動かしてみる</b>（初回はファームウェア書き込み）。<br>
+      ・パソコンは 1 人 1 台。<b>基板をつなぐ人を交代させる</b>と片方だけが操作する状態を防げる。つないでいない生徒は<b>練習用の基板</b>
+      （実機が無いと自動で切りかわる。パネルのスライダー・ボタンでセンサーの値を変える）で進められ、「できた」も記録される。<br>
+      ・レッスンはワークシートと同じ順。各ページの「▶ レッスンで練習しよう」で練習してから課題に進ませる（ワークシート → スモウルビーの片方向）。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     1 ページ: 計測・制御システムについて
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">1</div>
+    <div class="title">計測・制御システムについて<span class="hour">（第 1 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <h2 class="sec">1. 4 つの言葉</h2>
+    <div class="terms">
+      <div class="t"><b>① 計測・制御システム</b>センサーによって <span class="blank w1"><span class="ans">計測</span></span> し、
+        プログラムによってコンピューターが仕事を行う部分の動作を <span class="blank w1"><span class="ans">制御</span></span> するしくみ。</div>
+      <div class="t"><b>② センサー</b>光・温度・圧力・音など、周りの情報を計測して
+        <span class="blank w1"><span class="ans">電気信号</span></span> に変える装置。</div>
+      <div class="t"><b>③ 仕事を行う部分</b>コンピューターの制御で動く部分。LED や、車輪を回す
+        <span class="blank w1"><span class="ans">モーター</span></span> などがある。</div>
+      <div class="t"><b>④ インターフェース</b>電気信号などの <b>アナログ</b> 信号を、コンピューターがわかる
+        <span class="blank w1"><span class="ans">デジタル</span></span> の情報に変えるはたらきがある。</div>
+    </div>
+
+    <h2 class="sec">2. 計測・制御システムの流れ</h2>
+    <figure>
+      <svg viewBox="0 0 700 132" width="100%" height="106" aria-label="計測・制御システムの流れ図">
+        <style>
+          .bx{fill:#fff;stroke:#222;stroke-width:1.4}
+          .lb{font-size:12px;text-anchor:middle}
+          .sm{font-size:9.5px;text-anchor:middle;fill:#444}
+          .ar{stroke:#222;stroke-width:1.6;fill:none;marker-end:url(#a)}
+        </style>
+        <defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 z" fill="#222"/></marker></defs>
+        <rect class="bx" x="2"   y="34" width="86" height="40" rx="6" fill="#eef4ea"/>
+        <text class="lb" x="45"  y="58">環境</text>
+        <rect class="bx" x="112" y="34" width="96" height="40" rx="6" fill="#e3f2d9"/>
+        <text class="lb" x="160" y="58">センサー</text>
+        <rect class="bx" x="232" y="34" width="96" height="40" rx="6"/>
+        <text class="lb" x="280" y="52">インター</text><text class="lb" x="280" y="66">フェース</text>
+        <rect class="bx" x="352" y="24" width="106" height="60" rx="6" fill="#dce8f6"/>
+        <text class="lb" x="405" y="46">コンピュータ</text><text class="sm" x="405" y="64">（プログラム）</text>
+        <rect class="bx" x="482" y="34" width="96" height="40" rx="6"/>
+        <text class="lb" x="530" y="52">インター</text><text class="lb" x="530" y="66">フェース</text>
+        <rect class="bx" x="602" y="34" width="96" height="40" rx="6" fill="#fdebd2"/>
+        <text class="lb" x="650" y="52">仕事を行う</text><text class="lb" x="650" y="66">部分</text>
+        <path class="ar" d="M88,54 H108"/>
+        <path class="ar" d="M208,54 H228"/><text class="sm" x="218" y="28">アナログ</text>
+        <path class="ar" d="M328,54 H348"/><text class="sm" x="338" y="28">デジタル</text>
+        <path class="ar" d="M458,54 H478"/><text class="sm" x="468" y="28">デジタル</text>
+        <path class="ar" d="M578,54 H598"/><text class="sm" x="588" y="28">アナログ</text>
+        <path class="ar" d="M650,74 V104 H45 V78"/>
+        <text class="sm" x="350" y="118">仕事の結果が環境を変える → もう一度計測する（くり返し）</text>
+      </svg>
+      <figcaption>この単元では <b>センサー＝赤外線センサー（フォトリフレクタ）・タッチセンサー</b>、<b>仕事を行う部分＝LED・モーター・サーボモーター</b>、
+        <b>インターフェース＝スタディーノ（Studuino）</b>、<b>コンピュータ＝パソコンとスモウルビーのプログラム</b> にあたる。</figcaption>
+    </figure>
+
+    <h2 class="sec">3. 自動点灯 LED ライトで考えよう</h2>
+    <p class="lead">暗くなったら自動で点く LED ライトを、プログラムの流れの表し方
+    （<span class="kw">アクティビティ図</span>）で表すと、次の 3 つの形になる。</p>
+    <table class="three">
+      <tr><th>Ａ 順次（じゅんじ）</th><th>Ｂ 反復（はんぷく）＝くり返し</th><th>Ｃ 分岐（ぶんき）＝条件で分かれる</th></tr>
+      <tr>
+        <td>
+          <svg viewBox="0 0 150 150" width="100%" height="150" aria-label="順次のアクティビティ図">
+            <circle cx="75" cy="10" r="6" fill="#222"/>
+            <line x1="75" y1="16" x2="75" y2="28" stroke="#222" stroke-width="1.4"/>
+            <rect x="8" y="28" width="134" height="22" rx="11" fill="#e3f2d9" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="42" font-size="10" text-anchor="middle">明るさを計測する</text>
+            <line x1="75" y1="50" x2="75" y2="62" stroke="#222" stroke-width="1.4"/>
+            <rect x="8" y="62" width="134" height="22" rx="11" fill="#dce8f6" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="76" font-size="10" text-anchor="middle">明るいか判断する</text>
+            <line x1="75" y1="84" x2="75" y2="96" stroke="#222" stroke-width="1.4"/>
+            <rect x="8" y="96" width="134" height="22" rx="11" fill="#fdebd2" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="110" font-size="10" text-anchor="middle">LED をつける</text>
+            <line x1="75" y1="118" x2="75" y2="128" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="135" r="7" fill="none" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="135" r="4" fill="#222"/>
+          </svg>
+          <div class="cap">上から順に 1 つずつ実行する。</div>
+        </td>
+        <td>
+          <svg viewBox="0 0 150 150" width="100%" height="150" aria-label="反復のアクティビティ図">
+            <circle cx="75" cy="10" r="6" fill="#222"/>
+            <line x1="75" y1="16" x2="75" y2="30" stroke="#222" stroke-width="1.4"/>
+            <rect x="6" y="30" width="138" height="76" fill="none" stroke="#222" stroke-width="1" stroke-dasharray="3 2"/>
+            <text x="12" y="41" font-size="9">ずっとくり返す</text>
+            <rect x="16" y="46" width="118" height="20" rx="10" fill="#e3f2d9" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="60" font-size="9.5" text-anchor="middle">明るさを計測する</text>
+            <line x1="75" y1="66" x2="75" y2="78" stroke="#222" stroke-width="1.4"/>
+            <rect x="16" y="78" width="118" height="20" rx="10" fill="#fdebd2" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="92" font-size="9.5" text-anchor="middle">LED を切りかえる</text>
+            <line x1="75" y1="106" x2="75" y2="124" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="131" r="7" fill="none" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="131" r="4" fill="#222"/>
+          </svg>
+          <div class="cap">計測と制御を<b>ずっとくり返す</b>のが計測・制御システムの形。</div>
+        </td>
+        <td>
+          <svg viewBox="0 0 150 150" width="100%" height="150" aria-label="分岐のアクティビティ図">
+            <circle cx="75" cy="8" r="6" fill="#222"/>
+            <line x1="75" y1="14" x2="75" y2="24" stroke="#222" stroke-width="1.4"/>
+            <polygon points="75,24 122,50 75,76 28,50" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="46" font-size="8.5" text-anchor="middle">明るさが</text>
+            <text x="75" y="57" font-size="7.6" text-anchor="middle">250 より大きい？</text>
+            <text x="16" y="64" font-size="8">はい</text><text x="13" y="75" font-size="7.5">（暗い）</text><text x="124" y="64" font-size="8">いいえ</text>
+            <line x1="28" y1="50" x2="10" y2="50" stroke="#222" stroke-width="1.2"/>
+            <line x1="10" y1="50" x2="10" y2="88" stroke="#222" stroke-width="1.2"/>
+            <line x1="122" y1="50" x2="140" y2="50" stroke="#222" stroke-width="1.2"/>
+            <line x1="140" y1="50" x2="140" y2="88" stroke="#222" stroke-width="1.2"/>
+            <rect x="0" y="88" width="66" height="20" rx="10" fill="#fdebd2" stroke="#222" stroke-width="1.2"/>
+            <text x="33" y="101" font-size="8.5" text-anchor="middle">LED をつける</text>
+            <rect x="84" y="88" width="66" height="20" rx="10" fill="#fdebd2" stroke="#222" stroke-width="1.2"/>
+            <text x="117" y="101" font-size="8.5" text-anchor="middle">LED を消す</text>
+            <line x1="33" y1="108" x2="33" y2="122" stroke="#222" stroke-width="1.2"/>
+            <line x1="117" y1="108" x2="117" y2="122" stroke="#222" stroke-width="1.2"/>
+            <line x1="33" y1="122" x2="117" y2="122" stroke="#222" stroke-width="1.2"/>
+            <line x1="75" y1="122" x2="75" y2="130" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="137" r="7" fill="none" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="137" r="4" fill="#222"/>
+          </svg>
+          <div class="cap">計測した<b>数値</b>で、やることを変える。</div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="ask">
+      <div class="q">★ 身のまわりにある「計測・制御システム」を 3 つ書いてみよう。</div><div class="ex"><span class="ans s">例：自動ドア（人が近づいたら開く）・エアコン（部屋の温度で強さを変える）・街灯（暗くなったら点く）</span></div>
+      <div class="rules"><div></div></div>
+      <div class="note">ヒント：自動ドア、エアコン、炊飯器、信号機、自動改札、エスカレーター……</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜1 ページ</b><br>
+      ・解答：①計測／制御　②電気信号　③モーター　④デジタル。<b>意味が合っていれば正解</b>とする。<br>
+      ・<b>流れ図の「くり返しの矢印」が最重要</b>。計測・制御は「1 回やって終わり」ではなく、
+      <b>計測 → 判断 → 仕事 → また計測</b>をくり返す。3 ページ以降のプログラムが全部この形になる。<br>
+      ・アナログ／デジタルの変換は<b>インターフェース（＝Studuino）の役割</b>。生徒には
+      「センサーの明るさが数値になって画面に出る」＝変換された、と体験で気づかせるとよい（4 ページ）。<br>
+      ・この流れ図（くり返しの矢印）は、第 3 時のレッスン 2「自動で動かそう」のアクティビティ図で見なおす
+      （レッスンの図は、くり返しを点線の枠ではなく<b>上のひし形へもどる線</b>で描いている）。<br>
+      ・★の例は「自動ドア」が出れば十分。<b>出なければ教室の中を一緒に探す</b>（照明・エアコン・プロジェクタ）。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     2 ページ: スモウルビーの復習
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">2</div>
+    <div class="title">スモウルビーを立ち上げてみよう<span class="hour">（第 1 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead"><b>https://smalruby.app</b> をブラウザで開きます。スクラッチと同じ操作で、
+    今回は<b>センサーやモーターを動かすプログラム</b>を作ります。本物のプログラミング言語
+    <span class="kw">Ruby</span> でも書けるのが特徴です。</p>
+
+    <h2 class="sec">1. 画面の名前を確かめよう</h2>
+    <figure>
+      <div class="annot">
+        <img src="images/editor-overview.png" alt="スモウルビーの画面全体">
+        <span class="mk" style="left:1.5%;  top:21%">1</span>
+        <span class="mk" style="left:11%;   top:12%">2</span>
+        <span class="mk" style="left:44%;   top:45%">3</span>
+        <span class="mk sm" style="left:76.4%; top:1.4%">4</span>
+        <span class="mk sm" style="left:80.6%; top:1.4%">5</span>
+        <span class="mk" style="left:91%;   top:19%">6</span>
+        <span class="mk" style="left:83%;   top:40%">7</span>
+        <span class="mk" style="left:78.5%; top:56%">8</span>
+        <span class="mk" style="left:2.6%;  top:89.5%">9</span>
+      </div>
+      <figcaption>①〜⑨の名前を、下の語群から選んで表に書きこもう。</figcaption>
+    </figure>
+    <table class="names">
+      <tr>
+        <th style="width:7mm">#</th><th style="width:30mm">名前</th><th>どんなところ</th>
+        <th style="width:7mm">#</th><th style="width:30mm">名前</th><th>どんなところ</th>
+      </tr>
+      <tr><td>①</td><td><span class="ans">カテゴリ</span></td><td>ブロックのなかま分け</td>
+          <td>⑥</td><td><span class="ans">ステージ</span></td><td>実行の結果が見える</td></tr>
+      <tr><td>②</td><td><span class="ans">ブロックパレット</span></td><td>使えるブロックが並ぶ</td>
+          <td>⑦</td><td><span class="ans">スプライトの情報</span></td><td>えらんでいるスプライトの情報</td></tr>
+      <tr><td>③</td><td><span class="ans">スクリプトエリア</span></td><td>ブロックを組み立てる</td>
+          <td>⑧</td><td><span class="ans">スプライトの一覧</span></td><td>スプライトの一覧</td></tr>
+      <tr><td>④</td><td><span class="ans">スタートボタン</span></td><td><img class="ico" src="images/icon-flag.png" alt="緑の旗">プログラムを動かす</td>
+          <td>⑨</td><td><span class="ans">拡張機能</span></td><td><img class="ico" src="images/icon-extension.png" alt="拡張機能を追加">アーテックロボ などを追加する</td></tr>
+      <tr><td>⑤</td><td><span class="ans">ストップボタン</span></td><td><img class="ico" src="images/icon-stop.png" alt="停止ボタン">プログラムを止める</td>
+          <td colspan="3" style="background:#f7f7f7"></td></tr>
+    </table>
+    <p class="note" style="margin:1mm 0 0; line-height:1.5">語群：カテゴリ ／ ブロックパレット ／ スクリプトエリア ／ スタートボタン<br>
+      　　　ストップボタン ／ ステージ ／ スプライトの情報 ／ スプライトの一覧 ／ 拡張機能</p>
+
+    <h2 class="sec">2. 4 つのタブ</h2>
+    <p class="lead"><b>コード</b>（ブロックを組み立てる）／<b>コスチューム</b>（見た目）／<b>音</b>／
+    <b>ルビー</b>（<b>同じプログラムを Ruby の文字で見られる</b>＝スモウルビーの特徴）。</p>
+
+    <h2 class="sec">3. レッスンで練習しよう</h2>
+    <p class="lead">画面上の「レッスン」→ <b>「きょうからプログラマー」</b>のチャレンジから
+    <b>どれでもよいので 3 つ</b>えらんでやってみよう（終わったものには ✓ がつく）。やったものの名前を書こう。</p>
+    <table>
+      <tr><th style="width:10mm">#</th><th>えらんだチャレンジの名前</th>
+        <th style="width:42mm">できるようになったこと</th></tr>
+      <tr><td style="text-align:center">1</td><td style="height:8.5mm"><span class="ans s">矢印キーで動かそう</span></td><td><span class="ans s">キーを押してスプライトを動かせる</span></td></tr>
+      <tr><td style="text-align:center">2</td><td style="height:8.5mm"><span class="ans s">くり返そう</span></td><td><span class="ans s">同じ動きを「くり返す」でまとめられる</span></td></tr>
+      <tr><td style="text-align:center">3</td><td style="height:8.5mm"><span class="ans s">もし〜なら</span></td><td><span class="ans s">条件で動きを変えられる</span></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題①</div>
+      <div class="tbody">「きょうからプログラマー」から <b>3 つ</b>やって、上の表に書く。作ったものは
+        <b>00_れんしゅう</b> という名前で保存する。</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜2 ページ</b><br>
+      ・<b>このページは「双方向性のあるコンテンツ」単元と同じ内容</b>（復習）。既習の生徒が多ければ
+      <b>10 分程度で流してよい</b>。初めての生徒がいる場合だけ丁寧に扱う。<br>
+      ・⑨<b>拡張機能</b>が今回の要。次の 3 ページで「アーテックロボ」を追加するので、
+      ここでボタンの位置だけ必ず押さえる。<br>
+      ・「自動でセンサーとモーターでうごかそう」は「きょうからプログラマー」を前提にしている。<b>前の単元や小学校で済ませた生徒は
+      レッスン 3「おぼえて つたえよう」</b>（変数・メッセージ）から選ばせるとよい。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     3 ページ: 機器をつなごう
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">3</div>
+    <div class="title">機器をつないでみよう<span class="hour">（第 2 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>スタディーノ（Studuino）</b>にセンサーと LED をつなぎ、スモウルビーから動かせるようにする。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」→ <b>レッスン 1「センサーと LED をためそう」1-1</b> の最初で、アーテックロボを足して基板につなぐ</div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. 使う機器</h2>
+    <div class="parts">
+      <figure><img src="images/studuino.png" alt="Studuino"><figcaption><b>スタディーノ</b><br>（制御基板＝インターフェース）</figcaption></figure>
+      <figure><img src="images/photoreflector.png" alt="赤外線センサー（フォトリフレクタ）"><figcaption><b>赤外線センサー</b><br>（フォトリフレクタ）</figcaption></figure>
+      <figure><img src="images/led.png" alt="LED"><figcaption><b>LED</b><br>（仕事を行う部分）</figcaption></figure>
+      <figure><img src="images/dc-motor.png" alt="DCモーター"><figcaption><b>DC モーター</b><br>（回す）</figcaption></figure>
+      <figure><img src="images/servo-motor.png" alt="サーボモーター"><figcaption><b>サーボモーター</b><br>（角度を決めて動かす）</figcaption></figure>
+      <figure><img src="images/battery-box.png" alt="電池ボックス"><figcaption><b>電池ボックス</b><br>（モーター用の電源）</figcaption></figure>
+      <figure><img src="images/usb-cable.png" alt="USBケーブル"><figcaption><b>USB ケーブル</b><br>（パソコンとつなぐ）</figcaption></figure>
+    </div>
+
+    <h2 class="sec">2. どのポートにつなぐか</h2>
+    <div class="two" style="grid-template-columns:1.15fr 1fr">
+      <div>
+        <table>
+          <tr><th>つなぐもの</th><th style="width:34mm">ポート</th><th style="width:12mm;font-size:7.6pt">つないだ</th></tr>
+          <tr><td>光センサー</td><td><b>A6</b></td><td></td></tr>
+          <tr><td>赤外線センサー<span style="font-size:8pt">（フォトリフレクタ）</span></td><td><b>A4</b></td><td><span class="ans">✓</span></td></tr>
+          <tr><td>タッチセンサー</td><td><b>A2</b></td><td><span class="ans">✓</span></td></tr>
+          <tr><td>LED</td><td><b>A0</b>（左の LED）</td><td><span class="ans">✓</span></td></tr>
+          <tr><td>DC モーター</td><td><b>M1</b>（左）・<b>M2</b>（右）</td><td><span class="ans">✓</span></td></tr>
+          <tr><td>サーボモーター</td><td><b>D10</b></td><td><span class="ans">✓</span></td></tr>
+          <tr><td>電池ボックス</td><td><b>POWER</b></td><td><span class="ans">✓</span></td></tr>
+          <tr><td>USB ケーブル</td><td>パソコン</td><td><span class="ans">✓</span></td></tr>
+        </table>
+        <div class="warn"><b>ポートの名前はブロックに書いてある。</b>
+        たとえば「<b>[赤外線センサー（フォトリフレクタ）(A4)▼] の値</b>」は A4 に、「<b>[左▼] のLED (左:A0, 右:A1) をオンにする</b>」は
+        A0 につなぐという意味。<b>迷ったらブロックの文字を読む。</b></div>
+      </div>
+      <figure><img class="ports" src="images/studuino-ports.png" alt="Studuinoのポート">
+        <figcaption>スタディーノのポート。<b>A0〜A7</b>＝センサー・LED、<b>M1・M2</b>＝DC モーター、
+          <b>D2〜D12</b>＝サーボモーター。</figcaption></figure>
+    </div>
+
+    <h2 class="sec">3. スモウルビーとつなぐ手順</h2>
+    <table>
+      <tr><th style="width:10mm">順</th><th>すること</th><th style="width:15mm">できた</th></tr>
+      <tr><td style="text-align:center">1</td><td><b>USB ケーブル</b>でスタディーノとパソコンをつなぐ</td><td><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">2</td><td>左下の<b>「拡張機能を追加」</b>→ <b>アーテックロボ</b> を選ぶ</td><td><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">3</td><td>「<b>接続する（生徒用）</b>」を押し、出てきた画面で基板（シリアルポート）を選んで「接続」を押す</td><td><span class="ans">✓</span></td></tr>
+      <tr><td style="text-align:center">4</td><td>パネルの見出しが「<b>実機（Studuino）につながっています</b>」になったら成功</td><td><span class="ans">✓</span></td></tr>
+    </table>
+    <div class="warn"><b>モーターを動かすときは電池ボックスのスイッチを ON にする</b>（USB だけではモーターは回らない）。<br>
+    <b>基板をつないでいないとき</b>は、接続の画面を閉じれば<b>練習用の基板</b>で動く（コードの右上のパネル。センサーの値はスライダーとボタンで変える）。</div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜3 ページ（ここが最大の関門・事前確認を強くすすめる）</b><br>
+      ・⚠️ <b>初回だけ「ファームウェア書き込み」が必要</b>。画面上部メニューの
+      <b>「アーテックロボ」→「ファームウェア書き込み」</b>（または接続の画面の「ファームウェアを書き込む（先生用）」）から行う。USB でつないだ状態で実行し、
+      <b>書き込み中は絶対に USB を抜かない</b>。<b>授業前に先生が全台分すませておく</b>のが理想。<br>
+      ・⚠️ <b>ブラウザは Chrome または Edge</b>（Web Serial API を使うため）。Safari では接続できない。
+      macOS では追加のセットアップが必要な場合がある（画面の案内に従う）。<br>
+      ・つながらないときの確認順：①USB ケーブルが奥まで刺さっているか ②別の USB ポートを試す
+      ③ページを読み込み直して拡張機能を追加し直す ④シリアルポート選択で別の候補を選ぶ。<br>
+      ・<b>配線は先生が見て回って確認する</b>。ポートを間違えても壊れないが、動かない原因の大半は配線。
+      「つないだ」欄にチェックさせると確認が早い。<br>
+      ・前の名前「スモウルボットS1」のカードも 2027 年 11 月末まで出るが、選ぶと同じアーテックロボになる。<br>
+      ・機器は<b>ペアごとにトレーに入れて配付</b>し、片付けも同じトレーに戻させると紛失が減る。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     4 ページ: 赤外線センサーと LED
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">4</div>
+    <div class="title">センサーと LED をためそう<span class="hour">（第 2 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      センサーの値を<b>数値で読み取り</b>、LED を<b>つけたり消したり</b>できるようにする。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」→ <b>レッスン 1「センサーと LED をためそう」</b>1-1〜1-4<span class="path">（明るさをはかろう／LED を点滅させよう／タッチセンサーで LED をつけよう／さかい目を決めよう）</span></div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. 課題②：明るさを数値ではかる</h2>
+    <table class="three">
+      <tr><th style="width:27%">① 実際の動きから</th><th style="width:35%">② どうなる？</th><th style="width:38%">③ スモウルビーのプログラム</th></tr>
+      <tr>
+        <td>
+          ア スタートボタンが押される<br>
+          イ <b>ずっとくり返す</b><br>
+          ウ 「赤外線センサー (A4) の値」を<br>　　変数「明るさ」に入れる<br>
+          エ 「明るさ」を画面に言う
+          <div class="cap" style="margin-top:2mm">→ センサーの<b>電気信号</b>が、
+          スタディーノで<b>数値（デジタル）</b>に変わって画面に出る。</div>
+        </td>
+        <td>
+          <b>センサーを天井に向け、手をかざしたり、はなしたりして、数値がどう変わるか記録しよう。</b>
+          <table style="margin-top:1.5mm">
+            <tr><th>ようす</th><th>明るさの値</th></tr>
+            <tr><td>そのまま（明るい）</td><td style="height:9mm"><span class="ans s">例：30</span></td></tr>
+            <tr><td>手を近づける</td><td style="height:9mm"><span class="ans s">例：150</span></td></tr>
+            <tr><td>手でおおう（暗い）</td><td style="height:9mm"><span class="ans s">例：300</span></td></tr>
+          </table>
+          <div class="cap" style="margin-top:2mm">★ 明るいときと暗いときの<b>境目になりそうな数値</b>を決めよう。<br>
+            さかい目 ＝ <span class="blank w1"><span class="ans s">例：250</span></span></div>
+        </td>
+        <td class="blocks">
+          <figure><img src="images/s1-measure.png" alt="明るさをはかるプログラム">
+            <figcaption>このとおりに組み立てよう。</figcaption></figure>
+        </td>
+      </tr>
+    </table>
+    <div class="task">
+      <div class="tno">課題②</div>
+      <div class="tbody">上のプログラムを作って、明るさの値を 3 つ記録する。作品名 <b>01_明るさ</b>。</div>
+    </div>
+
+    <h2 class="sec">2. 課題③：LED をつけたり消したりする</h2>
+    <div class="two" style="grid-template-columns:0.9fr 1.1fr">
+      <div class="blocks">
+        <figure><img class="big" src="images/s2-blink.png" alt="LEDを点滅させるプログラム">
+          <figcaption>1 秒ごとに LED (A0) がついたり消えたりする（ずっとくり返す）。</figcaption></figure>
+      </div>
+      <div>
+        <p class="lead"><b>LED は「仕事を行う部分」</b>。プログラム（デジタル）からの指示が、
+        スタディーノで<b>電気（アナログ）</b>に変わって LED が光る。</p>
+        <div class="ask">
+          <div class="q">★ 1 秒を 0.1 秒に変えるとどうなるか、やってみて書こう。</div><div class="ex"><span class="ans s">例：点滅がとても速くなり、ちらちらして、ずっとついているように見える。</span></div>
+          <div class="rules"><div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="task">
+      <div class="tno">課題③</div>
+      <div class="tbody">LED をつけたり消したりするプログラムを作る。作品名 <b>02_LED</b>。</div>
+    </div>
+
+    <h2 class="sec">3. ルビー（Ruby）では</h2>
+    <div class="two">
+      <div><div class="cap"><b>明るさをはかる</b></div>
+        <pre class="ruby">when_flag_clicked do
+  loop do
+    $明るさ = studuino.sensor_value("ir_a4")
+    say($明るさ)
+  end
+end</pre></div>
+      <div><div class="cap"><b>LED を点滅させる</b></div>
+        <pre class="ruby">when_flag_clicked do
+  loop do
+    studuino.led("left", true)
+    sleep(1)
+    studuino.led("left", false)
+    sleep(1)
+  end
+end</pre></div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜4 ページ</b><br>
+      ・<b>山場は「さかい目の数値を自分で決める」</b>こと。値は教室の明るさや机の色で変わるので<b>正解は無い</b>と先に言っておく。<br>
+      ・<b>プログラムと記入例は、赤外線センサー（フォトリフレクタ）(A4) を天井に向けたとき</b>（明るい 30・暗い 300・さかい目 250。暗いほど値が大きい）。レッスンも同じ。
+      値は機器と環境で変わるので<b>必ず実測させる</b>（練習用の基板はスライダーで変える）。<br>
+      ・<b>光センサー (A6) を代わりに使うとき</b>は ▼ で A6 を選ぶ（Ruby では "light"）。<b>逆に明るいほど値が大きい</b>（5 ページの不等号も逆）。<br>
+      ・値が変わらないとき：①A4（光センサーなら A6）に刺さっているか ②センサーの向き ③スタートボタンを押したか。<br>
+      ・<b>「言う」ブロックの代わりに変数の表示（ステージのチェック）でもよい</b>。数値が見えれば目的は達成。<br>
+      ・Ruby は読ませるだけでよい。<code>studuino.</code> がアーテックロボ（Studuino）、
+      <code>sensor_value("ir_a4")</code> の "ir_a4" が赤外線センサー (A4) を指している。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+<!-- ===================================================================
+     5 ページ: 自動点灯 LED ライト
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">5</div>
+    <div class="title">自動点灯 LED ライトを作ろう<span class="hour">（第 3 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      計測（センサー）と制御（LED）を<b>分岐</b>と<b>反復</b>でつなぎ、
+      <b>暗くなったら自動で点くライト</b>を作る。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」の <b>レッスン 2「自動で動かそう」</b>2-1（自動点灯 LED ライト）・2-2（近づいたらつけよう）・2-3（図から作ろう：夜だけ押しボタン式）</div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. 課題④：自動点灯 LED ライト</h2>
+    <table class="three">
+      <tr><th style="width:28%">① 実際の動きから</th><th style="width:28%">② アクティビティ図</th><th style="width:44%">③ スモウルビーのプログラム</th></tr>
+      <tr>
+        <td>
+          ア スタートボタンが押される<br><br>
+          イ <b>ずっとくり返す</b><br>
+          　ウ 明るさを計測して変数に入れる<br>
+          　エ <b>もし</b> 明るさがさかい目より<br>
+          　　大きい（暗い）<b>なら</b><br>
+          　　　LED をつける<br>
+          　オ <b>でなければ</b><br>
+          　　　LED を消す
+          <div class="cap" style="margin-top:2mm">→ 4 ページで決めた<b>さかい目の数値</b>を使う。</div>
+        </td>
+        <td>
+          <svg viewBox="0 0 150 176" width="100%" height="168" aria-label="自動点灯LEDライトのアクティビティ図">
+            <circle cx="75" cy="8" r="6" fill="#222"/>
+            <line x1="75" y1="14" x2="75" y2="24" stroke="#222" stroke-width="1.4"/>
+            <rect x="4" y="24" width="142" height="130" fill="none" stroke="#222" stroke-width="1" stroke-dasharray="3 2"/>
+            <text x="9" y="34" font-size="8.5">ずっとくり返す</text>
+            <rect x="16" y="38" width="118" height="18" rx="9" fill="#e3f2d9" stroke="#222" stroke-width="1.1"/>
+            <text x="75" y="50" font-size="8.5" text-anchor="middle">明るさを計測する</text>
+            <line x1="75" y1="56" x2="75" y2="64" stroke="#222" stroke-width="1.3"/>
+            <polygon points="75,64 120,86 75,108 30,86" fill="#fff" stroke="#222" stroke-width="1.1"/>
+            <text x="75" y="83" font-size="7.5" text-anchor="middle">明るさ &gt; さかい目</text>
+            <text x="75" y="93" font-size="7.5" text-anchor="middle">（暗い）？</text>
+            <text x="18" y="97" font-size="7.5">はい</text><text x="122" y="97" font-size="7.5">いいえ</text>
+            <line x1="30" y1="86" x2="14" y2="86" stroke="#222" stroke-width="1.1"/>
+            <line x1="14" y1="86" x2="14" y2="118" stroke="#222" stroke-width="1.1"/>
+            <line x1="120" y1="86" x2="136" y2="86" stroke="#222" stroke-width="1.1"/>
+            <line x1="136" y1="86" x2="136" y2="118" stroke="#222" stroke-width="1.1"/>
+            <rect x="2" y="118" width="60" height="18" rx="9" fill="#fdebd2" stroke="#222" stroke-width="1.1"/>
+            <text x="32" y="130" font-size="8" text-anchor="middle">LED をつける</text>
+            <rect x="88" y="118" width="60" height="18" rx="9" fill="#fdebd2" stroke="#222" stroke-width="1.1"/>
+            <text x="118" y="130" font-size="8" text-anchor="middle">LED を消す</text>
+            <line x1="32" y1="136" x2="32" y2="146" stroke="#222" stroke-width="1.1"/>
+            <line x1="118" y1="136" x2="118" y2="146" stroke="#222" stroke-width="1.1"/>
+            <line x1="32" y1="146" x2="118" y2="146" stroke="#222" stroke-width="1.1"/>
+            <line x1="75" y1="154" x2="75" y2="162" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="168" r="6" fill="none" stroke="#222" stroke-width="1.3"/>
+            <circle cx="75" cy="168" r="3.2" fill="#222"/>
+          </svg>
+        </td>
+        <td class="blocks">
+          <figure><img src="images/s3-auto-light.png" alt="自動点灯LEDライトのプログラム">
+            <figcaption><b>250</b> のところを、4 ページで決めた<b>さかい目</b>に変える。</figcaption></figure>
+        </td>
+      </tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題④</div>
+      <div class="tbody">自動点灯 LED ライトを作って動かす。作品名 <b>03_自動点灯ライト</b>。<br>
+        使ったさかい目の数値 ＝ <span class="blank w1"><span class="ans s">例：250（暗い 300 ／ 明るい 30 の間）</span></span>　／　不等号は
+        <b>&lt;（小さい）</b>・<b>&gt;（大きい）</b> のどちらにしたか ＝ <span class="blank w1"><span class="ans s">例：&gt;（大きい）</span></span></div>
+    </div>
+
+    <h2 class="sec">2. うまくいかないときに確かめること</h2>
+    <table>
+      <tr><th style="width:52mm">こうなってしまう</th><th>たしかめること</th></tr>
+      <tr><td>LED がずっとつきっぱなし</td><td>不等号の向き（&lt; と &gt;）／さかい目の数値が小さすぎないか</td></tr>
+      <tr><td>LED がまったく光らない</td><td>LED が <b>A0</b> に刺さっているか／ブロックの「左」が選ばれているか</td></tr>
+      <tr><td>明るさの値が変わらない</td><td>赤外線センサーが <b>A4</b>（光センサーなら <b>A6</b>）に刺さっているか／スタートボタンを押したか</td></tr>
+      <tr><td>すぐ止まってしまう</td><td><b>「ずっと」</b>のブロックで囲めているか</td></tr>
+    </table>
+
+    <div class="ask">
+      <div class="q">★ このライトを、もっと役に立つように工夫するとしたら何をしますか。</div><div class="ex"><span class="ans s">例：暗いだけでなく、人が近づいたとき（赤外線センサー A5 の値が 250 より大きい）だけ点けて、電気のむだを減らす。</span></div>
+      <div class="rules"><div></div></div>
+      <div class="note">ヒント：明るさの段階で光り方を変える／音も鳴らす／人が近づいたときだけ点ける……</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜5 ページ</b><br>
+      ・プログラムと記入例は<b>赤外線センサー (A4) を天井に向けた</b>とき（暗い 300・明るい 30 → さかい目 250・暗いは <b>&gt;</b>）。
+      <b>光センサー (A6) を代わりに使うときは、暗いは &lt;</b>（明るいほど値が大きいため。さかい目も実測で決め直す）。<br>
+      ・<b>不等号の向きは、使うセンサーや環境で思ったのと逆になることがある</b>（光センサーと赤外線センサーでは、値が大きくなる向きが違う）。
+      <b>「思ったのと逆だったら不等号を逆にする」</b>と先に言っておくと、つまずきが激減する。<br>
+      ・ここで<b>計測・制御システムの基本形が完成</b>する（1 ページの流れ図と対応づけて板書するとよい）。
+      6 ページ以降は「LED をモーターに替える」「値をネットワークで送る」だけの拡張になる。<br>
+      ・早く終わった班には★の工夫をさせる。ここで出たアイデアが <b>8 ページの課題設定の種</b>になるので、
+      <b>板書に残して全体に共有</b>しておくとよい。<br>
+      ・レッスン 2 の 2-2 は同じ赤外線センサー (A4) の値の意味を変えるだけで「近づいたらつく」別のシステムになることを、
+      2-3 は図（アクティビティ図）を読んで「かつ」を使うことを練習する。<br>
+      ・見本（このページのプログラムをそのまま作ったもの）を先生が用意し、0 から組ませると時間が足りない班には配ってよい。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     6 ページ: モーターでスイッチを動かす
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">6</div>
+    <div class="title">モーターでスイッチを動かそう<span class="hour">（第 4 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>モーター</b>と<b>サーボモーター</b>を動かし、<b>本物のスイッチを ON / OFF</b> できるか試す。</div>
+
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」の <b>レッスン 3「モーターで動かそう」</b>3-1（DC モーターを動かそう）・3-2（サーボで角度を決めよう）・3-3（自動スイッチを作ろう）・3-4（ぶつかったら止まる車）<br><span class="path">トルク・ギヤ比・てこは、このワークシートと実物で考える。</span></div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+    <div class="warn"><b>電池ボックスのスイッチを ON にする。</b>モーターは USB の電力だけでは回らない。</div>
+
+    <h2 class="sec">1. 課題⑤：2 つのモーターを動かす</h2>
+    <div class="two">
+      <div>
+        <div class="cap"><b>Ａ DC モーター（M1）</b>　回し続ける／向きを変える</div>
+        <figure><img class="big" src="images/s4-dc-motor.png" alt="DCモーターのプログラム">
+          <figcaption>0.5 秒<b>正転</b> → 1 秒待つ → 0.5 秒<b>逆転</b>。2 つのモーター（M1・M2）で車を動かすときは
+            「(0.5) 秒 [進める▼] (M1, M2)」を使う。</figcaption></figure>
+      </div>
+      <div>
+        <div class="cap"><b>Ｂ サーボモーター（D10）</b>　<b>角度</b>を決めて止まる</div>
+        <figure><img class="big" src="images/s5-servo.png" alt="サーボモーターのプログラム">
+          <figcaption>0 度 → 1 秒待つ → 90 度。ブロックの名前は「アーム（サーボモーター D10）」。
+            <b>D10 につないだサーボモーター</b>が動く。</figcaption></figure>
+      </div>
+    </div>
+
+    <table style="margin-top:1.5mm">
+      <tr><th style="width:34mm">　</th><th>DC モーター</th><th>サーボモーター</th></tr>
+      <tr><td><b>動き方</b></td><td>指定した時間だけ<b>回り続ける</b></td><td>指定した<b>角度</b>で止まる</td></tr>
+      <tr><td><b>向いている仕事</b></td><td>タイヤを回す・巻き取る</td><td>スイッチを押す・ふたを開ける</td></tr>
+      <tr><td><b>つなぐポート</b></td><td>M1・M2</td><td>D10</td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑤</div>
+      <div class="tbody">Ａ・Ｂ の両方を動かす。作品名 <b>04_モーター</b>。<br>
+        サーボモーターが <b>ちょうどよくスイッチを押せる角度</b> ＝ <span class="blank w1"><span class="ans s">例：60</span></span> 度</div>
+    </div>
+
+    <h2 class="sec">2. 本物のスイッチを押してみよう</h2>
+    <p class="lead">作ったしくみで、教室にある<b>本物のスイッチ</b>を押してみます。
+    …うまく押せましたか。</p>
+    <div class="ask">
+      <div class="q">★ 押せなかったのはなぜだろう。どうすれば押せるようになるか、考えて書こう。</div><div class="ex"><span class="ans s">例：サーボの回す力（トルク）が足りないから。てこで支点から遠いところを押す／ギヤで力を大きくする。</span></div>
+      <div class="rules"><div></div><div></div></div>
+      <div class="note">ヒント：2 年生で学んだ<b>エネルギー変換</b>を思い出そう。回す力（<b>トルク</b>）を大きくするには？</div>
+    </div>
+
+    <table>
+      <tr><th style="width:40mm">考えられる手だて</th><th>しくみ</th><th style="width:20mm">試した</th></tr>
+      <tr><td><b>ギヤ比</b>を変える</td><td>大きい歯車を回されるようにすると、回る速さは遅くなるが<b>力は大きくなる</b></td><td></td></tr>
+      <tr><td><b>てこ</b>を使う</td><td>支点から遠いところを押すと、小さい力でも<b>大きく動かせる</b></td><td><span class="ans">✓</span></td></tr>
+      <tr><td>押す<b>位置</b>を変える</td><td>スイッチの端ではなく、軽く動くところを押す</td><td></td></tr>
+      <tr><td style="height:9mm"><span class="ans s">例：サーボの置き方を変える</span></td><td><span class="ans s">真上から押すと、力がまっすぐ伝わる</span></td><td><span class="ans">✓</span></td></tr>
+    </table>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜6 ページ（この単元でいちばん「技術科らしい」場面）</b><br>
+      ・<b>「トルクが足りなくて押せない」体験をさせることが目的</b>。うまくいかないのが正常なので、
+      <b>先に答えを言わない</b>。困ってから 2 年生のエネルギー変換（ギヤ比・てこ）を思い出させる。<br>
+      ・ギヤ比：<b>小さい歯車 → 大きい歯車</b>に伝えると、回転は遅くなるが力は大きくなる。
+      アーテックのブロックとギヤで実際に組める。<br>
+      ・サーボの角度は<b>0〜180 度</b>。いきなり大きく動かすと外れるので、<b>10 度ずつ試させる</b>。<br>
+      ・⚠️ <b>電源</b>：モーターは電池ボックス必須。電池切れが「動かない」の頻出原因なので予備を用意する。<br>
+      ・本物のスイッチが用意できない場合は、<b>厚紙で作ったスイッチの模型</b>や
+      <b>ペットボトルのふた</b>でも「力が足りない」体験は成立する。<br>
+      ・レッスン 3 の 3-3（自動スイッチ）は 5 ページの LED をサーボに替えたもの、3-4（ぶつかったら止まる車）は
+      タッチセンサーと 2 つの DC モーターを使う。早く終わった生徒に。<br>
+      ・見本はこのページのプログラムをそのまま作ったもの（先生が用意して配ってよい）。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     7 ページ: IoT
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">7</div>
+    <div class="title">はなれた場所から計測・制御しよう（IoT）<span class="hour">（第 5 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>メッシュ</b>を使って、<b>ペアの相手が計測した値</b>で自分の機器を動かす。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」→ <b>レッスン 4「はなれた場所から計測・制御しよう（IoT）」</b>4-1〜4-3<br><span class="path">ペアなら 1 人が 4-1（明るさを届けよう）、もう 1 人が 4-2（届いた明るさで LED）を同時にやって交代する。</span></div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. IoT（アイオーティー）とは</h2>
+    <p class="lead"><span class="kw">IoT</span>＝ Internet of Things（モノのインターネット）。
+    <b>身のまわりのモノがインターネットにつながり</b>、はなれた場所のセンサーの値で機器を動かすしくみ。
+    前の単元の<b>双方向性のあるコンテンツ</b>を、<b>センサーと仕事を行う部分につなげたもの</b>と考えるとよい。</p>
+    <div class="terms">
+      <div class="t" style="line-height:1.45"><b>これまで（5・6 ページ）</b>センサーも仕事を行う部分も<b>同じ 1 台</b>。目の前のことしか分からない。</div>
+      <div class="t" style="line-height:1.45"><b>今日（IoT）</b>センサーと仕事を行う部分が<b>別の場所</b>。はなれた場所のようすで動かせる。</div>
+    </div>
+
+    <h2 class="sec">2. 課題⑥：ペアで「計測する側」と「仕事をする側」に分かれる</h2>
+    <p class="lead"><b>ペアの 2 人が、それぞれのパソコンで</b>
+    <b>メッシュ</b>の同じグループに入り、1 人が明るさを送り、もう 1 人がその値で LED を光らせる。</p>
+
+    <figure>
+      <svg viewBox="0 5 660 80" width="100%" aria-label="IoTの構成図" style="height:auto">
+        <style>.b2{fill:#fff;stroke:#222;stroke-width:1.3}.t2{font-size:11px;text-anchor:middle}
+          .s2{font-size:9px;text-anchor:middle;fill:#444}
+          .a2{stroke:#222;stroke-width:1.6;fill:none;marker-end:url(#b)}</style>
+        <defs><marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 z" fill="#222"/></marker></defs>
+        <rect class="b2" x="4" y="30" width="120" height="44" rx="6" fill="#e3f2d9"/>
+        <text class="t2" x="64" y="48">Ａさん（計測する側）</text><text class="s2" x="64" y="64">赤外線センサー A4</text>
+        <rect class="b2" x="164" y="30" width="120" height="44" rx="6" fill="#dce8f6"/>
+        <text class="t2" x="224" y="48">変数「あかるさ」</text><text class="s2" x="224" y="64">に入れる</text>
+        <rect class="b2" x="324" y="22" width="120" height="60" rx="30" fill="#f1e8fa"/>
+        <text class="t2" x="384" y="46">メッシュ</text><text class="s2" x="384" y="62">（ネットワーク）</text>
+        <rect class="b2" x="484" y="30" width="172" height="44" rx="6" fill="#fdebd2"/>
+        <text class="t2" x="570" y="48">Ｂさん（仕事をする側）</text>
+        <text class="s2" x="570" y="64">「あかるさ」センサーの値 → LED</text>
+        <path class="a2" d="M124,52 H160"/>
+        <path class="a2" d="M284,52 H320"/>
+        <path class="a2" d="M444,52 H480"/>
+        <text class="s2" x="384" y="14">変数が共有される</text>
+      </svg>
+      <figcaption>Ａさんと Ｂさんを入れかえて、両方の役を体験しよう。</figcaption>
+    </figure>
+
+    <h2 class="sec">3. 手順とプログラム</h2>
+    <table>
+      <tr><th style="width:26mm">やくわり</th><th>手順</th><th style="width:14mm">できた</th></tr>
+      <tr><td><b>ホスト</b></td><td><b>メッシュ</b>を追加 → <b>グループを作る</b> → グループ名をペアの相手に伝える</td><td><span class="ans">✓</span></td></tr>
+      <tr><td><b>メンバー</b></td><td><b>メッシュ</b>を追加 → <b>グループに参加する</b> → 相手のグループ名を選ぶ</td><td><span class="ans">✓</span></td></tr>
+    </table>
+
+    <div class="two progpair" style="margin-top:1.5mm">
+      <div>
+        <div class="cap"><b>Ａさん：計測する側</b>（明るさを送る）</div>
+        <figure><img class="fill" style="max-width:none" src="images/s7-sender.png" alt="計測する側のプログラム">
+          <figcaption>「すべてのスプライト用」の変数「あかるさ」に入れるだけで、メッシュで<b>相手から読める</b>ようになる。</figcaption></figure>
+      </div>
+      <div>
+        <div class="cap"><b>Ｂさん：仕事をする側</b>（LED を光らせる）</div>
+        <figure><img class="fill" src="images/s8-receiver.png" alt="仕事をする側のプログラム">
+          <figcaption>「<b>あかるさ</b> センサーの値」＝<b>Ａさんの変数</b>を読む。</figcaption></figure>
+      </div>
+    </div>
+
+    <div class="task">
+      <div class="tno">課題⑥</div>
+      <div class="tbody">ペアの相手と 2 つの役を両方やってみる。作品名 <b>05_IoT</b>。
+        グループ名：<span class="blank w3"><span class="ans s">例：3年1組 5班</span></span></div>
+    </div>
+
+    <div class="ask">
+      <div class="q">★ はなれた場所のセンサーが使えると、どんなことができそうですか。</div><div class="ex"><span class="ans s">例：ろうかの明るさを教室で知り、暗くなったら教室からろうかの明かりを点ける／玄関に人が来たら、はなれた部屋の LED を光らせて知らせる。</span></div>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜7 ページ</b><br>
+      ・<b>基板は 2 人に 1 台のままでよい</b>。ペアの中で計測する側／仕事をする側に分かれ（片方は練習用の基板でよい）、役を入れかえる。<br>
+      ・変数の名前はレッスンと同じ<b>ひらがなの「あかるさ」</b>（変換のゆれで名前がずれると届かない）。4・5 ページの変数は「明るさ」のまま。<br>
+      ・前単元でメッシュを学んでいれば、<b>新しいのは「変数の中身がセンサーの値になった」ことだけ</b>。<br>
+      ・⚠️ <b>変数は「すべてのスプライト用」で作る</b>（「このスプライトのみ」だと共有されない）。
+      グループには接続期限があるので、切れたら作り直す。<br>
+      ・★の問いは <b>8 ページの問題発見に直結</b>。出た意見は板書に残す（ろうか・植木の水やり・げた箱など）。 レッスンの 4-3 は値ではなく<b>合図</b>で動かす。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     8 ページ: 問題発見・課題設定
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">8</div>
+    <div class="title">問題を見つけて課題を決めよう<span class="hour">（第 6 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      身のまわりの<b>問題を見つけ</b>、前半で学んだ技術で<b>解決できる課題に決める</b>。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」の <b>レッスン 5「計測・制御システムを作ろう」</b>のテーマから 1 つ以上（<b>レッスン 1〜4 を先に終える</b>）<br><span class="path">5-1 図から作ろう：暗いろうかを自動で照らす／5-2 冷蔵庫の開けっぱなしを知らせる／5-3 自動で開くごみ箱／5-4 ぶつかる前にゆっくり止まる車／5-5 はなれた場所に知らせる（IoT）。課題を決めるヒントにしてよい。</span></div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. 問題を見つけよう</h2>
+    <p class="lead">4 つの<b>見方・考え方</b>で、身のまわりの「こまっていること・もったいないこと」を書き出そう（1 つの欄に 1 つ）。</p>
+    <table>
+      <tr><th style="width:36mm">見方・考え方</th><th>見つけた問題（どこで・だれが・どのように困っている？）</th></tr>
+      <tr><td><b>社会からの要求</b><br><span class="note">便利さ・使いやすさ</span></td><td class="free" style="height:12mm"><span class="ans s">例：家のろうか。夜、明かりのスイッチの場所が分からず、家族が暗い中で手さぐりしている。</span></td></tr>
+      <tr><td><b>安全性</b><br><span class="note">けが・事故を防ぐ</span></td><td class="free" style="height:12mm"><span class="ans s">例：学校の階段。夕方に暗くなり、下りるときに足もとが見えずにつまずきそうになる。</span></td></tr>
+      <tr><td><b>環境への負荷</b><br><span class="note">電気・水のむだ</span></td><td class="free" style="height:12mm"><span class="ans s">例：家の台所。冷蔵庫のとびらが開けっぱなしになり、中がぬるくなって電気もむだになる。</span></td></tr>
+      <tr><td><b>経済性</b><br><span class="note">手間・費用</span></td><td class="free" style="height:12mm"><span class="ans s">例：教室のごみ箱。ふたを手で開ける手間がかかり、両手がふさがっていると捨てにくい。</span></td></tr>
+    </table>
+
+    <h2 class="sec">2. 前半で使えるようになった技術（この中から組み合わせる）</h2>
+    <table>
+      <tr>
+        <td style="width:25%"><b>計測する</b><br><span class="note">赤外線センサー（明るさ・近づいたか）・タッチセンサー（押したか）・音センサー</span></td>
+        <td style="width:25%"><b>知らせる</b><br><span class="note">LED を光らせる</span></td>
+        <td style="width:25%"><b>動かす</b><br><span class="note">DC モーター／サーボモーター</span></td>
+        <td><b>つなぐ</b><br><span class="note">メッシュではなれた場所と（IoT）</span></td>
+      </tr>
+    </table>
+
+    <h2 class="sec">3. 課題⑦：解決する課題を 1 つに決めよう</h2>
+    <table>
+      <tr><th style="width:34mm">選んだ問題</th><td colspan="2" style="height:12mm"><span class="ans s">Ａ 夜のろうかが暗くて危ない（つけっぱなしは電気のむだ）　Ｂ 冷蔵庫の閉め忘れで中がぬるくなる<br>Ｃ ごみ箱のふたを手で開けるのは不衛生で、両手がふさがると開けにくい</span></td></tr>
+      <tr><th>だれのため？<br><span class="note">（どこで・いつ）</span></th><td colspan="2" style="height:12mm"><span class="ans s">Ａ 家族（家のろうか・夜）　Ｂ 家族（台所・料理や片付けのとき）　Ｃ 教室でごみを捨てる人（掃除のとき）</span></td></tr>
+      <tr><th>設定した課題<br><span class="note">「◯◯を△△できるようにする」</span></th><td colspan="2" style="height:14mm"><span class="ans s">Ａ 暗いときに人が来たら、ろうかの明かりを自動で 3 秒つけられるようにする<br>Ｂ とびらが開いたままなら、LED の点滅で知らせられるようにする<br>Ｃ 手を近づけたら、ふたを自動で開けて 2 秒後に閉められるようにする</span></td></tr>
+      <tr><th>使う技術<br><span class="note">上の表から選ぶ</span></th>
+        <td colspan="2">計測：<span class="blank w3"><span class="ans s">Ａ〜Ｃ 赤外線センサー（Ａは 2 つ）</span></span>　仕事：<span class="blank w3"><span class="ans s">Ａ・Ｂ LED ／ Ｃ サーボモーター</span></span><br>
+          ネットワーク（メッシュ）を使う？　　<b>使う ・ <span class="pick">使わない</span></b></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑦</div>
+      <div class="tbody">上の表をうめて、<b>ほかの班に 1 つ意見をもらう</b>。<br>
+        もらった意見：<span class="blank w4"></span><br><span class="ans s">Ａ 昼に人が来てもつかないか確かめて　Ｂ 何秒開いたら知らせるか決めて　Ｃ ふたが重ければてこを使って</span></div>
+    </div>
+
+    <div class="warn"><b>10 時間で作れる大きさに絞る。</b>「全部を自動でやる」ではなく、
+    <b>1 つのセンサーと 1 つの仕事</b>から始める。足りなければあとから足せばよい。</div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜8 ページ（評価の中心：思考・判断・表現）</b><br>
+      ・<b>「見方・考え方」の 4 つは前単元と同じ</b>（社会からの要求／安全性／環境への負荷／経済性）。
+      単元をまたいで同じ枠を使い回すと、生徒が使いこなせるようになる。<br>
+      ・<b>問題が出ない班への助け船</b>：レッスン 5 のテーマ（ろうか・冷蔵庫・ごみ箱・車・よびだし）を見せる／7 ページ★で板書した意見に戻る／教室を歩いて探させる
+      （消し忘れの照明、暗いろうか、げた箱、水やり、開けっぱなしの窓）。<br>
+      ・<b>いちばん多い失敗は「大きすぎる課題」</b>。「センサー 1 つ・仕事 1 つ」に絞らせる。
+      枠の「使う技術」を先に決めさせると、自然に実現可能な大きさになる。<br>
+      ・<b>実現できるかどうかで課題を却下しない</b>。実現しきれなくても、10 ページの
+      「できなかった場合、どうしたかったか」で思考・判断・表現として評価できる。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+<!-- ===================================================================
+     9 ページ: 構想（制作工程表）
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">9</div>
+    <div class="title">システムを構想しよう<span class="hour">（第 7 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>制作工程表</b>を作り、作るものを<b>入力・処理・出力</b>と<b>アクティビティ図</b>で設計する。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」の <b>レッスン 5</b> 5-1「図から作ろう：暗いろうかを自動で照らす」の図が、アクティビティ図の手本になる</div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">制作工程表　　作品タイトル：<span class="blank w4"></span>　班：<span class="blank w1"><span class="ans s">例：5</span></span><br><span class="ans s">例：Ａ 夜だけつくろうかライト／Ｂ 冷蔵庫しめわすれアラーム／Ｃ 手をかざすと開くごみ箱</span></h2>
+    <table class="koutei">
+      <tr><th>発見した問題</th><td colspan="3" class="free"><span class="ans s">Ａ 夜のろうかが暗くて危ない。つけっぱなしは電気のむだ<br>Ｂ 冷蔵庫のとびらの閉め忘れで中がぬるくなる<br>Ｃ ごみ箱のふたを手で開けるのは不衛生</span></td></tr>
+      <tr><th>設定した課題</th><td colspan="3" class="free"><span class="ans s">Ａ 暗いときに人が来たら、明かりを自動で 3 秒つける<br>Ｂ とびらが開いたままなら、LED の点滅で知らせる<br>Ｃ 手を近づけたら、ふたを自動で開けて 2 秒後に閉める</span></td></tr>
+      <tr class="io"><th rowspan="2">課題を解決するために<br>必要な仕様<br><span class="note">（全体の構想）</span></th>
+        <th class="i">入力（計測）</th><th class="p">処理（判断）</th><th class="o">出力（仕事）</th></tr>
+      <tr><td style="height:22mm;background:#f6fbf3"><span class="note">どのセンサーで<br>何をはかる？</span><br><span class="ans s">Ａ 赤外線センサー A4（天井向き）で明るさ、A5 で人の近さ<br>Ｂ 赤外線センサー A4 で冷蔵庫の中の明るさ<br>Ｃ 赤外線センサー A4 で手の近さ</span></td>
+        <td style="background:#f6f9fd"><span class="note">どんな条件で<br>切りかえる？</span><br><span class="ans s">Ａ A4 &gt; 250（暗い）かつ A5 &gt; 250（人がいる）<br>Ｂ A4 &lt; 250（開いて明るい）<br>Ｃ A4 &gt; 250（手が近い）</span></td>
+        <td style="background:#fefaf4"><span class="note">LED／モーター／<br>サーボ／メッシュ</span><br><span class="ans s">Ａ LED（A0）を 3 秒つけて消す<br>Ｂ LED（A0）を 0.5 秒ごとに点滅<br>Ｃ サーボ（D10）を 90 度 → 2 秒待つ → 0 度</span></td></tr>
+      <tr><th>使う機器</th><td colspan="3">
+        <span class="note">使うものに○ →</span>　<b>光センサー　・　赤外線センサー　・　タッチセンサー　・　LED　・　DC モーター　・　サーボモーター　・　メッシュ（IoT）</b>
+        <span class="ans s">Ａ 赤外線センサー（2 つ）・LED<br>Ｂ 赤外線センサー・LED<br>Ｃ 赤外線センサー・サーボモーター</span><div class="rules"><div></div></div></td></tr>
+      <tr class="design"><th colspan="4">課題を解決するためのシステム構成図とアクティビティ図（詳細の設計）</th></tr>
+      <tr class="design"><th colspan="2">システム構成図（どこに何を置くか）</th><th colspan="2">アクティビティ図（プログラムの流れ）</th></tr>
+      <tr class="design"><td colspan="2"><span class="ans s">Ａ ろうかの天井に A4、通り道の横のかべに A5、足もとに LED<br>Ｂ 冷蔵庫の中のたなに A4、とびらの外の見えるところに LED（基板は外に置く）<br>Ｃ ごみ箱の前に A4、ふたの横にサーボ（アームでふたを持ち上げる）</span></td><td colspan="2"><span class="ans s">ずっとくり返す の中にひし形を 1 つ<br>Ａ 暗い かつ 人がいる？ → はい：LED を 3 秒つけて消す／いいえ：LED を消す<br>Ｂ 明るい（開いている）？ → はい：LED を点滅／いいえ：LED を消す<br>Ｃ 手が近い？ → はい：開ける → 2 秒待つ → 閉める／いいえ：何もしない</span></td></tr>
+      <tr class="friends"><th colspan="4">友達の意見</th></tr>
+      <tr class="friends"><td colspan="4"><span class="ans s">Ａ 昼でもつかないか、教室の明かりの下で値を確かめよう<br>Ｂ 少し開けただけでも知らせるか試そう<br>Ｃ ふたが重いときは、てこを使うと開きやすい</span></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑧</div>
+      <div class="tbody">制作工程表を完成させ、<b>ほかの班の人に 1 つ意見をもらって</b>「友達の意見」に書く。</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜9 ページ（評価の中心：思考・判断・表現）</b><br>
+      ・記入は<b>上から下の順</b>。「発見した問題」「設定した課題」は 8 ページから写すだけでよい。<br>
+      ・<b>入力・処理・出力の 3 列が埋まらない班は、作るものが決まっていない</b>。
+      1 ページの流れ図に戻り、「センサーは何？ 仕事を行う部分は何？」と 2 つだけ決めさせる。<br>
+      ・<b>システム構成図</b>は絵でよい（教室の図に「ここにセンサー、ここに LED」と描く）。
+      アクティビティ図は <b>5 ページの図が手本</b>。「ずっとくり返す」の中に分岐を入れる形になるはず。<br>
+      ・板書用の記入例（1 行でよい）：<b>「問題＝ろうかが暗くて危ない／課題＝暗くなったら自動で
+      ろうかの明かりを点ける／入力＝赤外線センサー（明るさ）、処理＝さかい目より暗い、出力＝LED」</b>。<br>
+      ・白紙のまま止まる班には、<b>他の班のワークシートを見てよい</b>と明言する。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     10 ページ: 制作
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">10</div>
+    <div class="title">作ろう（制作とデバッグ）<span class="hour">（第 8〜9 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      制作工程表のとおりに作り、<b>思ったとおりに動かないところを見つけて直す（デバッグ）</b>。</div>
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「自動でセンサーとモーターでうごかそう」の <b>レッスン 5</b> で最後にやったテーマのプログラムから作り始めてよい。作品は<b>クラスの課題から提出</b>する</div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. 作るときのきまり</h2>
+    <table>
+      <tr><td style="width:50%">
+        ・<b>前半やレッスン 5 で作ったプログラムをコピーして</b>作り始めてよい<br>
+        ・見本のプログラムを<b>コピーして直してよい</b><br>
+        ・ほかの班のワークシートや画面を<b>見てよい</b>
+      </td><td>
+        ・作品名は <b>06_◯◯システム</b>（◯◯は作品タイトル）<br>
+        ・こまったら「ルビティー」（AI）に聞いてよい<br>
+        ・完成しなくても<b>とちゅうで提出する</b>
+      </td></tr>
+    </table>
+
+    <h2 class="sec">2. 進みぐあいの記録</h2>
+    <table>
+      <tr><th style="width:16mm">時間</th><th>今日やったこと</th><th style="width:46mm">次の時間にやること</th></tr>
+      <tr><td style="text-align:center"><b>8</b></td><td style="height:14mm"><span class="ans s">例：A4・A5 の値を確かめ、「暗い かつ 人がいる」で LED がつくところまで作った</span></td><td><span class="ans s">3 秒で消えるようにして、実機を天井に向けて試す</span></td></tr>
+      <tr><td style="text-align:center"><b>9</b></td><td style="height:14mm"><span class="ans s">例：3 秒で消えるようにした。昼でもついたので、不等号を直した</span></td><td><span class="ans s">発表で見せるデモの手順を決める</span></td></tr>
+    </table>
+
+    <h2 class="sec">3. デバッグの記録（うまくいかなかったこと・直したこと）</h2>
+    <table>
+      <tr><th style="width:8mm">#</th><th>どうなってしまった？（症状）</th><th>なぜ？（原因）</th><th>どう直した？</th></tr>
+      <tr><td style="text-align:center">1</td><td style="height:13mm"><span class="ans s">例：昼でも LED がつく</span></td><td><span class="ans s">明るさの不等号が逆（A4 &lt; 250 にしていた）</span></td><td><span class="ans s">A4 &gt; 250 に直した</span></td></tr>
+      <tr><td style="text-align:center">2</td><td style="height:13mm"><span class="ans s">例：LED がつきっぱなしになる</span></td><td><span class="ans s">3 秒待ったあとに LED を消していない</span></td><td><span class="ans s">「LED をオフにする」を足した</span></td></tr>
+      <tr><td style="text-align:center">3</td><td style="height:13mm"><span class="ans s">例：人が来てもつかない</span></td><td><span class="ans s">近さのブロックが A4 のままで、A5 を選んでいなかった</span></td><td><span class="ans s">▼で A5 を選び直した</span></td></tr>
+    </table>
+    <p class="note">よくある原因：①ポートがちがう（光センサー A6／赤外線センサー A4／タッチセンサー A2／LED A0／モーター M1・M2／サーボ D10）
+      ②電池ボックスが OFF ③不等号の向き ④「ずっと」で囲めていない
+      ⑤変数を「このスプライトのみ」で作っている（メッシュで共有されない）</p>
+
+    <h2 class="sec">4. できたところ・できなかったところ</h2>
+    <table>
+      <tr><th style="width:52mm">作ろうとした機能</th><th style="width:20mm">できた？</th><th>できなかった場合、どうしたかったか</th></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：暗いときだけ LED がつく</span></td><td style="text-align:center"><span class="pick">○</span> ・ △ ・ ×</td><td><span class="ans s">（できた）</span></td></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：人が来たときだけ 3 秒つく</span></td><td style="text-align:center"><span class="pick">○</span> ・ △ ・ ×</td><td><span class="ans s">（できた）</span></td></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：人が近いほど明るくする</span></td><td style="text-align:center">○ ・ △ ・ <span class="pick">×</span></td><td><span class="ans s">LED は明るさを変えられないので、2 つの LED (A0・A1) のつく数で近さを表したかった</span></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑨</div>
+      <div class="tbody">作ったシステムを提出する（とちゅうでもよい）。作品名 <b>06_◯◯システム</b>。</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜10 ページ（評価の中心：知識・技能）</b><br>
+      ・記入例は 9 ページの<b>Ａ（夜だけつくろうかライト）</b>の場合。<br>
+      ・<b>2 時間分を 1 ページで記録</b>する。第 8 時の終わりに「次の時間にやること」を書かせておくと、
+      第 9 時の立ち上がりが速い。<br>
+      ・<b>「できなかった場合、どうしたかったか」の欄が評価上とても重要</b>。技能が届かなくても、
+      やりたかったことを言葉で説明できていれば思考・判断・表現で評価できる。<br>
+      ・先生がすべての不具合を直せる必要はない。<b>「症状・原因・直し方」を生徒が書けているか</b>を見る。<br>
+      ・時間内に完成しない班が普通。<b>とちゅう提出を認める</b>と、第 10 時の発表・評価が成立する。<br>
+      ・機器の取り合いになる場合は、<b>練習用の基板でプログラムを先に作って確かめてから、実機で確認</b>という順にすると回る。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     11 ページ: 発表・評価
+     =================================================================== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">11</div>
+    <div class="title">発表して評価しよう<span class="hour">（第 10 時 前半）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      作ったシステムを<b>実際に動かして見せ</b>、ほかの班のシステムを<b>評価する</b>。</div>
+
+    <h2 class="sec">1. 発表の準備（1 分で話すことをメモしよう）</h2>
+    <table>
+      <tr><th style="width:34mm">① どんな問題を</th><td style="height:11mm"><span class="ans s">例：夜のろうかが暗くて危ない。明かりをつけっぱなしにすると電気がむだ。</span></td></tr>
+      <tr><th>② どう解決する？</th><td style="height:11mm"><span class="ans s">例：暗いときに人が来たら、明かりを自動で 3 秒だけつける。</span></td></tr>
+      <tr><th>③ しくみ<br><span class="note">入力→処理→出力</span></th><td style="height:13mm"><span class="ans s">例：赤外線センサーで明るさ（A4）と近さ（A5）を計測 → 暗い（&gt; 250）かつ 人がいる（&gt; 250）か判断 → LED を 3 秒つける</span></td></tr>
+      <tr><th>④ 工夫したところ<br>／苦労したところ</th><td style="height:13mm"><span class="ans s">例：工夫＝昼はつかないので電気を節約できる。苦労＝センサーの向きで値が変わり、さかい目 250 を何度も確かめた。</span></td></tr>
+    </table>
+    <div class="warn"><b>デモ（実際に動かして見せる）を必ず入れる。</b>
+    うまく動かなかったときは、<b>どこまで動いて、どこで止まるのか</b>を説明する。それも立派な発表。</div>
+
+    <h2 class="sec">2. ほかの班のシステムを評価しよう</h2>
+    <p class="lead">直したほうがよいところは「ダメ」で終わらせず、
+    <b>「◯◯を△△のようにしてほしい」</b>と、どうしたいかまで書く。</p>
+    <table>
+      <tr><th style="width:12mm">班</th><th style="width:40mm">どんなシステム？</th>
+        <th style="width:44mm">よかったところ</th><th>直したほうがよいところ</th></tr>
+      <tr><td style="height:13mm"><span class="ans s">例：2</span></td><td><span class="ans s">冷蔵庫の開けっぱなしを知らせる</span></td><td><span class="ans s">開くとすぐ点滅して分かりやすい</span></td><td><span class="ans s">少し開けただけでも知らせるように、さかい目を 300 にしてほしい</span></td></tr>
+      <tr><td style="height:13mm"><span class="ans s">例：4</span></td><td><span class="ans s">手をかざすと開くごみ箱</span></td><td><span class="ans s">さわらずに開くので衛生的</span></td><td><span class="ans s">閉まるのが早いので、待つ時間を 3 秒にしてほしい</span></td></tr>
+      <tr><td style="height:13mm"><span class="ans s">例：6</span></td><td><span class="ans s">ぶつかる前にゆっくり止まる車</span></td><td><span class="ans s">近づくとゆっくりになって安全</span></td><td><span class="ans s">止まる位置が近すぎるので、早めに止まるようにしてほしい</span></td></tr>
+    </table>
+
+    <h2 class="sec">3. 自分の班が言われたこと（メモ）</h2>
+    <div class="write"><div class="ex"><span class="ans s">例：昼でもつくことがあるので、教室の明かりの下で値を確かめてほしい／つく時間をもう少し長くしてほしい。</span></div><div class="rules"><div></div></div></div>
+
+    <h2 class="sec">4. 世の中の計測・制御システムと比べよう</h2>
+    <table>
+      <tr><th style="width:34mm">世の中のシステム</th><th style="width:28mm">自分たちのと<br>同じところ</th><th>ちがうところ（なぜそうなっている？）</th></tr>
+      <tr><td>自動ドア</td><td style="height:10mm"><span class="ans s">センサーで人を計測し、自動で仕事をする</span></td><td><span class="ans s">人がいるあいだは閉まらない。はさまれないよう安全を考えているから</span></td></tr>
+      <tr><td style="height:10mm"><span class="ans s">例：人感センサー付きの照明</span></td><td><span class="ans s">暗くて人がいるときだけつく</span></td><td><span class="ans s">人の体の熱（赤外線）を計測するので、少しはなれていても反応する</span></td></tr>
+    </table>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜11 ページ</b><br>
+      ・記入例は 9 ページの<b>Ａ（夜だけつくろうかライト）</b>の班の場合。<br>
+      ・<b>発表は 1 班 2 分（説明 1 分＋デモ 1 分）</b>を目安にすると、8 班でも 20 分に収まる。<br>
+      ・機器を持ち運べない場合は、<b>その場に見に行く方式（ポスターセッション形式）</b>にすると速い。
+      半分が発表・半分が見学 → 交代、で全班が発表できる。<br>
+      ・<b>「動かなかった」発表を認める</b>ことを事前に伝える。動かない原因を説明できることのほうが、
+      技術科としては価値がある。<br>
+      ・「ダメ出しで終わらせない」ルールがないと人間関係のトラブルになりやすい。
+      <b>「◯◯を△△のようにしてほしい」の型を板書</b>しておく。<br>
+      ・評価の観点は 8 ページと同じ 4 つ（社会からの要求／安全性／環境への負荷／経済性）を使ってもよい。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     12 ページ: 改善・修正とまとめ
+     =================================================================== -->
+<section class="sheet dense" style="page-break-after:auto">
+  <div class="banner"><span class="unit">計測・制御</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">12</div>
+    <div class="title">改善・修正とまとめ<span class="hour">（第 10 時 後半）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <h2 class="sec">1. 課題⑩：評価をうけて改善・修正しよう</h2>
+    <table>
+      <tr><th style="width:36mm">直すこと</th><td colspan="2" style="height:12mm"><span class="ans s">例：昼でもつくことがあるので、さかい目を 250 から 280 に変え、つく時間を 5 秒にする。</span></td></tr>
+      <tr><th>なぜ直すのか<br><span class="note">（どの評価をうけて）</span></th><td colspan="2" style="height:12mm"><span class="ans s">例：ほかの班から「昼でもつく」「つく時間をもう少し長く」と言われたから。</span></td></tr>
+      <tr><th>そのために必要な<br><b>知識・技能</b><br><span class="note">プログラムで実現したいこと</span></th>
+        <td colspan="2" style="height:20mm"><span class="note">例：さかい目の決め方／別のセンサーの使い方／
+          ギヤ比でトルクを上げる方法／メッシュで複数の班とつなぐ方法</span><br><span class="ans s">例：さかい目の決め方（明るいときと暗いときの値を測り、その間にする）／待つ時間の変え方</span></td></tr>
+      <tr><th>直した結果</th><td colspan="2" style="height:11mm">
+        <span class="note"><span class="pick">直せた</span> ／ 一部直せた ／ 時間が足りなかった　←どれかに○</span></td></tr>
+    </table>
+
+    <h2 class="sec">2. 問題解決の流れをまとめよう（空欄をうめる）</h2>
+    <table class="flow">
+      <tr><td>
+        <b>１　問題の（<span class="ans-in" style="min-width:16mm"><span class="ans">発見</span></span>）と課題の（<span class="ans-in" style="min-width:16mm"><span class="ans">設定</span></span>）</b><br>
+        　① 身のまわりの困りごとを見つける<br>
+        　② 使える機器や時間の中でできることに決める<br>
+        <b>２　設計・制作</b><br>
+        　① （<span class="ans-in" style="min-width:16mm"><span class="ans">構想</span></span>）……必要な機能を、<b>入力・処理・出力</b>で考える<br>
+        　② 詳細設計……流れを（<span class="ans-in" style="min-width:30mm"><span class="ans">アクティビティ図</span></span>）にまとめる<br>
+        　③ 制作工程表をもとに制作する（<span class="ans-in" style="min-width:22mm"><span class="ans">デバッグ</span></span>をくり返す）<br>
+        <b>３　評価・改善</b><br>
+        　① 動かして、目的が達成できたか（<span class="ans-in" style="min-width:16mm"><span class="ans">評価</span></span>）する<br>
+        　② （<span class="ans-in" style="min-width:16mm"><span class="ans">改善</span></span>）する。必要があれば１か２にもどる
+      </td></tr>
+      <tr><td class="note">語群：発見　設定　構想　評価　改善　デバッグ　アクティビティ図</td></tr>
+    </table>
+
+    <h2 class="sec">3. 自己評価</h2>
+    <table>
+      <tr><th>　</th><th style="width:62mm">できたか</th></tr>
+      <tr><td>① 計測・制御システムのしくみを説明できる</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>② センサーの値を読み、LED やモーターを動かせた</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>③ 入力・処理・出力を考えて設計できた（アクティビティ図）</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>④ 技術の見方・考え方を働かせて、課題を設定できた</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>⑤ 評価をもとに、改善するところを考えられた</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+    </table>
+    <p class="note">※技術の見方・考え方……<b>社会からの要求、安全性、環境への負荷、経済性</b>の視点で最適化を考えること</p>
+
+    <h2 class="sec">4. この単元で学んだこと・これからに活かしたいこと</h2>
+    <div class="write xl" style="min-height:26mm"><div class="ex"><span class="ans s">例：身のまわりの自動の機械は、センサーで計測し、プログラムで判断して、仕事をくり返している。問題を見つけて、作って、評価して直す流れが分かった。これからは家の困りごとも計測・制御で解決できないか考えたい。</span></div><div class="rules"><div></div><div></div><div></div></div></div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜12 ページ</b><br>
+      ・2 の解答：発見／設定／構想／アクティビティ図／デバッグ／評価／改善。<br>
+      ・<b>成績の記録欄は置いていない</b>（評定はワークシートの外で行う）。見取るなら次のページで足りる：<br>
+      　<b>知技</b>＝1・3・4・5・6・10 ／ <b>思判表</b>＝8・9・11・12 ／ <b>態度</b>＝各ページのふりかえりと 0・12<br>
+      ・時間が足りない場合、<b>11 ページの「世の中のシステムと比べる」は家庭学習に回してよい</b>。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「計測・制御のプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+</body>
+</html>
