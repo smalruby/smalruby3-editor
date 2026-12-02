@@ -52,7 +52,8 @@ const allowedOpcodes = (challenge) =>
 
 const LOCALES = { en, ja, 'ja-Hira': jaHira };
 
-// 11 のチャレンジを 3 つのレッスンに分ける（#1529）。番号はレッスンの中の番号
+// 13 のチャレンジを 3 つのレッスンに分ける（#1529）。番号はレッスンの中の番号。「おいかけよう」「つかまえよう」は
+// 書籍の第 1 章で抜けていたもの（#2805）
 const LESSONS = [
     {
         id: 'blocks-l1',
@@ -62,12 +63,18 @@ const LESSONS = [
     {
         id: 'blocks-l2',
         names: { ja: 'えらんで たずねよう', 'ja-Hira': 'えらんで たずねよう', en: 'Choose and Ask' },
-        challenges: ['1 もし〜なら', '2 聞いて答えよう', '3 クイズを作ろう'],
+        challenges: ['1 おいかけよう', '2 もし〜なら', '3 聞いて答えよう', '4 クイズを作ろう'],
     },
     {
         id: 'blocks-l3',
         names: { ja: 'おぼえて つたえよう', 'ja-Hira': 'おぼえて つたえよう', en: 'Remember and Tell' },
-        challenges: ['1 数えよう', '2 なかまに合図しよう', '3 しゃべらせよう', '4 メッセージをためよう'],
+        challenges: [
+            '1 数えよう',
+            '2 なかまに合図しよう',
+            '3 つかまえよう',
+            '4 しゃべらせよう',
+            '5 メッセージをためよう',
+        ],
     },
 ];
 
@@ -145,6 +152,8 @@ describe('reflection quiz (#1639)', () => {
             .filter((challenge) => challenge.quiz)
             .map((challenge) => challenge.id);
         expect(withQuiz).toEqual([
+            // 「プログラムとは」の問い（書籍の第 1 章・#2805）
+            'blocks-l0-flag',
             'blocks-l1-key-sound',
             'blocks-l1-repeat',
             'blocks-l1-if',
@@ -363,11 +372,13 @@ describe('lesson courses', () => {
             'motion',
             'looks',
             'control',
+            'motion',
             'control',
             'sensing',
             'sensing',
             'variables',
             'events',
+            'motion',
             'extensions',
             'lists',
         ]);
@@ -508,7 +519,7 @@ describe('lesson courses', () => {
 
         test('5 もし〜なら: says one line when the mouse touches the cat and another when it does not', () => {
             const c = challenge('blocks-l1-if');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 1]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 2]);
             // 課題の全文では読みやすいところで改行する（課題バーの 1 行ではつなぐ）
             expect(jaText(c.task)).toBe(
                 'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」と言うようにしよう',
@@ -546,6 +557,7 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 'セリフがかわらないときは、「言う」が「もし」の中と「でなければ」の中に 1 つずつ入っているか見よう。',
                 '1 回しか調べないときは、「ずっと」の中に入っているか見よう。',
+                '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
             ]);
             expect(c.goal).toEqual([
                 {
@@ -562,7 +574,7 @@ describe('lesson courses', () => {
 
         test('6 聞いて答えよう: asks the name and says the answer and the seconds it took', () => {
             const c = challenge('blocks-l1-ask-answer');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 2]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 3]);
             expect(jaText(c.task)).toBe(
                 'ネコを押したら名前を聞いて、\n答えた名前と、答えるまでにかかった秒数を言うようにしよう',
             );
@@ -594,6 +606,7 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 '「答え」という文字を言ってしまうときは、文字を書いたのではなく、丸い「答え」のブロックを入れたか見よう。',
                 '秒数がとても大きいときは、「タイマーをリセット」が「聞いて待つ」の前にあるか見よう。',
+                '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
             ]);
             expect(c.goal).toEqual([
                 {
@@ -618,7 +631,7 @@ describe('lesson courses', () => {
 
         test('7 クイズを作ろう: says 正解です for 7 and ちがいます for another number', () => {
             const c = challenge('blocks-l1-quiz');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 3]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 4]);
             expect(jaText(c.task)).toBe(
                 'ネコを押したら「4＋3＝？」と聞いて、\n7 なら「正解です」、ちがえば「ちがいます」と言うようにしよう',
             );
@@ -756,7 +769,7 @@ describe('lesson courses', () => {
 
         test('10 しゃべらせよう: the Text to Speech extension speaks when the cat is clicked', () => {
             const c = challenge('blocks-l1-speak');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 3]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 4]);
             expect(jaText(c.task)).toBe(
                 '拡張機能「音声合成」を足して、\nネコを押したら「ボタンが押されました」としゃべるようにしよう',
             );
@@ -794,7 +807,7 @@ describe('lesson courses', () => {
 
         test('11 メッセージをためよう: keeps the answers in the list トーク', () => {
             const c = challenge('blocks-l1-message-list');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 4]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 5]);
             expect(jaText(c.task)).toBe(
                 'ネコを押したら「メッセージは？」と聞いて、\n答えをリスト「トーク」にためよう。\n3 つためてみよう',
             );
@@ -2425,7 +2438,7 @@ describe('courseSize (#1888)', () => {
             lessonCount: course.lessons.length,
             challengeCount: course.lessons.reduce((sum, lesson) => sum + lesson.challenges.length, 0),
         });
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 11 });
+        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 13 });
     });
 });
 
@@ -2433,13 +2446,13 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
     const course = findCourse('kyou-kara-programmer');
     const lesson0 = findLesson('blocks-l0');
 
-    test('is the warmup lesson at the start of the course, outside the 11 of the course', () => {
+    test('is the warmup lesson at the start of the course, outside the 13 of the course', () => {
         expect(lesson0.warmup).toBe(true);
         expect(course.warmupLessons).toEqual([lesson0]);
         expect(courseLessons(course).map((l) => l.id)).toEqual(['blocks-l0', 'blocks-l1', 'blocks-l2', 'blocks-l3']);
-        // コースの数（課題・進みぐあい・クラスの画面の n / 11）は変えない
+        // コースの数（課題・進みぐあい・クラスの画面の n / 13）は変えない
         expect(course.lessons).not.toContain(lesson0);
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 11 });
+        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 13 });
         expect(lessonNumberOf(course, lesson0)).toBe(0);
         expect(lessonNumberOf(course, findLesson('blocks-l1'))).toBe(1);
         expect(findChallenge('blocks-l0-where')).toEqual({
@@ -2455,7 +2468,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         expect(ja[lesson0.name.id]).toBe('スモウルビーをたんけんしよう');
     });
 
-    test('has the 8 challenges of the spec, with 1 to 5 hint pages each', () => {
+    test('has the 8 challenges of the spec, with 1 to 6 hint pages each', () => {
         expect(lesson0.challenges.map((c) => `0-${c.number} ${ja[c.name.id]}`)).toEqual([
             '0-1 どこでしょう？',
             '0-2 ネコをつかんで動かそう',
@@ -2468,7 +2481,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         ]);
         lesson0.challenges.forEach((c) => {
             expect(c.steps.length).toBeGreaterThanOrEqual(1);
-            expect(c.steps.length).toBeLessThanOrEqual(5);
+            expect(c.steps.length).toBeLessThanOrEqual(6);
             expect(validateGoal(c.goal)).toEqual([]);
         });
     });
@@ -2491,9 +2504,10 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
                 ],
             },
         ]);
+        // さいごにルビータブを開く（プログラムの書き方が 2 つあることを見る・#2805）
         expect(goals['blocks-l0-tabs']).toEqual([
             { type: 'currentCostume', number: 2 },
-            { type: 'tab', tab: 'code' },
+            { type: 'tab', tab: 'ruby' },
         ]);
         expect(goals['blocks-l0-sprite-backdrop']).toEqual([
             { type: 'sprites', min: 2 },
@@ -2533,6 +2547,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
                 HINT_TARGETS.COSTUMES_TAB,
                 HINT_TARGETS.SOUNDS_TAB,
                 HINT_TARGETS.CODE_TAB,
+                HINT_TARGETS.RUBY_TAB,
             ]),
         );
     });
@@ -2553,6 +2568,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
             { costume: 2 },
             { tab: 'sounds' },
             { focusClicked: true },
+            { tab: 'code' },
             null,
         ]);
         // 止めるボタンのページは押さなくてもよいので「次へ」で進む
@@ -2617,5 +2633,95 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         expect(ja['gui.lessons.challenge.blocks-l0-tabs.task']).toContain('「Chirp」という名前の音');
         expect(en['gui.lessons.challenge.blocks-l0-tabs.task']).toContain('"Chirp"');
         expect(jaHira['gui.lessons.challenge.blocks-l0-tabs.step4']).toContain('「Chirp」という なまえの おと');
+    });
+});
+
+// 書籍の第 1 章「今日から君はプログラマー！」で抜けていたもの（#2805）
+describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () => {
+    test('おいかけよう opens lesson 2: forever point towards the mouse pointer and move', () => {
+        const { lesson, challenge: c } = findChallenge('blocks-l2-chase');
+        expect([lesson.id, c.number]).toEqual(['blocks-l2', 1]);
+        expect(c.allowedBlocks).toEqual({
+            event: ['event_whenflagclicked'],
+            control: ['control_forever'],
+            motion: ['motion_pointtowards', 'motion_movesteps'],
+        });
+        expect(c.goal).toEqual([
+            {
+                type: 'uses',
+                trigger: { hat: 'event_whenflagclicked' },
+                blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+            },
+            { type: 'moved' },
+        ]);
+        expect(validateGoal(c.goal)).toEqual([]);
+        expect(c.code).toBe(
+            'when_flag_clicked do\n  loop do\n    point_towards("_mouse_")\n    move(10)\n  end\nend\n',
+        );
+        // 1 回しか向かない・「へ行く」ととりちがえる
+        expect(c.debug.map((tip) => ja[tip.id])).toEqual([
+            expect.stringContaining('「ずっと」の中'),
+            expect.stringContaining('「へ行く」ではなく「へ向ける」'),
+        ]);
+    });
+
+    test('つかまえよう follows the message in lesson 3: the cat chases the mouse and says when it touches it', () => {
+        const { lesson, challenge: c } = findChallenge('blocks-l3-catch');
+        expect([lesson.id, c.number]).toEqual(['blocks-l3', 3]);
+        expect(c.goal).toEqual([
+            { type: 'sprites', min: 2 },
+            {
+                type: 'uses',
+                trigger: { hat: 'event_whenflagclicked' },
+                blocks: [
+                    { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
+                    { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: /^(?!_mouse_$|_edge_$)/ } },
+                ],
+            },
+            { type: 'said', text: /\S/ },
+        ]);
+        expect(validateGoal(c.goal)).toEqual([]);
+        // 「にふれた」の相手はスプライトだけ（マウスのポインター・端では通さない）
+        const touching = c.goal[1].blocks[1].args.TOUCHINGOBJECTMENU;
+        expect(['Mouse1', '_mouse_', '_edge_'].map((name) => touching.test(name))).toEqual([true, false, false]);
+        // 言う文字は何でもよい（ローマ字をまだ習っていない子のため）
+        expect(c.goal[2].text.test('ねこ')).toBe(true);
+        expect(c.goal[2].text.test('')).toBe(false);
+        expect(c.spriteCodes).toEqual([
+            { sprite: 'Mouse1', code: 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n' },
+        ]);
+        expect(c.code.en).toContain('touching?("Mouse1")');
+        expect(c.code.ja).toContain('say("つかまえた！")');
+        // 最後のヒントで、名前を付けてコンピューターに保存する
+        const last = c.steps[c.steps.length - 1];
+        expect(ja[last.title.id]).toContain('コンピューターに保存する');
+        expect(en[last.title.id]).toContain('Save to your computer');
+    });
+
+    test('the hints add how to take off and delete a block, and how to type Japanese', () => {
+        expect(ja['gui.lessons.challenge.blocks-l0-snap.step3']).toContain('下のブロックをドラッグすると外れる');
+        expect(findChallenge('blocks-l0-change-number').challenge.debug.map((tip) => ja[tip.id])[1]).toContain(
+            '右クリックして「ブロックを削除」',
+        );
+        ['blocks-l1-if', 'blocks-l1-ask-answer'].forEach((id) => {
+            const tips = findChallenge(id).challenge.debug.map((tip) => ja[tip.id]);
+            expect(tips[tips.length - 1]).toContain('「半角／全角」');
+        });
+    });
+
+    test('0-5 asks what a program is, and 0-7 ends at the Ruby tab', () => {
+        const flag = findChallenge('blocks-l0-flag').challenge;
+        expect(flag.quiz).toEqual(challengeQuiz('blocks-l0-flag', 0));
+        expect(ja[flag.quiz.choices[0].id]).toContain('順番にならべた命令');
+        const tabs = findChallenge('blocks-l0-tabs').challenge;
+        expect(tabs.steps.map((s) => s.target).slice(-2)).toEqual([HINT_TARGETS.CODE_TAB, HINT_TARGETS.RUBY_TAB]);
+    });
+
+    test('the ja-Hira strings of the new challenges have no kanji', () => {
+        Object.keys(jaHira)
+            .filter((id) => /blocks-l2-chase|blocks-l3-catch|blocks-l0-flag\.quiz|blocks-l0-tabs\.step6/.test(id))
+            .forEach((id) =>
+                expect({ id, text: jaHira[id] }).toEqual({ id, text: expect.not.stringMatching(/\p{Script=Han}/u) }),
+            );
     });
 });

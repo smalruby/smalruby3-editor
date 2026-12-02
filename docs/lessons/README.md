@@ -50,11 +50,15 @@
 | `warmupLessons` | レッスン[] | コースの数に入れない、はじめのレッスン（レッスン 0）。`defineCourse` が渡されたレッスンから `warmup: true` のものを分けて置く |
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
 
-`course.lessons` はコースの数（レッスン表の進みぐあいのバーと「n / 11」・コースの ✓・クラス管理の課題に選べるチャレンジ・
+`course.lessons` はコースの数（レッスン表の進みぐあいのバーと「n / 13」・コースの ✓・クラス管理の課題に選べるチャレンジ・
 先生の進みぐあいの表・ウェルカムの案内の数）に使う。レッスン 0 を `lessons` から外して `warmupLessons` に置くので、レッスン 0 を
 足してもこれらの数とクラスの課題の中身は変わらない（課題の「全部」の条件・チャレンジ id の並びにも入らない）。レッスン表・
 チャレンジの検索（`findChallenge` / `findLesson`）・「次のレッスン」・ウェルカムの「レッスンを始める」は **`courseLessons(course)`**
 （レッスン 0 が先頭）を使い、レッスン表の番号は `lessonNumberOf`（レッスン 0 は 0）。
+
+数えるレッスンにチャレンジを足すと、コースの数（「n / 13」など）は増える。すでに配ったクラス管理の課題は、作ったときの
+チャレンジ id の並び（`challengeIds`）を持つので、中身も「全部」の数も変わらない（足したチャレンジは入らない。
+`lib/lessons/assignment-progress.js`）。足したチャレンジを課題に入れたいときは、先生が課題を作り直す。
 
 ### レッスン
 
@@ -105,7 +109,7 @@
 
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
-| `id` | string | — | **記録のキー**。並びを変えても変わらないよう番号を入れない（例: `blocks-l1-click-say`）。`blocks-l1-` は 11 のチャレンジが 1 つのレッスンだったころの名残で、レッスン 2・3 のチャレンジも `blocks-l1-…` のまま（記録を引き継ぐため変えない） |
+| `id` | string | — | **記録のキー**。並びを変えても変わらないよう番号を入れない（例: `blocks-l1-click-say`）。`blocks-l1-` は 11 のチャレンジが 1 つのレッスンだったころの名残で、レッスン 2・3 のチャレンジも `blocks-l1-…` のまま（記録を引き継ぐため変えない）。あとから足したチャレンジは、足したレッスンの id で始める（`blocks-l0-…`・`blocks-l2-chase`・`blocks-l3-catch`） |
 | `number` | number | 並びから | レッスンの中で何個めか（表示用。課題バーの「3 / 4」）。`defineLesson` が並びから付ける |
 | `name` | message | id から | チャレンジの名前 |
 | `task` | message \| null | null | 課題の 1 行。全文では改行（`\n`）をそのまま出す（バーの 1 行ではつなぐ） |
@@ -214,23 +218,25 @@ code: {
   `goal` を満たす（「できた」になる）ことを、全チャレンジ × 3 locale で確かめる。integration は `smalruby-lessons-en.test.js`（en で
   チャレンジ 1・8・9 を開いて「プログラムを入れる」→ 操作 →「できた」）。
 
-コース「きょうからプログラマー」の 11 のチャレンジは、どれも中身（課題・パレット・ヒント・判定・Ruby）が
+コース「きょうからプログラマー」の 13 のチャレンジは、どれも中身（課題・パレット・ヒント・判定・Ruby）が
 入っている（下の「コース「きょうからプログラマー」のチャレンジ」）。
 
 ### コース「きょうからプログラマー」のチャレンジ
 
 最初に **レッスン 0「スモウルビーをたんけんしよう」**（`blocks-l0`・`warmup`。下の「レッスン 0 のチャレンジ」）を置き、その後ろに
-11 のチャレンジを 3 つのレッスンに分ける（順番と中身は 1 つのレッスンだったころと同じ）。下の表の # は
-コースの通し番号で、課題バーやレッスン表の番号はレッスンの中の番号（例: 6 は レッスン 2 の 2 個め）。
+13 のチャレンジを 3 つのレッスンに分ける。下の表の # は 11 のチャレンジだったころからの通し番号（テストの名前や下のメモが
+使う）で、課題バーやレッスン表の番号はレッスンの中の番号（例: 6 は レッスン 2 の 3 個め）。書籍『小学生から楽しむ きらきら
+Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追いかけ、つかまえる」に合わせて足した「おいかけよう」（2-1）と
+「つかまえよう」（3-3）は、通し番号を持たない（表の # は「2-1」「3-3」）。
 
 | レッスン | id | 名前（ja / ja-Hira / en） | チャレンジ（通し番号） |
 |---------|----|------------------------|---------------------|
 | 0 | `blocks-l0` | スモウルビーをたんけんしよう / スモウルビーを たんけんしよう / Explore Smalruby | 0-1〜0-8（コースの数に入れない） |
 | 1 | `blocks-l1` | うごかしてみよう / うごかしてみよう / Let's Move | 1〜4 |
-| 2 | `blocks-l2` | えらんで たずねよう / えらんで たずねよう / Choose and Ask | 5〜7 |
-| 3 | `blocks-l3` | おぼえて つたえよう / おぼえて つたえよう / Remember and Tell | 8〜11 |
+| 2 | `blocks-l2` | えらんで たずねよう / えらんで たずねよう / Choose and Ask | おいかけよう（2-1）・5〜7 |
+| 3 | `blocks-l3` | おぼえて つたえよう / おぼえて つたえよう / Remember and Tell | 8・9・つかまえよう（3-3）・10・11 |
 
-1 つのチャレンジは 5 分・3〜5 ブロック。どれも「キーかスプライトを押したら、何かが起きる」形で、毎回
+1 つのチャレンジは 5 分・3〜5 ブロック。どれも「キー・スプライト・緑の旗を押したら、何かが起きる」形で、毎回
 新しい作品（ネコ）から始める。文言は `lessons.locale.js`（ja / ja-Hira / en）。
 
 | # | id | 課題 | パレット（`allowedBlocks`） | できた の条件（`goal`） |
@@ -239,11 +245,13 @@ code: {
 | 2 | `blocks-l1-arrow-move` | 上向き矢印キーで上へ、下向き矢印キーで下へ、ネコを動かす | `event_whenkeypressed` / `motion_changeyby` | 上向き矢印キーのスクリプトで `DY > 0`、下向き矢印キーのスクリプトで `DY < 0` の `motion_changeyby` が動いた |
 | 3 | `blocks-l1-click-say` | コスチュームを足して、押したら「こんにちは！」と言って、見た目がかわる | `event_whenthisspriteclicked` / `looks_sayforsecs` / `looks_nextcostume` | コスチュームが始めより 1 つ以上増え、スプライトを押したスクリプトで `looks_sayforsecs` と `looks_nextcostume` が動いた |
 | 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | ステージの 1 のキーのスクリプトで `control_repeat` が動き、`looks_switchbackdropto` が 6 回動いた |
+| 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトで `TOWARDS` がマウスのポインターの `motion_pointtowards` と `motion_movesteps` が動き、ネコの位置が変わった（`moved`） |
 | 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | 旗のスクリプトで `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の `looks_say` が 2 種類動いた |
 | 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えた名前と、答えるまでにかかった秒数を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトで `sensing_resettimer` → `sensing_askandwait` の順に動き、`sensing_answer`・`sensing_timer`・`looks_sayforsecs` 2 回が動いた。答えと同じことばを言った |
 | 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | 答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
 | 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | 変数「回数」（ja-Hira の「かいすう」、en の `count` も可）が 3 以上になり、その値を言った |
 | 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る・**別のスプライト**が受け取ったときに言う（`sentBy: 'other'`） |
+| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・旗のスクリプトで `TOWARDS` がマウスのポインターでない `motion_pointtowards` と、`TOUCHINGOBJECTMENU` がマウスのポインターでも端でもない（スプライトの）`sensing_touchingobject` が動いた・何か言った（`said` の `text: /\S/`。言う文字は何でもよい。ローマ字をまだ習っていない子のため） |
 | 10 | `blocks-l1-speak` | 拡張機能「音声合成」を足して、ネコを押したら「ボタンが押されました」としゃべる | `event_whenthisspriteclicked` / `text2speech_speakAndWait` | 拡張機能 `text2speech` が読み込まれている・押されたときで `text2speech_speakAndWait` |
 | 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | リスト「トーク」（en の `talk` も可）の長さ 3 以上・中身が答えから（`itemsFromAnswers`） |
 
@@ -251,7 +259,7 @@ code: {
 
 画面の部分の名前とレッスンの進め方（ヒントを出したまま操作する）を覚える。8 チャレンジ・合計 約 12〜15 分で、
 1 チャレンジで新しく出る名前は 1〜2 個。`showPartNames: true`（名前の札を最初から出す）で、
-**パレットはしぼらない**（`allowedBlocks: null`）。ヒントは各 1〜5 ページで、**1 ページで 1 つの操作**。吹き出しは
+**パレットはしぼらない**（`allowedBlocks: null`）。ヒントは各 1〜6 ページで、**1 ページで 1 つの操作**。吹き出しは
 **押すもの 1 つ**（`focus`。パレットの「10 歩動かす」・ステージのネコ・「15」・▼・2 つめの絵・再生ボタン・スプライトを選ぶ
 ボタンなど。タブ・旗・止めるは `target` がもうボタン 1 つ）を指して照らし（「見よう」のページのほかは `spotlight`）、
 そのページの操作ができたら**自分で次のページへ進む**（`autoAdvanceHints: true` と各ページの `advanceOn`。止めるボタンの
@@ -273,9 +281,9 @@ Stop Button / Sprite Pane など）で書く。
 | 0-2 | `blocks-l0-drag-cat` | ステージのネコを、マウスでつかんで好きなところへ動かす | ステージ・スプライト | `moved`（ネコの位置がチャレンジを開いたときから変わった） |
 | 0-3 | `blocks-l0-click-block` | ブロックパレットの「10 歩動かす」を押す（置かずにブロックパレットで） | ブロックパレット | `uses`・`trigger: {click: 'palette'}`・`motion_movesteps`（ブロックパレットで押して動いた。スクリプトエリアで押したもの・つかんで動かしたものは数えない） |
 | 0-4 | `blocks-l0-snap` | 「10 歩動かす」と「15 度回す」をスクリプトエリアに置いて、くっつけて押す | スクリプトエリア・ドラッグ・くっつける | `uses`・`trigger: {click: 'codeArea'}`・`together: true`（スクリプトエリアで押した 1 回の実行で 2 つとも動いた = つながっている） |
-| 0-5 | `blocks-l0-flag` | 「旗が押されたとき」をいちばん上にくっつけて緑の旗を押す。止めるときは停止ボタン（赤い ●） | 緑の旗・停止ボタン | `uses`・旗のスクリプトで「歩動かす」か「度回す」が動いた |
+| 0-5 | `blocks-l0-flag` | 「旗が押されたとき」をいちばん上にくっつけて緑の旗を押す。止めるときは停止ボタン（赤い ●）。「できた！」で「プログラムとは」を聞く（ふりかえりのクイズ） | 緑の旗・停止ボタン・プログラム | `uses`・旗のスクリプトで「歩動かす」か「度回す」が動いた |
 | 0-6 | `blocks-l0-change-number` | 「15 度回す」の「15」を「90」に変え、「マウスのポインターへ行く」の ▼ で「どこかの場所」をえらぶ。いらないブロックはブロックパレットへもどすと消える | 白いところ・▼・消す | `uses`・`trigger: {click: 'any'}`・`DEGREES` が 15 でない「度回す」と、`TO` がマウスのポインターでない「へ行く」が動いた（旗でも押してでも・別々の実行でもよい） |
-| 0-7 | `blocks-l0-tabs` | シマラビ（絵が 2 つ）で始め、コスチュームタブで 2 つめの絵をえらび、音タブで ▶ を押して「Chirp」という名前の音を聞き、コードタブにもどる（ヒントは 5 ページ: コスチュームタブ → 2 つめの絵 → 音タブ → 再生ボタン → コードタブ） | タブ | `currentCostume`（`number: 2`）・`tab`（`code`）。音の再生は判定しない |
+| 0-7 | `blocks-l0-tabs` | シマラビ（絵が 2 つ）で始め、コスチュームタブで 2 つめの絵をえらび、音タブで ▶ を押して「Chirp」という名前の音を聞き、コードタブにもどってから、さいごにルビータブを開く（プログラムの書き方がブロックと Ruby の 2 つあることを見る。ヒントは 6 ページ: コスチュームタブ → 2 つめの絵 → 音タブ → 再生ボタン → コードタブ → ルビータブ） | タブ・ルビータブ | `currentCostume`（`number: 2`）・`tab`（`ruby`）。音の再生は判定しない。次のチャレンジはコースの既定でコードタブから始まる（`challenge-setup.js`） |
 | 0-8 | `blocks-l0-sprite-backdrop` | スプライトを選ぶボタンからスプライトを 1 つ足し、背景を選ぶボタンで背景も 1 つえらぶ | スプライトペイン・背景 | `sprites`（`min: 2`）・`currentCostume`（`target: 'stage'`・`changed: true`） |
 
 「足す・えらぶ」場所を指すものと、
@@ -833,7 +841,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `extension` | 拡張機能を読み込んだ | `id`（例: `text2speech`） |
 | `moved` | スプライトの位置が、チャレンジを開いたとき（見張りを始めたとき）から `min`（既定 1）以上動いた。後から足したスプライトは見ない | `min` |
 | `currentCostume` | いまのコスチューム（`target: 'stage'` なら背景）。`number` = 何番め（1 から）、`changed: true` = 開いたときと別のコスチュームになった。始めにいたものだけ見る | `number`, `changed`, `target`（どちらか 1 つは要る） |
-| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds`） | `tab` |
+| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds` / `ruby`） | `tab` |
 | `partQuiz` | 「どこでしょう？」のクイズに `count` 問正しく答えた（エディタの画面の状態） | `count` |
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
@@ -1121,8 +1129,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 （`components/lesson-completed-toast/lesson-completed-quiz.jsx`。方針は `design.md` の「ふりかえりのクイズ」）。
 `quiz` の無いチャレンジは、これまでどおりクイズを出さない。
 
-「きょうからプログラマー」は、**新しい考え方が出る 7 つ**だけに出す（毎回出すと読まずに押すようになるため）:
-1-1 きっかけ（イベント）・1-4 くり返し（反復）・2-1 分岐・2-2 入力（答え）・3-1 変数・3-2 メッセージ・3-4 リスト。
+「きょうからプログラマー」は、**新しい考え方が出る 8 つ**だけに出す（毎回出すと読まずに押すようになるため）:
+0-5 プログラムとは（命令を順にならべたもの）・1-1 きっかけ（イベント）・1-4 くり返し（反復）・2-2 分岐・2-3 入力（答え）・
+3-1 変数・3-2 メッセージ・3-5 リスト。
 ヒントのとおりに置くだけで「できた」になるので、何ができるようになったのかを言葉にしてもらうのがねらい。
 問いは「〜できたね。今回できるようになったことは？」の形で、いまやったことをふり返ってから、それを一般化した
 「できること」を選ぶ。言葉の名前（反復・分岐など）は解説にかっこで添える（教科書の「順次・繰り返し・分岐」や、
@@ -1445,7 +1454,7 @@ partner: {
 - **コースのボタン（増えたとき）**: 1 ページに縦に並べる。いま選んでいる言語のコースが **4 つを超えたら**、帯の
   2 段目にコースのボタン（押すとそのコースまでスクロール）を出す（`showCourseNav` / `COURSE_NAV_THRESHOLD`。
   いまは 1 コースなので出ない）。
-- **コース** = 大きい見出し。右に**プログレスバー**と「**5 / 11**」（コース全体のできた数 / 全部の数。
+- **コース** = 大きい見出し。右に**プログレスバー**と「**5 / 13**」（コース全体のできた数 / 全部の数。
   `courseProgress`）。コースのチャレンジが**全部できたら名前の前に ✓**。
 - **レッスン** = コースの中の小さい見出し（「レッスン 1」＋ 名前）。
 - **チャレンジ** = カード（左にブロックの色の帯 ＋ 右に名前。白地で横長・背が低い）。できたら右上に ✓。

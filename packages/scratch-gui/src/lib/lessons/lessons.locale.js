@@ -31,7 +31,8 @@ export const ja = {
         '「10 歩動かす」を、ブロックパレットから右の広いところへドラッグしよう。そこがスクリプトエリア。',
     'gui.lessons.challenge.blocks-l0-snap.step2':
         '「15 度回す」を、「10 歩動かす」の下にくっつけよう。カチッとはまれば OK。',
-    'gui.lessons.challenge.blocks-l0-snap.step3': 'スクリプトエリアのブロックを押そう。2 つとも動くよ。',
+    'gui.lessons.challenge.blocks-l0-snap.step3':
+        'スクリプトエリアのブロックを押そう。2 つとも動くよ。まちがえてくっつけたら、下のブロックをドラッグすると外れるよ。',
     'gui.lessons.challenge.blocks-l0-snap.debug1': 'はなれていると、1 つしか動かないよ。',
     'gui.lessons.challenge.blocks-l0-snap.debug2': 'ブロックパレットではなく、スクリプトエリアのブロックを押そう。',
     'gui.lessons.challenge.blocks-l0-flag.name': '緑の旗で動かそう・止めよう',
@@ -51,9 +52,11 @@ export const ja = {
         '「マウスのポインターへ行く」の ▼ を押して、「どこかの場所」をえらぼう。いらないブロックは、ブロックパレットへドラッグすると消える。',
     'gui.lessons.challenge.blocks-l0-change-number.step3': '緑の旗を押して、ネコの動きが変わったか見よう。',
     'gui.lessons.challenge.blocks-l0-change-number.debug1': '数と ▼ を変えたら、もう一度緑の旗を押そう。',
+    'gui.lessons.challenge.blocks-l0-change-number.debug2':
+        'いらないブロックは、右クリックして「ブロックを削除」をえらんでも消せるよ。',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'タブをめぐろう',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'シマラビには絵が 2 つあるよ。コスチュームタブ（左上の「コスチューム」と書いてあるところ）で、2 つめの絵をえらぼう。\n音タブ（左上の「音」と書いてあるところ）で ▶ を押して「Chirp」という名前の音を聞こう。さいごにコードタブ（左上の「コード」と書いてあるところ）にもどろう',
+        'シマラビには絵が 2 つあるよ。コスチュームタブ（左上の「コスチューム」と書いてあるところ）で、2 つめの絵をえらぼう。\n音タブ（左上の「音」と書いてあるところ）で ▶ を押して「Chirp」という名前の音を聞こう。コードタブ（左上の「コード」と書いてあるところ）にもどったら、さいごにルビータブ（左上の「ルビー」と書いてあるところ）を開こう',
     'gui.lessons.challenge.blocks-l0-tabs.step1':
         'コスチュームタブ（左上の「コスチューム」と書いてあるところ）を押そう。',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
@@ -63,6 +66,8 @@ export const ja = {
         '「Chirp」という名前の音がえらばれているよ。▶（再生ボタン）を押して、音を聞こう。',
     'gui.lessons.challenge.blocks-l0-tabs.step5':
         'コードタブ（左上の「コード」と書いてあるところ）を押して、もどろう。',
+    'gui.lessons.challenge.blocks-l0-tabs.step6':
+        'さいごにルビータブ（左上の「ルビー」と書いてあるところ）を押そう。プログラムは、ブロックのほかに Ruby（ルビー）という文字でも書けるよ。ブロックで作ったプログラムは、ここで Ruby の形で見られる。',
     'gui.lessons.challenge.blocks-l0-tabs.debug1': 'ステージのシマラビが、2 つめの絵になっているか見よう。',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.name': 'なかまと背景をふやそう',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.task':
@@ -136,6 +141,23 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         '1 回しかかわらないときは、ブロックが「繰り返す」の口の中に入っているか見よう。',
     'gui.lessons.challenge.blocks-l1-repeat.debug2': 'すぐ終わるときは「1 秒待つ」が入っているか見よう。',
+    // おいかけよう・つかまえよう（書籍の第 1 章の「ネコがマウスを追いかけ、つかまえる」・#2805）
+    'gui.lessons.challenge.blocks-l2-chase.name': 'おいかけよう',
+    'gui.lessons.challenge.blocks-l2-chase.task':
+        '緑の旗を押したら、ネコがマウスのポインターを\nずっと追いかけるようにしよう',
+    'gui.lessons.challenge.blocks-l2-chase.step1':
+        '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+    'gui.lessons.challenge.blocks-l2-chase.step2': '旗のブロックの下に、オレンジの「制御」の「ずっと」をつなげよう。',
+    'gui.lessons.challenge.blocks-l2-chase.step3':
+        '「ずっと」の中に、青い「動き」の「マウスのポインターへ向ける」を入れよう。ネコがマウスのほうを向くよ。',
+    'gui.lessons.challenge.blocks-l2-chase.step4':
+        '「マウスのポインターへ向ける」の下に「10 歩動かす」をつなげよう。向いて、進む。これをずっとくり返すと、追いかけるよ。',
+    'gui.lessons.challenge.blocks-l2-chase.step5':
+        '緑の旗を押して、マウスをステージの上で動かそう。止めるときは、赤い●の停止ボタンを押そう。',
+    'gui.lessons.challenge.blocks-l2-chase.debug1':
+        '1 回しか向かないときは、「向ける」と「動かす」が「ずっと」の中に入っているか見よう。',
+    'gui.lessons.challenge.blocks-l2-chase.debug2':
+        'マウスの場所へとんでいくときは、「へ行く」ではなく「へ向ける」を使おう。',
     'gui.lessons.challenge.blocks-l1-if.name': 'もし〜なら',
     'gui.lessons.challenge.blocks-l1-if.task':
         'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」と言うようにしよう',
@@ -151,6 +173,8 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-if.debug1':
         'セリフがかわらないときは、「言う」が「もし」の中と「でなければ」の中に 1 つずつ入っているか見よう。',
     'gui.lessons.challenge.blocks-l1-if.debug2': '1 回しか調べないときは、「ずっと」の中に入っているか見よう。',
+    'gui.lessons.challenge.blocks-l1-if.debug3':
+        '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
     'gui.lessons.challenge.blocks-l1-ask-answer.name': '聞いて答えよう',
     'gui.lessons.challenge.blocks-l1-ask-answer.task':
         'ネコを押したら名前を聞いて、\n答えた名前と、答えるまでにかかった秒数を言うようにしよう',
@@ -169,6 +193,8 @@ export const ja = {
         '「答え」という文字を言ってしまうときは、文字を書いたのではなく、丸い「答え」のブロックを入れたか見よう。',
     'gui.lessons.challenge.blocks-l1-ask-answer.debug2':
         '秒数がとても大きいときは、「タイマーをリセット」が「聞いて待つ」の前にあるか見よう。',
+    'gui.lessons.challenge.blocks-l1-ask-answer.debug3':
+        '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
     'gui.lessons.challenge.blocks-l1-quiz.name': 'クイズを作ろう',
     'gui.lessons.challenge.blocks-l1-quiz.task':
         'ネコを押したら「4＋3＝？」と聞いて、\n7 なら「正解です」、ちがえば「ちがいます」と言うようにしよう',
@@ -211,6 +237,25 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-broadcast.debug1':
         'ペンギンが言わないときは、「送る」と「受け取ったとき」のメッセージの名前が同じか見よう。',
     'gui.lessons.challenge.blocks-l1-broadcast.debug2': 'ペンギンのプログラムを、ネコに書いていないかも見よう。',
+    'gui.lessons.challenge.blocks-l3-catch.name': 'つかまえよう',
+    'gui.lessons.challenge.blocks-l3-catch.task':
+        'ネズミを足して、ネズミがマウスのポインターについていくようにしよう。\nネコはネズミを追いかけて、つかまえたら「つかまえた！」と言うようにしよう',
+    'gui.lessons.challenge.blocks-l3-catch.step1':
+        'スプライトペインの「スプライトを選ぶ」から、ネズミを足そう。ネズミは「Mouse1」という名前のスプライトだよ。',
+    'gui.lessons.challenge.blocks-l3-catch.step2':
+        'ネズミに、「旗が押されたとき」「ずっと」「マウスのポインターへ行く」をつなげよう。',
+    'gui.lessons.challenge.blocks-l3-catch.step3':
+        'スプライトペインでネコをえらぼう。ネコのプログラムは、ネコをえらんでから作るよ。',
+    'gui.lessons.challenge.blocks-l3-catch.step4':
+        'ネコに、「旗が押されたとき」「ずっと」と、「へ向ける」「10 歩動かす」をつなげよう。「へ向ける」の ▼ で「Mouse1」をえらぼう。',
+    'gui.lessons.challenge.blocks-l3-catch.step5':
+        '「ずっと」の中に「もし〜なら」を入れて、水色の「調べる」の「にふれた」を穴に入れよう。▼ で「Mouse1」をえらんで、中に「言う」を入れよう。',
+    'gui.lessons.challenge.blocks-l3-catch.step6':
+        '緑の旗を押して、ネズミをにがそう。できたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
+    'gui.lessons.challenge.blocks-l3-catch.debug1':
+        'ネコがマウスのほうへ行くときは、「へ向ける」と「にふれた」の ▼ が「Mouse1」になっているか見よう。',
+    'gui.lessons.challenge.blocks-l3-catch.debug2':
+        'ネズミのプログラムを、ネコに書いていないかも見よう。言う文字は、ちがう文字でもいいよ。',
     'gui.lessons.challenge.blocks-l1-speak.task':
         '拡張機能「音声合成」を足して、\nネコを押したら「ボタンが押されました」としゃべるようにしよう',
     'gui.lessons.challenge.blocks-l1-speak.step1':
@@ -235,6 +280,13 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-message-list.debug2':
         '「答え」という文字がたまるときは、丸い「答え」のブロックを入れたか見よう。',
     // ふりかえりのクイズ（「できた！」の中に出す。courses.js の challengeQuiz）
+    'gui.lessons.challenge.blocks-l0-flag.quiz.question':
+        '旗を押したら、ブロックが上から順に動いたね。プログラムとは何かな？',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice1': 'コンピューターにしてほしいことを、順番にならべた命令',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice2': 'コンピューターの中に入っている絵',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice3': 'ネコを動かすための電池',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.explanation':
+        'プログラムは、コンピューターへの命令のならび。料理の作り方の手順のように、書いた順にコンピューターが動かすよ。',
     'gui.lessons.challenge.blocks-l1-key-sound.quiz.question':
         'スペースキーで鳴らせたね。今回できるようになったことは？',
     'gui.lessons.challenge.blocks-l1-key-sound.quiz.choice1': 'キーを押したら、プログラムを動かす',
@@ -385,7 +437,8 @@ export const jaHira = {
         '「10 ほうごかす」を、ブロックパレットから みぎの ひろい ところへ ドラッグしよう。そこが スクリプトエリア。',
     'gui.lessons.challenge.blocks-l0-snap.step2':
         '「15 どまわす」を、「10 ほうごかす」の したに くっつけよう。カチッと はまれば OK。',
-    'gui.lessons.challenge.blocks-l0-snap.step3': 'スクリプトエリアの ブロックを おそう。2 つとも うごくよ。',
+    'gui.lessons.challenge.blocks-l0-snap.step3':
+        'スクリプトエリアの ブロックを おそう。2 つとも うごくよ。まちがえて くっつけたら、したの ブロックを ドラッグすると はずれるよ。',
     'gui.lessons.challenge.blocks-l0-snap.debug1': 'はなれていると、1 つしか うごかないよ。',
     'gui.lessons.challenge.blocks-l0-snap.debug2': 'ブロックパレットではなく、スクリプトエリアの ブロックを おそう。',
     'gui.lessons.challenge.blocks-l0-flag.name': 'みどりのはたで うごかそう・とめよう',
@@ -408,9 +461,11 @@ export const jaHira = {
         'みどりのはたを おして、ネコの うごきが かわったか みよう。',
     'gui.lessons.challenge.blocks-l0-change-number.debug1':
         'かずと ▼ を かえたら、もう いちど みどりのはたを おそう。',
+    'gui.lessons.challenge.blocks-l0-change-number.debug2':
+        'いらない ブロックは、みぎクリックして「ブロックを さくじょ」を えらんでも けせるよ。',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'タブを めぐろう',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'シマラビには えが 2 つ あるよ。コスチュームタブ（ひだりうえの「コスチューム」と かいてある ところ）で、2 つめの えを えらぼう。\nおとタブ（ひだりうえの「おと」と かいてある ところ）で ▶ を おして「Chirp」という なまえの おとを きこう。さいごに コードタブ（ひだりうえの「コード」と かいてある ところ）に もどろう',
+        'シマラビには えが 2 つ あるよ。コスチュームタブ（ひだりうえの「コスチューム」と かいてある ところ）で、2 つめの えを えらぼう。\nおとタブ（ひだりうえの「おと」と かいてある ところ）で ▶ を おして「Chirp」という なまえの おとを きこう。コードタブ（ひだりうえの「コード」と かいてある ところ）に もどったら、さいごに ルビータブ（ひだりうえの「ルビー」と かいてある ところ）を ひらこう',
     'gui.lessons.challenge.blocks-l0-tabs.step1':
         'コスチュームタブ（ひだりうえの「コスチューム」と かいてある ところ）を おそう。',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
@@ -420,6 +475,8 @@ export const jaHira = {
         '「Chirp」という なまえの おとが えらばれているよ。▶（さいせいボタン）を おして、おとを きこう。',
     'gui.lessons.challenge.blocks-l0-tabs.step5':
         'コードタブ（ひだりうえの「コード」と かいてある ところ）を おして、もどろう。',
+    'gui.lessons.challenge.blocks-l0-tabs.step6':
+        'さいごに ルビータブ（ひだりうえの「ルビー」と かいてある ところ）を おそう。プログラムは、ブロックの ほかに Ruby（ルビー）という もじでも かけるよ。ブロックで つくった プログラムは、ここで Ruby の かたちで みられる。',
     'gui.lessons.challenge.blocks-l0-tabs.debug1': 'ステージの シマラビが、2 つめの えに なっているか みよう。',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.name': 'なかまと はいけいを ふやそう',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.task':
@@ -497,6 +554,24 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         '1 かいしかかわらないときは、ブロックが「くりかえす」のくちのなかにはいっているかみよう。',
     'gui.lessons.challenge.blocks-l1-repeat.debug2': 'すぐおわるときは「1 びょうまつ」がはいっているかみよう。',
+    // おいかけよう・つかまえよう（#2805）
+    'gui.lessons.challenge.blocks-l2-chase.name': 'おいかけよう',
+    'gui.lessons.challenge.blocks-l2-chase.task':
+        'みどりのはたをおしたら、ネコがマウスのポインターを\nずっとおいかけるようにしよう',
+    'gui.lessons.challenge.blocks-l2-chase.step1':
+        'きいろい「イベント」の「はたがおされたとき」をスクリプトエリアへドラッグしよう。',
+    'gui.lessons.challenge.blocks-l2-chase.step2':
+        'はたのブロックのしたに、オレンジの「せいぎょ」の「ずっと」をつなげよう。',
+    'gui.lessons.challenge.blocks-l2-chase.step3':
+        '「ずっと」のなかに、あおい「うごき」の「マウスのポインターへむける」をいれよう。ネコがマウスのほうをむくよ。',
+    'gui.lessons.challenge.blocks-l2-chase.step4':
+        '「マウスのポインターへむける」のしたに「10 ほうごかす」をつなげよう。むいて、すすむ。これをずっとくりかえすと、おいかけるよ。',
+    'gui.lessons.challenge.blocks-l2-chase.step5':
+        'みどりのはたをおして、マウスをステージのうえでうごかそう。とめるときは、あかい●のていしボタンをおそう。',
+    'gui.lessons.challenge.blocks-l2-chase.debug1':
+        '1 かいしかむかないときは、「むける」と「うごかす」が「ずっと」のなかにはいっているかみよう。',
+    'gui.lessons.challenge.blocks-l2-chase.debug2':
+        'マウスのばしょへとんでいくときは、「へいく」ではなく「へむける」をつかおう。',
     'gui.lessons.challenge.blocks-l1-if.name': 'もし〜なら',
     'gui.lessons.challenge.blocks-l1-if.task':
         'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」というようにしよう',
@@ -513,6 +588,8 @@ export const jaHira = {
         'セリフがかわらないときは、「いう」が「もし」のなかと「でなければ」のなかに 1 つずつはいっているかみよう。',
     'gui.lessons.challenge.blocks-l1-if.debug2':
         '1 かいしかしらべないときは、「ずっと」のなかにはいっているかみよう。',
+    'gui.lessons.challenge.blocks-l1-if.debug3':
+        'にほんごは、キーボードの「はんかく／ぜんかく」のキーできりかえてにゅうりょくしよう。ローマじがむずかしければ、ちがうもじでもいいよ。',
     'gui.lessons.challenge.blocks-l1-ask-answer.name': 'きいてこたえよう',
     'gui.lessons.challenge.blocks-l1-ask-answer.task':
         'ネコをおしたらなまえをきいて、\nこたえたなまえと、こたえるまでにかかったびょうすうをいうようにしよう',
@@ -532,6 +609,8 @@ export const jaHira = {
         '「こたえ」というもじをいってしまうときは、もじをかいたのではなく、まるい「こたえ」のブロックをいれたかみよう。',
     'gui.lessons.challenge.blocks-l1-ask-answer.debug2':
         'びょうすうがとてもおおきいときは、「タイマーをリセット」が「きいてまつ」のまえにあるかみよう。',
+    'gui.lessons.challenge.blocks-l1-ask-answer.debug3':
+        'にほんごは、キーボードの「はんかく／ぜんかく」のキーできりかえてにゅうりょくしよう。ローマじがむずかしければ、ちがうもじでもいいよ。',
     'gui.lessons.challenge.blocks-l1-quiz.name': 'クイズをつくろう',
     'gui.lessons.challenge.blocks-l1-quiz.task':
         'ネコをおしたら「4＋3＝？」ときいて、\n7 なら「せいかいです」、ちがえば「ちがいます」というようにしよう',
@@ -575,6 +654,25 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-broadcast.debug1':
         'ペンギンがいわないときは、「おくる」と「うけとったとき」のメッセージのなまえがおなじかみよう。',
     'gui.lessons.challenge.blocks-l1-broadcast.debug2': 'ペンギンのプログラムを、ネコにかいていないかもみよう。',
+    'gui.lessons.challenge.blocks-l3-catch.name': 'つかまえよう',
+    'gui.lessons.challenge.blocks-l3-catch.task':
+        'ネズミをたして、ネズミがマウスのポインターについていくようにしよう。\nネコはネズミをおいかけて、つかまえたら「つかまえた！」というようにしよう',
+    'gui.lessons.challenge.blocks-l3-catch.step1':
+        'スプライトペインの「スプライトをえらぶ」から、ネズミをたそう。ネズミは「Mouse1」というなまえのスプライトだよ。',
+    'gui.lessons.challenge.blocks-l3-catch.step2':
+        'ネズミに、「はたがおされたとき」「ずっと」「マウスのポインターへいく」をつなげよう。',
+    'gui.lessons.challenge.blocks-l3-catch.step3':
+        'スプライトペインでネコをえらぼう。ネコのプログラムは、ネコをえらんでからつくるよ。',
+    'gui.lessons.challenge.blocks-l3-catch.step4':
+        'ネコに、「はたがおされたとき」「ずっと」と、「へむける」「10 ほうごかす」をつなげよう。「へむける」の ▼ で「Mouse1」をえらぼう。',
+    'gui.lessons.challenge.blocks-l3-catch.step5':
+        '「ずっと」のなかに「もし〜なら」をいれて、みずいろの「しらべる」の「にふれた」をあなにいれよう。▼ で「Mouse1」をえらんで、なかに「いう」をいれよう。',
+    'gui.lessons.challenge.blocks-l3-catch.step6':
+        'みどりのはたをおして、ネズミをにがそう。できたら、ファイルメニューの「コンピューターにほぞんする」で、なまえをつけてほぞんしよう。',
+    'gui.lessons.challenge.blocks-l3-catch.debug1':
+        'ネコがマウスのほうへいくときは、「へむける」と「にふれた」の ▼ が「Mouse1」になっているかみよう。',
+    'gui.lessons.challenge.blocks-l3-catch.debug2':
+        'ネズミのプログラムを、ネコにかいていないかもみよう。いうもじは、ちがうもじでもいいよ。',
     'gui.lessons.challenge.blocks-l1-speak.task':
         'かくちょうきのう「おんせいごうせい」をたして、\nネコをおしたら「ボタンがおされました」としゃべるようにしよう',
     'gui.lessons.challenge.blocks-l1-speak.step1':
@@ -599,6 +697,14 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-message-list.debug2':
         '「こたえ」というもじがたまるときは、まるい「こたえ」のブロックをいれたかみよう。',
     // ふりかえりのクイズ（「できた！」の中に出す。courses.js の challengeQuiz）
+    'gui.lessons.challenge.blocks-l0-flag.quiz.question':
+        'はたを おしたら、ブロックが うえから じゅんに うごいたね。プログラムとは なにかな？',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice1':
+        'コンピューターに してほしい ことを、じゅんばんに ならべた めいれい',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice2': 'コンピューターの なかに はいっている え',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice3': 'ネコを うごかす ための でんち',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.explanation':
+        'プログラムは、コンピューターへの めいれいの ならび。りょうりの つくりかたの てじゅんの ように、かいた じゅんに コンピューターが うごかすよ。',
     'gui.lessons.challenge.blocks-l1-key-sound.quiz.question':
         'スペースキーでならせたね。こんかいできるようになったことは？',
     'gui.lessons.challenge.blocks-l1-key-sound.quiz.choice1': 'キーをおしたら、プログラムをうごかす',
@@ -750,7 +856,8 @@ export const en = {
         'Drag "move 10 steps" from the Block Palette to the big space on the right. That is the Code Area.',
     'gui.lessons.challenge.blocks-l0-snap.step2':
         'Snap "turn 15 degrees" under "move 10 steps". It clicks into place.',
-    'gui.lessons.challenge.blocks-l0-snap.step3': 'Click the blocks in the Code Area. Both run.',
+    'gui.lessons.challenge.blocks-l0-snap.step3':
+        'Click the blocks in the Code Area. Both run. If you snapped a wrong block, drag the lower block away to take it off.',
     'gui.lessons.challenge.blocks-l0-snap.debug1': 'If the blocks are apart, only one runs.',
     'gui.lessons.challenge.blocks-l0-snap.debug2': 'Click the blocks in the Code Area, not in the Block Palette.',
     'gui.lessons.challenge.blocks-l0-flag.name': 'Start with the Green Flag, then stop',
@@ -771,9 +878,11 @@ export const en = {
     'gui.lessons.challenge.blocks-l0-change-number.step3': 'Click the Green Flag. Does the cat move differently?',
     'gui.lessons.challenge.blocks-l0-change-number.debug1':
         'After you change the number and the ▼, click the Green Flag again.',
+    'gui.lessons.challenge.blocks-l0-change-number.debug2':
+        'You can also right-click a block you do not need and choose "Delete Block".',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'Visit the tabs',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'Shimaraby has 2 costumes. In the Costumes tab (the word "Costumes" at the top left), choose the 2nd costume.\nIn the Sounds tab (the word "Sounds" at the top left), click ▶ to hear the sound named "Chirp". Then go back to the Code tab (the word "Code" at the top left)',
+        'Shimaraby has 2 costumes. In the Costumes tab (the word "Costumes" at the top left), choose the 2nd costume.\nIn the Sounds tab (the word "Sounds" at the top left), click ▶ to hear the sound named "Chirp". Go back to the Code tab (the word "Code" at the top left), and at the end open the Ruby tab (the word "Ruby" at the top left)',
     'gui.lessons.challenge.blocks-l0-tabs.step1': 'Click the Costumes tab (the word "Costumes" at the top left).',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
         'Click the 2nd costume in the list on the left. Shimaraby on the stage changes.',
@@ -781,6 +890,8 @@ export const en = {
     'gui.lessons.challenge.blocks-l0-tabs.step4':
         'The sound named "Chirp" is chosen. Click ▶ (the play button) to hear it.',
     'gui.lessons.challenge.blocks-l0-tabs.step5': 'Click the Code tab (the word "Code" at the top left) to go back.',
+    'gui.lessons.challenge.blocks-l0-tabs.step6':
+        'At the end, click the Ruby tab (the word "Ruby" at the top left). You can write a program not only with blocks but also in text called Ruby. Here you can see the program you made with blocks written in Ruby.',
     'gui.lessons.challenge.blocks-l0-tabs.debug1': 'Look at the stage. Is Shimaraby showing the 2nd costume?',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.name': 'Add a friend and a backdrop',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.task':
@@ -858,6 +969,23 @@ export const en = {
         'If it switches only once, check that the blocks are inside the mouth of "repeat".',
     'gui.lessons.challenge.blocks-l1-repeat.debug2':
         'If it ends right away, check that "wait 1 seconds" is in there.',
+    // Chase / Catch (#2805)
+    'gui.lessons.challenge.blocks-l2-chase.name': 'Chase the mouse pointer',
+    'gui.lessons.challenge.blocks-l2-chase.task':
+        'When the green flag is clicked, make the cat\nchase the mouse pointer forever',
+    'gui.lessons.challenge.blocks-l2-chase.step1':
+        'Drag "when flag clicked" from the yellow Events to the Code Area.',
+    'gui.lessons.challenge.blocks-l2-chase.step2': 'Snap "forever" from the orange Control under the flag block.',
+    'gui.lessons.challenge.blocks-l2-chase.step3':
+        'Put "point towards mouse-pointer" from the blue Motion inside "forever". The cat turns to the mouse.',
+    'gui.lessons.challenge.blocks-l2-chase.step4':
+        'Snap "move 10 steps" under "point towards mouse-pointer". Turn, then move. Doing this forever makes the cat chase.',
+    'gui.lessons.challenge.blocks-l2-chase.step5':
+        'Click the green flag and move the mouse over the stage. To stop, click the red ● Stop button.',
+    'gui.lessons.challenge.blocks-l2-chase.debug1':
+        'If the cat turns only once, check that "point towards" and "move" are inside "forever".',
+    'gui.lessons.challenge.blocks-l2-chase.debug2':
+        'If the cat jumps to the mouse, use "point towards", not "go to".',
     'gui.lessons.challenge.blocks-l1-if.name': 'If ...',
     'gui.lessons.challenge.blocks-l1-if.task':
         'Make the cat say "That tickles!" when the mouse touches it,\nand "Touch me" when it does not',
@@ -874,6 +1002,7 @@ export const en = {
         'If the line does not change, check that there is one "say" inside "if" and one inside "else".',
     'gui.lessons.challenge.blocks-l1-if.debug2':
         'If it checks only once, check that the blocks are inside "forever".',
+    'gui.lessons.challenge.blocks-l1-if.debug3': 'If typing the words is hard, you can type other words.',
     'gui.lessons.challenge.blocks-l1-ask-answer.name': 'Ask and answer',
     'gui.lessons.challenge.blocks-l1-ask-answer.task':
         'Make the cat ask your name when it is clicked,\nthen say the name and how many seconds you took to answer',
@@ -893,6 +1022,7 @@ export const en = {
         'If the cat says the word "answer", check that you put in the round "answer" block instead of typing the word.',
     'gui.lessons.challenge.blocks-l1-ask-answer.debug2':
         'If the seconds are very large, check that "reset timer" comes before "ask and wait".',
+    'gui.lessons.challenge.blocks-l1-ask-answer.debug3': 'If typing your name is hard, you can type other letters.',
     'gui.lessons.challenge.blocks-l1-quiz.name': 'Make a quiz',
     'gui.lessons.challenge.blocks-l1-quiz.task':
         'Make the cat ask "4+3=?" when it is clicked,\nand say "Correct" for 7 and "Wrong" for anything else',
@@ -937,6 +1067,25 @@ export const en = {
         'If the penguin does not speak, check that the message in "broadcast" and in "when I receive" has the same name.',
     'gui.lessons.challenge.blocks-l1-broadcast.debug2':
         "Also check that you did not put the penguin's program on the cat.",
+    'gui.lessons.challenge.blocks-l3-catch.name': 'Catch the mouse',
+    'gui.lessons.challenge.blocks-l3-catch.task':
+        'Add a mouse that follows the mouse pointer.\nMake the cat chase the mouse and say "Caught you!" when it catches it',
+    'gui.lessons.challenge.blocks-l3-catch.step1':
+        'Add a mouse with "Choose a Sprite" in the Sprite Pane. The mouse is the sprite named "Mouse1".',
+    'gui.lessons.challenge.blocks-l3-catch.step2':
+        'On the mouse, snap "when flag clicked", "forever" and "go to mouse-pointer".',
+    'gui.lessons.challenge.blocks-l3-catch.step3':
+        "Choose the cat in the Sprite Pane. You make the cat's program after choosing the cat.",
+    'gui.lessons.challenge.blocks-l3-catch.step4':
+        'On the cat, snap "when flag clicked", "forever", "point towards" and "move 10 steps". Choose "Mouse1" in the ▼ of "point towards".',
+    'gui.lessons.challenge.blocks-l3-catch.step5':
+        'Put "if ... then" inside "forever" and put "touching?" from the light blue Sensing in its hole. Choose "Mouse1" in the ▼ and put "say" inside.',
+    'gui.lessons.challenge.blocks-l3-catch.step6':
+        'Click the green flag and let the mouse run. When it works, save it with a name with "Save to your computer" in the File menu.',
+    'gui.lessons.challenge.blocks-l3-catch.debug1':
+        'If the cat goes to the mouse pointer, check that the ▼ of "point towards" and "touching?" is "Mouse1".',
+    'gui.lessons.challenge.blocks-l3-catch.debug2':
+        "Also check that you did not put the mouse's program on the cat. The cat can say other words.",
     'gui.lessons.challenge.blocks-l1-speak.task':
         'Add the "Text to Speech" extension,\nand make the cat speak "The button was clicked"\nwhen it is clicked',
     'gui.lessons.challenge.blocks-l1-speak.step1':
@@ -960,6 +1109,13 @@ export const en = {
     'gui.lessons.challenge.blocks-l1-message-list.debug2':
         'If the word "answer" is kept, check that you put in the round "answer" block.',
     // ふりかえりのクイズ（「できた！」の中に出す。courses.js の challengeQuiz）
+    'gui.lessons.challenge.blocks-l0-flag.quiz.question':
+        'When you clicked the flag, the blocks ran from the top. What is a program?',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice1': 'Instructions for the computer, lined up in order',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice2': 'A picture inside the computer',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.choice3': 'A battery that moves the cat',
+    'gui.lessons.challenge.blocks-l0-flag.quiz.explanation':
+        'A program is a list of instructions for the computer. Like the steps of a recipe, the computer runs them in the order you wrote.',
     'gui.lessons.challenge.blocks-l1-key-sound.quiz.question':
         'You played a sound with the space key. What can you do now?',
     'gui.lessons.challenge.blocks-l1-key-sound.quiz.choice1': 'Start a program with a key press',

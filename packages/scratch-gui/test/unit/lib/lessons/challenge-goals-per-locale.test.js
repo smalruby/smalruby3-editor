@@ -165,6 +165,11 @@ const OPERATIONS = {
         await sleep(150);
         touch(false);
     },
+    // おいかけよう（#2805）: 旗で、ずっとマウスのポインターへ向けて進む
+    'blocks-l2-chase': async ({ vm }) => {
+        vm.greenFlag();
+        await sleep(150);
+    },
     'blocks-l1-ask-answer': async ({ click, answer }) => {
         await click();
         await answer('たろう');
@@ -185,6 +190,12 @@ const OPERATIONS = {
         }
     },
     'blocks-l1-broadcast': async ({ click }) => click(),
+    // つかまえよう（#2805）: ネコがネズミ（Mouse1）を追いかけて、ふれたら言う。ふれ方はレンダラーが無いので決める
+    'blocks-l3-catch': async ({ vm, cat }) => {
+        cat.isTouchingObject = (object) => object === 'Mouse1';
+        vm.greenFlag();
+        await sleep(150);
+    },
     'blocks-l1-speak': async ({ click }) => click(),
     'blocks-l1-message-list': async ({ vm, click, answer }) => {
         vm.greenFlag();
