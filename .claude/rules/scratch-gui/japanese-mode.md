@@ -1,3 +1,18 @@
+---
+paths:
+  - "packages/scratch-gui/src/**/*dncl*"
+  - "packages/scratch-gui/src/**/*dncl*/**"
+  - "packages/scratch-gui/src/**/*japanese*"
+  - "packages/scratch-gui/src/**/*japanese*/**"
+  - "packages/scratch-gui/src/components/problem-settings-modal/**"
+  - "packages/scratch-gui/test/**/*dncl*"
+  - "packages/scratch-gui/test/**/*dncl*/**"
+  - "packages/scratch-gui/test/**/*japanese*"
+  - "packages/ja-notation/**"
+  - "docs/dncl/**"
+  - "docs/smalruby-dncl-spec*"
+---
+
 # 日本語モード（DNCL モード）の方針
 
 `packages/scratch-gui/src/lib/dncl/`、`src/containers/ruby-tab/dncl-*.js`、`src/lib/genai-dncl-prompt.js`、

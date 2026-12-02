@@ -1,3 +1,13 @@
+---
+paths:
+  - "tools/autopilot/**"
+  - "bin/autopilot-*"
+  - "bin/bot-*"
+  - "docs/autopilot/**"
+  - ".claude/skills/autopilot/**"
+  - ".claude/skills/check-autopilot/**"
+---
+
 # autopilot — 開発規約（コード規約・不変条件）
 
 `tools/autopilot/`（+ `bin/autopilot-worktree` / `bin/autopilot-push` /

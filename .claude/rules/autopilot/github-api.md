@@ -1,3 +1,13 @@
+---
+paths:
+  - "tools/autopilot/**"
+  - "bin/autopilot-*"
+  - "bin/bot-*"
+  - "docs/autopilot/**"
+  - ".claude/skills/autopilot/**"
+  - ".claude/skills/check-autopilot/**"
+---
+
 # autopilot — GitHub API 予算・認証経路の規約
 
 daemon は常駐で GitHub をポーリングするため、**API レート予算が設計制約**

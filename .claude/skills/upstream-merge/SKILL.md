@@ -10,7 +10,8 @@ upstream scratch-editor の変更を Smalruby fork に取り込む半自動ワ�
 > ⚠️ **必読・絶対ルール**: 差分比較の基準は **release タグ / recorded `lastMerge.upstreamCommit`**。
 > ghq ローカルの `develop` は stale で誤判定の原因になる（develop-trap、過去2回発生）。また
 > `postMergeReverts` に登録された pre-spork 残債は lost-fix ではない。詳細:
-> `.claude/rules/upstream-tracking.md`。
+> `.claude/rules/upstream-tracking.md`。始める前に、これと `.claude/rules/upstream-cherry-pick.md` を Read する
+> （どちらも paths 付きで、自動では読み込まれないことがある）。
 
 ## ワークフロー全体像
 

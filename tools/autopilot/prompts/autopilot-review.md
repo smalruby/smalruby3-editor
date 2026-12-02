@@ -73,6 +73,25 @@ for area in $AREAS; do
 done
 ```
 
+続けて、変更ファイルに `paths:` が合うルールを読む（`scopedRuleFilesFor`・純粋関数）。paths の付いたルールは
+ファイルを Read / Edit したときにしか読み込まれず、差分を `gh pr diff` で読むレビューでは読み込まれない。
+分野のフォルダの外にあるルールもここで拾う（例: scratch-vm のメッシュの変更 → `scratch-gui/mesh.md`、
+`packages/ja-notation/` → `scratch-gui/japanese-mode.md`、`.upstream-merge-history.json` → `upstream-*.md`）:
+
+```bash
+node -e '
+const fs = require("fs");
+const { rulePathPatterns, scopedRuleFilesFor } = require("./tools/autopilot/src/phases.js");
+const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
+const rules = fs.readdirSync(".claude/rules", { recursive: true })
+  .filter(f => f.endsWith(".md")).map(f => ".claude/rules/" + f)
+  .map(file => ({ file, patterns: rulePathPatterns(fs.readFileSync(file, "utf8")) }));
+console.log(scopedRuleFilesFor(files, rules).join("\n"));
+' <<< "$FILES" | while read -r f; do [ -n "$f" ] && cat "$f"; done
+```
+
+上の 2 つで同じファイルが 2 回出ることがあるが、害は無い。
+
 `.claude/rules/` 直下の一般規約（`code-style.md` / `git-workflow.md` / `documentation.md` /
 `env-file.md` / `supply-chain-security.md` / `github-app-bot.md` 等。`CLAUDE.md` にも要約あり）は
 touch した領域に関わらず**常に**前提として踏まえる。触った領域が `$AREAS` に無い場合（root 直下の

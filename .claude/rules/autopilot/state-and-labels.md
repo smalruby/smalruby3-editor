@@ -1,3 +1,13 @@
+---
+paths:
+  - "tools/autopilot/**"
+  - "bin/autopilot-*"
+  - "bin/bot-*"
+  - "docs/autopilot/**"
+  - ".claude/skills/autopilot/**"
+  - ".claude/skills/check-autopilot/**"
+---
+
 # autopilot — 状態機械・ラベル・単一ライターの規約
 
 状態遷移の**正準表と不変条件の解説**は `docs/autopilot/state-machine.md`。本ファイルは

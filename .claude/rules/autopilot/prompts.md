@@ -1,3 +1,13 @@
+---
+paths:
+  - "tools/autopilot/**"
+  - "bin/autopilot-*"
+  - "bin/bot-*"
+  - "docs/autopilot/**"
+  - ".claude/skills/autopilot/**"
+  - ".claude/skills/check-autopilot/**"
+---
+
 # autopilot — フェーズプロンプト・ディレクティブ・worktree の規約
 
 ## プロンプトは Skill ではない
@@ -36,8 +46,9 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 正確性・セキュリティ・再利用/簡潔性/効率・`.claude/rules` 準拠・テスト/DoD 整合）で行う。
 
 `.claude/rules` 準拠は「読んだつもり」にならないよう、変更ファイルから `phases.js` の
-`touchedRuleAreas`（純粋関数）で touch する `.claude/rules/<area>/` を機械的に導いてから読む
-（#921）。指摘は Must / Question / FYI に 3 分類し、**1 回のレビューの全指摘を 1 コメントに
+`touchedRuleAreas`（純粋関数）で touch する `.claude/rules/<area>/` を機械的に導き、さらに
+`scopedRuleFilesFor` で変更ファイルに `paths:` が合うルールも選んでから読む（#921。paths 付きのルールは
+差分を読むだけでは読み込まれない）。指摘は Must / Question / FYI に 3 分類し、**1 回のレビューの全指摘を 1 コメントに
 まとめる**（`renderReviewFindingsComment`。先頭マーカー `<!-- autopilot-review-findings round=N -->`・
 2 行目に件数サマリ・各指摘に `**[M1]**` / `**[Q1]**` / `**[FYI1]**` の連番 ID。再レビューは
 `nextReviewFindingNumbers` で連番を継続・#1248）。指摘ごとの別コメントや別のサマリコメントを

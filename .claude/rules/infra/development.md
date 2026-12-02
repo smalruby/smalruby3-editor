@@ -1,8 +1,6 @@
 ---
 paths:
-  - "infra/"
-  - "infra/*"
-  - "infra/Dockerfile"
+  - "infra/**"
 ---
 
 # Infrastructure Development (infra/)
