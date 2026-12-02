@@ -232,7 +232,7 @@ jobs:
       ))
     strategy:
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
@@ -272,7 +272,7 @@ jobs:
         env:
           JEST_JUNIT_OUTPUT_DIR: packages/scratch-gui/test-results
         run: >-
-          npm run test:integration --workspace=packages/scratch-gui -- --shard=${{ matrix.shard }}/2
+          npm run test:integration --workspace=packages/scratch-gui -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --reporters=default --reporters=github-actions --reporters=jest-junit
           --json --outputFile=jest-results.json
       - name: List failed scratch-gui Integration Tests
