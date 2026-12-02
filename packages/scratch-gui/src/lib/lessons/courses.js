@@ -4679,7 +4679,8 @@ const CATCH_FALL_BLOCKS = {
         { opcode: 'motion_changeyby', inputs: { DY: -5 } },
     ],
     looks: ['looks_show', 'looks_hide'],
-    sensing: [{ opcode: 'sensing_touchingobject', fields: { TOUCHINGOBJECTMENU: '_edge_' } }],
+    // 「[端 ▼] に触れた」のメニューは入力の影なので inputs に書く（block-defaults.js）
+    sensing: [{ opcode: 'sensing_touchingobject', inputs: { TOUCHINGOBJECTMENU: '_edge_' } }],
 };
 const catchFallingY = { opcode: 'motion_changeyby', args: { DY: { lt: 0 } } };
 
@@ -4765,10 +4766,8 @@ const catchLesson1 = defineLesson({
                     'looks_show',
                     'looks_hide',
                 ],
-                sensing: [
-                    { opcode: 'sensing_touchingobject', fields: { TOUCHINGOBJECTMENU: '_edge_' } },
-                    { opcode: 'sensing_touchingobject', fields: { TOUCHINGOBJECTMENU: CATCH_BOWL } },
-                ],
+                // パレットの初期値は opcode ごとに 1 つ。「端に触れた」は始めのプログラムに入っているので、Bowl にする
+                sensing: [{ opcode: 'sensing_touchingobject', inputs: { TOUCHINGOBJECTMENU: CATCH_BOWL } }],
             },
             steps: withTitles('catch-l1-catch', [
                 {

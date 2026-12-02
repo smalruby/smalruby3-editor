@@ -73,9 +73,17 @@ const applyToBlock = (block, def) => {
     Object.entries(def.inputs || {}).forEach(([name, value]) => {
         const input = childrenNamed(block, 'value', name)[0];
         const shadow = input && Array.from(input.children).find((c) => c.tagName.toLowerCase() === 'shadow');
-        const field = shadow && Array.from(shadow.children).find((c) => c.tagName.toLowerCase() === 'field');
         // 影の無い入力（「もし」の六角形の穴など）は、どの影を置くか決められないので何もしない
-        if (field) field.textContent = value;
+        if (!shadow) return;
+        let field = Array.from(shadow.children).find((c) => c.tagName.toLowerCase() === 'field');
+        if (!field) {
+            // フィールドを書いていないメニューの影（「[マウスのポインター ▼] に触れた」など）は足す。
+            // メニューの影のフィールドは、入力と同じ名前（TOUCHINGOBJECTMENU など）
+            field = block.ownerDocument.createElementNS(shadow.namespaceURI, 'field');
+            field.setAttribute('name', name);
+            shadow.appendChild(field);
+        }
+        field.textContent = value;
     });
 };
 

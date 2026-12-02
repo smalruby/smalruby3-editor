@@ -3,6 +3,7 @@
  * スクリプトの実行を答えのプログラムどおりに記録して、goal を満たす／満たさないを確かめる。本物の VM で code を
  * 動かすのは challenge-goals-per-locale-catch.test.js。
  */
+import { allowedBlockDefaults } from '../../../../src/lib/lessons/block-defaults';
 import {
     COURSE_CATEGORIES,
     COURSES,
@@ -110,6 +111,19 @@ describe('course "キャッチゲームをつくろう" (#2798)', () => {
         expect(localizeCode(challenge('catch-l1-score').code, 'ja-Hira')).toMatch(/\$とくてん \+= 1/);
         expect(localizeCode(challenge('catch-l1-clone').code, 'en')).toMatch(
             /create_clone\("_myself_"\)[\s\S]*when_start_as_a_clone do[\s\S]*delete_this_clone/,
+        );
+    });
+
+    test('the palette starts "touching" with the edge in 2 and the bowl in 3 (the menu is a shadow input)', () => {
+        const touching = (id) =>
+            allowedBlockDefaults(challenge(id).allowedBlocks, 'ja').sensing_touchingobject.inputs.TOUCHINGOBJECTMENU;
+        expect(touching('catch-l1-fall')).toBe('_edge_');
+        expect(touching('catch-l1-catch')).toBe('Bowl');
+        expect(allowedBlockDefaults(challenge('catch-l1-catch').allowedBlocks, 'en').looks_sayforsecs.inputs).toEqual(
+            {
+                MESSAGE: 'Caught!',
+                SECS: '1',
+            },
         );
     });
 
