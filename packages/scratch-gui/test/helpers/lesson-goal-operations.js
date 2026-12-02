@@ -13,13 +13,13 @@ export const L4_SEND_REPEAT =
     'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
     '    broadcast("シマラビのメッセージ")\n    ask($シマラビのメッセージ)\n  end\nend\n';
 
-// チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
 // 音楽のブロックは拍の数だけ待つ（既定のテンポ 60 では 1 拍 1 秒）。テンポは作品（ステージ）のもの
 export const rhythmFlag = async (vm, stage) => {
     stage.tempo = 500;
     vm.greenFlag();
 };
 
+// チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
 export const OPERATIONS = {
     'blocks-l1-key-sound': async ({ press }) => press(' '),
     'blocks-l1-arrow-move': async ({ press }) => {
