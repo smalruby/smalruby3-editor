@@ -25,7 +25,8 @@
 
 ## 機械の見張り
 
-`scripts/check-education-content.mjs` が、上の 2 つ（試験・採点のファイル名と、`assignments/` の禁止の語）を見つけたら落とす。
+`scripts/check-education-content.mjs` が、試験・採点のファイル名を見つけたら落とす。公開の原本の禁止の語は
+`assignments/src/check-public.mjs` が一覧を持って検査し（一覧はそこ 1 か所だけ）、上のスクリプトがそれも呼ぶ。
 CI（`npm run lint` の `lint:secrets`）・`bin/lint-changed`・コミット前の検査（`.husky/pre-commit`）で走る。
 落ちたら、検査を緩めずに、ファイルを `education` へ移すか文を直す。
 
