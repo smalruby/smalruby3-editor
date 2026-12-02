@@ -2068,6 +2068,10 @@ export default {
     'gui.smalrubyConsole.goToLine': 'Go to line {label}',
     'gui.dnclRuntimeWarning.indexOutOfRange':
         '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+    'gui.dnclRuntimeWarning.indexNotInteger':
+        '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+    'gui.dnclRuntimeWarning.listLimit':
+        '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
     'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',

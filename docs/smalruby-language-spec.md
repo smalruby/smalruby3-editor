@@ -40,6 +40,8 @@ Smalruby is a Ruby subset with methods corresponding to MIT Scratch 3.0 visual p
 | `/` by zero | `1 / 0` → `Infinity` | An error (`ZeroDivisionError`) | The "( ) / ( )" block does not raise an error |
 | Reading with an index out of range (strings and arrays) | `"abc"[5]` → `""`, `[1, 2][5]` → `""` (an empty value) | `nil` | The "letter ( ) of ( )" and "item ( ) of (list)" blocks give an empty value out of range |
 | A negative index | `"abc"[-1]` → `""`, `a[-1]` → `""` (an empty value) | `"c"`, the last item (counted from the end) | The Scratch blocks do not count from the end |
+| An index that is not an integer | `a[1.5]` is `a[1]`, `a[-0.5]` → `""` (rounded down) | `a[1]`, `a[0]` (rounded toward zero) | The blocks with an index round it down |
+| The most items of an array | Up to 200000. `push` on a full array does nothing, and `insert` removes the last item to make room | No limit | A Scratch list has up to 200000 items |
 | Replacing, deleting or inserting with an index out of range | `a[5] = 1`, `a.delete_at(5)` and `a.insert(5, 1)` do nothing | Replacing and inserting grow the array, filling the gap with `nil` | The "replace", "delete" and "insert" blocks do nothing out of range |
 
 `%` gives the same value as Ruby, even with negative numbers (`-7 % 2` → `1`, `7 % -2` → `-1`).
