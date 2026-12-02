@@ -2635,6 +2635,13 @@ $seat-tile-min: 36px;
     margin-top: 0.15rem;
 }
 
+.lesson-course-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
 .lesson-course-filters {
     display: flex;
     flex-wrap: wrap;
@@ -2677,8 +2684,8 @@ $seat-tile-min: 36px;
 
 .lesson-course-list {
     flex: 0 0 auto;
-    /* 2 行と少し: 下にまだあることが見え、チャレンジの一覧の高さを残す。 */
-    max-height: 5.6rem;
+    /* 2 行と少し: 3 行めの頭がのぞいて下にまだあることが見え、チャレンジの一覧の高さを残す。 */
+    max-height: 6.4rem;
     overflow-y: auto;
     display: flex;
     flex-direction: column;

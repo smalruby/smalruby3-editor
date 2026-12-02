@@ -839,7 +839,7 @@ export default {
         '{total} challenges ({required} required · {advanced} advanced)',
     'gui.classroom.lessonCourses.equipment.microbit': 'Needs a micro:bit',
     'gui.classroom.lessonCourses.equipment.studuino': 'Needs a Studuino',
-    'gui.classroom.lessonCourses.empty': 'No course matches. Choose「All」to see every course.',
+    'gui.classroom.lessonCourses.empty': 'No course matches. Choose "All" to see every course.',
     'gui.classroom.lessonSettings.course': 'Course',
     'gui.classroom.lessonSettings.challengesHint':
         "Choosing a course adds all its challenges with the lesson's marks: ★ required (A) and ☆ advanced (S). Uncheck the ones you don't need and press a mark to switch it. Students see only the chosen challenges, in the lesson order.",

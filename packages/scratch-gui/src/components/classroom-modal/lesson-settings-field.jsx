@@ -344,15 +344,17 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
                 <div className={styles.lessonPanel} data-testid="classroom-lesson-panel" style={placement}>
                     <PanelCloseButton testId="classroom-lesson-close" onClick={handleClose} />
                     <div className={settingClass('course')}>
-                        <span className={styles.assignmentOptionLabel}>
-                            <FormattedMessage
-                                defaultMessage="Course"
-                                description="Assignment editor: label of the lesson course list"
-                                id="gui.classroom.lessonSettings.course"
-                            />
-                        </span>
                         <LessonCoursePicker
                             disabled={disabled}
+                            label={
+                                <span className={styles.assignmentOptionLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Course"
+                                        description="Assignment editor: label of the lesson course list"
+                                        id="gui.classroom.lessonSettings.course"
+                                    />
+                                </span>
+                            }
                             noneLabel={intl.formatMessage(lessonMessages.summaryNone)}
                             selectedId={draft ? draft.courseId : null}
                             unknownLabel={intl.formatMessage(lessonMessages.unknownCourse)}

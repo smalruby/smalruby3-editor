@@ -71,7 +71,7 @@ const messages = defineMessages({
         id: 'gui.classroom.lessonCourses.equipment.studuino',
     },
     empty: {
-        defaultMessage: 'No course matches. Choose「All」to see every course.',
+        defaultMessage: 'No course matches. Choose "All" to see every course.',
         description: 'Assignment editor: no course matches the chips',
         id: 'gui.classroom.lessonCourses.empty',
     },
@@ -102,7 +102,7 @@ Chip.propTypes = {
 
 const ALL = 'all';
 
-const LessonCoursePicker = ({ disabled, noneLabel, selectedId, unknownLabel, onSelect }) => {
+const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLabel, onSelect }) => {
     const intl = useIntl();
     const [audience, setAudience] = useState(ALL);
     const [category, setCategory] = useState(null);
@@ -133,6 +133,18 @@ const LessonCoursePicker = ({ disabled, noneLabel, selectedId, unknownLabel, onS
 
     return (
         <div className={styles.lessonCoursePicker} data-testid="classroom-lesson-course">
+            {/* 「レッスンを使わない」 sits on the label's line so the chips fit on one line at 1300px. */}
+            <div className={styles.lessonCourseHead}>
+                {label}
+                <Chip
+                    disabled={disabled}
+                    label={noneLabel}
+                    pressed={!selectedId}
+                    testId="classroom-lesson-course-none"
+                    value=""
+                    onClick={handleNone}
+                />
+            </div>
             <div className={styles.lessonCourseFilters}>
                 <span className={styles.lessonCourseFilterLabel}>{intl.formatMessage(messages.audience)}</span>
                 {AUDIENCE_FILTERS.map((f) => (
@@ -156,14 +168,6 @@ const LessonCoursePicker = ({ disabled, noneLabel, selectedId, unknownLabel, onS
                         onClick={handleCategory}
                     />
                 ))}
-                <Chip
-                    disabled={disabled}
-                    label={noneLabel}
-                    pressed={!selectedId}
-                    testId="classroom-lesson-course-none"
-                    value=""
-                    onClick={handleNone}
-                />
             </div>
             {/* Only this frame scrolls (the courses are a list: R6 exception). */}
             <div className={styles.lessonCourseList} data-testid="classroom-lesson-course-list" role="list">
@@ -199,18 +203,20 @@ const LessonCoursePicker = ({ disabled, noneLabel, selectedId, unknownLabel, onS
                         </div>
                     );
                 })}
-                {rows.length === 0 && !unknown && (
-                    <p className={styles.lessonHint} data-testid="classroom-lesson-course-empty">
-                        {intl.formatMessage(messages.empty)}
-                    </p>
-                )}
             </div>
+            {rows.length === 0 && !unknown && (
+                <p className={styles.lessonHint} data-testid="classroom-lesson-course-empty">
+                    {intl.formatMessage(messages.empty)}
+                </p>
+            )}
         </div>
     );
 };
 
 LessonCoursePicker.propTypes = {
     disabled: PropTypes.bool,
+    // The「コース」label, shown on the same line as「レッスンを使わない」
+    label: PropTypes.node,
     // 「レッスンを使わない」
     noneLabel: PropTypes.string.isRequired,
     // The draft's course id (null = no lesson).
