@@ -3,3 +3,5 @@
 
 # Stop commits that contain a real DEV_BYPASS_TOKEN value (#1393)
 node scripts/check-dev-bypass-token.mjs --staged
+# Stop exam and grading material from entering this public repository (#2758)
+node scripts/check-education-content.mjs --staged
