@@ -819,6 +819,10 @@ class Blocks extends React.Component {
      * @returns {?Array.<string>} allowed opcodes.
      */
     getDynamicCategoryAllowedIds () {
+        // === Smalruby: Start of studuino mode palette ===
+        // The Studuino mode has the highest priority (docs/studuino-mode/README.md), also over the Japanese mode
+        if (this.props.studuinoMode) return STUDUINO_ALLOWED_BLOCKS.slice();
+        // === Smalruby: End of studuino mode palette ===
         if (this.props.dnclMode) return DNCL_ALLOWED_BLOCKS;
         return this.getTutorialAllowedBlockIds();
     }

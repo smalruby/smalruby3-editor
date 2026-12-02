@@ -1705,7 +1705,7 @@ export default {
     'gui.connection.smalrubotS1Initial.connectDescription': 'Connect to a Studuino with firmware already written.',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'Write firmware (for teachers)',
     'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
-        'Only once for each new Studuino. Students do not need this.',
+        'For a new Studuino, and after writing a program in the Studuino mode.',
     'gui.connection.smalrubotS1Initial.practice': 'No ArtecRobo (Studuino)? Click here',
     'gui.connection.smalrubotS1Initial.practiceDescription':
         'Close this window and go on with the practice board shown at the upper right of the code area.',
@@ -1836,7 +1836,7 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': 'stopped',
     'gui.studuinoPracticeBoard.servo': 'Servo motor ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}°',
-    'gui.studuinoModePracticeBoard.title': 'Practice board (Studuino mode)',
+    'gui.studuinoModePracticeBoard.title': 'Board (Studuino mode)',
     'gui.studuinoModePracticeBoard.note':
         'Click a block or a script, or press "Try the flag script", to run it on this board. The green flag writes the program to the Studuino.',
     'gui.studuinoModePracticeBoard.try': 'Try the flag script',

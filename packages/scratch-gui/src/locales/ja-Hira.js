@@ -99,7 +99,7 @@ export default {
     'gui.studuinoPortSettings.trademark':
         'Studuino®（スタディーノ）はかぶしきがいしゃアーテックのとうろくしょうひょうです。',
     'gui.studuinoPortSettings.part.servoMotor': 'サーボモーター',
-    'gui.studuinoPortSettings.part.dcMotor': 'DC モーター',
+    'gui.studuinoPortSettings.part.dcMotor': 'DCモーター',
     'gui.studuinoPortSettings.part.led': 'LED',
     'gui.studuinoPortSettings.part.buzzer': 'ブザー',
     'gui.studuinoPortSettings.part.lightSensor': 'ひかりセンサー',
@@ -1730,8 +1730,8 @@ export default {
     'smalrubotS1.setArmCalibration': 'アーム（サーボモーター D10）を [DEGREE] どちょうせいする',
     // Studuino モードの部品のブロック（#2216）
     'smalrubotS1.studuino.part.servoMotor': 'サーボモーター',
-    'smalrubotS1.studuino.part.dcMotor': 'DC (ディーシー) モーター',
-    'smalrubotS1.studuino.part.led': 'LED (エルイーディー)',
+    'smalrubotS1.studuino.part.dcMotor': 'DCモーター',
+    'smalrubotS1.studuino.part.led': 'LED',
     'smalrubotS1.studuino.part.buzzer': 'ブザー',
     'smalrubotS1.studuino.part.lightSensor': 'ひかりセンサー',
     'smalrubotS1.studuino.part.soundSensor': 'おとセンサー',
@@ -2063,7 +2063,7 @@ export default {
         'ファームウェアがかきこまれているスタディーノにせつぞくします。',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'ファームウェアをかきこむ（せんせいよう）',
     'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
-        'あたらしいスタディーノごとに 1 かいだけおこないます。せいとはつかいません。',
+        'あたらしいスタディーノと、Studuino モードでかきこんだあとにおこないます。',
     'gui.connection.smalrubotS1Initial.practice': 'アーテックロボ（スタディーノ）がないひとはこちら',
     'gui.connection.smalrubotS1Initial.practiceDescription':
         'このがめんをとじて、コードエリアのみぎうえにでるれんしゅうようのきばんですすめます。',
@@ -2222,7 +2222,7 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': 'ていし',
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}ど',
-    'gui.studuinoModePracticeBoard.title': 'れんしゅうようのきばん（Studuino モード）',
+    'gui.studuinoModePracticeBoard.title': 'きばん（Studuino モード）',
     'gui.studuinoModePracticeBoard.note':
         'ブロックやスクリプトをクリックするか、［はたのスクリプトをためす］をおすと、このれんしゅうようのきばんでうごきます。みどりのはたは Studuino へのかきこみです。',
     'gui.studuinoModePracticeBoard.try': 'はたのスクリプトをためす',

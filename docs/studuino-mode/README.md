@@ -739,6 +739,11 @@ Content-Type: application/json
 - **値は Studuino IR の決まりに合わせる**（範囲に収めてから四捨五入）: DC モーターの速さ 0〜255、サーボ 0〜180 度、
   ブザー 130〜4186 Hz。予約は積み重なり（同じポートはあとの角度）、「動かす」で全部いっしょに動かして空にする。
   「M 秒で動かす」は、いまの角度から時間に比例して動かす。旗のスクリプトを始めると予約は空になる（電源を入れたときと同じ）。
+- **印**: DC モーターは通常モードの練習用の基板と同じ絵（正転 = 右回りの矢印・逆転 = 左回りの矢印・ブレーキ / 惰性 /
+  停止 = 四角）で、状態の文字も同じ色にする。ブザーは「♪」（鳴っているあいだは正転と同じ色）。
+- パネルの題は 1300×600 でも 1 行に収まるよう短くする（「基板（Studuino モード）」。ひらがなは「きばん（Studuino モード）」）。
+- レッスンの「できた！」とヒントの吹き出しは、通常モードのパネルと同じく、このパネル（とひらくボタン）を避ける
+  （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
 - **停止**で LED・ブザーを消し、DC モーターを止める（サーボの角度は残す）。
 - **割り当てていないポート・別の部品のポート** への命令は何もしない（書きこみでは使えないブロックになるもの）。
 - **実機（つないで動かすファームウェア）には送らない**。部品のブロックは書きこんで動かすためのもので、
@@ -758,6 +763,8 @@ Content-Type: application/json
 | `studuino-mode-practice-board-try` | ［旗のスクリプトを試す］ |
 | `studuino-mode-practice-board-close` / `-open` | たたむ / ひらく |
 | `studuino-mode-practice-board-sensor-<ポート>` | センサーのスライダー（ポートは大文字。例 `-A6`） |
+| `studuino-mode-practice-board-motor-<ポート>-icon` | DC モーターの絵（`data-icon` は `normal` / `reverse` / `stop`） |
+| `studuino-mode-practice-board-buzzer-<ポート>-icon` | ブザーの「♪」 |
 | `studuino-mode-practice-board-press-<ポート>` | タッチセンサー・ボタンの［押す］ |
 | `studuino-mode-practice-board-value-<ポート>` | センサーの値 |
 | `studuino-mode-practice-board-part-<ポート>` | 仕事を行う部分の行（`data-state`） |
@@ -784,6 +791,8 @@ Studuino モードで書きこむと、パソコンから操作するための�
   その画面の［ファームウェア書き込み］の上に「Studuino モードで書きこんだあとは、パソコンから操作するためのプログラム
   （ファームウェア）を書きもどしてください」を出す（`connection-error-flash-firmware-hint`）。押すといまのファームウェアの
   書きこみのモーダルが開く（ボタン 1 つで書きこみまで進む形ではない）。
+- 接続の最初の画面の［ファームウェアを書き込む（先生用）］の説明も、「新しい Studuino と、Studuino モードで書きこんだあとに
+  行います」とし、書きもどしにも使うことが分かるようにする。
 
 ## ライブラリとライセンス（S7）
 

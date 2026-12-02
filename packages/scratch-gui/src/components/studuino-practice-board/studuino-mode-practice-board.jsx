@@ -15,8 +15,9 @@ import { ANALOG_MAX, ANALOG_MIN, MotorIcon, ServoNeedle, TouchButton } from './s
 const messages = defineMessages({
     title: {
         id: 'gui.studuinoModePracticeBoard.title',
-        description: 'Title of the practice board panel in the Studuino mode',
-        defaultMessage: 'Practice board (Studuino mode)',
+        // 1300×600 で 1 行に収める（パネルの幅 14rem から閉じるボタンを引いた約 180px。通常の題と同じ考え方で短くする）
+        description: 'Title of the practice board panel in the Studuino mode (keep it short: one line in the panel)',
+        defaultMessage: 'Board (Studuino mode)',
     },
     note: {
         id: 'gui.studuinoModePracticeBoard.note',

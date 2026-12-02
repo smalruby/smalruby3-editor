@@ -842,13 +842,17 @@ describe('control course with the infrared sensor as the base (#2674)', () => {
 // アルファベット（LED・DC）はそのまま書き、ブロック・メニュー・練習用の基板・コースの文で同じ名前にそろえる
 describe('control course ja-Hira names of the parts (#2675)', () => {
     const READINGS = /フォトリフレクタ|エルイーディー|ディーシー|DC モーター/;
+    // Studuino モードの赤外線の部品名を教科書の名前（赤外線センサー）にするかは人間の判断待ち（#2163 の別の sub-issue）。
+    // 決まるまでは今の名前（せきがいせんフォトリフレクタ）のまま、この確かめから外す
+    const PENDING_KEYS = ['smalrubotS1.studuino.part.irPhotoreflector'];
     const hiraKeys = Object.keys(jaHira).filter(
         (key) =>
-            key.startsWith('smalrubotS1.') ||
-            key.startsWith('gui.studuinoPracticeBoard.') ||
-            key.startsWith('gui.lessons.challenge.ctrl-') ||
-            key.startsWith('gui.lessons.lesson.ctrl-') ||
-            key.startsWith('gui.lessons.activityDiagram.studuino.'),
+            !PENDING_KEYS.includes(key) &&
+            (key.startsWith('smalrubotS1.') ||
+                key.startsWith('gui.studuinoPracticeBoard.') ||
+                key.startsWith('gui.lessons.challenge.ctrl-') ||
+                key.startsWith('gui.lessons.lesson.ctrl-') ||
+                key.startsWith('gui.lessons.activityDiagram.studuino.')),
     );
 
     test('the blocks, the menus, the practice board and the texts have no reading in parentheses', () => {
@@ -864,5 +868,12 @@ describe('control course ja-Hira names of the parts (#2675)', () => {
         expect(jaHira['gui.studuinoPracticeBoard.led']).toBe('LED ({port})');
         expect(jaHira['gui.studuinoPracticeBoard.motor']).toBe('DCモーター ({port})');
         expect(jaHira['smalrubotS1.controlMotor']).toBe('DCモーター [MOTOR] を [DIRECTION]');
+    });
+
+    test('the Studuino mode uses the same names as the practice board (#2801)', () => {
+        expect(jaHira['smalrubotS1.studuino.part.dcMotor']).toBe('DCモーター');
+        expect(jaHira['smalrubotS1.studuino.part.led']).toBe('LED');
+        expect(jaHira['gui.studuinoPortSettings.part.dcMotor']).toBe('DCモーター');
+        expect(ja['gui.studuinoPortSettings.part.dcMotor']).toBe('DCモーター');
     });
 });

@@ -92,7 +92,7 @@ export default {
     'gui.studuinoPortSettings.assign': '割り当て',
     'gui.studuinoPortSettings.trademark': 'Studuino®（スタディーノ）は株式会社アーテックの登録商標です。',
     'gui.studuinoPortSettings.part.servoMotor': 'サーボモーター',
-    'gui.studuinoPortSettings.part.dcMotor': 'DC モーター',
+    'gui.studuinoPortSettings.part.dcMotor': 'DCモーター',
     'gui.studuinoPortSettings.part.led': 'LED',
     'gui.studuinoPortSettings.part.buzzer': 'ブザー',
     'gui.studuinoPortSettings.part.lightSensor': '光センサー',
@@ -2002,7 +2002,7 @@ export default {
         'ファームウェアが書き込まれている Studuino に接続します。',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'ファームウェアを書き込む（先生用）',
     'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
-        '新しい Studuino ごとに 1 回だけ行います。生徒は使いません。',
+        '新しい Studuino と、Studuino モードで書きこんだあとに行います。',
     'gui.connection.smalrubotS1Initial.practice': 'アーテックロボ（Studuino）が無い人はこちら',
     'gui.connection.smalrubotS1Initial.practiceDescription':
         'この画面を閉じて、コードエリアの右上に出る練習用の基板で進めます。',
@@ -2159,7 +2159,7 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': '停止',
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}度',
-    'gui.studuinoModePracticeBoard.title': '練習用の基板（Studuino モード）',
+    'gui.studuinoModePracticeBoard.title': '基板（Studuino モード）',
     'gui.studuinoModePracticeBoard.note':
         'ブロックやスクリプトをクリックするか、［旗のスクリプトを試す］を押すと、この練習用の基板で動きます。緑の旗は Studuino への書きこみです。',
     'gui.studuinoModePracticeBoard.try': '旗のスクリプトを試す',
