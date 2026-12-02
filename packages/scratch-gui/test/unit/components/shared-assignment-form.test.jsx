@@ -117,6 +117,82 @@ describe('SharedAssignmentForm (issue #1069)', () => {
         expect(byTestId('shared-form-author-affiliation')).toHaveValue('島根県');
     });
 
+    test('every field has a visible label and placeholders are only examples (#2791 A5)', () => {
+        renderForm();
+        const ids = [
+            'shared-form-title',
+            'shared-form-summary',
+            'shared-form-level',
+            'shared-form-subject',
+            'shared-form-lesson-count',
+            'shared-form-tags',
+            'shared-form-url',
+            'shared-form-author-name',
+            'shared-form-author-affiliation',
+        ];
+        ids.forEach((id) => {
+            const label = byTestId(id).closest('label');
+            expect(label).not.toBeNull();
+            // ラベルの文字は入力欄の外にある（値を入れても消えない）。
+            expect(label.textContent.trim().length).toBeGreaterThan(0);
+            const placeholder = byTestId(id).getAttribute('placeholder');
+            if (placeholder) expect(placeholder.startsWith('e.g.')).toBe(true);
+        });
+        expect(byTestId('shared-form-summary').closest('label').textContent).toContain('(optional)');
+        expect(byTestId('shared-form-title').closest('label').textContent).not.toContain('(optional)');
+    });
+
+    test('folds the rarely changed fields and shows their current values while closed (#2791 A8・R3)', () => {
+        window.localStorage.setItem(
+            'smalruby:sharedAuthorProfile',
+            JSON.stringify({ authorName: 'るびお', authorAffiliation: '島根県' }),
+        );
+        renderForm();
+        const advanced = byTestId('shared-form-advanced');
+        expect(advanced.tagName).toBe('DETAILS');
+        expect(advanced).not.toHaveAttribute('open');
+        expect(advanced.contains(byTestId('shared-form-tags'))).toBe(true);
+        expect(advanced.contains(byTestId('shared-form-author-name'))).toBe(true);
+        // 題名・教科・同意・［共有する］は畳まない。
+        expect(advanced.contains(byTestId('shared-form-title'))).toBe(false);
+        expect(advanced.contains(byTestId('shared-form-subject'))).toBe(false);
+        expect(advanced.contains(byTestId('shared-form-consent'))).toBe(false);
+        expect(advanced.contains(byTestId('shared-form-submit'))).toBe(false);
+        fireEvent.change(byTestId('shared-form-tags'), { target: { value: '甲子園' } });
+        const summary = byTestId('shared-form-advanced-summary').textContent;
+        expect(summary).toContain('Tags: 甲子園');
+        expect(summary).toContain('Lessons: none');
+        expect(summary).toContain('るびお / 島根県');
+    });
+
+    test('opens the advanced settings when the required display name is still empty', () => {
+        renderForm();
+        expect(byTestId('shared-form-advanced')).toHaveAttribute('open');
+        expect(byTestId('shared-form-advanced-summary').textContent).toContain('please enter');
+    });
+
+    test('a non-https URL is visible on the folded summary too', () => {
+        renderForm();
+        fireEvent.change(byTestId('shared-form-url'), { target: { value: 'http://example.com' } });
+        expect(byTestId('shared-form-advanced-summary').textContent).toContain('must start with https://');
+    });
+
+    test('shows the heading only when one is passed (the share step has its own title)', () => {
+        renderForm();
+        expect(document.querySelector('[data-testid="shared-form"] h3')).toBeNull();
+        renderForm({ heading: 'Publish to みんなの課題' });
+        expect(document.querySelector('[data-testid="shared-form"] h3')).toHaveTextContent('Publish to みんなの課題');
+    });
+
+    test('the cancel button calls onCancel and the submit button is a submit button (#2791 A4)', () => {
+        const onCancel = jest.fn();
+        renderForm({ onCancel });
+        expect(byTestId('shared-form-submit')).toHaveAttribute('type', 'submit');
+        expect(byTestId('shared-form-cancel')).toHaveAttribute('type', 'button');
+        fireEvent.click(byTestId('shared-form-cancel'));
+        expect(onCancel).toHaveBeenCalled();
+    });
+
     test('編集モード: initialValues が初期値になり classroomId を送らない (#1110)', () => {
         const onShare = jest.fn();
         renderForm({
