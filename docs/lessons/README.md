@@ -853,7 +853,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 5（発展） | `rhythm-l1-melody` | キーでメロディを鳴らそう: 1・2・3 のキーでド・レ・ミ（音符 60・62・64）を、えらんだ楽器で鳴らす | キー 1 で 60・キー 2 で 62・キー 3 で 64 の `music_playNoteForBeats`、どこかのスクリプトで `music_setInstrument` |
 
 このあと書籍の第 2 章で、けんばんの絵のスプライトを並べ、メッセージで音色を切りかえられる電子オルガンを作れる
-（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/music3-rhythm.html`（下の節）。
+（関連する教材の紹介の 1 文・コースの `materials` の `kirakira-ruby-ch2`）。指導案は `assignments/src/es-lesson-plan/music3-rhythm.html`（下の節）。
 
 ### コース「正多角形をかこう」のチャレンジ
 
@@ -1748,6 +1748,7 @@ partner: {
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+| リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 
 新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。

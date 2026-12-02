@@ -5277,6 +5277,8 @@ export const COURSES = [
         // 書籍の第 2 章の入口（音楽・小学 3 年・#2796）
         audience: { grades: [3, 3], subject: SUBJECTS.MUSIC },
         lessons: [rhythmLesson1],
+        // 書籍の第 2 章（このあと、けんばんのスプライトで電子オルガンを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'seitakakkei-wo-kakou',

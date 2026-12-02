@@ -8,6 +8,7 @@ import {
     COURSE_CATEGORIES,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
     SUBJECTS,
     courseSize,
     findChallenge,
@@ -80,6 +81,16 @@ describe('course "リズムをつくろう" (#2796)', () => {
             expect(c.steps.length).toBeGreaterThan(2);
             expect(c.debug).toHaveLength(2);
         });
+    });
+
+    test('introduces Chapter 2 of the book as the related material (no link until the human decides it)', () => {
+        const { materials } = findCourse(COURSE_ID);
+        expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
+            ['kirakira-ruby-ch2', MATERIAL_KINDS.BOOK, null],
+        ]);
+        expect(ja[materials[0].title.id]).toMatch(/第 2 章/);
+        expect(jaHira[materials[0].note.id]).not.toMatch(/\p{Script=Han}/u);
+        expect(en[materials[0].note.id]).toMatch(/Chapter 2/);
     });
 
     test('the quizzes of the required challenges are valid', () => {
