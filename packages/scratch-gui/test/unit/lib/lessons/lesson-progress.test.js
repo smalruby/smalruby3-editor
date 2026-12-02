@@ -758,16 +758,19 @@ describe('required and advanced challenges (#2793)', () => {
         expect(defineLesson({ id: 'x', checkCount: 5, challenges: FIVE }).checkCount).toBe(3);
     });
 
-    test('only the polygon course has advanced challenges (the others stay all required)', () => {
+    test('only the courses with advanced challenges have them (the others stay all required)', () => {
+        const withAdvanced = ['seitakakkei-wo-kakou', 'catch-game-wo-tsukurou'];
         COURSES.forEach((c) =>
             [...c.warmupLessons, ...c.lessons].forEach((lesson) => {
                 const status = lessonProgress(lesson, emptyProgress());
                 expect(status.advancedTotal).toBe(lesson.challenges.filter((ch) => ch.advanced).length);
-                if (c.id !== 'seitakakkei-wo-kakou') expect(status.advancedTotal).toBe(0);
+                if (!withAdvanced.includes(c.id)) expect(status.advancedTotal).toBe(0);
             }),
         );
-        const [polygon] = findCourse('seitakakkei-wo-kakou').lessons;
-        expect(lessonProgress(polygon, emptyProgress()).advancedTotal).toBeGreaterThan(0);
+        withAdvanced.forEach((id) => {
+            const [first] = findCourse(id).lessons;
+            expect(lessonProgress(first, emptyProgress()).advancedTotal).toBeGreaterThan(0);
+        });
         expect(lessonProgress(lesson1, emptyProgress())).toEqual(
             expect.objectContaining({ advancedCompletedCount: 0, advancedTotal: 0, allAdvancedCompleted: false }),
         );
