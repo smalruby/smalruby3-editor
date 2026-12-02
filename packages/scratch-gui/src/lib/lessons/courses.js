@@ -31,6 +31,44 @@ export const CATEGORIES = Object.freeze({
     EXTENSIONS: 'extensions',
 });
 
+/**
+ * コースのカテゴリ（作るものの種類）。レッスン表は、言語の中でこのカテゴリの見出しで区切って並べる（#2792）。
+ * 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように。対象は `audience` に持つ）。
+ */
+export const COURSE_CATEGORIES = Object.freeze({
+    BASICS: 'basics',
+    SOUND_AND_SHAPES: 'sound-and-shapes',
+    APPS_AND_GAMES: 'apps-and-games',
+    HARDWARE: 'hardware',
+});
+
+/** レッスン表のカテゴリの見出しの並び。 */
+export const COURSE_CATEGORY_ORDER = Object.freeze([
+    COURSE_CATEGORIES.BASICS,
+    COURSE_CATEGORIES.SOUND_AND_SHAPES,
+    COURSE_CATEGORIES.APPS_AND_GAMES,
+    COURSE_CATEGORIES.HARDWARE,
+]);
+
+/** コースの対象の教科（`audience.subject`）。表示の文字は `gui.lessons.subject.<値>`。 */
+export const SUBJECTS = Object.freeze({
+    // 各教科（教科を決めない。プログラミング体験など）
+    GENERAL: 'general',
+    MATH: 'math',
+    MUSIC: 'music',
+    SOCIAL_STUDIES: 'social-studies',
+    SCIENCE: 'science',
+    CLASS_ACTIVITIES: 'class-activities',
+    TECHNOLOGY: 'technology',
+    INFORMATICS: 'informatics',
+});
+
+// 対象の学年は、小 1 = 1 〜 中 3 = 9 〜 高 3 = 12 の通しの数
+const GRADE_MIN = 1;
+const GRADE_MAX = 12;
+const ELEMENTARY_LAST_GRADE = 6;
+const JUNIOR_HIGH_LAST_GRADE = 9;
+
 // defaultMessage は ja の文言（FormattedMessage が locale に無いときの表示）。
 const message = (id) => ({ id, defaultMessage: ja[id] });
 
@@ -235,11 +273,18 @@ export const defineLesson = ({
  * @param {string} def.language - 言語（`LANGUAGES`）。
  * @param {Array<object>} def.lessons - レッスン（並び順。レッスン 0 も入れてよい）。
  * @param {Array<string>} [def.baseChallenges] - コースの土台のチャレンジ id（じゅんびチェックで聞く・#2299）。
+ * @param {string} [def.category] - カテゴリ（`COURSE_CATEGORIES`・#2792）。
+ * @param {{grades: Array<number>, subject: string}} [def.audience] - 対象の学年の範囲（通しの数）と教科（`SUBJECTS`）。
  * @returns {object} コース。
  */
-export const defineCourse = ({ id, language, lessons, baseChallenges = [] }) => ({
+export const defineCourse = ({ id, language, lessons, baseChallenges = [], category = null, audience = null }) => ({
     id,
     language,
+    // カテゴリ（`COURSE_CATEGORIES`）。レッスン表の見出し。無ければ null（見出しの無い最後のまとまりに出す）
+    category,
+    // 対象: {grades: [はじめ, おわり], subject}（学年は通しの数・教科は `SUBJECTS`）。コース名の横の印と、
+    // クラス管理の絞り込みに使う。無ければ null（印を出さない）
+    audience: audience ? { grades: [...audience.grades], subject: audience.subject } : null,
     name: message(`gui.lessons.course.${id}.name`),
     // そのコースで学べること（1〜2 文）。クラス管理の課題のページに入れるレッスンの説明文で使う
     description: message(`gui.lessons.course.${id}.description`),
@@ -251,6 +296,73 @@ export const defineCourse = ({ id, language, lessons, baseChallenges = [] }) => 
     // チャレンジでもよい）。じゅんびチェック（レッスン 0 の `readinessCheck`）は、この 1 つに 1 問ずつ聞く
     baseChallenges: [...baseChallenges],
 });
+
+const isGrade = (value) => Number.isInteger(value) && value >= GRADE_MIN && value <= GRADE_MAX;
+
+/**
+ * コースのカテゴリと対象を確かめる（`COURSES` のコースはどれも持つ。テストで使う）。
+ * @param {object} course - コース。
+ * @returns {Array<string>} おかしい項目の名前（無ければ空）。
+ */
+export const validateCourse = (course) => {
+    const errors = [];
+    if (!COURSE_CATEGORY_ORDER.includes(course.category)) errors.push('category');
+    const audience = course.audience;
+    if (!audience) return [...errors, 'audience'];
+    const grades = audience.grades;
+    if (!Array.isArray(grades) || grades.length !== 2 || !grades.every(isGrade) || grades[0] > grades[1]) {
+        errors.push('audience.grades');
+    }
+    if (!Object.values(SUBJECTS).includes(audience.subject)) errors.push('audience.subject');
+    return errors;
+};
+
+/**
+ * カテゴリの見出しの文言。
+ * @param {string} category - カテゴリ（`COURSE_CATEGORIES`）。
+ * @returns {object} message descriptor。
+ */
+export const courseCategoryMessage = (category) => message(`gui.lessons.courseCategory.${category}`);
+
+/**
+ * 学年（通しの数）を、学校の段の中の学年の文言にする（ja「小学 5 年生」・en「Grade 5」）。
+ * @param {number} grade - 学年（通しの数）。
+ * @param {{formatMessage: Function}} intl - react-intl の intl。
+ * @returns {string} 文言。
+ */
+const gradeLabel = (grade, intl) => {
+    if (grade <= ELEMENTARY_LAST_GRADE) {
+        return intl.formatMessage(message('gui.lessons.audience.elementary'), { grade, number: grade });
+    }
+    if (grade <= JUNIOR_HIGH_LAST_GRADE) {
+        return intl.formatMessage(message('gui.lessons.audience.juniorHigh'), {
+            grade: grade - ELEMENTARY_LAST_GRADE,
+            number: grade,
+        });
+    }
+    return intl.formatMessage(message('gui.lessons.audience.highSchool'), {
+        grade: grade - JUNIOR_HIGH_LAST_GRADE,
+        number: grade,
+    });
+};
+
+/**
+ * コース名の横の小さな印（「算数・小学 5 年生」）。学年に幅があれば、はじめの学年から（「小学 3 年生〜」）。
+ * 子どもの見るレッスン表なので「小学生」「小学生向け」とは書かない（#2792）。
+ * @param {object} course - コース。
+ * @param {{formatMessage: Function}} intl - react-intl の intl。
+ * @returns {?string} 印の文言。対象の無いコースは null。
+ */
+export const courseAudienceLabel = (course, intl) => {
+    const audience = course.audience;
+    if (!audience) return null;
+    const [from, to] = audience.grades;
+    const grade = gradeLabel(from, intl);
+    return intl.formatMessage(message('gui.lessons.audience.label'), {
+        subject: intl.formatMessage(message(`gui.lessons.subject.${audience.subject}`)),
+        grades: from === to ? grade : intl.formatMessage(message('gui.lessons.audience.from'), { grade }),
+    });
+};
 
 /**
  * コースの全部のレッスン（レッスン表に出す順。レッスン 0 が先頭）。
@@ -4312,12 +4424,17 @@ export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
         language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.BASICS,
+        // 書籍の第 1 章の入口（プログラミング体験・各教科・小学 3 年生以上）。中学生も使う
+        audience: { grades: [3, 9], subject: SUBJECTS.GENERAL },
         // レッスン 0 は warmup（コースの数に入れない・レッスン表では最初に出す）
         lessons: [blocksLesson0, blocksLesson1, blocksLesson2, blocksLesson3],
     }),
     defineCourse({
         id: 'chat-wo-tsukurou',
         language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        audience: { grades: [8, 8], subject: SUBJECTS.TECHNOLOGY },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#2299）
         lessons: [chatLesson0, chatLesson1, chatLesson2, chatLesson3, chatLesson4, chatLesson5],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
@@ -4326,6 +4443,8 @@ export const COURSES = [
     defineCourse({
         id: 'jidou-sensor-motor',
         language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.HARDWARE,
+        audience: { grades: [9, 9], subject: SUBJECTS.TECHNOLOGY },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない・#2359）
         lessons: [ctrlLesson0, ctrlLesson1, ctrlLesson2, ctrlLesson3, ctrlLesson4, ctrlLesson5],
         // じゅんびチェックで聞く土台: どこでしょう？・くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）

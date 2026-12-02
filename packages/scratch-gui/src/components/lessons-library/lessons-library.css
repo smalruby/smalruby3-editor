@@ -95,6 +95,36 @@
     margin-top: 2rem;
 }
 
+/*
+    カテゴリの見出し（#2792）。コースの名前より小さく目立たない区切り: 太字・小さめ・薄い文字色・字間を少し空け、
+    下に細い線（同意したモックアップの `.cat-h`）
+*/
+.category + .category {
+    margin-top: 2rem;
+}
+
+.category-heading {
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.125rem;
+    border-bottom: 1px solid $color-border;
+    color: $color-text-muted;
+    font-size: 0.85rem;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+}
+
+/* コース名の横の「教科・学年」の小さな印（#2792）。白地の丸い枠に、薄い文字色の小さな字 */
+.course-audience {
+    padding: 0 0.6rem;
+    border: 1px solid $color-border;
+    border-radius: 1rem;
+    background-color: $ui-white;
+    color: $color-text-muted;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
 /* コース = 大きい見出し。右にプログレスバーと「5 / 11」 */
 .course-header {
     display: flex;

@@ -6,7 +6,14 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import LessonsLibrary from '../../../src/components/lessons-library/lessons-library.jsx';
-import { COURSES, defineCourse, defineLesson, findChallenge, LANGUAGES } from '../../../src/lib/lessons/courses';
+import {
+    COURSE_CATEGORIES,
+    COURSES,
+    defineCourse,
+    defineLesson,
+    findChallenge,
+    LANGUAGES,
+} from '../../../src/lib/lessons/courses';
 import { emptyProgress, markChallengeCompleted } from '../../../src/lib/lessons/lesson-progress';
 import { colorModeMap } from '../../../src/lib/settings/color-mode';
 import en from '../../../src/locales/en';
@@ -244,6 +251,71 @@ describe('LessonsLibrary', () => {
         } finally {
             delete window.HTMLElement.prototype.scrollIntoView;
         }
+    });
+
+    test('shows the category headings between the courses, and the subject and grade next to the course name', () => {
+        const { getByTestId, getAllByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+        expect(getAllByTestId(/^lessons-library-category-heading-/).map((el) => el.textContent)).toEqual([
+            'きほん',
+            'アプリ・ゲーム',
+            'ハードウェア',
+        ]);
+        expect(getByTestId('lessons-library-category-basics')).toContainElement(
+            getByTestId(`lessons-library-course-${COURSE_ID}`),
+        );
+        expect(getByTestId('lessons-library-category-hardware')).toContainElement(
+            getByTestId('lessons-library-course-jidou-sensor-motor'),
+        );
+        const audienceOf = (courseId) =>
+            getByTestId(`lessons-library-course-${courseId}`).querySelector(
+                '[data-testid="lessons-library-course-audience"]',
+            ).textContent;
+        expect(audienceOf(COURSE_ID)).toBe('各教科・小学 3 年生〜');
+        expect(audienceOf('chat-wo-tsukurou')).toBe('技術・中学 2 年生');
+    });
+
+    test('the assignment-only table has no category heading (one course), but keeps the mark', () => {
+        const { getByTestId, queryByTestId } = renderLibrary({ assignmentChallengeIds: ['blocks-l1-repeat'] });
+        expect(queryByTestId(/^lessons-library-category-/)).not.toBeInTheDocument();
+        expect(getByTestId('lessons-library-course-audience')).toHaveTextContent('All subjects · Grade 3+');
+    });
+
+    test('the course buttons follow the order of the category headings', () => {
+        const categories = [
+            COURSE_CATEGORIES.HARDWARE,
+            COURSE_CATEGORIES.BASICS,
+            COURSE_CATEGORIES.APPS_AND_GAMES,
+            COURSE_CATEGORIES.BASICS,
+            COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        ];
+        const courses = categories.map((category, i) =>
+            defineCourse({
+                id: `c${i}`,
+                language: LANGUAGES.BLOCKS,
+                category,
+                lessons: [defineLesson({ id: `c${i}-l1`, challenges: [{ id: `c${i}-a` }] })],
+            }),
+        );
+        const { getAllByTestId } = renderLibrary({ courses });
+        const order = ['c1', 'c3', 'c4', 'c2', 'c0'];
+        expect(
+            getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
+        ).toEqual(order);
+        expect(getAllByTestId(/^lessons-library-course-c\d$/).map((el) => el.dataset.testid.slice(-2))).toEqual(
+            order,
+        );
+    });
+
+    test('a course without a category or an audience has no heading and no mark', () => {
+        const course = defineCourse({
+            id: 'plain',
+            language: LANGUAGES.BLOCKS,
+            lessons: [defineLesson({ id: 'plain-l1', challenges: [{ id: 'plain-a' }] })],
+        });
+        const { getByTestId, queryByTestId } = renderLibrary({ courses: [course] });
+        expect(getByTestId('lessons-library-course-plain')).toBeInTheDocument();
+        expect(queryByTestId(/^lessons-library-category-/)).not.toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-audience')).not.toBeInTheDocument();
     });
 
     test('the language buttons switch the courses', () => {

@@ -3,7 +3,8 @@
 //   - 紫のヘッダー（← 戻る ／ レッスンを選ぶ）
 //   - 薄い紫の帯に検索ボックス ＋ 区切り ＋ 言語のボタン（コースがある言語だけ。選んだものはオレンジ）。
 //     コースが 4 つを超えたら 2 段目にコースのボタン（押すとそのコースまでスクロール）
-//   - コース = 大きい見出し（全部できたら名前の前に ✓、右にプログレスバーと「5 / 11」）、
+//   - カテゴリ = コースの上の小さな見出し（きほん／音と図形／アプリ・ゲーム／ハードウェア・#2792）
+//   - コース = 大きい見出し（全部できたら名前の前に ✓、右に教科・学年の小さな印とプログレスバーと「5 / 11」）、
 //     レッスン = 小さい見出し、チャレンジ = カード（左にブロックの色の帯・右に名前。できたら右上に ✓）
 // 絞り込み・言語・コースのボタンの判定は lib/lessons/library-filter.js（純粋関数）。
 // コース・レッスンの見出しは押すと開閉できる。表を開いたときの開き方（いま進めているところだけ開く・#2148）は
@@ -16,13 +17,15 @@ import { defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import TagButton from '../../containers/tag-button.jsx';
 import { restrictCourseStatus } from '../../lib/lessons/assignment-progress';
-import { LANGUAGES } from '../../lib/lessons/courses';
+import { courseAudienceLabel, courseCategoryMessage, LANGUAGES } from '../../lib/lessons/courses';
 import {
     filterCourseStatuses,
+    groupStatusesByCategory,
     libraryLanguages,
     matchesQuery,
     normalizeQuery,
     showCourseNav,
+    sortCoursesByCategory,
 } from '../../lib/lessons/library-filter';
 import { initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
 import { DARK_MODE, DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
@@ -537,6 +540,7 @@ const CourseSection = ({
     const handleToggle = useCallback(() => onToggleCourse(course.id), [course.id, onToggleCourse]);
     const handleKeyUp = useCallback((event) => handleSpaceKeyUp(event, handleToggle), [handleToggle]);
     const lessonsId = `lessons-library-course-lessons-${course.id}`;
+    const audience = courseAudienceLabel(course, intl);
     return (
         <section
             className={classNames(styles.course, { [styles.courseClosed]: !expanded })}
@@ -569,6 +573,11 @@ const CourseSection = ({
                         {intl.formatMessage(course.name)}
                     </button>
                 </h2>
+                {audience ? (
+                    <span className={styles.courseAudience} data-testid="lessons-library-course-audience">
+                        {audience}
+                    </span>
+                ) : null}
                 {/* 課題のチャレンジだけのレッスン表では、課題の帯がコースの進み具合の役目をする（#1771） */}
                 {showProgress ? (
                     <div className={styles.courseProgress} data-testid="lessons-library-course-progress">
@@ -620,6 +629,11 @@ CourseSection.propTypes = {
         course: PropTypes.shape({
             id: PropTypes.string.isRequired,
             name: PropTypes.object.isRequired,
+            // 対象（courses.js の defineCourse）。コース名の横の「教科・学年」の印にする
+            audience: PropTypes.shape({
+                grades: PropTypes.arrayOf(PropTypes.number).isRequired,
+                subject: PropTypes.string.isRequired,
+            }),
         }).isRequired,
         completedCount: PropTypes.number.isRequired,
         total: PropTypes.number.isRequired,
@@ -667,8 +681,9 @@ const LessonsLibrary = ({
     const [query, setQuery] = useState('');
     const contentRef = useRef(null);
 
+    // カテゴリの見出しの順に並べる（コースのボタン・はじめに開くコースも、見出しで区切った表と同じ順に・#2792）
     const languageCourses = useMemo(
-        () => courses.filter((course) => course.language === language),
+        () => sortCoursesByCategory(courses.filter((course) => course.language === language)),
         [courses, language],
     );
     const nameOf = useCallback((challenge) => intl.formatMessage(challenge.name), [intl]);
@@ -805,23 +820,46 @@ const LessonsLibrary = ({
                             {intl.formatMessage(messages.noMatch, { query: query.trim() })}
                         </p>
                     ) : (
-                        statuses.map((status) => (
-                            <CourseSection
-                                key={status.course.id}
-                                status={status}
-                                colorMode={colorMode}
-                                expanded={isCourseExpanded(status.course.id)}
-                                isLessonExpanded={isLessonExpanded}
-                                focusLessonId={focusLessonId}
-                                nextChallengeId={nextChallengeId}
-                                recommendedChallengeIds={recommendedChallengeIds}
-                                requiredChallengeIds={requiredChallengeIds}
-                                showProgress={!assignmentChallengeIds}
-                                onSelectChallenge={onSelectChallenge}
-                                onToggleCourse={handleToggleCourse}
-                                onToggleLesson={handleToggleLesson}
-                            />
-                        ))
+                        // カテゴリの見出しで区切る（チップで絞らない・#2792）。カテゴリの無いコースは見出し無しで最後に。
+                        // 課題のチャレンジだけの表は課題のコースだけなので、見出しで区切らない
+                        (assignmentChallengeIds
+                            ? [{ category: null, statuses }]
+                            : groupStatusesByCategory(statuses)
+                        ).map((group) => {
+                            const courseSections = group.statuses.map((status) => (
+                                <CourseSection
+                                    key={status.course.id}
+                                    status={status}
+                                    colorMode={colorMode}
+                                    expanded={isCourseExpanded(status.course.id)}
+                                    isLessonExpanded={isLessonExpanded}
+                                    focusLessonId={focusLessonId}
+                                    nextChallengeId={nextChallengeId}
+                                    recommendedChallengeIds={recommendedChallengeIds}
+                                    requiredChallengeIds={requiredChallengeIds}
+                                    showProgress={!assignmentChallengeIds}
+                                    onSelectChallenge={onSelectChallenge}
+                                    onToggleCourse={handleToggleCourse}
+                                    onToggleLesson={handleToggleLesson}
+                                />
+                            ));
+                            if (!group.category) return <React.Fragment key="none">{courseSections}</React.Fragment>;
+                            const headingId = `lessons-library-category-heading-${group.category}`;
+                            return (
+                                <section
+                                    key={group.category}
+                                    className={styles.category}
+                                    data-testid={`lessons-library-category-${group.category}`}
+                                    aria-labelledby={headingId}
+                                >
+                                    {/* コースの見出し（h2）より小さく目立たない区切り。見出しの段は増やさない */}
+                                    <div id={headingId} className={styles.categoryHeading} data-testid={headingId}>
+                                        {intl.formatMessage(courseCategoryMessage(group.category))}
+                                    </div>
+                                    {courseSections}
+                                </section>
+                            );
+                        })
                     )}
                     {reviewItems.length > 0 ? (
                         <ReviewSection
