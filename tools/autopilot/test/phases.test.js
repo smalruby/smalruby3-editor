@@ -56,6 +56,8 @@ const {
     waitingLabelAction,
     protectedPaths,
     touchedRuleAreas,
+    rulePathPatterns,
+    scopedRuleFilesFor,
     STICKY_MARKER,
     PR_SYNC_STATUSES,
     READY_STATUSES,
@@ -2282,4 +2284,32 @@ test('authNoticeKind: 起動待ちのレート制限は boot-rate-limit（#2384�
     const { authNoticeKind } = require('../src/phases');
     assert.equal(authNoticeKind({ booting: true, bootWait: { reason: 'rate-limit' } }), 'boot-rate-limit');
     assert.equal(authNoticeKind({ booting: false, bootWait: { reason: 'rate-limit' } }), null);
+});
+
+test('rulePathPatterns: frontmatter の paths だけを読む（paths の無いルールは空）', () => {
+    assert.deepEqual(rulePathPatterns('---\npaths:\n  - "infra/**"\n  - "a/*.js"\ndescription: "x"\n---\n\n# R\n'), [
+        'infra/**',
+        'a/*.js',
+    ]);
+    assert.deepEqual(rulePathPatterns('# no frontmatter\n  - "x/**"\n'), []);
+    assert.deepEqual(rulePathPatterns('---\nname: x\n---\n'), []);
+});
+
+test('scopedRuleFilesFor: 分野のフォルダの外にある paths 付きのルールも拾う', () => {
+    const rules = [
+        { file: '.claude/rules/scratch-gui/mesh.md', patterns: ['packages/scratch-vm/src/extensions/scratch3_mesh_v2/**', 'infra/smalruby-mesh-v2/**'] },
+        { file: '.claude/rules/scratch-gui/japanese-mode.md', patterns: ['packages/ja-notation/**'] },
+        { file: '.claude/rules/upstream-tracking.md', patterns: ['.upstream-merge-history.json'] },
+        { file: '.claude/rules/infra/smalruby-api.md', patterns: ['infra/smalruby-api/'] },
+        { file: '.claude/rules/code-style.md', patterns: [] },
+    ];
+    assert.deepEqual(scopedRuleFilesFor(['packages/scratch-vm/src/extensions/scratch3_mesh_v2/mesh-service.js'], rules), [
+        '.claude/rules/scratch-gui/mesh.md',
+    ]);
+    assert.deepEqual(scopedRuleFilesFor(['packages/ja-notation/src/index.js', '.upstream-merge-history.json'], rules), [
+        '.claude/rules/scratch-gui/japanese-mode.md',
+        '.claude/rules/upstream-tracking.md',
+    ]);
+    assert.deepEqual(scopedRuleFilesFor(['infra/smalruby-api'], rules), ['.claude/rules/infra/smalruby-api.md']);
+    assert.deepEqual(scopedRuleFilesFor(['README.md'], rules), []);
 });

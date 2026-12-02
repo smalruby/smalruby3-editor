@@ -8,6 +8,9 @@ description: autopilot daemon の状態確認と異常（Blocked / 認証失効 
 ユーザーが「check autopilot」（全体確認）または「check autopilot #123」（特定 Issue）と
 入力したときに実行する。Web モニタのアラート帯からコピーされるショートカットでもある。
 
+> autopilot の規約（`.claude/rules/autopilot/*.md`）は paths 付きで、`tools/autopilot/` などのファイルを読むまで読み込まれない。
+> このスキルで診断・操作を始める前に、`.claude/rules/autopilot/` の 4 ファイルを Read する。
+
 ## 手順
 
 ### 1. daemon の状態を取得する

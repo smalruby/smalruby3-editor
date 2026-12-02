@@ -676,7 +676,9 @@ close した leaf、(B) 統合 PR の `Closes #<epic>` で閉じた EPIC、(C) �
 
 1. 差分の変更ファイルから `touchedRuleAreas`（`phases.js` の純粋関数）で touch する
    `.claude/rules/<area>/` を機械的に導き、それを読んでからレビューする（プロジェクト固有の
-   実装規約・マーカー・不変条件の逸脱を見落とさない）。
+   実装規約・マーカー・不変条件の逸脱を見落とさない）。加えて、変更ファイルに `paths:` が合うルールを
+   `scopedRuleFilesFor` で選んで読む。paths 付きのルールは Read / Edit したときにしか読み込まれず、
+   差分だけを読むレビューでは読み込まれないため（分野のフォルダの外にある `scratch-gui/mesh.md` など）。
 2. 各指摘を **Must / Question / FYI** に分類する:
 
    | 分類 | 定義 | autopilot の対応 |
@@ -1073,7 +1075,7 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
     `lint` と同じ引数でそのファイルにかける。npm の scripts は globstar の無い sh で動くので、`src/**/*.js` は
     `src/<dir>/<file>.js` にだけ合う（全体の lint もそれより深いファイルを見ない。深いファイルにかけると古いパーサーが
     `?.` や `import()` で落ち、CI は通るのに手元だけ落ちる）
-- **リポジトリ root**: `npm run lint:secrets` はいつも、`npm run test:hosting-scripts` は
+- **リポジトリ root**: `npm run lint:secrets` と `npm run lint:rules`（`.claude/rules` の paths の検査）はいつも、`npm run test:hosting-scripts` は
   `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。
 - 変えたファイルが無ければ何もせず 0。どれかが失敗したら 1 で終わり、失敗したパッケージとコマンドを出す。
 - `--dry-run` で流すコマンドだけを出す。

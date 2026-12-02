@@ -5,6 +5,7 @@
  */
 
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
+const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
 
 /**
@@ -1479,6 +1480,37 @@ function touchedRuleAreas(files) {
         }
     }
     return areas;
+}
+
+/**
+ * `.claude/rules/*.md` の frontmatter の `paths:` を読む（純粋関数）。
+ * paths の無いルールはどのセッションでも読み込まれるので、ここでは空配列を返す。
+ * @param {string} text ルールのファイルの中身
+ * @returns {string[]} glob（repo の root からの相対）
+ */
+function rulePathPatterns(text) {
+    const m = String(text || '').match(/^---\n([\s\S]*?)\n---\n/);
+    if (!m) return [];
+    const block = m[1].split('description:')[0];
+    if (!/^paths:$/m.test(block)) return [];
+    return [...block.matchAll(/^ {2}- "([^"\n]+)"$/gm)].map((x) => x[1]);
+}
+
+/**
+ * 変更ファイルに `paths:` が合うルールを選ぶ（純粋関数）。
+ * paths 付きのルールは、Claude Code が合うファイルを Read / Edit したときにしか読み込まない。
+ * レビューは差分を `gh pr diff` で読むのでファイルを Read せず、`touchedRuleAreas` の分野の
+ * フォルダだけでは、ほかのフォルダにあるルール（scratch-vm のメッシュの変更に対する
+ * `scratch-gui/mesh.md` など）が抜ける。それを補う。
+ * @param {string[]} files 変更ファイル（repo 相対）
+ * @param {{file:string, patterns:string[]}[]} rules ルールのファイルと `rulePathPatterns` の結果
+ * @returns {string[]} 読むべきルールのファイル（rules の順・重複無し）
+ */
+function scopedRuleFilesFor(files, rules) {
+    const changed = (files || []).filter(Boolean);
+    return (rules || [])
+        .filter((r) => (r.patterns || []).some((p) => changed.some((f) => matchesGlob(f, p.replace(/\/$/, '')))))
+        .map((r) => r.file);
 }
 
 /**
@@ -4755,6 +4787,8 @@ module.exports = {
     protectedPaths,
     RULE_AREA_PATH_PREFIXES,
     touchedRuleAreas,
+    rulePathPatterns,
+    scopedRuleFilesFor,
     TRACKING_LABEL,
     WAITING_LABEL,
     AFTER_RELEASE_LABEL,
