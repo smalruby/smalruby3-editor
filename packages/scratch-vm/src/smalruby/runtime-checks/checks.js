@@ -12,12 +12,29 @@
 
 const Cast = require('../../util/cast');
 const Scratch3DataBlocks = require('../../blocks/scratch3_data');
+const SmalrubyConsoleBlocks = require('../../extensions/smalruby_console');
+const { blockHasMarker } = require('./block-id');
 
 // The most items a Scratch list can have.
 const LIST_ITEM_LIMIT = Scratch3DataBlocks.LIST_ITEM_LIMIT;
 
 // The words a list block takes as an index besides numbers (Cast.toListIndex).
 const SPECIAL_LIST_INDEXES = ['all', 'last', 'random', 'any'];
+
+// The marker the conversion puts on the block of `乱数(n)` (ruby-to-blocks-converter/operators-math.js).
+const RAND_N_MARKER = '@ruby:rand:n';
+
+// The marker the conversion puts on the floor block of `.to_i` (`整数(x)`; `切り捨て(x)` has none).
+const TO_I_MARKER = '@ruby:method:to_i';
+
+/**
+ * Whether a value is a text that the blocks cannot read as a number (`Cast.toNumber`
+ * then reads it as 0): `"abc"`, `"12abc"`, `""`, and full-width digits (`"１２"`).
+ * A number, a true / false and a text of a number (`"12"`, `" 1.5 "`) are fine.
+ * @param {*} value - The value a block got.
+ * @returns {boolean} True when it is a text that is not a number.
+ */
+const isTextNotNumber = (value) => typeof value === 'string' && (value.trim() === '' || Number.isNaN(Number(value)));
 
 const lookupList = (args, util) => util.target.lookupOrCreateList(args.LIST.id, args.LIST.name);
 
@@ -97,6 +114,83 @@ const judgeListLimit = (facts) => {
     };
 };
 
+/**
+ * C3: whether a division or a remainder divides by 0 (`/`, `÷`, `％`). The blocks go on
+ * with Infinity or NaN. A divisor that is a text read as 0 is told by C4 as well.
+ * @param {object} facts - Facts read before the block runs.
+ * @param {number} result - What the block gave.
+ * @returns {?object} The violation details, or null when the divisor is not 0.
+ */
+const judgeDivisionByZero = (facts, result) => {
+    const { operation, left, right } = facts;
+    if (Cast.toNumber(right) !== 0) return null;
+    return { operation, left, right, result: String(result) };
+};
+
+/**
+ * C4: whether a calculation (`+`, `-`, `*`, `/`, `％`) got a text that is not a number
+ * (`"abc" - 1`, an answer typed in). The blocks read it as 0.
+ * @param {object} facts - Facts read before the block runs.
+ * @param {number} result - What the block gave.
+ * @returns {?object} The violation details (`notNumber`: which sides are not numbers), or null.
+ */
+const judgeTextInCalculation = (facts, result) => {
+    const { operation, left, right } = facts;
+    const notNumber = [];
+    if (isTextNotNumber(left)) notNumber.push('left');
+    if (isTextNotNumber(right)) notNumber.push('right');
+    if (notNumber.length === 0) return null;
+    return { operation, left, right, notNumber, result: String(result) };
+};
+
+/**
+ * C5: whether a text that is not a number is made an integer (`整数("abc")`, and an
+ * answer of `【整数を入力】` without digits at its start). The blocks give 0.
+ * `.to_i` of Ruby reads the digits at the start (`"12abc".to_i` is 12), the block 0;
+ * `【整数を入力】` reads them as Ruby does, so it is told only when there are none.
+ * @param {object} facts - Facts read before (and for the input, after) the block runs.
+ * @param {number} result - What the block gave.
+ * @returns {?object} The violation details, or null.
+ */
+const judgeTextToInteger = (facts, result) => {
+    const { source, value } = facts;
+    if (source === 'input') {
+        if (facts.hasDigits) return null;
+        return { source, value: Cast.toString(value), result: String(result) };
+    }
+    if (!isTextNotNumber(value)) return null;
+    return { source, value, result: String(result) };
+};
+
+/**
+ * C6: whether the number of a square root is negative (`平方根(-4)`). The block gives NaN.
+ * @param {object} facts - Facts read before the block runs.
+ * @returns {?object} The violation details, or null.
+ */
+const judgeSqrtOfNegative = (facts) => {
+    if (facts.operator !== 'sqrt') return null;
+    const n = Cast.toNumber(facts.value);
+    if (!(n < 0)) return null;
+    return { value: n, result: 'NaN' };
+};
+
+/**
+ * C7: whether the n of `乱数(n)` is less than 1. The block "pick random (0) to (n - 1)" then
+ * picks from 0 down to n - 1 (`乱数(0)` gives -1 or 0), where Ruby's `rand(0)` is a decimal
+ * from 0 to 1 and `rand(-5)` is 0 to 4. Only the blocks made from `乱数(n)` are told.
+ * @param {object} facts - Facts read before the block runs.
+ * @returns {?object} The violation details (`n`, and `to`: the end the block used), or null.
+ */
+const judgeRandomBelowOne = (facts) => {
+    if (!facts.fromRandN) return null;
+    const to = Cast.toNumber(facts.to);
+    const n = to + 1;
+    if (n >= 1) return null;
+    return { n, to };
+};
+
+const calculationFacts = (operation) => (args) => ({ operation, left: args.NUM1, right: args.NUM2 });
+
 const listSizeFacts = (operation) => (args, util) => {
     const list = lookupList(args, util);
     return { operation, index: args.INDEX, length: list.value.length, name: list.name };
@@ -116,6 +210,15 @@ const INDEX_FACTS = {
     data_insertatlist: listFacts('insert', 1),
 };
 
+// The blocks of a calculation, and what C3 and C4 read from them.
+const CALCULATION_FACTS = {
+    operator_add: calculationFacts('add'),
+    operator_subtract: calculationFacts('subtract'),
+    operator_multiply: calculationFacts('multiply'),
+    operator_divide: calculationFacts('divide'),
+    operator_mod: calculationFacts('mod'),
+};
+
 const CHECKS = [
     { id: 'C1', message: 'indexOutOfRange', opcodes: INDEX_FACTS, judge: judgeIndexOutOfRange },
     { id: 'C2', message: 'indexNotInteger', opcodes: INDEX_FACTS, judge: judgeIndexNotInteger },
@@ -128,12 +231,70 @@ const CHECKS = [
         },
         judge: judgeListLimit,
     },
+    {
+        id: 'C3',
+        message: 'divisionByZero',
+        opcodes: {
+            operator_divide: CALCULATION_FACTS.operator_divide,
+            operator_mod: CALCULATION_FACTS.operator_mod,
+        },
+        judge: judgeDivisionByZero,
+    },
+    { id: 'C4', message: 'textInCalculation', opcodes: CALCULATION_FACTS, judge: judgeTextInCalculation },
+    {
+        id: 'C5',
+        message: 'textToInteger',
+        opcodes: {
+            // `.to_i` (`整数(x)`) and `切り捨て(x)` are the floor block; the marker tells them apart.
+            operator_mathop: (args, util) => {
+                if (Cast.toString(args.OPERATOR).toLowerCase() !== 'floor') return { source: 'none' };
+                if (!isTextNotNumber(args.NUM)) return { source: 'floor', value: args.NUM };
+                return { source: blockHasMarker(args, util, TO_I_MARKER) ? 'to_i' : 'floor', value: args.NUM };
+            },
+            smalrubyConsole_inputInteger: {
+                before: () => ({ source: 'input' }),
+                // The answer is known only after it is typed in.
+                after: (result, runtime) => {
+                    const answer = runtime._primitives.sensing_answer;
+                    const value = typeof answer === 'function' ? Cast.toString(answer()) : '';
+                    return { value, hasDigits: SmalrubyConsoleBlocks.hasInteger(value) };
+                },
+            },
+        },
+        judge: (facts, result) => (facts.source === 'none' ? null : judgeTextToInteger(facts, result)),
+    },
+    {
+        id: 'C6',
+        message: 'sqrtOfNegative',
+        opcodes: {
+            operator_mathop: (args) => ({ operator: Cast.toString(args.OPERATOR).toLowerCase(), value: args.NUM }),
+        },
+        judge: judgeSqrtOfNegative,
+    },
+    {
+        id: 'C7',
+        message: 'randomBelowOne',
+        opcodes: {
+            // Look for the marker only when the block picks below 0 from 0, which is rare.
+            operator_random: (args, util) => {
+                const suspicious = Cast.toNumber(args.FROM) === 0 && Cast.toNumber(args.TO) < 0;
+                return { to: args.TO, fromRandN: suspicious && blockHasMarker(args, util, RAND_N_MARKER) };
+            },
+        },
+        judge: judgeRandomBelowOne,
+    },
 ];
 
 module.exports = {
     CHECKS,
     LIST_ITEM_LIMIT,
+    isTextNotNumber,
+    judgeDivisionByZero,
     judgeIndexNotInteger,
     judgeIndexOutOfRange,
     judgeListLimit,
+    judgeRandomBelowOne,
+    judgeSqrtOfNegative,
+    judgeTextInCalculation,
+    judgeTextToInteger,
 };

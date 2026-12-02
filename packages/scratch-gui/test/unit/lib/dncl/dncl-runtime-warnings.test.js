@@ -248,6 +248,180 @@ describe('describeViolation (C8)', () => {
     });
 });
 
+const calcEvent = (checkId, message, values, blockId = 'calc', opcode = 'operator_divide') => ({
+    checkId,
+    message,
+    opcode,
+    blockId,
+    values,
+});
+
+const allLocales = (described) => [
+    runtimeWarningText(described, jaIntl),
+    runtimeWarningText(described, intlOf('ja-Hira', jaHira)),
+    runtimeWarningText(described, intlOf('en', en)),
+];
+
+describe('describeViolation (C3)', () => {
+    test('tells a division by 0 with its values', () => {
+        const described = describeViolation(
+            calcEvent('C3', 'divisionByZero', { operation: 'divide', left: 7, right: 0, result: 'Infinity' }),
+        );
+        expect(described.checkId).toBe('C3');
+        expect(allLocales(described)).toEqual([
+            '7 / 0: 0 で割ることはできません。結果を Infinity として続けます。',
+            '7 / 0: 0 で わる ことは できません。けっかを Infinity として つづけます。',
+            '7 / 0: it cannot divide by 0. It goes on with Infinity as the result.',
+        ]);
+    });
+
+    test('tells a remainder by 0', () => {
+        const described = describeViolation(
+            calcEvent('C3', 'divisionByZero', { operation: 'mod', left: 'a', right: '0', result: 'NaN' }),
+        );
+        expect(allLocales(described)).toEqual([
+            '"a" ％ "0": 0 で割った余りは求められません。結果を NaN として続けます。',
+            '"a" ％ "0": 0 で わった あまりは もとめられません。けっかを NaN として つづけます。',
+            '"a" ％ "0": the remainder of dividing by 0 cannot be found. It goes on with NaN as the result.',
+        ]);
+    });
+});
+
+describe('describeViolation (C4)', () => {
+    test('tells a text that is not a number in a calculation', () => {
+        const described = describeViolation(
+            calcEvent('C4', 'textInCalculation', {
+                operation: 'subtract',
+                left: '残り5',
+                right: 1,
+                notNumber: ['left'],
+                result: '-1',
+            }),
+        );
+        expect(described.checkId).toBe('C4');
+        expect(allLocales(described)).toEqual([
+            '"残り5" - 1: "残り5" は数ではありません。0 として計算して続けます。',
+            '"残り5" - 1: "残り5" は かずでは ありません。0 として けいさんして つづけます。',
+            '"残り5" - 1: "残り5" is not a number. It goes on, calculating with 0.',
+        ]);
+    });
+
+    test('tells both sides when neither is a number', () => {
+        const described = describeViolation(
+            calcEvent('C4', 'textInCalculation', {
+                operation: 'multiply',
+                left: 'x',
+                right: '',
+                notNumber: ['left', 'right'],
+                result: '0',
+            }),
+        );
+        expect(runtimeWarningText(described, jaIntl)).toBe(
+            '"x" * "": "x" と "" は数ではありません。0 として計算して続けます。',
+        );
+        expect(runtimeWarningText(described, intlOf('en', en))).toBe(
+            '"x" * "": "x" and "" are not numbers. It goes on, calculating with 0.',
+        );
+    });
+
+    // A["x"] with indexes from 0: the text reaches the "+ 1" the conversion puts in the index.
+    const indexBlocks = blocksOf({
+        item: {
+            id: 'item',
+            opcode: 'data_itemoflist',
+            parent: null,
+            inputs: { INDEX: { block: 'plus' } },
+            fields: { LIST: { value: '_array_A_' } },
+        },
+        plus: { id: 'plus', opcode: 'operator_add', parent: 'item', comment: 'c1', inputs: {} },
+        mine: { id: 'mine', opcode: 'operator_add', parent: 'item2', inputs: {} },
+        item2: {
+            id: 'item2',
+            opcode: 'data_itemoflist',
+            parent: null,
+            inputs: { INDEX: { block: 'mine' } },
+            fields: { LIST: { value: '_array_A_' } },
+        },
+    });
+    const plusEvent = (blockId) =>
+        calcEvent(
+            'C4',
+            'textInCalculation',
+            { operation: 'add', left: 'x', right: 1, notNumber: ['left'], result: '1' },
+            blockId,
+            'operator_add',
+        );
+
+    test('tells a text index of an array as an index that is not a number (C2)', () => {
+        const described = describeViolation(plusEvent('plus'), { indexBase: 0, blocks: indexBlocks });
+        expect(described.checkId).toBe('C2');
+        expect(runtimeWarningText(described, jaIntl)).toBe(
+            'A["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。',
+        );
+    });
+
+    test('keeps a "+" of the student as a calculation', () => {
+        const described = describeViolation(plusEvent('mine'), { indexBase: 0, blocks: indexBlocks });
+        expect(described.checkId).toBe('C4');
+        expect(runtimeWarningText(described, jaIntl)).toMatch(/^"x" \+ 1: "x" は数ではありません。/);
+    });
+});
+
+describe('describeViolation (C5)', () => {
+    test('tells 整数(x) of a text that is not a number', () => {
+        const described = describeViolation(
+            calcEvent('C5', 'textToInteger', { source: 'to_i', value: '12abc', result: '0' }),
+        );
+        expect(allLocales(described)).toEqual([
+            '整数("12abc"): "12abc" は数ではありません。0 として続けます。',
+            '整数("12abc"): "12abc" は かずでは ありません。0 として つづけます。',
+            '整数("12abc"): "12abc" is not a number. It goes on with 0.',
+        ]);
+    });
+
+    test('tells 切り捨て(x) by its name', () => {
+        const described = describeViolation(
+            calcEvent('C5', 'textToInteger', { source: 'floor', value: 'x', result: '0' }),
+        );
+        expect(runtimeWarningText(described, jaIntl)).toBe(
+            '切り捨て("x"): "x" は数ではありません。0 として続けます。',
+        );
+    });
+
+    test('tells an answer of 【整数を入力】 without digits', () => {
+        const described = describeViolation(
+            calcEvent('C5', 'textToInteger', { source: 'input', value: 'abc', result: '0' }),
+        );
+        expect(allLocales(described)).toEqual([
+            '【整数を入力】: 入力された "abc" は整数として読めません。0 として続けます。',
+            '【整数を入力】: にゅうりょく された "abc" は せいすうとして よめません。0 として つづけます。',
+            '【整数を入力】: the answer "abc" cannot be read as an integer. It goes on with 0.',
+        ]);
+    });
+});
+
+describe('describeViolation (C6)', () => {
+    test('tells the square root of a negative number', () => {
+        const described = describeViolation(calcEvent('C6', 'sqrtOfNegative', { value: -4, result: 'NaN' }));
+        expect(allLocales(described)).toEqual([
+            '平方根(-4): 負の数 -4 の平方根は求められません。NaN として続けます。',
+            '平方根(-4): ふの かず -4 の へいほうこんは もとめられません。NaN として つづけます。',
+            '平方根(-4): the square root of the negative number -4 cannot be found. It goes on with NaN.',
+        ]);
+    });
+});
+
+describe('describeViolation (C7)', () => {
+    test('tells the n of 乱数(n) below 1', () => {
+        const described = describeViolation(calcEvent('C7', 'randomBelowOne', { n: 0, to: -1 }));
+        expect(allLocales(described)).toEqual([
+            '乱数(0): 乱数(n) の n は 1 以上にします。n が 0 なので、0 から -1 までの乱数として続けます。',
+            '乱数(0): 乱数(n) の n は 1 いじょうに します。n が 0 なので、0 から -1 までの らんすうとして つづけます。',
+            '乱数(0): the n of 乱数(n) must be 1 or more. As n is 0, it goes on picking a random number from 0 to -1.',
+        ]);
+    });
+});
+
 describe('runtimeWarningKey', () => {
     test('groups by the line and the check (D3)', () => {
         expect(runtimeWarningKey({ checkId: 'C1', line: 4, blockId: 'a' })).toBe(

@@ -29,6 +29,38 @@ const messages = defineMessages({
         description:
             'A warning in the console when an item is added to or inserted into an array that already has the most items (check C8)',
     },
+    divisionByZero: {
+        id: 'gui.dnclRuntimeWarning.divisionByZero',
+        defaultMessage:
+            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+        description: 'A warning in the console when a program divides by 0 with /, ÷ or ％ (check C3)',
+    },
+    textInCalculation: {
+        id: 'gui.dnclRuntimeWarning.textInCalculation',
+        defaultMessage:
+            '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+        description:
+            'A warning in the console when a calculation (+, -, *, /, ％) gets a text that is not a number, such as "abc" - 1 (check C4)',
+    },
+    textToInteger: {
+        id: 'gui.dnclRuntimeWarning.textToInteger',
+        defaultMessage:
+            '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+        description:
+            'A warning in the console when a text that is not a number is made an integer, with 整数(x) or 【整数を入力】 (check C5)',
+    },
+    sqrtOfNegative: {
+        id: 'gui.dnclRuntimeWarning.sqrtOfNegative',
+        defaultMessage:
+            '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+        description: 'A warning in the console when a program takes the square root of a negative number (check C6)',
+    },
+    randomBelowOne: {
+        id: 'gui.dnclRuntimeWarning.randomBelowOne',
+        defaultMessage:
+            '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+        description: 'A warning in the console when the n of 乱数(n) (a random number) is less than 1 (check C7)',
+    },
     aString: {
         id: 'gui.dnclRuntimeWarning.aString',
         defaultMessage: 'the string',
@@ -154,6 +186,106 @@ DESCRIBERS.listLimit = (event) => {
 };
 
 /**
+ * A value as it is written in a program: a text in quotes (`"abc"`), a number as it is.
+ * @param {*} value - The value a block got.
+ * @returns {string} The value to show.
+ */
+const shownValue = (value) => (typeof value === 'string' ? `"${value}"` : String(value));
+
+/** The operators of the calculation blocks, as the Japanese mode writes them. */
+const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '％' };
+
+/**
+ * The calculation of a warning, written with its values (`7 / 0`, `"abc" - 1`): the line
+ * number tells where it is, and the values tell what went in.
+ * @param {object} values - The values of the violation.
+ * @param {string} values.operation - The calculation (`add`, `subtract`, `multiply`, `divide`, `mod`).
+ * @param {*} values.left - The value on the left.
+ * @param {*} values.right - The value on the right.
+ * @returns {string} The calculation.
+ */
+const calculationText = ({ operation, left, right }) =>
+    `${shownValue(left)} ${OPERATORS[operation] || operation} ${shownValue(right)}`;
+
+DESCRIBERS.divisionByZero = (event) => ({
+    message: messages.divisionByZero,
+    values: { operation: event.values.operation === 'mod' ? 'mod' : 'divide', result: String(event.values.result) },
+    expression: calculationText(event.values),
+});
+
+/**
+ * The array or string whose index a block adds 1 to. With indexes from 0 (the default), the
+ * conversion puts `index + 1` (a "+" block with the marker `@ruby:array:index` in a comment)
+ * into the index of the block: a text index (`A["x"]`) reaches that "+" block, not the index.
+ * @param {?object} blocks - The blocks of the target.
+ * @param {?string} blockId - The id of the "+" block.
+ * @returns {?object} The block that takes the index, or null when it is not such a "+" block.
+ */
+const indexedByAddBlock = (blocks, blockId) => {
+    const block = blocks && blockId ? blocks.getBlock(blockId) : null;
+    if (!block || block.opcode !== 'operator_add' || !block.comment || !block.parent) return null;
+    const parent = blocks.getBlock(block.parent);
+    const input = parent && parent.inputs && (parent.inputs.INDEX || parent.inputs.LETTER);
+    if (!input || input.block !== blockId) return null;
+    return parent;
+};
+
+DESCRIBERS.textInCalculation = (event, { indexBase, blocks }) => {
+    const { left, right, notNumber } = event.values;
+    const indexed = indexBase === 0 && notNumber.includes('left') ? indexedByAddBlock(blocks, event.blockId) : null;
+    if (indexed) {
+        // It is the index the student wrote, so tell it as an index that is not a number (C2).
+        const indexEvent = {
+            blockId: indexed.id,
+            values: {
+                kind: indexed.opcode === 'operator_letter_of' ? 'string' : 'list',
+                index: left,
+                used: 1,
+                name: indexed.fields && indexed.fields.LIST ? indexed.fields.LIST.value : null,
+            },
+        };
+        return { ...DESCRIBERS.indexNotInteger(indexEvent, { indexBase, blocks }), checkId: 'C2' };
+    }
+    const shown = notNumber.map((side) => shownValue(side === 'left' ? left : right));
+    return {
+        message: messages.textInCalculation,
+        values: { count: shown.length === 2 ? 'two' : 'one', first: shown[0], second: shown[1] || '' },
+        expression: calculationText(event.values),
+    };
+};
+
+/** How the Japanese mode writes what makes an integer (C5). */
+const TO_INTEGER_CALLS = { to_i: '整数', floor: '切り捨て' };
+
+DESCRIBERS.textToInteger = (event) => {
+    const { source, value, result } = event.values;
+    const shown = shownValue(String(value));
+    return {
+        message: messages.textToInteger,
+        values: { source: source === 'input' ? 'input' : 'call', value: shown, result: String(result) },
+        expression: source === 'input' ? '【整数を入力】' : `${TO_INTEGER_CALLS[source] || '整数'}(${shown})`,
+    };
+};
+
+DESCRIBERS.sqrtOfNegative = (event) => {
+    const { value, result } = event.values;
+    return {
+        message: messages.sqrtOfNegative,
+        values: { value: String(value), result: String(result) },
+        expression: `平方根(${value})`,
+    };
+};
+
+DESCRIBERS.randomBelowOne = (event) => {
+    const { n, to } = event.values;
+    return {
+        message: messages.randomBelowOne,
+        values: { n: String(n), to: String(to) },
+        expression: `乱数(${n})`,
+    };
+};
+
+/**
  * What a violation the VM reported means, ready to be put in words.
  * @param {object} event - The `SMALRUBY_RUNTIME_CHECK_VIOLATION` event of the VM.
  * @param {object} options - The options.
@@ -175,6 +307,10 @@ const describeViolation = (event, { indexBase = 0, blocks = null } = {}) => {
  * @returns {string} The words.
  */
 const runtimeWarningText = (described, intl) => {
+    if (described.expression) {
+        // A calculation: the warning tells it with its values, not with a name.
+        return intl.formatMessage(described.message, { ...described.values, expression: described.expression });
+    }
     const name = described.name || intl.formatMessage(messages.aString);
     return intl.formatMessage(described.message, {
         ...described.values,

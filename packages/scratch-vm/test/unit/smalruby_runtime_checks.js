@@ -7,9 +7,15 @@ const RuntimeChecks = require('../../src/smalruby/runtime-checks');
 const {
     CHECKS,
     LIST_ITEM_LIMIT,
+    isTextNotNumber,
+    judgeDivisionByZero,
     judgeIndexNotInteger,
     judgeIndexOutOfRange,
     judgeListLimit,
+    judgeRandomBelowOne,
+    judgeSqrtOfNegative,
+    judgeTextInCalculation,
+    judgeTextToInteger,
 } = require('../../src/smalruby/runtime-checks/checks');
 
 const WATCHED = [
@@ -147,7 +153,9 @@ test('check table: every row has id, message, opcodes and a judge', (t) => {
         t.type(check.message, 'string');
         t.type(check.judge, 'function');
         for (const opcode of Object.keys(check.opcodes)) {
-            t.type(check.opcodes[opcode], 'function', `${check.id} ${opcode}`);
+            const spec = check.opcodes[opcode];
+            // A facts function, or {before, after} when the judge needs the result too.
+            t.type(typeof spec === 'function' ? spec : spec.before, 'function', `${check.id} ${opcode}`);
         }
     }
     const c1 = CHECKS.find((c) => c.id === 'C1');
@@ -156,6 +164,16 @@ test('check table: every row has id, message, opcodes and a judge', (t) => {
     t.same(Object.keys(c2.opcodes).sort(), WATCHED.slice().sort(), 'C2 watches the same blocks as C1');
     const c8 = CHECKS.find((c) => c.id === 'C8');
     t.same(Object.keys(c8.opcodes).sort(), ['data_addtolist', 'data_insertatlist'], 'C8 watches add and insert');
+    const opcodesOf = (id) => Object.keys(CHECKS.find((c) => c.id === id).opcodes).sort();
+    t.same(opcodesOf('C3'), ['operator_divide', 'operator_mod'], 'C3 watches / and the remainder');
+    t.same(
+        opcodesOf('C4'),
+        ['operator_add', 'operator_divide', 'operator_mod', 'operator_multiply', 'operator_subtract'],
+        'C4 watches the calculations',
+    );
+    t.same(opcodesOf('C5'), ['operator_mathop', 'smalrubyConsole_inputInteger'], 'C5 watches .to_i and the input');
+    t.same(opcodesOf('C6'), ['operator_mathop'], 'C6 watches the math functions');
+    t.same(opcodesOf('C7'), ['operator_random'], 'C7 watches the random block');
     t.end();
 });
 
@@ -403,5 +421,176 @@ test('in a project: nothing is reported while the checks are off', async (t) => 
     const { vm, events } = await runProject(false);
     t.same(events, []);
     vm.quit();
+    t.end();
+});
+
+test('isTextNotNumber: the texts the blocks read as 0', (t) => {
+    for (const value of ['abc', '12abc', '', '  ', '１２', '3,000']) t.ok(isTextNotNumber(value), `"${value}"`);
+    for (const value of [0, 1.5, -3, '12', ' 1.5 ', '-7', true, false]) t.notOk(isTextNotNumber(value), `${value}`);
+    t.end();
+});
+
+test('C3 judge: dividing by 0', (t) => {
+    const facts = (operation, left, right) => ({ operation, left, right });
+    t.equal(judgeDivisionByZero(facts('divide', 7, 2), 3.5), null);
+    t.equal(judgeDivisionByZero(facts('mod', 7, '2'), 1), null);
+    t.same(judgeDivisionByZero(facts('divide', 7, 0), Infinity), {
+        operation: 'divide',
+        left: 7,
+        right: 0,
+        result: 'Infinity',
+    });
+    t.same(judgeDivisionByZero(facts('divide', -7, '0'), -Infinity).result, '-Infinity');
+    t.same(judgeDivisionByZero(facts('divide', 0, 0), NaN).result, 'NaN');
+    t.same(judgeDivisionByZero(facts('mod', 7, 0), NaN), { operation: 'mod', left: 7, right: 0, result: 'NaN' });
+    t.ok(judgeDivisionByZero(facts('divide', 1, 'abc'), Infinity), 'a text read as 0 divides by 0 too');
+    t.end();
+});
+
+test('C4 judge: a text that is not a number in a calculation', (t) => {
+    const facts = (left, right, operation = 'subtract') => ({ operation, left, right });
+    t.equal(judgeTextInCalculation(facts(5, 1), 4), null);
+    t.equal(judgeTextInCalculation(facts('5', ' 1 '), 4), null, 'texts of numbers');
+    t.same(judgeTextInCalculation(facts('abc', 1), -1), {
+        operation: 'subtract',
+        left: 'abc',
+        right: 1,
+        notNumber: ['left'],
+        result: '-1',
+    });
+    t.same(judgeTextInCalculation(facts(1, '', 'add'), 1).notNumber, ['right'], 'an empty text');
+    t.same(judgeTextInCalculation(facts('x', 'y', 'multiply'), 0).notNumber, ['left', 'right']);
+    t.end();
+});
+
+test('C5 judge: a text that is not a number made an integer', (t) => {
+    t.equal(judgeTextToInteger({ source: 'to_i', value: '12' }, 12), null);
+    t.equal(judgeTextToInteger({ source: 'to_i', value: 3.7 }, 3), null);
+    t.same(judgeTextToInteger({ source: 'to_i', value: 'abc' }, 0), { source: 'to_i', value: 'abc', result: '0' });
+    t.same(judgeTextToInteger({ source: 'to_i', value: '12abc' }, 0).value, '12abc', 'Ruby reads 12, the block 0');
+    t.same(judgeTextToInteger({ source: 'floor', value: 'x' }, 0).source, 'floor');
+    t.equal(judgeTextToInteger({ source: 'input', value: '12abc', hasDigits: true }, 12), null);
+    t.same(judgeTextToInteger({ source: 'input', value: 'abc', hasDigits: false }, 0), {
+        source: 'input',
+        value: 'abc',
+        result: '0',
+    });
+    t.end();
+});
+
+test('C6 judge: the square root of a negative number', (t) => {
+    t.equal(judgeSqrtOfNegative({ operator: 'sqrt', value: 9 }), null);
+    t.equal(judgeSqrtOfNegative({ operator: 'sqrt', value: 0 }), null);
+    t.equal(judgeSqrtOfNegative({ operator: 'abs', value: -4 }), null, 'only the square root');
+    t.same(judgeSqrtOfNegative({ operator: 'sqrt', value: '-4' }), { value: -4, result: 'NaN' });
+    t.end();
+});
+
+test('C7 judge: the n of 乱数(n) below 1', (t) => {
+    t.equal(judgeRandomBelowOne({ fromRandN: true, to: 9 }), null, '乱数(10)');
+    t.equal(judgeRandomBelowOne({ fromRandN: true, to: 0 }), null, '乱数(1)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: -1 }), { n: 0, to: -1 }, '乱数(0)');
+    t.same(judgeRandomBelowOne({ fromRandN: true, to: '-6' }), { n: -5, to: -6 }, '乱数(-5)');
+    t.equal(judgeRandomBelowOne({ fromRandN: false, to: -1 }), null, 'a block not made from 乱数(n)');
+    t.end();
+});
+
+// A util whose current block is `blockId` (a reporter found by its argument object).
+const utilWithBlock = (args, blockId, commentText) => {
+    const blocks = { [blockId]: { id: blockId, comment: commentText ? 'c1' : null } };
+    return {
+        target: {
+            id: 'sprite',
+            blocks: { getBlock: (id) => blocks[id] },
+            comments: commentText ? { c1: { text: commentText } } : {},
+        },
+        thread: {
+            peekStack: () => 'stack-block',
+            blockContainer: {
+                _cache: { _executeCached: { 'stack-block': { _ops: [{ id: blockId, _argValues: args }] } } },
+            },
+        },
+    };
+};
+
+test('enabled: C3 to C7 are reported and the blocks keep their results', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const p = runtime._primitives;
+    const call = (opcode, args, comment) => p[opcode](args, utilWithBlock(args, `${opcode}-block`, comment));
+
+    t.equal(call('operator_divide', { NUM1: 7, NUM2: 0 }), Infinity);
+    t.ok(Number.isNaN(call('operator_mod', { NUM1: 7, NUM2: 0 })));
+    t.equal(call('operator_subtract', { NUM1: 'abc', NUM2: 1 }), -1);
+    t.equal(call('operator_add', { NUM1: 2, NUM2: 3 }), 5, 'no warning');
+    t.equal(call('operator_mathop', { OPERATOR: 'floor', NUM: 'abc' }, 'note\n@ruby:method:to_i'), 0);
+    t.equal(call('operator_mathop', { OPERATOR: 'floor', NUM: 'abc' }), 0);
+    t.ok(Number.isNaN(call('operator_mathop', { OPERATOR: 'sqrt', NUM: -4 })));
+    const picked = call('operator_random', { FROM: 0, TO: -1 }, '@ruby:rand:n');
+    t.ok(picked === 0 || picked === -1, 'the block picks as it always does');
+    call('operator_random', { FROM: 0, TO: -1 });
+
+    t.same(
+        events.map((e) => [e.checkId, e.message, e.opcode, e.blockId]),
+        [
+            ['C3', 'divisionByZero', 'operator_divide', 'operator_divide-block'],
+            ['C3', 'divisionByZero', 'operator_mod', 'operator_mod-block'],
+            ['C4', 'textInCalculation', 'operator_subtract', 'operator_subtract-block'],
+            ['C5', 'textToInteger', 'operator_mathop', 'operator_mathop-block'],
+            ['C5', 'textToInteger', 'operator_mathop', 'operator_mathop-block'],
+            ['C6', 'sqrtOfNegative', 'operator_mathop', 'operator_mathop-block'],
+            ['C7', 'randomBelowOne', 'operator_random', 'operator_random-block'],
+        ],
+    );
+    t.same(
+        events.slice(3, 5).map((e) => e.values.source),
+        ['to_i', 'floor'],
+        'the marker tells 整数(x) from 切り捨て(x)',
+    );
+    t.same(events[6].values, { n: 0, to: -1 });
+    checks.disable();
+    t.end();
+});
+
+test('enabled: C5 reads the answer of 【整数を入力】 after it is typed in', async (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    let answer = '';
+    let typeIn = null;
+    runtime._primitives.sensing_answer = () => answer;
+    // Like the console extension: wait for the answer, then read it as an integer.
+    runtime._primitives.smalrubyConsole_inputInteger = () =>
+        new Promise((resolve) => {
+            typeIn = (text) => {
+                answer = text;
+                resolve(text === 'abc' ? 0 : 12);
+            };
+        });
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+
+    const args = {};
+    const util = utilWithBlock(args, 'input-block');
+    const pending = runtime._primitives.smalrubyConsole_inputInteger(args, util);
+    // While it waits, the shared block utility moves on to other blocks.
+    util.target = { id: 'other-sprite' };
+    util.thread = { peekStack: () => 'other-block', blockContainer: null };
+    typeIn('abc');
+    t.equal(await pending, 0, 'the block gives what it always does');
+
+    const typed12 = runtime._primitives.smalrubyConsole_inputInteger(args, utilWithBlock(args, 'input-block'));
+    typeIn('12abc');
+    t.equal(await typed12, 12);
+
+    t.same(
+        events.map((e) => [e.checkId, e.blockId, e.targetId, e.values]),
+        [['C5', 'input-block', 'sprite', { source: 'input', value: 'abc', result: '0' }]],
+        'the warning is on the input block, not the block running when the answer came',
+    );
+    checks.disable();
     t.end();
 });

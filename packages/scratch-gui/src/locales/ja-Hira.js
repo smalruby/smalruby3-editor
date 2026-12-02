@@ -2494,6 +2494,16 @@ export default {
         '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。',
     'gui.dnclRuntimeWarning.listLimit':
         '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}',
+    'gui.dnclRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}けっかを {result} として つづけます。',
+    'gui.dnclRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。0 として けいさんして つづけます。',
+    'gui.dnclRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}0 として つづけます。',
+    'gui.dnclRuntimeWarning.sqrtOfNegative':
+        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
+    'gui.dnclRuntimeWarning.randomBelowOne':
+        '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',

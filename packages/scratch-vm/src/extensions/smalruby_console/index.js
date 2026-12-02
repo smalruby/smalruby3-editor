@@ -40,12 +40,21 @@ const toHalfWidth = (text) =>
  * @param {string} text - The text.
  * @returns {number} The integer.
  */
+const INTEGER_AT_START = /^\s*([+-]?\d+(?:_\d+)*)/;
+
 const toInteger = (text) => {
-    const match = /^\s*([+-]?\d+(?:_\d+)*)/.exec(toHalfWidth(Cast.toString(text)));
+    const match = INTEGER_AT_START.exec(toHalfWidth(Cast.toString(text)));
     if (!match) return 0;
     const n = Number(match[1].replace(/_/g, ''));
     return n === 0 ? 0 : n;
 };
+
+/**
+ * Whether `toInteger` finds digits at the start of a text (it gives 0 when there are none).
+ * @param {string} text - The text.
+ * @returns {boolean} True when the text starts with an integer.
+ */
+const hasInteger = (text) => INTEGER_AT_START.test(toHalfWidth(Cast.toString(text)));
 
 const setupTranslations = () => {
     const localeSetup = formatMessage.setup();
@@ -79,6 +88,15 @@ class SmalrubyConsoleBlocks {
      */
     static toInteger(text) {
         return toInteger(text);
+    }
+
+    /**
+     * Whether `toInteger` finds digits at the start of a text (`"abc"` has none: 0).
+     * @param {string} text - The text.
+     * @returns {boolean} True when the text starts with an integer.
+     */
+    static hasInteger(text) {
+        return hasInteger(text);
     }
 
     constructor(runtime) {
