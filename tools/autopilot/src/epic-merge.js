@@ -167,6 +167,8 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
     const now = (cfg.now || Date.now)();
     const pctx = { projectId: cfg.projectId, fields: cfg.fields };
     const done = [];
+    // 「Actions が起動していないかも」はモニターの daemon のログに PR ごとに 1 回だけ出す（tick ごとに繰り返さない）
+    if (!state.ciNotStartedWarned) state.ciNotStartedWarned = new Set();
     for (const item of candidates) {
         const pr = contexts[item.issue].pr;
         let plan;
@@ -182,6 +184,15 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
             continue;
         }
         try {
+            const warnKey = `${pr}`;
+            if (plan.ciNotStarted) {
+                if (!state.ciNotStartedWarned.has(warnKey)) {
+                    state.ciNotStartedWarned.add(warnKey);
+                    log(`#${item.issue}: PR #${pr} を topic へマージせずに待っています: ${plan.reason}`);
+                }
+            } else {
+                state.ciNotStartedWarned.delete(warnKey);
+            }
             if (plan.action === 'merge') {
                 await merge(cfg.repo, pr, botTok);
                 log(`#${item.issue}: PR #${pr} を topic へ自動マージ（${plan.reason}）`);
@@ -325,7 +336,6 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
     const getFacts = deps.getPrMergeFacts || project.getPrMergeFacts;
     const merge = deps.mergePr || project.mergePr;
     const post = deps.postIssueComment || project.postIssueComment;
-    const now = (cfg.now || Date.now)();
     const done = [];
     for (const t of byEpic.values()) {
         // 同じ tick の前の項目や起動時の確認が始めたものも見る（取り込みを二重に走らせない）
@@ -341,7 +351,7 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 const f = await getFacts(cfg.repo, topicPr.number, readTok);
                 topicPr = { number: topicPr.number, mergeable: (f && f.mergeable) || null };
             }
-            const plan = topicSyncPlan({ topicPr, syncPr, nowMs: now });
+            const plan = topicSyncPlan({ topicPr, syncPr });
             const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null };
             if (plan.action === 'none') {
                 delete state.topicSyncs[t.epic];

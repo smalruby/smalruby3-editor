@@ -85,8 +85,11 @@ const FIX_RESET_MARKER = '<!-- autopilot-fix-reset';
 
 const FIX_RESET_ROUND_RE = /<!--\s*autopilot-fix-reset\s+round=(\d+)\s*-->/;
 
-/** CI のチェックが 1 つも無い PR を「通過」とみなすまでの猶予（push 直後はまだ登録されていない） */
-const AUTO_MERGE_NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
+/**
+ * チェックが 0 件のまま、この時間がたったら「Actions が起動していないかも」と知らせる（#2838。
+ * 2026-12-02 の GitHub の障害で、CI を 1 度も走らせずに topic へマージされた）
+ */
+const CI_NOT_STARTED_WARN_MS = 30 * 60 * 1000;
 
 /**
  * PR の base が EPIC の流れ（topic への自動マージ・🙋 を 3 つだけ）か。
@@ -473,9 +476,11 @@ function ciStateFromRollup(rollup) {
  * topic 宛ての PR を自動でマージしてよいかを決める（Must 0 は呼び出し側の前提 = Review + 🙋 なし）。
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
- * @param {{nowMs?: number, graceMs?: number, defaultBase?: string}} [opts]
- * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[]}}
- *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）
+ * @param {{nowMs?: number, warnMs?: number, defaultBase?: string}} [opts]
+ * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[],
+ *   ciNotStarted?: boolean}}
+ *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）。
+ *   チェックが 0 件の `wait` には `ciNotStarted`（長く続いて知らせるときだけ true）を付ける
  */
 function autoMergePlan(facts, opts = {}) {
     if (!facts) return { action: 'skip', reason: 'PR がありません' };
@@ -496,11 +501,19 @@ function autoMergePlan(facts, opts = {}) {
     }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
-        const grace = opts.graceMs == null ? AUTO_MERGE_NO_CHECKS_GRACE_MS : opts.graceMs;
+        // commitlint はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
+        // （GitHub の障害など）。CI を 1 度も走らせずにマージしないよう、チェックが付くまで待つ（#2838）
         const updated = Date.parse(facts.updatedAt || '') || 0;
-        if (opts.nowMs != null && opts.nowMs - updated < grace) return { action: 'wait', reason: 'CI のチェックがまだ登録されていません' };
+        const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
+        const ciNotStarted = opts.nowMs != null && opts.nowMs - updated >= warn;
+        return {
+            action: 'wait', ciNotStarted,
+            reason: ciNotStarted
+                ? `CI がまだ起動していません（${Math.round(warn / 60000)} 分以上。Actions が起動していないかもしれない。GitHub の状態を見る: https://www.githubstatus.com/）`
+                : 'CI がまだ起動していません',
+        };
     }
-    return { action: 'merge', reason: ci === 'none' ? 'CI のチェックなし（対象外のパスだけ）' : 'CI 通過' };
+    return { action: 'merge', reason: 'CI 通過' };
 }
 
 /**
@@ -619,7 +632,7 @@ function markAutoMergeContexts(contexts, defaultBase = 'develop') {
 module.exports = {
     EPIC_FLOW_BASE_PREFIX, MAX_MUST_FIX_ROUNDS, HITL_KINDS, EPIC_CHILD_NO_HITL_PHASES, EPIC_CHILD_ALLOWED_HITL,
     DECISION_KINDS, DECISION_KIND_LABELS, BLOCKING_DECISION_KINDS, EPIC_DECISIONS_MARKER, EPIC_DECISIONS_DATA_RE,
-    AUTO_MERGE_NO_CHECKS_GRACE_MS, FIX_RESET_MARKER,
+    CI_NOT_STARTED_WARN_MS, FIX_RESET_MARKER,
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,

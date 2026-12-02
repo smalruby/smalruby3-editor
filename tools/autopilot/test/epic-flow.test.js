@@ -204,9 +204,21 @@ test('autoMergePlan', () => {
     assert.deepEqual(ciFail.failedChecks, ['lint']);
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED' }), { nowMs: now }).cause, 'review');
     assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'QUEUED' }] }), { nowMs: now }).action, 'wait');
-    // チェックが無い PR は push 直後なら待ち、しばらく経てばマージ
-    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [], updatedAt: '2026-11-24T00:55:00Z' }), { nowMs: now }).action, 'wait');
-    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [] }), { nowMs: now }).action, 'merge');
+    // チェックが 0 件 → Actions が起動していない。CI を 1 度も走らせずにマージしない（#2838）
+    const early = ef.autoMergePlan(facts({ statusCheckRollup: [], updatedAt: '2026-11-24T00:55:00Z' }), { nowMs: now });
+    assert.equal(early.action, 'wait');
+    assert.equal(early.reason, 'CI がまだ起動していません');
+    assert.equal(early.ciNotStarted, false);
+    const after = ef.autoMergePlan(facts({ statusCheckRollup: [], updatedAt: '2026-11-24T00:45:00Z' }), { nowMs: now });
+    assert.equal(after.action, 'wait');
+    assert.equal(after.ciNotStarted, false);
+    // 長く（30 分）続いたら、Actions が起動していないかもしれないと知らせる
+    const stale = ef.autoMergePlan(facts({ statusCheckRollup: [] }), { nowMs: now });
+    assert.equal(stale.action, 'wait');
+    assert.equal(stale.ciNotStarted, true);
+    assert.match(stale.reason, /Actions が起動していないかもしれない。GitHub の状態を見る/);
+    // 時刻が無くてもマージしない
+    assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [] })).action, 'wait');
     assert.equal(ef.autoMergePlan(null).action, 'skip');
 });
 
@@ -279,6 +291,33 @@ test('applyEpicRunSideEffects: 親が無ければ書かない・何も無けれ�
     assert.equal(asked, 0);
     await em.applyEpicRunSideEffects({ issue: 7 }, { decisions: [{ kind: 'ai-decision', title: 'x' }] }, { warnings: [] }, {}, cfg, quiet, deps);
     assert.equal(asked, 1);
+});
+
+test('applyEpicAutoMerge: チェック 0 件はマージせず、長いと一度だけ知らせる (#2838)', async () => {
+    const items = [
+        { issue: 1, itemId: 'I1', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+        { issue: 2, itemId: 'I2', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+    ];
+    const contexts = ef.markAutoMergeContexts({ 1: { pr: 11, prBase: 'topic/x' }, 2: { pr: 12, prBase: 'topic/x' } });
+    const byPr = {
+        11: facts({ statusCheckRollup: [] }),
+        12: facts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS', name: 'commitlint' }] }),
+    };
+    const merged = [];
+    const lines = [];
+    const state = { running: new Map() };
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async (repo, pr) => byPr[pr],
+        mergePr: async (repo, pr) => merged.push(pr),
+    };
+    const c = { ...cfg, now: () => Date.parse('2026-11-24T01:00:00Z') };
+    await em.applyEpicAutoMerge(items, contexts, c, state, (l) => lines.push(l), deps);
+    assert.deepEqual(merged, [12]);
+    assert.equal(lines.filter((l) => /Actions が起動していないかもしれない/.test(l)).length, 1);
+    // 次の tick では同じ知らせを繰り返さない
+    await em.applyEpicAutoMerge(items, contexts, c, state, (l) => lines.push(l), { ...deps, mergePr: async () => {} });
+    assert.equal(lines.filter((l) => /Actions が起動していないかもしれない/.test(l)).length, 1);
 });
 
 test('applyEpicAutoMerge: merge / conflict / fix / 直しの上限', async () => {
