@@ -5,6 +5,7 @@ import { defineMessages, injectIntl } from 'react-intl';
 import intlShape from '../../lib/intlShape.js';
 import { COMPLETED_ACTIONS } from '../../lib/lessons/lesson-progress.js';
 import { messages as bandMessages } from '../lesson-assignment-band/lesson-assignment-band.jsx';
+import LessonMaterials from '../lesson-materials/lesson-materials.jsx';
 import LessonCompletedQuiz from './lesson-completed-quiz.jsx';
 import styles from './lesson-completed-toast.css';
 
@@ -211,6 +212,9 @@ const BUTTON_MESSAGES = {
  * @param {?Function} props.onOpenRecommended - 「おすすめ」のチャレンジを開く（チャレンジ id を渡す）。
  * @param {?{left: number, maxWidth: number}} props.placement - 置く場所（練習用の基板のパネルを避けるとき・#2672）。
  *   無ければ CSS の既定の場所（画面の上の真ん中）。
+ * @param {Array<object>} props.materials - コースの関連する教材（#2795）。レッスンの必須が全部できたとき（課題クリアも）
+ *   だけ 1 行のカルーセルで出す。
+ * @param {?Function} props.onOpenMaterial - 関連する教材のリンクを押したとき（教材の id を渡す。GA の計測）。
  * @param {object} props.intl - react-intl。
  * @returns {React.ReactElement} toast。
  */
@@ -235,6 +239,8 @@ const LessonCompletedToast = ({
     readiness = null,
     onOpenRecommended = null,
     placement = null,
+    materials = [],
+    onOpenMaterial = null,
     intl,
 }) => {
     const handleOpenRecommended = useCallback(
@@ -417,6 +423,10 @@ const LessonCompletedToast = ({
                         )}
                     </div>
                 )}
+                {/* 関連する教材（#2795）: レッスンの必須が全部できたとき（課題クリアも）だけ。チャレンジの途中には出さない */}
+                {lessonDone && materials.length > 0 && (
+                    <LessonMaterials className={styles.materials} materials={materials} onOpen={onOpenMaterial} />
+                )}
                 {skip && (
                     <div className={styles.skipDetail} data-testid="lesson-completed-toast-skip-detail">
                         {intl.formatMessage(messages.skipDetail, { number: skip.lessonNumber })}
@@ -534,6 +544,9 @@ LessonCompletedToast.propTypes = {
             }),
         ).isRequired,
     }),
+    // 関連する教材（courses.js の defineCourse の materials・#2795）
+    materials: PropTypes.arrayOf(PropTypes.object),
+    onOpenMaterial: PropTypes.func,
     // ふりかえりのクイズ（courses.js の challengeQuiz の形）。無ければ出さない
     quiz: PropTypes.shape({
         question: PropTypes.object.isRequired,

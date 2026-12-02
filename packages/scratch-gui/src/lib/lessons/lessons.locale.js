@@ -6,6 +6,20 @@ import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale'
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 
 export const ja = {
+    // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
+    'gui.lessons.materials.label': '関連する教材',
+    'gui.lessons.materials.prev': '前の教材',
+    'gui.lessons.materials.next': '次の教材',
+    'gui.lessons.materials.count': '{index} / {total}',
+    'gui.lessons.materials.openLink': '新しいタブで開く',
+    'gui.lessons.material.kirakira-ruby-ch1.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 1 章',
+    'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学んだことが、本の第 1 章にまとまっているよ',
+    'gui.lessons.material.kairyudo-twoway-web.title': '開隆堂「やってみよう！プログラミング」',
+    'gui.lessons.material.kairyudo-twoway-web.note': '教科書会社のページで、双方向性のあるコンテンツを作ってみよう',
+    'gui.lessons.material.worksheet-d2-chat.title': 'ワークシート「双方向性のあるコンテンツ」',
+    'gui.lessons.material.worksheet-d2-chat.note': 'スモウルビーのワークシートで、チャットの作り方をふりかえろう',
+    'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「計測・制御」',
+    'gui.lessons.material.worksheet-d3-control.note': 'スモウルビーのワークシートで、計測と制御をふりかえろう',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'きほん',
     'gui.lessons.courseCategory.sound-and-shapes': '音と図形',
@@ -430,6 +444,25 @@ export const ja = {
 };
 
 export const jaHira = {
+    // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
+    'gui.lessons.materials.label': 'かんれんする きょうざい',
+    'gui.lessons.materials.prev': 'まえの きょうざい',
+    'gui.lessons.materials.next': 'つぎの きょうざい',
+    'gui.lessons.materials.count': '{index} / {total}',
+    'gui.lessons.materials.openLink': 'あたらしい タブで ひらく',
+    'gui.lessons.material.kirakira-ruby-ch1.title':
+        '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 1 しょう',
+    'gui.lessons.material.kirakira-ruby-ch1.note':
+        'この コースで まなんだ ことが、ほんの だい 1 しょうに まとまって いるよ',
+    'gui.lessons.material.kairyudo-twoway-web.title': 'かいりゅうどう「やってみよう！プログラミング」',
+    'gui.lessons.material.kairyudo-twoway-web.note':
+        'きょうかしょ がいしゃの ページで、そうほうこうせいの ある コンテンツを つくって みよう',
+    'gui.lessons.material.worksheet-d2-chat.title': 'ワークシート「そうほうこうせいの ある コンテンツ」',
+    'gui.lessons.material.worksheet-d2-chat.note':
+        'スモウルビーの ワークシートで、チャットの つくりかたを ふりかえろう',
+    'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「けいそく・せいぎょ」',
+    'gui.lessons.material.worksheet-d3-control.note':
+        'スモウルビーの ワークシートで、けいそくと せいぎょを ふりかえろう',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'きほん',
     'gui.lessons.courseCategory.sound-and-shapes': 'おと と ずけい',
@@ -871,6 +904,21 @@ export const jaHira = {
 };
 
 export const en = {
+    // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
+    'gui.lessons.materials.label': 'Related materials',
+    'gui.lessons.materials.prev': 'Previous material',
+    'gui.lessons.materials.next': 'Next material',
+    'gui.lessons.materials.count': '{index} / {total}',
+    'gui.lessons.materials.openLink': 'Open in a new tab',
+    'gui.lessons.material.kirakira-ruby-ch1.title': 'The book "Kirakira Ruby Programming", Chapter 1',
+    'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learned in this course is in Chapter 1 of the book',
+    'gui.lessons.material.kairyudo-twoway-web.title': 'Kairyudo "Let\'s Try Programming!"',
+    'gui.lessons.material.kairyudo-twoway-web.note': "Make interactive content on the textbook publisher's page",
+    'gui.lessons.material.worksheet-d2-chat.title': 'Worksheet "Interactive Content"',
+    'gui.lessons.material.worksheet-d2-chat.note': 'Look back on how to make a chat with the Smalruby worksheet',
+    'gui.lessons.material.worksheet-d3-control.title': 'Worksheet "Measurement and Control"',
+    'gui.lessons.material.worksheet-d3-control.note':
+        'Look back on measurement and control with the Smalruby worksheet',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'Basics',
     'gui.lessons.courseCategory.sound-and-shapes': 'Sound and Shapes',
