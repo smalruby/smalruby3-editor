@@ -354,7 +354,7 @@ function shortTitle(t) {
  * @param {{open:string|null, via:string|null}|null} state いまの状態
  * @param {{type:string, key?:string, disabled?:boolean}} ev
  *   type: enter / leave（マウスのホバー）・focus / blur・click-title / click-tip / click-outside・escape・gone（タイトルが消えた）。
- *   disabled: 左の欄が畳まれている（細い帯）ときは true。出さず、開いていたものも消す
+ *   disabled: そのタイトルを止めるとき（titleTipDisabled）は true。出さず、開いていたものも消す
  * @returns {{open:string|null, via:string|null}}
  */
 function titleTipNext(state, ev) {
@@ -383,6 +383,29 @@ function titleTipNext(state, ev) {
 }
 
 /**
+ * Issues の表のタイトルの key か（`b:` で始まる・#2819）。作業机のタイトルは `i:` / `q:`。
+ * @param {string|null|undefined} key タイトルの key（`data-tip`）
+ * @returns {boolean}
+ */
+function isBoardTipKey(key) {
+    return /^b:/.test(String(key || ''));
+}
+
+/**
+ * そのタイトルのツールチップを止めるか（#2819）。幅の広い画面で作業机を閉じている（細い帯）ときは、
+ * 作業机のタイトル（`i:` / `q:`）だけ止める。Issues の表のタイトル（`b:`）は作業机の開け閉めに関係なく出す。
+ * key の無い出来事（Esc・外のクリックなど）は閉じる側なので止めない。
+ * @param {string|null|undefined} key タイトルの key（`data-tip`）
+ * @param {{wide:boolean, inboxOpen:boolean}} view 幅の広い画面か・作業机が開いているか
+ * @returns {boolean}
+ */
+function titleTipDisabled(key, view) {
+    const v = view || {};
+    if (!key || isBoardTipKey(key)) return false;
+    return Boolean(v.wide) && !v.inboxOpen;
+}
+
+/**
  * ツールチップの置き場所。タイトルの下に入ればその下、入らなければ上。左右と上下は
  * 画面の端から 8px 内に収める。
  * @param {{top:number, bottom:number, left:number}} anchor タイトルの矩形（getBoundingClientRect）
@@ -401,14 +424,17 @@ function titleTipPlace(anchor, tip, view) {
 
 /**
  * ツールチップの中身: タイトルの全文・Issue 番号・今の状態（Status と札。例「Review · 人間の番」）。
- * @param {{issue?:number, title?:string, status?:string, tag?:{label:string}}|null} w 人間待ちの行など
- * @returns {{title:string, issue:number|null, state:string|null}}
+ * `note`（Issues の表の「担当: …」など）があれば、補足として足す（#2819。ブラウザの標準の title と二重に出さない）。
+ * @param {{issue?:number, title?:string, status?:string, tag?:{label:string}, note?:string}|null} w 人間待ちの行など
+ * @returns {{title:string, issue:number|null, state:string|null, note?:string}}
  */
 function titleTipInfo(w) {
     const x = w || {};
     const parts = [];
     for (const p of [x.status, x.tag && x.tag.label]) if (p && parts.indexOf(p) < 0) parts.push(p);
-    return { title: String(x.title || ''), issue: x.issue == null ? null : x.issue, state: parts.length ? parts.join(' · ') : null };
+    const info = { title: String(x.title || ''), issue: x.issue == null ? null : x.issue, state: parts.length ? parts.join(' · ') : null };
+    if (x.note) info.note = String(x.note);
+    return info;
 }
 
 /**
@@ -480,11 +506,11 @@ function renderMiniMarkdown(src) {
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 };
