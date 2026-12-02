@@ -1,5 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (the koshien commands of the Japanese mode, #2732) ===
+import koshienTranslations from '@smalruby/scratch-vm/src/extensions/koshien/translations.json';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
+import { KOSHIEN_OBJECTS } from '../../../../src/lib/dncl/koshien-ja-notation';
 
 /**
  * The Ruby of the Japanese lines below the connect line, without the connect HAT.
@@ -156,6 +158,13 @@ describe('dnclToRuby: the koshien commands (#2732)', () => {
             ],
         ])('%s', (ja, message) => {
             expect(errorsOf(ja)).toEqual([`2: ${message}`]);
+        });
+
+        test('the names of 地形・アイテム are the Japanese of the menu of the block', () => {
+            const menu = Object.entries(koshienTranslations.ja)
+                .filter(([id]) => id.startsWith('koshien.objectsMenu.'))
+                .map(([, name]) => name);
+            expect(Object.keys(KOSHIEN_OBJECTS).sort()).toEqual(menu.sort());
         });
 
         test('地形・アイテム takes the name of the menu', () => {
