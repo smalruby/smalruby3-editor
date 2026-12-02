@@ -758,11 +758,13 @@ describe('required and advanced challenges (#2793)', () => {
         expect(defineLesson({ id: 'x', checkCount: 5, challenges: FIVE }).checkCount).toBe(3);
     });
 
-    test('the current courses have no advanced challenges (everything stays required)', () => {
+    test('only the courses that chose advanced challenges have them (the others stay all required)', () => {
+        // 発展のチャレンジを使うのは、小学校の教科のコース（正多角形・リズム）だけ。どれも必須の 3 つのあとに 2 つ
+        const ADVANCED_COURSES = ['seitakakkei-wo-kakou', 'rizumu-wo-tsukurou'];
         COURSES.forEach((c) =>
             [...c.warmupLessons, ...c.lessons].forEach((lesson) => {
                 const status = lessonProgress(lesson, emptyProgress());
-                expect(status.advancedTotal).toBe(0);
+                expect(status.advancedTotal).toBe(ADVANCED_COURSES.includes(c.id) ? 2 : 0);
             }),
         );
         expect(lessonProgress(lesson1, emptyProgress())).toEqual(
