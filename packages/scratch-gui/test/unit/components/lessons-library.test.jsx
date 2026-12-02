@@ -315,6 +315,7 @@ describe('LessonsLibrary', () => {
         const { getByTestId, getAllByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
         expect(getAllByTestId(/^lessons-library-category-heading-/).map((el) => el.textContent)).toEqual([
             'きほん',
+            '音と図形',
             'アプリ・ゲーム',
             'ハードウェア',
         ]);
@@ -330,6 +331,10 @@ describe('LessonsLibrary', () => {
             ).textContent;
         expect(audienceOf(COURSE_ID)).toBe('各教科・小学 3 年生〜');
         expect(audienceOf('chat-wo-tsukurou')).toBe('技術・中学 2 年生');
+        expect(getByTestId('lessons-library-category-sound-and-shapes')).toContainElement(
+            getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
+        );
+        expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
     });
 
     test('the assignment-only table has no category heading (one course), but keeps the mark', () => {

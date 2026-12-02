@@ -1954,7 +1954,8 @@ describe('the emphasis marks (**) in the hints', () => {
     test('the activity diagram hints describe the shapes, not pentagons or boxes', () => {
         Object.keys(LOCALES).forEach((locale) =>
             Object.entries(LOCALES[locale])
-                .filter(([id]) => id.startsWith('gui.lessons.challenge.'))
+                // 正多角形のコース（#1635）は算数の図形として正五角形を言う（アクティビティ図のヒントではない）
+                .filter(([id]) => id.startsWith('gui.lessons.challenge.') && !/\.polygon-/.test(id))
                 .forEach(([id, text]) =>
                     expect({ id, text }).toEqual({
                         id,
@@ -2749,12 +2750,14 @@ describe('course category and audience (#2792)', () => {
         expect(findCourse('kyou-kara-programmer').category).toBe(COURSE_CATEGORIES.BASICS);
         expect(findCourse('chat-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
         expect(findCourse('jidou-sensor-motor').category).toBe(COURSE_CATEGORIES.HARDWARE);
+        expect(findCourse('seitakakkei-wo-kakou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
     });
 
     test('the courses have their audience (grades counted from 小 1 = 1, and a subject)', () => {
         expect(findCourse('kyou-kara-programmer').audience).toEqual({ grades: [3, 9], subject: SUBJECTS.GENERAL });
         expect(findCourse('chat-wo-tsukurou').audience).toEqual({ grades: [8, 8], subject: SUBJECTS.TECHNOLOGY });
         expect(findCourse('jidou-sensor-motor').audience).toEqual({ grades: [9, 9], subject: SUBJECTS.TECHNOLOGY });
+        expect(findCourse('seitakakkei-wo-kakou').audience).toEqual({ grades: [5, 5], subject: SUBJECTS.MATH });
     });
 
     test('every course is valid', () => {
