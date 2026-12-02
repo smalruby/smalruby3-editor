@@ -161,6 +161,38 @@ describe('the goals of the course "ちほうクイズをつくろう" (#2797)', 
                 ['ちゅうごく', 'ちゅうごく地方だよ'],
             ]),
         ).toBe(false);
+        // 分けずに、いつも「せいかい」と地方の名前を言う（もし〜なら でなければ を使っていない）
+        expect(
+            askSatisfied([
+                ['ちゅうごく', 'せいかい！ ちゅうごく地方だよ'],
+                ['とうほく', 'せいかい！ ちゅうごく地方だよ'],
+            ]),
+        ).toBe(false);
+        expect(
+            askSatisfied([
+                ['Chugoku', 'Correct! It is Chugoku.'],
+                ['Tohoku', 'Correct! It is Chugoku.'],
+            ]),
+        ).toBe(false);
+        // 「不正解」「Incorrect」は「せいかい」ではない
+        expect(
+            askSatisfied([
+                ['ちゅうごく', 'せいかい！'],
+                ['とうほく', '不正解！ 中国地方だよ'],
+            ]),
+        ).toBe(true);
+        expect(
+            askSatisfied([
+                ['ちゅうごく', '不正解'],
+                ['とうほく', 'ざんねん！ ちゅうごく地方だよ'],
+            ]),
+        ).toBe(false);
+        expect(
+            askSatisfied([
+                ['Chugoku', 'Correct!'],
+                ['Tohoku', 'Incorrect! It is Chugoku.'],
+            ]),
+        ).toBe(true);
     });
 
     test('2: 3 different questions, the score changed and said in one run', () => {

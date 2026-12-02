@@ -4700,6 +4700,13 @@ const REGION_FLAG = Object.freeze({ hat: 'event_whenflagclicked' });
 // 1 の答え（鳥取県 → 中国地方）。表記のゆれ（ちゅうごく／ちゅうごくちほう／中国地方／Chugoku）はどれも正解
 const REGION_CORRECT_ANSWER = /^\s*(中国|ちゅうごく|chugoku)(地方|ちほう)?\s*$/i;
 const REGION_WRONG_ANSWER = /^(?!\s*(中国|ちゅうごく|chugoku)(地方|ちほう)?\s*$)/i;
+// 1 のセリフ。正しいときは「せいかい」（「不正解」「Incorrect」はふくめない）、まちがえたときは「せいかい」を言わずに
+// 地方の名前を言う（分けずにいつも「せいかい！ ちゅうごく地方だよ」と言うプログラムを通さない）
+const REGION_CORRECT_TEXT = /(?<![ふ不])(せいかい|正解)|\bcorrect/i;
+const REGION_WRONG_TEXT = new RegExp(
+    `^(?![\\s\\S]*(${REGION_CORRECT_TEXT.source}))[\\s\\S]*(中国|ちゅうごく|chugoku)`,
+    'i',
+);
 // 2〜4 の問題の文（locale ごと）と、リストから作る問題の文（「(県名) と (県は何地方？)」。en は前に置く）
 const regionQuestion = (w, i) => w.question(w.quiz[i][0]);
 const regionListQuestion = (w) =>
@@ -4789,8 +4796,8 @@ const regionLesson1 = defineLesson({
             ]),
             debug: debugTips('region-l1-ask', 2),
             goal: [
-                { type: 'said', trigger: REGION_FLAG, text: /せいかい|正解|correct/i, answer: REGION_CORRECT_ANSWER },
-                { type: 'said', trigger: REGION_FLAG, text: /中国|ちゅうごく|chugoku/i, answer: REGION_WRONG_ANSWER },
+                { type: 'said', trigger: REGION_FLAG, text: REGION_CORRECT_TEXT, answer: REGION_CORRECT_ANSWER },
+                { type: 'said', trigger: REGION_FLAG, text: REGION_WRONG_TEXT, answer: REGION_WRONG_ANSWER },
             ],
             quiz: challengeQuiz('region-l1-ask', 1),
             code: REGION_ASK,
