@@ -809,6 +809,8 @@ const blocksLesson1 = defineLesson({
 const CHASE_CODE = 'when_flag_clicked do\n  loop do\n    point_towards("_mouse_")\n    move(10)\n  end\nend\n';
 const CATCH_MOUSE = 'Mouse1';
 const CATCH_MOUSE_CODE = 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n';
+// 「にふれた」の相手はスプライト（マウスのポインターでも端でもない）
+const TOUCHING_SPRITE = /^(?!_mouse_$|_edge_$)/;
 const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
 const catchCode = (make) =>
     Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
@@ -1219,7 +1221,7 @@ const blocksLesson3 = defineLesson({
                     trigger: { hat: 'event_whenflagclicked' },
                     blocks: [
                         { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
-                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: { ne: '_mouse_' } } },
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
                     ],
                 },
                 // 言う文字は何でもよい

@@ -2675,12 +2675,15 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
                 trigger: { hat: 'event_whenflagclicked' },
                 blocks: [
                     { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
-                    { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: { ne: '_mouse_' } } },
+                    { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: /^(?!_mouse_$|_edge_$)/ } },
                 ],
             },
             { type: 'said', text: /\S/ },
         ]);
         expect(validateGoal(c.goal)).toEqual([]);
+        // 「にふれた」の相手はスプライトだけ（マウスのポインター・端では通さない）
+        const touching = c.goal[1].blocks[1].args.TOUCHINGOBJECTMENU;
+        expect(['Mouse1', '_mouse_', '_edge_'].map((name) => touching.test(name))).toEqual([true, false, false]);
         // 言う文字は何でもよい（ローマ字をまだ習っていない子のため）
         expect(c.goal[2].text.test('ねこ')).toBe(true);
         expect(c.goal[2].text.test('')).toBe(false);
