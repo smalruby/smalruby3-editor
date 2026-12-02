@@ -434,4 +434,9 @@ test('EPIC: 分解案の確認待ち（In Progress / Decomposing + 🙋・#2768�
     assert.strictEqual(no.url, REPO + '/issues/2730');
     // 🙋 が無い Decomposing（AI が分解中）は人間の番ではない
     assert.strictEqual(humanAction(Object.assign({}, epic, { hitl: false }), { repoUrl: REPO, running: [2730] }).kind, 'idle');
+    // decompose が error で止まった（Blocked / Decomposing / 🙋）ものは分解案の確認ではない。「分解案で進める」を出さない
+    const blocked = humanAction(Object.assign({}, epic, { status: 'Blocked', tracker: false,
+        delegate: { ok: true, action: 'release', nextPhase: 'decompose' } }), { repoUrl: REPO });
+    assert.notStrictEqual(blocked.button, '分解案で進める');
+    assert.strictEqual(blocked.proposalUrl, undefined);
 });

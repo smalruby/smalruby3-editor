@@ -142,8 +142,9 @@ function humanAction(it, ctx) {
             askedNote + '子は全部 topic に入りました（' + (sub.completed || 0) + '/' + (sub.total || 0) + ' 済み）。確認ページで答えてください', 'release', it.previewUrl || prUrl));
     }
     // 分解案の確認待ち（#2768）: decompose が分解案をコメントに書き、In Progress / Decomposing のまま 🙋 で待つ。
-    // Kind=EPIC は 🧭 tracker と見えるので、分解済みより先に見分けて人間の番のゴーサインにする（材料はボードの値だけ）
-    if (ai === 'Decomposing' && it.hitl) {
+    // Kind=EPIC は 🧭 tracker と見えるので、分解済みより先に見分けて人間の番のゴーサインにする（材料はボードの値だけ）。
+    // decompose が error で止まると Blocked / Decomposing / 🙋 になる。止まった理由を読まずに 🙋 を外させないよう In Progress に限る
+    if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) {
         return Object.assign(r('go', '分解案で進める',
             delegateOk ? '🙋 を外す。AI が分解案のとおりに sub-issue を作る' : 'Issue を開く。分解案を読んで、よければ GitHub で 🙋 を外す',
             'AI が分解案をコメントに書いた。読んでよければゴーサイン（直してほしいときはコメントしてから）',

@@ -100,7 +100,7 @@ function inboxModel(board, learnings) {
         if (s === 'Review') return { key: 'human', tag: 'review', label: 'レビュー' };
         if (s === 'DoD') return { key: 'human', tag: 'dod', label: 'DoD の確認' };
         // 分解案の確認待ち（#2768）は人間の番。まだ分解していない EPIC（Backlog）の分解待ちは人間の番ではない
-        if (ai === 'Decomposing' && it.hitl) return { key: 'human', tag: 'decompose-review', label: '分解案の確認' };
+        if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) return { key: 'human', tag: 'decompose-review', label: '分解案の確認' };
         if (dg && dg.ok && dg.nextPhase === 'decompose') return { key: 'idle', tag: 'decompose', label: '分解待ち' };
         if (decomposed) {
             const allDone = stageOf[it.issue] === 'topic-review' || (sub.total > 0 && sub.completed >= sub.total);
