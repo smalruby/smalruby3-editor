@@ -406,6 +406,8 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-mode.js` — Monaco の DNCL 言語定義（トークナイザ、シンタックスハイライト）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-snippets.js` — DNCL コード補完スニペット。ブロックは標準の形（`もし 条件 ならば:` / `〜の間繰り返す:` / `関数 名前(引数):` と字下げ 4 つ。閉じのことばの行は入れない）で入れる
+- `packages/scratch-gui/src/lib/command-list/command-list.js` — 命令一覧の言語に依らない部品（純粋関数）。カテゴリと色（ブロックのパレットと同じ）・絞り込み（名前・書く形・ひらがなの読み。カテゴリ名では探さない）・入れ方（値はカーソルの位置、文は前が空白ならその位置・文字があれば行の終わりで改行して正しい字下げ）・次の `□` を探す。言語は `defineCommandLanguage` で命令の表と字下げの決まりを渡す（ルビーの表を足せる口）
+- `packages/scratch-gui/src/lib/command-list/ja-commands.js` — 日本語タブの命令の表。ブロックと組み込み関数の書く形は `dncl-snippets.js` から作り（二重に持たない）、カテゴリ・値か文か・ひらがなの読みを足す。論理は標準の形の `and` / `or` / `not` で入れる
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-auto-outdent.js` — 書くときの字下げの戻し（`そうでなければ` / `そうでなくもし` を対応する `もし` の深さへ、終わりの行を閉じるブロックの深さへ。`outdentIndent` / `createDnclAutoOutdent`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`

@@ -281,6 +281,8 @@ src/lib/*
 # Smalruby-only directories
 !src/lib/ruby-generator/
 !src/lib/ruby-generator/**
+!src/lib/command-list/
+!src/lib/command-list/**
 !src/lib/dncl/
 !src/lib/lessons/
 !src/lib/lessons/**
@@ -748,6 +750,8 @@ test/unit/lib/*
 # Smalruby-only directories
 !test/unit/lib/classroom-evaluation/
 !test/unit/lib/classroom-evaluation/**
+!test/unit/lib/command-list/
+!test/unit/lib/command-list/**
 !test/unit/lib/dncl/
 !test/unit/lib/lessons/
 !test/unit/lib/lessons/**
