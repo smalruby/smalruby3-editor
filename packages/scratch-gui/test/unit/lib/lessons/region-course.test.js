@@ -8,6 +8,7 @@ import {
     COURSE_CATEGORIES,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
     SUBJECTS,
     courseSize,
     findChallenge,
@@ -86,6 +87,16 @@ describe('course "ちほうクイズをつくろう" (#2797)', () => {
         });
         // 5 の紹介は、足したスプライト（建物）に入れる
         expect(challenge('region-l1-intro').spriteCodes.map((s) => s.sprite)).toEqual(['Buildings']);
+    });
+
+    test('introduces Chapter 3 of the book as the related material (no link until the human decides it)', () => {
+        const { materials } = findCourse(COURSE_ID);
+        expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
+            ['kirakira-ruby-ch3', MATERIAL_KINDS.BOOK, null],
+        ]);
+        expect(ja[materials[0].title.id]).toMatch(/第 3 章/);
+        expect(jaHira[materials[0].note.id]).not.toMatch(/\p{Script=Han}/u);
+        expect(en[materials[0].note.id]).toMatch(/Chapter 3/);
     });
 
     test('the quizzes are valid', () => {

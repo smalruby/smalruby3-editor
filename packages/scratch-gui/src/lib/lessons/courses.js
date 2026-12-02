@@ -5087,6 +5087,8 @@ export const COURSES = [
         // 聞いて答えよう・クイズと重なるが、前提にしない（やっていない子も始められる）
         audience: { grades: [4, 4], subject: SUBJECTS.SOCIAL_STUDIES },
         lessons: [regionLesson1],
+        // 書籍の第 3 章（このあと、なぞなぞゲームと町の紹介マップを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 

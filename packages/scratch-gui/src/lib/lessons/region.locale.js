@@ -12,6 +12,8 @@ export const ja = {
     'gui.lessons.course.chihou-quiz-wo-tsukurou.description':
         '県の名前から地方を当てるクイズを作り、変数で点数をつけ、リストに入れた問題を順番に出すよ。',
     'gui.lessons.lesson.region-l1.name': '県と地方のクイズ',
+    'gui.lessons.material.kirakira-ruby-ch3.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 3 章',
+    'gui.lessons.material.kirakira-ruby-ch3.note': 'このあと本の第 3 章で、なぞなぞゲームや町の紹介マップを作れるよ',
 
     [`${C}region-l1-ask.name`]: 'ちほうクイズを出そう',
     [`${C}region-l1-ask.task`]:
@@ -107,6 +109,10 @@ export const jaHira = {
     'gui.lessons.course.chihou-quiz-wo-tsukurou.description':
         'けんのなまえから ちほうを あてる クイズをつくり、へんすうで てんすうをつけ、リストにいれた もんだいを じゅんばんにだすよ。',
     'gui.lessons.lesson.region-l1.name': 'けんと ちほうの クイズ',
+    'gui.lessons.material.kirakira-ruby-ch3.title':
+        '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 3 しょう',
+    'gui.lessons.material.kirakira-ruby-ch3.note':
+        'このあと ほんの だい 3 しょうで、なぞなぞゲームや まちの しょうかいマップを つくれるよ',
 
     [`${C}region-l1-ask.name`]: 'ちほうクイズをだそう',
     [`${C}region-l1-ask.task`]:
@@ -206,6 +212,9 @@ export const en = {
     'gui.lessons.course.chihou-quiz-wo-tsukurou.description':
         'Make a quiz that asks which region a prefecture is in, keep the score with a variable, and ask the questions in a list in order.',
     'gui.lessons.lesson.region-l1.name': 'Prefectures and Regions Quiz',
+    'gui.lessons.material.kirakira-ruby-ch3.title': 'The book "Kirakira Ruby Programming", Chapter 3',
+    'gui.lessons.material.kirakira-ruby-ch3.note':
+        'Next, make a riddle game and a map that introduces your town in Chapter 3 of the book',
 
     [`${C}region-l1-ask.name`]: 'Ask a Region Quiz',
     [`${C}region-l1-ask.task`]:

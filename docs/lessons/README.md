@@ -887,7 +887,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 5（発展） | `region-l1-intro` | ふるさとを紹介しよう: スプライトを 1 つ足し、押したらちがう紹介の文を 3 つ順に言う | スプライト 2 つ以上 ＋ 押したときのスクリプトで、ちがう文の「言う」が 3 つ（`distinct: 'MESSAGE'`） |
 
 このあと書籍の第 3 章で、乱数で出題し続けるなぞなぞゲームや、自分で描いた町の地図に紹介の場所を置いた紹介マップを作れる
-（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/social4-region.html`（下の節）。
+（関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch3`）。指導案は `assignments/src/es-lesson-plan/social4-region.html`（下の節）。
 
 ### 小学生向けのコースの標準課題（指導案）
 
@@ -1718,6 +1718,7 @@ partner: {
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+| ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 
 新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。
 
