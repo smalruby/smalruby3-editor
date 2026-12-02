@@ -1126,7 +1126,8 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | 🧭 EPIC で、子が答え・確認を待つ（途中の相談） | 答える / 確かめる | 子のボタン（答える・Issue を見る など） | 子の質問の欄・Issue を開く。子の行は重ねない |
   | 🧭 EPIC で、子を AI が進めている（自律で進行中） | 人間の番ではない | なし | — 進み具合と「決定待ち n 件（最後にまとめて確認）」を一文に出す |
   | Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
-  | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`） |
+  | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
+  | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
   | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる |
 
   行は 優先度・題・`#番号`・状態の一文（EPIC の子には札「EPIC #N」）・「押すと: …」・動詞のボタン・「⋯」。

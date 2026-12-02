@@ -93,6 +93,8 @@ const TAG_ITEMS = [
     { issue: 9, title: '相談', status: 'In Progress', aiStatus: 'Discussing' },
     { issue: 10, title: '続き', status: 'In Progress', aiStatus: 'Awaiting Continuation' },
     { issue: 11, title: 'ほか', status: 'Sprint Backlog' },
+    { issue: 12, title: 'EPIC: 分解案', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Decomposing', hitl: true,
+        effectivePriority: { priority: 'P0' } },
 ];
 const TAG_WAIT = [
     { issue: 1, delegate: { ok: false, code: 'tracker' } },
@@ -106,6 +108,7 @@ const TAG_WAIT = [
     { issue: 9, delegate: { ok: false, code: 'open-questions' } },
     { issue: 10, delegate: ok('implement') },
     { issue: 11, delegate: { ok: false, code: 'no-ai-phase' } },
+    { issue: 12, delegate: ok('decompose') },
 ];
 
 test('inboxModel: 人間待ちの札は「何を待たれているか」（そのほか一色にしない）', () => {
@@ -115,7 +118,13 @@ test('inboxModel: 人間待ちの札は「何を待たれているか」（そ�
     assert.deepStrictEqual(tag, {
         1: '見守り/idle', 2: 'topic の確認/human', 3: '分解待ち/idle', 4: '着手待ち/idle', 5: '人間の作業/human',
         6: 'レビュー/human', 7: 'DoD の確認/human', 8: '止まった/stop', 9: '相談中/human', 10: '続きの確認/human', 11: '人間の番/human',
+        12: '分解案の確認/human',
     });
+    // 分解案の確認待ち（#2768）は人間の番。主ボタンは「分解案で進める」、P0 なので先頭
+    const review = m.waits.find((w) => w.issue === 12);
+    assert.strictEqual(review.tag.tag, 'decompose-review');
+    assert.strictEqual(review.goLabel, '分解案で進める');
+    assert.strictEqual(m.waits[0].issue, 12);
     // 未分解でも 🧭 tracker が付いていることがある。分解待ちを見守りにしない
     assert.strictEqual(m.waits.find((w) => w.issue === 3).goLabel, 'AI に任せる');
     // EPIC の段が topic-review なら、子の数が取れなくても topic の確認
