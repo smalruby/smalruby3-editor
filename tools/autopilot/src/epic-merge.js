@@ -7,7 +7,7 @@
  * daemon.js の apply* ステップと同じ形の関数をこのファイルに置く）。I/O はすべて deps で
  * 差し替えられる（テストは実 GitHub に触らない）。
  *
- * - {@link applyEpicRunSideEffects}: run の結果の decisions・Must が残ったときの止め方を、
+ * - {@link applyEpicRunSideEffects}: run の結果の decisions・直しが上限に来たとき（Must が残った・CI が落ちたまま）の止め方を、
  *   EPIC の「決定待ち」まとめコメントと sub-issue のコメントに書く
  * - {@link applyEpicAutoMerge}: topic 宛ての PR（Review + 🙋 なし）を、CI 通過・コンフリクト無しで
  *   マージする（Close と Issue を閉じるのは同じ tick の merge-progression）
@@ -20,7 +20,7 @@
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
-    nextEpicDecisionsBody, mustExhaustedBody, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
+    nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
@@ -62,7 +62,7 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
 
 /**
  * run の結果の副作用（EPIC の流れ）。decisions と daemon が作る決定待ち（Must が残った・
- * 想定外の 🙋）を EPIC に書き、Must が残って止めたときは sub-issue に説明を残す。
+ * CI が落ちたまま・想定外の 🙋）を EPIC に書き、直しが上限で止めたときは sub-issue に説明を残す。
  * 失敗しても run の反映は止めない（ログだけ）。
  * @param {object} item
  * @param {object} result 検証済み結果
@@ -150,7 +150,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 if (deps.syncFaces) await deps.syncFaces({ ...item, hitlLabel: next !== 'fix' }, intents);
                 if (next !== 'fix') {
                     await applyEpicRunSideEffects(item, { reason: plan.reason }, {
-                        escalation: { kind: 'must-exhausted', mustCount: 1, round },
+                        escalation: fixExhaustedEscalation(plan, round),
                     }, { pr }, cfg, log, deps);
                 }
                 log(`#${item.issue}: PR #${pr} は ${plan.reason} → ${next === 'fix' ? 'address-review で直す' : '止める（直しが上限）'}`);
