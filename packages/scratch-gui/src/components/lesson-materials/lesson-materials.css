@@ -6,7 +6,7 @@
     高さ 36px・薄い青の地・角丸 8px・字 0.8rem。左に「関連する教材」の札、真ん中に 1 つ（アイコン・題名・一言）、
     右に ◀ 点 ▶。長い一言は 1 行に収めて省く（…）。
 */
-$materials-ink: hsla(206, 54%, 40%, 1); /* #2F6F9F（モックアップの --promo。白地で約 5.6:1） */
+$materials-ink: hsla(206, 54%, 40%, 1); /* #2F6F9F（モックアップの --promo。白地で約 5.6:1・下の地の上で約 4.7:1） */
 $materials-bg: hsla(205, 56%, 93%, 1); /* #E5F0F8（モックアップの --promo-soft） */
 $materials-dot: hsla(253, 41%, 89%, 1); /* #DDD8EC（モックアップの --line） */
 
@@ -82,6 +82,7 @@ $materials-dot: hsla(253, 41%, 89%, 1); /* #DDD8EC（モックアップの --lin
 }
 
 .arrow {
+    position: relative;
     padding: 0 4px;
     border: none;
     background: transparent;
@@ -89,6 +90,18 @@ $materials-dot: hsla(253, 41%, 89%, 1); /* #DDD8EC（モックアップの --lin
     font: inherit;
     font-weight: bold;
     cursor: pointer;
+}
+
+/* 見た目は 1 行（36px）のまま、押せる所だけを 44×44px に広げる（iPad で押しやすく。.claude/rules/scratch-gui/mobile-ui.md）。
+   ◀ と ▶ の真ん中どうしは点をはさんで 44px より離れているので、押せる所は重ならない */
+.arrow::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
 }
 
 .dots {
