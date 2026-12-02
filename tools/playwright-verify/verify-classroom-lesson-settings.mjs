@@ -169,11 +169,37 @@ try {
     record('folded: レッスンを使わない', (await text('classroom-lesson-summary')).includes('レッスンを使わない') && r6(m), describe(m));
     await shot('folded-none');
 
-    // 2. Open, choose the course and lessons.
+    // 2. Open, choose the course from the list (#2794): every challenge comes in
+    // with the lesson's default marks, and only the course list frame scrolls.
     await page.locator(tid('classroom-lesson-toggle')).click();
-    await page.selectOption(tid('classroom-lesson-course'), 'kyou-kara-programmer');
+    await page.locator(tid('classroom-lesson-course-kyou-kara-programmer')).click();
     await page.waitForTimeout(200);
+    const defaults = await page.$$eval('[data-testid^="classroom-lesson-challenge-"]', (els) =>
+        els.map((el) => ({
+            checked: el.checked,
+            required: document.querySelector(`[data-testid="classroom-lesson-required-${el.value}"]`).getAttribute('aria-pressed'),
+        })),
+    );
+    record(
+        'course pick: all challenges with the default marks',
+        defaults.length > 0 && defaults.every((c) => c.checked && c.required === 'true'),
+        `challenges=${defaults.length}`,
+    );
+    const courseList = await page.$eval(tid('classroom-lesson-course-list'), (el) => ({
+        first: el.querySelector('button') && el.querySelector('button').value,
+        size: `${el.scrollHeight}/${el.clientHeight}`,
+        overflowY: getComputedStyle(el).overflowY,
+    }));
+    m = await measure();
+    record(
+        'course list: chosen on top, scrolls in its frame, R6',
+        courseList.first === 'kyou-kara-programmer' && courseList.overflowY === 'auto' && r6(m) && m.panelBottom <= m.vh,
+        `course-list=${courseList.size} ${describe(m)}`,
+    );
+    await shot('course-picked');
+    // The steps below build the choice from none: uncheck every lesson first.
     const lessonBoxes = await page.$$('[data-testid^="classroom-lesson-lesson-"]');
+    for (const box of lessonBoxes) if (await box.isChecked()) await box.click();
     await lessonBoxes[0].click();
     await lessonBoxes[1].click();
     const challengeBoxes = await page.$$eval('[data-testid^="classroom-lesson-challenge-"]', (els) =>
