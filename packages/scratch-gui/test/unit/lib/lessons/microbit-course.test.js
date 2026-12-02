@@ -8,6 +8,7 @@ import {
     COURSE_CATEGORIES,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
     SUBJECTS,
     courseSize,
     findChallenge,
@@ -84,6 +85,17 @@ describe('course "マイクロビットで万歩計をつくろう" (#2799)', ()
         const [first] = challenge('mbit-l1-heart').steps;
         expect(first.blocks).toBeFalsy();
         expect(ja[first.title.id]).toMatch(/つなご/);
+    });
+
+    test('introduces Chapter 6 of the book as the related material (no link until the human decides it)', () => {
+        const { materials } = findCourse(COURSE_ID);
+        expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
+            ['kirakira-ruby-ch6', MATERIAL_KINDS.BOOK, null],
+        ]);
+        expect(ja[materials[0].title.id]).toMatch(/第 6 章/);
+        expect(jaHira[materials[0].title.id]).not.toMatch(/\p{Script=Han}/u);
+        expect(jaHira[materials[0].note.id]).not.toMatch(/\p{Script=Han}/u);
+        expect(en[materials[0].note.id]).toMatch(/Chapter 6/);
     });
 
     test('the quizzes are valid', () => {

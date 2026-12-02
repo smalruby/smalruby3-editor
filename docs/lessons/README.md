@@ -886,7 +886,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 5（発展） | `mbit-l1-tilt` | かたむけてネコを動かそう: 左にかたむけると左へ、右にかたむけると右へ | 旗のスクリプトの 1 回の実行で、`control_forever`・傾きのブロック（`isTilted` / `getTiltAngle` / `getRoll`）・x を負の数で変える・正の数で変える |
 
 このあと書籍の第 6 章で、micro:bit をふるとネコが進み、オニに見つかるとおわる「だるまさんが転んだ」を作れる
-（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/science6-microbit.html`。
+（関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch6`）。指導案は `assignments/src/es-lesson-plan/science6-microbit.html`。
 本物の VM の確かめ（`challenge-goals-per-locale-microbit.test.js`）は、micro:bit をつながないので、ハット・センサー・表示の
 ブロックの関数を差しかえて動かす（`test/helpers/lesson-goal-operations.js`）。実機での確かめは人間が行う。
 

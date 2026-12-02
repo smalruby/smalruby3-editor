@@ -5285,6 +5285,8 @@ export const COURSES = [
         // 書籍の第 6 章の入口（理科・小学 6 年・#2799）
         audience: { grades: [6, 6], subject: SUBJECTS.SCIENCE },
         lessons: [mbitLesson1],
+        // 書籍の第 6 章（このあと、だるまさんが転んだを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou',

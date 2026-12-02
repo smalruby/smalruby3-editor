@@ -11,6 +11,9 @@ export const ja = {
     'gui.lessons.course.manpokei-wo-tsukurou.description':
         'micro:bit の LED に模様や絵を出し、ふったことを感じるセンサーで歩数を数える万歩計をつくるよ。micro:bit が要るよ。',
     'gui.lessons.lesson.mbit-l1.name': 'LED とセンサーを使おう',
+    'gui.lessons.material.kirakira-ruby-ch6.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 6 章',
+    'gui.lessons.material.kirakira-ruby-ch6.note':
+        'このあと本の第 6 章で、micro:bit をふるとネコが進む「だるまさんが転んだ」を作れるよ',
 
     [`${C}mbit-l1-heart.name`]: 'LED に模様を出そう',
     [`${C}mbit-l1-heart.task`]: 'micro:bit をつないで、緑の旗を押したら、5×5 の LED にハートの模様を出そう',
@@ -86,6 +89,10 @@ export const jaHira = {
     'gui.lessons.course.manpokei-wo-tsukurou.description':
         'micro:bit の LED に もようや えを だし、ふった ことを かんじる センサーで ほすうを かぞえる まんぽけいを つくるよ。micro:bit が いるよ。',
     'gui.lessons.lesson.mbit-l1.name': 'LED と センサーを つかおう',
+    'gui.lessons.material.kirakira-ruby-ch6.title':
+        '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 6 しょう',
+    'gui.lessons.material.kirakira-ruby-ch6.note':
+        'このあと ほんの だい 6 しょうで、micro:bit を ふると ネコが すすむ「だるまさんが ころんだ」を つくれるよ',
 
     [`${C}mbit-l1-heart.name`]: 'LED に もようを だそう',
     [`${C}mbit-l1-heart.task`]:
@@ -170,6 +177,9 @@ export const en = {
     'gui.lessons.course.manpokei-wo-tsukurou.description':
         'Show patterns and pictures on the LEDs of micro:bit, and make a pedometer that counts steps with the sensor that feels shaking. You need a micro:bit.',
     'gui.lessons.lesson.mbit-l1.name': 'Use the LEDs and the Sensor',
+    'gui.lessons.material.kirakira-ruby-ch6.title': 'The book "Kirakira Ruby Programming", Chapter 6',
+    'gui.lessons.material.kirakira-ruby-ch6.note':
+        'Next, make a game of "Red Light, Green Light" where the cat moves when you shake your micro:bit in Chapter 6 of the book',
 
     [`${C}mbit-l1-heart.name`]: 'Show a Pattern on the LEDs',
     [`${C}mbit-l1-heart.task`]:
