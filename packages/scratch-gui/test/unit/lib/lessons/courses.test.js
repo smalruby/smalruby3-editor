@@ -14,6 +14,7 @@ import {
     COURSE_CATEGORY_ORDER,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
     SUBJECTS,
     courseAudienceLabel,
     courseCategoryMessage,
@@ -2853,5 +2854,83 @@ describe('course category and audience (#2792)', () => {
             'All subjects · Grade 3+',
         );
         expect(courseAudienceLabel(course, fakeIntl(jaHira))).toBe('さんすう・しょうがく 5 ねんせい');
+    });
+});
+
+describe('related materials (#2795)', () => {
+    const materialsOf = (id) => findCourse(id).materials.map((m) => [m.id, m.kind, m.url]);
+
+    test('the courses have their related materials', () => {
+        expect(materialsOf('kyou-kara-programmer')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('chat-wo-tsukurou')).toEqual([
+            [
+                'kairyudo-twoway-web',
+                MATERIAL_KINDS.TEXTBOOK,
+                'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+            ],
+            ['worksheet-d2-chat', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/#jhs-tech-d2-chat'],
+        ]);
+        expect(materialsOf('jidou-sensor-motor')).toEqual([
+            [
+                'worksheet-d3-control',
+                MATERIAL_KINDS.WORKSHEET,
+                'https://smalruby.app/assignments/#jhs-tech-d3-control',
+            ],
+        ]);
+    });
+
+    test('every material has its title and note in en / ja / ja-Hira', () => {
+        COURSES.flatMap((c) => c.materials).forEach((m) => {
+            [m.title.id, m.note.id].forEach((id) => {
+                expect({ id, en: typeof en[id], ja: typeof ja[id], jaHira: typeof jaHira[id] }).toEqual({
+                    id,
+                    en: 'string',
+                    ja: 'string',
+                    jaHira: 'string',
+                });
+            });
+        });
+    });
+
+    test('defineCourse makes the materials with message descriptors; without them it is empty', () => {
+        const course = defineCourse({
+            id: 'c',
+            language: LANGUAGES.BLOCKS,
+            lessons: [],
+            materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
+        });
+        expect(course.materials).toEqual([
+            {
+                id: 'kirakira-ruby-ch1',
+                kind: 'book',
+                url: null,
+                title: { id: 'gui.lessons.material.kirakira-ruby-ch1.title', defaultMessage: expect.any(String) },
+                note: { id: 'gui.lessons.material.kirakira-ruby-ch1.note', defaultMessage: expect.any(String) },
+            },
+        ]);
+        expect(defineCourse({ id: 'd', language: LANGUAGES.BLOCKS, lessons: [] }).materials).toEqual([]);
+    });
+
+    test('validateCourse finds a material with an unknown kind, a non-https url or a duplicated id', () => {
+        const make = (materials) =>
+            defineCourse({
+                id: 'x',
+                language: LANGUAGES.BLOCKS,
+                lessons: [],
+                category: COURSE_CATEGORIES.BASICS,
+                audience: { grades: [5, 6], subject: SUBJECTS.MATH },
+                materials,
+            });
+        expect(validateCourse(make([{ id: 'a', kind: 'book', url: 'https://example.com/' }]))).toEqual([]);
+        expect(validateCourse(make([{ id: 'a', kind: 'video' }]))).toEqual(['materials']);
+        expect(validateCourse(make([{ id: 'a', kind: 'book', url: 'http://example.com/' }]))).toEqual(['materials']);
+        expect(
+            validateCourse(
+                make([
+                    { id: 'a', kind: 'book' },
+                    { id: 'a', kind: 'worksheet' },
+                ]),
+            ),
+        ).toEqual(['materials']);
     });
 });

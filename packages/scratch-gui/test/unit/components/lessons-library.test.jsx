@@ -608,4 +608,43 @@ describe('LessonsLibrary: the review section', () => {
         const { queryByTestId } = renderLibrary({ reviewChallenges: review });
         expect(queryByTestId('lessons-library-review')).toBeNull();
     });
+
+    describe('related materials (#2795)', () => {
+        const materialsIn = (getByTestId, courseId) =>
+            getByTestId(`lessons-library-course-${courseId}`).querySelector('[data-testid="lesson-materials"]');
+
+        test('an open course shows its materials under the course name; a closed one does not', () => {
+            const { getByTestId } = renderLibrary();
+            expect(getByTestId(`lessons-library-course-${COURSE_ID}`)).toHaveAttribute('data-expanded', 'true');
+            expect(materialsIn(getByTestId, COURSE_ID)).toBeVisible();
+            expect(getByTestId('lesson-materials-item')).toHaveAttribute('data-material-id', 'kirakira-ruby-ch1');
+            const chat = 'chat-wo-tsukurou';
+            expect(materialsIn(getByTestId, chat)).toBeNull();
+            fireEvent.click(getByTestId(`lessons-library-course-toggle-${chat}`));
+            expect(materialsIn(getByTestId, chat)).toBeVisible();
+        });
+
+        test('the assignment-only table shows them too, and opening one is told with the course', () => {
+            const onOpenMaterial = jest.fn();
+            const { getByTestId } = renderLibrary({
+                courses: [COURSES.find((c) => c.id === 'chat-wo-tsukurou')],
+                assignmentChallengeIds: ['chat-l1-sequence'],
+                onOpenMaterial,
+            });
+            const materials = materialsIn(getByTestId, 'chat-wo-tsukurou');
+            expect(materials).toBeVisible();
+            fireEvent.click(materials.querySelector('[data-testid="lesson-materials-link"]'));
+            expect(onOpenMaterial).toHaveBeenCalledWith('chat-wo-tsukurou', 'kairyudo-twoway-web');
+        });
+
+        test('a course without materials has no carousel', () => {
+            const course = defineCourse({
+                id: 'plain2',
+                language: LANGUAGES.BLOCKS,
+                lessons: [defineLesson({ id: 'plain2-l1', challenges: [{ id: 'plain2-a' }] })],
+            });
+            const { queryByTestId } = renderLibrary({ courses: [course] });
+            expect(queryByTestId('lesson-materials')).not.toBeInTheDocument();
+        });
+    });
 });
