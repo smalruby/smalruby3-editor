@@ -5,8 +5,8 @@ const assert = require('node:assert');
 // このテストの置き場は使い捨ての tmpdir にする。
 process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'ap-daemon-test-'));
 const {
-    applyMergeProgression, applyClosedReconcile, applyPrProjection, applyDodHandoffs, runTickOnce,
-    detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, markBlocked, getDirectives, populateAssigneeDirectives,
+    applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
+    detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectGateContexts,
     applyDecomposeSubIssueSetup,
     parseSsoDeviceOutput, startReauth,
@@ -209,6 +209,25 @@ test('applyMergeProgression: a failing gh close does not abort the loop (#843)',
         syncFaces: () => {},
     });
     assert.deepEqual(applied, ['i1', 'i2']);
+});
+
+test('isIssueClosedAfterRun: done run on a closed issue -> true; open / non-done / failure -> false (#2540)', async () => {
+    const cfg = { repo: 'o/r' };
+    const calls = [];
+    const deps = (states) => ({
+        getIssueStates: async (repo, nums) => { calls.push([repo, nums]); return states; },
+        readToken: async () => 'r',
+    });
+    assert.equal(await isIssueClosedAfterRun({ issue: 1916 }, { signal: 'done' }, cfg, () => {}, deps({ 1916: 'CLOSED' })), true);
+    assert.deepEqual(calls[0], ['o/r', [1916]]);
+    assert.equal(await isIssueClosedAfterRun({ issue: 1916 }, { signal: 'done' }, cfg, () => {}, deps({ 1916: 'OPEN' })), false);
+    // hitl / error は確かめない（GitHub を読まない）
+    calls.length = 0;
+    assert.equal(await isIssueClosedAfterRun({ issue: 1916 }, { signal: 'hitl' }, cfg, () => {}, deps({ 1916: 'CLOSED' })), false);
+    assert.equal(calls.length, 0);
+    // 確かめられないときは false（従来どおり反映する）
+    const failing = { getIssueStates: async () => { throw new Error('boom'); }, readToken: async () => 'r' };
+    assert.equal(await isIssueClosedAfterRun({ issue: 1 }, { signal: 'done' }, cfg, () => {}, failing), false);
 });
 
 test('applyClosedReconcile: closed non-terminal items -> Status=Close + clear AI Status (incl. EPIC)', async () => {
@@ -574,13 +593,60 @@ test('recoverStalledInFlightWorkers: worker 不在の in-flight を再ディス�
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
     assert.deepEqual(recovered, [
-        { issue: 10, phase: 'implement' },
-        { issue: 40, phase: 'review' },
+        { issue: 10, phase: 'implement', kind: 'stalled' },
+        { issue: 40, phase: 'review', kind: 'stalled' },
     ]);
     assert.deepEqual(dispatched, [
         { issue: 10, phase: 'implement' },
         { issue: 40, phase: 'review' },
     ]);
+});
+
+test('#2582: implement の結果で Self-Reviewing になった直後の review は「stalled」と記録せず、受け渡しとして起動する', async () => {
+    const items = [
+        { issue: 2552, itemId: 'i2552', status: 'In Progress', aiStatus: 'Self-Reviewing', hitlLabel: false },
+    ];
+    const logs = [];
+    const dispatched = [];
+    // この daemon が直前に implement の結果（AI Status=Self-Reviewing）を反映した
+    const state = { running: new Map(), handOffs: new Map([[2552, 'Self-Reviewing']]) };
+    const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), state, (m) => logs.push(m), {
+        listSessions: () => [],
+        dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
+    });
+    assert.deepEqual(dispatched, [{ issue: 2552, phase: 'review' }]);
+    assert.deepEqual(recovered, [{ issue: 2552, phase: 'review', kind: 'handoff' }]);
+    assert.ok(logs.every((m) => !/stalled/.test(m)), `stalled と記録しない: ${logs.join(' / ')}`);
+    assert.ok(logs.some((m) => /#2552: .*受け渡し.*review/.test(m)), logs.join(' / '));
+    assert.equal(state.handOffs.has(2552), false, '起動したら受け渡しの記録を消す');
+});
+
+test('#2582: daemon の再起動などで worker がいない In Progress（反映の記録なし）は、これまでどおり stalled として復帰する', async () => {
+    const items = [
+        { issue: 2555, itemId: 'i2555', status: 'In Progress', aiStatus: 'Self-Reviewing', hitlLabel: false },
+        { issue: 2556, itemId: 'i2556', status: 'In Progress', aiStatus: 'Implementing', hitlLabel: false },
+    ];
+    const logs = [];
+    const dispatched = [];
+    // 再起動直後の state（handOffs が空）。Implementing は記録があっても AI Status が違えば stalled
+    const state = { running: new Map(), handOffs: new Map([[2556, 'Self-Reviewing']]) };
+    const recovered = await recoverStalledInFlightWorkers(items, makeCfg(), state, (m) => logs.push(m), {
+        listSessions: () => [],
+        dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
+    });
+    assert.deepEqual(dispatched, [{ issue: 2555, phase: 'review' }, { issue: 2556, phase: 'implement' }]);
+    assert.deepEqual(recovered.map((r) => r.kind), ['stalled', 'stalled']);
+    assert.ok(logs.some((m) => /#2555: stalled in-flight worker/.test(m)));
+    assert.ok(logs.some((m) => /stalled recovery: 2 件を再ディスパッチ/.test(m)));
+});
+
+test('#2582: rememberHandOff は実作業系 AI Status になった結果だけを覚え、そうでない結果で古い記録を消す', () => {
+    const state = {};
+    rememberHandOff(state, 1, [{ field: 'Status', value: 'In Progress' }, { field: 'AI Status', value: 'Self-Reviewing' }]);
+    assert.equal(state.handOffs.get(1), 'Self-Reviewing');
+    // review の done → Status=Review（stalled 復帰の対象外）で記録は消える
+    rememberHandOff(state, 1, [{ field: 'Status', value: 'Review' }, { field: 'AI Status', value: null }]);
+    assert.equal(state.handOffs.has(1), false);
 });
 
 test('#972 回帰: In Progress + Addressing Comments + 🙋 HITL + worker 不在 → address-review へ再ディスパッチ', async () => {
@@ -594,7 +660,7 @@ test('#972 回帰: In Progress + Addressing Comments + 🙋 HITL + worker 不在
         listSessions: () => [], // worker 不在
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
-    assert.deepEqual(recovered, [{ issue: 973, phase: 'address-review' }]);
+    assert.deepEqual(recovered, [{ issue: 973, phase: 'address-review', kind: 'stalled' }]);
     assert.deepEqual(dispatched, [{ issue: 973, phase: 'address-review' }]);
 });
 
@@ -674,7 +740,7 @@ test('recoverOrphanedWorkers: 起動時ラッパは items を fetch して core 
         readToken: async () => 't',
         dispatch: (item) => dispatched.push({ issue: item.issue, phase: item.phase }),
     });
-    assert.deepEqual(recovered, [{ issue: 10, phase: 'implement' }]);
+    assert.deepEqual(recovered, [{ issue: 10, phase: 'implement', kind: 'stalled' }]);
     assert.deepEqual(dispatched, [{ issue: 10, phase: 'implement' }]);
 });
 
@@ -1106,6 +1172,7 @@ test('refreshBoard: 人間待ちの理由とリンク（waitReason / waitUrl）�
             return { 2: { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [{ number: 20, state: 'OPEN', isDraft: false }] } };
         },
         listHeadPrs: () => [],
+        getHitlActivity: () => ({}),
     });
     const by = Object.fromEntries(state.board.items.map((i) => [i.issue, i]));
     const base = 'https://github.com/smalruby/smalruby3-editor';
@@ -1977,6 +2044,18 @@ test('boardResponse: state.claudeUsage を含める（無ければ null）', () 
     assert.deepStrictEqual(withUsage.claudeUsage, usage);
 });
 
+test('boardResponse: tick 中・ボードの取り直し中と interval を返す（モニターの「更新中」の印・#2681）', () => {
+    const cfg = { assignee: 'me', concurrency: 2, intervalMs: 60000 };
+    const idle = boardResponse(cfg, { running: new Map() });
+    assert.strictEqual(idle.ticking, false);
+    assert.strictEqual(idle.boardRefreshing, false);
+    assert.strictEqual(idle.intervalMs, 60000);
+    const busy = boardResponse(cfg, { running: new Map(), ticking: true, boardRefreshing: true });
+    assert.strictEqual(busy.ticking, true);
+    assert.strictEqual(busy.boardRefreshing, true);
+    assert.strictEqual(boardResponse({ concurrency: 1 }, { running: new Map() }).intervalMs, null);
+});
+
 test('statusResponse: state.claudeUsage を含める', () => {
     const cfg = { assignee: null, concurrency: 1 };
     const usage = { session: { percent: 5 }, weekly: { percent: 9 }, updatedAt: 2 };
@@ -2107,6 +2186,61 @@ test('startHttp GET /board: usage をライブ読取して返す（worker 完了
         assert.strictEqual(body.claudeUsage.updatedAt, 111);
         // state にも反映されている（ライブ読取）
         assert.strictEqual(state.claudeUsage.session.percent, 22);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp GET /daemon-log: メモリの直近の行を since より新しいものだけ返す（#2668）', async () => {
+    const { teeDaemonLog } = require('../src/daemon-log');
+    const state = { paused: false, running: new Map(), board: null };
+    const log = teeDaemonLog(() => {}, state, () => 1_000);
+    log('tick start');
+    log('dispatch #12 implement');
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0 }, state);
+    try {
+        const all = await httpRequestJson(port, 'GET', '/daemon-log');
+        assert.strictEqual(all.status, 200);
+        assert.strictEqual(all.body.seq, 2);
+        assert.deepStrictEqual(all.body.lines.map((l) => l.text), ['tick start', 'dispatch #12 implement']);
+        const since = await httpRequestJson(port, 'GET', '/daemon-log?since=1');
+        assert.deepStrictEqual(since.body.lines.map((l) => l.text), ['dispatch #12 implement']);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp GET /api-usage: 記録のファイルを読んで集計を返す（GitHub に触らない・#2697）', async () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daemon-api-usage-'));
+    const file = path.join(dir, 'ledger.jsonl');
+    const at = new Date(Date.now() - 60 * 1000).toISOString();
+    fs.writeFileSync(file, `${JSON.stringify({ at, tokenKind: 'read', api: 'graphql', caller: 'tick:listItems', cost: 100,
+        costSource: 'estimate', ok: true, rateLimited: false, fallback: false })}\n`);
+    const prev = process.env.AUTOPILOT_API_LEDGER;
+    process.env.AUTOPILOT_API_LEDGER = file;
+    const state = { paused: false, running: new Map(), board: null };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => Date.now() }, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'GET', '/api-usage');
+        assert.strictEqual(status, 200);
+        const h1 = body.windows.find((w) => w.key === '1h');
+        assert.deepStrictEqual(h1.byCaller.map((c) => [c.caller, c.cost]), [['tick:listItems', 100]]);
+    } finally {
+        if (prev === undefined) delete process.env.AUTOPILOT_API_LEDGER; else process.env.AUTOPILOT_API_LEDGER = prev;
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp GET /daemon-log: 行が無くても空で返す（#2668）', async () => {
+    const state = { paused: false, running: new Map(), board: null };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0 }, state);
+    try {
+        const { status, body } = await httpRequestJson(port, 'GET', '/daemon-log');
+        assert.strictEqual(status, 200);
+        assert.deepStrictEqual(body, { seq: 0, lines: [] });
     } finally {
         await new Promise((r) => server.close(r));
     }
@@ -2981,4 +3115,30 @@ test('startHttp: /pause は人間の pause をファイルに残し、/resume �
         await new Promise((r) => server.close(r));
         fs.rmSync(file, { force: true });
     }
+});
+
+test('refreshRateLimits / readExhaustionHandler: 読み取りの使い切りのあいだは低い優先の処理を止め、帯の文を出す（#2690）', async () => {
+    const { refreshRateLimits, readExhaustionHandler, statusResponse, boardResponse } = require('../src/daemon');
+    const now = Date.parse('2026-12-01T21:56:00+09:00');
+    const cfg = { now: () => now };
+    const state = { running: new Map() };
+    const ex = { since: now, until: Date.parse('2026-12-01T22:01:00+09:00') };
+    const getRateLimit = async (tok) => (tok === 'bot-t'
+        ? { graphql: { remaining: 4485, limit: 5000 } } : { graphql: { remaining: 3054, limit: 5000 } });
+    // rate_limit の口は余裕ありと答えるが、実際の応答で使い切りと分かっている
+    await refreshRateLimits(cfg, state, () => {}, { token: 'bot-t', readToken: 'read-t', getRateLimit, readExhaustion: ex });
+    assert.equal(state.ratePlan.minRemaining, 0);
+    assert.equal(state.ratePlan.skipLowPriority, true);
+    const notice = '読み取りのトークンを使い切り・22:01 まで Bot で読んでいます';
+    assert.equal(statusResponse(cfg, state).readFallback, notice);
+    assert.equal(boardResponse(cfg, state).readFallback, notice);
+    // 期限を過ぎたら元に戻る
+    await refreshRateLimits(cfg, state, () => {}, { token: 'bot-t', readToken: 'read-t', getRateLimit, readExhaustion: null });
+    assert.equal(state.ratePlan.skipLowPriority, false);
+    assert.equal(statusResponse(cfg, state).readFallback, null);
+    // tick の途中で使い切りになったら、次の見張りを待たずに計画へ写す
+    const logs = [];
+    readExhaustionHandler(cfg, state, (m) => logs.push(m))(ex);
+    assert.equal(state.ratePlan.skipLowPriority, true);
+    assert.deepEqual(logs, [`rate limit: ${notice}`]);
 });

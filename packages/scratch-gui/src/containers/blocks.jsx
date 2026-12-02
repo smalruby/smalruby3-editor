@@ -60,7 +60,7 @@ import {
     activateTab,
     SOUNDS_TAB_INDEX,
     // === Smalruby: Start of ruby tab ===
-    RUBY_TAB_INDEX
+    isTextTabIndex
     // === Smalruby: End of ruby tab ===
 } from '../reducers/editor-tab';
 // === Smalruby: Start of palette toggle ===
@@ -236,12 +236,13 @@ class Blocks extends React.Component {
         // === Smalruby: Start of lesson dynamic category filtering ===
         // Variables / My Blocks are built by these callbacks each time the flyout is shown, so the
         // lesson / tutorial allowedBlocks has to be applied here (make-toolbox-xml cannot see them).
+        // The Japanese mode narrows them too (getDynamicCategoryAllowedIds).
         this.workspace.registerToolboxCategoryCallback(
             'VARIABLE',
             ws => applyBlockDefaultsToElements(
                 filterDynamicCategoryXmlList(
                     this.ScratchBlocks.ScratchVariables.getVariablesCategory(ws),
-                    this.getTutorialAllowedBlockIds()
+                    this.getDynamicCategoryAllowedIds()
                 ),
                 this.getTutorialBlockDefaults()
             )
@@ -251,7 +252,7 @@ class Blocks extends React.Component {
             ws => applyBlockDefaultsToElements(
                 filterDynamicCategoryXmlList(
                     this.ScratchBlocks.ScratchProcedures.getProceduresCategory(ws),
-                    this.getTutorialAllowedBlockIds()
+                    this.getDynamicCategoryAllowedIds()
                 ),
                 this.getTutorialBlockDefaults()
             )
@@ -758,8 +759,8 @@ class Blocks extends React.Component {
     }
     onVisualReport (data) {
         // === Smalruby: Start of ruby tab ===
-        // Don't show visual report in Code tab when Ruby tab is active
-        if (this.props.activeTabIndex === RUBY_TAB_INDEX) {
+        // Don't show visual report in Code tab when Ruby tab (or the Japanese tab) is active
+        if (isTextTabIndex(this.props.activeTabIndex)) {
             return;
         }
         // === Smalruby: End of ruby tab ===
@@ -809,6 +810,23 @@ class Blocks extends React.Component {
         return ids;
     }
     // === Smalruby: End of lesson dynamic category filtering ===
+
+    // === Smalruby: Start of DNCL dynamic category filtering ===
+    /**
+     * The opcodes the Variables / My Blocks flyouts keep, or null when they are not narrowed.
+     * The Japanese mode keeps only the blocks the Japanese can write (no "show variable",
+     * "delete of list" and so on, #2629), the same list as the other categories.
+     * @returns {?Array.<string>} allowed opcodes.
+     */
+    getDynamicCategoryAllowedIds () {
+        // === Smalruby: Start of studuino mode palette ===
+        // The Studuino mode has the highest priority (docs/studuino-mode/README.md), also over the Japanese mode
+        if (this.props.studuinoMode) return STUDUINO_ALLOWED_BLOCKS.slice();
+        // === Smalruby: End of studuino mode palette ===
+        if (this.props.dnclMode) return DNCL_ALLOWED_BLOCKS;
+        return this.getTutorialAllowedBlockIds();
+    }
+    // === Smalruby: End of DNCL dynamic category filtering ===
 
     // === Smalruby: Start of lesson palette block defaults ===
     /**

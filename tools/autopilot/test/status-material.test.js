@@ -35,7 +35,7 @@ test('GET /board に EPIC のまとめと現在地が載る（モニタ用）', 
     assert.equal(b.currentStatus.updatedAt, 9);
 });
 
-test('モニタ: EPIC ごとの行は状況板（epicGroups）、「現在地を作る」は上の ⋯ から POST /current-status', () => {
+test('モニタ: EPIC ごとの行は Issues （epicGroups）、「現在地を作る」は上の ⋯ から POST /current-status', () => {
     assert.match(MONITOR_HTML, /boardRows\(d\.epicGroups \|\| \[\]/);
     assert.match(MONITOR_HTML, /id="csmake" data-testid="current-status-make"/);
     assert.match(MONITOR_HTML, /id="cslink" data-testid="current-status-link"/);

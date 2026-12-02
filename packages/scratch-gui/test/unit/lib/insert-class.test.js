@@ -169,6 +169,16 @@ describe('wrapCurrentCodeWithClass', () => {
         expect(result).not.toBeNull();
     });
 
+    test('keeps a def with a comment above it inside the class (issue #2731)', () => {
+        const code = '# c\ndef foo\n  move(10)\nend\n\n# d\nwhen_flag_clicked do\n  foo\nend';
+        const target = makeTarget();
+        target.runtime.targets.push(target);
+        const result = wrapCurrentCodeWithClass(code, target);
+        expect(result).toContain('  # c\n  def foo\n    move(10)\n  end\n');
+        expect(result).toContain('  # d\n  when_flag_clicked do\n');
+        expect(result).not.toMatch(/^# /m);
+    });
+
     test('does match actual class definition even with leading whitespace', () => {
         const code = '  class Foo\n  end';
         const target = makeTarget();

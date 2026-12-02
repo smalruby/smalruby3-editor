@@ -9,6 +9,7 @@
  *   'keep' — keep the server-side starter as-is
  *   'new'  — upload a new starter on save (from the open project or a file)
  */
+import JSZip from 'jszip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
@@ -16,12 +17,17 @@ import {
     ASSIGNMENT_IMAGE_CONTENT_TYPES,
     MAX_ASSIGNMENT_PAGES,
     buildAssignmentPayload,
+    canDescribeFromStarter,
     hasUnsavedAssignmentChanges,
     moveItem,
     normalizeMeshGroupLimit,
     normalizePeerView,
+    pageOneHasText,
+    pagesWithDraftDescription,
     validateEditorPages,
 } from '../lib/classroom-assignment-utils.js';
+import { buildStarterDescribeRequest } from '../lib/classroom-evaluation/grading-ai.js';
+import { analyzeProject } from '../lib/classroom-evaluation/sb3-analyzer.js';
 import {
     autoDescriptionPages,
     buildLessonDescription,
@@ -38,6 +44,8 @@ import {
 } from '../lib/classroom-lesson-settings.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
+
+const STARTER_DESCRIBE_IDLE = Object.freeze({ status: 'idle', message: '' });
 
 const messages = defineMessages({
     textTooLong: {
@@ -69,6 +77,17 @@ const messages = defineMessages({
         defaultMessage: 'Choose at least one challenge for the lesson.',
         description: 'Assignment editor error: a course is chosen but no challenge is selected',
         id: 'gui.classroom.assignmentEditor.errorLessonNoChallenges',
+    },
+    starterDescribeNoBlocks: {
+        defaultMessage:
+            'The starter project has no blocks, so there is nothing to describe. Add blocks to the starter and try again.',
+        description: 'Assignment editor: the starter to draft the description from has no scripts (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeNoBlocks',
+    },
+    starterDescribeReadFailed: {
+        defaultMessage: 'The starter project could not be read. Choose the starter again and try again.',
+        description: 'Assignment editor: reading the starter to draft the description failed (#2517)',
+        id: 'gui.classroom.assignmentEditor.starterDescribeReadFailed',
     },
     templateOverwriteConfirm: {
         defaultMessage: 'Replace the current pages with the template?',
@@ -147,6 +166,23 @@ const useTeacherAssignment = ({
     // The description the teacher answered［いいえ］to: not asked again.
     const declinedDescriptionRef = useRef(null);
     const [descriptionQuestion, setDescriptionQuestion] = useState(false);
+    // ［スターターから説明を作る］(#2517): 'idle' | 'confirm' (page 1 has text: asked
+    // before the AI is called, so a［やめる］costs nothing) | 'running' | 'drafted' | 'failed'.
+    const [starterDescribe, setStarterDescribe] = useState(STARTER_DESCRIBE_IDLE);
+    // Bumped by each press and each reset (another assignment loaded, the starter
+    // changed or removed): a draft that comes back after that is dropped instead of
+    // landing in the wrong page 1.
+    const starterDescribeRunRef = useRef(0);
+    const resetStarterDescribe = useCallback(() => {
+        starterDescribeRunRef.current += 1;
+        setStarterDescribe(STARTER_DESCRIBE_IDLE);
+    }, []);
+    // Another starter chosen: drop a draft still on its way (it is of the old starter)
+    // and the question, but keep the note on a draft already in page 1.
+    const dropStarterDescribeRun = useCallback(() => {
+        starterDescribeRunRef.current += 1;
+        setStarterDescribe((s) => (s.status === 'running' || s.status === 'confirm' ? STARTER_DESCRIBE_IDLE : s));
+    }, []);
     const describe = useCallback(
         (draft) =>
             buildLessonDescription({ course: draft && findCourse(draft.courseId), draft, locale: intl.locale }),
@@ -206,6 +242,7 @@ const useTeacherAssignment = ({
             lessonTouchedRef.current = false;
             declinedDescriptionRef.current = null;
             setDescriptionQuestion(false);
+            resetStarterDescribe();
         } catch (err) {
             if (err.status === 401) {
                 handleTeacher401();
@@ -215,7 +252,18 @@ const useTeacherAssignment = ({
         } finally {
             setIsLoading(false);
         }
-    }, [idToken, selectedClassroom, clearError, showError, intl, setIsLoading, setPhase, handleTeacher401, describe]);
+    }, [
+        idToken,
+        selectedClassroom,
+        clearError,
+        showError,
+        intl,
+        setIsLoading,
+        setPhase,
+        handleTeacher401,
+        describe,
+        resetStarterDescribe,
+    ]);
 
     // The description tab is the detail view's default — keep the editor
     // in sync with the opened assignment.
@@ -338,7 +386,8 @@ const useTeacherAssignment = ({
         clearError();
         setStarterMode('new');
         setStarterSource({ source: 'current-project' });
-    }, [clearError]);
+        dropStarterDescribeRun();
+    }, [clearError, dropStarterDescribeRun]);
 
     const handleUseFileAsStarter = useCallback(
         (file) => {
@@ -346,8 +395,9 @@ const useTeacherAssignment = ({
             clearError();
             setStarterMode('new');
             setStarterSource({ source: 'file', blob: file, name: file.name });
+            dropStarterDescribeRun();
         },
-        [clearError],
+        [clearError, dropStarterDescribeRun],
     );
 
     const handleChangePeerView = useCallback((value) => {
@@ -412,7 +462,111 @@ const useTeacherAssignment = ({
     const handleRemoveStarter = useCallback(() => {
         setStarterMode('none');
         setStarterSource(null);
-    }, []);
+        resetStarterDescribe();
+    }, [resetStarterDescribe]);
+
+    /**
+     * The project.json of the starter as it is now in the editor: the chosen file, the
+     * open project, or the saved starter (downloaded).
+     * @returns {Promise<?object>} the parsed project, or null when there is none
+     */
+    const readStarterProject = useCallback(async () => {
+        const fromZip = async (bytes) => {
+            const zip = await JSZip.loadAsync(bytes);
+            const file = zip.file('project.json');
+            return file ? JSON.parse(await file.async('string')) : null;
+        };
+        if (starterMode === 'new') {
+            if (starterSource?.source === 'file') return fromZip(starterSource.blob);
+            return JSON.parse(vm.toJSON());
+        }
+        if (starterMode === 'keep' && selectedClassroom) {
+            const data = await classroomAPI.getAssignment(idToken, selectedClassroom.classroomId);
+            const url = data && data.assignment && data.assignment.starterUrl;
+            if (!url) return null;
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`download ${response.status}`);
+            return fromZip(await response.arrayBuffer());
+        }
+        return null;
+    }, [starterMode, starterSource, vm, selectedClassroom, idToken]);
+
+    /**
+     * ［スターターから説明を作る］(#2517): the AI drafts the description from the starter
+     * (`describe` with no works) into page 1. When page 1 already has text, the first
+     * press only asks; `{confirmed: true}` (［置きかえる］) goes on. Nothing is saved.
+     * @param {{confirmed: boolean}} [options] - the teacher agreed to replace page 1
+     */
+    const handleDescribeFromStarter = useCallback(
+        async ({ confirmed = false } = {}) => {
+            if (!selectedClassroom || !canDescribeFromStarter(starterMode)) return;
+            if (starterDescribe.status === 'running') return;
+            if (!confirmed && pageOneHasText(editorPages)) {
+                setStarterDescribe({ status: 'confirm', message: '' });
+                return;
+            }
+            const run = ++starterDescribeRunRef.current;
+            const stale = () => run !== starterDescribeRunRef.current;
+            const failWith = (message) => setStarterDescribe({ status: 'failed', message });
+            setStarterDescribe({ status: 'running', message: '' });
+            let starterPseudocode = '';
+            try {
+                const project = await readStarterProject();
+                starterPseudocode = project ? analyzeProject(project).pseudocode || '' : '';
+            } catch (err) {
+                if (err && err.status === 401) {
+                    if (!stale()) setStarterDescribe(STARTER_DESCRIBE_IDLE);
+                    handleTeacher401();
+                    return;
+                }
+                if (stale()) return;
+                failWith(intl.formatMessage(messages.starterDescribeReadFailed));
+                return;
+            }
+            if (stale()) return;
+            const payload = buildStarterDescribeRequest({
+                assignmentName: selectedClassroom.assignmentName,
+                starterPseudocode,
+            });
+            if (!payload) {
+                failWith(intl.formatMessage(messages.starterDescribeNoBlocks));
+                return;
+            }
+            try {
+                const data = await classroomAPI.evaluateSubmissions(idToken, selectedClassroom.classroomId, payload);
+                if (stale()) return;
+                const text = String((data && data.description) || '').trim();
+                // An empty answer would only wipe page 1: keep it and say so.
+                if (!text) {
+                    failWith(translateError(intl, {}));
+                    return;
+                }
+                setEditorPages((pages) => pagesWithDraftDescription(pages, text));
+                setStarterDescribe({ status: 'drafted', message: '' });
+            } catch (err) {
+                if (err && err.status === 401) {
+                    if (!stale()) setStarterDescribe(STARTER_DESCRIBE_IDLE);
+                    handleTeacher401();
+                    return;
+                }
+                if (stale()) return;
+                failWith(translateError(intl, err));
+            }
+        },
+        [
+            selectedClassroom,
+            starterMode,
+            starterDescribe.status,
+            editorPages,
+            readStarterProject,
+            idToken,
+            intl,
+            handleTeacher401,
+        ],
+    );
+
+    /** ［やめる］on the question before replacing page 1. */
+    const handleCancelDescribeFromStarter = useCallback(() => setStarterDescribe(STARTER_DESCRIBE_IDLE), []);
 
     const handleSaveAssignment = useCallback(async () => {
         if (!selectedClassroom) return;
@@ -568,6 +722,9 @@ const useTeacherAssignment = ({
         handleLessonPanelAutoOpened,
         handleAnswerDescriptionQuestion,
         requestLessonStart,
+        starterDescribe,
+        handleDescribeFromStarter,
+        handleCancelDescribeFromStarter,
     };
 };
 

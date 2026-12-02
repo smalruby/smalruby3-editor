@@ -11,7 +11,7 @@
 #               .prettierignore のホワイトリストで外れるものは prettier が自分で飛ばす）
 #   - format-message lint: lint に含まれるパッケージ（scratch-vm）で、lint の glob（src/**/*.js を
 #               globstar の無い sh で展開したもの = src/<dir>/<file>.js）に合うファイルを変えたときだけ
-# リポジトリ root では `npm run lint:secrets` をいつも、`npm run test:hosting-scripts` は
+# リポジトリ root では `npm run lint:secrets` と `npm run lint:rules` をいつも、`npm run test:hosting-scripts` は
 # scripts/hosting/・scripts/precompress-assets* を変えたときだけ流す。
 #
 # Usage:

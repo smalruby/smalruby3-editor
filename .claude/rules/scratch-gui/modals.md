@@ -1,3 +1,10 @@
+---
+paths:
+  - "packages/scratch-gui/src/components/**/*modal*"
+  - "packages/scratch-gui/src/components/*modal*/**"
+  - "packages/scratch-gui/src/containers/*modal*"
+---
+
 # Modals (scratch-gui)
 
 共有 `Modal` を使う Smalruby モーダルを追加するときの必須ルール。

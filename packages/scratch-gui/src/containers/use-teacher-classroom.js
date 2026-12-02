@@ -365,6 +365,9 @@ const useTeacherClassroom = ({
         handleAssignmentLessonPanelClose: assignment.handleLessonPanelClose,
         handleAssignmentLessonPanelAutoOpened: assignment.handleLessonPanelAutoOpened,
         handleAssignmentAnswerDescriptionQuestion: assignment.handleAnswerDescriptionQuestion,
+        assignmentStarterDescribe: assignment.starterDescribe,
+        handleAssignmentDescribeFromStarter: assignment.handleDescribeFromStarter,
+        handleAssignmentCancelDescribeFromStarter: assignment.handleCancelDescribeFromStarter,
 
         // Evaluation (期末評価)
         evaluation,

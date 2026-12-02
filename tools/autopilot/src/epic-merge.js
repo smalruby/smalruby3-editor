@@ -7,7 +7,7 @@
  * daemon.js の apply* ステップと同じ形の関数をこのファイルに置く）。I/O はすべて deps で
  * 差し替えられる（テストは実 GitHub に触らない）。
  *
- * - {@link applyEpicRunSideEffects}: run の結果の decisions・Must が残ったときの止め方を、
+ * - {@link applyEpicRunSideEffects}: run の結果の decisions・直しが上限に来たとき（Must が残った・CI が落ちたまま）の止め方を、
  *   EPIC の「決定待ち」まとめコメントと sub-issue のコメントに書く
  * - {@link applyEpicAutoMerge}: topic 宛ての PR（Review + 🙋 なし）を、CI 通過・コンフリクト無しで
  *   マージする（Close と Issue を閉じるのは同じ tick の merge-progression）
@@ -20,12 +20,13 @@
 const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
-    nextEpicDecisionsBody, mustExhaustedBody, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
+    nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan,
+    epicConflictSyncTarget, isEpicBoardItem,
 } = require('./epic-pr');
 
 /**
@@ -61,7 +62,7 @@ async function appendEpicDecisions(issue, entries, cfg, log, deps = {}) {
 
 /**
  * run の結果の副作用（EPIC の流れ）。decisions と daemon が作る決定待ち（Must が残った・
- * 想定外の 🙋）を EPIC に書き、Must が残って止めたときは sub-issue に説明を残す。
+ * CI が落ちたまま・想定外の 🙋）を EPIC に書き、直しが上限で止めたときは sub-issue に説明を残す。
  * 失敗しても run の反映は止めない（ログだけ）。
  * @param {object} item
  * @param {object} result 検証済み結果
@@ -149,7 +150,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 if (deps.syncFaces) await deps.syncFaces({ ...item, hitlLabel: next !== 'fix' }, intents);
                 if (next !== 'fix') {
                     await applyEpicRunSideEffects(item, { reason: plan.reason }, {
-                        escalation: { kind: 'must-exhausted', mustCount: 1, round },
+                        escalation: fixExhaustedEscalation(plan, round),
                     }, { pr }, cfg, log, deps);
                 }
                 log(`#${item.issue}: PR #${pr} は ${plan.reason} → ${next === 'fix' ? 'address-review で直す' : '止める（直しが上限）'}`);
@@ -394,7 +395,38 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
     }
 }
 
+/**
+ * モニターの解消ボタン（POST /resolve-conflict）を EPIC の行で押したとき、topic → develop の PR のコンフリクトを
+ * develop を topic に取り込む経路（{@link runTopicSync}）で解く（#2536・I/O）。相手かどうかは
+ * {@link epicConflictSyncTarget}。read は EPIC の OPEN の PR 1 件の `gh pr view` だけ（EPIC でなければ読まない）。
+ * 始めたら `state.topicSyncs` に載せ、取り込む PR のマージは tick の {@link applyEpicTopicSync} が続ける。
+ * @param {object} item board item（issue / kind / tracker / subIssues / prs）
+ * @param {object} deps { startSync(target), getFacts(repo, pr, token), readToken }
+ * @returns {Promise<object|null>} 始めた（もう走っていれば already: true）相手。相手でなければ null（呼び出し側が従来の resolve-conflict に回す）
+ */
+async function resolveEpicTopicConflict(item, cfg, state, log, deps = {}) {
+    if (!isEpicBoardItem(item)) return null;
+    const open = (item.prs || []).filter((p) => p && p.state === 'OPEN');
+    const pr = open.find((p) => p.mergeable === 'CONFLICTING') || open[0];
+    if (!pr) return null;
+    const getFacts = deps.getFacts || ((repo, n, tok) => project.getEpicMergeFacts(repo, n, tok, {}, { files: false }));
+    const facts = await getFacts(cfg.repo, pr.number, deps.readToken || await project.readToken());
+    const t = epicConflictSyncTarget(item, facts);
+    if (!t) return null;
+    if (!state.topicSyncs) state.topicSyncs = {};
+    // 走っている、または取り込む PR を作って CI 待ち（syncPr）なら始め直さない。topic → develop の PR は取り込む PR を
+    // topic にマージするまで CONFLICTING のままなので、行にはまたボタンが出る。始め直すと runTopicSync が「取り込み済み」で
+    // 追跡を消し、取り込む PR が topic にマージされないまま残る
+    const live = state.topicSyncs[t.epic];
+    if (live && (live.running || live.syncPr)) return { ...t, already: true };
+    state.topicSyncs[t.epic] = { topic: t.topic, base: t.base, topicPr: { number: t.topicPr, mergeable: facts.mergeable || null },
+        syncPr: null, running: true };
+    log(`EPIC #${t.epic}: 解消ボタン → ${t.base} を ${t.topic} に取り込む（topic → ${t.base} の PR #${t.topicPr}）`);
+    deps.startSync(t);
+    return t;
+}
+
 module.exports = {
     appendEpicDecisions, applyEpicRunSideEffects, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict,
 };

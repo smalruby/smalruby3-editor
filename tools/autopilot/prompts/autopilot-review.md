@@ -51,7 +51,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 ### 1. 対象 PR を特定
 
 ```bash
-PR=$(GH_TOKEN="$(bin/bot-token)" gh pr list --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
+PR=$(bin/bot-gh pr list --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" \
   --search "Closes #$AUTOPILOT_ISSUE in:body" --state open --json number -q '.[0].number')
 ```
 
@@ -61,7 +61,7 @@ PR=$(GH_TOKEN="$(bin/bot-token)" gh pr list --repo "${AUTOPILOT_REPO:-smalruby/s
 （`touchedRuleAreas`・純粋関数・`tools/autopilot/src/phases.js`）:
 
 ```bash
-FILES=$(GH_TOKEN="$(bin/bot-token)" gh pr diff "$PR" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" --name-only)
+FILES=$(bin/bot-gh pr diff "$PR" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" --name-only)
 AREAS=$(node -e '
 const { touchedRuleAreas } = require("./tools/autopilot/src/phases.js");
 const files = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
@@ -72,6 +72,25 @@ for area in $AREAS; do
   cat ".claude/rules/$area"/*.md
 done
 ```
+
+続けて、変更ファイルに `paths:` が合うルールを読む（`scopedRuleFilesFor`・純粋関数）。paths の付いたルールは
+ファイルを Read / Edit したときにしか読み込まれず、差分を `gh pr diff` で読むレビューでは読み込まれない。
+分野のフォルダの外にあるルールもここで拾う（例: scratch-vm のメッシュの変更 → `scratch-gui/mesh.md`、
+`packages/ja-notation/` → `scratch-gui/japanese-mode.md`、`.upstream-merge-history.json` → `upstream-*.md`）:
+
+```bash
+node -e '
+const fs = require("fs");
+const { rulePathPatterns, scopedRuleFilesFor } = require("./tools/autopilot/src/phases.js");
+const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
+const rules = fs.readdirSync(".claude/rules", { recursive: true })
+  .filter(f => f.endsWith(".md")).map(f => ".claude/rules/" + f)
+  .map(file => ({ file, patterns: rulePathPatterns(fs.readFileSync(file, "utf8")) }));
+console.log(scopedRuleFilesFor(files, rules).join("\n"));
+' <<< "$FILES" | while read -r f; do [ -n "$f" ] && cat "$f"; done
+```
+
+上の 2 つで同じファイルが 2 回出ることがあるが、害は無い。
 
 `.claude/rules/` 直下の一般規約（`code-style.md` / `git-workflow.md` / `documentation.md` /
 `env-file.md` / `supply-chain-security.md` / `github-app-bot.md` 等。`CLAUDE.md` にも要約あり）は
@@ -100,7 +119,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 > Skill/Workflow の許可プロンプトを避ける。**レビューは以下の観点を自分の目で確認する**
 > （どうしても機械的チェックを併用する場合でも、単発の観点チェックに留め、動的 workflow は使わない）。
 
-`GH_TOKEN="$(bin/bot-token)" gh pr diff "$PR" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"` で差分を読み、次の観点で確認する:
+`bin/bot-gh pr diff "$PR" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"` で差分を読み、次の観点で確認する:
 
 - **`.claude/rules/<area>/`（ステップ 2 で読んだもの）からの逸脱** — 実装規約違反、現行実装からの
   逸脱、マーカー漏れ（Smalruby marker comments）、独自実装の不変条件違反（例: autopilot の
@@ -160,12 +179,12 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 ```bash
 REPO="${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"
 # 冪等: 同じ内容の follow-up が既にあれば作り直さない
-GH_TOKEN="$(bin/bot-token)" gh issue list --repo "$REPO" --state open --search "<要点> in:title" --json number,title
-url=$(GH_TOKEN="$(bin/bot-token)" gh issue create --repo "$REPO" --title "<conventional な title>" \
+bin/bot-gh issue list --repo "$REPO" --state open --search "<要点> in:title" --json number,title
+url=$(bin/bot-gh issue create --repo "$REPO" --title "<type>(<scope>): <日本語の要約>" \
   --body "<何が問題か・どう直すか・なぜこの PR で見送ったか>"$'\n\n'"Follow-up of #$AUTOPILOT_ISSUE (PR #$PR のレビュー指摘)")
 num=$(basename "$url")
-dbid=$(GH_TOKEN="$(bin/bot-token)" gh api "repos/$REPO/issues/$num" --jq .id)
-GH_TOKEN="$(bin/bot-token)" gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
+dbid=$(bin/bot-gh api "repos/$REPO/issues/$num" --jq .id)
+bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F sub_issue_id="$dbid"
 ```
 
 - **assignee と `🤖 autopilot` ラベルは付けない**（autopilot に乗せるかは人間が決める）。Project にも
@@ -192,7 +211,7 @@ GH_TOKEN="$(bin/bot-token)" gh api --method POST "repos/$REPO/issues/$AUTOPILOT_
 
 ```bash
 REPO="${AUTOPILOT_REPO:-smalruby/smalruby3-editor}"
-GH_TOKEN="$(bin/bot-token)" gh api "repos/$REPO/issues/$PR/comments" --paginate \
+bin/bot-gh api "repos/$REPO/issues/$PR/comments" --paginate \
   | jq -s 'add' > tmp/review-comments-$AUTOPILOT_ISSUE.json
 # tmp/review-findings-$AUTOPILOT_ISSUE.json に手順 4 のメモの配列（JSON）を書いてから:
 node -e '
@@ -210,8 +229,8 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 ' tmp/review-comments-$AUTOPILOT_ISSUE.json tmp/review-findings-$AUTOPILOT_ISSUE.json
 ```
 
-- 出力が `POST` → `GH_TOKEN="$(bin/bot-token)" gh pr comment "$PR" --repo "$REPO" --body-file tmp/review-findings-body.md`
-- 出力が `PATCH <id>` → `GH_TOKEN="$(bin/bot-token)" gh api -X PATCH "repos/$REPO/issues/comments/<id>" -F body=@tmp/review-findings-body.md`
+- 出力が `POST` → `bin/bot-gh pr comment "$PR" --repo "$REPO" --body-file tmp/review-findings-body.md`
+- 出力が `PATCH <id>` → `bin/bot-gh api -X PATCH "repos/$REPO/issues/comments/<id>" -F body=@tmp/review-findings-body.md`
 - **冪等**: このレビューのまとめコメントを既に投稿済みで（途中で中断した再実行など）、その後に
   人間のコメントが無いなら、新しい round を作らず **その round を `REVIEW_ROUND=<N>` で指定して編集**する
   （二重投稿しない）。
@@ -265,6 +284,10 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
+- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
+  Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
+  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。

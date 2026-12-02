@@ -40,6 +40,8 @@ const {
     selectActionable,
     isStuckCandidate,
     selectStalledInFlightItems,
+    handOffAiStatusFromIntents,
+    classifyInFlightRecovery,
     liveWorkerIssuesFromSessions,
     applyResult,
     subIssueSetupIntents,
@@ -47,6 +49,8 @@ const {
     selectMergeCandidates,
     mergeProgressionIntents,
     selectClosedToReconcile,
+    excludeClosedItems,
+    closedRunIntents,
     selectPrSyncCandidates,
     ownsItem,
     itemOwner,
@@ -58,6 +62,7 @@ const {
     BOARD_UPKEEP_MS,
     selectClosedCheckIssues,
     rateLimitPlan,
+    withReadExhaustion, readFallbackNotice,
     isRateLimitError,
     bootRateLimitWait,
     restoredHumanPause,
@@ -81,6 +86,8 @@ const {
     authNoticeKind,
     labelActions,
     isGateItem,
+    selectHitlActivityTargets,
+    hitlAnsweredAfter,
     healingLabelActions,
     selectLabelHealingItems,
     selectSubIssueCountTargets,
@@ -106,6 +113,7 @@ const {
     usageForceOverrides,
     usagePauseAction,
     watchdogFromSettings,
+    selectArchivableItems, archiveBookkeeping, archiveAfterDays,
 } = require('./phases');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -116,16 +124,18 @@ const {
     loadSettings, buildClaudeCommand, snapshotRunAssets, resolveUsagePauseThresholds,
 } = require('./settings');
 const { readClaudeUsage } = require('./usage');
+const { teeDaemonLog, daemonLogSince } = require('./daemon-log');
 const scheduler = require('./scheduler');
 const { readVersion, checkAutopilotUpdate } = require('./version');
 const project = require('./project');
+const apiLedgerIo = require('./api-ledger-io');
 // 学び（M6/R1）とタスク（E1）の I/O。daemon からは tick と HTTP の 2 か所でつなぐだけ（EPIC #2384）
 const learnTasks = require('./learn-tasks');
 // EPIC 単位の確認（#2385）: 判断は epic-flow.js、実行のつなぎは epic-merge.js
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
     applyEpicRunSideEffects, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict,
 } = require('./epic-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
@@ -133,6 +143,7 @@ const currentStatusJob = require('./current-status-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const releaseCheckHttp = require('./release-check-http');
+const { releasePageUrl } = require('./release-page');
 const { pruneMonitorReleases, withMonitorReleases, humanWaitRows } = require('./phases');
 
 const execFileP = promisify(execFile);
@@ -1099,12 +1110,32 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
         const item = byIssue.get(s.issue);
         if (!ownsItem(item, cfg.assignee)) continue; // 自分がオーナーの item だけ復帰させる
         if (state.running.has(s.issue)) continue; // 既にこの daemon が所有中なら触らない
-        log(`#${s.issue}: stalled in-flight worker（${s.phase} / worker 不在）→ 再ディスパッチ`);
+        // この daemon が直前に結果を反映した item は、worker が消えたのではなく次のフェーズへの
+        // ふつうの受け渡し（例 implement → review）。ログを分け、本当の復帰と見分けられるようにする（#2582）
+        const kind = classifyInFlightRecovery(item, state.handOffs);
+        if (kind === 'handoff') log(`#${s.issue}: 受け渡し（AI Status=${item.aiStatus}）→ ${s.phase} を起動`);
+        else log(`#${s.issue}: stalled in-flight worker（${s.phase} / worker 不在）→ 再ディスパッチ`);
+        if (state.handOffs) state.handOffs.delete(s.issue);
         dispatchFn({ ...item, phase: s.phase }, cfg, state, log);
-        recovered.push(s);
+        recovered.push({ ...s, kind });
     }
-    if (recovered.length) log(`stalled recovery: ${recovered.length} 件を再ディスパッチ`);
+    const stalledCount = recovered.filter((r) => r.kind === 'stalled').length;
+    if (stalledCount) log(`stalled recovery: ${stalledCount} 件を再ディスパッチ`);
     return recovered;
+}
+
+/**
+ * 結果の反映で実作業系 AI Status になった item を `state.handOffs` に覚える（#2582）。
+ * 判定は {@link handOffAiStatusFromIntents}。該当しなければ古い記録を消す。
+ * @param {object} state daemon の可変状態
+ * @param {number} issue
+ * @param {Array<{field:string, value:string|null}>} intents 反映した intents
+ */
+function rememberHandOff(state, issue, intents) {
+    if (!state.handOffs) state.handOffs = new Map();
+    const aiStatus = handOffAiStatusFromIntents(intents);
+    if (aiStatus) state.handOffs.set(issue, aiStatus);
+    else state.handOffs.delete(issue);
 }
 
 /**
@@ -1411,6 +1442,10 @@ async function collectContinuationContexts(items, running, log, deps = {}) {
 
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
+    return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
+}
+
+async function dispatchInScope(item, cfg, state, log) {
     const phase = item.phase;
     const meta = PHASE_BY_COMMAND[phase];
     if (!meta) return;
@@ -1419,6 +1454,9 @@ async function dispatch(item, cfg, state, log) {
     const session = `autopilot-${phase}-${item.issue}`;
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
+    // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
+    // 起動したあとに worker が消えても、古い記録で「受け渡し」と見誤らないよう消す（#2582）
+    if (state.handOffs) state.handOffs.delete(item.issue);
     const record = (outcome, note) => recordHistory(state, {
         issue: item.issue,
         phase,
@@ -1445,6 +1483,8 @@ async function dispatch(item, cfg, state, log) {
             log(`#${item.issue}: blockToHuman failed: ${e.message}`);
         }
     };
+    // フェーズが Issue を閉じたか（#2540）。finally で worktree を片付けるのに使う
+    let closedByRun = false;
     try {
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
         // 既定 base で作業を始めず、Status にも触らずに見送る（fail-closed・#1309）。次 tick で再試行。
@@ -1528,6 +1568,8 @@ async function dispatch(item, cfg, state, log) {
             AUTOPILOT_AI_STATUS: item.aiStatus || '',
             AUTOPILOT_EPIC_FLOW: isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH) ? '1' : '',
         };
+        // リリース確認の確認ページ（#2474）: 同じ URL を更新させる（空なら初回）
+        if (phase === 'release-check') Object.assign(env, releaseCheckHttp.releasePageEnv(state, item.issue, cfg));
         // モニターで人間が答えた質問があれば、答えのファイルを置いてプロンプトで読ませる（U2）
         const answersFile = monitorAnswers.deliverMonitorAnswers(item.issue, cwd, state);
         env.AUTOPILOT_ANSWERS_FILE = answersFile || '';
@@ -1537,6 +1579,8 @@ async function dispatch(item, cfg, state, log) {
         const res = await runPhase({
             session, cwd, env, command, promptDir, skill: meta.skill, issue: item.issue, resultFile, log, answersFile,
             watchdog: cfg.watchdog,
+            // 重いときは指示の受理を長めに待つ（scheduler と同じ負荷の値・#2504）
+            readLoad: () => readResources(),
             // blocked で人間を待つときの口（モニターの「止まっている worker」・#2387）
             blocked: state.blockedHub ? state.blockedHub.channel(item.issue, phase, session) : undefined,
         });
@@ -1568,11 +1612,17 @@ async function dispatch(item, cfg, state, log) {
         const outcome = resolveRunOutcome(parsed.result, {
             epicFlow: isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH), priorStatus: item.status, priorAiStatus: item.aiStatus,
         });
-        const intents = outcome.intents;
+        // フェーズが Issue を閉じていたら Close にそろえる（#2540。Status が空に戻ると New Item として
+        // また triage が走る）。プロンプトの nextStatus に頼らず、GitHub の状態を見て決める
+        closedByRun = await isIssueClosedAfterRun(item, parsed.result, cfg, log);
+        const intents = closedRunIntents(outcome.intents, { signal: parsed.result.signal, closed: closedByRun });
+        if (closedByRun) log(`#${item.issue}: ${phase} が Issue を閉じた → Status=Close`);
         const applied = await project.applyIntents(ctx, itemId, intents, await project.botToken());
         // ローカルで把握した状態変化を board キャッシュにも反映（#888）。GraphQL は増やさない。
         // implement 完了→ AI Status=Self-Reviewing 等が refreshBoard を待たず monitor に live 反映される。
         patchBoardCache(state, item.issue, intents);
+        // 次の tick の stalled 復帰が拾っても「止まった worker」と記録しないよう、受け渡しを覚える（#2582）
+        rememberHandOff(state, item.issue, intents);
         log(`#${item.issue}: ${parsed.result.signal} — applied: ${applied.join(', ')}`);
         record(parsed.result.signal, parsed.result.summary);
         // decompose 完了で作成された sub-issue に Status/Kind/Size を補完（単一ライター・#914）。
@@ -1581,7 +1631,13 @@ async function dispatch(item, cfg, state, log) {
             await applyDecomposeSubIssueSetup(parsed.result, cfg, log);
         }
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
-        if (phase === 'release-check') releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
+        if (phase === 'release-check') {
+            releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
+            // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
+            releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
+            // 全部 OK（#2544）なら「develop へマージする」を出す材料を覚える（ほかの結果なら消す）
+            releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
+        }
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
         // 要約だけを GitHub に出し、生ログ（機密を含みうる）はローカル参照に誘導する。
         if (parsed.result.signal === 'error') {
@@ -1591,7 +1647,8 @@ async function dispatch(item, cfg, state, log) {
         }
         // 権威的な面同期（contract §7）: 🙋/🤖 ラベル・Draft・sticky を Project 状態 + HITL 希望へ合わせる。
         // HITL は Project フィールドではなくラベルなので、結果から導いた希望を hitlLabel として渡す（#813）。
-        const wantHitl = outcome.hitl;
+        // 閉じた Issue は終端なので、人間の番にしない（🙋 を付けない）
+        const wantHitl = closedByRun ? false : outcome.hitl;
         await syncFacesAfterIntents({ ...item, hitlLabel: wantHitl }, intents, cfg, log);
         // hitl の質問（questions）をモニターに出し、Issue にもマーカー付きで書く（U2）
         if (state.answerStore) {
@@ -1615,6 +1672,9 @@ async function dispatch(item, cfg, state, log) {
         state.running.delete(item.issue);
         // worker が UI 確認で起動したまま残した dev server・ブラウザを止める（#1381・#2463）
         stopWorktreeLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
+        // ここで Close にした Issue は終端になり、reconcile（worktree を片付ける・#1362）の対象から外れる。
+        // 代わりにここで片付ける。running から外したあとなので「実行中」で残されない
+        if (closedByRun) await safeCleanup((it) => cleanupIssueWorktree(it, cfg, state, log), item, log);
     }
 }
 
@@ -1762,6 +1822,27 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         state.running.delete(item.issue);
         io.stopLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
     }
+}
+
+/**
+ * 「答えたのに 🙋 が付いたまま」（#2719）をボードの item に `hitlAnswered` として載せる。🙋 の付いた item だけ
+ * timeline を読み（project.getHitlActivity・1 回の GraphQL）、判定は phases.js の hitlAnsweredAfter。
+ * ゲートは解かない（I2）。モニターが知らせと 🙋 を外すボタンを出すだけ。読めなければ知らせを出さない。
+ * @param {object[]} enriched refreshBoard が作るボードの item（書きかえる）
+ */
+async function attachHitlAnswered(enriched, cfg, state, log, deps = {}) {
+    for (const it of enriched) it.hitlAnswered = null;
+    const targets = selectHitlActivityTargets(enriched, { running: state.running ? [...state.running.keys()] : [] });
+    if (!targets.length) return;
+    const getHitlActivity = deps.getHitlActivity || project.getHitlActivity;
+    let activity = {};
+    try {
+        activity = await getHitlActivity(cfg.repo, targets, deps.token) || {};
+    } catch (e) {
+        log(`board hitl activity failed: ${e.message}`);
+        return;
+    }
+    for (const it of enriched) if (activity[it.issue]) it.hitlAnswered = hitlAnsweredAfter(activity[it.issue]);
 }
 
 /**
@@ -2033,6 +2114,30 @@ async function applyMergeProgression(items, cfg, state, log, deps = {}) {
         }
         // 終わった Issue の worktree とローカルブランチを片付ける（#1362・🧱 infra も対象）
         await safeCleanup(cleanup, item, log);
+    }
+}
+
+/**
+ * run が done で終わったとき、その Issue が GitHub で閉じているかを確かめる（#2540）。
+ * done 以外は確かめない（hitl / error は人間に渡す意図のまま。閉じていれば次の tick の reconcile が
+ * Close にする）。1 件だけのバッチ GraphQL なので軽い。確かめられなければ false（従来どおり反映する）。
+ * @param {object} item 対象 item
+ * @param {object} result 検証済みの結果
+ * @param {object} cfg daemon 設定
+ * @param {function} log ログ関数
+ * @param {object} [deps] { getIssueStates, readToken }（テスト用）
+ * @returns {Promise<boolean>} 閉じていれば true
+ */
+async function isIssueClosedAfterRun(item, result, cfg, log, deps = {}) {
+    if (!result || result.signal !== 'done') return false;
+    const getStates = deps.getIssueStates || project.getIssueStates;
+    const readToken = deps.readToken || project.readToken;
+    try {
+        const states = await getStates(cfg.repo, [item.issue], await readToken());
+        return (states || {})[item.issue] === 'CLOSED';
+    } catch (e) {
+        log(`#${item.issue}: closed state check after run failed: ${e.message}`);
+        return false;
     }
 }
 
@@ -2381,6 +2486,11 @@ async function syncFacesAfterIntents(item, intents, cfg, log) {
  *   - picked: このサイクルで dispatch を起動した issue 番号（並行上限内の actionable）
  */
 async function tick(cfg, state, log) {
+    // tick の中の gh の記録は、呼び出し元が `tick:<関数>` になる（#2697）
+    return apiLedgerIo.withApiScope('tick', () => tickInScope(cfg, state, log));
+}
+
+async function tickInScope(cfg, state, log) {
     // Claude 使用率はローカルの小さな JSON（API 予算を消費しない）。毎 tick 読み直して
     // モニタが worker 完了を待たずライブ追従できるようにする（#1027）。pause 中も更新する
     // （稼働中 worker があれば statusline が書き続けるため）。rate 状態には依存させない。
@@ -2401,11 +2511,28 @@ async function tick(cfg, state, log) {
     // autopilot-assignee ディレクティブ（#938）: itemOwner/ownsItem が使う前に解決しておく
     // （2人以上 assign の item のみ本文 fetch）。
     items = await populateAssigneeDirectives(items, cfg, state, log);
+    // closed 状態の確認は **対象限定のバッチ GraphQL**（非終端 + 🤖 ラベルの item と、担当の New Item）。
+    // 旧実装のリポジトリ全体 closed 一覧（最大 1000 件 × 毎 tick）は使わない。
+    // 拾う判定より先に確かめる（#2540）: 閉じた Issue を stalled 復帰・selectActionable に渡すと、
+    // reconcile より先に worker が起き、running に入った item を reconcile が飛ばしてしまう。
+    const closedSet = new Set();
+    const mergeStates = (states) => {
+        for (const [n, s] of Object.entries(states)) if (s === 'CLOSED') closedSet.add(Number(n));
+    };
+    try {
+        mergeStates(await project.getIssueStates(
+            cfg.repo, selectClosedCheckIssues(items, { assignee: cfg.assignee }), await project.readToken(),
+        ));
+    } catch (e) {
+        log(`closed state check failed: ${e.message}`);
+    }
+    // 拾う判定に使う item（閉じた Issue を除く）。Close へそろえるのは下の applyClosedReconcile
+    const openItems = excludeClosedItems(items, closedSet);
     // ストール復帰（#995）: In Progress + 実作業系 AI Status のまま worker が不在の item を
     // 対応フェーズへ再ディスパッチする（#972 のデッドエンド解消）。dispatch は running を
     // 同期的に set するので、直後の running スナップショットに含まれ selectActionable /
     // detectStuck と二重ディスパッチせず、Blocked より再開を優先できる。
-    await recoverStalledInFlightWorkers(items, cfg, state, log)
+    await recoverStalledInFlightWorkers(openItems, cfg, state, log)
         .catch((e) => log(`stalled recovery error: ${e.message}`));
     const running = new Set(state.running.keys());
     // モニターの「答えて先へ進める」で daemon が外した 🙋 は、一覧の読み直しが遅れても外れた扱いにする（U1）
@@ -2421,7 +2548,7 @@ async function tick(cfg, state, log) {
     Object.assign(contexts, await collectContinuationContexts(items, running, log));
     // 候補は上限なしで Board 順に列挙し、autopilot-after の未完了依存を持つ item を
     // スキップしながら空き容量まで拾う（依存でブロックされた分は次点候補が繰り上がる）
-    const candidates = selectActionable(items, {
+    const candidates = selectActionable(openItems, {
         paused: state.paused,
         running,
         limit: Infinity,
@@ -2429,19 +2556,6 @@ async function tick(cfg, state, log) {
         assignee: cfg.assignee,
         statusOrder: cfg.statusOrder,
     });
-    // closed 状態の確認は **対象限定のバッチ GraphQL**（非終端 + 🤖 ラベルの item だけ）。
-    // 旧実装のリポジトリ全体 closed 一覧（最大 1000 件 × 毎 tick）は使わない。
-    const closedSet = new Set();
-    const mergeStates = (states) => {
-        for (const [n, s] of Object.entries(states)) if (s === 'CLOSED') closedSet.add(Number(n));
-    };
-    try {
-        mergeStates(await project.getIssueStates(
-            cfg.repo, selectClosedCheckIssues(items), await project.readToken(),
-        ));
-    } catch (e) {
-        log(`closed state check failed: ${e.message}`);
-    }
     const statusByIssue = Object.fromEntries(items.map((it) => [it.issue, it.status]));
     // 🧱 infra の依存は GitHub で closed のときだけ完了（prod デプロイ成功で workflow が閉じる）。
     // merge で Project は Close（終端）になるので selectClosedCheckIssues の定常確認からは外れる →
@@ -2539,8 +2653,69 @@ async function tick(cfg, state, log) {
         log(`rate limit low (${state.ratePlan.minAt}=${state.ratePlan.minRemaining}) — PR 投影をスキップ`);
     } else {
         await applyPrProjection(items, cfg, state, log);
+        // 終わってから日がたった項目のアーカイブも低い優先（#2706）
+        await applyAutoArchive(items, cfg, state, log);
     }
     return { paused: false, picked: picked.map((it) => it.issue) };
+}
+
+/**
+ * 終わってから日がたった Project の項目をアーカイブする（#2706）。一覧の取得はアーカイブしていない項目を全部読むので、
+ * 終わった項目が積もると 1 回の点数が増える。選ぶのは phases.js の `selectArchivableItems`（閉じた時刻は一覧の REST の
+ * 値を使い、新しい読み取りはしない）。人間がアーカイブを戻した項目は、しばらく選ばない（`archiveBookkeeping`）。
+ * 覚え（アーカイブした・戻された）は daemon のメモリだけに持つ。
+ * @param {object[]} items
+ * @param {object} cfg
+ * @param {object} state
+ * @param {Function} log
+ * @param {{archiveItem?:Function, token?:string}} [deps]
+ * @returns {Promise<number[]>} アーカイブした Issue
+ */
+async function applyAutoArchive(items, cfg, state, log, deps = {}) {
+    const archive = deps.archiveItem || project.archiveItem;
+    const now = cfg.now();
+    const book = archiveBookkeeping(items, { now, archived: state.archivedItems, skipUntil: state.archiveSkipUntil });
+    state.archivedItems = book.archived;
+    state.archiveSkipUntil = book.skipUntil;
+    for (const issue of book.restored) log(`#${issue}: Project のアーカイブが戻されたので、しばらく自動でアーカイブしない`);
+    const targets = selectArchivableItems(items, {
+        now,
+        afterDays: cfg.archiveAfterDays != null ? cfg.archiveAfterDays : archiveAfterDays(process.env.AUTOPILOT_ARCHIVE_AFTER_DAYS),
+        running: new Set(state.running ? state.running.keys() : []),
+        skipUntil: state.archiveSkipUntil,
+    });
+    if (!targets.length) return [];
+    const token = deps.token || await project.botToken();
+    const done = [];
+    for (const item of targets) {
+        try {
+            await archive(cfg.projectId, item.itemId, token);
+            state.archivedItems.set(item.issue, Number(new Date(now)));
+            done.push(item.issue);
+        } catch (e) {
+            log(`#${item.issue}: Project のアーカイブに失敗: ${sanitizeForSurface(e.message)}`);
+            break; // 上限などで失敗したら、この tick はやめる（次の tick でまた選ぶ）
+        }
+    }
+    if (done.length) log(`閉じてから日がたった ${done.length} 項目を Project でアーカイブした（${done.map((n) => `#${n}`).join(' ')}）`);
+    return done;
+}
+
+/**
+ * 読み取りのトークンが tick の途中で「使い切り」になったら、次の見張りを待たずに計画へ写す（#2690）。
+ * 使い切りのあいだは低い優先の処理（PR 面投影・俯瞰ボード）をすぐ止める。
+ * @param {object} cfg
+ * @param {object} state
+ * @param {Function} log
+ * @returns {Function} project.onReadExhaustion に渡す関数
+ */
+function readExhaustionHandler(cfg, state, log) {
+    return (exhaustion) => {
+        state.readExhaustion = exhaustion;
+        state.ratePlan = rateLimitPlan(withReadExhaustion(state.rateLimits || {}, exhaustion, nowOf(cfg)), cfg.rateThresholds);
+        const notice = readFallbackNotice(exhaustion, nowOf(cfg));
+        if (notice) log(`rate limit: ${notice}`);
+    };
 }
 
 /**
@@ -2557,7 +2732,10 @@ async function refreshRateLimits(cfg, state, log, deps = {}) {
         if (readTok !== botTok) limits.read = await getRateLimit(readTok);
         state.rateLimits = limits;
         const prev = state.ratePlan || {};
-        state.ratePlan = rateLimitPlan(limits, cfg.rateThresholds);
+        // rate_limit の口の答えより、実際の応答で分かった「使い切り」を優先する（#2690）
+        const exhaustion = deps.readExhaustion !== undefined ? deps.readExhaustion : project.getReadExhaustion();
+        state.readExhaustion = exhaustion;
+        state.ratePlan = rateLimitPlan(withReadExhaustion(limits, exhaustion, nowOf(cfg)), cfg.rateThresholds);
         if (state.ratePlan.warn && !prev.warn) {
             log(`rate limit warning: ${state.ratePlan.minAt} remaining=${state.ratePlan.minRemaining}`);
         }
@@ -2773,7 +2951,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         if (shouldReuseItemsCache({ now: cfg.now(), cache: state.itemsCache, maxAgeMs, forceFetch: deps.forceFetch })) {
             items = state.itemsCache.items;
         } else {
-            items = await listItems(cfg.owner, cfg.project, token);
+            // モニターの「更新」（forceFetch）は、project.listItems の使い回し（#2705）も越えて取り直す
+            items = await listItems(cfg.owner, cfg.project, token, { force: Boolean(deps.forceFetch) });
             state.itemsCache = { items, at: cfg.now() };
         }
         // 先に表示対象へ絞る: selectBoardItems（= isAssignee）はディレクティブ非依存なので、
@@ -2841,8 +3020,15 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 parent: extra.parent || null,
                 // リリース確認（#2430）のプレビュー。段の結果か「確認の結果を書く」で知ったものだけ（定期では取らない）
                 previewUrl: (state.releasePreviews && state.releasePreviews[it.issue]) || null,
+                // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
+                releasePageUrl: releasePageUrl(state.releasePages, it.issue),
+                // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「develop へマージする」にする
+                releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
+                // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
+                epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
         }
+        await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
@@ -2889,9 +3075,11 @@ async function applyTrackerStickies(boardItems, cfg, log, deps = {}) {
  */
 async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     const boardBefore = state.board;
-    await refreshBoard(cfg, state, log, deps);
+    // ボードの読み直しの gh は、記録のトークンの種類が `board` になる（project.tokenKindOf・#2697）
+    await apiLedgerIo.withApiScope('refreshBoard', () => refreshBoard(cfg, state, log, deps));
     if (state.ratePlan && state.ratePlan.skipLowPriority) return;
-    await applyTrackerStickies(state.board ? state.board.items : [], cfg, log, deps);
+    await apiLedgerIo.withApiScope('trackerStickies',
+        () => applyTrackerStickies(state.board ? state.board.items : [], cfg, log, deps));
     // 子が全部済んだトラッカーをリリース確認に入れる（#2430）。ボードの値だけで決める（追加の read なし）。
     // いま取り直したボードのときだけ見る。refreshBoard が別の再取得の最中で戻ったときの古いボードは、
     // dispatch の意図（NG から子を作って EPIC Decomposed に戻した）だけが当たり、子の数が古いままなので、
@@ -2903,6 +3091,10 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     if (entered.length && !state.paused && !deps.noTickAfterEntry) {
         runTickOnce(cfg, state, log).catch((e) => log(`tick after release check entry error: ${e.message}`));
     }
+    // 人間が GitHub で topic → develop の PR をマージした Release Check の EPIC を閉じる（ほかの EPIC は「EPIC を閉じる」を出す・#2544）
+    await releaseCheckHttp.applyReleaseMergedEpics(
+        state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
+    ).catch((e) => log(`release merged epics failed: ${e.message}`));
 }
 
 /**
@@ -2989,6 +3181,10 @@ function boardResponse(cfg, state) {
         notice: authNoticeKind(state),
         assignee: cfg.assignee,
         concurrency: cfg.concurrency,
+        // モニターの見出しの「更新中…」と「（古い）」の印（#2681）。手元の状態を読むだけ（GitHub に触らない）
+        ticking: !!state.ticking,
+        boardRefreshing: !!state.boardRefreshing,
+        intervalMs: cfg.intervalMs || null,
         running: [...state.running.entries()].map(([issue, v]) => ({
             issue, phase: v.phase, since: v.since, weight: (state.weights && state.weights.get(issue)) || null,
         })),
@@ -2997,6 +3193,8 @@ function boardResponse(cfg, state) {
         schedulerLimits: currentSchedulerLimits(cfg, state),
         schedulerOverrides: state.schedulerOverrides || {},
         rate: state.ratePlan || null,
+        // 「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」（#2690）
+        readFallback: readFallbackNotice(state.readExhaustion, nowOf(cfg)),
         claudeUsage: state.claudeUsage || null,
         usagePause: state.usagePause || null,
         usageOverrides: state.usageOverrides || {},
@@ -3009,7 +3207,7 @@ function boardResponse(cfg, state) {
         currentStatus: state.currentStatus || null,
         // モニターで答える質問（答え待ちと、答えて worker を待っているもの）
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
-        // 「あなた宛て」の人間待ち（🙋）と「AI に任せる」が押せるか（#2404）
+        // 「作業机」の人間待ち（🙋）と「AI に任せる」が押せるか（#2404）
         humanWait: humanWaitRows(state.board ? state.board.items : [], {
             running: state.running.keys(),
             questionIssues: (state.answerStore ? state.answerStore.list() : []).filter((q) => q.status === 'open').map((q) => q.issue),
@@ -3079,6 +3277,7 @@ function statusResponse(cfg, state) {
         concurrency: cfg.concurrency,
         rate: state.ratePlan || null,
         rateLimits: state.rateLimits || null,
+        readFallback: readFallbackNotice(state.readExhaustion, nowOf(cfg)),
         claudeUsage: state.claudeUsage || null,
         usagePause: state.usagePause || null,
         usageOverrides: state.usageOverrides || {},
@@ -3130,7 +3329,10 @@ function startHttp(cfg, state, log) {
     // 守りを外した状態では決して待たない。
     if (!cfg.httpToken) cfg.httpToken = newHttpToken();
     const monitorHtml = monitorHtmlWithToken(cfg.httpToken);
-    const server = http.createServer((req, res) => {
+    // HTTP の口から呼ばれた gh の記録は、呼び出し元が `http/<パス>:<関数>` になる（#2697）
+    const server = http.createServer((req, res) => apiLedgerIo.withApiScope(
+        `http${new URL(req.url, 'http://localhost').pathname}`, () => handleHttpRequest(req, res)));
+    function handleHttpRequest(req, res) {
         const url = new URL(req.url, 'http://localhost');
         const send = (code, obj) => {
             res.writeHead(code, { 'content-type': 'application/json' });
@@ -3150,6 +3352,8 @@ function startHttp(cfg, state, log) {
         if (handleBlockedHttp(req, res, url, state.blockedHub)) return;
         // モニターで質問に答える（POST /answer）。書き込みの受け口はここ 1 か所
         if (monitorAnswers.handleAnswerHttp(req, res, url, answerHttpContext(cfg, state, log))) return;
+        // bin/autopilot-ask が Issue に書いた質問を置き場に載せる（POST /questions・#2565）
+        if (monitorAnswers.handleQuestionsHttp(req, res, url, state.answerStore ? { store: state.answerStore, state, log } : null)) return;
         // モニターの「AI に任せる」（POST /delegate・#2404）。🙋 を外す流れは /answer と同じ（releaseHumanGate）
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
@@ -3166,6 +3370,16 @@ function startHttp(cfg, state, log) {
             const r = state.running.get(issue);
             res.writeHead(r ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8' });
             return res.end(r ? capture(r.session) : `#${issue} は実行中ではありません`);
+        }
+        if (req.method === 'GET' && url.pathname === '/daemon-log') {
+            // モニターの下の帯に流す動作ログ（メモリの直近の行だけ・GitHub に触らない・#2668）
+            const buf = state.daemonLog || { seq: 0, lines: [] };
+            const since = url.searchParams.has('since') ? Number(url.searchParams.get('since')) : NaN;
+            return send(200, { seq: buf.seq, lines: daemonLogSince(buf.lines, since) });
+        }
+        if (req.method === 'GET' && url.pathname === '/api-usage') {
+            // GitHub API の使い方の集計（記録のファイルを読むだけ・GitHub に触らない・#2697）
+            return send(200, apiLedgerIo.readApiUsage(apiLedgerIo.ledgerPath(project.REPO_ROOT), cfg.now()));
         }
         if (req.method === 'GET' && url.pathname === '/board') {
             // usage をライブ読取（ローカルファイル・API 予算ゼロ）してから返す。monitor の
@@ -3337,7 +3551,12 @@ function startHttp(cfg, state, log) {
             if (state.running.has(issue)) return send(409, { error: 'already running', issue });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             if (it && prConflictState(it.prs) === null) return send(409, { error: 'no open PR', issue });
-            dispatch({ issue, phase: 'resolve-conflict', itemId: it && it.itemId }, cfg, state, log);
+            // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
+            resolveEpicTopicConflict(it, cfg, state, log, { startSync: topicSyncDeps(cfg, state, log, state.board && state.board.items).startSync })
+                .then((t) => {
+                    if (!t) dispatch({ issue, phase: 'resolve-conflict', itemId: it && it.itemId }, cfg, state, log);
+                })
+                .catch((e) => log(`#${issue}: resolve-conflict error: ${sanitizeForSurface(e.message || '')}`));
             log(`resolve-conflict requested #${issue}`);
             return send(202, { resolving: issue });
         }
@@ -3350,7 +3569,7 @@ function startHttp(cfg, state, log) {
             return;
         }
         send(404, { error: 'not found' });
-    });
+    }
     // コンテナの 127.0.0.1 だけで待つ（devpod のポート転送はコンテナ内の localhost へつなぐ）。
     // 必要なら cfg.httpHost（env AUTOPILOT_HTTP_HOST）で変える。
     const host = cfg.httpHost || DEFAULT_HTTP_HOST;
@@ -3408,7 +3627,9 @@ function usageFilePath() {
 
 /** デーモン起動 */
 async function main(opts = {}) {
-    const log = opts.log || ((m) => process.stderr.write(`[autopilot-daemon] ${m}\n`));
+    // 動作ログの直近の行をメモリにも残し、モニターの下の帯に流す（#2668）
+    const logHolder = {};
+    const log = teeDaemonLog(opts.log || ((m) => process.stderr.write(`[autopilot-daemon] ${m}\n`)), logHolder, () => Date.now());
     // projectId / fields / statusOrder は bot トークンが要るので、モニタを立てた後の
     // bootProjectInfo で入れる（SSO が切れた起動でもモニタから SSO ログインできるように・#1510）。
     const cfg = {
@@ -3455,8 +3676,11 @@ async function main(opts = {}) {
         // booting は最初の Project 情報の取得が終わるまで true（その間の /tick 等を断る・#1510）
         paused: false, pausedBy: null, pausedAt: null, authError: null, reauth: null, booting: true, bootWait: null,
         running: new Map(), ticking: false, claudeUsage: null,
+        // issue → この daemon が直前に反映した結果の実作業系 AI Status（受け渡しと stalled の区別・#2582）
+        handOffs: new Map(),
         usagePause: null, usageOverrides: {},
         version: null, autopilotUpdate: null,
+        daemonLog: logHolder.daemonLog,
     };
     // worker の端末（herdr | tmux）と、blocked で人間を待つ置き場（#2387）。
     // autopilot が止まるときは worker を全部一緒に止める（herdr は session ごと。ゾンビを残さない）。
@@ -3466,10 +3690,14 @@ async function main(opts = {}) {
         file: path.join(currentStatusJob.stateDir(), 'monitor-answers.json'), now: cfg.now, log,
     });
     state.monitorReleases = {};
+    // 読み取りのトークンが上限に当たったら Bot へ切りかえた、を state と見張りの計画へ写す（#2690）
+    project.onReadExhaustion(readExhaustionHandler(cfg, state, log));
     state.blockedHub = createBlockedHub({ now: cfg.now, log, file: path.join(os.tmpdir(), 'autopilot-blocked-log.jsonl') });
     process.on('exit', () => { try { shutdownTerminal(); } catch { /* noop */ } });
     // 現在地の artifact の URL・最終更新（#2388）は再起動をまたいで残す
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
+    state.releasePages = releaseCheckHttp.loadReleasePages();
+    state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。
@@ -3544,10 +3772,10 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, applyMergeProgression, applyClosedReconcile, applyPrProjection,
+    main, tick, runTickOnce, dispatch, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
-    applyDodHandoffs, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers,
+    applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels,
     applyDecomposeSubIssueSetup,
@@ -3555,7 +3783,7 @@ module.exports = {
     bootProjectInfo, wakeBoot, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
     parseSsoDeviceOutput, startReauth,
-    refreshBoard, recordHistory, refreshRateLimits, patchBoardCache, patchLaterCache, setLaterLabel,
+    refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchLaterCache, setLaterLabel,
     applyTrackerStickies, refreshBoardAndProjectTrackers, maybeRefreshBoardPeriodic,
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile,

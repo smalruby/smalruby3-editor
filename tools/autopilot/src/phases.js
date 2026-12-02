@@ -4,6 +4,10 @@
  * watchdog の判断ロジック。すべて純粋関数（I/O なし）でテスト可能にする。
  */
 
+// 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
+const { matchesGlob } = require('path');
+const { questionListErrors } = require('./contract');
+
 /**
  * 子 claude を起動する既定コマンド。
  * **非対話**で動かすため `--allowedTools` を広げ、`gh`/`git` 等の Bash 実行で
@@ -991,6 +995,41 @@ function selectClosedToReconcile(items, closedSet) {
 }
 
 /**
+ * dispatch の判断に使う item から、GitHub で閉じている Issue を除く（純粋関数・#2540）。
+ *
+ * 閉じた Issue の Status が空（New Item）や In Progress のままだと、拾う判定（triage・stalled 復帰）が
+ * reconcile より先に worker を起こし、running に入った item を reconcile が飛ばす。その結果
+ * 「triage が閉じる → Status が空に戻る → また triage」が続いた（#1916 で 4 回）。閉じた Issue は
+ * 作業の対象ではないので、拾う前に外し、Close へそろえるのは {@link selectClosedToReconcile} に任せる。
+ * @param {object[]} items Project items
+ * @param {Set<number>|number[]} closedSet GitHub で閉じている Issue 番号
+ * @returns {object[]} 閉じていない item（新しい配列）
+ */
+function excludeClosedItems(items, closedSet) {
+    const closed = closedSet instanceof Set ? closedSet : new Set(closedSet || []);
+    return (items || []).filter((it) => it && !closed.has(it.issue));
+}
+
+/**
+ * フェーズの run が終わった時点で Issue が GitHub で閉じていたら、反映する意図を Close にそろえる
+ * （純粋関数・#2540）。triage などが Issue を閉じて `nextStatus: null` を返すと、{@link applyResult} は
+ * Status を消す（= New Item に戻り、また triage が走る）。閉じたという事実を見て Status=Close・
+ * AI Status=空にする。Size / Kind などほかの意図はそのまま残す。
+ *
+ * done のときだけ書きかえる。hitl / error の結果は人間に渡す意図なので触らず、閉じた Issue は
+ * 次の tick の reconcile（{@link selectClosedToReconcile}）が Close にする。
+ * @param {Array<{field: string, value: string|null}>} intents applyResult などが返した意図
+ * @param {{signal?: string, closed?: boolean}} opts run の signal と、Issue が閉じているか
+ * @returns {Array<{field: string, value: string|null}>} 新しい配列
+ */
+function closedRunIntents(intents, opts = {}) {
+    const list = intents || [];
+    if (!opts.closed || opts.signal !== 'done') return [...list];
+    const rest = list.filter((i) => i.field !== 'Status' && i.field !== 'AI Status');
+    return [{ field: 'Status', value: 'Close' }, { field: 'AI Status', value: null }, ...rest];
+}
+
+/**
  * 人間がレビュー/検証して 🙋 を外すと autopilot が再開する「人間ゲート」状態。
  * Review（コードレビュー）と DoD（headful 検証）が該当し、いずれも 🙋 解除 = NG 差し戻しで
  * address-review へ渡す（OR セマンティクスも同じ・#821）。OK のときは人間が merge して
@@ -1205,6 +1244,46 @@ function selectStalledInFlightItems(items, liveIssues) {
 }
 
 /**
+ * 結果の反映（{@link applyResult} 等の intents）で item が「次の実作業系フェーズを待つ」形
+ * （In Progress のまま・AI Status が {@link IN_FLIGHT_WORK_PHASE_BY_AI_STATUS} に載る値）に
+ * なったなら、その AI Status を返す（純粋関数・#2582）。
+ *
+ * 例: implement の done → In Progress + Self-Reviewing。この直後の tick では worker が居ないので
+ * {@link selectStalledInFlightItems} が拾うが、それは worker が消えたのではなく、ふつうの受け渡し。
+ * daemon はこの値を覚えておき、{@link classifyInFlightRecovery} で両者を分けてログに出す。
+ * Status を In Progress 以外へ動かす intents は stalled 復帰の対象にならないので null。
+ * @param {Array<{field:string, value:string|null}>} intents 反映した intents
+ * @returns {string|null} 受け渡し先の AI Status、無ければ null
+ */
+function handOffAiStatusFromIntents(intents) {
+    let aiStatus = null;
+    for (const it of intents || []) {
+        if (!it) continue;
+        if (it.field === 'Status' && it.value !== 'In Progress') return null;
+        if (it.field === 'AI Status') aiStatus = it.value;
+    }
+    return aiStatus && IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[aiStatus] ? aiStatus : null;
+}
+
+/**
+ * {@link selectStalledInFlightItems} が選んだ item が、ふつうの受け渡し（`'handoff'`）か、
+ * 止まった worker の復帰（`'stalled'`）かを決める（純粋関数・#2582）。
+ *
+ * この daemon が直前に反映した結果の AI Status（{@link handOffAiStatusFromIntents}）が、いまの
+ * AI Status と同じなら受け渡し。記録が無い（daemon の再起動で消えた・別の daemon が反映した）か、
+ * AI Status が違えば、worker が消えたものとして stalled にする（安全側: これまでどおりの扱い）。
+ * どちらでも再ディスパッチすること自体は変わらない（ログと記録の区別だけ）。
+ * @param {{issue:number, aiStatus:string}} item 対象 item
+ * @param {Map<number,string>|null} handOffs issue → 直前に反映した AI Status
+ * @returns {'handoff'|'stalled'}
+ */
+function classifyInFlightRecovery(item, handOffs) {
+    if (!item || !handOffs || typeof handOffs.get !== 'function') return 'stalled';
+    const expected = handOffs.get(item.issue);
+    return expected && expected === item.aiStatus ? 'handoff' : 'stalled';
+}
+
+/**
  * item の決定的な単一オーナーを返す（純粋関数・enroll モデル）。
  * 既定は assignee の**辞書順先頭**（複数 assignee の Issue を複数開発者の daemon が
  * 同時に拾わないための決定的なタイブレーク）。本文に `autopilot-assignee:` ディレクティブが
@@ -1404,6 +1483,37 @@ function touchedRuleAreas(files) {
 }
 
 /**
+ * `.claude/rules/*.md` の frontmatter の `paths:` を読む（純粋関数）。
+ * paths の無いルールはどのセッションでも読み込まれるので、ここでは空配列を返す。
+ * @param {string} text ルールのファイルの中身
+ * @returns {string[]} glob（repo の root からの相対）
+ */
+function rulePathPatterns(text) {
+    const m = String(text || '').match(/^---\n([\s\S]*?)\n---\n/);
+    if (!m) return [];
+    const block = m[1].split('description:')[0];
+    if (!/^paths:$/m.test(block)) return [];
+    return [...block.matchAll(/^ {2}- "([^"\n]+)"$/gm)].map((x) => x[1]);
+}
+
+/**
+ * 変更ファイルに `paths:` が合うルールを選ぶ（純粋関数）。
+ * paths 付きのルールは、Claude Code が合うファイルを Read / Edit したときにしか読み込まない。
+ * レビューは差分を `gh pr diff` で読むのでファイルを Read せず、`touchedRuleAreas` の分野の
+ * フォルダだけでは、ほかのフォルダにあるルール（scratch-vm のメッシュの変更に対する
+ * `scratch-gui/mesh.md` など）が抜ける。それを補う。
+ * @param {string[]} files 変更ファイル（repo 相対）
+ * @param {{file:string, patterns:string[]}[]} rules ルールのファイルと `rulePathPatterns` の結果
+ * @returns {string[]} 読むべきルールのファイル（rules の順・重複無し）
+ */
+function scopedRuleFilesFor(files, rules) {
+    const changed = (files || []).filter(Boolean);
+    return (rules || [])
+        .filter((r) => (r.patterns || []).some((p) => changed.some((f) => matchesGlob(f, p.replace(/\/$/, '')))))
+        .map((r) => r.file);
+}
+
+/**
  * sub-issue に分解済みの親（トラッカー）を示すラベル。
  * 「作業 item かどうか」を毎 tick GitHub に問い合わせて判定するコストを避け、
  * ラベル 1 つで merge 検知・PR 投影・DoD 引き継ぎ・フェーズ選択から除外できるようにする。
@@ -1511,7 +1621,7 @@ const HUMAN_WAIT_REASONS = [
  * 人間が「何待ちで止まっているか」を 1 つに決める（純粋関数・#1315）。
  * 🙋 の item は Spike → Review → DoD → リリース確認 → Blocked → 依存待ち（⏳・🚀 after-release）→ 続きの確認 →
  * EPIC の見守り → ゴーサイン → 分解 → 人間の作業 → そのほか の順で最初に当たる理由。
- * 「あなた宛て」の「すること」（human-action.js の humanAction）と同じ分け方にそろえ、そのほか を減らす（#2466）。
+ * 「作業机」の「すること」（human-action.js の humanAction）と同じ分け方にそろえ、そのほか を減らす（#2466）。
  * 🙋 が無い item は依存待ち（⏳ waiting）だけを返し、ほかは null（人間待ちではない）。
  * @param {object} item { status, aiStatus, hitlLabel, labels }
  * @returns {string|null} {@link HUMAN_WAIT_REASONS} の key または null
@@ -2076,6 +2186,116 @@ function shouldReuseItemsCache({ now, cache, maxAgeMs, forceFetch = false }) {
     if (!cache || !Array.isArray(cache.items)) return false;
     if (!(maxAgeMs > 0)) return false;
     return toMs(now) - toMs(cache.at) < maxAgeMs;
+}
+
+/** Project の一覧を使い回す長さの既定（#2705）。tick・inject・delegate・ボードの取り直しが続けて来ても 1 回にする */
+const ITEMS_MEMO_TTL_MS = 60_000;
+
+/**
+ * `project.listItems` の入口で、Project の一覧をどう手に入れるかを決める（純粋関数・#2705）。
+ * 2026-12-01 の記録（#2697）では、一覧の取得が 1 回 100〜300 点で、tick・`POST /tick`・`/inject`・
+ * ボードの取り直しが続けて同じ一覧を取り直し、トークンの 1 時間ぶんの大半を使っていた。
+ * - `join`: いま取りに行っている最中なので、その結果を待って分け合う（`force` でも同じ。取り立てなので新しい）
+ * - `reuse`: 直近に取った一覧が `maxAgeMs` より新しいので使い回す
+ * - `fetch`: 取りに行く（覚えが無い・古い・`force`・`maxAgeMs` が 0 以下）
+ * daemon が Project を書いたときは、呼び出し側が覚えを捨てるので、ここでは時刻だけを見る。
+ * @param {object} p
+ * @param {number|string} p.now
+ * @param {?{at?:number|string, items?:object[], inflight?:object}} p.memo
+ * @param {number} p.maxAgeMs
+ * @param {boolean} [p.force] モニターの「更新」（`POST /refresh`）
+ * @returns {'join'|'reuse'|'fetch'}
+ */
+function listItemsMemoAction({ now, memo, maxAgeMs, force = false }) {
+    if (memo && memo.inflight) return 'join';
+    if (force) return 'fetch';
+    if (!memo || !Array.isArray(memo.items) || memo.at == null) return 'fetch';
+    if (!(maxAgeMs > 0)) return 'fetch';
+    return toMs(now) - toMs(memo.at) < maxAgeMs ? 'reuse' : 'fetch';
+}
+
+/** 閉じてからこの日数がたった終端の項目を Project でアーカイブする（#2706） */
+const ARCHIVE_AFTER_DAYS = 7;
+/** 1 回の tick でアーカイブするのは多くてもこの数（点を一度に使わない・#2706） */
+const ARCHIVE_MAX_PER_TICK = 20;
+/** 人間がアーカイブを戻した項目は、この日数は対象から外す（#2706） */
+const ARCHIVE_RESTORE_SKIP_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * アーカイブするまでの日数を env から読む（純粋関数・#2706）。数でない・負の値は既定に戻す。0 はアーカイブしない。
+ * @param {string|undefined} raw `AUTOPILOT_ARCHIVE_AFTER_DAYS`
+ * @returns {number}
+ */
+function archiveAfterDays(raw) {
+    if (raw == null || String(raw).trim() === '') return ARCHIVE_AFTER_DAYS;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : ARCHIVE_AFTER_DAYS;
+}
+
+/**
+ * 終わってから日がたった Project の項目を選ぶ（純粋関数・#2706）。一覧の取得（REST）は、アーカイブしていない
+ * 項目を全部読むので、終わった項目が積もると 1 回の点数が増える（2026-12-01 は 576 項目のうち 545 が終わった項目）。
+ * 選ぶのは、Status が Close / Done で、GitHub の Issue（または PR）が閉じていて（`contentState` が closed / merged）、
+ * 閉じた時刻（`closedAt`）から `afterDays` 日以上たったもの。閉じた時刻が無い項目（gh の item-list で読んだとき）は選ばない。
+ * 実行中の項目と、人間がアーカイブを戻した項目（`skipUntil` の期限の前）も選ばない。古く閉じたものから `max` 件まで。
+ * @param {object[]} items Project の一覧（`normalizeProjectItem` の形）
+ * @param {object} p
+ * @param {number|string} p.now
+ * @param {number} [p.afterDays] 0 以下はアーカイブしない
+ * @param {number} [p.max]
+ * @param {Set<number>} [p.running] 実行中の Issue
+ * @param {Map<number, number>} [p.skipUntil] Issue → この時刻（ms）まで対象から外す
+ * @returns {object[]} アーカイブする項目
+ */
+function selectArchivableItems(items, { now, afterDays = ARCHIVE_AFTER_DAYS, max = ARCHIVE_MAX_PER_TICK, running, skipUntil } = {}) {
+    if (!(afterDays > 0) || !(max > 0)) return [];
+    const nowMs = toMs(now);
+    const limit = afterDays * DAY_MS;
+    return (items || [])
+        .filter((it) => it && TERMINAL_STATUSES.has(it.status) && it.itemId)
+        .filter((it) => it.contentState === 'closed' || it.contentState === 'merged')
+        .filter((it) => it.closedAt && Number.isFinite(toMs(it.closedAt)) && nowMs - toMs(it.closedAt) >= limit)
+        .filter((it) => !(running && running.has(it.issue)))
+        .filter((it) => !(skipUntil && skipUntil.has(it.issue) && toMs(skipUntil.get(it.issue)) > nowMs))
+        .sort((a, b) => toMs(a.closedAt) - toMs(b.closedAt))
+        .slice(0, max);
+}
+
+/**
+ * アーカイブした項目が一覧に戻ってきたか（人間が Project の画面で戻した）を見て、覚えを直す（純粋関数・#2706）。
+ * 戻した項目は `ARCHIVE_RESTORE_SKIP_DAYS` 日は対象から外す（すぐまたアーカイブしない）。期限の過ぎた外しは捨てる。
+ * @param {object[]} items いまの一覧
+ * @param {object} p
+ * @param {number|string} p.now
+ * @param {Map<number, number>} p.archived Issue → アーカイブした時刻（ms）
+ * @param {Map<number, number>} p.skipUntil Issue → 外す期限（ms）
+ * @returns {{archived: Map<number, number>, skipUntil: Map<number, number>, restored: number[]}}
+ */
+function archiveBookkeeping(items, { now, archived, skipUntil }) {
+    const nowMs = toMs(now);
+    const present = new Set((items || []).map((it) => it && it.issue));
+    const nextArchived = new Map(archived || []);
+    const nextSkip = new Map([...(skipUntil || [])].filter(([, until]) => toMs(until) > nowMs));
+    const restored = [];
+    for (const issue of nextArchived.keys()) {
+        if (!present.has(issue)) continue;
+        nextArchived.delete(issue);
+        nextSkip.set(issue, nowMs + ARCHIVE_RESTORE_SKIP_DAYS * DAY_MS);
+        restored.push(issue);
+    }
+    return { archived: nextArchived, skipUntil: nextSkip, restored };
+}
+
+/**
+ * 一覧を使い回す長さを env から読む（純粋関数）。数でない・負の値は既定に戻す。0 は使い回さない。
+ * @param {string|undefined} raw `AUTOPILOT_ITEMS_MEMO_MS`
+ * @returns {number}
+ */
+function itemsMemoTtlMs(raw) {
+    if (raw == null || String(raw).trim() === '') return ITEMS_MEMO_TTL_MS;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : ITEMS_MEMO_TTL_MS;
 }
 
 /**
@@ -3150,6 +3370,28 @@ function authNoticeKind(state) {
 }
 
 /**
+ * `bin/bot-token` が失敗したときに stdout へ出す番兵（#2534）。`bin/bot-token` /
+ * `bin/bot-gh` / `bin/bot-git` も同じ値を持つ（変えるときは 4 か所をそろえる）。
+ * 空の `GH_TOKEN` だと gh が個人の認証へ黙って戻るので、空ではなく必ず 401 になる値を出す。
+ */
+const BOT_TOKEN_UNAVAILABLE = 'BOT_TOKEN_UNAVAILABLE';
+
+/**
+ * `bin/bot-token` の stdout から Bot のトークンを取り出す純粋関数（#2534）。
+ * 空や番兵は「トークンが取れない」なので、`isAuthError` が拾う文言で throw する
+ * （空のトークンをキャッシュして書き込みに使うと、gh が個人の名義で動くため）。
+ * @param {string|null|undefined} stdout `bin/bot-token` の出力
+ * @returns {string} トークン
+ */
+function botTokenFromOutput(stdout) {
+    const token = String(stdout || '').trim();
+    if (!token || token === BOT_TOKEN_UNAVAILABLE) {
+        throw new Error('bot-token: Bot のトークンが取れません（aws sso login --sso-session smalruby --use-device-code）');
+    }
+    return token;
+}
+
+/**
  * 認証系エラー（AWS SSO 失効・bot-token 取得不能等）かを判定する純粋関数。
  *
  * `bin/bot-token` は SSO 失効時に「AWS 認証が失効/未設定…」を stderr に出して die する。
@@ -3213,6 +3455,124 @@ function isRateLimitError(err) {
     if (!err) return false;
     const text = typeof err === 'string' ? err : `${err.message || ''}\n${err.stderr || ''}`;
     return /rate limit exceeded|secondary rate limit|API rate limit/i.test(text);
+}
+
+/**
+ * 読み取りのトークンを「使い切り」と覚える既定の長さ（#2690）。応答からリセット時刻が取れないとき
+ * （gh のエラーは応答の頭を出さないことが多い）は、GitHub の 1 時間の窓に合わせて 1 時間とする。
+ */
+const READ_EXHAUSTION_DEFAULT_MS = 60 * 60_000;
+
+/**
+ * エラーの文に `X-RateLimit-Reset: <epoch 秒>` があればそのリセット時刻を返す純粋関数（#2690）。
+ * `gh api -i` などで応答の頭が付いてきたときだけ取れる。
+ * @param {Error|string|null|undefined} err
+ * @returns {number|null} リセット時刻（ms epoch）
+ */
+function rateLimitResetFromError(err) {
+    if (!err) return null;
+    const text = typeof err === 'string' ? err : `${err.message || ''}\n${err.stderr || ''}`;
+    const m = /X-RateLimit-Reset:\s*(\d+)/i.exec(text);
+    if (!m) return null;
+    const n = Number(m[1]);
+    return n < 1e12 ? n * 1000 : n;
+}
+
+/**
+ * 読み取りのトークンが上限のエラーを返したときの「使い切り」の期間を決める純粋関数（#2690）。
+ * `rate_limit` の口は同じ人の別のトークンの消費を数えないことがあり（実測で残り 3054 と答えたのに
+ * 実際は 0）、実際の応答のエラーのほうを信じる。リセット時刻が取れない・過去なら 1 時間。
+ * @param {Error|string} err 上限のエラー
+ * @param {number} nowMs いまの時刻（ms epoch）
+ * @returns {{since:number, until:number}}
+ */
+function readExhaustionFromError(err, nowMs) {
+    const reset = rateLimitResetFromError(err);
+    const until = reset !== null && reset > nowMs ? reset : nowMs + READ_EXHAUSTION_DEFAULT_MS;
+    return { since: nowMs, until };
+}
+
+/**
+ * いま読み取りのトークンが「使い切り」か（#2690）。期限を過ぎたら false（= 読み取りのトークンに戻る）。
+ * @param {{until:number}|null} exhaustion
+ * @param {number} nowMs
+ * @returns {boolean}
+ */
+function isReadExhausted(exhaustion, nowMs) {
+    return !!(exhaustion && typeof exhaustion.until === 'number' && nowMs < exhaustion.until);
+}
+
+/**
+ * その失敗を Bot のトークンで 1 回流し直すかを決める純粋関数（#2690）。
+ * 流し直すのは **読み取りのトークン**での上限のエラーだけ。Bot で書いたもの（名義が見える書き込み）や、
+ * 読みも Bot の設定（`AUTOPILOT_READS=bot`）では流し直さない。
+ * @param {{token:string, readToken:string, botToken:string, error:any}} p
+ * @returns {boolean}
+ */
+function shouldRetryReadWithBot({ token, readToken, botToken, error }) {
+    if (!token || !readToken || token !== readToken || token === botToken) return false;
+    return isRateLimitError(error);
+}
+
+/**
+ * rate_limit の口の残りに「使い切り」を重ねる純粋関数（#2690）。使い切りのあいだは read の GraphQL を
+ * 残り 0 として {@link rateLimitPlan} に渡し、低い優先の処理を止める（rate_limit の口の答えより実際の応答を優先）。
+ * @param {object} limitsByToken {@link rateLimitPlan} の入力
+ * @param {{until:number}|null} exhaustion
+ * @param {number} nowMs
+ * @returns {object} 使い切りでなければ入力そのまま
+ */
+function withReadExhaustion(limitsByToken, exhaustion, nowMs) {
+    if (!isReadExhausted(exhaustion, nowMs)) return limitsByToken;
+    const read = (limitsByToken && limitsByToken.read) || {};
+    const graphql = { ...(read.graphql || {}), remaining: 0, reset: Math.floor(exhaustion.until / 1000) };
+    return { ...(limitsByToken || {}), read: { ...read, graphql } };
+}
+
+const CLOCK_HM_FORMAT = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+/**
+ * ms epoch を日本時間の `HH:MM` にする（#2690。時計は持ち込まず、渡された時刻を整えるだけ）。
+ * daemon はコンテナ（TZ=UTC）で動くので、手元の時刻（getHours）だと人間の時計と 9 時間ずれる。
+ * モニターの日時（`Asia/Tokyo` 指定）とそろえる。
+ * @param {number} ms
+ * @returns {string}
+ */
+function clockHm(ms) {
+    return CLOCK_HM_FORMAT.format(ms);
+}
+
+/**
+ * `/status` とモニターの最下部の帯に出す文（#2690）。使い切りのあいだだけ文を返し、ほかは null。
+ * @param {{until:number}|null} exhaustion
+ * @param {number} nowMs
+ * @returns {string|null}
+ */
+function readFallbackNotice(exhaustion, nowMs) {
+    if (!isReadExhausted(exhaustion, nowMs)) return null;
+    return `読み取りのトークンを使い切り・${clockHm(exhaustion.until)} まで Bot で読んでいます`;
+}
+
+/**
+ * 人間のボタンの口（`POST /delegate` など）が上限で失敗したときに返す文（#2690）。gh のコマンド行は入れず、
+ * 何が起きたかといつ戻るかだけを書く。上限のエラーでなければ null（呼び出し側がふつうに伏せて出す）。
+ * 戻る時刻は、応答のリセット時刻 → 読み取りの使い切りの期限（Bot で流し直した読み取りのとき）→ いまから 1 時間、の順に使う。
+ * @param {Error|string} err
+ * @param {{exhaustion?:object|null, nowMs:number}} ctx
+ * @returns {string|null}
+ */
+function rateLimitSurfaceMessage(err, { exhaustion = null, nowMs }) {
+    if (!isRateLimitError(err)) return null;
+    const reset = rateLimitResetFromError(err);
+    // 読み取りの使い切りの期限は、読み取りを Bot で流し直した失敗のときだけ使う（Bot の書き込みの上限とは別の窓）
+    const readBack = err && err.readFallbackTried && isReadExhausted(exhaustion, nowMs) ? exhaustion.until : null;
+    const back = reset !== null && reset > nowMs ? reset : readBack || nowMs + READ_EXHAUSTION_DEFAULT_MS;
+    if (err && err.readFallbackTried) {
+        return `GitHub の読み取りの上限に達しました（${clockHm(back)} に戻ります）。Bot のトークンで流し直しても通りませんでした`;
+    }
+    return `GitHub の上限に達しました（${clockHm(back)} に戻ります）`;
 }
 
 /** 起動時のレート制限待ち: 1 回に待つ最短・最長（ms）。最長を過ぎたら残量を見直す */
@@ -3417,14 +3777,22 @@ function usagePauseAction(current, plan) {
  * - **ステータス限定**: 終端（Close/Done）は除外（既に整合済み。定常問い合わせしない）
  * - **ラベル限定**: `🤖 autopilot` ラベル付き = autopilot 管理対象だけを見る
  *   （ラベルは label healing が非終端 item に毎 tick 担保するので、初回 tick 以降は全対象が持つ）
+ * - **例外: ラベルが付く前の New Item（Status が空）で、daemon が担当するもの**も見る（#2543）。
+ *   Project に入れたときに Status 無しで入った閉じた sub-issue は、ラベルが付く前に triage へ拾われるため。
+ *   担当（{@link ownsItem}）に限るので数は少なく、ここで拾った閉じた item は triage へ回る item と同じ集合。
+ *   assignee 未設定（単一 daemon の従来運用）は triage が New Item を全件拾うので、確認も全件にそろう。
+ *   reconcile（{@link selectClosedToReconcile}）は担当を見ないが、closedSet には担当の item しか増えないので、
+ *   daemon の担当でない item の Status を Close に書くことは無い。
  * 旧実装の「リポジトリ全体の closed 一覧（最大 1000 件）を毎 tick 取得」を置き換える。
  * @param {object[]} items Project items
+ * @param {{assignee?: string|null}} [opts] daemon の担当（--assignee）
  * @returns {number[]} state を確認すべき issue 番号
  */
-function selectClosedCheckIssues(items) {
+function selectClosedCheckIssues(items, opts = {}) {
+    const labeled = (it) => Array.isArray(it.labels) && it.labels.includes(AUTOPILOT_LABEL);
+    const ownedNewItem = (it) => (it.status || 'New Item') === 'New Item' && ownsItem(it, opts.assignee);
     return (items || [])
-        .filter((it) => it && !TERMINAL_STATUSES.has(it.status)
-            && Array.isArray(it.labels) && it.labels.includes(AUTOPILOT_LABEL))
+        .filter((it) => it && !TERMINAL_STATUSES.has(it.status) && (labeled(it) || ownedNewItem(it)))
         .map((it) => it.issue);
 }
 
@@ -3482,19 +3850,85 @@ function evaluate(state, cfg) {
     return { action: 'wait', reason: 'in progress' };
 }
 
+// 入力欄の行の印（Claude Code の入力は `❯ ` で始まる。古い版は `│ > `）
+const INPUT_MARKER_RE = /^[\s│]*[❯>](\s|$)/;
+// 比べるときに落とす文字（空白・折り返し・枠線）
+const COMPACT_RE = /[\s│╭╮╰╯─━┃]/g;
+// 入力欄に残っているかを見る、送った文の頭の長さ（折り返しで切れても一致する長さ）
+const INPUT_PROBE_LEN = 24;
+
 /**
- * スラッシュコマンド送信後に「受理されたか」を判定し、未達なら再送すべきかを返す（純粋関数）。
- * claude TUI は起動直後に入力受付前のことがあり、最初の send-keys が捨てられる（課題1）。
- * 受理確認（busy 表示 or 結果ファイル）が取れないまま acceptWindow を超えたら、上限まで再送する。
- * @param {object} s
- * @param {number} s.sinceSendMs 直近送信からの経過
- * @param {number} s.attempts これまでの送信回数
- * @param {number} s.maxAttempts 送信上限
- * @param {number} s.acceptWindowMs 受理待ちの猶予
+ * 送った指示の文が、まだ入力欄に残っているか（純粋関数・#2504）。
+ * 重いときに Enter だけが捨てられると、文が入力欄に残る。そこへ文と Enter を送り直すと
+ * 文がつながるだけで送信されないので、残っていれば Enter だけを送る。
+ * 入力欄 = 画面の最後の `❯` / `>` の行から下（無ければ下の 12 行）。空白と枠線を落として比べる。
+ * @param {string} screen いま見えている画面の文字
+ * @param {string} text 送った文
  * @returns {boolean}
  */
-function shouldResend(s) {
-    return s.sinceSendMs > s.acceptWindowMs && s.attempts < s.maxAttempts;
+function promptStillInInput(screen, text) {
+    const probe = String(text || '').replace(COMPACT_RE, '').slice(0, INPUT_PROBE_LEN);
+    if (!probe) return false;
+    const lines = String(screen || '').split('\n');
+    let start = -1;
+    for (let i = lines.length - 1; i >= 0; i--) {
+        if (INPUT_MARKER_RE.test(lines[i])) { start = i; break; }
+    }
+    const region = lines.slice(start >= 0 ? start : Math.max(0, lines.length - 12)).join('');
+    return region.replace(COMPACT_RE, '').includes(probe);
+}
+
+/** 受理を待つ時間を延ばす上限の倍率 */
+const ACCEPT_WINDOW_MAX_FACTOR = 4;
+
+/**
+ * 受理を待つ時間を、マシンの重さに合わせて延ばす（純粋関数・#2504）。
+ * 1 CPU あたりの loadavg が 1 を超えたら、その倍率で延ばす（上限 4 倍）。値が取れなければそのまま。
+ * 負荷の値は daemon が読んで渡す（scheduler と同じ `readResources` の値）。
+ * @param {number} baseMs 既定の待ち時間（`acceptWindowMs`）
+ * @param {{load1:(number|null), cpus:(number|null)}} [resources]
+ * @returns {number}
+ */
+function acceptWindowFor(baseMs, resources = {}) {
+    const { load1, cpus } = resources || {};
+    if (typeof load1 !== 'number' || !cpus) return baseMs;
+    const factor = Math.min(ACCEPT_WINDOW_MAX_FACTOR, Math.max(1, load1 / cpus));
+    return Math.round(baseMs * factor);
+}
+
+/**
+ * 送った指示が受理されないときに、次に何をするかを決める（純粋関数・#2504）。
+ * - 猶予（acceptWindowMs）のうち → `wait`
+ * - 送り直しの回数が残っている → 入力欄に文が残っていれば `enter`（Enter だけ）、無ければ `line`（文と Enter）
+ * - 使い切ってさらに猶予を過ぎ、画面も猶予のあいだ変わっていない → 黙って待たず `restart`
+ *   （再起動の上限なら `fail`）。画面が動いているなら、busy の見落としで実は動いている
+ *   かもしれないので殺さずに待つ（そのあとは `evaluate` の `tIdleMs` が見る）
+ * 人間を待っているあいだは呼ばない（runner が paused のときは見ない）。
+ * @param {object} s
+ * @param {number} s.sinceSendMs 直近の送信からの経過
+ * @param {number} s.attempts これまでの送信回数
+ * @param {number} s.maxAttempts 送信の上限
+ * @param {number} s.acceptWindowMs 受理を待つ猶予
+ * @param {number} [s.idleMs] 画面が最後に変わってからの経過（無ければ sinceSendMs とみなす）
+ * @param {string} s.screen いまの画面
+ * @param {string} s.text 送った文
+ * @param {number} [s.restarts] これまでの再起動の回数
+ * @param {number} [s.maxRestarts] 再起動の上限
+ * @returns {{action:('wait'|'enter'|'line'|'restart'|'fail'), reason:string}}
+ */
+function planResend(s) {
+    if (s.sinceSendMs <= s.acceptWindowMs) return { action: 'wait', reason: 'within accept window' };
+    if (s.attempts < s.maxAttempts) {
+        return promptStillInInput(s.screen, s.text)
+            ? { action: 'enter', reason: 'prompt is still in the input' }
+            : { action: 'line', reason: 'input is empty' };
+    }
+    const idleMs = typeof s.idleMs === 'number' ? s.idleMs : s.sinceSendMs;
+    if (idleMs <= s.acceptWindowMs) return { action: 'wait', reason: 'screen is still changing' };
+    const reason = `command not accepted after ${s.attempts} sends`;
+    return (s.restarts || 0) < (s.maxRestarts || 0)
+        ? { action: 'restart', reason }
+        : { action: 'fail', reason: `${reason}; restart limit reached` };
 }
 
 const DEFAULT_WATCHDOG = {
@@ -3819,6 +4253,77 @@ function planMonitorQuestionsComment(comments, issue, questions, opts = {}) {
     return { action: 'post', round, body: renderMonitorQuestionsComment(issue, round, questions, opts) };
 }
 
+/** 質問の理由の上限（GitHub のコメントに出すときは sanitizeForSurface がさらに切る） */
+const MAX_ASK_REASON = 2000;
+
+/**
+ * `bin/autopilot-ask` の入力（JSON ファイルの中身）を検証して形をそろえる（純粋関数・#2565）。
+ * 形は worker の結果と同じ: `{questions:[{id, text, options:[{key, label, desc?}], recommended?}], reason?, phase?}`
+ * （配列だけを渡したら questions とみなす）。質問の形の検証は contract.js の questionListErrors（worker と同じ 1 か所）。
+ * phase は質問のまとめコメントの見出しに出る名前（既定 `session` = セッションの AI か人間が書いた質問）。
+ * @param {*} input
+ * @returns {{ok:boolean, errors:string[], questions?:object[], reason?:string|null, phase?:string}}
+ */
+function normalizeAskInput(input) {
+    const obj = Array.isArray(input) ? { questions: input } : input;
+    if (!obj || typeof obj !== 'object') return { ok: false, errors: ['input must be an object with questions'] };
+    const errors = questionListErrors(obj.questions);
+    if (obj.reason != null && (typeof obj.reason !== 'string' || obj.reason.length > MAX_ASK_REASON)) {
+        errors.push(`reason must be a string (max ${MAX_ASK_REASON})`);
+    }
+    if (obj.phase != null && (typeof obj.phase !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(obj.phase))) {
+        errors.push('phase must match /^[A-Za-z0-9_-]{1,32}$/');
+    }
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, errors: [], questions: obj.questions, reason: obj.reason || null, phase: obj.phase || 'session' };
+}
+
+/**
+ * `POST /questions`（`bin/autopilot-ask` が Issue に書いた質問を daemon の置き場に載せる・#2565）の body を
+ * 検証する（純粋関数）。body: `{issue, round, questions, phase?, reason?, replace?}`。
+ * replace は `true` のときだけ立てる（`bin/autopilot-ask --replace`・#2603）。
+ * @param {object} body
+ * @returns {{ok:boolean, error?:string, issue?:number, round?:number, questions?:object[], phase?:string, reason?:string|null,
+ *   replace?:boolean}}
+ */
+function normalizeQuestionsRegistration(body) {
+    if (!body || typeof body !== 'object') return { ok: false, error: 'body must be an object' };
+    const issue = Number(body.issue);
+    if (!Number.isInteger(issue) || issue <= 0) return { ok: false, error: 'issue (positive integer) required' };
+    if (!Number.isInteger(body.round) || body.round <= 0) return { ok: false, error: 'round (positive integer) required' };
+    const n = normalizeAskInput({ questions: body.questions, reason: body.reason, phase: body.phase });
+    if (!n.ok) return { ok: false, error: n.errors.join('; ') };
+    return {
+        ok: true, issue, round: body.round, questions: n.questions, phase: n.phase, reason: n.reason,
+        replace: body.replace === true,
+    };
+}
+
+/**
+ * 質問を置き場に載せるかの計画（純粋関数・冪等・#2565）。同じ round の同じ質問がもう載っていれば、
+ * 人間の「メモだけ保存」を消さないよう置き直さない（keep）。答えた（answered）同じ round も開き直さない。
+ * worker が動いている Issue は受けない（worker の結果の質問と競うため）。
+ * 答えたがまだ worker に渡していない（answered で take 前の）質問も置き換えない。置き換えると答えが置き場から
+ * 消え、worker に答えのファイルが渡らない（#2568）。道具は 409 で止まり、worker が受け取ったあとに流し直す。
+ * ただし worker が来ない Issue（セッションが進めている・人間の作業・閉じた）ではずっと 409 になるので、
+ * 質問を出す側が `reg.replace`（`--replace`）で明示したときだけ置き換える（#2603）。
+ * @param {object|null} entry 置き場の 1 件
+ * @param {object} reg {@link normalizeQuestionsRegistration} の結果
+ * @param {{running:boolean}} opts
+ * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string}}
+ */
+function planQuestionsRegistration(entry, reg, opts = {}) {
+    if (opts.running) return { ok: false, status: 409, error: 'worker is running' };
+    if (entry && entry.round === reg.round
+        && JSON.stringify(entry.questions) === JSON.stringify(reg.questions)) {
+        return { ok: true, status: 200, action: 'keep' };
+    }
+    if (entry && entry.status === 'answered' && !reg.replace) {
+        return { ok: false, status: 409, error: 'answers not yet delivered' };
+    }
+    return { ok: true, status: 200, action: 'set' };
+}
+
 /**
  * `POST /answer` の body を検証して形をそろえる（純粋関数）。
  * body: `{issue, answers:[{q, key, note?}], proceed}`。key は選択肢の key。選択肢で答えず
@@ -4022,6 +4527,86 @@ function itemHasHitl(item) {
 }
 
 /**
+ * 「答えたのに 🙋 が付いたまま」を調べる item と、その open PR（純粋関数・#2719）。
+ * 🙋 の付いた非終端の item だけ（Icebox・分解済み EPIC のトラッカー・人間の作業の Backlog は除く）。
+ * worker が動いている item は除く（AI の番）。
+ * @param {object[]} items board の items（hitl / status / aiStatus / kind / labels / tracker / prs）
+ * @param {object} [opts] { running: Iterable<number> }
+ * @returns {Array<{issue:number, pr:(number|null)}>}
+ */
+function selectHitlActivityTargets(items, opts = {}) {
+    const running = new Set(opts.running || []);
+    const out = [];
+    for (const it of items || []) {
+        if (!it || !itemHasHitl(it) || running.has(it.issue)) continue;
+        const status = it.status || 'New Item';
+        if (TERMINAL_STATUSES.has(status) || status === 'Icebox') continue;
+        if (it.tracker || isTrackerItem(it) || it.aiStatus === 'EPIC Decomposed') continue;
+        if (status === 'Backlog' && it.aiStatus !== 'Discussing') continue;
+        const pr = (it.prs || []).find((p) => p && p.state === 'OPEN' && Number.isInteger(p.number));
+        out.push({ issue: it.issue, pr: pr ? pr.number : null });
+    }
+    return out;
+}
+
+/**
+ * Issue / PR の timeline（GraphQL の timelineItems と labels）を、判定に使う形にする（純粋関数・#2719）。
+ * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）で見る。
+ * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ labels{nodes{name}}, timelineItems{nodes} }`
+ * @returns {{hitl:boolean, events:Array<{type:string, at:number, human?:boolean, url?:(string|null), state?:(string|null)}>}|null}
+ */
+function normalizeHitlTimeline(node) {
+    if (!node) return null;
+    const labels = ((node.labels && node.labels.nodes) || []).map((l) => l && l.name);
+    const events = [];
+    for (const n of (node.timelineItems && node.timelineItems.nodes) || []) {
+        if (!n) continue;
+        const human = Boolean(n.author && n.author.__typename === 'User');
+        if (n.__typename === 'LabeledEvent') {
+            if (n.label && n.label.name === HITL_LABEL) events.push({ type: 'labeled', at: toMs(n.createdAt) });
+        } else if (n.__typename === 'IssueComment') {
+            events.push({ type: 'comment', at: toMs(n.createdAt), human, url: n.url || null });
+        } else if (n.__typename === 'PullRequestReview') {
+            events.push({ type: 'review', at: toMs(n.submittedAt || n.createdAt), human, url: n.url || null, state: n.state || null });
+        }
+    }
+    return { hitl: labels.includes(HITL_LABEL), events: events.filter((e) => Number.isFinite(e.at)) };
+}
+
+/** 人間が答えたと見るレビューの状態（下書き PENDING と DISMISSED は答えにしない・#2719） */
+const ANSWER_REVIEW_STATES = new Set(['CHANGES_REQUESTED', 'COMMENTED', 'APPROVED']);
+
+/**
+ * 「答えたのに 🙋 が付いたまま」か（純粋関数・#2719）。最後に 🙋 が付いたあとに、人間のコメントか
+ * レビュー（Request changes など）が Issue か PR にあり、**両方の面**にまだ 🙋 が残っているときだけ返す。
+ * 片方の面を外していれば解除なので出さない（I2・OR 解除）。🙋 を付けた時刻が timeline に見つからない
+ * ときも出さない（安全側）。ゲートは解かない。モニターが知らせとボタンを出すための材料。
+ * @param {{issue:(object|null), pr:(object|null)}} activity {@link normalizeHitlTimeline} の結果を面ごとに
+ * @returns {{at:number, kind:('review'|'comment'), face:('issue'|'pr'), url:(string|null), state:(string|null)}|null}
+ */
+function hitlAnsweredAfter(activity) {
+    const a = activity || {};
+    const faces = [['issue', a.issue], ['pr', a.pr]].filter((f) => f[1]);
+    if (!a.issue || !a.issue.hitl) return null;
+    if (a.pr && !a.pr.hitl) return null;
+    let setAt = -Infinity;
+    for (const [, f] of faces) for (const e of f.events || []) if (e.type === 'labeled' && e.at > setAt) setAt = e.at;
+    if (!Number.isFinite(setAt)) return null;
+    let latest = null;
+    for (const [face, f] of faces) {
+        for (const e of f.events || []) {
+            if (!e.human || e.at <= setAt) continue;
+            if (e.type === 'review' && !ANSWER_REVIEW_STATES.has(e.state)) continue;
+            if (e.type !== 'comment' && e.type !== 'review') continue;
+            if (!latest || e.at > latest.at) {
+                latest = { at: e.at, kind: e.type, face, url: e.url || null, state: e.state || null };
+            }
+        }
+    }
+    return latest;
+}
+
+/**
  * 「AI に任せる」で何をするかを決める（純粋関数・#2404）。人間が押すので、人間が GitHub で 🙋 を外す /
  * Status を動かすのと同じ意味の操作だけを選ぶ（`.claude/rules/human-wait.md` の表）。
  *
@@ -4068,7 +4653,7 @@ function planDelegate(item, opts = {}) {
 }
 
 /**
- * モニターの「あなた宛て」の人間待ち（🙋 HITL）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
+ * モニターの「作業机」の人間待ち（🙋 HITL）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
  * （{@link planDelegate}）を付ける。終端の item は出さない。Board 順のまま。
  * @param {object[]} items board の items
  * @param {object} [opts] { running:Iterable<number>, questionIssues:Iterable<number> }
@@ -4095,6 +4680,9 @@ module.exports = {
     findMonitorQuestionsComments,
     renderMonitorQuestionsComment,
     planMonitorQuestionsComment,
+    normalizeAskInput,
+    normalizeQuestionsRegistration,
+    planQuestionsRegistration,
     normalizeMonitorAnswerBody,
     planMonitorAnswer,
     renderMonitorAnswerComment,
@@ -4112,6 +4700,8 @@ module.exports = {
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    handOffAiStatusFromIntents,
+    classifyInFlightRecovery,
     PROMPT_DIR,
     phasePromptCommand,
     DEFAULT_CLAUDE_COMMAND,
@@ -4168,6 +4758,8 @@ module.exports = {
     mergeProgressionIntents,
     TERMINAL_STATUSES,
     selectClosedToReconcile,
+    excludeClosedItems,
+    closedRunIntents,
     phaseForItem,
     isActionable,
     isStuckCandidate,
@@ -4177,10 +4769,14 @@ module.exports = {
     statusRank,
     orderItemsLikeBoard,
     selectActionable,
-    shouldResend,
+    promptStillInInput,
+    acceptWindowFor,
+    planResend,
     evaluate,
     sanitizeForSurface,
     isAuthError,
+    BOT_TOKEN_UNAVAILABLE,
+    botTokenFromOutput,
     authRecoveryPatch,
     authNoticeKind,
     DEFAULT_WATCHDOG,
@@ -4191,6 +4787,8 @@ module.exports = {
     protectedPaths,
     RULE_AREA_PATH_PREFIXES,
     touchedRuleAreas,
+    rulePathPatterns,
+    scopedRuleFilesFor,
     TRACKING_LABEL,
     WAITING_LABEL,
     AFTER_RELEASE_LABEL,
@@ -4227,6 +4825,8 @@ module.exports = {
     stickyUpsertPlan,
     rateLimitPlan,
     isRateLimitError, bootRateLimitWait, restoredHumanPause, humanPauseFileAction,
+    READ_EXHAUSTION_DEFAULT_MS, rateLimitResetFromError, readExhaustionFromError, isReadExhausted,
+    shouldRetryReadWithBot, withReadExhaustion, clockHm, readFallbackNotice, rateLimitSurfaceMessage,
     DEFAULT_USAGE_PAUSE_THRESHOLDS,
     USAGE_WINDOW_FALLBACK_MS,
     usageResetMs,
@@ -4252,9 +4852,21 @@ module.exports = {
     selectPrSyncCandidates,
     selectBoardItems,
     normalizeBoardEnrichment,
+    selectHitlActivityTargets,
+    normalizeHitlTimeline,
+    hitlAnsweredAfter,
     BOARD_WATCH_TTL_MS,
     BOARD_UPKEEP_MS,
     shouldReuseItemsCache,
+    ITEMS_MEMO_TTL_MS,
+    listItemsMemoAction,
+    itemsMemoTtlMs,
+    ARCHIVE_AFTER_DAYS,
+    ARCHIVE_MAX_PER_TICK,
+    ARCHIVE_RESTORE_SKIP_DAYS,
+    archiveAfterDays,
+    selectArchivableItems,
+    archiveBookkeeping,
     shouldRefreshBoardPeriodic,
     TRACKER_STICKY_MARKER,
     needsTrackerSticky,

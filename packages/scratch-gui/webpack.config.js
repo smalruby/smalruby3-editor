@@ -352,6 +352,23 @@ const buildConfig = baseConfig.clone()
                 from: 'static',
                 to: 'static'
             },
+            // === Smalruby: Start of standard icon paths (#2514) ===
+            // Browsers and iPadOS ask for these fixed paths whatever the HTML says. Serve the
+            // existing Smalruby icons there instead of 404.
+            {
+                from: 'static/favicon.ico',
+                to: 'favicon.ico'
+            },
+            ...[
+                'apple-touch-icon.png',
+                'apple-touch-icon-precomposed.png',
+                'apple-touch-icon-152x152.png',
+                'apple-touch-icon-152x152-precomposed.png'
+            ].map(name => ({
+                from: 'static/pwa-icon.png',
+                to: name
+            })),
+            // === Smalruby: End of standard icon paths (#2514) ===
             {
                 from: 'legal',
                 to: '.',
@@ -369,11 +386,12 @@ const buildConfig = baseConfig.clone()
             },
             // === Smalruby: Start of standard assignments ===
             // Publish the repository's assignments/ at smalruby.app/assignments/ (CC0 materials).
+            // assignments/src/ holds the sources of the PDFs and is not published.
             {
                 from: '**/*',
                 context: path.resolve(__dirname, '../../assignments'),
                 to: 'assignments',
-                globOptions: { ignore: ['**/README.md'] }
+                globOptions: { ignore: ['**/README.md', 'src/**'] }
             }
             // === Smalruby: End of standard assignments ===
         ]

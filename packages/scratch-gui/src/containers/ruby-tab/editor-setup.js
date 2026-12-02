@@ -70,6 +70,21 @@ const setupPasteTransform = (editor, transformText) => {
 };
 
 /**
+ * Give the editor's context menu the colors of the theme (Issue #2608).
+ * With fixedOverflowWidgets, Monaco puts the menu in a Shadow DOM (`.shadow-root-host`) in the
+ * container of the editor, out of `.monaco-editor`. The theme sets its colors (`--vscode-menu-*`)
+ * as variables on `.monaco-editor` / `.monaco-component` only, so the menu had no background and
+ * its text lay on the code. CSS variables go into a Shadow DOM from its host, so the container
+ * takes `.monaco-component`. We keep the Shadow DOM: without it, the menu is in the container
+ * (overflow: hidden) and is cut at the edge of the editor.
+ * @param {object} editor - The Monaco editor instance.
+ */
+const shareThemeColorsWithContextMenu = (editor) => {
+    const container = editor.getContainerDomNode();
+    if (container) container.classList.add('monaco-component');
+};
+
+/**
  * Hide the original (broken) Paste action in Monaco Editor v0.55.1 context menu.
  * Monaco renders context menus in a Shadow DOM (.shadow-root-host).
  * Returns MutationObserver references for cleanup.
@@ -177,4 +192,10 @@ const registerLanguageAndProviders = (monaco, editor, vm, quickFixProvider, exis
     return completionProviderManager;
 };
 
-export { registerCustomPasteAction, setupPasteTransform, setupPasteDuplicateHider, registerLanguageAndProviders };
+export {
+    registerCustomPasteAction,
+    setupPasteTransform,
+    shareThemeColorsWithContextMenu,
+    setupPasteDuplicateHider,
+    registerLanguageAndProviders,
+};

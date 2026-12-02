@@ -35,7 +35,11 @@ const DNCL_KEYWORDS = new Set([
     '減らしながら',
     '関数',
     '返す',
+    'を返す',
     'と定義する',
+    // `A に 値 を追加する` (Issue #1759).
+    'に',
+    'を追加する',
 ]);
 
 /**
@@ -46,13 +50,9 @@ const RUBY_LITERALS = new Set([
     'true',
     'false',
     'nil',
-    'answer',
-    'say',
-    'puts',
-    'print',
-    'ask',
+    // `say` / `puts` / `print` and `ask` / `answer` are the blocks of the stage, which the
+    // Japanese tab does not have: they are told as commands, not passed through (#2623).
     'rand',
-    'ask_and_wait',
     'return',
     'if',
     'elsif',

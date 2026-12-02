@@ -1,3 +1,9 @@
+---
+paths:
+  - ".upstream-merge-history.json"
+  - ".claude/skills/upstream-merge/**"
+---
+
 # Upstream Cherry-Pick Policy
 
 upstream (`scratchfoundation/scratch-editor`, `scratchfoundation/scratch-blocks` 等) からの個別コミット取り込み (cherry-pick) を行う際の判断基準。

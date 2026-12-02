@@ -45,8 +45,12 @@ src/css/*
 # ============================================================
 src/components/*
 # Smalruby-only directories (all contents included)
+!src/components/ask-ai/
+!src/components/ask-ai/**
 !src/components/auto-correct-modal/
 !src/components/auto-correct-modal/**
+!src/components/problem-settings-modal/
+!src/components/problem-settings-modal/**
 !src/components/block-display-modal/
 !src/components/block-display-modal/**
 !src/components/bug-report-consent/
@@ -70,6 +74,8 @@ src/components/*
 !src/components/classroom-peer-panel/
 !src/components/classroom-peer-panel/**
 !src/components/classroom-tutorial/
+!src/components/inner-stepper/
+!src/components/inner-stepper/**
 !src/components/balloon/
 !src/components/balloon/**
 !src/components/classroom-tutorial/**
@@ -105,6 +111,8 @@ src/components/*
 !src/components/lessons-library/
 !src/components/lessons-library/**
 !src/components/dncl-mode-notice/**
+!src/components/dncl-code-tab-problem/
+!src/components/dncl-code-tab-problem/**
 !src/components/koshien-test-modal/
 !src/components/koshien-test-modal/**
 !src/components/koshien-settings-modal/
@@ -119,6 +127,10 @@ src/components/*
 !src/components/koshien-mock-panel/**
 !src/components/mesh-status-button/
 !src/components/mesh-status-button/**
+!src/components/smalruby-console/
+!src/components/smalruby-console/**
+!src/components/japanese-right-column/
+!src/components/japanese-right-column/**
 !src/components/mesh-status-popup/
 !src/components/mesh-status-popup/**
 !src/components/mesh-practice-partner/
@@ -165,7 +177,12 @@ src/components/*
 !src/components/genai-concierge/**
 # Mixed directories
 !src/components/connection-modal/
+!src/components/gui/
 !src/components/menu-bar/
+
+# Level 3: src/components/gui/*
+src/components/gui/*
+!src/components/gui/language-tabs.css
 
 # Level 3: src/components/connection-modal/*
 src/components/connection-modal/*
@@ -206,6 +223,7 @@ src/containers/*
 !src/containers/ruby-tab/**
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
+!src/containers/dncl-code-tab-problem.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
 !src/containers/use-before-unload-while.js
@@ -293,6 +311,7 @@ src/lib/*
 !src/lib/libraries/
 # Individual Smalruby files
 !src/lib/auto-correct.js
+!src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
 !src/lib/bug-report-api.js
 !src/lib/koshien-mock-config.js
@@ -366,11 +385,13 @@ src/lib/*
 !src/lib/mesh-practice/
 !src/lib/mesh-practice/**
 !src/lib/use-mesh-v2-presence.js
+!src/lib/smalruby-console.js
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
 !src/lib/teacher-auth.js
 !src/lib/module-sync.js
 !src/lib/monaco-i18n-helper.js
+!src/lib/prism-integer-values.js
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/responsive-gui.jsx
@@ -435,6 +456,8 @@ src/lib/libraries/extensions/*
 !src/lib/libraries/extensions/microbitMore/**
 !src/lib/libraries/extensions/smalruby-ruby/
 !src/lib/libraries/extensions/smalruby-ruby/**
+!src/lib/libraries/extensions/smalruby-console/
+!src/lib/libraries/extensions/smalruby-console/**
 !src/lib/libraries/extensions/smalrubot-s1/
 !src/lib/libraries/extensions/smalrubot-s1/**
 !src/lib/libraries/extensions/tm2scratch/
@@ -468,6 +491,7 @@ src/reducers/*
 !src/reducers/palette-visibility.js
 !src/reducers/ruby-code.js
 !src/reducers/smalrubot-firmware.js
+!src/reducers/smalruby-console.js
 !src/reducers/smalruby-registry.ts
 !src/reducers/studuino-mode.js
 !src/reducers/tutorial-onboarding.js
@@ -502,6 +526,12 @@ test/integration/*
 !test/integration/block-palette.test.js
 !test/integration/debug_defaults.test.js
 !test/integration/dncl-mode-validation.test.js
+!test/integration/dncl-keep-error-text.test.js
+!test/integration/dncl-empty-target.test.js
+!test/integration/dncl-problem-form.test.js
+!test/integration/dncl-settings-pattern.test.js
+!test/integration/dncl-typing-indent.test.js
+!test/integration/dncl-code-tab-script-order.test.js
 !test/integration/feedback-link.test.js
 !test/integration/ruby-editor-actions.test.js
 !test/integration/ruby-module.test.js
@@ -531,6 +561,7 @@ test/integration/*
 !test/integration/smalruby-lessons-en.test.js
 !test/integration/smalruby-lessons-next-challenge.test.js
 !test/integration/smalruby-lessons-classroom-assignment.test.js
+!test/integration/classroom-assignment-starter-describe.test.js
 !test/integration/v1-detection-prompt.test.js
 !test/integration/palette-toggle-position.test.js
 !test/integration/version-update-notification.test.js
@@ -561,6 +592,10 @@ test/unit/*
 # Level 3: test/unit/components/*
 test/unit/components/*
 !test/unit/components/action-menu.test.jsx
+!test/unit/components/ask-ai.test.jsx
+!test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
+!test/unit/components/genai-face.test.jsx
+!test/unit/components/inner-stepper.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
@@ -574,6 +609,7 @@ test/unit/components/*
 !test/unit/components/koshien-test-modal.test.jsx
 !test/unit/components/url-loader-modal.test.jsx
 !test/unit/components/dncl-mode-notice.test.jsx
+!test/unit/components/dncl-code-tab-problem.test.jsx
 !test/unit/components/lesson-task-bar.test.jsx
 !test/unit/components/lesson-part-names.test.jsx
 !test/unit/components/lesson-part-quiz.test.jsx
@@ -602,6 +638,9 @@ test/unit/components/*
 !test/unit/components/lesson-progress-confirm.test.jsx
 !test/unit/components/mesh-status-popup.test.jsx
 !test/unit/components/mesh-status-button.test.jsx
+!test/unit/components/smalruby-console.test.jsx
+!test/unit/components/ruby-script-preview.test.jsx
+!test/unit/components/japanese-right-column.test.jsx
 !test/unit/components/mesh-v2-help-row.test.jsx
 !test/unit/components/mesh-v2-scanning-step-seats.test.jsx
 !test/unit/components/mesh-v2-seat-connect.test.jsx
@@ -640,6 +679,7 @@ test/unit/components/*
 !test/unit/components/student-status-view.test.jsx
 !test/unit/components/student-joined-confirmation.test.jsx
 !test/unit/components/mobile-bottom-tabs.test.jsx
+!test/unit/components/mobile-console-play-view.test.jsx
 !test/unit/components/mobile-drawer.test.jsx
 !test/unit/components/mobile-mode-notice.test.jsx
 !test/unit/components/mobile-orientation-gate.test.jsx
@@ -653,7 +693,10 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-analytics.test.jsx
 !test/unit/components/ruby-toolbar-no-rubytee.test.jsx
 !test/unit/components/ruby-toolbar-keyboard.test.jsx
-!test/unit/components/ruby-toolbar-dncl-lock.test.jsx
+!test/unit/components/ruby-toolbar-japanese-tab.test.jsx
+!test/unit/components/ruby-toolbar-settings-pattern.test.jsx
+!test/unit/components/ruby-toolbar-rules-switch.test.jsx
+!test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js
 !test/unit/components/student-previous-comment.test.jsx
@@ -662,6 +705,7 @@ test/unit/components/*
 test/unit/containers/*
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
+!test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
 !test/unit/containers/block-activity-diagram.test.jsx
@@ -693,6 +737,7 @@ test/unit/containers/*
 !test/unit/containers/use-student-assignment.test.js
 !test/unit/containers/use-teacher-assignment.test.js
 !test/unit/containers/use-teacher-assignment-lesson-description.test.js
+!test/unit/containers/use-teacher-assignment-starter-describe.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
@@ -749,6 +794,8 @@ test/unit/lib/*
 !test/unit/lib/ruby-to-blocks-converter/**
 # Individual Smalruby files
 !test/unit/lib/analytics.test.js
+!test/unit/lib/feedback-form.test.js
+!test/unit/lib/smalruby-console.test.js
 !test/unit/lib/image-viewer-math.test.js
 !test/unit/lib/auto-correct.test.js
 !test/unit/lib/backpack-api.test.js
@@ -763,6 +810,7 @@ test/unit/lib/*
 !test/unit/lib/scratch-blocks-ime-patch.test.js
 !test/unit/lib/avatar-initials.test.js
 !test/unit/lib/classroom-api.test.js
+!test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js
 !test/unit/lib/classroom-student-steps.test.js
 !test/unit/lib/classroom-student-analytics.test.js
@@ -822,6 +870,7 @@ test/unit/lib/*
 !test/unit/lib/layout-constants.test.js
 !test/unit/lib/legacy-storage.test.js
 !test/unit/lib/make-toolbox-xml.test.js
+!test/unit/lib/make-toolbox-xml-dncl-extensions.test.js
 !test/unit/lib/lesson-dynamic-categories.test.js
 !test/unit/lib/mesh-v2-classroom-binding.test.js
 !test/unit/lib/mesh-v2-seat-connect.test.js
@@ -833,6 +882,7 @@ test/unit/lib/*
 !test/unit/lib/use-display-mode.test.js
 !test/unit/lib/use-is-narrow-screen.test.js
 !test/unit/lib/module-sync.test.js
+!test/unit/lib/prism-integer-values.test.js
 !test/unit/lib/prism-parser.test.js
 !test/unit/lib/removed-trademarks.test.js
 !test/unit/lib/ruby-generator-procedure-arguments.test.js
@@ -887,6 +937,8 @@ test/unit/lib/*
 test/unit/reducers/*
 !test/unit/reducers/bug-report-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js
+!test/unit/reducers/smalruby-console-reducer.test.js
+!test/unit/reducers/ruby-code-reducer.test.js
 !test/unit/reducers/cards_reducer.test.js
 !test/unit/reducers/dncl-mode-reducer.test.js
 !test/unit/reducers/studuino-mode-reducer.test.js

@@ -177,6 +177,24 @@ describe('findHintTargetRect', () => {
         expect(findHintAvoidRects(document)).toEqual([rect(746, 132, 922, 331)]);
     });
 
+    test('the practice board panel of ArtecRobo (or its open button) is found and is avoided (#2170)', () => {
+        addEl('', rect(1100, 540, 1180, 570), { 'data-testid': 'studuino-practice-board-open' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(1100, 540, 1180, 570));
+        expect(findHintAvoidRects(document)).toEqual([]);
+        addEl('', rect(560, 132, 740, 420), { 'data-testid': 'studuino-practice-board' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(560, 132, 740, 420));
+        expect(findHintAvoidRects(document)).toEqual([rect(560, 132, 740, 420)]);
+    });
+
+    test('the practice board panel of the Studuino mode (or its open button) is found and is avoided (#2801)', () => {
+        addEl('', rect(1100, 540, 1180, 570), { 'data-testid': 'studuino-mode-practice-board-open' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(1100, 540, 1180, 570));
+        expect(findHintAvoidRects(document)).toEqual([]);
+        addEl('', rect(560, 132, 740, 420), { 'data-testid': 'studuino-mode-practice-board' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(560, 132, 740, 420));
+        expect(findHintAvoidRects(document)).toEqual([rect(560, 132, 740, 420)]);
+    });
+
     test('the list of costumes or sounds is avoided, so the balloon does not hide the 2nd costume (#2146)', () => {
         expect(findHintAvoidRects(document, HINT_TARGETS.COSTUMES_TAB)).toEqual([]);
         addEl('selector_wrapper_abc', rect(0, 117, 150, 563));
@@ -392,15 +410,22 @@ describe('hint targets: CSS Modules class names of upstream components', () => {
         'action-menu_main-button_': ['action-menu/action-menu.css', 'main-button'],
     };
 
-    // タブは並び順（nth-child）で探す。ルビータブ（Smalruby が足したタブ）が 4 つめのままかを見張る（#2142）
-    test('the tabs are Code, Costumes, Sounds and Ruby in this order in gui.jsx', () => {
+    // タブは並び順（nth-child）で探す。ルビータブ（Smalruby が足したタブ）が 4 つめのままかを見張る（#2142）。
+    // 日本語タブ（docs/dncl/design.md 1 章）はルビータブの後ろの 5 つめ
+    test('the tabs are Code, Costumes, Sounds, Ruby and Japanese in this order in gui.jsx', () => {
         const gui = fs.readFileSync(path.join(srcDir, 'components/gui/gui.jsx'), 'utf8');
-        const ids = ['gui.gui.codeTab', 'gui.gui.costumesTab', 'gui.gui.soundsTab', 'gui.smalruby3.gui.rubyTab'];
+        const ids = [
+            'gui.gui.codeTab',
+            'gui.gui.costumesTab',
+            'gui.gui.soundsTab',
+            'gui.smalruby3.gui.rubyTab',
+            'gui.smalruby3.gui.japaneseTab',
+        ];
         const at = ids.map((id) => gui.indexOf(`id="${id}"`));
         at.forEach((i) => expect(i).toBeGreaterThan(0));
         expect([...at].sort((x, y) => x - y)).toEqual(at);
         const tabList = gui.slice(gui.indexOf('<TabList'), gui.indexOf('</TabList>'));
-        expect(tabList.match(/<Tab\b/g)).toHaveLength(4);
+        expect(tabList.match(/<Tab\b/g)).toHaveLength(5);
     });
 
     test('every class prefix used by the selectors is listed here', () => {

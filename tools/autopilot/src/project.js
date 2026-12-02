@@ -15,9 +15,13 @@ const { promisify } = require('util');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, hasMergedHeadPr,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, hasMergedHeadPr, botTokenFromOutput,
+    isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
+    listItemsMemoAction, itemsMemoTtlMs,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
+const projectRest = require('./project-rest');
+const apiLedgerIo = require('./api-ledger-io');
 
 const execFileP = promisify(execFile);
 
@@ -33,7 +37,8 @@ async function botToken() {
     const now = Date.now();
     if (tokenCache.token && now - tokenCache.at < TOKEN_CACHE_MS) return tokenCache.token;
     const { stdout } = await execFileP(BOT_TOKEN_BIN, [], { encoding: 'utf8' });
-    tokenCache = { token: stdout.trim(), at: now };
+    // 空のトークンを使うと gh が個人の認証へ黙って戻るので、取れなければ throw する（#2534）
+    tokenCache = { token: botTokenFromOutput(stdout), at: now };
     return tokenCache.token;
 }
 
@@ -42,10 +47,16 @@ async function botToken() {
  *   env AUTOPILOT_READ_TOKEN → env GH_TOKEN（devpod では人間の PAT）→ `gh auth token` → Bot。
  * **書き込みには使わない**（コメント・ラベル・Project 編集は名義が見える Bot のまま）。
  * `AUTOPILOT_READS=bot` で従来動作（読みも Bot）に戻せる。
+ * 読み取りのトークンが上限で「使い切り」のあいだは Bot を返す（#2690・{@link ghWithReadFallback}）。
  * @returns {Promise<string>}
  */
 let readTokenCache = { token: null, at: 0 };
-async function readToken() {
+// 最後に解決した読み取りのトークン。gh() が「読み取りのトークンで呼ばれたか」を見分けるのに使う（#2690）
+let knownReadToken = null;
+// 読み取りのトークンの「使い切り」（{since, until} か null・#2690）。判断は phases.js の純粋関数
+let readExhaustion = null;
+let readExhaustionListener = null;
+async function personalReadToken() {
     if (process.env.AUTOPILOT_READS === 'bot') return botToken();
     if (process.env.AUTOPILOT_READ_TOKEN) return process.env.AUTOPILOT_READ_TOKEN;
     if (process.env.GH_TOKEN) return process.env.GH_TOKEN;
@@ -65,6 +76,26 @@ async function readToken() {
     readTokenCache = { token: await botToken(), at: now };
     return readTokenCache.token;
 }
+async function readToken() {
+    knownReadToken = await personalReadToken();
+    if (isReadExhausted(readExhaustion, Date.now())) return botToken();
+    return knownReadToken;
+}
+
+/** いまの「使い切り」（{since, until} か null）。`/status` とモニターの帯・見張りに使う（#2690） */
+function getReadExhaustion() {
+    return readExhaustion;
+}
+
+/** 「使い切り」を覚えた・変えたときに呼ぶ関数を 1 つ登録する（daemon が state に写す・#2690） */
+function onReadExhaustion(fn) {
+    readExhaustionListener = typeof fn === 'function' ? fn : null;
+}
+
+function setReadExhaustion(ex) {
+    readExhaustion = ex;
+    if (readExhaustionListener) readExhaustionListener(ex);
+}
 
 /**
  * 俯瞰ボード再取得（listItems キャッシュミス時 / enrichment / head-PR 補完）に使うトークン。
@@ -80,22 +111,87 @@ async function boardToken() {
     return botToken();
 }
 
-async function gh(args, { token } = {}) {
-    const env = { ...process.env, GH_TOKEN: token || await botToken() };
-    const { stdout } = await execFileP('gh', args, { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
-    return stdout;
+/**
+ * 記録に書くトークンの種類（#2697）。値で見分ける（値そのものは記録しない）。
+ * `board` は refreshBoard の文脈の中で Bot のトークンを使った呼び出し（{@link boardToken} の既定）。
+ * @param {string} token
+ * @returns {'bot'|'read'|'board'|'unknown'}
+ */
+function tokenKindOf(token) {
+    if (token && token === tokenCache.token) {
+        return apiLedgerIo.currentApiScopes().includes('refreshBoard') ? 'board' : 'bot';
+    }
+    if (token && (token === readTokenCache.token || token === knownReadToken
+        || token === process.env.AUTOPILOT_READ_TOKEN
+        || token === process.env.GH_TOKEN)) return 'read';
+    return 'unknown';
+}
+
+/**
+ * gh を 1 回流す。読み取りのトークンが上限のエラーを返したら、その 1 回を Bot のトークンで流し直し、
+ * 読み取りのトークンを「使い切り」と覚える（#2690）。使い切りのあいだは、読み取りのトークンを渡されても
+ * 初めから Bot で読む（tick の頭で解決したトークンを持ち回る呼び出し元があるため）。書き込み（Bot）は
+ * そのまま流し、名義は変えない。判断は phases.js の純粋関数（{@link shouldRetryReadWithBot} など）。
+ * Bot でも通らなければ、そのエラーに `readFallbackTried` を付けて投げる（人間向けの文に使う）。
+ * @param {string[]} args gh の引数
+ * @param {string|undefined} token 渡されたトークン（無ければ Bot）
+ * @param {object} deps { run(args, token, fallback), botToken, readTokenValue, getExhaustion, setExhaustion, now }
+ * @returns {Promise<string>} stdout
+ */
+async function ghWithReadFallback(args, token, deps) {
+    const readTok = deps.readTokenValue();
+    // 読み取りのトークンでない呼び出し（Bot の書き込みなど）は従来どおりそのまま流す。読み取りのトークンでの
+    // 呼び出しは Bot が取れなくても止めない（Bot の認証切れで個人の読み取りまで巻き添えにしない）
+    if (token && token !== readTok) return deps.run(args, token);
+    const bot = token ? await deps.botToken().catch(() => null) : await deps.botToken();
+    if (!bot) return deps.run(args, token);
+    const requested = token || bot;
+    const isRead = requested === readTok && requested !== bot;
+    const use = isRead && isReadExhausted(deps.getExhaustion(), deps.now()) ? bot : requested;
+    try {
+        return await deps.run(args, use, use !== requested);
+    } catch (e) {
+        if (use !== requested || !shouldRetryReadWithBot({ token: use, readToken: readTok, botToken: bot, error: e })) throw e;
+        deps.setExhaustion(readExhaustionFromError(e, deps.now()));
+        try {
+            return await deps.run(args, bot, true);
+        } catch (e2) {
+            e2.readFallbackTried = true;
+            throw e2;
+        }
+    }
+}
+
+/**
+ * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
+ * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
+ * （`.claude/rules/autopilot/github-api.md`）。上限に当たって Bot へ切りかえた呼び出しは `fallback` を付けて記録する（#2690）。
+ * @param {string[]} args
+ * @param {{token?:string, caller?:string}} [opts]
+ * @returns {Promise<string>} stdout
+ */
+async function gh(args, { token, caller } = {}) {
+    return ghWithReadFallback(args, token, {
+        run: (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
+            { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) }),
+        botToken,
+        readTokenValue: () => knownReadToken,
+        getExhaustion: () => readExhaustion,
+        setExhaustion: setReadExhaustion,
+        now: Date.now,
+    });
 }
 
 /** Project の id と number を取得 */
 async function getProject(owner, number, token) {
-    const out = await gh(['project', 'view', String(number), '--owner', owner, '--format', 'json'], { token });
+    const out = await gh(['project', 'view', String(number), '--owner', owner, '--format', 'json'], { token, caller: 'getProject' });
     const j = JSON.parse(out);
     return { id: j.id, number: j.number, title: j.title, url: j.url };
 }
 
 /** フィールド定義を name -> {id, type, options:{optName:id}} で返す */
 async function getFields(owner, number, token) {
-    const out = await gh(['project', 'field-list', String(number), '--owner', owner, '--format', 'json'], { token });
+    const out = await gh(['project', 'field-list', String(number), '--owner', owner, '--format', 'json'], { token, caller: 'getFields' });
     const fields = JSON.parse(out).fields;
     const map = {};
     for (const f of fields) {
@@ -106,12 +202,13 @@ async function getFields(owner, number, token) {
     return map;
 }
 
-/** 指定 Issue 番号に対応する project item id を返す（無ければ null） */
+/**
+ * 指定 Issue 番号に対応する project item id を返す（無ければ null）。
+ * {@link listItems} を使う（REST＋ETag なので、変わっていなければ 0 点・#2698）。
+ */
 async function findItemId(owner, number, issueNumber, token) {
-    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token });
-    const items = JSON.parse(out).items || [];
-    const it = items.find(i => i.content && i.content.number === issueNumber);
-    return it ? it.id : null;
+    const it = (await listItems(owner, number, token)).find((i) => i.issue === issueNumber);
+    return it ? it.itemId : null;
 }
 
 /**
@@ -138,20 +235,175 @@ function normalizeProjectItem(i) {
         // Project の Priority（P0〜P3・EPIC #2384）。gh の item-list はフィールド名を小文字始まりで返す
         priority: i.priority ?? i.Priority ?? null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
+        // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
+        contentState: (i.content && i.content.state) || null,
+        closedAt: (i.content && i.content.closedAt) || null,
     };
 }
 
+// listItems の REST＋ETag の覚え（#2698）。キーは `owner/number`。daemon のメモリだけに持ち、
+// 再起動のあとは 1 回だけ取り直す。値は { base, fieldIds, byToken: Map<tokenKey, Map<path, {etag, link, items}>> }。
+// ETag はトークンごとに違う（ほかのトークンの ETag を送ると 200）ので、ページの覚えはトークンごとに分ける
+const restItemsCache = new Map();
+
 /**
- * Project の全 item をフィールド値つきで返す（daemon のポーリング用）。
- * 正規化は {@link normalizeProjectItem}（純粋）に委譲する。
- * @returns {Array<{issue, itemId, status, aiStatus, labels, hitlLabel, kind, size, title}>}
+ * REST を 1 回、`--include` 付きで流し、状態・ETag・Link・本文を返す。gh は 304 を終了コード 1 で返すので、
+ * 304 と 404 は投げずに状態として返す（404 は orgs / users の見分けに使う）。
+ * @param {Function} ghFn gh と同じ形
+ * @param {string} path
+ * @param {string|null} etag 前回の ETag（あれば If-None-Match で送る）
+ * @param {{token?:string, caller:string}} opts
+ * @returns {Promise<{status:number|null, etag:string|null, link:string|null, body:string}>}
  */
-async function listItems(owner, number, token) {
-    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token });
+async function ghRestConditional(ghFn, path, etag, opts) {
+    const args = ['api', '--include', ...(etag ? ['-H', `If-None-Match: ${etag}`] : []), path];
+    try {
+        return projectRest.readConditionalResponse(await ghFn(args, opts));
+    } catch (e) {
+        const r = projectRest.readConditionalResponse(e && e.stdout);
+        if (r.status === 304 || r.status === 404) return r;
+        throw e;
+    }
+}
+
+/**
+ * Project の全 item を REST で読む（#2698）。ページごとに ETag を覚え、次からは `If-None-Match` を送る。
+ * 304（変わっていない）は上限に数えないので、多くの回が 0 点になる。正規化は gh の item-list と同じ
+ * （{@link projectRest.restItemToGhItem} → {@link normalizeProjectItem}）。
+ * @param {string} owner
+ * @param {number} number
+ * @param {string} token
+ * @param {{gh?:Function, cache?:Map}} [deps] テスト用
+ * @returns {Promise<Array<object>>}
+ */
+async function listItemsRest(owner, number, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const cache = deps.cache || restItemsCache;
+    const key = `${owner}/${number}`;
+    let entry = cache.get(key);
+    if (!entry) {
+        let base = projectRest.projectRestBasePath('orgs', owner, number);
+        let res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
+        if (res.status === 404) {
+            base = projectRest.projectRestBasePath('users', owner, number);
+            res = await ghRestConditional(ghFn, `${base}/fields`, null, { token, caller: 'listItems' });
+        }
+        if (res.status !== 200) throw new Error(`project fields: HTTP ${res.status}`);
+        entry = { base, fieldIds: projectRest.projectItemFieldIds(JSON.parse(res.body)), byToken: new Map() };
+        cache.set(key, entry);
+    }
+    const tokenKey = projectRest.restCacheTokenKey(token);
+    const known = entry.byToken.get(tokenKey) || new Map();
+    const pages = new Map();
+    const items = [];
+    let path = projectRest.projectItemsFirstPath(entry.base, entry.fieldIds);
+    for (let n = 0; path && n < projectRest.PROJECT_ITEMS_MAX_PAGES; n++) {
+        const prev = known.get(path);
+        const res = await ghRestConditional(ghFn, path, prev ? prev.etag : null, { token, caller: 'listItems' });
+        let page;
+        if (res.status === 304 && prev) {
+            page = prev;
+        } else if (res.status === 200) {
+            const raw = JSON.parse(res.body);
+            page = {
+                etag: res.etag,
+                link: res.link,
+                items: (Array.isArray(raw) ? raw : []).map(projectRest.restItemToGhItem).filter(Boolean).map(normalizeProjectItem),
+            };
+        } else {
+            throw new Error(`project items: HTTP ${res.status}`);
+        }
+        pages.set(path, page);
+        items.push(...page.items);
+        path = projectRest.nextPagePath(page.link);
+    }
+    // 辿らなかったページの覚えは捨てる（件数が減ったとき・並びが変わったとき）。使ったトークンを最後に置き、
+    // 上限を超えたら古いトークンの覚えから捨てる（Bot のトークンは 1 時間ごとに替わる）
+    entry.byToken.delete(tokenKey);
+    entry.byToken.set(tokenKey, pages);
+    while (entry.byToken.size > projectRest.PROJECT_ITEMS_TOKEN_CACHES) {
+        entry.byToken.delete(entry.byToken.keys().next().value);
+    }
+    return items.map((i) => ({ ...i, labels: [...i.labels], assignees: [...i.assignees] }));
+}
+
+/**
+ * Project の全 item を GitHub から取る（使い回しなし。{@link listItems} が使い回しを足す）。
+ * @returns {Promise<Array<object>>}
+ */
+async function fetchItems(owner, number, token) {
+    if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return listItemsRest(owner, number, token);
+    const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'listItems' });
     const items = JSON.parse(out).items || [];
     return items
         .filter((i) => i.content && typeof i.content.number === 'number')
         .map(normalizeProjectItem);
+}
+
+// listItems の使い回し（#2705）。キーは `owner/number`。tick・inject・delegate・ボードの取り直し・findItemId が
+// 続けて来ても、直近に取った一覧（既定 60 秒）を使い、取りに行っている最中なら結果を分け合う。
+// daemon が Project を書いたら（setField・addIssue・editLabels）覚えを捨てる。値は { at, items, inflight }
+const itemsMemo = new Map();
+let itemsMemoEpoch = 0;
+
+/**
+ * 覚えを捨てる。取りに行っている最中の結果も、書き込みより前のものなので覚えに入れない（世代の数で見分ける）。
+ * @param {Map} [memo] テスト用（既定は project.js の覚え）
+ */
+function invalidateItemsMemo(memo = itemsMemo) {
+    itemsMemoEpoch++;
+    for (const [key, cur] of memo) {
+        if (cur.inflight) memo.set(key, { inflight: cur.inflight });
+        else memo.delete(key);
+    }
+}
+
+const copyItems = (items) => items.map((i) => ({ ...i, labels: [...(i.labels || [])], assignees: [...(i.assignees || [])] }));
+
+/**
+ * {@link listItems} の中身（テスト用に取り出し・時計と取得を差し替えられる）。
+ * @param {string} owner
+ * @param {number} number
+ * @param {string} token
+ * @param {{force?:boolean}} opts
+ * @param {{fetch?:Function, now?:Function, memo?:Map, ttlMs?:number}} [deps]
+ * @returns {Promise<Array<object>>}
+ */
+async function listItemsMemoized(owner, number, token, opts = {}, deps = {}) {
+    const memo = deps.memo || itemsMemo;
+    const now = deps.now || Date.now;
+    const fetch = deps.fetch || fetchItems;
+    const ttlMs = deps.ttlMs != null ? deps.ttlMs : itemsMemoTtlMs(process.env.AUTOPILOT_ITEMS_MEMO_MS);
+    const key = `${owner}/${number}`;
+    const cur = memo.get(key);
+    const action = listItemsMemoAction({ now: now(), memo: cur, maxAgeMs: ttlMs, force: Boolean(opts.force) });
+    if (action === 'join') return copyItems(await cur.inflight);
+    if (action === 'reuse') return copyItems(cur.items);
+    const epoch = itemsMemoEpoch;
+    const inflight = fetch(owner, number, token);
+    memo.set(key, { inflight });
+    try {
+        const items = await inflight;
+        if (epoch === itemsMemoEpoch) memo.set(key, { at: now(), items });
+        else memo.delete(key);
+        return copyItems(items);
+    } catch (e) {
+        if (memo.get(key) && memo.get(key).inflight === inflight) memo.delete(key);
+        throw e;
+    }
+}
+
+/**
+ * Project の全 item をフィールド値つきで返す（daemon のポーリング用）。
+ * 既定は REST＋ETag（{@link listItemsRest}・#2698）。`AUTOPILOT_ITEMS_READS=graphql` で従来の
+ * `gh project item-list`（GraphQL・1 回約 100 点）に戻せる。
+ * 直近 60 秒に取った一覧は使い回す（#2705・`AUTOPILOT_ITEMS_MEMO_MS` で長さを変え、0 で使い回さない）。
+ * モニターの「更新」は `{force: true}` で取り直す。
+ * 正規化は {@link normalizeProjectItem}（純粋）に委譲する。
+ * @returns {Array<{issue, itemId, status, aiStatus, labels, hitlLabel, kind, size, title}>}
+ */
+async function listItems(owner, number, token, opts = {}) {
+    return listItemsMemoized(owner, number, token, opts);
 }
 
 /** Issue を project に追加して item id を返す（既にあれば既存を返す） */
@@ -159,7 +411,8 @@ async function addIssue(owner, number, repo, issueNumber, token) {
     const existing = await findItemId(owner, number, issueNumber, token);
     if (existing) return existing;
     const url = `https://github.com/${repo}/issues/${issueNumber}`;
-    const out = await gh(['project', 'item-add', String(number), '--owner', owner, '--url', url, '--format', 'json'], { token });
+    const out = await gh(['project', 'item-add', String(number), '--owner', owner, '--url', url, '--format', 'json'], { token, caller: 'addIssue' });
+    invalidateItemsMemo();
     return JSON.parse(out).id;
 }
 
@@ -171,16 +424,40 @@ async function setField(ctx, itemId, fieldName, value, token) {
     const f = ctx.fields[fieldName];
     if (!f) throw new Error(`unknown field: ${fieldName}`);
     const base = ['project', 'item-edit', '--id', itemId, '--project-id', ctx.projectId, '--field-id', f.id];
-    if (value === null) {
-        await gh([...base, '--clear'], { token });
-        return;
+    // 書いたら一覧の使い回しを捨てる（#2705）。書き込みが失敗しても捨てる（どこまで書けたか分からない）
+    try {
+        if (value === null) {
+            await gh([...base, '--clear'], { token, caller: 'setField' });
+            return;
+        }
+        if (f.type === 'ProjectV2SingleSelectField') {
+            const optId = f.options[value];
+            if (!optId) throw new Error(`field ${fieldName} has no option "${value}"`);
+            await gh([...base, '--single-select-option-id', optId], { token, caller: 'setField' });
+        } else {
+            await gh([...base, '--text', String(value)], { token, caller: 'setField' });
+        }
+    } finally {
+        invalidateItemsMemo();
     }
-    if (f.type === 'ProjectV2SingleSelectField') {
-        const optId = f.options[value];
-        if (!optId) throw new Error(`field ${fieldName} has no option "${value}"`);
-        await gh([...base, '--single-select-option-id', optId], { token });
-    } else {
-        await gh([...base, '--text', String(value)], { token });
+}
+
+/**
+ * Project の項目をアーカイブする（#2706）。アーカイブした項目は一覧（REST）に出なくなり、Project の画面の
+ * 「アーカイブした項目」から戻せる。書いたら一覧の使い回しを捨てる（#2705）。
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} [token]
+ * @param {{gh?:Function}} [deps]
+ */
+async function archiveItem(projectId, itemId, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try {
+        await ghFn(['api', 'graphql',
+            '-f', 'query=mutation($p:ID!,$i:ID!){archiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}',
+            '-f', `p=${projectId}`, '-f', `i=${itemId}`], { token: token || await botToken(), caller: 'archiveItem' });
+    } finally {
+        invalidateItemsMemo();
     }
 }
 
@@ -275,7 +552,7 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`,
             '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
-        { token },
+        { token, caller: 'findPrForIssue' },
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
@@ -285,7 +562,7 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'open',
             '--json', 'number,isDraft,headRefName,baseRefName,labels', '--limit', '10'],
-        { token },
+        { token, caller: 'findPrForIssue' },
     );
     return selectHeadPr(JSON.parse(listOut));
 }
@@ -325,7 +602,7 @@ async function getGateContext(repo, issueNumber, token) {
  */
 async function getPrInfo(repo, prNumber, token) {
     // REST（1 呼び出し = 1 リクエスト）。gh pr view は GraphQL 予算を使うため使わない。
-    const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token });
+    const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrInfo' });
     const j = JSON.parse(out);
     return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name) };
 }
@@ -337,7 +614,7 @@ async function getPrInfo(repo, prNumber, token) {
  */
 async function getIssueMeta(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const out = await ghFn(['api', `repos/${repo}/issues/${issueNumber}`], { token });
+    const out = await ghFn(['api', `repos/${repo}/issues/${issueNumber}`], { token, caller: 'getIssueMeta' });
     const j = JSON.parse(out);
     return {
         body: j.body || '',
@@ -386,7 +663,11 @@ async function editLabels(repo, number, type, diff, token) {
     const args = [type, 'edit', String(number), '--repo', repo];
     for (const l of add) args.push('--add-label', l);
     for (const l of remove) args.push('--remove-label', l);
-    await gh(args, { token });
+    try {
+        await gh(args, { token, caller: 'editLabels' });
+    } finally {
+        invalidateItemsMemo(); // 一覧の labels が変わる（#2705）
+    }
 }
 
 /**
@@ -396,7 +677,7 @@ async function editLabels(repo, number, type, diff, token) {
 async function setPrDraft(repo, prNumber, action, token) {
     const args = ['pr', 'ready', String(prNumber), '--repo', repo];
     if (action === 'draft') args.push('--undo');
-    await gh(args, { token });
+    await gh(args, { token, caller: 'setPrDraft' });
 }
 
 /**
@@ -412,7 +693,7 @@ async function listIssueComments(repo, number, token) {
     const out = (await gh(
         ['api', '--paginate', `repos/${repo}/issues/${number}/comments`,
             '--jq', '.[] | "\\(.id) \\(.body | @base64)"'],
-        { token },
+        { token, caller: 'listIssueComments' },
     )).trim();
     if (!out) return [];
     return out.split('\n').filter(Boolean).map((line) => {
@@ -454,12 +735,12 @@ async function upsertMarkedComment(repo, number, markers, body, token, deps = {}
  */
 async function applyUpsertPlan(repo, number, plan, body, token) {
     if (plan.action === 'post') {
-        await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token });
+        await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'applyUpsertPlan' });
     } else if (plan.action === 'patch') {
-        await gh(['api', '--method', 'PATCH', `repos/${repo}/issues/comments/${plan.keepId}`, '-f', `body=${body}`], { token });
+        await gh(['api', '--method', 'PATCH', `repos/${repo}/issues/comments/${plan.keepId}`, '-f', `body=${body}`], { token, caller: 'applyUpsertPlan' });
     }
     for (const dup of plan.deleteIds) {
-        await gh(['api', '--method', 'DELETE', `repos/${repo}/issues/comments/${dup}`], { token });
+        await gh(['api', '--method', 'DELETE', `repos/${repo}/issues/comments/${dup}`], { token, caller: 'applyUpsertPlan' });
     }
 }
 
@@ -493,7 +774,7 @@ async function applyCommentPlans(repo, number, planFn, token, deps = {}) {
  * @param {string} body コメント本文
  */
 async function postIssueComment(repo, number, body, token) {
-    await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token });
+    await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'postIssueComment' });
 }
 
 /**
@@ -522,7 +803,7 @@ async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
         'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{merged state}}}}}';
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
-        { token },
+        { token, caller: 'hasMergedPullRequest' },
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
@@ -534,7 +815,7 @@ async function hasMergedPullRequest(repo, issueNumber, token, deps = {}) {
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
             '--json', 'number,state', '--limit', '20'],
-        { token },
+        { token, caller: 'hasMergedPullRequest' },
     );
     const headPrs = JSON.parse(listOut);
     return hasMergedHeadPr([...nodes, ...(Array.isArray(headPrs) ? headPrs : [])]);
@@ -557,7 +838,7 @@ async function listClosedIssueNumbers(repo, token, deps = {}) {
     const out = await ghFn(
         ['api', '--paginate', `repos/${repo}/issues?state=closed&labels=${label}&per_page=100`,
             '--jq', '.[] | select(.pull_request | not) | .number'],
-        { token },
+        { token, caller: 'listClosedIssueNumbers' },
     );
     return new Set(out.trim().split('\n').filter(Boolean).map(Number));
 }
@@ -584,7 +865,7 @@ async function getIssueStates(repo, issueNumbers, token, deps = {}) {
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         let raw;
         try {
-            raw = await ghFn(['api', 'graphql', '-f', `query=${query}`], { token });
+            raw = await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getIssueStates' });
         } catch (e) {
             // gh api graphql は alias の 1 つが NOT_FOUND（autopilot-after の番号 typo 等）でも
             // exit 1 になるが、**partial data は stdout に残る**。ここで捨てると typo 1 件で
@@ -619,7 +900,7 @@ async function getIssueStates(repo, issueNumbers, token, deps = {}) {
  */
 async function closeIssue(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['issue', 'close', String(issueNumber), '--repo', repo], { token });
+    await ghFn(['issue', 'close', String(issueNumber), '--repo', repo], { token, caller: 'closeIssue' });
 }
 
 /**
@@ -647,12 +928,51 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(
             ['api', 'graphql', '-H', 'GraphQL-Features: sub_issues', '-f', `query=${query}`],
-            { token },
+            { token, caller: 'getBoardEnrichment' },
         ));
         const repoData = (res.data && res.data.repository) || {};
         for (const n of chunk) {
             const node = repoData[`i${n}`];
             if (node) out[n] = normalizeBoardEnrichment(node);
+        }
+    }
+    return out;
+}
+
+/**
+ * 🙋 の付いた item の Issue と open PR の timeline（🙋 を付けた時刻・コメント・レビュー）を読む（#2719）。
+ * 「答えたのに 🙋 が付いたまま」をモニターで知らせるための材料で、判定は phases.js の hitlAnsweredAfter。
+ * 表示専用の読み取りなので、ボードと同じトークン（boardToken）で、alias で 20 件ずつ 1 回の GraphQL にまとめる
+ * （`.claude/rules/autopilot/github-api.md` の 2.）。timeline は直近 30 件だけ（🙋 が見つからなければ知らせない）。
+ * @param {string} repo `owner/name`
+ * @param {Array<{issue:number, pr:(number|null)}>} targets phases.js の selectHitlActivityTargets
+ * @param {string} token
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Object<number, {issue:(object|null), pr:(object|null)}>>}
+ */
+async function getHitlActivity(repo, targets, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    const out = {};
+    const list = (targets || []).filter((t) => t && Number.isInteger(t.issue));
+    const author = 'author{ __typename login }';
+    const issueItems = 'labels(first:30){nodes{name}} timelineItems(last:30,itemTypes:[LABELED_EVENT,ISSUE_COMMENT]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} } ... on IssueComment{ createdAt url ' + author + ' } }}';
+    const prItems = 'labels(first:30){nodes{name}} timelineItems(last:30,itemTypes:[LABELED_EVENT,ISSUE_COMMENT,PULL_REQUEST_REVIEW]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} } ... on IssueComment{ createdAt url ' + author + ' } '
+        + '... on PullRequestReview{ submittedAt state url ' + author + ' } }}';
+    for (let i = 0; i < list.length; i += 20) {
+        const chunk = list.slice(i, i + 20);
+        const fields = chunk.map((t) => `i${t.issue}: issue(number:${t.issue}){ ${issueItems} }`
+            + (Number.isInteger(t.pr) ? ` p${t.issue}: pullRequest(number:${t.pr}){ ${prItems} }` : '')).join(' ');
+        const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
+        const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlActivity' }));
+        const repoData = (res.data && res.data.repository) || {};
+        for (const t of chunk) {
+            out[t.issue] = {
+                issue: normalizeHitlTimeline(repoData[`i${t.issue}`] || null),
+                pr: Number.isInteger(t.pr) ? normalizeHitlTimeline(repoData[`p${t.issue}`] || null) : null,
+            };
         }
     }
     return out;
@@ -668,7 +988,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
     const out = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
             '--json', 'number,state,isDraft,mergeable', '--limit', '10'],
-        { token },
+        { token, caller: 'listHeadPrs' },
     );
     const arr = JSON.parse(out);
     return (Array.isArray(arr) ? arr : []).map((p) => ({
@@ -685,7 +1005,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
  */
 async function getRateLimit(token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const out = JSON.parse(await ghFn(['api', 'rate_limit'], { token }));
+    const out = JSON.parse(await ghFn(['api', 'rate_limit'], { token, caller: 'getRateLimit' }));
     const r = out.resources || {};
     const pick = (x) => (x ? { remaining: x.remaining, limit: x.limit, reset: x.reset } : undefined);
     return { core: pick(r.core), graphql: pick(r.graphql) };
@@ -708,7 +1028,7 @@ async function getParentIssueNumber(repo, issueNumber, token, deps = {}) {
 async function getPrMergeFacts(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt'], { token });
+        'number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt'], { token, caller: 'getPrMergeFacts' });
     return JSON.parse(out);
 }
 
@@ -718,7 +1038,7 @@ async function getPrMergeFacts(repo, prNumber, token, deps = {}) {
  */
 async function mergePr(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['pr', 'merge', String(prNumber), '--repo', repo, '--merge'], { token });
+    await ghFn(['pr', 'merge', String(prNumber), '--repo', repo, '--merge'], { token, caller: 'mergePr' });
 }
 
 /**
@@ -728,7 +1048,7 @@ async function mergePr(repo, prNumber, token, deps = {}) {
  */
 async function listPrReviews(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const out = await ghFn(['api', '--paginate', `repos/${repo}/pulls/${prNumber}/reviews`, '--jq', '.[] | @json'], { token });
+    const out = await ghFn(['api', '--paginate', `repos/${repo}/pulls/${prNumber}/reviews`, '--jq', '.[] | @json'], { token, caller: 'listPrReviews' });
     return String(out).split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
@@ -762,7 +1082,7 @@ async function getEpicPrFacts(repo, epic, topic, base, token, deps = {}) {
             '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `epic=${epic}`,
             '-f', `topic=${topic}`, '-f', `base=${base}`, '-f', `ref=refs/heads/${topic}`,
             '-f', `sync=${topicSyncBranch(topic, base)}`],
-        { token },
+        { token, caller: 'getEpicPrFacts' },
     );
     const r = (JSON.parse(out).data || {}).repository || {};
     const nodes = (x) => (x && Array.isArray(x.nodes) ? x.nodes.filter(Boolean) : []);
@@ -791,7 +1111,7 @@ async function createDraftPr(repo, { head, base, title, body, draft = true }, to
     const ghFn = deps.gh || gh;
     const out = await ghFn(['api', '--method', 'POST', `repos/${repo}/pulls`,
         '-f', `title=${title}`, '-f', `head=${head}`, '-f', `base=${base}`, '-f', `body=${body}`,
-        '-F', `draft=${draft ? 'true' : 'false'}`, '--jq', '.number'], { token });
+        '-F', `draft=${draft ? 'true' : 'false'}`, '--jq', '.number'], { token, caller: 'createDraftPr' });
     return Number(String(out).trim());
 }
 
@@ -801,14 +1121,14 @@ async function createDraftPr(repo, { head, base, title, body, draft = true }, to
  */
 async function createBranchFrom(repo, branch, from, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const sha = String(await ghFn(['api', `repos/${repo}/git/ref/heads/${from}`, '--jq', '.object.sha'], { token })).trim();
-    await ghFn(['api', '--method', 'POST', `repos/${repo}/git/refs`, '-f', `ref=refs/heads/${branch}`, '-f', `sha=${sha}`], { token });
+    const sha = String(await ghFn(['api', `repos/${repo}/git/ref/heads/${from}`, '--jq', '.object.sha'], { token, caller: 'createBranchFrom' })).trim();
+    await ghFn(['api', '--method', 'POST', `repos/${repo}/git/refs`, '-f', `ref=refs/heads/${branch}`, '-f', `sha=${sha}`], { token, caller: 'createBranchFrom' });
 }
 
 /** PR の本文を書きかえる（REST・Bot 名義） */
 async function updatePrBody(repo, prNumber, body, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/pulls/${prNumber}`, '-f', `body=${body}`], { token });
+    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/pulls/${prNumber}`, '-f', `body=${body}`], { token, caller: 'updatePrBody' });
 }
 
 /**
@@ -819,7 +1139,7 @@ async function updatePrBody(repo, prNumber, body, token, deps = {}) {
 async function listRecentMergedPrs(repo, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'list', '--repo', repo, '--state', 'merged', '--limit', String(deps.limit || 100),
-        '--json', 'number,baseRefName,headRefName'], { token });
+        '--json', 'number,baseRefName,headRefName'], { token, caller: 'listRecentMergedPrs' });
     const arr = JSON.parse(out);
     return Array.isArray(arr) ? arr : [];
 }
@@ -865,9 +1185,9 @@ async function applyIntents(ctx, itemId, intents, token) {
  */
 async function getPrMergeStatus(repo, prNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
-    const pr = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}`], { token }));
-    const files = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}/files?per_page=100`], { token }));
-    const runs = JSON.parse(await ghFn(['api', `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`], { token }));
+    const pr = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrMergeStatus' }));
+    const files = JSON.parse(await ghFn(['api', `repos/${repo}/pulls/${prNumber}/files?per_page=100`], { token, caller: 'getPrMergeStatus' }));
+    const runs = JSON.parse(await ghFn(['api', `repos/${repo}/commits/${pr.head.sha}/check-runs?per_page=100`], { token, caller: 'getPrMergeStatus' }));
     return {
         state: pr.state,
         merged: Boolean(pr.merged),
@@ -880,8 +1200,76 @@ async function getPrMergeStatus(repo, prNumber, token, deps = {}) {
 }
 
 
+/** `gh api --paginate ... --jq '.[] | @json'` を 1 行 1 つの JSON として読む（内部用） */
+async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
+    const out = await ghFn(['api', '--paginate', path, '--jq', '.[] | @json'], { token, caller });
+    return String(out || '').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+}
+
+/**
+ * topic → develop の PR をモニターからマージする前に確かめる事実（#2544・`gh pr view` 1 回 + ファイルの一覧）。
+ * 判断は release-merge.js の planReleaseMerge。ファイルは REST でページを送って全部取る
+ * （`gh pr view --json files` は 100 件で切れ、大きな topic の PR でメッシュ・Bot の権限外のファイルを見落とすため）。
+ * REST も 3000 件までなので、`changedFiles` と比べて足りなければ planReleaseMerge が断る。
+ * @param {object} [opts] `{files: false}` でファイルの一覧を読まない（マージ済みかを見るだけのとき）
+ * @returns {Promise<object>} `{number, state, isDraft, baseRefName, headRefName, headRefOid, mergeable, statusCheckRollup,
+ *   changedFiles, files:[{path}]}`
+ */
+async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
+    const ghFn = deps.gh || gh;
+    const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
+        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles'], { token, caller: 'getEpicMergeFacts' });
+    const facts = JSON.parse(out);
+    if (opts.files === false) return facts;
+    const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');
+    return { ...facts, files: files.map((f) => ({ path: String((f && f.filename) || '') })).filter((f) => f.path) };
+}
+
+/**
+ * PR の人間のレビュー・行コメント・PR のコメント（REST・user つき）。release-check.js の selectPrFeedback に渡す（#2544）。
+ * @returns {Promise<{reviews:object[], reviewComments:object[], issueComments:object[]}>}
+ */
+async function listPrFeedbackSources(repo, prNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    return {
+        reviews: await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/reviews`, token, 'listPrFeedbackSources'),
+        reviewComments: await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/comments`, token, 'listPrFeedbackSources'),
+        issueComments: await paginateJson(ghFn, `repos/${repo}/issues/${prNumber}/comments`, token, 'listPrFeedbackSources'),
+    };
+}
+
+/**
+ * EPIC の sub-issue の本文（REST）。受けた PR のレビュー・コメントの目印（release-check.js の handledPrFeedbackRefs）を読む（#2544）。
+ * @returns {Promise<string[]>}
+ */
+async function listSubIssueBodies(repo, issueNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    return (await paginateJson(ghFn, `repos/${repo}/issues/${issueNumber}/sub_issues`, token, 'listSubIssueBodies')).map((x) => String((x && x.body) || ''));
+}
+
+/** draft の PR を Ready にする（Bot 名義・#2544）。deps で差し替えられる setPrDraft */
+async function markPrReady(repo, prNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    await ghFn(['pr', 'ready', String(prNumber), '--repo', repo], { token, caller: 'markPrReady' });
+}
+
+/**
+ * head が topic で base が develop の merged な PR の番号（#2544）。無ければ null。
+ * 人間が GitHub で topic → develop の PR をマージしたのを見つけるのに使う（Release Check の EPIC だけ）。
+ * @returns {Promise<number|null>}
+ */
+async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = await ghFn(['pr', 'list', '--repo', repo, '--head', topic, '--base', base, '--state', 'merged',
+        '--json', 'number', '--limit', '1'], { token, caller: 'findMergedTopicPr' });
+    const arr = JSON.parse(out || '[]');
+    return Array.isArray(arr) && arr[0] && arr[0].number ? arr[0].number : null;
+}
+
 module.exports = {
-    botToken, readToken, boardToken, gh, getProject, getFields, listItems, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
+    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
+    botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
@@ -889,7 +1277,7 @@ module.exports = {
     applyUpsertPlan, applyCommentPlans,
     listIssueComments,
     postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

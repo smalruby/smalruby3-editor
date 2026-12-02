@@ -24,12 +24,16 @@ const {
     mergeProgressionIntents,
     selectMergeCandidates,
     selectClosedToReconcile,
+    excludeClosedItems,
+    closedRunIntents,
     TERMINAL_STATUSES,
     phaseForItem,
     isActionable,
     isStuckCandidate,
     liveWorkerIssuesFromSessions,
     selectStalledInFlightItems,
+    handOffAiStatusFromIntents,
+    classifyInFlightRecovery,
     IN_FLIGHT_WORK_PHASE_BY_AI_STATUS,
     PHASE_BY_AI_STATUS,
     itemOwner,
@@ -38,10 +42,11 @@ const {
     statusRank,
     orderItemsLikeBoard,
     selectActionable,
-    shouldResend,
     evaluate,
     sanitizeForSurface,
     isAuthError,
+    botTokenFromOutput,
+    BOT_TOKEN_UNAVAILABLE,
     DEFAULT_WATCHDOG,
     HITL_LABEL,
     AUTOPILOT_LABEL,
@@ -51,6 +56,8 @@ const {
     waitingLabelAction,
     protectedPaths,
     touchedRuleAreas,
+    rulePathPatterns,
+    scopedRuleFilesFor,
     STICKY_MARKER,
     PR_SYNC_STATUSES,
     READY_STATUSES,
@@ -109,16 +116,6 @@ const {
     addressReviewPolicyFor,
 } = require('../src/phases');
 const { PROMPT_RE } = require('../src/runner');
-
-test('shouldResend: resend after accept window if attempts remain', () => {
-    const cfg = { maxAttempts: 4, acceptWindowMs: 8000 };
-    // まだ猶予内 -> 再送しない
-    assert.equal(shouldResend({ sinceSendMs: 5000, attempts: 1, ...cfg }), false);
-    // 猶予超過 & 上限内 -> 再送
-    assert.equal(shouldResend({ sinceSendMs: 9000, attempts: 1, ...cfg }), true);
-    // 上限到達 -> 再送しない
-    assert.equal(shouldResend({ sinceSendMs: 9000, attempts: 4, ...cfg }), false);
-});
 
 test('phaseForItem: New Item -> triage', () => {
     assert.equal(phaseForItem({ status: 'New Item' }), 'triage');
@@ -505,6 +502,14 @@ test('isAuthError: SSO 失効・bot-token 取得不能を認証系と判定す�
     assert.equal(isAuthError(new Error('token has expired')), true);
 });
 
+test('botTokenFromOutput: 空・番兵の出力は認証エラーとして throw する（#2534）', () => {
+    assert.equal(botTokenFromOutput('ghs_abc\n'), 'ghs_abc');
+    for (const out of ['', '  \n', BOT_TOKEN_UNAVAILABLE, `${BOT_TOKEN_UNAVAILABLE}\n`, null, undefined]) {
+        assert.throws(() => botTokenFromOutput(out), (e) => isAuthError(e));
+    }
+    assert.equal(BOT_TOKEN_UNAVAILABLE, 'BOT_TOKEN_UNAVAILABLE');
+});
+
 test('isAuthError: 非認証エラー・空入力は false（#949）', () => {
     assert.equal(isAuthError(null), false);
     assert.equal(isAuthError(undefined), false);
@@ -623,6 +628,22 @@ test('selectClosedCheckIssues: 非終端 + 🤖 ラベル付きだけを closed 
     ];
     assert.deepEqual(selectClosedCheckIssues(items), [1, 5]);
     assert.deepEqual(selectClosedCheckIssues([]), []);
+});
+
+test('selectClosedCheckIssues: ラベルの無い New Item でも daemon が担当するものは確認する (#2543)', () => {
+    // Project に入れたときに Status 無しで入った閉じた sub-issue は、🤖 ラベルが付く前に triage へ拾われる
+    const items = [
+        { issue: 10, status: null, assignees: ['me'], labels: [] }, // 対象（担当・Status 無し）
+        { issue: 11, status: 'New Item', assignees: ['me'], labels: [] }, // 対象
+        { issue: 12, status: null, assignees: ['other'], labels: [] }, // 担当でない → 除外
+        { issue: 13, status: null, assignees: [], labels: [] }, // 未 assign → 除外
+        { issue: 14, status: 'Backlog', assignees: ['me'], labels: [] }, // New Item でない → 除外
+        { issue: 15, status: 'Review', assignees: ['other'], labels: [AUTOPILOT_LABEL] }, // ラベル付き → 従来どおり対象
+    ];
+    // 拾われない item は closedSet に入らないので、reconcile が他人の item の Status を書くことも無い
+    assert.deepEqual(selectClosedCheckIssues(items, { assignee: 'me' }), [10, 11, 15]);
+    // assignee 未設定（単一 daemon の従来運用）は triage も全件拾うので、New Item を全件確認する
+    assert.deepEqual(selectClosedCheckIssues(items), [10, 11, 12, 13, 15]);
 });
 
 test('selectBoardItems: assignee 指定でボード表示は「自分が Assignees のいずれか」に限定（#938）', () => {
@@ -832,6 +853,46 @@ test('selectClosedToReconcile: empty/missing inputs -> empty array', () => {
     assert.deepEqual(selectClosedToReconcile([], new Set([1])), []);
     assert.deepEqual(selectClosedToReconcile(null, null), []);
     assert.deepEqual(selectClosedToReconcile([{ issue: 1, status: 'Review' }], new Set()), []);
+});
+
+test('excludeClosedItems: a closed issue with empty Status is not dispatched but is reconciled (#2540)', () => {
+    // #1916: triage が閉じて Status が空に戻った Issue が、毎 tick triage に拾われていた
+    const items = [
+        { issue: 1916, status: null, aiStatus: null, kind: 'Issue', assignees: ['me'], labels: [] },
+        { issue: 2, status: null, aiStatus: null, kind: 'Issue', assignees: ['me'], labels: [] },
+    ];
+    const closedSet = new Set([1916]);
+    const picked = selectActionable(excludeClosedItems(items, closedSet), { limit: Infinity, assignee: 'me' });
+    assert.deepEqual(picked.map((i) => i.issue), [2]);
+    // 外した Issue は reconcile の対象に残る（running に入らないので飛ばされない）
+    assert.deepEqual(selectClosedToReconcile(items, closedSet).map((i) => i.issue), [1916]);
+});
+
+test('excludeClosedItems: accepts an array and tolerates missing inputs', () => {
+    assert.deepEqual(excludeClosedItems([{ issue: 1 }, { issue: 2 }], [2]).map((i) => i.issue), [1]);
+    assert.deepEqual(excludeClosedItems(null, null), []);
+    assert.deepEqual(excludeClosedItems([{ issue: 3 }], undefined).map((i) => i.issue), [3]);
+});
+
+test('closedRunIntents: triage closed the issue and returned done + nextStatus null -> Close (#2540)', () => {
+    const result = {
+        issue: 1916, phase: 'triage', signal: 'done', summary: '重複として閉じた',
+        nextStatus: null, nextAiStatus: null, hitl: false, kind: 'Issue',
+    };
+    const intents = closedRunIntents(applyResult(result), { signal: result.signal, closed: true });
+    assert.deepEqual(intents, [
+        { field: 'Status', value: 'Close' },
+        { field: 'AI Status', value: null },
+        { field: 'Kind', value: 'Issue' },
+    ]);
+});
+
+test('closedRunIntents: open issue or non-done signal keeps the intents as they are', () => {
+    const intents = [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }];
+    assert.deepEqual(closedRunIntents(intents, { signal: 'done', closed: false }), intents);
+    const hitl = [{ field: 'Status', value: 'Blocked' }];
+    assert.deepEqual(closedRunIntents(hitl, { signal: 'hitl', closed: true }), hitl);
+    assert.deepEqual(closedRunIntents(null, {}), []);
 });
 
 test('TERMINAL_STATUSES: Close and Done are terminal', () => {
@@ -1062,6 +1123,40 @@ test('selectStalledInFlightItems: 生存 worker（liveIssues）に含まれる i
     // 両方 live なら空。片方だけ live なら残りのみ返す。
     assert.deepEqual(selectStalledInFlightItems(items, new Set([10, 11])), []);
     assert.deepEqual(selectStalledInFlightItems(items, new Set([10])), [{ issue: 11, phase: 'implement' }]);
+});
+
+// === ふつうの受け渡しと止まった worker の復帰を分ける（#2582） ===
+
+test('handOffAiStatusFromIntents: 結果で実作業系 AI Status になったら、その値を返す', () => {
+    // implement の done → In Progress + Self-Reviewing（次の tick の review は受け渡し）
+    assert.equal(handOffAiStatusFromIntents([
+        { field: 'Status', value: 'In Progress' }, { field: 'AI Status', value: 'Self-Reviewing' },
+    ]), 'Self-Reviewing');
+    // EPIC の流れの Must の直し → Addressing Comments
+    assert.equal(handOffAiStatusFromIntents([{ field: 'AI Status', value: 'Addressing Comments' }]), 'Addressing Comments');
+});
+
+test('handOffAiStatusFromIntents: 実作業系でない AI Status・クリア・In Progress 以外へ動くときは null', () => {
+    assert.equal(handOffAiStatusFromIntents([{ field: 'AI Status', value: null }]), null);
+    assert.equal(handOffAiStatusFromIntents([{ field: 'AI Status', value: 'Awaiting Continuation' }]), null);
+    assert.equal(handOffAiStatusFromIntents([
+        { field: 'Status', value: 'Review' }, { field: 'AI Status', value: 'Self-Reviewing' },
+    ]), null);
+    assert.equal(handOffAiStatusFromIntents([{ field: 'Status', value: 'Blocked' }]), null);
+    assert.equal(handOffAiStatusFromIntents(null), null);
+});
+
+test('classifyInFlightRecovery: この daemon が直前に反映した AI Status のままなら handoff', () => {
+    const item = { issue: 2552, status: 'In Progress', aiStatus: 'Self-Reviewing' };
+    assert.equal(classifyInFlightRecovery(item, new Map([[2552, 'Self-Reviewing']])), 'handoff');
+});
+
+test('classifyInFlightRecovery: 反映の記録が無い（daemon の再起動など）・AI Status が違うなら stalled', () => {
+    const item = { issue: 2552, status: 'In Progress', aiStatus: 'Self-Reviewing' };
+    assert.equal(classifyInFlightRecovery(item, new Map()), 'stalled');
+    assert.equal(classifyInFlightRecovery(item, null), 'stalled');
+    assert.equal(classifyInFlightRecovery(item, new Map([[2552, 'Addressing Comments']])), 'stalled');
+    assert.equal(classifyInFlightRecovery({ ...item, aiStatus: 'Implementing' }, new Map([[2552, 'Self-Reviewing']])), 'stalled');
 });
 
 test('selectStalledInFlightItems: 空入力は空配列', () => {
@@ -2189,4 +2284,32 @@ test('authNoticeKind: 起動待ちのレート制限は boot-rate-limit（#2384�
     const { authNoticeKind } = require('../src/phases');
     assert.equal(authNoticeKind({ booting: true, bootWait: { reason: 'rate-limit' } }), 'boot-rate-limit');
     assert.equal(authNoticeKind({ booting: false, bootWait: { reason: 'rate-limit' } }), null);
+});
+
+test('rulePathPatterns: frontmatter の paths だけを読む（paths の無いルールは空）', () => {
+    assert.deepEqual(rulePathPatterns('---\npaths:\n  - "infra/**"\n  - "a/*.js"\ndescription: "x"\n---\n\n# R\n'), [
+        'infra/**',
+        'a/*.js',
+    ]);
+    assert.deepEqual(rulePathPatterns('# no frontmatter\n  - "x/**"\n'), []);
+    assert.deepEqual(rulePathPatterns('---\nname: x\n---\n'), []);
+});
+
+test('scopedRuleFilesFor: 分野のフォルダの外にある paths 付きのルールも拾う', () => {
+    const rules = [
+        { file: '.claude/rules/scratch-gui/mesh.md', patterns: ['packages/scratch-vm/src/extensions/scratch3_mesh_v2/**', 'infra/smalruby-mesh-v2/**'] },
+        { file: '.claude/rules/scratch-gui/japanese-mode.md', patterns: ['packages/ja-notation/**'] },
+        { file: '.claude/rules/upstream-tracking.md', patterns: ['.upstream-merge-history.json'] },
+        { file: '.claude/rules/infra/smalruby-api.md', patterns: ['infra/smalruby-api/'] },
+        { file: '.claude/rules/code-style.md', patterns: [] },
+    ];
+    assert.deepEqual(scopedRuleFilesFor(['packages/scratch-vm/src/extensions/scratch3_mesh_v2/mesh-service.js'], rules), [
+        '.claude/rules/scratch-gui/mesh.md',
+    ]);
+    assert.deepEqual(scopedRuleFilesFor(['packages/ja-notation/src/index.js', '.upstream-merge-history.json'], rules), [
+        '.claude/rules/scratch-gui/japanese-mode.md',
+        '.claude/rules/upstream-tracking.md',
+    ]);
+    assert.deepEqual(scopedRuleFilesFor(['infra/smalruby-api'], rules), ['.claude/rules/infra/smalruby-api.md']);
+    assert.deepEqual(scopedRuleFilesFor(['README.md'], rules), []);
 });

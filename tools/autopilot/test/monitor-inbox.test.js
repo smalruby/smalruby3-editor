@@ -1,11 +1,11 @@
 'use strict';
 /**
- * monitor-inbox.test.js — モニター D「あなた宛て＋表」の判断の純粋関数（#2404）。
+ * monitor-inbox.test.js — モニター D「作業机＋表」の判断の純粋関数（#2404）。
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
     agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 } = require('../src/monitor-inbox');
@@ -93,6 +93,8 @@ const TAG_ITEMS = [
     { issue: 9, title: '相談', status: 'In Progress', aiStatus: 'Discussing' },
     { issue: 10, title: '続き', status: 'In Progress', aiStatus: 'Awaiting Continuation' },
     { issue: 11, title: 'ほか', status: 'Sprint Backlog' },
+    { issue: 12, title: 'EPIC: 分解案', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Decomposing', hitl: true,
+        effectivePriority: { priority: 'P0' } },
 ];
 const TAG_WAIT = [
     { issue: 1, delegate: { ok: false, code: 'tracker' } },
@@ -106,6 +108,7 @@ const TAG_WAIT = [
     { issue: 9, delegate: { ok: false, code: 'open-questions' } },
     { issue: 10, delegate: ok('implement') },
     { issue: 11, delegate: { ok: false, code: 'no-ai-phase' } },
+    { issue: 12, delegate: ok('decompose') },
 ];
 
 test('inboxModel: 人間待ちの札は「何を待たれているか」（そのほか一色にしない）', () => {
@@ -115,7 +118,13 @@ test('inboxModel: 人間待ちの札は「何を待たれているか」（そ�
     assert.deepStrictEqual(tag, {
         1: '見守り/idle', 2: 'topic の確認/human', 3: '分解待ち/idle', 4: '着手待ち/idle', 5: '人間の作業/human',
         6: 'レビュー/human', 7: 'DoD の確認/human', 8: '止まった/stop', 9: '相談中/human', 10: '続きの確認/human', 11: '人間の番/human',
+        12: '分解案の確認/human',
     });
+    // 分解案の確認待ち（#2768）は人間の番。主ボタンは「分解案で進める」、P0 なので先頭
+    const review = m.waits.find((w) => w.issue === 12);
+    assert.strictEqual(review.tag.tag, 'decompose-review');
+    assert.strictEqual(review.goLabel, '分解案で進める');
+    assert.strictEqual(m.waits[0].issue, 12);
     // 未分解でも 🧭 tracker が付いていることがある。分解待ちを見守りにしない
     assert.strictEqual(m.waits.find((w) => w.issue === 3).goLabel, 'AI に任せる');
     // EPIC の段が topic-review なら、子の数が取れなくても topic の確認
@@ -365,4 +374,23 @@ test('inboxModel: Release Check のトラッカーは「リリース確認」の
     assert.equal(w.release, true);
     assert.equal(w.fix, false);
     assert.equal(w.previewUrl, 'https://preview.smalruby.app/topic-x/');
+});
+
+test('matchesQuery: Issue の番号・PR の番号・ブランチ・題名で当たる（#2601）', () => {
+    const it = { issue: 2512, title: 'fix(hosting): redirect /ja.html to /', prs: [{ number: 2513, branch: 'topic/autopilot-2512' }] };
+    assert.strictEqual(matchesQuery(it, '#2513'), true);
+    assert.strictEqual(matchesQuery(it, '2512'), true);
+    assert.strictEqual(matchesQuery(it, 'REDIRECT'), true);
+    assert.strictEqual(matchesQuery(it, 'autopilot-2512'), true);
+    assert.strictEqual(matchesQuery(it, '2519'), false);
+    assert.strictEqual(matchesQuery(it, ''), true);
+    assert.strictEqual(matchesQuery({ issue: 1, title: 'a', prs: [{ number: 9, headRefName: 'feat/x' }] }, 'feat/x'), true);
+    assert.strictEqual(matchesQuery(null, 'x'), false);
+});
+
+test('boardRows: PR の番号で探すと、その Issue の行を開いて見せる（#2601）', () => {
+    const items = ITEMS.map((it) => (it.issue === 14 ? Object.assign({}, it, { prs: [{ number: 2513 }] }) : it));
+    const rows = boardRows(GROUPS, items, { query: '#2513' });
+    assert.deepStrictEqual(rows.map((r) => r.type + (r.item ? r.item.issue : '')), ['epic', 'kid14']);
+    assert.strictEqual(rows[0].open, true);
 });

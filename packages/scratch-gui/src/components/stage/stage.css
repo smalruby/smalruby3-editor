@@ -50,6 +50,20 @@
     position: relative;
 }
 
+/* === Smalruby: Start of console === */
+/* The console fills the right column of the Japanese tab in place of the stage (it keeps running).
+The stage keeps its size while hidden (not display: none): the monitors measure themselves when they
+are shown, and a monitor of size 0 does not get a place in the layout of the monitors (#2655).
+Out of the flow, it leaves the column to the console; hidden, it takes no clicks. */
+.stage-wrapper.hidden-for-console {
+    position: fixed;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+/* === Smalruby: End of console === */
+
 /* we want stage overlays to all be positioned in the same spot as the stage, but can't put them inside the border
 because we want their overflow to be visible, and the bordered element must have overflow: hidden set so that the
 stage doesn't "spill" out from under its rounded corners. instead, shift these over by the border width. */

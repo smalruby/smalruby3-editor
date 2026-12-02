@@ -10,13 +10,14 @@ import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { partMessages } from '../studuino-port-settings-modal/studuino-port-settings-modal.jsx';
 import styles from './studuino-practice-board.css';
-import { ANALOG_MAX, ANALOG_MIN, ServoNeedle, TouchButton } from './studuino-practice-board.jsx';
+import { ANALOG_MAX, ANALOG_MIN, MotorIcon, ServoNeedle, TouchButton } from './studuino-practice-board.jsx';
 
 const messages = defineMessages({
     title: {
         id: 'gui.studuinoModePracticeBoard.title',
-        description: 'Title of the practice board panel in the Studuino mode',
-        defaultMessage: 'Practice board (Studuino mode)',
+        // 1300×600 で 1 行に収める（パネルの幅 14rem から閉じるボタンを引いた約 180px。通常の題と同じ考え方で短くする）
+        description: 'Title of the practice board panel in the Studuino mode (keep it short: one line in the panel)',
+        defaultMessage: 'Board (Studuino mode)',
     },
     note: {
         id: 'gui.studuinoModePracticeBoard.note',
@@ -141,14 +142,14 @@ const messages = defineMessages({
 export const ANALOG_PARTS = ['light_sensor', 'sound_sensor', 'ir_photoreflector', 'temperature_sensor'];
 export const BUTTON_PARTS = ['touch_sensor', 'push_switch'];
 
-const MOTOR_SYMBOLS = { normal: '↻', reverse: '↺', brake: '■', coast: '■', stop: '■' };
+const MOTOR_DIRECTIONS = ['normal', 'reverse', 'brake', 'coast', 'stop'];
 
 /**
  * 仕事を行う部分の 1 行の、絵と状態の文言。
  * @param {object} intl - react-intl。
  * @param {object} item - ポートの状態（VM の getStuduinoPracticeState().ports の 1 つ）。
  * @param {object} reservations - 予約した角度（ポート → 角度）。
- * @returns {{icon: React.ReactNode, text: string, state: string}} 表示。
+ * @returns {{icon: React.ReactNode, text: string, textClassName: (string|undefined), state: string}} 表示。
  */
 const outputView = (intl, item, reservations) => {
     switch (item.part) {
@@ -161,7 +162,7 @@ const outputView = (intl, item, reservations) => {
                 state: item.on ? 'on' : 'off',
             };
         case 'dc_motor': {
-            const direction = MOTOR_SYMBOLS[item.direction] ? item.direction : 'stop';
+            const direction = MOTOR_DIRECTIONS.includes(item.direction) ? item.direction : 'stop';
             const message = {
                 normal: messages.motorNormal,
                 reverse: messages.motorReverse,
@@ -169,14 +170,19 @@ const outputView = (intl, item, reservations) => {
                 coast: messages.motorCoast,
                 stop: messages.motorStop,
             }[direction];
-            const symbolClass = direction === 'normal' || direction === 'reverse' ? direction : 'stop';
+            // ブレーキ・空転・停止は、通常の基板と同じ停止の絵（四角）
+            const iconDirection = direction === 'normal' || direction === 'reverse' ? direction : 'stop';
             return {
                 icon: (
-                    <span aria-hidden="true" className={`${styles.symbol} ${styles[`motor-${symbolClass}`]}`}>
-                        {MOTOR_SYMBOLS[direction]}
-                    </span>
+                    <MotorIcon
+                        direction={iconDirection}
+                        port={item.port}
+                        testId={`studuino-mode-practice-board-motor-${item.port}-icon`}
+                    />
                 ),
                 text: intl.formatMessage(message, { speed: item.speed }),
+                // 状態の文字も印と同じ色にして、向きを見分けやすくする
+                textClassName: styles[`motor-${iconDirection}`],
                 state: direction,
             };
         }
@@ -196,7 +202,11 @@ const outputView = (intl, item, reservations) => {
         case 'buzzer':
             return {
                 icon: (
-                    <span aria-hidden="true" className={`${styles.symbol} ${item.on ? styles['motor-normal'] : ''}`}>
+                    <span
+                        aria-hidden="true"
+                        className={item.on ? `${styles.buzzerIcon} ${styles.buzzerIconOn}` : styles.buzzerIcon}
+                        data-testid={`studuino-mode-practice-board-buzzer-${item.port}-icon`}
+                    >
                         {'♪'}
                     </span>
                 ),
@@ -403,7 +413,15 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
                                             {view.icon}
                                             {label(item)}
                                         </span>
-                                        <span className={styles.state}>{view.text}</span>
+                                        <span
+                                            className={
+                                                view.textClassName
+                                                    ? `${styles.state} ${view.textClassName}`
+                                                    : styles.state
+                                            }
+                                        >
+                                            {view.text}
+                                        </span>
                                     </div>
                                 );
                             })}
