@@ -4,6 +4,7 @@ import {
     dnclWithIndexFromOne,
     dnclWithSettingsPattern,
 } from '../../../../src/lib/dncl/dncl-settings';
+import * as rubyToDnclModule from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
 
 beforeAll(() => loadPrism());
@@ -53,9 +54,28 @@ describe('dnclWithSettingsPattern', () => {
     });
 
     test('a program whose Ruby cannot come back to the Japanese keeps its code', () => {
-        // The koshien connect HAT has no Japanese yet (#2728): the Japanese must not become Ruby.
+        // Every Ruby the Japanese becomes comes back now (the koshien connect HAT too, #2733), so
+        // the Ruby → Japanese is made to fail: the Japanese must not be lost.
+        const spy = jest
+            .spyOn(rubyToDnclModule, 'rubyToDncl')
+            .mockReturnValue({ dncl: '', errors: [{ line: 1, message: 'cannot' }] });
+        try {
+            const dncl = 'A = [5, 6]\n表示する(A[0])';
+            expect(dnclWithSettingsPattern(dncl, 'indexFromOne')).toBe(
+                [INDEX_FROM_ONE, ...LOGIC_NOTES, dncl].join('\n'),
+            );
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test('a koshien program changes its indexes by the pattern (#2733)', () => {
         const dncl = 'ゲームに接続する("player1")\nA = [5, 6]\n表示する(A[0])';
-        expect(dnclWithSettingsPattern(dncl, 'indexFromOne')).toBe([INDEX_FROM_ONE, ...LOGIC_NOTES, dncl].join('\n'));
+        expect(dnclWithSettingsPattern(dncl, 'indexFromOne')).toBe(
+            [INDEX_FROM_ONE, ...LOGIC_NOTES, 'ゲームに接続する("player1")', 'A = [5, 6]', '表示する(A[1])'].join(
+                '\n',
+            ),
+        );
     });
 
     test('the other comments at the top stay', () => {
