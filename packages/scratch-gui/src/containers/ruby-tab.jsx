@@ -790,14 +790,19 @@ const RubyTab = (props) => {
         });
     }, []);
 
-    // A drawer closes for now when a command goes in, so the student sees it in the editor; the
-    // browser still remembers the list as open.
-    const handleCloseCommandListDrawer = useCallback(() => setCommandListOpen(false), []);
+    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
+    // does not cover the editor again each time the tab opens.
+    const handleCloseCommandListDrawer = useCallback(() => {
+        saveCommandListOpen(false);
+        setCommandListOpen(false);
+    }, []);
 
     const handleInsertCommand = useCallback(
         (command) => {
             if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
             insertCommandInEditor(editorRef.current, monacoRef.current, command, commandListLanguageRef.current);
+            // A drawer closes for now when a command goes in, so the student sees it in the
+            // editor; the browser still remembers the list as open.
             if (commandListOverlay) setCommandListOpen(false);
         },
         [commandListOverlay],
