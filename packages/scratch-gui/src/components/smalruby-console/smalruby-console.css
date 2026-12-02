@@ -102,6 +102,58 @@
     content: '> ';
 }
 
+/*
+ * A runtime warning of the Japanese mode: the band of the warning color (the orange of
+ * $color-warning) on the left, so that it is told apart from what the program prints.
+ */
+.warning-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    margin: 0.125rem 0;
+    padding: 0.125rem 0.375rem;
+    border-left: 3px solid $color-warning;
+    border-radius: 0 $radius-small $radius-small 0;
+    background-color: rgba(255, 140, 26, 0.16);
+    color: #ffd8b0;
+}
+
+.warning-mark {
+    flex-shrink: 0;
+    color: $color-warning;
+}
+
+.warning-line-number {
+    flex-shrink: 0;
+    padding: 0 0.25rem;
+    border: 1px solid rgba(255, 140, 26, 0.6);
+    border-radius: $radius-small;
+    background: transparent;
+    color: #ffd8b0;
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.warning-line-number:hover {
+    background-color: rgba(255, 140, 26, 0.24);
+}
+
+.warning-line-number:focus-visible {
+    outline: 2px solid #8fd3ff;
+    outline-offset: 1px;
+}
+
+.warning-text {
+    min-width: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.warning-count {
+    color: #ffb366;
+}
+
 .empty {
     color: #8fa1aa;
 }

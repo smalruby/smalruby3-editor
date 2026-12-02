@@ -194,6 +194,7 @@ class RuntimeChecks {
     }
 }
 
+// RUNTIME_CHECK_VIOLATION is the static getter: assigning it here throws in strict mode
+// (the GUI imports this file through babel).
 module.exports = RuntimeChecks;
-module.exports.RUNTIME_CHECK_VIOLATION = RUNTIME_CHECK_VIOLATION;
 module.exports.findBlockId = findBlockId;

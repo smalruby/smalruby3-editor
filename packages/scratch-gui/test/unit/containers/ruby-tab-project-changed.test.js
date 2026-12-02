@@ -112,7 +112,7 @@ describe('Ruby tab projectChanged on edit', () => {
                 },
                 settings: { rubyVersion: '2' },
                 vm: {
-                    runtime: { targets: [] },
+                    runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
                     on: jest.fn(),
                     off: jest.fn(),
                     addListener: jest.fn(),
@@ -141,7 +141,7 @@ describe('Ruby tab projectChanged on edit', () => {
                     <ConnectedRubyTab
                         targetCodeToBlocks={jest.fn()}
                         vm={{
-                            runtime: { targets: [] },
+                            runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
                             on: jest.fn(),
                             off: jest.fn(),
                             addListener: jest.fn(),

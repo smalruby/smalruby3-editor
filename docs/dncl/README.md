@@ -434,6 +434,40 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — DnclModeNotice の配置と `onRequestExitDnclMode` の Redux 配線（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/containers/blocks.jsx` — DNCL モードのブロックフィルタ適用と即時再レンダリング（upstream ファイル、Smalruby マーカー付き）
 
+#### 実行時の警告（GUI 側）
+
+VM 側の境界チェック（下の「実行時の境界チェック（VM 側）」）が知らせた違反を、コンソールの警告の行とエディタの波線で見せる。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
+| `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
+
+- **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
+  違反 → ブロック → Ruby の行（変換器の `getLineForBlockId`。`nodeToBlockMap` から。値のブロックに行が無ければ親をたどる）→
+  日本語の行（実行したときの `DnclSourceMap`）→ いまのエディタの行（実行でプログラムが書きなおされて行が動いても、
+  同じコードの行を探す）。ソースマップが実行した Ruby のものでない（関数の定義を書いた順に並べ直した）ときは、行番号なしで出す。
+- **まとめ（D3）**: 鍵は「チェック + 行」（行が無ければ「チェック + ブロック」）。日本語タブは 50 ms ごとに
+  回数をまとめてコンソールへ知らせ（`SMALRUBY_CONSOLE_WARNING`）、コンソールが鍵ごとに 1 行にして回数を足す。
+  コンソールの行は実行の始めに消える。
+- **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。
+  エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。コンソールの行番号を押すと
+  `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
+- **添字の番号（D8）**: VM の添字（1 から）を、プログラムの数え方に直して出す（`VM の添字 - 1 + 添字の始まり`）。
+  添字の始まりは日本語の冒頭の説明文（`settingsOfSource`）で決まり、配列も文字列も同じ。
+- **ルビーモードでは出さない**: チェックはルビータブの実行では切り、違反を聞いても日本語モードでなければ何もしない。
+
+**新しいチェックの足し方**（表の 1 行・文・テスト）:
+
+1. VM: `checks.js` の `CHECKS` に 1 行（`id`・`message`・opcode ごとの `facts`・`judge`）を足し、
+   `test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+2. GUI: `dncl-runtime-warnings.js` の `messages` に文を、`DESCRIBERS[<message>]` に値の組み立て（添字なら `shownIndex` で直す）を足す。
+3. 文を `en.js` / `ja.js` / `ja-Hira.js` の 3 つに入れる（id は `gui.dnclRuntimeWarning.<message>`）。
+4. `test/unit/lib/dncl/dncl-runtime-warnings.test.js` に文のテストを足し、下の表と
+   [`docs/smalruby-dncl-spec.ja.md`](../smalruby-dncl-spec.ja.md) の「実行時の警告」、
+   [`docs/smalruby-language-spec.ja.md`](../smalruby-language-spec.ja.md)（と英語版）の「Ruby との違い（注意）」に足す。
+
 ### scratch-vm
 
 #### 実行時の境界チェック（VM 側）
@@ -461,6 +495,12 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 | id | チェック | 見張るブロック | `values` |
 |---|---|---|---|
 | C1 | 添字の範囲の外（読む・置きかえる・削除する・挿入する） | `operator_letter_of`・`data_itemoflist`・`data_replaceitemoflist`・`data_deleteoflist`・`data_insertatlist` | `kind`（`string` / `list`）・`operation`（`read` / `replace` / `delete` / `insert`）・`index`・`length`・`name`（配列のとき） |
+
+GUI の文（`gui.dnclRuntimeWarning.*`）:
+
+| id | 文の id | 例（`ja`） |
+|---|---|---|
+| C1 | `indexOutOfRange` | `言う内容[-1]: 添字 -1 は範囲の外です。言う内容 は 3 文字なので、添字は 0 から 2 までです。空の文字として続けます。`（置きかえる・削除する・挿入するは「何もせずに続けます。」、配列は「A は要素が 3 個なので」） |
 
 ### infra
 
@@ -518,7 +558,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 
 | 設定 | 冒頭の説明文 | 既定 | 変換での表し方 |
 |---|---|---|---|
-| 添字の始まり（`indexBase`） | `# すべての配列の添字は 1 から始まる。`（`添え字`・全角数字・`すべての` 無しも読む） | 0 から | 1 からのとき、Ruby を組み立てるときに添字の構文木を 1 ずらす: `A[i]` → `@A[i - 1]`、`A[1]` → `@A[0]`、`A[i + 1]` → `@A[i]`、ほかの式は `- 1` を付ける。Ruby から日本語にするときはその逆（`@A[i]` → `A[i + 1]`）。文字列の添字は変えない。式の中のどこにあっても同じ（代入の左辺、`+=`、入れ子の添字） |
+| 添字の始まり（`indexBase`） | `# すべての配列の添字は 1 から始まる。`（`添え字`・全角数字・`すべての` 無しも読む） | 0 から | 1 からのとき、Ruby を組み立てるときに添字の構文木を 1 ずらす: `A[i]` → `@A[i - 1]`、`A[1]` → `@A[0]`、`A[i + 1]` → `@A[i]`、ほかの式は `- 1` を付ける。Ruby から日本語にするときはその逆（`@A[i]` → `A[i + 1]`）。文字列の添字も同じくずらす（`s[1]` → `@s[0]`）。式の中のどこにあっても同じ（代入の左辺、`+=`、入れ子の添字） |
 | コメントの記号（`commentMarker`） | `// 「//」から行の終わりまでは，処理の対象とならない。` | `#` | `//` のとき、`//` はコメント（整数の商は `÷`）。`#` もコメントとして読む。Ruby では `#`、日本語に戻すときは `//` で書く |
 | 論理演算子の説明（`logicNote`） | `# 「and」は「かつ」を意味する論理演算子であり，…` の型の文 | 書かない | 変換は変えない（書き方はいつも `and` / `or` / `not`）。説明文があるかどうかだけを持つ |
 
