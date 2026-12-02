@@ -131,7 +131,8 @@ booting を確認する:
 含まれていたら、その内容から **autopilot に最適化した Issue を作成して enroll まで行う**。
 
 1. **本文整形**: `enroll autopilot` の行/語は Issue 本文から**取り除く**。タイトルは
-   Conventional Commits 風（`feat(scope): ...` / `fix(scope): ...`）に整える。必要に応じて
+   Conventional Commits 風（`feat(scope): ...` / `fix(scope): ...`）に整え、`:` の後ろは**日本語**で書く
+   （`.claude/rules/communication.md`）。必要に応じて
    受け入れ条件（`## DoD` チェックリスト）を補い、ベースブランチ指定があれば行頭に
    `autopilot-base: <branch>`、依存があれば `autopilot-after: #N` を入れる。
 2. **作成 + enroll**（すべて bot 名義 `bin/bot-gh`）:
