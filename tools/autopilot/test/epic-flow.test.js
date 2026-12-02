@@ -229,6 +229,13 @@ test('autoMergePlan', () => {
     assert.equal(ef.autoMergePlan(facts({ statusCheckRollup: [] }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
     assert.equal(ef.autoMergePlan(facts({ ...docsOnly, changedFiles: 150 }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
     assert.equal(ef.autoMergePlan(facts({ ...docsOnly, files: [] , changedFiles: 0 }), { nowMs: now, ciIgnorePatterns: ignore }).action, 'wait');
+    // CI/CD の対象外でも、ほかの workflow（Test autopilot）の paths に当たるファイルがあれば待つ
+    const targets = ['tools/autopilot/**'];
+    const ap = ef.autoMergePlan(facts(docsOnly), { nowMs: now, ciIgnorePatterns: ignore, ciTargetPatterns: targets });
+    assert.equal(ap.action, 'wait');
+    assert.equal(ap.ciNotStarted, true);
+    const docsOnly2 = { statusCheckRollup: [], files: [{ path: 'docs/a.md' }, { path: 'tools/other/x.js' }], changedFiles: 2 };
+    assert.equal(ef.autoMergePlan(facts(docsOnly2), { nowMs: now, ciIgnorePatterns: ignore, ciTargetPatterns: targets }).action, 'merge');
     assert.equal(ef.autoMergePlan(null).action, 'skip');
 });
 
@@ -315,6 +322,32 @@ test('parsePathsIgnore: pull_request の paths-ignore だけを読む (#2838)', 
     assert.equal(ef.parsePathsIgnore(null), null);
 });
 
+test('parsePullRequestPaths: pull_request の paths だけを読む (#2838)', () => {
+    const yml = [
+        'name: Test autopilot', 'on:', '  pull_request:', '    types: [labeled, synchronize]', '    paths:',
+        "      - 'tools/autopilot/**'", "      - '.github/workflows/test-autopilot.yml'", '  push:', '    paths:', "      - 'x/**'",
+    ].join('\n');
+    assert.deepEqual(ef.parsePullRequestPaths(yml), ['tools/autopilot/**', '.github/workflows/test-autopilot.yml']);
+    // paths-ignore は paths ではない
+    assert.equal(ef.parsePullRequestPaths("on:\n  pull_request:\n    paths-ignore:\n      - 'docs/**'\n"), null);
+    // paths の無い workflow（commitlint など）
+    assert.equal(ef.parsePullRequestPaths('on: [pull_request]\n'), null);
+});
+
+test('readCiPathRules の材料: 実際の workflow で docs は対象外、tools/autopilot と packages は対象 (#2838)', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname, '..', '..', '..', '.github', 'workflows');
+    const names = fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n));
+    const ignore = ef.parsePathsIgnore(fs.readFileSync(path.join(dir, 'ci-cd.yml'), 'utf8'));
+    const targets = names.filter((n) => n !== 'ci-cd.yml')
+        .flatMap((n) => ef.parsePullRequestPaths(fs.readFileSync(path.join(dir, n), 'utf8')) || []);
+    assert.equal(ef.allFilesCiIgnored(['docs/autopilot/README.md', '.claude/rules/a.md'], ignore, targets), true);
+    assert.equal(ef.allFilesCiIgnored(['docs/a.md', 'tools/autopilot/src/a.js'], ignore, targets), false);
+    assert.equal(ef.allFilesCiIgnored(['docs/a.md', 'infra/x/a.ts'], ignore, targets), false);
+    assert.equal(ef.allFilesCiIgnored(['docs/a.md', 'packages/scratch-gui/src/a.js'], ignore, targets), false);
+});
+
 test('isCiIgnoredPath / allFilesCiIgnored: GitHub の glob (#2838)', () => {
     const ignore = ['.claude/**', 'docs/**', 'README.md', 'Dockerfile', 'bin/**'];
     assert.equal(ef.isCiIgnoredPath('docs/autopilot/README.md', ignore), true);
@@ -351,7 +384,7 @@ test('applyEpicAutoMerge: CI の対象があるのにチェック 0 件はマー
     const deps = {
         token: 'b', readToken: 'r',
         getPrMergeFacts: async (repo, pr) => byPr[pr],
-        readCiPathsIgnore: async () => ['docs/**'],
+        readCiPathRules: async () => ({ ignore: ['docs/**'], targets: [] }),
         mergePr: async (repo, pr) => merged.push(pr),
     };
     const c = { ...cfg, now: () => Date.parse('2026-11-24T01:00:00Z') };
@@ -364,7 +397,7 @@ test('applyEpicAutoMerge: CI の対象があるのにチェック 0 件はマー
     // paths-ignore が読めないときは docs だけでもマージしない
     const merged2 = [];
     await em.applyEpicAutoMerge(items, contexts, c, { running: new Map() }, quiet, {
-        ...deps, readCiPathsIgnore: async () => { throw new Error('ENOENT'); }, mergePr: async (repo, pr) => merged2.push(pr),
+        ...deps, readCiPathRules: async () => { throw new Error('ENOENT'); }, mergePr: async (repo, pr) => merged2.push(pr),
     });
     assert.deepEqual(merged2, []);
 });

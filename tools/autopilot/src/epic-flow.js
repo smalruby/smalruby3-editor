@@ -476,13 +476,13 @@ function ciStateFromRollup(rollup) {
 }
 
 /**
- * workflow の YAML（`.github/workflows/ci-cd.yml`）から `on.pull_request.paths-ignore` の一覧を読む（#2838）。
- * YAML の全体を解かず、ブロック形式の並び（`- 'docs/**'`）だけを読む。見つからなければ null
- * （呼び出し側はマージしない側に倒す）。
+ * workflow の YAML から `on.pull_request.<key>` のパスの一覧を読む（#2838）。
+ * YAML の全体を解かず、ブロック形式の並び（`- 'docs/**'`）だけを読む。見つからなければ null。
  * @param {string|null|undefined} text
+ * @param {'paths-ignore'|'paths'} key
  * @returns {string[]|null}
  */
-function parsePathsIgnore(text) {
+function parsePullRequestPathList(text, key) {
     const lines = String(text || '').split(/\r?\n/);
     const indentOf = (l) => l.length - l.trimStart().length;
     const start = lines.findIndex((l) => /^\s*pull_request\s*:\s*(#.*)?$/.test(l));
@@ -492,7 +492,8 @@ function parsePathsIgnore(text) {
         const l = lines[i];
         if (!l.trim() || l.trim().startsWith('#')) continue;
         if (indentOf(l) <= prIndent) break;
-        if (!/^\s*paths-ignore\s*:\s*(#.*)?$/.test(l)) continue;
+        const m0 = /^\s*([\w-]+)\s*:\s*(#.*)?$/.exec(l);
+        if (!m0 || m0[1] !== key) continue;
         const keyIndent = indentOf(l);
         const out = [];
         for (let j = i + 1; j < lines.length; j++) {
@@ -507,6 +508,27 @@ function parsePathsIgnore(text) {
         return out.length ? out : null;
     }
     return null;
+}
+
+/**
+ * CI/CD（`.github/workflows/ci-cd.yml`）の `on.pull_request.paths-ignore` の一覧を読む（#2838）。
+ * 見つからなければ null（呼び出し側はマージしない側に倒す）。
+ * @param {string|null|undefined} text
+ * @returns {string[]|null}
+ */
+function parsePathsIgnore(text) {
+    return parsePullRequestPathList(text, 'paths-ignore');
+}
+
+/**
+ * ほかの workflow の `on.pull_request.paths`（そのパスを変えたときだけ走るテスト）を読む（#2838）。
+ * `tools/autopilot/**`・`infra/**`・`ruby/**` は CI/CD の対象外でも、Test autopilot などが走る。
+ * paths の無い workflow（commitlint など）は null。
+ * @param {string|null|undefined} text
+ * @returns {string[]|null}
+ */
+function parsePullRequestPaths(text) {
+    return parsePullRequestPathList(text, 'paths');
 }
 
 /**
@@ -542,15 +564,17 @@ function isCiIgnoredPath(file, patterns) {
 
 /**
  * PR の変えたファイルが全部 CI の対象外か（#2838）。一覧・パターンが空・読めないときは false（マージしない側）。
+ * CI/CD の対象外でも、ほかの workflow の `paths` に当たるファイル（Test autopilot の `tools/autopilot/**` など）は対象。
  * @param {Array<string|{path: string}>|null|undefined} files `gh pr view --json files` の `files`
  * @param {string[]|null|undefined} patterns {@link parsePathsIgnore} の結果
+ * @param {string[]} [targets] ほかの workflow の {@link parsePullRequestPaths} を合わせたもの
  * @returns {boolean}
  */
-function allFilesCiIgnored(files, patterns) {
+function allFilesCiIgnored(files, patterns, targets = []) {
     if (!Array.isArray(files) || !files.length || !Array.isArray(patterns) || !patterns.length) return false;
     return files.every((f) => {
         const path = typeof f === 'string' ? f : (f && f.path);
-        return !!path && isCiIgnoredPath(path, patterns);
+        return !!path && isCiIgnoredPath(path, patterns) && !isCiIgnoredPath(path, targets);
     });
 }
 
@@ -559,8 +583,10 @@ function allFilesCiIgnored(files, patterns) {
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
  *   + チェックが 0 件のときに見る `files` / `changedFiles`（`gh pr view --json files,changedFiles`・#2838）
- * @param {{nowMs?: number, graceMs?: number, warnMs?: number, defaultBase?: string, ciIgnorePatterns?: string[]|null}} [opts]
- *   `ciIgnorePatterns` は CI/CD の `paths-ignore`（{@link parsePathsIgnore}）。無い・読めないときはチェック 0 件でマージしない
+ * @param {{nowMs?: number, graceMs?: number, warnMs?: number, defaultBase?: string, ciIgnorePatterns?: string[]|null,
+ *   ciTargetPatterns?: string[]}} [opts]
+ *   `ciIgnorePatterns` は CI/CD の `paths-ignore`（{@link parsePathsIgnore}）。無い・読めないときはチェック 0 件でマージしない。
+ *   `ciTargetPatterns` はほかの workflow の `paths`（{@link parsePullRequestPaths}）。当たるファイルは対象外にしない
  * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[],
  *   ciNotStarted?: boolean}}
  *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）。
@@ -591,7 +617,7 @@ function autoMergePlan(facts, opts = {}) {
         const complete = files && (!Number.isInteger(facts.changedFiles) || facts.changedFiles === files.length);
         const updated = Date.parse(facts.updatedAt || '') || 0;
         const waited = opts.nowMs != null ? opts.nowMs - updated : Infinity;
-        if (!complete || !allFilesCiIgnored(files, opts.ciIgnorePatterns)) {
+        if (!complete || !allFilesCiIgnored(files, opts.ciIgnorePatterns, opts.ciTargetPatterns || [])) {
             const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
             const ciNotStarted = waited >= warn;
             return {
@@ -728,6 +754,6 @@ module.exports = {
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
-    parsePathsIgnore, isCiIgnoredPath, allFilesCiIgnored,
+    parsePathsIgnore, parsePullRequestPaths, isCiIgnoredPath, allFilesCiIgnored,
     isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
 };
