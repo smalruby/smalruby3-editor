@@ -330,6 +330,117 @@ test('applyEpicAutoMerge: merge / conflict / fix / 直しの上限', async () =>
     assert.deepEqual(done.map((d) => d.action), ['merge', 'conflict', 'fix', 'escalate', 'merge']);
 });
 
+// #2721: 人間が 🙋 を外したあと（PR の面だけでも）topic 宛ての PR が止まらない
+test('selectAutoMergeCandidates: PR の 🙋 だけを外しても候補になる（isGateReleased）', () => {
+    const ctx = ef.markAutoMergeContexts({
+        1: { pr: 5, prBase: 'topic/x', hitlSignals: { issueLabel: true, prLabel: false } },
+        2: { pr: 6, prBase: 'topic/x', hitlSignals: { issueLabel: true, prLabel: true } },
+        3: { pr: 7, prBase: 'topic/x', hitlSignals: { issueLabel: false, prLabel: true } },
+    });
+    const items = [1, 2, 3].map((issue) => ({ issue, status: 'Review', hitlLabel: issue !== 3, kind: 'Issue', labels: [] }));
+    assert.deepEqual(ef.selectAutoMergeCandidates(items, new Set(), ctx).map((i) => i.issue), [1, 3]);
+});
+
+test('isHumanRelease: 🙋 の残る面がある解除・モニターの解除・Blocked の解除だけ', () => {
+    const review = { status: 'Review', hitlLabel: true };
+    assert.equal(ef.isHumanRelease(review, { hitlSignals: { issueLabel: true, prLabel: false } }), true);
+    assert.equal(ef.isHumanRelease({ ...review, hitlLabel: false }, { hitlSignals: { issueLabel: false, prLabel: true } }), true);
+    assert.equal(ef.isHumanRelease(review, { hitlSignals: { issueLabel: true, prLabel: true } }), false);
+    // 自動マージ待ち（どちらの面にも 🙋 が無い）は人間の解除ではない
+    assert.equal(ef.isHumanRelease({ ...review, hitlLabel: false }, { hitlSignals: { issueLabel: false, prLabel: false } }), false);
+    assert.equal(ef.isHumanRelease({ ...review, hitlLabel: false }, { monitorReleased: true }), true);
+    assert.equal(ef.isHumanRelease({ status: 'Blocked', hitlLabel: false }, { hitlSignals: { issueLabel: false, prLabel: false } }), true);
+    assert.equal(ef.isHumanRelease({ status: 'Blocked', hitlLabel: true }, { hitlSignals: { issueLabel: true, prLabel: true } }), false);
+});
+
+test('fixResetRound / fixResetPlan / roundSinceReset: 人間の解除で直しの回数を数え直す', () => {
+    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }) });
+    assert.equal(ef.fixResetRound([]), 0);
+    assert.deepEqual(ef.fixResetPlan([]), { action: 'skip' });
+    const four = [findings(1), findings(2), findings(3), findings(4)];
+    assert.deepEqual(ef.fixResetPlan(four), { action: 'post', round: 4 });
+    const reset = { body: ef.renderFixResetComment(4) };
+    assert.equal(ef.fixResetRound([...four, reset]), 4);
+    assert.deepEqual(ef.fixResetPlan([...four, reset]), { action: 'skip' });
+    assert.deepEqual(ef.fixResetPlan([...four, reset, findings(5)]), { action: 'post', round: 5 });
+    // 印の round が 1 回目。直せる回数は最初と同じ 3 回（round 4 相当で止める）
+    assert.equal(ef.roundSinceReset(4, 4), 1);
+    assert.equal(ef.roundSinceReset(5, 4), 2);
+    assert.equal(ef.roundSinceReset(6, 4), 3);
+    assert.equal(ef.roundSinceReset(7, 4), 4);
+    assert.equal(ef.roundSinceReset(3, 0), 3);
+    assert.equal(ef.roundSinceReset(2, 4), 1);
+});
+
+test('resolveRunOutcome: 数え直したあとの review は直しに戻る（fixBaseRound）', () => {
+    const result = { issue: 7, phase: 'review', signal: 'done', summary: 's', hitl: false, mustCount: 1, round: 5 };
+    assert.equal(ef.resolveRunOutcome(result, { epicFlow: true }).plan, 'escalate');
+    assert.equal(ef.resolveRunOutcome(result, { epicFlow: true, fixBaseRound: 4 }).plan, 'fix');
+    // 数え直したあとも 3 回直して残れば止める
+    assert.equal(ef.resolveRunOutcome({ ...result, round: 7 }, { epicFlow: true, fixBaseRound: 4 }).plan, 'escalate');
+    assert.equal(ef.resolveRunOutcome({ ...result, round: 6 }, { epicFlow: true, fixBaseRound: 4 }).plan, 'fix');
+});
+
+test('applyEpicHumanReleases: 解除で数え直しの印を書き、二度は書かない', async () => {
+    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }) });
+    const comments = { 21: [findings(1), findings(2), findings(3), findings(4)] };
+    const posted = [];
+    const items = [
+        { issue: 1, status: 'Review', hitlLabel: true, kind: 'Issue', labels: [] },
+        { issue: 2, status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+    ];
+    const contexts = ef.markAutoMergeContexts({
+        1: { pr: 21, prBase: 'topic/x', hitlSignals: { issueLabel: true, prLabel: false } },
+        2: { pr: 22, prBase: 'topic/x', hitlSignals: { issueLabel: false, prLabel: false } },
+    });
+    const deps = {
+        token: 'b', readToken: 'r',
+        listIssueComments: async (repo, n) => comments[n] || [],
+        postIssueComment: async (repo, n, body) => { posted.push(n); (comments[n] = comments[n] || []).push({ body }); },
+    };
+    await em.applyEpicHumanReleases(items, contexts, cfg, quiet, deps);
+    assert.deepEqual(posted, [21]);
+    assert.equal(contexts[1].fixBaseRound, 4);
+    assert.equal(contexts[2].fixBaseRound, undefined);
+    await em.applyEpicHumanReleases(items, contexts, cfg, quiet, deps);
+    assert.deepEqual(posted, [21]);
+});
+
+test('applyEpicAutoMerge: 人間の解除のあとは、直しの回数が尽きていても直しに入る', async () => {
+    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }) });
+    const four = [findings(1), findings(2), findings(3), findings(4)];
+    const items = [
+        // PR の 🙋 だけを外した（Issue の 🙋 は残る）・CI が落ちている
+        { issue: 1, itemId: 'I1', status: 'Review', hitlLabel: true, kind: 'Issue', labels: [] },
+        // 人間の Request changes がまだ対応されていない
+        { issue: 2, itemId: 'I2', status: 'Review', hitlLabel: true, kind: 'Issue', labels: [] },
+    ];
+    const contexts = ef.markAutoMergeContexts({
+        1: { pr: 31, prBase: 'topic/x', hitlSignals: { issueLabel: true, prLabel: false } },
+        2: { pr: 32, prBase: 'topic/x', hitlSignals: { issueLabel: true, prLabel: false } },
+    });
+    const failing = [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE' }];
+    const byPr = { 31: facts({ statusCheckRollup: failing }), 32: facts({ reviewDecision: 'CHANGES_REQUESTED' }) };
+    const comments = { 31: [...four], 32: [...four] };
+    const intentsBy = {};
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async (repo, pr) => byPr[pr],
+        mergePr: async () => { throw new Error('マージしてはいけない'); },
+        listIssueComments: async (repo, n) => comments[n] || [],
+        postIssueComment: async (repo, n, body) => comments[n].push({ body }),
+        listPrReviews: async () => [{ id: 1, state: 'CHANGES_REQUESTED', user: { login: 'h', type: 'User' } }],
+        applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
+        syncFaces: async () => {},
+        getParentIssueNumber: async () => null,
+    };
+    await em.applyEpicHumanReleases(items, contexts, cfg, quiet, deps);
+    const done = await em.applyEpicAutoMerge(items, contexts, cfg, { running: new Map() }, quiet, deps);
+    assert.deepEqual(done.map((d) => d.action), ['fix', 'fix']);
+    assert.deepEqual(intentsBy.I1, { Status: 'In Progress', 'AI Status': 'Addressing Comments' });
+    assert.deepEqual(intentsBy.I2, { Status: 'In Progress', 'AI Status': 'Addressing Comments' });
+});
+
 test('applyEpicAutoMerge: CI が落ちたまま直しが上限 → CI の check の名前を書く (#2720)', async () => {
     const items = [{ issue: 6, itemId: 'I6', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] }];
     const contexts = ef.markAutoMergeContexts({ 6: { pr: 16, prBase: 'topic/x' } });
