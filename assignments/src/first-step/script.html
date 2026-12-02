@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>最初の 5 分の台本</title>
+<!--
+  最初の 5 分の台本（先生用・A4 縦・1 枚・CC0）。標準課題「はじめの一歩」の資料。
+  プロジェクターで ①地図 ②ネコをつかむ ③ブロックパレットのブロックを押す ④ヒントを開いて「進める」・「－」で小さく
+  → レッスン 0「スモウルビーをたんけんしよう」へ。決めたことの正は EPIC #2129 と docs/lessons/design.md の「はじめの一歩」。
+  PDF は render.mjs が作る。
+-->
+<style>
+    @page { size: A4; margin: 0; }
+    :root {
+        --ink: #1f2430;
+        --muted: #5a6070;
+        --line: #d9dce3;
+        --mark: #e8590c;
+        --accent: #855cd6;
+        --blue: #4c97ff;
+        --say: #f3f0fb;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        color: var(--ink);
+        font-family: "Noto Sans CJK JP", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+        font-size: 12.5px;
+        line-height: 1.45;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .sheet { position: relative; width: 794px; height: 1123px; padding: 26px 36px 24px; overflow: hidden; }
+    h1 { margin: 0; font-size: 25px; line-height: 1.25; }
+    .lead { margin: 3px 0 8px; color: var(--muted); }
+    .prep {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 12px;
+        margin-bottom: 6px;
+        background: #fafafc;
+    }
+    .prep b { color: var(--accent); }
+    .prep ul { margin: 2px 0 0; padding-left: 1.2em; }
+    .step { display: flex; gap: 12px; border-top: 1px solid var(--line); padding: 6px 0; }
+    .step:first-of-type { border-top: 0; }
+    .time { flex: none; width: 66px; }
+    .time .n {
+        display: inline-flex;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--mark);
+        color: #fff;
+        font-weight: bold;
+        font-size: 17px;
+        align-items: center;
+        justify-content: center;
+    }
+    .time .t { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .body { flex: 1; }
+    .body h2 { margin: 0 0 1px; font-size: 15.5px; }
+    .do { margin: 0; }
+    .say {
+        margin: 3px 0 0;
+        background: var(--say);
+        border-left: 4px solid var(--accent);
+        border-radius: 4px;
+        padding: 4px 10px;
+    }
+    .say::before { content: "言うこと  "; font-weight: bold; color: var(--accent); font-size: 12px; }
+    .row { display: flex; gap: 12px; align-items: flex-start; }
+    .row .imgs { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+    .row .imgs img { border: 1px solid var(--line); border-radius: 6px; }
+    .cap { font-size: 11px; color: var(--muted); text-align: right; }
+    .chip { display: inline-block; border-radius: 999px; padding: 0 8px; font-weight: bold; font-size: 12.5px; line-height: 1.6; }
+    .chip.hint { border: 1.5px solid var(--blue); color: var(--blue); }
+    .chip.next { background: var(--blue); color: #fff; }
+    .chip.minus { background: #3373cc; color: #fff; padding: 0 7px; }
+    .tips {
+        margin-top: 8px;
+        border: 2px solid var(--blue);
+        border-radius: 10px;
+        padding: 6px 14px 8px;
+    }
+    .tips h2 { margin: 0 0 2px; font-size: 16px; color: #3373cc; }
+    .tips ul { margin: 0; padding-left: 1.2em; }
+    .tips li { margin: 1px 0; }
+    footer {
+        position: absolute;
+        left: 36px;
+        right: 36px;
+        bottom: 14px;
+        font-size: 10.5px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+    }
+</style>
+</head>
+<body>
+<section class="sheet">
+    <h1>最初の 5 分の台本（先生用）</h1>
+    <p class="lead">はじめてスモウルビーを使う授業の最初に、プロジェクターで先生がやって見せます。
+        子どもは見ながら、同じことを自分の画面でやってみます。そのあとレッスン 0「スモウルビーをたんけんしよう」に進みます。</p>
+
+    <div class="prep">
+        <b>準備</b>
+        <ul>
+            <li>プロジェクターに「スモウルビーの地図」（この課題の map.pdf）と、スモウルビー（https://smalruby.app/）を出せるようにしておく。地図は印刷して配ってもよい。</li>
+            <li>子どもの画面でもスモウルビーを開いておく（新しい作品のまま。レッスンはまだ開かない）。</li>
+        </ul>
+    </div>
+
+    <div class="step">
+        <div class="time"><span class="n">1</span><span class="t">0:00〜1:00</span></div>
+        <div class="body">
+            <h2>地図を見せる</h2>
+            <p class="do">地図を映し、9 つの名前を指でたどる（タブ・ブロックパレット・スクリプトエリア・ステージ・緑の旗と停止ボタン・スプライトペイン・背景・課題バー・ヒント）。
+                全部は覚えなくてよい。この名前で話す、とだけ伝える。</p>
+            <p class="say">これはスモウルビーの地図です。先生は、この名前で話します。「音タブをおして」と言ったら、ここです。こまったら、ここ（ヒント）を見ます。</p>
+        </div>
+    </div>
+
+    <div class="step">
+        <div class="time"><span class="n">2</span><span class="t">1:00〜2:00</span></div>
+        <div class="body">
+            <h2>ネコをつかんで動かす</h2>
+            <p class="do">スモウルビーに切りかえ、ステージのネコをマウスでつかんで、別の場所へ動かす。子どもにもやってもらう。</p>
+            <p class="say">ステージのネコは、つかんで動かせます。やってみよう。</p>
+        </div>
+    </div>
+
+    <div class="step">
+        <div class="time"><span class="n">3</span><span class="t">2:00〜3:00</span></div>
+        <div class="body">
+            <h2>ブロックパレットのブロックをおす</h2>
+            <p class="do">ブロックパレットの「10 歩動かす」をクリックすると、ネコが動く。スクリプトエリアへドラッグしてならべると、プログラムになることも見せる。</p>
+            <p class="say">ブロックパレットのブロックは、おすとすぐに動きます。スクリプトエリアにならべると、プログラムになります。</p>
+        </div>
+    </div>
+
+    <div class="step">
+        <div class="time"><span class="n">4</span><span class="t">3:00〜4:30</span></div>
+        <div class="body">
+            <div class="row">
+                <div>
+                    <h2>ヒントを開いて「進める」・「－」で小さくして続ける</h2>
+                    <p class="do">メニューの「レッスン」でレッスン表を開き、「きょうからプログラマー」のいちばん上のレッスン 0「スモウルビーをたんけんしよう」の 0-1 を開く。
+                        チャレンジを始めるとヒントが自動で開く。読んで <span class="chip next">進める</span> をおす。
+                        操作するときは閉じずに <span class="chip minus">－</span> で小さくし、小さくなったヒントをおして元にもどして見せる。
+                        閉じてしまっても、課題バーの <span class="chip hint">ヒント</span> でまた開ける。</p>
+                    <p class="say">ヒントは閉じません。「－」で小さくして、見ながら操作します。おすと元にもどります。こまったら、ヒント、進める。</p>
+                </div>
+                <div class="imgs">
+                    <img src="images/hint-open.png" alt="開いたヒント" style="width: 175px;">
+                    <span class="cap">開いたヒント（右上が「－」）</span>
+                    <img src="images/hint-minimized.png" alt="小さくしたヒント" style="width: 175px;">
+                    <span class="cap">小さくしたヒント（おすと元にもどる）</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="step">
+        <div class="time"><span class="n">5</span><span class="t">4:30〜5:00</span></div>
+        <div class="body">
+            <h2>レッスン 0 へ</h2>
+            <p class="do">子どもにレッスン 0「スモウルビーをたんけんしよう」を開いてもらう（約 12〜15 分。レッスン表のいちばん上。はじめて開いたときに出る「レッスンを始める」でも、0-1 に「次はこれ！」が付く）。終わったらレッスン 1 へ進む。</p>
+            <p class="say">みんなも、レッスン 0「スモウルビーをたんけんしよう」をやってみよう。こまったら、ヒント、進める。</p>
+        </div>
+    </div>
+
+    <div class="tips">
+        <h2>手が止まった子には</h2>
+        <ul>
+            <li>まず「ヒントは見た？」と聞く。ヒントを閉じていたら、課題バーの「ヒント」で開き、「－」で小さくして見ながら操作するよう伝える。</li>
+            <li>画面の場所は地図の名前で言う（「音タブ」「スプライトペイン」など）。課題バーの「ガイド」をおすと、画面に名前が重なって出る。</li>
+            <li>2 分ほど画面が変わらないと、課題バーの「ヒント」が光る（音は出ない）。光っていたら、ヒントを見るよう声をかける。</li>
+            <li>英語の名前の音や背景（「Owl」など）は、「『Owl』という名前の音」のように言う。</li>
+        </ul>
+    </div>
+
+    <footer>
+        <span>スモウルビー標準課題「はじめの一歩」 https://smalruby.app/assignments/</span>
+        <span>CC0 1.0（パブリックドメイン）: 自由にコピー・印刷・改変できます。</span>
+    </footer>
+</section>
+</body>
+</html>

@@ -12,6 +12,9 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 参照ドキュメント: `docs/autopilot/README.md`（全体）/ `docs/autopilot/state-machine.md`（状態遷移）/
 `docs/autopilot/autonomous-contract.md`（worker 契約）。
 
+> autopilot の規約（`.claude/rules/autopilot/*.md`）は paths 付きで、`tools/autopilot/` などのファイルを読むまで読み込まれない。
+> このスキルで診断・操作を始める前に、`.claude/rules/autopilot/` の 4 ファイルを Read する。
+
 ## モード判定
 
 | ユーザーの発話（例） | モード |

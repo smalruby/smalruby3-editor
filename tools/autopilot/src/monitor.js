@@ -1475,7 +1475,9 @@ function renderInbox(d) {
         + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
     // 1 行目は種類の札と題名だけにして、題名にペインの幅を使わせる（#2483）。番号・優先度・ボタンは 2 行目
     return '<div class="fy-row" data-testid="inbox-wait" data-issue="' + w.issue + '" data-kind="' + w.kind + '"'
-      + (w.epicPhase ? ' data-epic-phase="' + esc(w.epicPhase) + '"' : '') + '>'
+      + (w.epicPhase ? ' data-epic-phase="' + esc(w.epicPhase) + '"' : '')
+      // 答えたのに 🙋 が付いたまま（#2719）
+      + (w.reminder ? ' data-reminder="1"' : '') + '>'
       + '<div class="fy-title" data-testid="inbox-wait-title">' + kindChip + tipTitle('span', 'i:' + w.issue, w, shortTitle(w.title)) + '</div>'
       + '<div class="fy-meta" data-testid="inbox-wait-meta">' + ilink(w.issue, w.url)
       + (w.prs || []).map((p) => '<span class="fy-pr">PR ' + ilink(p.number, repoUrl + '/pull/' + p.number) + '</span>').join('')

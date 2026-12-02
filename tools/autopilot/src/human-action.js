@@ -163,15 +163,17 @@ function humanAction(it, ctx) {
                 '子は ' + done + ' 済み。topic のプレビューで成果物を確かめる番', 'open', it.previewUrl || prUrl || issueUrl));
         }
         // 途中の相談: 子のうち、人間が答える・確かめるもの（方針が分かれた・止まった など）。先頭の 1 件を EPIC の行で示す。
-        // 🙋 の無い子（topic への自動マージを待つ Review など）は AI の番なので相談にしない
+        // 🙋 の無い子（topic への自動マージを待つ Review など）は AI の番なので相談にしない。
+        // 答えたのに 🙋 が付いたままの子（reminder・#2719）はゴーサインの行になるが、相談に含める
         const consult = kids.filter((k) => k.kind !== 'EPIC' && (k.hitl || k.hitlLabel || questions.indexOf(k.issue) >= 0))
             .map((k) => ({ k, a: humanAction(k, { running, questions, repoUrl: repo }) }))
-            .filter((x) => x.a && (x.a.kind === 'answer' || x.a.kind === 'check'))
+            .filter((x) => x.a && (x.a.kind === 'answer' || x.a.kind === 'check' || x.a.reminder))
             .sort((a, b) => a.k.issue - b.k.issue);
         if (consult.length) {
             const x = consult[0];
             const n = '#' + x.k.issue;
-            const what = x.k.status === 'Blocked' ? n + ' が止まりました（環境の問題など）。理由を確かめてください'
+            const what = x.a.reminder ? n + ': ' + x.a.state
+                : x.k.status === 'Blocked' ? n + ' が止まりました（環境の問題など）。理由を確かめてください'
                 : x.a.kind === 'answer' ? n + ' で方針が分かれました。選んでください'
                     : n + ': ' + x.a.state;
             const more = consult.length > 1 ? '（ほか ' + consult.slice(1).map((y) => '#' + y.k.issue).join('・') + ' も）' : '';
@@ -193,6 +195,23 @@ function humanAction(it, ctx) {
         return r('check', 'コンフリクトを解消してもらう',
             'AI が base を取り込んでコンフリクトを解消し、push する。🙋 と Status はそのまま（済んだら' + back + 'へ）',
             'PR #' + openPr.number + ' が base とコンフリクトしている', 'resolve', prUrl, [it.issue]);
+    }
+    // 答えたのに 🙋 が付いたまま（#2719）: 最後に 🙋 が付いたあとに人間がコメント・レビューしたのに、Issue と PR の
+    // 両方に 🙋 が残っている（daemon が hitlAnswered を載せる）。自動では外さない（I2）。その場で外すボタンを出す。
+    // 人間の作業（Backlog）は人間が自分でコメントするのがふつうなので出さない
+    const answered = it.hitl && it.hitlAnswered && (s !== 'Backlog' || ai === 'Discussing') ? it.hitlAnswered : null;
+    if (answered) {
+        const what = answered.kind === 'review'
+            ? (answered.state === 'CHANGES_REQUESTED' ? 'Request changes' : answered.state === 'APPROVED' ? '承認' : 'レビューのコメント')
+            : 'コメント';
+        const where = answered.face === 'pr' ? 'PR' : 'Issue';
+        const state = '答えたあと 🙋 が付いたまま — 外すと再開します（' + where + ' に' + what + 'があります）';
+        const row = delegateOk
+            ? r('go', '🙋 を外して再開する', '🙋 を外す。AI が次の作業（' + (it.delegate.nextPhase || '次のフェーズ') + '）を始める',
+                state, 'delegate', null, [it.issue])
+            : r('check', '答えを見る', '答えた場所を開く。済んでいれば GitHub で 🙋 を外すと AI が先へ進む',
+                state, 'open', answered.url || prUrl || issueUrl);
+        return Object.assign(row, { reminder: true });
     }
     if (s === 'Review' || s === 'DoD') {
         const what = s === 'Review' ? 'あなたのレビュー待ち' : '動作の確認（DoD）待ち';

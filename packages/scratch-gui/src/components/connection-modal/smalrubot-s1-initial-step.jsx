@@ -12,10 +12,7 @@ const SmalrubotS1InitialStep = (props) => (
         <Box className={initialStyles.activityArea}>
             <div className={initialStyles.intro}>
                 <FormattedMessage
-                    defaultMessage={
-                        'How do you want to use Studuino? ' +
-                        'If this is your first time, please write the firmware first.'
-                    }
+                    defaultMessage={'Connect the Studuino with a USB cable and press "Connect".'}
                     description="Introduction text on the Smalrubot S1 initial step"
                     id="gui.connection.smalrubotS1Initial.intro"
                 />
@@ -41,26 +38,50 @@ const SmalrubotS1InitialStep = (props) => (
                         />
                     </div>
                 </button>
+                {/* Studuino が無い生徒は、接続の画面を閉じて練習用の基板で進める（#2672） */}
+                {props.onChoosePractice && (
+                    <button
+                        className={initialStyles.practiceButton}
+                        data-testid="smalrubot-s1-initial-practice"
+                        onClick={props.onChoosePractice}
+                    >
+                        <div className={initialStyles.practiceTitle}>
+                            <FormattedMessage
+                                defaultMessage="No ArtecRobo (Studuino)? Click here"
+                                description="Button for students without a Studuino: close the dialog and use the practice board"
+                                id="gui.connection.smalrubotS1Initial.practice"
+                            />
+                        </div>
+                        <div className={initialStyles.buttonDescription}>
+                            <FormattedMessage
+                                defaultMessage="Close this window and go on with the practice board shown at the upper right of the code area."
+                                description="Description of the button for students without a Studuino"
+                                id="gui.connection.smalrubotS1Initial.practiceDescription"
+                            />
+                        </div>
+                    </button>
+                )}
+            </div>
+            {/* ファームウェアの書き込みは先生が教材を準備するときに Studuino 1 台につき 1 回だけ。生徒用と同列にしない */}
+            <div className={initialStyles.teacherRow} data-testid="smalrubot-s1-initial-teacher">
                 <button
-                    className={initialStyles.actionButton}
+                    className={initialStyles.teacherLink}
                     data-testid="smalrubot-s1-initial-flash-firmware"
                     onClick={props.onChooseFlashFirmware}
                 >
-                    <div className={initialStyles.buttonTitle}>
-                        <FormattedMessage
-                            defaultMessage="Write firmware (for teachers)"
-                            description="Button to flash firmware to a Smalrubot S1 (teacher usage)"
-                            id="gui.connection.smalrubotS1Initial.flashFirmware"
-                        />
-                    </div>
-                    <div className={initialStyles.buttonDescription}>
-                        <FormattedMessage
-                            defaultMessage="Write firmware to a new Studuino."
-                            description="Description for the flash firmware option"
-                            id="gui.connection.smalrubotS1Initial.flashFirmwareDescription"
-                        />
-                    </div>
+                    <FormattedMessage
+                        defaultMessage="Write firmware (for teachers)"
+                        description="Button to flash firmware to a Smalrubot S1 (teacher usage)"
+                        id="gui.connection.smalrubotS1Initial.flashFirmware"
+                    />
                 </button>
+                <span className={initialStyles.teacherNote}>
+                    <FormattedMessage
+                        defaultMessage="Only once for each new Studuino. Students do not need this."
+                        description="Description for the flash firmware option"
+                        id="gui.connection.smalrubotS1Initial.flashFirmwareDescription"
+                    />
+                </span>
             </div>
         </Box>
         <Box className={styles.bottomArea}>
@@ -87,6 +108,7 @@ const SmalrubotS1InitialStep = (props) => (
 SmalrubotS1InitialStep.propTypes = {
     onChooseConnect: PropTypes.func.isRequired,
     onChooseFlashFirmware: PropTypes.func.isRequired,
+    onChoosePractice: PropTypes.func,
     onHelp: PropTypes.func,
 };
 

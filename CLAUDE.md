@@ -285,6 +285,14 @@ Each package has its own development workflow. See package-specific rules in `.c
 - `.claude/rules/scratch-svg-renderer/` - SVG processing
 - `.claude/rules/task-herder/` - Task queue utility
 
+`paths:` の付いたルールは、合うファイルを Read / Edit / Write したときだけ読み込まれる（glob は repo の root から。`dir/*` はサブフォルダに届かない）。
+ファイルを触る前に要るルールは自分で Read する: Playwright / Selenium での画面の確認は `.claude/rules/scratch-gui/e2e-test.md`、
+メッシュは `.claude/rules/scratch-gui/mesh.md`、日本語モードは `.claude/rules/scratch-gui/japanese-mode.md`、
+autopilot は `.claude/rules/autopilot/`。`/app` で起動したセッションから `.autopilot-worktrees/<n>/` の中のファイルを触っても paths は合わない
+（autopilot の worker は worktree の中で起動するので合う。差分だけを読むレビューは `scopedRuleFilesFor` で読む）。
+paths を足す・変えるときは `scripts/check-rule-paths.mjs` の `MUST_LOAD` に「必ず読み込むべきファイル」を足し、`npm run lint:rules` を通す
+（コミット前の検査と `bin/lint-changed` でも走る）。
+
 ## Environment Variables
 
 Set environment variables in `.env` file at project root:

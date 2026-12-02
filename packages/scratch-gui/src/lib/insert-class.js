@@ -1,4 +1,5 @@
 // === Smalruby: This file is Smalruby-specific (class insertion utility for Ruby tab) ===
+import { isClassMemberSection } from './ruby-generator/class-wrapper.js';
 
 const INDENT = '  ';
 
@@ -151,14 +152,8 @@ const wrapCurrentCodeWithClass = (code, target) => {
         const insideSections = [];
         const outsideSections = [];
         for (const section of sections) {
-            const trimmed = section.trim();
-            if (trimmed.length === 0) continue;
-            if (
-                /^self\.when\(/.test(trimmed) ||
-                /^when_/.test(trimmed) ||
-                /^\w+\.when[\s_(]/.test(trimmed) ||
-                /^def /.test(trimmed)
-            ) {
+            if (section.trim().length === 0) continue;
+            if (isClassMemberSection(section)) {
                 insideSections.push(section);
             } else {
                 outsideSections.push(section);

@@ -5,6 +5,7 @@
  */
 
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
+const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
 
 /**
@@ -1479,6 +1480,37 @@ function touchedRuleAreas(files) {
         }
     }
     return areas;
+}
+
+/**
+ * `.claude/rules/*.md` の frontmatter の `paths:` を読む（純粋関数）。
+ * paths の無いルールはどのセッションでも読み込まれるので、ここでは空配列を返す。
+ * @param {string} text ルールのファイルの中身
+ * @returns {string[]} glob（repo の root からの相対）
+ */
+function rulePathPatterns(text) {
+    const m = String(text || '').match(/^---\n([\s\S]*?)\n---\n/);
+    if (!m) return [];
+    const block = m[1].split('description:')[0];
+    if (!/^paths:$/m.test(block)) return [];
+    return [...block.matchAll(/^ {2}- "([^"\n]+)"$/gm)].map((x) => x[1]);
+}
+
+/**
+ * 変更ファイルに `paths:` が合うルールを選ぶ（純粋関数）。
+ * paths 付きのルールは、Claude Code が合うファイルを Read / Edit したときにしか読み込まない。
+ * レビューは差分を `gh pr diff` で読むのでファイルを Read せず、`touchedRuleAreas` の分野の
+ * フォルダだけでは、ほかのフォルダにあるルール（scratch-vm のメッシュの変更に対する
+ * `scratch-gui/mesh.md` など）が抜ける。それを補う。
+ * @param {string[]} files 変更ファイル（repo 相対）
+ * @param {{file:string, patterns:string[]}[]} rules ルールのファイルと `rulePathPatterns` の結果
+ * @returns {string[]} 読むべきルールのファイル（rules の順・重複無し）
+ */
+function scopedRuleFilesFor(files, rules) {
+    const changed = (files || []).filter(Boolean);
+    return (rules || [])
+        .filter((r) => (r.patterns || []).some((p) => changed.some((f) => matchesGlob(f, p.replace(/\/$/, '')))))
+        .map((r) => r.file);
 }
 
 /**
@@ -4495,6 +4527,86 @@ function itemHasHitl(item) {
 }
 
 /**
+ * 「答えたのに 🙋 が付いたまま」を調べる item と、その open PR（純粋関数・#2719）。
+ * 🙋 の付いた非終端の item だけ（Icebox・分解済み EPIC のトラッカー・人間の作業の Backlog は除く）。
+ * worker が動いている item は除く（AI の番）。
+ * @param {object[]} items board の items（hitl / status / aiStatus / kind / labels / tracker / prs）
+ * @param {object} [opts] { running: Iterable<number> }
+ * @returns {Array<{issue:number, pr:(number|null)}>}
+ */
+function selectHitlActivityTargets(items, opts = {}) {
+    const running = new Set(opts.running || []);
+    const out = [];
+    for (const it of items || []) {
+        if (!it || !itemHasHitl(it) || running.has(it.issue)) continue;
+        const status = it.status || 'New Item';
+        if (TERMINAL_STATUSES.has(status) || status === 'Icebox') continue;
+        if (it.tracker || isTrackerItem(it) || it.aiStatus === 'EPIC Decomposed') continue;
+        if (status === 'Backlog' && it.aiStatus !== 'Discussing') continue;
+        const pr = (it.prs || []).find((p) => p && p.state === 'OPEN' && Number.isInteger(p.number));
+        out.push({ issue: it.issue, pr: pr ? pr.number : null });
+    }
+    return out;
+}
+
+/**
+ * Issue / PR の timeline（GraphQL の timelineItems と labels）を、判定に使う形にする（純粋関数・#2719）。
+ * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）で見る。
+ * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ labels{nodes{name}}, timelineItems{nodes} }`
+ * @returns {{hitl:boolean, events:Array<{type:string, at:number, human?:boolean, url?:(string|null), state?:(string|null)}>}|null}
+ */
+function normalizeHitlTimeline(node) {
+    if (!node) return null;
+    const labels = ((node.labels && node.labels.nodes) || []).map((l) => l && l.name);
+    const events = [];
+    for (const n of (node.timelineItems && node.timelineItems.nodes) || []) {
+        if (!n) continue;
+        const human = Boolean(n.author && n.author.__typename === 'User');
+        if (n.__typename === 'LabeledEvent') {
+            if (n.label && n.label.name === HITL_LABEL) events.push({ type: 'labeled', at: toMs(n.createdAt) });
+        } else if (n.__typename === 'IssueComment') {
+            events.push({ type: 'comment', at: toMs(n.createdAt), human, url: n.url || null });
+        } else if (n.__typename === 'PullRequestReview') {
+            events.push({ type: 'review', at: toMs(n.submittedAt || n.createdAt), human, url: n.url || null, state: n.state || null });
+        }
+    }
+    return { hitl: labels.includes(HITL_LABEL), events: events.filter((e) => Number.isFinite(e.at)) };
+}
+
+/** 人間が答えたと見るレビューの状態（下書き PENDING と DISMISSED は答えにしない・#2719） */
+const ANSWER_REVIEW_STATES = new Set(['CHANGES_REQUESTED', 'COMMENTED', 'APPROVED']);
+
+/**
+ * 「答えたのに 🙋 が付いたまま」か（純粋関数・#2719）。最後に 🙋 が付いたあとに、人間のコメントか
+ * レビュー（Request changes など）が Issue か PR にあり、**両方の面**にまだ 🙋 が残っているときだけ返す。
+ * 片方の面を外していれば解除なので出さない（I2・OR 解除）。🙋 を付けた時刻が timeline に見つからない
+ * ときも出さない（安全側）。ゲートは解かない。モニターが知らせとボタンを出すための材料。
+ * @param {{issue:(object|null), pr:(object|null)}} activity {@link normalizeHitlTimeline} の結果を面ごとに
+ * @returns {{at:number, kind:('review'|'comment'), face:('issue'|'pr'), url:(string|null), state:(string|null)}|null}
+ */
+function hitlAnsweredAfter(activity) {
+    const a = activity || {};
+    const faces = [['issue', a.issue], ['pr', a.pr]].filter((f) => f[1]);
+    if (!a.issue || !a.issue.hitl) return null;
+    if (a.pr && !a.pr.hitl) return null;
+    let setAt = -Infinity;
+    for (const [, f] of faces) for (const e of f.events || []) if (e.type === 'labeled' && e.at > setAt) setAt = e.at;
+    if (!Number.isFinite(setAt)) return null;
+    let latest = null;
+    for (const [face, f] of faces) {
+        for (const e of f.events || []) {
+            if (!e.human || e.at <= setAt) continue;
+            if (e.type === 'review' && !ANSWER_REVIEW_STATES.has(e.state)) continue;
+            if (e.type !== 'comment' && e.type !== 'review') continue;
+            if (!latest || e.at > latest.at) {
+                latest = { at: e.at, kind: e.type, face, url: e.url || null, state: e.state || null };
+            }
+        }
+    }
+    return latest;
+}
+
+/**
  * 「AI に任せる」で何をするかを決める（純粋関数・#2404）。人間が押すので、人間が GitHub で 🙋 を外す /
  * Status を動かすのと同じ意味の操作だけを選ぶ（`.claude/rules/human-wait.md` の表）。
  *
@@ -4675,6 +4787,8 @@ module.exports = {
     protectedPaths,
     RULE_AREA_PATH_PREFIXES,
     touchedRuleAreas,
+    rulePathPatterns,
+    scopedRuleFilesFor,
     TRACKING_LABEL,
     WAITING_LABEL,
     AFTER_RELEASE_LABEL,
@@ -4738,6 +4852,9 @@ module.exports = {
     selectPrSyncCandidates,
     selectBoardItems,
     normalizeBoardEnrichment,
+    selectHitlActivityTargets,
+    normalizeHitlTimeline,
+    hitlAnsweredAfter,
     BOARD_WATCH_TTL_MS,
     BOARD_UPKEEP_MS,
     shouldReuseItemsCache,

@@ -676,7 +676,9 @@ close した leaf、(B) 統合 PR の `Closes #<epic>` で閉じた EPIC、(C) �
 
 1. 差分の変更ファイルから `touchedRuleAreas`（`phases.js` の純粋関数）で touch する
    `.claude/rules/<area>/` を機械的に導き、それを読んでからレビューする（プロジェクト固有の
-   実装規約・マーカー・不変条件の逸脱を見落とさない）。
+   実装規約・マーカー・不変条件の逸脱を見落とさない）。加えて、変更ファイルに `paths:` が合うルールを
+   `scopedRuleFilesFor` で選んで読む。paths 付きのルールは Read / Edit したときにしか読み込まれず、
+   差分だけを読むレビューでは読み込まれないため（分野のフォルダの外にある `scratch-gui/mesh.md` など）。
 2. 各指摘を **Must / Question / FYI** に分類する:
 
    | 分類 | 定義 | autopilot の対応 |
@@ -865,13 +867,17 @@ daemon 側の実行は `src/epic-merge.js`。
   CI が通った（チェックが無い PR は push から 10 分待つ）・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
+  CI の失敗だけで直しが上限に来たとき（Must は 0）は、止めた理由を「Must が残った」とは書かず、
+  「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く
+  （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
+  `failedCheckNames`）。人間が見る所が、レビューのまとめではなく CI になるため。
   🙋 は Issue と PR のどちらかを外せば外れた扱い（PR の 🙋 だけを外しても自動マージの候補になる）。
 - **人間が 🙋 を外したら直しの回数を数え直す**（tick ステップ `applyEpicHumanReleases`）: CI のログ待ちや直しの上限で
   止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
   直した回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、人間の答えのあとにもう一度直せる
   （まだ対応していない Request changes も、自動マージを待たずに Must の直しの流れで address-review が対応する）。
 - **決定待ち**: `decisions`（review の Question・採用しなかった指摘・AI が決めたこと・2 案・3 案以上）と、daemon が
-  止めた理由（Must が残った・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
+  止めた理由（Must が残った・CI が落ちたまま・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
   （`<!-- autopilot-epic-decisions count=N -->`・1 つ。中に機械用の JSON を base64 で埋める）に書き足す。**書くのは daemon だけ**。
   親の EPIC は REST の `issues/<n>/parent` で引く。指揮役は EPIC を develop へ出す前に、これを決定ページにまとめて確認する。
 - **2 案**: おすすめを Issue のブランチで topic へ、もう 1 案を `topic/<epic のブランチ>-alt-<番号>` の draft PR にする
@@ -1074,7 +1080,7 @@ implement・review・address-review・resolve-conflict のプロンプトは **`
     `lint` と同じ引数でそのファイルにかける。npm の scripts は globstar の無い sh で動くので、`src/**/*.js` は
     `src/<dir>/<file>.js` にだけ合う（全体の lint もそれより深いファイルを見ない。深いファイルにかけると古いパーサーが
     `?.` や `import()` で落ち、CI は通るのに手元だけ落ちる）
-- **リポジトリ root**: `npm run lint:secrets` はいつも、`npm run test:hosting-scripts` は
+- **リポジトリ root**: `npm run lint:secrets` と `npm run lint:rules`（`.claude/rules` の paths の検査）はいつも、`npm run test:hosting-scripts` は
   `scripts/hosting/`・`scripts/precompress-assets*` を変えたときだけ。
 - 変えたファイルが無ければ何もせず 0。どれかが失敗したら 1 で終わり、失敗したパッケージとコマンドを出す。
 - `--dry-run` で流すコマンドだけを出す。
@@ -1116,6 +1122,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。子に答え待ちの質問があれば一文で示す（子は「答えが要る」の欄に出る） |
   | 🧭 EPIC で子が全部済んだ（Release Check の前） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
   | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
+  | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | ゴーサイン | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「答えたのに 🙋 が付いたまま」 |
   | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
   | Blocked | 確かめる | Issue を見る | Issue を開く |
   | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
@@ -1131,6 +1138,15 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   ボタンを押すと行の中で「これを行います: …」と確かめ、「行う」で初めて行う。前の「AI に任せる」「AI に直してもらう」
   「確認の結果を書く」は「⋯」のメニューに残す。一文・「押すと」の `#N` は別タブで開くリンク。
   `GET /board` の `waitReason`（`humanWaitReason`）も同じ分け方（`continue` / `epic` / `go` / `decompose` / `hand`）にそろえた。
+
+- **答えたのに 🙋 が付いたまま**（#2719）: ゲートは 🙋 を外したときだけ開く（I2）ので、人間がコメントや Request changes で
+  答えても 🙋 を外し忘れると、AI は動かない。そこで daemon はボードを作るときに、🙋 の付いた item（終端・Icebox・分解済み EPIC・
+  人間の作業の Backlog を除く）の Issue と open PR の timeline（直近 30 件）を 1 回の GraphQL で読み（`project.getHitlActivity`・
+  ボードのトークン）、**最後に 🙋 が付いたあとに人間（author が User）のコメントかレビュー（Request changes・コメント・承認）があり、
+  Issue と PR の両方に 🙋 が残っている**ときだけ、ボードの item に `hitlAnswered`（`{at, kind, face, url, state}`）を載せる
+  （判定は `phases.js` の `hitlAnsweredAfter`）。片方の面を外していれば解除なので出さない。🙋 を付けた時刻が timeline に
+  見つからないときも出さない。モニターは行に「答えたあと 🙋 が付いたまま — 外すと再開します」と出し、ボタン「🙋 を外して再開する」
+  を付ける（行に `data-reminder="1"`）。**自動では外さない**（人間が押したときだけ外す）。
 
 - **EPIC を AI に任せる流れ**（`humanAction` の `epicPhase`・#2475）: 分解済みの EPIC は、ボードの値（子の Status・AI Status・🙋・
   Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）だけで「いま」を 1 つに決め、「作業机」の EPIC の行に出す。

@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import EventEmitter from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
@@ -183,6 +183,37 @@ describe('LessonGoalWatcher', () => {
         expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('You did it!');
         fireEvent.click(getByTestId('lesson-completed-toast-close'));
         expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    test('moves the toast left of the practice board, also when the board opens after the toast (#2672)', async () => {
+        const width = window.innerWidth;
+        window.innerWidth = 1300;
+        try {
+            const { getByTestId } = renderWatcher({
+                vm: makeVm(),
+                challengeId: 'test-challenge',
+                justCompletedId: 'test-challenge',
+            });
+            const toast = getByTestId('lesson-completed-toast');
+            expect(toast.style.left).toBe('');
+            // 練習用の基板は document.body の直下に portal で描かれる（ひらく・たたむで要素が入れ替わる）
+            const board = document.createElement('div');
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            board.getBoundingClientRect = () => ({ left: 580, right: 804, top: 100, bottom: 400 });
+            await act(async () => {
+                document.body.appendChild(board);
+                await Promise.resolve();
+            });
+            expect(toast.style.left).not.toBe('');
+            expect(parseInt(toast.style.left, 10) + parseInt(toast.style.maxWidth, 10) / 2).toBeLessThanOrEqual(572);
+            await act(async () => {
+                board.remove();
+                await Promise.resolve();
+            });
+            expect(toast.style.left).toBe('');
+        } finally {
+            window.innerWidth = width;
+        }
     });
 
     test('"Next challenge" dismisses the toast and opens the library at the current challenge', () => {

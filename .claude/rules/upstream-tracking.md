@@ -1,3 +1,9 @@
+---
+paths:
+  - ".upstream-merge-history.json"
+  - ".claude/skills/upstream-merge/**"
+---
+
 # Upstream Tracking — ベースラインとバージョン誤認の回避
 
 upstream (`scratchfoundation/scratch-editor`) との追従で **過去2回バージョンを誤認**した。

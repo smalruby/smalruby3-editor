@@ -188,7 +188,8 @@ worker の tmux を閉じても、バックグラウンドで起動した dev se
    止め忘れても daemon が run の終了時にこの worktree の dev server・ブラウザを止める（保険。頼らないこと）。
    手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う（ほかの worktree のものは止めない）。
 
-`.claude/rules/scratch-gui/e2e-test.md` の URL パラメータ（`?no_beforeunload=1` 必須、`tab` / `rubyMode` 等）、
+画面を確かめる前に、`.claude/rules/scratch-gui/e2e-test.md` を Read する（paths 付きのルールなので、
+自動では読み込まれないことがある）。その URL パラメータ（`?no_beforeunload=1` 必須、`tab` / `rubyMode` 等）、
 data-testid 一覧、Monaco 操作に従う。`?tab=sounds` 直アクセスの扱いも同ドキュメントに従う。
 
 #### 3-C. 音 / autoplay 依存（headless では判定不可 → ホスト引き継ぎ）

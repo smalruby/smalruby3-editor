@@ -60,6 +60,31 @@ describe('generatePreviewCode', () => {
         expect(code).toMatch(/move\s*\(\s*10\s*\)/);
     });
 
+    test('keeps a def and a hat with a comment above them as code in the class (issue #2731)', async () => {
+        const { target, runtime } = makeSpriteTarget();
+        enrichTarget(target, 'Sprite1');
+        const converter = makeConverter(target, runtime, { version: '2' });
+        const rubyCode = [
+            '# c',
+            'def foo(a)',
+            '  move(a)',
+            'end',
+            '',
+            '# d',
+            'when_flag_clicked do',
+            '  foo(1)',
+            'end',
+        ].join('\n');
+        await converter.targetCodeToBlocks(target, rubyCode);
+        await converter.applyTargetBlocks(target);
+
+        const code = generatePreviewCode(target, '2');
+
+        expect(code).toContain('  # c\n  def foo(a)\n    move(a)\n  end\n');
+        expect(code).toContain('  # d\n  when_flag_clicked do\n    foo(1)\n  end\n');
+        expect(code).not.toMatch(/^# /m);
+    });
+
     test('generates code with require and class for a stage target (version 2)', async () => {
         const { target, runtime } = makeStageTarget();
         enrichTarget(target, 'Stage');

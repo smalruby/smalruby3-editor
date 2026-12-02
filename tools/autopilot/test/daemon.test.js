@@ -1172,6 +1172,7 @@ test('refreshBoard: 人間待ちの理由とリンク（waitReason / waitUrl）�
             return { 2: { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [{ number: 20, state: 'OPEN', isDraft: false }] } };
         },
         listHeadPrs: () => [],
+        getHitlActivity: () => ({}),
     });
     const by = Object.fromEntries(state.board.items.map((i) => [i.issue, i]));
     const base = 'https://github.com/smalruby/smalruby3-editor';
