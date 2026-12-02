@@ -883,7 +883,8 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 本物の VM のテスト（`challenge-goals-per-locale-catch.test.js`）は、レンダラーが無いので触れ方を y 座標で決める
 （下の端は y < -150、ボウルは見えていて y < -80。`test/helpers/lesson-goal-operations.js`）。
 
-このあと書籍の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れる（関連する教材の紹介の 1 文）。
+このあと書籍の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れる（関連する教材 `kirakira-ruby-ch4`
+の一言。文言は `catch.locale.js`）。
 指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
 
 ### 小学生向けのコースの標準課題（指導案）
@@ -1715,6 +1716,7 @@ partner: {
 | チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+| キャッチゲームをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 4 章（このあとシューティングゲームを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 
 新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。
 
@@ -1903,7 +1905,9 @@ partner: {
     書いていないフィールドは足す）。`inputs` は入力の影のフィールド（数・文字・音や背景のメニュー）。影の無い
     入力（「もし」の六角形の穴など）には入れられない。「[端 ▼] に触れた」の `TOUCHINGOBJECTMENU` のように
     ツールボックスの XML が影のフィールドを書いていないメニューは、入力と同じ名前のフィールドを影に足す
-    （ブロックそのものには無いので `fields` ではなく `inputs` に書く）。1 つの opcode に初期値は 1 つだけ。
+    （ブロックそのものには無いので `fields` ではなく `inputs` に書く）。入力と影のフィールドの名前が違うもの
+    （「メッセージを送る」の `BROADCAST_INPUT` → `BROADCAST_OPTION`、色の `COLOR` → `COLOUR`）には効かない。
+    1 つの opcode に初期値は 1 つだけ。
   - 値は文字列・数か、locale ごとの `{ja, 'ja-Hira', en}`（`code` と同じ選び方。無い locale は en → ja）。作品の
     中の名前（ネコの音「ニャー」/ "Meow"）は作品を作った locale で変わるので locale ごとに書く。▼ に無い名前
     （足す前の背景「Canyon」など）も、そのまま ▼ に出る。

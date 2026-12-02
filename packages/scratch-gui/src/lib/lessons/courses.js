@@ -4962,6 +4962,8 @@ export const COURSES = [
         // 書籍の第 4 章の入口（学級活動・総合・小学 5 年生〜・#2798）
         audience: { grades: [5, 6], subject: SUBJECTS.CLASS_ACTIVITIES },
         lessons: [catchLesson1],
+        // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 

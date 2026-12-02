@@ -133,7 +133,9 @@ describe('course "キャッチゲームをつくろう" (#2798)', () => {
 
     test('every message of the course is in en / ja / ja-Hira, and ja-Hira has no kanji', () => {
         const ids = Object.keys(ja).filter((id) =>
-            /^gui\.lessons\.(course\.catch-game-wo-tsukurou|lesson\.catch-|challenge\.catch-)/.test(id),
+            /^gui\.lessons\.(course\.catch-game-wo-tsukurou|lesson\.catch-|challenge\.catch-|material\.kirakira-ruby-ch4)/.test(
+                id,
+            ),
         );
         expect(ids.length).toBeGreaterThan(40);
         ids.forEach((id) => {

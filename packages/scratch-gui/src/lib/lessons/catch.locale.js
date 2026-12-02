@@ -10,6 +10,10 @@ export const ja = {
     'gui.lessons.course.catch-game-wo-tsukurou.description':
         '上から落ちるリンゴを、矢印キーで動かすボウルで受けるゲームを作るよ。座標・くり返し・当たり判定・得点を使うよ。',
     'gui.lessons.lesson.catch-l1.name': 'リンゴをキャッチ',
+    // 関連する教材（#2795）: 書籍の第 4 章
+    'gui.lessons.material.kirakira-ruby-ch4.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 4 章',
+    'gui.lessons.material.kirakira-ruby-ch4.note':
+        'このあと本の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れるよ',
 
     [`${C}catch-l1-bowl.name`]: 'ボウルを左右に動かそう',
     [`${C}catch-l1-bowl.task`]:
@@ -100,6 +104,10 @@ export const jaHira = {
     'gui.lessons.course.catch-game-wo-tsukurou.description':
         'うえから おちる リンゴを、やじるしキーで うごかす ボウルで うける ゲームを つくるよ。ざひょう・くりかえし・あたりはんてい・とくてんを つかうよ。',
     'gui.lessons.lesson.catch-l1.name': 'リンゴを キャッチ',
+    'gui.lessons.material.kirakira-ruby-ch4.title':
+        '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 4 しょう',
+    'gui.lessons.material.kirakira-ruby-ch4.note':
+        'この あと ほんの だい 4 しょうで、タマを うって、つぎつぎに あらわれる てきを やっつける シューティングゲームを つくれるよ',
 
     [`${C}catch-l1-bowl.name`]: 'ボウルを さゆうに うごかそう',
     [`${C}catch-l1-bowl.task`]:
@@ -197,6 +205,9 @@ export const en = {
     'gui.lessons.course.catch-game-wo-tsukurou.description':
         'Make a game where you catch falling apples with a bowl moved by the arrow keys. Use coordinates, loops, collision checks and a score.',
     'gui.lessons.lesson.catch-l1.name': 'Catch the Apple',
+    'gui.lessons.material.kirakira-ruby-ch4.title': 'The book "Kirakira Ruby Programming", Chapter 4',
+    'gui.lessons.material.kirakira-ruby-ch4.note':
+        'Next, in Chapter 4 of the book, you can make a shooting game where you shoot down enemies one after another',
 
     [`${C}catch-l1-bowl.name`]: 'Move the Bowl Left and Right',
     [`${C}catch-l1-bowl.task`]:
