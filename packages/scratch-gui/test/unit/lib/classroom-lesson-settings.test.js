@@ -28,6 +28,7 @@ import {
     setScoring,
     splitLessonPoints,
     validateLessonDraft,
+    withDefaultMarks,
 } from '../../../src/lib/classroom-lesson-settings.js';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
 
@@ -483,5 +484,30 @@ describe('コースを選んだときの既定（#2794）', () => {
 
     test('コースが無ければ null', () => {
         expect(defaultLessonDraft(null)).toBeNull();
+    });
+
+    test('チェックで入れ直したチャレンジは、レッスンの既定の印で入る（必須は ★・発展は ☆）', () => {
+        let draft = defaultLessonDraft(marked);
+        let next = setChallengeChecked(draft, marked, 'a', false);
+        next = withDefaultMarks(next, setChallengeChecked(next, marked, 'a', true), marked);
+        expect(next.requiredChallengeIds).toEqual(['a', 'b', 'd']);
+        draft = setLessonChecked(draft, marked, 'l1', false);
+        draft = withDefaultMarks(draft, setLessonChecked(draft, marked, 'l1', true), marked);
+        expect(draft.challengeIds).toEqual(['a', 'b', 'c', 'd', 'e']);
+        expect(draft.requiredChallengeIds).toEqual(['a', 'b', 'd']);
+    });
+
+    test('前から選んでいたチャレンジの印は、先生が付けたまま', () => {
+        // 'b' を発展にしてから、レッスン 2 のチャレンジを外して入れ直す
+        let draft = setChallengeRequired(defaultLessonDraft(marked), 'b', false);
+        draft = setChallengeChecked(draft, marked, 'd', false);
+        draft = withDefaultMarks(draft, setChallengeChecked(draft, marked, 'd', true), marked);
+        expect(draft.requiredChallengeIds).toEqual(['a', 'd']);
+    });
+
+    test('外すだけなら印は変えない', () => {
+        const draft = defaultLessonDraft(marked);
+        const after = setChallengeChecked(draft, marked, 'b', false);
+        expect(withDefaultMarks(draft, after, marked)).toBe(after);
     });
 });

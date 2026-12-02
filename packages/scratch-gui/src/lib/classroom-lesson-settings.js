@@ -166,6 +166,27 @@ export const setChallengeChecked = (draft, course, challengeId, checked) => {
 };
 
 /**
+ * Give the challenges a check just added the lesson's default mark (#2794):
+ * required (★・A) unless the challenge is advanced (S). Without this, a
+ * challenge added back by its checkbox would show up as advanced although
+ * the lesson makes it required. The marks of the challenges that were
+ * already chosen stay as the teacher set them.
+ * @param {?object} before - draft before the check (null = nothing chosen)
+ * @param {object} after - draft after the check (setLessonChecked / setChallengeChecked)
+ * @param {object} course - the draft's course
+ * @returns {object} draft with the default marks on the added challenges
+ */
+export const withDefaultMarks = (before, after, course) => {
+    const had = new Set(before ? before.challengeIds : []);
+    const advanced = new Set(
+        course.lessons.flatMap((lesson) => lesson.challenges.filter((c) => c.advanced).map((c) => c.id)),
+    );
+    const added = after.challengeIds.filter((id) => !had.has(id) && !advanced.has(id));
+    if (added.length === 0) return after;
+    return normalizeDraft({ ...after, requiredChallengeIds: [...after.requiredChallengeIds, ...added] });
+};
+
+/**
  * ★「必須にする」: only for selected challenges.
  * @param {object} draft - draft
  * @param {string} challengeId - challenge id
