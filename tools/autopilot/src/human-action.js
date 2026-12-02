@@ -81,8 +81,9 @@ function humanAction(it, ctx) {
         && questions.indexOf(k.issue) < 0 && !(k.delegate && k.delegate.ok === false);
     // 宛て先: 🧱 infra の子は develop 宛て（infra-first）、ほかの EPIC の子は topic 宛て、EPIC に属さないものは develop 宛て
     const isInfra = (x) => (x.labels || []).indexOf('🧱 infra') >= 0;
-    // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）
-    const decomposed = ai === 'EPIC Decomposed' || sub.total > 0 || (Boolean(it.tracker) && s !== 'Backlog');
+    // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）。
+    // 止まった（Blocked）EPIC も子が 0 件なら未分解として扱い、「止まった」の行に出す（作業机の札と合わせる・#2768）
+    const decomposed = ai === 'EPIC Decomposed' || sub.total > 0 || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
 
     if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
