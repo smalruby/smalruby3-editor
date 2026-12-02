@@ -14,6 +14,12 @@ export const L4_SEND_REPEAT =
     '    broadcast("シマラビのメッセージ")\n    ask($シマラビのメッセージ)\n  end\nend\n';
 
 // チャレンジの操作（子どもが課題の文言どおりにすること）。ctx = {vm, cat, stage, answer, touch}
+// 音楽のブロックは拍の数だけ待つ（既定のテンポ 60 では 1 拍 1 秒）。テンポは作品（ステージ）のもの
+export const rhythmFlag = async (vm, stage) => {
+    stage.tempo = 500;
+    vm.greenFlag();
+};
+
 export const OPERATIONS = {
     'blocks-l1-key-sound': async ({ press }) => press(' '),
     'blocks-l1-arrow-move': async ({ press }) => {
@@ -239,4 +245,17 @@ export const OPERATIONS = {
     'polygon-l1-heptagon': async ({ vm }) => vm.greenFlag(),
     'polygon-l1-star': async ({ vm }) => vm.greenFlag(),
     'polygon-l1-circle': async ({ vm }) => vm.greenFlag(),
+    // コース「リズムをつくろう」（#2796）: 旗で鳴らす。テストを速くするため、テンポを最大（500）にする
+    'rhythm-l1-beat': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-repeat': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-ending': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    'rhythm-l1-together': async ({ vm, stage }) => rhythmFlag(vm, stage),
+    // 旗で楽器をえらんでから、1・2・3 のキーでド・レ・ミ
+    'rhythm-l1-melody': async ({ vm, stage, press }) => {
+        await rhythmFlag(vm, stage);
+        await sleep(100);
+        await press('1');
+        await press('2');
+        await press('3');
+    },
 };

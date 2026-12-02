@@ -122,7 +122,13 @@ const fakeMeshService = () => ({
 
 const loadExtension = async (vm, id) => {
     if (vm.extensionManager.isExtensionLoaded(id)) return;
+    // 音楽の拡張は読み込むときに音を decode する。音の無いテストでは decode を空にして、読み込んだあとは音の無いまま
+    // （audioEngine が無ければ鳴らさずに拍だけ待つ）
+    const audioEngine = vm.runtime.audioEngine;
+    const silent = id === 'music' && !audioEngine;
+    if (silent) vm.runtime.audioEngine = { decodeSoundPlayer: () => Promise.resolve(null) };
     await vm.extensionManager.loadExtensionURL(id);
+    if (silent) vm.runtime.audioEngine = audioEngine;
     const ext = id === 'meshV2' ? vm.runtime.peripheralExtensions.meshV2 : null;
     if (ext && !ext.meshService) ext.meshService = fakeMeshService();
 };

@@ -5,6 +5,7 @@
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
+import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
 
 export const ja = {
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
@@ -429,6 +430,7 @@ export const ja = {
     ...chatJa,
     ...controlJa,
     ...polygonJa,
+    ...rhythmJa,
 };
 
 export const jaHira = {
@@ -871,6 +873,7 @@ export const jaHira = {
     ...chatJaHira,
     ...controlJaHira,
     ...polygonJaHira,
+    ...rhythmJaHira,
 };
 
 export const en = {
@@ -1303,4 +1306,5 @@ export const en = {
     ...chatEn,
     ...controlEn,
     ...polygonEn,
+    ...rhythmEn,
 };

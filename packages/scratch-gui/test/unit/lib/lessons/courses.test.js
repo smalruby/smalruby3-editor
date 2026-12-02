@@ -2750,6 +2750,7 @@ describe('course category and audience (#2792)', () => {
         expect(findCourse('chat-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
         expect(findCourse('jidou-sensor-motor').category).toBe(COURSE_CATEGORIES.HARDWARE);
         expect(findCourse('seitakakkei-wo-kakou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
+        expect(findCourse('rizumu-wo-tsukurou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
     });
 
     test('the courses have their audience (grades counted from 小 1 = 1, and a subject)', () => {
@@ -2757,6 +2758,7 @@ describe('course category and audience (#2792)', () => {
         expect(findCourse('chat-wo-tsukurou').audience).toEqual({ grades: [8, 8], subject: SUBJECTS.TECHNOLOGY });
         expect(findCourse('jidou-sensor-motor').audience).toEqual({ grades: [9, 9], subject: SUBJECTS.TECHNOLOGY });
         expect(findCourse('seitakakkei-wo-kakou').audience).toEqual({ grades: [5, 5], subject: SUBJECTS.MATH });
+        expect(findCourse('rizumu-wo-tsukurou').audience).toEqual({ grades: [3, 3], subject: SUBJECTS.MUSIC });
     });
 
     test('every course is valid', () => {
