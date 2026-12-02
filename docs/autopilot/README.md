@@ -332,6 +332,12 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
    `tmp/autopilot-answers-<issue>.md` に書き、`AUTOPILOT_ANSWERS_FILE` と起動の指示で渡す。worker を起こすと
    置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
 
+**画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
+選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
+1 問なら「印＋選択肢の頭（長ければ `…`）」、2 問以上なら「Q1: B・Q2: A」と言う（推奨の無い問いは飛ばす）。
+worker の 1 文字の key（`a` / `b`）も、セッションの長い key（`quarter1` など）も同じに見える
+（`monitor-inbox.js` の `optionMark` / `recommendedSummary`）。
+
 判断と本文の組み立ては `phases.js`（`planMonitorQuestionsComment` / `planMonitorAnswer` / `planMonitorAnswerComments` /
 `renderMonitorAnswersForPrompt` ほか）、置き場と受け口と GitHub のつなぎは `monitor-answers.js`、書き込みは `project.js`
 （`applyCommentPlans`）。モニターでは「作業机」の「答えが要る」に出る（下の「Web モニタ」）。

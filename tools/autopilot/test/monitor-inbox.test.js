@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 } = require('../src/monitor-inbox');
@@ -393,4 +393,37 @@ test('boardRows: PR の番号で探すと、その Issue の行を開いて見�
     const rows = boardRows(GROUPS, items, { query: '#2513' });
     assert.deepStrictEqual(rows.map((r) => r.type + (r.item ? r.item.issue : '')), ['epic', 'kid14']);
     assert.strictEqual(rows[0].open, true);
+});
+
+test('optionMark: 選択肢の頭は key ではなく並び順の印（A・B・C…）', () => {
+    assert.deepStrictEqual([0, 1, 2, 25].map(optionMark), ['A', 'B', 'C', 'Z']);
+    // 26 個を超えたら番号にする（印が重ならない）
+    assert.strictEqual(optionMark(26), '27');
+});
+
+test('recommendedSummary: 推奨は key ではなく印とラベルの頭で言う', () => {
+    // セッションの質問（長い key）。1 問なら 印＋ラベルの頭
+    const long = { questions: [{ id: 'q1', recommended: 'quarter1', options: [
+        { key: 'book', label: '本にまとめる' }, { key: 'quarter1', label: '第 1 四半期に出す（いちばん早い道）' }] }] };
+    assert.strictEqual(recommendedSummary(long), 'B 第 1 四半期に出す（い…');
+    // 1 文字の key（worker の質問）も同じ形
+    const short = { questions: [{ id: 'q1', recommended: 'a', options: [{ key: 'a', label: '直す' }, { key: 'b', label: '見送る' }] }] };
+    assert.strictEqual(recommendedSummary(short), 'A 直す');
+    // 2 問以上なら 「Q1: A・Q2: B」
+    const two = { questions: [
+        { id: 'q1', recommended: 'ok', options: [{ key: 'ok', label: 'よい' }, { key: 'revise', label: '直す' }] },
+        { id: 'q2', recommended: 'quarter1', options: [{ key: 'book', label: '本' }, { key: 'quarter1', label: '早く' }] }] };
+    assert.strictEqual(recommendedSummary(two), 'Q1: A・Q2: B');
+});
+
+test('recommendedSummary: 推奨の無い問いは飛ばす。どれにも無ければ空', () => {
+    const mixed = { questions: [
+        { id: 'q1', options: [{ key: 'a', label: 'x' }] },
+        { id: 'q2', recommended: 'b', options: [{ key: 'a', label: 'x' }, { key: 'b', label: 'y' }] }] };
+    assert.strictEqual(recommendedSummary(mixed), 'Q2: B');
+    assert.strictEqual(recommendedSummary({ questions: [{ id: 'q1', options: [{ key: 'a', label: 'x' }] }] }), '');
+    // 選択肢に無い推奨は出さない（key を画面に漏らさない）
+    assert.strictEqual(recommendedSummary({ questions: [{ id: 'q1', recommended: 'zz', options: [{ key: 'a', label: 'x' }] }] }), '');
+    assert.strictEqual(recommendedSummary({ questions: [] }), '');
+    assert.strictEqual(recommendedSummary(null), '');
 });
