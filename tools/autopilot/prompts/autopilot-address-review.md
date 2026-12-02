@@ -268,6 +268,18 @@ EOF
 echo AUTOPILOT_HITL
 ```
 
+**人間に作業を頼むとき**（CI のログを `tmp/to-ai-files/` に置いてほしい・実機で確かめてほしい など・#2719）は、
+(c) の形で結果に **`questions`** を足す。コメントで「置いたら 🙋 を外してください」と頼むだけにしない
+（人間が答えても 🙋 を外し忘れると止まる・#2700）。daemon が `bin/autopilot-ask` と同じ質問のコメントを書き、
+モニターの「答える」に出す。人間が答えると 🙋 が外れ、このフェーズが答えのファイルを受けて続ける
+（worker は `bin/autopilot-ask` を自分で呼ばない。形と例は `docs/autopilot/autonomous-contract.md` §2.3）:
+
+```json
+"questions":[{"id":"q1","text":"<頼みたい作業。例: 落ちたジョブのログを tmp/to-ai-files/ に置いてください。置けましたか>",
+  "options":[{"key":"done","label":"済んだ","desc":"AI が続きを調べる"},{"key":"cannot","label":"できない","desc":"AI がほかの方法で調べる"}],
+  "recommended":"done"}]
+```
+
 > (a)(b) はどちらも `hitl:true` で人間の番に戻す。違いは「コードを変えたか」だけ。
 > 人間は新しい Request changes を出して再び 🙋 を外すか、モニターの「AI に直してもらう」に書いて送れば、
 > また本スキルが起動してその分に対応する。

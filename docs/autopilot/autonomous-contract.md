@@ -144,6 +144,19 @@ Bot のトークンが取れない（AWS SSO が切れた）など、環境の�
 `replace: true`（`bin/autopilot-ask --replace`）は、答え済みでまだ worker に渡していない質問も置き換えてよいと明示する
 （既定は 409 `answers not yet delivered`。worker が来ない Issue でだけ使う。README の「モニターで答える」）。
 
+**人間に作業を頼むとき**（ログを置いてほしい・実機で確かめてほしい など・#2719）も、コメントで頼むだけにせず、
+決まった形の質問にする。worker は結果の `questions` に書く（daemon が `bin/autopilot-ask` と同じ質問のコメントを書き、
+モニターの「答える」に出す）。セッションの AI は `bin/autopilot-ask` を使う。こうすると、人間がモニターで答えたときに
+🙋 が外れて worker が続ける。コメントだけで頼むと、人間が答えても 🙋 を外し忘れて止まる（#2700）。worker は自分で
+`bin/autopilot-ask` を呼ばない（結果の `questions` と二重になる）。
+
+```json
+"questions":[{"id":"q1","text":"CI のログ（落ちたジョブ）を tmp/to-ai-files/ に置いてください。置けましたか",
+  "options":[{"key":"done","label":"置いた","desc":"AI がログを読んで原因を調べる"},
+    {"key":"cannot","label":"置けない","desc":"AI が注釈などほかの方法で調べる"}],
+  "recommended":"done"}]
+```
+
 `signal=error` のとき追加で:
 
 | key | 型 | 説明 |

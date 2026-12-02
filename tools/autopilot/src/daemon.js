@@ -86,6 +86,8 @@ const {
     authNoticeKind,
     labelActions,
     isGateItem,
+    selectHitlActivityTargets,
+    hitlAnsweredAfter,
     healingLabelActions,
     selectLabelHealingItems,
     selectSubIssueCountTargets,
@@ -1823,6 +1825,27 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
 }
 
 /**
+ * 「答えたのに 🙋 が付いたまま」（#2719）をボードの item に `hitlAnswered` として載せる。🙋 の付いた item だけ
+ * timeline を読み（project.getHitlActivity・1 回の GraphQL）、判定は phases.js の hitlAnsweredAfter。
+ * ゲートは解かない（I2）。モニターが知らせと 🙋 を外すボタンを出すだけ。読めなければ知らせを出さない。
+ * @param {object[]} enriched refreshBoard が作るボードの item（書きかえる）
+ */
+async function attachHitlAnswered(enriched, cfg, state, log, deps = {}) {
+    for (const it of enriched) it.hitlAnswered = null;
+    const targets = selectHitlActivityTargets(enriched, { running: state.running ? [...state.running.keys()] : [] });
+    if (!targets.length) return;
+    const getHitlActivity = deps.getHitlActivity || project.getHitlActivity;
+    let activity = {};
+    try {
+        activity = await getHitlActivity(cfg.repo, targets, deps.token) || {};
+    } catch (e) {
+        log(`board hitl activity failed: ${e.message}`);
+        return;
+    }
+    for (const it of enriched) if (activity[it.issue]) it.hitlAnswered = hitlAnsweredAfter(activity[it.issue]);
+}
+
+/**
  * 人間ゲート状態（Review / DoD / Blocked / Discussing など）かつ未実行の item について、
  * HITL 解除シグナル（Issue / PR の 🙋 ラベル）と PR 番号を集める。phaseForItem の ctx として
  * 渡す。ゲートはラベルでしか開かない（コメントでは開かない）。I/O はここに閉じ込め、判定は
@@ -3005,6 +3028,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
         }
+        await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
