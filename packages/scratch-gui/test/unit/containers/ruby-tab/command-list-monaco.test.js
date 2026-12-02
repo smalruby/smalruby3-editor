@@ -8,6 +8,7 @@ import {
     selectNextBlankInEditor,
 } from '../../../../src/containers/ruby-tab/command-list-monaco';
 import { JA_COMMAND_LANGUAGE } from '../../../../src/lib/command-list/ja-commands';
+import { findBlanks } from '../../../../src/lib/dncl/dncl-validator';
 
 /**
  * A small editor that keeps a text and a selection by offsets, with the parts
@@ -97,6 +98,16 @@ class Range {
 const monaco = { Range, KeyCode: { Tab: 2 } };
 const command = (id) => JA_COMMAND_LANGUAGE.commands.find((c) => c.id === id);
 
+/**
+ * Every □ of a text as a blank (1-based lines and columns).
+ * @param {string} text - The text.
+ * @returns {Array<{line: number, column: number}>} The blanks.
+ */
+const everyBlank = (text) =>
+    text
+        .split('\n')
+        .flatMap((line, i) => [...line.matchAll(/□/g)].map((m) => ({ line: i + 1, column: m.index + 1 })));
+
 describe('command-list-monaco: insertCommandInEditor', () => {
     test('puts a statement on a new line and selects its first blank', () => {
         const editor = fakeEditor('x = 1');
@@ -124,24 +135,30 @@ describe('command-list-monaco: insertCommandInEditor', () => {
 describe('command-list-monaco: selectNextBlankInEditor', () => {
     test('selects the blank after the cursor', () => {
         const editor = fakeEditor('a(□, □)', 3, 3);
-        expect(selectNextBlankInEditor(editor, monaco)).toBe(true);
+        expect(selectNextBlankInEditor(editor, monaco, everyBlank)).toBe(true);
         expect(editor.selection()).toEqual({ start: 5, end: 6 });
     });
 
     test('goes round to the first blank', () => {
         const editor = fakeEditor('a(□, b)', 6, 6);
-        expect(selectNextBlankInEditor(editor, monaco)).toBe(true);
+        expect(selectNextBlankInEditor(editor, monaco, everyBlank)).toBe(true);
         expect(editor.selection()).toEqual({ start: 2, end: 3 });
     });
 
     test('goes on from a selected blank to the next one', () => {
         const editor = fakeEditor('a(□, □)', 2, 3);
-        selectNextBlankInEditor(editor, monaco);
+        selectNextBlankInEditor(editor, monaco, everyBlank);
         expect(editor.selection()).toEqual({ start: 5, end: 6 });
     });
 
+    test('selects a blank on a later line', () => {
+        const editor = fakeEditor('x = 1\nもし □ ならば:\n    □', 0, 0);
+        selectNextBlankInEditor(editor, monaco, everyBlank);
+        expect(editor.selection().start).toBe('x = 1\nもし '.length);
+    });
+
     test('says there is none', () => {
-        expect(selectNextBlankInEditor(fakeEditor('a(1)'), monaco)).toBe(false);
+        expect(selectNextBlankInEditor(fakeEditor('a(1)'), monaco, everyBlank)).toBe(false);
     });
 });
 
@@ -149,7 +166,7 @@ describe('command-list-monaco: registerBlankTab', () => {
     test('binds Tab only while the text has a blank and the list is in use', () => {
         const editor = fakeEditor('x = 1');
         let enabled = true;
-        const disposable = registerBlankTab(editor, monaco, () => enabled);
+        const disposable = registerBlankTab(editor, monaco, (text) => (enabled ? findBlanks(text) : []));
         const [tab] = editor.commands;
         expect(tab.keybinding).toBe(monaco.KeyCode.Tab);
         expect(tab.context).toContain(BLANK_TAB_CONTEXT_KEY);
@@ -168,8 +185,22 @@ describe('command-list-monaco: registerBlankTab', () => {
 
     test('Tab selects the next blank', () => {
         const editor = fakeEditor('a(□, □)', 2, 3);
-        registerBlankTab(editor, monaco, () => true);
+        registerBlankTab(editor, monaco, findBlanks);
         editor.commands[0].handler();
         expect(editor.selection()).toEqual({ start: 5, end: 6 });
+    });
+
+    test('keeps Tab as the indent when the only □ is in a string or a comment', () => {
+        const editor = fakeEditor('表示する("□")\n# □ を書く', 0, 0);
+        registerBlankTab(editor, monaco, findBlanks);
+        expect(editor.contextKeys[BLANK_TAB_CONTEXT_KEY].value).toBe(false);
+    });
+
+    test('Tab skips a □ in a string', () => {
+        const editor = fakeEditor('表示する("□")\nx = □', 0, 0);
+        registerBlankTab(editor, monaco, findBlanks);
+        expect(editor.contextKeys[BLANK_TAB_CONTEXT_KEY].value).toBe(true);
+        editor.commands[0].handler();
+        expect(editor.selection().start).toBe('表示する("□")\nx = '.length);
     });
 });

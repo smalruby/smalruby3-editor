@@ -6,6 +6,7 @@ import {
     COMMAND_LIST_OPEN_KEY,
     COMMAND_LIST_OVERLAY_WIDTH,
     isCommandListOverlay,
+    isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
 } from '../../../../src/lib/command-list/command-list-view';
@@ -41,19 +42,29 @@ describe('command-list-view: open or closed', () => {
 
 describe('command-list-view: a drawer over the editor', () => {
     test('on a phone', () => {
-        expect(isCommandListOverlay({ narrowScreen: true, editorWidth: 1000 })).toBe(true);
+        expect(isCommandListOverlay({ narrowScreen: true, narrowEditor: false })).toBe(true);
     });
 
     test('when the editor is narrow', () => {
-        expect(isCommandListOverlay({ narrowScreen: false, editorWidth: COMMAND_LIST_OVERLAY_WIDTH - 1 })).toBe(true);
+        expect(isCommandListOverlay({ narrowScreen: false, narrowEditor: true })).toBe(true);
     });
 
     test('not beside a wide editor', () => {
-        expect(isCommandListOverlay({ narrowScreen: false, editorWidth: COMMAND_LIST_OVERLAY_WIDTH })).toBe(false);
+        expect(isCommandListOverlay({ narrowScreen: false, narrowEditor: false })).toBe(false);
+    });
+});
+
+describe('command-list-view: a narrow editor', () => {
+    test('under the width', () => {
+        expect(isNarrowEditor(COMMAND_LIST_OVERLAY_WIDTH - 1)).toBe(true);
+    });
+
+    test('not at the width', () => {
+        expect(isNarrowEditor(COMMAND_LIST_OVERLAY_WIDTH)).toBe(false);
     });
 
     test('not before the editor is measured', () => {
-        expect(isCommandListOverlay({ narrowScreen: false, editorWidth: 0 })).toBe(false);
+        expect(isNarrowEditor(0)).toBe(false);
     });
 });
 

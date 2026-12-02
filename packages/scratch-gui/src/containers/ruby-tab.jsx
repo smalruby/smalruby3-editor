@@ -20,6 +20,7 @@ import { autoCorrect, defaultSettings as defaultAutoCorrectSettings } from '../l
 import collectMetadata from '../lib/collect-metadata.js';
 import {
     isCommandListOverlay,
+    isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
 } from '../lib/command-list/command-list-view';
@@ -55,6 +56,7 @@ import {
     UNSUPPORTED_COMMAND_ERROR_ID,
     UNSUPPORTED_NOTATION_ERROR_ID,
     UNSUPPORTED_NUMBER_ERROR_ID,
+    findBlanks,
 } from '../lib/dncl/dncl-validator';
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
@@ -322,15 +324,15 @@ const RubyTab = (props) => {
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
     // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
-    // tab only, for now), whether it is open (the browser remembers it), and the width of the
-    // editor, under which it is a drawer over the editor.
+    // tab only, for now), whether it is open (the browser remembers it), and whether the editor
+    // is so narrow that it is a drawer over the editor.
     const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
     const commandListLanguageRef = useRef(commandListLanguage);
     commandListLanguageRef.current = commandListLanguage;
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
-    const [editorWidth, setEditorWidth] = useState(0);
+    const [narrowEditor, setNarrowEditor] = useState(false);
     const narrowScreen = useIsNarrowScreen();
-    const commandListOverlay = isCommandListOverlay({ narrowScreen, editorWidth });
+    const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
     const blankTabRef = useRef(null);
     const containerRef = useRef(null);
     const resizeObserverRef = useRef(null);
@@ -718,7 +720,7 @@ const RubyTab = (props) => {
         if (containerRef.current) {
             resizeObserverRef.current = new ResizeObserver(() => {
                 editor.layout();
-                if (containerRef.current) setEditorWidth(containerRef.current.clientWidth);
+                if (containerRef.current) setNarrowEditor(isNarrowEditor(containerRef.current.clientWidth));
             });
             resizeObserverRef.current.observe(containerRef.current);
         }
@@ -735,9 +737,12 @@ const RubyTab = (props) => {
         // An else or a closing line typed in the Japanese mode goes back to the
         // depth of its block (Issue #2554).
         dnclAutoOutdentRef.current = createDnclAutoOutdent(editor, () => dnclModeRef.current);
-        // Tab goes to the next blank □ a command of the command list left (Issue #2777).
+        // Tab goes to the next blank □ a command of the command list left (Issue #2777); a □ in a
+        // string or a comment is not a blank, as the check of the Japanese tells (Issue #2776).
         if (blankTabRef.current) blankTabRef.current.dispose();
-        blankTabRef.current = registerBlankTab(editor, monaco, () => !!commandListLanguageRef.current);
+        blankTabRef.current = registerBlankTab(editor, monaco, (text) =>
+            commandListLanguageRef.current ? findBlanks(text) : [],
+        );
 
         contentChangeListenerRef.current = editor.onDidChangeModelContent(() => {
             updateUndoRedoState();
@@ -1777,6 +1782,10 @@ const RubyTab = (props) => {
             if (dnclAutoOutdentRef.current) {
                 dnclAutoOutdentRef.current.dispose();
                 dnclAutoOutdentRef.current = null;
+            }
+            if (blankTabRef.current) {
+                blankTabRef.current.dispose();
+                blankTabRef.current = null;
             }
             if (configChangeListenerRef.current) {
                 configChangeListenerRef.current.dispose();

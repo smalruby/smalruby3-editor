@@ -3,7 +3,7 @@
 // The command list (#2730) decides on the text and offsets only
 // (lib/command-list/command-list.js); this applies its edit and selection to
 // Monaco, and binds Tab to the next blank `□` while the text has one.
-import { BLANK, findNextBlank, insertCommand } from '../../lib/command-list/command-list';
+import { BLANK, insertCommand } from '../../lib/command-list/command-list';
 
 /** The context key that is true while Tab goes to the next blank. */
 const BLANK_TAB_CONTEXT_KEY = 'smalrubyCommandListBlank';
@@ -71,17 +71,33 @@ const insertCommandInEditor = (editor, monaco, command, language) => {
 };
 
 /**
+ * The blanks of the text of the editor as offsets, in order. The language
+ * tells which `□` are blanks, so a `□` in a string or a comment is not one.
+ * @param {object} model - The model.
+ * @param {function(string): Array<{line: number, column: number}>} blanksOf - The blanks of a text
+ *   (1-based lines and columns), or none when the command list is not in use.
+ * @returns {Array<{start: number, end: number}>} The blanks.
+ */
+const blankOffsets = (model, blanksOf) =>
+    blanksOf(model.getValue()).map(({ line, column }) => {
+        const start = model.getOffsetAt({ lineNumber: line, column });
+        return { start, end: start + BLANK.length };
+    });
+
+/**
  * Select the next blank after the selection, going round to the first one.
  * @param {object} editor - The Monaco editor.
  * @param {object} monaco - Monaco.
+ * @param {function(string): Array<{line: number, column: number}>} blanksOf - The blanks of a text.
  * @returns {boolean} Whether there was a blank.
  */
-const selectNextBlankInEditor = (editor, monaco) => {
+const selectNextBlankInEditor = (editor, monaco, blanksOf) => {
     const model = editor && editor.getModel();
     if (!model) return false;
-    const blank = findNextBlank(model.getValue(), selectionOffsets(editor).selectionEnd);
-    if (!blank) return false;
-    selectOffsets(editor, monaco, blank);
+    const blanks = blankOffsets(model, blanksOf);
+    if (blanks.length === 0) return false;
+    const { selectionEnd } = selectionOffsets(editor);
+    selectOffsets(editor, monaco, blanks.find((blank) => blank.start >= selectionEnd) || blanks[0]);
     return true;
 };
 
@@ -91,18 +107,19 @@ const selectNextBlankInEditor = (editor, monaco) => {
  * a blank keeps Tab as the indent.
  * @param {object} editor - The Monaco editor.
  * @param {object} monaco - Monaco.
- * @param {function(): boolean} isEnabled - Whether the command list is in use (the Japanese tab).
+ * @param {function(string): Array<{line: number, column: number}>} blanksOf - The blanks of a text
+ *   (none while the command list is not in use).
  * @returns {{refresh: Function, dispose: Function}} Refresh the key (after the tab changes) and dispose.
  */
-const registerBlankTab = (editor, monaco, isEnabled) => {
+const registerBlankTab = (editor, monaco, blanksOf) => {
     const key = editor.createContextKey(BLANK_TAB_CONTEXT_KEY, false);
     const refresh = () => {
         const model = editor.getModel();
-        key.set(!!(isEnabled() && model && model.getValue().includes(BLANK)));
+        key.set(!!model && blanksOf(model.getValue()).length > 0);
     };
     editor.addCommand(
         monaco.KeyCode.Tab,
-        () => selectNextBlankInEditor(editor, monaco),
+        () => selectNextBlankInEditor(editor, monaco, blanksOf),
         `editorTextFocus && ${BLANK_TAB_CONTEXT_KEY} && !inSnippetMode && !suggestWidgetVisible && !editorHasMultipleSelections`,
     );
     const listener = editor.onDidChangeModelContent(refresh);

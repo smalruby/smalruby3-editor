@@ -42,15 +42,22 @@ const saveCommandListOpen = (open) => {
 };
 
 /**
+ * Whether the editor is too narrow to have the list beside it. The editor
+ * keeps this, not the width, so a resize renders it again only when it changes.
+ * @param {number} editorWidth - The width of the editor in px (0 before it is measured).
+ * @returns {boolean} Whether it is too narrow.
+ */
+const isNarrowEditor = (editorWidth) => editorWidth > 0 && editorWidth < COMMAND_LIST_OVERLAY_WIDTH;
+
+/**
  * Whether the command list is a drawer over the editor (a phone, or a narrow
  * editor) rather than a column beside it.
  * @param {object} view - The view.
  * @param {boolean} view.narrowScreen - Whether the screen is a phone's (useIsNarrowScreen).
- * @param {number} view.editorWidth - The width of the editor in px (0 before it is measured).
+ * @param {boolean} view.narrowEditor - Whether the editor is narrow (isNarrowEditor).
  * @returns {boolean} Whether it is a drawer.
  */
-const isCommandListOverlay = ({ narrowScreen, editorWidth }) =>
-    !!narrowScreen || (editorWidth > 0 && editorWidth < COMMAND_LIST_OVERLAY_WIDTH);
+const isCommandListOverlay = ({ narrowScreen, narrowEditor }) => !!narrowScreen || !!narrowEditor;
 
 /**
  * The lines of a command the list shows: the lines as they are written, but
@@ -68,6 +75,7 @@ export {
     COMMAND_LIST_OPEN_KEY,
     COMMAND_LIST_OVERLAY_WIDTH,
     isCommandListOverlay,
+    isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
 };
