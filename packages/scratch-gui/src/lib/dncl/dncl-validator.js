@@ -230,6 +230,45 @@ const stageVariableMessage = (name) =>
     `ステージの変数（${name}）は日本語タブでは書けません。ルビータブでは書けます。`;
 
 /**
+ * The id of the error for a blank `□` left in the Japanese (issue #2776). The
+ * list of commands inserts a command with `□` where the student writes the
+ * rest (`□ を表示する`, `もし □ ならば:`), so a `□` left there is a slip of
+ * typing: it is told at the `□`, before the other errors, and makes no Ruby.
+ * The `name` of the error is the `□`, so the editor marks it.
+ */
+const BLANK_ERROR_ID = 'blank';
+
+/** The blank the list of commands inserts. */
+const BLANK = '□';
+
+const BLANK_MESSAGE = '□ のところに書いてください（□ を消して、値や名前、式を書きます）';
+
+/**
+ * Find the blanks `□` left in the Japanese (issue #2776). A `□` in a string
+ * (`「□」`) or in a comment is not a blank. The columns are those of the lines
+ * as written (with their line numbers and ruled lines).
+ * @param {string} source - The Japanese source.
+ * @returns {Array<object>} Errors with `line`, `column`, `id`, `name` and `message`.
+ */
+const findBlanks = (source) => {
+    const errors = [];
+    source.split('\n').forEach((line, lineIndex) => {
+        if (!line.includes(BLANK)) return;
+        const code = codeWithoutStrings(line);
+        for (let i = code.indexOf(BLANK); i !== -1; i = code.indexOf(BLANK, i + 1)) {
+            errors.push({
+                line: lineIndex + 1,
+                column: i + 1,
+                id: BLANK_ERROR_ID,
+                name: BLANK,
+                message: BLANK_MESSAGE,
+            });
+        }
+    });
+    return errors;
+};
+
+/**
  * The command of a `do` block line: the name just before `do` and the
  * arguments of the command (`with_screen_refresh do` → `with_screen_refresh`,
  * `[1, 2].each do |x|` → `each`, `self.when(:clicked) do` → `when`).
@@ -369,7 +408,10 @@ const findUnsupportedCommands = (source) => {
 };
 
 export {
+    BLANK_ERROR_ID,
+    BLANK_MESSAGE,
     codeWithoutStrings,
+    findBlanks,
     findUnsupportedCommands,
     FORBIDDEN_PREFIX_ERROR_ID,
     forbiddenPrefixMessage,

@@ -1822,6 +1822,8 @@ export default {
     'gui.rubyToolbar.saveJapaneseProgram': 'Save the Japanese program (.txt)',
     'gui.rubyTab.dnclIndexSettingConfirm':
         'The pasted program says that its array indices start at 1. Write "すべての配列の添字は 1 から始まる。" at the top of the program, so that the indices start at 1?',
+    'gui.rubyTab.dnclBlankError':
+        'Write something in the place of □ (delete □ and write a value, a name or an expression).',
     'gui.rubyTab.dnclForbiddenPrefixError': '"{name}" cannot be used in a variable in the Japanese tab.',
     'gui.rubyTab.dnclPostTestLoopError':
         'A post-test loop (a loop that runs once before it checks the condition) cannot be written in Japanese. Write the first run before the loop, then make it a "〜の間繰り返す" loop. You can write it in the Ruby tab.',
