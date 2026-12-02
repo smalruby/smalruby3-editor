@@ -2439,6 +2439,16 @@ export default {
         '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
     'gui.dnclRuntimeWarning.listLimit':
         '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
+    'gui.dnclRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+    'gui.dnclRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
+    'gui.dnclRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}0 として続けます。',
+    'gui.dnclRuntimeWarning.sqrtOfNegative':
+        '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
+    'gui.dnclRuntimeWarning.randomBelowOne':
+        '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
     'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',

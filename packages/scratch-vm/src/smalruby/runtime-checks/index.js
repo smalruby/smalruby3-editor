@@ -11,44 +11,28 @@
 
 const log = require('../../util/log');
 const { CHECKS } = require('./checks');
+const { findBlockId } = require('./block-id');
 
 const RUNTIME_CHECK_VIOLATION = 'SMALRUBY_RUNTIME_CHECK_VIOLATION';
 
 const isThenable = (value) => value !== null && typeof value === 'object' && typeof value.then === 'function';
 
 /**
- * Find the id of the block that is running with `args`. The primitive does not
- * receive its block id, so look for the cached operation that owns this argument
- * object in the current stack block (a reporter is one of its `_ops`).
- * @param {object} args - The argument object passed to the primitive.
- * @param {object} util - The block utility.
- * @returns {?string} The block id, or the stack block id when it is not found.
- */
-const findBlockId = (args, util) => {
-    const thread = util && util.thread;
-    if (!thread || typeof thread.peekStack !== 'function') return null;
-    const stackBlockId = thread.peekStack() || null;
-    const container = thread.blockContainer;
-    const cache = container && container._cache && container._cache._executeCached;
-    const cached = cache && stackBlockId && cache[stackBlockId];
-    if (cached && Array.isArray(cached._ops)) {
-        const op = cached._ops.find((o) => o._argValues === args);
-        if (op) return op.id;
-    }
-    return stackBlockId;
-};
-
-/**
- * Build the map from opcode to the checks that watch it.
+ * Build the map from opcode to the checks that watch it. An opcode of a row is a
+ * `facts` function (read before the block runs), or `{before, after}` when the
+ * judge also needs something only known after the block ran (`after(result, runtime)`).
  * @param {Array<object>} checks - The check table.
- * @returns {Map<string, Array<{check: object, facts: Function}>>} The map.
+ * @returns {Map<string, Array<{check: object, facts: Function, after: ?Function}>>} The map.
  */
 const indexByOpcode = (checks) => {
     const map = new Map();
     for (const check of checks) {
         for (const opcode of Object.keys(check.opcodes)) {
+            const spec = check.opcodes[opcode];
+            const before = typeof spec === 'function' ? spec : spec.before;
+            const after = typeof spec === 'function' ? null : spec.after || null;
             if (!map.has(opcode)) map.set(opcode, []);
-            map.get(opcode).push({ check, facts: check.opcodes[opcode] });
+            map.get(opcode).push({ check, facts: before, after });
         }
     }
     return map;
@@ -129,48 +113,60 @@ class RuntimeChecks {
     }
 
     _wrap(opcode, original, entries) {
-        const report = (args, util, gathered, result) => {
-            for (const { check, facts } of gathered) {
+        const report = (args, util, gathered, result, where) => {
+            for (const { check, facts, after } of gathered) {
                 let violation = null;
                 try {
-                    violation = check.judge(facts, result);
+                    const all = after ? Object.assign({}, facts, after(result, this.runtime)) : facts;
+                    violation = check.judge(all, result);
                 } catch (e) {
                     violation = null;
                 }
-                if (violation) this._emit(check, opcode, args, util, violation);
+                if (violation) this._emit(check, opcode, args, util, violation, where);
             }
         };
         return (args, util) => {
             const gathered = [];
             for (const entry of entries) {
                 try {
-                    gathered.push({ check: entry.check, facts: entry.facts(args, util) });
+                    gathered.push({ check: entry.check, facts: entry.facts(args, util), after: entry.after });
                 } catch (e) {
                     // A broken check must not stop the program.
                 }
             }
             const result = original(args, util);
             if (isThenable(result)) {
+                // The block utility is shared by all the blocks, so by the time the promise
+                // settles it is another block's: remember where this block is now.
+                const where = this._where(args, util);
                 return result.then((value) => {
-                    report(args, util, gathered, value);
+                    report(args, util, gathered, value, where);
                     return value;
                 });
             }
-            report(args, util, gathered, result);
+            report(args, util, gathered, result, null);
             return result;
         };
     }
 
-    _emit(check, opcode, args, util, violation) {
+    _where(args, util) {
+        return {
+            blockId: findBlockId(args, util),
+            targetId: util && util.target ? util.target.id : null,
+        };
+    }
+
+    _emit(check, opcode, args, util, violation, where) {
         // The listeners run inside the block, so an error in one of them must not
         // stop the program either.
         try {
+            const { blockId, targetId } = where || this._where(args, util);
             this.runtime.emit(RUNTIME_CHECK_VIOLATION, {
                 checkId: check.id,
                 message: check.message,
                 opcode,
-                blockId: findBlockId(args, util),
-                targetId: util && util.target ? util.target.id : null,
+                blockId,
+                targetId,
                 values: violation,
             });
         } catch (e) {
