@@ -286,7 +286,10 @@ class RubyBuilder {
      * @returns {boolean} True if it is.
      */
     isTableFunctionAlone(name) {
-        if (!Object.hasOwn(this.functions, name) || this.names.declared.has(name)) return false;
+        // Not `Object.hasOwn`: it is not in the browsers the editor supports (.browserslistrc).
+        if (!Object.prototype.hasOwnProperty.call(this.functions, name) || this.names.declared.has(name)) {
+            return false;
+        }
         return Boolean(this.functions[name].build([], RUBY));
     }
 
