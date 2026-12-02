@@ -1365,7 +1365,7 @@ let tipState = { open: null, via: null };
 let tipInfos = {};   // 直近の描画での key → titleTipInfo(...)。行は 5 秒ごとに作り直すので key で引き直す
 // 作業机（board=false）か Issues の表（board=true）の分だけ捨てる。2 つは別々に描き直すので、相手の分を消さない
 function clearTipInfos(board) {
-  for (const k of Object.keys(tipInfos)) if (/^b:/.test(k) === board) delete tipInfos[k];
+  for (const k of Object.keys(tipInfos)) if (isBoardTipKey(k) === board) delete tipInfos[k];
 }
 // 描き直すとフォーカスしていたタイトルが消えるので、同じ key のタイトルへ戻す（キーボードで読んでいる途中に外れない）
 function focusedTipKey() {
@@ -2409,6 +2409,10 @@ document.addEventListener('pointerout', (e) => {
 document.addEventListener('focusin', (e) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) titleTipEvent({ type: 'focus', key: t.dataset.tip }); });
 document.addEventListener('focusout', (e) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) titleTipEvent({ type: 'blur', key: t.dataset.tip }); });
 window.addEventListener('resize', () => { if (tipState.open) showTitleTip(); });
+// 作業机の開け閉め（[ キー）は列の幅が動いて変わるので、動き終わったら表のツールチップの置き場所を合わせ直す
+document.getElementById('stage').addEventListener('transitionend', (e) => {
+  if (e.target === e.currentTarget && e.propertyName === 'grid-template-columns' && tipState.open) showTitleTip();
+});
 { const ro = new ResizeObserver(() => placeStickyCols()); [...document.querySelectorAll('#board thead th')].slice(0, 2).forEach((th) => ro.observe(th)); }
 document.addEventListener('scroll', () => { if (tipState.open) showTitleTip(); }, true);
 // まとめてクリックを受ける（行は 5 秒ごとに作り直すので、要素ごとに付けない）

@@ -383,6 +383,15 @@ function titleTipNext(state, ev) {
 }
 
 /**
+ * Issues の表のタイトルの key か（`b:` で始まる・#2819）。作業机のタイトルは `i:` / `q:`。
+ * @param {string|null|undefined} key タイトルの key（`data-tip`）
+ * @returns {boolean}
+ */
+function isBoardTipKey(key) {
+    return /^b:/.test(String(key || ''));
+}
+
+/**
  * そのタイトルのツールチップを止めるか（#2819）。幅の広い画面で作業机を閉じている（細い帯）ときは、
  * 作業机のタイトル（`i:` / `q:`）だけ止める。Issues の表のタイトル（`b:`）は作業机の開け閉めに関係なく出す。
  * key の無い出来事（Esc・外のクリックなど）は閉じる側なので止めない。
@@ -392,7 +401,7 @@ function titleTipNext(state, ev) {
  */
 function titleTipDisabled(key, view) {
     const v = view || {};
-    if (!key || /^b:/.test(String(key))) return false;
+    if (!key || isBoardTipKey(key)) return false;
     return Boolean(v.wide) && !v.inboxOpen;
 }
 
@@ -497,11 +506,11 @@ function renderMiniMarkdown(src) {
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 };

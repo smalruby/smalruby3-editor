@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 } = require('../src/monitor-inbox');
 
@@ -304,6 +304,14 @@ test('titleTipDisabled: 幅の広い画面で作業机を閉じているとき�
     assert.strictEqual(titleTipDisabled('i:1', { wide: false, inboxOpen: false }), false);
     // key の無い出来事（Esc・外のクリックなど）は止めない（閉じる側なので通す）
     assert.strictEqual(titleTipDisabled(null, closedWide), false);
+});
+
+test('isBoardTipKey: Issues の表のタイトル（b:）だけ true（#2819）', () => {
+    assert.strictEqual(isBoardTipKey('b:12'), true);
+    assert.strictEqual(isBoardTipKey('b:e:10'), true);
+    assert.strictEqual(isBoardTipKey('i:12'), false);
+    assert.strictEqual(isBoardTipKey('q:12'), false);
+    assert.strictEqual(isBoardTipKey(null), false);
 });
 
 test('titleTipPlace: 下に入ればタイトルの下、入らなければ上。画面の端からはみ出さない', () => {
