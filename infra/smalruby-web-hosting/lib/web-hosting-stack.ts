@@ -178,8 +178,8 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
      * `x.preview.smalruby.app` は応答されないので、いまの配信には何も起きない。
      *
      * apex（`preview.smalruby.app`）の A / AAAA はここでは作らない。委任の NS と同じ名前には、
-     * Route 53 が A / AAAA を置かせない（conflicting RRSet of type NS）。委任を消す段（#2883）で、
-     * 委任を消すのと同じ流れで親に作る。
+     * Route 53 が A / AAAA を置かせない（conflicting RRSet of type NS）。委任を消す段（#2881）で、
+     * 委任を消すのと同じ流れで親に作る（子のゾーンだけにする #2883 まで待つと引けない時間ができる）。
      */
     private mirrorPreviewRecordsToSiteZone(): void {
         const siteZone = route53.PublicHostedZone.fromHostedZoneAttributes(this, 'SiteZoneRef', {

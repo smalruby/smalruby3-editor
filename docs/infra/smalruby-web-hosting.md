@@ -152,7 +152,7 @@ stg のスタックは `smalruby.app` のゾーン（prod のスタックの `Si
 | 名前 | 型 | TTL | いま親に置くか | 内容 |
 |---|---|---|---|---|
 | `_28c9….preview.smalruby.app` | CNAME | 60 | 置く（論理 ID `PreviewCertificateValidationInSiteZone`） | `PreviewCertificate` の DNS 検証。値は定数 `PREVIEW_CERTIFICATE_VALIDATION_RECORD`（`DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンの値を写した） |
-| `preview.smalruby.app` | A / AAAA | — | **置かない** | 親に同じ名前の委任（NS）があるあいだ、Route 53 は同じ名前に A / AAAA を置かせない。委任を消す段（#2883）で、委任を消すのと同じ流れで親に作る |
+| `preview.smalruby.app` | A / AAAA | — | **置かない** | 親に同じ名前の委任（NS）があるあいだ、Route 53 は同じ名前に A / AAAA を置かせない。委任を消す段（#2881）で、委任を消すのと同じ流れで親に作る（子のゾーンだけにする段はそのあとなので、そこまで待つと引けない時間ができる） |
 
 - 親に `preview` の委任があるあいだ、親に置いた `x.preview.smalruby.app` は応答されない（委任が勝つ）ので、いまの配信には何も起きない。
 - 委任を消す段の注意: A / AAAA を親に作れるのは委任の NS を消したあと。NS は prod のスタック（`SITE_DELEGATIONS`）、
