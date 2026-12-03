@@ -122,10 +122,21 @@
 | 保存の状態 | `.save-status`（0.75rem・白・不透明度 0.9）。Google ドライブの保存の失敗は `.save-directly-button-auth-error`（オレンジで点滅） | `menu-bar.css` | `Google Drive save status`・`improved auth_error UX` |
 | 読み取り専用の題 | Google ドライブの読み取り専用のプロジェクトでは題を押せない（`.title-field:disabled`: 枠を実線・不透明度 0.7） | `project-title-input.css` | `read-only project title for Google Drive` |
 | 新しい版のお知らせ | 緑の吹き出し（`.update-tooltip`: 地 `$ui-green`・ホバー `$ui-green-2`・角丸 0.5rem） | `menu-bar.css` | `version update notification` |
-| smalrubot | ファームウェアを書きこむメニュー（2 本目の区切りのあとの `.file-group` に `.no-offset` で置く） | `menu-bar.jsx` | `smalrubot firmware menu` |
+| アーテックロボ | 拡張機能を読みこんだときだけ出るメニュー（2 本目の区切りのあとの `.file-group` に `.no-offset` で置く）。中身は使い方の 2 択（つないで動かす／書きこんで動かす）と入出力の設定。ファームウェアの書きこみは置かない（先生の作業なので、接続の画面の「先生用」と失敗の画面だけ）。値は下の「使い方を選ぶ項目と札」 | `menu-bar.jsx`・`studuino-mode-menu/` | `smalrubot firmware menu`・`studuino mode menu` |
 | 甲子園 | 甲子園の拡張を読み込んだときだけ出るメニュー（同じ `.file-group` に `.no-offset` で置く） | `menu-bar.jsx` | マーカー無し |
 | ようこそ | 「?」の左の吹き出し | `menu-bar.jsx` | `welcome tooltip` |
 | 低い画面での圧縮 | 高さ 800px 以下で、メニューバーと項目を 2.5rem（40px）に縮める | `menu-bar.css`・`gui.css` | `narrow-height menu bar compression`（`menu-bar.css`）・`narrow-height vertical chrome compression`（`gui.css`） |
+
+### 使い方を選ぶ項目と札（アーテックロボ。`studuino-mode-menu/studuino-mode-menu.css`）
+
+モードのように「2 つのうち、いまどちらか」を選ぶ項目と、それをメニューバーで見せる札。
+
+| 部分 | 値 | 理由 |
+|---|---|---|
+| 項目（`.mode-item`） | 上流の `.menu-item` に重ねる。行の高さ 1.4・折り返す・余白 0.5rem 10px・高さ 2.75rem 以上 | 名前と一行の説明を出すので、上流の 34px の 1 行に収まらない。押せる所は 44px 以上 |
+| いまの使い方の印 | 設定のメニューと同じ `check.svg`（選ばれていないときは `visibility: hidden` で場所だけ取る）を左に置き、その右に名前と説明を縦に並べる。中の要素に `role="menuitemradio"`・`aria-checked` | 色だけで伝えない。設定のメニューと同じ印にする |
+| 名前 / 説明 | 名前は上流の項目のまま（0.75rem の太字）。説明は 0.6875rem・太さふつう・不透明度 0.9 | 名前で選び、説明で「何が変わるか」を読む |
+| メニューバーの札（`.chip`） | 名前（「アーテックロボ」）と下向きの三角の間。地 `$ui-white`・文字 `$color-primary` の 0.6875rem 太字・角丸 999px・余白 0 0.5rem・行の高さ 1.25rem・折り返さない | メニューを開かなくても、いまの使い方が分かる。紫の文字は白に 4.7:1 |
 
 ## 独自の画面で使う形
 
