@@ -123,6 +123,32 @@ $language-band-height: 1.75rem;
     top: calc(3rem + $language-band-height);
 }
 
+/* The command list (Issue #2777. docs/design-system/components/command-list.md): a column left of
+   the editor, which moves right by its width; on a phone or beside a narrow editor, a drawer over
+   the editor. */
+.commandListSlot {
+    position: absolute;
+    top: 3rem; /* under the toolbar */
+    left: 0;
+    bottom: 0;
+    width: $size-command-list-width;
+    z-index: 2;
+}
+
+.commandListSlotWithBand {
+    top: calc(3rem + $language-band-height);
+}
+
+.commandListSlotOverlay {
+    width: min(82%, 17.5rem);
+    z-index: 10;
+    box-shadow: 4px 0 16px hsla(0, 0%, 0%, 0.18);
+}
+
+.editorWrapperWithCommandList {
+    left: $size-command-list-width;
+}
+
 /* Override Monaco Editor find widget position */
 .editorWrapper :global(.monaco-editor .find-widget) {
     right: 48px !important;

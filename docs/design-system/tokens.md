@@ -201,6 +201,8 @@
 | `$size-stepper-marker` / `$size-stepper-line` | `1.625rem`（26px）/ `2px` | 縦のステッパーの番号の丸の大きさと、枠・丸の輪・縦の線の太さ |
 | `$size-tab-min-width` | `5rem`（80px） | クラス管理のタブの最小の幅。「形」のような短いラベルのタブも押しやすい幅にそろえる |
 | `$size-ai-border` | `2px` | AI を使うボタンの虹色の枠の太さ（ふつうのボタンの枠は 1px。細いと虹が見えにくいので太くする） |
+| `$size-command-list-width` / `$space-command-list-row` / `$size-category-bar` | `15rem`（240px）/ `0.25rem`（4px）/ `4px` | 命令一覧の幅・行の上下の余白・行の左のなかまの色の帯（[`components/command-list.md`](components/command-list.md)） |
+| `$size-touch-target` | `2.75rem`（44px） | 指で押す所の最小の大きさ（スマホ・引き出しの行とボタン。WCAG 2.5.5） |
 | `$font-size-xsmall` | `0.625rem` | 入力欄のラベル・バッジ |
 | `$font-size-small` | `$menu-bar-standard-font-size` | メニューバー・タブ |
 | `$font-size-dialog` | `0.85rem` | ダイアログの本文・ボタン |

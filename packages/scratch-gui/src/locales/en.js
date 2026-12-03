@@ -1832,6 +1832,8 @@ export default {
     'gui.rubyToolbar.saveJapaneseProgram': 'Save the Japanese program (.txt)',
     'gui.rubyTab.dnclIndexSettingConfirm':
         'The pasted program says that its array indices start at 1. Write "すべての配列の添字は 1 から始まる。" at the top of the program, so that the indices start at 1?',
+    'gui.rubyTab.dnclBlankError':
+        'Write something in the place of □ (delete □ and write a value, a name or an expression).',
     'gui.rubyTab.dnclForbiddenPrefixError': '"{name}" cannot be used in a variable in the Japanese tab.',
     'gui.rubyTab.dnclPostTestLoopError':
         'A post-test loop (a loop that runs once before it checks the condition) cannot be written in Japanese. Write the first run before the loop, then make it a "〜の間繰り返す" loop. You can write it in the Ruby tab.',
@@ -2217,4 +2219,18 @@ export default {
     'gui.classroom.gradingRubric.summaryExamples': 'Right grades given: {done}/{total}',
     'gui.classroom.gradingRubric.summaryFairness': 'Answered {count} questions',
     'gui.classroom.gradingRubric.summarySentences': 'The sentences are saved.',
+    'gui.rubyToolbar.commandList': 'Command list',
+    'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
+    'gui.commandList.title': 'Commands',
+    'gui.commandList.close': 'Close the commands',
+    'gui.commandList.search': 'Find a command (e.g. repeat, display)',
+    'gui.commandList.empty': 'No command matches. Try other words.',
+    'gui.commandList.statement': 'stmt',
+    'gui.commandList.value': 'value',
+    'gui.commandList.category.control': 'Control',
+    'gui.commandList.category.operators': 'Operators',
+    'gui.commandList.category.variables': 'Variables',
+    'gui.commandList.category.lists': 'Arrays',
+    'gui.commandList.category.functions': 'Functions',
+    'gui.commandList.category.console': 'Display and input',
 };
