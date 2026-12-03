@@ -613,6 +613,9 @@ export class ClassroomStack extends cdk.Stack {
     }));
     this.submissionsBucket.grantPut(handlerFn);
     this.submissionsBucket.grantRead(handlerFn);
+    // Replacing a submission deletes the previous one's files (#2854). Without
+    // this the best-effort deletes failed silently and left them to lifecycle.
+    this.submissionsBucket.grantDelete(handlerFn);
     this.sharedBucket.grantPut(handlerFn);
     this.sharedBucket.grantRead(handlerFn);
     this.sharedBucket.grantDelete(handlerFn);
@@ -1006,6 +1009,14 @@ export class ClassroomStack extends cdk.Stack {
     this.api.addRoutes({
       path: '/classrooms/{classroomId}/submissions/{submissionId}',
       methods: [apigatewayv2.HttpMethod.PATCH],
+      integration,
+    });
+
+    // Student (session token): confirm a submission once its project.sb3 is
+    // uploaded; only then is the previous submission deleted (#2854).
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/submissions/{submissionId}/complete',
+      methods: [apigatewayv2.HttpMethod.POST],
       integration,
     });
 

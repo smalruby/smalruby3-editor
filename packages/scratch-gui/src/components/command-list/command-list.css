@@ -1,0 +1,153 @@
+@import '../../css/colors.css';
+@import '../../css/units.css';
+@import '../../css/smalruby-tokens.css';
+
+/* The command list beside the editor (docs/design-system/components/command-list.md).
+   It fills the place the editor gives it; the place (beside or a drawer) is the editor's. */
+.command-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background-color: $color-surface;
+    color: $color-text;
+    border-right: 1px solid $color-border;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    padding: $space-small $space-medium;
+    border-bottom: 1px solid $color-border;
+}
+
+.title {
+    flex: 1;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+}
+
+.close {
+    width: $size-touch-target;
+    height: $size-touch-target;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* The box that narrows the list: the form of the input of the design system, the purple border
+   and ring on hover and focus. */
+.search {
+    margin: $space-small $space-medium;
+    padding: 0.3125rem $space-medium;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+    font-size: $font-size-small;
+    outline: 2px solid transparent;
+}
+
+.search:hover,
+.search:focus {
+    border-color: $color-primary;
+}
+
+.search:focus {
+    box-shadow: 0 0 0 0.25rem $color-primary-transparent;
+}
+
+.list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: $space-medium;
+}
+
+.empty {
+    margin: 0;
+    padding: $space-medium;
+    font-size: $font-size-small;
+}
+
+.category {
+    margin-top: $space-small;
+}
+
+.category-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0;
+    padding: $space-small 0.625rem;
+    font-size: 0.71875rem;
+    font-weight: $font-weight-bold;
+    letter-spacing: 0.04em;
+}
+
+.category-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: $radius-round;
+    background-color: var(--command-list-category-color);
+}
+
+/* A command: what one writes, as it is, in the font of the editor, with the color of its
+   category in a bar at its left and a mark of a statement or a value at its right. */
+.command {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+    width: 100%;
+    padding: $space-command-list-row 0.625rem $space-command-list-row $space-medium;
+    border: 0;
+    border-left: $size-category-bar solid var(--command-list-category-color);
+    background-color: transparent;
+    color: $color-text;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.command:hover,
+.command:focus-visible {
+    background-color: $looks-light-transparent;
+    outline: none;
+}
+
+.command-text {
+    flex: 1;
+    min-width: 0;
+    font-family: Monaco, Menlo, Consolas, 'source-code-pro', monospace;
+    font-size: 0.78125rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    color: hsla(0, 0%, 16%, 1);
+}
+
+.kind {
+    flex: none;
+    margin-top: 2px;
+    padding: 0 $space-small;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    font-size: $font-size-xsmall;
+}
+
+/* A drawer over the editor (a phone, a narrow editor): a finger presses at least 44px. */
+.overlay .command {
+    align-items: center;
+    min-height: $size-touch-target;
+}
+
+.overlay .search {
+    min-height: $size-touch-target;
+}

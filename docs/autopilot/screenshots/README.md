@@ -25,3 +25,4 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-desk-dragging.png` | 仕切りをドラッグしているところ。仕切りが AI の色になり、下に「684px · 49%」（#2681） |
 | `monitor-desk-closed.png` | 仕切りを左端まで引いて閉じたところ。机のアイコンと件数の帯（#2681） |
 | `monitor-desk-phone.png` | スマホの幅（390px）。仕切りは出さず、タブは「作業机」「Issues」のアイコンつき（#2681） |
+| `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 「答えが要る」の質問（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |

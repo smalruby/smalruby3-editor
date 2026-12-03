@@ -1,9 +1,11 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import SharedAssignmentCatalog from '../../../src/components/classroom-modal/shared-assignment-catalog.jsx';
+import SharedAssignmentCatalog, {
+    TAG_FILTER_DELAY_MS,
+} from '../../../src/components/classroom-modal/shared-assignment-catalog.jsx';
 
 const item = (over = {}) => ({
     sharedId: 's1',
@@ -67,6 +69,8 @@ const renderCatalog = (shared) =>
 
 const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
+const openMoreMenu = () => fireEvent.click(byTestId('shared-detail-more-menu'));
+
 describe('SharedAssignmentCatalog (issue #1070)', () => {
     test('renders catalog cards with author and reuse count', () => {
         renderCatalog(sharedState());
@@ -77,21 +81,110 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(card.textContent).toContain('4');
     });
 
-    test('applies attribute filters through the hook', () => {
+    test('a choice filters at once; there is no［絞り込む］button (#2789 A6)', () => {
         const shared = sharedState();
         renderCatalog(shared);
+        expect(byTestId('shared-catalog-filter-apply')).not.toBeInTheDocument();
         fireEvent.change(byTestId('shared-catalog-filter-level'), { target: { value: 'junior-high' } });
+        expect(shared.handleApplyCatalogFilters).toHaveBeenLastCalledWith({ schoolLevel: 'junior-high' });
         fireEvent.change(byTestId('shared-catalog-filter-subject'), {
             target: { value: '技術・家庭（技術分野）' },
         });
-        fireEvent.change(byTestId('shared-catalog-filter-tag'), { target: { value: '甲子園' } });
-        fireEvent.click(byTestId('shared-catalog-filter-apply'));
-
-        expect(shared.handleApplyCatalogFilters).toHaveBeenCalledWith({
+        expect(shared.handleApplyCatalogFilters).toHaveBeenLastCalledWith({
             schoolLevel: 'junior-high',
             subject: '技術・家庭（技術分野）',
-            tag: '甲子園',
         });
+        fireEvent.change(byTestId('shared-catalog-filter-grade'), { target: { value: '2' } });
+        expect(shared.handleApplyCatalogFilters).toHaveBeenLastCalledWith({
+            schoolLevel: 'junior-high',
+            subject: '技術・家庭（技術分野）',
+            grade: '2',
+        });
+    });
+
+    test('the tag filters after typing pauses, or at once on Enter (#2789 A6)', () => {
+        jest.useFakeTimers();
+        try {
+            const shared = sharedState();
+            renderCatalog(shared);
+            fireEvent.change(byTestId('shared-catalog-filter-tag'), { target: { value: '甲子' } });
+            fireEvent.change(byTestId('shared-catalog-filter-tag'), { target: { value: '甲子園' } });
+            expect(shared.handleApplyCatalogFilters).not.toHaveBeenCalled();
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS);
+            });
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledTimes(1);
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledWith({ tag: '甲子園' });
+
+            fireEvent.change(byTestId('shared-catalog-filter-tag'), { target: { value: 'メッシュ' } });
+            fireEvent.keyDown(byTestId('shared-catalog-filter-tag'), { key: 'Enter' });
+            expect(shared.handleApplyCatalogFilters).toHaveBeenLastCalledWith({ tag: 'メッシュ' });
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS);
+            });
+            // The pending timer was cancelled by Enter.
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('the tag waits for an IME conversion to finish; its Enter does not filter (#2789)', () => {
+        jest.useFakeTimers();
+        try {
+            const shared = sharedState();
+            renderCatalog(shared);
+            const input = byTestId('shared-catalog-filter-tag');
+            fireEvent.compositionStart(input);
+            fireEvent.change(input, { target: { value: 'こうしえん' } });
+            fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS * 2);
+            });
+            expect(shared.handleApplyCatalogFilters).not.toHaveBeenCalled();
+
+            fireEvent.change(input, { target: { value: '甲子園' } });
+            fireEvent.compositionEnd(input, { target: { value: '甲子園' } });
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS);
+            });
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledTimes(1);
+            expect(shared.handleApplyCatalogFilters).toHaveBeenCalledWith({ tag: '甲子園' });
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('a pending tag filter is dropped when the tab changes (#2789)', () => {
+        jest.useFakeTimers();
+        try {
+            const shared = sharedState();
+            renderCatalog(shared);
+            fireEvent.change(byTestId('shared-catalog-filter-tag'), { target: { value: '甲子園' } });
+            fireEvent.click(byTestId('shared-catalog-tab-mine'));
+            act(() => {
+                jest.advanceTimersByTime(TAG_FILTER_DELAY_MS);
+            });
+            expect(shared.handleCatalogTabChange).toHaveBeenCalledWith('mine');
+            expect(shared.handleApplyCatalogFilters).not.toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('the filters stay enabled while the list loads, so typing is not cut off (#2789)', () => {
+        renderCatalog(sharedState({ catalogLoading: true }));
+        expect(byTestId('shared-catalog-filter-tag')).not.toBeDisabled();
+        expect(byTestId('shared-catalog-filter-level')).not.toBeDisabled();
+        expect(byTestId('shared-catalog-filter-grade')).not.toBeDisabled();
+    });
+
+    test('every filter has a visible label (#2789 A6・R1)', () => {
+        renderCatalog(sharedState());
+        expect(screen.getByLabelText('School level')).toBe(byTestId('shared-catalog-filter-level'));
+        expect(screen.getByLabelText('Subject')).toBe(byTestId('shared-catalog-filter-subject'));
+        expect(screen.getByLabelText('Grade')).toBe(byTestId('shared-catalog-filter-grade'));
+        expect(screen.getByLabelText('Tag')).toBe(byTestId('shared-catalog-filter-tag'));
     });
 
     test('opening a card requests its detail; import passes the current group', () => {
@@ -127,19 +220,34 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         );
     });
 
-    test('strangers get a report flow; the reason is required', () => {
+    test('strangers report from ⋮ in a small dialog with a labelled reason (#2789 A7)', () => {
         const shared = sharedState({ sharedDetail: detail() });
         renderCatalog(shared);
+        expect(byTestId('shared-report-form')).not.toBeInTheDocument();
+        openMoreMenu();
+        expect(byTestId('shared-detail-unlist')).not.toBeInTheDocument();
         fireEvent.click(byTestId('shared-detail-report'));
+        expect(byTestId('shared-report-form')).toHaveAttribute('role', 'dialog');
+        expect(screen.getByLabelText('Reason for the report')).toBe(byTestId('shared-report-reason'));
         expect(byTestId('shared-report-submit')).toBeDisabled();
         fireEvent.change(byTestId('shared-report-reason'), { target: { value: '不適切な内容' } });
         fireEvent.click(byTestId('shared-report-submit'));
         expect(shared.handleReportShared).toHaveBeenCalledWith('s1', '不適切な内容');
     });
 
-    test('own published posts offer unlist; own unlisted posts offer republish (no import)', () => {
+    test('the report dialog closes with Cancel', () => {
+        renderCatalog(sharedState({ sharedDetail: detail() }));
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        fireEvent.click(byTestId('shared-report-cancel'));
+        expect(byTestId('shared-report-form')).not.toBeInTheDocument();
+    });
+
+    test('own published posts offer unlist in ⋮; own unlisted posts offer republish (no import)', () => {
         const mine = sharedState({ sharedDetail: detail({ isMine: true }) });
         const { unmount } = renderCatalog(mine);
+        openMoreMenu();
+        expect(byTestId('shared-detail-report')).not.toBeInTheDocument();
         fireEvent.click(byTestId('shared-detail-unlist'));
         expect(mine.handleSetSharedStatus).toHaveBeenCalledWith('s1', 'unlisted');
         unmount();
@@ -149,8 +257,21 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         });
         renderCatalog(unlisted);
         expect(byTestId('shared-detail-import')).not.toBeInTheDocument();
+        openMoreMenu();
         fireEvent.click(byTestId('shared-detail-republish'));
         expect(unlisted.handleSetSharedStatus).toHaveBeenCalledWith('s1', 'published');
+    });
+
+    test('the detail is a sub view: ✕ and［キャンセル］go back to the list (#2789 A2/A3)', () => {
+        const shared = sharedState({ sharedDetail: detail() });
+        renderCatalog(shared);
+        expect(byTestId('shared-catalog-detail').textContent).toContain('ねこあつめ入門');
+        expect(byTestId('shared-detail-close')).toHaveAttribute('aria-label', 'Back to みんなの課題');
+        fireEvent.click(byTestId('shared-detail-close'));
+        fireEvent.click(byTestId('shared-detail-cancel'));
+        expect(shared.handleCloseSharedDetail).toHaveBeenCalledTimes(2);
+        // The list (tabs, filters) is hidden while the detail is open.
+        expect(byTestId('shared-catalog-tab-all')).not.toBeInTheDocument();
     });
 
     test('shows load-more only when a cursor is present', () => {
@@ -163,17 +284,23 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(shared.handleLoadMoreCatalog).toHaveBeenCalled();
     });
 
-    test('the header back button is labelled "Back" and returns to the assignment list (issue #1121)', () => {
+    test('✕ at the top left goes back to the assignment list (#2789 A1)', () => {
         const shared = sharedState();
         renderCatalog(shared);
         const back = byTestId('shared-catalog-close');
-        expect(back).toBeInTheDocument();
-        // Label must read "戻る" (Back), not "キャンセル"/"閉じる".
-        expect(back.textContent).toBe('Back');
+        expect(back).toHaveAttribute('aria-label', 'Back to the assignments');
+        expect(byTestId('shared-catalog').textContent).toContain('Find in みんなの課題');
         // Clicking it only closes the catalog, returning to the assignment
         // board (課題一覧) — it must not navigate to the class list.
         fireEvent.click(back);
         expect(shared.handleCloseCatalog).toHaveBeenCalled();
+    });
+
+    test('the attributes are one quiet line and tags read "#tag" (#2789 A10/A11)', () => {
+        renderCatalog(sharedState());
+        const card = byTestId('shared-catalog-item-s1');
+        expect(card.textContent).toContain('Junior high school・技術・家庭（技術分野）・Grade 1・2');
+        expect(card.textContent).toContain('#甲子園');
     });
 
     test('the catalog tabs are role="tab" and mark the selected one (#1922)', () => {
@@ -189,7 +316,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
             catalogTab: 'mine',
             catalogItems: [item({ status: 'unlisted' })],
         }));
-        expect(byTestId('shared-catalog-filter-apply')).not.toBeInTheDocument();
+        expect(byTestId('shared-catalog-filter-level')).not.toBeInTheDocument();
         expect(byTestId('shared-catalog-item-s1').textContent).toContain('Unlisted');
     });
 
@@ -209,6 +336,9 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         renderCatalog(shared);
         // 推薦済みの注記 + CTA。
         expect(byTestId('shared-detail-recommended-note')).toBeInTheDocument();
+        openMoreMenu();
+        // 「みんなの課題に公開」is the first item of ⋮ (#2789 A3).
+        expect(byTestId('shared-detail-more-menu-list').firstChild).toBe(byTestId('shared-detail-broaden'));
         fireEvent.click(byTestId('shared-detail-broaden'));
         expect(shared.handleOpenBroaden).toHaveBeenCalledWith(
             expect.objectContaining({ sharedId: 's1' }),
@@ -218,6 +348,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     test('公開項目や他人の詳細には broaden CTA を出さない (#1110)', () => {
         const publicMine = sharedState({ sharedDetail: detail({ isMine: true }) });
         const { unmount } = renderCatalog(publicMine);
+        openMoreMenu();
         expect(byTestId('shared-detail-broaden')).not.toBeInTheDocument();
         unmount();
 
@@ -225,6 +356,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
             sharedDetail: detail({ isMine: false, visibility: 'limited' }),
         });
         renderCatalog(someoneElses);
+        openMoreMenu();
         expect(byTestId('shared-detail-broaden')).not.toBeInTheDocument();
     });
 

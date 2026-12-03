@@ -174,14 +174,8 @@ const useStudentSubmit = ({
             const submitProjectTitle = projectTitle || 'Untitled';
             const { blobs: screenshotBlobs, labels: screenshotLabels } = await captureBlockScreenshots();
 
-            const submissionData = await classroomAPI.createSubmission(
-                classroomState.sessionToken,
-                classroomState.classroomId,
-                submitProjectTitle,
-                screenshotBlobs.length,
-                screenshotLabels,
-            );
-
+            // Save and check the size before the server has a record (#2855):
+            // a too-large project must not leave a submission behind.
             setSubmitProgress({ current: 0, total: 1, label: 'project' });
             const sb3Data = await vm.saveProjectSb3();
             const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -198,6 +192,19 @@ const useStudentSubmit = ({
                     ),
                 );
             }
+
+            // `confirm`: the server keeps the previous submission until the
+            // upload is confirmed below, so a failed upload leaves no submission
+            // the teacher cannot open (#2855).
+            const submissionData = await classroomAPI.createSubmission(
+                classroomState.sessionToken,
+                classroomState.classroomId,
+                submitProjectTitle,
+                screenshotBlobs.length,
+                screenshotLabels,
+                { confirm: true },
+            );
+
             await classroomAPI.uploadToPresignedUrl(submissionData.uploadUrl, sb3Data, 'application/octet-stream');
 
             if (thumbnailDataUrl) {
@@ -217,8 +224,14 @@ const useStudentSubmit = ({
                 );
             }
 
+            const completed = await classroomAPI.completeSubmission(
+                classroomState.sessionToken,
+                classroomState.classroomId,
+                submissionData.submissionId,
+            );
+
             setSubmitProgress(null);
-            dispatch(setSubmissionStatus('submitted', submissionData.submittedAt));
+            dispatch(setSubmissionStatus('submitted', completed?.submittedAt || submissionData.submittedAt));
             // The manually picked thumbnail is consumed by this submission. Clear it so a
             // later submit auto-captures the then-current stage frame unless re-picked (#631).
             dispatch(clearSubmissionThumbnail());

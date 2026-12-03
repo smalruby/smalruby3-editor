@@ -14,6 +14,8 @@ const PROBLEM_KINDS = [
     { id: 'wrong-answer', label: '答えが合わない', starter: '〜になるはずなのに、〜と表示される' },
     { id: 'how-write', label: 'どう書けばいいかわからない', starter: '〜するには、どう書けばいい？' },
     { id: 'how-think', label: '問題の考え方がわからない', starter: '〜を求める問題で、どう考えればいいかわからない' },
+    // A student studying for the test wants a problem like it to practice (#2661).
+    { id: 'exam-practice', label: '試験に近い問題で練習したい', starter: '共通テストの〜のような問題で練習したい' },
 ];
 
 // The kinds each tab offers, in order.

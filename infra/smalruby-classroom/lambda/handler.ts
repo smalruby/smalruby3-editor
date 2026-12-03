@@ -50,6 +50,11 @@ import {
   unreturnedDeltaOnSubmit,
   unreturnedDeltaOnUpdate,
 } from './unreturned-count-lib';
+import {
+  SUBMISSION_STATUS_UPLOADING,
+  isCommittedSubmission,
+  latestCommittedSubmission,
+} from './submission-lib';
 
 // --- Configuration ---
 
@@ -1224,6 +1229,23 @@ async function adjustUnreturnedCount(classroomId: string, delta: number): Promis
 }
 
 /**
+ * 1 つの席の提出を全部読む（GSI。ふつうは 0〜2 件）。新しい GUI の提出は、確定するまで
+ * `uploading` の行と前の提出が並ぶので（#2854）、`Limit: 1` で読まない（GSI の同じキーの
+ * 並びは決まっていない）。確定した提出だけが要るときは `latestCommittedSubmission` で選ぶ。
+ * @param classroomId - 課題
+ * @param memberId - 席
+ * @returns その席の提出
+ */
+async function querySeatSubmissions(classroomId: string, memberId: string): Promise<Record<string, unknown>[]> {
+  return queryAll({
+    TableName: SUBMISSIONS_TABLE,
+    IndexName: 'classroomId-memberId-index',
+    KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
+    ExpressionAttributeValues: { ':cid': classroomId, ':mid': memberId },
+  });
+}
+
+/**
  * その席に返却していない提出があるか（#1972。席の在・不在が変わるときに使う）。
  * 1 つの席の提出だけを GSI で読む（ふつうは 0〜1 件）。
  * @param classroomId - 課題
@@ -1670,17 +1692,9 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         classroom.classroomId as string,
       );
       for (const priorClassroom of prior) {
-        const subResult = await docClient.send(new QueryCommand({
-          TableName: SUBMISSIONS_TABLE,
-          IndexName: 'classroomId-memberId-index',
-          KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-          ExpressionAttributeValues: {
-            ':cid': priorClassroom.classroomId,
-            ':mid': memberId,
-          },
-          Limit: 1,
-        }));
-        const sub = subResult.Items?.[0];
+        const sub = latestCommittedSubmission(
+          await querySeatSubmissions(priorClassroom.classroomId as string, memberId),
+        );
         if (sub && sub.status === 'returned' && sub.teacherComment) {
           previousComment = {
             assignmentName: priorClassroom.assignmentName || null,
@@ -1793,6 +1807,8 @@ async function handleListMembers(identity: TeacherIdentity, classroomId: string)
   // Build submission map: memberId → latest submission
   const submissionMap = new Map<string, { submittedAt: string; status: string }>();
   for (const sub of (submissionsResult.Items || [])) {
+    // Not yet uploaded (#2854): the seat still shows its previous submission.
+    if (!isCommittedSubmission(sub)) continue;
     const existing = submissionMap.get(sub.memberId as string);
     if (!existing || (sub.submittedAt as string) > existing.submittedAt) {
       submissionMap.set(sub.memberId as string, {
@@ -2449,42 +2465,18 @@ async function handleCreateSubmission(
     throw new NotFoundError('This classroom is no longer active');
   }
 
-  // Single-submission model: find and clean up previous submission
-  const prevResult = await docClient.send(new QueryCommand({
-    TableName: SUBMISSIONS_TABLE,
-    IndexName: 'classroomId-memberId-index',
-    KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-    ExpressionAttributeValues: { ':cid': classroomId, ':mid': memberId },
-    Limit: 1,
-  }));
+  // Single-submission model. A new GUI that confirms after uploading (#2854)
+  // keeps the previous submission until /complete, so a failed upload never
+  // leaves the seat with a "submitted" row whose project.sb3 is missing; only
+  // unconfirmed `uploading` leftovers go now. An older GUI (no `confirm`)
+  // replaces every row of the seat right away, as before.
+  const confirm = body.confirm === true;
+  const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
   // A teacher's "hide from classmates" survives a resubmission (#1239): the
   // student must not be able to lift it by submitting again.
-  let hiddenFromPeers = false;
-  let deletedPrevious: Record<string, unknown> | null = null;
-  if (prevResult.Items && prevResult.Items.length > 0) {
-    const prev = prevResult.Items[0];
-    const prevId = prev.submissionId as string;
-    hiddenFromPeers = prev.hiddenFromPeers === true;
-    const prevScreenshots = (prev.screenshotCount as number) || 0;
-    // Delete old S3 objects (best-effort)
-    const deleteKeys = [
-      `${classroomId}/${prevId}/project.sb3`,
-      `${classroomId}/${prevId}/thumbnail.png`,
-      ...Array.from({ length: prevScreenshots }, (_, i) => `${classroomId}/${prevId}/screenshot-${i}.png`),
-    ];
-    await Promise.allSettled(
-      deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
-    );
-    // Delete old DynamoDB record. ALL_OLD tells whether this request really
-    // removed it and what its status was, for unreturnedCount (#1972) — the
-    // GSI read above is eventually consistent and may predate a return.
-    const deleted = await docClient.send(new DeleteCommand({
-      TableName: SUBMISSIONS_TABLE,
-      Key: { classroomId, submissionId: prevId },
-      ReturnValues: 'ALL_OLD',
-    }));
-    deletedPrevious = (deleted?.Attributes as Record<string, unknown> | undefined) || null;
-  }
+  const hiddenFromPeers = latestCommittedSubmission(seatSubmissions)?.hiddenFromPeers === true;
+  const replaced = seatSubmissions.filter(item => !confirm || !isCommittedSubmission(item));
+  const deletedPrevious = await deleteSubmissions(classroomId, replaced, confirm);
 
   const submissionId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2541,7 +2533,7 @@ async function handleCreateSubmission(
       screenshotCount,
       ...(screenshotLabels ? { screenshotLabels } : {}),
       ...(hiddenFromPeers ? { hiddenFromPeers } : {}),
-      status: 'submitted',
+      status: confirm ? SUBMISSION_STATUS_UPLOADING : 'submitted',
       submittedAt: now,
       updatedAt: now,
       ttl: Math.floor(Date.now() / 1000) + SUBMISSION_TTL_SECONDS,
@@ -2550,7 +2542,10 @@ async function handleCreateSubmission(
 
   // The submitter holds a live session, so the seat is occupied: the new
   // submission counts, minus the replaced one if it was still unreturned.
-  await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
+  // A confirmed submission counts only once /complete makes it `submitted`.
+  if (!confirm) {
+    await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
+  }
 
   return {
     statusCode: 201,
@@ -2561,8 +2556,158 @@ async function handleCreateSubmission(
       screenshotUploadUrls,
       projectName,
       submittedAt: now,
+      ...(confirm ? { status: SUBMISSION_STATUS_UPLOADING } : {}),
     }),
   };
+}
+
+/**
+ * Delete submissions of one seat: the row first, then its S3 objects
+ * (best-effort), so a failure in between never leaves a row whose files are gone.
+ * @param classroomId - assignment
+ * @param items - rows to delete
+ * @param onlyUploading - delete a row only while it is still `uploading` (its
+ *   files too). The rows come from an eventually consistent GSI read, so one
+ *   that looks `uploading` may have been confirmed meanwhile (#2854).
+ * @returns the newest committed row this request really removed (ALL_OLD), for
+ *   unreturnedCount (#1972) — the GSI read is eventually consistent and may
+ *   predate a return — or null when none was removed
+ */
+async function deleteSubmissions(
+  classroomId: string, items: Record<string, unknown>[], onlyUploading = false,
+): Promise<Record<string, unknown> | null> {
+  const removed: Record<string, unknown>[] = [];
+  for (const item of items) {
+    const prevId = item.submissionId as string;
+    let old: Record<string, unknown> | undefined;
+    try {
+      const deleted = await docClient.send(new DeleteCommand({
+        TableName: SUBMISSIONS_TABLE,
+        Key: { classroomId, submissionId: prevId },
+        ...(onlyUploading ? {
+          ConditionExpression: '#st = :uploading',
+          ExpressionAttributeNames: { '#st': 'status' },
+          ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
+        } : {}),
+        ReturnValues: 'ALL_OLD',
+      }));
+      old = deleted?.Attributes as Record<string, unknown> | undefined;
+    } catch (err) {
+      if (!onlyUploading || (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+      continue;
+    }
+    if (old) removed.push(old);
+    const prevScreenshots = ((old || item).screenshotCount as number) || 0;
+    const deleteKeys = [
+      `${classroomId}/${prevId}/project.sb3`,
+      `${classroomId}/${prevId}/thumbnail.png`,
+      ...Array.from({ length: prevScreenshots }, (_, i) => `${classroomId}/${prevId}/screenshot-${i}.png`),
+    ];
+    await Promise.allSettled(
+      deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
+    );
+  }
+  return latestCommittedSubmission(removed);
+}
+
+/** True when S3 reports the object as missing (HeadObject has no body, so only the status tells). */
+function isS3NotFound(err: unknown): boolean {
+  const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return e?.name === 'NotFound' || e?.name === 'NoSuchKey' || e?.$metadata?.httpStatusCode === 404;
+}
+
+/**
+ * Confirm a submission once its project.sb3 is in S3 (#2854). Only then does
+ * it become `submitted` (submittedAt = now), the seat's earlier submissions
+ * (and unconfirmed `uploading` rows created before this one) are deleted, and
+ * unreturnedCount moves by the same rule as an unconfirmed create. Confirming
+ * an already confirmed submission returns it unchanged. The caller has
+ * matched the session to `classroomId`.
+ */
+async function handleCompleteSubmission(
+  classroomId: string, memberId: string, submissionId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const classroomResult = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE,
+    Key: { classroomId },
+  }));
+  if (!classroomResult.Item || classroomResult.Item.status !== 'active') {
+    throw new NotFoundError('This classroom is no longer active');
+  }
+
+  const found = await docClient.send(new GetCommand({
+    TableName: SUBMISSIONS_TABLE,
+    Key: { classroomId, submissionId },
+  }));
+  const row = found.Item as Record<string, unknown> | undefined;
+  // Another seat's submission is hidden behind the same 404 as a missing one.
+  if (!row || row.memberId !== memberId) {
+    throw new NotFoundError('Submission not found');
+  }
+  const completed = (item: Record<string, unknown>): APIGatewayProxyStructuredResultV2 => ({
+    statusCode: 200,
+    body: JSON.stringify({
+      submissionId,
+      projectName: item.projectName,
+      status: item.status,
+      submittedAt: item.submittedAt,
+    }),
+  });
+  if (isCommittedSubmission(row)) return completed(row);
+
+  try {
+    await s3Client.send(new HeadObjectCommand({
+      Bucket: SUBMISSIONS_BUCKET,
+      Key: `${classroomId}/${submissionId}/project.sb3`,
+    }));
+  } catch (err) {
+    if (isS3NotFound(err)) throw new ConflictError('The project file has not been uploaded');
+    throw err;
+  }
+
+  const createdAt = String(row.submittedAt || '');
+  const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
+  const earlier = seatSubmissions.filter(item =>
+    item.submissionId !== submissionId
+    && (isCommittedSubmission(item) || String(item.submittedAt || '') < createdAt));
+  // The teacher may have hidden the previous submission while this one was
+  // uploading; the hide must survive the replacement (#1239).
+  const hiddenFromPeers = row.hiddenFromPeers === true
+    || latestCommittedSubmission(earlier)?.hiddenFromPeers === true;
+
+  const now = new Date().toISOString();
+  let updated: Record<string, unknown>;
+  try {
+    const result = await docClient.send(new UpdateCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${hiddenFromPeers ? ', hiddenFromPeers = :hp' : ''}`,
+      // Only the request that moves it out of `uploading` deletes the
+      // previous submission and counts it (a double click must not count twice).
+      ConditionExpression: '#st = :uploading',
+      ExpressionAttributeNames: { '#st': 'status' },
+      ExpressionAttributeValues: {
+        ':st': 'submitted', ':sa': now, ':ua': now, ':uploading': SUBMISSION_STATUS_UPLOADING,
+        ...(hiddenFromPeers ? { ':hp': true } : {}),
+      },
+      ReturnValues: 'ALL_NEW',
+    }));
+    updated = (result?.Attributes as Record<string, unknown> | undefined) || { ...row, status: 'submitted', submittedAt: now };
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+    // Confirmed by a concurrent request, or replaced by a newer submission.
+    const again = await docClient.send(new GetCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+    }));
+    if (again.Item && isCommittedSubmission(again.Item)) return completed(again.Item);
+    throw new NotFoundError('Submission not found');
+  }
+
+  const deletedPrevious = await deleteSubmissions(classroomId, earlier);
+  await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
+
+  return completed(updated);
 }
 
 /** True when a TTL'd row is past its expiry (DynamoDB deletes expired rows lazily). */
@@ -2577,14 +2722,7 @@ function isTtlExpired(item: Record<string, unknown>, nowSec: number): boolean {
 async function findContinuableSubmission(
   classroomId: string, memberId: string, nowSec: number,
 ): Promise<Record<string, unknown> | null> {
-  const result = await docClient.send(new QueryCommand({
-    TableName: SUBMISSIONS_TABLE,
-    IndexName: 'classroomId-memberId-index',
-    KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-    ExpressionAttributeValues: { ':cid': classroomId, ':mid': memberId },
-    Limit: 1,
-  }));
-  const sub = result.Items?.[0];
+  const sub = latestCommittedSubmission(await querySeatSubmissions(classroomId, memberId));
   if (!sub || !sub.s3Key || isTtlExpired(sub, nowSec)) return null;
   return sub;
 }
@@ -2714,7 +2852,7 @@ async function handleListPeerSubmissions(
     KeyConditionExpression: 'classroomId = :cid',
     ExpressionAttributeValues: { ':cid': classroomId },
   });
-  const live = items.filter(item => !isTtlExpired(item, nowSec));
+  const live = items.filter(item => isCommittedSubmission(item) && !isTtlExpired(item, nowSec));
   if (peerView === 'afterSubmit' && !live.some(item => item.memberId === memberId)) {
     throw new PeerViewForbiddenError('not-submitted');
   }
@@ -2758,7 +2896,8 @@ async function handleListSubmissions(
   }));
 
   const submissions = await Promise.all(
-    (result.Items || []).map(async item => {
+    // Not yet uploaded (#2854): the teacher keeps seeing the previous submission.
+    (result.Items || []).filter(isCommittedSubmission).map(async item => {
       let thumbnailUrl: string | null = null;
       let projectUrl: string | null = null;
       if (item.thumbnailS3Key) {
@@ -2822,7 +2961,7 @@ async function handleUpdateSubmission(
     TableName: SUBMISSIONS_TABLE,
     Key: { classroomId, submissionId },
   }));
-  if (!submission.Item) {
+  if (!submission.Item || !isCommittedSubmission(submission.Item)) {
     throw new ValidationError('Submission not found');
   }
 
@@ -3293,18 +3432,8 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
   // student UI knows whether assignment content exists (panel / starter
   // reload) without an extra round-trip.
   let submission: Record<string, unknown> | null = null;
-  const [subResult, classroomResult] = await Promise.all([
-    docClient.send(new QueryCommand({
-      TableName: SUBMISSIONS_TABLE,
-      IndexName: 'classroomId-memberId-index',
-      KeyConditionExpression: 'classroomId = :cid AND memberId = :mid',
-      ExpressionAttributeValues: {
-        ':cid': session.classroomId,
-        ':mid': session.memberId,
-      },
-      ScanIndexForward: false,
-      Limit: 1,
-    })),
+  const [seatSubmissions, classroomResult] = await Promise.all([
+    querySeatSubmissions(session.classroomId, session.memberId),
     docClient.send(new GetCommand({
       TableName: CLASSROOMS_TABLE,
       Key: { classroomId: session.classroomId },
@@ -3328,8 +3457,8 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
     getOwningGroup(classroomResult.Item),
   ]);
 
-  if (subResult.Items && subResult.Items.length > 0) {
-    const item = subResult.Items[0];
+  const item = latestCommittedSubmission(seatSubmissions);
+  if (item) {
     submission = {
       status: item.status,
       submittedAt: item.submittedAt,
@@ -7501,6 +7630,17 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         throw new AuthError('Session does not match this classroom');
       }
       result = await handleCreateSubmission(classroomId, session.memberId, body);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/submissions\/[^/]+\/complete$/.test(path)) {
+      // Student-only (session token): confirm an uploaded submission (#2854).
+      const token = extractBearerToken(event.headers?.authorization);
+      const session = await verifySessionToken(token);
+      const classroomId = event.pathParameters?.classroomId || '';
+      if (session.classroomId !== classroomId) {
+        throw new AuthError('Session does not match this classroom');
+      }
+      const submissionId = event.pathParameters?.submissionId || '';
+      result = await handleCompleteSubmission(classroomId, session.memberId, submissionId);
 
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/peer-submissions$/.test(path)) {
       // Student-only (session token): classmates' submissions for peer view (#1239).
