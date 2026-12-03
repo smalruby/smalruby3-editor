@@ -37,6 +37,13 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 **認証が有効なら Claude が自分で daemon を起動する**（AWS SSO 再認証だけは人間 —
 末尾「起動/再起動は Claude が実行してよい」を参照）。
 
+> **ホストでは起動しない**（#2923）: autopilot は devcontainer（devpod）の中でだけ動かす。
+> ホストには本番のデータ・admin の権限・`cdk deploy` の資格があるので、公開リポジトリの文を読んで動く
+> autopilot を置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+> `cli.js`（`daemon`・各フェーズ）・`autopilot-supervise`・下の `tmp/autopilot_up.sh` は、
+> `/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
+> ホストで頼まれたら、起動せずに `devpod ssh` でコンテナに入ってからにするよう返す。
+
 ### A-1. 前提チェック（揃っているものはスキップ）
 
 ```bash
@@ -78,6 +85,8 @@ AskUserQuestion で**不足しているものだけ**聞く（既定値を推奨
 # autopilot daemon 起動スクリプト（autopilot スキルが生成。人間 or Claude が実行）
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# devcontainer の外（ホスト）では起動しない（#2923）。外せる口は作らない。
+node tools/autopilot/bin/autopilot container-check || exit 1
 SESSION=autopilot-daemon
 # daemon も worker と同じ herdr で動かす（tmux は使わない・#2387）。worker は herdr の
 # session `autopilot` に入り、daemon が止まるときにその session を止めるので、daemon 自身は

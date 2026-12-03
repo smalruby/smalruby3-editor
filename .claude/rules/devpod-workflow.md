@@ -9,7 +9,8 @@
 | 主用途 | devcontainer の中で開発 (Claude Code, npm, git すべて中で完結) |
 | エディタ | devpod ssh + tmux (VS Code Dev Containers でも可) |
 | **ホスト側ターミナル** | **iTerm2 必須**（macOS 標準 Terminal.app は OSC 52 非対応のためクリップボード連携不可） |
-| host から見える環境 | ブラウザ (port forwarding 経由)、git の push/PR (gh CLI 経由)、CDK deploy |
+| host から見える環境 | ブラウザ (port forwarding 経由)、git の push/PR (gh CLI 経由) |
+| **host だけですること** | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）・admin の操作・CDK deploy。**host では autopilot を動かさない**（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」） |
 | **通信 (egress)** | **無制限ではなく allowlist**。default-DROP の firewall で GitHub / npm / Anthropic / AWS のみ許可 (`init-firewall.sh`)。詳細は「egress allowlist firewall」 |
 | 採用していないもの | `docker compose run --rm app ...`, `bin/dx`, `bin/setup-worktree` (compose 前提なので不要) |
 | 例外的に host で必要 | `docker compose` 自体は dev server を host から開きたい人のために残してあるが、本人は使わない |

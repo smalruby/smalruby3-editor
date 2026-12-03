@@ -110,6 +110,7 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 ## enroll モデル — 開発者個人ごとの daemon と担当者ベースの取り分け
 
 プロジェクトに携わる**開発者個人個人が自分の autopilot（daemon）を起動する**運用を想定する。
+
 daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）を渡すと:
 
 - **自分がオーナーの item だけ**を処理する。オーナー = **assignee の辞書順先頭**
@@ -1061,16 +1062,19 @@ watchdog の再起動も効かずに `stalled; restart limit reached` で Blocke
 
 ---
 
-## Bot 権限外パス（workflows 等）は個人トークンで push / PR
+## Bot 権限外パス（workflows 等）は push しない（人間へ返す）
 
 GitHub App bot は `workflows` 権限を持たないため、`.github/workflows/**` /
 `.github/actions/**` を含む push は拒否される。push には **`bin/autopilot-push`** を使う:
 
 - 変更にこれらのパスが**含まれない** → `bin/bot-git push`（Bot 名義・通常経路）
-- **含まれる** → 個人クレデンシャルの plain `git push` に自動で切り替わる
-  （`route=personal` を出力）。この場合プロンプトは PR も plain `gh`（個人トークン）で作成し、
-  **`👥 human-review-required` ラベル**を付けて**作成者本人以外のレビューを必須**にする
-  （autopilot の想定外領域の変更には他人の目を通す）。
+- **含まれる** → **push しない**（`route=refused` を出力し、終了コード 3）。worker は PR を作らずに止まり、
+  変えたい差分をマーカー `<!-- autopilot-protected-diff -->` 付きのコメントで Issue に書いて、🙋 で人間に返す。
+  人間かセッションの AI が中身を読んでから入れる。
+
+以前は個人のクレデンシャルに切りかえて push し、PR に `👥 human-review-required` を付けていた。
+けれどラベルは CI を止めないので、worker が書きかえた workflow が、人間のレビューの前に repo の secrets を
+使って動けた（脅威 T11）。そのため autopilot から個人のトークンで push する経路を無くした。
 
 ---
 
@@ -1774,6 +1778,14 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 
 #### 起動
 
+**autopilot は devcontainer（devpod）の中でだけ起動する。ホストでは起動しない**（#2923）。
+ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
+autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+`autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
+理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
+環境変数などで外す口は作らない。
+
 ```bash
 # 既定: owner=smalruby / project=4 / repo=smalruby/smalruby3-editor / interval=300s / port=8787
 # 並列の数は settings.json の scheduler で動的に決める（--concurrency は全体の上限を固定したいときだけ）
@@ -1818,6 +1830,8 @@ daemon の**未知の非認証エラー**は、Node 公式の指針（`uncaughtE
 
 - **非ゼロ終了（クラッシュ）のみ再起動**する。**exit 0（`POST /shutdown` / SIGTERM / SIGINT に
   よる意図的停止）ではループを抜けて停止のまま**にする（正常に止めたものを再起動し続けない）。
+- **exit 78（devcontainer の外・`CONTAINER_GUARD_EXIT_CODE`）でも再起動しない**。supervise は起動の前にも
+  `autopilot container-check` で 1 回確かめ、外ならループに入らない。
 - **クラッシュループ防止**: 60 秒以内に 5 回落ちたら再起動を諦め、人間向けの明示メッセージを
   ログに残して終了する（閾値は `AUTOPILOT_MAX_RESTARTS` / `AUTOPILOT_RESTART_WINDOW`）。
 - 各 (再)起動を **時刻 + 前回 exit code** 付きで `tmp/autopilot-daemon.log` に記録する。
@@ -1883,6 +1897,12 @@ daemon の HTTP は、ほかのサイトや別のマシンから状態を変え�
   `403`（DNS rebinding 対策）。`Origin` が付いていれば同じく自分自身（`http://`）だけを許す（CSRF 対策）。
   `Origin` の無い要求（curl など）は合言葉で守る。ポート転送が別のポート（例: 8788）に振られて開けないときは、
   env `AUTOPILOT_HTTP_ALLOWED_HOSTS=localhost:8788`（カンマ区切り）で足す。
+- **GitHub の文を HTML として描かない**（脅威 T7）: 同じページのスクリプトは合言葉を使えるので、題名・コメント・質問・
+  指摘・ログなどを HTML に差しこめると、🙋 を外す・マージするなどを動かせる。モニターでは、GitHub の文は
+  `esc`（`&<>"'`）か `textContent` を通し、markdown は `renderMiniMarkdown`（先に全部をエスケープする）で描く。
+  `href` に入れる URL は `safeHref`（`https://` だけを通し、ほかは `#`）を通す。`onclick` の中の JS の文字列は
+  `esc(JSON.stringify(...))` にする（属性の値は `&quot;` が `"` に戻るので、HTML のエスケープだけでは守れない）。
+  `test/monitor-xss.test.js` が `<img src=x onerror=...>` のような題名・`javascript:` の URL で確かめる。
 
 **CLI（curl）からの書き込み**: 合言葉は daemon が `<os.tmpdir()>/autopilot-http-token-<port>`
 （コンテナでは `/tmp/autopilot-http-token-8787`）に **0600** で書き、止まるときに消す。curl はここから読んで付ける:
@@ -1985,7 +2005,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `docs/autopilot/state-machine.md` | 状態遷移とトリガーの正準表（固着防止の不変条件） |
 | `tools/autopilot/prompts/autopilot-*/` | 各フェーズのプロンプト |
 | `bin/autopilot-worktree` | 軽量 worktree スクリプト |
-| `bin/autopilot-push` | push 経路の自動判定（Bot / 個人トークン。権限外パス対応） |
+| `bin/autopilot-push` | worker の push（Bot 名義。権限外パスを含む変更は断る） |
 | `bin/autopilot-ask` | セッションの AI や人間が、worker と同じ形の質問を Bot 名義で Issue に書き、モニターの「答える」に出す（中身は `tools/autopilot/src/ask.js`） |
 | `bin/lint-changed`, `tools/autopilot/src/lint-changed.js` | 変えたファイルだけの lint（全体は CI） |
 | `tools/autopilot/src/contract.js` | 番兵/結果ファイルの検証（純粋） |

@@ -345,6 +345,7 @@ function renderEpicGroupsHtml(groups, cs, now) {
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     }[c]));
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const hm = (ms) => {
         const d = new Date(ms);
         const p2 = (n) => String(n).padStart(2, '0');
@@ -355,7 +356,7 @@ function renderEpicGroupsHtml(groups, cs, now) {
     head += '<button type="button" class="cs-make" data-testid="current-status-make"' + (s.running ? ' disabled' : '') + '>'
         + (s.running ? '⏳ 現在地を作っています…' : '🧭 現在地を作る') + '</button>';
     if (s.url) {
-        head += ' <a href="' + esc(s.url) + '" target="_blank" rel="noopener" data-testid="current-status-link">現在地を開く</a>';
+        head += ' <a href="' + esc(u(s.url)) + '" target="_blank" rel="noopener" data-testid="current-status-link">現在地を開く</a>';
     }
     head += ' <span class="muted" data-testid="current-status-updated">'
         + (s.updatedAt ? '最終更新 ' + esc(hm(s.updatedAt)) : (s.url ? '' : 'まだ作っていません')) + '</span>';
@@ -371,7 +372,7 @@ function renderEpicGroupsHtml(groups, cs, now) {
             if (g.eta.questions) eta += '・' + g.eta.questions + ' 問';
         }
         const title = g.solo ? '単独の Issue'
-            : (g.url ? '<a href="' + esc(g.url) + '" target="_blank" rel="noopener">#' + g.epic + '</a> ' : '#' + g.epic + ' ') + esc(g.title);
+            : (g.url ? '<a href="' + esc(u(g.url)) + '" target="_blank" rel="noopener">#' + g.epic + '</a> ' : '#' + g.epic + ' ') + esc(g.title);
         const chips = [
             g.priority ? '<span class="chip">' + esc(g.priority) + '</span>' : '',
             g.stageLabel ? '<span class="chip stage-' + esc(g.stage) + '">' + esc(g.stageLabel) + '</span>' : '',

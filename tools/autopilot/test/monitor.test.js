@@ -525,7 +525,7 @@ test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答�
 test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を選び /release-check/review へ送る（#2430）', () => {
     // 「確認の結果を書く」は ⋯ のメニューと、動詞のボタン（act=release）から開く（#2466）
     assert.match(MONITOR_HTML, /wait\.release \? openRelease\(issue\)/);
-    assert.match(MONITOR_HTML, /else if \(w\.act === 'release'\) \{ if \(w\.url\) window\.open\(w\.url, '_blank', 'noopener'\); openRelease\(issue\); \}/);
+    assert.match(MONITOR_HTML, /else if \(w\.act === 'release'\) \{ if \(wurl !== '#'\) window\.open\(wurl, '_blank', 'noopener'\); openRelease\(issue\); \}/);
     assert.match(MONITOR_HTML, /fetch\('\/release-check\?issue=' \+ issue\)/);
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'release-check\/review', issue, btn: document\.getElementById\('relsend'\), background: true/);
     for (const id of ['release-modal', 'release-points', 'release-note', 'release-send', 'release-cancel']) {
