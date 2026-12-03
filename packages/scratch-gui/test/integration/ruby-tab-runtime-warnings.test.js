@@ -31,6 +31,11 @@ const warningException = (d) =>
             'return name ? name.textContent : null;',
     );
 
+const stopSwitchChecked = (d) =>
+    d.executeScript(
+        'return document.querySelector(\'[data-testid="ruby-toolbar-stop-on-violation"]\').getAttribute("aria-checked");',
+    );
+
 const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
 
 const warningRows = (d) =>
@@ -139,18 +144,17 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
     test('the switch 違反で停止 stops every script at the violation and shows the exception under its line', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(STOP_PROGRAM);
-        // Press the switch when the project is loaded, and wait for it to be on (it failed once on CI
-        // when it was read at once).
         await driver.wait(
             () => driver.executeScript('return Boolean(window.smalruby && window.smalruby.vm.editingTarget);'),
             10000,
         );
-        await clickByTestId(driver, 'ruby-toolbar-stop-on-violation');
+        // The browser keeps the switch: a retry of this test (jest.retryTimes) finds it on already, and
+        // pressing it again turned it off. Press it only when it is off.
+        if ((await stopSwitchChecked(driver)) !== 'true') {
+            await clickByTestId(driver, 'ruby-toolbar-stop-on-violation');
+        }
         await driver.wait(
-            async () =>
-                (await driver.executeScript(
-                    'return document.querySelector(\'[data-testid="ruby-toolbar-stop-on-violation"]\').getAttribute("aria-checked");',
-                )) === 'true',
+            async () => (await stopSwitchChecked(driver)) === 'true',
             10000,
             'The switch 違反で停止 was not turned on',
         );
@@ -167,6 +171,12 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         );
         expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
         expect(await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')).toBe(0);
+        // The panel shows the rows a moment after the zone (FLUSH_MS and a render of React).
+        await driver.wait(
+            async () => (await warningException(driver)) !== null,
+            10000,
+            'The panel did not show the exception',
+        );
         expect(await warningException(driver)).toBe('ZeroDivisionError');
 
         // It can run again, and stops there again.
