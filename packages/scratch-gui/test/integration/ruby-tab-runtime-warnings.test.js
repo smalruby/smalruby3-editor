@@ -72,7 +72,10 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
     test('the green flag on the Ruby tab tells the warnings of every sprite', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(PROGRAM);
-        // The Ruby is made into blocks a moment after it is written.
+        // The run button makes the Ruby into blocks.
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
         await driver.wait(
             () => driver.executeScript('return window.smalruby.vm.editingTarget.blocks.getScripts().length === 1;'),
             10000,

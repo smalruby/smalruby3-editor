@@ -73,6 +73,8 @@ ruby-toolbar 上部のセグメントで切替：
 文は Ruby の書き方（添字はいつも 0 から・「Ruby では〜」の一言つき）にする。見た目の決まりは
 [`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md)。
 
+![実行時の警告の欄（2 つのスプライトの警告と波線）](screenshots/0105-runtime-warnings-1280x800.png)
+
 - **入れる時**: ルビータブの実行ボタン、またはルビータブを開いているときの緑の旗。ハット（`when_flag_clicked` など）・
   メッセージ・クローンで動くスクリプトも、そのあいだは全部見張る。
 - **切る時**: 次の実行をほかのタブ（コード・コスチューム・日本語タブなど）で始めたとき、ルビータブを離れたとき、
