@@ -1,23 +1,26 @@
-// The green flag runs the Japanese program while the Japanese tab is open (Issue #2552).
+// The green flag runs the Japanese program in the Japanese mode, on any tab (Issues #2552, #2858).
 import {
+    japaneseGreenFlagRun,
     japaneseScriptsToRun,
     japaneseScriptsToStart,
-    shouldRunJapaneseOnGreenFlag,
 } from '../../../../src/containers/ruby-tab/dncl-green-flag';
-import { JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../../../src/reducers/editor-tab';
+import { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../../../../src/reducers/editor-tab';
 
-describe('shouldRunJapaneseOnGreenFlag', () => {
-    test('runs on the Japanese tab in the Japanese mode', () => {
-        expect(shouldRunJapaneseOnGreenFlag({ dnclMode: true, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(true);
+describe('japaneseGreenFlagRun', () => {
+    test('makes the blocks from the Japanese and runs them on the Japanese tab', () => {
+        expect(japaneseGreenFlagRun({ dnclMode: true, activeTabIndex: JAPANESE_TAB_INDEX })).toBe('japanese');
     });
 
-    test('does not run on the other tabs, even when the Japanese mode is kept', () => {
-        expect(shouldRunJapaneseOnGreenFlag({ dnclMode: true, activeTabIndex: 0 })).toBe(false);
-        expect(shouldRunJapaneseOnGreenFlag({ dnclMode: true, activeTabIndex: RUBY_TAB_INDEX })).toBe(false);
+    test('runs the blocks as they are on the other tabs, as if they had a green flag hat (Issue #2858)', () => {
+        expect(japaneseGreenFlagRun({ dnclMode: true, activeTabIndex: BLOCKS_TAB_INDEX })).toBe('blocks');
+        expect(japaneseGreenFlagRun({ dnclMode: true, activeTabIndex: 1 })).toBe('blocks');
+        expect(japaneseGreenFlagRun({ dnclMode: true, activeTabIndex: RUBY_TAB_INDEX })).toBe('blocks');
     });
 
-    test('does not run when the editor shows Ruby', () => {
-        expect(shouldRunJapaneseOnGreenFlag({ dnclMode: false, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(false);
+    test('does not run when the program is not in Japanese', () => {
+        expect(japaneseGreenFlagRun({ dnclMode: false, activeTabIndex: JAPANESE_TAB_INDEX })).toBe(null);
+        expect(japaneseGreenFlagRun({ dnclMode: false, activeTabIndex: BLOCKS_TAB_INDEX })).toBe(null);
+        expect(japaneseGreenFlagRun({ dnclMode: false, activeTabIndex: RUBY_TAB_INDEX })).toBe(null);
     });
 });
 
