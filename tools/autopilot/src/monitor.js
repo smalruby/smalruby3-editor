@@ -1276,14 +1276,18 @@ function renderAlerts(d) {
       ra = '<div class="reauth-info">📱 デバイス認証'
         + (R.code ? ' コード <code>' + esc(R.code) + '</code> <button onclick="copyText(' + esc(JSON.stringify(String(R.code))) + ')">📋 コピー</button>' : '')
         + (R.url ? ' <a target="_blank" rel="noopener" href="' + esc(safeHref(R.completeUrl || R.url)) + '">🔗 認証ページを開く</a>' : '')
-        + '<span class="subtext">ホストのブラウザでコードを承認すると autopilot が自動で' + (d.booting ? '起動' : '再開') + 'します</span></div>';
+        + '<span class="subtext">ホストのブラウザで smalruby-devcontainer のユーザーとしてコードを承認すると autopilot が自動で' + (d.booting ? '起動' : '再開') + 'します'
+        + '（管理者のサインインが残らないよう、プライベートウィンドウがおすすめ）</span></div>';
     } else if (R && R.status === 'error') {
       ra = '<div class="reauth-info">⚠️ 再接続に失敗: ' + esc(R.error || '') + '</div>';
     } else if (R && R.status === 'starting') {
       ra = '<div class="reauth-info">⏳ SSO ログインを起動中…</div>';
     }
     // 起動待ち（#1510）: devpod の再起動直後など、SSO が切れたまま起動した。エラーではなく次の手順として見せる
-    const head = d.booting
+    // #2927: 管理者のユーザーで承認された → daemon がログアウトした。承認し直す手順を先に見せる
+    const head = d.notice === 'sso-wrong-user'
+      ? '⚠️ <b>管理者のユーザーで承認されました（ログアウト済み）</b> ' + esc(d.authError) + ' <span>' + esc(d.reauthHint || '') + '</span>'
+      : d.booting
       ? (d.notice === 'boot-not-sso'
         ? '🔐 <b>bot トークンが取れません（autopilot は起動待ち）</b>'
         : '🔐 <b>SSO ログインが必要です（autopilot は起動待ち）</b>')
