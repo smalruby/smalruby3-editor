@@ -454,8 +454,10 @@ class RubyRuntimeWarnings {
      */
     async _stopAt(key) {
         const row = this._rows.get(key);
-        // Only the first stop of a run is shown (a promise of a block may still tell another).
-        if (!row || this._stop) return;
+        // The same row stopping again (its script started again by a key, say) keeps what is shown.
+        // Another row is a later stop of the run, such as of a script started after the stop: its
+        // exception takes the place of the last, as Ruby shows the exception of the last run.
+        if (!row || (this._stop && this._stop.key === key)) return;
         row.stopped = true;
         this._stop = { key };
         this._changed();
@@ -481,7 +483,8 @@ class RubyRuntimeWarnings {
             row && row.line && editing && editing.id === row.targetId && current
                 ? relocateRubyLine(row.line, row.runLines, current)
                 : null;
-        if (this._stopZone && this._stopZone.line === line) return;
+        const key = row ? this._stop.key : null;
+        if (this._stopZone && this._stopZone.line === line && this._stopZone.key === key) return;
         this._removeStopZone();
         const editor = this.getEditor();
         if (!line || !editor || typeof editor.changeViewZones !== 'function') return;
@@ -494,7 +497,7 @@ class RubyRuntimeWarnings {
                 domNode,
                 ordinal: 0,
             });
-            this._stopZone = { id, line };
+            this._stopZone = { id, line, key };
         });
     }
 

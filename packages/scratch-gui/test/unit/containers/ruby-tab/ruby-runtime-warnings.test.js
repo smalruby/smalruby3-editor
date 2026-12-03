@@ -368,6 +368,39 @@ describe('RubyRuntimeWarnings', () => {
             expect(zonesOf(editor)).toHaveLength(1);
         });
 
+        test('a later stop of the same run, such as of a key pressed after it stopped, moves the exception', async () => {
+            const { changes, divideByZero, editor, randomBelowOne, selectTarget, warnings } = setup({
+                stopOnViolation: true,
+            });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            randomBelowOne('clone', true);
+            await settle();
+            await settle();
+            expect(selectTarget).toHaveBeenLastCalledWith('ball');
+            const zones = zonesOf(editor);
+            expect(zones).toHaveLength(1);
+            expect(zones[0].afterLineNumber).toBe(2);
+            expect(zones[0].domNode.querySelector('strong').textContent).toBe('RuntimeError');
+            jest.advanceTimersByTime(FLUSH_MS);
+            expect(changes[changes.length - 1].map((row) => row.stopped)).toEqual([true, true]);
+        });
+
+        test('the same row stopping again keeps the one exception under its line', async () => {
+            const { divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            expect(zonesOf(editor)).toHaveLength(1);
+            expect(editor.revealLineInCenter).toHaveBeenCalledTimes(1);
+        });
+
         test('a new run, editing and loading a project take the exception away', async () => {
             const { divideByZero, editor, runtime, warnings } = setup({ stopOnViolation: true });
             const stopOnce = async () => {
