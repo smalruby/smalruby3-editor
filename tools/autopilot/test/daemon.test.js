@@ -3142,3 +3142,37 @@ test('refreshRateLimits / readExhaustionHandler: 読み取りの使い切りの�
     assert.equal(state.ratePlan.skipLowPriority, true);
     assert.deepEqual(logs, [`rate limit: ${notice}`]);
 });
+
+test('startHttp: POST の失敗を記録して GET /board の actions に載せ、?async=1 は 202 を先に返す（#2873）', async () => {
+    const { createActionLog } = require('../src/monitor-actions');
+    const state = { paused: false, running: new Map(), board: null, actionLog: createActionLog({ now: () => 5_000 }) };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => 5_000 }, state);
+    try {
+        // 守りで断った要求は記録しない（合言葉なし）
+        const rejected = await httpRequestJson(port, 'POST', '/later', '{}', {});
+        assert.strictEqual(rejected.status, 403);
+        // 形の誤りで失敗した操作は記録する（応答は今までどおり）
+        const bad = await httpRequestJson(port, 'POST', '/later', JSON.stringify({ issue: 'x' }));
+        assert.strictEqual(bad.status, 400);
+        // async を付けると 202 を先に返し、後ろの結果を jobs に残す
+        const accepted = await httpRequestJson(port, 'POST', '/later?async=1', 'not json');
+        assert.strictEqual(accepted.status, 202);
+        assert.strictEqual(accepted.body.accepted, true);
+        assert.strictEqual(accepted.body.action, 'later');
+        await new Promise((r) => setTimeout(r, 20));
+        const { status, body } = await httpRequestJson(port, 'GET', '/board');
+        assert.strictEqual(status, 200);
+        assert.deepStrictEqual(body.actions.failures.map((f) => [f.action, f.status, f.error, f.jobId]), [
+            ['later', 400, 'invalid json', accepted.body.jobId],
+            ['later', 400, 'issue (number) and later (boolean) required', null],
+        ]);
+        assert.deepStrictEqual(body.actions.jobs.map((j) => [j.id, j.status, j.code]), [[accepted.body.jobId, 'failed', 400]]);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('boardResponse: actionLog が無ければ actions は空（#2873）', () => {
+    const b = boardResponse({ concurrency: 1 }, { running: new Map() });
+    assert.deepStrictEqual(b.actions, { failures: [], jobs: [] });
+});

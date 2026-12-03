@@ -15,6 +15,13 @@
 /** 本番のゾーン名。作り直すと NS が変わるので変えない。 */
 export const SITE_ZONE_NAME = 'smalruby.app';
 
+/**
+ * prod の `SiteHostedZone` のホストゾーン ID。stg のスタック（プレビュー）がこのゾーンにも
+ * レコードを書くために参照する（#2879。`fromLookup` は CI の synth で認証が無いので使わない）。
+ * ゾーンは RETAIN で作り直さないので変わらない。作り直したときはここも直す。
+ */
+export const SITE_ZONE_ID = 'Z0631903972OB43THZ10';
+
 /*
  * apex の A / AAAA は CloudFront の ALIAS（#2007。web-hosting-stack.ts の createSiteDelivery()）。
  * 切り替える前は GitHub Pages の 185.199.108.153 / 109 / 110 / 111 .153（TTL 300）を向いていた。

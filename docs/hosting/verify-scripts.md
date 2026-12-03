@@ -2,12 +2,13 @@
 
 > **🆕 Smalruby 独自** — 本番 smalruby.app を GitHub Pages から S3 + CloudFront へ移すときに使う、読むだけの確かめ用スクリプト
 
-本番の配信を移す作業（設計は `docs/hosting/README.md`）の各段で、「写したものが同じか」を機械で確かめるためのスクリプト。どちらも**問い合わせるだけで、DNS や配信を変えない**。Node.js の標準モジュールだけで動く（npm のパッケージは要らない）。
+本番の配信を移す作業（設計は `docs/hosting/README.md`）の各段で、「写したものが同じか」を機械で確かめるためのスクリプト。どれも**問い合わせるだけで、DNS や配信を変えない**。Node.js の標準モジュールだけで動く（npm のパッケージは要らない）。
 
 | スクリプト | 使う段 | 確かめること |
 |---|---|---|
 | `scripts/hosting/dns-compare.mjs` | 段 3（ネームサーバーを変える前） | お名前.com と Route 53 のレコードが同じか |
 | `scripts/hosting/site-compare.mjs` | 段 8（apex を CloudFront に向ける前） | GitHub Pages と CloudFront が同じものを、設計どおりのヘッダで返すか |
+| `scripts/hosting/zone-merge-check.mjs` | 段 12（委任・子のゾーンを消す前） | `api.` / `preview.` のゾーンのレコードが、全部 `smalruby.app` のゾーンにあるか |
 
 **どこで走らせるか**: コンテナ（devcontainer）の firewall は、任意の DNS サーバーへの問い合わせと、許可していない宛先への通信を止めている。`dns-compare.mjs` の `ns:` はコンテナでは `connection refused` で止まる（終了コード 2）ので、**ホストか GitHub Actions で走らせる**。`site-compare.mjs` は、いまの `https://smalruby.app/`（GitHub Pages）にはコンテナからも届く。CloudFront に届かないときはホストで走らせる。
 
@@ -108,6 +109,29 @@ node scripts/hosting/site-compare.mjs --a https://smalruby.app --b https://smalr
 - 一度に聞く数は `--concurrency`（既定 4）。`--limit N` で先頭の N 個だけにする。`--dist` で全ファイルを比べると、両方からビルドの全部（100〜200 MB）を読む。
 - 出力は `OK` / `NG` とその理由。`--json` で JSON にする。
 - 終了コード: 0 = 問題なし、1 = 問題がある、2 = 引数の間違い・ホストに届かない。
+
+## ゾーンをまとめる前の照合（`zone-merge-check.mjs`）
+
+子のゾーン（`api.smalruby.app` / `preview.smalruby.app`）のレコードが、全部親のゾーン（`smalruby.app`）にあるかを確かめる。段 12 で、委任の NS を消す前と、子のゾーンを消す前に使う。
+
+```bash
+# aws CLI でゾーンを探して読む（読み取りだけ。aws sso login が要る）
+node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
+  --child api.smalruby.app --child preview.smalruby.app --profile smalruby
+
+# 保存した JSON を読む（同じ名前のゾーンが 2 つあるとき・ネットワークに出ずに見るとき）
+aws route53 list-resource-record-sets --hosted-zone-id <ID> > tmp/api.json
+node scripts/hosting/zone-merge-check.mjs --parent smalruby.app=tmp/smalruby.json \
+  --child api.smalruby.app=tmp/api.json
+```
+
+- ゾーンは `<名前>`（`aws route53 list-hosted-zones-by-name` で、その名前のパブリックのゾーンを 1 つ探す）か、`<名前>=<ファイル>`（`list-resource-record-sets` の JSON）。ファイルのときは、SOA の名前が `<名前>` と同じかを確かめる。
+- 子のレコードを、名前と型ごとに親と比べる。比べないのは、子の SOA と、子の頂点の NS（親では委任の NS になっていて、値が違うのが正しい）だけ。子の中の委任（`sub.api.smalruby.app` の NS など）は比べる。
+- ALIAS は `ALIAS <向き先>` として、向き先の名前で比べる（`HostedZoneId` と `EvaluateTargetHealth` は比べない）。加重・レイテンシーなどのルーティング（`SetIdentifier`）は区別せず、同じ名前と型の値をまとめて比べる。
+- 親にだけあるレコードは出さない（親には `smalruby.app` 自身のレコードもあるため）。
+- 出力: 何も足りなければ**何も出さない**。足りないものは `MISSING`、値が違うものは `DIFF`（子と親の値を並べる）。`--json` で JSON にする。
+- **TTL の違いは警告だけ**（標準エラーに `warn: TTL ...`）。
+- 終了コード: 0 = 全部ある、1 = 足りない・違うものがある、2 = 引数の間違い・aws の失敗。
 
 ## テスト
 

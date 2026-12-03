@@ -3,7 +3,10 @@ import * as path from 'path';
 import * as cdk from 'aws-cdk-lib/core';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import { SITE_ZONE_ID } from '../lib/site-zone-records';
 import {
+    PREVIEW_CERTIFICATE_VALIDATION_RECORD,
+    PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS,
     PREVIEW_DEFAULT_TTL_SECONDS,
     PREVIEW_OBJECT_EXPIRATION_DAYS,
     SITE_ACCESS_LOG_PREFIX,
@@ -83,6 +86,69 @@ describe('SmalrubyWebHostingStack', () => {
         expect(
             Object.keys(template.findResources('*')).filter((id) => id.startsWith('Site')),
         ).toEqual([]);
+    });
+
+    describe('preview records mirrored into the smalruby.app zone (stg)', () => {
+        const recordsInSiteZone = (template: Template) =>
+            Object.values(template.findResources('AWS::Route53::RecordSet')).filter(
+                (r) => r.Properties.HostedZoneId === SITE_ZONE_ID,
+            );
+
+        test('copies the certificate validation CNAME with the same name, value and TTL', () => {
+            const template = synth('stg');
+
+            expect(recordsInSiteZone(template).map((r) => r.Properties)).toEqual([
+                {
+                    HostedZoneId: SITE_ZONE_ID,
+                    Name: PREVIEW_CERTIFICATE_VALIDATION_RECORD.name,
+                    Type: 'CNAME',
+                    ResourceRecords: [PREVIEW_CERTIFICATE_VALIDATION_RECORD.value],
+                    TTL: String(PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS),
+                },
+            ]);
+        });
+
+        test('validation record names are fully qualified under preview.smalruby.app', () => {
+            expect(PREVIEW_CERTIFICATE_VALIDATION_RECORD.name).toMatch(
+                /^_[0-9a-f]+\.preview\.smalruby\.app\.$/,
+            );
+            expect(PREVIEW_CERTIFICATE_VALIDATION_RECORD.value).toMatch(
+                /\.acm-validations\.aws\.$/,
+            );
+        });
+
+        test('does not put A / AAAA at preview.smalruby.app next to the delegation NS', () => {
+            const template = synth('stg');
+
+            // 親に同じ名前の NS（委任）があるあいだ、Route 53 は A / AAAA を受け付けない。
+            const types = recordsInSiteZone(template).map((r) => r.Properties.Type);
+            expect(types).not.toContain('A');
+            expect(types).not.toContain('AAAA');
+        });
+
+        test('keeps the preview zone records as they are', () => {
+            const template = synth('stg');
+
+            template.hasResourceProperties('AWS::Route53::RecordSet', {
+                Name: 'preview.smalruby.app.',
+                Type: 'A',
+                HostedZoneId: Match.objectLike({ Ref: Match.stringLikeRegexp('^PreviewHostedZone') }),
+            });
+            template.hasResourceProperties('AWS::Route53::RecordSet', {
+                Name: 'preview.smalruby.app.',
+                Type: 'AAAA',
+                HostedZoneId: Match.objectLike({ Ref: Match.stringLikeRegexp('^PreviewHostedZone') }),
+            });
+        });
+
+        test('prod and other stages do not add the mirrored records', () => {
+            for (const stage of ['prod', 'stg2']) {
+                const names = Object.values(
+                    synth(stage).findResources('AWS::Route53::RecordSet'),
+                ).map((r) => r.Properties.Name);
+                expect(names).not.toContain(PREVIEW_CERTIFICATE_VALIDATION_RECORD.name);
+            }
+        });
     });
 
     describe('production site delivery (prod)', () => {

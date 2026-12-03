@@ -176,6 +176,20 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 お名前.com のゾーンには ALIAS が書けないので、apex は GitHub Pages を向いたまま残る。段 11 で GitHub Pages を止めたあとは、ネームサーバーをお名前.com に戻すと本番が見えなくなる。GitHub Pages を止めるのは、Route 53 と CloudFront で十分に動いたと分かってからにする。
 
+## `api.` と `preview.` のゾーンをまとめる（段 12）
+
+`api.smalruby.app` と `preview.smalruby.app` のレコードを `smalruby.app` のゾーンに作り直したあと、委任の NS と子のゾーンを消す。消す前に、子のゾーンのレコードが全部親のゾーンにあることを `scripts/hosting/zone-merge-check.mjs` で確かめる（CDK の外で手で作ったレコードも拾う）。
+
+```bash
+# 何も出ずに終了コード 0 なら、子のレコードは全部親にある
+node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
+  --child api.smalruby.app --child preview.smalruby.app --profile smalruby
+```
+
+- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。
+- 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。Route 53 の API にはコンテナからも届く（`aws sso login` が要る）。
+- 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
+
 ## キャッシュ
 
 本番（`build-and-deploy`）とブランチのプレビュー（`preview-deploy`）は、どちらも **`scripts/cache-policy.mjs`** でビルドを分けて置く（判定はこのファイルの 1 か所だけ。テストは `scripts/cache-policy.test.mjs`）。
