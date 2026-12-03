@@ -175,6 +175,27 @@ test('check table: every row has id, message, opcodes and a judge', (t) => {
     t.same(opcodesOf('C5'), ['operator_mathop', 'smalrubyConsole_inputInteger'], 'C5 watches .to_i and the input');
     t.same(opcodesOf('C6'), ['operator_mathop'], 'C6 watches the math functions');
     t.same(opcodesOf('C7'), ['operator_random'], 'C7 watches the random block');
+    t.same(opcodesOf('C9'), ['control_create_clone_of'], 'C9 watches create clone');
+    t.same(
+        opcodesOf('C10'),
+        [
+            'control_create_clone_of',
+            'event_broadcast',
+            'event_broadcastandwait',
+            'looks_switchbackdropto',
+            'looks_switchbackdroptoandwait',
+            'looks_switchcostumeto',
+            'motion_glideto',
+            'motion_goto',
+            'motion_pointtowards',
+            'sensing_distanceto',
+            'sensing_of',
+            'sensing_touchingobject',
+            'sound_play',
+            'sound_playuntildone',
+        ],
+        'C10 watches the blocks that name something',
+    );
     t.end();
 });
 
@@ -678,7 +699,15 @@ test('QUIET: the short cut never skips a violation', (t) => {
         data_insertatlist: (a, b) => ({ INDEX: a, ITEM: b, LIST: { id: 'l', name: 'A' } }),
         data_addtolist: (a) => ({ ITEM: a, LIST: { id: 'l', name: 'A' } }),
     };
-    t.same(Object.keys(QUIET).sort(), Object.keys(argsOf).sort(), 'every short cut is tried');
+    // The short cuts of C9 and C10 are tried in their own test (below).
+    const nameOpcodes = CHECKS.filter((c) => c.id === 'C9' || c.id === 'C10').flatMap((c) => Object.keys(c.opcodes));
+    t.same(
+        Object.keys(QUIET)
+            .filter((opcode) => !nameOpcodes.includes(opcode))
+            .sort(),
+        Object.keys(argsOf).sort(),
+        'every short cut is tried',
+    );
     let quiet = 0;
     const skipped = [];
     for (const opcode of Object.keys(argsOf)) {
@@ -710,6 +739,20 @@ test('QUIET: the checks on the blocks with a short cut are the ones it was writt
         watching[opcode] = CHECKS.filter((check) => check.opcodes[opcode]).map((check) => check.id);
     }
     t.same(watching, {
+        looks_switchcostumeto: ['C10'],
+        looks_switchbackdropto: ['C10'],
+        looks_switchbackdroptoandwait: ['C10'],
+        sound_play: ['C10'],
+        sound_playuntildone: ['C10'],
+        event_broadcast: ['C10'],
+        event_broadcastandwait: ['C10'],
+        control_create_clone_of: ['C9', 'C10'],
+        motion_goto: ['C10'],
+        motion_glideto: ['C10'],
+        motion_pointtowards: ['C10'],
+        sensing_touchingobject: ['C10'],
+        sensing_distanceto: ['C10'],
+        sensing_of: ['C10'],
         operator_add: ['C4'],
         operator_subtract: ['C4'],
         operator_multiply: ['C4'],
@@ -771,6 +814,247 @@ test('QUIET: a custom table does not use the short cuts of the default table', (
     checks.enable();
     runtime._primitives.operator_add({ NUM1: 1, NUM2: 2 }, {});
     t.same(events, ['X']);
+    checks.disable();
+    t.end();
+});
+
+// C9 and C10: the clone limit, and a name that nothing has.
+
+const MAX_CLONES = Runtime.MAX_CLONES;
+
+/**
+ * A block utility for the checks of C9 and C10: a sprite `Cat` with the costume `c1` and the
+ * sound `meow`, the stage with the backdrop `b1`, the message `go` received by `Cat`, and
+ * the message `nobody` that no script receives.
+ * @param {object} [options] - The options.
+ * @param {number} [options.clones] - How many clones there are.
+ * @param {Array<string>} [options.sounds] - The names of the sounds of the sprite.
+ * @param {boolean} [options.isStage] - Whether the block runs on the stage.
+ * @returns {object} The block utility.
+ */
+const nameUtil = ({ clones = 0, sounds = ['meow'], isStage = false } = {}) => {
+    const costumes = (names) => (name) => names.indexOf(name);
+    const messages = { go: { id: 'm-go', name: 'go' }, nobody: { id: 'm-nobody', name: 'nobody' } };
+    const stage = {
+        isStage: true,
+        sprite: { name: 'Stage', sounds: [] },
+        getCostumeIndexByName: costumes(['b1']),
+        lookupBroadcastMsg: (id, name) =>
+            Object.values(messages).find((m) => m.id === id || (!id && m.name.toLowerCase() === name.toLowerCase())),
+    };
+    const cat = { id: 'cat', isStage, sprite: { name: 'Cat', sounds: sounds.map((name) => ({ name })) } };
+    cat.getCostumeIndexByName = costumes(['c1']);
+    const runtime = {
+        constructor: Runtime,
+        clonesAvailable: () => clones < MAX_CLONES,
+        getSpriteTargetByName: (name) => (name === 'Cat' ? cat : undefined),
+        getTargetForStage: () => stage,
+        allScriptsByOpcodeDo: (opcode, f) => {
+            if (opcode === 'event_whenbroadcastreceived') {
+                f({ blockId: 'hat', fieldsOfInputs: { BROADCAST_OPTION: { value: 'GO' } } }, cat);
+            }
+        },
+    };
+    return { target: isStage ? stage : cat, runtime, thread: null, stackFrame: {} };
+};
+
+/**
+ * The violation one check of the table finds in a block.
+ * @param {string} id - The check.
+ * @param {string} opcode - The block.
+ * @param {object} args - Its arguments.
+ * @param {object} util - The block utility.
+ * @param {*} [result] - What the block gave.
+ * @returns {?object} The violation, or null.
+ */
+const violationOf = (id, opcode, args, util, result) => {
+    const check = CHECKS.find((c) => c.id === id);
+    const facts = check.opcodes[opcode](args, util);
+    return check.judge(facts, result);
+};
+
+test('C9: making a clone when there are already the most clones', (t) => {
+    const args = (option) => ({ CLONE_OPTION: option });
+    t.equal(violationOf('C9', 'control_create_clone_of', args('_myself_'), nameUtil()), null, 'one more fits');
+    t.same(violationOf('C9', 'control_create_clone_of', args('_myself_'), nameUtil({ clones: MAX_CLONES })), {
+        name: '_myself_',
+        limit: MAX_CLONES,
+    });
+    t.same(violationOf('C9', 'control_create_clone_of', args('Cat'), nameUtil({ clones: MAX_CLONES })), {
+        name: 'Cat',
+        limit: MAX_CLONES,
+    });
+    t.equal(
+        violationOf('C9', 'control_create_clone_of', args('Dog'), nameUtil({ clones: MAX_CLONES })),
+        null,
+        'a sprite that is not there is C10',
+    );
+    t.equal(
+        violationOf(
+            'C9',
+            'control_create_clone_of',
+            args('_myself_'),
+            nameUtil({ clones: MAX_CLONES, isStage: true }),
+        ),
+        null,
+        'the stage makes no clone of itself in any case',
+    );
+    t.end();
+});
+
+test('C10: a costume or a backdrop that is not there', (t) => {
+    const util = nameUtil();
+    const costume = (value) => violationOf('C10', 'looks_switchcostumeto', { COSTUME: value }, util);
+    t.equal(costume('c1'), null);
+    t.equal(costume(2), null, 'a number is the number of a costume');
+    t.equal(costume('2'), null, 'so is a text of a number');
+    t.equal(costume('next costume'), null);
+    t.equal(costume('previous costume'), null);
+    t.same(costume('ない名前'), { kind: 'costume', name: 'ない名前' });
+    t.same(costume(' '), { kind: 'costume', name: ' ' }, 'a blank text is not a number');
+    for (const opcode of ['looks_switchbackdropto', 'looks_switchbackdroptoandwait']) {
+        const backdrop = (value) => violationOf('C10', opcode, { BACKDROP: value }, util);
+        t.equal(backdrop('b1'), null, opcode);
+        t.equal(backdrop('random backdrop'), null, opcode);
+        t.equal(backdrop('3'), null, opcode);
+        t.same(
+            backdrop('c1'),
+            { kind: 'backdrop', name: 'c1' },
+            `${opcode}: a costume of the sprite is not a backdrop`,
+        );
+    }
+    t.end();
+});
+
+test('C10: a sound that is not there', (t) => {
+    for (const opcode of ['sound_play', 'sound_playuntildone']) {
+        const sound = (value, util = nameUtil()) => violationOf('C10', opcode, { SOUND_MENU: value }, util);
+        t.equal(sound('meow'), null, opcode);
+        t.equal(sound('1'), null, `${opcode}: a number is the number of a sound`);
+        t.same(sound('bark'), { kind: 'sound', name: 'bark' }, opcode);
+        t.same(sound('1', nameUtil({ sounds: [] })), { kind: 'sound', name: '1' }, `${opcode}: no sound at all`);
+    }
+    t.end();
+});
+
+test('C10: a sprite that is not there', (t) => {
+    const util = nameUtil();
+    const cases = [
+        ['motion_goto', 'TO', ['_mouse_', '_random_'], null],
+        ['motion_glideto', 'TO', ['_mouse_', '_random_'], null],
+        ['motion_pointtowards', 'TOWARDS', ['_mouse_', '_random_'], null],
+        ['control_create_clone_of', 'CLONE_OPTION', ['_myself_'], null],
+        ['sensing_touchingobject', 'TOUCHINGOBJECTMENU', ['_mouse_', '_edge_'], false],
+        ['sensing_distanceto', 'DISTANCETOMENU', ['_mouse_'], 10000],
+        ['sensing_of', 'OBJECT', ['_stage_'], 0],
+    ];
+    for (const [opcode, input, specials, result] of cases) {
+        const sprite = (value) =>
+            violationOf('C10', opcode, { [input]: value, PROPERTY: 'x position' }, util, result);
+        t.equal(sprite('Cat'), null, `${opcode} Cat`);
+        for (const special of specials) t.equal(sprite(special), null, `${opcode} ${special}`);
+        const expected = { kind: 'sprite', name: 'Dog' };
+        if (result !== null) expected.result = result;
+        t.same(sprite('Dog'), expected, `${opcode} Dog`);
+    }
+    t.equal(
+        violationOf('C10', 'sensing_distanceto', { DISTANCETOMENU: 'Dog' }, nameUtil({ isStage: true }), 10000),
+        null,
+        'the stage is always far from everything',
+    );
+    t.end();
+});
+
+test('C10: a message that no script receives', (t) => {
+    for (const opcode of ['event_broadcast', 'event_broadcastandwait']) {
+        const message = (option) => violationOf('C10', opcode, { BROADCAST_OPTION: option }, nameUtil());
+        t.equal(message({ id: 'm-go', name: 'go' }), null, opcode);
+        t.equal(message({ id: null, name: 'GO' }), null, `${opcode}: the name of a message is not case sensitive`);
+        t.same(message({ id: 'm-nobody', name: 'nobody' }), { kind: 'message', name: 'nobody' }, opcode);
+        t.same(message({ id: null, name: 'nothing' }), { kind: 'message', name: 'nothing' }, `${opcode}: no message`);
+    }
+    t.end();
+});
+
+test('C9 and C10: the short cut never skips a violation', (t) => {
+    const inputs = {
+        looks_switchcostumeto: 'COSTUME',
+        looks_switchbackdropto: 'BACKDROP',
+        looks_switchbackdroptoandwait: 'BACKDROP',
+        sound_play: 'SOUND_MENU',
+        sound_playuntildone: 'SOUND_MENU',
+        motion_goto: 'TO',
+        motion_glideto: 'TO',
+        motion_pointtowards: 'TOWARDS',
+        control_create_clone_of: 'CLONE_OPTION',
+        sensing_touchingobject: 'TOUCHINGOBJECTMENU',
+        sensing_distanceto: 'DISTANCETOMENU',
+        sensing_of: 'OBJECT',
+    };
+    const values = ['c1', 'b1', 'meow', 'Cat', 'Dog', '_myself_', '_mouse_', '_random_', '_edge_', '_stage_'];
+    const moreValues = ['next costume', 'random backdrop', '1', 2, ' ', ''];
+    const utils = [
+        nameUtil(),
+        nameUtil({ clones: MAX_CLONES }),
+        nameUtil({ sounds: [] }),
+        nameUtil({ isStage: true }),
+    ];
+    const skipped = [];
+    let quiet = 0;
+    for (const opcode of Object.keys(inputs)) {
+        for (const value of values.concat(moreValues)) {
+            for (const util of utils) {
+                const args = { [inputs[opcode]]: value, PROPERTY: 'x position' };
+                if (!QUIET[opcode](args, util)) continue;
+                quiet += 1;
+                if (anyViolation(opcode, args, util)) skipped.push([opcode, value]);
+            }
+        }
+    }
+    const messages = [
+        { id: 'm-go', name: 'go' },
+        { id: 'm-nobody', name: 'nobody' },
+        { id: null, name: 'nothing' },
+    ];
+    for (const opcode of ['event_broadcast', 'event_broadcastandwait']) {
+        for (const option of messages) {
+            const args = { BROADCAST_OPTION: option };
+            if (!QUIET[opcode](args, nameUtil())) continue;
+            quiet += 1;
+            if (anyViolation(opcode, args, nameUtil())) skipped.push([opcode, option.name]);
+        }
+    }
+    t.same(skipped.slice(0, 5), [], 'no violation is skipped');
+    t.ok(quiet > 0, 'the short cut is taken');
+    t.end();
+});
+
+test('C10: broadcast and wait is judged once, not again while it waits', (t) => {
+    const util = nameUtil();
+    util.stackFrame = { startedThreads: [] };
+    t.ok(QUIET.event_broadcastandwait({ BROADCAST_OPTION: { id: 'm-nobody', name: 'nobody' } }, util));
+    t.ok(QUIET.looks_switchbackdroptoandwait({ BACKDROP: 'nothing' }, util));
+    t.end();
+});
+
+test('enabled: C9 and C10 are reported and the blocks keep doing what they did', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    const util = { target: { id: 'cat', isStage: false, x: 0, y: 0 }, runtime, thread: null };
+    t.equal(runtime._primitives.sensing_distanceto({ DISTANCETOMENU: 'Dog' }, util), 10000);
+    runtime._cloneCounter = MAX_CLONES;
+    runtime.getSpriteTargetByName = () => Object.assign({}, util.target, { makeClone: () => null });
+    runtime._primitives.control_create_clone_of({ CLONE_OPTION: 'Cat' }, util);
+    t.same(
+        events.map((e) => [e.checkId, e.message, e.opcode, e.targetId, e.values]),
+        [
+            ['C10', 'nameNotFound', 'sensing_distanceto', 'cat', { kind: 'sprite', name: 'Dog', result: 10000 }],
+            ['C9', 'cloneLimit', 'control_create_clone_of', 'cat', { name: 'Cat', limit: MAX_CLONES }],
+        ],
+    );
     checks.disable();
     t.end();
 });

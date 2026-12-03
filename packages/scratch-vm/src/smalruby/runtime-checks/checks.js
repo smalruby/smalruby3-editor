@@ -221,6 +221,151 @@ const CALCULATION_FACTS = {
     operator_mod: calculationFacts('mod'),
 };
 
+// C9 and C10: the blocks that point to something by its name (a costume, a sound, a sprite,
+// a message). When nothing has that name, the block does nothing (a reporter gives false,
+// 10000 or 0). Each "found" function below mirrors how its block looks the name up.
+
+/**
+ * Whether "switch costume" or "switch backdrop" finds what it is asked for (mirrors
+ * `_setCostume` and `_setBackdrop` of scratch3_looks.js): a number, a name, a text of a
+ * number, or one of the words of the menu.
+ * @param {object} target - The sprite, or the stage for a backdrop.
+ * @param {*} requested - What the block got.
+ * @param {Array<string>} words - The words of the menu (`next costume`, ...).
+ * @returns {boolean} True when the block switches to something.
+ */
+const costumeFound = (target, requested, words) => {
+    if (typeof requested === 'number') return true;
+    if (target.getCostumeIndexByName(String(requested)) !== -1) return true;
+    if (words.includes(requested)) return true;
+    return !(isNaN(requested) || Cast.isWhiteSpace(requested));
+};
+
+const COSTUME_WORDS = ['next costume', 'previous costume'];
+const BACKDROP_WORDS = ['next backdrop', 'previous backdrop', 'random backdrop'];
+
+const switchesCostume = (args, util) => costumeFound(util.target, args.COSTUME, COSTUME_WORDS);
+const switchesBackdrop = (args, util) =>
+    costumeFound(util.runtime.getTargetForStage(), args.BACKDROP, BACKDROP_WORDS);
+
+/**
+ * Whether "play sound" finds the sound (mirrors `_getSoundIndex` of scratch3_sound.js):
+ * a name, or a number when the sprite has a sound.
+ * @param {object} args - The arguments of the block.
+ * @param {object} util - The block utility.
+ * @returns {boolean} True when it plays a sound.
+ */
+const playsSound = (args, util) => {
+    const sounds = util.target.sprite.sounds;
+    if (sounds.length === 0) return false;
+    if (sounds.some((sound) => sound.name === args.SOUND_MENU)) return true;
+    return !Number.isNaN(parseInt(args.SOUND_MENU, 10));
+};
+
+/**
+ * The input that names a sprite, the words of its menu that are not a sprite (`_mouse_`, ...),
+ * and what the block gives when the sprite is not there (null for a command).
+ */
+const SPRITE_INPUTS = {
+    motion_goto: { input: 'TO', words: ['_mouse_', '_random_'], result: null },
+    motion_glideto: { input: 'TO', words: ['_mouse_', '_random_'], result: null },
+    motion_pointtowards: { input: 'TOWARDS', words: ['_mouse_', '_random_'], result: null },
+    control_create_clone_of: { input: 'CLONE_OPTION', words: ['_myself_'], result: null },
+    sensing_touchingobject: { input: 'TOUCHINGOBJECTMENU', words: ['_mouse_', '_edge_'], result: false },
+    sensing_distanceto: { input: 'DISTANCETOMENU', words: ['_mouse_'], result: 10000 },
+    sensing_of: { input: 'OBJECT', words: ['_stage_'], result: 0 },
+};
+
+/**
+ * Whether a block finds the sprite it names (`runtime.getSpriteTargetByName`).
+ * @param {string} opcode - The block.
+ * @param {object} args - The arguments of the block.
+ * @param {object} util - The block utility.
+ * @returns {boolean} True when the input is a word of the menu or a sprite that is there.
+ */
+const findsSprite = (opcode, args, util) => {
+    const { input, words } = SPRITE_INPUTS[opcode];
+    // "distance to" on the stage is always 10000, whatever it names.
+    if (opcode === 'sensing_distanceto' && util.target.isStage) return true;
+    const value = args[input];
+    if (words.includes(value)) return true;
+    return Boolean(util.runtime.getSpriteTargetByName(Cast.toString(value)));
+};
+
+/**
+ * The message of a broadcast block, and whether a script receives it (mirrors `broadcast`
+ * of scratch3_event.js and `startHats`, which reads the names in capitals).
+ * @param {object} args - The arguments of the block.
+ * @param {object} util - The block utility.
+ * @returns {{name: string, received: boolean}} The name of the message and whether it is received.
+ */
+const messageOf = (args, util) => {
+    const option = args.BROADCAST_OPTION;
+    const message = util.runtime.getTargetForStage().lookupBroadcastMsg(option.id, option.name);
+    if (!message) return { name: option.name, received: false };
+    const wanted = message.name.toUpperCase();
+    let received = false;
+    util.runtime.allScriptsByOpcodeDo('event_whenbroadcastreceived', (script) => {
+        if (script.fieldsOfInputs.BROADCAST_OPTION.value === wanted) received = true;
+    });
+    return { name: message.name, received };
+};
+
+// "and wait" blocks run again while they wait: only their first run can find nothing.
+const waiting = (util) => Boolean(util.stackFrame && util.stackFrame.startedThreads);
+
+/**
+ * C9: whether "create clone" is past the limit of clones (Runtime.MAX_CLONES). The block then
+ * makes nothing. A sprite that is not there is C10; the stage never makes a clone of itself.
+ * @param {object} facts - Facts read before the block runs.
+ * @returns {?object} The violation details (`name`: what to clone, `limit`), or null.
+ */
+const judgeCloneLimit = (facts) => {
+    const { name, found, available, isStage, limit } = facts;
+    if (!found || available || isStage) return null;
+    return { name, limit };
+};
+
+/**
+ * C10: whether a block named a costume, a backdrop, a sound or a sprite that is not there,
+ * or a message that no script receives. The block then does nothing (a reporter gives
+ * `result`: false, 10000 or 0).
+ * @param {object} facts - Facts read before the block runs.
+ * @returns {?object} The violation details (`kind`, `name` and `result` of a reporter), or null.
+ */
+const judgeNameNotFound = (facts) => {
+    const { kind, name, found, result } = facts;
+    if (found) return null;
+    const violation = { kind, name };
+    if (result !== null && typeof result !== 'undefined') violation.result = result;
+    return violation;
+};
+
+const nameFacts = (kind, finds, input) => (args, util) => ({ kind, name: args[input], found: finds(args, util) });
+
+const spriteFacts = (opcode) => (args, util) => ({
+    kind: 'sprite',
+    name: Cast.toString(args[SPRITE_INPUTS[opcode].input]),
+    found: findsSprite(opcode, args, util),
+    result: SPRITE_INPUTS[opcode].result,
+});
+
+const messageFacts = (args, util) => {
+    const { name, received } = messageOf(args, util);
+    return { kind: 'message', name, found: received };
+};
+
+const NAME_FACTS = {
+    looks_switchcostumeto: nameFacts('costume', switchesCostume, 'COSTUME'),
+    looks_switchbackdropto: nameFacts('backdrop', switchesBackdrop, 'BACKDROP'),
+    looks_switchbackdroptoandwait: nameFacts('backdrop', switchesBackdrop, 'BACKDROP'),
+    sound_play: nameFacts('sound', playsSound, 'SOUND_MENU'),
+    sound_playuntildone: nameFacts('sound', playsSound, 'SOUND_MENU'),
+    event_broadcast: messageFacts,
+    event_broadcastandwait: messageFacts,
+};
+for (const opcode of Object.keys(SPRITE_INPUTS)) NAME_FACTS[opcode] = spriteFacts(opcode);
+
 const CHECKS = [
     { id: 'C1', message: 'indexOutOfRange', opcodes: INDEX_FACTS, judge: judgeIndexOutOfRange },
     { id: 'C2', message: 'indexNotInteger', opcodes: INDEX_FACTS, judge: judgeIndexNotInteger },
@@ -285,6 +430,21 @@ const CHECKS = [
         },
         judge: judgeRandomBelowOne,
     },
+    {
+        id: 'C9',
+        message: 'cloneLimit',
+        opcodes: {
+            control_create_clone_of: (args, util) => ({
+                name: Cast.toString(args.CLONE_OPTION),
+                found: findsSprite('control_create_clone_of', args, util),
+                available: util.runtime.clonesAvailable(),
+                isStage: Boolean(util.target.isStage),
+                limit: util.runtime.constructor.MAX_CLONES,
+            }),
+        },
+        judge: judgeCloneLimit,
+    },
+    { id: 'C10', message: 'nameNotFound', opcodes: NAME_FACTS, judge: judgeNameNotFound },
 ];
 
 // The short cuts (違反が無いときの近道). Most blocks of a running game get values that no
@@ -341,17 +501,32 @@ const QUIET = {
     data_deleteoflist: quietListIndex(0),
     data_insertatlist: quietListIndex(1, LIST_ITEM_LIMIT),
     data_addtolist: (args, util) => lookupList(args, util).value.length < LIST_ITEM_LIMIT,
+    looks_switchcostumeto: switchesCostume,
+    looks_switchbackdropto: switchesBackdrop,
+    looks_switchbackdroptoandwait: (args, util) => waiting(util) || switchesBackdrop(args, util),
+    sound_play: playsSound,
+    sound_playuntildone: playsSound,
+    event_broadcast: (args, util) => messageOf(args, util).received,
+    event_broadcastandwait: (args, util) => waiting(util) || messageOf(args, util).received,
+    control_create_clone_of: (args, util) =>
+        findsSprite('control_create_clone_of', args, util) &&
+        (util.runtime.clonesAvailable() || Boolean(util.target.isStage)),
 };
+for (const opcode of Object.keys(SPRITE_INPUTS)) {
+    if (!QUIET[opcode]) QUIET[opcode] = (args, util) => findsSprite(opcode, args, util);
+}
 
 module.exports = {
     CHECKS,
     LIST_ITEM_LIMIT,
     QUIET,
     isTextNotNumber,
+    judgeCloneLimit,
     judgeDivisionByZero,
     judgeIndexNotInteger,
     judgeIndexOutOfRange,
     judgeListLimit,
+    judgeNameNotFound,
     judgeRandomBelowOne,
     judgeSqrtOfNegative,
     judgeTextInCalculation,
