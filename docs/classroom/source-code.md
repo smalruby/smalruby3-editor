@@ -171,6 +171,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleJoinClassroom()` | 課題に参加 |
 | `handleVerifySession()` | セッション検証 |
 | `handleCreateSubmission()` | 提出 (Presigned URL 生成) |
+| `handleCompleteSubmission()` | 提出の確定 (S3 の作品を確かめて submitted に。前の提出を消す) |
 | `handleListSubmissions()` | 提出一覧 |
 | `handleUpdateSubmission()` | 提出更新 (返却・コメント) |
 | `handleSetAssignment()` | 課題コンテンツ設定 (ページ + スターター、Presigned URL 生成) |
