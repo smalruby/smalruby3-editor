@@ -133,7 +133,8 @@ const PORT_SPOTS = {
 const percent = (value) => `${(value * 100).toFixed(3)}%`;
 const cropWidth = BOARD_CROP[2] - BOARD_CROP[0];
 const cropHeight = BOARD_CROP[3] - BOARD_CROP[1];
-const boardFrameStyle = { aspectRatio: `${cropWidth} / ${cropHeight}` };
+// 枠の高さは padding-top で幅に合わせる（aspect-ratio は Chrome 88・Safari 15 より前で効かず、写真が消える）
+const boardFrameStyle = { paddingTop: percent(cropHeight / cropWidth) };
 const boardPhotoStyle = {
     left: percent(-BOARD_CROP[0] / cropWidth),
     top: percent(-BOARD_CROP[1] / cropHeight),
