@@ -2211,6 +2211,7 @@ export default {
     'gui.rubyToolbar.saveJapaneseProgram': 'にほんごのプログラムをほぞん（.txt）',
     'gui.rubyTab.dnclIndexSettingConfirm':
         'はりつけたプログラムには、はいれつのそえじは 1 からはじまるとかいてあります。プログラムのはじめに「すべての配列の添字は 1 から始まる。」とかいて、そえじが 1 からはじまるせっていにしますか？',
+    'gui.rubyTab.dnclBlankError': '□ のところにかいてください（□ をけして、あたいやなまえ、しきをかきます）',
     'gui.rubyTab.dnclForbiddenPrefixError': 'にほんごタブでは、へんすうに「{name}」はつかえません',
     'gui.rubyTab.dnclPostTestLoopError':
         'あとではんていするくりかえし（さきに 1 かいうごかしてからじょうけんをたしかめるくりかえし）は、にほんごではかけません。さいしょの 1 かいをループのまえにかいてから、「〜のあいだくりかえす」にしてください。ルビータブではかけます。',
@@ -2639,4 +2640,18 @@ export default {
     'gui.classroom.gradingRubric.summaryExamples': 'せいかいをつけた: {done}/{total} けん',
     'gui.classroom.gradingRubric.summaryFairness': '{count} けんのしつもんにこたえた',
     'gui.classroom.gradingRubric.summarySentences': 'きじゅんのぶんをほぞんしました。',
+    'gui.rubyToolbar.commandList': 'めいれいいちらん',
+    'gui.rubyToolbar.commandListTitle': 'エディタのひだりにめいれいのいちらんをだす',
+    'gui.commandList.title': 'めいれいいちらん',
+    'gui.commandList.close': 'めいれいいちらんをとじる',
+    'gui.commandList.search': 'めいれいをさがす（れい: くりかえす、ひょうじ）',
+    'gui.commandList.empty': 'あうめいれいがありません。ほかのことばでさがしてください。',
+    'gui.commandList.statement': 'ぶん',
+    'gui.commandList.value': 'あたい',
+    'gui.commandList.category.control': 'せいぎょ',
+    'gui.commandList.category.operators': 'えんざん',
+    'gui.commandList.category.variables': 'へんすう',
+    'gui.commandList.category.lists': 'はいれつ',
+    'gui.commandList.category.functions': 'かんすう',
+    'gui.commandList.category.console': 'ひょうじとにゅうりょく',
 };

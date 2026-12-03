@@ -132,6 +132,16 @@ const messages = defineMessages({
         defaultMessage: 'Copy with line numbers and rules',
         description: 'More menu item of the Japanese mode: copy the program with line numbers and rules',
     },
+    commandList: {
+        id: 'gui.rubyToolbar.commandList',
+        defaultMessage: 'Command list',
+        description: 'Label of the switch that shows or hides the list of commands beside the editor',
+    },
+    commandListTitle: {
+        id: 'gui.rubyToolbar.commandListTitle',
+        defaultMessage: 'Show the list of commands at the left of the editor',
+        description: 'Tooltip of the switch: what is shown while it is ON',
+    },
     rulesSwitch: {
         id: 'gui.rubyToolbar.rulesSwitch',
         defaultMessage: 'Line numbers and rules',

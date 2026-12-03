@@ -2158,6 +2158,7 @@ export default {
     'gui.rubyToolbar.saveJapaneseProgram': '日本語のプログラムを保存（.txt）',
     'gui.rubyTab.dnclIndexSettingConfirm':
         '貼り付けたプログラムには、配列の添字は 1 から始まると書いてあります。プログラムの冒頭に「すべての配列の添字は 1 から始まる。」と書いて、添字が 1 から始まる設定にしますか？',
+    'gui.rubyTab.dnclBlankError': '□ のところに書いてください（□ を消して、値や名前、式を書きます）',
     'gui.rubyTab.dnclForbiddenPrefixError': '日本語タブでは変数に「{name}」は使えません',
     'gui.rubyTab.dnclPostTestLoopError':
         '後判定の繰り返し（先に 1 回動かしてから条件を確かめる繰り返し）は日本語では書けません。最初の 1 回をループの前に書いてから、「〜の間繰り返す」にしてください。ルビータブでは書けます。',
@@ -2580,4 +2581,18 @@ export default {
     'gui.classroom.gradingRubric.summaryExamples': '正解を付けた: {done}/{total} 件',
     'gui.classroom.gradingRubric.summaryFairness': '{count} 件の質問に答えた',
     'gui.classroom.gradingRubric.summarySentences': '基準の文を保存しました。',
+    'gui.rubyToolbar.commandList': '命令一覧',
+    'gui.rubyToolbar.commandListTitle': 'エディタの左に命令の一覧を出す',
+    'gui.commandList.title': '命令一覧',
+    'gui.commandList.close': '命令一覧を閉じる',
+    'gui.commandList.search': '命令を探す（例: くりかえす、表示）',
+    'gui.commandList.empty': '合う命令がありません。ほかのことばで探してください。',
+    'gui.commandList.statement': '文',
+    'gui.commandList.value': '値',
+    'gui.commandList.category.control': '制御',
+    'gui.commandList.category.operators': '演算',
+    'gui.commandList.category.variables': '変数',
+    'gui.commandList.category.lists': '配列',
+    'gui.commandList.category.functions': '関数',
+    'gui.commandList.category.console': '表示と入力',
 };

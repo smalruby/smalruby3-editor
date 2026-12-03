@@ -5,7 +5,7 @@
 // line (`を実行する` / `を繰り返す` / `と定義する`). What a snippet puts in,
 // with its places filled, becomes Ruby and blocks as it is, and the Ruby
 // becomes the same Japanese again. The programs are made up for the tests.
-import { DNCL_SNIPPETS } from '../../../../src/containers/ruby-tab/dncl-snippets';
+import { DNCL_SNIPPETS } from '../../../../src/lib/dncl/dncl-snippets';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { rubyToDncl } from '../../../../src/lib/dncl/ruby-to-dncl';
 import { loadPrism } from '../../../../src/lib/prism-parser';
