@@ -175,6 +175,7 @@ class DnclRuntimeWarnings {
         const described = describeViolation(event, {
             indexBase: run.indexBase,
             blocks: target ? target.blocks : null,
+            comments: target ? target.comments : null,
         });
         if (!described) return null;
         const current = this._editorText(run);

@@ -343,7 +343,7 @@ describe('describeViolation (C4)', () => {
             fields: { LIST: { value: '_array_A_' } },
         },
         plus: { id: 'plus', opcode: 'operator_add', parent: 'item', comment: 'c1', inputs: {} },
-        mine: { id: 'mine', opcode: 'operator_add', parent: 'item2', inputs: {} },
+        mine: { id: 'mine', opcode: 'operator_add', parent: 'item2', comment: 'c2', inputs: {} },
         item2: {
             id: 'item2',
             opcode: 'data_itemoflist',
@@ -361,8 +361,18 @@ describe('describeViolation (C4)', () => {
             'operator_add',
         );
 
+    // The "+ 1" of the conversion has the marker; a "+" of the student may have a comment of its own.
+    const indexComments = {
+        c1: { text: '@ruby:array:index' },
+        c2: { text: 'メモ' },
+    };
+
     test('tells a text index of an array as an index that is not a number (C2)', () => {
-        const described = describeViolation(plusEvent('plus'), { indexBase: 0, blocks: indexBlocks });
+        const described = describeViolation(plusEvent('plus'), {
+            indexBase: 0,
+            blocks: indexBlocks,
+            comments: indexComments,
+        });
         expect(described.checkId).toBe('C2');
         expect(runtimeWarningText(described, jaIntl)).toBe(
             'A["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。',
@@ -370,9 +380,55 @@ describe('describeViolation (C4)', () => {
     });
 
     test('keeps a "+" of the student as a calculation', () => {
-        const described = describeViolation(plusEvent('mine'), { indexBase: 0, blocks: indexBlocks });
+        const described = describeViolation(plusEvent('mine'), {
+            indexBase: 0,
+            blocks: indexBlocks,
+            comments: indexComments,
+        });
         expect(described.checkId).toBe('C4');
         expect(runtimeWarningText(described, jaIntl)).toMatch(/^"x" \+ 1: "x" は数ではありません。/);
+    });
+
+    test('keeps the "+ 1" as a calculation when the indexes start at 1', () => {
+        const described = describeViolation(plusEvent('plus'), {
+            indexBase: 1,
+            blocks: indexBlocks,
+            comments: indexComments,
+        });
+        expect(described.checkId).toBe('C4');
+    });
+
+    test('keeps the "+" as a calculation when the comments are not known', () => {
+        const described = describeViolation(plusEvent('plus'), { indexBase: 0, blocks: indexBlocks });
+        expect(described.checkId).toBe('C4');
+    });
+
+    test('tells a text index of a string and of a replace as C2', () => {
+        const blocks = blocksOf({
+            letter: {
+                id: 'letter',
+                opcode: 'operator_letter_of',
+                parent: null,
+                inputs: { LETTER: { block: 'plusLetter' }, STRING: { block: 'str' } },
+            },
+            str: { id: 'str', opcode: 'text', parent: 'letter', fields: { TEXT: { value: 'abc' } } },
+            plusLetter: { id: 'plusLetter', opcode: 'operator_add', parent: 'letter', comment: 'c1', inputs: {} },
+            replace: {
+                id: 'replace',
+                opcode: 'data_replaceitemoflist',
+                parent: null,
+                inputs: { INDEX: { block: 'plusReplace' }, ITEM: { block: 'item' } },
+                fields: { LIST: { value: '_array_A_' } },
+            },
+            plusReplace: { id: 'plusReplace', opcode: 'operator_add', parent: 'replace', comment: 'c1', inputs: {} },
+        });
+        const options = { indexBase: 0, blocks, comments: indexComments };
+        expect(runtimeWarningText(describeViolation(plusEvent('plusLetter'), options), jaIntl)).toBe(
+            '"abc"["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。',
+        );
+        expect(runtimeWarningText(describeViolation(plusEvent('plusReplace'), options), jaIntl)).toBe(
+            'A["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。',
+        );
     });
 });
 
