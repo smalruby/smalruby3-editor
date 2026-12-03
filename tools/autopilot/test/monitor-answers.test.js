@@ -349,7 +349,7 @@ test('delegateOnce: a refusal leaves one log line and a Japanese message for the
     const r = await delegateOnce({ cfg: { repo: 'o/r' }, state, log: (l) => lines.push(l), now: () => 1 }, { issue: 9 }, delegateIo([]));
     assert.equal(r.status, 409);
     assert.equal(r.body.code, 'not-human-wait');
-    assert.match(r.body.message, /🙋 が付いていないので任せられません。.*Sprint Backlog/);
+    assert.match(r.body.message, /🙋 が付いていないので任せられません.*モニターを更新/);
     assert.deepEqual(lines, ['#9: delegate refused (not-human-wait): no 🙋 HITL label']);
     // 指示の段が違う・Project に無い も同じく残す
     const lines2 = [];

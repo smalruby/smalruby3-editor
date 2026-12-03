@@ -4658,7 +4658,7 @@ function planDelegate(item, opts = {}) {
 /** 「AI に任せる」を断ったときにモニターのトーストへ出す文（code ごと・#2862）。何をすればよいかを書く */
 const DELEGATE_REFUSAL_MESSAGES = {
     'unknown-item': 'Project に無い Issue です。モニターを更新してから、もう一度押してください',
-    'not-human-wait': '🙋 が付いていないので任せられません。AI に進めてほしいときは、GitHub で Status を Sprint Backlog に動かしてください',
+    'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
     running: 'AI が作業中です。終わってから、もう一度押してください',
     'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',

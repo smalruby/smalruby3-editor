@@ -392,7 +392,7 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 
 断ったときは、daemon のログに `#N: delegate refused (<code>): <理由>` を 1 行残し、応答の `message` に
 何をすればよいかを日本語で返す（`phases.js` の `delegateRefusalMessage`）。モニターのトーストはこの文を出す
-（例:「🙋 が付いていないので任せられません。AI に進めてほしいときは、GitHub で Status を Sprint Backlog に動かしてください」）。
+（例:「🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください」）。
 
 #### 「AI に直してもらう」で指摘を見て指示を書く（Review / DoD）
 
