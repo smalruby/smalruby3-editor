@@ -371,6 +371,85 @@ describe('describeRubyViolation (C6, C7)', () => {
     });
 });
 
+describe('the clone limit and a name that is not there (C9, C10)', () => {
+    const nameEvent = (opcode, kind, name, result) => ({
+        checkId: 'C10',
+        message: 'nameNotFound',
+        opcode,
+        blockId: 'b',
+        values: typeof result === 'undefined' ? { kind, name } : { kind, name, result },
+    });
+
+    test('C9 tells the clone limit', () => {
+        const event = {
+            checkId: 'C9',
+            message: 'cloneLimit',
+            opcode: 'control_create_clone_of',
+            blockId: 'b',
+            values: { name: '_myself_', limit: 300 },
+        };
+        expect(text(event)).toBe(
+            'create_clone("_myself_"): there can be up to 300 clones, and there are already 300. ' +
+                'It goes on without making a clone.',
+        );
+        expect(text({ ...event, values: { name: 'Cat', limit: 300 } }, jaIntl)).toBe(
+            'create_clone("Cat"): クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。',
+        );
+        expect(text(event, jaHiraIntl)).toMatch(/クローンは 300 こまでです。/);
+    });
+
+    test('C9 writes clone when the block was made from clone', () => {
+        const withMarker = {
+            ...sprite,
+            comments: { ...sprite.comments, cm: { text: '@ruby:method:clone' } },
+            blocks: blocksOf({ cl: { id: 'cl', opcode: 'control_create_clone_of', comment: 'cm' } }),
+        };
+        const event = {
+            checkId: 'C9',
+            message: 'cloneLimit',
+            opcode: 'control_create_clone_of',
+            blockId: 'cl',
+            values: { name: '_myself_', limit: 300 },
+        };
+        const described = describeRubyViolation(event, { target: withMarker, stage });
+        expect(rubyRuntimeWarningText(described, enIntl)).toMatch(/^clone: there can be up to 300 clones/);
+    });
+
+    test('C10 tells a costume, a backdrop, a sound and a sprite that are not there', () => {
+        expect(text(nameEvent('looks_switchcostumeto', 'costume', 'ない名前'))).toBe(
+            'switch_costume("ない名前"): there is no costume "ない名前". It goes on without doing anything.',
+        );
+        expect(text(nameEvent('looks_switchcostumeto', 'costume', 'ない名前'), jaIntl)).toBe(
+            'switch_costume("ない名前"): コスチューム "ない名前" はありません。何もせずに続けます。',
+        );
+        expect(text(nameEvent('looks_switchbackdroptoandwait', 'backdrop', 'b9'), jaIntl)).toBe(
+            'switch_backdrop_and_wait("b9"): 背景 "b9" はありません。何もせずに続けます。',
+        );
+        expect(text(nameEvent('sound_playuntildone', 'sound', 'bark'), jaHiraIntl)).toBe(
+            'play_until_done("bark"): おと "bark" は ありません。なにも せずに つづけます。',
+        );
+        expect(text(nameEvent('motion_glideto', 'sprite', 'Dog'))).toBe(
+            'glide("Dog", secs: …): there is no sprite "Dog". It goes on without doing anything.',
+        );
+        expect(text(nameEvent('sensing_touchingobject', 'sprite', 'Dog', false), jaIntl)).toBe(
+            'touching?("Dog"): スプライト "Dog" はありません。false として続けます。',
+        );
+        expect(text(nameEvent('sensing_distanceto', 'sprite', 'Dog', 10000))).toBe(
+            'distance("Dog"): there is no sprite "Dog". It goes on with 10000.',
+        );
+        expect(text(nameEvent('sensing_of', 'sprite', 'Dog', 0))).toMatch(/^sprite\("Dog"\): there is no sprite/);
+    });
+
+    test('C10 tells a message that no script receives', () => {
+        expect(text(nameEvent('event_broadcast', 'message', 'start'))).toBe(
+            'broadcast("start"): no script receives the message "start". It goes on without doing anything.',
+        );
+        expect(text(nameEvent('event_broadcastandwait', 'message', 'start'), jaIntl)).toBe(
+            'broadcast_and_wait("start"): メッセージ "start" を受け取るスクリプトがありません。何もせずに続けます。',
+        );
+    });
+});
+
 describe('describeRubyViolation', () => {
     test('gives null for a check without words', () => {
         expect(describeRubyViolation({ checkId: 'C9', message: 'unknown', values: {} })).toBeNull();
@@ -407,6 +486,6 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(22);
+        expect(keys(en)).toHaveLength(24);
     });
 });

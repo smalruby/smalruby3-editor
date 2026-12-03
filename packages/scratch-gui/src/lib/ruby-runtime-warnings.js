@@ -66,6 +66,20 @@ const messages = defineMessages({
             '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
         description: 'A warning in the console of the Ruby mode when the n of rand(n) is less than 1 (check C7)',
     },
+    cloneLimit: {
+        id: 'gui.rubyRuntimeWarning.cloneLimit',
+        defaultMessage:
+            '{expression}: there can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+        description:
+            'A warning in the console of the Ruby mode when create_clone is called with the most clones already (check C9)',
+    },
+    nameNotFound: {
+        id: 'gui.rubyRuntimeWarning.nameNotFound',
+        defaultMessage:
+            '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
+        description:
+            'A warning in the console of the Ruby mode when a costume, a backdrop, a sound or a sprite of a name is not there, or no script receives a message (check C10)',
+    },
     withNote: {
         id: 'gui.rubyRuntimeWarning.withNote',
         defaultMessage: '{warning} {note}',
@@ -194,10 +208,19 @@ const HASH_MARKER = '@ruby:hash:';
  * @param {?string} blockId - The id of the block.
  * @returns {boolean} true if the block has a marker of a hash.
  */
-const isHashBlock = (target, blockId) => {
+const isHashBlock = (target, blockId) => hasMarker(target, blockId, (marker) => marker.startsWith(HASH_MARKER));
+
+/**
+ * Whether a block has a Ruby marker of the conversion in its comment.
+ * @param {?object} target - The target the block ran on.
+ * @param {?string} blockId - The id of the block.
+ * @param {function(string): boolean} wanted - Whether a marker is the one looked for.
+ * @returns {boolean} true if the block has such a marker.
+ */
+const hasMarker = (target, blockId, wanted) => {
     const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
     const comment = block && block.comment && target.comments ? target.comments[block.comment] : null;
-    return !!comment && rubyMarkersOf(comment.text).some((marker) => marker.startsWith(HASH_MARKER));
+    return !!comment && rubyMarkersOf(comment.text).some(wanted);
 };
 
 /**
@@ -482,6 +505,51 @@ DESCRIBERS.randomBelowOne = (event) => {
             message: messages.rubyRandom,
             values: { n: String(n), decimal: size === 0 ? 'yes' : 'no', to: String(size - 1) },
         },
+    };
+};
+
+/** The marker the conversion puts on the block of `clone` (ruby-to-blocks-converter/control.js). */
+const CLONE_MARKER = '@ruby:method:clone';
+
+DESCRIBERS.cloneLimit = (event, { targets }) => {
+    const { name, limit } = event.values;
+    const isClone = hasMarker(targets.target, event.blockId, (marker) => marker === CLONE_MARKER);
+    return {
+        message: messages.cloneLimit,
+        values: { limit: String(limit) },
+        expression: isClone ? 'clone' : `create_clone(${rubyQuote(String(name))})`,
+        note: null,
+    };
+};
+
+/** How the Ruby tab writes the blocks of C10, with the name they got (`%s`). */
+const NAME_CALLS = {
+    looks_switchcostumeto: 'switch_costume(%s)',
+    looks_switchbackdropto: 'switch_backdrop(%s)',
+    looks_switchbackdroptoandwait: 'switch_backdrop_and_wait(%s)',
+    sound_play: 'play(%s)',
+    sound_playuntildone: 'play_until_done(%s)',
+    event_broadcast: 'broadcast(%s)',
+    event_broadcastandwait: 'broadcast_and_wait(%s)',
+    motion_goto: 'go_to(%s)',
+    motion_glideto: 'glide(%s, secs: …)',
+    motion_pointtowards: 'point_towards(%s)',
+    control_create_clone_of: 'create_clone(%s)',
+    sensing_touchingobject: 'touching?(%s)',
+    sensing_distanceto: 'distance(%s)',
+    sensing_of: 'sprite(%s)',
+};
+
+DESCRIBERS.nameNotFound = (event) => {
+    const { kind, name, result } = event.values;
+    const shown = rubyQuote(String(name));
+    const call = NAME_CALLS[event.opcode] || '%s';
+    const hasResult = typeof result !== 'undefined';
+    return {
+        message: messages.nameNotFound,
+        values: { kind, name: shown, result: hasResult ? 'value' : 'none', value: hasResult ? String(result) : '' },
+        expression: call.replace('%s', shown),
+        note: null,
     };
 };
 

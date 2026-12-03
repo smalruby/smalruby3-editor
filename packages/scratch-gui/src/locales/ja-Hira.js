@@ -2516,6 +2516,10 @@ export default {
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'クローンは {limit} こまでです。もう {limit} こ あるので、クローンを つくらずに つづけます。',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.rubyRuntimeWarning.indexOutOfRange':
         '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは 0 から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
@@ -2533,6 +2537,10 @@ export default {
         '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
     'gui.rubyRuntimeWarning.randomBelowOne':
         '{expression}: スモウルビーでは rand(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: クローンは {limit} こまでです。もう {limit} こ あるので、クローンを つくらずに つづけます。',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {メッセージ {name} を うけとる スクリプトが ありません。} costume {コスチューム {name} は ありません。} backdrop {はいけい {name} は ありません。} sound {おと {name} は ありません。} other {スプライト {name} は ありません。}}{result, select, none {なにも せずに つづけます。} other {{value} として つづけます。}}',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
     'gui.rubyRuntimeWarnings.title': 'じっこうじの けいこく',
     'gui.rubyRuntimeWarnings.none': 'けいこくは ありません',
