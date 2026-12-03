@@ -149,7 +149,9 @@ workflow のファイルは repo の secrets を使って CI で動く。worker 
    echo AUTOPILOT_HITL
    ```
 
-   EPIC の流れ（`AUTOPILOT_EPIC_FLOW=1`）でも同じ（🙋 の理由は書かなくてよい。daemon が想定外の確認として扱う）。
+   EPIC の流れ（`AUTOPILOT_EPIC_FLOW=1`）でも同じで、これは上の「🙋 を出してよい 3 つ」の例外
+   （workflow のファイルはいつも人間の目を通す）。`hitlKind` は書かない。implement の 🙋 は daemon がそのまま
+   残し（Blocked + 🙋）、その sub-issue だけが止まる。EPIC の「決定待ち」には載らない。
 
 - **ベースブランチ**: `--base` は **`$AUTOPILOT_BASE_BRANCH`（既定 `develop`）** を使う。daemon が Issue 本文の
   `autopilot-base:` ディレクティブや「## ベースブランチ」宣言を読み、worktree もこの base から分岐させて渡す。

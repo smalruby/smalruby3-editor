@@ -22,6 +22,8 @@ function git(cwd, ...args) {
     return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
         cwd,
         encoding: 'utf8',
+        // keep git's chatter ("cloned an empty repository") out of the test output
+        stdio: ['ignore', 'pipe', 'pipe'],
     });
 }
 
