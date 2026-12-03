@@ -508,14 +508,26 @@ function renderMiniMarkdown(src) {
     return out.join('');
 }
 
+/**
+ * リンクの行き先（`href`）として通してよい URL（純粋関数・脅威 T7・#2903）。`https://` で始まり空白を含まないものだけを返し、
+ * ほか（`javascript:`・`data:`・相対・空・文字列でないもの）は `#` にする。GitHub の文や worker の結果から来た URL を
+ * `href` に入れる前に通す（esc は属性から抜け出すのを防ぐが、`javascript:` の行き先は防がない）。
+ * モニターへ `fn.toString()` で埋め込むので自己完結にする。
+ * @param {*} u URL
+ * @returns {string} そのままの URL か `#`
+ */
+function safeHref(u) {
+    return typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u) ? u : '#';
+}
+
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref,
     INBOX_CLIENT_FNS,
 };

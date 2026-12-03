@@ -38,7 +38,7 @@ const BLOCKED_PANEL_HTML = `
     const w = d.waiting || [];
     if (!w.length) { el.innerHTML = ''; return; }
     el.innerHTML = '<b>⏸ 止まっている worker（' + w.length + '）</b>' + w.map((x) => {
-      const k = JSON.stringify(String(x.key)).replace(/"/g, '&quot;'); // onclick 属性の中の文字列
+      const k = esc(JSON.stringify(String(x.key))); // onclick 属性の中の文字列（& も逃がす。&quot; が " に戻らないように・#2903）
       const id = String(x.key).replace(/[^a-zA-Z0-9_-]/g, '_');
       const title = x.issue ? '#' + x.issue : esc(x.session);
       const opts = (x.options || []).map((o) => {

@@ -1687,11 +1687,12 @@ function humanWaitGroups(items, reasons) {
 function renderHumanWaitsHtml(items, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const groups = humanWaitGroups(items, reasons);
     if (!groups.length) return '';
     const rows = groups.map((g) => '<div class="hw-group" data-wait-reason="' + e(g.key) + '">'
         + '<b>' + e(g.icon) + ' ' + e(g.label) + '</b> <span class="hw-count">' + g.items.length + ' 件</span> '
-        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(it.waitUrl || it.url)
+        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(u(it.waitUrl || it.url))
             + '" title="' + e(it.title) + '">#' + e(it.issue) + '</a>').join(' ')
         + '</div>');
     return '<div class="human-waits" data-testid="human-waits"><span class="hw-title">🙋 人間待ち</span>'
@@ -1708,10 +1709,11 @@ function renderHumanWaitsHtml(items, reasons) {
 function renderHumanWaitCell(item, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const r = item && (reasons || []).find((x) => x.key === item.waitReason);
     if (!r) return '';
     return '<a class="hw-cell" data-wait-reason="' + e(r.key) + '" target="_blank" rel="noopener" href="'
-        + e(item.waitUrl || item.url) + '" title="' + e(r.detail) + '">' + e(r.icon)
+        + e(u(item.waitUrl || item.url)) + '" title="' + e(r.detail) + '">' + e(r.icon)
         + ' <span class="subtext">' + e(r.label) + '</span></a>';
 }
 /**
