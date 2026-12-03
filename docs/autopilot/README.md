@@ -1315,6 +1315,36 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 
 ![下の帯の動作ログ（押して全文を出したところ）](./screenshots/monitor-daemon-log.png)
 
+### 操作の失敗の一覧と、後ろで続ける操作（#2873）
+
+モニターの操作（POST）は GitHub への書き込みが重なり、応答まで十数秒かかることがある。失敗はトーストに数秒出るだけで
+消えていた。そこで daemon の側で、失敗を記録し、時間のかかる操作は受け付けた時点で応答を返すようにした
+（`tools/autopilot/src/monitor-actions.js`。画面の表示は EPIC #2861 の次の sub-issue で変える）。
+
+- **失敗の記録**: 守り（合言葉・Host）を通った POST のうち、状態が 400 以上で終わったものを、**いつ・どの Issue・何の操作・
+  エラーの要旨・状態**で残す。startHttp のルーティングの手前の 1 か所で応答を写して記録するので、あとから足す POST の口にも
+  自動でかかる。要旨は応答の `message`（日本語の案内）を先に、無ければ `error` を使い、`sanitizeForSurface` で秘密を伏せる。
+  Issue は応答の `issue` → URL の `?issue=` → 要求の本文（JSON）の `issue` の順に拾う（失敗の応答は `{error}` だけの口が多いため）。
+  応答を返したあとに後ろで失敗した口（`POST /resolve-conflict`・`POST /current-status`）も記録する。守りで断った要求は記録しない。
+- **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
+  処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。
+  対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/merge`・`/release-check/close`・`/later`・
+  `/priority`・`/refresh`・`/tick`（`BACKGROUND_ACTION_PATHS`）。`/reauth`（device code をすぐ見せる）・`/pause` などは入れない。
+- **見る場所**: `GET /board` の `actions`（daemon のメモリを読むだけ。GitHub に触らない・新しい定期ポーリングは無い）。
+
+  ```json
+  "actions": {
+    "failures": [{"at": "2026-12-03T01:02:03.000Z", "action": "answer", "issue": 2814, "status": 502,
+                  "error": "…", "jobId": "j…-1"}],
+    "jobs": [{"id": "j…-1", "action": "answer", "issue": 2814, "status": "running|done|failed",
+              "startedAt": "…", "finishedAt": null, "code": null, "error": null}]
+  }
+  ```
+
+  `failures` は新しい順に 50 件まで。`jobs` は走っているものを全部と、済んだものを新しい順に 50 件まで。
+  `failures[].jobId` は後ろで続けた操作のときだけ入る（その場で返した操作は `null`）。
+- 記録は daemon のメモリだけに置く。daemon を再起動すると消える。全文は daemon のログ（`tmp/autopilot-daemon.log`）で見る。
+
 ### 稼働バージョン表示と更新検知（#885）
 
 daemon はモジュールを**起動時にロード**するので「動いているコード = 起動時のコミット」。
@@ -1948,6 +1978,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/http-guard.js` | HTTP の受け付けの守りの判断（Host / Origin の許可・合言葉の時間一定の照合。純粋関数） |
 | `tools/autopilot/src/blocked-panel.js` | モニターの「止まっている worker」の欄 |
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
+| `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
 | `tools/autopilot/src/release-check.js` | リリース確認の判断（入る条件・目印・どちらの段か・観点の解析・結果のコメント・sub-issue の計画。純粋） |
 | `tools/autopilot/src/release-check-http.js` | リリース確認の daemon 側（入る意図の適用・`GET /release-check`・`POST /release-check/review`・プレビューと確認ページの URL を覚える・確認ページの答えを結果のコメントにする） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
