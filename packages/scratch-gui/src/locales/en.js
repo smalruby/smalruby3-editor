@@ -2112,6 +2112,11 @@ export default {
     'gui.rubyRuntimeWarning.randomBelowOne':
         '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
     'gui.rubyRuntimeWarning.withNote': '{warning} {note}',
+    'gui.rubyRuntimeWarnings.title': 'Runtime warnings',
+    'gui.rubyRuntimeWarnings.none': 'No warnings.',
+    'gui.rubyRuntimeWarnings.line': 'line {line}',
+    'gui.rubyRuntimeWarnings.stage': 'Stage',
+    'gui.rubyRuntimeWarnings.goTo': 'Go to line {line} of {sprite}',
     'gui.rubyRuntimeWarning.aString': 'the string',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'In Ruby, a negative index counts from the end ({example} is the last {kind, select, string {character} other {item}}), but Smalruby does not count from the end.',

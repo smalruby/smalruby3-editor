@@ -1,0 +1,391 @@
+// === Smalruby: This file is Smalruby-specific (runtime warnings of the Ruby tab) ===
+//
+// While a program started from the Ruby tab runs, the VM watches the blocks that silently give a
+// wrong result (scratch-vm/src/smalruby/runtime-checks/), as the Japanese tab does
+// (dncl-runtime-warnings.js). Each violation is put on a row of the panel under the editor: one row
+// for the same check on the same line of the same sprite, with a count (D3). A clone is told on its
+// sprite. The line of the sprite the editor shows gets a wavy line until it is edited or the
+// program is run again (D5). docs/ruby-editor/README.md has the whole flow.
+import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
+import RubyGenerator from '../../lib/ruby-generator';
+import {
+    blockLineFinder,
+    originalTargetOf,
+    pairBlocks,
+    relocateRubyLine,
+} from '../../lib/ruby-runtime-warning-lines';
+import { describeRubyViolation, rubyRuntimeWarningText } from '../../lib/ruby-runtime-warnings';
+import { targetCodeToBlocks } from '../../lib/ruby-to-blocks-converter';
+import { runtimeWarningKey } from '../../lib/runtime-warnings';
+import { RUBY_TAB_INDEX } from '../../reducers/editor-tab';
+import { RUBY_RUNTIME_WARNING_OWNER } from './constants';
+
+/** How long the warnings wait to be shown together: a loop can break a check many times a frame. */
+const FLUSH_MS = 50;
+/** How long the line a warning goes to is lit (`$color-line-flash`). */
+const FLASH_MS = 1200;
+/** How long going to a line of another sprite waits for the editor to show that sprite. */
+const SWITCH_WAIT_MS = 2000;
+const SWITCH_POLL_MS = 50;
+
+/**
+ * Whether a run is watched by the runtime checks of the Ruby tab: only a run started on the Ruby
+ * tab, not in the Japanese mode (it has its own). On the other tabs the program runs as Scratch
+ * runs it (the answer q1 of EPIC #2859).
+ * @param {object} state - The editor state.
+ * @param {boolean} state.dnclMode - Whether the editor shows the program in Japanese.
+ * @param {number} state.activeTabIndex - The index of the open tab.
+ * @returns {boolean} true to watch the run.
+ */
+const rubyRunWatched = ({ dnclMode, activeTabIndex }) => !dnclMode && activeTabIndex === RUBY_TAB_INDEX;
+
+/**
+ * The lines of the Ruby of a target, found by converting the Ruby made from its blocks again and
+ * pairing the blocks (`pairBlocks`). The Ruby tab shows that Ruby when the target is selected.
+ * @param {object} vm - The VM.
+ * @param {object} target - The target (not a clone).
+ * @param {string} version - The Ruby version.
+ * @returns {Promise<object>} `{runLines, lineOf}`: the lines of the Ruby, and the line of a block.
+ */
+const lineResolverFromBlocks = async (vm, target, version) => {
+    const code = RubyGenerator.targetToCode(target, { version });
+    const runLines = code.split('\n');
+    const converter = await targetCodeToBlocks(vm, target, code, null, { version });
+    if (!converter.result) return { runLines, lineOf: () => null };
+    const converted = converter.blocks;
+    const pairs = pairBlocks(
+        { topIds: target.blocks.getScripts(), getBlock: (id) => target.blocks.getBlock(id) },
+        { topIds: Object.keys(converted).filter((id) => converted[id].topLevel), getBlock: (id) => converted[id] },
+    );
+    return {
+        runLines,
+        lineOf: blockLineFinder({
+            lineOf: (id) => (pairs.has(id) ? converter.getLineForBlockId(pairs.get(id)) : null),
+            getBlock: (id) => target.blocks.getBlock(id),
+        }),
+    };
+};
+
+/**
+ * The expression a warning starts with (`7 / 0: ...`), to show it in the font of the code.
+ * @param {object} described - What `describeRubyViolation` gives.
+ * @param {string} text - The words of the warning.
+ * @returns {?string} The expression, or null when the words do not start with it.
+ */
+const expressionOf = (described, text) => {
+    let expression = described.expression;
+    if (!expression && described.name) {
+        expression = described.index === null ? described.name : `${described.name}[${described.index}]`;
+    }
+    return expression && text.startsWith(`${expression}:`) ? expression : null;
+};
+
+class RubyRuntimeWarnings {
+    /**
+     * @param {object} options - The options.
+     * @param {object} options.vm - The VM.
+     * @param {function(): ?object} options.getEditor - The Monaco editor.
+     * @param {function(): ?object} options.getMonaco - The Monaco namespace.
+     * @param {function(): object} options.getIntl - The intl object of react-intl.
+     * @param {function(): string} options.getVersion - The Ruby version.
+     * @param {function(Array<object>): void} options.onChange - Gets the rows when they change.
+     * @param {function(string): void} options.selectTarget - Selects a target in the editor.
+     * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
+     *     lines of a target (`lineResolverFromBlocks`).
+     */
+    constructor({ vm, getEditor, getMonaco, getIntl, getVersion, onChange, selectTarget, resolveLines }) {
+        this.vm = vm;
+        this.getEditor = getEditor;
+        this.getMonaco = getMonaco;
+        this.getIntl = getIntl;
+        this.getVersion = getVersion;
+        this.onChange = onChange;
+        this.selectTarget = selectTarget;
+        this.resolveLines = resolveLines || lineResolverFromBlocks;
+        this._run = null;
+        // key -> row: the rows of the last run (kept after the checks are stopped).
+        this._rows = new Map();
+        this._markersShown = false;
+        this._timer = null;
+        this._flash = null;
+        this._handleViolation = this._handleViolation.bind(this);
+        vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, this._handleViolation);
+    }
+
+    dispose() {
+        this.vm.runtime.removeListener(RuntimeChecks.RUNTIME_CHECK_VIOLATION, this._handleViolation);
+        this.stopChecks();
+        this._clearTimer();
+        if (this._flash) clearTimeout(this._flash.timer);
+    }
+
+    /**
+     * Whether the checks watch a run of the Ruby tab now.
+     * @returns {boolean} true while they watch.
+     */
+    get running() {
+        return this._run !== null;
+    }
+
+    /**
+     * Start watching a run of the Ruby tab: the run button or the green flag on the Ruby tab.
+     * Call it before the scripts start. The rows of the last run are cleared.
+     * @param {object} [run] - The run.
+     * @param {?object} [run.converter] - The converter the blocks of the editing target were
+     *     just made with (the run button), or null when the blocks run as they are.
+     * @param {?string} [run.code] - The Ruby the converter was given.
+     */
+    startRun({ converter = null, code = null } = {}) {
+        this._clearTimer();
+        const editing = this.vm.editingTarget;
+        const resolvers = new Map();
+        if (converter && editing && code !== null) {
+            resolvers.set(
+                editing.id,
+                Promise.resolve({
+                    runLines: code.split('\n'),
+                    lineOf: blockLineFinder({
+                        lineOf: (id) => converter.getLineForBlockId(id),
+                        getBlock: (id) => editing.blocks.getBlock(id),
+                    }),
+                }),
+            );
+        }
+        this._run = {
+            resolvers,
+            // key of a sprite, a check and a block -> the key of its row, null when it is not
+            // told, or the count waiting while its line is found.
+            keys: new Map(),
+        };
+        this._rows = new Map();
+        this.clearMarkers();
+        RuntimeChecks.of(this.vm.runtime).enable();
+        this.onChange([]);
+    }
+
+    /**
+     * Stop watching (the rows stay): a run starts on another tab or the Japanese mode is entered.
+     */
+    stopChecks() {
+        if (!this._run) return;
+        this._run = null;
+        RuntimeChecks.of(this.vm.runtime).disable();
+    }
+
+    /**
+     * The rows of the last run.
+     * @returns {Array<object>} The rows, in the order they first came.
+     */
+    get rows() {
+        return [...this._rows.values()].map((row) => ({ ...row }));
+    }
+
+    /**
+     * Take the wavy lines off: the program is edited or run again.
+     */
+    clearMarkers() {
+        if (!this._markersShown) return;
+        this._markersShown = false;
+        this._setMarkers([]);
+    }
+
+    /**
+     * Put the wavy lines on the rows of the sprite the editor shows now (also after the editor
+     * shows another sprite).
+     */
+    showMarkers() {
+        const editing = this.vm.editingTarget;
+        if (!editing) return;
+        const current = this._editorLines();
+        if (!current) return;
+        const markers = [];
+        for (const row of this._rows.values()) {
+            if (row.targetId !== editing.id) continue;
+            const line = relocateRubyLine(row.line, row.runLines, current);
+            if (line) markers.push({ line, message: row.text });
+        }
+        this._markersShown = markers.length > 0;
+        this._setMarkers(markers);
+    }
+
+    /**
+     * Go to the line of a row: select its sprite when the editor shows another one, then show
+     * the line and light it for a moment.
+     * @param {string} key - The key of the row.
+     * @returns {Promise<void>} Resolves when the line is shown (or cannot be).
+     */
+    async goToRow(key) {
+        const row = this._rows.get(key);
+        if (!row) return;
+        if (!this.vm.editingTarget || this.vm.editingTarget.id !== row.targetId) {
+            this.selectTarget(row.targetId);
+        }
+        const line = await this._waitForLine(row);
+        const editor = this.getEditor();
+        if (!editor || !line) return;
+        editor.revealLineInCenter(line);
+        editor.setPosition({ lineNumber: line, column: 1 });
+        editor.focus();
+        this.showMarkers();
+        this._flashLine(line);
+    }
+
+    _waitForLine(row) {
+        const started = Date.now();
+        return new Promise((resolve) => {
+            const look = () => {
+                const editing = this.vm.editingTarget;
+                const current = this._editorLines();
+                const line =
+                    editing && editing.id === row.targetId && current
+                        ? relocateRubyLine(row.line, row.runLines, current)
+                        : null;
+                if (line || Date.now() - started >= SWITCH_WAIT_MS) {
+                    resolve(line);
+                    return;
+                }
+                setTimeout(look, SWITCH_POLL_MS);
+            };
+            look();
+        });
+    }
+
+    _flashLine(line) {
+        const editor = this.getEditor();
+        const monaco = this.getMonaco();
+        if (!editor || !monaco || typeof editor.createDecorationsCollection !== 'function') return;
+        const reduced =
+            typeof window !== 'undefined' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) return;
+        if (this._flash) {
+            clearTimeout(this._flash.timer);
+            this._flash.decorations.clear();
+        }
+        const decorations = editor.createDecorationsCollection([
+            {
+                range: new monaco.Range(line, 1, line, 1),
+                options: { isWholeLine: true, className: 'ruby-runtime-warning-flash' },
+            },
+        ]);
+        this._flash = {
+            decorations,
+            timer: setTimeout(() => {
+                decorations.clear();
+                this._flash = null;
+            }, FLASH_MS),
+        };
+    }
+
+    _editorLines() {
+        const editor = this.getEditor();
+        const model = editor && editor.getModel();
+        return model ? model.getValue().split('\n') : null;
+    }
+
+    _clearTimer() {
+        if (this._timer) clearTimeout(this._timer);
+        this._timer = null;
+    }
+
+    _changed() {
+        if (!this._timer) this._timer = setTimeout(() => this.flush(), FLUSH_MS);
+    }
+
+    /**
+     * Show the rows now (also called by a timer).
+     */
+    flush() {
+        this._clearTimer();
+        this.onChange(this.rows);
+    }
+
+    _handleViolation(event) {
+        const run = this._run;
+        if (!run || !event) return;
+        const runtime = this.vm.runtime;
+        const ranOn = (event.targetId && runtime.getTargetById(event.targetId)) || this.vm.editingTarget;
+        const target = originalTargetOf(ranOn);
+        if (!target) return;
+        const blockKey = `${target.id}:${event.checkId}:${event.blockId}`;
+        const known = run.keys.get(blockKey);
+        if (typeof known === 'string') {
+            this._rows.get(known).count += 1;
+            this._changed();
+            return;
+        }
+        if (known === null) return;
+        if (known) {
+            known.count += 1;
+            return;
+        }
+        const waiting = { count: 1 };
+        run.keys.set(blockKey, waiting);
+        this._linesOf(run, target)
+            .then((lines) => {
+                if (this._run !== run) return;
+                const described = describeRubyViolation(event, {
+                    target: ranOn,
+                    stage: runtime.getTargetForStage ? runtime.getTargetForStage() : null,
+                });
+                if (!described) {
+                    run.keys.set(blockKey, null);
+                    return;
+                }
+                const line = lines.lineOf(event.blockId);
+                const key = `${target.id}:${runtimeWarningKey({ checkId: described.checkId, line, blockId: event.blockId })}`;
+                if (!this._rows.has(key)) {
+                    const text = rubyRuntimeWarningText(described, this.getIntl());
+                    this._rows.set(key, {
+                        key,
+                        targetId: target.id,
+                        spriteName: target.isStage ? null : target.getName(),
+                        isStage: Boolean(target.isStage),
+                        line,
+                        runLines: lines.runLines,
+                        text,
+                        expression: expressionOf(described, text),
+                        count: 0,
+                    });
+                }
+                this._rows.get(key).count += waiting.count;
+                run.keys.set(blockKey, key);
+                if (this.vm.editingTarget && this.vm.editingTarget.id === target.id) this.showMarkers();
+                this._changed();
+            })
+            .catch((error) => {
+                // eslint-disable-next-line no-console
+                console.error('[RubyRuntimeWarnings] cannot find the line of a warning:', error);
+                run.keys.set(blockKey, null);
+            });
+    }
+
+    _linesOf(run, target) {
+        if (!run.resolvers.has(target.id)) {
+            run.resolvers.set(target.id, this.resolveLines(this.vm, target, this.getVersion()));
+        }
+        return run.resolvers.get(target.id);
+    }
+
+    _setMarkers(lines) {
+        const editor = this.getEditor();
+        const monaco = this.getMonaco();
+        const model = editor && editor.getModel();
+        if (!model || !monaco) return;
+        const lineCount = model.getLineCount();
+        const markers = lines
+            .filter(({ line }) => line <= lineCount)
+            .map(({ line, message }) => ({
+                startLineNumber: line,
+                startColumn: model.getLineFirstNonWhitespaceColumn(line) || 1,
+                endLineNumber: line,
+                endColumn: model.getLineMaxColumn(line),
+                message,
+                severity: monaco.MarkerSeverity.Warning,
+            }));
+        monaco.editor.setModelMarkers(model, RUBY_RUNTIME_WARNING_OWNER, markers);
+    }
+}
+
+export { FLASH_MS, FLUSH_MS, RubyRuntimeWarnings, lineResolverFromBlocks, rubyRunWatched };

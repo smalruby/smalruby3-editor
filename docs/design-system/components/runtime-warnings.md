@@ -73,7 +73,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 
 ## トークン（実装で足す）
 
-次のトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
+`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
 
 | 別名 | 中身 | 用途 |
 |---|---|---|

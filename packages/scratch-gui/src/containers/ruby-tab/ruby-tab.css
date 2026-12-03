@@ -162,6 +162,36 @@ $language-band-height: 1.75rem;
     display: none;
 }
 
+/* The panel of the runtime warnings under the editor (Issue #2915,
+   docs/design-system/components/runtime-warnings.md): the editor ends over it. */
+.editorWrapperWithRuntimePanel {
+    bottom: $size-runtime-panel-min;
+}
+
+.editorWrapperWithTallRuntimePanel {
+    bottom: $size-runtime-panel-max;
+}
+
+.runtimePanelSlot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.zoomControlsOverRuntimePanel {
+    bottom: calc(31px + $size-runtime-panel-min);
+}
+
+.zoomControlsOverTallRuntimePanel {
+    bottom: calc(31px + $size-runtime-panel-max);
+}
+
+/* The line a runtime warning goes to is lit for a moment. */
+.editorWrapper :global(.ruby-runtime-warning-flash) {
+    background-color: $color-line-flash !important;
+}
+
 .editorWrapper :global(.executing-line) {
     background-color: rgba(133, 92, 214, 0.2) !important;
 }

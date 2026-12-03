@@ -65,6 +65,28 @@ ruby-toolbar 上部のセグメントで切替：
 
 ![iPad のキーボードトグルボタン](screenshots/0104-keyboard-toggle-ipad-1180x820.png)
 
+### 実行時の警告
+
+ルビータブで実行すると、黙って結果がずれる操作（`7 / 0`・`@list[5]`・`"2面".to_i`・`rand(0)` など）を、
+エディタの下の欄（`ruby-runtime-warnings`）とエディタの波線で知らせる。仕組みの土台は日本語モードの
+実行時の警告（[`../dncl/README.md`](../dncl/README.md) の「実行時の警告」「実行時の境界チェック（VM 側）」）と同じで、
+文は Ruby の書き方（添字はいつも 0 から・「Ruby では〜」の一言つき）にする。見た目の決まりは
+[`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md)。
+
+- **入れる時**: ルビータブの実行ボタン、またはルビータブを開いているときの緑の旗。ハット（`when_flag_clicked` など）・
+  メッセージ・クローンで動くスクリプトも、そのあいだは全部見張る。
+- **切る時**: 次の実行をほかのタブ（コード・コスチューム・日本語タブなど）で始めたとき、ルビータブを離れたとき、
+  日本語モードに入ったとき。ほかのタブやブロックだけの作品は、いまの Scratch と同じ動き（チェックしない）。
+- **見る場所**: エディタの下の欄。1 回目の実行から出て、実行のたびに空にする（警告が無いときは「警告はありません」）。
+  同じスプライト・同じ行・同じ警告は 1 行にまとめ、回数（`×N`）を数える。行の頭はスプライトの札と「N 行」。
+- **ほかのスプライト・ステージ・クローン**: 警告の行にスプライトの名前（ステージは「ステージ」）の札を付ける。
+  いま選んでいないスプライトの札は青。札か「N 行」を押すと、そのスプライトに切りかえ、その行へ移って 1.2 秒だけ光らせる。
+  クローンの違反は元のスプライトの行に寄せる。
+- **行の求め方**: 実行ボタンで変換したスプライトは、その変換の `getLineForBlockId`。ほかのスプライト（と緑の旗）は、
+  そのスプライトのブロックから Ruby を作り直して変換し（反映はしない）、ブロックの形で組にして行を求める
+  （`ruby-runtime-warning-lines.js` の `pairBlocks`）。書きかえたあとの行は、同じコードの一番近い行へ追う（`relocateRubyLine`）。
+- **波線**: エディタに出ているスプライトの警告の行に Monaco の marker（Warning）。書きかえるか、次の実行で消える。
+
 ## 主要ファイル
 
 ### scratch-gui
@@ -162,6 +184,10 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/lib/ruby-screenshot.js` | Ruby コードの画像化 |
 | `packages/scratch-gui/src/lib/touch-device.js` | タッチデバイス判定（キーボードトグルボタンの表示条件）|
 | `packages/scratch-gui/src/containers/ruby-downloader.jsx` | Ruby スクリプトの .rb ダウンロード |
+| `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方） |
+| `packages/scratch-gui/src/components/ruby-runtime-warnings/` | エディタの下の警告の欄 |
 
 #### 状態管理
 
