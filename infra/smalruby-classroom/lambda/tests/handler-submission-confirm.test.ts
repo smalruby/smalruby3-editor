@@ -64,6 +64,8 @@ const useTables = (
   const classrooms = new Map<string, Row>();
   const members = new Map<string, Row>();
   const subs = new Map<string, Row>();
+  /** GSI がまだ古い行を返している提出（submissionId → GSI に見える行）。 */
+  const staleGsi = new Map<string, Row>();
   const keyOf = (k: Row) => `${k.classroomId}|${k.memberId}`;
 
   mockSend.mockImplementation((cmd: { constructor: { name: string }; input: Record<string, any> }) => {
@@ -130,6 +132,9 @@ const useTables = (
       }
       if (name === 'DeleteCommand') {
         const old = subs.get(input.Key.submissionId);
+        if (input.ConditionExpression && (!old || old.status !== values[':uploading'])) {
+          return Promise.reject(conditionFailed());
+        }
         subs.delete(input.Key.submissionId);
         return Promise.resolve(input.ReturnValues === 'ALL_OLD' && old ? { Attributes: old } : {});
       }
@@ -147,7 +152,8 @@ const useTables = (
         return Promise.resolve(input.ReturnValues === 'UPDATED_OLD' && old ? { Attributes: old } : {});
       }
       if (name === 'QueryCommand') {
-        let rows = [...subs.values()].filter(s => s.classroomId === values[':cid']);
+        let rows = [...subs.values()].map(s => staleGsi.get(s.submissionId) || s)
+          .filter(s => s.classroomId === values[':cid']);
         if (values[':mid'] !== undefined) rows = rows.filter(s => s.memberId === values[':mid']);
         // GSI の同じキーの並びは決まっていないので、Limit を付けた読み取りが
         // 前の提出を取りこぼすことを再現する（新しい行を先に返す）。
@@ -161,6 +167,7 @@ const useTables = (
         existing.status = values[':st'];
         existing.submittedAt = values[':sa'];
         existing.updatedAt = values[':ua'];
+        if (values[':hp'] !== undefined) existing.hiddenFromPeers = values[':hp'];
         return Promise.resolve({ Attributes: { ...existing } });
       }
       return Promise.resolve({});
@@ -169,7 +176,7 @@ const useTables = (
     if (name === 'QueryCommand') return Promise.resolve({ Items: [] });
     return Promise.resolve({});
   });
-  return { classrooms, members, subs };
+  return { classrooms, members, subs, staleGsi };
 };
 
 let handler: (event: unknown) => Promise<{ statusCode?: number; body?: string }>;
@@ -310,6 +317,33 @@ describe('confirm 付きの提出の作成 (issue #2854)', () => {
     subs.get(first)!.hiddenFromPeers = true;
     const second = await submitConfirmed(c.classroomId, s1);
     expect(subs.get(second)!.hiddenFromPeers).toBe(true);
+  });
+
+  test('作成のあと確定までに先生が「見せない」にしても、確定した提出に引き継ぐ', async () => {
+    const { subs } = useTables();
+    const c = await createClassroom();
+    const s1 = await join(c.joinCode, 1);
+    const first = await submitConfirmed(c.classroomId, s1);
+    const second = await create(c.classroomId, s1);
+    subs.get(first)!.hiddenFromPeers = true;
+    upload(c.classroomId, second.submissionId);
+    const res = await complete(c.classroomId, second.submissionId, s1);
+    expect(res.status).toBe(200);
+    expect(subs.has(first)).toBe(false);
+    expect(subs.get(second.submissionId)!.hiddenFromPeers).toBe(true);
+  });
+
+  test('GSI の読み取りが古く uploading に見えても、確定済みになった提出は作成で消さない', async () => {
+    const { subs, staleGsi } = useTables();
+    const c = await createClassroom();
+    const s1 = await join(c.joinCode, 1);
+    const first = await submitConfirmed(c.classroomId, s1);
+    // 確定の直後で、GSI にはまだ uploading のまま見えている。
+    staleGsi.set(first, { ...subs.get(first)!, status: 'uploading' });
+
+    await create(c.classroomId, s1);
+    expect(subs.get(first)!.status).toBe('submitted');
+    expect(mockObjects.has(`${c.classroomId}/${first}/project.sb3`)).toBe(true);
   });
 });
 

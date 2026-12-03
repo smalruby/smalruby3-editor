@@ -546,9 +546,9 @@ erDiagram
 
 新しい GUI は、提出を 2 段で行う。アップロードの途中で失敗しても（通信が切れた・タブを閉じた・10 MB を超えた）、「提出済みなのに作品が無い」記録を作らず、前の提出も消さないため。
 
-1. `POST /classrooms/{id}/submissions` に `confirm: true` を付ける。サーバーは新しい記録を `status: 'uploading'` で書き、presigned URL を返す。**前の提出の記録とファイルはまだ消さない**。未返却の数も動かさない。同じ席に確定されずに残った `uploading` の記録があれば、ここでファイルごと消す。
+1. `POST /classrooms/{id}/submissions` に `confirm: true` を付ける。サーバーは新しい記録を `status: 'uploading'` で書き、presigned URL を返す。**前の提出の記録とファイルはまだ消さない**。未返却の数も動かさない。同じ席に確定されずに残った `uploading` の記録があれば、ここでファイルごと消す（GSI の読み取りは少し遅れるので、消すのはまだ `uploading` の行だけ。条件付きの `DeleteItem`）。
 2. ブラウザが presigned URL で作品（`project.sb3`）・サムネイル・スクリーンショットを上げる。
-3. `POST /classrooms/{id}/submissions/{subId}/complete` で確定する。サーバーは S3 に `project.sb3` があることを `HeadObject` で確かめてから `submitted` にし、`submittedAt` を確定の時刻にする。そのあとで同じ席の前の提出（確定した提出と、この提出より前に作られた `uploading`）の記録とファイルを消し、未返却の数を動かす。`project.sb3` が無ければ 409 で、記録は `uploading` のまま（前の提出も残る）。
+3. `POST /classrooms/{id}/submissions/{subId}/complete` で確定する。サーバーは S3 に `project.sb3` があることを `HeadObject` で確かめてから `submitted` にし、`submittedAt` を確定の時刻にする。そのあとで同じ席の前の提出（確定した提出と、この提出より前に作られた `uploading`）の記録とファイルを消し、未返却の数を動かす。先生が前の提出を「ほかの生徒に見せない」にしていれば、確定した提出に引き継ぐ（アップロードの途中で先生が変えた場合も）。`project.sb3` が無ければ 409 で、記録は `uploading` のまま（前の提出も残る）。
 
 `uploading` の記録は、先生の提出一覧・メンバー一覧・返却・ほかの生徒の一覧（peer）・続きから（continuable）・セッションの確認・前回コメント・未返却の数の対象にしない。確定するまでは、前の提出がそのまま見える。
 

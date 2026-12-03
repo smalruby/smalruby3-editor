@@ -2476,7 +2476,7 @@ async function handleCreateSubmission(
   // student must not be able to lift it by submitting again.
   const hiddenFromPeers = latestCommittedSubmission(seatSubmissions)?.hiddenFromPeers === true;
   const replaced = seatSubmissions.filter(item => !confirm || !isCommittedSubmission(item));
-  const deletedPrevious = await deleteSubmissions(classroomId, replaced);
+  const deletedPrevious = await deleteSubmissions(classroomId, replaced, confirm);
 
   const submissionId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2562,20 +2562,42 @@ async function handleCreateSubmission(
 }
 
 /**
- * Delete submissions of one seat, their S3 objects (best-effort) and rows.
+ * Delete submissions of one seat: the row first, then its S3 objects
+ * (best-effort), so a failure in between never leaves a row whose files are gone.
  * @param classroomId - assignment
  * @param items - rows to delete
+ * @param onlyUploading - delete a row only while it is still `uploading` (its
+ *   files too). The rows come from an eventually consistent GSI read, so one
+ *   that looks `uploading` may have been confirmed meanwhile (#2854).
  * @returns the newest committed row this request really removed (ALL_OLD), for
  *   unreturnedCount (#1972) — the GSI read is eventually consistent and may
  *   predate a return — or null when none was removed
  */
 async function deleteSubmissions(
-  classroomId: string, items: Record<string, unknown>[],
+  classroomId: string, items: Record<string, unknown>[], onlyUploading = false,
 ): Promise<Record<string, unknown> | null> {
   const removed: Record<string, unknown>[] = [];
   for (const item of items) {
     const prevId = item.submissionId as string;
-    const prevScreenshots = (item.screenshotCount as number) || 0;
+    let old: Record<string, unknown> | undefined;
+    try {
+      const deleted = await docClient.send(new DeleteCommand({
+        TableName: SUBMISSIONS_TABLE,
+        Key: { classroomId, submissionId: prevId },
+        ...(onlyUploading ? {
+          ConditionExpression: '#st = :uploading',
+          ExpressionAttributeNames: { '#st': 'status' },
+          ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
+        } : {}),
+        ReturnValues: 'ALL_OLD',
+      }));
+      old = deleted?.Attributes as Record<string, unknown> | undefined;
+    } catch (err) {
+      if (!onlyUploading || (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+      continue;
+    }
+    if (old) removed.push(old);
+    const prevScreenshots = ((old || item).screenshotCount as number) || 0;
     const deleteKeys = [
       `${classroomId}/${prevId}/project.sb3`,
       `${classroomId}/${prevId}/thumbnail.png`,
@@ -2584,13 +2606,6 @@ async function deleteSubmissions(
     await Promise.allSettled(
       deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
     );
-    const deleted = await docClient.send(new DeleteCommand({
-      TableName: SUBMISSIONS_TABLE,
-      Key: { classroomId, submissionId: prevId },
-      ReturnValues: 'ALL_OLD',
-    }));
-    const old = deleted?.Attributes as Record<string, unknown> | undefined;
-    if (old) removed.push(old);
   }
   return latestCommittedSubmission(removed);
 }
@@ -2650,19 +2665,30 @@ async function handleCompleteSubmission(
     throw err;
   }
 
+  const createdAt = String(row.submittedAt || '');
+  const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
+  const earlier = seatSubmissions.filter(item =>
+    item.submissionId !== submissionId
+    && (isCommittedSubmission(item) || String(item.submittedAt || '') < createdAt));
+  // The teacher may have hidden the previous submission while this one was
+  // uploading; the hide must survive the replacement (#1239).
+  const hiddenFromPeers = row.hiddenFromPeers === true
+    || latestCommittedSubmission(earlier)?.hiddenFromPeers === true;
+
   const now = new Date().toISOString();
   let updated: Record<string, unknown>;
   try {
     const result = await docClient.send(new UpdateCommand({
       TableName: SUBMISSIONS_TABLE,
       Key: { classroomId, submissionId },
-      UpdateExpression: 'SET #st = :st, submittedAt = :sa, updatedAt = :ua',
+      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${hiddenFromPeers ? ', hiddenFromPeers = :hp' : ''}`,
       // Only the request that moves it out of `uploading` deletes the
       // previous submission and counts it (a double click must not count twice).
       ConditionExpression: '#st = :uploading',
       ExpressionAttributeNames: { '#st': 'status' },
       ExpressionAttributeValues: {
         ':st': 'submitted', ':sa': now, ':ua': now, ':uploading': SUBMISSION_STATUS_UPLOADING,
+        ...(hiddenFromPeers ? { ':hp': true } : {}),
       },
       ReturnValues: 'ALL_NEW',
     }));
@@ -2678,10 +2704,6 @@ async function handleCompleteSubmission(
     throw new NotFoundError('Submission not found');
   }
 
-  const createdAt = String(row.submittedAt || '');
-  const earlier = (await querySeatSubmissions(classroomId, memberId)).filter(item =>
-    item.submissionId !== submissionId
-    && (isCommittedSubmission(item) || String(item.submittedAt || '') < createdAt));
   const deletedPrevious = await deleteSubmissions(classroomId, earlier);
   await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
 
