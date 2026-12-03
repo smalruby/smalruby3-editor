@@ -38,12 +38,14 @@ const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
 // 下の帯に流す daemon の動作ログ（#2668）
 const { daemonLogClock } = require('./daemon-log');
 const { renderApiUsageHtml } = require('./api-ledger');
+// 操作の一覧と「押したらすぐ反応してトーストで知らせる」部品の判断（#2874）
+const { OPS_CLIENT_FNS, OP_LABELS, TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS } = require('./monitor-ops');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     renderHumanWaitCell, canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml,
+    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -562,8 +564,20 @@ ${TOKEN_META_EMPTY}
   .menu hr { border: 0; border-top: 1px solid var(--ap-line-soft); margin: 4px 0; width: 100%; }
   #toasts { position: fixed; z-index: 70; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
             display: flex; flex-direction: column; gap: 6px; align-items: center; max-width: calc(100% - 32px); }
-  .toast { background: var(--ap-ink); color: var(--ap-surface); padding: 8px 16px; border-radius: var(--ap-radius-md); font-size: var(--ap-font-sm); }
+  .toast { background: var(--ap-ink); color: var(--ap-surface); padding: 8px 16px; border-radius: var(--ap-radius-md); font-size: var(--ap-font-sm);
+           display: flex; align-items: center; gap: 10px; }
   .toast.err { background: var(--ap-stop); color: var(--ap-on-solid); }
+  .toast .tx-close { border: 0; background: transparent; color: inherit; padding: 0 2px; font-size: var(--ap-font-sm); cursor: pointer; }
+  /* ---- 操作の 4 つの状態（design-system.md 11 節・#2874）: 押した直後に回る印、成功で地を一瞬光らせる ---- */
+  button.op-busy { position: relative; cursor: progress; color: transparent !important; }
+  button.op-busy > * { visibility: hidden; }
+  button.op-busy::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; box-sizing: border-box;
+                          border: 2px solid var(--ap-line-strong); border-top-color: var(--ap-ink-soft); border-radius: 50%; animation: spin .8s linear infinite; }
+  button.op-ok { animation: op-ok-flash ${OP_FLASH_MS}ms ease-out; }
+  @keyframes op-ok-flash { from { background-color: var(--ap-flash); } }
+  .opbusy { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--ap-radius-pill); font-size: var(--ap-font-xs);
+            color: var(--ap-ai); background: var(--ap-ai-wash); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { button.op-busy::after { animation-duration: 2.4s; } button.op-ok { animation: none; } }
   /* ---- 下の帯（稼働バージョン + 更新バッジ #885） ---- */
   footer { display: flex; align-items: center; gap: .6rem; padding: 4px 2px 8px; color: var(--ap-muted); font-size: var(--ap-font-xs); }
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
@@ -777,6 +791,10 @@ ${LEARN_TASKS_CSS}</style></head><body>
   <pre id="mlog"></pre>
 </div></div>
 <script>
+// トーストの長さ（design-system.md 11 節のトークン・#2874）。fetch の包みの「daemon とつながりません」も同じ値を使う
+const TOAST_OK_MS = ${TOAST_OK_MS};
+const TOAST_ERR_MS = ${TOAST_ERR_MS};
+const OP_LABELS = ${JSON.stringify(OP_LABELS)};
 // 書き込み（GET / HEAD 以外）の fetch に合言葉のヘッダを付ける（EPIC #2384 U3）。
 // どの欄の fetch も通るように、ほかのスクリプトより先に window.fetch を 1 か所で包む。
 // 合言葉は daemon が起動するたびに作り直す。開いたままのページが daemon の再起動をまたぐと
@@ -825,8 +843,9 @@ ${LEARN_TASKS_CSS}</style></head><body>
       const t = document.createElement('div');
       t.className = 'toast err';
       t.textContent = 'daemon とつながりません。ページを読み直してください';
+      t.setAttribute('role', 'alert');
       (document.getElementById('toasts') || document.body).appendChild(t);
-      setTimeout(() => t.remove(), 6000);
+      setTimeout(() => t.remove(), TOAST_ERR_MS);
     }
     return retried;
   };
@@ -851,20 +870,155 @@ const pill = (sem) => '<span class="pill c-' + sem.key + '"><span class="dot' + 
 const goBtn = (label, attrs, big) => '<button type="button" class="go' + (big ? ' big' : '') + '" ' + attrs + '>' + ICON_SPARK + esc(label) + '</button>';
 const moreBtn = (issue) => '<button type="button" class="ibtn icon" data-act="rowmenu" data-issue="' + issue + '" aria-haspopup="menu" aria-label="ほかの操作">' + ICON_MORE + '</button>';
 const mins = (ms) => Math.max(0, Math.round(ms / 60000));
+// 成功は role=status で 4 秒、失敗は role=alert で 10 秒・✕ 付き（design-system.md 11 節）
 function toast(msg, isErr) {
   const t = document.createElement('div');
   t.className = 'toast' + (isErr ? ' err' : '');
-  t.textContent = msg;
+  t.setAttribute('role', isErr ? 'alert' : 'status');
+  const span = document.createElement('span');
+  span.textContent = msg;
+  t.appendChild(span);
+  if (isErr) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'tx-close';
+    x.setAttribute('aria-label', '閉じる');
+    x.textContent = '✕';
+    x.onclick = () => t.remove();
+    t.appendChild(x);
+  }
   document.getElementById('toasts').appendChild(t);
-  setTimeout(() => t.remove(), isErr ? 6000 : 2600);
+  setTimeout(() => t.remove(), isErr ? TOAST_ERR_MS : TOAST_OK_MS);
 }
-async function postJson(path, body) {
+
+// ---- 操作の部品（#2874）: 押した直後にボタンを回る印にして二度押しを防ぎ、終わったらトーストで知らせる ----
+// モニターの POST はすべてここを通す（MONITOR_OPERATIONS と test/monitor-ops.test.js が漏れを見る）。
+// 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
+async function opPost(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
-  // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
-  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
+  if (!r.ok) { const e = new Error(j.message || j.error || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
   return j;
+}
+const busyOps = new Set();   // 通信中の操作の鍵
+let heldOps = new Set();     // 後ろで処理中の操作の鍵（GET /board の actions.jobs から）
+let watchedJobs = [];        // このページで受け付けてもらった後ろの処理 { jobId, key, issue, op, done, err, group }
+let jobGroups = {};          // まとめて知らせる後ろの処理（EPIC の子をまとめて任せる）
+let busyByIssue = {};        // 行の「処理中」の札
+const busyBadge = (issue) => (busyByIssue[issue] ? '<span class="opbusy" data-testid="op-busy" title="' + esc(busyByIssue[issue]) + '">処理中</span>' : '');
+function controlOf(b) {
+  const fy = (b.dataset.act === 'fy-do' || b.dataset.act === 'fy-ask') && typeof findForYou === 'function' ? findForYou(Number(b.dataset.issue)) : null;
+  return { id: b.id, act: b.dataset.act, issue: b.dataset.issue, fyAct: fy && fy.act, opKey: b.dataset.opKey };
+}
+function markBusy(b, key) {
+  b.disabled = true;
+  b.setAttribute('aria-busy', 'true');
+  b.classList.add('op-busy');
+  b.dataset.busyKey = key;
+}
+function unmarkBusy(b) {
+  b.classList.remove('op-busy');
+  b.removeAttribute('aria-busy');
+  delete b.dataset.busyKey;
+  b.disabled = false;
+}
+// 描き直しのあとも、通信中のボタンは回る印のまま、後ろで処理中の操作のボタンは押せないままにする
+function applyBusy() {
+  document.querySelectorAll('button.op-busy').forEach((b) => { if (!busyOps.has(b.dataset.busyKey)) unmarkBusy(b); });
+  document.querySelectorAll('button.op-held').forEach((b) => {
+    if (heldOps.has(b.dataset.heldKey)) return;
+    b.classList.remove('op-held'); b.disabled = false; delete b.dataset.heldKey;
+  });
+  if (!busyOps.size && !heldOps.size) return;
+  // 描き直し（renderStatus など）が disabled を戻すことがあるので、印のあるものも毎回押せなくし直す
+  document.querySelectorAll('button').forEach((b) => {
+    const key = b.dataset.busyKey || opKeyForControl(controlOf(b));
+    if (!key) return;
+    if (busyOps.has(key)) markBusy(b, key);
+    else if (heldOps.has(key)) { b.classList.add('op-held'); b.disabled = true; b.dataset.heldKey = key; b.title = '処理中です'; }
+  });
+}
+function flashOk(b) {
+  if (!b || !b.isConnected) return;
+  b.classList.remove('op-ok');
+  void b.offsetWidth;
+  b.classList.add('op-ok');
+  setTimeout(() => b.classList.remove('op-ok'), ${OP_FLASH_MS});
+}
+/**
+ * 1 つの操作を行う。o = { op, issue, btn, key, body, query, run, ok(j), err(msg, e), accepted, done(job), onOk(j), onErr(e), group }
+ * - 押した直後（同じフレーム）にボタンを回る印にし、通信はそのあと。同じ鍵の操作が通信中・処理中なら何もしない。
+ * - 後ろで続ける操作（MONITOR_OPERATIONS の background）は受け付けたらボタンを戻し、行に「処理中」、済んだらトースト。
+ * - ok / err / done が null を返したらトーストを出さない（呼び出し側が自分で知らせるとき）。
+ */
+async function runOp(o) {
+  const op = o.op;
+  const bg = Boolean(o.background);
+  const key = o.key || opKey(op, o.issue);
+  if (busyOps.has(key) || heldOps.has(key)) return null;
+  busyOps.add(key);
+  if (o.btn) markBusy(o.btn, key);
+  // ボタンを渡さない操作（上の ⋯・行の ⋯ の項目）は、メニューが閉じてから同じ操作のボタンに印を付ける
+  // （押した項目をその場で押せなくすると、⋯ を閉じる処理が「押せない項目」とみなして閉じない）
+  else setTimeout(applyBusy, 0);
+  const label = OP_LABELS[op] || op;
+  const who = o.issue == null ? '' : '#' + o.issue + ' の';
+  let ok = false;
+  try {
+    const j = o.run ? await o.run() : await opPost(opUrl(op, { query: o.query, background: bg, issue: o.issue }), o.body);
+    ok = true;
+    if (j && j.accepted && j.jobId) {
+      watchedJobs.push({ jobId: j.jobId, key, issue: o.issue, op, done: o.done, err: o.err, group: o.group, at: Date.now() });
+      heldOps.add(key);
+      if (o.issue != null) busyByIssue[o.issue] = label;
+      const m = o.accepted === undefined ? who + '「' + label + '」を受け付けました' : o.accepted;
+      if (m) toast(m);
+    } else {
+      const m = o.ok ? o.ok(j || {}) : who + '「' + label + '」が済みました';
+      if (m) toast(m);
+    }
+    if (o.onOk) o.onOk(j || {});
+    return j || {};
+  } catch (e) {
+    const msg = (e && e.message) || String(e);
+    const m = o.err ? o.err(msg, e) : who + '「' + label + '」ができませんでした: ' + msg;
+    if (m) toast(m, true);
+    if (o.onErr) o.onErr(e);
+    return null;
+  } finally {
+    busyOps.delete(key);
+    applyBusy();
+    if (ok && o.btn) flashOk(o.btn);
+  }
+}
+// GET /board の actions を読んで、見守っている後ろの処理が済んだらトーストを出す（新しい定期ポーリングは足さない）
+function settleJobs(d, askedAt) {
+  const jobs = (d.actions && d.actions.jobs) || [];
+  heldOps = new Set(runningJobKeys(jobs));
+  busyByIssue = runningJobsByIssue(jobs, OP_LABELS);
+  const r = settleWatchedJobs(watchedJobs, jobs, askedAt);
+  watchedJobs = r.pending;
+  for (const w of r.pending) { heldOps.add(w.key); if (w.issue != null && !busyByIssue[w.issue]) busyByIssue[w.issue] = OP_LABELS[w.op] || w.op; }
+  for (const { watch: w, job } of r.settled) finishWatched(w, job);
+  for (const w of r.lost) finishWatched(w, { action: w.op, issue: w.issue == null ? null : w.issue, status: 'failed', error: 'daemon が再起動したため、結果が分かりませんでした', result: null });
+}
+function finishWatched(w, job) {
+  if (w.group) {
+    const g = jobGroups[w.group];
+    if (!g) return;
+    if (job.status === 'failed') g.failed.push({ issue: job.issue, error: job.error || '' }); else g.ok.push(job.issue);
+    g.left -= 1;
+    if (g.left <= 0) { delete jobGroups[w.group]; const m = g.finish(g); if (m) toast(m.text, m.isErr); }
+    return;
+  }
+  if (job.status === 'failed') {
+    const m = w.err ? w.err(job.error || ('HTTP ' + job.code), job) : jobToast(job, OP_LABELS).text;
+    if (m) toast(m, true);
+  } else {
+    const m = w.done ? w.done(job.result || {}, job) : jobToast(job, OP_LABELS).text;
+    if (m) toast(m);
+  }
 }
 
 // Size（triage で決まる small/middle/large）を S/M/L のバッジに短縮する（#884）。未設定は出さない。
@@ -1230,7 +1384,7 @@ function usageAlerts(d) {
     const pct = Math.round(P.percent);
     const reset = resetClock(P.resetsAt);
     const ctl = usageForceConfirm
-      ? '本当に再開？ 使用量 ' + pct + '% <button data-testid="usage-force-confirm" onclick="forceResume()">再開する</button>'
+      ? '本当に再開？ 使用量 ' + pct + '% <button data-testid="usage-force-confirm" data-op-key="force-resume" onclick="forceResume(this)">再開する</button>'
         + '<button data-testid="usage-force-cancel" onclick="usageForceConfirm = false; rerender()">やめる</button>'
       : '<button data-testid="usage-force-resume" onclick="usageForceConfirm = true; rerender()">⚡ 強制再開…</button>';
     out.push('<div class="alert usage-a" data-testid="usage-pause-alert">⚠ <b>Claude 使用量が上限に近いため自動 pause 中</b>'
@@ -1248,9 +1402,9 @@ function usageAlerts(d) {
   }
   return out;
 }
-async function forceResume() {
-  usageForceConfirm = false;
-  try { await fetch('/force-resume', { method: 'POST' }); } catch (e) { /* refresh 側で表示 */ }
+async function forceResume(btn) {
+  await runOp({ op: 'force-resume', btn, ok: () => '強制再開しました', err: (m) => '強制再開できませんでした: ' + m,
+    onOk: () => { usageForceConfirm = false; } });
   refresh();
 }
 
@@ -1496,7 +1650,7 @@ function renderInbox(d) {
       // 答えたのに 🙋 が付いたまま（#2719）
       + (w.reminder ? ' data-reminder="1"' : '') + '>'
       + '<div class="fy-title" data-testid="inbox-wait-title">' + kindChip + tipTitle('span', 'i:' + w.issue, w, shortTitle(w.title)) + '</div>'
-      + '<div class="fy-meta" data-testid="inbox-wait-meta">' + ilink(w.issue, w.url)
+      + '<div class="fy-meta" data-testid="inbox-wait-meta">' + ilink(w.issue, w.url) + busyBadge(w.issue)
       + (w.prs || []).map((p) => '<span class="fy-pr">PR ' + ilink(p.number, repoUrl + '/pull/' + p.number) + '</span>').join('')
       + (w.priority ? '<span class="gprio ' + esc(w.priority.toLowerCase()) + '">' + esc(w.priority) + '</span>' : '')
       + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
@@ -1557,8 +1711,8 @@ function prioCtl(it) {
   const epic = (it.tracker || it.kind === 'EPIC') ? '（EPIC: 継いでいる sub-issue にも効く）' : '';
   return '<span class="prio" data-testid="board-priority" data-issue="' + it.issue + '">'
     + '<b class="' + p.toLowerCase() + (e.source === 'own' ? '' : ' inh') + '" title="' + esc(tip + epic) + '">' + p + '</b>'
-    + '<button data-testid="board-priority-up" title="優先度を上げる' + epic + '" onclick="movePriority(' + it.issue + ', -1)">▲</button>'
-    + '<button data-testid="board-priority-down" title="優先度を下げる' + epic + '" onclick="movePriority(' + it.issue + ', 1)">▼</button></span>';
+    + '<button data-testid="board-priority-up" data-op-key="priority:' + it.issue + '" title="優先度を上げる' + epic + '" onclick="movePriority(' + it.issue + ', -1, this)">▲</button>'
+    + '<button data-testid="board-priority-down" data-op-key="priority:' + it.issue + '" title="優先度を下げる' + epic + '" onclick="movePriority(' + it.issue + ', 1, this)">▼</button></span>';
 }
 // 左端の Issue・PR のリンク（#2471）。人間も AI も番号で話すので、番号そのものを「#2512」「PR #2513」で見せる（#2601）。
 // PR は open のものだけを並べ、merged / closed があれば ▼ のメニューに全部をまとめる（#1212 と同じ振り分け）。
@@ -1599,7 +1753,7 @@ function epicRow(r, now) {
     + '<td class="links">' + links + '</td>'
     + '<td class="title"><span class="tx">' + title + '</span></td>'
     + '<td>' + (e ? prioCtl(e) : (g.priority ? '<span class="prio"><b>' + esc(g.priority) + '</b></span>' : '')) + '</td>'
-    + '<td>' + pill(r.sem) + '</td>'
+    + '<td>' + pill(r.sem) + (e ? busyBadge(e.issue) : '') + '</td>'
     + '<td class="muted">' + linkNums(next || '—') + (g.pendingDecisions ? ' <span class="hcount" title="決定待ち">❓ ' + g.pendingDecisions + '</span>' : '') + '</td>'
     + '<td class="muted">' + esc(time) + '</td>'
     + '<td>' + (g.total ? '<span class="bar"><i style="width:' + pct + '%"></i></span> <span class="muted">' + g.done + ' / ' + g.total + '</span>' : '<span class="muted">—</span>') + '</td>'
@@ -1634,7 +1788,7 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
       null, markHit(shortTitle(it.title), findQuery()))
     + sizeBadge(it.size) + marks + observing + '</span></td>'
     + '<td>' + prioCtl(it) + '</td>'
-    + '<td>' + pill(sem) + '</td>'
+    + '<td>' + pill(sem) + busyBadge(it.issue) + '</td>'
     + '<td>' + next + '</td>'
     + '<td class="muted">' + (r ? mins(now - r.since) + ' 分' : '') + '</td>'
     + '<td>' + sub + '</td>'
@@ -1922,7 +2076,7 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: '✨ ' + wait.goLabel, act: () => (wait.release ? openRelease(issue) : wait.fix ? openFix(issue) : delegateIssue(issue)) });
   }
   if (it.title && canResolveConflict(it, running)) {
-    entries.push(resolveRequested[issue] ? { label: '⏳ 依頼中', disabled: true }
+    entries.push(busyOps.has(opKey('resolve-conflict', issue)) ? { label: '⏳ 依頼中', disabled: true }
       : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
   }
   if (it.title && canToggleLater(it)) {
@@ -1953,64 +2107,70 @@ async function doForYou(issue, btn) {
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
     // コンフリクトの解消（#2524）。行の ⋯ の「🔀 コンフリクトを解消」と同じ POST /resolve-conflict。送っている間は押せない
-    if (btn) btn.disabled = true;
-    await resolveConflict((w.targets && w.targets[0]) || issue);
+    await resolveConflict((w.targets && w.targets[0]) || issue, btn);
     return;
   }
   else if (w.act === 'merge-epic') { await mergeEpic(w, btn); return; }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
   else if (w.act === 'delegate' && w.targets.length > 1) { await delegateMany(w, btn); return; }
-  else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn); return; }
+  else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
 // 「develop へマージする」（#2544）: daemon がトラッカー・PR を読み直して確かめてからマージし、EPIC を閉じる。
 // 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
-let mergeRequested = {};
+// マージと「EPIC を閉じる」は同じ EPIC で同時に走らせない（鍵を merge にそろえる）。どちらも後ろで続け、済んだらトースト
+const epicMergedMessage = (n, j) => (j.closed
+  ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
+  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true });
 async function mergeEpic(w, btn) {
-  if (mergeRequested[w.issue]) return;
-  mergeRequested[w.issue] = true;
-  if (btn) btn.disabled = true;
-  try {
-    const j = await postJson('/release-check/merge?issue=' + w.issue, { confirmOffHours: true });
-    if (j.closed) toast('EPIC #' + w.issue + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました');
-    else toast('EPIC #' + w.issue + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), true);
-  } catch (e) {
-    toast('EPIC #' + w.issue + ' をマージできませんでした: ' + e.message, true);
-  }
-  delete mergeRequested[w.issue];
+  await runOp({ op: 'release-check/merge', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: { confirmOffHours: true },
+    accepted: 'EPIC #' + w.issue + ' のマージを受け付けました',
+    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
+    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
+    err: (m) => 'EPIC #' + w.issue + ' をマージできませんでした: ' + m });
   await refresh();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
 async function closeEpic(w, btn) {
-  if (mergeRequested[w.issue]) return;
-  mergeRequested[w.issue] = true;
-  if (btn) btn.disabled = true;
-  try {
-    await postJson('/release-check/close?issue=' + w.issue, {});
-    toast('EPIC #' + w.issue + ' を閉じました');
-  } catch (e) {
-    toast('EPIC #' + w.issue + ' を閉じられませんでした: ' + e.message, true);
-  }
-  delete mergeRequested[w.issue];
+  await runOp({ op: 'release-check/close', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: {},
+    accepted: 'EPIC #' + w.issue + ' を閉じるのを受け付けました',
+    ok: () => 'EPIC #' + w.issue + ' を閉じました', done: () => 'EPIC #' + w.issue + ' を閉じました',
+    err: (m) => 'EPIC #' + w.issue + ' を閉じられませんでした: ' + m });
   await refresh();
 }
 // 「この EPIC を AI に任せる」（#2475）: 子の 🙋 を 1 件ずつ外し、結果を 1 回だけ知らせる
+// 子ごとに後ろで続けてもらい、全部が済んだら 1 回だけ知らせる（受け付けで断られた子は、その場で失敗に数える）
+let delegateGroupSeq = 0;
+function delegateManyMessage(epic, g) {
+  if (g.failed.length) return { text: '#' + epic + ': ' + g.ok.length + ' 件を任せ、' + g.failed.map((f) => '#' + f.issue).join('・') + ' は任せられませんでした: ' + g.failed[0].error, isErr: true };
+  return { text: '#' + epic + ' を AI に任せました（子 ' + g.ok.length + ' 件の 🙋 を外した）', isErr: false };
+}
 async function delegateMany(w, btn) {
-  if (btn) btn.disabled = true;
-  const res = await delegateTargets(w.targets, (n) => postJson('/delegate', { issue: n }));
-  if (res.failed.length) toast('#' + w.issue + ': ' + res.ok.length + ' 件を任せ、' + res.failed.map((f) => '#' + f.issue).join('・') + ' は任せられませんでした: ' + res.failed[0].error, true);
-  else toast('#' + w.issue + ' を AI に任せました（子 ' + res.ok.length + ' 件の 🙋 を外した）');
+  const group = 'g' + (++delegateGroupSeq);
+  await runOp({ op: 'delegate', issue: w.issue, btn, accepted: null, ok: () => null,
+    run: async () => {
+      const jobs = [];
+      const res = await delegateTargets(w.targets, async (n) => {
+        const j = await opPost(opUrl('delegate', { background: true, issue: n }), { issue: n });
+        if (j && j.jobId) jobs.push({ jobId: j.jobId, key: opKey('delegate', n), issue: n, op: 'delegate', group, at: Date.now() });
+        return j;
+      });
+      const g = { ok: [], failed: res.failed.slice(), left: jobs.length, finish: (x) => delegateManyMessage(w.issue, x) };
+      if (!jobs.length) { const m = delegateManyMessage(w.issue, g); toast(m.text, m.isErr); return {}; }
+      jobGroups[group] = g;
+      for (const x of jobs) { watchedJobs.push(x); heldOps.add(x.key); busyByIssue[x.issue] = OP_LABELS.delegate; }
+      toast('#' + w.issue + ' の子 ' + jobs.length + ' 件を AI に任せるのを受け付けました');
+      return {};
+    } });
   refresh();
 }
 // 「AI に任せる」（人間待ちの行）: daemon が 🙋 を外し、autopilot が次のフェーズを拾う（POST /delegate）
-async function delegateIssue(issue, btn) {
-  if (btn) btn.disabled = true;
-  try {
-    const j = await postJson('/delegate', { issue });
-    toast('#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : ''));
-  } catch (e) {
-    toast('#' + issue + ' を任せられませんでした: ' + e.message, true);
-  }
+const delegatedMessage = (issue, j) => '#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
+async function delegateIssue(issue, btn, key) {
+  await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: { issue },
+    accepted: '#' + issue + ' を AI に任せるのを受け付けました',
+    ok: (j) => delegatedMessage(issue, j), done: (j) => delegatedMessage(issue, j),
+    err: (m) => '#' + issue + ' を任せられませんでした: ' + m });
   refresh();
 }
 // 「AI に直してもらう」（Review / DoD・#2415）: 押したときだけ bot の指摘を取ってきて見せ、書いた指示と一緒に渡す
@@ -2055,16 +2215,11 @@ async function sendFix() {
   const issue = fixIssue;
   const text = document.getElementById('fixnote').value.trim();
   if (issue == null || !text) return;
-  const btn = document.getElementById('fixsend');
-  btn.disabled = true;
-  try {
-    const j = await postJson('/delegate', { issue, instruction: text });
-    closeFix();
-    toast('#' + issue + ' の指示を PR に残して AI に渡しました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : ''));
-  } catch (e) {
-    toast('#' + issue + ' を渡せませんでした: ' + e.message, true);
-    updateFixSend();
-  }
+  const fixedMessage = (j) => '#' + issue + ' の指示を PR に残して AI に渡しました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
+  await runOp({ op: 'delegate', issue, btn: document.getElementById('fixsend'), background: true, body: { issue, instruction: text },
+    accepted: '#' + issue + ' の指示を受け付けました', ok: fixedMessage, done: fixedMessage,
+    err: (m) => '#' + issue + ' を渡せませんでした: ' + m,
+    onOk: () => closeFix(), onErr: () => updateFixSend() });
   refresh();
 }
 // 「確認の結果を書く」（リリース確認・#2430）: 押したときだけ観点を取ってきて、観点ごとに OK / NG を選んで送る
@@ -2132,28 +2287,23 @@ async function sendRelease() {
     if (!relVerdicts[id] && t.value.trim()) loose.push(id + ': ' + t.value.trim());
   });
   const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');
-  const btn = document.getElementById('relsend');
-  btn.disabled = true;
-  try {
-    const j = await postJson('/release-check/review', { issue, round: relRound, results, comment });
-    closeRelease();
-    toast('#' + issue + ' の確認の結果を送りました（NG ' + (j.ng || 0) + ' 件）');
-  } catch (e) {
-    toast('#' + issue + ' の結果を送れませんでした: ' + e.message, true);
-    updateRelSend();
-  }
+  const sentMessage = (j) => '#' + issue + ' の確認の結果を送りました（NG ' + (j.ng || 0) + ' 件）';
+  await runOp({ op: 'release-check/review', issue, btn: document.getElementById('relsend'), background: true,
+    body: { issue, round: relRound, results, comment },
+    accepted: '#' + issue + ' の確認の結果を受け付けました', ok: sentMessage, done: sentMessage,
+    err: (m) => '#' + issue + ' の結果を送れませんでした: ' + m,
+    onOk: () => closeRelease(), onErr: () => updateRelSend() });
   refresh();
 }
 // 質問に答える（POST /answer）。proceed=false は「メモだけ保存」（GitHub に書かない・🙋 も外さない）
+// 答えて先へ進めるのは GitHub に何度も書くので後ろで続ける。メモだけの保存は daemon の手元に書くだけなので待つ
 async function sendAnswer(issue, answers, proceed, btn) {
-  if (btn) btn.disabled = true;
-  try {
-    await postJson('/answer', { issue, answers, proceed });
-    toast(proceed ? '#' + issue + ' に答えて先へ進めました' : '#' + issue + ' のメモを保存しました');
-    if (proceed) { delete qPick[issue]; delete qNote[issue]; }
-  } catch (e) {
-    toast('#' + issue + ' に答えられませんでした: ' + e.message, true);
-  }
+  const answered = () => '#' + issue + ' に答えて先へ進めました';
+  await runOp({ op: 'answer', issue, btn, background: proceed, body: { issue, answers, proceed },
+    accepted: '#' + issue + ' の答えを受け付けました',
+    ok: () => (proceed ? answered() : '#' + issue + ' のメモを保存しました'), done: answered,
+    err: (m) => '#' + issue + ' に答えられませんでした: ' + m,
+    onOk: () => { if (proceed) { delete qPick[issue]; delete qNote[issue]; } } });
   lastQuestionsHtml = '';
   refresh();
 }
@@ -2170,21 +2320,12 @@ function answerAction(act, issue, btn) {
   if (!c.ok) { toast(act === 'ans-go' ? 'まだ選んでいない質問があります' : '保存するものがありません', true); return; }
   sendAnswer(issue, c.answers, act === 'ans-go', btn);
 }
-let resolveRequested = {}; // { [issue]: true } 送信中
 // コンフリクト解消（#1348）。押すと POST /resolve-conflict。daemon は Status と 🙋 を変えずに解消だけ行う
-async function resolveConflict(issue) {
-  if (resolveRequested[issue]) return;
-  resolveRequested[issue] = true;
-  try {
-    const r = await fetch('/resolve-conflict?issue=' + issue, { method: 'POST' });
-    let j = {};
-    try { j = await r.json(); } catch (e) { /* 本文なし */ }
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    toast('#' + issue + ' のコンフリクト解消を頼みました');
-  } catch (e) {
-    toast('コンフリクト解消の依頼に失敗 #' + issue + ': ' + e.message, true);
-  }
-  delete resolveRequested[issue];
+// （daemon は受け付けたら返し、worker を後ろで起こす。解消の結果は行の AI Status に出る）
+async function resolveConflict(issue, btn) {
+  await runOp({ op: 'resolve-conflict', issue, btn, query: { issue },
+    ok: () => '#' + issue + ' のコンフリクト解消を受け付けました',
+    err: (m) => '#' + issue + ' のコンフリクト解消を頼めませんでした: ' + m });
   await refresh();
 }
 // 楽観的更新: 先に画面上で移動 → 裏で POST /later → 失敗時は最後に確定した状態へ戻す（#1190）
@@ -2196,31 +2337,24 @@ async function toggleLater(issue, later) {
   laterPending = laterPendingReducer(laterPending,
     { type: 'request', issue, later, current: effectiveLater(it, laterPending), seq });
   rerender();
-  try {
-    const r = await fetch('/later', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ issue, later }) });
-    let j = {};
-    try { j = await r.json(); } catch (e) { /* 本文なし */ }
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    laterPending = laterPendingReducer(laterPending, { type: 'success', issue, seq, later: Boolean(j.later) });
-  } catch (e) {
-    laterPending = laterPendingReducer(laterPending, { type: 'failure', issue, seq, error: e.message });
-    toast('あとでやる の切り替えに失敗（元に戻しました） #' + issue + ': ' + e.message, true);
-  }
+  await runOp({ op: 'later', issue, body: { issue, later },
+    ok: (j) => '#' + issue + (j.later ? ' を「あとでやる」にしました' : ' を「今やる」に戻しました'),
+    err: (m) => '#' + issue + ' の「あとでやる」を切りかえられませんでした（元に戻しました）: ' + m,
+    onOk: (j) => { laterPending = laterPendingReducer(laterPending, { type: 'success', issue, seq, later: Boolean(j.later) }); },
+    onErr: (e) => { laterPending = laterPendingReducer(laterPending, { type: 'failure', issue, seq, error: e.message }); } });
   rerender();
 }
 // step: -1 = 上げる / 1 = 下げる（onclick に文字列を書かない: このスクリプトは template literal の中）
-async function movePriority(issue, step) {
+async function movePriority(issue, step, btn) {
   const direction = step < 0 ? 'up' : 'down';
-  try {
-    const r = await fetch('/priority', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ issue, direction }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
-    const it = findItem(issue);
-    if (it) { it.priority = j.priority; it.effectivePriority = { priority: j.priority, source: 'own', from: null }; }
-    rerender();
-  } catch (e) { toast('#' + issue + ' の優先度を変えられませんでした: ' + e.message, true); }
+  await runOp({ op: 'priority', issue, btn, body: { issue, direction },
+    ok: (j) => '#' + issue + ' の優先度を ' + (j.priority || 'なし') + ' にしました',
+    err: (m) => '#' + issue + ' の優先度を変えられませんでした: ' + m,
+    onOk: (j) => {
+      const it = findItem(issue);
+      if (it) { it.priority = j.priority; it.effectivePriority = { priority: j.priority, source: 'own', from: null }; }
+      rerender();
+    } });
 }
 // 並列の計画の 1 行（EPIC #2384）。上限の ± は Issues の表の上に置く
 function renderSchedule(d) {
@@ -2228,26 +2362,25 @@ function renderSchedule(d) {
   if (!el) return;
   const L = d.schedulerLimits || {};
   const ov = d.schedulerOverrides || {};
-  const step = (k, delta) => '<button data-testid="schedule-' + k + '-' + (delta > 0 ? 'up' : 'down') + '" onclick="changeLimit(' + LIMIT_KEYS.indexOf(k) + ', ' + delta + ')">' + (delta > 0 ? '+' : '−') + '</button>';
+  const step = (k, delta) => '<button data-testid="schedule-' + k + '-' + (delta > 0 ? 'up' : 'down') + '" data-op-key="scheduler" onclick="changeLimit(' + LIMIT_KEYS.indexOf(k) + ', ' + delta + ', this)">' + (delta > 0 ? '+' : '−') + '</button>';
   const reason = d.schedule ? esc(d.schedule.reason) : '（まだ計画していません）';
   el.innerHTML = '並列: ' + reason + ' · 上限 全体 ' + step('maxTotal', -1) + ' <b>' + (L.maxTotal ?? '?') + '</b> ' + step('maxTotal', 1)
     + ' 重い ' + step('maxHeavy', -1) + ' <b>' + (L.maxHeavy ?? '?') + '</b> ' + step('maxHeavy', 1)
-    + (Object.keys(ov).length ? ' <span title="モニターで変えた値（再起動で消える）">（一時変更中 <button onclick="resetLimits()">戻す</button>）</span>' : '');
+    + (Object.keys(ov).length ? ' <span title="モニターで変えた値（再起動で消える）">（一時変更中 <button data-op-key="scheduler" onclick="resetLimits(this)">戻す</button>）</span>' : '');
 }
-async function postScheduler(body) {
-  try {
-    const r = await fetch('/scheduler', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (lastBoard) { lastBoard.schedulerLimits = j.limits; lastBoard.schedulerOverrides = j.overrides; renderSchedule(lastBoard); }
-  } catch (e) { toast('上限を変えられませんでした: ' + e.message, true); }
+async function postScheduler(body, btn) {
+  await runOp({ op: 'scheduler', btn, body,
+    ok: (j) => '並列の上限を 全体 ' + ((j.limits || {}).maxTotal ?? '?') + '・重い ' + ((j.limits || {}).maxHeavy ?? '?') + ' にしました',
+    err: (m) => '上限を変えられませんでした: ' + m,
+    onOk: (j) => { if (lastBoard) { lastBoard.schedulerLimits = j.limits; lastBoard.schedulerOverrides = j.overrides; renderSchedule(lastBoard); applyBusy(); } } });
 }
 const LIMIT_KEYS = ['maxTotal', 'maxHeavy'];
-function changeLimit(idx, delta) {
+function changeLimit(idx, delta, btn) {
   const k = LIMIT_KEYS[idx];
   const cur = (lastBoard && lastBoard.schedulerLimits && lastBoard.schedulerLimits[k]) || 0;
-  postScheduler({ [k]: Math.max(0, cur + delta) });
+  postScheduler({ [k]: Math.max(0, cur + delta) }, btn);
 }
-function resetLimits() { postScheduler({ maxTotal: null, maxHeavy: null }); }
+function resetLimits(btn) { postScheduler({ maxTotal: null, maxHeavy: null }, btn); }
 
 function rerender() {
   if (!lastBoard) return;
@@ -2255,6 +2388,7 @@ function rerender() {
   renderInbox(lastBoard);
   renderBoard(lastBoard);
   renderTabs();
+  applyBusy();
 }
 
 // 学び・タスクの数（作業机・バッジ・タブ）。どちらも daemon の手元のファイルを読むだけ（GitHub に触らない）
@@ -2266,8 +2400,11 @@ async function loadSide() {
 }
 async function refresh() {
   try {
+    const askedAt = Date.now();
     const [d] = await Promise.all([fetch('/board').then((r) => r.json()), loadSide()]);
     lastBoard = d;
+    // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
+    settleJobs(d, askedAt);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
     laterPending = laterPendingReducer(laterPending, { type: 'board', items: d.items || [] });
     renderStatus(d);
@@ -2282,6 +2419,7 @@ async function refresh() {
     renderHistory(d);
     renderTabs();
     renderFresh();
+    applyBusy();
   } catch (e) {
     renderFresh();
     const st = document.getElementById('state');
@@ -2293,20 +2431,18 @@ async function refresh() {
 // クリップボードに書けたら true。localhost 以外（IP 直打ち等）では navigator.clipboard が無いので prompt で見せる
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { prompt('コピーしてください:', t); return false; } }
 async function reauth() {
-  const btn = document.getElementById('reauthbtn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ SSO 起動中…'; }
   // ユーザー操作（クリック）のうちに空タブを開いておく（await 後の window.open はポップアップブロックされるため）
   let win = null;
   try { win = window.open('about:blank', '_blank'); } catch (e) { /* blocked */ }
-  try {
-    const r = await fetch('/reauth', { method: 'POST' }).then((x) => x.json());
-    const target = r && (r.completeUrl || r.url);
-    if (target) { if (win) win.location = target; else window.open(target, '_blank'); }
-    else if (win) win.close();
-  } catch (e) {
-    if (win) win.close();
-  }
-  if (btn) { btn.disabled = false; btn.textContent = '🔐 再接続（SSO ログイン）'; }
+  await runOp({ op: 'reauth', btn: document.getElementById('reauthbtn'),
+    ok: (r) => (r.completeUrl || r.url ? 'SSO のログインのページを開きました' : '再接続を頼みました'),
+    err: (m) => '再接続できませんでした: ' + m,
+    onOk: (r) => {
+      const target = r && (r.completeUrl || r.url);
+      if (target) { if (win) win.location = target; else window.open(target, '_blank'); }
+      else if (win) win.close();
+    },
+    onErr: () => { if (win) win.close(); } });
   refresh();
 }
 async function openLog(issue) {
@@ -2525,32 +2661,35 @@ document.addEventListener('keydown', (e) => {
     setInboxOpen(!inboxOpen);
   }
 });
-document.getElementById('pause').onclick = () => fetch('/pause', { method: 'POST' }).then(refresh);
-// usage の auto-pause 中は /resume が 409 を返す → アラート帯の強制再開（確認段）を開く（#1193）
-document.getElementById('resume').onclick = async () => {
-  try {
-    const r = await fetch('/resume', { method: 'POST' });
-    if (r.status === 409) usageForceConfirm = true;
-  } catch (e) { /* refresh 側で表示 */ }
+document.getElementById('pause').onclick = async (ev) => {
+  await runOp({ op: 'pause', btn: ev.currentTarget, ok: () => '一時停止しました（動いている worker は続けます）', err: (m) => '一時停止できませんでした: ' + m });
   refresh();
 };
-// 上の ⋯ の項目は押すとすぐメニューが閉じるので、押した直後に「頼みました」を出し、済んだら結果を出す（#2525）
+// usage の auto-pause 中は /resume が 409 を返す → アラート帯の強制再開（確認段）を開く（#1193）
+document.getElementById('resume').onclick = async (ev) => {
+  await runOp({ op: 'resume', btn: ev.currentTarget, ok: () => '再開しました',
+    err: (m, e) => (e && e.status === 409 && e.body && e.body.forceResumeRequired ? '使用量の上限で止まっています。強制再開するかを選んでください' : '再開できませんでした: ' + m),
+    onErr: (e) => { if (e && e.status === 409) usageForceConfirm = true; } });
+  refresh();
+};
+// 上の ⋯ の項目は押すとすぐメニューが閉じる（#2525）。tick は受け付けたら「受け付けました」、済んだら結果を出す。
+// 読み直しはその場で結果を使うので待ち、押した直後に「頼みました」を出す。押しているあいだは同じ項目を押せない
+const tickMessage = (j) => (j.paused ? '一時停止中のため tick は走りませんでした' : 'tick を 1 回走らせました');
 document.getElementById('ticknow').onclick = async () => {
-  toast('tick を頼みました');
-  try { await fetch('/tick', { method: 'POST' }); toast('tick を 1 回走らせました'); } catch (e) { /* refresh 側で表示 */ }
+  await runOp({ op: 'tick', background: true, accepted: 'tick を受け付けました', ok: tickMessage, done: tickMessage,
+    // 409 = もう走っている（その場の応答なら e.status、後ろの処理の結果なら job.code）
+    err: (m, x) => (x && (x.status === 409 || x.code === 409) ? 'tick はもう走っています' : 'tick を走らせられませんでした: ' + m) });
   refresh();
 };
 document.getElementById('refreshboard').onclick = async () => {
-  toast('GitHub からの読み直しを頼みました');
-  try {
-    const r = await fetch('/refresh', { method: 'POST' }).then((x) => x.json());
-    toast(r && r.skipped ? 'API レート残量が僅少のためスキップしました（残 ' + r.minRemaining + '）' : 'GitHub から読み直しました');
-  } catch (e) { /* refresh 側で表示 */ }
+  if (!busyOps.has('refresh')) toast('GitHub からの読み直しを頼みました');
+  await runOp({ op: 'refresh',
+    ok: (r) => (r.skipped ? 'API レート残量が僅少のためスキップしました（残 ' + r.minRemaining + '）' : 'GitHub から読み直しました'),
+    err: (m) => 'GitHub から読み直せませんでした: ' + m });
   refresh();
 };
 document.getElementById('csmake').onclick = async () => {
-  toast('現在地を作るよう頼みました');
-  try { await fetch('/current-status', { method: 'POST' }); toast('現在地を作り始めました'); } catch (e) { toast('現在地を作れませんでした: ' + e.message, true); }
+  await runOp({ op: 'current-status', ok: () => '現在地を作り始めました', err: (m) => '現在地を作れませんでした: ' + m });
   refresh();
 };
 applyInboxOpen();

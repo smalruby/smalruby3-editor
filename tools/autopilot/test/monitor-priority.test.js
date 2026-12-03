@@ -21,8 +21,9 @@ test('prioCtl: 自分の値・継いだ値・EPIC の説明', () => {
     const prioCtl = pick('prioCtl');
     const own = prioCtl({ issue: 5, priority: 'P1', effectivePriority: { priority: 'P1', source: 'own', from: null } });
     assert.match(own, /<b class="p1"/);
-    assert.match(own, /movePriority\(5, -1\)/);
-    assert.match(own, /movePriority\(5, 1\)/);
+    assert.match(own, /movePriority\(5, -1, this\)/);
+    assert.match(own, /data-op-key="priority:5"/);
+    assert.match(own, /movePriority\(5, 1, this\)/);
     const inh = prioCtl({ issue: 6, effectivePriority: { priority: 'P0', source: 'inherited', from: 2384 } });
     assert.match(inh, /class="p0 inh"/);
     assert.match(inh, /#2384 から継いだ/);

@@ -379,6 +379,8 @@ Issues のアイコン = 行の並び、更新中の印 = 見出しの右に文�
 
 モニターの**すべての操作**（行の「AI に任せる」・「答える」・優先度の ▲▼・「⋯」の項目・上の行の tick・読み直し・一時停止など）に
 同じ決まりを当てはめる。新しい操作を足すときも同じ形にする。
+実装は、すべての操作が通る部品 `runOp`（`tools/autopilot/src/monitor.js`）と、操作の一覧 `MONITOR_OPERATIONS`
+（`tools/autopilot/src/monitor-ops.js`）。新しい操作は一覧に足し、`runOp` を通して送る（`test/monitor-ops.test.js` が漏れを落とす）。
 
 ### 4 つの状態（押した直後・通信中・成功・失敗）
 

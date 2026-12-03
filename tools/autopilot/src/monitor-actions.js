@@ -121,6 +121,29 @@ function peekRequestBody(req) {
 }
 
 /**
+ * 済んだ後ろの処理の結果から、モニターが結果のトーストに使う値だけを拾う（#2874）。
+ * 本文をそのまま載せると秘密や長い文が `GET /board` に出るので、決めた名前の短い値だけにする。
+ * @param {string} raw 応答の本文
+ * @returns {object|null} 例 `{nextPhase:'implement'}`・`{closed:true, pr:12}`。拾うものが無ければ null
+ */
+function pickJobResult(raw) {
+    let j;
+    try { j = JSON.parse(String(raw || '')); } catch { return null; }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+    const out = {};
+    for (const k of JOB_RESULT_KEYS) {
+        const v = j[k];
+        if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v;
+        else if (typeof v === 'string' && v) out[k] = sanitizeForSurface(v, 120);
+        else if (Array.isArray(v)) out[k] = v.slice(0, 5).map((x) => sanitizeForSurface(String(x), 200));
+    }
+    return Object.keys(out).length ? out : null;
+}
+
+/** {@link pickJobResult} が拾う名前（各口の成功の応答の値・トーストの文に使う） */
+const JOB_RESULT_KEYS = ['nextPhase', 'closed', 'pr', 'failed', 'ng', 'later', 'priority', 'skipped', 'minRemaining', 'ran', 'paused'];
+
+/**
  * 失敗の 1 件。文は秘密を伏せて切る。
  * @param {object} p { atMs, action, issue, status, error, jobId }
  * @returns {{at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null)}}
@@ -150,7 +173,7 @@ function pushCapped(list, entry, limit) {
 /**
  * 失敗と後ろの処理の置き場（daemon のメモリ）。時計は引数で受ける。
  * @param {object} [opts] { now, failureLimit, jobLimit }
- * @returns {{recordFailure:Function, startJob:Function, finishJob:Function, snapshot:Function}}
+ * @returns {{recordFailure:Function, startJob:Function, finishJob:Function, isRunning:Function, snapshot:Function}}
  */
 function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE_LIMIT, jobLimit = ACTION_JOB_LIMIT } = {}) {
     let failures = [];
@@ -166,7 +189,7 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
     function startJob({ action, issue = null }) {
         seq += 1;
         const id = `j${now().toString(36)}-${seq}`;
-        jobs = [{ id, action: String(action || 'unknown'), issue, status: 'running', startedAt: new Date(now()).toISOString(), finishedAt: null, code: null, error: null }, ...jobs];
+        jobs = [{ id, action: String(action || 'unknown'), issue, status: 'running', startedAt: new Date(now()).toISOString(), finishedAt: null, code: null, error: null, result: null }, ...jobs];
         return id;
     }
 
@@ -178,6 +201,7 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
         job.status = failed ? 'failed' : 'done';
         job.code = Number(status) || 0;
         job.finishedAt = new Date(now()).toISOString();
+        if (!failed) job.result = pickJobResult(body);
         if (failed) {
             const e = recordFailure({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body), jobId: id });
             job.error = e.error;
@@ -187,11 +211,16 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
         jobs = jobs.filter((j) => j.status === 'running' || ++kept <= jobLimit);
     }
 
+    /** 同じ Issue の同じ操作が後ろで走っているか（二重に受け付けない・#2874） */
+    function isRunning(action, issue) {
+        return jobs.some((j) => j.status === 'running' && j.action === String(action) && j.issue === issue);
+    }
+
     function snapshot() {
         return { failures: failures.map((f) => ({ ...f })), jobs: jobs.map((j) => ({ ...j })) };
     }
 
-    return { recordFailure, startJob, finishJob, snapshot };
+    return { recordFailure, startJob, finishJob, isRunning, snapshot };
 }
 
 /**
@@ -240,6 +269,7 @@ function tapResponse(res, onDone) {
 /**
  * POST を記録しながらルーティングへ渡す（startHttp の守りのあとの 1 か所で呼ぶ）。
  * - `?async=1` の時間のかかる操作: 202 `{accepted, jobId, action}` を先に返し、route は応答の代わりに書く。
+ *   同じ Issue（URL の `?issue=`）の同じ操作が後ろで走っていれば、409 で断る（GitHub に同じコメントを二重に書かない・#2874）。
  * - ほかの POST: 本物の応答を写し、失敗（400 以上）なら記録する。
  * - GET・actionLog が無いとき: そのまま route に渡す。
  * @param {object} req
@@ -254,6 +284,12 @@ function trackHttpAction(req, res, url, actionLog, route) {
     const action = actionNameFor(url.pathname);
     const requestBody = peekRequestBody(req);
     if (wantsBackground(req.method, url)) {
+        const busyIssue = issueOf(url, '');
+        if (busyIssue !== null && actionLog.isRunning && actionLog.isRunning(action, busyIssue)) {
+            res.writeHead(409, { 'content-type': 'application/json' });
+            res.end(JSON.stringify({ error: 'busy', message: '#' + busyIssue + ' は処理中です', issue: busyIssue, action }));
+            return undefined;
+        }
         const jobId = actionLog.startJob({ action, issue: issueOf(url, '') });
         const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, { status, body, issue: issueOf(url, body, requestBody()) }));
         res.writeHead(202, { 'content-type': 'application/json' });
@@ -273,7 +309,7 @@ function trackHttpAction(req, res, url, actionLog, route) {
 }
 
 module.exports = {
-    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES,
-    actionNameFor, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
+    actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
     createActionLog, captureResponse, tapResponse, trackHttpAction,
 };
