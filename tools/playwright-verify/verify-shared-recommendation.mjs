@@ -121,6 +121,8 @@ await page.screenshot({ path: resolve(REPO_ROOT, 'tmp', 'shared-recommendation-m
 await page.locator('[data-testid="shared-catalog-open-s1"]').click();
 await page.waitForTimeout(1000);
 check('recommended note on detail', await page.locator('[data-testid="shared-detail-recommended-note"]').isVisible().catch(() => false));
+// 「みんなの課題に公開」is the first item of the detail's ⋮ (#2789).
+await page.locator('[data-testid="shared-detail-more-menu"]').click();
 await page.locator('[data-testid="shared-detail-broaden"]').click();
 await page.waitForTimeout(500);
 check('broaden form prefilled', (await page.locator('[data-testid="shared-form-title"]').inputValue()) === 'ねこあつめ入門');

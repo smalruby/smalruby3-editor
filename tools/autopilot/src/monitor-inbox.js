@@ -156,15 +156,6 @@ function isInboxToggleKey(ev) {
 }
 
 /**
- * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
- * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
- * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
- * @param {object[]} groups /board の epicGroups
- * @param {object[]} items /board の items
- * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
- * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open } / { type:'kid', item, sem, key } / { type:'empty', key }
- */
-/**
  * 探す欄の文字が、Issue・PR に当たるか（純粋関数）。人間も AI も番号で話すので、Issue の番号だけでなく
  * PR の番号とブランチ名でも引ける（「PR #2513 をレビューして」と頼まれて、Issues の行が Issue の番号でも見つかるように）。
  * 先頭の `#` は外し、大文字・小文字は区別しない。空の文字はどれにも当たる。
@@ -183,6 +174,17 @@ function matchesQuery(it, query) {
         || String(p.branch || p.headRefName || '').toLowerCase().indexOf(q) >= 0));
 }
 
+/**
+ * Issues の行（EPIC の行・子の行・空の行）を作る。チップ（すべて / 人間の番 / AI が作業中 /
+ * 止まった / あとで）と文字の絞り込みを当てる。「あとで」以外では 💤 later の子を隠す。
+ * 人間の番 / AI / 止まった のチップは、子の行もその札（`semOf`）のものだけを出し、まとまりは EPIC の行の札が
+ * 当たるか当たる子があるときだけ出す（#2821）。
+ * 文字の絞り込みが子に当たったまとまりは、当たった子だけを開いて見せる。
+ * @param {object[]} groups /board の epicGroups
+ * @param {object[]} items /board の items
+ * @param {object} opts { filter, query, open: string[]（開いているまとまりの key）, running: number[], later: number[] }
+ * @returns {object[]} { type:'epic', group, epicItem, sem, humanN, index, open } / { type:'kid', item, sem, key } / { type:'empty', key }
+ */
 function boardRows(groups, items, opts) {
     const o = opts || {};
     const byIssue = {};
@@ -217,19 +219,22 @@ function boardRows(groups, items, opts) {
         else if (g.total && g.done >= g.total) sem = { key: 'done', label: '終わった' };
         else sem = { key: 'idle', label: '待っている' };
         const humanN = members.filter((m) => m.hitl || (m.waitReason && m.waitReason !== 'waiting')).length + (g.pendingDecisions || 0);
-        if (filter === 'human' && !humanN && sem.key !== 'human') continue;
-        if (filter === 'ai' && sem.key !== 'ai') continue;
-        if (filter === 'stop' && sem.key !== 'stop') continue;
+        // チップ（人間の番 / AI / 止まった）は、画面に出る札で判定する（#2821）。子は子の札、EPIC は EPIC の行の札。
+        // 「EPIC に属さない」のまとまりの札は子を集めただけなので、当たる子が無ければ出さない
+        const chip = filter === 'human' || filter === 'ai' || filter === 'stop';
+        const chipKids = chip ? kids.filter((k) => semOf(k).key === filter) : kids;
+        if (chip && !chipKids.length && !(g.epic != null && sem.key === filter)) continue;
         const groupHit = Boolean(q) && matchesQuery({ issue: g.epic, title: g.title, prs: epicItem ? epicItem.prs : [] }, q);
-        const kidHits = q ? kids.filter((k) => matchesQuery(k, q)) : kids;
+        const kidHits = q ? chipKids.filter((k) => matchesQuery(k, q)) : chipKids;
         if (q && !groupHit && !kidHits.length) continue;
         index += 1;
         const isOpen = (q && !groupHit) || open.indexOf(String(g.key)) >= 0;
         rows.push({ type: 'epic', group: g, epicItem, sem, humanN, index, open: Boolean(isOpen) });
         if (!isOpen) continue;
-        const shown = q && !groupHit ? kidHits : kids;
+        const shown = q && !groupHit ? kidHits : chipKids;
         for (const k of shown) rows.push({ type: 'kid', item: k, sem: semOf(k), key: String(g.key) });
-        if (!shown.length) rows.push({ type: 'empty', key: String(g.key) });
+        // チップで絞ったときは、EPIC だけが当たったまとまりに空の行を出さない
+        if (!shown.length && !chip) rows.push({ type: 'empty', key: String(g.key) });
     }
     return rows;
 }
@@ -249,6 +254,43 @@ function recommendedAnswers(entry, notes) {
         ok: true,
         answers: qs.map((q) => ({ q: q.id, key: q.recommended, note: n[q.id] ? String(n[q.id]).trim() || null : null })),
     };
+}
+
+/**
+ * 選択肢の頭に出す印（A・B・C…）。key は機械のための id で、セッションの質問では `quarter1` のように
+ * 長いので画面に出さない（1 文字の枠からはみ出して文に重なった・#2808）。26 個を超えたら番号にする。
+ * @param {number} i 選択肢の並び順（0 始まり）
+ * @returns {string}
+ */
+function optionMark(i) {
+    return i >= 0 && i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+}
+
+/**
+ * 畳んだ行と「AI に任せる」のボタンに出す推奨の言い方。key は出さず、1 問なら「印＋ラベルの頭」、
+ * 2 問以上なら「Q1: A・Q2: B」（#2808）。推奨の無い問い・選択肢に無い推奨は飛ばす。
+ * ブラウザへ埋め込むので、ほかの関数を呼ばない（印の計算は optionMark と同じ）。
+ * @param {object} entry monitorQuestions の 1 件
+ * @returns {string} 推奨が 1 つも無ければ空
+ */
+function recommendedSummary(entry) {
+    const MAX = 12;
+    const qs = (entry && entry.questions) || [];
+    const parts = [];
+    qs.forEach((q, qi) => {
+        const opts = q.options || [];
+        const i = q.recommended ? opts.findIndex((o) => o.key === q.recommended) : -1;
+        if (i < 0) return;
+        const mark = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+        if (qs.length === 1) {
+            const label = String(opts[i].label || '');
+            const head = Array.from(label);
+            parts.push(mark + (label ? ' ' + (head.length > MAX ? head.slice(0, MAX).join('') + '…' : label) : ''));
+        } else {
+            parts.push('Q' + (qi + 1) + ': ' + mark);
+        }
+    });
+    return parts.join('・');
 }
 
 /**
@@ -317,7 +359,7 @@ function shortTitle(t) {
  * @param {{open:string|null, via:string|null}|null} state いまの状態
  * @param {{type:string, key?:string, disabled?:boolean}} ev
  *   type: enter / leave（マウスのホバー）・focus / blur・click-title / click-tip / click-outside・escape・gone（タイトルが消えた）。
- *   disabled: 左の欄が畳まれている（細い帯）ときは true。出さず、開いていたものも消す
+ *   disabled: そのタイトルを止めるとき（titleTipDisabled）は true。出さず、開いていたものも消す
  * @returns {{open:string|null, via:string|null}}
  */
 function titleTipNext(state, ev) {
@@ -346,6 +388,29 @@ function titleTipNext(state, ev) {
 }
 
 /**
+ * Issues の表のタイトルの key か（`b:` で始まる・#2819）。作業机のタイトルは `i:` / `q:`。
+ * @param {string|null|undefined} key タイトルの key（`data-tip`）
+ * @returns {boolean}
+ */
+function isBoardTipKey(key) {
+    return /^b:/.test(String(key || ''));
+}
+
+/**
+ * そのタイトルのツールチップを止めるか（#2819）。幅の広い画面で作業机を閉じている（細い帯）ときは、
+ * 作業机のタイトル（`i:` / `q:`）だけ止める。Issues の表のタイトル（`b:`）は作業机の開け閉めに関係なく出す。
+ * key の無い出来事（Esc・外のクリックなど）は閉じる側なので止めない。
+ * @param {string|null|undefined} key タイトルの key（`data-tip`）
+ * @param {{wide:boolean, inboxOpen:boolean}} view 幅の広い画面か・作業机が開いているか
+ * @returns {boolean}
+ */
+function titleTipDisabled(key, view) {
+    const v = view || {};
+    if (!key || isBoardTipKey(key)) return false;
+    return Boolean(v.wide) && !v.inboxOpen;
+}
+
+/**
  * ツールチップの置き場所。タイトルの下に入ればその下、入らなければ上。左右と上下は
  * 画面の端から 8px 内に収める。
  * @param {{top:number, bottom:number, left:number}} anchor タイトルの矩形（getBoundingClientRect）
@@ -364,14 +429,17 @@ function titleTipPlace(anchor, tip, view) {
 
 /**
  * ツールチップの中身: タイトルの全文・Issue 番号・今の状態（Status と札。例「Review · 人間の番」）。
- * @param {{issue?:number, title?:string, status?:string, tag?:{label:string}}|null} w 人間待ちの行など
- * @returns {{title:string, issue:number|null, state:string|null}}
+ * `note`（Issues の表の「担当: …」など）があれば、補足として足す（#2819。ブラウザの標準の title と二重に出さない）。
+ * @param {{issue?:number, title?:string, status?:string, tag?:{label:string}, note?:string}|null} w 人間待ちの行など
+ * @returns {{title:string, issue:number|null, state:string|null, note?:string}}
  */
 function titleTipInfo(w) {
     const x = w || {};
     const parts = [];
     for (const p of [x.status, x.tag && x.tag.label]) if (p && parts.indexOf(p) < 0) parts.push(p);
-    return { title: String(x.title || ''), issue: x.issue == null ? null : x.issue, state: parts.length ? parts.join(' · ') : null };
+    const info = { title: String(x.title || ''), issue: x.issue == null ? null : x.issue, state: parts.length ? parts.join(' · ') : null };
+    if (x.note) info.note = String(x.note);
+    return info;
 }
 
 /**
@@ -442,12 +510,12 @@ function renderMiniMarkdown(src) {
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
-    agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget,
-    agoLabel, shortTitle, titleTipNext, titleTipPlace, titleTipInfo, renderMiniMarkdown,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown,
     INBOX_CLIENT_FNS,
 };

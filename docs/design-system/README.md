@@ -42,6 +42,8 @@
 
 これらは**トークンを使う側**。このデザインシステムに合わせて作る。
 
+**独自の画面を作る・変えるときは、モックアップを作る前と実装の前に [`components/`](components/) を読み、既にある部品で表せるものはその部品を使う**（新しい形を作らない）。部品の表のほかに、使い分けの節（例: [`components/buttons.md`](components/buttons.md) の「スイッチ」の「切り替えボタンとの使い分け」）を読む。ツールバーにボタン・スイッチを足すときは `buttons.md` を先に読む。進め方は `.claude/rules/ui-mockup-first.md`。
+
 ただし、独自の画面のあいだで同じ形をくり返し使うもの（縦のステッパー・「AI に相談」）は、独自の部品としてこのデザインシステムに入れる（[`components/`](components/)）。
 
 クラス管理は、UI 部品の形をこのデザインシステムに合わせ、ページの構成・言葉・操作の置き場所は Google Classroom に合わせる（[`../classroom/google-classroom-reference.md`](../classroom/google-classroom-reference.md)）。

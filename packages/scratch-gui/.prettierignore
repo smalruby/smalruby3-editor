@@ -165,6 +165,8 @@ src/components/*
 !src/components/palette-toggle/**
 !src/components/ruby-script-preview/
 !src/components/ruby-script-preview/**
+!src/components/command-list/
+!src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
 !src/components/url-loader-modal/
@@ -293,6 +295,8 @@ src/lib/*
 # Smalruby-only directories
 !src/lib/ruby-generator/
 !src/lib/ruby-generator/**
+!src/lib/command-list/
+!src/lib/command-list/**
 !src/lib/dncl/
 !src/lib/lessons/
 !src/lib/lessons/**
@@ -518,6 +522,9 @@ test/helpers/*
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js
 !test/helpers/dynamic-category-opcodes.js
+!test/helpers/lesson-goal-run.js
+!test/helpers/lesson-goal-operations.js
+!test/helpers/lesson-goal-partner.js
 
 # Level 2: test/integration/*
 test/integration/*
@@ -528,6 +535,7 @@ test/integration/*
 !test/integration/dncl-mode-validation.test.js
 !test/integration/dncl-keep-error-text.test.js
 !test/integration/dncl-empty-target.test.js
+!test/integration/dncl-window-resize.test.js
 !test/integration/dncl-problem-form.test.js
 !test/integration/dncl-settings-pattern.test.js
 !test/integration/dncl-typing-indent.test.js
@@ -698,6 +706,8 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-settings-pattern.test.jsx
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
+!test/unit/components/ruby-toolbar-command-list.test.jsx
+!test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js
 !test/unit/components/student-previous-comment.test.jsx
@@ -721,6 +731,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-error-utils.test.js
 !test/unit/containers/classroom-teacher-menu.test.jsx
 !test/unit/containers/use-teacher-auth-restore.test.js
+!test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
 !test/unit/containers/classroom-modal-last-seat.test.jsx
 !test/unit/containers/classroom-modal-analytics.test.jsx
@@ -777,6 +788,8 @@ test/unit/lib/*
 # Smalruby-only directories
 !test/unit/lib/classroom-evaluation/
 !test/unit/lib/classroom-evaluation/**
+!test/unit/lib/command-list/
+!test/unit/lib/command-list/**
 !test/unit/lib/dncl/
 !test/unit/lib/lessons/
 !test/unit/lib/lessons/**

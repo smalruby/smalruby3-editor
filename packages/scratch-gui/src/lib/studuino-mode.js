@@ -168,6 +168,23 @@ const prependToolboxCategory = (toolboxXML, categoryXML) => {
     return `${head}\n${categoryXML}\n<sep gap="36"/>${toolboxXML.slice(head.length)}`;
 };
 
+/**
+ * パレットの「入出力の設定」ボタンのコールバックを登録する。
+ * scratch-blocks v2 の FlyoutButton は、押されたときにメインのワークスペース（targetWorkspace）の
+ * コールバックを引くので、パレット（flyout）のワークスペースではなくメインのワークスペースに登録する。
+ * 開くのはクリックが済んでから（scratch-blocks の「変数を作る」と同じ）。同じクリックでモーダルを開くと、
+ * そのクリックがモーダルの外側の押下として受け取られて、すぐ閉じてしまう。
+ * @param {object} workspace - メインのワークスペース。
+ * @param {function(): void} onOpen - 入出力の設定を開く。
+ */
+const registerStuduinoPaletteButtons = (workspace, onOpen) => {
+    workspace.registerButtonCallback(STUDUINO_PORT_SETTINGS_CALLBACK, () => {
+        requestAnimationFrame(() => {
+            setTimeout(() => onOpen());
+        });
+    });
+};
+
 export {
     makeStuduinoPartBlocksXml,
     STUDUINO_ALLOWED_BLOCKS,
@@ -175,6 +192,7 @@ export {
     STUDUINO_PORT_SETTINGS_CALLBACK,
     makeStuduinoCategoryXml,
     prependToolboxCategory,
+    registerStuduinoPaletteButtons,
     STUDUINO_STANDARD_BLOCKS,
     isStuduinoAllowedBlock,
     isStuduinoModeSettings,
