@@ -2517,6 +2517,42 @@ export default {
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
     'gui.dnclRuntimeWarning.aString': 'もじれつ',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは 0 から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}けっかを {result} として つづけます。',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。0 として けいさんして つづけます。',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}0 として つづけます。',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: スモウルビーでは rand(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+    'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarning.aString': 'もじれつ',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'Ruby では ふの そえじは うしろから かぞえます（{example} は さいごの {kind, select, string {もじ} other {ようそ}}）が、スモウルビーでは うしろから かぞえません。',
+    'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil に なります。',
+    'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、あいだを nil で うめて はいれつを ひろげます。',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で とまります。',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'Ruby では しょうすうの そえじは 0 の ほうへ きりすてるので、{name}[{index}] に なります。',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'Ruby では もじれつを かずとして よみません。.to_i や .to_f で かずに してから けいさんします。',
+    'gui.rubyRuntimeWarning.rubyToI': 'Ruby では せんとうの すうじを よんで {ruby} に なります。',
+    'gui.rubyRuntimeWarning.rubyNoMethodError':
+        'Ruby では もじれつに {method} は なく、NoMethodError で とまります。',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で とまります。',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'Ruby では rand({n}) は {decimal, select, yes {0 いじょう 1 みまんの しょうすうに なります。} other {0 から {to} までの せいすうに なります。}}',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',

@@ -2460,6 +2460,41 @@ export default {
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
     'gui.dnclRuntimeWarning.aString': '文字列',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は 0 から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}0 として続けます。',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarning.aString': '文字列',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'Ruby では負の添字は後ろから数えます（{example} は最後の{kind, select, string {文字} other {要素}}）が、スモウルビーでは後ろから数えません。',
+    'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil になります。',
+    'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、間を nil で埋めて配列を広げます。',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で止まります。',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'Ruby では小数の添字は 0 のほうへ切り捨てるので、{name}[{index}] になります。',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
+    'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
+    'gui.rubyRuntimeWarning.rubyNoMethodError': 'Ruby では文字列に {method} は無く、NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'Ruby では rand({n}) は {decimal, select, yes {0 以上 1 未満の小数になります。} other {0 から {to} までの整数になります。}}',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',

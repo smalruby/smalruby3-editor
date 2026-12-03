@@ -2095,6 +2095,41 @@ export default {
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
     'gui.dnclRuntimeWarning.aString': 'the string',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from 0 to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+    'gui.rubyRuntimeWarning.withNote': '{warning} {note}',
+    'gui.rubyRuntimeWarning.aString': 'the string',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'In Ruby, a negative index counts from the end ({example} is the last {kind, select, string {character} other {item}}), but Smalruby does not count from the end.',
+    'gui.rubyRuntimeWarning.rubyNil': 'In Ruby, it is nil.',
+    'gui.rubyRuntimeWarning.rubyGrow': 'In Ruby, the array grows, filling the gap with nil.',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'In Ruby, it stops with a TypeError.',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'In Ruby, an array has no such limit.',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
+    'gui.rubyRuntimeWarning.rubyToI': 'In Ruby, it reads the digits at the start and gives {ruby}.',
+    'gui.rubyRuntimeWarning.rubyNoMethodError': 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'In Ruby, it stops with Math::DomainError.',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'In Ruby, rand({n}) {decimal, select, yes {gives a decimal from 0 up to 1.} other {picks an integer from 0 to {to}.}}',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',
     'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',
