@@ -640,13 +640,12 @@ const rubyExceptionOf = (described) => {
             if (described.expression && described.expression.endsWith('.floor')) {
                 return { name: 'NoMethodError', message: "undefined method 'floor' for an instance of String" };
             }
-            // As `Integer("abc")` says it: the method that does not read a string that is not a number.
-            return { name: 'ArgumentError', message: `invalid value for Integer(): ${values.value}` };
+            // `.to_i` of Ruby does not stop: it reads the digits at the start (`"abc".to_i` is 0).
+            return RUNTIME_ERROR;
         case 'C6':
             return { name: 'Math::DomainError', message: 'Numerical argument is out of domain - "sqrt"' };
-        case 'C7':
-            return { name: 'ArgumentError', message: null };
         default:
+            // C7 too: `rand(n)` of Ruby does not stop when n is less than 1 (`rand(0)` gives a decimal).
             return RUNTIME_ERROR;
     }
 };

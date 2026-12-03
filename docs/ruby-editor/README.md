@@ -103,6 +103,8 @@ ruby-toolbar 上部のセグメントで切替：
 上の学年・Ruby に慣れた人向けに、警告を出して続けるのではなく、Ruby のように違反したところで作品を止める。
 ツールバーのスイッチ「違反で停止」で切りかえる（既定はオフ = 警告を出して続ける）。
 
+![違反で止めるモード（0 で割った行の下に例外の名前と行を挟む）](screenshots/0106-runtime-stop-1280x800.png)
+
 - **止めるもの**: 警告の欄に出るもの全部（C1〜C10）。欄に出ない違反（ハッシュのリストなど、文の無いもの）では止めない
   （理由を言わずに止まらないように）。違反したブロックはいつもどおりの空の値で動き終わり、その後ろ（そのブロックを
   入れているブロックや次のブロック）は動かない。
@@ -121,9 +123,9 @@ ruby-toolbar 上部のセグメントで切替：
   | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
   | C3 0 で割る | `ZeroDivisionError` | `divided by 0` |
   | C4 計算に数でない文字列 | `TypeError` | — |
-  | C5 数でない文字列を整数に | `ArgumentError`（`.floor` は `NoMethodError`） | `invalid value for Integer(): "abc"` |
+  | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
   | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
-  | C7 `rand(n)` の n が 1 より小さい | `ArgumentError` | — |
+  | C7 `rand(n)` の n が 1 より小さい | `RuntimeError`（Ruby の `rand(n)` は止まらない） | — |
   | C8〜C10 | `RuntimeError` | — |
 
 ### 一度も代入していない変数・リスト

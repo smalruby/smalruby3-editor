@@ -543,24 +543,21 @@ describe('rubyExceptionOf (the stop mode)', () => {
         expect(exceptionOf(event)).toEqual({ name: 'TypeError', message: null });
     });
 
-    test('a string made an integer is ArgumentError, and floor of a string NoMethodError', () => {
+    test('a string made an integer is RuntimeError (to_i does not stop), and floor of a string NoMethodError', () => {
         const event = (source, value) => ({
             checkId: 'C5',
             message: 'textToInteger',
             blockId: 'floor',
             values: { source, value, result: '0' },
         });
-        expect(exceptionOf(event('to_i', 'abc'))).toEqual({
-            name: 'ArgumentError',
-            message: 'invalid value for Integer(): "abc"',
-        });
+        expect(exceptionOf(event('to_i', 'abc'))).toEqual({ name: 'RuntimeError', message: null });
         expect(exceptionOf(event('floor', 'abc'))).toEqual({
             name: 'NoMethodError',
             message: "undefined method 'floor' for an instance of String",
         });
     });
 
-    test('the square root of a negative number is Math::DomainError, rand(0) ArgumentError', () => {
+    test('the square root of a negative number is Math::DomainError, rand(0) RuntimeError (rand does not stop)', () => {
         expect(
             exceptionOf({
                 checkId: 'C6',
@@ -571,7 +568,7 @@ describe('rubyExceptionOf (the stop mode)', () => {
         ).toEqual({ name: 'Math::DomainError', message: 'Numerical argument is out of domain - "sqrt"' });
         expect(
             exceptionOf({ checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n: 0, to: -1 } }),
-        ).toEqual({ name: 'ArgumentError', message: null });
+        ).toEqual({ name: 'RuntimeError', message: null });
     });
 
     test('what Ruby does not stop at is RuntimeError, as raise "..." is', () => {

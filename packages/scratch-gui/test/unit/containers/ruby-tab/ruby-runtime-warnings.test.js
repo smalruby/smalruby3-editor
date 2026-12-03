@@ -351,7 +351,7 @@ describe('RubyRuntimeWarnings', () => {
             const zones = zonesOf(editor);
             expect(zones).toHaveLength(1);
             expect(zones[0].afterLineNumber).toBe(2);
-            expect(zones[0].domNode.querySelector('strong').textContent).toBe('ArgumentError');
+            expect(zones[0].domNode.querySelector('strong').textContent).toBe('RuntimeError');
         });
 
         test('the exception goes when the editor shows another sprite, and comes back with it', async () => {
