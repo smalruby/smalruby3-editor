@@ -1,0 +1,242 @@
+'use strict';
+/**
+ * monitor-actions.js — モニターの操作（POST）の失敗の記録と、時間のかかる操作を後ろで続ける仕組み（#2873・EPIC #2861）。
+ *
+ * - 失敗した POST（状態 400 以上）を、いつ・どの Issue・何の操作・エラーの要旨で残す。人間はあとから
+ *   `GET /board` の `actions.failures` で見られる。文は {@link sanitizeForSurface} を通して秘密を伏せる。
+ * - 時間のかかる操作（答える・任せる・EPIC のマージなど）は、`?async=1` を付けて呼ばれたら 202 を先に返し、
+ *   処理は後ろで続ける。済んだかどうかは `actions.jobs` に載る（ブラウザは `GET /board` を読むだけ。
+ *   新しい定期ポーリングで GitHub を読まない・`.claude/rules/autopilot/github-api.md`）。
+ *   `async` を付けない呼び出しは今までどおり処理が済んでから応答する（クライアントを変えるまでの互換）。
+ *
+ * 記録は daemon のメモリだけに置く（再起動で消える。件数に上限）。各口のコードは変えず、
+ * startHttp のルーティングの手前の 1 か所で応答を写して記録する（あとから足される POST にも自動でかかる）。
+ */
+
+const { sanitizeForSurface } = require('./phases');
+
+/** 残す失敗の件数（新しいものから） */
+const ACTION_FAILURE_LIMIT = 50;
+
+/** 残す「済んだ」後ろの処理の件数。走っている処理は数えずに全部残す */
+const ACTION_JOB_LIMIT = 50;
+
+/** 失敗の文の長さの上限（一覧の行に出す要旨。全文は daemon のログ） */
+const ACTION_ERROR_MAX_CHARS = 600;
+
+/**
+ * `?async=1` で後ろへ回してよい操作。GitHub への書き込みが重なり、応答まで数秒〜十数秒かかるもの。
+ * /reauth（device code をすぐ見せる）・/pause など、その場で答えを使う口は入れない。
+ */
+const BACKGROUND_ACTION_PATHS = new Set([
+    '/answer', '/delegate',
+    '/release-check/review', '/release-check/merge', '/release-check/close',
+    '/later', '/priority', '/refresh', '/tick',
+]);
+
+/**
+ * 操作の名前（記録とモニターの表示用）。
+ * @param {string} pathname
+ * @returns {string} 例 `answer`・`release-check/merge`
+ */
+function actionNameFor(pathname) {
+    const s = String(pathname || '').replace(/^\/+/, '');
+    return s || 'unknown';
+}
+
+/**
+ * 後ろへ回すか。POST・`?async=1`・{@link BACKGROUND_ACTION_PATHS} のどれも満たすときだけ。
+ * @param {string} method
+ * @param {URL} url
+ * @returns {boolean}
+ */
+function wantsBackground(method, url) {
+    return method === 'POST' && url.searchParams.get('async') === '1' && BACKGROUND_ACTION_PATHS.has(url.pathname);
+}
+
+/**
+ * 応答の本文からエラーの要旨を取る。人間向けの `message`（日本語の案内）を先に、無ければ `error`。
+ * @param {string} raw 応答の本文
+ * @returns {string}
+ */
+function errorTextFromBody(raw) {
+    const text = String(raw || '');
+    try {
+        const j = JSON.parse(text);
+        if (j && typeof j === 'object') return String(j.message || j.error || '');
+    } catch { /* JSON でなければ本文そのもの */ }
+    return text;
+}
+
+/**
+ * どの Issue の操作か。応答の `issue`（各口が入れて返す）を先に、無ければ URL の `?issue=`。
+ * @param {URL} url
+ * @param {string} raw 応答の本文
+ * @returns {number|null}
+ */
+function issueOf(url, raw) {
+    try {
+        const j = JSON.parse(String(raw || ''));
+        const n = j && Number(j.issue);
+        if (Number.isInteger(n) && n > 0) return n;
+    } catch { /* URL を見る */ }
+    const q = Number(url && url.searchParams.get('issue'));
+    return Number.isInteger(q) && q > 0 ? q : null;
+}
+
+/**
+ * 失敗の 1 件。文は秘密を伏せて切る。
+ * @param {object} p { atMs, action, issue, status, error, jobId }
+ * @returns {{at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null)}}
+ */
+function failureEntry({ atMs, action, issue = null, status, error, jobId = null }) {
+    return {
+        at: new Date(atMs).toISOString(),
+        action: String(action || 'unknown'),
+        issue: Number.isInteger(issue) ? issue : null,
+        status: Number(status) || 0,
+        error: sanitizeForSurface(String(error || '').replace(/\s+/g, ' ').trim(), ACTION_ERROR_MAX_CHARS),
+        jobId,
+    };
+}
+
+/**
+ * 新しいものを先頭に足して上限で切る（元の配列は変えない）。
+ * @param {Array} list
+ * @param {*} entry
+ * @param {number} limit
+ * @returns {Array}
+ */
+function pushCapped(list, entry, limit) {
+    return [entry, ...(list || [])].slice(0, Math.max(0, limit));
+}
+
+/**
+ * 失敗と後ろの処理の置き場（daemon のメモリ）。時計は引数で受ける。
+ * @param {object} [opts] { now, failureLimit, jobLimit }
+ * @returns {{recordFailure:Function, startJob:Function, finishJob:Function, snapshot:Function}}
+ */
+function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE_LIMIT, jobLimit = ACTION_JOB_LIMIT } = {}) {
+    let failures = [];
+    let jobs = []; // 新しい順
+    let seq = 0;
+
+    function recordFailure(p) {
+        const e = failureEntry({ ...p, atMs: now() });
+        failures = pushCapped(failures, e, failureLimit);
+        return e;
+    }
+
+    function startJob({ action, issue = null }) {
+        seq += 1;
+        const id = `j${now().toString(36)}-${seq}`;
+        jobs = [{ id, action: String(action || 'unknown'), issue, status: 'running', startedAt: new Date(now()).toISOString(), finishedAt: null, code: null, error: null }, ...jobs];
+        return id;
+    }
+
+    function finishJob(id, { status, body = '', issue = null }) {
+        const job = jobs.find((j) => j.id === id);
+        if (!job || job.status !== 'running') return;
+        const failed = !(Number(status) < 400);
+        if (job.issue === null && Number.isInteger(issue)) job.issue = issue;
+        job.status = failed ? 'failed' : 'done';
+        job.code = Number(status) || 0;
+        job.finishedAt = new Date(now()).toISOString();
+        if (failed) {
+            const e = recordFailure({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body), jobId: id });
+            job.error = e.error;
+        }
+        // 走っているものは全部、済んだものは新しい順に上限まで
+        let kept = 0;
+        jobs = jobs.filter((j) => j.status === 'running' || ++kept <= jobLimit);
+    }
+
+    function snapshot() {
+        return { failures: failures.map((f) => ({ ...f })), jobs: jobs.map((j) => ({ ...j })) };
+    }
+
+    return { recordFailure, startJob, finishJob, snapshot };
+}
+
+/**
+ * 応答の代わり（後ろの処理が書く先）。各口は `res.writeHead` / `res.end` しか使わないので、その形だけ持つ。
+ * end で 1 回だけ onDone({status, body}) を呼ぶ。
+ * @param {Function} onDone
+ * @returns {object}
+ */
+function captureResponse(onDone) {
+    let done = false;
+    const res = {
+        statusCode: 200,
+        headersSent: false,
+        setHeader() {},
+        getHeader() { return undefined; },
+        writeHead(code) { res.statusCode = code; res.headersSent = true; return res; },
+        write() { return true; },
+        end(body) {
+            if (done) return;
+            done = true;
+            res.headersSent = true;
+            onDone({ status: res.statusCode, body: body === undefined ? '' : String(body) });
+        },
+    };
+    return res;
+}
+
+/**
+ * 本物の応答を変えずに、状態と本文を写す（end のときに onDone）。
+ * @param {object} res http.ServerResponse
+ * @param {Function} onDone
+ * @returns {object} res
+ */
+function tapResponse(res, onDone) {
+    const origEnd = res.end;
+    res.end = function end(body, ...rest) {
+        const r = origEnd.call(this, body, ...rest);
+        try {
+            onDone({ status: res.statusCode, body: body === undefined || typeof body === 'function' ? '' : String(body) });
+        } catch { /* 記録の失敗で応答を止めない */ }
+        return r;
+    };
+    return res;
+}
+
+/**
+ * POST を記録しながらルーティングへ渡す（startHttp の守りのあとの 1 か所で呼ぶ）。
+ * - `?async=1` の時間のかかる操作: 202 `{accepted, jobId, action}` を先に返し、route は応答の代わりに書く。
+ * - ほかの POST: 本物の応答を写し、失敗（400 以上）なら記録する。
+ * - GET・actionLog が無いとき: そのまま route に渡す。
+ * @param {object} req
+ * @param {object} res
+ * @param {URL} url
+ * @param {object|null} actionLog {@link createActionLog}
+ * @param {Function} route (req, res, url) => void
+ * @returns {*}
+ */
+function trackHttpAction(req, res, url, actionLog, route) {
+    if (!actionLog || req.method !== 'POST') return route(req, res, url);
+    const action = actionNameFor(url.pathname);
+    if (wantsBackground(req.method, url)) {
+        const jobId = actionLog.startJob({ action, issue: issueOf(url, '') });
+        const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, { status, body, issue: issueOf(url, body) }));
+        res.writeHead(202, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ accepted: true, jobId, action }));
+        try {
+            const r = route(req, fake, url);
+            if (r && typeof r.catch === 'function') r.catch((e) => fake.writeHead(500).end(JSON.stringify({ error: String((e && e.message) || e) })));
+        } catch (e) {
+            fake.writeHead(500).end(JSON.stringify({ error: String((e && e.message) || e) }));
+        }
+        return undefined;
+    }
+    tapResponse(res, ({ status, body }) => {
+        if (status >= 400) actionLog.recordFailure({ action, issue: issueOf(url, body), status, error: errorTextFromBody(body) });
+    });
+    return route(req, res, url);
+}
+
+module.exports = {
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS,
+    actionNameFor, wantsBackground, errorTextFromBody, issueOf, failureEntry, pushCapped,
+    createActionLog, captureResponse, tapResponse, trackHttpAction,
+};
