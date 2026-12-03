@@ -187,6 +187,39 @@ $language-band-height: 1.75rem;
     bottom: calc(31px + $size-runtime-panel-max);
 }
 
+/* The exception the stop mode puts under the line the program stopped at (Issue #2918): a view zone
+   of Monaco, made by containers/ruby-tab/ruby-runtime-warnings.js. */
+.editorWrapper :global(.ruby-runtime-stop) {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 0.125rem 0.5rem;
+    border-left: 3px solid $color-runtime-stop;
+    background-color: $color-runtime-stop-background;
+    color: $color-text;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: $font-size-small;
+    line-height: 1.4;
+    overflow: hidden;
+}
+
+.editorWrapper :global(.ruby-runtime-stop-head) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    align-items: baseline;
+}
+
+.editorWrapper :global(.ruby-runtime-stop-head strong) {
+    color: $color-runtime-stop;
+}
+
+.editorWrapper :global(.ruby-runtime-stop-text) {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 /* The line a runtime warning goes to is lit for a moment. */
 .editorWrapper :global(.ruby-runtime-warning-flash) {
     background-color: $color-line-flash !important;

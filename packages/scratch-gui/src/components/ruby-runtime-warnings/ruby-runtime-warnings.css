@@ -114,6 +114,11 @@
     font-family: Monaco, Menlo, Consolas, 'source-code-pro', monospace;
 }
 
+.exception {
+    flex-shrink: 0;
+    color: $color-runtime-stop;
+}
+
 .times {
     flex-shrink: 0;
     color: $color-emphasis;

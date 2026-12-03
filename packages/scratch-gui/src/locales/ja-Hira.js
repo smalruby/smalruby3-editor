@@ -2715,6 +2715,10 @@ export default {
     'gui.classroom.gradingRubric.summarySentences': 'きじゅんのぶんをほぞんしました。',
     'gui.rubyToolbar.commandList': 'めいれいいちらん',
     'gui.rubyToolbar.commandListTitle': 'エディタのひだりにめいれいのいちらんをだす',
+    'gui.rubyToolbar.stopOnViolation': 'いはんでていし',
+    'gui.rubyToolbar.stopOnViolationTitle':
+        'ON: いはんしたところで Ruby のようにとめて、れいがいのなまえとぎょうをだす',
+    'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} ぎょう）',
     'gui.commandList.title': 'めいれいいちらん',
     'gui.commandList.close': 'めいれいいちらんをとじる',
     'gui.commandList.search': 'めいれいをさがす（れい: くりかえす、ひょうじ）',

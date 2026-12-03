@@ -111,6 +111,12 @@ const WarningRow = ({ row, sprite, other, onGoToRow }) => {
                     {intl.formatMessage(messages.line, { line: row.line })}
                 </button>
             )}
+            {/* The row the stop mode stopped at starts with the name of the exception (Issue #2918) */}
+            {row.stopped && row.exception && (
+                <strong className={styles.exception} data-testid="ruby-runtime-warning-exception">
+                    {row.exception.name}
+                </strong>
+            )}
             <WarningText text={row.text} expression={row.expression} />
             {row.count > 1 && <span className={styles.times}>{`×${row.count}`}</span>}
         </li>
@@ -125,6 +131,8 @@ const ROW_SHAPE = PropTypes.shape({
     line: PropTypes.number,
     text: PropTypes.string.isRequired,
     expression: PropTypes.string,
+    exception: PropTypes.shape({ name: PropTypes.string.isRequired, message: PropTypes.string }),
+    stopped: PropTypes.bool,
     count: PropTypes.number.isRequired,
 });
 

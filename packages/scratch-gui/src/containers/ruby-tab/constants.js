@@ -5,6 +5,8 @@ const DEFAULT_FONT_SIZE = 16;
 const FURIGANA_ENABLED_KEY = 'smalruby:furiganaEnabled';
 const AUTO_CORRECT_ENABLED_KEY = 'smalruby:autoCorrectEnabled';
 const AUTO_CORRECT_SETTINGS_KEY = 'smalruby:autoCorrectSettings';
+// Whether the switch 違反で停止 of the Ruby tab is on (Issue #2918). Off when it is not stored.
+const RUBY_STOP_ON_VIOLATION_KEY = 'smalruby:rubyStopOnViolation';
 const DNCL_MODE_KEY = 'smalruby:dnclMode';
 // Monaco marker owner for the DNCL array index warnings (Issue #1357).
 const DNCL_INDEX_HINT_OWNER = 'smalruby-dncl-index';
@@ -37,6 +39,7 @@ export {
     DEFAULT_FONT_SIZE,
     FURIGANA_ENABLED_KEY,
     AUTO_CORRECT_ENABLED_KEY,
+    RUBY_STOP_ON_VIOLATION_KEY,
     AUTO_CORRECT_SETTINGS_KEY,
     DNCL_MODE_KEY,
     DNCL_INDEX_HINT_OWNER,

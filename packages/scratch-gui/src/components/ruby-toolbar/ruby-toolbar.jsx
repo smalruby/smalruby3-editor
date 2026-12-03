@@ -348,6 +348,27 @@ const RubyToolbar = (props) => {
                 </button>
             </div>
 
+            {/* The stop mode: stop where a check is broken, as Ruby stops at an exception (Issue #2918.
+                docs/design-system/components/runtime-warnings.md の「違反で止めるモード」). The Ruby tab only */}
+            {props.onToggleStopOnViolation && !props.dnclMode && (
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+                    <button
+                        className={styles.switch}
+                        data-testid="ruby-toolbar-stop-on-violation"
+                        type="button"
+                        role="switch"
+                        aria-checked={!!props.stopOnViolation}
+                        onClick={props.onToggleStopOnViolation}
+                        title={intl.formatMessage(messages.stopOnViolationTitle)}
+                    >
+                        <span className={styles.switchTrack} aria-hidden="true">
+                            <span className={styles.switchThumb} />
+                        </span>
+                        <span className={styles.switchLabel}>{intl.formatMessage(messages.stopOnViolation)}</span>
+                    </button>
+                </div>
+            )}
+
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
@@ -534,6 +555,8 @@ RubyToolbar.propTypes = {
     onOpenProblemSettings: PropTypes.func,
     commandListOpen: PropTypes.bool,
     onToggleCommandList: PropTypes.func,
+    stopOnViolation: PropTypes.bool,
+    onToggleStopOnViolation: PropTypes.func,
     locale: PropTypes.string,
 };
 

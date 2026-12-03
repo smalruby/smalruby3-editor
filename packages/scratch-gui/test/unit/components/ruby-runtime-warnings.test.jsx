@@ -85,4 +85,19 @@ describe('RubyRuntimeWarnings', () => {
         const { getByText } = renderPanel([]);
         expect(getByText('警告はありません')).toBeInTheDocument();
     });
+
+    test('starts the row the stop mode stopped at with the name of the exception', () => {
+        const stopped = {
+            ...ROWS[0],
+            stopped: true,
+            exception: { name: 'ZeroDivisionError', message: 'divided by 0' },
+        };
+        const { container } = renderPanel([
+            stopped,
+            { ...ROWS[1], exception: { name: 'ArgumentError', message: null } },
+        ]);
+        const names = container.querySelectorAll('[data-testid="ruby-runtime-warning-exception"]');
+        expect(names).toHaveLength(1);
+        expect(names[0].textContent).toBe('ZeroDivisionError');
+    });
 });

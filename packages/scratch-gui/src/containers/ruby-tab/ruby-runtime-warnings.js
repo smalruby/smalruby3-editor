@@ -6,7 +6,12 @@
 // for the same check on the same line of the same sprite, with a count (D3). A clone is told on its
 // sprite. The line of the sprite the editor shows gets a wavy line until it is edited or the
 // program is run again (D5). docs/ruby-editor/README.md has the whole flow.
+//
+// With the stop mode (the switch 違反で停止, Issue #2918) the first violation the panel tells stops
+// every script, as Ruby stops at an exception: the name of the exception of Ruby, what Ruby says,
+// the sprite and the line are put under that line of the editor (a view zone of Monaco).
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
+import { defineMessages } from 'react-intl';
 import RubyGenerator from '../../lib/ruby-generator';
 import {
     blockLineFinder,
@@ -14,11 +19,23 @@ import {
     pairBlocks,
     relocateRubyLine,
 } from '../../lib/ruby-runtime-warning-lines';
-import { describeRubyViolation, rubyRuntimeWarningText } from '../../lib/ruby-runtime-warnings';
+import { describeRubyViolation, rubyExceptionOf, rubyRuntimeWarningText } from '../../lib/ruby-runtime-warnings';
 import { targetCodeToBlocks } from '../../lib/ruby-to-blocks-converter';
 import { runtimeWarningKey } from '../../lib/runtime-warnings';
 import { RUBY_TAB_INDEX } from '../../reducers/editor-tab';
 import { RUBY_RUNTIME_WARNING_OWNER } from './constants';
+
+const messages = defineMessages({
+    stopWhere: {
+        id: 'gui.rubyRuntimeStop.where',
+        defaultMessage: '({stage, select, yes {Stage} other {{sprite}}}, line {line})',
+        description:
+            'Where the program of the Ruby tab stopped at a violation (the stop mode), shown after the name of the exception, such as "(Cat, line 3)"',
+    },
+});
+
+/** How many lines of the editor the exception under the line it stopped at takes. */
+const STOP_ZONE_LINES = 3;
 
 /** How long the warnings wait to be shown together: a loop can break a check many times a frame. */
 const FLUSH_MS = 50;
@@ -95,8 +112,19 @@ class RubyRuntimeWarnings {
      * @param {function(string): void} options.selectTarget - Selects a target in the editor.
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
+     * @param {function(): boolean} [options.getStopOnViolation] - Whether the switch 違反で停止 is on.
      */
-    constructor({ vm, getEditor, getMonaco, getIntl, getVersion, onChange, selectTarget, resolveLines }) {
+    constructor({
+        vm,
+        getEditor,
+        getMonaco,
+        getIntl,
+        getVersion,
+        onChange,
+        selectTarget,
+        resolveLines,
+        getStopOnViolation,
+    }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.getMonaco = getMonaco;
@@ -105,13 +133,18 @@ class RubyRuntimeWarnings {
         this.onChange = onChange;
         this.selectTarget = selectTarget;
         this.resolveLines = resolveLines || lineResolverFromBlocks;
+        this.getStopOnViolation = getStopOnViolation || (() => false);
         this._run = null;
+        // The row the program stopped at (the stop mode), and the view zone that shows it.
+        this._stop = null;
+        this._stopZone = null;
         // key -> row: the rows of the last run (kept after the checks are stopped).
         this._rows = new Map();
         this._markersShown = false;
         this._timer = null;
         this._flash = null;
         this._handleViolation = this._handleViolation.bind(this);
+        this._stopsAt = this._stopsAt.bind(this);
         this._handleProjectLoaded = this._handleProjectLoaded.bind(this);
         vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, this._handleViolation);
         vm.runtime.on(PROJECT_LOADED, this._handleProjectLoaded);
@@ -122,6 +155,7 @@ class RubyRuntimeWarnings {
         this.vm.runtime.removeListener(PROJECT_LOADED, this._handleProjectLoaded);
         this.stopChecks();
         this._clearTimer();
+        this._clearStop();
         if (this._flash) clearTimeout(this._flash.timer);
     }
 
@@ -165,8 +199,33 @@ class RubyRuntimeWarnings {
         };
         this._rows = new Map();
         this.clearMarkers();
-        RuntimeChecks.of(this.vm.runtime).enable();
+        const checks = RuntimeChecks.of(this.vm.runtime);
+        checks.enable();
+        checks.setStopOnViolation(this.getStopOnViolation() ? this._stopsAt : null);
         this.onChange([]);
+    }
+
+    /**
+     * Turn the stop mode on or off, also for the run being watched now.
+     * @param {boolean} on - Whether to stop at a violation.
+     */
+    setStopOnViolation(on) {
+        if (!this._run) return;
+        RuntimeChecks.of(this.vm.runtime).setStopOnViolation(on ? this._stopsAt : null);
+    }
+
+    /**
+     * Whether the stop mode stops the program at a violation: only one the panel tells, so the
+     * program never stops without saying why.
+     * @param {object} event - The violation.
+     * @returns {boolean} true to stop.
+     */
+    _stopsAt(event) {
+        if (!this._run) return false;
+        const runtime = this.vm.runtime;
+        const ranOn = (event.targetId && runtime.getTargetById(event.targetId)) || this.vm.editingTarget;
+        const stage = runtime.getTargetForStage ? runtime.getTargetForStage() : null;
+        return describeRubyViolation(event, { target: ranOn, stage }) !== null;
     }
 
     /**
@@ -202,6 +261,7 @@ class RubyRuntimeWarnings {
      * Take the wavy lines off: the program is edited or run again.
      */
     clearMarkers() {
+        this._clearStop();
         if (!this._markersShown) return;
         this._markersShown = false;
         this._setMarkers([]);
@@ -224,6 +284,7 @@ class RubyRuntimeWarnings {
         }
         this._markersShown = markers.length > 0;
         this._setMarkers(markers);
+        this._syncStopZone();
     }
 
     /**
@@ -333,15 +394,17 @@ class RubyRuntimeWarnings {
         const known = run.keys.get(blockKey);
         if (typeof known === 'string') {
             this._rows.get(known).count += 1;
+            if (event.stopped) this._stopAt(known);
             this._changed();
             return;
         }
         if (known === null) return;
         if (known) {
             known.count += 1;
+            if (event.stopped) known.stopped = true;
             return;
         }
-        const waiting = { count: 1 };
+        const waiting = { count: 1, stopped: Boolean(event.stopped) };
         run.keys.set(blockKey, waiting);
         this._linesOf(run, target)
             .then((lines) => {
@@ -367,12 +430,15 @@ class RubyRuntimeWarnings {
                         runLines: lines.runLines,
                         text,
                         expression: expressionOf(described, text),
+                        exception: rubyExceptionOf(described),
+                        stopped: false,
                         count: 0,
                     });
                 }
                 this._rows.get(key).count += waiting.count;
                 run.keys.set(blockKey, key);
                 if (this.vm.editingTarget && this.vm.editingTarget.id === target.id) this.showMarkers();
+                if (waiting.stopped) this._stopAt(key);
                 this._changed();
             })
             .catch((error) => {
@@ -380,6 +446,99 @@ class RubyRuntimeWarnings {
                 console.error('[RubyRuntimeWarnings] cannot find the line of a warning:', error);
                 run.keys.set(blockKey, null);
             });
+    }
+
+    /**
+     * The program stopped at a row (the stop mode): show its sprite and put the exception under its line.
+     * @param {string} key - The key of the row.
+     */
+    async _stopAt(key) {
+        const row = this._rows.get(key);
+        // Only the first stop of a run is shown (a promise of a block may still tell another).
+        if (!row || this._stop) return;
+        row.stopped = true;
+        this._stop = { key };
+        this._changed();
+        if (!this.vm.runtime.getTargetById(row.targetId)) return;
+        if (!this.vm.editingTarget || this.vm.editingTarget.id !== row.targetId) this.selectTarget(row.targetId);
+        if (!row.line) return;
+        const line = await this._waitForLine(row);
+        const editor = this.getEditor();
+        if (!editor || !line || !this._stop || this._stop.key !== key) return;
+        this._syncStopZone();
+        editor.revealLineInCenter(line);
+    }
+
+    /**
+     * Put the exception under the line the program stopped at when the editor shows its sprite, and
+     * take it away when the editor shows another sprite.
+     */
+    _syncStopZone() {
+        const row = this._stop && this._rows.get(this._stop.key);
+        const editing = this.vm.editingTarget;
+        const current = this._editorLines();
+        const line =
+            row && row.line && editing && editing.id === row.targetId && current
+                ? relocateRubyLine(row.line, row.runLines, current)
+                : null;
+        if (this._stopZone && this._stopZone.line === line) return;
+        this._removeStopZone();
+        const editor = this.getEditor();
+        if (!line || !editor || typeof editor.changeViewZones !== 'function') return;
+        const domNode = this._stopNode(row, line);
+        editor.changeViewZones((accessor) => {
+            const id = accessor.addZone({ afterLineNumber: line, heightInLines: STOP_ZONE_LINES, domNode });
+            this._stopZone = { id, line };
+        });
+    }
+
+    _stopNode(row, line) {
+        const intl = this.getIntl();
+        const node = document.createElement('div');
+        node.className = 'ruby-runtime-stop';
+        node.setAttribute('data-testid', 'ruby-runtime-stop');
+        node.setAttribute('role', 'alert');
+        const head = document.createElement('div');
+        head.className = 'ruby-runtime-stop-head';
+        const name = document.createElement('strong');
+        name.textContent = row.exception.name;
+        head.appendChild(name);
+        if (row.exception.message) {
+            const message = document.createElement('span');
+            message.className = 'ruby-runtime-stop-message';
+            message.textContent = row.exception.message;
+            head.appendChild(message);
+        }
+        const where = document.createElement('span');
+        where.className = 'ruby-runtime-stop-where';
+        where.textContent = intl.formatMessage(messages.stopWhere, {
+            stage: row.isStage ? 'yes' : 'no',
+            sprite: row.spriteName || '',
+            line,
+        });
+        head.appendChild(where);
+        const text = document.createElement('div');
+        text.className = 'ruby-runtime-stop-text';
+        text.textContent = row.text;
+        text.title = row.text;
+        node.appendChild(head);
+        node.appendChild(text);
+        return node;
+    }
+
+    _removeStopZone() {
+        if (!this._stopZone) return;
+        const { id } = this._stopZone;
+        this._stopZone = null;
+        const editor = this.getEditor();
+        if (editor && typeof editor.changeViewZones === 'function') {
+            editor.changeViewZones((accessor) => accessor.removeZone(id));
+        }
+    }
+
+    _clearStop() {
+        this._stop = null;
+        this._removeStopZone();
     }
 
     _linesOf(run, target) {

@@ -479,7 +479,11 @@ test('stop on violation: a violation the predicate does not take goes on as a wa
             ['data_itemoflist', true],
         ],
     );
-    t.equal(vm.runtime.getTargetForStage().lookupVariableById('varId').value, 'kept', 'the block it is in did not run');
+    t.equal(
+        vm.runtime.getTargetForStage().lookupVariableById('varId').value,
+        'kept',
+        'the block it is in did not run',
+    );
     vm.quit();
     t.end();
 });

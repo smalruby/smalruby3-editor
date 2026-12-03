@@ -205,6 +205,12 @@ class RuntimeChecks {
 
     /**
      * Tell a violation, and stop the program when the stop mode takes it.
+     * @param {object} check - The row of the check table.
+     * @param {string} opcode - The block.
+     * @param {object} args - The arguments of the block.
+     * @param {object} util - The block utility.
+     * @param {object} violation - What the judge found.
+     * @param {?object} where - The block and the target, when they were read before (a promise).
      * @returns {boolean} true when the program was stopped.
      */
     _emit(check, opcode, args, util, violation, where) {

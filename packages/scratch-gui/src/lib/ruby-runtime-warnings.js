@@ -602,4 +602,53 @@ const rubyRuntimeWarningText = (described, intl) => {
     });
 };
 
-export { describeRubyViolation, rubyRuntimeWarningText, rubyToI, rubyVariableName };
+/** What Ruby says when the program stops at a check that Ruby does not stop at (`raise "..."`). */
+const RUNTIME_ERROR = { name: 'RuntimeError', message: null };
+
+/**
+ * The exception the stop mode (違反で停止) tells for a warning: the exception of Ruby for the same
+ * kind of mistake (`ZeroDivisionError`, `IndexError`, ...) and what Ruby says with it, so that the
+ * name can be looked up in a book of Ruby. A check that Ruby does not stop at is `RuntimeError`,
+ * what `raise "..."` stops with.
+ * @param {object} described - What `describeRubyViolation` gives.
+ * @returns {{name: string, message: ?string}} The name of the exception, and what Ruby says (null
+ *     when it depends on more than the warning knows).
+ */
+const rubyExceptionOf = (described) => {
+    const { values = {} } = described;
+    switch (described.checkId) {
+        case 'C1': {
+            // As `Array#fetch` and `String#[]=` say it.
+            const length = Number(values.length);
+            if (values.kind === 'string')
+                return { name: 'IndexError', message: `index ${described.index} out of string` };
+            return {
+                name: 'IndexError',
+                message: `index ${described.index} outside of array bounds: ${-length}...${length}`,
+            };
+        }
+        case 'C2':
+            if (described.note && described.note.message === messages.rubyIndexTypeError) {
+                return { name: 'TypeError', message: 'no implicit conversion of String into Integer' };
+            }
+            return RUNTIME_ERROR;
+        case 'C3':
+            return { name: 'ZeroDivisionError', message: 'divided by 0' };
+        case 'C4':
+            return { name: 'TypeError', message: null };
+        case 'C5':
+            if (described.expression && described.expression.endsWith('.floor')) {
+                return { name: 'NoMethodError', message: "undefined method 'floor' for an instance of String" };
+            }
+            // As `Integer("abc")` says it: the method that does not read a string that is not a number.
+            return { name: 'ArgumentError', message: `invalid value for Integer(): ${values.value}` };
+        case 'C6':
+            return { name: 'Math::DomainError', message: 'Numerical argument is out of domain - "sqrt"' };
+        case 'C7':
+            return { name: 'ArgumentError', message: null };
+        default:
+            return RUNTIME_ERROR;
+    }
+};
+
+export { describeRubyViolation, rubyExceptionOf, rubyRuntimeWarningText, rubyToI, rubyVariableName };
