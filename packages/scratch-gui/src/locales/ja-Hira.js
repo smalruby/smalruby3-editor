@@ -35,8 +35,12 @@ export default {
     'gui.studuinoMode.switchDialog.toNormalTitle': 'つうじょうモードにきりかえる',
     'gui.studuinoMode.switchDialog.message': 'つかえないブロックが {count} こあるので、きりかえられません。',
     'gui.studuinoMode.switchDialog.showBlocks': 'ブロックをみる',
-    'gui.studuinoMode.switchDialog.clearAndSwitch': 'すべてけしてきりかえる',
+    'gui.studuinoMode.switchDialog.clearAndSwitch': 'すべてけしてきりかえる…',
     'gui.studuinoMode.switchDialog.cancel': 'やめる',
+    'gui.studuinoMode.switchDialog.showUnusableBlocks': 'つかえないブロックをみる',
+    'gui.studuinoMode.switchDialog.confirmClear':
+        'すべてのブロックをけして、あたらしいさくひんにします。ほぞんしていないへんこうもきえます。もとにもどせません。',
+    'gui.studuinoMode.switchDialog.confirmClearButton': 'けしてきりかえる',
     'gui.studuinoWrite.title': 'Studuino にかきこむ',
     'gui.studuinoWrite.step.check': 'プログラムをしらべる',
     'gui.studuinoWrite.step.compile': 'Studuino ようのプログラムをつくる',

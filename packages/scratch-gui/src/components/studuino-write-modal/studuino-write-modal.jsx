@@ -208,8 +208,77 @@ NoticeList.propTypes = {
     onShowNotice: PropTypes.func.isRequired,
 };
 
-const Mark = ({ status }) => <span className={classNames(styles.mark, styles[status])} />;
-Mark.propTypes = { status: PropTypes.string.isRequired };
+// 手順の番号の丸（接続の画面の .help-step-number と同じ形）。終わったら ✓、失敗したら !
+const STEP_SIGN = { done: '✓', failed: '!' };
+
+const StepNumber = ({ number, status }) => (
+    <span
+        className={classNames(styles.stepNumber, styles[status])}
+        data-status={status}
+        data-testid="studuino-write-step-number"
+    >
+        {STEP_SIGN[status] || number}
+    </span>
+);
+StepNumber.propTypes = { number: PropTypes.number.isRequired, status: PropTypes.string.isRequired };
+
+// 進み具合の点（接続の画面の .dots-holder と同じ形）。失敗はオレンジ、全部終わったら緑
+const holderStatus = (statuses) => {
+    if (statuses.includes('failed')) return 'failed';
+    if (statuses.every((s) => s === 'done')) return 'done';
+    return 'doing';
+};
+
+const DOT_KEYS = ['check', 'compile', 'write'];
+
+const ProgressDots = ({ statuses }) => {
+    const holder = holderStatus(statuses);
+    return (
+        <div className={styles.dotsRow}>
+            <div
+                className={classNames(styles.dotsHolder, styles[`dots-holder-${holder}`])}
+                data-status={holder}
+                data-testid="studuino-write-dots"
+            >
+                {statuses.map((status, index) => (
+                    <span
+                        className={classNames(styles.dot, styles[`dot-${holder === 'doing' ? status : holder}`])}
+                        data-status={status}
+                        data-testid="studuino-write-dot"
+                        key={DOT_KEYS[index]}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+};
+ProgressDots.propTypes = { statuses: PropTypes.arrayOf(PropTypes.string).isRequired };
+
+// いまの段階の知らせを、どの手順の下に出すか
+const FOCUS_BY_STEP = {
+    [STEP.CHECKING]: 'check',
+    [STEP.CHECK_FAILED]: 'check',
+    [STEP.COMPILING]: 'compile',
+    [STEP.COMPILE_FAILED]: 'compile',
+};
+
+const StepItem = ({ children, focused, label, name, number, status }) => (
+    <li className={styles.step} data-status={status} data-testid={`studuino-write-step-${name}`}>
+        <StepNumber number={number} status={status} />
+        <div className={styles.stepBody}>
+            <div className={classNames({ [styles.stepLabelFocused]: focused })}>{label}</div>
+            {focused ? children : null}
+        </div>
+    </li>
+);
+StepItem.propTypes = {
+    children: PropTypes.node,
+    focused: PropTypes.bool,
+    label: PropTypes.node.isRequired,
+    name: PropTypes.string.isRequired,
+    number: PropTypes.number.isRequired,
+    status: PropTypes.string.isRequired,
+};
 
 const StuduinoWriteModal = ({
     step,
@@ -230,110 +299,176 @@ const StuduinoWriteModal = ({
 }) => {
     const intl = useIntl();
     const marks = progressMarks(step);
+    const focus = FOCUS_BY_STEP[step] || 'write';
     // 変数の数の上限（S1）は別の文で知らせるので、「使えないブロック」の数には入れない
     const unusableCount = blocks.filter(
         (b) => !(tooManyVariables && b.reason === 'too_large' && b.detail === 'too_many_variables'),
     ).length;
+    const message = (
+        <div className={styles.message} data-testid="studuino-write-message">
+            {step === STEP.CHECK_FAILED && noFlag && blocks.length === 0 ? (
+                <FormattedMessage
+                    defaultMessage='Put a "when green flag clicked" block. It runs when Studuino is turned on.'
+                    description="No green flag block in the Studuino mode"
+                    id="gui.studuinoWrite.noFlag"
+                />
+            ) : null}
+            {step === STEP.CHECK_FAILED && tooManyVariables ? (
+                <FormattedMessage
+                    {...messages.tooManyVariables}
+                    values={{ limit: STUDUINO_IR_LIMITS.maxVariables }}
+                />
+            ) : null}
+            {step === STEP.CHECK_FAILED && tooManyVariables && unusableCount > 0 ? ' ' : null}
+            {step === STEP.CHECK_FAILED && unusableCount > 0 ? (
+                <FormattedMessage
+                    defaultMessage="{count} blocks can not be used. Fix them and try again."
+                    description="There are blocks that can not be written"
+                    id="gui.studuinoWrite.unusableBlocks"
+                    values={{ count: unusableCount }}
+                />
+            ) : null}
+            {step === STEP.CHECK_FAILED && !noFlag && blocks.length === 0 ? (
+                <FormattedMessage {...messages.tooLarge} />
+            ) : null}
+            {step === STEP.COMPILE_FAILED ? (
+                <FormattedMessage {...(MESSAGE_BY_ID[messageId] || messages.internal)} />
+            ) : null}
+            {step === STEP.READY && webSerialSupported ? (
+                <FormattedMessage
+                    defaultMessage="Connect Studuino with the USB cable and press Write."
+                    description="Ready to write to Studuino"
+                    id="gui.studuinoWrite.ready"
+                />
+            ) : null}
+            {step === STEP.READY && !webSerialSupported ? (
+                <FormattedMessage
+                    defaultMessage="This browser can not write to Studuino. Use Chrome or Edge."
+                    description="Web Serial is not supported"
+                    id="gui.studuinoWrite.noWebSerial"
+                />
+            ) : null}
+            {step === STEP.WRITE_FAILED ? (
+                <FormattedMessage
+                    defaultMessage="Could not write to Studuino. Check the USB cable and try again."
+                    description="Writing to Studuino failed"
+                    id="gui.studuinoWrite.writeFailed"
+                />
+            ) : null}
+            {step === STEP.ABORTED ? (
+                <FormattedMessage
+                    defaultMessage="Stopped. Write again, or write back the firmware to use Studuino from the computer."
+                    description="Writing to Studuino was stopped"
+                    id="gui.studuinoWrite.aborted"
+                />
+            ) : null}
+            {step === STEP.DONE ? (
+                <FormattedMessage
+                    defaultMessage="Done! Unplug the USB cable and connect the battery to run the program."
+                    description="Writing to Studuino finished"
+                    id="gui.studuinoWrite.done"
+                />
+            ) : null}
+        </div>
+    );
     return (
-        <Modal contentLabel={intl.formatMessage(messages.title)} id="studuinoWriteModal" onRequestClose={onClose}>
+        <Modal
+            className={styles.modalContent}
+            contentLabel={intl.formatMessage(messages.title)}
+            id="studuinoWriteModal"
+            onRequestClose={onClose}
+        >
             <Box className={styles.body} data-testid="studuino-write-modal">
                 <ol className={styles.steps}>
-                    <li data-testid="studuino-write-step-check" data-status={marks.check}>
-                        <Mark status={marks.check} />
-                        <FormattedMessage
-                            defaultMessage="Check the program"
-                            description="Step 1 of writing to Studuino"
-                            id="gui.studuinoWrite.step.check"
-                        />
-                    </li>
-                    <li data-testid="studuino-write-step-compile" data-status={marks.compile}>
-                        <Mark status={marks.compile} />
-                        <FormattedMessage
-                            defaultMessage="Make the program for Studuino"
-                            description="Step 2 of writing to Studuino"
-                            id="gui.studuinoWrite.step.compile"
-                        />
-                    </li>
-                    <li data-testid="studuino-write-step-write" data-status={marks.write}>
-                        <Mark status={marks.write} />
-                        <FormattedMessage
-                            defaultMessage="Write to Studuino"
-                            description="Step 3 of writing to Studuino"
-                            id="gui.studuinoWrite.step.write"
-                        />
-                        {step === STEP.WRITING ? ` ${percent || 0}%` : null}
-                    </li>
+                    <StepItem
+                        focused={focus === 'check'}
+                        label={
+                            <FormattedMessage
+                                defaultMessage="Check the program"
+                                description="Step 1 of writing to Studuino"
+                                id="gui.studuinoWrite.step.check"
+                            />
+                        }
+                        name="check"
+                        number={1}
+                        status={marks.check}
+                    >
+                        {message}
+                    </StepItem>
+                    <StepItem
+                        focused={focus === 'compile'}
+                        label={
+                            <FormattedMessage
+                                defaultMessage="Make the program for Studuino"
+                                description="Step 2 of writing to Studuino"
+                                id="gui.studuinoWrite.step.compile"
+                            />
+                        }
+                        name="compile"
+                        number={2}
+                        status={marks.compile}
+                    >
+                        {message}
+                    </StepItem>
+                    <StepItem
+                        focused={focus === 'write'}
+                        label={
+                            <React.Fragment>
+                                <FormattedMessage
+                                    defaultMessage="Write to Studuino"
+                                    description="Step 3 of writing to Studuino"
+                                    id="gui.studuinoWrite.step.write"
+                                />
+                                {step === STEP.WRITING ? ` ${percent || 0}%` : null}
+                            </React.Fragment>
+                        }
+                        name="write"
+                        number={3}
+                        status={marks.write}
+                    >
+                        {message}
+                        {/* 2 回目の［書きこむ］は 3 段目の中に置く（USB のポートを選ぶのは人の操作のあとだけ） */}
+                        {[STEP.READY, STEP.WRITE_FAILED].includes(step) && webSerialSupported ? (
+                            <button
+                                className={classNames(styles.button, styles.primary, styles.stepButton)}
+                                data-testid="studuino-write-write"
+                                onClick={onWrite}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Write"
+                                    description="Button to write the program to Studuino"
+                                    id="gui.studuinoWrite.write"
+                                />
+                            </button>
+                        ) : null}
+                    </StepItem>
                 </ol>
-
-                <div className={styles.message} data-testid="studuino-write-message">
-                    {step === STEP.CHECK_FAILED && noFlag && blocks.length === 0 ? (
-                        <FormattedMessage
-                            defaultMessage='Put a "when green flag clicked" block. It runs when Studuino is turned on.'
-                            description="No green flag block in the Studuino mode"
-                            id="gui.studuinoWrite.noFlag"
-                        />
-                    ) : null}
-                    {step === STEP.CHECK_FAILED && tooManyVariables ? (
-                        <FormattedMessage
-                            {...messages.tooManyVariables}
-                            values={{ limit: STUDUINO_IR_LIMITS.maxVariables }}
-                        />
-                    ) : null}
-                    {step === STEP.CHECK_FAILED && tooManyVariables && unusableCount > 0 ? ' ' : null}
-                    {step === STEP.CHECK_FAILED && unusableCount > 0 ? (
-                        <FormattedMessage
-                            defaultMessage="{count} blocks can not be used. Fix them and try again."
-                            description="There are blocks that can not be written"
-                            id="gui.studuinoWrite.unusableBlocks"
-                            values={{ count: unusableCount }}
-                        />
-                    ) : null}
-                    {step === STEP.CHECK_FAILED && !noFlag && blocks.length === 0 ? (
-                        <FormattedMessage {...messages.tooLarge} />
-                    ) : null}
-                    {step === STEP.COMPILE_FAILED ? (
-                        <FormattedMessage {...(MESSAGE_BY_ID[messageId] || messages.internal)} />
-                    ) : null}
-                    {step === STEP.READY && webSerialSupported ? (
-                        <FormattedMessage
-                            defaultMessage="Connect Studuino with the USB cable and press Write."
-                            description="Ready to write to Studuino"
-                            id="gui.studuinoWrite.ready"
-                        />
-                    ) : null}
-                    {step === STEP.READY && !webSerialSupported ? (
-                        <FormattedMessage
-                            defaultMessage="This browser can not write to Studuino. Use Chrome or Edge."
-                            description="Web Serial is not supported"
-                            id="gui.studuinoWrite.noWebSerial"
-                        />
-                    ) : null}
-                    {step === STEP.WRITE_FAILED ? (
-                        <FormattedMessage
-                            defaultMessage="Could not write to Studuino. Check the USB cable and try again."
-                            description="Writing to Studuino failed"
-                            id="gui.studuinoWrite.writeFailed"
-                        />
-                    ) : null}
-                    {step === STEP.ABORTED ? (
-                        <FormattedMessage
-                            defaultMessage="Stopped. Write again, or write back the firmware to use Studuino from the computer."
-                            description="Writing to Studuino was stopped"
-                            id="gui.studuinoWrite.aborted"
-                        />
-                    ) : null}
-                    {step === STEP.DONE ? (
-                        <FormattedMessage
-                            defaultMessage="Done! Unplug the USB cable and connect the battery to run the program."
-                            description="Writing to Studuino finished"
-                            id="gui.studuinoWrite.done"
-                        />
-                    ) : null}
-                </div>
 
                 {notices.length > 0 ? <NoticeList notices={notices} onShowNotice={onShowNotice} /> : null}
 
+                <ProgressDots statuses={[marks.check, marks.compile, marks.write]} />
+
                 <div className={styles.buttons}>
+                    <button className={styles.button} data-testid="studuino-write-close" onClick={onClose}>
+                        <FormattedMessage
+                            defaultMessage="Close"
+                            description="Button to close the modal to write to Studuino"
+                            id="gui.studuinoWrite.close"
+                        />
+                    </button>
+                    {[STEP.COMPILE_FAILED, STEP.ABORTED].includes(step) ? (
+                        <button
+                            className={classNames(styles.button, styles.primary)}
+                            data-testid="studuino-write-retry"
+                            onClick={onRetry}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Try again"
+                                description="Button to try writing to Studuino again"
+                                id="gui.studuinoWrite.retry"
+                            />
+                        </button>
+                    ) : null}
                     {step === STEP.CHECK_FAILED && blocks.length > 0 ? (
                         <button
                             className={classNames(styles.button, styles.primary)}
@@ -347,35 +482,6 @@ const StuduinoWriteModal = ({
                             />
                         </button>
                     ) : null}
-                    {[STEP.COMPILE_FAILED, STEP.ABORTED].includes(step) ? (
-                        <button className={styles.button} data-testid="studuino-write-retry" onClick={onRetry}>
-                            <FormattedMessage
-                                defaultMessage="Try again"
-                                description="Button to try writing to Studuino again"
-                                id="gui.studuinoWrite.retry"
-                            />
-                        </button>
-                    ) : null}
-                    {[STEP.READY, STEP.WRITE_FAILED].includes(step) && webSerialSupported ? (
-                        <button
-                            className={classNames(styles.button, styles.primary)}
-                            data-testid="studuino-write-write"
-                            onClick={onWrite}
-                        >
-                            <FormattedMessage
-                                defaultMessage="Write"
-                                description="Button to write the program to Studuino"
-                                id="gui.studuinoWrite.write"
-                            />
-                        </button>
-                    ) : null}
-                    <button className={styles.button} data-testid="studuino-write-close" onClick={onClose}>
-                        <FormattedMessage
-                            defaultMessage="Close"
-                            description="Button to close the modal to write to Studuino"
-                            id="gui.studuinoWrite.close"
-                        />
-                    </button>
                 </div>
 
                 <div className={styles.license} data-testid="studuino-write-license">

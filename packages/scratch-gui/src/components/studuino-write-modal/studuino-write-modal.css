@@ -9,6 +9,15 @@
     color: $text-primary;
     font-size: 0.9375rem;
     line-height: 1.6;
+    /* 授業 PC（1300×600）でも下のボタンまで届くように、本文の高さを画面に合わせてスクロールする（入出力の設定と同じ） */
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+}
+
+/* 幅は機器との接続の画面と同じ 480px（docs/design-system/extension-modals.md・#2869） */
+.modal-content {
+    width: 480px;
+    max-width: calc(100vw - 2rem);
 }
 
 .steps {
@@ -17,35 +26,55 @@
     list-style: none;
 }
 
-.steps li {
+.step {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.5rem;
     padding: 0.25rem 0;
 }
 
-.mark {
-    display: inline-block;
-    width: 0.875rem;
-    height: 0.875rem;
-    border-radius: 50%;
-    border: 2px solid $ui-black-transparent;
+/* 番号の丸: 接続の画面の .help-step-number と同じ形（2rem の丸・太字・濃い緑に白） */
+.step-number {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    min-width: 2rem;
+    height: 2rem;
+    border-radius: 100%;
+    background: $pen-tertiary;
+    color: $ui-white;
+    font-weight: bold;
 }
 
-.doing {
-    border-color: $looks-secondary;
+/* まだ: 薄く。白い番号は薄い地では読めない（1.6:1）ので、地をもっと薄くし番号は本文の色にする（5.4:1） */
+.step-number.todo {
+    background: $looks-light-transparent;
+    color: $color-text;
+}
+
+/* いま: 紫の輪が回る */
+.step-number.doing {
+    position: relative;
+}
+
+.step-number.doing::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 2px solid $looks-secondary;
     border-top-color: transparent;
+    border-radius: 100%;
     animation: spin 1s linear infinite;
 }
 
-.done {
-    border-color: #0fbd8c;
-    background-color: #0fbd8c;
+.step-number.done {
+    background: $pen-primary;
 }
 
-.failed {
-    border-color: #e60000;
-    background-color: #e60000;
+/* 失敗: 赤ではなくオレンジ（$error-primary。docs/design-system/components/modal.md） */
+.step-number.failed {
+    background: $error-primary;
 }
 
 @keyframes spin {
@@ -54,10 +83,72 @@
     }
 }
 
-.message {
-    min-height: 1.6em;
-    margin-bottom: 1rem;
+.step-body {
+    flex: 1;
+    min-width: 0;
+    padding-top: 0.25rem;
+}
+
+.step-label-focused {
     font-weight: bold;
+}
+
+.message {
+    margin-top: 0.25rem;
+}
+
+.message:empty {
+    display: none;
+}
+
+.step-button {
+    margin-top: 0.5rem;
+}
+
+/* 進み具合の点: 接続の画面の .dots-holder と同じ形 */
+.dots-row {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.75rem;
+}
+
+.dots-holder {
+    display: flex;
+    padding: 0.25rem 0.1rem;
+    border-radius: 1rem;
+    background: $looks-light-transparent;
+}
+
+.dots-holder-done {
+    background: $pen-transparent;
+}
+
+.dots-holder-failed {
+    background: $error-transparent;
+}
+
+.dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.3rem;
+    border-radius: 100%;
+}
+
+.dot-todo {
+    background: $looks-transparent;
+}
+
+.dot-doing,
+.dot-done {
+    background: $looks-secondary;
+}
+
+.dots-holder-done .dot {
+    background: $pen-primary;
+}
+
+.dots-holder-failed .dot {
+    background: $error-primary;
 }
 
 .buttons {
@@ -68,7 +159,9 @@
     margin-bottom: 1rem;
 }
 
+/* 押せるものは 44px 以上（授業の PC・タッチの画面） */
 .button {
+    min-height: 2.75rem;
     padding: 0.5rem 1rem;
     border: 1px solid $ui-black-transparent;
     border-radius: 0.25rem;
@@ -129,6 +222,7 @@
 
 .notice {
     display: flex;
+    min-height: 2.75rem;
     align-items: flex-start;
     gap: $space-medium;
     width: 100%;
@@ -156,14 +250,14 @@
     font-weight: bold;
 }
 
-/* 止めた理由: 赤（使えないブロックの印と同じ色） */
+/* 止めた理由: オレンジ（失敗の色 $error-primary。赤は急ぎのときだけ・#2869） */
 .notice.stop {
-    border-left-color: #e60000;
+    border-left-color: $error-primary;
 }
 
 .notice.stop .notice-label {
-    background-color: #fff0f0;
-    color: #b00000;
+    background-color: $error-transparent;
+    color: $color-text;
 }
 
 /* 警告: 注意の色 */
