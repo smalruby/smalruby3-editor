@@ -5,6 +5,7 @@
 // it in the Japanese mode (Issue #2782, docs/dncl/README.md): the words of each check,
 // the Japanese line of the block, and the key that puts the same warning on one row.
 import { defineMessages } from 'react-intl';
+import { rubyMarkersOf } from '../ruby-markers';
 import { jaCodeOfLine } from './dncl-source-map';
 import { rubyVariable } from './ja-notation-table';
 
@@ -219,26 +220,34 @@ DESCRIBERS.divisionByZero = (event) => ({
     expression: calculationText(event.values),
 });
 
+/** The marker the conversion puts on the "+ 1" of an index counted from 0 (`variable-hash-ops.js`). */
+const ARRAY_INDEX_MARKER = '@ruby:array:index';
+
 /**
  * The array or string whose index a block adds 1 to. With indexes from 0 (the default), the
  * conversion puts `index + 1` (a "+" block with the marker `@ruby:array:index` in a comment)
  * into the index of the block: a text index (`A["x"]`) reaches that "+" block, not the index.
+ * A "+" of the student can have a comment of its own, so only the marker counts.
  * @param {?object} blocks - The blocks of the target.
+ * @param {?object} comments - The comments of the target (by id).
  * @param {?string} blockId - The id of the "+" block.
  * @returns {?object} The block that takes the index, or null when it is not such a "+" block.
  */
-const indexedByAddBlock = (blocks, blockId) => {
+const indexedByAddBlock = (blocks, comments, blockId) => {
     const block = blocks && blockId ? blocks.getBlock(blockId) : null;
     if (!block || block.opcode !== 'operator_add' || !block.comment || !block.parent) return null;
+    const comment = comments ? comments[block.comment] : null;
+    if (!comment || !rubyMarkersOf(comment.text).includes(ARRAY_INDEX_MARKER)) return null;
     const parent = blocks.getBlock(block.parent);
     const input = parent && parent.inputs && (parent.inputs.INDEX || parent.inputs.LETTER);
     if (!input || input.block !== blockId) return null;
     return parent;
 };
 
-DESCRIBERS.textInCalculation = (event, { indexBase, blocks }) => {
+DESCRIBERS.textInCalculation = (event, { indexBase, blocks, comments }) => {
     const { left, right, notNumber } = event.values;
-    const indexed = indexBase === 0 && notNumber.includes('left') ? indexedByAddBlock(blocks, event.blockId) : null;
+    const indexed =
+        indexBase === 0 && notNumber.includes('left') ? indexedByAddBlock(blocks, comments, event.blockId) : null;
     if (indexed) {
         // It is the index the student wrote, so tell it as an index that is not a number (C2).
         const indexEvent = {
@@ -297,13 +306,18 @@ DESCRIBERS.randomBelowOne = (event) => {
  * @param {object} options - The options.
  * @param {number} options.indexBase - Where the indexes of the program start (0 or 1).
  * @param {?object} [options.blocks] - The blocks of the target (to read how a string is written).
+ * @param {?object} [options.comments] - The comments of the target (to read the Ruby markers).
  * @returns {?object} The warning (`checkId`, `blockId`, the message and its values), or null
  *     when the check has no words in the GUI.
  */
-const describeViolation = (event, { indexBase = 0, blocks = null } = {}) => {
+const describeViolation = (event, { indexBase = 0, blocks = null, comments = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
     if (!describe || !event.values) return null;
-    return { checkId: event.checkId, blockId: event.blockId || null, ...describe(event, { indexBase, blocks }) };
+    return {
+        checkId: event.checkId,
+        blockId: event.blockId || null,
+        ...describe(event, { indexBase, blocks, comments }),
+    };
 };
 
 /**
