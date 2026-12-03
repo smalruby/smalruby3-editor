@@ -487,7 +487,13 @@ class RubyRuntimeWarnings {
         if (!line || !editor || typeof editor.changeViewZones !== 'function') return;
         const domNode = this._stopNode(row, line);
         editor.changeViewZones((accessor) => {
-            const id = accessor.addZone({ afterLineNumber: line, heightInLines: STOP_ZONE_LINES, domNode });
+            // ordinal 0: right under the line, above the furigana of the next line (a zone after the same line).
+            const id = accessor.addZone({
+                afterLineNumber: line,
+                heightInLines: STOP_ZONE_LINES,
+                domNode,
+                ordinal: 0,
+            });
             this._stopZone = { id, line };
         });
     }
