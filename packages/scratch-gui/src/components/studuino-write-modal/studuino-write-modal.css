@@ -9,6 +9,9 @@
     color: $text-primary;
     font-size: 0.9375rem;
     line-height: 1.6;
+    /* 授業 PC（1300×600）でも下のボタンまで届くように、本文の高さを画面に合わせてスクロールする（入出力の設定と同じ） */
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
 }
 
 /* 幅は機器との接続の画面と同じ 480px（docs/design-system/extension-modals.md・#2869） */
