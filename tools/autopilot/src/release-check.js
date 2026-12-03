@@ -23,7 +23,7 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotBot,
+    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
 } = require('./phases');
 const { previewStatusText } = require('./epic-pr');
 
@@ -126,20 +126,11 @@ function isBotish(user) {
     return user.type === 'Bot' || String(user.login || '').endsWith('[bot]');
 }
 
-/**
- * 目印を信じてよい書き手か（#2900）。書いた人が分かるときは autopilot の Bot だけ（ほかの bot・外部の人が
- * 目印を写しても信じない）。書いた人の無い形は、daemon の listIssueComments が選別したあとのものとして目印で見る。
- */
-function isMarkerAuthor(user) {
-    if (user === undefined) return true;
-    return isAutopilotBot(user);
-}
-
 /** 目印付きの bot コメントの round を集める（内部用） */
 function roundsOf(comments, re) {
     const out = [];
     for (const c of comments || []) {
-        if (!c || !isMarkerAuthor(c.user)) continue;
+        if (!isAutopilotMarkerComment(c)) continue;
         const m = String(c.body || '').match(re);
         if (m) out.push({ round: Number(m[1]), comment: c });
     }
@@ -537,7 +528,7 @@ function handledPrFeedbackRefs({ epic, existingBodies, comments }) {
         for (const m of String(b || '').matchAll(PR_RE)) if (Number(m[1]) === epic) out.add(m[2]);
     }
     for (const c of comments || []) {
-        if (!c || !isMarkerAuthor(c.user)) continue;
+        if (!isAutopilotMarkerComment(c)) continue;
         for (const m of String(c.body || '').matchAll(PR_SEEN_RE)) {
             for (const r of m[1].split(',')) if (r) out.add(r);
         }

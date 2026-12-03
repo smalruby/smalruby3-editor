@@ -702,8 +702,8 @@ function addressReviewMarker(reviewIds, instructionIds) {
 function collectHandledIds(comments, group) {
     const out = new Set();
     for (const c of comments || []) {
-        // 書いた人が分かるときは、autopilot の Bot の目印だけを見る（外部の人の偽の「対応済み」で指示を消させない・#2900）
-        if (c && c.user && !isAutopilotBot(c.user)) continue;
+        // autopilot の Bot の目印だけを見る（外部の人の偽の「対応済み」で指示を消させない・#2900）
+        if (!isAutopilotMarkerComment(c)) continue;
         const body = (c && c.body) || '';
         for (const m of body.matchAll(ADDRESS_REVIEW_MARKER_RE)) {
             for (const id of String(m[group] || '').split(',')) {
@@ -908,6 +908,19 @@ function isTrustedAuthor(user, permissions) {
     // ほかの bot（App）はリポジトリの権限を持たない（問い合わせても分からない）ので信用しない
     if (user.type === 'Bot' || user.__typename === 'Bot' || /\[bot\]$/i.test(user.login)) return false;
     return TRUSTED_PERMISSIONS.has(String(permissionOf(permissions, user.login) || '').toLowerCase());
+}
+
+/**
+ * 目印を信じてよいコメントか（純粋関数・#2900）。書いた人が分かるときは autopilot の Bot だけ（ほかの bot・
+ * 外部の人が目印を写しても信じない。書いた人が null のものも信じない）。書いた人の欄が無い形（`user` が undefined）は、
+ * daemon の listIssueComments が選別したあとのものとして目印で見る。worker が REST で読んだコメントを渡しても安全にするため、
+ * 目印を読む関数（対応済みの印・review のまとめ・リリース確認の round）はみなこれを通す。
+ * @param {{user?:(object|null)}|null|undefined} comment
+ * @returns {boolean}
+ */
+function isAutopilotMarkerComment(comment) {
+    if (!comment) return false;
+    return comment.user === undefined || isAutopilotBot(comment.user);
 }
 
 /**
@@ -3024,7 +3037,8 @@ function countReviewFindings(comments) {
     const counts = { Must: 0, Question: 0, FYI: 0 };
     const seen = new Set();
     for (const c of comments || []) {
-        for (const f of parseReviewFindings(c && c.body)) {
+        if (!isAutopilotMarkerComment(c)) continue;
+        for (const f of parseReviewFindings(c.body)) {
             if (f.id) {
                 if (seen.has(f.id)) continue;
                 seen.add(f.id);
@@ -3126,7 +3140,8 @@ function parseReviewFindingsRound(body) {
 function nextReviewFindingsRound(comments) {
     let max = 0;
     for (const c of comments || []) {
-        const round = parseReviewFindingsRound(c && c.body);
+        if (!isAutopilotMarkerComment(c)) continue;
+        const round = parseReviewFindingsRound(c.body);
         if (round && round > max) max = round;
     }
     return max + 1;
@@ -3139,7 +3154,7 @@ function nextReviewFindingsRound(comments) {
  * @returns {object|null}
  */
 function findReviewFindingsComment(comments, round) {
-    return (comments || []).find(c => parseReviewFindingsRound(c && c.body) === round) || null;
+    return (comments || []).find(c => isAutopilotMarkerComment(c) && parseReviewFindingsRound(c.body) === round) || null;
 }
 
 /**
@@ -3210,7 +3225,8 @@ function collectIdentifiedFindings(comments) {
     const out = [];
     const seen = new Set();
     for (const c of comments || []) {
-        for (const f of parseReviewFindings(c && c.body)) {
+        if (!isAutopilotMarkerComment(c)) continue;
+        for (const f of parseReviewFindings(c.body)) {
             if (f.id && !seen.has(f.id)) {
                 seen.add(f.id);
                 out.push(f);
@@ -4950,6 +4966,7 @@ module.exports = {
     PERMISSION_FAILURE_TTL_MS,
     loginKey,
     isAutopilotBot,
+    isAutopilotMarkerComment,
     permissionOf,
     isTrustedAuthor,
     permissionLoginsFor,
