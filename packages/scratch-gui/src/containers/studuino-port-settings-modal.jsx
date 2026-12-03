@@ -9,10 +9,21 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useState } from 'react';
 import { connect } from 'react-redux';
 import StuduinoPortSettingsModalComponent from '../components/studuino-port-settings-modal/studuino-port-settings-modal.jsx';
-import { clearAllPorts, setCalibration, setPortPart } from '../lib/studuino-port-settings';
+import { calibrationFor, clearAllPorts, setCalibration, setPortPart } from '../lib/studuino-port-settings';
 import { closeStuduinoPortSettings, isStuduinoMode, isStuduinoPortSettingsVisible } from '../reducers/studuino-mode';
 
-const sameSettings = (a, b) => JSON.stringify([a.ports, a.calibration]) === JSON.stringify([b.ports, b.calibration]);
+// キーの順に左右されずに比べる（部品を外して付け直すとキーの順が変わるので、JSON.stringify だけでは違って見える）
+const sortedJson = (value) =>
+    JSON.stringify(value, (key, v) =>
+        v && typeof v === 'object' && !Array.isArray(v)
+            ? Object.fromEntries(
+                  Object.keys(v)
+                      .sort()
+                      .map((k) => [k, v[k]]),
+              )
+            : v,
+    );
+const sameSettings = (a, b) => sortedJson([a.ports, a.calibration]) === sortedJson([b.ports, b.calibration]);
 
 const PortSettingsModal = ({ onClose, readOnly, vm }) => {
     const [initial] = useState(() => getStuduinoSettings(vm.runtime));
@@ -20,10 +31,14 @@ const PortSettingsModal = ({ onClose, readOnly, vm }) => {
     const [openPort, setOpenPort] = useState(null);
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
 
-    const handleTogglePort = useCallback((port) => setOpenPort((p) => (p === port ? null : port)), []);
+    const handleTogglePort = useCallback((port) => {
+        setConfirmingDiscard(false);
+        setOpenPort((p) => (p === port ? null : port));
+    }, []);
     const handleChoosePart = useCallback((port, kind) => {
         setDraft((d) => setPortPart(d, port, kind));
-        setOpenPort(null);
+        // 補正値のある部品（サーボモーター・DC モーター）は、タイルの下の補正値が見えるように開いたままにする
+        if (!calibrationFor(port, kind)) setOpenPort(null);
     }, []);
     const handleChangeCalibration = useCallback((port, value) => setDraft((d) => setCalibration(d, port, value)), []);
     const handleClearAll = useCallback(() => {

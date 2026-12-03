@@ -92,7 +92,7 @@ export default {
     'gui.studuinoPortSettings.title': 'にゅうしゅつりょくのせってい',
     'gui.studuinoPortSettings.checkTitle': 'にゅうしゅつりょくをたしかめる',
     'gui.studuinoPortSettings.readOnlyNote':
-        'パソコンからつないでうごかすときは、このわりあてでうごきます。ここではかえられません。かえたいときは、スタディーノモードにきりかえてください。',
+        'つないでうごかすときは、アーテックロボのきまったわりあてでうごきます。ここではかえられません。かえたいときは、スタディーノモードにきりかえてください。',
     'gui.studuinoPortSettings.pickerTitle': '{port} につないだぶひんをえらぶ',
     'gui.studuinoPortSettings.cancel': 'やめる',
     'gui.studuinoPortSettings.close': 'とじる',

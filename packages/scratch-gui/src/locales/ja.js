@@ -86,7 +86,7 @@ export default {
     'gui.studuinoPortSettings.title': '入出力の設定',
     'gui.studuinoPortSettings.checkTitle': '入出力を確かめる',
     'gui.studuinoPortSettings.readOnlyNote':
-        'パソコンからつないで動かすときは、この割り当てで動きます。ここでは変えられません。変えたいときは、Studuino モードに切り替えてください。',
+        'つないで動かすときは、アーテックロボの決まった割り当てで動きます。ここでは変えられません。変えたいときは、Studuino モードに切り替えてください。',
     'gui.studuinoPortSettings.pickerTitle': '{port} につないだ部品を選ぶ',
     'gui.studuinoPortSettings.cancel': 'やめる',
     'gui.studuinoPortSettings.close': '閉じる',

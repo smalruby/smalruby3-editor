@@ -90,5 +90,4 @@ PartPicture.propTypes = {
     size: PropTypes.oneOf(['small', 'large']),
 };
 
-export { hasPartPhoto };
 export default PartPicture;

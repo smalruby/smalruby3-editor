@@ -94,7 +94,7 @@ export default {
     'gui.studuinoPortSettings.title': 'Port Settings',
     'gui.studuinoPortSettings.checkTitle': 'Check Ports',
     'gui.studuinoPortSettings.readOnlyNote':
-        'When you run from the PC, the parts are used as shown here. You cannot change them here. To change them, switch to the Studuino mode.',
+        'When you run it connected to the PC, the robot uses the fixed ArtecRobo assignment. You cannot change the parts here. To change them, switch to the Studuino mode.',
     'gui.studuinoPortSettings.pickerTitle': 'Choose the part connected to {port}',
     'gui.studuinoPortSettings.cancel': 'Cancel',
     'gui.studuinoPortSettings.close': 'Close',

@@ -92,8 +92,8 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
 
         fireEvent.click(port('d9'));
         fireEvent.click(pick('servo_motor'));
-        // 補正値は、そのポートの部品のタイルの下に出る
-        fireEvent.click(port('d9'));
+        // 補正値のある部品を選ぶと、タイルは開いたままで、その下に補正値が出る
+        expect(screen.getByTestId('studuino-port-settings-picker')).toBeInTheDocument();
         fireEvent.change(screen.getByTestId('studuino-port-settings-calibration-d9'), { target: { value: '-5' } });
         choose('a0', 'push_switch');
         expect(screen.getByTestId('studuino-port-settings-assign')).toHaveTextContent('決定');
@@ -124,6 +124,13 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(getStuduinoSettings(vm.runtime).ports.A6).toBe('light_sensor');
     });
 
+    test('closes the tiles after choosing a part without the calibration', () => {
+        renderModal(makeVm());
+        choose('a0', 'led');
+        expect(screen.queryByTestId('studuino-port-settings-picker')).toBeNull();
+        expect(port('a0')).toHaveAttribute('data-part', 'led');
+    });
+
     test('closes without asking when nothing changed', () => {
         const onClose = renderModal(makeVm());
         fireEvent.click(screen.getByTestId('studuino-port-settings-cancel'));
@@ -149,6 +156,26 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(getStuduinoSettings(vm.runtime).ports.A6).toBe('light_sensor');
     });
 
+    test('closes without asking when the part is put back (the order of the ports does not matter)', () => {
+        const onClose = renderModal(
+            makeVm({ version: 1, mode: 'studuino', ports: { A6: 'light_sensor', A7: 'sound_sensor' } }),
+        );
+        choose('a6', 'none');
+        choose('a6', 'light_sensor');
+        fireEvent.click(screen.getByTestId('studuino-port-settings-cancel'));
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    test('pressing a port while asking goes back to editing', () => {
+        renderModal(makeVm());
+        choose('a6', 'none');
+        fireEvent.click(screen.getByTestId('studuino-port-settings-cancel'));
+        expect(screen.getByTestId('studuino-port-settings-discard-confirm')).toBeInTheDocument();
+        fireEvent.click(port('a0'));
+        expect(screen.queryByTestId('studuino-port-settings-discard-confirm')).toBeNull();
+        expect(screen.getByTestId('studuino-port-settings-picker')).toBeInTheDocument();
+    });
+
     test('shows the trademark notice', () => {
         renderModal(makeVm());
         expect(screen.getByText(/株式会社アーテックの登録商標/)).toBeInTheDocument();
@@ -167,7 +194,8 @@ describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
         expect(screen.queryByTestId('studuino-port-settings-assign')).toBeNull();
         expect(screen.queryByTestId('studuino-port-settings-clear-all')).toBeNull();
         expect(screen.queryByTestId('studuino-port-settings-cancel')).toBeNull();
-        expect(screen.getByTestId('studuino-port-settings-readonly-note')).toBeInTheDocument();
+        // 通常モードはまだこの設定を使わない（#2816）ので、「この割り当てで動く」とは書かない
+        expect(screen.getByTestId('studuino-port-settings-readonly-note')).toHaveTextContent('決まった割り当て');
 
         fireEvent.click(screen.getByTestId('studuino-port-settings-close'));
         expect(onClose).toHaveBeenCalled();

@@ -388,7 +388,7 @@ const StuduinoPortSettingsModal = ({
                 {readOnly ? (
                     <p className={styles.readOnlyNote} data-testid="studuino-port-settings-readonly-note">
                         <FormattedMessage
-                            defaultMessage="When you run from the PC, the parts are used as shown here. You cannot change them here. To change them, switch to the Studuino mode."
+                            defaultMessage="When you run it connected to the PC, the robot uses the fixed ArtecRobo assignment. You cannot change the parts here. To change them, switch to the Studuino mode."
                             description="Note of the Studuino port settings in the normal mode (check only)"
                             id="gui.studuinoPortSettings.readOnlyNote"
                         />
