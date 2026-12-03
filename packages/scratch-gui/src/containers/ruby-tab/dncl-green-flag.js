@@ -1,20 +1,26 @@
-// The green flag runs the Japanese program while the Japanese tab is open (Issue #2552).
-// The Japanese program is made of scripts without a hat, so the green flag alone would not run it.
+// The green flag runs the Japanese program in the Japanese mode, on any tab (Issues #2552, #2858).
+// The Japanese program is made of scripts without a hat, so the green flag alone would not run it:
+// it behaves as if the program had a "when green flag clicked" hat (the blocks keep their shape).
 import { JAPANESE_TAB_INDEX } from '../../reducers/editor-tab';
 
 // Thread.STATUS_DONE of scratch-vm.
 const THREAD_STATUS_DONE = 4;
 
 /**
- * Whether the green flag should run the Japanese program, as the run button of the toolbar does.
- * The Japanese mode is kept while another tab is open, so the tab is checked too.
+ * How the green flag runs the Japanese program, as the run button of the toolbar does.
+ * On the Japanese tab the blocks are made from the Japanese first. On the other tabs the blocks
+ * may have been changed there, and the Ruby kept for the Japanese tab is not written again from
+ * them, so the blocks run as they are.
  * @param {object} state - The editor state.
  * @param {boolean} state.dnclMode - Whether the editor shows the program in Japanese.
  * @param {number} state.activeTabIndex - The index of the open tab.
- * @returns {boolean} True to run the Japanese program.
+ * @returns {?string} 'japanese' to make the blocks and run them, 'blocks' to run the blocks as
+ *     they are, or null not to run the Japanese program.
  */
-const shouldRunJapaneseOnGreenFlag = ({ dnclMode, activeTabIndex }) =>
-    !!dnclMode && activeTabIndex === JAPANESE_TAB_INDEX;
+const japaneseGreenFlagRun = ({ dnclMode, activeTabIndex }) => {
+    if (!dnclMode) return null;
+    return activeTabIndex === JAPANESE_TAB_INDEX ? 'japanese' : 'blocks';
+};
 
 /**
  * The top-level scripts that make up the Japanese program, in the written order.
@@ -43,4 +49,4 @@ const japaneseScriptsToStart = (blocks, runtime) =>
         );
     });
 
-export { japaneseScriptsToRun, japaneseScriptsToStart, shouldRunJapaneseOnGreenFlag };
+export { japaneseGreenFlagRun, japaneseScriptsToRun, japaneseScriptsToStart };

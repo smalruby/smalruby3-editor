@@ -119,11 +119,7 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
-import {
-    japaneseScriptsToRun,
-    japaneseScriptsToStart,
-    shouldRunJapaneseOnGreenFlag,
-} from './ruby-tab/dncl-green-flag';
+import { japaneseScriptsToRun, japaneseGreenFlagRun, japaneseScriptsToStart } from './ruby-tab/dncl-green-flag';
 import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
@@ -1503,6 +1499,9 @@ const RubyTab = (props) => {
     const greenFlagRunRef = useRef(0);
     // The run of the Japanese program that starts its scripts one by one (Issue #2647).
     const japaneseRunRef = useRef(null);
+    // The blocks last made from the Japanese (a run, or leaving the Japanese tab), for the lines of the
+    // runtime warnings of the green flag on the other tabs (Issue #2858).
+    const lastJapaneseRunRef = useRef(null);
     const stopJapaneseRun = () => {
         if (japaneseRunRef.current) japaneseRunRef.current.stop();
         japaneseRunRef.current = null;
@@ -1631,14 +1630,15 @@ const RubyTab = (props) => {
 
                         // Watch the blocks that silently give a wrong result, such as an index out
                         // of range, and tell them on the console and the editor (Issue #2782).
-                        if (runtimeWarningsRef.current) {
-                            runtimeWarningsRef.current.startRun({
-                                converter,
-                                code,
-                                sourceMap: runSourceMap,
-                                japanese: runJapanese,
-                            });
-                        }
+                        const warningsRun = {
+                            converter,
+                            code,
+                            sourceMap: runSourceMap,
+                            japanese: runJapanese,
+                        };
+                        // The green flag on the other tabs finds the lines through this run (Issue #2858).
+                        lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
+                        if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
 
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
@@ -1696,6 +1696,35 @@ const RubyTab = (props) => {
     );
     const handleExecuteLineRef = useRef(handleExecuteLine);
     handleExecuteLineRef.current = handleExecuteLine;
+
+    // The green flag on a tab other than the Japanese tab runs the blocks as they are, in the written
+    // order (Issue #2858): the blocks may have been changed there. The runtime warnings find their
+    // lines through the blocks last made from the Japanese, or are told without a line number.
+    const runJapaneseBlocks = () => {
+        const target = vm.editingTarget;
+        if (!target) return;
+        const scripts = japaneseScriptsToStart(target.blocks, vm.runtime);
+        if (scripts.length === 0) return;
+        if (runtimeWarningsRef.current) {
+            const last = lastJapaneseRunRef.current;
+            runtimeWarningsRef.current.startRun(
+                last && last.targetId === target.id
+                    ? last
+                    : {
+                          converter: { getLineForBlockId: () => null },
+                          code: '',
+                          sourceMap: null,
+                          japanese: editorRef.current ? editorRef.current.getValue() : '',
+                      },
+            );
+        }
+        stopJapaneseRun();
+        japaneseRunRef.current = runScriptsInOrder(vm.runtime, scripts, (topBlockId) =>
+            vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+        );
+    };
+    const runJapaneseBlocksRef = useRef(runJapaneseBlocks);
+    runJapaneseBlocksRef.current = runJapaneseBlocks;
 
     const renderDownloaderChildren = useCallback((_, downloadProjectCallback) => {
         downloadCallbackRef.current = downloadProjectCallback;
@@ -1908,16 +1937,18 @@ const RubyTab = (props) => {
     }, [dnclMode]);
 
     // The green flag shows the read mode too, as the run button of the toolbar does (Issue #2380).
-    // On the Japanese tab it runs the Japanese program as well (Issue #2552).
+    // In the Japanese mode it runs the Japanese program as well, on any tab (Issues #2552, #2858).
     useEffect(() => {
         const handleProjectStart = () => {
             greenFlagRunRef.current += 1;
             const state = { dnclMode: dnclModeRef.current, activeTabIndex: activeTabIndexRef.current };
-            if (shouldRunJapaneseOnGreenFlag(state)) {
+            const run = japaneseGreenFlagRun(state);
+            if (run === 'japanese') {
                 handleExecuteLineRef.current(1, { greenFlag: true });
                 return;
             }
             if (dnclModeRef.current && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
+            if (run === 'blocks') runJapaneseBlocksRef.current();
         };
         vm.addListener('PROJECT_START', handleProjectStart);
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
@@ -2232,6 +2263,17 @@ const RubyTab = (props) => {
                                 return converter.apply().then(async () => {
                                     modified = false;
                                     clearErrors();
+                                    // Leaving the Japanese tab makes the blocks again (new ids): the green
+                                    // flag on the other tabs finds the lines through them (Issue #2858).
+                                    if (dnclModeRef.current && rubyCode.target) {
+                                        lastJapaneseRunRef.current = {
+                                            targetId: rubyCode.target.id,
+                                            converter,
+                                            code: rubyCode.code,
+                                            sourceMap: dnclSourceMapRef.current,
+                                            japanese: editorRef.current ? editorRef.current.getValue() : '',
+                                        };
+                                    }
                                     if (rubyCode.target && String(rubyVersion) === '2') {
                                         try {
                                             await syncModules(vm, rubyCode.target, intl, rubyVersion);
