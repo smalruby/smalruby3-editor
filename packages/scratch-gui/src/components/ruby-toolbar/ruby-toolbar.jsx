@@ -191,6 +191,11 @@ const RubyToolbar = (props) => {
         if (props.onOpenAutoCorrectSettings) props.onOpenAutoCorrectSettings();
     }, [props]);
 
+    const handleToggleStopOnViolationFromMenu = useCallback(() => {
+        setShowMoreMenu(false);
+        if (props.onToggleStopOnViolation) props.onToggleStopOnViolation();
+    }, [props]);
+
     const handleCopyProblemForm = useCallback(() => {
         setShowMoreMenu(false);
         if (props.onCopyProblemForm) props.onCopyProblemForm();
@@ -349,9 +354,10 @@ const RubyToolbar = (props) => {
             </div>
 
             {/* The stop mode: stop where a check is broken, as Ruby stops at an exception (Issue #2918.
-                docs/design-system/components/runtime-warnings.md の「違反で止めるモード」). The Ruby tab only */}
+                docs/design-system/components/runtime-warnings.md の「違反で止めるモード」). The Ruby tab only.
+                A narrow screen has it in the more menu, so that the toolbar does not push the stage out */}
             {props.onToggleStopOnViolation && !props.dnclMode && (
-                <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.stopOnViolationPart}`}>
                     <button
                         className={styles.switch}
                         data-testid="ruby-toolbar-stop-on-violation"
@@ -488,6 +494,21 @@ const RubyToolbar = (props) => {
                                 {intl.formatMessage(messages.previewRubyScript)}
                             </div>
                             {autoCorrectSettingsItem}
+                            {props.onToggleStopOnViolation && (
+                                <div
+                                    className={`${styles.moreMenuItem} ${styles.stopOnViolationMenuItem}`}
+                                    data-testid="ruby-toolbar-menu-stop-on-violation"
+                                    role="switch"
+                                    aria-checked={!!props.stopOnViolation}
+                                    onClick={handleToggleStopOnViolationFromMenu}
+                                    title={intl.formatMessage(messages.stopOnViolationTitle)}
+                                >
+                                    <span className={styles.switchTrack} aria-hidden="true">
+                                        <span className={styles.switchThumb} />
+                                    </span>
+                                    {intl.formatMessage(messages.stopOnViolation)}
+                                </div>
+                            )}
                         </div>
                     )}
                     {/* The menu of the Japanese tab: the items for the Japanese program only (Issue #2453) */}

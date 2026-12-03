@@ -42,6 +42,20 @@ describe('ruby-toolbar: the switch of the stop mode', () => {
         expect(onToggleStopOnViolation).toHaveBeenCalled();
     });
 
+    // A narrow screen (iPad and the like) shows this one instead of the switch of the toolbar (CSS).
+    test('the more menu has the same switch, which toggles the stop mode and closes the menu', () => {
+        const onToggleStopOnViolation = jest.fn();
+        const { container } = renderToolbar({ stopOnViolation: true, onToggleStopOnViolation });
+        fireEvent.click(container.querySelector('[data-testid="ruby-toolbar-more-menu"]'));
+        const item = container.querySelector('[data-testid="ruby-toolbar-menu-stop-on-violation"]');
+        expect(item).toHaveTextContent(/^違反で停止$/);
+        expect(item).toHaveAttribute('role', 'switch');
+        expect(item).toHaveAttribute('aria-checked', 'true');
+        fireEvent.click(item);
+        expect(onToggleStopOnViolation).toHaveBeenCalled();
+        expect(container.querySelector('[data-testid="ruby-toolbar-menu-stop-on-violation"]')).toBeNull();
+    });
+
     test('is not shown on the Japanese tab, which has no stop mode', () => {
         const { container } = renderToolbar({ dnclMode: true, onToggleStopOnViolation: jest.fn() });
         expect(button(container)).toBeNull();
