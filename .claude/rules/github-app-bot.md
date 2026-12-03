@@ -76,6 +76,17 @@ credential helper の `quit=1` で失敗する。**個人の名義で代わり�
 `aws sso login --sso-session smalruby --use-device-code`（確認は `bin/bot-token --whoami`）。
 回復するまで、plain `gh` / plain `git push` で代わりに済ませない。詳細は `docs/github-app-bot/README.md`。
 
+## workflow のファイルを変える PR（develop は人間の承認が必須）
+
+develop のルールセットは、人間の Approve を 1 つ必須にしている（2026-12-04・autopilot の脅威の洗い出しの T13）。
+人間は自分が作った PR を Approve できないので、**PR はいつも Bot の名義で開く**。
+
+- Bot（GitHub App）は `.github/workflows/`・`.github/actions/` を含む**コミットを push できない**。そのときだけ、セッションの AI が
+  人間のトークンで **ブランチを push** する（`bin/autopilot-push` は worker には断る。セッションでは人間の指示があるときだけ）。
+- **PR は Bot で開く**（`bin/bot-gh pr create --head <ブランチ>`）。PR を開くのに workflow の権限は要らない。人間の名義で PR を作ると、
+  人間が Approve できずに止まる（#2929 で実際に起きた）。
+- workflow の変更を含む PR は、Bot の権限ではマージできないので、**人間が Approve してマージする**。
+
 ## やってはいけないこと
 
 - **共有 `.git/config` を Bot に書き換えない**（`git config user.email '...bot...'` 等）。人間の
