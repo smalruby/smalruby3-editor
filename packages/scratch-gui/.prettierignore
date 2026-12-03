@@ -531,6 +531,7 @@ test/integration/*
 !test/integration/ruby-tab-furigana-zoom.test.js
 !test/integration/ruby-tab-ipad-keyboard.test.js
 !test/integration/ruby-tab-monitor-sync.test.js
+!test/integration/ruby-tab-runtime-warnings.test.js
 !test/integration/ruby-tab.test.js
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js

@@ -1768,9 +1768,11 @@ const RubyTab = (props) => {
 
                     // Watch the blocks that silently give a wrong result while the script runs, and
                     // tell them on the panel under the editor (Issue #2915). Stopping the script
-                    // does not start the checks again.
+                    // does not start the checks again. When running wrote the Ruby again from the
+                    // blocks (such as `7 / 0` to `7 / 0.0`), the lines of this conversion are not the
+                    // lines of the editor: they are found from the blocks, as for the green flag.
                     if (rubyWarningsRef.current && !isScriptRunning(vm.runtime.threads, topBlockId)) {
-                        rubyWarningsRef.current.startRun({ converter, code });
+                        rubyWarningsRef.current.startRun(regenerated === code ? { converter, code } : {});
                     }
 
                     vm.runtime.toggleScript(topBlockId, {
