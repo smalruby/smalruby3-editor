@@ -3,6 +3,16 @@
 コンテナ（devcontainer）の AI が、コンテナではできない作業（repo の設定・secrets の変更、AWS のコンソール、
 ホストのファイルの操作など、admin の権限が要るもの）を、**ホストで動く Claude** に頼むときの決まり。
 
+## コンテナとホストの役割（2026-12-04 に人間と決めた）
+
+| 場所 | すること | しないこと |
+|---|---|---|
+| **コンテナ**（devpod / devcontainer。autopilot が動く） | 開発・テスト・PR、autopilot の daemon と worker | **本番のデータを見る**（DynamoDB・S3・CloudWatch のログなど）、admin の権限が要る操作（repo の secrets・ルールセット・`cdk deploy`）。AWS は Bot の鍵を読むだけのユーザー（`smalruby-devcontainer`）しか持たない |
+| **ホスト**（人間の Mac） | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）、admin の操作、`cdk deploy`。ホストの Claude はこの指示書の流れで動く | **autopilot を絶対に動かさない**（daemon も worker も）。公開リポジトリの文を読んで動くものを、admin と本番のデータに届く場所に置かない |
+
+- なぜ: autopilot の worker は公開リポジトリの文を読み、root で動く。操られたときに届く範囲を、コンテナの中（Bot の権限）に閉じこめる。
+  本番のデータ（不具合の報告・利用のログ）と admin の権限は、autopilot の届かないホストにだけ置く。
+
 ## なぜ
 
 - admin のトークンや AWS の管理者の権限は、コンテナに置かない（autopilot の worker が読めるため・脅威の洗い出しの T6・T12）。
