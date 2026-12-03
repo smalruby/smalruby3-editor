@@ -11,6 +11,7 @@ import {
     makeStuduinoCategoryXml,
     makeStuduinoPartBlocksXml,
     prependToolboxCategory,
+    registerStuduinoPaletteButtons,
     setStuduinoMode,
     STUDUINO_ALLOWED_BLOCKS,
 } from '../../../src/lib/studuino-mode';
@@ -213,5 +214,43 @@ describe('部品のブロック（#2216）', () => {
         expect(
             makeStuduinoCategoryXml({ name: 'a', buttonText: 'b', colors, blocksXml: '<block type="x"></block>' }),
         ).toContain('</button><block type="x"></block></category>');
+    });
+});
+
+describe('registerStuduinoPaletteButtons', () => {
+    // scratch-blocks v2 の FlyoutButton は、押されたときに targetWorkspace（メインのワークスペース）の
+    // getButtonCallback を引く。パレット（flyout）のワークスペースに登録しても呼ばれない
+    const makeWorkspace = () => {
+        const callbacks = {};
+        return {
+            callbacks,
+            registerButtonCallback: (key, fn) => {
+                callbacks[key] = fn;
+            },
+        };
+    };
+
+    test('registers the port settings button on the given (main) workspace', () => {
+        const workspace = makeWorkspace();
+        registerStuduinoPaletteButtons(workspace, jest.fn());
+        expect(typeof workspace.callbacks.STUDUINO_PORT_SETTINGS).toBe('function');
+    });
+
+    test('opens the port settings after the click finishes (not on the same click)', () => {
+        jest.useFakeTimers();
+        const raf = window.requestAnimationFrame;
+        window.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+        try {
+            const workspace = makeWorkspace();
+            const onOpen = jest.fn();
+            registerStuduinoPaletteButtons(workspace, onOpen);
+            workspace.callbacks.STUDUINO_PORT_SETTINGS({});
+            expect(onOpen).not.toHaveBeenCalled();
+            jest.runAllTimers();
+            expect(onOpen).toHaveBeenCalledTimes(1);
+        } finally {
+            window.requestAnimationFrame = raf;
+            jest.useRealTimers();
+        }
     });
 });

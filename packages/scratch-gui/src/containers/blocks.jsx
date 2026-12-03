@@ -77,10 +77,10 @@ import {DNCL_ALLOWED_BLOCKS} from '../lib/dncl/dncl-block-filter';
 // === Smalruby: Start of studuino mode palette ===
 import {
     STUDUINO_ALLOWED_BLOCKS,
-    STUDUINO_PORT_SETTINGS_CALLBACK,
     makeStuduinoCategoryXml,
     makeStuduinoPartBlocksXml,
-    prependToolboxCategory
+    prependToolboxCategory,
+    registerStuduinoPaletteButtons
 } from '../lib/studuino-mode';
 import {getStuduinoModeSettings, isStuduinoMode, openStuduinoPortSettings} from '../reducers/studuino-mode';
 // === Smalruby: End of studuino mode palette ===
@@ -293,8 +293,7 @@ class Blocks extends React.Component {
         toolboxWorkspace.registerButtonCallback('MAKE_A_LIST', varListButtonCallback('list'));
         toolboxWorkspace.registerButtonCallback('MAKE_A_PROCEDURE', procButtonCallback);
         // === Smalruby: Start of studuino mode palette ===
-        toolboxWorkspace.registerButtonCallback(STUDUINO_PORT_SETTINGS_CALLBACK,
-            () => this.props.onOpenStuduinoPortSettings());
+        registerStuduinoPaletteButtons(this.workspace, () => this.props.onOpenStuduinoPortSettings());
         // === Smalruby: End of studuino mode palette ===
 
         // Store the xml of the toolbox that is actually rendered.
