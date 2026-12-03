@@ -1568,10 +1568,9 @@ const AUTOPILOT_LABEL = '🤖 autopilot';
 /** 人間の対応待ちを示すラベル（Project HITL=Yes を投影） */
 const HITL_LABEL = '🙋 HITL';
 /**
- * Bot（GitHub App）の権限外パスに触れた変更を含む PR に付けるラベル。
- * このラベルの PR は **個人トークンで作成**されており、autopilot の想定外領域
- * （workflows 等）を変更しているため、**本人以外の人間レビューを必須**とする運用。
- * autopilot はこのラベルを付けるだけで外さない（外すのは人間）。
+ * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
+ * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
+ * ラベルは CI を止めないので、その経路を無くした（脅威 T11・#2902）。autopilot は付けも外しもしない。
  */
 const HUMAN_REVIEW_LABEL = '👥 human-review-required';
 /**
@@ -1613,7 +1612,7 @@ const PROTECTED_PATH_PATTERNS = [/^\.github\/workflows\//, /^\.github\/actions\/
 
 /**
  * 変更ファイル一覧から Bot 権限外パスを抽出する（純粋関数）。
- * 1 つでも含まれる場合、push/PR 作成は個人トークン経路（`bin/autopilot-push`）になる。
+ * 1 つでも含まれる場合、worker は push しない（`bin/autopilot-push` が断り、HITL で人間に返す・#2902）。
  * @param {string[]} files 変更ファイルパス（repo 相対）
  * @returns {string[]} 権限外パスに該当するファイル
  */
@@ -1866,11 +1865,12 @@ function humanWaitGroups(items, reasons) {
 function renderHumanWaitsHtml(items, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const groups = humanWaitGroups(items, reasons);
     if (!groups.length) return '';
     const rows = groups.map((g) => '<div class="hw-group" data-wait-reason="' + e(g.key) + '">'
         + '<b>' + e(g.icon) + ' ' + e(g.label) + '</b> <span class="hw-count">' + g.items.length + ' 件</span> '
-        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(it.waitUrl || it.url)
+        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(u(it.waitUrl || it.url))
             + '" title="' + e(it.title) + '">#' + e(it.issue) + '</a>').join(' ')
         + '</div>');
     return '<div class="human-waits" data-testid="human-waits"><span class="hw-title">🙋 人間待ち</span>'
@@ -1887,10 +1887,11 @@ function renderHumanWaitsHtml(items, reasons) {
 function renderHumanWaitCell(item, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const r = item && (reasons || []).find((x) => x.key === item.waitReason);
     if (!r) return '';
     return '<a class="hw-cell" data-wait-reason="' + e(r.key) + '" target="_blank" rel="noopener" href="'
-        + e(item.waitUrl || item.url) + '" title="' + e(r.detail) + '">' + e(r.icon)
+        + e(u(item.waitUrl || item.url)) + '" title="' + e(r.detail) + '">' + e(r.icon)
         + ' <span class="subtext">' + e(r.label) + '</span></a>';
 }
 /**
@@ -3537,17 +3538,115 @@ function authRecoveryPatch(state) {
  * - `boot-sso`: 起動待ちで SSO ログインが要る
  * - `boot-not-sso`: 起動待ちで、SSO ログインは通ったのに bot トークンが取れない（鍵・App の設定など）
  * - `auth`: 稼働中の認証失効（従来の auto-pause）
+ * - `sso-wrong-user`: コンテナ用でないユーザー（管理者）で SSO を承認したので、ログアウトした（#2927）
  * - null: 案内なし
- * @param {{booting?: boolean, authError?: (string|null), bootSsoDone?: boolean}} state
- * @returns {('starting'|'boot-rate-limit'|'boot-sso'|'boot-not-sso'|'auth'|null)}
+ * @param {{booting?: boolean, authError?: (string|null), bootSsoDone?: boolean, ssoWrongUser?: (object|null)}} state
+ * @returns {('starting'|'boot-rate-limit'|'boot-sso'|'boot-not-sso'|'auth'|'sso-wrong-user'|null)}
  */
 function authNoticeKind(state) {
     const s = state || {};
+    // #2927: コンテナ用でないユーザーで承認された（ログアウト済み）。起動待ちでもこれを先に見せる
+    if (s.ssoWrongUser) return 'sso-wrong-user';
     if (s.booting) {
         if (!s.authError) return s.bootWait && s.bootWait.reason === 'rate-limit' ? 'boot-rate-limit' : 'starting';
         return s.bootSsoDone ? 'boot-not-sso' : 'boot-sso';
     }
     return s.authError ? 'auth' : null;
+}
+
+/**
+ * コンテナの SSO で承認してよいロール（permission set）の既定（#2927）。
+ * 2026-12-04 から、コンテナの AWS は Bot の鍵だけを読めるユーザーでログインする
+ * （管理者の作業はホスト・`.claude/rules/host-handoff.md`）。
+ */
+const DEFAULT_SSO_EXPECTED_ROLE = 'SmalrubyBotKeyReader';
+
+/** コンテナ用の SSO ユーザーの名前（案内の文に使う・#2927） */
+const SSO_CONTAINER_USER = 'smalruby-devcontainer';
+
+/**
+ * 期待するロールの設定値（env `AUTOPILOT_SSO_EXPECTED_ROLE`）を解く純粋関数（#2927）。
+ * 未設定は既定。空・`off`・`none` は「確かめない」（別の AWS 組織で動かす fork 向け）で null。
+ * @param {string|null|undefined} value
+ * @returns {string|null}
+ */
+function ssoExpectedRoleFrom(value) {
+    if (value == null) return DEFAULT_SSO_EXPECTED_ROLE;
+    const v = String(value).trim();
+    if (!v || /^(off|none)$/i.test(v)) return null;
+    return v;
+}
+
+/**
+ * `aws sts get-caller-identity` の Arn から SSO のロール（permission set）の名前を取る純粋関数（#2927）。
+ * SSO のロールは `assumed-role/AWSReservedSSO_<permission set>_<hex>/<user>` の形。
+ * @param {string|null|undefined} arn
+ * @returns {string|null}
+ */
+function ssoRoleFromArn(arn) {
+    const m = String(arn || '').match(/:assumed-role\/AWSReservedSSO_(.+)_[0-9a-fA-F]+\//);
+    return m ? m[1] : null;
+}
+
+/**
+ * ログインしたのがコンテナ用のユーザーかを判定する純粋関数（#2927・脅威 T12）。
+ * device code の承認は、ブラウザに残った管理者のサインインでも通ってしまう。管理者で入ると
+ * root の worker から管理者のロールを取れるので、次のどれかなら `wrong`（ログアウトする）:
+ * - `role`: いまのロールが期待するものでない
+ * - `extra-roles`: SSO のトークンで期待するロール以外も取れる（ロールを切りかえれば管理者を取れる）
+ * - `forbidden`: 期待するロールを持たないユーザー（GetRoleCredentials が ForbiddenException）
+ * 失効・ネットワーク断のように判断できないとき、ロールの一覧を取れないときは `unknown`
+ * （ログアウトしない・ok として覚えずに次の確かめで確かめ直す）。
+ * @param {{expectedRole: (string|null), arn?: (string|null), identityError?: (string|null), roles?: (string[]|null)}} input
+ * @returns {{status: ('ok'|'wrong'|'unknown'), reason?: string, role?: (string|null), extraRoles?: string[]}}
+ */
+function ssoIdentityVerdict(input) {
+    const { expectedRole, arn, identityError, roles } = input || {};
+    if (!expectedRole) return { status: 'ok' };
+    const role = ssoRoleFromArn(arn);
+    const extraRoles = Array.isArray(roles) ? roles.filter((r) => r && r !== expectedRole) : [];
+    if (arn && role !== expectedRole) return { status: 'wrong', reason: 'role', role, extraRoles };
+    if (extraRoles.length) return { status: 'wrong', reason: 'extra-roles', role, extraRoles };
+    if (!arn && /ForbiddenException|No access/i.test(String(identityError || ''))) {
+        return { status: 'wrong', reason: 'forbidden', role: null, extraRoles };
+    }
+    if (!arn) return { status: 'unknown' };
+    // ロールの一覧が取れないと、管理者が期待するロールも持っているときに見逃す。ok として覚えずに確かめ直す
+    if (!Array.isArray(roles)) return { status: 'unknown', reason: 'roles-unknown', role };
+    return { status: 'ok', role };
+}
+
+/**
+ * SSO のユーザーを確かめ直すかを決める純粋関数（#2927）。aws CLI は重いので、SSO の
+ * アクセストークン（`key` はその要約）が変わったときだけ確かめる。
+ * - `skip`: トークンが無い（まだログインしていない）。確かめるものが無い
+ * - `reuse`: 前の判定を使う。ちがうユーザーでログアウトしたあと（key=null）も、人間が承認し直すまで持ち続ける
+ * - `verify`: 確かめる（新しいトークン・前は判断できなかった）
+ * @param {{key: (string|null), status: string}|null} prev 前の判定
+ * @param {string|null} key いまのトークンの要約
+ * @returns {('skip'|'reuse'|'verify')}
+ */
+function ssoCheckAction(prev, key) {
+    if (!key) return prev && prev.status === 'wrong' && !prev.key ? 'reuse' : 'skip';
+    if (prev && prev.key === key && prev.status !== 'unknown') return 'reuse';
+    return 'verify';
+}
+
+/**
+ * ちがうユーザーで承認されたときにモニタへ出す文（#2927）。
+ * @param {{reason?: string, role?: (string|null), extraRoles?: string[]}} verdict
+ * @param {string} [expectedRole]
+ * @returns {string}
+ */
+function ssoWrongUserMessage(verdict, expectedRole = DEFAULT_SSO_EXPECTED_ROLE) {
+    const v = verdict || {};
+    let detail;
+    if (v.reason === 'role') detail = `ロール ${v.role || '不明'}`;
+    else if (v.reason === 'extra-roles') detail = `${expectedRole} 以外に取れるロール: ${(v.extraRoles || []).join(', ')}`;
+    else detail = `${expectedRole} のロールがありません`;
+    return `管理者のユーザーで承認されました（${detail}）。コンテナに管理者のログインを残さないため、ログアウトしました。` +
+        `「🔐 再接続（SSO ログイン）」を押し、ブラウザのプライベートウィンドウで認証ページを開いて、` +
+        `${SSO_CONTAINER_USER} として承認し直してください。`;
 }
 
 /**
@@ -4912,7 +5011,32 @@ function humanWaitRows(items, opts = {}) {
     });
 }
 
+/**
+ * devcontainer の外（ホスト）では autopilot を起動しない（#2923）。
+ * ホストには本番のデータ・admin の権限・cdk deploy の資格がある。公開リポジトリの文を読んで動く
+ * autopilot をそこで動かさない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+ * 外せる口（環境変数）は作らない。印が無いときは外とみなす（安全側）。
+ * @param {{dockerenvExists?:boolean, env?:object}} [input] /.dockerenv があるか・環境変数
+ * @returns {{inside:boolean, reason:(string|null)}}
+ */
+function containerGuard(input = {}) {
+    const env = input.env || {};
+    const inside = input.dockerenvExists === true || env.DEVPOD === 'true' || env.REMOTE_CONTAINERS === 'true';
+    if (inside) return { inside: true, reason: null };
+    return {
+        inside: false,
+        reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
+            '（/.dockerenv も DEVPOD=true も REMOTE_CONTAINERS=true もありません）。' +
+            'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
+    };
+}
+
+/** containerGuard で止めたときの終了コード（EX_CONFIG。autopilot-supervise はこの値では再起動しない・#2923）。 */
+const CONTAINER_GUARD_EXIT_CODE = 78;
+
 module.exports = {
+    containerGuard,
+    CONTAINER_GUARD_EXIT_CODE,
     MAX_MONITOR_NOTE,
     monitorQuestionsMarker,
     monitorAnswerMarker,
@@ -5037,6 +5161,13 @@ module.exports = {
     botTokenFromOutput,
     authRecoveryPatch,
     authNoticeKind,
+    DEFAULT_SSO_EXPECTED_ROLE,
+    SSO_CONTAINER_USER,
+    ssoExpectedRoleFrom,
+    ssoRoleFromArn,
+    ssoIdentityVerdict,
+    ssoCheckAction,
+    ssoWrongUserMessage,
     DEFAULT_WATCHDOG,
     AUTOPILOT_LABEL,
     HITL_LABEL,

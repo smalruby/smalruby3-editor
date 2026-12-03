@@ -195,6 +195,8 @@ bin/bot-gh run view <databaseId> --repo smalruby/smalruby3-editor \
 
 ## AWS Credentials
 
+> **2026-12-04 から**: `cdk deploy` と本番のデータの確認は、**ホストで**人間（またはホストの Claude）が行う。devcontainer の AWS のユーザー（`smalruby-devcontainer`）は Bot の鍵を読むだけで、管理者のロールを持たない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。下のコンテナでの SSO ログインの手順は、ホストで同じことをするときの参考として読む。
+
 CDK の synth/diff/deploy には AWS クレデンシャルが必要。**devpod / devcontainer の中から
 直接デプロイできる**（AWS IAM Identity Center の SSO ログインでコンテナ内に一時クレデン
 シャルを取得する。ホストの `~/.aws` を mount する必要はない）。
@@ -369,8 +371,9 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 1. **CI**: `.github/workflows/ci-infra.yml` に `[<project>] Unit Tests` / `CDK Build & Synth` /
    `Security Audit` の 3 ジョブを足す（既存プロジェクトのジョブを写す）。このワークフローは
    プロジェクトを自動検出しないので、足さないとテストも synth も CI で走らない。stage で作るものが
-   違うなら、`cdk synth` を各 stage で行う。`.github/workflows/` は Bot 権限外なので、push は
-   `bin/autopilot-push`（個人トークン経路）になり、PR に `👥 human-review-required` が付く。
+   違うなら、`cdk synth` を各 stage で行う。`.github/workflows/` は Bot 権限外なので、autopilot の worker は
+   push しない（`bin/autopilot-push` が断る）。worker は差分を Issue にコメントして人間に返し、人間か
+   セッションの AI が中身を読んでから入れる。
 2. **デプロイ用 Secrets（人間・マージ前）**: `Deploy Infra` は差分のあったプロジェクトを自動で拾うが、
    `.env` は Secrets から作る。repo Secrets に `INFRA_STG_DOTENV_<PROJECT>`、Environment `prod` に
    `INFRA_PROD_DOTENV_<PROJECT>` が無いと、マージ後のデプロイがそのプロジェクトだけ失敗する
