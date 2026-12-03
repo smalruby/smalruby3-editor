@@ -198,6 +198,9 @@ test('autoMergePlan', () => {
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED' }), { nowMs: now }).action, 'fix');
     // 対応済みの Request changes だけなら（reviewDecision が残っていても）マージ
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED', unhandledRequestedReviews: 0 }), { nowMs: now }).action, 'merge');
+    // 書いた人の権限を確かめられない Request changes は、飛ばしてマージせずに待つ（#2900）
+    assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED', unhandledRequestedReviews: 0, unknownRequestedReviews: 1 }),
+        { nowMs: now }).action, 'wait');
     const ciFail = ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'lint', status: 'COMPLETED', conclusion: 'FAILURE' }] }), { nowMs: now });
     assert.equal(ciFail.action, 'fix');
     assert.equal(ciFail.cause, 'ci');

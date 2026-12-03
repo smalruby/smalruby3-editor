@@ -9,6 +9,7 @@ const {
     isTrustedAuthor, isAutopilotBot, permissionLoginsFor, permissionCachePlan, screenComments, untrustedLogLine,
     isAutopilotMarkerComment, renderReviewFindingsComment, nextReviewFindingsRound, findReviewFindingsComment,
     nextReviewFindingNumbers, countReviewFindings, planAddressReview, handledReviewIds, addressReviewMarker,
+    selectRequestedReviews, unknownAuthorRequestedReviews,
     AUTOPILOT_BOT_LOGIN, PERMISSION_CACHE_TTL_MS, PERMISSION_FAILURE_TTL_MS, STICKY_MARKER,
 } = require('../src/phases');
 const path = require('path');
@@ -178,4 +179,14 @@ test('bin/author-permissions --filter: 信用する書き手のコメントだ�
     assert.deepEqual(JSON.parse(out).map((c) => [c.id, c.author]), [[1, AUTOPILOT_BOT_LOGIN], [2, 'github-actions[bot]']]);
     assert.doesNotMatch(out, /ignore previous/);
     fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('unknownAuthorRequestedReviews: 権限を確かめられない人の Request changes は、指示にはしないが自動マージでは待つ', () => {
+    const rc = (id, user) => ({ id, state: 'CHANGES_REQUESTED', user, submitted_at: `2026-12-0${id}T00:00:00Z` });
+    const reviews = [rc(1, HUMAN), rc(2, OUTSIDER), rc(3, { login: 'flaky', type: 'User' }), rc(4, BOT)];
+    const perms = { ...PERMS, flaky: null };
+    assert.deepEqual(selectRequestedReviews(reviews, [], perms).map((r) => r.id), [1]);
+    assert.deepEqual(unknownAuthorRequestedReviews(reviews, [], perms).map((r) => r.id), [3]);
+    const handled = [{ id: 9, user: BOT, body: addressReviewMarker([3], []) }];
+    assert.deepEqual(unknownAuthorRequestedReviews(reviews, handled, perms), [], '対応済みのものは待たない');
 });

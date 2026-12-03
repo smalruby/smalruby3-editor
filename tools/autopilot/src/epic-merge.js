@@ -24,7 +24,7 @@ const {
     nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
     selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset,
 } = require('./epic-flow');
-const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews } = require('./phases');
+const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan,
@@ -179,7 +179,10 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 const reviews = await listReviews(cfg.repo, pr, readTok);
                 // 書きこみの権限がある人の Request changes だけを数える（外部の人のレビューで止めない・#2900）
                 const permissions = await resolvePermissions(cfg.repo, reviews.map((r) => r && r.user), readTok);
-                facts.unhandledRequestedReviews = selectRequestedReviews(reviews, await listComments(cfg.repo, pr, readTok), permissions).length;
+                const prComments = await listComments(cfg.repo, pr, readTok);
+                facts.unhandledRequestedReviews = selectRequestedReviews(reviews, prComments, permissions).length;
+                // 権限を確かめられない人の Request changes は、指示にはしないがマージも待つ
+                facts.unknownRequestedReviews = unknownAuthorRequestedReviews(reviews, prComments, permissions).length;
             }
             plan = autoMergePlan(facts, { nowMs: now });
         } catch (e) {

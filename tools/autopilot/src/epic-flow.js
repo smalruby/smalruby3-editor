@@ -476,6 +476,7 @@ function ciStateFromRollup(rollup) {
  * topic 宛ての PR を自動でマージしてよいかを決める（Must 0 は呼び出し側の前提 = Review + 🙋 なし）。
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
+ *   + 任意の `unknownRequestedReviews`（書いた人の権限を確かめられない Request changes の数。あれば待つ・#2900）
  * @param {{nowMs?: number, warnMs?: number, defaultBase?: string}} [opts]
  * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[],
  *   ciNotStarted?: boolean}}
@@ -492,6 +493,8 @@ function autoMergePlan(facts, opts = {}) {
         ? facts.unhandledRequestedReviews
         : (facts.reviewDecision === 'CHANGES_REQUESTED' ? 1 : 0);
     if (pendingReviews > 0) return { action: 'fix', cause: 'review', reason: 'まだ対応していない Request changes があります' };
+    // 書いた人の権限を確かめられない Request changes は、人間のものかもしれないので飛ばさずに待つ（#2900）
+    if (facts.unknownRequestedReviews > 0) return { action: 'wait', reason: 'Request changes を書いた人の権限を確かめられません（取り直すまで待つ）' };
     if (facts.mergeable === 'CONFLICTING') return { action: 'conflict', reason: 'base とコンフリクトしています' };
     if (facts.isDraft) return { action: 'wait', reason: 'draft のまま（PR 投影が Ready にするのを待つ）' };
     if (facts.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${facts.mergeable || '不明'}）` };

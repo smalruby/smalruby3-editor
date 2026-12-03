@@ -4721,6 +4721,21 @@ function selectHitlActivityTargets(items, opts = {}) {
 }
 
 /**
+ * まだ対応していない Request changes のうち、書いた人の権限が分からない（問い合わせに失敗した）ものを選ぶ（純粋関数・#2900）。
+ * 指示としては読まない（{@link selectRequestedReviews} が除く）が、自動マージでは「人間の Request changes かもしれない」ので
+ * 見落とさずに待つ（一時的な失敗で、人間の Request changes を飛ばしてマージしない）。
+ * @param {Array<{id:number, state:string, user?:{login?:string,type?:string}}>} reviews
+ * @param {Array<{body?:string, user?:object}>} comments 対応済みの印を探す PR の会話コメント
+ * @param {Object<string,(string|null)>|Map<string,(string|null)>} [permissions]
+ * @returns {Array<object>}
+ */
+function unknownAuthorRequestedReviews(reviews, comments, permissions) {
+    const handled = handledReviewIds(comments);
+    return (reviews || []).filter((r) => r && r.state === 'CHANGES_REQUESTED' && r.user && r.user.login
+        && !isBotUser(r.user) && permissionOf(permissions, r.user.login) === null && !handled.has(Number(r.id)));
+}
+
+/**
  * Issue / PR の timeline（GraphQL の timelineItems と labels）を、判定に使う形にする（純粋関数・#2719）。
  * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）と、
  * リポジトリへの書きこみの権限（{@link isTrustedAuthor}・#2900）で見る。
@@ -4982,6 +4997,7 @@ module.exports = {
     reviewFindingsView,
     handledReviewIds,
     selectRequestedReviews,
+    unknownAuthorRequestedReviews,
     extractCommentRefs,
     toMs,
     progressOnMerge,
