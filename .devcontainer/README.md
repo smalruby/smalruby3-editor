@@ -216,9 +216,11 @@ devpod ssh smalruby3-editor --command 'iptables -L OUTPUT -n --line-numbers'    
 - 入り直すのは対話の SSH ログイン（`SSH_TTY` あり・対話のシェル・`-c` のコマンドなし）のときだけ。devpod が起動のときに
   環境を読む `bash -lic env` や postStartCommand では入り直さない（入り直すと元のコマンドを落として止まり、
   `init-firewall.sh` も権限を失って張れなくなる）。
-- **これで止まるのは 1 行で消す道まで。** 権限を持ったまま動き続ける再解決のループ（5 分ごとに `dig`・`ipset` を起動する）と、
-  あとでホストから流す `devpod ssh --command` は、コンテナの中の root が差しかえた道具を権限付きで動かしうる。
-  根本の直し（worker を root でない利用者で動かす・firewall をコンテナの外に出す）は別の Issue で扱う。
+- **これで止まるのは 1 行で消す道まで。** コンテナの root は、ログインの設定（`~/.bash_profile`・`/etc/profile`）・
+  `setpriv`・`iptables`・devpod の ssh の口（`/usr/local/bin/devpod`）・`init-firewall.sh` を書きかえられる。
+  次に権限付きで何かが動くとき（次のログイン・コンテナの起動・5 分ごとの再解決のループ・ホストからの `devpod ssh --command`）に、
+  その書きかえが権限付きで動けば firewall は消せる。コンテナの中の firewall は、コンテナの root からは守りきれない。
+  根本の直し（firewall をコンテナの外に出す）は別の Issue で扱う。
 
 firewall は「うっかりの持ち出し」を止めるもので、決めた攻撃者を止めるものではない。許可しているのは GitHub・npm と、
 AWS の地域の範囲の全体（EC2・S3・CloudFront を含む）で、DNS も Docker の resolver がどの名前でも引くので、
