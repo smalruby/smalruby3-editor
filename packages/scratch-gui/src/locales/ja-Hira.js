@@ -31,7 +31,7 @@ export default {
     'gui.studuinoMode.categoryName': 'アーテックロボ',
     'gui.studuinoMode.portSettingsButton': 'にゅうしゅつりょくのせってい',
     'gui.studuinoMode.unusableBlocks': 'つかえないブロックが {count} こあります',
-    'gui.studuinoMode.switchDialog.toStuduinoTitle': 'Studuino モードにきりかえる',
+    'gui.studuinoMode.switchDialog.toStuduinoTitle': 'スタディーノモードにきりかえる',
     'gui.studuinoMode.switchDialog.toNormalTitle': 'つうじょうモードにきりかえる',
     'gui.studuinoMode.switchDialog.message': 'つかえないブロックが {count} こあるので、きりかえられません。',
     'gui.studuinoMode.switchDialog.showBlocks': 'ブロックをみる',
@@ -41,36 +41,36 @@ export default {
     'gui.studuinoMode.switchDialog.confirmClear':
         'すべてのブロックをけして、あたらしいさくひんにします。ほぞんしていないへんこうもきえます。もとにもどせません。',
     'gui.studuinoMode.switchDialog.confirmClearButton': 'けしてきりかえる',
-    'gui.studuinoWrite.title': 'Studuino にかきこむ',
+    'gui.studuinoWrite.title': 'スタディーノにかきこむ',
     'gui.studuinoWrite.step.check': 'プログラムをしらべる',
-    'gui.studuinoWrite.step.compile': 'Studuino ようのプログラムをつくる',
-    'gui.studuinoWrite.step.write': 'Studuino にかきこむ',
+    'gui.studuinoWrite.step.compile': 'スタディーノようのプログラムをつくる',
+    'gui.studuinoWrite.step.write': 'スタディーノにかきこむ',
     'gui.studuinoWrite.noFlag':
-        '「みどりのはたがおされたとき」のブロックをおいてください。Studuino のでんげんをいれると、そのしたのプログラムがうごきます。',
+        '「みどりのはたがおされたとき」のブロックをおいてください。スタディーノのでんげんをいれると、そのしたのプログラムがうごきます。',
     'gui.studuinoWrite.unusableBlocks':
         'つかえないブロックが {count} こあります。なおしてから、もういちどためしてください。',
     'gui.studuinoWrite.notice.usedFlag':
-        'Studuino でうごくのは、この「みどりのはたがおされたとき」のスクリプトです。',
+        'スタディーノでうごくのは、この「みどりのはたがおされたとき」のスクリプトです。',
     'gui.studuinoWrite.notice.unusedFlag':
-        'この「みどりのはたがおされたとき」のスクリプトはつかわれません。Studuino でうごくのは 1 つだけです。1 つにまとめてください。',
+        'この「みどりのはたがおされたとき」のスクリプトはつかわれません。スタディーノでうごくのは 1 つだけです。1 つにまとめてください。',
     'gui.studuinoWrite.notice.stringInitialValue':
-        'へんすう「{variable}」のいまのあたいがかずではありません。Studuino では 0 からはじめます。',
+        'へんすう「{variable}」のいまのあたいがかずではありません。スタディーノでは 0 からはじめます。',
     'gui.studuinoWrite.notice.stringValue': 'かずをいれるところにもじがはいっています。',
     'gui.studuinoWrite.notice.portNotAssigned':
-        'このポートには、にゅうしゅつりょくのせっていでぶひんをわりあてていません。',
+        'このポートには、にゅうしゅつりょくのせっていでぶひんをえらんでいません。',
     'gui.studuinoWrite.notice.wrongPart':
-        'このポートには、にゅうしゅつりょくのせっていでべつのぶひんをわりあてています。',
+        'このポートには、にゅうしゅつりょくのせっていでべつのぶひんをえらんでいます。',
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムがおおきすぎます。',
-    'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックは Studuino モードではつかえません。',
+    'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックはスタディーノモードではつかえません。',
     'gui.studuinoWrite.notice.label.stop': 'なおす',
     'gui.studuinoWrite.notice.label.warning': 'ちゅうい',
     'gui.studuinoWrite.notice.label.info': 'うごく',
     'gui.studuinoWrite.notice.hint': 'おすと、そのブロックをみられます。',
-    'gui.studuinoWrite.ready': 'Studuino を USB ケーブルでつないで、［かきこむ］をおしてください。',
+    'gui.studuinoWrite.ready': 'スタディーノを USB ケーブルでつないで、［かきこむ］をおしてください。',
     'gui.studuinoWrite.noWebSerial':
-        'このブラウザでは Studuino にかきこめません。Chrome か Edge をつかってください。',
+        'このブラウザではスタディーノにかきこめません。Chrome か Edge をつかってください。',
     'gui.studuinoWrite.writeFailed':
-        'Studuino にかきこめませんでした。USB ケーブルをたしかめて、もういちどためしてください。',
+        'スタディーノにかきこめませんでした。USB ケーブルをたしかめて、もういちどためしてください。',
     'gui.studuinoWrite.aborted':
         'とめました。もういちどかきこむか、パソコンからうごかすときはファームウェアをかきもどしてください。',
     'gui.studuinoWrite.done': 'できました！ USB ケーブルをぬいてでんちをつなぐと、プログラムがうごきます。',
@@ -78,21 +78,21 @@ export default {
     'gui.studuinoWrite.write': 'かきこむ',
     'gui.studuinoWrite.close': 'とじる',
     'gui.studuinoWrite.license':
-        'かきこむプログラムは、アーテックしゃの Studuino ライブラリ（GPL）をつかっています。ライブラリのソースは {library}、このページのソースは {smalruby} にあります。',
+        'かきこむプログラムは、アーテックしゃのスタディーノライブラリ（GPL）をつかっています。ライブラリのソースは {library}、このページのソースは {smalruby} にあります。',
     'gui.studuinoWrite.saveSource': 'このプログラムの C++ をほぞんする',
     'gui.studuinoWrite.trademark':
         'Studuino®（スタディーノ）はかぶしきがいしゃアーテックのとうろくしょうひょうです。',
-    'gui.studuinoWrite.error.notConfigured': 'ここでは Studuino にかきこめません。',
+    'gui.studuinoWrite.error.notConfigured': 'ここではスタディーノにかきこめません。',
     'gui.studuinoWrite.error.network':
         'サーバーにつながりませんでした。ネットワークをたしかめて、もういちどためしてください。',
     'gui.studuinoWrite.error.invalidIr': 'かきこめないものがプログラムにはいっています。',
-    'gui.studuinoWrite.error.forbidden': 'このページからは Studuino にかきこめません。',
+    'gui.studuinoWrite.error.forbidden': 'このページからはスタディーノにかきこめません。',
     'gui.studuinoWrite.error.tooLarge': 'プログラムがおおきすぎます。ちいさくしてください。',
     'gui.studuinoWrite.error.tooManyVariables':
-        'へんすうがおおすぎます。Studuino でつかえるへんすうは {limit} こまでです。へんすうをへらしてください。',
-    'gui.studuinoWrite.error.compileFailed': 'Studuino ようのプログラムをつくれませんでした。',
+        'へんすうがおおすぎます。スタディーノでつかえるへんすうは {limit} こまでです。へんすうをへらしてください。',
+    'gui.studuinoWrite.error.compileFailed': 'スタディーノようのプログラムをつくれませんでした。',
     'gui.studuinoWrite.error.flashOverflow':
-        'Studuino にはいりきらないおおきさです。プログラムをちいさくしてください。',
+        'スタディーノにはいりきらないおおきさです。プログラムをちいさくしてください。',
     'gui.studuinoWrite.error.rateLimited':
         'みじかいじかんになんどもかきこんでいます。すこしまってから、もういちどためしてください。',
     'gui.studuinoWrite.error.timeout': 'つくるのにじかんがかかりすぎました。もういちどためしてください。',
@@ -126,7 +126,7 @@ export default {
     'gui.studuinoPortSettings.part.temperatureSensor': 'おんどセンサー',
     'gui.studuinoPortSettings.part.touchSensor': 'タッチセンサー',
     'gui.studuinoPortSettings.part.pushSwitch': 'ボタン',
-    'gui.smalrubotFirmware.title': 'Studuino (スタディーノ) ファームウェア',
+    'gui.smalrubotFirmware.title': 'スタディーノのファームウェア',
     'gui.smalrubotFirmware.description':
         'スタディーノようのファームウェアをきばんにかきこみます。USBケーブルできばんをせつぞくしてから、したのボタンをおしてシリアルポートせんたくダイアログで、おつかいのスタディーノをえらんでください。',
     'gui.smalrubotFirmware.warning': 'ファームウェアかきこみちゅうにUSBケーブルをぬかないでください。',
@@ -147,7 +147,7 @@ export default {
     'gui.smalrubotFirmware.macSetupProceed': 'セットアップかんりょう、かきこみにすすむ',
     'gui.connection.error.flashFirmwareButton': 'ファームウェアかきこみ',
     'gui.connection.error.flashFirmwareHint':
-        'Studuino モードでかきこんだあとは、パソコンからそうさするためのプログラム（ファームウェア）をかきもどしてください（［ファームウェアかきこみ］）。',
+        'スタディーノモードでかきこんだあとは、パソコンからそうさするためのプログラム（ファームウェア）をかきもどしてください（［ファームウェアかきこみ］）。',
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラスかんり',
@@ -1607,7 +1607,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
         '「{ SOURCE }」— シンボルとシンボルいがいのあたいは >、<、>=、<= でくらべられません。\n== でくらべるか、.to_s でもじれつにへんかんしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino（Studuino のポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
+        'class Studuino（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
         'class Studuino は 1 つだけかけます。\nぶひんはすべて 1 つの class Studuino にまとめてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
@@ -1615,9 +1615,9 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '「{ SOURCE }」はぶひんのせんげんではありません。\nぶひんとポートをかいてください（れい: light_sensor :A6）。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
-        '「{ SOURCE }」: Studuino のぶひんではありません。\nつぎのどれかをつかってください: { PARTS }',
+        '「{ SOURCE }」: スタディーノのぶひんではありません。\nつぎのどれかをつかってください: { PARTS }',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
-        '「{ PORT }」は Studuino のポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかをつかってください。',
+        '「{ PORT }」はスタディーノのポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
         '{ PART } はポート { PORT } につなげません。\nそのぶひんをつなげるポートをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
@@ -1627,9 +1627,9 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         '{ PART } のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでポートにわりあててください。',
+        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '「{ SOURCE }」はつないでうごかすときのブロックなので、Studuino モードではつかえません。\nclass Studuino でせんげんしたぶひんをつかってください（れい: studuino.dc_motor_m1.forward）。',
+        '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nclass Studuino でせんげんしたぶひんをつかってください（れい: studuino.dc_motor_m1.forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` がたりません。\n`)` をついかしてひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` がたりません。\n`]` をついかしてはいれつをとじてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` がたりません。\n`}` をついかしてハッシュをとじてください。',
@@ -2090,7 +2090,7 @@ export default {
         'ファームウェアがかきこまれているスタディーノにせつぞくします。',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'ファームウェアをかきこむ（せんせいよう）',
     'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
-        'あたらしいスタディーノと、Studuino モードでかきこんだあとにおこないます。',
+        'あたらしいスタディーノと、スタディーノモードでかきこんだあとにおこないます。',
     'gui.connection.smalrubotS1Initial.practice': 'アーテックロボ（スタディーノ）がないひとはこちら',
     'gui.connection.smalrubotS1Initial.practiceDescription':
         'このがめんをとじて、コードエリアのみぎうえにでるれんしゅうようのきばんですすめます。',
@@ -2224,12 +2224,12 @@ export default {
     'gui.studuinoPracticeBoard.practiceTitle': 'いま れんしゅうよう きばん',
     'gui.studuinoPracticeBoard.practiceNote':
         'じっきがつながっていないので、ブロックはこのれんしゅうようのきばんでうごきます。',
-    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（Studuino）につながっています',
+    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（スタディーノ）につながっています',
     'gui.studuinoPracticeBoard.deviceNote':
         'ブロックはじっきでうごきます。せつぞくをきると、れんしゅうようのきばんにもどります。',
     'gui.studuinoPracticeBoard.close': 'れんしゅうようのきばんをたたむ',
     'gui.studuinoPracticeBoard.open': 'れんしゅうようのきばん',
-    'gui.studuinoPracticeBoard.openDevice': 'Studuino: じっき',
+    'gui.studuinoPracticeBoard.openDevice': 'スタディーノ: じっき',
     'gui.studuinoPracticeBoard.sensorsHeading': 'センサー',
     'gui.studuinoPracticeBoard.outputsHeading': 'しごとをおこなうぶぶん',
     'gui.studuinoPracticeBoard.sensorA6': 'ひかりセンサー (A6)',
@@ -2249,11 +2249,10 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': 'ていし',
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}ど',
-    'gui.studuinoModePracticeBoard.title': 'きばん（Studuino モード）',
-    'gui.studuinoModePracticeBoard.note':
-        'ブロックやスクリプトをクリックするか、［はたのスクリプトをためす］をおすと、このれんしゅうようのきばんでうごきます。みどりのはたは Studuino へのかきこみです。',
+    'gui.studuinoModePracticeBoard.title': 'れんしゅうようのきばん',
+    'gui.studuinoModePracticeBoard.note': '［はたのスクリプトをためす］でためせます。',
     'gui.studuinoModePracticeBoard.try': 'はたのスクリプトをためす',
-    'gui.studuinoModePracticeBoard.empty': 'にゅうしゅつりょくのせっていでぶひんをわりあてると、ここにでます。',
+    'gui.studuinoModePracticeBoard.empty': 'にゅうしゅつりょくのせっていでぶひんをえらぶと、ここにでます。',
     'gui.studuinoModePracticeBoard.close': 'れんしゅうようのきばんをたたむ',
     'gui.studuinoModePracticeBoard.open': 'れんしゅうようのきばん',
     'gui.studuinoModePracticeBoard.sensorsHeading': 'センサー',

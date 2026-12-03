@@ -945,6 +945,7 @@ test/unit/lib/*
 !test/unit/lib/studuino-port-settings.test.js
 !test/unit/lib/studuino-mode-check.test.js
 !test/unit/lib/studuino-compile.test.js
+!test/unit/lib/studuino-wording.test.js
 !test/unit/lib/studuino-write-steps.test.js
 !test/unit/lib/smalruby-original-sprites.test.js
 !test/unit/lib/setup-prism.js

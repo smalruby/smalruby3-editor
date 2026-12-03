@@ -367,7 +367,7 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         const { vm } = makeStuduinoVm(makeStuduinoState({ ports: [] }));
         renderContainer({ vm, studuinoMode: true }, ja, 'ja');
         expect(screen.getByTestId('studuino-mode-practice-board-empty')).toHaveTextContent(
-            '入出力の設定で部品を割り当てると、ここに出ます。',
+            '入出力の設定で部品を選ぶと、ここに出ます。',
         );
         expect(screen.getByTestId('studuino-mode-practice-board-try')).toHaveTextContent('旗のスクリプトを試す');
     });
