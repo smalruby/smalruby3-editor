@@ -44,15 +44,14 @@ const activateSmalrubotS1Extension = async () => {
     await sleep(500);
 };
 
-const toggleStuduinoMode = async () => {
+// メニューの 2 択（つないで動かす／書きこんで動かす）から選ぶ (#2868)
+const chooseMode = async (studuino) => {
+    const testId = studuino ? 'menu-smalrubot-s1-mode-studuino' : 'menu-smalrubot-s1-mode-normal';
     await driver.wait(() => existsByTestId('menu-smalrubot-s1'), 5000, 'ArtecRobo menu is not shown');
     await clickByTestId('menu-smalrubot-s1');
-    await driver.wait(
-        () => existsByTestId('menu-smalrubot-s1-studuino-mode'),
-        5000,
-        'Studuino mode item is not shown',
-    );
-    await clickByTestId('menu-smalrubot-s1-studuino-mode');
+    await driver.wait(() => existsByTestId(testId), 5000, 'The way to run is not shown');
+    expect(await existsByTestId('menu-smalrubot-s1-flash-firmware')).toBe(false);
+    await clickByTestId(testId);
     await sleep(1000);
 };
 
@@ -71,7 +70,7 @@ describe('Studuino mode', () => {
 
         expectCategories(await categoryNames(), ['Motion', 'Looks', 'Sound', 'My Blocks'], []);
 
-        await toggleStuduinoMode();
+        await chooseMode(true);
         // 入った直後に入出力の設定を 1 回開く
         await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not open');
         await clickByTestId('studuino-port-settings-assign');
@@ -90,14 +89,21 @@ describe('Studuino mode', () => {
             ['ArtecRobo', 'Events', 'Control', 'Sensing', 'Operators', 'Variables'],
             ['Motion', 'Looks', 'Sound', 'My Blocks', 'Pen'],
         );
+        // いまの使い方の札（メニューバー）と、旗の横の札
+        const textOf = (testId) =>
+            driver.executeScript(`return document.querySelector('[data-testid="${testId}"]').textContent`);
+        expect(await textOf('menu-smalrubot-s1-mode-chip')).toBe('Write and run');
+        expect(await existsByTestId('studuino-flag-chip')).toBe(true);
 
-        await toggleStuduinoMode();
+        await chooseMode(false);
         await driver.wait(
             async () => hasCategory(await categoryNames(), 'Motion'),
             5000,
             'The palette was not restored after leaving the Studuino mode',
         );
         expectCategories(await categoryNames(), ['Looks', 'Sound', 'My Blocks'], []);
+        expect(await textOf('menu-smalrubot-s1-mode-chip')).toBe('Run while connected');
+        expect(await existsByTestId('studuino-flag-chip')).toBe(false);
     });
 
     test('the port settings keep the assigned parts', async () => {
@@ -129,7 +135,7 @@ describe('Studuino mode', () => {
         await closed();
 
         // Studuino モードでは、ポートを押して写真のタイルで選び、［決定］で反映する
-        await toggleStuduinoMode();
+        await chooseMode(true);
         await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not open');
         await clickByTestId('studuino-port-settings-port-d9');
         await driver.wait(() => existsByTestId('studuino-port-settings-part-servo_motor'), 5000, 'Tiles missing');
@@ -163,7 +169,7 @@ describe('Studuino mode', () => {
                 inputs: {}, fields: {}, topLevel: false, shadow: false,
             });
         `);
-        await toggleStuduinoMode();
+        await chooseMode(true);
         await driver.wait(() => existsByTestId('studuino-mode-switch-dialog'), 5000, 'Switch dialog did not open');
         const text = await driver.executeScript(
             `return document.querySelector('[data-testid="studuino-mode-switch-dialog"]').textContent`,
@@ -183,7 +189,7 @@ describe('Studuino mode', () => {
     test('the green flag opens the write modal in the Studuino mode (#2219)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await activateSmalrubotS1Extension();
-        await toggleStuduinoMode();
+        await chooseMode(true);
         await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not open');
         await clickByTestId('studuino-port-settings-assign');
         await driver.wait(
@@ -222,7 +228,7 @@ describe('Studuino mode', () => {
     test('two green flags: the write modal lists the unused script and a click colors it (#2353)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await activateSmalrubotS1Extension();
-        await toggleStuduinoMode();
+        await chooseMode(true);
         await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not open');
         await clickByTestId('studuino-port-settings-assign');
         await driver.wait(

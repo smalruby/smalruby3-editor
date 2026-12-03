@@ -143,6 +143,10 @@ src/components/*
 !src/components/studuino-mode-switch-dialog/**
 !src/components/studuino-write-modal/
 !src/components/studuino-write-modal/**
+!src/components/studuino-mode-menu/
+!src/components/studuino-mode-menu/**
+!src/components/studuino-flag-chip/
+!src/components/studuino-flag-chip/**
 !src/components/mobile-bottom-tabs/
 !src/components/mobile-bottom-tabs/**
 !src/components/mobile-drawer/
@@ -640,6 +644,7 @@ test/unit/components/*
 !test/unit/components/genai-answer-steps-words.test.jsx
 !test/unit/components/extension-button-dncl.test.jsx
 !test/unit/components/extension-button-studuino.test.jsx
+!test/unit/components/studuino-mode-menu.test.jsx
 !test/unit/components/connected-step.test.jsx
 !test/unit/components/lesson-completed-toast.test.jsx
 !test/unit/components/lesson-completed-quiz.test.jsx
