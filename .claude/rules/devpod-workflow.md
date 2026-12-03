@@ -29,7 +29,7 @@ iTerm2 > Preferences > General > Selection >
 - コンテナの `GH_TOKEN` は、**公開リポジトリを読むだけの PAT**（ホストの `~/.config/smalruby-gh/container-token`）。
   人間の普段の gh のトークン（`gh auth token`）はコンテナに渡さない。`~/.config/gh` もマウントしない。
 - 書きこみ（コミット・push・PR・コメント）は Bot（`bin/bot-git` / `bin/bot-gh`）だけ。素の `git push` は失敗してよい。
-- 人間の名義の push（`/education`・Bot が push できない workflow のファイル）は、ホスト用の clone で行う。
+- 人間の名義の push（Bot が push できない workflow のファイル）は、ホスト用の clone で行う。private の `education` はコンテナに入れない。
 - なぜ: autopilot の worker は root で動き、操られるとコンテナの中のトークンを読める（脅威の洗い出しの T15）。
 
 ## egress allowlist firewall (重要・セキュリティ)

@@ -94,10 +94,8 @@
         // 関連 OSS の参照 (smalruby/ruby-sdl2, scratchfoundation/scratch-editor 等)
         // ,"source=${localEnv:HOME}/ghq,target=/ghq,type=bind"
 
-        // private の教材リポジトリ (smalruby/education。試験・採点・内部資料)。
-        // ホストの置き場所に合わせて source を直す。/app (このリポジトリ) とは別の git なので、
-        // 試験・採点のものはこちらで扱う (.claude/rules/education-content.md)。
-        // ,"source=${localEnv:HOME}/work/smalruby/education,target=/education,type=bind"
+        // private の教材リポジトリ (smalruby/education) はマウントしない。試験の解答などを、
+        // 公開リポジトリの文で操られうる worker に読ませないため (.claude/rules/education-content.md)。
 
         // ---- GitHub App bot (autopilot / bot 名義コミット) ----
         // bot 設定 (~/.config/smalruby-bot/config = APP_ID / INSTALLATION_ID /

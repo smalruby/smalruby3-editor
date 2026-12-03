@@ -3,6 +3,14 @@
 コンテナ（devcontainer）の AI が、コンテナではできない作業（repo の設定・secrets の変更、AWS のコンソール、
 ホストのファイルの操作など、admin の権限が要るもの）を、**ホストで動く Claude** に頼むときの決まり。
 
+## 方針: コンテナの中のものは取られる前提（2026-12-04 に人間と決めた）
+
+- コンテナ（autopilot が動く場所）には、**機密情報を極力置かない**。置くのは、取られても被害が小さく、すぐ取り消せるものだけ
+  （Bot の短い期限のトークンと、それを出すための SSO・公開リポジトリを読むだけの PAT・Claude のログイン）。
+- コンテナの守り（firewall・権限を外すこと・トークンを worker の環境から外すこと）は、**破られる前提**の速度を落とす仕組みとして扱う。
+  守りがあるからといって、機密をコンテナに持ちこまない。
+- 機密（admin の権限・本番のデータ・試験の解答・生徒の情報・公開しない経営の資料）は、ホストだけに置く。
+
 ## コンテナとホストの役割（2026-12-04 に人間と決めた）
 
 | 場所 | すること | しないこと |
@@ -15,8 +23,7 @@
 
 ## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
 
-コンテナと共有している checkout（ホストの `~/work/smalruby/smalruby3-editor`。コンテナでは `/app`）と education の checkout
-（コンテナの `/education`。いまは `/app/notes/education` への symlink で、ホストでは `~/work/smalruby/smalruby3-editor/notes/education`）は、
+コンテナと共有している checkout（ホストの `~/work/smalruby/smalruby3-editor`。コンテナでは `/app`）は、
 コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
 書きかえられた hooks（`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
 **ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
@@ -24,14 +31,13 @@
 | 置き場（ホスト） | 使いかた |
 |---|---|
 | `~/work/smalruby/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`。devpod にマウントしない |
-| `~/work/smalruby/education-host` | `education` の push。devpod にマウントしない |
-| `~/work/smalruby/smalruby3-editor`（`notes/education` を含む・共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
+| `~/work/smalruby/education` | private の `education`。**ホストだけ**で扱い、devpod にマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
+| `~/work/smalruby/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
 
-- **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ:
-  `git -C ~/work/smalruby/education-host fetch ~/work/smalruby/smalruby3-editor/notes/education main` → `git log -p HEAD..FETCH_HEAD` で中身を読んでから
-  merge して push する。取り込み側の git は、相手の repo の `.git/config` と hooks を使わない。
-- Bot が push できない workflow のファイル（`.github/workflows/`・`.github/actions/`）の変更も同じ形にする。コンテナの AI が
-  ブランチをコミットまで作り、ホスト用の clone がそのブランチを取りこみ、差分を人間が読んでから人間の名義で push する。
+- **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ。Bot が push できない
+  workflow のファイル（`.github/workflows/`・`.github/actions/`）の変更がこれにあたる。コンテナの AI がブランチをコミットまで作り、
+  ホスト用の clone で `git fetch ~/work/smalruby/smalruby3-editor <ブランチ>` → `git log -p HEAD..FETCH_HEAD` で中身を読んでから、
+  人間の名義で push する。取り込み側の git は、相手の repo の `.git/config` と hooks を使わない。
   PR は Bot で開く（`.claude/rules/github-app-bot.md`）。
 - ホストの Claude は、ホスト用の clone で起動する。指示書は共有の `notes/host-handoff/` から読む（読むだけ）。
   `RESULT.md` も同じ場所に書く。

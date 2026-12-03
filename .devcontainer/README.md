@@ -358,7 +358,6 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | ホスト側 | コンテナ内 | 用途 |
 |---|---|---|
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
-| `~/work/smalruby/education` | `/education` | private の教材リポジトリ（試験・採点・内部資料）。詳細は下記 |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot 設定 (非秘密)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
 | `~/.claude/settings.json` | 同上 (ro) | Claude Code グローバル設定 (host で編集、container は読むだけ) |
@@ -367,26 +366,11 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
 | `~/.claude/projects/-app` | `/root/.claude/projects/-app` (rw) | このプロジェクト固有 memory (host と共有) |
 
-### private の教材リポジトリ（`/education`）
+### private の教材リポジトリ（education）はマウントしない
 
-教材のうち公開しないもの（期末試験の問題・解答・採点・生徒の提出物・打ち合わせの資料）は、
-このリポジトリではなく private の `smalruby/education` に置く（分け方は `.claude/rules/education-content.md`）。
-devpod では `/app` と並べて `/education` に置き、AI と人間が同じコンテナから両方を扱う。
-
-1. ホストに clone する（例: `~/work/smalruby/education`）。
-2. `devcontainer.json` の `/education` の行をアンコメントし、`source` をホストの置き場所に合わせる。
-3. devcontainer を作り直す（`bin/devpod-up-checked --recreate`）。
-   コンテナの中ではコミットまで（人間の名義の plain `git`）。**push はホストで行う**。コンテナの
-   `GH_TOKEN` は読むだけで、`/education` はコンテナから書きかえられるので、ホストではこの checkout で
-   git を動かさず、ホスト用の clone に取りこんでから push する（`.claude/rules/host-handoff.md` の「ホスト用の clone」）。
-4. 確かめる: `git -C /education status`・`git -C /education remote -v`。
-
-`/education` は rw でマウントする（作業するリポジトリなので）。認証のファイルは置かない。
-
-Claude Code からは、`post-create.sh` が `~/.bash_profile` に入れる alias（`claude --add-dir /education`）と
-`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` で扱う。こうすると `/education` を読み書きでき、
-`/education/CLAUDE.md` と `.claude/rules` も読み込まれる。設定ファイルの `permissions.additionalDirectories` では
-読み書きだけができて、`CLAUDE.md` は読み込まれないので使わない。autopilot の worker には渡さない。
+教材のうち公開しないもの（期末試験の問題・解答・採点・打ち合わせの資料）は、private の `smalruby/education` に置き、
+**ホストだけ**で扱う（分け方は `.claude/rules/education-content.md`）。devcontainer にはマウントせず、`/app` の中にも置かない。
+コンテナの中のものは、公開リポジトリの文に操られた worker に読まれる前提で扱うため。
 
 ### Claude Code 認証は **マウントしない** (重要)
 
