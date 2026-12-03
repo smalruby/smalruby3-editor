@@ -998,6 +998,20 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
   モニタに表示する。ボタンは**認証ページを別タブで自動オープン**し、**コードはコピー
   ボタン**付きで出す。ホストのブラウザでコードを承認すれば `aws sso login` が完了し、
   次の認証ヘルスチェックで **auto-resume** する（`onSuccess` で即時再チェック）。
+- **承認するのは `smalruby-devcontainer` のユーザー**: コンテナの AWS は、Bot の鍵だけを読めるユーザー
+  `smalruby-devcontainer`（permission set `SmalrubyBotKeyReader`）でログインする（管理者の作業はホスト・
+  `.claude/rules/host-handoff.md`）。device code の承認は、ブラウザに残った管理者のサインインでも通ってしまうので、
+  認証ページは**プライベートウィンドウ**で開いて承認する（モニタの再接続の文にも出す）。
+- **管理者で承認されたらログアウトする**（脅威 T12）: daemon は認証ヘルスチェック・起動待ちの確かめ直し
+  （再接続の成功のあとも含む）で、SSO のトークンが新しくなったら `aws sts get-caller-identity --profile smalruby`
+  のロールと、`aws sso list-account-roles` で取れるロールの一覧を見る。期待するロール以外でログインしていた・
+  期待するロール以外も取れる（切りかえれば管理者を取れる）・期待するロールを持たないユーザーのどれかなら、
+  `aws sso logout` して auth の pause にし、モニタに「管理者のユーザーで承認されました（ログアウト済み）」と
+  承認し直す手順を出す（`notice: "sso-wrong-user"`）。正しいユーザーで承認し直すと再開する。確かめるのは
+  トークンが変わったときだけ（判定はトークンの要約ごとに覚える）。失効・ネットワーク断・ロールの一覧を取れない
+  ときは判断できないとしてログアウトせず、ok とも覚えずに次の確かめで確かめ直す。判定は `phases.js` の `ssoIdentityVerdict` / `ssoCheckAction`、aws の呼び出しは
+  `src/sso-identity.js`。期待するロールは env `AUTOPILOT_SSO_EXPECTED_ROLE`（既定 `SmalrubyBotKeyReader`。
+  空・`off` で確かめない。別の AWS 組織で動かす fork 向け）。
 - **SSO が切れたままでも起動できる（起動待ち）**: devpod の再起動直後のように、起動の時点で
   bot トークンが取れないときも daemon は落ちない。先に Web モニタを立て、**起動待ち**
   （`booting: true` + `pausedBy: "auth"`・状態ピル **`SSO 待ち`**）として
