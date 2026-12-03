@@ -8,6 +8,7 @@
 import { defineMessages } from 'react-intl';
 import encoding from './ruby-generator/encoding';
 import variableNames from './ruby-generator/variables';
+import { rubyMarkersOf } from './ruby-markers';
 import { indexEventOf, indexedByAddBlock, shownIndex, shownValue } from './runtime-warnings';
 
 const messages = defineMessages({
@@ -161,6 +162,45 @@ const DESCRIBERS = {};
 const NAMES = encoding(variableNames({}));
 
 /**
+ * A text in quotes as Ruby writes it (`"say \"hi\""`).
+ * @param {string} text - The text.
+ * @returns {string} The text in quotes.
+ */
+const rubyQuote = (text) => NAMES.quote_(text);
+
+/**
+ * An index as the Ruby tab writes it: counted from 0, a text in Ruby quotes.
+ * @param {*} vmIndex - The index the block got.
+ * @returns {string} The index to show.
+ */
+const rubyIndex = (vmIndex) => shownIndex(vmIndex, 0, rubyQuote);
+
+/**
+ * A value as the Ruby tab writes it: a number as it is, a text in Ruby quotes.
+ * @param {*} value - The value a block got.
+ * @returns {string} The value to show.
+ */
+const rubyValue = (value) => shownValue(value, rubyQuote);
+
+/** The start of the markers the conversion puts on the list blocks of a hash (`@ruby:hash:get:sym`). */
+const HASH_MARKER = '@ruby:hash:';
+
+/**
+ * Whether a block is a part of a hash of Ruby (`@h[:a]`, `@h[:a] = 1`). Scratch has no hash, so
+ * the conversion makes it of a list of keys and a list of values (docs/ruby-editor/bridging-patterns.md),
+ * and a key that is not in the hash reaches their blocks as the index 0. Ruby gives nil there
+ * (`@h[:x]`), or adds the key (`@h[:x] = 1`), so it is not a mistake to tell.
+ * @param {?object} target - The target the block ran on.
+ * @param {?string} blockId - The id of the block.
+ * @returns {boolean} true if the block has a marker of a hash.
+ */
+const isHashBlock = (target, blockId) => {
+    const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
+    const comment = block && block.comment && target.comments ? target.comments[block.comment] : null;
+    return !!comment && rubyMarkersOf(comment.text).some((marker) => marker.startsWith(HASH_MARKER));
+};
+
+/**
  * Find a variable or a list of a sprite or of the stage, by its id or (when the id is not
  * known) by its name.
  * @param {object} targets - The targets.
@@ -226,7 +266,7 @@ const stringOfLetterBlock = (targets, blockId) => {
         const field = source.fields.VARIABLE;
         return rubyVariableName(targets, { id: field.id, name: field.value, type: '' });
     }
-    if (source.opcode === 'text' && source.fields.TEXT) return NAMES.quote_(source.fields.TEXT.value);
+    if (source.opcode === 'text' && source.fields.TEXT) return rubyQuote(source.fields.TEXT.value);
     return null;
 };
 
@@ -267,7 +307,7 @@ DESCRIBERS.indexOutOfRange = (event, { targets }) => {
     const isString = kind === 'string';
     // Insert can add one past the end.
     const count = operation === 'insert' ? length + 1 : length;
-    const shown = shownIndex(index, 0);
+    const shown = rubyIndex(index);
     return {
         message: messages.indexOutOfRange,
         values: {
@@ -288,8 +328,8 @@ DESCRIBERS.indexNotInteger = (event, { targets }) => {
     const { kind, index, used } = event.values;
     const text = String(index).trim();
     const isNumber = text !== '' && !Number.isNaN(Number(text));
-    const shown = shownIndex(index, 0);
-    const usedShown = shownIndex(used, 0);
+    const shown = rubyIndex(index);
+    const usedShown = rubyIndex(used);
     const name = nameOfIndexed(event, targets);
     let note = null;
     if (!isNumber) {
@@ -338,7 +378,7 @@ const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '%
  * @returns {string} The calculation.
  */
 const calculationText = ({ operation, left, right }) =>
-    `${shownValue(left)} ${OPERATORS[operation] || operation} ${shownValue(right)}`;
+    `${rubyValue(left)} ${OPERATORS[operation] || operation} ${rubyValue(right)}`;
 
 /**
  * Whether a value is an integer as Ruby writes it (`7`, `"7"`), not a decimal (`7.5`, `"7.0"`).
@@ -373,7 +413,7 @@ DESCRIBERS.textInCalculation = (event, { targets }) => {
         // It is the index the student wrote, so tell it as an index that is not a number (C2).
         return { ...DESCRIBERS.indexNotInteger(indexEventOf(indexed, left), { targets }), checkId: 'C2' };
     }
-    const shown = notNumber.map((side) => shownValue(side === 'left' ? left : right));
+    const shown = notNumber.map((side) => rubyValue(side === 'left' ? left : right));
     return {
         message: messages.textInCalculation,
         values: { count: shown.length === 2 ? 'two' : 'one', first: shown[0], second: shown[1] || '' },
@@ -395,7 +435,7 @@ const rubyToI = (text) => {
 
 DESCRIBERS.textToInteger = (event) => {
     const { source, value, result } = event.values;
-    const shown = shownValue(String(value));
+    const shown = rubyValue(String(value));
     const described = {
         message: messages.textToInteger,
         values: { source: source === 'input' ? 'input' : 'call', value: shown, result: String(result) },
@@ -453,11 +493,12 @@ DESCRIBERS.randomBelowOne = (event) => {
  *     and `variables`, to write the names as Ruby does).
  * @param {?object} [options.stage] - The stage (its variables and lists are `$` in Ruby).
  * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, and `note`:
- *     how Ruby does it, or null), or null when the check has no words in the GUI.
+ *     how Ruby does it, or null), or null when the check has no words in the GUI or the block
+ *     is a part of a hash (`isHashBlock`).
  */
 const describeRubyViolation = (event, { target = null, stage = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
-    if (!describe || !event.values) return null;
+    if (!describe || !event.values || isHashBlock(target, event.blockId)) return null;
     return {
         checkId: event.checkId,
         blockId: event.blockId || null,

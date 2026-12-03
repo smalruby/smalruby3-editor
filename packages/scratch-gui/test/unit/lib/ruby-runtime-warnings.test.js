@@ -39,6 +39,8 @@ const sprite = {
     comments: {
         c1: { text: '@ruby:array:index' },
         c2: { text: '@ruby:lvar:s:1' },
+        c3: { text: '@ruby:hash:get:sym' },
+        c4: { text: 'the user comment\n@ruby:lvar:h:1,@ruby:hash:set:sym' },
     },
     blocks: blocksOf({
         letter: {
@@ -88,6 +90,21 @@ const sprite = {
             inputs: { INDEX: { block: 'plus2' } },
         },
         plus2: { id: 'plus2', opcode: 'operator_add', parent: 'item', comment: 'c1' },
+        // `@h[:x]` and `h[:x] = 1`: the lists of a hash.
+        hashGet: {
+            id: 'hashGet',
+            opcode: 'data_itemoflist',
+            parent: null,
+            comment: 'c3',
+            fields: { LIST: { id: 'l3', value: '_hash_h_values_' } },
+        },
+        hashSet: {
+            id: 'hashSet',
+            opcode: 'data_deleteoflist',
+            parent: null,
+            comment: 'c4',
+            fields: { LIST: { id: 'l4', value: '__hash_h_values__1_' } },
+        },
     }),
 };
 
@@ -358,6 +375,25 @@ describe('describeRubyViolation', () => {
     test('gives null for a check without words', () => {
         expect(describeRubyViolation({ checkId: 'C9', message: 'unknown', values: {} })).toBeNull();
         expect(describeRubyViolation(null)).toBeNull();
+    });
+
+    test('gives null for the lists of a hash, where a key not in it is the index 0', () => {
+        // `@h[:x]` is nil in Ruby, and `h[:x] = 1` adds the key: neither is a mistake.
+        const read = { ...listEvent('read', 0, 2, '_hash_h_values_'), blockId: 'hashGet' };
+        const set = { ...listEvent('delete', 0, 2, '__hash_h_values__1_'), blockId: 'hashSet' };
+        expect(describeRubyViolation(read, targets)).toBeNull();
+        expect(describeRubyViolation(set, targets)).toBeNull();
+        expect(describeRubyViolation(listEvent('read', 0, 2), targets)).not.toBeNull();
+    });
+
+    test('quotes a text as Ruby does', () => {
+        const event = {
+            checkId: 'C5',
+            message: 'textToInteger',
+            blockId: 'floor',
+            values: { source: 'to_i', value: 'say "hi"', result: '0' },
+        };
+        expect(text(event)).toBe('"say \\"hi\\"".to_i: "say \\"hi\\"" is not a number. It goes on with 0.');
     });
 
     test('has the words in ja-Hira', () => {

@@ -8,18 +8,27 @@
 import { rubyMarkersOf } from './ruby-markers';
 
 /**
+ * A text in quotes, as it is (the Japanese mode). The Ruby mode passes the quote of the Ruby
+ * generator instead, which escapes a quote and a backslash as Ruby does (`"say \"hi\""`).
+ * @param {string} text - The text.
+ * @returns {string} The text in quotes.
+ */
+const plainQuote = (text) => `"${text}"`;
+
+/**
  * The index as the program counts it. The VM index starts at 1; the program counts
  * from 0, or (only in the Japanese mode) from 1.
  * @param {*} vmIndex - The index the block got.
  * @param {number} indexBase - Where the indexes of the program start (0 or 1).
+ * @param {function(string): string} [quote] - How to put a text in quotes.
  * @returns {string} The index to show.
  */
-const shownIndex = (vmIndex, indexBase) => {
+const shownIndex = (vmIndex, indexBase, quote = plainQuote) => {
     const text = String(vmIndex).trim();
     const number = Number(text);
     if (text === '' || !Number.isFinite(number)) {
         // A text that is not a number is shown in quotes as it is written (`A["x"]`, `A[""]`).
-        return typeof vmIndex === 'string' ? `"${vmIndex}"` : String(vmIndex);
+        return typeof vmIndex === 'string' ? quote(vmIndex) : String(vmIndex);
     }
     return String(number - 1 + indexBase);
 };
@@ -29,12 +38,13 @@ const shownIndex = (vmIndex, indexBase) => {
  * A number written in a block or kept in a variable reaches the block as a text (`"7"`),
  * so a text the blocks read as a number is shown as the number (`7 / 0`, not `"7" / "0"`).
  * @param {*} value - The value a block got.
+ * @param {function(string): string} [quote] - How to put a text in quotes.
  * @returns {string} The value to show.
  */
-const shownValue = (value) => {
+const shownValue = (value, quote = plainQuote) => {
     if (typeof value !== 'string') return String(value);
     const text = value.trim();
-    return text === '' || Number.isNaN(Number(text)) ? `"${value}"` : text;
+    return text === '' || Number.isNaN(Number(text)) ? quote(value) : text;
 };
 
 /** The marker the conversion puts on the "+ 1" of an index counted from 0 (`variable-hash-ops.js`). */
