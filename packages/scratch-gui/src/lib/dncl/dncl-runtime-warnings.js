@@ -62,6 +62,20 @@ const messages = defineMessages({
             '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
         description: 'A warning in the console when the n of 乱数(n) (a random number) is less than 1 (check C7)',
     },
+    cloneLimit: {
+        id: 'gui.dnclRuntimeWarning.cloneLimit',
+        defaultMessage:
+            'There can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+        description:
+            'A warning in the console when a block makes a clone with the most clones already (check C9). The Japanese mode cannot write the block, so the warning does not show it',
+    },
+    nameNotFound: {
+        id: 'gui.dnclRuntimeWarning.nameNotFound',
+        defaultMessage:
+            '{kind, select, message {No script receives the message {name}.} costume {There is no costume {name}.} backdrop {There is no backdrop {name}.} sound {There is no sound {name}.} other {There is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
+        description:
+            'A warning in the console when a costume, a backdrop, a sound or a sprite of a name is not there, or no script receives a message (check C10). The Japanese mode cannot write the block, so the warning does not show it',
+    },
     aString: {
         id: 'gui.dnclRuntimeWarning.aString',
         defaultMessage: 'the string',
@@ -236,6 +250,30 @@ DESCRIBERS.randomBelowOne = (event) => {
     };
 };
 
+// C9 and C10: the Japanese mode cannot write these blocks (looks, sound, events, sensing and
+// clones), but the other sprites of a project can have them. The words do not write the block.
+
+DESCRIBERS.cloneLimit = (event) => ({
+    message: messages.cloneLimit,
+    values: { limit: String(event.values.limit) },
+    withoutExpression: true,
+});
+
+DESCRIBERS.nameNotFound = (event) => {
+    const { kind, name, result } = event.values;
+    const hasResult = typeof result !== 'undefined';
+    return {
+        message: messages.nameNotFound,
+        values: {
+            kind,
+            name: `"${name}"`,
+            result: hasResult ? 'value' : 'none',
+            value: hasResult ? String(result) : '',
+        },
+        withoutExpression: true,
+    };
+};
+
 /**
  * What a violation the VM reported means, ready to be put in words.
  * @param {object} event - The `SMALRUBY_RUNTIME_CHECK_VIOLATION` event of the VM.
@@ -263,6 +301,7 @@ const describeViolation = (event, { indexBase = 0, blocks = null, comments = nul
  * @returns {string} The words.
  */
 const runtimeWarningText = (described, intl) => {
+    if (described.withoutExpression) return intl.formatMessage(described.message, described.values);
     if (described.expression) {
         // A calculation: the warning tells it with its values, not with a name.
         return intl.formatMessage(described.message, { ...described.values, expression: described.expression });

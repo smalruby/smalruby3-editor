@@ -2459,6 +2459,10 @@ export default {
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
     'gui.rubyRuntimeWarning.indexOutOfRange':
         '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は 0 から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
@@ -2476,6 +2480,10 @@ export default {
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.rubyRuntimeWarning.randomBelowOne':
         '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
     'gui.rubyRuntimeWarnings.title': '実行時の警告',
     'gui.rubyRuntimeWarnings.none': '警告はありません',

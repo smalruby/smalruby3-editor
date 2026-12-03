@@ -2094,6 +2094,10 @@ export default {
         '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'There can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {No script receives the message {name}.} costume {There is no costume {name}.} backdrop {There is no backdrop {name}.} sound {There is no sound {name}.} other {There is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
     'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.rubyRuntimeWarning.indexOutOfRange':
         '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from 0 to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
@@ -2111,6 +2115,10 @@ export default {
         '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
     'gui.rubyRuntimeWarning.randomBelowOne':
         '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: there can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
     'gui.rubyRuntimeWarning.withNote': '{warning} {note}',
     'gui.rubyRuntimeWarnings.title': 'Runtime warnings',
     'gui.rubyRuntimeWarnings.none': 'No warnings.',

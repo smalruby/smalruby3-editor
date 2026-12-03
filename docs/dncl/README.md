@@ -538,6 +538,8 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | C5 | 数として読めない文字を整数にする。`整数(x)`（`.to_i`）と `切り捨て(x)` は「切り下げ」のブロックで、文字全体が数でないと 0（Ruby の `"12abc".to_i` は 12）。`【整数を入力】` は先頭の数字を読む（全角も）ので、先頭に数字が無いときだけ | `operator_mathop`（`floor`）・`smalrubyConsole_inputInteger` | `source`（`to_i` / `floor` / `input`。`to_i` はコメントの `@ruby:method:to_i` で見分ける）・`value`・`result` |
 | C6 | 負の数の平方根。ブロックは NaN で続ける | `operator_mathop`（`sqrt`） | `value`・`result` |
 | C7 | `乱数(n)` の n が 1 より小さい。ブロック「0 から (n - 1) までの乱数」は 0 以下の数を出す（Ruby の `rand(0)` は小数、`rand(-5)` は 0〜4）。`乱数(n)` から来たブロック（コメントの `@ruby:rand:n`）だけ。目印は「0 から負の数まで」のときだけ探す | `operator_random` | `n`・`to`（ブロックが使った終わり） |
+| C9 | クローンの上限（300 個。`Runtime.MAX_CLONES`）を超えて作ろうとした。ブロックは何も作らない。名前のスプライトが無いときは C10。ステージはもともと自分のクローンを作らない | `control_create_clone_of` | `name`（クローンにするもの。自分なら `_myself_`）・`limit` |
+| C10 | 無い名前を指した。コスチューム・背景・音・スプライトが無い、またはメッセージを受け取るスクリプトが無い。ブロックは何もしない（「〜に触れた」は false、「〜までの距離」は 10000、「〜の x 座標」などは 0）。名前の探し方はそれぞれのブロックと同じ（番号・数として読める文字・「次のコスチューム」「マウスのポインター」などメニューのことばは知らせない。メッセージの名前は大文字・小文字を区別しない）。「〜して待つ」のブロックは、待っているあいだは判定しない | `looks_switchcostumeto`・`looks_switchbackdropto`・`looks_switchbackdroptoandwait`・`sound_play`・`sound_playuntildone`・`event_broadcast`・`event_broadcastandwait`・`motion_goto`・`motion_glideto`・`motion_pointtowards`・`control_create_clone_of`・`sensing_touchingobject`・`sensing_distanceto`・`sensing_of` | `kind`（`costume` / `backdrop` / `sound` / `sprite` / `message`）・`name`・`result`（値のブロックのとき） |
 
 GUI の文（`gui.dnclRuntimeWarning.*`）:
 
@@ -551,6 +553,11 @@ GUI の文（`gui.dnclRuntimeWarning.*`）:
 | C5 | `textToInteger` | `整数("12abc"): "12abc" は数ではありません。0 として続けます。`（入力は「`【整数を入力】: 入力された "abc" は整数として読めません。0 として続けます。`」） |
 | C6 | `sqrtOfNegative` | `平方根(-4): 負の数 -4 の平方根は求められません。NaN として続けます。` |
 | C7 | `randomBelowOne` | `乱数(0): 乱数(n) の n は 1 以上にします。n が 0 なので、0 から -1 までの乱数として続けます。` |
+| C9 | `cloneLimit` | `クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。` |
+| C10 | `nameNotFound` | `スプライト "Dog" はありません。false として続けます。`（コスチューム・背景・音は「コスチューム "x" はありません。何もせずに続けます。」、メッセージは「メッセージ "x" を受け取るスクリプトがありません。…」） |
+
+C9・C10 のブロック（見た目・音・イベント・調べる・クローン）は日本語では書けないが、作品のほかのスプライトが持っていることがある。
+そのため、文はブロックを書かずに、何が無いかだけを書く（`withoutExpression`）。
 
 計算の警告（C3〜C7）は名前ではなく、式を値で書いて出す（`described.expression`。数として読めない文字は引用符を付ける。ブロックに書いた数・変数の数は文字 `"7"` として届くが、数として読めるので `7` と出す）。行番号でどの行かが分かり、値で何が入ったかが分かる。
 `÷` は「切り下げ」の中の割り算のブロックなので、`/` で出す。
