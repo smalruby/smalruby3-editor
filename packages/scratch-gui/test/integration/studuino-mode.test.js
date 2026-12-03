@@ -103,37 +103,45 @@ describe('Studuino mode', () => {
     test('the port settings keep the assigned parts', async () => {
         await loadUri(uri);
         await activateSmalrubotS1Extension();
-        await driver.wait(() => existsByTestId('menu-smalrubot-s1'), 5000, 'ArtecRobo menu is not shown');
-        await clickByTestId('menu-smalrubot-s1');
-        await driver.wait(
-            () => existsByTestId('menu-smalrubot-s1-port-settings'),
-            5000,
-            'Port settings item missing',
-        );
-        await clickByTestId('menu-smalrubot-s1-port-settings');
+        const openFromMenu = async (message) => {
+            await driver.wait(() => existsByTestId('menu-smalrubot-s1'), 5000, 'ArtecRobo menu is not shown');
+            await clickByTestId('menu-smalrubot-s1');
+            await driver.wait(
+                () => existsByTestId('menu-smalrubot-s1-port-settings'),
+                5000,
+                'Port settings item missing',
+            );
+            await clickByTestId('menu-smalrubot-s1-port-settings');
+            await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, message);
+        };
+        const closed = () =>
+            driver.wait(
+                async () => !(await existsByTestId('studuino-port-settings-modal')),
+                5000,
+                'Port settings did not close',
+            );
+
+        // 通常モードは確かめるだけ（#2867）
+        await openFromMenu('Port settings did not open');
+        expect(await existsByTestId('studuino-port-settings-assign')).toBe(false);
+        expect(await existsByTestId('studuino-port-settings-readonly-note')).toBe(true);
+        await clickByTestId('studuino-port-settings-close');
+        await closed();
+
+        // Studuino モードでは、ポートを押して写真のタイルで選び、［決定］で反映する
+        await toggleStuduinoMode();
         await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not open');
-
-        // React の onChange に届くように、ネイティブの setter で値を入れて change を送る
-        await driver.executeScript(
-            `const s = document.querySelector('[data-testid="studuino-port-settings-port-d9"]');` +
-                `Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'servo_motor');` +
-                `s.dispatchEvent(new Event('change', { bubbles: true }));`,
-        );
+        await clickByTestId('studuino-port-settings-port-d9');
+        await driver.wait(() => existsByTestId('studuino-port-settings-part-servo_motor'), 5000, 'Tiles missing');
+        await clickByTestId('studuino-port-settings-part-servo_motor');
         await clickByTestId('studuino-port-settings-assign');
-        await sleep(500);
+        await closed();
 
-        await clickByTestId('menu-smalrubot-s1');
-        await driver.wait(
-            () => existsByTestId('menu-smalrubot-s1-port-settings'),
-            5000,
-            'Port settings item missing',
+        await openFromMenu('Port settings did not reopen');
+        const part = await driver.executeScript(
+            `return document.querySelector('[data-testid="studuino-port-settings-port-d9"]').dataset.part`,
         );
-        await clickByTestId('menu-smalrubot-s1-port-settings');
-        await driver.wait(() => existsByTestId('studuino-port-settings-modal'), 5000, 'Port settings did not reopen');
-        const value = await driver.executeScript(
-            `return document.querySelector('[data-testid="studuino-port-settings-port-d9"]').value`,
-        );
-        expect(value).toBe('servo_motor');
+        expect(part).toBe('servo_motor');
         // 本文は不透明（青いオーバーレイが透けない）
         const background = await driver.executeScript(
             `return getComputedStyle(document.querySelector('[data-testid="studuino-port-settings-modal"]')).backgroundColor`,

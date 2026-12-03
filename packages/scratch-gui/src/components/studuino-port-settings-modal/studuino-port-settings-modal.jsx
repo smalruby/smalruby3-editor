@@ -1,11 +1,13 @@
-// 入出力の設定のモーダル（#2215・S2・S14）。ポートは基板で決まっているので、ポートごとにつなぐ部品を
-// ドロップダウンから選ぶ。左に出力（D2〜D12 = サーボモーター・M1/M2 = DC モーター）、まん中に基板の絵、
-// 右に入力・出力（A0〜A7）。補正値（サーボの角度のずれ・DC モーターの速さの割合）は、その部品を選んだ
-// ポートの行に出す。画面は独自に描く（本家の画面・写真は写さない）。基板の絵（studuino-board.png）は
+// 入出力の設定のモーダル（#2215・S2・S14・#2867）。ポートは基板で決まっているので、ポートを押すと、
+// そのポートにつなげる部品が写真のタイルで並ぶ（写真の無い部品は絵）。左に出力（D2〜D12 = サーボモーター・
+// M1/M2 = DC モーター）、まん中に基板の絵と本体の写真、右に入力・出力（A0〜A7）。補正値（サーボの角度のずれ・
+// DC モーターの速さの割合）は、開いたポートのタイルの下に出す。通常モードはまだこの設定を使わないので、
+// 「確かめる」だけの画面にする（readOnly。選ぶ欄もボタンも出さない）。画面は独自に描く（本家の画面・写真は写さない）。基板の絵（studuino-board.png）は
 // 生成 AI で描いた絵から、背景の飾りと会社のロゴに見える形を消して基板だけにしたもの（S15。アーテック社の
 // 絵や写真は使わない）。
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import {
@@ -16,6 +18,8 @@ import {
     partsForPort,
 } from '../../lib/studuino-port-settings';
 import Box from '../box/box.jsx';
+import PartPicture from './part-picture.jsx';
+import boardPhoto from './parts/board.jpg';
 import boardImage from './studuino-board.png';
 import styles from './studuino-port-settings-modal.css';
 
@@ -24,6 +28,16 @@ const messages = defineMessages({
         defaultMessage: 'Port Settings',
         description: 'Title of the Studuino port settings modal',
         id: 'gui.studuinoPortSettings.title',
+    },
+    checkTitle: {
+        defaultMessage: 'Check Ports',
+        description: 'Title of the Studuino port settings modal in the normal mode (check only)',
+        id: 'gui.studuinoPortSettings.checkTitle',
+    },
+    pickerTitle: {
+        defaultMessage: 'Choose the part connected to {port}',
+        description: 'Heading of the part tiles of a Studuino port',
+        id: 'gui.studuinoPortSettings.pickerTitle',
     },
     none: {
         defaultMessage: 'Not connected',
@@ -91,35 +105,95 @@ const partMessages = defineMessages({
     },
 });
 
-const PortRow = ({ port, settings, onChangePart, onChangeCalibration }) => {
+const portTestId = (port) => port.toLowerCase();
+
+const PortSlot = ({ expanded, kind, port, readOnly, onToggle }) => {
     const intl = useIntl();
+    const handleClick = useCallback(() => onToggle(port), [onToggle, port]);
+    const name = intl.formatMessage(kind ? partMessages[kind] : messages.none);
+    const content = (
+        <>
+            <span className={styles.slotPort}>{port}</span>
+            <PartPicture kind={kind} size="small" />
+            <span className={styles.slotName}>{name}</span>
+        </>
+    );
+    const common = {
+        className: classNames(styles.slot, {
+            [styles.slotEmpty]: !kind,
+            [styles.slotReadOnly]: readOnly,
+            [styles.slotExpanded]: expanded,
+        }),
+        'data-part': kind,
+        'data-testid': `studuino-port-settings-port-${portTestId(port)}`,
+    };
+    if (readOnly) return <div {...common}>{content}</div>;
+    return (
+        <button aria-expanded={expanded} type="button" onClick={handleClick} {...common}>
+            {content}
+        </button>
+    );
+};
+
+PortSlot.propTypes = {
+    expanded: PropTypes.bool,
+    kind: PropTypes.string.isRequired,
+    onToggle: PropTypes.func.isRequired,
+    port: PropTypes.string.isRequired,
+    readOnly: PropTypes.bool,
+};
+
+const PartTile = ({ kind, port, selected, onChoose }) => {
+    const intl = useIntl();
+    const handleClick = useCallback(() => onChoose(port, kind), [onChoose, port, kind]);
+    return (
+        <button
+            aria-pressed={selected}
+            className={classNames(styles.tile, { [styles.tileSelected]: selected })}
+            data-testid={`studuino-port-settings-part-${kind || 'none'}`}
+            type="button"
+            onClick={handleClick}
+        >
+            <PartPicture kind={kind} />
+            <span className={styles.tileName}>{intl.formatMessage(kind ? partMessages[kind] : messages.none)}</span>
+        </button>
+    );
+};
+
+PartTile.propTypes = {
+    kind: PropTypes.string.isRequired,
+    onChoose: PropTypes.func.isRequired,
+    port: PropTypes.string.isRequired,
+    selected: PropTypes.bool,
+};
+
+const PartPicker = ({ port, settings, onChangeCalibration, onChoose }) => {
+    const intl = useIntl();
+    const ref = useRef(null);
     const kind = settings.ports[port] || '';
     const calibration = calibrationFor(port, settings.ports[port]);
-    const testId = port.toLowerCase();
-    const handleChangePart = useCallback((e) => onChangePart(port, e.target.value), [onChangePart, port]);
     const handleChangeCalibration = useCallback(
         (e) => onChangeCalibration(port, e.target.value),
         [onChangeCalibration, port],
     );
+    // 授業 PC（1300×600）では本文がスクロールするので、開いたタイルを見える所へ寄せる
+    useEffect(() => {
+        if (ref.current && ref.current.scrollIntoView) ref.current.scrollIntoView({ block: 'nearest' });
+    }, [port]);
     return (
-        <div className={styles.portRow}>
-            <label className={styles.portName} htmlFor={`studuino-port-${testId}`}>
-                {port}
-            </label>
-            <select
-                className={styles.partSelect}
-                data-testid={`studuino-port-settings-port-${testId}`}
-                id={`studuino-port-${testId}`}
-                value={kind}
-                onChange={handleChangePart}
-            >
-                <option value="">{intl.formatMessage(messages.none)}</option>
-                {partsForPort(port).map((part) => (
-                    <option key={part} value={part}>
-                        {intl.formatMessage(partMessages[part])}
-                    </option>
+        <div className={styles.picker} data-testid="studuino-port-settings-picker" ref={ref}>
+            <div className={styles.pickerTitle}>{intl.formatMessage(messages.pickerTitle, { port })}</div>
+            <div className={styles.tiles}>
+                {['', ...partsForPort(port)].map((part) => (
+                    <PartTile
+                        key={part || 'none'}
+                        kind={part}
+                        port={port}
+                        selected={kind === part}
+                        onChoose={onChoose}
+                    />
                 ))}
-            </select>
+            </div>
             {calibration ? (
                 <label className={styles.calibration}>
                     <span className={styles.calibrationLabel}>
@@ -129,7 +203,7 @@ const PortRow = ({ port, settings, onChangePart, onChangeCalibration }) => {
                     </span>
                     <input
                         className={styles.calibrationInput}
-                        data-testid={`studuino-port-settings-calibration-${testId}`}
+                        data-testid={`studuino-port-settings-calibration-${portTestId(port)}`}
                         max={calibration.range.max}
                         min={calibration.range.min}
                         step={1}
@@ -143,9 +217,9 @@ const PortRow = ({ port, settings, onChangePart, onChangeCalibration }) => {
     );
 };
 
-PortRow.propTypes = {
+PartPicker.propTypes = {
     onChangeCalibration: PropTypes.func.isRequired,
-    onChangePart: PropTypes.func.isRequired,
+    onChoose: PropTypes.func.isRequired,
     port: PropTypes.string.isRequired,
     settings: PropTypes.shape({
         calibration: PropTypes.object.isRequired,
@@ -153,37 +227,183 @@ PortRow.propTypes = {
     }).isRequired,
 };
 
-const StuduinoPortSettingsModal = ({
-    settings,
+const ButtonRow = ({
+    confirmingDiscard,
+    readOnly,
     onAssign,
-    onChangeCalibration,
-    onChangePart,
+    onCancel,
     onClearAll,
     onClose,
+    onDiscard,
+    onKeepEditing,
+}) => {
+    if (readOnly) {
+        return (
+            <div className={styles.buttonRow}>
+                <button
+                    className={styles.primaryButton}
+                    data-testid="studuino-port-settings-close"
+                    type="button"
+                    onClick={onClose}
+                >
+                    <FormattedMessage
+                        defaultMessage="Close"
+                        description="Button to close the Studuino port settings in the normal mode (check only)"
+                        id="gui.studuinoPortSettings.close"
+                    />
+                </button>
+            </div>
+        );
+    }
+    if (confirmingDiscard) {
+        // 変えたまま閉じるときの確認（docs/design-system/components/confirm.md の紫の地の形）
+        return (
+            <div
+                className={styles.discardConfirm}
+                data-testid="studuino-port-settings-discard-confirm"
+                role="alertdialog"
+            >
+                <span className={styles.discardLabel}>
+                    <FormattedMessage
+                        defaultMessage="Throw away the changes?"
+                        description="Confirmation shown when closing the Studuino port settings with changes"
+                        id="gui.studuinoPortSettings.discardConfirm"
+                    />
+                </span>
+                <button
+                    className={styles.discardCancelButton}
+                    data-testid="studuino-port-settings-keep"
+                    type="button"
+                    onClick={onKeepEditing}
+                >
+                    <FormattedMessage
+                        defaultMessage="Keep editing"
+                        description="Button to go back to the Studuino port settings without closing"
+                        id="gui.studuinoPortSettings.keepEditing"
+                    />
+                </button>
+                <button
+                    className={styles.discardConfirmButton}
+                    data-testid="studuino-port-settings-discard"
+                    type="button"
+                    onClick={onDiscard}
+                >
+                    <FormattedMessage
+                        defaultMessage="Throw away and close"
+                        description="Button to close the Studuino port settings throwing away the changes"
+                        id="gui.studuinoPortSettings.discard"
+                    />
+                </button>
+            </div>
+        );
+    }
+    return (
+        <div className={styles.buttonRow}>
+            <button
+                className={styles.linkButton}
+                data-testid="studuino-port-settings-clear-all"
+                type="button"
+                onClick={onClearAll}
+            >
+                <FormattedMessage
+                    defaultMessage="Set all to “Not connected”"
+                    description="Link to set every port of the Studuino to not connected"
+                    id="gui.studuinoPortSettings.clearAll"
+                />
+            </button>
+            <button
+                className={styles.secondaryButton}
+                data-testid="studuino-port-settings-cancel"
+                type="button"
+                onClick={onCancel}
+            >
+                <FormattedMessage
+                    defaultMessage="Cancel"
+                    description="Button to close the Studuino port settings without saving"
+                    id="gui.studuinoPortSettings.cancel"
+                />
+            </button>
+            <button
+                className={styles.primaryButton}
+                data-testid="studuino-port-settings-assign"
+                type="button"
+                onClick={onAssign}
+            >
+                <FormattedMessage
+                    defaultMessage="OK"
+                    description="Button to save the Studuino port settings"
+                    id="gui.studuinoPortSettings.assign"
+                />
+            </button>
+        </div>
+    );
+};
+
+ButtonRow.propTypes = {
+    confirmingDiscard: PropTypes.bool,
+    onAssign: PropTypes.func,
+    onCancel: PropTypes.func,
+    onClearAll: PropTypes.func,
+    onClose: PropTypes.func.isRequired,
+    onDiscard: PropTypes.func,
+    onKeepEditing: PropTypes.func,
+    readOnly: PropTypes.bool,
+};
+
+const StuduinoPortSettingsModal = ({
+    confirmingDiscard,
+    openPort,
+    readOnly,
+    settings,
+    onAssign,
+    onCancel,
+    onChangeCalibration,
+    onChoosePart,
+    onClearAll,
+    onClose,
+    onDiscard,
+    onKeepEditing,
+    onTogglePort,
 }) => {
     const intl = useIntl();
-    const rowProps = { settings, onChangeCalibration, onChangePart };
+    const slots = (ports) =>
+        ports.map((port) => (
+            <PortSlot
+                expanded={!readOnly && openPort === port}
+                key={port}
+                kind={settings.ports[port] || ''}
+                port={port}
+                readOnly={readOnly}
+                onToggle={onTogglePort}
+            />
+        ));
     return (
         <Modal
             className={styles.modalContent}
-            contentLabel={intl.formatMessage(messages.title)}
+            contentLabel={intl.formatMessage(readOnly ? messages.checkTitle : messages.title)}
             id="studuinoPortSettingsModal"
-            onRequestClose={onClose}
+            onRequestClose={readOnly ? onClose : onCancel}
         >
             <Box className={styles.body} data-testid="studuino-port-settings-modal">
-                <p className={styles.description}>
-                    <FormattedMessage
-                        defaultMessage="Choose the part connected to each port of the board. Only the parts you assign appear in the blocks."
-                        description="Description of the Studuino port settings modal"
-                        id="gui.studuinoPortSettings.description"
-                    />
-                </p>
+                {readOnly ? (
+                    <p className={styles.readOnlyNote} data-testid="studuino-port-settings-readonly-note">
+                        <FormattedMessage
+                            defaultMessage="When you run it connected to the PC, the robot uses the fixed ArtecRobo assignment. You cannot change the parts here. To change them, switch to the Studuino mode."
+                            description="Note of the Studuino port settings in the normal mode (check only)"
+                            id="gui.studuinoPortSettings.readOnlyNote"
+                        />
+                    </p>
+                ) : (
+                    <p className={styles.description}>
+                        <FormattedMessage
+                            defaultMessage="Press a port and choose the part connected to it. Only the parts you choose appear in the blocks."
+                            description="Description of the Studuino port settings modal"
+                            id="gui.studuinoPortSettings.description"
+                        />
+                    </p>
+                )}
                 <div className={styles.columns}>
-                    <div className={styles.column}>
-                        {OUTPUT_PORTS.map((port) => (
-                            <PortRow key={port} port={port} {...rowProps} />
-                        ))}
-                    </div>
+                    <div className={styles.column}>{slots(OUTPUT_PORTS)}</div>
                     <div aria-hidden="true" className={styles.board}>
                         <img
                             alt=""
@@ -192,37 +412,28 @@ const StuduinoPortSettingsModal = ({
                             draggable={false}
                             src={boardImage}
                         />
+                        <img alt="" className={styles.boardPhoto} draggable={false} src={boardPhoto} />
                     </div>
-                    <div className={styles.column}>
-                        {INPUT_PORTS.map((port) => (
-                            <PortRow key={port} port={port} {...rowProps} />
-                        ))}
-                    </div>
+                    <div className={styles.column}>{slots(INPUT_PORTS)}</div>
                 </div>
-                <div className={styles.buttonRow}>
-                    <button
-                        className={styles.secondaryButton}
-                        data-testid="studuino-port-settings-clear-all"
-                        onClick={onClearAll}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Unassign All"
-                            description="Button to set every port of the Studuino to not connected"
-                            id="gui.studuinoPortSettings.clearAll"
-                        />
-                    </button>
-                    <button
-                        className={styles.primaryButton}
-                        data-testid="studuino-port-settings-assign"
-                        onClick={onAssign}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Assign"
-                            description="Button to save the Studuino port settings"
-                            id="gui.studuinoPortSettings.assign"
-                        />
-                    </button>
-                </div>
+                {!readOnly && openPort ? (
+                    <PartPicker
+                        port={openPort}
+                        settings={settings}
+                        onChangeCalibration={onChangeCalibration}
+                        onChoose={onChoosePart}
+                    />
+                ) : null}
+                <ButtonRow
+                    confirmingDiscard={confirmingDiscard}
+                    readOnly={readOnly}
+                    onAssign={onAssign}
+                    onCancel={onCancel}
+                    onClearAll={onClearAll}
+                    onClose={onClose}
+                    onDiscard={onDiscard}
+                    onKeepEditing={onKeepEditing}
+                />
                 <p className={styles.trademark}>
                     <FormattedMessage
                         defaultMessage="Studuino® is a registered trademark of Artec Co., Ltd."
@@ -236,11 +447,18 @@ const StuduinoPortSettingsModal = ({
 };
 
 StuduinoPortSettingsModal.propTypes = {
-    onAssign: PropTypes.func.isRequired,
-    onChangeCalibration: PropTypes.func.isRequired,
-    onChangePart: PropTypes.func.isRequired,
-    onClearAll: PropTypes.func.isRequired,
+    confirmingDiscard: PropTypes.bool,
+    onAssign: PropTypes.func,
+    onCancel: PropTypes.func,
+    onChangeCalibration: PropTypes.func,
+    onChoosePart: PropTypes.func,
+    onClearAll: PropTypes.func,
     onClose: PropTypes.func.isRequired,
+    onDiscard: PropTypes.func,
+    onKeepEditing: PropTypes.func,
+    onTogglePort: PropTypes.func,
+    openPort: PropTypes.string,
+    readOnly: PropTypes.bool,
     settings: PropTypes.shape({
         calibration: PropTypes.object.isRequired,
         ports: PropTypes.object.isRequired,
