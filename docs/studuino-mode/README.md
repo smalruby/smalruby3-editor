@@ -71,10 +71,23 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 
 - Studuino の拡張機能のメニュー（メニューバーの Studuino のメニュー）から「Studuino モード」に入る。
 - 入ると、パレットが **使えるブロックだけ** になる。出ると元にもどる。
-- **実装**: メニューバーの「アーテックロボ」のメニュー（拡張機能を読みこむと出る）の 1 つ目の項目。
-  通常モードでは「Studuino モード（Studuino に書きこむ）」、Studuino モードでは「通常モード（つないで動かす）にもどす」
-  （`data-testid="menu-smalrubot-s1-studuino-mode"`）。このメニューは **Web Serial の無いブラウザでも出す**
-  （モードから出られなくならないように。ファームウェアの書きこみの項目だけを Web Serial のあるときに出す）。
+- **実装**: メニューバーの「アーテックロボ」のメニュー（拡張機能を読みこむと出る）で、**使い方を 2 つから選ぶ**。
+  生徒には「Studuino モード」「通常モード」という作る側の言葉ではなく、何が変わるかで見せる:
+  - **つないで動かす**（通常モード）— 「パソコンと USB でつないだまま、ブロックで動かす」
+  - **書きこんで動かす**（Studuino モード）— 「Studuino に書きこみ、USB を抜いても動く」
+
+  いまの使い方の左にチェック（設定のメニューと同じ印・`aria-checked`）を付け、名前を太字・説明を小さく出す
+  （項目は 44px 以上の高さ）。いまと同じ使い方を選んでもメニューを閉じるだけ。その下に「入出力の設定」。
+  メニューバーの「アーテックロボ」の横に、いまの使い方の**札**（白い地に紫の文字の小さな丸い札）を出し、
+  メニューを開かなくても分かるようにする。このメニューは **Web Serial の無いブラウザでも出す**（モードから出られなくならないように）。
+
+  ![書きこんで動かすときのメニューと、旗の横の札](screenshots/0501-menu-write-and-run-1300x600.png)
+
+  ![つないで動かすときのメニュー](screenshots/0502-menu-run-while-connected-1300x600.png)
+
+- **ファームウェアの書きこみはメニューに置かない**。先生の作業で、生徒が押すと書きこんだプログラムが消えるため。
+  接続の画面の「ファームウェアを書き込む（先生用）」のリンクと、接続に失敗した画面の［ファームウェア書き込み］
+  （下の「ファームウェアに戻す」）からだけ行う。
 - モードは VM の設定（`extensionStorage` の `mode`）にあり、作品に保存される。作品を読みこんで `mode` が
   `studuino` なら、そのモードで開く。そのとき拡張機能を読みこんでいなければ GUI が読みこむ（メニューを出すため）。
 - GUI で「いま Studuino モードか」は redux の selector `isStuduinoMode(state)`（`reducers/studuino-mode.js`）で
@@ -88,7 +101,7 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
   `isStuduinoMode(state)` を渡す）。
 - 入出力の設定は、次の 2 か所からも開ける:
   - Studuino モードのパレットの先頭の「入出力の設定」ボタン（「変数を作る」ボタンと同じ形）
-  - メニューバーの Studuino のメニュー
+  - メニューバーの「アーテックロボ」のメニュー
 
 ### 使えないブロック（M6・S5）
 
@@ -278,7 +291,10 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 
 | data-testid | 要素 |
 |---|---|
-| `menu-smalrubot-s1-studuino-mode` | メニューの「Studuino モード」／「通常モードにもどす」 |
+| `menu-smalrubot-s1-mode-normal` | メニューの「つないで動かす」（中の `role="menuitemradio"` に `aria-checked`） |
+| `menu-smalrubot-s1-mode-studuino` | メニューの「書きこんで動かす」（同上） |
+| `menu-smalrubot-s1-mode-chip` | メニューバーの「アーテックロボ」の横の、いまの使い方の札 |
+| `studuino-flag-chip` | 書きこんで動かすときだけ出る、旗の横の「旗で Studuino に書きこむ」の札 |
 | `menu-smalrubot-s1-port-settings` | メニューの「入出力の設定」（通常モードでは「入出力を確かめる」） |
 | `studuino-port-settings-modal` | モーダルの本文 |
 | `studuino-port-settings-port-<ポート>` | ポートの枠（ポートは小文字。例 `-d9`・`-a6`）。`data-part` に部品のキー（つながないは空）。Studuino モードではボタン（`aria-expanded`） |
@@ -819,7 +835,13 @@ Content-Type: application/json
 
 Studuino モードでは、ステージの緑の旗・停止を書きこみに使う（ブラウザで試すのは練習用の基板の［旗のスクリプトを試す］）:
 
-- **緑の旗 = 書きこみ**（上のモーダルを開いて始める）
+- **緑の旗 = 書きこみ**（上のモーダルを開いて始める）。コースでは「旗を押して試す」と教えているので、
+  Studuino モードのあいだだけ、旗・止めるの右に **「旗で Studuino に書きこむ」の札** を出す
+  （`components/studuino-flag-chip/`。白い地・緑（`$extensions-tertiary`）の 2px の枠・本文の色の太字。
+  触れると「［旗のスクリプトを試す］で試せる」ことを吹き出しで伝える）。ステージが小さいときは札が縮み、
+  文の終わりを「…」にする。旗の動き（書きこみ）は変えない（旗の下のプログラムが Studuino で動くので筋が通る）。
+  見た目は上のメニューのスクリーンショット（`0501`）の右に写っている。
+
 - **停止 = 書きこみの中断**（hex を作っている途中なら待つのをやめ、書きこみの途中なら書きこみを止める）
 
 書きこみを途中で止めた基板は、もう一度書きこむか、ファームウェアに戻せば使える。
@@ -924,7 +946,9 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/lib/studuino-port-settings.js` — 入出力の設定の下書きを変える純粋な関数（部品・補正値・すべて未選択）
 - `packages/scratch-gui/src/components/studuino-port-settings-modal/` / `src/containers/studuino-port-settings-modal.jsx` — 入出力の設定のモーダル
 - `packages/scratch-gui/src/containers/blocks.jsx` — Studuino モードのパレットの絞り込みと、先頭の「アーテックロボ」のカテゴリ（［入出力の設定］ボタン）（マーカーつき）
-- `packages/scratch-gui/src/components/menu-bar/menu-bar.jsx` — アーテックロボのメニューの「Studuino モード」（マーカーつき）
+- `packages/scratch-gui/src/components/menu-bar/menu-bar.jsx` — アーテックロボのメニューと、使い方の切り替え（マーカーつき）
+- `packages/scratch-gui/src/components/studuino-mode-menu/` — メニューの「つないで動かす／書きこんで動かす」の 2 択・入出力の設定と、メニューバーの札
+- `packages/scratch-gui/src/components/studuino-flag-chip/` — 旗の横の「旗で Studuino に書きこむ」の札（`stage-header.jsx` にマーカーつきで置く）
 - `packages/scratch-gui/src/lib/studuino-mode-check.js` — 使えないブロックの判断・切り替えてよいか（純粋関数）
 - `packages/scratch-gui/src/lib/studuino-block-marks.js` — ブロックの印・そのブロックへ移る（ワークスペースを触る）
 - `packages/scratch-gui/src/containers/studuino-unusable-blocks.jsx` — 印と「使えないブロックが n 個あります」

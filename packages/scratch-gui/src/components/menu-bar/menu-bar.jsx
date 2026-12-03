@@ -145,11 +145,8 @@ import {activateTab, RUBY_TAB_INDEX} from '../../reducers/editor-tab';
 import {showAlertWithTimeout} from '../../reducers/alerts';
 // === Smalruby: End of ruby tab ===
 
-// === Smalruby: Start of smalrubot firmware menu ===
-import {openSmalrubotFirmwareModal} from '../../reducers/smalrubot-firmware';
-import {isFirmwareFlashSupported} from '../../lib/smalrubot-firmware-flasher';
-// === Smalruby: End of smalrubot firmware menu ===
 // === Smalruby: Start of studuino mode menu ===
+import {StuduinoModeChip, StuduinoModeMenuItems} from '../studuino-mode-menu/studuino-mode-menu.jsx';
 import {setStuduinoMode} from '../../lib/studuino-mode';
 import {checkModeSwitch, targetsFromVm} from '../../lib/studuino-mode-check';
 import {
@@ -365,8 +362,7 @@ class MenuBar extends React.Component {
             'handleClickKoshienSettings',
             'handleClickKoshienMockPanel',
             'handleMeshV2MenuClick',
-            'handleSmalrubotS1FirmwareFlash',
-            'handleToggleStuduinoMode', // === Smalruby: studuino mode menu ===
+            'handleChooseStuduinoMode', // === Smalruby: studuino mode menu ===
             'handleOpenStuduinoPortSettings', // === Smalruby: studuino mode menu ===
             'handleClickWelcomeTooltip', // === Smalruby: welcome tooltip ===
             'handleUpdateAvailable',
@@ -658,19 +654,12 @@ class MenuBar extends React.Component {
         this.props.onOpenConnectionModal('meshV2');
     }
     // === Smalruby: End of smalruby menu handlers ===
-    // === Smalruby: Start of smalrubot firmware menu ===
-    handleSmalrubotS1FirmwareFlash () {
-        this.props.onRequestCloseSmalrubotS1();
-        // Opening firmware modal automatically closes connection modal
-        // via cross-reducer in modals.js
-        this.props.onOpenSmalrubotFirmwareModal();
-    }
-    // === Smalruby: End of smalrubot firmware menu ===
     // === Smalruby: Start of studuino mode menu ===
-    handleToggleStuduinoMode () {
+    handleChooseStuduinoMode (entering) {
         this.props.onRequestCloseSmalrubotS1();
+        // Choosing the current way only closes the menu
+        if (entering === Boolean(this.props.studuinoMode)) return;
         // The settings live in the VM (extensionStorage); the redux copy follows its change event.
-        const entering = !this.props.studuinoMode;
         // Blocks that can not be used in the new mode keep the mode (M6). The dialog offers to show them
         // or to delete all and switch (S11).
         const check = checkModeSwitch(targetsFromVm(this.props.vm), this.props.studuinoSettings, entering);
@@ -1414,9 +1403,7 @@ class MenuBar extends React.Component {
                                 return null;
                             }
                             // === Smalruby: Start of studuino mode menu ===
-                            // The menu also holds the Studuino mode, so it is shown without Web Serial too
-                            // (only the firmware item needs it).
-                            const firmwareFlashSupported = isFirmwareFlashSupported();
+                            // The menu holds the ways to run, so it is shown without Web Serial too
                             // === Smalruby: End of studuino mode menu ===
                             return (
                                 <div
@@ -1434,6 +1421,9 @@ class MenuBar extends React.Component {
                                             id="gui.menuBar.smalrubotS1"
                                         />
                                     </span>
+                                    {/* === Smalruby: Start of studuino mode menu === */}
+                                    <StuduinoModeChip studuinoMode={this.props.studuinoMode} />
+                                    {/* === Smalruby: End of studuino mode menu === */}
                                     <img src={dropdownCaret} />
                                     <MenuBarMenu
                                         className={classNames(styles.menuBarMenu)}
@@ -1442,59 +1432,13 @@ class MenuBar extends React.Component {
                                         onRequestClose={this.props.onRequestCloseSmalrubotS1}
                                     >
                                         {/* === Smalruby: Start of studuino mode menu === */}
-                                        <MenuSection>
-                                            <MenuItem
-                                                data-testid="menu-smalrubot-s1-studuino-mode"
-                                                onClick={this.handleToggleStuduinoMode}
-                                            >
-                                                {this.props.studuinoMode ? (
-                                                    <FormattedMessage
-                                                        defaultMessage="Back to Normal Mode (Run from PC)"
-                                                        description="Menu item to leave the Studuino mode"
-                                                        id="gui.menuBar.smalrubotS1.exitStuduinoMode"
-                                                    />
-                                                ) : (
-                                                    <FormattedMessage
-                                                        defaultMessage="Studuino Mode (Write to Studuino)"
-                                                        description="Menu item to enter the Studuino mode"
-                                                        id="gui.menuBar.smalrubotS1.enterStuduinoMode"
-                                                    />
-                                                )}
-                                            </MenuItem>
-                                            <MenuItem
-                                                data-testid="menu-smalrubot-s1-port-settings"
-                                                onClick={this.handleOpenStuduinoPortSettings}
-                                            >
-                                                {this.props.studuinoMode ? (
-                                                    <FormattedMessage
-                                                        defaultMessage="Port Settings"
-                                                        description="Menu item to open the Studuino port settings"
-                                                        id="gui.menuBar.smalrubotS1.portSettings"
-                                                    />
-                                                ) : (
-                                                    // the normal mode does not use the port settings yet: check only (#2867)
-                                                    <FormattedMessage
-                                                        defaultMessage="Check Ports"
-                                                        description="Menu item to check the Studuino port settings in the normal mode"
-                                                        id="gui.menuBar.smalrubotS1.checkPorts"
-                                                    />
-                                                )}
-                                            </MenuItem>
-                                        </MenuSection>
-                                        {firmwareFlashSupported ? (
-                                            <MenuSection>
-                                                <MenuItem
-                                                    data-testid="menu-smalrubot-s1-flash-firmware"
-                                                    onClick={this.handleSmalrubotS1FirmwareFlash}
-                                                >
-                                                    <FormattedMessage
-                                                        defaultMessage="Write Firmware"
-                                                        description="Menu item to flash firmware to SmalrubotS1"
-                                                        id="gui.menuBar.smalrubotS1.flashFirmware"
-                                                    />
-                                                </MenuItem>
-                                            </MenuSection>
-                                        ) : null}
+                                        {/* The two ways to run. The firmware is written from the connection
+                                            window ("for teachers") and the connection error window (#2868) */}
+                                        <StuduinoModeMenuItems
+                                            studuinoMode={this.props.studuinoMode}
+                                            onChooseMode={this.handleChooseStuduinoMode}
+                                            onOpenPortSettings={this.handleOpenStuduinoPortSettings}
+                                        />
                                         {/* === Smalruby: End of studuino mode menu === */}
                                     </MenuBarMenu>
                                 </div>
@@ -2096,7 +2040,6 @@ MenuBar.propTypes = {
     // === Smalruby: Start of extension menus ===
     onRequestCloseMeshV2: PropTypes.func,
     onRequestCloseSmalrubotS1: PropTypes.func, // === Smalruby: smalrubot firmware menu ===
-    onOpenSmalrubotFirmwareModal: PropTypes.func, // === Smalruby: smalrubot firmware menu ===
     onOpenClassroomModal: PropTypes.func, // === Smalruby: classroom button ===
     // === Smalruby: End of extension menus ===
     onRequestCloseMode: PropTypes.func,
@@ -2272,7 +2215,6 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     // === Smalruby: Start of smalrubot firmware menu ===
     onClickSmalrubotS1: () => dispatch(openSmalrubotS1Menu()),
     onRequestCloseSmalrubotS1: () => dispatch(closeSmalrubotS1Menu()),
-    onOpenSmalrubotFirmwareModal: () => dispatch(openSmalrubotFirmwareModal()),
     // === Smalruby: End of smalrubot firmware menu ===
     // === Smalruby: Start of studuino mode menu ===
     onOpenStuduinoPortSettings: () => dispatch(openStuduinoPortSettings()),

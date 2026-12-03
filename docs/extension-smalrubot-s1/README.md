@@ -384,7 +384,7 @@ GUI は、イベントを聞いて表示し、センサーの値はこのメソ�
 
 ### ファームウェアフラッシュ
 
-1. 接続モーダルの「ファームウェアを書き込む（先生用）」 もしくはメニューバーの「アーテックロボ」メニューから起動
+1. 接続モーダルの「ファームウェアを書き込む（先生用）」、または接続に失敗した画面の［ファームウェア書き込み］から起動（先生の作業なので、メニューバーの「アーテックロボ」のメニューには置かない）
 2. ファームウェアフラッシュモーダル (`smalrubot-firmware-modal`) が開く。**macOS では PL2303 Serial Driver アプリのインストール案内** が先に表示される
 
    ![ファームウェアモーダル (macOS)](screenshots/0201-firmware-modal-macos-1280x800.png)
@@ -440,7 +440,7 @@ Ruby タブのふりがなでは、`studuino` の上に「アーテックロボ�
 
 #### Smalruby マーカー (upstream への埋め込み)
 
-- `src/components/menu-bar/menu-bar.jsx` — Smalrubot ファームウェアメニュー
+- `src/components/menu-bar/menu-bar.jsx` — アーテックロボのメニュー（つないで動かす／書きこんで動かす。[`docs/studuino-mode/`](../studuino-mode/)）
 - `src/components/connection-modal/connection-modal.jsx` — 専用フロー振り分け
 - `src/containers/connection-modal.jsx` — ファームウェアフラッシュ起動
 - `src/components/connection-modal/error-step.jsx` — エラーステップでのファームウェアボタン
