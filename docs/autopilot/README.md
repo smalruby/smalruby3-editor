@@ -1008,8 +1008,8 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
   期待するロール以外も取れる（切りかえれば管理者を取れる）・期待するロールを持たないユーザーのどれかなら、
   `aws sso logout` して auth の pause にし、モニタに「管理者のユーザーで承認されました（ログアウト済み）」と
   承認し直す手順を出す（`notice: "sso-wrong-user"`）。正しいユーザーで承認し直すと再開する。確かめるのは
-  トークンが変わったときだけ（判定はトークンの要約ごとに覚える）。失効・ネットワーク断で判断できないときは
-  ログアウトしない。判定は `phases.js` の `ssoIdentityVerdict` / `ssoCheckAction`、aws の呼び出しは
+  トークンが変わったときだけ（判定はトークンの要約ごとに覚える）。失効・ネットワーク断・ロールの一覧を取れない
+  ときは判断できないとしてログアウトせず、ok とも覚えずに次の確かめで確かめ直す。判定は `phases.js` の `ssoIdentityVerdict` / `ssoCheckAction`、aws の呼び出しは
   `src/sso-identity.js`。期待するロールは env `AUTOPILOT_SSO_EXPECTED_ROLE`（既定 `SmalrubyBotKeyReader`。
   空・`off` で確かめない。別の AWS 組織で動かす fork 向け）。
 - **SSO が切れたままでも起動できる（起動待ち）**: devpod の再起動直後のように、起動の時点で

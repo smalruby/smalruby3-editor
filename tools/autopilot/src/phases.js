@@ -3414,7 +3414,8 @@ function ssoRoleFromArn(arn) {
  * - `role`: いまのロールが期待するものでない
  * - `extra-roles`: SSO のトークンで期待するロール以外も取れる（ロールを切りかえれば管理者を取れる）
  * - `forbidden`: 期待するロールを持たないユーザー（GetRoleCredentials が ForbiddenException）
- * 失効・ネットワーク断のように判断できないときは `unknown`（ログアウトしない）。
+ * 失効・ネットワーク断のように判断できないとき、ロールの一覧を取れないときは `unknown`
+ * （ログアウトしない・ok として覚えずに次の確かめで確かめ直す）。
  * @param {{expectedRole: (string|null), arn?: (string|null), identityError?: (string|null), roles?: (string[]|null)}} input
  * @returns {{status: ('ok'|'wrong'|'unknown'), reason?: string, role?: (string|null), extraRoles?: string[]}}
  */
@@ -3429,6 +3430,8 @@ function ssoIdentityVerdict(input) {
         return { status: 'wrong', reason: 'forbidden', role: null, extraRoles };
     }
     if (!arn) return { status: 'unknown' };
+    // ロールの一覧が取れないと、管理者が期待するロールも持っているときに見逃す。ok として覚えずに確かめ直す
+    if (!Array.isArray(roles)) return { status: 'unknown', reason: 'roles-unknown', role };
     return { status: 'ok', role };
 }
 

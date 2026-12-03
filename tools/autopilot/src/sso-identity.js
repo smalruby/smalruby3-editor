@@ -134,8 +134,11 @@ async function verifySsoIdentity(cfg, state, log, deps = {}) {
         state.ssoWrongUser = { reason: verdict.reason, role: verdict.role || null, extraRoles: verdict.extraRoles || [] };
         return verdict;
     }
-    if (verdict.status === 'unknown' && facts.identityError) {
-        log(`sso: ユーザーを確かめられない（あとで確かめ直す）: ${sanitizeForSurface(facts.identityError, 200)}`);
+    // 判断できないあいだは毎回確かめ直すので、ログは判断できなくなったときの 1 回だけにする
+    const wasUnknown = state.ssoCheck && state.ssoCheck.status === 'unknown';
+    if (verdict.status === 'unknown' && !wasUnknown) {
+        const why = facts.identityError ? sanitizeForSurface(facts.identityError, 200) : 'ロールの一覧を取れない';
+        log(`sso: ユーザーを確かめられない（あとで確かめ直す）: ${why}`);
     }
     state.ssoCheck = { key, status: verdict.status, verdict };
     state.ssoWrongUser = null;

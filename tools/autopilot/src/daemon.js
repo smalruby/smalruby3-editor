@@ -941,6 +941,11 @@ async function bootProjectInfo(cfg, state, log, deps = {}) {
         // #2927: 管理者で承認されたら、Project 情報を取らずにログアウトして承認し直しを待つ
         if (await isWrongSsoUser(cfg, state, log, deps)) {
             state.bootWait = null;
+            // --once は認証エラーと同じく待たずに終える（承認し直しを待つと戻らない）
+            if (deps.once) {
+                state.booting = false;
+                throw new Error(state.authError || 'sso: コンテナ用でないユーザーで承認された');
+            }
             await wait(retryMs);
             continue;
         }

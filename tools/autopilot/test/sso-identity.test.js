@@ -71,8 +71,12 @@ test('ssoIdentityVerdict: 期待するロールが無いユーザー（Forbidden
 test('ssoIdentityVerdict: 判断できないとき（失効・ネットワーク）は unknown でログアウトしない', () => {
     assert.equal(ssoIdentityVerdict({ expectedRole: 'R', identityError: 'Error loading SSO Token: Token for smalruby does not exist' }).status, 'unknown');
     assert.equal(ssoIdentityVerdict({ expectedRole: 'R', identityError: 'Could not connect to the endpoint URL' }).status, 'unknown');
-    // ロールの一覧が空（取れなかった）でも ARN が正しければ ok
-    assert.equal(ssoIdentityVerdict({ expectedRole: 'SmalrubyBotKeyReader', arn: ARN_OK, roles: null }).status, 'ok');
+    // ロールの一覧が取れないときは、ARN が正しくても ok として覚えない（管理者が両方のロールを持つと見逃すため）
+    const v = ssoIdentityVerdict({ expectedRole: 'SmalrubyBotKeyReader', arn: ARN_OK, roles: null });
+    assert.equal(v.status, 'unknown');
+    assert.equal(v.reason, 'roles-unknown');
+    // 一覧が取れて、期待するロールだけなら ok
+    assert.equal(ssoIdentityVerdict({ expectedRole: 'SmalrubyBotKeyReader', arn: ARN_OK, roles: ['SmalrubyBotKeyReader'] }).status, 'ok');
 });
 
 test('ssoIdentityVerdict: 期待するロールが設定で無効なら確かめない（ok）', () => {
@@ -237,4 +241,36 @@ test('bootProjectInfo: 起動待ちでもちがうユーザーなら Project 情
     assert.equal(cfg.projectId, 'P');
     assert.equal(state.booting, false);
     assert.equal(state.authError, null);
+});
+
+test('verifySsoIdentity: ロールの一覧を取れないときは ok と覚えず、次も確かめ直す', async () => {
+    const { verifySsoIdentity } = require('../src/sso-identity');
+    const aws = fakeAws({
+        'sts get-caller-identity': JSON.stringify({ Arn: ARN_OK }),
+        'configure get': '007325983811',
+        'sso list-account-roles': new Error('Could not connect to the endpoint URL'),
+    });
+    const logs = [];
+    const state = {};
+    const cfg = { ssoExpectedRole: 'SmalrubyBotKeyReader' };
+    const deps = { execFile: aws.execFile, readCache: () => cacheOf('tok-x') };
+    assert.equal((await verifySsoIdentity(cfg, state, (l) => logs.push(l), deps)).status, 'unknown');
+    assert.ok(!aws.calls.some((a) => a[1] === 'logout'));
+    const n = aws.calls.length;
+    await verifySsoIdentity(cfg, state, (l) => logs.push(l), deps);
+    assert.ok(aws.calls.length > n);
+    // 判断できないあいだのログは 1 回だけ
+    assert.equal(logs.filter((l) => l.includes('確かめられない')).length, 1);
+});
+
+test('bootProjectInfo: --once でちがうユーザーなら待たずに終える', async () => {
+    const { bootProjectInfo } = require('../src/daemon');
+    const state = { paused: false, pausedBy: null, authError: null };
+    await assert.rejects(bootProjectInfo({}, state, () => {}, {
+        once: true,
+        verifySso: async () => ({ status: 'wrong', reason: 'role', role: 'AdministratorAccess', extraRoles: [] }),
+        resolveProjectInfo: async () => { throw new Error('should not be called'); },
+        sleep: async () => { throw new Error('should not wait'); },
+    }), /管理者のユーザーで承認されました/);
+    assert.equal(state.booting, false);
 });
