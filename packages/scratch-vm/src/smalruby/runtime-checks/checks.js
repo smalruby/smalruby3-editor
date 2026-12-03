@@ -8,7 +8,8 @@
 //               (e.g. the list length before "delete" changes it).
 //   - judge:    a pure function (facts, result) => violation details or null.
 //
-// To add a check, add a row here, its messages in the GUI and unit tests.
+// To add a check, add a row here, its messages in the GUI and unit tests. When an opcode
+// it watches has a short cut (QUIET below), make the short cut say false for what it reports.
 
 const Cast = require('../../util/cast');
 const Scratch3DataBlocks = require('../../blocks/scratch3_data');
@@ -286,9 +287,66 @@ const CHECKS = [
     },
 ];
 
+// The short cuts (違反が無いときの近道). Most blocks of a running game get values that no
+// check can report (`v + 1`, `A[i]` in range), so reading the facts and judging them is
+// wasted work: an opcode here maps to a function that tells, cheaply and without making
+// objects, that none of the checks on it can find a violation with these arguments. When
+// it says false, the block takes the long way (facts and judge). It must never say true
+// for arguments a check would report (test/unit/smalruby_runtime_checks.js tries them).
+
+/**
+ * The integer an index reads as, or NaN when the index is not an integer
+ * (a decimal, a text that is not a number, a blank text, a special word, true / false).
+ * @param {*} index - The index a block got.
+ * @returns {number} The integer, or NaN.
+ */
+const integerIndex = (index) => {
+    let n = NaN;
+    if (typeof index === 'number') n = index;
+    else if (typeof index === 'string' && index.trim() !== '') n = Number(index);
+    return Number.isInteger(n) ? n : NaN;
+};
+
+const quietCalculation = (args) => !isTextNotNumber(args.NUM1) && !isTextNotNumber(args.NUM2);
+const quietDivision = (args) => quietCalculation(args) && Cast.toNumber(args.NUM2) !== 0;
+
+// `lengthOffset` is 1 for insert (it accepts one past the end), which also has to fit (C8).
+const quietListIndex =
+    (lengthOffset, limit = Infinity) =>
+    (args, util) => {
+        const length = lookupList(args, util).value.length;
+        const n = integerIndex(args.INDEX);
+        return length < limit && n >= 1 && n <= length + lengthOffset;
+    };
+
+const QUIET = {
+    operator_add: quietCalculation,
+    operator_subtract: quietCalculation,
+    operator_multiply: quietCalculation,
+    operator_divide: quietDivision,
+    operator_mod: quietDivision,
+    operator_mathop: (args) => {
+        const operator = Cast.toString(args.OPERATOR).toLowerCase();
+        if (operator === 'floor') return !isTextNotNumber(args.NUM);
+        if (operator === 'sqrt') return !(Cast.toNumber(args.NUM) < 0);
+        return true;
+    },
+    operator_random: (args) => !(Cast.toNumber(args.FROM) === 0 && Cast.toNumber(args.TO) < 0),
+    operator_letter_of: (args) => {
+        const n = integerIndex(args.LETTER);
+        return n >= 1 && n <= Cast.toString(args.STRING).length;
+    },
+    data_itemoflist: quietListIndex(0),
+    data_replaceitemoflist: quietListIndex(0),
+    data_deleteoflist: quietListIndex(0),
+    data_insertatlist: quietListIndex(1, LIST_ITEM_LIMIT),
+    data_addtolist: (args, util) => lookupList(args, util).value.length < LIST_ITEM_LIMIT,
+};
+
 module.exports = {
     CHECKS,
     LIST_ITEM_LIMIT,
+    QUIET,
     isTextNotNumber,
     judgeDivisionByZero,
     judgeIndexNotInteger,

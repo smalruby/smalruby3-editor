@@ -10,7 +10,7 @@
 // so the Ruby mode and block-only projects keep the original functions and speed.
 
 const log = require('../../util/log');
-const { CHECKS } = require('./checks');
+const { CHECKS, QUIET } = require('./checks');
 const { findBlockId } = require('./block-id');
 
 const RUNTIME_CHECK_VIOLATION = 'SMALRUBY_RUNTIME_CHECK_VIOLATION';
@@ -42,10 +42,13 @@ class RuntimeChecks {
     /**
      * @param {Runtime} runtime - The VM runtime.
      * @param {Array<object>} [checks] - The check table (defaults to ./checks.js).
+     * @param {object} [quiet] - The short cuts for the table: opcode -> (args, util) => true when
+     *     no check can report the block. The default table has its own (QUIET of ./checks.js).
      */
-    constructor(runtime, checks = CHECKS) {
+    constructor(runtime, checks = CHECKS, quiet = checks === CHECKS ? QUIET : {}) {
         this.runtime = runtime;
         this._byOpcode = indexByOpcode(checks);
+        this._quiet = quiet;
         // opcode -> {original, wrapped}
         this._installed = new Map();
     }
@@ -79,7 +82,7 @@ class RuntimeChecks {
         for (const [opcode, entries] of this._byOpcode) {
             const original = primitives[opcode];
             if (typeof original !== 'function') continue;
-            const wrapped = this._wrap(opcode, original, entries);
+            const wrapped = this._wrap(opcode, original, entries, this._quiet[opcode]);
             primitives[opcode] = wrapped;
             this._installed.set(opcode, { original, wrapped });
         }
@@ -112,7 +115,7 @@ class RuntimeChecks {
         }
     }
 
-    _wrap(opcode, original, entries) {
+    _wrap(opcode, original, entries, quiet) {
         const report = (args, util, gathered, result, where) => {
             for (const { check, facts, after } of gathered) {
                 let violation = null;
@@ -126,6 +129,16 @@ class RuntimeChecks {
             }
         };
         return (args, util) => {
+            // Most blocks get values that no check can report: run them as they are.
+            if (quiet) {
+                let isQuiet = false;
+                try {
+                    isQuiet = quiet(args, util);
+                } catch (e) {
+                    // Take the long way.
+                }
+                if (isQuiet) return original(args, util);
+            }
             const gathered = [];
             for (const entry of entries) {
                 try {

@@ -71,6 +71,8 @@ test/*
 !test/integration/
 !test/load-test/
 !test/load-test/**
+!test/benchmark/
+!test/benchmark/**
 # npm-managed manifests: keep npm's own formatting
 test/load-test/package.json
 test/load-test/package-lock.json
