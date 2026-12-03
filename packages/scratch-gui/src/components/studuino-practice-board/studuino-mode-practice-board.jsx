@@ -15,18 +15,17 @@ import { ANALOG_MAX, ANALOG_MIN, MotorIcon, ServoNeedle, TouchButton } from './s
 const messages = defineMessages({
     title: {
         id: 'gui.studuinoModePracticeBoard.title',
-        // 1300×600 で 1 行に収める（パネルの幅 14rem から閉じるボタンを引いた約 180px。通常の題と同じ考え方で短くする）
+        // 通常モードのパネル（「練習用の基板」）と同じ言い方にそろえ、1 行に収める
         description: 'Title of the practice board panel in the Studuino mode (keep it short: one line in the panel)',
-        defaultMessage: 'Board (Studuino mode)',
+        defaultMessage: 'Practice board',
     },
     note: {
         id: 'gui.studuinoModePracticeBoard.note',
+        // 1 行（パネルの幅 14rem）に収める。緑の旗で書きこむことは、旗の横の札が伝える
         description:
-            'Short line in the practice board panel of the Studuino mode: how to run the program on it ' +
-            '(the green flag writes the program to the board instead)',
-        defaultMessage:
-            'Click a block or a script, or press "Try the flag script", to run it on this board. ' +
-            'The green flag writes the program to the Studuino.',
+            'One short line in the practice board panel of the Studuino mode: the button above runs the flag ' +
+            'script on this board',
+        defaultMessage: 'Try it here with "Try the flag script".',
     },
     try: {
         id: 'gui.studuinoModePracticeBoard.try',
@@ -38,7 +37,7 @@ const messages = defineMessages({
     empty: {
         id: 'gui.studuinoModePracticeBoard.empty',
         description: 'Shown in the practice board panel of the Studuino mode when no part is assigned to a port',
-        defaultMessage: 'Assign parts in the port settings to show them here.',
+        defaultMessage: 'Choose parts in the port settings to show them here.',
     },
     close: {
         id: 'gui.studuinoModePracticeBoard.close',
