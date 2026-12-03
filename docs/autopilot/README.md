@@ -1061,16 +1061,19 @@ watchdog の再起動も効かずに `stalled; restart limit reached` で Blocke
 
 ---
 
-## Bot 権限外パス（workflows 等）は個人トークンで push / PR
+## Bot 権限外パス（workflows 等）は push しない（人間へ返す）
 
 GitHub App bot は `workflows` 権限を持たないため、`.github/workflows/**` /
 `.github/actions/**` を含む push は拒否される。push には **`bin/autopilot-push`** を使う:
 
 - 変更にこれらのパスが**含まれない** → `bin/bot-git push`（Bot 名義・通常経路）
-- **含まれる** → 個人クレデンシャルの plain `git push` に自動で切り替わる
-  （`route=personal` を出力）。この場合プロンプトは PR も plain `gh`（個人トークン）で作成し、
-  **`👥 human-review-required` ラベル**を付けて**作成者本人以外のレビューを必須**にする
-  （autopilot の想定外領域の変更には他人の目を通す）。
+- **含まれる** → **push しない**（`route=refused` を出力し、終了コード 3）。worker は PR を作らずに止まり、
+  変えたい差分をマーカー `<!-- autopilot-protected-diff -->` 付きのコメントで Issue に書いて、🙋 で人間に返す。
+  人間かセッションの AI が中身を読んでから入れる。
+
+以前は個人のクレデンシャルに切りかえて push し、PR に `👥 human-review-required` を付けていた。
+けれどラベルは CI を止めないので、worker が書きかえた workflow が、人間のレビューの前に repo の secrets を
+使って動けた（脅威 T11）。そのため autopilot から個人のトークンで push する経路を無くした。
 
 ---
 
@@ -1930,7 +1933,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `docs/autopilot/state-machine.md` | 状態遷移とトリガーの正準表（固着防止の不変条件） |
 | `tools/autopilot/prompts/autopilot-*/` | 各フェーズのプロンプト |
 | `bin/autopilot-worktree` | 軽量 worktree スクリプト |
-| `bin/autopilot-push` | push 経路の自動判定（Bot / 個人トークン。権限外パス対応） |
+| `bin/autopilot-push` | worker の push（Bot 名義。権限外パスを含む変更は断る） |
 | `bin/autopilot-ask` | セッションの AI や人間が、worker と同じ形の質問を Bot 名義で Issue に書き、モニターの「答える」に出す（中身は `tools/autopilot/src/ask.js`） |
 | `bin/lint-changed`, `tools/autopilot/src/lint-changed.js` | 変えたファイルだけの lint（全体は CI） |
 | `tools/autopilot/src/contract.js` | 番兵/結果ファイルの検証（純粋） |
