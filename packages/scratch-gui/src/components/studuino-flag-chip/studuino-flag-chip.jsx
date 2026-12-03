@@ -15,7 +15,7 @@ const messages = defineMessages({
     title: {
         id: 'gui.studuinoMode.flagChipTitle',
         defaultMessage:
-            'In "Write and run", the green flag writes the program to Studuino. Try it here with the practice board.',
+            'In "Write and run", the green flag writes the program to Studuino. To try it here, press [Try the flag script] on the practice board.',
         description: 'Tooltip of the chip next to the green flag in the Studuino mode',
     },
 });

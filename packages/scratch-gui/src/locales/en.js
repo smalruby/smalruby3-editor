@@ -42,7 +42,7 @@ export default {
         'Write the program to Studuino. It runs even after you unplug the USB cable',
     'gui.studuinoMode.flagChip': 'The flag writes to Studuino',
     'gui.studuinoMode.flagChipTitle':
-        'In "Write and run", the green flag writes the program to Studuino. Try it here with the practice board.',
+        'In "Write and run", the green flag writes the program to Studuino. To try it here, press [Try the flag script] on the practice board.',
     'gui.studuinoMode.categoryName': 'ArtecRobo',
     'gui.studuinoMode.portSettingsButton': 'Port Settings',
     'gui.studuinoMode.unusableBlocks': '{count} blocks can not be used in the Studuino mode',

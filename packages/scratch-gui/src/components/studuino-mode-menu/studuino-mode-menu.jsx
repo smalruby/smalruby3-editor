@@ -76,7 +76,7 @@ const StuduinoModeMenuItems = ({ studuinoMode, onChooseMode, onOpenPortSettings 
                                     src={check}
                                 />
                                 <span className={styles.text}>
-                                    <span className={styles.label}>
+                                    <span>
                                         <FormattedMessage {...mode.label} />
                                     </span>
                                     <span className={styles.description}>
