@@ -9,12 +9,16 @@ const RESET = 'scratch-gui/smalruby-console/RESET';
 const TOGGLE = 'scratch-gui/smalruby-console/TOGGLE';
 const ADD_LINE = 'scratch-gui/smalruby-console/ADD_LINE';
 const CLEAR = 'scratch-gui/smalruby-console/CLEAR';
+const ADD_WARNING = 'scratch-gui/smalruby-console/ADD_WARNING';
 
 /** The most lines the console keeps: the oldest go first. */
 const MAX_CONSOLE_LINES = 1000;
 
-/** What a line is: printed by the program, or typed as an answer. */
-const CONSOLE_LINE_KINDS = { output: 'output', input: 'input' };
+/**
+ * What a line is: printed by the program, typed as an answer, or a runtime warning of
+ * the Japanese mode (docs/dncl/README.md).
+ */
+const CONSOLE_LINE_KINDS = { output: 'output', input: 'input', warning: 'warning' };
 
 const initialState = {
     visible: false,
@@ -50,6 +54,22 @@ const reducer = function (state, action) {
             };
         case ADD_LINE: {
             const lines = [...state.lines, { text: action.text, kind: action.kind }];
+            if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
+            return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
+        }
+        case ADD_WARNING: {
+            // The same warning (the same check on the same line) is one row in a run: it is
+            // counted again instead of added (D3). The lines are cleared when a run starts.
+            const index = state.lines.findIndex(
+                (line) => line.kind === CONSOLE_LINE_KINDS.warning && line.key === action.warning.key,
+            );
+            if (index >= 0) {
+                const lines = state.lines.slice();
+                lines[index] = { ...lines[index], count: lines[index].count + action.warning.count };
+                return { ...state, lines };
+            }
+            const { key, text, line, label, count } = action.warning;
+            const lines = [...state.lines, { text, kind: CONSOLE_LINE_KINDS.warning, key, line, label, count }];
             if (lines.length > MAX_CONSOLE_LINES) lines.splice(0, lines.length - MAX_CONSOLE_LINES);
             return { ...state, lines, unread: state.visible ? 0 : state.unread + 1 };
         }
@@ -102,6 +122,21 @@ const addSmalrubyConsoleLine = (text, kind = CONSOLE_LINE_KINDS.output) => ({
 });
 
 /**
+ * Add a runtime warning of the Japanese mode, or count it again when its row is there.
+ * @param {object} warning - The warning.
+ * @param {string} warning.key - The key of the row (the check and the line).
+ * @param {string} warning.text - The words.
+ * @param {?number} [warning.line] - The line of the editor (null when not known).
+ * @param {?string} [warning.label] - The line number as the editor shows it, like `(4)`.
+ * @param {number} [warning.count] - How many times it happened (several are told at once).
+ * @returns {object} The action.
+ */
+const addSmalrubyConsoleWarning = ({ key, text, line = null, label = null, count = 1 }) => ({
+    type: ADD_WARNING,
+    warning: { key: String(key), text: String(text), line: line || null, label: label || null, count },
+});
+
+/**
  * Clear the lines of the console.
  * @returns {object} The action.
  */
@@ -113,6 +148,7 @@ export {
     CONSOLE_LINE_KINDS,
     MAX_CONSOLE_LINES,
     addSmalrubyConsoleLine,
+    addSmalrubyConsoleWarning,
     clearSmalrubyConsole,
     resetSmalrubyConsole,
     setSmalrubyConsoleVisible,

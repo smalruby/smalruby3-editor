@@ -9,8 +9,10 @@ import { SmalrubyConsoleButton } from '../../../src/components/smalruby-console/
 import { SmalrubyConsoleSlot } from '../../../src/components/smalruby-console/smalruby-console-slot.jsx';
 import {
     CLEAR_EVENT,
+    GO_TO_LINE_EVENT,
     PRINT_EVENT,
     SmalrubyConsole,
+    WARNING_EVENT,
 } from '../../../src/components/smalruby-console/smalruby-console.jsx';
 import en from '../../../src/locales/en';
 
@@ -24,6 +26,7 @@ const makeVm = (loaded = true) => {
 const renderConsole = (props) => {
     const handlers = {
         onAddLine: jest.fn(),
+        onAddWarning: jest.fn(),
         onClear: jest.fn(),
         onClose: jest.fn(),
         onQuestionAnswered: jest.fn(),
@@ -69,6 +72,35 @@ describe('SmalrubyConsole', () => {
         expect(onAddLine).toHaveBeenCalledWith('a', 'output');
         act(() => vm.runtime.emit('PROJECT_START'));
         expect(onClear).toHaveBeenCalled();
+    });
+
+    // The runtime warnings of the Japanese mode (#2782).
+    test('shows a warning row told apart from the printed lines, with its line number and count', () => {
+        const { vm } = renderConsole({
+            lines: [
+                { text: 'a', kind: 'output' },
+                { text: 'S[-1]: out of range.', kind: 'warning', key: 'C1:line:4', line: 4, label: '(4)', count: 3 },
+                { text: 'no line', kind: 'warning', key: 'C1:block:x', line: null, label: null, count: 1 },
+            ],
+        });
+        expect(screen.getAllByTestId('smalruby-console-line').map((line) => line.textContent)).toEqual(['a']);
+        const warnings = screen.getAllByTestId('smalruby-console-warning');
+        expect(warnings).toHaveLength(2);
+        expect(warnings[0]).toHaveTextContent('⚠(4)S[-1]: out of range. (3 times)');
+        expect(screen.getAllByTestId('smalruby-console-warning-count')).toHaveLength(1);
+        // The row without a line has no line number.
+        expect(screen.getAllByTestId('smalruby-console-warning-line')).toHaveLength(1);
+        const goToLine = jest.fn();
+        vm.runtime.on(GO_TO_LINE_EVENT, goToLine);
+        fireEvent.click(screen.getByTestId('smalruby-console-warning-line'));
+        expect(goToLine).toHaveBeenCalledWith(4);
+    });
+
+    test('adds a warning the Japanese tab tells', () => {
+        const { onAddWarning, vm } = renderConsole();
+        const warning = { key: 'C1:line:4', text: 'w', line: 4, label: '(4)' };
+        act(() => vm.runtime.emit(WARNING_EVENT, warning));
+        expect(onAddWarning).toHaveBeenCalledWith(warning);
     });
 
     test('clears the lines when the run button of the Japanese tab starts the program (B17-4)', () => {
