@@ -75,6 +75,24 @@ describe('StuduinoModeMenuItems', () => {
     });
 });
 
+describe('StuduinoModeMenuItems without Web Serial (iPad, Safari, Firefox)', () => {
+    test('does not offer the Studuino mode in the normal mode (writing needs Web Serial)', () => {
+        renderMenu({ webSerialSupported: false });
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-normal')).toBeInTheDocument();
+        expect(screen.queryByTestId('menu-smalrubot-s1-mode-studuino')).toBeNull();
+        expect(screen.getByTestId('menu-smalrubot-s1-port-settings')).toHaveTextContent('Check Ports');
+    });
+
+    test('a project in the Studuino mode can go back to the normal mode', () => {
+        const { onChooseMode } = renderMenu({ studuinoMode: true, webSerialSupported: false });
+        fireEvent.click(screen.getByTestId('menu-smalrubot-s1-mode-normal'));
+        expect(onChooseMode).toHaveBeenLastCalledWith(false);
+        const radio = within(screen.getByTestId('menu-smalrubot-s1-mode-studuino')).getByRole('menuitemradio');
+        expect(radio).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByTestId('menu-smalrubot-s1-port-settings')).toBeInTheDocument();
+    });
+});
+
 describe('StuduinoModeChip', () => {
     test('shows the current way in the menu bar', () => {
         const { rerender } = render(withIntl(<StuduinoModeChip studuinoMode={false} />));

@@ -149,6 +149,7 @@ import {showAlertWithTimeout} from '../../reducers/alerts';
 import {StuduinoModeChip, StuduinoModeMenuItems} from '../studuino-mode-menu/studuino-mode-menu.jsx';
 import {setStuduinoMode} from '../../lib/studuino-mode';
 import {checkModeSwitch, targetsFromVm} from '../../lib/studuino-mode-check';
+import {isWebSerialSupported} from '../../lib/smalrubot-firmware-flasher';
 import {
     getStuduinoModeSettings,
     isStuduinoMode,
@@ -1403,7 +1404,8 @@ class MenuBar extends React.Component {
                                 return null;
                             }
                             // === Smalruby: Start of studuino mode menu ===
-                            // The menu holds the ways to run, so it is shown without Web Serial too
+                            // The menu holds the ways to run, so it is shown without Web Serial too.
+                            // Without Web Serial, only the item to enter the Studuino mode is left out
                             // === Smalruby: End of studuino mode menu ===
                             return (
                                 <div
@@ -1436,6 +1438,7 @@ class MenuBar extends React.Component {
                                             window ("for teachers") and the connection error window (#2868) */}
                                         <StuduinoModeMenuItems
                                             studuinoMode={this.props.studuinoMode}
+                                            webSerialSupported={isWebSerialSupported()}
                                             onChooseMode={this.handleChooseStuduinoMode}
                                             onOpenPortSettings={this.handleOpenStuduinoPortSettings}
                                         />
