@@ -1324,6 +1324,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 - **失敗の記録**: 守り（合言葉・Host）を通った POST のうち、状態が 400 以上で終わったものを、**いつ・どの Issue・何の操作・
   エラーの要旨・状態**で残す。startHttp のルーティングの手前の 1 か所で応答を写して記録するので、あとから足す POST の口にも
   自動でかかる。要旨は応答の `message`（日本語の案内）を先に、無ければ `error` を使い、`sanitizeForSurface` で秘密を伏せる。
+  Issue は応答の `issue` → URL の `?issue=` → 要求の本文（JSON）の `issue` の順に拾う（失敗の応答は `{error}` だけの口が多いため）。
   応答を返したあとに後ろで失敗した口（`POST /resolve-conflict`・`POST /current-status`）も記録する。守りで断った要求は記録しない。
 - **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
   処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。

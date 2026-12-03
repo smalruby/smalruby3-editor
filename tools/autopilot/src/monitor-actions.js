@@ -69,19 +69,55 @@ function errorTextFromBody(raw) {
 }
 
 /**
- * どの Issue の操作か。応答の `issue`（各口が入れて返す）を先に、無ければ URL の `?issue=`。
- * @param {URL} url
- * @param {string} raw 応答の本文
+ * JSON の本文から `issue`（正の整数）を取る。JSON でない・無いときは null。
+ * @param {string} raw
  * @returns {number|null}
  */
-function issueOf(url, raw) {
+function issueFromJson(raw) {
     try {
         const j = JSON.parse(String(raw || ''));
-        const n = j && Number(j.issue);
-        if (Number.isInteger(n) && n > 0) return n;
-    } catch { /* URL を見る */ }
+        const n = j && typeof j === 'object' ? Number(j.issue) : NaN;
+        return Number.isInteger(n) && n > 0 ? n : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * どの Issue の操作か。応答の `issue`（各口が入れて返す）→ URL の `?issue=` → 要求の本文の `issue` の順。
+ * 失敗の応答（`{error}` だけ）には issue が入らない口が多いので、要求の本文まで見る。
+ * @param {URL} url
+ * @param {string} raw 応答の本文
+ * @param {string} [requestRaw] 要求の本文（{@link peekRequestBody} で写したもの）
+ * @returns {number|null}
+ */
+function issueOf(url, raw, requestRaw = '') {
+    const fromResponse = issueFromJson(raw);
+    if (fromResponse !== null) return fromResponse;
     const q = Number(url && url.searchParams.get('issue'));
-    return Number.isInteger(q) && q > 0 ? q : null;
+    if (Number.isInteger(q) && q > 0) return q;
+    return issueFromJson(requestRaw);
+}
+
+/** 要求の本文を写す上限（issue を拾うだけ。これより大きい本文は写さない。各口の上限はそれぞれの口が守る） */
+const REQUEST_PEEK_MAX_BYTES = 64 * 1024;
+
+/**
+ * 要求の本文を横から写す（どの Issue の操作かを失敗の記録に残すため）。各口は本文を同じ tick のうちに
+ * `req.on('data')` で読み始めるので、ここで先に聞いても同じ chunk が両方に届き、口の読み取りは変わらない。
+ * @param {object} req http.IncomingMessage
+ * @returns {Function} () => 写した本文（上限を超えたら ''）
+ */
+function peekRequestBody(req) {
+    const chunks = [];
+    let size = 0;
+    if (req && typeof req.on === 'function') {
+        req.on('data', (c) => {
+            size += c.length;
+            if (size <= REQUEST_PEEK_MAX_BYTES) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(String(c)));
+        });
+    }
+    return () => (size > REQUEST_PEEK_MAX_BYTES ? '' : Buffer.concat(chunks).toString('utf8'));
 }
 
 /**
@@ -216,9 +252,10 @@ function tapResponse(res, onDone) {
 function trackHttpAction(req, res, url, actionLog, route) {
     if (!actionLog || req.method !== 'POST') return route(req, res, url);
     const action = actionNameFor(url.pathname);
+    const requestBody = peekRequestBody(req);
     if (wantsBackground(req.method, url)) {
         const jobId = actionLog.startJob({ action, issue: issueOf(url, '') });
-        const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, { status, body, issue: issueOf(url, body) }));
+        const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, { status, body, issue: issueOf(url, body, requestBody()) }));
         res.writeHead(202, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ accepted: true, jobId, action }));
         try {
@@ -230,13 +267,13 @@ function trackHttpAction(req, res, url, actionLog, route) {
         return undefined;
     }
     tapResponse(res, ({ status, body }) => {
-        if (status >= 400) actionLog.recordFailure({ action, issue: issueOf(url, body), status, error: errorTextFromBody(body) });
+        if (status >= 400) actionLog.recordFailure({ action, issue: issueOf(url, body, requestBody()), status, error: errorTextFromBody(body) });
     });
     return route(req, res, url);
 }
 
 module.exports = {
-    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS,
-    actionNameFor, wantsBackground, errorTextFromBody, issueOf, failureEntry, pushCapped,
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES,
+    actionNameFor, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
     createActionLog, captureResponse, tapResponse, trackHttpAction,
 };

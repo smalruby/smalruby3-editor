@@ -4,8 +4,8 @@ const assert = require('node:assert');
 const http = require('http');
 
 const {
-    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS,
-    actionNameFor, wantsBackground, errorTextFromBody, issueOf, failureEntry, pushCapped,
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES,
+    actionNameFor, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
     createActionLog, captureResponse, tapResponse, trackHttpAction,
 } = require('../src/monitor-actions');
 
@@ -224,4 +224,44 @@ test('trackHttpAction: actionLog が無ければそのまま通す', async () =>
     await withServer((req, res) => sendJson(res, 500, { error: 'x' }), null, async (base) => {
         assert.strictEqual((await fetch(`${base}/answer?async=1`, { method: 'POST' })).status, 500);
     });
+});
+
+test('issueOf / issueFromJson: 応答 → URL → 要求の本文の順に issue を拾う', () => {
+    const plain = new URL('/later', 'http://localhost');
+    assert.strictEqual(issueOf(plain, JSON.stringify({ error: 'x' }), JSON.stringify({ issue: 7 })), 7);
+    assert.strictEqual(issueOf(new URL('/x?issue=8', 'http://localhost'), '{}', JSON.stringify({ issue: 7 })), 8);
+    assert.strictEqual(issueOf(plain, JSON.stringify({ issue: 6 }), JSON.stringify({ issue: 7 })), 6);
+    assert.strictEqual(issueFromJson(JSON.stringify({ issue: 'x' })), null);
+    assert.strictEqual(issueFromJson('not json'), null);
+    assert.strictEqual(issueFromJson('null'), null);
+});
+
+test('trackHttpAction: 応答に issue が無い失敗は、要求の本文の issue を記録する（口の読み取りは変えない）', async () => {
+    const log = createActionLog({ now: () => 0 });
+    const seen = [];
+    const route = (req, res) => {
+        let raw = '';
+        req.on('data', (c) => { raw += c; });
+        req.on('end', () => { seen.push(JSON.parse(raw)); sendJson(res, 500, { error: 'later failed' }); });
+    };
+    await withServer(route, log, async (base) => {
+        const post = (p) => fetch(`${base}${p}`, { method: 'POST', body: JSON.stringify({ issue: 41, later: true }) });
+        assert.strictEqual((await post('/later')).status, 500);
+        assert.strictEqual((await post('/later?async=1')).status, 202);
+        await new Promise((r) => setTimeout(r, 20));
+    });
+    assert.deepStrictEqual(seen, [{ issue: 41, later: true }, { issue: 41, later: true }], '口は本文を全部読める');
+    const s = log.snapshot();
+    assert.deepStrictEqual(s.failures.map((f) => [f.action, f.issue, f.status]), [['later', 41, 500], ['later', 41, 500]]);
+    assert.strictEqual(s.jobs[0].issue, 41);
+});
+
+test('peekRequestBody: 上限を超えた本文は写さない', async () => {
+    const { EventEmitter } = require('events');
+    const req = new EventEmitter();
+    const peek = peekRequestBody(req);
+    req.emit('data', Buffer.from('{"issue":3}'));
+    assert.strictEqual(peek(), '{"issue":3}');
+    req.emit('data', Buffer.alloc(REQUEST_PEEK_MAX_BYTES));
+    assert.strictEqual(peek(), '');
 });
