@@ -1,5 +1,6 @@
-// 入出力の設定のモーダルのコンテナ（#2215）。開いたときの VM の設定を下書きにして変え、
-// ［割り当て］で VM（extensionStorage）に書く。閉じる（×）は下書きを捨てる。
+// 入出力の設定のモーダルのコンテナ（#2215・#2867）。開いたときの VM の設定を下書きにして変え、
+// ［決定］で VM（extensionStorage）に書く。変えたまま × や［やめる］で閉じるときは確認を出す（黙って捨てない）。
+// 通常モードはまだこの設定を使わないので、確かめるだけ（readOnly。下書きを変える道を出さない）。
 import {
     getStuduinoSettings,
     setStuduinoSettings,
@@ -9,49 +10,80 @@ import React, { useCallback, useState } from 'react';
 import { connect } from 'react-redux';
 import StuduinoPortSettingsModalComponent from '../components/studuino-port-settings-modal/studuino-port-settings-modal.jsx';
 import { clearAllPorts, setCalibration, setPortPart } from '../lib/studuino-port-settings';
-import { closeStuduinoPortSettings, isStuduinoPortSettingsVisible } from '../reducers/studuino-mode';
+import { closeStuduinoPortSettings, isStuduinoMode, isStuduinoPortSettingsVisible } from '../reducers/studuino-mode';
 
-const PortSettingsModal = ({ onClose, vm }) => {
-    const [draft, setDraft] = useState(() => getStuduinoSettings(vm.runtime));
+const sameSettings = (a, b) => JSON.stringify([a.ports, a.calibration]) === JSON.stringify([b.ports, b.calibration]);
 
-    const handleChangePart = useCallback((port, kind) => setDraft((d) => setPortPart(d, port, kind)), []);
+const PortSettingsModal = ({ onClose, readOnly, vm }) => {
+    const [initial] = useState(() => getStuduinoSettings(vm.runtime));
+    const [draft, setDraft] = useState(initial);
+    const [openPort, setOpenPort] = useState(null);
+    const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+
+    const handleTogglePort = useCallback((port) => setOpenPort((p) => (p === port ? null : port)), []);
+    const handleChoosePart = useCallback((port, kind) => {
+        setDraft((d) => setPortPart(d, port, kind));
+        setOpenPort(null);
+    }, []);
     const handleChangeCalibration = useCallback((port, value) => setDraft((d) => setCalibration(d, port, value)), []);
-    const handleClearAll = useCallback(() => setDraft((d) => clearAllPorts(d)), []);
+    const handleClearAll = useCallback(() => {
+        setDraft((d) => clearAllPorts(d));
+        setOpenPort(null);
+    }, []);
     const handleAssign = useCallback(() => {
         // 動かし方（mode）は、開いているあいだに変わっていても VM のいまの値を使う
         const current = getStuduinoSettings(vm.runtime);
         setStuduinoSettings(vm.runtime, { ...current, ports: draft.ports, calibration: draft.calibration });
         onClose();
     }, [draft, onClose, vm]);
+    const handleCancel = useCallback(() => {
+        if (sameSettings(draft, initial)) {
+            onClose();
+        } else {
+            setOpenPort(null);
+            setConfirmingDiscard(true);
+        }
+    }, [draft, initial, onClose]);
+    const handleKeepEditing = useCallback(() => setConfirmingDiscard(false), []);
 
     return (
         <StuduinoPortSettingsModalComponent
-            settings={draft}
+            confirmingDiscard={confirmingDiscard}
+            openPort={openPort}
+            readOnly={readOnly}
+            settings={readOnly ? initial : draft}
             onAssign={handleAssign}
+            onCancel={handleCancel}
             onChangeCalibration={handleChangeCalibration}
-            onChangePart={handleChangePart}
+            onChoosePart={handleChoosePart}
             onClearAll={handleClearAll}
             onClose={onClose}
+            onDiscard={onClose}
+            onKeepEditing={handleKeepEditing}
+            onTogglePort={handleTogglePort}
         />
     );
 };
 
 PortSettingsModal.propTypes = {
     onClose: PropTypes.func.isRequired,
+    readOnly: PropTypes.bool,
     vm: PropTypes.shape({ runtime: PropTypes.object.isRequired }).isRequired,
 };
 
 // 開いているときだけ描く（開くたびに VM のいまの設定から下書きを作り直す）
-const StuduinoPortSettingsModal = ({ visible, onClose, vm }) =>
-    visible && vm && vm.runtime ? <PortSettingsModal vm={vm} onClose={onClose} /> : null;
+const StuduinoPortSettingsModal = ({ readOnly, visible, onClose, vm }) =>
+    visible && vm && vm.runtime ? <PortSettingsModal readOnly={readOnly} vm={vm} onClose={onClose} /> : null;
 
 StuduinoPortSettingsModal.propTypes = {
     onClose: PropTypes.func.isRequired,
+    readOnly: PropTypes.bool,
     visible: PropTypes.bool,
     vm: PropTypes.shape({ runtime: PropTypes.object }),
 };
 
 const mapStateToProps = (state) => ({
+    readOnly: !isStuduinoMode(state),
     visible: isStuduinoPortSettingsVisible(state),
     vm: state.scratchGui.vm,
 });

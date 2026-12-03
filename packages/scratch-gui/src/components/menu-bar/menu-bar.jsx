@@ -1465,11 +1465,20 @@ class MenuBar extends React.Component {
                                                 data-testid="menu-smalrubot-s1-port-settings"
                                                 onClick={this.handleOpenStuduinoPortSettings}
                                             >
-                                                <FormattedMessage
-                                                    defaultMessage="Port Settings"
-                                                    description="Menu item to open the Studuino port settings"
-                                                    id="gui.menuBar.smalrubotS1.portSettings"
-                                                />
+                                                {this.props.studuinoMode ? (
+                                                    <FormattedMessage
+                                                        defaultMessage="Port Settings"
+                                                        description="Menu item to open the Studuino port settings"
+                                                        id="gui.menuBar.smalrubotS1.portSettings"
+                                                    />
+                                                ) : (
+                                                    // the normal mode does not use the port settings yet: check only (#2867)
+                                                    <FormattedMessage
+                                                        defaultMessage="Check Ports"
+                                                        description="Menu item to check the Studuino port settings in the normal mode"
+                                                        id="gui.menuBar.smalrubotS1.checkPorts"
+                                                    />
+                                                )}
                                             </MenuItem>
                                         </MenuSection>
                                         {firmwareFlashSupported ? (
