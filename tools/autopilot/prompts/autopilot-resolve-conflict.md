@@ -93,7 +93,9 @@ git add <解消したファイル>
 bin/bot-git commit --no-edit        # merge commit（Bot 名義）
 ```
 
-`AUTOPILOT_PR` が空でなければ push する（Bot 権限外のパスを含むと自動で個人経路になる）:
+`AUTOPILOT_PR` が空でなければ push する。変更に Bot 権限外のパス（`.github/workflows/**`・`.github/actions/**`）が
+含まれると、`bin/autopilot-push` は push せずに `route=refused` で失敗する（#2902）。そのときは個人のトークンで
+代わりに push せず、中断（下の 5 の「中断した」）で人間に返す（`reason` に該当ファイルを書く）:
 
 ```bash
 bin/autopilot-push

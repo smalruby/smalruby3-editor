@@ -1390,10 +1390,9 @@ const AUTOPILOT_LABEL = '🤖 autopilot';
 /** 人間の対応待ちを示すラベル（Project HITL=Yes を投影） */
 const HITL_LABEL = '🙋 HITL';
 /**
- * Bot（GitHub App）の権限外パスに触れた変更を含む PR に付けるラベル。
- * このラベルの PR は **個人トークンで作成**されており、autopilot の想定外領域
- * （workflows 等）を変更しているため、**本人以外の人間レビューを必須**とする運用。
- * autopilot はこのラベルを付けるだけで外さない（外すのは人間）。
+ * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
+ * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
+ * ラベルは CI を止めないので、その経路を無くした（脅威 T11・#2902）。autopilot は付けも外しもしない。
  */
 const HUMAN_REVIEW_LABEL = '👥 human-review-required';
 /**
@@ -1435,7 +1434,7 @@ const PROTECTED_PATH_PATTERNS = [/^\.github\/workflows\//, /^\.github\/actions\/
 
 /**
  * 変更ファイル一覧から Bot 権限外パスを抽出する（純粋関数）。
- * 1 つでも含まれる場合、push/PR 作成は個人トークン経路（`bin/autopilot-push`）になる。
+ * 1 つでも含まれる場合、worker は push しない（`bin/autopilot-push` が断り、HITL で人間に返す・#2902）。
  * @param {string[]} files 変更ファイルパス（repo 相対）
  * @returns {string[]} 権限外パスに該当するファイル
  */
