@@ -195,6 +195,8 @@ bin/bot-gh run view <databaseId> --repo smalruby/smalruby3-editor \
 
 ## AWS Credentials
 
+> **2026-12-04 から**: `cdk deploy` と本番のデータの確認は、**ホストで**人間（またはホストの Claude）が行う。devcontainer の AWS のユーザー（`smalruby-devcontainer`）は Bot の鍵を読むだけで、管理者のロールを持たない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。下のコンテナでの SSO ログインの手順は、ホストで同じことをするときの参考として読む。
+
 CDK の synth/diff/deploy には AWS クレデンシャルが必要。**devpod / devcontainer の中から
 直接デプロイできる**（AWS IAM Identity Center の SSO ログインでコンテナ内に一時クレデン
 シャルを取得する。ホストの `~/.aws` を mount する必要はない）。

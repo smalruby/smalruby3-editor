@@ -6,6 +6,8 @@ argument-hint: "[期間: 1h, 6h, 24h, 7d など（デフォルト: 24h）] [ス�
 
 # /rubytee-monitor - Rubytee CloudWatch モニタリング
 
+> **ホストの Claude で動かす。devcontainer（autopilot が動く場所）では動かさない。** 本番のデータを見るため。コンテナの AWS のユーザーは Bot の鍵しか読めない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+
 Rubytee relay の CloudWatch ログを取得・分析し、不適切な利用パターン、コスト異常、システムエラーを検出する。
 
 ## 引数の解析
