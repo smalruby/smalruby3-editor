@@ -102,6 +102,7 @@ See `.env.stg` / `.env.prod` for stage-specific configuration. Key variables:
 - `CORS_ALLOWED_ORIGINS` — Comma-separated allowed origins
 - `CLASSROOM_TTL_DAYS` — Auto-delete period (30 days prod, 1 day stg)
 - `CLASSROOM_CUSTOM_DOMAIN` — カスタムドメイン上書き（`false` で無効化）
+- `ROUTE53_EXTRA_ZONE_NAME` — 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（既定 `smalruby.app`、`false` で書かない）
 - `MAX_STUDENT_COUNT`（既定 50）/ `SESSION_ACTIVE_TTL_SECONDS`（既定 3600）
 - `PRESIGNED_URL_UPLOAD_EXPIRY`（既定 900）/ `PRESIGNED_URL_DOWNLOAD_EXPIRY`（既定 3600）
 - `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 50）

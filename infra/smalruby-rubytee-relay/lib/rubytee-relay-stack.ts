@@ -13,6 +13,7 @@ import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { withPreviewOrigins } from './cors-origins';
+import { ExtraZoneRecords, resolveExtraZoneName } from './extra-zone-records';
 
 export class RubyteeRelayStack extends cdk.Stack {
   public readonly table: dynamodb.Table;
@@ -224,13 +225,14 @@ export class RubyteeRelayStack extends cdk.Stack {
     // --- Custom Domain for API Gateway HTTP API ---
     let domainName: apigatewayv2.DomainName | undefined;
     let zone: route53.IHostedZone | undefined;
+    let certificate: acm.Certificate | undefined;
 
     if (customDomain) {
       zone = route53.HostedZone.fromLookup(this, 'HostedZone', {
         domainName: parentZoneName,
       });
 
-      const certificate = new acm.Certificate(this, 'ApiCertificate', {
+      certificate = new acm.Certificate(this, 'ApiCertificate', {
         domainName: customDomain,
         validation: acm.CertificateValidation.fromDns(zone),
       });
@@ -302,7 +304,7 @@ export class RubyteeRelayStack extends cdk.Stack {
     cdk.Tags.of(this.api).add('ResourceType', 'APIGatewayHTTPAPI');
 
     // Route53 Alias record for Custom Domain
-    if (customDomain && zone && domainName) {
+    if (customDomain && zone && domainName && certificate) {
       const subdomain = customDomain.replace(`.${parentZoneName}`, '');
 
       new route53.ARecord(this, 'ApiAliasRecord', {
@@ -315,6 +317,27 @@ export class RubyteeRelayStack extends cdk.Stack {
           )
         ),
       });
+
+      // 親のゾーン（smalruby.app）にも同じ名前の ALIAS と証明書の検証 CNAME を書く（#2876）。
+      // api.smalruby.app のゾーンをまとめる準備。委任があるあいだは応答されないので見えない変更。
+      const extraZoneName = resolveExtraZoneName(
+        process.env.ROUTE53_EXTRA_ZONE_NAME,
+        parentZoneName,
+        customDomain,
+      );
+      if (extraZoneName) {
+        new ExtraZoneRecords(this, 'ExtraZoneRecords', {
+          zoneName: extraZoneName,
+          domainName: customDomain,
+          target: route53.RecordTarget.fromAlias(
+            new route53Targets.ApiGatewayv2DomainProperties(
+              domainName.regionalDomainName,
+              domainName.regionalHostedZoneId,
+            ),
+          ),
+          certificate,
+        });
+      }
     }
 
     // Outputs
