@@ -5,7 +5,7 @@
 // it in the Japanese mode (Issue #2782, docs/dncl/README.md): the words of each check,
 // the Japanese line of the block, and the key that puts the same warning on one row.
 import { defineMessages } from 'react-intl';
-import { rubyMarkersOf } from '../ruby-markers';
+import { indexEventOf, indexedByAddBlock, runtimeWarningKey, shownIndex, shownValue } from '../runtime-warnings';
 import { jaCodeOfLine } from './dncl-source-map';
 import { rubyVariable } from './ja-notation-table';
 
@@ -82,24 +82,6 @@ const DESCRIBERS = {};
  * @returns {string} The Japanese name.
  */
 const japaneseName = (name) => rubyVariable(`@${name}`) || name;
-
-/**
- * The index as the program counts it. The VM index starts at 1; the program counts
- * from 0, or from 1 with the setting `# すべての配列の添字は 1 から始まる。` (D8, for
- * strings and arrays alike).
- * @param {*} vmIndex - The index the block got.
- * @param {number} indexBase - Where the indexes of the program start (0 or 1).
- * @returns {string} The index to show.
- */
-const shownIndex = (vmIndex, indexBase) => {
-    const text = String(vmIndex).trim();
-    const number = Number(text);
-    if (text === '' || !Number.isFinite(number)) {
-        // A text that is not a number is shown in quotes as it is written (`A["x"]`, `A[""]`).
-        return typeof vmIndex === 'string' ? `"${vmIndex}"` : String(vmIndex);
-    }
-    return String(number - 1 + indexBase);
-};
 
 /**
  * How the student wrote the string of a "letter of" block: the name of its variable, or the
@@ -186,19 +168,6 @@ DESCRIBERS.listLimit = (event) => {
     };
 };
 
-/**
- * A value as it is written in a program: a text in quotes (`"abc"`), a number as it is.
- * A number written in a block or kept in a variable reaches the block as a text (`"7"`),
- * so a text the blocks read as a number is shown as the number (`7 / 0`, not `"7" / "0"`).
- * @param {*} value - The value a block got.
- * @returns {string} The value to show.
- */
-const shownValue = (value) => {
-    if (typeof value !== 'string') return String(value);
-    const text = value.trim();
-    return text === '' || Number.isNaN(Number(text)) ? `"${value}"` : text;
-};
-
 /** The operators of the calculation blocks, as the Japanese mode writes them. */
 const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '％' };
 
@@ -220,46 +189,13 @@ DESCRIBERS.divisionByZero = (event) => ({
     expression: calculationText(event.values),
 });
 
-/** The marker the conversion puts on the "+ 1" of an index counted from 0 (`variable-hash-ops.js`). */
-const ARRAY_INDEX_MARKER = '@ruby:array:index';
-
-/**
- * The array or string whose index a block adds 1 to. With indexes from 0 (the default), the
- * conversion puts `index + 1` (a "+" block with the marker `@ruby:array:index` in a comment)
- * into the index of the block: a text index (`A["x"]`) reaches that "+" block, not the index.
- * A "+" of the student can have a comment of its own, so only the marker counts.
- * @param {?object} blocks - The blocks of the target.
- * @param {?object} comments - The comments of the target (by id).
- * @param {?string} blockId - The id of the "+" block.
- * @returns {?object} The block that takes the index, or null when it is not such a "+" block.
- */
-const indexedByAddBlock = (blocks, comments, blockId) => {
-    const block = blocks && blockId ? blocks.getBlock(blockId) : null;
-    if (!block || block.opcode !== 'operator_add' || !block.comment || !block.parent) return null;
-    const comment = comments ? comments[block.comment] : null;
-    if (!comment || !rubyMarkersOf(comment.text).includes(ARRAY_INDEX_MARKER)) return null;
-    const parent = blocks.getBlock(block.parent);
-    const input = parent && parent.inputs && (parent.inputs.INDEX || parent.inputs.LETTER);
-    if (!input || input.block !== blockId) return null;
-    return parent;
-};
-
 DESCRIBERS.textInCalculation = (event, { indexBase, blocks, comments }) => {
     const { left, right, notNumber } = event.values;
     const indexed =
         indexBase === 0 && notNumber.includes('left') ? indexedByAddBlock(blocks, comments, event.blockId) : null;
     if (indexed) {
         // It is the index the student wrote, so tell it as an index that is not a number (C2).
-        const indexEvent = {
-            blockId: indexed.id,
-            values: {
-                kind: indexed.opcode === 'operator_letter_of' ? 'string' : 'list',
-                index: left,
-                used: 1,
-                name: indexed.fields && indexed.fields.LIST ? indexed.fields.LIST.value : null,
-            },
-        };
-        return { ...DESCRIBERS.indexNotInteger(indexEvent, { indexBase, blocks }), checkId: 'C2' };
+        return { ...DESCRIBERS.indexNotInteger(indexEventOf(indexed, left), { indexBase, blocks }), checkId: 'C2' };
     }
     const shown = notNumber.map((side) => shownValue(side === 'left' ? left : right));
     return {
@@ -338,18 +274,6 @@ const runtimeWarningText = (described, intl) => {
         expression: described.index === null ? name : `${name}[${described.index}]`,
     });
 };
-
-/**
- * The key of a row of warnings: the same check on the same line is one row in a run (D3).
- * A warning whose line is not known is grouped by its block.
- * @param {object} warning - The warning.
- * @param {string} warning.checkId - The check id.
- * @param {?number} warning.line - The line of the editor.
- * @param {?string} [warning.blockId] - The block id.
- * @returns {string} The key.
- */
-const runtimeWarningKey = ({ checkId, line, blockId }) =>
-    line ? `${checkId}:line:${line}` : `${checkId}:block:${blockId}`;
 
 /**
  * Find the Japanese line of a block: the Ruby line of the block (or of the nearest block

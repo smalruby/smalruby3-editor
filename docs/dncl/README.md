@@ -463,6 +463,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
+| `packages/scratch-gui/src/lib/runtime-warnings.js` | 日本語モードとルビーモード（`ruby-runtime-warnings.js`）で共通の純粋関数。添字・値の見せ方（`shownIndex` / `shownValue`）・添字の `+ 1` に届いた文字列を添字として言いなおす（`indexedByAddBlock` / `indexEventOf`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
 | `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
