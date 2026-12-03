@@ -149,9 +149,20 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
             10000,
         );
         // The browser keeps the switch: a retry of this test (jest.retryTimes) finds it on already, and
-        // pressing it again turned it off. Press it only when it is off.
+        // pressing it again turned it off. Press it only when it is off. The window (1024px) is narrow, so
+        // the switch is in the more menu, not on the toolbar.
         if ((await stopSwitchChecked(driver)) !== 'true') {
-            await clickByTestId(driver, 'ruby-toolbar-stop-on-violation');
+            await clickByTestId(driver, 'ruby-toolbar-more-menu');
+            await driver.wait(
+                () =>
+                    driver.executeScript(
+                        'const item = document.querySelector(\'[data-testid="ruby-toolbar-menu-stop-on-violation"]\');' +
+                            'return Boolean(item && item.offsetParent);',
+                    ),
+                5000,
+                'The switch 違反で停止 is not shown in the more menu',
+            );
+            await clickByTestId(driver, 'ruby-toolbar-menu-stop-on-violation');
         }
         await driver.wait(
             async () => (await stopSwitchChecked(driver)) === 'true',
