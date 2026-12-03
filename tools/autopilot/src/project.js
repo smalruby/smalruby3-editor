@@ -689,23 +689,25 @@ async function setPrDraft(repo, prNumber, action, token) {
  * @param {number} number Issue/PR 番号
  * @param {string} token
  * @param {{gh?:Function, resolvePermissions?:Function, log?:Function}} [deps] テスト用
- * @returns {Array<{id: string, body: string, user: ({login:string, type:(string|null)}|null)}>}
+ * @returns {Array<{id: string, body: string, user: ({login:string, type:(string|null), id?:number}|null)}>}
  *   信用する書き手のものだけ（{@link screenComments}・#2900）
  */
 async function listIssueComments(repo, number, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = String(await ghFn(
         ['api', '--paginate', `repos/${repo}/issues/${number}/comments`,
-            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)"'],
+            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)\\t\\(.user.id // "")"'],
         { token, caller: 'listIssueComments' },
     )).trim();
     if (!out) return [];
     const comments = out.split('\n').filter(Boolean).map((line) => {
-        const [id, login, type, b64] = line.split('\t');
+        const [id, login, type, b64, userId] = line.split('\t');
+        // 書いた人の数値の id も残す（Bot のなりすましを id でも防ぐ・isAutopilotBot）
+        const user = login ? { login, type: type || null, ...(/^\d+$/.test(userId || '') ? { id: Number(userId) } : {}) } : null;
         return {
             id,
             body: Buffer.from(b64 || '', 'base64').toString('utf8'),
-            user: login ? { login, type: type || null } : null,
+            user,
         };
     });
     // 信用する書き手（autopilot の Bot・書きこみの権限がある人）のものだけを返す（#2900）。

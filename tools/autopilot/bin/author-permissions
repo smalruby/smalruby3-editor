@@ -5,31 +5,45 @@
 // 書きこみの権限（admin・maintain・write）がある人と autopilot の Bot のものだけを読むため、
 // selectRequestedReviews / selectPrFeedback に渡す `{login: permission}` を出す。
 //   tools/autopilot/bin/author-permissions <repo> <GitHub REST の JSON 配列のファイル>... > permissions.json
-// `--filter` を付けると、1 つのファイル（REST の issue comments）のうち信用する書き手のコメントだけを
-// `[{id, author, createdAt, body}]` で出す（phases.js の screenComments。外部の人の文を worker に渡さない）。
+// `--filter` を付けると、1 つのファイル（REST の issue comments・PR のレビュー・行コメント）のうち
+// 信用する書き手のものだけを `[{id, author, createdAt, body, ...}]` で出す（phases.js の screenComments。
+// 外部の人の文を worker に渡さない）。レビューは `state`、行コメントは `path`・`line`・`reviewId`・`inReplyTo` も出す。
 //   tools/autopilot/bin/author-permissions --filter <repo> <comments の JSON> > trusted-comments.json
+// `--permissions <file>` を付けると、先に作った権限のファイルを使い、そこに無い人だけを問い合わせる
+// （同じ人に何度も問わない。手順の頭で権限を 1 回だけ作り、それで選別する）。
 // 問い合わせは bin/bot-gh（Bot のトークン）。取れなかった人は null（信用しない側）。
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { permissionLoginsFor, screenComments, untrustedLogLine } = require('../src/phases');
+const { permissionLoginsFor, permissionOf, screenComments, untrustedLogLine } = require('../src/phases');
 
 const args = process.argv.slice(2);
-const filter = args[0] === '--filter';
-if (filter) args.shift();
+let filter = false;
+let permissionsFile = null;
+while (args[0] === '--filter' || args[0] === '--permissions') {
+    const flag = args.shift();
+    if (flag === '--filter') filter = true;
+    else permissionsFile = args.shift() || null;
+}
 const [repo, ...files] = args;
 if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !files.length || (filter && files.length !== 1)) {
-    process.stderr.write('usage: author-permissions [--filter] <owner/name> <json>...\n');
+    process.stderr.write('usage: author-permissions [--filter] [--permissions <json>] <owner/name> <json>...\n');
     process.exit(2);
 }
+const readArray = (f) => {
+    const v = JSON.parse(fs.readFileSync(f, 'utf8') || '[]');
+    return Array.isArray(v) ? v : [];
+};
 const items = [];
-for (const f of files) {
-    const arr = JSON.parse(fs.readFileSync(f, 'utf8') || '[]');
-    for (const x of Array.isArray(arr) ? arr : []) items.push(x);
-}
+for (const f of files) for (const x of readArray(f)) items.push(x);
+const given = permissionsFile ? JSON.parse(fs.readFileSync(permissionsFile, 'utf8') || '{}') : {};
 const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
 const out = {};
 for (const login of permissionLoginsFor(items.map((x) => x && x.user))) {
+    if (Object.keys(given).some((k) => k.toLowerCase() === login.toLowerCase())) {
+        out[login] = permissionOf(given, login);
+        continue;
+    }
     if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(login)) { out[login] = null; continue; }
     try {
         out[login] = execFileSync(botGh, ['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission'],
@@ -44,6 +58,16 @@ if (!filter) {
     const { kept, dropped } = screenComments(items, out);
     const line = untrustedLogLine(path.basename(files[0]), dropped);
     if (line) process.stderr.write(`${line}\n`);
-    const trusted = kept.map((c) => ({ id: c.id, author: (c.user && c.user.login) || null, createdAt: c.created_at || null, body: c.body || '' }));
+    const trusted = kept.map((c) => ({
+        id: c.id,
+        author: (c.user && c.user.login) || null,
+        createdAt: c.created_at || c.submitted_at || null,
+        body: c.body || '',
+        // レビュー（`pulls/N/reviews`）の state、行コメント（`pulls/N/comments`）の場所とスレッド
+        ...(c.state ? { state: c.state } : {}),
+        ...(c.path ? { path: c.path, line: c.line ?? c.original_line ?? null } : {}),
+        ...(c.pull_request_review_id ? { reviewId: c.pull_request_review_id } : {}),
+        ...(c.in_reply_to_id ? { inReplyTo: c.in_reply_to_id } : {}),
+    }));
     process.stdout.write(`${JSON.stringify(trusted, null, 2)}\n`);
 }

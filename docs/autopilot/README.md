@@ -302,6 +302,10 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
 
 - **信用する書き手**: このリポジトリへの**書きこみの権限（`admin`・`maintain`・`write`）がある人**と、autopilot の
   Bot（`smalruby3-editor-bot[bot]`）。判定は `phases.js` の `isTrustedAuthor`（純粋関数）1 つ。
+- **Bot は名前だけで判定しない**: 同じ名前の User（`smalruby3-editor-bot`）を外部の人が取れば、名前だけの比べ方では Bot に
+  なりすませる。`isAutopilotBot` は、種類が Bot であること（REST の `type`・GraphQL の `__typename`）を必須にし、
+  数値の id（REST の `user.id`・GraphQL の `databaseId`）が分かるときは Bot の id でも比べる。CI（`github-actions[bot]`）も
+  同じく種類が Bot のものだけ（`isCiBot`）。
   `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。協力の開発者も、権限が `read` なら信用しない。
 - **権限の問い合わせ**: `GET /repos/{owner}/{repo}/collaborators/{login}/permission`（`project.js` の `resolvePermissions`）。
   login ごとに daemon のメモリに 1 時間覚え（失敗は 5 分）、同じ人に何度も問わない。取れなかった人は信用しない。
@@ -314,12 +318,17 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   - address-review が拾う Request changes（`selectRequestedReviews`）・モニターの指示コメント（`isMonitorInstructionComment`・Bot のものだけ）・
     対応済みの印（`handledReviewIds`）。
   - リリース確認が直しの sub-issue にする topic → develop の PR のレビュー・コメント（`selectPrFeedback`）。
+  - リリース確認のマージのボタン（`releaseMergeOnce`）は、権限を確かめられなかった（問い合わせの一時的な失敗）人の
+    まだ受けていないレビュー・コメントがあれば、黙って落とさずに `permission-unknown` で断る（`unknownPrFeedbackAuthors`）。
   - 「答えたのに 🙋 が付いたまま」の知らせ（`normalizeHitlTimeline` の `human`）。
   - worker は PR のレビュー・コメントの書き手の権限を `tools/autopilot/bin/author-permissions` で引いて、上の関数に渡す。
     Issue・PR の会話コメントを文脈として読むとき（triage・understand・discuss・decompose・implement・address-review）は、
     `gh issue view --json comments` を使わず、`author-permissions --filter` で信用する書き手のものだけを読む。
+    address-review は PR のレビュー・行コメントも同じく、先に権限のファイルを作ってから `--filter --permissions` で
+    選んだものだけを読む（`gh pr view --json reviews,reviewThreads` で全員の文を読まない）。
   - review のまとめ・対応済みの印・リリース確認の round などの目印を読む関数は、`isAutopilotMarkerComment` で
     Bot のものだけを見る（worker が REST で読んだコメントをそのまま渡しても、外部の人の偽の目印を数えない）。
+    書いた人の欄が無い形も信じない（daemon の `listIssueComments` も REST も書いた人を持つ）。
 - 捨てた書きこみは、daemon のログに「信用しない書き手のため読まなかった」と 1 行出す（誰の・何番か・理由だけ。中身は出さない）。
 - 外部の人が立てた Issue は、そのままでは autopilot に作業させない。人間か AI が自分の Issue（sub-issue）に書き直してから enroll する。
 

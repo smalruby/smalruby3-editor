@@ -851,6 +851,12 @@ function isBotUser(user) {
 const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
 
 /**
+ * autopilot の Bot の数値の id（REST の `user.id`・GraphQL の `databaseId`）。login の名前だけだと、
+ * 同じ名前の User（`smalruby3-editor-bot`）を取った外部の人が Bot になりすませるので、id が分かるときは id でも固定する（#2900）。
+ */
+const AUTOPILOT_BOT_ID = 297607354;
+
+/**
  * このリポジトリの CI（GitHub Actions）の login（#2900）。ブランチのプレビューの URL のコメントを書く。
  * 目印は信じないが、ふつうのコメントは読む（DoD の引き継ぎがプレビューの URL を拾う・`extractPreviewUrl`）。
  */
@@ -868,14 +874,56 @@ function loginKey(login) {
 }
 
 /**
- * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type}` と GraphQL の
- * `{login, __typename}` のどちらも受ける。書いた人が無いときは Bot とみなさない（信用しない側）。
- * @param {{login?:string}|null|undefined} user
+ * 書いた人の種類が GitHub App の bot か（純粋関数・#2900）。REST の `type` か GraphQL の `__typename` が `Bot` であること。
+ * login の `[bot]` は見ない（なりすましの判定には使えない）。種類が書かれていない形も bot とみなさない（信用しない側）。
+ * @param {{type?:string, __typename?:string}|null|undefined} user
+ * @returns {boolean}
+ */
+function isBotKind(user) {
+    if (!user) return false;
+    // REST と GraphQL の両方の欄があって食い違う形は信じない
+    if ((user.type != null && user.type !== 'Bot') || (user.__typename != null && user.__typename !== 'Bot')) return false;
+    return user.type === 'Bot' || user.__typename === 'Bot';
+}
+
+/**
+ * 書いた人の login と種類が、指定の bot のものか（純粋関数・#2900）。login だけで比べると、同じ名前の
+ * User（`smalruby3-editor-bot` など。User の login に `[bot]` は付けられないが、比べる形では `[bot]` を外す）が通るので、
+ * 種類（{@link isBotKind}）が Bot であることを必須にし、`id` が分かるときは数値の id でも比べる。
+ * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
+ * @param {string} login 比べる bot の login
+ * @param {number|null} [id] 比べる bot の数値の id（分からなければ null）
+ * @returns {boolean}
+ */
+function isBotAccount(user, login, id = null) {
+    if (!user || !user.login || !isBotKind(user)) return false;
+    if (loginKey(user.login) !== loginKey(login)) return false;
+    if (id != null) {
+        // REST は user.id が数値。GraphQL の id は node id（文字列）なので databaseId を見る
+        const n = typeof user.id === 'number' ? user.id : (user.databaseId != null ? Number(user.databaseId) : null);
+        if (n != null && n !== id) return false;
+    }
+    return true;
+}
+
+/**
+ * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type, id}` と GraphQL の
+ * `{login, __typename, databaseId}` のどちらも受ける。種類が Bot であることが必須（同じ名前の User は Bot ではない）。
+ * 書いた人が無いときは Bot とみなさない（信用しない側）。
+ * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
  * @returns {boolean}
  */
 function isAutopilotBot(user) {
-    if (!user || !user.login) return false;
-    return loginKey(user.login) === loginKey(AUTOPILOT_BOT_LOGIN);
+    return isBotAccount(user, AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID);
+}
+
+/**
+ * 書いた人がこのリポジトリの CI（GitHub Actions）か（純粋関数・#2900）。{@link isAutopilotBot} と同じく種類が Bot であることが必須。
+ * @param {object|null|undefined} user
+ * @returns {boolean}
+ */
+function isCiBot(user) {
+    return isBotAccount(user, CI_BOT_LOGIN);
 }
 
 /**
@@ -921,16 +969,15 @@ function isTrustedAuthor(user, permissions) {
 }
 
 /**
- * 目印を信じてよいコメントか（純粋関数・#2900）。書いた人が分かるときは autopilot の Bot だけ（ほかの bot・
- * 外部の人が目印を写しても信じない。書いた人が null のものも信じない）。書いた人の欄が無い形（`user` が undefined）は、
- * daemon の listIssueComments が選別したあとのものとして目印で見る。worker が REST で読んだコメントを渡しても安全にするため、
- * 目印を読む関数（対応済みの印・review のまとめ・リリース確認の round）はみなこれを通す。
+ * 目印を信じてよいコメントか（純粋関数・#2900）。autopilot の Bot が書いたものだけ（ほかの bot・外部の人が目印を写しても
+ * 信じない）。書いた人の欄が無い形（`user` が undefined・null）も信じない（信用しない側に倒す）。daemon の
+ * listIssueComments も worker が REST で読んだコメントも `user` を持つ。目印を読む関数（対応済みの印・review のまとめ・
+ * リリース確認の round）はみなこれを通す。
  * @param {{user?:(object|null)}|null|undefined} comment
  * @returns {boolean}
  */
 function isAutopilotMarkerComment(comment) {
-    if (!comment) return false;
-    return comment.user === undefined || isAutopilotBot(comment.user);
+    return Boolean(comment) && isAutopilotBot(comment.user);
 }
 
 /**
@@ -996,7 +1043,7 @@ function screenComments(comments, permissions) {
         if (!c) continue;
         const user = c.user || null;
         if (isAutopilotBot(user)) { kept.push(c); continue; }
-        const trusted = isTrustedAuthor(user, permissions) || Boolean(user && loginKey(user.login) === loginKey(CI_BOT_LOGIN));
+        const trusted = isTrustedAuthor(user, permissions) || isCiBot(user);
         const login = (user && user.login) || null;
         if (!trusted) { dropped.push({ id: c.id, login, reason: 'untrusted' }); continue; }
         if (String(c.body || '').includes(AUTOPILOT_MARKER_PREFIX)) { dropped.push({ id: c.id, login, reason: 'marker' }); continue; }
@@ -5108,6 +5155,7 @@ module.exports = {
     MAX_MONITOR_INSTRUCTION,
     isMonitorInstructionComment,
     AUTOPILOT_BOT_LOGIN,
+    AUTOPILOT_BOT_ID,
     CI_BOT_LOGIN,
     TRUSTED_PERMISSIONS,
     AUTOPILOT_MARKER_PREFIX,
@@ -5115,6 +5163,8 @@ module.exports = {
     PERMISSION_FAILURE_TTL_MS,
     loginKey,
     isAutopilotBot,
+    isCiBot,
+    isBotKind,
     isAutopilotMarkerComment,
     permissionOf,
     isTrustedAuthor,

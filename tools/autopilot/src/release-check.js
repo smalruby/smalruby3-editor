@@ -24,6 +24,7 @@
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
     TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    permissionOf,
 } = require('./phases');
 const { previewStatusText } = require('./epic-pr');
 
@@ -549,17 +550,39 @@ function handledPrFeedbackRefs({ epic, existingBodies, comments }) {
  *   state:(string|null), path:(string|null), line:(number|null), url:(string|null)}>}
  */
 function selectPrFeedback({ reviews, reviewComments, issueComments, handled, permissions }) {
+    return prFeedbackCandidates({ reviews, reviewComments, issueComments, handled })
+        .filter((f) => isTrustedAuthor(f.user, permissions))
+        .map(({ user, ...f }) => f);
+}
+
+/**
+ * 人間のまだ受けていないレビュー・コメントのうち、書いた人の権限が分からないもの（純粋関数・#2900）。
+ * 権限の問い合わせが一時的に失敗する（null を 5 分覚える）と、人間のコメントが {@link selectPrFeedback} から
+ * 黙って落ちる。そのままではマージの準備ができたように見えるので、これが 1 件でもあればマージを待たせる
+ * （epic の自動マージの unknownAuthorRequestedReviews と同じ考え）。外部の人は権限が `read` と分かるので、ここには入らない。
+ * @param {{reviews?:object[], reviewComments?:object[], issueComments?:object[], handled?:Set<string>,
+ *   permissions?:(Object<string,string>|Map<string,string>)}} p {@link selectPrFeedback} と同じ
+ * @returns {Array<{ref:string, author:string}>}
+ */
+function unknownPrFeedbackAuthors({ reviews, reviewComments, issueComments, handled, permissions }) {
+    return prFeedbackCandidates({ reviews, reviewComments, issueComments, handled })
+        .filter((f) => permissionOf(permissions, f.user.login) === null)
+        .map((f) => ({ ref: f.ref, author: f.author }));
+}
+
+/** 人間（bot でない）の、本文があってまだ受けていないレビュー・行コメント・PR のコメント。書いた人の権限はまだ見ない */
+function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled }) {
     const seen = handled || new Set();
     const out = [];
     const push = (kind, x, extra = {}) => {
-        if (!x || x.id == null || !isHuman(x.user) || !isTrustedAuthor(x.user, permissions)) return;
+        if (!x || x.id == null || !isHuman(x.user)) return;
         const body = String(x.body || '').trim();
         if (!body) return;
         const ref = `${kind}-${x.id}`;
         if (seen.has(ref)) return;
         out.push({
             ref, kind, author: String(x.user.login || ''), body, state: null, path: null, line: null,
-            url: x.html_url || null, ...extra,
+            url: x.html_url || null, ...extra, user: x.user,
         });
     };
     for (const r of reviews || []) {
@@ -601,4 +624,5 @@ module.exports = {
     planReleaseResult,
     handledPrFeedbackRefs,
     selectPrFeedback,
+    unknownPrFeedbackAuthors,
 };

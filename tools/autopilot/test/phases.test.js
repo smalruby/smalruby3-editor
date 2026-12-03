@@ -2038,11 +2038,12 @@ test('parseReviewFindingCategory: マーカーから分類を抜き出す（#921
 
 test('countReviewFindings: 複数コメントから分類ごとの件数を集計する', () => {
     const comments = [
-        { body: '**[Must]** バグ A' },
-        { body: '**[Must]** バグ B' },
-        { body: '**[Question]** 設計確認' },
-        { body: '**[FYI]** 気になる点' },
-        { body: '<!-- autopilot-sticky-status -->\n## 🤖 autopilot status' },
+        { body: '**[Must]** バグ A', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+        { body: '**[Must]** バグ B', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+        { body: '**[Question]** 設計確認', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+        { body: '**[FYI]** 気になる点', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+        { body: '<!-- autopilot-sticky-status -->\n## 🤖 autopilot status', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+        { body: '**[Must]** 外部の人が写したもの', user: { login: 'outsider', type: 'User' } },
     ];
     assert.deepEqual(countReviewFindings(comments), { Must: 2, Question: 1, FYI: 1 });
     assert.deepEqual(countReviewFindings([]), { Must: 0, Question: 0, FYI: 0 });
@@ -2172,9 +2173,9 @@ test('infraIssueSet / shouldCloseIssueOnMerge: 🧱 infra ラベルで判定す�
     test('addressReviewMarker → handledReviewIds で対応済みレビュー ID を往復できる', () => {
         assert.equal(addressReviewMarker([12, '34', 12, 0, 'x']), '<!-- autopilot-address-review handled-reviews=12,34 -->');
         const comments = [
-            { body: `${addressReviewMarker([12, 34])}\n指摘 2 件: 対応 2 件` },
-            { body: 'ふつうのコメント' },
-            { body: `${addressReviewMarker([56])}\n対応なし` },
+            { body: `${addressReviewMarker([12, 34])}\n指摘 2 件: 対応 2 件`, user: bot },
+            { body: 'ふつうのコメント', user: human },
+            { body: `${addressReviewMarker([56])}\n対応なし`, user: bot },
             {},
         ];
         assert.deepEqual([...handledReviewIds(comments)].sort((a, b) => a - b), [12, 34, 56]);
@@ -2190,11 +2191,11 @@ test('infraIssueSet / shouldCloseIssueOnMerge: 🧱 infra ラベルで判定す�
             { id: 5, state: 'CHANGES_REQUESTED', user: bot, submitted_at: '2026-10-31T14:00:00Z' }, // bot 自身
             { id: 6, state: 'CHANGES_REQUESTED', user: human, submitted_at: '2026-10-31T09:00:00Z' }, // 対応済み
         ];
-        const comments = [{ body: addressReviewMarker([6]) }];
+        const comments = [{ body: addressReviewMarker([6]), user: bot }];
         const perms = { takaokouji: 'admin' };
         assert.deepEqual(selectRequestedReviews(reviews, comments, perms).map((r) => r.id), [1, 3]);
         // すべて対応済みなら空（= 何もせず人間の merge を待つ）
-        assert.deepEqual(selectRequestedReviews(reviews, [{ body: addressReviewMarker([1, 3, 6]) }], perms), []);
+        assert.deepEqual(selectRequestedReviews(reviews, [{ body: addressReviewMarker([1, 3, 6]), user: bot }], perms), []);
         assert.deepEqual(selectRequestedReviews(null, null), []);
     });
 
@@ -2211,15 +2212,16 @@ test('infraIssueSet / shouldCloseIssueOnMerge: 🧱 infra ラベルで判定す�
         assert.deepEqual(selectRequestedReviews(reviews, []), []);
     });
 
-    test('handledReviewIds: 書いた人が分かるときは autopilot の Bot の目印だけを見る（偽の「対応済み」で消させない・#2900）', () => {
+    test('handledReviewIds: autopilot の Bot の目印だけを見る（偽の「対応済み」で消させない・#2900）', () => {
         const outsider = { login: 'outsider', type: 'User' };
         const comments = [
             { body: addressReviewMarker([1]), user: outsider },
             { body: addressReviewMarker([2]), user: { login: 'other-app[bot]', type: 'Bot' } },
             { body: addressReviewMarker([3]), user: bot },
-            { body: addressReviewMarker([4]) }, // daemon が選別したあとの形
+            { body: addressReviewMarker([4]) }, // 書いた人の無い形も信じない
+            { body: addressReviewMarker([5]), user: { login: 'smalruby3-editor-bot', type: 'User' } }, // 同じ名前の User（なりすまし）
         ];
-        assert.deepEqual([...handledReviewIds(comments)].sort(), [3, 4]);
+        assert.deepEqual([...handledReviewIds(comments)].sort(), [3]);
     });
 
     test('extractCommentRefs: 会話コメント・行コメント・レビューの URL を拾い、Issue 番号とは混同しない', () => {
