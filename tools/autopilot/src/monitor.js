@@ -862,7 +862,8 @@ async function postJson(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
-  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
+  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
   return j;
 }
 

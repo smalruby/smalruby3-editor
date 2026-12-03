@@ -241,6 +241,11 @@ function humanAction(it, ctx) {
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []);
     }
     if (s === 'Backlog' && it.kind === 'EPIC') {
+        // daemon（planDelegate）が受けないとき（🧭 が付いているなど）は、押しても断られるので Issue を見てもらう（#2862）
+        if (it.delegate && it.delegate.ok === false) {
+            return r('decompose', 'Issue を開く', 'Issue を開く。AI に任せられない理由（' + (it.delegate.code || '?') + '）を確かめ、GitHub で Sprint Backlog へ動かす',
+                'まだ分解していない EPIC', 'open', issueUrl);
+        }
         return r('decompose', '分解を始めてもらう', 'Sprint Backlog へ動かす。AI が sub-issue に分け、設計で迷うところは質問として返す',
             'まだ分解していない EPIC', 'delegate', null, [it.issue]);
     }

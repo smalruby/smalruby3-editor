@@ -469,3 +469,18 @@ test('#23/#24: EPIC の流れの自動マージ待ちと Must の直しに出口
         assert.equal(selectStalledInFlightItems([fixing], new Set()).length, 1);
     }
 });
+
+// #5（Backlog・Discussing 以外）の EPIC は、🙋 の有無によらずモニターの「分解を始めてもらう」（H）で
+// Sprint Backlog へ動かせる。質問に答えると 🙋 は外れて Backlog に残るので、🙋 を条件にすると
+// 作業机のボタンが断られて H の出口が塞がる（#2862）。動かした先（#6）では decompose が拾う
+test('#5 Backlog EPIC: the monitor decompose exit works with and without 🙋', () => {
+    const { planDelegate, HITL_LABEL } = require('../src/phases');
+    for (const hitlLabel of [true, false]) {
+        const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'EPIC', hitlLabel, labels: hitlLabel ? [HITL_LABEL] : [] };
+        const p = planDelegate(item);
+        assert.equal(p.ok, true, `hitl=${hitlLabel}`);
+        assert.equal(p.action, 'decompose');
+        const moved = applyIntentsToItem({ ...item, hitlLabel: false, labels: [] }, p.intents);
+        assert.equal(phaseForItem(moved), 'decompose', `hitl=${hitlLabel}`);
+    }
+});

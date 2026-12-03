@@ -443,3 +443,42 @@ test('EPIC: 分解案の確認待ち（In Progress / Decomposing + 🙋・#2768�
     assert.strictEqual(blocked.proposalUrl, undefined);
     assert.strictEqual(blocked.epicPhase, undefined);
 });
+
+// 作業机が出す「任せる」系の操作（act: 'delegate'）は、必ず daemon の planDelegate が受ける（#2862）。
+// Status × AI Status × Kind × 🙋 × 🧭 を並べ、GET /board と同じ形（items + humanWait）から作業机を作って確かめる
+test('forYouModel: every delegate row targets an item that planDelegate accepts', () => {
+    const { planDelegate, humanWaitRows } = require('../src/phases');
+    const statuses = ['New Item', 'Backlog', 'Sprint Backlog', 'In Progress', 'Review', 'DoD', 'Blocked', 'Icebox'];
+    const aiStatuses = [null, 'Discussing', 'Triaging', 'Decomposing', 'EPIC Decomposed', 'Awaiting Continuation', 'Release Check'];
+    const items = [];
+    let n = 1;
+    for (const status of statuses) {
+        for (const aiStatus of aiStatuses) {
+            for (const kind of ['Issue', 'EPIC']) {
+                for (const hitl of [true, false]) {
+                    for (const tracking of [false, true]) {
+                        const labels = [].concat(hitl ? ['🙋 HITL'] : [], tracking ? ['🧭 tracking'] : []);
+                        items.push({ issue: n, itemId: 'PVTI_' + n, title: 't' + n, status, aiStatus, kind, hitl, labels });
+                        n += 1;
+                    }
+                }
+            }
+        }
+    }
+    const board = { items, humanWait: humanWaitRows(items), running: [], monitorQuestions: [], repo: 'smalruby/smalruby3-editor' };
+    const model = forYouModel(board, { repoUrl: REPO });
+    const rows = model.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(model.idle);
+    const byIssue = {};
+    for (const it of items) byIssue[it.issue] = it;
+    const delegated = rows.filter((w) => w.act === 'delegate');
+    assert.ok(delegated.length > 0);
+    // 答えたあとの Backlog の EPIC（🙋 なし）も「分解を始めてもらう」に出る
+    const answeredEpic = items.find((it) => it.status === 'Backlog' && it.aiStatus === null && it.kind === 'EPIC' && !it.hitl && !it.labels.length);
+    assert.ok(delegated.some((w) => w.targets.indexOf(answeredEpic.issue) >= 0));
+    for (const w of delegated) {
+        for (const t of w.targets) {
+            const p = planDelegate(byIssue[t]);
+            assert.equal(p.ok, true, '#' + t + ' ' + JSON.stringify(byIssue[t]) + ' -> ' + p.code);
+        }
+    }
+});
