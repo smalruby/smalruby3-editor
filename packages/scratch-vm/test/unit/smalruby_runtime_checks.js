@@ -899,6 +899,11 @@ test('C9: making a clone when there are already the most clones', (t) => {
         null,
         'the stage makes no clone of itself in any case',
     );
+    t.same(
+        violationOf('C9', 'control_create_clone_of', args('Cat'), nameUtil({ clones: MAX_CLONES, isStage: true })),
+        { name: 'Cat', limit: MAX_CLONES },
+        'but the stage makes a clone of a sprite, up to the limit',
+    );
     t.end();
 });
 
@@ -972,6 +977,14 @@ test('C10: a message that no script receives', (t) => {
         t.equal(message({ id: null, name: 'GO' }), null, `${opcode}: the name of a message is not case sensitive`);
         t.same(message({ id: 'm-nobody', name: 'nobody' }), { kind: 'message', name: 'nobody' }, opcode);
         t.same(message({ id: null, name: 'nothing' }), { kind: 'message', name: 'nothing' }, `${opcode}: no message`);
+        const mesh = nameUtil();
+        mesh.runtime._blockInfo = [{ id: 'meshV2' }];
+        t.equal(
+            violationOf('C10', opcode, { BROADCAST_OPTION: { id: 'm-nobody', name: 'nobody' } }, mesh),
+            null,
+            `${opcode}: with the mesh, a script of another computer may receive it`,
+        );
+        t.ok(QUIET[opcode]({ BROADCAST_OPTION: { id: null, name: 'nothing' } }, mesh), `${opcode}: mesh short cut`);
     }
     t.end();
 });
@@ -998,6 +1011,7 @@ test('C9 and C10: the short cut never skips a violation', (t) => {
         nameUtil({ clones: MAX_CLONES }),
         nameUtil({ sounds: [] }),
         nameUtil({ isStage: true }),
+        nameUtil({ clones: MAX_CLONES, isStage: true }),
     ];
     const skipped = [];
     let quiet = 0;

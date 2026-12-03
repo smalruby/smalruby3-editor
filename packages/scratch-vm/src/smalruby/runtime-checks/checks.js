@@ -293,14 +293,25 @@ const findsSprite = (opcode, args, util) => {
 };
 
 /**
+ * Whether the mesh extension is loaded. It sends a message to the other computers of the
+ * group too (scratch3_mesh_v2/index.js), where a script may receive it.
+ * @param {object} runtime - The VM runtime.
+ * @returns {boolean} True when the mesh extension is loaded.
+ */
+const sendsToOtherComputers = (runtime) =>
+    Array.isArray(runtime._blockInfo) && runtime._blockInfo.some((info) => info.id === 'meshV2');
+
+/**
  * The message of a broadcast block, and whether a script receives it (mirrors `broadcast`
- * of scratch3_event.js and `startHats`, which reads the names in capitals).
+ * of scratch3_event.js and `startHats`, which reads the names in capitals). With the mesh,
+ * a script of another computer may receive it, so it counts as received.
  * @param {object} args - The arguments of the block.
  * @param {object} util - The block utility.
  * @returns {{name: string, received: boolean}} The name of the message and whether it is received.
  */
 const messageOf = (args, util) => {
     const option = args.BROADCAST_OPTION;
+    if (sendsToOtherComputers(util.runtime)) return { name: option.name, received: true };
     const message = util.runtime.getTargetForStage().lookupBroadcastMsg(option.id, option.name);
     if (!message) return { name: option.name, received: false };
     const wanted = message.name.toUpperCase();
@@ -313,6 +324,10 @@ const messageOf = (args, util) => {
 
 // "and wait" blocks run again while they wait: only their first run can find nothing.
 const waiting = (util) => Boolean(util.stackFrame && util.stackFrame.startedThreads);
+
+// "create clone of myself" on the stage: the stage never makes a clone of itself
+// (`makeClone` of rendered-target.js looks at the target to clone, not at the one that runs).
+const clonesStage = (args, util) => Boolean(util.target.isStage) && Cast.toString(args.CLONE_OPTION) === '_myself_';
 
 /**
  * C9: whether "create clone" is past the limit of clones (Runtime.MAX_CLONES). The block then
@@ -438,7 +453,7 @@ const CHECKS = [
                 name: Cast.toString(args.CLONE_OPTION),
                 found: findsSprite('control_create_clone_of', args, util),
                 available: util.runtime.clonesAvailable(),
-                isStage: Boolean(util.target.isStage),
+                isStage: clonesStage(args, util),
                 limit: util.runtime.constructor.MAX_CLONES,
             }),
         },
@@ -510,7 +525,7 @@ const QUIET = {
     event_broadcastandwait: (args, util) => waiting(util) || messageOf(args, util).received,
     control_create_clone_of: (args, util) =>
         findsSprite('control_create_clone_of', args, util) &&
-        (util.runtime.clonesAvailable() || Boolean(util.target.isStage)),
+        (util.runtime.clonesAvailable() || clonesStage(args, util)),
 };
 for (const opcode of Object.keys(SPRITE_INPUTS)) {
     if (!QUIET[opcode]) QUIET[opcode] = (args, util) => findsSprite(opcode, args, util);
