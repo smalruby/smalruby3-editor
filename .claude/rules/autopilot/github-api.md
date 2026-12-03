@@ -115,6 +115,13 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 - worker（プロンプト）の gh 操作は `bin/bot-gh ...`、コミットは
   `bin/bot-git`、push は `bin/autopilot-push`（`.claude/rules/github-app-bot.md` と
   `.claude/rules/autopilot/prompts.md` を参照）。**共有 `.git/config` を書き換えない**。
+- **worker に人間の個人のトークンを渡さない**（#2908・脅威 T6）。runner が `phases.js` の
+  `workerLaunchEnv`（環境から落とす）と `workerLaunchCommand`（`env -u ...` で包む）を通して起動する。
+  対象の名前は `PERSONAL_TOKEN_ENV_KEYS`（`GH_TOKEN` / `GITHUB_TOKEN` / `AUTOPILOT_READ_TOKEN`）。
+  worker を起こす経路を新しく足すときも、この 2 つを通す。個人のトークンは daemon の読み取り
+  （`readToken()`）だけが使う。
+- プロンプトに素の `gh` を書かない（`bin/bot-gh` だけ。`GH_TOKEN="$(bin/bot-token)" gh` の形も使わない）。
+  worker から呼ぶ道具（`tools/autopilot/bin/*`）も、gh は `bin/bot-gh` で呼ぶ。
 - Bot 秘密鍵は `~/.config/smalruby-bot/config` の `PRIVATE_KEY_SECRET_ID` 経由で
   AWS Secrets Manager から取得できる（ローカル `.pem` はフォールバック）。
 - daemon は interval ごとに認証ヘルスチェックし、bot トークン取得不能で

@@ -17,6 +17,41 @@ const { questionListErrors } = require('./contract');
 const DEFAULT_CLAUDE_COMMAND =
     'claude --permission-mode acceptEdits --allowedTools Bash Edit Read Glob Grep WebFetch';
 
+/**
+ * worker に渡さない、人間の個人のトークンの環境変数（#2908・脅威 T6）。
+ * daemon は読み取りに個人のトークンを使う（`project.readToken()`）が、worker は書きこみも読み取りも
+ * `bin/bot-gh`（Bot のトークン）で足りる。worker は公開リポジトリの文を読んで動くので、操られたときに
+ * 人間の権限（private のリポジトリなど）へ届かないよう、環境から外す。
+ */
+const PERSONAL_TOKEN_ENV_KEYS = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN', 'AUTOPILOT_READ_TOKEN']);
+
+/**
+ * 端末へ渡す worker の環境から、個人のトークンを落とす（純粋関数・#2908）。
+ * @param {object} [env] 渡そうとした環境
+ * @returns {object} 個人のトークンを除いた新しいオブジェクト
+ */
+function workerLaunchEnv(env) {
+    const out = {};
+    for (const [k, v] of Object.entries(env || {})) {
+        if (!PERSONAL_TOKEN_ENV_KEYS.includes(k)) out[k] = v;
+    }
+    return out;
+}
+
+/**
+ * worker の起動コマンドを `env -u ...` で包む（純粋関数・#2908）。
+ * tmux の server・herdr の server は daemon の環境（個人のトークン入り）を受け継いでおり、
+ * `-e` / `--env` で足さなくても pane に入る。そのため、起動の 1 か所で必ず外す（空にするのでなく消す。
+ * 空の `GH_TOKEN` だと gh が保存済みの認証へ黙って戻るため・#2534）。
+ * @param {string} command 起動コマンド（シェルの 1 行）
+ * @returns {string} 包んだコマンド（空ならそのまま）
+ */
+function workerLaunchCommand(command) {
+    if (!command) return command;
+    const unset = PERSONAL_TOKEN_ENV_KEYS.map((k) => `-u ${k}`).join(' ');
+    return `env ${unset} ${command}`;
+}
+
 /** 既定のベースブランチ（PR 先・worktree 分岐元） */
 const DEFAULT_BASE_BRANCH = 'develop';
 
@@ -4774,6 +4809,9 @@ module.exports = {
     PROMPT_DIR,
     phasePromptCommand,
     DEFAULT_CLAUDE_COMMAND,
+    PERSONAL_TOKEN_ENV_KEYS,
+    workerLaunchEnv,
+    workerLaunchCommand,
     DEFAULT_BASE_BRANCH,
     parseBaseBranch,
     parseAfterIssues,

@@ -12,7 +12,7 @@ const { setTimeout: sleep } = require('timers/promises');
 const fs = require('fs');
 const {
     evaluate, planResend, acceptWindowFor, DEFAULT_WATCHDOG, DEFAULT_CLAUDE_COMMAND, phasePromptCommand,
-    shouldSignalCheckpoint, checkpointSignalMessage,
+    shouldSignalCheckpoint, checkpointSignalMessage, workerLaunchEnv, workerLaunchCommand,
 } = require('./phases');
 
 // claude TUI が「実行中」のときに pane に出る指標（spinner のトークンカウンタ "· ↓"、
@@ -112,7 +112,8 @@ async function runPhase(opts) {
     while (true) {
         const reinforce = restarts > 0;
         log(`launch (attempt ${restarts + 1}, ${term.kind}): ${command}`);
-        term.launch(opts.session, opts.cwd, opts.env, command);
+        // 人間の個人のトークンは worker に渡さない（#2908）。端末の server が受け継いだ分も起動の行で外す。
+        term.launch(opts.session, opts.cwd, workerLaunchEnv(opts.env), workerLaunchCommand(command));
 
         const startedAt = now();
         let ready = false;
