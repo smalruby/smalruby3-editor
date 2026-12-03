@@ -205,6 +205,36 @@ describe('RubyRuntimeWarnings', () => {
         expect(editor.setPosition).toHaveBeenCalledWith({ lineNumber: 2, column: 1 });
     });
 
+    test('loading another project stops the checks and takes the panel away', async () => {
+        const { changes, divideByZero, monaco, runtime, warnings } = setup();
+        warnings.startRun();
+        divideByZero();
+        await settle();
+        runtime.emit('PROJECT_LOADED');
+        expect(RuntimeChecks.of(runtime).enabled).toBe(false);
+        expect(warnings.rows).toEqual([]);
+        expect(changes[changes.length - 1]).toBeNull();
+        expect(monaco.editor.setModelMarkers).toHaveBeenLastCalledWith(
+            expect.anything(),
+            RUBY_RUNTIME_WARNING_OWNER,
+            [],
+        );
+        jest.advanceTimersByTime(FLUSH_MS);
+        expect(changes[changes.length - 1]).toBeNull();
+    });
+
+    test('going to a row of a deleted sprite does nothing', async () => {
+        const { randomBelowOne, runtime, selectTarget, warnings } = setup();
+        warnings.startRun();
+        randomBelowOne('ball');
+        await settle();
+        const [row] = warnings.rows;
+        const getTargetById = runtime.getTargetById;
+        runtime.getTargetById = (id) => (id === 'ball' ? null : getTargetById(id));
+        await warnings.goToRow(row.key);
+        expect(selectTarget).not.toHaveBeenCalled();
+    });
+
     test('editing takes the wavy lines off', async () => {
         const { divideByZero, monaco, warnings } = setup();
         warnings.startRun();

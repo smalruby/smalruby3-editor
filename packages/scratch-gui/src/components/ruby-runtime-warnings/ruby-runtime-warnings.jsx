@@ -9,6 +9,13 @@ import React, { useCallback } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import styles from './ruby-runtime-warnings.css';
 
+/**
+ * Whether the panel grows to its most height (`$size-runtime-panel-max`): it has 4 rows or more.
+ * @param {?Array<object>} rows - The rows.
+ * @returns {boolean} true for the tall panel.
+ */
+const isTallPanel = (rows) => Boolean(rows) && rows.length > 3;
+
 const messages = defineMessages({
     title: {
         id: 'gui.rubyRuntimeWarnings.title',
@@ -124,7 +131,7 @@ const RubyRuntimeWarnings = ({ rows, editingTargetId, onGoToRow }) => {
     const intl = useIntl();
     return (
         <section
-            className={classNames(styles.panel, { [styles.panelTall]: rows.length > 3 })}
+            className={classNames(styles.panel, { [styles.panelTall]: isTallPanel(rows) })}
             data-testid="ruby-runtime-warnings"
             aria-label={intl.formatMessage(messages.title)}
         >
@@ -162,4 +169,4 @@ RubyRuntimeWarnings.propTypes = {
     onGoToRow: PropTypes.func.isRequired,
 };
 
-export default RubyRuntimeWarnings;
+export { RubyRuntimeWarnings as default, isTallPanel };

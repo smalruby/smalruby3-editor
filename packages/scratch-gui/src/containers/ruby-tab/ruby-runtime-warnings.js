@@ -27,6 +27,8 @@ const FLASH_MS = 1200;
 /** How long going to a line of another sprite waits for the editor to show that sprite. */
 const SWITCH_WAIT_MS = 2000;
 const SWITCH_POLL_MS = 50;
+/** What the runtime emits when a project is loaded. */
+const PROJECT_LOADED = 'PROJECT_LOADED';
 
 /**
  * Whether a run is watched by the runtime checks of the Ruby tab: only a run started on the Ruby
@@ -88,7 +90,8 @@ class RubyRuntimeWarnings {
      * @param {function(): ?object} options.getMonaco - The Monaco namespace.
      * @param {function(): object} options.getIntl - The intl object of react-intl.
      * @param {function(): string} options.getVersion - The Ruby version.
-     * @param {function(Array<object>): void} options.onChange - Gets the rows when they change.
+     * @param {function(?Array<object>): void} options.onChange - Gets the rows when they change (null
+     *     when another project is loaded: no panel until the next run).
      * @param {function(string): void} options.selectTarget - Selects a target in the editor.
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
@@ -109,11 +112,14 @@ class RubyRuntimeWarnings {
         this._timer = null;
         this._flash = null;
         this._handleViolation = this._handleViolation.bind(this);
+        this._handleProjectLoaded = this._handleProjectLoaded.bind(this);
         vm.runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, this._handleViolation);
+        vm.runtime.on(PROJECT_LOADED, this._handleProjectLoaded);
     }
 
     dispose() {
         this.vm.runtime.removeListener(RuntimeChecks.RUNTIME_CHECK_VIOLATION, this._handleViolation);
+        this.vm.runtime.removeListener(PROJECT_LOADED, this._handleProjectLoaded);
         this.stopChecks();
         this._clearTimer();
         if (this._flash) clearTimeout(this._flash.timer);
@@ -173,6 +179,18 @@ class RubyRuntimeWarnings {
     }
 
     /**
+     * Another project is loaded: the rows of the last run are of its sprites, so the checks stop
+     * and the panel goes until the next run of the Ruby tab.
+     */
+    _handleProjectLoaded() {
+        this.stopChecks();
+        this._clearTimer();
+        this._rows = new Map();
+        this.clearMarkers();
+        this.onChange(null);
+    }
+
+    /**
      * The rows of the last run.
      * @returns {Array<object>} The rows, in the order they first came.
      */
@@ -216,7 +234,8 @@ class RubyRuntimeWarnings {
      */
     async goToRow(key) {
         const row = this._rows.get(key);
-        if (!row) return;
+        // The sprite may have been deleted since the run.
+        if (!row || !this.vm.runtime.getTargetById(row.targetId)) return;
         if (!this.vm.editingTarget || this.vm.editingTarget.id !== row.targetId) {
             this.selectTarget(row.targetId);
         }

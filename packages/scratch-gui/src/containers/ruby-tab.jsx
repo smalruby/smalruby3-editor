@@ -11,7 +11,7 @@ import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-moda
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
-import RubyRuntimeWarningsPanel from '../components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
+import RubyRuntimeWarningsPanel, { isTallPanel } from '../components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
 import RubyToolbar from '../components/ruby-toolbar/ruby-toolbar.jsx';
@@ -2618,7 +2618,7 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
                         [styles.editorWrapperWithRuntimePanel]: showsRubyWarnings,
-                        [styles.editorWrapperWithTallRuntimePanel]: showsRubyWarnings && rubyWarningRows.length > 3,
+                        [styles.editorWrapperWithTallRuntimePanel]: showsRubyWarnings && isTallPanel(rubyWarningRows),
                     })}
                 >
                     <Editor
@@ -2687,7 +2687,7 @@ const RubyTab = (props) => {
             <div
                 className={classNames(styles.zoomControlsWrapper, {
                     [styles.zoomControlsOverRuntimePanel]: showsRubyWarnings,
-                    [styles.zoomControlsOverTallRuntimePanel]: showsRubyWarnings && rubyWarningRows.length > 3,
+                    [styles.zoomControlsOverTallRuntimePanel]: showsRubyWarnings && isTallPanel(rubyWarningRows),
                 })}
             >
                 <button
