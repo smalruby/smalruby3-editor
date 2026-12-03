@@ -364,6 +364,7 @@ export default {
     'gui.classroom.serverError.aiNotConfigured': 'このサーバーでは AI の採点を使えません。',
     'gui.classroom.serverError.classroomNotFound': 'クラス（課題）が見つかりません。削除された可能性があります。',
     'gui.classroom.serverError.submissionNotFound': '提出された作品が見つかりません。削除された可能性があります。',
+    'gui.classroom.serverError.projectNotUploaded': '作品をアップロードできませんでした。もう一度提出してください。',
     'gui.classroom.serverError.sharedNotFound': '公開された課題が見つかりません。削除された可能性があります。',
     'gui.classroom.serverError.noLesson': 'この課題にはレッスンがありません。',
     'gui.classroom.serverError.shareNoContent':
