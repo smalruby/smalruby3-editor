@@ -1499,7 +1499,8 @@ const RubyTab = (props) => {
     const greenFlagRunRef = useRef(0);
     // The run of the Japanese program that starts its scripts one by one (Issue #2647).
     const japaneseRunRef = useRef(null);
-    // The last run of the Japanese tab, for the lines of the runtime warnings (Issue #2858).
+    // The blocks last made from the Japanese (a run, or leaving the Japanese tab), for the lines of the
+    // runtime warnings of the green flag on the other tabs (Issue #2858).
     const lastJapaneseRunRef = useRef(null);
     const stopJapaneseRun = () => {
         if (japaneseRunRef.current) japaneseRunRef.current.stop();
@@ -1698,7 +1699,7 @@ const RubyTab = (props) => {
 
     // The green flag on a tab other than the Japanese tab runs the blocks as they are, in the written
     // order (Issue #2858): the blocks may have been changed there. The runtime warnings find their
-    // lines through the last run of the Japanese tab, or are told without a line number.
+    // lines through the blocks last made from the Japanese, or are told without a line number.
     const runJapaneseBlocks = () => {
         const target = vm.editingTarget;
         if (!target) return;
@@ -2262,6 +2263,17 @@ const RubyTab = (props) => {
                                 return converter.apply().then(async () => {
                                     modified = false;
                                     clearErrors();
+                                    // Leaving the Japanese tab makes the blocks again (new ids): the green
+                                    // flag on the other tabs finds the lines through them (Issue #2858).
+                                    if (dnclModeRef.current && rubyCode.target) {
+                                        lastJapaneseRunRef.current = {
+                                            targetId: rubyCode.target.id,
+                                            converter,
+                                            code: rubyCode.code,
+                                            sourceMap: dnclSourceMapRef.current,
+                                            japanese: editorRef.current ? editorRef.current.getValue() : '',
+                                        };
+                                    }
                                     if (rubyCode.target && String(rubyVersion) === '2') {
                                         try {
                                             await syncModules(vm, rubyCode.target, intl, rubyVersion);

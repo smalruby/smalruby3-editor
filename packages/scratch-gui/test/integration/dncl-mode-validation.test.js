@@ -364,8 +364,8 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
     });
 
     // In the Japanese mode the green flag runs the Japanese program on the Code tab too, as if it had
-    // a green flag hat (Issue #2858). The warnings find their lines through the last run of the
-    // Japanese tab, or are told without a line number.
+    // a green flag hat (Issue #2858). The warnings find their lines through the blocks last made from
+    // the Japanese: leaving the Japanese tab makes them again, and so does a run there.
     test('the green flag runs the Japanese program on the Code tab', async () => {
         const consoleLines = () =>
             driver.executeScript(
@@ -402,21 +402,28 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         );
         await waitForEditorValue(driver, '表示する("おわり")');
 
-        // Not run on the Japanese tab yet: the warning has no line number.
+        // Leaving the Japanese tab made the blocks: the green flag on the Code tab tells the line.
         await clickCodeTab(driver);
         await runOnCodeTab('The green flag did not run the Japanese program on the Code tab');
         const lines = await consoleLines();
         expect(lines.findIndex((line) => line.includes('はじめ'))).toBeLessThan(
             lines.findIndex((line) => line.includes('おわり')),
         );
-        expect(await warningLineNumbers()).toEqual([null]);
+        const firstNumbers = await warningLineNumbers();
+        expect(firstNumbers).toHaveLength(1);
+        expect(firstNumbers[0]).toContain('4');
 
-        // Run on the Japanese tab once: the green flag on the Code tab tells the line.
+        // Write the program again and run it on the Japanese tab, as a student does: the run and leaving
+        // the tab make the blocks again with new ids, and the green flag on the Code tab still tells the line.
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(
+            '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n表示する("さいご")\n',
+        );
+        await waitForEditorValue(driver, '表示する("さいご")');
         await clickByTestId(driver, 'ruby-toolbar-execute');
         await driver.wait(
-            async () => (await consoleLines()).some((line) => line.includes('おわり')),
+            async () => (await consoleLines()).some((line) => line.includes('さいご')),
             10000,
             'The run button did not run the Japanese program',
         );
