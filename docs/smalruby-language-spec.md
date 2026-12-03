@@ -58,8 +58,8 @@ The words are made by `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` (t
 | Warning | An example of the Ruby mode |
 |---|---|
 | C1 | `@list[5]: the index 5 is out of range. @list has 3 items, so the index goes from 0 to 2. It goes on with an empty value. In Ruby, it is nil.` (a negative index adds "In Ruby, a negative index counts from the end", replacing or inserting out of range adds "In Ruby, the array grows, filling the gap with nil.") |
-| C2 | `@list[1.5]: the index 1.5 is not an integer. ...` (a string index of an array, `@list["x"]`, adds "In Ruby, it stops with a TypeError.") |
-| C3 | `7 / 0: it cannot divide by 0. It goes on with Infinity as the result. In Ruby, / of an integer by 0 stops with ZeroDivisionError.` |
+| C2 | `@list[1.5]: the index 1.5 is not an integer. ...` (a string index of an array, `@list["x"]`, adds "In Ruby, it stops with a TypeError."; a decimal index below 0, `@list[-0.5]`, adds "In Ruby, a decimal index is rounded toward 0, so it is @list[0].") |
+| C3 | `7 / 0: it cannot divide by 0. It goes on with Infinity as the result. In Ruby, / of an integer by 0 stops with ZeroDivisionError.` (no note for a decimal, `7.5 / 0` or `7 / 0.0`, which is Infinity or NaN in Ruby as well) |
 | C4 | `"abc" - 1: "abc" is not a number. It goes on, calculating with 0. In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.` |
 | C5 | `"12abc".to_i: "12abc" is not a number. It goes on with 0. In Ruby, it reads the digits at the start and gives 12.` (nothing is added when Ruby gives 0 as well: `"abc".to_i`, `console.gets.to_i`) |
 | C6 | `Math.sqrt(-4): the square root of the negative number -4 cannot be found. It goes on with NaN. In Ruby, it stops with Math::DomainError.` |

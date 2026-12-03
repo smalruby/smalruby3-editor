@@ -73,6 +73,13 @@ const sprite = {
             parent: 'letter3',
             fields: { VARIABLE: { id: 'v2', value: '_s_1_' } },
         },
+        letter4: {
+            id: 'letter4',
+            opcode: 'operator_letter_of',
+            parent: null,
+            inputs: { STRING: { block: 'quoted' } },
+        },
+        quoted: { id: 'quoted', opcode: 'text', parent: 'letter4', fields: { TEXT: { value: 'say "hi"' } } },
         item: {
             id: 'item',
             opcode: 'data_itemoflist',
@@ -154,7 +161,13 @@ describe('describeRubyViolation (C1)', () => {
         );
         expect(text(event('letter2', 0))).toMatch(/^"abc"\[-1\]: .*\("abc"\[-1\] is the last character\)/);
         expect(text(event('letter3', 4))).toMatch(/^s\[3\]: /);
+        // The text is written as the Ruby tab writes it, with its quotes escaped.
+        expect(text(event('letter4', 9))).toMatch(/^"say \\"hi\\""\[8\]: /);
         expect(text(event('unknown', 4))).toMatch(/^the string\[3\]: /);
+    });
+
+    test('leaves a decimal index below 0 to C2, as Ruby does not count it from the end', () => {
+        expect(text(listEvent('read', 0.5, 3))).toMatch(/It goes on with an empty value\.$/);
     });
 
     test('says no index can be used for an empty array', () => {
@@ -183,6 +196,19 @@ describe('describeRubyViolation (C2)', () => {
         );
         // `"abc"["x"]` is a search in Ruby, not an error.
         expect(text(event('x', 0, 'string'))).not.toMatch(/TypeError/);
+    });
+
+    test('tells that Ruby rounds a decimal index below 0 toward 0', () => {
+        expect(text(event(0.5, 0))).toBe(
+            '@items[-0.5]: the index -0.5 is not an integer. It goes on with the index -1, rounded down. ' +
+                'In Ruby, a decimal index is rounded toward 0, so it is @items[0].',
+        );
+        expect(text(event(-0.5, -1), jaIntl)).toBe(
+            '@items[-1.5]: 添字 -1.5 は整数ではありません。小数点より下を切り捨てて、添字 -2 として続けます。' +
+                'Ruby では小数の添字は 0 のほうへ切り捨てるので、@items[-1] になります。',
+        );
+        // Above 0, Ruby rounds down as well.
+        expect(text(event(2.5, 2))).not.toMatch(/In Ruby/);
     });
 
     test('tells a text index the "+ 1" block got as the index of the array (from C4)', () => {
@@ -231,6 +257,19 @@ describe('describeRubyViolation (C3, C4)', () => {
             '7 % 0: 0 で割った余りは求められません。結果を NaN として続けます。' +
                 'Ruby では、整数を 0 で割った余り（%）と ZeroDivisionError で止まります。',
         );
+    });
+
+    test('adds no note when Ruby divides a decimal by 0 as well', () => {
+        const event = (left, right) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation: 'divide', left, right, result: 'Infinity' },
+        });
+        // `7.5 / 0` and `7 / 0.0` are Infinity in Ruby too.
+        expect(text(event('7.5', 0))).toBe('7.5 / 0: it cannot divide by 0. It goes on with Infinity as the result.');
+        expect(text(event(7, '0.0'))).not.toMatch(/In Ruby/);
+        expect(text(event(7, '0'))).toMatch(/ZeroDivisionError/);
     });
 
     test('tells a calculation with a string and how to make it a number in Ruby', () => {
@@ -332,6 +371,6 @@ describe('describeRubyViolation', () => {
         const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
-        expect(keys(en)).toHaveLength(21);
+        expect(keys(en)).toHaveLength(22);
     });
 });

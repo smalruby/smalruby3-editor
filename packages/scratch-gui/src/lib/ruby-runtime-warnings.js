@@ -6,6 +6,7 @@
 // Each warning also says how Ruby itself would do it ("In Ruby, ..."), the same as the
 // table "Ruby との違い（注意）" of docs/smalruby-language-spec.ja.md.
 import { defineMessages } from 'react-intl';
+import encoding from './ruby-generator/encoding';
 import variableNames from './ruby-generator/variables';
 import { indexEventOf, indexedByAddBlock, shownIndex, shownValue } from './runtime-warnings';
 
@@ -99,6 +100,12 @@ const messages = defineMessages({
         description:
             'Added to a runtime warning of the Ruby mode: Ruby stops when the index of an array is a string (check C2)',
     },
+    rubyIndexTruncate: {
+        id: 'gui.rubyRuntimeWarning.rubyIndexTruncate',
+        defaultMessage: 'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby rounds a decimal index toward 0, Smalruby rounds it down, such as @a[-0.5] is @a[0] in Ruby (check C2)',
+    },
     rubyNoLimit: {
         id: 'gui.rubyRuntimeWarning.rubyNoLimit',
         defaultMessage: 'In Ruby, an array has no such limit.',
@@ -150,8 +157,8 @@ const messages = defineMessages({
  */
 const DESCRIBERS = {};
 
-// The helpers of the Ruby generator that name a variable as the Ruby tab writes it.
-const NAMES = variableNames({});
+// The helpers of the Ruby generator that name a variable and quote a string as the Ruby tab writes them.
+const NAMES = encoding(variableNames({}));
 
 /**
  * Find a variable or a list of a sprite or of the stage, by its id or (when the id is not
@@ -219,7 +226,7 @@ const stringOfLetterBlock = (targets, blockId) => {
         const field = source.fields.VARIABLE;
         return rubyVariableName(targets, { id: field.id, name: field.value, type: '' });
     }
-    if (source.opcode === 'text' && source.fields.TEXT) return `"${source.fields.TEXT.value}"`;
+    if (source.opcode === 'text' && source.fields.TEXT) return NAMES.quote_(source.fields.TEXT.value);
     return null;
 };
 
@@ -245,7 +252,8 @@ const nameOfIndexed = (event, targets) => {
  */
 const indexOutOfRangeNote = ({ kind, operation }, shown) => {
     const number = Number(shown);
-    if (!Number.isFinite(number)) return null;
+    // A decimal index is told by C2 (Ruby rounds `-0.5` to 0, it does not count it from the end).
+    if (!Number.isInteger(number)) return null;
     if (number < 0) {
         return { message: messages.rubyNegativeIndex, values: { kind: kind === 'string' ? 'string' : 'list' } };
     }
@@ -281,17 +289,26 @@ DESCRIBERS.indexNotInteger = (event, { targets }) => {
     const text = String(index).trim();
     const isNumber = text !== '' && !Number.isNaN(Number(text));
     const shown = shownIndex(index, 0);
+    const usedShown = shownIndex(used, 0);
+    const name = nameOfIndexed(event, targets);
+    let note = null;
+    if (!isNumber) {
+        // A string of Ruby takes a string as its index (`"abc"["b"]` finds "b"): only an array stops.
+        if (kind !== 'string') note = { message: messages.rubyIndexTypeError, values: {} };
+    } else if (String(Math.trunc(Number(shown))) !== usedShown) {
+        // Below 0, Ruby rounds toward 0 (`a[-0.5]` is `a[0]`) where the blocks round down.
+        note = { message: messages.rubyIndexTruncate, values: { index: String(Math.trunc(Number(shown)) || 0) } };
+    }
     return {
         message: messages.indexNotInteger,
         values: {
             reason: isNumber ? 'notInteger' : 'notNumber',
             index: shown,
-            used: shownIndex(used, 0),
+            used: usedShown,
         },
-        name: nameOfIndexed(event, targets),
+        name,
         index: shown,
-        // A string of Ruby takes a string as its index (`"abc"["b"]` finds "b"): only an array stops.
-        note: !isNumber && kind !== 'string' ? { message: messages.rubyIndexTypeError, values: {} } : null,
+        note,
     };
 };
 
@@ -323,13 +340,26 @@ const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '%
 const calculationText = ({ operation, left, right }) =>
     `${shownValue(left)} ${OPERATORS[operation] || operation} ${shownValue(right)}`;
 
+/**
+ * Whether a value is an integer as Ruby writes it (`7`, `"7"`), not a decimal (`7.5`, `"7.0"`).
+ * @param {*} value - The value a block got.
+ * @returns {boolean} true if it is an integer.
+ */
+const isRubyInteger = (value) =>
+    typeof value === 'number' ? Number.isInteger(value) : /^\s*[+-]?\d+\s*$/.test(String(value));
+
 DESCRIBERS.divisionByZero = (event) => {
+    const { left, right } = event.values;
     const operation = event.values.operation === 'mod' ? 'mod' : 'divide';
     return {
         message: messages.divisionByZero,
         values: { operation, result: String(event.values.result) },
         expression: calculationText(event.values),
-        note: { message: messages.rubyZeroDivisionError, values: { operation } },
+        // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well.
+        note:
+            isRubyInteger(left) && isRubyInteger(right)
+                ? { message: messages.rubyZeroDivisionError, values: { operation } }
+                : null,
     };
 };
 
@@ -456,10 +486,10 @@ const rubyRuntimeWarningText = (described, intl) => {
     }
     const { note } = described;
     if (!note) return text;
-    const example = `${described.name || intl.formatMessage(messages.aString)}[-1]`;
+    const name = described.name || intl.formatMessage(messages.aString);
     return intl.formatMessage(messages.withNote, {
         warning: text,
-        note: intl.formatMessage(note.message, { example, ...note.values }),
+        note: intl.formatMessage(note.message, { name, example: `${name}[-1]`, ...note.values }),
     });
 };
 

@@ -2540,6 +2540,8 @@ export default {
     'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil に なります。',
     'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、あいだを nil で うめて はいれつを ひろげます。',
     'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で とまります。',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'Ruby では しょうすうの そえじは 0 の ほうへ きりすてるので、{name}[{index}] に なります。',
     'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の はいれつには、この じょうげんは ありません。',
     'gui.rubyRuntimeWarning.rubyZeroDivisionError':
         'Ruby では、せいすうを 0 で {operation, select, mod {わった あまり（%）} other {わる（/）}}と ZeroDivisionError で とまります。',
