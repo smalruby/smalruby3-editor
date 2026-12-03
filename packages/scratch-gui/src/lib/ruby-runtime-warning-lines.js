@@ -7,6 +7,19 @@
 // the sprite by their shape. These are the pure parts of it.
 
 /**
+ * The value of a field as the shape keeps it: a number is kept as the number, since the Ruby written
+ * again from the blocks may write it in another way (`7 / 0` is written again as `7 / 0.0`).
+ * @param {*} value - The value of the field.
+ * @returns {string} The value in the shape.
+ */
+const fieldValueOf = (value) => {
+    if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
+        return `#${Number(value)}`;
+    }
+    return JSON.stringify(value);
+};
+
+/**
  * The text a block and the blocks under it and after it are the same by: the opcode, the
  * values of the fields and the inputs, without the ids.
  * @param {function(string): ?object} getBlock - Gives a block by its id.
@@ -23,7 +36,7 @@ const shapeOf = (getBlock, id, memo) => {
     memo.set(id, '?');
     const fields = Object.keys(block.fields || {})
         .sort()
-        .map((name) => `${name}=${JSON.stringify(block.fields[name].value)}`);
+        .map((name) => `${name}=${fieldValueOf(block.fields[name].value)}`);
     const inputs = Object.keys(block.inputs || {})
         .sort()
         .map((name) => `${name}:(${shapeOf(getBlock, block.inputs[name].block, memo)})`);

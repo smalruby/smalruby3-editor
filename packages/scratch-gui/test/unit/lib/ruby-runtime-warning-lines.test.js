@@ -50,6 +50,14 @@ describe('ruby-runtime-warning-lines', () => {
             expect(lineOf(random)).toBe(7);
         });
 
+        test('pairs the blocks when the Ruby written again from them writes a number in another way', async () => {
+            // Running writes `7 / 0` again from the blocks as `7 / 0.0` (Issue #2915).
+            const sprite = await convert(['when_flag_clicked do', '  say(7 / 0)', 'end'].join('\n'));
+            const again = await convert(['when_flag_clicked do', '  say(7 / 0.0)', 'end'].join('\n'));
+            const pairs = pairBlocks(blocksOf(sprite), blocksOf(again));
+            expect(pairs.get(idOf(sprite, 'operator_divide'))).toBe(idOf(again, 'operator_divide'));
+        });
+
         test('pairs two scripts of the same shape in order', () => {
             const make = (prefix) => {
                 const blocks = {
