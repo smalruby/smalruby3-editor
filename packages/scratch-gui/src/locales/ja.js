@@ -1579,7 +1579,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         '{ PART } の補正値は { MIN } から { MAX } までの整数にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } と書くか、入出力の設定でポートに割り当ててください。',
+        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nclass Studuino で宣言した部品を使ってください（例: studuino.dc_motor_m1.forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',

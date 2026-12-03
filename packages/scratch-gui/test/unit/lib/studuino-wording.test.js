@@ -1,5 +1,5 @@
 /* eslint-env jest */
-// Studuino モードの言葉の決まり（docs/design-system/writing.md の「Studuino モードの言葉」）。
+// Studuino モードの言葉の決まり（docs/design-system/extension-modals.md の「Studuino モードの言葉」）。
 // 「書き込み」ではなく「書きこみ」、ひらがなの表示では Studuino を「スタディーノ」と書く。
 import ja from '../../../src/locales/ja';
 import jaHira from '../../../src/locales/ja-Hira';
@@ -30,6 +30,14 @@ describe('Studuino mode wording', () => {
     test('ja says 書きこみ, not 書き込み', () => {
         const left = studuinoEntries(ja).filter(([, value]) => value.includes('書き込'));
         expect(left).toEqual([]);
+    });
+
+    test('parts are chosen (選ぶ), not assigned (割り当てる)', () => {
+        // 「決まった割り当て」（つないで動かすときのポート）のような名詞は残してよい
+        const jaLeft = studuinoEntries(ja).filter(([, value]) => /割り当て(る|て|た|ま|ず|な)/.test(value));
+        const jaHiraLeft = studuinoEntries(jaHira).filter(([, value]) => /わりあて(る|て|た|ま|ず|な)/.test(value));
+        expect(jaLeft).toEqual([]);
+        expect(jaHiraLeft).toEqual([]);
     });
 
     test('ja-Hira writes Studuino as スタディーノ', () => {

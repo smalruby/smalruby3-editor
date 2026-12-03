@@ -1627,7 +1627,7 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         '{ PART } のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでポートにわりあててください。',
+        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nclass Studuino でせんげんしたぶひんをつかってください（れい: studuino.dc_motor_m1.forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` がたりません。\n`)` をついかしてひきすうをとじてください。',
