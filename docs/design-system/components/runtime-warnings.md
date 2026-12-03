@@ -73,7 +73,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 
 ## トークン（実装で足す）
 
-`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
+`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max`・`$color-runtime-stop` / `$color-runtime-stop-background` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
 
 | 別名 | 中身 | 用途 |
 |---|---|---|
@@ -92,5 +92,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 | `ruby-runtime-warning-sprite` / `ruby-runtime-warning-line` | 行のスプライトの札と「N 行」のボタン（行の無い警告は札だけ。ほかのスプライトなら押すとそのスプライトに切りかえる） |
 | `ruby-runtime-warning-values` | 行の「▸ そのときの値」のボタン |
 | `ruby-toolbar-stop-on-violation` | ツールバーのスイッチ「違反で停止」（`role="switch"`・`aria-checked`） |
+| `ruby-runtime-stop` | 止めるモードで止まった行の下に挟む帯（Monaco の view zone） |
+| `ruby-runtime-warning-exception` | 止めるモードで止まった警告の行の頭の、例外の名前 |
 | `ruby-toolbar-step` / `ruby-toolbar-continue` | ツールバーの「1 行ずつ」「つづける」 |
 | `stage-runtime-warning-badge` | ステージ・スプライトの一覧の「⚠ 回数」の札 |

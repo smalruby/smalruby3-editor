@@ -16,6 +16,21 @@ const uri = path.resolve(__dirname, '../../build/index.html');
 
 const PROGRAM = ['when_flag_clicked do', '  say(7 / 0)', 'end', ''].join('\n');
 
+// Loops for ever when it goes on, so a run that stops shows that the stop mode stopped it.
+const STOP_PROGRAM = ['when_flag_clicked do', '  forever do', '    say(7 / 0)', '  end', 'end', ''].join('\n');
+
+const stopText = (d) =>
+    d.executeScript(
+        'const zone = document.querySelector(\'[data-testid="ruby-runtime-stop"]\');' +
+            'return zone ? zone.textContent : null;',
+    );
+
+const warningException = (d) =>
+    d.executeScript(
+        'const name = document.querySelector(\'[data-testid="ruby-runtime-warning-exception"]\');' +
+            'return name ? name.textContent : null;',
+    );
+
 const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
 
 const warningRows = (d) =>
@@ -118,5 +133,42 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
         expect(
             await driver.executeScript('return document.querySelector(\'[data-testid="ruby-runtime-warnings"]\');'),
         ).toBe(null);
+    });
+
+    // Last: the switch is kept in the browser.
+    test('the switch 違反で停止 stops every script at the violation and shows the exception under its line', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(STOP_PROGRAM);
+        await clickByTestId(driver, 'ruby-toolbar-stop-on-violation');
+        expect(
+            await driver.executeScript(
+                'return document.querySelector(\'[data-testid="ruby-toolbar-stop-on-violation"]\').getAttribute("aria-checked");',
+            ),
+        ).toBe('true');
+
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return Boolean(document.querySelector(\'[data-testid="ruby-runtime-stop"]\'));',
+                ),
+            10000,
+            'The exception was not shown under the line',
+        );
+        expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
+        expect(await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')).toBe(0);
+        expect(await warningException(driver)).toBe('ZeroDivisionError');
+
+        // It can run again, and stops there again.
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await driver.wait(
+            async () =>
+                (await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')) === 0 &&
+                (await stopText(driver)) !== null,
+            10000,
+            'The green flag did not stop at the violation again',
+        );
+        expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
     });
 });
