@@ -74,7 +74,7 @@ done
 ```
 
 続けて、変更ファイルに `paths:` が合うルールを読む（`scopedRuleFilesFor`・純粋関数）。paths の付いたルールは
-ファイルを Read / Edit したときにしか読み込まれず、差分を `gh pr diff` で読むレビューでは読み込まれない。
+ファイルを Read / Edit したときにしか読み込まれず、差分を `bin/bot-gh pr diff` で読むレビューでは読み込まれない。
 分野のフォルダの外にあるルールもここで拾う（例: scratch-vm のメッシュの変更 → `scratch-gui/mesh.md`、
 `packages/ja-notation/` → `scratch-gui/japanese-mode.md`、`.upstream-merge-history.json` → `upstream-*.md`）:
 

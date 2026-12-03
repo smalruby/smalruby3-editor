@@ -100,7 +100,7 @@ GUI の Issue なら、その API はもう stg（と prod）にあるので、�
 「ブランチプレビューで確かめる（stg の API）」に従う:
 
 - **stg の状態を確認する**: stg は `deploy-stg` ラベルを付けた PR の変更で一時的に develop と
-  ずれることがある。`gh run list --workflow deploy-infra-stg.yml` で、確認に関わる infra
+  ずれることがある。`bin/bot-gh run list --workflow deploy-infra-stg.yml` で、確認に関わる infra
   プロジェクトの最後の stg デプロイが develop の push（または自分の PR）かを確かめる。他人の PR の
   変更が載っていて確認に影響するなら、勝手に上書きせず HITL で人間に知らせる。
 - **ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`**: stg の API が照合し、先生として

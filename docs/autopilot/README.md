@@ -2051,6 +2051,20 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 （`bin/bot-git` / `bin/bot-gh ...`）。詳細は
 [`docs/github-app-bot/README.md`](../github-app-bot/README.md)。
 
+**worker には人間の個人のトークンを渡さない**（脅威 T6）。daemon は読み取りに個人のトークン
+（`AUTOPILOT_READ_TOKEN` / `GH_TOKEN`）を使うが、worker（子の claude）は書きこみも読み取りも `bin/bot-gh`
+（Bot のトークン）で足りる。worker は公開リポジトリの文を読んで動くので、操られたときに人間の権限
+（private のリポジトリなど）へ届かないようにする。
+
+- runner は worker を起こすとき、端末へ渡す環境から `GH_TOKEN`・`GITHUB_TOKEN`・`AUTOPILOT_READ_TOKEN` を落とし、
+  起動の行を `env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN <claude ...>` で包む（tmux / herdr の server が
+  daemon の環境を受け継いでいても、pane には入らない）。判断は `phases.js` の `workerLaunchEnv` / `workerLaunchCommand`。
+- プロンプトの gh はすべて `bin/bot-gh`。素の `gh` を書かない（個人のトークンが無いので失敗するか、
+  gh の保存済みの認証で人間の名義になる）。`tools/autopilot/bin/preview-status` も中で `bin/bot-gh` を使う。
+- これで守れるのは「worker がうっかり個人のトークンを使わない」ところまで。worker は root で動くので、daemon の
+  `/proc/<pid>/environ`・`tmux show-environment -g`・`~/.config/gh/hosts.yml` からはまだ読める。塞ぎ方（worker を
+  別のユーザーで動かす・個人のトークンをコンテナに置かない）は #2936 で決める。
+
 ---
 
 ## 運用上の注意（実地で得た知見）

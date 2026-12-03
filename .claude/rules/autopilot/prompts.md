@@ -183,7 +183,7 @@ worker は **`cdk deploy` を実行しない**（stg / prod とも）。stg は�
 同時に撃つと CloudFormation の更新が中断する。stg に自分の変更を載せたいときは:
 
 1. PR に **`deploy-stg` ラベル**を付ける（`bin/bot-gh pr edit <n> --add-label "deploy-stg"`）
-2. `.github/workflows/deploy-infra-stg.yml` の完了を待つ（`gh run watch` / `gh pr checks`）
+2. `.github/workflows/deploy-infra-stg.yml` の完了を待つ（`bin/bot-gh run watch` / `bin/bot-gh pr checks`）
 3. workflow が PR に残すコメントで「いまの stg が自分の SHA か」を確認してから DoD を行う
 
 ラベルは **1 回きりの操作**で、run の完了時に workflow が自動で外す。**外す処理を自分で書かない**

@@ -136,7 +136,7 @@ console.log(JSON.stringify({
 選んだレビューと指示コメントごとに、**指示**と**指示の対象**を集める:
 
 - **指示** = レビュー本文 + そのレビューの行コメント
-  （`gh api repos/$AUTOPILOT_REPO/pulls/$PR/reviews/<id>/comments`）。
+  （`bin/bot-gh api repos/$AUTOPILOT_REPO/pulls/$PR/reviews/<id>/comments`）。
   モニターの指示コメントは `monitorInstructionText` で取り出した文（行コメントは無い）。
 - **指示の対象** = 指示の中に貼られたコメント URL。`extractCommentRefs` で拾い、それぞれ取得する:
   `issue-comment` → `repos/$AUTOPILOT_REPO/issues/comments/<id>`、
