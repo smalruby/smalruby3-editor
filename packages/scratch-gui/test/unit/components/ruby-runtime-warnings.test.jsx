@@ -64,6 +64,23 @@ describe('RubyRuntimeWarnings', () => {
         expect(onGoToRow).toHaveBeenLastCalledWith('cat:C3:line:3');
     });
 
+    test('a row without a line selects its sprite only when the editor shows another one', () => {
+        const noLine = {
+            ...ROWS[0],
+            key: 'ball:C7:block:random',
+            targetId: 'ball',
+            spriteName: 'ボール',
+            line: null,
+        };
+        const { container, onGoToRow } = renderPanel([noLine, { ...ROWS[0], line: null }]);
+        const sprites = container.querySelectorAll('[data-testid="ruby-runtime-warning-sprite"]');
+        expect(container.querySelector('[data-testid="ruby-runtime-warning-line"]')).toBeNull();
+        expect(sprites[0]).toBeEnabled();
+        expect(sprites[1]).toBeDisabled();
+        fireEvent.click(sprites[0]);
+        expect(onGoToRow).toHaveBeenCalledWith('ball:C7:block:random');
+    });
+
     test('says there are no warnings', () => {
         const { getByText } = renderPanel([]);
         expect(getByText('警告はありません')).toBeInTheDocument();

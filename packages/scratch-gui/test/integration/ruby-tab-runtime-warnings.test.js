@@ -98,7 +98,7 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
 
         // Pressing the tag of the other sprite selects it.
         await driver.executeScript(
-            `document.querySelector('[data-testid="ruby-runtime-warning-row"][data-sprite="${other.sprite}"] button').click();`,
+            `document.querySelector('[data-testid="ruby-runtime-warning-row"][data-sprite="${other.sprite}"] [data-testid="ruby-runtime-warning-sprite"]').click();`,
         );
         await driver.wait(
             async () => (await editingTargetName(driver)) === other.sprite,

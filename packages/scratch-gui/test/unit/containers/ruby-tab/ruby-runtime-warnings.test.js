@@ -205,6 +205,25 @@ describe('RubyRuntimeWarnings', () => {
         expect(editor.setPosition).toHaveBeenCalledWith({ lineNumber: 2, column: 1 });
     });
 
+    test('going to a row without a line only selects its sprite', async () => {
+        const { editor, runtime, selectTarget, warnings } = setup();
+        warnings.startRun();
+        runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            checkId: 'C7',
+            message: 'randomBelowOne',
+            opcode: 'operator_random',
+            blockId: 'unpaired',
+            targetId: 'ball',
+            values: { n: '0', to: '0' },
+        });
+        await settle();
+        const [row] = warnings.rows;
+        expect(row.line).toBeNull();
+        await warnings.goToRow(row.key);
+        expect(selectTarget).toHaveBeenCalledWith('ball');
+        expect(editor.revealLineInCenter).not.toHaveBeenCalled();
+    });
+
     test('loading another project stops the checks and takes the panel away', async () => {
         const { changes, divideByZero, monaco, runtime, warnings } = setup();
         warnings.startRun();

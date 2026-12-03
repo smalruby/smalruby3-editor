@@ -228,7 +228,7 @@ class RubyRuntimeWarnings {
 
     /**
      * Go to the line of a row: select its sprite when the editor shows another one, then show
-     * the line and light it for a moment.
+     * the line and light it for a moment (a row without a line only selects its sprite).
      * @param {string} key - The key of the row.
      * @returns {Promise<void>} Resolves when the line is shown (or cannot be).
      */
@@ -239,6 +239,8 @@ class RubyRuntimeWarnings {
         if (!this.vm.editingTarget || this.vm.editingTarget.id !== row.targetId) {
             this.selectTarget(row.targetId);
         }
+        // A warning without a line only selects its sprite.
+        if (!row.line) return;
         const line = await this._waitForLine(row);
         const editor = this.getEditor();
         if (!editor || !line) return;

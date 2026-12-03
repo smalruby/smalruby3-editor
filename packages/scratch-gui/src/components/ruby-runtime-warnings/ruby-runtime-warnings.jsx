@@ -79,6 +79,8 @@ const WarningRow = ({ row, sprite, other, onGoToRow }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onGoToRow(row.key), [onGoToRow, row.key]);
     const canGo = Boolean(row.line);
+    // A warning without a line still selects its sprite when the editor shows another one.
+    const canSelect = canGo || other;
     return (
         <li
             className={styles.row}
@@ -92,14 +94,20 @@ const WarningRow = ({ row, sprite, other, onGoToRow }) => {
             <button
                 type="button"
                 className={classNames(styles.sprite, { [styles.spriteOther]: other })}
-                disabled={!canGo}
+                data-testid="ruby-runtime-warning-sprite"
+                disabled={!canSelect}
                 title={canGo ? intl.formatMessage(messages.goTo, { line: row.line, sprite }) : null}
                 onClick={handleClick}
             >
                 {sprite}
             </button>
             {canGo && (
-                <button type="button" className={styles.line} onClick={handleClick}>
+                <button
+                    type="button"
+                    className={styles.line}
+                    data-testid="ruby-runtime-warning-line"
+                    onClick={handleClick}
+                >
                     {intl.formatMessage(messages.line, { line: row.line })}
                 </button>
             )}
