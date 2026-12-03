@@ -331,6 +331,7 @@ export default {
     'gui.classroom.serverError.classroomNotFound': 'The class could not be found. It may have been deleted.',
     'gui.classroom.serverError.submissionNotFound':
         'The submitted work could not be found. It may have been deleted.',
+    'gui.classroom.serverError.projectNotUploaded': 'The project could not be uploaded. Please submit again.',
     'gui.classroom.serverError.sharedNotFound': 'The shared assignment could not be found. It may have been deleted.',
     'gui.classroom.serverError.noLesson': 'This assignment has no lesson.',
     'gui.classroom.serverError.shareNoContent':

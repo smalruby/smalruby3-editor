@@ -376,6 +376,8 @@ export default {
         'クラス（かだい）が みつかりません。さくじょされた かのうせいが あります。',
     'gui.classroom.serverError.submissionNotFound':
         'ていしゅつされた さくひんが みつかりません。さくじょされた かのうせいが あります。',
+    'gui.classroom.serverError.projectNotUploaded':
+        'さくひんを アップロード できませんでした。もういちど ていしゅつ してください。',
     'gui.classroom.serverError.sharedNotFound':
         'こうかいされた かだいが みつかりません。さくじょされた かのうせいが あります。',
     'gui.classroom.serverError.noLesson': 'このかだいには レッスンが ありません。',
