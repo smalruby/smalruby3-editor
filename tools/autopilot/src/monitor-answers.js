@@ -19,7 +19,7 @@ const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
-    normalizeDelegateBody, planDelegate, normalizeDelegateInstruction, planMonitorInstructionPost,
+    normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
     normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage,
 } = require('./phases');
@@ -378,9 +378,14 @@ async function prNumberFor(item, issue, cfg, io) {
 async function delegateOnce(ctx, body, deps = {}) {
     const n = normalizeDelegateBody(body);
     if (!n.ok) return { status: 400, body: { error: n.error } };
-    const ins = normalizeDelegateInstruction(body);
-    if (!ins.ok) return { status: 400, body: { error: ins.error, code: 'bad-instruction', issue: n.issue } };
     const { state, log, cfg } = ctx;
+    // 断ったときは daemon のログに 1 行残し、トーストには何をすればよいかを日本語で返す（#2862）
+    const refuse = (status, code, error) => {
+        log(`#${n.issue}: delegate refused (${code}): ${error}`);
+        return { status, body: { error, code, issue: n.issue, message: delegateRefusalMessage(code) } };
+    };
+    const ins = normalizeDelegateInstruction(body);
+    if (!ins.ok) return refuse(400, 'bad-instruction', ins.error);
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, n.issue);
     const q = state.answerStore ? state.answerStore.get(n.issue) : null;
@@ -389,18 +394,18 @@ async function delegateOnce(ctx, body, deps = {}) {
         openQuestions: Boolean(q && q.status === 'open'),
         pr: Boolean(item && item.prs && item.prs.length),
     });
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error, code: plan.code, issue: n.issue } };
+    if (!plan.ok) return refuse(plan.status, plan.code, plan.error);
     if (ins.instruction && plan.nextPhase !== 'address-review') {
-        return { status: 409, body: { error: 'instructions are only for address-review', code: 'no-instruction-phase', issue: n.issue } };
+        return refuse(409, 'no-instruction-phase', 'instructions are only for address-review');
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', code: 'in-flight', issue: n.issue } };
+    if (inFlight.has(n.issue)) return refuse(409, 'in-flight', 'already proceeding');
     inFlight.add(n.issue);
     try {
         let instruction = null;
         if (ins.instruction) {
             try {
                 const pr = await prNumberFor(item, n.issue, cfg, io);
-                if (!pr) return { status: 409, body: { error: 'no open PR', code: 'no-pr', issue: n.issue } };
+                if (!pr) return refuse(409, 'no-pr', 'no open PR');
                 const comments = await io.listIssueComments(cfg.repo, pr, await io.readToken());
                 const post = planMonitorInstructionPost(comments, ins.instruction);
                 if (post.action === 'post') {

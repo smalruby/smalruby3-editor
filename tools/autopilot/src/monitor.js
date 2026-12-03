@@ -862,7 +862,8 @@ async function postJson(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
-  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
+  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
   return j;
 }
 
@@ -2028,7 +2029,8 @@ async function openFix(issue) {
     const r = await fetch('/delegate/findings?issue=' + issue);
     const j = await r.json().catch(() => ({}));
     if (fixIssue !== issue) return;
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
+  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
     let h = '';
     if (j.findings) {
       const c = j.findings.counts || {};
@@ -2082,7 +2084,8 @@ async function openRelease(issue) {
     const r = await fetch('/release-check?issue=' + issue);
     const j = await r.json().catch(() => ({}));
     if (relIssue !== issue) return;
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
+  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
     // 🙋 を付けたままの EPIC（human-wait.md）は、観点をまとめる前に人間の番になる。ここから AI に頼めるようにする
     if (!j.check) {
       box.innerHTML = '<div class="muted">まだ観点のコメントがありません。</div>'
@@ -2178,7 +2181,8 @@ async function resolveConflict(issue) {
     const r = await fetch('/resolve-conflict?issue=' + issue, { method: 'POST' });
     let j = {};
     try { j = await r.json(); } catch (e) { /* 本文なし */ }
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
+  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
     toast('#' + issue + ' のコンフリクト解消を頼みました');
   } catch (e) {
     toast('コンフリクト解消の依頼に失敗 #' + issue + ': ' + e.message, true);
@@ -2200,7 +2204,8 @@ async function toggleLater(issue, later) {
       body: JSON.stringify({ issue, later }) });
     let j = {};
     try { j = await r.json(); } catch (e) { /* 本文なし */ }
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
+  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
     laterPending = laterPendingReducer(laterPending, { type: 'success', issue, seq, later: Boolean(j.later) });
   } catch (e) {
     laterPending = laterPendingReducer(laterPending, { type: 'failure', issue, seq, error: e.message });

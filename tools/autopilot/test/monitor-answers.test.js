@@ -315,6 +315,59 @@ test('delegateOnce: rejects bad input, unknown items, open questions; failures k
     assert.equal(epic.board.items[0].hitlLabel, true);
 });
 
+// 答えたあとの Backlog の EPIC（🙋 が外れている）も「分解を始めてもらう」を受ける（#2862）
+test('planDelegate / humanWaitRows: Backlog EPIC without 🙋 is still delegatable (decompose)', () => {
+    const answered = wait({ status: 'Backlog', kind: 'EPIC', hitlLabel: false, labels: [] });
+    const p = planDelegate(answered);
+    assert.deepEqual([p.ok, p.action, p.intents, p.nextPhase], [true, 'decompose', [{ field: 'Status', value: 'Sprint Backlog' }], 'decompose']);
+    // 🧭 が付いていると Sprint Backlog に動かしても進まないので受けない
+    assert.equal(planDelegate({ ...answered, labels: ['🧭 tracking'] }).code, 'tracker');
+    // 相談中・Backlog の Issue（人間の作業）・ほかの Status は、これまでどおり 🙋 が要る
+    assert.equal(planDelegate({ ...answered, aiStatus: 'Discussing' }).code, 'not-human-wait');
+    assert.equal(planDelegate({ ...answered, kind: 'Issue' }).code, 'not-human-wait');
+    assert.equal(planDelegate({ ...answered, status: 'Sprint Backlog' }).code, 'not-human-wait');
+    assert.equal(planDelegate(answered, { running: true }).code, 'running');
+    assert.equal(planDelegate(answered, { openQuestions: true }).code, 'open-questions');
+    // 作業机に出る（人間の番）
+    const rows = humanWaitRows([answered, { ...answered, issue: 10, aiStatus: 'Discussing' }]);
+    assert.deepEqual(rows.map((r) => [r.issue, r.delegate.ok, r.delegate.action]), [[9, true, 'decompose']]);
+});
+
+test('delegateOnce: answered Backlog EPIC moves to Sprint Backlog (no 🙋 to remove)', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [wait({ status: 'Backlog', kind: 'EPIC', hitlLabel: false, labels: [] })] } };
+    const io = { ...delegateIo(calls, { pr: null }), getIssueLabels: async () => [] };
+    const r = await delegateOnce({ cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now: () => 1 }, { issue: 9 }, io);
+    assert.deepEqual(r.body, { ok: true, issue: 9, action: 'decompose', nextPhase: 'decompose' });
+    assert.deepEqual(calls, [['intents', 'PVTI_9', [{ field: 'Status', value: 'Sprint Backlog' }]]]);
+    assert.equal(state.board.items[0].status, 'Sprint Backlog');
+});
+
+test('delegateOnce: a refusal leaves one log line and a Japanese message for the toast', async () => {
+    const lines = [];
+    const state = { running: new Map(), board: { items: [wait({ hitlLabel: false, labels: [] })] } };
+    const r = await delegateOnce({ cfg: { repo: 'o/r' }, state, log: (l) => lines.push(l), now: () => 1 }, { issue: 9 }, delegateIo([]));
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'not-human-wait');
+    assert.match(r.body.message, /🙋 が付いていないので任せられません。.*Sprint Backlog/);
+    assert.deepEqual(lines, ['#9: delegate refused (not-human-wait): no 🙋 HITL label']);
+    // 指示の段が違う・Project に無い も同じく残す
+    const lines2 = [];
+    const ctx2 = { cfg: { repo: 'o/r' }, state: { running: new Map(), board: { items: [wait()] } }, log: (l) => lines2.push(l), now: () => 1 };
+    assert.equal((await delegateOnce(ctx2, { issue: 9, instruction: 'x' }, delegateIo([]))).body.code, 'no-instruction-phase');
+    assert.equal((await delegateOnce(ctx2, { issue: 99 }, delegateIo([]))).body.code, 'unknown-item');
+    assert.deepEqual(lines2.map((l) => l.match(/refused \(([^)]+)\)/)[1]), ['no-instruction-phase', 'unknown-item']);
+});
+
+test('delegateRefusalMessage: every planDelegate code has a Japanese message', () => {
+    const { delegateRefusalMessage, DELEGATE_REFUSAL_MESSAGES } = require('../src/phases');
+    for (const code of ['unknown-item', 'not-human-wait', 'running', 'open-questions', 'resting', 'tracker', 'human-work', 'no-ai-phase']) {
+        assert.ok(DELEGATE_REFUSAL_MESSAGES[code], code);
+    }
+    assert.match(delegateRefusalMessage('weird'), /weird/);
+    assert.match(delegateRefusalMessage(null), /理由不明/);
+});
+
 // 俯瞰ボード（GET /board）の item は 🙋 を `hitl` で持つ（listItems の `hitlLabel` ではない）。どちらでも読む（#2404）
 test('humanWaitRows / planDelegate: read board-shaped items (hitl instead of hitlLabel)', () => {
     const boardItem = { issue: 2374, itemId: 'PVTI_x', status: 'Sprint Backlog', kind: 'Issue', hitl: true, labels: ['🙋 HITL'] };

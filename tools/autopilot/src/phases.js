@@ -4610,7 +4610,10 @@ function hitlAnsweredAfter(activity) {
  * 「AI に任せる」で何をするかを決める（純粋関数・#2404）。人間が押すので、人間が GitHub で 🙋 を外す /
  * Status を動かすのと同じ意味の操作だけを選ぶ（`.claude/rules/human-wait.md` の表）。
  *
- * - 🙋 が無い・Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
+ * - Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
+ * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
+ *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
+ *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
  * - 人間がする作業（Backlog・Kind=Issue。Discussing でない）→ 受けない（AI がしてよいかは人間が決める）
@@ -4625,7 +4628,7 @@ function hitlAnsweredAfter(activity) {
 function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
-    if (!itemHasHitl(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
+    if (!itemHasHitl(item) && !isBacklogEpic(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
     const status = item.status || 'New Item';
@@ -4652,8 +4655,44 @@ function planDelegate(item, opts = {}) {
     return { ok: true, status: 200, action, intents, nextPhase };
 }
 
+/** 「AI に任せる」を断ったときにモニターのトーストへ出す文（code ごと・#2862）。何をすればよいかを書く */
+const DELEGATE_REFUSAL_MESSAGES = {
+    'unknown-item': 'Project に無い Issue です。モニターを更新してから、もう一度押してください',
+    'not-human-wait': '🙋 が付いていないので任せられません。AI に進めてほしいときは、GitHub で Status を Sprint Backlog に動かしてください',
+    running: 'AI が作業中です。終わってから、もう一度押してください',
+    'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
+    resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
+    tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
+    'human-work': '人間がする作業（Backlog の Issue）です。AI に任せるなら、GitHub で Status を Sprint Backlog に動かしてください',
+    'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
+    'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
+    'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
+    'in-flight': 'いま任せている最中です。少し待ってから、モニターを更新してください',
+    'no-pr': '開いている PR が見つからないので、指示を書けませんでした',
+};
+
 /**
- * モニターの「作業机」の人間待ち（🙋 HITL）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
+ * 「AI に任せる」を断った理由を、人間向けの日本語の文にする（純粋関数・#2862）。
+ * @param {string|null} code {@link planDelegate} などの理由のコード
+ * @returns {string}
+ */
+function delegateRefusalMessage(code) {
+    return DELEGATE_REFUSAL_MESSAGES[code] || ('任せられませんでした（' + (code || '理由不明') + '）。Issue を開いて状態を確かめてください');
+}
+
+/**
+ * まだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）か（純粋関数・#2862）。出口は人間が
+ * Sprint Backlog へ動かすことだけなので、🙋 の有無によらず人間の番として扱う（{@link planDelegate} と
+ * {@link humanWaitRows}。作業机の「分解を始めてもらう」と同じ条件）。
+ * @param {object|null} item board item
+ * @returns {boolean}
+ */
+function isBacklogEpic(item) {
+    return Boolean(item) && item.status === 'Backlog' && item.kind === 'EPIC' && item.aiStatus !== 'Discussing';
+}
+
+/**
+ * モニターの「作業机」の人間待ち（🙋 HITL。まだ分解していない EPIC は 🙋 が無くても）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
  * （{@link planDelegate}）を付ける。終端の item は出さない。Board 順のまま。
  * @param {object[]} items board の items
  * @param {object} [opts] { running:Iterable<number>, questionIssues:Iterable<number> }
@@ -4663,7 +4702,8 @@ function planDelegate(item, opts = {}) {
 function humanWaitRows(items, opts = {}) {
     const running = new Set(opts.running || []);
     const questions = new Set(opts.questionIssues || []);
-    return (items || []).filter((it) => itemHasHitl(it) && !TERMINAL_STATUSES.has(it.status)).map((it) => {
+    // まだ分解していない EPIC は 🙋 が外れていても人間の番（質問に答えたあと・#2862）
+    return (items || []).filter((it) => (itemHasHitl(it) || isBacklogEpic(it)) && !TERMINAL_STATUSES.has(it.status)).map((it) => {
         const p = planDelegate(it, { running: running.has(it.issue), openQuestions: questions.has(it.issue), pr: Boolean(it.prs && it.prs.length) });
         const delegate = p.ok ? { ok: true, action: p.action, nextPhase: p.nextPhase } : { ok: false, code: p.code, error: p.error };
         return {
@@ -4693,7 +4733,10 @@ module.exports = {
     withMonitorReleases,
     normalizeDelegateBody,
     itemHasHitl,
+    isBacklogEpic,
     planDelegate,
+    DELEGATE_REFUSAL_MESSAGES,
+    delegateRefusalMessage,
     humanWaitRows,
     PHASE_BY_COMMAND,
     PHASE_BY_AI_STATUS,
