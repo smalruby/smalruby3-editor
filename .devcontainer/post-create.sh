@@ -44,6 +44,27 @@ if [[ ! -d "${PLUGINS_DIR}/tmux-sensible" ]]; then
 fi
 
 
+# ----- 対話のシェルから firewall を変える権限を外す -----
+# コンテナは firewall を張るために NET_ADMIN 付きで動く。対話のシェル（と、その中の Claude・tmux・
+# autopilot）は root なので、外さないと操られた Claude が firewall を消せる。ログインのはじめに
+# bounding set から外して入り直す（外したあとは root でも取り戻せない）。firewall を張り直すのは、
+# コンテナの起動（postStartCommand）か、ホストからの `devpod ssh <workspace> --command ...`（下の README）。
+# tmux の自動アタッチより前に置く（tmux のサーバーが権限を持ったまま立つと、そこから開く窓も持つ）。
+# 対話の SSH ログイン（SSH_TTY あり・対話のシェル）のときだけ入り直す。devpod は起動のときに
+# `bash -lic env` のような形で環境を読み、postStartCommand も流す。そこで入り直すと、元のコマンドを
+# 落として入力待ちで止まる・init-firewall.sh が権限を失って張れない、になる。
+CAP_DROP='# Drop the firewall capabilities from interactive shells (devpod devcontainer)
+if [[ -n "${SSH_TTY:-}" && $- == *i* && -z "${BASH_EXECUTION_STRING:-}" ]] && command -v setpriv &>/dev/null \
+    && capsh --has-b=cap_net_admin >/dev/null 2>&1; then
+    exec setpriv --bounding-set=-net_admin,-net_raw --inh-caps=-net_admin,-net_raw -- bash -l
+fi
+'
+if ! grep -q 'Drop the firewall capabilities' "${HOME}/.bash_profile" 2>/dev/null; then
+    { printf '%s\n' "${CAP_DROP}"; cat "${HOME}/.bash_profile" 2>/dev/null || true; } > "${HOME}/.bash_profile.new"
+    mv "${HOME}/.bash_profile.new" "${HOME}/.bash_profile"
+    echo "post-create: interactive shells drop CAP_NET_ADMIN / CAP_NET_RAW"
+fi
+
 # ----- SSH ログイン時の tmux 自動アタッチ -----
 # SSH_TTY が set されている（対話ログイン）ときだけ tmux に入る。
 # `devpod ssh -- command` のような非対話実行には干渉しない。
@@ -76,26 +97,11 @@ if ! grep -q 'add-dir /education' "${BASH_PROFILE}" 2>/dev/null; then
     echo "post-create: claude --add-dir /education configured in ${BASH_PROFILE}"
 fi
 
-# ----- git クレデンシャル (HTTPS push 認証) -----
-# ホストの ~/.gitconfig は読み取り専用バインドマウント (fakeowner ro) のため
-# `gh auth setup-git` (global 書き込み) は失敗する。代わりに repo-local 設定で
-# gh をクレデンシャルヘルパーに指定し、gh が持つ GH_TOKEN 認証を git push でも
-# 使い回す。これで URL へのトークン埋め込みが不要になり、git も gh API
-# (issue/PR) も同一トークンに一本化される。github.com 向けに限定するので
-# origin / upstream (どちらも github.com) の両方をカバーする。
-if command -v gh &>/dev/null; then
-    CRED_HELPER='!gh auth git-credential'
-    if [[ "$(git config --local --get credential.https://github.com.helper 2>/dev/null)" != "${CRED_HELPER}" ]]; then
-        git config --local credential.https://github.com.helper "${CRED_HELPER}"
-        echo "post-create: configured gh as git credential helper for github.com"
-    fi
-    # private の教材リポジトリ (/education。マウントしたときだけ) にも同じ設定を入れる。
-    # 書くのは /education 自身の local 設定で、この repo の .git/config は変えない。
-    if [[ -d /education/.git ]] && [[ "$(git -C /education config --local --get credential.https://github.com.helper 2>/dev/null)" != "${CRED_HELPER}" ]]; then
-        git -C /education config --local credential.https://github.com.helper "${CRED_HELPER}"
-        echo "post-create: configured gh as git credential helper for /education"
-    fi
-fi
+# ----- git クレデンシャル -----
+# コンテナには人間の書きこみの権限を置かない。push は Bot (bin/bot-git が自分のヘルパーを
+# 注入する) だけで行い、gh を git のクレデンシャルヘルパーにはしない。GH_TOKEN は公開リポジトリを
+# 読むだけの PAT なので、素の git push は失敗してよい。/education の push はホストで行う
+# (.claude/rules/host-handoff.md の「ホスト用の clone」)。
 
 # ----- git / worktree セットアップ -----
 GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || echo "")

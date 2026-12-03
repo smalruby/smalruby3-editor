@@ -33,23 +33,25 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 使うものだけアンコメントする。
 
-### 3. macOS: GH_TOKEN を export
+### 3. コンテナに渡すトークン（公開リポジトリを読むだけ）
 
-macOS の `gh` は PAT を Keychain に保存するため、`~/.config/gh` を bind mount しても
-`oauth_token` がコンテナに渡らない。devcontainer 起動前にホスト側のシェルで以下を実行:
+コンテナには、人間の普段の gh のトークン（`gh auth token`）を渡さない。autopilot の worker は
+公開リポジトリの文を読んで root で動くので、操られるとコンテナの中のトークンを読める（脅威の洗い出しの T15）。
+書きこみ（コミット・PR・コメント）は Bot（`bin/bot-git` / `bin/bot-gh`）だけで行う。
 
-```bash
-export GH_TOKEN=$(gh auth token)
-```
+1. GitHub の Settings → Developer settings → Fine-grained tokens で、**Repository access を
+   「Public repositories」**（読むだけ。権限は何も足さない）にしたトークンを作る。
+2. ホストの `~/.config/smalruby-gh/container-token` に保存し、`chmod 600`。
+3. 起動はホスト用の clone の `bin/devpod-up-checked`（下の「起動方法」）。このファイルを `GH_TOKEN` にして渡す。
 
-`initialize.sh` が `GH_TOKEN` 未設定なら警告を出します。
+`initialize.sh` は、`GH_TOKEN` が無いときと、普段の gh のトークンと同じときに警告を出します。
 
 ## 起動方法
 
 ### VS Code Dev Containers
 
 ```bash
-export GH_TOKEN=$(gh auth token)   # 必須 (上述)
+export GH_TOKEN=$(cat ~/.config/smalruby-gh/container-token)   # 読むだけのトークン (上述)
 code /path/to/smalruby3-editor
 ```
 
@@ -62,10 +64,10 @@ VS Code 側で `Cmd+Shift+P` → **Dev Containers: Reopen in Container**。
 brew install devpod
 devpod provider add docker
 
-# 起動
-export GH_TOKEN=$(gh auth token)   # 必須
-cd /path/to/smalruby3-editor
-devpod up . --ide none             # or --ide vscode
+# 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
+# 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
+cd ~/work/smalruby/smalruby3-editor-host
+bin/devpod-up-checked              # 既定の workspace は ~/work/smalruby/smalruby3-editor
 
 # シェルに入る
 devpod ssh smalruby3-editor
@@ -86,10 +88,8 @@ devpod delete smalruby3-editor
 2. **SSH ログイン時の tmux 自動アタッチ**: `~/.bash_profile` に追記。対話的な
    `devpod ssh` で自動的に `work` セッションへ入る (`tmux new-session -A -s work`)。
    `devpod ssh -- command` のような非対話実行には干渉しない
-3. **git クレデンシャル設定**: ホストの `~/.gitconfig` は読み取り専用マウントの
-   ため `gh auth setup-git` (global 書き込み) は使えない。代わりに repo-local
-   設定で `gh auth git-credential` をクレデンシャルヘルパーに指定し、`git push`
-   と `gh` (issue/PR) を同一の `GH_TOKEN` に一本化する
+3. **git クレデンシャル**: 設定しない。push は Bot（`bin/bot-git` が自分のヘルパーを注入する）だけで行う。
+   `GH_TOKEN` は読むだけのトークンなので、素の `git push` は失敗する
 4. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
 
@@ -193,13 +193,36 @@ init-firewall: verify OK: github reachable
 init-firewall: verify OK: example.com blocked
 ```
 
-手動で張り直す / 状態を見るには (コンテナ内、root):
+手動で張り直す / 状態を見るには、**ホストから** `devpod ssh --command` で入る（対話のシェルと autopilot は
+firewall を変える権限 `CAP_NET_ADMIN` を外してあるので、中からは張り直せない。下の「firewall を変える権限」）:
 
 ```bash
-.devcontainer/init-firewall.sh          # 張り直す
-ipset list allowed-dst | head           # 許可宛先を確認
-iptables -L OUTPUT -n --line-numbers    # ルールを確認
+devpod ssh smalruby3-editor --command '/app/.devcontainer/init-firewall.sh'          # 張り直す
+devpod ssh smalruby3-editor --command 'ipset list allowed-dst | head'                # 許可宛先を確認
+devpod ssh smalruby3-editor --command 'iptables -L OUTPUT -n --line-numbers'         # ルールを確認
 ```
+
+### firewall を変える権限（CAP_NET_ADMIN）
+
+コンテナは firewall を張るために `CAP_NET_ADMIN` / `CAP_NET_RAW` 付きで動き、中の処理は root で動く。
+そのままだと、公開リポジトリの文に操られた Claude（autopilot の worker や対話の Claude）が
+`iptables -P OUTPUT ACCEPT` の 1 行で firewall を消せる（脅威の洗い出しの T16）。そこで:
+
+- 対話のシェル: `post-create.sh` が `~/.bash_profile` の先頭に、ログインのはじめに `setpriv` で
+  2 つの権限を bounding set から外して入り直す行を書く。外したあとは root でも取り戻せない。
+- autopilot: `tools/autopilot/bin/autopilot-supervise` が起動のはじめに同じことをする。
+- firewall を張るのは `postStartCommand`（devpod が別に流すので権限を持つ）と、ホストからの `devpod ssh --command` だけ。
+- ホストの `bin/devpod-up-checked` は、`init-firewall.sh` と `firewall-allow.local` が書きかえられていないかを起動の前に確かめる。
+- 入り直すのは対話の SSH ログイン（`SSH_TTY` あり・対話のシェル・`-c` のコマンドなし）のときだけ。devpod が起動のときに
+  環境を読む `bash -lic env` や postStartCommand では入り直さない（入り直すと元のコマンドを落として止まり、
+  `init-firewall.sh` も権限を失って張れなくなる）。
+- **これで止まるのは 1 行で消す道まで。** 権限を持ったまま動き続ける再解決のループ（5 分ごとに `dig`・`ipset` を起動する）と、
+  あとでホストから流す `devpod ssh --command` は、コンテナの中の root が差しかえた道具を権限付きで動かしうる。
+  根本の直し（worker を root でない利用者で動かす・firewall をコンテナの外に出す）は別の Issue で扱う。
+
+firewall は「うっかりの持ち出し」を止めるもので、決めた攻撃者を止めるものではない。許可しているのは GitHub・npm と、
+AWS の地域の範囲の全体（EC2・S3・CloudFront を含む）で、DNS も Docker の resolver がどの名前でも引くので、
+攻撃者が用意した AWS の上の受け口や DNS の問い合わせには出られる。守りの中心は「コンテナに盗まれて困るものを置かない」こと。
 
 ### 既存コンテナへの反映 / 一時無効化
 
@@ -324,7 +347,6 @@ tmux source-file ~/.tmux.conf   # または prefix r
 |---|---|---|
 | repo root | `/app` | 作業ディレクトリ |
 | `~/.gitconfig` | `/root/.gitconfig` (ro) | git ユーザー情報 |
-| `~/.config/gh` | `/root/.config/gh` | gh CLI 設定 |
 | named volume `smalruby3-editor_smalruby3-editor_node_modules` | `/app/node_modules` | compose と共有 |
 | named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有 |
 | named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有 |
@@ -351,9 +373,10 @@ devpod では `/app` と並べて `/education` に置き、AI と人間が同じ
 
 1. ホストに clone する（例: `~/work/smalruby/education`）。
 2. `devcontainer.json` の `/education` の行をアンコメントし、`source` をホストの置き場所に合わせる。
-3. devcontainer を作り直す（`devpod up . --ide none --recreate`）。
-   `post-create.sh` が `/education` にも gh のクレデンシャルヘルパーを設定するので、
-   `git -C /education push` は `GH_TOKEN`（人間のトークン）で通る。
+3. devcontainer を作り直す（`bin/devpod-up-checked --recreate`）。
+   コンテナの中ではコミットまで（人間の名義の plain `git`）。**push はホストで行う**。コンテナの
+   `GH_TOKEN` は読むだけで、`/education` はコンテナから書きかえられるので、ホストではこの checkout で
+   git を動かさず、ホスト用の clone に取りこんでから push する（`.claude/rules/host-handoff.md` の「ホスト用の clone」）。
 4. 確かめる: `git -C /education status`・`git -C /education remote -v`。
 
 `/education` は rw でマウントする（作業するリポジトリなので）。認証のファイルは置かない。
@@ -396,8 +419,8 @@ Claude は自動アップデートしない。version 固定は IDE 側で featu
 - 認証は **コンテナ内で取得 (in-container login)** し、**コンテナ専用の fs / volume** に
   置いてホストと分離する。
 - 本 devcontainer はこの原則に沿っている: Claude 認証は in-container ログイン、AWS は
-  in-container SSO ログイン、`~/.gitconfig` は **read-only**、gh は `GH_TOKEN` env のみ
-  (`~/.config/gh` には PAT 本体を含めない)。
+  in-container SSO ログイン、`~/.gitconfig` は **read-only**、gh は読むだけの `GH_TOKEN` env のみ
+  (`~/.config/gh` はマウントしない)。
 
 ### GitHub App bot 設定を rebuild を跨いで永続させる
 
@@ -495,7 +518,7 @@ egress firewall は `infra/aws-sso.env` のリージョンと SSO ポータル�
 
 ## トラブルシューティング
 
-- **gh auth が効かない**: macOS では PAT が keychain に格納されるため、`export GH_TOKEN=$(gh auth token)` を実行してから devcontainer を起動する
+- **gh auth が効かない**: ホスト用の clone の `bin/devpod-up-checked` で起動したか、`~/.config/smalruby-gh/container-token` があるかを確かめる。書きこみは `bin/bot-gh` で行う（読むだけのトークンでは書けない）
 - **`/ghq` が空 or マウントエラー**: `devcontainer.json` の `mounts` で ghq 行をアンコメントしているか確認。`ghq root` が `~/ghq` 以外を指している場合は source パスを書き換える
 - **node_modules が共有されない**: `docker compose run --rm app npm install` を一度実行して named volume を作ってから devcontainer を起動する
 - **`devcontainer.json` が無いと言われる**: `.example` からコピーする (上記「初回セットアップ」を参照)

@@ -33,6 +33,15 @@
 # ライセンス: MIT（tools/autopilot/LICENSE。リポジトリ全体の AGPL-3.0 ではない）。
 set -uo pipefail
 
+# firewall を変える権限（CAP_NET_ADMIN / CAP_NET_RAW）を、daemon と worker から外す。
+# devcontainer は firewall を張るために NET_ADMIN 付きで動き、worker は root なので、
+# 外さないと操られた worker が `iptables -P OUTPUT ACCEPT` の 1 行で firewall を消せる。
+# bounding set から外すと、この下で起動するものは root でも取り戻せない（脅威の洗い出しの T16）。
+if [[ -z "${AUTOPILOT_KEEP_NET_ADMIN:-}" ]] && command -v setpriv >/dev/null 2>&1 \
+    && capsh --has-b=cap_net_admin >/dev/null 2>&1; then
+    exec setpriv --bounding-set=-net_admin,-net_raw --inh-caps=-net_admin,-net_raw -- "$0" "$@"
+fi
+
 cd "$(git rev-parse --show-toplevel)"
 
 LOG="${AUTOPILOT_LOG:-tmp/autopilot-daemon.log}"

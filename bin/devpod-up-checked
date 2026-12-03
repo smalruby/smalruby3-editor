@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# bin/devpod-up-checked — ホストで devpod を起動する前に、ホストで走るファイルを確かめる。
+#
+# **ホスト用の clone（コンテナにマウントしない clone）から実行する。**
+# コンテナと共有している checkout（/app）は、コンテナの中の autopilot の worker（root）が
+# 書きかえられる。`devpod up` は、その checkout の `.devcontainer/devcontainer.json` の
+# initializeCommand（`.devcontainer/initialize.sh`）を**ホストで**実行するので、書きかえられて
+# いればホストが乗っ取られる（脅威の洗い出しの T14）。そこで起動の前に、
+#   1. 共有の checkout の `.devcontainer/` の追跡されたファイルが、このホスト用の clone の
+#      origin/develop と同じか
+#   2. 個人の `.devcontainer/devcontainer.json`（gitignore）が、ホストに置いた控え
+#      （~/.config/smalruby-devcontainer/devcontainer.json）と同じか
+#   3. 自分だけの firewall の許可（firewall-allow.local）も控えと同じか
+#   4. `.devcontainer/` に知らないファイルが増えていないか
+# を確かめ、どれかが違えば起動しない。
+#
+# コンテナに渡す GH_TOKEN は、公開リポジトリを読むだけの PAT
+# （~/.config/smalruby-gh/container-token）にする。人間の普段のトークン（`gh auth token`）は渡さない。
+#
+# Usage:
+#   bin/devpod-up-checked [--workspace <共有の checkout>] [devpod up の引数...]
+#     既定の workspace: ~/work/smalruby/smalruby3-editor
+#
+# 手順の正は .claude/rules/host-handoff.md の「ホスト用の clone」。
+set -euo pipefail
+
+WORKSPACE="${HOME}/work/smalruby/smalruby3-editor"
+UP_ARGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --workspace) WORKSPACE="$2"; shift ;;
+        *) UP_ARGS+=("$1") ;;
+    esac
+    shift
+done
+
+HOST_CLONE=$(git rev-parse --show-toplevel)
+TRUSTED_JSON="${HOME}/.config/smalruby-devcontainer/devcontainer.json"
+TOKEN_FILE="${HOME}/.config/smalruby-gh/container-token"
+
+fail() {
+    echo "devpod-up-checked: $*" >&2
+    exit 1
+}
+
+[[ -d "${WORKSPACE}/.devcontainer" ]] || fail "共有の checkout が見つからない: ${WORKSPACE}"
+WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
+HC_REAL=$(cd "${HOST_CLONE}" && pwd -P)
+[[ "${WS_REAL}" != "${HC_REAL}" ]] || fail "ホスト用の clone から実行する（共有の checkout の中では動かさない）"
+
+# 1) 追跡されたファイルを origin/develop と比べる（共有の checkout の .git は信用しないので、
+#    ホスト用の clone の git だけを使う）
+git -C "${HOST_CLONE}" fetch -q origin develop
+DIFFS=""
+for f in $(git -C "${HOST_CLONE}" ls-tree -r --name-only origin/develop -- .devcontainer); do
+    if ! git -C "${HOST_CLONE}" show "origin/develop:${f}" | cmp -s - "${WORKSPACE}/${f}"; then
+        DIFFS="${DIFFS} ${f}"
+    fi
+done
+[[ -z "${DIFFS}" ]] || fail "origin/develop と違う:${DIFFS}
+  コンテナで develop を取り込んでいないだけなら、コンテナの中で git pull してからやり直す。
+  心当たりが無ければ、起動せずに差分を確かめる。"
+
+# 2) 個人の devcontainer.json を控えと比べる
+[[ -f "${TRUSTED_JSON}" ]] || fail "控えが無い: ${TRUSTED_JSON}（内容を確かめた devcontainer.json をここに置く）"
+cmp -s "${TRUSTED_JSON}" "${WORKSPACE}/.devcontainer/devcontainer.json" \
+    || fail "devcontainer.json が控えと違う（diff ${TRUSTED_JSON} ${WORKSPACE}/.devcontainer/devcontainer.json）"
+
+# 2b) 自分だけの firewall の許可（gitignore）も控えと比べる。コンテナから書きかえると、
+#     次の起動で firewall が緩む
+TRUSTED_ALLOW="${HOME}/.config/smalruby-devcontainer/firewall-allow.local"
+if [[ -e "${WORKSPACE}/.devcontainer/firewall-allow.local" || -e "${TRUSTED_ALLOW}" ]]; then
+    cmp -s "${TRUSTED_ALLOW}" "${WORKSPACE}/.devcontainer/firewall-allow.local" \
+        || fail "firewall-allow.local が控えと違う（diff ${TRUSTED_ALLOW} ${WORKSPACE}/.devcontainer/firewall-allow.local）"
+fi
+
+# 3) 知らないファイル（追跡されていないもの）が増えていないか
+TRACKED=$(git -C "${HOST_CLONE}" ls-tree -r --name-only origin/develop -- .devcontainer)
+UNKNOWN=""
+for p in "${WORKSPACE}"/.devcontainer/* "${WORKSPACE}"/.devcontainer/.[!.]*; do
+    [[ -e "${p}" ]] || continue
+    rel=".devcontainer/${p##*/}"
+    case "${rel}" in
+        .devcontainer/devcontainer.json | .devcontainer/firewall-allow.local) continue ;;
+    esac
+    printf '%s\n' "${TRACKED}" | grep -qx "${rel}" || UNKNOWN="${UNKNOWN} ${rel}"
+done
+[[ -z "${UNKNOWN}" ]] || fail "知らないファイルがある:${UNKNOWN}"
+
+# コンテナには読むだけのトークンを渡す
+[[ -f "${TOKEN_FILE}" ]] || fail "読むだけのトークンが無い: ${TOKEN_FILE}"
+GH_TOKEN=$(head -1 "${TOKEN_FILE}")
+[[ -n "${GH_TOKEN}" ]] || fail "読むだけのトークンが空: ${TOKEN_FILE}"
+if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/null || true)" ]]; then
+    fail "container-token が普段の gh のトークンと同じ。公開リポジトリを読むだけの PAT にする"
+fi
+export GH_TOKEN
+
+echo "devpod-up-checked: 確かめた。devpod up ${WORKSPACE}"
+exec devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}

@@ -9,7 +9,7 @@
 | 主用途 | devcontainer の中で開発 (Claude Code, npm, git すべて中で完結) |
 | エディタ | devpod ssh + tmux (VS Code Dev Containers でも可) |
 | **ホスト側ターミナル** | **iTerm2 必須**（macOS 標準 Terminal.app は OSC 52 非対応のためクリップボード連携不可） |
-| host から見える環境 | ブラウザ (port forwarding 経由)、git の push/PR (gh CLI 経由) |
+| host から見える環境 | ブラウザ (port forwarding 経由)。**host での git の操作はホスト用の clone で行う**（`.claude/rules/host-handoff.md` の「ホスト用の clone」） |
 | **host だけですること** | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）・admin の操作・CDK deploy。**host では autopilot を動かさない**（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」） |
 | **通信 (egress)** | **無制限ではなく allowlist**。default-DROP の firewall で GitHub / npm / Anthropic / AWS のみ許可 (`init-firewall.sh`)。詳細は「egress allowlist firewall」 |
 | 採用していないもの | `docker compose run --rm app ...`, `bin/dx`, `bin/setup-worktree` (compose 前提なので不要) |
@@ -24,16 +24,13 @@ iTerm2 > Preferences > General > Selection >
 
 これを有効にしないと tmux コピーがホストのクリップボードに届かない。
 
-### git の push 認証 (自動設定)
+### GitHub のトークン（コンテナは読むだけ）
 
-コンテナ内の `git push` は **gh のクレデンシャルヘルパー経由**で認証する。`post-create.sh` が
-`git config --local credential.https://github.com.helper '!gh auth git-credential'` を設定するため、
-通常どおり `git push origin <branch>` で push できる（URL へのトークン埋め込み不要）。
-
-- ホストの `~/.gitconfig` は読み取り専用バインドマウント (`fakeowner ro`) なので
-  `gh auth setup-git`（global 書き込み）は使えない → repo-local 設定で回避している。
-- git push も `gh` の issue/PR 作成も同一の `GH_TOKEN` に一本化される。
-- `gh auth status` で `Logged in ... (GH_TOKEN)` を確認できれば push も通る。
+- コンテナの `GH_TOKEN` は、**公開リポジトリを読むだけの PAT**（ホストの `~/.config/smalruby-gh/container-token`）。
+  人間の普段の gh のトークン（`gh auth token`）はコンテナに渡さない。`~/.config/gh` もマウントしない。
+- 書きこみ（コミット・push・PR・コメント）は Bot（`bin/bot-git` / `bin/bot-gh`）だけ。素の `git push` は失敗してよい。
+- 人間の名義の push（`/education`・Bot が push できない workflow のファイル）は、ホスト用の clone で行う。
+- なぜ: autopilot の worker は root で動き、操られるとコンテナの中のトークンを読める（脅威の洗い出しの T15）。
 
 ## egress allowlist firewall (重要・セキュリティ)
 
@@ -70,6 +67,9 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
   **段階的に allowlist を広げる**運用が現実的。
 - 詰まったら `curl -v <url>` で弾かれた宛先を特定し、`init-firewall.sh` の
   `EXTRA_HOSTS`(全員)か `.devcontainer/firewall-allow.local`(自分だけ・gitignored)に足す。
+  `firewall-allow.local` を変えたら、ホストの控え（`~/.config/smalruby-devcontainer/firewall-allow.local`）も同じにする。
+- **対話のシェルと autopilot は firewall を変える権限（`CAP_NET_ADMIN`）を持たない**（操られた Claude が firewall を消せないように・T16）。
+  張り直しは、コンテナの起動か、ホストからの `devpod ssh smalruby3-editor --command '/app/.devcontainer/init-firewall.sh'`。
 - 既存の自分の `devcontainer.json` には `runArgs` (`--cap-add=NET_ADMIN/NET_RAW`) と
   `postStartCommand` を手で追記し、devcontainer を rebuild する。
 - 手順・検証・追加方法の詳細は `.devcontainer/README.md`「egress allowlist firewall」。
@@ -84,7 +84,7 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
   (別案件で実際に発生した事故)。
 - 認証は **in-container login** で取得し、**コンテナ専用 fs / volume** に置いて分離する。
 - smalruby は既にこの原則に沿う: Claude=in-container ログイン、AWS=in-container SSO
-  ログイン、`~/.gitconfig`=read-only、gh=`GH_TOKEN` env のみ。**この方針を維持する。**
+  ログイン、`~/.gitconfig`=read-only、gh=読むだけの `GH_TOKEN` env のみ（`~/.config/gh` はマウントしない）。**この方針を維持する。**
 
 ## 起動からの流れ (毎日のルーチン)
 
@@ -105,10 +105,13 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 ### 2. ホストシェルでの 1 行ルーチン
 
+**ホスト用の clone から**起動する。共有の checkout の `.devcontainer/` と個人の設定が書きかえられていないかを
+確かめてから、読むだけのトークンを渡して `devpod up` する（`devpod up` は `initialize.sh` をホストで動かすため）。
+
 ```bash
-export GH_TOKEN=$(gh auth token)   # macOS keychain 由来。毎セッション必要
-cd /Users/kouji/work/smalruby/smalruby3-editor
-devpod up . --ide none             # 初回 build はかかる、以降は数秒
+cd ~/work/smalruby/smalruby3-editor-host
+git pull -q origin develop
+bin/devpod-up-checked              # 既定の workspace は ~/work/smalruby/smalruby3-editor
 ```
 
 ### 3. tmux で入って作業
@@ -186,7 +189,7 @@ git worktree を作るときの挙動が **compose 時代と大きく違う** �
 - 別 container でも mount 経由で **以下は共有**:
   - named volume の `node_modules` / `.npm` / `.cache` (再 install 不要)
   - bind の `~/.claude/skills` / `~/.claude/projects/-app` (skills と memory)
-  - bind の `~/.gitconfig` / `~/.config/gh` / `~/ghq`
+  - bind の `~/.gitconfig` / `~/ghq`
 - 別 container なので **以下は per-worktree**:
   - container 内 `~/.claude.json` (Claude 認証) → **各 worktree で初回再ログインが必要**
   - container 内のシェル履歴 / tmux セッション / インストールしたアドホックなツール
@@ -206,9 +209,8 @@ bin/sync-worktree-env
 cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 # 必要なら mounts を編集
 
-# 4. devpod 起動
-export GH_TOKEN=$(gh auth token)
-devpod up . --ide none
+# 4. devpod 起動（ホスト用の clone から。--workspace でこの worktree を指す）
+(cd ~/work/smalruby/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
 
 # 5. tmux で入る
 devpod ssh smalruby3-editor-<feature> -- bash -lc 'tmux new -A -s work'
@@ -316,9 +318,9 @@ devpod では **複数 workspace が同時に container 起動可能**。これ�
 
 ### `gh auth status` が失敗
 
-- ホスト側で `export GH_TOKEN=$(gh auth token)` を忘れている
-- 古い shell で `devpod up` していて env が更新されていない
-- 対処: 新しいシェルで export してから `devpod up . --ide none`
+- ホスト用の clone の `bin/devpod-up-checked` で起動していない（`GH_TOKEN` が渡っていない）
+- `~/.config/smalruby-gh/container-token` が無い・期限切れ
+- 書きこみは読むだけのトークンでは通らない。`bin/bot-gh` を使う
 
 ### container 内の `npm install` が遅い / 競合
 
@@ -351,7 +353,7 @@ egress allowlist で宛先が弾かれている可能性が高い (ビルド時�
 
 - 起動ログ末尾の `init-firewall: applied` / `verify OK` 行を確認
 - 弾かれた宛先を `curl -v <url>` で特定し、`init-firewall.sh` の `EXTRA_HOSTS` か
-  `.devcontainer/firewall-allow.local` に追加 → `init-firewall.sh` 再実行 (再起動でも可)
+  `.devcontainer/firewall-allow.local` に追加 → ホストから `devpod ssh <workspace> --command '/app/.devcontainer/init-firewall.sh'` (再起動でも可)
 - 一時的に切り分けたいときは `postStartCommand` をコメントアウトして無 firewall で再現確認
 - 詳細は `.devcontainer/README.md`「egress allowlist firewall」
 
@@ -391,7 +393,7 @@ egress firewall は原因ではない（止めるのは外向きの通信だけ�
 
 Debian のリポジトリ（`deb.debian.org` / `security.debian.org`）は allowlist に無い。
 `init-firewall.sh` の `EXTRA_HOSTS`（自分だけなら `.devcontainer/firewall-allow.local`）に足して
-`init-firewall.sh` を流し直し、**すぐに** apt を流す（CDN の IP が変わるので、時間を置くとまた繋がらない）。
+ホストから `init-firewall.sh` を流し直し、**すぐに** apt を流す（CDN の IP が変わるので、時間を置くとまた繋がらない）。
 
 ## 参考
 

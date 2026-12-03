@@ -41,7 +41,7 @@ devpod コンテナ内で作業しているので、コマンドは `docker comp
 | 用途 | トークン | 使い方 |
 |---|---|---|
 | **名義が見える書き込み** (commit / PR / コメント / ラベル / Projects) | Bot (GitHub App) | `bin/bot-git` / `bin/bot-gh ...` |
-| **読み取り** (一覧・PR/Issue 情報。レート予算の分散) | 個人 (read) | autopilot が `AUTOPILOT_READ_TOKEN` → `GH_TOKEN` → `gh auth token` の順で解決 |
+| **読み取り** (一覧・PR/Issue 情報。レート予算の分散) | 個人の**公開リポジトリを読むだけ**の PAT（コンテナの `GH_TOKEN`） | autopilot が `AUTOPILOT_READ_TOKEN` → `GH_TOKEN` → `gh auth token` の順で解決。人間の普段のトークンはコンテナに置かない（`.claude/rules/devpod-workflow.md`） |
 | **repo 設定の変更** (Actions の Variables / Secrets / Environments) | 個人 (admin) | **`bin/gh-admin` 経由のみ** |
 
 **なぜ admin を分けるか**: bot トークンでは repo 設定を変更できない
@@ -81,8 +81,9 @@ credential helper の `quit=1` で失敗する。**個人の名義で代わり�
 develop のルールセットは、人間の Approve を 1 つ必須にしている（2026-12-04・autopilot の脅威の洗い出しの T13）。
 人間は自分が作った PR を Approve できないので、**PR はいつも Bot の名義で開く**。
 
-- Bot（GitHub App）は `.github/workflows/`・`.github/actions/` を含む**コミットを push できない**。そのときだけ、セッションの AI が
-  人間のトークンで **ブランチを push** する（`bin/autopilot-push` は worker には断る。セッションでは人間の指示があるときだけ）。
+- Bot（GitHub App）は `.github/workflows/`・`.github/actions/` を含む**コミットを push できない**。コンテナには人間の書きこみの
+  トークンが無いので、セッションの AI はブランチをコミットまで作り、**ホスト用の clone で人間が差分を読んで push する**
+  （手順は `.claude/rules/host-handoff.md` の「ホスト用の clone」。`bin/autopilot-push` は worker には断る）。
 - **PR は Bot で開く**（`bin/bot-gh pr create --head <ブランチ>`）。PR を開くのに workflow の権限は要らない。人間の名義で PR を作ると、
   人間が Approve できずに止まる（#2929 で実際に起きた）。
 - workflow の変更を含む PR は、Bot の権限ではマージできないので、**人間が Approve してマージする**。

@@ -13,6 +13,28 @@
 - なぜ: autopilot の worker は公開リポジトリの文を読み、root で動く。操られたときに届く範囲を、コンテナの中（Bot の権限）に閉じこめる。
   本番のデータ（不具合の報告・利用のログ）と admin の権限は、autopilot の届かないホストにだけ置く。
 
+## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
+
+コンテナと共有している checkout（ホストの `~/work/smalruby/smalruby3-editor`。コンテナでは `/app`）と `/education` は、
+コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
+書きかえられた hooks（`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
+**ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
+
+| 置き場（ホスト） | 使いかた |
+|---|---|
+| `~/work/smalruby/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`。devpod にマウントしない |
+| `~/work/smalruby/education-host` | `education` の push。devpod にマウントしない |
+| `~/work/smalruby/smalruby3-editor`・`~/work/smalruby/education`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
+
+- **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ:
+  `git -C ~/work/smalruby/education-host fetch ~/work/smalruby/education main` → `git log -p HEAD..FETCH_HEAD` で中身を読んでから
+  merge して push する。取り込み側の git は、相手の repo の `.git/config` と hooks を使わない。
+- Bot が push できない workflow のファイル（`.github/workflows/`・`.github/actions/`）の変更も同じ形にする。コンテナの AI が
+  ブランチをコミットまで作り、ホスト用の clone がそのブランチを取りこみ、差分を人間が読んでから人間の名義で push する。
+  PR は Bot で開く（`.claude/rules/github-app-bot.md`）。
+- ホストの Claude は、ホスト用の clone で起動する。指示書は共有の `notes/host-handoff/` から読む（読むだけ）。
+  `RESULT.md` も同じ場所に書く。
+
 ## なぜ
 
 - admin のトークンや AWS の管理者の権限は、コンテナに置かない（autopilot の worker が読めるため・脅威の洗い出しの T6・T12）。
