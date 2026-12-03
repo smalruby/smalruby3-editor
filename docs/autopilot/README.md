@@ -1828,6 +1828,12 @@ daemon の HTTP は、ほかのサイトや別のマシンから状態を変え�
   `403`（DNS rebinding 対策）。`Origin` が付いていれば同じく自分自身（`http://`）だけを許す（CSRF 対策）。
   `Origin` の無い要求（curl など）は合言葉で守る。ポート転送が別のポート（例: 8788）に振られて開けないときは、
   env `AUTOPILOT_HTTP_ALLOWED_HOSTS=localhost:8788`（カンマ区切り）で足す。
+- **GitHub の文を HTML として描かない**（脅威 T7）: 同じページのスクリプトは合言葉を使えるので、題名・コメント・質問・
+  指摘・ログなどを HTML に差しこめると、🙋 を外す・マージするなどを動かせる。モニターでは、GitHub の文は
+  `esc`（`&<>"'`）か `textContent` を通し、markdown は `renderMiniMarkdown`（先に全部をエスケープする）で描く。
+  `href` に入れる URL は `safeHref`（`https://` だけを通し、ほかは `#`）を通す。`onclick` の中の JS の文字列は
+  `esc(JSON.stringify(...))` にする（属性の値は `&quot;` が `"` に戻るので、HTML のエスケープだけでは守れない）。
+  `test/monitor-xss.test.js` が `<img src=x onerror=...>` のような題名・`javascript:` の URL で確かめる。
 
 **CLI（curl）からの書き込み**: 合言葉は daemon が `<os.tmpdir()>/autopilot-http-token-<port>`
 （コンテナでは `/tmp/autopilot-http-token-8787`）に **0600** で書き、止まるときに消す。curl はここから読んで付ける:

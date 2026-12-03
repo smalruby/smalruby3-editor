@@ -844,7 +844,7 @@ ${SHARED_CLIENT_FNS}
 const HUMAN_WAIT_REASONS = ${JSON.stringify(HUMAN_WAIT_REASONS)};
 
 // ---- 小さな部品 ----
-const ilink = (n, url) => '<a class="ilink" href="' + esc(url || (repoUrl + '/issues/' + n)) + '" target="_blank" rel="noopener">#' + esc(n) + '</a>';
+const ilink = (n, url) => '<a class="ilink" href="' + esc(safeHref(url || (repoUrl + '/issues/' + n))) + '" target="_blank" rel="noopener">#' + esc(n) + '</a>';
 const pill = (sem) => '<span class="pill c-' + sem.key + '"><span class="dot' + (sem.key === 'done' || sem.key === 'ai' ? ' solid' : '')
   + (sem.key === 'ai' ? ' pulse' : '') + '"></span>' + esc(sem.label) + '</span>';
 // 「AI に任せる」: いちばん多く押すボタン（虹色の輪）。attrs は data-act などの属性の断片
@@ -1274,8 +1274,8 @@ function renderAlerts(d) {
     let ra = '';
     if (R && R.status === 'pending' && (R.code || R.url)) {
       ra = '<div class="reauth-info">📱 デバイス認証'
-        + (R.code ? ' コード <code>' + esc(R.code) + '</code> <button onclick="copyText(&quot;' + esc(R.code) + '&quot;)">📋 コピー</button>' : '')
-        + (R.url ? ' <a target="_blank" rel="noopener" href="' + esc(R.completeUrl || R.url) + '">🔗 認証ページを開く</a>' : '')
+        + (R.code ? ' コード <code>' + esc(R.code) + '</code> <button onclick="copyText(' + esc(JSON.stringify(String(R.code))) + ')">📋 コピー</button>' : '')
+        + (R.url ? ' <a target="_blank" rel="noopener" href="' + esc(safeHref(R.completeUrl || R.url)) + '">🔗 認証ページを開く</a>' : '')
         + '<span class="subtext">ホストのブラウザでコードを承認すると autopilot が自動で' + (d.booting ? '起動' : '再開') + 'します</span></div>';
     } else if (R && R.status === 'error') {
       ra = '<div class="reauth-info">⚠️ 再接続に失敗: ' + esc(R.error || '') + '</div>';
@@ -1344,7 +1344,7 @@ function renderCurrentStatus(d) {
   b.firstChild.textContent = s.running ? '⏳ 現在地を作っています…' : '現在地を作る';
   const a = document.getElementById('cslink');
   a.hidden = !s.url;
-  if (s.url) a.href = s.url;
+  if (s.url) a.href = safeHref(s.url);
   const hm = (ms) => new Date(ms).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   document.getElementById('csnote').textContent = (s.updatedAt ? '最終更新 ' + hm(s.updatedAt) : (s.url ? '' : 'まだ作っていません'))
     + (s.lastError ? ' · ⚠ ' + s.lastError : '');
@@ -1564,7 +1564,7 @@ function prioCtl(it) {
 // PR は open のものだけを並べ、merged / closed があれば ▼ のメニューに全部をまとめる（#1212 と同じ振り分け）。
 function boardLinks(it) {
   if (!it || !it.issue) return '';
-  const a = (href, label, num, extra, cls) => '<a class="lk' + (cls || '') + '" href="' + esc(href) + '" target="_blank" rel="noopener"'
+  const a = (href, label, num, extra, cls) => '<a class="lk' + (cls || '') + '" href="' + esc(safeHref(href)) + '" target="_blank" rel="noopener"'
     + ' aria-label="' + label + ' #' + num + ' を GitHub で開く"' + extra + '>' + (label === 'PR' ? 'PR ' : '') + '#' + num + '</a>';
   const prSplit = splitPrsForTitle(it.prs);
   const prs = prSplit.inline.map((p) => {
@@ -1888,7 +1888,7 @@ function openMenu(anchor, entries) {
   const note = (e) => (e.note ? '<span class="note">' + esc(e.note) + '</span>' : '');
   const html = entries.map((e) => {
     if (e === '-') return '<hr>';
-    if (e.href) return '<a role="menuitem" target="_blank" rel="noopener" href="' + esc(e.href) + '">' + esc(e.label) + note(e) + '</a>';
+    if (e.href) return '<a role="menuitem" target="_blank" rel="noopener" href="' + esc(safeHref(e.href)) + '">' + esc(e.label) + note(e) + '</a>';
     const i = menuActs.push(e.act || null) - 1;
     return '<button type="button" role="menuitem" data-mi="' + i + '"' + (e.disabled ? ' disabled' : '') + '>' + esc(e.label) + note(e) + '</button>';
   }).join('');
@@ -2091,7 +2091,7 @@ async function openRelease(issue) {
       return;
     }
     relRound = j.check.round;
-    const link = j.check.previewUrl ? ' · <a href="' + esc(j.check.previewUrl) + '" target="_blank" rel="noopener noreferrer">プレビューを開く ↗</a>' : '';
+    const link = j.check.previewUrl ? ' · <a href="' + esc(safeHref(j.check.previewUrl)) + '" target="_blank" rel="noopener noreferrer">プレビューを開く ↗</a>' : '';
     const cl = j.check.id ? ' · <a href="' + esc(repoUrl + '/issues/' + issue + '#issuecomment-' + j.check.id) + '" target="_blank" rel="noopener">Issue で見る</a>' : '';
     box.innerHTML = '<div class="fx-sum">round ' + j.check.round + ' · 観点 ' + j.check.points.length + ' 件' + link + cl
       + (j.reviewed ? ' · <b>この round の結果は送ってあります</b>' : '') + '</div>'
@@ -2300,8 +2300,8 @@ async function reauth() {
   try { win = window.open('about:blank', '_blank'); } catch (e) { /* blocked */ }
   try {
     const r = await fetch('/reauth', { method: 'POST' }).then((x) => x.json());
-    const target = r && (r.completeUrl || r.url);
-    if (target) { if (win) win.location = target; else window.open(target, '_blank'); }
+    const target = r && safeHref(r.completeUrl || r.url);
+    if (target && target !== '#') { if (win) win.location = target; else window.open(target, '_blank'); }
     else if (win) win.close();
   } catch (e) {
     if (win) win.close();
