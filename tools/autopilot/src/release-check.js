@@ -23,7 +23,7 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl,
+    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotBot,
 } = require('./phases');
 const { previewStatusText } = require('./epic-pr');
 
@@ -126,11 +126,20 @@ function isBotish(user) {
     return user.type === 'Bot' || String(user.login || '').endsWith('[bot]');
 }
 
+/**
+ * 目印を信じてよい書き手か（#2900）。書いた人が分かるときは autopilot の Bot だけ（ほかの bot・外部の人が
+ * 目印を写しても信じない）。書いた人の無い形は、daemon の listIssueComments が選別したあとのものとして目印で見る。
+ */
+function isMarkerAuthor(user) {
+    if (user === undefined) return true;
+    return isAutopilotBot(user);
+}
+
 /** 目印付きの bot コメントの round を集める（内部用） */
 function roundsOf(comments, re) {
     const out = [];
     for (const c of comments || []) {
-        if (!c || !isBotish(c.user)) continue;
+        if (!c || !isMarkerAuthor(c.user)) continue;
         const m = String(c.body || '').match(re);
         if (m) out.push({ round: Number(m[1]), comment: c });
     }
@@ -528,7 +537,7 @@ function handledPrFeedbackRefs({ epic, existingBodies, comments }) {
         for (const m of String(b || '').matchAll(PR_RE)) if (Number(m[1]) === epic) out.add(m[2]);
     }
     for (const c of comments || []) {
-        if (!c || !isBotish(c.user)) continue;
+        if (!c || !isMarkerAuthor(c.user)) continue;
         for (const m of String(c.body || '').matchAll(PR_SEEN_RE)) {
             for (const r of m[1].split(',')) if (r) out.add(r);
         }
@@ -542,15 +551,17 @@ function handledPrFeedbackRefs({ epic, existingBodies, comments }) {
  *   本文の無い承認は直してほしいことではない
  * - 行コメント（`/pulls/N/comments`）と PR のコメント（`/issues/N/comments`）: 本文のあるもの
  * - Bot のもの（autopilot のまとめ・CI のプレビューのコメントなど）は読まない
- * @param {{reviews?:object[], reviewComments?:object[], issueComments?:object[], handled?:Set<string>}} p GitHub REST の形
+ * - 書きこみの権限が無い人（外部の人・権限が分からない人）のものは読まない（直しの sub-issue にしない・#2900）
+ * @param {{reviews?:object[], reviewComments?:object[], issueComments?:object[], handled?:Set<string>,
+ *   permissions?:(Object<string,string>|Map<string,string>)}} p GitHub REST の形。permissions は login → リポジトリの権限
  * @returns {Array<{ref:string, kind:'review'|'review-comment'|'comment', author:string, body:string,
  *   state:(string|null), path:(string|null), line:(number|null), url:(string|null)}>}
  */
-function selectPrFeedback({ reviews, reviewComments, issueComments, handled }) {
+function selectPrFeedback({ reviews, reviewComments, issueComments, handled, permissions }) {
     const seen = handled || new Set();
     const out = [];
     const push = (kind, x, extra = {}) => {
-        if (!x || x.id == null || !isHuman(x.user)) return;
+        if (!x || x.id == null || !isHuman(x.user) || !isTrustedAuthor(x.user, permissions)) return;
         const body = String(x.body || '').trim();
         if (!body) return;
         const ref = `${kind}-${x.id}`;

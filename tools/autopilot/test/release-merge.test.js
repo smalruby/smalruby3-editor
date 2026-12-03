@@ -175,6 +175,7 @@ function mergeDeps(over = {}) {
         listIssueComments: async () => okComments(),
         listPrFeedbackSources: async () => ({ reviews: [], reviewComments: [], issueComments: [] }),
         listSubIssueBodies: async () => [],
+        resolvePermissions: async () => ({ h: 'write' }),
         getEpicMergeFacts: async () => prFacts(),
         markPrReady: async (repo, pr) => calls.push(['ready', pr]),
         mergePr: async (repo, pr) => calls.push(['merge', pr]),
@@ -216,6 +217,13 @@ test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通�
     assert.equal(r.status, 409);
     assert.equal(r.body.code, 'pr-feedback');
     assert.deepEqual(m.calls, []);
+    // 外部の人（権限が read）のレビューは直してほしいことにしない（#2900）
+    m = mergeDeps({
+        listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'COMMENTED', body: '直して', user: { login: 'x', type: 'User' } }], reviewComments: [], issueComments: [] }),
+        resolvePermissions: async () => ({ x: 'read' }),
+    });
+    r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, {}, m.deps);
+    assert.equal(r.status, 200);
     // 時間の外は確かめを求め、confirmOffHours で通す
     m = mergeDeps();
     r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' }), jst(25, 10)), 2438, {}, m.deps);

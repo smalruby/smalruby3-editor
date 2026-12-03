@@ -702,6 +702,8 @@ function addressReviewMarker(reviewIds, instructionIds) {
 function collectHandledIds(comments, group) {
     const out = new Set();
     for (const c of comments || []) {
+        // 書いた人が分かるときは、autopilot の Bot の目印だけを見る（外部の人の偽の「対応済み」で指示を消させない・#2900）
+        if (c && c.user && !isAutopilotBot(c.user)) continue;
         const body = (c && c.body) || '';
         for (const m of body.matchAll(ADDRESS_REVIEW_MARKER_RE)) {
             for (const id of String(m[group] || '').split(',')) {
@@ -742,14 +744,14 @@ const MONITOR_INSTRUCTION_MARKER = '<!-- autopilot-monitor-instruction -->';
 const MAX_MONITOR_INSTRUCTION = 4000;
 
 /**
- * コメントがモニターの指示コメントか（純粋関数・#2415）。目印があり、書いたのが Bot であること
- * （user が無い形 = daemon の listIssueComments のときは目印だけで見る）。
+ * コメントがモニターの指示コメントか（純粋関数・#2415）。目印があり、書いたのが autopilot の Bot であること
+ * （書いた人の無いもの・ほかの bot のものは指示にしない・#2900）。
  * @param {{body?:string, user?:object}} comment
  * @returns {boolean}
  */
 function isMonitorInstructionComment(comment) {
     if (!comment || !String(comment.body || '').includes(MONITOR_INSTRUCTION_MARKER)) return false;
-    return comment.user === undefined || isBotUser(comment.user);
+    return isAutopilotBot(comment.user);
 }
 
 /**
@@ -843,6 +845,156 @@ function isBotUser(user) {
 }
 
 /**
+ * autopilot の Bot の login（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
+ * REST は `<slug>[bot]`、GraphQL の author は `<slug>` なので、比べるときは `[bot]` を外す。
+ */
+const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
+
+/**
+ * このリポジトリの CI（GitHub Actions）の login（#2900）。ブランチのプレビューの URL のコメントを書く。
+ * 目印は信じないが、ふつうのコメントは読む（DoD の引き継ぎがプレビューの URL を拾う・`extractPreviewUrl`）。
+ */
+const CI_BOT_LOGIN = 'github-actions[bot]';
+
+/** 信用するリポジトリの権限（#2900）。書きこみの権限がある人だけ。`read`・`triage`・`none` は信用しない */
+const TRUSTED_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
+
+/** コメントの目印（autopilot の機械が読む HTML コメント）の頭（#2900） */
+const AUTOPILOT_MARKER_PREFIX = '<!-- autopilot';
+
+/** login を比べる形にする（`[bot]` を外して小文字に・#2900） */
+function loginKey(login) {
+    return String(login || '').replace(/\[bot\]$/i, '').toLowerCase();
+}
+
+/**
+ * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type}` と GraphQL の
+ * `{login, __typename}` のどちらも受ける。書いた人が無いときは Bot とみなさない（信用しない側）。
+ * @param {{login?:string}|null|undefined} user
+ * @returns {boolean}
+ */
+function isAutopilotBot(user) {
+    if (!user || !user.login) return false;
+    return loginKey(user.login) === loginKey(AUTOPILOT_BOT_LOGIN);
+}
+
+/**
+ * login の権限を引く（純粋関数・#2900）。`permissions` は `{login: permission}` か Map。
+ * 大文字と小文字は区別しない（GitHub の login は区別しない）。無ければ null。
+ */
+function permissionOf(permissions, login) {
+    if (!permissions || !login) return null;
+    const key = loginKey(login);
+    if (permissions instanceof Map) {
+        for (const [k, v] of permissions) if (loginKey(k) === key) return v || null;
+        return null;
+    }
+    for (const k of Object.keys(permissions)) if (loginKey(k) === key) return permissions[k] || null;
+    return null;
+}
+
+/**
+ * 信用する書き手か（純粋関数・#2900）。公開リポジトリでは誰でもコメント・レビューを書けるので、
+ * 「Bot でない = 人間」とみなさず、**このリポジトリへの書きこみの権限（admin・maintain・write）がある人**と
+ * **autopilot の Bot** だけを信用する。権限が分からない（問い合わせに失敗した・渡されていない）人は信用しない。
+ * `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。
+ * @param {{login?:string, type?:string, __typename?:string}|null|undefined} user
+ * @param {Object<string,string>|Map<string,string>} [permissions] login → 権限（`GET .../collaborators/{login}/permission`）
+ * @returns {boolean}
+ */
+function isTrustedAuthor(user, permissions) {
+    if (!user || !user.login) return false;
+    if (isAutopilotBot(user)) return true;
+    // ほかの bot（App）はリポジトリの権限を持たない（問い合わせても分からない）ので信用しない
+    if (user.type === 'Bot' || user.__typename === 'Bot' || /\[bot\]$/i.test(user.login)) return false;
+    return TRUSTED_PERMISSIONS.has(String(permissionOf(permissions, user.login) || '').toLowerCase());
+}
+
+/**
+ * 権限を問い合わせる login を選ぶ（純粋関数・#2900）。bot と書いた人の無いものは問わない（Bot は信用、
+ * ほかの bot は信用しないと決まっている）。重複は 1 つにする。
+ * @param {Array<{login?:string, type?:string, __typename?:string}|null>} users
+ * @returns {string[]}
+ */
+function permissionLoginsFor(users) {
+    const out = new Map();
+    for (const u of users || []) {
+        if (!u || !u.login) continue;
+        if (isAutopilotBot(u) || u.type === 'Bot' || u.__typename === 'Bot' || /\[bot\]$/i.test(u.login)) continue;
+        const key = loginKey(u.login);
+        if (!out.has(key)) out.set(key, u.login);
+    }
+    return [...out.values()];
+}
+
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
+const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * 権限の覚え（daemon のメモリ）から、使えるものと問い合わせるものを分ける（純粋関数・#2900）。
+ * 同じ人に何度も問わない（`.claude/rules/autopilot/github-api.md`）。失敗（permission が null）は
+ * 短い時間だけ覚え、そのあいだは信用しない（失敗した人に毎 tick 問い直さない）。
+ * @param {string[]} logins
+ * @param {Map<string,{permission:(string|null), at:number}>} cache loginKey → 覚え
+ * @param {number} nowMs
+ * @param {{ttlMs?:number, failureTtlMs?:number}} [opts]
+ * @returns {{known:Object<string,(string|null)>, fetch:string[]}}
+ */
+function permissionCachePlan(logins, cache, nowMs, opts = {}) {
+    const ttl = opts.ttlMs || PERMISSION_CACHE_TTL_MS;
+    const failTtl = opts.failureTtlMs || PERMISSION_FAILURE_TTL_MS;
+    const known = {};
+    const fetch = [];
+    for (const login of logins || []) {
+        const hit = cache && cache.get(loginKey(login));
+        const age = hit ? nowMs - toMs(hit.at) : Infinity;
+        if (hit && age >= 0 && age < (hit.permission ? ttl : failTtl)) known[login] = hit.permission || null;
+        else fetch.push(login);
+    }
+    return { known, fetch };
+}
+
+/**
+ * Issue / PR のコメントのうち、daemon が読んでよいものを選ぶ（純粋関数・#2900）。
+ * - autopilot の Bot のもの: 読む（目印もここだけを信じる）
+ * - 書きこみの権限がある人・このリポジトリの CI のもの: 目印の無いものだけ読む（目印を写しても目印として扱わない）
+ * - それ以外（外部の人・ほかの bot・書いた人の無いもの）: 読まない
+ * 捨てたものは理由だけを返す（中身はログに出さない）。`upsertMarkedComment` も読んだものしか書きかえないので、
+ * 外部の人の偽の目印のコメントを書きかえ・消そうとして失敗することも無くなる。
+ * @param {Array<{id:*, body?:string, user?:object}>} comments
+ * @param {Object<string,string>|Map<string,string>} permissions
+ * @returns {{kept:object[], dropped:Array<{id:*, login:(string|null), reason:('untrusted'|'marker')}>}}
+ */
+function screenComments(comments, permissions) {
+    const kept = [];
+    const dropped = [];
+    for (const c of comments || []) {
+        if (!c) continue;
+        const user = c.user || null;
+        if (isAutopilotBot(user)) { kept.push(c); continue; }
+        const trusted = isTrustedAuthor(user, permissions) || Boolean(user && loginKey(user.login) === loginKey(CI_BOT_LOGIN));
+        const login = (user && user.login) || null;
+        if (!trusted) { dropped.push({ id: c.id, login, reason: 'untrusted' }); continue; }
+        if (String(c.body || '').includes(AUTOPILOT_MARKER_PREFIX)) { dropped.push({ id: c.id, login, reason: 'marker' }); continue; }
+        kept.push(c);
+    }
+    return { kept, dropped };
+}
+
+/**
+ * 捨てた書きこみのログの 1 行（純粋関数・#2900）。中身は出さない（誰の・何番の・なぜだけ）。
+ * @param {string} where `#123 comments` のような場所
+ * @param {Array<{id:*, login:(string|null), reason:string}>} dropped
+ * @returns {string|null} 捨てたものが無ければ null
+ */
+function untrustedLogLine(where, dropped) {
+    if (!dropped || !dropped.length) return null;
+    const parts = dropped.map((d) => `${d.login || '(unknown)'}:${d.id}${d.reason === 'marker' ? '(目印)' : ''}`);
+    return `${where}: 信用しない書き手のため読まなかった ${dropped.length} 件 [${parts.join(', ')}]`;
+}
+
+/**
  * address-review が対応する Request changes レビューを選ぶ（純粋関数）。
  *
  * 人間ゲート（Review / DoD）を開いたときに address-review が扱うのは、**人間が Request changes で
@@ -851,12 +1003,15 @@ function isBotUser(user) {
  * @param {Array<{id:number, state:string, user?:{login?:string,type?:string}, submitted_at?:string}>} reviews
  *   PR のレビュー（REST `pulls/<n>/reviews`）
  * @param {Array<{body?: string}>} comments PR の会話コメント（対応済みマーカーを探す）
+ * @param {Object<string,string>|Map<string,string>} [permissions] login → リポジトリの権限（#2900）。
+ *   書きこみの権限がある人のレビューだけを選ぶ（外部の人の Request changes は読まない）。渡さなければ誰も信用しない
  * @returns {Array<object>} submitted_at の古い順
  */
-function selectRequestedReviews(reviews, comments) {
+function selectRequestedReviews(reviews, comments, permissions) {
     const handled = handledReviewIds(comments);
     return (reviews || [])
-        .filter((r) => r && r.state === 'CHANGES_REQUESTED' && !isBotUser(r.user) && !handled.has(Number(r.id)))
+        .filter((r) => r && r.state === 'CHANGES_REQUESTED' && !isBotUser(r.user) && isTrustedAuthor(r.user, permissions)
+            && !handled.has(Number(r.id)))
         .sort((a, b) => toMs(a.submitted_at) - toMs(b.submitted_at));
 }
 
@@ -4551,17 +4706,20 @@ function selectHitlActivityTargets(items, opts = {}) {
 
 /**
  * Issue / PR の timeline（GraphQL の timelineItems と labels）を、判定に使う形にする（純粋関数・#2719）。
- * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）で見る。
+ * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）と、
+ * リポジトリへの書きこみの権限（{@link isTrustedAuthor}・#2900）で見る。
  * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ labels{nodes{name}}, timelineItems{nodes} }`
+ * @param {Object<string,string>|Map<string,string>} [permissions] author の login → 権限。無い人は人間とみなさない
  * @returns {{hitl:boolean, events:Array<{type:string, at:number, human?:boolean, url?:(string|null), state?:(string|null)}>}|null}
  */
-function normalizeHitlTimeline(node) {
+function normalizeHitlTimeline(node, permissions) {
     if (!node) return null;
     const labels = ((node.labels && node.labels.nodes) || []).map((l) => l && l.name);
     const events = [];
     for (const n of (node.timelineItems && node.timelineItems.nodes) || []) {
         if (!n) continue;
-        const human = Boolean(n.author && n.author.__typename === 'User');
+        // 書きこみの権限がある人だけを「人間が答えた」とみなす（外部の人のコメントで知らせない・#2900）
+        const human = Boolean(n.author && n.author.__typename === 'User' && isTrustedAuthor(n.author, permissions));
         if (n.__typename === 'LabeledEvent') {
             if (n.label && n.label.name === HITL_LABEL) events.push({ type: 'labeled', at: toMs(n.createdAt) });
         } else if (n.__typename === 'IssueComment') {
@@ -4784,6 +4942,20 @@ module.exports = {
     MONITOR_INSTRUCTION_MARKER,
     MAX_MONITOR_INSTRUCTION,
     isMonitorInstructionComment,
+    AUTOPILOT_BOT_LOGIN,
+    CI_BOT_LOGIN,
+    TRUSTED_PERMISSIONS,
+    AUTOPILOT_MARKER_PREFIX,
+    PERMISSION_CACHE_TTL_MS,
+    PERMISSION_FAILURE_TTL_MS,
+    loginKey,
+    isAutopilotBot,
+    permissionOf,
+    isTrustedAuthor,
+    permissionLoginsFor,
+    permissionCachePlan,
+    screenComments,
+    untrustedLogLine,
     monitorInstructionText,
     renderMonitorInstructionComment,
     selectMonitorInstructions,

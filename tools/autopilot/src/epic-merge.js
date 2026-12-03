@@ -164,6 +164,7 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
     const findItemId = deps.findItemId || project.findItemId;
     const listComments = deps.listIssueComments || project.listIssueComments;
     const listReviews = deps.listPrReviews || project.listPrReviews;
+    const resolvePermissions = deps.resolvePermissions || project.resolvePermissions;
     const now = (cfg.now || Date.now)();
     const pctx = { projectId: cfg.projectId, fields: cfg.fields };
     const done = [];
@@ -176,7 +177,9 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
             const facts = await getFacts(cfg.repo, pr, readTok);
             if (facts && facts.reviewDecision === 'CHANGES_REQUESTED') {
                 const reviews = await listReviews(cfg.repo, pr, readTok);
-                facts.unhandledRequestedReviews = selectRequestedReviews(reviews, await listComments(cfg.repo, pr, readTok)).length;
+                // 書きこみの権限がある人の Request changes だけを数える（外部の人のレビューで止めない・#2900）
+                const permissions = await resolvePermissions(cfg.repo, reviews.map((r) => r && r.user), readTok);
+                facts.unhandledRequestedReviews = selectRequestedReviews(reviews, await listComments(cfg.repo, pr, readTok), permissions).length;
             }
             plan = autoMergePlan(facts, { nowMs: now });
         } catch (e) {

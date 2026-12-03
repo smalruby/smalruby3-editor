@@ -294,6 +294,30 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   （OR 解除・`isHitlReleased`）。**コメントや Request changes だけでは解除されない**ので、人間は
   気軽にコメントできる。詳細は [`state-machine.md`](./state-machine.md)。
 
+### 信用する書き手（コメント・レビュー・目印を読む相手・#2900）
+
+スモウルビーは公開リポジトリなので、誰でも Issue・コメント・レビューを書ける。autopilot は「Bot でない = 人間」と
+みなさず、**信用する書き手のものだけ**を読む。
+
+- **信用する書き手**: このリポジトリへの**書きこみの権限（`admin`・`maintain`・`write`）がある人**と、autopilot の
+  Bot（`smalruby3-editor-bot[bot]`）。判定は `phases.js` の `isTrustedAuthor`（純粋関数）1 つ。
+  `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。協力の開発者も、権限が `read` なら信用しない。
+- **権限の問い合わせ**: `GET /repos/{owner}/{repo}/collaborators/{login}/permission`（`project.js` の `resolvePermissions`）。
+  login ごとに daemon のメモリに 1 時間覚え（失敗は 5 分）、同じ人に何度も問わない。取れなかった人は信用しない。
+- **目印**（`<!-- autopilot... -->` のコメント）は **autopilot の Bot が書いたものだけ**を信じる。権限がある人が目印を写しても目印にしない。
+- **どこで効くか**:
+  - コメント一覧（`listIssueComments`）は書いた人を残し、`screenComments` で信用しないもの（外部の人・ほかの bot・書いた人の無いもの・
+    Bot 以外の目印）を捨てる。sticky・決定待ち・質問・リリース確認の観点と結果・continuation・DoD の引き継ぎなど、daemon が
+    コメントを読むところはすべてここを通る。`upsertMarkedComment` も読んだものしか書きかえないので、外部の人の偽の目印のコメントを
+    書きかえ・消そうとはしない。CI（`github-actions[bot]`）のコメントは、目印の無いものだけ読む（プレビューの URL を拾うため）。
+  - address-review が拾う Request changes（`selectRequestedReviews`）・モニターの指示コメント（`isMonitorInstructionComment`・Bot のものだけ）・
+    対応済みの印（`handledReviewIds`）。
+  - リリース確認が直しの sub-issue にする topic → develop の PR のレビュー・コメント（`selectPrFeedback`）。
+  - 「答えたのに 🙋 が付いたまま」の知らせ（`normalizeHitlTimeline` の `human`）。
+  - worker は PR のレビュー・コメントの書き手の権限を `tools/autopilot/bin/author-permissions` で引いて、上の関数に渡す。
+- 捨てた書きこみは、daemon のログに「信用しない書き手のため読まなかった」と 1 行出す（誰の・何番か・理由だけ。中身は出さない）。
+- 外部の人が立てた Issue は、そのままでは autopilot に作業させない。人間か AI が自分の Issue（sub-issue）に書き直してから enroll する。
+
 ### 人間レビューの流れ（Request changes で指定して 🙋 を外す）
 
 1. PR が出ると、autopilot が review フェーズで指摘を 1 コメントにまとめる（`[M1]` / `[Q1]` / `[FYI1]` …）。

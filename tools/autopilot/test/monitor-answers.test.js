@@ -400,10 +400,13 @@ test('renderMonitorInstructionComment: marker, who, text; monitorInstructionText
     assert.equal(monitorInstructionText('no marker'), '');
 });
 
-test('isMonitorInstructionComment: only marked comments by the Bot (user-less comments go by the marker)', () => {
+test('isMonitorInstructionComment: only marked comments by the autopilot Bot (#2900: not user-less, not other bots)', () => {
     assert.equal(isMonitorInstructionComment(instr(1, 'a')), true);
     assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: HUMAN })), false); // 人間が目印を写しても指示にしない
-    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), true);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'outsider', type: 'User' } })), false);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'other-app[bot]', type: 'Bot' } })), false);
+    // 書いた人の無い形は目印だけで信じない（daemon の listIssueComments は書いた人を残す）
+    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), false);
     assert.equal(isMonitorInstructionComment({ id: 2, body: 'FYI1 を直して', user: HUMAN }), false);
     assert.equal(isMonitorInstructionComment(null), false);
 });

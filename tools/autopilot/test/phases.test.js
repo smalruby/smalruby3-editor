@@ -2191,10 +2191,35 @@ test('infraIssueSet / shouldCloseIssueOnMerge: 🧱 infra ラベルで判定す�
             { id: 6, state: 'CHANGES_REQUESTED', user: human, submitted_at: '2026-10-31T09:00:00Z' }, // 対応済み
         ];
         const comments = [{ body: addressReviewMarker([6]) }];
-        assert.deepEqual(selectRequestedReviews(reviews, comments).map((r) => r.id), [1, 3]);
+        const perms = { takaokouji: 'admin' };
+        assert.deepEqual(selectRequestedReviews(reviews, comments, perms).map((r) => r.id), [1, 3]);
         // すべて対応済みなら空（= 何もせず人間の merge を待つ）
-        assert.deepEqual(selectRequestedReviews(reviews, [{ body: addressReviewMarker([1, 3, 6]) }]), []);
+        assert.deepEqual(selectRequestedReviews(reviews, [{ body: addressReviewMarker([1, 3, 6]) }], perms), []);
         assert.deepEqual(selectRequestedReviews(null, null), []);
+    });
+
+    test('selectRequestedReviews: 書きこみの権限が無い人（外部の人）の Request changes は選ばない（#2900）', () => {
+        const outsider = { login: 'outsider', type: 'User' };
+        const reviews = [
+            { id: 1, state: 'CHANGES_REQUESTED', user: outsider, submitted_at: '2026-10-31T10:00:00Z' },
+            { id: 2, state: 'CHANGES_REQUESTED', user: human, submitted_at: '2026-10-31T11:00:00Z' },
+        ];
+        assert.deepEqual(selectRequestedReviews(reviews, [], { outsider: 'read', takaokouji: 'admin' }).map((r) => r.id), [2]);
+        assert.deepEqual(selectRequestedReviews(reviews, [], { outsider: 'write', takaokouji: 'maintain' }).map((r) => r.id), [1, 2]);
+        // 権限が分からない（取れなかった・渡されていない）人は信用しない
+        assert.deepEqual(selectRequestedReviews(reviews, [], { outsider: null }), []);
+        assert.deepEqual(selectRequestedReviews(reviews, []), []);
+    });
+
+    test('handledReviewIds: 書いた人が分かるときは autopilot の Bot の目印だけを見る（偽の「対応済み」で消させない・#2900）', () => {
+        const outsider = { login: 'outsider', type: 'User' };
+        const comments = [
+            { body: addressReviewMarker([1]), user: outsider },
+            { body: addressReviewMarker([2]), user: { login: 'other-app[bot]', type: 'Bot' } },
+            { body: addressReviewMarker([3]), user: bot },
+            { body: addressReviewMarker([4]) }, // daemon が選別したあとの形
+        ];
+        assert.deepEqual([...handledReviewIds(comments)].sort(), [3, 4]);
     });
 
     test('extractCommentRefs: 会話コメント・行コメント・レビューの URL を拾い、Issue 番号とは混同しない', () => {
