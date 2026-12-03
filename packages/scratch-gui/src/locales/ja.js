@@ -31,8 +31,12 @@ export default {
     'gui.studuinoMode.switchDialog.toNormalTitle': '通常モードに切り替える',
     'gui.studuinoMode.switchDialog.message': '使えないブロックが {count} 個あるので切り替えられません。',
     'gui.studuinoMode.switchDialog.showBlocks': 'ブロックを見る',
-    'gui.studuinoMode.switchDialog.clearAndSwitch': 'すべて消して切り替える',
+    'gui.studuinoMode.switchDialog.clearAndSwitch': 'すべて消して切り替える…',
     'gui.studuinoMode.switchDialog.cancel': 'やめる',
+    'gui.studuinoMode.switchDialog.showUnusableBlocks': '使えないブロックを見る',
+    'gui.studuinoMode.switchDialog.confirmClear':
+        'すべてのブロックを消して、新しい作品にします。保存していない変更も消えます。元に戻せません。',
+    'gui.studuinoMode.switchDialog.confirmClearButton': '消して切り替える',
     'gui.studuinoWrite.title': 'Studuino に書きこむ',
     'gui.studuinoWrite.step.check': 'プログラムを調べる',
     'gui.studuinoWrite.step.compile': 'Studuino 用のプログラムを作る',

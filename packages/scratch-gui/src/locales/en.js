@@ -44,8 +44,12 @@ export default {
     'gui.studuinoMode.switchDialog.toNormalTitle': 'Switch to the normal mode',
     'gui.studuinoMode.switchDialog.message': '{count} blocks can not be used, so the mode can not be switched.',
     'gui.studuinoMode.switchDialog.showBlocks': 'Show the blocks',
-    'gui.studuinoMode.switchDialog.clearAndSwitch': 'Delete all and switch',
+    'gui.studuinoMode.switchDialog.clearAndSwitch': 'Delete all and switch…',
     'gui.studuinoMode.switchDialog.cancel': 'Cancel',
+    'gui.studuinoMode.switchDialog.showUnusableBlocks': 'Show the unusable blocks',
+    'gui.studuinoMode.switchDialog.confirmClear':
+        'All the blocks are deleted and a new project starts. Changes that are not saved are lost. This can not be undone.',
+    'gui.studuinoMode.switchDialog.confirmClearButton': 'Delete and switch',
     'gui.studuinoWrite.title': 'Write to Studuino',
     'gui.studuinoWrite.step.check': 'Check the program',
     'gui.studuinoWrite.step.compile': 'Make the program for Studuino',

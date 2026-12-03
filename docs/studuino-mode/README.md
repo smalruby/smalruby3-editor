@@ -108,9 +108,13 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
   - Studuino → 通常は、ブロックが 1 組なので、書きこまないと動かないブロックを使っていなければそのまま切り替わる。
 - 切り替えを選んだとき、使えないブロックがあれば次のダイアログを出す:
   - 本文:「使えないブロックが n 個あるので切り替えられません」
-  - ボタン: ［ブロックを見る］［すべて消して切り替える］［やめる］
-- ［すべて消して切り替える］は **新規と同じふるまい** ですべてのブロックを消して切り替える。
-  保存していない変更があれば、新規と同じ確認を先に出す。
+  - 主ボタンは ［使えないブロックを見る］ の 1 つ。となりに ［やめる］。
+  - 左に目立たないリンク「すべて消して切り替える…」。押すと、ボタンの段が紫の地の確認
+    （「すべてのブロックを消して、新しい作品にします。保存していない変更も消えます。元に戻せません。」
+    ［やめる］［消して切り替える］）に置きかわる。
+- ［消して切り替える］は **新規と同じふるまい** ですべてのブロックを消して切り替える。
+  保存していない変更が消えることは上の確認で知らせるので、新規の確認（ブラウザの確認）は重ねて出さない。
+- 幅は 480px（機器との接続の画面と同じ。授業 PC の 1300×600 で文とボタンが離れない）。
 - 使えないブロックが無ければ、そのまま切り替わる。
 
 ### 実装（#2214）
@@ -122,10 +126,11 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 - 印は、ブロックの枠を赤い点線にする（CSS のクラス `studuinoUnusableBlock`）。いま開いている target のブロックにつける。
 - 「使えないブロックが n 個あります」はメニューバーの下のまん中に出す。押すと 1 つ目のブロックへ移り（target を開いて、
   ブロックをまん中に出して選ぶ）、もう一度押すと次のブロックへ移る。ブロックを動かしてから 0.3 秒で数え直す。
-- ［すべて消して切り替える］: 保存していない変更があれば新規と同じ確認を出し、新規の作品を読みこんだあと、
+- ［消して切り替える］: ダイアログの中の確認のあと、新規の作品を読みこみ、
   **ポートの設定と補正値を残して**動かし方だけ変える。Studuino モードに入ったときは入出力の設定を 1 回開く。
 - data-testid: `studuino-unusable-blocks-banner`、`studuino-mode-switch-dialog`（本文）、
-  `studuino-mode-switch-dialog-show-blocks` / `-clear` / `-cancel`。
+  `studuino-mode-switch-dialog-show-blocks` / `-clear`（リンク）/ `-cancel`、
+  確認の `studuino-mode-switch-dialog-confirm` / `-confirm-clear` / `-confirm-back`。
 
 ## 第 1 弾のブロック（S1）
 
@@ -719,12 +724,20 @@ Content-Type: application/json
   hex ができたら［書きこむ］を押す（Web Serial のポートを選ぶ `navigator.serial.requestPort` は、利用者が押したその場でしか呼べないため、
   緑の旗から hex を作るまでの待ちのあとにもう 1 回押してもらう）。書きこみは `FirmwareFlasher.flashHexText`（ファームウェアと同じ STK500v1）。
 - 進み具合は 3 つの段階（調べる・作る・書きこむ）の印と、書きこみの %（`lib/studuino-write-steps.js`）。
+  - 段階の印は、接続の画面の**番号の丸**（`.help-step-number` と同じ 2rem の丸。濃い緑に白い番号）。
+    終わったら緑の丸に ✓、失敗したら**オレンジ**（`$error-primary`）の丸に !、いまの段階は紫の輪が回る。
+  - いまの段階の知らせ（失敗の理由・「USB でつないで［書きこむ］を押してください」・終わり）は、その段階の下に出す。
+  - 2 回目の［書きこむ］は **3 段目の中**（知らせのすぐ下）に置く。上から順に読めば押す場所が分かる。
+  - 段階の下に、接続の画面の**進み具合の点**（`.dots-holder`。進行中は紫、全部終わったら緑、失敗したらオレンジ）。
+  - 下のボタンの段は ［閉じる］ と、止まったときの主ボタン（［ブロックを見る］か［もう一度］）。
+  - 幅は 480px（機器との接続の画面と同じ）。押せるものは 44px 以上。
 - 失敗の言葉は Lambda の `error`（と `reason: flash_overflow`）ごと（`studuinoCompileErrorMessageId`・`gui.studuinoWrite.error.*`）。
 - 停止は、hex を作っている途中なら `fetch` を止め、書きこみの途中ならページの書きこみの間で止める。
 - モーダルの下に、ライブラリ（GPL）のソースの入手先（アーテック社の配布元）・スモウルビーのソース・
   ［このプログラムの C++ を保存する］（Lambda が返した `source` を `studuino_program.ino` で保存）・商標の表記を出す。
 - API の場所は webpack で埋めこむ `STUDUINO_COMPILE_ENDPOINT`（`.env`・GitHub Actions）。無いときは「ここでは書きこめません」。
 - data-testid: `studuino-write-modal`（本文）、`studuino-write-step-check` / `-compile` / `-write`（`data-status` に todo・doing・done・failed）、
+  `studuino-write-step-number`（番号の丸）、`studuino-write-dots` / `studuino-write-dot`（進み具合の点。`data-status`）、
   `studuino-write-message`、`studuino-write-write` / `-retry` / `-show-blocks` / `-close` / `-save-source`、`studuino-write-license`。
 - MobileGui の緑の旗（`mobile-top-bar` / `mobile-side-rail`）は、Studuino モードの書きこみにつないでいない（Web Serial が無いため）。
 
