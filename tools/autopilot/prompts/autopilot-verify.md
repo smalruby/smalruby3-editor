@@ -70,6 +70,8 @@ UI に関わる DoD がある場合、**次の 3 種別で確認手順を分岐*
 
 インライン CSS/JS で完結する HTML（例: `tools/autopilot/src/monitor.js` の `MONITOR_HTML`）は
 **dev server 不要**。稼働中 daemon の `http://localhost:8787/` を開くか、HTML を静的 serve して確認する。
+**既定のポート（8787）で daemon を起動しない**（動いている daemon と取り合いになる）。daemon を起こして
+確かめるときは別のポート（`--port 18787` など）か unit テストで行う。
 
 ヘルパー `tools/autopilot/bin/pw-check`（bundled chromium・headless 固定・スクショ `tmp/`）を使う:
 

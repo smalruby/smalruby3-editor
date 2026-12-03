@@ -10,6 +10,7 @@
  */
 
 const http = require('http');
+const net = require('net');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -3393,8 +3394,17 @@ function delegateHttpContext(cfg, state, log) {
     };
 }
 
-/** HTTP 制御サーバ（pause/resume/stop/inject/status） */
-function startHttp(cfg, state, log) {
+/**
+ * HTTP 制御サーバ（pause/resume/stop/inject/status）
+ * @param {object} cfg 設定
+ * @param {object} state 状態
+ * @param {Function} log ログ
+ * @param {object} [hooks] 待ち受けの結果を受ける
+ * @param {Function} [hooks.onListening] listen に成功したとき（合言葉・PID のファイルはここで書く・#2940）
+ * @param {Function} [hooks.onListenError] listen に失敗したとき（EADDRINUSE など）。無ければ投げる
+ * @returns {http.Server} サーバ
+ */
+function startHttp(cfg, state, log, hooks = {}) {
     // 書き込みの守り（EPIC #2384 U3）: 合言葉が無い cfg（テスト・別の起動経路）でもここで作り、
     // 守りを外した状態では決して待たない。
     if (!cfg.httpToken) cfg.httpToken = newHttpToken();
@@ -3657,8 +3667,46 @@ function startHttp(cfg, state, log) {
     // コンテナの 127.0.0.1 だけで待つ（devpod のポート転送はコンテナ内の localhost へつなぐ）。
     // 必要なら cfg.httpHost（env AUTOPILOT_HTTP_HOST）で変える。
     const host = cfg.httpHost || DEFAULT_HTTP_HOST;
-    server.listen(cfg.port, host, () => log(`control server on ${host}:${server.address().port}`));
+    // 待ち受けに失敗したら（同じポートで別の daemon が動いているなど）、合言葉のファイルを書かずに呼び手へ返す（#2940）
+    server.once('error', (e) => {
+        if (!server.listening && hooks.onListenError) return hooks.onListenError(e);
+        throw e;
+    });
+    server.listen(cfg.port, host, () => {
+        log(`control server on ${host}:${server.address().port}`);
+        if (hooks.onListening) hooks.onListening(server);
+    });
     return server;
+}
+
+/**
+ * 同じポートで既に待っているものがあるか（2 つ目の daemon を、何も書かずに止めるため・#2940）。
+ * EADDRINUSE のときだけ true。ほかの失敗は false にして、本番の listen に判断を任せる。
+ * @param {number} port ポート
+ * @param {string} host 待ち受けのアドレス
+ * @returns {Promise<boolean>} 使われていれば true
+ */
+function portInUse(port, host) {
+    return new Promise((resolve) => {
+        const probe = net.createServer();
+        probe.once('error', (e) => resolve(e.code === 'EADDRINUSE'));
+        probe.listen(port, host, () => probe.close(() => resolve(false)));
+    });
+}
+
+/**
+ * ファイルの中身が自分のもの（合言葉・PID）のときだけ消す。同じポートで起動された 2 つ目の daemon が
+ * 終わるときに、動いている daemon のファイルを消さないため（#2940）。
+ * @param {string} file 消すファイル
+ * @param {string} own 自分が書いた中身（前後の空白は見ない）
+ * @returns {boolean} 消したら true
+ */
+function removeOwnedFile(file, own) {
+    let content;
+    try { content = fs.readFileSync(file, 'utf8'); } catch { return false; }
+    if (content.trim() !== String(own).trim()) return false;
+    fs.rmSync(file, { force: true });
+    return true;
 }
 
 /** 既定の待ち受けアドレス（EPIC #2384 U3） */
@@ -3739,6 +3787,13 @@ async function main(opts = {}) {
         repoRoot: opts.repoRoot || project.REPO_ROOT,
         updateBranch: opts.updateBranch || DEFAULT_BASE_BRANCH,
     };
+    // 同じポートで daemon が既に動いていれば、何も書かず・何も止めずに終わる（#2940）。
+    // ここより後ろは PID・合言葉のファイルや worker の端末に触るので、先に確かめる。
+    cfg.httpHost = opts.httpHost || process.env.AUTOPILOT_HTTP_HOST || DEFAULT_HTTP_HOST;
+    if (await portInUse(cfg.port, cfg.httpHost)) {
+        log(`port ${cfg.httpHost}:${cfg.port} is already in use (another daemon?). exit without touching its files.`);
+        return { alreadyRunning: true };
+    }
     // worker 設定（フェーズ別 model/effort・追加許可ディレクトリ）を読み込み、
     // プロンプト一式 + 解決済み設定を tmpdir へスナップショット（ブランチ切り替え非依存・C13）
     cfg.settings = loadSettings({ log });
@@ -3798,28 +3853,37 @@ async function main(opts = {}) {
     log(`running version: ${state.version.branch || '?'} @ ${state.version.shortCommit || '?'}`);
     // 更新検知（起動直後に 1 回 + 以降 15 分間隔・unref タイマー）
     startUpdateChecks(cfg, state, log);
-    // PID ファイルを書き、安全停止（kill "$(cat <pidfile>)" / POST /shutdown）を可能にする
-    try {
-        fs.writeFileSync(pidFilePath(), String(process.pid));
-        const cleanup = () => { try { fs.rmSync(pidFilePath(), { force: true }); } catch { /* noop */ } };
-        process.on('exit', cleanup);
-        // シグナルによる停止も意図的停止 → EXIT_OK（supervisor は再起動しない・#953）。
-        process.on('SIGTERM', () => process.exit(EXIT_OK));
-        process.on('SIGINT', () => process.exit(EXIT_OK));
-    } catch (e) { log(`pid file warn: ${e.message}`); }
+    // シグナルによる停止も意図的停止 → EXIT_OK（supervisor は再起動しない・#953）。
+    process.on('SIGTERM', () => process.exit(EXIT_OK));
+    process.on('SIGINT', () => process.exit(EXIT_OK));
     // 書き込みの守り（EPIC #2384 U3）: 合言葉を作って 0600 のファイルに置く（CLI 用）。中身はログに出さない。
-    cfg.httpHost = opts.httpHost || process.env.AUTOPILOT_HTTP_HOST || DEFAULT_HTTP_HOST;
     cfg.httpAllowedHosts = parseAllowedHosts(process.env.AUTOPILOT_HTTP_ALLOWED_HOSTS);
     cfg.httpToken = newHttpToken();
     const tokenFile = httpTokenFilePath(cfg.port);
-    try {
-        writeHttpTokenFile(tokenFile, cfg.httpToken);
-        process.on('exit', () => { try { fs.rmSync(tokenFile, { force: true }); } catch { /* noop */ } });
-        log(`http token file: ${tokenFile}`);
-    } catch (e) { log(`http token file warn: ${e.message}`); }
     // 人間の一時停止を引き継ぐ（crash → supervisor の再起動で解けないように・#2384）。最初の tick より前。
     restoreHumanPause(cfg, state, log);
-    startHttp(cfg, state, log);
+    // PID と合言葉のファイルは listen に成功してから書き、終わるときは中身が自分のものだけ消す（#2940）。
+    // 先に書くと、同じポートで起動された 2 つ目の daemon が、動いている daemon のファイルを上書きして消してしまう。
+    await new Promise((resolve) => startHttp(cfg, state, log, {
+        onListening: () => {
+            // PID ファイルを書き、安全停止（kill "$(cat <pidfile>)" / POST /shutdown）を可能にする
+            try {
+                fs.writeFileSync(pidFilePath(), String(process.pid));
+                process.on('exit', () => { try { removeOwnedFile(pidFilePath(), process.pid); } catch { /* noop */ } });
+            } catch (e) { log(`pid file warn: ${e.message}`); }
+            try {
+                writeHttpTokenFile(tokenFile, cfg.httpToken);
+                process.on('exit', () => { try { removeOwnedFile(tokenFile, cfg.httpToken); } catch { /* noop */ } });
+                log(`http token file: ${tokenFile}`);
+            } catch (e) { log(`http token file warn: ${e.message}`); }
+            resolve();
+        },
+        onListenError: (e) => {
+            // 確かめたあとに別の daemon が先に待ち受けた。ほかの daemon が動いているので、再起動しない（EXIT_OK）
+            log(`control server listen failed: ${e.code || e.message}. exit without writing the token file.`);
+            process.exit(e.code === 'EADDRINUSE' ? EXIT_OK : EXIT_CRASH);
+        },
+    }));
     // SSO が切れていれば、ここでモニタからの SSO ログイン（または定期の再試行）を待つ（#1510）
     await bootProjectInfo(cfg, state, log, { once: !!opts.once });
     log(`daemon up: project #${cfg.project}, assignee ${cfg.assignee || '(all)'}, concurrency ${cfg.concurrency}, interval ${cfg.intervalMs}ms, pid ${process.pid} (${pidFilePath()})`);
@@ -3874,7 +3938,7 @@ module.exports = {
     refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchLaterCache, setLaterLabel,
     applyTrackerStickies, refreshBoardAndProjectTrackers, maybeRefreshBoardPeriodic,
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
-    httpTokenFilePath, writeHttpTokenFile,
+    httpTokenFilePath, writeHttpTokenFile, removeOwnedFile, portInUse,
     statusMaterialResponse,
     checkForUpdate, startUpdateChecks,
     ensureCheckpointCommit, readContinuationFromWorktree, applyCheckpointHandling,
