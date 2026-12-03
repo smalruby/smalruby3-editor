@@ -32,11 +32,17 @@ export default {
     'gui.smalruby3.menuBar.downloadRubyCodeToComputer': 'Save Ruby to your computer',
     'gui.menuBar.meshV2': 'Mesh',
     'gui.menuBar.smalrubotS1': 'ArtecRobo',
-    'gui.menuBar.smalrubotS1.flashFirmware': 'Write Firmware',
-    'gui.menuBar.smalrubotS1.enterStuduinoMode': 'Studuino Mode (Write to Studuino)',
-    'gui.menuBar.smalrubotS1.exitStuduinoMode': 'Back to Normal Mode (Run from PC)',
     'gui.menuBar.smalrubotS1.portSettings': 'Port Settings',
     'gui.menuBar.smalrubotS1.checkPorts': 'Check Ports',
+    'gui.menuBar.smalrubotS1.modeNormal': 'Run while connected',
+    'gui.menuBar.smalrubotS1.modeNormalDescription':
+        'Keep Studuino connected to the computer with USB and run it with blocks',
+    'gui.menuBar.smalrubotS1.modeStuduino': 'Write and run',
+    'gui.menuBar.smalrubotS1.modeStuduinoDescription':
+        'Write the program to Studuino. It runs even after you unplug the USB cable',
+    'gui.studuinoMode.flagChip': 'The flag writes to Studuino',
+    'gui.studuinoMode.flagChipTitle':
+        'In "Write and run", the green flag writes the program to Studuino. Try it here with the practice board.',
     'gui.studuinoMode.categoryName': 'ArtecRobo',
     'gui.studuinoMode.portSettingsButton': 'Port Settings',
     'gui.studuinoMode.unusableBlocks': '{count} blocks can not be used in the Studuino mode',

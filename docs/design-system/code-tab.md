@@ -276,6 +276,7 @@
 | レッスンの課題バー | メニューバーの下に 2.5rem の帯を出し、本体をその分縮める | `gui.css` | `lesson mode` |
 | コンソールを出しているときの右の列 | コンソールを右の列の高さいっぱいに出し、スプライトと背景の一覧を札の後ろに隠す（上の「コンソールを出しているときの右の列」）。コンソールを出しているあいだはステージを見えなくする（どのタブでも）。`display: none` にせず、大きさを保ったまま列の外へ出して `visibility: hidden` にする（モニターは出したときに自分の大きさを測るので、大きさが 0 だとモニターの並びに入らない） | `gui.jsx`・`stage.jsx`・`stage.css`・`containers/stage.jsx` | `Japanese right column`（`gui.jsx`）・`console` |
 | 日本語にできないブロックの段 | コードタブの通知の帯の下に、日本語にできないブロックと直し方を出す（上の「日本語にできないブロックの段」） | `dncl-mode-notice/`・`dncl-code-tab-problem/`・`containers/dncl-code-tab-problem.jsx` | なし（スモウルビーだけのファイル） |
+| Studuino モードの旗の札（`studuino-flag-chip/`） | 書きこんで動かすときだけ、旗・止めるの右に「旗で Studuino に書きこむ」の札を出す。地 `$ui-white`・枠 `2px solid $extensions-tertiary`・角丸 999px（丸い札）・文字 `$color-text` の `$font-size-small` 太字・行の高さ 1.25rem・余白 0 0.5rem・左に `$space-small`。ステージが小さいときは縮んで文の終わりを「…」にする（全文は吹き出し）。旗の並び（`controlsGroup`）は `min-width: 0` で縮められる。理由: 旗の意味（試す→書きこむ）が変わることを、色や形だけでなく文字で伝える。拡張機能の緑の地に白い文字は 4.1:1 で小さい太字には薄いので、緑は枠にする | `stage-header.jsx`・`mesh-status-button.css` | `studuino flag chip` |
 | アラートの重なり順 | `$z-index-alerts` を 490 → 520 にして、アラート（`.alerts-container`）をモーダル（510）より上に出す（クラスのセッション切れを見せるため。[`tokens.md`](tokens.md) の「スモウルビーとの差」） | `css/z-index.css` | `alerts above modals so session-expired is visible` |
 
 ## 独自の画面で使う形
