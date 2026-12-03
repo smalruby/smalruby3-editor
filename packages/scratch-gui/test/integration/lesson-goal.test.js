@@ -135,18 +135,29 @@ describe('Lesson goal monitor', () => {
     });
 
     test('completing the open challenge shows "You did it!" and records it', async () => {
+        // The progress is read when the page starts: clear it and load again, so that a retry does
+        // not start with the record of the failed try (and then saves nothing).
+        await loadUri(uri);
+        await driver.executeScript(`window.localStorage.removeItem('smalruby:lessonProgress');`);
         await loadUri(uri);
         await waitForLessonGoalHook();
-        await driver.executeScript(`
-            window.localStorage.removeItem('smalruby:lessonProgress');
-            window.smalruby.lessonGoal.openChallenge('blocks-l1-key-sound');
-        `);
+        await driver.executeScript(`window.smalruby.lessonGoal.openChallenge('blocks-l1-key-sound');`);
         await driver.executeScript(`window.smalruby.lessonGoal.markCompleted('blocks-l1-key-sound');`);
 
         const toast = await driver.wait(
             () => driver.findElement({ css: '[data-testid="lesson-completed-toast"]' }),
             10000,
             'the completed toast did not appear',
+        );
+        // The toast fades in from opacity 0, which WebDriver counts as not displayed.
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    `const el = document.querySelector('[data-testid="lesson-completed-toast"]');` +
+                        "return Boolean(el) && getComputedStyle(el).opacity === '1';",
+                ),
+            10000,
+            'the completed toast did not finish fading in',
         );
         expect(await toast.isDisplayed()).toBe(true);
         expect(await toast.getAttribute('data-challenge-id')).toBe('blocks-l1-key-sound');

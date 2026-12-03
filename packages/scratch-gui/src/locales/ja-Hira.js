@@ -2534,6 +2534,11 @@ export default {
     'gui.rubyRuntimeWarning.randomBelowOne':
         '{expression}: スモウルビーでは rand(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarnings.title': 'じっこうじの けいこく',
+    'gui.rubyRuntimeWarnings.none': 'けいこくは ありません',
+    'gui.rubyRuntimeWarnings.line': '{line} ぎょう',
+    'gui.rubyRuntimeWarnings.stage': 'ステージ',
+    'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} ぎょうへ うつる',
     'gui.rubyRuntimeWarning.aString': 'もじれつ',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'Ruby では ふの そえじは うしろから かぞえます（{example} は さいごの {kind, select, string {もじ} other {ようそ}}）が、スモウルビーでは うしろから かぞえません。',

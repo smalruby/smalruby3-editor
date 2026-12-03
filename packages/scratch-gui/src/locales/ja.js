@@ -2477,6 +2477,11 @@ export default {
     'gui.rubyRuntimeWarning.randomBelowOne':
         '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
     'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarnings.title': '実行時の警告',
+    'gui.rubyRuntimeWarnings.none': '警告はありません',
+    'gui.rubyRuntimeWarnings.line': '{line} 行',
+    'gui.rubyRuntimeWarnings.stage': 'ステージ',
+    'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} 行へ移る',
     'gui.rubyRuntimeWarning.aString': '文字列',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'Ruby では負の添字は後ろから数えます（{example} は最後の{kind, select, string {文字} other {要素}}）が、スモウルビーでは後ろから数えません。',
