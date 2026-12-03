@@ -44,9 +44,10 @@
     font-weight: bold;
 }
 
-/* まだ: 薄く */
+/* まだ: 薄く。白い番号は薄い地では読めない（1.6:1）ので、地をもっと薄くし番号は本文の色にする（5.4:1） */
 .step-number.todo {
-    background: $looks-transparent;
+    background: $looks-light-transparent;
+    color: $color-text;
 }
 
 /* いま: 紫の輪が回る */

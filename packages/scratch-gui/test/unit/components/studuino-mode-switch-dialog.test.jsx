@@ -43,6 +43,7 @@ describe('StuduinoModeSwitchDialog (#2869・P5)', () => {
         fireEvent.click(clear);
         expect(onClearAndSwitch).not.toHaveBeenCalled();
         expect(screen.getByTestId('studuino-mode-switch-dialog-confirm')).toHaveTextContent('can not be undone');
+        expect(screen.getByTestId('studuino-mode-switch-dialog-confirm-back')).toHaveFocus();
         fireEvent.click(screen.getByTestId('studuino-mode-switch-dialog-confirm-clear'));
         expect(onClearAndSwitch).toHaveBeenCalled();
     });

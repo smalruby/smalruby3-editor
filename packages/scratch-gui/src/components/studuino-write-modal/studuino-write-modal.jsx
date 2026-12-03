@@ -266,7 +266,7 @@ const StepItem = ({ children, focused, label, name, number, status }) => (
     <li className={styles.step} data-status={status} data-testid={`studuino-write-step-${name}`}>
         <StepNumber number={number} status={status} />
         <div className={styles.stepBody}>
-            <div className={classNames(styles.stepLabel, { [styles.stepLabelFocused]: focused })}>{label}</div>
+            <div className={classNames({ [styles.stepLabelFocused]: focused })}>{label}</div>
             {focused ? children : null}
         </div>
     </li>

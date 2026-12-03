@@ -3,7 +3,7 @@
 // 「すべて消して切り替える」は目立たないリンクにし、押したらこのダイアログの中で確かめる。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import Box from '../box/box.jsx';
@@ -23,41 +23,49 @@ const messages = defineMessages({
 });
 
 // 消す前の確認。ボタンの段を紫の地の確認に置きかえる（docs/design-system/components/confirm.md・入出力の設定と同じ形）
-const ConfirmClear = ({ onBack, onClear }) => (
-    <div className={styles.confirm} data-testid="studuino-mode-switch-dialog-confirm">
-        <p className={styles.confirmLabel}>
-            <FormattedMessage
-                defaultMessage="All the blocks are deleted and a new project starts. Changes that are not saved are lost. This can not be undone."
-                description="Confirm in the Studuino mode switch dialog before deleting all the blocks"
-                id="gui.studuinoMode.switchDialog.confirmClear"
-            />
-        </p>
-        <div className={styles.confirmButtons}>
-            <button
-                className={styles.confirmCancelButton}
-                data-testid="studuino-mode-switch-dialog-confirm-back"
-                onClick={onBack}
-            >
+const ConfirmClear = ({ onBack, onClear }) => {
+    // 押したリンクが消えるので、フォーカスを消さない方の［やめる］へ移す（キーボードで続けて操作できるように）
+    const backRef = useRef(null);
+    useEffect(() => {
+        if (backRef.current) backRef.current.focus();
+    }, []);
+    return (
+        <div className={styles.confirm} data-testid="studuino-mode-switch-dialog-confirm">
+            <p className={styles.confirmLabel}>
                 <FormattedMessage
-                    defaultMessage="Cancel"
-                    description="Button to close the dialog without switching the mode"
-                    id="gui.studuinoMode.switchDialog.cancel"
+                    defaultMessage="All the blocks are deleted and a new project starts. Changes that are not saved are lost. This can not be undone."
+                    description="Confirm in the Studuino mode switch dialog before deleting all the blocks"
+                    id="gui.studuinoMode.switchDialog.confirmClear"
                 />
-            </button>
-            <button
-                className={styles.confirmButton}
-                data-testid="studuino-mode-switch-dialog-confirm-clear"
-                onClick={onClear}
-            >
-                <FormattedMessage
-                    defaultMessage="Delete and switch"
-                    description="Button in the confirm to delete all the blocks and switch the mode"
-                    id="gui.studuinoMode.switchDialog.confirmClearButton"
-                />
-            </button>
+            </p>
+            <div className={styles.confirmButtons}>
+                <button
+                    className={styles.confirmCancelButton}
+                    data-testid="studuino-mode-switch-dialog-confirm-back"
+                    ref={backRef}
+                    onClick={onBack}
+                >
+                    <FormattedMessage
+                        defaultMessage="Cancel"
+                        description="Button to close the dialog without switching the mode"
+                        id="gui.studuinoMode.switchDialog.cancel"
+                    />
+                </button>
+                <button
+                    className={styles.confirmButton}
+                    data-testid="studuino-mode-switch-dialog-confirm-clear"
+                    onClick={onClear}
+                >
+                    <FormattedMessage
+                        defaultMessage="Delete and switch"
+                        description="Button in the confirm to delete all the blocks and switch the mode"
+                        id="gui.studuinoMode.switchDialog.confirmClearButton"
+                    />
+                </button>
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 ConfirmClear.propTypes = {
     onBack: PropTypes.func.isRequired,
