@@ -2047,6 +2047,9 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
   daemon の環境を受け継いでいても、pane には入らない）。判断は `phases.js` の `workerLaunchEnv` / `workerLaunchCommand`。
 - プロンプトの gh はすべて `bin/bot-gh`。素の `gh` を書かない（個人のトークンが無いので失敗するか、
   gh の保存済みの認証で人間の名義になる）。`tools/autopilot/bin/preview-status` も中で `bin/bot-gh` を使う。
+- これで守れるのは「worker がうっかり個人のトークンを使わない」ところまで。worker は root で動くので、daemon の
+  `/proc/<pid>/environ`・`tmux show-environment -g`・`~/.config/gh/hosts.yml` からはまだ読める。塞ぎ方（worker を
+  別のユーザーで動かす・個人のトークンをコンテナに置かない）は #2936 で決める。
 
 ---
 

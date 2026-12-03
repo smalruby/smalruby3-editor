@@ -63,7 +63,9 @@ const hasSession = (session) => getTerminal().hasSession(session);
 const listSessions = () => getTerminal().listSessions();
 const capture = (session) => getTerminal().capture(session);
 const killSession = (session) => getTerminal().killSession(session);
-const launch = (session, cwd, env, command) => getTerminal().launch(session, cwd, env, command);
+// worker を起こす経路はどれも個人のトークンを外す（#2908）
+const launch = (session, cwd, env, command) =>
+    getTerminal().launch(session, cwd, workerLaunchEnv(env), workerLaunchCommand(command));
 const sendLine = (session, text) => getTerminal().sendLine(session, text);
 
 /**

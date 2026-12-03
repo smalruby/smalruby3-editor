@@ -70,6 +70,18 @@ test('runPhase: 端末へ渡す環境とコマンドに個人のトークンが�
     }
 });
 
+test('runner の launch（外に出している口）も個人のトークンを外す', () => {
+    const { configureRunner, launch } = require('../src/runner');
+    const launches = [];
+    configureRunner({}, () => {}, {
+        createTerminal: () => ({ kind: 'fake', launch(name, cwd, env, command) { launches.push({ env, command }); } }),
+    });
+    launch('s', '/w', { AUTOPILOT_ISSUE: '2', GITHUB_TOKEN: 'personal' }, 'claude');
+    assert.deepStrictEqual(launches, [{
+        env: { AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
+    }]);
+});
+
 test('プロンプト: 素の gh を使わない（bin/bot-gh だけ・#2908）', () => {
     const dir = path.join(__dirname, '..', 'prompts');
     const bad = [];
