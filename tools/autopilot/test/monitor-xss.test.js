@@ -139,3 +139,20 @@ test('現在地のページ（テンプレート）: リンクは https だけ',
     assert.strictEqual(safeUrl('https://github.com/o/r/issues/1'), 'https://github.com/o/r/issues/1');
     assert.match(tpl, /function link\(href, text\) \{ const u = safeUrl\(href\);/);
 });
+
+test('モニターのクライアント: 作業机の「開く」も safeHref を通してから window.open する', () => {
+    const src = script.match(/\nasync function doForYou\([^)]*\) \{[\s\S]*?\n\}/)[0];
+    assert.match(src, /const wurl = w\.url \? safeHref\(w\.url\) : '#';/);
+    assert.ok(!/window\.open\(w\.url/.test(src), 'w.url をそのまま開かない');
+});
+
+test('止まっている worker の欄: onclick の中の key は JSON にしてから esc する', () => {
+    const { BLOCKED_PANEL_HTML } = require('../src/blocked-panel');
+    const panel = BLOCKED_PANEL_HTML.match(/<script data-panel="blocked">([\s\S]*)<\/script>/)[1];
+    assert.match(panel, /const k = esc\(JSON\.stringify\(String\(x\.key\)\)\);/);
+    // &quot; を含む key でも、属性の値を戻したときに JS の文字列から抜け出さない
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const key = 'a&quot;);alert(1);//';
+    assert.strictEqual(JSON.parse(unescape(esc(JSON.stringify(key)))), key);
+});

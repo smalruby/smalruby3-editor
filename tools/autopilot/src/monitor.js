@@ -1948,8 +1948,9 @@ async function doForYou(issue, btn) {
   const w = findForYou(issue);
   fyConfirm = null;
   if (!w) { rerender(); return; }
-  if (w.act === 'open' && w.url) window.open(w.url, '_blank', 'noopener');
-  else if (w.act === 'release') { if (w.url) window.open(w.url, '_blank', 'noopener'); openRelease(issue); }
+  const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
+  if (w.act === 'open' && wurl !== '#') window.open(wurl, '_blank', 'noopener');
+  else if (w.act === 'release') { if (wurl !== '#') window.open(wurl, '_blank', 'noopener'); openRelease(issue); }
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
     // コンフリクトの解消（#2524）。行の ⋯ の「🔀 コンフリクトを解消」と同じ POST /resolve-conflict。送っている間は押せない
