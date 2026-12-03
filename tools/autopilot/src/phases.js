@@ -879,6 +879,16 @@ function isAutopilotBot(user) {
 }
 
 /**
+ * 書いた人が bot（GitHub App）か（純粋関数・#2900）。REST の `type`・GraphQL の `__typename`・login の `[bot]` のどれかで見る。
+ * bot はリポジトリの権限を問い合わせても分からないので、権限では判定しない。
+ * @param {{login?:string, type?:string, __typename?:string}} user
+ * @returns {boolean}
+ */
+function isAppUser(user) {
+    return Boolean(user) && (user.type === 'Bot' || user.__typename === 'Bot' || /\[bot\]$/i.test(String(user.login || '')));
+}
+
+/**
  * login の権限を引く（純粋関数・#2900）。`permissions` は `{login: permission}` か Map。
  * 大文字と小文字は区別しない（GitHub の login は区別しない）。無ければ null。
  */
@@ -906,7 +916,7 @@ function isTrustedAuthor(user, permissions) {
     if (!user || !user.login) return false;
     if (isAutopilotBot(user)) return true;
     // ほかの bot（App）はリポジトリの権限を持たない（問い合わせても分からない）ので信用しない
-    if (user.type === 'Bot' || user.__typename === 'Bot' || /\[bot\]$/i.test(user.login)) return false;
+    if (isAppUser(user)) return false;
     return TRUSTED_PERMISSIONS.has(String(permissionOf(permissions, user.login) || '').toLowerCase());
 }
 
@@ -933,7 +943,7 @@ function permissionLoginsFor(users) {
     const out = new Map();
     for (const u of users || []) {
         if (!u || !u.login) continue;
-        if (isAutopilotBot(u) || u.type === 'Bot' || u.__typename === 'Bot' || /\[bot\]$/i.test(u.login)) continue;
+        if (isAppUser(u)) continue;
         const key = loginKey(u.login);
         if (!out.has(key)) out.set(key, u.login);
     }
