@@ -71,9 +71,10 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 
 - コミット = `bin/bot-git commit`（Bot 名義の `-c` 注入。共有 `.git/config` は不変）。
   commitlint 準拠: **subject は小文字始まりの Conventional Commits・各行 ≤100 字**。
-- push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると個人トークン経路
-  （`route=personal`）に自動で切り替わる。その場合 PR も plain `gh`（個人）で作成し、
-  **`👥 human-review-required` ラベル**を付けて本人以外のレビューを必須にする。
+- push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると **push しない**
+  （`route=refused`・終了コード 3）。worker は差分を Issue にコメントして HITL で人間に返す。
+  **個人のトークンで push・PR 作成をする経路を足さない**（ラベルは CI を止めないので、書きかえた
+  workflow がレビュー前に secrets を使って動く・脅威 T11・#2902）。
 - **対規約**: Bot 権限外パスのパターンは 2 箇所で二重定義されている —
   `bin/autopilot-push` の `PROTECTED_RE` と `phases.js` の `PROTECTED_PATH_PATTERNS`
   （現在 `^.github/workflows/` と `^.github/actions/`）。**変更時は必ず両方を更新**する。

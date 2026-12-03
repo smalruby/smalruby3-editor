@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { MONITOR_HTML } = require('../src/monitor');
 const { splitPrsForTitle } = require('../src/phases');
+const { safeHref } = require('../src/monitor-inbox');
 
 const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -12,8 +13,8 @@ const pickFn = (name, args) => {
     assert.ok(m, `${name} exists`);
     const repoUrl = 'https://github.com/smalruby/smalruby3-editor';
     const prMenuBtn = () => '<button class="prmenu-btn">▼</button>';
-    return new Function('esc', 'repoUrl', 'splitPrsForTitle', 'prMenuBtn', 'ICON_EXT',
-        `${m[0]}; return ${name};`)(esc, repoUrl, splitPrsForTitle, prMenuBtn, '<svg class="ext"></svg>');
+    return new Function('esc', 'repoUrl', 'splitPrsForTitle', 'prMenuBtn', 'ICON_EXT', 'safeHref',
+        `${m[0]}; return ${name};`)(esc, repoUrl, splitPrsForTitle, prMenuBtn, '<svg class="ext"></svg>', safeHref);
 };
 
 test('Issues の見出し: 左端が Issue · PR の列・右端の PR の列は無い', () => {

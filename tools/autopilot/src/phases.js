@@ -1390,10 +1390,9 @@ const AUTOPILOT_LABEL = '🤖 autopilot';
 /** 人間の対応待ちを示すラベル（Project HITL=Yes を投影） */
 const HITL_LABEL = '🙋 HITL';
 /**
- * Bot（GitHub App）の権限外パスに触れた変更を含む PR に付けるラベル。
- * このラベルの PR は **個人トークンで作成**されており、autopilot の想定外領域
- * （workflows 等）を変更しているため、**本人以外の人間レビューを必須**とする運用。
- * autopilot はこのラベルを付けるだけで外さない（外すのは人間）。
+ * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
+ * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
+ * ラベルは CI を止めないので、その経路を無くした（脅威 T11・#2902）。autopilot は付けも外しもしない。
  */
 const HUMAN_REVIEW_LABEL = '👥 human-review-required';
 /**
@@ -1435,7 +1434,7 @@ const PROTECTED_PATH_PATTERNS = [/^\.github\/workflows\//, /^\.github\/actions\/
 
 /**
  * 変更ファイル一覧から Bot 権限外パスを抽出する（純粋関数）。
- * 1 つでも含まれる場合、push/PR 作成は個人トークン経路（`bin/autopilot-push`）になる。
+ * 1 つでも含まれる場合、worker は push しない（`bin/autopilot-push` が断り、HITL で人間に返す・#2902）。
  * @param {string[]} files 変更ファイルパス（repo 相対）
  * @returns {string[]} 権限外パスに該当するファイル
  */
@@ -1688,11 +1687,12 @@ function humanWaitGroups(items, reasons) {
 function renderHumanWaitsHtml(items, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const groups = humanWaitGroups(items, reasons);
     if (!groups.length) return '';
     const rows = groups.map((g) => '<div class="hw-group" data-wait-reason="' + e(g.key) + '">'
         + '<b>' + e(g.icon) + ' ' + e(g.label) + '</b> <span class="hw-count">' + g.items.length + ' 件</span> '
-        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(it.waitUrl || it.url)
+        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(u(it.waitUrl || it.url))
             + '" title="' + e(it.title) + '">#' + e(it.issue) + '</a>').join(' ')
         + '</div>');
     return '<div class="human-waits" data-testid="human-waits"><span class="hw-title">🙋 人間待ち</span>'
@@ -1709,10 +1709,11 @@ function renderHumanWaitsHtml(items, reasons) {
 function renderHumanWaitCell(item, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const r = item && (reasons || []).find((x) => x.key === item.waitReason);
     if (!r) return '';
     return '<a class="hw-cell" data-wait-reason="' + e(r.key) + '" target="_blank" rel="noopener" href="'
-        + e(item.waitUrl || item.url) + '" title="' + e(r.detail) + '">' + e(r.icon)
+        + e(u(item.waitUrl || item.url)) + '" title="' + e(r.detail) + '">' + e(r.icon)
         + ' <span class="subtext">' + e(r.label) + '</span></a>';
 }
 /**
@@ -4808,7 +4809,32 @@ function humanWaitRows(items, opts = {}) {
     });
 }
 
+/**
+ * devcontainer の外（ホスト）では autopilot を起動しない（#2923）。
+ * ホストには本番のデータ・admin の権限・cdk deploy の資格がある。公開リポジトリの文を読んで動く
+ * autopilot をそこで動かさない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+ * 外せる口（環境変数）は作らない。印が無いときは外とみなす（安全側）。
+ * @param {{dockerenvExists?:boolean, env?:object}} [input] /.dockerenv があるか・環境変数
+ * @returns {{inside:boolean, reason:(string|null)}}
+ */
+function containerGuard(input = {}) {
+    const env = input.env || {};
+    const inside = input.dockerenvExists === true || env.DEVPOD === 'true' || env.REMOTE_CONTAINERS === 'true';
+    if (inside) return { inside: true, reason: null };
+    return {
+        inside: false,
+        reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
+            '（/.dockerenv も DEVPOD=true も REMOTE_CONTAINERS=true もありません）。' +
+            'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
+    };
+}
+
+/** containerGuard で止めたときの終了コード（EX_CONFIG。autopilot-supervise はこの値では再起動しない・#2923）。 */
+const CONTAINER_GUARD_EXIT_CODE = 78;
+
 module.exports = {
+    containerGuard,
+    CONTAINER_GUARD_EXIT_CODE,
     MAX_MONITOR_NOTE,
     monitorQuestionsMarker,
     monitorAnswerMarker,
