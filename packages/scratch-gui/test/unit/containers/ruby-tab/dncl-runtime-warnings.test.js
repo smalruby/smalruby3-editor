@@ -24,9 +24,11 @@ const blocks = {
         id: 'letter',
         opcode: 'operator_letter_of',
         parent: 'say',
-        inputs: { STRING: { block: 'var' } },
+        inputs: { STRING: { block: 'var' }, LETTER: { block: 'plus' } },
     },
     var: { id: 'var', opcode: 'data_variable', parent: 'letter', fields: { VARIABLE: { value: '言う内容' } } },
+    // The "+ 1" the conversion puts into an index counted from 0.
+    plus: { id: 'plus', opcode: 'operator_add', parent: 'letter', comment: 'c1', inputs: {} },
     loop: { id: 'loop', opcode: 'control_while', parent: null },
 };
 
@@ -54,7 +56,11 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
     const runtime = new EventEmitter();
     runtime._primitives = { operator_letter_of: () => '' };
     runtime.targets = [];
-    const target = { id: 'sprite', blocks: { getBlock: (id) => blocks[id] } };
+    const target = {
+        id: 'sprite',
+        blocks: { getBlock: (id) => blocks[id] },
+        comments: { c1: { text: '@ruby:array:index' } },
+    };
     runtime.getTargetById = (id) => (id === 'sprite' ? target : null);
     const vm = { runtime, editingTarget: target };
     const editor = makeEditor(japanese);
@@ -116,6 +122,28 @@ describe('DnclRuntimeWarnings', () => {
         ]);
         expect(lastMarkers(monaco)).toEqual([
             expect.objectContaining({ startLineNumber: 4, startColumn: 5, endLineNumber: 4, severity: 4 }),
+        ]);
+        warnings.dispose();
+    });
+
+    test('tells a text index that reaches the "+ 1" of the conversion as C2 (#2824)', () => {
+        const { converter, ruby, runtime, sourceMap, told, warnings } = setup();
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM });
+        runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            opcode: 'operator_add',
+            blockId: 'plus',
+            targetId: 'sprite',
+            values: { operation: 'add', left: 'x', right: 1, notNumber: ['left'], result: '1' },
+        });
+        warnings.flush();
+        expect(told).toEqual([
+            expect.objectContaining({
+                key: 'C2:line:4',
+                text: '言う内容["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。',
+                line: 4,
+            }),
         ]);
         warnings.dispose();
     });

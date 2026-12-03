@@ -82,7 +82,7 @@ export const absoluteName = (name, origin) => {
     // Zone files write special characters as decimal escapes (`\042` is `*`, RFC 1035).
     const n = name.toLowerCase().replace(/\\(\d{3})/g, (_, d) => String.fromCharCode(Number(d)));
     if (n === '@' || n === '') return o;
-    if (n.endsWith('.')) return stripDot(n);
+    if (n.endsWith('.') || o === '') return stripDot(n);
     if (n === o || n.endsWith(`.${o}`)) return n;
     return `${n}.${o}`;
 };

@@ -21,11 +21,26 @@ import {
     SITE_N_BATO_A_TTL_SECONDS,
     SITE_N_BATO_A_VALUES,
     SITE_N_BATO_NAME,
+    SITE_ZONE_ID,
     SITE_ZONE_NAME,
 } from './site-zone-records';
 
 /** プレビュー配信用のゾーン名（お名前.com から NS を委任する）。 */
 export const PREVIEW_ZONE_NAME = 'preview.smalruby.app';
+
+/**
+ * プレビューの証明書（`PreviewCertificate`・us-east-1）の DNS 検証の CNAME。
+ * `DnsValidatedCertificate` は検証レコードを `PreviewHostedZone` に自分で書き、名前と値を
+ * 外に出さないので、いまのゾーンにある値をそのまま写す（ACM の検証レコードはドメインと
+ * アカウントで決まり、証明書を作り直しても同じ）。`smalruby.app` のゾーンにも同じものを置き、
+ * 子のゾーンをやめて親で検証し直すとき（#2883）に同じ値で通るようにする。
+ */
+export const PREVIEW_CERTIFICATE_VALIDATION_RECORD = {
+    name: '_28c9095899b3d471625a668989d7cff7.preview.smalruby.app.',
+    value: '_08bff6269388ef26f6814b73e464d99a.wzccmgtwzk.acm-validations.aws.',
+};
+/** 子のゾーンの検証レコードと同じ TTL（`DnsValidatedCertificate` が書く値）。 */
+export const PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS = 60;
 
 /** プレビューを出してよい GitHub リポジトリ（OIDC の信頼をここに絞る）。 */
 export const PREVIEW_GITHUB_REPOSITORY = 'smalruby/smalruby3-editor';
@@ -154,6 +169,29 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
         });
 
         this.createPreviewDelivery(this.previewZone);
+        this.mirrorPreviewRecordsToSiteZone();
+    }
+
+    /**
+     * プレビューのレコードを `smalruby.app` のゾーン（prod のスタックが持つ）にも置く（#2879・
+     * docs/hosting/README.md の段 12）。親に `preview` の委任（NS）があるあいだ、親に置いた
+     * `x.preview.smalruby.app` は応答されないので、いまの配信には何も起きない。
+     *
+     * apex（`preview.smalruby.app`）の A / AAAA はここでは作らない。委任の NS と同じ名前には、
+     * Route 53 が A / AAAA を置かせない（conflicting RRSet of type NS）。委任を消す段（#2881）で、
+     * 委任を消すのと同じ流れで親に作る（子のゾーンだけにする #2883 まで待つと引けない時間ができる）。
+     */
+    private mirrorPreviewRecordsToSiteZone(): void {
+        const siteZone = route53.PublicHostedZone.fromHostedZoneAttributes(this, 'SiteZoneRef', {
+            hostedZoneId: SITE_ZONE_ID,
+            zoneName: SITE_ZONE_NAME,
+        });
+        new route53.CnameRecord(this, 'PreviewCertificateValidationInSiteZone', {
+            zone: siteZone,
+            recordName: PREVIEW_CERTIFICATE_VALIDATION_RECORD.name,
+            domainName: PREVIEW_CERTIFICATE_VALIDATION_RECORD.value,
+            ttl: cdk.Duration.seconds(PREVIEW_CERTIFICATE_VALIDATION_TTL_SECONDS),
+        });
     }
 
     /**

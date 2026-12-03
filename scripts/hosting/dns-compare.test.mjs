@@ -28,6 +28,8 @@ test('names are made absolute, lowercase and without the trailing dot', () => {
     assert.equal(absoluteName('WWW', ORIGIN), 'www.example.com');
     assert.equal(absoluteName('www.example.com.', ORIGIN), 'www.example.com');
     assert.equal(absoluteName('\\042.example.com.', ORIGIN), '*.example.com');
+    // The root origin (`.`) only strips the trailing dot.
+    assert.equal(absoluteName('D111.cloudfront.example', '.'), 'd111.cloudfront.example');
 });
 
 test('parseZone reads $ORIGIN / $TTL, blank names, classes and skips SOA', () => {
