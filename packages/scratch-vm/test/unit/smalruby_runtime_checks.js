@@ -7,6 +7,7 @@ const RuntimeChecks = require('../../src/smalruby/runtime-checks');
 const {
     CHECKS,
     LIST_ITEM_LIMIT,
+    QUIET,
     isTextNotNumber,
     judgeDivisionByZero,
     judgeIndexNotInteger,
@@ -592,6 +593,184 @@ test('enabled: C5 reads the answer of 【整数を入力】 after it is typed in
         [['C5', 'input-block', 'sprite', { source: 'input', value: 'abc', result: '0' }]],
         'the warning is on the input block, not the block running when the answer came',
     );
+    checks.disable();
+    t.end();
+});
+
+// The values a block can get: numbers, texts of numbers, other texts, the special list indexes.
+const SAMPLE_VALUES = [
+    0,
+    1,
+    2,
+    3,
+    4,
+    -1,
+    1.5,
+    -4,
+    200000,
+    200001,
+    NaN,
+    Infinity,
+    true,
+    false,
+    '0',
+    '1',
+    '3',
+    '4',
+    ' 2 ',
+    '1.5',
+    '-1',
+    '1e0',
+    '0x2',
+    '',
+    ' ',
+    'abc',
+    '12abc',
+    '１２',
+    'all',
+    'last',
+    'random',
+    'any',
+    'floor',
+    'sqrt',
+    'abs',
+];
+
+const RAND_N_MARKER = '@ruby:rand:n';
+const TO_I_MARKER = '@ruby:method:to_i';
+
+const listUtil = (length) => {
+    const list = { name: 'A', value: new Array(length).fill('x') };
+    return { target: { lookupOrCreateList: () => list }, thread: null };
+};
+
+/**
+ * Whether any check of the table would report the block with these arguments.
+ * @param {string} opcode - The block.
+ * @param {object} args - Its arguments.
+ * @param {object} util - The block utility.
+ * @returns {boolean} True when a check reports it.
+ */
+const anyViolation = (opcode, args, util) => {
+    for (const check of CHECKS) {
+        const spec = check.opcodes[opcode];
+        if (!spec) continue;
+        const facts = typeof spec === 'function' ? spec(args, util) : spec.before(args, util);
+        if (check.judge(facts, 0)) return true;
+    }
+    return false;
+};
+
+test('QUIET: the short cut never skips a violation', (t) => {
+    const utils = [listUtil(0), listUtil(3), listUtil(LIST_ITEM_LIMIT - 1), listUtil(LIST_ITEM_LIMIT)];
+    const argsOf = {
+        operator_add: (a, b) => ({ NUM1: a, NUM2: b }),
+        operator_subtract: (a, b) => ({ NUM1: a, NUM2: b }),
+        operator_multiply: (a, b) => ({ NUM1: a, NUM2: b }),
+        operator_divide: (a, b) => ({ NUM1: a, NUM2: b }),
+        operator_mod: (a, b) => ({ NUM1: a, NUM2: b }),
+        operator_mathop: (a, b) => ({ OPERATOR: a, NUM: b }),
+        operator_random: (a, b) => ({ FROM: a, TO: b }),
+        operator_letter_of: (a, b) => ({ LETTER: a, STRING: b }),
+        data_itemoflist: (a) => ({ INDEX: a, LIST: { id: 'l', name: 'A' } }),
+        data_replaceitemoflist: (a, b) => ({ INDEX: a, ITEM: b, LIST: { id: 'l', name: 'A' } }),
+        data_deleteoflist: (a) => ({ INDEX: a, LIST: { id: 'l', name: 'A' } }),
+        data_insertatlist: (a, b) => ({ INDEX: a, ITEM: b, LIST: { id: 'l', name: 'A' } }),
+        data_addtolist: (a) => ({ ITEM: a, LIST: { id: 'l', name: 'A' } }),
+    };
+    t.same(Object.keys(QUIET).sort(), Object.keys(argsOf).sort(), 'every short cut is tried');
+    let quiet = 0;
+    const skipped = [];
+    for (const opcode of Object.keys(argsOf)) {
+        for (const a of SAMPLE_VALUES) {
+            for (const b of SAMPLE_VALUES) {
+                // The blocks of a calculation carry the markers of 乱数(n) and 整数(x), so C7 and C5 can report them.
+                const utilsOf = opcode.startsWith('data_')
+                    ? () => utils
+                    : (args) => [utilWithBlock(args, 'b', `${RAND_N_MARKER}\n${TO_I_MARKER}`)];
+                const args = argsOf[opcode](a, b);
+                for (const util of utilsOf(args)) {
+                    if (!QUIET[opcode](args, util)) continue;
+                    quiet += 1;
+                    if (anyViolation(opcode, args, util)) skipped.push([opcode, a, b]);
+                }
+            }
+        }
+    }
+    t.same(skipped.slice(0, 5), [], 'no violation is skipped');
+    t.ok(quiet > 0, 'the short cut is taken');
+    t.end();
+});
+
+test('QUIET: the checks on the blocks with a short cut are the ones it was written for', (t) => {
+    // A new check on one of these blocks must make its short cut say false for what it reports:
+    // update QUIET (and the values above) first, then this list.
+    const watching = {};
+    for (const opcode of Object.keys(QUIET)) {
+        watching[opcode] = CHECKS.filter((check) => check.opcodes[opcode]).map((check) => check.id);
+    }
+    t.same(watching, {
+        operator_add: ['C4'],
+        operator_subtract: ['C4'],
+        operator_multiply: ['C4'],
+        operator_divide: ['C3', 'C4'],
+        operator_mod: ['C3', 'C4'],
+        operator_mathop: ['C5', 'C6'],
+        operator_random: ['C7'],
+        operator_letter_of: ['C1', 'C2'],
+        data_itemoflist: ['C1', 'C2'],
+        data_replaceitemoflist: ['C1', 'C2'],
+        data_deleteoflist: ['C1', 'C2'],
+        data_insertatlist: ['C1', 'C2', 'C8'],
+        data_addtolist: ['C8'],
+    });
+    t.end();
+});
+
+test('QUIET: the usual values take the short cut', (t) => {
+    const util = listUtil(3);
+    const list = { id: 'l', name: 'A' };
+    t.ok(QUIET.operator_add({ NUM1: 1, NUM2: '2' }, util));
+    t.ok(QUIET.operator_divide({ NUM1: 1, NUM2: 2 }, util));
+    t.notOk(QUIET.operator_divide({ NUM1: 1, NUM2: '0' }, util));
+    t.notOk(QUIET.operator_subtract({ NUM1: 'abc', NUM2: 1 }, util));
+    t.ok(QUIET.operator_mathop({ OPERATOR: 'abs', NUM: 'abc' }, util));
+    t.ok(QUIET.operator_mathop({ OPERATOR: 'floor', NUM: '4.5' }, util));
+    t.notOk(QUIET.operator_mathop({ OPERATOR: 'sqrt', NUM: -4 }, util));
+    t.ok(QUIET.operator_random({ FROM: 1, TO: 10 }, util));
+    t.notOk(QUIET.operator_random({ FROM: 0, TO: -1 }, util));
+    t.ok(QUIET.operator_letter_of({ LETTER: '3', STRING: 'abc' }, util));
+    t.notOk(QUIET.operator_letter_of({ LETTER: 4, STRING: 'abc' }, util));
+    t.ok(QUIET.data_itemoflist({ INDEX: 3, LIST: list }, util));
+    t.notOk(QUIET.data_itemoflist({ INDEX: 'last', LIST: list }, util), 'a special index takes the long way');
+    t.ok(QUIET.data_insertatlist({ INDEX: 4, LIST: list }, util));
+    t.ok(QUIET.data_addtolist({ ITEM: 1, LIST: list }, util));
+    t.notOk(QUIET.data_addtolist({ ITEM: 1, LIST: list }, listUtil(LIST_ITEM_LIMIT)));
+    t.end();
+});
+
+test('QUIET: a block that takes the short cut keeps its result, the others are still reported', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e.checkId));
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    t.equal(runtime._primitives.operator_add({ NUM1: 1, NUM2: '2' }, {}), 3);
+    t.equal(runtime._primitives.operator_divide({ NUM1: 1, NUM2: 0 }, {}), Infinity);
+    t.same(events, ['C3']);
+    checks.disable();
+    t.end();
+});
+
+test('QUIET: a custom table does not use the short cuts of the default table', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e.checkId));
+    const always = [{ id: 'X', message: 'x', opcodes: { operator_add: () => ({}) }, judge: () => ({}) }];
+    const checks = new RuntimeChecks(runtime, always);
+    checks.enable();
+    runtime._primitives.operator_add({ NUM1: 1, NUM2: 2 }, {});
+    t.same(events, ['X']);
     checks.disable();
     t.end();
 });
