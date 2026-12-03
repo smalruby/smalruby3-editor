@@ -34,7 +34,7 @@
     "lint:secrets": "node --test scripts/check-dev-bypass-token.test.mjs && node scripts/check-dev-bypass-token.mjs && node --test scripts/check-education-content.test.mjs && node scripts/check-education-content.mjs",
     "test:ci-scripts": "node --test scripts/jest-failures-annotation.test.mjs",
     "test:ja-notation": "npm run test:unit --workspace=packages/ja-notation",
-    "test:hosting-scripts": "node --test scripts/hosting/dns-compare.test.mjs scripts/hosting/site-compare.test.mjs scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs scripts/prune-old-assets.test.mjs",
+    "test:hosting-scripts": "node --test scripts/hosting/dns-compare.test.mjs scripts/hosting/site-compare.test.mjs scripts/hosting/zone-merge-check.test.mjs scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs scripts/prune-old-assets.test.mjs",
     "format": "npm run format --workspace=packages/scratch-vm --workspace=packages/ja-notation --workspace=packages/scratch-gui",
     "format:check": "npm run format:check --workspace=packages/scratch-vm --workspace=packages/ja-notation --workspace=packages/scratch-gui",
     "prepare": "husky install",
