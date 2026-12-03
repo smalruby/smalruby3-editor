@@ -50,17 +50,20 @@ const MODES = [
  * stays in the connection window ("for teachers") and the connection error window (#2868).
  * @param {object} props - The props.
  * @param {boolean} props.studuinoMode - Whether the Studuino mode (write and run) is on.
+ * @param {boolean} [props.webSerialSupported] - Whether the browser has Web Serial. Writing needs it, so
+ *     without it (iPad, Safari, Firefox) the Studuino mode is not offered in the normal mode. A project
+ *     already in the Studuino mode still shows both, so it can go back to the normal mode.
  * @param {Function} props.onChooseMode - Called with true for the Studuino mode, false for the normal mode.
  * @param {Function} props.onOpenPortSettings - Opens the port settings.
  * @returns {React.ReactElement} The menu items.
  */
-const StuduinoModeMenuItems = ({ studuinoMode, onChooseMode, onOpenPortSettings }) => {
+const StuduinoModeMenuItems = ({ studuinoMode, webSerialSupported = true, onChooseMode, onOpenPortSettings }) => {
     const handleChooseNormal = useCallback(() => onChooseMode(false), [onChooseMode]);
     const handleChooseStuduino = useCallback(() => onChooseMode(true), [onChooseMode]);
     return (
         <React.Fragment>
             <MenuSection>
-                {MODES.map((mode) => {
+                {MODES.filter((mode) => !mode.studuino || webSerialSupported || studuinoMode).map((mode) => {
                     const selected = mode.studuino === studuinoMode;
                     return (
                         <MenuItem
@@ -112,6 +115,7 @@ const StuduinoModeMenuItems = ({ studuinoMode, onChooseMode, onOpenPortSettings 
 
 StuduinoModeMenuItems.propTypes = {
     studuinoMode: PropTypes.bool.isRequired,
+    webSerialSupported: PropTypes.bool,
     onChooseMode: PropTypes.func.isRequired,
     onOpenPortSettings: PropTypes.func.isRequired,
 };
