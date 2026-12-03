@@ -5,7 +5,7 @@
  * S3 (#1070): the catalog — browse/filter, detail preview, import into the
  * current class, own-posts management (unlist/republish) and reporting.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
 import translateError from './classroom-error-utils.js';
 
@@ -47,6 +47,9 @@ const useSharedAssignments = ({
     const [catalogItems, setCatalogItems] = useState([]);
     const [catalogCursor, setCatalogCursor] = useState(null);
     const [catalogLoading, setCatalogLoading] = useState(false);
+    // The filters apply as soon as they change (#2789), so requests can overlap:
+    // only the latest one may set the list.
+    const catalogRequestRef = useRef(0);
     const [sharedDetail, setSharedDetail] = useState(null);
     const [lastImported, setLastImported] = useState(null);
     const [reportSent, setReportSent] = useState(false);
@@ -149,6 +152,8 @@ const useSharedAssignments = ({
 
     const loadCatalog = useCallback(
         async ({ tab = catalogTab, filters = {}, cursor = null, append = false } = {}) => {
+            const request = ++catalogRequestRef.current;
+            const isLatest = () => request === catalogRequestRef.current;
             clearError();
             setCatalogLoading(true);
             try {
@@ -157,16 +162,18 @@ const useSharedAssignments = ({
                     ...(tab === 'mine' ? { mine: '1' } : {}),
                     ...(cursor ? { cursor } : {}),
                 });
+                if (!isLatest()) return;
                 setCatalogItems((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
                 setCatalogCursor(data.cursor || null);
             } catch (err) {
+                if (!isLatest()) return;
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
                     showError(translateError(intl, err));
                 }
             } finally {
-                setCatalogLoading(false);
+                if (isLatest()) setCatalogLoading(false);
             }
         },
         [idToken, catalogTab, clearError, showError, handleTeacher401, intl],

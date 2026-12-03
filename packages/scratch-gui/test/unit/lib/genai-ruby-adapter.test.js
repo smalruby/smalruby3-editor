@@ -565,13 +565,26 @@ describe('the Ruby tab adapter in the Japanese (DNCL) mode (#1402)', () => {
     test('offers the kinds of trouble of DNCL and asks with the DNCL in the editor', () => {
         const markers = [{ severity: 8, startLineNumber: 2, message: 'まちがい' }];
         const { adapter } = setup({ mode: 'dncl', editorValue: dncl, markers });
-        expect(adapter.problemKinds).toEqual(['wrong-answer', 'error', 'how-write', 'how-think']);
+        expect(adapter.problemKinds).toEqual(['wrong-answer', 'error', 'how-write', 'how-think', 'exam-practice']);
         expect(adapter.language).toBe('dncl');
         const prompt = adapter.buildPrompt({ kindLabel: 'エラーが出る', text: 'y', assignmentName: null });
         expect(prompt).toContain('```\nx ← 1\n表示する(x)\n```');
         expect(prompt).toContain('2 行目: まちがい');
         expect(prompt).not.toContain('say("やあ")');
         expect(prompt).not.toContain('"Pop"');
+    });
+
+    // #2661: practicing a problem like the exam asks for a new problem, not a fix.
+    test('asks for a practice problem when the kind is exam-practice', () => {
+        const { adapter } = setup({ mode: 'dncl', editorValue: dncl });
+        const prompt = adapter.buildPrompt({
+            kindId: 'exam-practice',
+            kindLabel: '試験に近い問題で練習したい',
+            text: 'y',
+            assignmentName: null,
+        });
+        expect(prompt).toContain('【練習したいこと】');
+        expect(prompt).toContain('【いまのプログラム（参考。練習問題には使わなくてよい）】');
     });
 
     test('asks the rewrite in the standard form, and in Ruby in the other modes', () => {

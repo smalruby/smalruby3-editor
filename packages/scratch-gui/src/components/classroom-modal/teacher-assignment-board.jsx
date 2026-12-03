@@ -1361,11 +1361,15 @@ const TeacherAssignmentBoard = ({
             id: 'gui.classroom.shared.passcodeImportTitle',
         },
         catalog: {
-            defaultMessage: 'Find in みんなの課題',
-            description: 'Button that opens the shared assignment catalog',
-            id: 'gui.classroom.shared.openCatalog',
+            defaultMessage: 'みんなの課題',
+            description: 'Breadcrumb of the shared assignment catalog (list and detail)',
+            id: 'gui.classroom.shared.catalogCrumb',
         },
     };
+    const lastImportedId = shared && shared.lastImported ? shared.lastImported.classroomId : null;
+    const handleOpenImported = useCallback(() => {
+        if (lastImportedId) onSelectClassroom(lastImportedId);
+    }, [onSelectClassroom, lastImportedId]);
     const handleBoardHome = useCallback(() => {
         resetSubViewForms();
         setShowInlineCreate(false);
@@ -1643,14 +1647,26 @@ const TeacherAssignmentBoard = ({
             ) : null}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
             {shared && shared.lastImported ? (
-                <p className={styles.sharedFormSuccess} data-testid="shared-import-success">
-                    <FormattedMessage
-                        defaultMessage={'Imported "{name}" into this class. A new join code was issued.'}
-                        description="Confirmation after importing a shared assignment"
-                        id="gui.classroom.shared.imported"
-                        values={{ name: shared.lastImported.assignmentName }}
-                    />
-                </p>
+                // A13: the success alert of the design system, with a link to the imported assignment.
+                <div className={styles.sharedAlertSuccess} data-testid="shared-import-success" role="status">
+                    <span className={styles.sharedAlertText}>
+                        <FormattedMessage
+                            defaultMessage={'Imported "{name}" into this class. A new join code was issued.'}
+                            description="Confirmation after importing a shared assignment"
+                            id="gui.classroom.shared.imported"
+                            values={{ name: shared.lastImported.assignmentName }}
+                        />
+                    </span>
+                    {shared.lastImported.classroomId ? (
+                        <ClassroomButton dataTestId="shared-import-open" variant="text" onClick={handleOpenImported}>
+                            <FormattedMessage
+                                defaultMessage="Open the assignment"
+                                description="Link in the import success alert that opens the imported assignment"
+                                id="gui.classroom.shared.importedOpen"
+                            />
+                        </ClassroomButton>
+                    ) : null}
+                </div>
             ) : null}
             {shared && shared.shareTarget ? (
                 <TeacherShareStep
