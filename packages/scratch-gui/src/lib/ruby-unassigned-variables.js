@@ -33,6 +33,8 @@ const CHANGING_METHODS = new Set([
     'shift',
 ]);
 const ATTRIBUTE_METHODS = new Set(['attr_accessor', 'attr_writer', 'attr_reader']);
+// The extensions whose methods put their result in the list of a keyword: `koshien.calc_route(result: $route)`.
+const RESULT_KEYWORDS = { koshien: new Set(['result']) };
 // The Scratch blocks that set a variable or change a list.
 const VARIABLE_WRITERS = new Set(['data_setvariableto', 'data_changevariableby']);
 const LIST_WRITERS = new Set([
@@ -44,6 +46,13 @@ const LIST_WRITERS = new Set([
 ]);
 
 /**
+ * The name of a symbol (`:a` → `a`).
+ * @param {object} node - A SymbolNode.
+ * @returns {string} The name.
+ */
+const symbolName = (node) => (typeof node.unescaped === 'string' ? node.unescaped : node.unescaped.value);
+
+/**
  * The names of the attributes of `attr_accessor :a, :b` (`@a`, `@b`), which the class declares.
  * @param {object} node - A CallNode.
  * @returns {Array<string>} The names, with `@`.
@@ -52,7 +61,31 @@ const attributeNamesOf = (node) => {
     if (node.receiver || !ATTRIBUTE_METHODS.has(node.name) || !node.arguments_) return [];
     return node.arguments_.arguments_
         .filter((arg) => nodeTypeName(arg) === 'SymbolNode' && arg.unescaped)
-        .map((arg) => `@${typeof arg.unescaped === 'string' ? arg.unescaped : arg.unescaped.value}`);
+        .map((arg) => `@${symbolName(arg)}`);
+};
+
+/**
+ * The reads an extension writes its result into: `$route` of `koshien.calc_route(result: $route)`.
+ * @param {object} node - A CallNode.
+ * @returns {Array<object>} The read nodes.
+ */
+const resultReadsOf = (node) => {
+    const receiver = node.receiver;
+    if (!receiver || nodeTypeName(receiver) !== 'CallNode' || receiver.receiver || !node.arguments_) return [];
+    const keywords = RESULT_KEYWORDS[receiver.name];
+    if (!keywords) return [];
+    return node.arguments_.arguments_
+        .filter((arg) => nodeTypeName(arg) === 'KeywordHashNode')
+        .flatMap((hash) => hash.elements)
+        .filter(
+            (pair) =>
+                nodeTypeName(pair) === 'AssocNode' &&
+                nodeTypeName(pair.key) === 'SymbolNode' &&
+                pair.key.unescaped &&
+                keywords.has(symbolName(pair.key)) &&
+                READ_TYPES.has(nodeTypeName(pair.value)),
+        )
+        .map((pair) => pair.value);
 };
 
 /**
@@ -95,7 +128,8 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
     if (!result || !result.value || (result.errors && result.errors.length > 0)) return [];
     const assigned = new Set();
     const reads = [];
-    // Reads that change a list in place (`@list.push(1)`): they assign, they are not told.
+    // Reads that change a list in place (`@list.push(1)`, `koshien.calc_route(result: $route)`): they
+    // assign, they are not told.
     const changing = new Set();
     forEachNode(result.value, {
         enter(node, type) {
@@ -118,6 +152,10 @@ const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = 
                     assigned.add(`@${node.name.slice(0, -1)}`);
                 }
                 attributeNamesOf(node).forEach((name) => assigned.add(name));
+                resultReadsOf(node).forEach((read) => {
+                    assigned.add(read.name);
+                    changing.add(read);
+                });
             }
         },
     });
@@ -144,8 +182,18 @@ const isNewValue = (value) => {
  * @returns {boolean} true when it is loaded.
  */
 const meshLoaded = (runtime) =>
-    Array.isArray(runtime._blockInfo) &&
-    runtime._blockInfo.some((info) => info.id === 'meshV2' || info.id === 'mesh');
+    Array.isArray(runtime._blockInfo) && runtime._blockInfo.some((info) => info.id === 'meshV2');
+
+/**
+ * The names of the Scratch variable or list a Ruby name (without `@` / `$`) may be: `_a_list_`
+ * is also the list `a` when a variable has the same name (ruby-to-blocks-converter/variable-utils.js).
+ * @param {string} name - The Ruby name without `@` / `$`.
+ * @returns {Array<string>} The names.
+ */
+const scratchNamesOf = (name) => {
+    const alias = /^_(.+)_list\d*_$/.exec(name);
+    return alias ? [name, alias[1]] : [name];
+};
 
 /**
  * Whether a name of the Ruby of a target is given a value outside its code: the variable already
@@ -158,13 +206,15 @@ const meshLoaded = (runtime) =>
 const assignedOutsideCode = (vm, target) => {
     const runtime = vm.runtime;
     const stage = runtime.getTargetForStage ? runtime.getTargetForStage() : null;
-    return (name) => {
+    // A code reads the same name many times: look at the blocks of the project once a name.
+    const known = new Map();
+    const lookUp = (name) => {
         const global = name[0] === '$';
-        const varName = name.slice(1);
+        const varNames = scratchNamesOf(name.slice(1));
         const owner = global ? stage : target;
         if (owner) {
             const has = Object.values(owner.variables || {}).some(
-                (variable) => variable.name === varName && !isNewValue(variable.value),
+                (variable) => varNames.includes(variable.name) && !isNewValue(variable.value),
             );
             if (has) return true;
         }
@@ -175,11 +225,16 @@ const assignedOutsideCode = (vm, target) => {
             const blocks = other.blocks._blocks || {};
             return Object.values(blocks).some((block) => {
                 const fields = block.fields || {};
-                if (VARIABLE_WRITERS.has(block.opcode)) return fields.VARIABLE && fields.VARIABLE.value === varName;
-                if (LIST_WRITERS.has(block.opcode)) return fields.LIST && fields.LIST.value === varName;
+                if (VARIABLE_WRITERS.has(block.opcode))
+                    return !!fields.VARIABLE && varNames.includes(fields.VARIABLE.value);
+                if (LIST_WRITERS.has(block.opcode)) return !!fields.LIST && varNames.includes(fields.LIST.value);
                 return false;
             });
         });
+    };
+    return (name) => {
+        if (!known.has(name)) known.set(name, lookUp(name));
+        return known.get(name);
     };
 };
 

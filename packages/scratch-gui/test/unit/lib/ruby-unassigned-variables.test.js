@@ -49,6 +49,14 @@ describe('findUnassignedReads', () => {
         expect(names(code)).toEqual([]);
     });
 
+    test('counts the list an extension puts its result in as an assignment', () => {
+        const code =
+            'koshien.calc_route(result: $route)\n' +
+            'koshien.locate_objects(result: @items, sq_size: 5, cent: "7:7", objects: "A")\n' +
+            'say($route[0])\nsay(@items)\nkoshien.calc_route(result: $route, except_cells: $walls)\n';
+        expect(names(code)).toEqual(['$walls']);
+    });
+
     test('counts the columns in characters, not in bytes', () => {
         const code = 'say("こんにちは", @あ)\n@い = 1\n';
         expect(findUnassignedReads(prism, code)).toEqual([{ name: '@あ', line: 1, startColumn: 14, endColumn: 16 }]);
@@ -116,6 +124,16 @@ describe('assignedOutsideCode', () => {
         expect(assigned('$items')).toBe(true);
         expect(assigned('$other')).toBe(false);
         expect(assigned('@score')).toBe(false);
+    });
+
+    test('reads `_a_list_` as the list `a` too', () => {
+        const stage = target({ id: 'stage', isStage: true, variables: { l1: { name: 'a', value: [1] } } });
+        const sprite = target({ id: 's' });
+        const other = target({ id: 'o', blocks: { b1: block('data_addtolist', 'LIST', 'b') } });
+        const assigned = assignedOutsideCode(vmOf([stage, sprite, other]), sprite);
+        expect(assigned('$_a_list_')).toBe(true);
+        expect(assigned('$_b_list2_')).toBe(true);
+        expect(assigned('$_c_list_')).toBe(false);
     });
 
     test('is true for every variable of the stage with the mesh', () => {
