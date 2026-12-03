@@ -254,13 +254,12 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 - 部品の絵は `src/components/studuino-port-settings-modal/part-picture.jsx`。写真（`parts/<部品のキー>.jpg`）が
   あれば写真、無ければ形の分かる線の絵（ブザー・光センサー・音センサー・温度センサー・タッチセンサー・ボタン）。
   写真が届いたら `parts/` に置いて `PART_PHOTOS` に 1 行足すだけで差しかわる。
-- まん中には、ポートの位置を示す基板の絵（`studuino-board.png`）と、その下に本体の写真（`parts/board.jpg`）を置く。
-  ポートの名前が読めるのは絵のほうなので、位置の図は絵のまま、写真は「手元の本体と同じもの」と分かるための添え物にした。
-- 基板の絵（`src/components/studuino-port-settings-modal/studuino-board.png`）は、生成 AI で描いた絵から
-  背景の飾りと台座を切り落として基板だけにし、画面に合わせて小さくしたもの（S15。384×310・256 色の PNG）。
-  絵の中のポートの名前と並び（左上にサーボの D9〜D12 と D2/D4/D7/D8、右に M1/M2、まん中にボタンの A0〜A3、
-  左下に A4〜A7、右下に A0〜A3）は実際の Studuino と合っている。基板の中央にうすく描かれていた「A」の形は、
-  アーテック社のロゴに見えるので消した。
+- まん中には、本体の写真（`parts/board.jpg`）を 1 枚だけ置く。写真の中の基板の部分だけを切り抜いて見せる
+  （範囲は `studuino-port-settings-modal.jsx` の `BOARD_CROP`）。前のイラストはポートの並びが分かりにくかったので外した。
+- ポートを押したとき（開いたポート）と、ポートに乗せたとき・フォーカスしたときは、写真の上のそのポートの位置
+  （写真に刷られた D2〜D12・M1・M2・A0〜A7 の文字とコネクター）を紫の枠で示す。乗せているポートが先に出る。
+  通常モード（確かめるだけ）でも、乗せたポートの位置を示す。枠の位置は写真の画素で持っている目安
+  （`PORT_SPOTS`）なので、写真を差しかえるときは合わせ直す。
 - モーダルの幅は 1000px（授業 PC の 1300×600 に収まる。ポートを 2 列にして縦を抑えた）。本文は画面の高さに
   合わせてスクロールし、ボタンの段は下に貼りつく。開いたタイルは見える所へ寄せる。
 
@@ -278,6 +277,8 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 | `studuino-port-settings-modal` | モーダルの本文 |
 | `studuino-port-settings-port-<ポート>` | ポートの枠（ポートは小文字。例 `-d9`・`-a6`）。`data-part` に部品のキー（つながないは空）。Studuino モードではボタン（`aria-expanded`） |
 | `studuino-port-settings-picker` | 開いたポートのタイルの段 |
+| `studuino-port-settings-board` | 本体の写真（`img`） |
+| `studuino-port-settings-board-spot` | 写真の上のポートの位置の枠（示すポートがあるときだけ。`data-port` にポート名） |
 | `studuino-port-settings-part-<部品のキー>` | 部品のタイル（「つながない」は `-none`。`aria-pressed`） |
 | `studuino-port-settings-calibration-<ポート>` | 補正値の入力（タイルの段の下。`-m1`・`-d9` など） |
 | `studuino-port-settings-clear-all` | リンク「すべて「つながない」にする」 |

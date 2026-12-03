@@ -1,13 +1,12 @@
 // 入出力の設定のモーダル（#2215・S2・S14・#2867）。ポートは基板で決まっているので、ポートを押すと、
 // そのポートにつなげる部品が写真のタイルで並ぶ（写真の無い部品は絵）。左に出力（D2〜D12 = サーボモーター・
-// M1/M2 = DC モーター）、まん中に基板の絵と本体の写真、右に入力・出力（A0〜A7）。補正値（サーボの角度のずれ・
+// M1/M2 = DC モーター）、まん中に本体の写真、右に入力・出力（A0〜A7）。補正値（サーボの角度のずれ・
 // DC モーターの速さの割合）は、開いたポートのタイルの下に出す。通常モードはまだこの設定を使わないので、
-// 「確かめる」だけの画面にする（readOnly。選ぶ欄もボタンも出さない）。画面は独自に描く（本家の画面・写真は写さない）。基板の絵（studuino-board.png）は
-// 生成 AI で描いた絵から、背景の飾りと会社のロゴに見える形を消して基板だけにしたもの（S15。アーテック社の
-// 絵や写真は使わない）。
+// 「確かめる」だけの画面にする（readOnly。選ぶ欄もボタンも出さない）。画面は独自に描く（本家の画面は写さない）。
+// 本体は写真 1 枚だけにし（#2891）、押した・乗せたポートの位置を写真の上の枠で示す。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import {
@@ -20,7 +19,6 @@ import {
 import Box from '../box/box.jsx';
 import PartPicture from './part-picture.jsx';
 import boardPhoto from './parts/board.jpg';
-import boardImage from './studuino-board.png';
 import styles from './studuino-port-settings-modal.css';
 
 const messages = defineMessages({
@@ -107,9 +105,82 @@ const partMessages = defineMessages({
 
 const portTestId = (port) => port.toLowerCase();
 
-const PortSlot = ({ expanded, kind, port, readOnly, onToggle }) => {
+// 写真（parts/board.jpg・640×480）の中の基板だけを切り抜いて見せる範囲と、写真に刷られた各ポートの位置
+// （写真の画素。[左, 上, 右, 下]）。位置は写真の文字とコネクターに合わせた目安。
+const BOARD_CROP = [175, 25, 465, 265];
+const BOARD_PHOTO_SIZE = [640, 480];
+const PORT_SPOTS = {
+    D9: [203, 68, 272, 77],
+    D10: [203, 77, 272, 86],
+    D11: [203, 86, 272, 95],
+    D12: [203, 95, 272, 104],
+    D2: [203, 111, 268, 120],
+    D4: [203, 120, 268, 129],
+    D7: [203, 129, 268, 138],
+    D8: [203, 138, 268, 147],
+    M1: [400, 105, 452, 140],
+    M2: [400, 145, 452, 182],
+    A0: [398, 183, 410, 250],
+    A1: [410, 183, 421, 250],
+    A2: [421, 183, 432, 250],
+    A3: [432, 183, 445, 250],
+    A4: [228, 172, 240, 240],
+    A5: [240, 172, 249, 240],
+    A6: [249, 172, 258, 240],
+    A7: [258, 172, 272, 240],
+};
+
+const percent = (value) => `${(value * 100).toFixed(3)}%`;
+const cropWidth = BOARD_CROP[2] - BOARD_CROP[0];
+const cropHeight = BOARD_CROP[3] - BOARD_CROP[1];
+const boardFrameStyle = { aspectRatio: `${cropWidth} / ${cropHeight}` };
+const boardPhotoStyle = {
+    left: percent(-BOARD_CROP[0] / cropWidth),
+    top: percent(-BOARD_CROP[1] / cropHeight),
+    width: percent(BOARD_PHOTO_SIZE[0] / cropWidth),
+};
+const spotStyle = ([left, top, right, bottom]) => ({
+    left: percent((left - BOARD_CROP[0]) / cropWidth),
+    top: percent((top - BOARD_CROP[1]) / cropHeight),
+    width: percent((right - left) / cropWidth),
+    height: percent((bottom - top) / cropHeight),
+});
+
+const BoardPhoto = ({ port }) => {
+    const spot = port && PORT_SPOTS[port];
+    return (
+        <div aria-hidden="true" className={styles.board}>
+            <div className={styles.boardFrame} style={boardFrameStyle}>
+                <img
+                    alt=""
+                    className={styles.boardPhoto}
+                    data-testid="studuino-port-settings-board"
+                    draggable={false}
+                    src={boardPhoto}
+                    style={boardPhotoStyle}
+                />
+                {spot ? (
+                    <span
+                        className={styles.boardSpot}
+                        data-port={port}
+                        data-testid="studuino-port-settings-board-spot"
+                        style={spotStyle(spot)}
+                    />
+                ) : null}
+            </div>
+        </div>
+    );
+};
+
+BoardPhoto.propTypes = {
+    port: PropTypes.string,
+};
+
+const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onToggle(port), [onToggle, port]);
+    const handlePoint = useCallback(() => onPoint(port), [onPoint, port]);
+    const handleLeave = useCallback(() => onPoint(null), [onPoint]);
     const name = intl.formatMessage(kind ? partMessages[kind] : messages.none);
     const content = (
         <>
@@ -126,6 +197,10 @@ const PortSlot = ({ expanded, kind, port, readOnly, onToggle }) => {
         }),
         'data-part': kind,
         'data-testid': `studuino-port-settings-port-${portTestId(port)}`,
+        onBlur: handleLeave,
+        onFocus: handlePoint,
+        onMouseEnter: handlePoint,
+        onMouseLeave: handleLeave,
     };
     if (readOnly) return <div {...common}>{content}</div>;
     return (
@@ -138,6 +213,7 @@ const PortSlot = ({ expanded, kind, port, readOnly, onToggle }) => {
 PortSlot.propTypes = {
     expanded: PropTypes.bool,
     kind: PropTypes.string.isRequired,
+    onPoint: PropTypes.func.isRequired,
     onToggle: PropTypes.func.isRequired,
     port: PropTypes.string.isRequired,
     readOnly: PropTypes.bool,
@@ -366,6 +442,8 @@ const StuduinoPortSettingsModal = ({
     onTogglePort,
 }) => {
     const intl = useIntl();
+    // 乗せている（フォーカスしている）ポートを、開いているポートより先に写真の上で示す
+    const [pointedPort, setPointedPort] = useState(null);
     const slots = (ports) =>
         ports.map((port) => (
             <PortSlot
@@ -374,6 +452,7 @@ const StuduinoPortSettingsModal = ({
                 kind={settings.ports[port] || ''}
                 port={port}
                 readOnly={readOnly}
+                onPoint={setPointedPort}
                 onToggle={onTogglePort}
             />
         ));
@@ -404,16 +483,7 @@ const StuduinoPortSettingsModal = ({
                 )}
                 <div className={styles.columns}>
                     <div className={styles.column}>{slots(OUTPUT_PORTS)}</div>
-                    <div aria-hidden="true" className={styles.board}>
-                        <img
-                            alt=""
-                            className={styles.boardImage}
-                            data-testid="studuino-port-settings-board"
-                            draggable={false}
-                            src={boardImage}
-                        />
-                        <img alt="" className={styles.boardPhoto} draggable={false} src={boardPhoto} />
-                    </div>
+                    <BoardPhoto port={pointedPort || (readOnly ? null : openPort)} />
                     <div className={styles.column}>{slots(INPUT_PORTS)}</div>
                 </div>
                 {!readOnly && openPort ? (

@@ -58,11 +58,30 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(screen.getByTestId('fake-modal-title')).toHaveTextContent('入出力の設定');
     });
 
-    test('shows the picture of the board (S15)', () => {
+    test('shows only the photo of the board (#2891)', () => {
         renderModal(makeVm());
         const board = screen.getByTestId('studuino-port-settings-board');
         expect(board.tagName).toBe('IMG');
         expect(board).toHaveAttribute('src');
+        // イラストを外し、本体の写真 1 枚だけにする
+        expect(board.closest('[aria-hidden]').querySelectorAll('img')).toHaveLength(1);
+    });
+
+    test('marks the place of the pressed or pointed port on the photo (#2891)', () => {
+        const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
+        renderModal(makeVm());
+        expect(spot()).toBeNull();
+        fireEvent.mouseEnter(port('d9'));
+        expect(spot()).toHaveAttribute('data-port', 'D9');
+        fireEvent.mouseLeave(port('d9'));
+        expect(spot()).toBeNull();
+        fireEvent.click(port('a0'));
+        expect(spot()).toHaveAttribute('data-port', 'A0');
+        // 乗せたポートが、開いたポートより先に出る
+        fireEvent.mouseEnter(port('m2'));
+        expect(spot()).toHaveAttribute('data-port', 'M2');
+        fireEvent.mouseLeave(port('m2'));
+        expect(spot()).toHaveAttribute('data-port', 'A0');
     });
 
     test('opens the tiles of the parts for the pressed port', () => {
@@ -200,6 +219,12 @@ describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
         fireEvent.click(screen.getByTestId('studuino-port-settings-close'));
         expect(onClose).toHaveBeenCalled();
         expect(getStuduinoSettings(vm.runtime).ports.M1).toBe('dc_motor');
+    });
+
+    test('marks the place of the pointed port on the photo', () => {
+        renderModal(makeVm(), { readOnly: true });
+        fireEvent.mouseEnter(port('a6'));
+        expect(screen.getByTestId('studuino-port-settings-board-spot')).toHaveAttribute('data-port', 'A6');
     });
 
     test('closes with x without asking', () => {

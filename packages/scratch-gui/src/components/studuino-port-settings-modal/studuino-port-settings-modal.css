@@ -130,26 +130,36 @@ button.slot:hover {
     border: 1px dashed $ui-black-transparent;
 }
 
-/* 基板の絵（ポートの名前が読める大きさ。絵は 2 倍の解像度で持つ）と本体の写真 */
+/* 本体の写真（写真の中の基板だけを切り抜く。位置は jsx の BOARD_CROP）と、ポートの位置の枠 */
 .board {
     flex: 0 0 10rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.375rem;
 }
 
-.board-image,
-.board-photo {
-    display: block;
+.board-frame {
+    position: relative;
     width: 100%;
+    overflow: hidden;
+    border-radius: 0.25rem;
+}
+
+.board-photo {
+    position: absolute;
+    display: block;
+    max-width: none;
     height: auto;
     user-select: none;
 }
 
-.board-photo {
-    width: 6rem;
-    border-radius: 0.25rem;
+.board-spot {
+    position: absolute;
+    /* D の 1 行は写真の上で数 px しかないので、枠の線は外側に出して中を潰さない */
+    box-sizing: content-box;
+    margin: -2px 0 0 -2px;
+    border: 2px solid $looks-secondary;
+    border-radius: 0.1875rem;
+    background-color: $looks-light-transparent;
+    box-shadow: 0 0 0 2px $ui-white;
+    pointer-events: none;
 }
 
 /* 開いたポートの部品のタイル */
