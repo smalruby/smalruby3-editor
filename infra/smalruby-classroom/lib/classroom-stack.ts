@@ -1067,15 +1067,17 @@ export class ClassroomStack extends cdk.Stack {
     if (customDomain && zone && domainName && certificate) {
       const subdomain = customDomain.replace(`.${parentZoneName}`, '');
 
+      const aliasTarget = route53.RecordTarget.fromAlias(
+        new route53Targets.ApiGatewayv2DomainProperties(
+          domainName.regionalDomainName,
+          domainName.regionalHostedZoneId,
+        ),
+      );
+
       new route53.ARecord(this, 'ApiAliasRecord', {
         zone,
         recordName: subdomain,
-        target: route53.RecordTarget.fromAlias(
-          new route53Targets.ApiGatewayv2DomainProperties(
-            domainName.regionalDomainName,
-            domainName.regionalHostedZoneId,
-          )
-        ),
+        target: aliasTarget,
       });
 
       // 親のゾーン（smalruby.app）にも同じ名前の ALIAS と証明書の検証 CNAME を書く（#2876）。
@@ -1089,12 +1091,7 @@ export class ClassroomStack extends cdk.Stack {
         new ExtraZoneRecords(this, 'ExtraZoneRecords', {
           zoneName: extraZoneName,
           domainName: customDomain,
-          target: route53.RecordTarget.fromAlias(
-            new route53Targets.ApiGatewayv2DomainProperties(
-              domainName.regionalDomainName,
-              domainName.regionalHostedZoneId,
-            ),
-          ),
+          target: aliasTarget,
           certificate,
         });
       }
