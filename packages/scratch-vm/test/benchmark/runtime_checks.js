@@ -369,7 +369,10 @@ const main = async () => {
     console.log('| ブロック | チェックなし | チェックあり | 差 |');
     console.log('|---|---:|---:|---:|');
     for (const { opcode, offNs, onNs } of await measurePrimitives()) {
-        console.log(`| \`${opcode}\` | ${offNs.toFixed(0)} | ${onNs.toFixed(0)} | +${(onNs - offNs).toFixed(0)} |`);
+        const diff = onNs - offNs;
+        console.log(
+            `| \`${opcode}\` | ${offNs.toFixed(0)} | ${onNs.toFixed(0)} | ${diff >= 0 ? '+' : ''}${diff.toFixed(0)} |`,
+        );
     }
 };
 

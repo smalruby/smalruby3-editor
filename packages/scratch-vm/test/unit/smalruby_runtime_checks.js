@@ -636,6 +636,9 @@ const SAMPLE_VALUES = [
     'abs',
 ];
 
+const RAND_N_MARKER = '@ruby:rand:n';
+const TO_I_MARKER = '@ruby:method:to_i';
+
 const listUtil = (length) => {
     const list = { name: 'A', value: new Array(length).fill('x') };
     return { target: { lookupOrCreateList: () => list }, thread: null };
@@ -677,12 +680,16 @@ test('QUIET: the short cut never skips a violation', (t) => {
     };
     t.same(Object.keys(QUIET).sort(), Object.keys(argsOf).sort(), 'every short cut is tried');
     let quiet = 0;
-    let skipped = [];
+    const skipped = [];
     for (const opcode of Object.keys(argsOf)) {
         for (const a of SAMPLE_VALUES) {
             for (const b of SAMPLE_VALUES) {
-                for (const util of utils) {
-                    const args = argsOf[opcode](a, b);
+                // The blocks of a calculation carry the markers of 乱数(n) and 整数(x), so C7 and C5 can report them.
+                const utilsOf = opcode.startsWith('data_')
+                    ? () => utils
+                    : (args) => [utilWithBlock(args, 'b', `${RAND_N_MARKER}\n${TO_I_MARKER}`)];
+                const args = argsOf[opcode](a, b);
+                for (const util of utilsOf(args)) {
                     if (!QUIET[opcode](args, util)) continue;
                     quiet += 1;
                     if (anyViolation(opcode, args, util)) skipped.push([opcode, a, b]);
@@ -692,6 +699,31 @@ test('QUIET: the short cut never skips a violation', (t) => {
     }
     t.same(skipped.slice(0, 5), [], 'no violation is skipped');
     t.ok(quiet > 0, 'the short cut is taken');
+    t.end();
+});
+
+test('QUIET: the checks on the blocks with a short cut are the ones it was written for', (t) => {
+    // A new check on one of these blocks must make its short cut say false for what it reports:
+    // update QUIET (and the values above) first, then this list.
+    const watching = {};
+    for (const opcode of Object.keys(QUIET)) {
+        watching[opcode] = CHECKS.filter((check) => check.opcodes[opcode]).map((check) => check.id);
+    }
+    t.same(watching, {
+        operator_add: ['C4'],
+        operator_subtract: ['C4'],
+        operator_multiply: ['C4'],
+        operator_divide: ['C3', 'C4'],
+        operator_mod: ['C3', 'C4'],
+        operator_mathop: ['C5', 'C6'],
+        operator_random: ['C7'],
+        operator_letter_of: ['C1', 'C2'],
+        data_itemoflist: ['C1', 'C2'],
+        data_replaceitemoflist: ['C1', 'C2'],
+        data_deleteoflist: ['C1', 'C2'],
+        data_insertatlist: ['C1', 'C2', 'C8'],
+        data_addtolist: ['C8'],
+    });
     t.end();
 });
 
