@@ -110,6 +110,14 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 ## enroll モデル — 開発者個人ごとの daemon と担当者ベースの取り分け
 
 プロジェクトに携わる**開発者個人個人が自分の autopilot（daemon）を起動する**運用を想定する。
+
+**autopilot は devcontainer（devpod）の中でだけ起動する。ホストでは起動しない**（#2923）。
+ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
+autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+`autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
+理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
+環境変数などで外す口は作らない。
 daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）を渡すと:
 
 - **自分がオーナーの item だけ**を処理する。オーナー = **assignee の辞書順先頭**

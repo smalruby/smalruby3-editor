@@ -4713,7 +4713,32 @@ function humanWaitRows(items, opts = {}) {
     });
 }
 
+/**
+ * devcontainer の外（ホスト）では autopilot を起動しない（#2923）。
+ * ホストには本番のデータ・admin の権限・cdk deploy の資格がある。公開リポジトリの文を読んで動く
+ * autopilot をそこで動かさない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+ * 外せる口（環境変数）は作らない。印が無いときは外とみなす（安全側）。
+ * @param {{dockerenvExists?:boolean, env?:object}} [input] /.dockerenv があるか・環境変数
+ * @returns {{inside:boolean, reason:(string|null)}}
+ */
+function containerGuard(input = {}) {
+    const env = input.env || {};
+    const inside = input.dockerenvExists === true || env.DEVPOD === 'true' || env.REMOTE_CONTAINERS === 'true';
+    if (inside) return { inside: true, reason: null };
+    return {
+        inside: false,
+        reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
+            '（/.dockerenv も DEVPOD=true も REMOTE_CONTAINERS=true もありません）。' +
+            'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
+    };
+}
+
+/** containerGuard で止めたときの終了コード（EX_CONFIG。supervise はこの前に確かめるので再起動しない・#2923）。 */
+const CONTAINER_GUARD_EXIT_CODE = 78;
+
 module.exports = {
+    containerGuard,
+    CONTAINER_GUARD_EXIT_CODE,
     MAX_MONITOR_NOTE,
     monitorQuestionsMarker,
     monitorAnswerMarker,
