@@ -25,6 +25,9 @@ const DNCL_BLOCKS_OWNER = 'smalruby-dncl-blocks';
 const DNCL_RUNTIME_WARNING_OWNER = 'smalruby-dncl-runtime-warning';
 // Monaco marker owner for the warnings of a run of the Ruby tab (Issue #2915).
 const RUBY_RUNTIME_WARNING_OWNER = 'smalruby-ruby-runtime-warning';
+// Monaco marker owner for the reads of a variable that is never assigned, checked while the
+// student writes in the Ruby tab (Issue #2917).
+const RUBY_UNASSIGNED_VARIABLE_OWNER = 'smalruby-ruby-unassigned-variable';
 // The pale paper color of the Japanese tab's editor. The same value as the design token
 // $color-japanese-paper (src/css/smalruby-tokens.css): Monaco takes its theme colors in JS.
 const JAPANESE_PAPER_COLOR = '#fbf7ec';
@@ -43,5 +46,6 @@ export {
     DNCL_BLOCKS_OWNER,
     DNCL_RUNTIME_WARNING_OWNER,
     RUBY_RUNTIME_WARNING_OWNER,
+    RUBY_UNASSIGNED_VARIABLE_OWNER,
     JAPANESE_PAPER_COLOR,
 };

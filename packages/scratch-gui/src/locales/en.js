@@ -1800,6 +1800,8 @@ export default {
     'gui.dnclCodeTabProblem.next': 'Next',
     'gui.rubyTab.dnclDoubleSlashHint':
         'In Smalruby, // is not a comment (it is integer division). Use # for comments.',
+    'gui.rubyTab.unassignedVariableHint':
+        '{name}: {name} is never given a value. Is the name misspelled? Ruby in Smalruby reads a variable that is never given a value as 0 (a list as empty).',
     'gui.rubyTab.dnclStringArithmeticHint':
         'With a string, - * / are worked out from the left, so "a" + x - 1 subtracts from the string "a" + x. Put the number part in parentheses, like "a" + (x - 1).',
     'gui.rubyTab.dnclArrayIndexHint':

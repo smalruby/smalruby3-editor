@@ -76,6 +76,7 @@ import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { containsV1Code } from '../lib/ruby-to-blocks-converter/v1-detection';
+import { assignedOutsideCode, findUnassignedReads } from '../lib/ruby-unassigned-variables';
 import {
     hideSmalrubyConsole,
     loadSmalrubyConsoleExtension,
@@ -129,6 +130,7 @@ import {
     DNCL_SLASH_COMMENT_OWNER,
     DNCL_STRING_ARITHMETIC_OWNER,
     DNCL_BLOCKS_OWNER,
+    RUBY_UNASSIGNED_VARIABLE_OWNER,
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
@@ -196,6 +198,9 @@ const loadAutoCorrectSettings = () => {
 // How long the Japanese tab waits after the last key before it checks that the program can become
 // blocks (Issue #2547): the check converts the whole program, so it is not done on every key.
 const JAPANESE_BLOCKS_CHECK_DELAY_MS = 500;
+// How long the Ruby tab waits after the last key before it looks for the reads of a variable that
+// is never assigned (Issue #2917), so that a name being typed is not told.
+const UNASSIGNED_CHECK_DELAY_MS = 500;
 
 /**
  * How the auto-correct reads the code: in the Japanese tab, `「…」` is a string
@@ -2177,6 +2182,46 @@ const RubyTab = (props) => {
         }));
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_STRING_ARITHMETIC_OWNER, markers);
     }, [dnclMode, dnclDisplayCode, intl]);
+
+    // A read of `@a` / `$a` that the program never assigns is likely a misspelled name: the
+    // converter makes a new variable and it reads as 0. Tell it where it is written, a moment
+    // after the last key (Issue #2917). The markers use their own owner so clearing conversion
+    // errors keeps them.
+    useEffect(() => {
+        if (!editorMounted || !editorRef.current || !monacoRef.current) return;
+        const model = editorRef.current.getModel();
+        if (!model) return;
+        const prism = getPrism();
+        const target = rubyCode.target;
+        if (dnclMode || !prism || !target) {
+            monacoRef.current.editor.setModelMarkers(model, RUBY_UNASSIGNED_VARIABLE_OWNER, []);
+            return;
+        }
+        const code = rubyCode.code;
+        const timer = setTimeout(() => {
+            if (!editorRef.current || editorRef.current.getModel() !== model) return;
+            const reads = findUnassignedReads(prism, code, { assignedElsewhere: assignedOutsideCode(vm, target) });
+            const markers = reads
+                .filter((read) => read.line <= model.getLineCount())
+                .map((read) => ({
+                    startLineNumber: read.line,
+                    startColumn: read.startColumn,
+                    endLineNumber: read.line,
+                    endColumn: read.endColumn,
+                    message: intl.formatMessage(
+                        {
+                            id: 'gui.rubyTab.unassignedVariableHint',
+                            defaultMessage:
+                                '{name}: {name} is never given a value. Is the name misspelled? Ruby in Smalruby reads a variable that is never given a value as 0 (a list as empty).',
+                        },
+                        { name: read.name },
+                    ),
+                    severity: monacoRef.current.MarkerSeverity.Warning,
+                }));
+            monacoRef.current.editor.setModelMarkers(model, RUBY_UNASSIGNED_VARIABLE_OWNER, markers);
+        }, UNASSIGNED_CHECK_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [vm, rubyCode.code, rubyCode.target, dnclMode, prismReady, editorMounted, intl]);
 
     // DNCL that makes no Ruby is told on its lines, whether it was typed or
     // shown from blocks: the post-test loop (Issue #1626), the Ruby commands

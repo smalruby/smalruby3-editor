@@ -1,0 +1,186 @@
+// === Smalruby: This file is Smalruby-specific (reads of a variable that is never assigned, issue #2917) ===
+//
+// Reading `@sccore` when `@score` is meant does not stop the program: the converter makes a new
+// variable `sccore` and the VM reads it as 0 (a list as empty). The Ruby tab tells such a read on
+// its place in the editor while the student writes (docs/ruby-editor/README.md). It is checked in
+// the code, not while the program runs, since the VM cannot tell a new variable from one that is
+// read before another script sets it, and the values stay from the last run.
+import { forEachNode, nodeTypeName } from './ruby-to-blocks-converter/node-walk';
+
+const READ_TYPES = new Set(['InstanceVariableReadNode', 'GlobalVariableReadNode']);
+const WRITE_TYPES = new Set(
+    ['Write', 'OperatorWrite', 'OrWrite', 'AndWrite', 'Target'].flatMap((kind) => [
+        `InstanceVariable${kind}Node`,
+        `GlobalVariable${kind}Node`,
+    ]),
+);
+// The methods that change a list (or a hash) in place: `@list.push(1)` gives the list its items.
+const CHANGING_METHODS = new Set([
+    '<<',
+    '[]=',
+    'push',
+    'append',
+    'unshift',
+    'prepend',
+    'insert',
+    'concat',
+    'replace',
+    'store',
+    'delete',
+    'delete_at',
+    'clear',
+    'pop',
+    'shift',
+]);
+const ATTRIBUTE_METHODS = new Set(['attr_accessor', 'attr_writer', 'attr_reader']);
+// The Scratch blocks that set a variable or change a list.
+const VARIABLE_WRITERS = new Set(['data_setvariableto', 'data_changevariableby']);
+const LIST_WRITERS = new Set([
+    'data_addtolist',
+    'data_deleteoflist',
+    'data_deletealloflist',
+    'data_insertatlist',
+    'data_replaceitemoflist',
+]);
+
+/**
+ * The names of the attributes of `attr_accessor :a, :b` (`@a`, `@b`), which the class declares.
+ * @param {object} node - A CallNode.
+ * @returns {Array<string>} The names, with `@`.
+ */
+const attributeNamesOf = (node) => {
+    if (node.receiver || !ATTRIBUTE_METHODS.has(node.name) || !node.arguments_) return [];
+    return node.arguments_.arguments_
+        .filter((arg) => nodeTypeName(arg) === 'SymbolNode' && arg.unescaped)
+        .map((arg) => `@${typeof arg.unescaped === 'string' ? arg.unescaped : arg.unescaped.value}`);
+};
+
+/**
+ * The line and the columns (1-based, in characters) of a node of the source.
+ * @param {Uint8Array} bytes - The source in UTF-8 (prism counts in bytes).
+ * @param {object} location - The location of the node.
+ * @param {number} location.startOffset - Where the node starts, in bytes.
+ * @param {number} location.length - How long the node is, in bytes.
+ * @returns {{line: number, startColumn: number, endColumn: number}} Where the node is.
+ */
+const placeOf = (bytes, { startOffset, length }) => {
+    const decoder = new TextDecoder();
+    const before = decoder.decode(bytes.subarray(0, startOffset));
+    const text = decoder.decode(bytes.subarray(startOffset, startOffset + length));
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const line = before.split('\n').length;
+    const startColumn = before.length - lineStart + 1;
+    return { line, startColumn, endColumn: startColumn + text.length };
+};
+
+/**
+ * The reads of an instance variable (`@a`) or a global variable (`$a`) that the code never assigns
+ * (`@a = 1`, a multiple assignment, `@a += 1`, `@list.push(1)`, `attr_accessor :a`, `self.a = 1`).
+ * @param {object} prism - The prism parser (`loadPrism`).
+ * @param {string} code - The Ruby code.
+ * @param {object} [options] - The options.
+ * @param {function(string): boolean} [options.assignedElsewhere] - Whether a name (`@a`, `$a`) is
+ *     given a value outside the code: another sprite sets it, or it already has a value.
+ * @returns {Array<object>} `{name, line, startColumn, endColumn}` of each read, in the order of the
+ *     code. Empty when the code cannot be read.
+ */
+const findUnassignedReads = (prism, code, { assignedElsewhere = () => false } = {}) => {
+    if (!prism || !code) return [];
+    let result;
+    try {
+        result = prism.parse(code);
+    } catch (e) {
+        return [];
+    }
+    if (!result || !result.value || (result.errors && result.errors.length > 0)) return [];
+    const assigned = new Set();
+    const reads = [];
+    // Reads that change a list in place (`@list.push(1)`): they assign, they are not told.
+    const changing = new Set();
+    forEachNode(result.value, {
+        enter(node, type) {
+            if (WRITE_TYPES.has(type)) {
+                assigned.add(node.name);
+            } else if (READ_TYPES.has(type)) {
+                reads.push(node);
+            } else if (type === 'CallNode') {
+                const receiver = node.receiver;
+                if (receiver && READ_TYPES.has(nodeTypeName(receiver)) && CHANGING_METHODS.has(node.name)) {
+                    assigned.add(receiver.name);
+                    changing.add(receiver);
+                } else if (
+                    receiver &&
+                    nodeTypeName(receiver) === 'SelfNode' &&
+                    node.name.endsWith('=') &&
+                    node.name !== '==' &&
+                    node.name !== '[]='
+                ) {
+                    assigned.add(`@${node.name.slice(0, -1)}`);
+                }
+                attributeNamesOf(node).forEach((name) => assigned.add(name));
+            }
+        },
+    });
+    const bytes = new TextEncoder().encode(code);
+    return reads
+        .filter((node) => !changing.has(node) && !assigned.has(node.name) && !assignedElsewhere(node.name))
+        .map((node) => ({ name: node.name, ...placeOf(bytes, node.location) }));
+};
+
+/**
+ * Whether a value is what a new variable has: 0 (or empty) for a variable, no items for a list.
+ * @param {*} value - The value.
+ * @returns {boolean} true when it is the value of a new variable.
+ */
+const isNewValue = (value) => {
+    if (Array.isArray(value)) return value.length === 0;
+    return value === 0 || value === '0' || value === '';
+};
+
+/**
+ * Whether the mesh extension is loaded: the other computers of the group may set the variables of
+ * the stage (scratch3_mesh_v2).
+ * @param {object} runtime - The VM runtime.
+ * @returns {boolean} true when it is loaded.
+ */
+const meshLoaded = (runtime) =>
+    Array.isArray(runtime._blockInfo) &&
+    runtime._blockInfo.some((info) => info.id === 'meshV2' || info.id === 'mesh');
+
+/**
+ * Whether a name of the Ruby of a target is given a value outside its code: the variable already
+ * has a value (a run before, the slider of the stage), or, for a variable of the stage (`$a`),
+ * another sprite's blocks set it or the mesh may.
+ * @param {object} vm - The VM.
+ * @param {object} target - The target the editor shows.
+ * @returns {function(string): boolean} Whether a name (`@a`, `$a`) is given a value elsewhere.
+ */
+const assignedOutsideCode = (vm, target) => {
+    const runtime = vm.runtime;
+    const stage = runtime.getTargetForStage ? runtime.getTargetForStage() : null;
+    return (name) => {
+        const global = name[0] === '$';
+        const varName = name.slice(1);
+        const owner = global ? stage : target;
+        if (owner) {
+            const has = Object.values(owner.variables || {}).some(
+                (variable) => variable.name === varName && !isNewValue(variable.value),
+            );
+            if (has) return true;
+        }
+        if (!global) return false;
+        if (meshLoaded(runtime)) return true;
+        return runtime.targets.some((other) => {
+            if (!other.isOriginal || (target && other.id === target.id)) return false;
+            const blocks = other.blocks._blocks || {};
+            return Object.values(blocks).some((block) => {
+                const fields = block.fields || {};
+                if (VARIABLE_WRITERS.has(block.opcode)) return fields.VARIABLE && fields.VARIABLE.value === varName;
+                if (LIST_WRITERS.has(block.opcode)) return fields.LIST && fields.LIST.value === varName;
+                return false;
+            });
+        });
+    };
+};
+
+export { assignedOutsideCode, findUnassignedReads, isNewValue };
