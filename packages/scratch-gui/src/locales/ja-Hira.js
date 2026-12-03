@@ -2180,6 +2180,8 @@ export default {
     'gui.dnclCodeTabProblem.next': 'つぎへ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（せいすうのわりざんです）。コメントには # をつかってください。',
+    'gui.rubyTab.unassignedVariableHint':
+        '{name}: {name} にはいちどもだいにゅうしていません。なまえをまちがえていませんか。スモウルビーの Ruby では、だいにゅうしていないへんすうは 0（リストはから）としてよみます。',
     'gui.rubyTab.dnclStringArithmeticHint':
         'もじれつと - * / をつかうと、ひだりからじゅんにけいさんされます。"a" + x - 1 は、もじれつ "a" + x から 1 をひきます。かずのけいさんは "a" + (x - 1) のようにかっこでかこんでください。',
     'gui.rubyTab.dnclArrayIndexHint':
