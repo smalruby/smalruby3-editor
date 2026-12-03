@@ -193,38 +193,24 @@ init-firewall: verify OK: github reachable
 init-firewall: verify OK: example.com blocked
 ```
 
-手動で張り直す / 状態を見るには、**ホストから** `devpod ssh --command` で入る（対話のシェルと autopilot は
-firewall を変える権限 `CAP_NET_ADMIN` を外してあるので、中からは張り直せない。下の「firewall を変える権限」）:
+手動で張り直す / 状態を見るには (コンテナ内、root):
 
 ```bash
-devpod ssh smalruby3-editor --command '/app/.devcontainer/init-firewall.sh'          # 張り直す
-devpod ssh smalruby3-editor --command 'ipset list allowed-dst | head'                # 許可宛先を確認
-devpod ssh smalruby3-editor --command 'iptables -L OUTPUT -n --line-numbers'         # ルールを確認
+.devcontainer/init-firewall.sh          # 張り直す
+ipset list allowed-dst | head           # 許可宛先を確認
+iptables -L OUTPUT -n --line-numbers    # ルールを確認
 ```
 
-### firewall を変える権限（CAP_NET_ADMIN）
+### firewall で守れるもの・守れないもの
 
-コンテナは firewall を張るために `CAP_NET_ADMIN` / `CAP_NET_RAW` 付きで動き、中の処理は root で動く。
-そのままだと、公開リポジトリの文に操られた Claude（autopilot の worker や対話の Claude）が
-`iptables -P OUTPUT ACCEPT` の 1 行で firewall を消せる（脅威の洗い出しの T16）。そこで:
+firewall は「うっかりの持ち出し」（依存のパッケージが知らない宛先へ送るなど）を止めるもので、乗っ取りを止めるものではない。
+コンテナの中は root で動き、`CAP_NET_ADMIN` も持つので、操られた Claude は firewall を消せる。消さなくても、許可している
+AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで外へ出られる。
 
-- 対話のシェル: `post-create.sh` が `~/.bash_profile` の先頭に、ログインのはじめに `setpriv` で
-  2 つの権限を bounding set から外して入り直す行を書く。外したあとは root でも取り戻せない。
-- autopilot: `tools/autopilot/bin/autopilot-supervise` が起動のはじめに同じことをする。
-- firewall を張るのは `postStartCommand`（devpod が別に流すので権限を持つ）と、ホストからの `devpod ssh --command` だけ。
-- ホストの `bin/devpod-up-checked` は、`init-firewall.sh` と `firewall-allow.local` が書きかえられていないかを起動の前に確かめる。
-- 入り直すのは対話の SSH ログイン（`SSH_TTY` あり・対話のシェル・`-c` のコマンドなし）のときだけ。devpod が起動のときに
-  環境を読む `bash -lic env` や postStartCommand では入り直さない（入り直すと元のコマンドを落として止まり、
-  `init-firewall.sh` も権限を失って張れなくなる）。
-- **これで止まるのは 1 行で消す道まで。** コンテナの root は、ログインの設定（`~/.bash_profile`・`/etc/profile`）・
-  `setpriv`・`iptables`・devpod の ssh の口（`/usr/local/bin/devpod`）・`init-firewall.sh` を書きかえられる。
-  次に権限付きで何かが動くとき（次のログイン・コンテナの起動・5 分ごとの再解決のループ・ホストからの `devpod ssh --command`）に、
-  その書きかえが権限付きで動けば firewall は消せる。コンテナの中の firewall は、コンテナの root からは守りきれない。
-  根本の直し（firewall をコンテナの外に出す）は別の Issue で扱う。
-
-firewall は「うっかりの持ち出し」を止めるもので、決めた攻撃者を止めるものではない。許可しているのは GitHub・npm と、
-AWS の地域の範囲の全体（EC2・S3・CloudFront を含む）で、DNS も Docker の resolver がどの名前でも引くので、
-攻撃者が用意した AWS の上の受け口や DNS の問い合わせには出られる。守りの中心は「コンテナに盗まれて困るものを置かない」こと。
+方針（2026-12-04 に人間と決めた）: **乗っ取られたときの外への不正な通信と、コンテナの中のデータの持ち出しは許容する。**
+そのかわり、コンテナには機密を極力置かず、置いた鍵・トークンは取られる前提で、事後にローテーションする
+（手順は `.claude/rules/host-handoff.md` の「取られたときの事後対応」）。ホストへ抜ける道（T14）は許容しないので、
+ホストの `bin/devpod-up-checked` は `init-firewall.sh` などのホストで動きうるファイルを起動の前に確かめる。
 
 ### 既存コンテナへの反映 / 一時無効化
 

@@ -2064,10 +2064,8 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 - これで守れるのは「worker がうっかり個人のトークンを使わない」ところまで。worker は root で動くので、daemon の
   `/proc/<pid>/environ` などからは読める。そこで、コンテナの `GH_TOKEN` そのものを**公開リポジトリを読むだけの PAT**にし、
   `~/.config/gh` もマウントしない（`.devcontainer/README.md`）。読まれても、公開の情報しか読めない。
-- **worker から firewall を変える権限を外す**（脅威 T16）。devcontainer は firewall を張るために `CAP_NET_ADMIN` 付きで
-  動くので、root の worker は `iptables` で firewall を消せる。`autopilot-supervise` は起動のはじめに
-  `setpriv` で `CAP_NET_ADMIN` / `CAP_NET_RAW` を bounding set から外して入り直すので、その下の daemon と worker は
-  root でも取り戻せない。firewall を張り直すのは、コンテナの起動か、ホストからの `devpod ssh --command`。
+- コンテナの中は取られる前提で扱う（`.claude/rules/host-handoff.md` の「方針」）。worker が firewall を消すことや、中のデータを
+  持ち出すことは許容し、鍵・トークンは事後にローテーションする。
 
 ---
 

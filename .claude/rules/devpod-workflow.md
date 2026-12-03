@@ -68,8 +68,8 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 - 詰まったら `curl -v <url>` で弾かれた宛先を特定し、`init-firewall.sh` の
   `EXTRA_HOSTS`(全員)か `.devcontainer/firewall-allow.local`(自分だけ・gitignored)に足す。
   `firewall-allow.local` を変えたら、ホストの控え（`~/.config/smalruby-devcontainer/firewall-allow.local`）も同じにする。
-- **対話のシェルと autopilot は firewall を変える権限（`CAP_NET_ADMIN`）を持たない**（操られた Claude が firewall を消せないように・T16）。
-  張り直しは、コンテナの起動か、ホストからの `devpod ssh smalruby3-editor --command '/app/.devcontainer/init-firewall.sh'`。
+- firewall は「うっかりの持ち出し」を止めるもので、乗っ取りは止めない（root が消せる）。乗っ取られたときの外への通信と
+  データの持ち出しは許容し、鍵・トークンは事後にローテーションする（`.claude/rules/host-handoff.md` の「方針」）。
 - 既存の自分の `devcontainer.json` には `runArgs` (`--cap-add=NET_ADMIN/NET_RAW`) と
   `postStartCommand` を手で追記し、devcontainer を rebuild する。
 - 手順・検証・追加方法の詳細は `.devcontainer/README.md`「egress allowlist firewall」。
@@ -353,7 +353,7 @@ egress allowlist で宛先が弾かれている可能性が高い (ビルド時�
 
 - 起動ログ末尾の `init-firewall: applied` / `verify OK` 行を確認
 - 弾かれた宛先を `curl -v <url>` で特定し、`init-firewall.sh` の `EXTRA_HOSTS` か
-  `.devcontainer/firewall-allow.local` に追加 → ホストから `devpod ssh <workspace> --command '/app/.devcontainer/init-firewall.sh'` (再起動でも可)
+  `.devcontainer/firewall-allow.local` に追加 → `init-firewall.sh` 再実行 (再起動でも可)
 - 一時的に切り分けたいときは `postStartCommand` をコメントアウトして無 firewall で再現確認
 - 詳細は `.devcontainer/README.md`「egress allowlist firewall」
 
@@ -393,7 +393,7 @@ egress firewall は原因ではない（止めるのは外向きの通信だけ�
 
 Debian のリポジトリ（`deb.debian.org` / `security.debian.org`）は allowlist に無い。
 `init-firewall.sh` の `EXTRA_HOSTS`（自分だけなら `.devcontainer/firewall-allow.local`）に足して
-ホストから `init-firewall.sh` を流し直し、**すぐに** apt を流す（CDN の IP が変わるので、時間を置くとまた繋がらない）。
+`init-firewall.sh` を流し直し、**すぐに** apt を流す（CDN の IP が変わるので、時間を置くとまた繋がらない）。
 
 ## 参考
 

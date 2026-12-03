@@ -44,27 +44,6 @@ if [[ ! -d "${PLUGINS_DIR}/tmux-sensible" ]]; then
 fi
 
 
-# ----- 対話のシェルから firewall を変える権限を外す -----
-# コンテナは firewall を張るために NET_ADMIN 付きで動く。対話のシェル（と、その中の Claude・tmux・
-# autopilot）は root なので、外さないと操られた Claude が firewall を消せる。ログインのはじめに
-# bounding set から外して入り直す（外したあとは root でも取り戻せない）。firewall を張り直すのは、
-# コンテナの起動（postStartCommand）か、ホストからの `devpod ssh <workspace> --command ...`（下の README）。
-# tmux の自動アタッチより前に置く（tmux のサーバーが権限を持ったまま立つと、そこから開く窓も持つ）。
-# 対話の SSH ログイン（SSH_TTY あり・対話のシェル）のときだけ入り直す。devpod は起動のときに
-# `bash -lic env` のような形で環境を読み、postStartCommand も流す。そこで入り直すと、元のコマンドを
-# 落として入力待ちで止まる・init-firewall.sh が権限を失って張れない、になる。
-CAP_DROP='# Drop the firewall capabilities from interactive shells (devpod devcontainer)
-if [[ -n "${SSH_TTY:-}" && $- == *i* && -z "${BASH_EXECUTION_STRING:-}" ]] && command -v setpriv &>/dev/null \
-    && capsh --has-b=cap_net_admin >/dev/null 2>&1; then
-    exec setpriv --bounding-set=-net_admin,-net_raw --inh-caps=-net_admin,-net_raw -- bash -l
-fi
-'
-if ! grep -q 'Drop the firewall capabilities' "${HOME}/.bash_profile" 2>/dev/null; then
-    { printf '%s\n' "${CAP_DROP}"; cat "${HOME}/.bash_profile" 2>/dev/null || true; } > "${HOME}/.bash_profile.new"
-    mv "${HOME}/.bash_profile.new" "${HOME}/.bash_profile"
-    echo "post-create: interactive shells drop CAP_NET_ADMIN / CAP_NET_RAW"
-fi
-
 # ----- SSH ログイン時の tmux 自動アタッチ -----
 # SSH_TTY が set されている（対話ログイン）ときだけ tmux に入る。
 # `devpod ssh -- command` のような非対話実行には干渉しない。

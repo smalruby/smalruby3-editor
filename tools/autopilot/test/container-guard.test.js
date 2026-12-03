@@ -134,32 +134,3 @@ test('autopilot-supervise: daemon が exit 78（コンテナの外）なら再�
     assert.equal(r.launches, 1);
     assert.match(r.out, /exit 78/);
 });
-
-// worker（root）が firewall を消せないよう、supervisor は CAP_NET_ADMIN を bounding set から外してから
-// daemon を起動する（脅威の洗い出しの T16）。権限を持たない環境（CI など）では確かめようがないので飛ばす。
-const canDropNetAdmin = spawnSync('bash', ['-c', 'command -v setpriv && capsh --has-b=cap_net_admin'], {
-    stdio: 'ignore',
-}).status === 0;
-test('autopilot-supervise: daemon から CAP_NET_ADMIN を外す', { skip: !canDropNetAdmin }, () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-caps-'));
-    const marker = path.join(dir, 'caps');
-    const stub = path.join(dir, 'daemon-stub.sh');
-    fs.writeFileSync(
-        stub,
-        `#!/usr/bin/env bash\nif capsh --has-b=cap_net_admin >/dev/null 2>&1; then echo kept; else echo dropped; fi > ${marker}\n`,
-        { mode: 0o755 },
-    );
-    const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-    spawnSync(path.join(repo, 'tools/autopilot/bin/autopilot-supervise'), [], {
-        encoding: 'utf8',
-        env: {
-            ...process.env,
-            AUTOPILOT_LOG: path.join(dir, 'daemon.log'),
-            AUTOPILOT_DAEMON_CMD: stub,
-            AUTOPILOT_CONTAINER_CHECK_CMD: 'true',
-        },
-    });
-    const got = fs.readFileSync(marker, 'utf8').trim();
-    fs.rmSync(dir, { recursive: true, force: true });
-    assert.equal(got, 'dropped');
-});
