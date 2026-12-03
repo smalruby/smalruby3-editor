@@ -3,9 +3,10 @@
 // The panel under the editor of the Ruby tab (docs/design-system/components/runtime-warnings.md):
 // one row for the same check on the same line of the same sprite, with a count. Pressing the tag
 // of the sprite or the line goes to that line, selecting the sprite when the editor shows another.
+// "▸ そのときの値" opens the values the block read and the methods it was called from under the row.
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import styles from './ruby-runtime-warnings.css';
 
@@ -42,6 +43,35 @@ const messages = defineMessages({
         defaultMessage: 'Go to line {line} of {sprite}',
         description: 'The tooltip of a runtime warning in the panel of the Ruby tab',
     },
+    showValues: {
+        id: 'gui.rubyRuntimeWarnings.showValues',
+        defaultMessage: 'Values at that time',
+        description:
+            'The button of a runtime warning of the Ruby tab that opens the values of the variables when the warning was told, and the title of what it opens',
+    },
+    hideValues: {
+        id: 'gui.rubyRuntimeWarnings.hideValues',
+        defaultMessage: 'Hide the values',
+        description: 'The button of a runtime warning of the Ruby tab that closes the values it opened',
+    },
+    callers: {
+        id: 'gui.rubyRuntimeWarnings.callers',
+        defaultMessage: 'Called from (innermost first)',
+        description:
+            'The title of the methods a runtime warning of the Ruby tab was called from, the innermost method first',
+    },
+    listLength: {
+        id: 'gui.rubyRuntimeWarnings.listLength',
+        defaultMessage: '{value} ({count} items)',
+        description:
+            'The value of a list in the values of a runtime warning of the Ruby tab, such as "[1, 2] (2 items)"',
+    },
+    callerAt: {
+        id: 'gui.rubyRuntimeWarnings.callerAt',
+        defaultMessage: '{code}  line {line}',
+        description:
+            'A method a runtime warning of the Ruby tab was called from: its line of Ruby and the number of the line, such as "def accuracy(hits, shots)  line 4"',
+    },
 });
 
 /**
@@ -67,6 +97,66 @@ WarningText.propTypes = {
 };
 
 /**
+ * The values the block read when the warning was told, and the lines it was called from.
+ * @param {object} props - The props.
+ * @param {object} props.details - The details of the row (`values` and `callers`).
+ * @returns {React.ReactElement} The details.
+ */
+const WarningDetails = ({ details }) => {
+    const intl = useIntl();
+    return (
+        <div className={styles.details} data-testid="ruby-runtime-warning-details">
+            {details.values.length > 0 && (
+                <React.Fragment>
+                    <div className={styles.detailsTitle}>{intl.formatMessage(messages.showValues)}</div>
+                    <table className={styles.values}>
+                        <tbody>
+                            {details.values.map(({ name, value, length }) => (
+                                <tr key={name}>
+                                    <td>{name}</td>
+                                    <td>
+                                        {length === null
+                                            ? value
+                                            : intl.formatMessage(messages.listLength, { value, count: length })}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </React.Fragment>
+            )}
+            {details.callers.length > 0 && (
+                <React.Fragment>
+                    <div className={styles.detailsTitle}>{intl.formatMessage(messages.callers)}</div>
+                    <ol className={styles.callers}>
+                        {details.callers.map(({ code, line }) => (
+                            <li key={`${line}:${code}`}>{intl.formatMessage(messages.callerAt, { code, line })}</li>
+                        ))}
+                    </ol>
+                </React.Fragment>
+            )}
+        </div>
+    );
+};
+
+const DETAILS_SHAPE = PropTypes.shape({
+    values: PropTypes.arrayOf(
+        PropTypes.shape({
+            name: PropTypes.string.isRequired,
+            value: PropTypes.string.isRequired,
+            length: PropTypes.number,
+        }),
+    ).isRequired,
+    callers: PropTypes.arrayOf(
+        PropTypes.shape({ code: PropTypes.string.isRequired, line: PropTypes.number.isRequired }),
+    ).isRequired,
+});
+
+WarningDetails.propTypes = {
+    details: DETAILS_SHAPE.isRequired,
+};
+
+/**
  * A row of the panel.
  * @param {object} props - The props.
  * @param {object} props.row - The row.
@@ -78,6 +168,8 @@ WarningText.propTypes = {
 const WarningRow = ({ row, sprite, other, onGoToRow }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onGoToRow(row.key), [onGoToRow, row.key]);
+    const [open, setOpen] = useState(false);
+    const handleToggle = useCallback(() => setOpen((was) => !was), []);
     const canGo = Boolean(row.line);
     // A warning without a line still selects its sprite when the editor shows another one.
     const canSelect = canGo || other;
@@ -118,7 +210,21 @@ const WarningRow = ({ row, sprite, other, onGoToRow }) => {
                 </strong>
             )}
             <WarningText text={row.text} expression={row.expression} />
+            {row.details && (
+                <button
+                    type="button"
+                    className={styles.toggle}
+                    data-testid="ruby-runtime-warning-values"
+                    aria-expanded={open}
+                    onClick={handleToggle}
+                >
+                    {open
+                        ? `▾ ${intl.formatMessage(messages.hideValues)}`
+                        : `▸ ${intl.formatMessage(messages.showValues)}`}
+                </button>
+            )}
             {row.count > 1 && <span className={styles.times}>{`×${row.count}`}</span>}
+            {open && row.details && <WarningDetails details={row.details} />}
         </li>
     );
 };
@@ -134,6 +240,7 @@ const ROW_SHAPE = PropTypes.shape({
     exception: PropTypes.shape({ name: PropTypes.string.isRequired, message: PropTypes.string }),
     stopped: PropTypes.bool,
     count: PropTypes.number.isRequired,
+    details: DETAILS_SHAPE,
 });
 
 WarningRow.propTypes = {

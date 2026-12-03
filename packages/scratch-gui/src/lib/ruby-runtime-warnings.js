@@ -7,6 +7,7 @@
 // table "Ruby との違い（注意）" of docs/smalruby-language-spec.ja.md.
 import { defineMessages } from 'react-intl';
 import encoding from './ruby-generator/encoding';
+import { toSnakeCaseLowercase } from './ruby-generator/procedure';
 import variableNames from './ruby-generator/variables';
 import { rubyMarkersOf } from './ruby-markers';
 import { indexEventOf, indexedByAddBlock, shownIndex, shownValue } from './runtime-warnings';
@@ -195,6 +196,13 @@ const rubyIndex = (vmIndex) => shownIndex(vmIndex, 0, rubyQuote);
  * @returns {string} The value to show.
  */
 const rubyValue = (value) => shownValue(value, rubyQuote);
+
+/**
+ * The Ruby name of an argument of a custom block, as the Ruby tab writes the parameter (`hit_count`).
+ * @param {string} name - The name of the argument.
+ * @returns {string} The name of the parameter.
+ */
+const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName(name));
 
 /** The start of the markers the conversion puts on the list blocks of a hash (`@ruby:hash:get:sym`). */
 const HASH_MARKER = '@ruby:hash:';
@@ -650,4 +658,12 @@ const rubyExceptionOf = (described) => {
     }
 };
 
-export { describeRubyViolation, rubyExceptionOf, rubyRuntimeWarningText, rubyToI, rubyVariableName };
+export {
+    describeRubyViolation,
+    rubyArgumentName,
+    rubyExceptionOf,
+    rubyRuntimeWarningText,
+    rubyToI,
+    rubyValue,
+    rubyVariableName,
+};

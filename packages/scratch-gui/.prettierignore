@@ -292,6 +292,7 @@ src/lib/*
 !src/lib/lessons/**
 !src/lib/lesson-dynamic-categories.js
 !src/lib/ruby-markers.js
+!src/lib/ruby-runtime-warning-details.js
 !src/lib/ruby-runtime-warning-lines.js
 !src/lib/ruby-runtime-warnings.js
 !src/lib/ruby-unassigned-variables.js
@@ -787,6 +788,7 @@ test/unit/lib/*
 !test/unit/lib/analytics.test.js
 !test/unit/lib/feedback-form.test.js
 !test/unit/lib/smalruby-console.test.js
+!test/unit/lib/ruby-runtime-warning-details.test.js
 !test/unit/lib/ruby-runtime-warning-lines.test.js
 !test/unit/lib/ruby-runtime-warnings.test.js
 !test/unit/lib/ruby-unassigned-variables.test.js

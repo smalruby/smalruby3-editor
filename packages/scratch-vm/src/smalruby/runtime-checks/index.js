@@ -12,10 +12,14 @@
 // The stop mode (違反で止める, the Ruby tab): when a predicate is set, a violation it takes
 // stops every script (`runtime.stopAll()`, as "stop all" does), with `stopped: true` on its
 // event, instead of going on with the empty value.
+//
+// `event.snapshot()` takes the values the block read and the custom blocks it was called from
+// (./snapshot.js). It is a function so that nothing is taken unless a listener asks for it.
 
 const log = require('../../util/log');
 const { CHECKS, QUIET } = require('./checks');
 const { findBlockId } = require('./block-id');
+const { takeSnapshot } = require('./snapshot');
 
 const RUNTIME_CHECK_VIOLATION = 'SMALRUBY_RUNTIME_CHECK_VIOLATION';
 
@@ -197,9 +201,12 @@ class RuntimeChecks {
     }
 
     _where(args, util) {
+        const target = (util && util.target) || null;
         return {
             blockId: findBlockId(args, util),
-            targetId: util && util.target ? util.target.id : null,
+            targetId: target ? target.id : null,
+            target,
+            thread: (util && util.thread) || null,
         };
     }
 
@@ -216,8 +223,16 @@ class RuntimeChecks {
     _emit(check, opcode, args, util, violation, where) {
         let event;
         try {
-            const { blockId, targetId } = where || this._where(args, util);
+            const { blockId, targetId, target, thread } = where || this._where(args, util);
             event = { checkId: check.id, message: check.message, opcode, blockId, targetId, values: violation };
+            event.snapshot = () => {
+                try {
+                    return takeSnapshot({ blockId, target, thread });
+                } catch (e) {
+                    log.warn(`runtime check ${check.id}: cannot take the values of a violation`, e);
+                    return null;
+                }
+            };
         } catch (e) {
             log.warn(`runtime check ${check.id}: cannot find the block of a violation`, e);
             return false;

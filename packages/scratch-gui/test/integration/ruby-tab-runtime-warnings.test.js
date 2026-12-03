@@ -16,6 +16,18 @@ const uri = path.resolve(__dirname, '../../build/index.html');
 
 const PROGRAM = ['when_flag_clicked do', '  say(7 / 0)', 'end', ''].join('\n');
 
+const METHOD_PROGRAM = [
+    'def ratio(hits, shots)',
+    '  say(hits / shots)',
+    'end',
+    '',
+    'when_flag_clicked do',
+    '  @shots = 0',
+    '  ratio(1, @shots)',
+    'end',
+    '',
+].join('\n');
+
 // Loops for ever when it goes on, so a run that stops shows that the stop mode stopped it.
 const STOP_PROGRAM = ['when_flag_clicked do', '  forever do', '    say(7 / 0)', '  end', 'end', ''].join('\n');
 
@@ -87,6 +99,34 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
             10000,
             'The wavy line was not put on line 2',
         );
+    });
+
+    test('a row opens the values at that time and the methods it was called from (Issue #2919)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(METHOD_PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+
+        await waitForRows(driver, 1);
+        await clickByTestId(driver, 'ruby-runtime-warning-values');
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return Boolean(document.querySelector(\'[data-testid="ruby-runtime-warning-details"]\'));',
+                ),
+            10000,
+            'The values did not open',
+        );
+        const details = await driver.executeScript(
+            'const details = document.querySelector(\'[data-testid="ruby-runtime-warning-details"]\');' +
+                "return {values: [...details.querySelectorAll('td')].map((cell) => cell.textContent)," +
+                "callers: [...details.querySelectorAll('li')].map((li) => li.textContent)};",
+        );
+        expect(details.values).toEqual(['hits', '1', 'shots', '0']);
+        expect(details.callers).toHaveLength(3);
+        expect(details.callers[0]).toMatch(/^def ratio\(hits, shots\)/);
+        expect(details.callers[1]).toMatch(/^ratio\(1, @shots\)/);
+        expect(details.callers[2]).toMatch(/^when_flag_clicked do/);
     });
 
     test('the green flag on the Ruby tab tells the warnings of every sprite', async () => {

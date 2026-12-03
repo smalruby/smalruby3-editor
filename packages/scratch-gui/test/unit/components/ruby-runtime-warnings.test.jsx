@@ -100,4 +100,40 @@ describe('RubyRuntimeWarnings', () => {
         expect(names).toHaveLength(1);
         expect(names[0].textContent).toBe('ZeroDivisionError');
     });
+
+    test('opens the values at that time and the callers under a row, and closes them again', () => {
+        const withDetails = {
+            ...ROWS[0],
+            details: {
+                values: [
+                    { name: 'hits', value: '0', length: null },
+                    { name: '@enemies', value: '[1, 2, …]', length: 15 },
+                ],
+                callers: [
+                    { code: 'def accuracy(hits, shots)', line: 4 },
+                    { code: 'when_flag_clicked do', line: 8 },
+                ],
+            },
+        };
+        const { container, getByText, onGoToRow } = renderPanel([withDetails, ROWS[1]]);
+        const buttons = container.querySelectorAll('[data-testid="ruby-runtime-warning-values"]');
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0]).toHaveTextContent('▸ そのときの値');
+        expect(buttons[0]).toHaveAttribute('aria-expanded', 'false');
+        expect(container.querySelector('[data-testid="ruby-runtime-warning-details"]')).toBeNull();
+
+        fireEvent.click(buttons[0]);
+        expect(onGoToRow).not.toHaveBeenCalled();
+        expect(buttons[0]).toHaveTextContent('▾ 値を隠す');
+        expect(buttons[0]).toHaveAttribute('aria-expanded', 'true');
+        const details = container.querySelector('[data-testid="ruby-runtime-warning-details"]');
+        expect(details).toHaveTextContent('呼び出し元（上が内側）');
+        const cells = [...details.querySelectorAll('td')].map((cell) => cell.textContent);
+        expect(cells).toEqual(['hits', '0', '@enemies', '[1, 2, …]（15 個）']);
+        const callers = [...details.querySelectorAll('li')].map((li) => li.textContent);
+        expect(callers).toEqual(['def accuracy(hits, shots)　4 行', 'when_flag_clicked do　8 行']);
+
+        fireEvent.click(getByText('▾ 値を隠す'));
+        expect(container.querySelector('[data-testid="ruby-runtime-warning-details"]')).toBeNull();
+    });
 });

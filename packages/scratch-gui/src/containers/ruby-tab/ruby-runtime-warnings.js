@@ -10,9 +10,14 @@
 // With the stop mode (the switch 違反で停止, Issue #2918) the first violation the panel tells stops
 // every script, as Ruby stops at an exception: the name of the exception of Ruby, what Ruby says,
 // the sprite and the line are put under that line of the editor (a view zone of Monaco).
+//
+// A row also keeps the values the block read the first time it was told, and the methods it was
+// called from (Issue #2919): the VM takes them only when asked (`event.snapshot()`), and only the
+// first violation of a block is asked, so a loop that breaks a check every frame stays light.
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
 import { defineMessages } from 'react-intl';
 import RubyGenerator from '../../lib/ruby-generator';
+import { runtimeWarningDetails } from '../../lib/ruby-runtime-warning-details';
 import {
     blockLineFinder,
     originalTargetOf,
@@ -97,6 +102,22 @@ const expressionOf = (described, text) => {
         expression = described.index === null ? described.name : `${described.name}[${described.index}]`;
     }
     return expression && text.startsWith(`${expression}:`) ? expression : null;
+};
+
+/**
+ * The values of a violation, taken by the VM (`event.snapshot()`).
+ * @param {object} event - The violation.
+ * @returns {?object} The snapshot, or null when the VM gives none.
+ */
+const snapshotOf = (event) => {
+    if (typeof event.snapshot !== 'function') return null;
+    try {
+        return event.snapshot();
+    } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error('[RubyRuntimeWarnings] cannot take the values of a warning:', error);
+        return null;
+    }
 };
 
 class RubyRuntimeWarnings {
@@ -404,15 +425,14 @@ class RubyRuntimeWarnings {
             if (event.stopped) known.stopped = true;
             return;
         }
-        const waiting = { count: 1, stopped: Boolean(event.stopped) };
+        // The values are taken now, while the block runs: by the time its line is found they change.
+        const waiting = { count: 1, stopped: Boolean(event.stopped), snapshot: snapshotOf(event) };
         run.keys.set(blockKey, waiting);
         this._linesOf(run, target)
             .then((lines) => {
                 if (this._run !== run) return;
-                const described = describeRubyViolation(event, {
-                    target: ranOn,
-                    stage: runtime.getTargetForStage ? runtime.getTargetForStage() : null,
-                });
+                const stage = runtime.getTargetForStage ? runtime.getTargetForStage() : null;
+                const described = describeRubyViolation(event, { target: ranOn, stage });
                 if (!described) {
                     run.keys.set(blockKey, null);
                     return;
@@ -433,6 +453,11 @@ class RubyRuntimeWarnings {
                         exception: rubyExceptionOf(described),
                         stopped: false,
                         count: 0,
+                        details: runtimeWarningDetails(waiting.snapshot, {
+                            lineOf: lines.lineOf,
+                            runLines: lines.runLines,
+                            targets: { target: ranOn, stage },
+                        }),
                     });
                 }
                 this._rows.get(key).count += waiting.count;

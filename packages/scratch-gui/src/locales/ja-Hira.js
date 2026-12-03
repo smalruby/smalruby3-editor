@@ -2549,6 +2549,11 @@ export default {
     'gui.rubyRuntimeWarnings.line': '{line} ぎょう',
     'gui.rubyRuntimeWarnings.stage': 'ステージ',
     'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} ぎょうへ うつる',
+    'gui.rubyRuntimeWarnings.showValues': 'そのときの あたい',
+    'gui.rubyRuntimeWarnings.hideValues': 'あたいを かくす',
+    'gui.rubyRuntimeWarnings.callers': 'よびだしもと（うえが うちがわ）',
+    'gui.rubyRuntimeWarnings.listLength': '{value}（{count} こ）',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}　{line} ぎょう',
     'gui.rubyRuntimeWarning.aString': 'もじれつ',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'Ruby では ふの そえじは うしろから かぞえます（{example} は さいごの {kind, select, string {もじ} other {ようそ}}）が、スモウルビーでは うしろから かぞえません。',

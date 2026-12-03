@@ -2127,6 +2127,11 @@ export default {
     'gui.rubyRuntimeWarnings.line': 'line {line}',
     'gui.rubyRuntimeWarnings.stage': 'Stage',
     'gui.rubyRuntimeWarnings.goTo': 'Go to line {line} of {sprite}',
+    'gui.rubyRuntimeWarnings.showValues': 'Values at that time',
+    'gui.rubyRuntimeWarnings.hideValues': 'Hide the values',
+    'gui.rubyRuntimeWarnings.callers': 'Called from (innermost first)',
+    'gui.rubyRuntimeWarnings.listLength': '{value} ({count} items)',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}  line {line}',
     'gui.rubyRuntimeWarning.aString': 'the string',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'In Ruby, a negative index counts from the end ({example} is the last {kind, select, string {character} other {item}}), but Smalruby does not count from the end.',

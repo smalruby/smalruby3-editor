@@ -49,6 +49,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 | 警告の行の「▸ そのときの値」を押すと、その行の下に開く（もう一度押すと「▾ 値を隠す」で閉じる） | 開いた中の地 `$color-background`・角丸 `$radius-small` | エディタの行に乗せる（ホバー）案は、タッチの端末で開けない |
 | 中身は「そのときの値」（変数の名前と値の表。等幅）と「呼び出し元」（上が内側。`accuracy(hits, shots)　4 行` のようにメソッドと行） | エディタと同じ等幅のフォント・`$font-size-small` | どの値でずれたか、どの `def` から来たかを、止めずに確かめられる |
 | 値は回数をまとめた行のうち、**最初の 1 回**のもの | — | まとめた行ごとに値を覚え続けると重くなる。最初の 1 回でずれの理由は分かる |
+| 長い値は切る: 値は 8 個まで、リストは先頭の 10 個（`[1, 2, …]（15 個）`）、文字列は 40 文字（後ろに `…`） | — | 欄の高さ（最大 230px）に収め、大きなリストの写しで重くしない |
 
 ### ステージの上の印
 
@@ -91,7 +92,8 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 | `ruby-runtime-warnings-count` | 欄の頭の件数の札 |
 | `ruby-runtime-warning-row` | 警告の 1 行（`data-sprite`・`data-line` を持つ） |
 | `ruby-runtime-warning-sprite` / `ruby-runtime-warning-line` | 行のスプライトの札と「N 行」のボタン（行の無い警告は札だけ。ほかのスプライトなら押すとそのスプライトに切りかえる） |
-| `ruby-runtime-warning-values` | 行の「▸ そのときの値」のボタン |
+| `ruby-runtime-warning-values` | 行の「▸ そのときの値」のボタン（`aria-expanded`） |
+| `ruby-runtime-warning-details` | 行の下に開いた「そのときの値」と「呼び出し元」 |
 | `ruby-toolbar-stop-on-violation` | ツールバーのスイッチ「違反で停止」（`role="switch"`・`aria-checked`） |
 | `ruby-toolbar-menu-stop-on-violation` | 幅 1095px 以下でその他のメニューに出す、同じスイッチ（`role="switch"`・`aria-checked`） |
 | `ruby-runtime-stop` | 止めるモードで止まった行の下に挟む帯（Monaco の view zone） |

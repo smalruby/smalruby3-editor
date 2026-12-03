@@ -176,6 +176,48 @@ describe('RubyRuntimeWarnings', () => {
         );
     });
 
+    test('keeps the values of the first time a row is told, and asks the VM only for them', async () => {
+        const { changes, runtime, warnings } = setup();
+        const snapshotOf = (value) =>
+            jest.fn(() => ({
+                values: [{ kind: 'variable', id: 'shotsId', name: 'shots', value, truncated: false }],
+                calls: [],
+                topBlockId: null,
+            }));
+        const first = snapshotOf('0');
+        const later = snapshotOf('1');
+        const divide = (snapshot) =>
+            runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+                stopped: false,
+                checkId: 'C3',
+                message: 'divisionByZero',
+                opcode: 'operator_divide',
+                blockId: 'divide',
+                targetId: 'cat',
+                values: { operation: 'divide', left: '7', right: '0', result: 'Infinity' },
+                snapshot,
+            });
+        warnings.startRun();
+        divide(first);
+        divide(later);
+        await settle();
+        divide(later);
+        jest.advanceTimersByTime(FLUSH_MS);
+        const rows = changes[changes.length - 1];
+        expect(rows[0].details).toEqual({ values: [{ name: '@shots', value: '0', length: null }], callers: [] });
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(later).not.toHaveBeenCalled();
+    });
+
+    test('a row has no values when the VM gives none', async () => {
+        const { changes, divideByZero, warnings } = setup();
+        warnings.startRun();
+        divideByZero();
+        await settle();
+        jest.advanceTimersByTime(FLUSH_MS);
+        expect(changes[changes.length - 1][0].details).toBeNull();
+    });
+
     test('tells a clone on the line of its sprite, without a wavy line in the editor of another sprite', async () => {
         const { changes, monaco, randomBelowOne, resolveLines, warnings } = setup();
         warnings.startRun();
