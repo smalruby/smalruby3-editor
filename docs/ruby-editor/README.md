@@ -58,7 +58,8 @@ ruby-toolbar 上部のセグメントで切替：
 | 検索 | Monaco の find |
 | キーボード (`ruby-toolbar-keyboard`) | ソフトウェアキーボードの表示/非表示（タッチデバイスのみ表示）。Monaco 組み込みの iPad キーボードウィジェットは zoom ボタンと重なるため CSS で非表示にしており、その代替 |
 | 自動置換 (`ruby-toolbar-auto-correct`) | 自動置換のオン/オフを切りかえるスイッチ（`role="switch"`・`aria-checked`。つまみとラベル「自動置換」。形はデザインシステムの「スイッチ」）。全角の数字・英字・記号・空白を半角にする。文字列（`"…"` `'…'`。日本語タブでは `「…」` も）とコメント（`#` の後ろ。日本語タブでは設定で `//` をコメントにしたときの `//` の後ろも）の中は変えない（`puts("こんにちは！")` の `！` は全角のまま。囲みの `＂` `“` と `＃` は半角になる）。ただし `"…"` の中の `#{…}` は式なので半角にする（`"#{ｘ ＋ １}"` は `"#{x + 1}"`）。文字列はその行の終わりまでと読む（打っている途中の閉じていない引用符で、下の行の文字列が変わらないように）。設定で変えられるのは、半角にする文字の種類だけ |
-| その他メニュー (`ruby-toolbar-more-menu`) | Ruby スクリプト保存、クラス挿入、プレビュー、自動置換設定 |
+| 違反で停止 (`ruby-toolbar-stop-on-violation`) | 止めるモードのオン/オフを切りかえるスイッチ（自動置換と同じ形。ルビータブだけ）。画面の幅が 1095px 以下（iPad の横など）では、ツールバーに出さず、その他メニューの中の同じスイッチ（`ruby-toolbar-menu-stop-on-violation`）にする。下の「違反で止めるモード」 |
+| その他メニュー (`ruby-toolbar-more-menu`) | Ruby スクリプト保存、クラス挿入、プレビュー、自動置換設定（幅 1095px 以下では「違反で停止」のスイッチも） |
 | スプライト切替 | エディタ対象スプライトの prev/next |
 
 **タッチデバイス（iPad）での表示**（検索ボタンの右にキーボードトグルボタン）：
@@ -96,6 +97,37 @@ ruby-toolbar 上部のセグメントで切替：
   そのスプライトのブロックから Ruby を作り直して変換し（反映はしない）、ブロックの形で組にして行を求める
   （`ruby-runtime-warning-lines.js` の `pairBlocks`）。書きかえたあとの行は、同じコードの一番近い行へ追う（`relocateRubyLine`）。
 - **波線**: エディタに出ているスプライトの警告の行に Monaco の marker（Warning）。書きかえるか、次の実行で消える。
+
+### 違反で止めるモード
+
+上の学年・Ruby に慣れた人向けに、警告を出して続けるのではなく、Ruby のように違反したところで作品を止める。
+ツールバーのスイッチ「違反で停止」で切りかえる（既定はオフ = 警告を出して続ける）。
+
+![違反で止めるモード（0 で割った行の下に例外の名前と行を挟む）](screenshots/0106-runtime-stop-1280x800.png)
+
+- **止めるもの**: 警告の欄に出るもの全部（C1〜C10）。欄に出ない違反（ハッシュのリストなど、文の無いもの）では止めない
+  （理由を言わずに止まらないように）。違反したブロックはいつもどおりの空の値で動き終わり、その後ろ（そのブロックを
+  入れているブロックや次のブロック）は動かない。
+- **止め方**: 最初の違反で、緑の旗の停止と同じく、ほかのスクリプトとクローンも全部止める（VM の `runtime.stopAll()`）。
+  もう一度、実行ボタンか緑の旗で動かせる。実行中にスイッチを切りかえても、その実行から効く。
+- **出し方**: 止まった行の下（Monaco の view zone・`ruby-runtime-stop`）に、例外の名前（太字）・Ruby のメッセージ・
+  （スプライト・行）・スモウルビーの文を挟む。止まった行がいま選んでいないスプライトなら、そのスプライトに切りかえてから挟む。
+  ほかのスプライトを開くと消え、戻すとまた出る。書きかえるか、次の実行で消える。止まったあとに、キーを押すなどで動いた
+  スクリプトがまた違反して止まったら、その行の下に挟みなおす（同じ行がまた止まったときは、そのまま）。警告の欄の行の頭にも例外の名前を出す
+  （`ruby-runtime-warning-exception`。行の分からない警告もここで分かる）。
+- **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ
+  `RuntimeError` にする。
+
+  | チェック | 例外の名前 | Ruby のメッセージ |
+  |---|---|---|
+  | C1 添字が範囲の外 | `IndexError` | `index 5 outside of array bounds: -3...3`（文字列は `index 5 out of string`） |
+  | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
+  | C3 0 で割る | `ZeroDivisionError` | `divided by 0` |
+  | C4 計算に数でない文字列 | `TypeError` | — |
+  | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
+  | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
+  | C7 `rand(n)` の n が 1 より小さい | `RuntimeError`（Ruby の `rand(n)` は止まらない） | — |
+  | C8〜C10 | `RuntimeError` | — |
 
 ### 一度も代入していない変数・リスト
 
@@ -214,7 +246,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/containers/ruby-downloader.jsx` | Ruby スクリプトの .rb ダウンロード |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
-| `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
 | `packages/scratch-gui/src/components/ruby-runtime-warnings/` | エディタの下の警告の欄 |
 | `packages/scratch-gui/src/lib/ruby-unassigned-variables.js` | 一度も代入していない変数・リストを読んだ所を探す（エディタの波線） |
 
@@ -278,6 +310,7 @@ v1 コード自動検出 (`v1-detection.js`) があり、v1 構文を含むプ�
 | `smalruby:dnclMode` | DNCL モードオン/オフ |
 | `smalruby:autoCorrectEnabled` | 自動置換オン/オフ |
 | `smalruby:autoCorrectSettings` | 自動置換のルール詳細 |
+| `smalruby:rubyStopOnViolation` | 違反で停止のオン/オフ（無ければオフ）。作品ではなくブラウザに覚える（使う人の好みで、作品を渡した相手には効かない） |
 | `smalruby:rubyFontSize` | フォントサイズ |
 | `smalruby:rubyVersion` | Ruby バージョン |
 

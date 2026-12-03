@@ -123,6 +123,7 @@ import {
     DEFAULT_FONT_SIZE,
     FURIGANA_ENABLED_KEY,
     AUTO_CORRECT_ENABLED_KEY,
+    RUBY_STOP_ON_VIOLATION_KEY,
     AUTO_CORRECT_SETTINGS_KEY,
     DNCL_MODE_KEY,
     DNCL_INDEX_HINT_OWNER,
@@ -179,6 +180,17 @@ const loadBool = (key, defaultVal) => {
         return window.localStorage.getItem(key) !== 'false';
     }
     return defaultVal;
+};
+
+// The switch 違反で停止 is off unless it was turned on (Issue #2918): loadBool reads a missing key as on.
+const loadStopOnViolation = () => {
+    try {
+        return typeof window !== 'undefined' && window.localStorage
+            ? window.localStorage.getItem(RUBY_STOP_ON_VIOLATION_KEY) === 'true'
+            : false;
+    } catch (_e) {
+        return false;
+    }
 };
 
 const loadAutoCorrectSettings = () => {
@@ -309,6 +321,10 @@ const RubyTab = (props) => {
     // panel under the editor (null before the first run: the panel is not shown).
     const rubyWarningsRef = useRef(null);
     const [rubyWarningRows, setRubyWarningRows] = useState(null);
+    // The stop mode: stop the program where a check is broken, as Ruby does (Issue #2918).
+    const [stopOnViolation, setStopOnViolation] = useState(loadStopOnViolation);
+    const stopOnViolationRef = useRef(stopOnViolation);
+    stopOnViolationRef.current = stopOnViolation;
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(false);
@@ -800,6 +816,21 @@ const RubyTab = (props) => {
     }, []);
 
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
+
+    const handleToggleStopOnViolation = useCallback(() => {
+        const enabled = !stopOnViolationRef.current;
+        stopOnViolationRef.current = enabled;
+        setStopOnViolation(enabled);
+        try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+                window.localStorage.setItem(RUBY_STOP_ON_VIOLATION_KEY, String(enabled));
+            }
+        } catch (_e) {
+            /* the switch still works for this page */
+        }
+        // Also for the run being watched now.
+        if (rubyWarningsRef.current) rubyWarningsRef.current.setStopOnViolation(enabled);
+    }, []);
 
     const handleToggleCommandList = useCallback(() => {
         setCommandListOpen((open) => {
@@ -1846,6 +1877,7 @@ const RubyTab = (props) => {
             getVersion: () => rubyVersionRef.current,
             onChange: setRubyWarningRows,
             selectTarget: (targetId) => vm.setEditingTarget(targetId),
+            getStopOnViolation: () => stopOnViolationRef.current,
         });
 
         runtimeWarningsRef.current = new DnclRuntimeWarnings({
@@ -2631,6 +2663,8 @@ const RubyTab = (props) => {
                     onOpenProblemSettings={handleOpenProblemSettings}
                     commandListOpen={commandListOpen}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
+                    stopOnViolation={stopOnViolation}
+                    onToggleStopOnViolation={handleToggleStopOnViolation}
                     locale={locale}
                 />
                 {/* The name of the language over the editor of the Japanese tab

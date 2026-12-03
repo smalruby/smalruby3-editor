@@ -40,6 +40,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 | 切りかえは**ツールバーのスイッチ「違反で停止」**（「自動置換」と同じスイッチ。[`buttons.md`](buttons.md) の「スイッチ」）。ラベルは動詞を付けず、ON で効くことの名前だけにする。ツールチップは「ON: 違反したところで Ruby のように止めて、例外の名前と行を出す」 | `$color-primary`（ON） | 使う / 使わないを決める設定で、押したあとの操作は変わらないのでスイッチにする。その他のメニューの中より見つけやすい |
 | 止めたら、**エディタのその行の下に挟む**（Monaco の view zone）。中身は例外の名前（太字）・Ruby のメッセージ・（スプライト・行）・スモウルビーの文 | 左の帯 3px `$color-runtime-stop`・地 `$color-runtime-stop-background` | 止まった行のすぐ下なので、どこで止まったかを探さなくてよい。例外の名前は Ruby の名前（`ZeroDivisionError`・`IndexError`・`ArgumentError`）にし、上の学年が Ruby の本と照らせるようにする |
 | 止まった行がいま選んでいないスプライトなら、そのスプライトに切りかえてから挟む | — | 欄の行を押したときと同じ動き |
+| 画面の幅が `$full-size`（1095px）以下では、スイッチをツールバーに出さず、**その他のメニューの中に同じスイッチ**を出す | `$full-size` | ツールバーが広がると、エディタの列がステージの列を画面の外へ押し出す（iPad の横・日本語で約 40px 足りない）。ペイントエディターが狭い幅でボタンを「その他」にまとめるのと同じ形 |
 
 ### そのときの値
 
@@ -73,7 +74,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 
 ## トークン（実装で足す）
 
-`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
+`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max`・`$color-runtime-stop` / `$color-runtime-stop-background` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
 
 | 別名 | 中身 | 用途 |
 |---|---|---|
@@ -92,5 +93,8 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 | `ruby-runtime-warning-sprite` / `ruby-runtime-warning-line` | 行のスプライトの札と「N 行」のボタン（行の無い警告は札だけ。ほかのスプライトなら押すとそのスプライトに切りかえる） |
 | `ruby-runtime-warning-values` | 行の「▸ そのときの値」のボタン |
 | `ruby-toolbar-stop-on-violation` | ツールバーのスイッチ「違反で停止」（`role="switch"`・`aria-checked`） |
+| `ruby-toolbar-menu-stop-on-violation` | 幅 1095px 以下でその他のメニューに出す、同じスイッチ（`role="switch"`・`aria-checked`） |
+| `ruby-runtime-stop` | 止めるモードで止まった行の下に挟む帯（Monaco の view zone） |
+| `ruby-runtime-warning-exception` | 止めるモードで止まった警告の行の頭の、例外の名前 |
 | `ruby-toolbar-step` / `ruby-toolbar-continue` | ツールバーの「1 行ずつ」「つづける」 |
 | `stage-runtime-warning-badge` | ステージ・スプライトの一覧の「⚠ 回数」の札 |

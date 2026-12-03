@@ -405,7 +405,7 @@ const makeProject = () => ({
     meta: { semver: '3.0.0', vm: '0.2.0', agent: '' },
 });
 
-const runProject = async (enable) => {
+const runProject = async (enable, stopWhen = null) => {
     const vm = new VirtualMachine();
     // Skip the project validator (it wants costumes) and install the targets directly.
     const { targets, extensions } = await sb3.deserialize(makeProject(), vm.runtime);
@@ -418,6 +418,9 @@ const runProject = async (enable) => {
     vm.greenFlag();
     for (let i = 0; i < 3; i++) vm.runtime._step();
     RuntimeChecks.of(vm.runtime).setEnabled(enable);
+    RuntimeChecks.of(vm.runtime).setStopOnViolation(stopWhen);
+    // A mark to see whether the block that sets the variable runs.
+    vm.runtime.getTargetForStage().lookupVariableById('varId').value = 'kept';
     vm.greenFlag();
     for (let i = 0; i < 3; i++) vm.runtime._step();
     return { vm, events };
@@ -443,6 +446,84 @@ test('in a project: nothing is reported while the checks are off', async (t) => 
     const { vm, events } = await runProject(false);
     t.same(events, []);
     vm.quit();
+    t.end();
+});
+
+test('stop on violation: the first violation stops every script, and the run can start again', async (t) => {
+    const { vm, events } = await runProject(true, (event) => event.checkId === 'C1');
+    t.same(
+        events.map((e) => [e.checkId, e.opcode, e.blockId, e.stopped]),
+        [['C1', 'data_insertatlist', 'insert', true]],
+        'only the violation that stopped is told',
+    );
+    t.equal(vm.runtime.threads.length, 0, 'no script is left running');
+    t.equal(vm.runtime.getTargetForStage().lookupVariableById('varId').value, 'kept', 'the next block did not run');
+
+    // Running again stops at the same place again.
+    vm.greenFlag();
+    for (let i = 0; i < 3; i++) vm.runtime._step();
+    t.same(
+        events.map((e) => e.stopped),
+        [true, true],
+    );
+    vm.quit();
+    t.end();
+});
+
+test('stop on violation: a violation the predicate does not take goes on as a warning', async (t) => {
+    const { vm, events } = await runProject(true, (event) => event.opcode === 'data_itemoflist');
+    t.same(
+        events.map((e) => [e.opcode, e.stopped]),
+        [
+            ['data_insertatlist', false],
+            ['data_itemoflist', true],
+        ],
+    );
+    t.equal(
+        vm.runtime.getTargetForStage().lookupVariableById('varId').value,
+        'kept',
+        'the block it is in did not run',
+    );
+    vm.quit();
+    t.end();
+});
+
+test('stop on violation: off, and turned off by disable', (t) => {
+    const runtime = new Runtime();
+    const checks = new RuntimeChecks(runtime);
+    t.equal(checks.stopOnViolation, null, 'off at first');
+    const predicate = () => true;
+    checks.setStopOnViolation(predicate);
+    t.equal(checks.stopOnViolation, predicate);
+    checks.enable();
+    checks.disable();
+    t.equal(checks.stopOnViolation, null, 'disable turns it off');
+    t.end();
+});
+
+test('stop on violation: a predicate that throws does not stop', (t) => {
+    const runtime = new Runtime();
+    const events = [];
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e));
+    let stopped = 0;
+    runtime.stopAll = () => {
+        stopped += 1;
+    };
+    const util = { target: { id: 'sprite' }, thread: { peekStack: () => 'b', blockContainer: null } };
+    const checks = new RuntimeChecks(runtime);
+    checks.enable();
+    checks.setStopOnViolation(() => {
+        throw new Error('broken');
+    });
+    t.equal(runtime._primitives.operator_divide({ NUM1: 7, NUM2: 0 }, util), Infinity);
+    t.equal(events[0].stopped, false);
+    t.equal(stopped, 0);
+
+    checks.setStopOnViolation(() => true);
+    const result = runtime._primitives.operator_divide({ NUM1: 7, NUM2: 0 }, util);
+    t.ok(result && typeof result.then === 'function', 'the block waits for ever: the script goes no further');
+    t.equal(events[1].stopped, true);
+    t.equal(stopped, 1, 'every script is stopped');
     t.end();
 });
 

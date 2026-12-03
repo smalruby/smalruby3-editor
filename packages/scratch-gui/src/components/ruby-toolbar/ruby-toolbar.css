@@ -402,11 +402,13 @@
         background-color 0.2s;
 }
 
+.stopOnViolationMenuItem[aria-checked='true'] .switchTrack,
 .switch[aria-checked='true'] .switchTrack {
     background-color: $looks-secondary;
     border-color: $looks-secondary;
 }
 
+.stopOnViolationMenuItem[aria-checked='true'] .switchThumb,
 .switch[aria-checked='true'] .switchThumb {
     background-color: $ui-white;
     transform: translateX(12px);
@@ -417,6 +419,7 @@
     right: 2px;
 }
 
+[dir='rtl'] .stopOnViolationMenuItem[aria-checked='true'] .switchThumb,
 [dir='rtl'] .switch[aria-checked='true'] .switchThumb {
     transform: translateX(-12px);
 }
@@ -437,5 +440,24 @@
     .commandListSwitch {
         height: auto;
         min-height: $size-touch-target;
+    }
+}
+
+/*
+ * 違反で停止のスイッチ（Issue #2918）: 幅 $full-size 以下（iPad の横など）では、ツールバーに出すと
+ * エディタの列が広がってステージの列を画面の外へ押し出す（#602 と同じ形）。そこでは、ペイントエディターが
+ * 狭い幅でボタンを「その他」にまとめるのと同じく、その他のメニューの中に同じスイッチを出す。
+ */
+.stopOnViolationMenuItem {
+    display: none;
+}
+
+@media only screen and (max-width: $full-size) {
+    .stopOnViolationPart {
+        display: none;
+    }
+
+    .stopOnViolationMenuItem {
+        display: flex;
     }
 }

@@ -64,6 +64,10 @@ $color-confirm-text: hsla(30, 60%, 30%, 1);
 $color-attention-action: #b35900;
 /* 実行時の警告から行へ移ったとき、1.2 秒だけ光らせる行の地（docs/design-system/components/runtime-warnings.md） */
 $color-line-flash: #ffe28a;
+/* 違反で止めたとき、エディタの行の下に挟む帯の左の線・例外の名前と、その地（文字は地に 5.7:1。
+   docs/design-system/components/runtime-warnings.md の「違反で止めるモード」） */
+$color-runtime-stop: #b3261e;
+$color-runtime-stop-background: #fdecea;
 
 /* 言葉の色（ルビータブと日本語タブ・docs/dncl/design.md 1 章）。タブの文字・帯の地に使う。
    どちらも白に 4.5:1 以上（ルビーは Ruby のロゴの赤 #CC342D・白に 5.1:1。日本語は #0A7D5C・白に 5.1:1） */

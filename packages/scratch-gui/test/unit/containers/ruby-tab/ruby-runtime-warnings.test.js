@@ -20,7 +20,19 @@ const makeEditor = (text) => {
         getLineFirstNonWhitespaceColumn: (n) => lines()[n - 1].search(/\S/) + 1,
         getLineMaxColumn: (n) => lines()[n - 1].length + 1,
     };
+    const zones = new Map();
+    let nextZone = 0;
+    const accessor = {
+        addZone: (zone) => {
+            nextZone += 1;
+            zones.set(`zone${nextZone}`, zone);
+            return `zone${nextZone}`;
+        },
+        removeZone: (id) => zones.delete(id),
+    };
     return {
+        zones,
+        changeViewZones: (callback) => callback(accessor),
         getModel: () => model,
         setValue: (v) => {
             value = v;
@@ -41,7 +53,7 @@ const makeTarget = (id, name, blocks) => ({
     variables: {},
 });
 
-const setup = () => {
+const setup = ({ stopOnViolation = false } = {}) => {
     const runtime = new EventEmitter();
     runtime._primitives = { operator_divide: () => Infinity, operator_random: () => 0 };
     const cat = makeTarget('cat', 'Cat', { divide: { id: 'divide', parent: 'say' }, say: { id: 'say' } });
@@ -56,6 +68,7 @@ const setup = () => {
     const editor = makeEditor(CAT_RUBY);
     const monaco = { MarkerSeverity: { Warning: 4 }, editor: { setModelMarkers: jest.fn() } };
     const changes = [];
+    const stop = { on: stopOnViolation };
     const resolveLines = jest.fn(async (_vm, target) =>
         target.id === 'ball'
             ? { runLines: BALL_RUBY.split('\n'), lineOf: (id) => (id === 'random' || id === 'think' ? 2 : null) }
@@ -74,9 +87,11 @@ const setup = () => {
         onChange: (rows) => changes.push(rows),
         selectTarget,
         resolveLines,
+        getStopOnViolation: () => stop.on,
     });
-    const divideByZero = (targetId = 'cat') =>
+    const divideByZero = (targetId = 'cat', stopped = false) =>
         runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            stopped,
             checkId: 'C3',
             message: 'divisionByZero',
             opcode: 'operator_divide',
@@ -84,8 +99,9 @@ const setup = () => {
             targetId,
             values: { operation: 'divide', left: '7', right: '0', result: 'Infinity' },
         });
-    const randomBelowOne = (targetId) =>
+    const randomBelowOne = (targetId, stopped = false) =>
         runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            stopped,
             checkId: 'C7',
             message: 'randomBelowOne',
             opcode: 'operator_random',
@@ -102,6 +118,7 @@ const setup = () => {
         resolveLines,
         runtime,
         selectTarget,
+        stop,
         vm,
         warnings,
     };
@@ -265,5 +282,143 @@ describe('RubyRuntimeWarnings', () => {
             RUBY_RUNTIME_WARNING_OWNER,
             [],
         );
+    });
+
+    describe('the stop mode (違反で停止)', () => {
+        const zonesOf = (editor) => [...editor.zones.values()];
+
+        test('a run with the stop mode stops at a violation the Ruby tab tells', () => {
+            const { runtime, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            const stopWhen = RuntimeChecks.of(runtime).stopOnViolation;
+            expect(typeof stopWhen).toBe('function');
+            expect(
+                stopWhen({
+                    checkId: 'C3',
+                    message: 'divisionByZero',
+                    blockId: 'divide',
+                    targetId: 'cat',
+                    values: {},
+                }),
+            ).toBe(true);
+            // A check without words in the Ruby tab does not stop the program without telling why.
+            expect(
+                stopWhen({ checkId: 'C99', message: 'unknown', blockId: 'divide', targetId: 'cat', values: {} }),
+            ).toBe(false);
+        });
+
+        test('a run without the stop mode goes on, and the switch takes effect during the run', () => {
+            const { runtime, warnings } = setup();
+            warnings.startRun();
+            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
+            warnings.setStopOnViolation(true);
+            expect(typeof RuntimeChecks.of(runtime).stopOnViolation).toBe('function');
+            warnings.setStopOnViolation(false);
+            expect(RuntimeChecks.of(runtime).stopOnViolation).toBe(null);
+        });
+
+        test('puts the exception under the line it stopped at', async () => {
+            const { changes, divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            jest.advanceTimersByTime(FLUSH_MS);
+            const rows = changes[changes.length - 1];
+            expect(rows[0]).toMatchObject({
+                stopped: true,
+                exception: { name: 'ZeroDivisionError', message: 'divided by 0' },
+            });
+            const zones = zonesOf(editor);
+            expect(zones).toHaveLength(1);
+            expect(zones[0].afterLineNumber).toBe(3);
+            const node = zones[0].domNode;
+            expect(node.getAttribute('data-testid')).toBe('ruby-runtime-stop');
+            expect(node.querySelector('strong').textContent).toBe('ZeroDivisionError');
+            expect(node.textContent).toContain('divided by 0');
+            expect(node.textContent).toContain('(Cat, line 3)');
+            expect(node.textContent).toContain('7 / 0: it cannot divide by 0.');
+            expect(editor.revealLineInCenter).toHaveBeenCalledWith(3);
+        });
+
+        test('stopping in another sprite selects it and puts the exception under its line', async () => {
+            const { editor, randomBelowOne, selectTarget, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            randomBelowOne('clone', true);
+            await settle();
+            await settle();
+            expect(selectTarget).toHaveBeenCalledWith('ball');
+            const zones = zonesOf(editor);
+            expect(zones).toHaveLength(1);
+            expect(zones[0].afterLineNumber).toBe(2);
+            expect(zones[0].domNode.querySelector('strong').textContent).toBe('RuntimeError');
+        });
+
+        test('the exception goes when the editor shows another sprite, and comes back with it', async () => {
+            const { divideByZero, editor, selectTarget, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            selectTarget('ball');
+            warnings.showMarkers();
+            expect(zonesOf(editor)).toHaveLength(0);
+            selectTarget('cat');
+            warnings.showMarkers();
+            expect(zonesOf(editor)).toHaveLength(1);
+        });
+
+        test('a later stop of the same run, such as of a key pressed after it stopped, moves the exception', async () => {
+            const { changes, divideByZero, editor, randomBelowOne, selectTarget, warnings } = setup({
+                stopOnViolation: true,
+            });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            randomBelowOne('clone', true);
+            await settle();
+            await settle();
+            expect(selectTarget).toHaveBeenLastCalledWith('ball');
+            const zones = zonesOf(editor);
+            expect(zones).toHaveLength(1);
+            expect(zones[0].afterLineNumber).toBe(2);
+            expect(zones[0].domNode.querySelector('strong').textContent).toBe('RuntimeError');
+            jest.advanceTimersByTime(FLUSH_MS);
+            expect(changes[changes.length - 1].map((row) => row.stopped)).toEqual([true, true]);
+        });
+
+        test('the same row stopping again keeps the one exception under its line', async () => {
+            const { divideByZero, editor, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            expect(zonesOf(editor)).toHaveLength(1);
+            expect(editor.revealLineInCenter).toHaveBeenCalledTimes(1);
+        });
+
+        test('a new run, editing and loading a project take the exception away', async () => {
+            const { divideByZero, editor, runtime, warnings } = setup({ stopOnViolation: true });
+            const stopOnce = async () => {
+                warnings.startRun();
+                divideByZero('cat', true);
+                await settle();
+                await settle();
+                expect(zonesOf(editor)).toHaveLength(1);
+            };
+            await stopOnce();
+            warnings.startRun();
+            expect(zonesOf(editor)).toHaveLength(0);
+            await stopOnce();
+            warnings.clearMarkers();
+            expect(zonesOf(editor)).toHaveLength(0);
+            await stopOnce();
+            runtime.emit('PROJECT_LOADED');
+            expect(zonesOf(editor)).toHaveLength(0);
+        });
     });
 });

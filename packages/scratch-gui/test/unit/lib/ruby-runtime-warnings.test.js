@@ -3,6 +3,7 @@
 import { createIntl } from 'react-intl';
 import {
     describeRubyViolation,
+    rubyExceptionOf,
     rubyRuntimeWarningText,
     rubyToI,
     rubyVariableName,
@@ -487,5 +488,98 @@ describe('describeRubyViolation', () => {
         expect(keys(ja).sort()).toEqual(keys(en).sort());
         expect(keys(jaHira).sort()).toEqual(keys(en).sort());
         expect(keys(en)).toHaveLength(24);
+    });
+});
+
+describe('rubyExceptionOf (the stop mode)', () => {
+    const exceptionOf = (event) => rubyExceptionOf(describeRubyViolation(event, { target: sprite, stage }));
+
+    test('an index out of range is IndexError, with the bounds as Ruby writes them', () => {
+        expect(exceptionOf(listEvent('read', 6, 3))).toEqual({
+            name: 'IndexError',
+            message: 'index 5 outside of array bounds: -3...3',
+        });
+        expect(
+            exceptionOf({
+                checkId: 'C1',
+                message: 'indexOutOfRange',
+                blockId: 'letter',
+                values: { kind: 'string', operation: 'read', index: 9, length: 3 },
+            }),
+        ).toEqual({ name: 'IndexError', message: 'index 8 out of string' });
+    });
+
+    test('a string index of an array is TypeError, a decimal index RuntimeError', () => {
+        const event = (index, used) => ({
+            checkId: 'C2',
+            message: 'indexNotInteger',
+            blockId: 'item',
+            values: { kind: 'list', operation: 'read', index, used, name: 'items' },
+        });
+        expect(exceptionOf(event('x', 0))).toEqual({
+            name: 'TypeError',
+            message: 'no implicit conversion of String into Integer',
+        });
+        expect(exceptionOf(event(2.5, 2))).toEqual({ name: 'RuntimeError', message: null });
+    });
+
+    test('a division by 0 is ZeroDivisionError', () => {
+        const event = {
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation: 'divide', left: 7, right: 0, result: 'Infinity' },
+        };
+        expect(exceptionOf(event)).toEqual({ name: 'ZeroDivisionError', message: 'divided by 0' });
+    });
+
+    test('a calculation with a string is TypeError', () => {
+        const event = {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            blockId: 'minus',
+            values: { operation: 'subtract', left: 'abc', right: '1', notNumber: ['left'], result: '-1' },
+        };
+        expect(exceptionOf(event)).toEqual({ name: 'TypeError', message: null });
+    });
+
+    test('a string made an integer is RuntimeError (to_i does not stop), and floor of a string NoMethodError', () => {
+        const event = (source, value) => ({
+            checkId: 'C5',
+            message: 'textToInteger',
+            blockId: 'floor',
+            values: { source, value, result: '0' },
+        });
+        expect(exceptionOf(event('to_i', 'abc'))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(event('floor', 'abc'))).toEqual({
+            name: 'NoMethodError',
+            message: "undefined method 'floor' for an instance of String",
+        });
+    });
+
+    test('the square root of a negative number is Math::DomainError, rand(0) RuntimeError (rand does not stop)', () => {
+        expect(
+            exceptionOf({
+                checkId: 'C6',
+                message: 'sqrtOfNegative',
+                blockId: 'sqrt',
+                values: { value: -4, result: 'NaN' },
+            }),
+        ).toEqual({ name: 'Math::DomainError', message: 'Numerical argument is out of domain - "sqrt"' });
+        expect(
+            exceptionOf({ checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n: 0, to: -1 } }),
+        ).toEqual({ name: 'RuntimeError', message: null });
+    });
+
+    test('what Ruby does not stop at is RuntimeError, as raise "..." is', () => {
+        expect(
+            exceptionOf({
+                checkId: 'C10',
+                message: 'nameNotFound',
+                opcode: 'looks_switchcostumeto',
+                blockId: 'b',
+                values: { kind: 'costume', name: 'x' },
+            }),
+        ).toEqual({ name: 'RuntimeError', message: null });
     });
 });
