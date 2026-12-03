@@ -17,6 +17,7 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 const { promisify } = require('util');
 const { setTimeout: sleep } = require('timers/promises');
+const { verifySsoIdentity } = require('./sso-identity');
 const {
     PHASE_BY_COMMAND,
     DEFAULT_BASE_BRANCH,
@@ -83,6 +84,8 @@ const {
     sanitizeForSurface,
     isAuthError,
     authRecoveryPatch,
+    ssoExpectedRoleFrom,
+    ssoWrongUserMessage,
     authNoticeKind,
     labelActions,
     isGateItem,
@@ -553,8 +556,9 @@ const SSO_SESSION = 'smalruby';
 
 /** 認証失効時にモニタ・status へ出す再認証手順（SSO 無人運用の出口） */
 const REAUTH_HINT =
-    'コンテナ内で `aws sso login --sso-session smalruby --use-device-code` を実行して再認証し、' +
-    '`bin/bot-token --whoami` で確認してください。回復すると autopilot は自動で再開します。';
+    '「🔐 再接続（SSO ログイン）」を押すか、コンテナ内で `aws sso login --sso-session smalruby --use-device-code` を実行して再認証し、' +
+    '`bin/bot-token --whoami` で確認してください。承認は smalruby-devcontainer のユーザーで行います' +
+    '（管理者のサインインが残らないよう、ブラウザのプライベートウィンドウがおすすめ）。回復すると autopilot は自動で再開します。';
 
 /**
  * 起動時に認証が取れず Project 情報を待っている間（state.booting）にモニタへ出す手順。
@@ -562,7 +566,8 @@ const REAUTH_HINT =
  * ボタンだけで起動まで進められることを伝える（#1510）。
  */
 const BOOT_REAUTH_HINT =
-    '「🔐 再接続（SSO ログイン）」を押し、開いたページでコードを承認してください。' +
+    '「🔐 再接続（SSO ログイン）」を押し、開いたページを smalruby-devcontainer のユーザーで開いてコードを承認してください' +
+    '（管理者のサインインが残らないよう、ブラウザのプライベートウィンドウがおすすめ）。' +
     '承認すると autopilot が起動します（コンテナで `aws sso login --sso-session smalruby --use-device-code` を実行しても起動します）。';
 
 /**
@@ -574,6 +579,14 @@ const BOOT_REAUTH_HINT =
 const BOOT_NOT_SSO_HINT =
     'SSO ログインは通りましたが、bot トークンがまだ取れません（秘密鍵・GitHub App・`~/.config/smalruby-bot/config` を確認）。' +
     '「詳細」のエラーを見るか、Claude に `check autopilot` を頼んでください。';
+
+/**
+ * コンテナ用でないユーザー（管理者）で承認されてログアウトしたときの手順（#2927）。
+ * 何が起きたかは authError（`ssoWrongUserMessage`）に出す。
+ */
+const SSO_WRONG_USER_HINT =
+    'ブラウザのプライベートウィンドウ（管理者のサインインが残っていない窓）で認証ページを開き、' +
+    'smalruby-devcontainer のユーザーでサインインしてコードを承認してください。';
 
 /** 起動時の認証待ちで、認証を確かめ直す間隔（ターミナルでの SSO ログインを拾うため） */
 const BOOT_AUTH_RETRY_MS = 30_000;
@@ -688,6 +701,9 @@ function startReauth(state, log, deps = {}) {
  */
 async function checkAuthHealth(cfg, state, log, deps = {}) {
     const getToken = deps.botToken || project.botToken;
+    // #2927: bot トークンより先に、ログインしたのがコンテナ用のユーザーかを確かめる
+    // （管理者は SmalrubyBotKeyReader を持たず bot トークンが取れないことがあるが、その場合もログアウトさせる）
+    if (await isWrongSsoUser(cfg, state, log, deps)) return false;
     try {
         await getToken();
         const wasAuthPaused = state.pausedBy === 'auth';
@@ -698,6 +714,29 @@ async function checkAuthHealth(cfg, state, log, deps = {}) {
         recordAuthFailure(state, e, log);
         return false;
     }
+}
+
+/**
+ * ログインしたのがコンテナ用でないユーザーなら、ログアウト（`verifySsoIdentity`）したうえで
+ * auth の pause にして知らせる（#2927）。確かめ自体の失敗では止めない（従来の bot トークンの確認に任せる）。
+ * @param {object} cfg ssoExpectedRole
+ * @param {object} state
+ * @param {Function} log
+ * @param {object} [deps] `verifySso` を差し替える
+ * @returns {Promise<boolean>} ちがうユーザーなら true
+ */
+async function isWrongSsoUser(cfg, state, log, deps = {}) {
+    const verify = deps.verifySso || verifySsoIdentity;
+    let verdict = null;
+    try {
+        verdict = await verify(cfg, state, log);
+    } catch (e) {
+        log(`sso identity check warn: ${sanitizeForSurface(e.message || String(e), 200)}`);
+        return false;
+    }
+    if (!verdict || verdict.status !== 'wrong') return false;
+    recordAuthFailure(state, ssoWrongUserMessage(verdict, cfg.ssoExpectedRole || undefined), log);
+    return true;
 }
 
 /**
@@ -899,6 +938,12 @@ async function bootProjectInfo(cfg, state, log, deps = {}) {
     state.booting = true;
     let rateAttempt = 0;
     for (;;) {
+        // #2927: 管理者で承認されたら、Project 情報を取らずにログアウトして承認し直しを待つ
+        if (await isWrongSsoUser(cfg, state, log, deps)) {
+            state.bootWait = null;
+            await wait(retryMs);
+            continue;
+        }
         let info;
         try {
             info = await resolve(cfg);
@@ -3164,6 +3209,7 @@ function reauthHintFor(state) {
     if (kind === 'boot-sso') return BOOT_REAUTH_HINT;
     if (kind === 'boot-not-sso') return BOOT_NOT_SSO_HINT;
     if (kind === 'auth') return REAUTH_HINT;
+    if (kind === 'sso-wrong-user') return SSO_WRONG_USER_HINT;
     return null;
 }
 
@@ -3680,6 +3726,8 @@ async function main(opts = {}) {
         fields: null,
         // enroll モデル: 開発者個人の daemon は自分がオーナーの item だけ処理する（未設定=全件）
         assignee: opts.assignee || process.env.AUTOPILOT_ASSIGNEE || null,
+        // SSO で承認してよいロール（#2927）。ちがうユーザーで入ったらログアウトする。空・off で確かめない
+        ssoExpectedRole: ssoExpectedRoleFrom(process.env.AUTOPILOT_SSO_EXPECTED_ROLE),
         statusOrder: [],
         now: () => Date.now(),
         // 稼働バージョン表示 + 更新検知（#885）: 動作中 checkout と監視ブランチ
@@ -3814,7 +3862,7 @@ module.exports = {
     markBlocked, getDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels,
     applyDecomposeSubIssueSetup,
-    isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT, BOOT_NOT_SSO_HINT,
+    isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT, BOOT_NOT_SSO_HINT, SSO_WRONG_USER_HINT,
     bootProjectInfo, wakeBoot, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
     parseSsoDeviceOutput, startReauth,
