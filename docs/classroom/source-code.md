@@ -247,7 +247,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `use-teacher-classrooms.js` | 課題 CRUD、メンバー管理、30秒ごとの自動リフレッシュ |
 | `use-teacher-submissions.js` | 提出一覧、返却、コメント、全作品一括ダウンロード |
 | `use-google-classroom.js` | Google Classroom コース取得・インポート |
-| `use-student-submit.js` | 生徒の提出フロー (サムネイル/スクリーンショット生成 + S3 アップロード) |
+| `use-student-submit.js` | 生徒の提出フロー (サムネイル/スクリーンショット生成 + S3 アップロード + アップロード後の確定 #2855) |
 
 ### `packages/scratch-gui/src/components/classroom-modal/classroom-modal.jsx`
 
