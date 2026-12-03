@@ -2118,7 +2118,8 @@ async function doForYou(issue, btn) {
 }
 // 「develop へマージする」（#2544）: daemon がトラッカー・PR を読み直して確かめてからマージし、EPIC を閉じる。
 // 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
-// マージと「EPIC を閉じる」は同じ EPIC で同時に走らせない（鍵を merge にそろえる）。どちらも後ろで続け、済んだらトースト
+// どちらも後ろで続け、済んだらトースト。同じ EPIC のマージと「EPIC を閉じる」が重なったときは、
+// daemon が Issue ごとの inFlight で 409 を返して断る（release-check-http.js）
 const epicMergedMessage = (n, j) => (j.closed
   ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
   : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true });
