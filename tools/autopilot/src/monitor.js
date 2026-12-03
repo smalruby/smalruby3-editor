@@ -346,7 +346,7 @@ ${TOKEN_META_EMPTY}
          border-radius: var(--ap-radius-md); background: var(--ap-surface); text-align: left; width: 100%; }
   .opt:hover { border-color: var(--ap-muted); }
   .opt[aria-pressed="true"] { border-color: var(--ap-human); box-shadow: inset 0 0 0 1px var(--ap-human); }
-  .opt .key { font-weight: 600; color: var(--ap-muted); flex: none; width: 1.4em; }
+  .opt .key { font-weight: 600; color: var(--ap-muted); flex: none; min-width: 1.4em; }
   .opt .desc { display: block; color: var(--ap-muted); font-size: var(--ap-font-sm); }
   .opt .rec { font-size: var(--ap-font-xs); color: var(--ap-human); border: 1px solid color-mix(in oklab, var(--ap-human) 40%, transparent);
               border-radius: 999px; padding: 0 8px; margin-left: 6px; white-space: nowrap; }
@@ -1359,18 +1359,33 @@ function seedAnswers(entry) {
     if (a.note) qNote[entry.issue][a.q] = a.note;
   }
 }
-// ---- 作業机のタイトルのツールチップ（#2416）。開け閉めの判定は titleTipNext（monitor-inbox.js） ----
+// ---- 作業机・Issues の表のタイトルのツールチップ（#2416 / #2819）。開け閉めの判定は titleTipNext（monitor-inbox.js） ----
+// key の頭: i: / q: = 作業机、b: = Issues の表（作業机を閉じていても出す・titleTipDisabled）
 let tipState = { open: null, via: null };
 let tipInfos = {};   // 直近の描画での key → titleTipInfo(...)。行は 5 秒ごとに作り直すので key で引き直す
-function tipTitle(tag, key, w, text) {
+// 作業机（board=false）か Issues の表（board=true）の分だけ捨てる。2 つは別々に描き直すので、相手の分を消さない
+function clearTipInfos(board) {
+  for (const k of Object.keys(tipInfos)) if (isBoardTipKey(k) === board) delete tipInfos[k];
+}
+// 描き直すとフォーカスしていたタイトルが消えるので、同じ key のタイトルへ戻す（キーボードで読んでいる途中に外れない）
+function focusedTipKey() {
+  const ae = document.activeElement;
+  return ae && ae.dataset ? ae.dataset.tip : null;
+}
+function restoreTipFocus(key) {
+  if (key) { const a = tipAnchor(key); if (a && a !== document.activeElement) a.focus({ preventScroll: true }); }
+  showTitleTip();
+}
+// html を渡すと、text の代わりにそのまま中身にする（表の探す欄の強調 markHit を残すため。呼ぶ側でエスケープ済み）
+function tipTitle(tag, key, w, text, html) {
   tipInfos[key] = titleTipInfo(w);
   const on = tipState.open === key;
   return '<' + tag + ' class="tt" tabindex="0" data-tip="' + esc(key) + '"' + (on ? ' aria-describedby="titletip"' : '') + '>'
-    + esc(text) + '</' + tag + '>';
+    + (html != null ? html : esc(text)) + '</' + tag + '>';
 }
 const tipAnchor = (key) => (key ? document.querySelector('[data-tip="' + CSS.escape(key) + '"]') : null);
 function titleTipEvent(ev) {
-  const disabled = wideLayout() && !inboxOpen;
+  const disabled = titleTipDisabled(ev.key, { wide: wideLayout(), inboxOpen });
   const before = tipState.open;
   tipState = titleTipNext(tipState, Object.assign({ disabled }, ev));
   if (tipState.open !== before) { const a = tipAnchor(before); if (a) a.removeAttribute('aria-describedby'); }
@@ -1384,10 +1399,12 @@ function showTitleTip() {
   if (tipState.open && (!a || !info || !a.getClientRects().length)) tipState = titleTipNext(tipState, { type: 'gone' });
   if (!tipState.open) { tip.hidden = true; return; }
   a.setAttribute('aria-describedby', 'titletip');
-  const html = esc(info.title) + '<span class="tip-meta">' + esc(['#' + info.issue, info.state].filter(Boolean).join(' · ')) + '</span>';
+  const html = esc(info.title) + '<span class="tip-meta">' + esc(['#' + info.issue, info.state].filter(Boolean).join(' · ')) + '</span>'
+    + (info.note ? '<span class="tip-meta">' + esc(info.note) + '</span>' : '');
   if (tip.innerHTML !== html) tip.innerHTML = html;
   tip.hidden = false;
-  const p = titleTipPlace(a.getBoundingClientRect(), { width: tip.offsetWidth, height: tip.offsetHeight },
+  // 表の題名は行数を詰めて（line-clamp）隠しているので、全体の矩形ではなく見えている 1 行目の矩形に合わせる（#2819）
+  const p = titleTipPlace(a.getClientRects()[0], { width: tip.offsetWidth, height: tip.offsetHeight },
     { width: window.innerWidth, height: window.innerHeight });
   tip.style.left = p.left + 'px';
   tip.style.top = p.top + 'px';
@@ -1400,24 +1417,25 @@ function questionCard(entry, open) {
   const rec = recommendedAnswers(entry, notes);
   const chosen = chosenAnswers(entry, picks, notes, true);
   const title = it ? shortTitle(it.title) : '#' + issue;
-  const recKeys = (entry.questions || []).map((q) => q.recommended).filter(Boolean).join('・');
+  // key は画面に出さない（長い key が文に重なった・#2808）。推奨は印とラベルの頭で言う
+  const recSay = recommendedSummary(entry);
   const head = '<div>' + tipTitle('b', 'q:' + issue, { issue, title: it ? it.title : title, status: it && it.status, tag: { label: '答えが要る' } }, title)
     + ' ' + ilink(issue, it && it.url)
     + ' <span class="small">' + esc([entry.phase, entry.reason].filter(Boolean).join(' · ')) + '</span></div>';
   if (!open) {
     return '<div class="q" data-testid="inbox-question" data-issue="' + issue + '"><div class="acts">' + head + '<span class="sp"></span>'
-      + '<span class="small">質問 ' + entry.questions.length + (recKeys ? ' · AI の推奨 ' + esc(recKeys) : '') + '</span>'
+      + '<span class="small">質問 ' + entry.questions.length + (recSay ? ' · AI の推奨 ' + esc(recSay) : '') + '</span>'
       + '<button type="button" class="btn" data-act="q-open" data-issue="' + issue + '">開いて答える</button></div></div>';
   }
   const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div><div class="opts">'
-    + (q.options || []).map((o) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
-      + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + esc(o.key) + '</span><span><span>' + esc(o.label) + '</span>'
+    + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
+      + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')
       + '</span></button>').join('')
     + '</div><textarea data-act="note" data-issue="' + issue + '" data-q="' + esc(q.id) + '" placeholder="メモ（任意）。答えと一緒に Issue に残ります">'
     + esc(notes[q.id] || '') + '</textarea></div>').join('');
   // 推奨の無い問いが 1 つでもあれば「AI に任せる」は出さない（人間が選ぶ）
-  const go = rec.ok ? goBtn('AI に任せる（推奨 ' + recKeys + ' で進める）', 'data-act="ans-rec" data-issue="' + issue + '" data-testid="inbox-answer-recommended"', true) : '';
+  const go = rec.ok ? goBtn('AI に任せる（推奨 ' + recSay + ' で進める）', 'data-act="ans-rec" data-issue="' + issue + '" data-testid="inbox-answer-recommended"', true) : '';
   return '<div class="q" data-testid="inbox-question" data-issue="' + issue + '">' + head + qs
     + '<div class="acts">' + go
     + '<button type="button" class="btn primary" data-act="ans-go" data-issue="' + issue + '" data-testid="inbox-answer-chosen"' + (chosen.ok ? '' : ' disabled') + '>選んだ答えで進める</button>'
@@ -1431,10 +1449,8 @@ let lastForYou = { sections: [], idle: [], counts: { total: 0, check: 0, answer:
 let fyConfirm = null;     // 「これを行います」と確かめている行の Issue
 let fyIdleOpen = false;   // 「人間の番ではない」を開いているか（5 秒ごとの描き直しで閉じないように覚える）
 function renderInbox(d) {
-  tipInfos = {};
-  // 描き直すとフォーカスしていたタイトルが消えるので、同じ key のタイトルへ戻す（キーボードで読んでいる途中に外れない）
-  const ae = document.activeElement;
-  const focusTip = ae && ae.dataset ? ae.dataset.tip : null;
+  clearTipInfos(false);
+  const focusTip = focusedTipKey();
   const items = (d.items || []).map((it) => Object.assign({}, it, { later: effectiveLater(it, laterPending) }));
   const m = inboxModel(Object.assign({}, d, { items }), lastLearn);
   lastInbox = m;
@@ -1502,8 +1518,7 @@ function renderInbox(d) {
   const total = m.questions.length + m.learn.length + fy.counts.total;
   document.getElementById('inboxcount').textContent = total + ' 件';
   document.getElementById('inbox-empty').hidden = total > 0 || m.answered.length > 0;
-  if (focusTip) { const a = tipAnchor(focusTip); if (a && a !== document.activeElement) a.focus({ preventScroll: true }); }
-  showTitleTip();
+  restoreTipFocus(focusTip);
 }
 
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
@@ -1575,7 +1590,8 @@ function epicRow(r, now) {
   const since = run.length ? Math.min.apply(null, run.map((x) => x.since)) : null;
   const hm = (ms) => new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
   const time = since ? mins(now - since) + ' 分' : (g.eta ? (g.eta.at <= now ? 'いま確認できます' : hm(g.eta.at) + ' ごろ') : '');
-  const title = g.solo ? 'EPIC に属さない' + (g.priority ? ' · ' + esc(g.priority) : '') : esc(shortTitle(g.title));
+  const title = g.solo ? 'EPIC に属さない' + (g.priority ? ' · ' + esc(g.priority) : '')
+    : tipTitle('span', 'b:e:' + g.key, { issue: g.epic, title: g.title, status: e && e.status }, shortTitle(g.title));
   const links = g.solo ? '' : boardLinks(Object.assign({ issue: g.epic, url: g.url }, e || {}));
   return '<tr class="epic"' + (e ? ' data-issue="' + e.issue + '"' : '') + ' data-testid="board-epic" data-key="' + esc(g.key) + '">'
     + '<td><button type="button" class="exp" data-act="exp" data-key="' + esc(g.key) + '" aria-expanded="' + r.open + '" aria-label="sub-issue を開く">▶</button></td>'
@@ -1612,7 +1628,9 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
     + (effectiveLater(it, laterPending) ? ' <span class="subtext" title="あとでやる">💤</span>' : '');
   return '<tr class="kid' + copyFlashAttrs(it) + '" data-issue="' + it.issue + '" data-testid="board-item">'
     + '<td></td><td class="links">' + boardLinks(it) + '</td>'
-    + '<td class="title"' + (who ? ' title="担当: ' + esc(who) + '"' : '') + '><span class="tx">' + markHit(shortTitle(it.title), findQuery())
+    + '<td class="title"><span class="tx">'
+    + tipTitle('span', 'b:' + it.issue, { issue: it.issue, title: it.title, status: it.status, note: who ? '担当: ' + who : '' },
+      null, markHit(shortTitle(it.title), findQuery()))
     + sizeBadge(it.size) + marks + observing + '</span></td>'
     + '<td>' + prioCtl(it) + '</td>'
     + '<td>' + pill(sem) + '</td>'
@@ -1637,6 +1655,8 @@ function renderBoard(d) {
   });
   lastBoardRows = rows;
   prMenuItems = {};
+  clearTipInfos(true);
+  const focusTip = focusedTipKey();
   const html = rows.map((r) => (r.type === 'epic' ? epicRow(r, now)
     : r.type === 'kid' ? kidRow(r.item, r.sem, runningBy, myAssignee, now)
       : '<tr class="kid"><td></td><td></td><td class="title muted" colspan="8">表示する sub-issue はありません</td></tr>')).join('');
@@ -1650,6 +1670,7 @@ function renderBoard(d) {
   document.getElementById('boardcount').textContent = 'EPIC ' + groups.filter((g) => !g.solo).length + ' 件'
     + (solos.length ? ' · EPIC に属さない ' + soloN + ' 件' : '');
   restorePrMenu();
+  restoreTipFocus(focusTip);
 }
 // 固定する左の列の left を、見出しの実際の幅から決める（Issue · PR の列は PR の数で幅が変わる・#2527）。
 // 幅は描き直し・タブの切りかえ・画面の幅・横の欄の開け閉めで変わるので、見出しの大きさを見て測り直す
@@ -1683,7 +1704,8 @@ function setInboxOpen(open) {
   inboxOpen = Boolean(open);
   try { localStorage.setItem(INBOX_OPEN_KEY, String(inboxOpen)); } catch (e) { /* storage 不可でも動く */ }
   applyInboxOpen();
-  if (!inboxOpen) titleTipEvent({ type: 'gone' });
+  // 閉じた作業机のタイトルのものだけ消す（Issues の表のものは残す）
+  if (titleTipDisabled(tipState.open, { wide: wideLayout(), inboxOpen })) titleTipEvent({ type: 'gone' });
 }
 function applyInboxOpen() {
   const stage = document.getElementById('stage');
@@ -2387,6 +2409,10 @@ document.addEventListener('pointerout', (e) => {
 document.addEventListener('focusin', (e) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) titleTipEvent({ type: 'focus', key: t.dataset.tip }); });
 document.addEventListener('focusout', (e) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) titleTipEvent({ type: 'blur', key: t.dataset.tip }); });
 window.addEventListener('resize', () => { if (tipState.open) showTitleTip(); });
+// 作業机の開け閉め（[ キー）は列の幅が動いて変わるので、動き終わったら表のツールチップの置き場所を合わせ直す
+document.getElementById('stage').addEventListener('transitionend', (e) => {
+  if (e.target === e.currentTarget && e.propertyName === 'grid-template-columns' && tipState.open) showTitleTip();
+});
 { const ro = new ResizeObserver(() => placeStickyCols()); [...document.querySelectorAll('#board thead th')].slice(0, 2).forEach((th) => ro.observe(th)); }
 document.addEventListener('scroll', () => { if (tipState.open) showTitleTip(); }, true);
 // まとめてクリックを受ける（行は 5 秒ごとに作り直すので、要素ごとに付けない）

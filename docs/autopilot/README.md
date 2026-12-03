@@ -332,6 +332,12 @@ worker が人間に選んでほしいことがあるとき、`signal=hitl` の�
    `tmp/autopilot-answers-<issue>.md` に書き、`AUTOPILOT_ANSWERS_FILE` と起動の指示で渡す。worker を起こすと
    置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
 
+**画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
+選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
+1 問なら「印＋選択肢の頭（長ければ `…`）」、2 問以上なら「Q1: B・Q2: A」と言う（推奨の無い問いは飛ばす）。
+worker の 1 文字の key（`a` / `b`）も、セッションの長い key（`quarter1` など）も同じに見える
+（`monitor-inbox.js` の `optionMark` / `recommendedSummary`）。
+
 判断と本文の組み立ては `phases.js`（`planMonitorQuestionsComment` / `planMonitorAnswer` / `planMonitorAnswerComments` /
 `renderMonitorAnswersForPrompt` ほか）、置き場と受け口と GitHub のつなぎは `monitor-answers.js`、書き込みは `project.js`
 （`applyCommentPlans`）。モニターでは「作業机」の「答えが要る」に出る（下の「Web モニタ」）。
@@ -864,13 +870,23 @@ daemon 側の実行は `src/epic-merge.js`。
   あれば In Progress + Addressing Comments にして address-review が直し、もう一度 review。直した回数は
   review のまとめコメントの round で数え、3 回直しても残ったらその sub-issue だけ Blocked + 🙋 にする。
 - **topic への自動マージ**（tick ステップ `applyEpicAutoMerge`）: Review + 🙋 なしで PR の base が `topic/...` のものを、
-  CI が通った（チェックが無い PR は push から 10 分待つ）・コンフリクトが無い・まだ対応していない Request changes が
+  CI が通った・コンフリクトが無い・まだ対応していない Request changes が
   無いときにマージする（merge commit）。直後の merge-progression が Project を Close にし、GitHub の Issue を閉じる。
+  - **CI のチェックが 0 件の PR はマージしない**。commitlint はパスで絞らずどの PR にも付くので、0 件なのは
+    Actions が起動していない（GitHub の障害など）ときだけ。チェックが付くまで待つ（理由「CI がまだ起動していません」）。
+    30 分続いたら、モニターの daemon のログに「Actions が起動していないかもしれない。GitHub の状態を見る」と
+    PR ごとに 1 回出す。CI が動き出せば、ふだんどおり結果を見てマージする。develop を topic に取り込む PR も同じ。
+    判断は `epic-flow.js` の `autoMergePlan` と `epic-pr.js` の `topicSyncPlan`。
   コンフリクトは resolve-conflict、CI の失敗と Request changes は Must の直しと同じ流れに回す。
   CI の失敗だけで直しが上限に来たとき（Must は 0）は、止めた理由を「Must が残った」とは書かず、
   「直しを 3 回しても CI が落ちたままです（`<落ちた check の名前>`）。レビューの指摘は残っていません」と書く
   （sub-issue の `<!-- autopilot-must-exhausted -->` のコメントと決定待ちの両方。判断は `fixExhaustedEscalation`・
   `failedCheckNames`）。人間が見る所が、レビューのまとめではなく CI になるため。
+  🙋 は Issue と PR のどちらかを外せば外れた扱い（PR の 🙋 だけを外しても自動マージの候補になる）。
+- **人間が 🙋 を外したら直しの回数を数え直す**（tick ステップ `applyEpicHumanReleases`）: CI のログ待ちや直しの上限で
+  止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
+  直した回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、人間の答えのあとにもう一度直せる
+  （まだ対応していない Request changes も、自動マージを待たずに Must の直しの流れで address-review が対応する）。
 - **決定待ち**: `decisions`（review の Question・採用しなかった指摘・AI が決めたこと・2 案・3 案以上）と、daemon が
   止めた理由（Must が残った・CI が落ちたまま・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
   （`<!-- autopilot-epic-decisions count=N -->`・1 つ。中に機械用の JSON を base64 で埋める）に書き足す。**書くのは daemon だけ**。
@@ -1101,6 +1117,11 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR・タスクの作成といま実行） |
 | 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（下の「下の帯の動作ログ」） |
 
+- **チップの絞り込み**（`monitor-inbox.js` の `boardRows`）: 「人間の番」「AI が作業中」「止まった」は、画面に出ている
+  状態の札で絞る。子の行は、その行の札が当たるものだけを出す。まとまり（EPIC の行）は、EPIC の行の札が当たるか、
+  当たる子が 1 つ以上あるときだけ出し、当たる子の見出しにする（EPIC の行の札と見出しの件数は、まとまり全体のまま）。
+  EPIC の行だけが当たるときは、子の行も「表示する sub-issue はありません」も出さない。「EPIC に属さない」のまとまりは、
+  当たる子が無ければ出さない。探す欄の文字と組み合わせると、両方に当たる子だけを出す。
 - **探す欄**（上の行・`monitor-inbox.js` の `matchesQuery`）: Issue の番号・PR の番号・ブランチ名・題名で、Issues と
   「作業机」の両方を絞りこむ。当たった子のあるまとまりは開いて見せる。`/` で欄へ入り、`Esc` で消す。
   モニターを `http://localhost:8787/#2513` のように `#番号` 付きで開くと、その番号で探した状態で開く
@@ -1183,15 +1204,19 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   ![仕切りのドラッグ](./screenshots/monitor-desk-dragging.png)
   ![左端まで引いて閉じた帯](./screenshots/monitor-desk-closed.png)
   ![スマホの幅のタブ](./screenshots/monitor-desk-phone.png)
-- **タイトルのツールチップ**（「作業机」の質問・まとまりの見出し・人間待ちの行）: … で切れたタイトルの全文と
+- **タイトルのツールチップ**（「作業机」の質問・まとまりの見出し・人間待ちの行と、Issues の表の EPIC の行・子の行）: … で切れたタイトルの全文と
   `#番号`、今の状態（例「In Progress · 見守り」）を小さなポップオーバー（`#titletip`、`role="tooltip"`）で出す。
   マウスは乗せると出て外れると消える。押す / タップすると出たままになり、もう一度押す・ツールチップを押す・外を押す・`Esc` で消える。
   タブキーでタイトルに移っても出る（`aria-describedby`）。開くのは常に 1 つ。切り替わるのはタイトルの文字の部分だけで、
-  `#番号` のリンクやボタンの動作は変わらない。「作業机」を細い帯に畳んでいるときは出さない。開け閉めの判定は
+  `#番号` のリンクやボタンの動作は変わらない。「作業机」を細い帯に畳んでいるときは、作業机のタイトルでは出さない
+  （Issues の表のタイトルは作業机の開け閉めに関係なく出す・`titleTipDisabled`）。Issues の表の子の行では、担当
+  （「担当: …（駆動）」）もツールチップの中に出す。探す欄で当たった所の強調は表の中にそのまま残る。開け閉めの判定は
   `titleTipNext`、置き場所は `titleTipPlace`、中身は `titleTipInfo`（どれも `monitor-inbox.js`）。
 
   ![タイトルのツールチップ（幅の広い画面）](./screenshots/monitor-title-tip-wide.png)
   ![タイトルのツールチップ（スマホの幅でタップ）](./screenshots/monitor-title-tip-phone.png)
+  ![Issues の表の題名のツールチップ（幅の広い画面・作業机を閉じたまま押した）](./screenshots/monitor-board-title-tip-wide.png)
+  ![Issues の表の題名のツールチップ（スマホの幅でタップ）](./screenshots/monitor-board-title-tip-phone.png)
 - **数字キー** `1` 作業机・`2` Issues・`3` 実行履歴・`4` 学び・タスク。入力欄の中と ⌘ / Ctrl / Alt との
   組み合わせでは効かない（ブラウザのタブの切りかえと重なるため）。`[` は「作業机」の開け閉め（同じ条件）。
   `Esc` でメニュー・欄・モーダルを閉じる。
@@ -1213,7 +1238,8 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   待っている・依存待ち）・次の動き（実行中のフェーズと log、AI Status、Awaiting Continuation は専用バッジと残タスク数）・
   時刻（実行の経過、EPIC は次の確認の見込み）・進み（sub-issue の棒）・人間待ち（EPIC は数、sub-issue は理由の印）。
   次の動きの `#番号` も別のタブで開くリンク。sub-issue の行には Size（S/M/L）・🧭・⏳・💤 と、
-  自分がオーナーでない共同担当の行に 👁 + オーナー（担当は題名の title）。
+  自分がオーナーでない共同担当の行に 👁 + オーナー。題名は狭い欄で切れるので、ホバー・押す・Tab で全文と担当を
+  ツールチップで出す（上の「タイトルのツールチップ」）。
 - **💤 あとでやる**（#1190）: Issues はふだん `💤 later` の Issue を隠し、チップ「💤 あとで N」で見る。
   切りかえは行の ⋯ で、**楽観的更新**（先に画面で動かし、失敗したら元に戻してトースト）。daemon も Issue ごとに
   直列化して最後の目標に畳み込む。あとでやる の中の人間待ちも「作業机」に出る（💤 の印つき）。

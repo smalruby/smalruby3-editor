@@ -251,7 +251,8 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/lookup/kick-request` | 不要 | 「使用中の席」を空けてもらう依頼を先生に送信 (Issue #692) |
 | `POST` | `/classrooms/join` | 不要 | 課題に参加 (→ sessionToken 取得)。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ）を含む |
 | `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber}` を返す。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む |
-| `POST` | `/classrooms/{id}/submissions` | Session Token | 提出 (Presigned URL 取得)。課題が非 active なら 404。任意の `screenshotLabels`（各ブロック画像のスプライト名の配列・`screenshotCount` 以下・各100文字以内・Issue #1239）を保存する |
+| `POST` | `/classrooms/{id}/submissions` | Session Token | 提出 (Presigned URL 取得)。課題が非 active なら 404。任意の `screenshotLabels`（各ブロック画像のスプライト名の配列・`screenshotCount` 以下・各100文字以内・Issue #1239）を保存する。任意の `confirm: true` で「アップロードのあとで確定する」提出にする（下の「提出の流れ」。レスポンスに `status: 'uploading'` が付く）。`confirm` が無ければ、作った時点で「提出済み」になり前の提出を消す（古い GUI） |
+| `POST` | `/classrooms/{id}/submissions/{subId}/complete` | Session Token | 提出の確定（`confirm: true` で作った提出）。S3 に `project.sb3` があれば `submitted` にして `{submissionId, projectName, status, submittedAt}` を返し、同じ席の前の提出（記録とファイル）を消す。無ければ 409 で、記録は `uploading` のまま。確定済みの提出はそのまま 200。自分の席の提出でなければ・無ければ 404、パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
 | `DELETE` | `/classrooms/{id}/members/me` | Session Token | 自主退出 |
 | `GET` | `/classrooms/{id}/assignment` | Session Token または 先生 ID Token | 課題コンテンツ取得（ページ + 画像/スターターのダウンロード URL）。`startFromPrevious`（未設定は false）と `peerView`（未設定は `none`）も返す（`assignment: null` のときも）。lookup / join / verify-session は `hasAssignment` フラグを返す。`lesson`（レッスンの設定・無ければ `null`）も返す（ページもスターターも無いレッスンだけの課題でも返す）。課題一覧・課題詳細・複製（duplicate）とみんなの課題の取り込みのレスポンスは `hasLesson` を返す |
 | `GET` | `/classrooms/{id}/continuable-submissions` | Session Token | 続きに使える提出物（Issue #1201）。`{current, previous, startFromPrevious}` を返す（`startFromPrevious` は課題の設定・Issue #1202。GUI は読まない）。`current` = この課題での自分の席の提出物、`previous` = 同じクラスのこの課題より前に作られた課題（最大3回分遡る）での同じ席番号の提出物。各要素は `{classroomId, assignmentName, projectName, submittedAt, projectUrl}`（`projectUrl` は project.sb3 の Presigned GET URL）か `null`。TTL 切れの提出物・課題、project.sb3 の無い記録は返さない。パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
@@ -401,7 +402,9 @@ erDiagram
 | 操作 | 増減 | 判断に使う読み込み |
 |---|---|---|
 | 課題の作成・複製・GC から作成・みんなの課題から取り込み | `0` で作る | なし |
-| 提出（`POST /classrooms/{id}/submissions`） | +1。同じ席の前の提出が返却していないものなら ±0 | 前の提出の削除を `ReturnValues: ALL_OLD` で返させる（追加の読み込みなし） |
+| 提出（`POST /classrooms/{id}/submissions`・`confirm` 無し） | +1。同じ席の前の提出が返却していないものなら ±0 | 前の提出の削除を `ReturnValues: ALL_OLD` で返させる（追加の読み込みなし） |
+| 提出（`confirm: true`）の作成 | ±0（確定するまで数えない。`uploading` の行は数えない） | なし |
+| 提出の確定（`POST .../submissions/{id}/complete`） | 上の `confirm` 無しの提出と同じ | 同上。`uploading` から `submitted` へ動かした要求だけが数を動かす（条件付き `UpdateItem`） |
 | 返却（`PATCH .../submissions/{id}` の `status: returned`） | 在席の席の、返却していないものを返却したときだけ -1。同じ提出の 2 回目の返却・コメントだけの更新は ±0 | 更新の `ReturnValues: UPDATED_OLD`（前の status）+ 席のメンバーの `GetItem` 1 回 |
 | 自分で退室（`DELETE .../members/me`）・先生が退室させる（`DELETE .../members/{id}`・退室依頼の承認） | その席に返却していない提出があれば -1。もう空いていた席なら ±0 | 削除・更新の `ReturnValues: ALL_OLD`（前に在席だったか）+ その席の提出の Query 1 回（GSI `classroomId-memberId-index`） |
 | 空いた席への参加（`POST /classrooms/join`） | その席に返却していない提出があれば +1 | その席の提出の Query 1 回 |
@@ -528,7 +531,7 @@ erDiagram
         number screenshotCount "0-20"
         list screenshotLabels "各ブロック画像のスプライト名 (#1239, 任意)"
         boolean hiddenFromPeers "先生が他者参照から外した (#1239, 任意・既定 false)"
-        string status "submitted / returned"
+        string status "uploading / submitted / returned（uploading = 作品のアップロード前・#2854）"
         string submittedAt "ISO8601"
         string updatedAt "ISO8601"
         string teacherComment "最大500文字"
@@ -537,7 +540,21 @@ erDiagram
 ```
 
 **GSI:**
-- `classroomId-memberId-index` — 生徒ごとの提出検索
+- `classroomId-memberId-index` — 生徒ごとの提出検索。同じ席に `uploading` と前の提出が並ぶことがあるので、`Limit: 1` で読まずに席の行を全部読み、確定した提出のうちいちばん新しいものを選ぶ（`lambda/submission-lib.ts`）
+
+### 提出の流れ（作品のアップロードが済んでから確定する）
+
+新しい GUI は、提出を 2 段で行う。アップロードの途中で失敗しても（通信が切れた・タブを閉じた・10 MB を超えた）、「提出済みなのに作品が無い」記録を作らず、前の提出も消さないため。
+
+1. `POST /classrooms/{id}/submissions` に `confirm: true` を付ける。サーバーは新しい記録を `status: 'uploading'` で書き、presigned URL を返す。**前の提出の記録とファイルはまだ消さない**。未返却の数も動かさない。同じ席に確定されずに残った `uploading` の記録があれば、ここでファイルごと消す（GSI の読み取りは少し遅れるので、消すのはまだ `uploading` の行だけ。条件付きの `DeleteItem`）。
+2. ブラウザが presigned URL で作品（`project.sb3`）・サムネイル・スクリーンショットを上げる。
+3. `POST /classrooms/{id}/submissions/{subId}/complete` で確定する。サーバーは S3 に `project.sb3` があることを `HeadObject` で確かめてから `submitted` にし、`submittedAt` を確定の時刻にする。そのあとで同じ席の前の提出（確定した提出と、この提出より前に作られた `uploading`）の記録とファイルを消し、未返却の数を動かす。先生が前の提出を「ほかの生徒に見せない」にしていれば、確定した提出に引き継ぐ（アップロードの途中で先生が変えた場合も）。`project.sb3` が無ければ 409 で、記録は `uploading` のまま（前の提出も残る）。
+
+GUI（`packages/scratch-gui/src/containers/use-student-submit.js`）は、作品を保存して 10 MB の大きさを確かめてから 1 を呼ぶ（大きすぎる作品では記録を作らない）。作品・サムネイル・スクリーンショットを全部上げ終えてから 3 を呼び、確定が成功したときだけ「提出できました ✓」にして、メニューの「提出済み」の時刻を確定の時刻にする。アップロードか確定に失敗したらエラーを出し、「提出済み」の表示を変えない。
+
+`uploading` の記録は、先生の提出一覧・メンバー一覧・返却・ほかの生徒の一覧（peer）・続きから（continuable）・セッションの確認・前回コメント・未返却の数の対象にしない。確定するまでは、前の提出がそのまま見える。
+
+`confirm` を送らない古い GUI は、作った時点で `submitted` になり、同じ席の行（前の提出と、残っていた `uploading`）をすぐ消す。確定されないまま残った `uploading` の記録は、次の作成か確定で消えるほか、提出と同じ TTL と S3 の lifecycle で消える。
 
 ### ClassroomLessonProgress テーブル（レッスンの進み具合・EPIC #1592）
 

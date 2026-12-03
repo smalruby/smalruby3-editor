@@ -453,6 +453,14 @@ test('#23/#24: EPIC の流れの自動マージ待ちと Must の直しに出口
     assert.equal(selectAutoMergeCandidates([waiting], new Set(), contexts).length, 1);
     // 🙋 を付けると従来の人間ゲート（外すと address-review だが autoMerge なのでマージ待ちに戻る）
     assert.equal(phaseForItem({ ...waiting, hitlLabel: true }, contexts[1]), null);
+    assert.equal(selectAutoMergeCandidates([{ ...waiting, hitlLabel: true }], new Set(), contexts).length, 0);
+    // #2721: 🙋 の解除は Issue と PR の OR（I2）。PR の 🙋 だけを外しても D: 自動マージが出口になる
+    for (const hitlSignals of [{ issueLabel: true, prLabel: false }, { issueLabel: false, prLabel: true }]) {
+        const released = markAutoMergeContexts({ 1: { pr: 9, prBase: 'topic/epic-1', hitlSignals } });
+        const item = { ...waiting, hitlLabel: hitlSignals.issueLabel };
+        assert.equal(phaseForItem(item, released[1]), null);
+        assert.equal(selectAutoMergeCandidates([item], new Set(), released).length, 1);
+    }
     // #24: In Progress + Addressing Comments + 🙋 なし → A: address-review
     for (const hitl of [false, true]) {
         const fixing = { issue: 2, status: 'In Progress', aiStatus: 'Addressing Comments', hitlLabel: hitl, kind: 'Issue', labels: [] };

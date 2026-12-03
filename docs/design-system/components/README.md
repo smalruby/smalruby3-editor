@@ -33,6 +33,7 @@
 | [`confirm.md`](confirm.md) | 確認（削除の確認） | `0402` |
 | [`alerts.md`](alerts.md) | アラート（注意・成功・お知らせ） | `0507` |
 | [`inner-stepper.md`](inner-stepper.md) | 縦のステッパー（独自。外の手順の中のもう一段の手順。枠で囲んだ縦の番号つき・いまの小手順だけ開く） | `0510` |
+| [`command-list.md`](command-list.md) | 命令一覧（独自。エディタの左の命令の一覧・絞り込み・なかまの色の帯・スマホの引き出し） | 日本語モードの `0111`・`0112` |
 | [`ask-ai.md`](ask-ai.md) | 「AI に相談」（独自。紫の囲み・「AI」の印と虹色の枠のボタン・押したときだけ動く・一度実行したら押せない。スクリプトエリアの「AI に相談」の顔も） | `0511`・`0512` |
 
 見本の画像は [`../screenshots/`](../screenshots/)（一覧は [`../screenshots/README.md`](../screenshots/README.md)）。
