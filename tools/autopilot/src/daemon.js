@@ -143,6 +143,7 @@ const currentStatusJob = require('./current-status-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const releaseCheckHttp = require('./release-check-http');
+const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
 const { pruneMonitorReleases, withMonitorReleases, humanWaitRows } = require('./phases');
 
@@ -3218,7 +3219,19 @@ function boardResponse(cfg, state) {
             running: state.running.keys(),
             questionIssues: (state.answerStore ? state.answerStore.list() : []).filter((q) => q.status === 'open').map((q) => q.issue),
         }),
+        // モニターの操作の失敗の一覧と、後ろで続けている操作（#2873。daemon のメモリを読むだけ）
+        actions: state.actionLog ? state.actionLog.snapshot() : { failures: [], jobs: [] },
     };
+}
+
+/**
+ * 応答を返したあとに後ろで失敗した操作（fire-and-forget の口）を、失敗の一覧に残す（#2873）。
+ * 文は monitor-actions.js が {@link sanitizeForSurface} を通す。
+ * @param {object} state
+ * @param {object} p { action, issue, status, error }
+ */
+function recordActionFailure(state, p) {
+    if (state && state.actionLog) state.actionLog.recordFailure(p);
 }
 
 /**
@@ -3354,6 +3367,14 @@ function startHttp(cfg, state, log) {
             log(`http rejected (${guard.reason}): ${req.method} ${url.pathname}`);
             return send(guard.status, { error: `forbidden: ${guard.reason}` });
         }
+        // 守りを通った POST の失敗を記録し、`?async=1` の時間のかかる操作は 202 を先に返して後ろで続ける（#2873）
+        return monitorActions.trackHttpAction(req, res, url, state.actionLog, routeHttpRequest);
+    }
+    function routeHttpRequest(req, res, url) {
+        const send = (code, obj) => {
+            res.writeHead(code, { 'content-type': 'application/json' });
+            res.end(JSON.stringify(obj));
+        };
         // 止まっている worker の一覧と、人間の答え（#2387。blocked-hub.js）
         if (handleBlockedHttp(req, res, url, state.blockedHub)) return;
         // モニターで質問に答える（POST /answer）。書き込みの受け口はここ 1 か所
@@ -3406,7 +3427,10 @@ function startHttp(cfg, state, log) {
             // 「現在地を作る」（#2388）。人間が押したときだけ worker を 1 つ起動する（並行上限の外・Status は動かさない）
             if (state.currentStatusJob) return send(409, { error: 'already running', currentStatus: state.currentStatus });
             currentStatusJob.runCurrentStatusJob(cfg, state, log, { material: () => statusMaterialResponse(cfg, state) })
-                .catch((e) => log(`current-status error: ${e.message}`));
+                .catch((e) => {
+                    log(`current-status error: ${e.message}`);
+                    recordActionFailure(state, { action: 'current-status', status: 500, error: e.message });
+                });
             return send(202, { started: true, currentStatus: state.currentStatus });
         }
         // 起動待ちでも、人間の pause を外す /resume だけは通す（引き継いだ pause を外せるように・#2384）
@@ -3562,7 +3586,10 @@ function startHttp(cfg, state, log) {
                 .then((t) => {
                     if (!t) dispatch({ issue, phase: 'resolve-conflict', itemId: it && it.itemId }, cfg, state, log);
                 })
-                .catch((e) => log(`#${issue}: resolve-conflict error: ${sanitizeForSurface(e.message || '')}`));
+                .catch((e) => {
+                    log(`#${issue}: resolve-conflict error: ${sanitizeForSurface(e.message || '')}`);
+                    recordActionFailure(state, { action: 'resolve-conflict', issue, status: 500, error: e.message });
+                });
             log(`resolve-conflict requested #${issue}`);
             return send(202, { resolving: issue });
         }
@@ -3687,6 +3714,8 @@ async function main(opts = {}) {
         usagePause: null, usageOverrides: {},
         version: null, autopilotUpdate: null,
         daemonLog: logHolder.daemonLog,
+        // モニターの操作の失敗と、後ろで続けている操作（#2873。メモリだけ・再起動で消える）
+        actionLog: monitorActions.createActionLog({ now: cfg.now }),
     };
     // worker の端末（herdr | tmux）と、blocked で人間を待つ置き場（#2387）。
     // autopilot が止まるときは worker を全部一緒に止める（herdr は session ごと。ゾンビを残さない）。
