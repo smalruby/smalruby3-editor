@@ -4733,7 +4733,7 @@ function containerGuard(input = {}) {
     };
 }
 
-/** containerGuard で止めたときの終了コード（EX_CONFIG。supervise はこの前に確かめるので再起動しない・#2923）。 */
+/** containerGuard で止めたときの終了コード（EX_CONFIG。autopilot-supervise はこの値では再起動しない・#2923）。 */
 const CONTAINER_GUARD_EXIT_CODE = 78;
 
 module.exports = {

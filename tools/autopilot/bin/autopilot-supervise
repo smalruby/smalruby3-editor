@@ -9,6 +9,8 @@
 #   - 非ゼロ終了（クラッシュ）  → **再起動する**
 #   - ゼロ終了（POST /shutdown / SIGTERM / SIGINT による意図的停止）→ **ループを抜けて停止のまま**
 #     （正常に止めたものを勝手に再起動し続けない）
+#   - 78（コンテナの外・phases.js の CONTAINER_GUARD_EXIT_CODE・#2923）→ **再起動せずに止まる**
+#     （何度起動しても外なのは変わらない）
 #
 # クラッシュループ防止: WINDOW_SECONDS 秒以内に MAX_RESTARTS 回落ちたら再起動を諦め、
 # 人間向けの明示メッセージをログに残して終了する（壊れたビルド・持続的障害で無限ループしない）。
@@ -69,6 +71,11 @@ while true; do
     if [ "$last_code" -eq 0 ]; then
         supervise_log "daemon が exit 0（意図的停止）で終了。再起動しない。"
         exit 0
+    fi
+
+    if [ "$last_code" -eq 78 ]; then
+        supervise_log "‼️ daemon が exit 78（devcontainer の外）で終了。再起動しない。"
+        exit 1
     fi
 
     # クラッシュ（非ゼロ）: 時間窓内の再起動回数を数え、上限超なら諦める。

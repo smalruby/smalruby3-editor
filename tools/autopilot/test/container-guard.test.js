@@ -80,14 +80,25 @@ test('cli: container-check は中なら 0、外なら理由を出して非ゼロ
     assert.match(errs.join(''), /devcontainer/);
 });
 
+test('cli: コンテナの外では 1 フェーズの実行も止まる', async () => {
+    const errs = [];
+    const code = await main(['triage', '1', '--dry-run'], {
+        dockerenvExists: () => false,
+        env: {},
+        stderr: (s) => errs.push(s),
+    });
+    assert.equal(code, CONTAINER_GUARD_EXIT_CODE);
+    assert.match(errs.join(''), /devcontainer/);
+});
+
 // autopilot-supervise は daemon を起動する前に確かめ、外なら再起動のループに入らない。
 // テストの実行環境が外かもしれないので、判定は AUTOPILOT_CONTAINER_CHECK_CMD の seam で差し替える
 // （これは判定のコマンドを差し替える試験用の口で、外で起動させる口ではない。既定は cli の container-check）。
-function runSupervise(checkCmd) {
+function runSupervise(checkCmd, daemonExit = 0) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-guard-'));
     const marker = path.join(dir, 'launched');
     const stub = path.join(dir, 'daemon-stub.sh');
-    fs.writeFileSync(stub, `#!/usr/bin/env bash\ntouch ${marker}\nexit 0\n`, { mode: 0o755 });
+    fs.writeFileSync(stub, `#!/usr/bin/env bash\necho x >> ${marker}\nexit ${daemonExit}\n`, { mode: 0o755 });
     const repo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
     const r = spawnSync(path.join(repo, 'tools/autopilot/bin/autopilot-supervise'), [], {
         encoding: 'utf8',
@@ -99,8 +110,9 @@ function runSupervise(checkCmd) {
         },
     });
     const launched = fs.existsSync(marker);
+    const launches = launched ? fs.readFileSync(marker, 'utf8').split('\n').filter(Boolean).length : 0;
     fs.rmSync(dir, { recursive: true, force: true });
-    return { status: r.status, out: r.stdout + r.stderr, launched };
+    return { status: r.status, out: r.stdout + r.stderr, launched, launches };
 }
 
 test('autopilot-supervise: 判定が外なら daemon を起動せずに止まる', () => {
@@ -114,4 +126,11 @@ test('autopilot-supervise: 判定が中なら daemon を起動する', () => {
     const r = runSupervise('true');
     assert.equal(r.status, 0);
     assert.equal(r.launched, true);
+});
+
+test('autopilot-supervise: daemon が exit 78（コンテナの外）なら再起動しない', () => {
+    const r = runSupervise('true', CONTAINER_GUARD_EXIT_CODE);
+    assert.notEqual(r.status, 0);
+    assert.equal(r.launches, 1);
+    assert.match(r.out, /exit 78/);
 });

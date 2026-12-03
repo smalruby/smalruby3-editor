@@ -111,13 +111,6 @@ Issue を状態の正とすることで daemon が落ちても現在地が分か
 
 プロジェクトに携わる**開発者個人個人が自分の autopilot（daemon）を起動する**運用を想定する。
 
-**autopilot は devcontainer（devpod）の中でだけ起動する。ホストでは起動しない**（#2923）。
-ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
-autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
-`autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
-（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
-理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
-環境変数などで外す口は作らない。
 daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）を渡すと:
 
 - **自分がオーナーの item だけ**を処理する。オーナー = **assignee の辞書順先頭**
@@ -1757,6 +1750,14 @@ Web モニタは daemon が立てる HTTP サーバ（既定 `:8787`）で操作
 
 #### 起動
 
+**autopilot は devcontainer（devpod）の中でだけ起動する。ホストでは起動しない**（#2923）。
+ホストには本番のデータ・admin の権限・`cdk deploy` の資格があり、公開リポジトリの文を読んで動く
+autopilot をそこに置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+`autopilot daemon`・各フェーズの実行・`tools/autopilot/bin/autopilot-supervise`・起動スクリプト
+（`tmp/autopilot_up.sh`）は、`/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ
+理由を出して止まる（判定は `phases.js` の `containerGuard`。`autopilot container-check` で確かめられる）。
+環境変数などで外す口は作らない。
+
 ```bash
 # 既定: owner=smalruby / project=4 / repo=smalruby/smalruby3-editor / interval=300s / port=8787
 # 並列の数は settings.json の scheduler で動的に決める（--concurrency は全体の上限を固定したいときだけ）
@@ -1801,6 +1802,8 @@ daemon の**未知の非認証エラー**は、Node 公式の指針（`uncaughtE
 
 - **非ゼロ終了（クラッシュ）のみ再起動**する。**exit 0（`POST /shutdown` / SIGTERM / SIGINT に
   よる意図的停止）ではループを抜けて停止のまま**にする（正常に止めたものを再起動し続けない）。
+- **exit 78（devcontainer の外・`CONTAINER_GUARD_EXIT_CODE`）でも再起動しない**。supervise は起動の前にも
+  `autopilot container-check` で 1 回確かめ、外ならループに入らない。
 - **クラッシュループ防止**: 60 秒以内に 5 回落ちたら再起動を諦め、人間向けの明示メッセージを
   ログに残して終了する（閾値は `AUTOPILOT_MAX_RESTARTS` / `AUTOPILOT_RESTART_WINDOW`）。
 - 各 (再)起動を **時刻 + 前回 exit code** 付きで `tmp/autopilot-daemon.log` に記録する。
