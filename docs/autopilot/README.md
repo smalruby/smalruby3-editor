@@ -1895,10 +1895,11 @@ daemon の HTTP は、ほかのサイトや別のマシンから状態を変え�
 
 **CLI（curl）からの書き込み**: 合言葉は daemon が `<os.tmpdir()>/autopilot-http-token-<port>`
 （コンテナでは `/tmp/autopilot-http-token-8787`）に **0600** で書き、止まるときに消す。curl はここから読んで付ける。
-合言葉と PID のファイルは **`listen` に成功してから**書き、止まるときは**中身が自分のものときだけ**消す。
+合言葉と PID のファイルは **`listen` に成功してから**書き、止まるときは**中身が自分のもののときだけ**消す。
 同じポートで既に daemon が動いていれば、2 つ目の daemon は何も書かず・worker の端末にも触らずに終わる（exit 0）。
 こうしないと、2 つ目がファイルを上書きして消し、動いている daemon への `POST` が `forbidden: token` になる。
-**worker は既定のポート（8787）で daemon を起動しない**（確かめるときは別のポートか unit テストで）:
+**worker は daemon を起動しない**。既定のポート（8787）はもちろん、別のポートでも同じ Project を動かし（二重に書く）、
+終わるときに herdr の session ごと動いている daemon の worker を止める。確かめるときは unit テスト（`startHttp` を port 0 で）で:
 
 ```bash
 TOKEN_HEADER="X-Autopilot-Token: $(cat /tmp/autopilot-http-token-8787)"

@@ -3836,7 +3836,6 @@ async function main(opts = {}) {
     // 読み取りのトークンが上限に当たったら Bot へ切りかえた、を state と見張りの計画へ写す（#2690）
     project.onReadExhaustion(readExhaustionHandler(cfg, state, log));
     state.blockedHub = createBlockedHub({ now: cfg.now, log, file: path.join(os.tmpdir(), 'autopilot-blocked-log.jsonl') });
-    process.on('exit', () => { try { shutdownTerminal(); } catch { /* noop */ } });
     // 現在地の artifact の URL・最終更新（#2388）は再起動をまたいで残す
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
     state.releasePages = releaseCheckHttp.loadReleasePages();
@@ -3866,6 +3865,9 @@ async function main(opts = {}) {
     // 先に書くと、同じポートで起動された 2 つ目の daemon が、動いている daemon のファイルを上書きして消してしまう。
     await new Promise((resolve) => startHttp(cfg, state, log, {
         onListening: () => {
+            // worker を全部止める後始末も、待ち受けに成功してから付ける。listen に失敗した 2 つ目の daemon が
+            // 終わるときに、herdr の session ごと動いている daemon の worker を止めないため（#2940）。
+            process.on('exit', () => { try { shutdownTerminal(); } catch { /* noop */ } });
             // PID ファイルを書き、安全停止（kill "$(cat <pidfile>)" / POST /shutdown）を可能にする
             try {
                 fs.writeFileSync(pidFilePath(), String(process.pid));

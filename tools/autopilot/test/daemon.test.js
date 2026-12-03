@@ -2935,7 +2935,7 @@ test('writeHttpTokenFile: 0600 で書き、既にあっても 0600 に直す', (
     assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
 });
 
-test('removeOwnedFile: 中身が自分のものときだけ消す（2 つ目の daemon が 1 つ目の合言葉を消さない・#2940）', () => {
+test('removeOwnedFile: 中身が自分のもののときだけ消す（2 つ目の daemon が 1 つ目の合言葉を消さない・#2940）', () => {
     const fs = require('node:fs');
     const os = require('node:os');
     const path = require('node:path');
