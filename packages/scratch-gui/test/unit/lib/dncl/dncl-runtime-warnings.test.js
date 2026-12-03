@@ -389,6 +389,15 @@ describe('describeViolation (C4)', () => {
         expect(runtimeWarningText(described, jaIntl)).toMatch(/^"x" \+ 1: "x" は数ではありません。/);
     });
 
+    test('reads the marker after the text of the student in the same comment', () => {
+        const described = describeViolation(plusEvent('plus'), {
+            indexBase: 0,
+            blocks: indexBlocks,
+            comments: { c1: { text: 'メモ\n@ruby:array:index' } },
+        });
+        expect(described.checkId).toBe('C2');
+    });
+
     test('keeps the "+ 1" as a calculation when the indexes start at 1', () => {
         const described = describeViolation(plusEvent('plus'), {
             indexBase: 1,

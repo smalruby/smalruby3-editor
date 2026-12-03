@@ -5,6 +5,7 @@
 // it in the Japanese mode (Issue #2782, docs/dncl/README.md): the words of each check,
 // the Japanese line of the block, and the key that puts the same warning on one row.
 import { defineMessages } from 'react-intl';
+import { rubyMarkersOf } from '../ruby-markers';
 import { jaCodeOfLine } from './dncl-source-map';
 import { rubyVariable } from './ja-notation-table';
 
@@ -236,9 +237,7 @@ const indexedByAddBlock = (blocks, comments, blockId) => {
     const block = blocks && blockId ? blocks.getBlock(blockId) : null;
     if (!block || block.opcode !== 'operator_add' || !block.comment || !block.parent) return null;
     const comment = comments ? comments[block.comment] : null;
-    if (!comment || typeof comment.text !== 'string' || !comment.text.split('\n').includes(ARRAY_INDEX_MARKER)) {
-        return null;
-    }
+    if (!comment || !rubyMarkersOf(comment.text).includes(ARRAY_INDEX_MARKER)) return null;
     const parent = blocks.getBlock(block.parent);
     const input = parent && parent.inputs && (parent.inputs.INDEX || parent.inputs.LETTER);
     if (!input || input.block !== blockId) return null;
