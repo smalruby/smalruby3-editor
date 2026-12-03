@@ -142,6 +142,24 @@ Microsoft ログインは `window.location.origin + '/auth-redirect.html'` に�
 `preview.smalruby.app`（ゾーンの頂点）に A / AAAA の ALIAS レコード（→ CloudFront）を置く。
 **ワイルドカードは作らない**（`docs/security/github-pages-subdomain-takeover.md`）。
 
+#### `smalruby.app` のゾーンにも置くもの（ゾーンをまとめる段）
+
+`api.` と `preview.` のゾーンを `smalruby.app` のゾーンにまとめるため（`docs/hosting/README.md` の段 12）、
+stg のスタックは `smalruby.app` のゾーン（prod のスタックの `SiteHostedZone`）にもレコードを書く。
+ゾーンはホストゾーン ID の定数 `SITE_ZONE_ID`（`lib/site-zone-records.ts`）で参照する
+（`fromLookup` は CI の synth に AWS の認証が無いので使わない）。
+
+| 名前 | 型 | TTL | いま親に置くか | 内容 |
+|---|---|---|---|---|
+| `_28c9….preview.smalruby.app` | CNAME | 60 | 置く（論理 ID `PreviewCertificateValidationInSiteZone`） | `PreviewCertificate` の DNS 検証。値は定数 `PREVIEW_CERTIFICATE_VALIDATION_RECORD`（`DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンの値を写した） |
+| `preview.smalruby.app` | A / AAAA | — | **置かない** | 親に同じ名前の委任（NS）があるあいだ、Route 53 は同じ名前に A / AAAA を置かせない。委任を消す段（#2883）で、委任を消すのと同じ流れで親に作る |
+
+- 親に `preview` の委任があるあいだ、親に置いた `x.preview.smalruby.app` は応答されない（委任が勝つ）ので、いまの配信には何も起きない。
+- 委任を消す段の注意: A / AAAA を親に作れるのは委任の NS を消したあと。NS は prod のスタック（`SITE_DELEGATIONS`）、
+  配信は stg のスタックにあるので、どちらか一方のデプロイのあいだ `preview.smalruby.app` が引けない時間ができうる。
+  手で順に（NS を消す → すぐ A / AAAA を作る）行うか、A / AAAA を prod のスタックに CloudFront のドメイン名で書くかを、その段で決める。
+- 証明書の検証レコードは、ドメインとアカウントで決まる。証明書を作り直しても値は変わらないが、変わったときは定数も直す。
+
 ### CI 用 IAM ロール（GitHub OIDC）
 
 | 項目 | 値 |
