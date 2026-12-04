@@ -49,7 +49,7 @@
 | 置き場（ホスト） | 使いかた |
 |---|---|
 | `~/work/smalruby/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`。devpod にマウントしない |
-| `~/work/smalruby/education` | private の `education`。**ホストだけ**で扱い、devpod にマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
+| ホストの `education` の checkout | private の `education`。**ホストだけ**で扱い、devpod にマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
 | `~/work/smalruby/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
 
 - **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ。Bot が push できない

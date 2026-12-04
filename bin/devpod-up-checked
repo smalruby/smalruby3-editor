@@ -96,5 +96,8 @@ if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/
 fi
 export GH_TOKEN
 
+# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）
+unset SSH_AUTH_SOCK
+
 echo "devpod-up-checked: 確かめた。devpod up ${WORKSPACE}"
 exec devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
