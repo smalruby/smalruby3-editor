@@ -59,6 +59,7 @@ rm .env && ln -s .env.prod .env   # → prod
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins |
 | `ROUTE53_PARENT_ZONE_NAME` | Parent zone for custom domain (default: `api.smalruby.app`) |
 | `SMALRUBY_API_CUSTOM_DOMAIN` | Override custom domain. Set `false` to disable |
+| `ROUTE53_EXTRA_ZONE_NAME` | Also write the ALIAS and the certificate validation CNAME to this parent zone (default: `smalruby.app`; `false` to skip). Skipped for the delegated name itself (prod `api.smalruby.app`) and for an imported custom domain (`docs/hosting/README.md`, step 12) |
 | `MESH_ZONE_SECRET_KEY` | Secret key used to derive Mesh group identity from source IP |
 
 ## Migration Notes
