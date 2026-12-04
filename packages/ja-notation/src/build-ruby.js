@@ -9,6 +9,13 @@
 // The settings of the program (./settings.js) are kept by changing the tree:
 // with indexes from 1, the index of `A[i]` is built as `i - 1`.
 //
+// The keyword arguments of a call (`f(a, result: x)`) are a `KeywordHashNode`
+// last in its `arguments` (made by the table with `ruby.keywords`).
+//
+// A function of the table may write its result into a variable given to it
+// (`assignsArray`): the Japanese writes it as a value (`x = f(a)`), and the
+// table builds the Ruby with the variable (`f(a, result: x)`).
+//
 // Every Ruby statement has `jaLine` (the Japanese line it comes from) and may
 // have `comment`; a block has `closeLine` / `closeAfter` (see ./ja-ast.js).
 import { each, run } from './run.js';
@@ -38,9 +45,43 @@ const isOperator = (node) => {
     return node.type === 'CallNode' && OPERATOR_NAMES.has(node.name) && node.receiver !== null;
 };
 
+/** A keyword of a keyword argument: a plain Ruby label (`result`, `sq_size`). */
+const KEYWORD_RE = /^[a-z_][A-Za-z0-9_]*$/;
+
+/** What `build` of a table returns to say why the arguments are wrong (`ruby.fail`). */
+const FAILURE = 'JaNotationFailure';
+
 /** Helpers the function table builds its Ruby with. */
 const RUBY = {
     send: call,
+    /**
+     * What `build` returns when the arguments are wrong, with the words that
+     * say why (rather than the default 「引数の数が違います」).
+     * @param {string} message - The message.
+     * @returns {object} The failure (not a RubyAST node).
+     */
+    fail: (message) => ({ type: FAILURE, message }),
+    /**
+     * The keyword arguments of a call (`result: x, size: 2`), put last in the
+     * arguments of `send`. The Japanese has no keyword arguments: a function
+     * of the table takes its arguments by position and gives them their
+     * keywords here, so the Ruby of a system that takes keywords can be built.
+     * @param {object} values - `{keyword: node}`, in the order they are written.
+     * @returns {object} The KeywordHashNode (`elements`: `{type: 'AssocNode', key, value}`).
+     */
+    keywords: (values) => {
+        const entries = Object.entries(values);
+        // `f(a, )` is not what a table means: it gives no keyword by mistake.
+        if (entries.length === 0) throw new Error('ja-notation: cannot write keyword arguments without a keyword');
+        return {
+            type: 'KeywordHashNode',
+            elements: entries.map(([key, value]) => {
+                if (!KEYWORD_RE.test(key))
+                    throw new Error(`ja-notation: cannot write the keyword ${JSON.stringify(key)}`);
+                return { type: 'AssocNode', key, value };
+            }),
+        };
+    },
     /**
      * A string literal.
      * @param {string} text - The text.
@@ -121,6 +162,52 @@ const walkExpressions = (root, visit) => {
 };
 
 /**
+ * The argument of a function of the table that is an array (`arrayArgument`:
+ * `true` is the first one, a number is its index), or null.
+ * @param {object} entry - The table entry.
+ * @returns {?number} The index.
+ */
+const arrayArgumentIndex = (entry) => {
+    if (entry.arrayArgument === true) return 0;
+    return typeof entry.arrayArgument === 'number' ? entry.arrayArgument : null;
+};
+
+/**
+ * The table entry of `x = f(a)` when `f` writes its result into `x`
+ * (`assignsArray`), or null.
+ * @param {object} s - The JaAST statement.
+ * @param {object} functions - The function table.
+ * @returns {?object} The table entry.
+ */
+const assignedFunction = (s, functions) => {
+    if (s.type !== 'Assign' || s.target.type !== 'Name' || s.value.type !== 'Call') return null;
+    const entry = Object.prototype.hasOwnProperty.call(functions, s.value.name) ? functions[s.value.name] : null;
+    return entry && entry.assignsArray ? entry : null;
+};
+
+/**
+ * The function table without the names the program defines as functions of
+ * its own: a call of one is the person's function (as a name alone is, see
+ * `name`), not silently a function of the table with the same name.
+ * @param {object} program - The JaAST.
+ * @param {object} functions - The function table.
+ * @returns {object} The function table the program uses.
+ */
+const ownFunctionsFirst = (program, functions) => {
+    const own = new Set();
+    walkStatements(program.body, (s) => {
+        if (s.type === 'FunctionDef') own.add(s.name);
+    });
+    if (own.size === 0) return functions;
+    // Not `Object.fromEntries`: it is not in the browsers the editor supports (.browserslistrc).
+    const table = {};
+    Object.keys(functions).forEach((name) => {
+        if (!own.has(name)) table[name] = functions[name];
+    });
+    return table;
+};
+
+/**
  * What the whole program says about its names, before any is built: which
  * are arrays, which are given a value, which are functions.
  * @param {object} program - The JaAST.
@@ -140,6 +227,7 @@ const analyze = (program, functions) => {
             arrays.add(s.target.name);
         }
         if (s.type === 'Append') arrays.add(s.target.name);
+        if (assignedFunction(s, functions)) arrays.add(s.target.name);
         if (s.type === 'MultiAssign') s.targets.forEach(assigned);
         if (s.type === 'For') declared.add(s.variable.name);
         if (s.type === 'FunctionDef') {
@@ -149,7 +237,8 @@ const analyze = (program, functions) => {
         walkExpressions(s, (e) => {
             if (e.type === 'Index' && e.target.type === 'Name') arrays.add(e.target.name);
             const entry = e.type === 'Call' && functions[e.name];
-            if (entry && entry.arrayArgument && e.args[0] && e.args[0].type === 'Name') arrays.add(e.args[0].name);
+            const at = entry ? arrayArgumentIndex(entry) : null;
+            if (at !== null && e.args[at] && e.args[at].type === 'Name') arrays.add(e.args[at].name);
         });
     });
     return { arrays, declared, functions: defined };
@@ -177,7 +266,7 @@ class RubyBuilder {
      */
     constructor(program, options) {
         this.options = options;
-        this.functions = options.functions || {};
+        this.functions = ownFunctionsFirst(program, options.functions || {});
         this.passthrough = options.passthrough || new Set();
         this.names = analyze(program, this.functions);
         this.settings = settingsOf(program);
@@ -259,7 +348,10 @@ class RubyBuilder {
 
     /**
      * A name as a value: a parameter, a function called with no arguments, a
-     * name of the Ruby system, or a variable.
+     * name of the Ruby system, or a variable. A function of the table with no
+     * arguments written without `()` is an error: it would be read as a variable and silently
+     * not do what is written (`自分の座標` for `自分の座標()`), unless the
+     * program gives the name a value, which makes it a variable.
      * @param {object} e - The Name.
      * @returns {object} The node.
      */
@@ -267,7 +359,27 @@ class RubyBuilder {
         if (this.params && this.params.has(e.name)) return this.read(e.name);
         if (this.names.functions.has(e.name)) return call(null, e.name, null);
         if (this.passthrough.has(e.name)) return call(null, e.name, null);
+        if (this.isTableFunctionAlone(e.name)) {
+            this.fail('missing-parentheses', `「${e.name}()」のように「()」を付けてください`, e, { name: e.name });
+        }
         return this.read(e.name);
+    }
+
+    /**
+     * Whether a name alone is a function of the table that is called with no
+     * arguments (its `build` makes Ruby from none), and not a variable the
+     * program gives a value. A function that needs arguments is not told: a
+     * variable of the sprite may have its name (`文字列`) without the program
+     * giving it a value.
+     * @param {string} name - The Japanese name.
+     * @returns {boolean} True if it is.
+     */
+    isTableFunctionAlone(name) {
+        // Not `Object.hasOwn`: it is not in the browsers the editor supports (.browserslistrc).
+        if (!Object.prototype.hasOwnProperty.call(this.functions, name) || this.names.declared.has(name)) {
+            return false;
+        }
+        return Boolean(this.functions[name].build([], RUBY));
     }
 
     /**
@@ -279,12 +391,15 @@ class RubyBuilder {
     *call(e) {
         const args = yield each(e.args, (a) => this.expression(a));
         const entry = this.functions[e.name];
-        if (entry) {
-            const built = entry.build(args, RUBY);
-            if (built) return built;
-            this.fail('bad-arguments', `「${e.name}」の引数の数が違います`, e);
+        if (entry && entry.assignsArray) {
+            this.fail(
+                'needs-assign',
+                `「${e.name}」は「変数 = ${e.name}(…)」のように、変数に代入して書いてください`,
+                e,
+            );
             return call(null, e.name, args);
         }
+        if (entry) return this.built(e, args, entry.build(args, RUBY));
         if (!this.names.functions.has(e.name) && !this.passthrough.has(e.name)) {
             const message = /^[A-Za-z_]/.test(e.name)
                 ? `「${e.name}」は日本語モードでは書けない命令です`
@@ -292,6 +407,33 @@ class RubyBuilder {
             this.fail('unknown-command', message, e, { name: e.name });
         }
         return call(null, e.name, args);
+    }
+
+    /**
+     * The Ruby a table built for a call, or an error when the arguments are
+     * wrong (null, or `ruby.fail` with the words that say why).
+     * @param {object} e - The Call.
+     * @param {Array<object>} args - The Ruby of its arguments.
+     * @param {?object} built - What `build` returned.
+     * @returns {object} The node.
+     */
+    built(e, args, built) {
+        if (built && built.type !== FAILURE) return built;
+        this.fail('bad-arguments', built ? built.message : `「${e.name}」の引数の数が違います`, e);
+        return call(null, e.name, args);
+    }
+
+    /**
+     * `x = f(a)` where `f` writes its result into `x` (`f(a, result: x)`).
+     * @param {object} s - The Assign.
+     * @param {object} entry - The table entry of `f`.
+     * @yields {object} The walks of the arguments (./run.js).
+     * @returns {object} The node.
+     */
+    *assignedCall(s, entry) {
+        const e = s.value;
+        const args = yield each(e.args, (a) => this.expression(a));
+        return this.built(e, args, entry.build(args, RUBY, this.read(s.target.name)));
     }
 
     /**
@@ -379,8 +521,11 @@ class RubyBuilder {
         switch (s.type) {
             case 'Comment':
                 return { type: 'CommentLine', text: s.text };
-            case 'Assign':
+            case 'Assign': {
+                const entry = assignedFunction(s, this.functions);
+                if (entry) return yield this.assignedCall(s, entry);
                 return yield this.write(s.target, yield this.expression(s.value));
+            }
             case 'OpAssign':
                 return yield this.opWrite(s.target, s.operator, yield this.expression(s.value));
             case 'MultiAssign':
@@ -453,7 +598,8 @@ class RubyBuilder {
     /**
      * A statement that is an expression. A name alone is a variable when the
      * program gives it a value or it starts with an uppercase letter, a call
-     * when it is a function; else it is a command the Japanese does not have.
+     * when it is a function, an error asking for `()` when it is a function of
+     * the table with no arguments; else it is a command the Japanese does not have.
      * @param {object} s - The ExpressionStatement.
      * @yields {object} The walk of the expression (./run.js).
      * @returns {object} The node.
@@ -465,6 +611,7 @@ class RubyBuilder {
             !this.names.functions.has(e.name) &&
             !this.passthrough.has(e.name) &&
             !this.names.declared.has(e.name) &&
+            !this.isTableFunctionAlone(e.name) &&
             !/^[A-Z]/.test(e.name)
         ) {
             this.fail('unknown-command', `「${e.name}」は日本語モードでは書けない命令です`, e, { name: e.name });
@@ -577,9 +724,12 @@ class RubyBuilder {
  * @param {object} [options] - What the names and functions become.
  * @param {function(string, {array: boolean}): string} [options.variable] - The
  *   Ruby name of a variable (`@x` makes an instance variable). Plain by default.
- * @param {object} [options.functions] - `{name: {build(args, ruby), arrayArgument}}`:
- *   `build` makes the Ruby of a call from the Ruby of its arguments (null when
- *   the arguments are wrong); `arrayArgument` says its first argument is an array.
+ * @param {object} [options.functions] - `{name: {build(args, ruby, target), arrayArgument, assignsArray}}`:
+ *   `build` makes the Ruby of a call from the Ruby of its arguments (null, or
+ *   `ruby.fail(message)`, when the arguments are wrong); `arrayArgument` says
+ *   an argument is an array (`true` the first one, a number its index);
+ *   `assignsArray` says the Ruby writes the result into a variable: the call is
+ *   written only as `x = f(a)`, `x` is an array, and `build` gets its Ruby as `target`.
  * @param {function(string, object): {before: Array<object>, value: object}} [options.input] -
  *   The Ruby of an input (`external` / `integer` / `string`).
  * @param {Set<string>} [options.passthrough] - Names of the Ruby system written as they are.
