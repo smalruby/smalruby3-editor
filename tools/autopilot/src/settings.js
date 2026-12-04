@@ -30,8 +30,8 @@ const DEFAULT_SETTINGS = {
     claudeCommand: 'claude',
     /**
      * worker の permission モード。**`auto`**（AI classifier が allow/deny を自動判定）を採用する。
-     * root では `bypassPermissions`（= `--dangerously-skip-permissions`）が使えず（かつ社内規定で
-     * 禁止）、`acceptEdits` は skill/未許可操作で確認プロンプトを出して worker を停止させていた。
+     * root では `bypassPermissions`（= `--dangerously-skip-permissions`）が使えず（かつ参考にした
+     * ガイドラインでも避ける）、`acceptEdits` は skill/未許可操作で確認プロンプトを出して worker を停止させていた。
      * `auto` は通常の開発操作を自動許可・危険操作を自動拒否し、**対話プロンプトを基本出さない**。
      * それでも判断を要して稀にプロンプトが出た場合は runner が検知して即 HITL に落とす
      * （`runner.js` の PROMPT_RE + watchdog `tPromptMs`）。

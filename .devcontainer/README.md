@@ -107,7 +107,7 @@ devpod delete smalruby3-editor
 - `cdk deploy` 用の AWS SSO 一時クレデンシャル (in-container で `aws sso login`)
 - in-container でログインする Claude Code の認証
 
-NaCl の隔離ガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
+参考にした隔離のガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
 限定する」ことが必須要件。よって本 devcontainer では firewall を**既定で有効**にしている。
 
 ### 許可している宛先
