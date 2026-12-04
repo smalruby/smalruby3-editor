@@ -40,12 +40,14 @@ const { daemonLogClock } = require('./daemon-log');
 const { renderApiUsageHtml } = require('./api-ledger');
 // 操作の一覧と「押したらすぐ反応してトーストで知らせる」部品の判断（#2874）
 const { OPS_CLIENT_FNS, OP_LABELS, TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS } = require('./monitor-ops');
+// 失敗の一覧と「AI に調べてもらう」の依頼文（#2875）
+const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     renderHumanWaitCell, canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS,
+    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...FAILURE_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -575,6 +577,30 @@ ${TOKEN_META_EMPTY}
   .opbusy { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--ap-radius-pill); font-size: var(--ap-font-xs);
             color: var(--ap-ai); background: var(--ap-ai-wash); white-space: nowrap; }
   @media (prefers-reduced-motion: reduce) { button.op-busy::after { animation-duration: 2.4s; } button.op-ok { animation: none; } }
+  /* ---- 失敗の一覧と「AI に調べてもらう」（design-system.md 11 節・#2875） ---- */
+  .failpill { border: 1px solid var(--ap-stop); background: var(--ap-stop-wash); color: var(--ap-stop); border-radius: var(--ap-radius-pill);
+              padding: 1px 10px; font-size: var(--ap-font-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .failpill[hidden] { display: none; }
+  .drawer.fail { width: min(520px, 100%); }
+  #failclear[hidden] { display: none; }
+  .fl-row { padding: 10px 16px; border-bottom: 1px solid var(--ap-line-soft); display: flex; flex-direction: column; gap: 4px; font-size: var(--ap-font-sm); }
+  .fl-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+  .fl-at { font-family: var(--ap-font-mono); font-variant-numeric: tabular-nums; color: var(--ap-muted); font-size: var(--ap-font-xs); }
+  .fl-op code { font-size: var(--ap-font-xs); color: var(--ap-muted); background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; margin-left: 4px; }
+  .fl-err { color: var(--ap-stop); overflow-wrap: anywhere; }
+  .fl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+  .fl-copied { color: var(--ap-muted); font-size: var(--ap-font-xs); }
+  .fl-local { color: var(--ap-faint); font-size: var(--ap-font-xs); }
+  .toast .tx-open { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: var(--ap-radius-sm); padding: 0 8px;
+                    font-size: var(--ap-font-xs); cursor: pointer; white-space: nowrap; }
+  #failmodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 55; }
+  #failmodal.open { display: flex; }
+  #failmodal .mbox { width: min(92vw, 46rem); }
+  #failmodal .body { padding: 12px 14px; overflow: auto; display: flex; flex-direction: column; gap: 10px; font-size: var(--ap-font-sm); line-height: 1.55; }
+  #failmodal textarea { width: 100%; min-height: 40vh; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface-2);
+                        color: var(--ap-ink); padding: 8px 10px; font-family: var(--ap-font-mono); font-size: var(--ap-font-xs);
+                        resize: vertical; box-sizing: border-box; }
+  #failmodal .acts { display: flex; gap: 8px; justify-content: flex-end; }
   /* ---- 下の帯（稼働バージョン + 更新バッジ #885） ---- */
   footer { display: flex; align-items: center; gap: .6rem; padding: 4px 2px 8px; color: var(--ap-muted); font-size: var(--ap-font-xs); }
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
@@ -679,6 +705,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
     aria-label="Issue・PR を探す（番号・PR の番号・ブランチ・題名）" title="Issue・PR を探す ( / )" data-testid="monitor-find"><kbd>/</kbd></span>
   <button type="button" class="badge" data-drawer="hist" data-testid="badge-history">実行履歴 <span class="cnt" id="cnt-hist">0</span></button>
   <button type="button" class="badge" data-drawer="tasks" id="badge-tasks" data-testid="badge-tasks">タスク <span class="cnt" id="cnt-tasks">0</span></button>
+  <button type="button" class="failpill" id="failpill" data-testid="failures-pill" hidden title="失敗した操作の一覧を開く">失敗 <span id="cnt-fail">0</span></button>
   <button type="button" class="ibtn" id="pause" title="新しい dispatch を止める（動いている worker は続ける）"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></g></svg>一時停止</button>
   <button type="button" class="ibtn" id="resume" title="再開" hidden><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.6v10.8c0 .6.7 1 1.2.6l8.3-5.4c.5-.3.5-1 0-1.3L5.2 2c-.5-.4-1.2 0-1.2.6Z"/></svg>再開</button>
   <button type="button" class="ibtn icon" id="globalmenubtn" aria-haspopup="menu" aria-expanded="false" aria-label="autopilot の操作" data-testid="global-menu">${ICON_MORE}</button>
@@ -737,17 +764,27 @@ ${LEARN_TASKS_CSS}</style></head><body>
 </div>
 <div id="scrim" class="scrim" hidden></div>
 <aside id="drawer" class="drawer" role="dialog" aria-label="横の欄" hidden data-testid="drawer">
-  <div class="drawer-h"><h3 id="drawertitle"></h3><button type="button" class="ibtn" id="drawerclose">閉じる</button></div>
+  <div class="drawer-h"><h3 id="drawertitle"></h3><button type="button" class="ibtn" id="failclear" data-testid="failures-clear" hidden>すべて片づける</button><button type="button" class="ibtn" id="drawerclose">閉じる</button></div>
   <div class="drawer-b">
     <div id="pane-hist" data-pane="hist">
       <table id="histt"><thead><tr><th>時刻</th><th>Issue</th><th>Phase</th><th>結果</th><th>メモ</th></tr></thead>
         <tbody id="hist"><tr><td colspan="5" class="muted">（まだ実行履歴はありません）</td></tr></tbody></table>
     </div>
     <div id="pane-tasks" data-pane="tasks" hidden>${LEARN_TASKS_HTML}</div>
+    <div id="pane-fail" data-pane="fail" hidden data-testid="failures-list"></div>
   </div>
 </aside>
 <div id="layer"></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="failmodal" data-testid="failure-request-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="failtitle">
+  <div class="mbox-h"><h3 id="failtitle">AI に調べてもらう</h3><button type="button" class="ibtn" id="failmclose">✕ 閉じる</button></div>
+  <div class="body">
+    <div class="small muted">autopilot とは別の、人間と対話する Claude Code のセッションに貼って頼みます。秘密が伏せてあるか、頼む中身を確かめてからコピーしてください。</div>
+    <textarea id="failreq" readonly data-testid="failure-request-text"></textarea>
+    <div class="acts"><button type="button" class="ibtn" id="failmcancel">閉じる</button>
+      <button type="button" class="go" id="failcopy" data-testid="failure-request-copy">コピー</button></div>
+  </div>
+</div></div>
 <div id="updmodal"><div class="mbox">
   <div class="mbox-h"><h3>⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
   <div class="body" id="updbody"></div>
@@ -876,6 +913,13 @@ function toast(msg, isErr) {
   span.textContent = msg;
   t.appendChild(span);
   if (isErr) {
+    // 失敗の一覧の引き出しを開く（design-system.md 11 節・#2875）
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'tx-open';
+    open.textContent = '一覧で見る';
+    open.onclick = () => { t.remove(); openDrawer('fail'); };
+    t.appendChild(open);
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'tx-close';
@@ -979,6 +1023,8 @@ async function runOp(o) {
     return j || {};
   } catch (e) {
     const msg = (e && e.message) || String(e);
+    // daemon に届かなかった失敗（つながらない・合言葉が古い）は daemon が記録できないので、このページの一覧に足す
+    if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, msg);
     const m = o.err ? o.err(msg, e) : who + '「' + label + '」ができませんでした: ' + msg;
     if (m) toast(m, true);
     if (o.onErr) o.onErr(e);
@@ -998,7 +1044,98 @@ function settleJobs(d, askedAt) {
   watchedJobs = r.pending;
   for (const w of r.pending) { heldOps.add(w.key); if (w.issue != null && !busyByIssue[w.issue]) busyByIssue[w.issue] = OP_LABELS[w.op] || w.op; }
   for (const { watch: w, job } of r.settled) finishWatched(w, job);
-  for (const w of r.lost) finishWatched(w, { action: w.op, issue: w.issue == null ? null : w.issue, status: 'failed', error: 'daemon が再起動したため、結果が分かりませんでした', result: null });
+  for (const w of r.lost) {
+    const lostMsg = 'daemon が再起動したため、結果が分かりませんでした';
+    addLocalFailure(w.op, w.issue, 0, lostMsg);
+    finishWatched(w, { action: w.op, issue: w.issue == null ? null : w.issue, status: 'failed', error: lostMsg, result: null });
+  }
+}
+
+// ---- 失敗の一覧と「AI に調べてもらう」（design-system.md 11 節・#2875） ----
+// daemon の失敗（GET /board の actions.failures）に、daemon に届かなかったこのページの失敗を合わせて出す。
+let localFailures = [];       // このページの手元の失敗（ページを閉じると消える）
+let localSeq = 0;
+let copiedFailures = new Set(); // 依頼文をコピーした失敗の id（行に「✓ 依頼文をコピーしました」と残す）
+let failRequestId = null;     // ダイアログで見せている失敗の id
+function addLocalFailure(op, issue, status, msg) {
+  localSeq += 1;
+  localFailures = [localFailureEntry({ id: 'local-' + Date.now().toString(36) + '-' + localSeq, atMs: Date.now(), action: op, issue, status, error: msg }), ...localFailures].slice(0, 50);
+  renderFailures();
+}
+function currentFailures() {
+  const remote = (lastBoard && lastBoard.actions && lastBoard.actions.failures) || [];
+  return mergeFailures(remote, localFailures, []);
+}
+function findFailure(id) { return currentFailures().find((f) => f.id === id) || null; }
+function failureRowHtml(f) {
+  const label = OP_LABELS[f.action] || f.action;
+  const it = f.issue != null && typeof findItem === 'function' ? findItem(f.issue) : null;
+  return '<div class="fl-row" data-testid="failure-row" data-failure="' + esc(f.id) + '">'
+    + '<div class="fl-meta"><span class="fl-at">' + esc(failureClockJst(f.at)) + '</span>'
+    + (f.issue != null ? ilink(f.issue) : '')
+    + '<span class="fl-op">' + esc(label) + '<code>' + esc(failureEndpoint(f.action)) + '</code></span>'
+    + (it && it.title ? '<span class="muted small">' + esc(it.title) + '</span>' : '') + '</div>'
+    + '<div class="fl-err">' + esc(f.error || ('HTTP ' + f.status)) + '</div>'
+    + (f.local ? '<div class="fl-local">daemon に届かなかった失敗（このページだけに残ります）</div>' : '')
+    + '<div class="fl-acts">' + goBtn('AI に調べてもらう', 'data-act="fail-ask" data-failure="' + esc(f.id) + '" data-testid="failure-ask"')
+    + '<button type="button" class="ibtn" data-act="fail-dismiss" data-failure="' + esc(f.id) + '" data-op-key="failures/dismiss:' + esc(f.id) + '" data-testid="failure-dismiss">片づける</button>'
+    + (copiedFailures.has(f.id) ? '<span class="fl-copied" data-testid="failure-copied">✓ 依頼文をコピーしました</span>' : '')
+    + '</div></div>';
+}
+let lastFailuresHtml = '';
+function renderFailures() {
+  const list = currentFailures();
+  const pill = document.getElementById('failpill');
+  pill.hidden = list.length === 0;
+  document.getElementById('cnt-fail').textContent = String(list.length);
+  const html = list.length ? list.map(failureRowHtml).join('') : '<div class="empty" data-testid="failures-empty">失敗した操作はありません。</div>';
+  // 5 秒ごとの描き直しで、押そうとしているボタンを作り直さない
+  if (html !== lastFailuresHtml) { document.getElementById('pane-fail').innerHTML = html; lastFailuresHtml = html; }
+  document.getElementById('failclear').hidden = document.getElementById('pane-fail').hidden || list.length === 0;
+}
+function openFailureRequest(id) {
+  const f = findFailure(id);
+  if (!f) return;
+  const it = f.issue != null && typeof findItem === 'function' ? findItem(f.issue) : null;
+  failRequestId = id;
+  const ta = document.getElementById('failreq');
+  ta.value = failureRequestText(f, { labels: OP_LABELS, title: it ? it.title : '' });
+  document.getElementById('failmodal').classList.add('open');
+  ta.focus();
+  ta.select();
+}
+function closeFailureRequest() { document.getElementById('failmodal').classList.remove('open'); failRequestId = null; }
+async function copyFailureRequest() {
+  const ta = document.getElementById('failreq');
+  let copied = false;
+  try { await navigator.clipboard.writeText(ta.value); copied = true; } catch (e) { copied = false; }
+  if (!copied) {
+    // 自動でコピーできないとき（localhost 以外など）は、選んだ状態にして手でコピーしてもらう
+    ta.focus();
+    ta.select();
+    toast('自動でコピーできませんでした。選んだ依頼文を ⌘C / Ctrl+C でコピーしてください', true);
+    return;
+  }
+  if (failRequestId) copiedFailures.add(failRequestId);
+  closeFailureRequest();
+  lastFailuresHtml = '';
+  renderFailures();
+  toast('依頼文をコピーしました。Claude Code のセッションに貼ってください');
+}
+async function dismissFailure(id, btn) {
+  if (id.indexOf('local-') === 0) {
+    localFailures = localFailures.filter((f) => f.id !== id);
+    renderFailures();
+    return;
+  }
+  await runOp({ op: 'failures/dismiss', key: 'failures/dismiss:' + id, btn, body: { id }, ok: () => '失敗を 1 件片づけました',
+    onOk: () => { if (lastBoard && lastBoard.actions) lastBoard.actions.failures = (lastBoard.actions.failures || []).filter((f) => f.id !== id); renderFailures(); } });
+}
+async function clearFailures(btn) {
+  localFailures = [];
+  await runOp({ op: 'failures/clear', btn, body: {}, ok: () => '失敗の一覧を片づけました',
+    onOk: () => { if (lastBoard && lastBoard.actions) lastBoard.actions.failures = []; renderFailures(); } });
+  renderFailures();
 }
 function finishWatched(w, job) {
   if (w.group) {
@@ -1994,9 +2131,13 @@ function goTo(target) {
 // ---- 横の欄（drawer） ----
 function openDrawer(which) {
   closeMenus();
-  document.getElementById('drawertitle').textContent = which === 'hist' ? '実行履歴' : '学び・タスク';
+  document.getElementById('drawertitle').textContent = which === 'hist' ? '実行履歴' : which === 'fail' ? '失敗した操作' : '学び・タスク';
   document.getElementById('pane-hist').hidden = which !== 'hist';
   document.getElementById('pane-tasks').hidden = which !== 'tasks';
+  document.getElementById('pane-fail').hidden = which !== 'fail';
+  document.getElementById('drawer').classList.toggle('fail', which === 'fail');
+  if (which === 'fail') renderFailures();
+  document.getElementById('failclear').hidden = which !== 'fail' || currentFailures().length === 0;
   document.getElementById('drawer').hidden = false;
   document.getElementById('scrim').hidden = false;
 }
@@ -2401,6 +2542,7 @@ async function refresh() {
     renderInbox(d);
     renderBoard(d);
     renderHistory(d);
+    renderFailures();
     renderTabs();
     renderFresh();
     applyBusy();
@@ -2476,6 +2618,10 @@ document.getElementById('fixcancel').onclick = closeFix;
 document.getElementById('fixsend').onclick = sendFix;
 document.getElementById('fixnote').addEventListener('input', updateFixSend);
 document.getElementById('fixmodal').addEventListener('click', (e) => { if (e.target.id === 'fixmodal') closeFix(); });
+document.getElementById('failmodal').addEventListener('click', (e) => { if (e.target.id === 'failmodal') closeFailureRequest(); });
+document.getElementById('failmclose').onclick = closeFailureRequest;
+document.getElementById('failmcancel').onclick = closeFailureRequest;
+document.getElementById('failcopy').onclick = copyFailureRequest;
 document.getElementById('mreload').onclick = loadLog;
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('updbadge').onclick = openUpdateModal;
@@ -2561,6 +2707,8 @@ document.addEventListener('click', (ev) => {
   if (t.id === 'inboxtoggle') { setInboxOpen(false); document.getElementById('inbox-rail').focus(); return; }
   if (t.id === 'inbox-rail') { setInboxOpen(true); document.getElementById('inboxtoggle').focus(); return; }
   if (t.dataset.drawer) { openDrawer(t.dataset.drawer); return; }
+  if (t.id === 'failpill') { openDrawer('fail'); return; }
+  if (t.id === 'failclear') { clearFailures(t); return; }
   if (t.dataset.tab) { goTo(t.dataset.tab); return; }
   if (t.dataset.f) {
     boardFilter = t.dataset.f;
@@ -2589,6 +2737,8 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (act === 'ans-rec' || act === 'ans-go' || act === 'ans-save') { answerAction(act, issue, t); return; }
+  if (act === 'fail-ask') { openFailureRequest(t.dataset.failure); return; }
+  if (act === 'fail-dismiss') { dismissFailure(t.dataset.failure, t); return; }
   if (act === 'learn-act') { const b = document.getElementById('lt-learn-btn'); if (b && !b.disabled) b.click(); setTimeout(refresh, 800); return; }
 });
 document.addEventListener('input', (ev) => {
@@ -2618,7 +2768,7 @@ findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）

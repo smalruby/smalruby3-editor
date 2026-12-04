@@ -1389,8 +1389,8 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 
   ```json
   "actions": {
-    "failures": [{"at": "2026-12-03T01:02:03.000Z", "action": "answer", "issue": 2814, "status": 502,
-                  "error": "…", "jobId": "j…-1"}],
+    "failures": [{"id": "f…-1", "at": "2026-12-03T01:02:03.000Z", "action": "answer", "issue": 2814, "status": 502,
+                  "error": "…", "jobId": "j…-1", "logLines": [{"at": "…", "text": "#2814: answer: …"}]}],
     "jobs": [{"id": "j…-1", "action": "answer", "issue": 2814, "status": "running|done|failed",
               "startedAt": "…", "finishedAt": null, "code": null, "error": null}]
   }
@@ -1398,7 +1398,12 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 
   `failures` は新しい順に 50 件まで。`jobs` は走っているものを全部と、済んだものを新しい順に 50 件まで。
   `failures[].jobId` は後ろで続けた操作のときだけ入る（その場で返した操作は `null`）。
-- 記録は daemon のメモリだけに置く。daemon を再起動すると消える。全文は daemon のログ（`tmp/autopilot-daemon.log`）で見る。
+- `failures[].logLines` は、失敗の時刻から 2 分遡り 5 秒あとまでの daemon のログの行（12 行まで・秘密は伏せたもの。`logLinesNear`）。
+  「AI に調べてもらう」の依頼文に入れる（#2875）。
+- **失敗は再起動しても残す**（#2875）: 直近 50 件を `~/.config/autopilot/monitor-action-failures.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
+  書き出し、次の起動で読み直す（読み直すときも `sanitizeForSurface` を通し直す）。`jobs` はメモリだけで、再起動すると消える。
+  全文は daemon のログ（`tmp/autopilot-daemon.log`）で見る。
+- **片づける**: `POST /failures/dismiss`（body `{id}`）で 1 件、`POST /failures/clear` ですべてを一覧から消す（GitHub には触らない）。
 - **二重に受け付けない**: `?async=1` の操作は、同じ Issue（URL の `?issue=`）の同じ操作が後ろで走っているあいだ
   **409 `{error:'busy', message:'#N は処理中です'}`** で断る（別のタブ・押し直しで GitHub に同じコメントを二重に書かない）。
   断った要求は失敗に数えない。
@@ -1423,7 +1428,28 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 - **⋯ の項目**（tick・読み直し・現在地を作る・行の ⋯）は押すとすぐメニューが閉じるので、ボタンを渡さず、閉じてから同じ操作のボタンに印を付ける。
 - **操作の一覧**: `MONITOR_OPERATIONS`（`monitor-ops.js`）が正。`test/monitor-ops.test.js` が、HTML の中の操作とこの一覧が食い違わないこと、
   POST を送るのが `opPost` の 1 か所だけであることを確かめる。新しい操作を足すときは、一覧と `runOp` の呼び出しを対で足す。
-- 失敗の一覧（「失敗 N」の札と引き出し）・失敗のトーストの「一覧で見る」・「AI に調べてもらう」は EPIC #2861 の次の sub-issue で足す。
+- 失敗の一覧と「AI に調べてもらう」は次の節。
+
+### 失敗の一覧と「AI に調べてもらう」（#2875）
+
+失敗した操作を、あとから一覧で見て、autopilot とは別の Claude Code のセッションに調べを頼めるようにした。
+見せ方の決まりは [design-system.md の 11 節](./design-system.md#11-操作の反応トースト失敗の一覧ai-への依頼)。
+判断の純粋関数は `tools/autopilot/src/monitor-failures.js`（モニターへ埋め込む）。
+
+- **「失敗 N」の札**: 失敗が 1 件以上あるときだけ、上の行の「一時停止」・⋯ の前に出す。押すと右から引き出し（「失敗した操作」）を開く。
+  失敗のトーストの「一覧で見る」でも開く。
+- **一覧**: daemon の失敗（`GET /board` の `actions.failures`）に、daemon に届かなかった失敗（つながらない・合言葉が古い・
+  daemon の再起動で結果が分からなくなった後ろの処理）を合わせて、新しい順に出す。届かなかった失敗はそのページを開いているあいだだけ残る。
+  1 行に、時刻（日本時間）・Issue・操作（人間の言葉と `POST /…`）・Issue の題名・エラーの要旨を出す。
+- **片づける**: 行の「片づける」で 1 件、引き出しの頭の「すべて片づける」ですべてを消す（daemon の `POST /failures/dismiss`・`/failures/clear`。
+  ページだけの失敗は daemon に送らずに消す）。
+- **AI に調べてもらう**: 押すと依頼文をダイアログで見せる。「コピー」でクリップボードに写し、ダイアログを閉じ、
+  「依頼文をコピーしました。Claude Code のセッションに貼ってください」のトーストを出して、行に「✓ 依頼文をコピーしました」を残す。
+  自動でコピーできないときは、依頼文を選んだ状態のまま開いておき、手でコピーしてもらう。
+- **依頼文**（`failureRequestText`）: 操作（人間の言葉と口の名前）・Issue（番号と題名）・時刻（JST）・応答の状態・エラー・
+  daemon のログの該当の行・調べるところ（`tools/autopilot/src/daemon.js` の口・`tmp/autopilot-daemon.log` の同じ時刻の前後）・
+  「`.claude/rules/autopilot/` に従って直し、必要なら Issue を作る」を入れ、最後に `sanitizeForSurface` で秘密を伏せる。
+  daemon に届かなかった失敗は、ログの行が無いことと、daemon とページの状態から確かめることを書く。
 
 ### 稼働バージョン表示と更新検知（#885）
 
@@ -1997,6 +2023,8 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /refresh` | 俯瞰ボードを即時再取得（`listItems`）。モニタの上の行の ⋯ の「更新」。レート僅少時は `{refreshed:false, skipped:'rate-limited'}` で no-op |
 | `POST /later` | body `{issue, later: boolean}`。`💤 later` を付与 / 除去する（モニタの「💤 あとで」/「↩ 今やる」）。Issue 単位で直列化し連続リクエストは最後の目標へ畳み込む。既に目的の状態なら書き込まない。`{issue, later, changed}` を返す |
 | `POST /priority` | body `{issue, direction: 'up'\|'down'}` か `{issue, priority: 'P0'..'P3'}`。Project の `Priority` を書く（モニタの ▲▼）。`{issue, priority, from}` を返す |
+| `POST /failures/dismiss` | body `{id}`。モニターの失敗の一覧から 1 件を消す（#2875）。無い id は `{dismissed:0}`（別のタブで片づけ済み） |
+| `POST /failures/clear` | モニターの失敗の一覧をすべて消す。`{dismissed: 消した件数}` |
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
 | `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop |
 | `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |
@@ -2079,7 +2107,8 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/http-guard.js` | HTTP の受け付けの守りの判断（Host / Origin の許可・合言葉の時間一定の照合。純粋関数） |
 | `tools/autopilot/src/blocked-panel.js` | モニターの「止まっている worker」の欄 |
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
-| `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
+| `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`・再起動しても残す・片づける）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
+| `tools/autopilot/src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の判断の純粋関数（ログの行の選び方・ページだけの失敗・合わせ方・依頼文）・#2875 |
 | `tools/autopilot/src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、押したらすぐ反応してトーストで知らせる部品（`runOp`）の判断の純粋関数（鍵・URL・後ろの処理の突き合わせ・「処理中」の札）・#2874 |
 | `tools/autopilot/src/release-check.js` | リリース確認の判断（入る条件・目印・どちらの段か・観点の解析・結果のコメント・sub-issue の計画。純粋） |
 | `tools/autopilot/src/release-check-http.js` | リリース確認の daemon 側（入る意図の適用・`GET /release-check`・`POST /release-check/review`・プレビューと確認ページの URL を覚える・確認ページの答えを結果のコメントにする） |

@@ -442,6 +442,8 @@ Issues のアイコン = 行の並び、更新中の印 = 見出しの右に文�
 - **規則**: 依頼文に入れるもの: 操作（人間の言葉と口の名前）・Issue（番号と題名）・時刻（JST）・エラー・daemon のログの該当の行
   （秘密は伏せる）・調べるところ（`tools/autopilot/src/daemon.js` の口・`tmp/autopilot-daemon.log` の同じ時刻の前後）・
   「`.claude/rules/autopilot/` に従って直し、必要なら Issue を作る」。
+- **規則**: 実装は `tools/autopilot/src/monitor-failures.js`（依頼文の `failureRequestText`・一覧の合わせ方の `mergeFailures`）。
+  依頼文の最後に `sanitizeForSurface` を通す（モニターに同じ関数を埋め込む）。片づけは `POST /failures/dismiss`・`/failures/clear`。
 - **理由**: 人間は中身を見てから渡したい（秘密が伏せてあるか、何を頼むかを確かめられる）。セッションへ直接送る案は、
   送り先を daemon が知る仕組みが新しく要るので選ばなかった。ファイルに書く案は、ファイルが残り続ける。
 

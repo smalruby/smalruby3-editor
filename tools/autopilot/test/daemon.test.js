@@ -3103,6 +3103,34 @@ test('startHttp: POST の失敗を記録して GET /board の actions に載せ�
     }
 });
 
+test('startHttp: POST /failures/dismiss・/failures/clear で失敗の一覧を片づける（#2875）', async () => {
+    const { createActionLog } = require('../src/monitor-actions');
+    let t = 5_000;
+    const state = { paused: false, running: new Map(), board: null, actionLog: createActionLog({ now: () => t++ }) };
+    const a = state.actionLog.recordFailure({ action: 'tick', status: 500, error: 'e1' });
+    state.actionLog.recordFailure({ action: 'later', status: 400, error: 'e2' });
+    state.actionLog.recordFailure({ action: 'answer', status: 502, error: 'e3' });
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => 5_000 }, state);
+    try {
+        const one = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: a.id }));
+        assert.deepStrictEqual([one.status, one.body], [200, { dismissed: 1 }]);
+        // 別のタブで片づけ済み: 200 で 0
+        const again = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: a.id }));
+        assert.deepStrictEqual([again.status, again.body], [200, { dismissed: 0 }]);
+        // 形の誤り（これは失敗として記録される）
+        const bad = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: 3 }));
+        assert.strictEqual(bad.status, 400);
+        const board = await httpRequestJson(port, 'GET', '/board');
+        assert.deepStrictEqual(board.body.actions.failures.map((f) => f.action), ['failures/dismiss', 'answer', 'later']);
+        const all = await httpRequestJson(port, 'POST', '/failures/clear', '{}');
+        assert.deepStrictEqual([all.status, all.body], [200, { dismissed: 3 }]);
+        const after = await httpRequestJson(port, 'GET', '/board');
+        assert.deepStrictEqual(after.body.actions.failures, []);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
 test('boardResponse: actionLog が無ければ actions は空（#2873）', () => {
     const b = boardResponse({ concurrency: 1 }, { running: new Map() });
     assert.deepStrictEqual(b.actions, { failures: [], jobs: [] });

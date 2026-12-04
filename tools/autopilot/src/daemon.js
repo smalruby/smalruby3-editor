@@ -3368,6 +3368,21 @@ function startHttp(cfg, state, log, hooks = {}) {
                 .catch((e) => { log(`tick error: ${e.message}`); send(500, { error: e.message }); });
             return;
         }
+        if (req.method === 'POST' && (url.pathname === '/failures/dismiss' || url.pathname === '/failures/clear')) {
+            // 失敗の一覧の「片づける」（body: { id }）と「すべて片づける」（#2875）。daemon のメモリと置き場だけを変え、
+            // GitHub には触らない。無い id は別のタブで片づけ済みとみなして 200（何度押しても同じ結果）。
+            let raw = '';
+            req.on('data', (c) => { raw += c; if (raw.length > 10_000) req.destroy(); });
+            req.on('end', () => {
+                if (!state.actionLog) return send(200, { dismissed: 0 });
+                if (url.pathname === '/failures/clear') return send(200, { dismissed: state.actionLog.clearFailures() });
+                let body;
+                try { body = JSON.parse(raw || '{}'); } catch (e) { return send(400, { error: 'invalid json' }); }
+                if (typeof body.id !== 'string' || !body.id || body.id.length > 100) return send(400, { error: 'id (string) required' });
+                return send(200, { dismissed: state.actionLog.dismissFailure(body.id) ? 1 : 0 });
+            });
+            return;
+        }
         if (req.method === 'POST' && url.pathname === '/pause') {
             state.paused = true; state.pausedBy = 'human'; log('paused');
             persistHumanPause(cfg, state, log); // 再起動をまたいで残す（#2384）
@@ -3660,9 +3675,14 @@ async function main(opts = {}) {
         usagePause: null, usageOverrides: {},
         version: null, autopilotUpdate: null,
         daemonLog: logHolder.daemonLog,
-        // モニターの操作の失敗と、後ろで続けている操作（#2873。メモリだけ・再起動で消える）
-        actionLog: monitorActions.createActionLog({ now: cfg.now }),
     };
+    // モニターの操作の失敗（#2873。直近の 50 件は再起動しても残し、daemon のログの該当の行を添える・#2875）と、
+    // 後ろで続けている操作（メモリだけ）
+    state.actionLog = monitorActions.createActionLog({
+        now: cfg.now, log,
+        logLines: () => (state.daemonLog ? state.daemonLog.lines : []),
+        file: path.join(currentStatusJob.stateDir(), 'monitor-action-failures.json'),
+    });
     // worker の端末（herdr | tmux）と、blocked で人間を待つ置き場（#2387）。
     // autopilot が止まるときは worker を全部一緒に止める（herdr は session ごと。ゾンビを残さない）。
     configureRunner(cfg.settings, log);
