@@ -136,6 +136,12 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
 | `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
 
+**目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
+`screenComments` で信用しない書き手のものを捨てる）からだけ読み、コメント・レビューの書き手の判定は `isTrustedAuthor`
+（書きこみの権限がある人 + Bot）1 つを通す。「Bot でない = 人間」で判定する新しいコードを書かない。
+Bot かどうかも login の名前だけで比べない（同じ名前の User でなりすませる）。`isAutopilotBot` / `isCiBot` を使う
+（種類が Bot であることが必須・id が分かれば id でも比べる）。書いた人の無いコメントは信じない側に倒す。
+
 新種のマーカー付きコメントを追加するときも同じ形（マーカー定数 + 判定純粋関数 +
 upsert/skip 計画を phases.js に、I/O を project.js/daemon に）にする。
 

@@ -406,14 +406,14 @@ test('MONITOR_HTML: 行の ⋯ の「Issue と PR をコピー」（#1213）と 
     assert.doesNotMatch(MONITOR_HTML, />開く<\/button>/);
 });
 
-test('MONITOR_HTML: 起動待ちは「SSO ログインが必要」と出し、再接続ボタンで起動まで進める（#1510）', () => {
+test('MONITOR_HTML: 起動待ちは「Bot のトークンが取れません」と出し、SSO の再接続のボタンは出さない（#1510）', () => {
     assert.match(MONITOR_HTML, /d\.booting/);
-    assert.match(MONITOR_HTML, /SSO ログインが必要です（autopilot は起動待ち）/);
-    assert.match(MONITOR_HTML, /SSO 待ち/);
-    assert.match(MONITOR_HTML, /id="reauthbtn"/);
-    // 起動中（Project 情報の取得中）と、SSO 以外の原因で起動待ちのときの表示
+    assert.match(MONITOR_HTML, /Bot のトークンが取れません（autopilot は起動待ち）/);
+    assert.match(MONITOR_HTML, /認証待ち/);
+    // コンテナは AWS にログインしないので、SSO の再接続の口は無い
+    assert.doesNotMatch(MONITOR_HTML, /reauthbtn|\/reauth|SSO/);
+    // 起動中（Project 情報の取得中）の表示
     assert.match(MONITOR_HTML, /notice === 'starting'/);
-    assert.match(MONITOR_HTML, /boot-not-sso/);
     // 起動待ちの間は daemon が断る操作のボタンを止める
     assert.match(MONITOR_HTML, /b\.disabled = !!d\.booting/);
 });

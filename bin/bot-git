@@ -29,5 +29,5 @@ exec git \
   -c "user.name=${botname}" \
   -c "user.email=${botmail}" \
   -c "credential.helper=" \
-  -c "credential.https://github.com.helper=!f(){ [ \"\$1\" = get ] || return 0; t=\"\$(${here}/bot-token)\" && [ -n \"\$t\" ] && [ \"\$t\" != BOT_TOKEN_UNAVAILABLE ] || { echo 'bot-git: no bot token; refusing to push/fetch with another credential. Fix: aws sso login --sso-session smalruby --use-device-code' >&2; echo quit=1; return 0; }; echo username=x-access-token; echo \"password=\$t\"; };f" \
+  -c "credential.https://github.com.helper=!f(){ [ \"\$1\" = get ] || return 0; t=\"\$(${here}/bot-token)\" && [ -n \"\$t\" ] && [ \"\$t\" != BOT_TOKEN_UNAVAILABLE ] || { echo 'bot-git: no bot token; refusing to push/fetch with another credential. Check ~/.config/smalruby-bot/private-key.pem and bin/bot-token --whoami; to replace the key see docs/github-app-bot/README.md' >&2; echo quit=1; return 0; }; echo username=x-access-token; echo \"password=\$t\"; };f" \
   "$@"

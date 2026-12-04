@@ -39,7 +39,7 @@ node "$AUTOPILOT_RENDER" --material "$AUTOPILOT_STATUS_JSON" --draft data.json
 - `epics[].note`: 1〜2 文。いまどこで、次に何をするか。
 - `nextInterview.text`: 何を聞く予定か（決定待ちの中身の要約）。
 - `added`: 最近 topic / develop / 本番に入ったもの（`{what, when, where, note}`）。`recentHistory` と、必要なら
-  `GH_TOKEN="$("$AUTOPILOT_REPO_ROOT/bin/bot-token")" gh pr list --repo "$AUTOPILOT_REPO" --state merged --limit 20` で拾う（読むだけ）。
+  `"$AUTOPILOT_REPO_ROOT/bin/bot-gh" pr list --repo "$AUTOPILOT_REPO" --state merged --limit 20` で拾う（読むだけ）。
 - 書き方: 漢字まじりのふつうの日本語。短く。個人やクラスを特定する情報・秘密（トークン・URL のクエリ）を書かない。
 - 材料に無いことを作らない。分からないところは空のままでよい。
 

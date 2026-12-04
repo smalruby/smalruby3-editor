@@ -482,3 +482,18 @@ test('forYouModel: every delegate row targets an item that planDelegate accepts'
         }
     }
 });
+
+test('humanAction: follow-up の子が付いた Kind=Issue の Review は、分解済みの EPIC と見なさず「確かめる」（#2900 の取りちがえ）', () => {
+    // レビューの follow-up（#2911）が sub-issue として付いた Issue。子があるだけで「AI が進めています」（idle）にしない
+    const it = { issue: 2900, kind: 'Issue', status: 'Review', hitl: true, labels: ['🤖 autopilot', '🙋 HITL'],
+        subIssues: { total: 1, completed: 0 }, prs: [{ number: 2907, state: 'OPEN' }] };
+    const r = humanAction(it, { repoUrl: REPO, kids: [{ issue: 2911, status: 'Sprint Backlog', hitl: true, parent: { number: 2900 } }] });
+    assert.strictEqual(r.kind, 'check');
+    assert.strictEqual(r.epicPhase, undefined);
+    assert.match(r.state, /PR #2907 があなたのレビュー待ち/);
+    // Kind が空（triage の前）でも同じ。分解済みと見るのは Kind=EPIC か 🧭 tracker だけ
+    assert.strictEqual(humanAction(Object.assign({}, it, { kind: null }), { repoUrl: REPO }).kind, 'check');
+    // 子を持つ Kind=Issue の Sprint Backlog + 🙋 もゴーサインのまま（子をまとめて任せる行にしない）
+    const sb = humanAction(Object.assign({}, it, { status: 'Sprint Backlog', prs: [] }), { repoUrl: REPO });
+    assert.deepStrictEqual([sb.kind, sb.button], ['go', '実装を始めてもらう']);
+});

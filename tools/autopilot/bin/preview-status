@@ -3,10 +3,11 @@
 'use strict';
 // topic → develop の PR のプレビューができているかを確かめる（#2485）。リリース確認の観点を書く前に使う。
 // 競合している PR では CI が動かず、プレビューが作られない。人間に開けない URL を「確かめる場所」として渡さない。
-//   GH_TOKEN="$(bin/bot-token)" tools/autopilot/bin/preview-status --pr <topic → develop の PR> [--repo owner/name]
+//   tools/autopilot/bin/preview-status --pr <topic → develop の PR> [--repo owner/name]
 // 出力（1 行の JSON）: {"ready":true|false,"state":"...","text":"<人間に見せる一文>",
 //   "line":"<観点のコメントの **プレビュー**: の行>","url":"<プレビューの URL>"}
 const { execFileSync } = require('child_process');
+const path = require('path');
 const { previewStatus, previewStatusText, previewUrlForBranch } = require('../src/epic-pr');
 const { releasePreviewLine } = require('../src/release-check');
 
@@ -29,7 +30,9 @@ async function main() {
     const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
     let facts = null;
     if (pr) {
-        facts = JSON.parse(execFileSync('gh', ['pr', 'view', String(pr), '--repo', repo, '--json',
+        // worker には個人のトークンが無いので、Bot のトークンで読む（#2908）。
+        const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+        facts = JSON.parse(execFileSync(botGh, ['pr', 'view', String(pr), '--repo', repo, '--json',
             'headRefName,baseRefName,mergeable,statusCheckRollup'], { encoding: 'utf8' }));
     }
     const url = facts ? previewUrlForBranch(facts.headRefName) : null;

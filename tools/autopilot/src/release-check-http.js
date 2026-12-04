@@ -30,6 +30,7 @@ const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases'
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
+    unknownPrFeedbackAuthors,
 } = require('./release-check');
 const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
@@ -46,6 +47,7 @@ function defaultIo() {
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
         listSubIssueBodies: project.listSubIssueBodies, markPrReady: project.markPrReady, mergePr: project.mergePr,
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
+        resolvePermissions: project.resolvePermissions,
     };
 }
 
@@ -277,16 +279,25 @@ async function releaseMergeOnce(ctx, issueRaw, body, deps = {}) {
             const r = releaseCheckRounds(comments);
             const marker = r.resultComment ? parseReleaseResultMarker(r.resultComment.body) : null;
             let prFeedback = [];
+            let unknownFeedback = [];
             let pr = null;
             if (marker && marker.allOk && marker.pr) {
                 const src = await io.listPrFeedbackSources(cfg.repo, marker.pr, readTok);
                 const handled = handledPrFeedbackRefs({
                     epic: issue, existingBodies: await io.listSubIssueBodies(cfg.repo, issue, readTok), comments,
                 });
-                prFeedback = selectPrFeedback({ ...src, handled });
+                // 書きこみの権限がある人のレビュー・コメントだけを直しにする（#2900）
+                const permissions = await io.resolvePermissions(cfg.repo,
+                    [...(src.reviews || []), ...(src.reviewComments || []), ...(src.issueComments || [])].map((x) => x && x.user), readTok);
+                prFeedback = selectPrFeedback({ ...src, handled, permissions });
+                // 権限を確かめられなかった人のものは、黙って落とさずにマージを待たせる
+                unknownFeedback = unknownPrFeedbackAuthors({ ...src, handled, permissions });
+                if (unknownFeedback.length) {
+                    log(`#${issue}: release merge waits: permission unknown for ${unknownFeedback.map((f) => `${f.author}:${f.ref}`).join(', ')}`);
+                }
                 pr = await io.getEpicMergeFacts(cfg.repo, marker.pr, readTok);
             }
-            const readiness = releaseMergeReadiness({ comments, prFeedback });
+            const readiness = releaseMergeReadiness({ comments, prFeedback, unknownFeedback });
             plan = planReleaseMerge({
                 readiness, pr, nowMs: (ctx.now || Date.now)(), confirmOffHours: Boolean(body && body.confirmOffHours === true), epic: issue,
             });

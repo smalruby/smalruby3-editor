@@ -311,9 +311,6 @@ ${TOKEN_META_EMPTY}
   .alert code { background: var(--ap-tint-2); padding: 0 .3rem; border-radius: .2rem; }
   .alert button { font-size: var(--ap-font-xs); padding: .05rem .4rem; }
   .subtext { font-size: var(--ap-font-xs); color: var(--ap-muted); margin-left: .3rem; white-space: nowrap; }
-  .reauth-info { flex-basis: 100%; margin-top: .35rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap;
-                 padding: .35rem .5rem; background: var(--ap-tint-1); border-radius: .3rem; }
-  .reauth-info code { font-size: 1rem; font-weight: 700; letter-spacing: .06em; }
   /* ---- 「AI に任せる」: いちばん多く押すボタン。虹色がめぐる輪（動きを減らす設定では止める） ---- */
   @property --go-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
   .go { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid transparent; border-radius: 999px; padding: 2px 12px 2px 9px;
@@ -1270,34 +1267,15 @@ function renderAlerts(d) {
       + '。戻ると自動で起動します。</span><details><summary>詳細</summary>' + esc(W.message || '') + '</details></div>');
   }
   if (d.authError) {
-    const R = d.reauth;
-    let ra = '';
-    if (R && R.status === 'pending' && (R.code || R.url)) {
-      ra = '<div class="reauth-info">📱 デバイス認証'
-        + (R.code ? ' コード <code>' + esc(R.code) + '</code> <button onclick="copyText(' + esc(JSON.stringify(String(R.code))) + ')">📋 コピー</button>' : '')
-        + (R.url ? ' <a target="_blank" rel="noopener" href="' + esc(safeHref(R.completeUrl || R.url)) + '">🔗 認証ページを開く</a>' : '')
-        + '<span class="subtext">ホストのブラウザで smalruby-devcontainer のユーザーとしてコードを承認すると autopilot が自動で' + (d.booting ? '起動' : '再開') + 'します'
-        + '（管理者のサインインが残らないよう、プライベートウィンドウがおすすめ）</span></div>';
-    } else if (R && R.status === 'error') {
-      ra = '<div class="reauth-info">⚠️ 再接続に失敗: ' + esc(R.error || '') + '</div>';
-    } else if (R && R.status === 'starting') {
-      ra = '<div class="reauth-info">⏳ SSO ログインを起動中…</div>';
-    }
-    // 起動待ち（#1510）: devpod の再起動直後など、SSO が切れたまま起動した。エラーではなく次の手順として見せる
-    // #2927: 管理者のユーザーで承認された → daemon がログアウトした。承認し直す手順を先に見せる
-    const head = d.notice === 'sso-wrong-user'
-      ? '⚠️ <b>管理者のユーザーで承認されました（ログアウト済み）</b> ' + esc(d.authError) + ' <span>' + esc(d.reauthHint || '') + '</span>'
-      : d.booting
-      ? (d.notice === 'boot-not-sso'
-        ? '🔐 <b>bot トークンが取れません（autopilot は起動待ち）</b>'
-        : '🔐 <b>SSO ログインが必要です（autopilot は起動待ち）</b>')
+    // Bot のトークンが取れない。起動待ち（#1510）ならエラーではなく次の手順として見せる
+    const head = d.booting
+      ? '🔐 <b>Bot のトークンが取れません（autopilot は起動待ち）</b>'
         + ' <span>' + esc(d.reauthHint || '') + '</span>'
         + '<details><summary>詳細</summary>' + esc(d.authError) + '</details>'
-      : '🔐 <b>認証エラー（auto-pause 中）</b> ' + esc(d.authError) + '<span>' + esc(d.reauthHint || '') + '</span>';
+      : '🔐 <b>Bot のトークンが取れません（auto-pause 中）</b> ' + esc(d.authError) + '<span>' + esc(d.reauthHint || '') + '</span>';
     parts.push('<div class="alert auth-a">' + head
-      + '<button id="reauthbtn" onclick="reauth()">🔐 再接続（SSO ログイン）</button>'
       + '<button onclick="copyText(&quot;check autopilot&quot;)">📋 claude へ: check autopilot</button>'
-      + ra + '</div>');
+      + '</div>');
   }
   if (d.rate && d.rate.skipLowPriority) {
     parts.push('<div class="alert auth-a">🧯 <b>API レート残量が僅少</b>（' + esc(d.rate.minAt || '')
@@ -1310,7 +1288,7 @@ function renderAlerts(d) {
 function renderStatus(d) {
   const st = document.getElementById('state');
   let sem = 'ai', text = '動いている', note = '', ring = false;
-  if (d.booting) { sem = 'notice'; text = d.authError ? 'SSO 待ち' : (d.notice === 'boot-rate-limit' ? 'API 待ち' : '起動中'); ring = true; }
+  if (d.booting) { sem = 'notice'; text = d.authError ? '認証待ち' : (d.notice === 'boot-rate-limit' ? 'API 待ち' : '起動中'); ring = true; }
   else if (d.authError) { sem = 'notice'; text = 'AUTH ⚠ 認証エラー'; ring = true; }
   else if (d.paused && d.pausedBy === 'usage') { sem = 'notice'; text = 'USAGE ⏸ 使用量で一時停止中'; ring = true; }
   else if (d.paused) { sem = 'idle'; text = '一時停止中'; note = d.pausedBy === 'human' ? '人間が止めました' : ''; ring = true; }
@@ -2297,23 +2275,6 @@ async function refresh() {
 
 // クリップボードに書けたら true。localhost 以外（IP 直打ち等）では navigator.clipboard が無いので prompt で見せる
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { prompt('コピーしてください:', t); return false; } }
-async function reauth() {
-  const btn = document.getElementById('reauthbtn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ SSO 起動中…'; }
-  // ユーザー操作（クリック）のうちに空タブを開いておく（await 後の window.open はポップアップブロックされるため）
-  let win = null;
-  try { win = window.open('about:blank', '_blank'); } catch (e) { /* blocked */ }
-  try {
-    const r = await fetch('/reauth', { method: 'POST' }).then((x) => x.json());
-    const target = r && safeHref(r.completeUrl || r.url);
-    if (target && target !== '#') { if (win) win.location = target; else window.open(target, '_blank'); }
-    else if (win) win.close();
-  } catch (e) {
-    if (win) win.close();
-  }
-  if (btn) { btn.disabled = false; btn.textContent = '🔐 再接続（SSO ログイン）'; }
-  refresh();
-}
 async function openLog(issue) {
   logIssue = issue;
   document.getElementById('mtitle').textContent = 'log #' + issue;
