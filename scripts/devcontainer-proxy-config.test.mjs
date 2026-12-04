@@ -220,3 +220,114 @@ test('the image runs squid as a non-root user with the allowlist baked in', () =
     assert.match(dockerfile, /^COPY squid\.conf \/etc\/squid\/squid\.conf$/m);
     assert.match(dockerfile, /^RUN \/usr\/local\/bin\/entrypoint\.sh --check \/etc\/squid\/allowlist\.txt$/m);
 });
+
+// --- compose の形（開発用のコンテナを外へ出られないネットワークに置き、プロキシだけを出口にする）---
+const COMPOSE = path.join(ROOT, '.devcontainer', 'compose.yml');
+const EXAMPLE = path.join(ROOT, '.devcontainer', 'devcontainer.json.example');
+
+// compose.yml から、2 段目（サービス・ネットワーク・volume）の 1 つ分の行を取り出す。
+// YAML の読み手を依存に足さないため、字下げで区切る（compose.yml は 2 つの空白で字下げする）。
+const composeBlock = (section, name) => {
+    const lines = read(COMPOSE).split('\n');
+    const top = lines.findIndex(l => l === `${section}:`);
+    assert.ok(top >= 0, `${section}: not found in compose.yml`);
+    const start = lines.findIndex((l, i) => i > top && l === `  ${name}:`);
+    assert.ok(start >= 0, `${section}.${name} not found in compose.yml`);
+    const body = [];
+    for (const l of lines.slice(start + 1)) {
+        if (/^\S/.test(l) || /^ {2}\S/.test(l)) break;
+        body.push(l.replace(/\s+#.*$/, '').replace(/^\s*#.*$/, ''));
+    }
+    return body.filter(l => l.trim()).join('\n');
+};
+
+// devcontainer.json.example は JSONC。コメント（行の頭の // と行末の // ）と末尾のカンマを外して読む。
+const readJsonc = file =>
+    JSON.parse(
+        read(file)
+            .split('\n')
+            .map(l => (/^\s*\/\//.test(l) ? '' : l.replace(/,?\s+\/\/ .*$/, m => (m.startsWith(',') ? ',' : ''))))
+            .join('\n')
+            .replace(/,(\s*[}\]])/g, '$1'),
+    );
+
+test('the dev container sits only on the internal network, without NET_ADMIN / NET_RAW or the docker socket', () => {
+    const app = composeBlock('services', 'app');
+    assert.match(app, /\n {4}networks:\n {6}- internal$/m);
+    assert.doesNotMatch(app, /egress/);
+    assert.match(app, /cap_drop:\n {6}- NET_ADMIN\n {6}- NET_RAW/);
+    assert.doesNotMatch(app, /cap_add|privileged|network_mode|docker\.sock|pid:|ipc: host/);
+    assert.doesNotMatch(app, /^\s{4}ports:/m, 'ports are forwarded by devpod, not published');
+});
+
+test('the dev container goes out only through the proxy', () => {
+    const app = composeBlock('services', 'app');
+    for (const env of [
+        'HTTPS_PROXY: http://proxy:3128',
+        'HTTP_PROXY: http://proxy:3128',
+        'https_proxy: http://proxy:3128',
+        'http_proxy: http://proxy:3128',
+        'NO_PROXY: localhost,127.0.0.1',
+        'no_proxy: localhost,127.0.0.1',
+        "NODE_USE_ENV_PROXY: '1'",
+    ]) {
+        assert.ok(app.includes(`      ${env}\n`) || app.endsWith(`      ${env}`), `missing env: ${env}`);
+    }
+});
+
+test('the internal network cannot reach outside and has no IPv6', () => {
+    const internal = composeBlock('networks', 'internal');
+    assert.match(internal, /internal: true/);
+    assert.match(internal, /enable_ipv6: false/);
+    const egress = composeBlock('networks', 'egress');
+    assert.doesNotMatch(egress, /internal: true/);
+    assert.match(egress, /enable_ipv6: false/);
+});
+
+test('the proxy is locked down and gets the personal list read-only', () => {
+    const proxy = composeBlock('services', 'proxy');
+    assert.match(proxy, /context: proxy$/m);
+    assert.match(proxy, /networks:\n {6}- internal\n {6}- egress/);
+    assert.match(proxy, /cap_drop:\n {6}- ALL/);
+    assert.match(proxy, /read_only: true/);
+    assert.match(proxy, /- no-new-privileges:true/);
+    assert.match(proxy, /- \/run\/squid:/);
+    assert.doesNotMatch(proxy, /cap_add|privileged|ports:|user: root|docker\.sock/);
+    // 個人の追加はホストの控えのディレクトリから、プロキシにだけ read-only で渡す
+    assert.match(proxy, /source: \$\{HOME\}\/\.config\/smalruby-devcontainer\/proxy\n {8}target: \/etc\/squid\/local\n {8}read_only: true/);
+    assert.doesNotMatch(composeBlock('services', 'app'), /smalruby-devcontainer\/proxy|\/etc\/squid/);
+});
+
+test('the shared named volumes stay external with their current names', () => {
+    for (const [key, name] of [
+        ['node_modules', 'smalruby3-editor_smalruby3-editor_node_modules'],
+        ['root_npm', 'smalruby3-editor_smalruby3-editor_root_npm'],
+        ['root_cache', 'smalruby3-editor_smalruby3-editor_root_cache'],
+    ]) {
+        const v = composeBlock('volumes', key);
+        assert.match(v, /external: true/);
+        assert.match(v, new RegExp(`name: ${name}$`, 'm'));
+    }
+});
+
+test('devcontainer.json.example uses the compose file and drops the in-container firewall', () => {
+    const json = readJsonc(EXAMPLE);
+    assert.deepEqual(json.dockerComposeFile, ['compose.yml']);
+    assert.equal(json.service, 'app');
+    assert.deepEqual(json.runServices, ['app', 'proxy']);
+    assert.equal(json.workspaceFolder, '/app');
+    assert.deepEqual(json.forwardPorts, [8601, 8787]);
+    assert.equal(json.build, undefined);
+    assert.equal(json.runArgs, undefined);
+    assert.equal(json.capAdd, undefined);
+    assert.equal(json.privileged, undefined);
+    assert.equal(json.postStartCommand, undefined);
+    assert.doesNotMatch(read(EXAMPLE), /^\s*"postStartCommand"/m);
+});
+
+test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 443 goes out)', () => {
+    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
+    assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "git@github\.com:"$/m);
+    assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "ssh:\/\/git@github\.com\/"$/m);
+    assert.match(post, /https:\/\/\\1\.debian\.org/);
+});

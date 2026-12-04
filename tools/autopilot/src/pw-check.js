@@ -189,6 +189,20 @@ async function serveStaticHtml(filePath) {
  * @param {(msg: string) => void} [logFn] - ログ出力先（既定 console.error）
  * @returns {Promise<{ok: boolean, url: string, title: string, screenshot: string, evalResult: *, error?: string}>} 実行結果
  */
+/**
+ * 環境変数のプロキシを chromium の起動の引数にする（純粋関数）。
+ * devcontainer は外へ出られないネットワークにあり、出口はプロキシだけ（.devcontainer/compose.yml）。
+ * chromium は HTTPS_PROXY を読まないので、Playwright の proxy で渡す。localhost（dev server・
+ * モニター）はプロキシを通さない。
+ * @param {object} env - 環境変数（process.env）
+ * @returns {object} chromium.launch に混ぜる値（プロキシが無ければ空）
+ */
+function proxyLaunchOptions(env) {
+    const server = env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy;
+    if (!server) return {};
+    return { proxy: { server, bypass: env.NO_PROXY || env.no_proxy || 'localhost,127.0.0.1' } };
+}
+
 async function run(opts, logFn) {
     const log = logFn || ((m) => process.stderr.write(`[pw-check] ${m}\n`));
     const { chromium } = require('playwright');
@@ -206,7 +220,7 @@ async function run(opts, logFn) {
     }
 
     log('launching bundled chromium (headless)...');
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, ...proxyLaunchOptions(process.env) });
     const result = { ok: false, url: target, title: null, screenshot: opts.screenshot, evalResult: undefined };
     try {
         const page = await browser.newPage({ viewport: opts.viewport });
@@ -255,4 +269,13 @@ async function main(argv) {
     return result.ok ? 0 : 1;
 }
 
-module.exports = { parseArgs, parseViewport, defaultScreenshotPath, serveStaticHtml, run, main, USAGE };
+module.exports = {
+    parseArgs,
+    parseViewport,
+    defaultScreenshotPath,
+    proxyLaunchOptions,
+    serveStaticHtml,
+    run,
+    main,
+    USAGE,
+};
