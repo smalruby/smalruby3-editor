@@ -24,8 +24,10 @@ function itemSem(it, runningIssues) {
     if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
     if (s === 'Blocked') return { key: 'stop', label: '止まった' };
     if ((runningIssues || []).indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
-    if (it.hitl || (it.waitReason && it.waitReason !== 'waiting')) return { key: 'human', label: '人間の番' };
-    if (it.waitReason === 'waiting' || it.waiting) return { key: 'idle', label: '依存待ち' };
+    // 🙋 が付いていても、依存が解けていなければ依存待ち（#2970）。理由（waitReason）があればそれに従う
+    // （レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま）。理由の無い古い daemon では ⏳ を見る
+    if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) return { key: 'idle', label: '依存待ち' };
+    if (it.hitl || it.waitReason) return { key: 'human', label: '人間の番' };
     if (s === 'Icebox') return { key: 'idle', label: 'ずっと先' };
     return { key: 'idle', label: '待っている' };
 }
@@ -46,7 +48,9 @@ function epicSem(group, members, runningIssues) {
         return { key: 'ai', label: 'AI が作業中' };
     }
     const humans = (group.waitingHuman || []).filter((w) => w.waitReason !== 'waiting').length;
-    if (humans || group.pendingDecisions || list.some((m) => m.hitl)) return { key: 'human', label: '人間の番' };
+    // 依存待ち（⏳）の子は 🙋 があっても人間の番に数えない（#2970）
+    const humanMember = (m) => m.hitl && !(m.waitReason ? m.waitReason === 'waiting' : m.waiting);
+    if (humans || group.pendingDecisions || list.some(humanMember)) return { key: 'human', label: '人間の番' };
     if (group.total && group.done >= group.total) return { key: 'done', label: '終わった' };
     return { key: 'idle', label: '待っている' };
 }
@@ -80,8 +84,7 @@ function inboxModel(board, learnings) {
     // 古い daemon（humanWait なし）では items から作り、任せられるかは 🙋 の有無で見る。
     const source = Array.isArray(d.humanWait)
         ? d.humanWait.filter(Boolean).map((h) => Object.assign({}, byIssue[h.issue] || {}, h))
-        : items.filter((it) => (it.hitl || (it.waitReason && it.waitReason !== 'waiting'))
-            && it.status !== 'Close' && it.status !== 'Done')
+        : items.filter((it) => (it.hitl || it.waitReason) && it.status !== 'Close' && it.status !== 'Done')
             .map((it) => Object.assign({}, it, { delegate: it.hitl ? { ok: true, action: 'release', nextPhase: null } : null }));
     // EPIC の段（epic-summary.js の stage）。子が全部済んだ EPIC は 'topic-review'
     const stageOf = {};
@@ -110,8 +113,10 @@ function inboxModel(board, learnings) {
         if (dg && dg.ok) return { key: 'idle', tag: 'start', label: '着手待ち' };
         return { key: 'human', tag: 'other', label: '人間の番' };
     };
+    // 依存待ち（⏳）は 🙋 があっても人間の番ではないので出さない（#2970）
+    const depWaiting = (it) => (it.waitReason ? it.waitReason === 'waiting' : Boolean(it.waiting));
     const waits = source
-        .filter((it) => asked.indexOf(it.issue) < 0 && running.indexOf(it.issue) < 0)
+        .filter((it) => asked.indexOf(it.issue) < 0 && running.indexOf(it.issue) < 0 && !depWaiting(it))
         .sort((a, b) => rank(prio(a)) - rank(prio(b)) || a.issue - b.issue)
         .map((it) => {
             const dg = it.delegate || null;
@@ -199,11 +204,13 @@ function boardRows(groups, items, opts) {
         if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
         if (s === 'Blocked') return { key: 'stop', label: '止まった' };
         if (running.indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
-        if (it.hitl || (it.waitReason && it.waitReason !== 'waiting')) return { key: 'human', label: '人間の番' };
-        if (it.waitReason === 'waiting' || it.waiting) return { key: 'idle', label: '依存待ち' };
+        if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) return { key: 'idle', label: '依存待ち' };
+        if (it.hitl || it.waitReason) return { key: 'human', label: '人間の番' };
         if (s === 'Icebox') return { key: 'idle', label: 'ずっと先' };
         return { key: 'idle', label: '待っている' };
     };
+    // 人間の番の item（🙋 か人間待ちの理由がある）。依存待ち（⏳）は 🙋 があっても数えない（#2970）
+    const humanTurn = (m) => !(m.waitReason ? m.waitReason === 'waiting' : m.waiting) && Boolean(m.hitl || m.waitReason);
     const rows = [];
     let index = 0;
     for (const g of groups || []) {
@@ -215,10 +222,10 @@ function boardRows(groups, items, opts) {
         let sem;
         if (members.some((m) => m.status === 'Blocked')) sem = { key: 'stop', label: '止まった' };
         else if ((g.running && g.running.length) || members.some((m) => running.indexOf(m.issue) >= 0)) sem = { key: 'ai', label: 'AI が作業中' };
-        else if ((g.waitingHuman || []).some((w) => w.waitReason !== 'waiting') || g.pendingDecisions || members.some((m) => m.hitl)) sem = { key: 'human', label: '人間の番' };
+        else if ((g.waitingHuman || []).some((w) => w.waitReason !== 'waiting') || g.pendingDecisions || members.some(humanTurn)) sem = { key: 'human', label: '人間の番' };
         else if (g.total && g.done >= g.total) sem = { key: 'done', label: '終わった' };
         else sem = { key: 'idle', label: '待っている' };
-        const humanN = members.filter((m) => m.hitl || (m.waitReason && m.waitReason !== 'waiting')).length + (g.pendingDecisions || 0);
+        const humanN = members.filter(humanTurn).length + (g.pendingDecisions || 0);
         // チップ（人間の番 / AI / 止まった）は、画面に出る札で判定する（#2821）。子は子の札、EPIC は EPIC の行の札。
         // 「EPIC に属さない」のまとまりの札は子を集めただけなので、当たる子が無ければ出さない
         const chip = filter === 'human' || filter === 'ai' || filter === 'stop';

@@ -1925,6 +1925,26 @@ function waitingLabelAction(hasLabel, waiting) {
     return null;
 }
 
+/** 🙋 があっても ⏳ を付け外しする Status（#2970）。ゴーサイン待ちと人間の作業 */
+const HITL_AFTER_WAIT_STATUSES = new Set(['Sprint Backlog', 'Backlog']);
+
+/**
+ * 🙋 が付いていて着手の候補（{@link selectActionable}）に入らないが、`autopilot-after` の依存を見て
+ * ⏳ waiting を付け外しする item（純粋関数・#2970）。
+ * 🙋 の item は {@link phaseForItem} が null を返すので候補に入らず、依存が開いていても ⏳ が付かなかった。
+ * そのため、モニターでは「人間の番」（ゴーサイン・人間の作業）に出て、人間が依存の済む前に進めてしまった。
+ * 対象はゴーサイン待ち（Sprint Backlog）と人間の作業（Backlog）だけ。🧭 トラッカー・実行中・担当外は除く。
+ * 🙋 は外さない（表示と ⏳ だけを変える）。
+ * @param {object[]} items Project items
+ * @param {object} [opts] { running: Set<number>, assignee: string }
+ * @returns {object[]}
+ */
+function selectHitlAfterWaitItems(items, opts = {}) {
+    const running = opts.running || new Set();
+    return (items || []).filter((it) => it && it.hitlLabel && HITL_AFTER_WAIT_STATUSES.has(it.status)
+        && !hasTrackingLabel(it) && !running.has(it.issue) && ownsItem(it, opts.assignee));
+}
+
 /**
  * 実装前に質問を出して 🙋 で止まるフェーズの AI Status（#1315）。triage の提案 HITL は
  * In Progress/Triaging のまま、understand の質問 HITL は Blocked/Understanding になる（#1310）。
@@ -5281,6 +5301,7 @@ module.exports = {
     isTrackerItem,
     hasTrackingLabel,
     waitingLabelAction,
+    selectHitlAfterWaitItems,
     STICKY_MARKER,
     LEGACY_STICKY_MARKERS,
     STICKY_MARKERS,
