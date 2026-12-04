@@ -42,7 +42,10 @@ fi
 # out of the AWS range list. Add more here when something legitimate gets blocked.
 EXTRA_HOSTS=(
   # Anthropic (Claude Code). statsig.anthropic.com has no A record, so it is omitted.
+  # claude.ai は Claude Code の Remote Control（人間が別の端末からこのセッションを見る・操る）の宛先。
+  # いまは api.anthropic.com と同じ IP だが、分かれたときに黙って塞がらないよう名前で入れる。消さない。
   api.anthropic.com
+  claude.ai
   sentry.io
   # npm + packages that fetch binaries from GitHub asset / Node hosts
   registry.npmjs.org
@@ -241,6 +244,10 @@ log "refresh loop: pid $(cat "${REFRESH_PIDFILE}") (every ${REFRESH_INTERVAL}s, 
 # --- verify -----------------------------------------------------------------------
 curl -fsSL --max-time 8 https://api.github.com/zen >/dev/null 2>&1 \
   && log "verify OK: github reachable" || warn "verify: github NOT reachable"
+# Remote Control が使えるか。HTTP の答えが返れば届いている（403 などでもよい。000 は塞がっている）。
+rc_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 https://claude.ai/ 2>/dev/null || true)"
+[[ -n "${rc_code}" && "${rc_code}" != "000" ]] \
+  && log "verify OK: claude.ai reachable (Remote Control)" || warn "verify: claude.ai NOT reachable — Remote Control が使えない"
 
 # 許可外が「即座に失敗する」ことまで見る。時間がかかっているなら REJECT が効かず DROP に
 # フォールバックしていて、ブラウザ検証がハングする状態に戻っている (#1169)。
