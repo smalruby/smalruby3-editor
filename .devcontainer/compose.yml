@@ -76,12 +76,15 @@ services:
       - /run/squid:uid=13,gid=13,mode=0750
     volumes:
       # 個人の追加: ホストの控えのディレクトリ（中に allowlist.local を置く）を、プロキシにだけ
-      # read-only で渡す。共有の checkout には置かない。ディレクトリが無ければ Docker が空のものを作り、
+      # read-only で渡す。共有の checkout には置かない。ディレクトリが無ければ Docker が空のものを作り
+      # （long syntax の bind は既定では作らず、起動に失敗するので create_host_path を付ける）、
       # 追加なしで動く。書き方に誤りがあれば、プロキシは起動しない（外へは出られないまま）。
       - type: bind
         source: ${HOME}/.config/smalruby-devcontainer/proxy
         target: /etc/squid/local
         read_only: true
+        bind:
+          create_host_path: true
     restart: unless-stopped
 
 networks:

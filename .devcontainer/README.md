@@ -256,7 +256,7 @@ app ──(internal: true)── proxy ──(egress)── 外
 |---|---|
 | npm・Claude Code・gh・curl・git（https） | `HTTPS_PROXY` / `https_proxy` を読む |
 | Node の fetch・http(s) | `NODE_USE_ENV_PROXY=1` |
-| git の ssh | 通らない（22 番）。`post-create.sh` が `git@github.com:` を `https://github.com/` に寄せる |
+| git の ssh | 通らない（22 番）。`post-create.sh` が `git@github.com:` を `https://github.com/` に寄せる。ホストの `~/.gitconfig`（read-only でマウント）に逆向きの `url."git@github.com:".insteadOf "https://github.com/"` があると https の取得も ssh に変わって通らないので、ホストのその設定は外すか、条件付きの include に移す |
 | apt | 通るのは https だけ。`post-create.sh` が取得元を `https://deb.debian.org` などにする |
 | Playwright の chromium（`tools/autopilot/bin/pw-check`・`tools/mcp/playwright-mcp.mjs`） | chromium は `HTTPS_PROXY` を読まないので、起動の引数（Playwright の `proxy`・MCP の `--proxy-server`）で渡す。localhost は通さない |
 | Selenium の chromedriver（scratch-gui の integration テスト） | `test/helpers/browser-proxy-args.js` が `--proxy-server` を足す（CI ではプロキシが無いので何もしない） |
@@ -328,6 +328,8 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
 - [ ] named volume（`node_modules` など）がこれまでのものとして見える（`ls /app/node_modules | head`）
 - [ ] ホストの `localhost:8601`（dev server）・`localhost:8787`（autopilot のモニター）に転送される
 - [ ] `env -u SSH_AUTH_SOCK devpod ssh` で入れて、`claude` が動く。Remote Control で別の端末からつながる
+- [ ] `devcontainer.json` の `mounts`・`remoteEnv`・`containerEnv` が compose の形でも効く（`~/.gitconfig`・
+      `~/.config/smalruby-bot` が read-only で見え、`bin/bot-token --whoami` が通る。`echo "$GH_TOKEN" | head -c 4` が空でない）
 - [ ] `iptables -F` が `Operation not permitted`、`curl --noproxy '*' -m 5 https://example.com` が失敗、
       `curl -m 5 https://example.com` が失敗（プロキシが切る）、`curl -s https://api.github.com/zen` が通る
 - [ ] `npm install`・`git fetch`・`gh pr list`・`sudo apt-get update`（root なら `apt-get update`）が通る。

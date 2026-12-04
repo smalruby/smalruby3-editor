@@ -295,6 +295,8 @@ test('the proxy is locked down and gets the personal list read-only', () => {
     assert.doesNotMatch(proxy, /cap_add|privileged|ports:|user: root|docker\.sock/);
     // 個人の追加はホストの控えのディレクトリから、プロキシにだけ read-only で渡す
     assert.match(proxy, /source: \$\{HOME\}\/\.config\/smalruby-devcontainer\/proxy\n {8}target: \/etc\/squid\/local\n {8}read_only: true/);
+    // long syntax の bind は既定ではホストのディレクトリを作らず、無いと起動に失敗する
+    assert.match(proxy, /read_only: true\n {8}bind:\n {10}create_host_path: true/);
     assert.doesNotMatch(composeBlock('services', 'app'), /smalruby-devcontainer\/proxy|\/etc\/squid/);
 });
 
