@@ -3,6 +3,32 @@
 コンテナ（devcontainer）の AI が、コンテナではできない作業（repo の設定・secrets の変更、AWS のコンソール、
 ホストのファイルの操作など、admin の権限が要るもの）を、**ホストで動く Claude** に頼むときの決まり。
 
+## 方針: コンテナは乗っ取られる前提（2026-12-04 に人間と決めた）
+
+- コンテナ（autopilot が動く場所）が乗っ取られたときの、**外への不正な通信**（ほかへの攻撃の踏み台を含む）と、
+  **コンテナの中のデータの持ち出し**は許容する。firewall などコンテナの中の守りは、うっかりを止めるためのもので、
+  乗っ取りを止めるものとしては扱わない。
+- そのかわり、コンテナには**機密を極力置かない**。置くのは、取られても被害が小さく、取り消せるものだけ。
+  取られたら、下の「取られたときの事後対応」でローテーションする。
+- **許容しないもの**: ホストへ抜けること（T14）と、admin・本番のデータ・試験の解答・生徒の情報に届くこと。これらはホストだけに置く。
+
+## 取られたときの事後対応（ローテーション）
+
+乗っ取りを疑ったら（見慣れない Bot のコメント・push、autopilot の不審な動き）、ホストで次を行う。指示書は要らない
+（コンテナを信用しない）。
+
+| コンテナにあるもの | 取られたときの被害 | 取り消し方（ホスト・ブラウザ） |
+|---|---|---|
+| Bot（GitHub App）の秘密鍵（SSO で Secrets Manager から読む） | Bot の名義で Issue・PR・push。develop へのマージは人間の Approve が要るので通らない | GitHub App の設定で新しい鍵を作り、Secrets Manager の値を替え、古い鍵を消す |
+| AWS SSO（`smalruby-devcontainer`。最大 12 時間） | Bot の秘密鍵を読む | IAM Identity Center でそのユーザーのセッションを取り消す（必要ならユーザーを止める） |
+| 公開リポジトリを読むだけの PAT | 公開の情報を読むだけ | GitHub の設定で消して作り直し、`~/.config/smalruby-gh/container-token` を替える |
+| Claude Code のログイン（コンテナの `~/.claude.json`） | Claude の利用枠を使われる | claude.ai の設定でセッションを取り消す |
+| `/app/.env` の値 | `DEV_BYPASS_TOKEN` は stg のログインを飛ばせる。ほかはビルドで公開される値 | stg の `DEV_BYPASS_TOKEN` を替える（infra の .env はホスト） |
+
+- 終わったら、コンテナを作り直す（`bin/devpod-up-checked --recreate`。中に仕込まれたものを残さない）。
+- ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.husky/`・`.claude/settings.json`・`bin/` を、
+  ホスト用の clone の origin/develop と比べる。
+
 ## コンテナとホストの役割（2026-12-04 に人間と決めた）
 
 | 場所 | すること | しないこと |
@@ -12,6 +38,27 @@
 
 - なぜ: autopilot の worker は公開リポジトリの文を読み、root で動く。操られたときに届く範囲を、コンテナの中（Bot の権限）に閉じこめる。
   本番のデータ（不具合の報告・利用のログ）と admin の権限は、autopilot の届かないホストにだけ置く。
+
+## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
+
+コンテナと共有している checkout（ホストの `~/work/smalruby/smalruby3-editor`。コンテナでは `/app`）は、
+コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
+書きかえられた hooks（`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
+**ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
+
+| 置き場（ホスト） | 使いかた |
+|---|---|
+| `~/work/smalruby/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`。devpod にマウントしない |
+| ホストの `education` の checkout | private の `education`。**ホストだけ**で扱い、devpod にマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
+| `~/work/smalruby/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
+
+- **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ。Bot が push できない
+  workflow のファイル（`.github/workflows/`・`.github/actions/`）の変更がこれにあたる。コンテナの AI がブランチをコミットまで作り、
+  ホスト用の clone で `git fetch ~/work/smalruby/smalruby3-editor <ブランチ>` → `git log -p HEAD..FETCH_HEAD` で中身を読んでから、
+  人間の名義で push する。取り込み側の git は、相手の repo の `.git/config` と hooks を使わない。
+  PR は Bot で開く（`.claude/rules/github-app-bot.md`）。
+- ホストの Claude は、ホスト用の clone で起動する。指示書は共有の `notes/host-handoff/` から読む（読むだけ）。
+  `RESULT.md` も同じ場所に書く。
 
 ## なぜ
 

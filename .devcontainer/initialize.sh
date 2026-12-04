@@ -5,8 +5,8 @@
 # initializeCommand から呼ばれる)。役割:
 #
 #   1. GH_TOKEN が export されていなければ案内を出す
-#      (macOS の gh は PAT を keychain に保存するため、~/.config/gh の bind
-#      mount だけではコンテナ内 gh から認証できない)
+#      (コンテナには公開リポジトリを読むだけの PAT を渡す。ホスト用の clone の
+#      bin/devpod-up-checked が ~/.config/smalruby-gh/container-token から渡す)
 #   2. Claude Code を使う人向けに ~/.claude/projects/-app シンボリックリンクを
 #      作成 (per-project memory bridge)
 
@@ -16,21 +16,14 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # --- 1) GH_TOKEN チェック -------------------------------------------------
 if [[ -z "${GH_TOKEN:-}" ]]; then
-    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-        cat <<'MSG' >&2
+    cat <<'MSG' >&2
 warning: GH_TOKEN is not set in the host shell.
-The devcontainer mounts ~/.config/gh, but on macOS the token is stored in
-the keychain and is not available inside the container.
-
-To enable `gh` inside the devcontainer, run before launching:
-
-    export GH_TOKEN=$(gh auth token)
-
-Then start/reopen the devcontainer.
+Start the devcontainer from the host-only clone with bin/devpod-up-checked.
+It passes a read-only token for public repositories
+(~/.config/smalruby-gh/container-token). Do not pass `gh auth token`.
 MSG
-    else
-        echo "warning: host gh CLI not authenticated. devcontainer-internal gh will be unusable." >&2
-    fi
+elif command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/null || true)" ]]; then
+    echo "warning: GH_TOKEN is your everyday gh token. Pass the read-only container token instead." >&2
 fi
 
 # --- 2) Claude Code per-project memory bridge ----------------------------

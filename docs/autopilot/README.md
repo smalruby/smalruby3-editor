@@ -2062,8 +2062,10 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 - プロンプトの gh はすべて `bin/bot-gh`。素の `gh` を書かない（個人のトークンが無いので失敗するか、
   gh の保存済みの認証で人間の名義になる）。`tools/autopilot/bin/preview-status` も中で `bin/bot-gh` を使う。
 - これで守れるのは「worker がうっかり個人のトークンを使わない」ところまで。worker は root で動くので、daemon の
-  `/proc/<pid>/environ`・`tmux show-environment -g`・`~/.config/gh/hosts.yml` からはまだ読める。塞ぎ方（worker を
-  別のユーザーで動かす・個人のトークンをコンテナに置かない）は #2936 で決める。
+  `/proc/<pid>/environ` などからは読める。そこで、コンテナの `GH_TOKEN` そのものを**公開リポジトリを読むだけの PAT**にし、
+  `~/.config/gh` もマウントしない（`.devcontainer/README.md`）。読まれても、公開の情報しか読めない。
+- コンテナの中は取られる前提で扱う（`.claude/rules/host-handoff.md` の「方針」）。worker が firewall を消すことや、中のデータを
+  持ち出すことは許容し、鍵・トークンは事後にローテーションする。
 
 ---
 
