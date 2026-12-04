@@ -554,21 +554,25 @@ async function populateAssigneeDirectives(items, cfg, state, log, deps = {}) {
 /** SSO セッション名（`aws sso login --sso-session <name>`）。infra/aws-sso.env と一致 */
 const SSO_SESSION = 'smalruby';
 
-/** 認証失効時にモニタ・status へ出す再認証手順（SSO 無人運用の出口） */
+/**
+ * Bot のトークンが取れないときにモニタ・status へ出す手順。
+ * Bot の鍵はローカルの `~/.config/smalruby-bot/private-key.pem`（ホストのファイルを read-only でマウント）。
+ * コンテナは AWS にログインしないので、「🔐 再接続（SSO ログイン）」は旧い経路（使っていない）。
+ */
 const REAUTH_HINT =
-    '「🔐 再接続（SSO ログイン）」を押すか、コンテナ内で `aws sso login --sso-session smalruby --use-device-code` を実行して再認証し、' +
-    '`bin/bot-token --whoami` で確認してください。承認は smalruby-devcontainer のユーザーで行います' +
-    '（管理者のサインインが残らないよう、ブラウザのプライベートウィンドウがおすすめ）。回復すると autopilot は自動で再開します。';
+    'Bot のトークンが取れません。コンテナで `ls -l ~/.config/smalruby-bot/private-key.pem` と `bin/bot-token --whoami` を確かめてください。' +
+    '鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置きます' +
+    '（手順は docs/github-app-bot/README.md の「鍵のローテーション」）。回復すると autopilot は自動で再開します。';
 
 /**
  * 起動時に認証が取れず Project 情報を待っている間（state.booting）にモニタへ出す手順。
- * devpod の再起動直後は SSO が切れているのが普通なので、ターミナルに戻らずモニタの
- * ボタンだけで起動まで進められることを伝える（#1510）。
+ * Bot の鍵はローカルのファイルなので、鍵を置き直せば 30 秒ごとの確かめ直しで起動まで進む。
  */
 const BOOT_REAUTH_HINT =
-    '「🔐 再接続（SSO ログイン）」を押し、開いたページを smalruby-devcontainer のユーザーで開いてコードを承認してください' +
-    '（管理者のサインインが残らないよう、ブラウザのプライベートウィンドウがおすすめ）。' +
-    '承認すると autopilot が起動します（コンテナで `aws sso login --sso-session smalruby --use-device-code` を実行しても起動します）。';
+    'Bot のトークンが取れないので、autopilot は起動を待っています。コンテナで `ls -l ~/.config/smalruby-bot/private-key.pem` と ' +
+    '`bin/bot-token --whoami` を確かめてください。鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、' +
+    '人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置きます（手順は docs/github-app-bot/README.md の「鍵のローテーション」）。' +
+    'トークンが取れると autopilot が起動します（30 秒ごとに確かめ直します）。';
 
 /**
  * 起動待ちで、SSO ログインは通ったのに bot トークンが取れないときの手順（#1510）。

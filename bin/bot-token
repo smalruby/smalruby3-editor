@@ -9,7 +9,7 @@
  * NO secrets and is safe to commit.
  *
  * Config dir (default ~/.config/smalruby-bot, override with SMALRUBY_BOT_DIR):
- *   private-key.pem   the GitHub App private key (optional if fetched from AWS)
+ *   private-key.pem   the GitHub App private key (the current setup: a local file, read-only mount from the host)
  *   config            shell-style KEY=VALUE with:
  *                       APP_ID=<numeric app id>
  *                       INSTALLATION_ID=<numeric installation id>
@@ -19,11 +19,11 @@
  *                       AWS_REGION=<region for the aws call> (optional)
  *   token.json        (auto) cached installation token + expiry
  *
- * Private key resolution (無人運用・生 .pem の各自配付を廃止):
+ * Private key resolution（いまは 3 のローカルの private-key.pem だけを使う。1・2 は旧い経路）:
  *   1. PRIVATE_KEY_SECRET_ID があれば AWS Secrets Manager から取得（aws CLI 経由。
  *      SSO 失効時は再認証手順を stderr に出して失敗する）
  *   2. 取得に失敗し、ローカル private-key.pem があれば warn してフォールバック
- *   3. どちらも無ければエラー
+ *   3. PRIVATE_KEY_SECRET_ID が無ければ、ローカル private-key.pem を読む（無ければエラー）
  *
  * Usage:
  *   bin/bot-token                 print a valid installation token (refresh if stale)
@@ -170,7 +170,7 @@ function loadPem(cfg = readConfig()) {
         }
     }
     if (!fs.existsSync(PEM_PATH)) {
-        die(`private key not found at ${PEM_PATH} (set PRIVATE_KEY_SECRET_ID in config to fetch it from AWS Secrets Manager)`);
+        die(`private key not found at ${PEM_PATH} (put the GitHub App key there, mode 600; see docs/github-app-bot/README.md "鍵のローテーション")`);
     }
     return fs.readFileSync(PEM_PATH, 'utf8');
 }

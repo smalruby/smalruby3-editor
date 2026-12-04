@@ -982,16 +982,20 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 
 ---
 
-## 認証の無人運用（Secrets Manager / SSO auto-pause）
+## 認証の無人運用（auto-pause と回復）
 
-- **GitHub App 秘密鍵**: `~/.config/smalruby-bot/config` に `PRIVATE_KEY_SECRET_ID`
-  （+ 必要なら `AWS_PROFILE` / `AWS_REGION`）を設定すると、`bin/bot-token` が
-  **AWS Secrets Manager から秘密鍵を取得**する（生 `.pem` の各自配付を廃止。ローカル
-  `.pem` はフォールバック）。
-- **SSO 失効の検知と auto-pause**: daemon は interval ごとに認証ヘルスチェックを行い、
+- **GitHub App 秘密鍵**: ローカルの `~/.config/smalruby-bot/private-key.pem`（ホストのファイルを read-only でマウント）。
+  コンテナは AWS にログインしない。鍵は取られうる前提で置き、そのかわりすぐに替えられるようにする
+  （替え方の正は `docs/github-app-bot/README.md` の「鍵のローテーション」）。
+- **トークンが取れないときの auto-pause**: daemon は interval ごとに認証ヘルスチェックを行い、
   bot トークンが取得できなくなると **auto-pause**（`pausedBy: "auth"`）して Web モニタに
-  再認証手順（`aws sso login --sso-session smalruby --use-device-code`）を表示する。
-  再認証して回復すると**自動で resume** する（人間が押した pause は上書きしない）。
+  手順（鍵のファイルと `bin/bot-token --whoami` を確かめる。鍵が無い・替えたときは人間が新しい鍵を置く）を表示する。
+  回復すると**自動で resume** する（人間が押した pause は上書きしない）。
+
+> 下の「モニタからワンクリック再認証」「承認するのは `smalruby-devcontainer` のユーザー」「管理者で承認されたらログアウトする」の
+> 3 つは**旧い経路**（`config` の `PRIVATE_KEY_SECRET_ID` で、コンテナから SSO で Secrets Manager の鍵を読んでいたころのもの）。
+> コードは残っているが、いまは使わない。消すかは人間の判断待ち。
+
 - **モニタからワンクリック再認証（device code）**: ブラウザの無い devpod 向けに、認証エラー
   バナーの **「🔐 再接続（SSO ログイン）」** ボタン（`POST /reauth`）が daemon 側で
   `aws sso login --use-device-code` を起動し、出力から**認証 URL と user code** を抽出して
@@ -1012,8 +1016,8 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
   ときは判断できないとしてログアウトせず、ok とも覚えずに次の確かめで確かめ直す。判定は `phases.js` の `ssoIdentityVerdict` / `ssoCheckAction`、aws の呼び出しは
   `src/sso-identity.js`。期待するロールは env `AUTOPILOT_SSO_EXPECTED_ROLE`（既定 `SmalrubyBotKeyReader`。
   空・`off` で確かめない。別の AWS 組織で動かす fork 向け）。
-- **SSO が切れたままでも起動できる（起動待ち）**: devpod の再起動直後のように、起動の時点で
-  bot トークンが取れないときも daemon は落ちない。先に Web モニタを立て、**起動待ち**
+- **トークンが取れないままでも起動できる（起動待ち）**: 鍵のファイルが無いときのように、起動の時点で
+  bot トークンが取れないときも daemon は落ちない（モニタの文言・ピルの「SSO」は旧い経路の名残り）。先に Web モニタを立て、**起動待ち**
   （`booting: true` + `pausedBy: "auth"`・状態ピル **`SSO 待ち`**）として
   「SSO ログインが必要です（autopilot は起動待ち）」と表示する。上の「🔐 再接続（SSO ログイン）」で
   コードを承認するか、コンテナで `aws sso login` を実行すると（30 秒ごとに確かめ直す）、Project の
@@ -1803,10 +1807,10 @@ herdr --session autopilot-daemon pane run "$PANE" 'tools/autopilot/bin/autopilot
 > **起動 / 再起動 / 更新反映（update autopilot）は Claude（autopilot スキル）が実行してよい。**
 > autopilot スキルが生成する起動ラッパ（herdr） `tmp/autopilot_up.sh` があれば、Claude が
 > `bash tmp/autopilot_up.sh` で起動・再起動できる（従来「人間のみ」だったが解禁）。
-> **SSO が切れていても起動してよい** — daemon はモニタを立てて起動待ちになり、人間がモニタの
-> 「🔐 再接続（SSO ログイン）」でコードを承認すると稼働を始める（上の「認証の無人運用」）。
-> **AWS SSO 再認証だけは人間**（device code + ブラウザ承認は代行不可）。Claude は起動したあと
-> モニタの URL を伝え、承認を人間に頼む。再起動は `POST /shutdown` →（必要なら `git pull`）→
+> **Bot のトークンが取れなくても起動してよい** — daemon はモニタを立てて起動待ちになり、
+> トークンが取れると稼働を始める（上の「認証の無人運用」）。
+> **Bot の鍵を置くのだけは人間**（ホストのファイル）。Claude は起動したあと
+> モニタの URL を伝え、鍵が無い・替えたときは新しい鍵を置くのを人間に頼む。再起動は `POST /shutdown` →（必要なら `git pull`）→
 > `bash tmp/autopilot_up.sh`。詳細は `.claude/skills/autopilot/SKILL.md`。
 
 ##### クラッシュ耐性（外部 supervisor・#953）
@@ -1824,8 +1828,8 @@ daemon の**未知の非認証エラー**は、Node 公式の指針（`uncaughtE
 - **クラッシュループ防止**: 60 秒以内に 5 回落ちたら再起動を諦め、人間向けの明示メッセージを
   ログに残して終了する（閾値は `AUTOPILOT_MAX_RESTARTS` / `AUTOPILOT_RESTART_WINDOW`）。
 - 各 (再)起動を **時刻 + 前回 exit code** 付きで `tmp/autopilot-daemon.log` に記録する。
-- **認証エラーは exit しない**: SSO 失効等は従来どおりプロセス内で **auto-pause**
-  （`pausedBy:"auth"`・#949）して耐え、再認証で auto-resume する（下の認証の無人運用を参照）。
+- **認証エラーは exit しない**: Bot のトークンが取れない等は従来どおりプロセス内で **auto-pause**
+  （`pausedBy:"auth"`・#949）して耐え、回復で auto-resume する（下の認証の無人運用を参照）。
 
 ##### stalled / 孤児 worker の自動復帰（#953 起動時 → #995 定常 tick）
 

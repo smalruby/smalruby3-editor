@@ -3520,7 +3520,7 @@ const BOT_TOKEN_UNAVAILABLE = 'BOT_TOKEN_UNAVAILABLE';
 function botTokenFromOutput(stdout) {
     const token = String(stdout || '').trim();
     if (!token || token === BOT_TOKEN_UNAVAILABLE) {
-        throw new Error('bot-token: Bot のトークンが取れません（aws sso login --sso-session smalruby --use-device-code）');
+        throw new Error('bot-token: Bot のトークンが取れません（~/.config/smalruby-bot/private-key.pem と bin/bot-token --whoami を確認）');
     }
     return token;
 }

@@ -11,7 +11,7 @@ Claude が行う **コミット・push・PR 作成/マージ・Issue/PR コメ�
 
 devpod コンテナ内で作業しているので、コマンドは `docker compose run` / `bin/dx` で包まず
 直接実行する（`CLAUDE.md`「Development Environment」参照）。秘密は `~/.config/smalruby-bot/`
-に置く（`private-key.pem` + `config`）。`bin/bot-token` がトークンを発行・キャッシュする。
+に置く（`private-key.pem` + `config`。ホストのファイルを read-only でマウント）。`bin/bot-token` がトークンを発行・キャッシュする。
 
 **同じ checkout を人間と共有する。** 人間が Claude 外で叩く plain `git` / `gh` は人間名義
 （`Kouji Takao` / takaokouji）でなければならない。だから **共有 git 設定（`.git/config`）は
@@ -71,10 +71,15 @@ bin/gh-admin api --method PUT repos/{owner}/{repo}/environments/stg
 
 ## トークンが取れないときは止まる
 
-AWS SSO が切れるなどで `bin/bot-token` が失敗したら、`bin/bot-gh` は gh を呼ばずに、`bin/bot-git push` は
-credential helper の `quit=1` で失敗する。**個人の名義で代わりに書き込まない**。直し方は
-`aws sso login --sso-session smalruby --use-device-code`（確認は `bin/bot-token --whoami`）。
-回復するまで、plain `gh` / plain `git push` で代わりに済ませない。詳細は `docs/github-app-bot/README.md`。
+鍵のファイルが無い・古い鍵のままなどで `bin/bot-token` が失敗したら、`bin/bot-gh` は gh を呼ばずに、`bin/bot-git push` は
+credential helper の `quit=1` で失敗する。**個人の名義で代わりに書き込まない**。
+まず `~/.config/smalruby-bot/private-key.pem` があるかと `bin/bot-token --whoami` を確かめる。
+鍵が無い・替えた（古い鍵を GitHub で消した）ときは、人間に新しい鍵を置いてもらう
+（手順の正は `docs/github-app-bot/README.md` の「鍵のローテーション」）。
+回復するまで、plain `gh` / plain `git push` で代わりに済ませない。
+
+コンテナには AWS の認証は要らない（`aws sso login` も `bin/setup-aws-sso` もしない）。
+Bot の鍵は、ホストのファイルを read-only でマウントしたもの（取られることは受け入れ、すぐに替えられるようにする）。
 
 ## workflow のファイルを変える PR（develop は人間の承認が必須）
 

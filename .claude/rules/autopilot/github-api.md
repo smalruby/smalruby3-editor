@@ -122,9 +122,10 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
   （`readToken()`）だけが使う。
 - プロンプトに素の `gh` を書かない（`bin/bot-gh` だけ。`GH_TOKEN="$(bin/bot-token)" gh` の形も使わない）。
   worker から呼ぶ道具（`tools/autopilot/bin/*`）も、gh は `bin/bot-gh` で呼ぶ。
-- Bot 秘密鍵は `~/.config/smalruby-bot/config` の `PRIVATE_KEY_SECRET_ID` 経由で
-  AWS Secrets Manager から取得できる（ローカル `.pem` はフォールバック）。
+- Bot 秘密鍵はローカルの `~/.config/smalruby-bot/private-key.pem`（ホストのファイルを read-only でマウント）。
+  コンテナは AWS にログインしない。`bin/bot-token` の `PRIVATE_KEY_SECRET_ID`（Secrets Manager）は旧い経路で、使っていない。
+  鍵の替え方は `docs/github-app-bot/README.md` の「鍵のローテーション」。
 - daemon は interval ごとに認証ヘルスチェックし、bot トークン取得不能で
   **auto-pause**（`pausedBy: "auth"`）、回復で auto-resume。**人間が押した pause を
   auth 系の自動 resume で上書きしない**こと（`pausedBy` の区別を保つ）。
-- 運用手順（SSO device code 再認証・モニタの再接続ボタン）は `docs/autopilot/README.md`。
+- 運用手順（Bot のトークンが取れないとき・auto-pause と回復）は `docs/autopilot/README.md` の「認証の無人運用」。

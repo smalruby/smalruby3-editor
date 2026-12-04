@@ -19,12 +19,13 @@
 
 | コンテナにあるもの | 取られたときの被害 | 取り消し方（ホスト・ブラウザ） |
 |---|---|---|
-| Bot（GitHub App）の秘密鍵（SSO で Secrets Manager から読む） | Bot の名義で Issue・PR・push。develop へのマージは人間の Approve が要るので通らない | GitHub App の設定で新しい鍵を作り、Secrets Manager の値を替え、古い鍵を消す |
-| AWS SSO（`smalruby-devcontainer`。最大 12 時間） | Bot の秘密鍵を読む | IAM Identity Center でそのユーザーのセッションを取り消す（必要ならユーザーを止める） |
-| 公開リポジトリを読むだけの PAT | 公開の情報を読むだけ | GitHub の設定で消して作り直し、`~/.config/smalruby-gh/container-token` を替える |
+| Bot（GitHub App）の秘密鍵（`~/.config/smalruby-bot/private-key.pem`。ホストのファイルを read-only でマウント） | Bot の名義で Issue・PR・push。develop へのマージは人間の Approve が要るので通らない | GitHub App の設定で新しい鍵を作ってホストの `private-key.pem` を替え、古い鍵を消す（手順の正は `docs/github-app-bot/README.md` の「鍵のローテーション」） |
+| 公開リポジトリを読むだけの PAT | 公開の情報を読むだけ | GitHub の設定（Fine-grained tokens）で消して作り直し、`~/.config/smalruby-gh/container-token` を替える |
 | Claude Code のログイン（コンテナの `~/.claude.json`） | Claude の利用枠を使われる | claude.ai の設定でセッションを取り消す |
-| `/app/.env` の値 | `DEV_BYPASS_TOKEN` は stg のログインを飛ばせる。ほかはビルドで公開される値 | stg の `DEV_BYPASS_TOKEN` を替える（infra の .env はホスト） |
+| `/app/.env` の値 | `DEV_BYPASS_TOKEN` は stg のログインを飛ばせる。ほかはビルドで公開される値 | stg の `DEV_BYPASS_TOKEN` の値を替えてデプロイする（infra の .env はホスト） |
 
+- コンテナには AWS の認証を置かない（`aws sso login` をしない）。Bot の鍵は取られることを受け入れ、そのかわりすぐに替えられるようにする。
+  乗っ取りを疑わなくても、Bot の鍵は定期的に替える（目安は 90 日ごと。読むだけの PAT の期限と同じ日）。
 - 終わったら、コンテナを作り直す（`bin/devpod-up-checked --recreate`。中に仕込まれたものを残さない）。
 - ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.husky/`・`.claude/settings.json`・`bin/` を、
   ホスト用の clone の origin/develop と比べる。
@@ -33,7 +34,7 @@
 
 | 場所 | すること | しないこと |
 |---|---|---|
-| **コンテナ**（devpod / devcontainer。autopilot が動く） | 開発・テスト・PR、autopilot の daemon と worker | **本番のデータを見る**（DynamoDB・S3・CloudWatch のログなど）、admin の権限が要る操作（repo の secrets・ルールセット・`cdk deploy`）。AWS は Bot の鍵を読むだけのユーザー（`smalruby-devcontainer`）しか持たない |
+| **コンテナ**（devpod / devcontainer。autopilot が動く） | 開発・テスト・PR、autopilot の daemon と worker | **本番のデータを見る**（DynamoDB・S3・CloudWatch のログなど）、admin の権限が要る操作（repo の secrets・ルールセット・`cdk deploy`）。AWS の認証は持たない（Bot の鍵はローカルのファイル） |
 | **ホスト**（人間の Mac） | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）、admin の操作、`cdk deploy`。ホストの Claude はこの指示書の流れで動く | **autopilot を絶対に動かさない**（daemon も worker も）。公開リポジトリの文を読んで動くものを、admin と本番のデータに届く場所に置かない |
 
 - なぜ: autopilot の worker は公開リポジトリの文を読み、root で動く。操られたときに届く範囲を、コンテナの中（Bot の権限）に閉じこめる。
