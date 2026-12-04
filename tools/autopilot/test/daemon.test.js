@@ -1214,6 +1214,27 @@ test('refreshBoard: 非終端 item を Board 順で enrich し state.board に�
     assert.equal(r5.tracker, true);
 });
 
+test('refreshBoard: ⏳ の行だけに、tick が知ったまだ済んでいない先行 Issue（waitingOn）を載せる（#2934）', async () => {
+    const { refreshBoard } = require('../src/daemon');
+    const { WAITING_LABEL } = require('../src/phases');
+    const cfg = { ...makeCfg(), now: () => 0, statusOrder: [] };
+    // 3 は ⏳ を外したばかりで古い覚えが残っていても出さない
+    const state = { running: new Map(), waitingOn: new Map([[1, [2867, 2868]], [3, [9]]]) };
+    await refreshBoard(cfg, state, () => {}, {
+        token: 't',
+        listItems: () => [
+            { issue: 1, status: 'Sprint Backlog', kind: 'Issue', title: 'a', labels: [WAITING_LABEL] },
+            { issue: 2, status: 'Sprint Backlog', kind: 'Issue', title: 'b', labels: [WAITING_LABEL] },
+            { issue: 3, status: 'Sprint Backlog', kind: 'Issue', title: 'c', labels: [] },
+        ],
+        getBoardEnrichment: () => ({}),
+        listHeadPrs: () => [],
+        getHitlActivity: () => ({}),
+    });
+    const by = Object.fromEntries(state.board.items.map((i) => [i.issue, i.waitingOn]));
+    assert.deepEqual(by, { 1: [2867, 2868], 2: [], 3: [] });
+});
+
 test('refreshBoard: 人間待ちの理由とリンク（waitReason / waitUrl）を board item に載せる（#1315）', async () => {
     const { refreshBoard } = require('../src/daemon');
     const { WAITING_LABEL } = require('../src/phases');

@@ -141,7 +141,7 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
 増やさない（`scheduler.workStage`）。優先度は段より強い（P0 の新しい作業は P1 の直しより先）。
 同じ段の中は **Board view の見た目**（Status 列順 = Status フィールドの option 定義順、列内は Project の
 手動並び順）の順。Project 上で上に置いた item から処理される。同じ優先度に段の違う候補が並んだときは、
-モニターの「並列:」の行の最後に「順: 同じ P1 で、直しを先に」のように理由が出る。優先度はモニターの ▲▼ でも変えられる
+モニターの「並列:」の行の最後に「順: 同じ P1 で、直しを先に」のように理由が出る。優先度はモニターの行の ⋯ でも変えられる
 （下記「並列の計画と優先度」）。
 
 ### 並列の計画と優先度
@@ -173,9 +173,10 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
   （軽い仕事で空きを埋める）。決めた理由（例「空き 4.5GB・負荷 0.32/CPU・実行中 1（重い 1）→ 2 件開始
   （重い 1・軽い 1）。待ち 重いものの上限 2 で 1 件」）を daemon のログとモニターの Issues の上の「並列:」の行に出す。
 - **モニターでの操作**: 「並列:」の行の −/+ で全体・重いの上限を一時的に変えられる（`POST /scheduler`。
-  再起動で消える。ずっと変えるなら `settings.json`）。各行の ▲▼（行に乗せると出る）か行の ⋯ で `Priority` を 1 段上げ下げする
-  （`POST /priority`。自分に値が無ければ継いだ値・既定から動かす）。**EPIC の行で動かすと、自分の値を
-  持たない sub-issue にも効く**。継いだ値は斜体で出る。
+  再起動で消える。ずっと変えるなら `settings.json`）。行の ⋯ の「優先度」で `Priority` を P0〜P3 のどれかにする
+  （`POST /priority` の `{issue, priority}`。いまの値のボタンを押した形で出す）。**EPIC の行で変えると、自分の値を
+  持たない sub-issue にも効く**（メニューにも添えて書く）。優先度は行の左端の帯（灰色の濃さ）で見せ、継いだ値かどうかは
+  帯と題名のツールチップに出す。
 - 親（EPIC）の番号は本文と同じ REST 1 回（`parent_issue_url`）で取り、本文と同じ TTL でキャッシュする
   （追加の API なし）。空きがある tick は、優先度の継承と重さの推定のために全候補の本文を読む。
 
@@ -1296,16 +1297,26 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   メモを書いている途中は 5 秒ごとの描き直しを止める。
 - **行の ⋯**: GitHub で開く・📋 Issue と PR をコピー（`issueCopyText`。コピーした行は一瞬光る）・PR の一覧・
   worker の log・🔀 コンフリクトを解消（`POST /resolve-conflict`）・💤 あとで / ↩ 今やる（`POST /later`）・
-  優先度を上げる / 下げる（`POST /priority`）・`check autopilot #N` のコピー。一時停止・やめる は今後の操作（押せない）。
+  優先度の P0〜P3（`POST /priority`）・`check autopilot #N` のコピー。一時停止・やめる は今後の操作（押せない）。
 - **「開く」ボタンは置かない**。`#番号` が GitHub へのリンク。
-- **Issues の列**: 左端に **Issue · PR**（「Issue」「PR」の短いリンクと外部リンクのアイコン。別のタブで GitHub を開き、
-  `#番号` はマウスを乗せると出る。PR は open だけ並べ、merged / closed があれば ▼ で全部。番号の無い
-  「EPIC に属さない」の行は空）・題名・優先（行に乗せるかフォーカスすると ▲▼。場所は取ってあるので列は動かない）・状態の札（AI が作業中 / 人間の番 / 止まった / 終わった /
-  待っている・依存待ち）・次の動き（実行中のフェーズと log、AI Status、Awaiting Continuation は専用バッジと残タスク数）・
-  時刻（実行の経過、EPIC は次の確認の見込み）・進み（sub-issue の棒）・人間待ち（EPIC は数、sub-issue は理由の印）。
-  次の動きの `#番号` も別のタブで開くリンク。sub-issue の行には Size（S/M/L）・🧭・⏳・💤 と、
-  自分がオーナーでない共同担当の行に 👁 + オーナー。題名は狭い欄で切れるので、ホバー・押す・Tab で全文と担当を
-  ツールチップで出す（上の「タイトルのツールチップ」）。
+- **Issues の列**（#2934）: 左から **優先度の帯・開閉・Issue・題名・いま・⋯** の 6 つ。表の幅は決め打ちせず、
+  題名の列が残りの幅を使って「…」で切れる（全文はツールチップ）。欄の幅 460〜520px でも横に動かさずに全部の列が見える。
+  - **優先度の帯**: 行の左端の 4px。灰色の濃さで P0（いちばん濃い）〜P3（薄い）。表の下に凡例。
+  - **Issue**: いつも `#番号`（別のタブで GitHub を開く）。open の PR があれば番号の右に小さな「PR」の印
+    （乗せると `PR #番号`、押すと PR を開く。コンフリクトは止まったの色）。merged / closed があれば ▼ で全部。
+    番号の無い「EPIC に属さない」の行は空。
+  - **題名**: EPIC の行は題名の右に「19/25」、題名の下に 2px の進みの線。sub-issue の行には Size（S/M/L）・🧭・⏳・💤 と、
+    自分がオーナーでない共同担当の行に 👁 + オーナー。題名は狭い欄で切れるので、ホバー・押す・Tab で全文と担当・優先度を
+    ツールチップで出す（上の「タイトルのツールチップ」）。
+  - **いま**: 状態の点（色 + 形。AI が作業中 / 人間の番 / 止まった / 終わった / 待っている・依存待ち）と、行ごとにいちばん大事な一言。
+    既定の「自動」は 人間待ち（「人間: 分解案の確認」。作業机の札の言葉）→ 動いている（「review · 6 分」）→ 依存待ち（「#2867 のあと」）→
+    次の動き（EPIC は段と残り・見込み）→ Status の順で選ぶ（`monitor-inbox.js` の `boardNow`）。見出しの切りかえで
+    「次の動き」「時刻」「人間待ち」も選べる（ブラウザに覚える）。文の `#番号` は別のタブで開くリンク。
+    人間待ちの一言は、人間が答えるところ（`waitUrl`。Spike の質問・分解案のコメントなど）を別のタブで開くリンク。
+    依存の番号は `GET /board` の item の `waitingOn`（tick が `autopilot-after` から知ったまだ済んでいない Issue。⏳ の行だけ。
+    追加の API は使わない）。
+  - **⋯**: いつも右端に固定し、左に地の色のぼかしを付ける。
+  - 欄が約 440px より狭いときは、「いま」を題名の下の 2 行目に回す（行の高さ 30px → 44px）。
 - **💤 あとでやる**（#1190）: Issues はふだん `💤 later` の Issue を隠し、チップ「💤 あとで N」で見る。
   切りかえは行の ⋯ で、**楽観的更新**（先に画面で動かし、失敗したら元に戻してトースト）。daemon も Issue ごとに
   直列化して最後の目標に畳み込む。あとでやる の中の人間待ちも「作業机」に出る（💤 の印つき）。
@@ -1345,7 +1356,7 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 
 並びは 優先度 → 段 → 番号。優先度の無い EPIC は作業を始める順番と同じく既定の P2 の位置に置く。同じ優先度では EPIC のまとまりが上、「EPIC に属さない · Pn」がその下
 （例: P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC）。Issues の並びが AI の作業の順番とずれないようにするため。
-▲▼ で優先度を変えた Issue は、次の再描画でその優先度のまとまりへ移る。親の EPIC は enrichment の GraphQL に `parent{number title}` を足して取る
+⋯ で優先度を変えた Issue は、次の再描画でその優先度のまとまりへ移る。親の EPIC は enrichment の GraphQL に `parent{number title}` を足して取る
 （追加の問い合わせは無い）。
 
 **現在地**は Claude に作らせる artifact（claude.ai のページ）で、モニタにはリンクと最終更新の時刻だけを出す。
@@ -2002,7 +2013,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 
 | `POST /refresh` | 俯瞰ボードを即時再取得（`listItems`）。モニタの上の行の ⋯ の「更新」。レート僅少時は `{refreshed:false, skipped:'rate-limited'}` で no-op |
 | `POST /later` | body `{issue, later: boolean}`。`💤 later` を付与 / 除去する（モニタの「💤 あとで」/「↩ 今やる」）。Issue 単位で直列化し連続リクエストは最後の目標へ畳み込む。既に目的の状態なら書き込まない。`{issue, later, changed}` を返す |
-| `POST /priority` | body `{issue, direction: 'up'\|'down'}` か `{issue, priority: 'P0'..'P3'}`。Project の `Priority` を書く（モニタの ▲▼）。`{issue, priority, from}` を返す |
+| `POST /priority` | body `{issue, direction: 'up'\|'down'}` か `{issue, priority: 'P0'..'P3'}`。Project の `Priority` を書く（モニタの行の ⋯ は `priority` を送る）。`{issue, priority, from}` を返す |
 | `POST /scheduler` | body `{maxTotal, maxHeavy, ...}`（`null` で上書きを外す）。並列の上限を一時的に変える（再起動で消える）。`{overrides, limits}` を返す |
 | `POST /stop?issue=<n>` | その item の worker（herdr の workspace / tmux の session）を止めて force-stop |
 | `POST /inject?issue=<n>&phase=<p>` | 並行上限を超えて 1 フェーズを割り込み投入 |

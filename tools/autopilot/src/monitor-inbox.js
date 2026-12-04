@@ -527,14 +527,51 @@ function safeHref(u) {
     return typeof u === 'string' && /^https:\/\/[^\s]+$/i.test(u) ? u : '#';
 }
 
+/**
+ * Issues の「いま」の列の一言（#2934）。状態・次の動き・時刻・人間待ちの 4 列を 1 列にまとめ、
+ * 自動（auto）では行ごとにいちばん大事な一言を選ぶ: 人間待ち → 動いている（phase · 分）→ 依存待ち（#N のあと）→
+ * 次の動き（· 見込み）→ Status。人間が中身を選ぶ切りかえ（next / time / wait）も同じ関数で作る。
+ * 15 秒で入れかえる形は入れない（読んでいる途中やリンクが消える・同意したモックアップの答え）。
+ * モニターへ `fn.toString()` で埋め込むので自己完結にする。
+ * @param {object} n { human: 人間が待たれていること | null, phase: 動いている phase の文, minutes: 動いている分,
+ *   waitingOn: 先に済ませる Issue の番号, next: 次の動きの文, eta: 見込みの文, status: Status }
+ * @param {string} [mode] auto / next / time / wait（知らない値は auto）
+ * @returns {{kind: string, text: string}} kind は human / run / wait / next / time / status / none
+ */
+function boardNow(n, mode) {
+    const o = n || {};
+    const none = { kind: 'none', text: '—' };
+    const human = o.human ? { kind: 'human', text: '人間: ' + o.human } : null;
+    const run = o.phase ? { kind: 'run', text: o.phase + (o.minutes != null ? ' · ' + o.minutes + ' 分' : '') } : null;
+    const after = (o.waitingOn || []).filter((x) => x != null);
+    if (mode === 'wait') return human || none;
+    if (mode === 'time') {
+        if (o.phase && o.minutes != null) return { kind: 'time', text: o.minutes + ' 分' };
+        return o.eta ? { kind: 'time', text: o.eta } : none;
+    }
+    if (mode === 'next') {
+        if (o.phase) return { kind: 'run', text: o.phase };
+        if (o.next) return { kind: 'next', text: o.next };
+        return o.status ? { kind: 'status', text: o.status } : none;
+    }
+    if (human) return human;
+    if (run) return run;
+    if (after.length) return { kind: 'wait', text: after.map((x) => '#' + x).join('・') + ' のあと' };
+    if (o.next) return { kind: 'next', text: o.next + (o.eta ? ' · ' + o.eta : '') };
+    return o.status ? { kind: 'status', text: o.status } : none;
+}
+
+/** 「いま」の列の中身の切りかえ（#2934）。先頭が既定 */
+const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時刻'], ['wait', '人間待ち']];
+
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

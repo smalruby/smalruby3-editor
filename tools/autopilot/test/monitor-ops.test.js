@@ -71,7 +71,7 @@ test('MONITOR_HTML: 部品の純粋関数を verbatim で埋め込み、トー�
     assert.match(MONITOR_HTML, /button\.op-busy::after \{ animation-duration: 2\.4s; \}/);
     // 行の「処理中」の札は AI の色
     assert.match(MONITOR_HTML, /\.opbusy \{[^}]*color: var\(--ap-ai\); background: var\(--ap-ai-wash\);/);
-    for (const where of ["pill(sem) + busyBadge(it.issue)", "pill(r.sem) + (e ? busyBadge(e.issue) : '')", 'ilink(w.issue, w.url) + busyBadge(w.issue)']) {
+    for (const where of ['observing + busyBadge(it.issue)', 'busyBadge(e ? e.issue : null)', 'ilink(w.issue, w.url) + busyBadge(w.issue)']) {
         assert.ok(MONITOR_HTML.includes(where), where);
     }
 });

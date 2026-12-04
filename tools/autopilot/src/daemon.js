@@ -2546,7 +2546,7 @@ async function tickInScope(cfg, state, log) {
     // 空きが無い tick は本文を読まない候補があるので、前の tick の値を引き継いで上書きする。
     // 閉じた・Project から消えた Issue の分は捨てる（覚えを増やし続けない）
     const openIssues = new Set(openItems.map((it) => it.issue));
-    const afterWaits = new Map([...(state.afterWaits || [])].filter(([n]) => openIssues.has(n)));
+    const afterWaits = new Map([...(state.waitingOn instanceof Map ? state.waitingOn : [])].filter(([n]) => openIssues.has(n)));
     const afterCtx = { closedSet, statusByIssue, closedOnly, mergeStates };
     // after が解けた候補（Project の並び）。優先度で並べ替えてから計画に渡す。
     const eligible = [];
@@ -2562,6 +2562,7 @@ async function tickInScope(cfg, state, log) {
         if (directivesBlockDispatch(directives)) continue;
         const unresolved = await unresolvedAfterFor(item.issue, directives.after, afterCtx, cfg, log);
         waitingByIssue.set(item.issue, unresolved.length > 0);
+        // モニターの「いま」の列と「⏳ 先に済ませる Issue（#…）」に出すため、未完了の先行 Issue を覚える（#2934・#2970）
         afterWaits.set(item.issue, unresolved);
         if (unresolved.length) {
             log(`#${item.issue}: autopilot-after 待ち (未完了: ${unresolved.map((n) => `#${n}`).join(', ')})`);
@@ -2576,7 +2577,7 @@ async function tickInScope(cfg, state, log) {
     const hitlWaitItems = selectHitlAfterWaitItems(openItems, { running, assignee: cfg.assignee })
         .filter((it) => !waitingByIssue.has(it.issue));
     await collectHitlAfterWaits(hitlWaitItems, afterCtx, waitingByIssue, afterWaits, cfg, state, log);
-    state.afterWaits = afterWaits;
+    state.waitingOn = afterWaits;
     // ⏳ waiting ラベルを依存状態へ合わせる（待ち=付与 / 解決=除去）。picked を dispatch する
     // **前**に実行するので、これから着手する item からは ⏳ が外れる（実行中は candidate に
     // 含まれないので二重には触らない）。
@@ -2984,9 +2985,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 tracker: isTrackerItem(it),
                 // autopilot-after ゲート待ち（daemon が毎 tick 維持する ⏳ ラベルをそのまま反映）。
                 waiting: Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL),
-                // まだ解けていない依存の番号（tick が判定したもの。追加の read なし・#2970）
-                waitingOn: (Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL)
-                    && state.afterWaits && state.afterWaits.get(it.issue)) || [],
+                // まだ済んでいない先行 Issue（tick が autopilot-after から知ったもの。追加の read なし・#2934・#2970）。⏳ の行だけに載せる
+                waitingOn: (Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL) && state.waitingOn instanceof Map
+                    && state.waitingOn.get(it.issue)) || [],
                 // 💤 later（#1190）: モニタの [通常] / [あとでやる] タブ振り分け用。labels も渡し、
                 // POST /later の成功時はキャッシュ上の labels を書き換えて追従させる。
                 labels: Array.isArray(it.labels) ? it.labels : [],
