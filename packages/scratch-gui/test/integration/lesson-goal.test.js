@@ -165,8 +165,13 @@ describe('Lesson goal monitor', () => {
         const saved = await driver.executeScript(
             `return JSON.parse(window.localStorage.getItem('smalruby:lessonProgress'));`,
         );
+        // 写しにあった前の記録を書き戻す（できた日時は最初のまま）
         expect(saved.challenges['blocks-l1-key-sound']).toEqual(
-            expect.objectContaining({ courseId: 'kyou-kara-programmer', lessonId: 'blocks-l1' }),
+            expect.objectContaining({
+                completedAt: '2026-01-01T00:00:00.000Z',
+                courseId: 'kyou-kara-programmer',
+                lessonId: 'blocks-l1',
+            }),
         );
 
         await driver.executeScript(`document.querySelector('[data-testid="lesson-completed-toast-close"]').click();`);
