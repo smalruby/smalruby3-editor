@@ -135,6 +135,15 @@ describe('Lesson goal monitor', () => {
     });
 
     test('completing the open challenge shows "You did it!" and records it', async () => {
+        // 前の記録がある状態で起動し（Redux の写しに入る）、localStorage だけを消してから始める。jest.retryTimes で
+        // 流し直したときと同じ状態で、写しにある記録でも localStorage に書き戻すことを確かめる（#2978）
+        await loadUri(uri);
+        await driver.executeScript(
+            `window.localStorage.setItem('smalruby:lessonProgress', JSON.stringify({
+                version: 1,
+                challenges: {'blocks-l1-key-sound': {completedAt: '2026-01-01T00:00:00.000Z'}},
+            }));`,
+        );
         await loadUri(uri);
         await waitForLessonGoalHook();
         await driver.executeScript(`
@@ -161,9 +170,13 @@ describe('Lesson goal monitor', () => {
         );
 
         await driver.executeScript(`document.querySelector('[data-testid="lesson-completed-toast-close"]').click();`);
-        await driver.sleep(300);
-        const toasts = await driver.findElements({ css: '[data-testid="lesson-completed-toast"]' });
-        expect(toasts.length).toBe(0);
+        // 閉じるのを待つ（決まった時間だけ待つと、遅い CI で落ちる。落ちると jest.retryTimes で流し直し、
+        // 前の試行の記録が写しに残ったまま始まる・#2978）
+        await driver.wait(
+            async () => (await driver.findElements({ css: '[data-testid="lesson-completed-toast"]' })).length === 0,
+            5000,
+            'the completed toast did not close',
+        );
         await driver.executeScript(`window.smalruby.lessonGoal.closeLesson();`);
     });
 });
