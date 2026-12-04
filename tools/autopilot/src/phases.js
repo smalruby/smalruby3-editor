@@ -1177,9 +1177,13 @@ function issueTrustPlan(authorship, permissions) {
 function untrustedIssueBody(plan) {
     const raw = String((plan && plan.login) || '');
     const who = /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない書き手）';
+    // 権限を確かめられなかった（問い合わせの失敗）ときは「権限が無い」と言い切らない
+    const whom = plan && plan.known
+        ? `このリポジトリへの書きこみの権限が無い人（${who}）`
+        : `このリポジトリへの書きこみの権限を確かめられなかった人（${who}）`;
     const what = plan && plan.reason === 'edit'
-        ? `この Issue の本文を、このリポジトリへの書きこみの権限が無い人（${who}）が最後に書きかえました。`
-        : `この Issue は、このリポジトリへの書きこみの権限が無い人（${who}）が書きました。`;
+        ? `この Issue の本文を、${whom}が最後に書きかえました。`
+        : `この Issue は、${whom}が書きました。`;
     const unknown = plan && !plan.known
         ? '\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、🙋 を外すと確かめ直します。）'
         : '';

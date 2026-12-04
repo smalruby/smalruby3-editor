@@ -104,6 +104,11 @@ test('untrustedIssueBody / hasUntrustedIssueComment: 目印つきの説明を 1 
     assert.match(body, /@?outsider/);
     const edit = untrustedIssueBody({ action: 'block', reason: 'edit', login: null, known: false });
     assert.match(edit, /書きかえ/);
+    // 権限を確かめられなかったときは「権限が無い」と言い切らない
+    const unknown = untrustedIssueBody({ action: 'block', reason: 'author', login: 'takaokouji', known: false });
+    assert.match(unknown, /権限を確かめられなかった人/);
+    assert.doesNotMatch(unknown, /権限が無い人/);
+    assert.match(body, /権限が無い人/);
     // 外部の人の login に Markdown・メンションを混ぜさせない
     assert.doesNotMatch(untrustedIssueBody({ action: 'block', reason: 'author', login: 'a`b', known: true }), /a`b/);
     const botComment = { body, user: { login: AUTOPILOT_BOT_LOGIN, type: 'Bot', id: AUTOPILOT_BOT_ID } };
@@ -128,6 +133,10 @@ test('getIssueAuthorship: GraphQL で書き手と本文の編集者を読む', a
     assert.equal(calls[0].opts.caller, 'getIssueAuthorship');
     assert.equal(calls[0].opts.token, 'tok');
     assert.ok(calls[0].args.some((x) => String(x).includes('number:2901')));
+    // userContentEdits は新しい順に並ぶ。last で取ると編集が 20 件を超えた Issue で最後の編集者を見落とす
+    const q = calls[0].args.find((x) => String(x).startsWith('query='));
+    assert.match(q, /userContentEdits\(first:20\)/);
+    assert.doesNotMatch(q, /userContentEdits\(last:/);
     const none = await project.getIssueAuthorship('smalruby/smalruby3-editor', 1, 'tok', {
         gh: async () => JSON.stringify({ data: { repository: { issue: null } } }),
     });
@@ -157,7 +166,7 @@ test('checkIssueTrust: 外部の人の Issue は Blocked + 🙋 にして説明�
     const { deps, done } = gateDeps(normalizeIssueAuthorship({ author: OUTSIDER }), PERMS);
     const logs = [];
     const r = await daemon.checkIssueTrust({ issue: 10, phase: 'triage' }, CFG, {}, (m) => logs.push(m), deps);
-    assert.equal(r, false);
+    assert.equal(r, 'block');
     assert.equal(done.blocked.length, 1);
     assert.ok(done.blocked[0].body.startsWith(UNTRUSTED_ISSUE_MARKER));
     assert.ok(logs.some((l) => l.includes('#10')));
@@ -166,19 +175,19 @@ test('checkIssueTrust: 外部の人の Issue は Blocked + 🙋 にして説明�
 test('checkIssueTrust: 説明が既にあれば、もう一度は書かない（Blocked にはする）', async () => {
     const prev = { body: `${UNTRUSTED_ISSUE_MARKER}\nx`, user: { login: AUTOPILOT_BOT_LOGIN, type: 'Bot', id: AUTOPILOT_BOT_ID } };
     const { deps, done } = gateDeps(normalizeIssueAuthorship({ author: OUTSIDER }), PERMS, [prev]);
-    assert.equal(await daemon.checkIssueTrust({ issue: 10, phase: 'implement' }, CFG, {}, () => {}, deps), false);
+    assert.equal(await daemon.checkIssueTrust({ issue: 10, phase: 'implement' }, CFG, {}, () => {}, deps), 'block');
     assert.deepStrictEqual(done.blocked, [{ issue: 10, body: null }]);
 });
 
 test('checkIssueTrust: 信用する書き手の Issue はそのまま進める', async () => {
     const { deps, done } = gateDeps(normalizeIssueAuthorship({ author: HUMAN }), PERMS);
-    assert.equal(await daemon.checkIssueTrust({ issue: 11, phase: 'triage' }, CFG, {}, () => {}, deps), true);
+    assert.equal(await daemon.checkIssueTrust({ issue: 11, phase: 'triage' }, CFG, {}, () => {}, deps), 'ok');
     assert.equal(done.blocked.length, 0);
 });
 
 test('checkIssueTrust: 書き手を読めなければ、Status に触らずこの回は見送る', async () => {
     const { deps, done } = gateDeps(new Error('network'), PERMS);
-    assert.equal(await daemon.checkIssueTrust({ issue: 12, phase: 'triage' }, CFG, {}, () => {}, deps), false);
+    assert.equal(await daemon.checkIssueTrust({ issue: 12, phase: 'triage' }, CFG, {}, () => {}, deps), 'unavailable');
     assert.equal(done.blocked.length, 0);
 });
 

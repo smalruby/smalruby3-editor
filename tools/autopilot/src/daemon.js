@@ -1306,7 +1306,8 @@ async function collectContinuationContexts(items, running, log, deps = {}) {
  * 外部の人の Issue・外部の人が本文を書きかえた Issue は、worker を起こさずに Blocked + 🙋 にし、
  * 「自分の Issue（sub-issue）に書き直してから任せる」説明を 1 度だけ書く。書き手を読めなかったときは
  * Status に触らずこの回を見送る（fail-closed。次の tick でまた確かめる）。判断は phases.js の `issueTrustPlan`。
- * @returns {Promise<boolean>} 作業を始めてよければ true
+ * @returns {Promise<('ok'|'unavailable'|'block')>} `ok` なら作業を始めてよい。`unavailable` は見送り（Status に触らない）、
+ *   `block` は Blocked にした
  */
 async function checkIssueTrust(item, cfg, state, log, deps = {}) {
     const io = {
@@ -1327,17 +1328,17 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
         plan = { action: 'unavailable' };
         log(`#${item.issue}: Issue の書き手を確かめられない: ${sanitizeForSurface(e.message || '')}`);
     }
-    if (plan.action === 'ok') return true;
+    if (plan.action === 'ok') return 'ok';
     if (plan.action === 'unavailable') {
         log(`#${item.issue}: Issue の書き手を確かめられないため ${item.phase} の dispatch を見送り`);
-        return false;
+        return 'unavailable';
     }
     log(`#${item.issue}: 信用しない書き手の Issue（${plan.reason}: ${plan.login || '(unknown)'}）→ 作業せず Blocked`);
     let comments = [];
     try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
     catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
     await io.markBlocked(item, hasUntrustedIssueComment(comments) ? null : untrustedIssueBody(plan));
-    return false;
+    return 'block';
 }
 
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
@@ -1387,8 +1388,10 @@ async function dispatchInScope(item, cfg, state, log) {
     let closedByRun = false;
     try {
         // 外部の人の Issue・外部の人が本文を書きかえた Issue では worker を起こさない（#2901）
-        if (!await checkIssueTrust(item, cfg, state, log)) {
-            record('untrusted-issue', 'Issue の書き手を確かめられない、または信用しない書き手');
+        // 読めなかった回（unavailable）は本文が取れないときと同じく履歴に残さない（毎 tick 積もって本物の履歴を押し出さない）
+        const trust = await checkIssueTrust(item, cfg, state, log);
+        if (trust !== 'ok') {
+            if (trust === 'block') record('untrusted-issue', '信用しない書き手の Issue のため Blocked');
             return;
         }
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
