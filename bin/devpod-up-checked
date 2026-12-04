@@ -75,17 +75,17 @@ if [[ -e "${WORKSPACE}/.devcontainer/firewall-allow.local" || -e "${TRUSTED_ALLO
         || fail "firewall-allow.local が控えと違う（diff ${TRUSTED_ALLOW} ${WORKSPACE}/.devcontainer/firewall-allow.local）"
 fi
 
-# 3) 知らないファイル（追跡されていないもの）が増えていないか
+# 3) 知らないファイル（追跡されていないもの）が増えていないか。サブディレクトリ
+#    （.devcontainer/proxy/ など。compose やプロキシのイメージが読む）の中まで見る
 TRACKED=$(git -C "${HOST_CLONE}" ls-tree -r --name-only origin/develop -- .devcontainer)
 UNKNOWN=""
-for p in "${WORKSPACE}"/.devcontainer/* "${WORKSPACE}"/.devcontainer/.[!.]*; do
-    [[ -e "${p}" ]] || continue
-    rel=".devcontainer/${p##*/}"
+while IFS= read -r -d '' p; do
+    rel=".devcontainer/${p#"${WORKSPACE}/.devcontainer/"}"
     case "${rel}" in
         .devcontainer/devcontainer.json | .devcontainer/firewall-allow.local) continue ;;
     esac
-    printf '%s\n' "${TRACKED}" | grep -qx "${rel}" || UNKNOWN="${UNKNOWN} ${rel}"
-done
+    printf '%s\n' "${TRACKED}" | grep -qxF "${rel}" || UNKNOWN="${UNKNOWN} ${rel}"
+done < <(find "${WORKSPACE}/.devcontainer" -mindepth 1 ! -type d -print0)
 [[ -z "${UNKNOWN}" ]] || fail "知らないファイルがある:${UNKNOWN}"
 
 # コンテナには読むだけのトークンを渡す
