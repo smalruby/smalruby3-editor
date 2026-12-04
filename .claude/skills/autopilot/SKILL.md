@@ -125,7 +125,6 @@ booting を確認する:
 - **`booting: true` で `authError` あり（Bot のトークンが取れない）**: daemon はモニタだけ立てて起動待ちになっている（#1510）。
   `bin/bot-token --whoami` で原因を見る。鍵が無い・替えたときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に頼む。
   トークンが取れると daemon が自分で稼働を始める（30 秒ごとに確かめ直す）ので、`/status` の `booting: false` を確認して報告する。
-  モニタの「🔐 再接続（SSO ログイン）」は旧い経路で、いまは使わない。
 
 > 起動/再起動の条件と再起動（update autopilot）手順は末尾「起動/再起動は Claude が実行してよい」を参照。
 

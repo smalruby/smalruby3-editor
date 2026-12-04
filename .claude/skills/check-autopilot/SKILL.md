@@ -36,7 +36,7 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
 - `bin/bot-token --whoami` を実行して再現確認。
 - `~/.config/smalruby-bot/private-key.pem` があるかを見る。鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、
   人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に依頼する。
-  コンテナは AWS にログインしない（`aws sso login` は要らない。モニタの「🔐 再接続（SSO ログイン）」は旧い経路）。
+  コンテナは AWS にログインしない（`aws sso login` は要らない）。
 - トークンが取れるようになると daemon が自動で resume する（次の interval で回復を検知）。`booting: true`（起動待ち）
   なら、取れたところで稼働を始める。
 
