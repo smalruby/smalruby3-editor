@@ -125,6 +125,14 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 🧱 は infra の変更（後方互換・develop 宛て・PR は `Refs`）。develop へマージすると `Deploy Infra` が stg → prod に出す（`.claude/rules/infra/development.md`）。**削除・置き換えを含む差分は自動では出ず、人間が手元から出す**。9 はレコードの値を変える更新（置き換えではない）なので、マージした時点で prod に出る。そのため 9 の PR は人間が夜間にマージする。
 
+### 段 12 のゾーンのまとめ方（二重に書く）
+
+`api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
+
+1. 各スタックが、子のゾーン（`ROUTE53_PARENT_ZONE_NAME`）の ALIAS に加えて、親のゾーン `smalruby.app`（`ROUTE53_EXTRA_ZONE_NAME`。既定 `smalruby.app`、`false` で書かない）にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品 `infra/shared/extra-zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
+2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。
+3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が手元から出す）。
+
 ## DNS の切り替え（段 6）
 
 ### 前提

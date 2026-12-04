@@ -342,9 +342,11 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 |---|---|---|
 | `infra/shared/cors-origins.ts` | `lib/cors-origins.ts` | CORS 許可オリジン（`resolveCorsOrigins` / `withPreviewOrigins` / `PREVIEW_ORIGINS` / `localDevOrigins`） |
 | `infra/shared/tests/cors-origins.test.ts` | `lambda/tests/cors-origins.test.ts` | 上のテスト |
+| `infra/shared/extra-zone-records.ts` | `lib/extra-zone-records.ts` | カスタムドメインの ALIAS と証明書の検証 CNAME を親のゾーン（`smalruby.app`）にも書く（`ROUTE53_EXTRA_ZONE_NAME`。`docs/hosting/README.md` の段 12） |
+| `infra/shared/tests/extra-zone-records.test.ts` | `lambda/tests/extra-zone-records.test.ts` | 上のテスト |
 | `infra/shared/tests/shared-copies.test.ts` | `lambda/tests/shared-copies.test.ts` | コピーが正本と一致するかの検査 |
 
-配る物と配布先（classroom / bug-report / admin / api / rubytee-relay）は **`infra/shared/manifest.json`
+配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`
 が唯一の真実**。
 
 - **直すときは正本だけを直し、`node infra/shared/sync.js` でコピーを配る**。コピーを直接直さない。
@@ -356,7 +358,8 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
   コピーのあるプロジェクトがデプロイ対象になる） ② 各プロジェクトの `tsconfig.json` は
   `rootDir: "./"` で、プロジェクトの外のファイルを `tsc`（`npm run build`）が受け付けない。
 - 共有コードは **CDK 側（`lib/`）だけ**で、Node 標準以外の依存を持たない物にする（各プロジェクトの
-  `node_modules` の版の違いに左右されないため）。Lambda の bundling（esbuild）が読むコードを共有する
+  `node_modules` の版の違いに左右されないため）。例外は `aws-cdk-lib` と `constructs`（全プロジェクトで
+  同じ版にピン留めしているので、コンストラクトを共有してよい）。Lambda の bundling（esbuild）が読むコードを共有する
   ときは、esbuild の解決も確かめてから足す。
 - 新しい共有コードを足すときは、正本・`manifest.json`・この表を同じ PR で更新する。新しいプロジェクトが
   使うときは `manifest.json` の `projects` に足して `sync.js` を実行する。
