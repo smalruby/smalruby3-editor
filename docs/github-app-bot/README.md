@@ -175,8 +175,7 @@ bin/bot-token --whoami                         # app=... / installation token ok
    ```
 4. GitHub の同じ画面で、**古い鍵を消す**。
 
-> `bin/bot-token` には、`config` の `PRIVATE_KEY_SECRET_ID` から AWS Secrets Manager の鍵を読む旧い経路が残っている。
-> いまは使っていない（`config` に `PRIVATE_KEY_SECRET_ID` を書かない）。
+> `bin/bot-token` が読むのは `private-key.pem` だけ。AWS Secrets Manager から読む経路は消した。
 
 ### `bin/bot-git` の仕組み
 

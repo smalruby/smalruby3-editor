@@ -8,7 +8,7 @@ Claude Code をホスト直接実行せず、隔離されたコンテナ内で�
 - **既存 `docker compose` ワークフローには影響なし**: `docker compose up app` / `docker compose run --rm app ...` / `bin/dx` は従来通り使える。devcontainer はそれと**別の経路**で動く。
 - **named volume を共有**: `docker compose run app npm install` で作った `node_modules` を devcontainer も使う。`bin/dx` の起動高速化メリットと同じ。git worktree 切替時も再インストール不要。
 - **個人別設定はテンプレート方式**: `.devcontainer/devcontainer.json` は `.gitignore` 対象。`devcontainer.json.example` をコピーして自分の mount を編集する。
-- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。AWS SSO の一時クレデンシャルや in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
+- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。Bot（GitHub App）の秘密鍵や in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
 
 ## 利用者の前提
 
@@ -119,7 +119,7 @@ devpod delete smalruby3-editor
 | GitHub | `api.github.com/meta` の公開レンジ (web/api/git) | git / gh / upstream fetch / 一部 npm 依存 |
 | npm | `registry.npmjs.org`, `objects.githubusercontent.com`, `codeload.github.com`, `nodejs.org` | `npm install` とバイナリ取得 |
 | Anthropic | `api.anthropic.com`, `sentry.io` | Claude Code |
-| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL**、加えて SSO 系 (`oidc/portal.sso/sso.<region>.amazonaws.com`, SSO ポータル) | もとは in-container の `cdk deploy` / `aws sso login` 用。いまコンテナでは AWS にログインしない。残すかは人間の判断待ち |
+| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL** | コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。コンテナは AWS にログインしないので、SSO の宛先は許可しない |
 | DNS | `/etc/resolv.conf` のリゾルバ + docker DNS (127.0.0.11) の 53 番のみ | 名前解決 (任意 DNS への exfil を遮断) |
 
 - 製品がランタイムで取りに行く先も許可している: **`cdn.jsdelivr.net`** (顔認識拡張が
@@ -128,7 +128,7 @@ devpod delete smalruby3-editor
   `apis.google.com`** (Google ログイン)。これが無いと **コンテナ内のブラウザで該当機能を
   使えず**、検証そのものができない。解析用の `www.googletagmanager.com` は
   開発に不要なので入れていない (拒否されても即失敗するだけで先に進む)。
-- AWS のリージョンと SSO ポータルは **`infra/aws-sso.env`** から自動取得する
+- AWS のリージョンは **`infra/aws-sso.env`** から自動取得する
   (fork 時はそのファイルだけ書き換えれば firewall も追従)。
 
 ### 許可外は DROP ではなく REJECT (即座に失敗させる)
@@ -393,7 +393,7 @@ Claude は自動アップデートしない。version 固定は IDE 側で featu
 - 認証は **コンテナ内で取得 (in-container login)** し、**コンテナ専用の fs / volume** に
   置いてホストと分離する。
 - 本 devcontainer はこの原則に沿っている: Claude 認証は in-container ログイン、AWS は
-  in-container SSO ログイン、`~/.gitconfig` は **read-only**、gh は読むだけの `GH_TOKEN` env のみ
+  コンテナでは認証しない、Bot の鍵はホストのファイルを read-only、`~/.gitconfig` は **read-only**、gh は読むだけの `GH_TOKEN` env のみ
   (`~/.config/gh` はマウントしない)。
 
 ### GitHub App bot 設定を rebuild を跨いで永続させる
@@ -474,8 +474,8 @@ Dockerfile-only にすることで:
 `.claude/rules/infra/development.md` の AWS Credentials)。`cdk synth` は AWS 認証不要なので
 コンテナでも動く。
 
-> `bin/setup-aws-sso` と、firewall の AWS のレンジ・SSO の宛先は、もとは in-container で
-> deploy するためのもの。いまコンテナでは使っていない (残すかは人間の判断待ち)。
+> `bin/setup-aws-sso` と `infra/aws-sso.env` は、ホストで `cdk deploy` するときの `~/.aws/config` を作るために残している。
+> コンテナでは使わない。
 
 ## トラブルシューティング
 

@@ -55,9 +55,10 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 - **GitHub** … `api.github.com/meta` の公開レンジ (git / gh / upstream fetch / 一部 npm 依存)
 - **npm** … `registry.npmjs.org` + バイナリ取得元 (`objects.githubusercontent.com` / `codeload.github.com` / `nodejs.org`)
 - **Anthropic** … `api.anthropic.com`, `sentry.io` (`statsig.anthropic.com` は A レコード無しなので除外)
-- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」+ SSO 系。
-  リージョンと SSO ポータルは **`infra/aws-sso.env`** から自動取得 (fork 追従)。
-  コンテナはもう AWS にログインしない（`cdk deploy` はホスト）。SSO 系を残すかは、人間の判断待ち
+- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」。
+  コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。
+  リージョンは **`infra/aws-sso.env`** から自動取得 (fork 追従)。
+  コンテナは AWS にログインしない（`cdk deploy` はホスト）ので、SSO の宛先は許可しない
 - **DNS** … `/etc/resolv.conf` のリゾルバ + docker DNS のみ (任意 DNS への exfil 遮断)
 - IPv6 は egress 全遮断 (allowlist は IPv4 のみ。IPv6 を開けると抜け道になる)
 

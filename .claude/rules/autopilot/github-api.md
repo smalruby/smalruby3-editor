@@ -123,7 +123,7 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 - プロンプトに素の `gh` を書かない（`bin/bot-gh` だけ。`GH_TOKEN="$(bin/bot-token)" gh` の形も使わない）。
   worker から呼ぶ道具（`tools/autopilot/bin/*`）も、gh は `bin/bot-gh` で呼ぶ。
 - Bot 秘密鍵はローカルの `~/.config/smalruby-bot/private-key.pem`（ホストのファイルを read-only でマウント）。
-  コンテナは AWS にログインしない。`bin/bot-token` の `PRIVATE_KEY_SECRET_ID`（Secrets Manager）は旧い経路で、使っていない。
+  コンテナは AWS にログインしない（`bin/bot-token` は Secrets Manager を読まない）。
   鍵の替え方は `docs/github-app-bot/README.md` の「鍵のローテーション」。
 - daemon は interval ごとに認証ヘルスチェックし、bot トークン取得不能で
   **auto-pause**（`pausedBy: "auth"`）、回復で auto-resume。**人間が押した pause を
