@@ -11,6 +11,9 @@ import { Construct } from 'constructs';
 import { withMeshInputValidation } from './appsync-code';
 import { ExtraZoneRecords, resolveExtraZoneName } from './extra-zone-records';
 
+/** Ruby の Lambda の資産（`lambda/`）から外すもの。`lambda/tests` は infra/shared のテストのコピー。 */
+export const LAMBDA_ASSET_EXCLUDE = 'tests';
+
 export class MeshV2Stack extends cdk.Stack {
   public readonly table: dynamodb.Table;
   public readonly api: appsync.GraphqlApi;
@@ -215,7 +218,9 @@ export class MeshV2Stack extends cdk.Stack {
       functionName: `MeshV2-GraphQL${stageSuffix}`,
       runtime: lambda.Runtime.RUBY_4_0,
       handler: 'handlers/appsync_handler.lambda_handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '../lambda')),
+      // lambda/tests は infra/shared のテストのコピー（CDK の Jest 用）。Ruby の Lambda には入れない
+      // （入れると資産のハッシュが変わり、共有のテストを直すたびにメッシュの Lambda が出し直される）。
+      code: lambda.Code.fromAsset(path.join(__dirname, '../lambda'), { exclude: [LAMBDA_ASSET_EXCLUDE] }),
       environment: {
         LANG: 'en_US.UTF-8',
         LC_ALL: 'en_US.UTF-8',

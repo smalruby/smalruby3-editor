@@ -96,6 +96,8 @@ AppSync JavaScript resolvers (`js/resolvers/`, `js/functions/`) handle most oper
   プロジェクトのリージョン内 `acm.Certificate` と異なる）。
 - CDK の Jest は `test/`（mesh-v2 のテスト）と `lambda/tests/`（`infra/shared` のコピー）の 2 か所にある。
   `lib/cors-origins.ts` は共有のコピーとして置かれるだけで、mesh-v2 は使っていない。
+  `lambda/` は Ruby の Lambda の資産でもあるので、`lambda/tests` は資産から外している
+  （`LAMBDA_ASSET_EXCLUDE`。入れると共有のテストを直すたびにメッシュの Lambda が出し直される。`test/lambda-asset.test.ts` が固定）。
   ⚠️ `ci-infra.yml` に mesh-v2 の `npm test`（Jest）のジョブは無い（CI は build と `APPSYNC_CUSTOM_DOMAIN=false` の synth だけ）。
   CDK を変えたら、手元で `npx jest` を流す。
 
