@@ -2799,6 +2799,73 @@ test('writeHttpTokenFile: 0600 で書き、既にあっても 0600 に直す', (
     assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
 });
 
+test('removeOwnedFile: 中身が自分のもののときだけ消す（2 つ目の daemon が 1 つ目の合言葉を消さない・#2940）', () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const { writeHttpTokenFile, httpTokenFilePath, removeOwnedFile } = require('../src/daemon');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daemon-http-token-'));
+    const file = httpTokenFilePath(18787, dir);
+    writeHttpTokenFile(file, 'first');
+    // ほかの daemon の合言葉は消さない
+    assert.strictEqual(removeOwnedFile(file, 'second'), false);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'first\n');
+    // 自分の合言葉なら消す
+    assert.strictEqual(removeOwnedFile(file, 'first'), true);
+    assert.strictEqual(fs.existsSync(file), false);
+    // 無いファイルは何もしない
+    assert.strictEqual(removeOwnedFile(file, 'first'), false);
+});
+
+test('portInUse: 同じポートで待っているものがあれば true、空いていれば false（#2940）', async () => {
+    const http = require('node:http');
+    const { portInUse } = require('../src/daemon');
+    const server = http.createServer();
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address();
+    try {
+        assert.strictEqual(await portInUse(port, '127.0.0.1'), true);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+    assert.strictEqual(await portInUse(port, '127.0.0.1'), false);
+});
+
+test('startHttp: listen に成功してから onListening を呼び、失敗したら onListenError だけを呼ぶ（#2940）', async () => {
+    const http = require('node:http');
+    const { startHttp } = require('../src/daemon');
+    const busy = http.createServer();
+    await new Promise((r) => busy.listen(0, '127.0.0.1', r));
+    const { port } = busy.address();
+    const calls = [];
+    try {
+        const cfg = { ...makeCfg(), port, httpHost: '127.0.0.1', httpToken: TEST_HTTP_TOKEN };
+        const state = { paused: false, running: new Map(), board: null };
+        const err = await new Promise((resolve) => {
+            startHttp(cfg, state, () => {}, {
+                onListening: () => calls.push('listening'),
+                onListenError: (e) => { calls.push('error'); resolve(e); },
+            });
+        });
+        assert.strictEqual(err.code, 'EADDRINUSE');
+        assert.deepStrictEqual(calls, ['error']);
+    } finally {
+        await new Promise((r) => busy.close(r));
+    }
+    const cfg2 = { ...makeCfg(), port: 0, httpHost: '127.0.0.1', httpToken: TEST_HTTP_TOKEN };
+    const state2 = { paused: false, running: new Map(), board: null };
+    let server;
+    await new Promise((resolve) => {
+        server = startHttp(cfg2, state2, () => {}, { onListening: resolve, onListenError: () => calls.push('error2') });
+    });
+    try {
+        assert.strictEqual(server.listening, true);
+        assert.deepStrictEqual(calls, ['error']);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
 test('startHttp POST /answer: メモだけ保存はローカルに置くだけ、GET /board の monitorQuestions に出る（U1・U2）', async () => {
     const { createAnswerStore } = require('../src/monitor-answers');
     const store = createAnswerStore({ now: () => 0 });

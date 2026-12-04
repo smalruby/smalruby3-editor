@@ -224,6 +224,8 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
 ## 注意
 
 - **worktree の外を触らない**。1 Issue = 1 PR。
+- **daemon を起動しない**（8787 は人間が動かしている daemon と取り合いになる・#2940。別のポートでも同じ Project を
+  動かし、終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
 - **トークンの値を書かない**（#1393）: `DEV_BYPASS_TOKEN` など秘密の値を、PR / Issue のコメント・PR 本文・コミット（メッセージ・コード・テスト）・スクリーンショットの説明に書かない。確認手順は `?devlogin=<DEV_BYPASS_TOKEN>` / `Authorization: Bearer <DEV_BYPASS_TOKEN>` のように**キー名で**書く。テストにはダミーの値を使う。
 - `AskUserQuestion` を使わない。判断は HITL（コメント + 番兵）。
 - Project フィールド・PR ラベル/Ready/Draft の切替は daemon が結果を見て行う（単一ライター）。

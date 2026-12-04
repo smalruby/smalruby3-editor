@@ -383,6 +383,8 @@ worker（verify / review フェーズ）は **`playwright` パッケージの bu
 
 - **自己完結ページ（autopilot monitor 等）**: dev server 不要。daemon の `http://localhost:8787/` を
   開くか、`MONITOR_HTML` 等を静的 serve して確認（ヘルパー `tools/autopilot/bin/pw-check`）。
+  **daemon を起動しない**（8787 は動いている daemon と取り合いになる。別のポートでも同じ Project を動かし、
+  終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
 - **scratch-gui の UI**: dev server（`localhost:8601`）が必要。起動は重いので **プレビュー URL があれば優先**、
   無ければ dev server を起動して待機してから確認。
 - **音 / autoplay 依存**: headless chromium では信用できない（`e2e-test.md` の既知事項）→ 実 Chrome が
