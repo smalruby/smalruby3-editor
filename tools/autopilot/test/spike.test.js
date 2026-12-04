@@ -4,12 +4,11 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
-const vm = require('node:vm');
 const {
     SPIKE_LABEL, WAITING_LABEL, AUTOPILOT_LABEL, HITL_LABEL,
     isSpikeItem, spikeLabelAction, labelActions, healingLabelActions, selectLabelHealingItems,
     humanWaitReason, humanWaitUrl, HUMAN_WAIT_REASONS, humanWaitGroups,
-    renderHumanWaitsHtml, renderHumanWaitCell, renderSticky,
+    renderHumanWaitsHtml, renderSticky,
 } = require('../src/phases');
 const { MONITOR_HTML } = require('../src/monitor');
 
@@ -182,26 +181,17 @@ test('renderHumanWaitsHtml: /board のデータから理由ごとの件数と it
     assert.strictEqual(renderHumanWaitsHtml([BOARD_ITEMS[3]], HUMAN_WAIT_REASONS), '');
 });
 
-test('renderHumanWaitCell: 🙋 の欄を理由つきで出す', () => {
-    const cell = renderHumanWaitCell(BOARD_ITEMS[0], HUMAN_WAIT_REASONS);
-    assert.match(cell, /🔬/);
-    assert.match(cell, /Spike・回答待ち/);
-    assert.ok(cell.includes(`href="${REPO_URL}/issues/11"`));
-    assert.strictEqual(renderHumanWaitCell(BOARD_ITEMS[3], HUMAN_WAIT_REASONS), '');
-    // タイトル等は escape する
+test('renderHumanWaitsHtml: タイトル等は escape する', () => {
     const xss = renderHumanWaitsHtml([{ issue: 1, title: '<b>x</b>', url: '#', waitReason: 'other', waitUrl: '"><x' }], HUMAN_WAIT_REASONS);
     assert.ok(!xss.includes('<b>x</b>') && !xss.includes('"><x'));
 });
 
-test('MONITOR_HTML: Issues の人間待ちの欄は理由つきの印（埋め込み関数が自己完結）', () => {
+test('MONITOR_HTML: Issues の「いま」は作業机の札か人間待ちの理由の言葉（#2934）', () => {
     // 人間待ちのまとめは「作業机」の行（monitor-inbox.js の inboxModel）に移した（#2404）
-    assert.match(MONITOR_HTML, /renderHumanWaitCell\(it, HUMAN_WAIT_REASONS\)/);
+    assert.match(MONITOR_HTML, /HUMAN_WAIT_REASONS\.find\(\(x\) => x\.key === it\.waitReason\)/);
     assert.match(MONITOR_HTML, /function inboxModel\(board, learnings\)/);
-    // 埋め込んだ関数だけでブラウザ側と同じ HTML が作れる（外部の定数に依存しない）
     const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + 8, MONITOR_HTML.lastIndexOf('</script>'));
     const m = script.match(/const HUMAN_WAIT_REASONS = (.*);/);
     assert.ok(m, 'HUMAN_WAIT_REASONS が埋め込まれている');
-    const ctx = vm.createContext({});
-    vm.runInContext(`${String(renderHumanWaitCell)}\nvar out = renderHumanWaitCell(${JSON.stringify(BOARD_ITEMS[0])}, ${m[1]});`, ctx);
-    assert.strictEqual(ctx.out, renderHumanWaitCell(BOARD_ITEMS[0], HUMAN_WAIT_REASONS));
+    assert.deepStrictEqual(JSON.parse(m[1]), HUMAN_WAIT_REASONS);
 });

@@ -6,8 +6,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { MONITOR_HTML } = require('../src/monitor');
-const { safeHref, renderMiniMarkdown, titleTipInfo } = require('../src/monitor-inbox');
-const { renderHumanWaitsHtml, renderHumanWaitCell, HUMAN_WAIT_REASONS } = require('../src/phases');
+const { safeHref, renderMiniMarkdown, titleTipInfo, boardNow } = require('../src/monitor-inbox');
+const { renderHumanWaitsHtml, HUMAN_WAIT_REASONS } = require('../src/phases');
 const { linkIssueRefs } = require('../src/human-action');
 const { renderEpicGroupsHtml } = require('../src/epic-summary');
 
@@ -70,14 +70,13 @@ test('renderMiniMarkdown: 指摘・観点の本文の HTML とリンクは文字
     // 属性の値の中の &quot;onmouseover= は文字のまま（assertInert が属性の名前で確かめる）
 });
 
-test('renderHumanWaitsHtml / renderHumanWaitCell: 題名と URL を差しこまない', () => {
+test('renderHumanWaitsHtml: 題名と URL を差しこまない', () => {
     const reasons = HUMAN_WAIT_REASONS;
     for (const u of BAD_URLS) {
         const items = reasons.map((r, i) => ({ issue: i + 1, title: EVIL_ATTR, waitReason: r.key, waitUrl: u, url: u }));
         assertInert(renderHumanWaitsHtml(items, reasons), `waits ${u}`);
-        for (const it of items) assertInert(renderHumanWaitCell(it, reasons), `cell ${u}`);
     }
-    const ok = renderHumanWaitCell({ issue: 1, waitReason: reasons[0].key, url: 'https://github.com/o/r/issues/1' }, reasons);
+    const ok = renderHumanWaitsHtml([{ issue: 1, waitReason: reasons[0].key, url: 'https://github.com/o/r/issues/1' }], reasons);
     assert.match(ok, /href="https:\/\/github\.com\/o\/r\/issues\/1"/);
 });
 
@@ -100,15 +99,15 @@ test('titleTipInfo: 題名は文字で持つ（描くときに esc を通す）'
     assert.match(script, /const html = esc\(info\.title\)/);
 });
 
-test('モニターのクライアント: Issue のリンク・題名の強調・状態の札は HTML を差しこまない', () => {
-    const fns = client(['ilink', 'markHit', 'linkNums', 'aiStatusCell', 'pill'], 'const AI_STATUS_CONTINUATION = "Awaiting Continuation";');
+test('モニターのクライアント: Issue のリンク・題名の強調・「いま」の一言は HTML を差しこまない', () => {
+    const fns = client(['ilink', 'markHit', 'linkNums', 'nowHtml'], `const nowMode = 'auto'; ${boardNow.toString()}`);
     for (const u of BAD_URLS.filter(Boolean)) assertInert(fns.ilink(EVIL_ATTR, u), `ilink ${u}`);
     assert.match(fns.ilink(5), /href="https:\/\/github\.com\/smalruby\/smalruby3-editor\/issues\/5"/);
     assertInert(fns.markHit(EVIL_ATTR, 'img'), 'markHit');
     assertInert(fns.markHit(EVIL_ATTR, ''), 'markHit (空)');
     assertInert(fns.linkNums(EVIL + ' #3'), 'linkNums');
-    assertInert(fns.aiStatusCell({ aiStatus: EVIL }), 'aiStatusCell');
-    assertInert(fns.pill({ key: 'ai', label: EVIL }), 'pill');
+    assertInert(fns.nowHtml({ key: 'ai', label: EVIL }, { human: EVIL }), 'nowHtml (人間待ち)');
+    assertInert(fns.nowHtml({ key: 'idle', label: 'x' }, { next: EVIL, status: EVIL }), 'nowHtml (次の動き)');
 });
 
 test('モニターのクライアント: 表の Issue・PR のリンクは https だけ', () => {

@@ -1,0 +1,54 @@
+# .devcontainer/proxy/allowlist.txt — プロキシが通す宛先の名前（共通の一覧。イメージに焼き込む）
+#
+# 書き方:
+#   - 1 行に 1 つの名前。'#' から行末まではコメント。
+#   - 名前は完全一致で比べる。ワイルドカード（*）・先頭の '.'（サブドメインすべて）・IP・ポートは書かない。
+#     サブドメインが要るときは、その名前をそのまま 1 行で足す。
+#   - 小文字で書く。同じ名前を 2 回書かない。
+#   - 通すのは CONNECT の 443 番だけ（squid.conf）。
+# 検査: node --test scripts/devcontainer-proxy-config.test.mjs
+# 個人の追加はここに書かない（ホストの控えからプロキシのコンテナにだけ渡す。README の「名前で絞るプロキシ」）。
+
+# --- GitHub（git・gh・upstream の fetch・npm の一部の依存・リリースの取得）
+github.com
+api.github.com
+codeload.github.com
+objects.githubusercontent.com
+release-assets.githubusercontent.com
+
+# --- npm と Node
+registry.npmjs.org
+nodejs.org
+
+# --- Anthropic（Claude Code）
+# claude.ai は Remote Control（人間が別の端末からセッションを見る・操る）の宛先。消さない。
+api.anthropic.com
+claude.ai
+platform.claude.com
+console.anthropic.com
+mcp-proxy.anthropic.com
+sentry.io
+
+# --- Debian の apt（https で取る）
+deb.debian.org
+security.debian.org
+
+# --- 製品がランタイムで取りに行く先（コンテナの中のブラウザでの確認に要る）
+# cdn.jsdelivr.net は顔認識の拡張（@mediapipe/face_detection）、accounts / apis.google.com は Google のログイン。
+cdn.jsdelivr.net
+accounts.google.com
+apis.google.com
+
+# --- npm install（scripts/prepare.mjs）が取りに行く先
+downloads.scratch.mit.edu
+
+# --- ブランチのプレビュー
+preview.smalruby.app
+
+# --- stg の API（docs/infra/stg-prod-differences.md の「GUI のビルド値」）
+stg.api.smalruby.app
+stg.graphql.api.smalruby.app
+stg.rubytee.api.smalruby.app
+stg.classroom.api.smalruby.app
+stg.bug-report.api.smalruby.app
+stg.admin.api.smalruby.app
