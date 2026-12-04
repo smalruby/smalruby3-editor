@@ -338,6 +338,15 @@ cp /app/.devcontainer/tmux.conf ~/.tmux.conf
 tmux source-file ~/.tmux.conf   # または prefix r
 ```
 
+### `GH_TOKEN` を替えたとき
+
+`tmux.conf` の `update-environment` に `GH_TOKEN` を入れてあるので、ホスト用の clone の
+`bin/devpod-up-checked` で新しいトークンを渡したあと、`devpod ssh` で入り直すと、
+そのあとに開くウィンドウは新しい値になる。開いていたシェルと、そこで動いている Claude・
+autopilot の daemon は古い値のままなので、新しいウィンドウで起動し直す
+（Claude は `claude --continue` で会話を引き継げる）。コンテナごと替えたいときは
+`devpod stop` → `bin/devpod-up-checked` でもよい（中のプロセスは全部止まる）。
+
 ## マウント解説
 
 ### 全員共通 (テンプレートに有効状態で含まれる)
