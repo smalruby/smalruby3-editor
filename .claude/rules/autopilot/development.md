@@ -118,7 +118,7 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
 ## 変更の反映は daemon 再起動
 
 daemon はモジュールを**起動時にロード**し、さらに**プロンプト一式 + 解決済み settings を
-tmpdir へスナップショット**する（`snapshotRunAssets`）。つまり `tools/autopilot/` の
+`<repo>/tmp/autopilot-run-*` へスナップショット**する（`snapshotRunAssets`。`/tmp` に置くと `--add-dir` の信頼の確認で worker が止まる）。つまり `tools/autopilot/` の
 コード・プロンプト・settings をいくら編集しても、**走行中の daemon には反映されない**。
 変更を効かせるには daemon を再起動する（`POST /shutdown` → 再起動）。
 「merge したのに挙動が変わらない」の第一容疑者はこれ。
