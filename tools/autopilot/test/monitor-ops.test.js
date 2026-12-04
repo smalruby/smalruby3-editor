@@ -179,7 +179,7 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
     const ctx = vm.createContext({
         OP_LABELS, esc: (x) => String(x), setTimeout, toasts, navigator, lastBoard: null,
         ilink: (n) => '#' + n, goBtn: (label, attrs) => '<button ' + attrs + '>' + label + '</button>', findItem: () => null,
-        toast: (text, isErr) => toasts.push({ text, isErr: Boolean(isErr) }),
+        toast: (text, isErr, opts) => toasts.push(opts ? { text, isErr: Boolean(isErr), opts } : { text, isErr: Boolean(isErr) }),
         fetch: fetchImpl,
         document: {
             getElementById,
@@ -350,6 +350,8 @@ test('失敗の一覧: 自動でコピーできないときは、依頼文を開
     assert.ok(el('failmodal').classList.contains('open'));
     assert.ok(!api.copied.has('f1'));
     assert.strictEqual(toasts.at(-1).isErr, true);
+    // 失敗の一覧に載らないので「一覧で見る」を付けない
+    assert.strictEqual(toasts.at(-1).opts.list, false);
 });
 
 test('失敗の一覧: 片づける（daemon の失敗は POST /failures/dismiss、手元の失敗はページだけ）・すべて片づける', async () => {

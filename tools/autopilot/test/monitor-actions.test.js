@@ -379,4 +379,7 @@ test('restoreFailures: 形の合わないものを捨て、文を伏せ直し、
     assert.strictEqual(out[0].logLines[0].text, '[REDACTED]');
     assert.deepStrictEqual(restoreFailures('nope'), []);
     assert.strictEqual(restoreFailures([ok, { ...ok, id: 'f3' }], 1).length, 1);
+    // ログの行の形が壊れていても、ほかの失敗まで捨てない
+    const broken = restoreFailures([{ ...ok, logLines: [null, 'x', { at: 'y', text: 't' }] }]);
+    assert.deepStrictEqual(broken[0].logLines, [{ at: 'y', text: 't' }]);
 });

@@ -905,7 +905,8 @@ const goBtn = (label, attrs, big) => '<button type="button" class="go' + (big ? 
 const moreBtn = (issue) => '<button type="button" class="ibtn icon" data-act="rowmenu" data-issue="' + issue + '" aria-haspopup="menu" aria-label="ほかの操作">' + ICON_MORE + '</button>';
 const mins = (ms) => Math.max(0, Math.round(ms / 60000));
 // 成功は role=status で 4 秒、失敗は role=alert で 10 秒・✕ 付き（design-system.md 11 節）
-function toast(msg, isErr) {
+// opts.list === false: 失敗の一覧に載らない失敗（入力の不足・コピーできない）には「一覧で見る」を付けない（#2875）
+function toast(msg, isErr, opts) {
   const t = document.createElement('div');
   t.className = 'toast' + (isErr ? ' err' : '');
   t.setAttribute('role', isErr ? 'alert' : 'status');
@@ -914,12 +915,14 @@ function toast(msg, isErr) {
   t.appendChild(span);
   if (isErr) {
     // 失敗の一覧の引き出しを開く（design-system.md 11 節・#2875）
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'tx-open';
-    open.textContent = '一覧で見る';
-    open.onclick = () => { t.remove(); openDrawer('fail'); };
-    t.appendChild(open);
+    if (!(opts && opts.list === false)) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'tx-open';
+      open.textContent = '一覧で見る';
+      open.onclick = () => { t.remove(); openDrawer('fail'); };
+      t.appendChild(open);
+    }
     const x = document.createElement('button');
     x.type = 'button';
     x.className = 'tx-close';
@@ -1113,7 +1116,7 @@ async function copyFailureRequest() {
     // 自動でコピーできないとき（localhost 以外など）は、選んだ状態にして手でコピーしてもらう
     ta.focus();
     ta.select();
-    toast('自動でコピーできませんでした。選んだ依頼文を ⌘C / Ctrl+C でコピーしてください', true);
+    toast('自動でコピーできませんでした。選んだ依頼文を ⌘C / Ctrl+C でコピーしてください', true, { list: false });
     return;
   }
   if (failRequestId) copiedFailures.add(failRequestId);
@@ -2442,7 +2445,7 @@ function answerAction(act, issue, btn) {
     return;
   }
   const c = chosenAnswers(entry, qPick[issue], qNote[issue], act === 'ans-go');
-  if (!c.ok) { toast(act === 'ans-go' ? 'まだ選んでいない質問があります' : '保存するものがありません', true); return; }
+  if (!c.ok) { toast(act === 'ans-go' ? 'まだ選んでいない質問があります' : '保存するものがありません', true, { list: false }); return; }
   sendAnswer(issue, c.answers, act === 'ans-go', btn);
 }
 // コンフリクト解消（#1348）。押すと POST /resolve-conflict。daemon は Status と 🙋 を変えずに解消だけ行う

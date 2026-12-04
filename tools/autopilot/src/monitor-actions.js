@@ -161,7 +161,7 @@ function failureEntry({ id = null, atMs, action, issue = null, status, error, jo
         status: Number(status) || 0,
         error: sanitizeForSurface(String(error || '').replace(/\s+/g, ' ').trim(), ACTION_ERROR_MAX_CHARS),
         jobId,
-        logLines: (Array.isArray(logLines) ? logLines : []).map((l) => ({ at: String(l.at), text: sanitizeForSurface(String(l.text || ''), 600) })),
+        logLines: (Array.isArray(logLines) ? logLines : []).filter((l) => l && typeof l === 'object').map((l) => ({ at: String(l.at), text: sanitizeForSurface(String(l.text || ''), 600) })),
     };
 }
 
