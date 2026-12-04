@@ -54,6 +54,7 @@ const {
     isTrackerItem,
     hasTrackingLabel,
     waitingLabelAction,
+    selectHitlAfterWaitItems,
     protectedPaths,
     touchedRuleAreas,
     rulePathPatterns,
@@ -2338,4 +2339,20 @@ test('scopedRuleFilesFor: 分野のフォルダの外にある paths 付きの�
     ]);
     assert.deepEqual(scopedRuleFilesFor(['infra/smalruby-api'], rules), ['.claude/rules/infra/smalruby-api.md']);
     assert.deepEqual(scopedRuleFilesFor(['README.md'], rules), []);
+});
+
+test('selectHitlAfterWaitItems: 🙋 のゴーサイン待ち・人間の作業だけを選ぶ（#2970）', () => {
+    const items = [
+        { issue: 1, status: 'Sprint Backlog', hitlLabel: true }, // ゴーサイン待ち
+        { issue: 2, status: 'Backlog', hitlLabel: true }, // 人間の作業
+        { issue: 3, status: 'Sprint Backlog', hitlLabel: false }, // 🙋 なし（着手の候補の側で見る）
+        { issue: 4, status: 'Review', hitlLabel: true }, // レビュー待ち（依存は関係ない）
+        { issue: 5, status: 'Sprint Backlog', hitlLabel: true, labels: ['🧭 tracking'] }, // トラッカー
+        { issue: 6, status: 'Sprint Backlog', hitlLabel: true }, // 実行中
+        { issue: 7, status: 'Backlog', hitlLabel: true, assignees: ['someone-else'] }, // 担当外
+        { issue: 8, status: 'Close', hitlLabel: true },
+    ];
+    const mine = items.map((it) => Object.assign({ assignees: ['takaokouji'] }, it));
+    const out = selectHitlAfterWaitItems(mine, { running: new Set([6]), assignee: 'takaokouji' });
+    assert.deepStrictEqual(out.map((it) => it.issue), [1, 2]);
 });

@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
 const { BACKGROUND_ACTION_PATHS } = require('../src/monitor-actions');
 const ops = require('../src/monitor-ops');
+const { FAILURE_CLIENT_FNS } = require('../src/monitor-failures');
 
 const {
     TOAST_OK_MS, TOAST_ERR_MS, MONITOR_OPERATIONS, OP_LABELS,
@@ -156,16 +157,32 @@ function fakeButton() {
     };
 }
 
-function loadRunOp({ fetchImpl, buttons = [] }) {
+/** getElementById が返す小さな要素（失敗の一覧の札・引き出し・ダイアログ） */
+function fakeElements() {
+    const els = {};
+    return (id) => {
+        if (!els[id]) {
+            const classes = new Set();
+            els[id] = { id, hidden: true, innerHTML: '', textContent: '', value: '', focus() {}, select() {},
+                classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) } };
+        }
+        return els[id];
+    };
+}
+
+function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
     const start = MONITOR_HTML.indexOf('// ---- 操作の部品（#2874）');
     const end = MONITOR_HTML.indexOf('\n// Size（triage', start);
     assert.ok(start > 0 && end > start);
     const toasts = [];
+    const getElementById = fakeElements();
     const ctx = vm.createContext({
-        OP_LABELS, esc: (x) => String(x), setTimeout, toasts,
-        toast: (text, isErr) => toasts.push({ text, isErr: Boolean(isErr) }),
+        OP_LABELS, esc: (x) => String(x), setTimeout, toasts, navigator, lastBoard: null,
+        ilink: (n) => '#' + n, goBtn: (label, attrs) => '<button ' + attrs + '>' + label + '</button>', findItem: () => null,
+        toast: (text, isErr, opts) => toasts.push(opts ? { text, isErr: Boolean(isErr), opts } : { text, isErr: Boolean(isErr) }),
         fetch: fetchImpl,
         document: {
+            getElementById,
             querySelectorAll: (sel) => {
                 if (sel === 'button.op-busy') return buttons.filter((b) => b.classList.contains('op-busy'));
                 if (sel === 'button.op-held') return buttons.filter((b) => b.classList.contains('op-held'));
@@ -173,10 +190,12 @@ function loadRunOp({ fetchImpl, buttons = [] }) {
             },
         },
     });
-    const fns = OPS_CLIENT_FNS.map(String).join('\n');
+    const fns = [...OPS_CLIENT_FNS, ...FAILURE_CLIENT_FNS].map(String).join('\n');
     vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end)
-        + '\nthis.api = { runOp, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; } };', ctx);
-    return { api: ctx.api, toasts };
+        + '\nthis.api = { runOp, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
+        + ' get localFailures() { return localFailures; }, get copied() { return copiedFailures; }, setBoard(d) { lastBoard = d; },'
+        + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures };', ctx);
+    return { api: ctx.api, toasts, el: getElementById };
 }
 
 function jsonResponse(status, body) {
@@ -263,4 +282,95 @@ test('runOp: 後ろの処理が失敗したら失敗のトースト、daemon の
         { text: '「tick を走らせる」ができませんでした: daemon が再起動したため、結果が分かりませんでした', isErr: true },
     ]);
     assert.strictEqual(api.watched.length, 0);
+});
+
+// ---- 失敗の一覧と「AI に調べてもらう」（#2875） ----
+
+test('runOp: daemon に届かなかった失敗（つながらない・合言葉が古い）は、このページの失敗の一覧に足す', async () => {
+    let mode = 'net';
+    const fetchImpl = async () => {
+        if (mode === 'net') throw new TypeError('Failed to fetch');
+        if (mode === '403') return jsonResponse(403, { error: 'forbidden: token' });
+        return jsonResponse(500, { error: 'boom' });
+    };
+    const { api, el } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'later', issue: 4, body: {} });
+    mode = '403';
+    await api.runOp({ op: 'tick' });
+    mode = '500';
+    await api.runOp({ op: 'priority', issue: 5, body: {} });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.status, f.error, f.local]))), [
+        ['tick', null, 403, 'forbidden: token', true],
+        ['later', 4, 0, 'Failed to fetch', true],
+    ], 'daemon が記録する失敗（500）は足さない');
+    // 札に数を出す
+    assert.strictEqual(el('failpill').hidden, false);
+    assert.strictEqual(el('cnt-fail').textContent, '2');
+    assert.ok(el('pane-fail').innerHTML.includes('daemon に届かなかった失敗'));
+});
+
+test('settleJobs: daemon の記録から消えた後ろの処理（再起動）も、このページの失敗の一覧に足す', async () => {
+    const fetchImpl = async () => jsonResponse(202, { accepted: true, jobId: 'j1' });
+    const { api } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'tick', background: true });
+    api.settleJobs({ actions: { jobs: [] } });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.error]))), [['tick', 'daemon が再起動したため、結果が分かりませんでした']]);
+});
+
+test('失敗の一覧: daemon の失敗を並べ、0 件なら札を出さない。AI に調べてもらう → コピーで行に印を残す', async () => {
+    let written = null;
+    const { api, el, toasts } = loadRunOp({ fetchImpl: async () => jsonResponse(200, {}), navigator: { clipboard: { writeText: async (t) => { written = t; } } } });
+    api.setBoard({ actions: { failures: [] } });
+    api.renderFailures();
+    assert.strictEqual(el('failpill').hidden, true);
+    assert.ok(el('pane-fail').innerHTML.includes('失敗した操作はありません'));
+    const f = { id: 'f1', at: '2026-12-04T04:00:05.000Z', action: 'answer', issue: 2814, status: 500, error: 'boom', logLines: [{ at: '2026-12-04T04:00:04.000Z', text: 'answer start' }] };
+    api.setBoard({ actions: { failures: [f] } });
+    api.renderFailures();
+    assert.strictEqual(el('failpill').hidden, false);
+    const row = el('pane-fail').innerHTML;
+    assert.ok(row.includes('2026-12-04 13:00:05 JST') && row.includes('#2814') && row.includes('質問に答える') && row.includes('POST /answer') && row.includes('boom'));
+    assert.ok(row.includes('data-act="fail-ask" data-failure="f1"'));
+    api.openFailureRequest('f1');
+    assert.ok(el('failmodal').classList.contains('open'));
+    assert.ok(el('failreq').value.includes('13:00:04 answer start'));
+    await api.copyFailureRequest();
+    assert.strictEqual(written, el('failreq').value);
+    assert.ok(!el('failmodal').classList.contains('open'));
+    assert.ok(api.copied.has('f1'));
+    assert.ok(el('pane-fail').innerHTML.includes('✓ 依頼文をコピーしました'));
+    assert.deepStrictEqual(toasts.at(-1), { text: '依頼文をコピーしました。Claude Code のセッションに貼ってください', isErr: false });
+});
+
+test('失敗の一覧: 自動でコピーできないときは、依頼文を開いたままにして手でコピーしてもらう', async () => {
+    const { api, el, toasts } = loadRunOp({ fetchImpl: async () => jsonResponse(200, {}), navigator: {} });
+    api.setBoard({ actions: { failures: [{ id: 'f1', at: '2026-12-04T04:00:05.000Z', action: 'tick', issue: null, status: 500, error: 'e', logLines: [] }] } });
+    api.openFailureRequest('f1');
+    await api.copyFailureRequest();
+    assert.ok(el('failmodal').classList.contains('open'));
+    assert.ok(!api.copied.has('f1'));
+    assert.strictEqual(toasts.at(-1).isErr, true);
+    // 失敗の一覧に載らないので「一覧で見る」を付けない
+    assert.strictEqual(toasts.at(-1).opts.list, false);
+});
+
+test('失敗の一覧: 片づける（daemon の失敗は POST /failures/dismiss、手元の失敗はページだけ）・すべて片づける', async () => {
+    const calls = [];
+    const { api, el } = loadRunOp({ fetchImpl: async (url, opt) => { calls.push([url, opt.body]); return jsonResponse(200, { dismissed: 1 }); } });
+    api.setBoard({ actions: { failures: [{ id: 'f1', at: '2026-12-04T04:00:05.000Z', action: 'tick', issue: null, status: 500, error: 'e', logLines: [] }] } });
+    await api.dismissFailure('f1', fakeButton());
+    assert.deepStrictEqual(calls, [['/failures/dismiss', JSON.stringify({ id: 'f1' })]]);
+    assert.strictEqual(api.currentFailures().length, 0);
+    assert.strictEqual(el('failpill').hidden, true);
+    // 手元の失敗は daemon に送らない
+    const net = loadRunOp({ fetchImpl: async () => { throw new TypeError('Failed to fetch'); } });
+    await net.api.runOp({ op: 'tick' });
+    const id = net.api.localFailures[0].id;
+    await net.api.dismissFailure(id, fakeButton());
+    assert.strictEqual(net.api.localFailures.length, 0);
+    // すべて片づける
+    api.setBoard({ actions: { failures: [{ id: 'f2', at: '2026-12-04T04:00:05.000Z', action: 'tick', issue: null, status: 500, error: 'e', logLines: [] }] } });
+    await api.clearFailures(fakeButton());
+    assert.deepStrictEqual(calls.at(-1), ['/failures/clear', '{}']);
+    assert.strictEqual(api.currentFailures().length, 0);
 });
