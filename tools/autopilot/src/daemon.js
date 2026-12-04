@@ -114,6 +114,7 @@ const {
     usagePauseAction,
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
+    issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
 } = require('./phases');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -1300,6 +1301,45 @@ async function collectContinuationContexts(items, running, log, deps = {}) {
     return contexts;
 }
 
+/**
+ * 作業を始める前の門（#2901）: Issue を書いた人と、いまの本文を最後に書いた人が信用する書き手か確かめる。
+ * 外部の人の Issue・外部の人が本文を書きかえた Issue は、worker を起こさずに Blocked + 🙋 にし、
+ * 「自分の Issue（sub-issue）に書き直してから任せる」説明を 1 度だけ書く。書き手を読めなかったときは
+ * Status に触らずこの回を見送る（fail-closed。次の tick でまた確かめる）。判断は phases.js の `issueTrustPlan`。
+ * @returns {Promise<boolean>} 作業を始めてよければ true
+ */
+async function checkIssueTrust(item, cfg, state, log, deps = {}) {
+    const io = {
+        getIssueAuthorship: project.getIssueAuthorship, resolvePermissions: project.resolvePermissions,
+        listIssueComments: project.listIssueComments, readToken: project.readToken,
+        markBlocked: (it, body) => markBlocked(it, body, cfg, log, {}, state),
+        ...deps,
+    };
+    let plan;
+    try {
+        const token = await io.readToken();
+        const authorship = await io.getIssueAuthorship(cfg.repo, item.issue, token);
+        const permissions = authorship
+            ? await io.resolvePermissions(cfg.repo, issueTrustLogins(authorship).map((login) => ({ login })), token)
+            : {};
+        plan = issueTrustPlan(authorship, permissions);
+    } catch (e) {
+        plan = { action: 'unavailable' };
+        log(`#${item.issue}: Issue の書き手を確かめられない: ${sanitizeForSurface(e.message || '')}`);
+    }
+    if (plan.action === 'ok') return true;
+    if (plan.action === 'unavailable') {
+        log(`#${item.issue}: Issue の書き手を確かめられないため ${item.phase} の dispatch を見送り`);
+        return false;
+    }
+    log(`#${item.issue}: 信用しない書き手の Issue（${plan.reason}: ${plan.login || '(unknown)'}）→ 作業せず Blocked`);
+    let comments = [];
+    try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
+    catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
+    await io.markBlocked(item, hasUntrustedIssueComment(comments) ? null : untrustedIssueBody(plan));
+    return false;
+}
+
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
@@ -1346,6 +1386,11 @@ async function dispatchInScope(item, cfg, state, log) {
     // フェーズが Issue を閉じたか（#2540）。finally で worktree を片付けるのに使う
     let closedByRun = false;
     try {
+        // 外部の人の Issue・外部の人が本文を書きかえた Issue では worker を起こさない（#2901）
+        if (!await checkIssueTrust(item, cfg, state, log)) {
+            record('untrusted-issue', 'Issue の書き手を確かめられない、または信用しない書き手');
+            return;
+        }
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
         // 既定 base で作業を始めず、Status にも触らずに見送る（fail-closed・#1309）。次 tick で再試行。
         // getDirectives は TTL キャッシュ付きなので毎 tick の本文 fetch にはならない。
@@ -3650,7 +3695,7 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
