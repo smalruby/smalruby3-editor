@@ -83,7 +83,10 @@ function humanAction(it, ctx) {
     const isInfra = (x) => (x.labels || []).indexOf('🧱 infra') >= 0;
     // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）。
     // 止まった（Blocked）EPIC も子が 0 件なら未分解として扱い、「止まった」の行に出す（作業机の札と合わせる・#2768）
-    const decomposed = ai === 'EPIC Decomposed' || sub.total > 0 || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
+    // 子があるだけでは分解済みと見ない。レビューの follow-up は Kind=Issue の子になるので、それで Review の行が
+    // 「AI が進めています」（idle）に化けて、人間の番の欄から消えていた（#2900）。子の数で見るのは Kind=EPIC か 🧭 だけ
+    const epicLike = it.kind === 'EPIC' || Boolean(it.tracker);
+    const decomposed = ai === 'EPIC Decomposed' || (epicLike && sub.total > 0) || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
 
     if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
