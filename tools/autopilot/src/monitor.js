@@ -73,11 +73,9 @@ const ICON_DESK = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g
 const ICON_LIST = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M5.5 4h8.5M5.5 8h8.5M5.5 12h8.5"/><circle cx="2.5" cy="4" r=".6" fill="currentColor"/><circle cx="2.5" cy="8" r=".6" fill="currentColor"/>'
     + '<circle cx="2.5" cy="12" r=".6" fill="currentColor"/></g></svg>';
-/** GitHub API の印（git の枝分かれの形。ロゴではない） */
 // 実行履歴（時計）とタスク（チェックの並び）の小さなボタン（#2935）
 const ICON_HISTORY = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></g></svg>';
 const ICON_TASKS = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.2 3.3 5.5 5.6 3M2 10.2l1.3 1.3L5.6 9M8 4.5h6M8 10.5h6"/></g></svg>';
-const ICON_GITHUB = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M11.5 7.3c0 2.6-2.4 3-5.4 3.8"/></g></svg>';
 
 const MONITOR_HTML = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
@@ -258,7 +256,8 @@ ${TOKEN_META_EMPTY}
   /* ---- 上の 1 行（#2935: 幅 1280〜1470 で 1 行・高さ約 42px。狭いときは札の右から … で切れ、全文はツールチップ） ---- */
   .topline { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 12px; min-width: 0; }
   .topline > * { flex: none; }
-  .topline .st { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  /* 点の脈打つ輪（pulse の box-shadow 4px）が overflow で欠けないよう、左に余白を取って同じだけ戻す */
+  .topline .st { min-width: 0; flex: 0 1 auto; overflow: hidden; padding-left: 4px; margin-left: -4px; }
   .topline .st b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chipm { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 999px; min-width: 0; flex: 0 1 auto;
            background: var(--ap-bg); border: 1px solid var(--ap-line); font-size: var(--ap-font-xs); color: var(--ap-ink);
@@ -293,7 +292,6 @@ ${TOKEN_META_EMPTY}
   .topline h1 { margin: 0; font-size: var(--ap-font-md); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
   .topline h1 .logo { display: block; flex: none; }
   .topline .k { color: var(--ap-muted); }
-  .topline .sep { color: var(--ap-line); }
   /* 探す欄（Issue・PR を番号・PR の番号・ブランチ・題名で絞りこむ・#2601） */
   .find { position: relative; flex: 0 1 160px; min-width: 96px; display: inline-flex; }
   .find input { width: 100%; min-width: 0; border: 1px solid var(--ap-line-strong); background: var(--ap-bg); color: var(--ap-ink);
@@ -303,16 +301,6 @@ ${TOKEN_META_EMPTY}
   mark.hit { background: var(--ap-notice-wash); color: inherit; border-radius: 2px; }
   .tl-right { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; flex: 0 1 auto; }
   .st { display: inline-flex; gap: 6px; align-items: center; }
-  .svc { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .svc .svcname { font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); }
-  .meter { display: inline-block; width: 44px; height: 4px; border-radius: 2px; background: var(--ap-track); position: relative; overflow: hidden; vertical-align: middle; }
-  .meter > b { position: absolute; inset: 0 auto 0 0; background: var(--ap-muted); }
-  .meter > b.warn { background: var(--ap-usage-warn); }
-  .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ap-line); background: var(--ap-surface);
-           border-radius: 999px; padding: 1px 10px; font-size: var(--ap-font-xs); }
-  .badge .cnt { font-weight: 700; }
-  .badge.has { border-color: color-mix(in oklab, var(--ap-notice) 50%, var(--ap-line)); }
-  .badge.has .cnt { color: var(--ap-notice); }
   /* ---- Claude 使用量（#879 / #883 / #935 / #996） ----
      アイコンはクリック/キーボードで使用量の詳細ポップオーバーを開く。可変の % と経過は min-width で予約して行が揺れない。 */
   .usage .uicon { flex: none; display: block; pointer-events: auto; cursor: pointer; }
@@ -931,7 +919,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const repoUrl = 'https://github.com/smalruby/smalruby3-editor';
 const ICON_SPARK = ${JSON.stringify(ICON_SPARK)};
 const ICON_MORE = ${JSON.stringify(ICON_MORE)};
-const ICON_GITHUB = ${JSON.stringify(ICON_GITHUB)};
 const ICON_EXT = ${JSON.stringify(ICON_EXT)};
 
 // ---- 判断の純粋関数（phases.js / monitor-inbox.js をそのまま埋め込む。二重定義しない） ----
@@ -2690,6 +2677,7 @@ document.getElementById('scrim').onclick = closeDrawer;
 document.getElementById('usage').addEventListener('click', (e) => {
   if (!e.target.closest('.uicon')) return;
   e.stopPropagation(); // 直後の document クリック（外側クリック判定）で閉じないように
+  if (limitPopOpen) setLimitPop(false); // 並列の上限の窓と重ねない（#2935）
   toggleUsagePop();
 });
 document.getElementById('usage').addEventListener('keydown', (e) => {
@@ -2703,7 +2691,13 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('resize', () => { if (usagePopOpen) positionUsagePop(); });
 // worker の札を押すと並列の上限の窓（#2935）。外を押すか Esc で閉じる
-document.getElementById('workerchip').addEventListener('click', (e) => { e.stopPropagation(); setLimitPop(!limitPopOpen); });
+// 札は外側クリック判定を止めるので、ほかの窓（⋯・使用量の詳細）はここで閉じて重ならないようにする
+document.getElementById('workerchip').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeMenus();
+  closeUsagePop();
+  setLimitPop(!limitPopOpen);
+});
 document.addEventListener('click', (e) => {
   if (!limitPopOpen || e.target.closest('#limitpop') || e.target.closest('#workerchip')) return;
   setLimitPop(false);
