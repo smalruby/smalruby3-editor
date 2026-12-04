@@ -408,6 +408,7 @@ ${TOKEN_META_EMPTY}
   .nowc .dot { width: 9px; height: 9px; }
   .nowc .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .nowc .who { font-weight: 600; color: var(--ap-human); }
+  .nowc .ilink { color: inherit; font-family: inherit; }
   .nowc.k-none .t, .nowc.k-status .t { color: var(--ap-muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #board td.title .sub2 { display: none; }
@@ -1730,8 +1731,13 @@ function linkNums(s) {
 // とても狭いときは、同じものを題名の下の 2 行目にも出す（CSS のコンテナクエリでどちらかを見せる）
 function nowHtml(sem, n) {
   const r = boardNow(n, nowMode);
-  const body = r.kind === 'human' && r.text.indexOf('人間: ') === 0
-    ? '<span class="who">人間:</span> ' + linkNums(r.text.slice(4)) : linkNums(r.text);
+  // 人間待ちの一言は、人間が答えるところ（waitUrl。Spike の質問・分解案のコメントなど）へのリンクにする。
+  // 前の「人間待ち」の列の印が持っていたリンクを、列をまとめても失わないため（#2934 のレビュー）
+  const human = r.kind === 'human' && r.text.indexOf('人間: ') === 0 ? r.text.slice(4) : null;
+  const body = human == null ? linkNums(r.text)
+    : '<span class="who">人間:</span> ' + (n && n.humanUrl
+      ? '<a class="ilink" data-testid="board-now-wait" href="' + esc(safeHref(n.humanUrl)) + '" target="_blank" rel="noopener">' + esc(human) + '</a>'
+      : linkNums(human));
   const solid = sem.key === 'done' || sem.key === 'ai';
   return '<span class="nowc c-' + sem.key + ' k-' + r.kind + '" data-testid="board-now" data-kind="' + r.kind + '" title="' + esc(sem.label + ' · ' + r.text) + '">'
     + '<span class="dot' + (solid ? '' : ' ring') + (sem.key === 'ai' ? ' pulse' : '') + '" aria-hidden="true"></span>'
@@ -1750,10 +1756,12 @@ function epicRow(r, now) {
   const pct = g.total ? Math.round(g.done / g.total * 100) : 0;
   const run = g.running || [];
   const since = run.length ? Math.min.apply(null, run.map((x) => x.since)) : null;
-  const human = (e && r.sem.key === 'human' && ((lastInbox && lastInbox.waits) || []).some((w) => w.issue === e.issue)) ? humanTodo(e.issue, e)
+  const own = Boolean(e && r.sem.key === 'human' && ((lastInbox && lastInbox.waits) || []).some((w) => w.issue === e.issue));
+  const human = own ? humanTodo(e.issue, e)
     : r.humanN ? '待ち ' + r.humanN + ' 件' : g.pendingDecisions ? '決定待ち ' + g.pendingDecisions + ' 件' : null;
   const n = {
     human: r.sem.key === 'stop' ? null : human,
+    humanUrl: own ? (e.waitUrl || null) : null,
     phase: run.length ? run.map((x) => '#' + x.issue + ' ' + x.phase).join('・') : null,
     minutes: since ? mins(now - since) : null,
     next: [g.stageLabel, g.remaining ? '残り ' + g.remaining + ' 件' : ''].filter(Boolean).join(' · ') || null,
@@ -1794,6 +1802,7 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
   const cont = it.aiStatus === 'Awaiting Continuation' && it.continuationRemaining != null ? '（残 ' + it.continuationRemaining + '）' : '';
   const n = {
     human: sem.key === 'human' ? humanTodo(it.issue, it) + cont : null,
+    humanUrl: sem.key === 'human' ? (it.waitUrl || null) : null,
     phase: r ? r.phase : null,
     minutes: r ? mins(now - r.since) : null,
     waitingOn: it.waiting ? (it.waitingOn || []) : [],

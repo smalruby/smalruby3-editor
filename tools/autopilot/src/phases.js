@@ -2067,23 +2067,6 @@ function renderHumanWaitsHtml(items, reasons) {
 }
 
 /**
- * モニタ一覧の Now 欄（実行中でない item）に出す、理由つきの人間待ち表示（純粋関数・#1315）。
- * 人間待ちでなければ空文字。モニタへ埋め込むため自己完結。
- * @param {object} item board item（waitReason / waitUrl / url）
- * @param {object[]} reasons HUMAN_WAIT_REASONS
- * @returns {string}
- */
-function renderHumanWaitCell(item, reasons) {
-    const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
-        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
-    const r = item && (reasons || []).find((x) => x.key === item.waitReason);
-    if (!r) return '';
-    return '<a class="hw-cell" data-wait-reason="' + e(r.key) + '" target="_blank" rel="noopener" href="'
-        + e(u(item.waitUrl || item.url)) + '" title="' + e(r.detail) + '">' + e(r.icon)
-        + ' <span class="subtext">' + e(r.label) + '</span></a>';
-}
-/**
  * sticky ステータスコメントの識別マーカー（bot が1コメントを upsert し続ける目印）。
  * コントラクト `docs/autopilot/autonomous-contract.md` §2/§7 が規定する正準マーカー。
  */
@@ -5284,7 +5267,6 @@ module.exports = {
     humanWaitUrl,
     humanWaitGroups,
     renderHumanWaitsHtml,
-    renderHumanWaitCell,
     INFRA_LABEL,
     LATER_LABEL,
     hasLaterLabel,

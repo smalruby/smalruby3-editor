@@ -108,3 +108,22 @@ test('markHit: 当たった文字に印を付け、ほかはエスケープす�
 test('行の ⋯ のリンクの項目（GitHub で開く）を押すと、メニューを閉じる', () => {
     assert.match(script, /inMenu\.id === 'rowmenu' && t\.tagName === 'A'\) \{ setTimeout\(closeMenus, 0\); return; \}/);
 });
+
+test('「いま」の人間待ちの一言は、人間が答えるところ（waitUrl）へのリンク。https だけ・文字は escape（#2934 のレビュー）', () => {
+    const { boardNow } = require('../src/monitor-inbox');
+    const m = script.match(/function nowHtml\(sem, n\) \{[\s\S]*?\n\}/);
+    assert.ok(m, 'nowHtml exists');
+    const linkNums = (s) => esc(s);
+    const nowHtml = new Function('esc', 'safeHref', 'boardNow', 'linkNums', 'nowMode', `${m[0]}; return nowHtml;`)(esc, safeHref, boardNow, linkNums, 'auto');
+    const sem = { key: 'human', label: '人間の番' };
+    const h = nowHtml(sem, { human: '分解案の確認', humanUrl: 'https://github.com/o/r/issues/1#issuecomment-9' });
+    assert.match(h, /<span class="who">人間:<\/span> <a class="ilink" data-testid="board-now-wait" href="https:\/\/github\.com\/o\/r\/issues\/1#issuecomment-9" target="_blank" rel="noopener">分解案の確認<\/a>/);
+    // https でない URL は # にし、言葉は escape する
+    const bad = nowHtml(sem, { human: '<b>x</b>', humanUrl: 'javascript:alert(1)' });
+    assert.match(bad, /href="#"/);
+    assert.doesNotMatch(bad, /<b>x<\/b>|javascript:/);
+    // waitUrl が無ければリンクにしない
+    assert.doesNotMatch(nowHtml(sem, { human: '分解案の確認' }), /board-now-wait/);
+    // 人間待ちでない一言にはリンクを付けない
+    assert.doesNotMatch(nowHtml({ key: 'ai', label: 'AI が作業中' }, { phase: 'review', minutes: 6, humanUrl: 'https://github.com/o/r' }), /board-now-wait/);
+});

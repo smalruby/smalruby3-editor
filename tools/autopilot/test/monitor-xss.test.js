@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { MONITOR_HTML } = require('../src/monitor');
 const { safeHref, renderMiniMarkdown, titleTipInfo, boardNow } = require('../src/monitor-inbox');
-const { renderHumanWaitsHtml, renderHumanWaitCell, HUMAN_WAIT_REASONS } = require('../src/phases');
+const { renderHumanWaitsHtml, HUMAN_WAIT_REASONS } = require('../src/phases');
 const { linkIssueRefs } = require('../src/human-action');
 const { renderEpicGroupsHtml } = require('../src/epic-summary');
 
@@ -70,14 +70,13 @@ test('renderMiniMarkdown: 指摘・観点の本文の HTML とリンクは文字
     // 属性の値の中の &quot;onmouseover= は文字のまま（assertInert が属性の名前で確かめる）
 });
 
-test('renderHumanWaitsHtml / renderHumanWaitCell: 題名と URL を差しこまない', () => {
+test('renderHumanWaitsHtml: 題名と URL を差しこまない', () => {
     const reasons = HUMAN_WAIT_REASONS;
     for (const u of BAD_URLS) {
         const items = reasons.map((r, i) => ({ issue: i + 1, title: EVIL_ATTR, waitReason: r.key, waitUrl: u, url: u }));
         assertInert(renderHumanWaitsHtml(items, reasons), `waits ${u}`);
-        for (const it of items) assertInert(renderHumanWaitCell(it, reasons), `cell ${u}`);
     }
-    const ok = renderHumanWaitCell({ issue: 1, waitReason: reasons[0].key, url: 'https://github.com/o/r/issues/1' }, reasons);
+    const ok = renderHumanWaitsHtml([{ issue: 1, waitReason: reasons[0].key, url: 'https://github.com/o/r/issues/1' }], reasons);
     assert.match(ok, /href="https:\/\/github\.com\/o\/r\/issues\/1"/);
 });
 
