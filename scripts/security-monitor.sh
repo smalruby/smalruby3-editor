@@ -3,10 +3,10 @@
 #
 # GitHub Pages subdomain takeover defense check.
 #
-# 13 checks against the smalruby org's GitHub Pages exposure:
+# 12 checks against the smalruby org's GitHub Pages exposure:
 #   - DNS verification TXT (2 domains)
 #   - CAA records (smalruby.app: 6 entries, smalruby.jp: 2 entries)
-#   - Pages settings (5 repos × https_enforced + cname'd repos × protected_domain_state)
+#   - Pages settings (4 repos × https_enforced + cname'd repos × protected_domain_state)
 #   - Content sanity (2 URLs × "smalruby" string presence)
 #
 # Usage (local):
@@ -23,7 +23,7 @@
 #                Locally, gh auth login covers this; do not set unless overriding.
 #
 # Exit codes:
-#   0  all 13 checks passed
+#   0  all 12 checks passed
 #   1  one or more checks failed (details on stdout and in ERROR_FILE)
 #   2  required dependency missing (gh / dig / curl / jq)
 #
@@ -145,7 +145,8 @@ check_caa smalruby.jp \
 echo ""
 
 echo "=== Layer 1+2: Pages settings (verified + https_enforced) ==="
-check_pages smalruby.app yes
+# smalruby.app is served from CloudFront; its Pages site is disabled (#2010). The verified
+# domain and the TXT record above stay, so other accounts still cannot claim it.
 check_pages smalruby.github.com yes
 check_pages smalruby3-editor no
 check_pages smalruby3-gui no

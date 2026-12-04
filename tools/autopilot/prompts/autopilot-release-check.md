@@ -42,6 +42,9 @@ PR=<PR の番号>
 bin/bot-gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s 'add // []' > tmp/release-check-pr-reviews-$N.json
 bin/bot-gh api "repos/$REPO/pulls/$PR/comments" --paginate | jq -s 'add // []' > tmp/release-check-pr-review-comments-$N.json
 bin/bot-gh api "repos/$REPO/issues/$PR/comments" --paginate | jq -s 'add // []' > tmp/release-check-pr-comments-$N.json
+# 書いた人のリポジトリの権限（書きこみの権限がある人のものだけを直しにする・#2900）
+tools/autopilot/bin/author-permissions "$REPO" tmp/release-check-pr-reviews-$N.json \
+  tmp/release-check-pr-review-comments-$N.json tmp/release-check-pr-comments-$N.json > tmp/release-check-permissions-$N.json
 node -e '
 const fs = require("fs");
 const rc = require("./tools/autopilot/src/release-check");
@@ -49,7 +52,8 @@ const n = process.argv[1];
 const j = (f) => JSON.parse(fs.readFileSync(`tmp/release-check-${f}-${n}.json`, "utf8"));
 const comments = j("comments");
 const handled = rc.handledPrFeedbackRefs({ epic: Number(n), existingBodies: j("subs").map((s) => s.body), comments });
-const pr = rc.selectPrFeedback({ reviews: j("pr-reviews"), reviewComments: j("pr-review-comments"), issueComments: j("pr-comments"), handled });
+const pr = rc.selectPrFeedback({ reviews: j("pr-reviews"), reviewComments: j("pr-review-comments"), issueComments: j("pr-comments"), handled,
+  permissions: j("permissions") });
 fs.writeFileSync(`tmp/release-check-pr-feedback-${n}.json`, JSON.stringify(pr, null, 2));
 console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedback: pr.length }), prFeedback: pr.length }));
 ' "$N"
@@ -86,13 +90,14 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 - `{"mode":"result","round":N}` → **2. 結果を受ける**（その round のモニターか確認ページの結果。PR のまだ受けていないレビュー・コメントも一緒に受ける）
 - `{"mode":"result","round":N,"prOnly":true}` → **2. 結果を受ける**（PR のレビュー・コメントだけ。`review` は null。
   `round` は、受けたあとに続ける観点の round）
-- 読むのは**人間の**ものだけ（Bot のまとめ・CI のプレビューのコメントは `selectPrFeedback` が除く）。
+- 読むのは**書きこみの権限がある人間の**ものだけ（Bot のまとめ・CI のプレビューのコメント・外部の人のものは
+  `selectPrFeedback` が除く・#2900）。
   段に入る合図はトラッカーの 🙋 を外したときだけ（PR の 🙋 は合図にしない）。子が残っているあいだに書かれた
   レビューも、ここで未対応のものとして拾う。
 
 ## 1. 観点をまとめる（collect）
 
-1. **topic → develop の PR**: 0. で見つけたもの（本文が要るなら `gh pr view <番号> --json body`）。
+1. **topic → develop の PR**: 0. で見つけたもの（本文が要るなら `bin/bot-gh pr view <番号> --json body`）。
    無ければプレビューの URL は「無し」と書き、観点だけをまとめる（PR を作らない）。
 2. **プレビューの URL**: PR の本文・コメントの `https://preview.smalruby.app/<slug>/`。無ければ
    `node scripts/preview-slug.mjs <topic ブランチ>` の規則で作る（スクリプトの使い方はファイルの先頭を読む）。
@@ -100,7 +105,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    プレビューが作られない）:
 
    ```bash
-   GH_TOKEN="$(bin/bot-token)" tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO"
+   tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO"
    # → {"ready":true|false,"state":"conflict|no-ci|building|failed|missing|ready","text":"...","line":"...","url":"..."}
    ```
 
@@ -140,7 +145,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
-     （`gh api -X PATCH repos/$REPO/issues/comments/<id> -F body=@<file>`）。
+     （`bin/bot-gh api -X PATCH repos/$REPO/issues/comments/<id> -F body=@<file>`）。
    - トークンの値を書かない（ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>` とキー名で書く）。
 5. **確認ページ**を作る（2 回目からは同じ URL を更新する）。ページの形はテンプレートが正で、足すのはデータだけ:
 
@@ -189,7 +194,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
    - 本文の行頭に `autopilot-base: <topic ブランチ>`、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
      観点の内容・人間のメモ・確かめ方（DoD）を書く。
-   - EPIC の sub-issue にする（`gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、
+   - EPIC の sub-issue にする（`bin/bot-gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、
      `🤖 autopilot` ラベル。Project のフィールド（Kind=Issue・Sprint Backlog）は daemon が `createdSubIssues` から入れる。
    - **全体のコメント**（`plan.comment`）は読んで、直してほしいことなら同じように sub-issue を作る（point は `C`。
      `plan.commentDone` が true なら作ってある）。感想だけなら作らない。
@@ -212,7 +217,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    書いた `autopilot-release-pr-seen` の行を消さずに残し、新しい ref を足す。
    - **全部 OK のとき**は、1 行目の目印を `releaseResultMarker(round, {allOk: true, pr, head})` で作る
      （`<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->`）。`head` は topic → develop の PR の
-     いまの head の SHA（`GH_TOKEN="$(bin/bot-token)" gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid`）。
+     いまの head の SHA（`bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid`）。
      モニターの「develop へマージする」は、この SHA と PR の head が同じときだけマージする（確かめた中身と違うものをマージしない）。
      PR が無いときは `pr` と `head` を省く（モニターからはマージできない）。
    - **`prOnly` のときは `autopilot-release-result` の目印を書かない**（書くと、その round のモニターの結果をあとで

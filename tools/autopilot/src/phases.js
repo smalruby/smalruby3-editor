@@ -17,6 +17,41 @@ const { questionListErrors } = require('./contract');
 const DEFAULT_CLAUDE_COMMAND =
     'claude --permission-mode acceptEdits --allowedTools Bash Edit Read Glob Grep WebFetch';
 
+/**
+ * worker に渡さない、人間の個人のトークンの環境変数（#2908・脅威 T6）。
+ * daemon は読み取りに個人のトークンを使う（`project.readToken()`）が、worker は書きこみも読み取りも
+ * `bin/bot-gh`（Bot のトークン）で足りる。worker は公開リポジトリの文を読んで動くので、操られたときに
+ * 人間の権限（private のリポジトリなど）へ届かないよう、環境から外す。
+ */
+const PERSONAL_TOKEN_ENV_KEYS = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN', 'AUTOPILOT_READ_TOKEN']);
+
+/**
+ * 端末へ渡す worker の環境から、個人のトークンを落とす（純粋関数・#2908）。
+ * @param {object} [env] 渡そうとした環境
+ * @returns {object} 個人のトークンを除いた新しいオブジェクト
+ */
+function workerLaunchEnv(env) {
+    const out = {};
+    for (const [k, v] of Object.entries(env || {})) {
+        if (!PERSONAL_TOKEN_ENV_KEYS.includes(k)) out[k] = v;
+    }
+    return out;
+}
+
+/**
+ * worker の起動コマンドを `env -u ...` で包む（純粋関数・#2908）。
+ * tmux の server・herdr の server は daemon の環境（個人のトークン入り）を受け継いでおり、
+ * `-e` / `--env` で足さなくても pane に入る。そのため、起動の 1 か所で必ず外す（空にするのでなく消す。
+ * 空の `GH_TOKEN` だと gh が保存済みの認証へ黙って戻るため・#2534）。
+ * @param {string} command 起動コマンド（シェルの 1 行）
+ * @returns {string} 包んだコマンド（空ならそのまま）
+ */
+function workerLaunchCommand(command) {
+    if (!command) return command;
+    const unset = PERSONAL_TOKEN_ENV_KEYS.map((k) => `-u ${k}`).join(' ');
+    return `env ${unset} ${command}`;
+}
+
 /** 既定のベースブランチ（PR 先・worktree 分岐元） */
 const DEFAULT_BASE_BRANCH = 'develop';
 
@@ -702,6 +737,8 @@ function addressReviewMarker(reviewIds, instructionIds) {
 function collectHandledIds(comments, group) {
     const out = new Set();
     for (const c of comments || []) {
+        // autopilot の Bot の目印だけを見る（外部の人の偽の「対応済み」で指示を消させない・#2900）
+        if (!isAutopilotMarkerComment(c)) continue;
         const body = (c && c.body) || '';
         for (const m of body.matchAll(ADDRESS_REVIEW_MARKER_RE)) {
             for (const id of String(m[group] || '').split(',')) {
@@ -742,14 +779,14 @@ const MONITOR_INSTRUCTION_MARKER = '<!-- autopilot-monitor-instruction -->';
 const MAX_MONITOR_INSTRUCTION = 4000;
 
 /**
- * コメントがモニターの指示コメントか（純粋関数・#2415）。目印があり、書いたのが Bot であること
- * （user が無い形 = daemon の listIssueComments のときは目印だけで見る）。
+ * コメントがモニターの指示コメントか（純粋関数・#2415）。目印があり、書いたのが autopilot の Bot であること
+ * （書いた人の無いもの・ほかの bot のものは指示にしない・#2900）。
  * @param {{body?:string, user?:object}} comment
  * @returns {boolean}
  */
 function isMonitorInstructionComment(comment) {
     if (!comment || !String(comment.body || '').includes(MONITOR_INSTRUCTION_MARKER)) return false;
-    return comment.user === undefined || isBotUser(comment.user);
+    return isAutopilotBot(comment.user);
 }
 
 /**
@@ -843,6 +880,226 @@ function isBotUser(user) {
 }
 
 /**
+ * autopilot の Bot の login（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
+ * REST は `<slug>[bot]`、GraphQL の author は `<slug>` なので、比べるときは `[bot]` を外す。
+ */
+const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
+
+/**
+ * autopilot の Bot の数値の id（REST の `user.id`・GraphQL の `databaseId`）。login の名前だけだと、
+ * 同じ名前の User（`smalruby3-editor-bot`）を取った外部の人が Bot になりすませるので、id が分かるときは id でも固定する（#2900）。
+ */
+const AUTOPILOT_BOT_ID = 297607354;
+
+/**
+ * このリポジトリの CI（GitHub Actions）の login（#2900）。ブランチのプレビューの URL のコメントを書く。
+ * 目印は信じないが、ふつうのコメントは読む（DoD の引き継ぎがプレビューの URL を拾う・`extractPreviewUrl`）。
+ */
+const CI_BOT_LOGIN = 'github-actions[bot]';
+
+/** 信用するリポジトリの権限（#2900）。書きこみの権限がある人だけ。`read`・`triage`・`none` は信用しない */
+const TRUSTED_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
+
+/** コメントの目印（autopilot の機械が読む HTML コメント）の頭（#2900） */
+const AUTOPILOT_MARKER_PREFIX = '<!-- autopilot';
+
+/** login を比べる形にする（`[bot]` を外して小文字に・#2900） */
+function loginKey(login) {
+    return String(login || '').replace(/\[bot\]$/i, '').toLowerCase();
+}
+
+/**
+ * 書いた人の種類が GitHub App の bot か（純粋関数・#2900）。REST の `type` か GraphQL の `__typename` が `Bot` であること。
+ * login の `[bot]` は見ない（なりすましの判定には使えない）。種類が書かれていない形も bot とみなさない（信用しない側）。
+ * @param {{type?:string, __typename?:string}|null|undefined} user
+ * @returns {boolean}
+ */
+function isBotKind(user) {
+    if (!user) return false;
+    // REST と GraphQL の両方の欄があって食い違う形は信じない
+    if ((user.type != null && user.type !== 'Bot') || (user.__typename != null && user.__typename !== 'Bot')) return false;
+    return user.type === 'Bot' || user.__typename === 'Bot';
+}
+
+/**
+ * 書いた人の login と種類が、指定の bot のものか（純粋関数・#2900）。login だけで比べると、同じ名前の
+ * User（`smalruby3-editor-bot` など。User の login に `[bot]` は付けられないが、比べる形では `[bot]` を外す）が通るので、
+ * 種類（{@link isBotKind}）が Bot であることを必須にし、`id` が分かるときは数値の id でも比べる。
+ * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
+ * @param {string} login 比べる bot の login
+ * @param {number|null} [id] 比べる bot の数値の id（分からなければ null）
+ * @returns {boolean}
+ */
+function isBotAccount(user, login, id = null) {
+    if (!user || !user.login || !isBotKind(user)) return false;
+    if (loginKey(user.login) !== loginKey(login)) return false;
+    if (id != null) {
+        // REST は user.id が数値。GraphQL の id は node id（文字列）なので databaseId を見る
+        const n = typeof user.id === 'number' ? user.id : (user.databaseId != null ? Number(user.databaseId) : null);
+        if (n != null && n !== id) return false;
+    }
+    return true;
+}
+
+/**
+ * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type, id}` と GraphQL の
+ * `{login, __typename, databaseId}` のどちらも受ける。種類が Bot であることが必須（同じ名前の User は Bot ではない）。
+ * 書いた人が無いときは Bot とみなさない（信用しない側）。
+ * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
+ * @returns {boolean}
+ */
+function isAutopilotBot(user) {
+    return isBotAccount(user, AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID);
+}
+
+/**
+ * 書いた人がこのリポジトリの CI（GitHub Actions）か（純粋関数・#2900）。{@link isAutopilotBot} と同じく種類が Bot であることが必須。
+ * @param {object|null|undefined} user
+ * @returns {boolean}
+ */
+function isCiBot(user) {
+    return isBotAccount(user, CI_BOT_LOGIN);
+}
+
+/**
+ * 書いた人が bot（GitHub App）か（純粋関数・#2900）。REST の `type`・GraphQL の `__typename`・login の `[bot]` のどれかで見る。
+ * bot はリポジトリの権限を問い合わせても分からないので、権限では判定しない。
+ * @param {{login?:string, type?:string, __typename?:string}} user
+ * @returns {boolean}
+ */
+function isAppUser(user) {
+    return Boolean(user) && (user.type === 'Bot' || user.__typename === 'Bot' || /\[bot\]$/i.test(String(user.login || '')));
+}
+
+/**
+ * login の権限を引く（純粋関数・#2900）。`permissions` は `{login: permission}` か Map。
+ * 大文字と小文字は区別しない（GitHub の login は区別しない）。無ければ null。
+ */
+function permissionOf(permissions, login) {
+    if (!permissions || !login) return null;
+    const key = loginKey(login);
+    if (permissions instanceof Map) {
+        for (const [k, v] of permissions) if (loginKey(k) === key) return v || null;
+        return null;
+    }
+    for (const k of Object.keys(permissions)) if (loginKey(k) === key) return permissions[k] || null;
+    return null;
+}
+
+/**
+ * 信用する書き手か（純粋関数・#2900）。公開リポジトリでは誰でもコメント・レビューを書けるので、
+ * 「Bot でない = 人間」とみなさず、**このリポジトリへの書きこみの権限（admin・maintain・write）がある人**と
+ * **autopilot の Bot** だけを信用する。権限が分からない（問い合わせに失敗した・渡されていない）人は信用しない。
+ * `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。
+ * @param {{login?:string, type?:string, __typename?:string}|null|undefined} user
+ * @param {Object<string,string>|Map<string,string>} [permissions] login → 権限（`GET .../collaborators/{login}/permission`）
+ * @returns {boolean}
+ */
+function isTrustedAuthor(user, permissions) {
+    if (!user || !user.login) return false;
+    if (isAutopilotBot(user)) return true;
+    // ほかの bot（App）はリポジトリの権限を持たない（問い合わせても分からない）ので信用しない
+    if (isAppUser(user)) return false;
+    return TRUSTED_PERMISSIONS.has(String(permissionOf(permissions, user.login) || '').toLowerCase());
+}
+
+/**
+ * 目印を信じてよいコメントか（純粋関数・#2900）。autopilot の Bot が書いたものだけ（ほかの bot・外部の人が目印を写しても
+ * 信じない）。書いた人の欄が無い形（`user` が undefined・null）も信じない（信用しない側に倒す）。daemon の
+ * listIssueComments も worker が REST で読んだコメントも `user` を持つ。目印を読む関数（対応済みの印・review のまとめ・
+ * リリース確認の round）はみなこれを通す。
+ * @param {{user?:(object|null)}|null|undefined} comment
+ * @returns {boolean}
+ */
+function isAutopilotMarkerComment(comment) {
+    return Boolean(comment) && isAutopilotBot(comment.user);
+}
+
+/**
+ * 権限を問い合わせる login を選ぶ（純粋関数・#2900）。bot と書いた人の無いものは問わない（Bot は信用、
+ * ほかの bot は信用しないと決まっている）。重複は 1 つにする。
+ * @param {Array<{login?:string, type?:string, __typename?:string}|null>} users
+ * @returns {string[]}
+ */
+function permissionLoginsFor(users) {
+    const out = new Map();
+    for (const u of users || []) {
+        if (!u || !u.login) continue;
+        if (isAppUser(u)) continue;
+        const key = loginKey(u.login);
+        if (!out.has(key)) out.set(key, u.login);
+    }
+    return [...out.values()];
+}
+
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
+const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * 権限の覚え（daemon のメモリ）から、使えるものと問い合わせるものを分ける（純粋関数・#2900）。
+ * 同じ人に何度も問わない（`.claude/rules/autopilot/github-api.md`）。失敗（permission が null）は
+ * 短い時間だけ覚え、そのあいだは信用しない（失敗した人に毎 tick 問い直さない）。
+ * @param {string[]} logins
+ * @param {Map<string,{permission:(string|null), at:number}>} cache loginKey → 覚え
+ * @param {number} nowMs
+ * @param {{ttlMs?:number, failureTtlMs?:number}} [opts]
+ * @returns {{known:Object<string,(string|null)>, fetch:string[]}}
+ */
+function permissionCachePlan(logins, cache, nowMs, opts = {}) {
+    const ttl = opts.ttlMs || PERMISSION_CACHE_TTL_MS;
+    const failTtl = opts.failureTtlMs || PERMISSION_FAILURE_TTL_MS;
+    const known = {};
+    const fetch = [];
+    for (const login of logins || []) {
+        const hit = cache && cache.get(loginKey(login));
+        const age = hit ? nowMs - toMs(hit.at) : Infinity;
+        if (hit && age >= 0 && age < (hit.permission ? ttl : failTtl)) known[login] = hit.permission || null;
+        else fetch.push(login);
+    }
+    return { known, fetch };
+}
+
+/**
+ * Issue / PR のコメントのうち、daemon が読んでよいものを選ぶ（純粋関数・#2900）。
+ * - autopilot の Bot のもの: 読む（目印もここだけを信じる）
+ * - 書きこみの権限がある人・このリポジトリの CI のもの: 目印の無いものだけ読む（目印を写しても目印として扱わない）
+ * - それ以外（外部の人・ほかの bot・書いた人の無いもの）: 読まない
+ * 捨てたものは理由だけを返す（中身はログに出さない）。`upsertMarkedComment` も読んだものしか書きかえないので、
+ * 外部の人の偽の目印のコメントを書きかえ・消そうとして失敗することも無くなる。
+ * @param {Array<{id:*, body?:string, user?:object}>} comments
+ * @param {Object<string,string>|Map<string,string>} permissions
+ * @returns {{kept:object[], dropped:Array<{id:*, login:(string|null), reason:('untrusted'|'marker')}>}}
+ */
+function screenComments(comments, permissions) {
+    const kept = [];
+    const dropped = [];
+    for (const c of comments || []) {
+        if (!c) continue;
+        const user = c.user || null;
+        if (isAutopilotBot(user)) { kept.push(c); continue; }
+        const trusted = isTrustedAuthor(user, permissions) || isCiBot(user);
+        const login = (user && user.login) || null;
+        if (!trusted) { dropped.push({ id: c.id, login, reason: 'untrusted' }); continue; }
+        if (String(c.body || '').includes(AUTOPILOT_MARKER_PREFIX)) { dropped.push({ id: c.id, login, reason: 'marker' }); continue; }
+        kept.push(c);
+    }
+    return { kept, dropped };
+}
+
+/**
+ * 捨てた書きこみのログの 1 行（純粋関数・#2900）。中身は出さない（誰の・何番の・なぜだけ）。
+ * @param {string} where `#123 comments` のような場所
+ * @param {Array<{id:*, login:(string|null), reason:string}>} dropped
+ * @returns {string|null} 捨てたものが無ければ null
+ */
+function untrustedLogLine(where, dropped) {
+    if (!dropped || !dropped.length) return null;
+    const parts = dropped.map((d) => `${d.login || '(unknown)'}:${d.id}${d.reason === 'marker' ? '(目印)' : ''}`);
+    return `${where}: 信用しない書き手のため読まなかった ${dropped.length} 件 [${parts.join(', ')}]`;
+}
+
+/**
  * address-review が対応する Request changes レビューを選ぶ（純粋関数）。
  *
  * 人間ゲート（Review / DoD）を開いたときに address-review が扱うのは、**人間が Request changes で
@@ -851,12 +1108,15 @@ function isBotUser(user) {
  * @param {Array<{id:number, state:string, user?:{login?:string,type?:string}, submitted_at?:string}>} reviews
  *   PR のレビュー（REST `pulls/<n>/reviews`）
  * @param {Array<{body?: string}>} comments PR の会話コメント（対応済みマーカーを探す）
+ * @param {Object<string,string>|Map<string,string>} [permissions] login → リポジトリの権限（#2900）。
+ *   書きこみの権限がある人のレビューだけを選ぶ（外部の人の Request changes は読まない）。渡さなければ誰も信用しない
  * @returns {Array<object>} submitted_at の古い順
  */
-function selectRequestedReviews(reviews, comments) {
+function selectRequestedReviews(reviews, comments, permissions) {
     const handled = handledReviewIds(comments);
     return (reviews || [])
-        .filter((r) => r && r.state === 'CHANGES_REQUESTED' && !isBotUser(r.user) && !handled.has(Number(r.id)))
+        .filter((r) => r && r.state === 'CHANGES_REQUESTED' && !isBotUser(r.user) && isTrustedAuthor(r.user, permissions)
+            && !handled.has(Number(r.id)))
         .sort((a, b) => toMs(a.submitted_at) - toMs(b.submitted_at));
 }
 
@@ -2870,7 +3130,8 @@ function countReviewFindings(comments) {
     const counts = { Must: 0, Question: 0, FYI: 0 };
     const seen = new Set();
     for (const c of comments || []) {
-        for (const f of parseReviewFindings(c && c.body)) {
+        if (!isAutopilotMarkerComment(c)) continue;
+        for (const f of parseReviewFindings(c.body)) {
             if (f.id) {
                 if (seen.has(f.id)) continue;
                 seen.add(f.id);
@@ -2972,7 +3233,8 @@ function parseReviewFindingsRound(body) {
 function nextReviewFindingsRound(comments) {
     let max = 0;
     for (const c of comments || []) {
-        const round = parseReviewFindingsRound(c && c.body);
+        if (!isAutopilotMarkerComment(c)) continue;
+        const round = parseReviewFindingsRound(c.body);
         if (round && round > max) max = round;
     }
     return max + 1;
@@ -2985,7 +3247,7 @@ function nextReviewFindingsRound(comments) {
  * @returns {object|null}
  */
 function findReviewFindingsComment(comments, round) {
-    return (comments || []).find(c => parseReviewFindingsRound(c && c.body) === round) || null;
+    return (comments || []).find(c => isAutopilotMarkerComment(c) && parseReviewFindingsRound(c.body) === round) || null;
 }
 
 /**
@@ -3056,7 +3318,8 @@ function collectIdentifiedFindings(comments) {
     const out = [];
     const seen = new Set();
     for (const c of comments || []) {
-        for (const f of parseReviewFindings(c && c.body)) {
+        if (!isAutopilotMarkerComment(c)) continue;
+        for (const f of parseReviewFindings(c.body)) {
             if (f.id && !seen.has(f.id)) {
                 seen.add(f.id);
                 out.push(f);
@@ -3354,118 +3617,19 @@ function authRecoveryPatch(state) {
  * モニタ・/status に出す認証まわりの案内の種類を決める（純粋関数・#1510）。
  * - `starting`: 起動中で Project 情報を取っている（認証エラーは無い）
  * - `boot-rate-limit`: 起動待ちで、GitHub のレート制限が戻るのを待っている（#2384）
- * - `boot-sso`: 起動待ちで SSO ログインが要る
- * - `boot-not-sso`: 起動待ちで、SSO ログインは通ったのに bot トークンが取れない（鍵・App の設定など）
- * - `auth`: 稼働中の認証失効（従来の auto-pause）
- * - `sso-wrong-user`: コンテナ用でないユーザー（管理者）で SSO を承認したので、ログアウトした（#2927）
+ * - `boot-auth`: 起動待ちで、Bot のトークンが取れない（鍵のファイル・GitHub App の設定など）
+ * - `auth`: 稼働中に Bot のトークンが取れなくなった（従来の auto-pause）
  * - null: 案内なし
- * @param {{booting?: boolean, authError?: (string|null), bootSsoDone?: boolean, ssoWrongUser?: (object|null)}} state
- * @returns {('starting'|'boot-rate-limit'|'boot-sso'|'boot-not-sso'|'auth'|'sso-wrong-user'|null)}
+ * @param {{booting?: boolean, authError?: (string|null), bootWait?: (object|null)}} state
+ * @returns {('starting'|'boot-rate-limit'|'boot-auth'|'auth'|null)}
  */
 function authNoticeKind(state) {
     const s = state || {};
-    // #2927: コンテナ用でないユーザーで承認された（ログアウト済み）。起動待ちでもこれを先に見せる
-    if (s.ssoWrongUser) return 'sso-wrong-user';
     if (s.booting) {
         if (!s.authError) return s.bootWait && s.bootWait.reason === 'rate-limit' ? 'boot-rate-limit' : 'starting';
-        return s.bootSsoDone ? 'boot-not-sso' : 'boot-sso';
+        return 'boot-auth';
     }
     return s.authError ? 'auth' : null;
-}
-
-/**
- * コンテナの SSO で承認してよいロール（permission set）の既定（#2927）。
- * 2026-12-04 から、コンテナの AWS は Bot の鍵だけを読めるユーザーでログインする
- * （管理者の作業はホスト・`.claude/rules/host-handoff.md`）。
- */
-const DEFAULT_SSO_EXPECTED_ROLE = 'SmalrubyBotKeyReader';
-
-/** コンテナ用の SSO ユーザーの名前（案内の文に使う・#2927） */
-const SSO_CONTAINER_USER = 'smalruby-devcontainer';
-
-/**
- * 期待するロールの設定値（env `AUTOPILOT_SSO_EXPECTED_ROLE`）を解く純粋関数（#2927）。
- * 未設定は既定。空・`off`・`none` は「確かめない」（別の AWS 組織で動かす fork 向け）で null。
- * @param {string|null|undefined} value
- * @returns {string|null}
- */
-function ssoExpectedRoleFrom(value) {
-    if (value == null) return DEFAULT_SSO_EXPECTED_ROLE;
-    const v = String(value).trim();
-    if (!v || /^(off|none)$/i.test(v)) return null;
-    return v;
-}
-
-/**
- * `aws sts get-caller-identity` の Arn から SSO のロール（permission set）の名前を取る純粋関数（#2927）。
- * SSO のロールは `assumed-role/AWSReservedSSO_<permission set>_<hex>/<user>` の形。
- * @param {string|null|undefined} arn
- * @returns {string|null}
- */
-function ssoRoleFromArn(arn) {
-    const m = String(arn || '').match(/:assumed-role\/AWSReservedSSO_(.+)_[0-9a-fA-F]+\//);
-    return m ? m[1] : null;
-}
-
-/**
- * ログインしたのがコンテナ用のユーザーかを判定する純粋関数（#2927・脅威 T12）。
- * device code の承認は、ブラウザに残った管理者のサインインでも通ってしまう。管理者で入ると
- * root の worker から管理者のロールを取れるので、次のどれかなら `wrong`（ログアウトする）:
- * - `role`: いまのロールが期待するものでない
- * - `extra-roles`: SSO のトークンで期待するロール以外も取れる（ロールを切りかえれば管理者を取れる）
- * - `forbidden`: 期待するロールを持たないユーザー（GetRoleCredentials が ForbiddenException）
- * 失効・ネットワーク断のように判断できないとき、ロールの一覧を取れないときは `unknown`
- * （ログアウトしない・ok として覚えずに次の確かめで確かめ直す）。
- * @param {{expectedRole: (string|null), arn?: (string|null), identityError?: (string|null), roles?: (string[]|null)}} input
- * @returns {{status: ('ok'|'wrong'|'unknown'), reason?: string, role?: (string|null), extraRoles?: string[]}}
- */
-function ssoIdentityVerdict(input) {
-    const { expectedRole, arn, identityError, roles } = input || {};
-    if (!expectedRole) return { status: 'ok' };
-    const role = ssoRoleFromArn(arn);
-    const extraRoles = Array.isArray(roles) ? roles.filter((r) => r && r !== expectedRole) : [];
-    if (arn && role !== expectedRole) return { status: 'wrong', reason: 'role', role, extraRoles };
-    if (extraRoles.length) return { status: 'wrong', reason: 'extra-roles', role, extraRoles };
-    if (!arn && /ForbiddenException|No access/i.test(String(identityError || ''))) {
-        return { status: 'wrong', reason: 'forbidden', role: null, extraRoles };
-    }
-    if (!arn) return { status: 'unknown' };
-    // ロールの一覧が取れないと、管理者が期待するロールも持っているときに見逃す。ok として覚えずに確かめ直す
-    if (!Array.isArray(roles)) return { status: 'unknown', reason: 'roles-unknown', role };
-    return { status: 'ok', role };
-}
-
-/**
- * SSO のユーザーを確かめ直すかを決める純粋関数（#2927）。aws CLI は重いので、SSO の
- * アクセストークン（`key` はその要約）が変わったときだけ確かめる。
- * - `skip`: トークンが無い（まだログインしていない）。確かめるものが無い
- * - `reuse`: 前の判定を使う。ちがうユーザーでログアウトしたあと（key=null）も、人間が承認し直すまで持ち続ける
- * - `verify`: 確かめる（新しいトークン・前は判断できなかった）
- * @param {{key: (string|null), status: string}|null} prev 前の判定
- * @param {string|null} key いまのトークンの要約
- * @returns {('skip'|'reuse'|'verify')}
- */
-function ssoCheckAction(prev, key) {
-    if (!key) return prev && prev.status === 'wrong' && !prev.key ? 'reuse' : 'skip';
-    if (prev && prev.key === key && prev.status !== 'unknown') return 'reuse';
-    return 'verify';
-}
-
-/**
- * ちがうユーザーで承認されたときにモニタへ出す文（#2927）。
- * @param {{reason?: string, role?: (string|null), extraRoles?: string[]}} verdict
- * @param {string} [expectedRole]
- * @returns {string}
- */
-function ssoWrongUserMessage(verdict, expectedRole = DEFAULT_SSO_EXPECTED_ROLE) {
-    const v = verdict || {};
-    let detail;
-    if (v.reason === 'role') detail = `ロール ${v.role || '不明'}`;
-    else if (v.reason === 'extra-roles') detail = `${expectedRole} 以外に取れるロール: ${(v.extraRoles || []).join(', ')}`;
-    else detail = `${expectedRole} のロールがありません`;
-    return `管理者のユーザーで承認されました（${detail}）。コンテナに管理者のログインを残さないため、ログアウトしました。` +
-        `「🔐 再接続（SSO ログイン）」を押し、ブラウザのプライベートウィンドウで認証ページを開いて、` +
-        `${SSO_CONTAINER_USER} として承認し直してください。`;
 }
 
 /**
@@ -3485,7 +3649,7 @@ const BOT_TOKEN_UNAVAILABLE = 'BOT_TOKEN_UNAVAILABLE';
 function botTokenFromOutput(stdout) {
     const token = String(stdout || '').trim();
     if (!token || token === BOT_TOKEN_UNAVAILABLE) {
-        throw new Error('bot-token: Bot のトークンが取れません（aws sso login --sso-session smalruby --use-device-code）');
+        throw new Error('bot-token: Bot のトークンが取れません（~/.config/smalruby-bot/private-key.pem と bin/bot-token --whoami を確認）');
     }
     return token;
 }
@@ -4649,18 +4813,36 @@ function selectHitlActivityTargets(items, opts = {}) {
 }
 
 /**
+ * まだ対応していない Request changes のうち、書いた人の権限が分からない（問い合わせに失敗した）ものを選ぶ（純粋関数・#2900）。
+ * 指示としては読まない（{@link selectRequestedReviews} が除く）が、自動マージでは「人間の Request changes かもしれない」ので
+ * 見落とさずに待つ（一時的な失敗で、人間の Request changes を飛ばしてマージしない）。
+ * @param {Array<{id:number, state:string, user?:{login?:string,type?:string}}>} reviews
+ * @param {Array<{body?:string, user?:object}>} comments 対応済みの印を探す PR の会話コメント
+ * @param {Object<string,(string|null)>|Map<string,(string|null)>} [permissions]
+ * @returns {Array<object>}
+ */
+function unknownAuthorRequestedReviews(reviews, comments, permissions) {
+    const handled = handledReviewIds(comments);
+    return (reviews || []).filter((r) => r && r.state === 'CHANGES_REQUESTED' && r.user && r.user.login
+        && !isBotUser(r.user) && permissionOf(permissions, r.user.login) === null && !handled.has(Number(r.id)));
+}
+
+/**
  * Issue / PR の timeline（GraphQL の timelineItems と labels）を、判定に使う形にする（純粋関数・#2719）。
- * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）で見る。
+ * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）と、
+ * リポジトリへの書きこみの権限（{@link isTrustedAuthor}・#2900）で見る。
  * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ labels{nodes{name}}, timelineItems{nodes} }`
+ * @param {Object<string,string>|Map<string,string>} [permissions] author の login → 権限。無い人は人間とみなさない
  * @returns {{hitl:boolean, events:Array<{type:string, at:number, human?:boolean, url?:(string|null), state?:(string|null)}>}|null}
  */
-function normalizeHitlTimeline(node) {
+function normalizeHitlTimeline(node, permissions) {
     if (!node) return null;
     const labels = ((node.labels && node.labels.nodes) || []).map((l) => l && l.name);
     const events = [];
     for (const n of (node.timelineItems && node.timelineItems.nodes) || []) {
         if (!n) continue;
-        const human = Boolean(n.author && n.author.__typename === 'User');
+        // 書きこみの権限がある人だけを「人間が答えた」とみなす（外部の人のコメントで知らせない・#2900）
+        const human = Boolean(n.author && n.author.__typename === 'User' && isTrustedAuthor(n.author, permissions));
         if (n.__typename === 'LabeledEvent') {
             if (n.label && n.label.name === HITL_LABEL) events.push({ type: 'labeled', at: toMs(n.createdAt) });
         } else if (n.__typename === 'IssueComment') {
@@ -4872,6 +5054,9 @@ module.exports = {
     PROMPT_DIR,
     phasePromptCommand,
     DEFAULT_CLAUDE_COMMAND,
+    PERSONAL_TOKEN_ENV_KEYS,
+    workerLaunchEnv,
+    workerLaunchCommand,
     DEFAULT_BASE_BRANCH,
     parseBaseBranch,
     parseAfterIssues,
@@ -4908,6 +5093,24 @@ module.exports = {
     MONITOR_INSTRUCTION_MARKER,
     MAX_MONITOR_INSTRUCTION,
     isMonitorInstructionComment,
+    AUTOPILOT_BOT_LOGIN,
+    AUTOPILOT_BOT_ID,
+    CI_BOT_LOGIN,
+    TRUSTED_PERMISSIONS,
+    AUTOPILOT_MARKER_PREFIX,
+    PERMISSION_CACHE_TTL_MS,
+    PERMISSION_FAILURE_TTL_MS,
+    loginKey,
+    isAutopilotBot,
+    isCiBot,
+    isBotKind,
+    isAutopilotMarkerComment,
+    permissionOf,
+    isTrustedAuthor,
+    permissionLoginsFor,
+    permissionCachePlan,
+    screenComments,
+    untrustedLogLine,
     monitorInstructionText,
     renderMonitorInstructionComment,
     selectMonitorInstructions,
@@ -4917,6 +5120,7 @@ module.exports = {
     reviewFindingsView,
     handledReviewIds,
     selectRequestedReviews,
+    unknownAuthorRequestedReviews,
     extractCommentRefs,
     toMs,
     progressOnMerge,
@@ -4946,13 +5150,6 @@ module.exports = {
     botTokenFromOutput,
     authRecoveryPatch,
     authNoticeKind,
-    DEFAULT_SSO_EXPECTED_ROLE,
-    SSO_CONTAINER_USER,
-    ssoExpectedRoleFrom,
-    ssoRoleFromArn,
-    ssoIdentityVerdict,
-    ssoCheckAction,
-    ssoWrongUserMessage,
     DEFAULT_WATCHDOG,
     AUTOPILOT_LABEL,
     HITL_LABEL,

@@ -42,7 +42,6 @@ const MONITOR_OPERATIONS = [
     { op: 'pause', label: '一時停止する', background: false },
     { op: 'resume', label: '再開する', background: false },
     { op: 'force-resume', label: '強制再開する', background: false },
-    { op: 'reauth', label: '再接続する', background: false },
     { op: 'scheduler', label: '並列の上限を変える', background: false },
     { op: 'blocked/answer', label: '止まっている worker に答える', background: false },
     { op: 'tasks/run', label: 'タスクをいま実行する', background: false },
@@ -97,7 +96,7 @@ function opUrl(op, o) {
 function opKeyForControl(c) {
     const x = c || {};
     if (x.opKey) return String(x.opKey);
-    const ids = { ticknow: 'tick', refreshboard: 'refresh', csmake: 'current-status', pause: 'pause', resume: 'resume', reauthbtn: 'reauth' };
+    const ids = { ticknow: 'tick', refreshboard: 'refresh', csmake: 'current-status', pause: 'pause', resume: 'resume' };
     if (x.id && ids[x.id]) return ids[x.id];
     const issue = x.issue === undefined || x.issue === null || x.issue === '' ? null : Number(x.issue);
     const acts = { delegate: 'delegate', 'rel-collect': 'delegate', 'ans-go': 'answer', 'ans-rec': 'answer', 'ans-save': 'answer' };

@@ -107,7 +107,11 @@ jobs:
     needs: select
     if: needs.select.outputs.projects != '[]'
     runs-on: ubuntu-26.04
-    environment: stg
+    # PR のブランチのコードを AWS のデプロイのロールで動かすので、人間の承認を挟む。Environment `stg-infra` は
+    # 承認者（Required reviewers）を持ち、AWS 側の信頼条件も sub = repo:smalruby/smalruby3-editor:environment:stg-infra。
+    # stg の .env（INFRA_STG_DOTENV_*）もこの Environment の Secrets に置く。プレビューの `stg` とは分ける
+    # （プレビューは PR ごとに動くので承認を挟まない）。autopilot の脅威の洗い出し（2026-12-04）の T11。
+    environment: stg-infra
     strategy:
       fail-fast: false
       matrix:

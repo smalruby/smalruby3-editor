@@ -19,8 +19,8 @@ sentinel="BOT_TOKEN_UNAVAILABLE"
 if ! token="$("${here}/bot-token")" || [[ -z "${token}" || "${token}" == "${sentinel}" ]]; then
   cat >&2 <<'EOF'
 bot-gh: Bot のトークンが取れないので gh を実行しません（個人の名義で動かさないため）。
-  直し方: aws sso login --sso-session smalruby --use-device-code
-  確認:   bin/bot-token --whoami
+  確認:   ls -l ~/.config/smalruby-bot/private-key.pem && bin/bot-token --whoami
+  直し方: 鍵が無い・替えたときは、人間が新しい鍵を置く（docs/github-app-bot/README.md の「鍵のローテーション」）
 EOF
   exit 1
 fi

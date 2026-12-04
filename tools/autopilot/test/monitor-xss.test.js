@@ -119,14 +119,10 @@ test('モニターのクライアント: 表の Issue・PR のリンクは https
     }
 });
 
-test('モニターのクライアント: ⋯ のメニュー・現在地・認証・プレビューの href は safeHref を通す', () => {
+test('モニターのクライアント: ⋯ のメニュー・現在地・プレビューの href は safeHref を通す', () => {
     assert.match(pickSrc('openMenu'), /href="' \+ esc\(safeHref\(e\.href\)\)/);
     assert.match(pickSrc('renderCurrentStatus'), /a\.href = safeHref\(s\.url\)/);
-    assert.match(script, /href="' \+ esc\(safeHref\(R\.completeUrl \|\| R\.url\)\)/);
     assert.match(script, /href="' \+ esc\(safeHref\(j\.check\.previewUrl\)\)/);
-    assert.match(script, /const target = r && safeHref\(r\.completeUrl \|\| r\.url\)/);
-    // onclick の中の JS の文字列は、HTML のエスケープだけでは守れない（属性の値は &quot; が " に戻る）。JSON にしてから esc する
-    assert.match(script, /copyText\(' \+ esc\(JSON\.stringify\(String\(R\.code\)\)\) \+ '\)/);
 });
 
 test('現在地のページ（テンプレート）: リンクは https だけ', () => {
