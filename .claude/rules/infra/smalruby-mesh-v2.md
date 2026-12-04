@@ -53,6 +53,7 @@ docker compose run --rm infra npm run -w /app infra:mesh-v2:deploy
 | `MESH_POLLING_INTERVAL_SECONDS` | Polling モードの周期（既定 2） |
 | `APPSYNC_CUSTOM_DOMAIN` | カスタムドメイン上書き。`false` で無効化 |
 | `ROUTE53_PARENT_ZONE_NAME` | 親ゾーン（既定 `api.smalruby.app`） |
+| `ROUTE53_EXTRA_ZONE_NAME` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（既定 `smalruby.app`、`false` で書かない）。証明書は us-east-1 なので、検証 CNAME も us-east-1 の DescribeCertificate で読む |
 
 Copy `.env.example` to `.env` inside `infra/smalruby-mesh-v2/` for local values.
 
@@ -93,6 +94,10 @@ AppSync JavaScript resolvers (`js/resolvers/`, `js/functions/`) handle most oper
   （handler の fieldName case 分岐。エラーは rescue せず AppSync に伝播させる方針）。
 - カスタムドメインの ACM 証明書は **us-east-1** に発行する（AppSync の要件。HTTP API
   プロジェクトのリージョン内 `acm.Certificate` と異なる）。
+- CDK の Jest は `test/`（mesh-v2 のテスト）と `lambda/tests/`（`infra/shared` のコピー）の 2 か所にある。
+  `lib/cors-origins.ts` は共有のコピーとして置かれるだけで、mesh-v2 は使っていない。
+  ⚠️ `ci-infra.yml` に mesh-v2 の `npm test`（Jest）のジョブは無い（CI は build と `APPSYNC_CUSTOM_DOMAIN=false` の synth だけ）。
+  CDK を変えたら、手元で `npx jest` を流す。
 
 ## TDD Workflow
 

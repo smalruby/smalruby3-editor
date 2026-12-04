@@ -59,7 +59,7 @@ describe('ExtraZoneRecords', () => {
   const account = '123456789012';
   const region = 'ap-northeast-1';
 
-  const synth = () => {
+  const synth = (certificateRegion?: string) => {
     const app = new cdk.App({
       context: {
         [`hosted-zone:account=${account}:domainName=smalruby.app:region=${region}`]: {
@@ -82,6 +82,7 @@ describe('ExtraZoneRecords', () => {
       domainName: 'stg.rubytee.api.smalruby.app',
       target: route53.RecordTarget.fromValues('192.0.2.1'),
       certificate,
+      certificateRegion,
     });
     return Template.fromStack(stack);
   };
@@ -124,6 +125,17 @@ describe('ExtraZoneRecords', () => {
         ],
       },
     });
+  });
+
+  test('証明書のリージョンを省けば、スタックのリージョンで DescribeCertificate を呼ぶ', () => {
+    const calls = Object.values(synth().findResources('Custom::AWS'));
+    expect(JSON.stringify(calls[0].Properties)).not.toContain('\\"region\\"');
+  });
+
+  test('証明書が別のリージョン（us-east-1）にあれば、そのリージョンで DescribeCertificate を呼ぶ', () => {
+    // AppSync・CloudFront のカスタムドメインの証明書は us-east-1 に作る（mesh-v2 の DnsValidatedCertificate）。
+    const calls = Object.values(synth('us-east-1').findResources('Custom::AWS'));
+    expect(JSON.stringify(calls[0].Properties)).toContain('\\"region\\":\\"us-east-1\\"');
   });
 
   test('子のゾーンのレコードには手を付けない（親にだけ書く）', () => {

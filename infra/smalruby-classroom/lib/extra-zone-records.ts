@@ -13,6 +13,8 @@
  * 検証 CNAME も写すのは、あとで子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るように
  * するため。CloudFormation の `AWS::CertificateManager::Certificate` は検証レコードの名前と値を
  * 属性として返さないので、ACM の DescribeCertificate をカスタムリソースで呼んで読む。
+ * 証明書がスタックと別のリージョンにあるとき（AppSync の証明書は us-east-1・#2877）は
+ * `certificateRegion` を渡し、そのリージョンで呼ぶ。
  */
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as route53 from 'aws-cdk-lib/aws-route53';
@@ -61,6 +63,11 @@ export interface ExtraZoneRecordsProps {
   readonly target: route53.RecordTarget;
   /** カスタムドメインの証明書（DNS 検証・ドメインは 1 つ）。 */
   readonly certificate: acm.ICertificate;
+  /**
+   * 証明書のあるリージョン。スタックと同じなら省く。
+   * AppSync・CloudFront のカスタムドメインの証明書は us-east-1 にあるので `'us-east-1'` を渡す。
+   */
+  readonly certificateRegion?: string;
 }
 
 /** 親のゾーンに、カスタムドメインの ALIAS と証明書の検証 CNAME を足す。 */
@@ -83,6 +90,7 @@ export class ExtraZoneRecords extends Construct {
       onUpdate: {
         service: 'ACM',
         action: 'DescribeCertificate',
+        region: props.certificateRegion,
         parameters: { CertificateArn: props.certificate.certificateArn },
         physicalResourceId: cr.PhysicalResourceId.of(props.certificate.certificateArn),
         outputPaths: [VALIDATION_RECORD_NAME_PATH, VALIDATION_RECORD_VALUE_PATH],

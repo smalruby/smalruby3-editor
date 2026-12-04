@@ -346,7 +346,7 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 | `infra/shared/tests/extra-zone-records.test.ts` | `lambda/tests/extra-zone-records.test.ts` | 上のテスト |
 | `infra/shared/tests/shared-copies.test.ts` | `lambda/tests/shared-copies.test.ts` | コピーが正本と一致するかの検査 |
 
-配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`
+配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex / mesh-v2。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`
 が唯一の真実**。
 
 - **直すときは正本だけを直し、`node infra/shared/sync.js` でコピーを配る**。コピーを直接直さない。
