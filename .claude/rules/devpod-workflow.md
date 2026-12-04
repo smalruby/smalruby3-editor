@@ -1,6 +1,6 @@
 # devpod-based Development Workflow
 
-`/Users/kouji/work/smalruby/smalruby3-editor` の開発は **devpod 経由で devcontainer 内で行う** ことを基本とする。社内ガイドライン (NaCl Claude Code 利用ガイドライン v0.2) の階層 B 要件 (隔離環境推奨) に準拠するためで、Claude Code をホスト直接実行しない。
+このリポジトリの開発は **devpod 経由で devcontainer 内で行う** ことを基本とする。参考にしたガイドライン（Claude Code を隔離環境で動かす）に沿うためで、Claude Code をホスト直接実行しない。
 
 ## 前提と全体像
 
@@ -40,14 +40,14 @@ iTerm2 > Preferences > General > Selection >
 
 ### なぜ必要か
 
-NaCl ガイドライン v0.2 は「隔離環境でもネットワーク接続先を限定する (firewall で
-ドメイン allowlist 等)」を **必須要件** とする。本 devcontainer は業務 PC 上で動き、
+参考にしたガイドラインは「隔離環境でもネットワーク接続先を限定する (firewall で
+ドメイン allowlist 等)」を **必須要件** とする。本 devcontainer は開発者の PC 上で動き、
 かつ **AWS SSO の一時クレデンシャルをコンテナ内に取得** (`cdk deploy`) し、Claude も
 in-container ログインする。つまり **非公開認証情報がコンテナに到達する** ため、
 ガイドラインの考え方では firewall allowlist が必須になる。
 
 > 要件強度は階層ラベルではなく「隔離環境が到達できる資産の機微度」で決まる。
-> 顧客資産はディスク隔離で到達不能にし、非公開認証情報を持つ環境では egress を
+> 守りたい資産はディスク隔離で到達不能にし、非公開認証情報を持つ環境では egress を
 > allowlist で限定する。
 
 ### 許可している宛先 (概要)
@@ -109,9 +109,9 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 確かめてから、読むだけのトークンを渡して `devpod up` する（`devpod up` は `initialize.sh` をホストで動かすため）。
 
 ```bash
-cd ~/work/smalruby/smalruby3-editor-host
+cd path/to/smalruby3-editor-host
 git pull -q origin develop
-bin/devpod-up-checked              # 既定の workspace は ~/work/smalruby/smalruby3-editor
+bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 ```
 
 ### 3. tmux で入って作業
@@ -210,7 +210,7 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 # 必要なら mounts を編集
 
 # 4. devpod 起動（ホスト用の clone から。--workspace でこの worktree を指す）
-(cd ~/work/smalruby/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
+(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
 
 # 5. tmux で入る
 devpod ssh smalruby3-editor-<feature> -- bash -lc 'tmux new -A -s work'
@@ -241,7 +241,7 @@ cd /app && npm install
 
 ```bash
 # host で
-cd /Users/kouji/work/smalruby/smalruby3-editor    # main checkout に戻る
+cd path/to/smalruby3-editor    # main checkout に戻る
 devpod delete smalruby3-editor-<feature>           # devpod workspace を削除
 git worktree remove ../smalruby3-editor-<feature>  # worktree を削除
 git branch -d <type>/<feature>                     # ブランチ削除 (merge 済みなら)
@@ -397,7 +397,7 @@ Debian のリポジトリ（`deb.debian.org` / `security.debian.org`）は allow
 
 ## 参考
 
-- 利用ポリシー: NaCl Claude Code 利用ガイドライン v0.2 §3-2
+- 利用ポリシー: 参考にしたガイドライン（Claude Code の隔離環境での利用）
 - devcontainer 設計: `.devcontainer/README.md`
 - 対話的セットアップ: `/devcontainer-setup` skill
 - 旧 worktree 手順 (compose 利用者向け): `.claude/rules/git-workflow.md` の「Git Worktree Setup」

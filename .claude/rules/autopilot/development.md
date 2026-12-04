@@ -97,7 +97,7 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   ~/.config/autopilot/settings.json（開発者ごと。env AUTOPILOT_SETTINGS で場所変更可）`。
 - `phases` はフェーズ単位 shallow merge、配列（`addDirs` / `args` 等）は**置き換え**
   （`mergeSettings`）。この挙動を変えない。
-- permission モードは **`auto`**。root では `bypassPermissions` が使えず（社内規定でも禁止）、
+- permission モードは **`auto`**。root では `bypassPermissions` が使えず（参考にしたガイドラインでも避ける）、
   `acceptEdits` は確認プロンプトで worker が停止した実績があるため。
   **`auto` のとき `--allowedTools` / `permissions.allow` を出力しない**
   （classifier が判定を握るため機能しない。`buildClaudeCommand` の `allowlistApplies` 分岐）。

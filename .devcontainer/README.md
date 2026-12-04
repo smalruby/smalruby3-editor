@@ -66,8 +66,8 @@ devpod provider add docker
 
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
 # 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
-cd ~/work/smalruby/smalruby3-editor-host
-bin/devpod-up-checked              # 既定の workspace は ~/work/smalruby/smalruby3-editor
+cd path/to/smalruby3-editor-host
+bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 
 # シェルに入る
 devpod ssh smalruby3-editor
@@ -107,7 +107,7 @@ devpod delete smalruby3-editor
 - `cdk deploy` 用の AWS SSO 一時クレデンシャル (in-container で `aws sso login`)
 - in-container でログインする Claude Code の認証
 
-NaCl の隔離ガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
+参考にした隔離のガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
 限定する」ことが必須要件。よって本 devcontainer では firewall を**既定で有効**にしている。
 
 ### 許可している宛先

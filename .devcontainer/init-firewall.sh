@@ -11,8 +11,8 @@
 #     global services) + a few small hosts resolved via dig.
 #
 # Why this exists: this container can hold non-public credentials (AWS SSO short-lived
-# tokens for `cdk deploy`, the in-container Claude login), so per the NaCl isolation
-# guideline the container's egress must be limited to known destinations.
+# tokens for `cdk deploy`, the in-container Claude login), so per the isolation guideline
+# we follow, the container's egress must be limited to known destinations.
 #
 # Fail-closed: `set -e` is intentionally NOT used — even if building the allowlist
 # partly fails, the DROP policy is still applied at the end. Broaden the allowlist via

@@ -962,7 +962,7 @@ run 中に checkout のブランチが切り替わってもプロンプト/設�
 
 worker は**非対話**で動くので、許可プロンプトで止まると運用が止まる。worker は
 **コンテナ内 root** で動くため、`bypassPermissions`（= `--dangerously-skip-permissions`）は
-使えない（root で拒否 + 社内規定でも禁止）。そこで **`--permission-mode auto`** を採用する:
+使えない（root で拒否 + 参考にしたガイドラインでも避ける）。そこで **`--permission-mode auto`** を採用する:
 
 - **`auto` モード**は AI classifier（`claude auto-mode defaults` の allow / soft_deny / hard_deny
   ルール）が **通常の開発操作を自動許可・危険操作を自動拒否**し、**対話プロンプトを基本出さない**。
