@@ -104,7 +104,8 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
     test('a row opens the values at that time and the methods it was called from (Issue #2919)', async () => {
         await loadUri(`${uri}?tab=ruby&ruby_version=2`);
         await fillInRubyProgram(METHOD_PROGRAM);
-        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
+        // The run button runs the script the cursor is in: the script that calls the method.
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 6, column: 1});');
         await clickByTestId(driver, 'ruby-toolbar-execute');
 
         await waitForRows(driver, 1);

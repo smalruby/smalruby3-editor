@@ -321,6 +321,12 @@ const RubyTab = (props) => {
     // panel under the editor (null before the first run: the panel is not shown).
     const rubyWarningsRef = useRef(null);
     const [rubyWarningRows, setRubyWarningRows] = useState(null);
+    // The keys of the rows whose values at that time are open (Issue #2919). A new run, which
+    // empties the panel, closes them.
+    const [openRubyWarningKeys, setOpenRubyWarningKeys] = useState([]);
+    useEffect(() => {
+        if (!rubyWarningRows || rubyWarningRows.length === 0) setOpenRubyWarningKeys([]);
+    }, [rubyWarningRows]);
     // The stop mode: stop the program where a check is broken, as Ruby does (Issue #2918).
     const [stopOnViolation, setStopOnViolation] = useState(loadStopOnViolation);
     const stopOnViolationRef = useRef(stopOnViolation);
@@ -889,6 +895,10 @@ const RubyTab = (props) => {
 
     const handleGoToRubyWarning = useCallback((key) => {
         if (rubyWarningsRef.current) rubyWarningsRef.current.goToRow(key);
+    }, []);
+
+    const handleToggleRubyWarningValues = useCallback((key) => {
+        setOpenRubyWarningKeys((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
     }, []);
 
     const handleSelectTarget = useCallback(
@@ -2697,7 +2707,8 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
                         [styles.editorWrapperWithRuntimePanel]: showsRubyWarnings,
-                        [styles.editorWrapperWithTallRuntimePanel]: showsRubyWarnings && isTallPanel(rubyWarningRows),
+                        [styles.editorWrapperWithTallRuntimePanel]:
+                            showsRubyWarnings && isTallPanel(rubyWarningRows, openRubyWarningKeys),
                     })}
                 >
                     <Editor
@@ -2750,7 +2761,9 @@ const RubyTab = (props) => {
                         <RubyRuntimeWarningsPanel
                             rows={rubyWarningRows}
                             editingTargetId={rubyCodeTargetId}
+                            openKeys={openRubyWarningKeys}
                             onGoToRow={handleGoToRubyWarning}
+                            onToggleValues={handleToggleRubyWarningValues}
                         />
                     </div>
                 )}
@@ -2766,7 +2779,8 @@ const RubyTab = (props) => {
             <div
                 className={classNames(styles.zoomControlsWrapper, {
                     [styles.zoomControlsOverRuntimePanel]: showsRubyWarnings,
-                    [styles.zoomControlsOverTallRuntimePanel]: showsRubyWarnings && isTallPanel(rubyWarningRows),
+                    [styles.zoomControlsOverTallRuntimePanel]:
+                        showsRubyWarnings && isTallPanel(rubyWarningRows, openRubyWarningKeys),
                 })}
             >
                 <button

@@ -5,7 +5,9 @@ import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import RubyRuntimeWarnings from '../../../src/components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
+import RubyRuntimeWarnings, {
+    isTallPanel,
+} from '../../../src/components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
 import ja from '../../../src/locales/ja';
 
 const ROWS = [
@@ -135,5 +137,13 @@ describe('RubyRuntimeWarnings', () => {
 
         fireEvent.click(getByText('▾ 値を隠す'));
         expect(container.querySelector('[data-testid="ruby-runtime-warning-details"]')).toBeNull();
+    });
+
+    test('grows to the tall panel while the values of a row are open', () => {
+        const row = { ...ROWS[0], details: { values: [], callers: [{ code: 'when_flag_clicked do', line: 1 }] } };
+        expect(isTallPanel([row], [])).toBe(false);
+        expect(isTallPanel([row], [row.key])).toBe(true);
+        expect(isTallPanel([ROWS[0]], [ROWS[0].key])).toBe(false);
+        expect(isTallPanel([row, row, row, row])).toBe(true);
     });
 });

@@ -164,6 +164,7 @@
 }
 
 .values {
+    justify-self: start;
     border-collapse: collapse;
 }
 
