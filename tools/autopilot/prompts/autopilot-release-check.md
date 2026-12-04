@@ -42,6 +42,9 @@ PR=<PR の番号>
 bin/bot-gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s 'add // []' > tmp/release-check-pr-reviews-$N.json
 bin/bot-gh api "repos/$REPO/pulls/$PR/comments" --paginate | jq -s 'add // []' > tmp/release-check-pr-review-comments-$N.json
 bin/bot-gh api "repos/$REPO/issues/$PR/comments" --paginate | jq -s 'add // []' > tmp/release-check-pr-comments-$N.json
+# 書いた人のリポジトリの権限（書きこみの権限がある人のものだけを直しにする・#2900）
+tools/autopilot/bin/author-permissions "$REPO" tmp/release-check-pr-reviews-$N.json \
+  tmp/release-check-pr-review-comments-$N.json tmp/release-check-pr-comments-$N.json > tmp/release-check-permissions-$N.json
 node -e '
 const fs = require("fs");
 const rc = require("./tools/autopilot/src/release-check");
@@ -49,7 +52,8 @@ const n = process.argv[1];
 const j = (f) => JSON.parse(fs.readFileSync(`tmp/release-check-${f}-${n}.json`, "utf8"));
 const comments = j("comments");
 const handled = rc.handledPrFeedbackRefs({ epic: Number(n), existingBodies: j("subs").map((s) => s.body), comments });
-const pr = rc.selectPrFeedback({ reviews: j("pr-reviews"), reviewComments: j("pr-review-comments"), issueComments: j("pr-comments"), handled });
+const pr = rc.selectPrFeedback({ reviews: j("pr-reviews"), reviewComments: j("pr-review-comments"), issueComments: j("pr-comments"), handled,
+  permissions: j("permissions") });
 fs.writeFileSync(`tmp/release-check-pr-feedback-${n}.json`, JSON.stringify(pr, null, 2));
 console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedback: pr.length }), prFeedback: pr.length }));
 ' "$N"
@@ -86,7 +90,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 - `{"mode":"result","round":N}` → **2. 結果を受ける**（その round のモニターか確認ページの結果。PR のまだ受けていないレビュー・コメントも一緒に受ける）
 - `{"mode":"result","round":N,"prOnly":true}` → **2. 結果を受ける**（PR のレビュー・コメントだけ。`review` は null。
   `round` は、受けたあとに続ける観点の round）
-- 読むのは**人間の**ものだけ（Bot のまとめ・CI のプレビューのコメントは `selectPrFeedback` が除く）。
+- 読むのは**書きこみの権限がある人間の**ものだけ（Bot のまとめ・CI のプレビューのコメント・外部の人のものは
+  `selectPrFeedback` が除く・#2900）。
   段に入る合図はトラッカーの 🙋 を外したときだけ（PR の 🙋 は合図にしない）。子が残っているあいだに書かれた
   レビューも、ここで未対応のものとして拾う。
 

@@ -400,10 +400,13 @@ test('renderMonitorInstructionComment: marker, who, text; monitorInstructionText
     assert.equal(monitorInstructionText('no marker'), '');
 });
 
-test('isMonitorInstructionComment: only marked comments by the Bot (user-less comments go by the marker)', () => {
+test('isMonitorInstructionComment: only marked comments by the autopilot Bot (#2900: not user-less, not other bots)', () => {
     assert.equal(isMonitorInstructionComment(instr(1, 'a')), true);
     assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: HUMAN })), false); // 人間が目印を写しても指示にしない
-    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), true);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'outsider', type: 'User' } })), false);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'other-app[bot]', type: 'Bot' } })), false);
+    // 書いた人の無い形は目印だけで信じない（daemon の listIssueComments は書いた人を残す）
+    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), false);
     assert.equal(isMonitorInstructionComment({ id: 2, body: 'FYI1 を直して', user: HUMAN }), false);
     assert.equal(isMonitorInstructionComment(null), false);
 });
@@ -412,15 +415,15 @@ test('addressReviewMarker: handled-instructions round-trips and keeps the old fo
     assert.equal(addressReviewMarker([12]), '<!-- autopilot-address-review handled-reviews=12 -->');
     const m = addressReviewMarker([12], [300, '301', 300, 0]);
     assert.equal(m, '<!-- autopilot-address-review handled-reviews=12 handled-instructions=300,301 -->');
-    const comments = [{ body: `${m}\n対応` }, { body: addressReviewMarker([], [302]) }];
+    const comments = [{ body: `${m}\n対応`, user: BOT }, { body: addressReviewMarker([], [302]), user: BOT }];
     assert.deepEqual([...handledReviewIds(comments)], [12]);
     assert.deepEqual([...handledInstructionIds(comments)], [300, 301, 302]);
-    assert.deepEqual([...handledInstructionIds([{ body: addressReviewMarker([5]) }])], []);
+    assert.deepEqual([...handledInstructionIds([{ body: addressReviewMarker([5]), user: BOT }])], []);
     // 以前の正規表現が受けていた、ID の一覧の空白・`-->` の前の空白なしも受ける
     const spaced = [
-        { body: '<!-- autopilot-address-review handled-reviews=1, 2 -->' },
-        { body: '<!-- autopilot-address-review handled-reviews=3-->' },
-        { body: '<!-- autopilot-address-review handled-reviews=4 handled-instructions=7, 8 -->' },
+        { body: '<!-- autopilot-address-review handled-reviews=1, 2 -->', user: BOT },
+        { body: '<!-- autopilot-address-review handled-reviews=3-->', user: BOT },
+        { body: '<!-- autopilot-address-review handled-reviews=4 handled-instructions=7, 8 -->', user: BOT },
     ];
     assert.deepEqual([...handledReviewIds(spaced)], [1, 2, 3, 4]);
     assert.deepEqual([...handledInstructionIds(spaced)], [7, 8]);
@@ -446,7 +449,7 @@ test('normalizeDelegateInstruction / planMonitorInstructionPost', () => {
     assert.equal(normalizeDelegateInstruction({ instruction: 'x'.repeat(4001) }).ok, false);
     assert.deepEqual(normalizeDelegateInstruction({ instruction: ' a\r\nb ' }), { ok: true, instruction: 'a\nb' });
     assert.deepEqual(planMonitorInstructionPost([instr(5, 'a')], 'a'), { action: 'skip', existingId: 5 });
-    assert.deepEqual(planMonitorInstructionPost([instr(5, 'a'), { body: addressReviewMarker([], [5]) }], 'a'), { action: 'post' });
+    assert.deepEqual(planMonitorInstructionPost([instr(5, 'a'), { body: addressReviewMarker([], [5]), user: BOT }], 'a'), { action: 'post' });
     assert.deepEqual(planMonitorInstructionPost([], 'a'), { action: 'post' });
 });
 
@@ -455,7 +458,7 @@ test('openPrNumber / reviewFindingsView: latest round with its own counts', () =
     assert.equal(openPrNumber([{ number: 1, state: 'CLOSED' }]), null);
     const r1 = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 'a' }] });
     const r2 = renderReviewFindingsComment({ round: 2, findings: [{ category: 'FYI', text: 'b' }, { category: 'FYI', text: 'c' }], start: { M: 2 } });
-    const v = reviewFindingsView([{ id: 1, body: r1 }, { id: 2, body: r2 }, instr(3, 'FYI1 を直して')]);
+    const v = reviewFindingsView([{ id: 1, body: r1, user: BOT }, { id: 2, body: r2, user: BOT }, instr(3, 'FYI1 を直して')]);
     assert.equal(v.findings.round, 2);
     assert.equal(v.findings.id, 2);
     assert.deepEqual(v.findings.counts, { Must: 0, Question: 0, FYI: 2 });
@@ -517,7 +520,7 @@ test('findingsOnce: reads PR comments once (read token) and returns the latest f
     const calls = [];
     const body = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 'x' }] });
     const state = { board: { items: [reviewItem()] } };
-    const r = await findingsOnce({ cfg: { repo: 'o/r' }, state }, '9', fixIo(calls, { comments: [{ id: 4, body }] }));
+    const r = await findingsOnce({ cfg: { repo: 'o/r' }, state }, '9', fixIo(calls, { comments: [{ id: 4, body, user: BOT }] }));
     assert.equal(r.status, 200);
     assert.equal(r.body.pr, 90);
     assert.equal(r.body.findings.round, 1);

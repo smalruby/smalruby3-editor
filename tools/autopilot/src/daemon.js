@@ -3504,6 +3504,8 @@ async function main(opts = {}) {
     // 動作ログの直近の行をメモリにも残し、モニターの下の帯に流す（#2668）
     const logHolder = {};
     const log = teeDaemonLog(opts.log || ((m) => process.stderr.write(`[autopilot-daemon] ${m}\n`)), logHolder, () => Date.now());
+    // 信用しない書き手のため読まなかったコメントを、daemon のログに 1 行ずつ出す（#2900）
+    project.setTrustLog(log);
     // projectId / fields / statusOrder は bot トークンが要るので、モニタを立てた後の
     // bootProjectInfo で入れる（Bot のトークンが取れない起動でもモニタを開けるように・#1510）。
     const cfg = {

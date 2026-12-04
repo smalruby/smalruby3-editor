@@ -37,6 +37,7 @@ const REFUSE_TEXT = {
     'no-head': '全部 OK の結果に topic の SHA がありません（古い形の結果です）。GitHub でマージしてください',
     'new-round': '全部 OK のあとに新しい観点か確認の結果があります',
     'pr-feedback': 'topic → develop の PR に、まだ受けていないレビュー・コメントがあります',
+    'permission-unknown': 'topic → develop の PR のレビュー・コメントに、書いた人の権限を確かめられなかったものがあります。少し待ってから押してください',
     'no-pr': 'topic → develop の PR が見つかりません',
     'pr-not-open': 'topic → develop の PR が open ではありません',
     'pr-mismatch': '全部 OK の結果の PR と、いまの PR が違います',
@@ -57,10 +58,13 @@ const REFUSE_TEXT = {
  * - いちばん新しい round の結果（`autopilot-release-result`）が全部 OK（`allOk=1`）で、topic の head の SHA を持つ
  * - そのあとに新しい観点・確認の結果（round が大きいもの）が無い
  * - topic → develop の PR に、まだ受けていない人間のレビュー・コメントが無い（`prFeedback` は selectPrFeedback の結果）
- * @param {{comments:Array<{body?:string, user?:object}>, prFeedback?:object[]}} p comments はトラッカーの会話コメント
+ * - その中に、書いた人の権限を確かめられなかったものが無い（`unknownFeedback` は unknownPrFeedbackAuthors の結果・#2900。
+ *   権限の問い合わせの一時的な失敗で人間のコメントが黙って落ち、マージが通ってしまわないように）
+ * @param {{comments:Array<{body?:string, user?:object}>, prFeedback?:object[], unknownFeedback?:object[]}} p
+ *   comments はトラッカーの会話コメント
  * @returns {{ready:boolean, code?:string, round?:number, pr?:(number|null), head?:(string|null)}}
  */
-function releaseMergeReadiness({ comments, prFeedback }) {
+function releaseMergeReadiness({ comments, prFeedback, unknownFeedback }) {
     const r = releaseCheckRounds(comments);
     if (!r.result) return { ready: false, code: 'no-result' };
     const m = parseReleaseResultMarker(r.resultComment.body);
@@ -69,6 +73,7 @@ function releaseMergeReadiness({ comments, prFeedback }) {
     if (r.check > r.result || r.review > r.result) return { ready: false, code: 'new-round', ...base };
     if (!m.head) return { ready: false, code: 'no-head', ...base };
     if (Array.isArray(prFeedback) && prFeedback.length) return { ready: false, code: 'pr-feedback', ...base };
+    if (Array.isArray(unknownFeedback) && unknownFeedback.length) return { ready: false, code: 'permission-unknown', ...base };
     return { ready: true, ...base };
 }
 
