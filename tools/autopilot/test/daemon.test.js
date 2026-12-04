@@ -7,7 +7,7 @@ process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join
 const {
     applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectGateContexts,
+    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits,
     applyDecomposeSubIssueSetup,
     updateClaudeUsage, boardResponse, statusResponse,
     checkForUpdate, startUpdateChecks,
@@ -1117,6 +1117,43 @@ test('applyAfterWaitLabels: 付け外しが無ければ token も取らない（
         editLabels: () => { throw new Error('should not be called'); },
     });
     assert.equal(tokenAsked, false);
+});
+
+test('collectHitlAfterWaits: 🙋 の item も依存が開いていれば ⏳ を付け、閉じたら外す（#2970）', async () => {
+    const { WAITING_LABEL } = require('../src/phases');
+    const items = [
+        { issue: 2881, status: 'Sprint Backlog', hitlLabel: true, labels: [] }, // 依存が開いている → 付ける
+        { issue: 2884, status: 'Backlog', hitlLabel: true, labels: [WAITING_LABEL] }, // 依存が閉じた → 外す
+        { issue: 2890, status: 'Sprint Backlog', hitlLabel: true, labels: [] }, // 本文を取れない → 触らない
+        { issue: 2891, status: 'Backlog', hitlLabel: true, labels: [] }, // 依存が Project の外で開いている
+    ];
+    const after = { 2881: [2876, 2877], 2884: [2882], 2891: [9999] };
+    const closedSet = new Set();
+    const ctx = {
+        closedSet, statusByIssue: { 2876: 'Close', 2877: 'In Progress', 2882: 'Done' }, closedOnly: new Set(),
+        mergeStates: (states) => { for (const [n, st] of Object.entries(states)) if (st === 'CLOSED') closedSet.add(Number(n)); },
+    };
+    const waitingByIssue = new Map();
+    const afterWaits = new Map();
+    const asked = [];
+    await collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, makeCfg(), {}, () => {}, {
+        token: 't',
+        getDirectives: async (issue) => (issue === 2890 ? { unavailable: true, after: [] } : { after: after[issue] || [] }),
+        getIssueStates: async (repo, nums) => { asked.push(...nums); return Object.fromEntries(nums.map((n) => [n, 'OPEN'])); },
+    });
+    assert.deepStrictEqual([...waitingByIssue], [[2881, true], [2884, false], [2891, true]]);
+    assert.deepStrictEqual(afterWaits.get(2881), [2877]);
+    assert.deepStrictEqual(afterWaits.get(2884), []);
+    assert.deepStrictEqual(asked, [9999]); // Project の外の依存だけ問い合わせる
+    const calls = [];
+    await applyAfterWaitLabels(items, waitingByIssue, makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.deepStrictEqual(calls, [
+        { number: 2881, add: [WAITING_LABEL] },
+        { number: 2884, remove: [WAITING_LABEL] },
+        { number: 2891, add: [WAITING_LABEL] },
+    ]);
 });
 
 // === 俯瞰ボード: refreshBoard / recordHistory ===

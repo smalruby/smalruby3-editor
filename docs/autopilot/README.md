@@ -213,6 +213,12 @@ daemon が **`⏳ waiting` ラベル**を付ける。GitHub Projects の view �
 EPIC の leaf は **全部 Sprint Backlog に入れておけば**、依存順に自動で 1 つずつ流れる（並列
 衝突はゲーティングが防ぐ）。
 
+🙋 が付いた Issue（ゴーサイン待ちの Sprint Backlog・人間の作業の Backlog）も、先行 Issue が未完了なら
+`⏳ waiting` を付ける（`selectHitlAfterWaitItems`。🙋 の item は着手の候補に入らないので、別に選んで判定する）。
+モニターでは「人間の番」ではなく「依存待ち」と出し、作業机では「人間の番ではない」の欄に
+「⏳ 先に済ませる Issue（#…）を待っている」と出す。先行 Issue が閉じた tick で ⏳ が外れ、「人間の番」に戻る。
+🙋 は外さない（依存が解けても自動では進めない）。本文は `getDirectives` の TTL キャッシュで読む。
+
 ### 🔬 spike ラベル（要件の相談中の可視化）
 
 技術調査に加え、要件が決まっていないときに人間と決めきる行動も **Spike** とみなし、その間は

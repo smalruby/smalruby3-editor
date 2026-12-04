@@ -56,7 +56,8 @@ test('inboxModel（humanWait あり）: daemon の delegate で「AI に任せ�
         items: ITEMS,
         humanWait: [
             { issue: 11, title: 'review me', status: 'Review', delegate: { ok: true, action: 'release', nextPhase: 'address-review' } },
-            { issue: 14, title: 'dep', status: 'DoD', delegate: { ok: false, code: 'human-work', error: 'DoD は人間の作業です' } },
+            // 依存待ちの item を DoD に変えた形。daemon の理由（waitReason）も DoD になる
+            { issue: 14, title: 'dep', status: 'DoD', waitReason: 'dod', delegate: { ok: false, code: 'human-work', error: 'DoD は人間の作業です' } },
             { issue: 12, title: 'asked', delegate: { ok: false, code: 'open-questions' } },
         ],
         monitorQuestions: [{ issue: 12, status: 'open', questions: [] }],
@@ -508,4 +509,56 @@ test('recommendedSummary: 推奨の無い問いは飛ばす。どれにも無け
     assert.strictEqual(recommendedSummary({ questions: [{ id: 'q1', recommended: 'zz', options: [{ key: 'a', label: 'x' }] }] }), '');
     assert.strictEqual(recommendedSummary({ questions: [] }), '');
     assert.strictEqual(recommendedSummary(null), '');
+});
+
+// === 🙋 があっても依存（autopilot-after）が解けていなければ依存待ち（#2970） ===
+
+test('itemSem: 🙋 + 依存が未完了 → 依存待ち / 依存が解けた → 人間の番', () => {
+    const base = { issue: 2881, status: 'Sprint Backlog', hitl: true };
+    assert.deepStrictEqual(itemSem(Object.assign({}, base, { waitReason: 'waiting', waiting: true }), []), { key: 'idle', label: '依存待ち' });
+    assert.deepStrictEqual(itemSem(Object.assign({}, base, { waitReason: 'go', waiting: false }), []), { key: 'human', label: '人間の番' });
+    // 人間の作業（Backlog + 🙋）も同じ
+    const hand = { issue: 2884, status: 'Backlog', hitl: true };
+    assert.strictEqual(itemSem(Object.assign({}, hand, { waitReason: 'waiting', waiting: true }), []).key, 'idle');
+    assert.strictEqual(itemSem(Object.assign({}, hand, { waitReason: 'hand' }), []).key, 'human');
+    // 理由の無い古い daemon では ⏳ を見る
+    assert.strictEqual(itemSem(Object.assign({}, base, { waiting: true }), []).key, 'idle');
+    // レビューの 🙋 に古い ⏳ が残っていても、理由がレビューなら人間の番
+    assert.strictEqual(itemSem({ issue: 3, status: 'Review', hitl: true, waiting: true, waitReason: 'review' }, []).key, 'human');
+});
+
+test('inboxModel: 🙋 + 依存が未完了の Issue は人間待ちに出さない。解けたら出す', () => {
+    const items = [
+        { issue: 2881, title: 'go', status: 'Sprint Backlog', hitl: true, waiting: true, waitReason: 'waiting' },
+        { issue: 2884, title: 'hand', status: 'Backlog', hitl: true, waiting: true, waitReason: 'waiting' },
+        { issue: 2885, title: 'go ok', status: 'Sprint Backlog', hitl: true, waitReason: 'go' },
+    ];
+    const humanWait = items.map((it) => ({ issue: it.issue, title: it.title, status: it.status, delegate: { ok: true, action: 'release', nextPhase: 'implement' } }));
+    assert.deepStrictEqual(inboxModel({ items, humanWait }, null).waits.map((w) => w.issue), [2885]);
+    assert.deepStrictEqual(inboxModel({ items }, null).waits.map((w) => w.issue), [2885]);
+    const solved = items.map((it) => Object.assign({}, it, { waiting: false, waitReason: it.status === 'Backlog' ? 'hand' : 'go' }));
+    assert.deepStrictEqual(inboxModel({ items: solved, humanWait }, null).waits.map((w) => w.issue), [2881, 2884, 2885]);
+});
+
+test('epicSem: 依存待ちの子は 🙋 があっても人間の番に数えない', () => {
+    const g = { running: [], waitingHuman: [{ waitReason: 'waiting' }], pendingDecisions: 0, total: 2, done: 0 };
+    const kid = { issue: 2881, status: 'Sprint Backlog', hitl: true, waiting: true, waitReason: 'waiting' };
+    assert.strictEqual(epicSem(g, [kid], []).key, 'idle');
+    assert.strictEqual(epicSem(Object.assign({}, g, { waitingHuman: [{ waitReason: 'go' }] }),
+        [Object.assign({}, kid, { waiting: false, waitReason: 'go' })], []).key, 'human');
+});
+
+test('boardRows: 依存待ちの 🙋 の子は「人間の番」のチップに出さず、人間の番の数にも入れない（#2970）', () => {
+    const items = [
+        { issue: 2876, title: 'EPIC', kind: 'EPIC', status: 'In Progress' },
+        { issue: 2881, title: 'dep go', status: 'Sprint Backlog', hitl: true, waiting: true, waitReason: 'waiting', parent: { number: 2876, title: 'EPIC' } },
+        { issue: 2884, title: 'dep hand', status: 'Backlog', hitl: true, waiting: true, waitReason: 'waiting', parent: { number: 2876, title: 'EPIC' } },
+    ];
+    const groups = [{ key: '2876', epic: 2876, title: 'EPIC', running: [], waitingHuman: [{ waitReason: 'waiting' }, { waitReason: 'waiting' }],
+        pendingDecisions: 0, total: 2, done: 0, items: [{ issue: 2881 }, { issue: 2884 }] }];
+    assert.deepStrictEqual(boardRows(groups, items, { filter: 'human', open: ['2876'] }), []);
+    const all = boardRows(groups, items, { filter: 'all', open: ['2876'] });
+    assert.strictEqual(all[0].sem.key, 'idle');
+    assert.strictEqual(all[0].humanN, 0);
+    assert.deepStrictEqual(all.filter((r) => r.item).map((r) => r.sem.label), ['依存待ち', '依存待ち']);
 });

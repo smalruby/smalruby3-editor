@@ -74,6 +74,7 @@ const {
     laterLabelDiff,
     withLaterLabel,
     waitingLabelAction,
+    selectHitlAfterWaitItems,
     isTrackerItem,
     needsPrLinkSticky,
     renderPrLinkSticky,
@@ -2150,6 +2151,58 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
 }
 
 /**
+ * `autopilot-after` の依存のうち、まだ解けていないものを返す（判定は {@link unresolvedAfterIssues}）。
+ * Project 外の依存（closedSet にも statusByIssue にも無い番号）と、Close 済みでもまだ GitHub で開いている
+ * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
+ * @param {number} issue 依存を持つ Issue（ログ用）
+ * @param {number[]} after 依存の番号
+ * @param {object} ctx { closedSet, statusByIssue, closedOnly, mergeStates }
+ * @param {object} cfg
+ * @param {Function} log
+ * @param {object} [deps] { getIssueStates, token }（テスト用注入）
+ * @returns {Promise<number[]>}
+ */
+async function unresolvedAfterFor(issue, after, ctx, cfg, log, deps = {}) {
+    const { closedSet, statusByIssue, closedOnly } = ctx;
+    const unknown = (after || []).filter(
+        (n) => !closedSet.has(n) && (!(n in statusByIssue) || closedOnly.has(n)),
+    );
+    if (unknown.length) {
+        try {
+            const getIssueStates = deps.getIssueStates || project.getIssueStates;
+            ctx.mergeStates(await getIssueStates(cfg.repo, unknown, deps.token || await project.readToken()));
+        } catch (e) {
+            log(`#${issue}: after 依存の state 確認失敗: ${e.message}`);
+        }
+    }
+    return unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
+}
+
+/**
+ * 🙋 の item（{@link selectHitlAfterWaitItems}）の `autopilot-after` を判定し、`waitingByIssue`（true=依存未完了）と
+ * `afterWaits`（未完了の番号）に書き足す（#2970）。本文は {@link getDirectives} の TTL キャッシュで読む。
+ * 本文を一度も取れていない item は判定できないので触らない（⏳ も付け外ししない・#1309 と同じ）。
+ * @param {object[]} items selectHitlAfterWaitItems の結果
+ * @param {object} ctx { closedSet, statusByIssue, closedOnly, mergeStates }
+ * @param {Map<number,boolean>} waitingByIssue 書き足す先
+ * @param {Map<number,number[]>} afterWaits 書き足す先
+ * @param {object} cfg
+ * @param {object} state
+ * @param {Function} log
+ * @param {object} [deps] { getDirectives, getIssueStates, token }（テスト用注入）
+ */
+async function collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, cfg, state, log, deps = {}) {
+    const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
+    for (const item of items || []) {
+        const directives = await directivesOf(item.issue);
+        if (directivesBlockDispatch(directives)) continue;
+        const unresolved = await unresolvedAfterFor(item.issue, directives.after, ctx, cfg, log, deps);
+        waitingByIssue.set(item.issue, unresolved.length > 0);
+        afterWaits.set(item.issue, unresolved);
+    }
+}
+
+/**
  * autopilot-after ゲートで待たされている candidate に ⏳ waiting ラベルを担保する（純粋部は
  * {@link waitingLabelAction}）。依存が解決したら外す。GitHub Projects の view で「他 Issue 待ち」
  * を一目で判別できるようにするのが目的。
@@ -2482,6 +2535,10 @@ async function tickInScope(cfg, state, log) {
     // autopilot-after ゲートで待たされている candidate を記録し、後で ⏳ waiting ラベルを
     // 依存状態へ合わせる（true=依存未完了で待ち / false=解決済み）。examined な candidate のみ。
     const waitingByIssue = new Map();
+    // まだ解けていない依存の番号（モニターの「⏳ 先に済ませる Issue（#…）」に出す・#2970）。
+    // 空きが無い tick は本文を読まない候補があるので、前の tick の値を引き継いで上書きする
+    const afterWaits = new Map(state.afterWaits || []);
+    const afterCtx = { closedSet, statusByIssue, closedOnly, mergeStates };
     // after が解けた候補（Project の並び）。優先度で並べ替えてから計画に渡す。
     const eligible = [];
     const directivesByIssue = new Map();
@@ -2494,22 +2551,9 @@ async function tickInScope(cfg, state, log) {
         // 本文を一度も取れていない item は after を判定できない → この tick は候補から外す（#1309）。
         // ⏳ waiting ラベルの付け外しも判定できないので触らない（waitingByIssue に入れない）。
         if (directivesBlockDispatch(directives)) continue;
-        const after = directives.after;
-        // Project 外の after 依存（closedSet にも statusByIssue にも無い番号）と、Close 済みでも
-        // まだ GitHub で開いている可能性がある 🧱 infra の依存だけ
-        // オンデマンドで state を確認して closedSet にマージする（少数・稀）
-        const unknown = (after || []).filter(
-            (n) => !closedSet.has(n) && (!(n in statusByIssue) || closedOnly.has(n)),
-        );
-        if (unknown.length) {
-            try {
-                mergeStates(await project.getIssueStates(cfg.repo, unknown, await project.readToken()));
-            } catch (e) {
-                log(`#${item.issue}: after 依存の state 確認失敗: ${e.message}`);
-            }
-        }
-        const unresolved = unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
+        const unresolved = await unresolvedAfterFor(item.issue, directives.after, afterCtx, cfg, log);
         waitingByIssue.set(item.issue, unresolved.length > 0);
+        afterWaits.set(item.issue, unresolved);
         if (unresolved.length) {
             log(`#${item.issue}: autopilot-after 待ち (未完了: ${unresolved.map((n) => `#${n}`).join(', ')})`);
             continue;
@@ -2517,10 +2561,17 @@ async function tickInScope(cfg, state, log) {
         if (capacity > 0) { eligible.push(item); directivesByIssue.set(item.issue, directives); }
     }
     const picked = planDispatch(eligible, directivesByIssue, items, limits, cfg, state, log);
+    // 🙋 の item（ゴーサイン待ち・人間の作業）は候補に入らないが、依存が開いていれば ⏳ を付ける（#2970）。
+    // 付けないと、モニターに「人間の番」と出て、人間が依存の済む前に進めてしまう。本文は getDirectives の
+    // TTL キャッシュで読む（新しい定期の読み取りを足さない）。🙋 は外さない
+    const hitlWaitItems = selectHitlAfterWaitItems(openItems, { running, assignee: cfg.assignee })
+        .filter((it) => !waitingByIssue.has(it.issue));
+    await collectHitlAfterWaits(hitlWaitItems, afterCtx, waitingByIssue, afterWaits, cfg, state, log);
+    state.afterWaits = afterWaits;
     // ⏳ waiting ラベルを依存状態へ合わせる（待ち=付与 / 解決=除去）。picked を dispatch する
     // **前**に実行するので、これから着手する item からは ⏳ が外れる（実行中は candidate に
     // 含まれないので二重には触らない）。
-    await applyAfterWaitLabels(candidates, waitingByIssue, cfg, log);
+    await applyAfterWaitLabels(candidates.concat(hitlWaitItems), waitingByIssue, cfg, log);
     for (const item of picked) {
         // fire-and-forget（running で重複防止）
         dispatch(item, cfg, state, log);
@@ -2924,6 +2975,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 tracker: isTrackerItem(it),
                 // autopilot-after ゲート待ち（daemon が毎 tick 維持する ⏳ ラベルをそのまま反映）。
                 waiting: Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL),
+                // まだ解けていない依存の番号（tick が判定したもの。追加の read なし・#2970）
+                waitingOn: (Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL)
+                    && state.afterWaits && state.afterWaits.get(it.issue)) || [],
                 // 💤 later（#1190）: モニタの [通常] / [あとでやる] タブ振り分け用。labels も渡し、
                 // POST /later の成功時はキャッシュ上の labels を書き換えて追従させる。
                 labels: Array.isArray(it.labels) ? it.labels : [],
@@ -3769,7 +3823,7 @@ module.exports = {
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels,
+    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
