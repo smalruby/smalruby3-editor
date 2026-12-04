@@ -119,8 +119,14 @@ bin/devpod-up-checked              # 既定の workspace は、同じ親ディ�
 ### 3. tmux で入って作業
 
 ```bash
-devpod ssh smalruby3-editor
+env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 ```
+
+**`env -u SSH_AUTH_SOCK` を必ず付ける。** devpod は SSH エージェントを既定でコンテナへ転送する。
+付けないと、コンテナの中の root（autopilot の worker を含む）が、ホストの SSH 鍵で GitHub への push や
+ほかのサーバーへのログインができてしまう（git は `GH_TOKEN` と Bot で動くので、外しても困らない）。
+コンテナの中で `echo "$SSH_AUTH_SOCK"; ssh-add -l` が何も返さないことを確かめる。
+`bin/devpod-up-checked` は `devpod up` の前に自分で外している。
 
 SSH ログイン時に `.bash_profile` の自動アタッチ設定が働き、`work` セッションに
 入る（なければ新規作成）。`-- bash -lc 'tmux ...'` は TTY が割り当てられないため
@@ -215,7 +221,7 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 (cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
 
 # 5. tmux で入る
-devpod ssh smalruby3-editor-<feature> -- bash -lc 'tmux new -A -s work'
+env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor-<feature>
 
 # 6. 初回 Claude ログイン (worktree ごとに必要)
 claude
@@ -388,7 +394,8 @@ egress firewall は原因ではない（止めるのは外向きの通信だけ�
 2. ホストの `lsof -nP -iTCP -sTCP:LISTEN | grep -E ':(8601|8787|8788)'` に `devpod-cl` が出ていれば、
    devpod が自動で転送している。このとき手で `ssh -L` を張ると `Address already in use` になる（失敗ではない）。
 3. 出ていないときは、image に焼き込まれた古い `forwardPorts` が勝っている。`devpod delete` → `devpod up` で
-   image を作り直すと直る。すぐ使うなら、ホストから `ssh -N -L 8787:localhost:8787 smalruby3-editor.devpod`
+   image を作り直すと直る。すぐ使うなら、ホストから `ssh -o ForwardAgent=no -N -L 8787:localhost:8787 smalruby3-editor.devpod`
+   （devpod が書く `~/.ssh/config` は `ForwardAgent yes` なので、`-o ForwardAgent=no` を付ける）
    （worktree は `smalruby3-editor-<feature>.devpod`）。
 
 ### apt が `Unable to connect to deb.debian.org` で失敗する
