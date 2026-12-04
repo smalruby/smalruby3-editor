@@ -49,6 +49,9 @@ for arg in "$@"; do
 done
 
 PORT="${PORT:-8931}"
+# Pinned (supply-chain 3-day rule). Bump to a version published at least 3 days ago:
+#   npm view @playwright/mcp time --json
+PLAYWRIGHT_MCP_VERSION="${PLAYWRIGHT_MCP_VERSION:-0.0.86}"
 WORKSPACE="${WORKSPACE:-smalruby3-editor}"
 # Repo root = parent of this script's tools/ dir. Resolve so it works from any CWD.
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,7 +70,7 @@ mkdir -p "$OUTPUT_DIR"
 
 if [[ "$TUNNEL" == 0 ]]; then
   echo "Playwright MCP: http://127.0.0.1:${PORT}/mcp (output: $OUTPUT_DIR)" >&2
-  exec npx @playwright/mcp@latest \
+  exec npx "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
     --host 127.0.0.1 \
     --port "$PORT" \
     --allowed-hosts "localhost:${PORT},localhost" \
@@ -95,7 +98,7 @@ cleanup() {
 trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
 
-npx @playwright/mcp@latest \
+npx "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
   --host 127.0.0.1 \
   --port "$PORT" \
   --allowed-hosts "localhost:${PORT},localhost" \
@@ -122,19 +125,19 @@ if ! curl -s -o /dev/null -m 2 "http://127.0.0.1:${PORT}/mcp"; then
 fi
 
 cat >&2 <<EOF
-Playwright MCP: ready.
+Playwright MCP: ready (@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}).
 In the container (once): claude mcp add --scope local --transport http playwright http://localhost:${PORT}/mcp
 Check from the container: curl -s -o /dev/null -w '%{http_code}' localhost:${PORT}/mcp   # 400 = connected
 Ctrl-C here stops both the server and the tunnel.
 EOF
 
 while kill -0 "$MCP_PID" 2>/dev/null; do
-  echo "tunnel: opening to ${WORKSPACE} (-R ${PORT}:localhost:${PORT})" >&2
+  echo "tunnel: opening to ${WORKSPACE} (-R ${PORT}:localhost:${PORT}). It is up when devpod prints its \"Reverse forwarding\" line." >&2
   env -u SSH_AUTH_SOCK devpod ssh "$WORKSPACE" \
     --agent-forwarding=false \
     --start-services=false \
     -R "${PORT}:localhost:${PORT}" \
-    --command 'echo "tunnel up"; exec sleep infinity' </dev/null &
+    --command 'exec sleep infinity' </dev/null &
   TUNNEL_PID=$!
   wait "$TUNNEL_PID" || true
   TUNNEL_PID=""
