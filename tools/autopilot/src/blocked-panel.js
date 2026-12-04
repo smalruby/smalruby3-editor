@@ -25,12 +25,11 @@ const BLOCKED_PANEL_HTML = `
   const el = document.getElementById('blockedpanel');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let last = '';
-  async function answer(key, body) {
-    try {
-      const r = await fetch('/blocked/answer', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(Object.assign({ key: String(key) }, body)) });
-      if (!r.ok) alert('送れませんでした: ' + ((await r.json()).error || r.status));
-    } catch (e) { alert('送れませんでした: ' + e.message); }
+  // モニターの操作の部品（runOp・monitor.js）を通す: 押した直後にボタンを回る印にし、済んだらトースト（#2874）
+  async function answer(key, body, btn) {
+    const who = String(key);
+    await runOp({ op: 'blocked/answer', key: 'blocked/answer:' + who, btn, body: Object.assign({ key: who }, body),
+      ok: () => '止まっている worker に答えを送りました', err: (m) => '止まっている worker に答えを送れませんでした: ' + m });
     load();
   }
   window.__blockedAnswer = answer;
@@ -42,7 +41,7 @@ const BLOCKED_PANEL_HTML = `
       const id = String(x.key).replace(/[^a-zA-Z0-9_-]/g, '_');
       const title = x.issue ? '#' + x.issue : esc(x.session);
       const opts = (x.options || []).map((o) => {
-        return o.number != null ? '<button data-testid="blocked-option" onclick="__blockedAnswer(' + k + ', {keys: [' + Number(o.number) + ']})">'
+        return o.number != null ? '<button data-testid="blocked-option" onclick="__blockedAnswer(' + k + ', {keys: [' + Number(o.number) + ']}, this)">'
           + esc(o.number + '. ' + o.label) + '</button>' : '';
       }).join('');
       return '<div class="bw" data-key="' + esc(x.key) + '"><h3>' + title + ' ' + esc(x.phase) + ' — ' + esc(x.reason) + '</h3>'
@@ -50,9 +49,9 @@ const BLOCKED_PANEL_HTML = `
         + '<pre>' + esc(x.screen) + '</pre>'
         + '<div class="opts">' + opts
         + ' キー: <input type="text" data-testid="blocked-keys" placeholder="例: down enter" id="bk' + id + '">'
-        + '<button data-testid="blocked-send-keys" onclick="__blockedAnswer(' + k + ', {keys: document.getElementById(\\'bk' + id + '\\').value.trim().split(/\\\\s+/)})">キーを送る</button>'
+        + '<button data-testid="blocked-send-keys" onclick="__blockedAnswer(' + k + ', {keys: document.getElementById(\\'bk' + id + '\\').value.trim().split(/\\\\s+/)}, this)">キーを送る</button>'
         + ' 文: <input type="text" data-testid="blocked-text" id="bt' + id + '">'
-        + '<button data-testid="blocked-send-text" onclick="__blockedAnswer(' + k + ', {text: document.getElementById(\\'bt' + id + '\\').value})">文を送る</button>'
+        + '<button data-testid="blocked-send-text" onclick="__blockedAnswer(' + k + ', {text: document.getElementById(\\'bt' + id + '\\').value}, this)">文を送る</button>'
         + '</div></div>';
     }).join('');
     el.querySelectorAll('pre').forEach((p) => { p.scrollTop = p.scrollHeight; }); // プロンプトは画面の下にある

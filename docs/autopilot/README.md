@@ -1374,7 +1374,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 
 モニターの操作（POST）は GitHub への書き込みが重なり、応答まで十数秒かかることがある。失敗はトーストに数秒出るだけで
 消えていた。そこで daemon の側で、失敗を記録し、時間のかかる操作は受け付けた時点で応答を返すようにした
-（`tools/autopilot/src/monitor-actions.js`。画面の表示は EPIC #2861 の次の sub-issue で変える）。
+（`tools/autopilot/src/monitor-actions.js`。モニターの側は次の節）。
 
 - **失敗の記録**: 守り（合言葉・Host）を通った POST のうち、状態が 400 以上で終わったものを、**いつ・どの Issue・何の操作・
   エラーの要旨・状態**で残す。startHttp のルーティングの手前の 1 か所で応答を写して記録するので、あとから足す POST の口にも
@@ -1399,6 +1399,31 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   `failures` は新しい順に 50 件まで。`jobs` は走っているものを全部と、済んだものを新しい順に 50 件まで。
   `failures[].jobId` は後ろで続けた操作のときだけ入る（その場で返した操作は `null`）。
 - 記録は daemon のメモリだけに置く。daemon を再起動すると消える。全文は daemon のログ（`tmp/autopilot-daemon.log`）で見る。
+- **二重に受け付けない**: `?async=1` の操作は、同じ Issue（URL の `?issue=`）の同じ操作が後ろで走っているあいだ
+  **409 `{error:'busy', message:'#N は処理中です'}`** で断る（別のタブ・押し直しで GitHub に同じコメントを二重に書かない）。
+  断った要求は失敗に数えない。
+- **結果の要点**: 済んだ処理の `jobs[].result` に、結果のトーストに使う値だけを載せる（`nextPhase`・`closed`・`pr`・`failed`・`ng`・
+  `later`・`priority`・`skipped`・`minRemaining`・`ran`・`paused`。`JOB_RESULT_KEYS`・文は `sanitizeForSurface` を通す）。失敗した処理は `null`。
+
+### モニターの操作は押したらすぐ反応し、トーストで知らせる（#2874）
+
+モニターの**すべての操作**は、1 つの部品 `runOp`（`tools/autopilot/src/monitor.js` の「操作の部品」）を通す。
+見せ方の決まりは [design-system.md の 11 節](./design-system.md#11-操作の反応トースト失敗の一覧ai-への依頼)。判断の純粋関数と操作の一覧は
+`tools/autopilot/src/monitor-ops.js`。
+
+- **押した直後**（通信の前）にボタンを回る印にして押せなくする（`disabled`・`aria-busy`・`.op-busy`）。同じ操作（`操作:Issue` の鍵）は
+  通信中・処理中のあいだ二度送らない。行は 5 秒ごとに描き直すので、鍵で覚えて描き直しのあとにも印を付け直す（`applyBusy`）。
+- **済んだら**ボタンを戻し、成功は地を一瞬光らせて成功のトースト（4 秒・`role=status`）、失敗は失敗のトースト（10 秒・`role=alert`・✕）。
+  失敗の文は daemon の `message`（日本語の案内）を先に使う。
+- **後ろで続ける操作**（`MONITOR_OPERATIONS` の `background`: AI に任せる・答える・確認の結果を送る・マージ・EPIC を閉じる・tick）は、
+  `?async=1&issue=N` で送り、受け付けたら「〜を受け付けました」を出してボタンを戻す。行の状態の横に「処理中」の札（AI の色）を付け、
+  その操作のボタンは押せなくする。終わりは `GET /board` の `actions.jobs` を読んで知り、結果のトーストを出す（新しい定期ポーリングは足さない）。
+  daemon を再起動して記録が消えたものは「結果が分かりませんでした」の失敗のトーストにする。
+  EPIC の子をまとめて任せるときは、子ごとに受け付けてもらい、全部が済んだら 1 回だけ知らせる。
+- **⋯ の項目**（tick・読み直し・現在地を作る・行の ⋯）は押すとすぐメニューが閉じるので、ボタンを渡さず、閉じてから同じ操作のボタンに印を付ける。
+- **操作の一覧**: `MONITOR_OPERATIONS`（`monitor-ops.js`）が正。`test/monitor-ops.test.js` が、HTML の中の操作とこの一覧が食い違わないこと、
+  POST を送るのが `opPost` の 1 か所だけであることを確かめる。新しい操作を足すときは、一覧と `runOp` の呼び出しを対で足す。
+- 失敗の一覧（「失敗 N」の札と引き出し）・失敗のトーストの「一覧で見る」・「AI に調べてもらう」は EPIC #2861 の次の sub-issue で足す。
 
 ### 稼働バージョン表示と更新検知（#885）
 
@@ -2055,6 +2080,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/blocked-panel.js` | モニターの「止まっている worker」の欄 |
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
 | `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
+| `tools/autopilot/src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、押したらすぐ反応してトーストで知らせる部品（`runOp`）の判断の純粋関数（鍵・URL・後ろの処理の突き合わせ・「処理中」の札）・#2874 |
 | `tools/autopilot/src/release-check.js` | リリース確認の判断（入る条件・目印・どちらの段か・観点の解析・結果のコメント・sub-issue の計画。純粋） |
 | `tools/autopilot/src/release-check-http.js` | リリース確認の daemon 側（入る意図の適用・`GET /release-check`・`POST /release-check/review`・プレビューと確認ページの URL を覚える・確認ページの答えを結果のコメントにする） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |

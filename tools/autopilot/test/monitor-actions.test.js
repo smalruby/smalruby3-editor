@@ -4,8 +4,8 @@ const assert = require('node:assert');
 const http = require('http');
 
 const {
-    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES,
-    actionNameFor, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
+    actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
     createActionLog, captureResponse, tapResponse, trackHttpAction,
 } = require('../src/monitor-actions');
 
@@ -264,4 +264,52 @@ test('peekRequestBody: 上限を超えた本文は写さない', async () => {
     assert.strictEqual(peek(), '{"issue":3}');
     req.emit('data', Buffer.alloc(REQUEST_PEEK_MAX_BYTES));
     assert.strictEqual(peek(), '');
+});
+
+test('pickJobResult: 決めた名前の短い値だけを拾い、秘密を伏せる（#2874）', () => {
+    assert.deepStrictEqual(pickJobResult(JSON.stringify({ ok: true, issue: 7, nextPhase: 'implement', body: 'long' })), { nextPhase: 'implement' });
+    assert.deepStrictEqual(pickJobResult(JSON.stringify({ closed: false, pr: 12, failed: ['close: ghp_' + 'a'.repeat(30)] })),
+        { closed: false, pr: 12, failed: ['close: [REDACTED]'] });
+    assert.deepStrictEqual(pickJobResult(JSON.stringify({ ng: 0, skipped: true, minRemaining: 10 })), { ng: 0, skipped: true, minRemaining: 10 });
+    assert.strictEqual(pickJobResult('not json'), null);
+    assert.strictEqual(pickJobResult(JSON.stringify({ ok: true })), null);
+    assert.strictEqual(pickJobResult('[1,2]'), null);
+    assert.ok(JOB_RESULT_KEYS.includes('nextPhase'));
+});
+
+test('createActionLog: 済んだ処理の結果の要点を result に残し、isRunning で走っているかを答える（#2874）', () => {
+    const log = createActionLog({ now: () => 0 });
+    const a = log.startJob({ action: 'delegate', issue: 5 });
+    assert.strictEqual(log.isRunning('delegate', 5), true);
+    assert.strictEqual(log.isRunning('delegate', 6), false);
+    assert.strictEqual(log.isRunning('answer', 5), false);
+    log.finishJob(a, { status: 200, body: JSON.stringify({ ok: true, nextPhase: 'review' }) });
+    assert.strictEqual(log.isRunning('delegate', 5), false);
+    assert.deepStrictEqual(log.snapshot().jobs[0].result, { nextPhase: 'review' });
+    const b = log.startJob({ action: 'answer', issue: 6 });
+    log.finishJob(b, { status: 500, body: JSON.stringify({ error: 'x', nextPhase: 'no' }) });
+    assert.strictEqual(log.snapshot().jobs[0].result, null, '失敗した処理には結果を載せない');
+});
+
+test('trackHttpAction: 同じ Issue の同じ操作が後ろで走っていれば 409 で断る（#2874）', async () => {
+    const log = createActionLog({ now: () => 0 });
+    let finish;
+    const gate = new Promise((r) => { finish = r; });
+    let calls = 0;
+    const route = (req, res) => { calls += 1; gate.then(() => sendJson(res, 200, { ok: true })); };
+    await withServer(route, log, async (base) => {
+        assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{"issue":4}' })).status, 202);
+        const dup = await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{"issue":4}' });
+        assert.strictEqual(dup.status, 409);
+        assert.deepStrictEqual(await dup.json(), { error: 'busy', message: '#4 は処理中です', issue: 4, action: 'delegate' });
+        // ほかの Issue・ほかの操作は受け付ける
+        assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=5`, { method: 'POST', body: '{}' })).status, 202);
+        assert.strictEqual((await fetch(`${base}/answer?async=1&issue=4`, { method: 'POST', body: '{}' })).status, 202);
+        finish();
+        await new Promise((r) => setTimeout(r, 20));
+        assert.strictEqual(calls, 3, '断った要求は口へ渡さない');
+        assert.strictEqual(log.snapshot().failures.length, 0, '断った要求は失敗に数えない');
+        // 済んだら、もう一度受け付ける
+        assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{}' })).status, 202);
+    });
 });

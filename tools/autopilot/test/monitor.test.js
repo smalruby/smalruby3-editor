@@ -30,14 +30,19 @@ test('MONITOR_HTML: ブランディング（虹色の ∞ + A のアイコン #2
 });
 
 test('MONITOR_HTML wires the daemon control endpoints', () => {
-    for (const ep of ['/board', '/pause', '/resume', '/log?issue=', '/tick']) {
+    for (const ep of ['/board', '/log?issue=']) {
         assert.ok(MONITOR_HTML.includes(ep), `should reference ${ep}`);
+    }
+    // POST の口は操作の部品（runOp）に op の名前で渡す（#2874・test/monitor-ops.test.js が一覧と突き合わせる）
+    for (const op of ['pause', 'resume', 'tick']) {
+        assert.ok(MONITOR_HTML.includes(`runOp({ op: '${op}'`), `should call ${op}`);
     }
 });
 
 test('MONITOR_HTML exposes a "poll now" (即時 tick) control', () => {
     assert.match(MONITOR_HTML, /id="ticknow"/);
-    assert.match(MONITOR_HTML, /\/tick['"],\s*\{\s*method:\s*'POST'/);
+    // tick は後ろで続けてもらう（受け付けたら返る・#2874）
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', background: true/);
 });
 
 test('MONITOR_HTML: 並べ方 D — 左に「作業机」、右に Issues、実行履歴とタスクは横の欄（#2404）', () => {
@@ -71,8 +76,8 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
         assert.ok(i > iMenu, `${id} は ⋯ のメニューの中`);
     }
     assert.ok(iMenuBtn > -1 && iMenuBtn < iMenu);
-    assert.match(MONITOR_HTML, /fetch\('\/refresh', \{ method: 'POST' \}\)/);
-    assert.match(MONITOR_HTML, /fetch\('\/current-status', \{ method: 'POST' \}\)/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'refresh',/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status',/);
     // 一時停止 / 再開はどちらか 1 つだけ見せる
     assert.match(MONITOR_HTML, /getElementById\('pause'\)\.hidden = Boolean\(d\.paused\)/);
     assert.match(MONITOR_HTML, /getElementById\('resume'\)\.hidden = !d\.paused/);
@@ -93,10 +98,12 @@ test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォ
     assert.ok(iMi > -1 && iMi < iGlobal);
     // ⋯ のボタン自身の開け閉めは、閉じる分岐より前
     assert.ok(MONITOR_HTML.indexOf("if (t.id === 'globalmenubtn')") < iGlobal);
-    // 押した直後に toast を出してから fetch する
-    assert.match(MONITOR_HTML, /toast\('tick を頼みました'\);\s*try \{ await fetch\('\/tick'/);
-    assert.match(MONITOR_HTML, /toast\('GitHub からの読み直しを頼みました'\);\s*try \{\s*const r = await fetch\('\/refresh'/);
-    assert.match(MONITOR_HTML, /toast\('現在地を作るよう頼みました'\);\s*try \{ await fetch\('\/current-status'/);
+    // tick は受け付けたら「受け付けました」、済んだら結果（#2874）。読み直しは押した直後に「頼みました」を出してから送る
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', background: true, accepted: 'tick を受け付けました'/);
+    assert.match(MONITOR_HTML, /toast\('GitHub からの読み直しを頼みました'\);\s*await runOp\(\{ op: 'refresh'/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status', ok: \(\) => '現在地を作り始めました'/);
+    // ⋯ の項目にはボタンを渡さない（押した項目をその場で押せなくすると ⋯ が閉じない）。印はメニューが閉じてから付ける
+    assert.match(MONITOR_HTML, /else setTimeout\(applyBusy, 0\);/);
 });
 
 test('MONITOR_HTML: usage に更新からの経過（age）を併記し、据え置き中が分かる（#883）', () => {
@@ -344,7 +351,7 @@ test('MONITOR_HTML: 💤 あとでやる はチップで絞り込み、行の �
     assert.match(MONITOR_HTML, /'autopilot:boardFilter'/);
     assert.match(MONITOR_HTML, /try \{ localStorage\.setItem\(BOARD_FILTER_KEY/);
     // POST /later を叩く（JSON body）。送信中は押せない（二重送信防止）
-    assert.match(MONITOR_HTML, /fetch\('\/later', \{ method: 'POST'/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'later', issue, body: \{ issue, later \}/);
     assert.ok(MONITOR_HTML.includes("label: '💤 あとで'"));
     assert.ok(MONITOR_HTML.includes("label: '↩ 今やる'"));
     assert.match(MONITOR_HTML, /label: '⏳ 処理中', disabled: true/);
@@ -367,7 +374,7 @@ test('MONITOR_HTML: インライン script が構文として妥当（埋め込�
 test('MONITOR_HTML: Claude 使用量の自動 pause — USAGE ⏸ ピルと 2 段階の強制再開（#1193）', () => {
     assert.ok(MONITOR_HTML.includes("pausedBy === 'usage'"));
     assert.ok(MONITOR_HTML.includes('USAGE ⏸'));
-    assert.ok(MONITOR_HTML.includes('/force-resume'));
+    assert.ok(MONITOR_HTML.includes("runOp({ op: 'force-resume'"));
     for (const id of ['usage-pause-alert', 'usage-force-resume', 'usage-force-confirm', 'usage-force-cancel', 'usage-forced-alert']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);
     }
@@ -500,10 +507,10 @@ test('MONITOR_HTML: 色は :root の --ap-* トークンで持ち、CSS に 16 �
 
 test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答える（/answer）・数字キー（#2404）', () => {
     // 「AI に任せる」は人間待ちの行から POST /delegate。失敗は toast に出す
-    assert.match(MONITOR_HTML, /postJson\('\/delegate', \{ issue \}\)/);
-    assert.match(MONITOR_HTML, /を任せられませんでした: ' \+ e\.message, true/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'delegate', issue, btn, key: key \|\| null, background: true, body: \{ issue \}/);
+    assert.match(MONITOR_HTML, /err: \(m\) => '#' \+ issue \+ ' を任せられませんでした: ' \+ m/);
     // 質問: 推奨で進める / 選んだ答えで進める / メモだけ保存 は POST /answer
-    assert.match(MONITOR_HTML, /postJson\('\/answer', \{ issue, answers, proceed \}\)/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'answer', issue, btn, background: proceed, body: \{ issue, answers, proceed \}/);
     for (const id of ['inbox-answer-recommended', 'inbox-answer-chosen', 'inbox-answer-save', 'inbox-action']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);
     }
@@ -520,7 +527,7 @@ test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を
     assert.match(MONITOR_HTML, /wait\.release \? openRelease\(issue\)/);
     assert.match(MONITOR_HTML, /else if \(w\.act === 'release'\) \{ if \(wurl !== '#'\) window\.open\(wurl, '_blank', 'noopener'\); openRelease\(issue\); \}/);
     assert.match(MONITOR_HTML, /fetch\('\/release-check\?issue=' \+ issue\)/);
-    assert.match(MONITOR_HTML, /postJson\('\/release-check\/review', \{ issue, round: relRound, results/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'release-check\/review', issue, btn: document\.getElementById\('relsend'\), background: true/);
     for (const id of ['release-modal', 'release-points', 'release-note', 'release-send', 'release-cancel']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);
     }
@@ -533,7 +540,7 @@ test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を
     assert.ok(MONITOR_HTML.includes('data-testid="release-collect"'));
     assert.match(MONITOR_HTML, /act === 'rel-collect'\) \{ closeRelease\(\); delegateIssue\(issue, t\)/);
     // OK / NG を選ばずにメモだけ書いた観点は、全体のコメントに入れて送る（捨てない）
-    assert.match(MONITOR_HTML, /postJson\('\/release-check\/review', \{ issue, round: relRound, results, comment \}\)/);
+    assert.match(MONITOR_HTML, /body: \{ issue, round: relRound, results, comment \}/);
     assert.ok(MONITOR_HTML.includes("const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');"));
 });
 
@@ -543,7 +550,7 @@ test('MONITOR_HTML: 「AI に直してもらう」は指摘とコメント欄を
     // 押したときだけ指摘を取ってくる・markdown は自前の整形（外部ライブラリなし）
     assert.match(MONITOR_HTML, /fetch\('\/delegate\/findings\?issue=' \+ issue\)/);
     assert.match(MONITOR_HTML, /function renderMiniMarkdown\(src\)/);
-    assert.match(MONITOR_HTML, /postJson\('\/delegate', \{ issue, instruction: text \}\)/);
+    assert.match(MONITOR_HTML, /background: true, body: \{ issue, instruction: text \}/);
     for (const id of ['fix-modal', 'fix-findings', 'fix-note', 'fix-send', 'fix-cancel']) {
         assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`), id);
     }
@@ -636,7 +643,7 @@ test('MONITOR_HTML: 作業机は動詞のボタン → 行の中の確かめ →
     assert.ok(MONITOR_HTML.includes("'<div class=\"fy-confirm\" role=\"status\" data-testid=\"inbox-confirm\"><span>これを行います: '"));
     assert.match(MONITOR_HTML, /if \(act === 'fy-do'\) \{ doForYou\(issue, t\); return; \}/);
     // EPIC にまとめたゴーサインは、子ごとに既存の POST /delegate
-    assert.match(MONITOR_HTML, /for \(const n of w\.targets\) await delegateIssue\(n, btn\)/);
+    assert.match(MONITOR_HTML, /for \(const n of w\.targets\) await delegateIssue\(n, btn, btn \? opKeyForControl\(controlOf\(btn\)\) : null\)/);
     // 「押すと」はいつも出し、状態の一文と「押すと」の #N は別タブのリンクにする
     assert.ok(MONITOR_HTML.includes("'<div class=\"fy-happens\"><b>押すと:</b> ' + lr(w.happens)"));
     assert.ok(MONITOR_HTML.includes("'<div class=\"fy-state\">' + lr(w.state)"));
@@ -655,24 +662,27 @@ test('MONITOR_HTML: 作業机の主ボタンが resolve なら POST /resolve-con
         return MONITOR_HTML.slice(i, j);
     };
     const src = cut('async function doForYou(', '\n// 「この EPIC を AI に任せる」')
-        + cut('let resolveRequested = {};', '\n// 楽観的更新');
-    const calls = [];
-    const toasts = [];
+        + cut('// コンフリクト解消（#1348）', '\n// 楽観的更新');
+    const ops = [];
     let refreshed = 0;
     const ctx = vm.createContext({
         fyConfirm: 1,
         findForYou: (n) => (n === 2450 ? { issue: 2450, act: 'resolve', targets: [2457] } : null),
-        rerender: () => {}, toast: (m) => toasts.push(m), refresh: async () => { refreshed++; },
+        rerender: () => {}, refresh: async () => { refreshed++; },
         window: { open: () => {} },
-        fetch: async (url, opt) => { calls.push([url, opt && opt.method]); return { ok: true, json: async () => ({ ok: true }) }; },
+        // 押せなくするのは操作の部品（runOp）の役目。ここでは渡したものを見る
+        runOp: async (o) => { ops.push(o); return {}; },
     });
     vm.runInContext(src + '\nthis.go = (n, b) => doForYou(n, b);', ctx);
     const btn = { disabled: false };
     await ctx.go(2450, btn);
-    // EPIC の行（途中の相談）でも、解消するのは targets[0] の子の PR
-    assert.deepStrictEqual(calls, [['/resolve-conflict?issue=2457', 'POST']]);
-    assert.strictEqual(btn.disabled, true);
-    assert.match(toasts[0], /#2457 のコンフリクト解消を頼みました/);
+    // EPIC の行（途中の相談）でも、解消するのは targets[0] の子の PR。押したボタンを渡して回る印にする
+    assert.strictEqual(ops.length, 1);
+    assert.strictEqual(ops[0].op, 'resolve-conflict');
+    assert.strictEqual(ops[0].issue, 2457);
+    assert.strictEqual(ops[0].btn, btn);
+    assert.deepStrictEqual({ ...ops[0].query }, { issue: 2457 });
+    assert.match(ops[0].ok(), /#2457 のコンフリクト解消を受け付けました/);
     assert.strictEqual(refreshed, 1);
     // 行の ⋯ の「🔀 コンフリクトを解消」は残す
     assert.ok(MONITOR_HTML.includes("label: '🔀 コンフリクトを解消'"));
