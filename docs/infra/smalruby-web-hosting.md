@@ -251,14 +251,13 @@ curl -sI "https://$DOMAIN/"   # 200・strict-transport-security が付く
 aws s3 rm "s3://$BUCKET/index.html"
 ```
 
-### CI からの配置（GitHub Pages と並べて置く）
+### CI からの配置
 
-`.github/workflows/ci-cd.yml` の `build-and-deploy` は、develop への push のたびに、GitHub Pages へ出したのと
-**同じビルド**をこのバケットにも置く。切り替えるまでの本番は GitHub Pages のままで、こちらは CloudFront の
-ドメインでしか見えない。
+`.github/workflows/ci-cd.yml` の `build-and-deploy` は、develop への push のたびに、ビルドをこのバケットに置く。
+本番の配置先はここだけ（GitHub Pages への配置は段 11 で外した）。
 
 - repo の Variables `SITE_DEPLOY_ROLE_ARN` / `SITE_BUCKET_NAME` / `SITE_DISTRIBUTION_ID` のどれかが無いときは、
-  warning を出して飛ばす（GitHub Pages への配置は続ける）。
+  ジョブを落とす（本番へ出せないことに気づけるように）。
 - ジョブに `id-token: write` を足すため、ジョブの `permissions` で workflow の権限（`contents` / `issues` /
   `pull-requests` の write）も書き直している（ジョブに書くと workflow の分は引き継がれない）。
 - 置き方はプレビューと同じ「CI がアップロードするときの約束」（`scripts/cache-policy.mjs`）: ハッシュ・版・md5 が
