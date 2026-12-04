@@ -1100,6 +1100,113 @@ function untrustedLogLine(where, dropped) {
 }
 
 /**
+ * 外部の人の Issue を止めたときの説明コメントの目印（#2901）。autopilot の Bot のものだけを信じ、同じ説明を何度も書かない。
+ */
+const UNTRUSTED_ISSUE_MARKER = '<!-- autopilot-untrusted-issue -->';
+
+/**
+ * GraphQL の issue（`author` と `userContentEdits`）を、判定に使う形にする（純粋関数・#2901）。
+ * 書き手の欄が消えた（ghost）ものは null のまま残す（信用しない側に倒す）。
+ * @param {{author?:object|null, userContentEdits?:{nodes?:Array}}|null} node
+ * @returns {{author:(object|null), edits:Array<{at:number, editor:(object|null)}>}|null}
+ */
+function normalizeIssueAuthorship(node) {
+    if (!node) return null;
+    const edits = [];
+    for (const e of (node.userContentEdits && node.userContentEdits.nodes) || []) {
+        if (!e) continue;
+        edits.push({ at: toMs(e.editedAt), editor: e.editor || null });
+    }
+    return { author: node.author || null, edits };
+}
+
+/**
+ * いまの本文を最後に書いた人（純粋関数・#2901）。編集が無ければ undefined（書き手そのもの）。
+ * 並びの順に頼らず、時刻で最後のものを選ぶ。
+ */
+function latestBodyEdit(authorship) {
+    let last;
+    for (const e of (authorship && authorship.edits) || []) {
+        if (!last || e.at >= last.at) last = e;
+    }
+    return last;
+}
+
+/**
+ * Issue の書き手と、いまの本文を最後に書いた人のうち、権限を問う login（純粋関数・#2901）。
+ * @param {{author:(object|null), edits:Array}|null} authorship
+ * @returns {string[]}
+ */
+function issueTrustLogins(authorship) {
+    if (!authorship) return [];
+    const last = latestBodyEdit(authorship);
+    return permissionLoginsFor([authorship.author, last ? last.editor : null]);
+}
+
+/**
+ * Issue で作業してよいか（純粋関数・#2901）。公開リポジトリでは誰でも Issue を立てられるので、
+ * **Issue を書いた人**と**いまの本文を最後に書いた人**が、どちらも信用する書き手（{@link isTrustedAuthor}）
+ * でなければ作業しない。外部の人の Issue は、人間か AI が自分の Issue（sub-issue）に書き直してから任せる。
+ * 信用しない人の編集のあとで信用する人が本文を書き直したら、中身を確かめたとみなして作業してよい。
+ * @param {{author:(object|null), edits:Array<{at:number, editor:(object|null)}>}|null} authorship
+ *   {@link normalizeIssueAuthorship} の戻り。読めなかったときは null
+ * @param {Object<string,(string|null)>|Map<string,(string|null)>} permissions login → リポジトリの権限
+ * @returns {{action:'ok'}|{action:'unavailable'}|{action:'block', reason:('author'|'edit'), login:(string|null), known:boolean}}
+ *   `known` は権限が分かった（問い合わせに成功した）か。分からないときも信用しない
+ */
+function issueTrustPlan(authorship, permissions) {
+    if (!authorship) return { action: 'unavailable' };
+    const verdict = (user, reason) => {
+        if (isTrustedAuthor(user, permissions)) return null;
+        const login = (user && user.login) || null;
+        return { action: 'block', reason, login, known: login ? permissionOf(permissions, login) !== null : false };
+    };
+    const byAuthor = verdict(authorship.author, 'author');
+    if (byAuthor) return byAuthor;
+    const last = latestBodyEdit(authorship);
+    const byEdit = last ? verdict(last.editor, 'edit') : null;
+    return byEdit || { action: 'ok' };
+}
+
+/**
+ * 外部の人の Issue を止めたときの説明コメント（純粋関数・#2901）。login は英数字とハイフンだけを出す
+ * （外部の人の名前で Markdown を崩させない・メンションで通知しない）。
+ * @param {{reason:('author'|'edit'), login:(string|null), known:boolean}} plan
+ * @returns {string}
+ */
+function untrustedIssueBody(plan) {
+    const raw = String((plan && plan.login) || '');
+    const who = /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない書き手）';
+    // 権限を確かめられなかった（問い合わせの失敗）ときは「権限が無い」と言い切らない
+    const whom = plan && plan.known
+        ? `このリポジトリへの書きこみの権限が無い人（${who}）`
+        : `このリポジトリへの書きこみの権限を確かめられなかった人（${who}）`;
+    const what = plan && plan.reason === 'edit'
+        ? `この Issue の本文を、${whom}が最後に書きかえました。`
+        : `この Issue は、${whom}が書きました。`;
+    const unknown = plan && !plan.known
+        ? '\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、🙋 を外すと確かめ直します。）'
+        : '';
+    return [
+        UNTRUSTED_ISSUE_MARKER,
+        `🤖 autopilot: ${what}外部の人の文を指示として読まないため、autopilot はこの Issue では作業せず **Blocked** にしました。${unknown}`,
+        '',
+        '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
+            + 'この Issue は参照だけにします（Icebox / Close にしても構いません）。'
+            + (plan && plan.reason === 'edit' ? '本文を確かめて信用する人が書き直したときは、🙋 を外すと再開します。' : ''),
+    ].join('\n');
+}
+
+/**
+ * 外部の人の Issue の説明を、autopilot の Bot がもう書いたか（純粋関数・#2901）。
+ * @param {Array<{body?:string, user?:object}>} comments
+ * @returns {boolean}
+ */
+function hasUntrustedIssueComment(comments) {
+    return (comments || []).some((c) => isAutopilotMarkerComment(c) && String(c.body || '').includes(UNTRUSTED_ISSUE_MARKER));
+}
+
+/**
  * address-review が対応する Request changes レビューを選ぶ（純粋関数）。
  *
  * 人間ゲート（Review / DoD）を開いたときに address-review が扱うのは、**人間が Request changes で
@@ -5111,6 +5218,12 @@ module.exports = {
     permissionCachePlan,
     screenComments,
     untrustedLogLine,
+    UNTRUSTED_ISSUE_MARKER,
+    normalizeIssueAuthorship,
+    issueTrustLogins,
+    issueTrustPlan,
+    untrustedIssueBody,
+    hasUntrustedIssueComment,
     monitorInstructionText,
     renderMonitorInstructionComment,
     selectMonitorInstructions,

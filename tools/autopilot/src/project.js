@@ -19,6 +19,7 @@ const {
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
+    normalizeIssueAuthorship,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
@@ -624,6 +625,32 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
     };
+}
+
+/**
+ * Issue を書いた人と、本文の編集者を読む（GraphQL 1 回・#2901）。daemon が作業を始める直前にだけ呼ぶ
+ * （外部の人の Issue・外部の人が本文を書きかえた Issue で作業しないため）。編集は新しい 20 件まで
+ * （いまの本文を最後に書いた人が分かればよい）。`userContentEdits` は新しい順に並ぶので `first` で取る
+ * （`last` だと編集が 20 件を超えた Issue で古い 20 件を読み、最後の編集者を見落とす）。判断は phases.js の `issueTrustPlan`。
+ * @param {string} repo `owner/name`
+ * @param {number} issueNumber
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function}} [deps] テスト用
+ * @returns {Promise<{author:(object|null), edits:Array}|null>} Issue が無ければ null
+ */
+async function getIssueAuthorship(repo, issueNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = String(repo).split('/');
+    const n = Number(issueNumber);
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid issue number: ${issueNumber}`);
+    const actor = '__typename login ... on User{ databaseId } ... on Bot{ databaseId }';
+    const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:${n}){`
+        + `author{ ${actor} } userContentEdits(first:20){ nodes{ editedAt editor{ ${actor} } } } }}}`;
+    const out = await ghFn(['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`],
+        { token, caller: 'getIssueAuthorship' });
+    const res = JSON.parse(out);
+    const node = res && res.data && res.data.repository ? res.data.repository.issue : null;
+    return normalizeIssueAuthorship(node || null);
 }
 
 /**
@@ -1352,6 +1379,7 @@ module.exports = {
     applyUpsertPlan, applyCommentPlans,
     listIssueComments,
     getRepoPermission,
+    getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
     postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
