@@ -7,7 +7,7 @@ process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join
 const {
     applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectGateContexts,
+    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits,
     applyDecomposeSubIssueSetup,
     updateClaudeUsage, boardResponse, statusResponse,
     checkForUpdate, startUpdateChecks,
@@ -1117,6 +1117,68 @@ test('applyAfterWaitLabels: 付け外しが無ければ token も取らない（
         editLabels: () => { throw new Error('should not be called'); },
     });
     assert.equal(tokenAsked, false);
+});
+
+test('collectHitlAfterWaits: 🙋 の item も依存が開いていれば ⏳ を付け、閉じたら外す（#2970）', async () => {
+    const { WAITING_LABEL } = require('../src/phases');
+    const items = [
+        { issue: 2881, status: 'Sprint Backlog', hitlLabel: true, labels: [] }, // 依存が開いている → 付ける
+        { issue: 2884, status: 'Backlog', hitlLabel: true, labels: [WAITING_LABEL] }, // 依存が閉じた → 外す
+        { issue: 2890, status: 'Sprint Backlog', hitlLabel: true, labels: [] }, // 本文を取れない → 触らない
+        { issue: 2891, status: 'Backlog', hitlLabel: true, labels: [] }, // 依存が Project の外で開いている
+    ];
+    const after = { 2881: [2876, 2877], 2884: [2882], 2891: [9999] };
+    const closedSet = new Set();
+    const ctx = {
+        closedSet, statusByIssue: { 2876: 'Close', 2877: 'In Progress', 2882: 'Done' }, closedOnly: new Set(),
+        mergeStates: (states) => { for (const [n, st] of Object.entries(states)) if (st === 'CLOSED') closedSet.add(Number(n)); },
+    };
+    const waitingByIssue = new Map();
+    const afterWaits = new Map();
+    const asked = [];
+    await collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, makeCfg(), {}, () => {}, {
+        token: 't',
+        getDirectives: async (issue) => (issue === 2890 ? { unavailable: true, after: [] } : { after: after[issue] || [] }),
+        getIssueStates: async (repo, nums) => { asked.push(...nums); return Object.fromEntries(nums.map((n) => [n, 'OPEN'])); },
+    });
+    assert.deepStrictEqual([...waitingByIssue], [[2881, true], [2884, false], [2891, true]]);
+    assert.deepStrictEqual(afterWaits.get(2881), [2877]);
+    assert.deepStrictEqual(afterWaits.get(2884), []);
+    assert.deepStrictEqual(asked, [9999]); // Project の外の依存だけ問い合わせる
+    const calls = [];
+    await applyAfterWaitLabels(items, waitingByIssue, makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.deepStrictEqual(calls, [
+        { number: 2881, add: [WAITING_LABEL] },
+        { number: 2884, remove: [WAITING_LABEL] },
+        { number: 2891, add: [WAITING_LABEL] },
+    ]);
+});
+
+test('collectHitlAfterWaits: 同じ tick では、開いたままの Project の外の依存を item ごとに問い合わせ直さない', async () => {
+    const items = [
+        { issue: 1, status: 'Backlog', hitlLabel: true, labels: [] },
+        { issue: 2, status: 'Backlog', hitlLabel: true, labels: [] },
+    ];
+    const closedSet = new Set();
+    const ctx = { closedSet, statusByIssue: {}, closedOnly: new Set(), mergeStates: () => {} };
+    const asked = [];
+    await collectHitlAfterWaits(items, ctx, new Map(), new Map(), makeCfg(), {}, () => {}, {
+        token: 't',
+        getDirectives: async () => ({ after: [9999] }),
+        getIssueStates: async (repo, nums) => { asked.push(...nums); return Object.fromEntries(nums.map((n) => [n, 'OPEN'])); },
+    });
+    assert.deepStrictEqual(asked, [9999]);
+});
+
+test('applyAfterWaitLabels: 着手の候補と 🙋 の item に同じ Issue が入っても 1 回だけ付ける（#2970）', async () => {
+    const item = { issue: 5, status: 'Sprint Backlog', hitlLabel: true, labels: [] };
+    const calls = [];
+    await applyAfterWaitLabels([item, item], new Map([[5, true]]), makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.strictEqual(calls.length, 1);
 });
 
 // === 俯瞰ボード: refreshBoard / recordHistory ===
@@ -3119,6 +3181,34 @@ test('startHttp: POST の失敗を記録して GET /board の actions に載せ�
             ['later', 400, 'issue (number) and later (boolean) required', null],
         ]);
         assert.deepStrictEqual(body.actions.jobs.map((j) => [j.id, j.status, j.code]), [[accepted.body.jobId, 'failed', 400]]);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp: POST /failures/dismiss・/failures/clear で失敗の一覧を片づける（#2875）', async () => {
+    const { createActionLog } = require('../src/monitor-actions');
+    let t = 5_000;
+    const state = { paused: false, running: new Map(), board: null, actionLog: createActionLog({ now: () => t++ }) };
+    const a = state.actionLog.recordFailure({ action: 'tick', status: 500, error: 'e1' });
+    state.actionLog.recordFailure({ action: 'later', status: 400, error: 'e2' });
+    state.actionLog.recordFailure({ action: 'answer', status: 502, error: 'e3' });
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => 5_000 }, state);
+    try {
+        const one = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: a.id }));
+        assert.deepStrictEqual([one.status, one.body], [200, { dismissed: 1 }]);
+        // 別のタブで片づけ済み: 200 で 0
+        const again = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: a.id }));
+        assert.deepStrictEqual([again.status, again.body], [200, { dismissed: 0 }]);
+        // 形の誤り（これは失敗として記録される）
+        const bad = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: 3 }));
+        assert.strictEqual(bad.status, 400);
+        const board = await httpRequestJson(port, 'GET', '/board');
+        assert.deepStrictEqual(board.body.actions.failures.map((f) => f.action), ['failures/dismiss', 'answer', 'later']);
+        const all = await httpRequestJson(port, 'POST', '/failures/clear', '{}');
+        assert.deepStrictEqual([all.status, all.body], [200, { dismissed: 3 }]);
+        const after = await httpRequestJson(port, 'GET', '/board');
+        assert.deepStrictEqual(after.body.actions.failures, []);
     } finally {
         await new Promise((r) => server.close(r));
     }
