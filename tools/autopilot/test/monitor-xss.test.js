@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { MONITOR_HTML } = require('../src/monitor');
-const { safeHref, renderMiniMarkdown, titleTipInfo } = require('../src/monitor-inbox');
+const { safeHref, renderMiniMarkdown, titleTipInfo, boardNow } = require('../src/monitor-inbox');
 const { renderHumanWaitsHtml, renderHumanWaitCell, HUMAN_WAIT_REASONS } = require('../src/phases');
 const { linkIssueRefs } = require('../src/human-action');
 const { renderEpicGroupsHtml } = require('../src/epic-summary');
@@ -100,15 +100,15 @@ test('titleTipInfo: 題名は文字で持つ（描くときに esc を通す）'
     assert.match(script, /const html = esc\(info\.title\)/);
 });
 
-test('モニターのクライアント: Issue のリンク・題名の強調・状態の札は HTML を差しこまない', () => {
-    const fns = client(['ilink', 'markHit', 'linkNums', 'aiStatusCell', 'pill'], 'const AI_STATUS_CONTINUATION = "Awaiting Continuation";');
+test('モニターのクライアント: Issue のリンク・題名の強調・「いま」の一言は HTML を差しこまない', () => {
+    const fns = client(['ilink', 'markHit', 'linkNums', 'nowHtml'], `const nowMode = 'auto'; ${boardNow.toString()}`);
     for (const u of BAD_URLS.filter(Boolean)) assertInert(fns.ilink(EVIL_ATTR, u), `ilink ${u}`);
     assert.match(fns.ilink(5), /href="https:\/\/github\.com\/smalruby\/smalruby3-editor\/issues\/5"/);
     assertInert(fns.markHit(EVIL_ATTR, 'img'), 'markHit');
     assertInert(fns.markHit(EVIL_ATTR, ''), 'markHit (空)');
     assertInert(fns.linkNums(EVIL + ' #3'), 'linkNums');
-    assertInert(fns.aiStatusCell({ aiStatus: EVIL }), 'aiStatusCell');
-    assertInert(fns.pill({ key: 'ai', label: EVIL }), 'pill');
+    assertInert(fns.nowHtml({ key: 'ai', label: EVIL }, { human: EVIL }), 'nowHtml (人間待ち)');
+    assertInert(fns.nowHtml({ key: 'idle', label: 'x' }, { next: EVIL, status: EVIL }), 'nowHtml (次の動き)');
 });
 
 test('モニターのクライアント: 表の Issue・PR のリンクは https だけ', () => {

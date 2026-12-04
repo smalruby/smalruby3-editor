@@ -195,7 +195,8 @@ test('renderHumanWaitCell: 🙋 の欄を理由つきで出す', () => {
 
 test('MONITOR_HTML: Issues の人間待ちの欄は理由つきの印（埋め込み関数が自己完結）', () => {
     // 人間待ちのまとめは「作業机」の行（monitor-inbox.js の inboxModel）に移した（#2404）
-    assert.match(MONITOR_HTML, /renderHumanWaitCell\(it, HUMAN_WAIT_REASONS\)/);
+    // Issues の「いま」は作業机の札か人間待ちの理由の言葉を出す（#2934）
+    assert.match(MONITOR_HTML, /HUMAN_WAIT_REASONS\.find\(\(x\) => x\.key === it\.waitReason\)/);
     assert.match(MONITOR_HTML, /function inboxModel\(board, learnings\)/);
     // 埋め込んだ関数だけでブラウザ側と同じ HTML が作れる（外部の定数に依存しない）
     const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + 8, MONITOR_HTML.lastIndexOf('</script>'));
