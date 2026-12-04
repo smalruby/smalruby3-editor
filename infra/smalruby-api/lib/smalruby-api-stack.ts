@@ -10,6 +10,7 @@ import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { withPreviewOrigins } from './cors-origins';
+import { ExtraZoneRecords, resolveExtraZoneName } from './extra-zone-records';
 
 export class SmalrubyApiStack extends cdk.Stack {
     public readonly api: apigatewayv2.HttpApi;
@@ -128,6 +129,7 @@ export class SmalrubyApiStack extends cdk.Stack {
 
         let domainName: apigatewayv2.IDomainName | undefined;
         let zone: route53.IHostedZone | undefined;
+        let certificate: acm.ICertificate | undefined;
         let manageRoute53Record = false;
 
         if (customDomain) {
@@ -151,7 +153,7 @@ export class SmalrubyApiStack extends cdk.Stack {
                     domainName: parentZoneName,
                 });
 
-                const certificate = new acm.Certificate(this, 'ApiCertificate', {
+                certificate = new acm.Certificate(this, 'ApiCertificate', {
                     domainName: customDomain,
                     validation: acm.CertificateValidation.fromDns(zone),
                 });
@@ -223,16 +225,35 @@ export class SmalrubyApiStack extends cdk.Stack {
                 ? ''
                 : customDomain.replace(`.${parentZoneName}`, '');
 
+            const aliasTarget = route53.RecordTarget.fromAlias(
+                new route53Targets.ApiGatewayv2DomainProperties(
+                    domainName.regionalDomainName,
+                    domainName.regionalHostedZoneId,
+                ),
+            );
+
             new route53.ARecord(this, 'ApiAliasRecord', {
                 zone,
                 recordName: subdomain || undefined,
-                target: route53.RecordTarget.fromAlias(
-                    new route53Targets.ApiGatewayv2DomainProperties(
-                        domainName.regionalDomainName,
-                        domainName.regionalHostedZoneId,
-                    ),
-                ),
+                target: aliasTarget,
             });
+
+            // 親のゾーン（smalruby.app）にも同じ名前の ALIAS と証明書の検証 CNAME を書く（#2878）。
+            // api.smalruby.app のゾーンをまとめる準備。委任があるあいだは応答されないので見えない変更。
+            // カスタムドメインが委任の名前そのもの（api.smalruby.app）のときは書かない。親に同じ名前の
+            // NS があるあいだは A を作れない（Route 53 が拒む）ので、委任を消す段で NS の削除と
+            // 同じ変更として作る（docs/hosting/README.md の段 12）。
+            const extraZoneName = customDomain === parentZoneName
+                ? undefined
+                : resolveExtraZoneName(process.env.ROUTE53_EXTRA_ZONE_NAME, parentZoneName, customDomain);
+            if (extraZoneName && certificate) {
+                new ExtraZoneRecords(this, 'ExtraZoneRecords', {
+                    zoneName: extraZoneName,
+                    domainName: customDomain,
+                    target: aliasTarget,
+                    certificate,
+                });
+            }
         }
 
         // Outputs

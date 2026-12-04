@@ -133,6 +133,20 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。
 3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が手元から出す）。
 
+#### `api.smalruby.app` そのもの（smalruby-api の prod）
+
+smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり親にも書く。prod の `api.smalruby.app` は親に書かない。
+
+- `api.smalruby.app` は委任の名前そのもの。親の `smalruby.app` のゾーンに同じ名前の NS（委任）があるあいだは、同じ名前の A を作れない（Route 53 が NS と並べることを拒む）。
+- prod のカスタムドメイン・証明書・子のゾーンの A は CDK の外にある（スタックは import しているだけ・`.claude/rules/infra/smalruby-api.md`）。
+- 親の `api` の A（ALIAS）も、これまでどおり **CDK の外**で持つ。CDK に持たせると、委任を消す段の自動デプロイの順番（NS を消してから A を作る）に縛られ、そのあいだ `api.smalruby.app` が引けなくなる。
+
+そのため、**委任を消す段**で次を人間が行う（3 の段の手順に入れる）。
+
+1. 先に、子のゾーンにある prod の証明書の検証 CNAME（`_<…>.api.smalruby.app`。CDK の外で作ったもの）を親のゾーンへ写す。委任の下の名前なので、委任があるあいだも作れる（見えない変更）。`zone-merge-check.mjs` が写し漏れを出す。
+2. 親のゾーンで、**1 つの変更バッチ**（`aws route53 change-resource-record-sets`）として「`api.smalruby.app` の NS を DELETE」と「`api.smalruby.app` の A（ALIAS。向き先は子のゾーンの A と同じ API Gateway のリージョンのドメイン。`.env.prod` の `IMPORTED_REGIONAL_DOMAIN_NAME` / `IMPORTED_REGIONAL_HOSTED_ZONE_ID`）を CREATE」を出す。変更バッチは全部が通るか全部が通らないかなので、A の無い時間ができない。
+3. `dig @<smalruby.app の NS> api.smalruby.app A` で ALIAS の IP が返ること、`curl -sI https://api.smalruby.app/mesh-domain` が 200 を返すことを確かめる。
+
 ## DNS の切り替え（段 6）
 
 ### 前提
