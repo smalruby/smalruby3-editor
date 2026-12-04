@@ -1,6 +1,6 @@
 # devpod-based Development Workflow
 
-`/Users/kouji/work/smalruby/smalruby3-editor` の開発は **devpod 経由で devcontainer 内で行う** ことを基本とする。社内ガイドライン (NaCl Claude Code 利用ガイドライン v0.2) の階層 B 要件 (隔離環境推奨) に準拠するためで、Claude Code をホスト直接実行しない。
+このリポジトリの開発は **devpod 経由で devcontainer 内で行う** ことを基本とする。社内ガイドライン (NaCl Claude Code 利用ガイドライン v0.2) の階層 B 要件 (隔離環境推奨) に準拠するためで、Claude Code をホスト直接実行しない。
 
 ## 前提と全体像
 
@@ -109,9 +109,9 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 確かめてから、読むだけのトークンを渡して `devpod up` する（`devpod up` は `initialize.sh` をホストで動かすため）。
 
 ```bash
-cd ~/work/smalruby/smalruby3-editor-host
+cd path/to/smalruby3-editor-host
 git pull -q origin develop
-bin/devpod-up-checked              # 既定の workspace は ~/work/smalruby/smalruby3-editor
+bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 ```
 
 ### 3. tmux で入って作業
@@ -210,7 +210,7 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 # 必要なら mounts を編集
 
 # 4. devpod 起動（ホスト用の clone から。--workspace でこの worktree を指す）
-(cd ~/work/smalruby/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
+(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
 
 # 5. tmux で入る
 devpod ssh smalruby3-editor-<feature> -- bash -lc 'tmux new -A -s work'
@@ -241,7 +241,7 @@ cd /app && npm install
 
 ```bash
 # host で
-cd /Users/kouji/work/smalruby/smalruby3-editor    # main checkout に戻る
+cd path/to/smalruby3-editor    # main checkout に戻る
 devpod delete smalruby3-editor-<feature>           # devpod workspace を削除
 git worktree remove ../smalruby3-editor-<feature>  # worktree を削除
 git branch -d <type>/<feature>                     # ブランチ削除 (merge 済みなら)

@@ -19,12 +19,12 @@
 #
 # Usage:
 #   bin/devpod-up-checked [--workspace <共有の checkout>] [devpod up の引数...]
-#     既定の workspace: ~/work/smalruby/smalruby3-editor
+#     既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
 #
 # 手順の正は .claude/rules/host-handoff.md の「ホスト用の clone」。
 set -euo pipefail
 
-WORKSPACE="${HOME}/work/smalruby/smalruby3-editor"
+WORKSPACE=""
 UP_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -35,6 +35,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 HOST_CLONE=$(git rev-parse --show-toplevel)
+[[ -n "${WORKSPACE}" ]] || WORKSPACE="$(dirname "${HOST_CLONE}")/smalruby3-editor"
 TRUSTED_JSON="${HOME}/.config/smalruby-devcontainer/devcontainer.json"
 TOKEN_FILE="${HOME}/.config/smalruby-gh/container-token"
 

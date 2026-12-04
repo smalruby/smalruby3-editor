@@ -66,8 +66,8 @@ devpod provider add docker
 
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
 # 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
-cd ~/work/smalruby/smalruby3-editor-host
-bin/devpod-up-checked              # 既定の workspace は ~/work/smalruby/smalruby3-editor
+cd path/to/smalruby3-editor-host
+bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 
 # シェルに入る
 devpod ssh smalruby3-editor

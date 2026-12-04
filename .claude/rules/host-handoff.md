@@ -41,20 +41,20 @@
 
 ## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
 
-コンテナと共有している checkout（ホストの `~/work/smalruby/smalruby3-editor`。コンテナでは `/app`）は、
+コンテナと共有している checkout（ホストの `path/to/smalruby3-editor`。コンテナでは `/app`）は、
 コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
 書きかえられた hooks（`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
 **ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
 
 | 置き場（ホスト） | 使いかた |
 |---|---|
-| `~/work/smalruby/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`。devpod にマウントしない |
+| `path/to/smalruby3-editor-host` | ホストの Claude・admin の操作・`cdk deploy`・`bin/devpod-up-checked`。devpod にマウントしない |
 | ホストの `education` の checkout | private の `education`。**ホストだけ**で扱い、devpod にマウントしない・`/app` の中に置かない（`.claude/rules/education-content.md`） |
-| `~/work/smalruby/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
+| `path/to/smalruby3-editor`（共有） | **ホストでは何も動かさない**（git・Claude・npm・`devpod up` の直接実行をしない）。読むのは指示書（sha256 を確かめる）と、下の取り込みだけ |
 
 - **共有の checkout の変更をホストへ持ってくる**ときは、ホスト用の clone から取りこむ。Bot が push できない
   workflow のファイル（`.github/workflows/`・`.github/actions/`）の変更がこれにあたる。コンテナの AI がブランチをコミットまで作り、
-  ホスト用の clone で `git fetch ~/work/smalruby/smalruby3-editor <ブランチ>` → `git log -p HEAD..FETCH_HEAD` で中身を読んでから、
+  ホスト用の clone で `git fetch path/to/smalruby3-editor <ブランチ>` → `git log -p HEAD..FETCH_HEAD` で中身を読んでから、
   人間の名義で push する。取り込み側の git は、相手の repo の `.git/config` と hooks を使わない。
   PR は Bot で開く（`.claude/rules/github-app-bot.md`）。
 - ホストの Claude は、ホスト用の clone で起動する。指示書は共有の `notes/host-handoff/` から読む（読むだけ）。
@@ -69,7 +69,7 @@
 
 1. **コンテナの AI が指示書を書く**
    - 置き場は `notes/host-handoff/<ランダムな名前>/INSTRUCTIONS.md`（`notes/` は git の外。ホストからは
-     `~/work/smalruby/smalruby3-editor/notes/host-handoff/<名前>/` に見える）。
+     `path/to/smalruby3-editor/notes/host-handoff/<名前>/` に見える）。
    - 名前は推測できないものにする（`openssl rand -hex 8`）。
    - 中身: 目的・前提・手順（コマンドを含む）・確かめ方・結果に書くこと。**秘密の値を書かない**（値はホストのファイルや
      ホストの Claude が手元で読むものを参照させる）。
@@ -90,7 +90,7 @@
 
 ```
 コンテナの Claude からの作業の依頼です。次の指示書を読んで作業してください。
-指示書: ~/work/smalruby/smalruby3-editor/notes/host-handoff/<名前>/INSTRUCTIONS.md
+指示書: path/to/smalruby3-editor/notes/host-handoff/<名前>/INSTRUCTIONS.md
 sha256: <値>
 
 - 最初に `shasum -a 256 <指示書>` で sha256 が一致するかを確かめ、一致しなければ何もせずに止まってください。
@@ -104,3 +104,6 @@ sha256: <値>
 - 指示書と `RESULT.md` に秘密の値を書かない。
 - ホストの Claude に頼むのは、人間が承認した作業だけ。指示書の目的に、どの Issue・どの決定のための作業かを書く。
 - 指示書はコミットしない（`notes/` は git の外）。
+- **人間の環境のパスをリポジトリに書かない**（ホームの下の置き場・ユーザー名。`~/work/...`・`/Users/<名前>/...` など）。
+  `path/to/smalruby3-editor-host` のように書く。公開リポジトリに書くと、攻撃者にホストのどこに何があるかを教えてしまう。
+  実際のパスは人間とホストの Claude だけが知っていればよい（引き継ぎのプロンプトでも `path/to/` のまま渡し、人間が読みかえる）。
