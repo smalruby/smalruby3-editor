@@ -235,7 +235,20 @@ function buildClaudeCommand(settings, phase, opts = {}) {
 }
 
 /**
- * run 資産（フェーズプロンプト一式 + 解決済み settings）を tmpdir へスナップショットする。
+ * run 資産の写しを置く親のディレクトリ（純粋関数）。既定はリポジトリの `tmp/`（git の外）。
+ * OS の tmpdir（`/tmp`）に置くと、Claude Code は `--add-dir` で足した初めての場所ごとに
+ * 「信用するか」の確認を起動直後に出し（既定の答えは No）、worker に送った指示が飲みこまれて
+ * run が `command not accepted` で失敗する。リポジトリの下なら、信用済みの checkout に含まれて確認が出ない。
+ * @param {string} repoRoot
+ * @param {string} [tmpdir] 明示の置き場（テスト用）
+ * @returns {string}
+ */
+function runAssetsParentDir(repoRoot, tmpdir) {
+    return tmpdir || path.join(repoRoot, 'tmp');
+}
+
+/**
+ * run 資産（フェーズプロンプト一式 + 解決済み settings）をリポジトリの `tmp/` へスナップショットする。
  * daemon 起動中に checkout のブランチが切り替わってもプロンプト/設定が変わらないための隔離。
  * worker はスナップショットの絶対パスを Read する（daemon が `--add-dir` で許可を渡す）。
  * @param {object} [opts] { repoRoot, settings, tmpdir }
@@ -243,7 +256,9 @@ function buildClaudeCommand(settings, phase, opts = {}) {
  */
 function snapshotRunAssets(opts = {}) {
     const repoRoot = opts.repoRoot || path.resolve(__dirname, '..', '..', '..');
-    const dir = fs.mkdtempSync(path.join(opts.tmpdir || os.tmpdir(), 'autopilot-run-'));
+    const parent = runAssetsParentDir(repoRoot, opts.tmpdir);
+    fs.mkdirSync(parent, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(parent, 'autopilot-run-'));
     const promptDir = path.join(dir, 'prompts');
     fs.cpSync(path.join(repoRoot, PROMPT_DIR), promptDir, { recursive: true });
     if (opts.settings) {
@@ -265,5 +280,6 @@ module.exports = {
     shellQuote,
     expandHome,
     buildClaudeCommand,
+    runAssetsParentDir,
     snapshotRunAssets,
 };
