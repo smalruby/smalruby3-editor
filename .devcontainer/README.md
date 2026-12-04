@@ -214,6 +214,56 @@ AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで�
 （手順は `.claude/rules/host-handoff.md` の「取られたときの事後対応」）。ホストへ抜ける道（T14）は許容しないので、
 ホストの `bin/devpod-up-checked` は `init-firewall.sh` などのホストで動きうるファイルを起動の前に確かめる。
 
+### 名前で絞るプロキシ（準備中・EPIC #2957）
+
+外への通信の規則を**コンテナの外**に置くため、名前で絞る squid のプロキシを `.devcontainer/proxy/` に用意している。
+いまはイメージと許可の一覧だけで、まだ使っていない（compose の形にして開発用のコンテナを外へ出られない
+ネットワークに置くのは、EPIC の次の Issue）。いまの `init-firewall.sh` はそのまま動く。
+
+| ファイル | 中身 |
+|---|---|
+| `proxy/Dockerfile` | `debian:bookworm-slim` + `squid-openssl`。利用者 `proxy`（root でない）で動く。一覧に誤りがあればイメージを作らない |
+| `proxy/squid.conf` | 通す条件と、ログ・read_only で動かすための設定 |
+| `proxy/allowlist.txt` | 共通の許可の一覧（イメージに焼き込む）。1 行 1 つの名前 |
+| `proxy/entrypoint.sh` | 一覧の検査（`--check`）、個人の追加の取り込み、使い捨ての証明書づくり、squid の起動 |
+| `proxy/sni-match.sh` | SNI と CONNECT の名前が同じかを比べる squid の外部 ACL |
+
+通すのは、次を全部満たす通信だけ。それ以外はすぐに接続を切り、ログ（コンテナの標準出力）に `TCP_DENIED` の行を残す。
+
+- CONNECT（HTTPS のトンネル）で、宛先のポートが 443。`http://` は 403。
+- CONNECT の名前が、許可の一覧に**完全一致**で載っている（ワイルドカード・サブドメインすべての指定は書けない）。
+  一覧に無い名前は DNS で引かない（引くだけで名前が外に出るため）。
+- 名前を引いた IP に、私的な範囲（10/8・172.16/12・192.168/16・127/8・169.254/16 など。Docker Desktop の
+  192.168.65.x を含む）が無い。
+- TLS の SNI が CONNECT の名前と同じ（`ssl_bump peek` → `splice`。**復号しない**）。違えば切る（ログは `bump=terminate`）。
+
+中は復号しないので、HTTP のメソッドやパスでは絞らない。許可した宛先（GitHub・npm など誰でも書ける宛先）を使った
+持ち出しは止めない（`.claude/rules/host-handoff.md` の方針）。目的は、まったく知らない宛先に届かないこと。
+
+**一覧を足すとき**: `proxy/allowlist.txt` に名前をそのまま 1 行で足し、`node --test scripts/devcontainer-proxy-config.test.mjs`
+で検査する（重複・ワイルドカード・形。`npm run lint` にも入っている）。何を足すかは、プロキシのログの
+`TCP_DENIED` の行（`docker logs <プロキシのコンテナ> | grep TCP_DENIED`）を見て決める。
+
+**個人の追加**: 共有の checkout には置かない。ホストの控え（例: `~/.config/smalruby-devcontainer/proxy-allow.local`。
+書き方は `allowlist.txt` と同じ）を、プロキシのコンテナの `/etc/squid/local/allowlist.local` にだけ read-only で渡す
+（開発用のコンテナからは見えない・書けない）。書き方に誤りがあると、プロキシは起動しない（外へは出られないまま）。
+
+**compose で動かすときの形**（次の Issue で compose のファイルにする）:
+`user: proxy`（イメージの既定）・`cap_drop: [ALL]`・`read_only: true`・`security_opt: [no-new-privileges:true]`・
+`tmpfs: [/run/squid]`。書くのは `/run/squid` だけ（pid・使い捨ての証明書・個人の追加の写し・ログの FIFO）。
+管理の口（cachemgr・ICP・HTCP・SNMP）は開けない。
+
+補足:
+
+- squid は ssl-bump のポートに証明書を求めるので、起動のたびに使い捨ての自己署名の証明書を `/run/squid` に作る
+  （イメージに鍵を入れない）。復号に使わず、クライアントが信用することも無い。
+- root でない squid は `/dev/stdout` を開き直せないので、アクセスのログは `/run/squid` の FIFO を通して
+  `entrypoint.sh` の標準出力に流す。
+- 私的な IP で拒んだときだけ、squid 5 では接続をすぐに切れず、使い捨ての証明書で誤りのページを出そうとする。
+  クライアントは信用しないので失敗し、宛先へは繋がない。
+- `bin/devpod-up-checked` は、`.devcontainer/` のサブディレクトリ（`proxy/`）の中も origin/develop と比べ、
+  知らないファイルがあれば止まる（書きかえられたイメージや一覧がホストの Docker で使われないように）。
+
 ### 既存コンテナへの反映 / 一時無効化
 
 - `.example` から作った**自分の `devcontainer.json`** に `runArgs` と
