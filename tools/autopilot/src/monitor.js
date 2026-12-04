@@ -40,12 +40,14 @@ const { daemonLogClock } = require('./daemon-log');
 const { renderApiUsageHtml } = require('./api-ledger');
 // 操作の一覧と「押したらすぐ反応してトーストで知らせる」部品の判断（#2874）
 const { OPS_CLIENT_FNS, OP_LABELS, TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS } = require('./monitor-ops');
+// 上の帯を 1 行にする札の文字とツールチップ（#2935）
+const { TOPLINE_CLIENT_FNS } = require('./monitor-topline');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS,
+    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -69,6 +71,9 @@ const ICON_LIST = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g
     + '<path d="M5.5 4h8.5M5.5 8h8.5M5.5 12h8.5"/><circle cx="2.5" cy="4" r=".6" fill="currentColor"/><circle cx="2.5" cy="8" r=".6" fill="currentColor"/>'
     + '<circle cx="2.5" cy="12" r=".6" fill="currentColor"/></g></svg>';
 /** GitHub API の印（git の枝分かれの形。ロゴではない） */
+// 実行履歴（時計）とタスク（チェックの並び）の小さなボタン（#2935）
+const ICON_HISTORY = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></g></svg>';
+const ICON_TASKS = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.2 3.3 5.5 5.6 3M2 10.2l1.3 1.3L5.6 9M8 4.5h6M8 10.5h6"/></g></svg>';
 const ICON_GITHUB = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M11.5 7.3c0 2.6-2.4 3-5.4 3.8"/></g></svg>';
 
 const MONITOR_HTML = `<!doctype html>
@@ -247,20 +252,53 @@ ${TOKEN_META_EMPTY}
   .ibtn.icon { padding: 1px 6px; min-width: 26px; justify-content: center; }
   .btn { min-height: 34px; padding: 4px 16px; border-radius: var(--ap-radius-md); border: 1px solid var(--ap-line); background: var(--ap-surface); font-size: var(--ap-font-md); }
   .btn.primary { background: var(--ap-human); border-color: var(--ap-human); color: var(--ap-on-solid); font-weight: 600; }
-  /* ---- 上の 1 行 ---- */
-  .topline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; }
+  /* ---- 上の 1 行（#2935: 幅 1280〜1470 で 1 行・高さ約 42px。狭いときは札の右から … で切れ、全文はツールチップ） ---- */
+  .topline { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 12px; min-width: 0; }
+  .topline > * { flex: none; }
+  .topline .st { min-width: 0; flex: 0 1 auto; overflow: hidden; }
+  .topline .st b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chipm { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 999px; min-width: 0; flex: 0 1 auto;
+           background: var(--ap-bg); border: 1px solid var(--ap-line); font-size: var(--ap-font-xs); color: var(--ap-ink);
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .chipm .svcname { color: var(--ap-muted); font-weight: 600; }
+  .chipm b { font-weight: 700; }
+  .chipm .k { color: var(--ap-muted); }
+  .chipm.warn b { color: var(--ap-notice); }
+  .chipm.stale b { color: var(--ap-muted); }
+  button.chipm { cursor: pointer; font-family: inherit; }
+  button.chipm:hover { border-color: var(--ap-muted); }
+  .chipm .caret { color: var(--ap-muted); font-size: 9px; }
+  .topline .sp { flex: 1 1 0; min-width: 0; }
+  /* 実行履歴・タスクは数の付いた小さなボタン */
+  .cbtn { position: relative; width: 30px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+          border: 1px solid var(--ap-line); background: var(--ap-surface); border-radius: var(--ap-radius-md); color: var(--ap-muted); }
+  .cbtn:hover { border-color: var(--ap-muted); color: var(--ap-ink); }
+  .cbtn .i { width: 14px; height: 14px; }
+  .cbtn .cnt { position: absolute; top: -6px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
+               background: var(--ap-ink-2); color: var(--ap-surface); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+  .cbtn.has .cnt { background: var(--ap-notice); }
+  /* worker の札を押して出る、並列の上限の窓（Issues の欄の負荷の行の代わり・#2935） */
+  .limitpop { position: fixed; display: none; z-index: 40; width: 18rem; background: var(--ap-surface); color: var(--ap-ink);
+              border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: .6rem .75rem; font-size: var(--ap-font-xs);
+              line-height: 1.5; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
+  .limitpop.open { display: grid; gap: 8px; }
+  .limitpop .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .limitpop .stp { display: inline-flex; align-items: center; gap: 6px; }
+  .limitpop .stp button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--ap-line-strong); background: var(--ap-surface); border-radius: var(--ap-radius-sm); }
+  .limitpop .stp b { min-width: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+  .limitpop .why { color: var(--ap-muted); margin: 0; overflow-wrap: anywhere; }
   .topline h1 { margin: 0; font-size: var(--ap-font-md); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
   .topline h1 .logo { display: block; flex: none; }
   .topline .k { color: var(--ap-muted); }
   .topline .sep { color: var(--ap-line); }
   /* 探す欄（Issue・PR を番号・PR の番号・ブランチ・題名で絞りこむ・#2601） */
-  .find { position: relative; flex: 0 1 168px; min-width: 96px; display: inline-flex; }
+  .find { position: relative; flex: 0 1 160px; min-width: 96px; display: inline-flex; }
   .find input { width: 100%; min-width: 0; border: 1px solid var(--ap-line-strong); background: var(--ap-bg); color: var(--ap-ink);
                 border-radius: var(--ap-radius-md); padding: 2px 28px 2px 10px; font: inherit; font-size: var(--ap-font-sm); }
   .find kbd { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; }
   .find input:not(:placeholder-shown) + kbd { display: none; }
   mark.hit { background: var(--ap-notice-wash); color: inherit; border-radius: 2px; }
-  .tl-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+  .tl-right { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; flex: 0 1 auto; }
   .st { display: inline-flex; gap: 6px; align-items: center; }
   .svc { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .svc .svcname { font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); }
@@ -276,16 +314,6 @@ ${TOKEN_META_EMPTY}
      アイコンはクリック/キーボードで使用量の詳細ポップオーバーを開く。可変の % と経過は min-width で予約して行が揺れない。 */
   .usage .uicon { flex: none; display: block; pointer-events: auto; cursor: pointer; }
   .usage .uicon:focus-visible { outline: 2px solid var(--ap-focus); outline-offset: 2px; border-radius: 2px; }
-  .usage .ubar { width: 44px; height: 4px; background: var(--ap-track); border-radius: 2px; overflow: hidden; display: inline-block; vertical-align: middle; }
-  .usage .ubar > span { display: block; height: 100%; background: var(--ap-usage-ok); }
-  .usage .ubar > span.warn { background: var(--ap-usage-warn); }
-  .usage .upct { min-width: 2.6em; text-align: right; }
-  .usage .upct.warn { color: var(--ap-usage-warn-ink); font-weight: 600; }
-  .usage .usep { color: var(--ap-line); }
-  .usage .umuted { color: var(--ap-muted); min-width: 2.6em; text-align: center; }
-  .usage .uage { color: var(--ap-faint); font-size: var(--ap-font-xs); }
-  .usage .uage.stale { color: var(--ap-notice); }
-  .usage .uageval { display: inline-block; min-width: 2.4em; text-align: right; }
   .usagepop { position: fixed; display: none; z-index: 40; min-width: 15rem; max-width: 22rem;
               background: var(--ap-surface); color: var(--ap-ink); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md);
               padding: .6rem .75rem; font-size: var(--ap-font-xs); line-height: 1.5; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
@@ -365,8 +393,6 @@ ${TOKEN_META_EMPTY}
                   border-radius: var(--ap-radius-md); padding: 3px 10px; font: inherit; }
   .chip { border: 1px solid var(--ap-line); background: var(--ap-surface); border-radius: 999px; padding: 1px 10px; font-size: var(--ap-font-xs); }
   .chip[aria-pressed="true"] { border-color: var(--ap-ink); font-weight: 600; }
-  #schedule { font-size: var(--ap-font-xs); color: var(--ap-muted); padding: 4px 12px; border-bottom: 1px solid var(--ap-line-soft); }
-  #schedule button { font-size: var(--ap-font-xs); padding: 0 .3rem; }
   /* isolation: 表の中の重なり（固定する列・見出しの z-index）を表の中に閉じる。閉じないと、欄を縦にスクロール
      したとき表の見出しが欄の見出し（.panel-h・z-index: 2）の上に出る（#2527） */
   .tbl-wrap { overflow-x: auto; isolation: isolate; container-type: inline-size; }
@@ -473,7 +499,8 @@ ${TOKEN_META_EMPTY}
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--ap-line); margin-bottom: -10px; }
     .stage > section { display: none; border-top-left-radius: 0; }
     .stage > section.on { display: block; }
-    .topline .sep { display: none; }
+    .topline { flex-wrap: wrap; row-gap: 4px; }
+    .topline .sp { display: none; }
     .keyhint { display: none; }
   }
   /* 1 行に収める: 題名だけを … で切り、#番号は残す */
@@ -683,25 +710,23 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <header class="panel topline" id="topline">
   <h1><img class="logo" src="${ICON_HEADING_40}" width="20" height="20" alt="">autopilot</h1>
   <span id="state" class="st c-idle" data-testid="monitor-state"><span class="dot ring"></span><b>…</b></span><span id="statenote" class="k"></span>
-  <span class="sep">·</span>
-  <span class="svc" title="同時に動く worker の数（重い作業は別枠）" data-testid="monitor-workers"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.5"/><path d="M5 14h6M8 11v3"/></g></svg><span class="svcname">worker</span><span id="workers">—</span></span>
-  <span class="sep">·</span>
-  <span id="usage" class="svc usage" title="Claude の使用量（セッション / 週間）" data-testid="monitor-usage"></span>
-  <span class="sep">·</span>
-  <span id="ghapi" class="svc" data-testid="monitor-github-api"></span>
-  <span class="sep">·</span>
-  <span class="k" id="meta"></span>
+  <button type="button" class="chipm" id="workerchip" aria-haspopup="dialog" aria-expanded="false" aria-controls="limitpop" data-testid="monitor-workers"><span class="svcname">worker</span><span id="workers">—</span><span class="caret" aria-hidden="true">▾</span></button>
+  <span id="usage" class="chipm usage" data-testid="monitor-usage"></span>
+  <span id="ghapi" class="chipm" data-testid="monitor-github-api"></span>
+  <span class="sp"></span>
   <span class="tl-right">
-  <span class="find" data-testid="monitor-find-wrap"><input id="q" type="search" autocomplete="off" placeholder="#番号・PR・題名で探す"
-    aria-label="Issue・PR を探す（番号・PR の番号・ブランチ・題名）" title="Issue・PR を探す ( / )" data-testid="monitor-find"><kbd>/</kbd></span>
-  <button type="button" class="badge" data-drawer="hist" data-testid="badge-history">実行履歴 <span class="cnt" id="cnt-hist">0</span></button>
-  <button type="button" class="badge" data-drawer="tasks" id="badge-tasks" data-testid="badge-tasks">タスク <span class="cnt" id="cnt-tasks">0</span></button>
+  <span class="find" data-testid="monitor-find-wrap"><input id="q" type="search" autocomplete="off" placeholder="#番号・題名"
+    aria-label="Issue・PR を探す（番号・PR の番号・ブランチ・題名）" title="Issue・PR を探す（#番号・PR の番号・ブランチ・題名 / ）" data-testid="monitor-find"><kbd>/</kbd></span>
+  <button type="button" class="cbtn" data-drawer="hist" data-testid="badge-history" title="実行履歴" aria-label="実行履歴">${ICON_HISTORY}<span class="cnt" id="cnt-hist">0</span></button>
+  <button type="button" class="cbtn" data-drawer="tasks" id="badge-tasks" data-testid="badge-tasks" title="タスク" aria-label="タスク">${ICON_TASKS}<span class="cnt" id="cnt-tasks">0</span></button>
   <button type="button" class="ibtn" id="pause" title="新しい dispatch を止める（動いている worker は続ける）"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></g></svg>一時停止</button>
   <button type="button" class="ibtn" id="resume" title="再開" hidden><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.6v10.8c0 .6.7 1 1.2.6l8.3-5.4c.5-.3.5-1 0-1.3L5.2 2c-.5-.4-1.2 0-1.2.6Z"/></svg>再開</button>
   <button type="button" class="ibtn icon" id="globalmenubtn" aria-haspopup="menu" aria-expanded="false" aria-label="autopilot の操作" data-testid="global-menu">${ICON_MORE}</button>
   </span>
 </header>
+<div id="limitpop" class="limitpop" role="dialog" aria-label="並列の上限" data-testid="limit-pop"></div>
 <div id="globalmenu" class="menu" role="menu" hidden>
+  <div class="menu-note" id="menuassignee" data-testid="menu-assignee"></div>
   <button type="button" role="menuitem" id="refreshboard" title="俯瞰ボードを今すぐ再取得（GraphQL 消費あり）">更新<span class="note">GitHub から読み直す</span></button>
   <button type="button" role="menuitem" id="ticknow" title="interval を待たず今すぐ 1 tick 実行">tick を 1 回走らせる</button>
   <hr>
@@ -738,7 +763,6 @@ ${LEARN_TASKS_CSS}</style></head><body>
     <div class="filter">
       <span id="chips"></span>
     </div>
-    <div id="schedule" data-testid="schedule-plan"></div>
     <div class="tbl-wrap"><table id="board"><thead><tr>
       <th class="band"></th><th></th><th>Issue</th><th>題名</th><th class="now">いま<select id="nowmode" data-testid="board-now-mode" aria-label="「いま」の列に出すもの">${NOW_MODES.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('')}</select></th><th class="mcell"></th>
     </tr></thead><tbody id="rows"><tr><td colspan="6" class="muted">読み込み中…</td></tr></tbody></table></div>
@@ -1174,38 +1198,6 @@ function resetLabel(resetsAt) {
   }) + ' JST';
 }
 
-// 使用率の細い棒 + NN%。データが無いウィンドウは「—」でレイアウトを崩さない。
-// used ≥ 80% は注意の色（残量僅少）。ホバーで制限リセット期限(JST)を表示する（#935）。
-function usageBar(w, label) {
-  if (!w || w.percent == null) return '<span class="umuted" title="' + esc(label) + '">—</span>';
-  const pct = Math.max(0, Math.min(100, Number(w.percent) || 0));
-  const warn = pct >= 80 ? ' warn' : '';
-  const rounded = Math.round(pct);
-  const reset = resetLabel(w.resetsAt);
-  const title = esc(label) + ' ' + rounded + '%' + (reset ? ' — リセット ' + esc(reset) : '');
-  return '<span class="ubar" title="' + title + '">'
-    + '<span class="' + warn.trim() + '" style="width:' + pct + '%"></span></span>'
-    + '<span class="upct' + warn + '" title="' + title + '">' + rounded + '%</span>';
-}
-
-// usage の最終更新からの経過（age）を薄字で併記する。usage は worker 実行時にしか更新されない
-// （データ源が status line の rate_limits）ため、経過を出して「固まっている」誤解を防ぐ。
-// 90 秒以上更新が無ければ stale にして据え置き中を明示する（#883）。
-function usageAge(u) {
-  if (!u || u.updatedAt == null) return '';
-  const sec = Math.max(0, Math.round((Date.now() - u.updatedAt) / 1000));
-  const v = sec < 60 ? sec + 's'
-    : sec < 3600 ? Math.floor(sec / 60) + 'm'
-    : sec < 86400 ? Math.floor(sec / 3600) + 'h'
-    : Math.floor(sec / 86400) + 'd';
-  const stale = sec >= 90 ? ' stale' : '';
-  const title = sec >= 90
-    ? 'usage は worker 稼働時のみ更新（据え置き中）'
-    : 'usage の最終更新からの経過';
-  return '<span class="uage' + stale + '" title="' + esc(title) + '">更新<span class="uageval">'
-    + v + '</span>前</span>';
-}
-
 // 使用量詳細ポップオーバー 1 行分（ラベル + 「N% 使用済み ・ <日時> にリセット」）を組む（#996）。
 function usagePopRow(label, w) {
   const hasPct = w && w.percent != null;
@@ -1224,14 +1216,14 @@ function renderUsagePop(u) {
     + usagePopRow('週間制限（すべてのモデル）', uu.weekly);
 }
 
+// 上の帯の札（#2935）: セッションの % だけを出し、週間と更新の経過はツールチップと詳細の窓へ
 function renderUsage(d) {
   const u = d.claudeUsage || {};
-  document.getElementById('usage').innerHTML = USAGE_ICON
-    + '<span class="svcname">Claude</span>'
-    + usageBar(u.session, 'セッション使用率（直近5時間）')
-    + '<span class="usep">/</span>'
-    + usageBar(u.weekly, '週間使用率（7日）')
-    + usageAge(u);
+  const c = usageChip(u, Date.now());
+  const el = document.getElementById('usage');
+  el.className = 'chipm usage' + (c.warn ? ' warn' : '') + (c.stale ? ' stale' : '');
+  el.title = c.title;
+  el.innerHTML = USAGE_ICON + '<span class="svcname">Claude</span><b>' + esc(c.text) + '</b>';
   document.getElementById('usagepopbody').innerHTML = renderUsagePop(u);
   // アイコンは innerHTML で置き換わり aria-expanded が既定に戻るので、現在の開閉状態へ同期し直す
   const icon = document.querySelector('#usage .uicon');
@@ -1239,13 +1231,11 @@ function renderUsage(d) {
 }
 // GitHub API の残り（Bot / 個人のうち少ないほう・1 時間の枠 5000）。少ないと注意の色
 function renderRate(d) {
-  const r = d.rate || {};
-  const left = r.minRemaining;
-  const pct = left == null ? 0 : Math.max(0, Math.min(100, Math.round(left / 50)));
-  const warn = r.warn || r.skipLowPriority ? ' warn' : '';
-  document.getElementById('ghapi').title = 'GitHub API の残り（1 時間の枠 5000' + (r.minAt ? '・少ないほう: ' + r.minAt : '') + '）';
-  document.getElementById('ghapi').innerHTML = ICON_GITHUB + '<span class="svcname">GitHub API</span><span class="k">残り</span>'
-    + (left == null ? '<span class="muted">—</span>' : esc(left) + ' <span class="meter"><b class="' + warn.trim() + '" style="width:' + pct + '%"></b></span>');
+  const c = apiChip(d.rate, { updatedAt: d.updatedAt, now: Date.now() });
+  const el = document.getElementById('ghapi');
+  el.className = 'chipm' + (c.warn ? ' warn' : '');
+  el.title = c.title;
+  el.innerHTML = '<span class="svcname">API</span><b>' + esc(c.text) + '</b>';
 }
 
 // ---- 使用量詳細ポップオーバーの開閉（#996） ----
@@ -1457,15 +1447,15 @@ function renderStatus(d) {
   else if (d.paused) { sem = 'idle'; text = '一時停止中'; note = d.pausedBy === 'human' ? '人間が止めました' : ''; ring = true; }
   st.className = 'st c-' + sem;
   st.innerHTML = '<span class="dot' + (ring ? ' ring' : ' pulse') + '"></span><b>' + esc(text) + '</b>';
+  // 担当の名前と更新の時刻は、見ても判断が変わらないのでツールチップと ⋯ へ（#2935）
+  st.title = stateTitle({ text: text + (note ? '（' + note + '）' : ''), assignee: d.assignee, updatedAt: d.updatedAt, now: Date.now() });
   document.getElementById('statenote').textContent = note;
-  const L = d.schedulerLimits || {};
-  const run = d.running || [];
-  const heavy = run.filter((r) => r.weight === 'heavy').length;
-  document.getElementById('workers').innerHTML = run.length + '/' + (L.maxTotal != null ? L.maxTotal : d.concurrency)
-    + (L.maxHeavy != null ? '<span class="k">（重い ' + heavy + '/' + L.maxHeavy + '）</span>' : '');
-  document.getElementById('meta').textContent = (d.assignee ? '👤 ' + d.assignee + ' · ' : '')
-    + (d.updatedAt ? '更新 ' + agoLabel(Date.now() - d.updatedAt) + '前' : '');
-  if (d.updatedAt) document.getElementById('meta').title = new Date(d.updatedAt).toLocaleString('ja-JP');
+  document.getElementById('menuassignee').textContent = d.assignee ? '担当 ' + d.assignee : '';
+  const wc = workerChip({ running: d.running, limits: d.schedulerLimits, concurrency: d.concurrency, summary: d.schedule && d.schedule.summary });
+  document.getElementById('workers').innerHTML = '<b>' + esc(wc.parts.run) + '</b>'
+    + (wc.parts.heavy ? '<span class="k"> · </span>重 ' + esc(wc.parts.heavy) : '')
+    + (wc.parts.mem ? '<span class="k"> · </span>' + esc(wc.parts.mem) : '');
+  document.getElementById('workerchip').title = wc.title;
   document.getElementById('pause').hidden = Boolean(d.paused);
   document.getElementById('resume').hidden = !d.paused;
   const nh = (d.history || []).length;
@@ -2383,17 +2373,33 @@ async function setPriority(issue, priority) {
       rerender();
     } });
 }
-// 並列の計画の 1 行（EPIC #2384）。上限の ± は Issues の表の上に置く
+// 並列の上限の窓（EPIC #2384 の負荷の行を、上の帯の worker の札から開く窓へ移した・#2935）
 function renderSchedule(d) {
-  const el = document.getElementById('schedule');
+  const el = document.getElementById('limitpop');
   if (!el) return;
   const L = d.schedulerLimits || {};
   const ov = d.schedulerOverrides || {};
-  const step = (k, delta) => '<button data-testid="schedule-' + k + '-' + (delta > 0 ? 'up' : 'down') + '" data-op-key="scheduler" onclick="changeLimit(' + LIMIT_KEYS.indexOf(k) + ', ' + delta + ', this)">' + (delta > 0 ? '+' : '−') + '</button>';
-  const reason = d.schedule ? esc(d.schedule.reason) : '（まだ計画していません）';
-  el.innerHTML = '並列: ' + reason + ' · 上限 全体 ' + step('maxTotal', -1) + ' <b>' + (L.maxTotal ?? '?') + '</b> ' + step('maxTotal', 1)
-    + ' 重い ' + step('maxHeavy', -1) + ' <b>' + (L.maxHeavy ?? '?') + '</b> ' + step('maxHeavy', 1)
-    + (Object.keys(ov).length ? ' <span title="モニターで変えた値（再起動で消える）">（一時変更中 <button data-op-key="scheduler" onclick="resetLimits(this)">戻す</button>）</span>' : '');
+  const step = (k, delta) => '<button type="button" data-testid="schedule-' + k + '-' + (delta > 0 ? 'up' : 'down') + '" data-op-key="scheduler" aria-label="' + (k === 'maxTotal' ? '全体' : '重い') + 'の上限を' + (delta > 0 ? '1 増やす' : '1 減らす') + '" onclick="changeLimit(' + LIMIT_KEYS.indexOf(k) + ', ' + delta + ', this)">' + (delta > 0 ? '+' : '−') + '</button>';
+  const row = (label, k) => '<div class="row">' + label + ' <span class="stp">' + step(k, -1) + '<b>' + (L[k] ?? '?') + '</b>' + step(k, 1) + '</span></div>';
+  el.innerHTML = '<div class="row"><b>並列の上限</b>'
+    + (Object.keys(ov).length ? '<span title="モニターで変えた値（再起動で消える）">一時変更中 <button type="button" class="ibtn" data-op-key="scheduler" onclick="resetLimits(this)">戻す</button></span>' : '') + '</div>'
+    + row('全体', 'maxTotal') + row('重い', 'maxHeavy')
+    + '<p class="why" data-testid="schedule-plan-note">' + esc(limitPopNote(d.schedule)) + '</p>';
+  if (limitPopOpen) positionLimitPop();
+}
+let limitPopOpen = false;
+function positionLimitPop() {
+  const chip = document.getElementById('workerchip');
+  const pop = document.getElementById('limitpop');
+  const r = chip.getBoundingClientRect();
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+}
+function setLimitPop(open) {
+  limitPopOpen = open;
+  document.getElementById('limitpop').classList.toggle('open', open);
+  document.getElementById('workerchip').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) positionLimitPop();
 }
 async function postScheduler(body, btn) {
   await runOp({ op: 'scheduler', btn, body,
@@ -2546,6 +2552,16 @@ document.addEventListener('click', (e) => {
   closeUsagePop();
 });
 window.addEventListener('resize', () => { if (usagePopOpen) positionUsagePop(); });
+// worker の札を押すと並列の上限の窓（#2935）。外を押すか Esc で閉じる
+document.getElementById('workerchip').addEventListener('click', (e) => { e.stopPropagation(); setLimitPop(!limitPopOpen); });
+document.addEventListener('click', (e) => {
+  if (!limitPopOpen || e.target.closest('#limitpop') || e.target.closest('#workerchip')) return;
+  setLimitPop(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && limitPopOpen) { setLimitPop(false); document.getElementById('workerchip').focus(); }
+});
+window.addEventListener('resize', () => { if (limitPopOpen) positionLimitPop(); });
 // タイトルのホバー（マウスだけ。タッチのホバーはクリックで扱う）とフォーカス
 document.addEventListener('pointerover', (e) => {
   const t = e.pointerType === 'mouse' && e.target.closest('[data-tip]');

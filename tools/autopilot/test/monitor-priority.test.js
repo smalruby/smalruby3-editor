@@ -12,8 +12,8 @@ const pick = (name) => {
     return new Function('esc', `${m[0]}; return ${name};`)(esc);
 };
 
-test('MONITOR_HTML: 計画の行と script の構文', () => {
-    assert.match(MONITOR_HTML, /data-testid="schedule-plan"/);
+test('MONITOR_HTML: 並列の上限の窓と script の構文（負荷の行は上の帯の worker の札へ・#2935）', () => {
+    assert.match(MONITOR_HTML, /data-testid="limit-pop"/);
     assert.doesNotThrow(() => new Function(script));
 });
 

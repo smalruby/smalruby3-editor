@@ -502,7 +502,7 @@ function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, lo
     const running = runningWorkersForPlan(state);
     const resources = (deps.readResources || readResources)();
     const plan = scheduler.planSlots({ candidates: withWeight, running, limits, resources });
-    // 同じ優先度で直し・PR の続きを先にしたときは、その理由も「並列:」の行に出す（#2472）
+    // 同じ優先度で直し・PR の続きを先にしたときは、その理由も上限の窓の理由に出す（#2472・#2935）
     const orderNote = scheduler.describeOrder(ordered);
     if (orderNote) plan.reason += `。順: ${orderNote}`;
     const pickedSet = new Set(plan.picked);

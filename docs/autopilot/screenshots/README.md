@@ -19,6 +19,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-release-check-row-light.png` / `monitor-release-check-row-dark.png` | 「作業机」のリリース確認の行。札「リリース確認」、プレビューへのリンク、「確認の結果を書く」ボタン（#2430） |
 | `monitor-release-check-dialog-light.png` / `monitor-release-check-dialog-dark.png` | 「確認の結果を書く」のダイアログ。観点（R1, R2, …）ごとに OK / NG とメモ、全体のコメントを書いて送る（#2430） |
 | `monitor-for-you-conflict-light.png` / `monitor-for-you-conflict-dark.png` | 「作業机」で、Review の PR が base とコンフリクトしている行。主ボタンは「コンフリクトを解消してもらう」（`POST /resolve-conflict`）（#2524） |
+| `monitor-topline-1280-light.png` / `monitor-topline-1470-dark.png` | 上の帯を 1 行に収めた形（画面 1280・1470）。状態・札「worker 3/3 · 重 1/1 · 5.4GB ▾」「Claude 36%」「API 4666」・短い探す欄・実行履歴とタスクの数の付いた小さなボタン・一時停止・⋯（#2935） |
+| `monitor-topline-limit-pop-light.png` / `monitor-topline-limit-pop-dark.png` | worker の札を押して出る並列の上限の窓。全体・重いの −/+ と始めない理由の一文。Issues の欄の負荷の行の代わり（#2935） |
 | `monitor-global-menu-closed.png` | 上の行の「⋯」から「tick を 1 回走らせる」を選んだ直後。メニューはすぐ閉じ、「tick を頼みました」のトーストが出る（#2525） |
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |

@@ -91,7 +91,7 @@ test('linkNums: 次の動きの #番号を別のタブで開くリンクにす�
 test('探す欄: 上の行に置き、Issues の中の絞り込み欄は無い（#2601）', () => {
     const top = MONITOR_HTML.match(/<header class="panel topline"[\s\S]*?<\/header>/)[0];
     assert.match(top, /<input id="q" type="search"[^>]*data-testid="monitor-find"/);
-    assert.match(top, /placeholder="#番号・PR・題名で探す"/);
+    assert.match(top, /placeholder="#番号・題名"/); // 1 行に収めるため短くした（#2935）
     assert.doesNotMatch(MONITOR_HTML, /data-testid="board-filter"/);
     // `/` で欄へ・URL の #番号 で開く
     assert.match(script, /e\.key === '\/' && !inInput/);
