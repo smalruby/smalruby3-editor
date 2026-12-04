@@ -273,14 +273,23 @@ headful はホスト固有なので committed `.mcp.json` には入れない。�
 上書きする（local が project scope より優先されるので `.mcp.json` は変更不要）:
 
 ```bash
-# ホスト側 (iTerm2)。ヘルパースクリプトが用意してある:
+# ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
+# （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
+#   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
 # コンテナ側で一度だけ local scope を張る:
-claude mcp add --scope local --transport http playwright http://host.docker.internal:8931/mcp
+claude mcp add --scope local --transport http playwright http://localhost:8931/mcp
 # /mcp で Reconnect
 ```
 
-`--host 0.0.0.0` 必須・`--allowed-hosts` はポート込みカンマ区切り 1 引数など、
+サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
+docker のゲートウェイ（`host.docker.internal`）は firewall で開けない（コンテナからホストへの道を増やさないため）。
+スクリプトはサーバーが答えるのを待ってから、シェルを開かない `devpod ssh -R`（SSH エージェントを渡さない・
+devpod のサービスを起動しない）でトンネルを張り、切れたら 5 秒ごとに張り直す。サーバーの出力は
+`$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
+`curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
+
+`--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
 ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
 （→ memory `reference_host_playwright_mcp.md`）も参照。

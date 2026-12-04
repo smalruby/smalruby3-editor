@@ -22,7 +22,10 @@ Start the devcontainer from the host-only clone with bin/devpod-up-checked.
 It passes a read-only token for public repositories
 (~/.config/smalruby-gh/container-token). Do not pass `gh auth token`.
 MSG
-elif command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/null || true)" ]]; then
+# `gh auth token` returns GH_TOKEN itself while it is set, so compare with the stored
+# login (GH_TOKEN / GITHUB_TOKEN unset). Otherwise the warning would always fire.
+elif command -v gh >/dev/null 2>&1 \
+    && [[ "${GH_TOKEN}" == "$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token 2>/dev/null || true)" ]]; then
     echo "warning: GH_TOKEN is your everyday gh token. Pass the read-only container token instead." >&2
 fi
 
