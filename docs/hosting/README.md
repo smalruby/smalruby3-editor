@@ -1,6 +1,8 @@
 # 本番 smalruby.app の配信（GitHub Pages → S3 + CloudFront）
 
-> **🆕 Smalruby 独自** — 本番のエディタ（`https://smalruby.app/`）をどこから、どう配信するか。いまの GitHub Pages から、AWS の S3 + CloudFront へ移す計画と手順。
+> **🆕 Smalruby 独自** — 本番のエディタ（`https://smalruby.app/`）をどこから、どう配信するか。GitHub Pages から AWS の S3 + CloudFront へ移した計画と手順。
+>
+> **いまの状態**: 段 11 まで済んだ。本番は S3 + CloudFront だけから配信し、CI は GitHub Pages へ出さない。`smalruby/smalruby.app` の Pages は無効にした（リポジトリ・組織の Verified domain・`_github-pages-challenge-smalruby` の TXT は残す）。
 
 この文書は「移す前の構成」「移した後の構成」「切り替えと戻し方」「キャッシュと PWA」「費用」「人間がやる作業」をまとめた設計書。進め方の単位（sub-issue）は親 Issue #1931 にある。配信基盤の CDK の細かい作りは [`docs/infra/smalruby-web-hosting.md`](../infra/smalruby-web-hosting.md)。
 
@@ -170,7 +172,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 - **急ぐとき**: Route 53 のコンソールで apex の A を GitHub Pages の 4 つの IP に戻し、AAAA を消す（TTL 300 なので数分で効く）。落ち着いたら段 9 の PR を revert して、CDK とコンソールの差をなくす。
 - **急がないとき**: 段 9 の PR を revert してマージする（`Deploy Infra` が prod に出す）。
-- GitHub Pages は段 11 まで止めないので、戻せばそのまま配信が続く。GitHub Pages の証明書は DNS が GitHub を向いている間しか更新されない（有効期限は 90 日）ので、戻すなら 2 か月以内に決める。
+- 段 11 で GitHub Pages を止めたので、DNS を戻すだけでは配信が戻らない。戻すには、`smalruby/smalruby.app` の Pages を有効にし、`build-and-deploy` に GitHub Pages への配置を足し直す必要がある。
 
 ### 戻れなくなる点
 
