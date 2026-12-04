@@ -9,11 +9,15 @@
  *   新しい定期ポーリングで GitHub を読まない・`.claude/rules/autopilot/github-api.md`）。
  *   `async` を付けない呼び出しは今までどおり処理が済んでから応答する（クライアントを変えるまでの互換）。
  *
- * 記録は daemon のメモリだけに置く（再起動で消える。件数に上限）。各口のコードは変えず、
+ * 失敗の記録は直近の 50 件を daemon の状態の置き場へ書き出し、再起動しても残す（#2875。後ろの処理はメモリだけ）。
+ * 失敗には daemon のログの該当の行も添える（「AI に調べてもらう」の依頼文に使う）。各口のコードは変えず、
  * startHttp のルーティングの手前の 1 か所で応答を写して記録する（あとから足される POST にも自動でかかる）。
  */
 
+const fs = require('fs');
+const path = require('path');
 const { sanitizeForSurface } = require('./phases');
+const { logLinesNear } = require('./monitor-failures');
 
 /** 残す失敗の件数（新しいものから） */
 const ACTION_FAILURE_LIMIT = 50;
@@ -144,18 +148,20 @@ function pickJobResult(raw) {
 const JOB_RESULT_KEYS = ['nextPhase', 'closed', 'pr', 'failed', 'ng', 'later', 'priority', 'skipped', 'minRemaining', 'ran', 'paused'];
 
 /**
- * 失敗の 1 件。文は秘密を伏せて切る。
- * @param {object} p { atMs, action, issue, status, error, jobId }
- * @returns {{at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null)}}
+ * 失敗の 1 件。文は秘密を伏せて切る。`logLines` は daemon のログの該当の行（daemon-log.js が伏せたもの。依頼文に使う・#2875）。
+ * @param {object} p { id, atMs, action, issue, status, error, jobId, logLines }
+ * @returns {{id:string, at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null), logLines:Array}}
  */
-function failureEntry({ atMs, action, issue = null, status, error, jobId = null }) {
+function failureEntry({ id = null, atMs, action, issue = null, status, error, jobId = null, logLines = [] }) {
     return {
+        id: id === null ? 'f' + Number(atMs).toString(36) : String(id),
         at: new Date(atMs).toISOString(),
         action: String(action || 'unknown'),
         issue: Number.isInteger(issue) ? issue : null,
         status: Number(status) || 0,
         error: sanitizeForSurface(String(error || '').replace(/\s+/g, ' ').trim(), ACTION_ERROR_MAX_CHARS),
         jobId,
+        logLines: (Array.isArray(logLines) ? logLines : []).filter((l) => l && typeof l === 'object').map((l) => ({ at: String(l.at), text: sanitizeForSurface(String(l.text || ''), 600) })),
     };
 }
 
@@ -171,19 +177,72 @@ function pushCapped(list, entry, limit) {
 }
 
 /**
- * 失敗と後ろの処理の置き場（daemon のメモリ）。時計は引数で受ける。
- * @param {object} [opts] { now, failureLimit, jobLimit }
- * @returns {{recordFailure:Function, startJob:Function, finishJob:Function, isRunning:Function, snapshot:Function}}
+ * 保存しておいた失敗の一覧を読む形にそろえる（再起動しても残す・#2875）。形の合わないものは捨てる。
+ * @param {*} raw ファイルの JSON
+ * @param {number} limit
+ * @returns {Array<object>}
  */
-function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE_LIMIT, jobLimit = ACTION_JOB_LIMIT } = {}) {
+function restoreFailures(raw, limit = ACTION_FAILURE_LIMIT) {
+    const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.failures) ? raw.failures : []);
+    return list
+        .filter((f) => f && typeof f === 'object' && typeof f.id === 'string' && f.id && Number.isFinite(Date.parse(f.at)))
+        .map((f) => failureEntry({ ...f, atMs: Date.parse(f.at) }))
+        .slice(0, Math.max(0, limit));
+}
+
+/**
+ * 失敗と後ろの処理の置き場（daemon）。時計は引数で受ける。
+ * 失敗は `file` があれば書き出し、次の起動で読み直す（直近 {@link ACTION_FAILURE_LIMIT} 件・#2875）。後ろの処理はメモリだけ。
+ * @param {object} [opts] { now, failureLimit, jobLimit, logLines: () => daemon のログの行, file, fsImpl, log }
+ * @returns {{recordFailure:Function, dismissFailure:Function, clearFailures:Function, startJob:Function, finishJob:Function, isRunning:Function, snapshot:Function}}
+ */
+function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE_LIMIT, jobLimit = ACTION_JOB_LIMIT, logLines = null, file = null, fsImpl = fs, log = () => {} } = {}) {
     let failures = [];
     let jobs = []; // 新しい順
     let seq = 0;
+    let fseq = 0;
+
+    if (file) {
+        try { failures = restoreFailures(JSON.parse(fsImpl.readFileSync(file, 'utf8')), failureLimit); } catch { failures = []; }
+    }
+
+    function save() {
+        if (!file) return;
+        try {
+            fsImpl.mkdirSync(path.dirname(file), { recursive: true });
+            fsImpl.writeFileSync(file, JSON.stringify({ failures }, null, 2));
+        } catch (e) {
+            // 記録の書き出しの失敗で操作を止めない
+            log(`action failures: save failed: ${(e && e.message) || e}`);
+        }
+    }
 
     function recordFailure(p) {
-        const e = failureEntry({ ...p, atMs: now() });
+        const atMs = now();
+        fseq += 1;
+        let near = [];
+        try { near = typeof logLines === 'function' ? logLinesNear(logLines(), atMs) : []; } catch { near = []; }
+        const e = failureEntry({ ...p, id: `f${atMs.toString(36)}-${fseq}`, atMs, logLines: near });
         failures = pushCapped(failures, e, failureLimit);
+        save();
         return e;
+    }
+
+    /** 失敗を 1 件片づける（一覧から消す）。消したら true */
+    function dismissFailure(id) {
+        const before = failures.length;
+        failures = failures.filter((f) => f.id !== String(id));
+        if (failures.length === before) return false;
+        save();
+        return true;
+    }
+
+    /** 失敗をすべて片づける。消した件数 */
+    function clearFailures() {
+        const n = failures.length;
+        failures = [];
+        if (n) save();
+        return n;
     }
 
     function startJob({ action, issue = null }) {
@@ -217,10 +276,10 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
     }
 
     function snapshot() {
-        return { failures: failures.map((f) => ({ ...f })), jobs: jobs.map((j) => ({ ...j })) };
+        return { failures: failures.map((f) => ({ ...f, logLines: f.logLines.map((l) => ({ ...l })) })), jobs: jobs.map((j) => ({ ...j })) };
     }
 
-    return { recordFailure, startJob, finishJob, isRunning, snapshot };
+    return { recordFailure, dismissFailure, clearFailures, startJob, finishJob, isRunning, snapshot };
 }
 
 /**
@@ -311,5 +370,5 @@ function trackHttpAction(req, res, url, actionLog, route) {
 module.exports = {
     ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
     actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
-    createActionLog, captureResponse, tapResponse, trackHttpAction,
+    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction,
 };

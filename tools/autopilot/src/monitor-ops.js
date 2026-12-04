@@ -48,6 +48,8 @@ const MONITOR_OPERATIONS = [
     { op: 'tasks', label: 'タスクを作る', background: false },
     { op: 'learnings/pr', label: '学びの PR を作る', background: false },
     { op: 'learnings/merge', label: '学びの PR をマージする', background: false },
+    { op: 'failures/dismiss', label: '失敗を片づける', background: false },
+    { op: 'failures/clear', label: '失敗をすべて片づける', background: false },
 ];
 
 /** 操作の名前 → 人間の言葉（トーストと「処理中」の札に出す） */
