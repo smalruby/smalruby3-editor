@@ -31,8 +31,10 @@ list_names() {
 # 一覧を検査する。誤りを標準エラーに出し、1 つでもあれば 1 を返す。
 check_list() {
     file="$1"
-    if [ ! -r "$file" ]; then
-        log "読めない: $file"
+    # ホストに控えが無いまま bind mount すると、Docker は空のディレクトリを作って渡す。
+    # ファイルでなければ、分かる言葉で止める（閉じる側に倒す）。
+    if [ ! -f "$file" ] || [ ! -r "$file" ]; then
+        log "読めるファイルでない: $file（ディレクトリなら、ホストに控えのファイルが無いまま渡している）"
         return 1
     fi
     bad=0
@@ -112,7 +114,9 @@ squid -k parse -f /etc/squid/squid.conf >/dev/null 2>&1 \
 FIFO="$RUN_DIR/access.log.fifo"
 rm -f "$FIFO"
 mkfifo -m 600 "$FIFO"
-cat "$FIFO" &
+# squid がログを開き直す（squid -k reconfigure など）と cat は EOF で終わる。読み手が居ないと
+# squid の open が止まるので、cat が正常に終わったら読み直す（FIFO が消えたなどで失敗したら抜ける）。
+while cat "$FIFO"; do :; done &
 
 log "squid を起動する（CONNECT 443・名前の完全一致・SNI の一致）"
 exec squid -N -d 1 -f /etc/squid/squid.conf

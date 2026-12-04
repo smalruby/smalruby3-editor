@@ -114,6 +114,17 @@ test('the check fails for a missing file', () => {
     assert.equal(r.status, 1);
 });
 
+test('the check fails for a directory (a bind mount of a missing host file)', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'proxy-allowlist-dir-'));
+    try {
+        const r = spawnSync('sh', [ENTRYPOINT, '--check', dir], {encoding: 'utf8'});
+        assert.equal(r.status, 1);
+        assert.match(r.stderr, /読めるファイルでない/);
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 test('sni-match.sh answers OK only when the CONNECT name and the SNI are the same', () => {
     const input = [
         'github.com github.com -',
@@ -157,7 +168,16 @@ test('squid.conf denies names that resolve to private addresses', () => {
     const ranges = directives
         .filter(d => d.startsWith('acl private_dst dst '))
         .flatMap(d => d.split(/\s+/).slice(3));
-    for (const cidr of ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '169.254.0.0/16']) {
+    for (const cidr of [
+        '10.0.0.0/8',
+        '172.16.0.0/12',
+        '192.168.0.0/16',
+        '127.0.0.0/8',
+        '169.254.0.0/16',
+        '198.18.0.0/15',
+        '224.0.0.0/4',
+        '240.0.0.0/4',
+    ]) {
         assert.ok(ranges.includes(cidr), `missing: ${cidr}`);
     }
     // squid は IPv4 を IPv4-mapped で持つので、::ffff:0:0/96 を入れると IPv4 がすべて拒まれる
@@ -185,7 +205,7 @@ test('squid.conf keeps the management interfaces closed and logs every request',
     }
     assert.ok(!directives.some(d => /manager/.test(d)), 'cachemgr must not be allowed');
     assert.ok(directives.includes('access_log stdio:/run/squid/access.log.fifo logformat=smalruby'));
-    assert.match(read(ENTRYPOINT), /mkfifo -m 600 "\$FIFO"\ncat "\$FIFO" &/);
+    assert.match(read(ENTRYPOINT), /\nwhile cat "\$FIFO"; do :; done &\n/);
     // read_only のファイルシステムで書くのは /run/squid だけ
     for (const d of directives.filter(x => /^(pid_filename|coredump_dir) /.test(x))) {
         assert.match(d, / \/run\/squid(\/|$)/);
