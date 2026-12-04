@@ -271,10 +271,10 @@ headful はホスト固有なので committed `.mcp.json` には入れない。�
 上書きする（local が project scope より優先されるので `.mcp.json` は変更不要）:
 
 ```bash
-# ホスト側 (iTerm2)・ホスト用の clone で。ヘルパースクリプトが用意してある:
+# ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
+# （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
-# ホスト側の別のタブで、トンネル付きでコンテナに入る（使うあいだは開いたままにする）:
-env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor --agent-forwarding=false -R 8931:localhost:8931
+#   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
 # コンテナ側で一度だけ local scope を張る:
 claude mcp add --scope local --transport http playwright http://localhost:8931/mcp
 # /mcp で Reconnect
@@ -282,7 +282,9 @@ claude mcp add --scope local --transport http playwright http://localhost:8931/m
 
 サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
 docker のゲートウェイ（`host.docker.internal`）は firewall で開けない（コンテナからホストへの道を増やさないため）。
-トンネルは、その `devpod ssh` が開いているあいだだけ使える。コンテナで
+スクリプトはサーバーが答えるのを待ってから、シェルを開かない `devpod ssh -R`（SSH エージェントを渡さない・
+devpod のサービスを起動しない）でトンネルを張り、切れたら 5 秒ごとに張り直す。サーバーの出力は
+`$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
 `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
 
 `--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
