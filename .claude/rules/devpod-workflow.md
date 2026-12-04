@@ -54,7 +54,9 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 
 - **GitHub** … `api.github.com/meta` の公開レンジ (git / gh / upstream fetch / 一部 npm 依存)
 - **npm** … `registry.npmjs.org` + バイナリ取得元 (`objects.githubusercontent.com` / `codeload.github.com` / `nodejs.org`)
-- **Anthropic** … `api.anthropic.com`, `sentry.io` (`statsig.anthropic.com` は A レコード無しなので除外)
+- **Anthropic** … `api.anthropic.com`, `claude.ai`, `sentry.io` (`statsig.anthropic.com` は A レコード無しなので除外)。
+  `claude.ai` は Claude Code の **Remote Control**（人間が別の端末からセッションを見る・操る）に要る。**人間が使っているので、塞がない**
+  （許可を消す・絞るとき、プロキシに移すときも、Remote Control の宛先を残し、つながることを確かめる）
 - **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」。
   コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。
   リージョンは **`infra/aws-sso.env`** から自動取得 (fork 追従)。
