@@ -69,8 +69,8 @@ devpod provider add docker
 cd path/to/smalruby3-editor-host
 bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 
-# シェルに入る
-devpod ssh smalruby3-editor
+# シェルに入る（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
+env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 
 # 停止
 devpod stop smalruby3-editor
