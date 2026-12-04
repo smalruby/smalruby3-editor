@@ -41,7 +41,6 @@ paths:
 | `src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態の**純粋関数** | I/O・`Date.now()` を持ち込まない（URL の状態ファイルと答えの書き込みは `release-check-http.js`） |
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
 | `src/monitor-actions.js` | モニターの操作（POST）の失敗の記録と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（#2873）。startHttp の守りのあとの 1 か所（`trackHttpAction`）で応答を写す。記録は daemon のメモリだけ | 各口のコードに記録を書き足さない（あとから足す POST にも自動でかかる形を保つ）。記録の失敗で応答を止めない。文は `sanitizeForSurface` を通す |
-| `src/sso-identity.js` | SSO でログインしたのがコンテナ用のユーザーかの I/O（aws CLI・`aws sso logout`・#2927） | 判断を書かない（`ssoIdentityVerdict` / `ssoCheckAction` を呼ぶ）。アクセストークンをログ・state に出さない |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |
 | `src/api-ledger.js` | GitHub API の呼び出しの記録の**純粋関数**（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計）。`renderApiUsageHtml` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（#2697） | I/O・時計を持ち込まない |
@@ -97,7 +96,7 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   ~/.config/autopilot/settings.json（開発者ごと。env AUTOPILOT_SETTINGS で場所変更可）`。
 - `phases` はフェーズ単位 shallow merge、配列（`addDirs` / `args` 等）は**置き換え**
   （`mergeSettings`）。この挙動を変えない。
-- permission モードは **`auto`**。root では `bypassPermissions` が使えず（社内規定でも禁止）、
+- permission モードは **`auto`**。root では `bypassPermissions` が使えず（参考にしたガイドラインでも避ける）、
   `acceptEdits` は確認プロンプトで worker が停止した実績があるため。
   **`auto` のとき `--allowedTools` / `permissions.allow` を出力しない**
   （classifier が判定を握るため機能しない。`buildClaudeCommand` の `allowlistApplies` 分岐）。

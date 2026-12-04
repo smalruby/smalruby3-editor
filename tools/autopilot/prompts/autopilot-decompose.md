@@ -155,7 +155,7 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
    ```
 
    EPIC に assignee が無ければ空文字になる（daemon が `--assignee` 無指定で全件処理している
-   ケース）。その場合は sub-issue も無理に assign しない（下記 `gh issue create` で
+   ケース）。その場合は sub-issue も無理に assign しない（下記 `bin/bot-gh issue create` で
    `--assignee` を**省略**する）。
 
 1. 各 leaf について sub-issue を作成し、**EPIC に親子リンク**する。**依存がある leaf は
@@ -197,8 +197,8 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
      （daemon は「済んだ子 + 開いている 🚀 after-release の子」が全部のときだけ入れる）。この leaf に
      `autopilot-base:` は書かない（develop で作業する）。EPIC 自身を `autopilot-after:` で待たせるときも、ラベルは付ける
      （本文の依存は daemon が本文を読んであるときだけ数えるので、ラベルが確かな印になる）。
-   - **冪等**: 既に同名 sub-issue が存在する場合は作り直さない（`gh issue list` で確認）。
-     既存 sub-issue の assignee が空なら `gh issue edit <num> --add-assignee "$assignee"` で補う。
+   - **冪等**: 既に同名 sub-issue が存在する場合は作り直さない（`bin/bot-gh issue list` で確認）。
+     既存 sub-issue の assignee が空なら `bin/bot-gh issue edit <num> --add-assignee "$assignee"` で補う。
    - 作成した leaf の **番号と、分解案で決めた size（small/middle/large）を控えておく**
      （結果ファイルの `subIssueSizes` に使う。B の最後を参照）。
    - **Project への追加・Status=Sprint Backlog・Kind=Issue・Size 付与は daemon が結果ファイルの
@@ -206,9 +206,9 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
      直接書かない。**assignee とラベルは Issue 自体のプロパティなので上記のとおりスキルが直接
      設定する**（Project フィールドとは別物）。
 
-2. **検証**: 作成した leaf 全件について `gh issue view <num> --json assignees` で assignee が
+2. **検証**: 作成した leaf 全件について `bin/bot-gh issue view <num> --json assignees` で assignee が
    入っているか確認する（`$assignee` が空文字だった場合は対象外）。抜けがあれば
-   `gh issue edit <num> --add-assignee "$assignee"` で補正してから次に進む。
+   `bin/bot-gh issue edit <num> --add-assignee "$assignee"` で補正してから次に進む。
 
 #### B-2. 依存ディレクティブの記法（`parseAfterIssues` が読む）
 
@@ -260,7 +260,7 @@ Sprint Backlog にそのまま入れると autopilot が**並列着手**し、**
 
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
-  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
   🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。

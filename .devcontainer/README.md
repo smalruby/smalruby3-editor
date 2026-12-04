@@ -8,7 +8,7 @@ Claude Code をホスト直接実行せず、隔離されたコンテナ内で�
 - **既存 `docker compose` ワークフローには影響なし**: `docker compose up app` / `docker compose run --rm app ...` / `bin/dx` は従来通り使える。devcontainer はそれと**別の経路**で動く。
 - **named volume を共有**: `docker compose run app npm install` で作った `node_modules` を devcontainer も使う。`bin/dx` の起動高速化メリットと同じ。git worktree 切替時も再インストール不要。
 - **個人別設定はテンプレート方式**: `.devcontainer/devcontainer.json` は `.gitignore` 対象。`devcontainer.json.example` をコピーして自分の mount を編集する。
-- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。AWS SSO の一時クレデンシャルや in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
+- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。Bot（GitHub App）の秘密鍵や in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
 
 ## 利用者の前提
 
@@ -33,23 +33,25 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 使うものだけアンコメントする。
 
-### 3. macOS: GH_TOKEN を export
+### 3. コンテナに渡すトークン（公開リポジトリを読むだけ）
 
-macOS の `gh` は PAT を Keychain に保存するため、`~/.config/gh` を bind mount しても
-`oauth_token` がコンテナに渡らない。devcontainer 起動前にホスト側のシェルで以下を実行:
+コンテナには、人間の普段の gh のトークン（`gh auth token`）を渡さない。autopilot の worker は
+公開リポジトリの文を読んで root で動くので、操られるとコンテナの中のトークンを読める（脅威の洗い出しの T15）。
+書きこみ（コミット・PR・コメント）は Bot（`bin/bot-git` / `bin/bot-gh`）だけで行う。
 
-```bash
-export GH_TOKEN=$(gh auth token)
-```
+1. GitHub の Settings → Developer settings → Fine-grained tokens で、**Repository access を
+   「Public repositories」**（読むだけ。権限は何も足さない）にしたトークンを作る。
+2. ホストの `~/.config/smalruby-gh/container-token` に保存し、`chmod 600`。
+3. 起動はホスト用の clone の `bin/devpod-up-checked`（下の「起動方法」）。このファイルを `GH_TOKEN` にして渡す。
 
-`initialize.sh` が `GH_TOKEN` 未設定なら警告を出します。
+`initialize.sh` は、`GH_TOKEN` が無いときと、普段の gh のトークンと同じときに警告を出します。
 
 ## 起動方法
 
 ### VS Code Dev Containers
 
 ```bash
-export GH_TOKEN=$(gh auth token)   # 必須 (上述)
+export GH_TOKEN=$(cat ~/.config/smalruby-gh/container-token)   # 読むだけのトークン (上述)
 code /path/to/smalruby3-editor
 ```
 
@@ -62,13 +64,13 @@ VS Code 側で `Cmd+Shift+P` → **Dev Containers: Reopen in Container**。
 brew install devpod
 devpod provider add docker
 
-# 起動
-export GH_TOKEN=$(gh auth token)   # 必須
-cd /path/to/smalruby3-editor
-devpod up . --ide none             # or --ide vscode
+# 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
+# 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
+cd path/to/smalruby3-editor-host
+bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 
-# シェルに入る
-devpod ssh smalruby3-editor
+# シェルに入る（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
+env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 
 # 停止
 devpod stop smalruby3-editor
@@ -86,10 +88,8 @@ devpod delete smalruby3-editor
 2. **SSH ログイン時の tmux 自動アタッチ**: `~/.bash_profile` に追記。対話的な
    `devpod ssh` で自動的に `work` セッションへ入る (`tmux new-session -A -s work`)。
    `devpod ssh -- command` のような非対話実行には干渉しない
-3. **git クレデンシャル設定**: ホストの `~/.gitconfig` は読み取り専用マウントの
-   ため `gh auth setup-git` (global 書き込み) は使えない。代わりに repo-local
-   設定で `gh auth git-credential` をクレデンシャルヘルパーに指定し、`git push`
-   と `gh` (issue/PR) を同一の `GH_TOKEN` に一本化する
+3. **git クレデンシャル**: 設定しない。push は Bot（`bin/bot-git` が自分のヘルパーを注入する）だけで行う。
+   `GH_TOKEN` は読むだけのトークンなので、素の `git push` は失敗する
 4. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
 
@@ -104,10 +104,12 @@ devpod delete smalruby3-editor
 
 このコンテナは **非公開認証情報** を保持する:
 
-- `cdk deploy` 用の AWS SSO 一時クレデンシャル (in-container で `aws sso login`)
+- Bot (GitHub App) の秘密鍵 (ホストの `~/.config/smalruby-bot/private-key.pem` を read-only でマウント)
 - in-container でログインする Claude Code の認証
 
-NaCl の隔離ガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
+コンテナでは AWS にログインしない (`cdk deploy` と本番のデータの確認はホストで行う)。
+
+参考にした隔離のガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
 限定する」ことが必須要件。よって本 devcontainer では firewall を**既定で有効**にしている。
 
 ### 許可している宛先
@@ -117,7 +119,7 @@ NaCl の隔離ガイドラインでは「非公開認証情報が到達する隔
 | GitHub | `api.github.com/meta` の公開レンジ (web/api/git) | git / gh / upstream fetch / 一部 npm 依存 |
 | npm | `registry.npmjs.org`, `objects.githubusercontent.com`, `codeload.github.com`, `nodejs.org` | `npm install` とバイナリ取得 |
 | Anthropic | `api.anthropic.com`, `sentry.io` | Claude Code |
-| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL**、加えて SSO 系 (`oidc/portal.sso/sso.<region>.amazonaws.com`, SSO ポータル) | `cdk deploy` / `aws sso login` |
+| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL** | コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。コンテナは AWS にログインしないので、SSO の宛先は許可しない |
 | DNS | `/etc/resolv.conf` のリゾルバ + docker DNS (127.0.0.11) の 53 番のみ | 名前解決 (任意 DNS への exfil を遮断) |
 
 - 製品がランタイムで取りに行く先も許可している: **`cdn.jsdelivr.net`** (顔認識拡張が
@@ -126,7 +128,7 @@ NaCl の隔離ガイドラインでは「非公開認証情報が到達する隔
   `apis.google.com`** (Google ログイン)。これが無いと **コンテナ内のブラウザで該当機能を
   使えず**、検証そのものができない。解析用の `www.googletagmanager.com` は
   開発に不要なので入れていない (拒否されても即失敗するだけで先に進む)。
-- AWS のリージョンと SSO ポータルは **`infra/aws-sso.env`** から自動取得する
+- AWS のリージョンは **`infra/aws-sso.env`** から自動取得する
   (fork 時はそのファイルだけ書き換えれば firewall も追従)。
 
 ### 許可外は DROP ではなく REJECT (即座に失敗させる)
@@ -201,6 +203,17 @@ ipset list allowed-dst | head           # 許可宛先を確認
 iptables -L OUTPUT -n --line-numbers    # ルールを確認
 ```
 
+### firewall で守れるもの・守れないもの
+
+firewall は「うっかりの持ち出し」（依存のパッケージが知らない宛先へ送るなど）を止めるもので、乗っ取りを止めるものではない。
+コンテナの中は root で動き、`CAP_NET_ADMIN` も持つので、操られた Claude は firewall を消せる。消さなくても、許可している
+AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで外へ出られる。
+
+方針（2026-12-04 に人間と決めた）: **乗っ取られたときの外への不正な通信と、コンテナの中のデータの持ち出しは許容する。**
+そのかわり、コンテナには機密を極力置かず、置いた鍵・トークンは取られる前提で、事後にローテーションする
+（手順は `.claude/rules/host-handoff.md` の「取られたときの事後対応」）。ホストへ抜ける道（T14）は許容しないので、
+ホストの `bin/devpod-up-checked` は `init-firewall.sh` などのホストで動きうるファイルを起動の前に確かめる。
+
 ### 既存コンテナへの反映 / 一時無効化
 
 - `.example` から作った**自分の `devcontainer.json`** に `runArgs` と
@@ -260,14 +273,23 @@ headful はホスト固有なので committed `.mcp.json` には入れない。�
 上書きする（local が project scope より優先されるので `.mcp.json` は変更不要）:
 
 ```bash
-# ホスト側 (iTerm2)。ヘルパースクリプトが用意してある:
+# ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
+# （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
+#   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
 # コンテナ側で一度だけ local scope を張る:
-claude mcp add --scope local --transport http playwright http://host.docker.internal:8931/mcp
+claude mcp add --scope local --transport http playwright http://localhost:8931/mcp
 # /mcp で Reconnect
 ```
 
-`--host 0.0.0.0` 必須・`--allowed-hosts` はポート込みカンマ区切り 1 引数など、
+サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
+docker のゲートウェイ（`host.docker.internal`）は firewall で開けない（コンテナからホストへの道を増やさないため）。
+スクリプトはサーバーが答えるのを待ってから、シェルを開かない `devpod ssh -R`（SSH エージェントを渡さない・
+devpod のサービスを起動しない）でトンネルを張り、切れたら 5 秒ごとに張り直す。サーバーの出力は
+`$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
+`curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
+
+`--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
 ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
 （→ memory `reference_host_playwright_mcp.md`）も参照。
@@ -316,6 +338,15 @@ cp /app/.devcontainer/tmux.conf ~/.tmux.conf
 tmux source-file ~/.tmux.conf   # または prefix r
 ```
 
+### `GH_TOKEN` を替えたとき
+
+`tmux.conf` の `update-environment` に `GH_TOKEN` を入れてあるので、ホスト用の clone の
+`bin/devpod-up-checked` で新しいトークンを渡したあと、`devpod ssh` で入り直すと、
+そのあとに開くウィンドウは新しい値になる。開いていたシェルと、そこで動いている Claude・
+autopilot の daemon は古い値のままなので、新しいウィンドウで起動し直す
+（Claude は `claude --continue` で会話を引き継げる）。コンテナごと替えたいときは
+`devpod stop` → `bin/devpod-up-checked` でもよい（中のプロセスは全部止まる）。
+
 ## マウント解説
 
 ### 全員共通 (テンプレートに有効状態で含まれる)
@@ -324,7 +355,6 @@ tmux source-file ~/.tmux.conf   # または prefix r
 |---|---|---|
 | repo root | `/app` | 作業ディレクトリ |
 | `~/.gitconfig` | `/root/.gitconfig` (ro) | git ユーザー情報 |
-| `~/.config/gh` | `/root/.config/gh` | gh CLI 設定 |
 | named volume `smalruby3-editor_smalruby3-editor_node_modules` | `/app/node_modules` | compose と共有 |
 | named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有 |
 | named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有 |
@@ -334,8 +364,7 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | ホスト側 | コンテナ内 | 用途 |
 |---|---|---|
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
-| `~/work/smalruby/education` | `/education` | private の教材リポジトリ（試験・採点・内部資料）。詳細は下記 |
-| `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot 設定 (非秘密)。rebuild/delete を跨いで永続させる。詳細は下記 |
+| `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
 | `~/.claude/settings.json` | 同上 (ro) | Claude Code グローバル設定 (host で編集、container は読むだけ) |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
@@ -343,25 +372,11 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
 | `~/.claude/projects/-app` | `/root/.claude/projects/-app` (rw) | このプロジェクト固有 memory (host と共有) |
 
-### private の教材リポジトリ（`/education`）
+### private の教材リポジトリ（education）はマウントしない
 
-教材のうち公開しないもの（期末試験の問題・解答・採点・生徒の提出物・打ち合わせの資料）は、
-このリポジトリではなく private の `smalruby/education` に置く（分け方は `.claude/rules/education-content.md`）。
-devpod では `/app` と並べて `/education` に置き、AI と人間が同じコンテナから両方を扱う。
-
-1. ホストに clone する（例: `~/work/smalruby/education`）。
-2. `devcontainer.json` の `/education` の行をアンコメントし、`source` をホストの置き場所に合わせる。
-3. devcontainer を作り直す（`devpod up . --ide none --recreate`）。
-   `post-create.sh` が `/education` にも gh のクレデンシャルヘルパーを設定するので、
-   `git -C /education push` は `GH_TOKEN`（人間のトークン）で通る。
-4. 確かめる: `git -C /education status`・`git -C /education remote -v`。
-
-`/education` は rw でマウントする（作業するリポジトリなので）。認証のファイルは置かない。
-
-Claude Code からは、`post-create.sh` が `~/.bash_profile` に入れる alias（`claude --add-dir /education`）と
-`CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` で扱う。こうすると `/education` を読み書きでき、
-`/education/CLAUDE.md` と `.claude/rules` も読み込まれる。設定ファイルの `permissions.additionalDirectories` では
-読み書きだけができて、`CLAUDE.md` は読み込まれないので使わない。autopilot の worker には渡さない。
+教材のうち公開しないもの（期末試験の問題・解答・採点・打ち合わせの資料）は、private の `smalruby/education` に置き、
+**ホストだけ**で扱う（分け方は `.claude/rules/education-content.md`）。devcontainer にはマウントせず、`/app` の中にも置かない。
+コンテナの中のものは、公開リポジトリの文に操られた worker に読まれる前提で扱うため。
 
 ### Claude Code 認証は **マウントしない** (重要)
 
@@ -396,8 +411,8 @@ Claude は自動アップデートしない。version 固定は IDE 側で featu
 - 認証は **コンテナ内で取得 (in-container login)** し、**コンテナ専用の fs / volume** に
   置いてホストと分離する。
 - 本 devcontainer はこの原則に沿っている: Claude 認証は in-container ログイン、AWS は
-  in-container SSO ログイン、`~/.gitconfig` は **read-only**、gh は `GH_TOKEN` env のみ
-  (`~/.config/gh` には PAT 本体を含めない)。
+  コンテナでは認証しない、Bot の鍵はホストのファイルを read-only、`~/.gitconfig` は **read-only**、gh は読むだけの `GH_TOKEN` env のみ
+  (`~/.config/gh` はマウントしない)。
 
 ### GitHub App bot 設定を rebuild を跨いで永続させる
 
@@ -405,24 +420,21 @@ autopilot や bot 名義コミット (`bin/bot-git` / `bin/bot-token`) が使う
 `~/.config/smalruby-bot/` は、何もしないと **コンテナ fs 上** に置かれ、
 devcontainer rebuild / `devpod delete` で消える (毎回作り直しになる)。
 
-永続させたい場合は、**秘密鍵を AWS Secrets Manager に逃がした上で**、非秘密の
-`config` だけを host から **read-only** bind マウントする (上記「個人マウント」)。
+永続させるには、`config` と秘密鍵を host に置き、ディレクトリごと **read-only** で
+bind マウントする (上記「個人マウント」)。鍵は取られうる前提で置き、そのかわりすぐに
+替えられるようにする (コンテナに AWS の認証は要らない)。
 
-1. **秘密鍵を Secrets Manager 化する**: `~/.config/smalruby-bot/config` に
-   `PRIVATE_KEY_SECRET_ID=<secret-id>` (+ 必要なら `AWS_PROFILE` / `AWS_REGION`) を
-   設定する。`bin/bot-token` はこれがあれば AWS から鍵を取得し、ローカル
-   `private-key.pem` は不要になる (手順は `.claude/rules/github-app-bot.md` /
-   `docs/github-app-bot/README.md`)。
-2. **config を host に置く**: `~/.config/smalruby-bot/config` を **host 側** に用意する
-   (中身は APP_ID / INSTALLATION_ID / APP_SLUG / PRIVATE_KEY_SECRET_ID 等の非秘密設定)。
+1. **config を host に置く**: `~/.config/smalruby-bot/config` を **host 側** に用意する
+   (中身は APP_ID / INSTALLATION_ID / APP_SLUG。`PRIVATE_KEY_SECRET_ID` は書かない)。
+2. **鍵を host に置く**: `~/.config/smalruby-bot/private-key.pem` を **host 側** に置き、
+   `chmod 600` にする。替え方は `docs/github-app-bot/README.md` の「鍵のローテーション」。
 3. **ro マウントをアンコメント**: `devcontainer.json` の `~/.config/smalruby-bot` 行を
    有効化して rebuild する。
 
 なぜ **read-only** か: `bin/bot-token` はこのディレクトリを **読むだけ**
 (発行済み token のキャッシュは `~/.cache/smalruby-bot/` = 別の named volume 側で、
 これは rebuild を跨いで残る)。ro にすることで、コンテナ側の誤動作で host の設定を
-消す事故を防ぐ (上記「rw でマウントしない」原則の適用)。生の `.pem` は host にも
-マウントにも載せないので、共有されるのは非秘密の識別子だけになる。
+消す事故を防ぐ (上記「rw でマウントしない」原則の適用)。
 
 ### repo 設定用の admin トークンを rebuild を跨いで永続させる
 
@@ -475,27 +487,17 @@ Dockerfile-only にすることで:
 ## AWS CDK deploy について
 
 **ホストの `~/.aws` は mount しません** (host secrets をコンテナに持ち込まない原則)。
-コンテナ内で deploy する場合は、in-container で SSO ログインして一時クレデンシャルを
-取得する:
+**`cdk deploy` はホスト用の clone で行い、コンテナでは AWS にログインしない**
+(`.claude/rules/host-handoff.md` の「コンテナとホストの役割」。SSO の手順は
+`.claude/rules/infra/development.md` の AWS Credentials)。`cdk synth` は AWS 認証不要なので
+コンテナでも動く。
 
-```bash
-bin/setup-aws-sso                                       # ~/.aws/config を生成
-aws sso login --sso-session smalruby --use-device-code  # URL をホストのブラウザで承認
-export AWS_PROFILE=smalruby
-cdk diff && cdk deploy
-```
-
-egress firewall は `infra/aws-sso.env` のリージョンと SSO ポータルを allowlist に
-取り込むため、in-container での `aws sso login` / `cdk deploy` は通る。詰まる宛先が
-あれば「egress allowlist firewall」の手順で追加する。`cdk synth` / `cdk diff` は AWS
-認証不要なので firewall とも無関係に動く。ホスト側で deploy しても構わない。
-
-> 取得した一時クレデンシャル (`~/.aws/sso/cache`) はコンテナ fs に残り、ホストとは
-> 分離される。短命トークンなので volume 永続化は不要 (`devpod delete` で消えてよい)。
+> `bin/setup-aws-sso` と `infra/aws-sso.env` は、ホストで `cdk deploy` するときの `~/.aws/config` を作るために残している。
+> コンテナでは使わない。
 
 ## トラブルシューティング
 
-- **gh auth が効かない**: macOS では PAT が keychain に格納されるため、`export GH_TOKEN=$(gh auth token)` を実行してから devcontainer を起動する
+- **gh auth が効かない**: ホスト用の clone の `bin/devpod-up-checked` で起動したか、`~/.config/smalruby-gh/container-token` があるかを確かめる。書きこみは `bin/bot-gh` で行う（読むだけのトークンでは書けない）
 - **`/ghq` が空 or マウントエラー**: `devcontainer.json` の `mounts` で ghq 行をアンコメントしているか確認。`ghq root` が `~/ghq` 以外を指している場合は source パスを書き換える
 - **node_modules が共有されない**: `docker compose run --rm app npm install` を一度実行して named volume を作ってから devcontainer を起動する
 - **`devcontainer.json` が無いと言われる**: `.example` からコピーする (上記「初回セットアップ」を参照)

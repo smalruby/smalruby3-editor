@@ -1,6 +1,6 @@
 # devpod-based Development Workflow
 
-`/Users/kouji/work/smalruby/smalruby3-editor` の開発は **devpod 経由で devcontainer 内で行う** ことを基本とする。社内ガイドライン (NaCl Claude Code 利用ガイドライン v0.2) の階層 B 要件 (隔離環境推奨) に準拠するためで、Claude Code をホスト直接実行しない。
+このリポジトリの開発は **devpod 経由で devcontainer 内で行う** ことを基本とする。参考にしたガイドライン（Claude Code を隔離環境で動かす）に沿うためで、Claude Code をホスト直接実行しない。
 
 ## 前提と全体像
 
@@ -9,7 +9,7 @@
 | 主用途 | devcontainer の中で開発 (Claude Code, npm, git すべて中で完結) |
 | エディタ | devpod ssh + tmux (VS Code Dev Containers でも可) |
 | **ホスト側ターミナル** | **iTerm2 必須**（macOS 標準 Terminal.app は OSC 52 非対応のためクリップボード連携不可） |
-| host から見える環境 | ブラウザ (port forwarding 経由)、git の push/PR (gh CLI 経由) |
+| host から見える環境 | ブラウザ (port forwarding 経由)。**host での git の操作はホスト用の clone で行う**（`.claude/rules/host-handoff.md` の「ホスト用の clone」） |
 | **host だけですること** | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）・admin の操作・CDK deploy。**host では autopilot を動かさない**（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」） |
 | **通信 (egress)** | **無制限ではなく allowlist**。default-DROP の firewall で GitHub / npm / Anthropic / AWS のみ許可 (`init-firewall.sh`)。詳細は「egress allowlist firewall」 |
 | 採用していないもの | `docker compose run --rm app ...`, `bin/dx`, `bin/setup-worktree` (compose 前提なので不要) |
@@ -24,16 +24,13 @@ iTerm2 > Preferences > General > Selection >
 
 これを有効にしないと tmux コピーがホストのクリップボードに届かない。
 
-### git の push 認証 (自動設定)
+### GitHub のトークン（コンテナは読むだけ）
 
-コンテナ内の `git push` は **gh のクレデンシャルヘルパー経由**で認証する。`post-create.sh` が
-`git config --local credential.https://github.com.helper '!gh auth git-credential'` を設定するため、
-通常どおり `git push origin <branch>` で push できる（URL へのトークン埋め込み不要）。
-
-- ホストの `~/.gitconfig` は読み取り専用バインドマウント (`fakeowner ro`) なので
-  `gh auth setup-git`（global 書き込み）は使えない → repo-local 設定で回避している。
-- git push も `gh` の issue/PR 作成も同一の `GH_TOKEN` に一本化される。
-- `gh auth status` で `Logged in ... (GH_TOKEN)` を確認できれば push も通る。
+- コンテナの `GH_TOKEN` は、**公開リポジトリを読むだけの PAT**（ホストの `~/.config/smalruby-gh/container-token`）。
+  人間の普段の gh のトークン（`gh auth token`）はコンテナに渡さない。`~/.config/gh` もマウントしない。
+- 書きこみ（コミット・push・PR・コメント）は Bot（`bin/bot-git` / `bin/bot-gh`）だけ。素の `git push` は失敗してよい。
+- 人間の名義の push（Bot が push できない workflow のファイル）は、ホスト用の clone で行う。private の `education` はコンテナに入れない。
+- なぜ: autopilot の worker は root で動き、操られるとコンテナの中のトークンを読める（脅威の洗い出しの T15）。
 
 ## egress allowlist firewall (重要・セキュリティ)
 
@@ -43,14 +40,14 @@ iTerm2 > Preferences > General > Selection >
 
 ### なぜ必要か
 
-NaCl ガイドライン v0.2 は「隔離環境でもネットワーク接続先を限定する (firewall で
-ドメイン allowlist 等)」を **必須要件** とする。本 devcontainer は業務 PC 上で動き、
-かつ **AWS SSO の一時クレデンシャルをコンテナ内に取得** (`cdk deploy`) し、Claude も
+参考にしたガイドラインは「隔離環境でもネットワーク接続先を限定する (firewall で
+ドメイン allowlist 等)」を **必須要件** とする。本 devcontainer は開発者の PC 上で動き、
+かつ **Bot（GitHub App）の秘密鍵をコンテナから読み**、Claude も
 in-container ログインする。つまり **非公開認証情報がコンテナに到達する** ため、
 ガイドラインの考え方では firewall allowlist が必須になる。
 
 > 要件強度は階層ラベルではなく「隔離環境が到達できる資産の機微度」で決まる。
-> 顧客資産はディスク隔離で到達不能にし、非公開認証情報を持つ環境では egress を
+> 守りたい資産はディスク隔離で到達不能にし、非公開認証情報を持つ環境では egress を
 > allowlist で限定する。
 
 ### 許可している宛先 (概要)
@@ -58,8 +55,10 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 - **GitHub** … `api.github.com/meta` の公開レンジ (git / gh / upstream fetch / 一部 npm 依存)
 - **npm** … `registry.npmjs.org` + バイナリ取得元 (`objects.githubusercontent.com` / `codeload.github.com` / `nodejs.org`)
 - **Anthropic** … `api.anthropic.com`, `sentry.io` (`statsig.anthropic.com` は A レコード無しなので除外)
-- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」+ SSO 系。
-  リージョンと SSO ポータルは **`infra/aws-sso.env`** から自動取得 (fork 追従)
+- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」。
+  コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。
+  リージョンは **`infra/aws-sso.env`** から自動取得 (fork 追従)。
+  コンテナは AWS にログインしない（`cdk deploy` はホスト）ので、SSO の宛先は許可しない
 - **DNS** … `/etc/resolv.conf` のリゾルバ + docker DNS のみ (任意 DNS への exfil 遮断)
 - IPv6 は egress 全遮断 (allowlist は IPv4 のみ。IPv6 を開けると抜け道になる)
 
@@ -70,6 +69,9 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
   **段階的に allowlist を広げる**運用が現実的。
 - 詰まったら `curl -v <url>` で弾かれた宛先を特定し、`init-firewall.sh` の
   `EXTRA_HOSTS`(全員)か `.devcontainer/firewall-allow.local`(自分だけ・gitignored)に足す。
+  `firewall-allow.local` を変えたら、ホストの控え（`~/.config/smalruby-devcontainer/firewall-allow.local`）も同じにする。
+- firewall は「うっかりの持ち出し」を止めるもので、乗っ取りは止めない（root が消せる）。乗っ取られたときの外への通信と
+  データの持ち出しは許容し、鍵・トークンは事後にローテーションする（`.claude/rules/host-handoff.md` の「方針」）。
 - 既存の自分の `devcontainer.json` には `runArgs` (`--cap-add=NET_ADMIN/NET_RAW`) と
   `postStartCommand` を手で追記し、devcontainer を rebuild する。
 - 手順・検証・追加方法の詳細は `.devcontainer/README.md`「egress allowlist firewall」。
@@ -83,8 +85,8 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
   と判定し削除すると、rw 共有では **ホスト側の認証ファイルまで巻き添えで消す**
   (別案件で実際に発生した事故)。
 - 認証は **in-container login** で取得し、**コンテナ専用 fs / volume** に置いて分離する。
-- smalruby は既にこの原則に沿う: Claude=in-container ログイン、AWS=in-container SSO
-  ログイン、`~/.gitconfig`=read-only、gh=`GH_TOKEN` env のみ。**この方針を維持する。**
+- smalruby は既にこの原則に沿う: Claude=in-container ログイン、AWS=コンテナでは認証しない、
+  Bot の鍵=ホストのファイルを read-only、`~/.gitconfig`=read-only、gh=読むだけの `GH_TOKEN` env のみ（`~/.config/gh` はマウントしない）。**この方針を維持する。**
 
 ## 起動からの流れ (毎日のルーチン)
 
@@ -105,17 +107,26 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 ### 2. ホストシェルでの 1 行ルーチン
 
+**ホスト用の clone から**起動する。共有の checkout の `.devcontainer/` と個人の設定が書きかえられていないかを
+確かめてから、読むだけのトークンを渡して `devpod up` する（`devpod up` は `initialize.sh` をホストで動かすため）。
+
 ```bash
-export GH_TOKEN=$(gh auth token)   # macOS keychain 由来。毎セッション必要
-cd /Users/kouji/work/smalruby/smalruby3-editor
-devpod up . --ide none             # 初回 build はかかる、以降は数秒
+cd path/to/smalruby3-editor-host
+git pull -q origin develop
+bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
 ```
 
 ### 3. tmux で入って作業
 
 ```bash
-devpod ssh smalruby3-editor
+env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 ```
+
+**`env -u SSH_AUTH_SOCK` を必ず付ける。** devpod は SSH エージェントを既定でコンテナへ転送する。
+付けないと、コンテナの中の root（autopilot の worker を含む）が、ホストの SSH 鍵で GitHub への push や
+ほかのサーバーへのログインができてしまう（git は `GH_TOKEN` と Bot で動くので、外しても困らない）。
+コンテナの中で `echo "$SSH_AUTH_SOCK"; ssh-add -l` が何も返さないことを確かめる。
+`bin/devpod-up-checked` は `devpod up` の前に自分で外している。
 
 SSH ログイン時に `.bash_profile` の自動アタッチ設定が働き、`work` セッションに
 入る（なければ新規作成）。`-- bash -lc 'tmux ...'` は TTY が割り当てられないため
@@ -153,7 +164,7 @@ compose で動かしている場合に違いを理解しておくため。
 | `docker compose run` でテスト | `docker compose run --rm app npm test` | container 内で `npm test` |
 | 単独のフリー仕事 (curl 確認等) | host 上で実行 | 任意。container 内でも OK |
 | Playwright MCP | host の Playwright が動く想定 | host の Playwright が container の `localhost:8601` (forwardPorts) を見る |
-| CDK deploy | host の `aws-vault` 等で | **container 内で AWS IAM Identity Center (SSO) ログインして実行**。`bin/setup-aws-sso` で `~/.aws/config` を生成 → `aws sso login --sso-session smalruby --use-device-code` の URL をホストのブラウザで承認 → 一時クレデンシャルがコンテナ内にキャッシュされる (詳細: `.claude/rules/infra/development.md` の AWS Credentials)。host で実行してもよい |
+| CDK deploy | host の `aws-vault` 等で | **ホスト用の clone で人間（またはホストの Claude）が行う**。コンテナでは AWS にログインしない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」。SSO の手順は `.claude/rules/infra/development.md` の AWS Credentials） |
 
 ### named volume の共有挙動 (重要)
 
@@ -186,7 +197,7 @@ git worktree を作るときの挙動が **compose 時代と大きく違う** �
 - 別 container でも mount 経由で **以下は共有**:
   - named volume の `node_modules` / `.npm` / `.cache` (再 install 不要)
   - bind の `~/.claude/skills` / `~/.claude/projects/-app` (skills と memory)
-  - bind の `~/.gitconfig` / `~/.config/gh` / `~/ghq`
+  - bind の `~/.gitconfig` / `~/ghq`
 - 別 container なので **以下は per-worktree**:
   - container 内 `~/.claude.json` (Claude 認証) → **各 worktree で初回再ログインが必要**
   - container 内のシェル履歴 / tmux セッション / インストールしたアドホックなツール
@@ -206,12 +217,11 @@ bin/sync-worktree-env
 cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 # 必要なら mounts を編集
 
-# 4. devpod 起動
-export GH_TOKEN=$(gh auth token)
-devpod up . --ide none
+# 4. devpod 起動（ホスト用の clone から。--workspace でこの worktree を指す）
+(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
 
 # 5. tmux で入る
-devpod ssh smalruby3-editor-<feature> -- bash -lc 'tmux new -A -s work'
+env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor-<feature>
 
 # 6. 初回 Claude ログイン (worktree ごとに必要)
 claude
@@ -239,7 +249,7 @@ cd /app && npm install
 
 ```bash
 # host で
-cd /Users/kouji/work/smalruby/smalruby3-editor    # main checkout に戻る
+cd path/to/smalruby3-editor    # main checkout に戻る
 devpod delete smalruby3-editor-<feature>           # devpod workspace を削除
 git worktree remove ../smalruby3-editor-<feature>  # worktree を削除
 git branch -d <type>/<feature>                     # ブランチ削除 (merge 済みなら)
@@ -307,7 +317,7 @@ devpod では **複数 workspace が同時に container 起動可能**。これ�
 |---|---|---|
 | `bin/dx bash -c "..."` の手軽さ | container 内で同じことを 1 コマンドで | host 上 docker run が不便なので tmux に入って実行 |
 | 1 つの container で全 worktree を切替使用 | 各 worktree が独立 container | devpod の workspace 設計上 |
-| host の `~/.aws` を使った CDK deploy を container 内から | **container 内で SSO ログインして deploy** (`bin/setup-aws-sso` → `aws sso login --sso-session smalruby`) | host の `~/.aws` は mount しない (secret leak 防止)。代わりに IAM Identity Center の一時クレデンシャルをコンテナ内に取得する |
+| host の `~/.aws` を使った CDK deploy を container 内から | **CDK deploy はホストで行う**。コンテナでは AWS にログインしない | host の `~/.aws` は mount しない (secret leak 防止)。コンテナは乗っ取られる前提なので、AWS の権限を置かない |
 | host の Claude Code 認証を共有 | container 内で別途ログイン | host secrets 持ち込み禁止原則 |
 | smalruby3 (Ruby gem) の SDL2 GUI | host で動かす (X server / SDL2 が container 内に無い) | devcontainer は GUI 想定外 |
 | docker compose の他サービス (`infra`, `smalruby3-gui`) との同時起動 | devpod は `app` 相当のみ。他サービスは host から `docker compose up <service>` | devcontainer は単一サービス |
@@ -316,9 +326,9 @@ devpod では **複数 workspace が同時に container 起動可能**。これ�
 
 ### `gh auth status` が失敗
 
-- ホスト側で `export GH_TOKEN=$(gh auth token)` を忘れている
-- 古い shell で `devpod up` していて env が更新されていない
-- 対処: 新しいシェルで export してから `devpod up . --ide none`
+- ホスト用の clone の `bin/devpod-up-checked` で起動していない（`GH_TOKEN` が渡っていない）
+- `~/.config/smalruby-gh/container-token` が無い・期限切れ
+- 書きこみは読むだけのトークンでは通らない。`bin/bot-gh` を使う
 
 ### container 内の `npm install` が遅い / 競合
 
@@ -384,7 +394,8 @@ egress firewall は原因ではない（止めるのは外向きの通信だけ�
 2. ホストの `lsof -nP -iTCP -sTCP:LISTEN | grep -E ':(8601|8787|8788)'` に `devpod-cl` が出ていれば、
    devpod が自動で転送している。このとき手で `ssh -L` を張ると `Address already in use` になる（失敗ではない）。
 3. 出ていないときは、image に焼き込まれた古い `forwardPorts` が勝っている。`devpod delete` → `devpod up` で
-   image を作り直すと直る。すぐ使うなら、ホストから `ssh -N -L 8787:localhost:8787 smalruby3-editor.devpod`
+   image を作り直すと直る。すぐ使うなら、ホストから `ssh -o ForwardAgent=no -N -L 8787:localhost:8787 smalruby3-editor.devpod`
+   （devpod が書く `~/.ssh/config` は `ForwardAgent yes` なので、`-o ForwardAgent=no` を付ける）
    （worktree は `smalruby3-editor-<feature>.devpod`）。
 
 ### apt が `Unable to connect to deb.debian.org` で失敗する
@@ -395,7 +406,7 @@ Debian のリポジトリ（`deb.debian.org` / `security.debian.org`）は allow
 
 ## 参考
 
-- 利用ポリシー: NaCl Claude Code 利用ガイドライン v0.2 §3-2
+- 利用ポリシー: 参考にしたガイドライン（Claude Code の隔離環境での利用）
 - devcontainer 設計: `.devcontainer/README.md`
 - 対話的セットアップ: `/devcontainer-setup` skill
 - 旧 worktree 手順 (compose 利用者向け): `.claude/rules/git-workflow.md` の「Git Worktree Setup」

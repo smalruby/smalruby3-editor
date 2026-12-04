@@ -100,7 +100,7 @@ GUI の Issue なら、その API はもう stg（と prod）にあるので、�
 「ブランチプレビューで確かめる（stg の API）」に従う:
 
 - **stg の状態を確認する**: stg は `deploy-stg` ラベルを付けた PR の変更で一時的に develop と
-  ずれることがある。`gh run list --workflow deploy-infra-stg.yml` で、確認に関わる infra
+  ずれることがある。`bin/bot-gh run list --workflow deploy-infra-stg.yml` で、確認に関わる infra
   プロジェクトの最後の stg デプロイが develop の push（または自分の PR）かを確かめる。他人の PR の
   変更が載っていて確認に影響するなら、勝手に上書きせず HITL で人間に知らせる。
 - **ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`**: stg の API が照合し、先生として
@@ -225,7 +225,7 @@ echo AUTOPILOT_HITL
 
 - **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
   Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
-  「人間が `aws sso login --sso-session smalruby --use-device-code` で再ログインし、`bin/bot-token --whoami` で確かめてから
+  「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
   🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
   `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。

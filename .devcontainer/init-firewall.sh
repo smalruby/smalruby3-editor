@@ -10,9 +10,10 @@
 #   - allow an IPv4 allowlist: GitHub + npm + Anthropic + AWS (this deploy region +
 #     global services) + a few small hosts resolved via dig.
 #
-# Why this exists: this container can hold non-public credentials (AWS SSO short-lived
-# tokens for `cdk deploy`, the in-container Claude login), so per the NaCl isolation
-# guideline the container's egress must be limited to known destinations.
+# Why this exists: this container holds non-public credentials (the GitHub App bot key,
+# the in-container Claude login), so per the isolation guideline we follow, the
+# container's egress must be limited to known destinations. The container does not log
+# in to AWS (cdk deploy runs on the host), so no AWS SSO endpoints are allowed.
 #
 # Fail-closed: `set -e` is intentionally NOT used — even if building the allowlist
 # partly fails, the DROP policy is still applied at the end. Broaden the allowlist via
@@ -25,18 +26,16 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 log()  { echo "init-firewall: $*"; }
 warn() { echo "init-firewall: WARN $*" >&2; }
 
-# --- AWS settings (region + SSO portal) from the committed, non-secret source -----
-# infra/aws-sso.env is the single source of truth used by bin/setup-aws-sso. Reusing
-# it keeps the firewall fork-friendly: a different AWS org only edits that one file.
+# --- AWS region from the committed, non-secret source ----------------------------
+# infra/aws-sso.env (used by bin/setup-aws-sso on the host) names the deploy region.
+# Reusing it keeps the firewall fork-friendly: a different AWS org only edits that file.
+# The AWS ranges stay because the headless browser opens the branch preview
+# (CloudFront) and the stg APIs (API Gateway / AppSync in this region).
 AWS_REGION="ap-northeast-1"
-SSO_PORTAL_HOST=""
 if [[ -f "${ROOT}/infra/aws-sso.env" ]]; then
   # shellcheck source=/dev/null
   . "${ROOT}/infra/aws-sso.env" 2>/dev/null || true
   [[ -n "${AWS_SSO_REGION:-}" ]] && AWS_REGION="${AWS_SSO_REGION}"
-  if [[ -n "${AWS_SSO_START_URL:-}" ]]; then
-    SSO_PORTAL_HOST="$(printf '%s' "${AWS_SSO_START_URL}" | sed -E 's#^https?://##; s#/.*$##')"
-  fi
 fi
 
 # Small / region-specific destinations that are easier to dig-resolve than to carve
@@ -61,12 +60,7 @@ EXTRA_HOSTS=(
   cdn.jsdelivr.net
   accounts.google.com
   apis.google.com
-  # AWS IAM Identity Center (SSO) endpoints for the deploy region
-  "oidc.${AWS_REGION}.amazonaws.com"
-  "portal.sso.${AWS_REGION}.amazonaws.com"
-  "sso.${AWS_REGION}.amazonaws.com"
 )
-[[ -n "${SSO_PORTAL_HOST}" ]] && EXTRA_HOSTS+=("${SSO_PORTAL_HOST}")
 
 # ホスト名から引いた IP の有効期限と、再解決の間隔 (#1169)。
 # CDN は A レコードが変わるので、起動時 1 回の解決では追随できない。
@@ -121,7 +115,7 @@ if [[ "${1:-}" == "--refresh-loop" ]]; then
   done
 fi
 
-log "starting (AWS region: ${AWS_REGION}${SSO_PORTAL_HOST:+, SSO portal: ${SSO_PORTAL_HOST}})"
+log "starting (AWS region: ${AWS_REGION})"
 
 # --- reset ------------------------------------------------------------------------
 # Flush rules AND reopen the policy to ACCEPT first. Flushing alone leaves a prior
@@ -173,7 +167,7 @@ if [[ -n "$aws" ]]; then
         '.prefixes[] | select(.region==$r or .region=="us-east-1" or .region=="GLOBAL") | .ip_prefix' 2>/dev/null)
   log "AWS ranges (${AWS_REGION}+us-east-1+GLOBAL): $n"
 else
-  warn "aws ip-ranges fetch failed — cdk deploy / sso login may be blocked"
+  warn "aws ip-ranges fetch failed — the branch preview / stg APIs may be blocked"
 fi
 
 for h in "${EXTRA_HOSTS[@]}"; do emit_host "$h"; done

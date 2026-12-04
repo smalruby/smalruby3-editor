@@ -999,7 +999,7 @@ run 中に checkout のブランチが切り替わってもプロンプト/設�
 
 worker は**非対話**で動くので、許可プロンプトで止まると運用が止まる。worker は
 **コンテナ内 root** で動くため、`bypassPermissions`（= `--dangerously-skip-permissions`）は
-使えない（root で拒否 + 社内規定でも禁止）。そこで **`--permission-mode auto`** を採用する:
+使えない（root で拒否 + 参考にしたガイドラインでも避ける）。そこで **`--permission-mode auto`** を採用する:
 
 - **`auto` モード**は AI classifier（`claude auto-mode defaults` の allow / soft_deny / hard_deny
   ルール）が **通常の開発操作を自動許可・危険操作を自動拒否**し、**対話プロンプトを基本出さない**。
@@ -1019,46 +1019,24 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 
 ---
 
-## 認証の無人運用（Secrets Manager / SSO auto-pause）
+## 認証の無人運用（auto-pause と回復）
 
-- **GitHub App 秘密鍵**: `~/.config/smalruby-bot/config` に `PRIVATE_KEY_SECRET_ID`
-  （+ 必要なら `AWS_PROFILE` / `AWS_REGION`）を設定すると、`bin/bot-token` が
-  **AWS Secrets Manager から秘密鍵を取得**する（生 `.pem` の各自配付を廃止。ローカル
-  `.pem` はフォールバック）。
-- **SSO 失効の検知と auto-pause**: daemon は interval ごとに認証ヘルスチェックを行い、
+- **GitHub App 秘密鍵**: ローカルの `~/.config/smalruby-bot/private-key.pem`（ホストのファイルを read-only でマウント）。
+  コンテナは AWS にログインしない。鍵は取られうる前提で置き、そのかわりすぐに替えられるようにする
+  （替え方の正は `docs/github-app-bot/README.md` の「鍵のローテーション」）。
+- **トークンが取れないときの auto-pause**: daemon は interval ごとに認証ヘルスチェックを行い、
   bot トークンが取得できなくなると **auto-pause**（`pausedBy: "auth"`）して Web モニタに
-  再認証手順（`aws sso login --sso-session smalruby --use-device-code`）を表示する。
-  再認証して回復すると**自動で resume** する（人間が押した pause は上書きしない）。
-- **モニタからワンクリック再認証（device code）**: ブラウザの無い devpod 向けに、認証エラー
-  バナーの **「🔐 再接続（SSO ログイン）」** ボタン（`POST /reauth`）が daemon 側で
-  `aws sso login --use-device-code` を起動し、出力から**認証 URL と user code** を抽出して
-  モニタに表示する。ボタンは**認証ページを別タブで自動オープン**し、**コードはコピー
-  ボタン**付きで出す。ホストのブラウザでコードを承認すれば `aws sso login` が完了し、
-  次の認証ヘルスチェックで **auto-resume** する（`onSuccess` で即時再チェック）。
-- **承認するのは `smalruby-devcontainer` のユーザー**: コンテナの AWS は、Bot の鍵だけを読めるユーザー
-  `smalruby-devcontainer`（permission set `SmalrubyBotKeyReader`）でログインする（管理者の作業はホスト・
-  `.claude/rules/host-handoff.md`）。device code の承認は、ブラウザに残った管理者のサインインでも通ってしまうので、
-  認証ページは**プライベートウィンドウ**で開いて承認する（モニタの再接続の文にも出す）。
-- **管理者で承認されたらログアウトする**（脅威 T12）: daemon は認証ヘルスチェック・起動待ちの確かめ直し
-  （再接続の成功のあとも含む）で、SSO のトークンが新しくなったら `aws sts get-caller-identity --profile smalruby`
-  のロールと、`aws sso list-account-roles` で取れるロールの一覧を見る。期待するロール以外でログインしていた・
-  期待するロール以外も取れる（切りかえれば管理者を取れる）・期待するロールを持たないユーザーのどれかなら、
-  `aws sso logout` して auth の pause にし、モニタに「管理者のユーザーで承認されました（ログアウト済み）」と
-  承認し直す手順を出す（`notice: "sso-wrong-user"`）。正しいユーザーで承認し直すと再開する。確かめるのは
-  トークンが変わったときだけ（判定はトークンの要約ごとに覚える）。失効・ネットワーク断・ロールの一覧を取れない
-  ときは判断できないとしてログアウトせず、ok とも覚えずに次の確かめで確かめ直す。判定は `phases.js` の `ssoIdentityVerdict` / `ssoCheckAction`、aws の呼び出しは
-  `src/sso-identity.js`。期待するロールは env `AUTOPILOT_SSO_EXPECTED_ROLE`（既定 `SmalrubyBotKeyReader`。
-  空・`off` で確かめない。別の AWS 組織で動かす fork 向け）。
-- **SSO が切れたままでも起動できる（起動待ち）**: devpod の再起動直後のように、起動の時点で
+  手順（鍵のファイルと `bin/bot-token --whoami` を確かめる。鍵が無い・替えたときは人間が新しい鍵を置く）を表示する。
+  回復すると**自動で resume** する（人間が押した pause は上書きしない）。
+
+- **トークンが取れないままでも起動できる（起動待ち）**: 鍵のファイルが無いときのように、起動の時点で
   bot トークンが取れないときも daemon は落ちない。先に Web モニタを立て、**起動待ち**
-  （`booting: true` + `pausedBy: "auth"`・状態ピル **`SSO 待ち`**）として
-  「SSO ログインが必要です（autopilot は起動待ち）」と表示する。上の「🔐 再接続（SSO ログイン）」で
-  コードを承認するか、コンテナで `aws sso login` を実行すると（30 秒ごとに確かめ直す）、Project の
-  情報を取って稼働を始める。起動待ちの間は Project 情報が要る操作（`/tick` / `/refresh` /
-  `/resume` / `/later` / `/inject` / `/resolve-conflict`）を `503 {booting:true}` で断る。認証が通る
-  起動でも、最初に Project 情報を取り終えるまでの数秒は `booting: true`（`notice: "starting"`・
-  ピル **`起動中`**）。SSO ログインが通ったのに bot トークンが取れないとき（秘密鍵・App の設定など
-  SSO 以外の原因）は、案内を「bot トークンが取れません」に切り替える（`notice: "boot-not-sso"`）。
+  （`booting: true` + `pausedBy: "auth"`・`notice: "boot-auth"`・状態ピル **`認証待ち`**）として
+  「Bot のトークンが取れません（autopilot は起動待ち）」と、鍵の確かめ方を表示する。人間が鍵を置き直すと
+  （30 秒ごとに確かめ直す）、Project の情報を取って稼働を始める。起動待ちの間は Project 情報が要る操作
+  （`/tick` / `/refresh` / `/resume` / `/later` / `/inject` / `/resolve-conflict`）を `503 {booting:true}` で断る。
+  認証が通る起動でも、最初に Project 情報を取り終えるまでの数秒は `booting: true`（`notice: "starting"`・
+  ピル **`起動中`**）。稼働中にトークンが取れなくなったときは `notice: "auth"`（auto-pause 中）。
   **GitHub API のレート制限**（`API rate limit exceeded` / secondary rate limit）で起動できないときも
   exit しない（exit すると supervisor の再起動でまた落ちるだけなので）。モニタを立てたまま
   **起動待ち**（`booting: true` + `bootWait: {reason:"rate-limit", message, resetAt, retryAt}`・
@@ -1170,8 +1148,8 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 
 | 場所 | 出すもの・操作 |
 |---|---|
-| 上の 1 行 | 動いている / 一時停止中（AUTH ⚠・USAGE ⏸・起動中・SSO 待ちも）・worker の数（実行中 / 上限・重いもの）・**Claude** の使用量（セッション / 週間の細い棒）・**GitHub API** の残り・更新からの経過・**探す欄**（下）・件数バッジ「実行履歴 N」「タスク N」（押すと右から開く）・一時停止 / 再開・**⋯**（更新 `POST /refresh`・tick `POST /tick`・現在地を作る `POST /current-status` と現在地を開く） |
-| アラートの帯 | 認証（再接続・device code）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
+| 上の 1 行 | 動いている / 一時停止中（AUTH ⚠・USAGE ⏸・起動中・認証待ちも）・worker の数（実行中 / 上限・重いもの）・**Claude** の使用量（セッション / 週間の細い棒）・**GitHub API** の残り・更新からの経過・**探す欄**（下）・件数バッジ「実行履歴 N」「タスク N」（押すと右から開く）・一時停止 / 再開・**⋯**（更新 `POST /refresh`・tick `POST /tick`・現在地を作る `POST /current-status` と現在地を開く） |
+| アラートの帯 | 認証（Bot のトークンが取れない）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
 | 左「作業机」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。下の「することごとの欄」） |
 | 右「Issues」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。上に並列の計画の 1 行 |
 | 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR・タスクの作成といま実行） |
@@ -1384,7 +1362,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
 - **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
   処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。
   対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/merge`・`/release-check/close`・`/later`・
-  `/priority`・`/refresh`・`/tick`（`BACKGROUND_ACTION_PATHS`）。`/reauth`（device code をすぐ見せる）・`/pause` などは入れない。
+  `/priority`・`/refresh`・`/tick`（`BACKGROUND_ACTION_PATHS`）。`/pause` などは入れない。
 - **見る場所**: `GET /board` の `actions`（daemon のメモリを読むだけ。GitHub に触らない・新しい定期ポーリングは無い）。
 
   ```json
@@ -1840,10 +1818,10 @@ herdr --session autopilot-daemon pane run "$PANE" 'tools/autopilot/bin/autopilot
 > **起動 / 再起動 / 更新反映（update autopilot）は Claude（autopilot スキル）が実行してよい。**
 > autopilot スキルが生成する起動ラッパ（herdr） `tmp/autopilot_up.sh` があれば、Claude が
 > `bash tmp/autopilot_up.sh` で起動・再起動できる（従来「人間のみ」だったが解禁）。
-> **SSO が切れていても起動してよい** — daemon はモニタを立てて起動待ちになり、人間がモニタの
-> 「🔐 再接続（SSO ログイン）」でコードを承認すると稼働を始める（上の「認証の無人運用」）。
-> **AWS SSO 再認証だけは人間**（device code + ブラウザ承認は代行不可）。Claude は起動したあと
-> モニタの URL を伝え、承認を人間に頼む。再起動は `POST /shutdown` →（必要なら `git pull`）→
+> **Bot のトークンが取れなくても起動してよい** — daemon はモニタを立てて起動待ちになり、
+> トークンが取れると稼働を始める（上の「認証の無人運用」）。
+> **Bot の鍵を置くのだけは人間**（ホストのファイル）。Claude は起動したあと
+> モニタの URL を伝え、鍵が無い・替えたときは新しい鍵を置くのを人間に頼む。再起動は `POST /shutdown` →（必要なら `git pull`）→
 > `bash tmp/autopilot_up.sh`。詳細は `.claude/skills/autopilot/SKILL.md`。
 
 ##### クラッシュ耐性（外部 supervisor・#953）
@@ -1861,8 +1839,8 @@ daemon の**未知の非認証エラー**は、Node 公式の指針（`uncaughtE
 - **クラッシュループ防止**: 60 秒以内に 5 回落ちたら再起動を諦め、人間向けの明示メッセージを
   ログに残して終了する（閾値は `AUTOPILOT_MAX_RESTARTS` / `AUTOPILOT_RESTART_WINDOW`）。
 - 各 (再)起動を **時刻 + 前回 exit code** 付きで `tmp/autopilot-daemon.log` に記録する。
-- **認証エラーは exit しない**: SSO 失効等は従来どおりプロセス内で **auto-pause**
-  （`pausedBy:"auth"`・#949）して耐え、再認証で auto-resume する（下の認証の無人運用を参照）。
+- **認証エラーは exit しない**: Bot のトークンが取れない等は従来どおりプロセス内で **auto-pause**
+  （`pausedBy:"auth"`・#949）して耐え、回復で auto-resume する（下の認証の無人運用を参照）。
 
 ##### stalled / 孤児 worker の自動復帰（#953 起動時 → #995 定常 tick）
 
@@ -1948,7 +1926,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `GET /board` | 俯瞰ボードデータ（items + running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides`）を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
 | `GET /status.json` | 現在地の材料（`buildStatusMaterial`）: `groups`（EPIC ごと）・`priorities`（優先している順）・`running`・`waitingHuman`・`nextInterview`・`pendingDecisionsTotal`・`blocked`・`recentHistory`・`currentStatus` |
 | `GET /api-usage` | GitHub API の呼び出しの記録の集計（`{generatedAt, windows:[{key:'1h'\|'24h', calls, cost, rateLimited, fallbacks, failures, byToken, byCaller}], remaining:[{tokenKinds, resource, remaining, used, autopilotCost, outside, resetAt}]}`）。記録のファイルを読むだけで GitHub に触らない（上の「API の呼び出しの記録」） |
-| `GET /status` | `{paused, pausedBy, pausedAt, authError, reauthHint, reauth, booting, bootWait, notice, assignee, concurrency, claudeUsage, usagePause, usageOverrides, version, autopilotUpdate, running:[{issue,phase}], monitorQuestions}`。`pausedBy` は `human` / `auth` / `usage`。`usagePause` は判定結果（`pause, window, percent, threshold, resetsAt, thresholds, forced[]`） |
+| `GET /status` | `{paused, pausedBy, pausedAt, authError, reauthHint, booting, bootWait, notice, assignee, concurrency, claudeUsage, usagePause, usageOverrides, version, autopilotUpdate, running:[{issue,phase}], monitorQuestions}`。`pausedBy` は `human` / `auth` / `usage`。`usagePause` は判定結果（`pause, window, percent, threshold, resetsAt, thresholds, forced[]`） |
 | `GET /log?issue=<n>` | 実行中 item の画面（herdr / tmux の pane。人間観測用） |
 | `GET /blocked` | 止まっている（人間の答えを待つ）worker の一覧（画面・理由・選択肢）と、答えの履歴 |
 | `POST /blocked/answer` | body `{issue, keys:["1"]}` か `{issue, text:"..."}`。止まっている worker に人間の答えを送る（キーは `1`〜`9` / `enter` / `esc` / `up` / `down` など決まったものだけ） |
@@ -1963,7 +1941,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /pause` | 新規ディスパッチを止める（実行中はそのまま）。再起動をまたいで残す（`~/.config/autopilot/human-pause-<port>.json`） |
 | `POST /resume` | ポーリング再開（usage の auto-pause 中は `409 {forceResumeRequired:true}`）。人間の pause のファイルを消す |
 | `POST /force-resume` | Claude 使用量の auto-pause を強制再開。超過中の枠はその枠の次のリセットまで auto-pause しない。`{paused, pausedBy, overrides}` |
-| `POST /reauth` | SSO 再認証（device code）を daemon 側で起動し、認証 URL と user code を抽出して返す（`{status, url, code, completeUrl}`）。成功で auto-resume（起動待ちなら稼働を始める） |
+
 | `POST /refresh` | 俯瞰ボードを即時再取得（`listItems`）。モニタの上の行の ⋯ の「更新」。レート僅少時は `{refreshed:false, skipped:'rate-limited'}` で no-op |
 | `POST /later` | body `{issue, later: boolean}`。`💤 later` を付与 / 除去する（モニタの「💤 あとで」/「↩ 今やる」）。Issue 単位で直列化し連続リクエストは最後の目標へ畳み込む。既に目的の状態なら書き込まない。`{issue, later, changed}` を返す |
 | `POST /priority` | body `{issue, direction: 'up'\|'down'}` か `{issue, priority: 'P0'..'P3'}`。Project の `Priority` を書く（モニタの ▲▼）。`{issue, priority, from}` を返す |
@@ -2087,6 +2065,22 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 コミット/PR/Project 操作は GitHub App bot **`smalruby3-editor-bot`** 名義で行う
 （`bin/bot-git` / `bin/bot-gh ...`）。詳細は
 [`docs/github-app-bot/README.md`](../github-app-bot/README.md)。
+
+**worker には人間の個人のトークンを渡さない**（脅威 T6）。daemon は読み取りに個人のトークン
+（`AUTOPILOT_READ_TOKEN` / `GH_TOKEN`）を使うが、worker（子の claude）は書きこみも読み取りも `bin/bot-gh`
+（Bot のトークン）で足りる。worker は公開リポジトリの文を読んで動くので、操られたときに人間の権限
+（private のリポジトリなど）へ届かないようにする。
+
+- runner は worker を起こすとき、端末へ渡す環境から `GH_TOKEN`・`GITHUB_TOKEN`・`AUTOPILOT_READ_TOKEN` を落とし、
+  起動の行を `env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN <claude ...>` で包む（tmux / herdr の server が
+  daemon の環境を受け継いでいても、pane には入らない）。判断は `phases.js` の `workerLaunchEnv` / `workerLaunchCommand`。
+- プロンプトの gh はすべて `bin/bot-gh`。素の `gh` を書かない（個人のトークンが無いので失敗するか、
+  gh の保存済みの認証で人間の名義になる）。`tools/autopilot/bin/preview-status` も中で `bin/bot-gh` を使う。
+- これで守れるのは「worker がうっかり個人のトークンを使わない」ところまで。worker は root で動くので、daemon の
+  `/proc/<pid>/environ` などからは読める。そこで、コンテナの `GH_TOKEN` そのものを**公開リポジトリを読むだけの PAT**にし、
+  `~/.config/gh` もマウントしない（`.devcontainer/README.md`）。読まれても、公開の情報しか読めない。
+- コンテナの中は取られる前提で扱う（`.claude/rules/host-handoff.md` の「方針」）。worker が firewall を消すことや、中のデータを
+  持ち出すことは許容し、鍵・トークンは事後にローテーションする。
 
 ---
 
