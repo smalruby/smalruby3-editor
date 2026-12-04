@@ -537,3 +537,10 @@ test('humanAction: 分解済みの EPIC は、依存待ちの人間の作業の�
     assert.strictEqual(a.kind, 'idle');
     assert.ok(!/人間の作業/.test(a.state), a.state);
 });
+
+test('humanAction: レビューの 🙋 に古い ⏳ が残っていても、daemon の理由がレビューなら依存待ちにしない（#2970）', () => {
+    const it = { issue: 3, status: 'Review', hitl: true, waiting: true, labels: ['⏳ waiting'], waitReason: 'review', prs: [{ number: 30, state: 'OPEN' }] };
+    assert.notStrictEqual(humanAction(it, { repoUrl: REPO }).kind, 'idle');
+    // 理由が依存待ちなら、ラベルが無くても依存待ち
+    assert.strictEqual(humanAction({ issue: 4, status: 'Sprint Backlog', hitl: true, waitReason: 'waiting', waitingOn: [1] }, {}).kind, 'idle');
+});

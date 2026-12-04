@@ -97,8 +97,11 @@ function humanAction(it, ctx) {
     if (labels.indexOf('🚀 after-release') >= 0) {
         return r('idle', null, null, '🚀 リリース後の作業。' + (parent != null ? '#' + parent + ' を develop に出したら' : 'リリースのあとで') + ' AI が始める');
     }
-    // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる
-    if (it.waiting || labels.indexOf('⏳ waiting') >= 0) {
+    // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる。
+    // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま。
+    // monitor-inbox.js の itemSem と同じ）。理由の無い古い daemon では ⏳ を見る
+    const depWaiting = it.waitReason ? it.waitReason === 'waiting' : Boolean(it.waiting || labels.indexOf('⏳ waiting') >= 0);
+    if (depWaiting) {
         const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
         return r('idle', null, null, '⏳ 先に済ませる Issue（' + (on || 'autopilot-after') + '）を待っている');
     }

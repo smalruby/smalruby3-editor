@@ -1156,6 +1156,31 @@ test('collectHitlAfterWaits: 🙋 の item も依存が開いていれば ⏳ �
     ]);
 });
 
+test('collectHitlAfterWaits: 同じ tick では、開いたままの Project の外の依存を item ごとに問い合わせ直さない', async () => {
+    const items = [
+        { issue: 1, status: 'Backlog', hitlLabel: true, labels: [] },
+        { issue: 2, status: 'Backlog', hitlLabel: true, labels: [] },
+    ];
+    const closedSet = new Set();
+    const ctx = { closedSet, statusByIssue: {}, closedOnly: new Set(), mergeStates: () => {} };
+    const asked = [];
+    await collectHitlAfterWaits(items, ctx, new Map(), new Map(), makeCfg(), {}, () => {}, {
+        token: 't',
+        getDirectives: async () => ({ after: [9999] }),
+        getIssueStates: async (repo, nums) => { asked.push(...nums); return Object.fromEntries(nums.map((n) => [n, 'OPEN'])); },
+    });
+    assert.deepStrictEqual(asked, [9999]);
+});
+
+test('applyAfterWaitLabels: 着手の候補と 🙋 の item に同じ Issue が入っても 1 回だけ付ける（#2970）', async () => {
+    const item = { issue: 5, status: 'Sprint Backlog', hitlLabel: true, labels: [] };
+    const calls = [];
+    await applyAfterWaitLabels([item, item], new Map([[5, true]]), makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.strictEqual(calls.length, 1);
+});
+
 // === 俯瞰ボード: refreshBoard / recordHistory ===
 
 test('refreshBoard: 非終端 item を Board 順で enrich し state.board に置く', async () => {

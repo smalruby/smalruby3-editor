@@ -2164,13 +2164,17 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
  */
 async function unresolvedAfterFor(issue, after, ctx, cfg, log, deps = {}) {
     const { closedSet, statusByIssue, closedOnly } = ctx;
+    // 同じ tick で問い合わせ済みの番号は、ほかの item の依存でも問い合わせ直さない（開いたままの番号を
+    // item ごとに何度も聞かない）。ctx は tick ごとに作るので、次の tick ではまた問い合わせる
+    if (!ctx.queried) ctx.queried = new Set();
     const unknown = (after || []).filter(
-        (n) => !closedSet.has(n) && (!(n in statusByIssue) || closedOnly.has(n)),
+        (n) => !closedSet.has(n) && (!(n in statusByIssue) || closedOnly.has(n)) && !ctx.queried.has(n),
     );
     if (unknown.length) {
         try {
             const getIssueStates = deps.getIssueStates || project.getIssueStates;
             ctx.mergeStates(await getIssueStates(cfg.repo, unknown, deps.token || await project.readToken()));
+            for (const n of unknown) ctx.queried.add(n);
         } catch (e) {
             log(`#${issue}: after 依存の state 確認失敗: ${e.message}`);
         }
@@ -2219,8 +2223,11 @@ async function collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, cfg
 async function applyAfterWaitLabels(candidates, waitingByIssue, cfg, log, deps = {}) {
     const editLabels = deps.editLabels || project.editLabels;
     const todo = [];
+    // 着手の候補と 🙋 の item（#2970）の両方に同じ Issue が入っても、1 回だけ付け外しする
+    const seen = new Set();
     for (const item of candidates || []) {
-        if (!waitingByIssue.has(item.issue)) continue;
+        if (!waitingByIssue.has(item.issue) || seen.has(item.issue)) continue;
+        seen.add(item.issue);
         const has = (item.labels || []).includes(WAITING_LABEL);
         const act = waitingLabelAction(has, waitingByIssue.get(item.issue));
         if (act) todo.push({ issue: item.issue, act });
@@ -2536,8 +2543,10 @@ async function tickInScope(cfg, state, log) {
     // 依存状態へ合わせる（true=依存未完了で待ち / false=解決済み）。examined な candidate のみ。
     const waitingByIssue = new Map();
     // まだ解けていない依存の番号（モニターの「⏳ 先に済ませる Issue（#…）」に出す・#2970）。
-    // 空きが無い tick は本文を読まない候補があるので、前の tick の値を引き継いで上書きする
-    const afterWaits = new Map(state.afterWaits || []);
+    // 空きが無い tick は本文を読まない候補があるので、前の tick の値を引き継いで上書きする。
+    // 閉じた・Project から消えた Issue の分は捨てる（覚えを増やし続けない）
+    const openIssues = new Set(openItems.map((it) => it.issue));
+    const afterWaits = new Map([...(state.afterWaits || [])].filter(([n]) => openIssues.has(n)));
     const afterCtx = { closedSet, statusByIssue, closedOnly, mergeStates };
     // after が解けた候補（Project の並び）。優先度で並べ替えてから計画に渡す。
     const eligible = [];
