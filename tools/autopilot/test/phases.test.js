@@ -2224,11 +2224,10 @@ test('authRecoveryPatch: auth の pause だけを外し、人間・usage の pau
     assert.deepStrictEqual(authRecoveryPatch({ pausedBy: null }), { authError: null });
 });
 
-test('authNoticeKind: 起動中・起動待ち（SSO / SSO 以外）・稼働中の失効を見分ける（#1510）', () => {
+test('authNoticeKind: 起動中・起動待ち・稼働中の失効を見分ける（#1510）', () => {
     const { authNoticeKind } = require('../src/phases');
     assert.equal(authNoticeKind({ booting: true }), 'starting');
-    assert.equal(authNoticeKind({ booting: true, authError: 'x' }), 'boot-sso');
-    assert.equal(authNoticeKind({ booting: true, authError: 'x', bootSsoDone: true }), 'boot-not-sso');
+    assert.equal(authNoticeKind({ booting: true, authError: 'x' }), 'boot-auth');
     assert.equal(authNoticeKind({ authError: 'x' }), 'auth');
     assert.equal(authNoticeKind({}), null);
 });
