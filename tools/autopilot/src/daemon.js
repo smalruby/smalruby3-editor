@@ -2510,6 +2510,10 @@ async function tickInScope(cfg, state, log) {
         }
         const unresolved = unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
         waitingByIssue.set(item.issue, unresolved.length > 0);
+        // モニターの「いま」の列に「#N のあと」と出すため、未完了の先行 Issue を覚える（#2934・追加の read なし）
+        if (!(state.waitingOn instanceof Map)) state.waitingOn = new Map();
+        if (unresolved.length) state.waitingOn.set(item.issue, unresolved.slice());
+        else state.waitingOn.delete(item.issue);
         if (unresolved.length) {
             log(`#${item.issue}: autopilot-after 待ち (未完了: ${unresolved.map((n) => `#${n}`).join(', ')})`);
             continue;
@@ -2924,6 +2928,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 tracker: isTrackerItem(it),
                 // autopilot-after ゲート待ち（daemon が毎 tick 維持する ⏳ ラベルをそのまま反映）。
                 waiting: Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL),
+                // まだ済んでいない先行 Issue（tick が autopilot-after から知ったもの・#2934）。⏳ の行だけに載せる
+                waitingOn: (Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL) && state.waitingOn instanceof Map
+                    && state.waitingOn.get(it.issue)) || [],
                 // 💤 later（#1190）: モニタの [通常] / [あとでやる] タブ振り分け用。labels も渡し、
                 // POST /later の成功時はキャッシュ上の labels を書き換えて追従させる。
                 labels: Array.isArray(it.labels) ? it.labels : [],

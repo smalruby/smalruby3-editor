@@ -62,8 +62,8 @@ test('MONITOR_HTML: 並べ方 D — 左に「作業机」、右に Issues、実�
     assert.match(MONITOR_HTML, /@media \(min-width: 900px\) \{[\s\S]*?body \{ height: 100vh; overflow: hidden; \}/);
     assert.match(MONITOR_HTML, /\.stage > section \{ overflow: auto; min-height: 0; \}/);
     assert.match(MONITOR_HTML, /@media \(max-width: 899px\) \{[\s\S]*?\.tabs \{ display: flex;/);
-    // PR のコンフリクトの印と sub-issue の棒
-    for (const cls of ['pr-conflict', 'class="bar"']) {
+    // PR のコンフリクトの印と EPIC の進みの線（#2934）
+    for (const cls of ['pr-conflict', 'class="epbar"']) {
         assert.ok(MONITOR_HTML.includes(cls), `should include ${cls}`);
     }
 });
@@ -149,24 +149,18 @@ test('MONITOR_HTML: Issues の行に Size（S/M/L）を出す（#884）', () => 
     assert.match(MONITOR_HTML, /\.size-s \{[^}]*var\(--ap-size-s-wash\)/);
     assert.match(MONITOR_HTML, /\.size-l \{[^}]*var\(--ap-size-l-wash\)/);
     assert.match(MONITOR_HTML, /sizeBadge\(it\.size\)/);
-    // Issues の列（Issue · PR・題名・優先・状態・次の動き・時刻・進み・人間待ち）と空の行の colspan（#2471）
-    assert.match(MONITOR_HTML, /<th><\/th><th>Issue · PR<\/th><th>題名<\/th><th>優先<\/th><th>状態<\/th><th>次の動き<\/th><th>時刻<\/th><th>進み<\/th><th>人間待ち<\/th><th><\/th>/);
-    assert.match(MONITOR_HTML, /colspan="10"/);
+    // Issues の列（優先度の帯・開閉・Issue・題名・いま・⋯）と空の行の colspan（#2934）
+    assert.match(MONITOR_HTML, /<th class="band"><\/th><th><\/th><th>Issue<\/th><th>題名<\/th><th class="now">いま<select id="nowmode"/);
+    assert.match(MONITOR_HTML, /colspan="6"/);
+    assert.doesNotMatch(MONITOR_HTML, /colspan="10"/);
 });
 
-test('MONITOR_HTML: Awaiting Continuation は専用バッジ + 残タスク数を表示（#913）', () => {
-    // 専用の描画ヘルパーと CSS バッジクラスがある
-    assert.match(MONITOR_HTML, /const aiStatusCell = /);
-    assert.ok(MONITOR_HTML.includes('ai-continuation-badge'), 'should include ai-continuation-badge class');
-    assert.match(MONITOR_HTML, /\.ai-continuation-badge \{[^}]*background:\s*var\(--ap-human-wash\)/);
-    assert.match(MONITOR_HTML, /--ap-human-wash:#ebe7fa;/);
-    // renderBoard の AI 列が aiStatusCell を呼ぶ（他 AI Status はプレーンテキストのまま）
-    assert.match(MONITOR_HTML, /aiStatusCell\(it\)/);
-    // continuation ファイルの残タスク数（continuationRemaining）を subtext で出す
-    assert.match(MONITOR_HTML, /it\.continuationRemaining/);
-    assert.match(MONITOR_HTML, /残\s*'\s*\+\s*remaining/);
-    // 未設定（他フェーズ）は既存どおり muted の「—」にフォールバック
-    assert.match(MONITOR_HTML, /const aiStatusCell = \(it\) => \{\s*if \(!it\.aiStatus\) return '<span class="muted">—<\/span>';/);
+test('MONITOR_HTML: Awaiting Continuation は「いま」の人間待ちに残タスク数を添える（#913 / #2934）', () => {
+    assert.match(MONITOR_HTML, /it\.aiStatus === 'Awaiting Continuation' && it\.continuationRemaining != null \? '（残 ' \+ it\.continuationRemaining \+ '）'/);
+    assert.doesNotMatch(MONITOR_HTML, /const aiStatusCell = /);
+    // GitHub API の残りも同じ形で出す
+    assert.match(MONITOR_HTML, /function renderRate\(d\)/);
+    assert.match(MONITOR_HTML, /minRemaining/);
 });
 
 test('resetLabel: resetsAt（秒 epoch）を JST 表示に整形する（#935 実データ）', () => {
@@ -227,35 +221,40 @@ test('MONITOR_HTML: 上の行に Claude の使用量（名前・アイコン・�
     assert.match(MONITOR_HTML, /minRemaining/);
 });
 
-test('MONITOR_HTML: Issues の表は列の中で横にスクロールし、ページを横にはみ出さない（#936 / #2404）', () => {
-    assert.match(MONITOR_HTML, /\.tbl-wrap \{ overflow-x: auto;[^}]*\}/);
-    assert.match(MONITOR_HTML, /#board \{ border-collapse: collapse; width: 100%; min-width: \d+px;/);
-    // ▲▼ は行に乗せたときだけ見せる（場所は取っておき、列を動かさない・#2471）
-    assert.match(MONITOR_HTML, /#board tr:hover \.prio button, #board tr:focus-within \.prio button \{ visibility: visible; \}/);
+test('MONITOR_HTML: Issues の表は幅を決め打ちせず、題名が残りの幅を使う（#936 / #2404 / #2934）', () => {
+    assert.match(MONITOR_HTML, /\.tbl-wrap \{ overflow-x: auto; isolation: isolate; container-type: inline-size; \}/);
+    assert.match(MONITOR_HTML, /#board \{ border-collapse: collapse; width: 100%; font-size: var\(--ap-font-sm\); \}/);
+    assert.doesNotMatch(MONITOR_HTML, /min-width: 720px/);
+    // 題名は残りの幅を使い「…」で切る（全文はツールチップ）
+    assert.match(MONITOR_HTML, /#board td\.title \{ width: 100%; max-width: 0; min-width: 80px;/);
+    // 切るのは題名だけ。EPIC の「19/25」・Size・印は題名の右に残す
+    assert.match(MONITOR_HTML, /#board td\.title \.tx > :first-child \{ flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; \}/);
+    assert.match(MONITOR_HTML, /#board td\.title \.tx > :not\(:first-child\) \{ flex: none;/);
+    // 左の列を固定する仕組みは要らなくなった（横に動かさない）
+    assert.doesNotMatch(MONITOR_HTML, /placeStickyCols|--stk-l2|nth-child\(-n\+3\)/);
 });
 
-test('MONITOR_HTML: 横にスクロールしても左の 3 列（開閉・Issue · PR・題名）は残る（#2527）', () => {
-    assert.match(MONITOR_HTML, /#board th:nth-child\(-n\+3\), #board td:nth-child\(-n\+3\) \{ position: sticky; z-index: 1; background-color: var\(--ap-surface\); \}/);
-    // 左上の見出しは縦・横どちらにスクロールしても上に出る
-    assert.match(MONITOR_HTML, /#board th:nth-child\(-n\+3\) \{ z-index: 3;/);
-    assert.match(MONITOR_HTML, /#board th:nth-child\(2\), #board td:nth-child\(2\) \{ left: var\(--stk-l2/);
-    assert.match(MONITOR_HTML, /#board th:nth-child\(3\), #board td:nth-child\(3\) \{ left: var\(--stk-l3[^}]*box-shadow: inset -1px 0 0 var\(--ap-line\)/);
-    // 乗せたとき・子の行でも、固定した列は不透明（透けない）
-    assert.match(MONITOR_HTML, /#board tr:hover > td:nth-child\(-n\+3\) \{ background: linear-gradient\(var\(--ap-tint-1\), var\(--ap-tint-1\)\) var\(--ap-surface\); \}/);
-    assert.match(MONITOR_HTML, /#board tr\.kid > td:nth-child\(-n\+3\) \{ background: var\(--ap-surface-2\); \}/);
-    // 右の列まで広がるセルには境目の線を引かない
-    assert.match(MONITOR_HTML, /#board td\[colspan\] \{ box-shadow: none; \}/);
-    // 表の中の z-index を表の中に閉じ、縦にスクロールしても欄の見出し（.panel-h）の上に出さない
-    assert.match(MONITOR_HTML, /\.tbl-wrap \{ overflow-x: auto; isolation: isolate; \}/);
-    // left は見出しの実際の幅から決め、見出しの大きさが変わるたびに測り直す（横の欄の開け閉めも含む）
-    assert.match(MONITOR_HTML, /function placeStickyCols\(\)/);
-    assert.match(MONITOR_HTML, /new ResizeObserver\(\(\) => placeStickyCols\(\)\); \[\.\.\.document\.querySelectorAll\('#board thead th'\)\]\.slice\(0, 2\)/);
+test('MONITOR_HTML: ⋯ はいつも右端に固定し、左に 14px のぼかしを付ける（#2934）', () => {
+    assert.match(MONITOR_HTML, /#board th\.mcell, #board td\.mcell \{ position: sticky; right: 0;[^}]*padding-left: 14px;/);
+    assert.match(MONITOR_HTML, /#board td\.mcell::before \{[^}]*width: 14px;[^}]*linear-gradient\(to right, transparent, var\(--ap-surface\)\)/);
+    assert.match(MONITOR_HTML, /#board tr\.kid > td\.mcell \{ background: var\(--ap-surface-2\); \}/);
 });
 
-test('MONITOR_HTML: Sub-issues セルは件数 (.sub-count) と %（.sub-pct）を別 span に分割する（#936）', () => {
-    // render 側で件数と % を分割する（狭幅 CSS が .sub-pct だけ隠せるように）
-    assert.match(MONITOR_HTML, /class="sub-count"/);
-    assert.match(MONITOR_HTML, /class="sub-pct"/);
+test('MONITOR_HTML: とても狭いとき（約 440px 未満）は「いま」を題名の下の 2 行目へ回す（#2934）', () => {
+    assert.match(MONITOR_HTML, /--ap-row-two:44px;/);
+    assert.match(MONITOR_HTML, /@container \(max-width: 440px\) \{\s*#board th\.now, #board td\.now \{ display: none; \}\s*#board tbody td \{ height: var\(--ap-row-two\); \}\s*#board td\.title \.sub2 \{ display: block;/);
+    assert.match(MONITOR_HTML, /#board td\.title \.sub2 \{ display: none; \}/);
+});
+
+test('MONITOR_HTML: 優先度の帯は灰色の濃さ（意味の色を使わない）と凡例（#2934）', () => {
+    assert.match(MONITOR_HTML, /--ap-band-p0:var\(--ap-ink\); --ap-band-p1:var\(--ap-muted\); --ap-band-p2:var\(--ap-faint\); --ap-band-p3:var\(--ap-line-strong\);/);
+    assert.match(MONITOR_HTML, /#board th\.band, #board td\.band \{ padding: 0; width: 4px;/);
+    assert.match(MONITOR_HTML, /data-testid="board-legend">優先度の帯 <span><i class="band-p0"><\/i>P0<\/span>/);
+});
+
+test('MONITOR_HTML: EPIC の進みは題名の下の線と「19/25」（列を使わない・#2934）', () => {
+    assert.match(MONITOR_HTML, /\.epbar \{ position: absolute; left: 6px; right: 6px; bottom: 3px; height: 2px;/);
+    assert.match(MONITOR_HTML, /data-testid="board-epic-count">' \+ g\.done \+ '\/' \+ g\.total/);
 });
 
 test('MONITOR_HTML: 担当列にオーナー（駆動者）を明示し、非オーナー行は観察中マーカーを出す（#938）', () => {
