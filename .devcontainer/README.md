@@ -8,7 +8,7 @@ Claude Code をホスト直接実行せず、隔離されたコンテナ内で�
 - **既存 `docker compose` ワークフローには影響なし**: `docker compose up app` / `docker compose run --rm app ...` / `bin/dx` は従来通り使える。devcontainer はそれと**別の経路**で動く。
 - **named volume を共有**: `docker compose run app npm install` で作った `node_modules` を devcontainer も使う。`bin/dx` の起動高速化メリットと同じ。git worktree 切替時も再インストール不要。
 - **個人別設定はテンプレート方式**: `.devcontainer/devcontainer.json` は `.gitignore` 対象。`devcontainer.json.example` をコピーして自分の mount を編集する。
-- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。AWS SSO の一時クレデンシャルや in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
+- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。Bot（GitHub App）の秘密鍵や in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
 
 ## 利用者の前提
 
@@ -104,8 +104,10 @@ devpod delete smalruby3-editor
 
 このコンテナは **非公開認証情報** を保持する:
 
-- `cdk deploy` 用の AWS SSO 一時クレデンシャル (in-container で `aws sso login`)
+- Bot (GitHub App) の秘密鍵 (ホストの `~/.config/smalruby-bot/private-key.pem` を read-only でマウント)
 - in-container でログインする Claude Code の認証
+
+コンテナでは AWS にログインしない (`cdk deploy` と本番のデータの確認はホストで行う)。
 
 参考にした隔離のガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
 限定する」ことが必須要件。よって本 devcontainer では firewall を**既定で有効**にしている。
@@ -117,7 +119,7 @@ devpod delete smalruby3-editor
 | GitHub | `api.github.com/meta` の公開レンジ (web/api/git) | git / gh / upstream fetch / 一部 npm 依存 |
 | npm | `registry.npmjs.org`, `objects.githubusercontent.com`, `codeload.github.com`, `nodejs.org` | `npm install` とバイナリ取得 |
 | Anthropic | `api.anthropic.com`, `sentry.io` | Claude Code |
-| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL**、加えて SSO 系 (`oidc/portal.sso/sso.<region>.amazonaws.com`, SSO ポータル) | `cdk deploy` / `aws sso login` |
+| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL** | コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。コンテナは AWS にログインしないので、SSO の宛先は許可しない |
 | DNS | `/etc/resolv.conf` のリゾルバ + docker DNS (127.0.0.11) の 53 番のみ | 名前解決 (任意 DNS への exfil を遮断) |
 
 - 製品がランタイムで取りに行く先も許可している: **`cdn.jsdelivr.net`** (顔認識拡張が
@@ -126,7 +128,7 @@ devpod delete smalruby3-editor
   `apis.google.com`** (Google ログイン)。これが無いと **コンテナ内のブラウザで該当機能を
   使えず**、検証そのものができない。解析用の `www.googletagmanager.com` は
   開発に不要なので入れていない (拒否されても即失敗するだけで先に進む)。
-- AWS のリージョンと SSO ポータルは **`infra/aws-sso.env`** から自動取得する
+- AWS のリージョンは **`infra/aws-sso.env`** から自動取得する
   (fork 時はそのファイルだけ書き換えれば firewall も追従)。
 
 ### 許可外は DROP ではなく REJECT (即座に失敗させる)
@@ -344,7 +346,7 @@ tmux source-file ~/.tmux.conf   # または prefix r
 | ホスト側 | コンテナ内 | 用途 |
 |---|---|---|
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
-| `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot 設定 (非秘密)。rebuild/delete を跨いで永続させる。詳細は下記 |
+| `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
 | `~/.claude/settings.json` | 同上 (ro) | Claude Code グローバル設定 (host で編集、container は読むだけ) |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
@@ -391,7 +393,7 @@ Claude は自動アップデートしない。version 固定は IDE 側で featu
 - 認証は **コンテナ内で取得 (in-container login)** し、**コンテナ専用の fs / volume** に
   置いてホストと分離する。
 - 本 devcontainer はこの原則に沿っている: Claude 認証は in-container ログイン、AWS は
-  in-container SSO ログイン、`~/.gitconfig` は **read-only**、gh は読むだけの `GH_TOKEN` env のみ
+  コンテナでは認証しない、Bot の鍵はホストのファイルを read-only、`~/.gitconfig` は **read-only**、gh は読むだけの `GH_TOKEN` env のみ
   (`~/.config/gh` はマウントしない)。
 
 ### GitHub App bot 設定を rebuild を跨いで永続させる
@@ -400,24 +402,21 @@ autopilot や bot 名義コミット (`bin/bot-git` / `bin/bot-token`) が使う
 `~/.config/smalruby-bot/` は、何もしないと **コンテナ fs 上** に置かれ、
 devcontainer rebuild / `devpod delete` で消える (毎回作り直しになる)。
 
-永続させたい場合は、**秘密鍵を AWS Secrets Manager に逃がした上で**、非秘密の
-`config` だけを host から **read-only** bind マウントする (上記「個人マウント」)。
+永続させるには、`config` と秘密鍵を host に置き、ディレクトリごと **read-only** で
+bind マウントする (上記「個人マウント」)。鍵は取られうる前提で置き、そのかわりすぐに
+替えられるようにする (コンテナに AWS の認証は要らない)。
 
-1. **秘密鍵を Secrets Manager 化する**: `~/.config/smalruby-bot/config` に
-   `PRIVATE_KEY_SECRET_ID=<secret-id>` (+ 必要なら `AWS_PROFILE` / `AWS_REGION`) を
-   設定する。`bin/bot-token` はこれがあれば AWS から鍵を取得し、ローカル
-   `private-key.pem` は不要になる (手順は `.claude/rules/github-app-bot.md` /
-   `docs/github-app-bot/README.md`)。
-2. **config を host に置く**: `~/.config/smalruby-bot/config` を **host 側** に用意する
-   (中身は APP_ID / INSTALLATION_ID / APP_SLUG / PRIVATE_KEY_SECRET_ID 等の非秘密設定)。
+1. **config を host に置く**: `~/.config/smalruby-bot/config` を **host 側** に用意する
+   (中身は APP_ID / INSTALLATION_ID / APP_SLUG。`PRIVATE_KEY_SECRET_ID` は書かない)。
+2. **鍵を host に置く**: `~/.config/smalruby-bot/private-key.pem` を **host 側** に置き、
+   `chmod 600` にする。替え方は `docs/github-app-bot/README.md` の「鍵のローテーション」。
 3. **ro マウントをアンコメント**: `devcontainer.json` の `~/.config/smalruby-bot` 行を
    有効化して rebuild する。
 
 なぜ **read-only** か: `bin/bot-token` はこのディレクトリを **読むだけ**
 (発行済み token のキャッシュは `~/.cache/smalruby-bot/` = 別の named volume 側で、
 これは rebuild を跨いで残る)。ro にすることで、コンテナ側の誤動作で host の設定を
-消す事故を防ぐ (上記「rw でマウントしない」原則の適用)。生の `.pem` は host にも
-マウントにも載せないので、共有されるのは非秘密の識別子だけになる。
+消す事故を防ぐ (上記「rw でマウントしない」原則の適用)。
 
 ### repo 設定用の admin トークンを rebuild を跨いで永続させる
 
@@ -470,23 +469,13 @@ Dockerfile-only にすることで:
 ## AWS CDK deploy について
 
 **ホストの `~/.aws` は mount しません** (host secrets をコンテナに持ち込まない原則)。
-コンテナ内で deploy する場合は、in-container で SSO ログインして一時クレデンシャルを
-取得する:
+**`cdk deploy` はホスト用の clone で行い、コンテナでは AWS にログインしない**
+(`.claude/rules/host-handoff.md` の「コンテナとホストの役割」。SSO の手順は
+`.claude/rules/infra/development.md` の AWS Credentials)。`cdk synth` は AWS 認証不要なので
+コンテナでも動く。
 
-```bash
-bin/setup-aws-sso                                       # ~/.aws/config を生成
-aws sso login --sso-session smalruby --use-device-code  # URL をホストのブラウザで承認
-export AWS_PROFILE=smalruby
-cdk diff && cdk deploy
-```
-
-egress firewall は `infra/aws-sso.env` のリージョンと SSO ポータルを allowlist に
-取り込むため、in-container での `aws sso login` / `cdk deploy` は通る。詰まる宛先が
-あれば「egress allowlist firewall」の手順で追加する。`cdk synth` / `cdk diff` は AWS
-認証不要なので firewall とも無関係に動く。ホスト側で deploy しても構わない。
-
-> 取得した一時クレデンシャル (`~/.aws/sso/cache`) はコンテナ fs に残り、ホストとは
-> 分離される。短命トークンなので volume 永続化は不要 (`devpod delete` で消えてよい)。
+> `bin/setup-aws-sso` と `infra/aws-sso.env` は、ホストで `cdk deploy` するときの `~/.aws/config` を作るために残している。
+> コンテナでは使わない。
 
 ## トラブルシューティング
 

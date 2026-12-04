@@ -176,7 +176,7 @@ function validateResult(obj) {
  * 結果ペイロードの小さな書き漏れを、検証の前に補う（#2632）。
  * - `signal=hitl` で `reason` が無い（空）が `summary` があるときは、`summary` を理由として受ける。
  *   worker は人間に返そうとしているのに、理由の書き漏れだけで Blocked にすると、人間がモニターで
- *   「止まった」と見て、何をすればよいか分からなくなる（AWS SSO が切れて Bot のトークンが取れない review の
+ *   「止まった」と見て、何をすればよいか分からなくなる（Bot のトークンが取れない review の
  *   worker で実際に起きた）。`summary` も空なら補わず、validateResult が不正とする。
  * 入力は変えず、補ったときだけ新しいオブジェクトを返す。
  * @param {object} obj パース済み JSON

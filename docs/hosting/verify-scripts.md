@@ -115,7 +115,7 @@ node scripts/hosting/site-compare.mjs --a https://smalruby.app --b https://smalr
 子のゾーン（`api.smalruby.app` / `preview.smalruby.app`）のレコードが、全部親のゾーン（`smalruby.app`）にあるかを確かめる。段 12 で、委任の NS を消す前と、子のゾーンを消す前に使う。
 
 ```bash
-# aws CLI でゾーンを探して読む（読み取りだけ。aws sso login が要る）
+# aws CLI でゾーンを探して読む（読み取りだけ。ホストで aws sso login してから）
 node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
   --child api.smalruby.app --child preview.smalruby.app --profile smalruby
 

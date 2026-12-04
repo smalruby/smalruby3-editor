@@ -42,7 +42,7 @@ iTerm2 > Preferences > General > Selection >
 
 参考にしたガイドラインは「隔離環境でもネットワーク接続先を限定する (firewall で
 ドメイン allowlist 等)」を **必須要件** とする。本 devcontainer は開発者の PC 上で動き、
-かつ **AWS SSO の一時クレデンシャルをコンテナ内に取得** (`cdk deploy`) し、Claude も
+かつ **Bot（GitHub App）の秘密鍵をコンテナから読み**、Claude も
 in-container ログインする。つまり **非公開認証情報がコンテナに到達する** ため、
 ガイドラインの考え方では firewall allowlist が必須になる。
 
@@ -55,8 +55,10 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 - **GitHub** … `api.github.com/meta` の公開レンジ (git / gh / upstream fetch / 一部 npm 依存)
 - **npm** … `registry.npmjs.org` + バイナリ取得元 (`objects.githubusercontent.com` / `codeload.github.com` / `nodejs.org`)
 - **Anthropic** … `api.anthropic.com`, `sentry.io` (`statsig.anthropic.com` は A レコード無しなので除外)
-- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」+ SSO 系。
-  リージョンと SSO ポータルは **`infra/aws-sso.env`** から自動取得 (fork 追従)
+- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」。
+  コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。
+  リージョンは **`infra/aws-sso.env`** から自動取得 (fork 追従)。
+  コンテナは AWS にログインしない（`cdk deploy` はホスト）ので、SSO の宛先は許可しない
 - **DNS** … `/etc/resolv.conf` のリゾルバ + docker DNS のみ (任意 DNS への exfil 遮断)
 - IPv6 は egress 全遮断 (allowlist は IPv4 のみ。IPv6 を開けると抜け道になる)
 
@@ -83,8 +85,8 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
   と判定し削除すると、rw 共有では **ホスト側の認証ファイルまで巻き添えで消す**
   (別案件で実際に発生した事故)。
 - 認証は **in-container login** で取得し、**コンテナ専用 fs / volume** に置いて分離する。
-- smalruby は既にこの原則に沿う: Claude=in-container ログイン、AWS=in-container SSO
-  ログイン、`~/.gitconfig`=read-only、gh=読むだけの `GH_TOKEN` env のみ（`~/.config/gh` はマウントしない）。**この方針を維持する。**
+- smalruby は既にこの原則に沿う: Claude=in-container ログイン、AWS=コンテナでは認証しない、
+  Bot の鍵=ホストのファイルを read-only、`~/.gitconfig`=read-only、gh=読むだけの `GH_TOKEN` env のみ（`~/.config/gh` はマウントしない）。**この方針を維持する。**
 
 ## 起動からの流れ (毎日のルーチン)
 
@@ -156,7 +158,7 @@ compose で動かしている場合に違いを理解しておくため。
 | `docker compose run` でテスト | `docker compose run --rm app npm test` | container 内で `npm test` |
 | 単独のフリー仕事 (curl 確認等) | host 上で実行 | 任意。container 内でも OK |
 | Playwright MCP | host の Playwright が動く想定 | host の Playwright が container の `localhost:8601` (forwardPorts) を見る |
-| CDK deploy | host の `aws-vault` 等で | **container 内で AWS IAM Identity Center (SSO) ログインして実行**。`bin/setup-aws-sso` で `~/.aws/config` を生成 → `aws sso login --sso-session smalruby --use-device-code` の URL をホストのブラウザで承認 → 一時クレデンシャルがコンテナ内にキャッシュされる (詳細: `.claude/rules/infra/development.md` の AWS Credentials)。host で実行してもよい |
+| CDK deploy | host の `aws-vault` 等で | **ホスト用の clone で人間（またはホストの Claude）が行う**。コンテナでは AWS にログインしない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」。SSO の手順は `.claude/rules/infra/development.md` の AWS Credentials） |
 
 ### named volume の共有挙動 (重要)
 
@@ -309,7 +311,7 @@ devpod では **複数 workspace が同時に container 起動可能**。これ�
 |---|---|---|
 | `bin/dx bash -c "..."` の手軽さ | container 内で同じことを 1 コマンドで | host 上 docker run が不便なので tmux に入って実行 |
 | 1 つの container で全 worktree を切替使用 | 各 worktree が独立 container | devpod の workspace 設計上 |
-| host の `~/.aws` を使った CDK deploy を container 内から | **container 内で SSO ログインして deploy** (`bin/setup-aws-sso` → `aws sso login --sso-session smalruby`) | host の `~/.aws` は mount しない (secret leak 防止)。代わりに IAM Identity Center の一時クレデンシャルをコンテナ内に取得する |
+| host の `~/.aws` を使った CDK deploy を container 内から | **CDK deploy はホストで行う**。コンテナでは AWS にログインしない | host の `~/.aws` は mount しない (secret leak 防止)。コンテナは乗っ取られる前提なので、AWS の権限を置かない |
 | host の Claude Code 認証を共有 | container 内で別途ログイン | host secrets 持ち込み禁止原則 |
 | smalruby3 (Ruby gem) の SDL2 GUI | host で動かす (X server / SDL2 が container 内に無い) | devcontainer は GUI 想定外 |
 | docker compose の他サービス (`infra`, `smalruby3-gui`) との同時起動 | devpod は `app` 相当のみ。他サービスは host から `docker compose up <service>` | devcontainer は単一サービス |

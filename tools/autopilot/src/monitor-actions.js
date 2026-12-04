@@ -26,7 +26,7 @@ const ACTION_ERROR_MAX_CHARS = 600;
 
 /**
  * `?async=1` で後ろへ回してよい操作。GitHub への書き込みが重なり、応答まで数秒〜十数秒かかるもの。
- * /reauth（device code をすぐ見せる）・/pause など、その場で答えを使う口は入れない。
+ * /pause など、その場で答えを使う口は入れない。
  */
 const BACKGROUND_ACTION_PATHS = new Set([
     '/answer', '/delegate',

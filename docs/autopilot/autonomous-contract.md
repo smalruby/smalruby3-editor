@@ -100,13 +100,13 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `nextAiStatus` | string \| null | 提案する AI Status（任意。例: 実装前ディスカッションの `Discussing`） |
 | `questions` | object[] \| 省略 | 人間に選んでほしいこと（任意・`signal=hitl` のときだけ書ける）。daemon がモニターに出し、Issue にもマーカー付きで書く。下の表 |
 
-Bot のトークンが取れない（AWS SSO が切れた）など、環境のせいで続けられないときの例。`reason` に、人間がすること
-（再ログインして流し直す）を書く:
+Bot のトークンが取れない（鍵のファイルが無い）など、環境のせいで続けられないときの例。`reason` に、人間がすること
+（鍵を置き直して流し直す）を書く:
 
 ```json
 {"issue":2621,"phase":"review","signal":"hitl","hitlKind":"environment",
  "summary":"Bot のトークンが取れず、指摘のまとめコメントを書けない（Must 2 件の直しは push 済み）。",
- "reason":"bin/bot-token が失敗した。人間が aws sso login --sso-session smalruby --use-device-code で再ログインし、bin/bot-token --whoami で確かめてから 🙋 を外して流し直す。"}
+ "reason":"bin/bot-token が失敗した。人間が Bot の鍵（~/.config/smalruby-bot/private-key.pem）を確かめ、無い・替えたときは新しい鍵を置き、bin/bot-token --whoami で確かめてから 🙋 を外して流し直す。"}
 ```
 
 `questions[]` の 1 件（`contract.js` の `validateQuestions` が検証する。1 回に 10 問・1 問に 10 択まで）:

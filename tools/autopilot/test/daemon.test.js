@@ -9,7 +9,6 @@ const {
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectGateContexts,
     applyDecomposeSubIssueSetup,
-    parseSsoDeviceOutput, startReauth,
     updateClaudeUsage, boardResponse, statusResponse,
     checkForUpdate, startUpdateChecks,
     patchBoardCache, patchLaterCache, setLaterLabel,
@@ -1439,7 +1438,7 @@ test('refreshRateLimits: bot/read 両トークンの残量から実行計画を�
     assert.equal(state.ratePlan.minRemaining, 100);
 });
 
-// === 認証ヘルスチェック: checkAuthHealth（SSO 無人運用の auto-pause / auto-resume） ===
+// === 認証ヘルスチェック: checkAuthHealth（無人運用の auto-pause / auto-resume） ===
 
 test('checkAuthHealth: 失効で auto-pause、回復で auto-resume', async () => {
     const { checkAuthHealth } = require('../src/daemon');
@@ -1950,87 +1949,6 @@ test('collectContinuationContexts: worktree にファイルが無い item は結
     const items = [{ issue: 5, status: 'In Progress', aiStatus: 'Awaiting Continuation' }];
     const contexts = await collectContinuationContexts(items, new Set(), () => {}, deps);
     assert.deepEqual(contexts, {});
-});
-
-// ---- SSO 再接続（device code フロー）: parseSsoDeviceOutput / startReauth ----
-
-test('parseSsoDeviceOutput: URL + コードを抽出し completeUrl を組み立てる', () => {
-    const out = 'If the browser does not open, open the following URL:\n\n'
-        + 'https://device.sso.ap-northeast-1.amazonaws.com/\n\nThen enter the code:\n\nMNOP-4321\n';
-    const p = parseSsoDeviceOutput(out);
-    assert.equal(p.url, 'https://device.sso.ap-northeast-1.amazonaws.com/');
-    assert.equal(p.code, 'MNOP-4321');
-    assert.equal(p.completeUrl, 'https://device.sso.ap-northeast-1.amazonaws.com/?user_code=MNOP-4321');
-});
-
-test('parseSsoDeviceOutput: user_code 埋め込み URL からコードを取り出す', () => {
-    const out = 'Please visit: https://device.sso.us-east-1.amazonaws.com/?user_code=QRST-8765';
-    const p = parseSsoDeviceOutput(out);
-    assert.equal(p.code, 'QRST-8765');
-    assert.equal(p.completeUrl, 'https://device.sso.us-east-1.amazonaws.com/?user_code=QRST-8765');
-});
-
-test('parseSsoDeviceOutput: 何も一致しなければ null', () => {
-    assert.equal(parseSsoDeviceOutput('nothing useful here'), null);
-});
-
-/** startReauth 用の spawn 差し替え（stdout/stderr を持つ EventEmitter ベースの子プロセス） */
-function fakeChild() {
-    const child = new EventEmitter();
-    child.stdout = new EventEmitter();
-    child.stderr = new EventEmitter();
-    return child;
-}
-
-test('startReauth: device 出力から pending(url/code/completeUrl) を surface する', async () => {
-    const child = fakeChild();
-    const state = { reauth: null, now: () => 1000 };
-    const p = startReauth(state, () => {}, { spawn: () => child, waitMs: 5000 });
-    child.stdout.emit('data', Buffer.from(
-        'open the following URL:\n\nhttps://device.sso.ap-northeast-1.amazonaws.com/\n\n'
-        + 'Then enter the code:\n\nABCD-EFGH\n'));
-    const r = await p;
-    assert.equal(r.status, 'pending');
-    assert.equal(r.code, 'ABCD-EFGH');
-    assert.equal(r.url, 'https://device.sso.ap-northeast-1.amazonaws.com/');
-    assert.equal(r.completeUrl, 'https://device.sso.ap-northeast-1.amazonaws.com/?user_code=ABCD-EFGH');
-    assert.equal(state.reauth.status, 'pending');
-});
-
-test('startReauth: exit 0 で state.reauth を消し onSuccess を呼ぶ', async () => {
-    const child = fakeChild();
-    const state = { reauth: null };
-    let onSuccessCalled = false;
-    const p = startReauth(state, () => {}, {
-        spawn: () => child, waitMs: 5000, onSuccess: () => { onSuccessCalled = true; },
-    });
-    child.stdout.emit('data', Buffer.from('https://device.sso.x/ AAAA-BBBB'));
-    await p;
-    child.emit('exit', 0);
-    await new Promise((r) => setImmediate(r)); // Promise.resolve().then(onSuccess) の microtask を待つ
-    assert.equal(state.reauth, null);
-    assert.equal(onSuccessCalled, true);
-});
-
-test('startReauth: pending 中は二重に spawn しない', async () => {
-    const child = fakeChild();
-    let spawnCount = 0;
-    const mkSpawn = () => { spawnCount += 1; return child; };
-    const state = { reauth: null };
-    const p = startReauth(state, () => {}, { spawn: mkSpawn, waitMs: 5000 });
-    child.stdout.emit('data', Buffer.from('https://device.sso.x/ CCCC-DDDD'));
-    await p;
-    await startReauth(state, () => {}, { spawn: mkSpawn, waitMs: 5000 });
-    assert.equal(spawnCount, 1);
-});
-
-test('startReauth: spawn 失敗は status=error になる', async () => {
-    const state = { reauth: null };
-    const r = await startReauth(state, () => {}, {
-        spawn: () => { throw new Error('aws not found'); }, waitMs: 5000,
-    });
-    assert.equal(r.status, 'error');
-    assert.match(r.error, /aws not found/);
 });
 
 // ---- Claude 使用量表示（#879） --------------------------------------------
@@ -2623,9 +2541,9 @@ test('startHttp: usage pause 中の /resume は 409 で /force-resume へ誘導�
     }
 });
 
-// === 起動時の認証待ち: bootProjectInfo（SSO が切れたまま起動してもモニタから起動できる・#1510） ===
+// === 起動時の認証待ち: bootProjectInfo（Bot のトークンが取れないまま起動してもモニタを開ける・#1510） ===
 
-const SSO_EXPIRED = 'bot-token: AWS 認証が失効/未設定のため Secrets Manager から秘密鍵を取得できません。';
+const TOKEN_UNAVAILABLE = 'bot-token: Bot のトークンが取れません（~/.config/smalruby-bot/private-key.pem と bin/bot-token --whoami を確認）';
 
 test('bootProjectInfo: 認証が取れるまで auth で pause して待ち、回復したら Project 情報を入れて pause を外す', async () => {
     const { bootProjectInfo } = require('../src/daemon');
@@ -2636,7 +2554,7 @@ test('bootProjectInfo: 認証が取れるまで auth で pause して待ち、�
     await bootProjectInfo(cfg, state, () => {}, {
         resolveProjectInfo: async () => {
             calls += 1;
-            if (calls < 3) throw new Error(SSO_EXPIRED);
+            if (calls < 3) throw new Error(TOKEN_UNAVAILABLE);
             return { projectId: 'PVT_x', fields: { Status: { options: { 'Sprint Backlog': 'a', 'In Progress': 'b' } } } };
         },
         sleep: async () => {
@@ -2644,7 +2562,7 @@ test('bootProjectInfo: 認証が取れるまで auth で pause して待ち、�
         },
     });
     assert.equal(calls, 3);
-    // 待っている間は起動待ち + auth の auto-pause（モニタに SSO ログインを促す）
+    // 待っている間は起動待ち + auth の auto-pause（モニタに鍵の確かめ方を出す）
     assert.deepStrictEqual(seen, [
         { booting: true, paused: true, pausedBy: 'auth', authError: true },
         { booting: true, paused: true, pausedBy: 'auth', authError: true },
@@ -2665,7 +2583,7 @@ test('bootProjectInfo: 待っている間に人間が pause したら、回復�
     await bootProjectInfo(cfg, state, () => {}, {
         resolveProjectInfo: async () => {
             calls += 1;
-            if (calls === 1) throw new Error(SSO_EXPIRED);
+            if (calls === 1) throw new Error(TOKEN_UNAVAILABLE);
             return { projectId: 'P', fields: {} };
         },
         sleep: async () => { state.paused = true; state.pausedBy = 'human'; },
@@ -2689,29 +2607,6 @@ test('bootProjectInfo: 認証以外のエラーは待たずに throw する（su
     );
     assert.equal(slept, false);
     assert.equal(state.booting, false);
-});
-
-test('bootProjectInfo: wakeBoot で待ちを打ち切ってすぐ取り直す（モニタの SSO ログイン成功）', async () => {
-    const { bootProjectInfo, wakeBoot } = require('../src/daemon');
-    const cfg = { owner: 'o', project: 4 };
-    const state = { paused: false, pausedBy: null, authError: null, booting: false, running: new Map() };
-    let ok = false;
-    const started = Date.now();
-    const p = bootProjectInfo(cfg, state, () => {}, {
-        resolveProjectInfo: async () => {
-            if (!ok) throw new Error(SSO_EXPIRED);
-            return { projectId: 'P', fields: {} };
-        },
-        retryMs: 60_000,
-    });
-    // 最初の失敗で待ちに入るのを待つ
-    while (!state.booting) await new Promise((r) => setImmediate(r));
-    ok = true;
-    wakeBoot(state);
-    await p;
-    assert.equal(cfg.projectId, 'P');
-    assert.ok(Date.now() - started < 5_000, '60 秒の待ちを打ち切っている');
-    assert.equal(state.bootWake, null);
 });
 
 test('runTickOnce: 起動待ちの間は tick しない', async () => {
@@ -2785,44 +2680,13 @@ test('bootProjectInfo: once（単発実行）は認証エラーでも待たず�
     await assert.rejects(
         bootProjectInfo({ owner: 'o', project: 4 }, state, () => {}, {
             once: true,
-            resolveProjectInfo: async () => { throw new Error(SSO_EXPIRED); },
+            resolveProjectInfo: async () => { throw new Error(TOKEN_UNAVAILABLE); },
             sleep: async () => { slept = true; },
         }),
-        /失効/,
+        /取れません/,
     );
     assert.equal(slept, false);
     assert.equal(state.booting, false);
-});
-
-test('wakeBoot: 取り直しの最中に呼ばれた合図を覚えておき、次の待ちをすぐ終わらせる', async () => {
-    const { bootProjectInfo, wakeBoot } = require('../src/daemon');
-    const cfg = { owner: 'o', project: 4 };
-    const state = { paused: false, pausedBy: null, authError: null, booting: true, running: new Map() };
-    let calls = 0;
-    const started = Date.now();
-    await bootProjectInfo(cfg, state, () => {}, {
-        resolveProjectInfo: async () => {
-            calls += 1;
-            if (calls === 1) {
-                // 承認前に始まった取り直しの最中に、SSO ログインの成功が届く
-                wakeBoot(state);
-                throw new Error(SSO_EXPIRED);
-            }
-            return { projectId: 'P', fields: {} };
-        },
-        retryMs: 60_000,
-    });
-    assert.equal(calls, 2);
-    assert.ok(Date.now() - started < 5_000, '60 秒待たずに取り直している');
-    assert.equal(state.bootWakePending, false);
-});
-
-test('boardResponse: SSO ログインが通ったのに bot トークンが取れないときは、SSO 以外の原因の案内にする', () => {
-    const { BOOT_NOT_SSO_HINT } = require('../src/daemon');
-    const state = { running: new Map(), booting: true, paused: true, pausedBy: 'auth', authError: 'bot-token: x', bootSsoDone: true };
-    const b = boardResponse({ concurrency: 1 }, state);
-    assert.equal(b.notice, 'boot-not-sso');
-    assert.equal(b.reauthHint, BOOT_NOT_SSO_HINT);
 });
 
 test('bootProjectInfo: usage で pause していたら、回復しても usage の pause は残す', async () => {
@@ -3044,7 +2908,7 @@ test('bootProjectInfo: 引き継いだ人間の pause はレート制限・認�
         resolveProjectInfo: async () => {
             calls += 1;
             if (calls === 1) throw new Error(RATE_LIMITED);
-            if (calls === 2) throw new Error(SSO_EXPIRED);
+            if (calls === 2) throw new Error(TOKEN_UNAVAILABLE);
             return { projectId: 'P', fields: {} };
         },
         sleep: async () => {},

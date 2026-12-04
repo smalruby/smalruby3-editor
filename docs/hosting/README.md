@@ -187,7 +187,7 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
 ```
 
 - 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。
-- 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。Route 53 の API にはコンテナからも届く（`aws sso login` が要る）。
+- 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
 - 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
 
 ## キャッシュ

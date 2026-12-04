@@ -14,10 +14,9 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFile, spawn } = require('child_process');
+const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { setTimeout: sleep } = require('timers/promises');
-const { verifySsoIdentity } = require('./sso-identity');
 const {
     PHASE_BY_COMMAND,
     DEFAULT_BASE_BRANCH,
@@ -84,8 +83,6 @@ const {
     sanitizeForSurface,
     isAuthError,
     authRecoveryPatch,
-    ssoExpectedRoleFrom,
-    ssoWrongUserMessage,
     authNoticeKind,
     labelActions,
     isGateItem,
@@ -551,44 +548,26 @@ async function populateAssigneeDirectives(items, cfg, state, log, deps = {}) {
     return out;
 }
 
-/** SSO セッション名（`aws sso login --sso-session <name>`）。infra/aws-sso.env と一致 */
-const SSO_SESSION = 'smalruby';
-
-/** 認証失効時にモニタ・status へ出す再認証手順（SSO 無人運用の出口） */
+/**
+ * Bot のトークンが取れないときにモニタ・status へ出す手順。
+ * Bot の鍵はローカルの `~/.config/smalruby-bot/private-key.pem`（ホストのファイルを read-only でマウント）。
+ */
 const REAUTH_HINT =
-    '「🔐 再接続（SSO ログイン）」を押すか、コンテナ内で `aws sso login --sso-session smalruby --use-device-code` を実行して再認証し、' +
-    '`bin/bot-token --whoami` で確認してください。承認は smalruby-devcontainer のユーザーで行います' +
-    '（管理者のサインインが残らないよう、ブラウザのプライベートウィンドウがおすすめ）。回復すると autopilot は自動で再開します。';
+    'Bot のトークンが取れません。コンテナで `ls -l ~/.config/smalruby-bot/private-key.pem` と `bin/bot-token --whoami` を確かめてください。' +
+    '鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置きます' +
+    '（手順は docs/github-app-bot/README.md の「鍵のローテーション」）。回復すると autopilot は自動で再開します。';
 
 /**
  * 起動時に認証が取れず Project 情報を待っている間（state.booting）にモニタへ出す手順。
- * devpod の再起動直後は SSO が切れているのが普通なので、ターミナルに戻らずモニタの
- * ボタンだけで起動まで進められることを伝える（#1510）。
+ * Bot の鍵はローカルのファイルなので、鍵を置き直せば 30 秒ごとの確かめ直しで起動まで進む。
  */
 const BOOT_REAUTH_HINT =
-    '「🔐 再接続（SSO ログイン）」を押し、開いたページを smalruby-devcontainer のユーザーで開いてコードを承認してください' +
-    '（管理者のサインインが残らないよう、ブラウザのプライベートウィンドウがおすすめ）。' +
-    '承認すると autopilot が起動します（コンテナで `aws sso login --sso-session smalruby --use-device-code` を実行しても起動します）。';
+    'Bot のトークンが取れないので、autopilot は起動を待っています。コンテナで `ls -l ~/.config/smalruby-bot/private-key.pem` と ' +
+    '`bin/bot-token --whoami` を確かめてください。鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、' +
+    '人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置きます（手順は docs/github-app-bot/README.md の「鍵のローテーション」）。' +
+    'トークンが取れると autopilot が起動します（30 秒ごとに確かめ直します）。';
 
-/**
- * 起動待ちで、SSO ログインは通ったのに bot トークンが取れないときの手順（#1510）。
- * bot-token の失敗はどれも認証系エラー扱い（isAuthError）なので、SSO 以外の原因
- * （Secret ID・App のインストール・config の欠落）でも起動待ちになる。そのとき「SSO ログインを」と
- * 言い続けないようにする。
- */
-const BOOT_NOT_SSO_HINT =
-    'SSO ログインは通りましたが、bot トークンがまだ取れません（秘密鍵・GitHub App・`~/.config/smalruby-bot/config` を確認）。' +
-    '「詳細」のエラーを見るか、Claude に `check autopilot` を頼んでください。';
-
-/**
- * コンテナ用でないユーザー（管理者）で承認されてログアウトしたときの手順（#2927）。
- * 何が起きたかは authError（`ssoWrongUserMessage`）に出す。
- */
-const SSO_WRONG_USER_HINT =
-    'ブラウザのプライベートウィンドウ（管理者のサインインが残っていない窓）で認証ページを開き、' +
-    'smalruby-devcontainer のユーザーでサインインしてコードを承認してください。';
-
-/** 起動時の認証待ちで、認証を確かめ直す間隔（ターミナルでの SSO ログインを拾うため） */
+/** 起動時の認証待ちで、認証を確かめ直す間隔（人間が鍵を置き直したのを拾うため） */
 const BOOT_AUTH_RETRY_MS = 30_000;
 
 /**
@@ -598,102 +577,8 @@ const BOOT_AUTH_RETRY_MS = 30_000;
 const BOOT_BLOCKED_PATHS = new Set(['/tick', '/refresh', '/later', '/inject', '/resolve-conflict', '/resume', '/priority']);
 
 /**
- * `aws sso login --use-device-code` の出力から認証 URL と user code を抽出する（純粋関数）。
- * AWS CLI のバージョンで文言が異なる（"open the following URL" / "Please visit ..." 等）ため、
- * URL と `XXXX-XXXX` 形式のコードをパターンで拾い、コード入力不要の完全 URL も組み立てる。
- * @param {string} text aws CLI の stdout/stderr（部分バッファでも可）
- * @returns {{url: string|null, code: string|null, completeUrl: string|null}|null} 何も拾えなければ null
- */
-function parseSsoDeviceOutput(text) {
-    const s = String(text || '');
-    const urls = s.match(/https?:\/\/[^\s"'<>]+/g) || [];
-    // device 認証 URL を優先（複数 URL が出るバージョン対策）
-    const url = urls.find((u) => /device|sso|amazonaws/.test(u)) || urls[0] || null;
-    let code = null;
-    // 1) URL に user_code が埋まっている版（verification_uri_complete）を最優先
-    for (const u of urls) {
-        const m = u.match(/user_code=([A-Za-z0-9-]+)/i);
-        if (m) { code = decodeURIComponent(m[1]).toUpperCase(); break; }
-    }
-    // 2) 独立した XXXX-XXXX 形式
-    if (!code) {
-        const cm = s.match(/\b([A-Za-z0-9]{4}-[A-Za-z0-9]{4})\b/);
-        if (cm) code = cm[1].toUpperCase();
-    }
-    if (!url && !code) return null;
-    let completeUrl = url;
-    if (url && code && !/user_code=/i.test(url)) {
-        completeUrl = url + (url.includes('?') ? '&' : '?') + 'user_code=' + encodeURIComponent(code);
-    }
-    return { url: url || null, code: code || null, completeUrl: completeUrl || null };
-}
-
-/**
- * SSO 再認証（device code フロー）を daemon 側で起動し、URL/コードを state.reauth に surface する。
- * ブラウザの無い devpod でも、モニタに出た URL をホストのブラウザで開いてコードを承認すれば
- * `aws sso login` が完了 → 次の checkAuthHealth（onSuccess）で auto-resume する。
- * @param {object} state daemon の state（state.reauth を書き換える）
- * @param {Function} log ロガー
- * @param {object} deps 差し替え用（spawn / onSuccess / waitMs）。テストで注入する
- * @returns {Promise<object>} URL/コードが揃うか（タイムアウト/エラー時も）現在の state.reauth
- */
-function startReauth(state, log, deps = {}) {
-    if (state.reauth && (state.reauth.status === 'pending' || state.reauth.status === 'starting')) {
-        return Promise.resolve(state.reauth); // 二重起動しない
-    }
-    const spawnFn = deps.spawn || spawn;
-    const onSuccess = deps.onSuccess || (() => {});
-    const waitMs = deps.waitMs || 15000;
-    state.reauth = { status: 'starting', url: null, code: null, completeUrl: null, startedAt: state.now ? state.now() : Date.now(), error: null };
-    return new Promise((resolve) => {
-        let resolved = false;
-        const done = () => { if (!resolved) { resolved = true; resolve(state.reauth); } };
-        let child;
-        try {
-            child = spawnFn('aws', ['sso', 'login', '--sso-session', SSO_SESSION, '--use-device-code'], {
-                env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
-            });
-        } catch (e) {
-            state.reauth = { status: 'error', url: null, code: null, completeUrl: null, error: sanitizeForSurface(e.message || String(e), 200) };
-            return done();
-        }
-        let buf = '';
-        const onData = (chunk) => {
-            buf += chunk.toString();
-            if (state.reauth && !state.reauth.url && !state.reauth.code) {
-                const p = parseSsoDeviceOutput(buf);
-                if (p && (p.url || p.code)) {
-                    state.reauth = { ...state.reauth, status: 'pending', ...p };
-                    done();
-                }
-            }
-        };
-        if (child.stdout) child.stdout.on('data', onData);
-        if (child.stderr) child.stderr.on('data', onData);
-        child.on('error', (e) => {
-            state.reauth = { status: 'error', url: null, code: null, completeUrl: null, error: sanitizeForSurface(e.message || String(e), 200) };
-            done();
-        });
-        child.on('exit', (codeNum) => {
-            if (codeNum === 0) {
-                state.reauth = null; // 成功。authError は onSuccess の checkAuthHealth が消す
-                log('reauth: aws sso login succeeded');
-                Promise.resolve().then(onSuccess).catch(() => {});
-            } else if (state.reauth) {
-                state.reauth = { ...state.reauth, status: 'error', error: `aws sso login exited ${codeNum}` };
-                log(`reauth: aws sso login exited ${codeNum}`);
-            }
-            done();
-        });
-        const to = deps.setTimeout || setTimeout;
-        const t = to(done, waitMs); // URL が拾えなくても pending のまま応答は返す
-        if (t && t.unref) t.unref();
-    });
-}
-
-/**
- * 認証ヘルスチェック（SSO 無人運用）。bot トークンの取得を試み、
- * - 失敗（SSO 失効・Secrets Manager 不達等）→ **auto-pause**（pausedBy='auth'）し、
+ * 認証ヘルスチェック（無人運用）。bot トークンの取得を試み、
+ * - 失敗（鍵のファイルが無い・GitHub App の設定がちがう等）→ **auto-pause**（pausedBy='auth'）し、
  *   サニタイズ済みエラーと再認証手順を /status・モニタに surface する
  * - 回復（auth で pause 中に成功）→ **auto-resume**
  * 人間が明示的に pause した状態（pausedBy='human'）は上書きしない。
@@ -701,9 +586,6 @@ function startReauth(state, log, deps = {}) {
  */
 async function checkAuthHealth(cfg, state, log, deps = {}) {
     const getToken = deps.botToken || project.botToken;
-    // #2927: bot トークンより先に、ログインしたのがコンテナ用のユーザーかを確かめる
-    // （管理者は SmalrubyBotKeyReader を持たず bot トークンが取れないことがあるが、その場合もログアウトさせる）
-    if (await isWrongSsoUser(cfg, state, log, deps)) return false;
     try {
         await getToken();
         const wasAuthPaused = state.pausedBy === 'auth';
@@ -714,29 +596,6 @@ async function checkAuthHealth(cfg, state, log, deps = {}) {
         recordAuthFailure(state, e, log);
         return false;
     }
-}
-
-/**
- * ログインしたのがコンテナ用でないユーザーなら、ログアウト（`verifySsoIdentity`）したうえで
- * auth の pause にして知らせる（#2927）。確かめ自体の失敗では止めない（従来の bot トークンの確認に任せる）。
- * @param {object} cfg ssoExpectedRole
- * @param {object} state
- * @param {Function} log
- * @param {object} [deps] `verifySso` を差し替える
- * @returns {Promise<boolean>} ちがうユーザーなら true
- */
-async function isWrongSsoUser(cfg, state, log, deps = {}) {
-    const verify = deps.verifySso || verifySsoIdentity;
-    let verdict = null;
-    try {
-        verdict = await verify(cfg, state, log);
-    } catch (e) {
-        log(`sso identity check warn: ${sanitizeForSurface(e.message || String(e), 200)}`);
-        return false;
-    }
-    if (!verdict || verdict.status !== 'wrong') return false;
-    recordAuthFailure(state, ssoWrongUserMessage(verdict, cfg.ssoExpectedRole || undefined), log);
-    return true;
 }
 
 /**
@@ -771,8 +630,8 @@ function recordAuthFailure(state, err, log) {
  * face sync 等は fire-and-forget で呼ばれる箇所があり、その非同期経路で reject/throw が
  * 未捕捉のままプロセスに届きうる。
  *
- * - **認証系エラー**: 従来どおりプロセス内で auto-pause（pausedBy='auth'・#949）。SSO 瞬断は
- *   これで耐える。**終了しない**。
+ * - **認証系エラー**: 従来どおりプロセス内で auto-pause（pausedBy='auth'・#949）。トークンの
+ *   一時的な取得失敗はこれで耐える。**終了しない**。
  * - **未知の非認証エラー**: Node 公式ドキュメントでは `uncaughtException` 後のプロセスは
  *   「未定義の状態」であり継続は非推奨（データ不整合・ゾンビ状態を招く）。よって
  *   サニタイズして log に残したうえで **`process.exit(EXIT_CRASH)`** し、外部 supervisor
@@ -806,7 +665,7 @@ function installProcessSafetyNet(state, log, proc = process) {
 
 /**
  * Project の ID とフィールド定義を取る（起動時に 1 度）。bot トークンが要るので、
- * SSO が切れていると認証系エラーで throw する。
+ * Bot のトークンが取れないと認証系エラーで throw する。
  * @param {object} cfg owner / project を使う
  * @returns {Promise<{projectId: string, fields: object}>}
  */
@@ -815,41 +674,6 @@ async function resolveProjectInfo(cfg) {
     const proj = await project.getProject(cfg.owner, cfg.project, token);
     const fields = await project.getFields(cfg.owner, cfg.project, token);
     return { projectId: proj.id, fields };
-}
-
-/**
- * 起動待ちの sleep を今すぐ終わらせる（モニタからの SSO ログインが成功したとき）。
- * 取り直しの最中（sleep していない）に呼ばれたら、次の sleep をすぐ終わらせるよう覚えておく
- * （その取り直しは承認前に始まっていて失敗しうるので、合図を捨てると最大 30 秒待つ）。
- * @param {object} state
- */
-function wakeBoot(state) {
-    if (!state || !state.booting) return;
-    if (typeof state.bootWake === 'function') state.bootWake();
-    else state.bootWakePending = true;
-}
-
-/**
- * `ms` だけ待つ。ただし {@link wakeBoot} が呼ばれたらその時点で終わる。
- * @param {object} state bootWake を一時的に置く
- * @param {number} ms
- * @returns {Promise<void>}
- */
-function sleepUntilWoken(state, ms) {
-    return new Promise((resolve) => {
-        if (state.bootWakePending) {
-            state.bootWakePending = false;
-            return resolve();
-        }
-        let timer = null;
-        const finish = () => {
-            if (timer) clearTimeout(timer);
-            if (state.bootWake === finish) state.bootWake = null;
-            resolve();
-        };
-        timer = setTimeout(finish, ms);
-        state.bootWake = finish;
-    });
 }
 
 /**
@@ -913,11 +737,9 @@ function restoreHumanPause(cfg, state, log, deps = {}) {
 /**
  * 起動時に Project 情報を取り、cfg に入れる（#1510）。
  *
- * devpod の再起動直後は SSO が切れていて bot トークンが取れない。以前はここで落ちて
- * モニタすら開けず、人間がターミナルで `aws sso login` してから起動し直す必要があった。
+ * Bot のトークンが取れない（鍵のファイルが無いなど）と、以前はここで落ちてモニタすら開けなかった。
  * いまは HTTP サーバを先に立て、認証系エラーのあいだは **auto-pause（pausedBy='auth'）+
- * state.booting** で待つ。モニタの「再接続」で SSO が通る（{@link wakeBoot}）か、
- * {@link BOOT_AUTH_RETRY_MS} ごとの再試行で回復を拾ったら、Project 情報を取って抜ける。
+ * state.booting** で待つ。{@link BOOT_AUTH_RETRY_MS} ごとの再試行で回復を拾ったら、Project 情報を取って抜ける。
  * 認証以外のエラーは従来どおり throw する（exit → supervisor が再起動・#953）。`once`（単発実行）は
  * 待たずに認証エラーも throw する。
  *
@@ -931,24 +753,13 @@ function restoreHumanPause(cfg, state, log, deps = {}) {
  */
 async function bootProjectInfo(cfg, state, log, deps = {}) {
     const resolve = deps.resolveProjectInfo || resolveProjectInfo;
-    const wait = deps.sleep || ((ms) => sleepUntilWoken(state, ms));
+    const wait = deps.sleep || sleep;
     const retryMs = deps.retryMs || BOOT_AUTH_RETRY_MS;
     const now = deps.now || (() => Date.now());
     const readLimits = deps.getRateLimit || (async () => project.getRateLimit(await project.botToken()));
     state.booting = true;
     let rateAttempt = 0;
     for (;;) {
-        // #2927: 管理者で承認されたら、Project 情報を取らずにログアウトして承認し直しを待つ
-        if (await isWrongSsoUser(cfg, state, log, deps)) {
-            state.bootWait = null;
-            // --once は認証エラーと同じく待たずに終える（承認し直しを待つと戻らない）
-            if (deps.once) {
-                state.booting = false;
-                throw new Error(state.authError || 'sso: コンテナ用でないユーザーで承認された');
-            }
-            await wait(retryMs);
-            continue;
-        }
         let info;
         try {
             info = await resolve(cfg);
@@ -977,7 +788,7 @@ async function bootProjectInfo(cfg, state, log, deps = {}) {
                 throw e;
             }
             state.bootWait = null;
-            if (!state.authError) log('boot: bot トークンが取れないため、モニタで SSO ログインを待つ');
+            if (!state.authError) log('boot: bot トークンが取れないため、取れるようになるまで待つ');
             recordAuthFailure(state, e, log);
             await wait(retryMs);
             continue;
@@ -991,8 +802,6 @@ async function bootProjectInfo(cfg, state, log, deps = {}) {
         Object.assign(state, authRecoveryPatch(state));
         state.bootWait = null;
         state.booting = false;
-        state.bootSsoDone = false;
-        state.bootWakePending = false;
         return;
     }
 }
@@ -1120,7 +929,7 @@ async function detectStuck(items, cfg, state, log, deps = {}) {
  * 拡張で、既に fetch 済みの `items` を受け取る core 関数（poll は呼び出し側が済ませる）。
  *
  * 背景（#972）: address-review worker が tMax 超過で失敗 → daemon が Blocked にしようとした
- * `gh project item-edit` がちょうど SSO 失効で失敗 → item が Status=In Progress /
+ * `gh project item-edit` がちょうどトークンの失効で失敗 → item が Status=In Progress /
  * AI Status=Addressing Comments / 🙋 HITL のまま残り、`phaseForItem` が null（出口なし）を
  * 返して完全にストールした。実作業系 AI Status は dispatch のみが設定するので、worker が居ない
  * なら「人間の番」ではなく異常終了の残渣であり、HITL の有無を問わず自動再開してよい。
@@ -3205,16 +3014,14 @@ async function runTickOnce(cfg, state, log, deps = {}) {
 }
 
 /**
- * モニタ・/status に出す再認証の手順。起動待ちならモニタのボタンで起動まで進む手順を返す。
+ * モニタ・/status に出す、Bot のトークンが取れないときの手順。起動待ちなら起動まで進む手順を返す。
  * @param {object} state
  * @returns {string|null}
  */
 function reauthHintFor(state) {
     const kind = authNoticeKind(state);
-    if (kind === 'boot-sso') return BOOT_REAUTH_HINT;
-    if (kind === 'boot-not-sso') return BOOT_NOT_SSO_HINT;
+    if (kind === 'boot-auth') return BOOT_REAUTH_HINT;
     if (kind === 'auth') return REAUTH_HINT;
-    if (kind === 'sso-wrong-user') return SSO_WRONG_USER_HINT;
     return null;
 }
 
@@ -3232,7 +3039,6 @@ function boardResponse(cfg, state) {
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,
         reauthHint: reauthHintFor(state),
-        reauth: state.reauth || null,
         booting: !!state.booting,
         bootWait: state.bootWait || null,
         pausedAt: state.pausedAt || null,
@@ -3338,7 +3144,6 @@ function statusResponse(cfg, state) {
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,
         reauthHint: reauthHintFor(state),
-        reauth: state.reauth || null,
         booting: !!state.booting,
         bootWait: state.bootWait || null,
         pausedAt: state.pausedAt || null,
@@ -3487,10 +3292,10 @@ function startHttp(cfg, state, log) {
         // 起動待ちでも、人間の pause を外す /resume だけは通す（引き継いだ pause を外せるように・#2384）
         if (req.method === 'POST' && state.booting && BOOT_BLOCKED_PATHS.has(url.pathname)
             && !(url.pathname === '/resume' && state.pausedBy === 'human')) {
-            // 起動待ち（#1510）: Project 情報がまだ無いので、SSO ログインを先に済ませてもらう。
+            // 起動待ち（#1510）: Project 情報がまだ無いので、Bot のトークンが取れるまで断る。
             return send(503, {
                 booting: true,
-                error: state.authError ? 'waiting for sso login: use POST /reauth' : 'starting: loading project info',
+                error: state.authError ? 'waiting for the bot token' : 'starting: loading project info',
             });
         }
         if (req.method === 'POST' && url.pathname === '/tick') {
@@ -3525,21 +3330,6 @@ function startHttp(cfg, state, log) {
             // 使用量が上限に近いことを承知で続ける（#1193）。超過中の枠は次のリセットまで自動 pause しない。
             updateClaudeUsage(state, cfg, log);
             return send(200, forceResumeUsage(state, cfg, log));
-        }
-        if (req.method === 'POST' && url.pathname === '/reauth') {
-            // SSO 再認証を daemon 側で起動し、device code の URL/コードをモニタへ surface する。
-            // 成功したら checkAuthHealth を即時に回して auto-resume を早める。
-            // 起動待ち（#1510）なら、待っている bootProjectInfo も起こして Project 情報を取り直させる。
-            // SSO ログインが通ったのに bot トークンが取れなければ、起動待ちの案内を「SSO 以外の原因」に変える。
-            startReauth(state, log, {
-                onSuccess: () => checkAuthHealth(cfg, state, log).then((ok) => {
-                    if (!ok && state.booting) state.bootSsoDone = true;
-                    wakeBoot(state);
-                }),
-            })
-                .then((r) => send(200, r || { status: 'ok' }))
-                .catch((e) => { log(`reauth error: ${e.message}`); send(500, { error: e.message }); });
-            return;
         }
         if (req.method === 'POST' && url.pathname === '/refresh') {
             // usage はローカルファイル読取（API 予算を消費しない）ので、レート状態に関わらず
@@ -3715,7 +3505,7 @@ async function main(opts = {}) {
     const logHolder = {};
     const log = teeDaemonLog(opts.log || ((m) => process.stderr.write(`[autopilot-daemon] ${m}\n`)), logHolder, () => Date.now());
     // projectId / fields / statusOrder は bot トークンが要るので、モニタを立てた後の
-    // bootProjectInfo で入れる（SSO が切れた起動でもモニタから SSO ログインできるように・#1510）。
+    // bootProjectInfo で入れる（Bot のトークンが取れない起動でもモニタを開けるように・#1510）。
     const cfg = {
         owner: opts.owner || 'smalruby',
         project: opts.project || 4,
@@ -3731,8 +3521,6 @@ async function main(opts = {}) {
         fields: null,
         // enroll モデル: 開発者個人の daemon は自分がオーナーの item だけ処理する（未設定=全件）
         assignee: opts.assignee || process.env.AUTOPILOT_ASSIGNEE || null,
-        // SSO で承認してよいロール（#2927）。ちがうユーザーで入ったらログアウトする。空・off で確かめない
-        ssoExpectedRole: ssoExpectedRoleFrom(process.env.AUTOPILOT_SSO_EXPECTED_ROLE),
         statusOrder: [],
         now: () => Date.now(),
         // 稼働バージョン表示 + 更新検知（#885）: 動作中 checkout と監視ブランチ
@@ -3760,7 +3548,7 @@ async function main(opts = {}) {
     }
     const state = {
         // booting は最初の Project 情報の取得が終わるまで true（その間の /tick 等を断る・#1510）
-        paused: false, pausedBy: null, pausedAt: null, authError: null, reauth: null, booting: true, bootWait: null,
+        paused: false, pausedBy: null, pausedAt: null, authError: null, booting: true, bootWait: null,
         running: new Map(), ticking: false, claudeUsage: null,
         // issue → この daemon が直前に反映した結果の実作業系 AI Status（受け渡しと stalled の区別・#2582）
         handOffs: new Map(),
@@ -3820,7 +3608,7 @@ async function main(opts = {}) {
     // 人間の一時停止を引き継ぐ（crash → supervisor の再起動で解けないように・#2384）。最初の tick より前。
     restoreHumanPause(cfg, state, log);
     startHttp(cfg, state, log);
-    // SSO が切れていれば、ここでモニタからの SSO ログイン（または定期の再試行）を待つ（#1510）
+    // Bot のトークンが取れなければ、ここで取れるようになるまで待つ（定期の再試行・#1510）
     await bootProjectInfo(cfg, state, log, { once: !!opts.once });
     log(`daemon up: project #${cfg.project}, assignee ${cfg.assignee || '(all)'}, concurrency ${cfg.concurrency}, interval ${cfg.intervalMs}ms, pid ${process.pid} (${pidFilePath()})`);
     // 俯瞰ボードは起動時に 1 度だけ即時取得する。以降は専用タイマーを持たず、
@@ -3867,10 +3655,9 @@ module.exports = {
     markBlocked, getDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels,
     applyDecomposeSubIssueSetup,
-    isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT, BOOT_NOT_SSO_HINT, SSO_WRONG_USER_HINT,
-    bootProjectInfo, wakeBoot, humanPauseFilePath, persistHumanPause, restoreHumanPause,
+    isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
+    bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
-    parseSsoDeviceOutput, startReauth,
     refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchLaterCache, setLaterLabel,
     applyTrackerStickies, refreshBoardAndProjectTrackers, maybeRefreshBoardPeriodic,
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,

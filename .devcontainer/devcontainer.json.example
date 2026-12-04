@@ -98,11 +98,11 @@
         // 公開リポジトリの文で操られうる worker に読ませないため (.claude/rules/education-content.md)。
 
         // ---- GitHub App bot (autopilot / bot 名義コミット) ----
-        // bot 設定 (~/.config/smalruby-bot/config = APP_ID / INSTALLATION_ID /
-        // APP_SLUG / PRIVATE_KEY_SECRET_ID 等の **非秘密設定**) を host から
+        // bot 設定 (~/.config/smalruby-bot/config = APP_ID / INSTALLATION_ID / APP_SLUG) と
+        // 秘密鍵 (~/.config/smalruby-bot/private-key.pem, mode 600) を host から
         // **read-only** で持ち込み、rebuild / delete を跨いで永続させる。
-        // 秘密鍵は AWS Secrets Manager (PRIVATE_KEY_SECRET_ID) 側に置き、生の .pem は
-        // host にもマウントにも載せない。bot-token はこのディレクトリを **読むだけ**
+        // 鍵は取られうる前提で、すぐに替えられるようにしておく (コンテナに AWS の認証は要らない。
+        // 替え方は docs/github-app-bot/README.md の「鍵のローテーション」)。bot-token はこのディレクトリを **読むだけ**
         // (token キャッシュは ~/.cache 側 = 別 volume)。ro なのでコンテナ側から host の
         // 設定を消す事故も起きない (「認証を rw マウントしない」原則に沿う)。
         // 詳細は .claude/rules/github-app-bot.md / docs/github-app-bot/README.md。
