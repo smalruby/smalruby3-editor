@@ -2549,6 +2549,8 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
                     })}
+                    // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
+                    data-testid="ruby-editor"
                 >
                     <Editor
                         key={locale}

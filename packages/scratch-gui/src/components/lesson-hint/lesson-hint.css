@@ -27,6 +27,67 @@
 }
 
 /*
+    ブロックの絵（左）と Ruby（右）を横に並べるページ（Ruby のコース）。広い吹き出し（30rem = 480px）では
+    2 つを並べるとブロックの絵が枠からはみ出すので、少し広い 500px にする（docs/lessons/design.md の「Ruby のコース」）
+*/
+.balloon-compare {
+    composes: balloon;
+    max-width: min(31.25rem, calc(100vw - 1rem));
+}
+
+/* 横に並べる。同じ高さで、ブロックと行を目で追えるように上でそろえる */
+.compare {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.compare-blocks {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.compare-ruby {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* 吹き出しの中の Ruby。命令一覧（components/command-list）の Ruby と同じ書体・大きさ */
+.ruby {
+    margin: 0.25rem 0 0;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.25rem;
+    background-color: $ui-secondary;
+    font-family: Monaco, Menlo, Consolas, 'source-code-pro', monospace;
+    font-size: 0.78125rem;
+    line-height: 1.45;
+    color: hsla(0, 0%, 16%, 1);
+    overflow-x: auto;
+}
+
+.compare-ruby .ruby {
+    margin-top: 0;
+}
+
+.ruby-line {
+    display: block;
+    min-height: 1.45em;
+    white-space: pre;
+}
+
+/*
+    ルビータブの場所（エディタの行・ツールバー）を指す黄色の輪。スポットライトとちがい周りを暗くしない
+    （読む段では、指した行の前後の行と吹き出しのブロックを見比べながら読むため）
+*/
+.ring {
+    position: fixed;
+    z-index: $z-index-tooltip-overlay;
+    border-radius: 0.375rem;
+    outline: 3px solid hsla(50, 100%, 50%, 1); /* #FFD500 */
+    pointer-events: none;
+}
+
+/*
     ヘッダー（色の帯）をドラッグの取っ手にする。touch-action: none でタッチのドラッグを
     ページのスクロールにとられないようにする（Pointer Events でマウスとタッチを同じに扱う）
 */
@@ -227,6 +288,11 @@
 
     .body {
         padding: 0.5rem;
+    }
+
+    /* 狭い画面では、ブロックの絵と Ruby を縦に重ねる（吹き出しの幅は .balloon と同じ） */
+    .compare {
+        flex-direction: column;
     }
 }
 

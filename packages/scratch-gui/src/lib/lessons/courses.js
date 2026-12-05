@@ -169,7 +169,8 @@ export const defineChallenge = (def) =>
         wrongPlaceTip: null,
         ...def,
         // ヒント。title = 文言、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
-        // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック、
+        // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック（Ruby）、
+        // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、
         // advanceOn = できたら自分で次のページへ進む操作（`autoAdvanceHints` のレッスンだけ・hint-advance.js）
         steps: (def.steps || []).map((step) => ({
@@ -177,6 +178,7 @@ export const defineChallenge = (def) =>
             target: null,
             focus: null,
             blocks: null,
+            ruby: null,
             spotlight: false,
             advanceOn: null,
             ...step,
