@@ -71,6 +71,8 @@ test/*
 !test/integration/
 !test/load-test/
 !test/load-test/**
+!test/benchmark/
+!test/benchmark/**
 # npm-managed manifests: keep npm's own formatting
 test/load-test/package.json
 test/load-test/package-lock.json
@@ -134,6 +136,7 @@ test/unit/*
 !test/unit/scratch3_mesh_v2_rate_limiter_repro.js
 !test/unit/smalruby_migration.js
 !test/unit/smalruby_runtime_checks.js
+!test/unit/smalruby_runtime_checks_snapshot.js
 
 # Level 3: test/unit/extensions/*
 test/unit/extensions/*

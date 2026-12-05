@@ -463,6 +463,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
+| `packages/scratch-gui/src/lib/runtime-warnings.js` | 日本語モードとルビーモード（`ruby-runtime-warnings.js`）で共通の純粋関数。添字・値の見せ方（`shownIndex` / `shownValue`）・添字の `+ 1` に届いた文字列を添字として言いなおす（`indexedByAddBlock` / `indexEventOf`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
 | `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
 | `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
 
@@ -503,7 +504,8 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | ファイル | 役割 |
 |---|---|
 | `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
-| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる。`setStopOnViolation(predicate)` で、predicate が受けた違反で全部のスクリプトを止める（ルビータブの止めるモード。`disable` で切れる） |
+| `packages/scratch-vm/src/smalruby/runtime-checks/snapshot.js` | 違反したときの値の写し `takeSnapshot`（ブロックが読んだ変数・リスト・引数と、呼び出し元のカスタムブロック）。違反のイベントの `snapshot()` が呼ばれたときだけ集める（ルビータブの「そのときの値」。日本語モードは使わない） |
 | `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
 
 - **入り切り**: 切れているときは元の関数のまま（Ruby モード・ブロックだけの作品の動きと速さは変わらない）。
@@ -513,13 +515,19 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   `after(結果, runtime)` で読んで `facts` に足す。ブロックが Promise を返すとき（入力を待つ）は、待つ前のブロックの id と
   スプライトを覚えておき、そこに知らせる（ブロックの部品 `util` は待つあいだにほかのブロックのものになるため）。
   ブロックの動きは変えない（範囲の外は、いままでどおり空の値・何もしない）。
+- **近道**（`checks.js` の `QUIET`）: 動いているゲームのブロックの多くは、どのチェックも違反にしない値を受け取る
+  （`v + 1`、範囲の中の `A[i]`）。opcode ごとの近道の関数が「この引数ならどのチェックも違反にしない」と言えたら、
+  `facts` と `judge` を飛ばして元の関数だけを動かす。言えないとき（文字・0 で割る・範囲の外・特別な添字など）は、いつもの流れで判定する。
+  近道は違反を見逃してはいけない（unit テストが、いろいろな値の組で `judge` と食い違わないことを確かめる）。
 - **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
-  `{checkId, message, opcode, blockId, targetId, values}`。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
+  `{checkId, message, opcode, blockId, targetId, values, stopped, snapshot}`（`stopped` は止めるモードで止めたとき true。`snapshot()` はそのときの値の写しを返す関数・`snapshot.js`）。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
   （見つからないときは、それを含む文のブロックの id）。
   `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
   `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
   イベントの受け手が例外を投げても、ブロックの実行は止めない（警告をログに出すだけ）。
 - **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+  見張るブロックに近道（`QUIET`）があるときは、新しいチェックが違反にする値で近道が true にならないように近道も直す
+  （近道のテストの値の一覧に、その値を足す）。
 
 | id | チェック | 見張るブロック | `values` |
 |---|---|---|---|
@@ -531,6 +539,8 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
 | C5 | 数として読めない文字を整数にする。`整数(x)`（`.to_i`）と `切り捨て(x)` は「切り下げ」のブロックで、文字全体が数でないと 0（Ruby の `"12abc".to_i` は 12）。`【整数を入力】` は先頭の数字を読む（全角も）ので、先頭に数字が無いときだけ | `operator_mathop`（`floor`）・`smalrubyConsole_inputInteger` | `source`（`to_i` / `floor` / `input`。`to_i` はコメントの `@ruby:method:to_i` で見分ける）・`value`・`result` |
 | C6 | 負の数の平方根。ブロックは NaN で続ける | `operator_mathop`（`sqrt`） | `value`・`result` |
 | C7 | `乱数(n)` の n が 1 より小さい。ブロック「0 から (n - 1) までの乱数」は 0 以下の数を出す（Ruby の `rand(0)` は小数、`rand(-5)` は 0〜4）。`乱数(n)` から来たブロック（コメントの `@ruby:rand:n`）だけ。目印は「0 から負の数まで」のときだけ探す | `operator_random` | `n`・`to`（ブロックが使った終わり） |
+| C9 | クローンの上限（300 個。`Runtime.MAX_CLONES`）を超えて作ろうとした。ブロックは何も作らない。名前のスプライトが無いときは C10。ステージはもともと自分のクローンを作らない | `control_create_clone_of` | `name`（クローンにするもの。自分なら `_myself_`）・`limit` |
+| C10 | 無い名前を指した。コスチューム・背景・音・スプライトが無い、またはメッセージを受け取るスクリプトが無い。ブロックは何もしない（「〜に触れた」は false、「〜までの距離」は 10000、「〜の x 座標」などは 0）。名前の探し方はそれぞれのブロックと同じ（番号・数として読める文字・「次のコスチューム」「マウスのポインター」などメニューのことばは知らせない。メッセージの名前は大文字・小文字を区別しない）。「〜して待つ」のブロックは、待っているあいだは判定しない。メッシュを読み込んだ作品では、メッセージはほかのコンピューターにも送られて、そこで受け取られることがあるので、メッセージは知らせない | `looks_switchcostumeto`・`looks_switchbackdropto`・`looks_switchbackdroptoandwait`・`sound_play`・`sound_playuntildone`・`event_broadcast`・`event_broadcastandwait`・`motion_goto`・`motion_glideto`・`motion_pointtowards`・`control_create_clone_of`・`sensing_touchingobject`・`sensing_distanceto`・`sensing_of` | `kind`（`costume` / `backdrop` / `sound` / `sprite` / `message`）・`name`・`result`（値のブロックのとき） |
 
 GUI の文（`gui.dnclRuntimeWarning.*`）:
 
@@ -544,6 +554,11 @@ GUI の文（`gui.dnclRuntimeWarning.*`）:
 | C5 | `textToInteger` | `整数("12abc"): "12abc" は数ではありません。0 として続けます。`（入力は「`【整数を入力】: 入力された "abc" は整数として読めません。0 として続けます。`」） |
 | C6 | `sqrtOfNegative` | `平方根(-4): 負の数 -4 の平方根は求められません。NaN として続けます。` |
 | C7 | `randomBelowOne` | `乱数(0): 乱数(n) の n は 1 以上にします。n が 0 なので、0 から -1 までの乱数として続けます。` |
+| C9 | `cloneLimit` | `クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。` |
+| C10 | `nameNotFound` | `スプライト "Dog" はありません。false として続けます。`（コスチューム・背景・音は「コスチューム "x" はありません。何もせずに続けます。」、メッセージは「メッセージ "x" を受け取るスクリプトがありません。…」） |
+
+C9・C10 のブロック（見た目・音・イベント・調べる・クローン）は日本語では書けないが、作品のほかのスプライトが持っていることがある。
+そのため、文はブロックを書かずに、何が無いかだけを書く（`withoutExpression`）。
 
 計算の警告（C3〜C7）は名前ではなく、式を値で書いて出す（`described.expression`。数として読めない文字は引用符を付ける。ブロックに書いた数・変数の数は文字 `"7"` として届くが、数として読めるので `7` と出す）。行番号でどの行かが分かり、値で何が入ったかが分かる。
 `÷` は「切り下げ」の中の割り算のブロックなので、`/` で出す。
@@ -557,6 +572,46 @@ C2 の文（`A["x"]: 添字 "x" は数ではありません。0 として読み�
 （`indexedByAddBlock`。注釈はターゲットのコメントから読む。生徒が自分の「+」に付けたコメントでは読みかえない）。
 VM の実行の仕組み（見張るブロックの包み方・入力の値の読み方）には手を入れず、GUI の文の作り方だけで C2 にしている。`A[1.5]` は 2.5 として添字のブロックに届くので、そのまま C2 で知らせる。
 添字の始まりが 1 の設定では、文字のまま添字のブロックに届くので C2 で知らせる。
+
+#### 実行時のチェックの速さ
+
+ルビーモードの作品はゲーム（ずっと繰り返す・クローンが多い）が多いので、チェックを入れたときの速さを測った。
+測るスクリプトは `packages/scratch-vm/test/benchmark/runtime_checks.js`（tap では流さない。数は機械で変わるため）。
+作品のブロックをその場で組み立て、チェックを切ったときと入れたときを交互に流し、`runtime._step()` の 1 ms あたりに
+ずっと繰り返すの中身を何回くり返せたか（中央値）を比べる。見張るブロックを 1 つずつ呼んだときの時間も出す。
+
+```bash
+cd packages/scratch-vm
+node test/benchmark/runtime_checks.js             # いまの形
+node test/benchmark/runtime_checks.js --no-quiet  # 近道を切った形（近道で何が減ったかを見る）
+```
+
+| 作品 | 中身（すべて違反の無い値） |
+|---|---|
+| 計算のずっと繰り返す | `v = (v + 1) * 3 % 7 / 2 - 1`（見張る計算 5 つ） |
+| 配列のずっと繰り返す | 10 個の配列の読む・置きかえる・追加する・挿入する・削除する（添字の計算を含む） |
+| 文字の位置のずっと繰り返す | `"hello world"` の i 文字目 |
+| クローン 100 個が動く | クローン 100 個が、それぞれのずっと繰り返すで乱数の歩数だけ動き、端で跳ね返り、回る |
+
+結果（node 24・linux arm64 の devcontainer・5 CPU。チェックあり / なしの 1 ms あたりの回数の比。数回流して 10 ポイントほど揺れる）:
+
+| 作品 | 近道なし | 近道あり | くり返し 1 回の時間（チェックなし → あり。近道あり） |
+|---|---:|---:|---|
+| 計算のずっと繰り返す | 53〜63% | 72〜76% | 0.49 → 0.66 µs |
+| 配列のずっと繰り返す | 50〜58% | 61〜73% | 1.40 → 2.27 µs |
+| 文字の位置のずっと繰り返す | 66〜76% | 91〜94% | 0.58 → 0.63 µs |
+| クローン 100 個が動く | 67〜70% | 82〜98% | 0.63 → 0.64 µs |
+
+見張るブロック 1 回あたりに増える時間は、近道なしで 50〜160 ns、近道ありで 20〜65 ns（計算は約 25〜40 ns、
+`operator_mathop`・配列は約 55〜65 ns。配列は近道でも配列を探すので、元の関数と合わせて 2 回探す）。
+
+- **作品が遅くならないか**: ずっと繰り返すの中身だけを全力で回す作品（計算・配列だけの繰り返し）は、1 フレームの
+  あいだにできる回数が 3 割ほど減る。ただし 1 回あたりに増えるのは 1 µs 未満。ゲームのように動きのブロックで
+  1 フレームに 1 回ずつ動く作品では、クローン 100 個の 1 フレーム分（くり返し 100 回）で増えるのは約 0.03 ms 以下で、
+  1 フレーム（30 fps で 33 ms）に比べて十分に小さい。
+- **測った環境の注意**: node には描画器が無いので、動きのブロックでも再描画の要求が出ず、どの作品もフレームの
+  作業時間（33 ms の 75%）を使い切る。ブラウザでは描画やほかの処理の時間が加わるので、比はこれより 1 に近くなる。
+- **直したこと**: 近道（上の「近道」）を入れた。近道は日本語モードの実行にも同じように効く。
 
 ### infra
 

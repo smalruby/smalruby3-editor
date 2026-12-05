@@ -5,6 +5,8 @@ const DEFAULT_FONT_SIZE = 16;
 const FURIGANA_ENABLED_KEY = 'smalruby:furiganaEnabled';
 const AUTO_CORRECT_ENABLED_KEY = 'smalruby:autoCorrectEnabled';
 const AUTO_CORRECT_SETTINGS_KEY = 'smalruby:autoCorrectSettings';
+// Whether the switch 違反で停止 of the Ruby tab is on (Issue #2918). Off when it is not stored.
+const RUBY_STOP_ON_VIOLATION_KEY = 'smalruby:rubyStopOnViolation';
 const DNCL_MODE_KEY = 'smalruby:dnclMode';
 // Monaco marker owner for the DNCL array index warnings (Issue #1357).
 const DNCL_INDEX_HINT_OWNER = 'smalruby-dncl-index';
@@ -23,6 +25,11 @@ const DNCL_BLOCKS_OWNER = 'smalruby-dncl-blocks';
 // Monaco marker owner for the warnings of a run of the Japanese program, such as an
 // index out of range (Issue #2782).
 const DNCL_RUNTIME_WARNING_OWNER = 'smalruby-dncl-runtime-warning';
+// Monaco marker owner for the warnings of a run of the Ruby tab (Issue #2915).
+const RUBY_RUNTIME_WARNING_OWNER = 'smalruby-ruby-runtime-warning';
+// Monaco marker owner for the reads of a variable that is never assigned, checked while the
+// student writes in the Ruby tab (Issue #2917).
+const RUBY_UNASSIGNED_VARIABLE_OWNER = 'smalruby-ruby-unassigned-variable';
 // The pale paper color of the Japanese tab's editor. The same value as the design token
 // $color-japanese-paper (src/css/smalruby-tokens.css): Monaco takes its theme colors in JS.
 const JAPANESE_PAPER_COLOR = '#fbf7ec';
@@ -32,6 +39,7 @@ export {
     DEFAULT_FONT_SIZE,
     FURIGANA_ENABLED_KEY,
     AUTO_CORRECT_ENABLED_KEY,
+    RUBY_STOP_ON_VIOLATION_KEY,
     AUTO_CORRECT_SETTINGS_KEY,
     DNCL_MODE_KEY,
     DNCL_INDEX_HINT_OWNER,
@@ -40,5 +48,7 @@ export {
     DNCL_STRING_ARITHMETIC_OWNER,
     DNCL_BLOCKS_OWNER,
     DNCL_RUNTIME_WARNING_OWNER,
+    RUBY_RUNTIME_WARNING_OWNER,
+    RUBY_UNASSIGNED_VARIABLE_OWNER,
     JAPANESE_PAPER_COLOR,
 };

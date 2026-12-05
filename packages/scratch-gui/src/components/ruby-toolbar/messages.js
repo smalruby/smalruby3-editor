@@ -142,6 +142,17 @@ const messages = defineMessages({
         defaultMessage: 'Show the list of commands at the left of the editor',
         description: 'Tooltip of the switch: what is shown while it is ON',
     },
+    stopOnViolation: {
+        id: 'gui.rubyToolbar.stopOnViolation',
+        defaultMessage: 'Stop on violation',
+        description: 'The label of the switch of the Ruby tab that stops the program where a runtime check is broken',
+    },
+    stopOnViolationTitle: {
+        id: 'gui.rubyToolbar.stopOnViolationTitle',
+        defaultMessage:
+            'ON: stop where a rule is broken, as Ruby does, and show the name of the exception and the line',
+        description: 'The tooltip of the switch "Stop on violation" of the Ruby tab',
+    },
     rulesSwitch: {
         id: 'gui.rubyToolbar.rulesSwitch',
         defaultMessage: 'Line numbers and rules',

@@ -1,0 +1,669 @@
+// === Smalruby: This file is Smalruby-specific (runtime warnings of the Ruby mode) ===
+//
+// The words of the runtime warnings when the Ruby tab runs its program (EPIC #2859): the
+// same checks (C1 to C8) as the Japanese mode (dncl/dncl-runtime-warnings.js), told with
+// Ruby expressions (`@list[5]`, `7 / 0`, `"12abc".to_i`). The indexes always start at 0.
+// Each warning also says how Ruby itself would do it ("In Ruby, ..."), the same as the
+// table "Ruby との違い（注意）" of docs/smalruby-language-spec.ja.md.
+import { defineMessages } from 'react-intl';
+import encoding from './ruby-generator/encoding';
+import { toSnakeCaseLowercase } from './ruby-generator/procedure';
+import variableNames from './ruby-generator/variables';
+import { rubyMarkersOf } from './ruby-markers';
+import { indexEventOf, indexedByAddBlock, shownIndex, shownValue } from './runtime-warnings';
+
+const messages = defineMessages({
+    indexOutOfRange: {
+        id: 'gui.rubyRuntimeWarning.indexOutOfRange',
+        defaultMessage:
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from 0 to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+        description:
+            'A warning in the console of the Ruby mode when the index of a string or an array is out of range (check C1)',
+    },
+    indexNotInteger: {
+        id: 'gui.rubyRuntimeWarning.indexNotInteger',
+        defaultMessage:
+            '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+        description:
+            'A warning in the console of the Ruby mode when the index of a string or an array is not an integer, such as 1.5 or "x" (check C2)',
+    },
+    listLimit: {
+        id: 'gui.rubyRuntimeWarning.listLimit',
+        defaultMessage:
+            '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+        description:
+            'A warning in the console of the Ruby mode when an item is added to or inserted into an array that already has the most items (check C8)',
+    },
+    divisionByZero: {
+        id: 'gui.rubyRuntimeWarning.divisionByZero',
+        defaultMessage:
+            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+        description: 'A warning in the console of the Ruby mode when a program divides by 0 with / or % (check C3)',
+    },
+    textInCalculation: {
+        id: 'gui.rubyRuntimeWarning.textInCalculation',
+        defaultMessage:
+            '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+        description:
+            'A warning in the console of the Ruby mode when a calculation (+, -, *, /, %) gets a string that is not a number, such as "abc" - 1 (check C4)',
+    },
+    textToInteger: {
+        id: 'gui.rubyRuntimeWarning.textToInteger',
+        defaultMessage:
+            '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+        description:
+            'A warning in the console of the Ruby mode when a string that is not a number is made an integer, with .to_i or console.gets.to_i (check C5)',
+    },
+    sqrtOfNegative: {
+        id: 'gui.rubyRuntimeWarning.sqrtOfNegative',
+        defaultMessage:
+            '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+        description:
+            'A warning in the console of the Ruby mode when a program takes the square root of a negative number (check C6)',
+    },
+    randomBelowOne: {
+        id: 'gui.rubyRuntimeWarning.randomBelowOne',
+        defaultMessage:
+            '{expression}: in Smalruby, the n of rand(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+        description: 'A warning in the console of the Ruby mode when the n of rand(n) is less than 1 (check C7)',
+    },
+    cloneLimit: {
+        id: 'gui.rubyRuntimeWarning.cloneLimit',
+        defaultMessage:
+            '{expression}: there can be up to {limit} clones, and there are already {limit}. It goes on without making a clone.',
+        description:
+            'A warning in the console of the Ruby mode when create_clone is called with the most clones already (check C9)',
+    },
+    nameNotFound: {
+        id: 'gui.rubyRuntimeWarning.nameNotFound',
+        defaultMessage:
+            '{expression}: {kind, select, message {no script receives the message {name}.} costume {there is no costume {name}.} backdrop {there is no backdrop {name}.} sound {there is no sound {name}.} other {there is no sprite {name}.}} {result, select, none {It goes on without doing anything.} other {It goes on with {value}.}}',
+        description:
+            'A warning in the console of the Ruby mode when a costume, a backdrop, a sound or a sprite of a name is not there, or no script receives a message (check C10)',
+    },
+    withNote: {
+        id: 'gui.rubyRuntimeWarning.withNote',
+        defaultMessage: '{warning} {note}',
+        description:
+            'A runtime warning of the Ruby mode followed by how Ruby does it (Japanese puts no space between the sentences)',
+    },
+    aString: {
+        id: 'gui.rubyRuntimeWarning.aString',
+        defaultMessage: 'the string',
+        description: 'The name of a string in a runtime warning of the Ruby mode when it has no name',
+    },
+    rubyNegativeIndex: {
+        id: 'gui.rubyRuntimeWarning.rubyNegativeIndex',
+        defaultMessage:
+            'In Ruby, a negative index counts from the end ({example} is the last {kind, select, string {character} other {item}}), but Smalruby does not count from the end.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby counts a negative index from the end, Smalruby does not (check C1)',
+    },
+    rubyNil: {
+        id: 'gui.rubyRuntimeWarning.rubyNil',
+        defaultMessage: 'In Ruby, it is nil.',
+        description: 'Added to a runtime warning of the Ruby mode: Ruby reads nil out of range (check C1)',
+    },
+    rubyGrow: {
+        id: 'gui.rubyRuntimeWarning.rubyGrow',
+        defaultMessage: 'In Ruby, the array grows, filling the gap with nil.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby makes an array longer when it replaces or inserts out of range (check C1)',
+    },
+    rubyIndexTypeError: {
+        id: 'gui.rubyRuntimeWarning.rubyIndexTypeError',
+        defaultMessage: 'In Ruby, it stops with a TypeError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby stops when the index of an array is a string (check C2)',
+    },
+    rubyIndexTruncate: {
+        id: 'gui.rubyRuntimeWarning.rubyIndexTruncate',
+        defaultMessage: 'In Ruby, a decimal index is rounded toward 0, so it is {name}[{index}].',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby rounds a decimal index toward 0, Smalruby rounds it down, such as @a[-0.5] is @a[0] in Ruby (check C2)',
+    },
+    rubyNoLimit: {
+        id: 'gui.rubyRuntimeWarning.rubyNoLimit',
+        defaultMessage: 'In Ruby, an array has no such limit.',
+        description: 'Added to a runtime warning of the Ruby mode: an array of Ruby has no limit of items (check C8)',
+    },
+    rubyZeroDivisionError: {
+        id: 'gui.rubyRuntimeWarning.rubyZeroDivisionError',
+        defaultMessage:
+            'In Ruby, {operation, select, mod {%} other {/}} of an integer by 0 stops with ZeroDivisionError.',
+        description: 'Added to a runtime warning of the Ruby mode: Ruby stops when it divides by 0 (check C3)',
+    },
+    rubyTextNotNumber: {
+        id: 'gui.rubyRuntimeWarning.rubyTextNotNumber',
+        defaultMessage:
+            'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby does not read a string as a number in a calculation (check C4)',
+    },
+    rubyToI: {
+        id: 'gui.rubyRuntimeWarning.rubyToI',
+        defaultMessage: 'In Ruby, it reads the digits at the start and gives {ruby}.',
+        description:
+            'Added to a runtime warning of the Ruby mode: .to_i of Ruby reads the digits at the start, such as "12abc".to_i is 12 (check C5)',
+    },
+    rubyNoMethodError: {
+        id: 'gui.rubyRuntimeWarning.rubyNoMethodError',
+        defaultMessage: 'In Ruby, a string has no {method}, and it stops with NoMethodError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: a string of Ruby has no method such as floor (check C5)',
+    },
+    rubyDomainError: {
+        id: 'gui.rubyRuntimeWarning.rubyDomainError',
+        defaultMessage: 'In Ruby, it stops with Math::DomainError.',
+        description:
+            'Added to a runtime warning of the Ruby mode: Ruby stops when it takes the square root of a negative number (check C6)',
+    },
+    rubyRandom: {
+        id: 'gui.rubyRuntimeWarning.rubyRandom',
+        defaultMessage:
+            'In Ruby, rand({n}) {decimal, select, yes {gives a decimal from 0 up to 1.} other {picks an integer from 0 to {to}.}}',
+        description:
+            'Added to a runtime warning of the Ruby mode: what rand(n) of Ruby gives when n is less than 1 (check C7)',
+    },
+});
+
+/**
+ * The words of each check of the table of the VM (`message` of a row of checks.js).
+ * To add a check, add its words here and in the locales (`describe` builds the values).
+ */
+const DESCRIBERS = {};
+
+// The helpers of the Ruby generator that name a variable and quote a string as the Ruby tab writes them.
+const NAMES = encoding(variableNames({}));
+
+/**
+ * A text in quotes as Ruby writes it (`"say \"hi\""`).
+ * @param {string} text - The text.
+ * @returns {string} The text in quotes.
+ */
+const rubyQuote = (text) => NAMES.quote_(text);
+
+/**
+ * An index as the Ruby tab writes it: counted from 0, a text in Ruby quotes.
+ * @param {*} vmIndex - The index the block got.
+ * @returns {string} The index to show.
+ */
+const rubyIndex = (vmIndex) => shownIndex(vmIndex, 0, rubyQuote);
+
+/**
+ * A value as the Ruby tab writes it: a number as it is, a text in Ruby quotes.
+ * @param {*} value - The value a block got.
+ * @returns {string} The value to show.
+ */
+const rubyValue = (value) => shownValue(value, rubyQuote);
+
+/**
+ * The Ruby name of an argument of a custom block, as the Ruby tab writes the parameter (`hit_count`).
+ * @param {string} name - The name of the argument.
+ * @returns {string} The name of the parameter.
+ */
+const rubyArgumentName = (name) => toSnakeCaseLowercase(NAMES.escapeVariableName(name));
+
+/** The start of the markers the conversion puts on the list blocks of a hash (`@ruby:hash:get:sym`). */
+const HASH_MARKER = '@ruby:hash:';
+
+/**
+ * Whether a block is a part of a hash of Ruby (`@h[:a]`, `@h[:a] = 1`). Scratch has no hash, so
+ * the conversion makes it of a list of keys and a list of values (docs/ruby-editor/bridging-patterns.md),
+ * and a key that is not in the hash reaches their blocks as the index 0. Ruby gives nil there
+ * (`@h[:x]`), or adds the key (`@h[:x] = 1`), so it is not a mistake to tell.
+ * @param {?object} target - The target the block ran on.
+ * @param {?string} blockId - The id of the block.
+ * @returns {boolean} true if the block has a marker of a hash.
+ */
+const isHashBlock = (target, blockId) => hasMarker(target, blockId, (marker) => marker.startsWith(HASH_MARKER));
+
+/**
+ * Whether a block has a Ruby marker of the conversion in its comment.
+ * @param {?object} target - The target the block ran on.
+ * @param {?string} blockId - The id of the block.
+ * @param {function(string): boolean} wanted - Whether a marker is the one looked for.
+ * @returns {boolean} true if the block has such a marker.
+ */
+const hasMarker = (target, blockId, wanted) => {
+    const block = target && target.blocks && blockId ? target.blocks.getBlock(blockId) : null;
+    const comment = block && block.comment && target.comments ? target.comments[block.comment] : null;
+    return !!comment && rubyMarkersOf(comment.text).some(wanted);
+};
+
+/**
+ * Find a variable or a list of a sprite or of the stage, by its id or (when the id is not
+ * known) by its name.
+ * @param {object} targets - The targets.
+ * @param {?object} targets.target - The sprite (or the stage) the block runs on.
+ * @param {?object} targets.stage - The stage.
+ * @param {object} wanted - The variable.
+ * @param {?string} [wanted.id] - Its id.
+ * @param {?string} [wanted.name] - Its name.
+ * @param {string} wanted.type - `''` for a variable, `'list'` for a list.
+ * @returns {?object} `{owner, variable}`, or null when it is not found.
+ */
+const findVariable = ({ target, stage }, { id, name, type }) => {
+    for (const owner of [target, stage]) {
+        const variables = (owner && owner.variables) || {};
+        if (id && Object.prototype.hasOwnProperty.call(variables, id) && variables[id].type === type) {
+            return { owner, variable: variables[id] };
+        }
+    }
+    if (typeof name !== 'string') return null;
+    for (const owner of [target, stage]) {
+        const variable = Object.values((owner && owner.variables) || {}).find(
+            (v) => v.name === name && v.type === type,
+        );
+        if (variable) return { owner, variable };
+    }
+    return null;
+};
+
+/**
+ * The Ruby name of a variable or a list, as the Ruby tab writes it: `@a` on a sprite, `$a` on
+ * the stage, `a` for a local variable of Ruby (`_a_1_` with its `@ruby:lvar` marker).
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {object} wanted - The variable (`id`, `name`, `type`), as `findVariable` takes it.
+ * @returns {?string} The Ruby name, or null when it is not known.
+ */
+const rubyVariableName = (targets, wanted) => {
+    const found = findVariable(targets, wanted);
+    if (!found) return typeof wanted.name === 'string' ? `@${NAMES.escapeVariableName(wanted.name)}` : null;
+    const { owner, variable } = found;
+    const local = NAMES.localVariableNameOf.call(
+        { ...NAMES, cache_: { comments: (owner && owner.comments) || {} } },
+        variable.name,
+    );
+    if (local !== null) return local;
+    return NAMES.rubyNameOfVariable(owner, !!owner.isStage, variable);
+};
+
+/**
+ * How the student wrote the string of a "letter of" block: the Ruby name of its variable, or
+ * the text itself in quotes. Null when it is made by a calculation.
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {?string} blockId - The id of the "letter of" block.
+ * @returns {?string} The string as written.
+ */
+const stringOfLetterBlock = (targets, blockId) => {
+    const blocks = targets.target && targets.target.blocks;
+    const block = blocks && blockId ? blocks.getBlock(blockId) : null;
+    if (!block || block.opcode !== 'operator_letter_of') return null;
+    const input = block.inputs && block.inputs.STRING;
+    const source = input && input.block ? blocks.getBlock(input.block) : null;
+    if (!source || !source.fields) return null;
+    if (source.opcode === 'data_variable' && source.fields.VARIABLE) {
+        const field = source.fields.VARIABLE;
+        return rubyVariableName(targets, { id: field.id, name: field.value, type: '' });
+    }
+    if (source.opcode === 'text' && source.fields.TEXT) return rubyQuote(source.fields.TEXT.value);
+    return null;
+};
+
+/**
+ * The Ruby name of the string or the array of a warning about an index (C1, C2, C8).
+ * @param {object} event - The violation event.
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @returns {?string} The name, or null when it is not known.
+ */
+const nameOfIndexed = (event, targets) => {
+    if (event.values.kind === 'string') return stringOfLetterBlock(targets, event.blockId);
+    if (typeof event.values.name !== 'string') return null;
+    return rubyVariableName(targets, { id: event.values.listId, name: event.values.name, type: 'list' });
+};
+
+/**
+ * What Ruby does with the index of C1 that Smalruby does not.
+ * @param {object} values - The values of the violation.
+ * @param {string} values.kind - `string` or `list`.
+ * @param {string} values.operation - `read`, `replace`, `delete` or `insert`.
+ * @param {string} shown - The index as the program counts it.
+ * @returns {?object} The note, or null when Ruby does the same.
+ */
+const indexOutOfRangeNote = ({ kind, operation }, shown) => {
+    const number = Number(shown);
+    // A decimal index is told by C2 (Ruby rounds `-0.5` to 0, it does not count it from the end).
+    if (!Number.isInteger(number)) return null;
+    if (number < 0) {
+        return { message: messages.rubyNegativeIndex, values: { kind: kind === 'string' ? 'string' : 'list' } };
+    }
+    if (operation === 'read') return { message: messages.rubyNil, values: {} };
+    if (operation === 'replace' || operation === 'insert') return { message: messages.rubyGrow, values: {} };
+    return null;
+};
+
+DESCRIBERS.indexOutOfRange = (event, { targets }) => {
+    const { kind, operation, index, length } = event.values;
+    const isString = kind === 'string';
+    // Insert can add one past the end.
+    const count = operation === 'insert' ? length + 1 : length;
+    const shown = rubyIndex(index);
+    return {
+        message: messages.indexOutOfRange,
+        values: {
+            kind: isString ? 'string' : 'list',
+            operation: operation === 'read' ? 'read' : 'other',
+            index: shown,
+            length: String(length),
+            empty: count > 0 ? 'no' : 'yes',
+            last: String(count - 1),
+        },
+        name: nameOfIndexed(event, targets),
+        index: shown,
+        note: indexOutOfRangeNote(event.values, shown),
+    };
+};
+
+DESCRIBERS.indexNotInteger = (event, { targets }) => {
+    const { kind, index, used } = event.values;
+    const text = String(index).trim();
+    const isNumber = text !== '' && !Number.isNaN(Number(text));
+    const shown = rubyIndex(index);
+    const usedShown = rubyIndex(used);
+    const name = nameOfIndexed(event, targets);
+    let note = null;
+    if (!isNumber) {
+        // A string of Ruby takes a string as its index (`"abc"["b"]` finds "b"): only an array stops.
+        if (kind !== 'string') note = { message: messages.rubyIndexTypeError, values: {} };
+    } else if (String(Math.trunc(Number(shown))) !== usedShown) {
+        // Below 0, Ruby rounds toward 0 (`a[-0.5]` is `a[0]`) where the blocks round down.
+        note = { message: messages.rubyIndexTruncate, values: { index: String(Math.trunc(Number(shown)) || 0) } };
+    }
+    return {
+        message: messages.indexNotInteger,
+        values: {
+            reason: isNumber ? 'notInteger' : 'notNumber',
+            index: shown,
+            used: usedShown,
+        },
+        name,
+        index: shown,
+        note,
+    };
+};
+
+DESCRIBERS.listLimit = (event, { targets }) => {
+    const { operation, dropped, length, limit } = event.values;
+    let result = 'add';
+    if (operation === 'insert') result = dropped === 'item' ? 'item' : 'last';
+    return {
+        message: messages.listLimit,
+        values: { result, length: String(length), limit: String(limit) },
+        name: nameOfIndexed({ ...event, values: { ...event.values, kind: 'list' } }, targets),
+        // The warning is about the whole array, so the expression has no index.
+        index: null,
+        note: { message: messages.rubyNoLimit, values: {} },
+    };
+};
+
+/** The operators of the calculation blocks, as Ruby writes them. */
+const OPERATORS = { add: '+', subtract: '-', multiply: '*', divide: '/', mod: '%' };
+
+/**
+ * The calculation of a warning, written in Ruby with its values (`7 / 0`, `"abc" - 1`).
+ * @param {object} values - The values of the violation.
+ * @param {string} values.operation - The calculation (`add`, `subtract`, `multiply`, `divide`, `mod`).
+ * @param {*} values.left - The value on the left.
+ * @param {*} values.right - The value on the right.
+ * @returns {string} The calculation.
+ */
+const calculationText = ({ operation, left, right }) =>
+    `${rubyValue(left)} ${OPERATORS[operation] || operation} ${rubyValue(right)}`;
+
+/**
+ * Whether a value is an integer as Ruby writes it (`7`, `"7"`), not a decimal (`7.5`, `"7.0"`).
+ * @param {*} value - The value a block got.
+ * @returns {boolean} true if it is an integer.
+ */
+const isRubyInteger = (value) =>
+    typeof value === 'number' ? Number.isInteger(value) : /^\s*[+-]?\d+\s*$/.test(String(value));
+
+DESCRIBERS.divisionByZero = (event) => {
+    const { left, right } = event.values;
+    const operation = event.values.operation === 'mod' ? 'mod' : 'divide';
+    return {
+        message: messages.divisionByZero,
+        values: { operation, result: String(event.values.result) },
+        expression: calculationText(event.values),
+        // Only an integer stops: `7.5 / 0` and `7 / 0.0` are Infinity (`%` NaN) in Ruby as well.
+        note:
+            isRubyInteger(left) && isRubyInteger(right)
+                ? { message: messages.rubyZeroDivisionError, values: { operation } }
+                : null,
+    };
+};
+
+DESCRIBERS.textInCalculation = (event, { targets }) => {
+    const { left, right, notNumber } = event.values;
+    const target = targets.target;
+    const indexed = notNumber.includes('left')
+        ? indexedByAddBlock(target && target.blocks, target && target.comments, event.blockId)
+        : null;
+    if (indexed) {
+        // It is the index the student wrote, so tell it as an index that is not a number (C2).
+        return { ...DESCRIBERS.indexNotInteger(indexEventOf(indexed, left), { targets }), checkId: 'C2' };
+    }
+    const shown = notNumber.map((side) => rubyValue(side === 'left' ? left : right));
+    return {
+        message: messages.textInCalculation,
+        values: { count: shown.length === 2 ? 'two' : 'one', first: shown[0], second: shown[1] || '' },
+        expression: calculationText(event.values),
+        note: { message: messages.rubyTextNotNumber, values: {} },
+    };
+};
+
+/**
+ * What `.to_i` of Ruby gives for a string: the integer of the digits at its start (`"12abc"`
+ * is 12, `" -3x"` is -3, `"1_000"` is 1000), or 0.
+ * @param {string} text - The string.
+ * @returns {number} The integer.
+ */
+const rubyToI = (text) => {
+    const match = /^\s*([+-]?\d+(?:_\d+)*)/.exec(text);
+    return match ? Number(match[1].replace(/_/g, '')) : 0;
+};
+
+DESCRIBERS.textToInteger = (event) => {
+    const { source, value, result } = event.values;
+    const shown = rubyValue(String(value));
+    const described = {
+        message: messages.textToInteger,
+        values: { source: source === 'input' ? 'input' : 'call', value: shown, result: String(result) },
+        note: null,
+    };
+    if (source === 'input') {
+        // `console.gets.to_i` reads the digits at the start as Ruby does, so Ruby gives 0 as well.
+        return { ...described, expression: 'console.gets.to_i' };
+    }
+    if (source === 'floor') {
+        return {
+            ...described,
+            expression: `${shown}.floor`,
+            note: { message: messages.rubyNoMethodError, values: { method: 'floor' } },
+        };
+    }
+    const ruby = rubyToI(String(value));
+    return {
+        ...described,
+        expression: `${shown}.to_i`,
+        note: ruby === 0 ? null : { message: messages.rubyToI, values: { ruby: String(ruby) } },
+    };
+};
+
+DESCRIBERS.sqrtOfNegative = (event) => {
+    const { value, result } = event.values;
+    return {
+        message: messages.sqrtOfNegative,
+        values: { value: String(value), result: String(result) },
+        expression: `Math.sqrt(${value})`,
+        note: { message: messages.rubyDomainError, values: {} },
+    };
+};
+
+DESCRIBERS.randomBelowOne = (event) => {
+    const { n, to } = event.values;
+    // Kernel#rand of Ruby takes the integer of the size of n: 0 gives a decimal, -5 gives 0 to 4.
+    const size = Math.trunc(Math.abs(Number(n)));
+    return {
+        message: messages.randomBelowOne,
+        values: { n: String(n), to: String(to) },
+        expression: `rand(${n})`,
+        note: {
+            message: messages.rubyRandom,
+            values: { n: String(n), decimal: size === 0 ? 'yes' : 'no', to: String(size - 1) },
+        },
+    };
+};
+
+/** The marker the conversion puts on the block of `clone` (ruby-to-blocks-converter/control.js). */
+const CLONE_MARKER = '@ruby:method:clone';
+
+DESCRIBERS.cloneLimit = (event, { targets }) => {
+    const { name, limit } = event.values;
+    const isClone = hasMarker(targets.target, event.blockId, (marker) => marker === CLONE_MARKER);
+    return {
+        message: messages.cloneLimit,
+        values: { limit: String(limit) },
+        expression: isClone ? 'clone' : `create_clone(${rubyQuote(String(name))})`,
+        note: null,
+    };
+};
+
+/** How the Ruby tab writes the blocks of C10, with the name they got (`%s`). */
+const NAME_CALLS = {
+    looks_switchcostumeto: 'switch_costume(%s)',
+    looks_switchbackdropto: 'switch_backdrop(%s)',
+    looks_switchbackdroptoandwait: 'switch_backdrop_and_wait(%s)',
+    sound_play: 'play(%s)',
+    sound_playuntildone: 'play_until_done(%s)',
+    event_broadcast: 'broadcast(%s)',
+    event_broadcastandwait: 'broadcast_and_wait(%s)',
+    motion_goto: 'go_to(%s)',
+    motion_glideto: 'glide(%s, secs: …)',
+    motion_pointtowards: 'point_towards(%s)',
+    control_create_clone_of: 'create_clone(%s)',
+    sensing_touchingobject: 'touching?(%s)',
+    sensing_distanceto: 'distance(%s)',
+    sensing_of: 'sprite(%s)',
+};
+
+DESCRIBERS.nameNotFound = (event) => {
+    const { kind, name, result } = event.values;
+    const shown = rubyQuote(String(name));
+    const call = NAME_CALLS[event.opcode] || '%s';
+    const hasResult = typeof result !== 'undefined';
+    return {
+        message: messages.nameNotFound,
+        values: { kind, name: shown, result: hasResult ? 'value' : 'none', value: hasResult ? String(result) : '' },
+        expression: call.replace('%s', shown),
+        note: null,
+    };
+};
+
+/**
+ * What a violation the VM reported means in the Ruby mode, ready to be put in words.
+ * @param {object} event - The `SMALRUBY_RUNTIME_CHECK_VIOLATION` event of the VM.
+ * @param {object} [options] - The options.
+ * @param {?object} [options.target] - The target the block ran on (its `blocks`, `comments`
+ *     and `variables`, to write the names as Ruby does).
+ * @param {?object} [options.stage] - The stage (its variables and lists are `$` in Ruby).
+ * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, and `note`:
+ *     how Ruby does it, or null), or null when the check has no words in the GUI or the block
+ *     is a part of a hash (`isHashBlock`).
+ */
+const describeRubyViolation = (event, { target = null, stage = null } = {}) => {
+    const describe = event && DESCRIBERS[event.message];
+    if (!describe || !event.values || isHashBlock(target, event.blockId)) return null;
+    return {
+        checkId: event.checkId,
+        blockId: event.blockId || null,
+        ...describe(event, { targets: { target, stage } }),
+    };
+};
+
+/**
+ * The words of a warning of the Ruby mode, without the mark and the line number the console
+ * adds: what Smalruby did, then how Ruby does it.
+ * @param {object} described - What `describeRubyViolation` gives.
+ * @param {object} intl - The intl object of react-intl.
+ * @returns {string} The words.
+ */
+const rubyRuntimeWarningText = (described, intl) => {
+    let text;
+    if (described.expression) {
+        text = intl.formatMessage(described.message, { ...described.values, expression: described.expression });
+    } else {
+        const name = described.name || intl.formatMessage(messages.aString);
+        text = intl.formatMessage(described.message, {
+            ...described.values,
+            name,
+            expression: described.index === null ? name : `${name}[${described.index}]`,
+        });
+    }
+    const { note } = described;
+    if (!note) return text;
+    const name = described.name || intl.formatMessage(messages.aString);
+    return intl.formatMessage(messages.withNote, {
+        warning: text,
+        note: intl.formatMessage(note.message, { name, example: `${name}[-1]`, ...note.values }),
+    });
+};
+
+/** What Ruby says when the program stops at a check that Ruby does not stop at (`raise "..."`). */
+const RUNTIME_ERROR = { name: 'RuntimeError', message: null };
+
+/**
+ * The exception the stop mode (違反で停止) tells for a warning: the exception of Ruby for the same
+ * kind of mistake (`ZeroDivisionError`, `IndexError`, ...) and what Ruby says with it, so that the
+ * name can be looked up in a book of Ruby. A check that Ruby does not stop at is `RuntimeError`,
+ * what `raise "..."` stops with.
+ * @param {object} described - What `describeRubyViolation` gives.
+ * @returns {{name: string, message: ?string}} The name of the exception, and what Ruby says (null
+ *     when it depends on more than the warning knows).
+ */
+const rubyExceptionOf = (described) => {
+    const { values = {} } = described;
+    switch (described.checkId) {
+        case 'C1': {
+            // As `Array#fetch` and `String#[]=` say it.
+            const length = Number(values.length);
+            if (values.kind === 'string')
+                return { name: 'IndexError', message: `index ${described.index} out of string` };
+            return {
+                name: 'IndexError',
+                message: `index ${described.index} outside of array bounds: ${-length}...${length}`,
+            };
+        }
+        case 'C2':
+            if (described.note && described.note.message === messages.rubyIndexTypeError) {
+                return { name: 'TypeError', message: 'no implicit conversion of String into Integer' };
+            }
+            return RUNTIME_ERROR;
+        case 'C3':
+            return { name: 'ZeroDivisionError', message: 'divided by 0' };
+        case 'C4':
+            return { name: 'TypeError', message: null };
+        case 'C5':
+            if (described.expression && described.expression.endsWith('.floor')) {
+                return { name: 'NoMethodError', message: "undefined method 'floor' for an instance of String" };
+            }
+            // `.to_i` of Ruby does not stop: it reads the digits at the start (`"abc".to_i` is 0).
+            return RUNTIME_ERROR;
+        case 'C6':
+            return { name: 'Math::DomainError', message: 'Numerical argument is out of domain - "sqrt"' };
+        default:
+            // C7 too: `rand(n)` of Ruby does not stop when n is less than 1 (`rand(0)` gives a decimal).
+            return RUNTIME_ERROR;
+    }
+};
+
+export {
+    describeRubyViolation,
+    rubyArgumentName,
+    rubyExceptionOf,
+    rubyRuntimeWarningText,
+    rubyToI,
+    rubyValue,
+    rubyVariableName,
+};

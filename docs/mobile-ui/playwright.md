@@ -177,6 +177,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `ruby-toolbar-menu-insert-class`              | div    | クラス挿入                 |
 | `ruby-toolbar-menu-preview`                   | div    | プレビュー                 |
 | `ruby-toolbar-menu-auto-correct-settings`     | div    | 自動置換設定               |
+| `ruby-toolbar-menu-stop-on-violation`         | div    | 違反で停止のスイッチ (幅 1095px 以下。ツールバーの `ruby-toolbar-stop-on-violation` の代わり) |
 | `ruby-toolbar-prev-sprite`                    | button | 前のスプライト             |
 | `ruby-toolbar-next-sprite`                    | button | 次のスプライト             |
 | `ruby-toolbar-sprite-search`                  | input  | スプライト検索 (SP 非表示) |

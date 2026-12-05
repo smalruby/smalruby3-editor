@@ -161,6 +161,8 @@ src/components/*
 !src/components/ruby-script-preview/**
 !src/components/command-list/
 !src/components/command-list/**
+!src/components/ruby-runtime-warnings/
+!src/components/ruby-runtime-warnings/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
 !src/components/url-loader-modal/
@@ -290,6 +292,11 @@ src/lib/*
 !src/lib/lessons/**
 !src/lib/lesson-dynamic-categories.js
 !src/lib/ruby-markers.js
+!src/lib/ruby-runtime-warning-details.js
+!src/lib/ruby-runtime-warning-lines.js
+!src/lib/ruby-runtime-warnings.js
+!src/lib/ruby-unassigned-variables.js
+!src/lib/runtime-warnings.js
 !src/lib/ruby-method-name.js
 !src/lib/dncl/**
 !src/lib/ruby-to-blocks-converter/
@@ -527,6 +534,7 @@ test/integration/*
 !test/integration/ruby-tab-furigana-zoom.test.js
 !test/integration/ruby-tab-ipad-keyboard.test.js
 !test/integration/ruby-tab-monitor-sync.test.js
+!test/integration/ruby-tab-runtime-warnings.test.js
 !test/integration/ruby-tab.test.js
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
@@ -679,6 +687,7 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
+!test/unit/components/ruby-toolbar-stop-on-violation.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js
 !test/unit/components/student-join-form.test.js
@@ -780,6 +789,11 @@ test/unit/lib/*
 !test/unit/lib/analytics.test.js
 !test/unit/lib/feedback-form.test.js
 !test/unit/lib/smalruby-console.test.js
+!test/unit/lib/ruby-runtime-warning-details.test.js
+!test/unit/lib/ruby-runtime-warning-lines.test.js
+!test/unit/lib/ruby-runtime-warnings.test.js
+!test/unit/lib/ruby-unassigned-variables.test.js
+!test/unit/components/ruby-runtime-warnings.test.jsx
 !test/unit/lib/image-viewer-math.test.js
 !test/unit/lib/auto-correct.test.js
 !test/unit/lib/backpack-api.test.js
