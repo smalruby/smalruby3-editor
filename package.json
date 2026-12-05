@@ -33,7 +33,7 @@
     "lint:rules": "node --test scripts/check-rule-paths.test.mjs && node scripts/check-rule-paths.mjs",
     "lint:secrets": "node --test scripts/check-dev-bypass-token.test.mjs && node scripts/check-dev-bypass-token.mjs && node --test scripts/check-education-content.test.mjs && node scripts/check-education-content.mjs",
     "test:ci-scripts": "node --test scripts/jest-failures-annotation.test.mjs",
-    "test:devcontainer": "node --test scripts/devcontainer-proxy-config.test.mjs",
+    "test:devcontainer": "node --test scripts/devcontainer-proxy-config.test.mjs scripts/devcontainer-verify-egress.test.mjs",
     "test:ja-notation": "npm run test:unit --workspace=packages/ja-notation",
     "test:hosting-scripts": "node --test scripts/hosting/dns-compare.test.mjs scripts/hosting/site-compare.test.mjs scripts/hosting/zone-merge-check.test.mjs scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs scripts/prune-old-assets.test.mjs",
     "format": "npm run format --workspace=packages/scratch-vm --workspace=packages/ja-notation --workspace=packages/scratch-gui",

@@ -109,8 +109,11 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 ### 2. ホストシェルでの 1 行ルーチン
 
-**ホスト用の clone から**起動する。共有の checkout の `.devcontainer/` と個人の設定が書きかえられていないかを
-確かめてから、読むだけのトークンを渡して `devpod up` する（`devpod up` は `initialize.sh` をホストで動かすため）。
+**ホスト用の clone から**起動する。先に `devpod stop` し、共有の checkout の `.devcontainer/`（compose・プロキシを含む）・
+リポジトリ直下の `Dockerfile` と個人の設定が書きかえられていないかを確かめてから、読むだけのトークンを渡して
+`devpod up` する（`devpod up` は `initialize.sh` をホストで動かし、compose のファイルはホストの Docker が読むため）。
+起動のあとは `bin/devcontainer-verify-egress` が、コンテナの外から外への規則が効いているかを確かめ、外れたら止める
+（確かめることの一覧は `.devcontainer/README.md` の「起動のあとの確認」）。
 
 ```bash
 cd path/to/smalruby3-editor-host

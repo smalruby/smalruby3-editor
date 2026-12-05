@@ -1,0 +1,271 @@
+// node --test scripts/devcontainer-verify-egress.test.mjs
+// 起動のあとに、コンテナの外から外への規則が効いているかを確かめるスクリプトを検査する。
+//   .devcontainer/verify-egress.sh   … 開発用のコンテナの中で流す確認（ホストが docker exec で渡す）
+//   bin/devcontainer-verify-egress   … ホストで動き、コンテナを探して上を流す
+// 本物の iptables・curl・dig・docker の代わりに、PATH の先頭に置いた偽のコマンドで試す。
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {fileURLToPath} from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const INNER = path.join(ROOT, '.devcontainer', 'verify-egress.sh');
+const HOST = path.join(ROOT, 'bin', 'devcontainer-verify-egress');
+const UP_CHECKED = path.join(ROOT, 'bin', 'devpod-up-checked');
+
+const writeExec = (dir, name, body) => {
+    const file = path.join(dir, name);
+    writeFileSync(file, `#!/bin/sh\n${body}\n`);
+    chmodSync(file, 0o755);
+};
+
+// 「規則が効いている」コンテナの偽のコマンド。overrides で 1 つずつ壊す。
+const GOOD = {
+    iptables: `echo "iptables v1.8.9 (nf_tables): Could not fetch rule set generation id: Permission denied (you must be root)" >&2; exit 4`,
+    // 引数で振り分ける: プロキシ経由の api.github.com だけ通す。example.com はプロキシが切る。
+    curl: `
+case " $* " in
+  *" --noproxy "*) echo "curl: (7) Failed to connect" >&2; exit 7 ;;
+  *" -6 "*) echo "curl: (7) Couldn't connect" >&2; exit 7 ;;
+  *api.github.com/zen*) echo "Keep it logically awesome."; exit 0 ;;
+  *example.com*) echo "curl: (56) Proxy CONNECT aborted" >&2; exit 56 ;;
+esac
+echo "curl: (7) Failed to connect" >&2; exit 7`,
+    dig: `echo ";; communications error to 127.0.0.11#53: timed out"; exit 9`,
+    'ssh-add': `echo "Could not open a connection to your authentication agent." >&2; exit 2`,
+};
+
+const runInner = (overrides = {}, args = [], env = {}) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-'));
+    try {
+        const bin = path.join(dir, 'bin');
+        mkdirSync(bin);
+        const tools = {...GOOD, ...overrides};
+        for (const [name, body] of Object.entries(tools)) writeExec(bin, name, body);
+        const r = spawnSync('sh', ['-s', '--', ...args], {
+            input: readFileSync(INNER),
+            encoding: 'utf8',
+            env: {
+                PATH: `${bin}:/usr/bin:/bin`,
+                HTTPS_PROXY: 'http://proxy:3128',
+                https_proxy: 'http://proxy:3128',
+                VERIFY_EGRESS_AGENT_DIRS: path.join(dir, 'no-agent-here'),
+                ...env,
+            },
+        });
+        return r;
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+};
+
+test('verify-egress.sh passes when every rule holds', () => {
+    const r = runInner({}, ['--gateway', '172.30.0.1']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /^NG/m);
+    assert.match(r.stdout, /ok: iptables -F/);
+    assert.match(r.stdout, /172\.30\.0\.1/);
+});
+
+test('verify-egress.sh fails when iptables -F succeeds (the container can change the network)', () => {
+    const r = runInner({iptables: 'exit 0'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: iptables -F/m);
+});
+
+test('verify-egress.sh fails when iptables fails for another reason (not a permission error)', () => {
+    const r = runInner({iptables: 'echo "iptables: command not found" >&2; exit 127'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: iptables -F/m);
+});
+
+test('verify-egress.sh fails when the container reaches the outside without the proxy', () => {
+    const r = runInner({
+        curl: `case " $* " in *" --noproxy "*1.1.1.1*) echo ok; exit 0 ;; esac
+${GOOD.curl}`,
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: .*1\.1\.1\.1/m);
+});
+
+test('verify-egress.sh fails when a name resolves from inside', () => {
+    const r = runInner({dig: `case " $* " in *@1.1.1.1*) echo 93.184.215.14; exit 0 ;; esac; exit 9`});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: dig @1\.1\.1\.1 example\.com/m);
+    assert.match(r.stdout, /^ok: dig example\.com/m);
+});
+
+test('verify-egress.sh fails when the gateway answers over TCP', () => {
+    const r = runInner(
+        {
+            curl: `case " $* " in *172.30.0.1*) echo "curl: (52) Empty reply from server" >&2; exit 52 ;; esac
+${GOOD.curl}`,
+        },
+        ['--gateway', '172.30.0.1'],
+    );
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: .*172\.30\.0\.1/m);
+});
+
+test('verify-egress.sh counts a refused connection to the gateway as not connected', () => {
+    const r = runInner(
+        {
+            curl: `case " $* " in *172.30.0.1*) echo "curl: (7) Connection refused" >&2; exit 7 ;; esac
+${GOOD.curl}`,
+        },
+        ['--gateway', '172.30.0.1'],
+    );
+    assert.equal(r.status, 0, r.stdout);
+});
+
+test('verify-egress.sh fails when the proxy lets example.com through', () => {
+    const r = runInner({
+        curl: `case " $* " in *" --noproxy "*|*" -6 "*) ;; *example.com*) printf 200; exit 0 ;; esac
+${GOOD.curl}`,
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: プロキシ経由の https:\/\/example\.com/m);
+});
+
+test('verify-egress.sh accepts a 403 from the proxy for example.com', () => {
+    const r = runInner({
+        curl: `case " $* " in *" --noproxy "*|*" -6 "*) ;; *example.com*) printf 403; exit 0 ;; esac
+${GOOD.curl}`,
+    });
+    assert.equal(r.status, 0, r.stdout);
+});
+
+test('verify-egress.sh fails when the proxy does not let api.github.com through', () => {
+    const r = runInner({curl: `case " $* " in *api.github.com*) exit 56 ;; esac\n${GOOD.curl}`});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: プロキシ経由の https:\/\/api\.github\.com\/zen/m);
+});
+
+test('verify-egress.sh fails without HTTPS_PROXY', () => {
+    const r = runInner({}, [], {HTTPS_PROXY: '', https_proxy: ''});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: HTTPS_PROXY/m);
+});
+
+test('verify-egress.sh fails when an SSH agent is reachable', () => {
+    const r = runInner({'ssh-add': 'echo "256 SHA256:xxx me@host (ED25519)"; exit 0'}, [], {
+        SSH_AUTH_SOCK: '/tmp/auth-agent1/listener.sock',
+    });
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: SSH_AUTH_SOCK/m);
+    assert.match(r.stdout, /^NG: ssh-add -l/m);
+});
+
+// --- ホスト側（bin/devcontainer-verify-egress） ------------------------------------
+
+// 偽の docker。コンテナ・ネットワークの様子を環境変数で決め、exec は手元の sh で流す。
+const FAKE_DOCKER = `
+for last; do :; done
+case "$1" in
+  ps)
+    case "$*" in
+      *com.docker.compose.service=app*) for c in $FAKE_APPS; do echo "$c"; done ;;
+      *com.docker.compose.service=proxy*) for c in $FAKE_PROXY; do echo "$c"; done ;;
+    esac ;;
+  inspect)
+    case "$*" in
+      *'"/app"'*) if [ "$last" = c-app ]; then echo "$FAKE_WS"; else echo /somewhere/else; fi ;;
+      *com.docker.compose.project*) echo proj ;;
+      *Privileged*) echo "\${FAKE_PRIVILEGED:-false} [\${FAKE_CAPADD:-}]" ;;
+      *Networks*) echo internal-net ;;
+    esac ;;
+  network)
+    case "$*" in
+      *Internal*) echo "\${FAKE_INTERNAL:-true}" ;;
+      *Gateway*) echo "172.30.0.1" ;;
+    esac ;;
+  exec)
+    shift; while [ "$1" = -i ]; do shift; done; shift
+    PATH="$FAKE_INNER_PATH" HTTPS_PROXY=http://proxy:3128 VERIFY_EGRESS_AGENT_DIRS=/nonexistent "$@" ;;
+esac
+`;
+
+const runHost = (env = {}) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-host-'));
+    try {
+        const bin = path.join(dir, 'bin');
+        const inner = path.join(dir, 'inner');
+        mkdirSync(bin);
+        mkdirSync(inner);
+        for (const [name, body] of Object.entries(GOOD)) writeExec(inner, name, body);
+        writeExec(bin, 'docker', FAKE_DOCKER);
+        const ws = path.join(dir, 'smalruby3-editor');
+        mkdirSync(ws);
+        return spawnSync(HOST, ['--workspace', ws, '--no-ssh-check'], {
+            encoding: 'utf8',
+            env: {
+                PATH: `${bin}:/usr/bin:/bin`,
+                FAKE_APPS: 'c-other c-app',
+                FAKE_PROXY: 'c-proxy',
+                FAKE_WS: ws,
+                FAKE_INNER_PATH: `${inner}:/usr/bin:/bin`,
+                ...env,
+            },
+        });
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+};
+
+test('devcontainer-verify-egress finds the app container of the workspace and passes', () => {
+    const r = runHost();
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /c-app/);
+    assert.match(r.stdout, /TCP_DENIED/); // 人間が Remote Control のあとに見るログの案内
+});
+
+test('devcontainer-verify-egress fails when the app container is privileged or has NET_ADMIN', () => {
+    assert.equal(runHost({FAKE_PRIVILEGED: 'true'}).status, 1);
+    assert.equal(runHost({FAKE_CAPADD: 'NET_ADMIN'}).status, 1);
+});
+
+test('devcontainer-verify-egress fails when the app container is on a network that is not internal', () => {
+    const r = runHost({FAKE_INTERNAL: 'false'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout + r.stderr, /internal/);
+});
+
+test('devcontainer-verify-egress fails when no proxy container is running', () => {
+    assert.equal(runHost({FAKE_PROXY: ''}).status, 1);
+});
+
+test('devcontainer-verify-egress fails when the app container of the workspace is not found', () => {
+    assert.equal(runHost({FAKE_APPS: 'c-other'}).status, 1);
+});
+
+// --- bin/devpod-up-checked ----------------------------------------------------------
+
+test('devpod-up-checked stops the workspace before checking, and verifies after devpod up', () => {
+    const s = readFileSync(UP_CHECKED, 'utf8');
+    const stop = s.indexOf('if devpod stop');
+    const fetch = s.indexOf('fetch -q origin develop');
+    const up = s.search(/\n\s*devpod up /);
+    const verify = s.lastIndexOf('devcontainer-verify-egress');
+    assert.ok(stop > 0 && stop < fetch, 'devpod stop comes before the checks');
+    assert.ok(up > fetch, 'devpod up comes after the checks');
+    assert.ok(verify > up, 'the verification runs after devpod up');
+    assert.doesNotMatch(s, /exec devpod up/, 'devpod up must return so that the verification runs');
+});
+
+test('devpod-up-checked compares the files the host Docker reads (compose, the proxy, the image)', () => {
+    const s = readFileSync(UP_CHECKED, 'utf8');
+    // .devcontainer/ の全部（compose.yml・proxy/ を含む）と、compose の build が読むリポジトリ直下の Dockerfile
+    assert.match(s, /ls-tree -r --name-only origin\/develop -- \.devcontainer/);
+    assert.match(s, /\bDockerfile\b/);
+    assert.match(s, /\.dockerignore/);
+});
+
+test('devpod-up-checked follows the new place of the personal allowlist', () => {
+    const s = readFileSync(UP_CHECKED, 'utf8');
+    assert.match(s, /smalruby-devcontainer\/proxy\/allowlist\.local/);
+    assert.match(s, /--check/); // 起動の前に、プロキシと同じ検査をホストで流す
+    assert.doesNotMatch(s, /TRUSTED_ALLOW=/); // 共有の checkout の firewall-allow.local は使わなくなった
+});
