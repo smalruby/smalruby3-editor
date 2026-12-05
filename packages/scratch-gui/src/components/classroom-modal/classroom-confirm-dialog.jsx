@@ -77,10 +77,11 @@ const ClassroomConfirmDialog = ({
     useEffect(() => {
         const handleKey = (e) => {
             if (e.key !== 'Escape') return;
-            // Escape during an IME conversion only ends the conversion (the reason field of the report).
-            if (e.isComposing || e.keyCode === 229) return;
             e.stopImmediatePropagation();
             e.stopPropagation();
+            // Escape during an IME conversion only ends the conversion (the reason field of the report):
+            // still stopped above so it never reaches the modal behind, but it does not close the dialog.
+            if (e.isComposing || e.keyCode === 229) return;
             e.preventDefault();
             if (!isLoading) onCancel();
         };

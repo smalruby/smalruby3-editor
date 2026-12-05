@@ -181,10 +181,11 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         expect(byTestId('opener')).toHaveFocus();
     });
 
-    test('Escape during an IME conversion only ends the conversion', () => {
-        const { onCancel } = renderDialog();
+    test('Escape during an IME conversion only ends the conversion (and does not reach what is behind)', () => {
+        const { onCancel, onOuterKeyDown } = renderDialog();
         fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape', isComposing: true });
         fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape', keyCode: 229 });
         expect(onCancel).not.toHaveBeenCalled();
+        expect(onOuterKeyDown).not.toHaveBeenCalled();
     });
 });
