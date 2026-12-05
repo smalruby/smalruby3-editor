@@ -29,7 +29,7 @@
 
 - コンテナには AWS の認証を置かない（`aws sso login` をしない）。Bot の鍵は取られることを受け入れ、そのかわりすぐに替えられるようにする。
   乗っ取りを疑わなくても、Bot の鍵は定期的に替える（目安は 90 日ごと。読むだけの PAT の期限と同じ日）。
-- 終わったら、コンテナを作り直す（`bin/devpod-up-checked --recreate`。中に仕込まれたものを残さない）。
+- 終わったら、コンテナを作り直す（`devpod delete` → `bin/devpod-up-checked`。中に仕込まれたものを残さない）。
 - ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.husky/`・`.claude/settings.json`・`bin/` を、
   ホスト用の clone の origin/develop と比べる。
 
