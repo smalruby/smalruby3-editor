@@ -6,7 +6,7 @@
  * the other fields.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import {
     displayGenaiUrl,
@@ -16,6 +16,7 @@ import {
 } from '../../lib/classroom-genai-settings.js';
 import styles from './class-ai-settings.css';
 import ExternalLinkIcon from './external-link-icon.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 // The condition lines follow each service's terms (checked for #1277; sources
 // are listed in the PR). Claude is not offered: its terms are 18+.
@@ -151,7 +152,16 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
     const handleConfirm = useCallback((e) => update({ confirmed: e.target.checked }), [update]);
     const handleUrl = useCallback((e) => update({ url: e.target.value }), [update]);
     const handleOpenUrl = useCallback(() => setUrlOpen(true), []);
-    const handleToggleConditions = useCallback(() => setConditionsOpen((open) => !open), []);
+    // 条件を人が開いたら、見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const conditionsRef = useRef(null);
+    const handleToggleConditions = useCallback(
+        (e) => {
+            if (!conditionsOpen) reveal(e.currentTarget, () => conditionsRef.current);
+            setConditionsOpen((open) => !open);
+        },
+        [conditionsOpen, reveal],
+    );
     const handleRubytee = useCallback((e) => onChange(draftWithRubytee(draft, e.target.checked)), [draft, onChange]);
     const handleRubyteeConfirm = useCallback((e) => update({ rubyteeConfirmed: e.target.checked }), [update]);
 
@@ -376,7 +386,11 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                 </button>
                             </p>
                             {conditionsOpen ? (
-                                <ul className={styles.conditions} data-testid="classroom-class-ai-rubytee-conditions">
+                                <ul
+                                    className={styles.conditions}
+                                    data-testid="classroom-class-ai-rubytee-conditions"
+                                    ref={conditionsRef}
+                                >
                                     {RUBYTEE_CONDITIONS.map((c) => (
                                         <li key={c.key}>{intl.formatMessage(c.message)}</li>
                                     ))}

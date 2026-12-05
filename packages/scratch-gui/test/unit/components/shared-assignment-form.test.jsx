@@ -320,3 +320,37 @@ describe('SharedAssignmentForm (issue #1069)', () => {
         );
     });
 });
+
+describe('SharedAssignmentForm: opening the advanced settings (#3014)', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+            cb();
+            return 1;
+        });
+    });
+    afterEach(() => window.requestAnimationFrame.mockRestore());
+
+    test('brings the "Advanced settings" heading to the top of the scroll box only when opened', () => {
+        const { container } = renderForm();
+        // jsdom has no layout: make the wrapper a 600px box that scrolls, with the heading low in it.
+        const box = container;
+        box.style.overflowY = 'auto';
+        Object.defineProperty(box, 'scrollHeight', { configurable: true, value: 1500 });
+        Object.defineProperty(box, 'clientHeight', { configurable: true, value: 600 });
+        box.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+        box.scrollTo = jest.fn();
+        const summary = byTestId('shared-form-advanced-toggle');
+        summary.getBoundingClientRect = () => ({ top: 450, bottom: 480 });
+        byTestId('shared-form-advanced').getBoundingClientRect = () => ({ top: 450, bottom: 900 });
+
+        fireEvent.click(summary);
+        expect(box.scrollTo).toHaveBeenCalledWith({ top: 450, behavior: expect.any(String) });
+
+        // Closing it does not move the screen.
+        byTestId('shared-form-advanced').open = true;
+        box.scrollTo.mockClear();
+        fireEvent.click(summary);
+        expect(box.scrollTo).not.toHaveBeenCalled();
+    });
+});

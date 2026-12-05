@@ -46,6 +46,7 @@ smalruby3-editor/
 │   │   │   │   ├── lesson-number-input.jsx ← レッスン欄の数の欄（打っている途中は直さず、欄を出る・Enter で確定）
 │   │   │   │   ├── board-menu.jsx ← 小さなドロップダウン（［＋ 作成 ▾］・⋮・課題詳細の ⋮ で共用）
 │   │   │   │   ├── use-dismiss-menu.js ← ドロップダウンを外のクリックと Esc で閉じる（hook。Esc はクラス管理の画面全体へ届かせない。アバター・お知らせの ⋮ でも共用）
+│   │   │   │   ├── use-reveal-on-expand.js ← 開け閉めする部品を人が開いたら、見出しをスクロールする枠の上へ寄せる（hook。ui-ux.md の「共通: 開け閉めする部品」）
 │   │   │   │   ├── mesh-group-limit-field.jsx ← 「メッシュのグループの人数」の選択（作成画面と課題エディタで共用・#1257）
 │   │   │   │   ├── teacher-group-manage.jsx ← 組（グループ）管理
 │   │   │   │   ├── teacher-evaluation.jsx ← 採点（点だけの採点簿の表・手順 1〜4・書き出しメニュー）
