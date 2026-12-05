@@ -767,7 +767,7 @@ export default {
     'gui.classroom.shared.levelHigh': 'こうとうがっこう',
     'gui.classroom.shared.levelOther': 'そのた',
     'gui.classroom.shared.formHint':
-        'かだいのせつめいページとスタータープロジェクトがスナップショットとしてこうかいされます。ていしゅつぶつやせいとのじょうほうはきょうゆうされません。',
+        'こうかいされるのはせつめいページとスターターだけです。ていしゅつぶつやせいとのじょうほうはきょうゆうされません。',
     'gui.classroom.shared.titlePlaceholder': 'れい: ねこあつめにゅうもん',
     'gui.classroom.shared.summaryPlaceholder': 'れい: はじめてのゲームづくり',
     'gui.classroom.shared.subjectPlaceholder': 'れい: そうごうてきながくしゅうのじかん',

@@ -239,13 +239,6 @@ const SharedAssignmentForm = ({
         <form className={styles.sharedForm} data-testid="shared-form" onSubmit={handleSubmit}>
             {/* 共有の手順（teacher-share-step）は ✕ の行が見出しを持つので、見出しは渡されたときだけ出す。 */}
             {heading ? <h3 className={styles.sharedFormTitle}>{heading}</h3> : null}
-            <p className={styles.sharedFormHint}>
-                <FormattedMessage
-                    defaultMessage="The assignment pages and starter project are published as a snapshot. Submissions and student data are never shared."
-                    description="Explanation of what sharing publishes"
-                    id="gui.classroom.shared.formHint"
-                />
-            </p>
 
             <div className={styles.sharedFormGrid}>
                 <label className={styles.sharedFormField}>
@@ -557,6 +550,14 @@ const SharedAssignmentForm = ({
                         id="gui.classroom.shared.cancel"
                     />
                 </ClassroomButton>
+                {/* 何が公開されるかは、押す前に目に入るボタンの行に置く（本文の 1 行を空ける・#3013 R6）。 */}
+                <p className={styles.sharedFormHint} data-testid="shared-form-hint">
+                    <FormattedMessage
+                        defaultMessage="Only the assignment pages and starter are published. Submissions and student data are never shared."
+                        description="Explanation of what sharing publishes"
+                        id="gui.classroom.shared.formHint"
+                    />
+                </p>
                 <ClassroomButton
                     dataTestId="shared-form-submit"
                     disabled={!canSubmit}

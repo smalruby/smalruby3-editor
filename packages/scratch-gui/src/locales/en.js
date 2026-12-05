@@ -702,8 +702,7 @@ export default {
     'gui.classroom.shared.levelHigh': 'High school',
     'gui.classroom.shared.levelOther': 'Other',
     'gui.classroom.shared.formHint':
-        'The assignment pages and starter project are published as a snapshot. ' +
-        'Submissions and student data are never shared.',
+        'Only the assignment pages and starter are published. Submissions and student data are never shared.',
     'gui.classroom.shared.titlePlaceholder': 'e.g. Cat collector for beginners',
     'gui.classroom.shared.summaryPlaceholder': 'e.g. A first game-making lesson',
     'gui.classroom.shared.subjectPlaceholder': 'e.g. Integrated studies',

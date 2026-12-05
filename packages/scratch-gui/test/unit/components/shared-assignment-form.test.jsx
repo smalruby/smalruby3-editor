@@ -238,6 +238,13 @@ describe('SharedAssignmentForm (issue #1069)', () => {
         expect(document.querySelector('[data-testid="shared-form"] h3')).toHaveTextContent('Publish to みんなの課題');
     });
 
+    test('what is published is said in the button row, between cancel and share (#3013 R6)', () => {
+        renderForm();
+        const hint = byTestId('shared-form-hint');
+        expect(hint.textContent).toContain('Submissions and student data are never shared');
+        expect(hint.parentElement).toBe(byTestId('shared-form-submit').parentElement);
+    });
+
     test('the cancel button calls onCancel and the submit button is a submit button (#2791 A4)', () => {
         const onCancel = jest.fn();
         renderForm({ onCancel });

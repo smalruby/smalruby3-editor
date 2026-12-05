@@ -746,7 +746,7 @@ export default {
     'gui.classroom.shared.levelHigh': '高等学校',
     'gui.classroom.shared.levelOther': 'その他',
     'gui.classroom.shared.formHint':
-        '課題の説明ページとスタータープロジェクトがスナップショットとして公開されます。提出物や生徒の情報は共有されません。',
+        '公開されるのは説明ページとスターターだけです。提出物や生徒の情報は共有されません。',
     'gui.classroom.shared.titlePlaceholder': '例: ねこあつめ入門',
     'gui.classroom.shared.summaryPlaceholder': '例: はじめてのゲームづくり',
     'gui.classroom.shared.subjectPlaceholder': '例: 総合的な学習の時間',
