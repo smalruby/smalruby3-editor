@@ -851,6 +851,8 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
   ルビータブにいることも見るなら `{type: 'tab', tab: 'ruby'}` を足す。
 - `rubyEdited` は「ルビータブで書きかえた Ruby がブロックになり、そのあとでスクリプトが動いた」。書きかえる前に動かしたものは数えない。
   Ruby の文の形（構文木）は見ない（いろいろな書き方を認める）。日本語タブ（日本語モード）で書いたプログラムは数えない。
+  ヒントの［プログラムを入れる］で入れた Ruby も、ルビータブの Ruby が変わったので書きかえとして数える
+  （ブロックのコースと同じく、答えのプログラムを入れて動かしても「できた」と区別しない・`design.md`）。
 - 書きかえた Ruby をブロックに変えたところ（旗・タブの切りかえ・保存などが通る `lib/ruby-to-blocks-converter-hoc.jsx` と、
   ルビータブの実行ボタンの `containers/ruby-tab.jsx` の `handleExecuteLine`）が、`emitRubyEditApplied(vm)`（`goal-monitor.js`）で
   runtime にイベント `SMALRUBY_RUBY_EDIT_APPLIED` を出す。見張りはこれを記録し（`recordRubyEdit`）、そのあとで始まった run があれば満たす。
