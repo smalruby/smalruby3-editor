@@ -22,6 +22,13 @@ Ruby エディタは、Scratch ブロックと **Ruby コードを相互変換**
 
 エディタ上部のタブで「ブロック」「コスチューム」「サウンド」「**Ruby**」を切替。Ruby タブが Smalruby 独自。
 
+ルビータブで書きかえた Ruby は、次のときにブロックへ変換される: 緑の旗・タブの切りかえ・保存・ルビータブの実行ボタン・
+**キーを押したとき・ステージ（スプライト）を押したとき**。キーとステージは、書きかえたあと Ruby がまだブロックでなければ、
+押した入力をいったん止めて Ruby をブロックに変えてから VM に渡す（`lib/ruby-input-gate.js`）。そうしないと、書きかえる前の
+古いブロックの「キーが押されたとき」「このスプライトが押されたとき」が動いてしまう。変換できないときは旗と同じくエラーを見せ、
+押した入力は捨てる（離した入力は渡すので、キーが押されたままにならない）。日本語モードで日本語が Ruby にできないとき
+（`japaneseEditError`）も、旗と同じく動かさずにエラーを見せる。
+
 ### Ruby タブの 2 モードと日本語タブ
 
 ruby-toolbar 上部のセグメントで切替：
@@ -75,6 +82,7 @@ ruby-toolbar 上部のセグメントで切替：
 |---|---|
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/` | Ruby AST → Scratch ブロックデータへの変換（`@ruby/prism` AST を walk）|
 | `packages/scratch-gui/src/lib/ruby-generator/` | Scratch ブロック → Ruby コード生成（拡張機能ごとに `motion.js`, `looks.js` などのジェネレータ）|
+| `packages/scratch-gui/src/lib/ruby-input-gate.js` | 書きかえた Ruby がまだブロックでないとき、キー・マウスを押した入力を止めて、変換してから VM に渡す（`installRubyInputGate`）|
 
 Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシュ・class など）を、どのブロック・名前・注釈 `@ruby:*` で表すかは [`bridging-patterns.md`](bridging-patterns.md) にまとめてある。
 変換器の段の分け方（解析・分析・変換・仕上げ）と、1 対 1 でブロックになる呼び出しを行で書く表（`ruby-to-blocks-converter/send-table.js`）は [`converter-stages.md`](converter-stages.md)。

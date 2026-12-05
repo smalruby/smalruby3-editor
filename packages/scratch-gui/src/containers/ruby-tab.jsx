@@ -73,6 +73,7 @@ import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
+import { installRubyInputGate, rubyNeedsConversion } from '../lib/ruby-input-gate';
 import { downloadRubyAsImage } from '../lib/ruby-screenshot';
 import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
@@ -402,6 +403,10 @@ const RubyTab = (props) => {
     // The last Ruby of the editor, kept when the DNCL cannot become Ruby (#1626).
     const rubyCodeCodeRef = useRef(rubyCode.code);
     rubyCodeCodeRef.current = rubyCode.code;
+    const rubyCodeModifiedRef = useRef(rubyCode.modified);
+    rubyCodeModifiedRef.current = rubyCode.modified;
+    const targetCodeToBlocksHOCRef = useRef(targetCodeToBlocksHOC);
+    targetCodeToBlocksHOCRef.current = targetCodeToBlocksHOC;
     const editorTargetListenersRef = useRef(new Set());
     const genaiAdapterRef = useRef(null);
     if (!genaiAdapterRef.current) {
@@ -2026,6 +2031,28 @@ const RubyTab = (props) => {
         runtimeWarningsRef.current.stopChecks();
         runtimeWarningsRef.current.clearMarkers();
     }, [dnclMode]);
+
+    // A key or a click on the stage right after editing the Ruby runs the edited program, as the
+    // green flag does: the Ruby becomes blocks before the press reaches the VM (Issue #3043).
+    useEffect(
+        () =>
+            installRubyInputGate(vm, {
+                needsConversion: () =>
+                    rubyNeedsConversion({
+                        modified: rubyCodeModifiedRef.current,
+                        target: rubyCodeTargetRef.current,
+                        dnclMode: dnclModeRef.current,
+                        japaneseEditError: dnclEditErrorRef.current,
+                    }),
+                convert: async () => {
+                    const converter = await targetCodeToBlocksHOCRef.current(intlRef.current);
+                    if (!converter.result) return false;
+                    await converter.apply();
+                    return true;
+                },
+            }),
+        [vm],
+    );
 
     // The green flag shows the read mode too, as the run button of the toolbar does (Issue #2380).
     // In the Japanese mode it runs the Japanese program as well, on any tab (Issues #2552, #2858).
