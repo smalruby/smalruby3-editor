@@ -97,6 +97,7 @@ rm .env && ln -s .env.prod .env   # → prod
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins |
 | `ROUTE53_PARENT_ZONE_NAME` | Parent zone for custom domain (default: `api.smalruby.app`) |
 | `SMALRUBY_API_CUSTOM_DOMAIN` | Override custom domain. Set `false` to disable |
+| `ROUTE53_EXTRA_ZONE_NAME` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（default: `smalruby.app`。`false` で書かない）。stg（`stg.api.smalruby.app`）だけが対象。prod の `api.smalruby.app` は委任の名前そのもので、import もしているので書かない（`docs/hosting/README.md` の段 12） |
 | `MESH_ZONE_SECRET_KEY` | **Secret** — used to derive Mesh group identity from source IP |
 
 ## 実装事実（スタック構成の補足）
