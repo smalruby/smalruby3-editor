@@ -4,18 +4,20 @@
  * opcode・引数の名前・メニューの値は docs/studuino-mode/README.md の「部品のブロック」の表が正で、
  * 構文木の生成（scratch-gui の lib/studuino-ir）と Ruby（lib/studuino-ruby）が同じ約束を使う。
  *
- * - 通常モードのパレットには出さない（E5）。どのブロックも `hideFromPalette: true` にし、
- *   Studuino モードのパレット（scratch-gui の lib/studuino-mode.js）が、割り当てた部品の
- *   ブロックだけを XML で並べる。
+ * - ブロックは 1 組（M4・#2817）。通常モードのパレットにも、割り当てた部品のブロックだけを、その部品の
+ *   最初のポートを選んだ形で出す（割り当てていない部品のブロックは `hideFromPalette: true`）。
+ *   Studuino モードのパレット（scratch-gui の lib/studuino-mode.js）は、拡張機能のカテゴリを出さずに、
+ *   割り当てた部品のブロックを XML で並べる。
  * - [ポート] のメニューは、その部品を割り当てたポートだけを「光センサー (A6)」の形で出す（S2）。
  *   値はポート名（`A6`）。
  * - 緑の旗は書きこみ（S13）。ブロックやスクリプトをクリックしたとき・練習用の基板のパネルの
  *   ［旗のスクリプトを試す］では、Studuino モードの練習用の基板（studuino-mode-practice.js）を動かす（#2355・S16）。
+ * - 通常モードで実機をつないでいるときは、つないだ実機（studuino-parts-device.js）を動かす（M4・#2817）。
  */
 const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
 const { getStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
-const { PRACTICE_HANDLERS } = require('./studuino-mode-practice');
+const { PART_HANDLERS } = require('./studuino-mode-practice');
 
 /** 部品の内部の名前 → 表示の名前（formatMessage の id と英語の既定）。 */
 const PART_LABELS = {
@@ -117,10 +119,16 @@ const paletteBlocks = (settings) =>
 /**
  * getInfo の blocks に足すブロックの定義。
  * @param {Function} formatMessage - 文言の関数
- * @returns {object[]} ブロックの定義
+ * @param {object} settings - getStuduinoSettings の戻り値（パレットに出すブロックと、ポートの既定を決める）
+ * @returns {Array<object|string>} ブロックの定義（出すブロックがあれば、その前に区切りの '---'）
  */
-const blockInfos = (formatMessage) => {
-    const port = (part) => ({ type: ArgumentType.STRING, menu: PORT_MENU_BY_PART[part], defaultValue: '' });
+const blockInfos = (formatMessage, settings) => {
+    const firstPort = (part) => portsForPart(settings, part)[0] || '';
+    const port = (part) => ({
+        type: ArgumentType.STRING,
+        menu: PORT_MENU_BY_PART[part],
+        defaultValue: firstPort(part),
+    });
     const number = (name) => ({ type: ArgumentType.NUMBER, defaultValue: DEFAULTS[name] });
     const text = {
         studuinoDcMotorSpeed: {
@@ -213,7 +221,7 @@ const blockInfos = (formatMessage) => {
             arguments: { PORT: port('push_switch') },
         },
     };
-    return STUDUINO_PART_BLOCKS.map((b) => ({
+    const blocks = STUDUINO_PART_BLOCKS.map((b) => ({
         opcode: b.opcode,
         blockType: b.blockType,
         text: formatMessage({
@@ -222,9 +230,11 @@ const blockInfos = (formatMessage) => {
             description: `${b.opcode} block text (Studuino mode)`,
         }),
         arguments: text[b.opcode].arguments,
-        // 通常モードのパレットには出さない（E5）。Studuino モードのパレットが XML で並べる
-        hideFromPalette: true,
+        // 割り当てていない部品のブロックはパレットに出さない（作品のブロックは動く・#2817）
+        hideFromPalette: portsForPart(settings, b.part).length === 0,
     }));
+    // 通常のブロック（役割で部品を指すもの）と部品のブロックの間に区切りを入れる
+    return blocks.some((b) => !b.hideFromPalette) ? ['---', ...blocks] : blocks;
 };
 
 /**
@@ -281,14 +291,15 @@ const makeMethods = (getFormatMessage) => {
         };
     });
     STUDUINO_PART_BLOCKS.forEach((b) => {
-        // ブラウザでは練習用の基板（studuino-mode-practice.js）を動かす（#2355）。書きこみは緑の旗。
-        // 練習用の基板で動かせないブロックは何もしない（値のブロックは 0 / 偽）
+        // 通常モードで実機をつないでいればその実機を、そうでなければ練習用の基板（studuino-mode-practice.js）を
+        // 動かす（#2355・#2817）。書きこみは緑の旗。動かせないブロックは何もしない（値のブロックは 0 / 偽）
         const fallback =
             b.blockType === BlockType.REPORTER ? 0 : b.blockType === BlockType.BOOLEAN ? false : undefined;
         methods[b.opcode] = function (args, util) {
-            const handler = PRACTICE_HANDLERS[b.opcode];
-            if (!handler || !this.studuinoPractice) return fallback;
-            const value = handler(this, args || {}, util);
+            const handler = PART_HANDLERS[b.opcode];
+            const board = this.studuinoPartsBoard;
+            if (!handler || !board) return fallback;
+            const value = handler(board, args || {}, util);
             return typeof value === 'undefined' ? fallback : value;
         };
     });

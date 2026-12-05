@@ -42,7 +42,7 @@ const OPCODES = [
     'studuinoButtonPressed',
 ];
 
-test('getInfo: docs の 16 個の部品のブロックがあり、どれも通常モードのパレットには出さない', (t) => {
+test('getInfo: docs の 16 個の部品のブロックがあり、割り当てた部品のものは通常モードのパレットにも出す（M4）', (t) => {
     const ext = new SmalrubotS1Blocks(createRuntime());
     const info = ext.getInfo();
     const blocks = info.blocks.filter((b) => OPCODES.includes(b.opcode));
@@ -50,9 +50,38 @@ test('getInfo: docs の 16 個の部品のブロックがあり、どれも通�
         blocks.map((b) => b.opcode),
         OPCODES,
     );
-    blocks.forEach((b) => t.equal(b.hideFromPalette, true, b.opcode));
+    // 既定の配線（ロボットカー）にブザー・温度センサー・ボタンは無い
+    const hidden = blocks.filter((b) => b.hideFromPalette).map((b) => b.opcode);
+    t.same(hidden, ['studuinoBuzzerOn', 'studuinoBuzzerOff', 'studuinoTemperatureSensor', 'studuinoButtonPressed']);
+    // ポートの既定は、その部品の最初のポート
+    const portOf = (op) => blocks.find((b) => b.opcode === op).arguments.PORT.defaultValue;
+    t.equal(portOf('studuinoDcMotorSpeed'), 'M1');
+    t.equal(portOf('studuinoServo'), 'D10');
+    t.equal(portOf('studuinoLed'), 'A0');
+    t.equal(portOf('studuinoIrPhotoreflector'), 'A4');
+    t.equal(portOf('studuinoBuzzerOn'), '');
+    // 通常のブロックとの間に区切り
+    t.equal(info.blocks[info.blocks.findIndex((b) => b.opcode === OPCODES[0]) - 1], '---');
     // 通常モードのブロックは出たまま
     t.notOk(info.blocks.find((b) => b.opcode === 'setMotorSpeed').hideFromPalette);
+    t.end();
+});
+
+test('getInfo: 入出力の設定を変えると、出す部品のブロックとポートの既定が変わる', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, { mode: 'normal', ports: { A3: 'buzzer', A1: 'buzzer' } });
+    const blocks = ext.getInfo().blocks.filter((b) => OPCODES.includes(b.opcode));
+    t.same(
+        blocks.filter((b) => !b.hideFromPalette).map((b) => b.opcode),
+        ['studuinoBuzzerOn', 'studuinoBuzzerOff'],
+    );
+    t.equal(blocks.find((b) => b.opcode === 'studuinoBuzzerOn').arguments.PORT.defaultValue, 'A1');
+    // 何も割り当てていなければ区切りも出さない
+    setStuduinoSettings(runtime, { mode: 'normal', ports: {} });
+    const info = ext.getInfo();
+    t.notOk(info.blocks.includes('---'));
+    t.ok(info.blocks.filter((b) => OPCODES.includes(b.opcode)).every((b) => b.hideFromPalette));
     t.end();
 });
 
