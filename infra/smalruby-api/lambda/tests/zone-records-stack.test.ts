@@ -1,10 +1,8 @@
 /**
- * smalruby-api が、子のゾーン（api.smalruby.app）に加えて親のゾーン（smalruby.app）にも
- * カスタムドメインの ALIAS と証明書の検証 CNAME を書くこと (#2878)。
+ * smalruby-api が、カスタムドメインのレコードを smalruby.app のゾーンだけに書くこと (#2882)。
  *
- * - 子のゾーンのレコードは消さない・変えない（後方互換）。
- * - prod の `api.smalruby.app` は委任の名前そのもの。親に同じ名前の NS があるあいだは A を置けないので、
- *   委任の名前と同じカスタムドメインでは親に書かない（委任を消す段で、NS の削除と同じ変更で作る）。
+ * - api.smalruby.app のゾーンは引かない・書かない（段 12 で smalruby.app にまとめた）。
+ * - 段 1（#2878）で親のゾーンに作った ALIAS と検証 CNAME は、同じ論理 ID のまま引き継ぐ。
  * - カスタムドメインを import するとき（prod）は、証明書もレコードも CDK の外にあるので書かない。
  */
 import * as cdk from 'aws-cdk-lib/core';
@@ -15,7 +13,9 @@ const account = '123456789012';
 const region = 'ap-northeast-1';
 
 const ENV_KEYS = [
-    'ROUTE53_EXTRA_ZONE_NAME',
+    'API_BASE_DOMAIN',
+    'ROUTE53_ZONE_NAME',
+    'ROUTE53_MANAGE_VALIDATION_RECORD',
     'ROUTE53_PARENT_ZONE_NAME',
     'SMALRUBY_API_CUSTOM_DOMAIN',
     'IMPORT_EXISTING_CUSTOM_DOMAIN',
@@ -25,13 +25,10 @@ const ENV_KEYS = [
     'STAGE',
 ];
 
-// Lambda の bundling（esbuild）を省いて合成を速くする。
+// Lambda の bundling（esbuild）を省いて合成を速くする。smalruby.app のゾーンだけを用意する
+// （api.smalruby.app を引くと、ルックアップの控えが無くて落ちる）。
 const context = {
     'aws:cdk:bundling-stacks': [],
-    [`hosted-zone:account=${account}:domainName=api.smalruby.app:region=${region}`]: {
-        Id: '/hostedzone/ZCHILD',
-        Name: 'api.smalruby.app.',
-    },
     [`hosted-zone:account=${account}:domainName=smalruby.app:region=${region}`]: {
         Id: '/hostedzone/ZPARENT',
         Name: 'smalruby.app.',
@@ -61,17 +58,13 @@ const recordsIn = (template: Template, zoneId: string) =>
         r => r.Properties.HostedZoneId === zoneId,
     );
 
-describe('SmalrubyApiStack の親のゾーンのレコード', () => {
-    test('子のゾーンの ALIAS はそのまま残す', () => {
-        synth().hasResourceProperties('AWS::Route53::RecordSet', {
-            HostedZoneId: 'ZCHILD',
-            Name: 'stg.api.smalruby.app.',
-            Type: 'A',
-        });
-    });
-
-    test('親のゾーンに同じ名前の ALIAS を FQDN で書く', () => {
-        synth().hasResourceProperties('AWS::Route53::RecordSet', {
+describe('SmalrubyApiStack のゾーンのレコード', () => {
+    test('stg の ALIAS を smalruby.app のゾーンに FQDN で書く（段 1 の論理 ID のまま）', () => {
+        const template = synth();
+        const aliases = template.findResources('AWS::Route53::RecordSet', { Properties: { Type: 'A' } });
+        expect(Object.keys(aliases)).toHaveLength(1);
+        expect(Object.keys(aliases)[0]).toMatch(/^ExtraZoneRecordsApiAliasRecord/);
+        template.hasResourceProperties('AWS::Route53::RecordSet', {
             HostedZoneId: 'ZPARENT',
             Name: 'stg.api.smalruby.app.',
             Type: 'A',
@@ -81,34 +74,42 @@ describe('SmalrubyApiStack の親のゾーンのレコード', () => {
         });
     });
 
-    test('証明書の検証 CNAME を DescribeCertificate で読んで親のゾーンに書く', () => {
+    test('証明書は smalruby.app のゾーンで検証する', () => {
+        synth().hasResourceProperties('AWS::CertificateManager::Certificate', {
+            DomainName: 'stg.api.smalruby.app',
+            DomainValidationOptions: [
+                { DomainName: 'stg.api.smalruby.app', HostedZoneId: 'ZPARENT' },
+            ],
+        });
+    });
+
+    test('証明書の検証 CNAME を DescribeCertificate で読んで書く（段 1 の論理 ID のまま）', () => {
         const template = synth();
         const calls = Object.values(template.findResources('Custom::AWS'));
         expect(calls).toHaveLength(1);
         expect(JSON.stringify(calls[0].Properties)).toContain('\\"action\\":\\"DescribeCertificate\\"');
-        template.hasResourceProperties('AWS::Route53::RecordSet', {
-            HostedZoneId: 'ZPARENT',
-            Type: 'CNAME',
-        });
+        const cnames = template.findResources('AWS::Route53::RecordSet', { Properties: { Type: 'CNAME' } });
+        expect(Object.keys(cnames)).toHaveLength(1);
+        expect(Object.keys(cnames)[0]).toMatch(/^ExtraZoneRecordsCertificateValidationRecord/);
         expect(recordsIn(template, 'ZPARENT')).toHaveLength(2);
     });
 
-    test('ROUTE53_EXTRA_ZONE_NAME=false なら親のゾーンに書かない', () => {
-        const template = synth({ ROUTE53_EXTRA_ZONE_NAME: 'false' });
-        expect(recordsIn(template, 'ZPARENT')).toHaveLength(0);
+    test('ROUTE53_MANAGE_VALIDATION_RECORD=false なら検証 CNAME を書かない', () => {
+        const template = synth({ ROUTE53_MANAGE_VALIDATION_RECORD: 'false' });
         expect(Object.values(template.findResources('Custom::AWS'))).toHaveLength(0);
-        expect(recordsIn(template, 'ZCHILD')).toHaveLength(1);
+        expect(recordsIn(template, 'ZPARENT')).toHaveLength(1);
     });
 
-    test('カスタムドメインが委任の名前そのもの（api.smalruby.app）なら親のゾーンに書かない', () => {
-        // 親に同じ名前の NS（委任）があるあいだは A を作れない（Route 53 が拒む）。
-        const template = synth({}, 'prod');
-        expect(recordsIn(template, 'ZCHILD')).toHaveLength(1);
-        expect(recordsIn(template, 'ZPARENT')).toHaveLength(0);
-        expect(Object.values(template.findResources('Custom::AWS'))).toHaveLength(0);
+    test('import しない prod（新しく立てる）なら api.smalruby.app を smalruby.app のゾーンに書く', () => {
+        // 委任の NS はもう無いので、ゾーンの中の api の A を作れる。
+        synth({}, 'prod').hasResourceProperties('AWS::Route53::RecordSet', {
+            HostedZoneId: 'ZPARENT',
+            Name: 'api.smalruby.app.',
+            Type: 'A',
+        });
     });
 
-    test('カスタムドメインを import するとき（prod）は、どちらのゾーンにも書かない', () => {
+    test('カスタムドメインを import するとき（prod）は、どのゾーンにも書かない', () => {
         const template = synth(
             {
                 IMPORT_EXISTING_CUSTOM_DOMAIN: 'true',
@@ -121,7 +122,14 @@ describe('SmalrubyApiStack の親のゾーンのレコード', () => {
         expect(Object.values(template.findResources('Custom::AWS'))).toHaveLength(0);
     });
 
-    test('カスタムドメインを使わなければ、どちらのゾーンにも書かない', () => {
+    test('古い ROUTE53_PARENT_ZONE_NAME はもう読まない', () => {
+        synth({ ROUTE53_PARENT_ZONE_NAME: 'example.com' }).hasResourceProperties(
+            'AWS::Route53::RecordSet',
+            { HostedZoneId: 'ZPARENT', Name: 'stg.api.smalruby.app.', Type: 'A' },
+        );
+    });
+
+    test('カスタムドメインを使わなければ、どのゾーンにも書かない', () => {
         const template = synth({ SMALRUBY_API_CUSTOM_DOMAIN: 'false' });
         expect(Object.values(template.findResources('AWS::Route53::RecordSet'))).toHaveLength(0);
         expect(Object.values(template.findResources('Custom::AWS'))).toHaveLength(0);

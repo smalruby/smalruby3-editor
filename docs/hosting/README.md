@@ -129,9 +129,33 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 `api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin・mesh-v2 など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
 
-1. 各スタックが、子のゾーン（`ROUTE53_PARENT_ZONE_NAME`）の ALIAS に加えて、親のゾーン `smalruby.app`（`ROUTE53_EXTRA_ZONE_NAME`。既定 `smalruby.app`、`false` で書かない）にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品 `infra/shared/extra-zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
+1. 各スタックが、子のゾーンの ALIAS に加えて、親のゾーン `smalruby.app` にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品。いまは `infra/shared/zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
 2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。mesh-v2（AppSync）の証明書は us-east-1 にあるので、そのリージョンで読む（部品の `certificateRegion`）。
 3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が手元から出す）。
+4. 委任を消したあと、API 系のスタック（rubytee-relay・classroom・bug-report・admin・mesh-v2・smalruby-api）を `smalruby.app` のゾーンだけにする（下の「スタックを `smalruby.app` のゾーンだけにする」）。そのあとで子のゾーンを消す。
+
+#### スタックを `smalruby.app` のゾーンだけにする
+
+- ドメイン名の土台は `API_BASE_DOMAIN`（既定 `api.smalruby.app`）、レコードを書くゾーンは `ROUTE53_ZONE_NAME`（既定 `smalruby.app`）。ドメイン名とゾーン名を別に決める。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない（`.env.<stage>` に残っていても害は無い。消してよい）。studuino-hex は smalruby-api のドメインに mapping を足すだけなので、`API_BASE_DOMAIN` だけを読む。
+- 1 で親に書いた ALIAS と検証 CNAME を**本線にする**。コンストラクトの id を `ExtraZoneRecords` のまま残し、論理 ID を引き継ぐ。id を変えると、CloudFormation が同じ名前のレコードを新しく作ろうとして「already exists」で落ちる。検証 CNAME を消すと、証明書の更新が通らなくなる。
+- 証明書は `smalruby.app` のゾーンで検証し直す。検証の `HostedZoneId` が変わるので**証明書は置き換え**になる。新しい証明書の検証 CNAME は、同じドメインなので名前も値も前と同じで、親のゾーンにもうある（ACM は UPSERT する）。カスタムドメインは、証明書の ARN の更新だけで済む（置き換えにならない）。mesh-v2 の証明書（us-east-1 の `DnsValidatedCertificate`）も、カスタムリソースの更新で新しい証明書を作り、古いものを消す。
+- 子のゾーンの ALIAS（`ApiAliasRecord`）は消える。委任はもう無いので、応答には影響しない。
+
+**`cdk diff` に出るもの**（スタックごと。これ以外が出たら止める）:
+
+- `[-] AWS::Route53::RecordSet ApiAliasRecord`（子のゾーンの ALIAS の削除）
+- `AWS::CertificateManager::Certificate ApiCertificate` の置き換え（mesh-v2 は `ApiCertificate` のカスタムリソースの更新）
+- `AWS::ApiGatewayV2::DomainName`（mesh-v2 は `AWS::AppSync::DomainName`）の証明書 ARN の更新
+- `Custom::AWS`（`CertificateValidationLookup`）の更新（読む証明書の ARN が変わる）
+- `ExtraZoneRecords` の `ApiAliasRecord` と `CertificateValidationRecord` は**変わらない**こと
+
+**出し方**（削除・置き換えを含むので `Deploy Infra` は prod で止まる。人間が手元から出す）:
+
+1. stg は develop へのマージで `Deploy Infra` が出す（stg は削除・置き換えでも止まらない）。出たら、各スタックのカスタムドメインに `curl -sI` して応答があること、`aws acm list-certificates` で新しい証明書が `ISSUED` で `InUse` なことを確かめる。
+2. prod は **21:00〜翌 7:00** に、ホスト用の clone から **1 スタックずつ** `npx cdk diff --context stage=prod` で上の差分だけなことを確かめてから `npx cdk deploy --context stage=prod` を出す。mesh-v2 を含むので、平日の日中は develop へマージしない。
+3. 1 スタック出すたびに、そのカスタムドメインが応答すること（mesh-v2 は `dig graphql.api.smalruby.app A +short` と、エディタでメッシュにつながること）を確かめてから次へ進む。
+4. smalruby-api の prod（`api.smalruby.app`）は import しているので、CDK はレコードも証明書も持たない。差分は出ない。
+5. 新しく立てるスタック（新しい stage）では、ACM が先に検証 CNAME を作るので、`ROUTE53_MANAGE_VALIDATION_RECORD=false` にする（スタックで持とうとすると「already exists」で落ちる）。
 
 #### `api.smalruby.app` そのもの（smalruby-api の prod）
 
