@@ -349,13 +349,18 @@ export class SmalrubyWebHostingStack extends cdk.Stack {
             ttl: cdk.Duration.seconds(SITE_N_BATO_A_TTL_SECONDS),
         });
         // api. と preview. はそれぞれ別のゾーンへの委任を、いまの NS のまま写す。
+        // RETAIN にしておく（#2881）。委任を消す段では、人間が 1 つの変更バッチで「NS を消す」と
+        // 「同じ名前の A / AAAA を作る」を同時に出す（引けない時間を作らないため。CloudFormation では
+        // 同時にできない）。そのあとで定義を消しても、CloudFormation が消えた NS を消そうとして
+        // 失敗しないようにする。
         for (const { name, id, nameServers } of SITE_DELEGATIONS) {
-            new route53.NsRecord(this, id, {
+            const delegation = new route53.NsRecord(this, id, {
                 zone,
                 recordName: name,
                 values: nameServers,
                 ttl: cdk.Duration.seconds(SITE_DELEGATION_TTL_SECONDS),
             });
+            delegation.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
         }
 
         new cdk.CfnOutput(this, 'SiteHostedZoneId', {

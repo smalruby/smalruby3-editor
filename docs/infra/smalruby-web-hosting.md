@@ -155,9 +155,12 @@ stg のスタックは `smalruby.app` のゾーン（prod のスタックの `Si
 | `preview.smalruby.app` | A / AAAA | — | **置かない** | 親に同じ名前の委任（NS）があるあいだ、Route 53 は同じ名前に A / AAAA を置かせない。委任を消す段（#2881）で、委任を消すのと同じ流れで親に作る（子のゾーンだけにする段はそのあとなので、そこまで待つと引けない時間ができる） |
 
 - 親に `preview` の委任があるあいだ、親に置いた `x.preview.smalruby.app` は応答されない（委任が勝つ）ので、いまの配信には何も起きない。
-- 委任を消す段の注意: A / AAAA を親に作れるのは委任の NS を消したあと。NS は prod のスタック（`SITE_DELEGATIONS`）、
-  配信は stg のスタックにあるので、どちらか一方のデプロイのあいだ `preview.smalruby.app` が引けない時間ができうる。
-  手で順に（NS を消す → すぐ A / AAAA を作る）行うか、A / AAAA を prod のスタックに CloudFront のドメイン名で書くかを、その段で決める。
+- 委任を消す段（#2881）の決め: A / AAAA を親に作れるのは委任の NS を消したあと。CloudFormation では「消す」と「作る」を
+  同時に出せず、あいだに `preview.smalruby.app` が引けない時間ができる。そこで、`api` と同じく**人間が 1 つの変更バッチで**
+  「`preview.smalruby.app` の NS を DELETE」と「A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）を CREATE」を出す
+  （`docs/hosting/README.md` の段 12）。委任の NS（`SITE_DELEGATIONS`）はそのために `RemovalPolicy.RETAIN` にしてあり、
+  手で消したあとで定義を消しても、CloudFormation は消えた NS を消しに行かない（管理から外すだけ）。
+  親の A / AAAA は、子のゾーンをやめる段（#2883）で stg のスタックに持たせるまで、CDK の外に置く。
 - 証明書の検証レコードは、ドメインとアカウントで決まる。証明書を作り直しても値は変わらないが、変わったときは定数も直す。
 
 ### CI 用 IAM ロール（GitHub OIDC）
