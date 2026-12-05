@@ -1,0 +1,112 @@
+/* eslint-env jest */
+// アーテックロボのメニューの「つないで動かす／書きこんで動かす」の 2 択と、メニューバー・旗の横の札 (#2868)。
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import { StuduinoFlagChip } from '../../../src/components/studuino-flag-chip/studuino-flag-chip.jsx';
+import {
+    StuduinoModeChip,
+    StuduinoModeMenuItems,
+} from '../../../src/components/studuino-mode-menu/studuino-mode-menu.jsx';
+import en from '../../../src/locales/en';
+
+const withIntl = (node) => (
+    <IntlProvider locale="en" messages={en}>
+        {node}
+    </IntlProvider>
+);
+
+const renderMenu = (props) => {
+    const handlers = {
+        onChooseMode: jest.fn(),
+        onOpenPortSettings: jest.fn(),
+    };
+    render(
+        withIntl(
+            <ul>
+                <StuduinoModeMenuItems studuinoMode={false} {...handlers} {...props} />
+            </ul>,
+        ),
+    );
+    return handlers;
+};
+
+describe('StuduinoModeMenuItems', () => {
+    test('shows the two ways to run with a one-line description each', () => {
+        renderMenu();
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-normal')).toHaveTextContent('Run while connected');
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-normal')).toHaveTextContent(
+            'Keep Studuino connected to the computer with USB and run it with blocks',
+        );
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-studuino')).toHaveTextContent('Write and run');
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-studuino')).toHaveTextContent(
+            'Write the program to Studuino. It runs even after you unplug the USB cable',
+        );
+    });
+
+    test('marks the current way (not by color only)', () => {
+        renderMenu({ studuinoMode: true });
+        const radio = (testId) => within(screen.getByTestId(testId)).getByRole('menuitemradio');
+        expect(radio('menu-smalrubot-s1-mode-studuino')).toHaveAttribute('aria-checked', 'true');
+        expect(radio('menu-smalrubot-s1-mode-normal')).toHaveAttribute('aria-checked', 'false');
+    });
+
+    test('choosing a way passes whether it is the Studuino mode', () => {
+        const { onChooseMode } = renderMenu();
+        fireEvent.click(screen.getByTestId('menu-smalrubot-s1-mode-studuino'));
+        expect(onChooseMode).toHaveBeenLastCalledWith(true);
+        fireEvent.click(screen.getByTestId('menu-smalrubot-s1-mode-normal'));
+        expect(onChooseMode).toHaveBeenLastCalledWith(false);
+    });
+
+    test('the port settings item follows the mode', () => {
+        const { onOpenPortSettings } = renderMenu();
+        expect(screen.getByTestId('menu-smalrubot-s1-port-settings')).toHaveTextContent('Check Ports');
+        fireEvent.click(screen.getByTestId('menu-smalrubot-s1-port-settings'));
+        expect(onOpenPortSettings).toHaveBeenCalled();
+    });
+
+    test('does not hold the firmware item (it is in the connection window for teachers)', () => {
+        renderMenu({ studuinoMode: true });
+        expect(screen.getByTestId('menu-smalrubot-s1-port-settings')).toHaveTextContent('Port Settings');
+        expect(screen.queryByTestId('menu-smalrubot-s1-flash-firmware')).toBeNull();
+        expect(screen.queryByText(/firmware/i)).toBeNull();
+    });
+});
+
+describe('StuduinoModeMenuItems without Web Serial (iPad, Safari, Firefox)', () => {
+    test('does not offer the Studuino mode in the normal mode (writing needs Web Serial)', () => {
+        renderMenu({ webSerialSupported: false });
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-normal')).toBeInTheDocument();
+        expect(screen.queryByTestId('menu-smalrubot-s1-mode-studuino')).toBeNull();
+        expect(screen.getByTestId('menu-smalrubot-s1-port-settings')).toHaveTextContent('Check Ports');
+    });
+
+    test('a project in the Studuino mode can go back to the normal mode', () => {
+        const { onChooseMode } = renderMenu({ studuinoMode: true, webSerialSupported: false });
+        fireEvent.click(screen.getByTestId('menu-smalrubot-s1-mode-normal'));
+        expect(onChooseMode).toHaveBeenLastCalledWith(false);
+        const radio = within(screen.getByTestId('menu-smalrubot-s1-mode-studuino')).getByRole('menuitemradio');
+        expect(radio).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByTestId('menu-smalrubot-s1-port-settings')).toBeInTheDocument();
+    });
+});
+
+describe('StuduinoModeChip', () => {
+    test('shows the current way in the menu bar', () => {
+        const { rerender } = render(withIntl(<StuduinoModeChip studuinoMode={false} />));
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-chip')).toHaveTextContent('Run while connected');
+        rerender(withIntl(<StuduinoModeChip studuinoMode />));
+        expect(screen.getByTestId('menu-smalrubot-s1-mode-chip')).toHaveTextContent('Write and run');
+    });
+});
+
+describe('StuduinoFlagChip', () => {
+    test('is shown next to the green flag only in the Studuino mode', () => {
+        const { rerender } = render(withIntl(<StuduinoFlagChip studuinoMode={false} />));
+        expect(screen.queryByTestId('studuino-flag-chip')).toBeNull();
+        rerender(withIntl(<StuduinoFlagChip studuinoMode />));
+        expect(screen.getByTestId('studuino-flag-chip')).toHaveTextContent('The flag writes to Studuino');
+    });
+});

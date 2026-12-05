@@ -71,8 +71,10 @@
     pointer-events: none;
 }
 
-/* Keep the flag, stop and mesh buttons together on the left of the stage header. */
+/* Keep the flag, stop and mesh buttons together on the left of the stage header.
+   min-width: 0 lets the Studuino flag chip get narrower on the small stage. */
 .controls-group {
     display: flex;
     align-items: center;
+    min-width: 0;
 }

@@ -175,9 +175,10 @@ const MOTOR_ICON_HEIGHT = 18;
  * @param {object} props - props.
  * @param {string} props.direction - 'normal' / 'reverse' / 'stop'。
  * @param {string} props.port - M1 または M2。
+ * @param {string} [props.testId] - data-testid（Studuino モードのパネルが自分の名前で付ける）。
  * @returns {React.ReactElement} 印の絵。
  */
-const MotorIcon = ({ direction, port }) => {
+const MotorIcon = ({ direction, port, testId }) => {
     const arrow = (
         <g fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5">
             <path d="M11 4 A7 7 0 1 1 4 11" />
@@ -189,7 +190,7 @@ const MotorIcon = ({ direction, port }) => {
             aria-hidden="true"
             className={classNames(styles.motorIcon, styles[`motor-${direction}`])}
             data-icon={direction}
-            data-testid={`studuino-practice-board-motor-${port}-icon`}
+            data-testid={testId || `studuino-practice-board-motor-${port}-icon`}
             height={MOTOR_ICON_HEIGHT}
             viewBox="0 2 22 18"
             width={MOTOR_ICON_WIDTH}
@@ -205,6 +206,7 @@ const MotorIcon = ({ direction, port }) => {
 MotorIcon.propTypes = {
     direction: PropTypes.oneOf(MOTOR_DIRECTIONS).isRequired,
     port: PropTypes.string.isRequired,
+    testId: PropTypes.string,
 };
 
 /**
@@ -236,9 +238,10 @@ ServoNeedle.propTypes = {
  * @param {Function} props.onTouch - 押した（true）・はなした（false）ときに呼ぶ。
  * @param {string} props.label - ボタンの文字。
  * @param {string} props.labelledBy - センサーの名前の要素の id。
+ * @param {string} [props.testId] - data-testid。
  * @returns {React.ReactElement} ボタン。
  */
-const TouchButton = ({ label, labelledBy, onTouch, pressed }) => {
+const TouchButton = ({ label, labelledBy, onTouch, pressed, testId = 'studuino-practice-board-touch-A2' }) => {
     const downRef = useRef(false);
     const press = useCallback(() => {
         if (downRef.current) return;
@@ -275,7 +278,7 @@ const TouchButton = ({ label, labelledBy, onTouch, pressed }) => {
             aria-describedby={labelledBy}
             aria-pressed={pressed}
             className={classNames(styles.touch, { [styles.touchDown]: pressed })}
-            data-testid="studuino-practice-board-touch-A2"
+            data-testid={testId}
             onBlur={release}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
@@ -295,6 +298,7 @@ TouchButton.propTypes = {
     labelledBy: PropTypes.string.isRequired,
     onTouch: PropTypes.func.isRequired,
     pressed: PropTypes.bool.isRequired,
+    testId: PropTypes.string,
 };
 
 const StuduinoPracticeBoard = ({
@@ -522,4 +526,6 @@ StuduinoPracticeBoard.propTypes = {
     touchPressedValue: PropTypes.number.isRequired,
 };
 
+// Studuino モードの練習用の基板のパネル（studuino-mode-practice-board.jsx）も使う
+export { MotorIcon, ServoNeedle, TouchButton };
 export default StuduinoPracticeBoard;
