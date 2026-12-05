@@ -164,6 +164,9 @@ bin/bot-token --whoami                         # app=... / installation token ok
 - 乗っ取りを疑ったら、**すぐに**（`.claude/rules/host-handoff.md` の「取られたときの事後対応」）。
 - そうでなくても、**定期的に**（目安は 90 日ごと。コンテナの読むだけの PAT の期限と同じ日にそろえる）。
 
+鍵は開発者ごとに別の 1 本を使う（下の「ほかの開発者に鍵を渡す」）。この節の手順は、App の持ち主が自分の鍵を替えるときのもの。
+ほかの開発者の鍵を替えるときは、下の節の手順で新しい鍵を渡してから、古い鍵を消す。
+
 手順（1・2・4 はホストで人間が行う）:
 
 1. GitHub → Settings → Developer settings → GitHub Apps → `smalruby3-editor-bot` → Private keys →
@@ -199,6 +202,82 @@ bin/bot-token --whoami                         # app=... / installation token ok
 
 > `bin/bot-token` は **共有 git 設定を変更しない**。Bot 名義のコミット/push は `bin/bot-git`
 > を使う（その実行限りで Bot を注入。詳細は上記「使い方」）。
+
+## ほかの開発者に鍵を渡す（人ごとに別の鍵）
+
+smalruby3-editor で、App の持ち主のほかの開発者も自分の autopilot を動かすときの決まり（2026-12-05 に人間と決めた）。
+
+### 方針
+
+- **同じ App（`smalruby3-editor-bot`）の鍵を、開発者ごとに 1 本ずつ作る。** 同じ鍵を 2 人以上で使わない。
+  GitHub App は鍵を複数持てるので、Bot の名前・App ID・Installation ID はみんな同じで、鍵だけが違う。
+- **鍵は、相手の SSH の公開鍵で暗号化して渡す**（[age](https://github.com/FiloSottile/age)）。
+  平文の `.pem` を GitHub・チャット・メール・共有ドライブに置かない。
+- autopilot を使う開発者には、smalruby3-editor の **write の権限**を付ける。autopilot は write 以上の人の書き込みだけを
+  人間の指示として読み、develop のルールセットの Approve も write 以上の人でないと数えられない。
+- 各開発者の daemon は、**自分の GitHub の login を担当にして**動かす（`AUTOPILOT_ASSIGNEE`。
+  `docs/autopilot/README.md` の「enroll モデル」）。daemon は自分が担当の Issue だけを処理するので、同じ Project で取り合わない。
+
+### なぜ人ごとに別の鍵か
+
+| 案 | 漏れたとき・人が抜けるとき | ほかに |
+|---|---|---|
+| **人ごとに別の鍵（採用）** | その人の鍵だけを消せばよい。ほかの人の autopilot は止まらない | コードを変えなくてよい |
+| 同じ鍵を配る | 全員の鍵を替える。誰の手元から漏れたかも分からない | いちばん簡単 |
+| 人ごとに別の App | その人の App を消せばよい | 誰が書いたかが GitHub で分かる。かわりに、autopilot に書きこんである Bot の名前と id（`phases.js` の `AUTOPILOT_BOT_LOGIN`・`bin/bot-git`）を、複数の Bot に対応させる直しが要る。インストールには org の持ち主の承認が要る |
+
+**手放すもの**: GitHub の上では、どの開発者の autopilot が書いたかを区別できない（どれも `smalruby3-editor-bot[bot]` になる）。
+GitHub の鍵の一覧には、鍵の指紋（SHA256）と作った日しか出ない。そこで App の持ち主は、**どの指紋を誰に渡したか**の台帳を、
+リポジトリの外（ホストのパスワード管理など）に持つ。台帳はこのリポジトリ・Issue・PR に書かない。
+
+### 渡す手順
+
+開発者（受け取る人）が、ホストで先にすること:
+
+1. SSH の公開鍵（Ed25519 か RSA）を GitHub に登録しておく（`https://github.com/<login>.keys` に出る）。
+2. その公開鍵の指紋を、**GitHub 以外の道**（対面・電話・いつも使うチャット）で App の持ち主に伝える:
+   ```bash
+   ssh-keygen -lf ~/.ssh/id_ed25519.pub
+   ```
+
+App の持ち主が、ホストですること:
+
+3. GitHub の Settings → Collaborators で、開発者に write の権限を付ける。
+4. GitHub → Settings → Developer settings → GitHub Apps → `smalruby3-editor-bot` → Private keys → **Generate a private key**。
+   画面に出る新しい鍵の指紋・渡す相手・作った日を、台帳に書く。
+5. 相手の公開鍵を取り、指紋が 2 で聞いたものと同じかを確かめる（ちがえば渡さない）:
+   ```bash
+   curl -s https://github.com/<login>.keys > recipient.pub
+   ssh-keygen -lf recipient.pub
+   ```
+6. 暗号化し、平文の鍵を消す（持ち主の手元にも、相手の平文の鍵を残さない）:
+   ```bash
+   age -R recipient.pub -o bot-key-<login>.pem.age <ダウンロードした .pem>
+   rm <ダウンロードした .pem>
+   ```
+7. `bot-key-<login>.pem.age` を相手に渡す。暗号化してあるので、渡す道は問わない。
+
+開発者が、ホストですること（コンテナの中ではしない。SSH の秘密鍵はホストにだけある）:
+
+8. 復号して置く:
+   ```bash
+   mkdir -p ~/.config/smalruby-bot && chmod 700 ~/.config/smalruby-bot
+   age -d -i ~/.ssh/id_ed25519 -o ~/.config/smalruby-bot/private-key.pem bot-key-<login>.pem.age
+   chmod 600 ~/.config/smalruby-bot/private-key.pem && rm bot-key-<login>.pem.age
+   ```
+9. `~/.config/smalruby-bot/config` を、上の「セットアップ手順」の 1 と同じ値で作る（App ID などは秘密ではない）。
+10. `.devcontainer/devcontainer.json` の mounts で、このディレクトリを **read-only** でコンテナに渡し、
+    コンテナで `bin/bot-token --whoami` を確かめる。
+11. autopilot は自分の login を担当にして起動する（`AUTOPILOT_ASSIGNEE=<login>`）。autopilot に任せる Issue は、自分を担当にする。
+
+### 替える・止める
+
+- **定期的に替える**: 鍵ごとに、渡した日から 90 日を目安に替える。持ち主が新しい鍵を作って上の 4〜8 で渡し、
+  相手が `bin/bot-token --whoami` で確かめたら、持ち主が古い鍵を消す（台帳の指紋で選ぶ）。
+- **漏れた疑いがあるとき**: その人の鍵だけを GitHub ですぐに消す。ほかの人の鍵はそのまま使える。
+  誰の鍵か分からないときは、全員の鍵を替える。そのあとは `.claude/rules/host-handoff.md` の「取られたときの事後対応」に従う。
+- **人が抜けるとき**: その人の鍵を消し、write の権限を外し、その人が担当の Issue の担当を替える。
+  その人の読むだけの PAT と Claude のログインは、本人が消す。
 
 ## セキュリティ / 注意
 
