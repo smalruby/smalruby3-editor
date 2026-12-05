@@ -446,8 +446,24 @@ describe('lesson courses', () => {
             explanation: null,
             wrongPlaceTip: null,
             steps: [
-                { title: null, target: 'palette', focus: null, blocks: null, spotlight: true, advanceOn: null },
-                { title: null, target: null, focus: null, blocks: 'move(10)', spotlight: false, advanceOn: null },
+                {
+                    title: null,
+                    target: 'palette',
+                    focus: null,
+                    blocks: null,
+                    ruby: null,
+                    spotlight: true,
+                    advanceOn: null,
+                },
+                {
+                    title: null,
+                    target: null,
+                    focus: null,
+                    blocks: 'move(10)',
+                    ruby: null,
+                    spotlight: false,
+                    advanceOn: null,
+                },
             ],
         });
     });
@@ -2523,7 +2539,9 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
             'gui.lessons.challenge.blocks-l0-click-block.step2',
         ]);
         const kinds = pages.filter((s) => s.focus).map((s) => s.focus.kind);
-        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS)));
+        // ルビータブの中のもの（行・▶・命令一覧のスイッチ）は Ruby のコースで使う
+        const rubyKinds = [HINT_FOCUS.RUBY_LINE, HINT_FOCUS.RUBY_RUN, HINT_FOCUS.RUBY_COMMAND_LIST];
+        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS).filter((k) => !rubyKinds.includes(k))));
         // ボタン 1 つの場所（タブ・旗・止める）は場所そのものを指す
         const buttons = pages.filter((s) => !s.focus).map((s) => s.target);
         expect(new Set(buttons)).toEqual(

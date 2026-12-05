@@ -58,6 +58,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
+| `ruby-toolbar` | div | ツールバー全体（レッスンのヒントが指す場所 `ruby-toolbar`） |
 | `ruby-toolbar-execute` | button | 実行/停止ボタン |
 | `ruby-toolbar-undo` | button | 元に戻す |
 | `ruby-toolbar-redo` | button | やり直す |
@@ -76,6 +77,9 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
+
+エディタ（Monaco）の包みは `ruby-editor`（div。`containers/ruby-tab.jsx`。レッスンのヒントが指す場所 `ruby-editor`。
+ルビータブと日本語タブの両方にある）。
 
 ### タブ (`gui.jsx`)
 
