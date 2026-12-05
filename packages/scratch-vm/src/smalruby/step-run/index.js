@@ -52,6 +52,7 @@ class StepRun {
         this._mode = RUN;
         this._thread = null;
         this._startBlock = null;
+        this._startRan = false;
         this._off = this._off.bind(this);
         runtime.on('PROJECT_STOP_ALL', this._off);
         runtime.on('PROJECT_RUN_STOP', this._off);
@@ -116,6 +117,7 @@ class StepRun {
         if (!thread) return false;
         this._thread = thread;
         this._startBlock = thread.peekStack();
+        this._startRan = false;
         this._setMode(STEPPING);
         return true;
     }
@@ -153,12 +155,18 @@ class StepRun {
         if (this._mode === PAUSED) return false;
         // Stepping.
         if (thread === this._thread) {
-            if (blockId === this._startBlock) return true;
+            // A block that waits (`wait(1)`) is run again and again: it is the same line. A loop with
+            // nothing in it (`loop do end`) comes back to its own block: that is its next line.
+            if (blockId === this._startBlock && !(this._startRan && thread.peekStackFrame().isLoop)) {
+                this._startRan = true;
+                return true;
+            }
             this._setMode(PAUSED);
             return false;
         }
-        if (!this._thread || hasEnded(this._thread)) {
-            // The followed thread has ended: the step is over.
+        if (!this._thread || hasEnded(this._thread) || !this.runtime.threads.includes(this._thread)) {
+            // The followed thread has ended, or was started over as a new thread (a message it
+            // receives again): the step is over.
             this._setMode(PAUSED);
             return false;
         }
@@ -173,7 +181,13 @@ class StepRun {
     _threadToFollow(prefer) {
         const threads = (this.runtime.threads || []).filter((thread) => !thread.updateMonitor && !hasEnded(thread));
         const last = this._thread;
-        if (last && threads.includes(last) && prefer(last)) return last;
+        if (last) {
+            // The same script, or the new thread it was started over as.
+            const same = threads.includes(last)
+                ? last
+                : threads.find((thread) => thread.target === last.target && thread.topBlock === last.topBlock);
+            if (same && prefer(same)) return same;
+        }
         const ranks = [
             (thread) => prefer(thread) && !isOnHat(this.runtime, thread),
             (thread) => prefer(thread),
@@ -190,6 +204,7 @@ class StepRun {
     _off() {
         this._thread = null;
         this._startBlock = null;
+        this._startRan = false;
         this._setMode(RUN);
     }
 

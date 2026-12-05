@@ -230,3 +230,58 @@ test('begin: a script without a hat stops before its first block', async (t) => 
     t.equal(value('vId'), 1, 's2 ran');
     t.end();
 });
+
+test('step: the followed script started over as a new thread ends the step', async (t) => {
+    const { vm, value, cat, ofCat } = await loadProject();
+    vm.greenFlag();
+    const stepRun = StepRun.of(vm.runtime);
+    stepRun.pause();
+    steps(vm);
+    t.ok(stepRun.step(ofCat));
+    const followed = stepRun.followedThread;
+    // The hats start the scripts over (as a message received again does): new threads replace them.
+    vm.runtime.startHats('event_whenflagclicked');
+    t.notOk(vm.runtime.threads.includes(followed));
+    steps(vm, 3);
+    t.ok(stepRun.paused, 'the step is over');
+    t.equal(value('vId'), 0, 'the cat is stopped');
+    const w = value('wId');
+    steps(vm, 3);
+    t.equal(value('wId'), w, 'the other scripts are stopped too');
+    // The next step follows the new thread of the same script.
+    t.ok(stepRun.step(ofCat));
+    t.not(stepRun.followedThread, followed);
+    t.equal(stepRun.followedThread.target, cat);
+    t.equal(stepRun.followedThread.topBlock, 'hat');
+    t.end();
+});
+
+test('step: a loop with nothing in it stops on its own block again', async (t) => {
+    const { vm, value, cat, ofCat } = await loadProject();
+    cat.blocks.createBlock({
+        id: 'empty',
+        opcode: 'control_forever',
+        next: null,
+        parent: null,
+        inputs: {},
+        fields: {},
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 0,
+    });
+    // The stage script (forever w += 1) and the empty loop of the cat.
+    vm.runtime.toggleScript('stageHat', { target: vm.runtime.getTargetForStage() });
+    vm.runtime.toggleScript('empty', { target: cat, stackClick: true });
+    const stepRun = StepRun.of(vm.runtime);
+    t.ok(stepRun.begin(ofCat));
+    t.equal(stepRun.followedThread.topBlock, 'empty');
+    steps(vm);
+    t.ok(stepRun.step(ofCat));
+    steps(vm, 3);
+    t.equal(stepRun.followedThread.peekStack(), 'empty');
+    const w = value('wId');
+    steps(vm, 3);
+    t.equal(value('wId'), w, 'the step is over: the stage script is stopped');
+    t.end();
+});
