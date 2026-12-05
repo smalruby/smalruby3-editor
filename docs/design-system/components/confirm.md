@@ -28,3 +28,34 @@
 - 取り消せない操作の確認は、この吹き出し（`ConfirmationPrompt`）か、ふつうのモーダル + 主ボタン・副ボタン（[`README.md`](README.md) の「独自の画面で使う形」）にする。
 - 紫の地の上のボタンは、決める方を白い地・紫の文字、やめる方を白い枠・白い文字にする（共通の `confirmation-prompt.css` の形）。削除の確認のように同じ見た目にはしない。
 - フォーカスは紫の地の上なので、白い線 `outline: 2px solid $color-surface; outline-offset: 2px;` を `:focus-visible` で引く（白は紫に対して 4.7:1。上流のプロジェクトの題名の欄の白 25% の輪は 1.56:1 で足りないので使わない。[`README.md`](README.md) の「フォーカス」）。
+
+## クラス管理の確認
+
+スモウルビー独自。クラス管理（先生の画面）で「〜しますか？」と聞くときは、場面で次の 2 つの形を使い分ける。お手本は Google Classroom の確認のダイアログ。ブラウザの `confirm()` は使わない。
+
+| 場面 | 形 | 部品 | 例 |
+|---|---|---|---|
+| **画面を離れる・取り消せない・外のサイトへ出る** | **確認のダイアログ**（画面の中央・後ろを灰色でおおう） | `classroom-modal/classroom-confirm-dialog.jsx` の `ClassroomConfirmDialog` | カードの ⋮ からのアーカイブ（[`0230-class-card-archive-confirm.png`](../../classroom/screenshots/0230-class-card-archive-confirm.png)）、みんなの課題の補足資料を開く |
+| **フォームの中で、押したボタンのすぐ近くで聞く** | **オレンジの枠**（その場に淡いオレンジの枠が開く） | `classroom-modal.css` の `.confirm-note` | クラスの設定のアーカイブ（[`0215-class-archive-confirm.png`](../../classroom/screenshots/0215-class-archive-confirm.png)）、課題詳細の ✕ の「変更を破棄しますか？」 |
+
+- **枠も動きもなく文字が置きかわる形は使わない。** 押したあとに何が起きたか分からないため（みんなの課題の補足資料で、リリース確認で人間が NG にした形）。
+
+### 確認のダイアログの組み立て
+
+| 部分 | 決まり | トークン |
+|---|---|---|
+| 後ろのおおい | 画面全体（`position: fixed`）を灰色の青でおおう | `$color-dialog-backdrop` |
+| 箱 | 幅 448px（狭い画面では画面の幅 - 2rem まで）・白・角丸 0.5rem・影・余白 上下 1.25rem 左右 1.5rem | `$size-dialog-width`・`$color-surface`・`$radius-medium`・`$shadow-dialog`・`$space-dialog` |
+| 問い（上） | 「〜しますか？」。17px の太字。ダイアログの名前（`aria-labelledby`） | `$font-size-heading-small`・`$font-weight-bold` |
+| 説明（問いの下） | 何が起きるか・どこへ行くか。14px | `$font-size-medium` |
+| ボタン（右下） | 左に［キャンセル］（副ボタン）、右に決める方（主ボタン・青）。取り消せない削除は決める方を赤（`confirmVariant="danger"`・クラス管理の R4）。アーカイブのように元に戻せるものは青 | [`buttons.md`](buttons.md) の「クラス管理のボタン」 |
+| フォーカス | 開いたときに決める方にフォーカス | |
+| 閉じ方 | Esc と［キャンセル］で閉じる。Esc は、フォーカスがどこにあっても（後ろのおおいを押したあとでも）ダイアログだけを閉じ、後ろのクラス管理のモーダルへ届けない。閉じたら、開いたボタンへフォーカスを戻す。処理中は両方のボタンが押せず、Esc でも閉じない | |
+| 動き | 後ろのおおいがふわっと出て、箱が少し大きくなりながら出る（0.15 秒）。`prefers-reduced-motion: reduce` では動かさない | `$motion-confirm` |
+| 外のサイトへ出る | 決める方は新しいタブで開くリンク（`confirmHref`）。外部リンクのアイコンを付け、押したらダイアログも閉じる。説明に開く先の名前（例: docs.google.com）を出す | [`buttons.md`](buttons.md) の「外部リンクのアイコン」 |
+
+### オレンジの枠の決まり
+
+- 地 `$color-confirm-background`・文字 `$color-confirm-text`・角丸 `$radius-medium`（[`../tokens.md`](../tokens.md)）。並び（余白・幅）は各画面のクラスで決める。
+- 出てくるときに、上から高さが開く短い動き（0.15 秒・`$motion-confirm`）を付け、何が起きたかを分かるようにする。`prefers-reduced-motion: reduce` では動かさない。
+- 赤は使わない。取り消せない操作の確定のボタンだけを赤にする（クラス管理の R4）。
