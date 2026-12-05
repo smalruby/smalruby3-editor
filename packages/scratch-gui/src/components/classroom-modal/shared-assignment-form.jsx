@@ -94,6 +94,8 @@ const SharedAssignmentForm = ({
 }) => {
     const intl = useIntl();
     const gradesLabelId = useId();
+    // 読み上げ向けに、誤りのある URL の欄からエラーの文を指す（aria-describedby・#3015）。
+    const urlErrorId = useId();
     // 表示名・所属の初期値（#3013）: 編集する投稿の値 → この端末で前に共有したときの値
     // → 自分の過去の投稿の値。どれも無ければ空。
     const savedProfile = detectSharedAuthorProfile();
@@ -226,11 +228,18 @@ const SharedAssignmentForm = ({
             lessons: lessonCount || noneValue,
             tags: parsedTags.length > 0 ? parsedTags.join(', ') : noneValue,
             // 閉じたままでも、https でない URL が入っていることが分かるようにする。
-            url: urlLooksValid
-                ? supplementUrl.trim()
-                    ? intl.formatMessage(messages.urlSet)
-                    : noneValue
-                : intl.formatMessage(messages.urlError),
+            url: urlLooksValid ? (
+                supplementUrl.trim() ? (
+                    intl.formatMessage(messages.urlSet)
+                ) : (
+                    noneValue
+                )
+            ) : (
+                // 誤りの部分だけを $color-error にする（#3015）。
+                <span className={styles.sharedFormAdvancedError} data-testid="shared-form-advanced-summary-url-error">
+                    {intl.formatMessage(messages.urlError)}
+                </span>
+            ),
             affiliation: authorAffiliation.trim() || noneValue,
         },
     );
@@ -476,6 +485,8 @@ const SharedAssignmentForm = ({
                             />
                         </FieldLabel>
                         <input
+                            aria-describedby={urlLooksValid ? null : urlErrorId}
+                            aria-invalid={urlLooksValid ? null : true}
                             data-testid="shared-form-url"
                             disabled={isLoading}
                             maxLength={500}
@@ -496,7 +507,11 @@ const SharedAssignmentForm = ({
                             />
                         </span>
                         {urlLooksValid ? null : (
-                            <span className={styles.sharedFormUrlError} data-testid="shared-form-url-error">
+                            <span
+                                className={styles.sharedFormUrlError}
+                                data-testid="shared-form-url-error"
+                                id={urlErrorId}
+                            >
                                 {intl.formatMessage(messages.urlError)}
                             </span>
                         )}

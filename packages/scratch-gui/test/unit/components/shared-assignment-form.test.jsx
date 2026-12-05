@@ -225,6 +225,32 @@ describe('SharedAssignmentForm (issue #1069)', () => {
         expect(byTestId('shared-form-advanced')).not.toHaveAttribute('open');
     });
 
+    test('marks the supplement URL input invalid and points it at the error text (#3015)', () => {
+        renderForm();
+        const input = byTestId('shared-form-url');
+        expect(input).not.toHaveAttribute('aria-invalid');
+        expect(input).not.toHaveAttribute('aria-describedby');
+        fireEvent.change(input, { target: { value: 'http://example.com' } });
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        const errorId = input.getAttribute('aria-describedby');
+        expect(errorId).toBeTruthy();
+        expect(document.getElementById(errorId)).toBe(byTestId('shared-form-url-error'));
+        fireEvent.change(input, { target: { value: 'https://example.com' } });
+        expect(input).not.toHaveAttribute('aria-invalid');
+        expect(input).not.toHaveAttribute('aria-describedby');
+        expect(byTestId('shared-form-url-error')).toBeNull();
+    });
+
+    test('only the wrong part of the folded summary is marked as an error (#3015)', () => {
+        renderForm();
+        expect(byTestId('shared-form-advanced-summary-url-error')).toBeNull();
+        fireEvent.change(byTestId('shared-form-url'), { target: { value: 'http://example.com' } });
+        const part = byTestId('shared-form-advanced-summary-url-error');
+        expect(part).toHaveTextContent('must start with https://');
+        expect(byTestId('shared-form-advanced-summary')).toContainElement(part);
+        expect(byTestId('shared-form-advanced-summary').textContent).toContain('Lessons:');
+    });
+
     test('a non-https URL is visible on the folded summary too', () => {
         renderForm();
         fireEvent.change(byTestId('shared-form-url'), { target: { value: 'http://example.com' } });

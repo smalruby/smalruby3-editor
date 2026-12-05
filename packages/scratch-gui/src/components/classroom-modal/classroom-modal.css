@@ -408,7 +408,7 @@ $teacher-screen-padding-top: $space-small;
 
 /* 赤は保存に失敗して対処が要るときだけ（R4）。 */
 .assignment-name-save-error {
-    color: #d32f2f;
+    color: $color-error;
 }
 
 /* 参加コードカード (redesign): 右カラム。コードと 3 つのボタンを 1 つの
@@ -1036,7 +1036,7 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .passcode-error {
-    color: hsla(10, 80%, 42%, 1);
+    color: $color-error;
     font-size: 0.85rem;
     margin: 0.3rem 0;
 }
@@ -1197,7 +1197,7 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .error-text {
-    color: #ff6680;
+    color: $color-error;
     font-size: 0.85rem;
     margin-top: 0.5rem;
 }
@@ -1372,7 +1372,7 @@ $teacher-screen-padding-top: $space-small;
 
 .kick-request-dialog-error {
     margin-top: 0.5rem;
-    color: #d32f2f;
+    color: $color-error;
     font-size: 0.85rem;
 }
 
@@ -1404,10 +1404,10 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* エラーの枠（参加できなかったときなど）。何が起きて何をすればよいかを、見出しと本文で言う。
-   見出しの赤は地に 7.5:1、本文は $color-text */
+   見出しの赤は地に 7.3:1、本文は $color-text */
 .error-box {
-    background-color: #fff1f2;
-    border: 1px solid #f2a7ac;
+    background-color: $color-error-background;
+    border: 1px solid $color-error-border;
     border-radius: $radius-medium;
     padding: 0.625rem 0.875rem;
     margin-top: 0.75rem;
@@ -1415,7 +1415,7 @@ $teacher-screen-padding-top: $space-small;
 
 .error-box-title {
     font-weight: $font-weight-bold;
-    color: #a1121b;
+    color: $color-error-strong;
     font-size: $font-size-medium;
     margin-bottom: 0.15rem;
 }
@@ -4238,6 +4238,11 @@ $seat-tile-min: 36px;
     box-sizing: border-box;
 }
 
+/* 誤りのある入力欄は枠を赤にする（aria-invalid と同じ条件・#3015）。 */
+.shared-form input[aria-invalid='true'] {
+    border-color: $color-error;
+}
+
 .shared-form input::placeholder {
     color: $color-text-muted;
 }
@@ -4356,7 +4361,12 @@ $seat-tile-min: 36px;
 .shared-form-url-error {
     font-size: $font-size-small;
     font-weight: bold;
-    color: $color-text;
+    color: $color-error;
+}
+
+/* 「詳しい設定」の 1 行の要約の中の誤り（https でない URL）は、その部分だけ赤にする（#3015）。 */
+.shared-form-advanced-error {
+    color: $color-error;
 }
 
 /* CC BY の同意: ふつうのチェックボックスと説明（注意の色の地を使わない・R4）。 */
@@ -5507,6 +5517,11 @@ $seat-tile-min: 36px;
     text-align: center;
     border: 2px solid #4c97ff;
     border-radius: 6px;
+}
+
+/* 誤りのある番号の欄は枠を赤にする（aria-invalid と同じ条件・#3015）。 */
+.seat-number-input[aria-invalid='true'] {
+    border-color: $color-error;
 }
 
 /* Heading and "Last time you were number 03" share one line so a 40-seat
