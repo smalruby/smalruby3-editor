@@ -129,4 +129,5 @@
 ## テスト
 
 - unit: `lambda/tests/handler-shared-assignments.test.ts`（API 25件）/ `shared-admin-lib.test.ts`（CLI 6件）/ GUI `shared-assignment-form/catalog/taxonomy/author-profile`（24件）
+- スクリーンショット: 0101〜0106 は `tools/playwright-verify/capture-assignment-sharing-docs.mjs`（1300×600・stg。各画面の R6 も測る。0105 の推薦の札は、作った投稿に応答で付けて見せる）
 - E2E: `tools/playwright-verify/verify-assignment-sharing.mjs`（共有 → カタログ → 取り込み → 自分の投稿の通し。`LOCALE=ja-JP` で日本語スクリーンショット）
