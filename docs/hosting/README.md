@@ -1,6 +1,8 @@
 # 本番 smalruby.app の配信（GitHub Pages → S3 + CloudFront）
 
-> **🆕 Smalruby 独自** — 本番のエディタ（`https://smalruby.app/`）をどこから、どう配信するか。いまの GitHub Pages から、AWS の S3 + CloudFront へ移す計画と手順。
+> **🆕 Smalruby 独自** — 本番のエディタ（`https://smalruby.app/`）をどこから、どう配信するか。GitHub Pages から AWS の S3 + CloudFront へ移した計画と手順。
+>
+> **いまの状態**: 段 11 まで済んだ。本番は S3 + CloudFront だけから配信し、CI は GitHub Pages へ出さない。`smalruby/smalruby.app` の Pages は無効にした（リポジトリ・組織の Verified domain・`_github-pages-challenge-smalruby` の TXT は残す）。
 
 この文書は「移す前の構成」「移した後の構成」「切り替えと戻し方」「キャッシュと PWA」「費用」「人間がやる作業」をまとめた設計書。進め方の単位（sub-issue）は親 Issue #1931 にある。配信基盤の CDK の細かい作りは [`docs/infra/smalruby-web-hosting.md`](../infra/smalruby-web-hosting.md)。
 
@@ -123,6 +125,30 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 🧱 は infra の変更（後方互換・develop 宛て・PR は `Refs`）。develop へマージすると `Deploy Infra` が stg → prod に出す（`.claude/rules/infra/development.md`）。**削除・置き換えを含む差分は自動では出ず、人間が手元から出す**。9 はレコードの値を変える更新（置き換えではない）なので、マージした時点で prod に出る。そのため 9 の PR は人間が夜間にマージする。
 
+### 段 12 のゾーンのまとめ方（二重に書く）
+
+`api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin・mesh-v2 など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
+
+1. 各スタックが、子のゾーン（`ROUTE53_PARENT_ZONE_NAME`）の ALIAS に加えて、親のゾーン `smalruby.app`（`ROUTE53_EXTRA_ZONE_NAME`。既定 `smalruby.app`、`false` で書かない）にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品 `infra/shared/extra-zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
+2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。mesh-v2（AppSync）の証明書は us-east-1 にあるので、そのリージョンで読む（部品の `certificateRegion`）。
+3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が手元から出す）。
+
+#### `api.smalruby.app` そのもの（smalruby-api の prod）
+
+smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり親にも書く。prod の `api.smalruby.app` は親に書かない。
+
+- `api.smalruby.app` は委任の名前そのもの。親の `smalruby.app` のゾーンに同じ名前の NS（委任）があるあいだは、同じ名前の A を作れない（Route 53 が NS と並べることを拒む）。
+- prod のカスタムドメイン・証明書・子のゾーンの A は CDK の外にある（スタックは import しているだけ・`.claude/rules/infra/smalruby-api.md`）。
+- 親の `api` の A（ALIAS）も、これまでどおり **CDK の外**で持つ。CDK に持たせると、委任を消す段の自動デプロイの順番（NS を消してから A を作る）に縛られ、そのあいだ `api.smalruby.app` が引けなくなる。
+
+そのため、**委任を消す段**で次を人間が行う（3 の段の手順に入れる）。
+
+1. 先に、子のゾーンにある prod の証明書の検証 CNAME（`_<…>.api.smalruby.app`。CDK の外で作ったもの）を親のゾーンへ写す。委任の下の名前なので、委任があるあいだも作れる（見えない変更）。`zone-merge-check.mjs` が写し漏れを出す。
+2. 親のゾーンで、**1 つの変更バッチ**（`aws route53 change-resource-record-sets`）として「`api.smalruby.app` の NS を DELETE」と「`api.smalruby.app` の A（ALIAS。向き先は子のゾーンの A と同じ API Gateway のリージョンのドメイン。`.env.prod` の `IMPORTED_REGIONAL_DOMAIN_NAME` / `IMPORTED_REGIONAL_HOSTED_ZONE_ID`）を CREATE」を出す。変更バッチは全部が通るか全部が通らないかなので、A の無い時間ができない。
+3. `dig @<smalruby.app の NS> api.smalruby.app A` で ALIAS の IP が返ること、`curl -sI https://api.smalruby.app/mesh-domain` が 200 を返すことを確かめる。
+
+`zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A の `MISSING` が 1 件だけ必ず出る（親では NS と並べられないため）。1 回目はこの 1 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
+
 ## DNS の切り替え（段 6）
 
 ### 前提
@@ -170,7 +196,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 - **急ぐとき**: Route 53 のコンソールで apex の A を GitHub Pages の 4 つの IP に戻し、AAAA を消す（TTL 300 なので数分で効く）。落ち着いたら段 9 の PR を revert して、CDK とコンソールの差をなくす。
 - **急がないとき**: 段 9 の PR を revert してマージする（`Deploy Infra` が prod に出す）。
-- GitHub Pages は段 11 まで止めないので、戻せばそのまま配信が続く。GitHub Pages の証明書は DNS が GitHub を向いている間しか更新されない（有効期限は 90 日）ので、戻すなら 2 か月以内に決める。
+- 段 11 で GitHub Pages を止めたので、DNS を戻すだけでは配信が戻らない。戻すには、`smalruby/smalruby.app` の Pages を有効にし、`build-and-deploy` に GitHub Pages への配置を足し直す必要がある。
 
 ### 戻れなくなる点
 
@@ -186,8 +212,8 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
   --child api.smalruby.app --child preview.smalruby.app --profile smalruby
 ```
 
-- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。
-- 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。Route 53 の API にはコンテナからも届く（`aws sso login` が要る）。
+- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。
+- 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
 - 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
 
 ## キャッシュ

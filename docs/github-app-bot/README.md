@@ -81,11 +81,13 @@ Organization permissions（GitHub Projects v2 を操作する場合のみ）:
 
 ## セットアップ手順（新しいコンテナ / worktree で再設定するとき）
 
-秘密はコンテナ内の `~/.config/smalruby-bot/` に置く（ホストへ rw マウントしない）。
+鍵（`private-key.pem`）と設定（`config`）は、ホストの `~/.config/smalruby-bot/` に置き、
+コンテナへは **read-only** でマウントする（rw にしない）。コンテナには AWS の認証は要らない
+（`aws sso login` も `bin/setup-aws-sso` もしない）。
 `docker compose run --rm app` 等のラッパーは付けず、コンテナ内で直接実行する
 （CLAUDE.md「Development Environment」参照）。
 
-1. 秘密の配置:
+1. 秘密の配置（ホストで）:
    ```bash
    mkdir -p ~/.config/smalruby-bot && chmod 700 ~/.config/smalruby-bot
    # private-key.pem を ~/.config/smalruby-bot/private-key.pem に置く（chmod 600）
@@ -130,7 +132,7 @@ Claude が Bot 名義で操作するときは、必ず `bin/bot-git` か `bin/bo
 
 ### トークンが取れないときは止まる
 
-AWS SSO のログインが切れるなどで `bin/bot-token` が失敗したとき、Bot の操作は**個人の名義で続けずに失敗する**。
+鍵のファイルが無い・GitHub で消した古い鍵のままになっているなどで `bin/bot-token` が失敗したとき、Bot の操作は**個人の名義で続けずに失敗する**。
 
 | コマンド | トークンが取れないとき |
 |---|---|
@@ -146,9 +148,34 @@ AWS SSO のログインが切れるなどで `bin/bot-token` が失敗したと�
 直し方:
 
 ```bash
-aws sso login --sso-session smalruby --use-device-code   # 出た URL をホストのブラウザで承認
-bin/bot-token --whoami                                   # app=... / installation token ok になれば回復
+ls -l ~/.config/smalruby-bot/private-key.pem   # 鍵があるか（mode 600）
+bin/bot-token --whoami                         # app=... / installation token ok になれば回復
 ```
+
+鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、人間が下の「鍵のローテーション」の手順で新しい鍵を置く。
+
+## 鍵のローテーション
+
+方針（2026-12-04 に人間と決めた）: Bot の秘密鍵は**ローカルのファイルに置き、取られることがあると受け入れる**。
+そのかわり、**すぐに替えられる**ようにしておく。
+
+いつ替えるか:
+
+- 乗っ取りを疑ったら、**すぐに**（`.claude/rules/host-handoff.md` の「取られたときの事後対応」）。
+- そうでなくても、**定期的に**（目安は 90 日ごと。コンテナの読むだけの PAT の期限と同じ日にそろえる）。
+
+手順（1・2・4 はホストで人間が行う）:
+
+1. GitHub → Settings → Developer settings → GitHub Apps → `smalruby3-editor-bot` → Private keys →
+   **Generate a private key**。
+2. ダウンロードした `.pem` を、ホストの `~/.config/smalruby-bot/private-key.pem` に置き、`chmod 600` にする。
+3. コンテナで、古いトークンのキャッシュを消して確かめる:
+   ```bash
+   rm -f ~/.cache/smalruby-bot/token.json && bin/bot-token --whoami
+   ```
+4. GitHub の同じ画面で、**古い鍵を消す**。
+
+> `bin/bot-token` が読むのは `private-key.pem` だけ。AWS Secrets Manager から読む経路は消した。
 
 ### `bin/bot-git` の仕組み
 
@@ -188,6 +215,8 @@ bin/bot-token --whoami                                   # app=... / installatio
 | 症状 | 原因 / 対処 |
 |---|---|
 | `bot-token: APP_ID not set` | `~/.config/smalruby-bot/config` が無い/未設定。上記セットアップ参照 |
+| `bot-token: private key not found at ...` | 鍵のファイルが無い。ホストの `~/.config/smalruby-bot/private-key.pem` に鍵を置く（上の「鍵のローテーション」） |
+| `401` で JWT が通らない | GitHub で消した古い鍵のまま。新しい鍵を置き、`rm -f ~/.cache/smalruby-bot/token.json` してから `bin/bot-token --whoami` |
 | `--installations` が空 | App が未 install。`smalruby3-editor` に install する |
 | push / commit が人間名義になった | `bin/bot-git` を使わず plain `git` で操作している。Bot 操作は必ず `bin/bot-git` 経由にする |
 | 人間の手動 git が Bot 名義になる | 共有 `.git/config` の `user.email` 等が Bot に書き換えられている（やってはいけない）。`git config --local --unset user.name; git config --local --unset user.email` で人間（global）に戻す |

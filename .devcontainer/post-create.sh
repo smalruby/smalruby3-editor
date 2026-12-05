@@ -59,43 +59,26 @@ if ! grep -q 'tmux new-session' "${BASH_PROFILE}" 2>/dev/null; then
     echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
 fi
 
-# ----- private の教材リポジトリ (/education) を Claude Code に渡す -----
-# /education があれば、対話で起動する claude に --add-dir /education を付け、
-# /education の CLAUDE.md と .claude/rules も読み込ませる (設定の
-# permissions.additionalDirectories では読み込まれないため、起動の引数で渡す)。
-# autopilot の worker は daemon が別のコマンドで起動するので、/education を見ない。
-CLAUDE_EDUCATION='
-# Claude Code: private の教材リポジトリ (/education) を追加ディレクトリにする
-if [[ -d /education ]]; then
-    export CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1
-    alias claude="claude --add-dir /education"
-fi'
+# ----- git クレデンシャル -----
+# コンテナには人間の書きこみの権限を置かない。push は Bot (bin/bot-git が自分のヘルパーを
+# 注入する) だけで行い、gh を git のクレデンシャルヘルパーにはしない。GH_TOKEN は公開リポジトリを
+# 読むだけの PAT なので、素の git push は失敗してよい。private の education は
+# コンテナに入れない (.claude/rules/education-content.md)。
 
-if ! grep -q 'add-dir /education' "${BASH_PROFILE}" 2>/dev/null; then
-    echo "${CLAUDE_EDUCATION}" >> "${BASH_PROFILE}"
-    echo "post-create: claude --add-dir /education configured in ${BASH_PROFILE}"
-fi
-
-# ----- git クレデンシャル (HTTPS push 認証) -----
-# ホストの ~/.gitconfig は読み取り専用バインドマウント (fakeowner ro) のため
-# `gh auth setup-git` (global 書き込み) は失敗する。代わりに repo-local 設定で
-# gh をクレデンシャルヘルパーに指定し、gh が持つ GH_TOKEN 認証を git push でも
-# 使い回す。これで URL へのトークン埋め込みが不要になり、git も gh API
-# (issue/PR) も同一トークンに一本化される。github.com 向けに限定するので
-# origin / upstream (どちらも github.com) の両方をカバーする。
-if command -v gh &>/dev/null; then
-    CRED_HELPER='!gh auth git-credential'
-    if [[ "$(git config --local --get credential.https://github.com.helper 2>/dev/null)" != "${CRED_HELPER}" ]]; then
-        git config --local credential.https://github.com.helper "${CRED_HELPER}"
-        echo "post-create: configured gh as git credential helper for github.com"
+# ----- プロキシだけを出口にする構成に合わせる (compose.yml・EPIC #2957) -----
+# 外へ出られるのは、名前で絞るプロキシの CONNECT 443 だけ。ssh (22) と素の http (80) は通らない。
+# - git の ssh の URL (git@github.com:...) は https に寄せる。~/.gitconfig はホストの
+#   read-only のマウントなので、システムの設定 (/etc/gitconfig) に書く。
+# - apt の取得元を https にする (Debian の既定は http://deb.debian.org)。
+git config --system --unset-all url."https://github.com/".insteadOf || true
+git config --system --add url."https://github.com/".insteadOf "git@github.com:"
+git config --system --add url."https://github.com/".insteadOf "ssh://git@github.com/"
+for f in /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list; do
+    if [[ -f "${f}" ]] && grep -q 'http://\(deb\|security\)\.debian\.org' "${f}"; then
+        sed -i 's#http://\(deb\|security\)\.debian\.org#https://\1.debian.org#g' "${f}"
+        echo "post-create: apt sources in ${f} now use https"
     fi
-    # private の教材リポジトリ (/education。マウントしたときだけ) にも同じ設定を入れる。
-    # 書くのは /education 自身の local 設定で、この repo の .git/config は変えない。
-    if [[ -d /education/.git ]] && [[ "$(git -C /education config --local --get credential.https://github.com.helper 2>/dev/null)" != "${CRED_HELPER}" ]]; then
-        git -C /education config --local credential.https://github.com.helper "${CRED_HELPER}"
-        echo "post-create: configured gh as git credential helper for /education"
-    fi
-fi
+done
 
 # ----- git / worktree セットアップ -----
 GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || echo "")

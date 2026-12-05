@@ -4,12 +4,19 @@
  * the school attributes (D5), the supplement URL with explicit guidance on
  * what belongs there (D4), the minimal author profile (D6), and the CC BY
  * 4.0 consent (D2).
+ *
+ * Layout (#2791): every field has a visible label (R1) and the placeholders
+ * are only examples. The fields a teacher rarely changes (lesson count, tags,
+ * supplement URL, author profile) are folded into「詳しい設定」, which shows
+ * their current values on one line while closed (R3), so［共有する］stays
+ * visible at 1300×600 (R6).
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import React, { useCallback, useId, useState } from 'react';
+import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL, gradesForLevel, parseTags } from '../../lib/shared-assignment-taxonomy.js';
 import { detectSharedAuthorProfile, persistSharedAuthorProfile } from '../../lib/shared-author-profile.js';
+import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 
 const schoolLevelMessages = {
@@ -35,6 +42,50 @@ const schoolLevelMessages = {
     },
 };
 
+const messages = defineMessages({
+    none: {
+        defaultMessage: 'none',
+        description: 'Value shown on the folded advanced settings when a field is empty',
+        id: 'gui.classroom.shared.noneValue',
+    },
+    authorMissing: {
+        defaultMessage: 'please enter',
+        description: 'Value shown on the folded advanced settings when the required display name is empty',
+        id: 'gui.classroom.shared.authorMissing',
+    },
+    urlSet: {
+        defaultMessage: 'set',
+        description: 'Value shown on the folded advanced settings when a supplement URL is entered',
+        id: 'gui.classroom.shared.urlSet',
+    },
+    urlError: {
+        defaultMessage: 'The URL must start with https://',
+        description: 'Error when the supplement URL is not https',
+        id: 'gui.classroom.shared.urlError',
+    },
+});
+
+/* 欄の名前（R1）。任意の欄には「（なくてもよい）」を添える。 */
+const FieldLabel = ({ children, optional }) => (
+    <span className={styles.sharedFormLabel}>
+        {children}
+        {optional ? (
+            <span className={styles.sharedFormOptional}>
+                <FormattedMessage
+                    defaultMessage="(optional)"
+                    description="Marker after the label of an optional field of the share form"
+                    id="gui.classroom.shared.optional"
+                />
+            </span>
+        ) : null}
+    </span>
+);
+
+FieldLabel.propTypes = {
+    children: PropTypes.node,
+    optional: PropTypes.bool,
+};
+
 const SharedAssignmentForm = ({
     selectedClassroom,
     initialValues,
@@ -45,6 +96,7 @@ const SharedAssignmentForm = ({
     submitLabel,
 }) => {
     const intl = useIntl();
+    const gradesLabelId = useId();
     const savedProfile = detectSharedAuthorProfile();
     // 編集モード (#1110: 限定公開 → 全体公開に広げる) では既存項目の値を
     // 初期値にする。新規共有では対象課題の名前から始める。
@@ -64,6 +116,9 @@ const SharedAssignmentForm = ({
         initial.authorAffiliation || savedProfile.authorAffiliation,
     );
     const [consent, setConsent] = useState(false);
+    // 表示名は必須なので、まだ無いときは「詳しい設定」を開いて始める（閉じたままだと
+    // ［共有する］が押せない理由が見えない）。
+    const [advancedOpen, setAdvancedOpen] = useState(() => !(initial.authorName || savedProfile.authorName));
 
     const handleTitleChange = useCallback((e) => setTitle(e.target.value), []);
     const handleSummaryChange = useCallback((e) => setSummary(e.target.value), []);
@@ -84,6 +139,7 @@ const SharedAssignmentForm = ({
     const handleAuthorNameChange = useCallback((e) => setAuthorName(e.target.value), []);
     const handleAffiliationChange = useCallback((e) => setAuthorAffiliation(e.target.value), []);
     const handleConsentChange = useCallback((e) => setConsent(e.target.checked), []);
+    const handleAdvancedToggle = useCallback((e) => setAdvancedOpen(e.currentTarget.open), []);
 
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const urlLooksValid = supplementUrl.trim() === '' || supplementUrl.trim().startsWith('https://');
@@ -136,17 +192,33 @@ const SharedAssignmentForm = ({
         ],
     );
 
+    const noneValue = intl.formatMessage(messages.none);
+    const parsedTags = parseTags(tagsText);
+    const advancedSummary = intl.formatMessage(
+        {
+            defaultMessage: 'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Display name: {author}',
+            description: 'Current values shown on the folded advanced settings of the share form (R3)',
+            id: 'gui.classroom.shared.advancedSummary',
+        },
+        {
+            lessons: lessonCount || noneValue,
+            tags: parsedTags.length > 0 ? parsedTags.join(', ') : noneValue,
+            // 閉じたままでも、https でない URL が入っていることが分かるようにする。
+            url: urlLooksValid
+                ? supplementUrl.trim()
+                    ? intl.formatMessage(messages.urlSet)
+                    : noneValue
+                : intl.formatMessage(messages.urlError),
+            author: authorName.trim()
+                ? [authorName.trim(), authorAffiliation.trim()].filter(Boolean).join(' / ')
+                : intl.formatMessage(messages.authorMissing),
+        },
+    );
+
     return (
         <form className={styles.sharedForm} data-testid="shared-form" onSubmit={handleSubmit}>
-            <h3 className={styles.sharedFormTitle}>
-                {heading || (
-                    <FormattedMessage
-                        defaultMessage="Share this assignment with teachers nationwide"
-                        description="Title of the shared assignment form"
-                        id="gui.classroom.shared.formTitle"
-                    />
-                )}
-            </h3>
+            {/* 共有の手順（teacher-share-step）は ✕ の行が見出しを持つので、見出しは渡されたときだけ出す。 */}
+            {heading ? <h3 className={styles.sharedFormTitle}>{heading}</h3> : null}
             <p className={styles.sharedFormHint}>
                 <FormattedMessage
                     defaultMessage="The assignment pages and starter project are published as a snapshot. Submissions and student data are never shared."
@@ -155,104 +227,127 @@ const SharedAssignmentForm = ({
                 />
             </p>
 
-            <input
-                data-testid="shared-form-title"
-                disabled={isLoading}
-                maxLength={50}
-                placeholder={intl.formatMessage({
-                    defaultMessage: 'Title (required)',
-                    description: 'Placeholder of the shared assignment title',
-                    id: 'gui.classroom.shared.titlePlaceholder',
-                })}
-                type="text"
-                value={title}
-                onChange={handleTitleChange}
-            />
-            <input
-                data-testid="shared-form-summary"
-                disabled={isLoading}
-                maxLength={100}
-                placeholder={intl.formatMessage({
-                    defaultMessage: 'Short description shown on the catalog card (optional)',
-                    description: 'Placeholder of the shared assignment summary',
-                    id: 'gui.classroom.shared.summaryPlaceholder',
-                })}
-                type="text"
-                value={summary}
-                onChange={handleSummaryChange}
-            />
-
-            <div className={styles.sharedFormRow}>
-                <select
-                    data-testid="shared-form-level"
-                    disabled={isLoading}
-                    value={schoolLevel}
-                    onChange={handleLevelChange}
-                >
-                    {SCHOOL_LEVELS.map((level) => (
-                        <option key={level.value} value={level.value}>
-                            {intl.formatMessage(schoolLevelMessages[level.value])}
-                        </option>
-                    ))}
-                </select>
-                {subjects.length > 0 ? (
-                    <select
-                        data-testid="shared-form-subject"
+            <div className={styles.sharedFormGrid}>
+                <label className={styles.sharedFormField}>
+                    <FieldLabel>
+                        <FormattedMessage
+                            defaultMessage="Title"
+                            description="Label of the shared assignment title"
+                            id="gui.classroom.shared.titleLabel"
+                        />
+                    </FieldLabel>
+                    <input
+                        data-testid="shared-form-title"
                         disabled={isLoading}
-                        value={subject}
-                        onChange={handleSubjectChange}
+                        maxLength={50}
+                        placeholder={intl.formatMessage({
+                            defaultMessage: 'e.g. Cat collector for beginners',
+                            description: 'Placeholder (an example) of the shared assignment title',
+                            id: 'gui.classroom.shared.titlePlaceholder',
+                        })}
+                        type="text"
+                        value={title}
+                        onChange={handleTitleChange}
+                    />
+                </label>
+                <label className={styles.sharedFormField}>
+                    <FieldLabel optional>
+                        <FormattedMessage
+                            defaultMessage="Description"
+                            description="Label of the shared assignment summary"
+                            id="gui.classroom.shared.summaryLabel"
+                        />
+                    </FieldLabel>
+                    <input
+                        data-testid="shared-form-summary"
+                        disabled={isLoading}
+                        maxLength={100}
+                        placeholder={intl.formatMessage({
+                            defaultMessage: 'e.g. A first game-making lesson',
+                            description: 'Placeholder (an example) of the shared assignment summary',
+                            id: 'gui.classroom.shared.summaryPlaceholder',
+                        })}
+                        type="text"
+                        value={summary}
+                        onChange={handleSummaryChange}
+                    />
+                </label>
+                <label className={styles.sharedFormField}>
+                    <FieldLabel>
+                        <FormattedMessage
+                            defaultMessage="School level"
+                            description="Label of the school level selector"
+                            id="gui.classroom.shared.levelLabel"
+                        />
+                    </FieldLabel>
+                    <select
+                        data-testid="shared-form-level"
+                        disabled={isLoading}
+                        value={schoolLevel}
+                        onChange={handleLevelChange}
                     >
-                        <option value="">
-                            {intl.formatMessage({
-                                defaultMessage: 'Subject (required)',
-                                description: 'Placeholder option of the subject selector',
-                                id: 'gui.classroom.shared.subjectPlaceholder',
-                            })}
-                        </option>
-                        {subjects.map((s) => (
-                            <option key={s} value={s}>
-                                {s}
+                        {SCHOOL_LEVELS.map((level) => (
+                            <option key={level.value} value={level.value}>
+                                {intl.formatMessage(schoolLevelMessages[level.value])}
                             </option>
                         ))}
                     </select>
-                ) : (
-                    <input
-                        data-testid="shared-form-subject-free"
-                        disabled={isLoading}
-                        maxLength={20}
-                        placeholder={intl.formatMessage({
-                            defaultMessage: 'Subject (required)',
-                            description: 'Placeholder option of the subject selector',
-                            id: 'gui.classroom.shared.subjectPlaceholder',
-                        })}
-                        type="text"
-                        value={subject}
-                        onChange={handleSubjectChange}
-                    />
-                )}
-                <input
-                    data-testid="shared-form-lesson-count"
-                    disabled={isLoading}
-                    max={20}
-                    min={1}
-                    placeholder={intl.formatMessage({
-                        defaultMessage: 'Lessons',
-                        description: 'Placeholder of the expected lesson count',
-                        id: 'gui.classroom.shared.lessonCountPlaceholder',
-                    })}
-                    type="number"
-                    value={lessonCount}
-                    onChange={handleLessonCountChange}
-                />
+                </label>
+                <label className={styles.sharedFormField}>
+                    <FieldLabel>
+                        <FormattedMessage
+                            defaultMessage="Subject"
+                            description="Label of the subject selector"
+                            id="gui.classroom.shared.subjectLabel"
+                        />
+                    </FieldLabel>
+                    {subjects.length > 0 ? (
+                        <select
+                            data-testid="shared-form-subject"
+                            disabled={isLoading}
+                            value={subject}
+                            onChange={handleSubjectChange}
+                        >
+                            <option value="">
+                                {intl.formatMessage({
+                                    defaultMessage: 'Choose…',
+                                    description: 'Empty option of the subject selector',
+                                    id: 'gui.classroom.shared.subjectChoose',
+                                })}
+                            </option>
+                            {subjects.map((s) => (
+                                <option key={s} value={s}>
+                                    {s}
+                                </option>
+                            ))}
+                        </select>
+                    ) : (
+                        <input
+                            data-testid="shared-form-subject-free"
+                            disabled={isLoading}
+                            maxLength={20}
+                            placeholder={intl.formatMessage({
+                                defaultMessage: 'e.g. Integrated studies',
+                                description: 'Placeholder (an example) of the free subject input',
+                                id: 'gui.classroom.shared.subjectPlaceholder',
+                            })}
+                            type="text"
+                            value={subject}
+                            onChange={handleSubjectChange}
+                        />
+                    )}
+                </label>
             </div>
 
-            <div className={styles.sharedFormGrades}>
-                <span className={styles.sharedFormLabel}>
-                    <FormattedMessage
-                        defaultMessage="Grades (optional)"
-                        description="Label of the grade checkboxes"
-                        id="gui.classroom.shared.gradesLabel"
-                    />
+            <div aria-labelledby={gradesLabelId} className={styles.sharedFormGrades} role="group">
+                <span id={gradesLabelId}>
+                    <FieldLabel optional>
+                        <FormattedMessage
+                            defaultMessage="Grades"
+                            description="Label of the grade checkboxes"
+                            id="gui.classroom.shared.gradesLabel"
+                        />
+                    </FieldLabel>
                 </span>
                 {gradesForLevel(schoolLevel).map((grade) => (
                     <label key={grade} className={styles.sharedFormGrade}>
@@ -276,80 +371,149 @@ const SharedAssignmentForm = ({
                 ))}
             </div>
 
-            <input
-                data-testid="shared-form-tags"
-                disabled={isLoading}
-                placeholder={intl.formatMessage({
-                    defaultMessage: 'Tags, comma separated — e.g. 甲子園, メッシュ (up to 5)',
-                    description: 'Placeholder of the tags input',
-                    id: 'gui.classroom.shared.tagsPlaceholder',
-                })}
-                type="text"
-                value={tagsText}
-                onChange={handleTagsChange}
-            />
-
-            <div className={styles.sharedFormUrlBlock}>
-                <input
-                    data-testid="shared-form-url"
-                    disabled={isLoading}
-                    maxLength={500}
-                    placeholder={intl.formatMessage({
-                        defaultMessage: 'Supplement URL (optional, https only)',
-                        description: 'Placeholder of the supplement URL input',
-                        id: 'gui.classroom.shared.urlPlaceholder',
-                    })}
-                    type="url"
-                    value={supplementUrl}
-                    onChange={handleUrlChange}
-                />
-                <p className={styles.sharedFormUrlHint} data-testid="shared-form-url-hint">
+            <details
+                className={styles.sharedFormAdvanced}
+                data-testid="shared-form-advanced"
+                open={advancedOpen}
+                onToggle={handleAdvancedToggle}
+            >
+                <summary className={styles.sharedFormAdvancedToggle} data-testid="shared-form-advanced-toggle">
                     <FormattedMessage
-                        defaultMessage="Link to material that shows how to run the lesson — a lesson plan, slides, or a study report. We recommend a Google Drive / Google Docs link set to “anyone with the link can view”."
-                        description="Guidance describing what the supplement URL should contain (D4)"
-                        id="gui.classroom.shared.urlHint"
+                        defaultMessage="Advanced settings"
+                        description="Toggle of the folded advanced settings of the share form"
+                        id="gui.classroom.shared.advanced"
                     />
-                </p>
-                {urlLooksValid ? null : (
-                    <p className={styles.sharedFormUrlError} data-testid="shared-form-url-error">
-                        <FormattedMessage
-                            defaultMessage="The URL must start with https://"
-                            description="Error when the supplement URL is not https"
-                            id="gui.classroom.shared.urlError"
+                    <span className={styles.sharedFormAdvancedValues} data-testid="shared-form-advanced-summary">
+                        {advancedSummary}
+                    </span>
+                </summary>
+                <div className={styles.sharedFormGrid}>
+                    <label className={styles.sharedFormField}>
+                        <FieldLabel optional>
+                            <FormattedMessage
+                                defaultMessage="Lessons"
+                                description="Label of the expected lesson count"
+                                id="gui.classroom.shared.lessonCountLabel"
+                            />
+                        </FieldLabel>
+                        <input
+                            data-testid="shared-form-lesson-count"
+                            disabled={isLoading}
+                            max={20}
+                            min={1}
+                            placeholder={intl.formatMessage({
+                                defaultMessage: 'e.g. 2',
+                                description: 'Placeholder (an example) of the expected lesson count',
+                                id: 'gui.classroom.shared.lessonCountPlaceholder',
+                            })}
+                            type="number"
+                            value={lessonCount}
+                            onChange={handleLessonCountChange}
                         />
-                    </p>
-                )}
-            </div>
+                    </label>
+                    <label className={styles.sharedFormField}>
+                        <FieldLabel optional>
+                            <FormattedMessage
+                                defaultMessage="Tags (comma separated, up to 5)"
+                                description="Label of the tags input"
+                                id="gui.classroom.shared.tagsLabel"
+                            />
+                        </FieldLabel>
+                        <input
+                            data-testid="shared-form-tags"
+                            disabled={isLoading}
+                            placeholder={intl.formatMessage({
+                                defaultMessage: 'e.g. 甲子園, メッシュ',
+                                description: 'Placeholder (an example) of the tags input',
+                                id: 'gui.classroom.shared.tagsPlaceholder',
+                            })}
+                            type="text"
+                            value={tagsText}
+                            onChange={handleTagsChange}
+                        />
+                    </label>
+                    <label className={`${styles.sharedFormField} ${styles.sharedFormFieldWide}`}>
+                        <FieldLabel optional>
+                            <FormattedMessage
+                                defaultMessage="Supplement URL (https only)"
+                                description="Label of the supplement URL input"
+                                id="gui.classroom.shared.urlLabel"
+                            />
+                        </FieldLabel>
+                        <input
+                            data-testid="shared-form-url"
+                            disabled={isLoading}
+                            maxLength={500}
+                            placeholder={intl.formatMessage({
+                                defaultMessage: 'e.g. https://docs.google.com/…',
+                                description: 'Placeholder (an example) of the supplement URL input',
+                                id: 'gui.classroom.shared.urlPlaceholder',
+                            })}
+                            type="url"
+                            value={supplementUrl}
+                            onChange={handleUrlChange}
+                        />
+                        <span className={styles.sharedFormUrlHint} data-testid="shared-form-url-hint">
+                            <FormattedMessage
+                                defaultMessage="Link to material that shows how to run the lesson — a lesson plan, slides, or a study report. We recommend a Google Drive / Google Docs link set to “anyone with the link can view”."
+                                description="Guidance describing what the supplement URL should contain (D4)"
+                                id="gui.classroom.shared.urlHint"
+                            />
+                        </span>
+                        {urlLooksValid ? null : (
+                            <span className={styles.sharedFormUrlError} data-testid="shared-form-url-error">
+                                {intl.formatMessage(messages.urlError)}
+                            </span>
+                        )}
+                    </label>
+                    <label className={styles.sharedFormField}>
+                        <FieldLabel>
+                            <FormattedMessage
+                                defaultMessage="Display name (shown as the author credit)"
+                                description="Label of the author display name"
+                                id="gui.classroom.shared.authorNameLabel"
+                            />
+                        </FieldLabel>
+                        <input
+                            data-testid="shared-form-author-name"
+                            disabled={isLoading}
+                            maxLength={30}
+                            placeholder={intl.formatMessage({
+                                defaultMessage: 'e.g. Rubio',
+                                description: 'Placeholder (an example) of the author display name',
+                                id: 'gui.classroom.shared.authorNamePlaceholder',
+                            })}
+                            type="text"
+                            value={authorName}
+                            onChange={handleAuthorNameChange}
+                        />
+                    </label>
+                    <label className={styles.sharedFormField}>
+                        <FieldLabel optional>
+                            <FormattedMessage
+                                defaultMessage="Affiliation"
+                                description="Label of the author affiliation"
+                                id="gui.classroom.shared.affiliationLabel"
+                            />
+                        </FieldLabel>
+                        <input
+                            data-testid="shared-form-author-affiliation"
+                            disabled={isLoading}
+                            maxLength={50}
+                            placeholder={intl.formatMessage({
+                                defaultMessage: 'e.g. Shimane / public junior high',
+                                description: 'Placeholder (an example) of the author affiliation',
+                                id: 'gui.classroom.shared.affiliationPlaceholder',
+                            })}
+                            type="text"
+                            value={authorAffiliation}
+                            onChange={handleAffiliationChange}
+                        />
+                    </label>
+                </div>
+            </details>
 
-            <div className={styles.sharedFormRow}>
-                <input
-                    data-testid="shared-form-author-name"
-                    disabled={isLoading}
-                    maxLength={30}
-                    placeholder={intl.formatMessage({
-                        defaultMessage: 'Display name (required — shown as the author credit)',
-                        description: 'Placeholder of the author display name',
-                        id: 'gui.classroom.shared.authorNamePlaceholder',
-                    })}
-                    type="text"
-                    value={authorName}
-                    onChange={handleAuthorNameChange}
-                />
-                <input
-                    data-testid="shared-form-author-affiliation"
-                    disabled={isLoading}
-                    maxLength={50}
-                    placeholder={intl.formatMessage({
-                        defaultMessage: 'Affiliation (optional — e.g. Shimane / public junior high)',
-                        description: 'Placeholder of the author affiliation',
-                        id: 'gui.classroom.shared.affiliationPlaceholder',
-                    })}
-                    type="text"
-                    value={authorAffiliation}
-                    onChange={handleAffiliationChange}
-                />
-            </div>
-
+            {/* CC BY の同意はふつうのチェックボックスと説明（注意の色を使わない・R4）。 */}
             <label className={styles.sharedFormConsent}>
                 <input
                     checked={consent}
@@ -365,19 +529,19 @@ const SharedAssignmentForm = ({
                 />
             </label>
 
-            <div className={styles.sharedFormActions}>
-                <button data-testid="shared-form-cancel" disabled={isLoading} type="button" onClick={onCancel}>
+            <div className={styles.formFooter}>
+                <ClassroomButton dataTestId="shared-form-cancel" disabled={isLoading} onClick={onCancel}>
                     <FormattedMessage
                         defaultMessage="Cancel"
                         description="Cancel button of the share form"
                         id="gui.classroom.shared.cancel"
                     />
-                </button>
-                <button
-                    className={styles.sharedFormSubmit}
-                    data-testid="shared-form-submit"
+                </ClassroomButton>
+                <ClassroomButton
+                    dataTestId="shared-form-submit"
                     disabled={!canSubmit}
                     type="submit"
+                    variant="primary"
                 >
                     {submitLabel || (
                         <FormattedMessage
@@ -386,7 +550,7 @@ const SharedAssignmentForm = ({
                             id="gui.classroom.shared.submit"
                         />
                     )}
-                </button>
+                </ClassroomButton>
             </div>
         </form>
     );

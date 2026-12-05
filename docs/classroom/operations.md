@@ -36,7 +36,7 @@ cd infra/smalruby-classroom
 # ステージを .env symlink で選択（deploy と同じ流儀。コマンドラインで env 上書きしない）
 ls -la .env            # -> .env.stg または .env.prod
 
-# AWS クレデンシャル（コンテナ内 SSO）
+# AWS クレデンシャル（ホストで SSO。本番のデータはホストで扱い、コンテナでは AWS にログインしない）
 aws sso login --sso-session smalruby --use-device-code   # 失効時のみ
 export AWS_PROFILE=smalruby
 eval "$(aws configure export-credentials --profile smalruby --format env)"

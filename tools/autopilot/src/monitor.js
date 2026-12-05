@@ -23,12 +23,12 @@ const { BLOCKED_PANEL_HTML } = require('./blocked-panel');
 const {
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
-    HUMAN_WAIT_REASONS, renderHumanWaitCell,
+    HUMAN_WAIT_REASONS,
 } = require('./phases');
 // 学び・タスクの欄（EPIC #2384）。部品は monitor-learn-tasks.js にまとめ、ここは横の欄に埋め込むだけ
 const { LEARN_TASKS_CSS, LEARN_TASKS_HTML, LEARN_TASKS_SCRIPT } = require('./monitor-learn-tasks');
 // D「作業机＋表」の判断（#2404）
-const { INBOX_CLIENT_FNS } = require('./monitor-inbox');
+const { INBOX_CLIENT_FNS, NOW_MODES } = require('./monitor-inbox');
 // 作業机と Issues の仕切りの幅・見出しの「時点」の印（#2681）
 const { SPLIT_CLIENT_FNS } = require('./monitor-split');
 // 作業机の「人間がすること」（#2466）
@@ -38,12 +38,19 @@ const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
 // 下の帯に流す daemon の動作ログ（#2668）
 const { daemonLogClock } = require('./daemon-log');
 const { renderApiUsageHtml } = require('./api-ledger');
+// 操作の一覧と「押したらすぐ反応してトーストで知らせる」部品の判断（#2874）
+const { OPS_CLIENT_FNS, OP_LABELS, TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS } = require('./monitor-ops');
+// 上の帯を 1 行にする札の文字とツールチップ（#2935）
+const { TOPLINE_CLIENT_FNS } = require('./monitor-topline');
+// 失敗の一覧と「AI に調べてもらう」の依頼文（#2875）
+const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
-    renderHumanWaitCell, canResolveConflict,
-    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml,
+    canResolveConflict,
+    ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -66,8 +73,9 @@ const ICON_DESK = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g
 const ICON_LIST = '<svg class="i pico" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M5.5 4h8.5M5.5 8h8.5M5.5 12h8.5"/><circle cx="2.5" cy="4" r=".6" fill="currentColor"/><circle cx="2.5" cy="8" r=".6" fill="currentColor"/>'
     + '<circle cx="2.5" cy="12" r=".6" fill="currentColor"/></g></svg>';
-/** GitHub API の印（git の枝分かれの形。ロゴではない） */
-const ICON_GITHUB = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="5.5" r="1.8"/><path d="M4.5 5.3v5.4M11.5 7.3c0 2.6-2.4 3-5.4 3.8"/></g></svg>';
+// 実行履歴（時計）とタスク（チェックの並び）の小さなボタン（#2935）
+const ICON_HISTORY = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></g></svg>';
+const ICON_TASKS = '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.2 3.3 5.5 5.6 3M2 10.2l1.3 1.3L5.6 9M8 4.5h6M8 10.5h6"/></g></svg>';
 
 const MONITOR_HTML = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
@@ -144,13 +152,15 @@ ${TOKEN_META_EMPTY}
     --ap-size-l:var(--ap-ink-2); --ap-size-l-wash:var(--ap-line);
     --ap-prio:var(--ap-muted); --ap-prio-wash:transparent;
     --ap-prio0:var(--ap-ink); --ap-prio0-wash:transparent; --ap-prio1:var(--ap-ink); --ap-prio1-wash:transparent;
+    /* Issues の行の左端の優先度の帯（#2934）。灰色の濃さだけで分ける（P0 がいちばん濃い）。新しい色の値は足さない */
+    --ap-band-p0:var(--ap-ink); --ap-band-p1:var(--ap-muted); --ap-band-p2:var(--ap-faint); --ap-band-p3:var(--ap-line-strong);
     /* 作業机の「すること」（#2466・同意したモックアップの値）。確かめる / ゴーサイン / 人間の作業 */
     --ap-act-check:#0b7a75; --ap-act-check-wash:#e3f4f2; --ap-act-go:#2f6fd6; --ap-act-go-wash:#e7effc;
     --ap-act-hand:#9a5b00; --ap-act-hand-wash:#fbf0dd;
 
     /* ---- 大きさ・間隔・角・動き ---- */
     --ap-font-xs:12px; --ap-font-sm:13px; --ap-font-md:14px; --ap-font-lg:16px; --ap-font-xl:20px;
-    --ap-row-dense:30px; --ap-row-comfy:40px; --ap-human-font:15px; --ap-human-gap:16px;
+    --ap-row-dense:30px; --ap-row-two:44px; --ap-row-comfy:40px; --ap-human-font:15px; --ap-human-gap:16px;
     --ap-space-1:2px; --ap-space-2:4px; --ap-space-3:8px; --ap-space-4:12px; --ap-space-5:16px; --ap-space-6:24px;
     --ap-radius-sm:4px; --ap-radius-md:6px; --ap-radius-pill:999px; --ap-dot:8px;
     --ap-motion-pulse:2s; --ap-motion-go:5s; --ap-motion-pane:150ms;
@@ -243,45 +253,58 @@ ${TOKEN_META_EMPTY}
   .ibtn.icon { padding: 1px 6px; min-width: 26px; justify-content: center; }
   .btn { min-height: 34px; padding: 4px 16px; border-radius: var(--ap-radius-md); border: 1px solid var(--ap-line); background: var(--ap-surface); font-size: var(--ap-font-md); }
   .btn.primary { background: var(--ap-human); border-color: var(--ap-human); color: var(--ap-on-solid); font-weight: 600; }
-  /* ---- 上の 1 行 ---- */
-  .topline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; }
+  /* ---- 上の 1 行（#2935: 幅 1280〜1470 で 1 行・高さ約 42px。狭いときは札の右から … で切れ、全文はツールチップ） ---- */
+  .topline { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; padding: 6px 12px; min-width: 0; }
+  .topline > * { flex: none; }
+  /* 点の脈打つ輪（pulse の box-shadow 4px）が overflow で欠けないよう、左に余白を取って同じだけ戻す */
+  .topline .st { min-width: 0; flex: 0 1 auto; overflow: hidden; padding-left: 4px; margin-left: -4px; }
+  .topline .st b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chipm { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 999px; min-width: 0; flex: 0 1 auto;
+           background: var(--ap-bg); border: 1px solid var(--ap-line); font-size: var(--ap-font-xs); color: var(--ap-ink);
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .chipm .svcname { color: var(--ap-muted); font-weight: 600; }
+  .chipm b { font-weight: 700; }
+  .chipm .k { color: var(--ap-muted); }
+  .chipm.warn b { color: var(--ap-notice); }
+  .chipm.stale b { color: var(--ap-muted); }
+  button.chipm { cursor: pointer; font-family: inherit; }
+  button.chipm:hover { border-color: var(--ap-muted); }
+  .chipm .caret { color: var(--ap-muted); font-size: 9px; }
+  .topline .sp { flex: 1 1 0; min-width: 0; }
+  /* 実行履歴・タスクは数の付いた小さなボタン */
+  .cbtn { position: relative; width: 30px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+          border: 1px solid var(--ap-line); background: var(--ap-surface); border-radius: var(--ap-radius-md); color: var(--ap-muted); }
+  .cbtn:hover { border-color: var(--ap-muted); color: var(--ap-ink); }
+  .cbtn .i { width: 14px; height: 14px; }
+  .cbtn .cnt { position: absolute; top: -6px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
+               background: var(--ap-ink-2); color: var(--ap-surface); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+  .cbtn.has .cnt { background: var(--ap-notice); }
+  /* worker の札を押して出る、並列の上限の窓（Issues の欄の負荷の行の代わり・#2935） */
+  .limitpop { position: fixed; display: none; z-index: 40; width: 18rem; background: var(--ap-surface); color: var(--ap-ink);
+              border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: .6rem .75rem; font-size: var(--ap-font-xs);
+              line-height: 1.5; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
+  .limitpop.open { display: grid; gap: 8px; }
+  .limitpop .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .limitpop .stp { display: inline-flex; align-items: center; gap: 6px; }
+  .limitpop .stp button { width: 24px; height: 24px; padding: 0; border: 1px solid var(--ap-line-strong); background: var(--ap-surface); border-radius: var(--ap-radius-sm); }
+  .limitpop .stp b { min-width: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+  .limitpop .why { color: var(--ap-muted); margin: 0; overflow-wrap: anywhere; }
   .topline h1 { margin: 0; font-size: var(--ap-font-md); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
   .topline h1 .logo { display: block; flex: none; }
   .topline .k { color: var(--ap-muted); }
-  .topline .sep { color: var(--ap-line); }
   /* 探す欄（Issue・PR を番号・PR の番号・ブランチ・題名で絞りこむ・#2601） */
-  .find { position: relative; flex: 0 1 168px; min-width: 96px; display: inline-flex; }
+  .find { position: relative; flex: 0 1 160px; min-width: 96px; display: inline-flex; }
   .find input { width: 100%; min-width: 0; border: 1px solid var(--ap-line-strong); background: var(--ap-bg); color: var(--ap-ink);
                 border-radius: var(--ap-radius-md); padding: 2px 28px 2px 10px; font: inherit; font-size: var(--ap-font-sm); }
   .find kbd { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; }
   .find input:not(:placeholder-shown) + kbd { display: none; }
   mark.hit { background: var(--ap-notice-wash); color: inherit; border-radius: 2px; }
-  .tl-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+  .tl-right { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; flex: 0 1 auto; }
   .st { display: inline-flex; gap: 6px; align-items: center; }
-  .svc { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .svc .svcname { font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); }
-  .meter { display: inline-block; width: 44px; height: 4px; border-radius: 2px; background: var(--ap-track); position: relative; overflow: hidden; vertical-align: middle; }
-  .meter > b { position: absolute; inset: 0 auto 0 0; background: var(--ap-muted); }
-  .meter > b.warn { background: var(--ap-usage-warn); }
-  .badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ap-line); background: var(--ap-surface);
-           border-radius: 999px; padding: 1px 10px; font-size: var(--ap-font-xs); }
-  .badge .cnt { font-weight: 700; }
-  .badge.has { border-color: color-mix(in oklab, var(--ap-notice) 50%, var(--ap-line)); }
-  .badge.has .cnt { color: var(--ap-notice); }
   /* ---- Claude 使用量（#879 / #883 / #935 / #996） ----
      アイコンはクリック/キーボードで使用量の詳細ポップオーバーを開く。可変の % と経過は min-width で予約して行が揺れない。 */
   .usage .uicon { flex: none; display: block; pointer-events: auto; cursor: pointer; }
   .usage .uicon:focus-visible { outline: 2px solid var(--ap-focus); outline-offset: 2px; border-radius: 2px; }
-  .usage .ubar { width: 44px; height: 4px; background: var(--ap-track); border-radius: 2px; overflow: hidden; display: inline-block; vertical-align: middle; }
-  .usage .ubar > span { display: block; height: 100%; background: var(--ap-usage-ok); }
-  .usage .ubar > span.warn { background: var(--ap-usage-warn); }
-  .usage .upct { min-width: 2.6em; text-align: right; }
-  .usage .upct.warn { color: var(--ap-usage-warn-ink); font-weight: 600; }
-  .usage .usep { color: var(--ap-line); }
-  .usage .umuted { color: var(--ap-muted); min-width: 2.6em; text-align: center; }
-  .usage .uage { color: var(--ap-faint); font-size: var(--ap-font-xs); }
-  .usage .uage.stale { color: var(--ap-notice); }
-  .usage .uageval { display: inline-block; min-width: 2.4em; text-align: right; }
   .usagepop { position: fixed; display: none; z-index: 40; min-width: 15rem; max-width: 22rem;
               background: var(--ap-surface); color: var(--ap-ink); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md);
               padding: .6rem .75rem; font-size: var(--ap-font-xs); line-height: 1.5; box-shadow: 0 6px 24px var(--ap-shadow-menu); }
@@ -311,9 +334,6 @@ ${TOKEN_META_EMPTY}
   .alert code { background: var(--ap-tint-2); padding: 0 .3rem; border-radius: .2rem; }
   .alert button { font-size: var(--ap-font-xs); padding: .05rem .4rem; }
   .subtext { font-size: var(--ap-font-xs); color: var(--ap-muted); margin-left: .3rem; white-space: nowrap; }
-  .reauth-info { flex-basis: 100%; margin-top: .35rem; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap;
-                 padding: .35rem .5rem; background: var(--ap-tint-1); border-radius: .3rem; }
-  .reauth-info code { font-size: 1rem; font-weight: 700; letter-spacing: .06em; }
   /* ---- 「AI に任せる」: いちばん多く押すボタン。虹色がめぐる輪（動きを減らす設定では止める） ---- */
   @property --go-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
   .go { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid transparent; border-radius: 999px; padding: 2px 12px 2px 9px;
@@ -364,69 +384,76 @@ ${TOKEN_META_EMPTY}
                   border-radius: var(--ap-radius-md); padding: 3px 10px; font: inherit; }
   .chip { border: 1px solid var(--ap-line); background: var(--ap-surface); border-radius: 999px; padding: 1px 10px; font-size: var(--ap-font-xs); }
   .chip[aria-pressed="true"] { border-color: var(--ap-ink); font-weight: 600; }
-  #schedule { font-size: var(--ap-font-xs); color: var(--ap-muted); padding: 4px 12px; border-bottom: 1px solid var(--ap-line-soft); }
-  #schedule button { font-size: var(--ap-font-xs); padding: 0 .3rem; }
   /* isolation: 表の中の重なり（固定する列・見出しの z-index）を表の中に閉じる。閉じないと、欄を縦にスクロール
      したとき表の見出しが欄の見出し（.panel-h・z-index: 2）の上に出る（#2527） */
-  .tbl-wrap { overflow-x: auto; isolation: isolate; }
-  #board { border-collapse: collapse; width: 100%; min-width: 720px; font-size: var(--ap-font-sm); }
+  .tbl-wrap { overflow-x: auto; isolation: isolate; container-type: inline-size; }
+  /* 幅を決め打ちしない（#2934）。題名の列が残りの幅を使い（width: 100%; max-width: 0）、「…」で切る。全文はツールチップ */
+  #board { border-collapse: collapse; width: 100%; font-size: var(--ap-font-sm); }
   #board th { font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--ap-line);
-              white-space: nowrap; background: var(--ap-surface-2); position: sticky; top: 0; z-index: 1; }
+              white-space: nowrap; background: var(--ap-surface-2); position: sticky; top: 0; z-index: 2; }
   #board td { padding: 0 6px; height: var(--ap-row-dense); border-bottom: 1px solid var(--ap-line-soft); white-space: nowrap; vertical-align: middle; }
   #board tr:hover td { background: var(--ap-tint-1); }
-  #board td.title { white-space: normal; min-width: 180px; max-width: 380px; }
-  #board td.title .tx { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-  /* いちばんよく押す Issue・PR のリンクは左端の自分の列に置く。題名が長くても切れない（#2471） */
-  #board td.links { width: 8.5em; }
-  /* Issue・PR は番号で見せる（等幅・薄い文字、乗せると本文の色と下線・design-system §5） */
-  #board td.links .lk { display: inline-flex; align-items: center; margin-right: 6px; font-size: var(--ap-font-xs); white-space: nowrap;
+  #board td.title { width: 100%; max-width: 0; min-width: 80px; position: relative; }
+  /* 切るのは題名だけ。EPIC の「19/25」・Size・印は題名の右に残す */
+  #board td.title .tx { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+  #board td.title .tx > :first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #board td.title .tx > :not(:first-child) { flex: none; margin-left: 5px; }
+  #board tr.epic td.title .tx > :first-child { font-weight: 600; }
+  /* 左端の優先度の帯（4px・灰色の濃さ）。P の文字は題名のツールチップと ⋯ に出す */
+  #board th.band, #board td.band { padding: 0; width: 4px; min-width: 4px; position: relative; }
+  #board td.band i { position: absolute; inset: 0; background: var(--bc, transparent); }
+  .band-p0 { --bc: var(--ap-band-p0); } .band-p1 { --bc: var(--ap-band-p1); } .band-p2 { --bc: var(--ap-band-p2); } .band-p3 { --bc: var(--ap-band-p3); }
+  /* いちばんよく押す Issue のリンクは左端の自分の列に置く（#2471）。PR は番号の右の小さな印（#2934） */
+  #board td.links { width: 5.5em; }
+  /* Issue は番号で見せる（等幅・薄い文字、乗せると本文の色と下線・design-system §5） */
+  #board td.links .lk { display: inline-flex; align-items: center; font-size: var(--ap-font-xs); white-space: nowrap;
                         font-family: var(--ap-font-mono); font-variant-numeric: tabular-nums; color: var(--ap-faint); text-decoration: none; }
   #board td.links .lk:hover, #board td.links .lk:focus-visible { color: var(--ap-ink); text-decoration: underline; }
+  #board td.links .prmark { margin-left: 4px; height: 16px; padding: 0 4px; border-radius: var(--ap-radius-sm); font-family: var(--ap-font-ui); font-size: 10px;
+                            font-weight: 700; border: 1px solid var(--ap-line-strong); color: var(--ap-muted); vertical-align: 1px; }
+  #board td.links .prmark.pr-conflict { border-color: var(--ap-conflict); color: var(--ap-conflict); outline: none; }
   #board tr.kid td { background: var(--ap-surface-2); }
-  #board tr.kid td.title { padding-left: 30px; }
-  /* 左の 3 列（開閉・Issue · PR・題名）は横にスクロールしても残す。優先から右だけが動く（#2527）。
-     left は列の実際の幅から JS（placeStickyCols）が --stk-l2 / --stk-l3 に入れる。固定する列には行と同じ
-     不透明な背景を付け（透けると下を通る列の文字が見える）、右端に境目の線を引く */
-  #board th:nth-child(-n+3), #board td:nth-child(-n+3) { position: sticky; z-index: 1; background-color: var(--ap-surface); }
-  #board th { z-index: 2; }
-  #board th:nth-child(-n+3) { z-index: 3; background-color: var(--ap-surface-2); }
-  #board th:nth-child(1), #board td:nth-child(1) { left: 0; }
-  #board th:nth-child(2), #board td:nth-child(2) { left: var(--stk-l2, 28px); }
-  #board th:nth-child(3), #board td:nth-child(3) { left: var(--stk-l3, 140px); box-shadow: inset -1px 0 0 var(--ap-line); }
-  #board tr:hover > td:nth-child(-n+3) { background: linear-gradient(var(--ap-tint-1), var(--ap-tint-1)) var(--ap-surface); }
-  #board tr.kid > td:nth-child(-n+3) { background: var(--ap-surface-2); }
-  /* 右の列まで広がるセル（読み込み中・sub-issue なし）には境目の線を引かない（線が表の右端に出る） */
-  #board td[colspan] { box-shadow: none; }
-  /* 狭い画面では固定する題名を短く切り、右の列が見える幅を残す */
-  @media (max-width: 599px) { #board td.title { min-width: 110px; max-width: 130px; } }
-  /* 人間待ちの理由は表では印だけ（言葉は title と作業机に出ている） */
-  #board .hw-cell { text-decoration: none; }
-  #board .hw-cell .subtext { display: none; }
+  #board tr.kid td.title { padding-left: 20px; }
+  /* EPIC の進み（#2934）: 列を使わず、題名の下の 2px の線と、題名のすぐ右の「19/25」 */
+  .epcount { font-size: var(--ap-font-xs); color: var(--ap-muted); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .epbar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 2px; background: var(--ap-track); border-radius: 2px; overflow: hidden; }
+  .epbar > i { display: block; height: 100%; background: var(--ap-done); }
+  /* 「いま」の列（#2934）: 状態の点（色 + 形）と、行ごとにいちばん大事な一言 */
+  #board td.now { width: 150px; max-width: 150px; overflow: hidden; }
+  #board th.now select { font: inherit; font-weight: 400; color: var(--ap-muted); background: transparent; border: 0; padding: 0 2px; margin-left: 2px; }
+  .nowc { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: var(--ap-ink-2); font-size: var(--ap-font-xs); vertical-align: middle; }
+  .nowc .dot { width: 9px; height: 9px; }
+  .nowc .t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .nowc .who { font-weight: 600; color: var(--ap-human); }
+  .nowc .ilink { color: inherit; font-family: inherit; }
+  .nowc.k-none .t, .nowc.k-status .t { color: var(--ap-muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #board td.title .sub2 { display: none; }
+  /* ⋯ はいつも右端に固定し、左に地の色のぼかし（14px）を付ける（#2934） */
+  #board th.mcell, #board td.mcell { position: sticky; right: 0; z-index: 1; background: var(--ap-surface); padding-left: 14px; width: 1%; }
+  #board th.mcell { z-index: 3; background: var(--ap-surface-2); }
+  #board tr.kid > td.mcell { background: var(--ap-surface-2); }
+  #board tr:hover > td.mcell { background: linear-gradient(var(--ap-tint-1), var(--ap-tint-1)) var(--ap-surface); }
+  #board td.mcell::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; pointer-events: none;
+                            background: linear-gradient(to right, transparent, var(--ap-surface)); }
+  #board tr.kid > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-surface-2)); }
+  /* とても狭いとき（欄が約 440px 未満）は、「いま」を題名の下の小さな 2 行目に回す（行の高さ 30px → 44px） */
+  @container (max-width: 440px) {
+    #board th.now, #board td.now { display: none; }
+    #board tbody td { height: var(--ap-row-two); }
+    #board td.title .sub2 { display: block; line-height: 1.3; padding-bottom: 5px; overflow: hidden; }
+  }
+  .board-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: var(--ap-font-xs); color: var(--ap-muted); padding: 6px 12px; }
+  .board-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .board-legend i { width: 4px; height: 14px; display: inline-block; background: var(--bc); border-radius: 1px; }
   .exp { border: 0; background: transparent; color: var(--ap-muted); width: 20px; padding: 0; font-size: 12px; }
   .exp[aria-expanded="true"] { transform: rotate(90deg); }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; height: 22px; border-radius: 999px; background: var(--w); color: var(--c);
-          font-size: var(--ap-font-xs); font-weight: 600; white-space: nowrap; }
-  .pill .dot { background: transparent; border: 2px solid var(--c); width: 10px; height: 10px; }
-  .pill .dot.solid { background: var(--c); }
   .bar { display: inline-block; width: 48px; height: 4px; border-radius: 2px; background: var(--ap-track); overflow: hidden; vertical-align: middle; }
   .bar > i { display: block; height: 100%; background: var(--ap-done); }
-  .hcount { color: var(--ap-human); font-weight: 600; }
-  .phase-pill { background: var(--ap-ai-wash); color: var(--ap-ai); padding: 0 .45rem; border-radius: .3rem; font-size: var(--ap-font-xs); font-weight: 600; white-space: nowrap; }
   .size-badge { display: inline-block; min-width: 1.1rem; padding: 0 .35rem; border-radius: .3rem; font-size: var(--ap-font-xs); font-weight: 700; text-align: center; margin-left: 4px; }
   .size-s { background: var(--ap-size-s-wash); color: var(--ap-size-s); }
   .size-m { background: var(--ap-size-m-wash); color: var(--ap-size-m); }
   .size-l { background: var(--ap-size-l-wash); color: var(--ap-size-l); }
-  .ai-continuation-badge { display: inline-block; padding: 0 .45rem; border-radius: .3rem; font-size: var(--ap-font-xs); font-weight: 600; white-space: nowrap;
-                           background: var(--ap-human-wash); color: var(--ap-human); }
-  .prio { display: inline-flex; align-items: center; gap: .1rem; white-space: nowrap; }
-  .prio b { font-size: var(--ap-font-xs); padding: 0 .3rem; border-radius: .3rem; background: var(--ap-prio-wash); color: var(--ap-prio); }
-  .prio b.p0 { background: var(--ap-prio0-wash); color: var(--ap-prio0); } .prio b.p1 { background: var(--ap-prio1-wash); color: var(--ap-prio1); }
-  .prio b.inh { font-weight: 400; font-style: italic; }
-  /* ▲▼ は行に乗せたとき・行の中にフォーカスがあるときだけ見せる。場所はいつも取っておき、
-     visibility だけを切りかえる（display を切りかえると列の幅が変わり、ほかの列が動く・#2471） */
-  #board .prio button { visibility: hidden; }
-  #board tr:hover .prio button, #board tr:focus-within .prio button { visibility: visible; }
-  .prio button { font-size: .6rem; padding: 0 .2rem; line-height: 1.1; border: 1px solid var(--ap-line); background: var(--ap-surface); border-radius: 3px; }
   .pr-conflict { border-radius: .3rem; outline: 2px solid var(--ap-conflict-strong); outline-offset: -1px; }
   button.prmenu-btn { font-size: .62rem; padding: 0 .3rem; line-height: 1.3; border: 1px solid var(--ap-line-strong); background: var(--ap-surface);
                       color: var(--ap-ink-soft); border-radius: .3rem; }
@@ -463,7 +490,8 @@ ${TOKEN_META_EMPTY}
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--ap-line); margin-bottom: -10px; }
     .stage > section { display: none; border-top-left-radius: 0; }
     .stage > section.on { display: block; }
-    .topline .sep { display: none; }
+    .topline { flex-wrap: wrap; row-gap: 4px; }
+    .topline .sp { display: none; }
     .keyhint { display: none; }
   }
   /* 1 行に収める: 題名だけを … で切り、#番号は残す */
@@ -560,10 +588,52 @@ ${TOKEN_META_EMPTY}
   .menu .note { font-size: var(--ap-font-xs); color: var(--ap-faint); margin-left: auto; padding-left: 12px; }
   .menu .menu-note { font-size: var(--ap-font-xs); color: var(--ap-muted); padding: 2px 10px 6px; }
   .menu hr { border: 0; border-top: 1px solid var(--ap-line-soft); margin: 4px 0; width: 100%; }
+  /* 行の ⋯ の優先度（#2934）: 見出しと P0〜P3 の 4 つのボタン。いまの値を押した形にする */
+  .menu .menu-hd { font-size: var(--ap-font-xs); color: var(--ap-muted); padding: 4px 10px 0; }
+  .menu .prios { display: flex; gap: 4px; padding: 4px 10px 6px; }
+  .menu .prios button { flex: 1; justify-content: center; border: 1px solid var(--ap-line-strong); padding: 2px 0; font-size: var(--ap-font-xs);
+                        font-family: var(--ap-font-mono); }
+  .menu .prios button[aria-checked="true"] { background: var(--ap-ink); color: var(--ap-surface); border-color: var(--ap-ink); }
   #toasts { position: fixed; z-index: 70; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
             display: flex; flex-direction: column; gap: 6px; align-items: center; max-width: calc(100% - 32px); }
-  .toast { background: var(--ap-ink); color: var(--ap-surface); padding: 8px 16px; border-radius: var(--ap-radius-md); font-size: var(--ap-font-sm); }
+  .toast { background: var(--ap-ink); color: var(--ap-surface); padding: 8px 16px; border-radius: var(--ap-radius-md); font-size: var(--ap-font-sm);
+           display: flex; align-items: center; gap: 10px; }
   .toast.err { background: var(--ap-stop); color: var(--ap-on-solid); }
+  .toast .tx-close { border: 0; background: transparent; color: inherit; padding: 0 2px; font-size: var(--ap-font-sm); cursor: pointer; }
+  /* ---- 操作の 4 つの状態（design-system.md 11 節・#2874）: 押した直後に回る印、成功で地を一瞬光らせる ---- */
+  button.op-busy { position: relative; cursor: progress; color: transparent !important; }
+  button.op-busy > * { visibility: hidden; }
+  button.op-busy::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; box-sizing: border-box;
+                          border: 2px solid var(--ap-line-strong); border-top-color: var(--ap-ink-soft); border-radius: 50%; animation: spin .8s linear infinite; }
+  button.op-ok { animation: op-ok-flash ${OP_FLASH_MS}ms ease-out; }
+  @keyframes op-ok-flash { from { background-color: var(--ap-flash); } }
+  .opbusy { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--ap-radius-pill); font-size: var(--ap-font-xs);
+            color: var(--ap-ai); background: var(--ap-ai-wash); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { button.op-busy::after { animation-duration: 2.4s; } button.op-ok { animation: none; } }
+  /* ---- 失敗の一覧と「AI に調べてもらう」（design-system.md 11 節・#2875） ---- */
+  .failpill { border: 1px solid var(--ap-stop); background: var(--ap-stop-wash); color: var(--ap-stop); border-radius: var(--ap-radius-pill);
+              padding: 1px 10px; font-size: var(--ap-font-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .failpill[hidden] { display: none; }
+  .drawer.fail { width: min(520px, 100%); }
+  #failclear[hidden] { display: none; }
+  .fl-row { padding: 10px 16px; border-bottom: 1px solid var(--ap-line-soft); display: flex; flex-direction: column; gap: 4px; font-size: var(--ap-font-sm); }
+  .fl-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+  .fl-at { font-family: var(--ap-font-mono); font-variant-numeric: tabular-nums; color: var(--ap-muted); font-size: var(--ap-font-xs); }
+  .fl-op code { font-size: var(--ap-font-xs); color: var(--ap-muted); background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; margin-left: 4px; }
+  .fl-err { color: var(--ap-stop); overflow-wrap: anywhere; }
+  .fl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+  .fl-copied { color: var(--ap-muted); font-size: var(--ap-font-xs); }
+  .fl-local { color: var(--ap-faint); font-size: var(--ap-font-xs); }
+  .toast .tx-open { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: var(--ap-radius-sm); padding: 0 8px;
+                    font-size: var(--ap-font-xs); cursor: pointer; white-space: nowrap; }
+  #failmodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 55; }
+  #failmodal.open { display: flex; }
+  #failmodal .mbox { width: min(92vw, 46rem); }
+  #failmodal .body { padding: 12px 14px; overflow: auto; display: flex; flex-direction: column; gap: 10px; font-size: var(--ap-font-sm); line-height: 1.55; }
+  #failmodal textarea { width: 100%; min-height: 40vh; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface-2);
+                        color: var(--ap-ink); padding: 8px 10px; font-family: var(--ap-font-mono); font-size: var(--ap-font-xs);
+                        resize: vertical; box-sizing: border-box; }
+  #failmodal .acts { display: flex; gap: 8px; justify-content: flex-end; }
   /* ---- 下の帯（稼働バージョン + 更新バッジ #885） ---- */
   footer { display: flex; align-items: center; gap: .6rem; padding: 4px 2px 8px; color: var(--ap-muted); font-size: var(--ap-font-xs); }
   footer .ver code { background: var(--ap-code-bg); padding: 0 .3rem; border-radius: .2rem; }
@@ -655,25 +725,24 @@ ${LEARN_TASKS_CSS}</style></head><body>
 <header class="panel topline" id="topline">
   <h1><img class="logo" src="${ICON_HEADING_40}" width="20" height="20" alt="">autopilot</h1>
   <span id="state" class="st c-idle" data-testid="monitor-state"><span class="dot ring"></span><b>…</b></span><span id="statenote" class="k"></span>
-  <span class="sep">·</span>
-  <span class="svc" title="同時に動く worker の数（重い作業は別枠）" data-testid="monitor-workers"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.5"/><path d="M5 14h6M8 11v3"/></g></svg><span class="svcname">worker</span><span id="workers">—</span></span>
-  <span class="sep">·</span>
-  <span id="usage" class="svc usage" title="Claude の使用量（セッション / 週間）" data-testid="monitor-usage"></span>
-  <span class="sep">·</span>
-  <span id="ghapi" class="svc" data-testid="monitor-github-api"></span>
-  <span class="sep">·</span>
-  <span class="k" id="meta"></span>
+  <button type="button" class="chipm" id="workerchip" aria-haspopup="dialog" aria-expanded="false" aria-controls="limitpop" data-testid="monitor-workers"><span class="svcname">worker</span><span id="workers">—</span><span class="caret" aria-hidden="true">▾</span></button>
+  <span id="usage" class="chipm usage" data-testid="monitor-usage"></span>
+  <span id="ghapi" class="chipm" data-testid="monitor-github-api"></span>
+  <span class="sp"></span>
   <span class="tl-right">
-  <span class="find" data-testid="monitor-find-wrap"><input id="q" type="search" autocomplete="off" placeholder="#番号・PR・題名で探す"
-    aria-label="Issue・PR を探す（番号・PR の番号・ブランチ・題名）" title="Issue・PR を探す ( / )" data-testid="monitor-find"><kbd>/</kbd></span>
-  <button type="button" class="badge" data-drawer="hist" data-testid="badge-history">実行履歴 <span class="cnt" id="cnt-hist">0</span></button>
-  <button type="button" class="badge" data-drawer="tasks" id="badge-tasks" data-testid="badge-tasks">タスク <span class="cnt" id="cnt-tasks">0</span></button>
+  <span class="find" data-testid="monitor-find-wrap"><input id="q" type="search" autocomplete="off" placeholder="#番号・題名"
+    aria-label="Issue・PR を探す（番号・PR の番号・ブランチ・題名）" title="Issue・PR を探す（#番号・PR の番号・ブランチ・題名 / ）" data-testid="monitor-find"><kbd>/</kbd></span>
+  <button type="button" class="cbtn" data-drawer="hist" data-testid="badge-history" title="実行履歴" aria-label="実行履歴">${ICON_HISTORY}<span class="cnt" id="cnt-hist">0</span></button>
+  <button type="button" class="cbtn" data-drawer="tasks" id="badge-tasks" data-testid="badge-tasks" title="タスク" aria-label="タスク">${ICON_TASKS}<span class="cnt" id="cnt-tasks">0</span></button>
+  <button type="button" class="failpill" id="failpill" data-testid="failures-pill" hidden title="失敗した操作の一覧を開く">失敗 <span id="cnt-fail">0</span></button>
   <button type="button" class="ibtn" id="pause" title="新しい dispatch を止める（動いている worker は続ける）"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></g></svg>一時停止</button>
   <button type="button" class="ibtn" id="resume" title="再開" hidden><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.6v10.8c0 .6.7 1 1.2.6l8.3-5.4c.5-.3.5-1 0-1.3L5.2 2c-.5-.4-1.2 0-1.2.6Z"/></svg>再開</button>
   <button type="button" class="ibtn icon" id="globalmenubtn" aria-haspopup="menu" aria-expanded="false" aria-label="autopilot の操作" data-testid="global-menu">${ICON_MORE}</button>
   </span>
 </header>
+<div id="limitpop" class="limitpop" role="dialog" aria-label="並列の上限" data-testid="limit-pop"></div>
 <div id="globalmenu" class="menu" role="menu" hidden>
+  <div class="menu-note" id="menuassignee" data-testid="menu-assignee"></div>
   <button type="button" role="menuitem" id="refreshboard" title="俯瞰ボードを今すぐ再取得（GraphQL 消費あり）">更新<span class="note">GitHub から読み直す</span></button>
   <button type="button" role="menuitem" id="ticknow" title="interval を待たず今すぐ 1 tick 実行">tick を 1 回走らせる</button>
   <hr>
@@ -710,10 +779,10 @@ ${LEARN_TASKS_CSS}</style></head><body>
     <div class="filter">
       <span id="chips"></span>
     </div>
-    <div id="schedule" data-testid="schedule-plan"></div>
     <div class="tbl-wrap"><table id="board"><thead><tr>
-      <th></th><th>Issue · PR</th><th>題名</th><th>優先</th><th>状態</th><th>次の動き</th><th>時刻</th><th>進み</th><th>人間待ち</th><th></th>
-    </tr></thead><tbody id="rows"><tr><td colspan="10" class="muted">読み込み中…</td></tr></tbody></table></div>
+      <th class="band"></th><th></th><th>Issue</th><th>題名</th><th class="now">いま<select id="nowmode" data-testid="board-now-mode" aria-label="「いま」の列に出すもの">${NOW_MODES.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('')}</select></th><th class="mcell"></th>
+    </tr></thead><tbody id="rows"><tr><td colspan="6" class="muted">読み込み中…</td></tr></tbody></table></div>
+    <div class="board-legend" data-testid="board-legend">優先度の帯 ${['P0', 'P1', 'P2', 'P3'].map((p) => '<span><i class="band-' + p.toLowerCase() + '"></i>' + p + '</span>').join('')}</div>
   </section>
 </div>
 <footer id="footer">
@@ -726,17 +795,27 @@ ${LEARN_TASKS_CSS}</style></head><body>
 </div>
 <div id="scrim" class="scrim" hidden></div>
 <aside id="drawer" class="drawer" role="dialog" aria-label="横の欄" hidden data-testid="drawer">
-  <div class="drawer-h"><h3 id="drawertitle"></h3><button type="button" class="ibtn" id="drawerclose">閉じる</button></div>
+  <div class="drawer-h"><h3 id="drawertitle"></h3><button type="button" class="ibtn" id="failclear" data-testid="failures-clear" hidden>すべて片づける</button><button type="button" class="ibtn" id="drawerclose">閉じる</button></div>
   <div class="drawer-b">
     <div id="pane-hist" data-pane="hist">
       <table id="histt"><thead><tr><th>時刻</th><th>Issue</th><th>Phase</th><th>結果</th><th>メモ</th></tr></thead>
         <tbody id="hist"><tr><td colspan="5" class="muted">（まだ実行履歴はありません）</td></tr></tbody></table>
     </div>
     <div id="pane-tasks" data-pane="tasks" hidden>${LEARN_TASKS_HTML}</div>
+    <div id="pane-fail" data-pane="fail" hidden data-testid="failures-list"></div>
   </div>
 </aside>
 <div id="layer"></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="failmodal" data-testid="failure-request-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="failtitle">
+  <div class="mbox-h"><h3 id="failtitle">AI に調べてもらう</h3><button type="button" class="ibtn" id="failmclose">✕ 閉じる</button></div>
+  <div class="body">
+    <div class="small muted">autopilot とは別の、人間と対話する Claude Code のセッションに貼って頼みます。秘密が伏せてあるか、頼む中身を確かめてからコピーしてください。</div>
+    <textarea id="failreq" readonly data-testid="failure-request-text"></textarea>
+    <div class="acts"><button type="button" class="ibtn" id="failmcancel">閉じる</button>
+      <button type="button" class="go" id="failcopy" data-testid="failure-request-copy">コピー</button></div>
+  </div>
+</div></div>
 <div id="updmodal"><div class="mbox">
   <div class="mbox-h"><h3>⬆️ autopilot の更新</h3><button type="button" class="ibtn" id="updclose">✕ 閉じる</button></div>
   <div class="body" id="updbody"></div>
@@ -777,6 +856,10 @@ ${LEARN_TASKS_CSS}</style></head><body>
   <pre id="mlog"></pre>
 </div></div>
 <script>
+// トーストの長さ（design-system.md 11 節のトークン・#2874）。fetch の包みの「daemon とつながりません」も同じ値を使う
+const TOAST_OK_MS = ${TOAST_OK_MS};
+const TOAST_ERR_MS = ${TOAST_ERR_MS};
+const OP_LABELS = ${JSON.stringify(OP_LABELS)};
 // 書き込み（GET / HEAD 以外）の fetch に合言葉のヘッダを付ける（EPIC #2384 U3）。
 // どの欄の fetch も通るように、ほかのスクリプトより先に window.fetch を 1 か所で包む。
 // 合言葉は daemon が起動するたびに作り直す。開いたままのページが daemon の再起動をまたぐと
@@ -825,8 +908,9 @@ ${LEARN_TASKS_CSS}</style></head><body>
       const t = document.createElement('div');
       t.className = 'toast err';
       t.textContent = 'daemon とつながりません。ページを読み直してください';
+      t.setAttribute('role', 'alert');
       (document.getElementById('toasts') || document.body).appendChild(t);
-      setTimeout(() => t.remove(), 6000);
+      setTimeout(() => t.remove(), TOAST_ERR_MS);
     }
     return retried;
   };
@@ -835,36 +919,273 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const repoUrl = 'https://github.com/smalruby/smalruby3-editor';
 const ICON_SPARK = ${JSON.stringify(ICON_SPARK)};
 const ICON_MORE = ${JSON.stringify(ICON_MORE)};
-const ICON_GITHUB = ${JSON.stringify(ICON_GITHUB)};
 const ICON_EXT = ${JSON.stringify(ICON_EXT)};
 
 // ---- 判断の純粋関数（phases.js / monitor-inbox.js をそのまま埋め込む。二重定義しない） ----
 ${SHARED_CLIENT_FNS}
 // 人間待ちの理由（表示順・文言）。phases.js の HUMAN_WAIT_REASONS をそのまま埋め込む（#1315）
 const HUMAN_WAIT_REASONS = ${JSON.stringify(HUMAN_WAIT_REASONS)};
+// 「いま」の列の中身の切りかえ（#2934）。先頭が既定（自動）
+const NOW_MODES = ${JSON.stringify(NOW_MODES)};
 
 // ---- 小さな部品 ----
-const ilink = (n, url) => '<a class="ilink" href="' + esc(url || (repoUrl + '/issues/' + n)) + '" target="_blank" rel="noopener">#' + esc(n) + '</a>';
-const pill = (sem) => '<span class="pill c-' + sem.key + '"><span class="dot' + (sem.key === 'done' || sem.key === 'ai' ? ' solid' : '')
-  + (sem.key === 'ai' ? ' pulse' : '') + '"></span>' + esc(sem.label) + '</span>';
+const ilink = (n, url) => '<a class="ilink" href="' + esc(safeHref(url || (repoUrl + '/issues/' + n))) + '" target="_blank" rel="noopener">#' + esc(n) + '</a>';
 // 「AI に任せる」: いちばん多く押すボタン（虹色の輪）。attrs は data-act などの属性の断片
 const goBtn = (label, attrs, big) => '<button type="button" class="go' + (big ? ' big' : '') + '" ' + attrs + '>' + ICON_SPARK + esc(label) + '</button>';
 const moreBtn = (issue) => '<button type="button" class="ibtn icon" data-act="rowmenu" data-issue="' + issue + '" aria-haspopup="menu" aria-label="ほかの操作">' + ICON_MORE + '</button>';
 const mins = (ms) => Math.max(0, Math.round(ms / 60000));
-function toast(msg, isErr) {
+// 成功は role=status で 4 秒、失敗は role=alert で 10 秒・✕ 付き（design-system.md 11 節）
+// opts.list === false: 失敗の一覧に載らない失敗（入力の不足・コピーできない）には「一覧で見る」を付けない（#2875）
+function toast(msg, isErr, opts) {
   const t = document.createElement('div');
   t.className = 'toast' + (isErr ? ' err' : '');
-  t.textContent = msg;
+  t.setAttribute('role', isErr ? 'alert' : 'status');
+  const span = document.createElement('span');
+  span.textContent = msg;
+  t.appendChild(span);
+  if (isErr) {
+    // 失敗の一覧の引き出しを開く（design-system.md 11 節・#2875）
+    if (!(opts && opts.list === false)) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'tx-open';
+      open.textContent = '一覧で見る';
+      open.onclick = () => { t.remove(); openDrawer('fail'); };
+      t.appendChild(open);
+    }
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'tx-close';
+    x.setAttribute('aria-label', '閉じる');
+    x.textContent = '✕';
+    x.onclick = () => t.remove();
+    t.appendChild(x);
+  }
   document.getElementById('toasts').appendChild(t);
-  setTimeout(() => t.remove(), isErr ? 6000 : 2600);
+  setTimeout(() => t.remove(), isErr ? TOAST_ERR_MS : TOAST_OK_MS);
 }
-async function postJson(path, body) {
+
+// ---- 操作の部品（#2874）: 押した直後にボタンを回る印にして二度押しを防ぎ、終わったらトーストで知らせる ----
+// モニターの POST はすべてここを通す（MONITOR_OPERATIONS と test/monitor-ops.test.js が漏れを見る）。
+// 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
+async function opPost(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
-  // message は人間向けの日本語の文（POST /delegate の断り・#2862）。あればそれをトーストに出す
-  if (!r.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
+  if (!r.ok) { const e = new Error(j.message || j.error || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
   return j;
+}
+const busyOps = new Set();   // 通信中の操作の鍵
+let heldOps = new Set();     // 後ろで処理中の操作の鍵（GET /board の actions.jobs から）
+let watchedJobs = [];        // このページで受け付けてもらった後ろの処理 { jobId, key, issue, op, done, err, group }
+let jobGroups = {};          // まとめて知らせる後ろの処理（EPIC の子をまとめて任せる）
+let busyByIssue = {};        // 行の「処理中」の札
+const busyBadge = (issue) => (busyByIssue[issue] ? '<span class="opbusy" data-testid="op-busy" title="' + esc(busyByIssue[issue]) + '">処理中</span>' : '');
+function controlOf(b) {
+  const fy = (b.dataset.act === 'fy-do' || b.dataset.act === 'fy-ask') && typeof findForYou === 'function' ? findForYou(Number(b.dataset.issue)) : null;
+  return { id: b.id, act: b.dataset.act, issue: b.dataset.issue, fyAct: fy && fy.act, opKey: b.dataset.opKey };
+}
+function markBusy(b, key) {
+  b.disabled = true;
+  b.setAttribute('aria-busy', 'true');
+  b.classList.add('op-busy');
+  b.dataset.busyKey = key;
+}
+function unmarkBusy(b) {
+  b.classList.remove('op-busy');
+  b.removeAttribute('aria-busy');
+  delete b.dataset.busyKey;
+  b.disabled = false;
+}
+// 描き直しのあとも、通信中のボタンは回る印のまま、後ろで処理中の操作のボタンは押せないままにする
+function applyBusy() {
+  document.querySelectorAll('button.op-busy').forEach((b) => { if (!busyOps.has(b.dataset.busyKey)) unmarkBusy(b); });
+  document.querySelectorAll('button.op-held').forEach((b) => {
+    if (heldOps.has(b.dataset.heldKey)) return;
+    b.classList.remove('op-held'); b.disabled = false; delete b.dataset.heldKey;
+  });
+  if (!busyOps.size && !heldOps.size) return;
+  // 描き直し（renderStatus など）が disabled を戻すことがあるので、印のあるものも毎回押せなくし直す
+  document.querySelectorAll('button').forEach((b) => {
+    const key = b.dataset.busyKey || opKeyForControl(controlOf(b));
+    if (!key) return;
+    if (busyOps.has(key)) markBusy(b, key);
+    else if (heldOps.has(key)) { b.classList.add('op-held'); b.disabled = true; b.dataset.heldKey = key; b.title = '処理中です'; }
+  });
+}
+function flashOk(b) {
+  if (!b || !b.isConnected) return;
+  b.classList.remove('op-ok');
+  void b.offsetWidth;
+  b.classList.add('op-ok');
+  setTimeout(() => b.classList.remove('op-ok'), ${OP_FLASH_MS});
+}
+/**
+ * 1 つの操作を行う。o = { op, issue, btn, key, body, query, run, ok(j), err(msg, e), accepted, done(job), onOk(j), onErr(e), group }
+ * - 押した直後（同じフレーム）にボタンを回る印にし、通信はそのあと。同じ鍵の操作が通信中・処理中なら何もしない。
+ * - 後ろで続ける操作（MONITOR_OPERATIONS の background）は受け付けたらボタンを戻し、行に「処理中」、済んだらトースト。
+ * - ok / err / done が null を返したらトーストを出さない（呼び出し側が自分で知らせるとき）。
+ */
+async function runOp(o) {
+  const op = o.op;
+  const bg = Boolean(o.background);
+  const key = o.key || opKey(op, o.issue);
+  if (busyOps.has(key) || heldOps.has(key)) return null;
+  busyOps.add(key);
+  if (o.btn) markBusy(o.btn, key);
+  // ボタンを渡さない操作（上の ⋯・行の ⋯ の項目）は、メニューが閉じてから同じ操作のボタンに印を付ける
+  // （押した項目をその場で押せなくすると、⋯ を閉じる処理が「押せない項目」とみなして閉じない）
+  else setTimeout(applyBusy, 0);
+  const label = OP_LABELS[op] || op;
+  const who = o.issue == null ? '' : '#' + o.issue + ' の';
+  let ok = false;
+  try {
+    const j = o.run ? await o.run() : await opPost(opUrl(op, { query: o.query, background: bg, issue: o.issue }), o.body);
+    ok = true;
+    if (j && j.accepted && j.jobId) {
+      watchedJobs.push({ jobId: j.jobId, key, issue: o.issue, op, done: o.done, err: o.err, group: o.group, at: Date.now() });
+      heldOps.add(key);
+      if (o.issue != null) busyByIssue[o.issue] = label;
+      const m = o.accepted === undefined ? who + '「' + label + '」を受け付けました' : o.accepted;
+      if (m) toast(m);
+    } else {
+      const m = o.ok ? o.ok(j || {}) : who + '「' + label + '」が済みました';
+      if (m) toast(m);
+    }
+    if (o.onOk) o.onOk(j || {});
+    return j || {};
+  } catch (e) {
+    const msg = (e && e.message) || String(e);
+    // daemon に届かなかった失敗（つながらない・合言葉が古い）は daemon が記録できないので、このページの一覧に足す
+    if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, msg);
+    const m = o.err ? o.err(msg, e) : who + '「' + label + '」ができませんでした: ' + msg;
+    if (m) toast(m, true);
+    if (o.onErr) o.onErr(e);
+    return null;
+  } finally {
+    busyOps.delete(key);
+    applyBusy();
+    if (ok && o.btn) flashOk(o.btn);
+  }
+}
+// GET /board の actions を読んで、見守っている後ろの処理が済んだらトーストを出す（新しい定期ポーリングは足さない）
+function settleJobs(d, askedAt) {
+  const jobs = (d.actions && d.actions.jobs) || [];
+  heldOps = new Set(runningJobKeys(jobs));
+  busyByIssue = runningJobsByIssue(jobs, OP_LABELS);
+  const r = settleWatchedJobs(watchedJobs, jobs, askedAt);
+  watchedJobs = r.pending;
+  for (const w of r.pending) { heldOps.add(w.key); if (w.issue != null && !busyByIssue[w.issue]) busyByIssue[w.issue] = OP_LABELS[w.op] || w.op; }
+  for (const { watch: w, job } of r.settled) finishWatched(w, job);
+  for (const w of r.lost) {
+    const lostMsg = 'daemon が再起動したため、結果が分かりませんでした';
+    addLocalFailure(w.op, w.issue, 0, lostMsg);
+    finishWatched(w, { action: w.op, issue: w.issue == null ? null : w.issue, status: 'failed', error: lostMsg, result: null });
+  }
+}
+
+// ---- 失敗の一覧と「AI に調べてもらう」（design-system.md 11 節・#2875） ----
+// daemon の失敗（GET /board の actions.failures）に、daemon に届かなかったこのページの失敗を合わせて出す。
+let localFailures = [];       // このページの手元の失敗（ページを閉じると消える）
+let localSeq = 0;
+let copiedFailures = new Set(); // 依頼文をコピーした失敗の id（行に「✓ 依頼文をコピーしました」と残す）
+let failRequestId = null;     // ダイアログで見せている失敗の id
+function addLocalFailure(op, issue, status, msg) {
+  localSeq += 1;
+  localFailures = [localFailureEntry({ id: 'local-' + Date.now().toString(36) + '-' + localSeq, atMs: Date.now(), action: op, issue, status, error: msg }), ...localFailures].slice(0, 50);
+  renderFailures();
+}
+function currentFailures() {
+  const remote = (lastBoard && lastBoard.actions && lastBoard.actions.failures) || [];
+  return mergeFailures(remote, localFailures, []);
+}
+function findFailure(id) { return currentFailures().find((f) => f.id === id) || null; }
+function failureRowHtml(f) {
+  const label = OP_LABELS[f.action] || f.action;
+  const it = f.issue != null && typeof findItem === 'function' ? findItem(f.issue) : null;
+  return '<div class="fl-row" data-testid="failure-row" data-failure="' + esc(f.id) + '">'
+    + '<div class="fl-meta"><span class="fl-at">' + esc(failureClockJst(f.at)) + '</span>'
+    + (f.issue != null ? ilink(f.issue) : '')
+    + '<span class="fl-op">' + esc(label) + '<code>' + esc(failureEndpoint(f.action)) + '</code></span>'
+    + (it && it.title ? '<span class="muted small">' + esc(it.title) + '</span>' : '') + '</div>'
+    + '<div class="fl-err">' + esc(f.error || ('HTTP ' + f.status)) + '</div>'
+    + (f.local ? '<div class="fl-local">daemon に届かなかった失敗（このページだけに残ります）</div>' : '')
+    + '<div class="fl-acts">' + goBtn('AI に調べてもらう', 'data-act="fail-ask" data-failure="' + esc(f.id) + '" data-testid="failure-ask"')
+    + '<button type="button" class="ibtn" data-act="fail-dismiss" data-failure="' + esc(f.id) + '" data-op-key="failures/dismiss:' + esc(f.id) + '" data-testid="failure-dismiss">片づける</button>'
+    + (copiedFailures.has(f.id) ? '<span class="fl-copied" data-testid="failure-copied">✓ 依頼文をコピーしました</span>' : '')
+    + '</div></div>';
+}
+let lastFailuresHtml = '';
+function renderFailures() {
+  const list = currentFailures();
+  const pill = document.getElementById('failpill');
+  pill.hidden = list.length === 0;
+  document.getElementById('cnt-fail').textContent = String(list.length);
+  const html = list.length ? list.map(failureRowHtml).join('') : '<div class="empty" data-testid="failures-empty">失敗した操作はありません。</div>';
+  // 5 秒ごとの描き直しで、押そうとしているボタンを作り直さない
+  if (html !== lastFailuresHtml) { document.getElementById('pane-fail').innerHTML = html; lastFailuresHtml = html; }
+  document.getElementById('failclear').hidden = document.getElementById('pane-fail').hidden || list.length === 0;
+}
+function openFailureRequest(id) {
+  const f = findFailure(id);
+  if (!f) return;
+  const it = f.issue != null && typeof findItem === 'function' ? findItem(f.issue) : null;
+  failRequestId = id;
+  const ta = document.getElementById('failreq');
+  ta.value = failureRequestText(f, { labels: OP_LABELS, title: it ? it.title : '' });
+  document.getElementById('failmodal').classList.add('open');
+  ta.focus();
+  ta.select();
+}
+function closeFailureRequest() { document.getElementById('failmodal').classList.remove('open'); failRequestId = null; }
+async function copyFailureRequest() {
+  const ta = document.getElementById('failreq');
+  let copied = false;
+  try { await navigator.clipboard.writeText(ta.value); copied = true; } catch (e) { copied = false; }
+  if (!copied) {
+    // 自動でコピーできないとき（localhost 以外など）は、選んだ状態にして手でコピーしてもらう
+    ta.focus();
+    ta.select();
+    toast('自動でコピーできませんでした。選んだ依頼文を ⌘C / Ctrl+C でコピーしてください', true, { list: false });
+    return;
+  }
+  if (failRequestId) copiedFailures.add(failRequestId);
+  closeFailureRequest();
+  lastFailuresHtml = '';
+  renderFailures();
+  toast('依頼文をコピーしました。Claude Code のセッションに貼ってください');
+}
+async function dismissFailure(id, btn) {
+  if (id.indexOf('local-') === 0) {
+    localFailures = localFailures.filter((f) => f.id !== id);
+    renderFailures();
+    return;
+  }
+  await runOp({ op: 'failures/dismiss', key: 'failures/dismiss:' + id, btn, body: { id }, ok: () => '失敗を 1 件片づけました',
+    onOk: () => { if (lastBoard && lastBoard.actions) lastBoard.actions.failures = (lastBoard.actions.failures || []).filter((f) => f.id !== id); renderFailures(); } });
+}
+async function clearFailures(btn) {
+  localFailures = [];
+  await runOp({ op: 'failures/clear', btn, body: {}, ok: () => '失敗の一覧を片づけました',
+    onOk: () => { if (lastBoard && lastBoard.actions) lastBoard.actions.failures = []; renderFailures(); } });
+  renderFailures();
+}
+function finishWatched(w, job) {
+  if (w.group) {
+    const g = jobGroups[w.group];
+    if (!g) return;
+    if (job.status === 'failed') g.failed.push({ issue: job.issue, error: job.error || '' }); else g.ok.push(job.issue);
+    g.left -= 1;
+    if (g.left <= 0) { delete jobGroups[w.group]; const m = g.finish(g); if (m) toast(m.text, m.isErr); }
+    return;
+  }
+  if (job.status === 'failed') {
+    const m = w.err ? w.err(job.error || ('HTTP ' + job.code), job) : jobToast(job, OP_LABELS).text;
+    if (m) toast(m, true);
+  } else {
+    const m = w.done ? w.done(job.result || {}, job) : jobToast(job, OP_LABELS).text;
+    if (m) toast(m);
+  }
 }
 
 // Size（triage で決まる small/middle/large）を S/M/L のバッジに短縮する（#884）。未設定は出さない。
@@ -874,19 +1195,6 @@ const sizeBadge = (size) => {
   if (!b) return '';
   return '<span class="size-badge ' + b[1] + '" title="Size: ' + esc(size) + '">' + b[0] + '</span>';
 };
-// Awaiting Continuation（協調的チェックポイント・EPIC #906）だけ専用バッジにする（#913）。
-const AI_STATUS_CONTINUATION = 'Awaiting Continuation';
-const aiStatusCell = (it) => {
-  if (!it.aiStatus) return '<span class="muted">—</span>';
-  if (it.aiStatus !== AI_STATUS_CONTINUATION) return esc(it.aiStatus);
-  const remaining = it.continuationRemaining;
-  const sub = remaining != null
-    ? '<span class="subtext" title="continuation ファイルの残タスク数">残 ' + remaining + '</span>'
-    : '';
-  return '<span class="ai-continuation-badge" title="soft-limit で安全に中断・継続待ち（EPIC #906）">'
-    + '⏸️ ' + esc(it.aiStatus) + '</span>' + sub;
-};
-
 // ---- 📋 Issue と PR をコピー（#1213。⋯ の中） ----
 // 光らせる演出は 5 秒ごとの innerHTML 再描画で行ごと作り直されるため、対象の Issue と開始時刻を
 // 覚えておき、描画のたびに負の animation-delay で経過分から続ける（最初からやり直さない）。
@@ -984,6 +1292,10 @@ let usageForceConfirm = false; // 強制再開の 2 段階目（確認）を表�
 const BOARD_FILTER_KEY = 'autopilot:boardFilter';
 let boardFilter = 'all';
 try { const f = localStorage.getItem(BOARD_FILTER_KEY); if (f) boardFilter = f; } catch (e) { /* storage 不可でも動く */ }
+// 「いま」の列の中身（#2934）。既定は自動。人間が見出しの切りかえで選んだものを覚える
+const NOW_MODE_KEY = 'autopilot:boardNowMode';
+let nowMode = NOW_MODES[0][0];
+try { const m = localStorage.getItem(NOW_MODE_KEY); if (NOW_MODES.some((x) => x[0] === m)) nowMode = m; } catch (e) { /* storage 不可でも動く */ }
 // Issues の表で開いているまとまり（key）。EPIC に属さない Issue は優先度ごとのまとまり（solo-P0〜P3・#2411）で、最初から開く
 const openGroups = new Set(['solo-P0', 'solo-P1', 'solo-P2', 'solo-P3']);
 let view = 'inbox';                     // 900px 未満のタブ
@@ -1014,38 +1326,6 @@ function resetLabel(resetsAt) {
   }) + ' JST';
 }
 
-// 使用率の細い棒 + NN%。データが無いウィンドウは「—」でレイアウトを崩さない。
-// used ≥ 80% は注意の色（残量僅少）。ホバーで制限リセット期限(JST)を表示する（#935）。
-function usageBar(w, label) {
-  if (!w || w.percent == null) return '<span class="umuted" title="' + esc(label) + '">—</span>';
-  const pct = Math.max(0, Math.min(100, Number(w.percent) || 0));
-  const warn = pct >= 80 ? ' warn' : '';
-  const rounded = Math.round(pct);
-  const reset = resetLabel(w.resetsAt);
-  const title = esc(label) + ' ' + rounded + '%' + (reset ? ' — リセット ' + esc(reset) : '');
-  return '<span class="ubar" title="' + title + '">'
-    + '<span class="' + warn.trim() + '" style="width:' + pct + '%"></span></span>'
-    + '<span class="upct' + warn + '" title="' + title + '">' + rounded + '%</span>';
-}
-
-// usage の最終更新からの経過（age）を薄字で併記する。usage は worker 実行時にしか更新されない
-// （データ源が status line の rate_limits）ため、経過を出して「固まっている」誤解を防ぐ。
-// 90 秒以上更新が無ければ stale にして据え置き中を明示する（#883）。
-function usageAge(u) {
-  if (!u || u.updatedAt == null) return '';
-  const sec = Math.max(0, Math.round((Date.now() - u.updatedAt) / 1000));
-  const v = sec < 60 ? sec + 's'
-    : sec < 3600 ? Math.floor(sec / 60) + 'm'
-    : sec < 86400 ? Math.floor(sec / 3600) + 'h'
-    : Math.floor(sec / 86400) + 'd';
-  const stale = sec >= 90 ? ' stale' : '';
-  const title = sec >= 90
-    ? 'usage は worker 稼働時のみ更新（据え置き中）'
-    : 'usage の最終更新からの経過';
-  return '<span class="uage' + stale + '" title="' + esc(title) + '">更新<span class="uageval">'
-    + v + '</span>前</span>';
-}
-
 // 使用量詳細ポップオーバー 1 行分（ラベル + 「N% 使用済み ・ <日時> にリセット」）を組む（#996）。
 function usagePopRow(label, w) {
   const hasPct = w && w.percent != null;
@@ -1064,14 +1344,14 @@ function renderUsagePop(u) {
     + usagePopRow('週間制限（すべてのモデル）', uu.weekly);
 }
 
+// 上の帯の札（#2935）: セッションの % だけを出し、週間と更新の経過はツールチップと詳細の窓へ
 function renderUsage(d) {
   const u = d.claudeUsage || {};
-  document.getElementById('usage').innerHTML = USAGE_ICON
-    + '<span class="svcname">Claude</span>'
-    + usageBar(u.session, 'セッション使用率（直近5時間）')
-    + '<span class="usep">/</span>'
-    + usageBar(u.weekly, '週間使用率（7日）')
-    + usageAge(u);
+  const c = usageChip(u, Date.now());
+  const el = document.getElementById('usage');
+  el.className = 'chipm usage' + (c.warn ? ' warn' : '') + (c.stale ? ' stale' : '');
+  el.title = c.title;
+  el.innerHTML = USAGE_ICON + '<span class="svcname">Claude</span><b>' + esc(c.text) + '</b>';
   document.getElementById('usagepopbody').innerHTML = renderUsagePop(u);
   // アイコンは innerHTML で置き換わり aria-expanded が既定に戻るので、現在の開閉状態へ同期し直す
   const icon = document.querySelector('#usage .uicon');
@@ -1079,13 +1359,11 @@ function renderUsage(d) {
 }
 // GitHub API の残り（Bot / 個人のうち少ないほう・1 時間の枠 5000）。少ないと注意の色
 function renderRate(d) {
-  const r = d.rate || {};
-  const left = r.minRemaining;
-  const pct = left == null ? 0 : Math.max(0, Math.min(100, Math.round(left / 50)));
-  const warn = r.warn || r.skipLowPriority ? ' warn' : '';
-  document.getElementById('ghapi').title = 'GitHub API の残り（1 時間の枠 5000' + (r.minAt ? '・少ないほう: ' + r.minAt : '') + '）';
-  document.getElementById('ghapi').innerHTML = ICON_GITHUB + '<span class="svcname">GitHub API</span><span class="k">残り</span>'
-    + (left == null ? '<span class="muted">—</span>' : esc(left) + ' <span class="meter"><b class="' + warn.trim() + '" style="width:' + pct + '%"></b></span>');
+  const c = apiChip(d.rate, { updatedAt: d.updatedAt, now: Date.now() });
+  const el = document.getElementById('ghapi');
+  el.className = 'chipm' + (c.warn ? ' warn' : '');
+  el.title = c.title;
+  el.innerHTML = '<span class="svcname">API</span><b>' + esc(c.text) + '</b>';
 }
 
 // ---- 使用量詳細ポップオーバーの開閉（#996） ----
@@ -1230,7 +1508,7 @@ function usageAlerts(d) {
     const pct = Math.round(P.percent);
     const reset = resetClock(P.resetsAt);
     const ctl = usageForceConfirm
-      ? '本当に再開？ 使用量 ' + pct + '% <button data-testid="usage-force-confirm" onclick="forceResume()">再開する</button>'
+      ? '本当に再開？ 使用量 ' + pct + '% <button data-testid="usage-force-confirm" data-op-key="force-resume" onclick="forceResume(this)">再開する</button>'
         + '<button data-testid="usage-force-cancel" onclick="usageForceConfirm = false; rerender()">やめる</button>'
       : '<button data-testid="usage-force-resume" onclick="usageForceConfirm = true; rerender()">⚡ 強制再開…</button>';
     out.push('<div class="alert usage-a" data-testid="usage-pause-alert">⚠ <b>Claude 使用量が上限に近いため自動 pause 中</b>'
@@ -1248,9 +1526,9 @@ function usageAlerts(d) {
   }
   return out;
 }
-async function forceResume() {
-  usageForceConfirm = false;
-  try { await fetch('/force-resume', { method: 'POST' }); } catch (e) { /* refresh 側で表示 */ }
+async function forceResume(btn) {
+  await runOp({ op: 'force-resume', btn, ok: () => '強制再開しました', err: (m) => '強制再開できませんでした: ' + m,
+    onOk: () => { usageForceConfirm = false; } });
   refresh();
 }
 
@@ -1270,30 +1548,15 @@ function renderAlerts(d) {
       + '。戻ると自動で起動します。</span><details><summary>詳細</summary>' + esc(W.message || '') + '</details></div>');
   }
   if (d.authError) {
-    const R = d.reauth;
-    let ra = '';
-    if (R && R.status === 'pending' && (R.code || R.url)) {
-      ra = '<div class="reauth-info">📱 デバイス認証'
-        + (R.code ? ' コード <code>' + esc(R.code) + '</code> <button onclick="copyText(&quot;' + esc(R.code) + '&quot;)">📋 コピー</button>' : '')
-        + (R.url ? ' <a target="_blank" rel="noopener" href="' + esc(R.completeUrl || R.url) + '">🔗 認証ページを開く</a>' : '')
-        + '<span class="subtext">ホストのブラウザでコードを承認すると autopilot が自動で' + (d.booting ? '起動' : '再開') + 'します</span></div>';
-    } else if (R && R.status === 'error') {
-      ra = '<div class="reauth-info">⚠️ 再接続に失敗: ' + esc(R.error || '') + '</div>';
-    } else if (R && R.status === 'starting') {
-      ra = '<div class="reauth-info">⏳ SSO ログインを起動中…</div>';
-    }
-    // 起動待ち（#1510）: devpod の再起動直後など、SSO が切れたまま起動した。エラーではなく次の手順として見せる
+    // Bot のトークンが取れない。起動待ち（#1510）ならエラーではなく次の手順として見せる
     const head = d.booting
-      ? (d.notice === 'boot-not-sso'
-        ? '🔐 <b>bot トークンが取れません（autopilot は起動待ち）</b>'
-        : '🔐 <b>SSO ログインが必要です（autopilot は起動待ち）</b>')
+      ? '🔐 <b>Bot のトークンが取れません（autopilot は起動待ち）</b>'
         + ' <span>' + esc(d.reauthHint || '') + '</span>'
         + '<details><summary>詳細</summary>' + esc(d.authError) + '</details>'
-      : '🔐 <b>認証エラー（auto-pause 中）</b> ' + esc(d.authError) + '<span>' + esc(d.reauthHint || '') + '</span>';
+      : '🔐 <b>Bot のトークンが取れません（auto-pause 中）</b> ' + esc(d.authError) + '<span>' + esc(d.reauthHint || '') + '</span>';
     parts.push('<div class="alert auth-a">' + head
-      + '<button id="reauthbtn" onclick="reauth()">🔐 再接続（SSO ログイン）</button>'
       + '<button onclick="copyText(&quot;check autopilot&quot;)">📋 claude へ: check autopilot</button>'
-      + ra + '</div>');
+      + '</div>');
   }
   if (d.rate && d.rate.skipLowPriority) {
     parts.push('<div class="alert auth-a">🧯 <b>API レート残量が僅少</b>（' + esc(d.rate.minAt || '')
@@ -1306,21 +1569,21 @@ function renderAlerts(d) {
 function renderStatus(d) {
   const st = document.getElementById('state');
   let sem = 'ai', text = '動いている', note = '', ring = false;
-  if (d.booting) { sem = 'notice'; text = d.authError ? 'SSO 待ち' : (d.notice === 'boot-rate-limit' ? 'API 待ち' : '起動中'); ring = true; }
+  if (d.booting) { sem = 'notice'; text = d.authError ? '認証待ち' : (d.notice === 'boot-rate-limit' ? 'API 待ち' : '起動中'); ring = true; }
   else if (d.authError) { sem = 'notice'; text = 'AUTH ⚠ 認証エラー'; ring = true; }
   else if (d.paused && d.pausedBy === 'usage') { sem = 'notice'; text = 'USAGE ⏸ 使用量で一時停止中'; ring = true; }
   else if (d.paused) { sem = 'idle'; text = '一時停止中'; note = d.pausedBy === 'human' ? '人間が止めました' : ''; ring = true; }
   st.className = 'st c-' + sem;
   st.innerHTML = '<span class="dot' + (ring ? ' ring' : ' pulse') + '"></span><b>' + esc(text) + '</b>';
+  // 担当の名前と更新の時刻は、見ても判断が変わらないのでツールチップと ⋯ へ（#2935）
+  st.title = stateTitle({ text: text + (note ? '（' + note + '）' : ''), assignee: d.assignee, updatedAt: d.updatedAt, now: Date.now() });
   document.getElementById('statenote').textContent = note;
-  const L = d.schedulerLimits || {};
-  const run = d.running || [];
-  const heavy = run.filter((r) => r.weight === 'heavy').length;
-  document.getElementById('workers').innerHTML = run.length + '/' + (L.maxTotal != null ? L.maxTotal : d.concurrency)
-    + (L.maxHeavy != null ? '<span class="k">（重い ' + heavy + '/' + L.maxHeavy + '）</span>' : '');
-  document.getElementById('meta').textContent = (d.assignee ? '👤 ' + d.assignee + ' · ' : '')
-    + (d.updatedAt ? '更新 ' + agoLabel(Date.now() - d.updatedAt) + '前' : '');
-  if (d.updatedAt) document.getElementById('meta').title = new Date(d.updatedAt).toLocaleString('ja-JP');
+  document.getElementById('menuassignee').textContent = d.assignee ? '担当 ' + d.assignee : '';
+  const wc = workerChip({ running: d.running, limits: d.schedulerLimits, concurrency: d.concurrency, summary: d.schedule && d.schedule.summary });
+  document.getElementById('workers').innerHTML = '<b>' + esc(wc.parts.run) + '</b>'
+    + (wc.parts.heavy ? '<span class="k"> · </span>重 ' + esc(wc.parts.heavy) : '')
+    + (wc.parts.mem ? '<span class="k"> · </span>' + esc(wc.parts.mem) : '');
+  document.getElementById('workerchip').title = wc.title;
   document.getElementById('pause').hidden = Boolean(d.paused);
   document.getElementById('resume').hidden = !d.paused;
   const nh = (d.history || []).length;
@@ -1344,7 +1607,7 @@ function renderCurrentStatus(d) {
   b.firstChild.textContent = s.running ? '⏳ 現在地を作っています…' : '現在地を作る';
   const a = document.getElementById('cslink');
   a.hidden = !s.url;
-  if (s.url) a.href = s.url;
+  if (s.url) a.href = safeHref(s.url);
   const hm = (ms) => new Date(ms).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   document.getElementById('csnote').textContent = (s.updatedAt ? '最終更新 ' + hm(s.updatedAt) : (s.url ? '' : 'まだ作っていません'))
     + (s.lastError ? ' · ⚠ ' + s.lastError : '');
@@ -1496,7 +1759,7 @@ function renderInbox(d) {
       // 答えたのに 🙋 が付いたまま（#2719）
       + (w.reminder ? ' data-reminder="1"' : '') + '>'
       + '<div class="fy-title" data-testid="inbox-wait-title">' + kindChip + tipTitle('span', 'i:' + w.issue, w, shortTitle(w.title)) + '</div>'
-      + '<div class="fy-meta" data-testid="inbox-wait-meta">' + ilink(w.issue, w.url)
+      + '<div class="fy-meta" data-testid="inbox-wait-meta">' + ilink(w.issue, w.url) + busyBadge(w.issue)
       + (w.prs || []).map((p) => '<span class="fy-pr">PR ' + ilink(p.number, repoUrl + '/pull/' + p.number) + '</span>').join('')
       + (w.priority ? '<span class="gprio ' + esc(w.priority.toLowerCase()) + '">' + esc(w.priority) + '</span>' : '')
       + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
@@ -1549,75 +1812,99 @@ function renderChips(laterCount) {
   document.getElementById('chips').innerHTML = FILTERS.map(([k, label]) => '<button type="button" class="chip" data-f="' + k + '"'
     + ' aria-pressed="' + (boardFilter === k) + '">' + label + (k === 'later' ? ' ' + laterCount : '') + '</button>').join(' ');
 }
-// 優先度の ▲▼（EPIC #2384）。自分の Priority が無い行は親（EPIC）から継いだ値を斜体で出す。
-function prioCtl(it) {
+// 優先度（EPIC #2384）。自分の Priority が無い行は親（EPIC）から継いだ値。表では左端の帯にし、P の文字は
+// 題名のツールチップと ⋯ のメニューに出す（#2934）
+function prioInfo(it) {
   const e = it.effectivePriority || { priority: it.priority || 'P2', source: it.priority ? 'own' : 'default' };
   const p = e.priority || 'P2';
   const tip = e.source === 'own' ? '優先度 ' + p : (e.source === 'inherited' ? '#' + e.from + ' から継いだ優先度 ' + p : '優先度は未設定（既定 ' + p + '）');
-  const epic = (it.tracker || it.kind === 'EPIC') ? '（EPIC: 継いでいる sub-issue にも効く）' : '';
-  return '<span class="prio" data-testid="board-priority" data-issue="' + it.issue + '">'
-    + '<b class="' + p.toLowerCase() + (e.source === 'own' ? '' : ' inh') + '" title="' + esc(tip + epic) + '">' + p + '</b>'
-    + '<button data-testid="board-priority-up" title="優先度を上げる' + epic + '" onclick="movePriority(' + it.issue + ', -1)">▲</button>'
-    + '<button data-testid="board-priority-down" title="優先度を下げる' + epic + '" onclick="movePriority(' + it.issue + ', 1)">▼</button></span>';
+  return { priority: p, source: e.source, tip, epic: Boolean(it.tracker || it.kind === 'EPIC') };
 }
-// 左端の Issue・PR のリンク（#2471）。人間も AI も番号で話すので、番号そのものを「#2512」「PR #2513」で見せる（#2601）。
+// 左端の帯（4px・灰色の濃さ）。P が分からない行（EPIC の無いまとまりの見出しなど）は空
+const bandCell = (p, tip) => '<td class="band' + (/^P[0-3]$/.test(p || '') ? ' band-' + p.toLowerCase() : '') + '"'
+  + (p ? ' title="' + esc(tip || '優先度 ' + p) + '" data-testid="board-band" data-priority="' + esc(p) + '"' : '') + '><i></i></td>';
+// 左端の Issue のリンク（#2471）。人間も AI も番号で話すので、いつも「#2512」と Issue の番号を出す（#2601）。
+// PR は番号の右の小さな「PR」の印にする（乗せると PR #番号、押すと PR を開く。コンフリクトは止まったの色・#2934）。
 // PR は open のものだけを並べ、merged / closed があれば ▼ のメニューに全部をまとめる（#1212 と同じ振り分け）。
 function boardLinks(it) {
   if (!it || !it.issue) return '';
-  const a = (href, label, num, extra, cls) => '<a class="lk' + (cls || '') + '" href="' + esc(href) + '" target="_blank" rel="noopener"'
-    + ' aria-label="' + label + ' #' + num + ' を GitHub で開く"' + extra + '>' + (label === 'PR' ? 'PR ' : '') + '#' + num + '</a>';
   const prSplit = splitPrsForTitle(it.prs);
   const prs = prSplit.inline.map((p) => {
     const conflict = p.state === 'OPEN' && p.mergeable === 'CONFLICTING';
     const state = p.isDraft ? 'draft' : 'open';
-    return a(repoUrl + '/pull/' + p.number, 'PR', p.number, conflict
-      ? ' title="#' + p.number + ' base とコンフリクトしています" data-testid="board-pr-conflict"'
-      : ' title="#' + p.number + ' ' + state + '"', conflict ? ' pr-conflict' : '');
+    return '<a class="lk prmark' + (conflict ? ' pr-conflict' : '') + '" href="' + esc(safeHref(repoUrl + '/pull/' + p.number)) + '" target="_blank" rel="noopener"'
+      + ' aria-label="PR #' + p.number + ' を GitHub で開く"'
+      + (conflict ? ' title="PR #' + p.number + ' base とコンフリクトしています" data-testid="board-pr-conflict"' : ' title="PR #' + p.number + ' ' + state + '" data-testid="board-pr"')
+      + '>PR</a>';
   }).join('');
-  return a(it.url || (repoUrl + '/issues/' + it.issue), 'Issue', it.issue, ' title="#' + it.issue + '"')
+  return '<a class="lk" href="' + esc(safeHref(it.url || (repoUrl + '/issues/' + it.issue))) + '" target="_blank" rel="noopener"'
+    + ' aria-label="Issue #' + it.issue + ' を GitHub で開く" title="#' + it.issue + '">#' + it.issue + '</a>'
     + prs + (prSplit.hasMenu ? prMenuBtn(it, prSplit.menu) : '');
 }
 // 「次の動き」の文の #番号を、別のタブで Issue を開くリンクにする（#2471）
 function linkNums(s) {
   return esc(s).replace(/#([0-9]+)/g, (m, n) => '<a class="ilink" href="' + repoUrl + '/issues/' + n + '" target="_blank" rel="noopener">#' + n + '</a>');
 }
+// 「いま」の列（#2934）: 状態の点（色 + 形。言葉は読み上げとツールチップ）と、boardNow が選んだ一言。
+// とても狭いときは、同じものを題名の下の 2 行目にも出す（CSS のコンテナクエリでどちらかを見せる）
+function nowHtml(sem, n) {
+  const r = boardNow(n, nowMode);
+  // 人間待ちの一言は、人間が答えるところ（waitUrl。Spike の質問・分解案のコメントなど）へのリンクにする。
+  // 前の「人間待ち」の列の印が持っていたリンクを、列をまとめても失わないため（#2934 のレビュー）
+  const human = r.kind === 'human' && r.text.indexOf('人間: ') === 0 ? r.text.slice(4) : null;
+  const body = human == null ? linkNums(r.text)
+    : '<span class="who">人間:</span> ' + (n && n.humanUrl
+      ? '<a class="ilink" data-testid="board-now-wait" href="' + esc(safeHref(n.humanUrl)) + '" target="_blank" rel="noopener">' + esc(human) + '</a>'
+      : linkNums(human));
+  const solid = sem.key === 'done' || sem.key === 'ai';
+  return '<span class="nowc c-' + sem.key + ' k-' + r.kind + '" data-testid="board-now" data-kind="' + r.kind + '" title="' + esc(sem.label + ' · ' + r.text) + '">'
+    + '<span class="dot' + (solid ? '' : ' ring') + (sem.key === 'ai' ? ' pulse' : '') + '" aria-hidden="true"></span>'
+    + '<span class="sr">' + esc(sem.label) + '</span><span class="t">' + body + '</span></span>';
+}
+// 作業机の「すること」の札（人間が何を待たれているか）。作業机に出ていなければ人間待ちの理由の言葉
+function humanTodo(issue, it) {
+  const w = ((lastInbox && lastInbox.waits) || []).find((x) => x.issue === issue);
+  if (w && w.tag && w.tag.label) return w.tag.label;
+  const r = it && HUMAN_WAIT_REASONS.find((x) => x.key === it.waitReason);
+  return r ? r.label : '人間の番';
+}
+const clockHm = (ms) => new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 function epicRow(r, now) {
   const g = r.group, e = r.epicItem;
   const pct = g.total ? Math.round(g.done / g.total * 100) : 0;
   const run = g.running || [];
-  const next = run.length
-    ? run.map((x) => '#' + x.issue + ' ' + x.phase).join('・')
-    : [g.stageLabel, g.remaining ? '残り ' + g.remaining + ' 件' : ''].filter(Boolean).join(' · ');
   const since = run.length ? Math.min.apply(null, run.map((x) => x.since)) : null;
-  const hm = (ms) => new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-  const time = since ? mins(now - since) + ' 分' : (g.eta ? (g.eta.at <= now ? 'いま確認できます' : hm(g.eta.at) + ' ごろ') : '');
-  const title = g.solo ? 'EPIC に属さない' + (g.priority ? ' · ' + esc(g.priority) : '')
-    : tipTitle('span', 'b:e:' + g.key, { issue: g.epic, title: g.title, status: e && e.status }, shortTitle(g.title));
+  const own = Boolean(e && r.sem.key === 'human' && ((lastInbox && lastInbox.waits) || []).some((w) => w.issue === e.issue));
+  const human = own ? humanTodo(e.issue, e)
+    : r.humanN ? '待ち ' + r.humanN + ' 件' : g.pendingDecisions ? '決定待ち ' + g.pendingDecisions + ' 件' : null;
+  const n = {
+    human: r.sem.key === 'stop' ? null : human,
+    humanUrl: own ? (e.waitUrl || null) : null,
+    phase: run.length ? run.map((x) => '#' + x.issue + ' ' + x.phase).join('・') : null,
+    minutes: since ? mins(now - since) : null,
+    next: [g.stageLabel, g.remaining ? '残り ' + g.remaining + ' 件' : ''].filter(Boolean).join(' · ') || null,
+    eta: g.eta ? (g.eta.at <= now ? 'いま確認できます' : clockHm(g.eta.at) + ' ごろ') : null,
+    status: e ? e.status : null,
+  };
+  const pi = e ? prioInfo(e) : (g.priority ? { priority: g.priority, tip: '優先度 ' + g.priority } : null);
+  const title = g.solo ? '<span>EPIC に属さない' + (g.priority ? ' · ' + esc(g.priority) : '') + '</span>'
+    : tipTitle('span', 'b:e:' + g.key, { issue: g.epic, title: g.title, status: [e && e.status, pi && pi.tip].filter(Boolean).join(' · ') }, shortTitle(g.title));
   const links = g.solo ? '' : boardLinks(Object.assign({ issue: g.epic, url: g.url }, e || {}));
+  const prog = g.total && !g.solo;
+  const now2 = nowHtml(r.sem, n);
   return '<tr class="epic"' + (e ? ' data-issue="' + e.issue + '"' : '') + ' data-testid="board-epic" data-key="' + esc(g.key) + '">'
+    + bandCell(pi && pi.priority, pi && pi.tip)
     + '<td><button type="button" class="exp" data-act="exp" data-key="' + esc(g.key) + '" aria-expanded="' + r.open + '" aria-label="sub-issue を開く">▶</button></td>'
     + '<td class="links">' + links + '</td>'
-    + '<td class="title"><span class="tx">' + title + '</span></td>'
-    + '<td>' + (e ? prioCtl(e) : (g.priority ? '<span class="prio"><b>' + esc(g.priority) + '</b></span>' : '')) + '</td>'
-    + '<td>' + pill(r.sem) + '</td>'
-    + '<td class="muted">' + linkNums(next || '—') + (g.pendingDecisions ? ' <span class="hcount" title="決定待ち">❓ ' + g.pendingDecisions + '</span>' : '') + '</td>'
-    + '<td class="muted">' + esc(time) + '</td>'
-    + '<td>' + (g.total ? '<span class="bar"><i style="width:' + pct + '%"></i></span> <span class="muted">' + g.done + ' / ' + g.total + '</span>' : '<span class="muted">—</span>') + '</td>'
-    + '<td>' + (r.humanN ? '<span class="hcount">' + r.humanN + '</span>' : '<span class="muted">—</span>') + '</td>'
-    + '<td>' + (e ? moreBtn(e.issue) : '') + '</td></tr>';
+    + '<td class="title"><span class="tx">' + title + busyBadge(e ? e.issue : null)
+    + (prog ? '<span class="epcount" data-testid="board-epic-count">' + g.done + '/' + g.total + '</span>' : '') + '</span>'
+    + '<span class="sub2">' + now2 + '</span>'
+    + (prog ? '<span class="epbar" data-testid="board-epic-bar" title="' + g.done + ' / ' + g.total + '"><i style="width:' + pct + '%"></i></span>' : '') + '</td>'
+    + '<td class="now">' + now2 + '</td>'
+    + '<td class="mcell">' + (e ? moreBtn(e.issue) : '') + '</td></tr>';
 }
 function kidRow(it, sem, runningBy, myAssignee, now) {
   const r = runningBy[it.issue];
-  const s = it.subIssues || {};
-  // 件数（.sub-count）と %（.sub-pct）を別 span にする（#936）
-  const sub = s.total
-    ? '<span class="bar"><i style="width:' + (s.percent || 0) + '%"></i></span>'
-      + '<span class="subtext"><span class="sub-count">' + s.completed + '/' + s.total + '</span>'
-      + '<span class="sub-pct"> (' + (s.percent || 0) + '%)</span></span>'
-    : '';
-  const next = r
-    ? '<span class="phase-pill">' + esc(r.phase) + '</span> <button type="button" class="ibtn" onclick="openLog(' + it.issue + ')">log</button>'
-    : (it.aiStatus ? aiStatusCell(it) : '<span class="small">' + esc(it.status || '') + '</span>');
   const assignees = it.assignees || [];
   // オーナー（駆動担当）を明示。自分がオーナーでない共同担当行には 👁 + オーナー login を付ける（#938）
   const who = assignees.map((a) => (a === it.owner ? a + '（駆動）' : a)).join(', ');
@@ -1627,19 +1914,32 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
   const marks = (it.tracker ? ' <span class="subtext" title="tracker (分解済み親)">🧭</span>' : '')
     + (it.waiting ? ' <span class="subtext" title="先行 Issue (autopilot-after) の完了待ち">⏳</span>' : '')
     + (effectiveLater(it, laterPending) ? ' <span class="subtext" title="あとでやる">💤</span>' : '');
+  const s = it.subIssues || {};
+  const prog = s.total ? '<span class="epcount" data-testid="board-sub-count">' + s.completed + '/' + s.total + '</span>' : '';
+  // 続きの確認（Awaiting Continuation・EPIC #906）は残りのタスクの数を添える（#913）
+  const cont = it.aiStatus === 'Awaiting Continuation' && it.continuationRemaining != null ? '（残 ' + it.continuationRemaining + '）' : '';
+  const n = {
+    human: sem.key === 'human' ? humanTodo(it.issue, it) + cont : null,
+    humanUrl: sem.key === 'human' ? (it.waitUrl || null) : null,
+    phase: r ? r.phase : null,
+    minutes: r ? mins(now - r.since) : null,
+    waitingOn: it.waiting ? (it.waitingOn || []) : [],
+    next: it.waiting && !(it.waitingOn || []).length ? '依存待ち' : (it.aiStatus || null),
+    status: it.status || null,
+  };
+  const pi = prioInfo(it);
+  const now2 = nowHtml(sem, n);
   return '<tr class="kid' + copyFlashAttrs(it) + '" data-issue="' + it.issue + '" data-testid="board-item">'
+    + bandCell(pi.priority, pi.tip)
     + '<td></td><td class="links">' + boardLinks(it) + '</td>'
     + '<td class="title"><span class="tx">'
-    + tipTitle('span', 'b:' + it.issue, { issue: it.issue, title: it.title, status: it.status, note: who ? '担当: ' + who : '' },
+    + tipTitle('span', 'b:' + it.issue, { issue: it.issue, title: it.title, status: [it.status, pi.tip].filter(Boolean).join(' · '), note: who ? '担当: ' + who : '' },
       null, markHit(shortTitle(it.title), findQuery()))
-    + sizeBadge(it.size) + marks + observing + '</span></td>'
-    + '<td>' + prioCtl(it) + '</td>'
-    + '<td>' + pill(sem) + '</td>'
-    + '<td>' + next + '</td>'
-    + '<td class="muted">' + (r ? mins(now - r.since) + ' 分' : '') + '</td>'
-    + '<td>' + sub + '</td>'
-    + '<td>' + renderHumanWaitCell(it, HUMAN_WAIT_REASONS) + '</td>'
-    + '<td>' + moreBtn(it.issue) + '</td></tr>';
+    + prog + sizeBadge(it.size) + marks + observing + busyBadge(it.issue) + '</span>'
+    + '<span class="sub2">' + now2 + '</span>'
+    + (s.total ? '<span class="epbar"><i style="width:' + (s.percent || 0) + '%"></i></span>' : '') + '</td>'
+    + '<td class="now">' + now2 + '</td>'
+    + '<td class="mcell">' + moreBtn(it.issue) + '</td></tr>';
 }
 let lastBoardRows = [];
 function renderBoard(d) {
@@ -1660,9 +1960,9 @@ function renderBoard(d) {
   const focusTip = focusedTipKey();
   const html = rows.map((r) => (r.type === 'epic' ? epicRow(r, now)
     : r.type === 'kid' ? kidRow(r.item, r.sem, runningBy, myAssignee, now)
-      : '<tr class="kid"><td></td><td></td><td class="title muted" colspan="8">表示する sub-issue はありません</td></tr>')).join('');
+      : '<tr class="kid"><td class="band"></td><td></td><td></td><td class="title muted" colspan="3">表示する sub-issue はありません</td></tr>')).join('');
   document.getElementById('rows').innerHTML = html
-    || '<tr><td colspan="10" class="muted">' + (boardFilter === 'later'
+    || '<tr><td colspan="6" class="muted">' + (boardFilter === 'later'
       ? '（あとでやる の Issue はありません。行の ⋯ の「💤 あとで」で移せます）'
       : '（表示する Issue はありません）') + '</td></tr>';
   const groups = d.epicGroups || [];
@@ -1673,17 +1973,6 @@ function renderBoard(d) {
   restorePrMenu();
   restoreTipFocus(focusTip);
 }
-// 固定する左の列の left を、見出しの実際の幅から決める（Issue · PR の列は PR の数で幅が変わる・#2527）。
-// 幅は描き直し・タブの切りかえ・画面の幅・横の欄の開け閉めで変わるので、見出しの大きさを見て測り直す
-// （下の ResizeObserver）。隠れている欄（900px 未満のタブ）では幅が 0 なので測らない
-function placeStickyCols() {
-  const ths = document.querySelectorAll('#board thead th');
-  if (ths.length < 3 || !ths[0].offsetWidth) return;
-  const b = document.getElementById('board');
-  b.style.setProperty('--stk-l2', ths[0].offsetWidth + 'px');
-  b.style.setProperty('--stk-l3', (ths[0].offsetWidth + ths[1].offsetWidth) + 'px');
-}
-
 // ---- 実行履歴（横の欄） ----
 function renderHistory(d) {
   const OUTCOME = { done: '✅ done', hitl: '🙋 hitl', error: '❌ error', failed: '💥 failed', 'invalid-result': '⚠️ invalid', exception: '💥 exception' };
@@ -1858,9 +2147,13 @@ function goTo(target) {
 // ---- 横の欄（drawer） ----
 function openDrawer(which) {
   closeMenus();
-  document.getElementById('drawertitle').textContent = which === 'hist' ? '実行履歴' : '学び・タスク';
+  document.getElementById('drawertitle').textContent = which === 'hist' ? '実行履歴' : which === 'fail' ? '失敗した操作' : '学び・タスク';
   document.getElementById('pane-hist').hidden = which !== 'hist';
   document.getElementById('pane-tasks').hidden = which !== 'tasks';
+  document.getElementById('pane-fail').hidden = which !== 'fail';
+  document.getElementById('drawer').classList.toggle('fail', which === 'fail');
+  if (which === 'fail') renderFailures();
+  document.getElementById('failclear').hidden = which !== 'fail' || currentFailures().length === 0;
   document.getElementById('drawer').hidden = false;
   document.getElementById('scrim').hidden = false;
 }
@@ -1888,7 +2181,17 @@ function openMenu(anchor, entries) {
   const note = (e) => (e.note ? '<span class="note">' + esc(e.note) + '</span>' : '');
   const html = entries.map((e) => {
     if (e === '-') return '<hr>';
-    if (e.href) return '<a role="menuitem" target="_blank" rel="noopener" href="' + esc(e.href) + '">' + esc(e.label) + note(e) + '</a>';
+    if (e.prio) {
+      return '<div class="menu-hd">優先度' + (e.prio.epic ? '（継いでいる sub-issue にも効く）' : '') + '</div>'
+        + '<div class="prios" role="group" aria-label="優先度" data-testid="row-menu-priority">'
+        + ['P0', 'P1', 'P2', 'P3'].map((p) => {
+          const cur = p === e.prio.priority;
+          const i = menuActs.push(cur && e.prio.source === 'own' ? null : () => setPriority(e.issue, p)) - 1;
+          return '<button type="button" role="menuitemradio" aria-checked="' + cur + '" data-mi="' + i + '" data-op-key="priority:' + e.issue + '"'
+            + ' title="' + esc(cur ? e.prio.tip : '優先度を ' + p + ' にする') + '">' + p + '</button>';
+        }).join('') + '</div>';
+    }
+    if (e.href) return '<a role="menuitem" target="_blank" rel="noopener" href="' + esc(safeHref(e.href)) + '">' + esc(e.label) + note(e) + '</a>';
     const i = menuActs.push(e.act || null) - 1;
     return '<button type="button" role="menuitem" data-mi="' + i + '"' + (e.disabled ? ' disabled' : '') + '>' + esc(e.label) + note(e) + '</button>';
   }).join('');
@@ -1922,7 +2225,7 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: '✨ ' + wait.goLabel, act: () => (wait.release ? openRelease(issue) : wait.fix ? openFix(issue) : delegateIssue(issue)) });
   }
   if (it.title && canResolveConflict(it, running)) {
-    entries.push(resolveRequested[issue] ? { label: '⏳ 依頼中', disabled: true }
+    entries.push(busyOps.has(opKey('resolve-conflict', issue)) ? { label: '⏳ 依頼中', disabled: true }
       : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
   }
   if (it.title && canToggleLater(it)) {
@@ -1931,9 +2234,8 @@ function openRowMenu(anchor, issue) {
     else if (effectiveLater(it, laterPending)) entries.push({ label: '↩ 今やる', note: '💤 later を外す', act: () => toggleLater(issue, false) });
     else entries.push({ label: '💤 あとで', note: 'autopilot の処理は変わらない', act: () => toggleLater(issue, true) });
   }
-  if (it.title) {
-    entries.push({ label: '優先度を上げる', act: () => movePriority(issue, -1) }, { label: '優先度を下げる', act: () => movePriority(issue, 1) });
-  }
+  // 優先度は ⋯ の中で P0〜P3 を選ぶ（#2934）。いまの値を押した形にし、EPIC では継いでいる sub-issue にも効くと添える
+  if (it.title) entries.push('-', { prio: prioInfo(it), issue });
   entries.push({ label: '📋 claude へ: check autopilot #' + issue, act: () => copyText('check autopilot #' + issue) });
   entries.push('-', { label: '一時停止', note: '今後', disabled: true }, { label: 'やめる（Icebox へ）', note: '今後', disabled: true });
   openMenu(anchor, entries);
@@ -1948,69 +2250,77 @@ async function doForYou(issue, btn) {
   const w = findForYou(issue);
   fyConfirm = null;
   if (!w) { rerender(); return; }
-  if (w.act === 'open' && w.url) window.open(w.url, '_blank', 'noopener');
-  else if (w.act === 'release') { if (w.url) window.open(w.url, '_blank', 'noopener'); openRelease(issue); }
+  const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
+  if (w.act === 'open' && wurl !== '#') window.open(wurl, '_blank', 'noopener');
+  else if (w.act === 'release') { if (wurl !== '#') window.open(wurl, '_blank', 'noopener'); openRelease(issue); }
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
     // コンフリクトの解消（#2524）。行の ⋯ の「🔀 コンフリクトを解消」と同じ POST /resolve-conflict。送っている間は押せない
-    if (btn) btn.disabled = true;
-    await resolveConflict((w.targets && w.targets[0]) || issue);
+    await resolveConflict((w.targets && w.targets[0]) || issue, btn);
     return;
   }
   else if (w.act === 'merge-epic') { await mergeEpic(w, btn); return; }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
   else if (w.act === 'delegate' && w.targets.length > 1) { await delegateMany(w, btn); return; }
-  else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn); return; }
+  else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
 // 「develop へマージする」（#2544）: daemon がトラッカー・PR を読み直して確かめてからマージし、EPIC を閉じる。
 // 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
-let mergeRequested = {};
+// どちらも後ろで続け、済んだらトースト。同じ EPIC のマージと「EPIC を閉じる」が重なったときは、
+// daemon が Issue ごとの inFlight で 409 を返して断る（release-check-http.js）
+const epicMergedMessage = (n, j) => (j.closed
+  ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
+  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true });
 async function mergeEpic(w, btn) {
-  if (mergeRequested[w.issue]) return;
-  mergeRequested[w.issue] = true;
-  if (btn) btn.disabled = true;
-  try {
-    const j = await postJson('/release-check/merge?issue=' + w.issue, { confirmOffHours: true });
-    if (j.closed) toast('EPIC #' + w.issue + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました');
-    else toast('EPIC #' + w.issue + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), true);
-  } catch (e) {
-    toast('EPIC #' + w.issue + ' をマージできませんでした: ' + e.message, true);
-  }
-  delete mergeRequested[w.issue];
+  await runOp({ op: 'release-check/merge', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: { confirmOffHours: true },
+    accepted: 'EPIC #' + w.issue + ' のマージを受け付けました',
+    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
+    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
+    err: (m) => 'EPIC #' + w.issue + ' をマージできませんでした: ' + m });
   await refresh();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
 async function closeEpic(w, btn) {
-  if (mergeRequested[w.issue]) return;
-  mergeRequested[w.issue] = true;
-  if (btn) btn.disabled = true;
-  try {
-    await postJson('/release-check/close?issue=' + w.issue, {});
-    toast('EPIC #' + w.issue + ' を閉じました');
-  } catch (e) {
-    toast('EPIC #' + w.issue + ' を閉じられませんでした: ' + e.message, true);
-  }
-  delete mergeRequested[w.issue];
+  await runOp({ op: 'release-check/close', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: {},
+    accepted: 'EPIC #' + w.issue + ' を閉じるのを受け付けました',
+    ok: () => 'EPIC #' + w.issue + ' を閉じました', done: () => 'EPIC #' + w.issue + ' を閉じました',
+    err: (m) => 'EPIC #' + w.issue + ' を閉じられませんでした: ' + m });
   await refresh();
 }
 // 「この EPIC を AI に任せる」（#2475）: 子の 🙋 を 1 件ずつ外し、結果を 1 回だけ知らせる
+// 子ごとに後ろで続けてもらい、全部が済んだら 1 回だけ知らせる（受け付けで断られた子は、その場で失敗に数える）
+let delegateGroupSeq = 0;
+function delegateManyMessage(epic, g) {
+  if (g.failed.length) return { text: '#' + epic + ': ' + g.ok.length + ' 件を任せ、' + g.failed.map((f) => '#' + f.issue).join('・') + ' は任せられませんでした: ' + g.failed[0].error, isErr: true };
+  return { text: '#' + epic + ' を AI に任せました（子 ' + g.ok.length + ' 件の 🙋 を外した）', isErr: false };
+}
 async function delegateMany(w, btn) {
-  if (btn) btn.disabled = true;
-  const res = await delegateTargets(w.targets, (n) => postJson('/delegate', { issue: n }));
-  if (res.failed.length) toast('#' + w.issue + ': ' + res.ok.length + ' 件を任せ、' + res.failed.map((f) => '#' + f.issue).join('・') + ' は任せられませんでした: ' + res.failed[0].error, true);
-  else toast('#' + w.issue + ' を AI に任せました（子 ' + res.ok.length + ' 件の 🙋 を外した）');
+  const group = 'g' + (++delegateGroupSeq);
+  await runOp({ op: 'delegate', issue: w.issue, btn, accepted: null, ok: () => null,
+    run: async () => {
+      const jobs = [];
+      const res = await delegateTargets(w.targets, async (n) => {
+        const j = await opPost(opUrl('delegate', { background: true, issue: n }), { issue: n });
+        if (j && j.jobId) jobs.push({ jobId: j.jobId, key: opKey('delegate', n), issue: n, op: 'delegate', group, at: Date.now() });
+        return j;
+      });
+      const g = { ok: [], failed: res.failed.slice(), left: jobs.length, finish: (x) => delegateManyMessage(w.issue, x) };
+      if (!jobs.length) { const m = delegateManyMessage(w.issue, g); toast(m.text, m.isErr); return {}; }
+      jobGroups[group] = g;
+      for (const x of jobs) { watchedJobs.push(x); heldOps.add(x.key); busyByIssue[x.issue] = OP_LABELS.delegate; }
+      toast('#' + w.issue + ' の子 ' + jobs.length + ' 件を AI に任せるのを受け付けました');
+      return {};
+    } });
   refresh();
 }
 // 「AI に任せる」（人間待ちの行）: daemon が 🙋 を外し、autopilot が次のフェーズを拾う（POST /delegate）
-async function delegateIssue(issue, btn) {
-  if (btn) btn.disabled = true;
-  try {
-    const j = await postJson('/delegate', { issue });
-    toast('#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : ''));
-  } catch (e) {
-    toast('#' + issue + ' を任せられませんでした: ' + e.message, true);
-  }
+const delegatedMessage = (issue, j) => '#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
+async function delegateIssue(issue, btn, key) {
+  await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: { issue },
+    accepted: '#' + issue + ' を AI に任せるのを受け付けました',
+    ok: (j) => delegatedMessage(issue, j), done: (j) => delegatedMessage(issue, j),
+    err: (m) => '#' + issue + ' を任せられませんでした: ' + m });
   refresh();
 }
 // 「AI に直してもらう」（Review / DoD・#2415）: 押したときだけ bot の指摘を取ってきて見せ、書いた指示と一緒に渡す
@@ -2055,16 +2365,11 @@ async function sendFix() {
   const issue = fixIssue;
   const text = document.getElementById('fixnote').value.trim();
   if (issue == null || !text) return;
-  const btn = document.getElementById('fixsend');
-  btn.disabled = true;
-  try {
-    const j = await postJson('/delegate', { issue, instruction: text });
-    closeFix();
-    toast('#' + issue + ' の指示を PR に残して AI に渡しました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : ''));
-  } catch (e) {
-    toast('#' + issue + ' を渡せませんでした: ' + e.message, true);
-    updateFixSend();
-  }
+  const fixedMessage = (j) => '#' + issue + ' の指示を PR に残して AI に渡しました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
+  await runOp({ op: 'delegate', issue, btn: document.getElementById('fixsend'), background: true, body: { issue, instruction: text },
+    accepted: '#' + issue + ' の指示を受け付けました', ok: fixedMessage, done: fixedMessage,
+    err: (m) => '#' + issue + ' を渡せませんでした: ' + m,
+    onOk: () => closeFix(), onErr: () => updateFixSend() });
   refresh();
 }
 // 「確認の結果を書く」（リリース確認・#2430）: 押したときだけ観点を取ってきて、観点ごとに OK / NG を選んで送る
@@ -2091,7 +2396,7 @@ async function openRelease(issue) {
       return;
     }
     relRound = j.check.round;
-    const link = j.check.previewUrl ? ' · <a href="' + esc(j.check.previewUrl) + '" target="_blank" rel="noopener noreferrer">プレビューを開く ↗</a>' : '';
+    const link = j.check.previewUrl ? ' · <a href="' + esc(safeHref(j.check.previewUrl)) + '" target="_blank" rel="noopener noreferrer">プレビューを開く ↗</a>' : '';
     const cl = j.check.id ? ' · <a href="' + esc(repoUrl + '/issues/' + issue + '#issuecomment-' + j.check.id) + '" target="_blank" rel="noopener">Issue で見る</a>' : '';
     box.innerHTML = '<div class="fx-sum">round ' + j.check.round + ' · 観点 ' + j.check.points.length + ' 件' + link + cl
       + (j.reviewed ? ' · <b>この round の結果は送ってあります</b>' : '') + '</div>'
@@ -2132,28 +2437,23 @@ async function sendRelease() {
     if (!relVerdicts[id] && t.value.trim()) loose.push(id + ': ' + t.value.trim());
   });
   const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');
-  const btn = document.getElementById('relsend');
-  btn.disabled = true;
-  try {
-    const j = await postJson('/release-check/review', { issue, round: relRound, results, comment });
-    closeRelease();
-    toast('#' + issue + ' の確認の結果を送りました（NG ' + (j.ng || 0) + ' 件）');
-  } catch (e) {
-    toast('#' + issue + ' の結果を送れませんでした: ' + e.message, true);
-    updateRelSend();
-  }
+  const sentMessage = (j) => '#' + issue + ' の確認の結果を送りました（NG ' + (j.ng || 0) + ' 件）';
+  await runOp({ op: 'release-check/review', issue, btn: document.getElementById('relsend'), background: true,
+    body: { issue, round: relRound, results, comment },
+    accepted: '#' + issue + ' の確認の結果を受け付けました', ok: sentMessage, done: sentMessage,
+    err: (m) => '#' + issue + ' の結果を送れませんでした: ' + m,
+    onOk: () => closeRelease(), onErr: () => updateRelSend() });
   refresh();
 }
 // 質問に答える（POST /answer）。proceed=false は「メモだけ保存」（GitHub に書かない・🙋 も外さない）
+// 答えて先へ進めるのは GitHub に何度も書くので後ろで続ける。メモだけの保存は daemon の手元に書くだけなので待つ
 async function sendAnswer(issue, answers, proceed, btn) {
-  if (btn) btn.disabled = true;
-  try {
-    await postJson('/answer', { issue, answers, proceed });
-    toast(proceed ? '#' + issue + ' に答えて先へ進めました' : '#' + issue + ' のメモを保存しました');
-    if (proceed) { delete qPick[issue]; delete qNote[issue]; }
-  } catch (e) {
-    toast('#' + issue + ' に答えられませんでした: ' + e.message, true);
-  }
+  const answered = () => '#' + issue + ' に答えて先へ進めました';
+  await runOp({ op: 'answer', issue, btn, background: proceed, body: { issue, answers, proceed },
+    accepted: '#' + issue + ' の答えを受け付けました',
+    ok: () => (proceed ? answered() : '#' + issue + ' のメモを保存しました'), done: answered,
+    err: (m) => '#' + issue + ' に答えられませんでした: ' + m,
+    onOk: () => { if (proceed) { delete qPick[issue]; delete qNote[issue]; } } });
   lastQuestionsHtml = '';
   refresh();
 }
@@ -2167,24 +2467,15 @@ function answerAction(act, issue, btn) {
     return;
   }
   const c = chosenAnswers(entry, qPick[issue], qNote[issue], act === 'ans-go');
-  if (!c.ok) { toast(act === 'ans-go' ? 'まだ選んでいない質問があります' : '保存するものがありません', true); return; }
+  if (!c.ok) { toast(act === 'ans-go' ? 'まだ選んでいない質問があります' : '保存するものがありません', true, { list: false }); return; }
   sendAnswer(issue, c.answers, act === 'ans-go', btn);
 }
-let resolveRequested = {}; // { [issue]: true } 送信中
 // コンフリクト解消（#1348）。押すと POST /resolve-conflict。daemon は Status と 🙋 を変えずに解消だけ行う
-async function resolveConflict(issue) {
-  if (resolveRequested[issue]) return;
-  resolveRequested[issue] = true;
-  try {
-    const r = await fetch('/resolve-conflict?issue=' + issue, { method: 'POST' });
-    let j = {};
-    try { j = await r.json(); } catch (e) { /* 本文なし */ }
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    toast('#' + issue + ' のコンフリクト解消を頼みました');
-  } catch (e) {
-    toast('コンフリクト解消の依頼に失敗 #' + issue + ': ' + e.message, true);
-  }
-  delete resolveRequested[issue];
+// （daemon は受け付けたら返し、worker を後ろで起こす。解消の結果は行の AI Status に出る）
+async function resolveConflict(issue, btn) {
+  await runOp({ op: 'resolve-conflict', issue, btn, query: { issue },
+    ok: () => '#' + issue + ' のコンフリクト解消を受け付けました',
+    err: (m) => '#' + issue + ' のコンフリクト解消を頼めませんでした: ' + m });
   await refresh();
 }
 // 楽観的更新: 先に画面上で移動 → 裏で POST /later → 失敗時は最後に確定した状態へ戻す（#1190）
@@ -2196,58 +2487,65 @@ async function toggleLater(issue, later) {
   laterPending = laterPendingReducer(laterPending,
     { type: 'request', issue, later, current: effectiveLater(it, laterPending), seq });
   rerender();
-  try {
-    const r = await fetch('/later', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ issue, later }) });
-    let j = {};
-    try { j = await r.json(); } catch (e) { /* 本文なし */ }
-    if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    laterPending = laterPendingReducer(laterPending, { type: 'success', issue, seq, later: Boolean(j.later) });
-  } catch (e) {
-    laterPending = laterPendingReducer(laterPending, { type: 'failure', issue, seq, error: e.message });
-    toast('あとでやる の切り替えに失敗（元に戻しました） #' + issue + ': ' + e.message, true);
-  }
+  await runOp({ op: 'later', issue, body: { issue, later },
+    ok: (j) => '#' + issue + (j.later ? ' を「あとでやる」にしました' : ' を「今やる」に戻しました'),
+    err: (m) => '#' + issue + ' の「あとでやる」を切りかえられませんでした（元に戻しました）: ' + m,
+    onOk: (j) => { laterPending = laterPendingReducer(laterPending, { type: 'success', issue, seq, later: Boolean(j.later) }); },
+    onErr: (e) => { laterPending = laterPendingReducer(laterPending, { type: 'failure', issue, seq, error: e.message }); } });
   rerender();
 }
-// step: -1 = 上げる / 1 = 下げる（onclick に文字列を書かない: このスクリプトは template literal の中）
-async function movePriority(issue, step) {
-  const direction = step < 0 ? 'up' : 'down';
-  try {
-    const r = await fetch('/priority', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ issue, direction }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
-    const it = findItem(issue);
-    if (it) { it.priority = j.priority; it.effectivePriority = { priority: j.priority, source: 'own', from: null }; }
-    rerender();
-  } catch (e) { toast('#' + issue + ' の優先度を変えられませんでした: ' + e.message, true); }
+// 優先度を P0〜P3 のどれかにする（#2934・⋯ のメニューから。POST /priority の { issue, priority }）
+async function setPriority(issue, priority) {
+  await runOp({ op: 'priority', issue, body: { issue, priority },
+    ok: (j) => '#' + issue + ' の優先度を ' + (j.priority || 'なし') + ' にしました',
+    err: (m) => '#' + issue + ' の優先度を変えられませんでした: ' + m,
+    onOk: (j) => {
+      const it = findItem(issue);
+      if (it) { it.priority = j.priority; it.effectivePriority = { priority: j.priority, source: 'own', from: null }; }
+      rerender();
+    } });
 }
-// 並列の計画の 1 行（EPIC #2384）。上限の ± は Issues の表の上に置く
+// 並列の上限の窓（EPIC #2384 の負荷の行を、上の帯の worker の札から開く窓へ移した・#2935）
 function renderSchedule(d) {
-  const el = document.getElementById('schedule');
+  const el = document.getElementById('limitpop');
   if (!el) return;
   const L = d.schedulerLimits || {};
   const ov = d.schedulerOverrides || {};
-  const step = (k, delta) => '<button data-testid="schedule-' + k + '-' + (delta > 0 ? 'up' : 'down') + '" onclick="changeLimit(' + LIMIT_KEYS.indexOf(k) + ', ' + delta + ')">' + (delta > 0 ? '+' : '−') + '</button>';
-  const reason = d.schedule ? esc(d.schedule.reason) : '（まだ計画していません）';
-  el.innerHTML = '並列: ' + reason + ' · 上限 全体 ' + step('maxTotal', -1) + ' <b>' + (L.maxTotal ?? '?') + '</b> ' + step('maxTotal', 1)
-    + ' 重い ' + step('maxHeavy', -1) + ' <b>' + (L.maxHeavy ?? '?') + '</b> ' + step('maxHeavy', 1)
-    + (Object.keys(ov).length ? ' <span title="モニターで変えた値（再起動で消える）">（一時変更中 <button onclick="resetLimits()">戻す</button>）</span>' : '');
+  const step = (k, delta) => '<button type="button" data-testid="schedule-' + k + '-' + (delta > 0 ? 'up' : 'down') + '" data-op-key="scheduler" aria-label="' + (k === 'maxTotal' ? '全体' : '重い') + 'の上限を' + (delta > 0 ? '1 増やす' : '1 減らす') + '" onclick="changeLimit(' + LIMIT_KEYS.indexOf(k) + ', ' + delta + ', this)">' + (delta > 0 ? '+' : '−') + '</button>';
+  const row = (label, k) => '<div class="row">' + label + ' <span class="stp">' + step(k, -1) + '<b>' + (L[k] ?? '?') + '</b>' + step(k, 1) + '</span></div>';
+  el.innerHTML = '<div class="row"><b>並列の上限</b>'
+    + (Object.keys(ov).length ? '<span title="モニターで変えた値（再起動で消える）">一時変更中 <button type="button" class="ibtn" data-op-key="scheduler" onclick="resetLimits(this)">戻す</button></span>' : '') + '</div>'
+    + row('全体', 'maxTotal') + row('重い', 'maxHeavy')
+    + '<p class="why" data-testid="schedule-plan-note">' + esc(limitPopNote(d.schedule)) + '</p>';
+  if (limitPopOpen) positionLimitPop();
 }
-async function postScheduler(body) {
-  try {
-    const r = await fetch('/scheduler', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (lastBoard) { lastBoard.schedulerLimits = j.limits; lastBoard.schedulerOverrides = j.overrides; renderSchedule(lastBoard); }
-  } catch (e) { toast('上限を変えられませんでした: ' + e.message, true); }
+let limitPopOpen = false;
+function positionLimitPop() {
+  const chip = document.getElementById('workerchip');
+  const pop = document.getElementById('limitpop');
+  const r = chip.getBoundingClientRect();
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+}
+function setLimitPop(open) {
+  limitPopOpen = open;
+  document.getElementById('limitpop').classList.toggle('open', open);
+  document.getElementById('workerchip').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) positionLimitPop();
+}
+async function postScheduler(body, btn) {
+  await runOp({ op: 'scheduler', btn, body,
+    ok: (j) => '並列の上限を 全体 ' + ((j.limits || {}).maxTotal ?? '?') + '・重い ' + ((j.limits || {}).maxHeavy ?? '?') + ' にしました',
+    err: (m) => '上限を変えられませんでした: ' + m,
+    onOk: (j) => { if (lastBoard) { lastBoard.schedulerLimits = j.limits; lastBoard.schedulerOverrides = j.overrides; renderSchedule(lastBoard); applyBusy(); } } });
 }
 const LIMIT_KEYS = ['maxTotal', 'maxHeavy'];
-function changeLimit(idx, delta) {
+function changeLimit(idx, delta, btn) {
   const k = LIMIT_KEYS[idx];
   const cur = (lastBoard && lastBoard.schedulerLimits && lastBoard.schedulerLimits[k]) || 0;
-  postScheduler({ [k]: Math.max(0, cur + delta) });
+  postScheduler({ [k]: Math.max(0, cur + delta) }, btn);
 }
-function resetLimits() { postScheduler({ maxTotal: null, maxHeavy: null }); }
+function resetLimits(btn) { postScheduler({ maxTotal: null, maxHeavy: null }, btn); }
 
 function rerender() {
   if (!lastBoard) return;
@@ -2255,6 +2553,7 @@ function rerender() {
   renderInbox(lastBoard);
   renderBoard(lastBoard);
   renderTabs();
+  applyBusy();
 }
 
 // 学び・タスクの数（作業机・バッジ・タブ）。どちらも daemon の手元のファイルを読むだけ（GitHub に触らない）
@@ -2266,8 +2565,11 @@ async function loadSide() {
 }
 async function refresh() {
   try {
+    const askedAt = Date.now();
     const [d] = await Promise.all([fetch('/board').then((r) => r.json()), loadSide()]);
     lastBoard = d;
+    // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
+    settleJobs(d, askedAt);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
     laterPending = laterPendingReducer(laterPending, { type: 'board', items: d.items || [] });
     renderStatus(d);
@@ -2280,8 +2582,10 @@ async function refresh() {
     renderInbox(d);
     renderBoard(d);
     renderHistory(d);
+    renderFailures();
     renderTabs();
     renderFresh();
+    applyBusy();
   } catch (e) {
     renderFresh();
     const st = document.getElementById('state');
@@ -2292,23 +2596,6 @@ async function refresh() {
 
 // クリップボードに書けたら true。localhost 以外（IP 直打ち等）では navigator.clipboard が無いので prompt で見せる
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { prompt('コピーしてください:', t); return false; } }
-async function reauth() {
-  const btn = document.getElementById('reauthbtn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ SSO 起動中…'; }
-  // ユーザー操作（クリック）のうちに空タブを開いておく（await 後の window.open はポップアップブロックされるため）
-  let win = null;
-  try { win = window.open('about:blank', '_blank'); } catch (e) { /* blocked */ }
-  try {
-    const r = await fetch('/reauth', { method: 'POST' }).then((x) => x.json());
-    const target = r && (r.completeUrl || r.url);
-    if (target) { if (win) win.location = target; else window.open(target, '_blank'); }
-    else if (win) win.close();
-  } catch (e) {
-    if (win) win.close();
-  }
-  if (btn) { btn.disabled = false; btn.textContent = '🔐 再接続（SSO ログイン）'; }
-  refresh();
-}
 async function openLog(issue) {
   logIssue = issue;
   document.getElementById('mtitle').textContent = 'log #' + issue;
@@ -2371,6 +2658,10 @@ document.getElementById('fixcancel').onclick = closeFix;
 document.getElementById('fixsend').onclick = sendFix;
 document.getElementById('fixnote').addEventListener('input', updateFixSend);
 document.getElementById('fixmodal').addEventListener('click', (e) => { if (e.target.id === 'fixmodal') closeFix(); });
+document.getElementById('failmodal').addEventListener('click', (e) => { if (e.target.id === 'failmodal') closeFailureRequest(); });
+document.getElementById('failmclose').onclick = closeFailureRequest;
+document.getElementById('failmcancel').onclick = closeFailureRequest;
+document.getElementById('failcopy').onclick = copyFailureRequest;
 document.getElementById('mreload').onclick = loadLog;
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 document.getElementById('updbadge').onclick = openUpdateModal;
@@ -2386,6 +2677,7 @@ document.getElementById('scrim').onclick = closeDrawer;
 document.getElementById('usage').addEventListener('click', (e) => {
   if (!e.target.closest('.uicon')) return;
   e.stopPropagation(); // 直後の document クリック（外側クリック判定）で閉じないように
+  if (limitPopOpen) setLimitPop(false); // 並列の上限の窓と重ねない（#2935）
   toggleUsagePop();
 });
 document.getElementById('usage').addEventListener('keydown', (e) => {
@@ -2398,6 +2690,22 @@ document.addEventListener('click', (e) => {
   closeUsagePop();
 });
 window.addEventListener('resize', () => { if (usagePopOpen) positionUsagePop(); });
+// worker の札を押すと並列の上限の窓（#2935）。外を押すか Esc で閉じる
+// 札は外側クリック判定を止めるので、ほかの窓（⋯・使用量の詳細）はここで閉じて重ならないようにする
+document.getElementById('workerchip').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeMenus();
+  closeUsagePop();
+  setLimitPop(!limitPopOpen);
+});
+document.addEventListener('click', (e) => {
+  if (!limitPopOpen || e.target.closest('#limitpop') || e.target.closest('#workerchip')) return;
+  setLimitPop(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && limitPopOpen) { setLimitPop(false); document.getElementById('workerchip').focus(); }
+});
+window.addEventListener('resize', () => { if (limitPopOpen) positionLimitPop(); });
 // タイトルのホバー（マウスだけ。タッチのホバーはクリックで扱う）とフォーカス
 document.addEventListener('pointerover', (e) => {
   const t = e.pointerType === 'mouse' && e.target.closest('[data-tip]');
@@ -2414,7 +2722,6 @@ window.addEventListener('resize', () => { if (tipState.open) showTitleTip(); });
 document.getElementById('stage').addEventListener('transitionend', (e) => {
   if (e.target === e.currentTarget && e.propertyName === 'grid-template-columns' && tipState.open) showTitleTip();
 });
-{ const ro = new ResizeObserver(() => placeStickyCols()); [...document.querySelectorAll('#board thead th')].slice(0, 2).forEach((th) => ro.observe(th)); }
 document.addEventListener('scroll', () => { if (tipState.open) showTitleTip(); }, true);
 // まとめてクリックを受ける（行は 5 秒ごとに作り直すので、要素ごとに付けない）
 document.addEventListener('click', (ev) => {
@@ -2456,6 +2763,8 @@ document.addEventListener('click', (ev) => {
   if (t.id === 'inboxtoggle') { setInboxOpen(false); document.getElementById('inbox-rail').focus(); return; }
   if (t.id === 'inbox-rail') { setInboxOpen(true); document.getElementById('inboxtoggle').focus(); return; }
   if (t.dataset.drawer) { openDrawer(t.dataset.drawer); return; }
+  if (t.id === 'failpill') { openDrawer('fail'); return; }
+  if (t.id === 'failclear') { clearFailures(t); return; }
   if (t.dataset.tab) { goTo(t.dataset.tab); return; }
   if (t.dataset.f) {
     boardFilter = t.dataset.f;
@@ -2484,6 +2793,8 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (act === 'ans-rec' || act === 'ans-go' || act === 'ans-save') { answerAction(act, issue, t); return; }
+  if (act === 'fail-ask') { openFailureRequest(t.dataset.failure); return; }
+  if (act === 'fail-dismiss') { dismissFailure(t.dataset.failure, t); return; }
   if (act === 'learn-act') { const b = document.getElementById('lt-learn-btn'); if (b && !b.disabled) b.click(); setTimeout(refresh, 800); return; }
 });
 document.addEventListener('input', (ev) => {
@@ -2494,6 +2805,16 @@ document.addEventListener('input', (ev) => {
   }
 });
 document.getElementById('q').addEventListener('input', () => { if (lastBoard) { renderBoard(lastBoard); renderInbox(lastBoard); } });
+// 「いま」の列の中身の切りかえ（#2934）。選んだものを覚えて描き直す
+{
+  const sel = document.getElementById('nowmode');
+  sel.value = nowMode;
+  sel.addEventListener('change', () => {
+    nowMode = sel.value;
+    try { localStorage.setItem(NOW_MODE_KEY, nowMode); } catch (e) { /* storage 不可でも動く */ }
+    if (lastBoard) renderBoard(lastBoard);
+  });
+}
 // Esc で探す文字を消して欄から出る（ほかの Esc の後片付けより先に、欄の中だけで受ける）
 document.getElementById('q').addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -2513,7 +2834,7 @@ findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）
@@ -2525,32 +2846,35 @@ document.addEventListener('keydown', (e) => {
     setInboxOpen(!inboxOpen);
   }
 });
-document.getElementById('pause').onclick = () => fetch('/pause', { method: 'POST' }).then(refresh);
-// usage の auto-pause 中は /resume が 409 を返す → アラート帯の強制再開（確認段）を開く（#1193）
-document.getElementById('resume').onclick = async () => {
-  try {
-    const r = await fetch('/resume', { method: 'POST' });
-    if (r.status === 409) usageForceConfirm = true;
-  } catch (e) { /* refresh 側で表示 */ }
+document.getElementById('pause').onclick = async (ev) => {
+  await runOp({ op: 'pause', btn: ev.currentTarget, ok: () => '一時停止しました（動いている worker は続けます）', err: (m) => '一時停止できませんでした: ' + m });
   refresh();
 };
-// 上の ⋯ の項目は押すとすぐメニューが閉じるので、押した直後に「頼みました」を出し、済んだら結果を出す（#2525）
+// usage の auto-pause 中は /resume が 409 を返す → アラート帯の強制再開（確認段）を開く（#1193）
+document.getElementById('resume').onclick = async (ev) => {
+  await runOp({ op: 'resume', btn: ev.currentTarget, ok: () => '再開しました',
+    err: (m, e) => (e && e.status === 409 && e.body && e.body.forceResumeRequired ? '使用量の上限で止まっています。強制再開するかを選んでください' : '再開できませんでした: ' + m),
+    onErr: (e) => { if (e && e.status === 409) usageForceConfirm = true; } });
+  refresh();
+};
+// 上の ⋯ の項目は押すとすぐメニューが閉じる（#2525）。tick は受け付けたら「受け付けました」、済んだら結果を出す。
+// 読み直しはその場で結果を使うので待ち、押した直後に「頼みました」を出す。押しているあいだは同じ項目を押せない
+const tickMessage = (j) => (j.paused ? '一時停止中のため tick は走りませんでした' : 'tick を 1 回走らせました');
 document.getElementById('ticknow').onclick = async () => {
-  toast('tick を頼みました');
-  try { await fetch('/tick', { method: 'POST' }); toast('tick を 1 回走らせました'); } catch (e) { /* refresh 側で表示 */ }
+  await runOp({ op: 'tick', background: true, accepted: 'tick を受け付けました', ok: tickMessage, done: tickMessage,
+    // 409 = もう走っている（その場の応答なら e.status、後ろの処理の結果なら job.code）
+    err: (m, x) => (x && (x.status === 409 || x.code === 409) ? 'tick はもう走っています' : 'tick を走らせられませんでした: ' + m) });
   refresh();
 };
 document.getElementById('refreshboard').onclick = async () => {
-  toast('GitHub からの読み直しを頼みました');
-  try {
-    const r = await fetch('/refresh', { method: 'POST' }).then((x) => x.json());
-    toast(r && r.skipped ? 'API レート残量が僅少のためスキップしました（残 ' + r.minRemaining + '）' : 'GitHub から読み直しました');
-  } catch (e) { /* refresh 側で表示 */ }
+  if (!busyOps.has('refresh')) toast('GitHub からの読み直しを頼みました');
+  await runOp({ op: 'refresh',
+    ok: (r) => (r.skipped ? 'API レート残量が僅少のためスキップしました（残 ' + r.minRemaining + '）' : 'GitHub から読み直しました'),
+    err: (m) => 'GitHub から読み直せませんでした: ' + m });
   refresh();
 };
 document.getElementById('csmake').onclick = async () => {
-  toast('現在地を作るよう頼みました');
-  try { await fetch('/current-status', { method: 'POST' }); toast('現在地を作り始めました'); } catch (e) { toast('現在地を作れませんでした: ' + e.message, true); }
+  await runOp({ op: 'current-status', ok: () => '現在地を作り始めました', err: (m) => '現在地を作れませんでした: ' + m });
   refresh();
 };
 applyInboxOpen();

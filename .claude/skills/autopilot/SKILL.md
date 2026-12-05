@@ -34,8 +34,15 @@ description: autopilot の総合サポート。初期設定（必要情報のイ
 ## A: 初期化 & 起動サポート
 
 ゴール: 必要な情報を揃え、起動スクリプト **`tmp/autopilot_up.sh`** を用意し、
-**認証が有効なら Claude が自分で daemon を起動する**（AWS SSO 再認証だけは人間 —
+**認証が有効なら Claude が自分で daemon を起動する**（Bot の鍵を置くのだけは人間 —
 末尾「起動/再起動は Claude が実行してよい」を参照）。
+
+> **ホストでは起動しない**（#2923）: autopilot は devcontainer（devpod）の中でだけ動かす。
+> ホストには本番のデータ・admin の権限・`cdk deploy` の資格があるので、公開リポジトリの文を読んで動く
+> autopilot を置かない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+> `cli.js`（`daemon`・各フェーズ）・`autopilot-supervise`・下の `tmp/autopilot_up.sh` は、
+> `/.dockerenv` も `DEVPOD=true` も `REMOTE_CONTAINERS=true` も無ければ理由を出して止まる。外せる口は無い。
+> ホストで頼まれたら、起動せずに `devpod ssh` でコンテナに入ってからにするよう返す。
 
 ### A-1. 前提チェック（揃っているものはスキップ）
 
@@ -47,11 +54,9 @@ ls ~/.config/autopilot/settings.json 2>/dev/null                          # work
 ```
 
 - `bot-token` が失敗する場合、`~/.config/smalruby-bot/config`（APP_ID / INSTALLATION_ID /
-  APP_SLUG）と秘密鍵の有無を確認する。鍵は次のどちらか:
-  - ローカル `~/.config/smalruby-bot/private-key.pem`
-  - `PRIVATE_KEY_SECRET_ID`（AWS Secrets Manager。`AWS_PROFILE`/`AWS_REGION` も必要なら）
-    → この場合 `aws sts get-caller-identity` で SSO の有効性も確認し、失効していれば
-    `aws sso login --sso-session smalruby --use-device-code` を人間に依頼する
+  APP_SLUG）と秘密鍵 `~/.config/smalruby-bot/private-key.pem` の有無を確認する。
+  鍵はホストのファイルを read-only でマウントしたもので、コンテナには AWS の認証は要らない。
+  鍵が無い・鍵を替えた（古い鍵を GitHub で消した）ときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に依頼する
 - 揃えられない項目（App の鍵の入手など）は、何をどこから入手するかを具体的に案内して中断してよい。
 
 ### A-2. 不足情報のインタビュー
@@ -78,6 +83,8 @@ AskUserQuestion で**不足しているものだけ**聞く（既定値を推奨
 # autopilot daemon 起動スクリプト（autopilot スキルが生成。人間 or Claude が実行）
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# devcontainer の外（ホスト）では起動しない（#2923）。外せる口は作らない。
+node tools/autopilot/bin/autopilot container-check || exit 1
 SESSION=autopilot-daemon
 # daemon も worker と同じ herdr で動かす（tmux は使わない・#2387）。worker は herdr の
 # session `autopilot` に入り、daemon が止まるときにその session を止めるので、daemon 自身は
@@ -115,11 +122,9 @@ booting を確認する:
 
 - **`booting: false`**: 稼働している。結果を報告して **D: 運用サポート** に移る。
 - **`booting: true` で `authError` なし**: 起動中（Project 情報を取得中）。数秒後にもう一度確かめる。
-- **`booting: true` で `authError` あり（AWS SSO 失効など）**: daemon はモニタだけ立てて起動待ちになっている（#1510）。
-  人間にモニタ（`http://localhost:<PORT>/`）の **「🔐 再接続（SSO ログイン）」** でコードを承認して
-  もらう（device code + ブラウザ承認 = 人間のみ。コンテナで
-  `aws sso login --sso-session smalruby --use-device-code` を実行してもよい）。承認後は daemon が
-  自分で稼働を始めるので、`/status` の `booting: false` を確認して報告する。
+- **`booting: true` で `authError` あり（Bot のトークンが取れない）**: daemon はモニタだけ立てて起動待ちになっている（#1510）。
+  `bin/bot-token --whoami` で原因を見る。鍵が無い・替えたときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に頼む。
+  トークンが取れると daemon が自分で稼働を始める（30 秒ごとに確かめ直す）ので、`/status` の `booting: false` を確認して報告する。
 
 > 起動/再起動の条件と再起動（update autopilot）手順は末尾「起動/再起動は Claude が実行してよい」を参照。
 
@@ -255,10 +260,9 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 `tmp/autopilot_up.sh` が用意されていれば、**daemon の起動・再起動・更新反映は Claude が
 自分で実行してよい**（従来「人間のみ」だったが解禁）。ただし次を守る:
 
-- **SSO が切れていても起動してよい**: daemon はモニタを立てて起動待ち（`booting: true`）になり、
-  SSO ログインが通ると自分で稼働を始める（#1510）。
-- **AWS SSO 再認証は人間のみ**: device code + ブラウザ承認は Claude が代行できない。起動待ちなら
-  モニタの「🔐 再接続（SSO ログイン）」での承認を人間に頼む。
+- **Bot のトークンが取れなくても起動してよい**: daemon はモニタを立てて起動待ち（`booting: true`）になり、
+  トークンが取れると自分で稼働を始める（#1510）。
+- **Bot の鍵を置くのは人間のみ**: 鍵はホストのファイル。鍵が無い・替えたときは、人間がホストの `~/.config/smalruby-bot/private-key.pem` に新しい鍵を置く（手順は `docs/github-app-bot/README.md` の「鍵のローテーション」）のを人間に頼む。
 - **起動**: `bash tmp/autopilot_up.sh`（tmux 未起動なら新規起動・既起動なら no-op）。
 - **再起動 / 更新反映（update autopilot）**: `curl -X POST -H "X-Autopilot-Token: $(cat /tmp/autopilot-http-token-<PORT>)" localhost:<PORT>/shutdown` →
   必要なら `/app` で `git pull origin develop` → `bash tmp/autopilot_up.sh`。走行中 worker が

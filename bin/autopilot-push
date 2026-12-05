@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT (see tools/autopilot/LICENSE)
-# bin/autopilot-push — 変更内容に応じて push 経路（Bot / 個人）を自動で選ぶ。
+# bin/autopilot-push — worker の push。Bot の権限外のパスを含む変更は push しない。
 #
 # GitHub App bot (`smalruby3-editor-bot`) には workflows 権限が無く、
 # `.github/workflows/**` などを含む push は拒否される。そこで:
 #   - Bot 権限外パスを含まない変更 → `bin/bot-git push`（Bot 名義・通常経路）
-#   - Bot 権限外パスを含む変更     → plain `git push`（個人クレデンシャル）。
-#     呼び出し側（プロンプト）は PR 作成も個人 `gh` で行い、
-#     `👥 human-review-required` ラベルを付けて **他人のレビューを必須**にする
-#     （autopilot の想定外領域の変更は本人以外の目を通す）。
+#   - Bot 権限外パスを含む変更     → **push しない**（終了コード 3）。呼び出し側（プロンプト）は
+#     作業を止め、変えたい差分を Issue にコメントして HITL で人間に返す。
+#     以前は個人のクレデンシャルで push していたが、`👥 human-review-required` ラベルは CI を
+#     止めないので、書きかえた workflow が人間のレビューの前に repo の secrets を使って動けた
+#     （脅威 T11・#2902）。人間かセッションの AI が中身を読んでから入れる。
 #
 # Usage:
 #   bin/autopilot-push [--base <branch>] [--check] [git push args...]
 #     --base <branch>  変更ファイルの比較基準（既定: $AUTOPILOT_BASE_BRANCH or develop）
-#     --check          push せずに経路判定だけを出力する
+#     --check          push せずに経路判定だけを出力する（refused でも終了コード 0）
 #
 # 出力（stdout・機械可読）:
-#   route=bot | route=personal
-#   protected=<改行区切りの該当ファイル>（personal のときのみ）
+#   route=bot | route=refused
+#   protected=<カンマ区切りの該当ファイル>（refused のときのみ）
 set -euo pipefail
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
@@ -34,7 +35,7 @@ while [[ $# -gt 0 ]]; do
 done
 BASE="${BASE#origin/}"
 
-# Bot（GitHub App）の権限外パス。ここに触れる変更は個人トークンで push する。
+# Bot（GitHub App）の権限外パス。ここに触れる変更は push しない（phases.js の PROTECTED_PATH_PATTERNS と対）。
 PROTECTED_RE='^\.github/(workflows|actions)/'
 
 git fetch origin "$BASE" >/dev/null 2>&1 || true
@@ -56,12 +57,9 @@ if [[ -z "$PROTECTED" ]]; then
     exec "$REPO_ROOT/bin/bot-git" push -u origin HEAD
 fi
 
-echo "route=personal"
+echo "route=refused"
 echo "protected=${PROTECTED//$'\n'/,}"
 $CHECK && exit 0
-# 個人クレデンシャル（repo-local credential helper = 開発者の gh 認証）で push。
-# Bot トークンは注入しない。
-if [[ ${#PUSH_ARGS[@]} -gt 0 ]]; then
-    exec git push "${PUSH_ARGS[@]}"
-fi
-exec git push -u origin HEAD
+echo "autopilot-push: Bot の権限外のパス（workflow のファイル）を含むので push しません。" >&2
+echo "  変えたい差分を Issue にコメントし、HITL で人間に返してください（#2902）。" >&2
+exit 3

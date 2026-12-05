@@ -9,6 +9,8 @@
 #   - 非ゼロ終了（クラッシュ）  → **再起動する**
 #   - ゼロ終了（POST /shutdown / SIGTERM / SIGINT による意図的停止）→ **ループを抜けて停止のまま**
 #     （正常に止めたものを勝手に再起動し続けない）
+#   - 78（コンテナの外・phases.js の CONTAINER_GUARD_EXIT_CODE・#2923）→ **再起動せずに止まる**
+#     （何度起動しても外なのは変わらない）
 #
 # クラッシュループ防止: WINDOW_SECONDS 秒以内に MAX_RESTARTS 回落ちたら再起動を諦め、
 # 人間向けの明示メッセージをログに残して終了する（壊れたビルド・持続的障害で無限ループしない）。
@@ -22,6 +24,11 @@
 #   AUTOPILOT_RESTART_WINDOW クラッシュループ判定の時間窓・秒（既定 60）
 #   AUTOPILOT_DAEMON_CMD   daemon 起動コマンド（既定: node tools/autopilot/bin/autopilot daemon）。
 #                          テスト用に stub へ差し替える seam。引数はこの後ろに続けて渡される。
+#   AUTOPILOT_CONTAINER_CHECK_CMD  コンテナの中かを確かめるコマンド（既定: node tools/autopilot/bin/autopilot
+#                          container-check）。テスト用の seam で、外で起動させる口ではない（#2923）。
+#
+# devcontainer の外（ホスト）では起動しない（#2923）: daemon を起動する前に 1 回だけ確かめ、
+# 外なら理由を出して止まる（再起動のループに入らない）。
 #
 # ライセンス: MIT（tools/autopilot/LICENSE。リポジトリ全体の AGPL-3.0 ではない）。
 set -uo pipefail
@@ -32,6 +39,7 @@ LOG="${AUTOPILOT_LOG:-tmp/autopilot-daemon.log}"
 MAX_RESTARTS="${AUTOPILOT_MAX_RESTARTS:-5}"
 WINDOW_SECONDS="${AUTOPILOT_RESTART_WINDOW:-60}"
 DAEMON_CMD="${AUTOPILOT_DAEMON_CMD:-node tools/autopilot/bin/autopilot daemon}"
+CONTAINER_CHECK_CMD="${AUTOPILOT_CONTAINER_CHECK_CMD:-node tools/autopilot/bin/autopilot container-check}"
 
 mkdir -p "$(dirname "$LOG")"
 
@@ -44,6 +52,11 @@ supervise_log() {
 
 # 直近の再起動時刻（epoch 秒）を保持し、時間窓内の回数でクラッシュループを判定する。
 restart_times=()
+
+if ! $CONTAINER_CHECK_CMD; then
+    supervise_log "‼️ devcontainer の外（ホスト）なので autopilot を起動しません。devpod ssh でコンテナに入ってから起動してください。"
+    exit 1
+fi
 
 supervise_log "start: daemon args = $*"
 last_code=0
@@ -58,6 +71,11 @@ while true; do
     if [ "$last_code" -eq 0 ]; then
         supervise_log "daemon が exit 0（意図的停止）で終了。再起動しない。"
         exit 0
+    fi
+
+    if [ "$last_code" -eq 78 ]; then
+        supervise_log "‼️ daemon が exit 78（devcontainer の外）で終了。再起動しない。"
+        exit 1
     fi
 
     # クラッシュ（非ゼロ）: 時間窓内の再起動回数を数え、上限超なら諦める。
