@@ -179,11 +179,13 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
 
 #### `preview.smalruby.app` の子のゾーンをやめる段（#2883）
 
-web-hosting の stg のスタックから子のゾーン `PreviewHostedZone` を外し、プレビューの証明書を親のゾーンで検証し直す。削除を含むので、人間が次の順で手元から出す。
+web-hosting の stg のスタックから子のゾーン `PreviewHostedZone` を外し、プレビューの証明書を親のゾーンで検証し直す。
 
-1. **出す前に** `zone-merge-check.mjs` の 2 回目を走らせ、何も出ないことを確かめる。出したあとは、子のゾーンの中の A / AAAA を CloudFormation が消すので、照合が意味を持たなくなる。
-2. `cdk diff --context stage=stg` で、消えるのが `PreviewHostedZone`（RETAIN なので管理から外れるだけ）と子のゾーンの中の `PreviewAliasA` / `PreviewAliasAAAA` だけであること、`PreviewCertificate` のカスタムリソースの `HostedZoneId` が `smalruby.app` のゾーンに変わることを確かめて出す。証明書は新しく発行され、配信の証明書が差し替わり、古い証明書は消える。
-3. `curl -sI https://preview.smalruby.app/develop/` が 200 を返し、証明書が新しいもの（`openssl s_client -connect preview.smalruby.app:443 -servername preview.smalruby.app` の発行日）になったことを確かめる。
+`Deploy Infra` が削除・置き換えで止まるのは prod だけで、**stg は止まらない**。この変更は stg のスタックだけを変える（prod のテンプレートは変わらない）ので、develop へのマージ（または PR の `deploy-stg` ラベル）でそのまま stg に出る。そのため 1 と 2 は**マージの前**（`deploy-stg` ラベルを付ける前）に人間が行う。
+
+1. **マージの前に** `zone-merge-check.mjs` の 2 回目を走らせ、何も出ないことを確かめる。出したあとは、子のゾーンの中の A / AAAA を CloudFormation が消すので、照合が意味を持たなくなる。
+2. **マージの前に** ホスト用の clone で PR のブランチを取り、`cdk diff --context stage=stg` で、消えるのが `PreviewHostedZone`（RETAIN なので管理から外れるだけ）と子のゾーンの中の `PreviewAliasA` / `PreviewAliasAAAA` だけであること、`PreviewCertificate` のカスタムリソースの `HostedZoneId` が `smalruby.app` のゾーンに変わることを確かめる。マージすると `Deploy Infra` が stg に出す。証明書は新しく発行され、配信の証明書が差し替わり、古い証明書は消える。
+3. 出たら、`curl -sI https://preview.smalruby.app/develop/` が 200 を返し、証明書が新しいもの（`openssl s_client -connect preview.smalruby.app:443 -servername preview.smalruby.app` の発行日）になったことを確かめる。
 4. 残ったゾーン `preview.smalruby.app` は、NS / SOA 以外のレコードを消してからゾーンを消す（Route 53 のコンソールか `aws route53 delete-hosted-zone`）。
 
 `preview.smalruby.app` の A / AAAA は、これからも **CDK の外**に置く（`docs/infra/smalruby-web-hosting.md` の「DNS」）。

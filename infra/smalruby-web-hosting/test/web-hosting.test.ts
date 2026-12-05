@@ -543,6 +543,14 @@ describe('SmalrubyWebHostingStack', () => {
             template = synth('stg');
         });
 
+        test('keeps the distribution logical id so the A / AAAA outside CDK stay valid', () => {
+            // preview.smalruby.app の A / AAAA は CDK の外にあり、向き先を CloudFormation が直さない。
+            // 配信が置き換えになると古い配信を向いたままになるので、論理 ID を固定する（#2883）。
+            expect(Object.keys(template.findResources('AWS::CloudFront::Distribution'))).toEqual([
+                'PreviewDistributionF5EEDAB8',
+            ]);
+        });
+
         test('bucket is private (block public access all on) and SSL only', () => {
             template.resourceCountIs('AWS::S3::Bucket', 1);
             template.hasResourceProperties('AWS::S3::Bucket', {
