@@ -251,6 +251,24 @@ describe('TeacherClassList', () => {
         );
     });
 
+    test('Escape in the archive confirmation closes only the confirmation (#3001)', () => {
+        const onModalKeyDown = jest.fn();
+        const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherClassList {...defaultProps()} onUpdateGroup={jest.fn()} />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.click(byTestId('classroom-class-menu-g1'));
+        fireEvent.click(byTestId('classroom-class-archive-g1'));
+        fireEvent.keyDown(byTestId('classroom-class-archive-cancel'), { key: 'Escape', keyCode: 27 });
+        expect(byTestId('classroom-class-archive-dialog')).toBeNull();
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+    });
+
     test('puts Archive in the card ⋮ menu behind a confirmation (#1959)', async () => {
         const onUpdateGroup = jest.fn(() => Promise.resolve(true));
         renderList({ onUpdateGroup });

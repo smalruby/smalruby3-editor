@@ -65,6 +65,8 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
             // Enter commits and Escape cancels an IME conversion; neither must
             // end the inline edit. React's SyntheticKeyboardEvent omits
             // isComposing, so read the native event (keyCode 229 as fallback).
+            // Escape stays in the field: it must not also close the modal (#3001).
+            if (e.key === 'Escape') e.stopPropagation();
             if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
             if (e.key === 'Enter') handleCommit();
             if (e.key === 'Escape') setEditing(false);

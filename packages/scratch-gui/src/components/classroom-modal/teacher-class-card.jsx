@@ -85,7 +85,10 @@ const ArchiveClassDialog = ({ error, errorTitle, group, isLoading, onCancel, onC
     const intl = useIntl();
     const handleKeyDown = useCallback(
         (e) => {
-            if (e.key === 'Escape' && !isLoading) onCancel();
+            if (e.key !== 'Escape') return;
+            // Closes only this confirmation, not the modal behind it (#3001).
+            e.stopPropagation();
+            if (!isLoading) onCancel();
         },
         [isLoading, onCancel],
     );

@@ -10,6 +10,8 @@ import styles from './classroom-modal.css';
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
  * outside click, on Escape, and after an item runs (items call `close`).
+ * Escape with the list open closes only the list (focus back on the toggle);
+ * the next Escape closes the class management modal as before (#3001).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items
  * @param {string} props.buttonClassName - class of the toggle button
@@ -23,6 +25,7 @@ import styles from './classroom-modal.css';
 const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled, label, testId }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
+    const buttonRef = useRef(null);
     const close = useCallback(() => setOpen(false), []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
     useEffect(() => {
@@ -30,14 +33,19 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
         const handleDown = (e) => {
             if (ref.current && !ref.current.contains(e.target)) setOpen(false);
         };
+        // Caught in the capture phase and stopped there: otherwise the same
+        // Escape also reaches the modal (react-modal) and closes it.
         const handleKey = (e) => {
-            if (e.key === 'Escape') setOpen(false);
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            setOpen(false);
+            if (buttonRef.current) buttonRef.current.focus();
         };
         document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey);
+        document.addEventListener('keydown', handleKey, true);
         return () => {
             document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey);
+            document.removeEventListener('keydown', handleKey, true);
         };
     }, [open]);
     return (
@@ -49,6 +57,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
                 className={buttonClassName}
                 data-testid={testId}
                 disabled={disabled}
+                ref={buttonRef}
                 type="button"
                 onClick={handleToggle}
             >

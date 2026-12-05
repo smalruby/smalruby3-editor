@@ -672,6 +672,25 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
         fireEvent.click(byTestId('classroom-topic-remove-第1回'));
         expect(props.onUpdateGroupTopics).toHaveBeenCalledWith('g1', { action: 'remove', name: '第1回' });
     });
+    test('Escape in the topic rename field cancels the edit without closing the modal (#3001)', () => {
+        const props = defaultProps();
+        props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        fireEvent.click(byTestId('classroom-topic-rename-第1回'));
+        fireEvent.keyDown(byTestId('classroom-topic-rename-input-第1回'), { key: 'Escape', keyCode: 27 });
+        expect(byTestId('classroom-topic-rename-input-第1回')).toBeNull();
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+    });
 });
 
 describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
