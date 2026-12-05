@@ -50,9 +50,18 @@ export class MeshV2Stack extends cdk.Stack {
         domainName: resolveZoneName(process.env.ROUTE53_ZONE_NAME, customDomain),
       });
 
+      // 証明書だけは、作ったときのゾーン（`api.smalruby.app`）で検証したままにする（#2882 のレビュー）。
+      // カスタムリソースの HostedZoneId が変わると新しい証明書を作り、ARN が変わる。AppSync の
+      // DomainName は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。
+      // ゾーンの ID は cdk.context.json の控えから読む（子のゾーンを消したあとも、控えがあれば引ける）。
+      // 更新の検証は smalruby.app に書いた検証 CNAME（ZoneRecords）で通る。
+      const certificateZone = route53.HostedZone.fromLookup(this, 'CertificateHostedZone', {
+        domainName: apiBaseDomain,
+      });
+
       certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
         domainName: customDomain,
-        hostedZone: zone,
+        hostedZone: certificateZone,
         region: certificateRegion,
       });
 

@@ -1,7 +1,9 @@
 /**
  * mesh-v2 が、カスタムドメインのレコードを smalruby.app のゾーンだけに書くこと (#2882)。
  *
- * - api.smalruby.app のゾーンは引かない・書かない（段 12 で smalruby.app にまとめた）。
+ * - api.smalruby.app のゾーンにはレコードを書かない（段 12 で smalruby.app にまとめた）。
+ * - 証明書だけは、作ったときのゾーン（api.smalruby.app）で検証したまま変えない。カスタムリソースの
+ *   HostedZoneId が変わると新しい証明書になり、AppSync の DomainName が置き換えになって落ちる。
  * - 段 1（#2877）で親のゾーンに作った ALIAS と検証 CNAME は、同じ論理 ID のまま引き継ぐ
  *   （id を変えると同じ名前のレコードを作り直そうとして「already exists」で落ちる）。
  * - AppSync の証明書は us-east-1 にあるので、検証 CNAME を読む DescribeCertificate も us-east-1 で呼ぶ。
@@ -27,13 +29,17 @@ const synth = (env: Record<string, string> = {}, stage = 'stg') => {
   for (const k of ENV_KEYS) delete process.env[k];
   Object.assign(process.env, env);
   try {
-    // smalruby.app のゾーンだけを用意する（api.smalruby.app を引くと、ルックアップの控えが無くて落ちる）。
+    // レコードは smalruby.app、証明書の検証は api.smalruby.app（cdk.context.json の控えと同じ形）。
     const app = new cdk.App({
       context: {
         stage,
         [`hosted-zone:account=${account}:domainName=smalruby.app:region=${region}`]: {
           Id: '/hostedzone/ZPARENT',
           Name: 'smalruby.app.',
+        },
+        [`hosted-zone:account=${account}:domainName=api.smalruby.app:region=${region}`]: {
+          Id: '/hostedzone/ZCHILD',
+          Name: 'api.smalruby.app.',
         },
       },
     });
@@ -71,10 +77,10 @@ describe('MeshV2Stack のゾーンのレコード', () => {
     for (const record of records) expect(record.Properties.HostedZoneId).toBe('ZPARENT');
   });
 
-  test('証明書は smalruby.app のゾーンで検証する', () => {
+  test('証明書は作ったときのゾーン（api.smalruby.app）で検証したまま（証明書と AppSync の DomainName を変えない）', () => {
     synth().hasResourceProperties('AWS::CloudFormation::CustomResource', {
       DomainName: 'stg.graphql.api.smalruby.app',
-      HostedZoneId: 'ZPARENT',
+      HostedZoneId: 'ZCHILD',
       Region: 'us-east-1',
     });
   });

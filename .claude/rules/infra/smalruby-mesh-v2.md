@@ -95,6 +95,9 @@ AppSync JavaScript resolvers (`js/resolvers/`, `js/functions/`) handle most oper
   （handler の fieldName case 分岐。エラーは rescue せず AppSync に伝播させる方針）。
 - カスタムドメインの ACM 証明書は **us-east-1** に発行する（AppSync の要件。HTTP API
   プロジェクトのリージョン内 `acm.Certificate` と異なる）。
+- 証明書の検証のゾーンは、作ったときの `api.smalruby.app` のまま変えない（ID は `cdk.context.json` の控え）。
+  変えると新しい証明書になり、AppSync の DomainName は証明書の ARN を変えられないので置き換えになって落ちる
+  （`docs/hosting/README.md` の段 12）。`cdk.context.json` の `api.smalruby.app` の控えを消さない。
 - CDK の Jest は `test/`（mesh-v2 のテスト）と `lambda/tests/`（`infra/shared` のコピー）の 2 か所にある。
   `lib/cors-origins.ts` は共有のコピーとして置かれるだけで、mesh-v2 は使っていない。
   `lambda/` は Ruby の Lambda の資産でもあるので、`lambda/tests` は資産から外している
