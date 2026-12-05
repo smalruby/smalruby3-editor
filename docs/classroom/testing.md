@@ -582,7 +582,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-report-sent` | p | 通報完了メッセージ |
 | `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる / 再公開（自分の投稿） |
 | `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
-| `shared-detail-recommended-note` | p | 自分の限定公開が推薦を受けたときの注記（#1110） |
+| `shared-detail-recommended-note` | div | 自分の限定公開が推薦を受けたときの青の提案の帯（#1110・#3020。`data-kind="suggestion"`） |
+| `shared-detail-recommended-note-action` / `shared-detail-recommended-note-later` | button | 提案の帯の［みんなの課題に公開する］（⋮ の「みんなの課題に公開する」と同じ動き）/［あとで］（その投稿では帯を出さない） |
 | `shared-detail-broaden` | button (menuitem) | ⋮ の先頭の「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
 | `shared-broaden-done` | div | 全体公開の完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・5 秒で消える） |
 | `shared-broaden-done-close` | button | 全体公開の完了のトーストの ✕ |

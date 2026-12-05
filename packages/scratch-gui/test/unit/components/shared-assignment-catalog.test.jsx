@@ -431,6 +431,42 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         );
     });
 
+    test('推薦の帯は青の提案の帯で、［みんなの課題に公開する］でフォームを開く (#3020)', () => {
+        window.localStorage.clear();
+        const shared = sharedState({
+            sharedDetail: detail({ isMine: true, visibility: 'limited', recommended: true }),
+        });
+        renderCatalog(shared);
+        const banner = byTestId('shared-detail-recommended-note');
+        expect(banner).toHaveAttribute('data-kind', 'suggestion');
+        expect(banner.textContent).toContain('The operators recommended this assignment');
+        fireEvent.click(byTestId('shared-detail-recommended-note-action'));
+        expect(shared.handleOpenBroaden).toHaveBeenCalledWith(expect.objectContaining({ sharedId: 's1' }));
+    });
+
+    test('［あとで］を押すと、その投稿では推薦の帯を出さない (#3020)', () => {
+        window.localStorage.clear();
+        const shared = sharedState({
+            sharedDetail: detail({ isMine: true, visibility: 'limited', recommended: true }),
+        });
+        const { unmount } = renderCatalog(shared);
+        fireEvent.click(byTestId('shared-detail-recommended-note-later'));
+        expect(byTestId('shared-detail-recommended-note')).not.toBeInTheDocument();
+        // ⋮ の「みんなの課題に公開する」は残る。
+        openMoreMenu();
+        expect(byTestId('shared-detail-broaden')).toBeInTheDocument();
+        unmount();
+        // 開き直しても出ない。ほかの投稿には出る。
+        const again = renderCatalog(shared);
+        expect(byTestId('shared-detail-recommended-note')).not.toBeInTheDocument();
+        again.unmount();
+        renderCatalog(sharedState({
+            sharedDetail: detail({ sharedId: 's2', isMine: true, visibility: 'limited', recommended: true }),
+        }));
+        expect(byTestId('shared-detail-recommended-note')).toBeInTheDocument();
+        window.localStorage.clear();
+    });
+
     test('公開項目や他人の詳細には broaden CTA を出さない (#1110)', () => {
         const publicMine = sharedState({ sharedDetail: detail({ isMine: true }) });
         const { unmount } = renderCatalog(publicMine);

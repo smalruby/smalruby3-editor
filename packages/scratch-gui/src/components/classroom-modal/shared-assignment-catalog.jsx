@@ -12,6 +12,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
+import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
@@ -21,6 +22,7 @@ import styles from './classroom-modal.css';
 import ClassroomTab from './classroom-tab.jsx';
 import ExternalLinkIcon from './external-link-icon.jsx';
 import SharedAssignmentForm from './shared-assignment-form.jsx';
+import SuggestionBanner from './suggestion-banner.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
 
@@ -280,6 +282,9 @@ const SharedAssignmentDetail = ({
     const intl = useIntl();
     const [showUrlConfirm, setShowUrlConfirm] = useState(false);
     const [showReport, setShowReport] = useState(false);
+    // ［あとで］を押した投稿には、提案の帯をもう出さない（#3020）。
+    const [recommendLater, setRecommendLater] = useState(() => isRecommendLater(detail.sharedId));
+    useEffect(() => setRecommendLater(isRecommendLater(detail.sharedId)), [detail.sharedId]);
 
     const handleImport = useCallback(
         () => onImport(detail.sharedId, group.groupId),
@@ -296,6 +301,10 @@ const SharedAssignmentDetail = ({
         [onSetStatus, detail.sharedId],
     );
     const handleBroaden = useCallback(() => onOpenBroaden(detail), [onOpenBroaden, detail]);
+    const handleRecommendLater = useCallback(() => {
+        rememberRecommendLater(detail.sharedId);
+        setRecommendLater(true);
+    }, [detail.sharedId]);
 
     let urlDomain = '';
     if (detail.supplementUrl) {
@@ -445,15 +454,41 @@ const SharedAssignmentDetail = ({
                     </div>
                 ) : null}
 
-                {/* 推薦を受けた自分の限定公開 (#1110): 全体公開への発展導線 (⋮ の先頭)。 */}
-                {detail.isMine && detail.recommended && detail.visibility === 'limited' ? (
-                    <p className={styles.sharedAlertSuccess} data-testid="shared-detail-recommended-note">
+                {/* 推薦を受けた自分の限定公開 (#1110): 全体公開を勧める青の提案の帯（#3020）。
+                    ［みんなの課題に公開する］は ⋮ の項目と同じ動き。［あとで］でこの投稿には出さない。 */}
+                {canBroaden && detail.recommended && !recommendLater ? (
+                    <SuggestionBanner
+                        actionLabel={
+                            <FormattedMessage
+                                defaultMessage="Publish to みんなの課題"
+                                description="Broaden an own limited post to the public catalog (#1110)"
+                                id="gui.classroom.shared.broaden"
+                            />
+                        }
+                        heading={
+                            <FormattedMessage
+                                defaultMessage="The operators recommended this assignment"
+                                description="Heading of the suggestion banner on an own limited post that operators recommended (#3020)"
+                                id="gui.classroom.shared.recommendedHeading"
+                            />
+                        }
+                        laterLabel={
+                            <FormattedMessage
+                                defaultMessage="Later"
+                                description="Button that hides the recommendation suggestion banner for this post (#3020)"
+                                id="gui.classroom.shared.recommendedLater"
+                            />
+                        }
+                        testId="shared-detail-recommended-note"
+                        onAction={handleBroaden}
+                        onLater={handleRecommendLater}
+                    >
                         <FormattedMessage
-                            defaultMessage="The operators recommended this assignment. Consider publishing it to the nationwide catalog!"
-                            description="Note on an own limited post that operators recommended (#1110)"
+                            defaultMessage="Publish it to みんなの課題 and teachers across the country can use it in their lessons."
+                            description="Text of the suggestion banner on an own limited post that operators recommended (#3020)"
                             id="gui.classroom.shared.recommendedNote"
                         />
-                    </p>
+                    </SuggestionBanner>
                 ) : null}
                 {reportSent ? (
                     <p className={styles.sharedAlertSuccess} data-testid="shared-report-sent" role="status">

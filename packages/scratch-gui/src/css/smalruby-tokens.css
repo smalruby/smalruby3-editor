@@ -49,6 +49,11 @@ $color-success-background: $extensions-light;
 /* お知らせのアラートの枠と背景（alerts/alert.css の .info-blue） */
 $color-info: $motion-primary;
 $color-info-background: $ui-primary;
+/* 提案・お知らせの帯（クラス管理の「提案の帯」・#3020）。中身はお知らせの青と同じ。
+   色は 1 色 1 意味: 提案・お知らせは青、緑（$color-success*）は済んだ知らせと推薦の札だけ、
+   赤は入力の誤りだけ（#3015） */
+$color-suggestion: $color-info;
+$color-suggestion-background: $color-info-background;
 /* 文言の中の強調（レッスンのヒントの `**…**`）: 見落としやすいところを、淡い注意の地に濃い朱色の文字で出す。
    上流の朱色（$red-tertiary・#E64D00）は淡い地に 3.5:1 で足りないので濃くしたもの（地に 5.9:1・白に 6.5:1） */
 $color-emphasis: #a33d00;
