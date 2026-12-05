@@ -61,6 +61,37 @@ const messages = defineMessages({
         defaultMessage: 'Display and input',
         description: 'Category of the commands that display and take an input',
     },
+    categoryMotion: {
+        id: 'gui.commandList.category.motion',
+        defaultMessage: 'Motion',
+        description: 'Category of the commands that moves a sprite (the Ruby tab, as the block palette)',
+    },
+    categoryLooks: {
+        id: 'gui.commandList.category.looks',
+        defaultMessage: 'Looks',
+        description:
+            'Category of the commands that change how a sprite looks and talk (the Ruby tab, as the block palette)',
+    },
+    categorySound: {
+        id: 'gui.commandList.category.sound',
+        defaultMessage: 'Sound',
+        description: 'Category of the commands that play a sound (the Ruby tab, as the block palette)',
+    },
+    categoryEvents: {
+        id: 'gui.commandList.category.events',
+        defaultMessage: 'Events',
+        description: 'Category of the commands that start a script (the Ruby tab, as the block palette)',
+    },
+    categorySensing: {
+        id: 'gui.commandList.category.sensing',
+        defaultMessage: 'Sensing',
+        description: 'Category of the commands that ask and sense (the Ruby tab, as the block palette)',
+    },
+    lessonNote: {
+        id: 'gui.commandList.lessonNote',
+        defaultMessage: 'Only the commands of this challenge are shown.',
+        description: 'Under the list of commands in a lesson, which shows only the commands the challenge uses',
+    },
 });
 
 /** The message of each category of COMMAND_CATEGORIES. */
@@ -71,6 +102,11 @@ const CATEGORY_MESSAGES = {
     lists: messages.categoryLists,
     functions: messages.categoryFunctions,
     console: messages.categoryConsole,
+    motion: messages.categoryMotion,
+    looks: messages.categoryLooks,
+    sound: messages.categorySound,
+    events: messages.categoryEvents,
+    sensing: messages.categorySensing,
 };
 
 export { CATEGORY_MESSAGES };

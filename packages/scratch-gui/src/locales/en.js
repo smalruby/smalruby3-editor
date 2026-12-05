@@ -2270,4 +2270,10 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.motion': 'Motion',
+    'gui.commandList.category.looks': 'Looks',
+    'gui.commandList.category.sound': 'Sound',
+    'gui.commandList.category.events': 'Events',
+    'gui.commandList.category.sensing': 'Sensing',
+    'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
 };
