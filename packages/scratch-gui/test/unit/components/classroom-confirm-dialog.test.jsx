@@ -138,4 +138,54 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         fireEvent.click(link);
         expect(onConfirm).toHaveBeenCalledTimes(1);
     });
+    test('confirmDisabled disables only the deciding button (e.g. until a required field is filled #3009)', () => {
+        const { onCancel } = renderDialog({ confirmDisabled: true });
+        expect(byTestId('dlg-confirm')).toBeDisabled();
+        expect(byTestId('dlg-cancel')).not.toBeDisabled();
+        fireEvent.click(byTestId('dlg-cancel'));
+        expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    test('with focusConfirm false, a field in the body keeps the focus, and it still goes back to the opener', () => {
+        const Opener = () => {
+            const [open, setOpen] = useState(false);
+            return (
+                <IntlProvider locale="en">
+                    <button data-testid="opener" type="button" onClick={() => setOpen(true)}>
+                        {'Report'}
+                    </button>
+                    {open ? (
+                        <ClassroomConfirmDialog
+                            cancelLabel="Cancel"
+                            cancelTestId="dlg-cancel"
+                            confirmLabel="Send"
+                            confirmTestId="dlg-confirm"
+                            focusConfirm={false}
+                            testId="dlg"
+                            title="Report this?"
+                            onCancel={() => setOpen(false)}
+                            onConfirm={() => setOpen(false)}
+                        >
+                            {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+                            <textarea autoFocus aria-label="Reason" data-testid="dlg-field" />
+                        </ClassroomConfirmDialog>
+                    ) : null}
+                </IntlProvider>
+            );
+        };
+        render(<Opener />);
+        byTestId('opener').focus();
+        fireEvent.click(byTestId('opener'));
+        expect(byTestId('dlg-field')).toHaveFocus();
+        fireEvent.click(byTestId('dlg-cancel'));
+        expect(byTestId('opener')).toHaveFocus();
+    });
+
+    test('Escape during an IME conversion only ends the conversion (and does not reach what is behind)', () => {
+        const { onCancel, onOuterKeyDown } = renderDialog();
+        fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape', isComposing: true });
+        fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape', keyCode: 229 });
+        expect(onCancel).not.toHaveBeenCalled();
+        expect(onOuterKeyDown).not.toHaveBeenCalled();
+    });
 });

@@ -576,7 +576,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
 | `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
 | `shared-detail-report` | button (menuitem) | ⋮ の「通報」（他人の投稿のみ） |
-| `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | form/textarea/button/button | 通報の小さなダイアログ（ラベル「通報の理由」・必須）と［キャンセル］［通報する］ |
+| `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | dialog/textarea/button/button | 通報の確認のダイアログ（`ClassroomConfirmDialog`。ラベル「通報の理由」と補助の文字「（必須・200字まで）」）と［キャンセル］［通報を送る］ |
+| `shared-report-reason-hint` | span | 通報の理由のラベルの横の補助の文字（理由の欄の `aria-describedby`） |
 | `shared-report-sent` | p | 通報完了メッセージ |
 | `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる / 再公開（自分の投稿） |
 | `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
