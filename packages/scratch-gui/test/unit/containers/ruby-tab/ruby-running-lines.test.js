@@ -280,6 +280,53 @@ describe('RubyRunningLines', () => {
         expect(litLines()).toEqual([2]);
     });
 
+    test('nothing is lit until the editor shows the Ruby of the sprite switched to', async () => {
+        const { runtime, vm, running, thread, step, litLines, cat, ball, editor, resolveLines } = setup();
+        let shown = cat;
+        running.getEditorTarget = () => shown;
+        running.start();
+        await flushPromises();
+        // The Ruby of the ball has a line the Ruby of the cat has too.
+        const ballRuby = ['when_start_as_a_clone do', '  move(10)', 'end'];
+        resolveLines.mockImplementation(async () => ({
+            runLines: ballRuby,
+            lineOf: (id) => ({ hat: 1, sleep: 2 })[id] || null,
+        }));
+        runtime.threads = [thread(cat, 'flag', 'wait'), thread(ball, 'hat', 'sleep')];
+        step();
+        expect(litLines()).toEqual([4]);
+        // The sprite is switched, but the editor still shows the Ruby of the cat.
+        vm.editingTarget = ball;
+        step();
+        await flushPromises();
+        step();
+        expect(litLines()).toEqual([]);
+        shown = ball;
+        editor.setValue(ballRuby.join('\n'));
+        step();
+        expect(litLines()).toEqual([2]);
+    });
+
+    test('the line of a block is found once for the threads of many clones', async () => {
+        const { runtime, running, thread, step, litLines, cat, resolveLines } = setup();
+        running.start();
+        await flushPromises();
+        const resolver = await resolveLines.mock.results[0].value;
+        const lineOf = jest.fn(resolver.lineOf);
+        resolver.lineOf = lineOf;
+        const clones = Array.from({ length: 5 }, (_, i) => ({
+            ...cat,
+            id: `c${i}`,
+            isOriginal: false,
+            sprite: { clones: [cat] },
+        }));
+        runtime.threads = clones.map((clone) => thread(clone, 'flag', 'move'));
+        step();
+        step();
+        expect(litLines()).toEqual([3]);
+        expect(lineOf).toHaveBeenCalledTimes(1);
+    });
+
     test('a new project stops the lines', async () => {
         const { runtime, editor, running, thread, step, cat } = setup();
         running.start();

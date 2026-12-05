@@ -40,15 +40,18 @@ class RubyRunningLines {
      * @param {function(): ?object} options.getEditor - The Monaco editor.
      * @param {function(): ?object} options.getMonaco - The Monaco namespace.
      * @param {function(): string} options.getVersion - The Ruby version.
+     * @param {function(): ?object} [options.getEditorTarget] - The target whose Ruby the editor
+     *     shows. Just after the sprite is switched, the editor still shows the Ruby of the last one.
      * @param {function(object, object, string): Promise<object>} [options.resolveLines] - The
      *     lines of a target (`lineResolverFromBlocks`).
      * @param {function(): number} [options.now] - The time now, in milliseconds.
      */
-    constructor({ vm, getEditor, getMonaco, getVersion, resolveLines, now }) {
+    constructor({ vm, getEditor, getMonaco, getVersion, getEditorTarget, resolveLines, now }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.getMonaco = getMonaco;
         this.getVersion = getVersion;
+        this.getEditorTarget = getEditorTarget || (() => vm.editingTarget);
         this.resolveLines = resolveLines || lineResolverFromBlocks;
         this.now = now || (() => Date.now());
         this._run = null;
@@ -60,6 +63,9 @@ class RubyRunningLines {
         this._decorations = null;
         this._editorLines = null;
         this._editorVersion = null;
+        // block id -> the line in the editor, while the target and the text of the editor stay.
+        this._lineCache = new Map();
+        this._lineCacheKey = null;
         this._handleStep = this._handleStep.bind(this);
         this._handleProjectLoaded = this._handleProjectLoaded.bind(this);
         vm.runtime.on(PROJECT_LOADED, this._handleProjectLoaded);
@@ -117,6 +123,8 @@ class RubyRunningLines {
         this._decorations = null;
         this._editorLines = null;
         this._editorVersion = null;
+        this._lineCache = new Map();
+        this._lineCacheKey = null;
     }
 
     _handleProjectLoaded() {
@@ -159,6 +167,37 @@ class RubyRunningLines {
     }
 
     /**
+     * The line in the editor of a block. Many threads (clones) run the same blocks, so the line of
+     * a block is found once while the target and the text of the editor stay.
+     * @param {string} blockId - The block.
+     * @param {object} resolver - The lines of the target (`{runLines, lineOf}`).
+     * @param {object} editing - The target the editor shows.
+     * @param {object} model - The model of the editor.
+     * @returns {?number} The line in the editor, or null.
+     */
+    _lineOf(blockId, resolver, editing, model) {
+        const version = typeof model.getVersionId === 'function' ? model.getVersionId() : null;
+        if (version === null)
+            return relocateRubyLine(resolver.lineOf(blockId), resolver.runLines, this._currentLines(model));
+        if (
+            !this._lineCacheKey ||
+            this._lineCacheKey.target !== editing.id ||
+            this._lineCacheKey.version !== version ||
+            this._lineCacheKey.resolver !== resolver
+        ) {
+            this._lineCache = new Map();
+            this._lineCacheKey = { target: editing.id, version, resolver };
+        }
+        if (!this._lineCache.has(blockId)) {
+            this._lineCache.set(
+                blockId,
+                relocateRubyLine(resolver.lineOf(blockId), resolver.runLines, this._currentLines(model)),
+            );
+        }
+        return this._lineCache.get(blockId);
+    }
+
+    /**
      * The lines the threads of the sprite the editor shows run now.
      * @param {object} editing - The target the editor shows.
      * @param {object} model - The model of the editor.
@@ -178,7 +217,7 @@ class RubyRunningLines {
                 const block = editing.blocks.getBlock(blockId);
                 if (block && runtime.getIsHat && runtime.getIsHat(block.opcode)) continue;
             }
-            const line = relocateRubyLine(resolver.lineOf(blockId), resolver.runLines, this._currentLines(model));
+            const line = this._lineOf(blockId, resolver, editing, model);
             if (line) lines.push(line);
         }
         return lines;
@@ -197,7 +236,16 @@ class RubyRunningLines {
             this._seenTargetId = editing.id;
         }
         const now = this.now();
-        for (const line of this._runningLines(editing, model)) this._seen.set(line, now);
+        // Until the editor shows the Ruby of this sprite, its lines would be looked for in the Ruby
+        // of the last one: nothing is lit then (its lines are found meanwhile).
+        const shown = this.getEditorTarget();
+        let running = [];
+        if (shown && shown.id === editing.id) {
+            running = this._runningLines(editing, model);
+        } else {
+            this._resolverOf(editing);
+        }
+        for (const line of running) this._seen.set(line, now);
         for (const [line, seen] of this._seen) {
             if (now - seen >= HOLD_MS) this._seen.delete(line);
         }

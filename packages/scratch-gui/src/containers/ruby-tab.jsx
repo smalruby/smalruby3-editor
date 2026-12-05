@@ -1901,6 +1901,7 @@ const RubyTab = (props) => {
             getEditor: () => editorRef.current,
             getMonaco: () => monacoRef.current,
             getVersion: () => rubyVersionRef.current,
+            getEditorTarget: () => rubyCodeTargetRef.current,
         });
 
         runtimeWarningsRef.current = new DnclRuntimeWarnings({
