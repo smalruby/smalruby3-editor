@@ -318,8 +318,8 @@ account ID は CDK の `cdk.context.json` コミット方針で既にリポジ�
   1. **消えると取り戻せないデータ**の表: bug-report の `BugReportAdmins`、classroom の
      `SharedAssignments`（みんなの課題。prod のみ RETAIN）、rubytee-relay の `RubyteeRelayUsage`（利用集計）。
   2. **作り直すと、AWS の外に登録した値と食い違うリソース**: web-hosting の Route 53 ホストゾーン
-     `preview.smalruby.app`（stg のみ）と `smalruby.app`（prod のみ）。作り直すと NS が変わり、お名前.com に
-     登録した委任・ネームサーバーの NS と合わなくなる。
+     `smalruby.app`（prod のみ）。作り直すと NS が変わり、お名前.com に登録したネームサーバーと合わなくなる
+     （stg の子のゾーン `preview.smalruby.app` はスタックから外した）。
   3. **例外: 本番の配信元**: web-hosting の本番の配信バケット `SiteBucket`（prod のみ）。中身はビルドから
      作り直せるが、消えると smalruby.app が止まるので、スタックの削除や論理 ID の変更で消えないようにする。
      プレビューのバケットは DESTROY のまま。
