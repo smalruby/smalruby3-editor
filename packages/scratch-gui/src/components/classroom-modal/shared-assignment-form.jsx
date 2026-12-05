@@ -19,6 +19,7 @@ import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL, gradesForLevel, parseTags } from '../
 import { detectSharedAuthorProfile, persistSharedAuthorProfile } from '../../lib/shared-author-profile.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const schoolLevelMessages = {
     elementary: {
@@ -162,6 +163,14 @@ const SharedAssignmentForm = ({
     }, []);
     const handleConsentChange = useCallback((e) => setConsent(e.target.checked), []);
     const handleAdvancedToggle = useCallback((e) => setAdvancedOpen(e.currentTarget.open), []);
+    // 人が開いたときだけ、見出しを枠の上へ寄せる（#3014）。閉じるときは動かさない。
+    const reveal = useRevealOnExpand();
+    const handleAdvancedClick = useCallback(
+        (e) => {
+            if (!e.currentTarget.parentElement.open) reveal(e.currentTarget);
+        },
+        [reveal],
+    );
 
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const urlLooksValid = supplementUrl.trim() === '' || supplementUrl.trim().startsWith('https://');
@@ -412,7 +421,11 @@ const SharedAssignmentForm = ({
                 open={advancedOpen}
                 onToggle={handleAdvancedToggle}
             >
-                <summary className={styles.sharedFormAdvancedToggle} data-testid="shared-form-advanced-toggle">
+                <summary
+                    className={styles.sharedFormAdvancedToggle}
+                    data-testid="shared-form-advanced-toggle"
+                    onClick={handleAdvancedClick}
+                >
                     <FormattedMessage
                         defaultMessage="Advanced settings"
                         description="Toggle of the folded advanced settings of the share form"

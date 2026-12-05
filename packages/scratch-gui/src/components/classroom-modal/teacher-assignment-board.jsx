@@ -34,6 +34,7 @@ import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 /**
  * Heading of a topic section. Named topics have a ⋮ menu to rename (inline)
@@ -385,7 +386,18 @@ const AssignmentRow = ({
         () => onSelectClassroom(classroom.classroomId),
         [onSelectClassroom, classroom.classroomId],
     );
-    const handleToggle = useCallback(() => onToggle(classroom), [onToggle, classroom]);
+    // 行を人が開いたら、行の見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const handleToggle = useCallback(
+        (e) => {
+            if (!isOpen) {
+                const row = e.currentTarget.closest('li');
+                reveal(e.currentTarget, row);
+            }
+            onToggle(classroom);
+        },
+        [onToggle, classroom, isOpen, reveal],
+    );
     const handleShare = useCallback(() => onShare(classroom), [onShare, classroom]);
     const handleDownload = useCallback(() => onDownloadAssignment(classroom), [onDownloadAssignment, classroom]);
     const handleTopicChange = useCallback(

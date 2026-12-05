@@ -54,6 +54,7 @@ import TeacherGradingShapes, { ShapeDots, ShapeTags, shapeMessages, shapedCells 
 import TeacherLegacyImport from './teacher-legacy-import.jsx';
 import TeacherOverallGrade from './teacher-overall-grade.jsx';
 import { TeacherScreen } from './teacher-view-layout.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const evalMessages = defineMessages({
     // Asking before work is lost (#1923 C4). Separate sentences: what is
@@ -1050,7 +1051,15 @@ const TeacherEvaluation = ({
         [lesson, handleSelectSeat],
     );
     const [hintOpen, setHintOpen] = useState(false);
-    const handleHintToggle = useCallback(() => setHintOpen((prev) => !prev), []);
+    // 説明を人が開いたら、見出しを枠の上へ寄せる（#3014。見えていれば動かない）。
+    const revealHint = useRevealOnExpand();
+    const handleHintToggle = useCallback(
+        (e) => {
+            if (!hintOpen) revealHint(e.currentTarget);
+            setHintOpen((prev) => !prev);
+        },
+        [hintOpen, revealHint],
+    );
     // Every way out asks first when comments not returned or grades not saved would be
     // lost (#1923 C4). The container decides (requestLeave).
     const handleLeave = useCallback(() => onRequestLeave(onBack, 'back'), [onRequestLeave, onBack]);
