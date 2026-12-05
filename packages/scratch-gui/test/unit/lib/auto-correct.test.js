@@ -311,6 +311,34 @@ describe('autoCorrect', () => {
         });
     });
 
+    describe('Japanese punctuation (、 and 。) in Ruby', () => {
+        test('should make 、 a comma between the arguments', () => {
+            expect(autoCorrect('go_to([10、 20])', allOn)).toBe('go_to([10, 20])');
+        });
+
+        test('should make 。 a dot before a method', () => {
+            expect(autoCorrect('x。to_s', allOn)).toBe('x.to_s');
+        });
+
+        test('should keep 、 and 。 in a string', () => {
+            expect(autoCorrect('say("あ、い。")', allOn)).toBe('say("あ、い。")');
+        });
+
+        test('should keep 、 and 。 in a comment', () => {
+            expect(autoCorrect('move(10) # すすむ、まわる。', allOn)).toBe('move(10) # すすむ、まわる。');
+        });
+
+        test('should keep 、 and 。 when the symbols are not corrected', () => {
+            expect(autoCorrect('go_to([10、20])', { ...allOn, fullwidthSymbols: false })).toBe('go_to([10、20])');
+        });
+
+        test('should keep 、 and 。 in the Japanese tab (they are its punctuation)', () => {
+            expect(autoCorrect('x を 1 ずつ増やしながら、繰り返す:', allOn, { japanese: true })).toBe(
+                'x を 1 ずつ増やしながら、繰り返す:',
+            );
+        });
+    });
+
     describe('defaultSettings', () => {
         test('should have all options enabled by default', () => {
             expect(defaultSettings).toEqual({

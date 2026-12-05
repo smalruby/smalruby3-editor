@@ -1509,6 +1509,8 @@ export default {
     'gui.smalruby3.prismError.expectedBlockParamPipe':
         '`|` が足りません。\n`|` を追加してブロックの引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
     'gui.smalruby3.prismError.invalidBreak':
