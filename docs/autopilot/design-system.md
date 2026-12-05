@@ -10,7 +10,7 @@
 - トークンの値の正は `tools/autopilot/src/monitor.js` の `<style>` の先頭（`:root` とダークの 2 つの塊）。
   この文書には、決まりと代表の値だけを書く。
 - 名前はすべて `--ap-` で始める（エディタ本体の `docs/design-system/` のトークンとは別）。
-  モニターは自己完結の HTML なので、外部の CSS・Web フォント・画像を読まない（devpod の egress firewall）。
+  モニターは自己完結の HTML なので、外部の CSS・Web フォント・画像を読まない（devpod の外への通信は、名前で絞るプロキシしか通らない）。
 - `monitor-learn-tasks.js`・`blocked-panel.js` など、モニターに差しこむ部品も同じトークンを使う。色を直書きしない。
 
 ---

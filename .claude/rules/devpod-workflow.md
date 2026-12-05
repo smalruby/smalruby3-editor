@@ -11,7 +11,7 @@
 | **ホスト側ターミナル** | **iTerm2 必須**（macOS 標準 Terminal.app は OSC 52 非対応のためクリップボード連携不可） |
 | host から見える環境 | ブラウザ (port forwarding 経由)。**host での git の操作はホスト用の clone で行う**（`.claude/rules/host-handoff.md` の「ホスト用の clone」） |
 | **host だけですること** | 本番のデータの確認（`/bug-report`・`/rubytee-monitor`）・admin の操作・CDK deploy。**host では autopilot を動かさない**（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」） |
-| **通信 (egress)** | **無制限ではなく allowlist**。default-DROP の firewall で GitHub / npm / Anthropic / AWS のみ許可 (`init-firewall.sh`)。詳細は「egress allowlist firewall」 |
+| **通信 (egress)** | **無制限ではなく allowlist**。開発用のコンテナは外へ出られないネットワークにいて、コンテナの外のプロキシ（`.devcontainer/proxy/`）が名前で絞る。詳細は「外への通信はコンテナの外のプロキシで絞る」 |
 | 採用していないもの | `docker compose run --rm app ...`, `bin/dx`, `bin/setup-worktree` (compose 前提なので不要) |
 | 例外的に host で必要 | `docker compose` 自体は dev server を host から開きたい人のために残してあるが、本人は使わない |
 
@@ -32,11 +32,16 @@ iTerm2 > Preferences > General > Selection >
 - 人間の名義の push（Bot が push できない workflow のファイル）は、ホスト用の clone で行う。private の `education` はコンテナに入れない。
 - なぜ: autopilot の worker は root で動き、操られるとコンテナの中のトークンを読める（脅威の洗い出しの T15）。
 
-## egress allowlist firewall (重要・セキュリティ)
+## 外への通信はコンテナの外のプロキシで絞る (重要・セキュリティ)
 
-このコンテナの外向き通信は **無制限ではなく allowlist** で限定する。
-`init-firewall.sh` を `postStartCommand` で**毎起動時**に実行し、iptables + ipset で
-**default-DROP** にして必要な宛先だけ通す。
+このコンテナの外向きの通信は **無制限ではなく allowlist** で限定する。規則は**コンテナの外**にある。
+`.devcontainer/compose.yml` が 2 つのコンテナを起動する。
+
+- 開発用のコンテナ（`app`）は、外へ出られないネットワーク（`internal: true`）にだけいる。`NET_ADMIN`・`NET_RAW` を持たず、
+  Docker のソケットも無い。外へは `HTTPS_PROXY`（`http://proxy:3128`）を通してしか出られない。
+- プロキシのコンテナ（`proxy`。squid）が、一覧に**完全一致**で載っている名前の 443 番だけを通す。
+  私的な IP に向く名前・SNI が CONNECT の名前と違うものは切る。中は復号しない。
+- コンテナの中に iptables の規則は張らない。コンテナの中の root（AI・worker）が書きかえ・消せる規則は、境目にならないため。
 
 ### なぜ必要か
 
@@ -44,39 +49,47 @@ iTerm2 > Preferences > General > Selection >
 ドメイン allowlist 等)」を **必須要件** とする。本 devcontainer は開発者の PC 上で動き、
 かつ **Bot（GitHub App）の秘密鍵をコンテナから読み**、Claude も
 in-container ログインする。つまり **非公開認証情報がコンテナに到達する** ため、
-ガイドラインの考え方では firewall allowlist が必須になる。
+ガイドラインの考え方では allowlist が必須になる。
 
 > 要件強度は階層ラベルではなく「隔離環境が到達できる資産の機微度」で決まる。
 > 守りたい資産はディスク隔離で到達不能にし、非公開認証情報を持つ環境では egress を
 > allowlist で限定する。
 
+### 止めるもの・止めないもの
+
+- **止める**: AI・worker が規則を外すこと、規則が張られないまま動くこと（プロキシが無ければ外へ出られない・fail-closed）、
+  **任意の宛先**（攻撃者のサーバー・ほかへの攻撃）への通信、DNS での持ち出し、コンテナからホストへ届くこと。
+- **止めない**: 許可した宛先（GitHub・npm・Anthropic・sentry.io など、誰でも書ける宛先）を使った持ち出し。
+  方針（`.claude/rules/host-handoff.md` の「方針」）どおり許容し、鍵・トークンを事後に替えて対応する。
+- 表と理由の正は `.devcontainer/README.md` の「外への通信で守るもの・守らないもの」。
+
 ### 許可している宛先 (概要)
 
-- **GitHub** … `api.github.com/meta` の公開レンジ (git / gh / upstream fetch / 一部 npm 依存)
+正は `.devcontainer/proxy/allowlist.txt`（名前をそのまま 1 行ずつ。ワイルドカード・IP の範囲は書けない）。
+
+- **GitHub** … `github.com`・`api.github.com` など、git / gh / upstream fetch に使う名前
 - **npm** … `registry.npmjs.org` + バイナリ取得元 (`objects.githubusercontent.com` / `codeload.github.com` / `nodejs.org`)
-- **Anthropic** … `api.anthropic.com`, `claude.ai`, `sentry.io` (`statsig.anthropic.com` は A レコード無しなので除外)。
+- **Anthropic** … `api.anthropic.com`, `claude.ai`, `sentry.io`。
   `claude.ai` は Claude Code の **Remote Control**（人間が別の端末からセッションを見る・操る）に要る。**人間が使っているので、塞がない**
-  （許可を消す・絞るとき、プロキシに移すときも、Remote Control の宛先を残し、つながることを確かめる）
-- **AWS** … `ip-ranges.json` の「デプロイリージョン + us-east-1 + GLOBAL」。
-  コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。
-  リージョンは **`infra/aws-sso.env`** から自動取得 (fork 追従)。
-  コンテナは AWS にログインしない（`cdk deploy` はホスト）ので、SSO の宛先は許可しない
-- **DNS** … `/etc/resolv.conf` のリゾルバ + docker DNS のみ (任意 DNS への exfil 遮断)
-- IPv6 は egress 全遮断 (allowlist は IPv4 のみ。IPv6 を開けると抜け道になる)
+  （一覧から消す・絞るとき、プロキシの形を変えるときも、Remote Control の宛先を残し、つながることを確かめる）
+- **プレビューと stg の API** … `preview.smalruby.app` と stg の API の名前。AWS の IP の範囲は開けない（名前で通すので要らない）。
+  本番の API の名前は入れない。コンテナは AWS にログインしないので、SSO の宛先も入れない
+- **DNS** … 開発用のコンテナからは外の DNS に届かない。外の名前を引くのはプロキシだけ
+- IPv6 は使わない（どちらのネットワークも `enable_ipv6: false`）
 
 ### 運用
 
-- **ビルド時の取得は firewall より前**に走る。影響するのは**起動後**の
-  `npm install` / `cdk` / `git fetch` など。取りこぼすと固まる/失敗するので
-  **段階的に allowlist を広げる**運用が現実的。
-- 詰まったら `curl -v <url>` で弾かれた宛先を特定し、`init-firewall.sh` の
-  `EXTRA_HOSTS`(全員)か `.devcontainer/firewall-allow.local`(自分だけ・gitignored)に足す。
-  `firewall-allow.local` を変えたら、ホストの控え（`~/.config/smalruby-devcontainer/firewall-allow.local`）も同じにする。
-- firewall は「うっかりの持ち出し」を止めるもので、乗っ取りは止めない（root が消せる）。乗っ取られたときの外への通信と
-  データの持ち出しは許容し、鍵・トークンは事後にローテーションする（`.claude/rules/host-handoff.md` の「方針」）。
-- 既存の自分の `devcontainer.json` には `runArgs` (`--cap-add=NET_ADMIN/NET_RAW`) と
-  `postStartCommand` を手で追記し、devcontainer を rebuild する。
-- 手順・検証・追加方法の詳細は `.devcontainer/README.md`「egress allowlist firewall」。
+- **イメージを作るときの取得はプロキシと関係ない**（ホストの Docker が取る）。影響するのは**起動後**の
+  `npm install` / `git fetch` / `apt-get` など。
+- 詰まったら、**ホストで**プロキシの拒否のログを見て、弾かれた名前を特定する:
+  `docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED`（開発用のコンテナからは見えない）。
+- 名前を足す:
+  - 全員に効かせる: `.devcontainer/proxy/allowlist.txt` に足して PR にする（`node --test scripts/devcontainer-proxy-config.test.mjs` で検査）。
+  - 自分だけ: ホストの `~/.config/smalruby-devcontainer/proxy/allowlist.local` に足す（共有の checkout には置かない。
+    プロキシのコンテナにだけ read-only で渡る）。
+  - どちらも `devpod stop` → `bin/devpod-up-checked` で反映する。
+- 起動のたびに、ホストの `bin/devcontainer-verify-egress` がコンテナの外から規則が効いているかを確かめ、外れたら止める。
+- 手順・ログの見方・確かめることの一覧は `.devcontainer/README.md` の「外へ出られないネットワークとプロキシ」。
 
 ## 認証はホストに rw マウントしない (原則)
 
@@ -382,20 +395,21 @@ port 8601 は共有リソース** なので衝突しうる:
 `devpod stop` は container を止めるので session も消える。**永続化させる必要が
 ある作業 (長時間 build / 監視) は tmux + nohup or systemd など別途工夫が必要**。
 
-### firewall 導入後: `npm install` / `cdk deploy` / `git fetch` が固まる・失敗する
+### `npm install` / `git fetch` / `apt-get` などが失敗する
 
-egress allowlist で宛先が弾かれている可能性が高い (ビルド時ではなく**起動後**の取得が対象)。
+外への通信がプロキシで弾かれている可能性が高い (イメージを作るときではなく**起動後**の取得が対象)。
 
-- 起動ログ末尾の `init-firewall: applied` / `verify OK` 行を確認
-- 弾かれた宛先を `curl -v <url>` で特定し、`init-firewall.sh` の `EXTRA_HOSTS` か
-  `.devcontainer/firewall-allow.local` に追加 → `init-firewall.sh` 再実行 (再起動でも可)
-- 一時的に切り分けたいときは `postStartCommand` をコメントアウトして無 firewall で再現確認
-- 詳細は `.devcontainer/README.md`「egress allowlist firewall」
+- **ホストで**プロキシの拒否のログを見る: `docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED`
+  （`CONNECT <名前>:443` が弾かれた宛先）。開発用のコンテナからは見えない。
+- 弾かれた名前を `.devcontainer/proxy/allowlist.txt`（全員）か、ホストの
+  `~/.config/smalruby-devcontainer/proxy/allowlist.local`（自分だけ）に足し、`devpod stop` → `bin/devpod-up-checked` で反映する
+- `git@github.com:` の ssh（22 番）と `http://`（80 番）は通らない。https に寄せる（`post-create.sh` が git と apt を寄せている）
+- Node の `ws` など、`HTTPS_PROXY` を読まないものは通らない（`.devcontainer/README.md` の「プロキシを通すための設定」）
+- 詳細は `.devcontainer/README.md`「外へ出られないネットワークとプロキシ」
 
-### firewall 適用後の `devpod ssh` で `Error tunneling to container ...` が出る
+### `devpod ssh` で `Error tunneling to container ...` が出る
 
-コマンド出力自体は返っており、接続終了時の teardown の **cosmetic なメッセージ**。
-default-DROP が tunnel 終了パケットを落とすために出るだけで実害なし。
+コマンド出力自体は返っており、接続終了時の teardown の **cosmetic なメッセージ**。実害なし。
 
 ### workspace 名が衝突する (同名 basename の worktree)
 
@@ -412,7 +426,7 @@ fullscreen の描画が差分だけを描くため。`CLAUDE_CODE_ALT_SCREEN_FUL
 
 ### コンテナ内のサービス（autopilot の 8787 など）にホストのブラウザから繋がらない
 
-egress firewall は原因ではない（止めるのは外向きの通信だけ）。次の順で切り分ける。
+外への通信を絞るプロキシは原因ではない（止めるのは外向きの通信だけで、転送は devpod の SSH のトンネルを通る）。次の順で切り分ける。
 
 1. **まず、コンテナ側でそのサービスが動いているかを見る**（いちばん多い原因）。転送が生きていても、
    待ち受けるものが無ければ connection refused になる。コンテナで
@@ -427,9 +441,10 @@ egress firewall は原因ではない（止めるのは外向きの通信だけ�
 
 ### apt が `Unable to connect to deb.debian.org` で失敗する
 
-Debian のリポジトリ（`deb.debian.org` / `security.debian.org`）は allowlist に無い。
-`init-firewall.sh` の `EXTRA_HOSTS`（自分だけなら `.devcontainer/firewall-allow.local`）に足して
-`init-firewall.sh` を流し直し、**すぐに** apt を流す（CDN の IP が変わるので、時間を置くとまた繋がらない）。
+プロキシは https（443 番）しか通さない。取得元が `http://deb.debian.org` のままになっていないかを見る
+（`post-create.sh` が `https://` に寄せる。寄せたあとに足した取得元も `https://` にする）。
+`deb.debian.org` / `security.debian.org` は共通の一覧（`.devcontainer/proxy/allowlist.txt`）に入っている。
+ほかの名前が要るときは、上の「`npm install` / `git fetch` / `apt-get` などが失敗する」と同じく拒否のログを見て足す。
 
 ## 参考
 

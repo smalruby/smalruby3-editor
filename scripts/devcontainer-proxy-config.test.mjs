@@ -2,7 +2,7 @@
 // devcontainer の外向きのプロキシ（.devcontainer/proxy/）の許可の一覧と設定を検査する。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -50,15 +50,42 @@ test('the common allowlist passes the same check the image and the container run
     assert.equal(r.status, 0, r.stderr);
 });
 
-test('the common allowlist keeps the destinations the current firewall allows by name', () => {
+test('the common allowlist keeps the destinations the old in-container firewall allowed by name', () => {
     const names = new Set(listNames(read(ALLOWLIST)));
-    const firewall = read(path.join(ROOT, '.devcontainer', 'init-firewall.sh'));
-    const block = firewall.match(/^EXTRA_HOSTS=\(\n([\s\S]*?)^\)/m);
-    assert.ok(block, 'EXTRA_HOSTS not found in init-firewall.sh');
-    const extraHosts = listNames(block[1]);
-    assert.ok(extraHosts.length > 0);
-    for (const host of extraHosts) {
+    // 以前の init-firewall.sh の EXTRA_HOSTS。プロキシへ移ったときに黙って塞がらないよう、名前で残す
+    for (const host of [
+        'api.anthropic.com',
+        'claude.ai',
+        'sentry.io',
+        'registry.npmjs.org',
+        'objects.githubusercontent.com',
+        'codeload.github.com',
+        'nodejs.org',
+        'deb.debian.org',
+        'security.debian.org',
+        'cdn.jsdelivr.net',
+        'accounts.google.com',
+        'apis.google.com',
+    ]) {
         assert.ok(names.has(host), `missing from allowlist.txt: ${host}`);
+    }
+});
+
+test('the in-container iptables firewall is gone (the rules live in the proxy outside the container)', () => {
+    assert.equal(existsSync(path.join(ROOT, '.devcontainer', 'init-firewall.sh')), false);
+    for (const file of [
+        '.devcontainer/devcontainer.json.example',
+        '.devcontainer/compose.yml',
+        '.devcontainer/post-create.sh',
+        'Dockerfile',
+        '.gitignore',
+        'bin/devpod-up-checked',
+        '.claude/rules/devpod-workflow.md',
+        '.claude/rules/host-handoff.md',
+        '.claude/skills/devcontainer-setup/SKILL.md',
+    ]) {
+        const text = read(path.join(ROOT, file));
+        assert.doesNotMatch(text, /init-firewall|firewall-allow\.local|\bipset\b/, file);
     }
 });
 
