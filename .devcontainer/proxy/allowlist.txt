@@ -7,7 +7,7 @@
 #   - 小文字で書く。同じ名前を 2 回書かない。
 #   - 通すのは CONNECT の 443 番だけ（squid.conf）。
 # 検査: node --test scripts/devcontainer-proxy-config.test.mjs
-# 個人の追加はここに書かない（ホストの控えからプロキシのコンテナにだけ渡す。README の「名前で絞るプロキシ」）。
+# 個人の追加はここに書かない（ホストの控えからプロキシのコンテナにだけ渡す。.devcontainer/README.md の「許可の一覧を足す」）。
 
 # --- GitHub（git・gh・upstream の fetch・npm の一部の依存・リリースの取得）
 github.com
