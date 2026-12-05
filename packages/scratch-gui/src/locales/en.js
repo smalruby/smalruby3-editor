@@ -2315,6 +2315,10 @@ export default {
     'gui.classroom.gradingRubric.summarySentences': 'The sentences are saved.',
     'gui.rubyToolbar.commandList': 'Command list',
     'gui.rubyToolbar.commandListTitle': 'Show the list of commands at the left of the editor',
+    'gui.rubyToolbar.step': 'Step',
+    'gui.rubyToolbar.stepTitle': 'Run one line and stop',
+    'gui.rubyToolbar.continueRun': 'Continue',
+    'gui.rubyToolbar.continueRunTitle': 'Go on from where it stopped',
     'gui.rubyToolbar.stopOnViolation': 'Stop on violation',
     'gui.rubyToolbar.stopOnViolationTitle':
         'ON: stop where a rule is broken, as Ruby does, and show the name of the exception and the line',

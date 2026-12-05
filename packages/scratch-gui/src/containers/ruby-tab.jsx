@@ -160,6 +160,7 @@ import { closeMarkerNavigation } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import { RubyRunningLines } from './ruby-tab/ruby-running-lines';
 import { RubyRuntimeWarnings, rubyRunWatched } from './ruby-tab/ruby-runtime-warnings';
+import { RubyStepRun } from './ruby-tab/ruby-step-run';
 import styles from './ruby-tab/ruby-tab.css';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
@@ -322,6 +323,9 @@ const RubyTab = (props) => {
     const rubyWarningsRef = useRef(null);
     // The lines running now of a run of the Ruby tab (Issue #2921).
     const runningLinesRef = useRef(null);
+    // The step run of the Ruby tab (Issue #2922), and whether the scripts are stopped by it.
+    const stepRunRef = useRef(null);
+    const [stepPaused, setStepPaused] = useState(false);
     const [rubyWarningRows, setRubyWarningRows] = useState(null);
     // The keys of the rows whose values at that time are open (Issue #2919). A new run, which
     // empties the panel, closes them.
@@ -819,6 +823,26 @@ const RubyTab = (props) => {
     }, []);
 
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
+
+    // "⤼ 1 行ずつ" of the toolbar (Issue #2922): the scripts go on one line of the sprite the editor
+    // shows; with nothing running, the script at the cursor starts stopped on its first line, as the
+    // run button starts it.
+    const handleStep = useCallback(() => {
+        if (!stepRunRef.current || !editorRef.current) return;
+        const done = stepRunRef.current.step(() => {
+            const position = editorRef.current.getPosition();
+            handleExecuteLineRef.current(position ? position.lineNumber : 1, { step: true });
+        });
+        // A run started before (such as on another tab) is lit too, from now on.
+        if (done === 'step' && runningLinesRef.current && !runningLinesRef.current.running) {
+            runningLinesRef.current.start();
+        }
+    }, []);
+
+    // "⏵ つづける": the scripts go on as usual.
+    const handleContinue = useCallback(() => {
+        if (stepRunRef.current) stepRunRef.current.resume();
+    }, []);
 
     const handleToggleStopOnViolation = useCallback(() => {
         const enabled = !stopOnViolationRef.current;
@@ -1647,7 +1671,7 @@ const RubyTab = (props) => {
     const handleExecuteLine = useCallback(
         // The green flag runs the Japanese program too (Issue #2552): it has stopped everything and
         // started the hat scripts already, so the scripts are started, not toggled.
-        async (lineNumber, { greenFlag = false } = {}) => {
+        async (lineNumber, { greenFlag = false, step = false } = {}) => {
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => greenFlag && greenFlagRunRef.current !== greenFlagRun;
             // Between two scripts of the Japanese program no script glows: the run tells it runs.
@@ -1831,6 +1855,9 @@ const RubyTab = (props) => {
                         target: vm.editingTarget,
                         stackClick: true,
                     });
+                    // "1 行ずつ" with nothing running starts the script stopped on its first line
+                    // (Issue #2922).
+                    if (step && stepRunRef.current) stepRunRef.current.begin();
                 })
                 .catch((error) => {
                     // eslint-disable-next-line no-console
@@ -1904,6 +1931,8 @@ const RubyTab = (props) => {
             getEditorTarget: () => rubyCodeTargetRef.current,
         });
 
+        stepRunRef.current = new RubyStepRun({ vm, onChange: setStepPaused });
+
         runtimeWarningsRef.current = new DnclRuntimeWarnings({
             vm,
             getEditor: () => editorRef.current,
@@ -1956,6 +1985,11 @@ const RubyTab = (props) => {
             if (runningLinesRef.current) {
                 runningLinesRef.current.dispose();
                 runningLinesRef.current = null;
+            }
+            if (stepRunRef.current) {
+                stepRunRef.current.resume();
+                stepRunRef.current.dispose();
+                stepRunRef.current = null;
             }
             if (blankTabRef.current) {
                 blankTabRef.current.dispose();
@@ -2114,6 +2148,8 @@ const RubyTab = (props) => {
         if (rubyRunWatched({ dnclMode, activeTabIndex })) return;
         rubyWarningsRef.current.stopChecks();
         if (runningLinesRef.current) runningLinesRef.current.stop();
+        // The scripts stopped by "1 行ずつ" go on: the other tabs run as Scratch does (Issue #2922).
+        if (stepRunRef.current) stepRunRef.current.resume();
         if (dnclMode) {
             rubyWarningsRef.current.clearMarkers();
             setRubyWarningRows(null);
@@ -2681,6 +2717,9 @@ const RubyTab = (props) => {
                     onDownloadJapanese={handleDownloadJapanese}
                     onInsertClass={handleInsertClass}
                     onExecuteLine={handleExecuteLine}
+                    onStep={handleStep}
+                    onContinue={handleContinue}
+                    stepPaused={stepPaused}
                     onDismissBubble={handleDismissBubbleStable}
                     isRunning={!!runningBlockId}
                     canUndo={canUndo}

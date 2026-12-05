@@ -142,6 +142,26 @@ const messages = defineMessages({
         defaultMessage: 'Show the list of commands at the left of the editor',
         description: 'Tooltip of the switch: what is shown while it is ON',
     },
+    step: {
+        id: 'gui.rubyToolbar.step',
+        defaultMessage: 'Step',
+        description: 'The label of the button of the Ruby tab that runs the program one line and stops it',
+    },
+    stepTitle: {
+        id: 'gui.rubyToolbar.stepTitle',
+        defaultMessage: 'Run one line and stop',
+        description: 'The tooltip of the button "Step" of the Ruby tab',
+    },
+    continueRun: {
+        id: 'gui.rubyToolbar.continueRun',
+        defaultMessage: 'Continue',
+        description: 'The label of the button of the Ruby tab that goes on with the program stopped by "Step"',
+    },
+    continueRunTitle: {
+        id: 'gui.rubyToolbar.continueRunTitle',
+        defaultMessage: 'Go on from where it stopped',
+        description: 'The tooltip of the button "Continue" of the Ruby tab',
+    },
     stopOnViolation: {
         id: 'gui.rubyToolbar.stopOnViolation',
         defaultMessage: 'Stop on violation',

@@ -256,6 +256,35 @@ const RubyToolbar = (props) => {
                 >
                     <img src={props.isRunning ? iconStop : iconPlay} alt="" />
                 </button>
+                {/* Step run (Issue #2922): "1 行ずつ" right of the run button, and "つづける" only
+                    while the program is stopped (docs/design-system/components/runtime-warnings.md). */}
+                {props.onStep && !props.dnclMode && (
+                    <button
+                        className={styles.stepButton}
+                        data-testid="ruby-toolbar-step"
+                        onClick={props.onStep}
+                        disabled={!props.editorRef}
+                        title={intl.formatMessage(messages.stepTitle)}
+                    >
+                        <span className={styles.stepGlyph} aria-hidden="true">
+                            ⤼
+                        </span>
+                        {intl.formatMessage(messages.step)}
+                    </button>
+                )}
+                {props.onContinue && props.stepPaused && !props.dnclMode && (
+                    <button
+                        className={styles.stepButton}
+                        data-testid="ruby-toolbar-continue"
+                        onClick={props.onContinue}
+                        title={intl.formatMessage(messages.continueRunTitle)}
+                    >
+                        <span className={styles.stepGlyph} aria-hidden="true">
+                            ⏵
+                        </span>
+                        {intl.formatMessage(messages.continueRun)}
+                    </button>
+                )}
             </div>
 
             {/* Edit Part */}
@@ -557,6 +586,9 @@ RubyToolbar.propTypes = {
     onDownloadJapanese: PropTypes.func,
     onInsertClass: PropTypes.func,
     onExecuteLine: PropTypes.func,
+    onStep: PropTypes.func,
+    onContinue: PropTypes.func,
+    stepPaused: PropTypes.bool,
     onDismissBubble: PropTypes.func,
     isRunning: PropTypes.bool,
     canUndo: PropTypes.bool,

@@ -2736,6 +2736,10 @@ export default {
     'gui.classroom.gradingRubric.summarySentences': 'きじゅんのぶんをほぞんしました。',
     'gui.rubyToolbar.commandList': 'めいれいいちらん',
     'gui.rubyToolbar.commandListTitle': 'エディタのひだりにめいれいのいちらんをだす',
+    'gui.rubyToolbar.step': '1ぎょうずつ',
+    'gui.rubyToolbar.stepTitle': '1ぎょうだけすすめてとめる',
+    'gui.rubyToolbar.continueRun': 'つづける',
+    'gui.rubyToolbar.continueRunTitle': 'とめたところからつづける',
     'gui.rubyToolbar.stopOnViolation': 'いはんでていし',
     'gui.rubyToolbar.stopOnViolationTitle':
         'ON: いはんしたところで Ruby のようにとめて、れいがいのなまえとぎょうをだす',
