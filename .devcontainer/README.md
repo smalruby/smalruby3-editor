@@ -69,10 +69,11 @@ devpod context set-options -o SSH_AGENT_FORWARDING=false \
     -o SSH_INJECT_GIT_CREDENTIALS=false -o SSH_INJECT_DOCKER_CREDENTIALS=false
 
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
-# 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
+# 先に devpod stop し、共有の checkout の .devcontainer/ などが書きかえられていないかを確かめてから
+# devpod up する。起動のあとに、コンテナの外から外への規則が効いているかを確かめ、外れたら止める
 cd path/to/smalruby3-editor-host
 bin/devpod-up-checked --ssh        # 起動して、そのまま入る。既定の workspace は、同じ親ディレクトリの smalruby3-editor
-#   すでに起動していれば devpod up をせずに入る。すでに別の端末から入っていれば何もしない
+#   すでに起動していれば、止めず・確かめず・devpod up をせずに入る。すでに別の端末から入っていれば何もしない
 #   （もう 1 つ入るときは --ssh=force）。端末が無いとき（AI が呼んだとき）は起動だけする。
 #   入るときは SSH_AUTH_SOCK を外す（SSH エージェントをコンテナへ渡さない）
 bin/devpod-up-checked              # 起動だけ
@@ -332,8 +333,9 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
   `entrypoint.sh` の標準出力に流す。
 - 私的な IP で拒んだときだけ、squid 5 では接続をすぐに切れず、使い捨ての証明書で誤りのページを出そうとする。
   クライアントは信用しないので失敗し、宛先へは繋がない。
-- `bin/devpod-up-checked` は、`.devcontainer/` のサブディレクトリ（`proxy/`）の中も origin/develop と比べ、
-  知らないファイルがあれば止まる（書きかえられたイメージや一覧がホストの Docker で使われないように）。
+- `bin/devpod-up-checked` は、`.devcontainer/` のサブディレクトリ（`proxy/`）の中と、compose の build が読む
+  リポジトリ直下の `Dockerfile`・`.dockerignore` も origin/develop と比べ、知らないファイルがあれば止まる
+  （書きかえられたイメージや一覧・`privileged` を足した compose がホストの Docker で使われないように）。
 
 ### 既存コンテナからの移りかた
 
@@ -363,8 +365,34 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
 - [ ] コンテナの中のブラウザ（`tools/autopilot/bin/pw-check`）で `https://preview.smalruby.app/` と stg の API が開け、
       メッシュの wss（`stg.graphql.api.smalruby.app`）がつながる
 - [ ] `dig example.com`・`dig @1.1.1.1 example.com` が失敗する（Docker Engine 26 以降か）
+- [ ] Remote Control で別の端末からつながる。そのあと、プロキシの拒否のログに Anthropic の名前が出ていない
+      （`docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED | grep -Ei 'anthropic|claude'`。出ていたら一覧に足す）
 
-起動のあとにホストから自動で確かめるのは、EPIC #2957 の 3 番目（`bin/devpod-up-checked`）。
+### 起動のあとの確認（コンテナの外から）
+
+`bin/devpod-up-checked` は `devpod up` のあとに **`bin/devcontainer-verify-egress`** を呼び、コンテナの外（ホスト）から
+規則が効いているかを確かめる。**1 つでも外れたら `devpod stop` して止まる**。規則を変えたあと・Docker を上げたあとに、
+ホスト用の clone で `bin/devcontainer-verify-egress [--workspace <共有の checkout>] [--id <workspace の名前>]` と手で流してもよい。
+
+| どこで | 確かめること |
+|---|---|
+| ホスト（`docker inspect`） | 共有の checkout を `/app` にマウントした compose の `app` と、同じプロジェクトの `proxy` が動いている。`app` が `privileged` でなく、`NET_ADMIN`・`NET_RAW` を足しておらず、つながるネットワークがすべて `internal` |
+| `app` の中（`docker exec`） | `iptables -F` が権限の誤り（`Operation not permitted` / `Permission denied`）で失敗する |
+| | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
+| | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
+| | `host.docker.internal` と、`app` のネットワークのゲートウェイ（80・8931 番）に届かない |
+| | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切るか 403）、`https://api.github.com/zen` は通る |
+| | `SSH_AUTH_SOCK` が無く、`ssh-add -l` が何も返さない。`/tmp` に生きているエージェントのソケットが無い |
+| `devpod ssh`（`--id` のとき） | ホストのエージェントを渡さない形（`SSH_AUTH_SOCK` を外し、`--agent-forwarding=false`）で入ったシェルに、SSH のエージェントが無い（コンテナの側がソケットを持ちこんでいない） |
+
+- devpod は既定で SSH のエージェントを転送するので、確かめるときもホストのエージェントは渡さない
+  （渡して確かめると、確かめるつもりでホストの鍵をコンテナに渡してしまう）。ふだん入るときも `env -u SSH_AUTH_SOCK devpod ssh` で入る。
+- `app` の中で流すスクリプト（`.devcontainer/verify-egress.sh`）は、**ホスト用の clone のもの**を標準入力で渡す。
+  共有の checkout のものはコンテナから書きかえられるので使わない。
+- 「届かない」は、名前を引けない・つながらない・時間切れ（curl の 6・7・28）。断られた（refused）もつながらなかったものとして扱う。
+  TLS の誤りや空の応答など、それ以外の失敗は「つながった印」として NG にする。
+- 自動では確かめられないので、最後に人間が確かめることを出す: **Remote Control で別の端末からつながること**と、
+  そのあと**プロキシの拒否のログ（`TCP_DENIED`）に Anthropic の名前が出ていないこと**（出ていたら `proxy/allowlist.txt` に足す）。
 
 ## Playwright MCP (devpod 内外どちらでも動く headless 構成)
 

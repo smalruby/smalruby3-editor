@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# bin/devcontainer-verify-egress — 起動のあとに、コンテナの外（ホスト）から、開発用のコンテナの
+# 外への規則が効いているかを確かめる。1 つでも外れたら 1 で終わる。
+#
+# **ホストで、ホスト用の clone から実行する。** bin/devpod-up-checked が `devpod up` のあとに呼ぶ。
+# 手で流し直してもよい（規則を変えたあと・Docker を上げたあと）。
+#
+# すること:
+#   1. 共有の checkout（--workspace）を /app にマウントしている compose の app のコンテナと、
+#      同じ compose のプロジェクトの proxy のコンテナを探す。
+#   2. docker inspect で、app が privileged でなく、NET_ADMIN・NET_RAW を足しておらず、
+#      つながるネットワークがすべて internal であることを確かめる。
+#   3. ホスト用の clone の .devcontainer/verify-egress.sh を `docker exec -i` で app の中で流す
+#      （iptables・プロキシを通さない通信・DNS・ホストとゲートウェイ・プロキシの絞り・SSH のエージェント）。
+#      共有の checkout のスクリプトは使わない（コンテナから書きかえられるため）。
+#   4. devpod ssh（ホストのエージェントを渡さない形）で入ったシェルに、SSH のエージェントが無いことを
+#      確かめる（--id のとき）。
+#   5. 人間が確かめること（Remote Control と、プロキシの拒否のログ）を案内する。
+#
+# Usage:
+#   bin/devcontainer-verify-egress [--workspace <共有の checkout>] [--id <devpod の workspace の名前>]
+#                                  [--no-ssh-check]
+#     既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
+#
+# 手順の正は .devcontainer/README.md の「起動のあとの確認」。
+set -euo pipefail
+
+WORKSPACE=""
+DEVPOD_ID=""
+SSH_CHECK=1
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --workspace) WORKSPACE="$2"; shift ;;
+        --id) DEVPOD_ID="$2"; shift ;;
+        --no-ssh-check) SSH_CHECK=0 ;;
+        *) echo "devcontainer-verify-egress: 知らない引数: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+HOST_CLONE=$(dirname "${SELF_DIR}")
+INNER="${HOST_CLONE}/.devcontainer/verify-egress.sh"
+[[ -n "${WORKSPACE}" ]] || WORKSPACE="$(dirname "${HOST_CLONE}")/smalruby3-editor"
+
+fail() {
+    echo "devcontainer-verify-egress: $*" >&2
+    exit 1
+}
+
+[[ -f "${INNER}" ]] || fail "確認のスクリプトが無い: ${INNER}"
+[[ -d "${WORKSPACE}" ]] || fail "共有の checkout が見つからない: ${WORKSPACE}"
+WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
+
+# 1) app と proxy のコンテナを探す
+APP=""
+for c in $(docker ps -q --filter label=com.docker.compose.service=app); do
+    src=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "${c}")
+    if [[ "${src}" == "${WS_REAL}" || "${src}" == "${WORKSPACE}" ]]; then
+        [[ -z "${APP}" ]] || fail "${WS_REAL} を /app にマウントした app のコンテナが 2 つ以上ある（${APP} と ${c}）
+  旧ワークフローの docker compose up app が動いていれば docker compose stop app で止めてからやり直す"
+        APP="${c}"
+    fi
+done
+[[ -n "${APP}" ]] || fail "${WS_REAL} を /app にマウントした compose の app のコンテナが動いていない
+  devcontainer.json が compose の形（dockerComposeFile）か、devpod up が済んだかを確かめる"
+PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "${APP}")
+PROXY=$(docker ps -q --filter "label=com.docker.compose.project=${PROJECT}" --filter label=com.docker.compose.service=proxy | head -1)
+[[ -n "${PROXY}" ]] || fail "プロジェクト ${PROJECT} の proxy のコンテナが動いていない（docker compose -p ${PROJECT} logs proxy で理由を見る）"
+echo "devcontainer-verify-egress: app=${APP} proxy=${PROXY}（compose のプロジェクト ${PROJECT}）"
+
+FAILED=0
+ok() { echo "ok: $*"; }
+ng() {
+    echo "NG: $*"
+    FAILED=1
+}
+
+# 2) コンテナの設定（コンテナの外から見る）
+read -r PRIV CAPS < <(docker inspect -f '{{.HostConfig.Privileged}} {{.HostConfig.CapAdd}}' "${APP}")
+if [[ "${PRIV}" == "false" ]]; then ok "app は privileged でない"; else ng "app が privileged で動いている"; fi
+if [[ "${CAPS}" =~ NET_ADMIN|NET_RAW|SYS_ADMIN|ALL ]]; then
+    ng "app に capability が足されている: ${CAPS}"
+else
+    ok "app に NET_ADMIN・NET_RAW が足されていない"
+fi
+GATEWAY_ARGS=()
+for net in $(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "${APP}"); do
+    if [[ "$(docker network inspect -f '{{.Internal}}' "${net}")" == "true" ]]; then
+        ok "app のネットワーク ${net} は internal"
+    else
+        ng "app が internal でないネットワーク ${net} につながっている（外へ出られる）"
+    fi
+    for gw in $(docker network inspect -f '{{range .IPAM.Config}}{{.Gateway}} {{end}}' "${net}"); do
+        GATEWAY_ARGS+=(--gateway "${gw}")
+    done
+done
+
+# 3) コンテナの中で確かめる（ホスト用の clone のスクリプトを標準入力で渡す）
+if docker exec -i "${APP}" sh -s -- ${GATEWAY_ARGS[@]+"${GATEWAY_ARGS[@]}"} < "${INNER}"; then
+    :
+else
+    FAILED=1
+fi
+
+# 4) devpod ssh で入ったシェルに、SSH のエージェントが無い（--id のとき）。
+#    ホストのエージェントを渡さない形（SSH_AUTH_SOCK を外し、--agent-forwarding=false）で入る。
+#    devpod は既定でエージェントを転送するので、ホストの SSH_AUTH_SOCK を付けたまま試すと、
+#    確かめるつもりでホストの鍵をコンテナに渡してしまう。ここで確かめるのは、コンテナの側
+#    （containerEnv・シェルの設定など）がエージェントのソケットを持ちこんでいないこと。
+if [[ "${SSH_CHECK}" -eq 1 && -n "${DEVPOD_ID}" ]]; then
+    if command -v devpod >/dev/null 2>&1; then
+        # 接続の終わりに firewall の都合で出る "Error tunneling" は標準エラーなので捨てる
+        out=$(env -u SSH_AUTH_SOCK devpod ssh "${DEVPOD_ID}" --agent-forwarding=false --start-services=false \
+            --command 'echo "SOCK=${SSH_AUTH_SOCK:-}"; ssh-add -l 2>/dev/null || true' </dev/null 2>/dev/null || true)
+        if ! grep -q '^SOCK=' <<<"${out}"; then
+            ng "devpod ssh ${DEVPOD_ID} で確かめられなかった（--id が workspace の名前と合っているかを devpod list で確かめる）"
+        elif grep -q '^SOCK=.' <<<"${out}" || [[ "$(grep -v '^SOCK=' <<<"${out}" | tr -d '[:space:]')" != "" ]]; then
+            ng "devpod ssh で入ったシェルに SSH のエージェントがある（コンテナの側が SSH_AUTH_SOCK を持ちこんでいる）"
+        else
+            ok "devpod ssh で入ったシェルに SSH のエージェントが無い"
+        fi
+    else
+        echo "skip: devpod ssh の確認（devpod が無い）"
+    fi
+fi
+
+if [[ "${FAILED}" -ne 0 ]]; then
+    echo "devcontainer-verify-egress: 外への規則が効いていない。NG の行を直すまで、このコンテナで作業しない" >&2
+    exit 1
+fi
+
+cat <<EOF
+devcontainer-verify-egress: すべて ok
+
+人間が確かめること（コンテナの外から自動では確かめられないもの）:
+  1. Remote Control で、別の端末（スマホなど）からコンテナの claude につながる。
+     シェルには env -u SSH_AUTH_SOCK devpod ssh で入る（devpod は既定で SSH のエージェントを転送する）。
+  2. そのあと、プロキシの拒否のログに Anthropic の名前が出ていない:
+       docker logs ${PROXY} 2>&1 | grep TCP_DENIED | grep -Ei 'anthropic|claude'
+     出ていたら、その名前を .devcontainer/proxy/allowlist.txt に足す PR を出す（ワイルドカードにしない）。
+EOF

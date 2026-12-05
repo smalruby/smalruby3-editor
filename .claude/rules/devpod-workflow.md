@@ -120,8 +120,11 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 ### 2. ホストシェルでの 1 行ルーチン
 
-**ホスト用の clone から**起動する。共有の checkout の `.devcontainer/` と個人の設定が書きかえられていないかを
-確かめてから、読むだけのトークンを渡して `devpod up` する（`devpod up` は `initialize.sh` をホストで動かすため）。
+**ホスト用の clone から**起動する。先に `devpod stop` し、共有の checkout の `.devcontainer/`（compose・プロキシを含む）・
+リポジトリ直下の `Dockerfile` と個人の設定が書きかえられていないかを確かめてから、読むだけのトークンを渡して
+`devpod up` する（`devpod up` は `initialize.sh` をホストで動かし、compose のファイルはホストの Docker が読むため）。
+起動のあとは `bin/devcontainer-verify-egress` が、コンテナの外から外への規則が効いているかを確かめ、外れたら止める
+（確かめることの一覧は `.devcontainer/README.md` の「起動のあとの確認」）。
 
 ```bash
 cd path/to/smalruby3-editor-host
@@ -130,7 +133,8 @@ bin/devpod-up-checked --ssh        # 起動して入る。既定の workspace �
 ```
 
 - `--ssh`: 起動したら `env -u SSH_AUTH_SOCK devpod ssh <workspace の名前>` で入る。名前は workspace のディレクトリ名から決める。
-  - すでに起動していれば `devpod up` をしない（確かめも要らない。`initialize.sh` はホストで走らない）。
+  - すでに起動していれば、止めずにそのまま入る（`devpod stop`・確かめ・`devpod up`・外への規則の確かめをしない。`initialize.sh` はホストで走らない）。
+    起動しなおして確かめたいときは、`--ssh` を付けずに実行してから入る。
   - すでに別の端末から入っていれば（コンテナの tmux にクライアントがいれば）、「すでに ssh で接続しています」とだけ出して終える。
   - `--ssh=force` は、入っていても、もう 1 つ入る（同じ `work` セッションを 2 つの画面で共有する）。
   - 端末が無いとき（AI が呼んだとき）は、入らずに「起動した」とだけ出して終える。
