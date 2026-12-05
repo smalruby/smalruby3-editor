@@ -4,11 +4,14 @@ Claude Code をホスト直接実行せず、隔離されたコンテナ内で�
 
 ## 設計方針
 
-- **Dockerfile-only**: 既存 `Dockerfile` を直接ビルドする構成。`docker-compose` は使わない (devpod との相性問題を回避するため)。
+- **compose の形（`compose.yml`）**: 開発用のコンテナ（`app`。リポジトリ直下の `Dockerfile`）を**外へ出られないネットワーク**に置き、
+  名前で絞るプロキシ（`proxy`。`proxy/`）だけを出口にする。規則はコンテナの外にあるので、コンテナの中の root（AI・worker）では外せない。
+  詳細は下記「外へ出られないネットワークとプロキシ」。
 - **既存 `docker compose` ワークフローには影響なし**: `docker compose up app` / `docker compose run --rm app ...` / `bin/dx` は従来通り使える。devcontainer はそれと**別の経路**で動く。
 - **named volume を共有**: `docker compose run app npm install` で作った `node_modules` を devcontainer も使う。`bin/dx` の起動高速化メリットと同じ。git worktree 切替時も再インストール不要。
 - **個人別設定はテンプレート方式**: `.devcontainer/devcontainer.json` は `.gitignore` 対象。`devcontainer.json.example` をコピーして自分の mount を編集する。
-- **egress allowlist firewall**: コンテナの外向き通信を default-DROP にし、GitHub / npm / Anthropic / AWS など必要な宛先だけ許可する (`init-firewall.sh`)。Bot（GitHub App）の秘密鍵や in-container Claude ログインなど非公開認証情報がコンテナに到達するため、隔離ガイドラインに沿って到達先を限定する。詳細は下記「egress allowlist firewall」。
+- **外への通信は名前で絞る**: Bot（GitHub App）の秘密鍵や in-container Claude ログインなど非公開認証情報がコンテナに到達するため、
+  隔離ガイドラインに沿って到達先を限定する。以前のコンテナの中の iptables（`init-firewall.sh`）は使わなくなった（ファイルの片づけは EPIC #2957 の 4 番目）。
 
 ## 利用者の前提
 
@@ -90,10 +93,16 @@ devpod delete smalruby3-editor
    `devpod ssh -- command` のような非対話実行には干渉しない
 3. **git クレデンシャル**: 設定しない。push は Bot（`bin/bot-git` が自分のヘルパーを注入する）だけで行う。
    `GH_TOKEN` は読むだけのトークンなので、素の `git push` は失敗する
-4. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
+4. **プロキシだけを出口にする構成に合わせる**: git の ssh の URL（`git@github.com:`・`ssh://git@github.com/`）を
+   https に寄せる（`/etc/gitconfig` の `url.<base>.insteadOf`。`~/.gitconfig` はホストの read-only のマウントなので）。
+   apt の取得元を `https://deb.debian.org`・`https://security.debian.org` にする（プロキシは 80 番を通さない）
+5. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
 
-## egress allowlist firewall
+## egress allowlist firewall（使わなくなった）
+
+> **この節は以前の構成の記録**。`devcontainer.json.example` は `postStartCommand` の `init-firewall.sh` を外し、
+> 外への規則は下記「外へ出られないネットワークとプロキシ」に移った。ファイルと、この節の片づけは EPIC #2957 の 4 番目。
 
 コンテナの外向き通信を **default-DROP** にし、必要な宛先のみ許可する firewall を
 `postStartCommand` で**毎起動時**に張る (`init-firewall.sh`)。iptables ルールは
@@ -214,11 +223,47 @@ AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで�
 （手順は `.claude/rules/host-handoff.md` の「取られたときの事後対応」）。ホストへ抜ける道（T14）は許容しないので、
 ホストの `bin/devpod-up-checked` は `init-firewall.sh` などのホストで動きうるファイルを起動の前に確かめる。
 
-### 名前で絞るプロキシ（準備中・EPIC #2957）
+## 外へ出られないネットワークとプロキシ（EPIC #2957）
 
-外への通信の規則を**コンテナの外**に置くため、名前で絞る squid のプロキシを `.devcontainer/proxy/` に用意している。
-いまはイメージと許可の一覧だけで、まだ使っていない（compose の形にして開発用のコンテナを外へ出られない
-ネットワークに置くのは、EPIC の次の Issue）。いまの `init-firewall.sh` はそのまま動く。
+外への通信の規則を**コンテナの外**に置く。`compose.yml` が 2 つのコンテナを起動する。
+
+```
+app ──(internal: true)── proxy ──(egress)── 外
+```
+
+| | `app`（開発用のコンテナ） | `proxy`（名前で絞る squid） |
+|---|---|---|
+| ネットワーク | `internal`（`internal: true`。外へ出られない）だけ | `internal` と `egress` |
+| capability | `cap_drop: [NET_ADMIN, NET_RAW]`。Docker のソケットはマウントしない | `cap_drop: [ALL]`・`read_only`・`no-new-privileges`・利用者 `proxy` |
+| IPv6 | 使わない（どちらのネットワークも `enable_ipv6: false`） | 同じ |
+| ports | 公開しない（`internal` のコンテナは公開できない）。8601・8787 は devpod が SSH のトンネルで転送する（`forwardPorts`） | 公開しない。`app` から `proxy:3128` で届く |
+
+`app` の環境変数: `HTTPS_PROXY`・`HTTP_PROXY`（と小文字）= `http://proxy:3128`、`NO_PROXY=localhost,127.0.0.1`、
+`NODE_USE_ENV_PROXY=1`（Node 24.5 以降の fetch・http(s) がプロキシを使う）。
+
+**DNS**: `app` から外の DNS には届かない（`internal` には外への道が無い）。コンテナの中の Docker の DNS（127.0.0.11）は
+`proxy` などコンテナの名前だけを答え、Docker Engine 26 以降（Docker Desktop 4.29 以降）は `internal` だけにつないだ
+コンテナの問い合わせを外へ転送しない（CVE-2024-29018 の修正）。外の名前を引くのはプロキシだけ（CONNECT の名前で渡す）。
+**古い Docker では DNS での持ち出しが残る**ので、Docker を上げる。
+
+**named volume**: `node_modules`・`~/.npm`・`~/.cache` は、これまでと同じ volume（`smalruby3-editor_smalruby3-editor_*`）を
+`external: true` で使う。初めてのマシンで volume が無いと起動に失敗するので、先に一度
+`docker compose run --rm app npm install`（リポジトリ直下の `docker-compose.yml`）を流すか、`docker volume create <名前>` で作る。
+
+### プロキシを通すための設定（コンテナの中）
+
+| 使うもの | どう通すか |
+|---|---|
+| npm・Claude Code・gh・curl・git（https） | `HTTPS_PROXY` / `https_proxy` を読む |
+| Node の fetch・http(s) | `NODE_USE_ENV_PROXY=1` |
+| git の ssh | 通らない（22 番）。`post-create.sh` が `git@github.com:` を `https://github.com/` に寄せる。ホストの `~/.gitconfig`（read-only でマウント）に逆向きの `url."git@github.com:".insteadOf "https://github.com/"` があると https の取得も ssh に変わって通らないので、ホストのその設定は外すか、条件付きの include に移す |
+| apt | 通るのは https だけ。`post-create.sh` が取得元を `https://deb.debian.org` などにする |
+| Playwright の chromium（`tools/autopilot/bin/pw-check`・`tools/mcp/playwright-mcp.mjs`） | chromium は `HTTPS_PROXY` を読まないので、起動の引数（Playwright の `proxy`・MCP の `--proxy-server`）で渡す。localhost は通さない |
+| Selenium の chromedriver（scratch-gui の integration テスト） | `test/helpers/browser-proxy-args.js` が `--proxy-server` を足す（CI ではプロキシが無いので何もしない） |
+| `tools/playwright-verify/` の使い捨てのスクリプト | 外の宛先（プレビュー・stg）を開くときは、`chromium.launch({ proxy: { server: process.env.HTTPS_PROXY } })` を足す |
+| メッシュ（AppSync の wss） | ブラウザは CONNECT で `stg.graphql.api.smalruby.app:443` に行く（同じ名前の `/graphql/realtime`）。Node の `ws` は `HTTPS_PROXY` を読まないので通らない（Node からのメッシュの確認は CI かホストで行う） |
+
+### プロキシの中身
 
 | ファイル | 中身 |
 |---|---|
@@ -244,14 +289,15 @@ AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで�
 で検査する（重複・ワイルドカード・形。`npm run lint` にも入っている）。何を足すかは、プロキシのログの
 `TCP_DENIED` の行（`docker logs <プロキシのコンテナ> | grep TCP_DENIED`）を見て決める。
 
-**個人の追加**: 共有の checkout には置かない。ホストの控え（例: `~/.config/smalruby-devcontainer/proxy-allow.local`。
-書き方は `allowlist.txt` と同じ）を、プロキシのコンテナの `/etc/squid/local/allowlist.local` にだけ read-only で渡す
-（開発用のコンテナからは見えない・書けない）。書き方に誤りがあると、プロキシは起動しない（外へは出られないまま）。
+**個人の追加**: 共有の checkout には置かない。ホストの `~/.config/smalruby-devcontainer/proxy/allowlist.local`
+（書き方は `allowlist.txt` と同じ）に置く。`compose.yml` がこのディレクトリを、プロキシのコンテナの `/etc/squid/local` にだけ
+read-only で渡す（開発用のコンテナからは見えない・書けない）。ディレクトリやファイルが無ければ追加なしで動く。
+書き方に誤りがあると、プロキシは起動しない（外へは出られないまま）。変えたら `devpod stop` → `bin/devpod-up-checked` で反映する。
 
-**compose で動かすときの形**（次の Issue で compose のファイルにする）:
+**compose での形**（`compose.yml` の `proxy`）:
 `user: proxy`（イメージの既定）・`cap_drop: [ALL]`・`read_only: true`・`security_opt: [no-new-privileges:true]`・
-`tmpfs: [/run/squid]`。書くのは `/run/squid` だけ（pid・使い捨ての証明書・個人の追加の写し・ログの FIFO）。
-管理の口（cachemgr・ICP・HTCP・SNMP）は開けない。
+`tmpfs: [/run/squid]`（利用者 `proxy` が書けるよう uid・gid は 13）。書くのは `/run/squid` だけ（pid・使い捨ての証明書・個人の追加の写し・ログの FIFO）。
+管理の口（cachemgr・ICP・HTCP・SNMP）は開けない。拒んだものは `docker logs <プロキシのコンテナ> | grep TCP_DENIED` で見る（ホストで）。
 
 補足:
 
@@ -264,13 +310,36 @@ AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで�
 - `bin/devpod-up-checked` は、`.devcontainer/` のサブディレクトリ（`proxy/`）の中も origin/develop と比べ、
   知らないファイルがあれば止まる（書きかえられたイメージや一覧がホストの Docker で使われないように）。
 
-### 既存コンテナへの反映 / 一時無効化
+### 既存コンテナからの移りかた
 
-- `.example` から作った**自分の `devcontainer.json`** に `runArgs` と
-  `postStartCommand` を追記する必要がある (テンプレ更新前に作った人は手で足す)。
-  `runArgs` を足したら devcontainer を rebuild (`devpod delete` → `devpod up`)。
-- 一時的に切りたいときは `devcontainer.json` の `postStartCommand` 行をコメントアウト
-  (非推奨)。次回起動から firewall 無しになる。
+1. 自分の `devcontainer.json` を、新しい `.example` から作り直す（`build`・`workspaceMount`・`runArgs`・`postStartCommand`・
+   named volume の `mounts` が無くなり、`dockerComposeFile` の形になった）。個人のマウントは写し直す。
+   ホストの控え（`~/.config/smalruby-devcontainer/devcontainer.json`）も同じにする。
+2. 個人の許可（以前の `firewall-allow.local`）の名前を、`~/.config/smalruby-devcontainer/proxy/allowlist.local` に写す
+   （名前だけ。CIDR は書けない）。
+3. `devpod delete` → `bin/devpod-up-checked` で作り直す（1 つのコンテナから compose の形に替わるので、作り直しが要る）。
+
+### 人間が実機で確かめること（compose の形にしたとき）
+
+コンテナの中からは試せないので、最初に `devpod up` するときに人間が確かめる。
+
+- [ ] `devpod up` が compose の形で通る（features の claude-code・github-cli が入る。以前、compose の形で features の
+      build context が壊れ `COPY entrypoint.sh` が "not found" になったことがある＝下記「なぜ以前は docker-compose を使わなかったか」）
+- [ ] named volume（`node_modules` など）がこれまでのものとして見える（`ls /app/node_modules | head`）
+- [ ] ホストの `localhost:8601`（dev server）・`localhost:8787`（autopilot のモニター）に転送される
+- [ ] `env -u SSH_AUTH_SOCK devpod ssh` で入れて、`claude` が動く。Remote Control で別の端末からつながる
+- [ ] `devcontainer.json` の `mounts`・`remoteEnv`・`containerEnv` が compose の形でも効く（`~/.gitconfig`・
+      `~/.config/smalruby-bot` が read-only で見え、`bin/bot-token --whoami` が通る。`echo "$GH_TOKEN" | head -c 4` が空でない）
+- [ ] `iptables -F` が `Operation not permitted`、`curl --noproxy '*' -m 5 https://example.com` が失敗、
+      `curl -m 5 https://example.com` が失敗（プロキシが切る）、`curl -s https://api.github.com/zen` が通る
+- [ ] `npm install`・`git fetch`・`gh pr list`・`sudo apt-get update`（root なら `apt-get update`）が通る。
+      そのあと `docker logs <プロキシのコンテナ> | grep TCP_DENIED` を見て、足りない名前（例: `raw.githubusercontent.com`）を
+      `proxy/allowlist.txt` に足す（ワイルドカードにしない）
+- [ ] コンテナの中のブラウザ（`tools/autopilot/bin/pw-check`）で `https://preview.smalruby.app/` と stg の API が開け、
+      メッシュの wss（`stg.graphql.api.smalruby.app`）がつながる
+- [ ] `dig example.com`・`dig @1.1.1.1 example.com` が失敗する（Docker Engine 26 以降か）
+
+起動のあとにホストから自動で確かめるのは、EPIC #2957 の 3 番目（`bin/devpod-up-checked`）。
 
 ## Playwright MCP (devpod 内外どちらでも動く headless 構成)
 
@@ -405,9 +474,10 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 |---|---|---|
 | repo root | `/app` | 作業ディレクトリ |
 | `~/.gitconfig` | `/root/.gitconfig` (ro) | git ユーザー情報 |
-| named volume `smalruby3-editor_smalruby3-editor_node_modules` | `/app/node_modules` | compose と共有 |
-| named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有 |
-| named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有 |
+| named volume `smalruby3-editor_smalruby3-editor_node_modules` | `/app/node_modules` | compose と共有（`compose.yml` に external で書く） |
+| named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有（同上） |
+| named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有（同上） |
+| `~/.config/smalruby-devcontainer/proxy/` | プロキシのコンテナの `/etc/squid/local` (ro) | 個人の許可の追加（`app` には渡さない） |
 
 ### 個人 (テンプレートにコメントアウトで含まれる)
 
@@ -519,7 +589,11 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 このプロジェクトの memory (`~/.claude/projects/<host slug>/memory/`) はホスト側スラッグがユーザーのパスに依存するため、`initialize.sh` がホスト側に
 **`~/.claude/projects/-app` → `~/.claude/projects/<host slug>`** のシンボリックリンクを作成する。コンテナ内では workspace=`/app` のため slug=`-app` で固定され、リンク経由で同じ memory を読み書きできる。他のマシンや他の worktree に切り替えても、`initialize.sh` がそのときの host slug にリンクを張り直す。
 
-## なぜ docker-compose を使わないか
+## なぜ以前は docker-compose を使わなかったか
+
+> いまは、外への規則をコンテナの外に置くために compose の形（`compose.yml`）に戻した（EPIC #2957）。下の 1〜3 への手当て:
+> 1 は人間が実機で確かめる（上記「人間が実機で確かめること」）。2 は `app` が ports を公開しないので起きない。
+> 3 は `compose.yml` を共通にし、個人の差は `devcontainer.json`（`mounts` など）に置く。
 
 過去のリビジョンでは `dockerComposeFile` 形式で `app` サービスを共有していたが、以下の問題があり Dockerfile-only に移行した:
 
