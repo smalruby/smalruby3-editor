@@ -170,7 +170,7 @@ function fakeElements() {
     };
 }
 
-function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
+function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {} }) {
     const start = MONITOR_HTML.indexOf('// ---- 操作の部品（#2874）');
     const end = MONITOR_HTML.indexOf('\n// Size（triage', start);
     assert.ok(start > 0 && end > start);
@@ -181,14 +181,15 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
         ilink: (n) => '#' + n, goBtn: (label, attrs) => '<button ' + attrs + '>' + label + '</button>', findItem: () => null,
         toast: (text, isErr, opts) => toasts.push(opts ? { text, isErr: Boolean(isErr), opts } : { text, isErr: Boolean(isErr) }),
         fetch: fetchImpl,
-        document: {
+        // doc: テストが activeElement などを足して、あとから書きかえられるよう、同じ物を document にする
+        document: Object.assign(doc, {
             getElementById,
             querySelectorAll: (sel) => {
                 if (sel === 'button.op-busy') return buttons.filter((b) => b.classList.contains('op-busy'));
                 if (sel === 'button.op-held') return buttons.filter((b) => b.classList.contains('op-held'));
                 return buttons;
             },
-        },
+        }),
     });
     const fns = [...OPS_CLIENT_FNS, ...FAILURE_CLIENT_FNS].map(String).join('\n');
     vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end)
@@ -300,6 +301,22 @@ test('上の ⋯ の項目（tick）: ⋯ を回し、受け付けたら ⋯ を
     assert.ok(!more.classes.has('op-held'), '⋯ はほかの項目のために押せるまま');
     assert.strictEqual(more.disabled, false);
     assert.ok(more.classes.has('op-ok'));
+});
+
+test('上の ⋯ の項目: 済んだら、外れていたフォーカスを ⋯ へ戻す。ほかへ動いたフォーカスは奪わない（#2525・#3025）', async () => {
+    const body = { tag: 'body' };
+    const doc = { body, activeElement: body };
+    const fetchImpl = async () => jsonResponse(200, {});
+    const more = fakeMenuButton('global');
+    const focused = [];
+    more.focus = () => { focused.push(more.disabled); doc.activeElement = more; };
+    const { api } = loadRunOp({ fetchImpl, buttons: [more], doc });
+    await api.runOp({ op: 'refresh', menu: 'global' });
+    assert.deepStrictEqual(focused, [false], '押せるようにしてから ⋯ へ戻す');
+    // 人間がほかの所へフォーカスを動かしていたら奪わない
+    doc.activeElement = { tag: 'input' };
+    await api.runOp({ op: 'refresh', menu: 'global' });
+    assert.deepStrictEqual(focused, [false]);
 });
 
 test('⋯ の項目の配線: 行の ⋯ と上の ⋯ に鍵、メニューの項目は runMenuAct を通し、上の ⋯ の項目は menu を渡す（#3025）', () => {

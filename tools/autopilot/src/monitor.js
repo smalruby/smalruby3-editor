@@ -992,6 +992,15 @@ let menuCtx = null;      // ⋯ の項目を実行しているあいだの ⋯ �
 function menuButtons(menuKey) {
   return Array.from(document.querySelectorAll('button[data-menu-key]')).filter((b) => b.dataset.menuKey === menuKey);
 }
+// 上の ⋯ の項目は、閉じたあと ⋯ へフォーカスを戻す（design-system.md 11 節・#2525）。ただ ⋯ は先に押せなく
+// （disabled に）しているので、そのときの focus() は効かない。通信が済んで ⋯ を戻したら、フォーカスがどこにも
+// 無い（body）ときだけ ⋯ へ戻す（人間がほかへ動かしたフォーカスは奪わない）
+function refocusMenu(menuKey) {
+  const a = document.activeElement;
+  if (a && a !== document.body) return;
+  const b = menuButtons(menuKey).find((x) => !x.disabled);
+  if (b && typeof b.focus === 'function') b.focus({ preventScroll: true });
+}
 // ⋯ の項目を実行する。runOp は呼ばれた直後（最初の await の前）に ⋯ の鍵を拾う
 function runMenuAct(fn, menuKey) {
   menuCtx = menuKey || null;
@@ -1089,6 +1098,7 @@ async function runOp(o) {
     busyOps.delete(key);
     applyBusy();
     if (ok) marked().forEach(flashOk);
+    if (menu === 'global') refocusMenu(menu);
   }
 }
 // GET /board の actions を読んで、見守っている後ろの処理が済んだらトーストを出す（新しい定期ポーリングは足さない）
