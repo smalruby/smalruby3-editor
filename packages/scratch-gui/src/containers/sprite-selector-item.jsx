@@ -14,6 +14,10 @@ import {GUIStoragePropType} from '../gui-config';
 import DeleteConfirmationPrompt from '../components/delete-confirmation-prompt/delete-confirmation-prompt.jsx';
 
 import SpriteSelectorItemComponent from '../components/sprite-selector-item/sprite-selector-item.jsx';
+// === Smalruby: Start of runtime warning badges ===
+import DragConstants from '../lib/drag-constants';
+import {runtimeWarningCountOf} from '../lib/ruby-runtime-warning-badges';
+// === Smalruby: End of runtime warning badges ===
 
 class SpriteSelectorItem extends React.PureComponent {
     constructor (props) {
@@ -205,7 +209,11 @@ SpriteSelectorItem.propTypes = {
     vm: PropTypes.instanceOf(VM).isRequired
 };
 
-const mapStateToProps = (state, {id}) => ({
+// === Smalruby: Start of runtime warning badges ===
+const mapStateToProps = (state, {id, dragType}) => ({
+    // "⚠ count" on a sprite the runtime checks of the Ruby tab warned about (not on a costume or a sound)
+    runtimeWarningCount: dragType === DragConstants.SPRITE ? runtimeWarningCountOf(state, id) : 0,
+    // === Smalruby: End of runtime warning badges ===
     storage: state.scratchGui.config.storage,
     dragging: state.scratchGui.assetDrag.dragging,
     receivedBlocks: state.scratchGui.hoveredTarget.receivedBlocks &&

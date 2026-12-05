@@ -66,6 +66,12 @@ const runtimeMarkerLines = (d) =>
             '.map((marker) => marker.startLineNumber);',
     );
 
+const badges = (d) =>
+    d.executeScript(
+        'return [...document.querySelectorAll(\'[data-testid="stage-runtime-warning-badge"]\')]' +
+            ".map((badge) => ({text: badge.textContent, button: badge.tagName === 'BUTTON'}));",
+    );
+
 const editingTargetName = (d) => d.executeScript('return window.smalruby.vm.editingTarget.getName();');
 
 const openRubyTab = async (d) => {
@@ -98,6 +104,48 @@ describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
             async () => (await runtimeMarkerLines(driver)).includes(2),
             10000,
             'The wavy line was not put on line 2',
+        );
+    });
+
+    test('the stage and the sprite list show a badge on the sprite warned about (Issue #2920)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+
+        // One badge over the stage (a button) and one on the item of the sprite in the list.
+        await driver.wait(
+            async () => (await badges(driver)).length === 2,
+            10000,
+            'The badges were not shown on the stage and in the sprite list',
+        );
+        const shown = await badges(driver);
+        expect(shown.map((badge) => badge.text)).toEqual(['⚠ 1', '⚠ 1']);
+        expect(shown.filter((badge) => badge.button)).toHaveLength(1);
+
+        // Pressing the badge on the stage goes back to the sprite from the stage.
+        await driver.executeScript(
+            'window.smalruby.vm.setEditingTarget(window.smalruby.vm.runtime.getTargetForStage().id);',
+        );
+        await driver.wait(async () => (await editingTargetName(driver)) === 'Stage', 10000);
+        await driver.executeScript(
+            'document.querySelector(\'button[data-testid="stage-runtime-warning-badge"]\').click();',
+        );
+        await driver.wait(
+            async () => (await editingTargetName(driver)) === 'Sprite1',
+            10000,
+            'Pressing the badge did not go to the sprite',
+        );
+
+        // A new run empties the panel and takes the badges away.
+        await fillInRubyProgram(['when_flag_clicked do', '  say(7 / 1)', 'end', ''].join('\n'));
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            async () => (await badges(driver)).length === 0,
+            10000,
+            'The badges stayed after a run without warnings',
         );
     });
 

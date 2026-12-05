@@ -112,6 +112,25 @@ ruby-toolbar 上部のセグメントで切替：
 
 ![実行時の警告の「そのときの値」（0 で割った行の下に、引数の値と呼び出し元の行を開く）](screenshots/0107-runtime-warning-values-1280x800.png)
 
+### ステージの上の印
+
+警告の欄を見ていなくても、どのスプライトで起きたかに気づけるように、警告が出たスプライトの右上に
+「⚠ 回数」の小さな札（`stage-runtime-warning-badge`）を出す。スプライトの一覧の項目（左上）にも同じ札を付け、
+ステージの警告はステージの項目にだけ付ける。
+
+- **回数**: 警告の欄の行の回数を、スプライトごとに足したもの。99 を超えたら「99+」。
+- **出る時・消える時**: 警告の欄と同じ。欄に行が出たら出て、次の実行（欄が空になる）・日本語モードに入る・ほかの作品を読み込むと消える。
+- **描き方**: ステージの描画（scratch-render）には混ぜず、ステージの上の重ね（GUI の層）に置く。札があるあいだだけ、
+  毎フレーム `renderer.getBounds` でスプライトの右上を求めて追いかける。ステージの端では、札がステージの外へ出ないように寄せる。
+- **クローン**: クローンの回数は元のスプライトの札に足し、札は 1 つだけ。元のスプライトが隠れているときは、
+  見えている最初のクローンの上に出す（元を隠してクローンだけを動かすゲームが多いため）。全部隠れているときは、ステージの上には出さない（一覧の札は残る）。
+- **押す**: ステージの上の札を押すと、ルビータブに移り、そのスプライトの最初の警告の行へ移る（欄の行を押したときと同じ）。
+  全画面では札は知らせるだけで、押せない。一覧の札は押すものではない（項目を押すとスプライトに切りかわる）。
+- **状態**: 回数は `state.scratchGui.rubyRuntimeWarningBadges.counts`（ターゲットの ID → 回数）。ルビータブが欄の行から作る。
+  札を押したときは `focus`（ターゲットの ID と通し番号）を書き、ルビータブがそれを見て行へ移る。
+
+![ステージの上の印（警告が出たスプライトの右上と、スプライトの一覧の項目の左上に「⚠ 回数」の札）](screenshots/0108-runtime-warning-badges-1280x800.png)
+
 ### 違反で止めるモード
 
 上の学年・Ruby に慣れた人向けに、警告を出して続けるのではなく、Ruby のように違反したところで作品を止める。
@@ -263,11 +282,15 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
 | `packages/scratch-gui/src/components/ruby-runtime-warnings/` | エディタの下の警告の欄 |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-badges.js` | ステージの上の印（回数の数え方・札の位置・クローンのときに札を置くターゲット） |
+| `packages/scratch-gui/src/components/runtime-warning-badge/` | 「⚠ 回数」の札 |
+| `packages/scratch-gui/src/containers/stage-runtime-warning-badges.jsx` | ステージの上に札を重ね、スプライトを追いかける |
 | `packages/scratch-gui/src/lib/ruby-unassigned-variables.js` | 一度も代入していない変数・リストを読んだ所を探す（エディタの波線） |
 
 #### 状態管理
 
 - `packages/scratch-gui/src/reducers/ruby-code.js` — Ruby コード state
+- `packages/scratch-gui/src/reducers/ruby-runtime-warning-badges.js` — ステージの上の印の回数と、札を押したときの行へ移る頼み
 - `packages/scratch-gui/src/reducers/editor-tab.js` — `RUBY_TAB_INDEX` の管理
 - `packages/scratch-gui/src/reducers/settings.js` — `rubyVersion` (1 / 2)
 

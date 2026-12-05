@@ -159,6 +159,11 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/direction-picker.jsx` | compact middle sprite info | `labelIcon` prop をコンポーネントへ渡す（propType も） |
 | `src/components/stage-selector/stage-selector.jsx` | middle stage selector without header | `hideHeader` prop: 渡されたら見出し「ステージ」（`.header`）を描かず、`.no-header` のクラスを付ける（分割代入・className・render・propType の 4 ペア。`docs/stage/README.md`） |
 | `src/components/stage-selector/stage-selector.css` | middle stage selector without header | 見出しが無いときの背景の絵の上の余白（`.no-header .costume-canvas`） |
+| `src/components/stage/stage.jsx` | runtime warning badges | ステージの上に、ルビータブの実行時の警告が出たスプライトの「⚠ 回数」の札（`containers/stage-runtime-warning-badges.jsx`）を重ねる。import と render の 2 ペア（`docs/ruby-editor/README.md` の「ステージの上の印」） |
+| `src/components/sprite-selector-item/sprite-selector-item.jsx` | runtime warning badges | スプライトの一覧の項目の左上に「⚠ 回数」の札（`RuntimeWarningBadge`）。import・render・propType の 3 ペア |
+| `src/containers/sprite-selector-item.jsx` | runtime warning badges | `runtimeWarningCount` をスプライトの項目（`dragType` が `SPRITE`）にだけマップ。import と mapStateToProps の 2 ペア |
+| `src/components/stage-selector/stage-selector.jsx` | runtime warning badges | ステージの項目の左上に「⚠ 回数」の札。import・分割代入・render・propType の 4 ペア |
+| `src/containers/stage-selector.jsx` | runtime warning badges | ステージの `runtimeWarningCount` をマップ。import と mapStateToProps の 2 ペア |
 | `src/components/target-pane/target-pane.jsx` | middle stage selector without header | 中サイズのステージ（`STAGE_DISPLAY_SIZES.middle`）のとき StageSelector に `hideHeader` を渡す。SP のスプライトのパネルは `keepStageSelectorHeader` で見出しを残す（分割代入・JSX・propType の 3 ペア） |
 | `test/integration/backdrops.test.js` / `test/integration/sounds.test.js` | middle stage selector without header | 中サイズのステージ（既定）では見出し「Stage」が無いので、ステージを選ぶのに見出しの代わりに列の「Backdrops」の行（`.label`）を押す |
 | `src/components/target-pane/target-pane.jsx` | mobile-sprite-panel suppress-library | MobileSpritePanel が同一ツリーで TargetPane を再描画する際の SpriteLibrary 二重表示を `hideSpriteLibrary` prop で抑止 (issue #572 Phase 2-F) |
