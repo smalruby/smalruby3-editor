@@ -193,11 +193,7 @@ TRACKED=$(git -C "${HOST_CLONE}" ls-tree -r --name-only origin/develop -- .devco
 UNKNOWN=""
 while IFS= read -r -d '' p; do
     rel=".devcontainer/${p#"${WORKSPACE}/.devcontainer/"}"
-    case "${rel}" in
-        .devcontainer/devcontainer.json) continue ;;
-        .devcontainer/firewall-allow.local)
-            fail "使わなくなった ${rel} がある。名前を ${LOCAL_ALLOW} に写して（CIDR は書けない）、消してからやり直す" ;;
-    esac
+    [[ "${rel}" == .devcontainer/devcontainer.json ]] && continue
     printf '%s\n' "${TRACKED}" | grep -qxF "${rel}" || UNKNOWN="${UNKNOWN} ${rel}"
 done < <(find "${WORKSPACE}/.devcontainer" -mindepth 1 ! -type d -print0)
 [[ -z "${UNKNOWN}" ]] || fail "知らないファイルがある:${UNKNOWN}"

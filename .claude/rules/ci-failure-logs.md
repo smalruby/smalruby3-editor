@@ -17,8 +17,8 @@ CI（GitHub Actions）のジョブが落ちて原因を調べるとき、**コ�
 
 - `gh run view --log-failed` / `gh api repos/{owner}/{repo}/actions/jobs/<id>/logs` は、ログの置き場
   （`productionresultssa<N>.blob.core.windows.net`。`<N>` は毎回変わる）へ転送される。
-  この置き場は devcontainer の egress firewall の allowlist に無いので、つながらない
-  （`Failed to connect to productionresultssa30.blob.core.windows.net`）。
+  この置き場は devcontainer の外への通信を絞るプロキシの許可の一覧（`.devcontainer/proxy/allowlist.txt`）に無いので、
+  プロキシに接続を切られてつながらない。
 - `gh api .../check-runs/<id>/annotations` は、注釈を出すようにした段（下の scratch-gui の jest）のほかは
   `Process completed with exit code 1.` しか返さない。
 - 読めるのは、ジョブ・段（step）の名前と成否まで:
@@ -55,7 +55,7 @@ bin/bot-gh api repos/smalruby/smalruby3-editor/check-runs/<job id>/annotations \
 
 ### A（既定）: ブラウザでログを取ってファイルで渡してもらう
 
-firewall を変えなくてよいので、これを先に頼む。
+許可の一覧を変えなくてよいので、これを先に頼む。
 
 1. 落ちたジョブのページの URL を渡す（`https://github.com/<owner>/<repo>/actions/runs/<run>/job/<job>`。
    `gh run view <run> --json jobs -q '.jobs[]|select(.conclusion=="failure")|.url'` で取れる）。
@@ -63,12 +63,13 @@ firewall を変えなくてよいので、これを先に頼む。
 3. ホストの `tmp/to-ai-files/`（コンテナでは `/app/tmp/to-ai-files/`）に置いてもらう。
 4. zip は scratchpad の空のディレクトリで展開して読む（`tmp/to-ai-files/` の中では展開しない）。
 
-### B（A が難しいときだけ）: firewall を一時的に開けてもらう
+### B（A が難しいときだけ）: 許可の一覧に一時的に足してもらう
 
-- `.devcontainer/firewall-allow.local` に `productionresultssa<N>.blob.core.windows.net` を足して
-  `init-firewall.sh` を流し直す、という手順を示す。`<N>` は毎回変わり上限も分からないので、
-  確実には通らない（`productionresultssa30` は開けた後もつながらなかった例がある）。
-- 置き場は Azure の共有 IP なので、開けると外へ持ち出す道が広がる。**用が済んだらすぐ閉じてもらう**
+- ホストのプロキシの拒否のログ（`docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED`）で、弾かれた
+  `productionresultssa<N>.blob.core.windows.net` の名前を確かめ、その名前をホストの
+  `~/.config/smalruby-devcontainer/proxy/allowlist.local` に足して `devpod stop` → `bin/devpod-up-checked` で反映する、
+  という手順を示す。一覧は完全一致でワイルドカードを書けず、`<N>` は毎回変わるので、確実には通らない。
+- 置き場は誰でも書ける Azure の blob なので、開けると外へ持ち出す道が広がる。**用が済んだらすぐ消してもらう**
   よう、終わった時点で人間に知らせる。
 
 ## 取れたあと

@@ -349,5 +349,5 @@ test('devpod-up-checked follows the new place of the personal allowlist', () => 
     const s = readFileSync(UP_CHECKED, 'utf8');
     assert.match(s, /smalruby-devcontainer\/proxy\/allowlist\.local/);
     assert.match(s, /--check/); // 起動の前に、プロキシと同じ検査をホストで流す
-    assert.doesNotMatch(s, /TRUSTED_ALLOW=/); // 共有の checkout の firewall-allow.local は使わなくなった
+    assert.doesNotMatch(s, /TRUSTED_ALLOW=/); // 共有の checkout の個人の一覧は使わない
 });

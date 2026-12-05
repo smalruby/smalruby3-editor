@@ -1715,8 +1715,8 @@ devpod の中で動くので、基本は続けてよい。見回り（3 秒）�
 
 ### herdr の入れ方（devcontainer）
 
-いまは手で入れる（あとで Dockerfile に入れるときはこの版と sha256 を使う）。herdr.dev は firewall で
-届かないので、GitHub の releases から取る:
+いまは手で入れる（あとで Dockerfile に入れるときはこの版と sha256 を使う）。herdr.dev は外への通信を絞るプロキシの
+許可の一覧に無く届かないので、GitHub の releases から取る:
 
 | 版 | ファイル | sha256 |
 |---|---|---|
@@ -1731,7 +1731,7 @@ mkdir -p ~/.config/herdr && printf '[update]\nmanifest_check = false\n' > ~/.con
 ```
 
 x86_64 の devcontainer では `herdr-linux-x86_64` を使い、release の digest で sha256 を確かめる。
-`manifest_check = false` は、firewall の外にある判定ルールの更新を取りに行かないため（同梱のルールで動く）。
+`manifest_check = false` は、許可の一覧の外にある判定ルールの更新を取りに行かないため（同梱のルールで動く）。
 
 ### 調べたこと（herdr 0.9.5）
 
@@ -2179,8 +2179,8 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 - これで守れるのは「worker がうっかり個人のトークンを使わない」ところまで。worker は root で動くので、daemon の
   `/proc/<pid>/environ` などからは読める。そこで、コンテナの `GH_TOKEN` そのものを**公開リポジトリを読むだけの PAT**にし、
   `~/.config/gh` もマウントしない（`.devcontainer/README.md`）。読まれても、公開の情報しか読めない。
-- コンテナの中は取られる前提で扱う（`.claude/rules/host-handoff.md` の「方針」）。worker が firewall を消すことや、中のデータを
-  持ち出すことは許容し、鍵・トークンは事後にローテーションする。
+- コンテナの中は取られる前提で扱う（`.claude/rules/host-handoff.md` の「方針」）。外への規則はコンテナの外のプロキシにあるので worker には消せないが、
+  許可した宛先を使って中のデータを持ち出すことは許容し、鍵・トークンは事後にローテーションする。
 
 ---
 

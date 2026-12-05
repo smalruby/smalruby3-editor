@@ -63,9 +63,8 @@
     "initializeCommand": ".devcontainer/initialize.sh",
     "postCreateCommand": ".devcontainer/post-create.sh",
 
-    // コンテナの中の iptables の firewall (init-firewall.sh) は使わない。外への規則は
-    // プロキシ (.devcontainer/proxy/) にある。許可の一覧の足し方は .devcontainer/README.md の
-    // 「外へ出られないネットワークとプロキシ」の「プロキシの中身」。
+    // 外への規則はコンテナの外のプロキシ (.devcontainer/proxy/) にある。許可の一覧の足し方は
+    // .devcontainer/README.md の「外へ出られないネットワークとプロキシ」の「許可の一覧を足す」。
 
     "mounts": [
         // ----- 全員共通 (必須) -----
