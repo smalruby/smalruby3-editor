@@ -346,13 +346,14 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 | `infra/shared/tests/extra-zone-records.test.ts` | `lambda/tests/extra-zone-records.test.ts` | 上のテスト |
 | `infra/shared/tests/shared-copies.test.ts` | `lambda/tests/shared-copies.test.ts` | コピーが正本と一致するかの検査 |
 
-配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`
+配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex / mesh-v2。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`
 が唯一の真実**。
 
 - **直すときは正本だけを直し、`node infra/shared/sync.js` でコピーを配る**。コピーを直接直さない。
   `node infra/shared/sync.js --check` はずれを一覧して exit 1 にする（書き込まない）。
 - ずれは各プロジェクトの `npm test`（`shared-copies.test.ts`）が落とす。CI はプロジェクトごとに
-  `npm test` を走らせるので、`ci-infra.yml` に検査ジョブを足す必要はない。
+  `npm test` を走らせるので、`ci-infra.yml` に検査ジョブを足す必要はない。ただし mesh-v2 だけは
+  `ci-infra.yml` に Jest のジョブがまだ無いので、mesh-v2 のコピーのずれは手元の `npx jest` でしか分からない。
 - **import にしない理由**: ① `Deploy Infra` は差分に `infra/<project>/` が現れたプロジェクトだけを
   デプロイするので、`infra/shared/` だけを直すとどのプロジェクトにも出ない（コピーなら、直した
   コピーのあるプロジェクトがデプロイ対象になる） ② 各プロジェクトの `tsconfig.json` は

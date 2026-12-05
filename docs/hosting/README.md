@@ -127,10 +127,10 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 ### 段 12 のゾーンのまとめ方（二重に書く）
 
-`api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
+`api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin・mesh-v2 など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
 
 1. 各スタックが、子のゾーン（`ROUTE53_PARENT_ZONE_NAME`）の ALIAS に加えて、親のゾーン `smalruby.app`（`ROUTE53_EXTRA_ZONE_NAME`。既定 `smalruby.app`、`false` で書かない）にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品 `infra/shared/extra-zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
-2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。
+2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。mesh-v2（AppSync）の証明書は us-east-1 にあるので、そのリージョンで読む（部品の `certificateRegion`）。
 3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が手元から出す）。
 
 ## DNS の切り替え（段 6）
