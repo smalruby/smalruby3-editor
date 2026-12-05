@@ -87,7 +87,7 @@ class StepRun {
      * @returns {boolean} true while it is on.
      */
     get paused() {
-        return this._mode !== RUN;
+        return this.active;
     }
 
     /**
