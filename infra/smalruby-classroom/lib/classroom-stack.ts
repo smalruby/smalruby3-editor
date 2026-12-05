@@ -15,7 +15,13 @@ import * as path from 'path';
 import { Construct } from 'constructs';
 
 import { resolveCorsOrigins } from './cors-origins';
-import { ExtraZoneRecords, resolveExtraZoneName } from './extra-zone-records';
+import {
+  ZONE_RECORDS_ID,
+  ZoneRecords,
+  resolveApiBaseDomain,
+  resolveManageValidationRecord,
+  resolveZoneName,
+} from './zone-records';
 
 export class ClassroomStack extends cdk.Stack {
   public readonly classroomsTable: dynamodb.Table;
@@ -681,10 +687,11 @@ export class ClassroomStack extends cdk.Stack {
 
     // --- Custom Domain ---
 
-    const parentZoneName = process.env.ROUTE53_PARENT_ZONE_NAME || 'api.smalruby.app';
+    // ドメイン名の土台（API_BASE_DOMAIN）と、レコードを書くゾーン（ROUTE53_ZONE_NAME）は別に決める（#2882）。
+    const apiBaseDomain = resolveApiBaseDomain(process.env.API_BASE_DOMAIN);
     const defaultCustomDomain = stage === 'prod'
-      ? `classroom.${parentZoneName}`
-      : `${stage}.classroom.${parentZoneName}`;
+      ? `classroom.${apiBaseDomain}`
+      : `${stage}.classroom.${apiBaseDomain}`;
     const customDomain = process.env.CLASSROOM_CUSTOM_DOMAIN === 'false'
       ? undefined
       : (process.env.CLASSROOM_CUSTOM_DOMAIN || defaultCustomDomain);
@@ -695,7 +702,7 @@ export class ClassroomStack extends cdk.Stack {
 
     if (customDomain) {
       zone = route53.HostedZone.fromLookup(this, 'HostedZone', {
-        domainName: parentZoneName,
+        domainName: resolveZoneName(process.env.ROUTE53_ZONE_NAME, customDomain),
       });
 
       certificate = new acm.Certificate(this, 'ApiCertificate', {
@@ -1065,8 +1072,6 @@ export class ClassroomStack extends cdk.Stack {
 
     // Route53 Alias record for Custom Domain
     if (customDomain && zone && domainName && certificate) {
-      const subdomain = customDomain.replace(`.${parentZoneName}`, '');
-
       const aliasTarget = route53.RecordTarget.fromAlias(
         new route53Targets.ApiGatewayv2DomainProperties(
           domainName.regionalDomainName,
@@ -1074,27 +1079,15 @@ export class ClassroomStack extends cdk.Stack {
         ),
       );
 
-      new route53.ARecord(this, 'ApiAliasRecord', {
+      // smalruby.app のゾーンに ALIAS と証明書の検証 CNAME を書く（#2882）。id は段 1 で親のゾーンに
+      // 書いたときの ExtraZoneRecords のまま（論理 ID を引き継ぐ。lib/zone-records.ts）。
+      new ZoneRecords(this, ZONE_RECORDS_ID, {
         zone,
-        recordName: subdomain,
+        domainName: customDomain,
         target: aliasTarget,
+        certificate,
+        manageValidationRecord: resolveManageValidationRecord(process.env.ROUTE53_MANAGE_VALIDATION_RECORD),
       });
-
-      // 親のゾーン（smalruby.app）にも同じ名前の ALIAS と証明書の検証 CNAME を書く（#2876）。
-      // api.smalruby.app のゾーンをまとめる準備。委任があるあいだは応答されないので見えない変更。
-      const extraZoneName = resolveExtraZoneName(
-        process.env.ROUTE53_EXTRA_ZONE_NAME,
-        parentZoneName,
-        customDomain,
-      );
-      if (extraZoneName) {
-        new ExtraZoneRecords(this, 'ExtraZoneRecords', {
-          zoneName: extraZoneName,
-          domainName: customDomain,
-          target: aliasTarget,
-          certificate,
-        });
-      }
     }
 
     // Outputs

@@ -66,6 +66,19 @@ describe('StuduinoHexStack', () => {
     });
   });
 
+  test('ドメインの土台は API_BASE_DOMAIN で決める（古い ROUTE53_PARENT_ZONE_NAME は読まない・#2882）', () => {
+    process.env.API_BASE_DOMAIN = 'api.example.com';
+    process.env.ROUTE53_PARENT_ZONE_NAME = 'other.example.com';
+    try {
+      synth('stg').hasResourceProperties('AWS::ApiGatewayV2::ApiMapping', {
+        DomainName: 'stg.api.example.com',
+      });
+    } finally {
+      delete process.env.API_BASE_DOMAIN;
+      delete process.env.ROUTE53_PARENT_ZONE_NAME;
+    }
+  });
+
   test('STUDUINO_API_CUSTOM_DOMAIN=false ならつながない', () => {
     process.env.STUDUINO_API_CUSTOM_DOMAIN = 'false';
     try {
