@@ -38,6 +38,7 @@ import ClassroomStatusIcon, {
 } from './classroom-status-icon.jsx';
 import ClassroomTab from './classroom-tab.jsx';
 import ErrorDisplay from './error-display.jsx';
+import ExternalLinkIcon from './external-link-icon.jsx';
 import LessonSeatTile, { lessonSeatMessages } from './lesson-seat-tile.jsx';
 import SeatColorLegend, {
     LESSON_SEAT_COLOR_ITEMS,
@@ -658,6 +659,7 @@ const TeacherClassDetail = ({
                                         id="gui.classroom.joinCode.openInGcShort"
                                     />
                                 </span>
+                                <ExternalLinkIcon />
                             </a>
                         ) : (
                             <button

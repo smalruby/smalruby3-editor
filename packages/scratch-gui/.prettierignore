@@ -576,6 +576,7 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/board-menu.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
@@ -584,6 +585,7 @@ test/unit/components/*
 !test/unit/components/carousel.test.jsx
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
+!test/unit/components/classroom-confirm-dialog.test.jsx
 !test/unit/components/image-viewer.test.jsx
 !test/unit/components/bug-report-consent.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx

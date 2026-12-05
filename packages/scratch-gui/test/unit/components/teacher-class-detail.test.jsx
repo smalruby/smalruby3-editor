@@ -80,6 +80,12 @@ describe('TeacherClassDetail — Google Classroom post button', () => {
         });
         expect(document.querySelector('[data-testid="classroom-view-assignment"]')).toBeInTheDocument();
         expect(document.querySelector('[data-testid="classroom-post-assignment"]')).not.toBeInTheDocument();
+        // It opens a new tab, so it carries the external link icon (#3000).
+        expect(
+            document.querySelector(
+                '[data-testid="classroom-view-assignment"] [data-testid="classroom-external-link-icon"]',
+            ),
+        ).toBeInTheDocument();
     });
 });
 

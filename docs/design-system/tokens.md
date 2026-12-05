@@ -176,7 +176,8 @@
 | `$color-info` / `$color-info-background` | `$motion-primary` / `$ui-primary` | お知らせ（`alert.css` の `.info-blue`） |
 | `$color-emphasis` / `$color-emphasis-background` | `#a33d00` / `$ui-alert-orange` | 文言の中の強調（レッスンのヒントの `**…**`）。上流の `$red-tertiary`（`#E64D00`）は淡い地に 3.5:1 で足りないので濃くした値を持つ（地に 5.9:1・白に 6.5:1） |
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
-| `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の取り消せる操作の確認の枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
+| `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の、フォームの中で聞く確認のオレンジの枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`。ダイアログとの使い分けは [`components/confirm.md`](components/confirm.md) の「クラス管理の確認」）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
+| `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
@@ -193,6 +194,7 @@
 | `$color-grade-on-dark` / `$color-grade-on-light` | `#ffffff` / `#1a2a4a` | 評価の色の上の文字。S・A の地には白（8.7:1 / 4.7:1）、B・C の地には濃い紺（7.3:1 / 11:1） |
 | （クラスの色） | JS の `CLASS_COLORS`（`src/lib/classroom-class-color.js`） | クラス管理のクラスの色の帯。その先生のクラスの一覧から画面の側で選ぶので CSS のトークンにはしない。8 色・どれも白に 4.5:1 以上。決め方は [`../classroom/ui-ux.md`](../classroom/ui-ux.md) の「共通: クラスの色」 |
 | `$space-small` / `$space-medium` / `$space-large` | `calc($space / 2)` / `$space` / `calc($space * 2)` | 余白 0.25rem / 0.5rem / 1rem |
+| `$space-dialog` | `1.25rem 1.5rem` | クラス管理の確認のダイアログの内側の余白（上下・左右） |
 | `$radius-small` | `$form-radius` | ボタン・入力欄 |
 | `$radius-medium` | `0.5rem` | カード・ライブラリの項目・吹き出し |
 | `$radius-round` | `50%` | 丸いアイコンボタン・アバター |
@@ -202,6 +204,7 @@
 | `$size-tab-min-width` | `5rem`（80px） | クラス管理のタブの最小の幅。「形」のような短いラベルのタブも押しやすい幅にそろえる |
 | `$size-ai-border` | `2px` | AI を使うボタンの虹色の枠の太さ（ふつうのボタンの枠は 1px。細いと虹が見えにくいので太くする） |
 | `$size-command-list-width` / `$space-command-list-row` / `$size-category-bar` | `15rem`（240px）/ `0.25rem`（4px）/ `4px` | 命令一覧の幅・行の上下の余白・行の左のなかまの色の帯（[`components/command-list.md`](components/command-list.md)） |
+| `$size-dialog-width` | `28rem`（448px） | クラス管理の確認のダイアログの幅（狭い画面では画面の幅 - 2rem まで縮む） |
 | `$size-touch-target` | `2.75rem`（44px） | 指で押す所の最小の大きさ（スマホ・引き出しの行とボタン。WCAG 2.5.5） |
 | `$font-size-xsmall` | `0.625rem` | 入力欄のラベル・バッジ |
 | `$font-size-small` | `$menu-bar-standard-font-size` | メニューバー・タブ |
@@ -214,6 +217,8 @@
 | `$font-weight-bold` | `bold` | 太字 |
 | `$shadow-raised` | `0 0 0.5rem hsla(0, 0%, 0%, 0.25)` | 浮いたもの（札・吹き出し） |
 | `$transition-standard` | `all 0.25s ease` | ホバー・選択の切り替え |
+| `$shadow-dialog` | `0 0.5rem 1.5rem hsla(0, 0%, 0%, 0.2)` | クラス管理の確認のダイアログの影（ページから浮いて見える） |
+| `$motion-confirm` | `0.15s` | クラス管理の確認が出てくる動きの時間（ダイアログがふわっと出る・オレンジの枠の高さが開く）。何が起きたかが分かる短さ。`prefers-reduced-motion: reduce` では動かさない |
 | `$motion-ai` | `5s` | AI を使うボタンの虹色が 1 周する時間。ゆっくりめぐらせて「AI がやる」ことを示し、急かさない。押せないときと `prefers-reduced-motion: reduce` では止める |
 
 重なり順は別名を作らない。独自のモーダルやメニューは上流の `$z-index-modal` などをそのまま使う。

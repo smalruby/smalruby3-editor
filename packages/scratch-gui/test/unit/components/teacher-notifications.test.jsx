@@ -109,6 +109,24 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(onShowAll).toHaveBeenCalled();
     });
 
+    test('⋮メニューを開いたままの Esc はメニューだけを閉じ、モーダルへ届かない (#3001)', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherNotifications {...defaultProps()} isOpen notifications={many(1)} unreadCount={1} />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.keyDown(screen.getByTestId('classroom-notifications-open-all'), { key: 'Escape', keyCode: 27 });
+        expect(screen.queryByTestId('classroom-notifications-menu')).not.toBeInTheDocument();
+        expect(screen.getByTestId('classroom-notifications-panel')).toBeInTheDocument();
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(screen.getByTestId('classroom-notifications-menu-button'));
+    });
+
     test('未読0なら「すべて既読にする」は無効。1件でも一覧は件数に依らず開ける', () => {
         renderNotifications({ isOpen: true, notifications: many(1), unreadCount: 0 });
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));

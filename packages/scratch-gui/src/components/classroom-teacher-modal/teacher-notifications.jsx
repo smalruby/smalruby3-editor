@@ -7,8 +7,9 @@
  * 開く（全件一覧ページ）」を選べる（件数に関係なく一覧へ行ける・レビュー指摘）。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
+import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -90,15 +91,10 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
+    const buttonRef = useRef(null);
 
-    useEffect(() => {
-        if (!open) return () => {};
-        const onDown = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        document.addEventListener('mousedown', onDown);
-        return () => document.removeEventListener('mousedown', onDown);
-    }, [open]);
+    // 外側クリック / Esc で閉じる（Esc はクラス管理の画面全体を閉じない）。
+    useDismissMenu(open, setOpen, ref, buttonRef);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
     const handleMark = useCallback(() => {
@@ -118,6 +114,7 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
                 aria-label={intl.formatMessage(messages.menuLabel)}
                 className={styles.notificationsMenuButton}
                 data-testid="classroom-notifications-menu-button"
+                ref={buttonRef}
                 type="button"
                 onClick={toggle}
             >

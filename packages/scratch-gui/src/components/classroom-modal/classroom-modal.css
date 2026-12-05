@@ -723,10 +723,135 @@ $teacher-screen-padding-top: $space-small;
 
 /* 取り消せる操作の確認の枠（クラス設定・課題のアーカイブ、退室させる、採点を離れる・#1923）。
    淡いオレンジの地。赤は使わない（R4）。並び（余白・幅）は各画面のクラスで決める。 */
+/* 出てくるときは高さが開く短い動き（$motion-confirm）を付けて、何が起きたかを分かるようにする（#3000）。
+   枠も動きもなく文字が置きかわる確認は使わない（docs/design-system/components/confirm.md の「クラス管理の確認」）。 */
 .confirm-note {
     border-radius: $radius-medium;
     background: $color-confirm-background;
     color: $color-confirm-text;
+    transform-origin: top;
+    animation: confirm-note-open $motion-confirm ease-out;
+}
+
+@keyframes confirm-note-open {
+    from {
+        opacity: 0;
+        transform: scaleY(0.5);
+    }
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
+/* --- クラス管理の確認のダイアログ（classroom-confirm-dialog.jsx・#3000） ---
+   画面を離れる・取り消せない・外のサイトへ出るときの形。値はトークン（docs/design-system/tokens.md）。 */
+.confirm-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: $color-dialog-backdrop;
+    animation: confirm-dialog-fade $motion-confirm ease-out;
+}
+
+.confirm-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: $space-medium;
+    width: $size-dialog-width;
+    max-width: calc(100% - 2rem);
+    padding: $space-dialog;
+    border-radius: $radius-medium;
+    background-color: $color-surface;
+    box-shadow: $shadow-dialog;
+    animation: confirm-dialog-open $motion-confirm ease-out;
+}
+
+.confirm-dialog-title {
+    margin: 0;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
+    color: $color-text;
+}
+
+.confirm-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: $space-small;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+.confirm-dialog-body p {
+    margin: 0;
+}
+
+.confirm-dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space-medium;
+    margin-top: $space-medium;
+}
+
+/* 決める方が新しいタブで開くリンクのとき（補足資料の［開く］）: ボタンと同じ形で、下線を引かない。 */
+.confirm-dialog-link {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-small;
+    text-decoration: none;
+}
+
+@keyframes confirm-dialog-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes confirm-dialog-open {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .confirm-note,
+    .confirm-dialog-backdrop,
+    .confirm-dialog {
+        animation: none;
+    }
+}
+
+/* 外部リンクのアイコン（external-link-icon.jsx・#3000）: 文字の大きさにそろえ、色は文字の色を引き継ぐ。 */
+.external-link-icon {
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    margin-left: 0.25em;
+    vertical-align: -0.125em;
+}
+
+/* 読み上げだけに出す文字（「（新しいタブで開きます）」など）。 */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* 採点を離れる確認（#1923 C4）。手順のボタンの行に、［採点を続ける］・文・［書き出す］・［戻る］を並べる。 */
@@ -3846,12 +3971,6 @@ $seat-tile-min: 36px;
     flex: 1;
 }
 
-.class-archive-note {
-    margin: 0;
-    font-size: $font-size-medium;
-    color: $color-text;
-}
-
 /* 「確認が必要な課題」（#1959）: カードの上の 1 行の帯。 */
 .review-band {
     display: flex;
@@ -3933,7 +4052,7 @@ $seat-tile-min: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: hsla(215, 30%, 20%, 0.35);
+    background: $color-dialog-backdrop;
 }
 
 .create-class-dialog {
@@ -4401,13 +4520,10 @@ $seat-tile-min: 36px;
     border-radius: $radius-small;
 }
 
-.shared-detail-url-confirm {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $space-small;
-    font-size: 0.8125rem;
-    color: $color-text;
+/* 補足資料の確認のダイアログの、開く先の名前（docs.google.com など）。 */
+.shared-detail-url-domain {
+    font-weight: $font-weight-bold;
+    overflow-wrap: anywhere;
 }
 
 .shared-filter-field,
