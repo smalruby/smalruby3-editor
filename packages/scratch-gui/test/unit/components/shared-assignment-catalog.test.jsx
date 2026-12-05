@@ -250,6 +250,64 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         );
     });
 
+    test('a limited post with a name shows the name without CC BY (#3021)', () => {
+        renderCatalog(sharedState({
+            sharedDetail: detail({ visibility: 'limited', authorAffiliation: '島根県 公立中学校' }),
+        }));
+        expect(byTestId('shared-detail-credit').textContent).toBe('© るびお（島根県 公立中学校）');
+    });
+
+    test('a limited post without a name has no credit line, no "Other" and no "undefined" (#3021)', () => {
+        const bare = {
+            visibility: 'limited',
+            authorName: undefined,
+            schoolLevel: undefined,
+            subject: undefined,
+            grades: [],
+        };
+        renderCatalog(sharedState({ sharedDetail: detail(bare) }));
+        expect(byTestId('shared-detail-credit')).not.toBeInTheDocument();
+        expect(byTestId('shared-detail-attrs')).not.toBeInTheDocument();
+        const body = byTestId('shared-catalog-detail').textContent;
+        expect(body).not.toContain('undefined');
+        expect(body).not.toContain('CC BY');
+        expect(body).not.toContain('Other');
+    });
+
+    test('a card without a name shows only the reuse count; no "Other" (#3021)', () => {
+        renderCatalog(sharedState({
+            catalogTab: 'mine',
+            catalogItems: [item({
+                visibility: 'limited',
+                authorName: undefined,
+                schoolLevel: undefined,
+                subject: undefined,
+                grades: [],
+                tags: [],
+            })],
+        }));
+        const card = byTestId('shared-catalog-item-s1');
+        // No empty attribute row is left to add a gap (CSS modules are mocked, so look for empty rows).
+        const rows = Array.from(card.querySelector('button').children);
+        expect(rows.filter((row) => row.textContent === '')).toEqual([]);
+        expect(card.textContent).toContain('imported 4 times');
+        expect(card.textContent).not.toContain('by ');
+        expect(card.textContent).not.toContain('undefined');
+        expect(card.textContent).not.toContain('Other');
+        expect(byTestId('shared-card-limited-badge')).toBeInTheDocument();
+    });
+
+    test('the "Other" level and a level the catalog does not know both read "Other"', () => {
+        renderCatalog(sharedState({
+            catalogItems: [
+                item({ schoolLevel: 'other', subject: undefined, grades: [] }),
+                item({ sharedId: 's2', schoolLevel: 'kindergarten', subject: undefined, grades: [] }),
+            ],
+        }));
+        expect(byTestId('shared-catalog-item-s1').textContent).toContain('Other');
+        expect(byTestId('shared-catalog-item-s2').textContent).toContain('Other');
+    });
+
     test('strangers report from ⋮ in a small dialog with a labelled reason (#2789 A7)', () => {
         const shared = sharedState({ sharedDetail: detail() });
         renderCatalog(shared);
