@@ -70,9 +70,13 @@ devpod provider add docker
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
 # 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
 cd path/to/smalruby3-editor-host
-bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
+bin/devpod-up-checked --ssh        # 起動して、そのまま入る。既定の workspace は、同じ親ディレクトリの smalruby3-editor
+#   すでに起動していれば devpod up をせずに入る。すでに別の端末から入っていれば何もしない
+#   （もう 1 つ入るときは --ssh=force）。端末が無いとき（AI が呼んだとき）は起動だけする。
+#   入るときは SSH_AUTH_SOCK を外す（SSH エージェントをコンテナへ渡さない）
+bin/devpod-up-checked              # 起動だけ
 
-# シェルに入る（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
+# 起動済みで、入るだけのとき（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 
 # 停止
@@ -327,7 +331,7 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
       `compose.yml` の app は Dockerfile の `base` の段で止める＝下記「なぜ以前は docker-compose を使わなかったか」）
 - [ ] named volume（`node_modules` など）がこれまでのものとして見える（`ls /app/node_modules | head`）
 - [ ] ホストの `localhost:8601`（dev server）・`localhost:8787`（autopilot のモニター）に転送される
-- [ ] `env -u SSH_AUTH_SOCK devpod ssh` で入れて、`claude` が動く。Remote Control で別の端末からつながる
+- [ ] `bin/devpod-up-checked --ssh`（または `env -u SSH_AUTH_SOCK devpod ssh`）で入れて、tmux の `work` セッションに入り、`claude` が動く。Remote Control で別の端末からつながる
 - [ ] `devcontainer.json` の `mounts`・`remoteEnv`・`containerEnv` が compose の形でも効く（`~/.gitconfig`・
       `~/.config/smalruby-bot` が read-only で見え、`bin/bot-token --whoami` が通る。`echo "$GH_TOKEN" | head -c 4` が空でない）
 - [ ] `iptables -F` が `Operation not permitted`、`curl --noproxy '*' -m 5 https://example.com` が失敗、

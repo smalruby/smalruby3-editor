@@ -18,17 +18,30 @@
 # （~/.config/smalruby-gh/container-token）にする。人間の普段のトークン（`gh auth token`）は渡さない。
 #
 # Usage:
-#   bin/devpod-up-checked [--workspace <共有の checkout>] [devpod up の引数...]
+#   bin/devpod-up-checked [--workspace <共有の checkout>] [--ssh | --ssh=force] [devpod up の引数...]
 #     既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
+#     --ssh:       起動したら `env -u SSH_AUTH_SOCK devpod ssh <workspace の名前>` で入る。
+#                  すでに起動していれば devpod up をしない（確かめも要らない。initialize.sh は走らない）。
+#                  すでに別の端末から入っていれば（コンテナの tmux にクライアントがいれば）何もしない。
+#                  端末が無いとき（AI が呼んだとき）は入らずに終える。
+#     --ssh=force: すでに入っていても、もう 1 つ入る。
+#     workspace の名前は devpod と同じ決め方（ディレクトリ名を小文字にし、英数字と - だけにする）。
+#     devpod up の引数に --id <名前> があれば、それを使う。
 #
 # 手順の正は .claude/rules/host-handoff.md の「ホスト用の clone」。
 set -euo pipefail
 
 WORKSPACE=""
+SSH_MODE=""
+WS_ID=""
 UP_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --workspace) WORKSPACE="$2"; shift ;;
+        --ssh) SSH_MODE=on ;;
+        --ssh=force) SSH_MODE=force ;;
+        --id) WS_ID="$2"; UP_ARGS+=("$1" "$2"); shift ;;
+        --id=*) WS_ID="${1#--id=}"; UP_ARGS+=("$1") ;;
         *) UP_ARGS+=("$1") ;;
     esac
     shift
@@ -48,6 +61,50 @@ fail() {
 WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
 HC_REAL=$(cd "${HOST_CLONE}" && pwd -P)
 [[ "${WS_REAL}" != "${HC_REAL}" ]] || fail "ホスト用の clone から実行する（共有の checkout の中では動かさない）"
+
+# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）
+unset SSH_AUTH_SOCK
+
+# devpod の workspace の名前（devpod の pkg/workspace/id.go の ToID と同じ決め方）
+if [[ -z "${WS_ID}" ]]; then
+    WS_ID=$(basename "${WS_REAL}" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9_-]/-/g' -e 's/[^0-9a-z-]//g')
+    WS_ID="${WS_ID:0:48}"
+    WS_ID=$(printf '%s' "${WS_ID}" | sed -e 's/^-*//' -e 's/-*$//')
+fi
+
+has_tty() { [[ -t 0 && -t 1 ]]; }
+
+# --ssh で入る。すでに入っていれば（--ssh=force でなければ）何もしない。
+# 入っているかは、コンテナの中の tmux に付いているクライアントの数で見る（.bash_profile が
+# devpod ssh のログインを tmux の work セッションに入れる）。ホストの `devpod ssh` のプロセスで見ないのは、
+# devpod のポートの転送や VS Code などの接続と見分けにくいため。
+enter_workspace() {
+    # 入るときは GH_TOKEN を渡さない（コンテナの GH_TOKEN は devpod up のときに渡したもの。
+    # 呼び出し元のシェルの GH_TOKEN が人間の普段のトークンのこともある）
+    unset GH_TOKEN
+    if [[ "${SSH_MODE}" == on ]]; then
+        local clients
+        clients=$(devpod ssh "${WS_ID}" --command 'tmux list-clients 2>/dev/null | wc -l' 2>/dev/null | tr -dc '0-9')
+        if [[ "${clients:-0}" -gt 0 ]]; then
+            echo "devpod-up-checked: すでに ssh で接続しています（接続済みです）: ${WS_ID}"
+            exit 0
+        fi
+    fi
+    if ! has_tty; then
+        echo "devpod-up-checked: 起動した（端末が無いので入らない）: ${WS_ID}"
+        exit 0
+    fi
+    echo "devpod-up-checked: devpod ssh ${WS_ID}"
+    exec devpod ssh "${WS_ID}"
+}
+
+if [[ -n "${SSH_MODE}" ]]; then
+    STATE=$(devpod status "${WS_ID}" --output json 2>/dev/null | grep -o '"state":"[A-Za-z]*"' | cut -d'"' -f4 || true)
+    if [[ "${STATE}" == Running ]]; then
+        echo "devpod-up-checked: すでに起動している（devpod up をしない）: ${WS_ID}"
+        enter_workspace
+    fi
+fi
 
 # 1) 追跡されたファイルを origin/develop と比べる（共有の checkout の .git は信用しないので、
 #    ホスト用の clone の git だけを使う）
@@ -97,8 +154,9 @@ if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/
 fi
 export GH_TOKEN
 
-# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）
-unset SSH_AUTH_SOCK
-
 echo "devpod-up-checked: 確かめた。devpod up ${WORKSPACE}"
-exec devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
+if [[ -z "${SSH_MODE}" ]]; then
+    exec devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
+fi
+devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
+enter_workspace

@@ -115,23 +115,32 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 ```bash
 cd path/to/smalruby3-editor-host
 git pull -q origin develop
-bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
+bin/devpod-up-checked --ssh        # 起動して入る。既定の workspace は、同じ親ディレクトリの smalruby3-editor
 ```
 
+- `--ssh`: 起動したら `env -u SSH_AUTH_SOCK devpod ssh <workspace の名前>` で入る。名前は workspace のディレクトリ名から決める。
+  - すでに起動していれば `devpod up` をしない（確かめも要らない。`initialize.sh` はホストで走らない）。
+  - すでに別の端末から入っていれば（コンテナの tmux にクライアントがいれば）、「すでに ssh で接続しています」とだけ出して終える。
+  - `--ssh=force` は、入っていても、もう 1 つ入る（同じ `work` セッションを 2 つの画面で共有する）。
+  - 端末が無いとき（AI が呼んだとき）は、入らずに「起動した」とだけ出して終える。
+- `--ssh` を付けなければ、起動だけする。
+
 ### 3. tmux で入って作業
+
+起動済みで、入るだけのとき:
 
 ```bash
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 ```
 
-**`env -u SSH_AUTH_SOCK` を必ず付ける。** devpod は SSH エージェントを既定でコンテナへ転送する。
+**`env -u SSH_AUTH_SOCK` を必ず付ける**（`bin/devpod-up-checked --ssh` は自分で外す）。 devpod は SSH エージェントを既定でコンテナへ転送する。
 付けないと、コンテナの中の root（autopilot の worker を含む）が、ホストの SSH 鍵で GitHub への push や
 ほかのサーバーへのログインができてしまう（git は `GH_TOKEN` と Bot で動くので、外しても困らない）。
 コンテナの中で `echo "$SSH_AUTH_SOCK"; ssh-add -l` が何も返さないことを確かめる。
 `bin/devpod-up-checked` は `devpod up` の前に自分で外している。
 
 SSH ログイン時に `.bash_profile` の自動アタッチ設定が働き、`work` セッションに
-入る（なければ新規作成）。`-- bash -lc 'tmux ...'` は TTY が割り当てられないため
+入る（なければ新規作成）。devpod ssh は `SSH_TTY` を設定しないので、端末があり、親が devpod の ssh-server のときに入る。`-- bash -lc 'tmux ...'` は TTY が割り当てられないため
 tmux が起動しない。
 
 container 内で:
@@ -219,10 +228,10 @@ bin/sync-worktree-env
 cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 # 必要なら mounts を編集
 
-# 4. devpod 起動（ホスト用の clone から。--workspace でこの worktree を指す）
-(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
+# 4. devpod を起動して入る（ホスト用の clone から。--workspace でこの worktree を指す）
+(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature> --ssh)
 
-# 5. tmux で入る
+# 5. 起動済みで、入るだけのとき
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor-<feature>
 
 # 6. 初回 Claude ログイン (worktree ごとに必要)
