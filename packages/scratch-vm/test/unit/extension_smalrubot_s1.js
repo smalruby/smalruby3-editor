@@ -541,12 +541,187 @@ test('Smalrubot S1 Blocks', (t) => {
             motors: { M1: { direction: 'stop', speed: 50 }, M2: { direction: 'stop', speed: 50 } },
             servo: { D10: { degree: 90, calibration: 0 } },
             sensors: { A2: 0, A4: 0, A5: 0, A6: 0, A7: 0 },
+            layout: {
+                leds: { left: 'A0', right: 'A1' },
+                motors: { left: 'M1', right: 'M2' },
+                servo: 'D10',
+                sensors: { touch: 'A2', irLeft: 'A4', irRight: 'A5', light: 'A6', sound: 'A7' },
+            },
         };
         st.same(blocks.getPracticeBoardState(), expected);
         st.same(runtime.studuinoPracticeBoardState, expected, 'the latest state is kept on the runtime');
         st.equal(SmalrubotS1Blocks.PRACTICE_BOARD_STATE_EVENT, PRACTICE_EVENT);
         st.equal(blocks.isConnected(), false);
         st.end();
+    });
+
+    // #2816 (M3): the normal blocks and the practice board use the port settings.
+    const CUSTOM_PORTS = {
+        M1: 'dc_motor',
+        D9: 'servo_motor',
+        A1: 'light_sensor',
+        A2: 'touch_sensor',
+        A3: 'led',
+        A4: 'ir_photoreflector',
+        A5: 'led',
+    };
+    const withCustomPorts = (runtime) => {
+        runtime.extensionStorage = { smalrubotS1: { version: 1, mode: 'normal', ports: CUSTOM_PORTS } };
+        return runtime;
+    };
+
+    t.test('port settings: the practice board shows the assigned ports', (st) => {
+        const blocks = new SmalrubotS1Blocks(withCustomPorts(createRecordingRuntime()));
+        const state = blocks.getPracticeBoardState();
+        st.same(state.leds, { A3: false, A5: false });
+        st.same(Object.keys(state.motors), ['M1']);
+        st.same(Object.keys(state.servo), ['D9']);
+        st.same(state.sensors, { A2: 0, A4: 0, A1: 0 });
+        st.same(state.layout.sensors, { touch: 'A2', irLeft: 'A4', irRight: null, light: 'A1', sound: null });
+        st.end();
+    });
+
+    t.test('port settings: the blocks use the assigned ports on the practice board', (st) => {
+        const blocks = new SmalrubotS1Blocks(withCustomPorts(createRecordingRuntime()));
+        blocks.setPracticeSensorValue('A1', 300);
+        blocks.setPracticeSensorValue('ir_a4', 500);
+        return blocks
+            .turnLedOn({ POSITION: 'left' })
+            .then(() => blocks.turnLedOn({ POSITION: 'right' }))
+            .then(() => {
+                st.same(blocks.getPracticeBoardState().leds, { A3: true, A5: true });
+                blocks.action({ ACTION: 'forward' });
+                st.equal(blocks.getPracticeBoardState().motors.M1.direction, 'normal');
+                st.notOk(blocks.getPracticeBoardState().motors.M2, 'M2 has no DC motor');
+                return blocks.getSensorValue({ POSITION: 'light' });
+            })
+            .then((light) => {
+                st.equal(light, 300);
+                return blocks.getSensorValue({ POSITION: 'ir_a4' });
+            })
+            .then((ir) => {
+                st.equal(ir, 500);
+                return blocks.getSensorValue({ POSITION: 'sound' });
+            })
+            .then((sound) => {
+                st.equal(sound, 0, 'a sensor that is not assigned reads 0');
+                const ports = blocks.getCommandLog().map((entry) => `${entry.kind}:${entry.port}`);
+                st.ok(ports.includes('led:A3'), 'the record uses the assigned LED port');
+                st.ok(ports.includes('motor:M1'));
+                st.notOk(ports.includes('motor:M2'), 'no record for a motor that is not assigned');
+                st.ok(ports.includes('sensorRead:A1'));
+                st.notOk(
+                    ports.some((p) => p.startsWith('sensorRead:A7')),
+                    'no record for a sensor that is not assigned',
+                );
+                st.end();
+            });
+    });
+
+    t.test('port settings: the sensor menu shows the assigned ports', (st) => {
+        const blocks = new SmalrubotS1Blocks(withCustomPorts(createMockRuntime()));
+        const items = blocks.getInfo().menus.sensorPositions.items;
+        const text = (value) => items.find((item) => item.value === value).text;
+        st.equal(text('light'), 'light sensor (A1)');
+        st.equal(text('ir_a4'), 'infrared sensor (photoreflector) (A4)');
+        st.equal(text('ir_a5'), 'infrared sensor (photoreflector) (-)');
+        st.equal(text('sound'), 'sound sensor (-)');
+        const defaults = new SmalrubotS1Blocks(createMockRuntime()).getInfo().menus.sensorPositions.items;
+        st.equal(
+            defaults.find((item) => item.value === 'light').text,
+            'light sensor (A6)',
+            'the default is as before',
+        );
+        st.end();
+    });
+
+    t.test('port settings: a change is shown on the practice board and refreshes the menus', (st) => {
+        const handlers = {};
+        const runtime = createRecordingRuntime();
+        runtime.on = (event, handler) => {
+            (handlers[event] = handlers[event] || []).push(handler);
+        };
+        let refreshed = 0;
+        runtime.requestToolboxExtensionsUpdate = () => refreshed++;
+        const blocks = new SmalrubotS1Blocks(runtime);
+        withCustomPorts(runtime);
+        handlers.STUDUINO_SETTINGS_CHANGED.forEach((handler) => handler());
+        st.same(blocks.getPracticeBoardState().leds, { A3: false, A5: false });
+        st.same(runtime.studuinoPracticeBoardState.leds, { A3: false, A5: false }, 'the new state is sent');
+        st.equal(refreshed, 1);
+        st.end();
+    });
+
+    t.test('port settings: a project read in with other ports is used without the change event', (st) => {
+        const handlers = {};
+        const runtime = createRecordingRuntime();
+        runtime.on = (event, handler) => {
+            (handlers[event] = handlers[event] || []).push(handler);
+        };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const written = connectWithRecordingWriter(blocks);
+        // The extension stays loaded; the new project replaces extensionStorage directly (sb3.deserialize).
+        withCustomPorts(runtime);
+        handlers.PROJECT_LOADED.forEach((handler) => handler());
+        st.same(blocks.practiceBoard.getState().leds, { A3: false, A5: false }, 'the practice board follows');
+        return Promise.resolve()
+            .then(() => new Promise((resolve) => setTimeout(resolve, 0)))
+            .then(() => {
+                st.ok(written.includes('!2503001.'), 'the connected board gets A3 ready as an LED');
+                written.length = 0;
+                handlers.PROJECT_LOADED.forEach((handler) => handler());
+                return new Promise((resolve) => setTimeout(resolve, 0));
+            })
+            .then(() => {
+                st.same(written, [], 'the same ports again are not made ready again');
+                st.end();
+            });
+    });
+
+    t.test('port settings: the real board uses the assigned ports', (st) => {
+        const blocks = new SmalrubotS1Blocks(withCustomPorts(createRecordingRuntime()));
+        const written = connectWithRecordingWriter(blocks);
+        return blocks.smalrubot
+            .initPorts()
+            .then(() => {
+                st.same(written, [
+                    '!2200000.', // DC motor M1
+                    '!2304000.', // servo D9
+                    '!2501003.', // A1 light sensor
+                    '!2502007.', // A2 touch sensor
+                    '!2503001.', // A3 LED
+                    '!2504005.', // A4 IR photoreflector
+                    '!2505001.', // A5 LED
+                ]);
+                written.length = 0;
+                return blocks.turnLedOn({ POSITION: 'left' });
+            })
+            .then(() => {
+                st.same(written, ['!5103001.'], 'the left LED is A3');
+                written.length = 0;
+                return blocks.smalrubot.action('forward');
+            })
+            .then(() => {
+                st.same(written, ['!4200128.', '!4300000.'], 'only M1 has a DC motor');
+                written.length = 0;
+                return blocks.smalrubot.bendArm(45);
+            })
+            .then(() => {
+                st.same(written, ['!4404045.'], 'the arm is D9');
+                written.length = 0;
+                return blocks.smalrubot.getSensorValue('light');
+            })
+            .then((value) => {
+                st.equal(value, 77);
+                st.same(written, ['!6201000.'], 'the light sensor is A1');
+                written.length = 0;
+                return blocks.smalrubot.getSensorValue('sound');
+            })
+            .then((value) => {
+                st.equal(value, 0);
+                st.same(written, [], 'a sensor that is not assigned is not read');
+                st.end();
+            });
     });
 
     t.test('practice board: LEDs turn on and off', (st) => {
