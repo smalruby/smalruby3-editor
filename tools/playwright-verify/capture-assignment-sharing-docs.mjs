@@ -173,7 +173,9 @@ const openMine = async () => {
         const buttons = Array.from(document.querySelectorAll('[data-testid^="shared-catalog-open-"]'));
         return buttons.find((b) => b.textContent.includes(title)) || null;
     }, TITLE);
-    await button.asElement().click();
+    const element = button.asElement();
+    if (!element) throw new Error(`own post "${TITLE}" is not in the list`);
+    await element.click();
     await page.waitForSelector(tid('shared-detail-more-menu'), { timeout: 20000 });
 };
 
@@ -275,6 +277,13 @@ try {
     // 0104: 取り込んだあと（左下のトーストと授業のタブ）。
     await page.click(tid('shared-detail-import'));
     await page.waitForSelector(tid('shared-import-success'), { timeout: 30000 });
+    // The toast comes before the class list is read again, so wait for the imported row
+    // (the new class had one assignment) to show on the board.
+    await page.waitForFunction(
+        () => document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"]').length >= 2,
+        null,
+        { timeout: 30000 },
+    );
     await page.mouse.move(WIDTH - 10, 10);
     await record('0104-imported', null);
     await page.click(tid('shared-import-success-close')).catch(() => {});
