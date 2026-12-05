@@ -300,6 +300,17 @@ test('the proxy is locked down and gets the personal list read-only', () => {
     assert.doesNotMatch(composeBlock('services', 'app'), /smalruby-devcontainer\/proxy|\/etc\/squid/);
 });
 
+test('the dev container image stops before the stage that copies repository files', () => {
+    // devpod は features を足すとき、build の context を devcontainer.json のあるディレクトリ（.devcontainer/）に
+    // するので、リポジトリのファイルを COPY する段まで作ると "not found" で落ちる。
+    assert.match(composeBlock('services', 'app'), /\n {6}target: base$/m);
+    const dockerfile = read(path.join(ROOT, 'Dockerfile'));
+    const stages = [...dockerfile.matchAll(/^FROM \S+ AS (\S+)$/gm)].map(m => m[1]);
+    assert.deepEqual(stages, ['base', 'app']);
+    const base = dockerfile.slice(0, dockerfile.indexOf('\nFROM base AS app'));
+    assert.doesNotMatch(base, /^(COPY|ADD) /m, 'the base stage must not read files from the build context');
+});
+
 test('the shared named volumes stay external with their current names', () => {
     for (const [key, name] of [
         ['node_modules', 'smalruby3-editor_smalruby3-editor_node_modules'],
@@ -320,6 +331,7 @@ test('devcontainer.json.example uses the compose file and drops the in-container
     assert.equal(json.workspaceFolder, '/app');
     assert.deepEqual(json.forwardPorts, [8601, 8787]);
     assert.equal(json.build, undefined);
+    assert.equal(json.dockerFile, undefined);
     assert.equal(json.runArgs, undefined);
     assert.equal(json.capAdd, undefined);
     assert.equal(json.privileged, undefined);
@@ -332,4 +344,10 @@ test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 4
     assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "git@github\.com:"$/m);
     assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "ssh:\/\/git@github\.com\/"$/m);
     assert.match(post, /https:\/\/\\1\.debian\.org/);
+});
+
+test('post-create.sh seeds the writable Claude settings from the read-only host copy only once', () => {
+    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
+    assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
+    assert.match(read(EXAMPLE), /target=\/root\/\.claude\/settings\.host\.json,type=bind,readonly/);
 });

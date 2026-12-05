@@ -20,6 +20,10 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      # Dockerfile の base の段で止める（entrypoint.sh を COPY する app の段は使わない）。devpod は features を
+      # 足すとき、build の context をリポジトリ直下ではなく .devcontainer/ にするので、リポジトリのファイルを
+      # COPY すると "not found" で落ちる。entrypoint は下で上書きするので、entrypoint.sh は要らない。
+      target: base
     # イメージの ENTRYPOINT（/app/entrypoint.sh。ビルドして dev server を起動する）は使わず、
     # 長く生きるだけにする（devcontainer.json の旧 overrideCommand と同じ）。
     entrypoint: ['/bin/sh', '-c', "trap 'exit 0' TERM; sleep infinity & wait"]
