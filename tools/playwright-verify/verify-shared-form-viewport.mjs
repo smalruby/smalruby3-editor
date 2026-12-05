@@ -4,13 +4,15 @@
 // 全体公開を選んだ直後（「詳しい設定」は閉じて始まる）と、開いたとき（ボタンの行が下に固定されて
 // 見えるか）を測る。続けて、限定公開で共有した投稿を「みんなの課題に公開する」で広げるフォーム
 // （#3013 R11）も測り、測ったら取り下げる。全体公開の共有はしない。
+// 「詳しい設定」を開いたときに、https でない補足資料の URL で欄の文と枠が赤くなるか（#3015）も確かめる。
 // 最後に、作ったクラス（と前に失敗した実行で残った同じ頭のクラス）をアーカイブする。
 //
 // Requires the dev server + the stg classroom API (DEV_BYPASS_TOKEN in .env).
 //
 //   node verify-shared-form-viewport.mjs
 //
-// Env: HEADLESS / CHANNEL / BASE_URL / LOCALE (default ja-JP) / SHOT (docs screenshot path)
+// Env: HEADLESS / CHANNEL / BASE_URL / LOCALE (default ja-JP) / SHOT (docs screenshot path) /
+//      SHOT_URL_ERROR (screenshot of the URL input error)
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -254,6 +256,55 @@ try {
         path: resolve(SHOTS, "shared-form-1300x600-advanced.png"),
     });
 
+    // 入力の誤り（#3015）: https でない URL で、欄の下の文と欄の枠が赤（$color-error = #c62828）になり、
+    // aria-invalid / aria-describedby が付く。https に直すと元に戻る。
+    const urlState = () =>
+        page.evaluate(() => {
+            const input = document.querySelector(
+                '[data-testid="shared-form-url"]',
+            );
+            const error = document.querySelector(
+                '[data-testid="shared-form-url-error"]',
+            );
+            const summary = document.querySelector(
+                '[data-testid="shared-form-advanced-summary-url-error"]',
+            );
+            const describedBy = input.getAttribute("aria-describedby");
+            return {
+                invalid: input.getAttribute("aria-invalid"),
+                describesError: Boolean(
+                    error && describedBy && error.id === describedBy,
+                ),
+                border: getComputedStyle(input).borderTopColor,
+                errorColor: error ? getComputedStyle(error).color : null,
+                summaryColor: summary ? getComputedStyle(summary).color : null,
+            };
+        });
+    const ERROR_RED = "rgb(198, 40, 40)";
+    await page.fill(tid("shared-form-url"), "http://example.com");
+    await sleep(200);
+    const urlBad = await urlState();
+    log("url error:", JSON.stringify(urlBad));
+    await page.screenshot({
+        path:
+            process.env.SHOT_URL_ERROR ||
+            resolve(SHOTS, "shared-form-1300x600-url-error.png"),
+    });
+    await page.fill(tid("shared-form-url"), "https://example.com");
+    await sleep(200);
+    const urlGood = await urlState();
+    log("url fixed:", JSON.stringify(urlGood));
+    await page.fill(tid("shared-form-url"), "");
+    const urlErrorOk =
+        urlBad.invalid === "true" &&
+        urlBad.describesError &&
+        urlBad.border === ERROR_RED &&
+        urlBad.errorColor === ERROR_RED &&
+        urlBad.summaryColor === ERROR_RED &&
+        urlGood.invalid === null &&
+        urlGood.border !== ERROR_RED &&
+        urlGood.errorColor === null;
+
     // 限定公開で共有し、自分の投稿から「みんなの課題に公開する」を開く（#3013 R11）。
     await page.click(tid("classroom-share-mode-limited"));
     await page.click(tid("classroom-share-limited-submit"));
@@ -321,7 +372,12 @@ try {
             ? "R6 OK (broaden a limited post)"
             : "R6 NG (broaden a limited post)",
     );
-    ok = closedOk && openOk && broadenOk;
+    log(
+        urlErrorOk
+            ? "input error OK (red text and frame, aria; back after https)"
+            : "input error NG",
+    );
+    ok = closedOk && openOk && broadenOk && urlErrorOk;
 } catch (e) {
     log("ERROR:", e.message);
     await page

@@ -59,6 +59,15 @@ $color-highlight-background: #fff59d;
    淡いオレンジの地と文字。赤は使わない（クラス管理の R4）。文字は地に 7:1 以上 */
 $color-confirm-background: hsla(35, 90%, 55%, 0.12);
 $color-confirm-text: hsla(30, 60%, 30%, 1);
+/* 入力の誤り（バリデーションのエラー・#3015）: 欄の下のエラーの文と、誤りのある入力欄の枠の赤。
+   操作が失敗して対処が要るときの 1 行のエラーの文（.error-text など）にも使う。
+   入力の誤りは確定できない（いま直す必要がある）ので赤を使う（クラス管理の R4）。白に 5.6:1・エラーの囲みの地に 5.1:1 */
+$color-error: #c62828;
+/* エラーの囲み（classroom-modal.css の .error-box・参加できなかったときなど）の地・枠・見出し。
+   見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない */
+$color-error-background: #fff1f2;
+$color-error-border: #f2a7ac;
+$color-error-strong: #a1121b;
 /* 白い文字を載せるオレンジの塗り（退室依頼の［承認］）。上流の $error-primary（#FF8C1A）は
    白に 2.3:1 で読めないので、同じ色相の濃いほう（#B35900・白に 4.8:1） */
 $color-attention-action: #b35900;
