@@ -8,11 +8,12 @@
  * - 上に問い（「〜しますか？」）、下に何が起きるかの説明（children）、右下に［キャンセル］と決める方。
  * - 決める方は主ボタン。取り消せない削除は赤（`confirmVariant="danger"`・R4）。
  * - 決める方にはじめからフォーカス。Esc と［キャンセル］で閉じる（Esc は後ろのモーダルへ届けない）。
+ *   閉じたら、開いたボタンへフォーカスを戻す。
  * - `confirmHref` を渡すと、決める方は新しいタブで開くリンクになり、外部リンクのアイコンが付く。
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { BUTTON_VARIANT_STYLE_KEYS } from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ExternalLinkIcon from './external-link-icon.jsx';
@@ -50,19 +51,31 @@ const ClassroomConfirmDialog = ({
 }) => {
     const titleId = useId();
     // React's autoFocus skips links, so the deciding button (a link with confirmHref) is focused here.
+    // When the dialog closes, the focus goes back to what opened it (when that is still on the page).
     const confirmRef = useRef(null);
     useEffect(() => {
+        const opener = document.activeElement;
         if (confirmRef.current) confirmRef.current.focus();
+        return () => {
+            if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') {
+                opener.focus();
+            }
+        };
     }, []);
-    const handleKeyDown = useCallback(
-        (e) => {
+    // Escape closes only this dialog, wherever the focus is (also after a click on the backdrop):
+    // caught on document in the capture phase and stopped, so the classroom modal behind never
+    // sees it (the same way as teacher-projection-view.jsx).
+    useEffect(() => {
+        const handleKey = (e) => {
             if (e.key !== 'Escape') return;
-            // Only this dialog closes: the classroom modal behind must not see the key.
+            e.stopImmediatePropagation();
             e.stopPropagation();
+            e.preventDefault();
             if (!isLoading) onCancel();
-        },
-        [isLoading, onCancel],
-    );
+        };
+        document.addEventListener('keydown', handleKey, true);
+        return () => document.removeEventListener('keydown', handleKey, true);
+    }, [isLoading, onCancel]);
     const confirmClassName = styles[BUTTON_VARIANT_STYLE_KEYS[confirmVariant]];
     return (
         <div className={styles.confirmDialogBackdrop}>
@@ -72,7 +85,6 @@ const ClassroomConfirmDialog = ({
                 className={styles.confirmDialog}
                 data-testid={testId}
                 role="dialog"
-                onKeyDown={handleKeyDown}
             >
                 <h3 className={styles.confirmDialogTitle} id={titleId}>
                     {title}

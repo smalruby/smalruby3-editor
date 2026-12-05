@@ -5,7 +5,7 @@
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
-import React from 'react';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import ClassroomConfirmDialog from '../../../src/components/classroom-modal/classroom-confirm-dialog.jsx';
 
@@ -63,6 +63,52 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape' });
         expect(onCancel).toHaveBeenCalledTimes(2);
         expect(onOuterKeyDown).not.toHaveBeenCalled();
+    });
+
+    test('Escape closes only the dialog even when the focus has left it (e.g. a click on the backdrop)', () => {
+        const { onCancel } = renderDialog();
+        const behind = jest.fn();
+        document.addEventListener('keydown', behind);
+        try {
+            document.body.focus();
+            fireEvent.keyDown(document.body, { key: 'Escape' });
+            expect(onCancel).toHaveBeenCalledTimes(1);
+            expect(behind).not.toHaveBeenCalled();
+        } finally {
+            document.removeEventListener('keydown', behind);
+        }
+    });
+
+    test('after it closes, the focus goes back to the button that opened it', () => {
+        const Opener = () => {
+            const [open, setOpen] = useState(false);
+            return (
+                <IntlProvider locale="en">
+                    <button data-testid="opener" type="button" onClick={() => setOpen(true)}>
+                        {'Supplement'}
+                    </button>
+                    {open ? (
+                        <ClassroomConfirmDialog
+                            cancelLabel="Cancel"
+                            cancelTestId="dlg-cancel"
+                            confirmLabel="Open"
+                            confirmTestId="dlg-confirm"
+                            testId="dlg"
+                            title="Open an external site?"
+                            onCancel={() => setOpen(false)}
+                            onConfirm={() => setOpen(false)}
+                        />
+                    ) : null}
+                </IntlProvider>
+            );
+        };
+        render(<Opener />);
+        byTestId('opener').focus();
+        fireEvent.click(byTestId('opener'));
+        expect(byTestId('dlg-confirm')).toHaveFocus();
+        fireEvent.click(byTestId('dlg-cancel'));
+        expect(byTestId('dlg')).toBeNull();
+        expect(byTestId('opener')).toHaveFocus();
     });
 
     test('while a request is in flight both buttons are disabled and Escape does nothing', () => {
