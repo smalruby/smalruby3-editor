@@ -3,6 +3,7 @@ import bindAll from 'lodash.bindall';
 import PropTypes from 'prop-types';
 import React from 'react';
 import { connect } from 'react-redux';
+import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { NullRubyToBlocksConverter, targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { showAlertWithTimeout } from '../reducers/alerts';
 import { activateTab, JAPANESE_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab';
@@ -75,6 +76,9 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 converter.apply = async (...args) => {
                     const applied = await originalApply(...args);
                     this.props.convertedRubyCodeState();
+                    // The lessons count "edited in the Ruby tab and run" (Issue #3042): the
+                    // program written in Japanese is not the Ruby tab.
+                    if (!this.props.dnclMode) emitRubyEditApplied(this.props.vm);
                     return applied;
                 };
                 return converter;
