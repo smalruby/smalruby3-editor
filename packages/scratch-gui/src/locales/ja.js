@@ -2513,6 +2513,7 @@ export default {
     'gui.rubyRuntimeWarnings.listLength': '{value}（{count} 個）',
     'gui.rubyRuntimeWarnings.callerAt': '{code}　{line} 行',
     'gui.rubyRuntimeWarnings.callersOmitted': '… ほかに {count} 回の呼び出し',
+    'gui.rubyRuntimeWarnings.badge': '実行時の警告 {count} 回',
     'gui.rubyRuntimeWarning.aString': '文字列',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'Ruby では負の添字は後ろから数えます（{example} は最後の{kind, select, string {文字} other {要素}}）が、スモウルビーでは後ろから数えません。',
