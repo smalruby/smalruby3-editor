@@ -575,8 +575,9 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    `topic/autopilot-epic-<EPIC>`・`releaseTopicBranchName`）。子の本文に `autopilot-base:` があるか、同じ名前のブランチが
    もうリモートにあれば作らない。作るのは Bot（`bin/bot-git push origin origin/develop:refs/heads/<topic>`）。直しの子の本文に
    その topic を書くので、それ以降の round と daemon の `epicTopicBranch` はその子から topic を取れ、直しが topic にマージされると
-   daemon が topic → develop の draft の PR を作る。round 1 の観点のプレビューは develop のもの（topic → develop の PR が無いので
-   `release-page-render` の `--pr` は省く）のままで、次の round から topic のものになる。直しは同じ EPIC の sub-issue にする
+   daemon が topic → develop の draft の PR を作る。push が失敗してリモートにも無いときは、sub-issue を作らずにエラーで止まる
+   （無いブランチを base にした子は worktree を作れないため）。round 1 の観点にはプレビューが無い（topic → develop の PR が無く、
+   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。直しは同じ EPIC の sub-issue にする
    （フォローアップの EPIC は作らない）。
    作った子が全部済むと、1. から次の round になる。全部 OK なら topic → develop の PR の本文を更新して 🙋 で人間に返す。
    受けたことは `<!-- autopilot-release-result round=N -->` で残す。

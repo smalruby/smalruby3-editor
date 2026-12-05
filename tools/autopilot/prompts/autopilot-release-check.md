@@ -218,12 +218,20 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    echo "$TOPIC_PLAN"
    TOPIC=$(echo "$TOPIC_PLAN" | jq -r .topic)
    # action が create のときだけ作る（existing = 子の autopilot-base にある・remote = もうリモートにある。二重に作らない）
-   [ "$(echo "$TOPIC_PLAN" | jq -r .action)" = create ] && bin/bot-git push origin "origin/develop:refs/heads/$TOPIC"
+   if [ "$(echo "$TOPIC_PLAN" | jq -r .action)" = create ]; then
+     bin/bot-git push origin "origin/develop:refs/heads/$TOPIC" \
+       || git ls-remote --exit-code --heads origin "$TOPIC" >/dev/null \
+       || echo "TOPIC_PUSH_FAILED"
+   fi
    ```
 
+   - **`TOPIC_PUSH_FAILED` が出たら**（push が失敗し、リモートにも無い）、sub-issue を作らずに止まる:
+     `{"signal":"error","error":"topic <TOPIC> を develop から作れなかった","recoverable":true}` + `AUTOPILOT_ERROR`。
+     無いブランチを `autopilot-base:` にした sub-issue を作ると、その子の worktree を作れずに止まるため。
    - 作ったら、5. の結果のコメントに「topic `<TOPIC>` を develop から作った」と書く。topic → develop の draft の PR は、
      直しの子が topic にマージされたときに daemon が作る（`applyEpicTopicPrs`）。このフェーズでは作らない。
-   - 確認の観点の round 1 のプレビューは develop のもの（topic が無かったため）のままでよい。次の round からは topic のものになる。
+   - round 1 の観点にはプレビューが無いままでよい（topic → develop の PR が無く、変更はもう develop に入っている・1. の 1.）。
+     次の round からは topic のプレビューになる。
    - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
 3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
    - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
