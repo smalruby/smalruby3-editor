@@ -842,6 +842,7 @@ export default {
     'gui.classroom.shared.reportReasonLabel': '通報の理由',
     'gui.classroom.shared.reportReasonHint': '（必須・200字まで）',
     'gui.classroom.shared.importedOpen': '課題を開く',
+    'gui.classroom.toast.close': '閉じる',
     'gui.classroom.shared.hasStarter': 'スタータープロジェクト付き — 取り込むと授業でそのまま使えます。',
     'gui.classroom.shared.urlButton': '補足資料（学習指導案など）',
     'gui.classroom.shared.urlConfirmNote': 'リンク先の内容は投稿者が管理しています。',

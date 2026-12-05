@@ -179,6 +179,15 @@ $space-command-list-row: 0.25rem;
 $size-category-bar: 4px;
 /* クラス管理の確認のダイアログの幅 448px（狭い画面では画面の幅 - 2rem まで縮む・#3000） */
 $size-dialog-width: 28rem;
+/* クラス管理のトースト（操作の結果の知らせ・classroom-toast/classroom-toast.jsx・#3011）。Google Classroom の
+   スナックバーと同じく画面の左下に浮かぶ。画面の端からの余白 24px・幅は 24rem まで（狭い画面では画面の幅 - 2rem）。
+   消えるまでの時間（5 秒・ボタン付きは 10 秒）は JS が持つ（lib/classroom-toast.js） */
+$space-toast-edge: 1.5rem;
+$size-toast-width: 24rem;
+/* トーストの重なり順: クラス管理のモーダル（$z-index-modal 510）と上流のアラート（$z-index-alerts 520）の上 */
+$z-index-toast: 600;
+/* トーストが出るときの動き（下から 0.5rem 浮かび上がる）の時間。動きを減らす設定では動かさない */
+$duration-toast-enter: 0.2s;
 /* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
 $size-touch-target: 2.75rem;
 

@@ -4632,10 +4632,6 @@ $seat-tile-min: 36px;
     font-weight: bold;
 }
 
-.shared-alert-text {
-    flex: 1 1 auto;
-}
-
 /* --- Assignment board (inside a class) --- */
 
 /* クラス名を独立行にしたので、ヘッダーはアクションボタンの折り返し行にする

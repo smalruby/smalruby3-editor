@@ -459,7 +459,13 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     });
 
     test('broadenDone で一覧に完了メッセージが出る (#1110)', () => {
-        renderCatalog(sharedState({ catalogTab: 'mine', broadenDone: true }));
-        expect(byTestId('shared-broaden-done')).toBeInTheDocument();
+        const handleDismissBroaden = jest.fn();
+        renderCatalog(sharedState({ catalogTab: 'mine', broadenDone: true, handleDismissBroaden }));
+        const toast = byTestId('shared-broaden-done');
+        expect(toast).toHaveAttribute('role', 'status');
+        // 操作の結果は左下のトースト (#3011)。✕ で閉じる。
+        expect(toast.parentElement.id).toBe('classroom-toast-region');
+        fireEvent.click(byTestId('shared-broaden-done-close'));
+        expect(handleDismissBroaden).toHaveBeenCalledTimes(1);
     });
 });

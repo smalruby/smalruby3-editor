@@ -130,6 +130,8 @@ const useSharedAssignments = ({
             try {
                 const created = await classroomAPI.importSharedByPasscode(idToken, { passcode, groupId });
                 setLastImported(created);
+                // One result toast at a time: the new one replaces the old (#3011).
+                setBroadenDone(false);
                 setShowPasscodeImport(false);
                 setPasscodeLookup(null);
                 if (loadClassrooms) {
@@ -259,6 +261,8 @@ const useSharedAssignments = ({
             try {
                 const created = await classroomAPI.importSharedAssignment(idToken, sharedId, { groupId });
                 setLastImported(created);
+                // One result toast at a time: the new one replaces the old (#3011).
+                setBroadenDone(false);
                 setShowCatalog(false);
                 setSharedDetail(null);
                 if (loadClassrooms) {
@@ -328,6 +332,7 @@ const useSharedAssignments = ({
                     visibility: 'public',
                 });
                 setBroadenTarget(null);
+                setLastImported(null);
                 setBroadenDone(true);
                 setSharedDetail(null);
                 await loadCatalog({ tab: 'mine' });
@@ -363,6 +368,10 @@ const useSharedAssignments = ({
         },
         [idToken, clearError, showError, handleTeacher401, intl],
     );
+
+    // The result toasts (#3011) call these when they go away (time, ✕ or the button).
+    const handleDismissImported = useCallback(() => setLastImported(null), []);
+    const handleDismissBroaden = useCallback(() => setBroadenDone(false), []);
 
     /** Reset share state (view switch / logout). */
     const resetSharedAssignments = useCallback(() => {
@@ -401,6 +410,7 @@ const useSharedAssignments = ({
         catalogLoading,
         sharedDetail,
         lastImported,
+        handleDismissImported,
         reportSent,
         handleOpenCatalog,
         handleOpenCatalogMine,
@@ -415,6 +425,7 @@ const useSharedAssignments = ({
         handleReportShared,
         broadenTarget,
         broadenDone,
+        handleDismissBroaden,
         handleOpenBroaden,
         handleCloseBroaden,
         handleBroadenShared,
