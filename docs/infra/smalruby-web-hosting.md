@@ -152,9 +152,9 @@ stg のスタックは `smalruby.app` のゾーン（prod のスタックの `Si
 | 名前 | 型 | TTL | いま親に置くか | 内容 |
 |---|---|---|---|---|
 | `_28c9….preview.smalruby.app` | CNAME | 60 | 置く（論理 ID `PreviewCertificateValidationInSiteZone`） | `PreviewCertificate` の DNS 検証。値は定数 `PREVIEW_CERTIFICATE_VALIDATION_RECORD`（`DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンの値を写した） |
-| `preview.smalruby.app` | A / AAAA | — | **置かない** | 親に同じ名前の委任（NS）があるあいだ、Route 53 は同じ名前に A / AAAA を置かせない。委任を消す段（#2881）で、委任を消すのと同じ流れで親に作る（子のゾーンだけにする段はそのあとなので、そこまで待つと引けない時間ができる） |
+| `preview.smalruby.app` | A / AAAA | — | 置く（**CDK の外**） | 委任を消す段（#2881）で、人間が委任の NS の削除と同じ変更バッチで作った。子のゾーンだけにする段（#2883）で stg のスタックに持たせる |
 
-- 親に `preview` の委任があるあいだ、親に置いた `x.preview.smalruby.app` は応答されない（委任が勝つ）ので、いまの配信には何も起きない。
+- 親に `preview` の委任があったあいだは、親に置いた `x.preview.smalruby.app` は応答されなかった（委任が勝つ）。#2881 で委任を消したので、いまは親のレコードが応答する（子のゾーンは #2883 まで残る）。
 - 委任を消す段（#2881）の決め: A / AAAA を親に作れるのは委任の NS を消したあと。CloudFormation では「消す」と「作る」を
   同時に出せず、あいだに `preview.smalruby.app` が引けない時間ができる。そこで、`api` と同じく**人間が 1 つの変更バッチで**
   「`preview.smalruby.app` の NS を DELETE」と「A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）を CREATE」を出す
@@ -295,8 +295,8 @@ aws s3 rm "s3://$BUCKET/index.html"
 | `smalruby.app` | TXT | 1 | 300 | `google-site-verification=...`（Search Console の所有確認） |
 | `_github-pages-challenge-smalruby.smalruby.app` | TXT | 1 | 3600 | GitHub の組織のドメイン検証。**消さない**（`docs/security/github-pages-subdomain-takeover.md`） |
 | `smalruby.app` | CAA | 6 | 3600 | `issue` amazon.com / amazonaws.com / amazontrust.com / awstrust.com / letsencrypt.org、`issuewild ";"` |
-| `api.smalruby.app` | NS | 4 | 900 | API 群のゾーンへの委任（いまの NS のまま） |
-| `preview.smalruby.app` | NS | 4 | 900 | stg の `PreviewHostedZone` への委任（いまの NS のまま） |
+
+`api.smalruby.app` と `preview.smalruby.app` の委任の NS は、ゾーンをまとめる段（#2881）で消した。そのかわりに置いた `api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA（ALIAS）は CDK の外にある（`docs/hosting/README.md` の段 12）。
 
 写さないもの: apex の NS / SOA（Route 53 のものになる）、`everdiary.smalruby.app` A（使っていないことを人間が確かめ、お名前.com からも消した）。ワイルドカードは作らない。
 
