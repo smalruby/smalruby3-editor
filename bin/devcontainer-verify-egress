@@ -13,7 +13,8 @@
 #   3. ホスト用の clone の .devcontainer/verify-egress.sh を `docker exec -i` で app の中で流す
 #      （iptables・プロキシを通さない通信・DNS・ホストとゲートウェイ・プロキシの絞り・SSH のエージェント）。
 #      共有の checkout のスクリプトは使わない（コンテナから書きかえられるため）。
-#   4. devpod ssh で入ったときに SSH のエージェントが転送されないことを確かめる（--id のとき）。
+#   4. devpod ssh（ホストのエージェントを渡さない形）で入ったシェルに、SSH のエージェントが無いことを
+#      確かめる（--id のとき）。
 #   5. 人間が確かめること（Remote Control と、プロキシの拒否のログ）を案内する。
 #
 # Usage:
@@ -56,7 +57,8 @@ APP=""
 for c in $(docker ps -q --filter label=com.docker.compose.service=app); do
     src=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "${c}")
     if [[ "${src}" == "${WS_REAL}" || "${src}" == "${WORKSPACE}" ]]; then
-        [[ -z "${APP}" ]] || fail "${WS_REAL} を /app にマウントした app のコンテナが 2 つ以上ある（${APP} と ${c}）"
+        [[ -z "${APP}" ]] || fail "${WS_REAL} を /app にマウントした app のコンテナが 2 つ以上ある（${APP} と ${c}）
+  旧ワークフローの docker compose up app が動いていれば docker compose stop app で止めてからやり直す"
         APP="${c}"
     fi
 done
@@ -101,21 +103,25 @@ else
     FAILED=1
 fi
 
-# 4) devpod ssh で入ったときに、SSH のエージェントが転送されない
-#    （devpod の SSH_AGENT_FORWARDING を false にしたか。ホストに agent があるときだけ意味がある）
+# 4) devpod ssh で入ったシェルに、SSH のエージェントが無い（--id のとき）。
+#    ホストのエージェントを渡さない形（SSH_AUTH_SOCK を外し、--agent-forwarding=false）で入る。
+#    devpod は既定でエージェントを転送するので、ホストの SSH_AUTH_SOCK を付けたまま試すと、
+#    確かめるつもりでホストの鍵をコンテナに渡してしまう。ここで確かめるのは、コンテナの側
+#    （containerEnv・シェルの設定など）がエージェントのソケットを持ちこんでいないこと。
 if [[ "${SSH_CHECK}" -eq 1 && -n "${DEVPOD_ID}" ]]; then
-    if [[ -n "${SSH_AUTH_SOCK:-}" ]] && command -v devpod >/dev/null 2>&1; then
+    if command -v devpod >/dev/null 2>&1; then
         # 接続の終わりに firewall の都合で出る "Error tunneling" は標準エラーなので捨てる
-        out=$(devpod ssh "${DEVPOD_ID}" --command 'echo "SOCK=${SSH_AUTH_SOCK:-}"; ssh-add -l 2>/dev/null || true' 2>/dev/null || true)
+        out=$(env -u SSH_AUTH_SOCK devpod ssh "${DEVPOD_ID}" --agent-forwarding=false --start-services=false \
+            --command 'echo "SOCK=${SSH_AUTH_SOCK:-}"; ssh-add -l 2>/dev/null || true' </dev/null 2>/dev/null || true)
         if ! grep -q '^SOCK=' <<<"${out}"; then
-            ng "devpod ssh ${DEVPOD_ID} で確かめられなかった"
+            ng "devpod ssh ${DEVPOD_ID} で確かめられなかった（--id が workspace の名前と合っているかを devpod list で確かめる）"
         elif grep -q '^SOCK=.' <<<"${out}" || [[ "$(grep -v '^SOCK=' <<<"${out}" | tr -d '[:space:]')" != "" ]]; then
-            ng "devpod ssh で SSH のエージェントが転送される（devpod context set-options -o SSH_AGENT_FORWARDING=false）"
+            ng "devpod ssh で入ったシェルに SSH のエージェントがある（コンテナの側が SSH_AUTH_SOCK を持ちこんでいる）"
         else
-            ok "devpod ssh で SSH のエージェントが転送されない"
+            ok "devpod ssh で入ったシェルに SSH のエージェントが無い"
         fi
     else
-        echo "skip: devpod ssh のエージェントの確認（ホストに SSH_AUTH_SOCK が無いか、devpod が無い）"
+        echo "skip: devpod ssh の確認（devpod が無い）"
     fi
 fi
 
@@ -129,6 +135,7 @@ devcontainer-verify-egress: すべて ok
 
 人間が確かめること（コンテナの外から自動では確かめられないもの）:
   1. Remote Control で、別の端末（スマホなど）からコンテナの claude につながる。
+     シェルには env -u SSH_AUTH_SOCK devpod ssh で入る（devpod は既定で SSH のエージェントを転送する）。
   2. そのあと、プロキシの拒否のログに Anthropic の名前が出ていない:
        docker logs ${PROXY} 2>&1 | grep TCP_DENIED | grep -Ei 'anthropic|claude'
      出ていたら、その名前を .devcontainer/proxy/allowlist.txt に足す PR を出す（ワイルドカードにしない）。

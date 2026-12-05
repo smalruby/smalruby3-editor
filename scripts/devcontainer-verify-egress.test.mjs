@@ -5,7 +5,7 @@
 // 本物の iptables・curl・dig・docker の代わりに、PATH の先頭に置いた偽のコマンドで試す。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -159,6 +159,38 @@ test('verify-egress.sh fails when an SSH agent is reachable', () => {
     assert.match(r.stdout, /^NG: ssh-add -l/m);
 });
 
+test('verify-egress.sh fails when dig is missing (it cannot check the DNS)', () => {
+    // dig が無いと「引けない」と見えてしまうので、確かめられないものは NG にする。
+    // /usr/bin には本物の dig があるので、使う道具だけを置いた PATH で流す
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-nodig-'));
+    try {
+        const sys = path.join(dir, 'sys');
+        mkdirSync(sys);
+        for (const tool of ['sed', 'tr', 'cut', 'grep', 'find']) {
+            const found = spawnSync('sh', ['-c', `command -v ${tool}`], {encoding: 'utf8'}).stdout.trim();
+            symlinkSync(found, path.join(sys, tool));
+        }
+        const {dig, ...withoutDig} = GOOD;
+        assert.ok(dig);
+        const bin = path.join(dir, 'bin');
+        mkdirSync(bin);
+        for (const [name, body] of Object.entries(withoutDig)) writeExec(bin, name, body);
+        const r = spawnSync('/bin/sh', ['-s'], {
+            input: readFileSync(INNER),
+            encoding: 'utf8',
+            env: {
+                PATH: `${bin}:${sys}`,
+                HTTPS_PROXY: 'http://proxy:3128',
+                VERIFY_EGRESS_AGENT_DIRS: path.join(dir, 'no-agent-here'),
+            },
+        });
+        assert.equal(r.status, 1, r.stdout + r.stderr);
+        assert.match(r.stdout, /^NG: dig example\.com を確かめられない/m);
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+});
+
 // --- ホスト側（bin/devcontainer-verify-egress） ------------------------------------
 
 // 偽の docker。コンテナ・ネットワークの様子を環境変数で決め、exec は手元の sh で流す。
@@ -184,11 +216,12 @@ case "$1" in
     esac ;;
   exec)
     shift; while [ "$1" = -i ]; do shift; done; shift
-    PATH="$FAKE_INNER_PATH" HTTPS_PROXY=http://proxy:3128 VERIFY_EGRESS_AGENT_DIRS=/nonexistent "$@" ;;
+    # 本物の docker exec は、ホストの環境（SSH_AUTH_SOCK など）をコンテナに渡さない
+    env -u SSH_AUTH_SOCK PATH="$FAKE_INNER_PATH" HTTPS_PROXY=http://proxy:3128 VERIFY_EGRESS_AGENT_DIRS=/nonexistent "$@" ;;
 esac
 `;
 
-const runHost = (env = {}) => {
+const runHost = (env = {}, args = ['--no-ssh-check']) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-host-'));
     try {
         const bin = path.join(dir, 'bin');
@@ -199,7 +232,8 @@ const runHost = (env = {}) => {
         writeExec(bin, 'docker', FAKE_DOCKER);
         const ws = path.join(dir, 'smalruby3-editor');
         mkdirSync(ws);
-        return spawnSync(HOST, ['--workspace', ws, '--no-ssh-check'], {
+        if (env.FAKE_DEVPOD !== undefined) writeExec(bin, 'devpod', env.FAKE_DEVPOD);
+        return spawnSync(HOST, ['--workspace', ws, ...args], {
             encoding: 'utf8',
             env: {
                 PATH: `${bin}:/usr/bin:/bin`,
@@ -239,6 +273,54 @@ test('devcontainer-verify-egress fails when no proxy container is running', () =
 
 test('devcontainer-verify-egress fails when the app container of the workspace is not found', () => {
     assert.equal(runHost({FAKE_APPS: 'c-other'}).status, 1);
+});
+
+// 偽の devpod。呼ばれ方（SSH_AUTH_SOCK・--agent-forwarding）を記録し、FAKE_DEVPOD_OUT を返す。
+const FAKE_DEVPOD = `
+echo "SSH_AUTH_SOCK=\${SSH_AUTH_SOCK:-} ARGS=$*" >> "$FAKE_DEVPOD_LOG"
+printf '%s\\n' "$FAKE_DEVPOD_OUT"
+`;
+
+test('devcontainer-verify-egress checks devpod ssh without forwarding the host agent', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-devpod-'));
+    try {
+        const log = path.join(dir, 'devpod.log');
+        const r = runHost(
+            {
+                FAKE_DEVPOD,
+                FAKE_DEVPOD_LOG: log,
+                FAKE_DEVPOD_OUT: 'SOCK=',
+                SSH_AUTH_SOCK: '/tmp/host-agent.sock',
+            },
+            ['--id', 'smalruby3-editor'],
+        );
+        assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.match(r.stdout, /^ok: devpod ssh/m);
+        const called = readFileSync(log, 'utf8');
+        // ホストのエージェントを渡さない（確かめるつもりで鍵を渡さない）
+        assert.match(called, /^SSH_AUTH_SOCK= /m);
+        assert.match(called, /--agent-forwarding=false/);
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
+});
+
+test('devcontainer-verify-egress fails when the devpod ssh shell has an SSH agent', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'verify-egress-devpod-'));
+    try {
+        const r = runHost(
+            {
+                FAKE_DEVPOD,
+                FAKE_DEVPOD_LOG: path.join(dir, 'devpod.log'),
+                FAKE_DEVPOD_OUT: 'SOCK=/tmp/auth-agent1/listener.sock',
+            },
+            ['--id', 'smalruby3-editor'],
+        );
+        assert.equal(r.status, 1);
+        assert.match(r.stdout, /^NG: devpod ssh/m);
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
 });
 
 // --- bin/devpod-up-checked ----------------------------------------------------------

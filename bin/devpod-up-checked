@@ -126,9 +126,7 @@ if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/
 fi
 export GH_TOKEN
 
-# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）。
-# 起動のあとの確認（devpod ssh で転送されないか）には、元の値を使う
-HOST_SSH_AUTH_SOCK="${SSH_AUTH_SOCK:-}"
+# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）
 unset SSH_AUTH_SOCK
 
 echo "devpod-up-checked: 確かめた。devpod up ${WORKSPACE}"
@@ -136,7 +134,7 @@ devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
 
 # 起動のあとに、コンテナの外から外への規則が効いているかを確かめる。外れたら止める
 echo "devpod-up-checked: 起動した。外への規則を確かめる"
-if ! SSH_AUTH_SOCK="${HOST_SSH_AUTH_SOCK}" "${HOST_CLONE}/bin/devcontainer-verify-egress" \
+if ! "${HOST_CLONE}/bin/devcontainer-verify-egress" \
     --workspace "${WORKSPACE}" --id "${DEVPOD_ID}"; then
     devpod stop "${DEVPOD_ID}" >/dev/null 2>&1 || true
     fail "外への規則が効いていないので ${DEVPOD_ID} を止めた（上の NG の行を見る）"

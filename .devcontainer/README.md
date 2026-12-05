@@ -358,8 +358,10 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
 | | `host.docker.internal` と、`app` のネットワークのゲートウェイ（80・8931 番）に届かない |
 | | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切るか 403）、`https://api.github.com/zen` は通る |
 | | `SSH_AUTH_SOCK` が無く、`ssh-add -l` が何も返さない。`/tmp` に生きているエージェントのソケットが無い |
-| `devpod ssh`（`--id` のとき・ホストに SSH のエージェントがあるとき） | 入ったシェルに SSH のエージェントが転送されない（devpod の `SSH_AGENT_FORWARDING=false`） |
+| `devpod ssh`（`--id` のとき） | ホストのエージェントを渡さない形（`SSH_AUTH_SOCK` を外し、`--agent-forwarding=false`）で入ったシェルに、SSH のエージェントが無い（コンテナの側がソケットを持ちこんでいない） |
 
+- devpod は既定で SSH のエージェントを転送するので、確かめるときもホストのエージェントは渡さない
+  （渡して確かめると、確かめるつもりでホストの鍵をコンテナに渡してしまう）。ふだん入るときも `env -u SSH_AUTH_SOCK devpod ssh` で入る。
 - `app` の中で流すスクリプト（`.devcontainer/verify-egress.sh`）は、**ホスト用の clone のもの**を標準入力で渡す。
   共有の checkout のものはコンテナから書きかえられるので使わない。
 - 「届かない」は、名前を引けない・つながらない・時間切れ（curl の 6・7・28）。断られた（refused）もつながらなかったものとして扱う。

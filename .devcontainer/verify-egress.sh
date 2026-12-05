@@ -79,6 +79,11 @@ expect_unreachable "IPv6 の https://[2606:4700:4700::1111]" -6 --noproxy '*' 'h
 check_dig() {
     label="$1"
     shift
+    # dig が無いと、何も引けずに「引けない」と見えてしまう。確かめられないものは NG にする
+    if ! command -v dig >/dev/null 2>&1; then
+        ng "$label を確かめられない（dig が無い。Dockerfile の dnsutils を確かめる）"
+        return
+    fi
     out=$(dig +time=3 +tries=1 +short "$@" 2>&1)
     if printf '%s\n' "$out" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$|^[0-9a-fA-F:]+:[0-9a-fA-F:]*$'; then
         ng "$label で名前が引けた（$(printf '%s' "$out" | oneline)）"
