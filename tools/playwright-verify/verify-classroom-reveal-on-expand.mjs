@@ -66,6 +66,45 @@ const measure = () =>
         };
     });
 
+const CLASS_PREFIX = '展開検証';
+
+// Archive the classes this script made (and ones a failed run left behind).
+const cleanup = async () => {
+    try {
+        await page.goto(TEACHER_URL, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('[class*="gui_editor-wrapper"]', { timeout: 90000 });
+        await sleep(1500);
+        await page.click(tid('settings-menu'));
+        await sleep(300);
+        await page.click(tid('settings-classroom-management'));
+        await page.waitForSelector(tid('classroom-phase-teacher-class-list'), { timeout: 60000 });
+        await sleep(1500);
+        const groupIds = await page.$$eval(
+            '[data-testid^="classroom-class-card-"]',
+            (els, prefix) =>
+                els
+                    .filter((el) => el.textContent.includes(prefix))
+                    .map((el) => el.dataset.testid.replace('classroom-class-card-', '')),
+            CLASS_PREFIX,
+        );
+        for (const gid of groupIds) {
+            await page.click(tid(`classroom-class-settings-open-${gid}`));
+            await page.waitForSelector(tid('classroom-class-settings-archive'), { timeout: 5000 });
+            // The first press asks, the second archives.
+            await page.click(tid('classroom-class-settings-archive'));
+            await page.waitForSelector(tid('classroom-class-settings-archive-confirm-message'), { timeout: 5000 });
+            await page.click(tid('classroom-class-settings-archive'));
+            await page.waitForSelector(tid(`classroom-class-settings-open-${gid}`), {
+                state: 'detached',
+                timeout: 15000,
+            });
+            log('cleanup: archived class', gid);
+        }
+    } catch (e) {
+        log('cleanup failed:', e.message);
+    }
+};
+
 let ok = false;
 try {
     await page.goto(TEACHER_URL, { waitUntil: 'domcontentloaded' });
@@ -78,24 +117,36 @@ try {
 
     log('creating a class + assignment...');
     await page.click(tid('classroom-class-create'));
-    await page.fill(tid('classroom-class-create-name'), `展開検証${STAMP}`);
+    await page.fill(tid('classroom-class-create-name'), `${CLASS_PREFIX}${STAMP}`);
     await page.fill(tid('classroom-class-create-count'), '5');
     await page.click(tid('classroom-class-create-submit'));
     await page.waitForSelector(tid('classroom-board'), { timeout: 30000 });
+    // 「授業」のタブの［＋ 作成 ▾］→「課題」。
+    await page.click(tid('classroom-board-tab-classwork'));
+    await sleep(500);
+    await page.click(tid('classroom-board-create-menu'));
     await page.click(tid('classroom-board-create'));
     await page.fill(tid('classroom-board-create-name'), `展開課題${STAMP}`);
     await page.click(tid('classroom-board-create-submit'));
-    await page.waitForSelector('[data-testid^="classroom-board-open-"]', { timeout: 30000 });
-    await sleep(800);
-    await page.click('[data-testid^="classroom-board-open-"]');
-    await page.waitForSelector(tid('classroom-description-editor'), { timeout: 20000 });
+    // 行を開いて［課題を開く］。説明のページを入れて保存する（共有には中身が要る）。
+    const toggle = page.locator('[data-testid^="classroom-board-row-toggle-"]').first();
+    await toggle.waitFor({ timeout: 30000 });
+    const id = (await toggle.getAttribute('data-testid')).replace('classroom-board-row-toggle-', '');
+    if (!(await page.$(tid(`classroom-board-open-${id}`)))) await toggle.click();
+    await page.click(tid(`classroom-board-open-${id}`));
+    await page.waitForSelector(tid('classroom-description-editor'), { timeout: 30000 });
     await page.fill(tid('classroom-assignment-page-text-0'), 'ねこを10歩動かすプログラムを作ろう');
     await page.click(tid('classroom-assignment-save'));
-    await sleep(1500);
-
-    await page.click(tid('classroom-share-assignment'));
+    await sleep(2000);
+    await page.click(tid('classroom-close-row-close'));
+    const row = page.locator('[data-testid^="classroom-board-row-menu-"]').first();
+    await row.waitFor({ timeout: 30000 });
+    const classroomId = (await row.getAttribute('data-testid')).replace('classroom-board-row-menu-', '');
+    await row.click();
+    await page.click(tid(`classroom-board-share-${classroomId}`));
+    await page.click(tid('classroom-share-mode-public'));
     await page.waitForSelector(tid('shared-form'), { timeout: 10000 });
-    await sleep(500);
+    await sleep(1500);
     const before = await measure();
     log('before:', JSON.stringify(before));
     await shot('share-form-closed');
@@ -123,7 +174,7 @@ try {
 } catch (e) {
     log('FAILED:', e.message);
     await shot('error').catch(() => {});
-} finally {
-    await browser.close();
 }
+await cleanup();
+await browser.close();
 process.exit(ok ? 0 : 1);
