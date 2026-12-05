@@ -216,9 +216,8 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         renderCatalog(shared);
         // The button carries the external link icon, not the「↗」character.
         expect(byTestId('shared-detail-url').textContent).not.toContain('↗');
-        expect(
-            byTestId('shared-detail-url').querySelector('[data-testid="classroom-external-link-icon"]'),
-        ).toBeInTheDocument();
+        expect(byTestId('shared-detail-url').querySelector('[data-testid="classroom-external-link-icon"]'))
+            .toBeInTheDocument();
 
         fireEvent.click(byTestId('shared-detail-url'));
         const dialog = byTestId('shared-detail-url-confirm');
@@ -243,20 +242,18 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     });
 
     test('shows the CC BY credit line on the detail', () => {
-        renderCatalog(
-            sharedState({
-                sharedDetail: detail({ authorAffiliation: '島根県 公立中学校' }),
-            }),
+        renderCatalog(sharedState({
+            sharedDetail: detail({ authorAffiliation: '島根県 公立中学校' }),
+        }));
+        expect(byTestId('shared-detail-credit').textContent).toBe(
+            '© るびお（島根県 公立中学校） / CC BY 4.0',
         );
-        expect(byTestId('shared-detail-credit').textContent).toBe('© るびお（島根県 公立中学校） / CC BY 4.0');
     });
 
     test('a limited post with a name shows the name without CC BY (#3021)', () => {
-        renderCatalog(
-            sharedState({
-                sharedDetail: detail({ visibility: 'limited', authorAffiliation: '島根県 公立中学校' }),
-            }),
-        );
+        renderCatalog(sharedState({
+            sharedDetail: detail({ visibility: 'limited', authorAffiliation: '島根県 公立中学校' }),
+        }));
         expect(byTestId('shared-detail-credit').textContent).toBe('© るびお（島根県 公立中学校）');
     });
 
@@ -278,20 +275,16 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     });
 
     test('a card without a name shows only the reuse count; no "Other" (#3021)', () => {
-        renderCatalog(
-            sharedState({
-                catalogTab: 'mine',
-                catalogItems: [
-                    item({
-                        visibility: 'limited',
-                        authorName: undefined,
-                        schoolLevel: undefined,
-                        subject: undefined,
-                        grades: [],
-                    }),
-                ],
-            }),
-        );
+        renderCatalog(sharedState({
+            catalogTab: 'mine',
+            catalogItems: [item({
+                visibility: 'limited',
+                authorName: undefined,
+                schoolLevel: undefined,
+                subject: undefined,
+                grades: [],
+            })],
+        }));
         const card = byTestId('shared-catalog-item-s1');
         expect(card.textContent).toContain('imported 4 times');
         expect(card.textContent).not.toContain('by ');
@@ -300,11 +293,15 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-card-limited-badge')).toBeInTheDocument();
     });
 
-    test('a level the catalog does not know still reads "Other"', () => {
-        renderCatalog(
-            sharedState({ catalogItems: [item({ schoolLevel: 'other', subject: undefined, grades: [] })] }),
-        );
+    test('the "Other" level and a level the catalog does not know both read "Other"', () => {
+        renderCatalog(sharedState({
+            catalogItems: [
+                item({ schoolLevel: 'other', subject: undefined, grades: [] }),
+                item({ sharedId: 's2', schoolLevel: 'kindergarten', subject: undefined, grades: [] }),
+            ],
+        }));
         expect(byTestId('shared-catalog-item-s1').textContent).toContain('Other');
+        expect(byTestId('shared-catalog-item-s2').textContent).toContain('Other');
     });
 
     test('strangers report from ⋮ in a small dialog with a labelled reason (#2789 A7)', () => {
@@ -455,23 +452,19 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     });
 
     test('the mine tab hides the filters and marks unlisted items', () => {
-        renderCatalog(
-            sharedState({
-                catalogTab: 'mine',
-                catalogItems: [item({ status: 'unlisted' })],
-            }),
-        );
+        renderCatalog(sharedState({
+            catalogTab: 'mine',
+            catalogItems: [item({ status: 'unlisted' })],
+        }));
         expect(byTestId('shared-catalog-filter-level')).not.toBeInTheDocument();
         expect(byTestId('shared-catalog-item-s1').textContent).toContain('Unlisted');
     });
 
     test('限定公開と推薦のバッジがカードに出る (#1110)', () => {
-        renderCatalog(
-            sharedState({
-                catalogTab: 'mine',
-                catalogItems: [item({ visibility: 'limited', recommended: true })],
-            }),
-        );
+        renderCatalog(sharedState({
+            catalogTab: 'mine',
+            catalogItems: [item({ visibility: 'limited', recommended: true })],
+        }));
         expect(byTestId('shared-card-limited-badge')).toBeInTheDocument();
         expect(byTestId('shared-card-recommended-badge')).toBeInTheDocument();
     });
@@ -487,7 +480,9 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         // 「みんなの課題に公開」is the first item of ⋮ (#2789 A3).
         expect(byTestId('shared-detail-more-menu-list').firstChild).toBe(byTestId('shared-detail-broaden'));
         fireEvent.click(byTestId('shared-detail-broaden'));
-        expect(shared.handleOpenBroaden).toHaveBeenCalledWith(expect.objectContaining({ sharedId: 's1' }));
+        expect(shared.handleOpenBroaden).toHaveBeenCalledWith(
+            expect.objectContaining({ sharedId: 's1' }),
+        );
     });
 
     test('公開項目や他人の詳細には broaden CTA を出さない (#1110)', () => {

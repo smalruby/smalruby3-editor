@@ -322,6 +322,8 @@ const SharedAssignmentDetail = ({
         () => onSetStatus(detail.sharedId, 'published'),
         [onSetStatus, detail.sharedId],
     );
+    const credit = creditLine(detail);
+    const attrs = attributeLine(intl, detail);
     const handleBroaden = useCallback(() => onOpenBroaden(detail), [onOpenBroaden, detail]);
 
     let urlDomain = '';
@@ -432,14 +434,14 @@ const SharedAssignmentDetail = ({
             onClose={onClose}
         >
             <div className={styles.sharedDetailBody}>
-                {creditLine(detail) ? (
+                {credit ? (
                     <p className={styles.sharedCardMeta} data-testid="shared-detail-credit">
-                        {creditLine(detail)}
+                        {credit}
                     </p>
                 ) : null}
-                {attributeLine(intl, detail) ? (
+                {attrs ? (
                     <p className={styles.sharedCardMeta} data-testid="shared-detail-attrs">
-                        {attributeLine(intl, detail)}
+                        {attrs}
                     </p>
                 ) : null}
                 {detail.summary ? <p className={styles.subViewHint}>{detail.summary}</p> : null}
