@@ -71,7 +71,7 @@ Issue で（Contract）」なので、自動デプロイでは出さない。止
 ```bash
 cd infra/<project>
 rm .env && ln -s .env.prod .env
-AWS_PROFILE=smalruby npx cdk deploy --context stage=prod
+AWS_PROFILE=admin npx cdk deploy --context stage=prod
 ```
 
 出したら、残っている 🧱 infra の Issue は人間が閉じる。
