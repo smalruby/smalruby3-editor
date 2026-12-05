@@ -24,6 +24,7 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const wrapperRef = useRef(null);
+    const buttonRef = useRef(null);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
     const handleLogout = useCallback(() => {
@@ -31,20 +32,24 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
         onLogout();
     }, [onLogout]);
 
-    // 外側クリック / Esc で閉じる。
+    // 外側クリック / Esc で閉じる。Esc はキャプチャの段で受けて止める。
+    // 止めないと同じ Esc がモーダル（react-modal）にも届き、クラス管理まで閉じる (#3001)。
     useEffect(() => {
         if (!open) return () => {};
         const onDocDown = (e) => {
             if (wrapperRef.current && !wrapperRef.current.contains(e.target)) setOpen(false);
         };
         const onKey = (e) => {
-            if (e.key === 'Escape') setOpen(false);
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            setOpen(false);
+            if (buttonRef.current) buttonRef.current.focus();
         };
         document.addEventListener('mousedown', onDocDown);
-        document.addEventListener('keydown', onKey);
+        document.addEventListener('keydown', onKey, true);
         return () => {
             document.removeEventListener('mousedown', onDocDown);
-            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('keydown', onKey, true);
         };
     }, [open]);
 
@@ -56,6 +61,7 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.avatarButton}
                 data-testid="classroom-avatar-button"
+                ref={buttonRef}
                 title={email || ''}
                 type="button"
                 onClick={toggle}

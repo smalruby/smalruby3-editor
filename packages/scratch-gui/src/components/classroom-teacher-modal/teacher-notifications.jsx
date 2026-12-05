@@ -90,14 +90,27 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
+    const buttonRef = useRef(null);
 
+    // 外側クリック / Esc で閉じる。Esc はキャプチャの段で受けて止め、
+    // クラス管理の画面全体（react-modal）を閉じない (#3001)。
     useEffect(() => {
         if (!open) return () => {};
         const onDown = (e) => {
             if (ref.current && !ref.current.contains(e.target)) setOpen(false);
         };
+        const onKey = (e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            setOpen(false);
+            if (buttonRef.current) buttonRef.current.focus();
+        };
         document.addEventListener('mousedown', onDown);
-        return () => document.removeEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey, true);
+        return () => {
+            document.removeEventListener('mousedown', onDown);
+            document.removeEventListener('keydown', onKey, true);
+        };
     }, [open]);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
@@ -118,6 +131,7 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
                 aria-label={intl.formatMessage(messages.menuLabel)}
                 className={styles.notificationsMenuButton}
                 data-testid="classroom-notifications-menu-button"
+                ref={buttonRef}
                 type="button"
                 onClick={toggle}
             >
