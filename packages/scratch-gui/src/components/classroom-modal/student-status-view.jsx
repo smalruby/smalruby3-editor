@@ -37,6 +37,7 @@ import partStyles from './student-screen-parts.css';
 import { formatSubmittedAt, messages as startMessages } from './student-start-method.jsx';
 import StudentTeacherNote from './student-teacher-note.jsx';
 import StudentTextLink from './student-text-link.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const messages = defineMessages({
     seat: {
@@ -280,7 +281,15 @@ const ReloadWork = ({ kinds, isLoading, onLoad }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const listId = useId();
-    const toggle = useCallback(() => setOpen((v) => !v), []);
+    // 人が開いたら、見出しを枠の上へ寄せる（#3014。枠がスクロールしなければ動かない）。
+    const reveal = useRevealOnExpand();
+    const toggle = useCallback(
+        (e) => {
+            if (!open) reveal(e.currentTarget);
+            setOpen((v) => !v);
+        },
+        [open, reveal],
+    );
     const labelFor = (kind) => intl.formatMessage(kind === 'starter' ? startMessages.starter : startMessages[kind]);
     return (
         <React.Fragment>

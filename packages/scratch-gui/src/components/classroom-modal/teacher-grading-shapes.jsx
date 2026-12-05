@@ -20,6 +20,7 @@ import { groupByShape, tagKind } from '../../lib/classroom-evaluation/shape-tags
 import ClassroomButton from './classroom-button.jsx';
 import modalStyles from './classroom-modal.css';
 import styles from './teacher-grading-shapes.css';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const messages = defineMessages({
     lead: {
@@ -155,6 +156,14 @@ const ShapeGroup = ({ classroomId, group, index, cells, onSelectSeat, onSetSeats
     const mixed = given.length > 1 || (given.length === 1 && grades.some((g) => !g));
     const [choice, setChoice] = useState(mixed ? '' : given[0] || '');
     const handleChoice = useCallback((e) => setChoice(e.target.value), []);
+    // 作品の一覧を人が開いたら、見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const handleWorksClick = useCallback(
+        (e) => {
+            if (!e.currentTarget.parentElement.open) reveal(e.currentTarget);
+        },
+        [reveal],
+    );
     const handleApply = useCallback(
         () => onSetSeatsGrade(group.seatNumbers, classroomId, choice),
         [onSetSeatsGrade, group.seatNumbers, classroomId, choice],
@@ -222,7 +231,7 @@ const ShapeGroup = ({ classroomId, group, index, cells, onSelectSeat, onSetSeats
                 </div>
             </div>
             <details className={styles.works}>
-                <summary data-testid={`classroom-eval-shape-works-${index}`}>
+                <summary data-testid={`classroom-eval-shape-works-${index}`} onClick={handleWorksClick}>
                     {intl.formatMessage(messages.works, { count: group.seatNumbers.length })}
                 </summary>
                 <ul className={styles.workList}>
