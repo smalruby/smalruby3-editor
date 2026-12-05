@@ -110,7 +110,7 @@ fi
 #    （containerEnv・シェルの設定など）がエージェントのソケットを持ちこんでいないこと。
 if [[ "${SSH_CHECK}" -eq 1 && -n "${DEVPOD_ID}" ]]; then
     if command -v devpod >/dev/null 2>&1; then
-        # 接続の終わりに firewall の都合で出る "Error tunneling" は標準エラーなので捨てる
+        # 接続の終わりに出る "Error tunneling"（後片づけの表示で実害は無い）は標準エラーなので捨てる
         out=$(env -u SSH_AUTH_SOCK devpod ssh "${DEVPOD_ID}" --agent-forwarding=false --start-services=false \
             --command 'echo "SOCK=${SSH_AUTH_SOCK:-}"; ssh-add -l 2>/dev/null || true' </dev/null 2>/dev/null || true)
         if ! grep -q '^SOCK=' <<<"${out}"; then

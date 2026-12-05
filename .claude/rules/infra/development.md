@@ -212,20 +212,23 @@ bin/setup-aws-sso
 
 # 2. ログイン (--use-device-code では URL + code が表示される。
 #    ホストのブラウザで開いて承認する。code には数分の有効期限あり)
-aws sso login --sso-session smalruby --use-device-code
+aws sso login --sso-session admin --use-device-code
 
 # 3. 以降は AWS_PROFILE を指定して実行
-export AWS_PROFILE=smalruby
+export AWS_PROFILE=admin
 aws sts get-caller-identity   # 疎通確認
 
 # 4. デプロイ例
 cd infra/smalruby-bug-report
-AWS_PROFILE=smalruby AWS_REGION=ap-northeast-1 npx cdk deploy --context stage=stg --require-approval never
+AWS_PROFILE=admin AWS_REGION=ap-northeast-1 npx cdk deploy --context stage=stg --require-approval never
 ```
 
 - 値の実体は `infra/aws-sso.env`（`AWS_SSO_PROFILE` / `AWS_SSO_START_URL` / `AWS_SSO_REGION` /
   `AWS_SSO_ACCOUNT_ID` / `AWS_SSO_ROLE`）。`bin/setup-aws-sso` がこれを読んで `~/.aws/config`
-  を生成する（ハードコードしない）。
+  の自分の段落（`[sso-session <名前>]`・`[profile <名前>]`）だけを書きかえる（ハードコードしない。
+  ほかの profile は残し、書きかえる前に控えを作る）。
+- profile と SSO の session の名前は `admin`（ホストの人間の管理者の設定と同じ名前）。AWS を使うのはホストだけで、
+  コンテナは AWS にログインしない。
 - アカウント/ロールが分からないときは `aws configure sso` で対話的に選ぶか、ログイン後に
   `aws sso list-accounts` / `aws sso list-account-roles` で確認できる。
 - トークンは `~/.aws/sso/cache/` にキャッシュされ、期限切れ後は `aws sso login` で再取得。

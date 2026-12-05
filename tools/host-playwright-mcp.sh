@@ -18,9 +18,10 @@
 #
 # The server listens on 127.0.0.1 only. The container reaches it through an SSH
 # reverse forward (`devpod ssh -R`), so nothing on the host is opened to the
-# container's network (the docker gateway is not in the firewall allowlist). The
-# tunnel session runs no shell and no devpod services, does not forward the SSH agent,
-# and is re-opened every 5 seconds while it is down (devpod stop/up, sleep).
+# container's network (the dev container sits on an internal network and cannot reach
+# the host or the docker gateway). The tunnel session runs no shell and no devpod
+# services, does not forward the SSH agent, and is re-opened every 5 seconds while it
+# is down (devpod stop/up, sleep).
 # The server's output goes to ${TMPDIR:-/tmp}/host-playwright-mcp.log.
 #
 # Notes / gotchas:

@@ -186,7 +186,7 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
   - `smalruby.app` CAA ×6（amazon.com / amazonaws.com / amazontrust.com / awstrust.com / letsencrypt.org / issuewild `;`）
   - `api.smalruby.app` NS ×4、`preview.smalruby.app` NS ×4（委任をそのまま写す）
   - `everdiary.smalruby.app` A は使っていないので写さない（人間が確かめ、お名前.com からも消した）
-- 段 3 のスクリプトで、両方のネームサーバーの応答が一致している（照合はホストか GitHub Actions で行う。コンテナの firewall は任意の DNS サーバーへの問い合わせを止めている）。
+- 段 3 のスクリプトで、両方のネームサーバーの応答が一致している（照合はホストか GitHub Actions で行う。コンテナからは任意の DNS サーバーへ問い合わせられない）。
 - DNSSEC は無効のまま（有効なら先に外す）。
 
 ### 手順
@@ -235,7 +235,7 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
 ```bash
 # 何も出ずに終了コード 0 なら、子のレコードは全部親にある
 node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
-  --child api.smalruby.app --child preview.smalruby.app --profile smalruby
+  --child api.smalruby.app --child preview.smalruby.app --profile admin
 ```
 
 - 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。

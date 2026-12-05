@@ -37,9 +37,9 @@ cd infra/smalruby-classroom
 ls -la .env            # -> .env.stg または .env.prod
 
 # AWS クレデンシャル（ホストで SSO。本番のデータはホストで扱い、コンテナでは AWS にログインしない）
-aws sso login --sso-session smalruby --use-device-code   # 失効時のみ
-export AWS_PROFILE=smalruby
-eval "$(aws configure export-credentials --profile smalruby --format env)"
+aws sso login --sso-session admin --use-device-code   # 失効時のみ
+export AWS_PROFILE=admin
+eval "$(aws configure export-credentials --profile admin --format env)"
 ```
 
 ## 復元スクリプト `bin/restore-classroom.ts`
