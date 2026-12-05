@@ -761,6 +761,7 @@ export default {
     'gui.classroom.shared.unlistedBadge': 'Unlisted',
     'gui.classroom.shared.gradesBadge': 'Grade {grades}',
     'gui.classroom.shared.cardMeta': 'by {author} — imported {count} times',
+    'gui.classroom.shared.cardMetaNoAuthor': 'imported {count} times',
     'gui.classroom.shared.reportTitle': 'Report this assignment?',
     'gui.classroom.shared.reportReasonLabel': 'Reason for the report',
     'gui.classroom.shared.reportReasonHint': '(required, up to 200 characters)',

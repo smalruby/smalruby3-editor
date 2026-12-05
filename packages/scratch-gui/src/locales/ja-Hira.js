@@ -861,6 +861,7 @@ export default {
     'gui.classroom.board.shareSuggested': 'きょうゆう おすすめ',
     'gui.classroom.shared.gradesBadge': '{grades}ねん',
     'gui.classroom.shared.cardMeta': 'とうこう: {author} ・ とりこみ {count} かい',
+    'gui.classroom.shared.cardMetaNoAuthor': 'とりこみ {count} かい',
     'gui.classroom.shared.reportTitle': 'このかだいをつうほうしますか？',
     'gui.classroom.shared.reportReasonLabel': 'つうほうのりゆう',
     'gui.classroom.shared.reportReasonHint': '（ひっす・200じまで）',

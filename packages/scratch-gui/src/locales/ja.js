@@ -837,6 +837,7 @@ export default {
     'gui.classroom.board.shareSuggested': '共有おすすめ',
     'gui.classroom.shared.gradesBadge': '{grades}年',
     'gui.classroom.shared.cardMeta': '投稿: {author} ・ 取り込み {count} 回',
+    'gui.classroom.shared.cardMetaNoAuthor': '取り込み {count} 回',
     'gui.classroom.shared.reportTitle': 'この課題を通報しますか？',
     'gui.classroom.shared.reportReasonLabel': '通報の理由',
     'gui.classroom.shared.reportReasonHint': '（必須・200字まで）',

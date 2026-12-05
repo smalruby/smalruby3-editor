@@ -99,7 +99,9 @@ const messages = defineMessages({
  */
 const attributeLine = (intl, item) =>
     [
-        intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other),
+        // A limited post need not have a school level (#3021): leave it out rather than reading
+        // "Other", which looks as if the teacher chose it. A level we do not know is still "Other".
+        item.schoolLevel ? intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other) : null,
         item.subject,
         (item.grades || []).length > 0
             ? intl.formatMessage(messages.gradesBadge, { grades: (item.grades || []).join('・') })
@@ -107,6 +109,20 @@ const attributeLine = (intl, item) =>
     ]
         .filter(Boolean)
         .join('・');
+
+/**
+ * 「© 表示名（所属） / CC BY 4.0」. Only a public post has the CC BY consent, so a limited post
+ * (whose name, level and consent the API does not require) shows the name alone, and nothing
+ * when it has no name (#3021).
+ * @param {object} detail - shared assignment detail
+ * @returns {?string} the credit line, or null when there is no name
+ */
+const creditLine = (detail) => {
+    if (!detail.authorName) return null;
+    const affiliation = detail.authorAffiliation ? `（${detail.authorAffiliation}）` : '';
+    const license = detail.visibility === 'limited' ? '' : ' / CC BY 4.0';
+    return `© ${detail.authorName}${affiliation}${license}`;
+};
 
 /* State badges (A11): the meaning is in the words, the outline only supports it. */
 const CardBadges = ({ item }) => (
@@ -148,6 +164,7 @@ CardBadges.propTypes = {
 const CatalogCard = ({ item, onOpenDetail }) => {
     const intl = useIntl();
     const handleOpen = useCallback(() => onOpenDetail(item.sharedId), [onOpenDetail, item.sharedId]);
+    const attrs = attributeLine(intl, item);
     return (
         <li className={styles.sharedCard} data-testid={`shared-catalog-item-${item.sharedId}`}>
             <button
@@ -162,7 +179,7 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                 </span>
                 {item.summary ? <span className={styles.sharedCardSummary}>{item.summary}</span> : null}
                 <span className={styles.sharedCardAttrs}>
-                    <span>{attributeLine(intl, item)}</span>
+                    {attrs ? <span>{attrs}</span> : null}
                     {(item.tags || []).map((tag) => (
                         <span key={tag} className={styles.sharedCardTag}>
                             {`#${tag}`}
@@ -170,14 +187,24 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                     ))}
                 </span>
                 <span className={styles.sharedCardMeta}>
-                    {intl.formatMessage(
-                        {
-                            defaultMessage: 'by {author} — imported {count} times',
-                            description: 'Author + reuse count line on a catalog card',
-                            id: 'gui.classroom.shared.cardMeta',
-                        },
-                        { author: item.authorName, count: item.reuseCount || 0 },
-                    )}
+                    {item.authorName
+                        ? intl.formatMessage(
+                              {
+                                  defaultMessage: 'by {author} — imported {count} times',
+                                  description: 'Author + reuse count line on a catalog card',
+                                  id: 'gui.classroom.shared.cardMeta',
+                              },
+                              { author: item.authorName, count: item.reuseCount || 0 },
+                          )
+                        : intl.formatMessage(
+                              {
+                                  defaultMessage: 'imported {count} times',
+                                  description:
+                                      'Reuse count line on a catalog card whose post has no author name (a limited post, #3021)',
+                                  id: 'gui.classroom.shared.cardMetaNoAuthor',
+                              },
+                              { count: item.reuseCount || 0 },
+                          )}
                 </span>
             </button>
         </li>
@@ -405,12 +432,16 @@ const SharedAssignmentDetail = ({
             onClose={onClose}
         >
             <div className={styles.sharedDetailBody}>
-                <p className={styles.sharedCardMeta} data-testid="shared-detail-credit">
-                    {`© ${detail.authorName}${detail.authorAffiliation ? `（${detail.authorAffiliation}）` : ''} / CC BY 4.0`}
-                </p>
-                <p className={styles.sharedCardMeta} data-testid="shared-detail-attrs">
-                    {attributeLine(intl, detail)}
-                </p>
+                {creditLine(detail) ? (
+                    <p className={styles.sharedCardMeta} data-testid="shared-detail-credit">
+                        {creditLine(detail)}
+                    </p>
+                ) : null}
+                {attributeLine(intl, detail) ? (
+                    <p className={styles.sharedCardMeta} data-testid="shared-detail-attrs">
+                        {attributeLine(intl, detail)}
+                    </p>
+                ) : null}
                 {detail.summary ? <p className={styles.subViewHint}>{detail.summary}</p> : null}
 
                 {(detail.pages || []).map((page, index) => (

@@ -568,8 +568,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-detail-close` | button | 左上の ✕（名前は「みんなの課題に戻る」）。一覧に戻る |
 | `shared-detail-cancel` | button | 右下の［キャンセル］。一覧に戻る |
 | `shared-detail-more-menu` / `shared-detail-more-menu-list` | button/div | 見出しの行の右端の ⋮ とその中身 |
-| `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行 |
-| `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字 |
+| `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行（限定公開は「© 表示名（所属）」だけ。表示名が無いと出ない） |
+| `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字（どれも無いと出ない） |
 | `shared-detail-starter` | p | スターター付きの説明 |
 | `shared-detail-url` | button | 補足資料（テキストボタン＋外部リンクのアイコン。押すと確認のダイアログを出す） |
 | `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。Esc でダイアログだけ閉じる） |
