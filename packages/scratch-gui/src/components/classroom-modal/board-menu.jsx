@@ -4,8 +4,9 @@
  * does not import from the board).
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import styles from './classroom-modal.css';
+import useDismissMenu from './use-dismiss-menu.js';
 
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
@@ -28,26 +29,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
     const buttonRef = useRef(null);
     const close = useCallback(() => setOpen(false), []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
-    useEffect(() => {
-        if (!open) return () => {};
-        const handleDown = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        // Caught in the capture phase and stopped there: otherwise the same
-        // Escape also reaches the modal (react-modal) and closes it.
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            setOpen(false);
-            if (buttonRef.current) buttonRef.current.focus();
-        };
-        document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey, true);
-        return () => {
-            document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey, true);
-        };
-    }, [open]);
+    useDismissMenu(open, setOpen, ref, buttonRef);
     return (
         <div className={styles.boardMenu} ref={ref}>
             <button

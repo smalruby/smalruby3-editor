@@ -7,8 +7,9 @@
  * 開く（全件一覧ページ）」を選べる（件数に関係なく一覧へ行ける・レビュー指摘）。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
+import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -92,26 +93,8 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     const ref = useRef(null);
     const buttonRef = useRef(null);
 
-    // 外側クリック / Esc で閉じる。Esc はキャプチャの段で受けて止め、
-    // クラス管理の画面全体（react-modal）を閉じない (#3001)。
-    useEffect(() => {
-        if (!open) return () => {};
-        const onDown = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        const onKey = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            setOpen(false);
-            if (buttonRef.current) buttonRef.current.focus();
-        };
-        document.addEventListener('mousedown', onDown);
-        document.addEventListener('keydown', onKey, true);
-        return () => {
-            document.removeEventListener('mousedown', onDown);
-            document.removeEventListener('keydown', onKey, true);
-        };
-    }, [open]);
+    // 外側クリック / Esc で閉じる（Esc はクラス管理の画面全体を閉じない）。
+    useDismissMenu(open, setOpen, ref, buttonRef);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
     const handleMark = useCallback(() => {
