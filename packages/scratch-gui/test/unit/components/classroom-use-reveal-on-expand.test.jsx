@@ -95,6 +95,30 @@ describe('revealExpanded (#3014)', () => {
         expect(container.scrollTo).toHaveBeenCalledWith({ top: 300, behavior: 'smooth' });
     });
 
+    test('measures the element named by aria-controls as the opened part', () => {
+        const { container, details, summary } = layout({ headingTop: 100, regionBottom: 140 });
+        // A toggle button (not a summary) whose opened list sits elsewhere and runs past the bottom.
+        const button = document.createElement('button');
+        button.setAttribute('aria-controls', 'opened-list');
+        const list = document.createElement('ul');
+        list.id = 'opened-list';
+        details.replaceChild(button, summary);
+        container.appendChild(list);
+        setRect(button, 100, 30);
+        setRect(list, 500, 300);
+        expect(revealExpanded(button)).toBe(true);
+        expect(container.scrollTo).toHaveBeenCalledWith({ top: 100, behavior: 'smooth' });
+    });
+
+    test('measures the region the caller passes', () => {
+        const { container, summary } = layout({ headingTop: 100, regionBottom: 140 });
+        const opened = document.createElement('div');
+        container.appendChild(opened);
+        setRect(opened, 450, 300);
+        expect(revealExpanded(summary, { region: opened })).toBe(true);
+        expect(container.scrollTo).toHaveBeenCalledWith({ top: 100, behavior: 'smooth' });
+    });
+
     test('does nothing when no ancestor scrolls', () => {
         const { container, summary } = layout({ headingTop: 400, regionBottom: 900 });
         setScroll(container, { scrollHeight: 600, clientHeight: 600 });
@@ -154,6 +178,43 @@ describe('useRevealOnExpand (#3014)', () => {
             fireEvent.click(getByTestId('toggle'));
         });
         expect(box.scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    test('reads a region given as a function once the opened part is drawn', () => {
+        const box = document.createElement('div');
+        box.style.overflowY = 'auto';
+        const heading = document.createElement('button');
+        box.appendChild(heading);
+        document.body.appendChild(box);
+        setRect(box, 0, 600);
+        setScroll(box, { scrollHeight: 1500, clientHeight: 600 });
+        box.scrollTo = jest.fn();
+        setRect(heading, 100, 30);
+        let opened = null;
+        const Caller = () => {
+            const reveal = useRevealOnExpand();
+            return (
+                <button
+                    data-testid="go"
+                    type="button"
+                    // eslint-disable-next-line react/jsx-no-bind
+                    onClick={() => {
+                        // Drawn after the click (here: before the mocked frame runs).
+                        opened = document.createElement('div');
+                        box.appendChild(opened);
+                        setRect(opened, 500, 300);
+                        reveal(heading, () => opened);
+                    }}
+                >
+                    {'go'}
+                </button>
+            );
+        };
+        const { getByTestId } = render(<Caller />);
+        act(() => {
+            fireEvent.click(getByTestId('go'));
+        });
+        expect(box.scrollTo).toHaveBeenCalledWith({ top: 100, behavior: 'smooth' });
     });
 
     test('does not scroll for a fold that is open from the start', () => {

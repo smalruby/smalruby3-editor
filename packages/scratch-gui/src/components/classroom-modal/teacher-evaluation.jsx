@@ -1052,10 +1052,12 @@ const TeacherEvaluation = ({
     );
     const [hintOpen, setHintOpen] = useState(false);
     // 説明を人が開いたら、見出しを枠の上へ寄せる（#3014。見えていれば動かない）。
+    // 説明はタブの行の外（hint の段）に出るので、トグルの親ではなく説明そのものを測る。
     const revealHint = useRevealOnExpand();
+    const hintDetailRef = useRef(null);
     const handleHintToggle = useCallback(
         (e) => {
-            if (!hintOpen) revealHint(e.currentTarget);
+            if (!hintOpen) revealHint(e.currentTarget, () => hintDetailRef.current);
             setHintOpen((prev) => !prev);
         },
         [hintOpen, revealHint],
@@ -1317,7 +1319,7 @@ const TeacherEvaluation = ({
         );
     const hintDetail =
         !(view === 'assignment' && lessonOnly) && hintOpen ? (
-            <span className={styles.evalHintDetail} data-testid="classroom-eval-hint-detail">
+            <span className={styles.evalHintDetail} data-testid="classroom-eval-hint-detail" ref={hintDetailRef}>
                 {intl.formatMessage(evalMessages.hintDetail)}
             </span>
         ) : null;
