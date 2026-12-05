@@ -20,7 +20,7 @@ describe('RubyToBlocksConverterHOC', () => {
     let vm;
 
     const renderHOC = (dnclState, rubyCode = { modified: false, target, code: '' }) => {
-        vm = { setEditingTarget: jest.fn() };
+        vm = { setEditingTarget: jest.fn(), runtime: { emit: jest.fn() } };
         const store = mockStore({
             scratchGui: {
                 dnclMode: dnclState,
@@ -77,5 +77,37 @@ describe('RubyToBlocksConverterHOC', () => {
         const converter = await targetCodeToBlocksProp(null);
         expect(converter.result).toBe(true);
         expect(vm.setEditingTarget).not.toHaveBeenCalled();
+    });
+
+    // Issue #3042: the lessons count "edited in the Ruby tab and run". Applying the edited Ruby
+    // tells the runtime, so that the goal monitor sees the scripts run after it.
+    describe('tells the runtime that the edited Ruby became blocks', () => {
+        const modifiedRuby = { modified: true, target, code: 'move(10)' };
+
+        test('after the edited Ruby was applied', async () => {
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            expect(vm.runtime.emit).not.toHaveBeenCalled();
+            await converter.apply();
+            expect(vm.runtime.emit).toHaveBeenCalledWith('SMALRUBY_RUBY_EDIT_APPLIED');
+        });
+
+        test('not for the Japanese program', async () => {
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: true, japaneseEditError: false }, modifiedRuby);
+            const converter = await targetCodeToBlocksProp(null);
+            await converter.apply();
+            expect(vm.runtime.emit).not.toHaveBeenCalled();
+        });
+
+        test('not when the Ruby is not modified', async () => {
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false });
+            const converter = await targetCodeToBlocksProp(null);
+            await converter.apply();
+            expect(vm.runtime.emit).not.toHaveBeenCalled();
+        });
     });
 });

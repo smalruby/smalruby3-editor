@@ -836,15 +836,31 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `extension` | 拡張機能を読み込んだ | `id`（例: `text2speech`） |
 | `moved` | スプライトの位置が、チャレンジを開いたとき（見張りを始めたとき）から `min`（既定 1）以上動いた。後から足したスプライトは見ない | `min` |
 | `currentCostume` | いまのコスチューム（`target: 'stage'` なら背景）。`number` = 何番め（1 から）、`changed: true` = 開いたときと別のコスチュームになった。始めにいたものだけ見る | `number`, `changed`, `target`（どちらか 1 つは要る） |
-| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds`） | `tab` |
+| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds` / `ruby`） | `tab` |
 | `partQuiz` | 「どこでしょう？」のクイズに `count` 問正しく答えた（エディタの画面の状態） | `count` |
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
 | `sensorRead` | アーテックロボの拡張機能がセンサーの値を読んだ | `port`, `sensor`, `value` |
+| `rubyEdited` | ルビータブで書きかえた Ruby をブロックに変えたあとで、スクリプトが動いた（Ruby のコース。下の「Ruby のコースの判定」） | なし |
 
 `tab` と `partQuiz` は VM ではなく**エディタの画面の状態**を見る。見張り（`attachGoalMonitor`）に `getUi`（`{activeTab, partQuizSolved}` を
 返す関数。じゅんびチェックの `readinessAnswered` も入る）を渡し、`containers/lesson-goal-watcher.jsx` がタブ・クイズの答えが変わったら `refresh()` で判定を予約する。
 `tab` は「タブを開いた」ことを数えるのではなく、ほかの条件（コスチュームを変えた）を満たしたあとに**いまそのタブにいる**ことを見る。
+
+**Ruby のコースの判定**（`rubyEdited`）
+
+- Ruby のコースの `goal` は、ブロックのコースの条件（`uses`・`said` など）をそのまま使い、`{type: 'rubyEdited'}` を足す。
+  旗のボタンは Ruby をブロックに変えてから動かすので、何が動いたか・何を言ったかはブロックのコースと同じ形で見られる。
+  ルビータブにいることも見るなら `{type: 'tab', tab: 'ruby'}` を足す。
+- `rubyEdited` は「ルビータブで書きかえた Ruby がブロックになり、そのあとでスクリプトが動いた」。書きかえる前に動かしたものは数えない。
+  Ruby の文の形（構文木）は見ない（いろいろな書き方を認める）。日本語タブ（日本語モード）で書いたプログラムは数えない。
+  ヒントの［プログラムを入れる］で入れた Ruby も、ルビータブの Ruby が変わったので書きかえとして数える
+  （ブロックのコースと同じく、答えのプログラムを入れて動かしても「できた」と区別しない・`design.md`）。
+- 書きかえた Ruby をブロックに変えたところ（旗・タブの切りかえ・保存などが通る `lib/ruby-to-blocks-converter-hoc.jsx` と、
+  ルビータブの実行ボタンの `containers/ruby-tab.jsx` の `handleExecuteLine`）が、`emitRubyEditApplied(vm)`（`goal-monitor.js`）で
+  runtime にイベント `SMALRUBY_RUBY_EDIT_APPLIED` を出す。見張りはこれを記録し（`recordRubyEdit`）、そのあとで始まった run があれば満たす。
+  run は上限で古いものから消えるので、「書きかえたあとで動いた」は facts の `ranAfterRubyEdit` に別に覚える。
+- 「読む」段（Ruby を読んで答える）は動きでは判定できないので、問い（`readinessCheck` と同じ 3 択の問い）で「できた」にする。
 
 **`uses` の項目**
 
@@ -1026,6 +1042,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | 誰がメッセージを送ったか | `event_broadcast` / `event_broadcastandwait` / `meshV2_broadcastWithValue`（メッシュの「といっしょに送る」）の実行を記録（メッセージ名 → ターゲット id）。受け取ったスクリプトの run に送り主を持つ |
 | 言った文字 | runtime の `SAY` イベント（`say` / `think` も。空の文字は吹き出しを消すだけなので記録しない）。言った時点の変数の値も一緒に持つ |
 | 答え | runtime の `ANSWER` イベント |
+| ルビータブの書きかえ | エディタが、書きかえた Ruby をブロックに変えたときに出す runtime のイベント `SMALRUBY_RUBY_EDIT_APPLIED`（`emitRubyEditApplied`。scratch-vm は出さない） |
 | Studuino の命令・センサーの読み | 拡張機能の runtime のイベント `STUDUINO_COMMAND_LOG`（1 件ずつ）。`STUDUINO_COMMAND_LOG_CLEAR`（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す。この記録だけは scratch-vm の拡張機能が出す |
 | 変数・リスト・スプライト数・コスチューム数・拡張機能 | 判定のたびに VM を読む（`takeSnapshot`）。コスチューム数は見張りを始めたときの数と比べる |
 

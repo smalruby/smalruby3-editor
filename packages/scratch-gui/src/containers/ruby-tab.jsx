@@ -65,6 +65,7 @@ import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
 import { wrapCurrentCodeWithClass } from '../lib/insert-class';
 import intlShape from '../lib/intlShape.js';
+import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
 import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
@@ -1638,10 +1639,14 @@ const RubyTab = (props) => {
                 return;
             }
 
+            // The lessons count "edited in the Ruby tab and run" (Issue #3042): only the Ruby
+            // written in this tab, not the Japanese program, and only when it was changed.
+            const editedRuby = !isDncl && rubyCode.modified;
             converter
                 .apply()
                 .then(() => {
                     if (isStartedOver()) return;
+                    if (editedRuby) emitRubyEditApplied(vm);
                     // Regenerate Ruby code from blocks so that auto-imported
                     // modules are reflected in the editor immediately.
                     // Using direct editor setValue because Redux prop-driven
