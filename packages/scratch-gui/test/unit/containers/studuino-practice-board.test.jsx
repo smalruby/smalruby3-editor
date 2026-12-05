@@ -171,6 +171,22 @@ describe('StuduinoPracticeBoard container', () => {
         expect(ext.setPracticeSensorValue).toHaveBeenCalledWith('A2', TOUCH_RELEASED_VALUE);
     });
 
+    test('the touch sensor starts released again when the port settings move it to another port', () => {
+        const { vm, ext, emit } = makeVm();
+        renderContainer({ vm });
+        expect(ext.setPracticeSensorValue).not.toHaveBeenCalled();
+        const layout = {
+            leds: { left: 'A0', right: 'A1' },
+            motors: { left: 'M1', right: 'M2' },
+            servo: 'D10',
+            sensors: { touch: 'A3', irLeft: 'A4', irRight: 'A5', light: 'A6', sound: 'A7' },
+        };
+        // VM は新しいポートのセンサーを 0（= 押した）から始める
+        act(() => emit(makeState({ sensors: { A3: 0, A4: 0, A5: 0, A6: 0, A7: 0 }, layout })));
+        expect(ext.setPracticeSensorValue).toHaveBeenCalledTimes(1);
+        expect(ext.setPracticeSensorValue).toHaveBeenCalledWith('A3', TOUCH_RELEASED_VALUE);
+    });
+
     test('shows the LEDs, motors and servo from the state and follows its changes', () => {
         const { vm, emit } = makeVm();
         renderContainer({ vm });

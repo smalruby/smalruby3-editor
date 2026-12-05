@@ -62,10 +62,22 @@ class StuduinoPracticeBoard {
         this.sensors = {};
         this.applyLayout();
         if (runtime && typeof runtime.on === 'function') {
-            runtime.on(STUDUINO_SETTINGS_CHANGED, () => {
-                this.applyLayout();
-                this.emitState();
-            });
+            // A project read in replaces the settings without STUDUINO_SETTINGS_CHANGED: the extension stays
+            // loaded across projects, so read them again then too.
+            const sync = () => this.syncLayout();
+            runtime.on(STUDUINO_SETTINGS_CHANGED, sync);
+            runtime.on('PROJECT_LOADED', sync);
+        }
+    }
+
+    /**
+     * Read the port settings again and send the state when the ports changed.
+     */
+    syncLayout() {
+        const before = JSON.stringify(this.layout);
+        this.applyLayout();
+        if (JSON.stringify(this.layout) !== before) {
+            this.emitState();
         }
     }
 

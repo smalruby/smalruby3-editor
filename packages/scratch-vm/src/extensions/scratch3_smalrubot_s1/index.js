@@ -1235,14 +1235,37 @@ class Scratch3SmalrubotS1Blocks {
         this.runtime.on('PROJECT_LOADED', () => this.commandLog.clear());
         // The normal blocks follow the port settings (#2816): a connected board gets its ports ready again,
         // and the sensor menu shows the new ports.
+        this._portsKey = this.portsKey();
         this.runtime.on(STUDUINO_SETTINGS_CHANGED, () => {
-            if (this.isConnected()) {
-                this._smalrubot.initPorts().catch((error) => log.error(error));
-            }
+            this.initPortsIfChanged();
             if (typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
                 this.runtime.requestToolboxExtensionsUpdate();
             }
         });
+        // A project read in replaces the settings without the event (the extension stays loaded). The menus are
+        // made again by the new editing target, so only the connected board is left to get ready.
+        this.runtime.on('PROJECT_LOADED', () => this.initPortsIfChanged());
+    }
+
+    /**
+     * @returns {string} - the port settings as a string, to see whether they changed.
+     */
+    portsKey() {
+        return JSON.stringify(getStuduinoSettings(this.runtime).ports);
+    }
+
+    /**
+     * Get the ports of a connected board ready again when the port settings changed.
+     */
+    initPortsIfChanged() {
+        const key = this.portsKey();
+        if (key === this._portsKey) {
+            return;
+        }
+        this._portsKey = key;
+        if (this.isConnected()) {
+            this._smalrubot.initPorts().catch((error) => log.error(error));
+        }
     }
 
     /**

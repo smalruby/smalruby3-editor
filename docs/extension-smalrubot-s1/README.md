@@ -233,7 +233,7 @@ studuino.sensor_value("ir_a4")
     },
     servo: { D10: { degree: 90, calibration: 0 } }, // アームのいまの角度（0〜180）と調整（-15〜15）
     sensors: { A2: 0, A4: 0, A5: 0, A6: 0, A7: 0 }, // タッチ・赤外線（左）・赤外線（右）・光・音
-    layout: {                                       // 役割ごとのポート（入出力の設定から決める。無ければ null）
+    layout: {                                       // 役割ごとのポート（入出力の設定から決める。割り当てが無い役割は null）
         leds: { left: 'A0', right: 'A1' },
         motors: { left: 'M1', right: 'M2' },
         servo: 'D10',
@@ -264,8 +264,10 @@ studuino.sensor_value("ir_a4")
 
 - 割り当てが無い役割のブロックは何もしない（命令の記録にも残さない）。センサーは 0 を返す。
 - センサーのメニューの文言のポート（「光センサー (A6)」の A6）は、割り当てたポートに変わる。割り当てが無ければ `(-)`。
-- 実機は、つないだときに入出力の設定の部品でポートを初期化する。つないでいるあいだに設定を変えると、初期化しなおす。
-- 練習用の基板とパネルも、設定を変えるとすぐに描きなおす。
+- 実機は、つないだときに入出力の設定の部品でポートを初期化する。つないでいるあいだに設定（ポート）を変えたときと、
+  ポートの違う作品を読みこんだときは、初期化しなおす。
+- 練習用の基板とパネルも、設定を変えたとき・作品を読みこんだときにすぐに描きなおす（拡張機能は作品を開きなおしても
+  読みこまれたままなので、作品の設定を読みなおす）。
 
 ### 初期値
 
@@ -301,12 +303,13 @@ GUI は、イベントを聞いて表示し、センサーの値はこのメソ�
 
 - **見出し**: 「いまは練習用の基板」（ひらがなの表示は、語の途中で折り返さないよう「は」「の」を空白にして「いま れんしゅうよう きばん」。見出しにマウスを乗せると「実機がつながっていないので、ブロックはこの練習用の基板で動きます。」）。実機につながっているあいだ（`mode` が `'device'`）は
   「実機（Studuino）につながっています」に変わり、センサーの操作と部品の表示を消す（命令は実機に届き、練習用の基板は使わないため）。
-- **センサー**（拡張機能の選択肢と同じ名前）:
+- **センサー**（拡張機能の選択肢と同じ名前。ポートは入出力の設定で割り当てたもの。下は既定の設定のとき。割り当てていない部品は出さない）:
   - 光センサー (A6)・赤外線センサー（フォトリフレクタ）(A4) / (A5)・音センサー (A7) は **スライダー（0〜1023）と数字**。
     範囲は Studuino のアナログの値（`analogRead`）と同じ。
   - タッチセンサー (A2) は **押しているあいだだけ押した値になるボタン**（マウス・タッチ・スペース / Enter キー）。
     Studuino のタッチセンサーと同じく **押すと 0、はなすと 1**。拡張機能を読みこんだ直後の練習用の基板は 0（押した）なので、
-    パネルは最初に 1 回だけ 1（はなした）にそろえる。
+    パネルは最初に 1 回だけ 1（はなした）にそろえる。入出力の設定でタッチセンサーを別のポートに移したときも、
+    新しいポートは 0 から始まるので、そのポートで 1 回だけそろえる。
 - **仕事を行う部分**: LED (A0) / (A1) のオン・オフ（ランプの印）、DC モーター (M1) / (M2) の向きと速さ (%)（向きは大きめの印と色で見分ける: 正転 = 緑の右回りの矢印、逆転 = 青の左回りの矢印、停止 = 灰色の四角。状態の文字も同じ色）、
   サーボモーター (D10) のいまの角度（数字と簡単な針）。
 - **たたむ / ひらく**: 見出しの「−」でたたむと、同じ場所に小さな「練習用の基板」のボタンが残る。たたんだかどうかは端末に覚える。
@@ -337,12 +340,14 @@ GUI は、イベントを聞いて表示し、センサーの値はこのメソ�
 | `studuino-practice-board-close` | button | たたむ |
 | `studuino-practice-board-open` | button | たたんだときの「練習用の基板」のボタン（ひらく） |
 | `studuino-practice-board-device-note` | p | 実機につながっているときの説明 |
-| `studuino-practice-board-sensor-A6` / `-A4` / `-A5` / `-A7` | input (range) | センサーのスライダー |
-| `studuino-practice-board-sensor-value-<port>` | span | センサーの値の数字（A2 も） |
-| `studuino-practice-board-touch-A2` | button | タッチセンサーのボタン（`aria-pressed`） |
-| `studuino-practice-board-led-A0` / `-A1` | span | LED（`data-on` = `true` / `false`） |
-| `studuino-practice-board-motor-M1` / `-M2` | div | DC モーター（`data-direction` = `normal` / `reverse` / `stop`） |
-| `studuino-practice-board-servo-D10` | div | サーボモーター |
+| `studuino-practice-board-sensor-<port>` | input (range) | センサーのスライダー（既定は A6 / A4 / A5 / A7） |
+| `studuino-practice-board-sensor-value-<port>` | span | センサーの値の数字（タッチセンサーも） |
+| `studuino-practice-board-touch-<port>` | button | タッチセンサーのボタン（`aria-pressed`。既定は A2） |
+| `studuino-practice-board-led-<port>` | span | LED（`data-on` = `true` / `false`。既定は A0 / A1） |
+| `studuino-practice-board-motor-<port>` | div | DC モーター（`data-direction` = `normal` / `reverse` / `stop`。M1 / M2） |
+| `studuino-practice-board-servo-<port>` | div | サーボモーター（既定は D10） |
+
+`<port>` は入出力の設定で割り当てたポート（「入出力の設定とポート」）。
 | `studuino-practice-board-servo-degree` | span | サーボの角度の数字 |
 
 ## 命令とセンサーの値の記録

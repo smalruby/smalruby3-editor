@@ -104,8 +104,9 @@ const StuduinoPracticeBoardContainer = ({
     const [studuinoState, setStuduinoState] = useState(() => initialStuduinoModeState(vm));
     const [open, setOpen] = useState(loadOpen);
     const [position, setPosition] = useState(null);
-    // タッチセンサーを「はなした」値にそろえたか（拡張機能を読みこんだ直後は 0 = 押した、になっているため）
-    const touchReadyRef = useRef(false);
+    // タッチセンサーを「はなした」値にそろえたポート（拡張機能を読みこんだ直後や、入出力の設定でタッチセンサーを
+    // 別のポートに移した直後は 0 = 押した、になっているため。ポートごとに 1 回そろえる）
+    const touchReadyRef = useRef(null);
 
     useEffect(() => {
         if (!vm || !vm.runtime) return () => {};
@@ -159,11 +160,17 @@ const StuduinoPracticeBoardContainer = ({
     const touchPort = ((boardState && boardState.layout) || DEFAULT_LAYOUT).sensors.touch;
 
     // 練習用の基板のタッチセンサーは、はじめ「はなした」値にする（押すと 0 の Studuino と同じ向きで練習できるように）。
-    // パネルを出したときに 1 回だけ（生徒がボタンで変えたあとは触らない）
+    // パネルを出したとき・タッチセンサーのポートが変わったときに 1 回だけ（生徒がボタンで変えたあとは触らない）
     useEffect(() => {
-        if (touchReadyRef.current || !boardState || boardState.mode !== 'practice') return;
-        touchReadyRef.current = true;
-        if (touchPort && boardState.sensors && boardState.sensors[touchPort] === 0) {
+        if (!boardState || boardState.mode !== 'practice') return;
+        if (!touchPort) {
+            // タッチセンサーを外したら、もう一度つけたときにそろえなおす（VM は新しいポートを 0 から始める）
+            touchReadyRef.current = null;
+            return;
+        }
+        if (touchReadyRef.current === touchPort) return;
+        touchReadyRef.current = touchPort;
+        if (boardState.sensors && boardState.sensors[touchPort] === 0) {
             setSensor(touchPort, TOUCH_RELEASED_VALUE);
         }
     }, [boardState, setSensor, touchPort]);

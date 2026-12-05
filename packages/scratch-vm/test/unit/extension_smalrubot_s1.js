@@ -652,6 +652,32 @@ test('Smalrubot S1 Blocks', (t) => {
         st.end();
     });
 
+    t.test('port settings: a project read in with other ports is used without the change event', (st) => {
+        const handlers = {};
+        const runtime = createRecordingRuntime();
+        runtime.on = (event, handler) => {
+            (handlers[event] = handlers[event] || []).push(handler);
+        };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const written = connectWithRecordingWriter(blocks);
+        // The extension stays loaded; the new project replaces extensionStorage directly (sb3.deserialize).
+        withCustomPorts(runtime);
+        handlers.PROJECT_LOADED.forEach((handler) => handler());
+        st.same(blocks.practiceBoard.getState().leds, { A3: false, A5: false }, 'the practice board follows');
+        return Promise.resolve()
+            .then(() => new Promise((resolve) => setTimeout(resolve, 0)))
+            .then(() => {
+                st.ok(written.includes('!2503001.'), 'the connected board gets A3 ready as an LED');
+                written.length = 0;
+                handlers.PROJECT_LOADED.forEach((handler) => handler());
+                return new Promise((resolve) => setTimeout(resolve, 0));
+            })
+            .then(() => {
+                st.same(written, [], 'the same ports again are not made ready again');
+                st.end();
+            });
+    });
+
     t.test('port settings: the real board uses the assigned ports', (st) => {
         const blocks = new SmalrubotS1Blocks(withCustomPorts(createRecordingRuntime()));
         const written = connectWithRecordingWriter(blocks);
