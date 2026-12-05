@@ -552,6 +552,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・所属を畳む。いつも閉じて始める） |
 | `shared-form-advanced-toggle` | summary | 「詳しい設定」の開閉（押すと開く・閉じる） |
 | `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・所属） |
+| `shared-form-advanced-summary-url-error` | span | 1 行の要約の中の、補足資料の URL の誤り（https でないとき）。赤（`$color-error`） |
 | `shared-form-submit` / `shared-form-cancel` | button | 共有する / キャンセル |
 | `shared-form-success` | p | 公開完了メッセージ（© 表示名 / CC BY 4.0） |
 | `classroom-board-shared-catalog` | button (menuitem) | 作成メニューの「みんなの課題からさがす」 |
