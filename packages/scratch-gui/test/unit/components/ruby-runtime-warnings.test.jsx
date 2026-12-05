@@ -5,7 +5,9 @@ import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import RubyRuntimeWarnings from '../../../src/components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
+import RubyRuntimeWarnings, {
+    isTallPanel,
+} from '../../../src/components/ruby-runtime-warnings/ruby-runtime-warnings.jsx';
 import ja from '../../../src/locales/ja';
 
 const ROWS = [
@@ -99,5 +101,80 @@ describe('RubyRuntimeWarnings', () => {
         const names = container.querySelectorAll('[data-testid="ruby-runtime-warning-exception"]');
         expect(names).toHaveLength(1);
         expect(names[0].textContent).toBe('ZeroDivisionError');
+    });
+
+    test('opens the values at that time and the callers under a row, and closes them again', () => {
+        const withDetails = {
+            ...ROWS[0],
+            details: {
+                values: [
+                    { name: 'hits', value: '0', length: null },
+                    { name: '@enemies', value: '[1, 2, …]', length: 15 },
+                ],
+                callers: [
+                    { code: 'def accuracy(hits, shots)', line: 4 },
+                    { code: 'when_flag_clicked do', line: 8 },
+                ],
+            },
+        };
+        const { container, getByText, onGoToRow } = renderPanel([withDetails, ROWS[1]]);
+        const buttons = container.querySelectorAll('[data-testid="ruby-runtime-warning-values"]');
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0]).toHaveTextContent('▸ そのときの値');
+        expect(buttons[0]).toHaveAttribute('aria-expanded', 'false');
+        expect(container.querySelector('[data-testid="ruby-runtime-warning-details"]')).toBeNull();
+
+        fireEvent.click(buttons[0]);
+        expect(onGoToRow).not.toHaveBeenCalled();
+        expect(buttons[0]).toHaveTextContent('▾ 値を隠す');
+        expect(buttons[0]).toHaveAttribute('aria-expanded', 'true');
+        const details = container.querySelector('[data-testid="ruby-runtime-warning-details"]');
+        expect(details).toHaveTextContent('呼び出し元（上が内側）');
+        const cells = [...details.querySelectorAll('td')].map((cell) => cell.textContent);
+        expect(cells).toEqual(['hits', '0', '@enemies', '[1, 2, …]（15 個）']);
+        const callers = [...details.querySelectorAll('li')].map((li) => li.textContent);
+        expect(callers).toEqual(['def accuracy(hits, shots)　4 行', 'when_flag_clicked do　8 行']);
+
+        fireEvent.click(getByText('▾ 値を隠す'));
+        expect(container.querySelector('[data-testid="ruby-runtime-warning-details"]')).toBeNull();
+    });
+
+    test('tells the calls left out of a method that calls itself, and keys the same line twice', () => {
+        const row = {
+            ...ROWS[0],
+            details: {
+                values: [],
+                callers: [
+                    { code: 'def count_down(n)', line: 1 },
+                    { code: 'count_down(n - 1)', line: 3 },
+                    { code: 'def count_down(n)', line: 1 },
+                    { omitted: 12 },
+                    { code: 'when_flag_clicked do', line: 6 },
+                ],
+            },
+        };
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const { container } = renderPanel([row]);
+        fireEvent.click(container.querySelector('[data-testid="ruby-runtime-warning-values"]'));
+        const callers = [...container.querySelectorAll('[data-testid="ruby-runtime-warning-details"] li')].map(
+            (li) => li.textContent,
+        );
+        expect(callers).toEqual([
+            'def count_down(n)　1 行',
+            'count_down(n - 1)　3 行',
+            'def count_down(n)　1 行',
+            '… ほかに 12 回の呼び出し',
+            'when_flag_clicked do　6 行',
+        ]);
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+    });
+
+    test('grows to the tall panel while the values of a row are open', () => {
+        const row = { ...ROWS[0], details: { values: [], callers: [{ code: 'when_flag_clicked do', line: 1 }] } };
+        expect(isTallPanel([row], [])).toBe(false);
+        expect(isTallPanel([row], [row.key])).toBe(true);
+        expect(isTallPanel([ROWS[0]], [ROWS[0].key])).toBe(false);
+        expect(isTallPanel([row, row, row, row])).toBe(true);
     });
 });

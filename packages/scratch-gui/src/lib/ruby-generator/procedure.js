@@ -12,25 +12,30 @@ const isWarp = (customBlock) => {
 };
 
 /**
+ * Convert the name of an argument of a custom block to the name of the parameter in Ruby: snake_case,
+ * lowercase (`hitCount` → `hit_count`).
+ * @param {string} name - The name (already escaped by `escapeVariableName`).
+ * @returns {string} The name of the parameter.
+ */
+const toSnakeCaseLowercase = function (name) {
+    return (
+        name
+            // Replace any sequence of characters that are neither letters, digits nor underscores
+            // with underscore. Letters include non-ASCII ones such as Japanese (issue #2611).
+            .replace(/[^\p{L}\p{N}_]+/gu, '_')
+            // Convert camelCase to snake_case: insert underscore before uppercase letters
+            .replace(/([a-z])([A-Z])/g, '$1_$2')
+            // Convert to lowercase
+            .toLowerCase()
+    );
+};
+
+/**
  * Define Ruby code generator for Procedures Blocks
  * @param {RubyGenerator} Generator The RubyGenerator
  * @returns {RubyGenerator} same as param.
  */
 export default function (Generator) {
-    // Helper function to convert argument names to snake_case lowercase
-    const toSnakeCaseLowercase = function (name) {
-        return (
-            name
-                // Replace any sequence of characters that are neither letters, digits nor underscores
-                // with underscore. Letters include non-ASCII ones such as Japanese (issue #2611).
-                .replace(/[^\p{L}\p{N}_]+/gu, '_')
-                // Convert camelCase to snake_case: insert underscore before uppercase letters
-                .replace(/([a-z])([A-Z])/g, '$1_$2')
-                // Convert to lowercase
-                .toLowerCase()
-        );
-    };
-
     // `@ruby:super` / `@ruby:super:forwarding`, and the return key when its value is used (issue #1568).
     const SUPER_COMMENT_PATTERN = /^(@ruby:super(?::forwarding)?)(?:,@ruby:return:(\S+))?$/;
 
@@ -348,3 +353,5 @@ export default function (Generator) {
 
     return Generator;
 }
+
+export { toSnakeCaseLowercase };

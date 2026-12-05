@@ -2507,6 +2507,12 @@ export default {
     'gui.rubyRuntimeWarnings.line': '{line} 行',
     'gui.rubyRuntimeWarnings.stage': 'ステージ',
     'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} 行へ移る',
+    'gui.rubyRuntimeWarnings.showValues': 'そのときの値',
+    'gui.rubyRuntimeWarnings.hideValues': '値を隠す',
+    'gui.rubyRuntimeWarnings.callers': '呼び出し元（上が内側）',
+    'gui.rubyRuntimeWarnings.listLength': '{value}（{count} 個）',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}　{line} 行',
+    'gui.rubyRuntimeWarnings.callersOmitted': '… ほかに {count} 回の呼び出し',
     'gui.rubyRuntimeWarning.aString': '文字列',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'Ruby では負の添字は後ろから数えます（{example} は最後の{kind, select, string {文字} other {要素}}）が、スモウルビーでは後ろから数えません。',

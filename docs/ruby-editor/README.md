@@ -97,6 +97,20 @@ ruby-toolbar 上部のセグメントで切替：
   そのスプライトのブロックから Ruby を作り直して変換し（反映はしない）、ブロックの形で組にして行を求める
   （`ruby-runtime-warning-lines.js` の `pairBlocks`）。書きかえたあとの行は、同じコードの一番近い行へ追う（`relocateRubyLine`）。
 - **波線**: エディタに出ているスプライトの警告の行に Monaco の marker（Warning）。書きかえるか、次の実行で消える。
+- **そのときの値**: 警告の行の「▸ そのときの値」（`ruby-runtime-warning-values`）を押すと、その行の下に開く
+  （`ruby-runtime-warning-details`。もう一度押すと「▾ 値を隠す」で閉じる）。中身は次の 2 つ。
+  - **そのときの値**: 違反したブロック（とその中の式）が読んだ変数・リスト・メソッドの引数の名前と値。
+    名前は Ruby の書き方（`@a`・`$a`・引数は `hit_count`）、値も Ruby の書き方（文字列は `"…"`、リストは `[1, "a"]`）。
+  - **呼び出し元（上が内側）**: いちばん内側のメソッドの `def` の行、それを呼んだ行、…、スクリプトのハットの行。
+    行のコードと行の番号を並べる。
+  - 値は、まとめた行のうち**最初の 1 回**のもの。VM（`runtime-checks/snapshot.js`）は、違反のイベントの
+    `event.snapshot()` が呼ばれたときだけ値を集めるので、違反の無い実行も、同じブロックの 2 回目からの違反も重くならない。
+  - 写しの大きさの上限: 値は 8 個まで、リストは先頭の 10 個まで（`[1, 2, …]（15 個）`）、文字列は 40 文字まで（後ろに `…`）。
+    呼び出しは内側の 10 個まで（自分を呼ぶメソッドが深く入っても一覧が伸びない）。外側を省いたときは、
+    ハットの行の上に「… ほかに N 回の呼び出し」を挟む。
+  - 読んだ変数も、呼び出し元の行も分からないときは、ボタンを出さない。
+
+![実行時の警告の「そのときの値」（0 で割った行の下に、引数の値と呼び出し元の行を開く）](screenshots/0107-runtime-warning-values-1280x800.png)
 
 ### 違反で止めるモード
 
@@ -245,6 +259,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/lib/touch-device.js` | タッチデバイス判定（キーボードトグルボタンの表示条件）|
 | `packages/scratch-gui/src/containers/ruby-downloader.jsx` | Ruby スクリプトの .rb ダウンロード |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
 | `packages/scratch-gui/src/components/ruby-runtime-warnings/` | エディタの下の警告の欄 |

@@ -59,6 +59,7 @@
 
 .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: $space-small;
     padding: $space-small $space-medium;
@@ -125,8 +126,64 @@
     font-weight: $font-weight-bold;
 }
 
+/* "▸ そのときの値": opens the values at that time under the row. */
+.toggle {
+    flex-shrink: 0;
+    padding: 0 $space-small;
+    border: none;
+    border-radius: $radius-small;
+    background: none;
+    color: $color-action;
+    font-size: $font-size-xsmall;
+    cursor: pointer;
+}
+
+.toggle:hover {
+    background-color: $looks-light-transparent;
+}
+
+/* The values at that time and the callers, on a line of its own under the row. */
+.details {
+    flex-basis: 100%;
+    display: grid;
+    gap: 0.125rem;
+    padding: $space-small $space-medium;
+    border-radius: $radius-small;
+    background-color: $color-background;
+    font-size: $font-size-small;
+}
+
+.details-title {
+    font-weight: $font-weight-bold;
+}
+
+.values,
+.callers {
+    font-family: Monaco, Menlo, Consolas, 'source-code-pro', monospace;
+    font-size: $font-size-small;
+}
+
+.values {
+    justify-self: start;
+    border-collapse: collapse;
+}
+
+.values td {
+    padding: 0 $space-medium 0 0;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+.callers {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    white-space: pre-wrap;
+}
+
 /* Fingers press the rows on a narrow screen. */
 @media (pointer: coarse) {
+    .toggle,
     .sprite,
     .line {
         min-height: $size-touch-target;
