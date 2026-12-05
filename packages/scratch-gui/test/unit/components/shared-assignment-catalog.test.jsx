@@ -283,9 +283,13 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
                 schoolLevel: undefined,
                 subject: undefined,
                 grades: [],
+                tags: [],
             })],
         }));
         const card = byTestId('shared-catalog-item-s1');
+        // No empty attribute row is left to add a gap (CSS modules are mocked, so look for empty rows).
+        const rows = Array.from(card.querySelector('button').children);
+        expect(rows.filter((row) => row.textContent === '')).toEqual([]);
         expect(card.textContent).toContain('imported 4 times');
         expect(card.textContent).not.toContain('by ');
         expect(card.textContent).not.toContain('undefined');

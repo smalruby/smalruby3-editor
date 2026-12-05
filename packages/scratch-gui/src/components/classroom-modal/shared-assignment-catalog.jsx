@@ -178,14 +178,16 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                     <CardBadges item={item} />
                 </span>
                 {item.summary ? <span className={styles.sharedCardSummary}>{item.summary}</span> : null}
-                <span className={styles.sharedCardAttrs}>
-                    {attrs ? <span>{attrs}</span> : null}
-                    {(item.tags || []).map((tag) => (
-                        <span key={tag} className={styles.sharedCardTag}>
-                            {`#${tag}`}
-                        </span>
-                    ))}
-                </span>
+                {attrs || (item.tags || []).length > 0 ? (
+                    <span className={styles.sharedCardAttrs}>
+                        {attrs ? <span>{attrs}</span> : null}
+                        {(item.tags || []).map((tag) => (
+                            <span key={tag} className={styles.sharedCardTag}>
+                                {`#${tag}`}
+                            </span>
+                        ))}
+                    </span>
+                ) : null}
                 <span className={styles.sharedCardMeta}>
                     {item.authorName
                         ? intl.formatMessage(
