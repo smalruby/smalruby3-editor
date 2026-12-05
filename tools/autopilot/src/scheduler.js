@@ -338,7 +338,7 @@ function orderByPriority(candidates, ctx = {}) {
 }
 
 /**
- * 並べた順の理由（モニターの「並列:」の行に足す）。同じ優先度の中で段が分かれたときだけ
+ * 並べた順の理由（モニターの worker の札から開く上限の窓の理由に足す）。同じ優先度の中で段が分かれたときだけ
  * 「同じ P1 で、直しを先に」のように書く。分かれていなければ空文字。
  * @param {Array<{priority:string, stage:string}>} ordered {@link orderByPriority} の結果
  * @returns {string}

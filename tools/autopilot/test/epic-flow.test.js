@@ -7,6 +7,8 @@ const em = require('../src/epic-merge');
 const { validateResult } = require('../src/contract');
 const { phaseForItem, renderReviewFindingsComment, addressReviewMarker } = require('../src/phases');
 
+// 目印は autopilot の Bot が書いたものだけを読む（#2900）
+const BOT = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const fields = (intents) => Object.fromEntries(intents.map((i) => [i.field, i.value]));
 
 test('isEpicFlowBase: topic/ のブランチだけ', () => {
@@ -198,6 +200,9 @@ test('autoMergePlan', () => {
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED' }), { nowMs: now }).action, 'fix');
     // 対応済みの Request changes だけなら（reviewDecision が残っていても）マージ
     assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED', unhandledRequestedReviews: 0 }), { nowMs: now }).action, 'merge');
+    // 書いた人の権限を確かめられない Request changes は、飛ばしてマージせずに待つ（#2900）
+    assert.equal(ef.autoMergePlan(facts({ reviewDecision: 'CHANGES_REQUESTED', unhandledRequestedReviews: 0, unknownRequestedReviews: 1 }),
+        { nowMs: now }).action, 'wait');
     const ciFail = ef.autoMergePlan(facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'lint', status: 'COMPLETED', conclusion: 'FAILURE' }] }), { nowMs: now });
     assert.equal(ciFail.action, 'fix');
     assert.equal(ciFail.cause, 'ci');
@@ -337,11 +342,11 @@ test('applyEpicAutoMerge: merge / conflict / fix / 直しの上限', async () =>
         13: facts({ reviewDecision: 'CHANGES_REQUESTED' }), 14: facts({ reviewDecision: 'CHANGES_REQUESTED' }),
         15: facts({ reviewDecision: 'CHANGES_REQUESTED' }),
     };
-    const findings = (round) => ({ id: round, body: renderReviewFindingsComment({ round, findings: [] }) });
+    const findings = (round) => ({ id: round, body: renderReviewFindingsComment({ round, findings: [] }), user: BOT });
     // #15 の Request changes（id 900）は address-review が対応済み（マーカーあり）→ マージしてよい
     const comments = {
         13: [findings(1)], 14: [findings(1), findings(2), findings(3), findings(4)],
-        15: [{ id: 1, body: addressReviewMarker([900]) }],
+        15: [{ id: 1, body: addressReviewMarker([900]), user: BOT }],
     };
     const human = { login: 'h', type: 'User' };
     const reviews = (pr) => [{ id: pr === 15 ? 900 : 800 + pr, state: 'CHANGES_REQUESTED', user: human }];
@@ -354,6 +359,7 @@ test('applyEpicAutoMerge: merge / conflict / fix / 直しの上限', async () =>
         mergePr: async (repo, pr) => merged.push(pr),
         listIssueComments: async (repo, n) => comments[n] || [],
         listPrReviews: async (repo, pr) => reviews(pr),
+        resolvePermissions: async () => ({ h: 'write' }),
         applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
         resolveConflict: (it) => resolved.push(it.issue),
         hasCapacity: () => true,
@@ -393,12 +399,12 @@ test('isHumanRelease: 🙋 の残る面がある解除・モニターの解除�
 });
 
 test('fixResetRound / fixResetPlan / roundSinceReset: 人間の解除で直しの回数を数え直す', () => {
-    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }) });
+    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }), user: BOT });
     assert.equal(ef.fixResetRound([]), 0);
     assert.deepEqual(ef.fixResetPlan([]), { action: 'skip' });
     const four = [findings(1), findings(2), findings(3), findings(4)];
     assert.deepEqual(ef.fixResetPlan(four), { action: 'post', round: 4 });
-    const reset = { body: ef.renderFixResetComment(4) };
+    const reset = { body: ef.renderFixResetComment(4), user: BOT };
     assert.equal(ef.fixResetRound([...four, reset]), 4);
     assert.deepEqual(ef.fixResetPlan([...four, reset]), { action: 'skip' });
     assert.deepEqual(ef.fixResetPlan([...four, reset, findings(5)]), { action: 'post', round: 5 });
@@ -421,7 +427,7 @@ test('resolveRunOutcome: 数え直したあとの review は直しに戻る（fi
 });
 
 test('applyEpicHumanReleases: 解除で数え直しの印を書き、二度は書かない', async () => {
-    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }) });
+    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }), user: BOT });
     const comments = { 21: [findings(1), findings(2), findings(3), findings(4)] };
     const posted = [];
     const items = [
@@ -446,7 +452,7 @@ test('applyEpicHumanReleases: 解除で数え直しの印を書き、二度は�
 });
 
 test('applyEpicAutoMerge: 人間の解除のあとは、直しの回数が尽きていても直しに入る', async () => {
-    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }) });
+    const findings = (round) => ({ body: renderReviewFindingsComment({ round, findings: [] }), user: BOT });
     const four = [findings(1), findings(2), findings(3), findings(4)];
     const items = [
         // PR の 🙋 だけを外した（Issue の 🙋 は残る）・CI が落ちている
@@ -469,6 +475,7 @@ test('applyEpicAutoMerge: 人間の解除のあとは、直しの回数が尽き
         listIssueComments: async (repo, n) => comments[n] || [],
         postIssueComment: async (repo, n, body) => comments[n].push({ body }),
         listPrReviews: async () => [{ id: 1, state: 'CHANGES_REQUESTED', user: { login: 'h', type: 'User' } }],
+        resolvePermissions: async () => ({ h: 'write' }),
         applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
         syncFaces: async () => {},
         getParentIssueNumber: async () => null,
@@ -484,7 +491,7 @@ test('applyEpicAutoMerge: CI が落ちたまま直しが上限 → CI の check 
     const items = [{ issue: 6, itemId: 'I6', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] }];
     const contexts = ef.markAutoMergeContexts({ 6: { pr: 16, prBase: 'topic/x' } });
     const failing = facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'integration-test-gui (2)', status: 'COMPLETED', conclusion: 'FAILURE' }] });
-    const findings = (round) => ({ id: round, body: renderReviewFindingsComment({ round, findings: [] }) });
+    const findings = (round) => ({ id: round, body: renderReviewFindingsComment({ round, findings: [] }), user: BOT });
     const posted = [];
     const intentsBy = {};
     const deps = {
@@ -493,6 +500,7 @@ test('applyEpicAutoMerge: CI が落ちたまま直しが上限 → CI の check 
         mergePr: async () => { throw new Error('マージしない'); },
         listIssueComments: async () => [findings(1), findings(2), findings(3), findings(4)],
         listPrReviews: async () => [],
+        resolvePermissions: async () => ({ h: 'write' }),
         applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
         syncFaces: async () => {},
         getParentIssueNumber: async () => null,

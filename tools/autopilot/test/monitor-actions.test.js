@@ -4,9 +4,9 @@ const assert = require('node:assert');
 const http = require('http');
 
 const {
-    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES,
-    actionNameFor, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
-    createActionLog, captureResponse, tapResponse, trackHttpAction,
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
+    actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
+    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction,
 } = require('../src/monitor-actions');
 
 test('actionNameFor: パスから先頭の / を外した名前にする', () => {
@@ -264,4 +264,122 @@ test('peekRequestBody: 上限を超えた本文は写さない', async () => {
     assert.strictEqual(peek(), '{"issue":3}');
     req.emit('data', Buffer.alloc(REQUEST_PEEK_MAX_BYTES));
     assert.strictEqual(peek(), '');
+});
+
+test('pickJobResult: 決めた名前の短い値だけを拾い、秘密を伏せる（#2874）', () => {
+    assert.deepStrictEqual(pickJobResult(JSON.stringify({ ok: true, issue: 7, nextPhase: 'implement', body: 'long' })), { nextPhase: 'implement' });
+    assert.deepStrictEqual(pickJobResult(JSON.stringify({ closed: false, pr: 12, failed: ['close: ghp_' + 'a'.repeat(30)] })),
+        { closed: false, pr: 12, failed: ['close: [REDACTED]'] });
+    assert.deepStrictEqual(pickJobResult(JSON.stringify({ ng: 0, skipped: true, minRemaining: 10 })), { ng: 0, skipped: true, minRemaining: 10 });
+    assert.strictEqual(pickJobResult('not json'), null);
+    assert.strictEqual(pickJobResult(JSON.stringify({ ok: true })), null);
+    assert.strictEqual(pickJobResult('[1,2]'), null);
+    assert.ok(JOB_RESULT_KEYS.includes('nextPhase'));
+});
+
+test('createActionLog: 済んだ処理の結果の要点を result に残し、isRunning で走っているかを答える（#2874）', () => {
+    const log = createActionLog({ now: () => 0 });
+    const a = log.startJob({ action: 'delegate', issue: 5 });
+    assert.strictEqual(log.isRunning('delegate', 5), true);
+    assert.strictEqual(log.isRunning('delegate', 6), false);
+    assert.strictEqual(log.isRunning('answer', 5), false);
+    log.finishJob(a, { status: 200, body: JSON.stringify({ ok: true, nextPhase: 'review' }) });
+    assert.strictEqual(log.isRunning('delegate', 5), false);
+    assert.deepStrictEqual(log.snapshot().jobs[0].result, { nextPhase: 'review' });
+    const b = log.startJob({ action: 'answer', issue: 6 });
+    log.finishJob(b, { status: 500, body: JSON.stringify({ error: 'x', nextPhase: 'no' }) });
+    assert.strictEqual(log.snapshot().jobs[0].result, null, '失敗した処理には結果を載せない');
+});
+
+test('trackHttpAction: 同じ Issue の同じ操作が後ろで走っていれば 409 で断る（#2874）', async () => {
+    const log = createActionLog({ now: () => 0 });
+    let finish;
+    const gate = new Promise((r) => { finish = r; });
+    let calls = 0;
+    const route = (req, res) => { calls += 1; gate.then(() => sendJson(res, 200, { ok: true })); };
+    await withServer(route, log, async (base) => {
+        assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{"issue":4}' })).status, 202);
+        const dup = await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{"issue":4}' });
+        assert.strictEqual(dup.status, 409);
+        assert.deepStrictEqual(await dup.json(), { error: 'busy', message: '#4 は処理中です', issue: 4, action: 'delegate' });
+        // ほかの Issue・ほかの操作は受け付ける
+        assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=5`, { method: 'POST', body: '{}' })).status, 202);
+        assert.strictEqual((await fetch(`${base}/answer?async=1&issue=4`, { method: 'POST', body: '{}' })).status, 202);
+        finish();
+        await new Promise((r) => setTimeout(r, 20));
+        assert.strictEqual(calls, 3, '断った要求は口へ渡さない');
+        assert.strictEqual(log.snapshot().failures.length, 0, '断った要求は失敗に数えない');
+        // 済んだら、もう一度受け付ける
+        assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{}' })).status, 202);
+    });
+});
+
+// ---- 失敗の一覧（#2875）: id・daemon のログの行・片づける・再起動しても残す ----
+
+test('createActionLog: 失敗に id と daemon のログの該当の行（伏せたもの）を添える', () => {
+    const t0 = Date.parse('2026-12-04T04:00:00.000Z');
+    const lines = [
+        { seq: 1, at: new Date(t0 - 10 * 60 * 1000).toISOString(), text: 'old' },
+        { seq: 2, at: new Date(t0 - 2000).toISOString(), text: 'answer start Bearer abcdefghijklmnop' },
+    ];
+    const log = createActionLog({ now: () => t0, logLines: () => lines });
+    const e = log.recordFailure({ action: 'answer', issue: 3, status: 500, error: 'boom' });
+    assert.match(e.id, /^f[0-9a-z]+-1$/);
+    assert.deepStrictEqual(e.logLines, [{ at: lines[1].at, text: 'answer start Bearer [REDACTED]' }]);
+    const e2 = log.recordFailure({ action: 'answer', issue: 3, status: 500, error: 'boom' });
+    assert.notStrictEqual(e2.id, e.id, '同じ時刻でも id は別');
+    // ログの行が読めなくても記録は止めない
+    const broken = createActionLog({ now: () => t0, logLines: () => { throw new Error('x'); } });
+    assert.deepStrictEqual(broken.recordFailure({ action: 'tick', status: 500 }).logLines, []);
+});
+
+test('createActionLog: 片づける（1 件・すべて）', () => {
+    let t = 1000;
+    const log = createActionLog({ now: () => t++ });
+    const a = log.recordFailure({ action: 'tick', status: 500 });
+    log.recordFailure({ action: 'later', status: 400 });
+    assert.strictEqual(log.dismissFailure(a.id), true);
+    assert.strictEqual(log.dismissFailure(a.id), false, '無い id は false');
+    assert.deepStrictEqual(log.snapshot().failures.map((f) => f.action), ['later']);
+    assert.strictEqual(log.clearFailures(), 1);
+    assert.deepStrictEqual(log.snapshot().failures, []);
+});
+
+test('createActionLog: file があれば失敗を書き出し、次の起動で読み直す（後ろの処理は残さない）', () => {
+    const files = {};
+    const fsImpl = {
+        readFileSync: (f) => { if (!(f in files)) throw new Error('ENOENT'); return files[f]; },
+        writeFileSync: (f, d) => { files[f] = d; },
+        mkdirSync: () => {},
+    };
+    const file = '/state/monitor-action-failures.json';
+    const a = createActionLog({ now: () => 5000, file, fsImpl });
+    assert.deepStrictEqual(a.snapshot().failures, [], 'ファイルが無ければ空');
+    a.recordFailure({ action: 'tick', status: 500, error: 'e1' });
+    a.startJob({ action: 'answer', issue: 1 });
+    const b = createActionLog({ now: () => 9000, file, fsImpl });
+    assert.deepStrictEqual(b.snapshot().failures.map((f) => [f.action, f.error]), [['tick', 'e1']]);
+    assert.deepStrictEqual(b.snapshot().jobs, []);
+    b.clearFailures();
+    assert.deepStrictEqual(createActionLog({ file, fsImpl }).snapshot().failures, []);
+    // 書き出しに失敗しても記録は続け、ログに残す
+    const logs = [];
+    const c = createActionLog({ now: () => 1, file, fsImpl: { ...fsImpl, writeFileSync: () => { throw new Error('EROFS'); } }, log: (m) => logs.push(m) });
+    c.recordFailure({ action: 'tick', status: 500 });
+    assert.strictEqual(c.snapshot().failures.length, 1);
+    assert.match(logs[0], /save failed: EROFS/);
+});
+
+test('restoreFailures: 形の合わないものを捨て、文を伏せ直し、上限で切る', () => {
+    const ok = { id: 'f1', at: '2026-12-04T04:00:00.000Z', action: 'tick', issue: 3, status: 500, error: 'token=abc', jobId: null, logLines: [{ at: 'x', text: 'ghp_abcdefghijklmnopqrstuv' }] };
+    const out = restoreFailures({ failures: [ok, { id: '', at: ok.at }, { id: 'f2', at: 'bad' }, null, 'x'] });
+    assert.strictEqual(out.length, 1);
+    assert.strictEqual(out[0].id, 'f1');
+    assert.strictEqual(out[0].error, 'token=[REDACTED]');
+    assert.strictEqual(out[0].logLines[0].text, '[REDACTED]');
+    assert.deepStrictEqual(restoreFailures('nope'), []);
+    assert.strictEqual(restoreFailures([ok, { ...ok, id: 'f3' }], 1).length, 1);
+    // ログの行の形が壊れていても、ほかの失敗まで捨てない
+    const broken = restoreFailures([{ ...ok, logLines: [null, 'x', { at: 'y', text: 't' }] }]);
+    assert.deepStrictEqual(broken[0].logLines, [{ at: 'y', text: 't' }]);
 });

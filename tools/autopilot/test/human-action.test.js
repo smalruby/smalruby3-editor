@@ -482,3 +482,65 @@ test('forYouModel: every delegate row targets an item that planDelegate accepts'
         }
     }
 });
+
+test('humanAction: follow-up の子が付いた Kind=Issue の Review は、分解済みの EPIC と見なさず「確かめる」（#2900 の取りちがえ）', () => {
+    // レビューの follow-up（#2911）が sub-issue として付いた Issue。子があるだけで「AI が進めています」（idle）にしない
+    const it = { issue: 2900, kind: 'Issue', status: 'Review', hitl: true, labels: ['🤖 autopilot', '🙋 HITL'],
+        subIssues: { total: 1, completed: 0 }, prs: [{ number: 2907, state: 'OPEN' }] };
+    const r = humanAction(it, { repoUrl: REPO, kids: [{ issue: 2911, status: 'Sprint Backlog', hitl: true, parent: { number: 2900 } }] });
+    assert.strictEqual(r.kind, 'check');
+    assert.strictEqual(r.epicPhase, undefined);
+    assert.match(r.state, /PR #2907 があなたのレビュー待ち/);
+    // Kind が空（triage の前）でも同じ。分解済みと見るのは Kind=EPIC か 🧭 tracker だけ
+    assert.strictEqual(humanAction(Object.assign({}, it, { kind: null }), { repoUrl: REPO }).kind, 'check');
+    // 子を持つ Kind=Issue の Sprint Backlog + 🙋 もゴーサインのまま（子をまとめて任せる行にしない）
+    const sb = humanAction(Object.assign({}, it, { status: 'Sprint Backlog', prs: [] }), { repoUrl: REPO });
+    assert.deepStrictEqual([sb.kind, sb.button], ['go', '実装を始めてもらう']);
+});
+
+// === 🙋 があっても依存（autopilot-after）が解けていなければ依存待ち（#2970） ===
+
+test('humanAction: 🙋 + 依存が未完了 → 依存待ち（番号つき）/ 依存が解けた → 人間の番', () => {
+    const go = { issue: 2881, status: 'Sprint Backlog', hitl: true, delegate: { ok: true } };
+    const waiting = humanAction(Object.assign({}, go, { waiting: true, labels: ['⏳ waiting'], waitingOn: [2876, 2877, 2878] }), {});
+    assert.strictEqual(waiting.kind, 'idle');
+    assert.strictEqual(waiting.state, '⏳ 先に済ませる Issue（#2876・#2877・#2878）を待っている');
+    assert.strictEqual(humanAction(go, {}).kind, 'go');
+    // 人間の作業（Backlog + 🙋）も同じ
+    const hand = { issue: 2884, status: 'Backlog', hitl: true };
+    assert.strictEqual(humanAction(Object.assign({}, hand, { waiting: true, waitingOn: [2882, 2883] }), {}).kind, 'idle');
+    assert.strictEqual(humanAction(hand, {}).kind, 'hand');
+    // 番号が分からない（古い daemon）ときは従来の文
+    assert.strictEqual(humanAction(Object.assign({}, go, { waiting: true }), {}).state, '⏳ 先に済ませる Issue（autopilot-after）を待っている');
+});
+
+test('forYouModel: 依存待ちの 🙋 の Issue は「するべきこと」に出さない。解けたら出す', () => {
+    const items = [
+        { issue: 2881, title: 'go', status: 'Sprint Backlog', hitl: true, waiting: true, labels: ['⏳ waiting'], waitingOn: [2876] },
+        { issue: 2884, title: 'hand', status: 'Backlog', hitl: true, waiting: true, labels: ['⏳ waiting'], waitingOn: [2882] },
+    ];
+    const m = forYouModel({ items, repo: 'smalruby/smalruby3-editor' });
+    assert.strictEqual(m.counts.total, 0);
+    assert.deepStrictEqual(m.idle.map((x) => x.issue).sort(), [2881, 2884]);
+    const solved = items.map((it) => Object.assign({}, it, { waiting: false, labels: [], waitingOn: [] }));
+    const m2 = forYouModel({ items: solved, repo: 'smalruby/smalruby3-editor' });
+    assert.strictEqual(m2.counts.total, 2);
+});
+
+test('humanAction: 分解済みの EPIC は、依存待ちの人間の作業の子を「人間の作業」に数えない', () => {
+    const epic = { issue: 2870, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true, subIssues: { total: 3, completed: 1 } };
+    const kids = [
+        kid(2884, 2870, { status: 'Backlog', hitl: true, waiting: true, labels: ['⏳ waiting'] }),
+        kid(2885, 2870, { status: 'In Progress', aiStatus: 'Implementing' }),
+    ];
+    const a = humanAction(epic, { kids });
+    assert.strictEqual(a.kind, 'idle');
+    assert.ok(!/人間の作業/.test(a.state), a.state);
+});
+
+test('humanAction: レビューの 🙋 に古い ⏳ が残っていても、daemon の理由がレビューなら依存待ちにしない（#2970）', () => {
+    const it = { issue: 3, status: 'Review', hitl: true, waiting: true, labels: ['⏳ waiting'], waitReason: 'review', prs: [{ number: 30, state: 'OPEN' }] };
+    assert.notStrictEqual(humanAction(it, { repoUrl: REPO }).kind, 'idle');
+    // 理由が依存待ちなら、ラベルが無くても依存待ち
+    assert.strictEqual(humanAction({ issue: 4, status: 'Sprint Backlog', hitl: true, waitReason: 'waiting', waitingOn: [1] }, {}).kind, 'idle');
+});

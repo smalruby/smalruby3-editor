@@ -73,7 +73,8 @@ test('canResolveConflict はブラウザに埋め込める（自己完結）', (
     const fn = new Function(`${String(canResolveConflict)}; return canResolveConflict;`)();
     assert.equal(fn({ issue: 1, status: 'Blocked', prs: [{ state: 'OPEN', mergeable: 'CONFLICTING' }] }, []), true);
     assert.match(MONITOR_HTML, /function canResolveConflict/);
-    assert.match(MONITOR_HTML, /\/resolve-conflict\?issue=/);
+    // POST /resolve-conflict?issue=N はモニターの操作の部品（runOp）が query から組み立てる（#2874）
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'resolve-conflict', issue, btn, query: \{ issue \}/);
 });
 
 test('resolveConflictFailureBody はファイルと理由を載せ、🙋 を外す案内をする', () => {

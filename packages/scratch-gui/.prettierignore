@@ -501,6 +501,7 @@ test/__mocks__/*
 test/helpers/*
 !test/helpers/expect-to-equal-blocks.js
 !test/helpers/ignorable-severe-logs.js
+!test/helpers/browser-proxy-args.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
 !test/helpers/smalruby-mock-state.js

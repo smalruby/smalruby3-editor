@@ -99,6 +99,7 @@ docker compose run --rm -w /app/infra/smalruby-rubytee-relay infra npx cdk deplo
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins |
 | `RUBYTEE_CUSTOM_DOMAIN` | Override custom domain. Set `false` to disable |
 | `ROUTE53_PARENT_ZONE_NAME` | Parent zone for custom domain (default: `api.smalruby.app`) |
+| `ROUTE53_EXTRA_ZONE_NAME` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（default: `smalruby.app`。`false` で書かない） |
 | `RUBYTEE_RELAY_ENDPOINT` | Integration テスト用（デプロイ済み stg エンドポイント） |
 
 ## Typical Deployment Flow

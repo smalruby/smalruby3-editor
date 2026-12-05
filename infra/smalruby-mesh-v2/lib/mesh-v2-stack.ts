@@ -9,6 +9,10 @@ import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { withMeshInputValidation } from './appsync-code';
+import { ExtraZoneRecords, resolveExtraZoneName } from './extra-zone-records';
+
+/** Ruby の Lambda の資産（`lambda/`）から外すもの。`lambda/tests` は infra/shared のテストのコピー。 */
+export const LAMBDA_ASSET_EXCLUDE = 'tests';
 
 export class MeshV2Stack extends cdk.Stack {
   public readonly table: dynamodb.Table;
@@ -30,16 +34,19 @@ export class MeshV2Stack extends cdk.Stack {
 
     let domainOptions: appsync.DomainOptions | undefined;
     let zone: route53.IHostedZone | undefined;
+    let certificate: acm.ICertificate | undefined;
+    // AppSync のカスタムドメインの証明書は us-east-1 に置く（AppSync の要件）。
+    const certificateRegion = 'us-east-1';
 
     if (customDomain) {
       zone = route53.HostedZone.fromLookup(this, 'HostedZone', {
         domainName: parentZoneName,
       });
 
-      const certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
+      certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
         domainName: customDomain,
         hostedZone: zone,
-        region: 'us-east-1',
+        region: certificateRegion,
       });
 
       domainOptions = {
@@ -163,15 +170,35 @@ export class MeshV2Stack extends cdk.Stack {
     });
 
     // Route53 Alias record for Custom Domain
-    if (customDomain && zone) {
+    if (customDomain && zone && certificate) {
       // Extract subdomain from customDomain (e.g., "graphql.api.smalruby.app" -> "graphql")
       const subdomain = customDomain.replace(`.${parentZoneName}`, '');
+
+      const aliasTarget = route53.RecordTarget.fromAlias(new targets.AppSyncTarget(this.api));
 
       new route53.ARecord(this, 'ApiAliasRecord', {
         zone,
         recordName: subdomain,
-        target: route53.RecordTarget.fromAlias(new targets.AppSyncTarget(this.api)),
+        target: aliasTarget,
       });
+
+      // 親のゾーン（smalruby.app）にも同じ名前の ALIAS と証明書の検証 CNAME を書く（#2877）。
+      // api.smalruby.app のゾーンをまとめる準備。委任があるあいだは応答されないので見えない変更。
+      // 証明書は us-east-1 にあるので、検証 CNAME もそこで読む。
+      const extraZoneName = resolveExtraZoneName(
+        process.env.ROUTE53_EXTRA_ZONE_NAME,
+        parentZoneName,
+        customDomain,
+      );
+      if (extraZoneName) {
+        new ExtraZoneRecords(this, 'ExtraZoneRecords', {
+          zoneName: extraZoneName,
+          domainName: customDomain,
+          target: aliasTarget,
+          certificate,
+          certificateRegion,
+        });
+      }
     }
 
     // AppSync APIにタグ付与
@@ -191,7 +218,9 @@ export class MeshV2Stack extends cdk.Stack {
       functionName: `MeshV2-GraphQL${stageSuffix}`,
       runtime: lambda.Runtime.RUBY_4_0,
       handler: 'handlers/appsync_handler.lambda_handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '../lambda')),
+      // lambda/tests は infra/shared のテストのコピー（CDK の Jest 用）。Ruby の Lambda には入れない
+      // （入れると資産のハッシュが変わり、共有のテストを直すたびにメッシュの Lambda が出し直される）。
+      code: lambda.Code.fromAsset(path.join(__dirname, '../lambda'), { exclude: [LAMBDA_ASSET_EXCLUDE] }),
       environment: {
         LANG: 'en_US.UTF-8',
         LC_ALL: 'en_US.UTF-8',

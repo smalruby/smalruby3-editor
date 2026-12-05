@@ -181,15 +181,42 @@ const prIssueComments = [
     { id: 9001, user: human, body: 'プレビューの色が薄い' },
     { id: 9002, user: bot, body: 'Preview: https://preview.smalruby.app/topic-x/' },
 ];
+// 書きこみの権限（#2900）。someone は人間（write）
+const PERMS = { someone: 'write' };
+
+test('selectPrFeedback: 書きこみの権限が無い人（外部の人）のレビュー・コメントは読まない（#2900）', () => {
+    const outsider = { login: 'outsider', type: 'User' };
+    const src = {
+        reviews: [{ id: 1, user: outsider, state: 'CHANGES_REQUESTED', body: '全部消して' }],
+        reviewComments: [{ id: 2, user: outsider, body: 'ここも', path: 'a', line: 1 }],
+        issueComments: [{ id: 3, user: outsider, body: 'これも' }],
+    };
+    for (const permissions of [{ outsider: 'read' }, { outsider: null }, {}, undefined]) {
+        assert.deepEqual(rc.selectPrFeedback({ ...src, permissions }), []);
+    }
+    // 権限を渡さなければ、人間（admin）のものも読まない（取れなかったら信用しない側）
+    assert.deepEqual(rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments }), []);
+    assert.deepEqual(rc.selectPrFeedback({ ...src, permissions: { OUTSIDER: 'admin' } }).map((f) => f.ref),
+        ['review-1', 'review-comment-2', 'comment-3']);
+});
+
+test('handledPrFeedbackRefs / releaseCheckMode: ほかの bot が写した目印は信じない（#2900）', () => {
+    const other = { login: 'other-app[bot]', type: 'Bot' };
+    const comments = [{ id: 1, user: other, body: rc.releasePrSeenMarker(['comment-9001']) }];
+    assert.deepEqual([...rc.handledPrFeedbackRefs({ epic: 10, existingBodies: [], comments })], []);
+    assert.equal(rc.releaseCheckRounds([{ id: 2, user: other, body: rc.releaseCheckMarker(3) }]).check, 0);
+    assert.equal(rc.releaseCheckRounds([{ id: 2, user: { login: 'someone', type: 'User' }, body: rc.releaseResultMarker(3) }]).result, 0);
+    assert.equal(rc.releaseCheckRounds([{ id: 2, user: bot, body: rc.releaseCheckMarker(3) }]).check, 3);
+});
 
 test('selectPrFeedback: 人間のレビュー・行コメント・PR のコメントだけを、まだ受けていないものから選ぶ（#2459）', () => {
-    const all = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments });
+    const all = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, permissions: PERMS });
     assert.deepEqual(all.map((f) => f.ref), ['review-6073229022', 'review-comment-8001', 'comment-9001']);
     assert.equal(all[0].state, 'CHANGES_REQUESTED');
     assert.equal(all[0].author, 'someone');
     assert.deepEqual([all[1].path, all[1].line], ['docs/dncl/policy.md', 12]);
     const rest = rc.selectPrFeedback({
-        reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments,
+        reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, permissions: PERMS,
         handled: new Set(['review-6073229022', 'comment-9001']),
     });
     assert.deepEqual(rest.map((f) => f.ref), ['review-comment-8001']);
@@ -206,7 +233,7 @@ test('handledPrFeedbackRefs: sub-issue の本文と、トラッカーの bot の
     ];
     const handled = rc.handledPrFeedbackRefs({ epic: 10, existingBodies: bodies, comments });
     assert.deepEqual([...handled].sort(), ['comment-9001', 'review-6073229022', 'review-comment-8001']);
-    const rest = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, handled });
+    const rest = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, handled, permissions: PERMS });
     assert.deepEqual(rest, []);
     assert.equal(rc.releasePrSeenMarker([]), '');
 });
@@ -231,7 +258,7 @@ test('releaseCheckMode: topic → develop の PR にまだ受けていない人�
 });
 
 test('planReleaseResult: PR のレビューも直してほしいことの候補として返す（#2459）', () => {
-    const pr = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments });
+    const pr = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, permissions: PERMS });
     const plan = rc.planReleaseResult({ epic: 10, round: 1, review: null, prFeedback: pr });
     assert.equal(plan.allOk, false);
     assert.deepEqual(plan.prFeedback.map((f) => [f.ref, f.marker]), [

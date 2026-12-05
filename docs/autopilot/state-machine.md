@@ -25,7 +25,7 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 
 | ラベル | 付く条件（`phases.js`） | 外れる |
 |---|---|---|
-| `⏳ waiting` | `autopilot-after` の先行 Issue が未完了（`waitingLabelAction`） | 先行 Issue の完了 |
+| `⏳ waiting` | `autopilot-after` の先行 Issue が未完了（`waitingLabelAction`）。着手の候補に加え、🙋 の Sprint Backlog・Backlog も対象（`selectHitlAfterWaitItems`） | 先行 Issue の完了 |
 | `🔬 spike` | AI Status=`Discussing`、または AI Status が `Triaging` / `Understanding` で 🙋 あり（`isSpikeItem`）。Blocked は understand の質問待ちだけ（triage / discuss の Blocked は run 失敗） | implement 以降・Close / Done・Icebox |
 
 人間待ち（🙋）の item の「何待ちか」（`humanWaitReason`）も同じく表示だけに使う:
@@ -116,6 +116,15 @@ Review / DoD / Blocked / Discussing などの「人間の番」は、**Issue / P
    対応したレビューと指示コメントの ID はまとめコメントのマーカー（`addressReviewMarker` の `handled-reviews` /
    `handled-instructions`）に残るので、二重に対応しない。どちらも無ければ何もしない。
    目印の無いふつうのコメントは指示として扱わない。
+
+**信用する書き手**（#2900）: 指示として読むのは、リポジトリへの書きこみの権限（`admin`・`maintain`・`write`）がある人の
+Request changes と、autopilot の Bot が書いた目印つきのコメントだけ（`isTrustedAuthor`）。外部の人（権限が `read` か無し）の
+レビュー・コメント・目印は、どの段も読まない（状態も変えない）。「答えたのに 🙋 が付いたまま」の知らせも、権限がある人の
+コメント・レビューだけで出す。詳しくは [`README.md`](./README.md) の「信用する書き手」。
+
+**外部の人が書いた Issue**（#2901）: どのフェーズも、worker を起こす直前に Issue を書いた人といまの本文を最後に書いた人を確かめ、
+信用する書き手でなければ worker を起こさずに **Blocked + 🙋** にする（既存の Blocked の出口と同じ。状態は増えていない）。
+書き手を読めなかった回は Status に触らず見送る。詳しくは [`README.md`](./README.md) の「外部の人が書いた Issue を任せるとき」。
 
 ゲートの解除そのもの（🙋 を外したときだけ）は変わらない。モニターの指示は「指示の入口」が増えただけで、
 状態・遷移は増えていない。

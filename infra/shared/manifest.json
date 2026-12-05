@@ -1,7 +1,9 @@
 {
   "files": [
     { "source": "cors-origins.ts", "dest": "lib/cors-origins.ts" },
+    { "source": "extra-zone-records.ts", "dest": "lib/extra-zone-records.ts" },
     { "source": "tests/cors-origins.test.ts", "dest": "lambda/tests/cors-origins.test.ts" },
+    { "source": "tests/extra-zone-records.test.ts", "dest": "lambda/tests/extra-zone-records.test.ts" },
     { "source": "tests/shared-copies.test.ts", "dest": "lambda/tests/shared-copies.test.ts" }
   ],
   "projects": [
@@ -9,6 +11,7 @@
     "smalruby-api",
     "smalruby-bug-report",
     "smalruby-classroom",
+    "smalruby-mesh-v2",
     "smalruby-rubytee-relay",
     "smalruby-studuino-hex"
   ]

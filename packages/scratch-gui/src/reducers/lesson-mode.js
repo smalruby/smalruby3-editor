@@ -7,6 +7,7 @@
 import { findChallenge } from '../lib/lessons/courses';
 import {
     emptyProgress,
+    isChallengeCompleted,
     loadProgress,
     markChallengeCompleted as markProgress,
     mergeProgress,
@@ -340,9 +341,18 @@ const reducer = function (state, action) {
             return { ...state, hintIndex: state.hintIndex - 1 };
         case MARK_CHALLENGE_COMPLETED: {
             // 別のタブが起動後に書いた分を消さないよう、localStorage の最新と合わせてから足す
-            const latest = mergeProgress(state.progress, loadProgress());
+            const stored = loadProgress();
+            const latest = mergeProgress(state.progress, stored);
             const progress = markProgress(latest, action.challengeId, action.completedAt);
-            if (progress !== state.progress) saveProgress(progress);
+            // 写しにだけ記録があり、localStorage に無いとき（起動後に消された・#2978）も書き戻す。
+            // 記録の正は localStorage なので、できたチャレンジがそこに無いままにしない
+            if (
+                progress !== state.progress ||
+                (isChallengeCompleted(progress, action.challengeId) &&
+                    !isChallengeCompleted(stored, action.challengeId))
+            ) {
+                saveProgress(progress);
+            }
             // じゅんびチェックで「おすすめ」にしたチャレンジができたら、「おすすめ」を消す（#2299）
             const readiness = markReadinessChallengeCleared(
                 state.readiness || emptyReadiness(),
