@@ -68,6 +68,8 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 | 決まり | 値（トークン） | 理由 |
 |---|---|---|
 | いま動いている行は、**行の地を淡い黄色**にし、行番号の左に 3px の帯と太字の行番号を付ける | `$color-line-running`（`#fff6b8`）・`$color-line-running-bar`（`#e6b800`） | 帯と行番号だけの案は細く、ずっと繰り返す作品では目で追えない。淡い黄色なら本文の文字（`$color-text`）が 5.9:1 で読める |
+| 光らせる行は 1 フレームに 1 回だけ見て、スレッドが先へ進んでも 150ms は光ったまま残す。スクリプトがいくつも動いていれば、その数だけ光らせる。エディタはスクロールさせない | — | 速く回るループでも行がちらつかない。書いている人の見ている所を動かさない |
+| 光らせる / 光らせないの切りかえは付けない | — | 光らせるだけで作品の動きは変わらない。ツールバーのスイッチを増やさない |
 | 「⤼ 1 行ずつ」のボタンは**ツールバーの実行の右**。止まっているあいだだけ、その右に「⏵ つづける」を出す | ツールバーのアイコンボタンと同じ高さ 32px | 実行と同じ場所にあれば、走らせる・止める・1 行進めるを一続きで操作できる。警告の欄の頭に置く案は、欄を閉じたときに見えなくなる |
 
 ### ライト・ダーク・スマホ
@@ -79,7 +81,7 @@ EPIC をまとめて確かめるときに見直す。警告の文の言い回し
 
 ## トークン（実装で足す）
 
-`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max`・`$color-runtime-stop` / `$color-runtime-stop-background` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
+`$color-line-flash`・`$size-runtime-panel-min` / `$size-runtime-panel-max`・`$color-runtime-stop` / `$color-runtime-stop-background`・`$color-line-running` / `$color-line-running-bar` は `smalruby-tokens.css` に入れた。ほかのトークンは、まだ `smalruby-tokens.css` に無い。各機能を実装するときに `smalruby-tokens.css` と [`../tokens.md`](../tokens.md) の「意味の名前の別名」に足す。
 
 | 別名 | 中身 | 用途 |
 |---|---|---|

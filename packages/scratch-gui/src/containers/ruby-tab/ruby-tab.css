@@ -225,6 +225,17 @@ $language-band-height: 1.75rem;
     background-color: $color-line-flash !important;
 }
 
+/* The lines running now of a run of the Ruby tab (Issue #2921): the background of the line, a bar
+   left of the line number and the bold line number. */
+.editorWrapper :global(.ruby-running-line) {
+    background-color: $color-line-running;
+}
+
+.editorWrapper :global(.ruby-running-line-number) {
+    box-shadow: inset 3px 0 0 $color-line-running-bar;
+    font-weight: bold;
+}
+
 .editorWrapper :global(.executing-line) {
     background-color: rgba(133, 92, 214, 0.2) !important;
 }

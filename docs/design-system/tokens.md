@@ -180,6 +180,7 @@
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-runtime-stop` / `$color-runtime-stop-background` | `#b3261e` / `#fdecea` | ルビータブの止めるモードで、止まった行の下に挟む帯の左の線・例外の名前と、その地（[`components/runtime-warnings.md`](components/runtime-warnings.md)） |
 | `$color-line-flash` | `#ffe28a` | ルビータブの実行時の警告からその行へ移ったとき、1.2 秒だけ光らせる行の地（[`components/runtime-warnings.md`](components/runtime-warnings.md)） |
+| `$color-line-running` / `$color-line-running-bar` | `#fff6b8` / `#e6b800` | ルビータブで実行しているあいだ、いま動いている行の地と、行番号の左の 3px の帯（[`components/runtime-warnings.md`](components/runtime-warnings.md)）。本文の文字は地に 5.9:1 |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
 | `$color-seat-empty` / `$color-seat-empty-text` / `$color-seat-empty-border` | `$ui-white` / `$color-action` / `$color-action` | クラス管理の座席: 空いている席（白地に点線の枠。大きな座席は 2px、状況のパネルは 1px）。文字は白に 4.7:1 |
