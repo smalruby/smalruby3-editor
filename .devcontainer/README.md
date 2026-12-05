@@ -506,7 +506,13 @@ Claude は自動アップデートしない。version 固定は IDE 側で featu
 
 利用の計測も送らない（`containerEnv` の **`DISABLE_TELEMETRY=1`**（Claude Code）・**`GH_TELEMETRY=0`**（gh））。
 宛先（datadoghq・`cafe.github.com`）は外への通信を絞るプロキシの許可の一覧に無く、送ると拒否のログが埋まる。
-devpod の agent の計測（`analytics.loft.rocks`）は、ホストの devpod の設定で止める（`devpod context set-options -o TELEMETRY=false`）。
+devpod の計測（`analytics.loft.rocks`）は、ホストの devpod の設定（`devpod context set-options -o TELEMETRY=false`）と、
+コンテナの中の agent 用の **`DEVPOD_DISABLE_TELEMETRY=true`** の両方で止める（ホストの設定はコンテナの中の agent に届かない）。
+infra の worker が `cdk synth` を流すときの CDK の CLI の計測は **`CDK_DISABLE_CLI_TELEMETRY=true`** で、お知らせの取得
+（`cli.cdk.dev-tools.aws.dev`）は `post-create.sh` が書く `~/.cdk.json`（`notices: false`）で止める。
+herdr（autopilot の worker の端末）の版の確認とエージェントの判定の取得（`herdr.dev`）は、`post-create.sh` が書く
+`~/.config/herdr/config.toml`（`[update]` の `version_check`・`manifest_check` を `false`）で止める。
+`containerEnv` は**コンテナを作り直さないと効かない**（`devpod stop` → `devpod up` では入らない。`devpod delete` → `bin/devpod-up-checked`）。
 
 **マウントしないもの (全員)**: `~/.ssh`, `~/.aws`, `~/Documents`, `~/Downloads`,
 `~/Desktop`, `~/Library`, 他案件ディレクトリ、**`~/.claude/projects/`,
