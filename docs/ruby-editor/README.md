@@ -129,6 +129,8 @@ ruby-toolbar 上部のセグメントで切替：
 - **状態**: 回数は `state.scratchGui.rubyRuntimeWarningBadges.counts`（ターゲットの ID → 回数）。ルビータブが欄の行から作る。
   札を押したときは `focus`（ターゲットの ID と通し番号）を書き、ルビータブがそれを見て行へ移る。
 
+![ステージの上の印（警告が出たスプライトの右上と、スプライトの一覧の項目の左上に「⚠ 回数」の札）](screenshots/0108-runtime-warning-badges-1280x800.png)
+
 ### 違反で止めるモード
 
 上の学年・Ruby に慣れた人向けに、警告を出して続けるのではなく、Ruby のように違反したところで作品を止める。
