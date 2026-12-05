@@ -2797,6 +2797,13 @@ async function setItemPriority(cfg, state, log, req, deps = {}) {
     if (!next) throw new Error(`priority が不正です: ${req.priority}`);
     await setPriorityFn({ projectId: cfg.projectId, fields: cfg.fields }, found.itemId, next);
     for (const arr of pools) for (const x of arr) if (x && x.issue === issue) x.priority = next;
+    // ボードのキャッシュの実際に効く値も直す（直さないと、モニターは読み直すまで古い帯と ⋯ の値を出す・#3025）
+    priorityByIssue.set(issue, next);
+    for (const x of (state.board && state.board.items) || []) {
+        if (x && x.effectivePriority) {
+            x.effectivePriority = scheduler.effectivePriority(x.issue, { priorityByIssue, parentByIssue: state.parents || new Map() });
+        }
+    }
     log(`#${issue}: Priority ${cur.priority}${cur.source === 'own' ? '' : `（${cur.source}）`} → ${next}`);
     return { issue, priority: next, from: cur.priority };
 }
