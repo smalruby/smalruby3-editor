@@ -6,14 +6,19 @@
 | 分け | 中身 | 置き場 |
 |---|---|---|
 | 公開 | 標準課題のワークシートの原本（HTML・画像）・PDF・描画スクリプト・先生用の記入例・ルーブリック | このリポジトリの `assignments/`（原本は `assignments/src/`）。CC0 |
-| 先生だけ | 期末試験の問題・解答・採点基準・採点の手引き・見本プログラム | private の `education` リポジトリ（devpod では `/education`） |
+| 先生だけ | 期末試験の問題・解答・採点基準・採点の手引き・見本プログラム | private の `education` リポジトリ（**ホストだけ**。devcontainer に入れない） |
 | 内部 | 打ち合わせ・研究会の写真・他校や教科書の資料・学会の下書き | private の `education` リポジトリ |
-| 個人情報 | 生徒の名前・答え・点数・提出物 | private の `education` リポジトリだけ。外へは名前・点数を外した集計しか出さない |
+| 個人情報 | 生徒の名前・答え・点数・提出物 | **どのリポジトリにも、devcontainer の中にも置かない**。人間がコンテナの外で扱う |
 
 ## 守ること
 
-- **このリポジトリで採点の作業をしない。** 人間に頼まれても、ここでは行わず、private の `education` リポジトリ
-  （`/education`）で行うよう返す。採点のノウハウも `education` に書く。
+- **`education` リポジトリを devcontainer に入れない**（マウントも、`/app` の中への置き場も作らない。2026-12-04 に人間と決めた）。
+  autopilot の worker（root の Claude）は、コンテナの中のファイルを全部読める。公開リポジトリへの書きこみから worker が操られたときに、
+  試験の解答や生徒の情報まで持ち出されないようにする。education の作業は、ホストの education の checkout で、ホストの Claude が行う
+  （ホストでは autopilot を動かさない・`.claude/rules/host-handoff.md`）。
+- **生徒の個人情報を devcontainer の中に置かない。**
+- **このリポジトリ（とコンテナ）で採点の作業をしない。** 人間に頼まれても、ここでは行わず、ホストの `education` リポジトリで
+  行うよう返す。採点のノウハウも `education` に書く。
   - ここで言う採点は、実際の生徒の試験・提出物に点を付ける作業のこと。クラス管理の「評価」機能
     （`classroom-evaluation/`）の開発は、ふつうの機能の開発なので対象外。
 - **試験の問題・解答・採点基準・生徒の答えを、このリポジトリ・Issue・PR・artifact・コミットに書かない。**
@@ -23,11 +28,11 @@
 - 試験・採点のファイル（`exams/`・`grading-g<N>/`・`exam.md`・名前に「期末試験」「定期テスト」）を
   このリポジトリに足さない。
 
-## `/education` を扱うとき
+## `education` を扱うとき（ホストの Claude）
 
-- 触る前に `/education/CLAUDE.md` を読む（`claude --add-dir /education` で起動していれば自動で読み込まれる。
+- 触る前に education の `CLAUDE.md` を読む（education の checkout で起動していれば自動で読み込まれる。
   そうでなければ自分で Read する）。決まりはそちらが正。
-- `/education` の中身を、このリポジトリのファイル・Issue・PR・artifact に写さない。
+- education の中身を、このリポジトリのファイル・Issue・PR・artifact に写さない。コンテナの AI に渡さない。
 
 ## 機械の見張り
 

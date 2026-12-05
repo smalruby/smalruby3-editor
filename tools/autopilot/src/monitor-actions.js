@@ -1,0 +1,374 @@
+'use strict';
+/**
+ * monitor-actions.js — モニターの操作（POST）の失敗の記録と、時間のかかる操作を後ろで続ける仕組み（#2873・EPIC #2861）。
+ *
+ * - 失敗した POST（状態 400 以上）を、いつ・どの Issue・何の操作・エラーの要旨で残す。人間はあとから
+ *   `GET /board` の `actions.failures` で見られる。文は {@link sanitizeForSurface} を通して秘密を伏せる。
+ * - 時間のかかる操作（答える・任せる・EPIC のマージなど）は、`?async=1` を付けて呼ばれたら 202 を先に返し、
+ *   処理は後ろで続ける。済んだかどうかは `actions.jobs` に載る（ブラウザは `GET /board` を読むだけ。
+ *   新しい定期ポーリングで GitHub を読まない・`.claude/rules/autopilot/github-api.md`）。
+ *   `async` を付けない呼び出しは今までどおり処理が済んでから応答する（クライアントを変えるまでの互換）。
+ *
+ * 失敗の記録は直近の 50 件を daemon の状態の置き場へ書き出し、再起動しても残す（#2875。後ろの処理はメモリだけ）。
+ * 失敗には daemon のログの該当の行も添える（「AI に調べてもらう」の依頼文に使う）。各口のコードは変えず、
+ * startHttp のルーティングの手前の 1 か所で応答を写して記録する（あとから足される POST にも自動でかかる）。
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { sanitizeForSurface } = require('./phases');
+const { logLinesNear } = require('./monitor-failures');
+
+/** 残す失敗の件数（新しいものから） */
+const ACTION_FAILURE_LIMIT = 50;
+
+/** 残す「済んだ」後ろの処理の件数。走っている処理は数えずに全部残す */
+const ACTION_JOB_LIMIT = 50;
+
+/** 失敗の文の長さの上限（一覧の行に出す要旨。全文は daemon のログ） */
+const ACTION_ERROR_MAX_CHARS = 600;
+
+/**
+ * `?async=1` で後ろへ回してよい操作。GitHub への書き込みが重なり、応答まで数秒〜十数秒かかるもの。
+ * /pause など、その場で答えを使う口は入れない。
+ */
+const BACKGROUND_ACTION_PATHS = new Set([
+    '/answer', '/delegate',
+    '/release-check/review', '/release-check/merge', '/release-check/close',
+    '/later', '/priority', '/refresh', '/tick',
+]);
+
+/**
+ * 操作の名前（記録とモニターの表示用）。
+ * @param {string} pathname
+ * @returns {string} 例 `answer`・`release-check/merge`
+ */
+function actionNameFor(pathname) {
+    const s = String(pathname || '').replace(/^\/+/, '');
+    return s || 'unknown';
+}
+
+/**
+ * 後ろへ回すか。POST・`?async=1`・{@link BACKGROUND_ACTION_PATHS} のどれも満たすときだけ。
+ * @param {string} method
+ * @param {URL} url
+ * @returns {boolean}
+ */
+function wantsBackground(method, url) {
+    return method === 'POST' && url.searchParams.get('async') === '1' && BACKGROUND_ACTION_PATHS.has(url.pathname);
+}
+
+/**
+ * 応答の本文からエラーの要旨を取る。人間向けの `message`（日本語の案内）を先に、無ければ `error`。
+ * @param {string} raw 応答の本文
+ * @returns {string}
+ */
+function errorTextFromBody(raw) {
+    const text = String(raw || '');
+    try {
+        const j = JSON.parse(text);
+        if (j && typeof j === 'object') return String(j.message || j.error || '');
+    } catch { /* JSON でなければ本文そのもの */ }
+    return text;
+}
+
+/**
+ * JSON の本文から `issue`（正の整数）を取る。JSON でない・無いときは null。
+ * @param {string} raw
+ * @returns {number|null}
+ */
+function issueFromJson(raw) {
+    try {
+        const j = JSON.parse(String(raw || ''));
+        const n = j && typeof j === 'object' ? Number(j.issue) : NaN;
+        return Number.isInteger(n) && n > 0 ? n : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * どの Issue の操作か。応答の `issue`（各口が入れて返す）→ URL の `?issue=` → 要求の本文の `issue` の順。
+ * 失敗の応答（`{error}` だけ）には issue が入らない口が多いので、要求の本文まで見る。
+ * @param {URL} url
+ * @param {string} raw 応答の本文
+ * @param {string} [requestRaw] 要求の本文（{@link peekRequestBody} で写したもの）
+ * @returns {number|null}
+ */
+function issueOf(url, raw, requestRaw = '') {
+    const fromResponse = issueFromJson(raw);
+    if (fromResponse !== null) return fromResponse;
+    const q = Number(url && url.searchParams.get('issue'));
+    if (Number.isInteger(q) && q > 0) return q;
+    return issueFromJson(requestRaw);
+}
+
+/** 要求の本文を写す上限（issue を拾うだけ。これより大きい本文は写さない。各口の上限はそれぞれの口が守る） */
+const REQUEST_PEEK_MAX_BYTES = 64 * 1024;
+
+/**
+ * 要求の本文を横から写す（どの Issue の操作かを失敗の記録に残すため）。各口は本文を同じ tick のうちに
+ * `req.on('data')` で読み始めるので、ここで先に聞いても同じ chunk が両方に届き、口の読み取りは変わらない。
+ * @param {object} req http.IncomingMessage
+ * @returns {Function} () => 写した本文（上限を超えたら ''）
+ */
+function peekRequestBody(req) {
+    const chunks = [];
+    let size = 0;
+    if (req && typeof req.on === 'function') {
+        req.on('data', (c) => {
+            size += c.length;
+            if (size <= REQUEST_PEEK_MAX_BYTES) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(String(c)));
+        });
+    }
+    return () => (size > REQUEST_PEEK_MAX_BYTES ? '' : Buffer.concat(chunks).toString('utf8'));
+}
+
+/**
+ * 済んだ後ろの処理の結果から、モニターが結果のトーストに使う値だけを拾う（#2874）。
+ * 本文をそのまま載せると秘密や長い文が `GET /board` に出るので、決めた名前の短い値だけにする。
+ * @param {string} raw 応答の本文
+ * @returns {object|null} 例 `{nextPhase:'implement'}`・`{closed:true, pr:12}`。拾うものが無ければ null
+ */
+function pickJobResult(raw) {
+    let j;
+    try { j = JSON.parse(String(raw || '')); } catch { return null; }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+    const out = {};
+    for (const k of JOB_RESULT_KEYS) {
+        const v = j[k];
+        if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) out[k] = v;
+        else if (typeof v === 'string' && v) out[k] = sanitizeForSurface(v, 120);
+        else if (Array.isArray(v)) out[k] = v.slice(0, 5).map((x) => sanitizeForSurface(String(x), 200));
+    }
+    return Object.keys(out).length ? out : null;
+}
+
+/** {@link pickJobResult} が拾う名前（各口の成功の応答の値・トーストの文に使う） */
+const JOB_RESULT_KEYS = ['nextPhase', 'closed', 'pr', 'failed', 'ng', 'later', 'priority', 'skipped', 'minRemaining', 'ran', 'paused'];
+
+/**
+ * 失敗の 1 件。文は秘密を伏せて切る。`logLines` は daemon のログの該当の行（daemon-log.js が伏せたもの。依頼文に使う・#2875）。
+ * @param {object} p { id, atMs, action, issue, status, error, jobId, logLines }
+ * @returns {{id:string, at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null), logLines:Array}}
+ */
+function failureEntry({ id = null, atMs, action, issue = null, status, error, jobId = null, logLines = [] }) {
+    return {
+        id: id === null ? 'f' + Number(atMs).toString(36) : String(id),
+        at: new Date(atMs).toISOString(),
+        action: String(action || 'unknown'),
+        issue: Number.isInteger(issue) ? issue : null,
+        status: Number(status) || 0,
+        error: sanitizeForSurface(String(error || '').replace(/\s+/g, ' ').trim(), ACTION_ERROR_MAX_CHARS),
+        jobId,
+        logLines: (Array.isArray(logLines) ? logLines : []).filter((l) => l && typeof l === 'object').map((l) => ({ at: String(l.at), text: sanitizeForSurface(String(l.text || ''), 600) })),
+    };
+}
+
+/**
+ * 新しいものを先頭に足して上限で切る（元の配列は変えない）。
+ * @param {Array} list
+ * @param {*} entry
+ * @param {number} limit
+ * @returns {Array}
+ */
+function pushCapped(list, entry, limit) {
+    return [entry, ...(list || [])].slice(0, Math.max(0, limit));
+}
+
+/**
+ * 保存しておいた失敗の一覧を読む形にそろえる（再起動しても残す・#2875）。形の合わないものは捨てる。
+ * @param {*} raw ファイルの JSON
+ * @param {number} limit
+ * @returns {Array<object>}
+ */
+function restoreFailures(raw, limit = ACTION_FAILURE_LIMIT) {
+    const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.failures) ? raw.failures : []);
+    return list
+        .filter((f) => f && typeof f === 'object' && typeof f.id === 'string' && f.id && Number.isFinite(Date.parse(f.at)))
+        .map((f) => failureEntry({ ...f, atMs: Date.parse(f.at) }))
+        .slice(0, Math.max(0, limit));
+}
+
+/**
+ * 失敗と後ろの処理の置き場（daemon）。時計は引数で受ける。
+ * 失敗は `file` があれば書き出し、次の起動で読み直す（直近 {@link ACTION_FAILURE_LIMIT} 件・#2875）。後ろの処理はメモリだけ。
+ * @param {object} [opts] { now, failureLimit, jobLimit, logLines: () => daemon のログの行, file, fsImpl, log }
+ * @returns {{recordFailure:Function, dismissFailure:Function, clearFailures:Function, startJob:Function, finishJob:Function, isRunning:Function, snapshot:Function}}
+ */
+function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE_LIMIT, jobLimit = ACTION_JOB_LIMIT, logLines = null, file = null, fsImpl = fs, log = () => {} } = {}) {
+    let failures = [];
+    let jobs = []; // 新しい順
+    let seq = 0;
+    let fseq = 0;
+
+    if (file) {
+        try { failures = restoreFailures(JSON.parse(fsImpl.readFileSync(file, 'utf8')), failureLimit); } catch { failures = []; }
+    }
+
+    function save() {
+        if (!file) return;
+        try {
+            fsImpl.mkdirSync(path.dirname(file), { recursive: true });
+            fsImpl.writeFileSync(file, JSON.stringify({ failures }, null, 2));
+        } catch (e) {
+            // 記録の書き出しの失敗で操作を止めない
+            log(`action failures: save failed: ${(e && e.message) || e}`);
+        }
+    }
+
+    function recordFailure(p) {
+        const atMs = now();
+        fseq += 1;
+        let near = [];
+        try { near = typeof logLines === 'function' ? logLinesNear(logLines(), atMs) : []; } catch { near = []; }
+        const e = failureEntry({ ...p, id: `f${atMs.toString(36)}-${fseq}`, atMs, logLines: near });
+        failures = pushCapped(failures, e, failureLimit);
+        save();
+        return e;
+    }
+
+    /** 失敗を 1 件片づける（一覧から消す）。消したら true */
+    function dismissFailure(id) {
+        const before = failures.length;
+        failures = failures.filter((f) => f.id !== String(id));
+        if (failures.length === before) return false;
+        save();
+        return true;
+    }
+
+    /** 失敗をすべて片づける。消した件数 */
+    function clearFailures() {
+        const n = failures.length;
+        failures = [];
+        if (n) save();
+        return n;
+    }
+
+    function startJob({ action, issue = null }) {
+        seq += 1;
+        const id = `j${now().toString(36)}-${seq}`;
+        jobs = [{ id, action: String(action || 'unknown'), issue, status: 'running', startedAt: new Date(now()).toISOString(), finishedAt: null, code: null, error: null, result: null }, ...jobs];
+        return id;
+    }
+
+    function finishJob(id, { status, body = '', issue = null }) {
+        const job = jobs.find((j) => j.id === id);
+        if (!job || job.status !== 'running') return;
+        const failed = !(Number(status) < 400);
+        if (job.issue === null && Number.isInteger(issue)) job.issue = issue;
+        job.status = failed ? 'failed' : 'done';
+        job.code = Number(status) || 0;
+        job.finishedAt = new Date(now()).toISOString();
+        if (!failed) job.result = pickJobResult(body);
+        if (failed) {
+            const e = recordFailure({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body), jobId: id });
+            job.error = e.error;
+        }
+        // 走っているものは全部、済んだものは新しい順に上限まで
+        let kept = 0;
+        jobs = jobs.filter((j) => j.status === 'running' || ++kept <= jobLimit);
+    }
+
+    /** 同じ Issue の同じ操作が後ろで走っているか（二重に受け付けない・#2874） */
+    function isRunning(action, issue) {
+        return jobs.some((j) => j.status === 'running' && j.action === String(action) && j.issue === issue);
+    }
+
+    function snapshot() {
+        return { failures: failures.map((f) => ({ ...f, logLines: f.logLines.map((l) => ({ ...l })) })), jobs: jobs.map((j) => ({ ...j })) };
+    }
+
+    return { recordFailure, dismissFailure, clearFailures, startJob, finishJob, isRunning, snapshot };
+}
+
+/**
+ * 応答の代わり（後ろの処理が書く先）。各口は `res.writeHead` / `res.end` しか使わないので、その形だけ持つ。
+ * end で 1 回だけ onDone({status, body}) を呼ぶ。
+ * @param {Function} onDone
+ * @returns {object}
+ */
+function captureResponse(onDone) {
+    let done = false;
+    const res = {
+        statusCode: 200,
+        headersSent: false,
+        setHeader() {},
+        getHeader() { return undefined; },
+        writeHead(code) { res.statusCode = code; res.headersSent = true; return res; },
+        write() { return true; },
+        end(body) {
+            if (done) return;
+            done = true;
+            res.headersSent = true;
+            onDone({ status: res.statusCode, body: body === undefined ? '' : String(body) });
+        },
+    };
+    return res;
+}
+
+/**
+ * 本物の応答を変えずに、状態と本文を写す（end のときに onDone）。
+ * @param {object} res http.ServerResponse
+ * @param {Function} onDone
+ * @returns {object} res
+ */
+function tapResponse(res, onDone) {
+    const origEnd = res.end;
+    res.end = function end(body, ...rest) {
+        const r = origEnd.call(this, body, ...rest);
+        try {
+            onDone({ status: res.statusCode, body: body === undefined || typeof body === 'function' ? '' : String(body) });
+        } catch { /* 記録の失敗で応答を止めない */ }
+        return r;
+    };
+    return res;
+}
+
+/**
+ * POST を記録しながらルーティングへ渡す（startHttp の守りのあとの 1 か所で呼ぶ）。
+ * - `?async=1` の時間のかかる操作: 202 `{accepted, jobId, action}` を先に返し、route は応答の代わりに書く。
+ *   同じ Issue（URL の `?issue=`）の同じ操作が後ろで走っていれば、409 で断る（GitHub に同じコメントを二重に書かない・#2874）。
+ * - ほかの POST: 本物の応答を写し、失敗（400 以上）なら記録する。
+ * - GET・actionLog が無いとき: そのまま route に渡す。
+ * @param {object} req
+ * @param {object} res
+ * @param {URL} url
+ * @param {object|null} actionLog {@link createActionLog}
+ * @param {Function} route (req, res, url) => void
+ * @returns {*}
+ */
+function trackHttpAction(req, res, url, actionLog, route) {
+    if (!actionLog || req.method !== 'POST') return route(req, res, url);
+    const action = actionNameFor(url.pathname);
+    const requestBody = peekRequestBody(req);
+    if (wantsBackground(req.method, url)) {
+        const busyIssue = issueOf(url, '');
+        if (busyIssue !== null && actionLog.isRunning && actionLog.isRunning(action, busyIssue)) {
+            res.writeHead(409, { 'content-type': 'application/json' });
+            res.end(JSON.stringify({ error: 'busy', message: '#' + busyIssue + ' は処理中です', issue: busyIssue, action }));
+            return undefined;
+        }
+        const jobId = actionLog.startJob({ action, issue: issueOf(url, '') });
+        const fake = captureResponse(({ status, body }) => actionLog.finishJob(jobId, { status, body, issue: issueOf(url, body, requestBody()) }));
+        res.writeHead(202, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ accepted: true, jobId, action }));
+        try {
+            const r = route(req, fake, url);
+            if (r && typeof r.catch === 'function') r.catch((e) => fake.writeHead(500).end(JSON.stringify({ error: String((e && e.message) || e) })));
+        } catch (e) {
+            fake.writeHead(500).end(JSON.stringify({ error: String((e && e.message) || e) }));
+        }
+        return undefined;
+    }
+    tapResponse(res, ({ status, body }) => {
+        if (status >= 400) actionLog.recordFailure({ action, issue: issueOf(url, body, requestBody()), status, error: errorTextFromBody(body) });
+    });
+    return route(req, res, url);
+}
+
+module.exports = {
+    ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
+    actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
+    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction,
+};

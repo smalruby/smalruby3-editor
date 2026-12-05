@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { parseArgs, parseViewport, defaultScreenshotPath, USAGE } = require('../src/pw-check');
+const { parseArgs, parseViewport, defaultScreenshotPath, proxyLaunchOptions, USAGE } = require('../src/pw-check');
 
 test('parseArgs: positional URL with defaults', () => {
     const o = parseArgs(['http://localhost:8787/']);
@@ -85,4 +85,20 @@ test('defaultScreenshotPath: derives a tmp/ slug from a file path', () => {
 test('USAGE mentions headless and bundled chromium', () => {
     assert.match(USAGE, /headless/i);
     assert.match(USAGE, /chromium/i);
+});
+
+test('proxyLaunchOptions: no proxy in the environment launches without a proxy', () => {
+    assert.deepEqual(proxyLaunchOptions({}), {});
+});
+
+test('proxyLaunchOptions: passes HTTPS_PROXY to chromium and keeps localhost direct', () => {
+    assert.deepEqual(proxyLaunchOptions({ HTTPS_PROXY: 'http://proxy:3128', NO_PROXY: 'localhost,127.0.0.1' }), {
+        proxy: { server: 'http://proxy:3128', bypass: 'localhost,127.0.0.1' },
+    });
+});
+
+test('proxyLaunchOptions: reads the lowercase names and defaults the bypass to loopback', () => {
+    assert.deepEqual(proxyLaunchOptions({ https_proxy: 'http://proxy:3128' }), {
+        proxy: { server: 'http://proxy:3128', bypass: 'localhost,127.0.0.1' },
+    });
 });

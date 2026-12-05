@@ -799,28 +799,44 @@ export default {
     'gui.classroom.shared.levelJuniorHigh': 'Junior high school',
     'gui.classroom.shared.levelHigh': 'High school',
     'gui.classroom.shared.levelOther': 'Other',
-    'gui.classroom.shared.formTitle': 'Share this assignment with teachers nationwide',
     'gui.classroom.shared.formHint':
         'The assignment pages and starter project are published as a snapshot. ' +
         'Submissions and student data are never shared.',
-    'gui.classroom.shared.titlePlaceholder': 'Title (required)',
-    'gui.classroom.shared.summaryPlaceholder': 'Short description shown on the catalog card (optional)',
-    'gui.classroom.shared.subjectPlaceholder': 'Subject (required)',
-    'gui.classroom.shared.lessonCountPlaceholder': 'Lessons',
-    'gui.classroom.shared.gradesLabel': 'Grades (optional)',
+    'gui.classroom.shared.titlePlaceholder': 'e.g. Cat collector for beginners',
+    'gui.classroom.shared.summaryPlaceholder': 'e.g. A first game-making lesson',
+    'gui.classroom.shared.subjectPlaceholder': 'e.g. Integrated studies',
+    'gui.classroom.shared.lessonCountPlaceholder': 'e.g. 2',
+    'gui.classroom.shared.gradesLabel': 'Grades',
     'gui.classroom.shared.gradeN': 'Grade {grade}',
-    'gui.classroom.shared.tagsPlaceholder': 'Tags, comma separated — e.g. 甲子園, メッシュ (up to 5)',
-    'gui.classroom.shared.urlPlaceholder': 'Supplement URL (optional, https only)',
+    'gui.classroom.shared.tagsPlaceholder': 'e.g. 甲子園, メッシュ',
+    'gui.classroom.shared.urlPlaceholder': 'e.g. https://docs.google.com/…',
     'gui.classroom.shared.urlHint':
         'Link to material that shows how to run the lesson — a lesson plan, slides, or a study ' +
         'report. We recommend a Google Drive / Google Docs link set to ' +
         '“anyone with the link can view”.',
     'gui.classroom.shared.urlError': 'The URL must start with https://',
-    'gui.classroom.shared.authorNamePlaceholder': 'Display name (required — shown as the author credit)',
-    'gui.classroom.shared.affiliationPlaceholder': 'Affiliation (optional — e.g. Shimane / public junior high)',
+    'gui.classroom.shared.authorNamePlaceholder': 'e.g. Rubio',
+    'gui.classroom.shared.affiliationPlaceholder': 'e.g. Shimane / public junior high',
     'gui.classroom.shared.consent':
         'I publish this assignment under the CC BY 4.0 license and allow other teachers to use ' +
         'and adapt it in their lessons (credited to my display name).',
+    'gui.classroom.shared.titleLabel': 'Title',
+    'gui.classroom.shared.summaryLabel': 'Description',
+    'gui.classroom.shared.levelLabel': 'School level',
+    'gui.classroom.shared.subjectLabel': 'Subject',
+    'gui.classroom.shared.subjectChoose': 'Choose…',
+    'gui.classroom.shared.optional': '(optional)',
+    'gui.classroom.shared.advanced': 'Advanced settings',
+    'gui.classroom.shared.advancedSummary':
+        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Display name: {author}',
+    'gui.classroom.shared.lessonCountLabel': 'Lessons',
+    'gui.classroom.shared.tagsLabel': 'Tags (comma separated, up to 5)',
+    'gui.classroom.shared.urlLabel': 'Supplement URL (https only)',
+    'gui.classroom.shared.authorNameLabel': 'Display name (shown as the author credit)',
+    'gui.classroom.shared.affiliationLabel': 'Affiliation',
+    'gui.classroom.shared.noneValue': 'none',
+    'gui.classroom.shared.authorMissing': 'please enter',
+    'gui.classroom.shared.urlSet': 'set',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',
@@ -2253,6 +2269,26 @@ export default {
     'gui.smalrubyConsole.empty': 'What the program prints appears here.',
     'gui.smalrubyConsole.showButton': 'Show the console',
     'gui.smalrubyConsole.hideButton': 'Hide the console',
+    'gui.smalrubyConsole.warning': 'Warning',
+    'gui.smalrubyConsole.warningCount': ' ({count} times)',
+    'gui.smalrubyConsole.goToLine': 'Go to line {label}',
+    'gui.dnclRuntimeWarning.indexOutOfRange':
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+    'gui.dnclRuntimeWarning.indexNotInteger':
+        '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
+    'gui.dnclRuntimeWarning.listLimit':
+        '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+    'gui.dnclRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+    'gui.dnclRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
+    'gui.dnclRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {the answer {value} cannot be read as an integer.} other {{value} is not a number.}} It goes on with 0.',
+    'gui.dnclRuntimeWarning.sqrtOfNegative':
+        '{expression}: the square root of the negative number {value} cannot be found. It goes on with {result}.',
+    'gui.dnclRuntimeWarning.randomBelowOne':
+        '{expression}: the n of 乱数(n) must be 1 or more. As n is {n}, it goes on picking a random number from 0 to {to}.',
+    'gui.dnclRuntimeWarning.aString': 'the string',
     'gui.japaneseRightColumn.program': 'Program of {name}',
     'gui.japaneseRightColumn.stage': 'the stage',
     'gui.japaneseRightColumn.showTargets': 'See the sprites and backdrops',

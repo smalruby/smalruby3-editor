@@ -71,9 +71,10 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 
 - コミット = `bin/bot-git commit`（Bot 名義の `-c` 注入。共有 `.git/config` は不変）。
   commitlint 準拠: **subject は小文字始まりの Conventional Commits・各行 ≤100 字**。
-- push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると個人トークン経路
-  （`route=personal`）に自動で切り替わる。その場合 PR も plain `gh`（個人）で作成し、
-  **`👥 human-review-required` ラベル**を付けて本人以外のレビューを必須にする。
+- push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると **push しない**
+  （`route=refused`・終了コード 3）。worker は差分を Issue にコメントして HITL で人間に返す。
+  **個人のトークンで push・PR 作成をする経路を足さない**（ラベルは CI を止めないので、書きかえた
+  workflow がレビュー前に secrets を使って動く・脅威 T11・#2902）。
 - **対規約**: Bot 権限外パスのパターンは 2 箇所で二重定義されている —
   `bin/autopilot-push` の `PROTECTED_RE` と `phases.js` の `PROTECTED_PATH_PATTERNS`
   （現在 `^.github/workflows/` と `^.github/actions/`）。**変更時は必ず両方を更新**する。
@@ -182,7 +183,7 @@ worker は **`cdk deploy` を実行しない**（stg / prod とも）。stg は�
 同時に撃つと CloudFormation の更新が中断する。stg に自分の変更を載せたいときは:
 
 1. PR に **`deploy-stg` ラベル**を付ける（`bin/bot-gh pr edit <n> --add-label "deploy-stg"`）
-2. `.github/workflows/deploy-infra-stg.yml` の完了を待つ（`gh run watch` / `gh pr checks`）
+2. `.github/workflows/deploy-infra-stg.yml` の完了を待つ（`bin/bot-gh run watch` / `bin/bot-gh pr checks`）
 3. workflow が PR に残すコメントで「いまの stg が自分の SHA か」を確認してから DoD を行う
 
 ラベルは **1 回きりの操作**で、run の完了時に workflow が自動で外す。**外す処理を自分で書かない**

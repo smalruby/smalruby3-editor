@@ -71,7 +71,7 @@ Issue で（Contract）」なので、自動デプロイでは出さない。止
 ```bash
 cd infra/<project>
 rm .env && ln -s .env.prod .env
-AWS_PROFILE=smalruby npx cdk deploy --context stage=prod
+AWS_PROFILE=admin npx cdk deploy --context stage=prod
 ```
 
 出したら、残っている 🧱 infra の Issue は人間が閉じる。
@@ -106,7 +106,7 @@ AssumeRole できるデプロイ用ロールを作る。信頼ポリシーは**�
 ### 2. stg の env を Secrets に登録
 
 `.env.stg` は gitignored なので CI からは見えない。**プロジェクトごとに**、`.env.stg` の中身を
-そのまま Secrets に入れる。
+そのまま **Environment `stg-infra` の Secrets** に入れる（repo の Secrets には入れない。下の 3.）。
 
 | Secret 名 | 中身 |
 |---|---|
@@ -124,13 +124,17 @@ AssumeRole できるデプロイ用ロールを作る。信頼ポリシーは**�
 
 prod 用は **Environment `prod` の Secrets** に入れる（下の 4.）。repo Secrets には入れない。
 
-### 3. GitHub Environment `stg`
+### 3. GitHub Environment `stg-infra`
 
-**Settings → Environments → New environment** で `stg` を作る（**ブラウザで行う**）。
+**Settings → Environments → New environment** で `stg-infra` を作る（**ブラウザで行う**）。
+**Required reviewers に人間（メンテナー）を入れる**。stg のデプロイは PR のブランチのコードを AWS のデプロイの
+ロールで動かすので、autopilot の worker（Bot）が `deploy-stg` のラベルを付けても、人間が Actions の画面で承認するまで動かない
+（autopilot の脅威の洗い出しの T11。worker が操られたときに、自分のコードを AWS の権限で動かせないようにする）。
 
-workflow は `environment: stg` を使い、**AWS 側の信頼条件も
-`sub = repo:smalruby/smalruby3-editor:environment:stg` に依存している**（この Environment を
-通るジョブ以外は AssumeRole できない）。Environment があるとデプロイ履歴が GitHub 上に残り、
+workflow の stg のデプロイのジョブは `environment: stg-infra` を使い、**AWS 側の信頼条件も
+`sub = repo:smalruby/smalruby3-editor:environment:stg-infra` に依存している**（この Environment を
+通るジョブ以外は AssumeRole できない）。`AWS_DEPLOY_ROLE_ARN` もこの Environment の Variables に置く。
+プレビューのデプロイ（`ci-cd.yml` の `preview-deploy`）は、承認を挟まない別の Environment `stg` を使う。Environment があるとデプロイ履歴が GitHub 上に残り、
 必要なら保護ルール（対象ブランチの制限・レビュー必須）も足せる。
 
 > **API では作らない。** `PUT /repos/{owner}/{repo}/environments/{name}` は

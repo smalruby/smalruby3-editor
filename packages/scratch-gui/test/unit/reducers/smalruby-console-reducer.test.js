@@ -1,5 +1,6 @@
 import reducer, {
     addSmalrubyConsoleLine,
+    addSmalrubyConsoleWarning,
     clearSmalrubyConsole,
     MAX_CONSOLE_LINES,
     resetSmalrubyConsole,
@@ -75,5 +76,29 @@ describe('smalruby-console reducer', () => {
         state = reducer(state, clearSmalrubyConsole());
         expect(state).toMatchObject({ lines: [], unread: 0 });
         expect(reducer(state, clearSmalrubyConsole())).toBe(state);
+    });
+    // The runtime warnings of the Japanese mode (#2782, D3): one row for a key, with a count.
+    test('adds a warning row once for its key and counts it again', () => {
+        const warning = { key: 'C1:line:4', text: '言う内容[-1]: ...', line: 4, label: '(4)' };
+        let state = reducer(undefined, addSmalrubyConsoleLine('a'));
+        state = reducer(state, addSmalrubyConsoleWarning(warning));
+        state = reducer(state, addSmalrubyConsoleLine('b'));
+        state = reducer(state, addSmalrubyConsoleWarning({ ...warning, text: 'another index' }));
+        state = reducer(state, addSmalrubyConsoleWarning(warning));
+        state = reducer(state, addSmalrubyConsoleWarning({ ...warning, count: 2 }));
+        expect(state.lines).toEqual([
+            { text: 'a', kind: 'output' },
+            { text: '言う内容[-1]: ...', kind: 'warning', key: 'C1:line:4', line: 4, label: '(4)', count: 5 },
+            { text: 'b', kind: 'output' },
+        ]);
+        // A count does not make a new unread line.
+        expect(state.unread).toBe(3);
+    });
+
+    test('keeps a warning without a line', () => {
+        const state = reducer(undefined, addSmalrubyConsoleWarning({ key: 'C1:block:x', text: 'w' }));
+        expect(state.lines).toEqual([
+            { text: 'w', kind: 'warning', key: 'C1:block:x', line: null, label: null, count: 1 },
+        ]);
     });
 });

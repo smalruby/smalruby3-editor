@@ -73,4 +73,19 @@ describe('RubyToBlocksConverter.getBlockIdForLine', () => {
         const line6BlockId = converter.getBlockIdForLine(6);
         expect(line6BlockId).toBe(line4BlockId);
     });
+    // The runtime warnings of the Japanese mode find the line of the block that broke a check (#2782).
+    test('getLineForBlockId gives the Ruby line of a statement and of a value block in it', async () => {
+        const code = ['@s = "abc"', '@i = 0', 'while @i < 3', '  console.puts(@s[@i - 1])', '  @i += 1', 'end'].join(
+            '\n',
+        );
+        const result = await converter.targetCodeToBlocks(target, code);
+        expect(result).toBeTruthy();
+
+        const letterOf = Object.values(converter.blocks).find((b) => b.opcode === 'operator_letter_of');
+        expect(converter.getLineForBlockId(letterOf.id)).toBe(4);
+        const change = Object.values(converter.blocks).find((b) => b.opcode === 'data_changevariableby');
+        expect(converter.getLineForBlockId(change.id)).toBe(5);
+        expect(converter.getLineForBlockId(converter.getBlockIdForLine(3))).toBe(3);
+        expect(converter.getLineForBlockId('nothing')).toBeNull();
+    });
 });

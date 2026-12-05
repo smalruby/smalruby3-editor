@@ -14,7 +14,7 @@
 
 ## Git Worktree Setup
 
-Sibling worktrees (e.g. `~/work/smalruby/smalruby3-editor-<feature>/`) are
+Sibling worktrees (e.g. `../smalruby3-editor-<feature>/` next to the main checkout) are
 recommended for parallel development. The compose project name is pinned to
 `smalruby3-editor`, so `docker compose run` and `bin/dx` from a worktree share
 the main checkout's image and `node_modules` named volume — no rebuild needed.

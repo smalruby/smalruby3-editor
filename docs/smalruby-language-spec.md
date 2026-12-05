@@ -38,8 +38,19 @@ Smalruby is a Ruby subset with methods corresponding to MIT Scratch 3.0 visual p
 | `Math.sin` / `Math.cos` / `Math.tan` and `Math.asin` / `Math.acos` / `Math.atan` | Angles in degrees (`Math.sin(90)` → `1`, `Math.atan(1)` → `45`) | Radians (`Math.sin(90)` → `0.893...`, `Math.atan(1)` → `0.785...`) | The Scratch "sin" and other blocks calculate in degrees |
 | `==` / `<` / `>` between strings | `"a" == "A"` → `true`, `"10" < "9"` → `false` | `false`, `true` | The "=", "<" and ">" blocks ignore upper/lower case and compare strings that read as numbers as numbers (`"1" == 1` is also `true`) |
 | `/` by zero | `1 / 0` → `Infinity` | An error (`ZeroDivisionError`) | The "( ) / ( )" block does not raise an error |
+| `%` by zero | `7 % 0` → `NaN` | An error (`ZeroDivisionError`) | The "( ) mod ( )" block does not raise an error |
+| Calculating with a string that is not a number | `"abc" - 1` → `-1`, `"abc" * 2` → `0` (the string is read as 0) | An error (`NoMethodError`), `"abcabc"` | The "+", "-", "*", "/" and "mod" blocks read a value that is not a number as 0 |
+| `Math.sqrt` of a negative number | `Math.sqrt(-4)` → `NaN` | An error (`Math::DomainError`) | The "sqrt" block does not raise an error |
+| `rand(n)` with n below 1 (n is a variable or an expression) | `rand(@n)` with `@n` of 0 → `-1` or `0` | `rand(0)` is a float from 0 up to 1, `rand(-5)` is 0 to 4 | It becomes the "pick random (0) to (n - 1)" block |
+| Reading with an index out of range (strings and arrays) | `"abc"[5]` → `""`, `[1, 2][5]` → `""` (an empty value) | `nil` | The "letter ( ) of ( )" and "item ( ) of (list)" blocks give an empty value out of range |
+| A negative index | `"abc"[-1]` → `""`, `a[-1]` → `""` (an empty value) | `"c"`, the last item (counted from the end) | The Scratch blocks do not count from the end |
+| An index that is not an integer | `a[1.5]` is `a[1]`, `a[-0.5]` → `""` (rounded down) | `a[1]`, `a[0]` (rounded toward zero) | The blocks with an index round it down |
+| The most items of an array | Up to 200000. `push` on a full array does nothing, and `insert` removes the last item to make room | No limit | A Scratch list has up to 200000 items |
+| Replacing, deleting or inserting with an index out of range | `a[5] = 1`, `a.delete_at(5)` and `a.insert(5, 1)` do nothing | Replacing and inserting grow the array, filling the gap with `nil` | The "replace", "delete" and "insert" blocks do nothing out of range |
 
 `%` gives the same value as Ruby, even with negative numbers (`-7 % 2` → `1`, `7 % -2` → `-1`).
+
+In the Japanese mode, an operation that silently gives a wrong result, such as an index out of range, a division by zero or a calculation with a string that is not a number, is told on the console and with a wavy line in the editor when the program runs (see "実行時の警告" in [`docs/smalruby-dncl-spec.ja.md`](smalruby-dncl-spec.ja.md)). The Ruby mode does not tell it (it works as in the table above).
 
 ## 2. Program Structure
 

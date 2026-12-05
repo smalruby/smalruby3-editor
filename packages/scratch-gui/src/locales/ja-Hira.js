@@ -874,26 +874,40 @@ export default {
     'gui.classroom.shared.levelJuniorHigh': 'ちゅうがっこう',
     'gui.classroom.shared.levelHigh': 'こうとうがっこう',
     'gui.classroom.shared.levelOther': 'そのた',
-    'gui.classroom.shared.formTitle': 'このかだいをぜんこくのせんせいにきょうゆう',
     'gui.classroom.shared.formHint':
         'かだいのせつめいページとスタータープロジェクトがスナップショットとしてこうかいされます。ていしゅつぶつやせいとのじょうほうはきょうゆうされません。',
-    'gui.classroom.shared.titlePlaceholder': 'タイトル（ひっす）',
-    'gui.classroom.shared.summaryPlaceholder': 'カタログのカードにひょうじするみじかいせつめい（にんい）',
-    'gui.classroom.shared.subjectPlaceholder': 'きょうか（ひっす）',
-    'gui.classroom.shared.lessonCountPlaceholder': 'コマすう',
-    'gui.classroom.shared.gradesLabel': 'たいしょうがくねん（にんい）:',
+    'gui.classroom.shared.titlePlaceholder': 'れい: ねこあつめにゅうもん',
+    'gui.classroom.shared.summaryPlaceholder': 'れい: はじめてのゲームづくり',
+    'gui.classroom.shared.subjectPlaceholder': 'れい: そうごうてきながくしゅうのじかん',
+    'gui.classroom.shared.lessonCountPlaceholder': 'れい: 2',
+    'gui.classroom.shared.gradesLabel': 'たいしょうのがくねん',
     'gui.classroom.shared.gradeN': '{grade}ねん',
-    'gui.classroom.shared.tagsPlaceholder': 'タグ（カンマくぎり・さいだい5こ）れい: こうしえん, メッシュ',
-    'gui.classroom.shared.urlPlaceholder': 'ほそくしりょうの URL（にんい・https のみ）',
+    'gui.classroom.shared.tagsPlaceholder': 'れい: こうしえん, メッシュ',
+    'gui.classroom.shared.urlPlaceholder': 'れい: https://docs.google.com/…',
     'gui.classroom.shared.urlHint':
         'がくしゅうしどうあん・じゅぎょうスライド・けんきゅうはっぴょうしりょうなど、じゅぎょうのすすめかたがわかるしりょうへのリンクをいれてください。Google ドライブ / Google ドキュメントの「リンクをしっているぜんいんがえつらんか」のきょうゆうリンクをすいしょうします。',
     'gui.classroom.shared.urlError': 'URL は https:// ではじまるひつようがあります',
-    'gui.classroom.shared.authorNamePlaceholder':
-        'ひょうじめい（ひっす・とうこうしゃクレジットとしてこうかいされます）',
-    'gui.classroom.shared.affiliationPlaceholder':
-        'しょぞくひょうき（にんい）れい: しまねけん こうりつちゅうがっこう',
+    'gui.classroom.shared.authorNamePlaceholder': 'れい: るびお',
+    'gui.classroom.shared.affiliationPlaceholder': 'れい: しまねけん こうりつちゅうがっこう',
     'gui.classroom.shared.consent':
         'このかだいを CC BY 4.0 ライセンスでこうかいし、ほかのせんせいがじゅぎょうでりよう・かいへんすることをきょだくします（クレジットはひょうじめいでひょうじされます）。',
+    'gui.classroom.shared.titleLabel': 'だいめい',
+    'gui.classroom.shared.summaryLabel': 'せつめい',
+    'gui.classroom.shared.levelLabel': 'がっこうのしゅるい',
+    'gui.classroom.shared.subjectLabel': 'きょうか',
+    'gui.classroom.shared.subjectChoose': 'えらんでください',
+    'gui.classroom.shared.optional': '（なくてもよい）',
+    'gui.classroom.shared.advanced': 'くわしいせってい',
+    'gui.classroom.shared.advancedSummary':
+        'コマすう: {lessons}・タグ: {tags}・ほそくしりょう: {url}・ひょうじめい: {author}',
+    'gui.classroom.shared.lessonCountLabel': 'コマすう',
+    'gui.classroom.shared.tagsLabel': 'タグ（カンマくぎり・5こまで）',
+    'gui.classroom.shared.urlLabel': 'ほそくしりょうの URL（https のみ）',
+    'gui.classroom.shared.authorNameLabel': 'ひょうじめい（とうこうしゃのクレジットとしてこうかいされます）',
+    'gui.classroom.shared.affiliationLabel': 'しょぞく',
+    'gui.classroom.shared.noneValue': 'なし',
+    'gui.classroom.shared.authorMissing': 'いれてください',
+    'gui.classroom.shared.urlSet': 'あり',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': 'きょうゆうする',
     'gui.classroom.shared.published': '「みんなのかだい」にこうかいしました: {title}（© {author} / CC BY 4.0）',
@@ -2685,6 +2699,26 @@ export default {
     'gui.smalrubyConsole.empty': 'プログラムがひょうじしたものが、ここにでます。',
     'gui.smalrubyConsole.showButton': 'コンソールをだす',
     'gui.smalrubyConsole.hideButton': 'コンソールをかくす',
+    'gui.smalrubyConsole.warning': 'ちゅうい',
+    'gui.smalrubyConsole.warningCount': '（{count} かい）',
+    'gui.smalrubyConsole.goToLine': '{label} のぎょうへ うつる',
+    'gui.dnclRuntimeWarning.indexOutOfRange':
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
+    'gui.dnclRuntimeWarning.indexNotInteger':
+        '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。',
+    'gui.dnclRuntimeWarning.listLimit':
+        '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}',
+    'gui.dnclRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}けっかを {result} として つづけます。',
+    'gui.dnclRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。0 として けいさんして つづけます。',
+    'gui.dnclRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {にゅうりょく された {value} は せいすうとして よめません。} other {{value} は かずでは ありません。}}0 として つづけます。',
+    'gui.dnclRuntimeWarning.sqrtOfNegative':
+        '{expression}: ふの かず {value} の へいほうこんは もとめられません。{result} として つづけます。',
+    'gui.dnclRuntimeWarning.randomBelowOne':
+        '{expression}: 乱数(n) の n は 1 いじょうに します。n が {n} なので、0 から {to} までの らんすうとして つづけます。',
+    'gui.dnclRuntimeWarning.aString': 'もじれつ',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトとはいけいをみる',

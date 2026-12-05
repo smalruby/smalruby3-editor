@@ -363,6 +363,77 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect((await consoleLines()).filter((line) => line.includes('こんにちは'))).toHaveLength(1);
     });
 
+    // In the Japanese mode the green flag runs the Japanese program on the Code tab too, as if it had
+    // a green flag hat (Issue #2858). The warnings find their lines through the blocks last made from
+    // the Japanese: leaving the Japanese tab makes them again, and so does a run there.
+    test('the green flag runs the Japanese program on the Code tab', async () => {
+        const consoleLines = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-line"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        const warningLineNumbers = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-warning"]\')]' +
+                    '.map((e) => { const n = e.querySelector(\'[data-testid="smalruby-console-warning-line"]\');' +
+                    ' return n ? n.textContent : null; })',
+            );
+        const runOnCodeTab = async (message) => {
+            await driver.executeScript('window.smalruby.vm.greenFlag()');
+            await driver.wait(
+                async () => {
+                    const lines = await consoleLines();
+                    return (
+                        lines.some((line) => line.includes('はじめ')) && lines.some((line) => line.includes('おわり'))
+                    );
+                },
+                10000,
+                message,
+            );
+            await driver.wait(async () => (await warningLineNumbers()).length > 0, 10000, 'No runtime warning');
+        };
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(
+            '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n',
+        );
+        await waitForEditorValue(driver, '表示する("おわり")');
+
+        // Leaving the Japanese tab made the blocks: the green flag on the Code tab tells the line.
+        await clickCodeTab(driver);
+        await runOnCodeTab('The green flag did not run the Japanese program on the Code tab');
+        const lines = await consoleLines();
+        expect(lines.findIndex((line) => line.includes('はじめ'))).toBeLessThan(
+            lines.findIndex((line) => line.includes('おわり')),
+        );
+        const firstNumbers = await warningLineNumbers();
+        expect(firstNumbers).toHaveLength(1);
+        expect(firstNumbers[0]).toContain('4');
+
+        // Write the program again and run it on the Japanese tab, as a student does: the run and leaving
+        // the tab make the blocks again with new ids, and the green flag on the Code tab still tells the line.
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(
+            '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n表示する("さいご")\n',
+        );
+        await waitForEditorValue(driver, '表示する("さいご")');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            async () => (await consoleLines()).some((line) => line.includes('さいご')),
+            10000,
+            'The run button did not run the Japanese program',
+        );
+        await clickCodeTab(driver);
+        await runOnCodeTab('The second green flag did not run the Japanese program on the Code tab');
+        const numbers = await warningLineNumbers();
+        expect(numbers).toHaveLength(1);
+        expect(numbers[0]).toContain('4');
+    });
+
     // A function definition splits the program into scripts: they run one by one, in the written
     // order, or the later script without a loop would end first (Issue #2647).
     test('the Japanese program runs its scripts in the written order', async () => {

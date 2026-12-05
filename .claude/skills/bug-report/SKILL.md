@@ -6,6 +6,8 @@ argument-hint: "[サブコマンド: list | show <reportId> | issue <reportId> |
 
 # /bug-report - 不具合報告トリアージワークフロー
 
+> **ホストの Claude で動かす。devcontainer（autopilot が動く場所）では動かさない。** 本番のデータを見るため。コンテナの AWS のユーザーは Bot の鍵しか読めない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+
 `infra/smalruby-bug-report` に届いたプログラム不具合報告を、開発者 (管理者) が
 処理するためのワークフロー。**AWS クレデンシャル必須**（DynamoDB / S3 を直接操作する）。
 報告者のアプリ内「私の不具合報告」には、ここで書き戻した `status` / `developerReply`

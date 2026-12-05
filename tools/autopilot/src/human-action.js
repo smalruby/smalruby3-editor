@@ -83,7 +83,10 @@ function humanAction(it, ctx) {
     const isInfra = (x) => (x.labels || []).indexOf('🧱 infra') >= 0;
     // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）。
     // 止まった（Blocked）EPIC も子が 0 件なら未分解として扱い、「止まった」の行に出す（作業机の札と合わせる・#2768）
-    const decomposed = ai === 'EPIC Decomposed' || sub.total > 0 || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
+    // 子があるだけでは分解済みと見ない。レビューの follow-up は Kind=Issue の子になるので、それで Review の行が
+    // 「AI が進めています」（idle）に化けて、人間の番の欄から消えていた（#2900）。子の数で見るのは Kind=EPIC か 🧭 だけ
+    const epicLike = it.kind === 'EPIC' || Boolean(it.tracker);
+    const decomposed = ai === 'EPIC Decomposed' || (epicLike && sub.total > 0) || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
 
     if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
@@ -94,7 +97,14 @@ function humanAction(it, ctx) {
     if (labels.indexOf('🚀 after-release') >= 0) {
         return r('idle', null, null, '🚀 リリース後の作業。' + (parent != null ? '#' + parent + ' を develop に出したら' : 'リリースのあとで') + ' AI が始める');
     }
-    if (it.waiting || labels.indexOf('⏳ waiting') >= 0) return r('idle', null, null, '⏳ 先に済ませる Issue（autopilot-after）を待っている');
+    // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる。
+    // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま。
+    // monitor-inbox.js の itemSem と同じ）。理由の無い古い daemon では ⏳ を見る
+    const depWaiting = it.waitReason ? it.waitReason === 'waiting' : Boolean(it.waiting || labels.indexOf('⏳ waiting') >= 0);
+    if (depWaiting) {
+        const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
+        return r('idle', null, null, '⏳ 先に済ませる Issue（' + (on || 'autopilot-after') + '）を待っている');
+    }
     // EPIC の「いま」（#2475）: 最後の確認 / 途中の相談 / 任せる前 / 自律で進行中 のどれか 1 つ。行に epicPhase を付ける
     const phase = (p, row) => Object.assign(row, { epicPhase: p });
     // topic → develop の PR は merged なのに EPIC が開いたまま（#2544 の予備の口）。開いたままの子は閉じずに残すので、確かめに一覧を出す
@@ -155,7 +165,10 @@ function humanAction(it, ctx) {
         const go = kids.filter(goKid).sort((a, b) => a.issue - b.issue);
         const done = (sub.completed || 0) + '/' + (sub.total || 0);
         const decisions = Number(c.decisions) > 0 ? '決定待ち ' + Number(c.decisions) + ' 件（最後にまとめて確認）。' : '';
-        const hands = kids.filter((k) => k.status === 'Backlog' && (k.hitl || k.hitlLabel) && k.kind !== 'EPIC').map((k) => '#' + k.issue);
+        // 依存待ち（⏳）の人間の作業は、依存が解けるまで人間の番ではない（#2970）
+        const kidWaiting = (k) => Boolean(k.waiting) || (k.labels || []).indexOf('⏳ waiting') >= 0;
+        const hands = kids.filter((k) => k.status === 'Backlog' && (k.hitl || k.hitlLabel) && k.kind !== 'EPIC' && !kidWaiting(k))
+            .map((k) => '#' + k.issue);
         const handNote = hands.length ? hands.join('・') + ' は人間の作業。' : '';
         if (go.length) {
             const nums = go.map((k) => '#' + k.issue).join('・');
@@ -241,6 +254,11 @@ function humanAction(it, ctx) {
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []);
     }
     if (s === 'Backlog' && it.kind === 'EPIC') {
+        // daemon（planDelegate）が受けないとき（🧭 が付いているなど）は、押しても断られるので Issue を見てもらう（#2862）
+        if (it.delegate && it.delegate.ok === false) {
+            return r('decompose', 'Issue を開く', 'Issue を開く。AI に任せられない理由（' + (it.delegate.code || '?') + '）を確かめ、GitHub で Sprint Backlog へ動かす',
+                'まだ分解していない EPIC', 'open', issueUrl);
+        }
         return r('decompose', '分解を始めてもらう', 'Sprint Backlog へ動かす。AI が sub-issue に分け、設計で迷うところは質問として返す',
             'まだ分解していない EPIC', 'delegate', null, [it.issue]);
     }

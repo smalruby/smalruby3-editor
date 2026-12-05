@@ -315,6 +315,59 @@ test('delegateOnce: rejects bad input, unknown items, open questions; failures k
     assert.equal(epic.board.items[0].hitlLabel, true);
 });
 
+// 答えたあとの Backlog の EPIC（🙋 が外れている）も「分解を始めてもらう」を受ける（#2862）
+test('planDelegate / humanWaitRows: Backlog EPIC without 🙋 is still delegatable (decompose)', () => {
+    const answered = wait({ status: 'Backlog', kind: 'EPIC', hitlLabel: false, labels: [] });
+    const p = planDelegate(answered);
+    assert.deepEqual([p.ok, p.action, p.intents, p.nextPhase], [true, 'decompose', [{ field: 'Status', value: 'Sprint Backlog' }], 'decompose']);
+    // 🧭 が付いていると Sprint Backlog に動かしても進まないので受けない
+    assert.equal(planDelegate({ ...answered, labels: ['🧭 tracking'] }).code, 'tracker');
+    // 相談中・Backlog の Issue（人間の作業）・ほかの Status は、これまでどおり 🙋 が要る
+    assert.equal(planDelegate({ ...answered, aiStatus: 'Discussing' }).code, 'not-human-wait');
+    assert.equal(planDelegate({ ...answered, kind: 'Issue' }).code, 'not-human-wait');
+    assert.equal(planDelegate({ ...answered, status: 'Sprint Backlog' }).code, 'not-human-wait');
+    assert.equal(planDelegate(answered, { running: true }).code, 'running');
+    assert.equal(planDelegate(answered, { openQuestions: true }).code, 'open-questions');
+    // 作業机に出る（人間の番）
+    const rows = humanWaitRows([answered, { ...answered, issue: 10, aiStatus: 'Discussing' }]);
+    assert.deepEqual(rows.map((r) => [r.issue, r.delegate.ok, r.delegate.action]), [[9, true, 'decompose']]);
+});
+
+test('delegateOnce: answered Backlog EPIC moves to Sprint Backlog (no 🙋 to remove)', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [wait({ status: 'Backlog', kind: 'EPIC', hitlLabel: false, labels: [] })] } };
+    const io = { ...delegateIo(calls, { pr: null }), getIssueLabels: async () => [] };
+    const r = await delegateOnce({ cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now: () => 1 }, { issue: 9 }, io);
+    assert.deepEqual(r.body, { ok: true, issue: 9, action: 'decompose', nextPhase: 'decompose' });
+    assert.deepEqual(calls, [['intents', 'PVTI_9', [{ field: 'Status', value: 'Sprint Backlog' }]]]);
+    assert.equal(state.board.items[0].status, 'Sprint Backlog');
+});
+
+test('delegateOnce: a refusal leaves one log line and a Japanese message for the toast', async () => {
+    const lines = [];
+    const state = { running: new Map(), board: { items: [wait({ hitlLabel: false, labels: [] })] } };
+    const r = await delegateOnce({ cfg: { repo: 'o/r' }, state, log: (l) => lines.push(l), now: () => 1 }, { issue: 9 }, delegateIo([]));
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'not-human-wait');
+    assert.match(r.body.message, /🙋 が付いていないので任せられません.*モニターを更新/);
+    assert.deepEqual(lines, ['#9: delegate refused (not-human-wait): no 🙋 HITL label']);
+    // 指示の段が違う・Project に無い も同じく残す
+    const lines2 = [];
+    const ctx2 = { cfg: { repo: 'o/r' }, state: { running: new Map(), board: { items: [wait()] } }, log: (l) => lines2.push(l), now: () => 1 };
+    assert.equal((await delegateOnce(ctx2, { issue: 9, instruction: 'x' }, delegateIo([]))).body.code, 'no-instruction-phase');
+    assert.equal((await delegateOnce(ctx2, { issue: 99 }, delegateIo([]))).body.code, 'unknown-item');
+    assert.deepEqual(lines2.map((l) => l.match(/refused \(([^)]+)\)/)[1]), ['no-instruction-phase', 'unknown-item']);
+});
+
+test('delegateRefusalMessage: every planDelegate code has a Japanese message', () => {
+    const { delegateRefusalMessage, DELEGATE_REFUSAL_MESSAGES } = require('../src/phases');
+    for (const code of ['unknown-item', 'not-human-wait', 'running', 'open-questions', 'resting', 'tracker', 'human-work', 'no-ai-phase']) {
+        assert.ok(DELEGATE_REFUSAL_MESSAGES[code], code);
+    }
+    assert.match(delegateRefusalMessage('weird'), /weird/);
+    assert.match(delegateRefusalMessage(null), /理由不明/);
+});
+
 // 俯瞰ボード（GET /board）の item は 🙋 を `hitl` で持つ（listItems の `hitlLabel` ではない）。どちらでも読む（#2404）
 test('humanWaitRows / planDelegate: read board-shaped items (hitl instead of hitlLabel)', () => {
     const boardItem = { issue: 2374, itemId: 'PVTI_x', status: 'Sprint Backlog', kind: 'Issue', hitl: true, labels: ['🙋 HITL'] };
@@ -347,10 +400,13 @@ test('renderMonitorInstructionComment: marker, who, text; monitorInstructionText
     assert.equal(monitorInstructionText('no marker'), '');
 });
 
-test('isMonitorInstructionComment: only marked comments by the Bot (user-less comments go by the marker)', () => {
+test('isMonitorInstructionComment: only marked comments by the autopilot Bot (#2900: not user-less, not other bots)', () => {
     assert.equal(isMonitorInstructionComment(instr(1, 'a')), true);
     assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: HUMAN })), false); // 人間が目印を写しても指示にしない
-    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), true);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'outsider', type: 'User' } })), false);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'other-app[bot]', type: 'Bot' } })), false);
+    // 書いた人の無い形は目印だけで信じない（daemon の listIssueComments は書いた人を残す）
+    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), false);
     assert.equal(isMonitorInstructionComment({ id: 2, body: 'FYI1 を直して', user: HUMAN }), false);
     assert.equal(isMonitorInstructionComment(null), false);
 });
@@ -359,15 +415,15 @@ test('addressReviewMarker: handled-instructions round-trips and keeps the old fo
     assert.equal(addressReviewMarker([12]), '<!-- autopilot-address-review handled-reviews=12 -->');
     const m = addressReviewMarker([12], [300, '301', 300, 0]);
     assert.equal(m, '<!-- autopilot-address-review handled-reviews=12 handled-instructions=300,301 -->');
-    const comments = [{ body: `${m}\n対応` }, { body: addressReviewMarker([], [302]) }];
+    const comments = [{ body: `${m}\n対応`, user: BOT }, { body: addressReviewMarker([], [302]), user: BOT }];
     assert.deepEqual([...handledReviewIds(comments)], [12]);
     assert.deepEqual([...handledInstructionIds(comments)], [300, 301, 302]);
-    assert.deepEqual([...handledInstructionIds([{ body: addressReviewMarker([5]) }])], []);
+    assert.deepEqual([...handledInstructionIds([{ body: addressReviewMarker([5]), user: BOT }])], []);
     // 以前の正規表現が受けていた、ID の一覧の空白・`-->` の前の空白なしも受ける
     const spaced = [
-        { body: '<!-- autopilot-address-review handled-reviews=1, 2 -->' },
-        { body: '<!-- autopilot-address-review handled-reviews=3-->' },
-        { body: '<!-- autopilot-address-review handled-reviews=4 handled-instructions=7, 8 -->' },
+        { body: '<!-- autopilot-address-review handled-reviews=1, 2 -->', user: BOT },
+        { body: '<!-- autopilot-address-review handled-reviews=3-->', user: BOT },
+        { body: '<!-- autopilot-address-review handled-reviews=4 handled-instructions=7, 8 -->', user: BOT },
     ];
     assert.deepEqual([...handledReviewIds(spaced)], [1, 2, 3, 4]);
     assert.deepEqual([...handledInstructionIds(spaced)], [7, 8]);
@@ -393,7 +449,7 @@ test('normalizeDelegateInstruction / planMonitorInstructionPost', () => {
     assert.equal(normalizeDelegateInstruction({ instruction: 'x'.repeat(4001) }).ok, false);
     assert.deepEqual(normalizeDelegateInstruction({ instruction: ' a\r\nb ' }), { ok: true, instruction: 'a\nb' });
     assert.deepEqual(planMonitorInstructionPost([instr(5, 'a')], 'a'), { action: 'skip', existingId: 5 });
-    assert.deepEqual(planMonitorInstructionPost([instr(5, 'a'), { body: addressReviewMarker([], [5]) }], 'a'), { action: 'post' });
+    assert.deepEqual(planMonitorInstructionPost([instr(5, 'a'), { body: addressReviewMarker([], [5]), user: BOT }], 'a'), { action: 'post' });
     assert.deepEqual(planMonitorInstructionPost([], 'a'), { action: 'post' });
 });
 
@@ -402,7 +458,7 @@ test('openPrNumber / reviewFindingsView: latest round with its own counts', () =
     assert.equal(openPrNumber([{ number: 1, state: 'CLOSED' }]), null);
     const r1 = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 'a' }] });
     const r2 = renderReviewFindingsComment({ round: 2, findings: [{ category: 'FYI', text: 'b' }, { category: 'FYI', text: 'c' }], start: { M: 2 } });
-    const v = reviewFindingsView([{ id: 1, body: r1 }, { id: 2, body: r2 }, instr(3, 'FYI1 を直して')]);
+    const v = reviewFindingsView([{ id: 1, body: r1, user: BOT }, { id: 2, body: r2, user: BOT }, instr(3, 'FYI1 を直して')]);
     assert.equal(v.findings.round, 2);
     assert.equal(v.findings.id, 2);
     assert.deepEqual(v.findings.counts, { Must: 0, Question: 0, FYI: 2 });
@@ -464,7 +520,7 @@ test('findingsOnce: reads PR comments once (read token) and returns the latest f
     const calls = [];
     const body = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 'x' }] });
     const state = { board: { items: [reviewItem()] } };
-    const r = await findingsOnce({ cfg: { repo: 'o/r' }, state }, '9', fixIo(calls, { comments: [{ id: 4, body }] }));
+    const r = await findingsOnce({ cfg: { repo: 'o/r' }, state }, '9', fixIo(calls, { comments: [{ id: 4, body, user: BOT }] }));
     assert.equal(r.status, 200);
     assert.equal(r.body.pr, 90);
     assert.equal(r.body.findings.round, 1);

@@ -25,7 +25,7 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 
 | ラベル | 付く条件（`phases.js`） | 外れる |
 |---|---|---|
-| `⏳ waiting` | `autopilot-after` の先行 Issue が未完了（`waitingLabelAction`） | 先行 Issue の完了 |
+| `⏳ waiting` | `autopilot-after` の先行 Issue が未完了（`waitingLabelAction`）。着手の候補に加え、🙋 の Sprint Backlog・Backlog も対象（`selectHitlAfterWaitItems`） | 先行 Issue の完了 |
 | `🔬 spike` | AI Status=`Discussing`、または AI Status が `Triaging` / `Understanding` で 🙋 あり（`isSpikeItem`）。Blocked は understand の質問待ちだけ（triage / discuss の Blocked は run 失敗） | implement 以降・Close / Done・Icebox |
 
 人間待ち（🙋）の item の「何待ちか」（`humanWaitReason`）も同じく表示だけに使う:
@@ -117,6 +117,15 @@ Review / DoD / Blocked / Discussing などの「人間の番」は、**Issue / P
    `handled-instructions`）に残るので、二重に対応しない。どちらも無ければ何もしない。
    目印の無いふつうのコメントは指示として扱わない。
 
+**信用する書き手**（#2900）: 指示として読むのは、リポジトリへの書きこみの権限（`admin`・`maintain`・`write`）がある人の
+Request changes と、autopilot の Bot が書いた目印つきのコメントだけ（`isTrustedAuthor`）。外部の人（権限が `read` か無し）の
+レビュー・コメント・目印は、どの段も読まない（状態も変えない）。「答えたのに 🙋 が付いたまま」の知らせも、権限がある人の
+コメント・レビューだけで出す。詳しくは [`README.md`](./README.md) の「信用する書き手」。
+
+**外部の人が書いた Issue**（#2901）: どのフェーズも、worker を起こす直前に Issue を書いた人といまの本文を最後に書いた人を確かめ、
+信用する書き手でなければ worker を起こさずに **Blocked + 🙋** にする（既存の Blocked の出口と同じ。状態は増えていない）。
+書き手を読めなかった回は Status に触らず見送る。詳しくは [`README.md`](./README.md) の「外部の人が書いた Issue を任せるとき」。
+
 ゲートの解除そのもの（🙋 を外したときだけ）は変わらない。モニターの指示は「指示の入口」が増えただけで、
 状態・遷移は増えていない。
 
@@ -142,6 +151,10 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
 モニターの「**AI に任せる**」（`POST /delegate`）も同じ流れで 🙋 を外す（覚え方も同じ）。新しい状態や遷移は無く、
 人間の H の操作（🙋 を外す。まだ分解していない EPIC は Backlog → Sprint Backlog）を daemon が代わりに行うだけ。
 外しても `phaseForItem` が null になる item（トラッカー・人間がする作業など）は受けない（`planDelegate`）。
+まだ分解していない EPIC（#5 の Kind=EPIC）は、🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが、
+Status は Backlog のまま残るため（🙋 を条件にすると、作業机の「分解を始めてもらう」が断られて出口が塞がる）。
+作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
+（`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
 
 ## 状態遷移表
 
@@ -153,7 +166,7 @@ Issue / PR の 🙋 を外す。人間が 🙋 を外したのと同じ意味な
 | 2 | In Progress / Triaging / **あり** | triage の質問・Icebox 提案待ち（Status は動かさない） | H: 解除 → **A: triage 再実行** / H: Status 移動 | 再トリアージ / 人間の決定 |
 | 3 | New Item・Backlog / **Discussing** / あり | 方針提案への返信待ち | H: 解除 → **A: discuss** | #4 |
 | 4 | New Item・Backlog / **Discussing** / なし(解除済み) | 人間が返信済み | **A: discuss** | 承認→ Sprint Backlog（implement へ直接ハンドオフ）/ 継続→ #3 / 見送り提案→ #3（Status は動かさない） |
-| 5 | Backlog / —（Discussing 以外） / 任意 | やると決めた（キュー前） | H: Status → Sprint Backlog | #6/#7 |
+| 5 | Backlog / —（Discussing 以外） / 任意 | やると決めた（キュー前） | H: Status → Sprint Backlog（Kind=EPIC はモニターの「分解を始めてもらう」でも。🙋 の有無は問わない） | #6/#7 |
 | 6 | Sprint Backlog / — / なし（Kind=EPIC・tracking 無し） | 分解待ち EPIC | **A: decompose** | In Progress + Decomposing + HITL（#6b）/ 分解済みなら In Progress + EPIC Decomposed + 🧭 tracking |
 | 6b | In Progress / **Decomposing** / **あり** | decompose の分解案提示・承認待ち（Status は動かさない） | H: 解除 → **A: decompose 再実行**（分解案コメントの有無で phase A/B を自動判定） | sub-issue 作成 → #16 / #6 |
 | 7 | Sprint Backlog / — / なし（leaf） | 実装キュー | **A: implement**（`autopilot-after:` 未完了依存があれば待ち） | In Progress + Self-Reviewing → #9 |

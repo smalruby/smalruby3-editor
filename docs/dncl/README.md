@@ -53,7 +53,7 @@
   - 日本語タブを開くとコンソールを出す（`src/lib/smalruby-console.js` の `showSmalrubyConsole`。隠していればそのまま）。出すのは画面だけで、コンソール拡張機能は、日本語 → Ruby の変換で `表示する` / `【外部からの入力】` が出たときに初めて作品に足す（[`docs/extension-smalruby-console/`](../extension-smalruby-console/)）。日本語にできずルビータブへ戻ったときは出さない。
   - **ルビータブを開くと**、いつものステージとスプライト・背景の一覧に戻す（`hideSmalrubyConsole`。次に日本語タブを開くと、またコンソールを出す）。
   - スマホ（MobileGui）では編集中のステージが隠れているので、プログラムが表示したり答えを待ったりしたら再生の画面（全画面のステージ）に移してコンソールを見せる（[`docs/mobile-ui/ui-ux.md`](../mobile-ui/ui-ux.md) の 2.8）。
-- **動かし方**: ルビーツールバーの実行ボタンか、**緑の旗**で、日本語のプログラムを上から順に動かす。日本語のプログラムはハットの無いスクリプトになるので、日本語タブを開いているあいだは、緑の旗でもツールバーの実行と同じく動かす（`src/containers/ruby-tab/dncl-green-flag.js`。ブロックの形は変えない）。関数の定義（`関数 名前(引数):`）は、呼ばれたときだけ動く（実行ボタンでも緑の旗でも、定義の本体をそれだけで動かさない）。ブロックは関数の定義のところでスクリプトが分かれるが、それらは**書いた順に 1 つずつ**動く（前のスクリプトが終わってから次を始める。いっしょに始めると、繰り返しのあるスクリプトが譲るあいだに後ろのスクリプトが先に終わるため。`src/containers/ruby-tab/dncl-run-in-order.js`）。止めるボタン・実行ボタンで止めると、まだ始めていない残りも動かさない。ツールバーで止めると、そのスプライトの動いているスクリプトをすべて止め、`入力する` の答えを待っていればその待ちも消す（残すと、次に動かしたときに前の分まで入力を求めてしまう）。もう一度実行すると、前の続きを捨てて始めから動かす。緑の旗は、ほかのスプライトの「緑の旗が押されたとき」もいつもどおり動かし、動いているスクリプトは止めずに残す。ほかのタブでは、緑の旗はいつもどおりハットのスクリプトだけを動かす。
+- **動かし方**: ルビーツールバーの実行ボタンか、**緑の旗**で、日本語のプログラムを上から順に動かす。日本語のプログラムはハットの無いスクリプトになるので、日本語モードのあいだは、**どのタブを開いていても**、緑の旗でもツールバーの実行と同じく動かす（「緑の旗が押されたとき」のハットがあるのと同じようにふるまう。`src/containers/ruby-tab/dncl-green-flag.js` の `japaneseGreenFlagRun`。ブロックの形は変えない）。日本語タブでは日本語からブロックを作り直してから動かし、ほかのタブ（コードタブなど）では、そこでブロックを変えたかもしれないので、作り直さずにいまのブロックをそのまま動かす。関数の定義（`関数 名前(引数):`）は、呼ばれたときだけ動く（実行ボタンでも緑の旗でも、定義の本体をそれだけで動かさない）。ブロックは関数の定義のところでスクリプトが分かれるが、それらは**書いた順に 1 つずつ**動く（前のスクリプトが終わってから次を始める。いっしょに始めると、繰り返しのあるスクリプトが譲るあいだに後ろのスクリプトが先に終わるため。`src/containers/ruby-tab/dncl-run-in-order.js`）。止めるボタン・実行ボタンで止めると、まだ始めていない残りも動かさない。ツールバーで止めると、そのスプライトの動いているスクリプトをすべて止め、`入力する` の答えを待っていればその待ちも消す（残すと、次に動かしたときに前の分まで入力を求めてしまう）。もう一度実行すると、前の続きを捨てて始めから動かす。緑の旗は、ほかのスプライトの「緑の旗が押されたとき」もいつもどおり動かし、動いているスクリプトは止めずに残す。日本語モードでない（ルビーモード・ブロックだけの作品）ときは、緑の旗はいつもどおりハットのスクリプトだけを動かす。
 
 ![日本語タブの右の列（コンソール）](screenshots/0107-right-column-console-1366x768.png)
 
@@ -456,9 +456,107 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — DnclModeNotice の配置と `onRequestExitDnclMode` の Redux 配線（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/containers/blocks.jsx` — DNCL モードのブロックフィルタ適用と即時再レンダリング（upstream ファイル、Smalruby マーカー付き）
 
+#### 実行時の警告（GUI 側）
+
+VM 側の境界チェック（下の「実行時の境界チェック（VM 側）」）が知らせた違反を、コンソールの警告の行とエディタの波線で見せる。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
+| `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
+
+- **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
+  日本語タブ以外の緑の旗（ブロックを作り直さない）は、同じスプライトで最後に日本語からブロックを作ったとき
+  （日本語タブでの実行か、日本語タブを離れるときの変換。どちらもブロックの id が新しくなる）の対応で行を求め、
+  その対応が無いか、そのあとで足したブロックで行が見つからなければ、行番号なしで出す。
+  違反 → ブロック → Ruby の行（変換器の `getLineForBlockId`。`nodeToBlockMap` から。値のブロックに行が無ければ親をたどる）→
+  日本語の行（実行したときの `DnclSourceMap`）→ いまのエディタの行（実行でプログラムが書きなおされて行が動いても、
+  同じコードの行を探す）。ソースマップが実行した Ruby のものでない（関数の定義を書いた順に並べ直した）ときは、行番号なしで出す。
+- **まとめ（D3）**: 鍵は「チェック + 行」（行が無ければ「チェック + ブロック」）。日本語タブは 50 ms ごとに
+  回数をまとめてコンソールへ知らせ（`SMALRUBY_CONSOLE_WARNING`）、コンソールが鍵ごとに 1 行にして回数を足す。
+  コンソールの行は実行の始めに消える。
+- **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。
+  エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。コンソールの行番号を押すと
+  `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
+- **添字の番号（D8）**: VM の添字（1 から）を、プログラムの数え方に直して出す（`VM の添字 - 1 + 添字の始まり`）。
+  添字の始まりは日本語の冒頭の説明文（`settingsOfSource`）で決まり、配列も文字列も同じ。
+- **ルビーモードでは出さない**: チェックはルビータブの実行では切り、違反を聞いても日本語モードでなければ何もしない。
+
+**新しいチェックの足し方**（表の 1 行・文・テスト）:
+
+1. VM: `checks.js` の `CHECKS` に 1 行（`id`・`message`・opcode ごとの `facts`・`judge`）を足し、
+   `test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+2. GUI: `dncl-runtime-warnings.js` の `messages` に文を、`DESCRIBERS[<message>]` に値の組み立て（添字なら `shownIndex` で直す）を足す。
+3. 文を `en.js` / `ja.js` / `ja-Hira.js` の 3 つに入れる（id は `gui.dnclRuntimeWarning.<message>`）。
+4. `test/unit/lib/dncl/dncl-runtime-warnings.test.js` に文のテストを足し、下の表と
+   [`docs/smalruby-dncl-spec.ja.md`](../smalruby-dncl-spec.ja.md) の「実行時の警告」、
+   [`docs/smalruby-language-spec.ja.md`](../smalruby-language-spec.ja.md)（と英語版）の「Ruby との違い（注意）」に足す。
+
 ### scratch-vm
 
-なし（GUI 側のトランスパイルで完結）。
+#### 実行時の境界チェック（VM 側）
+
+日本語モードで実行しているあいだだけ、黙って結果がずれるブロックを見張る。upstream の VM のファイルは変えず、
+`runtime._primitives` の関数を包む（コンソール拡張が「聞いて待つ」を使うのと同じやり方）。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる |
+| `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
+
+- **入り切り**: 切れているときは元の関数のまま（Ruby モード・ブロックだけの作品の動きと速さは変わらない）。
+  入り切りのたびに、ブロックが覚えている関数を捨てる（`blocks.resetCache()`）。
+- **流れ**: ブロックが動く前に `facts`（例: 削除する前の要素数）を読み、元の処理を動かしてから `judge(facts, 結果)` で判定する。
+  動いたあとでないと分からないもの（`【整数を入力】` に入れた答え）は、opcode の値を `{before, after}` にし、
+  `after(結果, runtime)` で読んで `facts` に足す。ブロックが Promise を返すとき（入力を待つ）は、待つ前のブロックの id と
+  スプライトを覚えておき、そこに知らせる（ブロックの部品 `util` は待つあいだにほかのブロックのものになるため）。
+  ブロックの動きは変えない（範囲の外は、いままでどおり空の値・何もしない）。
+- **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
+  `{checkId, message, opcode, blockId, targetId, values}`。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
+  （見つからないときは、それを含む文のブロックの id）。
+  `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
+  `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
+  イベントの受け手が例外を投げても、ブロックの実行は止めない（警告をログに出すだけ）。
+- **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+
+| id | チェック | 見張るブロック | `values` |
+|---|---|---|---|
+| C1 | 添字の範囲の外（読む・置きかえる・削除する・挿入する） | `operator_letter_of`・`data_itemoflist`・`data_replaceitemoflist`・`data_deleteoflist`・`data_insertatlist` | `kind`（`string` / `list`）・`operation`（`read` / `replace` / `delete` / `insert`）・`index`・`length`・`name`（配列のとき） |
+| C2 | 添字が整数でない（`A[1.5]`・`A["x"]`）。ブロックは小さいほうの整数に切り捨て、数として読めない文字は 0 として読む。切り捨てた添字が範囲の外かどうかは C1 | C1 と同じ 5 つ | C1 と同じ `kind`・`operation`・`index`・`name` と、ブロックが使った添字 `used`（VM の添字） |
+| C8 | 配列の要素数の上限（Scratch のリストは 200,000 個まで）。「追加する」は何もしない。「挿入する」は最後の要素を消して入れる（上限の次の添字なら入れない） | `data_addtolist`・`data_insertatlist` | `operation`（`add` / `insert`）・`length`・`limit`・`name`・`index` と `dropped`（`last` / `item`。挿入のとき） |
+| C3 | 0 で割る（`/`・`÷`・`％`）。ブロックは Infinity・NaN で続ける。割る数が数として読めない文字（0 として読む）のときは C4 も知らせる | `operator_divide`・`operator_mod`（`÷` は「切り下げ」の中の `operator_divide`） | `operation`（`divide` / `mod`）・`left`・`right`・`result`（文字にした結果） |
+| C4 | 数として読めない文字で計算する（`"abc" - 1`、入力した文字）。ブロックは 0 として計算する。数の文字（`"12"`・`" 1.5 "`）・数・true / false は知らせない。空の文字・全角の数字は知らせる | `operator_add`・`operator_subtract`・`operator_multiply`・`operator_divide`・`operator_mod` | `operation`・`left`・`right`・`notNumber`（`left` / `right` の配列）・`result` |
+| C5 | 数として読めない文字を整数にする。`整数(x)`（`.to_i`）と `切り捨て(x)` は「切り下げ」のブロックで、文字全体が数でないと 0（Ruby の `"12abc".to_i` は 12）。`【整数を入力】` は先頭の数字を読む（全角も）ので、先頭に数字が無いときだけ | `operator_mathop`（`floor`）・`smalrubyConsole_inputInteger` | `source`（`to_i` / `floor` / `input`。`to_i` はコメントの `@ruby:method:to_i` で見分ける）・`value`・`result` |
+| C6 | 負の数の平方根。ブロックは NaN で続ける | `operator_mathop`（`sqrt`） | `value`・`result` |
+| C7 | `乱数(n)` の n が 1 より小さい。ブロック「0 から (n - 1) までの乱数」は 0 以下の数を出す（Ruby の `rand(0)` は小数、`rand(-5)` は 0〜4）。`乱数(n)` から来たブロック（コメントの `@ruby:rand:n`）だけ。目印は「0 から負の数まで」のときだけ探す | `operator_random` | `n`・`to`（ブロックが使った終わり） |
+
+GUI の文（`gui.dnclRuntimeWarning.*`）:
+
+| id | 文の id | 例（`ja`） |
+|---|---|---|
+| C1 | `indexOutOfRange` | `言う内容[-1]: 添字 -1 は範囲の外です。言う内容 は 3 文字なので、添字は 0 から 2 までです。空の文字として続けます。`（置きかえる・削除する・挿入するは「何もせずに続けます。」、配列は「A は要素が 3 個なので」） |
+| C2 | `indexNotInteger` | `A[1.5]: 添字 1.5 は整数ではありません。小数点より下を切り捨てて、添字 1 として続けます。`（数として読めない文字は「`A["x"]: 添字 "x" は数ではありません。0 として読み、…`」。文字の添字は引用符を付けて出す） |
+| C8 | `listLimit` | `A: 配列の要素は 200000 個までです。A はもう 200000 個なので、追加せずに続けます。`（挿入は「挿入して、最後の要素を消して続けます。」か「挿入せずに続けます。」） |
+| C3 | `divisionByZero` | `7 / 0: 0 で割ることはできません。結果を Infinity として続けます。`（`％` は「0 で割った余りは求められません。」） |
+| C4 | `textInCalculation` | `"残り5" - 1: "残り5" は数ではありません。0 として計算して続けます。`（両方なら「`"x" と "" は`」） |
+| C5 | `textToInteger` | `整数("12abc"): "12abc" は数ではありません。0 として続けます。`（入力は「`【整数を入力】: 入力された "abc" は整数として読めません。0 として続けます。`」） |
+| C6 | `sqrtOfNegative` | `平方根(-4): 負の数 -4 の平方根は求められません。NaN として続けます。` |
+| C7 | `randomBelowOne` | `乱数(0): 乱数(n) の n は 1 以上にします。n が 0 なので、0 から -1 までの乱数として続けます。` |
+
+計算の警告（C3〜C7）は名前ではなく、式を値で書いて出す（`described.expression`。数として読めない文字は引用符を付ける。ブロックに書いた数・変数の数は文字 `"7"` として届くが、数として読めるので `7` と出す）。行番号でどの行かが分かり、値で何が入ったかが分かる。
+`÷` は「切り下げ」の中の割り算のブロックなので、`/` で出す。
+C4 の文は、エディタの静かな警告（`dncl-string-arithmetic-hint.js`。文字列のリテラルと `-` などの並び）と食い違わない:
+エディタは書き方から「左から順に計算される」ことを、実行時は実際に数として読めなかった値を知らせる。
+
+添字の始まりが 0 のプログラム（既定）では、変換が添字に 1 を足すブロック（`@ruby:array:index`）を挟む。
+そのため `A["x"]` の文字は、添字のブロックではなくその「+」のブロックに届き、VM は C4 として知らせる。
+GUI は、注釈 `@ruby:array:index` の付いた「+」が添字のブロック（配列の読み出し・置きかえ・削除・挿入、文字の位置）の添字に入っているときは、
+C2 の文（`A["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。`）にする
+（`indexedByAddBlock`。注釈はターゲットのコメントから読む。生徒が自分の「+」に付けたコメントでは読みかえない）。
+VM の実行の仕組み（見張るブロックの包み方・入力の値の読み方）には手を入れず、GUI の文の作り方だけで C2 にしている。`A[1.5]` は 2.5 として添字のブロックに届くので、そのまま C2 で知らせる。
+添字の始まりが 1 の設定では、文字のまま添字のブロックに届くので C2 で知らせる。
 
 ### infra
 
@@ -516,7 +614,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 
 | 設定 | 冒頭の説明文 | 既定 | 変換での表し方 |
 |---|---|---|---|
-| 添字の始まり（`indexBase`） | `# すべての配列の添字は 1 から始まる。`（`添え字`・全角数字・`すべての` 無しも読む） | 0 から | 1 からのとき、Ruby を組み立てるときに添字の構文木を 1 ずらす: `A[i]` → `@A[i - 1]`、`A[1]` → `@A[0]`、`A[i + 1]` → `@A[i]`、ほかの式は `- 1` を付ける。Ruby から日本語にするときはその逆（`@A[i]` → `A[i + 1]`）。文字列の添字は変えない。式の中のどこにあっても同じ（代入の左辺、`+=`、入れ子の添字） |
+| 添字の始まり（`indexBase`） | `# すべての配列の添字は 1 から始まる。`（`添え字`・全角数字・`すべての` 無しも読む） | 0 から | 1 からのとき、Ruby を組み立てるときに添字の構文木を 1 ずらす: `A[i]` → `@A[i - 1]`、`A[1]` → `@A[0]`、`A[i + 1]` → `@A[i]`、ほかの式は `- 1` を付ける。Ruby から日本語にするときはその逆（`@A[i]` → `A[i + 1]`）。文字列の添字も同じくずらす（`s[1]` → `@s[0]`）。式の中のどこにあっても同じ（代入の左辺、`+=`、入れ子の添字） |
 | コメントの記号（`commentMarker`） | `// 「//」から行の終わりまでは，処理の対象とならない。` | `#` | `//` のとき、`//` はコメント（整数の商は `÷`）。`#` もコメントとして読む。Ruby では `#`、日本語に戻すときは `//` で書く |
 | 論理演算子の説明（`logicNote`） | `# 「and」は「かつ」を意味する論理演算子であり，…` の型の文 | 書かない | 変換は変えない（書き方はいつも `and` / `or` / `not`）。説明文があるかどうかだけを持つ |
 
@@ -702,7 +800,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 
 ### 文字列と数の計算
 
-`+` は文字列をつなぎ、`-` `*` `/` は数を計算する。文字列と数のリテラルをそのまま `+` でつなぐ（`"残り" + 3`）とブロックにできないので誤りになる（上の「ブロックにできない日本語」）。どちらも左から順に計算するので、`表示する("残り" + a - 1 + "日")` は、文字列 `"残り" + a` から 1 を引くことになり、数だけが表示される（Ruby でも同じ順に読む。本物の Ruby では文字列に `-` が無いのでエラーになる）。計算の順番は変えない。代わりに日本語モードのエディタは、次の行に「数の計算はかっこで囲む」警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）を出す（`dncl-string-arithmetic-hint.js` の `stringArithmeticRows`）。警告は変換を止めない。マーカーの owner は `smalruby-dncl-string-arithmetic`（`ruby-tab/constants.js` の `DNCL_STRING_ARITHMETIC_OWNER`）。
+`+` は文字列をつなぎ、`-` `*` `/` は数を計算する。文字列と数のリテラルをそのまま `+` でつなぐ（`"残り" + 3`）とブロックにできないので誤りになる（上の「ブロックにできない日本語」）。どちらも左から順に計算するので、`表示する("残り" + a - 1 + "日")` は、文字列 `"残り" + a` から 1 を引くことになり、数だけが表示される（Ruby でも同じ順に読む。本物の Ruby では文字列に `-` が無いのでエラーになる）。計算の順番は変えない。代わりに日本語モードのエディタは、次の行に「数の計算はかっこで囲む」警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）を出す（`dncl-string-arithmetic-hint.js` の `stringArithmeticRows`）。警告は変換を止めない。マーカーの owner は `smalruby-dncl-string-arithmetic`（`ruby-tab/constants.js` の `DNCL_STRING_ARITHMETIC_OWNER`）。動かすと、数として読めなかった値（`"残り5" - 1` の `"残り5"`）を実行時の警告 C4 でも知らせる（上の「実行時の境界チェック」）。
 
 - 文字列（`"..."`・`'...'`・`「...」`・`文字列(...)`・`... .to_s`）を `+` でつないだ後の `-`（`"a" + x - 1`）
 - 文字列のすぐ隣の `-` `*` `/` `%` `÷`（`"a" * 2`、`x - 文字列(1)`）

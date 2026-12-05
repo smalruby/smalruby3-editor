@@ -261,4 +261,4 @@ const SMALRUBY_RUBY_TO_JA = {
 /** The names of the built-in functions of the Japanese mode, in the order the AI prompt shows them. */
 const DNCL_BUILTIN_NAMES = Object.keys(functions);
 
-export { DNCL_BUILTIN_NAMES, SMALRUBY_JA_NOTATION, SMALRUBY_RUBY_TO_JA };
+export { DNCL_BUILTIN_NAMES, SMALRUBY_JA_NOTATION, SMALRUBY_RUBY_TO_JA, rubyVariable };

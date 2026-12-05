@@ -142,6 +142,27 @@ Microsoft ログインは `window.location.origin + '/auth-redirect.html'` に�
 `preview.smalruby.app`（ゾーンの頂点）に A / AAAA の ALIAS レコード（→ CloudFront）を置く。
 **ワイルドカードは作らない**（`docs/security/github-pages-subdomain-takeover.md`）。
 
+#### `smalruby.app` のゾーンにも置くもの（ゾーンをまとめる段）
+
+`api.` と `preview.` のゾーンを `smalruby.app` のゾーンにまとめるため（`docs/hosting/README.md` の段 12）、
+stg のスタックは `smalruby.app` のゾーン（prod のスタックの `SiteHostedZone`）にもレコードを書く。
+ゾーンはホストゾーン ID の定数 `SITE_ZONE_ID`（`lib/site-zone-records.ts`）で参照する
+（`fromLookup` は CI の synth に AWS の認証が無いので使わない）。
+
+| 名前 | 型 | TTL | いま親に置くか | 内容 |
+|---|---|---|---|---|
+| `_28c9….preview.smalruby.app` | CNAME | 60 | 置く（論理 ID `PreviewCertificateValidationInSiteZone`） | `PreviewCertificate` の DNS 検証。値は定数 `PREVIEW_CERTIFICATE_VALIDATION_RECORD`（`DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンの値を写した） |
+| `preview.smalruby.app` | A / AAAA | — | 置く（**CDK の外**） | 委任を消す段（#2881）で、人間が委任の NS の削除と同じ変更バッチで作った。子のゾーンだけにする段（#2883）で stg のスタックに持たせる |
+
+- 親に `preview` の委任があったあいだは、親に置いた `x.preview.smalruby.app` は応答されなかった（委任が勝つ）。#2881 で委任を消したので、いまは親のレコードが応答する（子のゾーンは #2883 まで残る）。
+- 委任を消す段（#2881）の決め: A / AAAA を親に作れるのは委任の NS を消したあと。CloudFormation では「消す」と「作る」を
+  同時に出せず、あいだに `preview.smalruby.app` が引けない時間ができる。そこで、`api` と同じく**人間が 1 つの変更バッチで**
+  「`preview.smalruby.app` の NS を DELETE」と「A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）を CREATE」を出す
+  （`docs/hosting/README.md` の段 12）。委任の NS（`SITE_DELEGATIONS`）はそのために `RemovalPolicy.RETAIN` にしてあり、
+  手で消したあとで定義を消しても、CloudFormation は消えた NS を消しに行かない（管理から外すだけ）。
+  親の A / AAAA は、子のゾーンをやめる段（#2883）で stg のスタックに持たせるまで、CDK の外に置く。
+- 証明書の検証レコードは、ドメインとアカウントで決まる。証明書を作り直しても値は変わらないが、変わったときは定数も直す。
+
 ### CI 用 IAM ロール（GitHub OIDC）
 
 | 項目 | 値 |
@@ -233,14 +254,13 @@ curl -sI "https://$DOMAIN/"   # 200・strict-transport-security が付く
 aws s3 rm "s3://$BUCKET/index.html"
 ```
 
-### CI からの配置（GitHub Pages と並べて置く）
+### CI からの配置
 
-`.github/workflows/ci-cd.yml` の `build-and-deploy` は、develop への push のたびに、GitHub Pages へ出したのと
-**同じビルド**をこのバケットにも置く。切り替えるまでの本番は GitHub Pages のままで、こちらは CloudFront の
-ドメインでしか見えない。
+`.github/workflows/ci-cd.yml` の `build-and-deploy` は、develop への push のたびに、ビルドをこのバケットに置く。
+本番の配置先はここだけ（GitHub Pages への配置は段 11 で外した）。
 
 - repo の Variables `SITE_DEPLOY_ROLE_ARN` / `SITE_BUCKET_NAME` / `SITE_DISTRIBUTION_ID` のどれかが無いときは、
-  warning を出して飛ばす（GitHub Pages への配置は続ける）。
+  ジョブを落とす（本番へ出せないことに気づけるように）。
 - ジョブに `id-token: write` を足すため、ジョブの `permissions` で workflow の権限（`contents` / `issues` /
   `pull-requests` の write）も書き直している（ジョブに書くと workflow の分は引き継がれない）。
 - 置き方はプレビューと同じ「CI がアップロードするときの約束」（`scripts/cache-policy.mjs`）: ハッシュ・版・md5 が
@@ -275,8 +295,8 @@ aws s3 rm "s3://$BUCKET/index.html"
 | `smalruby.app` | TXT | 1 | 300 | `google-site-verification=...`（Search Console の所有確認） |
 | `_github-pages-challenge-smalruby.smalruby.app` | TXT | 1 | 3600 | GitHub の組織のドメイン検証。**消さない**（`docs/security/github-pages-subdomain-takeover.md`） |
 | `smalruby.app` | CAA | 6 | 3600 | `issue` amazon.com / amazonaws.com / amazontrust.com / awstrust.com / letsencrypt.org、`issuewild ";"` |
-| `api.smalruby.app` | NS | 4 | 900 | API 群のゾーンへの委任（いまの NS のまま） |
-| `preview.smalruby.app` | NS | 4 | 900 | stg の `PreviewHostedZone` への委任（いまの NS のまま） |
+
+`api.smalruby.app` と `preview.smalruby.app` の委任の NS は、ゾーンをまとめる段（#2881）で消した。そのかわりに置いた `api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA（ALIAS）は CDK の外にある（`docs/hosting/README.md` の段 12）。
 
 写さないもの: apex の NS / SOA（Route 53 のものになる）、`everdiary.smalruby.app` A（使っていないことを人間が確かめ、お名前.com からも消した）。ワイルドカードは作らない。
 

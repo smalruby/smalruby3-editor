@@ -1,0 +1,113 @@
+# .devcontainer/compose.yml — devcontainer（devpod / VS Code Dev Containers）の compose の形
+#
+# 開発用のコンテナ（app）は、外へ出られないネットワーク（internal）だけに置く。
+# 外へ出られるのはプロキシ（proxy。.devcontainer/proxy/ の squid）だけで、名前で絞る。
+# 規則はコンテナの外（プロキシのイメージとこのファイル）にあるので、app の root では外せない（EPIC #2957）。
+#
+#   app ──(internal: true)── proxy ──(egress)── 外
+#
+# devcontainer.json の dockerComposeFile から読む。リポジトリ直下の docker-compose.yml
+# （docker compose run app の旧ワークフロー）とは別のファイルで、互いに影響しない。
+#
+# このファイルはホストの Docker が読む。privileged・docker.sock・cap_add を足すと、
+# コンテナの中からホストへ抜けられる（T14）。書きかえたら、ホスト用の clone の
+# bin/devpod-up-checked が origin/develop と比べて止める。
+#
+# 字下げは 2 つの空白（scripts/devcontainer-proxy-config.test.mjs が字下げで読む）。
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      # Dockerfile の base の段で止める（entrypoint.sh を COPY する app の段は使わない）。devpod は features を
+      # 足すとき、build の context をリポジトリ直下ではなく .devcontainer/ にするので、リポジトリのファイルを
+      # COPY すると "not found" で落ちる。entrypoint は下で上書きするので、entrypoint.sh は要らない。
+      target: base
+    # イメージの ENTRYPOINT（/app/entrypoint.sh。ビルドして dev server を起動する）は使わず、
+    # 長く生きるだけにする（devcontainer.json の旧 overrideCommand と同じ）。
+    entrypoint: ['/bin/sh', '-c', "trap 'exit 0' TERM; sleep infinity & wait"]
+    working_dir: /app
+    volumes:
+      - type: bind
+        source: ..
+        target: /app
+        consistency: cached
+      # docker compose run app（旧ワークフロー）と同じ named volume を使い続ける
+      - type: volume
+        source: node_modules
+        target: /app/node_modules
+      - type: volume
+        source: root_npm
+        target: /root/.npm
+      - type: volume
+        source: root_cache
+        target: /root/.cache
+    networks:
+      - internal
+    # iptables などネットワークの設定を変える力を持たせない。規則はコンテナの外にある。
+    cap_drop:
+      - NET_ADMIN
+      - NET_RAW
+    # 外へ出るのはプロキシだけ。名前を引くのもプロキシ（CONNECT の名前で渡す）。
+    # 小文字と大文字の両方を書く（curl・git は http_proxy を小文字でしか読まない）。
+    # NODE_USE_ENV_PROXY: Node 24.5 以降の fetch・http(s) が HTTPS_PROXY を読む。
+    environment:
+      HTTPS_PROXY: http://proxy:3128
+      HTTP_PROXY: http://proxy:3128
+      https_proxy: http://proxy:3128
+      http_proxy: http://proxy:3128
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
+      NODE_USE_ENV_PROXY: '1'
+    depends_on:
+      - proxy
+
+  proxy:
+    build:
+      context: proxy
+    # 管理の口は開けない。待ち受けは internal の 3128 だけ（ports は書かない）。
+    networks:
+      - internal
+      - egress
+    cap_drop:
+      - ALL
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    # 書くのは /run/squid だけ。利用者 proxy（Debian の uid・gid は 13）が書けるようにする。
+    tmpfs:
+      - /run/squid:uid=13,gid=13,mode=0750
+    volumes:
+      # 個人の追加: ホストの控えのディレクトリ（中に allowlist.local を置く）を、プロキシにだけ
+      # read-only で渡す。共有の checkout には置かない。ディレクトリが無ければ Docker が空のものを作り
+      # （long syntax の bind は既定では作らず、起動に失敗するので create_host_path を付ける）、
+      # 追加なしで動く。書き方に誤りがあれば、プロキシは起動しない（外へは出られないまま）。
+      - type: bind
+        source: ${HOME}/.config/smalruby-devcontainer/proxy
+        target: /etc/squid/local
+        read_only: true
+        bind:
+          create_host_path: true
+    restart: unless-stopped
+
+networks:
+  # 外へ出られない。app はここだけにつなぐ。Docker Engine 26 以降は、ここだけにつないだコンテナの
+  # 名前の問い合わせを外へ転送しない（CVE-2024-29018 の修正）ので、DNS での持ち出しも止まる。
+  internal:
+    internal: true
+    enable_ipv6: false
+  # プロキシが外へ出るためのネットワーク。
+  egress:
+    enable_ipv6: false
+
+volumes:
+  node_modules:
+    external: true
+    name: smalruby3-editor_smalruby3-editor_node_modules
+  root_npm:
+    external: true
+    name: smalruby3-editor_smalruby3-editor_root_npm
+  root_cache:
+    external: true
+    name: smalruby3-editor_smalruby3-editor_root_cache
