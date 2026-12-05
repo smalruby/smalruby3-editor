@@ -189,9 +189,11 @@ export const hintRing = (target) => Boolean(target && TARGET_SPECS[target] && TA
  * - `soundPlay`: 音タブの再生ボタン（▶。押すと選んでいる音が鳴る）
  * - `spriteAdd` / `backdropAdd`: スプライトを選ぶボタン・背景を選ぶボタン（スプライトペインの右下の丸いボタン）
  * - `rubyLine` {line}: ルビータブのエディタの何行目か（1 から）の、文の部分（字下げのあとから行の終わりまで）。
- *   画面に見えていない行は null（エディタを指す）
+ *   画面に見えていない行は null（エディタを指す）。DOM の要素ではないので、押したこと（`advanceOn` の
+ *   `focusClicked`）には使えない
  * - `rubyRun`: ルビータブのツールバーの ▶（プログラムを動かす）
- * - `rubyCommandList`: ルビータブのツールバーの「命令一覧」のスイッチ
+ * - `rubyCommandList`: ルビータブのツールバーの「命令一覧」のスイッチ（スイッチが出ていないタブでは見つからず、
+ *   `target` を指す）
  */
 export const HINT_FOCUS = Object.freeze({
     PALETTE_BLOCK: 'paletteBlock',
@@ -223,7 +225,7 @@ const FOCUS_SIDES = {
     [HINT_FOCUS.SOUND_PLAY]: [HINT_SIDES.TOP, HINT_SIDES.RIGHT],
     [HINT_FOCUS.SPRITE_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
     [HINT_FOCUS.BACKDROP_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
-    // エディタの行は、行の下（読み進める次の行にかぶらないよう、はみ出すなら上）
+    // エディタの行は、行の下に出す（指した行とその前の行は隠さない。下の行にはかぶる）。下に収まらなければ上、右
     [HINT_FOCUS.RUBY_LINE]: [HINT_SIDES.BOTTOM, HINT_SIDES.TOP, HINT_SIDES.RIGHT],
     [HINT_FOCUS.RUBY_RUN]: [HINT_SIDES.BOTTOM, HINT_SIDES.RIGHT],
     [HINT_FOCUS.RUBY_COMMAND_LIST]: [HINT_SIDES.BOTTOM, HINT_SIDES.LEFT],
