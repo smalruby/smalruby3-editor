@@ -320,6 +320,11 @@ test('devcontainer.json.example uses the compose file and drops the in-container
     assert.equal(json.workspaceFolder, '/app');
     assert.deepEqual(json.forwardPorts, [8601, 8787]);
     assert.equal(json.build, undefined);
+    // devpod は features 付きの Dockerfile を build するときの context を、compose.yml の app の context ではなく
+    // devcontainer.json の context（無ければ .devcontainer/）から決める。リポジトリ直下にしないと、
+    // Dockerfile の COPY entrypoint.sh が "not found" で落ちる。dockerFile を書くと Dockerfile の形と見なされる。
+    assert.equal(json.context, '..');
+    assert.equal(json.dockerFile, undefined);
     assert.equal(json.runArgs, undefined);
     assert.equal(json.capAdd, undefined);
     assert.equal(json.privileged, undefined);
@@ -332,4 +337,10 @@ test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 4
     assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "git@github\.com:"$/m);
     assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "ssh:\/\/git@github\.com\/"$/m);
     assert.match(post, /https:\/\/\\1\.debian\.org/);
+});
+
+test('post-create.sh seeds the writable Claude settings from the read-only host copy only once', () => {
+    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
+    assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
+    assert.match(read(EXAMPLE), /target=\/root\/\.claude\/settings\.host\.json,type=bind,readonly/);
 });

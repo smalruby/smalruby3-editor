@@ -292,10 +292,11 @@ devpod では **複数 workspace が同時に container 起動可能**。これ�
 - `~/.claude.json` は **container 内 fs に保存**、`devpod stop/up` を跨ぐが
   `devpod delete` で消える。3 ヶ月に 1 度くらい再ログイン覚悟
 
-### 設定の上書き不可
+### 設定（settings.json）
 
-- `~/.claude/settings.json` は read-only bind なので container 内では変更不能
-- 変更したいときは host 側 `~/.claude/settings.json` を編集 → devcontainer 再起動
+- host の `~/.claude/settings.json` は `settings.host.json` に read-only で持ち込み、`post-create.sh` が
+  書き込める `~/.claude/settings.json` へ初回だけ写す（container での変更は host に届かない）
+- host の変更を container に入れ直したいときは、container の `~/.claude/settings.json` を消して作り直す（または手で写す）
 
 ### skills, plugins
 
