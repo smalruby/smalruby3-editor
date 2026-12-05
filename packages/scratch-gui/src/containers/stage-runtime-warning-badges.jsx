@@ -10,6 +10,25 @@ import RuntimeWarningBadge from '../components/runtime-warning-badge/runtime-war
 import { badgeAnchorOf, badgePosition } from '../lib/ruby-runtime-warning-badges';
 import { focusRubyRuntimeWarning } from '../reducers/ruby-runtime-warning-badges';
 
+/** No warnings (one object, so the badges are not placed again for nothing). */
+const NO_COUNTS = {};
+
+/**
+ * The bounds of a drawable, or null when the renderer cannot give them (a drawable without its
+ * costume yet, or one being taken away): the badges are placed in an effect and in each frame,
+ * where a throw would take down the editor or stop the badges from following the sprites.
+ * @param {object} renderer - The renderer of the VM.
+ * @param {number} drawableID - The id of the drawable.
+ * @returns {?object} The bounds in stage units.
+ */
+const boundsOf = (renderer, drawableID) => {
+    try {
+        return renderer.getBounds(drawableID);
+    } catch (error) {
+        return null;
+    }
+};
+
 /**
  * Where the badges go now.
  * @param {object} vm - The VM.
@@ -18,9 +37,6 @@ import { focusRubyRuntimeWarning } from '../reducers/ruby-runtime-warning-badges
  * @param {number} stageHeight - The height the stage is shown at.
  * @returns {Array<object>} `{targetId, count, left, top}` of each badge.
  */
-/** No warnings (one object, so the badges are not placed again for nothing). */
-const NO_COUNTS = {};
-
 const placeBadges = (vm, counts, stageWidth, stageHeight) => {
     if (!vm || !vm.renderer) return [];
     const nativeSize = vm.renderer.getNativeSize();
@@ -28,7 +44,7 @@ const placeBadges = (vm, counts, stageWidth, stageHeight) => {
     for (const targetId of Object.keys(counts)) {
         const anchor = badgeAnchorOf(vm.runtime, targetId);
         if (!anchor) continue;
-        const bounds = vm.renderer.getBounds(anchor.drawableID);
+        const bounds = boundsOf(vm.renderer, anchor.drawableID);
         if (!bounds) continue;
         const { left, top } = badgePosition(bounds, { nativeSize, stageWidth, stageHeight });
         badges.push({ targetId, count: counts[targetId], left, top });

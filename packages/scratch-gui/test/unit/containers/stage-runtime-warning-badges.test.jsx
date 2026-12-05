@@ -51,6 +51,20 @@ describe('StageRuntimeWarningBadges', () => {
         expect(screen.queryByTestId('stage-runtime-warning-badge')).toBeNull();
     });
 
+    test('skips a sprite the renderer cannot give the bounds of', () => {
+        const vm = vmOf([sprite('cat', 1), sprite('dog', 2)], {
+            2: { left: -20, right: 40, top: 30, bottom: -30 },
+        });
+        vm.renderer.getBounds = (drawableID) => {
+            if (drawableID === 1) throw new TypeError("Cannot read properties of null (reading 'size')");
+            return { left: -20, right: 40, top: 30, bottom: -30 };
+        };
+        renderBadges({ vm, counts: { cat: 1, dog: 2 } });
+        const badges = screen.getAllByTestId('stage-runtime-warning-badge');
+        expect(badges).toHaveLength(1);
+        expect(badges[0]).toHaveTextContent('⚠ 2');
+    });
+
     test('follows the sprite when it moves', () => {
         let raf = null;
         jest.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => {
