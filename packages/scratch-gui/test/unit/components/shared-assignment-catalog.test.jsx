@@ -440,6 +440,9 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         const banner = byTestId('shared-detail-recommended-note');
         expect(banner).toHaveAttribute('data-kind', 'suggestion');
         expect(banner.textContent).toContain('The operators recommended this assignment');
+        // 本文（課題のページ）の上に出し、長いページでもスクロールせずに見えるようにする（見本の案 A）。
+        const page = screen.getByText('ページ1');
+        expect(banner.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         fireEvent.click(byTestId('shared-detail-recommended-note-action'));
         expect(shared.handleOpenBroaden).toHaveBeenCalledWith(expect.objectContaining({ sharedId: 's1' }));
     });

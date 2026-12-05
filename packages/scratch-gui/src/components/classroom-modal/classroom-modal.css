@@ -4628,7 +4628,6 @@ $seat-tile-min: 36px;
     display: flex;
 }
 
-/* 成功のアラート（docs/design-system/components/alerts.md の成功の色の組・A13）。 */
 /* 提案の帯（suggestion-banner.jsx・#3020・docs/design-system/components/alerts.md）。
    アイコン ＋ 見出し ＋ 一言 ＋ 右に操作。狭い幅では操作が下に折り返す。 */
 .suggestion-banner {
@@ -4681,6 +4680,7 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
+/* 成功のアラート（docs/design-system/components/alerts.md の成功の色の組・A13）。 */
 .shared-alert-success {
     display: flex;
     flex-wrap: wrap;

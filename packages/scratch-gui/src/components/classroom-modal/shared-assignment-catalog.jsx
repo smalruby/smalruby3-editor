@@ -283,8 +283,9 @@ const SharedAssignmentDetail = ({
     const [showUrlConfirm, setShowUrlConfirm] = useState(false);
     const [showReport, setShowReport] = useState(false);
     // ［あとで］を押した投稿には、提案の帯をもう出さない（#3020）。
-    const [recommendLater, setRecommendLater] = useState(() => isRecommendLater(detail.sharedId));
-    useEffect(() => setRecommendLater(isRecommendLater(detail.sharedId)), [detail.sharedId]);
+    // 別の投稿に切りかえたときに前の投稿の値が 1 回描かれないよう、押した投稿の id を持って毎回比べる。
+    const [laterSharedId, setLaterSharedId] = useState(null);
+    const recommendLater = laterSharedId === detail.sharedId || isRecommendLater(detail.sharedId);
 
     const handleImport = useCallback(
         () => onImport(detail.sharedId, group.groupId),
@@ -303,7 +304,7 @@ const SharedAssignmentDetail = ({
     const handleBroaden = useCallback(() => onOpenBroaden(detail), [onOpenBroaden, detail]);
     const handleRecommendLater = useCallback(() => {
         rememberRecommendLater(detail.sharedId);
-        setRecommendLater(true);
+        setLaterSharedId(detail.sharedId);
     }, [detail.sharedId]);
 
     let urlDomain = '';
@@ -422,40 +423,9 @@ const SharedAssignmentDetail = ({
                 </p>
                 {detail.summary ? <p className={styles.subViewHint}>{detail.summary}</p> : null}
 
-                {(detail.pages || []).map((page, index) => (
-                    <div key={index} className={styles.sharedDetailPage}>
-                        {page.imageUrl ? (
-                            <img alt="" className={styles.assignmentPreviewImage} src={page.imageUrl} />
-                        ) : null}
-                        <AssignmentPageText className={styles.assignmentPreviewText} text={page.text} />
-                    </div>
-                ))}
-
-                {detail.hasStarter ? (
-                    <p className={styles.subViewHint} data-testid="shared-detail-starter">
-                        <FormattedMessage
-                            defaultMessage="Includes a starter project — importing loads it for your class."
-                            description="Note that the shared assignment carries a starter project"
-                            id="gui.classroom.shared.hasStarter"
-                        />
-                    </p>
-                ) : null}
-
-                {detail.supplementUrl ? (
-                    <div className={styles.sharedDetailUrlBlock}>
-                        <ClassroomButton dataTestId="shared-detail-url" variant="text" onClick={handleShowUrl}>
-                            <FormattedMessage
-                                defaultMessage="Supplement material (lesson plan etc.)"
-                                description="Button that reveals the supplement URL confirmation"
-                                id="gui.classroom.shared.urlButton"
-                            />
-                            <ExternalLinkIcon />
-                        </ClassroomButton>
-                    </div>
-                ) : null}
-
                 {/* 推薦を受けた自分の限定公開 (#1110): 全体公開を勧める青の提案の帯（#3020）。
-                    ［みんなの課題に公開する］は ⋮ の項目と同じ動き。［あとで］でこの投稿には出さない。 */}
+                    ［みんなの課題に公開する］は ⋮ の項目と同じ動き。［あとで］でこの投稿には出さない。
+                    本文（課題のページ）の上に置き、スクロールしなくても見えるようにする（見本の案 A）。 */}
                 {canBroaden && detail.recommended && !recommendLater ? (
                     <SuggestionBanner
                         actionLabel={
@@ -490,6 +460,39 @@ const SharedAssignmentDetail = ({
                         />
                     </SuggestionBanner>
                 ) : null}
+
+                {(detail.pages || []).map((page, index) => (
+                    <div key={index} className={styles.sharedDetailPage}>
+                        {page.imageUrl ? (
+                            <img alt="" className={styles.assignmentPreviewImage} src={page.imageUrl} />
+                        ) : null}
+                        <AssignmentPageText className={styles.assignmentPreviewText} text={page.text} />
+                    </div>
+                ))}
+
+                {detail.hasStarter ? (
+                    <p className={styles.subViewHint} data-testid="shared-detail-starter">
+                        <FormattedMessage
+                            defaultMessage="Includes a starter project — importing loads it for your class."
+                            description="Note that the shared assignment carries a starter project"
+                            id="gui.classroom.shared.hasStarter"
+                        />
+                    </p>
+                ) : null}
+
+                {detail.supplementUrl ? (
+                    <div className={styles.sharedDetailUrlBlock}>
+                        <ClassroomButton dataTestId="shared-detail-url" variant="text" onClick={handleShowUrl}>
+                            <FormattedMessage
+                                defaultMessage="Supplement material (lesson plan etc.)"
+                                description="Button that reveals the supplement URL confirmation"
+                                id="gui.classroom.shared.urlButton"
+                            />
+                            <ExternalLinkIcon />
+                        </ClassroomButton>
+                    </div>
+                ) : null}
+
                 {reportSent ? (
                     <p className={styles.sharedAlertSuccess} data-testid="shared-report-sent" role="status">
                         <FormattedMessage
