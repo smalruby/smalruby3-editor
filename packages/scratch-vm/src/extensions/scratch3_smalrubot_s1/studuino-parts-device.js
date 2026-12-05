@@ -116,12 +116,23 @@ class StuduinoPartsDevice {
         return this.dcMotorControl(port, DC_MOTOR_VALUE[mode]);
     }
 
+    /**
+     * @param {string} port - ポート名
+     * @returns {boolean} 通常のブロックのアームと同じサーボモーターか
+     */
+    isArmPort(port) {
+        const layout = this.smalrubot.layout;
+        return !!layout && layout.servo === port;
+    }
+
     servo(port, angle) {
         if (!this.hasPart(port, 'servo_motor')) return Promise.resolve();
         const degree = clampRound(angle, SERVO_RANGE);
-        if (this.degrees[port] === degree) return Promise.resolve();
+        // アームは通常のブロック（bendArm）でも動くので、実機の armDegree と比べる
+        const sent = this.isArmPort(port) ? this.smalrubot.armDegree : this.degrees[port];
+        if (sent === degree) return Promise.resolve();
         this.degrees[port] = degree;
-        if (this.smalrubot.layout && this.smalrubot.layout.servo === port) {
+        if (this.isArmPort(port)) {
             // 通常のブロックのアームと同じサーボモーター: アームの角度もそろえる（bendArm が送り直さないように）
             this.smalrubot.armDegree = degree;
         }
@@ -134,11 +145,9 @@ class StuduinoPartsDevice {
      */
     servoDegree(port) {
         if (!this.hasPart(port, 'servo_motor')) return null;
+        // アームは通常のブロック（bendArm）でも動くので、実機の armDegree を正にする
+        if (this.isArmPort(port) && typeof this.smalrubot.armDegree === 'number') return this.smalrubot.armDegree;
         if (typeof this.degrees[port] === 'number') return this.degrees[port];
-        if (this.smalrubot.layout && this.smalrubot.layout.servo === port) {
-            const arm = this.smalrubot.armDegree;
-            if (typeof arm === 'number') return arm;
-        }
         return DEFAULT_SERVO_DEGREE;
     }
 

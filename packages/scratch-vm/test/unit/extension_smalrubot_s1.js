@@ -773,6 +773,21 @@ test('Smalrubot S1 Blocks', (t) => {
             });
     });
 
+    t.test('part blocks: the servo of the arm follows the angle the normal blocks sent', (st) => {
+        const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
+        const written = connectWithRecordingWriter(blocks);
+        return Promise.resolve()
+            .then(() => blocks.studuinoServo({ PORT: 'D10', ANGLE: 60 }))
+            .then(() => blocks.smalrubot.bendArm(30))
+            .then(() => blocks.studuinoServo({ PORT: 'D10', ANGLE: 60 }))
+            .then(() => blocks.studuinoServo({ PORT: 'D10', ANGLE: 60 }))
+            .then(() => {
+                // the second 60 is sent again because the arm moved to 30; the third is the same angle
+                st.same(written, ['!4405060.', '!4405030.', '!4405060.']);
+                st.end();
+            });
+    });
+
     t.test('part blocks: ports that are not assigned and commands the firmware lacks do nothing', (st) => {
         const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
         const written = connectWithRecordingWriter(blocks);
