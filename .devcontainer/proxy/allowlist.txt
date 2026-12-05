@@ -42,6 +42,17 @@ apis.google.com
 # --- npm install（scripts/prepare.mjs）が取りに行く先
 downloads.scratch.mit.edu
 
+# --- Scratch のサーバー（コンテナの中のブラウザで、ライブラリの絵・音と、作品の URL を読むのに要る）
+# api はプロジェクトのトークン、projects は作品の JSON、assets / cdn.assets はコスチュームと音。
+api.scratch.mit.edu
+projects.scratch.mit.edu
+assets.scratch.mit.edu
+cdn.assets.scratch.mit.edu
+
+# --- Playwright のブラウザの取得（npx playwright install。playwright-core の registry の取得先）
+cdn.playwright.dev
+playwright.download.prss.microsoft.com
+
 # --- ブランチのプレビュー
 preview.smalruby.app
 
