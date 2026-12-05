@@ -576,6 +576,7 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/board-menu.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx

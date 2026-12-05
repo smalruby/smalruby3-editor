@@ -65,6 +65,8 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
             // Enter commits and Escape cancels an IME conversion; neither must
             // end the inline edit. React's SyntheticKeyboardEvent omits
             // isComposing, so read the native event (keyCode 229 as fallback).
+            // Escape stays in the field: it must not also close the modal (#3001).
+            if (e.key === 'Escape') e.stopPropagation();
             if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
             if (e.key === 'Enter') handleCommit();
             if (e.key === 'Escape') setEditing(false);
@@ -171,6 +173,17 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
+    // Escape closes only this dialog, not the class management modal behind it
+    // (#3001). Escape during an IME conversion only ends the conversion.
+    const handleKeyDown = useCallback(
+        (e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            onCancel();
+        },
+        [onCancel],
+    );
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -192,6 +205,7 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
                 className={styles.boardDialog}
                 data-testid="classroom-topic-add-dialog"
                 role="dialog"
+                onKeyDown={handleKeyDown}
                 onSubmit={handleSubmit}
             >
                 <h3 className={styles.boardDialogTitle}>{title}</h3>

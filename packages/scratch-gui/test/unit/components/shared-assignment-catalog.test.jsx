@@ -273,6 +273,27 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-report-form')).not.toBeInTheDocument();
     });
 
+    test('Escape closes only the report dialog, not the modal (#3001)', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <SharedAssignmentCatalog
+                        group={group}
+                        isLoading={false}
+                        shared={sharedState({ sharedDetail: detail() })}
+                    />
+                </IntlProvider>
+            </div>,
+        );
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        fireEvent.keyDown(byTestId('shared-report-reason'), { key: 'Escape', keyCode: 27 });
+        expect(byTestId('shared-report-form')).not.toBeInTheDocument();
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+    });
+
     test('own published posts offer unlist in ⋮; own unlisted posts offer republish (no import)', () => {
         const mine = sharedState({ sharedDetail: detail({ isMine: true }) });
         const { unmount } = renderCatalog(mine);
