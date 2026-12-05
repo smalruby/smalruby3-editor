@@ -66,33 +66,7 @@ export const SITE_CAA_VALUES: { tag: 'issue' | 'issuewild'; value: string }[] = 
     { tag: 'issuewild', value: ';' },
 ];
 
-/**
- * サブドメインの委任（それぞれ別の Route 53 のゾーン）。いまお名前.com に書いてある NS を
- * そのまま写す。ゾーンを作り直すと NS が変わるので、そのときはここも直す。
- * 末尾の `.` は付けたままにする（ゾーン名を足した相対名と読まれないように。照合スクリプトも同じ）。
+/*
+ * `api.` と `preview.` の委任の NS は #2881 で消した（人間が 1 つの変更バッチで NS の削除と
+ * 同じ名前の A / AAAA の作成を出した）。親の A / AAAA は CDK の外にある（docs/hosting/README.md の段 12）。
  */
-export const SITE_DELEGATION_TTL_SECONDS = 900;
-export const SITE_DELEGATIONS: { name: string; id: string; nameServers: string[] }[] = [
-    {
-        // API 群のカスタムドメイン用のゾーン（このプロジェクトの外で管理している）。
-        name: 'api',
-        id: 'SiteApiDelegation',
-        nameServers: [
-            'ns-1254.awsdns-28.org.',
-            'ns-1861.awsdns-40.co.uk.',
-            'ns-457.awsdns-57.com.',
-            'ns-703.awsdns-23.net.',
-        ],
-    },
-    {
-        // ブランチプレビュー（このプロジェクトの stg のゾーン `PreviewHostedZone`）。
-        name: 'preview',
-        id: 'SitePreviewDelegation',
-        nameServers: [
-            'ns-1447.awsdns-52.org.',
-            'ns-1984.awsdns-56.co.uk.',
-            'ns-233.awsdns-29.com.',
-            'ns-857.awsdns-43.net.',
-        ],
-    },
-];
