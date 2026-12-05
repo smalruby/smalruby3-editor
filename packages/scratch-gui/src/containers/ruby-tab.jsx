@@ -71,6 +71,7 @@ import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
+import { warningCountsOf } from '../lib/ruby-runtime-warning-badges';
 import { downloadRubyAsImage } from '../lib/ruby-screenshot';
 import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
@@ -112,6 +113,7 @@ import {
     updateRubyCodeTarget,
     updateRubyFontSize,
 } from '../reducers/ruby-code';
+import { setRubyRuntimeWarningCounts } from '../reducers/ruby-runtime-warning-badges';
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
 import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
 import GenaiConcierge from './genai-concierge.jsx';
@@ -260,6 +262,8 @@ const RubyTab = (props) => {
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
+        runtimeWarningFocus,
+        onSetRuntimeWarningCounts,
     } = props;
 
     // --- State ---
@@ -327,6 +331,11 @@ const RubyTab = (props) => {
     useEffect(() => {
         if (!rubyWarningRows || rubyWarningRows.length === 0) setOpenRubyWarningKeys([]);
     }, [rubyWarningRows]);
+    // The badges "⚠ count" on the stage and in the sprite list follow the rows (Issue #2920): a new
+    // run, which empties the panel, takes them away.
+    useEffect(() => {
+        if (onSetRuntimeWarningCounts) onSetRuntimeWarningCounts(warningCountsOf(rubyWarningRows));
+    }, [rubyWarningRows, onSetRuntimeWarningCounts]);
     // The stop mode: stop the program where a check is broken, as Ruby does (Issue #2918).
     const [stopOnViolation, setStopOnViolation] = useState(loadStopOnViolation);
     const stopOnViolationRef = useRef(stopOnViolation);
@@ -896,6 +905,18 @@ const RubyTab = (props) => {
     const handleGoToRubyWarning = useCallback((key) => {
         if (rubyWarningsRef.current) rubyWarningsRef.current.goToRow(key);
     }, []);
+
+    // A badge on the stage is pressed (Issue #2920): go to the first warning of its sprite, on the
+    // Ruby tab (the warnings come only from runs of the Ruby tab).
+    const rubyWarningRowsRef = useRef(rubyWarningRows);
+    rubyWarningRowsRef.current = rubyWarningRows;
+    useEffect(() => {
+        if (!runtimeWarningFocus || !rubyWarningsRef.current) return;
+        const row = (rubyWarningRowsRef.current || []).find((r) => r.targetId === runtimeWarningFocus.targetId);
+        if (!row) return;
+        if (activeTabIndexRef.current !== RUBY_TAB_INDEX) onActivateTab(RUBY_TAB_INDEX);
+        rubyWarningsRef.current.goToRow(row.key);
+    }, [runtimeWarningFocus]);
 
     const handleToggleRubyWarningValues = useCallback((key) => {
         setOpenRubyWarningKeys((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
@@ -2866,6 +2887,8 @@ RubyTab.propTypes = {
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
     onHideSmalrubyConsole: PropTypes.func,
+    onSetRuntimeWarningCounts: PropTypes.func,
+    runtimeWarningFocus: PropTypes.shape({ targetId: PropTypes.string, seq: PropTypes.number }),
 };
 
 const mapStateToProps = (state) => ({
@@ -2881,6 +2904,7 @@ const mapStateToProps = (state) => ({
     exitDnclModeExternallyRequested: state.scratchGui.dnclMode.exitDnclModeExternallyRequested,
     // A lesson that does not allow the Japanese mode (#1741)
     dnclModeLocked: !getLessonDnclModeAllowed(state),
+    runtimeWarningFocus: state.scratchGui.rubyRuntimeWarningBadges?.focus ?? null,
 });
 
 const mapDispatchToProps = (dispatch) => ({
@@ -2906,6 +2930,7 @@ const mapDispatchToProps = (dispatch) => ({
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
     onHideSmalrubyConsole: () => hideSmalrubyConsole(dispatch),
+    onSetRuntimeWarningCounts: (counts) => dispatch(setRubyRuntimeWarningCounts(counts)),
 });
 
 const ConnectedRubyTab = RubyToBlocksConverterHOC(injectIntl(connect(mapStateToProps, mapDispatchToProps)(RubyTab)));

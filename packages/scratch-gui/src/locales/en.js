@@ -2149,6 +2149,7 @@ export default {
     'gui.rubyRuntimeWarnings.listLength': '{value} ({count} items)',
     'gui.rubyRuntimeWarnings.callerAt': '{code}  line {line}',
     'gui.rubyRuntimeWarnings.callersOmitted': '… {count} more calls',
+    'gui.rubyRuntimeWarnings.badge': '{count, plural, one {# runtime warning} other {# runtime warnings}}',
     'gui.rubyRuntimeWarning.aString': 'the string',
     'gui.rubyRuntimeWarning.rubyNegativeIndex':
         'In Ruby, a negative index counts from the end ({example} is the last {kind, select, string {character} other {item}}), but Smalruby does not count from the end.',

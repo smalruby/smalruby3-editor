@@ -163,6 +163,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-runtime-warnings/
 !src/components/ruby-runtime-warnings/**
+!src/components/runtime-warning-badge/
+!src/components/runtime-warning-badge/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
 !src/components/url-loader-modal/
@@ -221,6 +223,7 @@ src/containers/*
 !src/containers/ruby-tab/**
 # Individual Smalruby files
 !src/containers/block-display-modal.jsx
+!src/containers/stage-runtime-warning-badges.jsx
 !src/containers/dncl-code-tab-problem.jsx
 !src/containers/bug-report-modal.jsx
 !src/containers/use-bug-report-submit.js
@@ -293,6 +296,7 @@ src/lib/*
 !src/lib/lesson-dynamic-categories.js
 !src/lib/ruby-markers.js
 !src/lib/ruby-runtime-warning-details.js
+!src/lib/ruby-runtime-warning-badges.js
 !src/lib/ruby-runtime-warning-lines.js
 !src/lib/ruby-runtime-warnings.js
 !src/lib/ruby-unassigned-variables.js
@@ -479,6 +483,7 @@ src/reducers/*
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
 !src/reducers/ruby-code.js
+!src/reducers/ruby-runtime-warning-badges.js
 !src/reducers/smalrubot-firmware.js
 !src/reducers/smalruby-console.js
 !src/reducers/smalruby-registry.ts
@@ -585,6 +590,7 @@ test/unit/*
 # Level 3: test/unit/components/*
 test/unit/components/*
 !test/unit/components/action-menu.test.jsx
+!test/unit/components/runtime-warning-badge.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
 !test/unit/components/genai-face.test.jsx
@@ -697,6 +703,7 @@ test/unit/components/*
 test/unit/containers/*
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
+!test/unit/containers/stage-runtime-warning-badges.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
@@ -790,6 +797,7 @@ test/unit/lib/*
 !test/unit/lib/feedback-form.test.js
 !test/unit/lib/smalruby-console.test.js
 !test/unit/lib/ruby-runtime-warning-details.test.js
+!test/unit/lib/ruby-runtime-warning-badges.test.js
 !test/unit/lib/ruby-runtime-warning-lines.test.js
 !test/unit/lib/ruby-runtime-warnings.test.js
 !test/unit/lib/ruby-unassigned-variables.test.js
@@ -929,6 +937,7 @@ test/unit/lib/*
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
 !test/unit/reducers/bug-report-reducer.test.js
+!test/unit/reducers/ruby-runtime-warning-badges-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js
 !test/unit/reducers/smalruby-console-reducer.test.js
 !test/unit/reducers/ruby-code-reducer.test.js

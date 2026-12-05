@@ -27,6 +27,9 @@ import {ModalFocusContext} from '../contexts/modal-focus-context.jsx';
 
 import {costumeShape as backdropShape} from '../lib/assets-prop-types.js';
 import mergeDynamicAssets from '../lib/merge-dynamic-assets.js';
+// === Smalruby: Start of runtime warning badges ===
+import {runtimeWarningCountOf} from '../lib/ruby-runtime-warning-badges';
+// === Smalruby: End of runtime warning badges ===
 
 const dragTypes = [
     DragConstants.COSTUME,
@@ -221,6 +224,9 @@ StageSelector.propTypes = {
 };
 
 const mapStateToProps = (state, {asset, id}) => ({
+    // === Smalruby: Start of runtime warning badges ===
+    runtimeWarningCount: runtimeWarningCountOf(state, id),
+    // === Smalruby: End of runtime warning badges ===
     url: asset && asset.encodeDataURI(),
     vm: state.scratchGui.vm,
     receivedBlocks: state.scratchGui.hoveredTarget.receivedBlocks &&
