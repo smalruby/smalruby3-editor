@@ -178,7 +178,7 @@
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
 | `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の、フォームの中で聞く確認のオレンジの枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`。ダイアログとの使い分けは [`components/confirm.md`](components/confirm.md) の「クラス管理の確認」）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
 | `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
-| `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
+| `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
 | `$color-error-background` / `$color-error-border` / `$color-error-strong` | `#fff1f2` / `#f2a7ac` / `#a1121b` | エラーの囲み（クラス管理の `classroom-modal.css` の `.error-box`。参加できなかったときなど）の地・枠・見出しの文字。見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
