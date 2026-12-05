@@ -56,6 +56,9 @@ WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
 APP=""
 for c in $(docker ps -q --filter label=com.docker.compose.service=app); do
     src=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "${c}")
+    # Docker Desktop（macOS）は、compose で作ったコンテナの bind のマウント元を /host_mnt/Users/... と返す。
+    # ホストの pwd -P（/Users/...）と比べられるように、頭の /host_mnt だけを外す（Linux の docker などはそのまま）。
+    src="${src#/host_mnt}"
     if [[ "${src}" == "${WS_REAL}" || "${src}" == "${WORKSPACE}" ]]; then
         [[ -z "${APP}" ]] || fail "${WS_REAL} を /app にマウントした app のコンテナが 2 つ以上ある（${APP} と ${c}）
   旧ワークフローの docker compose up app が動いていれば docker compose stop app で止めてからやり直す"
