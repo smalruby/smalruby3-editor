@@ -9,7 +9,13 @@ import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { withMeshInputValidation } from './appsync-code';
-import { ExtraZoneRecords, resolveExtraZoneName } from './extra-zone-records';
+import {
+  ZONE_RECORDS_ID,
+  ZoneRecords,
+  resolveApiBaseDomain,
+  resolveManageValidationRecord,
+  resolveZoneName,
+} from './zone-records';
 
 /** Ruby の Lambda の資産（`lambda/`）から外すもの。`lambda/tests` は infra/shared のテストのコピー。 */
 export const LAMBDA_ASSET_EXCLUDE = 'tests';
@@ -26,8 +32,9 @@ export class MeshV2Stack extends cdk.Stack {
     const stageSuffix = stage === 'prod' ? '' : `-${stage}`;
 
     // Custom Domain configuration from environment variables
-    const parentZoneName = process.env.ROUTE53_PARENT_ZONE_NAME || 'api.smalruby.app';
-    const defaultCustomDomain = stage === 'prod' ? `graphql.${parentZoneName}` : `${stage}.graphql.${parentZoneName}`;
+    // ドメイン名の土台（API_BASE_DOMAIN）と、レコードを書くゾーン（ROUTE53_ZONE_NAME）は別に決める（#2882）。
+    const apiBaseDomain = resolveApiBaseDomain(process.env.API_BASE_DOMAIN);
+    const defaultCustomDomain = stage === 'prod' ? `graphql.${apiBaseDomain}` : `${stage}.graphql.${apiBaseDomain}`;
     const customDomain = process.env.APPSYNC_CUSTOM_DOMAIN === 'false'
       ? undefined
       : (process.env.APPSYNC_CUSTOM_DOMAIN || defaultCustomDomain);
@@ -40,12 +47,21 @@ export class MeshV2Stack extends cdk.Stack {
 
     if (customDomain) {
       zone = route53.HostedZone.fromLookup(this, 'HostedZone', {
-        domainName: parentZoneName,
+        domainName: resolveZoneName(process.env.ROUTE53_ZONE_NAME, customDomain),
+      });
+
+      // 証明書だけは、作ったときのゾーン（`api.smalruby.app`）で検証したままにする（#2882 のレビュー）。
+      // カスタムリソースの HostedZoneId が変わると新しい証明書を作り、ARN が変わる。AppSync の
+      // DomainName は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。
+      // ゾーンの ID は cdk.context.json の控えから読む（子のゾーンを消したあとも、控えがあれば引ける）。
+      // 更新の検証は smalruby.app に書いた検証 CNAME（ZoneRecords）で通る。
+      const certificateZone = route53.HostedZone.fromLookup(this, 'CertificateHostedZone', {
+        domainName: apiBaseDomain,
       });
 
       certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
         domainName: customDomain,
-        hostedZone: zone,
+        hostedZone: certificateZone,
         region: certificateRegion,
       });
 
@@ -171,34 +187,19 @@ export class MeshV2Stack extends cdk.Stack {
 
     // Route53 Alias record for Custom Domain
     if (customDomain && zone && certificate) {
-      // Extract subdomain from customDomain (e.g., "graphql.api.smalruby.app" -> "graphql")
-      const subdomain = customDomain.replace(`.${parentZoneName}`, '');
-
       const aliasTarget = route53.RecordTarget.fromAlias(new targets.AppSyncTarget(this.api));
 
-      new route53.ARecord(this, 'ApiAliasRecord', {
-        zone,
-        recordName: subdomain,
-        target: aliasTarget,
-      });
-
-      // 親のゾーン（smalruby.app）にも同じ名前の ALIAS と証明書の検証 CNAME を書く（#2877）。
-      // api.smalruby.app のゾーンをまとめる準備。委任があるあいだは応答されないので見えない変更。
+      // smalruby.app のゾーンに ALIAS と証明書の検証 CNAME を書く（#2882）。id は段 1 で親のゾーンに
+      // 書いたときの ExtraZoneRecords のまま（論理 ID を引き継ぐ。lib/zone-records.ts）。
       // 証明書は us-east-1 にあるので、検証 CNAME もそこで読む。
-      const extraZoneName = resolveExtraZoneName(
-        process.env.ROUTE53_EXTRA_ZONE_NAME,
-        parentZoneName,
-        customDomain,
-      );
-      if (extraZoneName) {
-        new ExtraZoneRecords(this, 'ExtraZoneRecords', {
-          zoneName: extraZoneName,
-          domainName: customDomain,
-          target: aliasTarget,
-          certificate,
-          certificateRegion,
-        });
-      }
+      new ZoneRecords(this, ZONE_RECORDS_ID, {
+        zone,
+        domainName: customDomain,
+        target: aliasTarget,
+        certificate,
+        certificateRegion,
+        manageValidationRecord: resolveManageValidationRecord(process.env.ROUTE53_MANAGE_VALIDATION_RECORD),
+      });
     }
 
     // AppSync APIにタグ付与

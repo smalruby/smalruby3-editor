@@ -345,8 +345,8 @@ CDK プロジェクトは互いに独立した npm パッケージなので、�
 |---|---|---|
 | `infra/shared/cors-origins.ts` | `lib/cors-origins.ts` | CORS 許可オリジン（`resolveCorsOrigins` / `withPreviewOrigins` / `PREVIEW_ORIGINS` / `localDevOrigins`） |
 | `infra/shared/tests/cors-origins.test.ts` | `lambda/tests/cors-origins.test.ts` | 上のテスト |
-| `infra/shared/extra-zone-records.ts` | `lib/extra-zone-records.ts` | カスタムドメインの ALIAS と証明書の検証 CNAME を親のゾーン（`smalruby.app`）にも書く（`ROUTE53_EXTRA_ZONE_NAME`。`docs/hosting/README.md` の段 12） |
-| `infra/shared/tests/extra-zone-records.test.ts` | `lambda/tests/extra-zone-records.test.ts` | 上のテスト |
+| `infra/shared/zone-records.ts` | `lib/zone-records.ts` | API のカスタムドメインの土台（`API_BASE_DOMAIN`）とゾーン（`ROUTE53_ZONE_NAME`、既定 `smalruby.app`）を決め、ALIAS と証明書の検証 CNAME を書く（`docs/hosting/README.md` の段 12）。コンストラクトの id は段 1 の `ExtraZoneRecords` のまま（論理 ID を引き継ぐ） |
+| `infra/shared/tests/zone-records.test.ts` | `lambda/tests/zone-records.test.ts` | 上のテスト |
 | `infra/shared/tests/shared-copies.test.ts` | `lambda/tests/shared-copies.test.ts` | コピーが正本と一致するかの検査 |
 
 配る物と配布先（classroom / bug-report / admin / api / rubytee-relay / studuino-hex / mesh-v2。使わないプロジェクトにもコピーは置かれる）は **`infra/shared/manifest.json`

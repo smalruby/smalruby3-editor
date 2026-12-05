@@ -32,7 +32,7 @@
 
 `.env.example` にあって stg / prod のどちらにも無いキー（＝コードの既定値で動いているもの）:
 
-- smalruby-admin: `CORS_ALLOWED_ORIGINS` / `ROUTE53_PARENT_ZONE_NAME` / `ADMIN_CUSTOM_DOMAIN`
+- smalruby-admin: `CORS_ALLOWED_ORIGINS` / `API_BASE_DOMAIN` / `ADMIN_CUSTOM_DOMAIN`
 - smalruby-classroom: `REPORT_DAILY_LIMIT` / `SHARE_DAILY_LIMIT`
 
 ## 設定値の違い（意図した違い）

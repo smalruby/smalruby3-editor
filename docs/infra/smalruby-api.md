@@ -80,9 +80,10 @@ Scratch translate サービス (`https://translate-service.scratch.mit.edu/trans
 |---|---|---|
 | `STAGE` | - | デプロイ stage (`stg`, `prod`) |
 | `CORS_ALLOWED_ORIGINS` | smalruby.app, smalruby.jp, localhost:8601 | CORS 許可オリジン (カンマ区切り)。非 prod では指定に関係なく `https://preview.smalruby.app` も足す |
-| `ROUTE53_PARENT_ZONE_NAME` | `api.smalruby.app` | カスタムドメイン親ゾーン |
 | `SMALRUBY_API_CUSTOM_DOMAIN` | (stage により自動) | カスタムドメインのオーバーライド (`false` で無効化) |
-| `ROUTE53_EXTRA_ZONE_NAME` | `smalruby.app` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（`false` で書かない）。stg の `stg.api.smalruby.app` だけが対象で、委任の名前そのもの（prod の `api.smalruby.app`）と import したカスタムドメインには書かない（`docs/hosting/README.md` の段 12） |
+| `API_BASE_DOMAIN` | `api.smalruby.app` | カスタムドメインの土台 |
+| `ROUTE53_ZONE_NAME` | `smalruby.app` | ALIAS と証明書の検証 CNAME を書くゾーン（`api.smalruby.app` のゾーンはここにまとめた・`docs/hosting/README.md` の段 12）。import したカスタムドメイン（prod の `api.smalruby.app`）には書かない（`smalruby.app` の `api` の A は CDK の外）。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない |
+| `ROUTE53_MANAGE_VALIDATION_RECORD` | （持つ） | `false` で証明書の検証 CNAME をスタックで持たない。新しく立てるスタックだけ `false` にする |
 | `MESH_ZONE_SECRET_KEY` | - **(必須)** | Mesh ドメイン生成のシークレット |
 | `IMPORT_EXISTING_CUSTOM_DOMAIN` | `false` | prod カットオーバー時に既存ドメインを import |
 | `IMPORTED_REGIONAL_DOMAIN_NAME` | - | import するドメインの regional domain name |
