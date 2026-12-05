@@ -24,20 +24,31 @@
 # （~/.config/smalruby-gh/container-token）にする。人間の普段のトークン（`gh auth token`）は渡さない。
 #
 # Usage:
-#   bin/devpod-up-checked [--workspace <共有の checkout>] [--id <workspace の名前>] [devpod up の引数...]
+#   bin/devpod-up-checked [--workspace <共有の checkout>] [--ssh | --ssh=force] [--id <workspace の名前>] [devpod up の引数...]
 #     既定の workspace: このホスト用の clone と同じ親ディレクトリの smalruby3-editor
-#     既定の workspace の名前: workspace のディレクトリの名前（devpod の既定と同じ）
+#     --ssh:       起動したら `env -u SSH_AUTH_SOCK devpod ssh <workspace の名前>` で入る。
+#                  すでに起動していれば devpod up をしない（確かめも要らない。initialize.sh は走らない）。
+#                  すでに別の端末から入っていれば（コンテナの tmux にクライアントがいれば）何もしない。
+#                  端末が無いとき（AI が呼んだとき）は入らずに終える。
+#     --ssh=force: すでに入っていても、もう 1 つ入る。
+#     workspace の名前は devpod と同じ決め方（ディレクトリ名を小文字にし、英数字と - だけにする）。
+#     --id <名前> があれば、それを使う（devpod up にも渡す）。
+#     起動したあと、コンテナの外から外への規則を確かめ（bin/devcontainer-verify-egress）、外れていれば止める。
 #
 # 手順の正は .claude/rules/host-handoff.md の「ホスト用の clone」。
 set -euo pipefail
 
 WORKSPACE=""
-DEVPOD_ID=""
+SSH_MODE=""
+WS_ID=""
 UP_ARGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --workspace) WORKSPACE="$2"; shift ;;
-        --id) DEVPOD_ID="$2"; UP_ARGS+=("$1" "$2"); shift ;;
+        --ssh) SSH_MODE=on ;;
+        --ssh=force) SSH_MODE=force ;;
+        --id) WS_ID="$2"; UP_ARGS+=("$1" "$2"); shift ;;
+        --id=*) WS_ID="${1#--id=}"; UP_ARGS+=("$1") ;;
         *) UP_ARGS+=("$1") ;;
     esac
     shift
@@ -57,13 +68,87 @@ fail() {
 WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
 HC_REAL=$(cd "${HOST_CLONE}" && pwd -P)
 [[ "${WS_REAL}" != "${HC_REAL}" ]] || fail "ホスト用の clone から実行する（共有の checkout の中では動かさない）"
-# devpod の既定の workspace の名前（ディレクトリの名前を小文字にし、英数字とハイフン以外をハイフンにする）
-[[ -n "${DEVPOD_ID}" ]] || DEVPOD_ID=$(basename "${WS_REAL}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g')
+# ホストの SSH 鍵をコンテナへ渡さない（devpod の設定でも止めるが、守りを重ねる）
+unset SSH_AUTH_SOCK
+
+# ホストの devpod を確かめる。
+# 詳細は .devcontainer/README.md の「ホストの devpod」。
+# - 版: v0.26 より前（loft-sh の v0.6.x）は、compose の形で devcontainer.json の mounts の readonly を
+#   捨てる（読むだけのはずのマウントが全部書けるようになり、コンテナからホストの ~/.gitconfig や
+#   ~/.claude を書きかえられる）。ほかに features + compose の build の不具合もある。
+# - 設定: SSH エージェントの転送と、git・docker の認証の注入を止めておく（既定は true）。
+devpod_version_ok() {
+    local v major minor
+    v=$(devpod version 2>/dev/null | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    v="${v#v}"
+    [[ -n "${v}" ]] || return 1
+    major="${v%%.*}"
+    minor="${v#*.}"; minor="${minor%%.*}"
+    (( major > 0 || minor >= 26 ))
+}
+devpod_option_value() {
+    # `devpod context options --output json` は {"名前": {..., "value": "..."}} の形（value は設定したときだけ出る）。
+    # ホストの Mac に jq・python3 があるとは限らないので awk で読む。
+    awk -v name="$1" '
+        $0 ~ "^  \"" name "\": *\\{" { inside = 1; next }
+        inside && /^  \}/ { exit }
+        inside && /"value":/ { sub(/.*"value": *"/, ""); sub(/".*/, ""); print; exit }
+    ' <<< "${DEVPOD_OPTIONS_JSON}"
+}
+devpod_version_ok \
+    || fail "devpod が古い（$(devpod version 2>/dev/null | head -1)）。v0.26 以上が要る（v0.6.x は compose の形で読むだけのマウントを書けるようにしてしまう）。.devcontainer/README.md の「ホストの devpod」"
+DEVPOD_OPTIONS_JSON=$(devpod context options --output json 2>/dev/null || true)
+for opt in SSH_AGENT_FORWARDING SSH_INJECT_GIT_CREDENTIALS SSH_INJECT_DOCKER_CREDENTIALS; do
+    [[ "$(devpod_option_value "${opt}")" == false ]] \
+        || fail "devpod の設定 ${opt} が false でない。devpod context set-options -o ${opt}=false で止める（.devcontainer/README.md の「ホストの devpod」）"
+done
+
+# devpod の workspace の名前（devpod の pkg/workspace/id.go の ToID と同じ決め方）
+if [[ -z "${WS_ID}" ]]; then
+    WS_ID=$(basename "${WS_REAL}" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9_-]/-/g' -e 's/[^0-9a-z-]//g')
+    WS_ID="${WS_ID:0:48}"
+    WS_ID=$(printf '%s' "${WS_ID}" | sed -e 's/^-*//' -e 's/-*$//')
+fi
+
+has_tty() { [[ -t 0 && -t 1 ]]; }
+
+# --ssh で入る。すでに入っていれば（--ssh=force でなければ）何もしない。
+# 入っているかは、コンテナの中の tmux に付いているクライアントの数で見る（.bash_profile が
+# devpod ssh のログインを tmux の work セッションに入れる）。ホストの `devpod ssh` のプロセスで見ないのは、
+# devpod のポートの転送や VS Code などの接続と見分けにくいため。
+enter_workspace() {
+    # 入るときは GH_TOKEN を渡さない（コンテナの GH_TOKEN は devpod up のときに渡したもの。
+    # 呼び出し元のシェルの GH_TOKEN が人間の普段のトークンのこともある）
+    unset GH_TOKEN
+    if [[ "${SSH_MODE}" == on ]]; then
+        local clients
+        clients=$(devpod ssh "${WS_ID}" --command 'tmux list-clients 2>/dev/null | wc -l' 2>/dev/null | tr -dc '0-9')
+        if [[ "${clients:-0}" -gt 0 ]]; then
+            echo "devpod-up-checked: すでに ssh で接続しています（接続済みです）: ${WS_ID}"
+            exit 0
+        fi
+    fi
+    if ! has_tty; then
+        echo "devpod-up-checked: 起動した（端末が無いので入らない）: ${WS_ID}"
+        exit 0
+    fi
+    echo "devpod-up-checked: devpod ssh ${WS_ID}"
+    exec devpod ssh "${WS_ID}"
+}
+
+if [[ -n "${SSH_MODE}" ]]; then
+    STATE=$(devpod status "${WS_ID}" --output json 2>/dev/null | grep -o '"state":"[A-Za-z]*"' | cut -d'"' -f4 || true)
+    if [[ "${STATE}" == Running ]]; then
+        echo "devpod-up-checked: すでに起動している（devpod up をしない）: ${WS_ID}"
+        enter_workspace
+    fi
+fi
 
 # 0) 先に止める。動いたままだと、確かめたあと devpod up までのあいだに、コンテナの中の root が
-#    共有の checkout を書きかえられる。まだ無い workspace なら devpod stop は失敗するので無視する
-if devpod stop "${DEVPOD_ID}" >/dev/null 2>&1; then
-    echo "devpod-up-checked: ${DEVPOD_ID} を止めた。確かめてから起動する"
+#    共有の checkout を書きかえられる。まだ無い workspace なら devpod stop は失敗するので無視する。
+#    --ssh で起動中のときは、上で入って終わるので、ここには来ない（止めずに入る）
+if devpod stop "${WS_ID}" >/dev/null 2>&1; then
+    echo "devpod-up-checked: ${WS_ID} を止めた。確かめてから起動する"
 fi
 
 # 1) 追跡されたファイルを origin/develop と比べる（共有の checkout の .git は信用しないので、
@@ -126,16 +211,17 @@ if command -v gh >/dev/null 2>&1 && [[ "${GH_TOKEN}" == "$(gh auth token 2>/dev/
 fi
 export GH_TOKEN
 
-# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）
-unset SSH_AUTH_SOCK
-
 echo "devpod-up-checked: 確かめた。devpod up ${WORKSPACE}"
 devpod up "${WORKSPACE}" --ide none ${UP_ARGS[@]+"${UP_ARGS[@]}"}
 
 # 起動のあとに、コンテナの外から外への規則が効いているかを確かめる。外れたら止める
 echo "devpod-up-checked: 起動した。外への規則を確かめる"
 if ! "${HOST_CLONE}/bin/devcontainer-verify-egress" \
-    --workspace "${WORKSPACE}" --id "${DEVPOD_ID}"; then
-    devpod stop "${DEVPOD_ID}" >/dev/null 2>&1 || true
-    fail "外への規則が効いていないので ${DEVPOD_ID} を止めた（上の NG の行を見る）"
+    --workspace "${WORKSPACE}" --id "${WS_ID}"; then
+    devpod stop "${WS_ID}" >/dev/null 2>&1 || true
+    fail "外への規則が効いていないので ${WS_ID} を止めた（上の NG の行を見る）"
+fi
+
+if [[ -n "${SSH_MODE}" ]]; then
+    enter_workspace
 fi

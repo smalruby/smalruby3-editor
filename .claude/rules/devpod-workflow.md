@@ -95,9 +95,10 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 ### 1. 初回 / `devpod delete` 後のセットアップ
 
 ```bash
-# 一度だけ: provider 登録
-brew install devpod
+# 一度だけ: devpod（v0.26 以上。下の「ホストの devpod」）を入れ、provider を登録して設定を 3 つ止める
 devpod provider add docker
+devpod context set-options -o SSH_AGENT_FORWARDING=false \
+    -o SSH_INJECT_GIT_CREDENTIALS=false -o SSH_INJECT_DOCKER_CREDENTIALS=false
 
 # 各 worktree で必要: devcontainer.json を個人用にカスタマイズ
 # 詳細は .devcontainer/README.md
@@ -106,6 +107,16 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 # または対話的に: /devcontainer-setup スキル
 ```
+
+### ホストの devpod（版と設定）
+
+- **v0.26 以上を使う**。loft-sh/devpod の v0.6.x（`brew install devpod`・DevPod.app）は、compose の形で devcontainer.json の
+  `mounts` の `readonly` を捨てる。読むだけのはずのマウントが書けるようになり、コンテナからホストの `~/.gitconfig`・`~/.claude` を
+  書きかえられる（T14）。ほかに features + compose の build の不具合も 2 つある。人間は takaokouji/devpod（skevetter/devpod v0.26.3 を
+  土台に直した fork）を build してホストで使う。
+- **設定 `SSH_AGENT_FORWARDING`・`SSH_INJECT_GIT_CREDENTIALS`・`SSH_INJECT_DOCKER_CREDENTIALS` を `false` にする**（既定は `true`）。
+- `bin/devpod-up-checked` は、版が v0.26 より前か、3 つの設定のどれかが `false` でなければ止まる。詳細は `.devcontainer/README.md` の「ホストの devpod」。
+- devpod の不具合らしいものを見つけたら、人間に伝える（devpod の fork の保守はホストで行う）。
 
 ### 2. ホストシェルでの 1 行ルーチン
 
@@ -118,23 +129,33 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 ```bash
 cd path/to/smalruby3-editor-host
 git pull -q origin develop
-bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
+bin/devpod-up-checked --ssh        # 起動して入る。既定の workspace は、同じ親ディレクトリの smalruby3-editor
 ```
 
+- `--ssh`: 起動したら `env -u SSH_AUTH_SOCK devpod ssh <workspace の名前>` で入る。名前は workspace のディレクトリ名から決める。
+  - すでに起動していれば、止めずにそのまま入る（`devpod stop`・確かめ・`devpod up`・外への規則の確かめをしない。`initialize.sh` はホストで走らない）。
+    起動しなおして確かめたいときは、`--ssh` を付けずに実行してから入る。
+  - すでに別の端末から入っていれば（コンテナの tmux にクライアントがいれば）、「すでに ssh で接続しています」とだけ出して終える。
+  - `--ssh=force` は、入っていても、もう 1 つ入る（同じ `work` セッションを 2 つの画面で共有する）。
+  - 端末が無いとき（AI が呼んだとき）は、入らずに「起動した」とだけ出して終える。
+- `--ssh` を付けなければ、起動だけする。
+
 ### 3. tmux で入って作業
+
+起動済みで、入るだけのとき:
 
 ```bash
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 ```
 
-**`env -u SSH_AUTH_SOCK` を必ず付ける。** devpod は SSH エージェントを既定でコンテナへ転送する。
+**`env -u SSH_AUTH_SOCK` を必ず付ける**（`bin/devpod-up-checked --ssh` は自分で外す）。 devpod は SSH エージェントを既定でコンテナへ転送する。
 付けないと、コンテナの中の root（autopilot の worker を含む）が、ホストの SSH 鍵で GitHub への push や
 ほかのサーバーへのログインができてしまう（git は `GH_TOKEN` と Bot で動くので、外しても困らない）。
 コンテナの中で `echo "$SSH_AUTH_SOCK"; ssh-add -l` が何も返さないことを確かめる。
 `bin/devpod-up-checked` は `devpod up` の前に自分で外している。
 
 SSH ログイン時に `.bash_profile` の自動アタッチ設定が働き、`work` セッションに
-入る（なければ新規作成）。`-- bash -lc 'tmux ...'` は TTY が割り当てられないため
+入る（なければ新規作成）。devpod ssh は `SSH_TTY` を設定しないので、端末があり、親が devpod の ssh-server のときに入る。`-- bash -lc 'tmux ...'` は TTY が割り当てられないため
 tmux が起動しない。
 
 container 内で:
@@ -222,10 +243,10 @@ bin/sync-worktree-env
 cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 # 必要なら mounts を編集
 
-# 4. devpod 起動（ホスト用の clone から。--workspace でこの worktree を指す）
-(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature>)
+# 4. devpod を起動して入る（ホスト用の clone から。--workspace でこの worktree を指す）
+(cd path/to/smalruby3-editor-host && bin/devpod-up-checked --workspace ../smalruby3-editor-<feature> --ssh)
 
-# 5. tmux で入る
+# 5. 起動済みで、入るだけのとき
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor-<feature>
 
 # 6. 初回 Claude ログイン (worktree ごとに必要)
@@ -295,10 +316,11 @@ devpod では **複数 workspace が同時に container 起動可能**。これ�
 - `~/.claude.json` は **container 内 fs に保存**、`devpod stop/up` を跨ぐが
   `devpod delete` で消える。3 ヶ月に 1 度くらい再ログイン覚悟
 
-### 設定の上書き不可
+### 設定（settings.json）
 
-- `~/.claude/settings.json` は read-only bind なので container 内では変更不能
-- 変更したいときは host 側 `~/.claude/settings.json` を編集 → devcontainer 再起動
+- host の `~/.claude/settings.json` は `settings.host.json` に read-only で持ち込み、`post-create.sh` が
+  書き込める `~/.claude/settings.json` へ初回だけ写す（container での変更は host に届かない）
+- host の変更を container に入れ直したいときは、container の `~/.claude/settings.json` を消して作り直す（または手で写す）
 
 ### skills, plugins
 

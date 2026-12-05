@@ -122,7 +122,10 @@
         //   マウントしないことで他プロジェクトの transcripts を隔離。
 
         // host の skills / plugins / 設定を読むだけ (container は書き換え不可)
-        // ,"source=${localEnv:HOME}/.claude/settings.json,target=/root/.claude/settings.json,type=bind,readonly"
+        // settings.json は別のパス (settings.host.json) に read-only で持ち込み、post-create.sh が
+        // 書き込める /root/.claude/settings.json へ初回だけ写す (コンテナで /model などを変えられるように。
+        // settings.json に直接 read-only でマウントすると、書き込みに失敗する)。
+        // ,"source=${localEnv:HOME}/.claude/settings.json,target=/root/.claude/settings.host.json,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/skills,target=/root/.claude/skills,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/plugins,target=/root/.claude/plugins,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/statusline-command.sh,target=/root/.claude/statusline-command.sh,type=bind,readonly"

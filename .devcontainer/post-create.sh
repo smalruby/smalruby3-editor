@@ -13,6 +13,18 @@ set -euo pipefail
 
 cd /app
 
+# ----- Claude Code の設定のシード -----
+# devcontainer.json の個人のマウントで、ホストの ~/.claude/settings.json を
+# /root/.claude/settings.host.json に read-only で持ち込んだときだけ、書き込める
+# /root/.claude/settings.json へ写す (コンテナで /model などを変えられるように)。
+# すでにあるときは写さない (コンテナでの変更を残す。作り直すと、またホストから写る)。
+CLAUDE_SETTINGS_HOST="${HOME}/.claude/settings.host.json"
+CLAUDE_SETTINGS="${HOME}/.claude/settings.json"
+if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
+    cp "${CLAUDE_SETTINGS_HOST}" "${CLAUDE_SETTINGS}"
+    echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
+fi
+
 # ----- tmux セットアップ -----
 # .devcontainer/tmux.conf を ~/.tmux.conf にインストールし、
 # tpm (TMUX Plugin Manager) とプラグインをセットアップする。
@@ -45,19 +57,24 @@ fi
 
 
 # ----- SSH ログイン時の tmux 自動アタッチ -----
-# SSH_TTY が set されている（対話ログイン）ときだけ tmux に入る。
-# `devpod ssh -- command` のような非対話実行には干渉しない。
+# 端末のある対話ログインのときだけ、tmux の work セッションに入る（無ければ作る）。
+# devpod ssh は SSH_TTY を設定しないので、親が devpod の ssh-server かでも見る。
+# `devpod ssh --command ...` のような端末の無い実行や、autopilot の worker の端末
+# （親が ssh-server ではない）には干渉しない。bin/devpod-up-checked --ssh は、
+# この tmux に付いているクライアントの数で「すでに入っているか」を見る。
+# 古い形の設定が残っていれば、消してから書き直す。
 BASH_PROFILE="${HOME}/.bash_profile"
-TMUX_AUTO_ATTACH='
-# Auto-attach to tmux on interactive SSH login (devpod devcontainer)
-if [[ -z "${TMUX:-}" ]] && command -v tmux &>/dev/null && [[ -n "${SSH_TTY:-}" ]]; then
+TMUX_AUTO_ATTACH='# Auto-attach to tmux on interactive SSH login (devpod devcontainer)
+if [[ -z "${TMUX:-}" ]] && command -v tmux &>/dev/null && [[ -t 0 && -t 1 ]] \
+    && { [[ -n "${SSH_TTY:-}" ]] || ps -o args= -p "${PPID}" 2>/dev/null | grep -q "devpod helper ssh-server"; }; then
     exec tmux new-session -A -s work
 fi'
 
-if ! grep -q 'tmux new-session' "${BASH_PROFILE}" 2>/dev/null; then
-    echo "${TMUX_AUTO_ATTACH}" >> "${BASH_PROFILE}"
-    echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
+if [[ -f "${BASH_PROFILE}" ]]; then
+    sed -i '/^# Auto-attach to tmux on interactive SSH login (devpod devcontainer)$/,/^fi$/d' "${BASH_PROFILE}"
 fi
+printf '%s\n' "${TMUX_AUTO_ATTACH}" >> "${BASH_PROFILE}"
+echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
 
 # ----- git クレデンシャル -----
 # コンテナには人間の書きこみの権限を置かない。push は Bot (bin/bot-git が自分のヘルパーを

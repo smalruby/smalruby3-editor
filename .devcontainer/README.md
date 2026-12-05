@@ -63,17 +63,22 @@ VS Code 側で `Cmd+Shift+P` → **Dev Containers: Reopen in Container**。
 ### devpod (CLI)
 
 ```bash
-# 初回のみ
-brew install devpod
+# 初回のみ（devpod は v0.26 以上を入れる。下の「ホストの devpod」）
 devpod provider add docker
+devpod context set-options -o SSH_AGENT_FORWARDING=false \
+    -o SSH_INJECT_GIT_CREDENTIALS=false -o SSH_INJECT_DOCKER_CREDENTIALS=false
 
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
 # 先に devpod stop し、共有の checkout の .devcontainer/ などが書きかえられていないかを確かめてから
 # devpod up する。起動のあとに、コンテナの外から外への規則が効いているかを確かめ、外れたら止める
 cd path/to/smalruby3-editor-host
-bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
+bin/devpod-up-checked --ssh        # 起動して、そのまま入る。既定の workspace は、同じ親ディレクトリの smalruby3-editor
+#   すでに起動していれば、止めず・確かめず・devpod up をせずに入る。すでに別の端末から入っていれば何もしない
+#   （もう 1 つ入るときは --ssh=force）。端末が無いとき（AI が呼んだとき）は起動だけする。
+#   入るときは SSH_AUTH_SOCK を外す（SSH エージェントをコンテナへ渡さない）
+bin/devpod-up-checked              # 起動だけ
 
-# シェルに入る（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
+# 起動済みで、入るだけのとき（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 
 # 停止
@@ -82,6 +87,26 @@ devpod stop smalruby3-editor
 # 完全削除
 devpod delete smalruby3-editor
 ```
+
+### ホストの devpod（版と設定）
+
+`bin/devpod-up-checked` は、起動の前にホストの devpod の版と設定を確かめ、合わなければ止まる。
+
+- **版は v0.26 以上**。loft-sh/devpod の v0.6.x（`brew install devpod`・DevPod.app で入るもの。2025-07 から更新が止まっている）には、
+  compose の形で次の不具合がある。
+  - **devcontainer.json の `mounts` の `readonly` を捨てる**。読むだけのはずのマウント（`~/.gitconfig`・`~/.claude/settings.json`・
+    skills・`~/ghq` など）が全部書けるようになり、コンテナの中の root がホストのファイルを書きかえられる（ホストの git・Claude で
+    コマンドを動かせる。T14）。
+  - features を足した build で、build context を features のフォルダに置きかえる（Dockerfile のリポジトリのファイルの `COPY` が落ちる）。
+  - compose の service に `build.target` があると、Dockerfile の中身を空にする（`FROM  AS base` で落ちる）。
+  前の 2 つは、活発な fork の skevetter/devpod v0.26.3 で直っている。3 つ目と SSH エージェントの転送（下）は、それを土台にした
+  takaokouji/devpod で直した。ホストではこの版を build して PATH の前に置く（`devpod version` は `v0.26.3` と出る）。
+- **設定を 3 つ `false` にする**（既定は `true`。`devpod context options` で `value` を見る）:
+  - `SSH_AGENT_FORWARDING`: ホストの SSH エージェントをコンテナへ渡さない（`devpod up` のトンネルと `~/.ssh/config` の `ForwardAgent` にも効く）。
+  - `SSH_INJECT_GIT_CREDENTIALS`: ホストの git の認証をコンテナから使わせない。
+  - `SSH_INJECT_DOCKER_CREDENTIALS`: ホストの docker の認証をコンテナから使わせない。
+- `env -u SSH_AUTH_SOCK` は、設定で止めたうえでも、守りを重ねるために残す。
+- devpod の不具合らしいものを見つけたら、人間に伝える（devpod の fork の保守はホストで行う）。
 
 ## コンテナ作成後の自動セットアップ (post-create.sh)
 
@@ -325,11 +350,11 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
 
 コンテナの中からは試せないので、最初に `devpod up` するときに人間が確かめる。
 
-- [ ] `devpod up` が compose の形で通る（features の claude-code・github-cli が入る。以前、compose の形で features の
-      build context が壊れ `COPY entrypoint.sh` が "not found" になったことがある＝下記「なぜ以前は docker-compose を使わなかったか」）
+- [ ] `devpod up` が compose の形で通る（features の claude-code・github-cli が入る。devpod は features の build context を `.devcontainer/` にするので、
+      `compose.yml` の app は Dockerfile の `base` の段で止める＝下記「なぜ以前は docker-compose を使わなかったか」）
 - [ ] named volume（`node_modules` など）がこれまでのものとして見える（`ls /app/node_modules | head`）
 - [ ] ホストの `localhost:8601`（dev server）・`localhost:8787`（autopilot のモニター）に転送される
-- [ ] `env -u SSH_AUTH_SOCK devpod ssh` で入れて、`claude` が動く。Remote Control で別の端末からつながる
+- [ ] `bin/devpod-up-checked --ssh`（または `env -u SSH_AUTH_SOCK devpod ssh`）で入れて、tmux の `work` セッションに入り、`claude` が動く。Remote Control で別の端末からつながる
 - [ ] `devcontainer.json` の `mounts`・`remoteEnv`・`containerEnv` が compose の形でも効く（`~/.gitconfig`・
       `~/.config/smalruby-bot` が read-only で見え、`bin/bot-token --whoami` が通る。`echo "$GH_TOKEN" | head -c 4` が空でない）
 - [ ] `iptables -F` が `Operation not permitted`、`curl --noproxy '*' -m 5 https://example.com` が失敗、
@@ -514,7 +539,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
-| `~/.claude/settings.json` | 同上 (ro) | Claude Code グローバル設定 (host で編集、container は読むだけ) |
+| `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない) |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
@@ -620,12 +645,21 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 ## なぜ以前は docker-compose を使わなかったか
 
 > いまは、外への規則をコンテナの外に置くために compose の形（`compose.yml`）に戻した（EPIC #2957）。下の 1〜3 への手当て:
-> 1 は人間が実機で確かめる（上記「人間が実機で確かめること」）。2 は `app` が ports を公開しないので起きない。
+> 1 は原因が分かったので、`compose.yml` の app を Dockerfile の `base` の段で止めて避ける（下の 1 の説明）。2 は `app` が ports を公開しないので起きない。
 > 3 は `compose.yml` を共通にし、個人の差は `devcontainer.json`（`mounts` など）に置く。
 
 過去のリビジョンでは `dockerComposeFile` 形式で `app` サービスを共有していたが、以下の問題があり Dockerfile-only に移行した:
 
-1. **devpod での features 失敗**: `dockerComposeFile` + `features` の組み合わせで devpod が Dockerfile-with-features の build context を壊し、`COPY entrypoint.sh` が "not found" で失敗
+1. **devpod での features 失敗**: `dockerComposeFile` + `features` の組み合わせで devpod が Dockerfile-with-features の build context を壊し、`COPY entrypoint.sh` が "not found" で失敗。
+   原因: devpod は features を足した Dockerfile の build context を、compose のサービスの `build.context` ではなく、
+   `devcontainer.json` の `context`（`build.context`）から決め、どちらも無ければ `devcontainer.json` のあるディレクトリ（`.devcontainer/`）にする
+   （devpod の `GetContextPath` と `extendedDockerComposeBuild`）。`dockerFile`・`build.dockerfile` を書くと Dockerfile の形と見なされるので、
+   `devcontainer.json` に `"context": ".."` を書けばリポジトリ直下にできるが、`.dockerignore` が無いので、build のたびに
+   リポジトリ全体（`.env`・`notes/`・`tmp/` を含む）を builder に送ることになる。そこで、Dockerfile の `COPY entrypoint.sh` を
+   最後の段（`app`）に分け、`compose.yml` の app は `target: base` でその手前で止める（compose の形は entrypoint を上書きするので
+   entrypoint.sh は要らない。`docker compose run app` の旧ワークフローは最後の段を使うので変わらない）。
+   **`base` の段では、リポジトリのファイルを COPY・ADD しない**（`scripts/devcontainer-proxy-config.test.mjs` が見張る）。
+   公式の devcontainer CLI は、もとの context を残したまま features を別の名前付きの context で渡すので、これは devpod だけの動き
 2. **port 衝突**: 通常 `docker compose up app` と devcontainer 用 compose が同時に host port 8601 を取り合い、後発の network attach が失敗 → DNS 孤立
 3. **個人別の override 困難**: compose の override 構文 (`docker-compose.local.yml`) は便利だが、devcontainer.json 自体の個人別カスタマイズには使えない
 
