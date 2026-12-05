@@ -7,6 +7,7 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { detectSharedAuthorProfile, pickAuthorProfileFromPosts } from '../lib/shared-author-profile.js';
 import translateError from './classroom-error-utils.js';
 
 /**
@@ -34,6 +35,16 @@ const useSharedAssignments = ({
     // lastShared に発行結果（限定公開なら合言葉）を保持してステップ内で確認する。
     const [shareTarget, setShareTarget] = useState(null);
     const [lastShared, setLastShared] = useState(null);
+    // 自分の過去の投稿の表示名・所属（#3013）。共有フォームの表示名の初期値に使う
+    // （この端末に前回の値が記憶されていないとき）。まだ分からなければ null。
+    const [ownAuthorProfile, setOwnAuthorProfile] = useState(null);
+    const ownAuthorProfileRef = useRef(null);
+    const rememberOwnAuthorProfile = useCallback((items) => {
+        const profile = pickAuthorProfileFromPosts(items);
+        if (!profile.authorName) return;
+        ownAuthorProfileRef.current = profile;
+        setOwnAuthorProfile(profile);
+    }, []);
 
     // Catalog state (S3). `catalogTab` switches the whole list between the
     // public catalog and the caller's own posts (mine=1).
@@ -58,10 +69,20 @@ const useSharedAssignments = ({
     const [broadenTarget, setBroadenTarget] = useState(null);
     const [broadenDone, setBroadenDone] = useState(false);
 
-    const handleOpenShareFor = useCallback((classroom) => {
-        setLastShared(null);
-        setShareTarget(classroom);
-    }, []);
+    const handleOpenShareFor = useCallback(
+        (classroom) => {
+            setLastShared(null);
+            setShareTarget(classroom);
+            // 表示名の初期値（#3013）: この端末に記憶が無ければ、自分の投稿から探す。
+            // 失敗しても共有はできる（欄が空のまま）ので、エラーは出さない。
+            if (detectSharedAuthorProfile().authorName || ownAuthorProfileRef.current) return;
+            classroomAPI
+                .listSharedAssignments(idToken, { mine: '1' })
+                .then((data) => rememberOwnAuthorProfile(data && data.items))
+                .catch(() => {});
+        },
+        [idToken, rememberOwnAuthorProfile],
+    );
     const handleCloseShareForm = useCallback(() => {
         setShareTarget(null);
         setLastShared(null);
@@ -165,6 +186,7 @@ const useSharedAssignments = ({
                     ...(cursor ? { cursor } : {}),
                 });
                 if (!isLatest()) return;
+                if (tab === 'mine') rememberOwnAuthorProfile(data.items);
                 setCatalogItems((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
                 setCatalogCursor(data.cursor || null);
             } catch (err) {
@@ -178,7 +200,7 @@ const useSharedAssignments = ({
                 if (isLatest()) setCatalogLoading(false);
             }
         },
-        [idToken, catalogTab, clearError, showError, handleTeacher401, intl],
+        [idToken, catalogTab, clearError, showError, handleTeacher401, intl, rememberOwnAuthorProfile],
     );
 
     const handleOpenCatalog = useCallback(() => {
@@ -388,11 +410,15 @@ const useSharedAssignments = ({
         setReportSent(false);
         setBroadenTarget(null);
         setBroadenDone(false);
+        // 別の先生がログインしたときに前の先生の表示名を出さない。
+        ownAuthorProfileRef.current = null;
+        setOwnAuthorProfile(null);
     }, []);
 
     return {
         shareTarget,
         lastShared,
+        ownAuthorProfile,
         handleOpenShareFor,
         handleCloseShareForm,
         handleShareAssignment,

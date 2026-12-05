@@ -152,23 +152,77 @@ describe('SharedAssignmentForm (issue #1069)', () => {
         expect(advanced.tagName).toBe('DETAILS');
         expect(advanced).not.toHaveAttribute('open');
         expect(advanced.contains(byTestId('shared-form-tags'))).toBe(true);
-        expect(advanced.contains(byTestId('shared-form-author-name'))).toBe(true);
-        // 題名・教科・同意・［共有する］は畳まない。
+        expect(advanced.contains(byTestId('shared-form-author-affiliation'))).toBe(true);
+        // 題名・教科・表示名（必須）・同意・［共有する］は畳まない（#3013）。
         expect(advanced.contains(byTestId('shared-form-title'))).toBe(false);
         expect(advanced.contains(byTestId('shared-form-subject'))).toBe(false);
+        expect(advanced.contains(byTestId('shared-form-author-name'))).toBe(false);
         expect(advanced.contains(byTestId('shared-form-consent'))).toBe(false);
         expect(advanced.contains(byTestId('shared-form-submit'))).toBe(false);
         fireEvent.change(byTestId('shared-form-tags'), { target: { value: '甲子園' } });
         const summary = byTestId('shared-form-advanced-summary').textContent;
         expect(summary).toContain('Tags: 甲子園');
         expect(summary).toContain('Lessons: none');
-        expect(summary).toContain('るびお / 島根県');
+        expect(summary).toContain('Affiliation: 島根県');
     });
 
-    test('opens the advanced settings when the required display name is still empty', () => {
+    test('starts with the advanced settings closed even when the display name is still empty (#3013)', () => {
         renderForm();
-        expect(byTestId('shared-form-advanced')).toHaveAttribute('open');
-        expect(byTestId('shared-form-advanced-summary').textContent).toContain('please enter');
+        expect(byTestId('shared-form-advanced')).not.toHaveAttribute('open');
+        // 必須の表示名は畳む側の外にあるので、閉じていても空の欄が見える。
+        expect(byTestId('shared-form-author-name')).toHaveValue('');
+        expect(byTestId('shared-form-advanced').contains(byTestId('shared-form-author-name'))).toBe(false);
+        expect(byTestId('shared-form-advanced-summary').textContent).toContain('Affiliation: none');
+    });
+
+    test('fills the display name from the previous own post when nothing is remembered (#3013)', () => {
+        renderForm({ previousProfile: { authorName: '前の投稿', authorAffiliation: '松江市' } });
+        expect(byTestId('shared-form-author-name')).toHaveValue('前の投稿');
+        expect(byTestId('shared-form-author-affiliation')).toHaveValue('松江市');
+    });
+
+    test('a previous profile that arrives later fills the still untouched display name (#3013)', () => {
+        const { rerender } = renderForm();
+        expect(byTestId('shared-form-author-name')).toHaveValue('');
+        const later = { authorName: '前の投稿', authorAffiliation: '松江市' };
+        rerender(
+            <IntlProvider locale="en">
+                <SharedAssignmentForm {...defaultProps()} previousProfile={later} />
+            </IntlProvider>,
+        );
+        expect(byTestId('shared-form-author-name')).toHaveValue('前の投稿');
+        expect(byTestId('shared-form-author-affiliation')).toHaveValue('松江市');
+    });
+
+    test('a previous profile that arrives later does not overwrite what the teacher typed (#3013)', () => {
+        const { rerender } = renderForm();
+        fireEvent.change(byTestId('shared-form-author-name'), { target: { value: '自分で入力' } });
+        rerender(
+            <IntlProvider locale="en">
+                <SharedAssignmentForm {...defaultProps()} previousProfile={{ authorName: '前の投稿' }} />
+            </IntlProvider>,
+        );
+        expect(byTestId('shared-form-author-name')).toHaveValue('自分で入力');
+    });
+
+    test('the remembered profile wins over the previous own post (#3013)', () => {
+        window.localStorage.setItem(
+            'smalruby:sharedAuthorProfile',
+            JSON.stringify({ authorName: '記憶済み', authorAffiliation: '' }),
+        );
+        renderForm({ previousProfile: { authorName: '前の投稿', authorAffiliation: '松江市' } });
+        expect(byTestId('shared-form-author-name')).toHaveValue('記憶済み');
+        expect(byTestId('shared-form-author-affiliation')).toHaveValue('');
+    });
+
+    test('broadening a limited post without a display name uses the previous profile (#3013 R11)', () => {
+        renderForm({
+            selectedClassroom: null,
+            initialValues: { title: '限定公開の課題', authorName: '', authorAffiliation: null },
+            previousProfile: { authorName: '前の投稿', authorAffiliation: '' },
+        });
+        expect(byTestId('shared-form-author-name')).toHaveValue('前の投稿');
+        expect(byTestId('shared-form-advanced')).not.toHaveAttribute('open');
     });
 
     test('a non-https URL is visible on the folded summary too', () => {

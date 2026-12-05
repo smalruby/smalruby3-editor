@@ -4305,6 +4305,16 @@ $seat-tile-min: 36px;
     align-items: center;
 }
 
+/* 表の中（表示名の横・#3013）では、ほかの欄と同じくラベルを上に置く。 */
+.shared-form-grid > .shared-form-grades {
+    align-content: flex-start;
+    row-gap: 0.125rem;
+}
+
+.shared-form-grid > .shared-form-grades > span:first-child {
+    flex-basis: 100%;
+}
+
 .shared-form-grade {
     display: inline-flex;
     align-items: center;

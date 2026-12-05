@@ -7,12 +7,13 @@
  *
  * Layout (#2791): every field has a visible label (R1) and the placeholders
  * are only examples. The fields a teacher rarely changes (lesson count, tags,
- * supplement URL, author profile) are folded into「詳しい設定」, which shows
- * their current values on one line while closed (R3), so［共有する］stays
- * visible at 1300×600 (R6).
+ * supplement URL, affiliation) are folded into「詳しい設定」, which starts
+ * closed and shows their current values on one line (R3), so the CC BY
+ * consent and［共有する］stay visible at 1300×600 (R6). The required display
+ * name stays outside the fold (#3013) and is prefilled from the previous share.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL, gradesForLevel, parseTags } from '../../lib/shared-assignment-taxonomy.js';
 import { detectSharedAuthorProfile, persistSharedAuthorProfile } from '../../lib/shared-author-profile.js';
@@ -47,11 +48,6 @@ const messages = defineMessages({
         defaultMessage: 'none',
         description: 'Value shown on the folded advanced settings when a field is empty',
         id: 'gui.classroom.shared.noneValue',
-    },
-    authorMissing: {
-        defaultMessage: 'please enter',
-        description: 'Value shown on the folded advanced settings when the required display name is empty',
-        id: 'gui.classroom.shared.authorMissing',
     },
     urlSet: {
         defaultMessage: 'set',
@@ -89,6 +85,7 @@ FieldLabel.propTypes = {
 const SharedAssignmentForm = ({
     selectedClassroom,
     initialValues,
+    previousProfile,
     heading,
     isLoading,
     onCancel,
@@ -97,6 +94,8 @@ const SharedAssignmentForm = ({
 }) => {
     const intl = useIntl();
     const gradesLabelId = useId();
+    // 表示名・所属の初期値（#3013）: 編集する投稿の値 → この端末で前に共有したときの値
+    // → 自分の過去の投稿の値。どれも無ければ空。
     const savedProfile = detectSharedAuthorProfile();
     // 編集モード (#1110: 限定公開 → 全体公開に広げる) では既存項目の値を
     // 初期値にする。新規共有では対象課題の名前から始める。
@@ -111,14 +110,31 @@ const SharedAssignmentForm = ({
     const [tagsText, setTagsText] = useState((initial.tags || []).join(', '));
     const [lessonCount, setLessonCount] = useState(initial.lessonCount ? String(initial.lessonCount) : '');
     const [supplementUrl, setSupplementUrl] = useState(initial.supplementUrl || '');
-    const [authorName, setAuthorName] = useState(initial.authorName || savedProfile.authorName);
-    const [authorAffiliation, setAuthorAffiliation] = useState(
-        initial.authorAffiliation || savedProfile.authorAffiliation,
-    );
+    const [initialProfile] = useState(() => {
+        if (initial.authorName) {
+            return { authorName: initial.authorName, authorAffiliation: initial.authorAffiliation || '' };
+        }
+        if (savedProfile.authorName) return savedProfile;
+        return {
+            authorName: previousProfile?.authorName || '',
+            authorAffiliation: previousProfile?.authorAffiliation || '',
+        };
+    });
+    const [authorName, setAuthorName] = useState(initialProfile.authorName);
+    const [authorAffiliation, setAuthorAffiliation] = useState(initialProfile.authorAffiliation);
+    // 自分の投稿は開いたあとで届くことがある（#3013）。先生がまだ表示名・所属に触っていなければ、
+    // 届いた値で埋める。
+    const authorTouchedRef = useRef(false);
+    const previousName = previousProfile?.authorName || '';
+    const previousAffiliation = previousProfile?.authorAffiliation || '';
+    useEffect(() => {
+        if (!previousName || authorName || authorTouchedRef.current) return;
+        setAuthorName(previousName);
+        setAuthorAffiliation((aff) => aff || previousAffiliation);
+    }, [previousName, previousAffiliation, authorName]);
     const [consent, setConsent] = useState(false);
-    // 表示名は必須なので、まだ無いときは「詳しい設定」を開いて始める（閉じたままだと
-    // ［共有する］が押せない理由が見えない）。
-    const [advancedOpen, setAdvancedOpen] = useState(() => !(initial.authorName || savedProfile.authorName));
+    // 「詳しい設定」はいつも閉じて始める（#3013）。必須の表示名は畳む側の外にある。
+    const [advancedOpen, setAdvancedOpen] = useState(false);
 
     const handleTitleChange = useCallback((e) => setTitle(e.target.value), []);
     const handleSummaryChange = useCallback((e) => setSummary(e.target.value), []);
@@ -136,8 +152,14 @@ const SharedAssignmentForm = ({
     const handleTagsChange = useCallback((e) => setTagsText(e.target.value), []);
     const handleLessonCountChange = useCallback((e) => setLessonCount(e.target.value), []);
     const handleUrlChange = useCallback((e) => setSupplementUrl(e.target.value), []);
-    const handleAuthorNameChange = useCallback((e) => setAuthorName(e.target.value), []);
-    const handleAffiliationChange = useCallback((e) => setAuthorAffiliation(e.target.value), []);
+    const handleAuthorNameChange = useCallback((e) => {
+        authorTouchedRef.current = true;
+        setAuthorName(e.target.value);
+    }, []);
+    const handleAffiliationChange = useCallback((e) => {
+        authorTouchedRef.current = true;
+        setAuthorAffiliation(e.target.value);
+    }, []);
     const handleConsentChange = useCallback((e) => setConsent(e.target.checked), []);
     const handleAdvancedToggle = useCallback((e) => setAdvancedOpen(e.currentTarget.open), []);
 
@@ -196,7 +218,7 @@ const SharedAssignmentForm = ({
     const parsedTags = parseTags(tagsText);
     const advancedSummary = intl.formatMessage(
         {
-            defaultMessage: 'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Display name: {author}',
+            defaultMessage: 'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Affiliation: {affiliation}',
             description: 'Current values shown on the folded advanced settings of the share form (R3)',
             id: 'gui.classroom.shared.advancedSummary',
         },
@@ -209,9 +231,7 @@ const SharedAssignmentForm = ({
                     ? intl.formatMessage(messages.urlSet)
                     : noneValue
                 : intl.formatMessage(messages.urlError),
-            author: authorName.trim()
-                ? [authorName.trim(), authorAffiliation.trim()].filter(Boolean).join(' / ')
-                : intl.formatMessage(messages.authorMissing),
+            affiliation: authorAffiliation.trim() || noneValue,
         },
     );
 
@@ -337,38 +357,60 @@ const SharedAssignmentForm = ({
                         />
                     )}
                 </label>
-            </div>
-
-            <div aria-labelledby={gradesLabelId} className={styles.sharedFormGrades} role="group">
-                <span id={gradesLabelId}>
-                    <FieldLabel optional>
+                <label className={styles.sharedFormField}>
+                    <FieldLabel>
                         <FormattedMessage
-                            defaultMessage="Grades"
-                            description="Label of the grade checkboxes"
-                            id="gui.classroom.shared.gradesLabel"
+                            defaultMessage="Display name (shown as the author credit)"
+                            description="Label of the author display name"
+                            id="gui.classroom.shared.authorNameLabel"
                         />
                     </FieldLabel>
-                </span>
-                {gradesForLevel(schoolLevel).map((grade) => (
-                    <label key={grade} className={styles.sharedFormGrade}>
-                        <input
-                            checked={grades.includes(grade)}
-                            data-testid={`shared-form-grade-${grade}`}
-                            disabled={isLoading}
-                            type="checkbox"
-                            value={grade}
-                            onChange={handleGradeToggle}
-                        />
-                        {intl.formatMessage(
-                            {
-                                defaultMessage: 'Grade {grade}',
-                                description: 'Grade checkbox label',
-                                id: 'gui.classroom.shared.gradeN',
-                            },
-                            { grade },
-                        )}
-                    </label>
-                ))}
+                    <input
+                        data-testid="shared-form-author-name"
+                        disabled={isLoading}
+                        maxLength={30}
+                        placeholder={intl.formatMessage({
+                            defaultMessage: 'e.g. Rubio',
+                            description: 'Placeholder (an example) of the author display name',
+                            id: 'gui.classroom.shared.authorNamePlaceholder',
+                        })}
+                        type="text"
+                        value={authorName}
+                        onChange={handleAuthorNameChange}
+                    />
+                </label>
+                {/* 学年は表示名の横に置き、1 行を詰める（#3013・R6）。 */}
+                <div aria-labelledby={gradesLabelId} className={styles.sharedFormGrades} role="group">
+                    <span id={gradesLabelId}>
+                        <FieldLabel optional>
+                            <FormattedMessage
+                                defaultMessage="Grades"
+                                description="Label of the grade checkboxes"
+                                id="gui.classroom.shared.gradesLabel"
+                            />
+                        </FieldLabel>
+                    </span>
+                    {gradesForLevel(schoolLevel).map((grade) => (
+                        <label key={grade} className={styles.sharedFormGrade}>
+                            <input
+                                checked={grades.includes(grade)}
+                                data-testid={`shared-form-grade-${grade}`}
+                                disabled={isLoading}
+                                type="checkbox"
+                                value={grade}
+                                onChange={handleGradeToggle}
+                            />
+                            {intl.formatMessage(
+                                {
+                                    defaultMessage: 'Grade {grade}',
+                                    description: 'Grade checkbox label',
+                                    id: 'gui.classroom.shared.gradeN',
+                                },
+                                { grade },
+                            )}
+                        </label>
+                    ))}
+                </div>
             </div>
 
             <details
@@ -467,28 +509,6 @@ const SharedAssignmentForm = ({
                         )}
                     </label>
                     <label className={styles.sharedFormField}>
-                        <FieldLabel>
-                            <FormattedMessage
-                                defaultMessage="Display name (shown as the author credit)"
-                                description="Label of the author display name"
-                                id="gui.classroom.shared.authorNameLabel"
-                            />
-                        </FieldLabel>
-                        <input
-                            data-testid="shared-form-author-name"
-                            disabled={isLoading}
-                            maxLength={30}
-                            placeholder={intl.formatMessage({
-                                defaultMessage: 'e.g. Rubio',
-                                description: 'Placeholder (an example) of the author display name',
-                                id: 'gui.classroom.shared.authorNamePlaceholder',
-                            })}
-                            type="text"
-                            value={authorName}
-                            onChange={handleAuthorNameChange}
-                        />
-                    </label>
-                    <label className={styles.sharedFormField}>
                         <FieldLabel optional>
                             <FormattedMessage
                                 defaultMessage="Affiliation"
@@ -562,6 +582,11 @@ SharedAssignmentForm.propTypes = {
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
     onShare: PropTypes.func.isRequired,
+    /** 自分の過去の投稿の表示名・所属（#3013）。この端末に記憶が無いときの初期値。 */
+    previousProfile: PropTypes.shape({
+        authorAffiliation: PropTypes.string,
+        authorName: PropTypes.string,
+    }),
     selectedClassroom: PropTypes.object,
     submitLabel: PropTypes.node,
 };
