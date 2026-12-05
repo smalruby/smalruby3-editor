@@ -232,6 +232,20 @@ GitHub の鍵の一覧には、鍵の指紋（SHA256）と作った日しか出�
 
 ### 渡す手順
 
+ふだんは、ホストの Claude のスキルで行う。手順の【AI】は AI がコマンドを実行し、【人間】は AI が案内して人間が行う
+（人間の手順が済むまで、AI は先へ進まない）。下の手順は、スキルが行うことの中身と、スキルを使わないときの手順。
+
+| 人 | スキル | 段 |
+|---|---|---|
+| 開発者 | `/bot-key-receive share` | 1・2（公開鍵の指紋を伝える） |
+| 管理者（App の持ち主） | `/bot-key-give give <login>` | 3〜7（確かめる・作る・暗号化する・渡す） |
+| 開発者 | `/bot-key-receive install <ファイル>` | 8〜11（復号する・確かめる・置く・コンテナで確かめる） |
+| 管理者 | `/bot-key-give rotate <login>` / `revoke <login>` | 下の「替える・止める」 |
+
+どちらのスキルも、鍵の中身を読まない・会話に出さない。鍵と暗号化したファイルはリポジトリの checkout の外にだけ置く。
+管理者は、渡すときに **Bot の鍵の指紋**も相手に伝え、開発者は復号した鍵の指紋が同じかを確かめる
+（`openssl rsa -in <pem> -pubout -outform DER | openssl dgst -sha256 -binary | openssl base64`。GitHub の画面の指紋と同じ値になる）。
+
 開発者（受け取る人）が、ホストで先にすること:
 
 1. SSH の公開鍵（Ed25519 か RSA）を GitHub に登録しておく（`https://github.com/<login>.keys` に出る）。
@@ -266,8 +280,9 @@ App の持ち主が、ホストですること:
    chmod 600 ~/.config/smalruby-bot/private-key.pem && rm bot-key-<login>.pem.age
    ```
 9. `~/.config/smalruby-bot/config` を、上の「セットアップ手順」の 1 と同じ値で作る（App ID などは秘密ではない）。
-10. `.devcontainer/devcontainer.json` の mounts で、このディレクトリを **read-only** でコンテナに渡し、
-    コンテナで `bin/bot-token --whoami` を確かめる。
+10. このディレクトリを **read-only** でコンテナに渡す行を、ホストの控え（`~/.config/smalruby-devcontainer/devcontainer.json`）の
+    mounts に足し、同じものを共有の checkout の `.devcontainer/devcontainer.json` に写す（`bin/devpod-up-checked` は 2 つが同じかを確かめる）。
+    コンテナを起動しなおし、コンテナで `bin/bot-token --whoami` を確かめる。
 11. autopilot は自分の login を担当にして起動する（`AUTOPILOT_ASSIGNEE=<login>`）。autopilot に任せる Issue は、自分を担当にする。
 
 ### 替える・止める
