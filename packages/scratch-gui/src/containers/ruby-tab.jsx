@@ -10,6 +10,7 @@ import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
+import commandListMessages from '../components/command-list/messages';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -25,6 +26,7 @@ import {
     saveCommandListOpen,
 } from '../lib/command-list/command-list-view';
 import { JA_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
+import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -101,7 +103,7 @@ import {
     isTextTabIndex,
 } from '../reducers/editor-tab';
 import { setAiSaveStatus, clearAiSaveStatus } from '../reducers/koshien-file';
-import { getLessonDnclModeAllowed } from '../reducers/lesson-mode';
+import { getLessonAllowedBlocks, getLessonDnclModeAllowed, isLessonMode } from '../reducers/lesson-mode';
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
@@ -238,6 +240,8 @@ const RubyTab = (props) => {
         onSetCodeTabProblems,
         exitDnclModeExternallyRequested,
         dnclModeLocked,
+        lessonMode,
+        lessonAllowedBlocks,
         onClearExitDnclModeRequest,
         onActivateTab,
         onShowSmalrubyConsole,
@@ -327,10 +331,15 @@ const RubyTab = (props) => {
     // --- Instance refs ---
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
-    // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
-    // tab only, for now), whether it is open (the browser remembers it), and whether the editor
-    // is so narrow that it is a drawer over the editor.
-    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
+    // The command list beside the editor (Issue #2777): the commands of the tab, whether it is
+    // open (the browser remembers it), and whether the editor is so narrow that it is a drawer
+    // over the editor. The Ruby tab lists them in a lesson only, narrowed to the blocks of the
+    // challenge as the block palette is (Issue #3041).
+    const rubyCommandLanguage = useMemo(
+        () => rubyLessonCommandLanguage({ inLesson: lessonMode, allowedBlocks: lessonAllowedBlocks }),
+        [lessonMode, lessonAllowedBlocks],
+    );
+    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : rubyCommandLanguage;
     const commandListLanguageRef = useRef(commandListLanguage);
     commandListLanguageRef.current = commandListLanguage;
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
@@ -747,8 +756,9 @@ const RubyTab = (props) => {
         // Tab goes to the next blank □ a command of the command list left (Issue #2777); a □ in a
         // string or a comment is not a blank, as the check of the Japanese tells (Issue #2776).
         if (blankTabRef.current) blankTabRef.current.dispose();
+        // The Ruby commands put no blank, and a □ in Ruby is not one.
         blankTabRef.current = registerBlankTab(editor, monaco, (text) =>
-            commandListLanguageRef.current ? findBlanks(text) : [],
+            commandListLanguageRef.current === JA_COMMAND_LANGUAGE ? findBlanks(text) : [],
         );
 
         contentChangeListenerRef.current = editor.onDidChangeModelContent(() => {
@@ -2543,6 +2553,12 @@ const RubyTab = (props) => {
                         <CommandList
                             language={commandListLanguage}
                             overlay={commandListOverlay}
+                            showNames={!dnclMode && furiganaEnabled}
+                            note={
+                                commandListLanguage.narrowed
+                                    ? intl.formatMessage(commandListMessages.lessonNote)
+                                    : null
+                            }
                             onInsert={handleInsertCommand}
                             onClose={handleCloseCommandListDrawer}
                         />
@@ -2689,6 +2705,8 @@ RubyTab.propTypes = {
     onSetCodeTabProblems: PropTypes.func,
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
+    lessonMode: PropTypes.bool,
+    lessonAllowedBlocks: PropTypes.object,
     onClearExitDnclModeRequest: PropTypes.func,
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
@@ -2708,6 +2726,9 @@ const mapStateToProps = (state) => ({
     exitDnclModeExternallyRequested: state.scratchGui.dnclMode.exitDnclModeExternallyRequested,
     // A lesson that does not allow the Japanese mode (#1741)
     dnclModeLocked: !getLessonDnclModeAllowed(state),
+    // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
+    lessonMode: isLessonMode(state),
+    lessonAllowedBlocks: getLessonAllowedBlocks(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({
