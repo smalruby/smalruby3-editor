@@ -24,6 +24,21 @@ const renderShared = () =>
         }),
     );
 
+const renderSharedWithToken = (initialToken) =>
+    renderHook(
+        ({ idToken }) =>
+            useSharedAssignments({
+                idToken,
+                handleTeacher401: jest.fn(),
+                loadClassrooms: jest.fn(),
+                clearError: jest.fn(),
+                showError: jest.fn(),
+                intl: { formatMessage: (m) => m.defaultMessage },
+                setIsLoading: jest.fn(),
+            }),
+        { initialProps: { idToken: initialToken } },
+    );
+
 describe('useSharedAssignments catalog', () => {
     afterEach(() => jest.restoreAllMocks());
 
@@ -130,5 +145,132 @@ describe('useSharedAssignments result toasts (#3011)', () => {
 
         act(() => result.current.handleDismissBroaden());
         expect(result.current.broadenDone).toBe(false);
+    });
+});
+
+describe('useSharedAssignments own author profile (#3013)', () => {
+    beforeEach(() => window.localStorage.clear());
+    afterEach(() => jest.restoreAllMocks());
+
+    test('opening the share step loads the display name of the own posts when nothing is remembered', async () => {
+        const list = jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({
+            items: [{ sharedId: 's1', authorName: 'るびお', authorAffiliation: '島根県', updatedAt: '2026-12-01' }],
+        });
+        const { result } = renderShared();
+        expect(result.current.ownAuthorProfile).toBeNull();
+        await act(async () => {
+            result.current.handleOpenShareFor({ classroomId: 'c1' });
+            await Promise.resolve();
+        });
+        expect(list).toHaveBeenCalledWith('token', { mine: '1' });
+        expect(result.current.ownAuthorProfile).toEqual({ authorName: 'るびお', authorAffiliation: '島根県' });
+    });
+
+    test('does not ask the server when this browser remembers the profile', () => {
+        window.localStorage.setItem(
+            'smalruby:sharedAuthorProfile',
+            JSON.stringify({ authorName: '記憶済み', authorAffiliation: '' }),
+        );
+        const list = jest.spyOn(classroomAPI, 'listSharedAssignments');
+        const { result } = renderShared();
+        act(() => {
+            result.current.handleOpenShareFor({ classroomId: 'c1' });
+        });
+        expect(list).not.toHaveBeenCalled();
+    });
+
+    test('a failure to load the own posts is ignored (the field just stays empty)', async () => {
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockRejectedValue(new Error('offline'));
+        const { result } = renderShared();
+        await act(async () => {
+            result.current.handleOpenShareFor({ classroomId: 'c1' });
+            await Promise.resolve();
+        });
+        expect(result.current.ownAuthorProfile).toBeNull();
+        expect(result.current.shareTarget).toEqual({ classroomId: 'c1' });
+    });
+
+    test('the display name of one teacher is not used after another teacher logs in', async () => {
+        const list = jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({
+            items: [{ sharedId: 's1', authorName: 'るびお', authorAffiliation: '島根県', updatedAt: '2026-12-01' }],
+        });
+        const { result, rerender } = renderSharedWithToken('token-a');
+        await act(async () => {
+            result.current.handleOpenShareFor({ classroomId: 'c1' });
+            await Promise.resolve();
+        });
+        expect(result.current.ownAuthorProfile).toEqual({ authorName: 'るびお', authorAffiliation: '島根県' });
+        // The modal stays mounted across logout: the next teacher must not see it.
+        rerender({ idToken: null });
+        expect(result.current.ownAuthorProfile).toBeNull();
+        list.mockResolvedValue({ items: [] });
+        rerender({ idToken: 'token-b' });
+        expect(result.current.ownAuthorProfile).toBeNull();
+        await act(async () => {
+            result.current.handleOpenShareFor({ classroomId: 'c2' });
+            await Promise.resolve();
+        });
+        expect(list).toHaveBeenLastCalledWith('token-b', { mine: '1' });
+        expect(result.current.ownAuthorProfile).toBeNull();
+    });
+
+    test('a lookup that answers after the teacher changed is not used', async () => {
+        const pending = deferred();
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockReturnValue(pending.promise);
+        const { result, rerender } = renderSharedWithToken('token-a');
+        act(() => {
+            result.current.handleOpenShareFor({ classroomId: 'c1' });
+        });
+        rerender({ idToken: 'token-b' });
+        await act(async () => {
+            pending.resolve({ items: [{ sharedId: 's1', authorName: 'るびお', updatedAt: '2026-12-01' }] });
+            await pending.promise;
+        });
+        expect(result.current.ownAuthorProfile).toBeNull();
+    });
+
+    test('asks the server once per login even when the own posts have no display name', async () => {
+        const list = jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        const { result } = renderShared();
+        for (const classroomId of ['c1', 'c2']) {
+            await act(async () => {
+                result.current.handleOpenShareFor({ classroomId });
+                await Promise.resolve();
+            });
+        }
+        expect(list).toHaveBeenCalledTimes(1);
+    });
+
+    test('a further page of the 自分の投稿 tab does not replace the newest display name', async () => {
+        jest.spyOn(classroomAPI, 'listSharedAssignments')
+            .mockResolvedValueOnce({
+                items: [{ sharedId: 'new', authorName: '新しい名前', updatedAt: '2026-12-01' }],
+                cursor: 'c1',
+            })
+            .mockResolvedValueOnce({ items: [{ sharedId: 'old', authorName: '古い名前', updatedAt: '2026-11-01' }] });
+        const { result } = renderShared();
+        await act(async () => {
+            result.current.handleCatalogTabChange('mine');
+            await Promise.resolve();
+        });
+        await act(async () => {
+            await result.current.handleLoadMoreCatalog({});
+        });
+        expect(result.current.ownAuthorProfile).toEqual({ authorName: '新しい名前', authorAffiliation: '' });
+    });
+
+    test('the 自分の投稿 tab remembers the display name of the own posts', async () => {
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({
+            items: [
+                { sharedId: 'l', authorName: '', visibility: 'limited', updatedAt: '2026-12-04' },
+                { sharedId: 'p', authorName: 'るびお', authorAffiliation: null, updatedAt: '2026-11-01' },
+            ],
+        });
+        const { result } = renderShared();
+        await act(async () => {
+            result.current.handleCatalogTabChange('mine');
+            await Promise.resolve();
+        });
+        expect(result.current.ownAuthorProfile).toEqual({ authorName: 'るびお', authorAffiliation: '' });
     });
 });

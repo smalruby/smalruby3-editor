@@ -4218,7 +4218,7 @@ $seat-tile-min: 36px;
 .shared-form {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: 0.5rem;
     color: $color-text;
     font-size: $font-size-medium;
 }
@@ -4250,16 +4250,18 @@ $seat-tile-min: 36px;
     color: $color-text;
 }
 
+/* 何が公開されるか（#3013）: ［キャンセル］と［共有する］の間に置く。 */
 .shared-form-hint {
-    margin: 0;
-    font-size: 0.8125rem;
+    flex: 1;
+    margin: 0 $space-medium;
+    font-size: $font-size-small;
     color: $color-text-muted;
 }
 
 .shared-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.625rem 0.875rem;
+    gap: 0.5rem 0.875rem;
 }
 
 @media (max-width: 40rem) {
@@ -4303,6 +4305,16 @@ $seat-tile-min: 36px;
     flex-wrap: wrap;
     gap: $space-small 0.875rem;
     align-items: center;
+}
+
+/* 表の中（表示名の横・#3013）では、ほかの欄と同じくラベルを上に置く。 */
+.shared-form-grid > .shared-form-grades {
+    align-content: flex-start;
+    row-gap: 0.125rem;
+}
+
+.shared-form-grid > .shared-form-grades > span:first-child {
+    flex-basis: 100%;
 }
 
 .shared-form-grade {

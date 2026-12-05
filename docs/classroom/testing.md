@@ -546,11 +546,12 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-form-tags` | input | タグ（カンマ区切り・最大5） |
 | `shared-form-lesson-count` | input | 想定コマ数 |
 | `shared-form-url` | input | 補足資料 URL（https のみ。ガイダンス=`shared-form-url-hint`、エラー=`shared-form-url-error`） |
-| `shared-form-author-name` / `shared-form-author-affiliation` | input | 表示名 / 所属表記（localStorage 記憶） |
+| `shared-form-author-name` / `shared-form-author-affiliation` | input | 表示名（畳む側の外） / 所属表記（「詳しい設定」の中）。前回の値（localStorage・無ければ自分の投稿）を入れておく |
 | `shared-form-consent` | checkbox | CC BY 4.0 同意（未チェックだと送信不可） |
-| `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・表示名・所属を畳む。表示名が空のときは開いて始める） |
+| `shared-form-hint` | p | 何が公開されるかの 1 行（ボタンの行の［キャンセル］と［共有する］の間） |
+| `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・所属を畳む。いつも閉じて始める） |
 | `shared-form-advanced-toggle` | summary | 「詳しい設定」の開閉（押すと開く・閉じる） |
-| `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・表示名） |
+| `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・所属） |
 | `shared-form-submit` / `shared-form-cancel` | button | 共有する / キャンセル |
 | `shared-form-success` | p | 公開完了メッセージ（© 表示名 / CC BY 4.0） |
 | `classroom-board-shared-catalog` | button (menuitem) | 作成メニューの「みんなの課題からさがす」 |

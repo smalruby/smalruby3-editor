@@ -702,8 +702,7 @@ export default {
     'gui.classroom.shared.levelHigh': 'High school',
     'gui.classroom.shared.levelOther': 'Other',
     'gui.classroom.shared.formHint':
-        'The assignment pages and starter project are published as a snapshot. ' +
-        'Submissions and student data are never shared.',
+        'Only the assignment pages and starter are published. Submissions and student data are never shared.',
     'gui.classroom.shared.titlePlaceholder': 'e.g. Cat collector for beginners',
     'gui.classroom.shared.summaryPlaceholder': 'e.g. A first game-making lesson',
     'gui.classroom.shared.subjectPlaceholder': 'e.g. Integrated studies',
@@ -730,14 +729,13 @@ export default {
     'gui.classroom.shared.optional': '(optional)',
     'gui.classroom.shared.advanced': 'Advanced settings',
     'gui.classroom.shared.advancedSummary':
-        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Display name: {author}',
+        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Affiliation: {affiliation}',
     'gui.classroom.shared.lessonCountLabel': 'Lessons',
     'gui.classroom.shared.tagsLabel': 'Tags (comma separated, up to 5)',
     'gui.classroom.shared.urlLabel': 'Supplement URL (https only)',
     'gui.classroom.shared.authorNameLabel': 'Display name (shown as the author credit)',
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
-    'gui.classroom.shared.authorMissing': 'please enter',
     'gui.classroom.shared.urlSet': 'set',
     'gui.classroom.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',

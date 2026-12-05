@@ -658,6 +658,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                     }
                     initialValues={shared.broadenTarget}
                     isLoading={busy}
+                    previousProfile={shared.ownAuthorProfile}
                     submitLabel={
                         <FormattedMessage
                             defaultMessage="Publish"

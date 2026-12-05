@@ -1709,6 +1709,7 @@ const TeacherAssignmentBoard = ({
                     classroom={shared.shareTarget}
                     isLoading={isLoading}
                     lastShared={shared.lastShared}
+                    previousProfile={shared.ownAuthorProfile}
                     onCancel={shared.handleCloseShareForm}
                     onShare={shared.handleShareAssignment}
                 />
