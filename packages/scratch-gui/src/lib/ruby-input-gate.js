@@ -10,6 +10,19 @@ const isGated = (device) => GATED_DEVICES.includes(device);
 const isPress = (device, data) => isGated(device) && Boolean(data) && data.isDown === true;
 
 /**
+ * Whether a press must wait for the editor: the Ruby has a change not yet blocks, or the Japanese
+ * text makes no Ruby (the green flag stops then too, with an error; Issue #2560).
+ * @param {object} state - What the editor knows now.
+ * @param {boolean} state.modified - Whether the Ruby has a change not yet blocks.
+ * @param {object} [state.target] - The target the Ruby is for.
+ * @param {boolean} state.dnclMode - Whether the program is written in Japanese.
+ * @param {boolean} state.japaneseEditError - Whether the Japanese text makes no Ruby.
+ * @returns {boolean} True when the press waits for the conversion.
+ */
+const rubyNeedsConversion = ({ modified, target, dnclMode, japaneseEditError }) =>
+    Boolean(dnclMode && japaneseEditError) || Boolean(modified && target);
+
+/**
  * Holds the presses of a key or the mouse until the Ruby of the editor has become blocks.
  * @param {object} vm - The VM; its `postIOData` is wrapped.
  * @param {object} options - What the gate asks.
@@ -69,4 +82,4 @@ const installRubyInputGate = (vm, { needsConversion, convert }) => {
     };
 };
 
-export { installRubyInputGate };
+export { installRubyInputGate, rubyNeedsConversion };

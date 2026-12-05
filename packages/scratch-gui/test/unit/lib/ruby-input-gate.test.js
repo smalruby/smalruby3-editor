@@ -1,4 +1,4 @@
-import { installRubyInputGate } from '../../../src/lib/ruby-input-gate';
+import { installRubyInputGate, rubyNeedsConversion } from '../../../src/lib/ruby-input-gate';
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -151,5 +151,22 @@ describe('installRubyInputGate', () => {
 
         uninstall();
         expect(vm.postIOData).toBe(original);
+    });
+});
+
+describe('rubyNeedsConversion', () => {
+    const target = { id: 'sprite' };
+    const base = { modified: false, target, dnclMode: false, japaneseEditError: false };
+
+    test('waits while the Ruby has a change for a target', () => {
+        expect(rubyNeedsConversion({ ...base, modified: true })).toBe(true);
+        expect(rubyNeedsConversion({ ...base, modified: true, target: null })).toBe(false);
+        expect(rubyNeedsConversion(base)).toBe(false);
+    });
+
+    test('waits while the Japanese text makes no Ruby, as the green flag stops then (Issue #2560)', () => {
+        expect(rubyNeedsConversion({ ...base, dnclMode: true, japaneseEditError: true })).toBe(true);
+        expect(rubyNeedsConversion({ ...base, dnclMode: false, japaneseEditError: true })).toBe(false);
+        expect(rubyNeedsConversion({ ...base, dnclMode: true })).toBe(false);
     });
 });

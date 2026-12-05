@@ -71,7 +71,7 @@ import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
-import { installRubyInputGate } from '../lib/ruby-input-gate';
+import { installRubyInputGate, rubyNeedsConversion } from '../lib/ruby-input-gate';
 import { downloadRubyAsImage } from '../lib/ruby-screenshot';
 import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
@@ -2027,7 +2027,13 @@ const RubyTab = (props) => {
     useEffect(
         () =>
             installRubyInputGate(vm, {
-                needsConversion: () => Boolean(rubyCodeModifiedRef.current && rubyCodeTargetRef.current),
+                needsConversion: () =>
+                    rubyNeedsConversion({
+                        modified: rubyCodeModifiedRef.current,
+                        target: rubyCodeTargetRef.current,
+                        dnclMode: dnclModeRef.current,
+                        japaneseEditError: dnclEditErrorRef.current,
+                    }),
                 convert: async () => {
                     const converter = await targetCodeToBlocksHOCRef.current(intlRef.current);
                     if (!converter.result) return false;
