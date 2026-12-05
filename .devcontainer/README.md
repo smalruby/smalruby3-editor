@@ -63,9 +63,10 @@ VS Code 側で `Cmd+Shift+P` → **Dev Containers: Reopen in Container**。
 ### devpod (CLI)
 
 ```bash
-# 初回のみ
-brew install devpod
+# 初回のみ（devpod は v0.26 以上を入れる。下の「ホストの devpod」）
 devpod provider add docker
+devpod context set-options -o SSH_AGENT_FORWARDING=false \
+    -o SSH_INJECT_GIT_CREDENTIALS=false -o SSH_INJECT_DOCKER_CREDENTIALS=false
 
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
 # 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
@@ -85,6 +86,26 @@ devpod stop smalruby3-editor
 # 完全削除
 devpod delete smalruby3-editor
 ```
+
+### ホストの devpod（版と設定）
+
+`bin/devpod-up-checked` は、起動の前にホストの devpod の版と設定を確かめ、合わなければ止まる。
+
+- **版は v0.26 以上**。loft-sh/devpod の v0.6.x（`brew install devpod`・DevPod.app で入るもの。2025-07 から更新が止まっている）には、
+  compose の形で次の不具合がある。
+  - **devcontainer.json の `mounts` の `readonly` を捨てる**。読むだけのはずのマウント（`~/.gitconfig`・`~/.claude/settings.json`・
+    skills・`~/ghq` など）が全部書けるようになり、コンテナの中の root がホストのファイルを書きかえられる（ホストの git・Claude で
+    コマンドを動かせる。T14）。
+  - features を足した build で、build context を features のフォルダに置きかえる（Dockerfile のリポジトリのファイルの `COPY` が落ちる）。
+  - compose の service に `build.target` があると、Dockerfile の中身を空にする（`FROM  AS base` で落ちる）。
+  前の 2 つは、活発な fork の skevetter/devpod v0.26.3 で直っている。3 つ目と SSH エージェントの転送（下）は、それを土台にした
+  takaokouji/devpod で直した。ホストではこの版を build して PATH の前に置く（`devpod version` は `v0.26.3` と出る）。
+- **設定を 3 つ `false` にする**（既定は `true`。`devpod context options` で `value` を見る）:
+  - `SSH_AGENT_FORWARDING`: ホストの SSH エージェントをコンテナへ渡さない（`devpod up` のトンネルと `~/.ssh/config` の `ForwardAgent` にも効く）。
+  - `SSH_INJECT_GIT_CREDENTIALS`: ホストの git の認証をコンテナから使わせない。
+  - `SSH_INJECT_DOCKER_CREDENTIALS`: ホストの docker の認証をコンテナから使わせない。
+- `env -u SSH_AUTH_SOCK` は、設定で止めたうえでも、守りを重ねるために残す。
+- devpod の不具合らしいものを見つけたら、人間に伝える（devpod の fork の保守はホストで行う）。
 
 ## コンテナ作成後の自動セットアップ (post-create.sh)
 

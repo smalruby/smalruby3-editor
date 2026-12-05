@@ -62,8 +62,40 @@ WS_REAL=$(cd "${WORKSPACE}" && pwd -P)
 HC_REAL=$(cd "${HOST_CLONE}" && pwd -P)
 [[ "${WS_REAL}" != "${HC_REAL}" ]] || fail "ホスト用の clone から実行する（共有の checkout の中では動かさない）"
 
-# ホストの SSH 鍵をコンテナへ渡さない（devpod は ForwardAgent yes を書くので、agent が見えると転送される）
+# ホストの SSH 鍵をコンテナへ渡さない（devpod の設定でも止めるが、守りを重ねる）
 unset SSH_AUTH_SOCK
+
+# ホストの devpod を確かめる。
+# 詳細は .devcontainer/README.md の「ホストの devpod」。
+# - 版: v0.26 より前（loft-sh の v0.6.x）は、compose の形で devcontainer.json の mounts の readonly を
+#   捨てる（読むだけのはずのマウントが全部書けるようになり、コンテナからホストの ~/.gitconfig や
+#   ~/.claude を書きかえられる）。ほかに features + compose の build の不具合もある。
+# - 設定: SSH エージェントの転送と、git・docker の認証の注入を止めておく（既定は true）。
+devpod_version_ok() {
+    local v major minor
+    v=$(devpod version 2>/dev/null | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    v="${v#v}"
+    [[ -n "${v}" ]] || return 1
+    major="${v%%.*}"
+    minor="${v#*.}"; minor="${minor%%.*}"
+    (( major > 0 || minor >= 26 ))
+}
+devpod_option_value() {
+    # `devpod context options --output json` は {"名前": {..., "value": "..."}} の形（value は設定したときだけ出る）。
+    # ホストの Mac に jq・python3 があるとは限らないので awk で読む。
+    awk -v name="$1" '
+        $0 ~ "^  \"" name "\": *\\{" { inside = 1; next }
+        inside && /^  \}/ { exit }
+        inside && /"value":/ { sub(/.*"value": *"/, ""); sub(/".*/, ""); print; exit }
+    ' <<< "${DEVPOD_OPTIONS_JSON}"
+}
+devpod_version_ok \
+    || fail "devpod が古い（$(devpod version 2>/dev/null | head -1)）。v0.26 以上が要る（v0.6.x は compose の形で読むだけのマウントを書けるようにしてしまう）。.devcontainer/README.md の「ホストの devpod」"
+DEVPOD_OPTIONS_JSON=$(devpod context options --output json 2>/dev/null || true)
+for opt in SSH_AGENT_FORWARDING SSH_INJECT_GIT_CREDENTIALS SSH_INJECT_DOCKER_CREDENTIALS; do
+    [[ "$(devpod_option_value "${opt}")" == false ]] \
+        || fail "devpod の設定 ${opt} が false でない。devpod context set-options -o ${opt}=false で止める（.devcontainer/README.md の「ホストの devpod」）"
+done
 
 # devpod の workspace の名前（devpod の pkg/workspace/id.go の ToID と同じ決め方）
 if [[ -z "${WS_ID}" ]]; then
