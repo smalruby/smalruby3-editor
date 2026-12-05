@@ -204,7 +204,7 @@ case "$1" in
     esac ;;
   inspect)
     case "$*" in
-      *'"/app"'*) if [ "$last" = c-app ]; then echo "$FAKE_WS"; else echo /somewhere/else; fi ;;
+      *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
       *Privileged*) echo "\${FAKE_PRIVILEGED:-false} [\${FAKE_CAPADD:-}]" ;;
       *Networks*) echo internal-net ;;
@@ -254,6 +254,16 @@ test('devcontainer-verify-egress finds the app container of the workspace and pa
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /c-app/);
     assert.match(r.stdout, /TCP_DENIED/); // 人間が Remote Control のあとに見るログの案内
+});
+
+test('devcontainer-verify-egress finds the app container when Docker Desktop reports the mount under /host_mnt', () => {
+    const r = runHost({FAKE_SRC_PREFIX: '/host_mnt'});
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /c-app/);
+});
+
+test('devcontainer-verify-egress does not match a mount that only shares the workspace path as a suffix', () => {
+    assert.equal(runHost({FAKE_SRC_PREFIX: '/elsewhere'}).status, 1);
 });
 
 test('devcontainer-verify-egress fails when the app container is privileged or has NET_ADMIN', () => {
