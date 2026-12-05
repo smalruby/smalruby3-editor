@@ -504,6 +504,10 @@ devcontainer rebuild で消えるが、再ログインは数十秒で済む。
 Claude は自動アップデートしない。version 固定は IDE 側で features が install する
 最新版を build 時に決め打ちする扱い。
 
+利用の計測も送らない（`containerEnv` の **`DISABLE_TELEMETRY=1`**（Claude Code）・**`GH_TELEMETRY=0`**（gh））。
+宛先（datadoghq・`cafe.github.com`）は外への通信を絞るプロキシの許可の一覧に無く、送ると拒否のログが埋まる。
+devpod の agent の計測（`analytics.loft.rocks`）は、ホストの devpod の設定で止める（`devpod context set-options -o TELEMETRY=false`）。
+
 **マウントしないもの (全員)**: `~/.ssh`, `~/.aws`, `~/Documents`, `~/Downloads`,
 `~/Desktop`, `~/Library`, 他案件ディレクトリ、**`~/.claude/projects/`,
 `~/.claude/sessions/`, `~/.claude/history.jsonl`, `~/.claude/file-history/`,

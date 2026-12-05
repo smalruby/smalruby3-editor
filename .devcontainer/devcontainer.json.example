@@ -53,7 +53,13 @@
         // fullscreen レンダラが差分描画で全角セルを消し残し、行頭に前フレームの
         // 全角文字 (例: "こ") が残るアーティファクトが出る。毎フレーム全画面を
         // 描き直すことで解消する (Ctrl+L 相当を常時適用)。
-        "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "1"
+        "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "1",
+
+        // 利用の計測を送らない。外への通信を絞るプロキシで拒まれ、拒否のログを埋めるため
+        // (Claude Code は datadoghq、gh は cafe.github.com)。sentry.io (Claude Code の
+        // エラーの報告) は許可の一覧に残している。
+        "DISABLE_TELEMETRY": "1",
+        "GH_TELEMETRY": "0"
     },
 
     // 8601: dev server、8787: autopilot のモニター。app は外へ出られないネットワークにいて
