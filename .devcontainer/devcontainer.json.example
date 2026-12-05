@@ -59,7 +59,13 @@
         // (Claude Code は datadoghq、gh は cafe.github.com)。sentry.io (Claude Code の
         // エラーの報告) は許可の一覧に残している。
         "DISABLE_TELEMETRY": "1",
-        "GH_TELEMETRY": "0"
+        "GH_TELEMETRY": "0",
+        // コンテナの中の devpod の agent (ssh-server・credentials-server) の計測
+        // (analytics.loft.rocks)。ホストの devpod の TELEMETRY=false はコンテナの中には届かない。
+        "DEVPOD_DISABLE_TELEMETRY": "true",
+        // infra の worker が cdk synth を流すときの CDK の CLI の計測 (cdk-cli-telemetry)。
+        // お知らせの取得 (cli.cdk.dev-tools.aws.dev) は post-create.sh の ~/.cdk.json で止める。
+        "CDK_DISABLE_CLI_TELEMETRY": "true"
     },
 
     // 8601: dev server、8787: autopilot のモニター。app は外へ出られないネットワークにいて

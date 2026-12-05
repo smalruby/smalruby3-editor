@@ -25,6 +25,23 @@ if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
     echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
 fi
 
+# ----- 外へ出ない設定 (herdr・CDK) -----
+# 外への通信を絞るプロキシで拒まれる取得を、送る側で止める。すでにあるときは書きかえない。
+# - herdr (autopilot の worker の端末): 新しい版の確認 (herdr.dev/latest.json) と
+#   エージェントの判定の取得 (herdr.dev/agent-detection)。
+# - CDK の CLI (infra の cdk synth): お知らせの取得 (cli.cdk.dev-tools.aws.dev)。
+#   計測は containerEnv の CDK_DISABLE_CLI_TELEMETRY で止める。
+HERDR_CONFIG="${HOME}/.config/herdr/config.toml"
+if [ ! -f "${HERDR_CONFIG}" ]; then
+    mkdir -p "$(dirname "${HERDR_CONFIG}")"
+    printf '[update]\nversion_check = false\nmanifest_check = false\n' > "${HERDR_CONFIG}"
+    echo "post-create: wrote ${HERDR_CONFIG}"
+fi
+if [ ! -f "${HOME}/.cdk.json" ]; then
+    printf '{ "notices": false }\n' > "${HOME}/.cdk.json"
+    echo "post-create: wrote ${HOME}/.cdk.json"
+fi
+
 # ----- tmux セットアップ -----
 # .devcontainer/tmux.conf を ~/.tmux.conf にインストールし、
 # tpm (TMUX Plugin Manager) とプラグインをセットアップする。
