@@ -87,7 +87,7 @@ Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシ
 | `packages/scratch-gui/src/lib/prism-integer-values.js` | 構文木の整数をソースの文字列から読み直す。`@ruby/prism` は 2^31 以上の整数を 32 ビットの符号つきで読んで負にするため（上流が直るまでの回避）。2^53 を超える整数は、いちばん近い数（Scratch の数は浮動小数点数）にする |
 | `packages/scratch-gui/src/lib/ruby-parser.js` | prism-parser を高レベル API でラップ |
 | `packages/scratch-gui/src/lib/ruby-to-blocks-converter/prism-error-translator.js` | prism の文法のエラーを、日本語の手がかりの文に置きかえる |
-| `packages/scratch-gui/src/lib/ruby-to-blocks-converter/missing-end-finder.js` | `end` が足りないとき、どの行の `do` / `if` / `while` / `def` などに `end` が無いかを字下げから探す。prism はいちばん外の `do`（`when_flag_clicked do`）にエラーを付けるので、そのままだと子どもは中の `if` の `end` が抜けていることに気づけない。見つかったら、その行に「N 行目の `if` に合う `end` がありません。中の命令の後に、`if` の行と同じだけ左をあけて `end` を書きましょう。」を 1 つだけ出す（prism の `end` の不足のエラーは出さない）。見つからなければ prism のエラーをそのまま訳して出す |
+| `packages/scratch-gui/src/lib/ruby-to-blocks-converter/missing-end-finder.js` | `end` が足りないとき、どの行の `do` / `if` / `while` / `for` / `def` などに `end` が無いかを字下げから探す。prism はいちばん外の `do`（`when_flag_clicked do`）にエラーを付けるので、そのままだと子どもは中の `if` の `end` が抜けていることに気づけない。見つかったら、その行に「N 行目の `if` に合う `end` がありません。中の命令の後に、`if` の行と同じだけ左をあけて `end` を書きましょう。」を 1 つだけ出す（prism の `end` の不足のエラーは出さない）。見つからなければ prism のエラーをそのまま訳して出す |
 
 #### Monaco Editor 統合
 

@@ -36,6 +36,11 @@ describe('findMissingEnd', () => {
         expect(findMissingEnd('unless x\n  move(10)\n')).toEqual({ line: 1, column: 0, keyword: 'unless' });
     });
 
+    test('reads for, so the end of a for does not close the part around it', () => {
+        const code = 'when_flag_clicked do\n  for i in [1, 2]\n    move(i)\nend\n';
+        expect(findMissingEnd(code)).toEqual({ line: 2, column: 2, keyword: 'for' });
+    });
+
     test('does not take a modifier if or a one-line block as an opener', () => {
         const code = 'when_flag_clicked do\n  move(10) if x > 1\n  3.times do move(1) end\n  loop { move(1) }\n';
         expect(findMissingEnd(code)).toEqual({ line: 1, column: 18, keyword: 'do' });

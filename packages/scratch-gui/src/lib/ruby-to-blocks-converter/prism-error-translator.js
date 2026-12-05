@@ -250,6 +250,17 @@ const MISSING_END_PATTERNS = [
 const isMissingEndError = (errorMessage) => MISSING_END_PATTERNS.some((pattern) => pattern.test(errorMessage));
 
 /**
+ * The translator without i18n: the defaultMessage with its values (`{ LINE }`) filled.
+ * @param {object} message - The message descriptor.
+ * @param {object} [values] - The values of its placeholders.
+ * @returns {string} The message.
+ */
+const defaultTranslator = (message, values = {}) =>
+    message.defaultMessage.replace(/\{\s*(\w+)\s*\}/g, (placeholder, name) =>
+        Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : placeholder,
+    );
+
+/**
  * Translates Prism parser error messages using pattern matching.
  * Falls back to the original English message if no pattern matches.
  */
@@ -260,7 +271,7 @@ class PrismErrorTranslator {
      *   If not provided, uses defaultMessage directly.
      */
     constructor(translatorFn) {
-        this._translator = translatorFn || ((message) => message.defaultMessage);
+        this._translator = translatorFn || defaultTranslator;
     }
 
     /**

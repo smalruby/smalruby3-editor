@@ -1,7 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (find the opener whose end is missing, for a hint to children) ===
 
 // The keywords that open a part closed by `end` when they start a line.
-const KEYWORD_OPENER = /^(if|unless|while|until|case|def|class|module|begin)\b/;
+const KEYWORD_OPENER = /^(if|unless|while|until|for|case|def|class|module|begin)\b/;
 // A `do` (with its block parameters) at the end of a line.
 const DO_OPENER = /\bdo\s*(\|[^|]*\|)?\s*$/;
 // A part closed on its own line (`def foo; end`, `3.times do move(1) end`).
