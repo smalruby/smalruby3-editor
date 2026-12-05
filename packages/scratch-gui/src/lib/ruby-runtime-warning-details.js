@@ -42,18 +42,24 @@ const valueRow = (value, targets) => {
 /**
  * The lines the block was called from, the innermost first: the `def` of each method and the line
  * that called it, then the script (its hat). A frame without a line is left out, and the same line
- * twice in a row is told once.
+ * twice in a row is told once. When the VM kept only the innermost calls (a method that calls itself
+ * deeply), a row `{omitted: <count>}` stands between them and the script.
  * @param {object} snapshot - The snapshot.
  * @param {function(?string): ?number} lineOf - The line of a block in the Ruby as it was run.
  * @param {Array<string>} runLines - The lines of the Ruby as it was run.
- * @returns {Array<{code: string, line: number}>} The callers.
+ * @returns {Array<{code: string, line: number}|{omitted: number}>} The callers.
  */
 const callersOf = (snapshot, lineOf, runLines) => {
     const frames = [snapshot.topBlockId];
+    if (snapshot.callsOmitted > 0) frames.push({ omitted: snapshot.callsOmitted });
     for (const call of snapshot.calls || []) frames.push(call.blockId, call.definitionId);
     const callers = [];
-    for (const blockId of frames) {
-        const line = blockId ? lineOf(blockId) : null;
+    for (const frame of frames) {
+        if (frame && typeof frame === 'object') {
+            callers.push(frame);
+            continue;
+        }
+        const line = frame ? lineOf(frame) : null;
         const code = line && line <= runLines.length ? runLines[line - 1].trim() : '';
         if (!code) continue;
         const last = callers[callers.length - 1];

@@ -3,7 +3,13 @@ const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
 const sb3 = require('../../src/serialization/sb3');
 const RuntimeChecks = require('../../src/smalruby/runtime-checks');
-const { MAX_ITEMS, MAX_TEXT, MAX_VALUES, takeSnapshot } = require('../../src/smalruby/runtime-checks/snapshot');
+const {
+    MAX_CALLS,
+    MAX_ITEMS,
+    MAX_TEXT,
+    MAX_VALUES,
+    takeSnapshot,
+} = require('../../src/smalruby/runtime-checks/snapshot');
 
 const LONG_TEXT = 'x'.repeat(100);
 const MANY_ITEMS = Array.from({ length: 15 }, (_, i) => String(i + 1));
@@ -170,6 +176,7 @@ test('snapshot: the values of the expression and the calls, taken while the bloc
             { kind: 'variable', id: 'shotsId', name: 'shots', value: '0', truncated: false },
         ],
         calls: [{ blockId: 'call', proccode: 'accuracy %s', definitionId: 'def' }],
+        callsOmitted: 0,
         topBlockId: 'hat',
     });
     const list = taken[1].snapshot.values[0];
@@ -266,5 +273,33 @@ test('takeSnapshot: the same variable is told once, and a broken block is skippe
     t.same(takeSnapshot({ blockId: 'add', target, thread: null }).values, [
         { kind: 'variable', id: 'v', name: 'v', value: 3, truncated: false },
     ]);
+    t.end();
+});
+
+test('takeSnapshot: a method that calls itself deeply keeps only the innermost calls', (t) => {
+    const blocks = {
+        def: { id: 'def', opcode: 'procedures_definition', inputs: {}, fields: {} },
+        here: { id: 'here', opcode: 'operator_divide', inputs: {}, fields: {} },
+    };
+    const stack = [];
+    for (let i = 0; i < MAX_CALLS + 5; i++) {
+        blocks[`call${i}`] = {
+            id: `call${i}`,
+            opcode: 'procedures_call',
+            inputs: {},
+            fields: {},
+            mutation: { proccode: 'count down %s' },
+        };
+        stack.push(`call${i}`);
+    }
+    stack.push('here');
+    const container = { getBlock: (id) => blocks[id], getProcedureDefinition: () => 'def' };
+    const target = { blocks: container, lookupVariableById: () => null };
+    const thread = { stack, blockContainer: container, topBlock: 'hat', getParam: () => null };
+    const snapshot = takeSnapshot({ blockId: 'here', target, thread });
+    t.equal(snapshot.calls.length, MAX_CALLS);
+    t.equal(snapshot.callsOmitted, 5);
+    t.equal(snapshot.calls[0].blockId, 'call5');
+    t.equal(snapshot.calls[MAX_CALLS - 1].blockId, `call${MAX_CALLS + 4}`);
     t.end();
 });

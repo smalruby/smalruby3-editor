@@ -69,6 +69,12 @@ const messages = defineMessages({
         description:
             'The value of a list in the values of a runtime warning of the Ruby tab, such as "[1, 2] (2 items)"',
     },
+    callersOmitted: {
+        id: 'gui.rubyRuntimeWarnings.callersOmitted',
+        defaultMessage: '… {count} more calls',
+        description:
+            'In the methods a runtime warning of the Ruby tab was called from, the outer calls left out when a method called itself many times',
+    },
     callerAt: {
         id: 'gui.rubyRuntimeWarnings.callerAt',
         defaultMessage: '{code}  line {line}',
@@ -132,8 +138,13 @@ const WarningDetails = ({ details }) => {
                 <React.Fragment>
                     <div className={styles.detailsTitle}>{intl.formatMessage(messages.callers)}</div>
                     <ol className={styles.callers}>
-                        {details.callers.map(({ code, line }) => (
-                            <li key={`${line}:${code}`}>{intl.formatMessage(messages.callerAt, { code, line })}</li>
+                        {/* A method that calls itself has the same line more than once: key by the place. */}
+                        {details.callers.map(({ code, line, omitted }, index) => (
+                            <li key={index}>
+                                {omitted
+                                    ? intl.formatMessage(messages.callersOmitted, { count: omitted })
+                                    : intl.formatMessage(messages.callerAt, { code, line })}
+                            </li>
                         ))}
                     </ol>
                 </React.Fragment>
@@ -151,7 +162,10 @@ const DETAILS_SHAPE = PropTypes.shape({
         }),
     ).isRequired,
     callers: PropTypes.arrayOf(
-        PropTypes.shape({ code: PropTypes.string.isRequired, line: PropTypes.number.isRequired }),
+        PropTypes.oneOfType([
+            PropTypes.shape({ code: PropTypes.string.isRequired, line: PropTypes.number.isRequired }),
+            PropTypes.shape({ omitted: PropTypes.number.isRequired }),
+        ]),
     ).isRequired,
 });
 

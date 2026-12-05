@@ -9,6 +9,8 @@ const MAX_VALUES = 8;
 const MAX_ITEMS = 10;
 /** The most letters of a text a snapshot keeps (the first ones). */
 const MAX_TEXT = 40;
+/** The most calls a snapshot keeps (the innermost ones): a method that calls itself can go deep. */
+const MAX_CALLS = 10;
 
 const ARGUMENT_REPORTERS = new Set(['argument_reporter_string_number', 'argument_reporter_boolean']);
 
@@ -86,7 +88,7 @@ const valuesOf = (blocks, blockId, target, thread) => {
  * now (a call block there is still reading its arguments, so it is not called yet).
  * @param {object} blocks - The blocks of the thread.
  * @param {?object} thread - The thread.
- * @returns {Array<object>} `{blockId, proccode, definitionId}` of each call.
+ * @returns {Array<object>} `{blockId, proccode, definitionId}` of each call, all of them.
  */
 const callsOf = (blocks, thread) => {
     const stack = (thread && thread.stack) || [];
@@ -108,16 +110,22 @@ const callsOf = (blocks, thread) => {
  * @param {string} where.blockId - The id of the block that broke the check.
  * @param {object} where.target - The target it runs on.
  * @param {?object} where.thread - The thread it runs in.
- * @returns {{values: Array<object>, calls: Array<object>, topBlockId: ?string}} The snapshot.
+ * @returns {{values: Array<object>, calls: Array<object>, callsOmitted: number, topBlockId: ?string}} The
+ *     snapshot: `calls` keeps the innermost `MAX_CALLS`, and `callsOmitted` tells how many outer ones
+ *     were left out.
  */
 const takeSnapshot = ({ blockId, target, thread }) => {
     const blocks = (thread && thread.blockContainer) || (target && target.blocks);
-    if (!blocks || !target) return { values: [], calls: [], topBlockId: null };
+    if (!blocks || !target) return { values: [], calls: [], callsOmitted: 0, topBlockId: null };
+    const calls = callsOf(blocks, thread);
+    // Keep the innermost calls: they are where the warning was told.
+    const callsOmitted = Math.max(0, calls.length - MAX_CALLS);
     return {
         values: valuesOf(blocks, blockId, target, thread),
-        calls: callsOf(blocks, thread),
+        calls: calls.slice(callsOmitted),
+        callsOmitted,
         topBlockId: (thread && thread.topBlock) || null,
     };
 };
 
-module.exports = { MAX_ITEMS, MAX_TEXT, MAX_VALUES, takeSnapshot };
+module.exports = { MAX_CALLS, MAX_ITEMS, MAX_TEXT, MAX_VALUES, takeSnapshot };

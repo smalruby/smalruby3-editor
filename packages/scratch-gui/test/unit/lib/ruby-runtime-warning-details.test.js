@@ -131,6 +131,40 @@ describe('runtimeWarningDetails', () => {
         expect(runtimeWarningDetails(null, options)).toBeNull();
     });
 
+    test('puts the calls the VM left out between the kept ones and the script', () => {
+        const runLines = [
+            'def count_down(n)',
+            '  count_down(n - 1)',
+            'end',
+            'when_flag_clicked do',
+            '  count_down(20)',
+            'end',
+        ];
+        const lines = { top: 4, def: 1, inner: 2 };
+        const snapshot = {
+            values: [],
+            calls: [
+                { blockId: 'inner', proccode: 'count_down %s', definitionId: 'def' },
+                { blockId: 'inner', proccode: 'count_down %s', definitionId: 'def' },
+            ],
+            callsOmitted: 9,
+            topBlockId: 'top',
+        };
+        const details = runtimeWarningDetails(snapshot, {
+            lineOf: (id) => lines[id] || null,
+            runLines,
+            targets: { target: sprite, stage },
+        });
+        expect(details.callers).toEqual([
+            { code: 'def count_down(n)', line: 1 },
+            { code: 'count_down(n - 1)', line: 2 },
+            { code: 'def count_down(n)', line: 1 },
+            { code: 'count_down(n - 1)', line: 2 },
+            { omitted: 9 },
+            { code: 'when_flag_clicked do', line: 4 },
+        ]);
+    });
+
     test('leaves out a caller without a line, and a line told twice in a row', () => {
         const runLines = ['when_flag_clicked do', '  foo', 'end'];
         const lines = { top: 1, call: 2, def: null };

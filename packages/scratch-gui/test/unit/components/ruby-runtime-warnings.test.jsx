@@ -139,6 +139,37 @@ describe('RubyRuntimeWarnings', () => {
         expect(container.querySelector('[data-testid="ruby-runtime-warning-details"]')).toBeNull();
     });
 
+    test('tells the calls left out of a method that calls itself, and keys the same line twice', () => {
+        const row = {
+            ...ROWS[0],
+            details: {
+                values: [],
+                callers: [
+                    { code: 'def count_down(n)', line: 1 },
+                    { code: 'count_down(n - 1)', line: 3 },
+                    { code: 'def count_down(n)', line: 1 },
+                    { omitted: 12 },
+                    { code: 'when_flag_clicked do', line: 6 },
+                ],
+            },
+        };
+        const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const { container } = renderPanel([row]);
+        fireEvent.click(container.querySelector('[data-testid="ruby-runtime-warning-values"]'));
+        const callers = [...container.querySelectorAll('[data-testid="ruby-runtime-warning-details"] li')].map(
+            (li) => li.textContent,
+        );
+        expect(callers).toEqual([
+            'def count_down(n)　1 行',
+            'count_down(n - 1)　3 行',
+            'def count_down(n)　1 行',
+            '… ほかに 12 回の呼び出し',
+            'when_flag_clicked do　6 行',
+        ]);
+        expect(errors).not.toHaveBeenCalled();
+        errors.mockRestore();
+    });
+
     test('grows to the tall panel while the values of a row are open', () => {
         const row = { ...ROWS[0], details: { values: [], callers: [{ code: 'when_flag_clicked do', line: 1 }] } };
         expect(isTallPanel([row], [])).toBe(false);
