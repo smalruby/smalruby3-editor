@@ -119,6 +119,12 @@ const messages = {
             '\nDelete retry, and repeat the commands with a loop that stops with its condition (e.g. until x > 3 ... end).',
         id: 'gui.smalruby3.prismError.invalidRetry',
     },
+    missingEndAt: {
+        defaultMessage:
+            'The `{ KEYWORD }` on line { LINE } has no `end`.' +
+            '\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
+        id: 'gui.smalruby3.prismError.missingEndAt',
+    },
     unexpectedLocalVariableOrMethod: {
         defaultMessage:
             'Unexpected variable or method found where the code should have ended.\nCheck for missing `end` or extra statements.',
@@ -229,6 +235,20 @@ const rules = [
     },
 ];
 
+// The messages of prism that say an `end` (of a `do`, an `if`, a `def`…) is missing.
+const MISSING_END_PATTERNS = [
+    /^expected a block beginning with `do` to end with `end`$/,
+    /^expected an `end` to close the /,
+    /^unexpected end-of-input, assuming it is closing the parent/,
+];
+
+/**
+ * Whether a message of prism says that an `end` is missing.
+ * @param {string} errorMessage - The original English error message from prism.
+ * @returns {boolean} True for the messages of a missing `end`.
+ */
+const isMissingEndError = (errorMessage) => MISSING_END_PATTERNS.some((pattern) => pattern.test(errorMessage));
+
 /**
  * Translates Prism parser error messages using pattern matching.
  * Falls back to the original English message if no pattern matches.
@@ -266,6 +286,17 @@ class PrismErrorTranslator {
         }
         return errorMessage;
     }
+
+    /**
+     * The hint for an `end` that is missing, on the line of its opener.
+     * @param {number} line - The line of the opener (from 1).
+     * @param {string} keyword - The keyword of the opener (`do`, `if`…).
+     * @returns {string} The translated message.
+     */
+    missingEndAt(line, keyword) {
+        return this._translator(messages.missingEndAt, { LINE: line, KEYWORD: keyword });
+    }
 }
 
+export { isMissingEndError };
 export default PrismErrorTranslator;

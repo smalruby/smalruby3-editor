@@ -1553,6 +1553,8 @@ export default {
         '`|` がたりません。\n`|` をついかしてブロックのひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseParams':
         '`)` がたりません。\n`)` をついかしてひきすうのていぎをとじてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードがおわるべきばしょに、へんすうやメソッドがあります。\n`end` のふそくや、よぶんなめいれいがないかかくにんしてください。',
     'gui.smalruby3.prismError.invalidBreak':

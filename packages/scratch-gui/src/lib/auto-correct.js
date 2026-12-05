@@ -35,6 +35,14 @@ const EXTRA_SYMBOL_MAP = {
     '\u2212': '-', // − minus sign
 };
 
+// The Japanese comma and period, typed with an IME in place of `,` and `.`
+// (`go_to([10、 20])`, `x。to_s`). Only in Ruby: in the Japanese tab they are
+// its punctuation (`ずつ増やしながら、繰り返す:`).
+const JAPANESE_PUNCTUATION_MAP = {
+    '\u3001': ',', // 、 ideographic comma
+    '\u3002': '.', // 。 ideographic full stop
+};
+
 // The remainder operator as the Japanese tab writes it.
 const JAPANESE_REMAINDER = '\uFF05';
 
@@ -62,6 +70,7 @@ const buildPattern = (settings) => {
         parts.push('\u201C\u201D'); // "" smart double quotes
         parts.push('\u2018\u2019'); // '' smart single quotes
         parts.push('\u2212'); // − minus sign
+        parts.push('\u3001\u3002'); // 、。 Japanese comma and period
     }
     if (settings.fullwidthSpace) {
         parts.push('\u3000'); // ideographic space
@@ -111,6 +120,11 @@ const replaceChar = (ch, settings) => {
     // Extra symbols (smart quotes, minus sign, etc.)
     if (settings.fullwidthSymbols && EXTRA_SYMBOL_MAP[ch]) {
         return EXTRA_SYMBOL_MAP[ch];
+    }
+
+    // The Japanese comma and period
+    if (settings.fullwidthSymbols && JAPANESE_PUNCTUATION_MAP[ch]) {
+        return JAPANESE_PUNCTUATION_MAP[ch];
     }
 
     return ch;
@@ -271,8 +285,9 @@ const isInString = (index, regions) => {
 /**
  * Apply fullwidth-to-halfwidth auto-correction to Ruby source code (or the
  * Japanese tab's code). What is written in a string or a comment stays as it
- * is: it is what is shown or meant, as `"こんにちは！"` (Issue #2621). So does
- * the `％` of the Japanese tab.
+ * is: it is what is shown or meant, as `"こんにちは！"` (Issue #2621). So do
+ * the `％`, `、` and `。` of the Japanese tab. In Ruby, `、` and `。` become
+ * `,` and `.` with the full-width symbols.
  * @param {string} code - The Ruby source code.
  * @param {object} settings - The auto-correct settings.
  * @param {object} [options] - How the source is read (see `findRegions`).
@@ -294,6 +309,11 @@ const autoCorrect = (code, settings, options = {}) => {
         // The Japanese tab writes the remainder as `％` (docs/smalruby-dncl-spec.ja.md),
         // so it stays as it is, not to go back and forth (Issue #2557, B17-1).
         if (options.japanese && match === JAPANESE_REMAINDER) {
+            return match;
+        }
+
+        // `、` and `。` are the Japanese tab's punctuation.
+        if (options.japanese && JAPANESE_PUNCTUATION_MAP[match]) {
             return match;
         }
 
