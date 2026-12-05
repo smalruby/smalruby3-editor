@@ -81,9 +81,9 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
     // 一時停止 / 再開はどちらか 1 つだけ見せる
     assert.match(MONITOR_HTML, /getElementById\('pause'\)\.hidden = Boolean\(d\.paused\)/);
     assert.match(MONITOR_HTML, /getElementById\('resume'\)\.hidden = !d\.paused/);
-    // 名前の付いた計り（Claude・GitHub API）と worker の数
+    // 名前の付いた小さな札（worker・Claude・API）で 1 行に収める（#2935）
     assert.match(MONITOR_HTML, /<span class="svcname">Claude<\/span>/);
-    assert.match(MONITOR_HTML, /<span class="svcname">GitHub API<\/span>/);
+    assert.match(MONITOR_HTML, /<span class="svcname">API<\/span>/);
     assert.match(MONITOR_HTML, /<span class="svcname">worker<\/span>/);
     // [hidden] は .ibtn の display より強くする（一時停止と再開が両方出ない）
     assert.match(MONITOR_HTML, /\[hidden\] \{ display: none !important; \}/);
@@ -106,17 +106,12 @@ test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォ
     assert.match(MONITOR_HTML, /else setTimeout\(applyBusy, 0\);/);
 });
 
-test('MONITOR_HTML: usage に更新からの経過（age）を併記し、据え置き中が分かる（#883）', () => {
-    // claudeUsage.updatedAt から経過秒を出す関数がある
-    assert.match(MONITOR_HTML, /function usageAge/);
-    assert.match(MONITOR_HTML, /u\.updatedAt/);
-    // renderUsage が age を描画する
-    assert.match(MONITOR_HTML, /usageAge\(/);
-    // 一定時間更新が無ければ薄く（stale クラス）表示して据え置きを示す
-    assert.match(MONITOR_HTML, /uage stale|stale/);
-    assert.match(MONITOR_HTML, /\.uage\b/);
-    // age の値は固定幅で予約し桁変化で揺れない
-    assert.match(MONITOR_HTML, /\.uageval/);
+test('MONITOR_HTML: usage の更新からの経過は札のツールチップに出し、据え置き中が分かる（#883 / #2935）', () => {
+    assert.match(MONITOR_HTML, /function usageChip/);
+    assert.match(MONITOR_HTML, /usageChip\(u, Date\.now\(\)\)/);
+    // 据え置き中は札の数字を薄くする
+    assert.match(MONITOR_HTML, /\.chipm\.stale b \{/);
+    assert.match(MONITOR_HTML, /el\.title = c\.title/);
 });
 
 test('MONITOR_HTML: アラート表示と check autopilot ショートカット', () => {
@@ -180,17 +175,11 @@ test('resetLabel: resetsAt（秒 epoch）を JST 表示に整形する（#935 �
     assert.equal(resetLabel('not-a-number'), '');
 });
 
-test('MONITOR_HTML: 使用率バーのホバーに制限リセット期限(JST)を表示（#935）', () => {
-    // usageBar が resetsAt を使って title にリセット期限を足す
-    assert.match(MONITOR_HTML, /function usageBar/);
-    assert.match(MONITOR_HTML, /w\.resetsAt/);
-    assert.match(MONITOR_HTML, /リセット /);
-    // バー本体（.ubar）と % テキスト（.upct）の両方に同じ title を付与する
-    const src = MONITOR_HTML.match(/function usageBar\([\s\S]*?\n\}/)[0];
-    const titleAttrs = src.match(/title="/g) || [];
-    assert.ok(titleAttrs.length >= 2, 'ubar と upct の両方に title を付与する');
-    // resetsAt が無い/無効なウィンドウでは既存の「—」表示を壊さない
-    assert.match(MONITOR_HTML, /class="umuted"/);
+test('MONITOR_HTML: 使用量の詳細の窓に制限リセット期限(JST)を表示（#935 / #2935）', () => {
+    // 札は 1 行に収めるため % だけ。リセット期限は印を押して出る詳細の窓（usagePopRow）に出す
+    assert.match(MONITOR_HTML, /function usagePopRow/);
+    assert.match(MONITOR_HTML, /resetLabel\(w\.resetsAt\)/);
+    assert.match(MONITOR_HTML, / にリセット/);
 });
 
 test('MONITOR_HTML: インライン script が構文的に妥当', () => {
@@ -200,22 +189,19 @@ test('MONITOR_HTML: インライン script が構文的に妥当', () => {
     assert.doesNotThrow(() => new Function(m[1]));
 });
 
-test('MONITOR_HTML: 上の行に Claude の使用量（名前・アイコン・細い棒）（#879 / #2404）', () => {
+test('MONITOR_HTML: 上の行に Claude の使用量（名前・アイコン・札）（#879 / #2404 / #2935）', () => {
     assert.match(MONITOR_HTML, /id="usage"/);
     // Claude アイコンはインライン SVG（外部リソース禁止・ロゴではない）
     assert.match(MONITOR_HTML, /USAGE_ICON\s*=\s*'<svg/);
     assert.match(MONITOR_HTML, /aria-label="Claude"/);
     // 外部の画像を読まない（見出しのアイコンは data URI の PNG なので許す・#2413）
     assert.doesNotMatch(MONITOR_HTML, /<img[^>]+src=["'](?!data:)/);
-    assert.match(MONITOR_HTML, /function usageBar/);
     assert.match(MONITOR_HTML, /function renderUsage/);
     assert.match(MONITOR_HTML, /d\.claudeUsage/);
     assert.match(MONITOR_HTML, /renderUsage\(d\)/);
-    // 残量僅少（>= 80%）で注意の色。ふだんは灰色（design-system.md §6）
-    assert.match(MONITOR_HTML, /pct >= 80/);
-    assert.match(MONITOR_HTML, /\.usage \.ubar > span \{[^}]*var\(--ap-usage-ok\)/);
-    assert.match(MONITOR_HTML, /\.usage \.ubar > span\.warn \{[^}]*var\(--ap-usage-warn\)/);
-    assert.match(MONITOR_HTML, /class="umuted"/);
+    // 残量僅少（>= 80%）で注意の色（札の数字）。ふだんは本文の色（design-system.md §6・#2935）
+    assert.match(MONITOR_HTML, />= 80/);
+    assert.match(MONITOR_HTML, /\.chipm\.warn b \{ color: var\(--ap-notice\); \}/);
     // GitHub API の残りも同じ形で出す
     assert.match(MONITOR_HTML, /function renderRate\(d\)/);
     assert.match(MONITOR_HTML, /minRemaining/);
