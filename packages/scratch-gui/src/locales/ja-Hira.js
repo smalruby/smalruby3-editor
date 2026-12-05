@@ -2692,4 +2692,10 @@ export default {
     'gui.commandList.category.lists': 'はいれつ',
     'gui.commandList.category.functions': 'かんすう',
     'gui.commandList.category.console': 'ひょうじとにゅうりょく',
+    'gui.commandList.category.motion': 'うごき',
+    'gui.commandList.category.looks': 'みため',
+    'gui.commandList.category.sound': 'おと',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': 'しらべる',
+    'gui.commandList.lessonNote': 'このチャレンジでつかうめいれいだけをだしています。',
 };

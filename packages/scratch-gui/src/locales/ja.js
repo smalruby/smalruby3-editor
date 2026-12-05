@@ -2633,4 +2633,10 @@ export default {
     'gui.commandList.category.lists': '配列',
     'gui.commandList.category.functions': '関数',
     'gui.commandList.category.console': '表示と入力',
+    'gui.commandList.category.motion': '動き',
+    'gui.commandList.category.looks': '見た目',
+    'gui.commandList.category.sound': '音',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': '調べる',
+    'gui.commandList.lessonNote': 'このチャレンジで使う命令だけを出しています。',
 };
