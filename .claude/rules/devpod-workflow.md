@@ -95,9 +95,10 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 ### 1. 初回 / `devpod delete` 後のセットアップ
 
 ```bash
-# 一度だけ: provider 登録
-brew install devpod
+# 一度だけ: devpod（v0.26 以上。下の「ホストの devpod」）を入れ、provider を登録して設定を 3 つ止める
 devpod provider add docker
+devpod context set-options -o SSH_AGENT_FORWARDING=false \
+    -o SSH_INJECT_GIT_CREDENTIALS=false -o SSH_INJECT_DOCKER_CREDENTIALS=false
 
 # 各 worktree で必要: devcontainer.json を個人用にカスタマイズ
 # 詳細は .devcontainer/README.md
@@ -106,6 +107,16 @@ cp .devcontainer/devcontainer.json.example .devcontainer/devcontainer.json
 
 # または対話的に: /devcontainer-setup スキル
 ```
+
+### ホストの devpod（版と設定）
+
+- **v0.26 以上を使う**。loft-sh/devpod の v0.6.x（`brew install devpod`・DevPod.app）は、compose の形で devcontainer.json の
+  `mounts` の `readonly` を捨てる。読むだけのはずのマウントが書けるようになり、コンテナからホストの `~/.gitconfig`・`~/.claude` を
+  書きかえられる（T14）。ほかに features + compose の build の不具合も 2 つある。人間は takaokouji/devpod（skevetter/devpod v0.26.3 を
+  土台に直した fork）を build してホストで使う。
+- **設定 `SSH_AGENT_FORWARDING`・`SSH_INJECT_GIT_CREDENTIALS`・`SSH_INJECT_DOCKER_CREDENTIALS` を `false` にする**（既定は `true`）。
+- `bin/devpod-up-checked` は、版が v0.26 より前か、3 つの設定のどれかが `false` でなければ止まる。詳細は `.devcontainer/README.md` の「ホストの devpod」。
+- devpod の不具合らしいものを見つけたら、人間に伝える（devpod の fork の保守はホストで行う）。
 
 ### 2. ホストシェルでの 1 行ルーチン
 
