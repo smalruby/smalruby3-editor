@@ -211,6 +211,36 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(anchor).toHaveAttribute('target', '_blank');
     });
 
+    test('the supplement confirmation is a dialog: question, domain, focus on Open, Esc closes only it (#3000)', () => {
+        const shared = sharedState({ sharedDetail: detail() });
+        renderCatalog(shared);
+        // The button carries the external link icon, not the「↗」character.
+        expect(byTestId('shared-detail-url').textContent).not.toContain('↗');
+        expect(byTestId('shared-detail-url').querySelector('[data-testid="classroom-external-link-icon"]'))
+            .toBeInTheDocument();
+
+        fireEvent.click(byTestId('shared-detail-url'));
+        const dialog = byTestId('shared-detail-url-confirm');
+        expect(dialog).toHaveAttribute('role', 'dialog');
+        expect(dialog.textContent).toContain('Open an external site?');
+        expect(dialog.textContent).toContain('The linked content is managed by the author.');
+        expect(dialog.textContent).not.toContain('↗');
+        expect(byTestId('shared-detail-url-open')).toHaveFocus();
+
+        fireEvent.keyDown(byTestId('shared-detail-url-open'), { key: 'Escape' });
+        expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
+        expect(byTestId('shared-catalog-detail')).toBeInTheDocument();
+        expect(shared.handleCloseSharedDetail).not.toHaveBeenCalled();
+
+        // Cancel closes it too; Open closes it after opening the new tab.
+        fireEvent.click(byTestId('shared-detail-url'));
+        fireEvent.click(byTestId('shared-detail-url-cancel'));
+        expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
+        fireEvent.click(byTestId('shared-detail-url'));
+        fireEvent.click(byTestId('shared-detail-url-open'));
+        expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
+    });
+
     test('shows the CC BY credit line on the detail', () => {
         renderCatalog(sharedState({
             sharedDetail: detail({ authorAffiliation: '島根県 公立中学校' }),

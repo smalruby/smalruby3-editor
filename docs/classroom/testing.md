@@ -411,9 +411,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-genai-{groupId}` | span | クラスカードの生成AI の札（「生成AI: Gemini」。使うときだけ） |
 | `classroom-class-menu-{groupId}` | button | クラスカードの ⋮（一覧は `classroom-class-menu-{groupId}-list`） |
 | `classroom-class-archive-{groupId}` | button (`role="menuitem"`) | ⋮ の「アーカイブ」（確認の小さな画面を開く） |
-| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認（Esc で閉じる） |
+| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認のダイアログ（Esc で閉じる） |
 | `classroom-class-archive-confirm-message` | p | その確認の説明 |
-| `classroom-class-archive-cancel` / `classroom-class-archive-confirm` | button | その確認の［アーカイブしない］（開いたときにフォーカス）/［アーカイブする］ |
+| `classroom-class-archive-cancel` / `classroom-class-archive-confirm` | button | その確認の［アーカイブしない］/［アーカイブする］（開いたときにフォーカス） |
 | `classroom-review-band` | section | 「確認が必要な課題」の帯（どの課題にも `unreturnedCount` が無いとき（古い API）・課題が無いときは出ない。数の無い課題（レッスンなど）は帯に出ない） |
 | `classroom-review-item-{classroomId}` | li | 帯の 1 件（クラス名・課題名・「返却していない {数}」） |
 | `classroom-review-open-{classroomId}` | button | 帯の［開く］（その課題の詳細を［メンバー］で開く＝返却する画面） |
@@ -452,7 +452,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-ai-url-change` | button | 「生徒が開くページを変える（いまは …）」。必須のチェックと同じ行の右。押すと URL の入力欄を出す（「その他」では出ず、最初から入力欄） |
 | `classroom-class-ai-url` | input | 生徒が開くページの URL（Gemini / ChatGPT は既定値入り） |
 | `classroom-class-ai-url-error` | span | URL の誤り（空・https 以外・18 歳以上限定サービス）。「試す」と同じ場所に出る |
-| `classroom-class-ai-try` | a | 「試す（別タブ）」（URL が正しいときだけ表示） |
+| `classroom-class-ai-try` | a | 「試す」＋外部リンクのアイコン（新しいタブ。URL が正しいときだけ表示） |
 | `classroom-class-ai-rubytee-row` | div | ルビティーの行 |
 | `classroom-class-ai-rubytee` | checkbox (`role="switch"`) | ルビティーのオン/オフ（既定オフ） |
 | `classroom-class-ai-rubytee-unsaved` | span | ルビティーの行の「未保存」の印 |
@@ -461,7 +461,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-ai-rubytee-conditions-toggle` | button | ［詳しく］/［閉じる］（`aria-expanded`）。条件の箇条書きを開く・畳む |
 | `classroom-class-ai-rubytee-conditions` | ul | ルビティーの条件の箇条書き（［詳しく］で開いたときだけ） |
 | `classroom-class-ai-rubytee-confirm` | checkbox | 「このクラスは上の条件を満たしています（必須）」。オンなのに未チェックだと保存できない。オフにすると外れる |
-| `classroom-class-ai-rubytee-terms` / `classroom-class-ai-rubytee-privacy` | a | 利用規約 / プライバシーポリシー（別タブ） |
+| `classroom-class-ai-rubytee-terms` / `classroom-class-ai-rubytee-privacy` | a | 利用規約 / プライバシーポリシー（新しいタブ・外部リンクのアイコン付き） |
 | `classroom-class-ai-rubytee-unconfirmed` | p | 確認の仕組みより前に有効にしたクラス（`rubytee.confirmed` が無い）の「まだ確認されていません」 |
 | `classroom-class-ai-preview` | aside | 「生徒の画面はこうなります」の見本（幅 1100px 未満では `display: none`） |
 | `classroom-class-ai-preview-consult` | span | 見本のコード画面の「AI に相談」の顔（生成AI を使うときだけ） |
@@ -570,8 +570,10 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行 |
 | `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字 |
 | `shared-detail-starter` | p | スターター付きの説明 |
-| `shared-detail-url` | button | 補足資料（テキストボタン＋「↗」。押すと確認を出す） |
-| `shared-detail-url-confirm` / `shared-detail-url-open` / `shared-detail-url-cancel` | span/a/button | 外部ドメイン名付き確認 →「開く ↗」（rel=noopener・新規タブ） |
+| `shared-detail-url` | button | 補足資料（テキストボタン＋外部リンクのアイコン。押すと確認のダイアログを出す） |
+| `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。Esc でダイアログだけ閉じる） |
+| `shared-detail-url-open` / `shared-detail-url-cancel` | a/button | そのダイアログの［開く］（外部リンクのアイコン付き・rel=noopener・新しいタブ・開いたときにフォーカス。押すとダイアログも閉じる）/［キャンセル］ |
+| `classroom-external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
 | `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
 | `shared-detail-report` | button (menuitem) | ⋮ の「通報」（他人の投稿のみ） |
 | `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | form/textarea/button/button | 通報の小さなダイアログ（ラベル「通報の理由」・必須）と［キャンセル］［通報する］ |

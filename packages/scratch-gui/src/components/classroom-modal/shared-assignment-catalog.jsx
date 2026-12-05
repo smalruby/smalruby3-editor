@@ -2,7 +2,7 @@
  * みんなの課題 catalog (EPIC #1066, S3): browse/filter the nationwide shared
  * assignment library, preview an item, import it into the current class, and
  * manage the caller's own posts (unlist / republish). Supplement URLs open
- * behind an explicit confirmation that names the external domain (D4).
+ * behind an explicit confirmation dialog that names the external domain (D4・#3000).
  *
  * The list and the detail are sub views of the board (#2789): ✕ at the top
  * left goes back, the only main button is［このクラスに取り込む］, and the rare
@@ -15,8 +15,10 @@ import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-ta
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ClassroomTab from './classroom-tab.jsx';
+import ExternalLinkIcon from './external-link-icon.jsx';
 import SharedAssignmentForm from './shared-assignment-form.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
@@ -74,6 +76,11 @@ const messages = defineMessages({
         defaultMessage: 'Reason for the report',
         description: 'Label of the reason field in the report dialog of a shared assignment',
         id: 'gui.classroom.shared.reportReasonLabel',
+    },
+    urlConfirmTitle: {
+        defaultMessage: 'Open an external site?',
+        description: 'Question of the dialog before opening the supplement URL of a shared assignment (D4)',
+        id: 'gui.classroom.shared.urlConfirmTitle',
     },
     reportTitle: {
         defaultMessage: 'Report this assignment?',
@@ -423,50 +430,14 @@ const SharedAssignmentDetail = ({
 
                 {detail.supplementUrl ? (
                     <div className={styles.sharedDetailUrlBlock}>
-                        {showUrlConfirm ? (
-                            <span className={styles.sharedDetailUrlConfirm} data-testid="shared-detail-url-confirm">
-                                <FormattedMessage
-                                    defaultMessage="Opens an external site ({domain}). Its content is managed by the author."
-                                    description="Confirmation before opening the supplement URL (D4)"
-                                    id="gui.classroom.shared.urlConfirm"
-                                    values={{ domain: urlDomain }}
-                                />
-                                <a
-                                    className={styles.textButton}
-                                    data-testid="shared-detail-url-open"
-                                    href={detail.supplementUrl}
-                                    rel="noopener noreferrer"
-                                    target="_blank"
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Open"
-                                        description="Open the supplement URL"
-                                        id="gui.classroom.shared.urlOpen"
-                                    />
-                                    <span aria-hidden="true">{'↗'}</span>
-                                </a>
-                                <ClassroomButton
-                                    dataTestId="shared-detail-url-cancel"
-                                    variant="text"
-                                    onClick={handleHideUrl}
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Cancel"
-                                        description="Cancel button of the share form"
-                                        id="gui.classroom.shared.cancel"
-                                    />
-                                </ClassroomButton>
-                            </span>
-                        ) : (
-                            <ClassroomButton dataTestId="shared-detail-url" variant="text" onClick={handleShowUrl}>
-                                <FormattedMessage
-                                    defaultMessage="Supplement material (lesson plan etc.)"
-                                    description="Button that reveals the supplement URL confirmation"
-                                    id="gui.classroom.shared.urlButton"
-                                />
-                                <span aria-hidden="true">{'↗'}</span>
-                            </ClassroomButton>
-                        )}
+                        <ClassroomButton dataTestId="shared-detail-url" variant="text" onClick={handleShowUrl}>
+                            <FormattedMessage
+                                defaultMessage="Supplement material (lesson plan etc.)"
+                                description="Button that reveals the supplement URL confirmation"
+                                id="gui.classroom.shared.urlButton"
+                            />
+                            <ExternalLinkIcon />
+                        </ClassroomButton>
                     </div>
                 ) : null}
 
@@ -492,6 +463,41 @@ const SharedAssignmentDetail = ({
             </div>
             {showReport && !reportSent ? (
                 <SharedReportDialog isLoading={isLoading} onCancel={handleCloseReport} onSend={handleSendReport} />
+            ) : null}
+            {/* 外のサイトへ出る確認はダイアログの形（#3000・D4）。開く先の名前を出し、［開く］で新しいタブに開く。 */}
+            {showUrlConfirm && detail.supplementUrl ? (
+                <ClassroomConfirmDialog
+                    cancelLabel={
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel button of the share form"
+                            id="gui.classroom.shared.cancel"
+                        />
+                    }
+                    cancelTestId="shared-detail-url-cancel"
+                    confirmHref={detail.supplementUrl}
+                    confirmLabel={
+                        <FormattedMessage
+                            defaultMessage="Open"
+                            description="Open the supplement URL"
+                            id="gui.classroom.shared.urlOpen"
+                        />
+                    }
+                    confirmTestId="shared-detail-url-open"
+                    testId="shared-detail-url-confirm"
+                    title={intl.formatMessage(messages.urlConfirmTitle)}
+                    onCancel={handleHideUrl}
+                    onConfirm={handleHideUrl}
+                >
+                    {urlDomain ? <p className={styles.sharedDetailUrlDomain}>{urlDomain}</p> : null}
+                    <p>
+                        <FormattedMessage
+                            defaultMessage="The linked content is managed by the author."
+                            description="Note in the dialog before opening the supplement URL of a shared assignment (D4)"
+                            id="gui.classroom.shared.urlConfirmNote"
+                        />
+                    </p>
+                </ClassroomConfirmDialog>
             ) : null}
         </TeacherSubView>
     );

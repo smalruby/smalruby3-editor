@@ -15,6 +15,7 @@ import {
     validateGenaiUrl,
 } from '../../lib/classroom-genai-settings.js';
 import styles from './class-ai-settings.css';
+import ExternalLinkIcon from './external-link-icon.jsx';
 
 // The condition lines follow each service's terms (checked for #1277; sources
 // are listed in the PR). Claude is not offered: its terms are 18+.
@@ -172,10 +173,11 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
             target="_blank"
         >
             <FormattedMessage
-                defaultMessage="Try (new tab)"
-                description="Link that opens the generative AI page in a new tab"
+                defaultMessage="Try"
+                description="Link that opens the generative AI page in a new tab (the external link icon follows)"
                 id="gui.classroom.classAi.try"
             />
+            <ExternalLinkIcon />
         </a>
     );
 
@@ -407,6 +409,7 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                             description="Link to Smalruby's terms of service, next to the Rubytee confirmation"
                                             id="gui.classroom.classAi.rubyteeTerms"
                                         />
+                                        <ExternalLinkIcon />
                                     </a>
                                     {' / '}
                                     <a
@@ -420,6 +423,7 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                             description="Link to Smalruby's privacy policy, next to the Rubytee confirmation"
                                             id="gui.classroom.classAi.rubyteePrivacy"
                                         />
+                                        <ExternalLinkIcon />
                                     </a>
                                 </span>
                             </div>
