@@ -316,8 +316,11 @@ test('Smalrubot S1 Blocks', (t) => {
     t.test('blocks keep the order of Smalrubot S1 and add the DC motor blocks', (st) => {
         const blocks = new SmalrubotS1Blocks(createMockRuntime());
         const info = blocks.getInfo();
-        // 通常モードのパレットに出るブロック（Studuino モードの部品のブロックは hideFromPalette）
-        const opcodes = info.blocks.filter((b) => !b.hideFromPalette).map((b) => b.opcode);
+        // 通常のブロック（役割で部品を指すもの）。部品のブロック（studuino*）は区切りのあとに続く（#2817）
+        const opcodes = info.blocks
+            .filter((b) => typeof b === 'object' && !b.opcode.startsWith('studuino'))
+            .map((b) => b.opcode);
+        st.equal(info.blocks[opcodes.length], '---', 'the part blocks follow a separator');
         st.same(opcodes, [
             'action',
             'actionAndStopAfter',
@@ -722,6 +725,140 @@ test('Smalrubot S1 Blocks', (t) => {
                 st.same(written, [], 'a sensor that is not assigned is not read');
                 st.end();
             });
+    });
+
+    t.test('part blocks: while connected in the normal mode, they write the firmware commands (M4)', (st) => {
+        const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
+        const written = connectWithRecordingWriter(blocks);
+        const before = blocks.getStuduinoPracticeState();
+        return Promise.resolve()
+            .then(() => blocks.studuinoDcMotorSpeed({ PORT: 'M2', SPEED: 300 }))
+            .then(() => blocks.studuinoDcMotorDirection({ PORT: 'M2', DIRECTION: 'reverse' }))
+            .then(() => blocks.studuinoDcMotorStop({ PORT: 'M1', MODE: 'brake' }))
+            .then(() => blocks.studuinoDcMotorStop({ PORT: 'M1', MODE: 'coast' }))
+            .then(() => blocks.studuinoServo({ PORT: 'D10', ANGLE: 45.4 }))
+            .then(() => blocks.studuinoLed({ PORT: 'A1', STATE: 'on' }))
+            .then(() => blocks.studuinoLed({ PORT: 'A1', STATE: 'off' }))
+            .then(() => {
+                st.same(written, [
+                    '!4201255.', // M2 speed (0-255, clamped)
+                    '!4301001.', // M2 reverse
+                    '!4300002.', // M1 brake
+                    '!4300003.', // M1 coast
+                    '!4405045.', // D10 servo
+                    '!5101001.', // A1 LED on
+                    '!5101000.', // A1 LED off
+                ]);
+                st.equal(blocks.smalrubot.armDegree, 45, 'the arm of the normal blocks is the same servo');
+                written.length = 0;
+                return blocks.studuinoLightSensor({ PORT: 'A6' });
+            })
+            .then((value) => {
+                st.equal(value, 77);
+                st.same(written, ['!6206000.']);
+                written.length = 0;
+                return blocks.studuinoIrPhotoreflector({ PORT: 'A5' });
+            })
+            .then((value) => {
+                st.equal(value, 77);
+                st.same(written, ['!6405000.']);
+                written.length = 0;
+                return blocks.studuinoTouchSensorPressed({ PORT: 'A2' });
+            })
+            .then((pressed) => {
+                st.equal(pressed, false, '77 is not 0 (released)');
+                st.same(written, ['!6102000.']);
+                st.same(blocks.getStuduinoPracticeState(), before, 'the practice board is not changed');
+                st.end();
+            });
+    });
+
+    t.test('part blocks: ports that are not assigned and commands the firmware lacks do nothing', (st) => {
+        const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
+        const written = connectWithRecordingWriter(blocks);
+        return Promise.resolve()
+            .then(() => blocks.studuinoLed({ PORT: 'A6', STATE: 'on' })) // A6 is the light sensor
+            .then(() => blocks.studuinoServo({ PORT: 'D9', ANGLE: 10 })) // nothing on D9
+            .then(() => blocks.studuinoBuzzerOn({ PORT: 'A0', PITCH: 440 }))
+            .then(() => blocks.studuinoTemperatureSensor({ PORT: 'A7' }))
+            .then((value) => {
+                st.equal(value, 0);
+                st.same(written, []);
+                st.end();
+            });
+    });
+
+    t.test('part blocks: a button is read with the touch sensor command (0 = pressed)', (st) => {
+        const runtime = createRecordingRuntime();
+        runtime.extensionStorage = { smalrubotS1: { version: 1, mode: 'normal', ports: { A3: 'push_switch' } } };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const written = connectWithRecordingWriter(blocks);
+        blocks.smalrubot.writer.write = (bytes) => {
+            written.push(new TextDecoder().decode(bytes));
+            blocks.smalrubot.sensorValues[3] = { value: '0', updatedAt: Number(new Date()) + 1000 };
+            return Promise.resolve();
+        };
+        return blocks.studuinoButtonPressed({ PORT: 'A3' }).then((pressed) => {
+            st.equal(pressed, true);
+            st.same(written, ['!6103000.']);
+            st.end();
+        });
+    });
+
+    t.test('part blocks: reserved servos move together on the real board', (st) => {
+        const runtime = createRecordingRuntime();
+        runtime.extensionStorage = {
+            smalrubotS1: { version: 1, mode: 'normal', ports: { D9: 'servo_motor', D10: 'servo_motor' } },
+        };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const written = connectWithRecordingWriter(blocks);
+        blocks.studuinoServoReserve({ PORT: 'D9', ANGLE: 10 });
+        blocks.studuinoServoReserve({ PORT: 'D10', ANGLE: 170 });
+        st.same(written, [], 'reserving does not move');
+        blocks.studuinoServoMoveReserved({});
+        const flush = () => new Promise((resolve) => setTimeout(resolve));
+        const util = createUtil();
+        let elapsed = 500;
+        return flush()
+            .then(() => {
+                st.same(written, ['!4404010.', '!4405170.']);
+                written.length = 0;
+                // M seconds: from the current angle little by little, and the same angle is not sent again
+                blocks.studuinoServoReserve({ PORT: 'D9', ANGLE: 50 });
+                blocks.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+                st.equal(util.yielded, 1);
+                util.stackFrame.studuinoMove.timer = { timeElapsed: () => elapsed };
+                blocks.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+                return flush();
+            })
+            .then(() => {
+                blocks.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+                elapsed = 1000;
+                blocks.studuinoServoMoveReservedIn({ SECS: 1 }, util);
+                return flush();
+            })
+            .then(() => {
+                st.same(written, ['!4404030.', '!4404050.']);
+                st.end();
+            });
+    });
+
+    t.test('part blocks: in the Studuino mode they drive the practice board even while connected', (st) => {
+        const runtime = createRecordingRuntime();
+        runtime.extensionStorage = { smalrubotS1: { version: 1, mode: 'studuino', ports: { A0: 'led' } } };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const written = connectWithRecordingWriter(blocks);
+        blocks.studuinoLed({ PORT: 'A0', STATE: 'on' });
+        st.same(written, []);
+        st.same(
+            blocks.getStuduinoPracticeState().ports.find((p) => p.port === 'A0'),
+            {
+                port: 'A0',
+                part: 'led',
+                on: true,
+            },
+        );
+        st.end();
     });
 
     t.test('practice board: LEDs turn on and off', (st) => {

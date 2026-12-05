@@ -2,9 +2,8 @@
  * Studuino モードの練習用の基板（#2355・S16）。
  *
  * Studuino モードの部品のブロックをブラウザで動かしたとき（ブロックやスクリプトをクリックしたとき・
- * 練習用の基板のパネルの［旗のスクリプトを試す］）に、命令を受けて状態を変える。実機（つないで動かす
- * ファームウェア）には送らない（部品のブロックは書きこんで動かすためのもので、ファームウェアのコマンドとは
- * 対応しないため）。
+ * 練習用の基板のパネルの［旗のスクリプトを試す］）に、命令を受けて状態を変える。通常モードで実機を
+ * つないでいるときは、部品のブロックは実機（studuino-parts-device.js）を動かし、この基板は動かさない（#2817・M4）。
  *
  * - ポートは入出力の設定（getStuduinoSettings）で割り当てたものだけを持つ。割り当てていないポートや、
  *   別の部品を割り当てたポートへの命令は何もしない（書きこみでは使えないブロックになるもの）。
@@ -291,24 +290,24 @@ class StuduinoModePracticeBoard {
 }
 
 /**
- * 部品のブロックの実行（opcode → 関数）。`ext` は拡張機能（`ext.studuinoPractice` が練習用の基板）。
- * 値のブロックの戻り値は、Studuino で動かしたときと同じ型（数・真偽）にする。
+ * 部品のブロックの実行（opcode → 関数）。`board` は部品を動かす相手で、練習用の基板（このファイル）か、
+ * つないだ実機（studuino-parts-device.js）。どちらも同じ名前のメソッドを持つ（#2817・M4）。
+ * 値のブロックの戻り値は、Studuino で動かしたときと同じ型（数・真偽。実機は Promise）にする。
  * ここに無い opcode は何もしない（値のブロックは 0 / 偽）。
  */
-const PRACTICE_HANDLERS = {
-    studuinoDcMotorSpeed: (ext, args) => ext.studuinoPractice.dcMotorSpeed(args.PORT, Cast.toNumber(args.SPEED)),
-    studuinoDcMotorDirection: (ext, args) => ext.studuinoPractice.dcMotorDirection(args.PORT, args.DIRECTION),
-    studuinoDcMotorStop: (ext, args) => ext.studuinoPractice.dcMotorStop(args.PORT, args.MODE),
-    studuinoServo: (ext, args) => ext.studuinoPractice.servo(args.PORT, Cast.toNumber(args.ANGLE)),
+const PART_HANDLERS = {
+    studuinoDcMotorSpeed: (board, args) => board.dcMotorSpeed(args.PORT, Cast.toNumber(args.SPEED)),
+    studuinoDcMotorDirection: (board, args) => board.dcMotorDirection(args.PORT, args.DIRECTION),
+    studuinoDcMotorStop: (board, args) => board.dcMotorStop(args.PORT, args.MODE),
+    studuinoServo: (board, args) => board.servo(args.PORT, Cast.toNumber(args.ANGLE)),
     // 角度を予約する・予約したサーボモーターをまとめて動かす（#2352）
-    studuinoServoReserve: (ext, args) => ext.studuinoPractice.reserveServo(args.PORT, Cast.toNumber(args.ANGLE)),
-    studuinoServoMoveReserved: (ext) => {
-        const reservations = ext.studuinoPractice.takeReservations();
-        Object.keys(reservations).forEach((port) => ext.studuinoPractice.servo(port, reservations[port]));
+    studuinoServoReserve: (board, args) => board.reserveServo(args.PORT, Cast.toNumber(args.ANGLE)),
+    studuinoServoMoveReserved: (board) => {
+        const reservations = board.takeReservations();
+        Object.keys(reservations).forEach((port) => board.servo(port, reservations[port]));
     },
     // M 秒で動かす: いまの角度から予約の角度へ、たった時間の割合で近づける（Studuino IR と同じ直線）
-    studuinoServoMoveReservedIn: (ext, args, util) => {
-        const board = ext.studuinoPractice;
+    studuinoServoMoveReservedIn: (board, args, util) => {
         // util が無い呼び方（テストなど）では待たずに動かす
         const frame = util ? util.stackFrame : {};
         if (!frame.studuinoMove) {
@@ -338,21 +337,33 @@ const PRACTICE_HANDLERS = {
         });
         if (ratio < 1) util.yield();
     },
-    studuinoLed: (ext, args) => ext.studuinoPractice.led(args.PORT, args.STATE),
-    studuinoBuzzerOn: (ext, args) => ext.studuinoPractice.buzzerOn(args.PORT, Cast.toNumber(args.PITCH)),
-    studuinoBuzzerOff: (ext, args) => ext.studuinoPractice.buzzerOff(args.PORT),
-    studuinoLightSensor: (ext, args) => ext.studuinoPractice.readSensor(args.PORT, 'light_sensor'),
-    studuinoSoundSensor: (ext, args) => ext.studuinoPractice.readSensor(args.PORT, 'sound_sensor'),
-    studuinoIrPhotoreflector: (ext, args) => ext.studuinoPractice.readSensor(args.PORT, 'ir_photoreflector'),
-    studuinoTemperatureSensor: (ext, args) => ext.studuinoPractice.readSensor(args.PORT, 'temperature_sensor'),
-    studuinoTouchSensorPressed: (ext, args) => ext.studuinoPractice.readButton(args.PORT, 'touch_sensor'),
-    studuinoButtonPressed: (ext, args) => ext.studuinoPractice.readButton(args.PORT, 'push_switch'),
+    studuinoLed: (board, args) => board.led(args.PORT, args.STATE),
+    studuinoBuzzerOn: (board, args) => board.buzzerOn(args.PORT, Cast.toNumber(args.PITCH)),
+    studuinoBuzzerOff: (board, args) => board.buzzerOff(args.PORT),
+    studuinoLightSensor: (board, args) => board.readSensor(args.PORT, 'light_sensor'),
+    studuinoSoundSensor: (board, args) => board.readSensor(args.PORT, 'sound_sensor'),
+    studuinoIrPhotoreflector: (board, args) => board.readSensor(args.PORT, 'ir_photoreflector'),
+    studuinoTemperatureSensor: (board, args) => board.readSensor(args.PORT, 'temperature_sensor'),
+    studuinoTouchSensorPressed: (board, args) => board.readButton(args.PORT, 'touch_sensor'),
+    studuinoButtonPressed: (board, args) => board.readButton(args.PORT, 'push_switch'),
 };
+
+/**
+ * 練習用の基板を動かす部品のブロックの実行（opcode → 関数）。`ext` は拡張機能（`ext.studuinoPractice` が練習用の基板）。
+ */
+const PRACTICE_HANDLERS = Object.fromEntries(
+    Object.entries(PART_HANDLERS).map(([opcode, handler]) => [
+        opcode,
+        (ext, args, util) => handler(ext.studuinoPractice, args, util),
+    ]),
+);
 
 module.exports = StuduinoModePracticeBoard;
 module.exports.PRACTICE_HANDLERS = PRACTICE_HANDLERS;
+module.exports.PART_HANDLERS = PART_HANDLERS;
 module.exports.clampRound = clampRound;
 module.exports.ANALOG_RANGE = ANALOG_RANGE;
 module.exports.DC_MOTOR_SPEED_RANGE = DC_MOTOR_SPEED_RANGE;
 module.exports.SERVO_RANGE = SERVO_RANGE;
 module.exports.BUZZER_PITCH_RANGE = BUZZER_PITCH_RANGE;
+module.exports.DEFAULT_SERVO_DEGREE = DEFAULT_SERVO_DEGREE;

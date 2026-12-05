@@ -43,9 +43,8 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 - **ブロックは 1 組**。ポートを選べる部品のブロックは、どちらの動かし方でも使う（通常モードで動かすときに
   ファームウェアのコマンドで足りるかは、部品のブロックの sub-issue で確かめる）。書きこまないと動かないものだけ、
   Studuino モードのときにパレットに出す。
-  - **第 1 弾ではまだ**: 部品のブロック（`studuino-blocks.js`）は Studuino モード専用で、通常モードのパレットには
-    出ない（`hideFromPalette`）。押しても Studuino モードの練習用の基板だけが動き、つないだ実機には届かない。
-    速さも、通常のブロックは %（0〜100）、部品のブロックは 0〜255 の 2 通りある。後の Issue でそろえる。
+  - **実装**: 部品のブロック（`studuino-blocks.js`）は通常モードのパレットにも出し、つないだ実機を動かす
+    （「部品のブロックをつないで動かすとき」）。速さの単位は、部品のブロックが 0〜255・通常のブロックが %。
 - **ポートの設定は 1 つ**（動かし方にかかわらず）。既定は教科書のロボットカーの配線。いまのブロック
   （ポートが決まっているもの）もこの設定を使い、練習用の基板も同じ設定で表示する。
   - **実装**: 通常のブロック（左の LED・アーム・光センサーなど、役割で部品を指すもの）は、入出力の設定で
@@ -198,13 +197,38 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
   部品とポートが分かる形で出す（S2）。
   割り当てが無いときは、空の値の項目（部品の名前だけ）を 1 つ出す（そのブロックは構文木の生成で使えないブロックになる）。
 - タッチセンサーとボタンは**真偽のブロック**（`もし <タッチセンサー (A2) が押された> なら` と書ける）。本家は丸い値のブロック（0 / 1）。
-- **通常モードのパレットには出さない**（E5）。VM のブロックの定義は `hideFromPalette: true` で、Studuino モードのパレットが
-  アーテックロボのカテゴリ（先頭の［入出力の設定］ボタンの下）に、**割り当てた部品のブロックだけ**を、その部品の最初のポートを
-  選んだ形で並べる（予約したサーボモーターを動かすブロックはポートを持たないので、そのまま並べる）。
+- **通常モードのパレットにも出す**（M4）。VM のブロックの定義は、割り当てた部品のブロックだけを出し（ほかは `hideFromPalette: true`）、
+  [ポート] の既定はその部品の最初のポート。通常のブロックのあとに区切りを入れて並べ、入出力の設定を変えると並べ直す。
+  Studuino モードのパレットは拡張機能のカテゴリを出さず、アーテックロボのカテゴリ（先頭の［入出力の設定］ボタンの下）に、
+  **割り当てた部品のブロックだけ**を、その部品の最初のポートを選んだ形で並べる（予約したサーボモーターを動かすブロックはポートを持たないので、そのまま並べる）。
 - パレットに並べるときの値: DC モーターの速さ 100（ライブラリの 0〜255）、サーボモーター 90 度、ブザー 440 Hz、
   向き = 正転、止め方 = ブレーキ、LED = オン、秒 = 1。
 - **ブラウザで動かすと、Studuino モードの練習用の基板が動く**（S16。下の「練習用の基板で試す」）。緑の旗は書きこみのまま（S13）。
+  通常モードで実機をつないでいるときは、つないだ実機が動く（下）。
 - 加速度センサー（I2C・A4/A5）・カラーセンサー・赤外線リモコンは第 1 弾では扱わない。
+
+### 部品のブロックをつないで動かすとき（M4）
+
+通常モードで Studuino（ファームウェア）をつないでいるときは、部品のブロックはつないだ実機を動かす
+（`studuino-parts-device.js`）。つないでいないとき・Studuino モードのときは、Studuino モードの練習用の基板を動かす。
+入出力の設定で割り当てたポートだけを動かし、割り当てていないポートへの命令は何もしない。
+
+| ブロック | ファームウェアのコマンド |
+|---|---|
+| DC モーターの速さ | `dc_motor_power`（!42。0〜255 をそのまま） |
+| DC モーターの正転・逆転、ブレーキ・惰性 | `dc_motor_control`（!43。0 = 正転・1 = 逆転・2 = ブレーキ・3 = 惰性） |
+| サーボモーター・予約したサーボモーターを動かす | `servo_motor`（!44）。M 秒で動かすときは練習用の基板と同じく少しずつ送る（同じ角度は送り直さない） |
+| LED | `led`（!51） |
+| 光センサー・音センサー・赤外線センサー | `get_light_sensor_value`（!62）・`get_sound_sensor_value`（!63）・`get_ir_photoreflector_value`（!64） |
+| タッチセンサー・ボタン | `get_touch_sensor_value`（!61。0 = 押した）。ボタンもライブラリの読み方が同じなので、このコマンドで読む |
+| ブザー・温度センサー | **ファームウェアにコマンドが無い**ので、つないだ実機では何もしない（温度センサーは 0）。書きこめば動く |
+
+- **速さの単位**: 部品のブロックの速さは、どちらの動かし方でもライブラリの 0〜255（書きこみ・Ruby・練習用の基板と同じ）。
+  通常のブロック（「左のモーターの速さを (n) % にする」など）は % のまま。部品のブロックは Studuino のライブラリと
+  1 対 1 に対応させ、通常のブロックはロボットカーの使いやすさを優先するため、ブロックの組ごとに単位を決めている
+  （作品の値も変わらない）。
+- サーボモーターがアームと同じポートなら、通常のブロックのアームの角度もそろえる。
+- ブザーと温度センサーをつないで動かすには、ファームウェアにコマンドを足す必要がある（後の作業）。
 
 ### 標準のブロック（Scratch のブロックをそのまま使う）
 
@@ -974,7 +998,9 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/containers/studuino-unusable-blocks.jsx` — 印と「使えないブロックが n 個あります」
 - `packages/scratch-gui/src/containers/studuino-mode-switch-dialog.jsx` / `components/studuino-mode-switch-dialog/` — 切り替えられないときのダイアログ
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
-- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックをブラウザで動かす関数（`PRACTICE_HANDLERS`）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックの実行（相手の基板に依らない `PART_HANDLERS` と、練習用の基板を動かす `PRACTICE_HANDLERS`）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-device.js` — 通常モードでつないだ実機を部品のブロックで動かす（ファームウェアのコマンドに変える・M4）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/firmware-ports.js` — ファームウェアのピンの番号と DC モーターの回し方の値（通常のブロックと部品のブロックで共有）
 - `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` / `src/containers/studuino-practice-board.jsx` — Studuino モードの練習用の基板のパネルと［旗のスクリプトを試す］
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings.js` — 状態とポートの設定（保存の形・読みこみの直し・`runtime.extensionStorage` の読み書き・イベント `STUDUINO_SETTINGS_CHANGED`）
 - `packages/scratch-vm/src/serialization/sb3.js` / `src/engine/runtime.js` — `extensionStorage` の保存・読みこみ（マーカーつき）
