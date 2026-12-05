@@ -775,6 +775,10 @@ export default {
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
     'gui.classroom.shared.report': 'Report',
+    'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
+    'gui.classroom.shared.recommendedNote':
+        'Publish it to みんなの課題 and teachers across the country can use it in their lessons.',
+    'gui.classroom.shared.recommendedLater': 'Later',
     'gui.classroom.shared.reportPlaceholder': 'e.g. It contains images that are not suitable for school',
     'gui.classroom.shared.reportSubmit': 'Send report',
     'gui.classroom.shared.reportSent': 'Thank you. The report has been sent to the operators.',

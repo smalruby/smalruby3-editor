@@ -552,6 +552,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・所属を畳む。いつも閉じて始める） |
 | `shared-form-advanced-toggle` | summary | 「詳しい設定」の開閉（押すと開く・閉じる） |
 | `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・所属） |
+| `shared-form-advanced-summary-url-error` | span | 1 行の要約の中の、補足資料の URL の誤り（https でないとき）。赤（`$color-error`） |
 | `shared-form-submit` / `shared-form-cancel` | button | 共有する / キャンセル |
 | `shared-form-success` | p | 公開完了メッセージ（© 表示名 / CC BY 4.0） |
 | `classroom-board-shared-catalog` | button (menuitem) | 作成メニューの「みんなの課題からさがす」 |
@@ -582,7 +583,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-report-sent` | p | 通報完了メッセージ |
 | `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる / 再公開（自分の投稿） |
 | `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
-| `shared-detail-recommended-note` | p | 自分の限定公開が推薦を受けたときの注記（#1110） |
+| `shared-detail-recommended-note` | div | 自分の限定公開が推薦を受けたときの青の提案の帯（#1110・#3020。`data-kind="suggestion"`） |
+| `shared-detail-recommended-note-action` / `shared-detail-recommended-note-later` | button | 提案の帯の［みんなの課題に公開する］（⋮ の「みんなの課題に公開する」と同じ動き）/［あとで］（その投稿では帯を出さない） |
 | `shared-detail-broaden` | button (menuitem) | ⋮ の先頭の「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
 | `shared-broaden-done` | div | 全体公開の完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・5 秒で消える） |
 | `shared-broaden-done-close` | button | 全体公開の完了のトーストの ✕ |

@@ -849,8 +849,10 @@ export default {
     'gui.classroom.shared.unlistedBadge': 'とりさげちゅう',
     'gui.classroom.shared.limitedBadge': 'げんていこうかい',
     'gui.classroom.shared.recommendedBadge': 'すいせん',
+    'gui.classroom.shared.recommendedHeading': 'うんえいが この かだいを すいせんしました',
     'gui.classroom.shared.recommendedNote':
-        'このかだいは うんえいの すいせんを うけています。みんなのかだいへの ぜんたいこうかいを けんとうしてみませんか？',
+        'みんなのかだいに ぜんたいこうかいすると、ぜんこくの せんせいが じゅぎょうで つかえます。',
+    'gui.classroom.shared.recommendedLater': 'あとで',
     'gui.classroom.shared.broaden': 'みんなのかだいに こうかいする',
     'gui.classroom.shared.broadenSubmit': 'ぜんたいこうかいする',
     'gui.classroom.shared.broadenDone': 'みんなのかだいに こうかいしました。きょうゆう ありがとうございます！',

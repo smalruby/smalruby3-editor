@@ -1,4 +1,5 @@
 /* Class settings: the AI used in the class (issue #1277, redesigned in #1290). */
+@import '../../css/smalruby-tokens.css';
 
 .section {
     position: relative;
@@ -160,7 +161,7 @@
     max-width: 50%;
     font-size: 0.8rem;
     white-space: normal;
-    color: hsla(30, 60%, 30%, 1);
+    color: $color-error;
 }
 
 .url-label {
@@ -193,6 +194,11 @@
     flex: 1;
     min-width: 0;
     padding: 0.25rem 0.45rem;
+}
+
+/* 誤りのある URL の欄は枠を赤にする（aria-invalid と同じ条件・#3015）。 */
+.url-input.url-input[aria-invalid='true'] {
+    border-color: $color-error;
 }
 
 .link-button {

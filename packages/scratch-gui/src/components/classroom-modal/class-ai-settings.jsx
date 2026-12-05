@@ -6,7 +6,7 @@
  * the other fields.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import {
     displayGenaiUrl,
@@ -170,8 +170,10 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
     // "Other" has no default URL; a broken URL must stay visible to be fixed.
     const showUrlInput = Boolean(selected) && (draft.service === 'other' || urlOpen || urlError !== null);
     // Next to the URL: what is wrong with it, or a link to try it. Never both, so they share the spot.
+    // 読み上げ向けに、誤りのある URL の欄からエラーの文を指す（aria-describedby・#3015）。
+    const urlErrorId = useId();
     const urlAside = urlError ? (
-        <span className={styles.urlError} data-testid="classroom-class-ai-url-error">
+        <span className={styles.urlError} data-testid="classroom-class-ai-url-error" id={urlErrorId}>
             {intl.formatMessage(URL_ERRORS[urlError])}
         </span>
     ) : (
@@ -293,6 +295,8 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                     />
                                     <span className={styles.urlRow}>
                                         <input
+                                            aria-describedby={urlError ? urlErrorId : null}
+                                            aria-invalid={urlError ? true : null}
                                             className={styles.urlInput}
                                             data-testid="classroom-class-ai-url"
                                             disabled={isLoading}
