@@ -54,6 +54,8 @@ ruby-toolbar 上部のセグメントで切替：
 | ボタン | 機能 |
 |---|---|
 | 実行/停止 (`ruby-toolbar-execute`) | 緑旗を発火・停止 |
+| 1 行ずつ (`ruby-toolbar-step`) | 実行の右。作品を 1 行（1 ブロック）だけ進めて止める（ルビータブだけ）。下の「1 行ずつ動かす」 |
+| つづける (`ruby-toolbar-continue`) | 「1 行ずつ」で止まっているあいだだけ、その右に出る。止めたところからふつうに動かす |
 | 元に戻す/やり直す | Monaco の undo/redo |
 | 検索 | Monaco の find |
 | キーボード (`ruby-toolbar-keyboard`) | ソフトウェアキーボードの表示/非表示（タッチデバイスのみ表示）。Monaco 組み込みの iPad キーボードウィジェットは zoom ボタンと重なるため CSS で非表示にしており、その代替 |
@@ -149,6 +151,35 @@ ruby-toolbar 上部のセグメントで切替：
   日本語モードの紫（全部の行）はそのまま。
 - **切りかえ**: 付けない（いつも光らせる）。光らせるだけで作品の動きは変わらず、ツールバーにスイッチを増やさない。
 - ほかのタブで動かしたとき・日本語モードでは光らせない。ほかのタブへ移る・日本語モードに入る・作品を読みこむと消える。
+
+### 1 行ずつ動かす
+
+ツールバーの実行の右の「⤼ 1 行ずつ」で、作品を 1 行ずつ進める（[`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md) の「動いている行と 1 行ずつ」）。
+止まっている行は、上の「今、動いている行」と同じ淡い黄色で光る。
+
+- **何も動いていないとき**: 実行ボタンと同じく、カーソルの行のスクリプトを始め、最初の行（ハットの次のブロック）で止める。
+- **動いているとき・止まっているとき**: 1 行進めて止める。止まっているあいだだけ、右に「⏵ つづける」が出る。押すとふつうに動く。
+  止めるのは、実行ボタン（■）・ステージの停止・緑の旗（作品を始め直す）。スクリプトが全部終わったときも、1 行ずつは解ける。
+- **何を「1 行」とするか**: エディタに出ているスプライトのスクリプト 1 本（**追うスクリプト**）が、次のブロックへ進むまで。
+  Ruby では、命令のブロック 1 つが 1 行になる（式の中の値のブロックは、それを入れているブロックの行）。
+  - `sleep(1)` のように待つブロックは、待ち終わって次の行へ進むまで動かす（1 回押せば次の行）。
+  - `loop do` の中の最後の行のあとは、`loop do` の行で止まる。`if` は条件を見て、進む先の行で止まる。
+    中身の無いループ（`loop do end` など）は、1 回まわるごとに 1 行とする。
+  - 追うスクリプトは、動いているあいだは同じものを追い続ける。終わったら、次に押したときに選び直す。
+    メッセージを受け取り直すなどで始め直されたときは、その 1 行はそこで終わり、次は始め直した同じスクリプトを追う。
+- **ほかのスクリプト・スプライト・クローン**: 追うスクリプトが次の行へ進むあいだは、ほかのスクリプトもふつうに動き、
+  追うスクリプトが次の行に着いたところで、全部いっしょに止まる（ほかのスクリプトは、そのとき動こうとしていたブロックの前で止まる）。
+  ほかを止めたままにしないのは、メッセージ・`wait_until` などでほかのスクリプトを待つ行が、いつまでも進まなくなるため。
+  - 追うのは、エディタに出ているスプライトのスクリプト（クローンのスクリプトは元のスプライトのものとして数える）。
+    そのスプライトのスクリプトが動いていなければ、ほかのスプライトのスクリプトを追う（そのときは、エディタの行は光らない）。
+  - 変数の表示（モニター）は、止まっているあいだも新しい値を出す。
+- **止まっているあいだの時間**: `sleep` の時間とタイマーは止まらない。止まっているあいだに待つ時間を過ぎた `sleep` は、
+  次に動いたときにすぐ終わる。
+- ほかのタブ・日本語タブへ移ると、1 行ずつは解け、作品はふつうに動く（ほかのタブは Scratch と同じ動き）。日本語タブには出さない。
+- **仕組み**: VM の部品 `StepRun`（`packages/scratch-vm/src/smalruby/step-run/`）。VM のシーケンサー（upstream の
+  `engine/sequencer.js`）がスレッドの各ブロックを動かす前に、`StepRun.beforeBlock` に聞く（Smalruby のマーカー `step run`。
+  [`../maintenance/smalruby-markers-vm.md`](../maintenance/smalruby-markers-vm.md)）。止めるときは、ブロックを動かさずにそのフレームを譲る。
+  1 行ずつを使っていないあいだは何もしないので、作品の速さは変わらない。GUI 側は `ruby-step-run.js`。
 
 ### 違反で止めるモード
 
@@ -298,6 +329,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/containers/ruby-downloader.jsx` | Ruby スクリプトの .rb ダウンロード |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-running-lines.js` | ルビータブで実行しているあいだ、いま動いている行を光らせる |
+| `packages/scratch-gui/src/containers/ruby-tab/ruby-step-run.js` | 「1 行ずつ」「つづける」（VM の `StepRun` に、どのスクリプトを追うかを渡す） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
@@ -317,6 +349,10 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 ### scratch-vm
 
 Ruby ↔ Blocks 変換は scratch-gui 側で完結する（VM 側の変更なし）。ただし Ruby 実行時は scratch-vm のブロック実行エンジンが使われる。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-vm/src/smalruby/step-run/index.js` | 「1 行ずつ」の止める・1 行進める・つづける（`StepRun`）。`engine/sequencer.js` のマーカー `step run` から呼ばれる |
 
 ### infra
 

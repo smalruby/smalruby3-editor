@@ -137,6 +137,7 @@ test/unit/*
 !test/unit/smalruby_migration.js
 !test/unit/smalruby_runtime_checks.js
 !test/unit/smalruby_runtime_checks_snapshot.js
+!test/unit/smalruby_step_run.js
 
 # Level 3: test/unit/extensions/*
 test/unit/extensions/*

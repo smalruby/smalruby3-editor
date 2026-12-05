@@ -540,6 +540,7 @@ test/integration/*
 !test/integration/ruby-tab-ipad-keyboard.test.js
 !test/integration/ruby-tab-monitor-sync.test.js
 !test/integration/ruby-tab-runtime-warnings.test.js
+!test/integration/ruby-tab-step-run.test.js
 !test/integration/ruby-tab.test.js
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
@@ -693,6 +694,7 @@ test/unit/components/*
 !test/unit/components/ruby-toolbar-rules-switch.test.jsx
 !test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx
 !test/unit/components/ruby-toolbar-command-list.test.jsx
+!test/unit/components/ruby-toolbar-step.test.jsx
 !test/unit/components/ruby-toolbar-stop-on-violation.test.jsx
 !test/unit/components/command-list.test.jsx
 !test/unit/components/scanning-step-name-search.test.js

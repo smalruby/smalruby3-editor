@@ -29,6 +29,7 @@ scratch-vm の **upstream ファイルに埋め込んだ Smalruby マーカー**
 | `src/virtual-machine.js` | mesh v1 to v2 migration | mesh v1→v2 移行の統合（**同名マーカー 4 ペア**）: ① `serialization/smalruby-migration.js` からの import、② プロジェクトロード時の `options.migrateMeshV1ToV2` 分岐、③ `hasMeshV1Project` / `hasKoshienProject` / `migrateMeshV1InBackpackBlocks` / `migrateMeshV1InBackpackSprite` メソッド群、④ `shareBlocksToTarget` での stray v1 opcode 書き換え。mesh v1 サービス廃止後もプロジェクト/バックパックを壊さないための後方互換 |
 | `src/virtual-machine.js` | mesh v1 to v2 migration on install | `installTargets` の先頭で、読み込んだターゲットの v1 opcode と拡張 ID `mesh` を v2 に書き換える（`migrateMeshV1InTargets`）。v1 の拡張機能本体を削除したので、`migrateMeshV1ToV2` を付けない読み込み（初期プロジェクト・スプライト追加など）でも `mesh` をロードしに行かないようにする |
 | `src/extension-support/extension-manager.js` | builtin extension entries | `builtinExtensions` オブジェクトリテラル内の直書き 2 行（`meshV2` / `smalrubotS1`）。新規拡張はこの形式ではなく `smalruby-extensions.js` 経由で登録する（`.claude/rules/scratch-vm/development.md`） |
+| `src/engine/sequencer.js` | step run | `stepThread` の各ブロックの前で、ルビータブの「1 行ずつ」（`src/smalruby/step-run/`）が `runtime._smalrubyStepRun.beforeBlock` で止めるかを聞く。止めるときはブロックを動かさずに `STATUS_YIELD_TICK` で譲る。1 行ずつを使っていないあいだは `active` が false で、何もしない |
 
 ## 関連ファイル
 
@@ -40,3 +41,5 @@ scratch-vm の **upstream ファイルに埋め込んだ Smalruby マーカー**
 - `test/unit/extension_text2speech_proxy.js` — scratch3_text2speech/index.js の synthesis CORS proxy のテスト
 - `src/util/cors-proxy-url.js` — translate / text2speech の CORS proxy url マーカーから参照（`SCRATCH_API_PROXY_ENDPOINT` から `<endpoint>/cors-proxy` を組み立てる）
 - `test/unit/util_cors-proxy-url.js` — cors-proxy-url.js のテスト
+- `src/smalruby/step-run/index.js` — sequencer.js の step run マーカーから参照（止める・1 行進める・つづける）
+- `test/unit/smalruby_step_run.js` — step run のテスト
