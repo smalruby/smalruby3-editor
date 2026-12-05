@@ -31,12 +31,6 @@
     "workspaceFolder": "/app",
     "shutdownAction": "stopCompose",
 
-    // features 付きの Dockerfile を build するときの context (devpod 用)。devpod はこれを、compose.yml の
-    // app の context ではなく、このファイルの context (無ければ .devcontainer/) から決める。リポジトリ直下に
-    // しないと、Dockerfile の `COPY entrypoint.sh` が "not found" で落ちる。dockerFile / build は書かない
-    // (書くと Dockerfile の形と見なされ、compose.yml を使わなくなる)。VS Code Dev Containers は compose の形では読まない。
-    "context": "..",
-
     "features": {
         "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
         "ghcr.io/devcontainers/features/github-cli:1": {}
