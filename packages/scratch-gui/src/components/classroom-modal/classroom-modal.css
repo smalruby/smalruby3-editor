@@ -4292,6 +4292,12 @@ $seat-tile-min: 36px;
     color: $color-text-muted;
 }
 
+/* 通報のダイアログの理由の欄（#3009）: ラベルの横に「（必須・200字まで）」の補助の文字（共有フォームの A5 と同じ形）。 */
+.shared-report-label-row {
+    display: flex;
+    align-items: baseline;
+}
+
 .shared-form-grades {
     display: flex;
     flex-wrap: wrap;
