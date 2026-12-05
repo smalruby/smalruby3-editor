@@ -154,15 +154,11 @@ import {
     registerLanguageAndProviders,
 } from './ruby-tab/editor-setup';
 import { JAPANESE_PAPER_THEME, defineEditorThemes } from './ruby-tab/editor-themes';
-import {
-    clearDecoration,
-    highlightLine,
-    highlightLineRange,
-    findExecutableLine,
-} from './ruby-tab/execution-highlighter';
+import { clearDecoration, highlightLineRange, findExecutableLine } from './ruby-tab/execution-highlighter';
 import FuriganaRenderer from './ruby-tab/furigana-renderer';
 import { closeMarkerNavigation } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
+import { RubyRunningLines } from './ruby-tab/ruby-running-lines';
 import { RubyRuntimeWarnings, rubyRunWatched } from './ruby-tab/ruby-runtime-warnings';
 import styles from './ruby-tab/ruby-tab.css';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
@@ -324,6 +320,8 @@ const RubyTab = (props) => {
     // The runtime warnings of a run started on the Ruby tab (Issue #2915), and the rows of the
     // panel under the editor (null before the first run: the panel is not shown).
     const rubyWarningsRef = useRef(null);
+    // The lines running now of a run of the Ruby tab (Issue #2921).
+    const runningLinesRef = useRef(null);
     const [rubyWarningRows, setRubyWarningRows] = useState(null);
     // The keys of the rows whose values at that time are open (Issue #2919). A new run, which
     // empties the panel, closes them.
@@ -616,16 +614,6 @@ const RubyTab = (props) => {
             setCanUndo(undoRedoService.canUndo(resource));
             setCanRedo(undoRedoService.canRedo(resource));
         }
-    };
-
-    const doHighlightLine = (lineNumber) => {
-        if (!editorRef.current || !monacoRef.current) return;
-        executingLineDecorationRef.current = highlightLine(
-            editorRef.current,
-            monacoRef.current,
-            lineNumber,
-            executingLineDecorationRef.current,
-        );
     };
 
     const doHighlightLineRange = (startLine, endLine) => {
@@ -1697,6 +1685,7 @@ const RubyTab = (props) => {
             // (Issue #2915), started below when the scripts start.
             if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
             if (isDncl && rubyWarningsRef.current) rubyWarningsRef.current.stopChecks();
+            if (isDncl && runningLinesRef.current) runningLinesRef.current.stop();
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
@@ -1823,23 +1812,19 @@ const RubyTab = (props) => {
                         return;
                     }
 
-                    const blocks = vm.editingTarget.blocks;
-                    const lineRange = converter.getLineRangeForTopLevelScript(topBlockId, blocks);
-
                     setExecutingLine(targetLine);
-                    if (lineRange) {
-                        doHighlightLineRange(lineRange.startLine, lineRange.endLine);
-                    } else {
-                        doHighlightLine(targetLine);
-                    }
 
                     // Watch the blocks that silently give a wrong result while the script runs, and
                     // tell them on the panel under the editor (Issue #2915). Stopping the script
                     // does not start the checks again. When running wrote the Ruby again from the
                     // blocks (such as `7 / 0` to `7 / 0.0`), the lines of this conversion are not the
                     // lines of the editor: they are found from the blocks, as for the green flag.
-                    if (rubyWarningsRef.current && !isScriptRunning(vm.runtime.threads, topBlockId)) {
-                        rubyWarningsRef.current.startRun(regenerated === code ? { converter, code } : {});
+                    // The lines the script runs now are lit in the editor (Issue #2921): they take the
+                    // place of lighting the whole script.
+                    if (!isScriptRunning(vm.runtime.threads, topBlockId)) {
+                        const run = regenerated === code ? { converter, code } : {};
+                        if (rubyWarningsRef.current) rubyWarningsRef.current.startRun(run);
+                        if (runningLinesRef.current) runningLinesRef.current.start(run);
                     }
 
                     vm.runtime.toggleScript(topBlockId, {
@@ -1911,6 +1896,14 @@ const RubyTab = (props) => {
             getStopOnViolation: () => stopOnViolationRef.current,
         });
 
+        runningLinesRef.current = new RubyRunningLines({
+            vm,
+            getEditor: () => editorRef.current,
+            getMonaco: () => monacoRef.current,
+            getVersion: () => rubyVersionRef.current,
+            getEditorTarget: () => rubyCodeTargetRef.current,
+        });
+
         runtimeWarningsRef.current = new DnclRuntimeWarnings({
             vm,
             getEditor: () => editorRef.current,
@@ -1959,6 +1952,10 @@ const RubyTab = (props) => {
             if (rubyWarningsRef.current) {
                 rubyWarningsRef.current.dispose();
                 rubyWarningsRef.current = null;
+            }
+            if (runningLinesRef.current) {
+                runningLinesRef.current.dispose();
+                runningLinesRef.current = null;
             }
             if (blankTabRef.current) {
                 blankTabRef.current.dispose();
@@ -2116,6 +2113,7 @@ const RubyTab = (props) => {
         if (!rubyWarningsRef.current) return;
         if (rubyRunWatched({ dnclMode, activeTabIndex })) return;
         rubyWarningsRef.current.stopChecks();
+        if (runningLinesRef.current) runningLinesRef.current.stop();
         if (dnclMode) {
             rubyWarningsRef.current.clearMarkers();
             setRubyWarningRows(null);
@@ -2150,6 +2148,14 @@ const RubyTab = (props) => {
                     rubyWarningsRef.current.startRun();
                 } else {
                     rubyWarningsRef.current.stopChecks();
+                }
+            }
+            // The lines running now are lit for the same runs (Issue #2921).
+            if (runningLinesRef.current) {
+                if (rubyRunWatched(state)) {
+                    runningLinesRef.current.start();
+                } else {
+                    runningLinesRef.current.stop();
                 }
             }
             const run = japaneseGreenFlagRun(state);

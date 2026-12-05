@@ -131,6 +131,25 @@ ruby-toolbar 上部のセグメントで切替：
 
 ![ステージの上の印（警告が出たスプライトの右上と、スプライトの一覧の項目の左上に「⚠ 回数」の札）](screenshots/0108-runtime-warning-badges-1280x800.png)
 
+### 今、動いている行
+
+ルビータブで実行しているあいだ（実行ボタンとルビータブの緑の旗。警告のチェックを入れる実行と同じ）、
+エディタに出ているスプライトの、いま動いているブロックの行を光らせる。行の地を淡い黄色（`$color-line-running`）にし、
+行番号の左に 3px の帯（`$color-line-running-bar`）と太字の行番号を付ける（[`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md) の「動いている行と 1 行ずつ」）。
+
+- **どの行か**: スレッドごとに、いま止まっているブロック（`thread.peekStack()`）の行。`sleep(1)` で待っていれば `sleep` の行、
+  `forever do` が次のフレームを待っていれば `forever do` の行。式の中の値のブロックは、それを入れているブロックの行。
+  スクリプトがいくつも動いていれば、その数だけ光る。イベントを待っているだけのハット（`when_clicked` など）は光らせない。
+- **ほかのスプライト・クローン**: エディタに出ているスプライトの行だけを光らせる。クローンは元のスプライトの行で光る。
+  スプライトを切りかえると、前のスプライトの光は消え、エディタが新しいスプライトのルビーを出してから、その行で光る（行はブロックから求める。警告の行と同じ `lineResolverFromBlocks`）。
+- **速さ・ちらつき**: VM の 1 フレームに 1 回（`BEFORE_STEP`）だけスレッドを見て、光らせる行が変わったときだけ Monaco の装飾を付けかえる。
+  行は、そのスレッドが先へ進んでも 150ms（`HOLD_MS`）は光ったまま残すので、速く回るループでもちらつかない。
+  エディタの行は、書きかえたときだけ読み直す。エディタはスクロールさせない（書いている人の見ている所を動かさない）。
+- **紫のスクリプト全体の地**: ルビーでは実行ボタンで動かしたスクリプト全体を紫にしていたが、動いている行に置きかえた。
+  日本語モードの紫（全部の行）はそのまま。
+- **切りかえ**: 付けない（いつも光らせる）。光らせるだけで作品の動きは変わらず、ツールバーにスイッチを増やさない。
+- ほかのタブで動かしたとき・日本語モードでは光らせない。ほかのタブへ移る・日本語モードに入る・作品を読みこむと消える。
+
 ### 違反で止めるモード
 
 上の学年・Ruby に慣れた人向けに、警告を出して続けるのではなく、Ruby のように違反したところで作品を止める。
@@ -213,7 +232,7 @@ Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシ
 | `packages/scratch-gui/src/containers/ruby-tab/snippets-completer.js` | コード補完エンジン |
 | `packages/scratch-gui/src/containers/ruby-tab/*-snippets.json` | 拡張機能ごとのスニペット定義（motion, looks, sound, koshien, microbit-more など）|
 | `packages/scratch-gui/src/containers/ruby-tab/quick-fix-provider.js` | エラー時の Quick Fix |
-| `packages/scratch-gui/src/containers/ruby-tab/execution-highlighter.js` | 実行中の行ハイライト |
+| `packages/scratch-gui/src/containers/ruby-tab/execution-highlighter.js` | 日本語モードで実行したときの、全部の行の紫の地 |
 | `packages/scratch-gui/src/containers/ruby-tab/visual-report-bubble.js` | ブロックの実行結果をエディタにバブル表示 |
 | `packages/scratch-gui/src/lib/monaco-i18n-helper.js` | Monaco 本体 (`min/vs`) の読み込み先の解決と、日本語 NLS の読み込み |
 
@@ -278,6 +297,7 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/lib/touch-device.js` | タッチデバイス判定（キーボードトグルボタンの表示条件）|
 | `packages/scratch-gui/src/containers/ruby-downloader.jsx` | Ruby スクリプトの .rb ダウンロード |
 | `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
+| `packages/scratch-gui/src/containers/ruby-tab/ruby-running-lines.js` | ルビータブで実行しているあいだ、いま動いている行を光らせる |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
 | `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
