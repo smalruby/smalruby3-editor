@@ -174,6 +174,7 @@
 | `$color-warning` / `$color-warning-background` | `$data-primary` / `$ui-alert-orange` | 注意（`alert.css` の `.warn`） |
 | `$color-success` / `$color-success-background` | `$extensions-tertiary` / `$extensions-light` | 成功（`alert.css` の `.success`） |
 | `$color-info` / `$color-info-background` | `$motion-primary` / `$ui-primary` | お知らせ（`alert.css` の `.info-blue`） |
+| `$color-suggestion` / `$color-suggestion-background` | `$color-info` / `$color-info-background`（枠 `$motion-primary`・地 `#E5F0FF`） | 提案・お知らせの帯（クラス管理の「提案の帯」。[`components/alerts.md`](components/alerts.md)）。**色は 1 色 1 意味**: 提案・お知らせは青。緑（`$color-success*`）は済んだ知らせと推薦の札だけ。赤は入力の誤りだけ。提案を緑で出すと、済んだ知らせと見分けられず、そこにその色で出す理由が分からなくなる |
 | `$color-emphasis` / `$color-emphasis-background` | `#a33d00` / `$ui-alert-orange` | 文言の中の強調（レッスンのヒントの `**…**`）。上流の `$red-tertiary`（`#E64D00`）は淡い地に 3.5:1 で足りないので濃くした値を持つ（地に 5.9:1・白に 6.5:1） |
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
 | `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の、フォームの中で聞く確認のオレンジの枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`。ダイアログとの使い分けは [`components/confirm.md`](components/confirm.md) の「クラス管理の確認」）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |

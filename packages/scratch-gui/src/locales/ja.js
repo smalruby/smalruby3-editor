@@ -825,8 +825,9 @@ export default {
     'gui.classroom.shared.unlistedBadge': '取り下げ中',
     'gui.classroom.shared.limitedBadge': '限定公開',
     'gui.classroom.shared.recommendedBadge': '推薦',
-    'gui.classroom.shared.recommendedNote':
-        'この課題は運営の推薦を受けています。みんなの課題への全体公開を検討してみませんか？',
+    'gui.classroom.shared.recommendedHeading': '運営がこの課題を推薦しました',
+    'gui.classroom.shared.recommendedNote': 'みんなの課題に全体公開すると、全国の先生が授業で使えます。',
+    'gui.classroom.shared.recommendedLater': 'あとで',
     'gui.classroom.shared.broaden': 'みんなの課題に公開する',
     'gui.classroom.shared.broadenSubmit': '全体公開する',
     'gui.classroom.shared.broadenDone': 'みんなの課題に公開しました。共有ありがとうございます！',

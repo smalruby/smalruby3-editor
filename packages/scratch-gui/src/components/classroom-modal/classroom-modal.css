@@ -4638,6 +4638,58 @@ $seat-tile-min: 36px;
     display: flex;
 }
 
+/* 提案の帯（suggestion-banner.jsx・#3020・docs/design-system/components/alerts.md）。
+   アイコン ＋ 見出し ＋ 一言 ＋ 右に操作。狭い幅では操作が下に折り返す。 */
+.suggestion-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small 0.75rem;
+    margin: 0 0 $space-small;
+    padding: 0.75rem;
+    border: 1px solid $color-suggestion;
+    border-radius: $radius-medium;
+    background: $color-suggestion-background;
+    color: $color-text;
+}
+
+.suggestion-banner-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: $color-action;
+    color: $ui-white;
+    font-size: 1rem;
+}
+
+.suggestion-banner-body {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.suggestion-banner-heading {
+    margin: 0;
+    font-size: $font-size-medium;
+    font-weight: bold;
+}
+
+.suggestion-banner-text {
+    margin: 0.125rem 0 0;
+    font-size: $font-size-small;
+}
+
+.suggestion-banner-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: $space-small;
+    margin-left: auto;
+}
+
 /* 成功のアラート（docs/design-system/components/alerts.md の成功の色の組・A13）。 */
 .shared-alert-success {
     display: flex;

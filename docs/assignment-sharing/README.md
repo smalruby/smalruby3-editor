@@ -77,13 +77,17 @@
 ```
 
 - **推薦（Admin）**: 運営が Admin SPA から「推薦する」と、`recommendedAt`/`recommendedBy` が付き、**作成した先生へお知らせセンター（#1111・`link.kind='shared-mine'`）で通知**が届く。取り消しは通知なし（audit のみ）
-- **推薦印（先生）**: 「自分の投稿」のカードに「推薦」バッジ（限定公開バッジと並ぶ）。詳細には推薦済みの注記
-- **全体公開への発展（先生）**: 自分の限定公開の詳細に「**みんなの課題に公開する**」。共有フォームが**編集モード**（既存メタデータが初期値）で開き、全体公開に必要な属性・著者名・**CC BY 4.0 同意（改めて必須）**を揃えて送信すると `PATCH visibility: 'public'` でカタログに載る
+- **推薦印（先生）**: 「自分の投稿」のカードに「推薦」バッジ（限定公開バッジと並ぶ・緑の枠）。詳細の上には青の**提案の帯**（[`docs/design-system/components/alerts.md`](../design-system/components/alerts.md) の「提案の帯」）を出す: 見出し「運営がこの課題を推薦しました」、一言「みんなの課題に全体公開すると、全国の先生が授業で使えます。」、右に［あとで］［みんなの課題に公開する］。［あとで］を押すと、その投稿では帯をもう出さない（このブラウザに覚える）。帯は提案なので、済んだ知らせ（取り込み・通報の緑）とは色を分ける
+- **全体公開への発展（先生）**: 自分の限定公開の詳細の ⋮ の先頭と、推薦の提案の帯に「**みんなの課題に公開する**」。共有フォームが**編集モード**（既存メタデータが初期値）で開き、全体公開に必要な属性・著者名・**CC BY 4.0 同意（改めて必須）**を揃えて送信すると `PATCH visibility: 'public'` でカタログに載る
 - 推薦通知をクリックすると「自分の投稿」へ直接ジャンプする（クラス未選択ならアクティブな先頭クラスを開いてから表示）
 
 ### 自分の投稿の推薦バッジ
 
 ![自分の投稿と推薦バッジ](screenshots/0105-mine-recommended.png)
+
+### 推薦の提案の帯（自分の限定公開の詳細）
+
+![推薦の提案の帯](screenshots/0107-detail-recommended-suggestion.png)
 
 ### 全体公開フォーム（編集モード）
 
@@ -109,6 +113,8 @@
 | `src/containers/use-shared-assignments.js` | 共有/カタログの状態管理フック |
 | `src/lib/shared-assignment-taxonomy.js` | 学校種×教科の語彙（サーバーのミラー）+ parseTags |
 | `src/lib/shared-author-profile.js` | プロフィールの localStorage 永続化 |
+| `src/components/classroom-modal/suggestion-banner.jsx` | 提案の帯（推薦を受けた自分の限定公開の詳細で、全体公開を勧める） |
+| `src/lib/shared-recommend-later-storage.js` | 推薦の提案の帯の［あとで］を押した投稿の記憶 |
 | `src/lib/classroom-api.js` | API クライアント（shared 系 7 メソッド） |
 
 ## 設定・データ永続化
@@ -116,6 +122,7 @@
 | 種別 | キー / 変数 | 内容 |
 |------|------------|------|
 | localStorage | `smalruby:sharedAuthorProfile` | 表示名・所属表記の記憶（無いときは自分の投稿の表示名を使う） |
+| localStorage | `smalruby:classroom:sharedRecommendLater` | 推薦の提案の帯で［あとで］を押した投稿の id の並び（新しい 100 件まで） |
 | env（Lambda） | `SHARE_DAILY_LIMIT`（既定 10）/ `REPORT_DAILY_LIMIT`（既定 20） | 1日あたりの共有 / 通報回数制限 |
 | env（Lambda） | `SHARED_STARTER_MAX_BYTES`（既定 50MB） | 共有スターターの容量上限 |
 
