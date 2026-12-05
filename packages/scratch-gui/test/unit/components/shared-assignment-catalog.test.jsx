@@ -265,6 +265,41 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(shared.handleReportShared).toHaveBeenCalledWith('s1', '不適切な内容');
     });
 
+    test('the report dialog is the classroom confirm dialog: hint beside the label, an example as placeholder (#3009)', () => {
+        renderCatalog(sharedState({ sharedDetail: detail() }));
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        const dialog = byTestId('shared-report-form');
+        expect(dialog).toHaveAttribute('aria-modal', 'true');
+        expect(document.getElementById(dialog.getAttribute('aria-labelledby')).textContent).toBe(
+            'Report this assignment?',
+        );
+        const reason = byTestId('shared-report-reason');
+        expect(reason).toHaveFocus();
+        expect(reason).toHaveAttribute('maxLength', '200');
+        expect(reason.getAttribute('placeholder')).toMatch(/^e\.g\. /);
+        const hint = byTestId('shared-report-reason-hint');
+        expect(hint.textContent).toBe('(required, up to 200 characters)');
+        expect(reason.getAttribute('aria-describedby')).toBe(hint.id);
+        const buttons = Array.from(dialog.querySelectorAll('button'));
+        expect(buttons.indexOf(byTestId('shared-report-cancel'))).toBeLessThan(
+            buttons.indexOf(byTestId('shared-report-submit')),
+        );
+        expect(byTestId('shared-report-cancel').parentElement).toBe(byTestId('shared-report-submit').parentElement);
+    });
+
+    test('a reason of only spaces cannot be sent; the sent reason is trimmed', () => {
+        const shared = sharedState({ sharedDetail: detail() });
+        renderCatalog(shared);
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        fireEvent.change(byTestId('shared-report-reason'), { target: { value: '   ' } });
+        expect(byTestId('shared-report-submit')).toBeDisabled();
+        fireEvent.change(byTestId('shared-report-reason'), { target: { value: '  理由  ' } });
+        fireEvent.click(byTestId('shared-report-submit'));
+        expect(shared.handleReportShared).toHaveBeenCalledWith('s1', '理由');
+    });
+
     test('the report dialog closes with Cancel', () => {
         renderCatalog(sharedState({ sharedDetail: detail() }));
         openMoreMenu();

@@ -9,7 +9,7 @@
  * actions (withdraw / republish / report) sit in the ⋮ of the title row.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
 import AssignmentPageText from './assignment-page-text.jsx';
@@ -188,83 +188,74 @@ CatalogCard.propTypes = {
     onOpenDetail: PropTypes.func.isRequired,
 };
 
-/* 通報 (A7): a small confirm dialog opened from ⋮, with a visible label on the reason. */
+/*
+ * 通報 (A7): opened from ⋮. It is the classroom confirm dialog (#3000) with the reason field in
+ * its body (#3009): the label with "(required, up to 200 characters)" beside it, and an example as
+ * the placeholder (R1). The field has the focus; Escape and Cancel close it like the other dialogs.
+ */
 const SharedReportDialog = ({ isLoading, onCancel, onSend }) => {
     const intl = useIntl();
+    const hintId = useId();
     const [reason, setReason] = useState('');
     const handleChange = useCallback((e) => setReason(e.target.value), []);
-    // Escape closes only this dialog, not the class management modal behind it
-    // (#3001). Escape during an IME conversion only ends the conversion.
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
-            onCancel();
-        },
-        [onCancel],
-    );
-    const handleSubmit = useCallback(
-        (e) => {
-            e.preventDefault();
-            if (reason.trim()) onSend(reason.trim());
-        },
-        [reason, onSend],
-    );
-    const title = intl.formatMessage(messages.reportTitle);
+    const handleConfirm = useCallback(() => {
+        if (reason.trim()) onSend(reason.trim());
+    }, [reason, onSend]);
     return (
-        <div className={styles.boardDialogOverlay}>
-            <form
-                aria-label={title}
-                aria-modal="true"
-                className={styles.boardDialog}
-                data-testid="shared-report-form"
-                role="dialog"
-                onKeyDown={handleKeyDown}
-                onSubmit={handleSubmit}
-            >
-                <h3 className={styles.boardDialogTitle}>{title}</h3>
-                <label className={styles.label} htmlFor="shared-report-reason">
+        <ClassroomConfirmDialog
+            cancelLabel={
+                <FormattedMessage
+                    defaultMessage="Cancel"
+                    description="Cancel button of the share form"
+                    id="gui.classroom.shared.cancel"
+                />
+            }
+            cancelTestId="shared-report-cancel"
+            confirmDisabled={reason.trim().length === 0}
+            confirmLabel={
+                <FormattedMessage
+                    defaultMessage="Send report"
+                    description="Submit the report"
+                    id="gui.classroom.shared.reportSubmit"
+                />
+            }
+            confirmTestId="shared-report-submit"
+            focusConfirm={false}
+            isLoading={isLoading}
+            testId="shared-report-form"
+            title={intl.formatMessage(messages.reportTitle)}
+            onCancel={onCancel}
+            onConfirm={handleConfirm}
+        >
+            <div className={styles.sharedReportLabelRow}>
+                <label className={styles.sharedFormLabel} htmlFor="shared-report-reason">
                     {intl.formatMessage(messages.reportReasonLabel)}
                 </label>
-                <textarea
-                    autoFocus
-                    className={styles.input}
-                    data-testid="shared-report-reason"
-                    id="shared-report-reason"
-                    maxLength={200}
-                    placeholder={intl.formatMessage({
-                        defaultMessage: 'Why are you reporting this? (required)',
-                        description: 'Placeholder of the report reason',
-                        id: 'gui.classroom.shared.reportPlaceholder',
-                    })}
-                    rows={3}
-                    value={reason}
-                    onChange={handleChange}
-                />
-                <div className={styles.boardDialogFooter}>
-                    <ClassroomButton dataTestId="shared-report-cancel" onClick={onCancel}>
-                        <FormattedMessage
-                            defaultMessage="Cancel"
-                            description="Cancel button of the share form"
-                            id="gui.classroom.shared.cancel"
-                        />
-                    </ClassroomButton>
-                    <ClassroomButton
-                        dataTestId="shared-report-submit"
-                        disabled={isLoading || reason.trim().length === 0}
-                        type="submit"
-                        variant="primary"
-                    >
-                        <FormattedMessage
-                            defaultMessage="Send report"
-                            description="Submit the report"
-                            id="gui.classroom.shared.reportSubmit"
-                        />
-                    </ClassroomButton>
-                </div>
-            </form>
-        </div>
+                <span className={styles.sharedFormOptional} data-testid="shared-report-reason-hint" id={hintId}>
+                    <FormattedMessage
+                        defaultMessage="(required, up to 200 characters)"
+                        description="Hint beside the label of the report reason"
+                        id="gui.classroom.shared.reportReasonHint"
+                    />
+                </span>
+            </div>
+            <textarea
+                autoFocus
+                aria-describedby={hintId}
+                className={styles.input}
+                data-testid="shared-report-reason"
+                id="shared-report-reason"
+                maxLength={200}
+                placeholder={intl.formatMessage({
+                    defaultMessage: 'e.g. It contains images that are not suitable for school',
+                    description: 'Placeholder (an example) of the report reason',
+                    id: 'gui.classroom.shared.reportPlaceholder',
+                })}
+                rows={3}
+                value={reason}
+                onChange={handleChange}
+            />
+        </ClassroomConfirmDialog>
     );
 };
 

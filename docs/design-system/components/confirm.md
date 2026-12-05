@@ -35,7 +35,7 @@
 
 | 場面 | 形 | 部品 | 例 |
 |---|---|---|---|
-| **画面を離れる・取り消せない・外のサイトへ出る** | **確認のダイアログ**（画面の中央・後ろを灰色でおおう） | `classroom-modal/classroom-confirm-dialog.jsx` の `ClassroomConfirmDialog` | カードの ⋮ からのアーカイブ（[`0230-class-card-archive-confirm.png`](../../classroom/screenshots/0230-class-card-archive-confirm.png)）、みんなの課題の補足資料を開く |
+| **画面を離れる・取り消せない・外のサイトへ出る** | **確認のダイアログ**（画面の中央・後ろを灰色でおおう） | `classroom-modal/classroom-confirm-dialog.jsx` の `ClassroomConfirmDialog` | カードの ⋮ からのアーカイブ（[`0230-class-card-archive-confirm.png`](../../classroom/screenshots/0230-class-card-archive-confirm.png)）、みんなの課題の補足資料を開く、みんなの課題の通報（理由の欄を入れる） |
 | **フォームの中で、押したボタンのすぐ近くで聞く** | **オレンジの枠**（その場に淡いオレンジの枠が開く） | `classroom-modal.css` の `.confirm-note` | クラスの設定のアーカイブ（[`0215-class-archive-confirm.png`](../../classroom/screenshots/0215-class-archive-confirm.png)）、課題詳細の ✕ の「変更を破棄しますか？」 |
 
 - **枠も動きもなく文字が置きかわる形は使わない。** 押したあとに何が起きたか分からないため（みんなの課題の補足資料で、リリース確認で人間が NG にした形）。
@@ -52,6 +52,7 @@
 | フォーカス | 開いたときに決める方にフォーカス | |
 | 閉じ方 | Esc と［キャンセル］で閉じる。Esc は、フォーカスがどこにあっても（後ろのおおいを押したあとでも）ダイアログだけを閉じ、後ろのクラス管理のモーダルへ届けない。閉じたら、開いたボタンへフォーカスを戻す。処理中は両方のボタンが押せず、Esc でも閉じない | |
 | 動き | 後ろのおおいがふわっと出て、箱が少し大きくなりながら出る（0.15 秒）。`prefers-reduced-motion: reduce` では動かさない | `$motion-confirm` |
+| 入力欄を置く | 説明のかわりに入力欄を置いてよい（みんなの課題の通報の理由）。入力欄にはじめからフォーカス（`focusConfirm={false}` と入力欄の `autoFocus`）、入力が足りないあいだは決める方を押せない（`confirmDisabled`）。ラベルの横に補助の文字（例:「（必須・200字まで）」）、プレースホルダーは「例: …」だけ（クラス管理の R1）。IME の変換中の Esc は変換を終えるだけで、ダイアログを閉じない | |
 | 外のサイトへ出る | 決める方は新しいタブで開くリンク（`confirmHref`）。外部リンクのアイコンを付け、押したらダイアログも閉じる。説明に開く先の名前（例: docs.google.com）を出す | [`buttons.md`](buttons.md) の「外部リンクのアイコン」 |
 
 ### オレンジの枠の決まり
