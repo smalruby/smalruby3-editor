@@ -151,6 +151,17 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
 
 `zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A、`preview.smalruby.app` の A / AAAA）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` の 3 件が必ず出る（親では NS と並べられないため）。1 回目はこの 3 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
 
+#### `preview.smalruby.app` の子のゾーンをやめる段（#2883）
+
+web-hosting の stg のスタックから子のゾーン `PreviewHostedZone` を外し、プレビューの証明書を親のゾーンで検証し直す。削除を含むので、人間が次の順で手元から出す。
+
+1. **出す前に** `zone-merge-check.mjs` の 2 回目を走らせ、何も出ないことを確かめる。出したあとは、子のゾーンの中の A / AAAA を CloudFormation が消すので、照合が意味を持たなくなる。
+2. `cdk diff --context stage=stg` で、消えるのが `PreviewHostedZone`（RETAIN なので管理から外れるだけ）と子のゾーンの中の `PreviewAliasA` / `PreviewAliasAAAA` だけであること、`PreviewCertificate` のカスタムリソースの `HostedZoneId` が `smalruby.app` のゾーンに変わることを確かめて出す。証明書は新しく発行され、配信の証明書が差し替わり、古い証明書は消える。
+3. `curl -sI https://preview.smalruby.app/develop/` が 200 を返し、証明書が新しいもの（`openssl s_client -connect preview.smalruby.app:443 -servername preview.smalruby.app` の発行日）になったことを確かめる。
+4. 残ったゾーン `preview.smalruby.app` は、NS / SOA 以外のレコードを消してからゾーンを消す（Route 53 のコンソールか `aws route53 delete-hosted-zone`）。
+
+`preview.smalruby.app` の A / AAAA は、これからも **CDK の外**に置く（`docs/infra/smalruby-web-hosting.md` の「DNS」）。
+
 ## DNS の切り替え（段 6）
 
 ### 前提

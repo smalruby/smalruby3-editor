@@ -7,15 +7,15 @@
 `infra/smalruby-web-hosting/` は、Smalruby の GUI を AWS から配信するための CDK プロジェクト。
 最初の用途はブランチプレビュー（`preview.smalruby.app/<slug>/`）。
 
-stg ステージに、`preview.smalruby.app` のホストゾーン（お名前.com から NS 委任済み）と、
-プレビューの配信基盤（S3 + CloudFront + ACM 証明書 + CI 用 IAM ロール）を置く。
+stg ステージに、プレビューの配信基盤（S3 + CloudFront + ACM 証明書 + CI 用 IAM ロール）を置く。
+`preview.smalruby.app` の DNS は、prod のスタックが持つ `smalruby.app` のゾーンにある（下の「DNS」）。
 プレビューを S3 に置くのは CI（下の「CI のプレビュー」。このプロジェクトは置き場所と配信の仕組みだけを作る）。
 
 ## ステージごとのリソース
 
 | Stage | スタック名 | リソース |
 |---|---|---|
-| stg | `SmalrubyWebHostingStack-stg` | パブリックホストゾーン `preview.smalruby.app`、S3 バケット、CloudFront、ACM 証明書（us-east-1）、A / AAAA（ALIAS）、CI 用 IAM ロール |
+| stg | `SmalrubyWebHostingStack-stg` | S3 バケット、CloudFront、ACM 証明書（us-east-1。`smalruby.app` のゾーンで検証）、証明書の検証の CNAME（`smalruby.app` のゾーン）、CI 用 IAM ロール |
 | prod | `SmalrubyWebHostingStack` | 本番 smalruby.app の配信基盤（S3 バケット、CloudFront、ACM 証明書（us-east-1）、CI 用 IAM ロール）と、パブリックホストゾーン `smalruby.app`（お名前.com のレコードを写したもの）。CloudFront には代替ドメイン `smalruby.app` が付いており、apex の A / AAAA は CloudFront の ALIAS（下の「本番の配信基盤（prod）」「ホストゾーン `smalruby.app`（prod）」） |
 | その他（stg2 等） | `SmalrubyWebHostingStack-<stage>` | なし |
 
@@ -24,56 +24,18 @@ stg ステージに、`preview.smalruby.app` のホストゾーン（お名前.c
   プレビュー用の資源は stg だけに作る（同じ名前のゾーンが複数あると、どれが委任先か分からなくなる）。
 - prod には本番（smalruby.app）の配信基盤と `smalruby.app` のゾーンだけを作る。stg2 などほかのステージでは何も作らない。
 
-## ホストゾーン `preview.smalruby.app`
+## 以前のホストゾーン `preview.smalruby.app`（やめた）
 
-| 項目 | 値 |
-|---|---|
-| 種類 | パブリックホストゾーン |
-| `removalPolicy` | **`RETAIN`** — 作り直すと NS が変わり、お名前.com に登録した NS と食い違う |
-| Output `PreviewHostedZoneNameServers` | NS 4 本（カンマ区切り）。お名前.com の委任に使う |
-| Output `PreviewHostedZoneId` | ホストゾーン ID |
+以前は stg のスタックがパブリックホストゾーン `preview.smalruby.app`（論理 ID `PreviewHostedZone`・`RETAIN`）を持ち、
+お名前.com（のちに `smalruby.app` のゾーン）から NS で委任していた。ゾーンをまとめる段（`docs/hosting/README.md` の段 12）で、
+委任の NS を消し（#2881）、子のゾーンをスタックから外した（#2883）。
 
-`smalruby.app` 自体の DNS はお名前.com で管理している。`preview` サブドメインだけを
-お名前.com から Route 53 へ **NS レコードで委任**する。委任するまで誰もこのゾーンを参照しない
-ので、本番の DNS には影響しない。
-
-NS は stg デプロイ後に次で確認する:
-
-```bash
-aws cloudformation describe-stacks --stack-name SmalrubyWebHostingStack-stg \
-  --query "Stacks[0].Outputs" --output table
-```
-
-### ゾーンを作り直すとき（RETAIN の後始末）
-
-ゾーンは `RETAIN` なので、スタックを消しても、論理 ID やスタック名が変わって CloudFormation が
-「削除 + 新規作成」と判断しても、**古いゾーンは AWS に残る**。Route 53 は同じ名前のゾーンを
-いくつでも作れるため、そのまま出し直すと **NS の違う 2 つ目の `preview.smalruby.app` が黙ってできる**。
-お名前.com の委任は古いゾーンの NS を向いたままなので、新しいゾーンに足したレコード（証明書の
-検証レコードや CloudFront の別名）は外から見えない。
-
-そもそも作り直さないのが基本（論理 ID・スタック名・ゾーン名を変えない）。やむを得ないときは、
-まず同名のゾーンがいくつあるかを確かめる:
-
-```bash
-aws route53 list-hosted-zones-by-name --dns-name preview.smalruby.app \
-  --query "HostedZones[?Name=='preview.smalruby.app.'].[Id,Config.Comment]" --output table
-```
-
-そのうえで次のどちらかを選ぶ（どちらも人間が手元で行う）。
-
-- **残ったゾーンを取り込む（NS が変わらない。こちらを優先）**: スタックが無い状態で
-  `npx cdk import --context stage=stg` を実行し、`PreviewHostedZone` に残ったゾーンの ID を渡す。
-  お名前.com の NS はそのままでよい。取り込んだあとは通常どおり `Deploy Infra` で出す。
-- **残ったゾーンを消して作り直す（NS が変わる）**: 残ったゾーンの NS / SOA 以外のレコードを消してから
-  ゾーンを消し、`Deploy Infra` で出し直す。新しい NS 4 本（Output `PreviewHostedZoneNameServers`）を
-  お名前.com の委任に登録し直す。登録し直すまで `preview.smalruby.app` は引けない。
-
-### 証明書を後から足した理由
-
-ACM の DNS 検証は、公開 DNS から検証レコード（CNAME）が引けるまで証明書を発行しない。
-委任前にゾーンと証明書を同じデプロイで作ると、CloudFormation が証明書の発行を待ち続けて
-タイムアウトし、デプロイが失敗する。そこで「ゾーン → 委任 → 証明書と配信基盤」の順に分けた。
+- `RETAIN` だったので、スタックから外してもゾーンそのものは AWS に残る。もう委任されていないので誰も引かない。
+  **人間が** `zone-merge-check.mjs` で写し漏れが無いことを確かめてから、NS / SOA 以外のレコードを消してゾーンを消す
+  （ゾーンは月 0.5 USD かかる）。
+- 外したときに、子のゾーンの中の A / AAAA（`PreviewAliasA` / `PreviewAliasAAAA`）は CloudFormation が消す。
+  子のゾーンは委任されていないので、外から見える答えは変わらない。
+- 同じ名前のゾーンを作り直さない（`PreviewHostedZone` を足し戻さない）。親のゾーンにレコードを置けば足りる。
 
 ## プレビューの配信基盤
 
@@ -139,28 +101,33 @@ Microsoft ログインは `window.location.origin + '/auth-redirect.html'` に�
 
 ### DNS
 
-`preview.smalruby.app`（ゾーンの頂点）に A / AAAA の ALIAS レコード（→ CloudFront）を置く。
+`preview.smalruby.app` のレコードは、すべて `smalruby.app` のゾーン（prod のスタックの `SiteHostedZone`）にある。
 **ワイルドカードは作らない**（`docs/security/github-pages-subdomain-takeover.md`）。
 
-#### `smalruby.app` のゾーンにも置くもの（ゾーンをまとめる段）
-
-`api.` と `preview.` のゾーンを `smalruby.app` のゾーンにまとめるため（`docs/hosting/README.md` の段 12）、
-stg のスタックは `smalruby.app` のゾーン（prod のスタックの `SiteHostedZone`）にもレコードを書く。
+stg のスタックは `smalruby.app` のゾーンに、証明書の検証の CNAME を書く。
 ゾーンはホストゾーン ID の定数 `SITE_ZONE_ID`（`lib/site-zone-records.ts`）で参照する
 （`fromLookup` は CI の synth に AWS の認証が無いので使わない）。
 
-| 名前 | 型 | TTL | いま親に置くか | 内容 |
+| 名前 | 型 | TTL | 置き方 | 内容 |
 |---|---|---|---|---|
-| `_28c9….preview.smalruby.app` | CNAME | 60 | 置く（論理 ID `PreviewCertificateValidationInSiteZone`） | `PreviewCertificate` の DNS 検証。値は定数 `PREVIEW_CERTIFICATE_VALIDATION_RECORD`（`DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンの値を写した） |
-| `preview.smalruby.app` | A / AAAA | — | 置く（**CDK の外**） | 委任を消す段（#2881）で、人間が委任の NS の削除と同じ変更バッチで作った。子のゾーンだけにする段（#2883）で stg のスタックに持たせる |
+| `_28c9….preview.smalruby.app` | CNAME | 60 | stg のスタック（論理 ID `PreviewCertificateValidationInSiteZone`） | `PreviewCertificate` の DNS 検証。値は定数 `PREVIEW_CERTIFICATE_VALIDATION_RECORD`（`DnsValidatedCertificate` は名前と値を外に出さないので、子のゾーンの値を写した） |
+| `preview.smalruby.app` | A / AAAA | — | **CDK の外** | ALIAS → プレビューの CloudFront（Output `PreviewDistributionDomainName`）。委任を消す段（#2881）で、人間が委任の NS の削除と同じ変更バッチで作った |
 
-- 親に `preview` の委任があったあいだは、親に置いた `x.preview.smalruby.app` は応答されなかった（委任が勝つ）。#2881 で委任を消したので、いまは親のレコードが応答する（子のゾーンは #2883 まで残る）。
+- 証明書 `PreviewCertificate` は `smalruby.app` のゾーンで検証する（#2883）。検証するゾーンを子から親に変えたとき、
+  `DnsValidatedCertificate` のカスタムリソースは新しい証明書を出し、配信の証明書を差し替え、古い証明書を消す。
+  検証の CNAME は親にあるので、新しい証明書はすぐに発行される。
+- **A / AAAA を CDK の外に置く理由**: CloudFormation の Route 53 のレコードは取り込み（import）ができず、
+  同じ名前のレコードがあると作るときに「すでにある」で失敗する。手で消してから作ると、配信の更新（数分）を待つあいだ
+  `preview.smalruby.app` が引けない。`deleteExisting` は CDK で非推奨（失敗するとレコードが消えたままになる）。
+  そこで、#2881 で作ったものをそのまま使う。
+- **CloudFront の配信を作り直したとき**（論理 ID の変更などで置き換えになったとき）は、A / AAAA の向き先が古い配信のままになる。
+  人間が Output `PreviewDistributionDomainName` に合わせて、Route 53 のコンソールか `change-resource-record-sets` で
+  A / AAAA の向き先を直す（ALIAS の HostedZoneId は CloudFront の `Z2FDTNDATAQYW2`）。
 - 委任を消す段（#2881）の決め: A / AAAA を親に作れるのは委任の NS を消したあと。CloudFormation では「消す」と「作る」を
   同時に出せず、あいだに `preview.smalruby.app` が引けない時間ができる。そこで、`api` と同じく**人間が 1 つの変更バッチで**
   「`preview.smalruby.app` の NS を DELETE」と「A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）を CREATE」を出す
   （`docs/hosting/README.md` の段 12）。委任の NS（`SITE_DELEGATIONS`）はそのために `RemovalPolicy.RETAIN` にしてあり、
   手で消したあとで定義を消しても、CloudFormation は消えた NS を消しに行かない（管理から外すだけ）。
-  親の A / AAAA は、子のゾーンをやめる段（#2883）で stg のスタックに持たせるまで、CDK の外に置く。
 - 証明書の検証レコードは、ドメインとアカウントで決まる。証明書を作り直しても値は変わらないが、変わったときは定数も直す。
 
 ### CI 用 IAM ロール（GitHub OIDC）
@@ -316,7 +283,9 @@ aws cloudformation describe-stacks --stack-name SmalrubyWebHostingStack \
 
 ### `smalruby.app` のゾーンを作り直すとき（RETAIN の後始末）
 
-考え方は上の「ゾーンを作り直すとき」（`preview.smalruby.app`）と同じ。作り直さないのが基本
+ゾーンは `RETAIN` なので、スタックを消しても、論理 ID やスタック名が変わって CloudFormation が
+「削除 + 新規作成」と判断しても、**古いゾーンは AWS に残る**。Route 53 は同じ名前のゾーンをいくつでも作れるため、
+そのまま出し直すと **NS の違う 2 つ目のゾーンが黙ってできる**。作り直さないのが基本
 （論理 ID `SiteHostedZone`・スタック名 `SmalrubyWebHostingStack`・ゾーン名を変えない）。やむを得ないときは、
 まず同名のゾーンがいくつあるかを確かめる:
 
@@ -325,7 +294,7 @@ aws route53 list-hosted-zones-by-name --dns-name smalruby.app \
   --query "HostedZones[?Name=='smalruby.app.'].[Id,Config.Comment]" --output table
 ```
 
-**注意**: `RETAIN` なのはゾーンだけで、レコードは `DESTROY`。NS を切り替えたあとにスタックを消すと、apex の A と `api.` / `preview.` の委任が消えて smalruby.app が止まる。作り直すときは、ゾーンを `cdk import` で取り込んでから deploy する。
+**注意**: `RETAIN` なのはゾーンだけで、レコードは `DESTROY`。NS を切り替えたあとにスタックを消すと、apex の A などが消えて smalruby.app が止まる。作り直すときは、ゾーンを `cdk import` で取り込んでから deploy する。
 
 そのうえで次のどちらかを選ぶ（どちらも人間が手元で行う）。
 
