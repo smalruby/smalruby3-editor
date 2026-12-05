@@ -860,7 +860,7 @@ describe('control course ja-Hira names of the parts (#2675)', () => {
     });
 
     test('the practice board and the block menu use the short names', () => {
-        expect(jaHira['gui.studuinoPracticeBoard.sensorA4']).toBe('せきがいせんセンサー (A4)');
+        expect(jaHira['gui.studuinoPracticeBoard.sensorInfrared']).toBe('せきがいせんセンサー ({port})');
         expect(jaHira['smalrubotS1.sensorPositionsMenu.irA4']).toBe('せきがいせんセンサー (A4)');
         // Studuino モードの部品の名前も教科書の名前（赤外線センサー）にそろえる（#2802）
         expect(jaHira['smalrubotS1.studuino.part.irPhotoreflector']).toBe('せきがいせんセンサー');

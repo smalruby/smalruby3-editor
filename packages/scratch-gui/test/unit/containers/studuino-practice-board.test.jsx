@@ -110,6 +110,60 @@ describe('StuduinoPracticeBoard container', () => {
         expect(ext.setPracticeSensorValue).toHaveBeenLastCalledWith('A2', TOUCH_RELEASED_VALUE);
     });
 
+    // #2816: the panel shows the ports of the port settings (the VM puts them in the state as layout)
+    test('shows the parts on the ports of the port settings', () => {
+        const { vm, ext } = makeVm(
+            makeState({
+                leds: { A3: true, A5: false },
+                motors: { M1: { direction: 'normal', speed: 40 } },
+                servo: { D9: { degree: 30, calibration: 0 } },
+                sensors: { A1: 0, A2: 1, A4: 0 },
+                layout: {
+                    leds: { left: 'A3', right: 'A5' },
+                    motors: { left: 'M1', right: null },
+                    servo: 'D9',
+                    sensors: { touch: 'A2', irLeft: 'A4', irRight: null, light: 'A1', sound: null },
+                },
+            }),
+        );
+        renderContainer({ vm });
+        expect(screen.getByText('light sensor (A1)')).toBeInTheDocument();
+        expect(screen.getByText('infrared sensor (photoreflector) (A4)')).toBeInTheDocument();
+        expect(screen.queryByTestId('studuino-practice-board-sensor-A6')).toBeNull();
+        expect(screen.queryByTestId('studuino-practice-board-sensor-A7')).toBeNull();
+        expect(screen.getByTestId('studuino-practice-board-led-A3')).toHaveAttribute('data-on', 'true');
+        expect(screen.getByTestId('studuino-practice-board-led-A5')).toHaveAttribute('data-on', 'false');
+        expect(screen.queryByTestId('studuino-practice-board-led-A0')).toBeNull();
+        expect(screen.getByTestId('studuino-practice-board-motor-M1')).toBeInTheDocument();
+        expect(screen.queryByTestId('studuino-practice-board-motor-M2')).toBeNull();
+        expect(screen.getByTestId('studuino-practice-board-servo-D9')).toHaveTextContent('30°');
+        fireEvent.change(screen.getByTestId('studuino-practice-board-sensor-A1'), { target: { value: '700' } });
+        expect(ext.setPracticeSensorValue).toHaveBeenCalledWith('A1', 700);
+    });
+
+    test('a touch sensor on another port and no touch sensor', () => {
+        const layout = {
+            leds: { left: 'A0', right: 'A1' },
+            motors: { left: 'M1', right: 'M2' },
+            servo: null,
+            sensors: { touch: 'A3', irLeft: null, irRight: null, light: null, sound: null },
+        };
+        const { vm, ext } = makeVm(makeState({ servo: {}, sensors: { A3: 1 }, layout }));
+        renderContainer({ vm });
+        const button = screen.getByTestId('studuino-practice-board-touch-A3');
+        fireEvent.pointerDown(button);
+        expect(ext.setPracticeSensorValue).toHaveBeenLastCalledWith('A3', TOUCH_PRESSED_VALUE);
+        expect(screen.getByText('touch sensor (A3)')).toBeInTheDocument();
+        expect(screen.queryByTestId('studuino-practice-board-servo-D10')).toBeNull();
+        cleanup();
+        const none = makeVm(
+            makeState({ sensors: {}, layout: { ...layout, sensors: { ...layout.sensors, touch: null } } }),
+        );
+        renderContainer({ vm: none.vm });
+        expect(screen.queryByTestId('studuino-practice-board-touch-A2')).toBeNull();
+        expect(screen.queryByTestId('studuino-practice-board-touch-A3')).toBeNull();
+    });
+
     test('the touch sensor starts released when the extension was just loaded (0 = pressed)', () => {
         const { vm, ext } = makeVm(makeState({ sensors: { A2: 0, A4: 0, A5: 0, A6: 0, A7: 0 } }));
         renderContainer({ vm });

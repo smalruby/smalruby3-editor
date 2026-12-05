@@ -14,7 +14,9 @@ import ReactDOM from 'react-dom';
 import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import StuduinoModePracticeBoard from '../components/studuino-practice-board/studuino-mode-practice-board.jsx';
-import StuduinoPracticeBoard from '../components/studuino-practice-board/studuino-practice-board.jsx';
+import StuduinoPracticeBoard, {
+    DEFAULT_LAYOUT,
+} from '../components/studuino-practice-board/studuino-practice-board.jsx';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { BLOCKS_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab';
@@ -153,13 +155,18 @@ const StuduinoPracticeBoardContainer = ({
         [vm],
     );
 
+    // タッチセンサーのポートは入出力の設定で決まる（#2816。VM が状態の layout に入れる）
+    const touchPort = ((boardState && boardState.layout) || DEFAULT_LAYOUT).sensors.touch;
+
     // 練習用の基板のタッチセンサーは、はじめ「はなした」値にする（押すと 0 の Studuino と同じ向きで練習できるように）。
     // パネルを出したときに 1 回だけ（生徒がボタンで変えたあとは触らない）
     useEffect(() => {
         if (touchReadyRef.current || !boardState || boardState.mode !== 'practice') return;
         touchReadyRef.current = true;
-        if (boardState.sensors && boardState.sensors.A2 === 0) setSensor('A2', TOUCH_RELEASED_VALUE);
-    }, [boardState, setSensor]);
+        if (touchPort && boardState.sensors && boardState.sensors[touchPort] === 0) {
+            setSensor(touchPort, TOUCH_RELEASED_VALUE);
+        }
+    }, [boardState, setSensor, touchPort]);
 
     const studuinoVisible = Boolean(studuinoMode && studuinoState);
     const visible = Boolean((studuinoVisible || boardState) && editorVisible);
@@ -187,8 +194,8 @@ const StuduinoPracticeBoardContainer = ({
     }, [visible, partnerKey, open]);
 
     const handleTouch = useCallback(
-        (pressed) => setSensor('A2', pressed ? TOUCH_PRESSED_VALUE : TOUCH_RELEASED_VALUE),
-        [setSensor],
+        (pressed) => touchPort && setSensor(touchPort, pressed ? TOUCH_PRESSED_VALUE : TOUCH_RELEASED_VALUE),
+        [setSensor, touchPort],
     );
     const handleClose = useCallback(() => {
         setOpen(false);

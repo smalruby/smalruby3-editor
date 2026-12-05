@@ -13,30 +13,20 @@
  * and the record of commands and sensor values (#2193) only have to read it.
  */
 
+const { resolveNormalLayout, sensorPort, ledPort } = require('./normal-layout');
+const { getStuduinoSettings, STUDUINO_SETTINGS_CHANGED } = require('./studuino-settings');
+
 const STATE_EVENT = 'STUDUINO_PRACTICE_BOARD_STATE';
 
 const DEFAULT_DC_MOTOR_POWER_RATIO = 50;
 const DEFAULT_ARM_DEGREE = 90;
 
-// The ports are the fixed S1 layout (E3 = A).
-const LED_PORT_BY_POSITION = { left: 'A0', right: 'A1' };
-const MOTOR_PORT_BY_POSITION = { left: 'M1', right: 'M2' };
-const SERVO_PORT = 'D10';
-const POSITION_BY_MOTOR_PORT = { M1: 'left', M2: 'right' };
+// The ports come from the port settings of the Studuino mode (#2816, M3). See normal-layout.js.
+const MOTOR_POSITIONS = ['left', 'right'];
 const MOTOR_DIRECTIONS = ['normal', 'reverse', 'stop'];
-// Old values (`left` / `right`) and the textbook names (`ir_a4` / `ir_a5`) are the same sensors (#2189).
-const SENSOR_PORT_BY_POSITION = {
-    touch: 'A2',
-    left: 'A4',
-    ir_a4: 'A4',
-    right: 'A5',
-    ir_a5: 'A5',
-    light: 'A6',
-    sound: 'A7',
-};
-const SENSOR_PORTS = ['A2', 'A4', 'A5', 'A6', 'A7'];
+const POSITION_BY_MOTOR_PORT = { M1: 'left', M2: 'right' };
 
-// The direction of M1 (left) and M2 (right) for each action, as the real board does.
+// The direction of the left (M1) and right (M2) motors for each action, as the real board does.
 const MOTOR_DIRECTIONS_BY_ACTION = {
     forward: ['normal', 'normal'],
     backward: ['reverse', 'reverse'],
@@ -56,7 +46,7 @@ class StuduinoPracticeBoard {
     }
 
     /**
-     * @param {Runtime} runtime - the runtime to send the state with.
+     * @param {Runtime} runtime - the runtime to send the state with. Its port settings decide the ports.
      */
     constructor(runtime) {
         this.runtime = runtime;
@@ -66,16 +56,45 @@ class StuduinoPracticeBoard {
             left: DEFAULT_DC_MOTOR_POWER_RATIO,
             right: DEFAULT_DC_MOTOR_POWER_RATIO,
         };
-        this.leds = { A0: false, A1: false };
-        this.motors = {
-            M1: { direction: 'stop', speed: DEFAULT_DC_MOTOR_POWER_RATIO },
-            M2: { direction: 'stop', speed: DEFAULT_DC_MOTOR_POWER_RATIO },
-        };
+        this.leds = {};
+        this.motors = {};
         this.servo = { degree: DEFAULT_ARM_DEGREE, calibration: 0 };
         this.sensors = {};
-        SENSOR_PORTS.forEach((port) => {
-            this.sensors[port] = 0;
+        this.applyLayout();
+        if (runtime && typeof runtime.on === 'function') {
+            runtime.on(STUDUINO_SETTINGS_CHANGED, () => {
+                this.applyLayout();
+                this.emitState();
+            });
+        }
+    }
+
+    /**
+     * Read the port settings again and keep the values of the parts that stay on the same ports.
+     */
+    applyLayout() {
+        this.layout = resolveNormalLayout(getStuduinoSettings(this.runtime));
+        const leds = {};
+        [this.layout.leds.left, this.layout.leds.right].forEach((port) => {
+            if (port) leds[port] = Boolean(this.leds[port]);
         });
+        this.leds = leds;
+        const motors = {};
+        MOTOR_POSITIONS.forEach((position) => {
+            const port = this.layout.motors[position];
+            if (port) {
+                motors[port] = this.motors[port] || {
+                    direction: 'stop',
+                    speed: DEFAULT_DC_MOTOR_POWER_RATIO,
+                };
+            }
+        });
+        this.motors = motors;
+        const sensors = {};
+        Object.values(this.layout.sensors).forEach((port) => {
+            if (port) sensors[port] = Number(this.sensors[port]) || 0;
+        });
+        this.sensors = sensors;
     }
 
     /**
@@ -90,15 +109,22 @@ class StuduinoPracticeBoard {
      * @returns {object} - a copy of the state. The shape is described in docs/extension-smalrubot-s1/README.md.
      */
     getState() {
+        const motors = {};
+        Object.keys(this.motors).forEach((port) => {
+            motors[port] = Object.assign({}, this.motors[port]);
+        });
         return {
             mode: this.mode,
             leds: Object.assign({}, this.leds),
-            motors: {
-                M1: Object.assign({}, this.motors.M1),
-                M2: Object.assign({}, this.motors.M2),
-            },
-            servo: { [SERVO_PORT]: Object.assign({}, this.servo) },
+            motors,
+            servo: this.layout.servo ? { [this.layout.servo]: Object.assign({}, this.servo) } : {},
             sensors: Object.assign({}, this.sensors),
+            layout: {
+                leds: Object.assign({}, this.layout.leds),
+                motors: Object.assign({}, this.layout.motors),
+                servo: this.layout.servo,
+                sensors: Object.assign({}, this.layout.sensors),
+            },
         };
     }
 
@@ -126,12 +152,12 @@ class StuduinoPracticeBoard {
 
     /**
      * Change a sensor value (the GUI panel's sliders and buttons).
-     * @param {string} portOrPosition - a port ('A2', 'A4', 'A5', 'A6', 'A7') or a menu value ('light', 'ir_a4', ...).
+     * @param {string} portOrPosition - a port with a sensor ('A6') or a menu value ('light', 'ir_a4', ...).
      * @param {number|string} value - the new value.
      * @returns {boolean} - true when the value was changed.
      */
     setSensorValue(portOrPosition, value) {
-        const port = SENSOR_PORT_BY_POSITION[portOrPosition] || portOrPosition;
+        const port = sensorPort(this.layout, portOrPosition) || portOrPosition;
         const number = Number(value);
         if (!Object.prototype.hasOwnProperty.call(this.sensors, port) || !Number.isFinite(number)) {
             return false;
@@ -144,9 +170,9 @@ class StuduinoPracticeBoard {
     }
 
     led(position, state) {
-        const port = LED_PORT_BY_POSITION[position] || LED_PORT_BY_POSITION.right;
+        const port = ledPort(this.layout, position);
         const on = !!state;
-        if (this.leds[port] !== on) {
+        if (port && this.leds[port] !== on) {
             this.leds[port] = on;
             this.emitState();
         }
@@ -176,19 +202,20 @@ class StuduinoPracticeBoard {
         if (!directions) {
             return Promise.reject(new Error(`Could not action: reason=<Invalid direction> direction=<${direction}>`));
         }
-        const [left, right] = directions;
-        this.motors.M1.direction = left;
-        this.motors.M2.direction = right;
-        if (direction !== 'stop') {
-            this.motors.M1.speed = this.dcMotorPowerRatios.left;
-            this.motors.M2.speed = this.dcMotorPowerRatios.right;
-        }
+        MOTOR_POSITIONS.forEach((position, index) => {
+            const port = this.layout.motors[position];
+            if (!port) return;
+            this.motors[port].direction = directions[index];
+            if (direction !== 'stop') {
+                this.motors[port].speed = this.dcMotorPowerRatios[position];
+            }
+        });
         this.emitState();
         return Promise.resolve();
     }
 
     /**
-     * Turn one DC motor, as the real board does.
+     * Turn one DC motor, as the real board does. A motor that is not in the port settings does nothing.
      * @param {string} port - 'M1' or 'M2'.
      * @param {string} direction - 'normal', 'reverse' or 'stop'.
      * @returns {Promise} - resolved when done, rejected for an unknown port or direction.
@@ -201,6 +228,9 @@ class StuduinoPracticeBoard {
                     `Could not dcMotor: reason=<Invalid port or direction> port=<${port}> direction=<${direction}>`,
                 ),
             );
+        }
+        if (!this.motors[port]) {
+            return Promise.resolve();
         }
         this.motors[port].direction = direction;
         if (direction !== 'stop') {
@@ -226,7 +256,7 @@ class StuduinoPracticeBoard {
     }
 
     getSensorValue(position) {
-        const port = SENSOR_PORT_BY_POSITION[position];
+        const port = sensorPort(this.layout, position);
         return Promise.resolve(port ? this.sensors[port] : 0);
     }
 
