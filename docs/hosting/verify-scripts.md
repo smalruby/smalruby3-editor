@@ -117,7 +117,7 @@ node scripts/hosting/site-compare.mjs --a https://smalruby.app --b https://smalr
 ```bash
 # aws CLI でゾーンを探して読む（読み取りだけ。ホストで aws sso login してから）
 node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
-  --child api.smalruby.app --child preview.smalruby.app --profile smalruby
+  --child api.smalruby.app --child preview.smalruby.app --profile admin
 
 # 保存した JSON を読む（同じ名前のゾーンが 2 つあるとき・ネットワークに出ずに見るとき）
 aws route53 list-resource-record-sets --hosted-zone-id <ID> > tmp/api.json

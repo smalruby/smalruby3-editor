@@ -46,7 +46,7 @@ Admin を含む Smalruby のソースは公開されるため、攻撃者は既�
 ```bash
 cd infra/smalruby-admin
 ls -la .env                     # symlink でステージ選択（.env.stg / .env.prod）
-eval "$(aws configure export-credentials --profile smalruby --format env)"
+eval "$(aws configure export-credentials --profile admin --format env)"
 AWS_ACCOUNT_ID=007325983811 AWS_REGION=ap-northeast-1 npx cdk deploy --require-approval never
 ```
 
