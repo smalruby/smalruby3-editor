@@ -766,6 +766,7 @@ export default {
     'gui.classroom.shared.reportTitle': 'Report this assignment?',
     'gui.classroom.shared.reportReasonLabel': 'Reason for the report',
     'gui.classroom.shared.importedOpen': 'Open the assignment',
+    'gui.classroom.toast.close': 'Close',
     'gui.classroom.shared.hasStarter': 'Includes a starter project — importing loads it for your class.',
     'gui.classroom.shared.urlButton': 'Supplement material (lesson plan etc.)',
     'gui.classroom.shared.urlConfirmNote': 'The linked content is managed by the author.',

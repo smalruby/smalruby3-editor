@@ -83,3 +83,52 @@ describe('useSharedAssignments catalog', () => {
         expect(result.current.catalogItems.map((i) => i.sharedId)).toEqual(['new']);
     });
 });
+
+describe('useSharedAssignments result toasts (#3011)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test('an import replaces the broaden toast, and dismiss clears it', async () => {
+        jest.spyOn(classroomAPI, 'updateSharedAssignment').mockResolvedValue({});
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        jest.spyOn(classroomAPI, 'importSharedAssignment').mockResolvedValue({
+            assignmentName: 'ねこあつめ入門',
+            classroomId: 'c9',
+        });
+        const { result } = renderShared();
+
+        act(() => result.current.handleOpenBroaden({ sharedId: 's1' }));
+        await act(async () => {
+            await result.current.handleBroadenShared({});
+        });
+        expect(result.current.broadenDone).toBe(true);
+
+        await act(async () => {
+            await result.current.handleImportShared('s2', 'g1');
+        });
+        expect(result.current.lastImported).toEqual({ assignmentName: 'ねこあつめ入門', classroomId: 'c9' });
+        expect(result.current.broadenDone).toBe(false);
+
+        act(() => result.current.handleDismissImported());
+        expect(result.current.lastImported).toBeNull();
+    });
+
+    test('a broaden replaces the import toast, and dismiss clears it', async () => {
+        jest.spyOn(classroomAPI, 'updateSharedAssignment').mockResolvedValue({});
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        jest.spyOn(classroomAPI, 'importSharedAssignment').mockResolvedValue({ classroomId: 'c9' });
+        const { result } = renderShared();
+
+        await act(async () => {
+            await result.current.handleImportShared('s2', 'g1');
+        });
+        act(() => result.current.handleOpenBroaden({ sharedId: 's1' }));
+        await act(async () => {
+            await result.current.handleBroadenShared({});
+        });
+        expect(result.current.lastImported).toBeNull();
+        expect(result.current.broadenDone).toBe(true);
+
+        act(() => result.current.handleDismissBroaden());
+        expect(result.current.broadenDone).toBe(false);
+    });
+});

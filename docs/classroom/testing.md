@@ -582,9 +582,11 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
 | `shared-detail-recommended-note` | p | 自分の限定公開が推薦を受けたときの注記（#1110） |
 | `shared-detail-broaden` | button (menuitem) | ⋮ の先頭の「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
-| `shared-broaden-done` | p | 全体公開の完了メッセージ（#1110） |
-| `shared-import-success` | div | 取り込み完了の成功のアラート（ボード上） |
-| `shared-import-open` | button | 成功のアラートの「課題を開く」。取り込んだ課題を開く |
+| `shared-broaden-done` | div | 全体公開の完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・5 秒で消える） |
+| `shared-broaden-done-close` | button | 全体公開の完了のトーストの ✕ |
+| `shared-import-success` | div | 取り込み完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・10 秒で消える。マウスが乗っている・フォーカスが中にあるあいだは消えない） |
+| `shared-import-success-close` | button | 取り込み完了のトーストの ✕ |
+| `shared-import-open` | button | 取り込み完了のトーストの「課題を開く」。取り込んだ課題を開く（トーストも閉じる） |
 | `classroom-share-suggestion-banner` / `classroom-share-suggestion-open` | div/button | 共有推奨バナーと「共有フォームを開く」CTA（#1106） |
 | `classroom-board-share-suggested-{classroomId}` | span | ボード行の「共有おすすめ」マーク（#1106） |
 | `classroom-teacher-header` | header | 紫のヘッダー（「← エディタに戻る｜クラス管理 › …」・ベル・アバター） |
@@ -810,7 +812,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-teacher-kick-toast` | div | 画面下部のトースト / 一覧（新しい依頼で 30 秒表示。メニューから開くと一覧） |
+| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（新しい依頼で 30 秒表示。メニューから開くと一覧） |
 | `classroom-teacher-kick-toast-request` | div | 依頼 1 件（`data-request-id` に requestId） |
 | `classroom-teacher-kick-toast-reason` | div | 依頼のひと言 |
 | `classroom-teacher-kick-toast-approve` | button | 承認 |

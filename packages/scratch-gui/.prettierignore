@@ -67,6 +67,8 @@ src/components/*
 !src/components/classroom-teacher-menu/**
 !src/components/classroom-teacher-kick-toast/
 !src/components/classroom-teacher-kick-toast/**
+!src/components/classroom-toast/
+!src/components/classroom-toast/**
 !src/components/classroom-teacher-panel/
 !src/components/classroom-teacher-panel/**
 !src/components/classroom-teacher-work-bar/
@@ -344,6 +346,7 @@ src/lib/*
 !src/lib/classroom-welcome-back.js
 !src/lib/classroom-mesh-connect.js
 !src/lib/classroom-teacher-kick-alerts.js
+!src/lib/classroom-toast.js
 !src/lib/classroom-teacher-panel.js
 !src/lib/classroom-teacher-reauth.js
 !src/lib/classroom-peer-view.js
@@ -576,6 +579,7 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/classroom-toast.test.jsx
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx

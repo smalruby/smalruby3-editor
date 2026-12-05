@@ -12,6 +12,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
+import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -643,6 +644,9 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
         clearTagTimer();
         shared.handleCatalogTabChange('mine');
     }, [shared, clearTagTimer]);
+    const handleCloseBroadenToast = useCallback(() => {
+        if (shared.handleDismissBroaden) shared.handleDismissBroaden();
+    }, [shared]);
 
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const busy = isLoading || shared.catalogLoading;
@@ -735,13 +739,18 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
             </div>
 
             {shared.broadenDone ? (
-                <p className={styles.sharedAlertSuccess} data-testid="shared-broaden-done" role="status">
-                    <FormattedMessage
-                        defaultMessage="Published to みんなの課題. Thank you for sharing!"
-                        description="Success note after broadening a limited post to public (#1110)"
-                        id="gui.classroom.shared.broadenDone"
-                    />
-                </p>
+                // The result of an operation is a toast at the bottom left (#3011).
+                <ClassroomToast
+                    message={
+                        <FormattedMessage
+                            defaultMessage="Published to みんなの課題. Thank you for sharing!"
+                            description="Success note after broadening a limited post to public (#1110)"
+                            id="gui.classroom.shared.broadenDone"
+                        />
+                    }
+                    testId="shared-broaden-done"
+                    onClose={handleCloseBroadenToast}
+                />
             ) : null}
             {shared.catalogTab === 'all' ? (
                 // The filters stay enabled while the list loads: disabling them would drop the

@@ -972,7 +972,42 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
         const alert = byTestId('shared-import-success');
         expect(alert).toHaveAttribute('role', 'status');
         expect(alert.textContent).toContain('ねこあつめ入門');
+        // A result toast at the bottom left (#3011), outside the board.
+        expect(alert.parentElement.id).toBe('classroom-toast-region');
         fireEvent.click(byTestId('shared-import-open'));
         expect(props.onSelectClassroom).toHaveBeenCalledWith('c9');
+    });
+
+    test('after an import from the stream, the board goes back to the classwork tab (#3011)', () => {
+        const shared = catalogShared({ showCatalog: false });
+        const { rerender } = renderStream({ shared });
+        expect(byTestId('classroom-board-stream')).toBeInTheDocument();
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    shared={{
+                        ...shared,
+                        showCatalog: false,
+                        lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+                    }}
+                />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
+        expect(byTestId('shared-import-success')).toBeInTheDocument();
+    });
+
+    test('✕ on the import toast dismisses it (#3011)', () => {
+        const handleDismissImported = jest.fn();
+        renderBoard({
+            shared: catalogShared({
+                showCatalog: false,
+                handleDismissImported,
+                lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+            }),
+        });
+        fireEvent.click(byTestId('shared-import-success-close'));
+        expect(handleDismissImported).toHaveBeenCalledTimes(1);
     });
 });

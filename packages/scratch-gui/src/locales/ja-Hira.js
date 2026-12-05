@@ -865,6 +865,7 @@ export default {
     'gui.classroom.shared.reportTitle': 'このかだいをつうほうしますか？',
     'gui.classroom.shared.reportReasonLabel': 'つうほうのりゆう',
     'gui.classroom.shared.importedOpen': 'かだいをひらく',
+    'gui.classroom.toast.close': 'とじる',
     'gui.classroom.shared.hasStarter': 'スタータープロジェクトつき — とりこむとじゅぎょうでそのままつかえます。',
     'gui.classroom.shared.urlButton': 'ほそくしりょう（がくしゅうしどうあんなど）',
     'gui.classroom.shared.urlConfirmNote': 'リンクさきのないようは、とうこうしゃがかんりしています。',
