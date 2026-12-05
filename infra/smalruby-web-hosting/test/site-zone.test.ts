@@ -69,6 +69,17 @@ describe('smalruby.app hosted zone (prod)', () => {
         });
     });
 
+    test('retains the delegation NS records so they can be removed by hand first (#2881)', () => {
+        const delegations = template.findResources('AWS::Route53::RecordSet', {
+            Properties: { Type: 'NS' },
+        });
+        expect(Object.keys(delegations)).toHaveLength(2);
+        for (const resource of Object.values(delegations)) {
+            expect(resource.DeletionPolicy).toBe('Retain');
+            expect(resource.UpdateReplacePolicy).toBe('Retain');
+        }
+    });
+
     test('keeps the zone logical id so the zone is never recreated', () => {
         const ids = Object.keys(template.findResources('AWS::Route53::HostedZone'));
         expect(ids).toHaveLength(1);

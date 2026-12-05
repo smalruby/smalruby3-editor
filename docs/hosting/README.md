@@ -147,7 +147,9 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
 2. 親のゾーンで、**1 つの変更バッチ**（`aws route53 change-resource-record-sets`）として「`api.smalruby.app` の NS を DELETE」と「`api.smalruby.app` の A（ALIAS。向き先は子のゾーンの A と同じ API Gateway のリージョンのドメイン。`.env.prod` の `IMPORTED_REGIONAL_DOMAIN_NAME` / `IMPORTED_REGIONAL_HOSTED_ZONE_ID`）を CREATE」を出す。変更バッチは全部が通るか全部が通らないかなので、A の無い時間ができない。
 3. `dig @<smalruby.app の NS> api.smalruby.app A` で ALIAS の IP が返ること、`curl -sI https://api.smalruby.app/mesh-domain` が 200 を返すことを確かめる。
 
-`zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A の `MISSING` が 1 件だけ必ず出る（親では NS と並べられないため）。1 回目はこの 1 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
+`preview.smalruby.app` も同じ流れにする。2 の変更バッチを `preview.smalruby.app` の NS の DELETE と A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）の CREATE で出し、3 は `dig @<smalruby.app の NS> preview.smalruby.app A` と、プレビューの URL が開くことで確かめる（証明書の検証 CNAME は #2879 で親に置いてある）。委任の NS は CDK で `RemovalPolicy.RETAIN` にしてあるので、手で消したあとで `SITE_DELEGATIONS` から外しても、CloudFormation は管理から外すだけで消しに行かない（`docs/infra/smalruby-web-hosting.md`）。
+
+`zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A、`preview.smalruby.app` の A / AAAA）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` の 3 件が必ず出る（親では NS と並べられないため）。1 回目はこの 3 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
 
 ## DNS の切り替え（段 6）
 
@@ -212,7 +214,7 @@ node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
   --child api.smalruby.app --child preview.smalruby.app --profile smalruby
 ```
 
-- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。
+- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。
 - 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
 - 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
 
