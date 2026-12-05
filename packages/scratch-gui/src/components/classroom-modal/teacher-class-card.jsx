@@ -14,6 +14,7 @@ import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 
@@ -70,8 +71,9 @@ const yearSectionLine = (intl, group) => {
 };
 
 /**
- * Small confirmation over the class list before archiving a class from its ⋮ menu. The
- * archive can be undone from 「アーカイブ済みのクラス」, so the colors stay neutral (R4).
+ * Small confirmation over the class list before archiving a class from its ⋮ menu (the
+ * classroom confirmation dialog・#3000). The archive can be undone from 「アーカイブ済みのクラス」,
+ * so the deciding button stays the blue main button, not red (R4).
  * @param {object} props - component props
  * @param {string} props.error - error of the last request (a failed archive is shown here)
  * @param {string} props.errorTitle - title of that error
@@ -83,66 +85,41 @@ const yearSectionLine = (intl, group) => {
  */
 const ArchiveClassDialog = ({ error, errorTitle, group, isLoading, onCancel, onConfirm }) => {
     const intl = useIntl();
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key !== 'Escape') return;
-            // Closes only this confirmation, not the modal behind it (#3001).
-            e.stopPropagation();
-            if (!isLoading) onCancel();
-        },
-        [isLoading, onCancel],
-    );
     return (
-        <div className={styles.createClassBackdrop}>
-            <div
-                aria-labelledby="classroom-class-archive-title"
-                aria-modal="true"
-                className={styles.createClassDialog}
-                data-testid="classroom-class-archive-dialog"
-                role="dialog"
-                onKeyDown={handleKeyDown}
-            >
-                <h3 className={styles.createClassTitle} id="classroom-class-archive-title">
-                    {intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group) })}
-                </h3>
-                <p className={styles.classArchiveNote} data-testid="classroom-class-archive-confirm-message">
-                    <FormattedMessage
-                        defaultMessage={
-                            'It will be hidden from the class list, but you can restore it anytime from "Archived classes".'
-                        }
-                        description="Note in the dialog that confirms archiving a class from its card menu"
-                        id="gui.classroom.classList.archiveConfirmNote"
-                    />
-                </p>
-                <ErrorDisplay error={error} errorTitle={errorTitle} />
-                <div className={styles.createClassButtons}>
-                    <ClassroomButton
-                        autoFocus
-                        dataTestId="classroom-class-archive-cancel"
-                        disabled={isLoading}
-                        onClick={onCancel}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Keep the class"
-                            description="Button that cancels archiving the class"
-                            id="gui.classroom.classSettings.archiveConfirmNo"
-                        />
-                    </ClassroomButton>
-                    <ClassroomButton
-                        dataTestId="classroom-class-archive-confirm"
-                        disabled={isLoading}
-                        variant="primary"
-                        onClick={onConfirm}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Yes, archive"
-                            description="Confirm button that actually archives the class"
-                            id="gui.classroom.classSettings.archiveConfirmYes"
-                        />
-                    </ClassroomButton>
-                </div>
-            </div>
-        </div>
+        <ClassroomConfirmDialog
+            cancelLabel={
+                <FormattedMessage
+                    defaultMessage="Keep the class"
+                    description="Button that cancels archiving the class"
+                    id="gui.classroom.classSettings.archiveConfirmNo"
+                />
+            }
+            cancelTestId="classroom-class-archive-cancel"
+            confirmLabel={
+                <FormattedMessage
+                    defaultMessage="Yes, archive"
+                    description="Confirm button that actually archives the class"
+                    id="gui.classroom.classSettings.archiveConfirmYes"
+                />
+            }
+            confirmTestId="classroom-class-archive-confirm"
+            isLoading={isLoading}
+            testId="classroom-class-archive-dialog"
+            title={intl.formatMessage(messages.archiveConfirmTitle, { name: formatClassLabel(group) })}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+        >
+            <p data-testid="classroom-class-archive-confirm-message">
+                <FormattedMessage
+                    defaultMessage={
+                        'It will be hidden from the class list, but you can restore it anytime from "Archived classes".'
+                    }
+                    description="Note in the dialog that confirms archiving a class from its card menu"
+                    id="gui.classroom.classList.archiveConfirmNote"
+                />
+            </p>
+            <ErrorDisplay error={error} errorTitle={errorTitle} />
+        </ClassroomConfirmDialog>
     );
 };
 

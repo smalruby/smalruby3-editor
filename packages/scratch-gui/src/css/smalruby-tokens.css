@@ -62,6 +62,9 @@ $color-confirm-text: hsla(30, 60%, 30%, 1);
 /* 白い文字を載せるオレンジの塗り（退室依頼の［承認］）。上流の $error-primary（#FF8C1A）は
    白に 2.3:1 で読めないので、同じ色相の濃いほう（#B35900・白に 4.8:1） */
 $color-attention-action: #b35900;
+/* クラス管理の確認のダイアログ（classroom-modal/classroom-confirm-dialog.jsx・#3000）の後ろのおおい。
+   画面を暗くしすぎない灰色の青（Google Classroom の確認と同じ組み立て） */
+$color-dialog-backdrop: hsla(215, 30%, 20%, 0.35);
 
 /* 言葉の色（ルビータブと日本語タブ・docs/dncl/design.md 1 章）。タブの文字・帯の地に使う。
    どちらも白に 4.5:1 以上（ルビーは Ruby のロゴの赤 #CC342D・白に 5.1:1。日本語は #0A7D5C・白に 5.1:1） */
@@ -142,6 +145,8 @@ $space-small: calc($space / 2);
 $space-medium: $space;
 /* 大きい余白 1rem（モーダルの本文の内側など） */
 $space-large: calc($space * 2);
+/* クラス管理の確認のダイアログの内側の余白（上下 1.25rem・左右 1.5rem・#3000） */
+$space-dialog: 1.25rem 1.5rem;
 
 /* ---- 角丸 ---- */
 
@@ -172,6 +177,8 @@ $size-ai-border: 2px;
 $size-command-list-width: 15rem;
 $space-command-list-row: 0.25rem;
 $size-category-bar: 4px;
+/* クラス管理の確認のダイアログの幅 448px（狭い画面では画面の幅 - 2rem まで縮む・#3000） */
+$size-dialog-width: 28rem;
 /* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
 $size-touch-target: 2.75rem;
 
@@ -215,3 +222,8 @@ $shadow-raised: 0 0 0.5rem hsla(0, 0%, 0%, 0.25);
 $transition-standard: all 0.25s ease;
 /* AI を使うボタンの虹色が 1 周する時間（#2518）。動きを減らす設定と押せないときは止める */
 $motion-ai: 5s;
+/* クラス管理の確認のダイアログの影（ページから浮いて見える・#3000） */
+$shadow-dialog: 0 0.5rem 1.5rem hsla(0, 0%, 0%, 0.2);
+/* クラス管理の確認が出てくる動きの時間（ダイアログがふわっと出る・オレンジの枠の高さが開く・#3000）。
+   何が起きたかが分かる短さ。動きを減らす設定（prefers-reduced-motion: reduce）では動かさない */
+$motion-confirm: 0.15s;
