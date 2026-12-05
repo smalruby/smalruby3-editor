@@ -27,7 +27,8 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
 | `AUTOPILOT_MONITOR_URL` | この EPIC の行で探した状態で開くモニターの URL（ページの「モニターで開く ↗」。下書きに入る） |
 
 - コードを変えない・コミットしない・PR をマージしない。**develop へのマージは人間**（モニターの「develop へマージする」か GitHub。#2544）。
-- Project のフィールドと 🙋 は書かない（daemon が結果を見て書く・単一ライター）。書くのはコメントと sub-issue だけ。
+- Project のフィールドと 🙋 は書かない（daemon が結果を見て書く・単一ライター）。書くのはコメントと sub-issue と、
+  topic の無い EPIC の topic ブランチ（develop から作るだけ。2. の 2.・#3003）だけ。
 - 判断の純粋関数は `tools/autopilot/src/release-check.js`。目印の形はそこに合わせる。
 
 ## 0. どちらの段かを決める
@@ -43,7 +44,8 @@ bin/bot-gh api "repos/$REPO/issues/$N/comments" --paginate | jq -s 'add // []' >
 # EPIC の sub-issue の本文（目印で、受けたものを二重に受けない）。topic ブランチは本文の行頭の autopilot-base: の値
 bin/bot-gh api "repos/$REPO/issues/$N/sub_issues" --paginate | jq -s 'add // []' > tmp/release-check-subs-$N.json
 # --paginate は 30 件ごとに別の配列を続けて出す（`[..][..]`。JSON として読めない）ので、jq -s 'add' で 1 つにする
-# topic → develop の open な PR（無ければ PR の 3 ファイルは [] にする）
+# topic → develop の open な PR（無ければ PR の 3 ファイルは [] にする）。
+# 子がどれも autopilot-base: を持たない（develop へ直接入った）EPIC は topic も PR も無い。PR の 3 ファイルを [] にして進める（#3003）
 bin/bot-gh pr list --repo "$REPO" --base develop --head <topic> --state open --json number,url
 PR=<PR の番号>
 bin/bot-gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s 'add // []' > tmp/release-check-pr-reviews-$N.json
@@ -197,9 +199,35 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    `planReleaseResult({epic, round, review, points, existingBodies, prFeedback})` で計画する（`points` は同じ round の観点の
    コメントを `parseReleaseCheckPoints`、`existingBodies` は EPIC の sub-issue の本文、`prFeedback` は 0. で書いた
    `tmp/release-check-pr-feedback-<N>.json`）。
-2. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
+2. **topic ブランチを決める**（作る sub-issue が 1 つでもあるとき・#3003）。子が develop へ直接入った EPIC には topic が無いので、
+   **develop から作ってから** sub-issue を作る（直しを topic に集め、topic への自動マージ・topic → develop の draft の PR・
+   次の round の topic のプレビューを動かすため）。判断は `releaseTopicPlan`（純粋関数）、作るのはこのフェーズ（Bot）:
+
+   ```bash
+   git fetch -q origin develop
+   git ls-remote --heads origin 'topic/*' | awk '{print $2}' > tmp/release-check-topics-$N.txt
+   TOPIC_PLAN=$(node -e '
+   const fs = require("fs");
+   const rc = require("./tools/autopilot/src/release-check");
+   const n = process.argv[1];
+   const subs = JSON.parse(fs.readFileSync(`tmp/release-check-subs-${n}.json`, "utf8"));
+   const title = JSON.parse(process.argv[2]).title;
+   const remoteBranches = fs.readFileSync(`tmp/release-check-topics-${n}.txt`, "utf8").split("\n");
+   console.log(JSON.stringify(rc.releaseTopicPlan({ epic: Number(n), title, existingBodies: subs.map((s) => s.body), remoteBranches })));
+   ' "$N" "$(bin/bot-gh issue view "$N" --repo "$REPO" --json title)")
+   echo "$TOPIC_PLAN"
+   TOPIC=$(echo "$TOPIC_PLAN" | jq -r .topic)
+   # action が create のときだけ作る（existing = 子の autopilot-base にある・remote = もうリモートにある。二重に作らない）
+   [ "$(echo "$TOPIC_PLAN" | jq -r .action)" = create ] && bin/bot-git push origin "origin/develop:refs/heads/$TOPIC"
+   ```
+
+   - 作ったら、5. の結果のコメントに「topic `<TOPIC>` を develop から作った」と書く。topic → develop の draft の PR は、
+     直しの子が topic にマージされたときに daemon が作る（`applyEpicTopicPrs`）。このフェーズでは作らない。
+   - 確認の観点の round 1 のプレビューは develop のもの（topic が無かったため）のままでよい。次の round からは topic のものになる。
+   - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
+3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
    - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
-   - 本文の行頭に `autopilot-base: <topic ブランチ>`、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
+   - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
      観点の内容・人間のメモ・確かめ方（DoD）を書く。
    - EPIC の sub-issue にする（`bin/bot-gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、
      `🤖 autopilot` ラベル。Project のフィールド（Kind=Issue・Sprint Backlog）は daemon が `createdSubIssues` から入れる。
@@ -208,18 +236,18 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **決定待ちの答え**（`plan.decisions`。確認ページで「推奨でよい」以外が選ばれたもの）も読んで、直しが要るものごとに
      同じように sub-issue を作る（point は `D1` など・`marker` を本文に入れる。`made` が true なら作ってある）。
      「別の案」（`choice:"alternative"`）は、入れたもの（決定待ちの `adopted`）と違う案なら直しが要る。「コメント」は
-     読んで、直してほしいことなら作り、質問や感想だけなら作らずに 4. の結果のコメントで答える。
-3. **topic → develop の PR のレビュー・コメント**（`plan.prFeedback`。人間の Request changes・レビューの本文・行コメント・
-   PR のコメント）を読み、**直してほしいことごとに** sub-issue を作る（作り方は 2. と同じ。題は直すことを短く）。
+     読んで、直してほしいことなら作り、質問や感想だけなら作らずに 5. の結果のコメントで答える。
+4. **topic → develop の PR のレビュー・コメント**（`plan.prFeedback`。人間の Request changes・レビューの本文・行コメント・
+   PR のコメント）を読み、**直してほしいことごとに** sub-issue を作る（作り方は 3. と同じ。題は直すことを短く）。
    - 同じことを言っている複数の ref（レビューの本文とその行コメントなど）は 1 つの sub-issue にまとめてよい。
      本文に、まとめた ref の `marker`（`<!-- autopilot-release-pr epic=E ref=... -->`）を**全部**入れ、
      元のレビュー・コメントの URL（`url`）と、行コメントならファイルと行（`path` / `line`）を書く。
-   - 直すことが無いもの（承認・感想・質問への答えだけ）は sub-issue にしない。その ref は 4. の結果のコメントに
+   - 直すことが無いもの（承認・感想・質問への答えだけ）は sub-issue にしない。その ref は 5. の結果のコメントに
      `releasePrSeenMarker(refs)` の目印（`<!-- autopilot-release-pr-seen refs=... -->`）で残す（次から読まない）。
    - 同じことを直す sub-issue が既にあれば（目印の無い、人間や AI が手で作ったものも EPIC の sub-issue の一覧から探す）、
      新しく作らない。その ref は seen の目印に入れ、結果のコメントに既にある sub-issue の番号を書く。
    - 仕様の選択が要るもの（どう直すか決まらない）は、sub-issue の本文に選択肢と AI のおすすめを書いて作る。
-4. 結果を受けたことをトラッカーに書く（`<!-- autopilot-release-result round=N -->` で始め、作った sub-issue の一覧（決定待ちから作ったものも）か
+5. 結果を受けたことをトラッカーに書く（`<!-- autopilot-release-result round=N -->` で始め、作った sub-issue の一覧（決定待ちから作ったものも）か
    「全部 OK」、受けた PR のレビュー・コメントの一覧）。同じ round のものがあれば PATCH する。PATCH するときは、前に
    書いた `autopilot-release-pr-seen` の行を消さずに残し、新しい ref を足す。
    - **全部 OK のとき**は、1 行目の目印を `releaseResultMarker(round, {allOk: true, pr, head})` で作る
@@ -231,7 +259,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      人間が書いても「もう受けた」と読まれて取りこぼす・`releaseCheckMode`）。新しいコメントに、1 行目に
      `releasePrSeenMarker(refs)`（直すことが無かった ref が無ければ省く）、続けて受けた PR のレビュー・コメントと
      作った sub-issue の一覧を書く。
-5. 結果:
+6. 結果:
    - **NG・PR のレビューから sub-issue を作った** → 子を待つ（済んだら daemon が次の round のリリース確認に入れる）:
      `{"signal":"done","hitl":false,"nextAiStatus":"EPIC Decomposed","createdSubIssues":[<番号>...], ...}`
    - **全部 OK**（作るものが無い）→ topic → develop の PR の本文を更新する（入っている sub-issue・確認の結果・プレビュー）。
@@ -240,7 +268,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      draft は外さない・マージしない。トラッカーに「develop へのマージと EPIC の Close は、モニターの『develop へマージする』か
      GitHub で人間が行う」と書いて人間に返す（どちらでも daemon が EPIC を Close にして閉じる）:
      `{"signal":"done","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<SHA>","round":N, ...}`
-     （`allOk` / `pr` / `headSha` は 4. の目印と同じ値。daemon がモニターの主ボタンを「develop へマージする」にする。PR が無ければ
+     （`allOk` / `pr` / `headSha` は 5. の目印と同じ値。daemon がモニターの主ボタンを「develop へマージする」にする。PR が無ければ
      `pr` と `headSha` を省く）
    - **`prOnly` で作るものが無かった**ときは「全部 OK」にしない（人間はまだその round の観点を確かめていない）。
      続けて **1. 観点をまとめる**（0. の `round`）を行い、その結果を返す。
