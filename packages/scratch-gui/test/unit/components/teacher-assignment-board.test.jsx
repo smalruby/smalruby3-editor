@@ -637,6 +637,29 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
         clickCreateItem('classroom-board-create-topic');
         expect(byTestId('classroom-topic-add-input').value).toBe('');
     });
+
+    test('Escape closes only the add-topic dialog, not the modal (#3001)', () => {
+        const props = defaultProps();
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
+                </IntlProvider>
+            </div>,
+        );
+        clickCreateItem('classroom-board-create-topic');
+        const input = byTestId('classroom-topic-add-input');
+        // An Escape that ends an IME conversion keeps the dialog open.
+        fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 });
+        expect(byTestId('classroom-topic-add-dialog')).toBeInTheDocument();
+
+        fireEvent.keyDown(input, { key: 'Escape', keyCode: 27 });
+        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+    });
 });
 
 describe('TeacherAssignmentBoard — topic sections (B6)', () => {
