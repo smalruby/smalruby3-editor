@@ -41,9 +41,9 @@ export default {
     'gui.menuBar.smalrubotS1.modeStuduino': 'Write and run',
     'gui.menuBar.smalrubotS1.modeStuduinoDescription':
         'Write the program to Studuino. It runs even after you unplug the USB cable',
-    'gui.studuinoMode.flagChip': 'The flag writes to Studuino',
-    'gui.studuinoMode.flagChipTitle':
-        'In "Write and run", the green flag writes the program to Studuino. To try it here, press [Try the flag script] on the practice board.',
+    'gui.studuinoMode.writeButton': 'Write to Studuino',
+    'gui.studuinoMode.writeButtonTitle':
+        'Writes the program to Studuino. The green flag tries the program on the practice board here.',
     'gui.studuinoMode.categoryName': 'ArtecRobo',
     'gui.studuinoMode.portSettingsButton': 'Port Settings',
     'gui.studuinoMode.unusableBlocks': '{count} blocks can not be used in the Studuino mode',
@@ -1896,8 +1896,6 @@ export default {
     'gui.studuinoPracticeBoard.servo': 'Servo motor ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.title': 'Practice board',
-    'gui.studuinoModePracticeBoard.note': 'Try it here with "Try the flag script".',
-    'gui.studuinoModePracticeBoard.try': 'Try the flag script',
     'gui.studuinoModePracticeBoard.empty': 'Choose parts in the port settings to show them here.',
     'gui.studuinoModePracticeBoard.close': 'Fold the practice board',
     'gui.studuinoModePracticeBoard.open': 'Practice board',
