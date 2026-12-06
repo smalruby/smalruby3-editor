@@ -75,7 +75,7 @@ describe('StuduinoPracticeBoard container', () => {
             runtime.emit(STATE_EVENT, makeState());
         });
         expect(screen.getByTestId('studuino-practice-board')).toBeInTheDocument();
-        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('Now: practice board');
+        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('Practice board');
     });
 
     test('is not shown on the costumes / sounds tabs', () => {
@@ -170,9 +170,7 @@ describe('StuduinoPracticeBoard container', () => {
             emit(makeState({ mode: 'device' }));
         });
         expect(screen.getByTestId('studuino-practice-board')).toHaveAttribute('data-mode', 'device');
-        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent(
-            'Connected to the real board (Studuino)',
-        );
+        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('Real board (Studuino)');
         expect(screen.getByTestId('studuino-practice-board-device-note')).toBeInTheDocument();
         expect(screen.queryByTestId('studuino-practice-board-sensor-A6')).toBeNull();
         expect(screen.queryByTestId('studuino-practice-board-touch-A2')).toBeNull();
@@ -198,7 +196,7 @@ describe('StuduinoPracticeBoard container', () => {
     test('uses the sensor names of the extension menu in Japanese', () => {
         const { vm } = makeVm();
         renderContainer({ vm }, ja, 'ja');
-        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('いまは練習用の基板');
+        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('練習用の基板');
         expect(screen.getByText('光センサー (A6)')).toBeInTheDocument();
         expect(screen.getByText('赤外線センサー（フォトリフレクタ）(A4)')).toBeInTheDocument();
         expect(screen.getByText('タッチセンサー (A2)')).toBeInTheDocument();
@@ -324,7 +322,19 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         );
         // ブレーキ・空転は停止の絵
         expect(screen.getByTestId('studuino-mode-practice-board-motor-M2-icon')).toHaveAttribute('data-icon', 'stop');
+        // 止め方は文に出さない（板の幅で部品名と重ならないよう「止まっている」だけ・#3091）
+        expect(screen.getByTestId('studuino-mode-practice-board-part-M2')).toHaveTextContent(/stopped$/);
         expect(screen.getByTestId('studuino-mode-practice-board-buzzer-A1-icon')).toHaveTextContent('♪');
+        // 惰性（空転）で止まったときも同じ「止まっている」だけ
+        act(() => {
+            emitStuduino(
+                makeStuduinoState({
+                    ports: [{ port: 'M2', part: 'dc_motor', direction: 'coast', speed: 0 }],
+                }),
+            );
+        });
+        expect(screen.getByTestId('studuino-mode-practice-board-motor-M2-icon')).toHaveAttribute('data-icon', 'stop');
+        expect(screen.getByTestId('studuino-mode-practice-board-part-M2')).toHaveTextContent(/stopped$/);
     });
 
     test('a slider and a press button change the inputs', () => {

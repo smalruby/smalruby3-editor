@@ -1,7 +1,7 @@
 // Studuino の練習用の基板のパネル（#2192・E7 = A）。コードエリアの右上（ステージの列のすぐ左）に重ねる、たためるパネル。
 //   - センサー: 光・赤外線（フォトリフレクタ）A4/A5・音はスライダーと数字、タッチは押しているあいだ「押した」値になるボタン。
 //   - 仕事を行う部分: LED のオン/オフ、DC モーターの正転/逆転/停止と速さ、サーボのいまの角度（数字と簡単な針）。
-//   - 実機につながっているあいだ（mode === 'device'）は「実機につながっています」だけを出し、操作できないようにする。
+//   - 実機につながっているあいだ（mode === 'device'）は「実機（Studuino）」の見出しと説明だけを出し、操作できないようにする。
 // 見た目は重要ではない（#2158 Q5）。値がわかることを優先して小さくまとめる。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -17,7 +17,7 @@ const messages = defineMessages({
     practiceTitle: {
         id: 'gui.studuinoPracticeBoard.practiceTitle',
         description: 'Title of the Studuino practice board panel while no real board is connected',
-        defaultMessage: 'Now: practice board',
+        defaultMessage: 'Practice board',
     },
     practiceNote: {
         id: 'gui.studuinoPracticeBoard.practiceNote',
@@ -27,7 +27,7 @@ const messages = defineMessages({
     deviceTitle: {
         id: 'gui.studuinoPracticeBoard.deviceTitle',
         description: 'Title of the Studuino practice board panel while a real Studuino board is connected',
-        defaultMessage: 'Connected to the real board (Studuino)',
+        defaultMessage: 'Real board (Studuino)',
     },
     deviceNote: {
         id: 'gui.studuinoPracticeBoard.deviceNote',

@@ -2242,10 +2242,10 @@ export default {
     'gui.lessonPracticePartner.nothingReceived': '（まだ なにも とどいていない）',
     'gui.lessonPracticePartner.missingVariable': '「{name}」が まだ から。さきに みどりのはたを おして いれよう。',
     'gui.lessonPracticePartner.open': 'れんしゅうあいて',
-    'gui.studuinoPracticeBoard.practiceTitle': 'いま れんしゅうよう きばん',
+    'gui.studuinoPracticeBoard.practiceTitle': 'れんしゅうようのきばん',
     'gui.studuinoPracticeBoard.practiceNote':
         'じっきがつながっていないので、ブロックはこのれんしゅうようのきばんでうごきます。',
-    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（スタディーノ）につながっています',
+    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（Studuino）',
     'gui.studuinoPracticeBoard.deviceNote':
         'ブロックはじっきでうごきます。せつぞくをきると、れんしゅうようのきばんにもどります。',
     'gui.studuinoPracticeBoard.close': 'れんしゅうようのきばんをたたむ',
@@ -2286,8 +2286,6 @@ export default {
     'gui.studuinoModePracticeBoard.off': 'オフ',
     'gui.studuinoModePracticeBoard.motorNormal': 'せいてん・はやさ {speed}',
     'gui.studuinoModePracticeBoard.motorReverse': 'ぎゃくてん・はやさ {speed}',
-    'gui.studuinoModePracticeBoard.motorBrake': 'とまっている（ブレーキ）',
-    'gui.studuinoModePracticeBoard.motorCoast': 'とまっている（だせい）',
     'gui.studuinoModePracticeBoard.motorStop': 'とまっている',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}°（よやく {reserved}°）',
