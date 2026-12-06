@@ -220,6 +220,8 @@ describe('Studuino mode', () => {
         );
         expect(background).toBe('rgb(255, 255, 255)');
         expect(await existsByTestId('studuino-write-license')).toBe(true);
+        // hex を作っている途中は［中断する］なので、［閉じる］にもどるまで待つ（#3089）
+        await driver.wait(() => existsByTestId('studuino-write-close'), 5000, 'The close button did not come back');
         await clickByTestId('studuino-write-close');
         await sleep(300);
         expect(await existsByTestId('studuino-write-modal')).toBe(false);

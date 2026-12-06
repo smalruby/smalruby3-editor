@@ -101,6 +101,10 @@ describe('StuduinoWriteModal', () => {
         const message = screen.getByTestId('studuino-write-message');
         expect(message).toHaveTextContent('Too many variables. Studuino can use up to 32 variables.');
         expect(message).not.toHaveTextContent('can not be used');
+        // 一覧の「直す」の行も変数の話（#3089）
+        const notice = screen.getByTestId('studuino-write-notice-0');
+        expect(notice.dataset.reason).toBe('too_many_variables');
+        expect(notice).toHaveTextContent('With this variable, there are more than 32 variables.');
     });
 
     test('is ready to write when the hex is made, and can save the C++', async () => {
@@ -124,6 +128,25 @@ describe('StuduinoWriteModal', () => {
         );
         await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
         fireEvent.click(screen.getByTestId('studuino-write-close'));
+    });
+
+    test('the "Stop" button in the modal stops making the hex, then turns back to "Close" (#3089)', async () => {
+        let signal = null;
+        compile.mockImplementation((ir, options) => {
+            signal = options.signal;
+            return new Promise(() => {});
+        });
+        const onClose = jest.fn();
+        renderModal(makeVm({ f: flag }), { onClose });
+        expect(status('compile')).toBe('doing');
+        fireEvent.click(screen.getByTestId('studuino-write-abort'));
+        expect(signal.aborted).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('Stopped.');
+        expect(screen.queryByTestId('studuino-write-abort')).toBeNull();
+        fireEvent.click(screen.getByTestId('studuino-write-close'));
+        expect(onClose).toHaveBeenCalled();
     });
 
     test('two green flags: lists the used and the unused script, and a click jumps to the block (#2353)', () => {

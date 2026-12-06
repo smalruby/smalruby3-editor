@@ -61,6 +61,7 @@ export default {
     'gui.studuinoWrite.notice.wrongPart':
         'このポートには、にゅうしゅつりょくのせっていでべつのぶひんをえらんでいます。',
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムがおおきすぎます。',
+    'gui.studuinoWrite.notice.tooManyVariables': 'このへんすうで、{limit} こをこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックはスタディーノモードではつかえません。',
     'gui.studuinoWrite.notice.label.stop': 'なおす',
     'gui.studuinoWrite.notice.label.warning': 'ちゅうい',
@@ -77,6 +78,8 @@ export default {
     'gui.studuinoWrite.retry': 'もういちどためす',
     'gui.studuinoWrite.write': 'かきこむ',
     'gui.studuinoWrite.close': 'とじる',
+    'gui.studuinoWrite.abort': 'ちゅうだんする',
+    'gui.studuinoWrite.abortedCompile': 'とめました。',
     'gui.studuinoWrite.license':
         'かきこむプログラムは、アーテックしゃのスタディーノライブラリ（GPL）をつかっています。ライブラリのソースは {library}、このページのソースは {smalruby} にあります。',
     'gui.studuinoWrite.saveSource': 'このプログラムの C++ をほぞんする',
@@ -92,7 +95,7 @@ export default {
         'へんすうがおおすぎます。スタディーノでつかえるへんすうは {limit} こまでです。へんすうをへらしてください。',
     'gui.studuinoWrite.error.compileFailed': 'スタディーノようのプログラムをつくれませんでした。',
     'gui.studuinoWrite.error.flashOverflow':
-        'スタディーノにはいりきらないおおきさです。プログラムをちいさくしてください。',
+        'スタディーノにはいりきらないおおきさです。スタディーノは 16KB で、プログラムにつかえるのは 15.5KB までです。プログラムをちいさくしてください。',
     'gui.studuinoWrite.error.rateLimited':
         'みじかいじかんになんどもかきこんでいます。すこしまってから、もういちどためしてください。',
     'gui.studuinoWrite.error.timeout': 'つくるのにじかんがかかりすぎました。もういちどためしてください。',

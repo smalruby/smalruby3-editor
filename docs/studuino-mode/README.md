@@ -785,19 +785,24 @@ Content-Type: application/json
   - 2 回目の［書きこむ］は **3 段目の中**（知らせのすぐ下）に置く。上から順に読めば押す場所が分かる。
   - 段階の下に、接続の画面の**進み具合の点**（`.dots-holder`。進行中は紫、全部終わったら緑、失敗したらオレンジ）。
   - 下のボタンの段は ［閉じる］ と、止まったときの主ボタン（［ブロックを見る］か［もう一度］）。
+    hex を作っている途中と書きこみの途中は、［閉じる］の場所に **［中断する］**（`studuino-write-abort`）を出す
+    （モーダルがステージの停止をおおうため）。押すと止め、「止めました」と知らせて［閉じる］にもどす
+    （書きこみの途中で止めたときは、もう一度書きこむかファームウェアを書きもどすように知らせる）。
   - 幅は 480px（機器との接続の画面と同じ）。押せるものは 44px 以上。本文は画面の高さに合わせてスクロールする（授業 PC の 1300×600 で一覧が出ても下のボタンまで届く）。
 
   ![3 段目の中の［書きこむ］（1300×600）](screenshots/0204-write-ready-1300x600.png)
 
   ![旗が無いので 1 段目で止まったところ（1300×600）](screenshots/0203-write-check-failed-1300x600.png)
 - 失敗の言葉は Lambda の `error`（と `reason: flash_overflow`）ごと（`studuinoCompileErrorMessageId`・`gui.studuinoWrite.error.*`）。
-- 停止は、hex を作っている途中なら `fetch` を止め、書きこみの途中ならページの書きこみの間で止める。
+  フラッシュに入らない（`flash_overflow`）ときは、上限が分かるように「Studuino は 16KB で、プログラムに使えるのは 15.5KB まで」と出す
+  （16KB のうち 0.5KB をブートローダが使う。Lambda は 15872 バイトとくらべる）。
+- 中断（［中断する］・開く前の停止）は、hex を作っている途中なら `fetch` を止め、書きこみの途中ならページの書きこみの間で止める。
 - モーダルの下に、ライブラリ（GPL）のソースの入手先（アーテック社の配布元）・スモウルビーのソース・
   ［このプログラムの C++ を保存する］（Lambda が返した `source` を `studuino_program.ino` で保存）・商標の表記を出す。
 - API の場所は webpack で埋めこむ `STUDUINO_COMPILE_ENDPOINT`（`.env`・GitHub Actions）。無いときは「ここでは書きこめません」。
 - data-testid: `studuino-write-modal`（本文）、`studuino-write-step-check` / `-compile` / `-write`（`data-status` に todo・doing・done・failed）、
   `studuino-write-step-number`（番号の丸）、`studuino-write-dots` / `studuino-write-dot`（進み具合の点。`data-status`）、
-  `studuino-write-message`、`studuino-write-write` / `-retry` / `-show-blocks` / `-close` / `-save-source`、`studuino-write-license`。
+  `studuino-write-message`、`studuino-write-write` / `-retry` / `-show-blocks` / `-close` / `-abort` / `-save-source`、`studuino-write-license`。
 - MobileGui の緑の旗（`mobile-top-bar` / `mobile-side-rail`）は、Studuino モードの書きこみにつないでいない（Web Serial が無いため）。
 
 #### 警告と止めた理由の一覧（#2353・S7・S17）
@@ -810,7 +815,7 @@ Content-Type: application/json
 | 種類（`data-kind`） | ラベル | いつ | 書きこみ |
 |---|---|---|---|
 | `info` | 動く | 旗が 2 つ以上のとき、Studuino で動く 1 つ目の旗（`used_flag`） | — |
-| `stop` | 直す | 旗が 2 つ以上のときの 2 つ目以降（`unused_flag`。「このスクリプトは使われません」）・使えないブロック（理由ごとの文言） | 止める |
+| `stop` | 直す | 旗が 2 つ以上のときの 2 つ目以降（`unused_flag`。「このスクリプトは使われません」）・使えないブロック（理由ごとの文言。変数の数の上限は `too_many_variables` で「この変数で、32 個をこえました」） | 止める |
 | `warning` | 注意 | 変数のいまの値が数ではない（`string_initial_value`。「Studuino では 0 からはじめます」） | 止めない |
 
 - 並びは、使われる旗 → 使われない旗 → ほかの使えないブロック → 警告。同じブロックは 1 回だけ。
@@ -887,7 +892,8 @@ Studuino モードでは、ステージの緑の旗・停止を書きこみに�
   文の終わりを「…」にする。旗の動き（書きこみ）は変えない（旗の下のプログラムが Studuino で動くので筋が通る）。
   見た目は上のメニューのスクリーンショット（`0501`）の右に写っている。
 
-- **停止 = 書きこみの中断**（hex を作っている途中なら待つのをやめ、書きこみの途中なら書きこみを止める）
+- **停止 = 書きこみの中断**（モーダルを開く前の話。hex を作っている途中なら待つのをやめ、書きこみの途中なら書きこみを止める）。
+  モーダルを開いたあとは、モーダルがステージの停止をおおうので、モーダルの下の **［中断する］** で止める（上の「書きこみ」）
 
 書きこみを途中で止めた基板は、もう一度書きこむか、ファームウェアに戻せば使える。
 

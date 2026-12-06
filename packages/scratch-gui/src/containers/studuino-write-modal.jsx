@@ -1,6 +1,7 @@
 // Studuino モードの書きこみのモーダルのつなぎこみ（#2219・S13）。
 // 開くと、検査（構文木の生成）→ hex を作る（Lambda）まで進み、［書きこむ］で Studuino に書きこむ
-// （Web Serial のポートを選ぶのは、押したときでないとできないため）。停止（緑の旗の横）で中断する。
+// （Web Serial のポートを選ぶのは、押したときでないとできないため）。モーダルの［中断する］（#3089）か、
+// 開く前の停止（緑の旗の横）で中断する。
 import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -45,15 +46,21 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
         };
     }, [visible, start]);
 
+    // 中断: hex を作っている途中なら fetch を止め、書きこみの途中ならページの書きこみの間で止める（S13）。
+    // 書きこみの途中なら hex は残す（［もう一度］のあとの文で、ファームウェアに戻す話をするため）
+    const abort = useCallback(() => {
+        abortedRef.current = true;
+        if (abortRef.current) abortRef.current.abort();
+        setState((s) => (s.step === STEP.DONE ? s : { step: STEP.ABORTED, compiled: s.compiled }));
+    }, []);
+
     // 停止 = 書きこみの中断（S13）
     const firstAbort = useRef(abortCount);
     useEffect(() => {
         if (!visible || abortCount === firstAbort.current) return;
         firstAbort.current = abortCount;
-        abortedRef.current = true;
-        if (abortRef.current) abortRef.current.abort();
-        setState((s) => (s.step === STEP.DONE ? s : { step: STEP.ABORTED }));
-    }, [abortCount, visible]);
+        abort();
+    }, [abortCount, visible, abort]);
 
     const handleWrite = useCallback(() => {
         const compiled = state.compiled;
@@ -111,6 +118,7 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
             {...state}
             notices={notices}
             webSerialSupported={isWebSerialSupported()}
+            onAbort={abort}
             onClose={onClose}
             onRetry={start}
             onSaveSource={handleSaveSource}
