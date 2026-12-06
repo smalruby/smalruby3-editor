@@ -35,6 +35,7 @@ export default {
     'gui.menuBar.smalrubotS1': 'ArtecRobo',
     'gui.menuBar.smalrubotS1.portSettings': 'Port Settings',
     'gui.menuBar.smalrubotS1.checkPorts': 'Check Ports',
+    'gui.menuBar.smalrubotS1.modeGroup': 'How to run',
     'gui.menuBar.smalrubotS1.modeNormal': 'Run while connected',
     'gui.menuBar.smalrubotS1.modeNormalDescription':
         'Keep Studuino connected to the computer with USB and run it with blocks',
@@ -47,6 +48,7 @@ export default {
     'gui.studuinoMode.categoryName': 'ArtecRobo',
     'gui.studuinoMode.portSettingsButton': 'Port Settings',
     'gui.studuinoMode.unusableBlocks': '{count} blocks can not be used in the Studuino mode',
+    'gui.studuinoMode.unusableBlocksClose': 'Close',
     'gui.studuinoMode.switchDialog.toStuduinoTitle': 'Switch to the Studuino mode',
     'gui.studuinoMode.switchDialog.toNormalTitle': 'Switch to the normal mode',
     'gui.studuinoMode.switchDialog.message': '{count} blocks can not be used, so the mode can not be switched.',

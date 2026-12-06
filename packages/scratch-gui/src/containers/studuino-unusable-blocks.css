@@ -52,6 +52,13 @@
     padding-right: 0.5rem;
 }
 
+/* 上流の閉じるボタン（close-button.css の .large.orange）を <button> で描くので、ボタンの枠と余白を消す */
+.close-button {
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
 /*
  * 使えないブロックの印（#3085）。濃い朱色（$color-emphasis）の点線。
  * オレンジ（$color-warning）はイベント・制御・変数のブロックの地と近くて見えにくく、

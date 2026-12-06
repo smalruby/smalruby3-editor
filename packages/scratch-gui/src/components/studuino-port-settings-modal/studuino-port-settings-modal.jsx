@@ -105,11 +105,46 @@ const partMessages = defineMessages({
 
 const portTestId = (port) => port.toLowerCase();
 
+/**
+ * Whether the focus of the element came from the keyboard (`:focus-visible`). A press with the mouse or a finger
+ * also moves the focus to the button, but that focus should not light the board: on the iPad the board stayed lit
+ * after closing the port with a second press (#2891). Browsers without `:focus-visible` keep the old behavior.
+ * @param {Element} element - The focused element.
+ * @returns {boolean} Whether to light the board for the focus.
+ */
+const isKeyboardFocus = (element) => {
+    try {
+        return element.matches(':focus-visible');
+    } catch (e) {
+        return true;
+    }
+};
+
 const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onToggle(port), [onToggle, port]);
-    const handlePoint = useCallback(() => onPoint(port), [onPoint, port]);
+    const handleFocus = useCallback(
+        (e) => {
+            if (isKeyboardFocus(e.currentTarget)) onPoint(port);
+        },
+        [onPoint, port],
+    );
+    // A finger has no hover: on the iPad the tap also sends a pointer that stays "over" the port until another tap
+    const handlePointerEnter = useCallback(
+        (e) => {
+            if (e.pointerType !== 'touch') onPoint(port);
+        },
+        [onPoint, port],
+    );
     const handleLeave = useCallback(() => onPoint(null), [onPoint]);
+    // マウスが離れても、キーボードのフォーカスがポートにあれば、そのポートを示しつづける（光が消えると、フォーカスの場所が分からなくなる）
+    const handlePointerLeave = useCallback(() => {
+        const active = typeof document === 'undefined' ? null : document.activeElement;
+        const focusedPort = active && active.dataset && active.dataset.port;
+        onPoint(focusedPort && isKeyboardFocus(active) ? focusedPort : null);
+    }, [onPoint]);
+    // 確かめるだけの画面（readOnly）にはポートを開く操作が無いので、指で押したポートを示す（iPad には乗せる操作が無い）
+    const handleTap = useCallback(() => onPoint(port), [onPoint, port]);
     const name = intl.formatMessage(kind ? partMessages[kind] : messages.none);
     const content = (
         <>
@@ -125,13 +160,20 @@ const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
             [styles.slotExpanded]: expanded,
         }),
         'data-part': kind,
+        'data-port': port,
         'data-testid': `studuino-port-settings-port-${portTestId(port)}`,
         onBlur: handleLeave,
-        onFocus: handlePoint,
-        onMouseEnter: handlePoint,
-        onMouseLeave: handleLeave,
+        onFocus: handleFocus,
+        onPointerEnter: handlePointerEnter,
+        onPointerLeave: handlePointerLeave,
     };
-    if (readOnly) return <div {...common}>{content}</div>;
+    if (readOnly) {
+        return (
+            <div {...common} onClick={handleTap}>
+                {content}
+            </div>
+        );
+    }
     return (
         <button aria-expanded={expanded} type="button" onClick={handleClick} {...common}>
             {content}
@@ -232,6 +274,60 @@ PartPicker.propTypes = {
     }).isRequired,
 };
 
+// 変えたまま閉じるときの確認（docs/design-system/components/confirm.md の紫の地の形）
+const DiscardConfirm = ({ onDiscard, onKeepEditing }) => {
+    // 押した［やめる］が消えるので、フォーカスを消さない方の［もどる］へ移す（モード切替のダイアログと同じ・#2869）
+    const keepRef = useRef(null);
+    useEffect(() => {
+        if (keepRef.current) keepRef.current.focus();
+    }, []);
+    return (
+        <div
+            className={styles.discardConfirm}
+            data-testid="studuino-port-settings-discard-confirm"
+            role="alertdialog"
+        >
+            <span className={styles.discardLabel}>
+                <FormattedMessage
+                    defaultMessage="Throw away the changes?"
+                    description="Confirmation shown when closing the Studuino port settings with changes"
+                    id="gui.studuinoPortSettings.discardConfirm"
+                />
+            </span>
+            <button
+                className={styles.discardCancelButton}
+                data-testid="studuino-port-settings-keep"
+                ref={keepRef}
+                type="button"
+                onClick={onKeepEditing}
+            >
+                <FormattedMessage
+                    defaultMessage="Keep editing"
+                    description="Button to go back to the Studuino port settings without closing"
+                    id="gui.studuinoPortSettings.keepEditing"
+                />
+            </button>
+            <button
+                className={styles.discardConfirmButton}
+                data-testid="studuino-port-settings-discard"
+                type="button"
+                onClick={onDiscard}
+            >
+                <FormattedMessage
+                    defaultMessage="Throw away and close"
+                    description="Button to close the Studuino port settings throwing away the changes"
+                    id="gui.studuinoPortSettings.discard"
+                />
+            </button>
+        </div>
+    );
+};
+
+DiscardConfirm.propTypes = {
+    onDiscard: PropTypes.func,
+    onKeepEditing: PropTypes.func,
+};
+
 const ButtonRow = ({
     confirmingDiscard,
     readOnly,
@@ -242,6 +338,13 @@ const ButtonRow = ({
     onDiscard,
     onKeepEditing,
 }) => {
+    // ［もどる］で確認を閉じたら、押した［やめる］へフォーカスを戻す（［もどる］が消えてフォーカスが行き場を失わないように）
+    const cancelRef = useRef(null);
+    const wasConfirming = useRef(confirmingDiscard);
+    useEffect(() => {
+        if (wasConfirming.current && !confirmingDiscard && cancelRef.current) cancelRef.current.focus();
+        wasConfirming.current = confirmingDiscard;
+    }, [confirmingDiscard]);
     if (readOnly) {
         return (
             <div className={styles.buttonRow}>
@@ -260,48 +363,7 @@ const ButtonRow = ({
             </div>
         );
     }
-    if (confirmingDiscard) {
-        // 変えたまま閉じるときの確認（docs/design-system/components/confirm.md の紫の地の形）
-        return (
-            <div
-                className={styles.discardConfirm}
-                data-testid="studuino-port-settings-discard-confirm"
-                role="alertdialog"
-            >
-                <span className={styles.discardLabel}>
-                    <FormattedMessage
-                        defaultMessage="Throw away the changes?"
-                        description="Confirmation shown when closing the Studuino port settings with changes"
-                        id="gui.studuinoPortSettings.discardConfirm"
-                    />
-                </span>
-                <button
-                    className={styles.discardCancelButton}
-                    data-testid="studuino-port-settings-keep"
-                    type="button"
-                    onClick={onKeepEditing}
-                >
-                    <FormattedMessage
-                        defaultMessage="Keep editing"
-                        description="Button to go back to the Studuino port settings without closing"
-                        id="gui.studuinoPortSettings.keepEditing"
-                    />
-                </button>
-                <button
-                    className={styles.discardConfirmButton}
-                    data-testid="studuino-port-settings-discard"
-                    type="button"
-                    onClick={onDiscard}
-                >
-                    <FormattedMessage
-                        defaultMessage="Throw away and close"
-                        description="Button to close the Studuino port settings throwing away the changes"
-                        id="gui.studuinoPortSettings.discard"
-                    />
-                </button>
-            </div>
-        );
-    }
+    if (confirmingDiscard) return <DiscardConfirm onDiscard={onDiscard} onKeepEditing={onKeepEditing} />;
     return (
         <div className={styles.buttonRow}>
             <button
@@ -319,6 +381,7 @@ const ButtonRow = ({
             <button
                 className={styles.secondaryButton}
                 data-testid="studuino-port-settings-cancel"
+                ref={cancelRef}
                 type="button"
                 onClick={onCancel}
             >
