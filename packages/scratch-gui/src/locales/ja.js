@@ -2831,4 +2831,5 @@ export default {
     'gui.commandList.category.lists': '配列',
     'gui.commandList.category.functions': '関数',
     'gui.commandList.category.console': '表示と入力',
+    'gui.commandList.category.koshien': 'スモウルビー甲子園',
 };

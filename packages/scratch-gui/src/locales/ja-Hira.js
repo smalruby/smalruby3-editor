@@ -2897,4 +2897,5 @@ export default {
     'gui.commandList.category.lists': 'はいれつ',
     'gui.commandList.category.functions': 'かんすう',
     'gui.commandList.category.console': 'ひょうじとにゅうりょく',
+    'gui.commandList.category.koshien': 'スモウルビーこうしえん',
 };

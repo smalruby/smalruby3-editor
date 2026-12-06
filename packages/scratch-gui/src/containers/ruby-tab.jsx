@@ -24,7 +24,7 @@ import {
     loadCommandListOpen,
     saveCommandListOpen,
 } from '../lib/command-list/command-list-view';
-import { JA_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
+import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -84,6 +84,7 @@ import {
     showSmalrubyConsole,
 } from '../lib/smalruby-console.js';
 import { getUrlParams } from '../lib/url-params';
+import { useExtensionLoaded } from '../lib/use-extension-loaded';
 import useIsNarrowScreen from '../lib/use-is-narrow-screen';
 import { showAlertWithTimeout, closeAlertWithId } from '../reducers/alerts';
 import {
@@ -339,7 +340,10 @@ const RubyTab = (props) => {
     // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
     // tab only, for now), whether it is open (the browser remembers it), and whether the editor
     // is so narrow that it is a drawer over the editor.
-    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
+    // The koshien commands are listed while the koshien extension is loaded (#2716).
+    const koshienLoaded = useExtensionLoaded(vm, 'koshien');
+    const japaneseCommandList = koshienLoaded ? JA_KOSHIEN_COMMAND_LANGUAGE : JA_COMMAND_LANGUAGE;
+    const commandListLanguage = dnclMode ? japaneseCommandList : null;
     const commandListLanguageRef = useRef(commandListLanguage);
     commandListLanguageRef.current = commandListLanguage;
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);

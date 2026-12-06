@@ -2467,4 +2467,5 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.koshien': 'Smalruby Koshien',
 };
