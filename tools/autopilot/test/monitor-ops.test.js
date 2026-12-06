@@ -170,7 +170,7 @@ function fakeElements() {
     };
 }
 
-function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
+function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {} }) {
     const start = MONITOR_HTML.indexOf('// ---- 操作の部品（#2874）');
     const end = MONITOR_HTML.indexOf('\n// Size（triage', start);
     assert.ok(start > 0 && end > start);
@@ -181,20 +181,21 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
         ilink: (n) => '#' + n, goBtn: (label, attrs) => '<button ' + attrs + '>' + label + '</button>', findItem: () => null,
         toast: (text, isErr, opts) => toasts.push(opts ? { text, isErr: Boolean(isErr), opts } : { text, isErr: Boolean(isErr) }),
         fetch: fetchImpl,
-        document: {
+        // doc: テストが activeElement などを足して、あとから書きかえられるよう、同じ物を document にする
+        document: Object.assign(doc, {
             getElementById,
             querySelectorAll: (sel) => {
                 if (sel === 'button.op-busy') return buttons.filter((b) => b.classList.contains('op-busy'));
                 if (sel === 'button.op-held') return buttons.filter((b) => b.classList.contains('op-held'));
                 return buttons;
             },
-        },
+        }),
     });
     const fns = [...OPS_CLIENT_FNS, ...FAILURE_CLIENT_FNS].map(String).join('\n');
     vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end)
         + '\nthis.api = { runOp, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
         + ' get localFailures() { return localFailures; }, get copied() { return copiedFailures; }, setBoard(d) { lastBoard = d; },'
-        + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures };', ctx);
+        + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures, runMenuAct, applyBusy, menuOps };', ctx);
     return { api: ctx.api, toasts, el: getElementById };
 }
 
@@ -238,6 +239,93 @@ test('runOp: 失敗したらボタンを戻してもう一度押せるように�
     assert.ok(!btn.classes.has('op-ok'));
     assert.strictEqual(seen.status, 409);
     assert.deepStrictEqual(toasts, [{ text: '#4 の「あとでやるを切りかえる」ができませんでした: #4 は処理中です', isErr: true }]);
+});
+
+/** ⋯ のボタン（行の ⋯ は data-menu-key="row:<issue>"） */
+function fakeMenuButton(menuKey) {
+    const b = fakeButton();
+    b.dataset.menuKey = menuKey;
+    return b;
+}
+
+test('⋯ の項目: 押した項目ではなく ⋯ のボタンを回し、描き直した ⋯ も回したまま、成功したら ⋯ を光らせる（#3025）', async () => {
+    let release;
+    const fetchImpl = () => new Promise((r) => { release = () => r(jsonResponse(200, { priority: 'P0' })); });
+    const more = fakeMenuButton('row:5');
+    const other = fakeMenuButton('row:6');
+    const buttons = [more, other];
+    const { api } = loadRunOp({ fetchImpl, buttons });
+    // メニューの項目（setPriority など）は btn を渡さずに runOp を呼ぶ。⋯ の鍵は runMenuAct が渡す
+    let p;
+    api.runMenuAct(() => { p = api.runOp({ op: 'priority', issue: 5, body: { issue: 5, priority: 'P0' } }); }, 'row:5');
+    assert.strictEqual(more.disabled, true, '押した直後に ⋯ を押せなくする');
+    assert.ok(more.classes.has('op-busy'), '⋯ の中に回る印');
+    assert.ok(!other.classes.has('op-busy'), 'ほかの行の ⋯ はそのまま');
+    // 5 秒ごとの描き直しで ⋯ が作り直されても、通信中は回したまま
+    const fresh = fakeMenuButton('row:5');
+    buttons.splice(0, 1, fresh);
+    api.applyBusy();
+    assert.ok(fresh.classes.has('op-busy'));
+    assert.strictEqual(fresh.disabled, true);
+    release();
+    await p;
+    assert.ok(!fresh.classes.has('op-busy'));
+    assert.strictEqual(fresh.disabled, false);
+    assert.ok(fresh.classes.has('op-ok'), '成功したら ⋯ を光らせる');
+    assert.deepStrictEqual(Object.keys(api.menuOps), [], '済んだら ⋯ の覚えを消す');
+});
+
+test('⋯ の項目: 失敗したら ⋯ を元に戻して押せるようにし、光らせない（#3025）', async () => {
+    const fetchImpl = async () => jsonResponse(500, { error: 'boom' });
+    const more = fakeMenuButton('row:4');
+    const { api } = loadRunOp({ fetchImpl, buttons: [more] });
+    let p;
+    api.runMenuAct(() => { p = api.runOp({ op: 'later', issue: 4, body: {} }); }, 'row:4');
+    assert.ok(more.classes.has('op-busy'));
+    await p;
+    assert.strictEqual(more.disabled, false);
+    assert.ok(!more.classes.has('op-busy'));
+    assert.ok(!more.classes.has('op-ok'));
+});
+
+test('上の ⋯ の項目（tick）: ⋯ を回し、受け付けたら ⋯ を戻して光らせる（後ろの処理のあいだ ⋯ は押せる・#3025）', async () => {
+    const fetchImpl = async () => jsonResponse(202, { accepted: true, jobId: 'j9', action: 'tick' });
+    const more = fakeMenuButton('global');
+    const { api } = loadRunOp({ fetchImpl, buttons: [more] });
+    const p = api.runOp({ op: 'tick', menu: 'global', background: true });
+    assert.ok(more.classes.has('op-busy'));
+    assert.strictEqual(more.disabled, true);
+    await p;
+    assert.ok(api.heldOps.has('tick'));
+    assert.ok(!more.classes.has('op-busy'));
+    assert.ok(!more.classes.has('op-held'), '⋯ はほかの項目のために押せるまま');
+    assert.strictEqual(more.disabled, false);
+    assert.ok(more.classes.has('op-ok'));
+});
+
+test('上の ⋯ の項目: 済んだら、外れていたフォーカスを ⋯ へ戻す。ほかへ動いたフォーカスは奪わない（#2525・#3025）', async () => {
+    const body = { tag: 'body' };
+    const doc = { body, activeElement: body };
+    const fetchImpl = async () => jsonResponse(200, {});
+    const more = fakeMenuButton('global');
+    const focused = [];
+    more.focus = () => { focused.push(more.disabled); doc.activeElement = more; };
+    const { api } = loadRunOp({ fetchImpl, buttons: [more], doc });
+    await api.runOp({ op: 'refresh', menu: 'global' });
+    assert.deepStrictEqual(focused, [false], '押せるようにしてから ⋯ へ戻す');
+    // 人間がほかの所へフォーカスを動かしていたら奪わない
+    doc.activeElement = { tag: 'input' };
+    await api.runOp({ op: 'refresh', menu: 'global' });
+    assert.deepStrictEqual(focused, [false]);
+});
+
+test('⋯ の項目の配線: 行の ⋯ と上の ⋯ に鍵、メニューの項目は runMenuAct を通し、上の ⋯ の項目は menu を渡す（#3025）', () => {
+    assert.match(MONITOR_HTML, /data-act="rowmenu" data-issue="' \+ issue \+ '" data-menu-key="row:' \+ issue \+ '"/);
+    assert.match(MONITOR_HTML, /id="globalmenubtn" data-menu-key="global"/);
+    assert.match(MONITOR_HTML, /const mk = openMenuKey; closeMenus\(\); if \(fn\) runMenuAct\(fn, mk\);/);
+    for (const op of ['tick', 'refresh', 'current-status']) {
+        assert.match(MONITOR_HTML, new RegExp("runOp\\(\\{ op: '" + op + "', menu: 'global'"), op);
+    }
 });
 
 test('runOp: 後ろで続ける操作は受け付けたら戻し、処理中のあいだは押せず、/board で済んだらトースト', async () => {

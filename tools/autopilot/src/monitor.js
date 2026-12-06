@@ -44,13 +44,15 @@ const { OPS_CLIENT_FNS, OP_LABELS, TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS } = re
 const { TOPLINE_CLIENT_FNS } = require('./monitor-topline');
 // 失敗の一覧と「AI に調べてもらう」の依頼文（#2875）
 const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
+// 優先度を変えたあと、読み直さずに帯と ⋯ の値を変える（#3025）
+const { PRIORITY_CLIENT_FNS } = require('./scheduler');
 
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -737,7 +739,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
   <button type="button" class="failpill" id="failpill" data-testid="failures-pill" hidden title="失敗した操作の一覧を開く">失敗 <span id="cnt-fail">0</span></button>
   <button type="button" class="ibtn" id="pause" title="新しい dispatch を止める（動いている worker は続ける）"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></g></svg>一時停止</button>
   <button type="button" class="ibtn" id="resume" title="再開" hidden><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.6v10.8c0 .6.7 1 1.2.6l8.3-5.4c.5-.3.5-1 0-1.3L5.2 2c-.5-.4-1.2 0-1.2.6Z"/></svg>再開</button>
-  <button type="button" class="ibtn icon" id="globalmenubtn" aria-haspopup="menu" aria-expanded="false" aria-label="autopilot の操作" data-testid="global-menu">${ICON_MORE}</button>
+  <button type="button" class="ibtn icon" id="globalmenubtn" data-menu-key="global" aria-haspopup="menu" aria-expanded="false" aria-label="autopilot の操作" data-testid="global-menu">${ICON_MORE}</button>
   </span>
 </header>
 <div id="limitpop" class="limitpop" role="dialog" aria-label="並列の上限" data-testid="limit-pop"></div>
@@ -932,7 +934,8 @@ const NOW_MODES = ${JSON.stringify(NOW_MODES)};
 const ilink = (n, url) => '<a class="ilink" href="' + esc(safeHref(url || (repoUrl + '/issues/' + n))) + '" target="_blank" rel="noopener">#' + esc(n) + '</a>';
 // 「AI に任せる」: いちばん多く押すボタン（虹色の輪）。attrs は data-act などの属性の断片
 const goBtn = (label, attrs, big) => '<button type="button" class="go' + (big ? ' big' : '') + '" ' + attrs + '>' + ICON_SPARK + esc(label) + '</button>';
-const moreBtn = (issue) => '<button type="button" class="ibtn icon" data-act="rowmenu" data-issue="' + issue + '" aria-haspopup="menu" aria-label="ほかの操作">' + ICON_MORE + '</button>';
+// data-menu-key: ⋯ の項目から始めた操作のあいだ、この ⋯ を回る印にする鍵（#3025）
+const moreBtn = (issue) => '<button type="button" class="ibtn icon" data-act="rowmenu" data-issue="' + issue + '" data-menu-key="row:' + issue + '" aria-haspopup="menu" aria-label="ほかの操作">' + ICON_MORE + '</button>';
 const mins = (ms) => Math.max(0, Math.round(ms / 60000));
 // 成功は role=status で 4 秒、失敗は role=alert で 10 秒・✕ 付き（design-system.md 11 節）
 // opts.list === false: 失敗の一覧に載らない失敗（入力の不足・コピーできない）には「一覧で見る」を付けない（#2875）
@@ -980,10 +983,34 @@ let heldOps = new Set();     // 後ろで処理中の操作の鍵（GET /board �
 let watchedJobs = [];        // このページで受け付けてもらった後ろの処理 { jobId, key, issue, op, done, err, group }
 let jobGroups = {};          // まとめて知らせる後ろの処理（EPIC の子をまとめて任せる）
 let busyByIssue = {};        // 行の「処理中」の札
+// ⋯ の項目から始めた操作（#3025・design-system.md 11 節）: 押した項目は閉じたメニューの中にあって見えないので、
+// その ⋯ のボタン（data-menu-key）を回る印にする。行は 5 秒ごとに作り直すので、⋯ の鍵 → 操作の鍵で覚える。
+// ⋯ を回すのは通信中だけ（後ろで続ける操作は受け付けたら戻し、⋯ のほかの項目を押せるようにする）
+const menuOps = {};
+let openMenuKey = null;  // いま開いている ⋯ の鍵（行の ⋯ = row:<issue>・上の ⋯ = global）
+let menuCtx = null;      // ⋯ の項目を実行しているあいだの ⋯ の鍵（btn の無い runOp が拾う）
+function menuButtons(menuKey) {
+  return Array.from(document.querySelectorAll('button[data-menu-key]')).filter((b) => b.dataset.menuKey === menuKey);
+}
+// 上の ⋯ の項目は、閉じたあと ⋯ へフォーカスを戻す（design-system.md 11 節・#2525）。ただ ⋯ は先に押せなく
+// （disabled に）しているので、そのときの focus() は効かない。通信が済んで ⋯ を戻したら、フォーカスがどこにも
+// 無い（body）ときだけ ⋯ へ戻す（人間がほかへ動かしたフォーカスは奪わない）
+function refocusMenu(menuKey) {
+  const a = document.activeElement;
+  if (a && a !== document.body) return;
+  const b = menuButtons(menuKey).find((x) => !x.disabled);
+  if (b && typeof b.focus === 'function') b.focus({ preventScroll: true });
+}
+// ⋯ の項目を実行する。runOp は呼ばれた直後（最初の await の前）に ⋯ の鍵を拾う
+function runMenuAct(fn, menuKey) {
+  menuCtx = menuKey || null;
+  try { return fn(); } finally { menuCtx = null; }
+}
 const busyBadge = (issue) => (busyByIssue[issue] ? '<span class="opbusy" data-testid="op-busy" title="' + esc(busyByIssue[issue]) + '">処理中</span>' : '');
 function controlOf(b) {
   const fy = (b.dataset.act === 'fy-do' || b.dataset.act === 'fy-ask') && typeof findForYou === 'function' ? findForYou(Number(b.dataset.issue)) : null;
-  return { id: b.id, act: b.dataset.act, issue: b.dataset.issue, fyAct: fy && fy.act, opKey: b.dataset.opKey };
+  const opKey = b.dataset.opKey || (b.dataset.menuKey ? menuOps[b.dataset.menuKey] : undefined);
+  return { id: b.id, act: b.dataset.act, issue: b.dataset.issue, fyAct: fy && fy.act, opKey };
 }
 function markBusy(b, key) {
   b.disabled = true;
@@ -999,6 +1026,7 @@ function unmarkBusy(b) {
 }
 // 描き直しのあとも、通信中のボタンは回る印のまま、後ろで処理中の操作のボタンは押せないままにする
 function applyBusy() {
+  for (const k of Object.keys(menuOps)) if (!busyOps.has(menuOps[k])) delete menuOps[k];
   document.querySelectorAll('button.op-busy').forEach((b) => { if (!busyOps.has(b.dataset.busyKey)) unmarkBusy(b); });
   document.querySelectorAll('button.op-held').forEach((b) => {
     if (heldOps.has(b.dataset.heldKey)) return;
@@ -1010,7 +1038,7 @@ function applyBusy() {
     const key = b.dataset.busyKey || opKeyForControl(controlOf(b));
     if (!key) return;
     if (busyOps.has(key)) markBusy(b, key);
-    else if (heldOps.has(key)) { b.classList.add('op-held'); b.disabled = true; b.dataset.heldKey = key; b.title = '処理中です'; }
+    else if (heldOps.has(key) && !b.dataset.menuKey) { b.classList.add('op-held'); b.disabled = true; b.dataset.heldKey = key; b.title = '処理中です'; }
   });
 }
 function flashOk(b) {
@@ -1032,10 +1060,14 @@ async function runOp(o) {
   const key = o.key || opKey(op, o.issue);
   if (busyOps.has(key) || heldOps.has(key)) return null;
   busyOps.add(key);
-  if (o.btn) markBusy(o.btn, key);
-  // ボタンを渡さない操作（上の ⋯・行の ⋯ の項目）は、メニューが閉じてから同じ操作のボタンに印を付ける
+  // ⋯ の項目（o.menu か、runMenuAct の中で btn なしに呼ばれたもの）は、その ⋯ のボタンを回す（#3025）
+  const menu = o.menu || (o.btn ? null : menuCtx);
+  if (menu) menuOps[menu] = key;
+  const marked = () => (o.btn ? [o.btn] : menu ? menuButtons(menu) : []);
+  marked().forEach((b) => markBusy(b, key));
+  // ボタンを渡さない操作は、メニューが閉じてから同じ操作のボタン（上の ⋯ の項目など）にも印を付ける
   // （押した項目をその場で押せなくすると、⋯ を閉じる処理が「押せない項目」とみなして閉じない）
-  else setTimeout(applyBusy, 0);
+  if (!o.btn) setTimeout(applyBusy, 0);
   const label = OP_LABELS[op] || op;
   const who = o.issue == null ? '' : '#' + o.issue + ' の';
   let ok = false;
@@ -1065,7 +1097,8 @@ async function runOp(o) {
   } finally {
     busyOps.delete(key);
     applyBusy();
-    if (ok && o.btn) flashOk(o.btn);
+    if (ok) marked().forEach(flashOk);
+    if (menu === 'global') refocusMenu(menu);
   }
 }
 // GET /board の actions を読んで、見守っている後ろの処理が済んだらトーストを出す（新しい定期ポーリングは足さない）
@@ -1287,6 +1320,7 @@ let lastBoard = null;    // 直近の /board 応答（クリック時の再描�
 let lastLearn = null;    // 直近の /learnings 応答
 let lastTasks = null;    // 直近の /tasks 応答
 let laterPending = {};   // laterPendingReducer の状態（保留中の Issue だけ）
+let prioPending = {};    // 変えた優先度（Issue → 新しい値）。ボードが追いつくまで見た目に当てる（settlePriorityPending・#3025）
 let laterSeq = 0;
 let usageForceConfirm = false; // 強制再開の 2 段階目（確認）を表示中か（#1193。confirm ダイアログは使わない）
 const BOARD_FILTER_KEY = 'autopilot:boardFilter';
@@ -2171,6 +2205,7 @@ function placeMenu(el, anchor) {
   el.style.top = (below + el.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - el.offsetHeight - 4) : below) + 'px';
 }
 function closeMenus() {
+  openMenuKey = null;
   document.getElementById('layer').innerHTML = '';
   document.getElementById('globalmenu').hidden = true;
   document.getElementById('globalmenubtn').setAttribute('aria-expanded', 'false');
@@ -2239,6 +2274,7 @@ function openRowMenu(anchor, issue) {
   entries.push({ label: '📋 claude へ: check autopilot #' + issue, act: () => copyText('check autopilot #' + issue) });
   entries.push('-', { label: '一時停止', note: '今後', disabled: true }, { label: 'やめる（Icebox へ）', note: '今後', disabled: true });
   openMenu(anchor, entries);
+  openMenuKey = 'row:' + issue;
 }
 
 // ---- 操作 ----
@@ -2499,9 +2535,12 @@ async function setPriority(issue, priority) {
   await runOp({ op: 'priority', issue, body: { issue, priority },
     ok: (j) => '#' + issue + ' の優先度を ' + (j.priority || 'なし') + ' にしました',
     err: (m) => '#' + issue + ' の優先度を変えられませんでした: ' + m,
+    // 成功したら GitHub から読み直さずに、行の左端の帯と ⋯ の中のいまの値を新しい値にする。
+    // EPIC なら、継いでいる sub-issue の行の帯も変える（#3025）
     onOk: (j) => {
-      const it = findItem(issue);
-      if (it) { it.priority = j.priority; it.effectivePriority = { priority: j.priority, source: 'own', from: null }; }
+      if (!j.priority || !lastBoard) return;
+      prioPending[issue] = j.priority;
+      lastBoard.items = withPriorityChange(lastBoard.items || [], issue, j.priority);
       rerender();
     } });
 }
@@ -2572,6 +2611,10 @@ async function refresh() {
     settleJobs(d, askedAt);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
     laterPending = laterPendingReducer(laterPending, { type: 'board', items: d.items || [] });
+    // 変えた優先度も、ボードが追いつくまで見た目に当てる（古いキャッシュで帯を戻さない・#3025）
+    const pr = settlePriorityPending(prioPending, d.items || []);
+    prioPending = pr.pending;
+    d.items = pr.items;
     renderStatus(d);
     renderUsage(d);
     renderRate(d);
@@ -2741,12 +2784,12 @@ document.addEventListener('click', (ev) => {
   const t = ev.target.closest('button, a, [data-act]');
   const inMenu = ev.target.closest('#rowmenu, #globalmenu');
   if (!t) { if (!inMenu) closeMenus(); return; }
-  if (t.dataset.mi != null) { const fn = menuActs[Number(t.dataset.mi)]; closeMenus(); if (fn) fn(); return; }
+  if (t.dataset.mi != null) { const fn = menuActs[Number(t.dataset.mi)]; const mk = openMenuKey; closeMenus(); if (fn) runMenuAct(fn, mk); return; }
   if (t.id === 'globalmenubtn') {
     const m = document.getElementById('globalmenu');
     const willOpen = m.hidden;
     closeMenus();
-    if (willOpen) { m.hidden = false; t.setAttribute('aria-expanded', 'true'); placeMenu(m, t); }
+    if (willOpen) { m.hidden = false; t.setAttribute('aria-expanded', 'true'); placeMenu(m, t); openMenuKey = 'global'; }
     return;
   }
   // 上の ⋯ の項目（更新・tick・現在地）は data-mi を持たないので、ここで閉じて ⋯ へフォーカスを戻す（#2525）。
@@ -2861,20 +2904,20 @@ document.getElementById('resume').onclick = async (ev) => {
 // 読み直しはその場で結果を使うので待ち、押した直後に「頼みました」を出す。押しているあいだは同じ項目を押せない
 const tickMessage = (j) => (j.paused ? '一時停止中のため tick は走りませんでした' : 'tick を 1 回走らせました');
 document.getElementById('ticknow').onclick = async () => {
-  await runOp({ op: 'tick', background: true, accepted: 'tick を受け付けました', ok: tickMessage, done: tickMessage,
+  await runOp({ op: 'tick', menu: 'global', background: true, accepted: 'tick を受け付けました', ok: tickMessage, done: tickMessage,
     // 409 = もう走っている（その場の応答なら e.status、後ろの処理の結果なら job.code）
     err: (m, x) => (x && (x.status === 409 || x.code === 409) ? 'tick はもう走っています' : 'tick を走らせられませんでした: ' + m) });
   refresh();
 };
 document.getElementById('refreshboard').onclick = async () => {
   if (!busyOps.has('refresh')) toast('GitHub からの読み直しを頼みました');
-  await runOp({ op: 'refresh',
+  await runOp({ op: 'refresh', menu: 'global',
     ok: (r) => (r.skipped ? 'API レート残量が僅少のためスキップしました（残 ' + r.minRemaining + '）' : 'GitHub から読み直しました'),
     err: (m) => 'GitHub から読み直せませんでした: ' + m });
   refresh();
 };
 document.getElementById('csmake').onclick = async () => {
-  await runOp({ op: 'current-status', ok: () => '現在地を作り始めました', err: (m) => '現在地を作れませんでした: ' + m });
+  await runOp({ op: 'current-status', menu: 'global', ok: () => '現在地を作り始めました', err: (m) => '現在地を作れませんでした: ' + m });
   refresh();
 };
 applyInboxOpen();
