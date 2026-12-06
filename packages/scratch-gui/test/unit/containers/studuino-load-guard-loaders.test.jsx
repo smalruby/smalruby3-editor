@@ -65,9 +65,13 @@ afterEach(() => {
 });
 
 describe('コンピューターから読みこむ（sb-file-uploader-hoc）', () => {
-    const renderUploader = (lessonMode) => {
-        const store = configureStore()(stateFor(lessonMode));
+    const renderUploader = (lessonMode, { projectChanged = false } = {}) => {
+        const store = configureStore()({
+            ...stateFor(lessonMode),
+            scratchGui: { ...stateFor(lessonMode).scratchGui, projectChanged },
+        });
         const requestProjectUpload = jest.fn();
+        const clearGoogleDriveFile = jest.fn();
         const closeFileMenu = jest.fn();
         const Inner = ({ onStartSelectingFileUpload }) => {
             React.useEffect(() => {
@@ -79,14 +83,14 @@ describe('コンピューターから読みこむ（sb-file-uploader-hoc）', ()
         renderWithIntl(
             <Wrapped
                 cancelFileUpload={jest.fn()}
-                clearGoogleDriveFile={jest.fn()}
+                clearGoogleDriveFile={clearGoogleDriveFile}
                 closeFileMenu={closeFileMenu}
                 requestProjectUpload={requestProjectUpload}
                 store={store}
                 userOwnsProject={false}
             />,
         );
-        return { store, requestProjectUpload, closeFileMenu };
+        return { store, requestProjectUpload, clearGoogleDriveFile, closeFileMenu };
     };
 
     const chooseFile = async (mode) => {
@@ -97,15 +101,34 @@ describe('コンピューターから読みこむ（sb-file-uploader-hoc）', ()
     };
 
     test('コースの途中に Studuino モードの作品なら聞き、やめると読みこまない', async () => {
-        const { store, requestProjectUpload, closeFileMenu } = renderUploader(IN_COURSE);
+        const { store, requestProjectUpload, clearGoogleDriveFile, closeFileMenu } = renderUploader(IN_COURSE);
         await chooseFile('studuino');
         await waitUntil(() => types(store).includes('OPEN_LESSON_GUARD'));
         expect(store.getActions()[0].guard).toEqual({ kind: 'load', courseId: CONTROL_COURSE });
+        expect(closeFileMenu).toHaveBeenCalled();
         expect(requestProjectUpload).not.toHaveBeenCalled();
 
         answerStuduinoLoad(false);
-        await waitUntil(() => closeFileMenu.mock.calls.length > 0);
+        await waitUntil(() => !document.querySelector('input[type="file"]'));
+        expect(document.querySelector('input[type="file"]')).toBeNull();
         expect(requestProjectUpload).not.toHaveBeenCalled();
+        // Google ドライブとの結び付きも消さない
+        expect(clearGoogleDriveFile).not.toHaveBeenCalled();
+    });
+
+    test('「作品を置きかえますか」を先に聞き、やめたらレッスンの確かめは出さない', async () => {
+        const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+        try {
+            const { store, requestProjectUpload } = renderUploader(IN_COURSE, { projectChanged: true });
+            await chooseFile('studuino');
+            await flush();
+            await flush();
+            expect(confirmSpy).toHaveBeenCalled();
+            expect(types(store)).not.toContain('OPEN_LESSON_GUARD');
+            expect(requestProjectUpload).not.toHaveBeenCalled();
+        } finally {
+            confirmSpy.mockRestore();
+        }
     });
 
     test('レッスンをおえて開くと、ふだんどおり読みこむ', async () => {

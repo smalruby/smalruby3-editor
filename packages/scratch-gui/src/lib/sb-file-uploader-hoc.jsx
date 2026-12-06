@@ -61,7 +61,7 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 'handleStartSelectingFileUpload',
                 'handleChange',
                 // === Smalruby: Start of studuino lesson load guard ===
-                'handleFileChosen',
+                'uploadUnlessStuduinoGuarded',
                 // === Smalruby: End of studuino lesson load guard ===
                 'onload',
                 'removeFileObjects'
@@ -106,16 +106,56 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // step 3: user has picked a file using the file chooser dialog.
         // We don't actually load the file here, we only decide whether to do so.
         handleChange (e) {
-            // === Smalruby: Start of studuino lesson load guard ===
-            // Upstream: the confirmation in handleFileChosen was here. During a course for the normal mode,
-            // a Studuino mode project asks to end the lesson before anything is replaced (#3111).
-            // Outside the course this goes on synchronously as before.
+            const {
+                intl,
+                isShowingWithoutId,
+                loadingState,
+                projectChanged,
+                userOwnsProject
+            } = this.props;
             const thisFileInput = e.target;
-            if (!thisFileInput.files) return; // Don't attempt to load if no file was selected
-            this.fileToUpload = thisFileInput.files[0];
+            if (thisFileInput.files) { // Don't attempt to load if no file was selected
+                this.fileToUpload = thisFileInput.files[0];
+
+                // If user owns the project, or user has changed the project,
+                // we must confirm with the user that they really intend to
+                // replace it. (If they don't own the project and haven't
+                // changed it, no need to confirm.)
+                let uploadAllowed = true;
+                if (userOwnsProject || (projectChanged && isShowingWithoutId)) {
+                    uploadAllowed = confirm( // eslint-disable-line no-alert
+                        intl.formatMessage(sharedMessages.replaceProjectWarning)
+                    );
+                }
+                if (uploadAllowed) {
+                    // === Smalruby: Start of studuino lesson load guard ===
+                    // Upstream: the two calls below ran here directly
+                    this.uploadUnlessStuduinoGuarded(() => {
+                    // === Smalruby: End of studuino lesson load guard ===
+                        // === Smalruby: Start of clear Google Drive state on file upload ===
+                        this.props.clearGoogleDriveFile();
+                        // === Smalruby: End of clear Google Drive state on file upload ===
+                        // cues step 4
+                        this.props.requestProjectUpload(loadingState);
+                    // === Smalruby: Start of studuino lesson load guard ===
+                    });
+                    // === Smalruby: End of studuino lesson load guard ===
+                } else {
+                    // skips ahead to step 7
+                    this.removeFileObjects();
+                }
+                this.props.closeFileMenu();
+            }
+        }
+        // === Smalruby: Start of studuino lesson load guard ===
+        // During a course for the normal mode, a Studuino mode project asks to end the lesson before it
+        // replaces the project (#3111). This runs after the replace confirmation, so cancelling either
+        // leaves the project, the lesson and the Google Drive file as they are. Outside the course,
+        // upload runs synchronously as before.
+        uploadUnlessStuduinoGuarded (upload) {
             const courseId = this.props.studuinoLessonCourseId;
             if (!courseId) {
-                this.handleFileChosen();
+                upload();
                 return;
             }
             const file = this.fileToUpload;
@@ -125,44 +165,14 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 ask: this.props.onAskStuduinoLoad
             }).then(load => {
                 if (load) {
-                    this.handleFileChosen();
-                    return;
+                    upload();
+                } else {
+                    // skips ahead to step 7
+                    this.removeFileObjects();
                 }
-                this.removeFileObjects();
-                this.props.closeFileMenu();
             });
         }
-        handleFileChosen () {
-            // === Smalruby: End of studuino lesson load guard ===
-            const {
-                intl,
-                isShowingWithoutId,
-                loadingState,
-                projectChanged,
-                userOwnsProject
-            } = this.props;
-            // If user owns the project, or user has changed the project,
-            // we must confirm with the user that they really intend to
-            // replace it. (If they don't own the project and haven't
-            // changed it, no need to confirm.)
-            let uploadAllowed = true;
-            if (userOwnsProject || (projectChanged && isShowingWithoutId)) {
-                uploadAllowed = confirm( // eslint-disable-line no-alert
-                    intl.formatMessage(sharedMessages.replaceProjectWarning)
-                );
-            }
-            if (uploadAllowed) {
-                // === Smalruby: Start of clear Google Drive state on file upload ===
-                this.props.clearGoogleDriveFile();
-                // === Smalruby: End of clear Google Drive state on file upload ===
-                // cues step 4
-                this.props.requestProjectUpload(loadingState);
-            } else {
-                // skips ahead to step 7
-                this.removeFileObjects();
-            }
-            this.props.closeFileMenu();
-        }
+        // === Smalruby: End of studuino lesson load guard ===
         // step 4 is below, in mapDispatchToProps
 
         // step 5: called from componentDidUpdate when project state shows

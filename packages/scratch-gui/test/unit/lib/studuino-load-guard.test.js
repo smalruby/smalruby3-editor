@@ -18,9 +18,9 @@ const projectJson = (storage) => ({
     ...(storage ? { extensionStorage: { smalrubotS1: storage } } : {}),
 });
 
-const sb3 = async (json) => {
+const sb3 = async (json, name = 'project.json') => {
     const zip = new JSZip();
-    zip.file('project.json', JSON.stringify(json));
+    zip.file(name, JSON.stringify(json));
     return zip.generateAsync({ type: 'arraybuffer' });
 };
 
@@ -29,6 +29,11 @@ describe('isStuduinoModeProject', () => {
         const data = await sb3(projectJson({ version: 1, mode: 'studuino', ports: {} }));
         await expect(isStuduinoModeProject(data)).resolves.toBe(true);
         await expect(isStuduinoModeProject(new Uint8Array(data))).resolves.toBe(true);
+    });
+
+    test('1 段のフォルダの中の project.json も読む（VM が読みこむ形と同じ）', async () => {
+        const data = await sb3(projectJson({ version: 1, mode: 'studuino', ports: {} }), 'robot/project.json');
+        await expect(isStuduinoModeProject(data)).resolves.toBe(true);
     });
 
     test('通常モード・設定の無い作品は false', async () => {

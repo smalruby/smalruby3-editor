@@ -147,12 +147,6 @@ describe('The control course and the Studuino mode (#3094)', () => {
 
     test('during the control course, loading a "Write and run" project from the computer asks first (#3111)', async () => {
         const studuinoProject = path.resolve(__dirname, '../fixtures/studuino-mode-project.sb3');
-        const chooseFile = async () => {
-            await clickXpath(FILE_MENU_XPATH);
-            await clickText('Load from your computer');
-            const input = await findByXpath('//input[@accept=".sb,.sb2,.sb3"]');
-            await input.sendKeys(studuinoProject);
-        };
         const acceptReplaceIfAsked = async () => {
             try {
                 await driver.wait(until.alertIsPresent(), 2000);
@@ -160,6 +154,14 @@ describe('The control course and the Studuino mode (#3094)', () => {
             } catch (_) {
                 // 変更が無ければ聞かれない
             }
+        };
+        // 「作品を置きかえますか」は、レッスンの確かめより前に聞く
+        const chooseFile = async () => {
+            await clickXpath(FILE_MENU_XPATH);
+            await clickText('Load from your computer');
+            const input = await findByXpath('//input[@accept=".sb,.sb2,.sb3"]');
+            await input.sendKeys(studuinoProject);
+            await acceptReplaceIfAsked();
         };
 
         await loadUri(`${uri}?no_beforeunload=1`);
@@ -180,7 +182,6 @@ describe('The control course and the Studuino mode (#3094)', () => {
         await chooseFile();
         await waitFor('studuino-lesson-guard-dialog', 'The guard was not shown again');
         await clickByTestId('studuino-lesson-guard-confirm');
-        await acceptReplaceIfAsked();
         await waitForGone('lesson-task-bar', 'The lesson did not end');
         await findByText('project1-sprite');
 

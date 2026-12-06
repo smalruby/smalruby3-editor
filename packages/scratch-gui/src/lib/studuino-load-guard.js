@@ -32,7 +32,8 @@ const jsonFromBytes = (bytes) => {
     // zip は PK で始まる
     if (bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b) {
         return JSZip.loadAsync(bytes).then((zip) => {
-            const file = zip.file('project.json');
+            // VM（scratch-parser の unzip）と同じく、直下か 1 段のフォルダの中の project.json を読む
+            const file = zip.file(/^([^/]*\/)?project\.json$/)[0];
             if (!file) return null;
             return file.async('string').then(JSON.parse);
         });
