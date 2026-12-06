@@ -40,6 +40,7 @@ describe('matchServerError', () => {
         ['AI evaluation is not configured', 'aiNotConfigured'],
         ['Classroom not found', 'classroomNotFound'],
         ['Submission not found', 'submissionNotFound'],
+        ['The project file has not been uploaded', 'projectNotUploaded'],
         ['Shared assignment not found', 'sharedNotFound'],
         ['This assignment has no lesson', 'noLesson'],
         ['This assignment has no content (pages, starter project or lesson) to share', 'shareNoContent'],

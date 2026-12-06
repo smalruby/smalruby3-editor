@@ -305,6 +305,28 @@ const RubyToolbar = (props) => {
                 )}
             </div>
 
+            {/* The switch of the list of the commands beside the editor: the same switch as 自動置換 and
+                行番号と罫線 (Issue #2777, #2826. docs/design-system/components/command-list.md). Shown when the tab
+                has one; the browser remembers whether it is open */}
+            {props.onToggleCommandList && (
+                <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+                    <button
+                        className={`${styles.switch} ${styles.commandListSwitch}`}
+                        data-testid="ruby-toolbar-command-list"
+                        type="button"
+                        role="switch"
+                        aria-checked={!!props.commandListOpen}
+                        onClick={props.onToggleCommandList}
+                        title={intl.formatMessage(messages.commandListTitle)}
+                    >
+                        <span className={styles.switchTrack} aria-hidden="true">
+                            <span className={styles.switchThumb} />
+                        </span>
+                        <span className={styles.switchLabel}>{intl.formatMessage(messages.commandList)}</span>
+                    </button>
+                </div>
+            )}
+
             {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
                 can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
             <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
@@ -510,6 +532,8 @@ RubyToolbar.propTypes = {
     onToggleReadMode: PropTypes.func,
     problemSettingsPatternId: PropTypes.string,
     onOpenProblemSettings: PropTypes.func,
+    commandListOpen: PropTypes.bool,
+    onToggleCommandList: PropTypes.func,
     locale: PropTypes.string,
 };
 

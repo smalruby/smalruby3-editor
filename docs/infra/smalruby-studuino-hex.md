@@ -110,7 +110,7 @@ Content-Type: application/json
 |---|---|---|---|
 | `blink` | 小 | A0 の LED を 0.5 秒ごとに点滅（`digitalWrite`） | 要らない |
 | `studuino-led` | 小 | 同じことを Studuino ライブラリ（`InitSensorPort`・`LED`・`Timer`）で | 要る |
-| `robot-car` | 中 | ロボットカーの自動運転（赤外線フォトリフレクタ 2 つで線をたどる・タッチで止まってブザー・サーボで首をふる・暗いと LED） | 要る |
+| `robot-car` | 中 | ロボットカーの自動運転（赤外線センサー（フォトリフレクタ） 2 つで線をたどる・タッチで止まってブザー・サーボで首をふる・暗いと LED） | 要る |
 | `smalrubot-s1` | 大 | スモウルボット S1 のファームウェア（`sr_studu`。smalruby/smalrubot、MIT。フォルダに LICENSE）。フラッシュの上限に近い | 要る（＋ Adafruit NeoPixel） |
 
 成功（200）:

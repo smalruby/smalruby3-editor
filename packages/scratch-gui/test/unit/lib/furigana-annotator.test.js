@@ -1311,6 +1311,22 @@ describe('FuriganaAnnotator', () => {
         test('receiver → アーテックロボ', () => {
             expect(labelsAt(annotate(`${receiver}.action("forward")`), 1)).toContain('アーテックロボ');
         });
+        // Studuino mode (#2218)
+        test('.light_sensor_a6 → 光センサー(A6)', () => {
+            expect(labelsAt(annotate(`${receiver}.light_sensor_a6`), 1)).toContain('光センサー(A6)');
+        });
+        // 赤外線の部品は教科書の名前にそろえる（#2802）
+        test('.ir_photoreflector_a4 → 赤外線センサー（フォトリフレクタ）(A4)', () => {
+            expect(labelsAt(annotate(`${receiver}.ir_photoreflector_a4`), 1)).toContain(
+                '赤外線センサー（フォトリフレクタ）(A4)',
+            );
+        });
+        // #2352
+        test('.move_reserved_servo_motors(1) → 予約したサーボモーターを動かす', () => {
+            expect(labelsAt(annotate(`${receiver}.move_reserved_servo_motors(1)`), 1)).toContain(
+                '予約したサーボモーターを動かす',
+            );
+        });
         test('.action("forward") → 動作する + 進める', () => {
             const labels = labelsAt(annotate(`${receiver}.action("forward")`), 1);
             expect(labels).toContain('動作する');

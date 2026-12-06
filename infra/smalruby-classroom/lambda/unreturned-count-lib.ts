@@ -15,8 +15,12 @@
  * 数が動くのは: 提出（同じ席の前の提出を置きかえる）・返却・退室（自分で / 先生が）・
  * 空いた席への参加。それぞれの増減をここで決め、handler が課題の item の数を増減する。
  *
+ * アップロードが済む前の提出（status=uploading・#2854）は、無いものとして扱う。
+ *
  * I/O は handler.ts / bin/backfill-unreturned-count.ts に置き、ここは判断だけを持つ。
  */
+
+import { SUBMISSION_STATUS_UPLOADING } from './submission-lib';
 
 /** 提出 1 件のうち、数えるのに要る項目。 */
 export interface SubmissionForCount {
@@ -48,7 +52,7 @@ export function countUnreturnedSubmissions(
 ): number {
   const latest = new Map<string, SubmissionForCount>();
   for (const sub of submissions || []) {
-    if (!sub || !sub.memberId) continue;
+    if (!sub || !sub.memberId || sub.status === SUBMISSION_STATUS_UPLOADING) continue;
     const key = String(sub.memberId);
     const prev = latest.get(key);
     if (!prev || String(sub.submittedAt || '') > String(prev.submittedAt || '')) {

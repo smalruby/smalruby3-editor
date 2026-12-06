@@ -30,6 +30,7 @@ const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases'
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
+    unknownPrFeedbackAuthors,
 } = require('./release-check');
 const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
@@ -46,6 +47,7 @@ function defaultIo() {
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
         listSubIssueBodies: project.listSubIssueBodies, markPrReady: project.markPrReady, mergePr: project.mergePr,
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
+        resolvePermissions: project.resolvePermissions,
     };
 }
 
@@ -140,7 +142,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
     if (item.aiStatus !== 'Release Check' || !item.hitl) {
         return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue: n.issue } };
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue: n.issue } };
+    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue: n.issue, notNow: true } };
     inFlight.add(n.issue);
     try {
         let post;
@@ -265,9 +267,9 @@ async function releaseMergeOnce(ctx, issueRaw, body, deps = {}) {
         return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue } };
     }
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
-        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue } };
+        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
     }
-    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue } };
+    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
     inFlight.add(issue);
     try {
         let plan;
@@ -277,16 +279,25 @@ async function releaseMergeOnce(ctx, issueRaw, body, deps = {}) {
             const r = releaseCheckRounds(comments);
             const marker = r.resultComment ? parseReleaseResultMarker(r.resultComment.body) : null;
             let prFeedback = [];
+            let unknownFeedback = [];
             let pr = null;
             if (marker && marker.allOk && marker.pr) {
                 const src = await io.listPrFeedbackSources(cfg.repo, marker.pr, readTok);
                 const handled = handledPrFeedbackRefs({
                     epic: issue, existingBodies: await io.listSubIssueBodies(cfg.repo, issue, readTok), comments,
                 });
-                prFeedback = selectPrFeedback({ ...src, handled });
+                // 書きこみの権限がある人のレビュー・コメントだけを直しにする（#2900）
+                const permissions = await io.resolvePermissions(cfg.repo,
+                    [...(src.reviews || []), ...(src.reviewComments || []), ...(src.issueComments || [])].map((x) => x && x.user), readTok);
+                prFeedback = selectPrFeedback({ ...src, handled, permissions });
+                // 権限を確かめられなかった人のものは、黙って落とさずにマージを待たせる
+                unknownFeedback = unknownPrFeedbackAuthors({ ...src, handled, permissions });
+                if (unknownFeedback.length) {
+                    log(`#${issue}: release merge waits: permission unknown for ${unknownFeedback.map((f) => `${f.author}:${f.ref}`).join(', ')}`);
+                }
                 pr = await io.getEpicMergeFacts(cfg.repo, marker.pr, readTok);
             }
-            const readiness = releaseMergeReadiness({ comments, prFeedback });
+            const readiness = releaseMergeReadiness({ comments, prFeedback, unknownFeedback });
             plan = planReleaseMerge({
                 readiness, pr, nowMs: (ctx.now || Date.now)(), confirmOffHours: Boolean(body && body.confirmOffHours === true), epic: issue,
             });
@@ -341,9 +352,9 @@ async function releaseCloseOnce(ctx, issueRaw, deps = {}) {
     const offer = epicCloseOfferOf(state, item);
     if (!offer || !offer.pr) return { status: 409, body: { error: EPIC_CLOSE_REFUSE_TEXT['no-offer'], code: 'no-offer', issue } };
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
-        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue } };
+        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
     }
-    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue } };
+    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
     inFlight.add(issue);
     try {
         let plan;

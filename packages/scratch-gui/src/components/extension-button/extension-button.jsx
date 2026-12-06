@@ -32,8 +32,11 @@ const ExtensionButton = props => {
         // === Smalruby: End of DNCL extension confirm ===
         onExtensionButtonClick,
         // === Smalruby: Start of DNCL extension confirm ===
-        onRequestExitDnclMode
+        onRequestExitDnclMode,
         // === Smalruby: End of DNCL extension confirm ===
+        // === Smalruby: Start of studuino mode extension button ===
+        studuinoMode
+        // === Smalruby: End of studuino mode extension button ===
     } = props;
     const {captureFocus} = useContext(ModalFocusContext);
 
@@ -54,6 +57,11 @@ const ExtensionButton = props => {
     // Upstream: }, [captureFocus, onExtensionButtonClick]);
     }, [captureFocus, onExtensionButtonClick, onRequestExitDnclMode, dnclMode, intl]);
     // === Smalruby: End of DNCL extension confirm ===
+
+    // === Smalruby: Start of studuino mode extension button ===
+    // In the Studuino mode other extensions cannot be used, so do not let them be added (D13)
+    if (studuinoMode) return null;
+    // === Smalruby: End of studuino mode extension button ===
 
     return (
         <Box className={styles.extensionButtonContainer}>
@@ -89,8 +97,11 @@ ExtensionButton.propTypes = {
     intl: intlShape.isRequired,
     onExtensionButtonClick: PropTypes.func,
     // === Smalruby: Start of DNCL extension confirm ===
-    onRequestExitDnclMode: PropTypes.func
+    onRequestExitDnclMode: PropTypes.func,
     // === Smalruby: End of DNCL extension confirm ===
+    // === Smalruby: Start of studuino mode extension button ===
+    studuinoMode: PropTypes.bool
+    // === Smalruby: End of studuino mode extension button ===
 };
 
 const ExtensionButtonIntl = injectIntl(ExtensionButton);

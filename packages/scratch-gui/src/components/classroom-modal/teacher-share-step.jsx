@@ -78,12 +78,7 @@ const TeacherShareStep = ({ classroom, isLoading, lastShared, onShare, onCancel 
                             <span className={styles.sharePasscodeValue} data-testid="classroom-share-passcode-value">
                                 {lastShared.passcode}
                             </span>
-                            <button
-                                className={styles.secondaryButton}
-                                data-testid="classroom-share-passcode-copy"
-                                type="button"
-                                onClick={handleCopyPasscode}
-                            >
+                            <ClassroomButton dataTestId="classroom-share-passcode-copy" onClick={handleCopyPasscode}>
                                 {copied ? (
                                     <FormattedMessage
                                         defaultMessage="Copied"
@@ -97,7 +92,7 @@ const TeacherShareStep = ({ classroom, isLoading, lastShared, onShare, onCancel 
                                         id="gui.classroom.shared.copyPasscode"
                                     />
                                 )}
-                            </button>
+                            </ClassroomButton>
                         </div>
                         <p className={styles.subViewHint}>
                             <FormattedMessage

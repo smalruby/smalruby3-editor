@@ -23,9 +23,10 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl,
+    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    permissionOf, parseBaseBranch,
 } = require('./phases');
-const { previewStatusText } = require('./epic-pr');
+const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 
 /** 目印の正規表現（round を捕捉する） */
 const CHECK_RE = /<!--\s*autopilot-release-check\s+round=(\d+)\s*-->/;
@@ -130,7 +131,7 @@ function isBotish(user) {
 function roundsOf(comments, re) {
     const out = [];
     for (const c of comments || []) {
-        if (!c || !isBotish(c.user)) continue;
+        if (!isAutopilotMarkerComment(c)) continue;
         const m = String(c.body || '').match(re);
         if (m) out.push({ round: Number(m[1]), comment: c });
     }
@@ -513,6 +514,52 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
     };
 }
 
+/** 2 案のときの別案のブランチ（`epic-flow.js` の `altBranchName`。`topic/<stem>-alt-<N>`）。EPIC の topic には選ばない */
+const ALT_BRANCH_RE = /-alt-\d+$/;
+
+/**
+ * topic の無い EPIC に作る topic ブランチの名前（純粋関数・#3003）。
+ * 題の Conventional Commits の範囲（`feat(dncl): ...` の `dncl`）を短い名前にし、`topic/<範囲>-<EPIC>` にする
+ * （`topic/japanese-mode-1731` などの既存の形）。範囲が無ければ `topic/epic-<EPIC>`。
+ * 範囲が `autopilot` だと `topic/autopilot-<EPIC>` が子の head（`topic/autopilot-<N>`・{@link issueFromHeadBranch}）と
+ * 同じ形になり、EPIC の番号の Issue の PR と取り違えるので、そのときは `-epic-` をはさむ。
+ * @param {number} epic
+ * @param {string} title EPIC の題
+ * @returns {string}
+ */
+function releaseTopicBranchName(epic, title) {
+    const m = String(title || '').match(/^\s*[a-z]+\(([^)]*)\)/i);
+    const scope = m ? m[1].split(',')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) : '';
+    if (!scope) return `topic/epic-${epic}`;
+    const name = `topic/${scope}-${epic}`;
+    return issueFromHeadBranch(name) == null ? name : `topic/${scope}-epic-${epic}`;
+}
+
+/**
+ * リリース確認の NG から直しの sub-issue を作るときの topic ブランチ（純粋関数・#3003）。
+ * - `existing`: EPIC の sub-issue の本文の行頭の `autopilot-base: topic/...`（いちばん多いもの。daemon の
+ *   `epicTopicBranch` と同じ選び方）。
+ * - `remote`: 子に無いが、作る名前のブランチがもうリモートにある（前の実行が sub-issue を作る前に止まった）。作らずに使う。
+ * - `create`: どちらも無い（子が develop へ直接入った EPIC）。`from`（develop）から作る。I/O（push）は worker が行う。
+ * @param {{epic:number, title?:string, existingBodies?:string[], remoteBranches?:string[], base?:string}} p
+ *   remoteBranches は `git ls-remote --heads origin 'topic/*'` のブランチ名（`refs/heads/` 付きでもよい）
+ * @returns {{action:'existing'|'remote'|'create', topic:string, from:(string|null)}}
+ */
+function releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base = 'develop' }) {
+    const count = new Map();
+    for (const b of existingBodies || []) {
+        const t = parseBaseBranch(String(b || ''));
+        if (typeof t === 'string' && /^topic\//.test(t) && !ALT_BRANCH_RE.test(t)) count.set(t, (count.get(t) || 0) + 1);
+    }
+    let best = null;
+    for (const [t, n] of count) if (!best || n > count.get(best)) best = t;
+    if (best) return { action: 'existing', topic: best, from: null };
+    const topic = releaseTopicBranchName(epic, title);
+    const remote = new Set((remoteBranches || []).map((r) => String(r || '').trim().replace(/^refs\/heads\//, '')));
+    if (remote.has(topic)) return { action: 'remote', topic, from: null };
+    return { action: 'create', topic, from: base };
+}
+
 /** 人間のもの（bot でない・user がある）か。PR の REST はいつも user を返す */
 function isHuman(user) { return Boolean(user) && !isBotish(user); }
 
@@ -528,7 +575,7 @@ function handledPrFeedbackRefs({ epic, existingBodies, comments }) {
         for (const m of String(b || '').matchAll(PR_RE)) if (Number(m[1]) === epic) out.add(m[2]);
     }
     for (const c of comments || []) {
-        if (!c || !isBotish(c.user)) continue;
+        if (!isAutopilotMarkerComment(c)) continue;
         for (const m of String(c.body || '').matchAll(PR_SEEN_RE)) {
             for (const r of m[1].split(',')) if (r) out.add(r);
         }
@@ -542,11 +589,35 @@ function handledPrFeedbackRefs({ epic, existingBodies, comments }) {
  *   本文の無い承認は直してほしいことではない
  * - 行コメント（`/pulls/N/comments`）と PR のコメント（`/issues/N/comments`）: 本文のあるもの
  * - Bot のもの（autopilot のまとめ・CI のプレビューのコメントなど）は読まない
- * @param {{reviews?:object[], reviewComments?:object[], issueComments?:object[], handled?:Set<string>}} p GitHub REST の形
+ * - 書きこみの権限が無い人（外部の人・権限が分からない人）のものは読まない（直しの sub-issue にしない・#2900）
+ * @param {{reviews?:object[], reviewComments?:object[], issueComments?:object[], handled?:Set<string>,
+ *   permissions?:(Object<string,string>|Map<string,string>)}} p GitHub REST の形。permissions は login → リポジトリの権限
  * @returns {Array<{ref:string, kind:'review'|'review-comment'|'comment', author:string, body:string,
  *   state:(string|null), path:(string|null), line:(number|null), url:(string|null)}>}
  */
-function selectPrFeedback({ reviews, reviewComments, issueComments, handled }) {
+function selectPrFeedback({ reviews, reviewComments, issueComments, handled, permissions }) {
+    return prFeedbackCandidates({ reviews, reviewComments, issueComments, handled })
+        .filter((f) => isTrustedAuthor(f.user, permissions))
+        .map(({ user, ...f }) => f);
+}
+
+/**
+ * 人間のまだ受けていないレビュー・コメントのうち、書いた人の権限が分からないもの（純粋関数・#2900）。
+ * 権限の問い合わせが一時的に失敗する（null を 5 分覚える）と、人間のコメントが {@link selectPrFeedback} から
+ * 黙って落ちる。そのままではマージの準備ができたように見えるので、これが 1 件でもあればマージを待たせる
+ * （epic の自動マージの unknownAuthorRequestedReviews と同じ考え）。外部の人は権限が `read` と分かるので、ここには入らない。
+ * @param {{reviews?:object[], reviewComments?:object[], issueComments?:object[], handled?:Set<string>,
+ *   permissions?:(Object<string,string>|Map<string,string>)}} p {@link selectPrFeedback} と同じ
+ * @returns {Array<{ref:string, author:string}>}
+ */
+function unknownPrFeedbackAuthors({ reviews, reviewComments, issueComments, handled, permissions }) {
+    return prFeedbackCandidates({ reviews, reviewComments, issueComments, handled })
+        .filter((f) => permissionOf(permissions, f.user.login) === null)
+        .map((f) => ({ ref: f.ref, author: f.author }));
+}
+
+/** 人間（bot でない）の、本文があってまだ受けていないレビュー・行コメント・PR のコメント。書いた人の権限はまだ見ない */
+function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled }) {
     const seen = handled || new Set();
     const out = [];
     const push = (kind, x, extra = {}) => {
@@ -557,7 +628,7 @@ function selectPrFeedback({ reviews, reviewComments, issueComments, handled }) {
         if (seen.has(ref)) return;
         out.push({
             ref, kind, author: String(x.user.login || ''), body, state: null, path: null, line: null,
-            url: x.html_url || null, ...extra,
+            url: x.html_url || null, ...extra, user: x.user,
         });
     };
     for (const r of reviews || []) {
@@ -597,6 +668,9 @@ module.exports = {
     parseReleaseReview,
     planReleaseReviewPost,
     planReleaseResult,
+    releaseTopicBranchName,
+    releaseTopicPlan,
     handledPrFeedbackRefs,
     selectPrFeedback,
+    unknownPrFeedbackAuthors,
 };

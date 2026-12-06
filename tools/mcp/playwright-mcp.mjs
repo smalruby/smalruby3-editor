@@ -36,16 +36,33 @@ const DEFAULT_MCP_SPEC = '@playwright/mcp@latest';
  * @param {object} opts - オプション
  * @param {?string} opts.chromiumPath - 使う chromium 実行ファイルパス（null なら付けない）
  * @param {string[]} [opts.extraArgs] - 末尾へ透過する追加引数
+ * @param {?{server: string, bypass: string}} [opts.proxy] - ブラウザに渡すプロキシ（null なら付けない）
  * @param {string} [opts.mcpSpec] - `@playwright/mcp` の npm 指定（既定は latest）
  * @returns {string[]} `npx` に渡す引数配列
  */
-export function buildMcpArgs({ chromiumPath, extraArgs = [], mcpSpec = DEFAULT_MCP_SPEC }) {
+export function buildMcpArgs({ chromiumPath, extraArgs = [], proxy = null, mcpSpec = DEFAULT_MCP_SPEC }) {
     const args = ['-y', mcpSpec, '--headless'];
     if (chromiumPath) {
         args.push('--executable-path', chromiumPath);
     }
+    if (proxy) {
+        args.push('--proxy-server', proxy.server, '--proxy-bypass', proxy.bypass);
+    }
     args.push(...extraArgs);
     return args;
+}
+
+/**
+ * 環境変数のプロキシを読む（純粋関数）。devcontainer は外へ出られないネットワークにあり、
+ * 出口はプロキシだけ（.devcontainer/compose.yml）。chromium は HTTPS_PROXY を読まないので、
+ * MCP の引数で渡す。localhost（dev server）はプロキシを通さない。
+ * @param {object} env - 環境変数（process.env）
+ * @returns {?{server: string, bypass: string}} プロキシ。無ければ null
+ */
+export function proxyFromEnv(env) {
+    const server = env.HTTPS_PROXY || env.https_proxy || env.HTTP_PROXY || env.http_proxy;
+    if (!server) return null;
+    return { server, bypass: env.NO_PROXY || env.no_proxy || 'localhost,127.0.0.1' };
 }
 
 /**
@@ -89,7 +106,11 @@ function main() {
         log('repo chromium not resolved; falling back to @playwright/mcp default browser');
     }
 
-    const args = buildMcpArgs({ chromiumPath, extraArgs: process.argv.slice(2) });
+    const proxy = proxyFromEnv(process.env);
+    if (proxy) {
+        log(`using proxy: ${proxy.server} (bypass ${proxy.bypass})`);
+    }
+    const args = buildMcpArgs({ chromiumPath, proxy, extraArgs: process.argv.slice(2) });
     // stdio: 'inherit' で stdin/stdout/stderr を子へ透過（JSON-RPC はここを通らない）。
     const child = spawn('npx', args, { stdio: 'inherit' });
 

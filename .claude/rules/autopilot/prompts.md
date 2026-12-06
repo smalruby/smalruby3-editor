@@ -1,3 +1,13 @@
+---
+paths:
+  - "tools/autopilot/**"
+  - "bin/autopilot-*"
+  - "bin/bot-*"
+  - "docs/autopilot/**"
+  - ".claude/skills/autopilot/**"
+  - ".claude/skills/check-autopilot/**"
+---
+
 # autopilot — フェーズプロンプト・ディレクティブ・worktree の規約
 
 ## プロンプトは Skill ではない
@@ -36,8 +46,9 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 正確性・セキュリティ・再利用/簡潔性/効率・`.claude/rules` 準拠・テスト/DoD 整合）で行う。
 
 `.claude/rules` 準拠は「読んだつもり」にならないよう、変更ファイルから `phases.js` の
-`touchedRuleAreas`（純粋関数）で touch する `.claude/rules/<area>/` を機械的に導いてから読む
-（#921）。指摘は Must / Question / FYI に 3 分類し、**1 回のレビューの全指摘を 1 コメントに
+`touchedRuleAreas`（純粋関数）で touch する `.claude/rules/<area>/` を機械的に導き、さらに
+`scopedRuleFilesFor` で変更ファイルに `paths:` が合うルールも選んでから読む（#921。paths 付きのルールは
+差分を読むだけでは読み込まれない）。指摘は Must / Question / FYI に 3 分類し、**1 回のレビューの全指摘を 1 コメントに
 まとめる**（`renderReviewFindingsComment`。先頭マーカー `<!-- autopilot-review-findings round=N -->`・
 2 行目に件数サマリ・各指摘に `**[M1]**` / `**[Q1]**` / `**[FYI1]**` の連番 ID。再レビューは
 `nextReviewFindingNumbers` で連番を継続・#1248）。指摘ごとの別コメントや別のサマリコメントを
@@ -60,9 +71,10 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 
 - コミット = `bin/bot-git commit`（Bot 名義の `-c` 注入。共有 `.git/config` は不変）。
   commitlint 準拠: **subject は小文字始まりの Conventional Commits・各行 ≤100 字**。
-- push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると個人トークン経路
-  （`route=personal`）に自動で切り替わる。その場合 PR も plain `gh`（個人）で作成し、
-  **`👥 human-review-required` ラベル**を付けて本人以外のレビューを必須にする。
+- push = **`bin/autopilot-push`**。変更に Bot 権限外パスが含まれると **push しない**
+  （`route=refused`・終了コード 3）。worker は差分を Issue にコメントして HITL で人間に返す。
+  **個人のトークンで push・PR 作成をする経路を足さない**（ラベルは CI を止めないので、書きかえた
+  workflow がレビュー前に secrets を使って動く・脅威 T11・#2902）。
 - **対規約**: Bot 権限外パスのパターンは 2 箇所で二重定義されている —
   `bin/autopilot-push` の `PROTECTED_RE` と `phases.js` の `PROTECTED_PATH_PATTERNS`
   （現在 `^.github/workflows/` と `^.github/actions/`）。**変更時は必ず両方を更新**する。
@@ -137,12 +149,9 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
   main へ **symlink** する（#1001）。npm install（=prepare の DL 生成）を走らせないため、
   これが無いと webpack dev server が `Module not found: microbit-*-hex-url` で起動しない。
   `--full` は npm install で実ファイルが生成されるため対象外。
-- 軽量モードは **husky の生成物 `.husky/_`**（gitignored・`npm install` = prepare の
-  `husky install` が生成）も main へ **symlink** する（#1137）。`core.hooksPath=.husky` は
-  共有設定なので `.husky/commit-msg` は worktree でも起動し、これが無いと
-  `cannot open .husky/_/husky.sh` で **すべての commit が失敗**する。特に daemon の base 追従
-  （`git merge origin/<base>`）は merge コミット作成段階で落ち、競合ゼロなのに
-  `base-follow-conflict` として Blocked になっていた（#957）。`--full` は対象外。
+- コミットのフックは **`.githooks/`**（node だけで動く。husky も node_modules も要らない）。worktree を作るとき、
+  共有の `core.hooksPath` が `.githooks` でなければ合わせる（`ensure_hooks_path`・#3073）。以前の `.husky/_` の
+  symlink（#1137）は要らない。
 - 軽量モードの **`infra/<project>/node_modules`** は、main の入っている版
   （`node_modules/.package-lock.json`）が worktree の `package-lock.json` と同じときだけ main へ
   **symlink** し、違う・main に無いときは lock の sha256 でキーにした共有の置き場
@@ -161,8 +170,8 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
   ブランチが追跡しているときは触らない。追跡されたファイルが merge で来ると、無視している symlink は上書きされる。
 - 既存 PR ブランチでの作業（review / address-review）は `--pr <number>`（daemon の
   `ensureWorktree` が使う経路）。
-- worktree 内では node_modules（`infra/*/node_modules`・`packages/node_modules` を含む）/ prepare 生成物 / `.husky/_` / `bin/bot-gh` symlink の
-  誤ステージ防止を `git-common-dir` の `info/exclude` で担保している（Issue #801 / #1001 / #1137 / #1454 / #2534 / #2610）。
+- worktree 内では node_modules（`infra/*/node_modules`・`packages/node_modules` を含む）/ prepare 生成物 / `bin/bot-gh` symlink の
+  誤ステージ防止を `git-common-dir` の `info/exclude` で担保している（Issue #801 / #1001 / #1454 / #2534 / #2610）。
   この保険を外さない。
 
 ## infra のデプロイは worker が行わない
@@ -171,7 +180,7 @@ worker は **`cdk deploy` を実行しない**（stg / prod とも）。stg は�
 同時に撃つと CloudFormation の更新が中断する。stg に自分の変更を載せたいときは:
 
 1. PR に **`deploy-stg` ラベル**を付ける（`bin/bot-gh pr edit <n> --add-label "deploy-stg"`）
-2. `.github/workflows/deploy-infra-stg.yml` の完了を待つ（`gh run watch` / `gh pr checks`）
+2. `.github/workflows/deploy-infra-stg.yml` の完了を待つ（`bin/bot-gh run watch` / `bin/bot-gh pr checks`）
 3. workflow が PR に残すコメントで「いまの stg が自分の SHA か」を確認してから DoD を行う
 
 ラベルは **1 回きりの操作**で、run の完了時に workflow が自動で外す。**外す処理を自分で書かない**

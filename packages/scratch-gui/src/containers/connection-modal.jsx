@@ -61,7 +61,8 @@ class ConnectionModal extends React.Component {
             'handleSmalrubotS1ChooseFlashFirmware',
             'handleSmalrubotS1BackToInitial',
             'handleSmalrubotS1Retry',
-            'handleSmalrubotS1Close'
+            'handleSmalrubotS1Close',
+            'handleSmalrubotS1ChoosePractice'
             // === Smalruby: End of smalrubotS1 dedicated flow ===
         ]);
         // === Smalruby: Start of connection modal initial phase ===
@@ -451,6 +452,15 @@ class ConnectionModal extends React.Component {
     handleSmalrubotS1Close () {
         this.props.onCancel();
     }
+    // Students without a Studuino close the dialog and go on with the practice board (#2672).
+    handleSmalrubotS1ChoosePractice () {
+        analytics.event({
+            category: 'extensions',
+            action: 'smalrubotS1 choose practice board',
+            label: this.props.extensionId
+        });
+        this.handleCancel();
+    }
     // === Smalruby: End of smalrubotS1 dedicated flow ===
     render () {
         // === Smalruby: Start of microbitMore update ===
@@ -510,6 +520,7 @@ class ConnectionModal extends React.Component {
                 // === Smalruby: Start of smalrubotS1 dedicated flow ===
                 onChooseConnect={this.handleSmalrubotS1ChooseConnect}
                 onChooseFlashFirmware={this.handleSmalrubotS1ChooseFlashFirmware}
+                onChoosePractice={this.handleSmalrubotS1ChoosePractice}
                 onBackToInitial={this.handleSmalrubotS1BackToInitial}
                 onRetry={this.handleSmalrubotS1Retry}
                 onClose={this.handleSmalrubotS1Close}

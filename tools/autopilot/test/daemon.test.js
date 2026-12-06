@@ -7,9 +7,8 @@ process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join
 const {
     applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectGateContexts,
+    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits,
     applyDecomposeSubIssueSetup,
-    parseSsoDeviceOutput, startReauth,
     updateClaudeUsage, boardResponse, statusResponse,
     checkForUpdate, startUpdateChecks,
     patchBoardCache, patchLaterCache, setLaterLabel,
@@ -1120,6 +1119,68 @@ test('applyAfterWaitLabels: 付け外しが無ければ token も取らない（
     assert.equal(tokenAsked, false);
 });
 
+test('collectHitlAfterWaits: 🙋 の item も依存が開いていれば ⏳ を付け、閉じたら外す（#2970）', async () => {
+    const { WAITING_LABEL } = require('../src/phases');
+    const items = [
+        { issue: 2881, status: 'Sprint Backlog', hitlLabel: true, labels: [] }, // 依存が開いている → 付ける
+        { issue: 2884, status: 'Backlog', hitlLabel: true, labels: [WAITING_LABEL] }, // 依存が閉じた → 外す
+        { issue: 2890, status: 'Sprint Backlog', hitlLabel: true, labels: [] }, // 本文を取れない → 触らない
+        { issue: 2891, status: 'Backlog', hitlLabel: true, labels: [] }, // 依存が Project の外で開いている
+    ];
+    const after = { 2881: [2876, 2877], 2884: [2882], 2891: [9999] };
+    const closedSet = new Set();
+    const ctx = {
+        closedSet, statusByIssue: { 2876: 'Close', 2877: 'In Progress', 2882: 'Done' }, closedOnly: new Set(),
+        mergeStates: (states) => { for (const [n, st] of Object.entries(states)) if (st === 'CLOSED') closedSet.add(Number(n)); },
+    };
+    const waitingByIssue = new Map();
+    const afterWaits = new Map();
+    const asked = [];
+    await collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, makeCfg(), {}, () => {}, {
+        token: 't',
+        getDirectives: async (issue) => (issue === 2890 ? { unavailable: true, after: [] } : { after: after[issue] || [] }),
+        getIssueStates: async (repo, nums) => { asked.push(...nums); return Object.fromEntries(nums.map((n) => [n, 'OPEN'])); },
+    });
+    assert.deepStrictEqual([...waitingByIssue], [[2881, true], [2884, false], [2891, true]]);
+    assert.deepStrictEqual(afterWaits.get(2881), [2877]);
+    assert.deepStrictEqual(afterWaits.get(2884), []);
+    assert.deepStrictEqual(asked, [9999]); // Project の外の依存だけ問い合わせる
+    const calls = [];
+    await applyAfterWaitLabels(items, waitingByIssue, makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.deepStrictEqual(calls, [
+        { number: 2881, add: [WAITING_LABEL] },
+        { number: 2884, remove: [WAITING_LABEL] },
+        { number: 2891, add: [WAITING_LABEL] },
+    ]);
+});
+
+test('collectHitlAfterWaits: 同じ tick では、開いたままの Project の外の依存を item ごとに問い合わせ直さない', async () => {
+    const items = [
+        { issue: 1, status: 'Backlog', hitlLabel: true, labels: [] },
+        { issue: 2, status: 'Backlog', hitlLabel: true, labels: [] },
+    ];
+    const closedSet = new Set();
+    const ctx = { closedSet, statusByIssue: {}, closedOnly: new Set(), mergeStates: () => {} };
+    const asked = [];
+    await collectHitlAfterWaits(items, ctx, new Map(), new Map(), makeCfg(), {}, () => {}, {
+        token: 't',
+        getDirectives: async () => ({ after: [9999] }),
+        getIssueStates: async (repo, nums) => { asked.push(...nums); return Object.fromEntries(nums.map((n) => [n, 'OPEN'])); },
+    });
+    assert.deepStrictEqual(asked, [9999]);
+});
+
+test('applyAfterWaitLabels: 着手の候補と 🙋 の item に同じ Issue が入っても 1 回だけ付ける（#2970）', async () => {
+    const item = { issue: 5, status: 'Sprint Backlog', hitlLabel: true, labels: [] };
+    const calls = [];
+    await applyAfterWaitLabels([item, item], new Map([[5, true]]), makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.strictEqual(calls.length, 1);
+});
+
 // === 俯瞰ボード: refreshBoard / recordHistory ===
 
 test('refreshBoard: 非終端 item を Board 順で enrich し state.board に置く', async () => {
@@ -1153,6 +1214,27 @@ test('refreshBoard: 非終端 item を Board 順で enrich し state.board に�
     assert.equal(r5.tracker, true);
 });
 
+test('refreshBoard: ⏳ の行だけに、tick が知ったまだ済んでいない先行 Issue（waitingOn）を載せる（#2934）', async () => {
+    const { refreshBoard } = require('../src/daemon');
+    const { WAITING_LABEL } = require('../src/phases');
+    const cfg = { ...makeCfg(), now: () => 0, statusOrder: [] };
+    // 3 は ⏳ を外したばかりで古い覚えが残っていても出さない
+    const state = { running: new Map(), waitingOn: new Map([[1, [2867, 2868]], [3, [9]]]) };
+    await refreshBoard(cfg, state, () => {}, {
+        token: 't',
+        listItems: () => [
+            { issue: 1, status: 'Sprint Backlog', kind: 'Issue', title: 'a', labels: [WAITING_LABEL] },
+            { issue: 2, status: 'Sprint Backlog', kind: 'Issue', title: 'b', labels: [WAITING_LABEL] },
+            { issue: 3, status: 'Sprint Backlog', kind: 'Issue', title: 'c', labels: [] },
+        ],
+        getBoardEnrichment: () => ({}),
+        listHeadPrs: () => [],
+        getHitlActivity: () => ({}),
+    });
+    const by = Object.fromEntries(state.board.items.map((i) => [i.issue, i.waitingOn]));
+    assert.deepEqual(by, { 1: [2867, 2868], 2: [], 3: [] });
+});
+
 test('refreshBoard: 人間待ちの理由とリンク（waitReason / waitUrl）を board item に載せる（#1315）', async () => {
     const { refreshBoard } = require('../src/daemon');
     const { WAITING_LABEL } = require('../src/phases');
@@ -1172,6 +1254,7 @@ test('refreshBoard: 人間待ちの理由とリンク（waitReason / waitUrl）�
             return { 2: { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [{ number: 20, state: 'OPEN', isDraft: false }] } };
         },
         listHeadPrs: () => [],
+        getHitlActivity: () => ({}),
     });
     const by = Object.fromEntries(state.board.items.map((i) => [i.issue, i]));
     const base = 'https://github.com/smalruby/smalruby3-editor';
@@ -1438,7 +1521,7 @@ test('refreshRateLimits: bot/read 両トークンの残量から実行計画を�
     assert.equal(state.ratePlan.minRemaining, 100);
 });
 
-// === 認証ヘルスチェック: checkAuthHealth（SSO 無人運用の auto-pause / auto-resume） ===
+// === 認証ヘルスチェック: checkAuthHealth（無人運用の auto-pause / auto-resume） ===
 
 test('checkAuthHealth: 失効で auto-pause、回復で auto-resume', async () => {
     const { checkAuthHealth } = require('../src/daemon');
@@ -1951,87 +2034,6 @@ test('collectContinuationContexts: worktree にファイルが無い item は結
     assert.deepEqual(contexts, {});
 });
 
-// ---- SSO 再接続（device code フロー）: parseSsoDeviceOutput / startReauth ----
-
-test('parseSsoDeviceOutput: URL + コードを抽出し completeUrl を組み立てる', () => {
-    const out = 'If the browser does not open, open the following URL:\n\n'
-        + 'https://device.sso.ap-northeast-1.amazonaws.com/\n\nThen enter the code:\n\nMNOP-4321\n';
-    const p = parseSsoDeviceOutput(out);
-    assert.equal(p.url, 'https://device.sso.ap-northeast-1.amazonaws.com/');
-    assert.equal(p.code, 'MNOP-4321');
-    assert.equal(p.completeUrl, 'https://device.sso.ap-northeast-1.amazonaws.com/?user_code=MNOP-4321');
-});
-
-test('parseSsoDeviceOutput: user_code 埋め込み URL からコードを取り出す', () => {
-    const out = 'Please visit: https://device.sso.us-east-1.amazonaws.com/?user_code=QRST-8765';
-    const p = parseSsoDeviceOutput(out);
-    assert.equal(p.code, 'QRST-8765');
-    assert.equal(p.completeUrl, 'https://device.sso.us-east-1.amazonaws.com/?user_code=QRST-8765');
-});
-
-test('parseSsoDeviceOutput: 何も一致しなければ null', () => {
-    assert.equal(parseSsoDeviceOutput('nothing useful here'), null);
-});
-
-/** startReauth 用の spawn 差し替え（stdout/stderr を持つ EventEmitter ベースの子プロセス） */
-function fakeChild() {
-    const child = new EventEmitter();
-    child.stdout = new EventEmitter();
-    child.stderr = new EventEmitter();
-    return child;
-}
-
-test('startReauth: device 出力から pending(url/code/completeUrl) を surface する', async () => {
-    const child = fakeChild();
-    const state = { reauth: null, now: () => 1000 };
-    const p = startReauth(state, () => {}, { spawn: () => child, waitMs: 5000 });
-    child.stdout.emit('data', Buffer.from(
-        'open the following URL:\n\nhttps://device.sso.ap-northeast-1.amazonaws.com/\n\n'
-        + 'Then enter the code:\n\nABCD-EFGH\n'));
-    const r = await p;
-    assert.equal(r.status, 'pending');
-    assert.equal(r.code, 'ABCD-EFGH');
-    assert.equal(r.url, 'https://device.sso.ap-northeast-1.amazonaws.com/');
-    assert.equal(r.completeUrl, 'https://device.sso.ap-northeast-1.amazonaws.com/?user_code=ABCD-EFGH');
-    assert.equal(state.reauth.status, 'pending');
-});
-
-test('startReauth: exit 0 で state.reauth を消し onSuccess を呼ぶ', async () => {
-    const child = fakeChild();
-    const state = { reauth: null };
-    let onSuccessCalled = false;
-    const p = startReauth(state, () => {}, {
-        spawn: () => child, waitMs: 5000, onSuccess: () => { onSuccessCalled = true; },
-    });
-    child.stdout.emit('data', Buffer.from('https://device.sso.x/ AAAA-BBBB'));
-    await p;
-    child.emit('exit', 0);
-    await new Promise((r) => setImmediate(r)); // Promise.resolve().then(onSuccess) の microtask を待つ
-    assert.equal(state.reauth, null);
-    assert.equal(onSuccessCalled, true);
-});
-
-test('startReauth: pending 中は二重に spawn しない', async () => {
-    const child = fakeChild();
-    let spawnCount = 0;
-    const mkSpawn = () => { spawnCount += 1; return child; };
-    const state = { reauth: null };
-    const p = startReauth(state, () => {}, { spawn: mkSpawn, waitMs: 5000 });
-    child.stdout.emit('data', Buffer.from('https://device.sso.x/ CCCC-DDDD'));
-    await p;
-    await startReauth(state, () => {}, { spawn: mkSpawn, waitMs: 5000 });
-    assert.equal(spawnCount, 1);
-});
-
-test('startReauth: spawn 失敗は status=error になる', async () => {
-    const state = { reauth: null };
-    const r = await startReauth(state, () => {}, {
-        spawn: () => { throw new Error('aws not found'); }, waitMs: 5000,
-    });
-    assert.equal(r.status, 'error');
-    assert.match(r.error, /aws not found/);
-});
-
 // ---- Claude 使用量表示（#879） --------------------------------------------
 
 test('boardResponse: state.claudeUsage を含める（無ければ null）', () => {
@@ -2053,6 +2055,34 @@ test('boardResponse: tick 中・ボードの取り直し中と interval を返�
     assert.strictEqual(busy.ticking, true);
     assert.strictEqual(busy.boardRefreshing, true);
     assert.strictEqual(boardResponse({ concurrency: 1 }, { running: new Map() }).intervalMs, null);
+});
+
+test('boardResponse: トークンごとの残り（rateLimits）と休む閾値を返す（残API の窓・#3076）', () => {
+    const empty = boardResponse({ concurrency: 1 }, { running: new Map() });
+    assert.strictEqual(empty.rateLimits, null);
+    assert.deepStrictEqual(empty.rateThresholds, { skip: 200, warn: 500 });
+    const limits = { bot: { core: { remaining: 4900, limit: 5000, reset: 1700 } }, read: { graphql: { remaining: 10, limit: 5000, reset: 1800 } } };
+    const b = boardResponse({ concurrency: 1, rateThresholds: { skip: 100 } }, { running: new Map(), rateLimits: limits });
+    assert.deepStrictEqual(b.rateLimits, limits);
+    assert.deepStrictEqual(b.rateThresholds, { skip: 100, warn: 500 });
+});
+
+test('boardResponse: 読み取りの使い切りのあいだは、窓の rateLimits も札と同じく残り 0 にする（#3076）', () => {
+    const now = 1_000_000_000_000;
+    const limits = {
+        bot: { core: { remaining: 4900, limit: 5000, reset: 1700 } },
+        read: { graphql: { remaining: 3054, limit: 5000, reset: 1800 } },
+    };
+    const state = { running: new Map(), rateLimits: limits, readExhaustion: { until: now + 60_000 } };
+    const b = boardResponse({ concurrency: 1, now: () => now }, state);
+    assert.strictEqual(b.rateLimits.read.graphql.remaining, 0);
+    assert.strictEqual(b.rateLimits.read.graphql.reset, Math.floor((now + 60_000) / 1000));
+    assert.deepStrictEqual(b.rateLimits.bot, limits.bot);
+    // 元の state は書きかえない
+    assert.strictEqual(state.rateLimits.read.graphql.remaining, 3054);
+    // 使い切りが過ぎたら rate_limit の口の答えのまま
+    const after = boardResponse({ concurrency: 1, now: () => now + 120_000 }, state);
+    assert.strictEqual(after.rateLimits.read.graphql.remaining, 3054);
 });
 
 test('statusResponse: state.claudeUsage を含める', () => {
@@ -2622,9 +2652,9 @@ test('startHttp: usage pause 中の /resume は 409 で /force-resume へ誘導�
     }
 });
 
-// === 起動時の認証待ち: bootProjectInfo（SSO が切れたまま起動してもモニタから起動できる・#1510） ===
+// === 起動時の認証待ち: bootProjectInfo（Bot のトークンが取れないまま起動してもモニタを開ける・#1510） ===
 
-const SSO_EXPIRED = 'bot-token: AWS 認証が失効/未設定のため Secrets Manager から秘密鍵を取得できません。';
+const TOKEN_UNAVAILABLE = 'bot-token: Bot のトークンが取れません（~/.config/smalruby-bot/private-key.pem と bin/bot-token --whoami を確認）';
 
 test('bootProjectInfo: 認証が取れるまで auth で pause して待ち、回復したら Project 情報を入れて pause を外す', async () => {
     const { bootProjectInfo } = require('../src/daemon');
@@ -2635,7 +2665,7 @@ test('bootProjectInfo: 認証が取れるまで auth で pause して待ち、�
     await bootProjectInfo(cfg, state, () => {}, {
         resolveProjectInfo: async () => {
             calls += 1;
-            if (calls < 3) throw new Error(SSO_EXPIRED);
+            if (calls < 3) throw new Error(TOKEN_UNAVAILABLE);
             return { projectId: 'PVT_x', fields: { Status: { options: { 'Sprint Backlog': 'a', 'In Progress': 'b' } } } };
         },
         sleep: async () => {
@@ -2643,7 +2673,7 @@ test('bootProjectInfo: 認証が取れるまで auth で pause して待ち、�
         },
     });
     assert.equal(calls, 3);
-    // 待っている間は起動待ち + auth の auto-pause（モニタに SSO ログインを促す）
+    // 待っている間は起動待ち + auth の auto-pause（モニタに鍵の確かめ方を出す）
     assert.deepStrictEqual(seen, [
         { booting: true, paused: true, pausedBy: 'auth', authError: true },
         { booting: true, paused: true, pausedBy: 'auth', authError: true },
@@ -2664,7 +2694,7 @@ test('bootProjectInfo: 待っている間に人間が pause したら、回復�
     await bootProjectInfo(cfg, state, () => {}, {
         resolveProjectInfo: async () => {
             calls += 1;
-            if (calls === 1) throw new Error(SSO_EXPIRED);
+            if (calls === 1) throw new Error(TOKEN_UNAVAILABLE);
             return { projectId: 'P', fields: {} };
         },
         sleep: async () => { state.paused = true; state.pausedBy = 'human'; },
@@ -2688,29 +2718,6 @@ test('bootProjectInfo: 認証以外のエラーは待たずに throw する（su
     );
     assert.equal(slept, false);
     assert.equal(state.booting, false);
-});
-
-test('bootProjectInfo: wakeBoot で待ちを打ち切ってすぐ取り直す（モニタの SSO ログイン成功）', async () => {
-    const { bootProjectInfo, wakeBoot } = require('../src/daemon');
-    const cfg = { owner: 'o', project: 4 };
-    const state = { paused: false, pausedBy: null, authError: null, booting: false, running: new Map() };
-    let ok = false;
-    const started = Date.now();
-    const p = bootProjectInfo(cfg, state, () => {}, {
-        resolveProjectInfo: async () => {
-            if (!ok) throw new Error(SSO_EXPIRED);
-            return { projectId: 'P', fields: {} };
-        },
-        retryMs: 60_000,
-    });
-    // 最初の失敗で待ちに入るのを待つ
-    while (!state.booting) await new Promise((r) => setImmediate(r));
-    ok = true;
-    wakeBoot(state);
-    await p;
-    assert.equal(cfg.projectId, 'P');
-    assert.ok(Date.now() - started < 5_000, '60 秒の待ちを打ち切っている');
-    assert.equal(state.bootWake, null);
 });
 
 test('runTickOnce: 起動待ちの間は tick しない', async () => {
@@ -2744,6 +2751,7 @@ test('startHttp: 起動待ちの間は Project 情報が要る操作を 503 で�
             const { status, body } = await httpRequestJson(port, 'POST', p);
             assert.strictEqual(status, 503, p);
             assert.strictEqual(body.booting, true, p);
+            assert.strictEqual(body.notNow, true, p + ': 起動待ちは「いまはできない」の断り（#3026）');
         }
         assert.strictEqual(state.paused, true, '/resume で auth の pause が外れていない');
         const board = await httpRequestJson(port, 'GET', '/board');
@@ -2784,44 +2792,13 @@ test('bootProjectInfo: once（単発実行）は認証エラーでも待たず�
     await assert.rejects(
         bootProjectInfo({ owner: 'o', project: 4 }, state, () => {}, {
             once: true,
-            resolveProjectInfo: async () => { throw new Error(SSO_EXPIRED); },
+            resolveProjectInfo: async () => { throw new Error(TOKEN_UNAVAILABLE); },
             sleep: async () => { slept = true; },
         }),
-        /失効/,
+        /取れません/,
     );
     assert.equal(slept, false);
     assert.equal(state.booting, false);
-});
-
-test('wakeBoot: 取り直しの最中に呼ばれた合図を覚えておき、次の待ちをすぐ終わらせる', async () => {
-    const { bootProjectInfo, wakeBoot } = require('../src/daemon');
-    const cfg = { owner: 'o', project: 4 };
-    const state = { paused: false, pausedBy: null, authError: null, booting: true, running: new Map() };
-    let calls = 0;
-    const started = Date.now();
-    await bootProjectInfo(cfg, state, () => {}, {
-        resolveProjectInfo: async () => {
-            calls += 1;
-            if (calls === 1) {
-                // 承認前に始まった取り直しの最中に、SSO ログインの成功が届く
-                wakeBoot(state);
-                throw new Error(SSO_EXPIRED);
-            }
-            return { projectId: 'P', fields: {} };
-        },
-        retryMs: 60_000,
-    });
-    assert.equal(calls, 2);
-    assert.ok(Date.now() - started < 5_000, '60 秒待たずに取り直している');
-    assert.equal(state.bootWakePending, false);
-});
-
-test('boardResponse: SSO ログインが通ったのに bot トークンが取れないときは、SSO 以外の原因の案内にする', () => {
-    const { BOOT_NOT_SSO_HINT } = require('../src/daemon');
-    const state = { running: new Map(), booting: true, paused: true, pausedBy: 'auth', authError: 'bot-token: x', bootSsoDone: true };
-    const b = boardResponse({ concurrency: 1 }, state);
-    assert.equal(b.notice, 'boot-not-sso');
-    assert.equal(b.reauthHint, BOOT_NOT_SSO_HINT);
 });
 
 test('bootProjectInfo: usage で pause していたら、回復しても usage の pause は残す', async () => {
@@ -2934,6 +2911,73 @@ test('writeHttpTokenFile: 0600 で書き、既にあっても 0600 に直す', (
     assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
 });
 
+test('removeOwnedFile: 中身が自分のもののときだけ消す（2 つ目の daemon が 1 つ目の合言葉を消さない・#2940）', () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const { writeHttpTokenFile, httpTokenFilePath, removeOwnedFile } = require('../src/daemon');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daemon-http-token-'));
+    const file = httpTokenFilePath(18787, dir);
+    writeHttpTokenFile(file, 'first');
+    // ほかの daemon の合言葉は消さない
+    assert.strictEqual(removeOwnedFile(file, 'second'), false);
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'first\n');
+    // 自分の合言葉なら消す
+    assert.strictEqual(removeOwnedFile(file, 'first'), true);
+    assert.strictEqual(fs.existsSync(file), false);
+    // 無いファイルは何もしない
+    assert.strictEqual(removeOwnedFile(file, 'first'), false);
+});
+
+test('portInUse: 同じポートで待っているものがあれば true、空いていれば false（#2940）', async () => {
+    const http = require('node:http');
+    const { portInUse } = require('../src/daemon');
+    const server = http.createServer();
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address();
+    try {
+        assert.strictEqual(await portInUse(port, '127.0.0.1'), true);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+    assert.strictEqual(await portInUse(port, '127.0.0.1'), false);
+});
+
+test('startHttp: listen に成功してから onListening を呼び、失敗したら onListenError だけを呼ぶ（#2940）', async () => {
+    const http = require('node:http');
+    const { startHttp } = require('../src/daemon');
+    const busy = http.createServer();
+    await new Promise((r) => busy.listen(0, '127.0.0.1', r));
+    const { port } = busy.address();
+    const calls = [];
+    try {
+        const cfg = { ...makeCfg(), port, httpHost: '127.0.0.1', httpToken: TEST_HTTP_TOKEN };
+        const state = { paused: false, running: new Map(), board: null };
+        const err = await new Promise((resolve) => {
+            startHttp(cfg, state, () => {}, {
+                onListening: () => calls.push('listening'),
+                onListenError: (e) => { calls.push('error'); resolve(e); },
+            });
+        });
+        assert.strictEqual(err.code, 'EADDRINUSE');
+        assert.deepStrictEqual(calls, ['error']);
+    } finally {
+        await new Promise((r) => busy.close(r));
+    }
+    const cfg2 = { ...makeCfg(), port: 0, httpHost: '127.0.0.1', httpToken: TEST_HTTP_TOKEN };
+    const state2 = { paused: false, running: new Map(), board: null };
+    let server;
+    await new Promise((resolve) => {
+        server = startHttp(cfg2, state2, () => {}, { onListening: resolve, onListenError: () => calls.push('error2') });
+    });
+    try {
+        assert.strictEqual(server.listening, true);
+        assert.deepStrictEqual(calls, ['error']);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
 test('startHttp POST /answer: メモだけ保存はローカルに置くだけ、GET /board の monitorQuestions に出る（U1・U2）', async () => {
     const { createAnswerStore } = require('../src/monitor-answers');
     const store = createAnswerStore({ now: () => 0 });
@@ -3043,7 +3087,7 @@ test('bootProjectInfo: 引き継いだ人間の pause はレート制限・認�
         resolveProjectInfo: async () => {
             calls += 1;
             if (calls === 1) throw new Error(RATE_LIMITED);
-            if (calls === 2) throw new Error(SSO_EXPIRED);
+            if (calls === 2) throw new Error(TOKEN_UNAVAILABLE);
             return { projectId: 'P', fields: {} };
         },
         sleep: async () => {},
@@ -3140,4 +3184,66 @@ test('refreshRateLimits / readExhaustionHandler: 読み取りの使い切りの�
     readExhaustionHandler(cfg, state, (m) => logs.push(m))(ex);
     assert.equal(state.ratePlan.skipLowPriority, true);
     assert.deepEqual(logs, [`rate limit: ${notice}`]);
+});
+
+test('startHttp: POST の失敗を記録して GET /board の actions に載せ、?async=1 は 202 を先に返す（#2873）', async () => {
+    const { createActionLog } = require('../src/monitor-actions');
+    const state = { paused: false, running: new Map(), board: null, actionLog: createActionLog({ now: () => 5_000 }) };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => 5_000 }, state);
+    try {
+        // 守りで断った要求は記録しない（合言葉なし）
+        const rejected = await httpRequestJson(port, 'POST', '/later', '{}', {});
+        assert.strictEqual(rejected.status, 403);
+        // 形の誤りで失敗した操作は記録する（応答は今までどおり）
+        const bad = await httpRequestJson(port, 'POST', '/later', JSON.stringify({ issue: 'x' }));
+        assert.strictEqual(bad.status, 400);
+        // async を付けると 202 を先に返し、後ろの結果を jobs に残す
+        const accepted = await httpRequestJson(port, 'POST', '/later?async=1', 'not json');
+        assert.strictEqual(accepted.status, 202);
+        assert.strictEqual(accepted.body.accepted, true);
+        assert.strictEqual(accepted.body.action, 'later');
+        await new Promise((r) => setTimeout(r, 20));
+        const { status, body } = await httpRequestJson(port, 'GET', '/board');
+        assert.strictEqual(status, 200);
+        assert.deepStrictEqual(body.actions.failures.map((f) => [f.action, f.status, f.error, f.jobId]), [
+            ['later', 400, 'invalid json', accepted.body.jobId],
+            ['later', 400, 'issue (number) and later (boolean) required', null],
+        ]);
+        assert.deepStrictEqual(body.actions.jobs.map((j) => [j.id, j.status, j.code]), [[accepted.body.jobId, 'failed', 400]]);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('startHttp: POST /failures/dismiss・/failures/clear で失敗の一覧を片づける（#2875）', async () => {
+    const { createActionLog } = require('../src/monitor-actions');
+    let t = 5_000;
+    const state = { paused: false, running: new Map(), board: null, actionLog: createActionLog({ now: () => t++ }) };
+    const a = state.actionLog.recordFailure({ action: 'tick', status: 500, error: 'e1' });
+    state.actionLog.recordFailure({ action: 'later', status: 400, error: 'e2' });
+    state.actionLog.recordFailure({ action: 'answer', status: 502, error: 'e3' });
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, now: () => 5_000 }, state);
+    try {
+        const one = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: a.id }));
+        assert.deepStrictEqual([one.status, one.body], [200, { dismissed: 1 }]);
+        // 別のタブで片づけ済み: 200 で 0
+        const again = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: a.id }));
+        assert.deepStrictEqual([again.status, again.body], [200, { dismissed: 0 }]);
+        // 形の誤り（これは失敗として記録される）
+        const bad = await httpRequestJson(port, 'POST', '/failures/dismiss', JSON.stringify({ id: 3 }));
+        assert.strictEqual(bad.status, 400);
+        const board = await httpRequestJson(port, 'GET', '/board');
+        assert.deepStrictEqual(board.body.actions.failures.map((f) => f.action), ['failures/dismiss', 'answer', 'later']);
+        const all = await httpRequestJson(port, 'POST', '/failures/clear', '{}');
+        assert.deepStrictEqual([all.status, all.body], [200, { dismissed: 3 }]);
+        const after = await httpRequestJson(port, 'GET', '/board');
+        assert.deepStrictEqual(after.body.actions.failures, []);
+    } finally {
+        await new Promise((r) => server.close(r));
+    }
+});
+
+test('boardResponse: actionLog が無ければ actions は空（#2873）', () => {
+    const b = boardResponse({ concurrency: 1 }, { running: new Map() });
+    assert.deepStrictEqual(b.actions, { failures: [], jobs: [] });
 });

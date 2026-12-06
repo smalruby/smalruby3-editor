@@ -5,6 +5,7 @@
  */
 
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
+const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
 
 /**
@@ -15,6 +16,41 @@ const { questionListErrors } = require('./contract');
  */
 const DEFAULT_CLAUDE_COMMAND =
     'claude --permission-mode acceptEdits --allowedTools Bash Edit Read Glob Grep WebFetch';
+
+/**
+ * worker に渡さない、人間の個人のトークンの環境変数（#2908・脅威 T6）。
+ * daemon は読み取りに個人のトークンを使う（`project.readToken()`）が、worker は書きこみも読み取りも
+ * `bin/bot-gh`（Bot のトークン）で足りる。worker は公開リポジトリの文を読んで動くので、操られたときに
+ * 人間の権限（private のリポジトリなど）へ届かないよう、環境から外す。
+ */
+const PERSONAL_TOKEN_ENV_KEYS = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN', 'AUTOPILOT_READ_TOKEN']);
+
+/**
+ * 端末へ渡す worker の環境から、個人のトークンを落とす（純粋関数・#2908）。
+ * @param {object} [env] 渡そうとした環境
+ * @returns {object} 個人のトークンを除いた新しいオブジェクト
+ */
+function workerLaunchEnv(env) {
+    const out = {};
+    for (const [k, v] of Object.entries(env || {})) {
+        if (!PERSONAL_TOKEN_ENV_KEYS.includes(k)) out[k] = v;
+    }
+    return out;
+}
+
+/**
+ * worker の起動コマンドを `env -u ...` で包む（純粋関数・#2908）。
+ * tmux の server・herdr の server は daemon の環境（個人のトークン入り）を受け継いでおり、
+ * `-e` / `--env` で足さなくても pane に入る。そのため、起動の 1 か所で必ず外す（空にするのでなく消す。
+ * 空の `GH_TOKEN` だと gh が保存済みの認証へ黙って戻るため・#2534）。
+ * @param {string} command 起動コマンド（シェルの 1 行）
+ * @returns {string} 包んだコマンド（空ならそのまま）
+ */
+function workerLaunchCommand(command) {
+    if (!command) return command;
+    const unset = PERSONAL_TOKEN_ENV_KEYS.map((k) => `-u ${k}`).join(' ');
+    return `env ${unset} ${command}`;
+}
 
 /** 既定のベースブランチ（PR 先・worktree 分岐元） */
 const DEFAULT_BASE_BRANCH = 'develop';
@@ -701,6 +737,8 @@ function addressReviewMarker(reviewIds, instructionIds) {
 function collectHandledIds(comments, group) {
     const out = new Set();
     for (const c of comments || []) {
+        // autopilot の Bot の目印だけを見る（外部の人の偽の「対応済み」で指示を消させない・#2900）
+        if (!isAutopilotMarkerComment(c)) continue;
         const body = (c && c.body) || '';
         for (const m of body.matchAll(ADDRESS_REVIEW_MARKER_RE)) {
             for (const id of String(m[group] || '').split(',')) {
@@ -741,14 +779,14 @@ const MONITOR_INSTRUCTION_MARKER = '<!-- autopilot-monitor-instruction -->';
 const MAX_MONITOR_INSTRUCTION = 4000;
 
 /**
- * コメントがモニターの指示コメントか（純粋関数・#2415）。目印があり、書いたのが Bot であること
- * （user が無い形 = daemon の listIssueComments のときは目印だけで見る）。
+ * コメントがモニターの指示コメントか（純粋関数・#2415）。目印があり、書いたのが autopilot の Bot であること
+ * （書いた人の無いもの・ほかの bot のものは指示にしない・#2900）。
  * @param {{body?:string, user?:object}} comment
  * @returns {boolean}
  */
 function isMonitorInstructionComment(comment) {
     if (!comment || !String(comment.body || '').includes(MONITOR_INSTRUCTION_MARKER)) return false;
-    return comment.user === undefined || isBotUser(comment.user);
+    return isAutopilotBot(comment.user);
 }
 
 /**
@@ -842,6 +880,333 @@ function isBotUser(user) {
 }
 
 /**
+ * autopilot の Bot の login（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
+ * REST は `<slug>[bot]`、GraphQL の author は `<slug>` なので、比べるときは `[bot]` を外す。
+ */
+const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
+
+/**
+ * autopilot の Bot の数値の id（REST の `user.id`・GraphQL の `databaseId`）。login の名前だけだと、
+ * 同じ名前の User（`smalruby3-editor-bot`）を取った外部の人が Bot になりすませるので、id が分かるときは id でも固定する（#2900）。
+ */
+const AUTOPILOT_BOT_ID = 297607354;
+
+/**
+ * このリポジトリの CI（GitHub Actions）の login（#2900）。ブランチのプレビューの URL のコメントを書く。
+ * 目印は信じないが、ふつうのコメントは読む（DoD の引き継ぎがプレビューの URL を拾う・`extractPreviewUrl`）。
+ */
+const CI_BOT_LOGIN = 'github-actions[bot]';
+
+/** 信用するリポジトリの権限（#2900）。書きこみの権限がある人だけ。`read`・`triage`・`none` は信用しない */
+const TRUSTED_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
+
+/** コメントの目印（autopilot の機械が読む HTML コメント）の頭（#2900） */
+const AUTOPILOT_MARKER_PREFIX = '<!-- autopilot';
+
+/** login を比べる形にする（`[bot]` を外して小文字に・#2900） */
+function loginKey(login) {
+    return String(login || '').replace(/\[bot\]$/i, '').toLowerCase();
+}
+
+/**
+ * 書いた人の種類が GitHub App の bot か（純粋関数・#2900）。REST の `type` か GraphQL の `__typename` が `Bot` であること。
+ * login の `[bot]` は見ない（なりすましの判定には使えない）。種類が書かれていない形も bot とみなさない（信用しない側）。
+ * @param {{type?:string, __typename?:string}|null|undefined} user
+ * @returns {boolean}
+ */
+function isBotKind(user) {
+    if (!user) return false;
+    // REST と GraphQL の両方の欄があって食い違う形は信じない
+    if ((user.type != null && user.type !== 'Bot') || (user.__typename != null && user.__typename !== 'Bot')) return false;
+    return user.type === 'Bot' || user.__typename === 'Bot';
+}
+
+/**
+ * 書いた人の login と種類が、指定の bot のものか（純粋関数・#2900）。login だけで比べると、同じ名前の
+ * User（`smalruby3-editor-bot` など。User の login に `[bot]` は付けられないが、比べる形では `[bot]` を外す）が通るので、
+ * 種類（{@link isBotKind}）が Bot であることを必須にし、`id` が分かるときは数値の id でも比べる。
+ * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
+ * @param {string} login 比べる bot の login
+ * @param {number|null} [id] 比べる bot の数値の id（分からなければ null）
+ * @returns {boolean}
+ */
+function isBotAccount(user, login, id = null) {
+    if (!user || !user.login || !isBotKind(user)) return false;
+    if (loginKey(user.login) !== loginKey(login)) return false;
+    if (id != null) {
+        // REST は user.id が数値。GraphQL の id は node id（文字列）なので databaseId を見る
+        const n = typeof user.id === 'number' ? user.id : (user.databaseId != null ? Number(user.databaseId) : null);
+        if (n != null && n !== id) return false;
+    }
+    return true;
+}
+
+/**
+ * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type, id}` と GraphQL の
+ * `{login, __typename, databaseId}` のどちらも受ける。種類が Bot であることが必須（同じ名前の User は Bot ではない）。
+ * 書いた人が無いときは Bot とみなさない（信用しない側）。
+ * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
+ * @returns {boolean}
+ */
+function isAutopilotBot(user) {
+    return isBotAccount(user, AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID);
+}
+
+/**
+ * 書いた人がこのリポジトリの CI（GitHub Actions）か（純粋関数・#2900）。{@link isAutopilotBot} と同じく種類が Bot であることが必須。
+ * @param {object|null|undefined} user
+ * @returns {boolean}
+ */
+function isCiBot(user) {
+    return isBotAccount(user, CI_BOT_LOGIN);
+}
+
+/**
+ * 書いた人が bot（GitHub App）か（純粋関数・#2900）。REST の `type`・GraphQL の `__typename`・login の `[bot]` のどれかで見る。
+ * bot はリポジトリの権限を問い合わせても分からないので、権限では判定しない。
+ * @param {{login?:string, type?:string, __typename?:string}} user
+ * @returns {boolean}
+ */
+function isAppUser(user) {
+    return Boolean(user) && (user.type === 'Bot' || user.__typename === 'Bot' || /\[bot\]$/i.test(String(user.login || '')));
+}
+
+/**
+ * login の権限を引く（純粋関数・#2900）。`permissions` は `{login: permission}` か Map。
+ * 大文字と小文字は区別しない（GitHub の login は区別しない）。無ければ null。
+ */
+function permissionOf(permissions, login) {
+    if (!permissions || !login) return null;
+    const key = loginKey(login);
+    if (permissions instanceof Map) {
+        for (const [k, v] of permissions) if (loginKey(k) === key) return v || null;
+        return null;
+    }
+    for (const k of Object.keys(permissions)) if (loginKey(k) === key) return permissions[k] || null;
+    return null;
+}
+
+/**
+ * 信用する書き手か（純粋関数・#2900）。公開リポジトリでは誰でもコメント・レビューを書けるので、
+ * 「Bot でない = 人間」とみなさず、**このリポジトリへの書きこみの権限（admin・maintain・write）がある人**と
+ * **autopilot の Bot** だけを信用する。権限が分からない（問い合わせに失敗した・渡されていない）人は信用しない。
+ * `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。
+ * @param {{login?:string, type?:string, __typename?:string}|null|undefined} user
+ * @param {Object<string,string>|Map<string,string>} [permissions] login → 権限（`GET .../collaborators/{login}/permission`）
+ * @returns {boolean}
+ */
+function isTrustedAuthor(user, permissions) {
+    if (!user || !user.login) return false;
+    if (isAutopilotBot(user)) return true;
+    // ほかの bot（App）はリポジトリの権限を持たない（問い合わせても分からない）ので信用しない
+    if (isAppUser(user)) return false;
+    return TRUSTED_PERMISSIONS.has(String(permissionOf(permissions, user.login) || '').toLowerCase());
+}
+
+/**
+ * 目印を信じてよいコメントか（純粋関数・#2900）。autopilot の Bot が書いたものだけ（ほかの bot・外部の人が目印を写しても
+ * 信じない）。書いた人の欄が無い形（`user` が undefined・null）も信じない（信用しない側に倒す）。daemon の
+ * listIssueComments も worker が REST で読んだコメントも `user` を持つ。目印を読む関数（対応済みの印・review のまとめ・
+ * リリース確認の round）はみなこれを通す。
+ * @param {{user?:(object|null)}|null|undefined} comment
+ * @returns {boolean}
+ */
+function isAutopilotMarkerComment(comment) {
+    return Boolean(comment) && isAutopilotBot(comment.user);
+}
+
+/**
+ * 権限を問い合わせる login を選ぶ（純粋関数・#2900）。bot と書いた人の無いものは問わない（Bot は信用、
+ * ほかの bot は信用しないと決まっている）。重複は 1 つにする。
+ * @param {Array<{login?:string, type?:string, __typename?:string}|null>} users
+ * @returns {string[]}
+ */
+function permissionLoginsFor(users) {
+    const out = new Map();
+    for (const u of users || []) {
+        if (!u || !u.login) continue;
+        if (isAppUser(u)) continue;
+        const key = loginKey(u.login);
+        if (!out.has(key)) out.set(key, u.login);
+    }
+    return [...out.values()];
+}
+
+/** 権限の覚えを使う時間（#2900）。権限はめったに変わらないので 1 時間。失敗は 5 分で取り直す */
+const PERMISSION_CACHE_TTL_MS = 60 * 60 * 1000;
+const PERMISSION_FAILURE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * 権限の覚え（daemon のメモリ）から、使えるものと問い合わせるものを分ける（純粋関数・#2900）。
+ * 同じ人に何度も問わない（`.claude/rules/autopilot/github-api.md`）。失敗（permission が null）は
+ * 短い時間だけ覚え、そのあいだは信用しない（失敗した人に毎 tick 問い直さない）。
+ * @param {string[]} logins
+ * @param {Map<string,{permission:(string|null), at:number}>} cache loginKey → 覚え
+ * @param {number} nowMs
+ * @param {{ttlMs?:number, failureTtlMs?:number}} [opts]
+ * @returns {{known:Object<string,(string|null)>, fetch:string[]}}
+ */
+function permissionCachePlan(logins, cache, nowMs, opts = {}) {
+    const ttl = opts.ttlMs || PERMISSION_CACHE_TTL_MS;
+    const failTtl = opts.failureTtlMs || PERMISSION_FAILURE_TTL_MS;
+    const known = {};
+    const fetch = [];
+    for (const login of logins || []) {
+        const hit = cache && cache.get(loginKey(login));
+        const age = hit ? nowMs - toMs(hit.at) : Infinity;
+        if (hit && age >= 0 && age < (hit.permission ? ttl : failTtl)) known[login] = hit.permission || null;
+        else fetch.push(login);
+    }
+    return { known, fetch };
+}
+
+/**
+ * Issue / PR のコメントのうち、daemon が読んでよいものを選ぶ（純粋関数・#2900）。
+ * - autopilot の Bot のもの: 読む（目印もここだけを信じる）
+ * - 書きこみの権限がある人・このリポジトリの CI のもの: 目印の無いものだけ読む（目印を写しても目印として扱わない）
+ * - それ以外（外部の人・ほかの bot・書いた人の無いもの）: 読まない
+ * 捨てたものは理由だけを返す（中身はログに出さない）。`upsertMarkedComment` も読んだものしか書きかえないので、
+ * 外部の人の偽の目印のコメントを書きかえ・消そうとして失敗することも無くなる。
+ * @param {Array<{id:*, body?:string, user?:object}>} comments
+ * @param {Object<string,string>|Map<string,string>} permissions
+ * @returns {{kept:object[], dropped:Array<{id:*, login:(string|null), reason:('untrusted'|'marker')}>}}
+ */
+function screenComments(comments, permissions) {
+    const kept = [];
+    const dropped = [];
+    for (const c of comments || []) {
+        if (!c) continue;
+        const user = c.user || null;
+        if (isAutopilotBot(user)) { kept.push(c); continue; }
+        const trusted = isTrustedAuthor(user, permissions) || isCiBot(user);
+        const login = (user && user.login) || null;
+        if (!trusted) { dropped.push({ id: c.id, login, reason: 'untrusted' }); continue; }
+        if (String(c.body || '').includes(AUTOPILOT_MARKER_PREFIX)) { dropped.push({ id: c.id, login, reason: 'marker' }); continue; }
+        kept.push(c);
+    }
+    return { kept, dropped };
+}
+
+/**
+ * 捨てた書きこみのログの 1 行（純粋関数・#2900）。中身は出さない（誰の・何番の・なぜだけ）。
+ * @param {string} where `#123 comments` のような場所
+ * @param {Array<{id:*, login:(string|null), reason:string}>} dropped
+ * @returns {string|null} 捨てたものが無ければ null
+ */
+function untrustedLogLine(where, dropped) {
+    if (!dropped || !dropped.length) return null;
+    const parts = dropped.map((d) => `${d.login || '(unknown)'}:${d.id}${d.reason === 'marker' ? '(目印)' : ''}`);
+    return `${where}: 信用しない書き手のため読まなかった ${dropped.length} 件 [${parts.join(', ')}]`;
+}
+
+/**
+ * 外部の人の Issue を止めたときの説明コメントの目印（#2901）。autopilot の Bot のものだけを信じ、同じ説明を何度も書かない。
+ */
+const UNTRUSTED_ISSUE_MARKER = '<!-- autopilot-untrusted-issue -->';
+
+/**
+ * GraphQL の issue（`author` と `userContentEdits`）を、判定に使う形にする（純粋関数・#2901）。
+ * 書き手の欄が消えた（ghost）ものは null のまま残す（信用しない側に倒す）。
+ * @param {{author?:object|null, userContentEdits?:{nodes?:Array}}|null} node
+ * @returns {{author:(object|null), edits:Array<{at:number, editor:(object|null)}>}|null}
+ */
+function normalizeIssueAuthorship(node) {
+    if (!node) return null;
+    const edits = [];
+    for (const e of (node.userContentEdits && node.userContentEdits.nodes) || []) {
+        if (!e) continue;
+        edits.push({ at: toMs(e.editedAt), editor: e.editor || null });
+    }
+    return { author: node.author || null, edits };
+}
+
+/**
+ * いまの本文を最後に書いた人（純粋関数・#2901）。編集が無ければ undefined（書き手そのもの）。
+ * 並びの順に頼らず、時刻で最後のものを選ぶ。
+ */
+function latestBodyEdit(authorship) {
+    let last;
+    for (const e of (authorship && authorship.edits) || []) {
+        if (!last || e.at >= last.at) last = e;
+    }
+    return last;
+}
+
+/**
+ * Issue の書き手と、いまの本文を最後に書いた人のうち、権限を問う login（純粋関数・#2901）。
+ * @param {{author:(object|null), edits:Array}|null} authorship
+ * @returns {string[]}
+ */
+function issueTrustLogins(authorship) {
+    if (!authorship) return [];
+    const last = latestBodyEdit(authorship);
+    return permissionLoginsFor([authorship.author, last ? last.editor : null]);
+}
+
+/**
+ * Issue で作業してよいか（純粋関数・#2901）。公開リポジトリでは誰でも Issue を立てられるので、
+ * **Issue を書いた人**と**いまの本文を最後に書いた人**が、どちらも信用する書き手（{@link isTrustedAuthor}）
+ * でなければ作業しない。外部の人の Issue は、人間か AI が自分の Issue（sub-issue）に書き直してから任せる。
+ * 信用しない人の編集のあとで信用する人が本文を書き直したら、中身を確かめたとみなして作業してよい。
+ * @param {{author:(object|null), edits:Array<{at:number, editor:(object|null)}>}|null} authorship
+ *   {@link normalizeIssueAuthorship} の戻り。読めなかったときは null
+ * @param {Object<string,(string|null)>|Map<string,(string|null)>} permissions login → リポジトリの権限
+ * @returns {{action:'ok'}|{action:'unavailable'}|{action:'block', reason:('author'|'edit'), login:(string|null), known:boolean}}
+ *   `known` は権限が分かった（問い合わせに成功した）か。分からないときも信用しない
+ */
+function issueTrustPlan(authorship, permissions) {
+    if (!authorship) return { action: 'unavailable' };
+    const verdict = (user, reason) => {
+        if (isTrustedAuthor(user, permissions)) return null;
+        const login = (user && user.login) || null;
+        return { action: 'block', reason, login, known: login ? permissionOf(permissions, login) !== null : false };
+    };
+    const byAuthor = verdict(authorship.author, 'author');
+    if (byAuthor) return byAuthor;
+    const last = latestBodyEdit(authorship);
+    const byEdit = last ? verdict(last.editor, 'edit') : null;
+    return byEdit || { action: 'ok' };
+}
+
+/**
+ * 外部の人の Issue を止めたときの説明コメント（純粋関数・#2901）。login は英数字とハイフンだけを出す
+ * （外部の人の名前で Markdown を崩させない・メンションで通知しない）。
+ * @param {{reason:('author'|'edit'), login:(string|null), known:boolean}} plan
+ * @returns {string}
+ */
+function untrustedIssueBody(plan) {
+    const raw = String((plan && plan.login) || '');
+    const who = /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない書き手）';
+    // 権限を確かめられなかった（問い合わせの失敗）ときは「権限が無い」と言い切らない
+    const whom = plan && plan.known
+        ? `このリポジトリへの書きこみの権限が無い人（${who}）`
+        : `このリポジトリへの書きこみの権限を確かめられなかった人（${who}）`;
+    const what = plan && plan.reason === 'edit'
+        ? `この Issue の本文を、${whom}が最後に書きかえました。`
+        : `この Issue は、${whom}が書きました。`;
+    const unknown = plan && !plan.known
+        ? '\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、🙋 を外すと確かめ直します。）'
+        : '';
+    return [
+        UNTRUSTED_ISSUE_MARKER,
+        `🤖 autopilot: ${what}外部の人の文を指示として読まないため、autopilot はこの Issue では作業せず **Blocked** にしました。${unknown}`,
+        '',
+        '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
+            + 'この Issue は参照だけにします（Icebox / Close にしても構いません）。'
+            + (plan && plan.reason === 'edit' ? '本文を確かめて信用する人が書き直したときは、🙋 を外すと再開します。' : ''),
+    ].join('\n');
+}
+
+/**
+ * 外部の人の Issue の説明を、autopilot の Bot がもう書いたか（純粋関数・#2901）。
+ * @param {Array<{body?:string, user?:object}>} comments
+ * @returns {boolean}
+ */
+function hasUntrustedIssueComment(comments) {
+    return (comments || []).some((c) => isAutopilotMarkerComment(c) && String(c.body || '').includes(UNTRUSTED_ISSUE_MARKER));
+}
+
+/**
  * address-review が対応する Request changes レビューを選ぶ（純粋関数）。
  *
  * 人間ゲート（Review / DoD）を開いたときに address-review が扱うのは、**人間が Request changes で
@@ -850,12 +1215,15 @@ function isBotUser(user) {
  * @param {Array<{id:number, state:string, user?:{login?:string,type?:string}, submitted_at?:string}>} reviews
  *   PR のレビュー（REST `pulls/<n>/reviews`）
  * @param {Array<{body?: string}>} comments PR の会話コメント（対応済みマーカーを探す）
+ * @param {Object<string,string>|Map<string,string>} [permissions] login → リポジトリの権限（#2900）。
+ *   書きこみの権限がある人のレビューだけを選ぶ（外部の人の Request changes は読まない）。渡さなければ誰も信用しない
  * @returns {Array<object>} submitted_at の古い順
  */
-function selectRequestedReviews(reviews, comments) {
+function selectRequestedReviews(reviews, comments, permissions) {
     const handled = handledReviewIds(comments);
     return (reviews || [])
-        .filter((r) => r && r.state === 'CHANGES_REQUESTED' && !isBotUser(r.user) && !handled.has(Number(r.id)))
+        .filter((r) => r && r.state === 'CHANGES_REQUESTED' && !isBotUser(r.user) && isTrustedAuthor(r.user, permissions)
+            && !handled.has(Number(r.id)))
         .sort((a, b) => toMs(a.submitted_at) - toMs(b.submitted_at));
 }
 
@@ -1389,10 +1757,9 @@ const AUTOPILOT_LABEL = '🤖 autopilot';
 /** 人間の対応待ちを示すラベル（Project HITL=Yes を投影） */
 const HITL_LABEL = '🙋 HITL';
 /**
- * Bot（GitHub App）の権限外パスに触れた変更を含む PR に付けるラベル。
- * このラベルの PR は **個人トークンで作成**されており、autopilot の想定外領域
- * （workflows 等）を変更しているため、**本人以外の人間レビューを必須**とする運用。
- * autopilot はこのラベルを付けるだけで外さない（外すのは人間）。
+ * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
+ * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
+ * ラベルは CI を止めないので、その経路を無くした（脅威 T11・#2902）。autopilot は付けも外しもしない。
  */
 const HUMAN_REVIEW_LABEL = '👥 human-review-required';
 /**
@@ -1434,7 +1801,7 @@ const PROTECTED_PATH_PATTERNS = [/^\.github\/workflows\//, /^\.github\/actions\/
 
 /**
  * 変更ファイル一覧から Bot 権限外パスを抽出する（純粋関数）。
- * 1 つでも含まれる場合、push/PR 作成は個人トークン経路（`bin/autopilot-push`）になる。
+ * 1 つでも含まれる場合、worker は push しない（`bin/autopilot-push` が断り、HITL で人間に返す・#2902）。
  * @param {string[]} files 変更ファイルパス（repo 相対）
  * @returns {string[]} 権限外パスに該当するファイル
  */
@@ -1482,6 +1849,37 @@ function touchedRuleAreas(files) {
 }
 
 /**
+ * `.claude/rules/*.md` の frontmatter の `paths:` を読む（純粋関数）。
+ * paths の無いルールはどのセッションでも読み込まれるので、ここでは空配列を返す。
+ * @param {string} text ルールのファイルの中身
+ * @returns {string[]} glob（repo の root からの相対）
+ */
+function rulePathPatterns(text) {
+    const m = String(text || '').match(/^---\n([\s\S]*?)\n---\n/);
+    if (!m) return [];
+    const block = m[1].split('description:')[0];
+    if (!/^paths:$/m.test(block)) return [];
+    return [...block.matchAll(/^ {2}- "([^"\n]+)"$/gm)].map((x) => x[1]);
+}
+
+/**
+ * 変更ファイルに `paths:` が合うルールを選ぶ（純粋関数）。
+ * paths 付きのルールは、Claude Code が合うファイルを Read / Edit したときにしか読み込まない。
+ * レビューは差分を `gh pr diff` で読むのでファイルを Read せず、`touchedRuleAreas` の分野の
+ * フォルダだけでは、ほかのフォルダにあるルール（scratch-vm のメッシュの変更に対する
+ * `scratch-gui/mesh.md` など）が抜ける。それを補う。
+ * @param {string[]} files 変更ファイル（repo 相対）
+ * @param {{file:string, patterns:string[]}[]} rules ルールのファイルと `rulePathPatterns` の結果
+ * @returns {string[]} 読むべきルールのファイル（rules の順・重複無し）
+ */
+function scopedRuleFilesFor(files, rules) {
+    const changed = (files || []).filter(Boolean);
+    return (rules || [])
+        .filter((r) => (r.patterns || []).some((p) => changed.some((f) => matchesGlob(f, p.replace(/\/$/, '')))))
+        .map((r) => r.file);
+}
+
+/**
  * sub-issue に分解済みの親（トラッカー）を示すラベル。
  * 「作業 item かどうか」を毎 tick GitHub に問い合わせて判定するコストを避け、
  * ラベル 1 つで merge 検知・PR 投影・DoD 引き継ぎ・フェーズ選択から除外できるようにする。
@@ -1525,6 +1923,26 @@ function waitingLabelAction(hasLabel, waiting) {
     if (waiting && !hasLabel) return 'add';
     if (!waiting && hasLabel) return 'remove';
     return null;
+}
+
+/** 🙋 があっても ⏳ を付け外しする Status（#2970）。ゴーサイン待ちと人間の作業 */
+const HITL_AFTER_WAIT_STATUSES = new Set(['Sprint Backlog', 'Backlog']);
+
+/**
+ * 🙋 が付いていて着手の候補（{@link selectActionable}）に入らないが、`autopilot-after` の依存を見て
+ * ⏳ waiting を付け外しする item（純粋関数・#2970）。
+ * 🙋 の item は {@link phaseForItem} が null を返すので候補に入らず、依存が開いていても ⏳ が付かなかった。
+ * そのため、モニターでは「人間の番」（ゴーサイン・人間の作業）に出て、人間が依存の済む前に進めてしまった。
+ * 対象はゴーサイン待ち（Sprint Backlog）と人間の作業（Backlog）だけ。🧭 トラッカー・実行中・担当外は除く。
+ * 🙋 は外さない（表示と ⏳ だけを変える）。
+ * @param {object[]} items Project items
+ * @param {object} [opts] { running: Set<number>, assignee: string }
+ * @returns {object[]}
+ */
+function selectHitlAfterWaitItems(items, opts = {}) {
+    const running = opts.running || new Set();
+    return (items || []).filter((it) => it && it.hitlLabel && HITL_AFTER_WAIT_STATUSES.has(it.status)
+        && !hasTrackingLabel(it) && !running.has(it.issue) && ownsItem(it, opts.assignee));
 }
 
 /**
@@ -1656,33 +2074,18 @@ function humanWaitGroups(items, reasons) {
 function renderHumanWaitsHtml(items, reasons) {
     const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const u = (s) => (typeof s === 'string' && /^https:\/\/[^\s]+$/i.test(s) ? s : '#'); // href は https だけ（safeHref と同じ・#2903）
     const groups = humanWaitGroups(items, reasons);
     if (!groups.length) return '';
     const rows = groups.map((g) => '<div class="hw-group" data-wait-reason="' + e(g.key) + '">'
         + '<b>' + e(g.icon) + ' ' + e(g.label) + '</b> <span class="hw-count">' + g.items.length + ' 件</span> '
-        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(it.waitUrl || it.url)
+        + g.items.map((it) => '<a target="_blank" rel="noopener" href="' + e(u(it.waitUrl || it.url))
             + '" title="' + e(it.title) + '">#' + e(it.issue) + '</a>').join(' ')
         + '</div>');
     return '<div class="human-waits" data-testid="human-waits"><span class="hw-title">🙋 人間待ち</span>'
         + rows.join('') + '</div>';
 }
 
-/**
- * モニタ一覧の Now 欄（実行中でない item）に出す、理由つきの人間待ち表示（純粋関数・#1315）。
- * 人間待ちでなければ空文字。モニタへ埋め込むため自己完結。
- * @param {object} item board item（waitReason / waitUrl / url）
- * @param {object[]} reasons HUMAN_WAIT_REASONS
- * @returns {string}
- */
-function renderHumanWaitCell(item, reasons) {
-    const e = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
-        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-    const r = item && (reasons || []).find((x) => x.key === item.waitReason);
-    if (!r) return '';
-    return '<a class="hw-cell" data-wait-reason="' + e(r.key) + '" target="_blank" rel="noopener" href="'
-        + e(item.waitUrl || item.url) + '" title="' + e(r.detail) + '">' + e(r.icon)
-        + ' <span class="subtext">' + e(r.label) + '</span></a>';
-}
 /**
  * sticky ステータスコメントの識別マーカー（bot が1コメントを upsert し続ける目印）。
  * コントラクト `docs/autopilot/autonomous-contract.md` §2/§7 が規定する正準マーカー。
@@ -2837,7 +3240,8 @@ function countReviewFindings(comments) {
     const counts = { Must: 0, Question: 0, FYI: 0 };
     const seen = new Set();
     for (const c of comments || []) {
-        for (const f of parseReviewFindings(c && c.body)) {
+        if (!isAutopilotMarkerComment(c)) continue;
+        for (const f of parseReviewFindings(c.body)) {
             if (f.id) {
                 if (seen.has(f.id)) continue;
                 seen.add(f.id);
@@ -2939,7 +3343,8 @@ function parseReviewFindingsRound(body) {
 function nextReviewFindingsRound(comments) {
     let max = 0;
     for (const c of comments || []) {
-        const round = parseReviewFindingsRound(c && c.body);
+        if (!isAutopilotMarkerComment(c)) continue;
+        const round = parseReviewFindingsRound(c.body);
         if (round && round > max) max = round;
     }
     return max + 1;
@@ -2952,7 +3357,7 @@ function nextReviewFindingsRound(comments) {
  * @returns {object|null}
  */
 function findReviewFindingsComment(comments, round) {
-    return (comments || []).find(c => parseReviewFindingsRound(c && c.body) === round) || null;
+    return (comments || []).find(c => isAutopilotMarkerComment(c) && parseReviewFindingsRound(c.body) === round) || null;
 }
 
 /**
@@ -3023,7 +3428,8 @@ function collectIdentifiedFindings(comments) {
     const out = [];
     const seen = new Set();
     for (const c of comments || []) {
-        for (const f of parseReviewFindings(c && c.body)) {
+        if (!isAutopilotMarkerComment(c)) continue;
+        for (const f of parseReviewFindings(c.body)) {
             if (f.id && !seen.has(f.id)) {
                 seen.add(f.id);
                 out.push(f);
@@ -3321,18 +3727,17 @@ function authRecoveryPatch(state) {
  * モニタ・/status に出す認証まわりの案内の種類を決める（純粋関数・#1510）。
  * - `starting`: 起動中で Project 情報を取っている（認証エラーは無い）
  * - `boot-rate-limit`: 起動待ちで、GitHub のレート制限が戻るのを待っている（#2384）
- * - `boot-sso`: 起動待ちで SSO ログインが要る
- * - `boot-not-sso`: 起動待ちで、SSO ログインは通ったのに bot トークンが取れない（鍵・App の設定など）
- * - `auth`: 稼働中の認証失効（従来の auto-pause）
+ * - `boot-auth`: 起動待ちで、Bot のトークンが取れない（鍵のファイル・GitHub App の設定など）
+ * - `auth`: 稼働中に Bot のトークンが取れなくなった（従来の auto-pause）
  * - null: 案内なし
- * @param {{booting?: boolean, authError?: (string|null), bootSsoDone?: boolean}} state
- * @returns {('starting'|'boot-rate-limit'|'boot-sso'|'boot-not-sso'|'auth'|null)}
+ * @param {{booting?: boolean, authError?: (string|null), bootWait?: (object|null)}} state
+ * @returns {('starting'|'boot-rate-limit'|'boot-auth'|'auth'|null)}
  */
 function authNoticeKind(state) {
     const s = state || {};
     if (s.booting) {
         if (!s.authError) return s.bootWait && s.bootWait.reason === 'rate-limit' ? 'boot-rate-limit' : 'starting';
-        return s.bootSsoDone ? 'boot-not-sso' : 'boot-sso';
+        return 'boot-auth';
     }
     return s.authError ? 'auth' : null;
 }
@@ -3354,7 +3759,7 @@ const BOT_TOKEN_UNAVAILABLE = 'BOT_TOKEN_UNAVAILABLE';
 function botTokenFromOutput(stdout) {
     const token = String(stdout || '').trim();
     if (!token || token === BOT_TOKEN_UNAVAILABLE) {
-        throw new Error('bot-token: Bot のトークンが取れません（aws sso login --sso-session smalruby --use-device-code）');
+        throw new Error('bot-token: Bot のトークンが取れません（~/.config/smalruby-bot/private-key.pem と bin/bot-token --whoami を確認）');
     }
     return token;
 }
@@ -3381,6 +3786,15 @@ function isAuthError(err) {
 }
 
 /**
+ * rate_limit の閾値（設定で上書きできる）。{@link rateLimitPlan} とモニターの「残API」の窓（#3076）が同じ値を使う。
+ * @param {{skip?:number, warn?:number}|null|undefined} thresholds
+ * @returns {{skip:number, warn:number}}
+ */
+function rateThresholdsOf(thresholds) {
+    return { skip: 200, warn: 500, ...(thresholds || {}) };
+}
+
+/**
  * rate_limit の残量から実行計画を立てる（純粋関数）。
  * 入力はトークン別の残量（例 { bot: {core:{remaining,limit}, graphql:{...}}, read: {...} }）。
  * 最小残量が閾値を割ったら**低優先処理（PR 面投影・俯瞰ボード更新）をスキップ**して
@@ -3390,7 +3804,7 @@ function isAuthError(err) {
  * @returns {{minRemaining: number|null, minAt: string|null, warn: boolean, skipLowPriority: boolean}}
  */
 function rateLimitPlan(limitsByToken, thresholds = {}) {
-    const t = { skip: 200, warn: 500, ...thresholds };
+    const t = rateThresholdsOf(thresholds);
     let minRemaining = null;
     let minAt = null;
     for (const [tokenName, resources] of Object.entries(limitsByToken || {})) {
@@ -4278,10 +4692,11 @@ function normalizeQuestionsRegistration(body) {
  * @param {object|null} entry 置き場の 1 件
  * @param {object} reg {@link normalizeQuestionsRegistration} の結果
  * @param {{running:boolean}} opts
- * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string}}
+ * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string, notNow?:boolean}}
  */
 function planQuestionsRegistration(entry, reg, opts = {}) {
-    if (opts.running) return { ok: false, status: 409, error: 'worker is running' };
+    // worker が走っているあいだは待てば通る「いまはできない」の断り（失敗の一覧に載せない・#3026）
+    if (opts.running) return { ok: false, status: 409, error: 'worker is running', notNow: true };
     if (entry && entry.round === reg.round
         && JSON.stringify(entry.questions) === JSON.stringify(reg.questions)) {
         return { ok: true, status: 200, action: 'keep' };
@@ -4495,10 +4910,111 @@ function itemHasHitl(item) {
 }
 
 /**
+ * 「答えたのに 🙋 が付いたまま」を調べる item と、その open PR（純粋関数・#2719）。
+ * 🙋 の付いた非終端の item だけ（Icebox・分解済み EPIC のトラッカー・人間の作業の Backlog は除く）。
+ * worker が動いている item は除く（AI の番）。
+ * @param {object[]} items board の items（hitl / status / aiStatus / kind / labels / tracker / prs）
+ * @param {object} [opts] { running: Iterable<number> }
+ * @returns {Array<{issue:number, pr:(number|null)}>}
+ */
+function selectHitlActivityTargets(items, opts = {}) {
+    const running = new Set(opts.running || []);
+    const out = [];
+    for (const it of items || []) {
+        if (!it || !itemHasHitl(it) || running.has(it.issue)) continue;
+        const status = it.status || 'New Item';
+        if (TERMINAL_STATUSES.has(status) || status === 'Icebox') continue;
+        if (it.tracker || isTrackerItem(it) || it.aiStatus === 'EPIC Decomposed') continue;
+        if (status === 'Backlog' && it.aiStatus !== 'Discussing') continue;
+        const pr = (it.prs || []).find((p) => p && p.state === 'OPEN' && Number.isInteger(p.number));
+        out.push({ issue: it.issue, pr: pr ? pr.number : null });
+    }
+    return out;
+}
+
+/**
+ * まだ対応していない Request changes のうち、書いた人の権限が分からない（問い合わせに失敗した）ものを選ぶ（純粋関数・#2900）。
+ * 指示としては読まない（{@link selectRequestedReviews} が除く）が、自動マージでは「人間の Request changes かもしれない」ので
+ * 見落とさずに待つ（一時的な失敗で、人間の Request changes を飛ばしてマージしない）。
+ * @param {Array<{id:number, state:string, user?:{login?:string,type?:string}}>} reviews
+ * @param {Array<{body?:string, user?:object}>} comments 対応済みの印を探す PR の会話コメント
+ * @param {Object<string,(string|null)>|Map<string,(string|null)>} [permissions]
+ * @returns {Array<object>}
+ */
+function unknownAuthorRequestedReviews(reviews, comments, permissions) {
+    const handled = handledReviewIds(comments);
+    return (reviews || []).filter((r) => r && r.state === 'CHANGES_REQUESTED' && r.user && r.user.login
+        && !isBotUser(r.user) && permissionOf(permissions, r.user.login) === null && !handled.has(Number(r.id)));
+}
+
+/**
+ * Issue / PR の timeline（GraphQL の timelineItems と labels）を、判定に使う形にする（純粋関数・#2719）。
+ * 人間かどうかは author の `__typename`（User なら人間、Bot・Mannequin などは人間ではない）と、
+ * リポジトリへの書きこみの権限（{@link isTrustedAuthor}・#2900）で見る。
+ * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ labels{nodes{name}}, timelineItems{nodes} }`
+ * @param {Object<string,string>|Map<string,string>} [permissions] author の login → 権限。無い人は人間とみなさない
+ * @returns {{hitl:boolean, events:Array<{type:string, at:number, human?:boolean, url?:(string|null), state?:(string|null)}>}|null}
+ */
+function normalizeHitlTimeline(node, permissions) {
+    if (!node) return null;
+    const labels = ((node.labels && node.labels.nodes) || []).map((l) => l && l.name);
+    const events = [];
+    for (const n of (node.timelineItems && node.timelineItems.nodes) || []) {
+        if (!n) continue;
+        // 書きこみの権限がある人だけを「人間が答えた」とみなす（外部の人のコメントで知らせない・#2900）
+        const human = Boolean(n.author && n.author.__typename === 'User' && isTrustedAuthor(n.author, permissions));
+        if (n.__typename === 'LabeledEvent') {
+            if (n.label && n.label.name === HITL_LABEL) events.push({ type: 'labeled', at: toMs(n.createdAt) });
+        } else if (n.__typename === 'IssueComment') {
+            events.push({ type: 'comment', at: toMs(n.createdAt), human, url: n.url || null });
+        } else if (n.__typename === 'PullRequestReview') {
+            events.push({ type: 'review', at: toMs(n.submittedAt || n.createdAt), human, url: n.url || null, state: n.state || null });
+        }
+    }
+    return { hitl: labels.includes(HITL_LABEL), events: events.filter((e) => Number.isFinite(e.at)) };
+}
+
+/** 人間が答えたと見るレビューの状態（下書き PENDING と DISMISSED は答えにしない・#2719） */
+const ANSWER_REVIEW_STATES = new Set(['CHANGES_REQUESTED', 'COMMENTED', 'APPROVED']);
+
+/**
+ * 「答えたのに 🙋 が付いたまま」か（純粋関数・#2719）。最後に 🙋 が付いたあとに、人間のコメントか
+ * レビュー（Request changes など）が Issue か PR にあり、**両方の面**にまだ 🙋 が残っているときだけ返す。
+ * 片方の面を外していれば解除なので出さない（I2・OR 解除）。🙋 を付けた時刻が timeline に見つからない
+ * ときも出さない（安全側）。ゲートは解かない。モニターが知らせとボタンを出すための材料。
+ * @param {{issue:(object|null), pr:(object|null)}} activity {@link normalizeHitlTimeline} の結果を面ごとに
+ * @returns {{at:number, kind:('review'|'comment'), face:('issue'|'pr'), url:(string|null), state:(string|null)}|null}
+ */
+function hitlAnsweredAfter(activity) {
+    const a = activity || {};
+    const faces = [['issue', a.issue], ['pr', a.pr]].filter((f) => f[1]);
+    if (!a.issue || !a.issue.hitl) return null;
+    if (a.pr && !a.pr.hitl) return null;
+    let setAt = -Infinity;
+    for (const [, f] of faces) for (const e of f.events || []) if (e.type === 'labeled' && e.at > setAt) setAt = e.at;
+    if (!Number.isFinite(setAt)) return null;
+    let latest = null;
+    for (const [face, f] of faces) {
+        for (const e of f.events || []) {
+            if (!e.human || e.at <= setAt) continue;
+            if (e.type === 'review' && !ANSWER_REVIEW_STATES.has(e.state)) continue;
+            if (e.type !== 'comment' && e.type !== 'review') continue;
+            if (!latest || e.at > latest.at) {
+                latest = { at: e.at, kind: e.type, face, url: e.url || null, state: e.state || null };
+            }
+        }
+    }
+    return latest;
+}
+
+/**
  * 「AI に任せる」で何をするかを決める（純粋関数・#2404）。人間が押すので、人間が GitHub で 🙋 を外す /
  * Status を動かすのと同じ意味の操作だけを選ぶ（`.claude/rules/human-wait.md` の表）。
  *
- * - 🙋 が無い・Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
+ * - Project に無い・worker が実行中・答え待ちの質問がある → 受けない（4xx）
+ * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
+ *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
+ *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
  * - 人間がする作業（Backlog・Kind=Issue。Discussing でない）→ 受けない（AI がしてよいかは人間が決める）
@@ -4513,7 +5029,7 @@ function itemHasHitl(item) {
 function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
-    if (!itemHasHitl(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
+    if (!itemHasHitl(item) && !isBacklogEpic(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
     const status = item.status || 'New Item';
@@ -4540,8 +5056,44 @@ function planDelegate(item, opts = {}) {
     return { ok: true, status: 200, action, intents, nextPhase };
 }
 
+/** 「AI に任せる」を断ったときにモニターのトーストへ出す文（code ごと・#2862）。何をすればよいかを書く */
+const DELEGATE_REFUSAL_MESSAGES = {
+    'unknown-item': 'Project に無い Issue です。モニターを更新してから、もう一度押してください',
+    'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
+    running: 'AI が作業中です。終わってから、もう一度押してください',
+    'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
+    resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
+    tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
+    'human-work': '人間がする作業（Backlog の Issue）です。AI に任せるなら、GitHub で Status を Sprint Backlog に動かしてください',
+    'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
+    'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
+    'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
+    'in-flight': 'いま任せている最中です。少し待ってから、モニターを更新してください',
+    'no-pr': '開いている PR が見つからないので、指示を書けませんでした',
+};
+
 /**
- * モニターの「作業机」の人間待ち（🙋 HITL）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
+ * 「AI に任せる」を断った理由を、人間向けの日本語の文にする（純粋関数・#2862）。
+ * @param {string|null} code {@link planDelegate} などの理由のコード
+ * @returns {string}
+ */
+function delegateRefusalMessage(code) {
+    return DELEGATE_REFUSAL_MESSAGES[code] || ('任せられませんでした（' + (code || '理由不明') + '）。Issue を開いて状態を確かめてください');
+}
+
+/**
+ * まだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）か（純粋関数・#2862）。出口は人間が
+ * Sprint Backlog へ動かすことだけなので、🙋 の有無によらず人間の番として扱う（{@link planDelegate} と
+ * {@link humanWaitRows}。作業机の「分解を始めてもらう」と同じ条件）。
+ * @param {object|null} item board item
+ * @returns {boolean}
+ */
+function isBacklogEpic(item) {
+    return Boolean(item) && item.status === 'Backlog' && item.kind === 'EPIC' && item.aiStatus !== 'Discussing';
+}
+
+/**
+ * モニターの「作業机」の人間待ち（🙋 HITL。まだ分解していない EPIC は 🙋 が無くても）の行（純粋関数・#2404）。各行に「AI に任せる」が押せるか
  * （{@link planDelegate}）を付ける。終端の item は出さない。Board 順のまま。
  * @param {object[]} items board の items
  * @param {object} [opts] { running:Iterable<number>, questionIssues:Iterable<number> }
@@ -4551,7 +5103,8 @@ function planDelegate(item, opts = {}) {
 function humanWaitRows(items, opts = {}) {
     const running = new Set(opts.running || []);
     const questions = new Set(opts.questionIssues || []);
-    return (items || []).filter((it) => itemHasHitl(it) && !TERMINAL_STATUSES.has(it.status)).map((it) => {
+    // まだ分解していない EPIC は 🙋 が外れていても人間の番（質問に答えたあと・#2862）
+    return (items || []).filter((it) => (itemHasHitl(it) || isBacklogEpic(it)) && !TERMINAL_STATUSES.has(it.status)).map((it) => {
         const p = planDelegate(it, { running: running.has(it.issue), openQuestions: questions.has(it.issue), pr: Boolean(it.prs && it.prs.length) });
         const delegate = p.ok ? { ok: true, action: p.action, nextPhase: p.nextPhase } : { ok: false, code: p.code, error: p.error };
         return {
@@ -4561,7 +5114,32 @@ function humanWaitRows(items, opts = {}) {
     });
 }
 
+/**
+ * devcontainer の外（ホスト）では autopilot を起動しない（#2923）。
+ * ホストには本番のデータ・admin の権限・cdk deploy の資格がある。公開リポジトリの文を読んで動く
+ * autopilot をそこで動かさない（決まりの正は `.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
+ * 外せる口（環境変数）は作らない。印が無いときは外とみなす（安全側）。
+ * @param {{dockerenvExists?:boolean, env?:object}} [input] /.dockerenv があるか・環境変数
+ * @returns {{inside:boolean, reason:(string|null)}}
+ */
+function containerGuard(input = {}) {
+    const env = input.env || {};
+    const inside = input.dockerenvExists === true || env.DEVPOD === 'true' || env.REMOTE_CONTAINERS === 'true';
+    if (inside) return { inside: true, reason: null };
+    return {
+        inside: false,
+        reason: 'autopilot は devcontainer の中でだけ起動します。ここはコンテナの外（ホスト）なので起動しません' +
+            '（/.dockerenv も DEVPOD=true も REMOTE_CONTAINERS=true もありません）。' +
+            'devpod ssh でコンテナに入ってから起動してください（.claude/rules/host-handoff.md の「コンテナとホストの役割」）。',
+    };
+}
+
+/** containerGuard で止めたときの終了コード（EX_CONFIG。autopilot-supervise はこの値では再起動しない・#2923）。 */
+const CONTAINER_GUARD_EXIT_CODE = 78;
+
 module.exports = {
+    containerGuard,
+    CONTAINER_GUARD_EXIT_CODE,
     MAX_MONITOR_NOTE,
     monitorQuestionsMarker,
     monitorAnswerMarker,
@@ -4581,7 +5159,10 @@ module.exports = {
     withMonitorReleases,
     normalizeDelegateBody,
     itemHasHitl,
+    isBacklogEpic,
     planDelegate,
+    DELEGATE_REFUSAL_MESSAGES,
+    delegateRefusalMessage,
     humanWaitRows,
     PHASE_BY_COMMAND,
     PHASE_BY_AI_STATUS,
@@ -4593,6 +5174,9 @@ module.exports = {
     PROMPT_DIR,
     phasePromptCommand,
     DEFAULT_CLAUDE_COMMAND,
+    PERSONAL_TOKEN_ENV_KEYS,
+    workerLaunchEnv,
+    workerLaunchCommand,
     DEFAULT_BASE_BRANCH,
     parseBaseBranch,
     parseAfterIssues,
@@ -4629,6 +5213,30 @@ module.exports = {
     MONITOR_INSTRUCTION_MARKER,
     MAX_MONITOR_INSTRUCTION,
     isMonitorInstructionComment,
+    AUTOPILOT_BOT_LOGIN,
+    AUTOPILOT_BOT_ID,
+    CI_BOT_LOGIN,
+    TRUSTED_PERMISSIONS,
+    AUTOPILOT_MARKER_PREFIX,
+    PERMISSION_CACHE_TTL_MS,
+    PERMISSION_FAILURE_TTL_MS,
+    loginKey,
+    isAutopilotBot,
+    isCiBot,
+    isBotKind,
+    isAutopilotMarkerComment,
+    permissionOf,
+    isTrustedAuthor,
+    permissionLoginsFor,
+    permissionCachePlan,
+    screenComments,
+    untrustedLogLine,
+    UNTRUSTED_ISSUE_MARKER,
+    normalizeIssueAuthorship,
+    issueTrustLogins,
+    issueTrustPlan,
+    untrustedIssueBody,
+    hasUntrustedIssueComment,
     monitorInstructionText,
     renderMonitorInstructionComment,
     selectMonitorInstructions,
@@ -4638,6 +5246,7 @@ module.exports = {
     reviewFindingsView,
     handledReviewIds,
     selectRequestedReviews,
+    unknownAuthorRequestedReviews,
     extractCommentRefs,
     toMs,
     progressOnMerge,
@@ -4675,6 +5284,8 @@ module.exports = {
     protectedPaths,
     RULE_AREA_PATH_PREFIXES,
     touchedRuleAreas,
+    rulePathPatterns,
+    scopedRuleFilesFor,
     TRACKING_LABEL,
     WAITING_LABEL,
     AFTER_RELEASE_LABEL,
@@ -4686,7 +5297,6 @@ module.exports = {
     humanWaitUrl,
     humanWaitGroups,
     renderHumanWaitsHtml,
-    renderHumanWaitCell,
     INFRA_LABEL,
     LATER_LABEL,
     hasLaterLabel,
@@ -4701,6 +5311,7 @@ module.exports = {
     isTrackerItem,
     hasTrackingLabel,
     waitingLabelAction,
+    selectHitlAfterWaitItems,
     STICKY_MARKER,
     LEGACY_STICKY_MARKERS,
     STICKY_MARKERS,
@@ -4710,6 +5321,7 @@ module.exports = {
     selectMarkedComments,
     stickyUpsertPlan,
     rateLimitPlan,
+    rateThresholdsOf,
     isRateLimitError, bootRateLimitWait, restoredHumanPause, humanPauseFileAction,
     READ_EXHAUSTION_DEFAULT_MS, rateLimitResetFromError, readExhaustionFromError, isReadExhausted,
     shouldRetryReadWithBot, withReadExhaustion, clockHm, readFallbackNotice, rateLimitSurfaceMessage,
@@ -4738,6 +5350,9 @@ module.exports = {
     selectPrSyncCandidates,
     selectBoardItems,
     normalizeBoardEnrichment,
+    selectHitlActivityTargets,
+    normalizeHitlTimeline,
+    hitlAnsweredAfter,
     BOARD_WATCH_TTL_MS,
     BOARD_UPKEEP_MS,
     shouldReuseItemsCache,

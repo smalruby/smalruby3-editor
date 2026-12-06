@@ -26,6 +26,7 @@ import paletteVisibilityReducer, { initialState as paletteVisibilityInitialState
 import rubyCodeReducer, { rubyCodeInitialState } from './ruby-code';
 import smalrubotFirmwareReducer, { smalrubotFirmwareInitialState } from './smalrubot-firmware';
 import smalrubyConsoleReducer, { smalrubyConsoleInitialState } from './smalruby-console';
+import studuinoModeReducer, { studuinoModeInitialState } from './studuino-mode';
 import tutorialOnboardingReducer, { tutorialOnboardingInitialState } from './tutorial-onboarding';
 
 /**
@@ -43,6 +44,7 @@ export const smalrubyReducers = {
     koshienMockPanel: koshienMockPanelReducer,
     rubyCode: rubyCodeReducer,
     smalrubotFirmware: smalrubotFirmwareReducer,
+    studuinoMode: studuinoModeReducer,
     cards: cardsReducer,
     tutorialOnboarding: tutorialOnboardingReducer,
     paletteVisibility: paletteVisibilityReducer,
@@ -65,6 +67,7 @@ export const smalrubyInitialState = {
     koshienMockPanel: koshienMockPanelInitialState,
     rubyCode: rubyCodeInitialState,
     smalrubotFirmware: smalrubotFirmwareInitialState,
+    studuinoMode: studuinoModeInitialState,
     cards: cardsInitialState,
     tutorialOnboarding: tutorialOnboardingInitialState,
     paletteVisibility: paletteVisibilityInitialState,

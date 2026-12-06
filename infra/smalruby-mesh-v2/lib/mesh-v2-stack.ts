@@ -9,6 +9,16 @@ import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { withMeshInputValidation } from './appsync-code';
+import {
+  ZONE_RECORDS_ID,
+  ZoneRecords,
+  resolveApiBaseDomain,
+  resolveManageValidationRecord,
+  resolveZoneName,
+} from './zone-records';
+
+/** Ruby の Lambda の資産（`lambda/`）から外すもの。`lambda/tests` は infra/shared のテストのコピー。 */
+export const LAMBDA_ASSET_EXCLUDE = 'tests';
 
 export class MeshV2Stack extends cdk.Stack {
   public readonly table: dynamodb.Table;
@@ -22,24 +32,37 @@ export class MeshV2Stack extends cdk.Stack {
     const stageSuffix = stage === 'prod' ? '' : `-${stage}`;
 
     // Custom Domain configuration from environment variables
-    const parentZoneName = process.env.ROUTE53_PARENT_ZONE_NAME || 'api.smalruby.app';
-    const defaultCustomDomain = stage === 'prod' ? `graphql.${parentZoneName}` : `${stage}.graphql.${parentZoneName}`;
+    // ドメイン名の土台（API_BASE_DOMAIN）と、レコードを書くゾーン（ROUTE53_ZONE_NAME）は別に決める（#2882）。
+    const apiBaseDomain = resolveApiBaseDomain(process.env.API_BASE_DOMAIN);
+    const defaultCustomDomain = stage === 'prod' ? `graphql.${apiBaseDomain}` : `${stage}.graphql.${apiBaseDomain}`;
     const customDomain = process.env.APPSYNC_CUSTOM_DOMAIN === 'false'
       ? undefined
       : (process.env.APPSYNC_CUSTOM_DOMAIN || defaultCustomDomain);
 
     let domainOptions: appsync.DomainOptions | undefined;
     let zone: route53.IHostedZone | undefined;
+    let certificate: acm.ICertificate | undefined;
+    // AppSync のカスタムドメインの証明書は us-east-1 に置く（AppSync の要件）。
+    const certificateRegion = 'us-east-1';
 
     if (customDomain) {
       zone = route53.HostedZone.fromLookup(this, 'HostedZone', {
-        domainName: parentZoneName,
+        domainName: resolveZoneName(process.env.ROUTE53_ZONE_NAME, customDomain),
       });
 
-      const certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
+      // 証明書だけは、作ったときのゾーン（`api.smalruby.app`）で検証したままにする（#2882 のレビュー）。
+      // カスタムリソースの HostedZoneId が変わると新しい証明書を作り、ARN が変わる。AppSync の
+      // DomainName は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。
+      // ゾーンの ID は cdk.context.json の控えから読む（子のゾーンを消したあとも、控えがあれば引ける）。
+      // 更新の検証は smalruby.app に書いた検証 CNAME（ZoneRecords）で通る。
+      const certificateZone = route53.HostedZone.fromLookup(this, 'CertificateHostedZone', {
+        domainName: apiBaseDomain,
+      });
+
+      certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
         domainName: customDomain,
-        hostedZone: zone,
-        region: 'us-east-1',
+        hostedZone: certificateZone,
+        region: certificateRegion,
       });
 
       domainOptions = {
@@ -163,14 +186,19 @@ export class MeshV2Stack extends cdk.Stack {
     });
 
     // Route53 Alias record for Custom Domain
-    if (customDomain && zone) {
-      // Extract subdomain from customDomain (e.g., "graphql.api.smalruby.app" -> "graphql")
-      const subdomain = customDomain.replace(`.${parentZoneName}`, '');
+    if (customDomain && zone && certificate) {
+      const aliasTarget = route53.RecordTarget.fromAlias(new targets.AppSyncTarget(this.api));
 
-      new route53.ARecord(this, 'ApiAliasRecord', {
+      // smalruby.app のゾーンに ALIAS と証明書の検証 CNAME を書く（#2882）。id は段 1 で親のゾーンに
+      // 書いたときの ExtraZoneRecords のまま（論理 ID を引き継ぐ。lib/zone-records.ts）。
+      // 証明書は us-east-1 にあるので、検証 CNAME もそこで読む。
+      new ZoneRecords(this, ZONE_RECORDS_ID, {
         zone,
-        recordName: subdomain,
-        target: route53.RecordTarget.fromAlias(new targets.AppSyncTarget(this.api)),
+        domainName: customDomain,
+        target: aliasTarget,
+        certificate,
+        certificateRegion,
+        manageValidationRecord: resolveManageValidationRecord(process.env.ROUTE53_MANAGE_VALIDATION_RECORD),
       });
     }
 
@@ -191,7 +219,9 @@ export class MeshV2Stack extends cdk.Stack {
       functionName: `MeshV2-GraphQL${stageSuffix}`,
       runtime: lambda.Runtime.RUBY_4_0,
       handler: 'handlers/appsync_handler.lambda_handler',
-      code: lambda.Code.fromAsset(path.join(__dirname, '../lambda')),
+      // lambda/tests は infra/shared のテストのコピー（CDK の Jest 用）。Ruby の Lambda には入れない
+      // （入れると資産のハッシュが変わり、共有のテストを直すたびにメッシュの Lambda が出し直される）。
+      code: lambda.Code.fromAsset(path.join(__dirname, '../lambda'), { exclude: [LAMBDA_ASSET_EXCLUDE] }),
       environment: {
         LANG: 'en_US.UTF-8',
         LC_ALL: 'en_US.UTF-8',

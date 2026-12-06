@@ -9,6 +9,7 @@ import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
+import CommandList from '../components/command-list/command-list.jsx';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -17,6 +18,13 @@ import { CLEAR_EVENT as CLEAR_CONSOLE_EVENT } from '../components/smalruby-conso
 import analytics from '../lib/analytics';
 import { autoCorrect, defaultSettings as defaultAutoCorrectSettings } from '../lib/auto-correct';
 import collectMetadata from '../lib/collect-metadata.js';
+import {
+    isCommandListOverlay,
+    isNarrowEditor,
+    loadCommandListOpen,
+    saveCommandListOpen,
+} from '../lib/command-list/command-list-view';
+import { JA_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -39,6 +47,7 @@ import { dnclSettingsPatternId, dnclWithSettingsPattern } from '../lib/dncl/dncl
 import { stringArithmeticRows } from '../lib/dncl/dncl-string-arithmetic-hint';
 import { dnclToRuby, rubyForLeavingDncl } from '../lib/dncl/dncl-to-ruby';
 import {
+    BLANK_ERROR_ID,
     FORBIDDEN_PREFIX_ERROR_ID,
     isRubyCommandName,
     POST_TEST_LOOP_ERROR_ID,
@@ -47,6 +56,7 @@ import {
     UNSUPPORTED_COMMAND_ERROR_ID,
     UNSUPPORTED_NOTATION_ERROR_ID,
     UNSUPPORTED_NUMBER_ERROR_ID,
+    findBlanks,
 } from '../lib/dncl/dncl-validator';
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
 import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
@@ -74,6 +84,7 @@ import {
     showSmalrubyConsole,
 } from '../lib/smalruby-console.js';
 import { getUrlParams } from '../lib/url-params';
+import useIsNarrowScreen from '../lib/use-is-narrow-screen';
 import { showAlertWithTimeout, closeAlertWithId } from '../reducers/alerts';
 import {
     setDnclMode as setDnclModeAction,
@@ -101,10 +112,12 @@ import {
     updateRubyFontSize,
 } from '../reducers/ruby-code';
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
+import { isStuduinoMode } from '../reducers/studuino-mode';
 import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
 import GenaiConcierge from './genai-concierge.jsx';
 import RubyDownloader from './ruby-downloader.jsx';
 import { applyAutoCorrection } from './ruby-tab/auto-correct-apply';
+import { insertCommandInEditor, registerBlankTab } from './ruby-tab/command-list-monaco';
 import {
     FONT_SIZES,
     DEFAULT_FONT_SIZE,
@@ -120,11 +133,7 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
-import {
-    japaneseScriptsToRun,
-    japaneseScriptsToStart,
-    shouldRunJapaneseOnGreenFlag,
-} from './ruby-tab/dncl-green-flag';
+import { japaneseScriptsToRun, japaneseGreenFlagRun, japaneseScriptsToStart } from './ruby-tab/dncl-green-flag';
 import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
@@ -132,6 +141,7 @@ import {
     problemFormLineNumbersMinChars,
 } from './ruby-tab/dncl-problem-form-view';
 import { isScriptRunning, runScriptsInOrder, stopFromToolbar } from './ruby-tab/dncl-run-in-order';
+import { DnclRuntimeWarnings } from './ruby-tab/dncl-runtime-warnings';
 import {
     registerCustomPasteAction,
     setupPasteTransform,
@@ -229,6 +239,7 @@ const RubyTab = (props) => {
         onSetCodeTabProblems,
         exitDnclModeExternallyRequested,
         dnclModeLocked,
+        studuinoMode,
         onClearExitDnclModeRequest,
         onActivateTab,
         onShowSmalrubyConsole,
@@ -266,6 +277,10 @@ const RubyTab = (props) => {
     // Ruby → Japanese parses the Ruby with prism (ja-notation), so the Japanese is
     // shown once prism is loaded.
     const [prismReady, setPrismReady] = useState(() => Boolean(getPrism()));
+    // Whether Monaco has mounted. The editor comes after the first effects, and the tab is drawn
+    // anew when the window changes between the PC and the phone layouts: the Japanese is shown
+    // once the editor is there (issue #2765).
+    const [editorMounted, setEditorMounted] = useState(false);
     useEffect(() => {
         if (prismReady) return;
         let alive = true;
@@ -284,6 +299,8 @@ const RubyTab = (props) => {
     // Room in the line number column for the labels `(01)` / `(100)` / `(1000)`.
     const [lineNumbersMinChars, setLineNumbersMinChars] = useState(5);
     const dnclSourceMapRef = useRef(null);
+    // The warnings of a run of the Japanese program on the console and the editor (Issue #2782).
+    const runtimeWarningsRef = useRef(null);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
     const dnclEditErrorRef = useRef(false);
@@ -298,6 +315,8 @@ const RubyTab = (props) => {
     }, []);
     // Set when the Japanese tab gives way from outside the editor: that switch is not stopped.
     const externalDnclExitRef = useRef(false);
+    // The Studuino mode already sent the Japanese tab to the Code tab (#3084): not again while it lasts.
+    const studuinoLeftJapaneseRef = useRef(false);
     // Counts the requests to leave Japanese from outside the editor, so that a check of the Japanese
     // tab that ends on the Code tab after "use all blocks" does not narrow the blocks again (issue #2607).
     const externalDnclExitCountRef = useRef(0);
@@ -312,6 +331,17 @@ const RubyTab = (props) => {
     // --- Instance refs ---
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
+    // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
+    // tab only, for now), whether it is open (the browser remembers it), and whether the editor
+    // is so narrow that it is a drawer over the editor.
+    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
+    const commandListLanguageRef = useRef(commandListLanguage);
+    commandListLanguageRef.current = commandListLanguage;
+    const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
+    const [narrowEditor, setNarrowEditor] = useState(false);
+    const narrowScreen = useIsNarrowScreen();
+    const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
+    const blankTabRef = useRef(null);
     const containerRef = useRef(null);
     const resizeObserverRef = useRef(null);
     const completionProviderManagerRef = useRef(null);
@@ -626,6 +656,8 @@ const RubyTab = (props) => {
             // prevent a Redux dispatch that causes a re-render race where
             // the dnclMode state hasn't committed yet.
             if (isModeSwitchRef.current) return;
+            // Editing the program takes the wavy lines of the last run off (D5 of #2696).
+            if (runtimeWarningsRef.current) runtimeWarningsRef.current.clearMarkers();
             if (isAutoCorrectUpdateRef.current) {
                 isAutoCorrectUpdateRef.current = false;
                 dispatchCode(value);
@@ -655,6 +687,7 @@ const RubyTab = (props) => {
     const handleEditorDidMount = useCallback((editor, monaco) => {
         editorRef.current = editor;
         monacoRef.current = monaco;
+        setEditorMounted(true);
         window.monacoEditor = editor;
         window.monaco = monaco;
 
@@ -698,6 +731,7 @@ const RubyTab = (props) => {
         if (containerRef.current) {
             resizeObserverRef.current = new ResizeObserver(() => {
                 editor.layout();
+                if (containerRef.current) setNarrowEditor(isNarrowEditor(containerRef.current.clientWidth));
             });
             resizeObserverRef.current.observe(containerRef.current);
         }
@@ -714,6 +748,12 @@ const RubyTab = (props) => {
         // An else or a closing line typed in the Japanese mode goes back to the
         // depth of its block (Issue #2554).
         dnclAutoOutdentRef.current = createDnclAutoOutdent(editor, () => dnclModeRef.current);
+        // Tab goes to the next blank □ a command of the command list left (Issue #2777); a □ in a
+        // string or a comment is not a blank, as the check of the Japanese tells (Issue #2776).
+        if (blankTabRef.current) blankTabRef.current.dispose();
+        blankTabRef.current = registerBlankTab(editor, monaco, (text) =>
+            commandListLanguageRef.current ? findBlanks(text) : [],
+        );
 
         contentChangeListenerRef.current = editor.onDidChangeModelContent(() => {
             updateUndoRedoState();
@@ -753,6 +793,35 @@ const RubyTab = (props) => {
     }, []);
 
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
+
+    const handleToggleCommandList = useCallback(() => {
+        setCommandListOpen((open) => {
+            saveCommandListOpen(!open);
+            return !open;
+        });
+    }, []);
+
+    // The ◀ of a drawer closes it as the toolbar does, and the browser remembers it, so a phone
+    // does not cover the editor again each time the tab opens.
+    const handleCloseCommandListDrawer = useCallback(() => {
+        saveCommandListOpen(false);
+        setCommandListOpen(false);
+    }, []);
+
+    const handleInsertCommand = useCallback(
+        (command) => {
+            if (!editorRef.current || !monacoRef.current || !commandListLanguageRef.current) return;
+            insertCommandInEditor(editorRef.current, monacoRef.current, command, commandListLanguageRef.current);
+            // A drawer closes for now when a command goes in, so the student sees it in the
+            // editor; the browser still remembers the list as open.
+            if (commandListOverlay) setCommandListOpen(false);
+        },
+        [commandListOverlay],
+    );
+
+    useEffect(() => {
+        if (blankTabRef.current) blankTabRef.current.refresh();
+    }, [dnclMode]);
 
     const handleZoomIn = useCallback(() => {
         const currentSize = rubyCode.fontSize || DEFAULT_FONT_SIZE;
@@ -919,6 +988,14 @@ const RubyTab = (props) => {
     const dnclErrorText = useCallback(
         (err) => {
             if (err.id === POST_TEST_LOOP_ERROR_ID) return dnclPostTestLoopErrorMessage;
+            // A blank `□` left from the list of commands (Issue #2776).
+            if (err.id === BLANK_ERROR_ID) {
+                return intl.formatMessage({
+                    id: 'gui.rubyTab.dnclBlankError',
+                    defaultMessage:
+                        'Write something in the place of □ (delete □ and write a value, a name or an expression).',
+                });
+            }
             // Ruby prism cannot read (Japanese typed in the Ruby tab): its words are Japanese, as
             // the Japanese tab is only in the Japanese locales (Issue #2547).
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
@@ -1501,6 +1578,9 @@ const RubyTab = (props) => {
     const greenFlagRunRef = useRef(0);
     // The run of the Japanese program that starts its scripts one by one (Issue #2647).
     const japaneseRunRef = useRef(null);
+    // The blocks last made from the Japanese (a run, or leaving the Japanese tab), for the lines of the
+    // runtime warnings of the green flag on the other tabs (Issue #2858).
+    const lastJapaneseRunRef = useRef(null);
     const stopJapaneseRun = () => {
         if (japaneseRunRef.current) japaneseRunRef.current.stop();
         japaneseRunRef.current = null;
@@ -1538,6 +1618,12 @@ const RubyTab = (props) => {
             // The Ruby made from the blocks puts the function definitions first: run the program
             // in the order it was written, or the blocks take that order (Issue #2620).
             const code = isDncl ? rubyInScriptOrder(rubyCode.target, rubyCode.code, rubyVersion) : rubyCode.code;
+            // The Japanese as it is run, for the lines of the runtime warnings: running writes the
+            // program again from the blocks (Issue #2782).
+            const runSourceMap = isDncl ? dnclSourceMapRef.current : null;
+            const runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
+            // The checks watch only the Japanese program: the Ruby runs as it is.
+            if (!isDncl && runtimeWarningsRef.current) runtimeWarningsRef.current.stopChecks();
             // Running shows the read mode, to follow the program by the line numbers (Issue #2380).
             if (isDncl && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
             const targetLine = isDncl ? 1 : findExecutableLine(code, lineNumber);
@@ -1621,6 +1707,18 @@ const RubyTab = (props) => {
                         const totalLines = code.split('\n').length;
                         doHighlightLineRange(1, totalLines);
 
+                        // Watch the blocks that silently give a wrong result, such as an index out
+                        // of range, and tell them on the console and the editor (Issue #2782).
+                        const warningsRun = {
+                            converter,
+                            code,
+                            sourceMap: runSourceMap,
+                            japanese: runJapanese,
+                        };
+                        // The green flag on the other tabs finds the lines through this run (Issue #2858).
+                        lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
+                        if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
+
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
                         if (!greenFlag) vm.runtime.emit(CLEAR_CONSOLE_EVENT);
@@ -1678,6 +1776,35 @@ const RubyTab = (props) => {
     const handleExecuteLineRef = useRef(handleExecuteLine);
     handleExecuteLineRef.current = handleExecuteLine;
 
+    // The green flag on a tab other than the Japanese tab runs the blocks as they are, in the written
+    // order (Issue #2858): the blocks may have been changed there. The runtime warnings find their
+    // lines through the blocks last made from the Japanese, or are told without a line number.
+    const runJapaneseBlocks = () => {
+        const target = vm.editingTarget;
+        if (!target) return;
+        const scripts = japaneseScriptsToStart(target.blocks, vm.runtime);
+        if (scripts.length === 0) return;
+        if (runtimeWarningsRef.current) {
+            const last = lastJapaneseRunRef.current;
+            runtimeWarningsRef.current.startRun(
+                last && last.targetId === target.id
+                    ? last
+                    : {
+                          converter: { getLineForBlockId: () => null },
+                          code: '',
+                          sourceMap: null,
+                          japanese: editorRef.current ? editorRef.current.getValue() : '',
+                      },
+            );
+        }
+        stopJapaneseRun();
+        japaneseRunRef.current = runScriptsInOrder(vm.runtime, scripts, (topBlockId) =>
+            vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
+        );
+    };
+    const runJapaneseBlocksRef = useRef(runJapaneseBlocks);
+    runJapaneseBlocksRef.current = runJapaneseBlocks;
+
     const renderDownloaderChildren = useCallback((_, downloadProjectCallback) => {
         downloadCallbackRef.current = downloadProjectCallback;
         return null;
@@ -1690,6 +1817,14 @@ const RubyTab = (props) => {
         vm.addListener('SCRIPT_GLOW_ON', handleScriptGlowOn);
         vm.addListener('SCRIPT_GLOW_OFF', handleScriptGlowOff);
         vm.addListener('VISUAL_REPORT', handleVisualReport);
+
+        runtimeWarningsRef.current = new DnclRuntimeWarnings({
+            vm,
+            getEditor: () => editorRef.current,
+            getMonaco: () => monacoRef.current,
+            getIntl: () => intlRef.current,
+            isActive: () => dnclModeRef.current,
+        });
 
         window.smalruby = window.smalruby || {};
         window.smalruby.vm = vm;
@@ -1723,6 +1858,14 @@ const RubyTab = (props) => {
             if (dnclAutoOutdentRef.current) {
                 dnclAutoOutdentRef.current.dispose();
                 dnclAutoOutdentRef.current = null;
+            }
+            if (runtimeWarningsRef.current) {
+                runtimeWarningsRef.current.dispose();
+                runtimeWarningsRef.current = null;
+            }
+            if (blankTabRef.current) {
+                blankTabRef.current.dispose();
+                blankTabRef.current = null;
             }
             if (configChangeListenerRef.current) {
                 configChangeListenerRef.current.dispose();
@@ -1786,16 +1929,27 @@ const RubyTab = (props) => {
     // button, a lesson that does not allow Japanese): the Japanese tab gives way to the
     // Ruby tab. On the other tabs the editor follows when a text tab is opened next.
     // The Japanese tab is not offered in the other locales either.
+    // The Studuino mode (#3084) gives way to the Code tab instead, as if the student chose it: the
+    // Japanese is made into blocks. It is done once: Japanese that cannot be made into blocks brings the
+    // Japanese tab back with its errors, and it stays there until the student fixes it. Japanese text that
+    // makes no Ruby is not an outside switch either: it stays, as when the student chose the Code tab (#2546).
     useEffect(() => {
+        if (!studuinoMode) studuinoLeftJapaneseRef.current = false;
         const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
         if (exitDnclModeExternallyRequested) externalDnclExitCountRef.current += 1;
         if (activeTabIndex === JAPANESE_TAB_INDEX) {
-            externalDnclExitRef.current = true;
-            onActivateTab(RUBY_TAB_INDEX);
+            if (!studuinoMode) {
+                externalDnclExitRef.current = true;
+                onActivateTab(RUBY_TAB_INDEX);
+            } else if (!studuinoLeftJapaneseRef.current) {
+                studuinoLeftJapaneseRef.current = true;
+                if (!dnclEditErrorRef.current) externalDnclExitRef.current = true;
+                onActivateTab(BLOCKS_TAB_INDEX);
+            }
         }
         if (exitDnclModeExternallyRequested) onClearExitDnclModeRequest?.();
-    }, [exitDnclModeExternallyRequested, dnclModeLocked, locale, activeTabIndex]);
+    }, [exitDnclModeExternallyRequested, dnclModeLocked, studuinoMode, locale, activeTabIndex]);
 
     // The console is the stage of the Japanese mode (docs/dncl/design.md 5 章): it is shown while the
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
@@ -1840,7 +1994,7 @@ const RubyTab = (props) => {
     const dnclShownTargetIdRef = useRef(rubyCodeTargetId);
     const dnclShownRubyRef = useRef(rubyCodeStr);
     useEffect(() => {
-        if (!dnclMode || !prismReady) return;
+        if (!dnclMode || !prismReady || !editorMounted) return;
         if (!editorRef.current || !monacoRef.current) return;
         const targetChanged = dnclShownTargetIdRef.current !== rubyCodeTargetId;
         const rubyChanged = dnclShownRubyRef.current !== rubyCodeStr;
@@ -1862,24 +2016,33 @@ const RubyTab = (props) => {
             setDnclEditError(false);
             setDnclDisplayCode(text);
         }
-    }, [rubyCodeStr, rubyCodeTargetId, dnclMode, prismReady, rubyVersion]);
+    }, [rubyCodeStr, rubyCodeTargetId, dnclMode, prismReady, editorMounted, rubyVersion]);
 
     // The read mode is drawn only in the Japanese mode.
     useEffect(() => {
         if (problemFormViewRef.current) problemFormViewRef.current.sync();
     }, [dnclMode]);
 
+    // Leaving the Japanese mode stops the runtime checks and takes their wavy lines off (Issue #2782).
+    useEffect(() => {
+        if (dnclMode || !runtimeWarningsRef.current) return;
+        runtimeWarningsRef.current.stopChecks();
+        runtimeWarningsRef.current.clearMarkers();
+    }, [dnclMode]);
+
     // The green flag shows the read mode too, as the run button of the toolbar does (Issue #2380).
-    // On the Japanese tab it runs the Japanese program as well (Issue #2552).
+    // In the Japanese mode it runs the Japanese program as well, on any tab (Issues #2552, #2858).
     useEffect(() => {
         const handleProjectStart = () => {
             greenFlagRunRef.current += 1;
             const state = { dnclMode: dnclModeRef.current, activeTabIndex: activeTabIndexRef.current };
-            if (shouldRunJapaneseOnGreenFlag(state)) {
+            const run = japaneseGreenFlagRun(state);
+            if (run === 'japanese') {
                 handleExecuteLineRef.current(1, { greenFlag: true });
                 return;
             }
             if (dnclModeRef.current && problemFormViewRef.current) problemFormViewRef.current.showReadMode();
+            if (run === 'blocks') runJapaneseBlocksRef.current();
         };
         vm.addListener('PROJECT_START', handleProjectStart);
         return () => vm.removeListener('PROJECT_START', handleProjectStart);
@@ -1978,6 +2141,7 @@ const RubyTab = (props) => {
         const lines = dnclDisplayCode.split('\n');
         const translated = (err) =>
             err.id === POST_TEST_LOOP_ERROR_ID ||
+            err.id === BLANK_ERROR_ID ||
             err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
             err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
             err.id === FORBIDDEN_PREFIX_ERROR_ID;
@@ -1990,9 +2154,11 @@ const RubyTab = (props) => {
             .filter((err) => err.line <= lines.length)
             .map((err) => {
                 const lineEnd = lines[err.line - 1].length + 1;
-                // A command, a number and `@` / `$` (issue #1674) are marked where they are written.
+                // A command, a number, `@` / `$` (issue #1674) and a blank `□` (issue #2776) are
+                // marked where they are written.
                 const command =
                     (err.id === UNSUPPORTED_COMMAND_ERROR_ID ||
+                        err.id === BLANK_ERROR_ID ||
                         err.id === UNSUPPORTED_NUMBER_ERROR_ID ||
                         err.id === FORBIDDEN_PREFIX_ERROR_ID) &&
                     err.column + err.name.length <= lineEnd;
@@ -2194,6 +2360,17 @@ const RubyTab = (props) => {
                                 return converter.apply().then(async () => {
                                     modified = false;
                                     clearErrors();
+                                    // Leaving the Japanese tab makes the blocks again (new ids): the green
+                                    // flag on the other tabs finds the lines through them (Issue #2858).
+                                    if (dnclModeRef.current && rubyCode.target) {
+                                        lastJapaneseRunRef.current = {
+                                            targetId: rubyCode.target.id,
+                                            converter,
+                                            code: rubyCode.code,
+                                            sourceMap: dnclSourceMapRef.current,
+                                            japanese: editorRef.current ? editorRef.current.getValue() : '',
+                                        };
+                                    }
                                     if (rubyCode.target && String(rubyVersion) === '2') {
                                         try {
                                             await syncModules(vm, rubyCode.target, intl, rubyVersion);
@@ -2356,6 +2533,8 @@ const RubyTab = (props) => {
                     onToggleReadMode={handleToggleReadMode}
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
+                    commandListOpen={commandListOpen}
+                    onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
                 />
                 {/* The name of the language over the editor of the Japanese tab
@@ -2367,9 +2546,26 @@ const RubyTab = (props) => {
                         </span>
                     </div>
                 )}
+                {commandListLanguage && commandListOpen && (
+                    <div
+                        className={classNames(styles.commandListSlot, {
+                            [styles.commandListSlotWithBand]: dnclMode || dnclValidating,
+                            [styles.commandListSlotOverlay]: commandListOverlay,
+                        })}
+                    >
+                        <CommandList
+                            language={commandListLanguage}
+                            overlay={commandListOverlay}
+                            onInsert={handleInsertCommand}
+                            onClose={handleCloseCommandListDrawer}
+                        />
+                    </div>
+                )}
                 <div
                     className={classNames(styles.editorWrapper, {
                         [styles.editorWrapperWithBand]: dnclMode || dnclValidating,
+                        [styles.editorWrapperWithCommandList]:
+                            commandListLanguage && commandListOpen && !commandListOverlay,
                     })}
                 >
                     <Editor
@@ -2506,6 +2702,7 @@ RubyTab.propTypes = {
     onSetCodeTabProblems: PropTypes.func,
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
+    studuinoMode: PropTypes.bool,
     onClearExitDnclModeRequest: PropTypes.func,
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
@@ -2523,8 +2720,9 @@ const mapStateToProps = (state) => ({
     activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
     v1PromptDismissed: state.scratchGui.settings.v1PromptDismissed,
     exitDnclModeExternallyRequested: state.scratchGui.dnclMode.exitDnclModeExternallyRequested,
-    // A lesson that does not allow the Japanese mode (#1741)
-    dnclModeLocked: !getLessonDnclModeAllowed(state),
+    // A lesson that does not allow the Japanese mode (#1741), and the Studuino mode (#3084)
+    dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
+    studuinoMode: isStuduinoMode(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

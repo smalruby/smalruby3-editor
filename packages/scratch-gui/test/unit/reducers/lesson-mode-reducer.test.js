@@ -107,6 +107,34 @@ describe('lesson-mode reducer', () => {
         expect(Object.keys(saved.challenges).sort()).toEqual(['blocks-l1-broadcast', 'blocks-l1-quiz']);
     });
 
+    // 写し（Redux）にだけ記録があり、localStorage に無いとき（起動後に消された・#2978）も、できたら書き戻す
+    test('markChallengeCompleted writes the record back when only the copy in memory has it', () => {
+        const state = reducer(
+            lessonModeInitialState,
+            markChallengeCompleted('blocks-l1-broadcast', '2026-11-10T00:00:00.000Z'),
+        );
+        window.localStorage.removeItem(LESSON_PROGRESS_STORAGE_KEY);
+        const again = reducer(state, markChallengeCompleted('blocks-l1-broadcast', '2026-11-11T00:00:00.000Z'));
+        expect(again.justCompletedId).toBe('blocks-l1-broadcast');
+        const saved = JSON.parse(window.localStorage.getItem(LESSON_PROGRESS_STORAGE_KEY));
+        // 記録は最初の日時のまま
+        expect(saved.challenges['blocks-l1-broadcast'].completedAt).toBe('2026-11-10T00:00:00.000Z');
+    });
+
+    test('markChallengeCompleted does not write when localStorage already has the record', () => {
+        const state = reducer(
+            lessonModeInitialState,
+            markChallengeCompleted('blocks-l1-broadcast', '2026-11-10T00:00:00.000Z'),
+        );
+        const setItem = jest.spyOn(Object.getPrototypeOf(window.localStorage), 'setItem');
+        try {
+            reducer(state, markChallengeCompleted('blocks-l1-broadcast', '2026-11-11T00:00:00.000Z'));
+            expect(setItem).not.toHaveBeenCalledWith(LESSON_PROGRESS_STORAGE_KEY, expect.anything());
+        } finally {
+            setItem.mockRestore();
+        }
+    });
+
     test('reloadProgress takes in records another tab wrote without writing back', () => {
         const state = reducer(
             lessonModeInitialState,

@@ -17,6 +17,9 @@ import packageJson from '../../package.json';
 // === Smalruby: Start of getLogs SEVERE filter ===
 import {filterBrowserLogs} from './ignorable-severe-logs';
 // === Smalruby: End of getLogs SEVERE filter ===
+// === Smalruby: Start of devcontainer egress proxy ===
+import {chromeProxyArgs} from './browser-proxy-args';
+// === Smalruby: End of devcontainer egress proxy ===
 
 const {By, until} = webdriver;
 
@@ -217,6 +220,10 @@ class SeleniumHelper {
         // Suppress complaints about AudioContext starting before a user gesture
         // This is especially important on Windows, where Selenium directs JS console messages to stdout
         args.push('--autoplay-policy=no-user-gesture-required');
+
+        // === Smalruby: Start of devcontainer egress proxy ===
+        args.push(...chromeProxyArgs(process.env));
+        // === Smalruby: End of devcontainer egress proxy ===
 
         const chromeOptions = new chrome.Options().addArguments(...args);
 

@@ -74,7 +74,7 @@ describe('StuduinoPracticeBoard container', () => {
             runtime.emit(STATE_EVENT, makeState());
         });
         expect(screen.getByTestId('studuino-practice-board')).toBeInTheDocument();
-        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('Now: practice board');
+        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('Practice board');
     });
 
     test('is not shown on the costumes / sounds tabs', () => {
@@ -135,10 +135,34 @@ describe('StuduinoPracticeBoard container', () => {
         });
         expect(screen.getByTestId('studuino-practice-board-led-A0')).toHaveAttribute('data-on', 'true');
         expect(screen.getByTestId('studuino-practice-board-led-A0')).toHaveTextContent('on');
+        // LED の印は入出力の設定と同じ線の絵で、点いているあいだは色が付く（#3083）
+        const ledIcon = screen.getByTestId('studuino-practice-board-led-A0').querySelector('svg[data-part="led"]');
+        expect(ledIcon).toHaveAttribute('data-lit', 'true');
         expect(screen.getByTestId('studuino-practice-board-motor-M1')).toHaveAttribute('data-direction', 'reverse');
         expect(screen.getByTestId('studuino-practice-board-motor-M1')).toHaveTextContent('reverse 30%');
         expect(screen.getByTestId('studuino-practice-board-motor-M2')).toHaveTextContent('forward 80%');
         expect(screen.getByTestId('studuino-practice-board-servo-degree')).toHaveTextContent('45°');
+    });
+
+    // 印は文字ではなく大きめの絵（SVG）で、停止・正転・逆転で形がちがう（#2673）
+    test('draws a large icon for each DC motor direction', () => {
+        const { vm, emit } = makeVm();
+        renderContainer({ vm });
+        const iconOf = (port) => screen.getByTestId(`studuino-practice-board-motor-${port}-icon`);
+        expect(iconOf('M1').tagName.toLowerCase()).toBe('svg');
+        expect(Number(iconOf('M1').getAttribute('width'))).toBeGreaterThanOrEqual(20);
+        expect(iconOf('M1')).toHaveAttribute('data-icon', 'stop');
+
+        act(() => {
+            emit(
+                makeState({
+                    motors: { M1: { direction: 'normal', speed: 50 }, M2: { direction: 'reverse', speed: 50 } },
+                }),
+            );
+        });
+        expect(iconOf('M1')).toHaveAttribute('data-icon', 'normal');
+        expect(iconOf('M2')).toHaveAttribute('data-icon', 'reverse');
+        expect(iconOf('M1').innerHTML).not.toBe(iconOf('M2').innerHTML);
     });
 
     test('while a real board is connected, says so and has no controls', () => {
@@ -148,9 +172,7 @@ describe('StuduinoPracticeBoard container', () => {
             emit(makeState({ mode: 'device' }));
         });
         expect(screen.getByTestId('studuino-practice-board')).toHaveAttribute('data-mode', 'device');
-        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent(
-            'Connected to the real board (Studuino)',
-        );
+        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('Real board (Studuino)');
         expect(screen.getByTestId('studuino-practice-board-device-note')).toBeInTheDocument();
         expect(screen.queryByTestId('studuino-practice-board-sensor-A6')).toBeNull();
         expect(screen.queryByTestId('studuino-practice-board-touch-A2')).toBeNull();
@@ -176,8 +198,13 @@ describe('StuduinoPracticeBoard container', () => {
     test('uses the sensor names of the extension menu in Japanese', () => {
         const { vm } = makeVm();
         renderContainer({ vm }, ja, 'ja');
-        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('いまは練習用の基板');
+        expect(screen.getByTestId('studuino-practice-board-mode')).toHaveTextContent('練習用の基板');
         expect(screen.getByText('光センサー (A6)')).toBeInTheDocument();
+        // センサーの名前の前に、入出力の設定と同じ部品の絵（#3083）
+        const panel = screen.getByTestId('studuino-practice-board');
+        ['light_sensor', 'ir_photoreflector', 'sound_sensor', 'touch_sensor'].forEach((kind) => {
+            expect(panel.querySelector(`svg[data-part="${kind}"]`)).not.toBeNull();
+        });
         expect(screen.getByText('赤外線センサー（フォトリフレクタ）(A4)')).toBeInTheDocument();
         expect(screen.getByText('タッチセンサー (A2)')).toBeInTheDocument();
         cleanup();
@@ -192,5 +219,26 @@ describe('StuduinoPracticeBoard container', () => {
             expect(ja[key]).toEqual(expect.any(String));
             expect(jaHira[key]).toEqual(expect.any(String));
         });
+    });
+});
+
+// Studuino モードの練習用の基板（#2355）
+describe('StuduinoPracticeBoard container in the Studuino mode', () => {
+    afterEach(() => {
+        cleanup();
+    });
+
+    test('shows no floating panel: the board is in the right column (#3103)', () => {
+        const { vm } = makeVm();
+        renderContainer({ vm, studuinoMode: true });
+        expect(screen.queryByTestId('studuino-practice-board')).toBeNull();
+        expect(screen.queryByTestId('studuino-practice-board-open')).toBeNull();
+        expect(screen.queryByTestId('studuino-mode-practice-board')).toBeNull();
+    });
+
+    test('the normal mode keeps the fixed S1 layout', () => {
+        const { vm } = makeVm();
+        renderContainer({ vm, studuinoMode: false });
+        expect(screen.getByTestId('studuino-practice-board')).toBeInTheDocument();
     });
 });

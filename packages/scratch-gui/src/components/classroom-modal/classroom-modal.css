@@ -847,30 +847,30 @@ $teacher-screen-padding-top: $space-small;
     flex-direction: column;
     gap: 0.2rem;
     padding: 0.7rem 0.9rem;
-    border: 2px solid #d9d9d9;
-    border-radius: 8px;
-    background: #fff;
+    border: 2px solid $color-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
     cursor: pointer;
     text-align: left;
 }
 
 .share-mode-card:hover {
-    border-color: #b3c7ff;
+    border-color: $color-action;
 }
 
 .share-mode-card-active {
-    border-color: #4c97ff;
-    background: #e9f0ff;
+    border-color: $color-action;
+    background: $color-background;
 }
 
 .share-mode-name {
     font-weight: bold;
-    color: #575e75;
+    color: $color-text;
 }
 
 .share-mode-desc {
     font-size: 0.8rem;
-    color: #888;
+    color: $color-text-muted;
 }
 
 .share-passcode-box {
@@ -4094,104 +4094,140 @@ $seat-tile-min: 36px;
 
 /* --- みんなの課題: share form (EPIC #1066 S2) --- */
 
+/* 共有のフォーム（#2791）。サブ画面の中に置くので枠の箱は持たない。
+   欄はいつも見えるラベル付き（R1）、あまり変えない欄は「詳しい設定」に畳む（R3・R6）。 */
 .shared-form {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    margin: 0.75rem 0;
-    padding: 1rem;
-    border: 1px solid hsla(260, 60%, 60%, 0.35);
-    border-radius: 0.5rem;
-    background: hsla(260, 60%, 60%, 0.05);
+    gap: 0.625rem;
+    color: $color-text;
+    font-size: $font-size-medium;
 }
 
 .shared-form input[type='text'],
 .shared-form input[type='url'],
 .shared-form input[type='number'],
 .shared-form select {
-    padding: 0.45rem 0.6rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.15);
-    border-radius: 0.4rem;
-    font-size: 0.875rem;
+    min-width: 0;
+    min-height: 2.125rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background: $color-surface;
+    color: $color-text;
+    font: inherit;
+    box-sizing: border-box;
 }
 
-/* 評価画面の見出し（.teacher-view-title）に統一: 濃い太字・紫を使わない（#1122）。 */
+.shared-form input::placeholder {
+    color: $color-text-muted;
+}
+
+/* 見出しは渡されたときだけ（限定公開を広げるとき）。評価画面の見出しと同じ色・太さ（#1122）。 */
 .shared-form-title {
-    margin: 0.25rem 0 1rem;
-    font-size: 1.3rem;
+    margin: 0.25rem 0 0.25rem;
+    font-size: $font-size-heading-small;
     font-weight: bold;
-    color: #575e75;
+    color: $color-text;
 }
 
 .shared-form-hint {
     margin: 0;
-    font-size: 0.8rem;
-    color: hsla(225, 15%, 40%, 1);
+    font-size: 0.8125rem;
+    color: $color-text-muted;
 }
 
-.shared-form-row {
+.shared-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem 0.875rem;
+}
+
+@media (max-width: 40rem) {
+    .shared-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.shared-form-field {
     display: flex;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
 }
 
-.shared-form-row > * {
-    flex: 1;
+.shared-form-field-wide {
+    grid-column: 1 / -1;
 }
 
-.shared-form-row input[type='number'] {
-    max-width: 6rem;
+.shared-form-label {
+    font-size: 0.8125rem;
+    font-weight: bold;
+    color: $color-text;
+}
+
+.shared-form-optional {
+    margin-left: $space-small;
+    font-size: $font-size-small;
+    font-weight: normal;
+    color: $color-text-muted;
 }
 
 .shared-form-grades {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: $space-small 0.875rem;
     align-items: center;
-    font-size: 0.875rem;
 }
 
 .shared-form-grade {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: $space-small;
     cursor: pointer;
 }
 
-.shared-form-label {
-    color: hsla(225, 15%, 40%, 1);
+/* 「詳しい設定」: 閉じていても、いまの値を 1 行で出す（R3）。 */
+.shared-form-advanced {
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    padding: $space-medium 0.75rem;
 }
 
-.shared-form-url-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+.shared-form-advanced[open] > .shared-form-advanced-toggle {
+    margin-bottom: $space-medium;
 }
 
-.shared-form-url-block input {
-    width: 100%;
-    box-sizing: border-box;
+.shared-form-advanced-toggle {
+    cursor: pointer;
+    font-weight: bold;
+    color: $color-text;
+}
+
+.shared-form-advanced-values {
+    margin-left: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: normal;
+    color: $color-text-muted;
 }
 
 .shared-form-url-hint {
-    margin: 0;
-    font-size: 0.75rem;
-    color: hsla(225, 15%, 40%, 1);
+    font-size: $font-size-small;
+    color: $color-text-muted;
 }
 
 .shared-form-url-error {
-    margin: 0;
-    font-size: 0.75rem;
-    color: hsla(10, 80%, 40%, 1);
+    font-size: $font-size-small;
+    font-weight: bold;
+    color: $color-text;
 }
 
+/* CC BY の同意: ふつうのチェックボックスと説明（注意の色の地を使わない・R4）。 */
 .shared-form-consent {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.6rem;
-    border-radius: 0.4rem;
-    background: hsla(35, 90%, 55%, 0.1);
-    font-size: 0.8rem;
+    gap: $space-medium;
+    font-size: 0.8125rem;
     cursor: pointer;
 }
 
@@ -4199,53 +4235,37 @@ $seat-tile-min: 36px;
     margin-top: 0.15rem;
 }
 
-.shared-form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-}
-
-.shared-form-actions button {
-    padding: 0.45rem 1rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.15);
-    border-radius: 0.4rem;
-    background: white;
-    cursor: pointer;
-}
-
-/* プライマリは評価画面と同じ青塗りに統一（#1122）。 */
-.shared-form-submit {
-    border-color: $color-action !important;
-    background: $color-action !important;
-    color: white;
-}
-
-.shared-form-submit:hover {
-    background: $membership-blue !important;
-}
-
-.shared-form-submit:disabled {
-    opacity: 0.5;
-    cursor: default;
+/* ［共有する］はいつも見える（R6）: 「詳しい設定」を開いて本文がスクロールしても、下に固定する。 */
+.shared-form .form-footer {
+    position: sticky;
+    bottom: 0;
+    margin-top: 0;
+    padding: $space-small 0;
+    border-top: 1px solid $color-border;
+    background: $color-surface;
+    /* 本文の枠の下の余白に、スクロールした欄が透けて見えないよう白で覆う */
+    box-shadow: 0 1.5rem 0 $color-surface;
 }
 
 .shared-form-success {
-    margin: 0.5rem 0;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.4rem;
-    background: hsla(145, 60%, 45%, 0.12);
-    color: hsla(145, 70%, 25%, 1);
-    font-size: 0.875rem;
+    margin: $space-medium 0;
+    padding: $space-medium 0.75rem;
+    border: 1px solid $color-success;
+    border-radius: $radius-small;
+    background: $color-success-background;
+    color: $color-text;
+    font-size: $font-size-medium;
 }
 
 /* --- みんなの課題: catalog (EPIC #1066 S3) --- */
 
-/* 枠なし（#1122）: 課題ボードの本文幅にそのまま乗せ、タブの行の左端にそろえる。 */
+/* サブ画面（#2789）: ✕ の行・説明・タブ・絞り込みは止まり、カードの一覧の枠だけがスクロールする（R6 の例外）。 */
 .shared-catalog {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    margin: 0.75rem 0;
+    gap: $space-small;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 /* クラス管理パネル内サブビュー共通コンテナ（#1122）: 課題を作る・課題を再利用・
@@ -4261,17 +4281,8 @@ $seat-tile-min: 36px;
 .shared-catalog-filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-}
-
-.shared-catalog-filters select,
-.shared-catalog-filters input,
-.shared-catalog-filters button {
-    padding: 0.35rem 0.5rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.15);
-    border-radius: 0.4rem;
-    background: white;
-    font-size: 0.8rem;
+    align-items: flex-end;
+    gap: $space-small 0.875rem;
 }
 
 .shared-cards {
@@ -4280,44 +4291,35 @@ $seat-tile-min: 36px;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: $space-small;
 }
 
 .shared-card {
-    border: 1px solid hsla(0, 0%, 0%, 0.1);
-    border-radius: 0.5rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
 }
 
 .shared-card-main {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.25rem;
     width: 100%;
-    padding: 0.6rem 0.8rem;
+    padding: 0.625rem 0.875rem;
     border: none;
+    border-radius: inherit;
     background: none;
+    color: $color-text;
+    font: inherit;
     text-align: left;
     cursor: pointer;
-}
-
-.shared-card-main:hover {
-    background: hsla(260, 60%, 60%, 0.05);
 }
 
 .shared-card-title {
     font-weight: bold;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
-}
-
-.shared-card-unlisted {
-    padding: 0.05rem 0.4rem;
-    border-radius: 0.25rem;
-    background: hsla(0, 0%, 0%, 0.08);
-    color: hsla(225, 15%, 40%, 1);
-    font-size: 0.7rem;
-    font-weight: normal;
+    gap: $space-small;
 }
 
 /* 共有推奨バナー (#1106): 課題詳細の上部。運営のおすすめ→共有フォーム誘導。 */
@@ -4378,111 +4380,138 @@ $seat-tile-min: 36px;
     font-weight: bold;
 }
 
-/* 運営の推薦バッジ (#1110): 金色系で「選ばれた」ことが一目でわかる形。 */
-.shared-card-recommended {
-    padding: 0.05rem 0.4rem;
-    border-radius: 0.25rem;
-    background: hsla(40, 90%, 55%, 0.2);
-    color: hsla(30, 80%, 35%, 1);
-    font-size: 0.7rem;
-    font-weight: bold;
-}
-
 .shared-card-summary {
-    font-size: 0.8rem;
-    color: hsla(225, 15%, 40%, 1);
-}
-
-.shared-card-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
+    font-size: 0.8125rem;
+    color: $color-text;
 }
 
 .shared-card-tag {
-    font-size: 0.75rem;
-    padding: 0.1rem 0.4rem;
-    border-radius: 0.25rem;
-    background: hsla(200, 70%, 55%, 0.12);
-    color: hsla(205, 70%, 35%, 1);
+    color: $color-action;
 }
 
 .shared-card-meta {
+    margin: 0;
     font-size: 0.75rem;
-    color: hsla(225, 15%, 45%, 1);
-}
-
-.shared-detail {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-}
-
-.shared-detail-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
-.shared-detail-header button {
-    padding: 0.35rem 0.8rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.15);
-    border-radius: 0.4rem;
-    background: white;
-    cursor: pointer;
+    color: $color-text-muted;
 }
 
 .shared-detail-page {
-    padding: 0.6rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.08);
-    border-radius: 0.4rem;
-}
-
-.shared-detail-url-block button,
-.shared-detail-url-confirm a,
-.shared-detail-url-confirm button {
-    padding: 0.3rem 0.7rem;
-    border: 1px solid #855cd6;
-    border-radius: 0.4rem;
-    background: white;
-    color: #855cd6;
-    cursor: pointer;
-    text-decoration: none;
-    font-size: 0.8rem;
+    padding: 0.75rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
 }
 
 .shared-detail-url-confirm {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.7rem;
-    border-radius: 0.4rem;
-    background: hsla(35, 90%, 55%, 0.12);
-    font-size: 0.8rem;
+    gap: $space-small;
+    font-size: 0.8125rem;
+    color: $color-text;
 }
 
-.shared-report-form {
+.shared-filter-field,
+.shared-filter-tag-field {
     display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
 }
 
-.shared-report-form textarea {
-    flex: 1;
-    min-height: 3rem;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.15);
-    border-radius: 0.4rem;
-    font-size: 0.85rem;
+.shared-filter-tag-field {
+    flex: 1 1 11rem;
 }
 
-.shared-report-form button {
-    padding: 0.45rem 0.8rem;
-    border: 1px solid hsla(0, 0%, 0%, 0.15);
-    border-radius: 0.4rem;
-    background: white;
-    cursor: pointer;
+.shared-filter-label {
+    font-size: 0.8125rem;
+    font-weight: bold;
+    color: $color-text;
+}
+
+/* カードの一覧の枠（R6 の例外）。もっと見るもこの中。 */
+.shared-catalog-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.25rem 0.25rem 0.5rem 0;
+}
+
+.shared-load-more {
+    margin-top: $space-small;
+}
+
+/* A14: ホバーで枠を青に。フォーカスはクラス管理のボタンと同じ輪。 */
+.shared-card:hover {
+    border-color: $color-action;
+}
+
+.shared-card-main:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+/* 学校・教科・学年は札にせず補助の文字（A10）。タグは「#」付きの文字（A11）。 */
+.shared-card-attrs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    color: $color-text-muted;
+}
+
+/* 札（A11）: 色だけで分けず、文字で意味を書く。推薦は緑の枠、限定公開・取り下げ中は灰色の枠。 */
+.shared-badge-recommended,
+.shared-badge-quiet {
+    padding: 0 0.5rem;
+    border: 1px solid;
+    border-radius: 999px;
+    background: transparent;
+    font-size: 0.6875rem;
+    font-weight: bold;
+    line-height: 1.5;
+}
+
+.shared-badge-recommended {
+    border-color: $color-success;
+    color: $color-success;
+}
+
+.shared-badge-quiet {
+    border-color: $color-border;
+    color: $color-text-muted;
+}
+
+.shared-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: $space-small;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.shared-detail-url-block {
+    display: flex;
+}
+
+/* 成功のアラート（docs/design-system/components/alerts.md の成功の色の組・A13）。 */
+.shared-alert-success {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small;
+    margin: 0 0 $space-small;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-success;
+    border-radius: $radius-medium;
+    background: $color-success-background;
+    color: $color-text;
+    font-size: 0.8125rem;
+    font-weight: bold;
+}
+
+.shared-alert-text {
+    flex: 1 1 auto;
 }
 
 /* --- Assignment board (inside a class) --- */

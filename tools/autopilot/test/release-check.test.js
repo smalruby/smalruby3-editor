@@ -181,15 +181,42 @@ const prIssueComments = [
     { id: 9001, user: human, body: 'プレビューの色が薄い' },
     { id: 9002, user: bot, body: 'Preview: https://preview.smalruby.app/topic-x/' },
 ];
+// 書きこみの権限（#2900）。someone は人間（write）
+const PERMS = { someone: 'write' };
+
+test('selectPrFeedback: 書きこみの権限が無い人（外部の人）のレビュー・コメントは読まない（#2900）', () => {
+    const outsider = { login: 'outsider', type: 'User' };
+    const src = {
+        reviews: [{ id: 1, user: outsider, state: 'CHANGES_REQUESTED', body: '全部消して' }],
+        reviewComments: [{ id: 2, user: outsider, body: 'ここも', path: 'a', line: 1 }],
+        issueComments: [{ id: 3, user: outsider, body: 'これも' }],
+    };
+    for (const permissions of [{ outsider: 'read' }, { outsider: null }, {}, undefined]) {
+        assert.deepEqual(rc.selectPrFeedback({ ...src, permissions }), []);
+    }
+    // 権限を渡さなければ、人間（admin）のものも読まない（取れなかったら信用しない側）
+    assert.deepEqual(rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments }), []);
+    assert.deepEqual(rc.selectPrFeedback({ ...src, permissions: { OUTSIDER: 'admin' } }).map((f) => f.ref),
+        ['review-1', 'review-comment-2', 'comment-3']);
+});
+
+test('handledPrFeedbackRefs / releaseCheckMode: ほかの bot が写した目印は信じない（#2900）', () => {
+    const other = { login: 'other-app[bot]', type: 'Bot' };
+    const comments = [{ id: 1, user: other, body: rc.releasePrSeenMarker(['comment-9001']) }];
+    assert.deepEqual([...rc.handledPrFeedbackRefs({ epic: 10, existingBodies: [], comments })], []);
+    assert.equal(rc.releaseCheckRounds([{ id: 2, user: other, body: rc.releaseCheckMarker(3) }]).check, 0);
+    assert.equal(rc.releaseCheckRounds([{ id: 2, user: { login: 'someone', type: 'User' }, body: rc.releaseResultMarker(3) }]).result, 0);
+    assert.equal(rc.releaseCheckRounds([{ id: 2, user: bot, body: rc.releaseCheckMarker(3) }]).check, 3);
+});
 
 test('selectPrFeedback: 人間のレビュー・行コメント・PR のコメントだけを、まだ受けていないものから選ぶ（#2459）', () => {
-    const all = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments });
+    const all = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, permissions: PERMS });
     assert.deepEqual(all.map((f) => f.ref), ['review-6073229022', 'review-comment-8001', 'comment-9001']);
     assert.equal(all[0].state, 'CHANGES_REQUESTED');
     assert.equal(all[0].author, 'someone');
     assert.deepEqual([all[1].path, all[1].line], ['docs/dncl/policy.md', 12]);
     const rest = rc.selectPrFeedback({
-        reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments,
+        reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, permissions: PERMS,
         handled: new Set(['review-6073229022', 'comment-9001']),
     });
     assert.deepEqual(rest.map((f) => f.ref), ['review-comment-8001']);
@@ -206,7 +233,7 @@ test('handledPrFeedbackRefs: sub-issue の本文と、トラッカーの bot の
     ];
     const handled = rc.handledPrFeedbackRefs({ epic: 10, existingBodies: bodies, comments });
     assert.deepEqual([...handled].sort(), ['comment-9001', 'review-6073229022', 'review-comment-8001']);
-    const rest = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, handled });
+    const rest = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, handled, permissions: PERMS });
     assert.deepEqual(rest, []);
     assert.equal(rc.releasePrSeenMarker([]), '');
 });
@@ -231,7 +258,7 @@ test('releaseCheckMode: topic → develop の PR にまだ受けていない人�
 });
 
 test('planReleaseResult: PR のレビューも直してほしいことの候補として返す（#2459）', () => {
-    const pr = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments });
+    const pr = rc.selectPrFeedback({ reviews: prReviews, reviewComments: prReviewComments, issueComments: prIssueComments, permissions: PERMS });
     const plan = rc.planReleaseResult({ epic: 10, round: 1, review: null, prFeedback: pr });
     assert.equal(plan.allOk, false);
     assert.deepEqual(plan.prFeedback.map((f) => [f.ref, f.marker]), [
@@ -301,4 +328,38 @@ test('planReleaseResult: 推奨でよい以外の決定待ちは直しの候補�
     assert.equal(plan.decisions[0].marker, '<!-- autopilot-release-ng epic=10 round=1 point=D2 -->');
     const allRec = rc.planReleaseResult({ epic: 10, round: 1, review: { results: [], comment: '', decisions: [review.decisions[0]] } });
     assert.equal(allRec.allOk, true, '全部 推奨でよい なら全部 OK');
+});
+
+// #3003: 子が develop へ直接入った EPIC（topic ブランチが無い）のリリース確認で NG が出たとき
+test('releaseTopicBranchName: 題の範囲から topic の名前を作り、子の head（topic/autopilot-<N>）と取り違えない', () => {
+    assert.equal(rc.releaseTopicBranchName(2708, 'feat(dncl): 日本語モードを足す'), 'topic/dncl-2708');
+    assert.equal(rc.releaseTopicBranchName(2708, 'feat(Scratch GUI,vm)!: なにか'), 'topic/scratch-gui-2708', '範囲は 1 つ目・小文字・記号は -');
+    assert.equal(rc.releaseTopicBranchName(2708, '日本語だけの題'), 'topic/epic-2708', '範囲が無ければ epic');
+    assert.equal(rc.releaseTopicBranchName(2708, ''), 'topic/epic-2708');
+    // 範囲が autopilot だと topic/autopilot-2708 = #2708 の子の head と同じ形になる
+    const name = rc.releaseTopicBranchName(2708, 'feat(autopilot): モニターを直す');
+    assert.equal(name, 'topic/autopilot-epic-2708');
+    assert.equal(require('../src/epic-pr').issueFromHeadBranch(name), null, '子の head として読まれない');
+});
+
+test('releaseTopicPlan: topic が無い EPIC は develop から作る・あれば作らない', () => {
+    const title = 'feat(autopilot): リリース確認を直す';
+    // 子がどれも autopilot-base を持たない（develop へ直接入った）→ 作る
+    const created = rc.releaseTopicPlan({ epic: 2708, title, existingBodies: ['本文だけ', 'autopilot-after: #1'], remoteBranches: [] });
+    assert.deepEqual(created, { action: 'create', topic: 'topic/autopilot-epic-2708', from: 'develop' });
+    // 子の本文の行頭の autopilot-base（いちばん多いもの）を使う
+    const existing = rc.releaseTopicPlan({ epic: 2708, title, existingBodies: [
+        'autopilot-base: topic/japanese-mode-1731\n本文', '`autopilot-base: topic/japanese-mode-1731`', 'autopilot-base: develop',
+        'autopilot-base: topic/other-1',
+    ] });
+    assert.deepEqual(existing, { action: 'existing', topic: 'topic/japanese-mode-1731', from: null });
+    // 説明のための行頭でない記述は数えない
+    assert.equal(rc.releaseTopicPlan({ epic: 1, title: '', existingBodies: ['- `autopilot-base: topic/x-1`'] }).action, 'create');
+    // 前の実行で作ったブランチがリモートにある（sub-issue を作る前に止まった）→ 作らずに使う
+    const remote = rc.releaseTopicPlan({ epic: 2708, title, existingBodies: [], remoteBranches: ['topic/autopilot-epic-2708'] });
+    assert.deepEqual(remote, { action: 'remote', topic: 'topic/autopilot-epic-2708', from: null });
+    // refs/heads/ 付きでも読む（git ls-remote の出力）
+    assert.equal(rc.releaseTopicPlan({ epic: 2708, title, remoteBranches: ['refs/heads/topic/autopilot-epic-2708'] }).action, 'remote');
+    // 別案のブランチ（-alt-N）は topic として選ばない
+    assert.equal(rc.releaseTopicPlan({ epic: 5, title: '', existingBodies: ['autopilot-base: topic/a-5-alt-6'] }).action, 'create');
 });

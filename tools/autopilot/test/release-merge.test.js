@@ -18,7 +18,8 @@ const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const jst = (d, h, m = 0) => Date.UTC(2026, 10, d, h - 9, m);
 const LUNCH = jst(25, 13, 0);
 
-const c = (body) => ({ body });
+// 目印は autopilot の Bot が書いたものだけを読む（#2900）
+const c = (body) => ({ body, user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 } });
 const check = (n) => c(`${rc.releaseCheckMarker(n)}\n### R1. 開ける`);
 const review = (n) => c(rc.renderReleaseReviewComment({ round: n, results: [{ id: 'R1', verdict: 'ok', note: '' }], comment: '' }));
 const allOk = (n, pr = 2479, head = HEAD) => c(`${rc.releaseResultMarker(n, { allOk: true, pr, head })}\n全部 OK`);
@@ -58,6 +59,34 @@ test('releaseMergeReadiness: 全部 OK の round のあとだけ ready', () => {
     // 人間が目印をまねて書いたコメントは数えない（bot のものだけ）
     const fake = { body: allOk(1).body, user: { login: 'someone', type: 'User' } };
     assert.equal(rm.releaseMergeReadiness({ comments: [check(1), review(1), fake] }).code, 'no-result');
+    // 同じ名前の User（Bot のなりすまし）・書いた人の無い形も数えない（#2900）
+    const spoof = { body: allOk(1).body, user: { login: 'smalruby3-editor-bot', type: 'User' } };
+    assert.equal(rm.releaseMergeReadiness({ comments: [check(1), review(1), spoof] }).code, 'no-result');
+    assert.equal(rm.releaseMergeReadiness({ comments: [check(1), review(1), { body: allOk(1).body }] }).code, 'no-result');
+    // 書いた人の権限を確かめられなかったコメントがあれば待つ（#2900）
+    assert.equal(rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [], unknownFeedback: [{ ref: 'comment-1', author: 'h' }] }).code,
+        'permission-unknown');
+    assert.equal(rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [], unknownFeedback: [] }).ready, true);
+});
+
+test('unknownPrFeedbackAuthors: 権限が分からない人間のまだ受けていないものだけ（外部の人・Bot・受けたものは入らない・#2900）', () => {
+    const h = { login: 'h', type: 'User' };
+    const src = {
+        reviews: [{ id: 1, state: 'COMMENTED', body: '直して', user: h }, { id: 2, state: 'APPROVED', body: '', user: h }],
+        reviewComments: [{ id: 3, body: 'ここ', path: 'a.js', line: 1, user: { login: 'x', type: 'User' } }],
+        issueComments: [
+            { id: 4, body: 'まとめ', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+            { id: 5, body: '受けた', user: h },
+        ],
+        handled: new Set(['comment-5']),
+    };
+    // 問い合わせに失敗した（null）・渡されていない人は「分からない」
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ ...src, permissions: { h: null, x: 'read' } }), [{ ref: 'review-1', author: 'h' }]);
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ ...src, permissions: {} }).map((f) => f.ref), ['review-1', 'review-comment-3']);
+    // 分かれば入らない（write は selectPrFeedback が直しにする。read は外部の人として読まない）
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ ...src, permissions: { h: 'write', x: 'read' } }), []);
+    assert.deepEqual(rc.selectPrFeedback({ ...src, permissions: { h: 'write', x: 'read' } }).map((f) => f.ref), ['review-1']);
+    assert.equal(rc.selectPrFeedback({ ...src, permissions: { h: 'write' } })[0].user, undefined, '書いた人の欄は返さない（形は前のまま）');
 });
 
 test('planReleaseMerge: 通るときは draft を外す → マージ → Close の順', () => {
@@ -175,6 +204,7 @@ function mergeDeps(over = {}) {
         listIssueComments: async () => okComments(),
         listPrFeedbackSources: async () => ({ reviews: [], reviewComments: [], issueComments: [] }),
         listSubIssueBodies: async () => [],
+        resolvePermissions: async () => ({ h: 'write' }),
         getEpicMergeFacts: async () => prFacts(),
         markPrReady: async (repo, pr) => calls.push(['ready', pr]),
         mergePr: async (repo, pr) => calls.push(['merge', pr]),
@@ -216,6 +246,22 @@ test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通�
     assert.equal(r.status, 409);
     assert.equal(r.body.code, 'pr-feedback');
     assert.deepEqual(m.calls, []);
+    // 外部の人（権限が read）のレビューは直してほしいことにしない（#2900）
+    m = mergeDeps({
+        listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'COMMENTED', body: '直して', user: { login: 'x', type: 'User' } }], reviewComments: [], issueComments: [] }),
+        resolvePermissions: async () => ({ x: 'read' }),
+    });
+    r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, {}, m.deps);
+    assert.equal(r.status, 200);
+    // 権限の問い合わせに失敗した（null）人のレビューは黙って落とさず、マージを待たせる（#2900）
+    m = mergeDeps({
+        listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'COMMENTED', body: '直して', user: { login: 'h', type: 'User' } }], reviewComments: [], issueComments: [] }),
+        resolvePermissions: async () => ({ h: null }),
+    });
+    r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, {}, m.deps);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'permission-unknown');
+    assert.deepEqual(m.calls, []);
     // 時間の外は確かめを求め、confirmOffHours で通す
     m = mergeDeps();
     r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' }), jst(25, 10)), 2438, {}, m.deps);
@@ -228,8 +274,10 @@ test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通�
     const busy = ctxFor(epicItem({ itemId: 'I' }));
     busy.state.running.set(2438, {});
     assert.equal((await releaseMergeOnce(busy, 2438, {}, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseMergeOnce(busy, 2438, {}, mergeDeps().deps)).body.notNow, true, '「いまはできない」の断り（#3026）');
     // Release Check の 🙋 待ちでない
     assert.equal((await releaseMergeOnce(ctxFor(epicItem({ hitl: false })), 2438, {}, mergeDeps().deps)).body.code, 'not-release-check');
+    assert.equal((await releaseMergeOnce(ctxFor(epicItem({ hitl: false })), 2438, {}, mergeDeps().deps)).body.notNow, undefined, '直す必要のある断りには付けない');
     // 二重押し: 1 回目の最中の 2 回目は断る
     let release;
     m = mergeDeps({ listIssueComments: () => new Promise((res) => { release = () => res(okComments()); }) });
@@ -237,6 +285,7 @@ test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通�
     const first = releaseMergeOnce(ctx, 2438, {}, m.deps);
     const second = await releaseMergeOnce(ctx, 2438, {}, m.deps);
     assert.equal(second.body.code, 'in-flight');
+    assert.equal(second.body.notNow, true);
     release();
     assert.equal((await first).status, 200);
     // Bot の権限で通らない → 理由を返して GitHub でのマージを頼む。EPIC は閉じない
@@ -367,6 +416,7 @@ test('releaseCloseOnce: PR を読み直して merged なら閉じる。材料が
     ({ ctx } = mk({ pr: 2479 }));
     ctx.state.running.set(2438, {});
     assert.equal((await releaseCloseOnce(ctx, 2438, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseCloseOnce(ctx, 2438, mergeDeps().deps)).body.notNow, true);
 });
 
 test('applyReleaseMergedEpics: Release Check でない EPIC は自動で閉じず「EPIC を閉じる」の材料を置く', async () => {

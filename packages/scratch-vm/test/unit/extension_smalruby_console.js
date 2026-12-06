@@ -103,6 +103,16 @@ test('inputInteger reads the answer as an integer, as Ruby to_i (#2612)', (t) =>
     t.end();
 });
 
+test('hasInteger tells whether toInteger finds digits (runtime check C5)', (t) => {
+    ['0', '41abc', '  -3', '４１', 'ー３', '\u3000７'].forEach((text) =>
+        t.ok(SmalrubyConsoleBlocks.hasInteger(text), text),
+    );
+    ['abc', '', ' ', '-', 'x1'].forEach((text) =>
+        t.notOk(SmalrubyConsoleBlocks.hasInteger(text), JSON.stringify(text)),
+    );
+    t.end();
+});
+
 test('inputInteger asks a question with no words and reports the integer', (t) => {
     const { runtime, blocks } = makeRuntime();
     const target = { visible: false, isStage: false };

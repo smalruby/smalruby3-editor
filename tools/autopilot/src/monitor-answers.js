@@ -19,7 +19,7 @@ const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
-    normalizeDelegateBody, planDelegate, normalizeDelegateInstruction, planMonitorInstructionPost,
+    normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
     normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage,
 } = require('./phases');
@@ -149,6 +149,12 @@ function readJsonPost(req, res, run) {
 const inFlight = new Set();
 
 /**
+ * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る）の code（#3026）。
+ * 応答に `notNow: true` を付け、失敗の一覧に載せない（monitor-actions.js の `isNotNowRefusal`）。
+ */
+const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight']);
+
+/**
  * 答えを 1 回受ける（HTTP を外したところ。テストはここを呼ぶ）。
  * @param {object} ctx { store, now, onProceed }
  * @param {object} body
@@ -164,7 +170,7 @@ async function answerOnce(ctx, body) {
         ctx.store.saveDrafts(n.issue, plan.drafts);
         return { status: 200, body: { issue: n.issue, saved: true, proceed: false, answered: plan.records.length, total: entry.questions.length } };
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding' } };
+    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', notNow: true } }; // 処理中の二度押し（#3026）
     inFlight.add(n.issue);
     try {
         const r = await ctx.onProceed(n.issue, entry, plan);
@@ -212,7 +218,7 @@ function registerQuestionsOnce(ctx, body) {
     const plan = planQuestionsRegistration(store.get(reg.issue), reg, {
         running: Boolean(state && state.running && state.running.has(reg.issue)),
     });
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue } };
+    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue, ...(plan.notNow ? { notNow: true } : {}) } };
     if (plan.action === 'set') {
         store.setQuestions(reg.issue, {
             phase: reg.phase, round: reg.round, reason: sanitizeForSurface(reg.reason || ''), questions: reg.questions,
@@ -278,7 +284,7 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
  */
 async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
     const { cfg, state, log } = ctx;
-    if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue } };
+    if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue, notNow: true } };
     const io = { ...defaultIo(), ...deps };
     const token = await io.botToken();
     const readToken = await io.readToken();
@@ -378,9 +384,17 @@ async function prNumberFor(item, issue, cfg, io) {
 async function delegateOnce(ctx, body, deps = {}) {
     const n = normalizeDelegateBody(body);
     if (!n.ok) return { status: 400, body: { error: n.error } };
-    const ins = normalizeDelegateInstruction(body);
-    if (!ins.ok) return { status: 400, body: { error: ins.error, code: 'bad-instruction', issue: n.issue } };
     const { state, log, cfg } = ctx;
+    // 断ったときは daemon のログに 1 行残し、トーストには何をすればよいかを日本語で返す（#2862）
+    const refuse = (status, code, error) => {
+        log(`#${n.issue}: delegate refused (${code}): ${error}`);
+        const body = { error, code, issue: n.issue, message: delegateRefusalMessage(code) };
+        // worker が走っている・処理中の二度押しは「いまはできない」の断り（失敗の一覧に載せない・#3026）
+        if (DELEGATE_NOT_NOW_CODES.has(code)) body.notNow = true;
+        return { status, body };
+    };
+    const ins = normalizeDelegateInstruction(body);
+    if (!ins.ok) return refuse(400, 'bad-instruction', ins.error);
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, n.issue);
     const q = state.answerStore ? state.answerStore.get(n.issue) : null;
@@ -389,18 +403,18 @@ async function delegateOnce(ctx, body, deps = {}) {
         openQuestions: Boolean(q && q.status === 'open'),
         pr: Boolean(item && item.prs && item.prs.length),
     });
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error, code: plan.code, issue: n.issue } };
+    if (!plan.ok) return refuse(plan.status, plan.code, plan.error);
     if (ins.instruction && plan.nextPhase !== 'address-review') {
-        return { status: 409, body: { error: 'instructions are only for address-review', code: 'no-instruction-phase', issue: n.issue } };
+        return refuse(409, 'no-instruction-phase', 'instructions are only for address-review');
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', code: 'in-flight', issue: n.issue } };
+    if (inFlight.has(n.issue)) return refuse(409, 'in-flight', 'already proceeding');
     inFlight.add(n.issue);
     try {
         let instruction = null;
         if (ins.instruction) {
             try {
                 const pr = await prNumberFor(item, n.issue, cfg, io);
-                if (!pr) return { status: 409, body: { error: 'no open PR', code: 'no-pr', issue: n.issue } };
+                if (!pr) return refuse(409, 'no-pr', 'no open PR');
                 const comments = await io.listIssueComments(cfg.repo, pr, await io.readToken());
                 const post = planMonitorInstructionPost(comments, ins.instruction);
                 if (post.action === 'post') {

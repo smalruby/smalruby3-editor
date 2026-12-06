@@ -14,6 +14,7 @@ const {
     expandHome,
     buildClaudeCommand,
     snapshotRunAssets,
+    runAssetsParentDir,
 } = require('../src/settings');
 
 /**
@@ -177,6 +178,21 @@ test('snapshotRunAssets: プロンプト一式と解決済み settings をコピ
     // スナップショットは元ディレクトリから独立（コピーであって symlink ではない）
     assert.ok(!fs.lstatSync(snap.promptDir).isSymbolicLink());
     fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('runAssetsParentDir: 既定は <repoRoot>/tmp（--add-dir の信頼の確認を出さない）、tmpdir 指定が優先', () => {
+    assert.equal(runAssetsParentDir('/app'), path.join('/app', 'tmp'));
+    assert.equal(runAssetsParentDir('/app', '/x/y'), '/x/y');
+});
+
+test('snapshotRunAssets: tmpdir を省くと <repoRoot>/tmp の下に作る', () => {
+    const repoRoot = path.resolve(__dirname, '..', '..', '..');
+    const fakeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ap-root-'));
+    fs.symlinkSync(path.join(repoRoot, 'tools'), path.join(fakeRoot, 'tools'));
+    const snap = snapshotRunAssets({ repoRoot: fakeRoot, settings: DEFAULT_SETTINGS });
+    assert.equal(path.dirname(snap.dir), path.join(fakeRoot, 'tmp'));
+    assert.match(path.basename(snap.dir), /^autopilot-run-/);
+    fs.rmSync(fakeRoot, { recursive: true, force: true });
 });
 
 test('usagePause: 既定はセッション 90 / 週間 95、部分上書きは既定とマージ（#1193）', () => {

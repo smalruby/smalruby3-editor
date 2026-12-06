@@ -15,9 +15,11 @@ const { promisify } = require('util');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
+    screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
+    normalizeIssueAuthorship,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
@@ -626,6 +628,32 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
 }
 
 /**
+ * Issue を書いた人と、本文の編集者を読む（GraphQL 1 回・#2901）。daemon が作業を始める直前にだけ呼ぶ
+ * （外部の人の Issue・外部の人が本文を書きかえた Issue で作業しないため）。編集は新しい 20 件まで
+ * （いまの本文を最後に書いた人が分かればよい）。`userContentEdits` は新しい順に並ぶので `first` で取る
+ * （`last` だと編集が 20 件を超えた Issue で古い 20 件を読み、最後の編集者を見落とす）。判断は phases.js の `issueTrustPlan`。
+ * @param {string} repo `owner/name`
+ * @param {number} issueNumber
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function}} [deps] テスト用
+ * @returns {Promise<{author:(object|null), edits:Array}|null>} Issue が無ければ null
+ */
+async function getIssueAuthorship(repo, issueNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = String(repo).split('/');
+    const n = Number(issueNumber);
+    if (!Number.isInteger(n) || n <= 0) throw new Error(`invalid issue number: ${issueNumber}`);
+    const actor = '__typename login ... on User{ databaseId } ... on Bot{ databaseId }';
+    const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issue(number:${n}){`
+        + `author{ ${actor} } userContentEdits(first:20){ nodes{ editedAt editor{ ${actor} } } } }}}`;
+    const out = await ghFn(['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`],
+        { token, caller: 'getIssueAuthorship' });
+    const res = JSON.parse(out);
+    const node = res && res.data && res.data.repository ? res.data.repository.issue : null;
+    return normalizeIssueAuthorship(node || null);
+}
+
+/**
  * REST の `parent_issue_url`（…/issues/<N>）から親 Issue の番号を取り出す（純粋）。
  * @param {string|null|undefined} url
  * @returns {number|null}
@@ -687,21 +715,91 @@ async function setPrDraft(repo, prNumber, action, token) {
  * @param {string} repo `owner/name`
  * @param {number} number Issue/PR 番号
  * @param {string} token
- * @returns {Array<{id: string, body: string}>}
+ * @param {{gh?:Function, resolvePermissions?:Function, log?:Function}} [deps] テスト用
+ * @returns {Array<{id: string, body: string, user: ({login:string, type:(string|null), id?:number}|null)}>}
+ *   信用する書き手のものだけ（{@link screenComments}・#2900）
  */
-async function listIssueComments(repo, number, token) {
-    const out = (await gh(
+async function listIssueComments(repo, number, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = String(await ghFn(
         ['api', '--paginate', `repos/${repo}/issues/${number}/comments`,
-            '--jq', '.[] | "\\(.id) \\(.body | @base64)"'],
+            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)\\t\\(.user.id // "")"'],
         { token, caller: 'listIssueComments' },
     )).trim();
     if (!out) return [];
-    return out.split('\n').filter(Boolean).map((line) => {
-        const sp = line.indexOf(' ');
-        const id = sp === -1 ? line : line.slice(0, sp);
-        const b64 = sp === -1 ? '' : line.slice(sp + 1);
-        return { id, body: Buffer.from(b64, 'base64').toString('utf8') };
+    const comments = out.split('\n').filter(Boolean).map((line) => {
+        const [id, login, type, b64, userId] = line.split('\t');
+        // 書いた人の数値の id も残す（Bot のなりすましを id でも防ぐ・isAutopilotBot）
+        const user = login ? { login, type: type || null, ...(/^\d+$/.test(userId || '') ? { id: Number(userId) } : {}) } : null;
+        return {
+            id,
+            body: Buffer.from(b64 || '', 'base64').toString('utf8'),
+            user,
+        };
     });
+    // 信用する書き手（autopilot の Bot・書きこみの権限がある人）のものだけを返す（#2900）。
+    // 目印は Bot のものだけを信じるので、ここを通ったものを読む関数は書いた人を気にしなくてよい
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, comments.map((c) => c.user), token);
+    const { kept, dropped } = screenComments(comments, permissions);
+    const line = untrustedLogLine(`#${number} comments`, dropped);
+    if (line) (deps.log || trustLog)(line);
+    return kept;
+}
+
+/**
+ * 権限の覚え（#2900）。loginKey → { permission, at }。daemon のメモリにだけ持つ（再起動で取り直す）。
+ * 同じ人に何度も問わない（`.claude/rules/autopilot/github-api.md`）。
+ */
+const permissionCache = new Map();
+
+/** 捨てた書きこみを daemon のログに出す先（daemon が {@link setTrustLog} で自分の log を渡す） */
+let trustLog = (m) => process.stderr.write(`[autopilot-daemon] ${m}\n`);
+
+/** 捨てた書きこみのログの出し先を決める（daemon の log・#2900） */
+function setTrustLog(fn) {
+    if (typeof fn === 'function') trustLog = fn;
+}
+
+/** GitHub の login の形（英数字とハイフン）。それ以外は問い合わせない（URL に入れるため） */
+const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+/**
+ * 1 人のリポジトリの権限（REST `collaborators/{login}/permission`・#2900）。
+ * `admin` / `maintain` / `write` / `triage` / `read` / `none` のどれか。取れなければ null（信用しない側）。
+ */
+async function getRepoPermission(repo, login, token, deps = {}) {
+    if (!LOGIN_RE.test(String(login || ''))) return null;
+    const ghFn = deps.gh || gh;
+    try {
+        const out = await ghFn(['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission'],
+            { token, caller: 'getRepoPermission' });
+        const p = String(out || '').trim().toLowerCase();
+        return p || null;
+    } catch {
+        // 協力者でない人は 404 になる。権限が無いとみなす（信用しない）
+        return null;
+    }
+}
+
+/**
+ * 書いた人たちの権限を、覚えを使って引く（#2900）。判断は phases.js（`permissionLoginsFor` /
+ * `permissionCachePlan`）、ここは問い合わせと覚えだけ。
+ * @param {string} repo
+ * @param {Array<{login?:string}|null>} users
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function, now?:Function, cache?:Map}} [deps]
+ * @returns {Promise<Object<string,(string|null)>>} login → 権限
+ */
+async function resolvePermissions(repo, users, token, deps = {}) {
+    const cache = deps.cache || permissionCache;
+    const now = (deps.now || Date.now)();
+    const { known, fetch } = permissionCachePlan(permissionLoginsFor(users), cache, now);
+    for (const login of fetch) {
+        const permission = await getRepoPermission(repo, login, token, deps);
+        cache.set(loginKey(login), { permission, at: now });
+        known[login] = permission;
+    }
+    return known;
 }
 
 /**
@@ -934,6 +1032,49 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         for (const n of chunk) {
             const node = repoData[`i${n}`];
             if (node) out[n] = normalizeBoardEnrichment(node);
+        }
+    }
+    return out;
+}
+
+/**
+ * 🙋 の付いた item の Issue と open PR の timeline（🙋 を付けた時刻・コメント・レビュー）を読む（#2719）。
+ * 「答えたのに 🙋 が付いたまま」をモニターで知らせるための材料で、判定は phases.js の hitlAnsweredAfter。
+ * 表示専用の読み取りなので、ボードと同じトークン（boardToken）で、alias で 20 件ずつ 1 回の GraphQL にまとめる
+ * （`.claude/rules/autopilot/github-api.md` の 2.）。timeline は直近 30 件だけ（🙋 が見つからなければ知らせない）。
+ * @param {string} repo `owner/name`
+ * @param {Array<{issue:number, pr:(number|null)}>} targets phases.js の selectHitlActivityTargets
+ * @param {string} token
+ * @param {{gh?:Function}} [deps]
+ * @returns {Promise<Object<number, {issue:(object|null), pr:(object|null)}>>}
+ */
+async function getHitlActivity(repo, targets, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    const out = {};
+    const list = (targets || []).filter((t) => t && Number.isInteger(t.issue));
+    const author = 'author{ __typename login }';
+    const issueItems = 'labels(first:30){nodes{name}} timelineItems(last:30,itemTypes:[LABELED_EVENT,ISSUE_COMMENT]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} } ... on IssueComment{ createdAt url ' + author + ' } }}';
+    const prItems = 'labels(first:30){nodes{name}} timelineItems(last:30,itemTypes:[LABELED_EVENT,ISSUE_COMMENT,PULL_REQUEST_REVIEW]){nodes{ __typename '
+        + '... on LabeledEvent{ createdAt label{name} } ... on IssueComment{ createdAt url ' + author + ' } '
+        + '... on PullRequestReview{ submittedAt state url ' + author + ' } }}';
+    for (let i = 0; i < list.length; i += 20) {
+        const chunk = list.slice(i, i + 20);
+        const fields = chunk.map((t) => `i${t.issue}: issue(number:${t.issue}){ ${issueItems} }`
+            + (Number.isInteger(t.pr) ? ` p${t.issue}: pullRequest(number:${t.pr}){ ${prItems} }` : '')).join(' ');
+        const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
+        const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlActivity' }));
+        const repoData = (res.data && res.data.repository) || {};
+        // 書きこみの権限がある人のコメント・レビューだけを「人間が答えた」とみなす（#2900）
+        const authors = Object.values(repoData).flatMap((n) => ((n && n.timelineItems && n.timelineItems.nodes) || [])
+            .map((x) => x && x.author && x.author.__typename === 'User' ? x.author : null));
+        const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, authors, token);
+        for (const t of chunk) {
+            out[t.issue] = {
+                issue: normalizeHitlTimeline(repoData[`i${t.issue}`] || null, permissions),
+                pr: Number.isInteger(t.pr) ? normalizeHitlTimeline(repoData[`p${t.issue}`] || null, permissions) : null,
+            };
         }
     }
     return out;
@@ -1237,8 +1378,12 @@ module.exports = {
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,
     listIssueComments,
+    getRepoPermission,
+    getIssueAuthorship,
+    resolvePermissions,
+    setTrustLog,
     postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

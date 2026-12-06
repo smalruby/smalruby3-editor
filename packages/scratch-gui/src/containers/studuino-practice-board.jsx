@@ -6,16 +6,20 @@
 //     出ているときは、その左に並べて重ならないようにする。ステージの列の下（スプライトの情報）はヒントが指すので使わない。
 //   - コードのタブと Ruby のタブだけで出す（コスチューム・音のタブではエディタの道具に重なるため出さない）。
 //     小さい画面（MobileGui）には置かない（gui.jsx の desktop の木にだけ置く）。
+//   - Studuino モードでは出さない。Studuino モードの練習用の基板（入出力の設定で割り当てた部品だけ・#2355）は、
+//     右の列にステージの代わりに出す（components/studuino-right-column/・#3103）。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { connect } from 'react-redux';
 import StuduinoPracticeBoard from '../components/studuino-practice-board/studuino-practice-board.jsx';
+import { EXTENSION_ID, getExtension, STUDUINO_MODE_STATE_EVENT } from '../lib/studuino-practice-state';
 import { BLOCKS_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab';
 import { getCurrentChallenge } from '../reducers/lesson-mode';
+import { isStuduinoMode } from '../reducers/studuino-mode';
 
 export const STATE_EVENT = 'STUDUINO_PRACTICE_BOARD_STATE';
-export const EXTENSION_ID = 'smalrubotS1';
+export { EXTENSION_ID, STUDUINO_MODE_STATE_EVENT };
 export const OPEN_STORAGE_KEY = 'smalruby:studuinoPracticeBoardOpen';
 // タッチセンサーの値（Studuino のタッチセンサーは押すと 0、はなすと 1）
 export const TOUCH_PRESSED_VALUE = 0;
@@ -65,9 +69,6 @@ export const measureBoardPosition = () => {
     return { top, right: Math.round(window.innerWidth - left + GAP) };
 };
 
-const getExtension = (vm) =>
-    (vm && vm.runtime && vm.runtime.peripheralExtensions && vm.runtime.peripheralExtensions[EXTENSION_ID]) || null;
-
 const initialState = (vm) => {
     if (!vm || !vm.runtime) return null;
     const ext = getExtension(vm);
@@ -75,7 +76,7 @@ const initialState = (vm) => {
     return vm.runtime.studuinoPracticeBoardState || null;
 };
 
-const StuduinoPracticeBoardContainer = ({ editorVisible = true, partnerKey = null, vm }) => {
+const StuduinoPracticeBoardContainer = ({ editorVisible = true, partnerKey = null, studuinoMode = false, vm }) => {
     const [boardState, setBoardState] = useState(() => initialState(vm));
     const [open, setOpen] = useState(loadOpen);
     const [position, setPosition] = useState(null);
@@ -106,7 +107,8 @@ const StuduinoPracticeBoardContainer = ({ editorVisible = true, partnerKey = nul
         if (boardState.sensors && boardState.sensors.A2 === 0) setSensor('A2', TOUCH_RELEASED_VALUE);
     }, [boardState, setSensor]);
 
-    const visible = Boolean(boardState && editorVisible);
+    // Studuino モードの練習用の基板は右の列に出す（#3103）
+    const visible = Boolean(!studuinoMode && boardState && editorVisible);
 
     // 置く場所（ステージの大きさ・窓の大きさ・練習相手のパネルが出る/たたむで測り直す）
     useEffect(() => {
@@ -164,6 +166,8 @@ StuduinoPracticeBoardContainer.propTypes = {
     editorVisible: PropTypes.bool,
     // 練習相手のパネルが変わったら置く場所を測り直すためのキー（いまのチャレンジの id。相手がいなければ null）
     partnerKey: PropTypes.string,
+    // Studuino モードか（Studuino モードでは出さない。練習用の基板は右の列に出る）
+    studuinoMode: PropTypes.bool,
     vm: PropTypes.object,
 };
 
@@ -175,6 +179,7 @@ const mapStateToProps = (state) => {
         editorVisible:
             (tab === BLOCKS_TAB_INDEX || tab === RUBY_TAB_INDEX) && !mode.isFullScreen && !mode.isPlayerOnly,
         partnerKey: current && current.challenge.partner ? current.challenge.id : null,
+        studuinoMode: isStuduinoMode(state),
         vm: state.scratchGui.vm,
     };
 };

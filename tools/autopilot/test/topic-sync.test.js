@@ -88,6 +88,9 @@ test('topicSyncPlan: 競合 → resolve、取り込む PR の CI のあと → m
     assert.equal(plan({ topicPr: null, syncPr: sync({ statusCheckRollup: [{ name: 'lint', status: 'QUEUED' }] }) }), 'wait');
     assert.equal(plan({ topicPr: null, syncPr: sync({ statusCheckRollup: [{ ...ok('lint'), conclusion: 'FAILURE' }] }) }), 'hitl');
     assert.equal(plan({ topicPr: null, syncPr: sync({ mergeable: 'CONFLICTING' }) }), 'hitl');
+    // チェックが 0 件（Actions が起動していない）→ 時間がたってもマージしない（#2838）
+    assert.equal(plan({ topicPr: null, syncPr: sync({ statusCheckRollup: [] }) }), 'wait');
+    assert.equal(ep.topicSyncPlan({ topicPr: null, syncPr: sync({ statusCheckRollup: [] }) }).reason, 'CI がまだ起動していません');
     // 人間がもうマージした → 取り込む PR は見ない
     assert.equal(plan({ topicPr: null, syncPr: sync({ state: 'MERGED' }) }), 'none');
 });
