@@ -149,9 +149,6 @@ export default {
     'gui.smalrubotFirmware.macSetupLink': 'Mac App Storeで開く',
     'gui.smalrubotFirmware.macSetupInstruction': 'アプリの説明に従ってインストール・セットアップを行ってください。',
     'gui.smalrubotFirmware.macSetupProceed': 'セットアップ完了、書きこみに進む',
-    'gui.connection.error.flashFirmwareButton': 'ファームウェア書きこみ',
-    'gui.connection.error.flashFirmwareHint':
-        'Studuino モードで書きこんだあとは、パソコンから操作するためのプログラム（ファームウェア）を書きもどしてください（［ファームウェア書きこみ］）。',
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラス管理',
