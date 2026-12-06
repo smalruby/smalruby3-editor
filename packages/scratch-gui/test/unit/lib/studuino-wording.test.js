@@ -50,11 +50,17 @@ describe('Studuino mode wording', () => {
         expect(left).toEqual([]);
     });
 
-    test('the practice board of the Studuino mode has the same title as the normal one and a one-line note', () => {
+    test('the practice board of the Studuino mode has the same title as the normal one', () => {
         expect(ja['gui.studuinoModePracticeBoard.title']).toBe('練習用の基板');
         expect(jaHira['gui.studuinoModePracticeBoard.title']).toBe('れんしゅうようのきばん');
-        expect(ja['gui.studuinoModePracticeBoard.note']).toBe('［旗のスクリプトを試す］で試せます。');
-        expect(jaHira['gui.studuinoModePracticeBoard.note']).toBe('［はたのスクリプトをためす］でためせます。');
+    });
+
+    test('the green flag tries on the practice board; the button next to it writes (#3097)', () => {
+        expect(ja['gui.studuinoModePracticeBoard.note']).toBeUndefined();
+        expect(ja['gui.studuinoModePracticeBoard.try']).toBeUndefined();
+        expect(ja['gui.studuinoMode.flagChip']).toBeUndefined();
+        expect(ja['gui.studuinoMode.writeButton']).toBe('Studuino に書きこむ');
+        expect(jaHira['gui.studuinoMode.writeButton']).toBe('スタディーノにかきこむ');
     });
 
     test('the practice board titles are short (#3091)', () => {

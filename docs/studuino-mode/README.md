@@ -85,7 +85,7 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
     保存されてしまうため。すでに Studuino モードの作品を開いたときは 2 つとも出し、「つないで動かす」で通常モードに戻れる。
     「入出力を確かめる」「入出力の設定」はどちらでも出す。
 
-  ![書きこんで動かすときのメニューと、旗の横の札](screenshots/0501-menu-write-and-run-1300x600.png)
+  ![書きこんで動かすときのメニューと、旗の右の書きこみのボタン](screenshots/0501-menu-write-and-run-1300x600.png)
 
   ![つないで動かすときのメニュー](screenshots/0502-menu-run-while-connected-1300x600.png)
 
@@ -95,7 +95,7 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 - モードは VM の設定（`extensionStorage` の `mode`）にあり、作品に保存される。作品を読みこんで `mode` が
   `studuino` なら、そのモードで開く。そのとき拡張機能を読みこんでいなければ GUI が読みこむ（メニューを出すため）。
 - GUI で「いま Studuino モードか」は redux の selector `isStuduinoMode(state)`（`reducers/studuino-mode.js`）で
-  判定する。緑の旗＝書きこみ・停止＝中断（書きこみの体験）もこれを見る。
+  判定する。旗・停止の右の「Studuino に書きこむ」のボタン（書きこみの体験）もこれを見る。
 - 第 1 弾では、モードを切り替えるときに使えないブロックの検査・確認のダイアログはまだ無い（使えないブロックの印と
   モード切替の確認で足す）。パレットの切り替えだけを行う。
 - モードに入った直後に、**入出力の設定**（ポートの設定のモーダル）を自動で 1 回開く。
@@ -284,7 +284,7 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
   選んだ形で並べる（予約したサーボモーターを動かすブロックはポートを持たないので、そのまま並べる）。
 - パレットに並べるときの値: DC モーターの速さ 100（ライブラリの 0〜255）、サーボモーター 90 度、ブザー 440 Hz、
   向き = 正転、止め方 = ブレーキ、LED = オン、秒 = 1。
-- **ブラウザで動かすと、Studuino モードの練習用の基板が動く**（S16。下の「練習用の基板で試す」）。緑の旗は書きこみのまま（S13）。
+- **ブラウザで動かすと、Studuino モードの練習用の基板が動く**（S16。下の「練習用の基板で試す」）。緑の旗はブラウザで試すだけで、書きこみは旗の右のボタン（下の「緑の旗と停止」）。
 - 加速度センサー（I2C・A4/A5）・カラーセンサー・赤外線リモコンは第 1 弾では扱わない。
 
 ### 標準のブロック（Scratch のブロックをそのまま使う）
@@ -391,7 +391,7 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 | `menu-smalrubot-s1-mode-normal` | メニューの「つないで動かす」（中の `role="menuitemradio"` に `aria-checked`） |
 | `menu-smalrubot-s1-mode-studuino` | メニューの「書きこんで動かす」（同上） |
 | `menu-smalrubot-s1-mode-chip` | メニューバーの「アーテックロボ」の横の、いまの使い方の札 |
-| `studuino-flag-chip` | 書きこんで動かすときだけ出る、旗の横の「旗で Studuino に書きこむ」の札 |
+| `studuino-write-button` | 書きこんで動かすときだけ出る、旗・停止の右の「Studuino に書きこむ」のボタン（押すと書きこみのモーダルを開く） |
 | `menu-smalrubot-s1-port-settings` | メニューの「入出力の設定」（通常モードでは「入出力を確かめる」） |
 | `studuino-port-settings-modal` | モーダルの本文 |
 | `studuino-port-settings-port-<ポート>` | ポートの枠（ポートは小文字。例 `-d9`・`-a6`）。`data-part` に部品のキー（つながないは空）。Studuino モードではボタン（`aria-expanded`） |
@@ -821,7 +821,7 @@ Content-Type: application/json
 
 ### 書きこむ
 
-1 つのボタン → 1 つのモーダルで、**検査 → hex を作る → 書きこむ** の進み具合を出す。
+旗の右の「Studuino に書きこむ」の 1 つのボタン → 1 つのモーダルで、**検査 → hex を作る → 書きこむ** の進み具合を出す。
 
 1. **検査**（ブラウザ）: 「旗が押されたとき」が 1 つだけか（M4）、使えないブロックが無いか（M6）。
    だめならモーダルに理由と［ブロックを見る］を出して止める。
@@ -835,10 +835,11 @@ Content-Type: application/json
 
 #### 実装（#2219）
 
-- 緑の旗（`containers/controls.jsx`）でモーダル（`containers/studuino-write-modal.jsx` / `components/studuino-write-modal/`）を開き、
+- 旗の右の「Studuino に書きこむ」（`components/studuino-write-button/`）で、Ruby の変更をブロックにしてから（緑の旗と同じ下ごしらえ）
+  ブラウザで動いているスクリプトを止め、モーダル（`containers/studuino-write-modal.jsx` / `components/studuino-write-modal/`）を開き、
   **検査**（`buildStuduinoIrFromVm`）→ **hex を作る**（`lib/studuino-compile.js` の `compileStuduinoIr`）まで自動で進む。
   hex ができたら［書きこむ］を押す（Web Serial のポートを選ぶ `navigator.serial.requestPort` は、利用者が押したその場でしか呼べないため、
-  緑の旗から hex を作るまでの待ちのあとにもう 1 回押してもらう）。書きこみは `FirmwareFlasher.flashHexText`（ファームウェアと同じ STK500v1）。
+  書きこみのボタンから hex を作るまでの待ちのあとにもう 1 回押してもらう）。書きこみは `FirmwareFlasher.flashHexText`（ファームウェアと同じ STK500v1）。
 - 進み具合は 3 つの段階（調べる・作る・書きこむ）の印と、書きこみの %（`lib/studuino-write-steps.js`）。
   - 段階の印は、接続の画面の**番号の丸**（`.help-step-number` と同じ 2rem の丸。濃い緑に白い番号。まだの段階は薄い紫の地に本文の色の番号）。
     終わったら緑の丸に ✓、失敗したら**オレンジ**（`$error-primary`）の丸に !、いまの段階は紫の輪が回る。
@@ -847,7 +848,7 @@ Content-Type: application/json
   - 段階の下に、接続の画面の**進み具合の点**（`.dots-holder`。進行中は紫、全部終わったら緑、失敗したらオレンジ）。
   - 下のボタンの段は ［閉じる］ と、止まったときの主ボタン（［ブロックを見る］か［もう一度］）。
     hex を作っている途中と書きこみの途中は、［閉じる］の場所に **［中断する］**（`studuino-write-abort`）を出す
-    （モーダルがステージの停止をおおうため）。押すと止め、「止めました」と知らせて［閉じる］にもどす
+    （書きこみの中断はこのボタンだけ。ステージの停止は練習用の基板を止めるだけ）。押すと止め、「止めました」と知らせて［閉じる］にもどす
     （書きこみの途中で止めたときは、もう一度書きこむかファームウェアを書きもどすように知らせる）。
   - 幅は 480px（機器との接続の画面と同じ）。押せるものは 44px 以上。本文は画面の高さに合わせてスクロールする（授業 PC の 1300×600 で一覧が出ても下のボタンまで届く）。
 
@@ -857,14 +858,14 @@ Content-Type: application/json
 - 失敗の言葉は Lambda の `error`（と `reason: flash_overflow`）ごと（`studuinoCompileErrorMessageId`・`gui.studuinoWrite.error.*`）。
   フラッシュに入らない（`flash_overflow`）ときは、上限が分かるように「Studuino は 16KB で、プログラムに使えるのは 15.5KB まで」と出す
   （16KB のうち 0.5KB をブートローダが使う。Lambda は 15872 バイトとくらべる）。
-- 中断（［中断する］・開く前の停止）は、hex を作っている途中なら `fetch` を止め、書きこみの途中ならページの書きこみの間で止める。
+- 中断（［中断する］）は、hex を作っている途中なら `fetch` を止め、書きこみの途中ならページの書きこみの間で止める。
 - モーダルの下に、ライブラリ（GPL）のソースの入手先（アーテック社の配布元）・スモウルビーのソース・
   ［このプログラムの C++ を保存する］（Lambda が返した `source` を `studuino_program.ino` で保存）・商標の表記を出す。
 - API の場所は webpack で埋めこむ `STUDUINO_COMPILE_ENDPOINT`（`.env`・GitHub Actions）。無いときは「ここでは書きこめません」。
 - data-testid: `studuino-write-modal`（本文）、`studuino-write-step-check` / `-compile` / `-write`（`data-status` に todo・doing・done・failed）、
   `studuino-write-step-number`（番号の丸）、`studuino-write-dots` / `studuino-write-dot`（進み具合の点。`data-status`）、
   `studuino-write-message`、`studuino-write-write` / `-retry` / `-show-blocks` / `-close` / `-abort` / `-save-source`、`studuino-write-license`。
-- MobileGui の緑の旗（`mobile-top-bar` / `mobile-side-rail`）は、Studuino モードの書きこみにつないでいない（Web Serial が無いため）。
+- MobileGui（狭い画面・`useIsNarrowScreen`）には書きこみのボタンを出さない（Web Serial が無いため）。MobileGui の旗（`mobile-top-bar` / `mobile-side-rail`）は、ほかの画面と同じく練習用の基板で試すだけ。
 
 #### 警告と止めた理由の一覧（#2353・S7・S17）
 
@@ -888,7 +889,7 @@ Content-Type: application/json
   ![使われない旗のスクリプトへ移ったところ](screenshots/0202-write-notice-jump-to-block-1366x900.png)
 - 一覧を集める判断は `lib/studuino-write-steps.js` の `writeNotices`（純粋関数）。移る・色をつけるのは
   `lib/studuino-block-marks.js` の `jumpToBlock(vm, where, { highlight: true })`（「使えないブロックが n 個あります」と同じ仕組み）。
-- 警告の一覧は独立のポップアップにせず、書きこみのモーダルの中に出す（緑の旗を押すと必ず開くので、警告を見のがさない。
+- 警告の一覧は独立のポップアップにせず、書きこみのモーダルの中に出す（書きこむときに必ず開くので、警告を見のがさない。
   作りも 1 つで済む）。
 - data-testid: `studuino-write-notices`（一覧）、`studuino-write-notice-<番号>`（項目のボタン。`data-kind` と `data-reason` を持つ）。
 
@@ -899,9 +900,9 @@ Content-Type: application/json
 
 ![Studuino モードの練習用の基板](screenshots/0401-practice-board.png)
 
-- **動かし方**: ブロックやスクリプトをクリックしたとき（通常の Scratch と同じ）と、パネルの［旗のスクリプトを試す］。
-  ［旗のスクリプトを試す］は、緑の旗と同じく Ruby の変更をブロックにしてから、旗のスクリプトをブラウザで動かす
-  （書きこみはしない）。止めるのはステージの停止（書きこみの中断と同じボタン）。
+- **動かし方**: ステージの**緑の旗**と、ブロックやスクリプトをクリックしたとき（通常の Scratch と同じ）。
+  緑の旗は、Ruby の変更をブロックにしてから旗のスクリプトをブラウザで動かす（書きこみはしない）。止めるのはステージの停止。
+  パネルには試すためのボタンを置かない（緑の旗と同じ働きになるため）。
 - **センサー**: 光・音・赤外線センサー（フォトリフレクタ）・温度はスライダー（0〜1023）、タッチセンサー・ボタンは
   ［押す］を押しているあいだ「押した」（値のブロックは真）。はじめは 0・押していない。
 - **仕事を行う部分**: LED のオン/オフ、DC モーターの向き（正転・逆転・ブレーキ・惰性）と速さ（ライブラリの 0〜255）、
@@ -916,8 +917,6 @@ Content-Type: application/json
   状態を部品名の下の行に右寄せで回す（1 行に入るときは 1 行のまま）。LED とブザーは入出力の設定と同じ線の絵
   （点いている LED は橙、鳴っているブザーは正転と同じ色）。センサーの名前の前にも同じ部品の絵を出す。
 - パネルの題は通常モードのパネルと同じ「練習用の基板」（ひらがなは「れんしゅうようのきばん」）。1300×600 でも 1 行に収まる。
-- 説明は 1 行だけ: 「［旗のスクリプトを試す］で試せます。」（ひらがなは「［はたのスクリプトをためす］でためせます。」）。
-  緑の旗で書きこむことは、旗の横の札（「旗で Studuino に書きこむ」）が伝えるので、ここには書かない。
 - レッスンの「できた！」とヒントの吹き出しは、通常モードのパネルと同じく、このパネル（とひらくボタン）を避ける
   （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
 - **停止**で LED・ブザーを消し、DC モーターを止める（サーボの角度は残す）。
@@ -936,7 +935,6 @@ Content-Type: application/json
 | data-testid | 要素 |
 |---|---|
 | `studuino-mode-practice-board` | パネル |
-| `studuino-mode-practice-board-try` | ［旗のスクリプトを試す］ |
 | `studuino-mode-practice-board-close` / `-open` | たたむ / ひらく |
 | `studuino-mode-practice-board-sensor-<ポート>` | センサーのスライダー（ポートは大文字。例 `-A6`） |
 | `studuino-mode-practice-board-motor-<ポート>-icon` | DC モーターの絵（`data-icon` は `normal` / `reverse` / `stop`） |
@@ -949,17 +947,22 @@ Content-Type: application/json
 
 ### 緑の旗と停止
 
-Studuino モードでは、ステージの緑の旗・停止を書きこみに使う（ブラウザで試すのは練習用の基板の［旗のスクリプトを試す］）:
+Studuino モードでも、ステージの緑の旗・停止は**通常モード（Scratch）と同じ**で、練習用の基板で試すために使う。
+Studuino への書きこみは、旗・停止の右の **「Studuino に書きこむ」のボタン** で始める（#3097）。
 
-- **緑の旗 = 書きこみ**（上のモーダルを開いて始める）。コースでは「旗を押して試す」と教えているので、
-  Studuino モードのあいだだけ、旗・止めるの右に **「旗で Studuino に書きこむ」の札** を出す
-  （`components/studuino-flag-chip/`。白い地・緑（`$extensions-tertiary`）の 2px の枠・本文の色の太字。
-  触れると「［旗のスクリプトを試す］で試せる」ことを吹き出しで伝える）。ステージが小さいときは札が縮み、
-  文の終わりを「…」にする。旗の動き（書きこみ）は変えない（旗の下のプログラムが Studuino で動くので筋が通る）。
+- **緑の旗 = 練習用の基板で試す**（旗のスクリプトをブラウザで動かす）。書きこみのモーダルは開かない。
+- **停止 = 練習用の基板を止める**（通常の停止）。書きこみの中断は、モーダルの **［中断する］** で行う（上の「書きこみ」）。
+- **「Studuino に書きこむ」**（`components/studuino-write-button/`。`stage-header.jsx` にマーカーつきで置く）は、
+  Studuino モードのあいだだけ、旗・止めるの右に出す。押すと、Ruby の変更をブロックにしてから（緑の旗と同じ下ごしらえ）、
+  ブラウザで動いているスクリプトを止めて、書きこみのモーダルを開く。書きこみのあいだ、ブラウザではスクリプトを動かさない
+  （ブロックを光らせない）。見た目は前の札の形をそのまま押せるボタンにしたもの（白い地・緑（`$extensions-tertiary`）の 2px の枠・
+  本文の色の太字・丸い形。ホバーとフォーカスで薄い緑の地）。触れると「緑の旗は練習用の基板で試す」ことを吹き出しで伝える。
+  ステージが小さいときはボタンが縮み、文の終わりを「…」にする。狭い画面（MobileGui）には出さない（Web Serial が無いため）。
   見た目は上のメニューのスクリーンショット（`0501`）の右に写っている。
-
-- **停止 = 書きこみの中断**（モーダルを開く前の話。hex を作っている途中なら待つのをやめ、書きこみの途中なら書きこみを止める）。
-  モーダルを開いたあとは、モーダルがステージの停止をおおうので、モーダルの下の **［中断する］** で止める（上の「書きこみ」）
+- はじめは「緑の旗 = 書きこみ・停止 = 中断」（決定 S13）にしていたが、リリースの確認で改めた。緑の旗を押すと書きこみのモーダルが
+  開くのと同時に、ブラウザでもプログラムが動いて見え、書きこむことと試すことが 1 つのボタンに混ざっていたため。
+  緑の旗はいつでも「試す」にそろえ、書きこみは名前の付いた別のボタンにした（練習用の基板の［旗のスクリプトを試す］は、
+  緑の旗と同じ働きになるので無くした）。
 
 書きこみを途中で止めた基板は、もう一度書きこむか、ファームウェアに戻せば使える。
 
@@ -1067,7 +1070,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/containers/blocks.jsx` — Studuino モードのパレットの絞り込みと、先頭の「アーテックロボ」のカテゴリ（［入出力の設定］ボタン）（マーカーつき）
 - `packages/scratch-gui/src/components/menu-bar/menu-bar.jsx` — アーテックロボのメニューと、使い方の切り替え（マーカーつき）
 - `packages/scratch-gui/src/components/studuino-mode-menu/` — メニューの「つないで動かす／書きこんで動かす」の 2 択・入出力の設定と、メニューバーの札
-- `packages/scratch-gui/src/components/studuino-flag-chip/` — 旗の横の「旗で Studuino に書きこむ」の札（`stage-header.jsx` にマーカーつきで置く）
+- `packages/scratch-gui/src/components/studuino-write-button/` — 旗・停止の右の「Studuino に書きこむ」のボタン（`stage-header.jsx` にマーカーつきで置く）
 - `packages/scratch-gui/src/lib/studuino-mode-check.js` — 使えないブロックの判断・切り替えてよいか（純粋関数）
 - `packages/scratch-gui/src/lib/studuino-block-marks.js` — ブロックの印・そのブロックへ移る（ワークスペースを触る）
 - `packages/scratch-gui/src/containers/studuino-unusable-blocks.jsx` — 印と「使えないブロックが n 個あります」（通常モードで［使えないブロックを見る］から移ったときも）
@@ -1076,7 +1079,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/containers/studuino-japanese-guard.jsx` — 日本語モードと重なったら知らせて日本語モードをやめる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックをブラウザで動かす関数（`PRACTICE_HANDLERS`）
-- `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` / `src/containers/studuino-practice-board.jsx` — Studuino モードの練習用の基板のパネルと［旗のスクリプトを試す］
+- `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` / `src/containers/studuino-practice-board.jsx` — Studuino モードの練習用の基板のパネル
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings.js` — 状態とポートの設定（保存の形・読みこみの直し・`runtime.extensionStorage` の読み書き・イベント `STUDUINO_SETTINGS_CHANGED`）
 - `packages/scratch-vm/src/serialization/sb3.js` / `src/engine/runtime.js` — `extensionStorage` の保存・読みこみ（マーカーつき）
 - `packages/scratch-gui/src/lib/studuino-ir/build-studuino-ir.js` — ブロックから構文木を作る（純粋関数。エラーの理由の一覧）

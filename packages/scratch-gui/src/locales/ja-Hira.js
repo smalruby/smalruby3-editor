@@ -25,9 +25,9 @@ export default {
     'gui.menuBar.smalrubotS1.modeNormalDescription': 'パソコンと USB でつないだまま、ブロックでうごかす',
     'gui.menuBar.smalrubotS1.modeStuduino': 'かきこんでうごかす',
     'gui.menuBar.smalrubotS1.modeStuduinoDescription': 'スタディーノにかきこみ、USB をぬいてもうごく',
-    'gui.studuinoMode.flagChip': 'はたでスタディーノにかきこむ',
-    'gui.studuinoMode.flagChipTitle':
-        '「かきこんでうごかす」では、みどりのはたでスタディーノにかきこみます。ここでためすときは、れんしゅうようのきばんの［はたのスクリプトをためす］をつかいます。',
+    'gui.studuinoMode.writeButton': 'スタディーノにかきこむ',
+    'gui.studuinoMode.writeButtonTitle':
+        'プログラムをスタディーノにかきこみます。みどりのはたは、ここでれんしゅうようのきばんをつかってためします。',
     'gui.studuinoMode.categoryName': 'アーテックロボ',
     'gui.studuinoMode.portSettingsButton': 'にゅうしゅつりょくのせってい',
     'gui.studuinoMode.unusableBlocks': 'つかえないブロックが {count} こあります',
@@ -2279,8 +2279,6 @@ export default {
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}ど',
     'gui.studuinoModePracticeBoard.title': 'れんしゅうようのきばん',
-    'gui.studuinoModePracticeBoard.note': '［はたのスクリプトをためす］でためせます。',
-    'gui.studuinoModePracticeBoard.try': 'はたのスクリプトをためす',
     'gui.studuinoModePracticeBoard.empty': 'にゅうしゅつりょくのせっていでぶひんをえらぶと、ここにでます。',
     'gui.studuinoModePracticeBoard.close': 'れんしゅうようのきばんをたたむ',
     'gui.studuinoModePracticeBoard.open': 'れんしゅうようのきばん',
