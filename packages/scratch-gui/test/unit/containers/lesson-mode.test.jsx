@@ -52,6 +52,7 @@ const baseProps = () => ({
     onMissPartQuiz: jest.fn(),
     onShowCompleted: jest.fn(),
     onOpenChallenge: jest.fn(),
+    onOpenStuduinoLessonGuard: jest.fn(),
     onSetRole: jest.fn(),
     onRequestNewProject: jest.fn(),
     onShowHint: jest.fn(),

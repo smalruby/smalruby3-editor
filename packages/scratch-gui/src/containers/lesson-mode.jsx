@@ -534,7 +534,8 @@ LessonMode.propTypes = {
     // 「どこでしょう？」のクイズでまちがえた（1 回もまちがえずに答えたら、レッスンを飛ばせる）
     onMissPartQuiz: PropTypes.func.isRequired,
     onOpenChallenge: PropTypes.func.isRequired,
-    onOpenStuduinoLessonGuard: PropTypes.func,
+    // 計測と制御のコースを Studuino モードのまま始めようとしたときの確かめを開く（#3094）
+    onOpenStuduinoLessonGuard: PropTypes.func.isRequired,
     // いまのチャレンジの役を選びなおす（始めなおさない役の変更・#2062）
     onSetRole: PropTypes.func.isRequired,
     onRequestNewProject: PropTypes.func.isRequired,
