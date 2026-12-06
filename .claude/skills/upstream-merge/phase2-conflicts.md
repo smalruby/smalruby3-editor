@@ -34,6 +34,20 @@ upstream が追加した新しいファイルや、revert 対象外のファイ�
 
 ---
 
+## 意図した乖離（ADR）を先に読む
+
+upstream の方針を Smalruby で変えたものは、頭に `- Upstream:` の行がある ADR に理由が残っている
+（`.claude/rules/working-practices.md`）。コンフリクトを解く前に一覧を見て、そのファイルを upstream に戻さない。
+
+```bash
+grep -l '^- Upstream:' docs/adr/*.md | xargs grep -H '^- Upstream:'
+```
+
+ADR の決定が upstream の変更で成り立たなくなったら（しくみの作りが変わった・ファイルが消えた）、
+勝手にどちらかへ寄せず、ADR の見直しとして人間に相談する。
+
+---
+
 ## Known Conflicts 一覧
 
 以下のファイルは upstream merge 時にほぼ毎回コンフリクトが発生する。

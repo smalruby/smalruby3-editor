@@ -75,6 +75,10 @@ tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smal
   （`packages/scratch-gui/src/locales/`。`en.js` も省略しない・`.claude/rules/scratch-gui/development.md`
   の i18n 節）。コミット前に `git diff -U0 -- packages/scratch-gui/src/locales/` で同じキーが
   3 ファイルに揃っているか確かめる。
+- **upstream の方針を変えるなら ADR を同じ PR に入れる**（`.claude/rules/working-practices.md` の
+  「upstream からの方針変更は、必ず ADR に残す」）。upstream にあるしくみ・ファイル・依存・設定を替える・外す・
+  使わなくするときは、`docs/adr/NNNN-<名前>.ja.md` を書き、頭に `- Upstream:` の行を入れる。
+  マーカーで囲んで機能を足すだけなら要らない。
 - 仕様が割れる/設計判断が要るなら **実装に踏み込まず**、bug コメント + `AUTOPILOT_HITL` で確認（understand と同様）。
 - **infra と GUI を同じ PR に入れない**（infra-first・`.claude/rules/infra/development.md`）。Issue の
   ラベルに `🧱 infra` があるかで分ける:

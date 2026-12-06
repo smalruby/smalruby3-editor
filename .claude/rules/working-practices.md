@@ -42,4 +42,16 @@
 - upstream の Scratch を定期的に取り込むので、upstream のファイルとぶつかりやすい直しは、あとの手間を大きくする。
 - 同じ使い心地にできる道がいくつかあるときは、**upstream のファイルの変更が少ない道**を選ぶ。
 - upstream のファイルに大きく手を入れる前に、Smalruby マーカーで囲んだ独立の部品に切り出せないかを考える。
-- やむを得ず大きく変えるときは、理由を ADR に残す（マーカーの決まりは `.claude/rules/code-style.md`）。
+- マーカーの決まりは `.claude/rules/code-style.md`。
+
+## upstream からの方針変更は、必ず ADR に残す
+
+- upstream にあるしくみ・ファイル・依存・設定を **替える・外す・使わなくする・振る舞いを変える**変更は、大きさによらず、
+  **同じ PR に ADR（`docs/adr/NNNN-<名前>.ja.md`）を入れる**。人間に言われなくても、AI（セッション・autopilot の worker）が書く。
+  - 例: ビルド・テスト・lint・コミットのフック・CI・依存の扱いを upstream と変える。upstream のしくみを眠らせて Smalruby のしくみに置きかえる。
+  - 要らないもの: マーカーで囲んで Smalruby の機能を足すだけの変更（upstream の方針は変えていない）。
+- upstream のファイルかは `git cat-file -e <lastMerge.upstreamCommit>:<path>` で確かめる（commit は `.upstream-merge-history.json`）。
+- ADR の頭に `- Upstream:` の行を書き、変える upstream のファイルを並べる。upstream を取りこむときは、この行の付いた ADR を
+  「意図した乖離」として読む（`.claude/skills/upstream-merge/phase2-conflicts.md`）。
+- 書き方は `docs/adr/README.md` と `docs/adr/template.ja.md`。
+- なぜ: 理由が残っていないと、upstream を取りこむ人（AI を含む）が、乖離を取りこみ漏れと思って元に戻してしまう。
