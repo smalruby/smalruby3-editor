@@ -846,6 +846,7 @@ describe('control course ja-Hira names of the parts (#2675)', () => {
         (key) =>
             key.startsWith('smalrubotS1.') ||
             key.startsWith('gui.studuinoPracticeBoard.') ||
+            key.startsWith('gui.studuinoPortSettings.') ||
             key.startsWith('gui.lessons.challenge.ctrl-') ||
             key.startsWith('gui.lessons.lesson.ctrl-') ||
             key.startsWith('gui.lessons.activityDiagram.studuino.'),
@@ -861,8 +862,18 @@ describe('control course ja-Hira names of the parts (#2675)', () => {
     test('the practice board and the block menu use the short names', () => {
         expect(jaHira['gui.studuinoPracticeBoard.sensorA4']).toBe('せきがいせんセンサー (A4)');
         expect(jaHira['smalrubotS1.sensorPositionsMenu.irA4']).toBe('せきがいせんセンサー (A4)');
+        // Studuino モードの部品の名前も教科書の名前（赤外線センサー）にそろえる（#2802）
+        expect(jaHira['smalrubotS1.studuino.part.irPhotoreflector']).toBe('せきがいせんセンサー');
+        expect(jaHira['gui.studuinoPortSettings.part.irPhotoreflector']).toBe('せきがいせんセンサー');
         expect(jaHira['gui.studuinoPracticeBoard.led']).toBe('LED ({port})');
         expect(jaHira['gui.studuinoPracticeBoard.motor']).toBe('DCモーター ({port})');
         expect(jaHira['smalrubotS1.controlMotor']).toBe('DCモーター [MOTOR] を [DIRECTION]');
+    });
+
+    test('the Studuino mode uses the same names as the practice board (#2801)', () => {
+        expect(jaHira['smalrubotS1.studuino.part.dcMotor']).toBe('DCモーター');
+        expect(jaHira['smalrubotS1.studuino.part.led']).toBe('LED');
+        expect(jaHira['gui.studuinoPortSettings.part.dcMotor']).toBe('DCモーター');
+        expect(ja['gui.studuinoPortSettings.part.dcMotor']).toBe('DCモーター');
     });
 });
