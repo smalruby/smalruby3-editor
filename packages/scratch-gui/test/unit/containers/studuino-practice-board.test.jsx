@@ -325,6 +325,16 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         // 止め方は文に出さない（板の幅で部品名と重ならないよう「止まっている」だけ・#3091）
         expect(screen.getByTestId('studuino-mode-practice-board-part-M2')).toHaveTextContent(/stopped$/);
         expect(screen.getByTestId('studuino-mode-practice-board-buzzer-A1-icon')).toHaveTextContent('♪');
+        // 惰性（空転）で止まったときも同じ「止まっている」だけ
+        act(() => {
+            emitStuduino(
+                makeStuduinoState({
+                    ports: [{ port: 'M2', part: 'dc_motor', direction: 'coast', speed: 0 }],
+                }),
+            );
+        });
+        expect(screen.getByTestId('studuino-mode-practice-board-motor-M2-icon')).toHaveAttribute('data-icon', 'stop');
+        expect(screen.getByTestId('studuino-mode-practice-board-part-M2')).toHaveTextContent(/stopped$/);
     });
 
     test('a slider and a press button change the inputs', () => {
