@@ -220,7 +220,9 @@ describe('Studuino mode', () => {
         );
         expect(background).toBe('rgb(255, 255, 255)');
         expect(await existsByTestId('studuino-write-license')).toBe(true);
-        // hex を作っている途中は［中断する］なので、［閉じる］にもどるまで待つ（#3089）
+        // hex を作っている途中は［中断する］なので、出ていれば止めて［閉じる］にもどす（#3089）。
+        // API の場所があるビルド（手元の .env）でも、hex ができるのを待たずに済む
+        if (await existsByTestId('studuino-write-abort')) await clickByTestId('studuino-write-abort');
         await driver.wait(() => existsByTestId('studuino-write-close'), 5000, 'The close button did not come back');
         await clickByTestId('studuino-write-close');
         await sleep(300);

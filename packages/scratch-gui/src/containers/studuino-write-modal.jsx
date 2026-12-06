@@ -23,8 +23,12 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
     const [notices, setNotices] = useState([]);
     const abortRef = useRef(null);
     const abortedRef = useRef(false);
+    // いまの作業（hex を作る・書きこむ）の番号。中断のすぐあとに［もう一度］を押しても、
+    // 前の作業の結果で上書きせず、前の書きこみは次のページの間で止める（#3089）
+    const runRef = useRef(0);
 
     const start = useCallback(() => {
+        const run = ++runRef.current;
         abortedRef.current = false;
         const check = stepAfterCheck(buildStuduinoIrFromVm(vm, getStuduinoSettings(vm.runtime)));
         setState(check);
@@ -33,7 +37,7 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         abortRef.current = controller;
         compileStuduinoIr(check.ir, controller ? { signal: controller.signal } : {}).then((result) => {
-            if (abortedRef.current) return;
+            if (abortedRef.current || run !== runRef.current) return;
             if (result.ok) setState({ step: STEP.READY, compiled: result });
             else setState({ step: STEP.COMPILE_FAILED, messageId: studuinoCompileErrorMessageId(result), result });
         });
@@ -47,11 +51,16 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
     }, [visible, start]);
 
     // 中断: hex を作っている途中なら fetch を止め、書きこみの途中ならページの書きこみの間で止める（S13）。
-    // 書きこみの途中なら hex は残す（［もう一度］のあとの文で、ファームウェアに戻す話をするため）
+    // 書きはじめたあとなら hex は残す（止めたあとの文で、ファームウェアに戻す話をするため）。
+    // 書きこむ前（書きこみを待つ段階など）は残さない（書きこんでいないので、その話をしない）
     const abort = useCallback(() => {
         abortedRef.current = true;
         if (abortRef.current) abortRef.current.abort();
-        setState((s) => (s.step === STEP.DONE ? s : { step: STEP.ABORTED, compiled: s.compiled }));
+        setState((s) => {
+            if (s.step === STEP.DONE) return s;
+            const wrote = [STEP.WRITING, STEP.WRITE_FAILED].includes(s.step);
+            return wrote ? { step: STEP.ABORTED, compiled: s.compiled } : { step: STEP.ABORTED };
+        });
     }, []);
 
     // 停止 = 書きこみの中断（S13）
@@ -65,16 +74,21 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
     const handleWrite = useCallback(() => {
         const compiled = state.compiled;
         if (!compiled) return;
+        const run = ++runRef.current;
         abortedRef.current = false;
         setState({ step: STEP.WRITING, compiled, percent: 0 });
         const onProgress = (written, total) => {
-            if (abortedRef.current) throw new WriteAborted('aborted');
+            if (abortedRef.current || run !== runRef.current) throw new WriteAborted('aborted');
             setState({ step: STEP.WRITING, compiled, percent: writePercent(written, total) });
         };
         new FirmwareFlasher()
             .flashHexText(compiled.hex, onProgress)
-            .then(() => setState({ step: STEP.DONE, compiled }))
+            .then(() => {
+                if (run === runRef.current) setState({ step: STEP.DONE, compiled });
+            })
             .catch((e) => {
+                // 止めたあとに［もう一度］で新しい作業を始めていれば、その画面を残す
+                if (run !== runRef.current) return;
                 if (e instanceof WriteAborted || abortedRef.current) {
                     setState({ step: STEP.ABORTED, compiled });
                     return;
