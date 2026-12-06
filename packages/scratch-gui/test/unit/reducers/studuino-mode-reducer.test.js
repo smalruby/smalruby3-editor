@@ -1,3 +1,4 @@
+import { JAPANESE_TAB_INDEX } from '../../../src/reducers/editor-tab';
 import reducer, {
     closeStuduinoLessonGuard,
     closeStuduinoPortSettings,
@@ -11,6 +12,7 @@ import reducer, {
     showStuduinoNormalModeMarks,
     openStuduinoPortSettings,
     isStuduinoMode,
+    isStuduinoBackStripVisible,
     isStuduinoBoardInColumn,
     isStuduinoStageShown,
     setStuduinoModeSettings,
@@ -91,11 +93,15 @@ describe('studuino-mode reducer', () => {
             calibration: { dcMotor: {}, servoMotor: {} },
             unknownVersion: null,
         };
-        const full = (studuinoMode, { consoleVisible = false, isFullScreen = false, isPlayerOnly = false } = {}) => ({
+        const full = (
+            studuinoMode,
+            { consoleVisible = false, isFullScreen = false, isPlayerOnly = false, activeTabIndex = 0 } = {},
+        ) => ({
             scratchGui: {
                 studuinoMode,
                 smalrubyConsole: { visible: consoleVisible },
                 mode: { isFullScreen, isPlayerOnly },
+                editorTab: { activeTabIndex },
             },
         });
 
@@ -115,8 +121,17 @@ describe('studuino-mode reducer', () => {
             state = reducer(state, setStuduinoStageShown(true));
             expect(isStuduinoStageShown(wrap(state))).toBe(true);
             expect(isStuduinoBoardInColumn(full(state))).toBe(false);
+            expect(isStuduinoBackStripVisible(full(state))).toBe(true);
             state = reducer(state, setStuduinoStageShown(false));
             expect(isStuduinoBoardInColumn(full(state))).toBe(true);
+            expect(isStuduinoBackStripVisible(full(state))).toBe(false);
+        });
+
+        test('leaves the column of the Japanese tab as it is (the guard moves out of it)', () => {
+            let state = reducer(undefined, setStuduinoModeSettings(studuino));
+            expect(isStuduinoBoardInColumn(full(state, { activeTabIndex: JAPANESE_TAB_INDEX }))).toBe(false);
+            state = reducer(state, setStuduinoStageShown(true));
+            expect(isStuduinoBackStripVisible(full(state, { activeTabIndex: JAPANESE_TAB_INDEX }))).toBe(false);
         });
 
         test('gives the place to the console, the full screen and the player', () => {
@@ -124,6 +139,9 @@ describe('studuino-mode reducer', () => {
             expect(isStuduinoBoardInColumn(full(state, { consoleVisible: true }))).toBe(false);
             expect(isStuduinoBoardInColumn(full(state, { isFullScreen: true }))).toBe(false);
             expect(isStuduinoBoardInColumn(full(state, { isPlayerOnly: true }))).toBe(false);
+            const shown = reducer(state, setStuduinoStageShown(true));
+            expect(isStuduinoBackStripVisible(full(shown, { consoleVisible: true }))).toBe(false);
+            expect(isStuduinoBackStripVisible(full(shown, { isFullScreen: true }))).toBe(false);
         });
 
         test('shows the board again after going back to the normal mode and to the Studuino mode', () => {
@@ -136,6 +154,7 @@ describe('studuino-mode reducer', () => {
 
         test('does not fail on a partial state', () => {
             expect(isStuduinoBoardInColumn({ scratchGui: {} })).toBe(false);
+            expect(isStuduinoBackStripVisible({ scratchGui: {} })).toBe(false);
         });
     });
 });

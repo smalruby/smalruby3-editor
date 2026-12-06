@@ -10,9 +10,8 @@ import {
     STUDUINO_MODE_STATE_EVENT,
 } from '../../lib/studuino-practice-state.js';
 import {
+    isStuduinoBackStripVisible,
     isStuduinoBoardInColumn,
-    isStuduinoMode,
-    isStuduinoStageShown,
     setStuduinoStageShown,
 } from '../../reducers/studuino-mode.js';
 import stripStyles from '../japanese-right-column/japanese-right-column.css';
@@ -66,8 +65,8 @@ const EMPTY_BOARD = { ports: [], reservations: {} };
  * the height of the column in their place, as the console does, and the sprites and backdrops (the
  * children) wait behind a strip under it. The strip shows the stage and the sprites (for the costumes,
  * the sounds or the stage), and a strip under them brings the board back. Out of the Studuino mode,
- * while the console is shown, and in the full screen, the children are shown as they are; they keep
- * their place in the tree, so the list is not mounted again.
+ * while the console is shown, in the Japanese tab, and in the full screen, the children are shown as
+ * they are; they keep their place in the tree, so the list is not mounted again.
  * @param {object} props - The props.
  * @param {boolean} props.boardInColumn - Whether the practice board fills the column.
  * @param {boolean} props.backStripVisible - Whether the stage and the sprites are shown in place of
@@ -204,15 +203,9 @@ StuduinoRightColumn.propTypes = {
 const mapStateToProps = (state) => {
     const { editingTarget, sprites, stage } = state.scratchGui.targets;
     const sprite = sprites && sprites[editingTarget];
-    const { mode, smalrubyConsole } = state.scratchGui;
     return {
         boardInColumn: isStuduinoBoardInColumn(state),
-        backStripVisible:
-            isStuduinoMode(state) &&
-            isStuduinoStageShown(state) &&
-            !(smalrubyConsole && smalrubyConsole.visible) &&
-            !mode.isFullScreen &&
-            !mode.isPlayerOnly,
+        backStripVisible: isStuduinoBackStripVisible(state),
         isStage: Boolean(stage && editingTarget && stage.id === editingTarget),
         targetName: sprite ? sprite.name : null,
         vm: state.scratchGui.vm,
