@@ -186,6 +186,7 @@ describe('URLLoaderHOC — コースの途中の Studuino モードの作品（#
             store,
             vm: {},
             storage: {
+                saveProject: jest.fn(),
                 setProjectToken: jest.fn(),
                 scratchStorage: {
                     load: jest.fn(() => Promise.resolve({ data })),
