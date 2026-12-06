@@ -192,17 +192,30 @@ function isNotNowError(x) {
 const NO_RESPONSE_MESSAGE = 'daemon とつながりません';
 
 /**
- * 応答の無い fetch の失敗か（#3027）。daemon が止まっている・通信が切れていると、fetch は応答を返さずに
- * TypeError（Chrome「Failed to fetch」・Firefox「NetworkError …」・Safari「Load failed」）を投げる。
- * opPost が投げる HTTP の失敗には status があるので、それとは分けられる。
+ * fetch そのものが投げた誤り（応答が無い）に印を付ける（#3027）。monitor.js の opPost の fetch の 1 か所だけで呼ぶ。
+ * daemon が止まっている・通信が切れていると、fetch は応答を返さずに TypeError
+ * （Chrome「Failed to fetch」・Firefox「NetworkError …」・Safari「Load failed」）を投げる。
+ * 印を fetch の失敗にだけ付けるのは、runOp の後ろの処理（ok / onOk / run の中）のバグの TypeError を
+ * 「daemon とつながりません」と取り違えないため。
  * ページの中で投げた TypeError はテストの realm と別物なので、instanceof でなく名前で見る。
+ * @param {*} e fetch が投げた誤り
+ * @returns {*} 同じ誤り（そのまま throw する）
+ */
+function markNoResponse(e) {
+    if (e && typeof e === 'object' && e.name === 'TypeError' && !e.status) e.noResponse = true;
+    return e;
+}
+
+/**
+ * 応答の無い fetch の失敗か（#3027）。opPost が markNoResponse で印を付けたものだけ。
+ * opPost が投げる HTTP の失敗には status があるので、それとは分けられる。
  * @param {*} e runOp が受けた誤り
  * @returns {boolean}
  */
 function isNoResponseError(e) {
     if (!e || typeof e !== 'object') return false;
     if (e.status) return false;
-    return e.name === 'TypeError';
+    return e.noResponse === true;
 }
 
 /**
@@ -221,10 +234,10 @@ function noResponseFailure(e) {
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
 const OPS_CLIENT_FNS = [opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError,
-    isNoResponseError, noResponseFailure];
+    markNoResponse, isNoResponseError, noResponseFailure];
 
 module.exports = {
     TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS, MONITOR_OPERATIONS, OP_LABELS,
     opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError,
-    NO_RESPONSE_MESSAGE, isNoResponseError, noResponseFailure, OPS_CLIENT_FNS,
+    NO_RESPONSE_MESSAGE, markNoResponse, isNoResponseError, noResponseFailure, OPS_CLIENT_FNS,
 };

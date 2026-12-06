@@ -490,7 +490,8 @@ Issues のアイコン = 行の並び、更新中の印 = 見出しの右に文�
 - **規則**: daemon につながらない（daemon が止まっている・通信が切れていて、fetch が応答を返さない）ときは、
   ブラウザの生の文（「Failed to fetch」など）でなく「〜できませんでした: daemon とつながりません」にする。
   ブラウザの元の文は、失敗の一覧の行と依頼文に「daemon とつながりません（ブラウザの文: Failed to fetch）」の形で補足として残す
-  （`monitor-ops.js` の `noResponseFailure`）。
+  （`monitor-ops.js` の `noResponseFailure`）。見分けるのは `opPost` の fetch そのものが投げた失敗だけ（`markNoResponse`）で、
+  後ろの処理のバグの誤りを「daemon とつながりません」と取り違えない。EPIC の子をまとめて任せるときの子ごとの失敗も同じ文にする。
 - **理由**: 2.6 秒では読み切る前に消えた。失敗は一覧に残るので、✕ で閉じるまで残すほど長くしなくてよい。
 
 ### 失敗の一覧
