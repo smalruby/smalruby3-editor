@@ -322,6 +322,7 @@ ${TOKEN_META_EMPTY}
   .usagepop .upop-row:last-child { margin-bottom: 0; }
   .usagepop .upop-label { font-weight: 600; }
   .usagepop .upop-detail { color: var(--ap-muted); }
+  .usagepop .upop-detail.apop-min { color: var(--ap-ink); font-weight: 600; }
   /* ---- アラート帯（認証・使用量・レート） ---- */
   #alerts:empty { display: none; }
   /* 帯の地は塗らない（文字と細い線だけ。design-system.md §3） */
@@ -727,7 +728,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
   <span id="state" class="st c-idle" data-testid="monitor-state"><span class="dot ring"></span><b>…</b></span><span id="statenote" class="k"></span>
   <button type="button" class="chipm" id="workerchip" aria-haspopup="dialog" aria-expanded="false" aria-controls="limitpop" data-testid="monitor-workers"><span class="svcname">worker</span><span id="workers">—</span><span class="caret" aria-hidden="true">▾</span></button>
   <span id="usage" class="chipm usage" data-testid="monitor-usage"></span>
-  <span id="ghapi" class="chipm" data-testid="monitor-github-api"></span>
+  <button type="button" id="ghapi" class="chipm" aria-haspopup="dialog" aria-expanded="false" aria-controls="apipop" data-testid="monitor-github-api"></button>
   <span class="sp"></span>
   <span class="tl-right">
   <span class="find" data-testid="monitor-find-wrap"><input id="q" type="search" autocomplete="off" placeholder="#番号・題名"
@@ -826,6 +827,7 @@ ${LEARN_TASKS_CSS}</style></head><body>
     <div class="tblx" id="apibody" data-testid="api-usage-body"></div></div>
 </div></div>
 <div id="usagepop" role="dialog" aria-label="Claude 使用量の詳細" class="usagepop"><div id="usagepopbody"></div></div>
+<div id="apipop" role="dialog" aria-label="GitHub API の使いかた" class="usagepop" data-testid="api-pop"><div id="apipopbody"></div></div>
 <div id="titletip" role="tooltip" class="titletip" hidden data-testid="title-tip"></div>
 <div id="dlogtip" role="tooltip" class="titletip" hidden data-testid="daemon-log-tip"></div>
 <div id="prmenu" role="menu"></div>
@@ -1357,13 +1359,29 @@ function renderUsage(d) {
   const icon = document.querySelector('#usage .uicon');
   if (icon) icon.setAttribute('aria-expanded', usagePopOpen ? 'true' : 'false');
 }
-// GitHub API の残り（Bot / 個人のうち少ないほう・1 時間の枠 5000）。少ないと注意の色
+// GitHub API の残り（Bot / 読み取りのうち少ないほう・1 時間の枠 5000）。少ないと注意の色。押すと使いかたの窓（#3076）
 function renderRate(d) {
   const c = apiChip(d.rate, { updatedAt: d.updatedAt, now: Date.now() });
   const el = document.getElementById('ghapi');
   el.className = 'chipm' + (c.warn ? ' warn' : '');
   el.title = c.title;
-  el.innerHTML = '<span class="svcname">API</span><b>' + esc(c.text) + '</b>';
+  el.innerHTML = '<span class="svcname">残API</span><b>' + esc(c.text) + '</b>';
+  document.getElementById('apipopbody').innerHTML = renderApiPop(d);
+  if (apiPopOpen) positionApiPop();
+}
+// 「残API」の窓の本文（#3076）。中身は apiPopModel、戻る時刻は使用量の窓と同じ resetLabel（JST）
+function renderApiPop(d) {
+  const m = apiPopModel(d.rate, d.rateLimits, d.rateThresholds);
+  const res = (x) => '<div class="upop-detail' + (x.min ? ' apop-min' : '') + '">' + esc(x.label) + ' '
+    + (x.remaining == null ? '—' : x.remaining) + ' / ' + (x.limit == null ? '—' : x.limit)
+    + (resetLabel(x.reset) ? ' ・ ' + esc(resetLabel(x.reset)) + ' に戻る' : '')
+    + (x.min ? '（少ないほう）' : '') + '</div>';
+  const rows = m.tokens.map((t) => '<div class="upop-row"><div class="upop-label">' + esc(t.label) + '</div>'
+    + (t.use ? '<div class="upop-detail">' + esc(t.use) + '</div>' : '') + t.resources.map(res).join('') + '</div>');
+  return rows.join('')
+    + '<div class="upop-row"><div class="upop-label">少なくなったとき</div><div class="upop-detail">' + esc(m.lowNote) + '</div>'
+    + '<div class="upop-detail' + (m.skipping ? ' apop-min' : '') + '">' + esc(m.status) + '</div></div>'
+    + '<div class="upop-row"><button type="button" class="more" id="apipopledger" data-testid="api-pop-ledger">何に使ったかの記録を見る</button></div>';
 }
 
 // ---- 使用量詳細ポップオーバーの開閉（#996） ----
@@ -1393,6 +1411,22 @@ function closeUsagePop() {
   if (icon) icon.setAttribute('aria-expanded', 'false');
 }
 function toggleUsagePop() { if (usagePopOpen) closeUsagePop(); else openUsagePop(); }
+
+// ---- 「残API」の窓の開閉（#3076）。札そのものがボタン。外を押すか Esc で閉じる ----
+let apiPopOpen = false;
+function positionApiPop() {
+  const chip = document.getElementById('ghapi');
+  const pop = document.getElementById('apipop');
+  const r = chip.getBoundingClientRect();
+  pop.style.top = (r.bottom + 6) + 'px';
+  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+}
+function setApiPop(open) {
+  apiPopOpen = open;
+  document.getElementById('apipop').classList.toggle('open', open);
+  document.getElementById('ghapi').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) positionApiPop();
+}
 
 // 稼働バージョン（起動時の branch @ shortCommit）+ 更新バッジ（#885）
 let lastUpdate = null;
@@ -2678,6 +2712,7 @@ document.getElementById('usage').addEventListener('click', (e) => {
   if (!e.target.closest('.uicon')) return;
   e.stopPropagation(); // 直後の document クリック（外側クリック判定）で閉じないように
   if (limitPopOpen) setLimitPop(false); // 並列の上限の窓と重ねない（#2935）
+  if (apiPopOpen) setApiPop(false);
   toggleUsagePop();
 });
 document.getElementById('usage').addEventListener('keydown', (e) => {
@@ -2696,8 +2731,30 @@ document.getElementById('workerchip').addEventListener('click', (e) => {
   e.stopPropagation();
   closeMenus();
   closeUsagePop();
+  setApiPop(false);
   setLimitPop(!limitPopOpen);
 });
+// 「残API」の札を押すと使いかたの窓（#3076）。ほかの窓とは重ねない
+document.getElementById('ghapi').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeMenus();
+  closeUsagePop();
+  if (limitPopOpen) setLimitPop(false);
+  setApiPop(!apiPopOpen);
+});
+document.getElementById('apipop').addEventListener('click', (e) => {
+  if (!e.target.closest('#apipopledger')) return;
+  setApiPop(false);
+  openApiUsage();
+});
+document.addEventListener('click', (e) => {
+  if (!apiPopOpen || e.target.closest('#apipop') || e.target.closest('#ghapi')) return;
+  setApiPop(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && apiPopOpen) { setApiPop(false); document.getElementById('ghapi').focus(); }
+});
+window.addEventListener('resize', () => { if (apiPopOpen) positionApiPop(); });
 document.addEventListener('click', (e) => {
   if (!limitPopOpen || e.target.closest('#limitpop') || e.target.closest('#workerchip')) return;
   setLimitPop(false);

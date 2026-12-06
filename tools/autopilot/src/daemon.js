@@ -63,6 +63,7 @@ const {
     BOARD_UPKEEP_MS,
     selectClosedCheckIssues,
     rateLimitPlan,
+    rateThresholdsOf,
     withReadExhaustion, readFallbackNotice,
     isRateLimitError,
     bootRateLimitWait,
@@ -3170,6 +3171,9 @@ function boardResponse(cfg, state) {
         schedulerLimits: currentSchedulerLimits(cfg, state),
         schedulerOverrides: state.schedulerOverrides || {},
         rate: state.ratePlan || null,
+        // 「残API」の窓（#3076）: トークンごとの残り・枠・戻る時刻と、低い優先の確認を休む閾値
+        rateLimits: state.rateLimits || null,
+        rateThresholds: rateThresholdsOf(cfg.rateThresholds),
         // 「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」（#2690）
         readFallback: readFallbackNotice(state.readExhaustion, nowOf(cfg)),
         claudeUsage: state.claudeUsage || null,
