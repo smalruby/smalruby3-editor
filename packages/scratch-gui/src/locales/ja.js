@@ -2342,6 +2342,8 @@ export default {
     'gui.dnclCodeTabProblem.next': '次へ',
     'gui.rubyTab.dnclDoubleSlashHint':
         'スモウルビーでは // はコメントではありません（整数の割り算です）。コメントには # をつかってください。',
+    'gui.rubyTab.unassignedVariableHint':
+        '{name}: {name} には一度も代入していません。名前をまちがえていませんか。スモウルビーの Ruby では、代入していない変数は 0（リストは空）として読みます。',
     'gui.rubyTab.dnclStringArithmeticHint':
         '文字列と - * / を使うと、左から順に計算されます。"a" + x - 1 は、文字列 "a" + x から 1 を引きます。数の計算は "a" + (x - 1) のようにかっこで囲んでください。',
     'gui.rubyTab.dnclArrayIndexHint':
@@ -2674,7 +2676,62 @@ export default {
         '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
     'gui.dnclRuntimeWarning.randomBelowOne':
         '{expression}: 乱数(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.dnclRuntimeWarning.cloneLimit':
+        'クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
+    'gui.dnclRuntimeWarning.nameNotFound':
+        '{kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
     'gui.dnclRuntimeWarning.aString': '文字列',
+    'gui.rubyRuntimeWarning.indexOutOfRange':
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は 0 から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+    'gui.rubyRuntimeWarning.indexNotInteger':
+        '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
+    'gui.rubyRuntimeWarning.listLimit':
+        '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
+    'gui.rubyRuntimeWarning.divisionByZero':
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+    'gui.rubyRuntimeWarning.textInCalculation':
+        '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
+    'gui.rubyRuntimeWarning.textToInteger':
+        '{expression}: {source, select, input {入力された {value} は整数として読めません。} other {{value} は数ではありません。}}0 として続けます。',
+    'gui.rubyRuntimeWarning.sqrtOfNegative':
+        '{expression}: 負の数 {value} の平方根は求められません。{result} として続けます。',
+    'gui.rubyRuntimeWarning.randomBelowOne':
+        '{expression}: スモウルビーでは rand(n) の n は 1 以上にします。n が {n} なので、0 から {to} までの乱数として続けます。',
+    'gui.rubyRuntimeWarning.cloneLimit':
+        '{expression}: クローンは {limit} 個までです。もう {limit} 個あるので、クローンを作らずに続けます。',
+    'gui.rubyRuntimeWarning.nameNotFound':
+        '{expression}: {kind, select, message {メッセージ {name} を受け取るスクリプトがありません。} costume {コスチューム {name} はありません。} backdrop {背景 {name} はありません。} sound {音 {name} はありません。} other {スプライト {name} はありません。}}{result, select, none {何もせずに続けます。} other {{value} として続けます。}}',
+    'gui.rubyRuntimeWarning.withNote': '{warning}{note}',
+    'gui.rubyRuntimeWarnings.title': '実行時の警告',
+    'gui.rubyRuntimeWarnings.none': '警告はありません',
+    'gui.rubyRuntimeWarnings.line': '{line} 行',
+    'gui.rubyRuntimeWarnings.stage': 'ステージ',
+    'gui.rubyRuntimeWarnings.goTo': '{sprite} の {line} 行へ移る',
+    'gui.rubyRuntimeWarnings.showValues': 'そのときの値',
+    'gui.rubyRuntimeWarnings.hideValues': '値を隠す',
+    'gui.rubyRuntimeWarnings.callers': '呼び出し元（上が内側）',
+    'gui.rubyRuntimeWarnings.listLength': '{value}（{count} 個）',
+    'gui.rubyRuntimeWarnings.callerAt': '{code}　{line} 行',
+    'gui.rubyRuntimeWarnings.callersOmitted': '… ほかに {count} 回の呼び出し',
+    'gui.rubyRuntimeWarnings.badge': '実行時の警告 {count} 回',
+    'gui.rubyRuntimeWarning.aString': '文字列',
+    'gui.rubyRuntimeWarning.rubyNegativeIndex':
+        'Ruby では負の添字は後ろから数えます（{example} は最後の{kind, select, string {文字} other {要素}}）が、スモウルビーでは後ろから数えません。',
+    'gui.rubyRuntimeWarning.rubyNil': 'Ruby では nil になります。',
+    'gui.rubyRuntimeWarning.rubyGrow': 'Ruby では、間を nil で埋めて配列を広げます。',
+    'gui.rubyRuntimeWarning.rubyIndexTypeError': 'Ruby では TypeError で止まります。',
+    'gui.rubyRuntimeWarning.rubyIndexTruncate':
+        'Ruby では小数の添字は 0 のほうへ切り捨てるので、{name}[{index}] になります。',
+    'gui.rubyRuntimeWarning.rubyNoLimit': 'Ruby の配列には、この上限はありません。',
+    'gui.rubyRuntimeWarning.rubyZeroDivisionError':
+        'Ruby では、整数を 0 で{operation, select, mod {割った余り（%）} other {割る（/）}}と ZeroDivisionError で止まります。',
+    'gui.rubyRuntimeWarning.rubyTextNotNumber':
+        'Ruby では文字列を数として読みません。.to_i や .to_f で数にしてから計算します。',
+    'gui.rubyRuntimeWarning.rubyToI': 'Ruby では先頭の数字を読んで {ruby} になります。',
+    'gui.rubyRuntimeWarning.rubyNoMethodError': 'Ruby では文字列に {method} は無く、NoMethodError で止まります。',
+    'gui.rubyRuntimeWarning.rubyDomainError': 'Ruby では Math::DomainError で止まります。',
+    'gui.rubyRuntimeWarning.rubyRandom':
+        'Ruby では rand({n}) は {decimal, select, yes {0 以上 1 未満の小数になります。} other {0 から {to} までの整数になります。}}',
     'gui.japaneseRightColumn.program': '{name} のプログラム',
     'gui.japaneseRightColumn.stage': 'ステージ',
     'gui.japaneseRightColumn.showTargets': 'スプライトと背景を見る',
@@ -2819,6 +2876,13 @@ export default {
     'gui.classroom.gradingRubric.summarySentences': '基準の文を保存しました。',
     'gui.rubyToolbar.commandList': '命令一覧',
     'gui.rubyToolbar.commandListTitle': 'エディタの左に命令の一覧を出す',
+    'gui.rubyToolbar.step': '1 行ずつ',
+    'gui.rubyToolbar.stepTitle': '1 行だけ進めて止める',
+    'gui.rubyToolbar.continueRun': 'つづける',
+    'gui.rubyToolbar.continueRunTitle': '止めたところから続ける',
+    'gui.rubyToolbar.stopOnViolation': '違反で停止',
+    'gui.rubyToolbar.stopOnViolationTitle': 'ON: 違反したところで Ruby のように止めて、例外の名前と行を出す',
+    'gui.rubyRuntimeStop.where': '（{stage, select, yes {ステージ} other {{sprite}}}・{line} 行）',
     'gui.commandList.title': '命令一覧',
     'gui.commandList.close': '命令一覧を閉じる',
     'gui.commandList.search': '命令を探す（例: くりかえす、表示）',

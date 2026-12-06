@@ -13,6 +13,9 @@ import MicIndicator from '../mic-indicator/mic-indicator.jsx';
 // === Smalruby: Start of console ===
 import SmalrubyConsole from '../smalruby-console/smalruby-console.jsx';
 // === Smalruby: End of console ===
+// === Smalruby: Start of runtime warning badges ===
+import StageRuntimeWarningBadges from '../../containers/stage-runtime-warning-badges.jsx';
+// === Smalruby: End of runtime warning badges ===
 import {STAGE_DISPLAY_SIZES} from '../../lib/layout-constants.js';
 import {getStageDimensions} from '../../lib/screen-utils.js';
 import styles from './stage.css';
@@ -93,6 +96,14 @@ const StageComponent = props => {
                             stageWidth={stageDimensions.width}
                         />
                     </Box>
+                    {/* === Smalruby: Start of runtime warning badges === */}
+                    {/* "⚠ count" on the sprites the runtime checks of the Ruby tab warned about */}
+                    <StageRuntimeWarningBadges
+                        isFullScreen={isFullScreen}
+                        stageHeight={stageDimensions.height}
+                        stageWidth={stageDimensions.width}
+                    />
+                    {/* === Smalruby: End of runtime warning badges === */}
                     {isColorPicking && colorInfo ? (
                         <Loupe colorInfo={colorInfo} />
                     ) : null}

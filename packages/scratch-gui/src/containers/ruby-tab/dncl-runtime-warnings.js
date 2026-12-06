@@ -96,9 +96,11 @@ class DnclRuntimeWarnings {
      * Stop watching: the Ruby tab runs its program, or the Japanese mode is left.
      */
     stopChecks() {
+        const watching = this._run !== null;
         this._run = null;
         this._dropPending();
-        RuntimeChecks.of(this.vm.runtime).disable();
+        // The checks are shared with the Ruby tab (Issue #2915): keep the ones its run turned on.
+        if (watching) RuntimeChecks.of(this.vm.runtime).disable();
     }
 
     /**

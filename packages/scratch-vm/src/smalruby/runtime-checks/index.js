@@ -8,14 +8,30 @@
 //
 // The GUI turns the checks on only while it runs a program in the Japanese mode,
 // so the Ruby mode and block-only projects keep the original functions and speed.
+//
+// The stop mode (違反で止める, the Ruby tab): when a predicate is set, a violation it takes
+// stops every script (`runtime.stopAll()`, as "stop all" does), with `stopped: true` on its
+// event, instead of going on with the empty value.
+//
+// `event.snapshot()` takes the values the block read and the custom blocks it was called from
+// (./snapshot.js). It is a function so that nothing is taken unless a listener asks for it.
 
 const log = require('../../util/log');
-const { CHECKS } = require('./checks');
+const { CHECKS, QUIET } = require('./checks');
 const { findBlockId } = require('./block-id');
+const { takeSnapshot } = require('./snapshot');
 
 const RUNTIME_CHECK_VIOLATION = 'SMALRUBY_RUNTIME_CHECK_VIOLATION';
 
 const isThenable = (value) => value !== null && typeof value === 'object' && typeof value.then === 'function';
+
+/**
+ * What a block gives when its violation stopped the program: a promise that never settles. The
+ * execution of the script stops there, so the blocks around it do not run with the empty value
+ * (`runtime.stopAll()` already took the script away).
+ * @returns {Promise} The promise.
+ */
+const stoppedHere = () => new Promise(() => {});
 
 /**
  * Build the map from opcode to the checks that watch it. An opcode of a row is a
@@ -42,12 +58,17 @@ class RuntimeChecks {
     /**
      * @param {Runtime} runtime - The VM runtime.
      * @param {Array<object>} [checks] - The check table (defaults to ./checks.js).
+     * @param {object} [quiet] - The short cuts for the table: opcode -> (args, util) => true when
+     *     no check can report the block. The default table has its own (QUIET of ./checks.js).
      */
-    constructor(runtime, checks = CHECKS) {
+    constructor(runtime, checks = CHECKS, quiet = checks === CHECKS ? QUIET : {}) {
         this.runtime = runtime;
         this._byOpcode = indexByOpcode(checks);
+        this._quiet = quiet;
         // opcode -> {original, wrapped}
         this._installed = new Map();
+        // (event) => boolean: the violations that stop the program, or null to go on (warnings only).
+        this._stopWhen = null;
     }
 
     static get RUNTIME_CHECK_VIOLATION() {
@@ -79,7 +100,7 @@ class RuntimeChecks {
         for (const [opcode, entries] of this._byOpcode) {
             const original = primitives[opcode];
             if (typeof original !== 'function') continue;
-            const wrapped = this._wrap(opcode, original, entries);
+            const wrapped = this._wrap(opcode, original, entries, this._quiet[opcode]);
             primitives[opcode] = wrapped;
             this._installed.set(opcode, { original, wrapped });
         }
@@ -87,9 +108,27 @@ class RuntimeChecks {
     }
 
     /**
+     * The violations that stop the program (the stop mode), or null when every violation is only told.
+     * @returns {?function(object): boolean} The predicate.
+     */
+    get stopOnViolation() {
+        return this._stopWhen;
+    }
+
+    /**
+     * Stop the program at a violation instead of going on with the empty value. The predicate gets
+     * the event of the violation (without `stopped`) and says whether to stop. `disable` turns it off.
+     * @param {?function(object): boolean} predicate - The violations that stop, or null to go on.
+     */
+    setStopOnViolation(predicate) {
+        this._stopWhen = typeof predicate === 'function' ? predicate : null;
+    }
+
+    /**
      * Restore the original block functions.
      */
     disable() {
+        this._stopWhen = null;
         if (!this.enabled) return;
         const primitives = this.runtime._primitives;
         for (const [opcode, { original, wrapped }] of this._installed) {
@@ -112,7 +151,8 @@ class RuntimeChecks {
         }
     }
 
-    _wrap(opcode, original, entries) {
+    _wrap(opcode, original, entries, quiet) {
+        // Tells the violations; true when one of them stopped the program.
         const report = (args, util, gathered, result, where) => {
             for (const { check, facts, after } of gathered) {
                 let violation = null;
@@ -122,10 +162,21 @@ class RuntimeChecks {
                 } catch (e) {
                     violation = null;
                 }
-                if (violation) this._emit(check, opcode, args, util, violation, where);
+                if (violation && this._emit(check, opcode, args, util, violation, where)) return true;
             }
+            return false;
         };
         return (args, util) => {
+            // Most blocks get values that no check can report: run them as they are.
+            if (quiet) {
+                let isQuiet = false;
+                try {
+                    isQuiet = quiet(args, util);
+                } catch (e) {
+                    // Take the long way.
+                }
+                if (isQuiet) return original(args, util);
+            }
             const gathered = [];
             for (const entry of entries) {
                 try {
@@ -140,38 +191,70 @@ class RuntimeChecks {
                 // settles it is another block's: remember where this block is now.
                 const where = this._where(args, util);
                 return result.then((value) => {
-                    report(args, util, gathered, value, where);
+                    if (report(args, util, gathered, value, where)) return stoppedHere();
                     return value;
                 });
             }
-            report(args, util, gathered, result, null);
+            if (report(args, util, gathered, result, null)) return stoppedHere();
             return result;
         };
     }
 
     _where(args, util) {
+        const target = (util && util.target) || null;
         return {
             blockId: findBlockId(args, util),
-            targetId: util && util.target ? util.target.id : null,
+            targetId: target ? target.id : null,
+            target,
+            thread: (util && util.thread) || null,
         };
     }
 
+    /**
+     * Tell a violation, and stop the program when the stop mode takes it.
+     * @param {object} check - The row of the check table.
+     * @param {string} opcode - The block.
+     * @param {object} args - The arguments of the block.
+     * @param {object} util - The block utility.
+     * @param {object} violation - What the judge found.
+     * @param {?object} where - The block and the target, when they were read before (a promise).
+     * @returns {boolean} true when the program was stopped.
+     */
     _emit(check, opcode, args, util, violation, where) {
+        let event;
+        try {
+            const { blockId, targetId, target, thread } = where || this._where(args, util);
+            event = { checkId: check.id, message: check.message, opcode, blockId, targetId, values: violation };
+            event.snapshot = () => {
+                try {
+                    return takeSnapshot({ blockId, target, thread });
+                } catch (e) {
+                    log.warn(`runtime check ${check.id}: cannot take the values of a violation`, e);
+                    return null;
+                }
+            };
+        } catch (e) {
+            log.warn(`runtime check ${check.id}: cannot find the block of a violation`, e);
+            return false;
+        }
+        let stopped = false;
+        if (this._stopWhen) {
+            try {
+                stopped = Boolean(this._stopWhen(event));
+            } catch (e) {
+                log.warn(`runtime check ${check.id}: the stop predicate failed`, e);
+            }
+        }
+        event.stopped = stopped;
         // The listeners run inside the block, so an error in one of them must not
         // stop the program either.
         try {
-            const { blockId, targetId } = where || this._where(args, util);
-            this.runtime.emit(RUNTIME_CHECK_VIOLATION, {
-                checkId: check.id,
-                message: check.message,
-                opcode,
-                blockId,
-                targetId,
-                values: violation,
-            });
+            this.runtime.emit(RUNTIME_CHECK_VIOLATION, event);
         } catch (e) {
             log.warn(`runtime check ${check.id}: a violation listener failed`, e);
         }
+        if (stopped) this.runtime.stopAll();
+        return stopped;
     }
 
     // Each cached block keeps the function it looked up, so drop the caches to
