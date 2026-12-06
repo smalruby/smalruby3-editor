@@ -915,8 +915,14 @@ Content-Type: application/json
 
 ### 練習用の基板で試す（S16）
 
-書きこむ前に、ふるまいをブラウザで確かめられる。通常モードの練習用の基板（パソコンにつないで動かすときの、
-決まった配線のパネル）と同じ場所に、Studuino モードでは **入出力の設定で割り当てた部品だけ** のパネルを出す。
+書きこむ前に、ふるまいをブラウザで確かめられる。Studuino モードでは、**入出力の設定で割り当てた部品だけ** の
+練習用の基板を、**右の列の高さいっぱいに、ステージとスプライト・背景の一覧の代わりに**出す（コンソールと同じ置き方。
+決まりは [`../design-system/code-tab.md`](../design-system/code-tab.md) の「Studuino モードの右の列」）。
+プログラムは Studuino で動くので、ステージ・スプライトはほとんど使わない。右の列に置くと、ステージの幅が取れ、
+コードエリアもふさがない。通常モードの練習用の基板（つないで動かすときの、決まった配線のパネル）は、これまでどおり
+コードエリアの右上に重ねる。
+
+同意したモックアップ: https://claude.ai/artifact/D5bAWoz3BLtctsNbRkBtps
 
 ![Studuino モードの練習用の基板](screenshots/0401-practice-board.png)
 
@@ -938,8 +944,16 @@ Content-Type: application/json
   状態の文が長く部品名と 1 行に入りきらないとき（ひらがなの「ぎゃくてん・はやさ 255」・サーボの予約など）は、
   状態を部品名の下の行に右寄せで回す（1 行に入るときは 1 行のまま）。LED とブザーは入出力の設定と同じ線の絵
   （点いている LED は橙、鳴っているブザーは正転と同じ色）。センサーの名前の前にも同じ部品の絵を出す。
-- パネルの題は通常モードのパネルと同じ「練習用の基板」（ひらがなは「れんしゅうようのきばん」）。1300×600 でも 1 行に収まる。
-- レッスンの「できた！」とヒントの吹き出しは、通常モードのパネルと同じく、このパネル（とひらくボタン）を避ける
+- **置き方**: 右の列の幅いっぱい（少なくともステージの幅。小 240・中 360・大 480）で、旗・止める・書きこみのボタンの下から列の下まで。
+  並べ方は 1 列（センサー（入力）の段の下に、仕事を行う部分（出力）の段）。部品が多いときは本文だけがスクロールする。
+  どのタブ（コード・コスチューム・音・ルビー）でも出す。全画面・プレーヤーでは、いつものステージにもどる。
+- **見出し**: 「練習用の基板」（通常モードの基板と同じ題名）と、その下に「旗を押すと、この基板で試せます」。下に「Studuino に書きこむと、
+  本物の基板で動きます。」。たたむボタンは無い（ステージにもどる道は下の札）。
+- **下の札**: 「〈スプライト名〉・ステージは隠れています。［スプライトと背景を見る］」。押すと、基板の代わりにステージと
+  一覧を見せ、札が「ステージとスプライトを出しています。［練習用の基板にもどす］」に変わる（コスチューム・音を見たい人の
+  逃げ道）。どちらを見せているかはタブを移ってもそのまま。通常モードにもどして、また Studuino モードにすると基板から出す。
+- ステージは隠しているあいだも大きさを保ったまま動く（`visibility: hidden`。サムネイルとモニターのため。コンソールと同じ）。
+- レッスンの「できた！」とヒントの吹き出しは、このパネルを避ける・指す
   （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
 - **停止**で LED・ブザーを消し、DC モーターを止める（サーボの角度は残す）。
 - **割り当てていないポート・別の部品のポート** への命令は何もしない（書きこみでは使えないブロックになるもの）。
@@ -956,8 +970,12 @@ Content-Type: application/json
 
 | data-testid | 要素 |
 |---|---|
-| `studuino-mode-practice-board` | パネル |
-| `studuino-mode-practice-board-close` / `-open` | たたむ / ひらく |
+| `studuino-mode-practice-board` | 練習用の基板 |
+| `studuino-mode-practice-board-footer` | 下の「Studuino に書きこむと、本物の基板で動きます。」 |
+| `studuino-right-column-board` | 右の列の基板の置き場（幅は列いっぱい。少なくともステージの幅） |
+| `studuino-right-column-strip` | 下の札 |
+| `studuino-right-column-show-targets` / `-show-board` | 札の「スプライトと背景を見る」/「練習用の基板にもどす」 |
+| `studuino-right-column-targets` | スプライトと背景の一覧（基板を出しているあいだは隠れる） |
 | `studuino-mode-practice-board-sensor-<ポート>` | センサーのスライダー（ポートは大文字。例 `-A6`） |
 | `studuino-mode-practice-board-motor-<ポート>-icon` | DC モーターの絵（`data-icon` は `normal` / `reverse` / `stop`） |
 | `studuino-mode-practice-board-led-<ポート>-icon` | LED の絵（`data-lit` は `true` / `false`） |
@@ -1104,7 +1122,10 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/containers/studuino-japanese-guard.jsx` — 日本語モードと重なったら知らせて日本語モードをやめる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックをブラウザで動かす関数（`PRACTICE_HANDLERS`）
-- `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` / `src/containers/studuino-practice-board.jsx` — Studuino モードの練習用の基板のパネル
+- `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` — Studuino モードの練習用の基板
+- `packages/scratch-gui/src/components/studuino-right-column/studuino-right-column.jsx` — Studuino モードの右の列（基板・下の札。VM の状態を受けて基板を描く）
+- `packages/scratch-gui/src/lib/studuino-practice-state.js` — 練習用の基板の状態を VM から読む関数
+- `packages/scratch-gui/src/reducers/studuino-mode.js` の `stageShown`・`isStuduinoBoardInColumn` — 右の列に基板を出すか（ステージを隠す条件にも使う）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings.js` — 状態とポートの設定（保存の形・読みこみの直し・`runtime.extensionStorage` の読み書き・イベント `STUDUINO_SETTINGS_CHANGED`）
 - `packages/scratch-vm/src/serialization/sb3.js` / `src/engine/runtime.js` — `extensionStorage` の保存・読みこみ（マーカーつき）
 - `packages/scratch-gui/src/lib/studuino-ir/build-studuino-ir.js` — ブロックから構文木を作る（純粋関数。エラーの理由の一覧）

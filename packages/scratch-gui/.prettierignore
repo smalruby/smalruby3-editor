@@ -137,6 +137,8 @@ src/components/*
 !src/components/mesh-practice-partner/**
 !src/components/studuino-practice-board/
 !src/components/studuino-practice-board/**
+!src/components/studuino-right-column/
+!src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
 !src/components/studuino-mode-switch-dialog/
@@ -414,6 +416,7 @@ src/lib/*
 !src/lib/smalrubot-firmware-flasher.js
 !src/lib/smalrubot-firmware.hex.js
 !src/lib/studuino-mode.js
+!src/lib/studuino-practice-state.js
 !src/lib/studuino-port-settings.js
 !src/lib/studuino-mode-check.js
 !src/lib/studuino-lesson-guard.js
@@ -619,6 +622,7 @@ test/unit/components/*
 !test/unit/components/genai-face.test.jsx
 !test/unit/components/inner-stepper.test.jsx
 !test/unit/components/carousel.test.jsx
+!test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
 !test/unit/components/image-viewer.test.jsx

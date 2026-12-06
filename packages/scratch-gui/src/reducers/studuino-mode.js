@@ -2,6 +2,7 @@
 // ここはその写し（containers/studuino-mode-sync.jsx が VM のイベントで更新する）と、画面だけの状態を持つ。
 import { defaultSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import { isStuduinoModeSettings } from '../lib/studuino-mode';
+import { JAPANESE_TAB_INDEX } from './editor-tab';
 
 const SET_SETTINGS = 'scratch-gui/studuino-mode/SET_SETTINGS';
 const OPEN_PORT_SETTINGS = 'scratch-gui/studuino-mode/OPEN_PORT_SETTINGS';
@@ -15,6 +16,7 @@ const OPEN_LESSON_GUARD = 'scratch-gui/studuino-mode/OPEN_LESSON_GUARD';
 const CLOSE_LESSON_GUARD = 'scratch-gui/studuino-mode/CLOSE_LESSON_GUARD';
 const SHOW_NORMAL_MODE_MARKS = 'scratch-gui/studuino-mode/SHOW_NORMAL_MODE_MARKS';
 const HIDE_NORMAL_MODE_MARKS = 'scratch-gui/studuino-mode/HIDE_NORMAL_MODE_MARKS';
+const SET_STAGE_SHOWN = 'scratch-gui/studuino-mode/SET_STAGE_SHOWN';
 
 const initialState = {
     // VM の getStuduinoSettings の写し（mode・ports・calibration・unknownVersion）
@@ -31,6 +33,9 @@ const initialState = {
     normalModeMarks: false,
     // 書きこみのモーダル（#2219）を開いているか。旗の右の「Studuino に書きこむ」で開く（#3097）
     writeVisible: false,
+    // 右の列で、練習用の基板の代わりにステージとスプライトの一覧を見せているか（#3103）。
+    // 下の札「スプライトと背景を見る」で true、「練習用の基板にもどす」で false
+    stageShown: false,
 };
 
 const reducer = (state, action) => {
@@ -39,8 +44,11 @@ const reducer = (state, action) => {
         case SET_SETTINGS: {
             const settings = action.settings || defaultSettings();
             // Studuino モードに切り替えたら、通常モードの印は外す（Studuino モードの印に替わる）
-            const normalModeMarks = isStuduinoModeSettings(settings) ? false : state.normalModeMarks;
-            return { ...state, settings, normalModeMarks };
+            const studuino = isStuduinoModeSettings(settings);
+            const normalModeMarks = studuino ? false : state.normalModeMarks;
+            // 通常モードにもどしたら、次に Studuino モードにしたときは練習用の基板から出す
+            const stageShown = studuino ? state.stageShown : false;
+            return { ...state, settings, normalModeMarks, stageShown };
         }
         case OPEN_PORT_SETTINGS:
             return { ...state, portSettingsVisible: true };
@@ -67,6 +75,8 @@ const reducer = (state, action) => {
             return { ...state, normalModeMarks: true };
         case HIDE_NORMAL_MODE_MARKS:
             return { ...state, normalModeMarks: false };
+        case SET_STAGE_SHOWN:
+            return { ...state, stageShown: Boolean(action.shown) };
         case SET_PENDING_SETTINGS:
             return { ...state, pendingSettings: action.settings || null };
         default:
@@ -217,8 +227,62 @@ const getStuduinoWriteState = (state) => {
     return { visible: Boolean(s.writeVisible) };
 };
 
+/**
+ * 右の列で、練習用の基板の代わりにステージとスプライトの一覧を見せる / 練習用の基板にもどす（#3103）。
+ * @param {boolean} shown - ステージと一覧を見せるなら true。
+ * @returns {object} action
+ */
+const setStuduinoStageShown = (shown) => ({ type: SET_STAGE_SHOWN, shown });
+
+/**
+ * 右の列で、練習用の基板の代わりにステージとスプライトの一覧を見せているか（#3103）。
+ * @param {object} state - redux の state。
+ * @returns {boolean} 見せていれば true。
+ */
+const isStuduinoStageShown = (state) =>
+    Boolean(state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.stageShown);
+
+/**
+ * 右の列を Studuino モードの形（基板、または札で見せたステージと一覧）にするか（#3103）。
+ * Studuino モードで、コンソールを出していない（コンソールを出せばコンソールだけ）、日本語タブでない、
+ * 全画面・プレーヤーでもないとき。
+ * 日本語タブは Studuino モードと重ねない（containers/studuino-japanese-guard.jsx がコードタブへ移す）。日本語の誤りで
+ * 移れずに残ったときは、日本語タブの右の列のまま（日本語タブの右の列は子を札の後ろに隠すので、基板を出すと
+ * ステージも基板も見えない空の列になる）。
+ * @param {object} state - redux の state。
+ * @returns {boolean} Studuino モードの形にするなら true。
+ */
+const isStuduinoColumnActive = (state) => {
+    const gui = state.scratchGui;
+    if (!gui || !gui.studuinoMode || !isStuduinoMode(state)) return false;
+    if (gui.smalrubyConsole && gui.smalrubyConsole.visible) return false;
+    if (gui.editorTab && gui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX) return false;
+    const mode = gui.mode || {};
+    return !mode.isFullScreen && !mode.isPlayerOnly;
+};
+
+/**
+ * 練習用の基板を右の列に出すか（#3103・docs/design-system/code-tab.md「Studuino モードの右の列」）。
+ * 右の列が Studuino モードの形で（`isStuduinoColumnActive`）、ステージと一覧を見せていないとき。
+ * ステージ（containers/stage.jsx）はこれで隠れ、右の列は基板になる。
+ * @param {object} state - redux の state。
+ * @returns {boolean} 右の列に出すなら true。
+ */
+const isStuduinoBoardInColumn = (state) => isStuduinoColumnActive(state) && !isStuduinoStageShown(state);
+
+/**
+ * 右の列で、基板の代わりにステージと一覧を見せていて、下に「練習用の基板にもどす」の札を出すか（#3103）。
+ * @param {object} state - redux の state。
+ * @returns {boolean} 札を出すなら true。
+ */
+const isStuduinoBackStripVisible = (state) => isStuduinoColumnActive(state) && isStuduinoStageShown(state);
+
 export {
     reducer as default,
+    isStuduinoBackStripVisible,
+    isStuduinoBoardInColumn,
+    isStuduinoStageShown,
+    setStuduinoStageShown,
     closeStuduinoWrite,
     getStuduinoWriteState,
     openStuduinoWrite,

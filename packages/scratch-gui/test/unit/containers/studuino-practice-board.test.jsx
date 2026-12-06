@@ -9,7 +9,6 @@ import { IntlProvider } from 'react-intl';
 import {
     OPEN_STORAGE_KEY,
     STATE_EVENT,
-    STUDUINO_MODE_STATE_EVENT,
     StuduinoPracticeBoardContainer,
     TOUCH_PRESSED_VALUE,
     TOUCH_RELEASED_VALUE,
@@ -224,195 +223,22 @@ describe('StuduinoPracticeBoard container', () => {
 });
 
 // Studuino モードの練習用の基板（#2355）
-const makeStuduinoState = (overrides = {}) => ({
-    ports: [
-        { port: 'D9', part: 'servo_motor', degree: 90 },
-        { port: 'M1', part: 'dc_motor', direction: 'stop', speed: 0 },
-        { port: 'A0', part: 'led', on: false },
-        { port: 'A1', part: 'buzzer', on: false, pitch: 0 },
-        { port: 'A2', part: 'touch_sensor', pressed: false },
-        { port: 'A6', part: 'light_sensor', value: 0 },
-    ],
-    reservations: {},
-    ...overrides,
-});
-
-const makeStuduinoVm = (state = makeStuduinoState()) => {
-    const { vm, ext, emit } = makeVm();
-    let current = state;
-    ext.getStuduinoPracticeState = () => current;
-    ext.setStuduinoPracticeInput = jest.fn((port, value) => {
-        current = {
-            ...current,
-            ports: current.ports.map((p) => {
-                if (p.port !== port) return p;
-                return p.part === 'touch_sensor' ? { ...p, pressed: value } : { ...p, value };
-            }),
-        };
-        vm.runtime.emit(STUDUINO_MODE_STATE_EVENT, current);
-        return true;
-    });
-    vm.start = jest.fn();
-    vm.greenFlag = jest.fn();
-    const emitStuduino = (next) => {
-        current = next;
-        vm.runtime.emit(STUDUINO_MODE_STATE_EVENT, next);
-    };
-    return { vm, ext, emit, emitStuduino };
-};
-
 describe('StuduinoPracticeBoard container in the Studuino mode', () => {
-    beforeEach(() => {
-        window.localStorage.clear();
-    });
     afterEach(() => {
         cleanup();
     });
 
-    test('shows the assigned parts instead of the fixed S1 layout', () => {
-        const { vm } = makeStuduinoVm();
+    test('shows no floating panel: the board is in the right column (#3103)', () => {
+        const { vm } = makeVm();
         renderContainer({ vm, studuinoMode: true });
-        expect(screen.getByTestId('studuino-mode-practice-board')).toBeInTheDocument();
         expect(screen.queryByTestId('studuino-practice-board')).toBeNull();
-        expect(screen.getByText('Light sensor (A6)')).toBeInTheDocument();
-        expect(screen.getByTestId('studuino-mode-practice-board-part-D9')).toHaveTextContent('90°');
-        expect(screen.getByTestId('studuino-mode-practice-board-part-A0')).toHaveAttribute('data-state', 'off');
-    });
-
-    test('the normal mode keeps the fixed S1 layout', () => {
-        const { vm } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: false });
-        expect(screen.getByTestId('studuino-practice-board')).toBeInTheDocument();
+        expect(screen.queryByTestId('studuino-practice-board-open')).toBeNull();
         expect(screen.queryByTestId('studuino-mode-practice-board')).toBeNull();
     });
 
-    test('follows the state: LED, DC motor, servo with a reservation, buzzer', () => {
-        const { vm, emitStuduino } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: true });
-        act(() => {
-            emitStuduino(
-                makeStuduinoState({
-                    ports: [
-                        { port: 'D9', part: 'servo_motor', degree: 30 },
-                        { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 200 },
-                        { port: 'A0', part: 'led', on: true },
-                        { port: 'A1', part: 'buzzer', on: true, pitch: 440 },
-                    ],
-                    reservations: { D9: 120 },
-                }),
-            );
-        });
-        expect(screen.getByTestId('studuino-mode-practice-board-part-A0')).toHaveAttribute('data-state', 'on');
-        expect(screen.getByTestId('studuino-mode-practice-board-part-M1')).toHaveTextContent('forward, speed 200');
-        expect(screen.getByTestId('studuino-mode-practice-board-part-D9')).toHaveTextContent(
-            '30° (reserved 120°)',
-        );
-        expect(screen.getByTestId('studuino-mode-practice-board-part-A1')).toHaveTextContent('playing 440 Hz');
-    });
-
-    test('shows the same DC motor picture as the normal board and a buzzer icon', () => {
-        const { vm, emitStuduino } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: true });
-        act(() => {
-            emitStuduino(
-                makeStuduinoState({
-                    ports: [
-                        { port: 'M1', part: 'dc_motor', direction: 'reverse', speed: 100 },
-                        { port: 'M2', part: 'dc_motor', direction: 'brake', speed: 0 },
-                        { port: 'A1', part: 'buzzer', on: false, pitch: 0 },
-                    ],
-                }),
-            );
-        });
-        expect(screen.getByTestId('studuino-mode-practice-board-motor-M1-icon')).toHaveAttribute(
-            'data-icon',
-            'reverse',
-        );
-        // ブレーキ・空転は停止の絵
-        expect(screen.getByTestId('studuino-mode-practice-board-motor-M2-icon')).toHaveAttribute('data-icon', 'stop');
-        // 止め方は文に出さない（板の幅で部品名と重ならないよう「止まっている」だけ・#3091）
-        expect(screen.getByTestId('studuino-mode-practice-board-part-M2')).toHaveTextContent(/stopped$/);
-        // ブザーは入出力の設定と同じ線の絵（#3083）
-        const buzzerIcon = screen.getByTestId('studuino-mode-practice-board-buzzer-A1-icon');
-        expect(buzzerIcon.tagName.toLowerCase()).toBe('svg');
-        expect(buzzerIcon).toHaveAttribute('data-part', 'buzzer');
-        // 惰性（空転）で止まったときも同じ「止まっている」だけ
-        act(() => {
-            emitStuduino(
-                makeStuduinoState({
-                    ports: [{ port: 'M2', part: 'dc_motor', direction: 'coast', speed: 0 }],
-                }),
-            );
-        });
-        expect(screen.getByTestId('studuino-mode-practice-board-motor-M2-icon')).toHaveAttribute('data-icon', 'stop');
-        expect(screen.getByTestId('studuino-mode-practice-board-part-M2')).toHaveTextContent(/stopped$/);
-    });
-
-    test('shows the same line drawings of the parts as the port settings (#3083)', () => {
-        const { vm } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: true });
-        const panel = screen.getByTestId('studuino-mode-practice-board');
-        // センサーの名前の前と、LED・ブザーの印は、入出力の設定と同じ絵
-        ['light_sensor', 'touch_sensor', 'led', 'buzzer'].forEach((kind) => {
-            expect(panel.querySelector(`svg[data-part="${kind}"]`)).not.toBeNull();
-        });
-        expect(screen.getByTestId('studuino-mode-practice-board-led-A0-icon')).toHaveAttribute('data-lit', 'false');
-    });
-
-    test('a slider and a press button change the inputs', () => {
-        const { vm, ext } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: true });
-        fireEvent.change(screen.getByTestId('studuino-mode-practice-board-sensor-A6'), { target: { value: '700' } });
-        expect(ext.setStuduinoPracticeInput).toHaveBeenCalledWith('A6', 700);
-        expect(screen.getByTestId('studuino-mode-practice-board-value-A6')).toHaveTextContent('700');
-        const press = screen.getByTestId('studuino-mode-practice-board-press-A2');
-        fireEvent.pointerDown(press);
-        expect(ext.setStuduinoPracticeInput).toHaveBeenLastCalledWith('A2', true);
-        fireEvent.pointerUp(press);
-        expect(ext.setStuduinoPracticeInput).toHaveBeenLastCalledWith('A2', false);
-    });
-
-    // 押した・押していないの文を出すと、文の幅が変わってパネルの行が動く（#3102）。
-    // 押しているかはボタンの見た目と aria-pressed で伝え、行の中身は押す前と押したあとで変えない
-    test('pressing a touch sensor or a button changes only the button, not the text of the row (#3102)', () => {
-        const { vm } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: true });
-        const press = screen.getByTestId('studuino-mode-practice-board-press-A2');
-        const row = press.parentElement;
-        expect(screen.queryByTestId('studuino-mode-practice-board-value-A2')).toBeNull();
-        expect(press).toHaveAttribute('aria-pressed', 'false');
-        const before = row.textContent;
-        fireEvent.pointerDown(press);
-        expect(press).toHaveAttribute('aria-pressed', 'true');
-        expect(row.textContent).toBe(before);
-        expect(row).not.toHaveTextContent(/pressed/);
-        fireEvent.pointerUp(press);
-        expect(press).toHaveAttribute('aria-pressed', 'false');
-        expect(row.textContent).toBe(before);
-    });
-
-    test('has no [Try the flag script]: the green flag tries the program on the practice board (#3097)', () => {
-        const { vm } = makeStuduinoVm();
-        renderContainer({ vm, studuinoMode: true });
-        expect(screen.getByTestId('studuino-mode-practice-board')).toBeInTheDocument();
-        expect(screen.queryByTestId('studuino-mode-practice-board-try')).toBeNull();
-        expect(screen.getByTestId('studuino-mode-practice-board')).not.toHaveTextContent('Try the flag script');
-    });
-
-    test('says how to assign parts when no port is assigned', () => {
-        const { vm } = makeStuduinoVm(makeStuduinoState({ ports: [] }));
-        renderContainer({ vm, studuinoMode: true }, ja, 'ja');
-        expect(screen.getByTestId('studuino-mode-practice-board-empty')).toHaveTextContent(
-            '入出力の設定で部品を選ぶと、ここに出ます。',
-        );
-    });
-
-    test('every Studuino mode panel message is in en, ja and ja-Hira', () => {
-        const keys = Object.keys(en).filter((key) => key.startsWith('gui.studuinoModePracticeBoard.'));
-        expect(keys.length).toBeGreaterThan(15);
-        keys.forEach((key) => {
-            expect(ja[key]).toEqual(expect.any(String));
-            expect(jaHira[key]).toEqual(expect.any(String));
-        });
+    test('the normal mode keeps the fixed S1 layout', () => {
+        const { vm } = makeVm();
+        renderContainer({ vm, studuinoMode: false });
+        expect(screen.getByTestId('studuino-practice-board')).toBeInTheDocument();
     });
 });
