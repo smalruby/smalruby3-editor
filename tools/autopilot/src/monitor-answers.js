@@ -218,7 +218,7 @@ function registerQuestionsOnce(ctx, body) {
     const plan = planQuestionsRegistration(store.get(reg.issue), reg, {
         running: Boolean(state && state.running && state.running.has(reg.issue)),
     });
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue } };
+    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue, ...(plan.notNow ? { notNow: true } : {}) } };
     if (plan.action === 'set') {
         store.setQuestions(reg.issue, {
             phase: reg.phase, round: reg.round, reason: sanitizeForSurface(reg.reason || ''), questions: reg.questions,
