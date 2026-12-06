@@ -105,10 +105,10 @@
     min-width: 0;
 }
 
+/* 名前は切らずに折り返す。小さいステージの右の列は細く、「赤外線センサー（フォトリフレクタ） (A4)」を
+   「…」で切ると、どのポートか（A4 と A5）が見分けられなくなる */
 .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     line-height: 1.15;
 }
 
