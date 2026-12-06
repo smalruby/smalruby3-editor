@@ -41,6 +41,14 @@ export default {
     'gui.studuinoMode.switchDialog.confirmClear':
         'すべてのブロックをけして、あたらしいさくひんにします。ほぞんしていないへんこうもきえます。もとにもどせません。',
     'gui.studuinoMode.switchDialog.confirmClearButton': 'けしてきりかえる',
+    'gui.studuinoMode.lessonGuard.enterTitle': 'かきこんでうごかす',
+    'gui.studuinoMode.lessonGuard.startTitle': 'レッスンをはじめる',
+    'gui.studuinoMode.lessonGuard.enterMessage':
+        '「{course}」のコースは、「つないでうごかす」ですすめます。「かきこんでうごかす」にするには、さきにレッスンをおえてください。',
+    'gui.studuinoMode.lessonGuard.startMessage':
+        '「{course}」のコースは、「つないでうごかす」ですすめます。「つないでうごかす」にもどしてから、はじめます。',
+    'gui.studuinoMode.lessonGuard.endAndSwitch': 'レッスンをおえてきりかえる',
+    'gui.studuinoMode.lessonGuard.switchAndStart': '「つないでうごかす」にもどしてはじめる',
     'gui.studuinoWrite.title': 'スタディーノにかきこむ',
     'gui.studuinoWrite.step.check': 'プログラムをしらべる',
     'gui.studuinoWrite.step.compile': 'スタディーノようのプログラムをつくる',

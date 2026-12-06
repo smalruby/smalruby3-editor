@@ -57,6 +57,14 @@ export default {
     'gui.studuinoMode.switchDialog.confirmClear':
         'All the blocks are deleted and a new project starts. Changes that are not saved are lost. This can not be undone.',
     'gui.studuinoMode.switchDialog.confirmClearButton': 'Delete and switch',
+    'gui.studuinoMode.lessonGuard.enterTitle': 'Write and run',
+    'gui.studuinoMode.lessonGuard.startTitle': 'Start the lesson',
+    'gui.studuinoMode.lessonGuard.enterMessage':
+        'The course "{course}" uses "Run while connected". To use "Write and run", end the lesson first.',
+    'gui.studuinoMode.lessonGuard.startMessage':
+        'The course "{course}" uses "Run while connected". Switch back to "Run while connected" to start it.',
+    'gui.studuinoMode.lessonGuard.endAndSwitch': 'End the lesson and switch',
+    'gui.studuinoMode.lessonGuard.switchAndStart': 'Switch back to "Run while connected" and start',
     'gui.studuinoWrite.title': 'Write to Studuino',
     'gui.studuinoWrite.step.check': 'Check the program',
     'gui.studuinoWrite.step.compile': 'Make the program for Studuino',

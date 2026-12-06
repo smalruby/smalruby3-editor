@@ -1,5 +1,8 @@
 import reducer, {
+    closeStuduinoLessonGuard,
     closeStuduinoPortSettings,
+    getStuduinoLessonGuard,
+    openStuduinoLessonGuard,
     getStuduinoModeSettings,
     isStuduinoPortSettingsVisible,
     openStuduinoPortSettings,
@@ -40,5 +43,13 @@ describe('studuino-mode reducer', () => {
         expect(isStuduinoPortSettingsVisible(wrap(state))).toBe(true);
         state = reducer(state, closeStuduinoPortSettings());
         expect(isStuduinoPortSettingsVisible(wrap(state))).toBe(false);
+    });
+
+    test('opens and closes the lesson guard (#3094)', () => {
+        expect(getStuduinoLessonGuard(wrap(reducer(undefined, { type: 'anything' })))).toBeNull();
+        let state = reducer(undefined, openStuduinoLessonGuard({ kind: 'start', courseId: 'jidou-sensor-motor' }));
+        expect(getStuduinoLessonGuard(wrap(state))).toEqual({ kind: 'start', courseId: 'jidou-sensor-motor' });
+        state = reducer(state, closeStuduinoLessonGuard());
+        expect(getStuduinoLessonGuard(wrap(state))).toBeNull();
     });
 });

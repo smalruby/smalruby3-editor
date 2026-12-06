@@ -183,6 +183,29 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
   `containers/ruby-tab.jsx`（日本語モードの錠 `dnclModeLocked` に Studuino モードを入れ、日本語を使わないレッスンと同じ道で出る。
   移り先だけがコードタブ）。アラートの id は `studuinoJapaneseUnavailable`（data-testid `studuino-japanese-alert`）。
 
+### 計測と制御のコースとは重ねない
+
+レッスンの「計測と制御」のコース（「自動でセンサーとモーターでうごかそう」・コース id `jidou-sensor-motor`）は、**通常モード
+（つないで動かす）専用**。コースの文とヒントが通常モードのブロック（「左 のLED をオンにする」など）を前提にしていて、Studuino モードの
+ブロック（「LED (A0) を オン にする」）ではヒントどおりに組めないため。Studuino モードに専用のコースは無い。
+次の 2 つの入口で、確かめのダイアログ（切り替えられないときのダイアログと同じ、ふつうのモーダル + 主ボタン・副ボタン。赤は使わない）を出す。
+
+| 場面 | 文（ja） | ボタン |
+|---|---|---|
+| コースの途中（始めようとしているあいだも）で、メニューの「書きこんで動かす」を選んだ | 「「{コースの名前}」のコースは、「つないで動かす」で進めます。「書きこんで動かす」にするには、先にレッスンをおえてください。」 | ［やめる］（切り替えず、レッスンも続く）・主ボタン［レッスンをおえて切り替える］（レッスンをおえて、メニューと同じ切り替え。使えないブロックがあれば、切り替えられないときのダイアログ） |
+| Studuino モードのまま、レッスン表などからこのコースのチャレンジを始めようとした | 「「{コースの名前}」のコースは、「つないで動かす」で進めます。「つないで動かす」にもどしてから始めます。」 | ［やめる］（始めない）・主ボタン［「つないで動かす」にもどして始める］ |
+
+- ［もどして始める］は、メニューの切り替えと同じ確かめ（`checkModeSwitch`）を通す。部品のブロックがあって通常モードにもどせなければ、
+  始めずに、切り替えられないときのダイアログを開く。もどせたら、ふだんどおり新しい作品にして始める（生徒が変えたものがあれば、
+  ふだんどおり「作品を置きかえますか」と聞く。動かし方を変えただけでは聞かない）。
+- ほかのコースは対象外（Studuino モードのまま始めてよいかは、いまのまま）。
+- 実装: 判断は `lib/studuino-lesson-guard.js`（`enterStuduinoGuard`・`startChallengeGuard`。通常モード専用のコースの一覧は
+  `NORMAL_MODE_ONLY_COURSE_IDS`）。メニューは `components/menu-bar/menu-bar.jsx` の `handleChooseStuduinoMode`、始める流れは
+  `containers/lesson-mode.jsx`（新しい作品にする前）でダイアログを開く。ダイアログの状態は redux の `studuinoMode.lessonGuard`、
+  つなぎこみは `containers/studuino-lesson-guard.jsx`、見た目は `components/studuino-lesson-guard-dialog/`。
+  切り替えは `lib/studuino-mode-check.js` の `switchModeIfAllowed`（メニューと同じ道）。
+- data-testid: `studuino-lesson-guard-dialog`（`data-kind` は `enter` / `start`）・`studuino-lesson-guard-cancel`・`studuino-lesson-guard-confirm`。
+
 ## 第 1 弾のブロック（S1）
 
 第 1 弾は **部品のブロック＋制御・演算・変数（数値）**。部品のブロックは、入出力の設定で割り当てた部品の

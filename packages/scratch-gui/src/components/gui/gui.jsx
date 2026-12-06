@@ -86,6 +86,7 @@ import StuduinoModeSwitchDialog from '../../containers/studuino-mode-switch-dial
 import StuduinoUnusableBlocks from '../../containers/studuino-unusable-blocks.jsx';
 import StuduinoWriteModal from '../../containers/studuino-write-modal.jsx';
 import StuduinoJapaneseGuard from '../../containers/studuino-japanese-guard.jsx';
+import StuduinoLessonGuard from '../../containers/studuino-lesson-guard.jsx';
 // === Smalruby: End of studuino mode ===
 // === Smalruby: Start of block activity diagram ===
 import BlockActivityDiagram from '../../containers/block-activity-diagram.jsx';
@@ -659,6 +660,8 @@ const GUIComponent = props => {
                     {/* 使えないブロックの印と件数（#2214）・切り替えられないときのダイアログ */}
                     <StuduinoUnusableBlocks />
                     <StuduinoModeSwitchDialog />
+                    {/* 計測と制御のコース（通常モード専用）と重なりそうなときの確かめ（#3094。開いているときだけ描く） */}
+                    <StuduinoLessonGuard />
                     {/* 書きこみのモーダル（#2219。Studuino モードの緑の旗で開く） */}
                     <StuduinoWriteModal />
                     {/* === Smalruby: End of studuino mode === */}
