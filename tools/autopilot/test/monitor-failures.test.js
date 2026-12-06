@@ -72,7 +72,7 @@ test('failureRequestText: daemon に届かなかった失敗・ログの行が�
     assert.ok(t1.includes('daemon に届かなかったもの'));
     // ログの行が無いので、ログの前後を調べさせない。かわりに daemon が動いているかの確かめ方を入れる（#3030）
     assert.ok(!t1.includes('tmp/autopilot-daemon.log'), 'ログを調べる行を入れない');
-    assert.ok(t1.includes('`GET /status.json` が返るか'));
+    assert.ok(t1.includes('モニターと同じポート（既定 8787）で `GET /status.json` が返るか'));
     assert.ok(t1.includes('autopilot-daemon.pid'));
     assert.ok(t1.includes('`tools/autopilot/src/daemon.js` の POST /tick の口'));
     assert.ok(!t1.includes('- Issue:'));
