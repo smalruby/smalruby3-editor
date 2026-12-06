@@ -21,9 +21,6 @@ const withoutKeptForms = (text) =>
         .replace(/class Studuino/g, '')
         .replace(/studuino\./g, '');
 
-// 製品名として英字のまま「Studuino」と書く見出し（人間の判断・#3091。LED・DC と同じく英字の名前は英字で出す）
-const PRODUCT_NAME_KEYS = ['gui.studuinoPracticeBoard.deviceTitle'];
-
 describe('Studuino mode wording', () => {
     test('the Studuino mode keys exist', () => {
         expect(studuinoEntries(ja).length).toBeGreaterThan(100);
@@ -44,9 +41,7 @@ describe('Studuino mode wording', () => {
     });
 
     test('ja-Hira writes Studuino as スタディーノ', () => {
-        const left = studuinoEntries(jaHira).filter(
-            ([key, value]) => !PRODUCT_NAME_KEYS.includes(key) && withoutKeptForms(value).includes('Studuino'),
-        );
+        const left = studuinoEntries(jaHira).filter(([, value]) => withoutKeptForms(value).includes('Studuino'));
         expect(left).toEqual([]);
     });
 
@@ -67,7 +62,7 @@ describe('Studuino mode wording', () => {
         expect(ja['gui.studuinoPracticeBoard.practiceTitle']).toBe('練習用の基板');
         expect(jaHira['gui.studuinoPracticeBoard.practiceTitle']).toBe('れんしゅうようのきばん');
         expect(ja['gui.studuinoPracticeBoard.deviceTitle']).toBe('実機（Studuino）');
-        expect(jaHira['gui.studuinoPracticeBoard.deviceTitle']).toBe('じっき（Studuino）');
+        expect(jaHira['gui.studuinoPracticeBoard.deviceTitle']).toBe('じっき（スタディーノ）');
     });
 
     test('a stopped DC motor says only 止まっている, whether braked or coasting (#3091)', () => {

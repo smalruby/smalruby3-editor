@@ -2252,7 +2252,7 @@ export default {
     'gui.studuinoPracticeBoard.practiceTitle': 'れんしゅうようのきばん',
     'gui.studuinoPracticeBoard.practiceNote':
         'じっきがつながっていないので、ブロックはこのれんしゅうようのきばんでうごきます。',
-    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（Studuino）',
+    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（スタディーノ）',
     'gui.studuinoPracticeBoard.deviceNote':
         'ブロックはじっきでうごきます。せつぞくをきると、れんしゅうようのきばんにもどります。',
     'gui.studuinoPracticeBoard.close': 'れんしゅうようのきばんをたたむ',
