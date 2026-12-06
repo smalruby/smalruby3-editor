@@ -36,9 +36,13 @@
     margin-top: 0.2rem;
 }
 
+/*
+ * ボタンの段は折り返さない。字の幅が広いフォント（macOS・授業の Windows）では 480px にわずかに収まらず、
+ * 主ボタンだけが次の行へ落ちた。かわりに左のリンクが縮んで 2 行に折り返す。
+ */
 .buttons {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
     align-items: center;
     gap: 0.5rem;
@@ -53,6 +57,8 @@
     background-color: $ui-white;
     color: $text-primary;
     font-weight: bold;
+    white-space: nowrap;
+    flex-shrink: 0;
     cursor: pointer;
 }
 
@@ -64,9 +70,12 @@
 
 /* 取り消せない操作は目立たないリンクにし、左に寄せる（押したらダイアログの中で確かめる） */
 .link {
+    flex: 0 1 auto;
+    min-width: 0;
     min-height: 2.75rem;
     margin-right: auto;
     padding: 0;
+    text-align: left;
     border: none;
     background: none;
     color: $text-primary;
