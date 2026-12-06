@@ -1,7 +1,7 @@
 // Studuino モードの書きこみのモーダルのつなぎこみ（#2219・S13）。
-// 開くと、検査（構文木の生成）→ hex を作る（Lambda）まで進み、［書きこむ］で Studuino に書きこむ
-// （Web Serial のポートを選ぶのは、押したときでないとできないため）。モーダルの［中断する］（#3089）か、
-// 開く前の停止（緑の旗の横）で中断する。
+// 旗・停止の右の「Studuino に書きこむ」（#3097）で開く。開くと、検査（構文木の生成）→ hex を作る（Lambda）まで進み、
+// ［書きこむ］で Studuino に書きこむ（Web Serial のポートを選ぶのは、押したときでないとできないため）。
+// 中断はモーダルの［中断する］（#3089）で行う（停止は練習用の基板を止めるだけ）。
 import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { closeStuduinoWrite, getStuduinoWriteState } from '../reducers/studuino-
 
 class WriteAborted extends Error {}
 
-const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
+const StuduinoWriteModalContainer = ({ visible, vm, onClose }) => {
     const [state, setState] = useState({ step: STEP.CHECKING });
     // 検査で集めた警告・止めた理由の一覧（#2353）。hex を作る・書きこむの段階に進んでも出し続ける
     const [notices, setNotices] = useState([]);
@@ -50,7 +50,7 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
         };
     }, [visible, start]);
 
-    // 中断: hex を作っている途中なら fetch を止め、書きこみの途中ならページの書きこみの間で止める（S13）。
+    // 中断（モーダルの［中断する］・#3089）: hex を作っている途中なら fetch を止め、書きこみの途中ならページの書きこみの間で止める。
     // 書きはじめたあとなら hex は残す（止めたあとの文で、ファームウェアに戻す話をするため）。
     // 書きこむ前（書きこみを待つ段階など）は残さない（書きこんでいないので、その話をしない）
     const abort = useCallback(() => {
@@ -62,14 +62,6 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
             return wrote ? { step: STEP.ABORTED, compiled: s.compiled } : { step: STEP.ABORTED };
         });
     }, []);
-
-    // 停止 = 書きこみの中断（S13）
-    const firstAbort = useRef(abortCount);
-    useEffect(() => {
-        if (!visible || abortCount === firstAbort.current) return;
-        firstAbort.current = abortCount;
-        abort();
-    }, [abortCount, visible, abort]);
 
     const handleWrite = useCallback(() => {
         const compiled = state.compiled;
@@ -144,7 +136,6 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
 };
 
 StuduinoWriteModalContainer.propTypes = {
-    abortCount: PropTypes.number,
     visible: PropTypes.bool,
     vm: PropTypes.object,
     onClose: PropTypes.func.isRequired,
@@ -152,7 +143,7 @@ StuduinoWriteModalContainer.propTypes = {
 
 const mapStateToProps = (state) => {
     const write = getStuduinoWriteState(state);
-    return { abortCount: write.abortCount, visible: write.visible, vm: state.scratchGui.vm };
+    return { visible: write.visible, vm: state.scratchGui.vm };
 };
 
 const mapDispatchToProps = (dispatch) => ({

@@ -48,7 +48,7 @@ const makeVm = (blocks, { stageBlocks = {}, stageVariables = {} } = {}) => {
 const renderModal = (vm, props = {}) =>
     render(
         <IntlProvider locale="en" messages={en}>
-            <WriteModal visible abortCount={0} vm={vm} onClose={jest.fn()} {...props} />
+            <WriteModal visible vm={vm} onClose={jest.fn()} {...props} />
         </IntlProvider>,
     );
 
@@ -129,19 +129,6 @@ describe('StuduinoWriteModal', () => {
         expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('Chrome or Edge');
     });
 
-    test('the stop button (abortCount) stops it', async () => {
-        compile.mockReturnValue(new Promise(() => {}));
-        const vm = makeVm({ f: flag });
-        const { rerender } = renderModal(vm);
-        rerender(
-            <IntlProvider locale="en" messages={en}>
-                <WriteModal visible abortCount={1} vm={vm} onClose={jest.fn()} />
-            </IntlProvider>,
-        );
-        await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
-        fireEvent.click(screen.getByTestId('studuino-write-close'));
-    });
-
     test('the "Stop" button in the modal stops making the hex, then turns back to "Close" (#3089)', async () => {
         let signal = null;
         compile.mockImplementation((ir, options) => {
@@ -159,21 +146,6 @@ describe('StuduinoWriteModal', () => {
         expect(screen.queryByTestId('studuino-write-abort')).toBeNull();
         fireEvent.click(screen.getByTestId('studuino-write-close'));
         expect(onClose).toHaveBeenCalled();
-    });
-
-    test('the stop button before writing says it stopped, without the firmware note (#3089)', async () => {
-        compile.mockResolvedValue({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
-        const vm = makeVm({ f: flag });
-        const { rerender } = renderModal(vm);
-        await waitFor(() => expect(status('compile')).toBe('done'));
-        rerender(
-            <IntlProvider locale="en" messages={en}>
-                <WriteModal visible abortCount={1} vm={vm} onClose={jest.fn()} />
-            </IntlProvider>,
-        );
-        await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
-        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('Stopped.');
-        expect(screen.getByTestId('studuino-write-message')).not.toHaveTextContent('firmware');
     });
 
     test('"Stop" while writing, then "Try again" at once: the old write stops and does not cover it (#3089)', async () => {

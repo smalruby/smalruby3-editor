@@ -72,7 +72,7 @@
 }
 
 /* Keep the flag, stop and mesh buttons together on the left of the stage header.
-   min-width: 0 lets the Studuino flag chip get narrower on the small stage. */
+   min-width: 0 lets the Studuino write button get narrower on the small stage. */
 .controls-group {
     display: flex;
     align-items: center;

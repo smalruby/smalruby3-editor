@@ -372,27 +372,12 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         expect(ext.setStuduinoPracticeInput).toHaveBeenLastCalledWith('A2', false);
     });
 
-    test('[Try the flag script] converts the Ruby code and runs the flag scripts', async () => {
+    test('has no [Try the flag script]: the green flag tries the program on the practice board (#3097)', () => {
         const { vm } = makeStuduinoVm();
-        const apply = jest.fn(() => Promise.resolve());
-        const targetCodeToBlocks = jest.fn(() => Promise.resolve({ result: true, apply }));
-        renderContainer({ vm, studuinoMode: true, targetCodeToBlocks });
-        await act(async () => {
-            fireEvent.click(screen.getByTestId('studuino-mode-practice-board-try'));
-        });
-        expect(apply).toHaveBeenCalled();
-        expect(vm.start).toHaveBeenCalled();
-        expect(vm.greenFlag).toHaveBeenCalled();
-    });
-
-    test('[Try the flag script] does not run when the Ruby code cannot be converted', async () => {
-        const { vm } = makeStuduinoVm();
-        const targetCodeToBlocks = jest.fn(() => Promise.resolve({ result: false }));
-        renderContainer({ vm, studuinoMode: true, targetCodeToBlocks });
-        await act(async () => {
-            fireEvent.click(screen.getByTestId('studuino-mode-practice-board-try'));
-        });
-        expect(vm.greenFlag).not.toHaveBeenCalled();
+        renderContainer({ vm, studuinoMode: true });
+        expect(screen.getByTestId('studuino-mode-practice-board')).toBeInTheDocument();
+        expect(screen.queryByTestId('studuino-mode-practice-board-try')).toBeNull();
+        expect(screen.getByTestId('studuino-mode-practice-board')).not.toHaveTextContent('Try the flag script');
     });
 
     test('says how to assign parts when no port is assigned', () => {
@@ -401,12 +386,11 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         expect(screen.getByTestId('studuino-mode-practice-board-empty')).toHaveTextContent(
             '入出力の設定で部品を選ぶと、ここに出ます。',
         );
-        expect(screen.getByTestId('studuino-mode-practice-board-try')).toHaveTextContent('旗のスクリプトを試す');
     });
 
     test('every Studuino mode panel message is in en, ja and ja-Hira', () => {
         const keys = Object.keys(en).filter((key) => key.startsWith('gui.studuinoModePracticeBoard.'));
-        expect(keys.length).toBeGreaterThan(20);
+        expect(keys.length).toBeGreaterThan(15);
         keys.forEach((key) => {
             expect(ja[key]).toEqual(expect.any(String));
             expect(jaHira[key]).toEqual(expect.any(String));
