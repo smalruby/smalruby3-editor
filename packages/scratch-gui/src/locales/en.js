@@ -161,9 +161,6 @@ export default {
     'gui.smalrubotFirmware.macSetupInstruction':
         'Install and set up the app following the instructions on the app page.',
     'gui.smalrubotFirmware.macSetupProceed': 'Setup Complete, Proceed to Flash',
-    'gui.connection.error.flashFirmwareButton': 'Write Firmware',
-    'gui.connection.error.flashFirmwareHint':
-        'If you wrote a program in the Studuino mode, write back the program to control Studuino from the computer (Write Firmware).',
     'gui.classroom.title': 'Classroom',
     'gui.menuBar.classroom': 'Classroom',
     'gui.classroomTeacherMenu.label': 'Class Management',
@@ -1785,6 +1782,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': 'Connection failed',
     'gui.connection.smalrubotS1Error.description':
         'Could not connect to Studuino. Make sure your device is plugged in and try again.',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        'If it fails many times, tell your teacher and ask them to write the firmware.',
     'gui.connection.smalrubotS1Error.retryButton': 'Try again',
     'gui.connection.smalrubotS1.backButton': 'Back',
 
