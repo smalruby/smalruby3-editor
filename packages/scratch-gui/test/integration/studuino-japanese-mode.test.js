@@ -1,10 +1,12 @@
 // 日本語モードでは Studuino モード（書きこんで動かす）を使わない（#3084・docs/studuino-mode/README.md）。
 // 日本語タブは日本語の表示のときだけ出るので、locale=ja で開く。
 import path from 'path';
+import RubyHelper from '../helpers/ruby-helper';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
 const { clickText, getDriver, loadUri } = seleniumHelper;
+const { fillInRubyProgram, getErrors } = new RubyHelper(seleniumHelper);
 
 const uri = path.resolve(__dirname, '../../build/index.html');
 
@@ -76,6 +78,13 @@ const closePortSettings = async () => {
     );
 };
 
+const getEditorValue = () => driver.executeScript('return window.monacoEditor && window.monacoEditor.getValue()');
+
+const isJapaneseErrorAlertShown = () =>
+    driver.executeScript(
+        "return document.body.innerText.includes('日本語のプログラムに読めない行があります。印のある行を直してください！')",
+    );
+
 describe('Studuino mode and the Japanese mode (#3084)', () => {
     beforeAll(async () => {
         driver = await getDriver();
@@ -138,5 +147,41 @@ describe('Studuino mode and the Japanese mode (#3084)', () => {
         await driver.wait(() => existsByTestId('studuino-japanese-alert'), 10000, 'The alert was not shown');
         await waitForCodeTab('The Code tab was not opened');
         expect(await japaneseTabAttr('aria-disabled')).toBe('true');
+    });
+
+    // 読めない行のある日本語は、コードタブを選んだときと同じく日本語タブに残す（黙って捨てない・#2546）
+    test('Japanese with a line that cannot be read stays in the Japanese tab until it is fixed', async () => {
+        const withError = 'a = 1\nb = ☆ + 2\n';
+        await loadUri(`${uri}?locale=ja&no_beforeunload=1`);
+        await addArtecRobo();
+        await clickByTestId('gui-tab-japanese');
+        await waitForJapaneseTab();
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    "return window.monacoEditor && window.monacoEditor.getModel().getLanguageId() === 'dncl'",
+                ),
+            10000,
+            'The editor is not in Japanese',
+        );
+        await fillInRubyProgram('a = 1\n');
+        await fillInRubyProgram(withError);
+        await driver.wait(
+            async () => (await getErrors()).some((e) => e.line === 2),
+            10000,
+            'The line that cannot be read was not marked',
+        );
+
+        await chooseMode(true);
+        await driver.wait(() => existsByTestId('studuino-japanese-alert'), 5000, 'The alert was not shown');
+        await closePortSettings();
+        expect(await japaneseTabAttr('aria-selected')).toBe('true');
+        expect(await getEditorValue()).toBe(withError);
+        expect(await isJapaneseErrorAlertShown()).toBe(true);
+
+        // 直してからコードタブを選べば移れる
+        await fillInRubyProgram('a = 1\nb = 3 + 2\n');
+        await driver.executeScript(`document.querySelector('[role="tab"]').click()`);
+        await waitForCodeTab('The Code tab was not opened after the line was fixed');
     });
 });

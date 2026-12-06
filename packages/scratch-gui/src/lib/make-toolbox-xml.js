@@ -905,6 +905,12 @@ const filterBlocks = function (categoryXML, allowedPatterns) {
 };
 // === Smalruby: End of only_blocks filtering ===
 
+// === Smalruby: Start of DNCL hide extensions ===
+// The value of `dnclMode` that hides every extension category, the console too: the Studuino mode
+// writes the program to a board without a screen (#3084).
+const HIDE_ALL_EXTENSIONS = 'all';
+// === Smalruby: End of DNCL hide extensions ===
+
 /**
  * @param {!boolean} isInitialSetup - Whether the toolbox is for initial setup. If the mode is "initial setup",
  * blocks with localized default parameters (e.g. ask and wait) should not be loaded. (LLK/scratch-gui#5445)
@@ -927,12 +933,6 @@ const filterBlocks = function (categoryXML, allowedPatterns) {
  * Variables and My Blocks categories are shown only if one of their blocks is allowed.
  * @returns {string} - a ScratchBlocks-style XML document for the contents of the toolbox.
  */
-// === Smalruby: Start of DNCL hide extensions ===
-// The value of `dnclMode` that hides every extension category, the console too: the Studuino mode
-// writes the program to a board without a screen (#3084).
-const HIDE_ALL_EXTENSIONS = 'all';
-// === Smalruby: End of DNCL hide extensions ===
-
 const makeToolboxXML = function (
     isInitialSetup, isStage = true, targetId, categoriesXML = [],
     costumeName = '', backdropName = '', soundName = '', colors = defaultColors,
@@ -1060,5 +1060,8 @@ const makeToolboxXML = function (
 
 export default makeToolboxXML;
 // === Smalruby: Start of only_blocks filtering ===
-export {filterBlocks, HIDE_ALL_EXTENSIONS};
+export {filterBlocks};
 // === Smalruby: End of only_blocks filtering ===
+// === Smalruby: Start of DNCL hide extensions ===
+export {HIDE_ALL_EXTENSIONS};
+// === Smalruby: End of DNCL hide extensions ===

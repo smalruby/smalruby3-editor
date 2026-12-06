@@ -1928,7 +1928,8 @@ const RubyTab = (props) => {
     // The Japanese tab is not offered in the other locales either.
     // The Studuino mode (#3084) gives way to the Code tab instead, as if the student chose it: the
     // Japanese is made into blocks. It is done once: Japanese that cannot be made into blocks brings the
-    // Japanese tab back with its errors, and it stays there until the student fixes it.
+    // Japanese tab back with its errors, and it stays there until the student fixes it. Japanese text that
+    // makes no Ruby is not an outside switch either: it stays, as when the student chose the Code tab (#2546).
     useEffect(() => {
         if (!studuinoMode) studuinoLeftJapaneseRef.current = false;
         const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
@@ -1940,7 +1941,7 @@ const RubyTab = (props) => {
                 onActivateTab(RUBY_TAB_INDEX);
             } else if (!studuinoLeftJapaneseRef.current) {
                 studuinoLeftJapaneseRef.current = true;
-                externalDnclExitRef.current = true;
+                if (!dnclEditErrorRef.current) externalDnclExitRef.current = true;
                 onActivateTab(BLOCKS_TAB_INDEX);
             }
         }
