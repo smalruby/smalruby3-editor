@@ -569,6 +569,16 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    直しが要るものごとに EPIC の sub-issue を作る（決定待ちの目印は `point=D1` など。本文の行頭に
    `autopilot-base: <topic ブランチ>`、目印 `<!-- autopilot-release-ng epic=E round=N point=R1 -->` で二重に作らない・
    `planReleaseResult`）。daemon が sub-issue を Sprint Backlog / Kind=Issue にし、トラッカーは EPIC Decomposed に戻る。
+   **topic の無い EPIC**（子がどれも `autopilot-base:` を持たず、develop へ直接入ったもの）は、sub-issue を作る前に
+   release-check が **develop から topic を作る**（`releaseTopicPlan`・#3003）。名前は EPIC の題の範囲から
+   `topic/<範囲>-<EPIC>`（範囲が無ければ `topic/epic-<EPIC>`。範囲が `autopilot` なら子の head と取り違えないよう
+   `topic/autopilot-epic-<EPIC>`・`releaseTopicBranchName`）。子の本文に `autopilot-base:` があるか、同じ名前のブランチが
+   もうリモートにあれば作らない。作るのは Bot（`bin/bot-git push origin origin/develop:refs/heads/<topic>`）。直しの子の本文に
+   その topic を書くので、それ以降の round と daemon の `epicTopicBranch` はその子から topic を取れ、直しが topic にマージされると
+   daemon が topic → develop の draft の PR を作る。push が失敗してリモートにも無いときは、sub-issue を作らずにエラーで止まる
+   （無いブランチを base にした子は worktree を作れないため）。round 1 の観点にはプレビューが無い（topic → develop の PR が無く、
+   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。直しは同じ EPIC の sub-issue にする
+   （フォローアップの EPIC は作らない）。
    作った子が全部済むと、1. から次の round になる。全部 OK なら topic → develop の PR の本文を更新して 🙋 で人間に返す。
    受けたことは `<!-- autopilot-release-result round=N -->` で残す。
    **topic → develop の PR に人間が直接書いたレビュー・コメント**（Request changes・レビューの本文・行コメント・
