@@ -1,5 +1,6 @@
 // 計測と制御のコース（通常モード専用）と Studuino モードを重ねない（#3094・docs/studuino-mode/README.md）
 import path from 'path';
+import { until } from 'selenium-webdriver';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
@@ -129,10 +130,13 @@ describe('The control course and the Studuino mode (#3094)', () => {
         expect(await existsByTestId('lesson-task-bar')).toBe(false);
         expect(await modeChip()).toBe('Write and run');
 
-        // もどすと始まる（作品を変えていないので「置きかえますか」は聞かない）
+        // もどすと始まる。この作品は、拡張機能を足して「書きこんで動かす」にしたので変更ありになっている。
+        // そのため、ふだんどおり「置きかえますか」を聞く（動かし方を変えただけのときに聞かないことは unit テストで見る）
         await startChallenge(CONTROL_CHALLENGE);
         await waitFor('studuino-lesson-guard-dialog', 'The guard was not shown again');
         await clickByTestId('studuino-lesson-guard-confirm');
+        await driver.wait(until.alertIsPresent(), 10000, 'Replacing the project was not asked');
+        await driver.switchTo().alert().accept();
         await waitFor('lesson-task-bar', 'The challenge did not open');
         await waitFor('menu-smalrubot-s1', 'ArtecRobo menu is not shown');
         expect(await modeChip()).toBe('Run while connected');
