@@ -42,8 +42,11 @@ describe('StuduinoWriteButton', () => {
     });
 
     test('says it in ja and ja-Hira', () => {
-        renderButton({}, ja, 'ja');
+        const { unmount } = renderButton({}, ja, 'ja');
         expect(screen.getByTestId('studuino-write-button')).toHaveTextContent('Studuino に書きこむ');
+        unmount();
+        renderButton({}, jaHira, 'ja-Hira');
+        expect(screen.getByTestId('studuino-write-button')).toHaveTextContent('スタディーノにかきこむ');
     });
 
     test('a click converts the Ruby code, stops the scripts and opens the write modal', async () => {

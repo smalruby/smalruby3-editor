@@ -9,8 +9,9 @@
  *   ブロックだけを XML で並べる。
  * - [ポート] のメニューは、その部品を割り当てたポートだけを「光センサー (A6)」の形で出す（S2）。
  *   値はポート名（`A6`）。
- * - 緑の旗は書きこみ（S13）。ブロックやスクリプトをクリックしたとき・練習用の基板のパネルの
- *   ［旗のスクリプトを試す］では、Studuino モードの練習用の基板（studuino-mode-practice.js）を動かす（#2355・S16）。
+ * - ブラウザで動かしたとき（緑の旗・ブロックやスクリプトをクリックしたとき）は、Studuino モードの
+ *   練習用の基板（studuino-mode-practice.js）を動かす（#2355・S16）。Studuino への書きこみは、
+ *   旗・停止の右の「Studuino に書きこむ」のボタンで行う（#3097）。
  */
 const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
