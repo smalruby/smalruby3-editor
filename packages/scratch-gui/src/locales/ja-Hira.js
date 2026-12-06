@@ -51,6 +51,10 @@ export default {
         '「{course}」のコースは、「つないでうごかす」ですすめます。「つないでうごかす」にもどしてから、はじめます。',
     'gui.studuinoMode.lessonGuard.endAndSwitch': 'レッスンをおえてきりかえる',
     'gui.studuinoMode.lessonGuard.switchAndStart': '「つないでうごかす」にもどしてはじめる',
+    'gui.studuinoMode.lessonGuard.loadTitle': 'さくひんをひらく',
+    'gui.studuinoMode.lessonGuard.loadMessage':
+        'このさくひんは「かきこんでうごかす」のさくひんです。「{course}」のコースは、「つないでうごかす」ですすめます。ひらくには、さきにレッスンをおえてください。',
+    'gui.studuinoMode.lessonGuard.endAndOpen': 'レッスンをおえてひらく',
     'gui.studuinoWrite.title': 'スタディーノにかきこむ',
     'gui.studuinoWrite.step.check': 'プログラムをしらべる',
     'gui.studuinoWrite.step.compile': 'スタディーノようのプログラムをつくる',

@@ -3,6 +3,7 @@ import {
     STUDUINO_LESSON_GUARD_KINDS,
     enterStuduinoGuard,
     isNormalModeOnlyCourse,
+    loadProjectGuard,
     startChallengeGuard,
 } from '../../../src/lib/studuino-lesson-guard';
 
@@ -61,5 +62,23 @@ describe('startChallengeGuard（Studuino モードのときに、このコース
     test('知らないチャレンジ・無いときは止めない', () => {
         expect(startChallengeGuard({ studuinoMode: true, challengeId: 'no-such-challenge' })).toBeNull();
         expect(startChallengeGuard({ studuinoMode: true, challengeId: null })).toBeNull();
+    });
+});
+
+describe('loadProjectGuard（コースの途中に Studuino モードの作品を読みこもうとしたとき・#3111）', () => {
+    test('通常モード専用のコースの途中に Studuino モードの作品なら止める', () => {
+        expect(loadProjectGuard({ courseId: CONTROL_COURSE, studuinoProject: true })).toEqual({
+            kind: STUDUINO_LESSON_GUARD_KINDS.LOAD,
+            courseId: CONTROL_COURSE,
+        });
+    });
+
+    test('通常モードの作品なら止めない', () => {
+        expect(loadProjectGuard({ courseId: CONTROL_COURSE, studuinoProject: false })).toBeNull();
+    });
+
+    test('ほかのコース・コースの外なら止めない', () => {
+        expect(loadProjectGuard({ courseId: 'kyou-kara-programmer', studuinoProject: true })).toBeNull();
+        expect(loadProjectGuard({ courseId: null, studuinoProject: true })).toBeNull();
     });
 });
