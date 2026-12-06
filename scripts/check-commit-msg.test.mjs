@@ -42,7 +42,7 @@ test('type-empty and subject-empty: a header without the conventional form fails
     assert.deepEqual(errorRules('add something'), ['subject-empty', 'type-empty']);
     assert.deepEqual(errorRules('feat:add x'), ['subject-empty', 'type-empty']);
     assert.deepEqual(errorRules(''), ['subject-empty', 'type-empty']);
-    assert.deepEqual(errorRules('fix: '), ['subject-empty']);
+    assert.deepEqual(errorRules('fix: '), ['header-trim', 'subject-empty']);
     assert.deepEqual(errorRules(': x'), ['type-empty']);
 });
 
@@ -103,6 +103,15 @@ test('footer-leading-blank is only a warning', () => {
     assert.deepEqual(errorRules('fix: x\n\nbody\nCloses #2'), []);
     assert.deepEqual(warningRules('fix: x\n\nbody\nCloses #2'), ['footer-leading-blank']);
     assert.deepEqual(warningRules('fix: x\n\nbody\n\nCloses #2'), []);
+    // a footer right after the header (as commitlint does)
+    assert.deepEqual(warningRules('fix: x\nCloses #2'), ['footer-leading-blank']);
+    assert.deepEqual(warningRules('fix: x\nBREAKING CHANGE: y'), ['footer-leading-blank']);
+});
+
+test('header-trim: a header surrounded by whitespace fails (config-conventional 19, as in CI)', () => {
+    assert.deepEqual(errorRules('fix: x '), ['header-trim']);
+    assert.ok(errorRules(' fix: x').includes('header-trim'));
+    assert.deepEqual(errorRules('fix: x\n\nbody '), []);
 });
 
 test('comment lines and the scissors section are not checked', () => {
@@ -202,6 +211,8 @@ const SAMPLES = [
     `fix: x\n\nBREAKING CHANGE: y\nmore\n\n${'a'.repeat(101)}`,
     'fix: x\nbody',
     'fix: x\n\nbody\nCloses #2',
+    'fix: x\nCloses #2',
+    'fix: x\nBREAKING CHANGE: y',
     'chore(release): v1.2.3 Release Notes.',
     `ci(deps): bump a from 1 to 2\n\n${'a'.repeat(200)}\n\nSigned-off-by: dependabot[bot] <x@y>`,
     'feat: Bump\n\nSigned-off-by: dependabot[bot] <x@y>',
@@ -235,7 +246,13 @@ test(
                 defaultIgnores: config.defaultIgnores,
             });
             const ours = checkCommitMessage(msg);
-            assert.deepEqual(ours.errors.map((e) => e.rule), r.errors.map((e) => e.name).sort(), msg);
+            // CI's commitlint (19.1.0) has rules that the installed one (17.8.1) lacks, e.g. header-trim
+            const known = (e) => e.rule in config.rules;
+            assert.deepEqual(
+                ours.errors.filter(known).map((e) => e.rule),
+                r.errors.map((e) => e.name).sort(),
+                msg,
+            );
             assert.deepEqual(
                 ours.warnings.map((e) => e.rule),
                 r.warnings.map((e) => e.name).sort(),

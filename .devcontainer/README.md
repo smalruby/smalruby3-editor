@@ -128,7 +128,8 @@ devpod delete smalruby3-editor
    していない worktree でもコミットの検査が通る。`compose.yml` の `app` の環境に **`HUSKY=0`** を入れて
    いるのは、npm install の `prepare`（upstream の `husky install`）が `core.hooksPath` を `.husky` に
    戻さないようにするため（husky 8 は `HUSKY=0` で install を飛ばす）。upstream の `package.json` を
-   変えずに済むよう、環境の側で止めている
+   変えずに済むよう、環境の側で止めている。`HUSKY=0` は `husky.sh` を読むフック（upstream の `.husky/commit-msg`、
+   `.githooks/` が入る前のブランチの `.husky/pre-commit`）も黙って飛ばすので、コンテナでは `.githooks/` のフックだけが動く
 6. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
 

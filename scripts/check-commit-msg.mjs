@@ -4,11 +4,14 @@
 // `npm install` (no husky, no node_modules). CI still runs the real commitlint
 // (.github/workflows/commitlint.yml), which has the last word.
 //
-// KEEP IN SYNC: this file copies the error rules of `@commitlint/config-conventional` (17.x), the
-// parser preset and the default ignores of commitlint. It reads the `ignores` of
-// `commitlint.config.js` (an upstream file) itself. When upstream or Dependabot changes
-// `commitlint.config.js` (`extends` / `rules`), `.husky/commit-msg` or the commitlint version,
-// change this file to match (see the commit hooks section of
+// KEEP IN SYNC: this file copies the error rules of `@commitlint/config-conventional`, the parser
+// preset and the default ignores of commitlint. CI runs wagoid/commitlint-github-action v6.2.1, which
+// bundles commitlint 19.1.0 (config-conventional 19.1.0, with `header-trim`) and looks for
+// `./commitlint.config.mjs`; there is none, so CI uses plain config-conventional and does not read
+// `commitlint.config.js`. The root node_modules has commitlint 17.8.1 (an upstream dependency).
+// This file reads the `ignores` of `commitlint.config.js` (an upstream file) itself. When the action
+// version, the commitlint version, `commitlint.config.js` (`extends` / `rules`) or `.husky/commit-msg`
+// changes, change this file to match (see the commit hooks section of
 // .claude/skills/upstream-merge/phase2-conflicts.md). scripts/check-commit-msg.test.mjs compares
 // this file with the installed commitlint when node_modules is there.
 //
@@ -187,6 +190,10 @@ export function checkCommitMessage(raw) {
     if (!onlyType && p.header.endsWith('.')) {
         fail(errors, 'subject-full-stop', 'subject may not end with full stop');
     }
+    // header-trim (config-conventional 19, used by CI). git strips trailing whitespace when it commits
+    if (p.header !== p.header.trim()) {
+        fail(errors, 'header-trim', 'header must not be surrounded by whitespace');
+    }
     if (p.header.length > MAX_LENGTH) {
         fail(errors, 'header-max-length', `header must not be longer than ${MAX_LENGTH} characters`);
     }
@@ -208,7 +215,8 @@ export function checkCommitMessage(raw) {
     if (!isBlank(p.body) && p.rest[0] !== '') {
         fail(warnings, 'body-leading-blank', 'body must have leading blank line');
     }
-    if (p.footerStart > 0 && p.rest[p.footerStart - 1] !== '') {
+    // a footer right after the header has no blank line before it either (rest[-1] is undefined)
+    if (p.footerStart >= 0 && p.rest[p.footerStart - 1] !== '') {
         fail(warnings, 'footer-leading-blank', 'footer must have leading blank line');
     }
     const byRule = (a, b) => a.rule.localeCompare(b.rule);
