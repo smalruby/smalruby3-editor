@@ -105,52 +105,6 @@
     margin-top: 0.5rem;
 }
 
-/* 進み具合の点: 接続の画面の .dots-holder と同じ形 */
-.dots-row {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 0.75rem;
-}
-
-.dots-holder {
-    display: flex;
-    padding: 0.25rem 0.1rem;
-    border-radius: 1rem;
-    background: $looks-light-transparent;
-}
-
-.dots-holder-done {
-    background: $pen-transparent;
-}
-
-.dots-holder-failed {
-    background: $error-transparent;
-}
-
-.dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    margin: 0 0.3rem;
-    border-radius: 100%;
-}
-
-.dot-todo {
-    background: $looks-transparent;
-}
-
-.dot-doing,
-.dot-done {
-    background: $looks-secondary;
-}
-
-.dots-holder-done .dot {
-    background: $pen-primary;
-}
-
-.dots-holder-failed .dot {
-    background: $error-primary;
-}
-
 .buttons {
     display: flex;
     flex-wrap: wrap;

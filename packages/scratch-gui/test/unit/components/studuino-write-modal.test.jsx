@@ -41,15 +41,9 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('write')).getByTestId('studuino-write-step-number')).toHaveTextContent('3');
     });
 
-    test('shows the progress dots for the three steps', () => {
+    test('has no progress dots under the steps (the step list already shows the progress)', () => {
         renderModal({ step: STEP.COMPILING });
-        const dots = screen.getByTestId('studuino-write-dots');
-        expect(dots.dataset.status).toBe('doing');
-        expect(
-            within(dots)
-                .getAllByTestId('studuino-write-dot')
-                .map((d) => d.dataset.status),
-        ).toEqual(['done', 'doing', 'todo']);
+        expect(screen.queryByTestId('studuino-write-dots')).toBeNull();
     });
 
     test('the second "Write" button is inside the third step', () => {
@@ -70,7 +64,6 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('check')).getByTestId('studuino-write-message')).toHaveTextContent(
             '1 blocks can not be used',
         );
-        expect(screen.getByTestId('studuino-write-dots').dataset.status).toBe('failed');
         fireEvent.click(screen.getByTestId('studuino-write-show-blocks'));
         expect(onShowBlocks).toHaveBeenCalled();
     });
@@ -120,9 +113,9 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('15.5 KB');
     });
 
-    test('done: all the dots are done', () => {
+    test('done: the third step says it is done', () => {
         renderModal({ step: STEP.DONE });
-        expect(screen.getByTestId('studuino-write-dots').dataset.status).toBe('done');
+        expect(within(stepOf('write')).getByTestId('studuino-write-step-number')).toHaveTextContent('✓');
         expect(within(stepOf('write')).getByTestId('studuino-write-message')).toHaveTextContent('Done!');
     });
 });
