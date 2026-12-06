@@ -1434,6 +1434,10 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   `failures[].jobId` は後ろで続けた操作のときだけ入る（その場で返した操作は `null`）。
 - `failures[].logLines` は、失敗の時刻から 2 分遡り 5 秒あとまでの daemon のログの行（12 行まで・秘密は伏せたもの。`logLinesNear`）。
   「AI に調べてもらう」の依頼文に入れる（#2875）。
+- **断った操作は daemon のログにも 1 行書く**（#3029）: 失敗を記録するとき、先に `action failed: POST /priority #12 400 <要旨>` の形
+  （操作・#番号・HTTP の状態・エラーの要旨。秘密は伏せる。`actionLogLine`）で 1 行書く。400 で断る口は自分ではログに書かないので、
+  この行があることで依頼文の「daemon のログ」にその操作の行が入る。一覧に載せない「いまはできない」の断り（409・503 の `notNow`・
+  処理中の二度押し）も、`action refused (not now): POST /tick 409 <要旨>` の形でログにだけ残す（調べる材料）。
 - **失敗は再起動しても残す**（#2875）: 直近 50 件を `~/.config/autopilot/monitor-action-failures.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
   書き出し、次の起動で読み直す（読み直すときも `sanitizeForSurface` を通し直す）。`jobs` はメモリだけで、再起動すると消える。
   全文は daemon のログ（`tmp/autopilot-daemon.log`）で見る。
