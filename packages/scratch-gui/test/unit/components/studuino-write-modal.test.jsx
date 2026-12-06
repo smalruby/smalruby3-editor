@@ -41,15 +41,20 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('write')).getByTestId('studuino-write-step-number')).toHaveTextContent('3');
     });
 
-    test('shows the progress dots for the three steps', () => {
+    // 段階の一覧が進み具合を示すので、接続の画面の進み具合の点は置かない（#3131）
+    test.each(Object.values(STEP))('%s: shows no progress dots', (step) => {
+        renderModal({ step });
+        expect(screen.queryByTestId('studuino-write-dots')).toBeNull();
+        expect(screen.queryAllByTestId('studuino-write-dot')).toHaveLength(0);
+    });
+
+    test('the step numbers show the progress', () => {
         renderModal({ step: STEP.COMPILING });
-        const dots = screen.getByTestId('studuino-write-dots');
-        expect(dots.dataset.status).toBe('doing');
-        expect(
-            within(dots)
-                .getAllByTestId('studuino-write-dot')
-                .map((d) => d.dataset.status),
-        ).toEqual(['done', 'doing', 'todo']);
+        expect(['check', 'compile', 'write'].map((name) => stepOf(name).dataset.status)).toEqual([
+            'done',
+            'doing',
+            'todo',
+        ]);
     });
 
     test('the second "Write" button is inside the third step', () => {
@@ -70,7 +75,6 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('check')).getByTestId('studuino-write-message')).toHaveTextContent(
             '1 blocks can not be used',
         );
-        expect(screen.getByTestId('studuino-write-dots').dataset.status).toBe('failed');
         fireEvent.click(screen.getByTestId('studuino-write-show-blocks'));
         expect(onShowBlocks).toHaveBeenCalled();
     });
@@ -120,9 +124,13 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('15.5 KB');
     });
 
-    test('done: all the dots are done', () => {
+    test('done: all the steps are done', () => {
         renderModal({ step: STEP.DONE });
-        expect(screen.getByTestId('studuino-write-dots').dataset.status).toBe('done');
+        expect(['check', 'compile', 'write'].map((name) => stepOf(name).dataset.status)).toEqual([
+            'done',
+            'done',
+            'done',
+        ]);
         expect(within(stepOf('write')).getByTestId('studuino-write-message')).toHaveTextContent('Done!');
     });
 });

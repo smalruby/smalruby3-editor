@@ -878,7 +878,7 @@ Content-Type: application/json
     終わったら緑の丸に ✓、失敗したら**オレンジ**（`$error-primary`）の丸に !、いまの段階は紫の輪が回る。
   - いまの段階の知らせ（失敗の理由・「USB でつないで［書きこむ］を押してください」・終わり）は、その段階の下に出す。
   - 2 回目の［書きこむ］は **3 段目の中**（知らせのすぐ下）に置く。上から順に読めば押す場所が分かる。
-  - 段階の下に、接続の画面の**進み具合の点**（`.dots-holder`。進行中は紫、全部終わったら緑、失敗したらオレンジ）。
+  - 接続の画面の**進み具合の点**（`.dots-holder`）は置かない。段階の一覧の番号の丸（✓・!・回る輪）が同じ進み具合を示すので、点は同じことの繰り返しになる。
   - 下のボタンの段は ［閉じる］ と、止まったときの主ボタン（［ブロックを見る］か［もう一度］）。
     hex を作っている途中と書きこみの途中は、［閉じる］の場所に **［中断する］**（`studuino-write-abort`）を出す
     （書きこみの中断はこのボタンだけ。ステージの停止は練習用の基板を止めるだけ）。押すと止め、「止めました」と知らせて［閉じる］にもどす
@@ -896,7 +896,7 @@ Content-Type: application/json
   ［このプログラムの C++ を保存する］（Lambda が返した `source` を `studuino_program.ino` で保存）・商標の表記を出す。
 - API の場所は webpack で埋めこむ `STUDUINO_COMPILE_ENDPOINT`（`.env`・GitHub Actions）。無いときは「ここでは書きこめません」。
 - data-testid: `studuino-write-modal`（本文）、`studuino-write-step-check` / `-compile` / `-write`（`data-status` に todo・doing・done・failed）、
-  `studuino-write-step-number`（番号の丸）、`studuino-write-dots` / `studuino-write-dot`（進み具合の点。`data-status`）、
+  `studuino-write-step-number`（番号の丸）、
   `studuino-write-message`、`studuino-write-write` / `-retry` / `-show-blocks` / `-close` / `-abort` / `-save-source`、`studuino-write-license`。
 - MobileGui（狭い画面・`useIsNarrowScreen`）には書きこみのボタンを出さない（Web Serial が無いため）。MobileGui の旗（`mobile-top-bar` / `mobile-side-rail`）は、ほかの画面と同じく練習用の基板で試すだけ。
 

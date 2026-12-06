@@ -228,38 +228,6 @@ const StepNumber = ({ number, status }) => (
 );
 StepNumber.propTypes = { number: PropTypes.number.isRequired, status: PropTypes.string.isRequired };
 
-// 進み具合の点（接続の画面の .dots-holder と同じ形）。失敗はオレンジ、全部終わったら緑
-const holderStatus = (statuses) => {
-    if (statuses.includes('failed')) return 'failed';
-    if (statuses.every((s) => s === 'done')) return 'done';
-    return 'doing';
-};
-
-const DOT_KEYS = ['check', 'compile', 'write'];
-
-const ProgressDots = ({ statuses }) => {
-    const holder = holderStatus(statuses);
-    return (
-        <div className={styles.dotsRow}>
-            <div
-                className={classNames(styles.dotsHolder, styles[`dots-holder-${holder}`])}
-                data-status={holder}
-                data-testid="studuino-write-dots"
-            >
-                {statuses.map((status, index) => (
-                    <span
-                        className={classNames(styles.dot, styles[`dot-${holder === 'doing' ? status : holder}`])}
-                        data-status={status}
-                        data-testid="studuino-write-dot"
-                        key={DOT_KEYS[index]}
-                    />
-                ))}
-            </div>
-        </div>
-    );
-};
-ProgressDots.propTypes = { statuses: PropTypes.arrayOf(PropTypes.string).isRequired };
-
 // いまの段階の知らせを、どの手順の下に出すか
 const FOCUS_BY_STEP = {
     [STEP.CHECKING]: 'check',
@@ -459,8 +427,6 @@ const StuduinoWriteModal = ({
                 </ol>
 
                 {notices.length > 0 ? <NoticeList notices={notices} onShowNotice={onShowNotice} /> : null}
-
-                <ProgressDots statuses={[marks.check, marks.compile, marks.write]} />
 
                 <div className={styles.buttons}>
                     {/* モーダルがステージの停止をおおうので、作っている途中・書きこみの途中はここで止める（#3089） */}
