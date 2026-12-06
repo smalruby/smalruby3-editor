@@ -13,6 +13,7 @@ import {
     findHintFocusRect,
     findHintTargetRect,
     focusSides,
+    hintRing,
     hintViewport,
     preferredSides,
     stageBoundsToRect,
@@ -775,5 +776,95 @@ describe('hint targets: the SP side rail is above the balloon', () => {
         expect(clampHintPosition({ left: 0, top: 100 }, balloon, viewport).left).toBe(64);
         // 場所の無いヒントは、レールの右の範囲の真ん中
         expect(computeHintPlacement({ target: null, balloon, viewport }).left).toBeCloseTo(56 + (375 - 56 - 256) / 2);
+    });
+});
+
+describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', () => {
+    // Monaco のエディタの代わり。行の位置は getScrolledVisiblePosition（エディタの左上からの位置）で返す
+    const fakeEditor = (domNode, lines, { scrollTop = 0, height = 400 } = {}) => ({
+        getDomNode: () => domNode,
+        getModel: () => ({
+            getLineCount: () => lines.length,
+            getLineFirstNonWhitespaceColumn: (n) => {
+                const m = lines[n - 1].match(/^\s*/)[0].length;
+                return lines[n - 1].trim() === '' ? 0 : m + 1;
+            },
+            getLineMaxColumn: (n) => lines[n - 1].length + 1,
+        }),
+        getScrolledVisiblePosition: ({ lineNumber, column }) => {
+            const top = (lineNumber - 1) * 20 - scrollTop;
+            if (top < 0 || top >= height) return null;
+            return { top, left: 60 + (column - 1) * 8, height: 20 };
+        },
+    });
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <div data-testid="ruby-toolbar" id="toolbar">
+                <button data-testid="ruby-toolbar-execute" id="run"></button>
+                <button data-testid="ruby-toolbar-command-list" id="list"></button>
+            </div>
+            <div data-testid="ruby-editor" id="editor"><div class="monaco-editor" id="monaco"></div></div>`;
+        setRect('#toolbar', rect(0, 80, 900, 120));
+        setRect('#run', rect(10, 85, 40, 115));
+        setRect('#list', rect(300, 85, 360, 115));
+        setRect('#editor', rect(0, 120, 900, 560));
+        setRect('#monaco', rect(0, 120, 900, 560));
+    });
+
+    afterEach(() => {
+        delete window.monaco;
+    });
+
+    test('the editor and the toolbar are found by their data-testid', () => {
+        expect(findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, document)).toEqual(rect(0, 120, 900, 560));
+        expect(findHintTargetRect(HINT_TARGETS.RUBY_TOOLBAR, document)).toEqual(rect(0, 80, 900, 120));
+    });
+
+    test('the run button (▶) and the switch of the list of the commands', () => {
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_RUN }, document)).toEqual(rect(10, 85, 40, 115));
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_COMMAND_LIST }, document)).toEqual(rect(300, 85, 360, 115));
+    });
+
+    test('a line of the editor is the part with the text (from its first letter to its end)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        window.monaco = { editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines)] } };
+        // 2 行目: 字下げの 2 文字のあとから（列 3）、行の終わり（10 文字のあと・列 11）まで
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 2 }, document)).toEqual(
+            rect(60 + 2 * 8, 120 + 20, 60 + 10 * 8, 120 + 40),
+        );
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 1 }, document)).toEqual(
+            rect(60, 120, 60 + 20 * 8, 140),
+        );
+    });
+
+    test('a line out of the program, out of view or without the editor is null (the balloon points at the editor)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 1 }, document)).toBeNull();
+        window.monaco = {
+            editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines, { scrollTop: 30 })] },
+        };
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 1 }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 4 }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 0 }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: '2' }, document)).toBeNull();
+        // ルビータブの外のエディタ（ほかの部品の Monaco）は使わない
+        const outside = document.createElement('div');
+        document.body.appendChild(outside);
+        window.monaco = { editor: { getEditors: () => [fakeEditor(outside, lines)] } };
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 2 }, document)).toBeNull();
+    });
+
+    test('the Ruby tab is pointed at with a ring, the other places are not', () => {
+        expect(hintRing(HINT_TARGETS.RUBY_EDITOR)).toBe(true);
+        expect(hintRing(HINT_TARGETS.RUBY_TOOLBAR)).toBe(true);
+        expect(hintRing(HINT_TARGETS.PALETTE)).toBe(false);
+        expect(hintRing(null)).toBe(false);
+        expect(hintRing('unknown')).toBe(false);
+    });
+
+    test('the balloon pointing at the editor stays inside it, and at the toolbar below it', () => {
+        expect(preferredSides(HINT_TARGETS.RUBY_EDITOR)).toContain(HINT_SIDES.INSIDE);
+        expect(preferredSides(HINT_TARGETS.RUBY_TOOLBAR)[0]).toBe(HINT_SIDES.BOTTOM);
     });
 });

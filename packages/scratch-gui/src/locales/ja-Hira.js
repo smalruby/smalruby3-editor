@@ -1701,6 +1701,8 @@ export default {
         '`|` がたりません。\n`|` をついかしてブロックのひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseParams':
         '`)` がたりません。\n`)` をついかしてひきすうのていぎをとじてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードがおわるべきばしょに、へんすうやメソッドがあります。\n`end` のふそくや、よぶんなめいれいがないかかくにんしてください。',
     'gui.smalruby3.prismError.invalidBreak':
@@ -2897,4 +2899,10 @@ export default {
     'gui.commandList.category.lists': 'はいれつ',
     'gui.commandList.category.functions': 'かんすう',
     'gui.commandList.category.console': 'ひょうじとにゅうりょく',
+    'gui.commandList.category.motion': 'うごき',
+    'gui.commandList.category.looks': 'みため',
+    'gui.commandList.category.sound': 'おと',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': 'しらべる',
+    'gui.commandList.lessonNote': 'このチャレンジでつかうめいれいだけをだしています。',
 };

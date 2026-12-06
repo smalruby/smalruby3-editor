@@ -27,6 +27,9 @@ export const HINT_TARGETS = Object.freeze({
     ROLE_PICKER: 'role-picker',
     // 「どこでしょう？」のクイズの問い（components/lesson-part-quiz/・#2134）
     PART_QUIZ: 'part-quiz',
+    // ルビータブのエディタとツールバー（Ruby のコース。行・▶・命令一覧のスイッチは `focus` で指す）
+    RUBY_EDITOR: 'ruby-editor',
+    RUBY_TOOLBAR: 'ruby-toolbar',
     KEYBOARD: 'keyboard',
 });
 
@@ -157,8 +160,29 @@ const TARGET_SPECS = {
         // ボタンに届かない。このページは練習相手を使う前に読むので、パネルにかぶってもしっぽでボタンを指す
         coverAvoid: true,
     },
+    // ルビータブ（components/ruby-toolbar/・containers/ruby-tab.jsx の data-testid）。`ring` は周りを暗くせずに
+    // 黄色の輪で指す。読む段では、指した行の前後の行と吹き出しのブロックを見比べながら読むので、周りを暗くしない
+    // （docs/lessons/design.md の「Ruby のコース」）
+    [HINT_TARGETS.RUBY_EDITOR]: {
+        selectors: ['[data-testid="ruby-editor"]'],
+        // エディタは広いので、吹き出しはエディタの中に置く（ステージにかぶせない）
+        sides: [HINT_SIDES.INSIDE],
+        ring: true,
+    },
+    [HINT_TARGETS.RUBY_TOOLBAR]: {
+        selectors: ['[data-testid="ruby-toolbar"]'],
+        sides: [HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
+        ring: true,
+    },
     [HINT_TARGETS.KEYBOARD]: { selectors: [], sides: [] },
 };
+
+/**
+ * 周りを暗くせずに、指すものを黄色の輪で囲む場所か（ルビータブ）。
+ * @param {?string} target - 指す場所（`HINT_TARGETS`）。
+ * @returns {boolean} 輪で指すか。
+ */
+export const hintRing = (target) => Boolean(target && TARGET_SPECS[target] && TARGET_SPECS[target].ring);
 
 /**
  * 指す場所の中の 1 つのもの（`steps[].focus` の `kind`）。場所（`target`）より細かく、押すもの 1 つを指す
@@ -172,6 +196,12 @@ const TARGET_SPECS = {
  * - `costume` {number}: コスチュームタブの左の一覧の、何番目の絵か（1 から）
  * - `soundPlay`: 音タブの再生ボタン（▶。押すと選んでいる音が鳴る）
  * - `spriteAdd` / `backdropAdd`: スプライトを選ぶボタン・背景を選ぶボタン（スプライトペインの右下の丸いボタン）
+ * - `rubyLine` {line}: ルビータブのエディタの何行目か（1 から）の、文の部分（字下げのあとから行の終わりまで）。
+ *   画面に見えていない行は null（エディタを指す）。DOM の要素ではないので、押したこと（`advanceOn` の
+ *   `focusClicked`）には使えない
+ * - `rubyRun`: ルビータブのツールバーの ▶（プログラムを動かす）
+ * - `rubyCommandList`: ルビータブのツールバーの「命令一覧」のスイッチ（スイッチが出ていないタブでは見つからず、
+ *   `target` を指す）
  */
 export const HINT_FOCUS = Object.freeze({
     PALETTE_BLOCK: 'paletteBlock',
@@ -182,6 +212,9 @@ export const HINT_FOCUS = Object.freeze({
     SOUND_PLAY: 'soundPlay',
     SPRITE_ADD: 'spriteAdd',
     BACKDROP_ADD: 'backdropAdd',
+    RUBY_LINE: 'rubyLine',
+    RUBY_RUN: 'rubyRun',
+    RUBY_COMMAND_LIST: 'rubyCommandList',
 });
 
 // opcode・なかまの id はブロックの g の class と、ツールボックスのなかまの id になる（scratch-blocks が付ける）。
@@ -200,6 +233,10 @@ const FOCUS_SIDES = {
     [HINT_FOCUS.SOUND_PLAY]: [HINT_SIDES.TOP, HINT_SIDES.RIGHT],
     [HINT_FOCUS.SPRITE_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
     [HINT_FOCUS.BACKDROP_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
+    // エディタの行は、行の下に出す（指した行とその前の行は隠さない。下の行にはかぶる）。下に収まらなければ上、右
+    [HINT_FOCUS.RUBY_LINE]: [HINT_SIDES.BOTTOM, HINT_SIDES.TOP, HINT_SIDES.RIGHT],
+    [HINT_FOCUS.RUBY_RUN]: [HINT_SIDES.BOTTOM, HINT_SIDES.RIGHT],
+    [HINT_FOCUS.RUBY_COMMAND_LIST]: [HINT_SIDES.BOTTOM, HINT_SIDES.LEFT],
 };
 
 const toRect = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
@@ -342,6 +379,10 @@ export const findHintFocusElement = (focus, doc) => {
             return firstVisible(doc, '[class*="sprite-selector_add-button_"] [class*="action-menu_main-button_"]');
         case HINT_FOCUS.BACKDROP_ADD:
             return firstVisible(doc, '[class*="stage-selector_add-button_"] [class*="action-menu_main-button_"]');
+        case HINT_FOCUS.RUBY_RUN:
+            return firstVisible(doc, '[data-testid="ruby-toolbar-execute"]');
+        case HINT_FOCUS.RUBY_COMMAND_LIST:
+            return firstVisible(doc, '[data-testid="ruby-toolbar-command-list"]');
         default:
             return null;
     }
@@ -393,6 +434,44 @@ const findStageSpriteRect = (doc, vm) => {
         : stageBoundsToRect(bounds, canvasRect);
 };
 
+// ルビータブのエディタ（Monaco）。containers/ruby-tab.jsx が window.monaco を出している。ほかの部品の Monaco
+// （吹き出しの中など）を使わないよう、ルビータブのエディタの包み（data-testid="ruby-editor"）の中にあるものに限る
+const findRubyEditor = (doc) => {
+    const wrapper = firstVisible(doc, '[data-testid="ruby-editor"]');
+    const win = doc.defaultView;
+    const monaco = win && win.monaco;
+    if (!wrapper || !monaco || !monaco.editor || typeof monaco.editor.getEditors !== 'function') return null;
+    return (
+        monaco.editor.getEditors().find((editor) => {
+            const node = editor && typeof editor.getDomNode === 'function' ? editor.getDomNode() : null;
+            return Boolean(node && wrapper.contains(node));
+        }) || null
+    );
+};
+
+// エディタの行の文の部分（字下げのあとから行の終わりまで）。空の行は行の頭。見えていない行は null
+const findRubyLineRect = (doc, line) => {
+    if (!Number.isInteger(line) || line < 1) return null;
+    const editor = findRubyEditor(doc);
+    const model = editor && editor.getModel();
+    if (!model || line > model.getLineCount()) return null;
+    const startColumn = model.getLineFirstNonWhitespaceColumn(line) || 1;
+    const endColumn = model.getLineMaxColumn(line);
+    const start = editor.getScrolledVisiblePosition({ lineNumber: line, column: startColumn });
+    const end = editor.getScrolledVisiblePosition({ lineNumber: line, column: endColumn });
+    if (!start || !end) return null;
+    const box = editor.getDomNode().getBoundingClientRect();
+    if (start.top < 0 || start.top + start.height > box.bottom - box.top) return null;
+    const rect = {
+        left: box.left + start.left,
+        top: box.top + start.top,
+        // 空の行でも輪が見えるよう、1 文字ぶんは幅をとる
+        right: box.left + Math.max(end.left, start.left + 8),
+        bottom: box.top + start.top + start.height,
+    };
+    return isVisibleRect(rect) ? rect : null;
+};
+
 /**
  * 指す 1 つのもの（`focus`）の矩形（viewport 座標）。見つからなければ null（呼ぶ側は `target` の場所を指す）。
  * @param {?object} focus - 指す 1 つのもの（`HINT_FOCUS`）。
@@ -404,6 +483,13 @@ const findStageSpriteRect = (doc, vm) => {
 export const findHintFocusRect = (focus, doc, { vm = null } = {}) => {
     if (!focus || !doc) return null;
     if (focus.kind === HINT_FOCUS.STAGE_SPRITE) return findStageSpriteRect(doc, vm);
+    if (focus.kind === HINT_FOCUS.RUBY_LINE) {
+        try {
+            return findRubyLineRect(doc, focus.line);
+        } catch (e) {
+            return null;
+        }
+    }
     const el = findHintFocusElement(focus, doc);
     if (!el) return null;
     const rect = toRect(el.getBoundingClientRect());

@@ -1212,6 +1212,8 @@ export default {
         'The information we collect includes language selection, blocks usage, and some events like saving, loading, and uploading a project. We DO NOT collect any personal information.',
     'gui.telemetryOptIn.buttonTextNo': 'No, thanks',
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
+    'gui.smalruby3.prismError.missingEndAt':
+        'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
@@ -2467,4 +2469,10 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.motion': 'Motion',
+    'gui.commandList.category.looks': 'Looks',
+    'gui.commandList.category.sound': 'Sound',
+    'gui.commandList.category.events': 'Events',
+    'gui.commandList.category.sensing': 'Sensing',
+    'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
 };

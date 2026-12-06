@@ -6,7 +6,9 @@ import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import CommandList from '../../../src/components/command-list/command-list.jsx';
+import { narrowCommandLanguage } from '../../../src/lib/command-list/command-list';
 import { JA_COMMAND_LANGUAGE } from '../../../src/lib/command-list/ja-commands';
+import { RUBY_COMMAND_LANGUAGE } from '../../../src/lib/command-list/ruby-commands';
 import ja from '../../../src/locales/ja';
 
 const renderList = (overrides = {}) => {
@@ -90,5 +92,39 @@ describe('CommandList', () => {
         const { container, props } = renderList({ overlay: true });
         fireEvent.click(byTestId(container, 'command-list-close'));
         expect(props.onClose).toHaveBeenCalled();
+    });
+});
+
+describe('CommandList of the Ruby tab in a lesson (#3041)', () => {
+    const lessonLanguage = narrowCommandLanguage(RUBY_COMMAND_LANGUAGE, [
+        'event_whenthisspriteclicked',
+        'looks_sayforsecs',
+        'looks_nextcostume',
+    ]);
+
+    test('shows only the commands of the challenge, in the categories of the block palette', () => {
+        const { container } = renderList({ language: lessonLanguage });
+        expect(categories(container)).toEqual(['looks', 'events']);
+        expect(byTestId(container, 'command-list-category-looks')).toHaveTextContent('見た目');
+        expect(byTestId(container, 'command-list-command-when-clicked')).toHaveTextContent('when_clicked do');
+        expect(byTestId(container, 'command-list-command-move')).toBeNull();
+    });
+
+    test('shows the note under the commands when it is given', () => {
+        const { container } = renderList({
+            language: lessonLanguage,
+            note: 'このチャレンジで使う命令だけを出しています。',
+        });
+        expect(byTestId(container, 'command-list-note')).toHaveTextContent(
+            'このチャレンジで使う命令だけを出しています。',
+        );
+        expect(byTestId(renderList().container, 'command-list-note')).toBeNull();
+    });
+
+    test('shows the name of each command above it in the furigana mode', () => {
+        const { container } = renderList({ language: lessonLanguage, showNames: true });
+        expect(byTestId(container, 'command-list-command-next-costume')).toHaveTextContent('次のコスチュームにする');
+        const plain = renderList({ language: lessonLanguage }).container;
+        expect(plain.querySelector('[data-testid="command-list-command-name"]')).toBeNull();
     });
 });

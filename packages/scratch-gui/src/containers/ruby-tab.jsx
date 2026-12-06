@@ -10,6 +10,7 @@ import { connect } from 'react-redux';
 import AutoCorrectModal from '../components/auto-correct-modal/auto-correct-modal.jsx';
 import cameraIcon from '../components/blocks-screenshot-button/icon--camera.svg';
 import CommandList from '../components/command-list/command-list.jsx';
+import commandListMessages from '../components/command-list/messages';
 import ProblemSettingsModal from '../components/problem-settings-modal/problem-settings-modal.jsx';
 import RubyScriptPreview from '../components/ruby-script-preview/ruby-script-preview.jsx';
 import rubyToolbarMessages from '../components/ruby-toolbar/messages.js';
@@ -25,6 +26,7 @@ import {
     saveCommandListOpen,
 } from '../lib/command-list/command-list-view';
 import { JA_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
+import { rubyLessonCommandLanguage } from '../lib/command-list/ruby-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -65,11 +67,13 @@ import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
 import { wrapCurrentCodeWithClass } from '../lib/insert-class';
 import intlShape from '../lib/intlShape.js';
+import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
 import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
+import { installRubyInputGate, rubyNeedsConversion } from '../lib/ruby-input-gate';
 import { downloadRubyAsImage } from '../lib/ruby-screenshot';
 import { generatePreviewCode } from '../lib/ruby-script-preview';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
@@ -100,7 +104,7 @@ import {
     isTextTabIndex,
 } from '../reducers/editor-tab';
 import { setAiSaveStatus, clearAiSaveStatus } from '../reducers/koshien-file';
-import { getLessonDnclModeAllowed } from '../reducers/lesson-mode';
+import { getLessonAllowedBlocks, getLessonDnclModeAllowed, isLessonMode } from '../reducers/lesson-mode';
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
@@ -238,6 +242,8 @@ const RubyTab = (props) => {
         onSetCodeTabProblems,
         exitDnclModeExternallyRequested,
         dnclModeLocked,
+        lessonMode,
+        lessonAllowedBlocks,
         studuinoMode,
         onClearExitDnclModeRequest,
         onActivateTab,
@@ -330,10 +336,15 @@ const RubyTab = (props) => {
     // --- Instance refs ---
     const editorRef = useRef(null);
     const monacoRef = useRef(null);
-    // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
-    // tab only, for now), whether it is open (the browser remembers it), and whether the editor
-    // is so narrow that it is a drawer over the editor.
-    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
+    // The command list beside the editor (Issue #2777): the commands of the tab, whether it is
+    // open (the browser remembers it), and whether the editor is so narrow that it is a drawer
+    // over the editor. The Ruby tab lists them in a lesson only, narrowed to the blocks of the
+    // challenge as the block palette is (Issue #3041).
+    const rubyCommandLanguage = useMemo(
+        () => rubyLessonCommandLanguage({ inLesson: lessonMode, allowedBlocks: lessonAllowedBlocks }),
+        [lessonMode, lessonAllowedBlocks],
+    );
+    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : rubyCommandLanguage;
     const commandListLanguageRef = useRef(commandListLanguage);
     commandListLanguageRef.current = commandListLanguage;
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
@@ -396,6 +407,10 @@ const RubyTab = (props) => {
     // The last Ruby of the editor, kept when the DNCL cannot become Ruby (#1626).
     const rubyCodeCodeRef = useRef(rubyCode.code);
     rubyCodeCodeRef.current = rubyCode.code;
+    const rubyCodeModifiedRef = useRef(rubyCode.modified);
+    rubyCodeModifiedRef.current = rubyCode.modified;
+    const targetCodeToBlocksHOCRef = useRef(targetCodeToBlocksHOC);
+    targetCodeToBlocksHOCRef.current = targetCodeToBlocksHOC;
     const editorTargetListenersRef = useRef(new Set());
     const genaiAdapterRef = useRef(null);
     if (!genaiAdapterRef.current) {
@@ -750,8 +765,9 @@ const RubyTab = (props) => {
         // Tab goes to the next blank □ a command of the command list left (Issue #2777); a □ in a
         // string or a comment is not a blank, as the check of the Japanese tells (Issue #2776).
         if (blankTabRef.current) blankTabRef.current.dispose();
+        // The Ruby commands put no blank, and a □ in Ruby is not one.
         blankTabRef.current = registerBlankTab(editor, monaco, (text) =>
-            commandListLanguageRef.current ? findBlanks(text) : [],
+            commandListLanguageRef.current === JA_COMMAND_LANGUAGE ? findBlanks(text) : [],
         );
 
         contentChangeListenerRef.current = editor.onDidChangeModelContent(() => {
@@ -1642,10 +1658,14 @@ const RubyTab = (props) => {
                 return;
             }
 
+            // The lessons count "edited in the Ruby tab and run" (Issue #3042): only the Ruby
+            // written in this tab, not the Japanese program, and only when it was changed.
+            const editedRuby = !isDncl && rubyCode.modified;
             converter
                 .apply()
                 .then(() => {
                     if (isStartedOver()) return;
+                    if (editedRuby) emitRubyEditApplied(vm);
                     // Regenerate Ruby code from blocks so that auto-imported
                     // modules are reflected in the editor immediately.
                     // Using direct editor setValue because Redux prop-driven
@@ -2026,6 +2046,28 @@ const RubyTab = (props) => {
         runtimeWarningsRef.current.stopChecks();
         runtimeWarningsRef.current.clearMarkers();
     }, [dnclMode]);
+
+    // A key or a click on the stage right after editing the Ruby runs the edited program, as the
+    // green flag does: the Ruby becomes blocks before the press reaches the VM (Issue #3043).
+    useEffect(
+        () =>
+            installRubyInputGate(vm, {
+                needsConversion: () =>
+                    rubyNeedsConversion({
+                        modified: rubyCodeModifiedRef.current,
+                        target: rubyCodeTargetRef.current,
+                        dnclMode: dnclModeRef.current,
+                        japaneseEditError: dnclEditErrorRef.current,
+                    }),
+                convert: async () => {
+                    const converter = await targetCodeToBlocksHOCRef.current(intlRef.current);
+                    if (!converter.result) return false;
+                    await converter.apply();
+                    return true;
+                },
+            }),
+        [vm],
+    );
 
     // The green flag shows the read mode too, as the run button of the toolbar does (Issue #2380).
     // In the Japanese mode it runs the Japanese program as well, on any tab (Issues #2552, #2858).
@@ -2553,6 +2595,12 @@ const RubyTab = (props) => {
                         <CommandList
                             language={commandListLanguage}
                             overlay={commandListOverlay}
+                            showNames={!dnclMode && furiganaEnabled}
+                            note={
+                                commandListLanguage.narrowed
+                                    ? intl.formatMessage(commandListMessages.lessonNote)
+                                    : null
+                            }
                             onInsert={handleInsertCommand}
                             onClose={handleCloseCommandListDrawer}
                         />
@@ -2564,6 +2612,8 @@ const RubyTab = (props) => {
                         [styles.editorWrapperWithCommandList]:
                             commandListLanguage && commandListOpen && !commandListOverlay,
                     })}
+                    // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
+                    data-testid="ruby-editor"
                 >
                     <Editor
                         key={locale}
@@ -2699,6 +2749,8 @@ RubyTab.propTypes = {
     onSetCodeTabProblems: PropTypes.func,
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
+    lessonMode: PropTypes.bool,
+    lessonAllowedBlocks: PropTypes.object,
     studuinoMode: PropTypes.bool,
     onClearExitDnclModeRequest: PropTypes.func,
     onActivateTab: PropTypes.func,
@@ -2720,6 +2772,9 @@ const mapStateToProps = (state) => ({
     // A lesson that does not allow the Japanese mode (#1741), and the Studuino mode (#3084)
     dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
     studuinoMode: isStuduinoMode(state),
+    // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
+    lessonMode: isLessonMode(state),
+    lessonAllowedBlocks: getLessonAllowedBlocks(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

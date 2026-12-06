@@ -427,6 +427,7 @@ src/lib/*
 !src/lib/stale-block-delete-guard.js
 !src/lib/storage-worker-timeout.js
 !src/lib/storage-worker-timeout-hoc.jsx
+!src/lib/ruby-input-gate.js
 !src/lib/ruby-script-preview.js
 !src/lib/genai-prompt.js
 !src/lib/genai-repair.js
@@ -938,6 +939,7 @@ test/unit/lib/*
 # (test/unit/lib/dncl/ already whitelisted as a directory above)
 !test/unit/lib/ruby-roundtrip-super.test.js
 !test/unit/lib/ruby-screenshot.test.js
+!test/unit/lib/ruby-input-gate.test.js
 !test/unit/lib/ruby-script-preview.test.js
 !test/unit/lib/genai-prompt.test.js
 !test/unit/lib/genai-concierge-state.test.js

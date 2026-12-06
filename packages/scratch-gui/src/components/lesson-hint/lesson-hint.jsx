@@ -1,5 +1,7 @@
 // レッスンモードのヒントの吹き出し。指す場所（lib/lessons/hint-targets.js）のそばに出し、
 // 中に本物のブロック（LessonHintBlocks）を描く。spotlight のときは周りを暗くして指す場所を照らす。
+// Ruby のコースでは、ブロックの絵の右に同じプログラムの Ruby（LessonHintRuby）を並べ、ルビータブの場所
+// （エディタの行・ツールバー）は周りを暗くせずに黄色の輪で指す（hint-targets.js の hintRing）。
 // 最後のページは「うまく動かないときは」と「正解のプログラムを確認する」（最後の手段）。押すと吹き出しの中で
 // 「置き換えますか？」を確かめ、はいで正解のプログラムを入れる（onInsertCode）。最後のページの「進める」は「おわり」
 // （押すと閉じる）。
@@ -24,6 +26,7 @@ import {
     findHintFocusRect,
     findHintTargetRect,
     focusSides,
+    hintRing,
     hintViewport,
     preferredSides,
 } from '../../lib/lessons/hint-targets';
@@ -33,6 +36,7 @@ import BalloonButton from '../balloon/balloon-button.jsx';
 import BalloonHeader from '../balloon/balloon-header.jsx';
 import Balloon, { BALLOON_VARIANTS } from '../balloon/balloon.jsx';
 import LessonHintBlocks from './lesson-hint-blocks.jsx';
+import LessonHintRuby from './lesson-hint-ruby.jsx';
 import styles from './lesson-hint.css';
 
 // 文言の `**…**` を強調して出す（lib/lessons/hint-text.js）。文字として出すので、訳の中の記号は HTML にならない
@@ -315,6 +319,7 @@ const LessonHint = ({
     onNext,
     note = null,
     onPrev,
+    ruby = null,
     scratchBlocks,
     spotlight = false,
     target,
@@ -336,6 +341,7 @@ const LessonHint = ({
         renderedTick,
         hasDiagram,
         wrongPlaceTip,
+        ruby,
     ]);
     const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
         index,
@@ -343,6 +349,7 @@ const LessonHint = ({
         renderedTick,
         lastResort,
         hasDiagram,
+        ruby,
     ]);
     // 「正解のプログラムを確認する」を押して、置き換えてよいかを確かめているところか（ページが変わったらやめる）
     const [confirming, setConfirming] = useState(false);
@@ -356,6 +363,25 @@ const LessonHint = ({
 
     if (typeof document === 'undefined') return null;
 
+    const blocksPart = (
+        <>
+            {blocksXml ? (
+                <LessonHintBlocks
+                    scratchBlocks={scratchBlocks}
+                    xml={blocksXml}
+                    mediaPath={mediaPath}
+                    colorMode={colorMode}
+                    onRendered={handleRendered}
+                />
+            ) : null}
+            {blocksError ? (
+                <p className={styles.blocksError} data-testid="lesson-hint-blocks-error">
+                    {intl.formatMessage(messages.blocksError)}
+                </p>
+            ) : null}
+        </>
+    );
+
     const side = placement ? placement.side : HINT_SIDES.CENTER;
     // 動かしたあとは指す場所から離れるので、しっぽは出さない
     const arrow = placement && !dragged ? placement.arrow : null;
@@ -367,6 +393,14 @@ const LessonHint = ({
     // 下の端が画面の外に出る。上の端は hintViewport の top でバーの下にそろえる）
     const viewport = viewportSize();
     if (viewport.top > 0) balloonStyle.maxHeight = viewport.height - viewport.top - 2 * VIEWPORT_MARGIN;
+    // ルビータブの場所は、周りを暗くせずに輪で指す（スポットライトの代わり）
+    const ring = hintRing(target) && targetRect;
+    const showRuby = Boolean(ruby) && !lastResort;
+    // ブロックの絵と Ruby を横に並べるときは、吹き出しを広げる
+    const compare = showRuby && Boolean(blocksXml || blocksError);
+    let balloonClassName = styles.balloon;
+    if (hasDiagram) balloonClassName = styles.balloonWide;
+    if (compare) balloonClassName = styles.balloonCompare;
     const arrowStyle = arrow
         ? side === HINT_SIDES.RIGHT || side === HINT_SIDES.LEFT
             ? { top: arrow.y }
@@ -375,7 +409,19 @@ const LessonHint = ({
 
     return createPortal(
         <>
-            {spotlight && targetRect ? (
+            {ring ? (
+                <div
+                    className={styles.ring}
+                    data-testid="lesson-hint-ring"
+                    style={{
+                        left: targetRect.left - SPOTLIGHT_PADDING,
+                        top: targetRect.top - SPOTLIGHT_PADDING,
+                        width: targetRect.right - targetRect.left + SPOTLIGHT_PADDING * 2,
+                        height: targetRect.bottom - targetRect.top + SPOTLIGHT_PADDING * 2,
+                    }}
+                />
+            ) : null}
+            {spotlight && targetRect && !ring ? (
                 <div
                     className={styles.spotlight}
                     data-testid="lesson-hint-spotlight"
@@ -392,12 +438,14 @@ const LessonHint = ({
                 variant={BALLOON_VARIANTS.PANEL}
                 arrowSide={arrow ? side : null}
                 arrowStyle={arrowStyle}
-                // 図のあるページは、図が字の読める大きさのまま収まるよう吹き出しを少し広げる
-                className={hasDiagram ? styles.balloonWide : styles.balloon}
+                // 図のあるページは、図が字の読める大きさのまま収まるよう吹き出しを少し広げる。ブロックの絵と
+                // Ruby を並べるページはもう少し広げる
+                className={balloonClassName}
                 data-testid="lesson-hint"
                 data-side={side}
                 data-target={target || ''}
                 data-dragged={dragged ? 'true' : 'false'}
+                data-compare={compare ? 'true' : 'false'}
                 role="dialog"
                 aria-label={intl.formatMessage(messages.ariaLabel)}
                 style={balloonStyle}
@@ -516,20 +564,19 @@ const LessonHint = ({
                                     })}
                                 </p>
                             ) : null}
-                            {blocksXml ? (
-                                <LessonHintBlocks
-                                    scratchBlocks={scratchBlocks}
-                                    xml={blocksXml}
-                                    mediaPath={mediaPath}
-                                    colorMode={colorMode}
-                                    onRendered={handleRendered}
-                                />
-                            ) : null}
-                            {blocksError ? (
-                                <p className={styles.blocksError} data-testid="lesson-hint-blocks-error">
-                                    {intl.formatMessage(messages.blocksError)}
-                                </p>
-                            ) : null}
+                            {compare ? (
+                                <div className={styles.compare} data-testid="lesson-hint-compare">
+                                    <div className={styles.compareBlocks}>{blocksPart}</div>
+                                    <div className={styles.compareRuby}>
+                                        <LessonHintRuby ruby={ruby} />
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    {blocksPart}
+                                    {showRuby ? <LessonHintRuby ruby={ruby} /> : null}
+                                </>
+                            )}
                         </>
                     )}
                 </div>
@@ -587,6 +634,8 @@ LessonHint.propTypes = {
     onInsertCode: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onPrev: PropTypes.func.isRequired,
+    // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース）
+    ruby: PropTypes.string,
     scratchBlocks: PropTypes.object,
     spotlight: PropTypes.bool,
     target: PropTypes.string,
