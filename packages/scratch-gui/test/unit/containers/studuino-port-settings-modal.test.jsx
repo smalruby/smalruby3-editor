@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import EventEmitter from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
@@ -47,6 +47,32 @@ const choose = (name, kind) => {
     fireEvent.click(pick(kind));
 };
 
+// jsdom には PointerEvent が無い。pointerType（mouse / touch）を持たせる最小のものを置く
+class FakePointerEvent extends MouseEvent {
+    constructor(type, init = {}) {
+        super(type, init);
+        this.pointerType = init.pointerType || '';
+    }
+}
+const hover = (element) => fireEvent.pointerEnter(element, { pointerType: 'mouse' });
+const unhover = (element) => fireEvent.pointerLeave(element, { pointerType: 'mouse' });
+
+// フォーカスがキーボードのもの（:focus-visible）かどうかを決めてからフォーカスする
+const focusWith = (element, { keyboard }) => {
+    const matches = Element.prototype.matches;
+    const spy = jest.spyOn(Element.prototype, 'matches').mockImplementation(function (selector) {
+        return selector === ':focus-visible' ? keyboard : matches.call(this, selector);
+    });
+    act(() => element.focus());
+    spy.mockRestore();
+};
+
+beforeAll(() => {
+    window.PointerEvent = FakePointerEvent;
+});
+afterAll(() => {
+    delete window.PointerEvent;
+});
 afterEach(cleanup);
 
 describe('StuduinoPortSettingsModal (Studuino mode)', () => {
@@ -72,18 +98,44 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
         renderModal(makeVm());
         expect(spot()).toBeNull();
-        fireEvent.mouseEnter(port('d9'));
+        hover(port('d9'));
         expect(spot()).toHaveAttribute('data-port', 'D9');
-        fireEvent.mouseLeave(port('d9'));
+        unhover(port('d9'));
         expect(spot()).toBeNull();
         fireEvent.click(port('a0'));
         expect(spot()).toHaveAttribute('data-port', 'A0');
         // 乗せたポートが、開いたポートより先に出る
-        fireEvent.mouseEnter(port('m2'));
+        hover(port('m2'));
         expect(spot()).toHaveAttribute('data-port', 'M2');
-        fireEvent.mouseLeave(port('m2'));
+        unhover(port('m2'));
         expect(spot()).toHaveAttribute('data-port', 'A0');
         expect(screen.getByTestId('studuino-port-settings-board')).toContainElement(spot());
+    });
+
+    test('does not keep the place lit after closing the port with a touch (#2891)', () => {
+        const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
+        renderModal(makeVm());
+        // iPad: 指で押すと、ポインターが乗り（touch）、フォーカスが移る（キーボードのものではない）
+        fireEvent.pointerEnter(port('a0'), { pointerType: 'touch' });
+        focusWith(port('a0'), { keyboard: false });
+        fireEvent.click(port('a0'));
+        expect(spot()).toHaveAttribute('data-port', 'A0');
+        fireEvent.click(port('a0'));
+        expect(port('a0')).toHaveAttribute('aria-expanded', 'false');
+        expect(spot()).toBeNull();
+    });
+
+    test('lights the place of the port that has the keyboard focus (#2891)', () => {
+        const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
+        renderModal(makeVm());
+        focusWith(port('d9'), { keyboard: true });
+        expect(spot()).toHaveAttribute('data-port', 'D9');
+        // Enter で開いて閉じても、フォーカスがあるあいだは光る
+        fireEvent.click(port('d9'));
+        fireEvent.click(port('d9'));
+        expect(spot()).toHaveAttribute('data-port', 'D9');
+        act(() => port('d9').blur());
+        expect(spot()).toBeNull();
     });
 
     test('has a place on the board for every port (#3083)', () => {
@@ -91,12 +143,12 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         ['d2', 'd4', 'd7', 'd8', 'd9', 'd10', 'd11', 'd12', 'm1', 'm2']
             .concat(['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'])
             .forEach((name) => {
-                fireEvent.mouseEnter(port(name));
+                hover(port(name));
                 expect(screen.getByTestId('studuino-port-settings-board-spot')).toHaveAttribute(
                     'data-port',
                     name.toUpperCase(),
                 );
-                fireEvent.mouseLeave(port(name));
+                unhover(port(name));
             });
     });
 
@@ -104,11 +156,11 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         const buttonSpot = () => screen.queryByTestId('studuino-port-settings-board-button-spot');
         renderModal(makeVm());
         choose('a1', 'push_switch');
-        fireEvent.mouseEnter(port('a1'));
+        hover(port('a1'));
         expect(buttonSpot()).toHaveAttribute('data-port', 'A1');
-        fireEvent.mouseLeave(port('a1'));
+        unhover(port('a1'));
         choose('a1', 'led');
-        fireEvent.mouseEnter(port('a1'));
+        hover(port('a1'));
         expect(buttonSpot()).toBeNull();
     });
 
@@ -204,6 +256,13 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(getStuduinoSettings(vm.runtime).ports.A6).toBe('light_sensor');
     });
 
+    test('moves the focus to "Keep editing" when asking (#2869)', () => {
+        renderModal(makeVm());
+        choose('a6', 'none');
+        fireEvent.click(screen.getByTestId('studuino-port-settings-cancel'));
+        expect(screen.getByTestId('studuino-port-settings-keep')).toHaveFocus();
+    });
+
     test('closes without asking when the part is put back (the order of the ports does not matter)', () => {
         const onClose = renderModal(
             makeVm({ version: 1, mode: 'studuino', ports: { A6: 'light_sensor', A7: 'sound_sensor' } }),
@@ -286,7 +345,7 @@ describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
 
     test('marks the place of the pointed port on the board', () => {
         renderModal(makeVm(), { readOnly: true });
-        fireEvent.mouseEnter(port('a6'));
+        hover(port('a6'));
         expect(screen.getByTestId('studuino-port-settings-board-spot')).toHaveAttribute('data-port', 'A6');
     });
 

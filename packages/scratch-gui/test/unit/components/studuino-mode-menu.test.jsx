@@ -51,6 +51,24 @@ describe('StuduinoModeMenuItems', () => {
         expect(radio('menu-smalrubot-s1-mode-normal')).toHaveAttribute('aria-checked', 'false');
     });
 
+    test('puts the two ways in a group named "how to run" (#2868)', () => {
+        renderMenu();
+        const group = screen.getByRole('group', { name: 'How to run' });
+        const radios = within(group).getAllByRole('menuitemradio');
+        expect(radios).toHaveLength(2);
+        // menuitemradio は group の中に置く。間の <li> は listitem にしない（role="none"）
+        radios.forEach((radio) => {
+            let parent = radio.parentElement;
+            while (parent !== group) {
+                expect(['none', 'presentation']).toContain(
+                    parent.getAttribute('role') || parent.tagName.toLowerCase(),
+                );
+                parent = parent.parentElement;
+            }
+        });
+        expect(within(screen.getByTestId('menu-smalrubot-s1-port-settings')).queryByRole('group')).toBeNull();
+    });
+
     test('choosing a way passes whether it is the Studuino mode', () => {
         const { onChooseMode } = renderMenu();
         fireEvent.click(screen.getByTestId('menu-smalrubot-s1-mode-studuino'));

@@ -1,12 +1,18 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
-import { defineMessages, FormattedMessage } from 'react-intl';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import check from '../menu-bar/check.svg';
+import menuStyles from '../menu/menu.css';
 import { MenuItem, MenuSection } from '../menu/menu.jsx';
 import styles from './studuino-mode-menu.css';
 
 const messages = defineMessages({
+    modeGroup: {
+        id: 'gui.menuBar.smalrubotS1.modeGroup',
+        defaultMessage: 'How to run',
+        description: 'Name (read aloud) of the group of the two ways to run Studuino in the ArtecRobo menu',
+    },
     normal: {
         id: 'gui.menuBar.smalrubotS1.modeNormal',
         defaultMessage: 'Run while connected',
@@ -45,6 +51,34 @@ const MODES = [
 ];
 
 /**
+ * One of the two ways to run. It looks and closes the menu like the upstream `MenuItem` (the same classes and
+ * `data-close-on-click`), but its `<li>` is `role="none"` so that the `menuitemradio` inside is owned by the group
+ * (a `listitem` between them breaks the ARIA parent). Drawn here so that the upstream `menu.jsx` is not changed.
+ * @param {object} props - The props.
+ * @param {React.ReactNode} props.children - The `menuitemradio`.
+ * @param {string} props.testId - The data-testid of the item.
+ * @param {Function} props.onClick - Called when the item is pressed.
+ * @returns {React.ReactElement} The item.
+ */
+const ModeItem = ({ children, testId, onClick }) => (
+    <li
+        className={classNames(menuStyles.menuItem, menuStyles.hoverable, styles.modeItem)}
+        data-close-on-click
+        data-testid={testId}
+        role="none"
+        onClick={onClick}
+    >
+        {children}
+    </li>
+);
+
+ModeItem.propTypes = {
+    children: PropTypes.node,
+    testId: PropTypes.string.isRequired,
+    onClick: PropTypes.func.isRequired,
+};
+
+/**
  * The items of the ArtecRobo menu: the two ways to run (with a check on the current one and a
  * one-line description) and the port settings. The firmware is not here: it is a teacher's job, so it
  * stays in the connection window ("for teachers") and the connection error window (#2868).
@@ -58,38 +92,43 @@ const MODES = [
  * @returns {React.ReactElement} The menu items.
  */
 const StuduinoModeMenuItems = ({ studuinoMode, webSerialSupported = true, onChooseMode, onOpenPortSettings }) => {
+    const intl = useIntl();
     const handleChooseNormal = useCallback(() => onChooseMode(false), [onChooseMode]);
     const handleChooseStuduino = useCallback(() => onChooseMode(true), [onChooseMode]);
     return (
         <React.Fragment>
             <MenuSection>
-                {MODES.filter((mode) => !mode.studuino || webSerialSupported || studuinoMode).map((mode) => {
-                    const selected = mode.studuino === studuinoMode;
-                    return (
-                        <MenuItem
-                            className={styles.modeItem}
-                            data-testid={mode.testId}
-                            key={mode.testId}
-                            onClick={mode.studuino ? handleChooseStuduino : handleChooseNormal}
-                        >
-                            <span aria-checked={selected} className={styles.mode} role="menuitemradio">
-                                <img
-                                    alt=""
-                                    className={classNames(styles.check, { [styles.selected]: selected })}
-                                    src={check}
-                                />
-                                <span className={styles.text}>
-                                    <span>
-                                        <FormattedMessage {...mode.label} />
+                {/* menuitemradio の親は group にする（<li> の listitem の中に置かない）。上流の menu.jsx は変えない */}
+                <li className={styles.modeGroupItem} role="none">
+                    <ul aria-label={intl.formatMessage(messages.modeGroup)} className={styles.modeGroup} role="group">
+                        {MODES.filter((mode) => !mode.studuino || webSerialSupported || studuinoMode).map((mode) => {
+                            const selected = mode.studuino === studuinoMode;
+                            return (
+                                <ModeItem
+                                    key={mode.testId}
+                                    testId={mode.testId}
+                                    onClick={mode.studuino ? handleChooseStuduino : handleChooseNormal}
+                                >
+                                    <span aria-checked={selected} className={styles.mode} role="menuitemradio">
+                                        <img
+                                            alt=""
+                                            className={classNames(styles.check, { [styles.selected]: selected })}
+                                            src={check}
+                                        />
+                                        <span className={styles.text}>
+                                            <span>
+                                                <FormattedMessage {...mode.label} />
+                                            </span>
+                                            <span className={styles.description}>
+                                                <FormattedMessage {...mode.desc} />
+                                            </span>
+                                        </span>
                                     </span>
-                                    <span className={styles.description}>
-                                        <FormattedMessage {...mode.desc} />
-                                    </span>
-                                </span>
-                            </span>
-                        </MenuItem>
-                    );
-                })}
+                                </ModeItem>
+                            );
+                        })}
+                    </ul>
+                </li>
             </MenuSection>
             <MenuSection>
                 <MenuItem data-testid="menu-smalrubot-s1-port-settings" onClick={onOpenPortSettings}>

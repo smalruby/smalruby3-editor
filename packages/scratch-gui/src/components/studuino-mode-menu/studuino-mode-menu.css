@@ -53,3 +53,17 @@
     line-height: 1.25rem;
     white-space: nowrap;
 }
+
+/* The group of the two ways to run (role="group", so the menuitemradio has an ARIA parent): no box of its own,
+   the items look the same as before. The divider of the section goes on the outer <li> */
+.mode-group-item {
+    display: block;
+    margin: 0;
+    padding: 0;
+}
+
+.mode-group {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}

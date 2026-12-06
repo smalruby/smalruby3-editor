@@ -1,7 +1,7 @@
 /* eslint-env jest */
 // 使えないブロックの印とバナー（#2214・#3085）。通常モードでも［使えないブロックを見る］から移ったら印とバナーを出す
 import '@testing-library/jest-dom';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { EventEmitter } from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
@@ -121,12 +121,25 @@ describe('StuduinoUnusableBlocks', () => {
             });
         });
 
+        const closeButton = () =>
+            within(screen.getByTestId('studuino-unusable-blocks-banner-close')).getByRole('button', {
+                name: 'Close',
+            });
+
         test('the close button hides the marks', () => {
             const { onHideNormalModeMarks } = renderBlocks({ vm: fakeVm(unusableBlocks()), normalModeMarks: true });
-            fireEvent.click(
-                screen.getByTestId('studuino-unusable-blocks-banner-close').querySelector('[role="button"]'),
-            );
+            fireEvent.click(closeButton());
             expect(onHideNormalModeMarks).toHaveBeenCalled();
+        });
+
+        // <button> は、ブラウザが Enter・Space で押す（div role="button" は押せない）。jsdom はキーで押さないので形を確かめる
+        test('the close button is a real button, so Enter and Space press it', () => {
+            renderBlocks({ vm: fakeVm(unusableBlocks()), normalModeMarks: true });
+            expect(closeButton().tagName).toBe('BUTTON');
+            expect(closeButton()).toHaveAttribute('type', 'button');
+            expect(closeButton()).not.toHaveAttribute('role');
+            closeButton().focus();
+            expect(closeButton()).toHaveFocus();
         });
 
         test('hides the marks when no unusable block is left', () => {
