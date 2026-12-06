@@ -188,10 +188,56 @@ function isNotNowError(x) {
     return Boolean(x.body && typeof x.body === 'object' && x.body.notNow === true);
 }
 
+/** daemon に届かなかったときにトーストと失敗の一覧に出す文（#3027・design-system.md 11 節） */
+const NO_RESPONSE_MESSAGE = 'daemon とつながりません';
+
+/**
+ * fetch そのものが投げた誤り（応答が無い）に印を付ける（#3027）。monitor.js の opPost の fetch の 1 か所だけで呼ぶ。
+ * daemon が止まっている・通信が切れていると、fetch は応答を返さずに TypeError
+ * （Chrome「Failed to fetch」・Firefox「NetworkError …」・Safari「Load failed」）を投げる。
+ * 印を fetch の失敗にだけ付けるのは、runOp の後ろの処理（ok / onOk / run の中）のバグの TypeError を
+ * 「daemon とつながりません」と取り違えないため。
+ * ページの中で投げた TypeError はテストの realm と別物なので、instanceof でなく名前で見る。
+ * @param {*} e fetch が投げた誤り
+ * @returns {*} 同じ誤り（そのまま throw する）
+ */
+function markNoResponse(e) {
+    if (e && typeof e === 'object' && e.name === 'TypeError' && !e.status) e.noResponse = true;
+    return e;
+}
+
+/**
+ * 応答の無い fetch の失敗か（#3027）。opPost が markNoResponse で印を付けたものだけ。
+ * opPost が投げる HTTP の失敗には status があるので、それとは分けられる。
+ * @param {*} e runOp が受けた誤り
+ * @returns {boolean}
+ */
+function isNoResponseError(e) {
+    if (!e || typeof e !== 'object') return false;
+    if (e.status) return false;
+    return e.noResponse === true;
+}
+
+/**
+ * 応答の無い失敗の文（#3027）。トーストには人間の言葉だけを、失敗の一覧の行（と依頼文）には
+ * ブラウザの元の文を補足として残す。応答の無い失敗でなければ null。
+ * ブラウザへ埋め込むので、文は NO_RESPONSE_MESSAGE と同じものをここに書く（テストで揃っていることを見る）。
+ * @param {*} e runOp が受けた誤り
+ * @returns {{message: string, detail: string}|null}
+ */
+function noResponseFailure(e) {
+    if (!isNoResponseError(e)) return null;
+    const message = 'daemon とつながりません';
+    const raw = String(e.message || '').trim();
+    return { message, detail: raw ? message + '（ブラウザの文: ' + raw + '）' : message };
+}
+
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const OPS_CLIENT_FNS = [opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError];
+const OPS_CLIENT_FNS = [opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError,
+    markNoResponse, isNoResponseError, noResponseFailure];
 
 module.exports = {
     TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS, MONITOR_OPERATIONS, OP_LABELS,
-    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, OPS_CLIENT_FNS,
+    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError,
+    NO_RESPONSE_MESSAGE, markNoResponse, isNoResponseError, noResponseFailure, OPS_CLIENT_FNS,
 };

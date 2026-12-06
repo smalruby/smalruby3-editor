@@ -973,8 +973,10 @@ function toast(msg, isErr, opts) {
 // ---- 操作の部品（#2874）: 押した直後にボタンを回る印にして二度押しを防ぎ、終わったらトーストで知らせる ----
 // モニターの POST はすべてここを通す（MONITOR_OPERATIONS と test/monitor-ops.test.js が漏れを見る）。
 // 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
+// fetch が応答を返さない（daemon が止まっている・通信が切れている）失敗にだけ印を付ける（#3027・markNoResponse）
 async function opPost(path, body) {
-  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .catch((e) => { throw markNoResponse(e); });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
   if (!r.ok) { const e = new Error(j.message || j.error || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
@@ -1089,9 +1091,12 @@ async function runOp(o) {
     if (o.onOk) o.onOk(j || {});
     return j || {};
   } catch (e) {
-    const msg = (e && e.message) || String(e);
+    // daemon につながらない（応答が無い）ときは、ブラウザの生の文（Failed to fetch）でなく「daemon とつながりません」にし、
+    // 元の文は一覧の行と依頼文に補足として残す（design-system.md 11 節・#3027）
+    const noResp = noResponseFailure(e);
+    const msg = noResp ? noResp.message : ((e && e.message) || String(e));
     // daemon に届かなかった失敗（つながらない・合言葉が古い）は daemon が記録できないので、このページの一覧に足す
-    if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, msg);
+    if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, noResp ? noResp.detail : msg);
     const m = o.err ? o.err(msg, e) : who + '「' + label + '」ができませんでした: ' + msg;
     // 「いまはできない」の断り（待てば通る）は daemon も一覧に載せないので、「一覧で見る」を付けない（#3026）
     if (m) toast(m, true, isNotNowError(e) ? { list: false } : undefined);
@@ -2374,7 +2379,14 @@ async function delegateMany(w, btn) {
     run: async () => {
       const jobs = [];
       const res = await delegateTargets(w.targets, async (n) => {
-        const j = await opPost(opUrl('delegate', { background: true, issue: n }), { issue: n });
+        // 子ごとの送信は runOp の外で失敗を受けるので、daemon に届かなかった失敗は runOp と同じく
+        // 「daemon とつながりません」にし、このページの失敗の一覧に足す（#3027）
+        const j = await opPost(opUrl('delegate', { background: true, issue: n }), { issue: n }).catch((e) => {
+          const noResp = noResponseFailure(e);
+          if (!noResp) throw e;
+          addLocalFailure('delegate', n, 0, noResp.detail);
+          throw new Error(noResp.message);
+        });
         if (j && j.jobId) jobs.push({ jobId: j.jobId, key: opKey('delegate', n), issue: n, op: 'delegate', group, at: Date.now() });
         return j;
       });

@@ -7,10 +7,11 @@ const { MONITOR_HTML } = require('../src/monitor');
 const { BACKGROUND_ACTION_PATHS } = require('../src/monitor-actions');
 const ops = require('../src/monitor-ops');
 const { FAILURE_CLIENT_FNS } = require('../src/monitor-failures');
+const { delegateTargets } = require('../src/human-action');
 
 const {
     TOAST_OK_MS, TOAST_ERR_MS, MONITOR_OPERATIONS, OP_LABELS,
-    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, OPS_CLIENT_FNS,
+    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, markNoResponse, isNoResponseError, NO_RESPONSE_MESSAGE, OPS_CLIENT_FNS,
 } = ops;
 
 // ---- 操作の一覧（漏れの検出） ----
@@ -170,7 +171,7 @@ function fakeElements() {
     };
 }
 
-function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {} }) {
+function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {}, extraSrc = '' }) {
     const start = MONITOR_HTML.indexOf('// ---- 操作の部品（#2874）');
     const end = MONITOR_HTML.indexOf('\n// Size（triage', start);
     assert.ok(start > 0 && end > start);
@@ -180,7 +181,7 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {} }) {
         OP_LABELS, esc: (x) => String(x), setTimeout, toasts, navigator, lastBoard: null,
         ilink: (n) => '#' + n, goBtn: (label, attrs) => '<button ' + attrs + '>' + label + '</button>', findItem: () => null,
         toast: (text, isErr, opts) => toasts.push(opts ? { text, isErr: Boolean(isErr), opts } : { text, isErr: Boolean(isErr) }),
-        fetch: fetchImpl,
+        fetch: fetchImpl, delegateTargets, refresh: () => {},
         // doc: テストが activeElement などを足して、あとから書きかえられるよう、同じ物を document にする
         document: Object.assign(doc, {
             getElementById,
@@ -192,8 +193,8 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {} }) {
         }),
     });
     const fns = [...OPS_CLIENT_FNS, ...FAILURE_CLIENT_FNS].map(String).join('\n');
-    vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end)
-        + '\nthis.api = { runOp, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
+    vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end) + '\n' + extraSrc
+        + '\nthis.api = { runOp, delegateMany: typeof delegateMany === \'function\' ? delegateMany : null, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
         + ' get localFailures() { return localFailures; }, get copied() { return copiedFailures; }, setBoard(d) { lastBoard = d; },'
         + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures, runMenuAct, applyBusy, menuOps };', ctx);
     return { api: ctx.api, toasts, el: getElementById };
@@ -404,6 +405,73 @@ test('runOp: 後ろの処理が失敗したら失敗のトースト、daemon の
     assert.strictEqual(api.watched.length, 0);
 });
 
+// ---- daemon につながらない（#3027）: ブラウザの生の「Failed to fetch」ではなく「daemon とつながりません」 ----
+
+test('markNoResponse / isNoResponseError: fetch が投げた TypeError（状態なし）にだけ印を付ける', () => {
+    assert.strictEqual(NO_RESPONSE_MESSAGE, 'daemon とつながりません');
+    for (const m of ['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed']) {
+        assert.strictEqual(isNoResponseError(markNoResponse(new TypeError(m))), true, m);
+    }
+    // ページの中（vm）の TypeError は別の realm なので、名前で見る
+    assert.strictEqual(isNoResponseError(markNoResponse({ name: 'TypeError', message: 'Failed to fetch' })), true);
+    // 印の無い TypeError（後ろの処理のバグ）は取り違えない
+    assert.strictEqual(isNoResponseError(new TypeError('Cannot read properties of undefined')), false);
+    const http = new Error('boom');
+    http.status = 500;
+    assert.strictEqual(isNoResponseError(markNoResponse(http)), false);
+    assert.strictEqual(isNoResponseError(markNoResponse(new Error('Failed to fetch'))), false);
+    assert.strictEqual(markNoResponse(null), null);
+    assert.strictEqual(isNoResponseError(null), false);
+    assert.strictEqual(isNoResponseError('Failed to fetch'), false);
+});
+
+test('runOp: daemon につながらないときは、トーストも一覧の行も「daemon とつながりません」にする（#3027）', async () => {
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const { api, el, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'refresh', err: (m) => 'GitHub から読み直せませんでした: ' + m });
+    await api.runOp({ op: 'later', issue: 4, body: {} });
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr]), [
+        ['GitHub から読み直せませんでした: daemon とつながりません', true],
+        ['#4 の「あとでやるを切りかえる」ができませんでした: daemon とつながりません', true],
+    ]);
+    // 一覧には載るので「一覧で見る」を付ける
+    assert.strictEqual(toasts[0].opts, undefined);
+    // ブラウザの元の文は、一覧の行（と依頼文）に補足として残す
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => f.error))), [
+        'daemon とつながりません（ブラウザの文: Failed to fetch）',
+        'daemon とつながりません（ブラウザの文: Failed to fetch）',
+    ]);
+    assert.ok(el('pane-fail').innerHTML.includes('daemon とつながりません（ブラウザの文: Failed to fetch）'));
+});
+
+test('runOp: 後ろの処理（onOk）のバグの TypeError は「daemon とつながりません」にしない（#3027）', async () => {
+    const fetchImpl = async () => jsonResponse(200, {});
+    const { api, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'refresh', err: (m) => 'GitHub から読み直せませんでした: ' + m,
+        onOk: () => { throw new TypeError('Cannot read properties of undefined'); } });
+    // 送信は済んでいる（成功のトーストのあと onOk で落ちる）。失敗のトーストはブラウザの元の文のまま
+    assert.strictEqual(toasts.length, 2);
+    assert.deepStrictEqual([toasts[1].text, toasts[1].isErr],
+        ['GitHub から読み直せませんでした: Cannot read properties of undefined', true]);
+    assert.ok(!toasts[1].text.includes('daemon とつながりません'));
+});
+
+test('delegateMany: 子に届かなかったときも「daemon とつながりません」にし、失敗の一覧に足す（#3027）', async () => {
+    const start = MONITOR_HTML.indexOf('let delegateGroupSeq = 0;');
+    const end = MONITOR_HTML.indexOf('// 「AI に任せる」（人間待ちの行）', start);
+    assert.ok(start > 0 && end > start);
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const { api, toasts } = loadRunOp({ fetchImpl, extraSrc: MONITOR_HTML.slice(start, end) });
+    await api.delegateMany({ issue: 10, targets: [11, 12] }, null);
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr]), [
+        ['#10: 0 件を任せ、#11・#12 は任せられませんでした: daemon とつながりません', true],
+    ]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.error]))), [
+        ['delegate', 12, 'daemon とつながりません（ブラウザの文: Failed to fetch）'],
+        ['delegate', 11, 'daemon とつながりません（ブラウザの文: Failed to fetch）'],
+    ]);
+});
+
 // ---- 失敗の一覧と「AI に調べてもらう」（#2875） ----
 
 test('runOp: daemon に届かなかった失敗（つながらない・合言葉が古い）は、このページの失敗の一覧に足す', async () => {
@@ -421,7 +489,7 @@ test('runOp: daemon に届かなかった失敗（つながらない・合言葉
     await api.runOp({ op: 'priority', issue: 5, body: {} });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.status, f.error, f.local]))), [
         ['tick', null, 403, 'forbidden: token', true],
-        ['later', 4, 0, 'Failed to fetch', true],
+        ['later', 4, 0, 'daemon とつながりません（ブラウザの文: Failed to fetch）', true],
     ], 'daemon が記録する失敗（500）は足さない');
     // 札に数を出す
     assert.strictEqual(el('failpill').hidden, false);
