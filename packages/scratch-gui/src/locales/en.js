@@ -72,6 +72,7 @@ export default {
     'gui.studuinoWrite.notice.portNotAssigned': 'This port has no part in the I/O settings.',
     'gui.studuinoWrite.notice.wrongPart': 'Another part is set to this port in the I/O settings.',
     'gui.studuinoWrite.notice.tooLarge': 'The program is too large around here.',
+    'gui.studuinoWrite.notice.tooManyVariables': 'With this variable, there are more than {limit} variables.',
     'gui.studuinoWrite.notice.unsupportedBlock': 'This block can not be used in the Studuino mode.',
     'gui.studuinoWrite.notice.label.stop': 'Fix',
     'gui.studuinoWrite.notice.label.warning': 'Note',
@@ -86,6 +87,8 @@ export default {
     'gui.studuinoWrite.retry': 'Try again',
     'gui.studuinoWrite.write': 'Write',
     'gui.studuinoWrite.close': 'Close',
+    'gui.studuinoWrite.abort': 'Stop',
+    'gui.studuinoWrite.abortedCompile': 'Stopped.',
     'gui.studuinoWrite.license':
         'The program uses the Studuino library of Artec (GPL). Get its source from {library}. The source of this page is at {smalruby}.',
     'gui.studuinoWrite.saveSource': 'Save the C++ of this program',
@@ -98,7 +101,8 @@ export default {
     'gui.studuinoWrite.error.tooManyVariables':
         'Too many variables. Studuino can use up to {limit} variables. Use fewer variables.',
     'gui.studuinoWrite.error.compileFailed': 'Could not make the program for Studuino.',
-    'gui.studuinoWrite.error.flashOverflow': 'The program is too large for Studuino. Make it smaller.',
+    'gui.studuinoWrite.error.flashOverflow':
+        'The program is too large for Studuino. Studuino has 16 KB, and a program can use up to 15.5 KB. Make it smaller.',
     'gui.studuinoWrite.error.rateLimited': 'Too many writes in a short time. Wait a little and try again.',
     'gui.studuinoWrite.error.timeout': 'It took too long to make the program. Try again.',
     'gui.studuinoWrite.error.internal': 'Something went wrong on the server. Try again.',

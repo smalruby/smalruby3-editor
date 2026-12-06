@@ -14,6 +14,7 @@ jest.mock('../../../src/containers/modal.jsx', () => {
 
 const renderModal = (props = {}) => {
     const handlers = {
+        onAbort: jest.fn(),
         onClose: jest.fn(),
         onRetry: jest.fn(),
         onSaveSource: jest.fn(),
@@ -80,6 +81,43 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
             'Could not connect',
         );
         expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument();
+    });
+
+    test.each([STEP.COMPILING, STEP.WRITING])('%s: the bottom button is "Stop" and stops it (#3089)', (step) => {
+        const handlers = renderModal({ step });
+        expect(screen.queryByTestId('studuino-write-close')).toBeNull();
+        const abort = screen.getByTestId('studuino-write-abort');
+        expect(abort).toHaveTextContent('Stop');
+        fireEvent.click(abort);
+        expect(handlers.onAbort).toHaveBeenCalled();
+        expect(handlers.onClose).not.toHaveBeenCalled();
+    });
+
+    test.each([STEP.CHECK_FAILED, STEP.COMPILE_FAILED, STEP.READY, STEP.ABORTED, STEP.DONE])(
+        '%s: the bottom button is "Close"',
+        (step) => {
+            renderModal({ step });
+            expect(screen.queryByTestId('studuino-write-abort')).toBeNull();
+            expect(screen.getByTestId('studuino-write-close')).toHaveTextContent('Close');
+        },
+    );
+
+    test('stopped while making the hex: says it stopped, without the firmware note (#3089)', () => {
+        renderModal({ step: STEP.ABORTED });
+        const message = screen.getByTestId('studuino-write-message');
+        expect(message).toHaveTextContent('Stopped.');
+        expect(message).not.toHaveTextContent('firmware');
+    });
+
+    test('stopped while writing: tells to write again or write back the firmware', () => {
+        renderModal({ step: STEP.ABORTED, compiled: { hex: ':00000001FF', source: '' } });
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('firmware');
+    });
+
+    test('the program does not fit in the flash: tells the limit (#3089)', () => {
+        renderModal({ step: STEP.COMPILE_FAILED, messageId: 'gui.studuinoWrite.error.flashOverflow' });
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('16 KB');
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('15.5 KB');
     });
 
     test('done: all the dots are done', () => {

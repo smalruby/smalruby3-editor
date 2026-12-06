@@ -40,6 +40,10 @@ describe('stepAfterCheck', () => {
             errors: [{ blockId: 'b9', targetId: 't', reason: 'too_large', detail: 'too_many_variables', limit: 32 }],
         });
         expect(r).toMatchObject({ step: STEP.CHECK_FAILED, tooLarge: true, tooManyVariables: true });
+        // 一覧の「直す」の行も、変数の話にする（#3089）
+        expect(r.notices).toEqual([
+            { kind: NOTICE_KIND.STOP, reason: 'too_many_variables', blockId: 'b9', targetId: 't' },
+        ]);
     });
 });
 

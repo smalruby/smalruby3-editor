@@ -58,6 +58,7 @@ export default {
     'gui.studuinoWrite.notice.portNotAssigned': 'このポートには、入出力の設定で部品を選んでいません。',
     'gui.studuinoWrite.notice.wrongPart': 'このポートには、入出力の設定で別の部品を選んでいます。',
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムが大きすぎます。',
+    'gui.studuinoWrite.notice.tooManyVariables': 'この変数で、{limit} 個をこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックは Studuino モードでは使えません。',
     'gui.studuinoWrite.notice.label.stop': '直す',
     'gui.studuinoWrite.notice.label.warning': '注意',
@@ -73,6 +74,8 @@ export default {
     'gui.studuinoWrite.retry': 'もう一度ためす',
     'gui.studuinoWrite.write': '書きこむ',
     'gui.studuinoWrite.close': '閉じる',
+    'gui.studuinoWrite.abort': '中断する',
+    'gui.studuinoWrite.abortedCompile': '止めました。',
     'gui.studuinoWrite.license':
         '書きこむプログラムは、アーテック社の Studuino ライブラリ（GPL）を使っています。ライブラリのソースは {library}、このページのソースは {smalruby} にあります。',
     'gui.studuinoWrite.saveSource': 'このプログラムの C++ を保存する',
@@ -86,7 +89,8 @@ export default {
     'gui.studuinoWrite.error.tooManyVariables':
         '変数が多すぎます。Studuino で使える変数は {limit} 個までです。変数を減らしてください。',
     'gui.studuinoWrite.error.compileFailed': 'Studuino 用のプログラムを作れませんでした。',
-    'gui.studuinoWrite.error.flashOverflow': 'Studuino に入りきらない大きさです。プログラムを小さくしてください。',
+    'gui.studuinoWrite.error.flashOverflow':
+        'Studuino に入りきらない大きさです。Studuino は 16KB で、プログラムに使えるのは 15.5KB までです。プログラムを小さくしてください。',
     'gui.studuinoWrite.error.rateLimited':
         '短い時間に何度も書きこんでいます。少し待ってから、もう一度ためしてください。',
     'gui.studuinoWrite.error.timeout': '作るのに時間がかかりすぎました。もう一度ためしてください。',

@@ -19,8 +19,18 @@ jest.mock('../../../src/lib/studuino-compile', () => ({
 
 jest.mock('../../../src/lib/studuino-block-marks', () => ({ jumpToBlock: jest.fn() }));
 
+jest.mock('../../../src/lib/smalrubot-firmware-flasher', () => {
+    const flashHexText = jest.fn();
+    return {
+        FirmwareFlasher: jest.fn(() => ({ flashHexText })),
+        flashHexText,
+        isWebSerialSupported: jest.fn(() => false),
+    };
+});
+
 const compile = require('../../../src/lib/studuino-compile').compileStuduinoIr;
 const { jumpToBlock } = require('../../../src/lib/studuino-block-marks');
+const flasher = require('../../../src/lib/smalrubot-firmware-flasher');
 
 const flag = { id: 'f', opcode: 'event_whenflagclicked', topLevel: true, next: null, inputs: {}, fields: {} };
 const say = { id: 's', opcode: 'looks_nextcostume', topLevel: true, next: null, inputs: {}, fields: {} };
@@ -48,6 +58,8 @@ afterEach(() => {
     cleanup();
     compile.mockReset();
     jumpToBlock.mockReset();
+    flasher.flashHexText.mockReset();
+    flasher.isWebSerialSupported.mockReturnValue(false);
 });
 
 describe('StuduinoWriteModal', () => {
@@ -101,6 +113,10 @@ describe('StuduinoWriteModal', () => {
         const message = screen.getByTestId('studuino-write-message');
         expect(message).toHaveTextContent('Too many variables. Studuino can use up to 32 variables.');
         expect(message).not.toHaveTextContent('can not be used');
+        // 一覧の「直す」の行も変数の話（#3089）
+        const notice = screen.getByTestId('studuino-write-notice-0');
+        expect(notice.dataset.reason).toBe('too_many_variables');
+        expect(notice).toHaveTextContent('With this variable, there are more than 32 variables.');
     });
 
     test('is ready to write when the hex is made, and can save the C++', async () => {
@@ -124,6 +140,75 @@ describe('StuduinoWriteModal', () => {
         );
         await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
         fireEvent.click(screen.getByTestId('studuino-write-close'));
+    });
+
+    test('the "Stop" button in the modal stops making the hex, then turns back to "Close" (#3089)', async () => {
+        let signal = null;
+        compile.mockImplementation((ir, options) => {
+            signal = options.signal;
+            return new Promise(() => {});
+        });
+        const onClose = jest.fn();
+        renderModal(makeVm({ f: flag }), { onClose });
+        expect(status('compile')).toBe('doing');
+        fireEvent.click(screen.getByTestId('studuino-write-abort'));
+        expect(signal.aborted).toBe(true);
+        expect(onClose).not.toHaveBeenCalled();
+        await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('Stopped.');
+        expect(screen.queryByTestId('studuino-write-abort')).toBeNull();
+        fireEvent.click(screen.getByTestId('studuino-write-close'));
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    test('the stop button before writing says it stopped, without the firmware note (#3089)', async () => {
+        compile.mockResolvedValue({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
+        const vm = makeVm({ f: flag });
+        const { rerender } = renderModal(vm);
+        await waitFor(() => expect(status('compile')).toBe('done'));
+        rerender(
+            <IntlProvider locale="en" messages={en}>
+                <WriteModal visible abortCount={1} vm={vm} onClose={jest.fn()} />
+            </IntlProvider>,
+        );
+        await waitFor(() => expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument());
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('Stopped.');
+        expect(screen.getByTestId('studuino-write-message')).not.toHaveTextContent('firmware');
+    });
+
+    test('"Stop" while writing, then "Try again" at once: the old write stops and does not cover it (#3089)', async () => {
+        flasher.isWebSerialSupported.mockReturnValue(true);
+        compile.mockResolvedValueOnce({ ok: true, hex: ':00000001FF\n', source: 'void setup(){}' });
+        let onProgress = null;
+        let rejectFlash = null;
+        flasher.flashHexText.mockImplementation((hex, progress) => {
+            onProgress = progress;
+            return new Promise((resolve, reject) => {
+                rejectFlash = reject;
+            });
+        });
+        renderModal(makeVm({ f: flag }));
+        await waitFor(() => expect(screen.getByTestId('studuino-write-write')).toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('studuino-write-write'));
+        expect(status('write')).toBe('doing');
+        fireEvent.click(screen.getByTestId('studuino-write-abort'));
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('firmware');
+        // the second compile does not finish: the modal stays in making the hex
+        compile.mockReturnValueOnce(new Promise(() => {}));
+        fireEvent.click(screen.getByTestId('studuino-write-retry'));
+        expect(status('compile')).toBe('doing');
+        // the old write reaches the next page: it stops there and leaves the new screen as it is
+        let error = null;
+        try {
+            onProgress(128, 1024);
+        } catch (e) {
+            error = e;
+        }
+        expect(error).not.toBeNull();
+        rejectFlash(error);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(status('compile')).toBe('doing');
+        expect(screen.getByTestId('studuino-write-abort')).toBeInTheDocument();
     });
 
     test('two green flags: lists the used and the unused script, and a click jumps to the block (#2353)', () => {

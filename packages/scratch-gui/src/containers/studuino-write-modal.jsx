@@ -1,6 +1,7 @@
 // Studuino モードの書きこみのモーダルのつなぎこみ（#2219・S13）。
 // 開くと、検査（構文木の生成）→ hex を作る（Lambda）まで進み、［書きこむ］で Studuino に書きこむ
-// （Web Serial のポートを選ぶのは、押したときでないとできないため）。停止（緑の旗の横）で中断する。
+// （Web Serial のポートを選ぶのは、押したときでないとできないため）。モーダルの［中断する］（#3089）か、
+// 開く前の停止（緑の旗の横）で中断する。
 import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,8 +23,12 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
     const [notices, setNotices] = useState([]);
     const abortRef = useRef(null);
     const abortedRef = useRef(false);
+    // いまの作業（hex を作る・書きこむ）の番号。中断のすぐあとに［もう一度］を押しても、
+    // 前の作業の結果で上書きせず、前の書きこみは次のページの間で止める（#3089）
+    const runRef = useRef(0);
 
     const start = useCallback(() => {
+        const run = ++runRef.current;
         abortedRef.current = false;
         const check = stepAfterCheck(buildStuduinoIrFromVm(vm, getStuduinoSettings(vm.runtime)));
         setState(check);
@@ -32,7 +37,7 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         abortRef.current = controller;
         compileStuduinoIr(check.ir, controller ? { signal: controller.signal } : {}).then((result) => {
-            if (abortedRef.current) return;
+            if (abortedRef.current || run !== runRef.current) return;
             if (result.ok) setState({ step: STEP.READY, compiled: result });
             else setState({ step: STEP.COMPILE_FAILED, messageId: studuinoCompileErrorMessageId(result), result });
         });
@@ -45,29 +50,45 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
         };
     }, [visible, start]);
 
+    // 中断: hex を作っている途中なら fetch を止め、書きこみの途中ならページの書きこみの間で止める（S13）。
+    // 書きはじめたあとなら hex は残す（止めたあとの文で、ファームウェアに戻す話をするため）。
+    // 書きこむ前（書きこみを待つ段階など）は残さない（書きこんでいないので、その話をしない）
+    const abort = useCallback(() => {
+        abortedRef.current = true;
+        if (abortRef.current) abortRef.current.abort();
+        setState((s) => {
+            if (s.step === STEP.DONE) return s;
+            const wrote = [STEP.WRITING, STEP.WRITE_FAILED].includes(s.step);
+            return wrote ? { step: STEP.ABORTED, compiled: s.compiled } : { step: STEP.ABORTED };
+        });
+    }, []);
+
     // 停止 = 書きこみの中断（S13）
     const firstAbort = useRef(abortCount);
     useEffect(() => {
         if (!visible || abortCount === firstAbort.current) return;
         firstAbort.current = abortCount;
-        abortedRef.current = true;
-        if (abortRef.current) abortRef.current.abort();
-        setState((s) => (s.step === STEP.DONE ? s : { step: STEP.ABORTED }));
-    }, [abortCount, visible]);
+        abort();
+    }, [abortCount, visible, abort]);
 
     const handleWrite = useCallback(() => {
         const compiled = state.compiled;
         if (!compiled) return;
+        const run = ++runRef.current;
         abortedRef.current = false;
         setState({ step: STEP.WRITING, compiled, percent: 0 });
         const onProgress = (written, total) => {
-            if (abortedRef.current) throw new WriteAborted('aborted');
+            if (abortedRef.current || run !== runRef.current) throw new WriteAborted('aborted');
             setState({ step: STEP.WRITING, compiled, percent: writePercent(written, total) });
         };
         new FirmwareFlasher()
             .flashHexText(compiled.hex, onProgress)
-            .then(() => setState({ step: STEP.DONE, compiled }))
+            .then(() => {
+                if (run === runRef.current) setState({ step: STEP.DONE, compiled });
+            })
             .catch((e) => {
+                // 止めたあとに［もう一度］で新しい作業を始めていれば、その画面を残す
+                if (run !== runRef.current) return;
                 if (e instanceof WriteAborted || abortedRef.current) {
                     setState({ step: STEP.ABORTED, compiled });
                     return;
@@ -111,6 +132,7 @@ const StuduinoWriteModalContainer = ({ abortCount, visible, vm, onClose }) => {
             {...state}
             notices={notices}
             webSerialSupported={isWebSerialSupported()}
+            onAbort={abort}
             onClose={onClose}
             onRetry={start}
             onSaveSource={handleSaveSource}

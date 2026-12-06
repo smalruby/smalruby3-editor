@@ -5,7 +5,7 @@ import React, { useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { STUDUINO_IR_LIMITS } from '../../lib/studuino-ir/limits';
-import { NOTICE_KIND, progressMarks, STEP } from '../../lib/studuino-write-steps';
+import { isAbortable, NOTICE_KIND, progressMarks, STEP } from '../../lib/studuino-write-steps';
 import Box from '../box/box.jsx';
 import styles from './studuino-write-modal.css';
 
@@ -56,7 +56,8 @@ const messages = defineMessages({
         id: 'gui.studuinoWrite.error.compileFailed',
     },
     flashOverflow: {
-        defaultMessage: 'The program is too large for Studuino. Make it smaller.',
+        defaultMessage:
+            'The program is too large for Studuino. Studuino has 16 KB, and a program can use up to 15.5 KB. Make it smaller.',
         description: 'The compiled program does not fit in the flash',
         id: 'gui.studuinoWrite.error.flashOverflow',
     },
@@ -117,6 +118,11 @@ const noticeMessages = defineMessages({
         description: 'Notice in the Studuino write modal: the program is too large',
         id: 'gui.studuinoWrite.notice.tooLarge',
     },
+    too_many_variables: {
+        defaultMessage: 'With this variable, there are more than {limit} variables.',
+        description: 'Notice in the Studuino write modal: the variable over the limit of the number of variables',
+        id: 'gui.studuinoWrite.notice.tooManyVariables',
+    },
     unsupported_block: {
         defaultMessage: 'This block can not be used in the Studuino mode.',
         description: 'Notice in the Studuino write modal: a block that can not be used',
@@ -159,7 +165,7 @@ const NoticeItem = ({ index, notice, onShowNotice }) => {
                 <span>
                     <FormattedMessage
                         {...(noticeMessages[notice.reason] || noticeMessages.unsupported_block)}
-                        values={{ variable: notice.variable }}
+                        values={{ limit: STUDUINO_IR_LIMITS.maxVariables, variable: notice.variable }}
                     />
                 </span>
             </button>
@@ -290,6 +296,7 @@ const StuduinoWriteModal = ({
     messageId,
     compiled,
     webSerialSupported,
+    onAbort,
     onClose,
     onRetry,
     onSaveSource,
@@ -355,7 +362,14 @@ const StuduinoWriteModal = ({
                     id="gui.studuinoWrite.writeFailed"
                 />
             ) : null}
-            {step === STEP.ABORTED ? (
+            {step === STEP.ABORTED && !compiled ? (
+                <FormattedMessage
+                    defaultMessage="Stopped."
+                    description="Making the program for Studuino was stopped before writing"
+                    id="gui.studuinoWrite.abortedCompile"
+                />
+            ) : null}
+            {step === STEP.ABORTED && compiled ? (
                 <FormattedMessage
                     defaultMessage="Stopped. Write again, or write back the firmware to use Studuino from the computer."
                     description="Writing to Studuino was stopped"
@@ -449,13 +463,24 @@ const StuduinoWriteModal = ({
                 <ProgressDots statuses={[marks.check, marks.compile, marks.write]} />
 
                 <div className={styles.buttons}>
-                    <button className={styles.button} data-testid="studuino-write-close" onClick={onClose}>
-                        <FormattedMessage
-                            defaultMessage="Close"
-                            description="Button to close the modal to write to Studuino"
-                            id="gui.studuinoWrite.close"
-                        />
-                    </button>
+                    {/* モーダルがステージの停止をおおうので、作っている途中・書きこみの途中はここで止める（#3089） */}
+                    {isAbortable(step) ? (
+                        <button className={styles.button} data-testid="studuino-write-abort" onClick={onAbort}>
+                            <FormattedMessage
+                                defaultMessage="Stop"
+                                description="Button to stop making or writing the program for Studuino"
+                                id="gui.studuinoWrite.abort"
+                            />
+                        </button>
+                    ) : (
+                        <button className={styles.button} data-testid="studuino-write-close" onClick={onClose}>
+                            <FormattedMessage
+                                defaultMessage="Close"
+                                description="Button to close the modal to write to Studuino"
+                                id="gui.studuinoWrite.close"
+                            />
+                        </button>
+                    )}
                     {[STEP.COMPILE_FAILED, STEP.ABORTED].includes(step) ? (
                         <button
                             className={classNames(styles.button, styles.primary)}
@@ -538,6 +563,7 @@ StuduinoWriteModal.propTypes = {
     percent: PropTypes.number,
     step: PropTypes.string.isRequired,
     webSerialSupported: PropTypes.bool,
+    onAbort: PropTypes.func,
     onClose: PropTypes.func.isRequired,
     onRetry: PropTypes.func.isRequired,
     onSaveSource: PropTypes.func.isRequired,
@@ -549,6 +575,7 @@ StuduinoWriteModal.propTypes = {
 StuduinoWriteModal.defaultProps = {
     blocks: [],
     notices: [],
+    onAbort: () => {},
     onShowNotice: () => {},
 };
 
