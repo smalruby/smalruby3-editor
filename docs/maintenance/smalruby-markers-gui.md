@@ -51,7 +51,6 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/connection-modal.jsx` | meshV2 back button feature | Mesh v2 戻るボタン |
 | `src/components/connection-modal/connection-modal.jsx` | smalrubot firmware flash | SmalrubotS1 ファームウェアボタン propType |
 | `src/components/connection-modal/connection-modal.jsx` | network filter detection feature | ネットワークフィルター検出 |
-| `src/components/connection-modal/error-step.jsx` | smalrubot firmware flash | エラーステップのファームウェアボタンと `onFlashFirmware` の propType |
 | `src/reducers/modals.js` | smalrubot firmware modal | ファームウェアモーダル開時に接続モーダルを自動で閉じる |
 | `src/reducers/modals.js` | lessons library | レッスン表のモーダル `lessonsLibrary`（定数・初期状態・`openLessonsLibrary` / `closeLessonsLibrary` の定義と export。`docs/lessons/README.md`） |
 | `src/components/connection-modal/connection-modal.jsx` | meshV2 initial step feature | Mesh v2 初期ステップ UI |
@@ -126,7 +125,6 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/reducers/menus.js` | display mode menu | `PreferenceMenu` サブメニューの開閉用 Redux state (`displayModeMenu`)。定数/rootMenu への登録/initialState/open・close・selector の追加 (Issue #865) |
 | `webpack.config.js` | classroom API | CLASSROOM_API_ENDPOINT 環境変数注入 |
 | `webpack.config.js` | studuino compile API | STUDUINO_COMPILE_ENDPOINT 環境変数注入（Studuino モードの hex を作る API・`docs/studuino-mode/README.md`） |
-| `src/components/connection-modal/error-step.jsx` | studuino mode firmware hint | 接続の失敗の画面で、ファームウェアの書きこみのボタンがあるとき（アーテックロボ）に「Studuino モードで書きこんだあとは、ファームウェアを書きもどしてください」を出す（M7・`connection-error-flash-firmware-hint`） |
 | `webpack.config.js` | scratch api proxy endpoint | SCRATCH_API_PROXY_ENDPOINT 環境変数注入 |
 | `webpack.config.js` | self-hosted Monaco Editor (#1171) | Monaco 本体 (`min/vs`) を版付きの `static/monaco/<版>/vs` へコピーする定数（版は monaco-editor の package.json から読む）・CopyWebpackPlugin パターン・`DefinePlugin` の `process.env.MONACO_VS_SUBPATH` 注入 |
 | `webpack.config.js` | lazy tutorial images | 上流のチュートリアルの画像（`src/lib/libraries/decks/` の png・gif・jpg）を `gui.js` に埋めこまず `static/assets/decks/` にファイルで出す規則（最初の訪問で読まず、チュートリアルを開いたときだけ読む） |

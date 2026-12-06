@@ -158,9 +158,6 @@ export default {
     'gui.smalrubotFirmware.macSetupInstruction':
         'アプリのせつめいにしたがってインストール・セットアップをおこなってください。',
     'gui.smalrubotFirmware.macSetupProceed': 'セットアップかんりょう、かきこみにすすむ',
-    'gui.connection.error.flashFirmwareButton': 'ファームウェアかきこみ',
-    'gui.connection.error.flashFirmwareHint':
-        'スタディーノモードでかきこんだあとは、パソコンからそうさするためのプログラム（ファームウェア）をかきもどしてください（［ファームウェアかきこみ］）。',
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラスかんり',
@@ -2142,6 +2139,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': 'せつぞくにしっぱいしました',
     'gui.connection.smalrubotS1Error.description':
         'スタディーノにせつぞくできませんでした。デバイスがせつぞくされていることをかくにんして、もういちどおためしください。',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        'なんどもしっぱいするときは、せんせいにつたえて、ファームウェアをかきこんでもらってください。',
     'gui.connection.smalrubotS1Error.retryButton': 'もういちどためす',
     'gui.connection.smalrubotS1.backButton': 'もどる',
 
