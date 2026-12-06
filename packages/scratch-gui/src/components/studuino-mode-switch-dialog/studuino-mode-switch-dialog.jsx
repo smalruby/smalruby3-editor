@@ -78,6 +78,13 @@ const StuduinoModeSwitchDialog = ({ count, toStuduino, onCancel, onClearAndSwitc
     const [confirming, setConfirming] = useState(false);
     const handleAskClear = useCallback(() => setConfirming(true), []);
     const handleBack = useCallback(() => setConfirming(false), []);
+    // ［やめる］で確認を閉じたら、押したリンクへフォーカスを戻す（［やめる］が消えてフォーカスが行き場を失わないように）
+    const clearRef = useRef(null);
+    const wasConfirming = useRef(false);
+    useEffect(() => {
+        if (wasConfirming.current && !confirming && clearRef.current) clearRef.current.focus();
+        wasConfirming.current = confirming;
+    }, [confirming]);
     return (
         <Modal
             className={styles.modalContent}
@@ -103,6 +110,7 @@ const StuduinoModeSwitchDialog = ({ count, toStuduino, onCancel, onClearAndSwitc
                         <button
                             className={styles.link}
                             data-testid="studuino-mode-switch-dialog-clear"
+                            ref={clearRef}
                             onClick={handleAskClear}
                         >
                             <FormattedMessage

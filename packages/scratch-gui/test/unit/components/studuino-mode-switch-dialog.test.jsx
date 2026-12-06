@@ -55,6 +55,8 @@ describe('StuduinoModeSwitchDialog (#2869・P5)', () => {
         expect(onClearAndSwitch).not.toHaveBeenCalled();
         expect(screen.queryByTestId('studuino-mode-switch-dialog-confirm')).toBeNull();
         expect(screen.getByTestId('studuino-mode-switch-dialog-show-blocks')).toBeInTheDocument();
+        // 消えた［やめる］の代わりに、押したリンクへフォーカスを戻す
+        expect(screen.getByTestId('studuino-mode-switch-dialog-clear')).toHaveFocus();
     });
 });
 

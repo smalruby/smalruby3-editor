@@ -137,6 +137,8 @@ const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
         [onPoint, port],
     );
     const handleLeave = useCallback(() => onPoint(null), [onPoint]);
+    // 確かめるだけの画面（readOnly）にはポートを開く操作が無いので、指で押したポートを示す（iPad には乗せる操作が無い）
+    const handleTap = useCallback(() => onPoint(port), [onPoint, port]);
     const name = intl.formatMessage(kind ? partMessages[kind] : messages.none);
     const content = (
         <>
@@ -158,7 +160,13 @@ const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
         onPointerEnter: handlePointerEnter,
         onPointerLeave: handleLeave,
     };
-    if (readOnly) return <div {...common}>{content}</div>;
+    if (readOnly) {
+        return (
+            <div {...common} onClick={handleTap}>
+                {content}
+            </div>
+        );
+    }
     return (
         <button aria-expanded={expanded} type="button" onClick={handleClick} {...common}>
             {content}
@@ -323,6 +331,13 @@ const ButtonRow = ({
     onDiscard,
     onKeepEditing,
 }) => {
+    // ［もどる］で確認を閉じたら、押した［やめる］へフォーカスを戻す（［もどる］が消えてフォーカスが行き場を失わないように）
+    const cancelRef = useRef(null);
+    const wasConfirming = useRef(confirmingDiscard);
+    useEffect(() => {
+        if (wasConfirming.current && !confirmingDiscard && cancelRef.current) cancelRef.current.focus();
+        wasConfirming.current = confirmingDiscard;
+    }, [confirmingDiscard]);
     if (readOnly) {
         return (
             <div className={styles.buttonRow}>
@@ -359,6 +374,7 @@ const ButtonRow = ({
             <button
                 className={styles.secondaryButton}
                 data-testid="studuino-port-settings-cancel"
+                ref={cancelRef}
                 type="button"
                 onClick={onCancel}
             >

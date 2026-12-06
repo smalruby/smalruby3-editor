@@ -261,6 +261,9 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         choose('a6', 'none');
         fireEvent.click(screen.getByTestId('studuino-port-settings-cancel'));
         expect(screen.getByTestId('studuino-port-settings-keep')).toHaveFocus();
+        // ［もどる］で確認を閉じたら、押した［やめる］へフォーカスを戻す
+        fireEvent.click(screen.getByTestId('studuino-port-settings-keep'));
+        expect(screen.getByTestId('studuino-port-settings-cancel')).toHaveFocus();
     });
 
     test('closes without asking when the part is put back (the order of the ports does not matter)', () => {
@@ -347,6 +350,19 @@ describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
         renderModal(makeVm(), { readOnly: true });
         hover(port('a6'));
         expect(screen.getByTestId('studuino-port-settings-board-spot')).toHaveAttribute('data-port', 'A6');
+    });
+
+    test('marks the place of the port pressed with a finger (iPad has no hover)', () => {
+        const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
+        renderModal(makeVm(), { readOnly: true });
+        // 指: ポインターが乗って（touch）離れてから click が来る
+        fireEvent.pointerEnter(port('a6'), { pointerType: 'touch' });
+        fireEvent.pointerLeave(port('a6'), { pointerType: 'touch' });
+        expect(spot()).toBeNull();
+        fireEvent.click(port('a6'));
+        expect(spot()).toHaveAttribute('data-port', 'A6');
+        fireEvent.click(port('d9'));
+        expect(spot()).toHaveAttribute('data-port', 'D9');
     });
 
     test('closes with x without asking', () => {

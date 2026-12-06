@@ -52,7 +52,7 @@ const MODES = [
 
 /**
  * One of the two ways to run. It looks and closes the menu like the upstream `MenuItem` (the same classes and
- * `data-close-on-click`), but its `<li>` is `role="none"` so that the `menuitemradio` inside is owned by the group
+ * `data-close-on-click`), but its `<li>` is `role="none"` so that the `menuitemradio` inside is owned by the menu
  * (a `listitem` between them breaks the ARIA parent). Drawn here so that the upstream `menu.jsx` is not changed.
  * @param {object} props - The props.
  * @param {React.ReactNode} props.children - The `menuitemradio`.
@@ -98,9 +98,11 @@ const StuduinoModeMenuItems = ({ studuinoMode, webSerialSupported = true, onChoo
     return (
         <React.Fragment>
             <MenuSection>
-                {/* menuitemradio の親は group にする（<li> の listitem の中に置かない）。上流の menu.jsx は変えない */}
-                <li className={styles.modeGroupItem} role="none">
-                    <ul aria-label={intl.formatMessage(messages.modeGroup)} className={styles.modeGroup} role="group">
+                {/* menuitemradio の親は menu にする（<li> の listitem の中に置かない）。上流の menu.jsx の <ul> は
+                    role を持たないので、group だけでは親が足りない（axe の aria-required-parent）。外の <li> は
+                    上流のメニューの <ul> の listitem のまま残す（role="none" にすると axe の list に当たる） */}
+                <li className={styles.modeGroupItem}>
+                    <ul aria-label={intl.formatMessage(messages.modeGroup)} className={styles.modeGroup} role="menu">
                         {MODES.filter((mode) => !mode.studuino || webSerialSupported || studuinoMode).map((mode) => {
                             const selected = mode.studuino === studuinoMode;
                             return (
