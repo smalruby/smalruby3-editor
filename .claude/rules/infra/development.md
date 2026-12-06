@@ -58,7 +58,7 @@ CDK のコンテキストキャッシュファイル `cdk.context.json` は **�
 |---|---|---|
 | stg | PR に **`deploy-stg` ラベル**を付けたとき / develop への push / 手動起動 | 自動（ラベルは人間か worker が付ける） |
 | prod | **develop へのマージ（push）で、stg が成功したあと**。prod との差分があるプロジェクトだけ | 自動 |
-| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | **人間**が内容を確かめて手元から `npx cdk deploy --context stage=prod` |
+| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | **人間**が `Deploy Infra` を手で起動し（`projects=<1 つ>`・`allow_risky_prod=true`）、要約の差分を読んで Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。手元からの `cdk deploy` は予備 |
 
 - prod のジョブは `cdk diff` を取り、**リソースの削除（`[-] AWS::...`）や置き換え（replacement）が
   含まれていたら出さずに失敗する**。後方互換な変更（追加・設定変更・Lambda のコード更新）だけが
@@ -114,7 +114,7 @@ stg に無いのでプレビューで確認できず、マージしても prod �
 5. GUI は**ブランチプレビューで確認**する（stg の API がもうある。確かめる前に下の
    「プレビューで確かめる前に stg の状態を確認する」を行う）。
 6. **Contract**（旧経路の削除など）は、GUI が全部移行して prod に出たあと、**別の infra Issue** で
-   行う。これは削除を含むので prod の自動デプロイが止まる → 人間が確認して手元から出す。
+   行う。これは削除を含むので prod の自動デプロイが止まる → 人間が差分を確かめて、承認つきの手動起動で出す。
 
 infra と GUI が同じ Issue に混ざっていたら、作業を始める前に分ける（autopilot は triage /
 decompose で分ける。人間が Issue を作るときも同じ）。
