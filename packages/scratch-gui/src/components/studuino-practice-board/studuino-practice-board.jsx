@@ -199,7 +199,7 @@ SensorIcon.propTypes = {
  */
 const OutputPartIcon = ({ kind, lit, testId }) => (
     <PartIcon
-        className={classNames(styles.outputIcon, styles[`${kind}-icon`], { [styles[`${kind}-icon-on`]]: lit })}
+        className={classNames(styles.outputIcon, { [styles[`${kind}-icon-on`]]: lit })}
         height={OUTPUT_ICON_HEIGHT}
         kind={kind}
         lit={lit}

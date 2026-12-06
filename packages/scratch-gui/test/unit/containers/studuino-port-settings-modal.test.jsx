@@ -8,8 +8,9 @@ import {
     getStuduinoSettings,
     STUDUINO_SETTINGS_CHANGED,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
-import PartPicture, { PART_KINDS } from '../../../src/components/studuino-port-settings-modal/part-picture.jsx';
+import PartPicture from '../../../src/components/studuino-port-settings-modal/part-picture.jsx';
 import { PortSettingsModal } from '../../../src/containers/studuino-port-settings-modal.jsx';
+import { PART_ORDER } from '../../../src/lib/studuino-port-settings';
 import ja from '../../../src/locales/ja';
 
 jest.mock('../../../src/containers/modal.jsx', () => {
@@ -231,17 +232,18 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
 
 describe('PartPicture (#3083)', () => {
     test('draws every one of the 10 parts as its own line drawing', () => {
-        expect(PART_KINDS).toHaveLength(10);
+        // 選べる部品の並び（lib の PART_ORDER）を正にして、絵の無い部品（予備の丸）が無いことを確かめる
+        expect(PART_ORDER).toHaveLength(10);
         const { container } = render(
             <div>
-                {PART_KINDS.map((kind) => (
+                {PART_ORDER.map((kind) => (
                     <PartPicture key={kind} kind={kind} />
                 ))}
             </div>,
         );
         expect(container.querySelectorAll('img')).toHaveLength(0);
         const drawings = Array.from(container.querySelectorAll('svg'));
-        expect(drawings.map((svg) => svg.dataset.part)).toEqual(PART_KINDS);
+        expect(drawings.map((svg) => svg.dataset.part)).toEqual([...PART_ORDER]);
         expect(new Set(drawings.map((svg) => svg.innerHTML)).size).toBe(10);
     });
 

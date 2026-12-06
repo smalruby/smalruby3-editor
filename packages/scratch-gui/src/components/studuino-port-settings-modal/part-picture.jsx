@@ -90,9 +90,6 @@ const ICON_PATHS = Object.freeze({
     ),
 });
 
-// 絵のある部品のキー（入出力の設定で選べる 10 種類）
-const PART_KINDS = Object.freeze(Object.keys(ICON_PATHS));
-
 /**
  * 部品の線の絵（svg だけ）。大きさと色は呼ぶ側の className で決める。
  * @param {object} props - props.
@@ -148,5 +145,5 @@ PartPicture.propTypes = {
     size: PropTypes.oneOf(['small', 'large']),
 };
 
-export { PART_KINDS, PartIcon };
+export { PartIcon };
 export default PartPicture;
