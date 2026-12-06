@@ -6,6 +6,7 @@ import EventEmitter from 'events';
 import { filterDynamicCategoryXmlList, isDynamicCategoryAllowed } from '../../../src/lib/lesson-dynamic-categories';
 import makeToolboxXML from '../../../src/lib/make-toolbox-xml';
 import {
+    conflictsWithJapanese,
     isStuduinoAllowedBlock,
     isStuduinoModeSettings,
     makeStuduinoCategoryXml,
@@ -252,5 +253,23 @@ describe('registerStuduinoPaletteButtons', () => {
             window.requestAnimationFrame = raf;
             jest.useRealTimers();
         }
+    });
+});
+
+describe('conflictsWithJapanese（#3084）', () => {
+    test('Studuino モードで日本語タブにいるときは重なる', () => {
+        expect(conflictsWithJapanese({ studuinoMode: true, dnclMode: false, japaneseTabActive: true })).toBe(true);
+    });
+
+    test('Studuino モードで、コードタブでも日本語モードのままなら重なる', () => {
+        expect(conflictsWithJapanese({ studuinoMode: true, dnclMode: true, japaneseTabActive: false })).toBe(true);
+    });
+
+    test('通常モード（つないで動かす）なら日本語モードと重ならない', () => {
+        expect(conflictsWithJapanese({ studuinoMode: false, dnclMode: true, japaneseTabActive: true })).toBe(false);
+    });
+
+    test('Studuino モードでも日本語を使っていなければ重ならない', () => {
+        expect(conflictsWithJapanese({ studuinoMode: true, dnclMode: false, japaneseTabActive: false })).toBe(false);
     });
 });

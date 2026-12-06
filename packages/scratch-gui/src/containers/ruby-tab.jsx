@@ -111,6 +111,7 @@ import {
     updateRubyFontSize,
 } from '../reducers/ruby-code';
 import { setRubyVersion, dismissV1Prompt } from '../reducers/settings';
+import { isStuduinoMode } from '../reducers/studuino-mode';
 import { markRubyTabUsed } from '../reducers/tutorial-onboarding';
 import GenaiConcierge from './genai-concierge.jsx';
 import RubyDownloader from './ruby-downloader.jsx';
@@ -237,6 +238,7 @@ const RubyTab = (props) => {
         onSetCodeTabProblems,
         exitDnclModeExternallyRequested,
         dnclModeLocked,
+        studuinoMode,
         onClearExitDnclModeRequest,
         onActivateTab,
         onShowSmalrubyConsole,
@@ -312,6 +314,8 @@ const RubyTab = (props) => {
     }, []);
     // Set when the Japanese tab gives way from outside the editor: that switch is not stopped.
     const externalDnclExitRef = useRef(false);
+    // The Studuino mode already sent the Japanese tab to the Code tab (#3084): not again while it lasts.
+    const studuinoLeftJapaneseRef = useRef(false);
     // Counts the requests to leave Japanese from outside the editor, so that a check of the Japanese
     // tab that ends on the Code tab after "use all blocks" does not narrow the blocks again (issue #2607).
     const externalDnclExitCountRef = useRef(0);
@@ -1922,16 +1926,27 @@ const RubyTab = (props) => {
     // button, a lesson that does not allow Japanese): the Japanese tab gives way to the
     // Ruby tab. On the other tabs the editor follows when a text tab is opened next.
     // The Japanese tab is not offered in the other locales either.
+    // The Studuino mode (#3084) gives way to the Code tab instead, as if the student chose it: the
+    // Japanese is made into blocks. It is done once: Japanese that cannot be made into blocks brings the
+    // Japanese tab back with its errors, and it stays there until the student fixes it. Japanese text that
+    // makes no Ruby is not an outside switch either: it stays, as when the student chose the Code tab (#2546).
     useEffect(() => {
+        if (!studuinoMode) studuinoLeftJapaneseRef.current = false;
         const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
         if (exitDnclModeExternallyRequested) externalDnclExitCountRef.current += 1;
         if (activeTabIndex === JAPANESE_TAB_INDEX) {
-            externalDnclExitRef.current = true;
-            onActivateTab(RUBY_TAB_INDEX);
+            if (!studuinoMode) {
+                externalDnclExitRef.current = true;
+                onActivateTab(RUBY_TAB_INDEX);
+            } else if (!studuinoLeftJapaneseRef.current) {
+                studuinoLeftJapaneseRef.current = true;
+                if (!dnclEditErrorRef.current) externalDnclExitRef.current = true;
+                onActivateTab(BLOCKS_TAB_INDEX);
+            }
         }
         if (exitDnclModeExternallyRequested) onClearExitDnclModeRequest?.();
-    }, [exitDnclModeExternallyRequested, dnclModeLocked, locale, activeTabIndex]);
+    }, [exitDnclModeExternallyRequested, dnclModeLocked, studuinoMode, locale, activeTabIndex]);
 
     // The console is the stage of the Japanese mode (docs/dncl/design.md 5 章): it is shown while the
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
@@ -2684,6 +2699,7 @@ RubyTab.propTypes = {
     onSetCodeTabProblems: PropTypes.func,
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
+    studuinoMode: PropTypes.bool,
     onClearExitDnclModeRequest: PropTypes.func,
     onActivateTab: PropTypes.func,
     onShowSmalrubyConsole: PropTypes.func,
@@ -2701,8 +2717,9 @@ const mapStateToProps = (state) => ({
     activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
     v1PromptDismissed: state.scratchGui.settings.v1PromptDismissed,
     exitDnclModeExternallyRequested: state.scratchGui.dnclMode.exitDnclModeExternallyRequested,
-    // A lesson that does not allow the Japanese mode (#1741)
-    dnclModeLocked: !getLessonDnclModeAllowed(state),
+    // A lesson that does not allow the Japanese mode (#1741), and the Studuino mode (#3084)
+    dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
+    studuinoMode: isStuduinoMode(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

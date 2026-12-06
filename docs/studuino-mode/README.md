@@ -153,6 +153,36 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
   `studuino-mode-switch-dialog-show-blocks` / `-clear`（リンク）/ `-cancel`、
   確認の `studuino-mode-switch-dialog-confirm` / `-confirm-clear` / `-confirm-back`。
 
+### 日本語モードとは同時に使わない（第 1 弾）
+
+最初のリリースでは、**Studuino モード（書きこんで動かす）の間は日本語モードを使わない**。基板には画面が無く、
+日本語モードの `表示する`・`入力する`（コンソール）が使えないため。止めるのは Studuino モードだけで、
+**拡張機能「アーテックロボ」を足すことと「つないで動かす」（通常モード）は、日本語モードでも使える**
+（そのため、拡張機能を外すしくみは作らない）。
+
+- Studuino モードの間は、**日本語タブを押せない**（PC のタブ・スマホの左の列とも。日本語を使わないレッスンと同じ形）。
+  タブの説明（ツールチップ）に「「書きこんで動かす」の間は日本語タブを使えません」と出す。
+- 重なったときは、**お知らせのアラート**（青・10 秒・閉じるボタンつき）で
+  「「書きこんで動かす」では日本語モードを使えません。日本語モードをやめたので、コードタブで続けてください。」と伝え、
+  日本語モードをやめる。日本語タブにいれば**コードタブへ移る**（日本語のプログラムは、コードタブを選んだときと同じくブロックになる）。
+  重なるのは次のとき:
+
+  | 場面 | ふるまい |
+  |---|---|
+  | 日本語タブで、メニューの「書きこんで動かす」を選んだ | 伝えてコードタブへ移り、Studuino モードに入る（入出力の設定も開く） |
+  | 日本語タブで、Studuino モードの作品を開いた | 伝えてコードタブへ移る |
+  | URL の `?tab=japanese`（`?rubyMode=dncl` など）で、Studuino モードの作品を開いた | 同じ（作品を読みこんだときに重なる） |
+  | コードタブで日本語モードのまま（帯「日本語タブで書いています」）、「書きこんで動かす」を選んだ・Studuino モードの作品を開いた | 伝えて日本語モードをやめる（コードタブのまま） |
+
+- 日本語のプログラムに読めない行（打ちまちがい）があるときや、ブロックにできないときは、コードタブを選んだときと同じく
+  日本語タブに残って誤りの行を示す（黙ってプログラムを捨てない）。直してからコードタブを選べばよい。この間はアラートを繰り返さない。
+- パレット: Studuino モードでは、コンソールを含む**すべての拡張機能のカテゴリを出さない**（日本語モードで読みこんだ
+  コンソールの拡張機能が残っていても出さない）。
+- 実装: 重なりの判定は `lib/studuino-mode.js` の `conflictsWithJapanese`、知らせて日本語モードをやめるのは
+  `containers/studuino-japanese-guard.jsx`（重なった瞬間に 1 回だけ）。日本語タブからコードタブへ移すのは
+  `containers/ruby-tab.jsx`（日本語モードの錠 `dnclModeLocked` に Studuino モードを入れ、日本語を使わないレッスンと同じ道で出る。
+  移り先だけがコードタブ）。アラートの id は `studuinoJapaneseUnavailable`（data-testid `studuino-japanese-alert`）。
+
 ## 第 1 弾のブロック（S1）
 
 第 1 弾は **部品のブロック＋制御・演算・変数（数値）**。部品のブロックは、入出力の設定で割り当てた部品の
@@ -971,6 +1001,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/lib/studuino-block-marks.js` — ブロックの印・そのブロックへ移る（ワークスペースを触る）
 - `packages/scratch-gui/src/containers/studuino-unusable-blocks.jsx` — 印と「使えないブロックが n 個あります」
 - `packages/scratch-gui/src/containers/studuino-mode-switch-dialog.jsx` / `components/studuino-mode-switch-dialog/` — 切り替えられないときのダイアログ
+- `packages/scratch-gui/src/containers/studuino-japanese-guard.jsx` — 日本語モードと重なったら知らせて日本語モードをやめる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックをブラウザで動かす関数（`PRACTICE_HANDLERS`）
 - `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` / `src/containers/studuino-practice-board.jsx` — Studuino モードの練習用の基板のパネルと［旗のスクリプトを試す］

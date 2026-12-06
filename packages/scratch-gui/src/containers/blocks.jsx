@@ -1,7 +1,9 @@
 import bindAll from 'lodash.bindall';
 import debounce from 'lodash.debounce';
 import defaultsDeep from 'lodash.defaultsdeep';
-import makeToolboxXML from '../lib/make-toolbox-xml';
+// === Smalruby: Start of studuino mode palette ===
+import makeToolboxXML, {HIDE_ALL_EXTENSIONS} from '../lib/make-toolbox-xml';
+// === Smalruby: End of studuino mode palette ===
 // === Smalruby: Start of only blocks filter ===
 import {CATEGORY_BLOCKS} from '../lib/block-utils';
 // === Smalruby: End of only blocks filter ===
@@ -924,7 +926,7 @@ class Blocks extends React.Component {
                 onlyBlocks,
                 !!onlyBlocks, // isOnlyBlocksSpecified: true if onlyBlocks has a value
                 // === Smalruby: hide extensions in DNCL mode and studuino mode ===
-                this.props.dnclMode || this.props.studuinoMode,
+                this.props.studuinoMode ? HIDE_ALL_EXTENSIONS : this.props.dnclMode,
                 dynamicCategoryIds // === Smalruby: lesson dynamic category filtering ===
             // === Smalruby: End of only blocks filter ===
             );

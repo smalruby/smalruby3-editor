@@ -1451,6 +1451,8 @@ export default {
     'gui.smalruby3.gui.japaneseTab': 'にほんご',
     'gui.smalruby3.gui.japaneseTabTitle': 'プログラムを にほんご（きょうつうテストようプログラムひょうき）で かく',
     'gui.smalruby3.gui.japaneseTabLockedInLesson': 'このレッスンでは にほんごタブを つかえません',
+    'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode':
+        '「かきこんでうごかす」の あいだは にほんごタブを つかえません',
     'gui.rubyTab.japaneseLanguageBand': 'にほんご（きょうつうテストようプログラムひょうき）',
     'gui.smalruby3.SpriteInfo.sizeIcon': 'おおきさ（%）',
     'gui.smalruby3.SpriteInfo.directionIcon': 'むき（ど）',
@@ -1819,6 +1821,8 @@ export default {
     'gui.smalruby3.extension.smalrubotS1Legacy.name': 'スモウルボットS1 (エス1)',
     'gui.smalruby3.extension.smalrubotS1Legacy.description':
         'アーテックロボ のまえのなまえです。えらぶと、アーテックロボ がつかえます。',
+    'gui.smalruby3.alerts.studuinoJapaneseUnavailable':
+        '「かきこんでうごかす」では にほんごモードを つかえません。にほんごモードを やめたので、コードタブで つづけてください。',
     'gui.smalruby3.alerts.smalrubotS1Renamed':
         'スモウルボットS1 (エス1) は「アーテックロボ」になまえがかわりました。なかみはおなじです。これからは「アーテックロボ」をえらんでください。',
     'gui.smalruby3.blockDisplayModal.title': 'ブロックひょうじせってい',

@@ -20,6 +20,7 @@ export default {
     'gui.smalruby3.gui.japaneseTab': 'Japanese',
     'gui.smalruby3.gui.japaneseTabTitle': 'Write the program in Japanese (the notation of the common test)',
     'gui.smalruby3.gui.japaneseTabLockedInLesson': 'You cannot use the Japanese tab in this lesson',
+    'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode': 'You cannot use the Japanese tab with "Write and run"',
     'gui.rubyTab.japaneseLanguageBand': 'Japanese (the program notation of the common test)',
     'gui.smalruby3.SpriteInfo.sizeIcon': 'Size (%)',
     'gui.smalruby3.SpriteInfo.directionIcon': 'Direction (degrees)',
@@ -1399,6 +1400,8 @@ export default {
     'gui.smalruby3.extension.smalrubotS1Legacy.name': 'Smalrubot S1',
     'gui.smalruby3.extension.smalrubotS1Legacy.description':
         'The former name of ArtecRobo. Choosing it adds ArtecRobo.',
+    'gui.smalruby3.alerts.studuinoJapaneseUnavailable':
+        'You cannot use the Japanese mode with "Write and run". The Japanese mode was turned off: go on in the Code tab.',
     'gui.smalruby3.alerts.smalrubotS1Renamed':
         'Smalrubot S1 is now called "ArtecRobo". It works the same. From now on, please choose "ArtecRobo".',
     'gui.smalruby3.blockDisplayModal.title': 'Block Display Settings',

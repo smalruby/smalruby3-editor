@@ -382,8 +382,28 @@ const alerts = [
             </span>
         ),
         level: AlertLevels.INFO_BLUE
-    }
+    },
     // === Smalruby: End of Smalrubot S1 renamed alert ===
+    // === Smalruby: Start of studuino mode japanese alert ===
+    {
+        // The Studuino mode does not use the Japanese mode (#3084, containers/studuino-japanese-guard.jsx)
+        alertId: 'studuinoJapaneseUnavailable',
+        clearList: ['studuinoJapaneseUnavailable'],
+        closeButton: true,
+        content: (
+            <span data-testid="studuino-japanese-alert">
+                <FormattedMessage
+                    defaultMessage={'You cannot use the Japanese mode with "Write and run". ' +
+                        'The Japanese mode was turned off: go on in the Code tab.'}
+                    description="Alert shown when the Studuino mode (write and run) meets the Japanese mode"
+                    id="gui.smalruby3.alerts.studuinoJapaneseUnavailable"
+                />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    }
+    // === Smalruby: End of studuino mode japanese alert ===
 ];
 
 export {

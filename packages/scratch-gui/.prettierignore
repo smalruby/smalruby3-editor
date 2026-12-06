@@ -272,6 +272,7 @@ src/containers/*
 !src/containers/lesson-practice-partner.jsx
 !src/containers/studuino-practice-board.jsx
 !src/containers/studuino-mode-sync.jsx
+!src/containers/studuino-japanese-guard.jsx
 !src/containers/studuino-port-settings-modal.jsx
 !src/containers/studuino-mode-switch-dialog.jsx
 !src/containers/studuino-unusable-blocks.jsx
@@ -722,6 +723,7 @@ test/unit/components/*
 
 # Level 3: test/unit/containers/*
 test/unit/containers/*
+!test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
