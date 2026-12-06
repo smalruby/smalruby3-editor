@@ -1,7 +1,7 @@
 // The Japanese mode keeps the console extension in the palette and hides the other
 // extensions (#1758, docs/dncl/design.md, chapter 5).
 import { DNCL_ALLOWED_BLOCKS } from '../../../src/lib/dncl/dncl-block-filter';
-import makeToolboxXML from '../../../src/lib/make-toolbox-xml';
+import makeToolboxXML, { HIDE_ALL_EXTENSIONS } from '../../../src/lib/make-toolbox-xml';
 
 const category = (id) => ({
     id,
@@ -49,5 +49,26 @@ describe('makeToolboxXML: extensions in the Japanese mode', () => {
         const xml = toolbox(false);
         expect(xml).toContain('id="looks"');
         expect(xml).toContain('id="sensing"');
+    });
+});
+
+// The Studuino mode hides every extension, the console too: the board has no screen (#3084).
+describe('makeToolboxXML: extensions in the Studuino mode', () => {
+    test('hides the console too', () => {
+        const xml = makeToolboxXML(
+            false,
+            false,
+            'sprite',
+            [category('smalrubyConsole'), category('pen')],
+            'costume1',
+            'backdrop1',
+            '',
+            undefined,
+            null,
+            false,
+            HIDE_ALL_EXTENSIONS,
+        );
+        expect(xml).not.toContain('id="smalrubyConsole"');
+        expect(xml).not.toContain('id="pen"');
     });
 });

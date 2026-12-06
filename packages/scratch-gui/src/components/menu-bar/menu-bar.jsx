@@ -147,12 +147,13 @@ import {showAlertWithTimeout} from '../../reducers/alerts';
 
 // === Smalruby: Start of studuino mode menu ===
 import {StuduinoModeChip, StuduinoModeMenuItems} from '../studuino-mode-menu/studuino-mode-menu.jsx';
-import {setStuduinoMode} from '../../lib/studuino-mode';
-import {checkModeSwitch, targetsFromVm} from '../../lib/studuino-mode-check';
+import {switchModeIfAllowed} from '../../lib/studuino-mode-check';
+import {enterStuduinoGuard, STUDUINO_LESSON_GUARD_KINDS} from '../../lib/studuino-lesson-guard';
 import {isWebSerialSupported} from '../../lib/smalrubot-firmware-flasher';
 import {
     getStuduinoModeSettings,
     isStuduinoMode,
+    openStuduinoLessonGuard,
     openStuduinoPortSettings,
     openStuduinoSwitchDialog
 } from '../../reducers/studuino-mode';
@@ -660,15 +661,23 @@ class MenuBar extends React.Component {
         this.props.onRequestCloseSmalrubotS1();
         // Choosing the current way only closes the menu
         if (entering === Boolean(this.props.studuinoMode)) return;
+        // A course for the normal mode only keeps the mode while it is open (#3094). The dialog tells why
+        // and offers to end the lesson first.
+        if (entering && this.props.studuinoLessonCourseId) {
+            this.props.onOpenStuduinoLessonGuard({
+                kind: STUDUINO_LESSON_GUARD_KINDS.ENTER,
+                courseId: this.props.studuinoLessonCourseId
+            });
+            return;
+        }
         // The settings live in the VM (extensionStorage); the redux copy follows its change event.
         // Blocks that can not be used in the new mode keep the mode (M6). The dialog offers to show them
         // or to delete all and switch (S11).
-        const check = checkModeSwitch(targetsFromVm(this.props.vm), this.props.studuinoSettings, entering);
+        const check = switchModeIfAllowed(this.props.vm, this.props.studuinoSettings, entering);
         if (!check.allowed) {
             this.props.onOpenStuduinoSwitchDialog(entering, check.blocks);
             return;
         }
-        setStuduinoMode(this.props.vm, entering);
         // Open the port settings once right after entering the mode (S4)
         if (entering) this.props.onOpenStuduinoPortSettings();
     }
@@ -1966,7 +1975,9 @@ MenuBar.propTypes = {
     smalrubotS1MenuOpen: PropTypes.bool, // === Smalruby: smalrubot firmware menu ===
     // === Smalruby: Start of studuino mode menu ===
     studuinoMode: PropTypes.bool,
+    studuinoLessonCourseId: PropTypes.string,
     studuinoSettings: PropTypes.object,
+    onOpenStuduinoLessonGuard: PropTypes.func,
     onOpenStuduinoPortSettings: PropTypes.func,
     onOpenStuduinoSwitchDialog: PropTypes.func,
     // === Smalruby: End of studuino mode menu ===
@@ -2120,6 +2131,8 @@ const mapStateToProps = (state, ownProps) => {
         // === Smalruby: Start of studuino mode menu ===
         studuinoMode: isStuduinoMode(state),
         studuinoSettings: getStuduinoModeSettings(state),
+        // A string, not the guard object, so the menu bar does not render again on every change
+        studuinoLessonCourseId: (enterStuduinoGuard(state.scratchGui.lessonMode) || {}).courseId || null,
         // === Smalruby: End of studuino mode menu ===
         // === Smalruby: Start of classroom button ===
         classroomAssignmentName: state.scratchGui.classroom ? state.scratchGui.classroom.assignmentName : null,
@@ -2220,6 +2233,7 @@ const mapDispatchToProps = (dispatch, ownProps) => ({
     onRequestCloseSmalrubotS1: () => dispatch(closeSmalrubotS1Menu()),
     // === Smalruby: End of smalrubot firmware menu ===
     // === Smalruby: Start of studuino mode menu ===
+    onOpenStuduinoLessonGuard: guard => dispatch(openStuduinoLessonGuard(guard)),
     onOpenStuduinoPortSettings: () => dispatch(openStuduinoPortSettings()),
     onOpenStuduinoSwitchDialog: (toStuduino, blocks) => dispatch(openStuduinoSwitchDialog(toStuduino, blocks)),
     // === Smalruby: End of studuino mode menu ===

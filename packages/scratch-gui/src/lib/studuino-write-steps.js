@@ -45,7 +45,10 @@ const writeNotices = (result) => {
         push({ kind: NOTICE_KIND.INFO, reason: 'used_flag', ...result.usedFlag });
     }
     unusedFlags.forEach((e) => stop('unused_flag', e));
-    errors.filter((e) => e.reason !== STUDUINO_IR_ERRORS.TOO_MANY_FLAGS).forEach((e) => stop(e.reason, e));
+    errors
+        .filter((e) => e.reason !== STUDUINO_IR_ERRORS.TOO_MANY_FLAGS)
+        // 変数の数の上限（S1）は、本文の「変数が多すぎます」にそろえて変数の話にする（#3089）
+        .forEach((e) => stop(e.detail === 'too_many_variables' ? 'too_many_variables' : e.reason, e));
     (result.warnings || []).forEach((w) =>
         push({
             kind: NOTICE_KIND.WARNING,
@@ -81,6 +84,16 @@ const stepAfterCheck = (result) => {
     };
 };
 
+/** 下のボタンを［閉じる］ではなく［中断する］にする段階（hex を作っている途中・書きこみの途中。#3089）。 */
+const ABORTABLE_STEPS = Object.freeze([STEP.COMPILING, STEP.WRITING]);
+
+/**
+ * いまの段階で、モーダルの中から中断できるか（#3089）。
+ * @param {string} step - いまの段階
+ * @returns {boolean} hex を作っている途中か、書きこみの途中なら true
+ */
+const isAbortable = (step) => ABORTABLE_STEPS.includes(step);
+
 /**
  * 書きこみの進み具合を 0〜100 にする。
  * @param {number} written - 書いたバイト数
@@ -112,4 +125,4 @@ const progressMarks = (step) => {
     return { check: order[0], compile: order[1], write: order[2] };
 };
 
-export { NOTICE_KIND, progressMarks, STEP, stepAfterCheck, writeNotices, writePercent };
+export { isAbortable, NOTICE_KIND, progressMarks, STEP, stepAfterCheck, writeNotices, writePercent };

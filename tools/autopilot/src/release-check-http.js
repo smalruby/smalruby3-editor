@@ -142,7 +142,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
     if (item.aiStatus !== 'Release Check' || !item.hitl) {
         return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue: n.issue } };
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue: n.issue } };
+    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue: n.issue, notNow: true } };
     inFlight.add(n.issue);
     try {
         let post;
@@ -267,9 +267,9 @@ async function releaseMergeOnce(ctx, issueRaw, body, deps = {}) {
         return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue } };
     }
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
-        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue } };
+        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
     }
-    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue } };
+    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
     inFlight.add(issue);
     try {
         let plan;
@@ -352,9 +352,9 @@ async function releaseCloseOnce(ctx, issueRaw, deps = {}) {
     const offer = epicCloseOfferOf(state, item);
     if (!offer || !offer.pr) return { status: 409, body: { error: EPIC_CLOSE_REFUSE_TEXT['no-offer'], code: 'no-offer', issue } };
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
-        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue } };
+        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
     }
-    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue } };
+    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
     inFlight.add(issue);
     try {
         let plan;

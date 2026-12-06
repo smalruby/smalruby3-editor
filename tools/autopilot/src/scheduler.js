@@ -289,6 +289,73 @@ function effectivePriority(issue, ctx = {}) {
     return { priority: DEFAULT_PRIORITY, source: 'default', from: null };
 }
 
+// ---- 優先度を変えたあとの見た目（#3025） ----
+
+/**
+ * 優先度を変えた結果を、ボードの item（`refreshBoard` の形）に当てた新しい配列を返す（元の配列は変えない）。
+ * モニターが GitHub から読み直さずに、行の左端の帯と ⋯ の中のいまの値を新しい値にするために使う。
+ * 継いでいるかは、ボードの `parent` をたどって変えた Issue に着くか（途中に自分の値を持つ item があれば止まる）、
+ * 親がボードに無いときは、いまの `effectivePriority.from` が変えた Issue かで決める。
+ * モニターへ `fn.toString()` で埋め込むので、モジュールの外を参照しない。
+ * @param {object[]} items ボードの item（issue・priority・parent・effectivePriority）
+ * @param {number} issue 優先度を変えた Issue
+ * @param {string} priority 新しい値（P0〜P3。小文字も可）
+ * @returns {object[]} 不正な値・無い Issue のときは同じ配列
+ */
+function withPriorityChange(items, issue, priority) {
+    const p = String(priority || '').trim().toUpperCase();
+    const list = items || [];
+    if (!/^P[0-3]$/.test(p) || !list.some((x) => x && x.issue === issue)) return list;
+    const byIssue = new Map(list.filter(Boolean).map((x) => [x.issue, x]));
+    const inherits = (it) => {
+        let cur = it;
+        for (let depth = 0; depth < 5; depth++) {
+            const parent = cur.parent && Number(cur.parent.number);
+            if (!parent) break;
+            if (parent === issue) return true;
+            const next = byIssue.get(parent);
+            if (!next) break;
+            if (next.priority) return false;
+            cur = next;
+        }
+        const e = it.effectivePriority;
+        return Boolean(e && e.source === 'inherited' && e.from === issue);
+    };
+    return list.map((it) => {
+        if (!it) return it;
+        if (it.issue === issue) return Object.assign({}, it, { priority: p, effectivePriority: { priority: p, source: 'own', from: null } });
+        if (it.priority || !inherits(it)) return it;
+        return Object.assign({}, it, { effectivePriority: { priority: p, source: 'inherited', from: issue } });
+    });
+}
+
+/**
+ * 変えた優先度の保留（Issue → 新しい値）を、新しく読んだボードに当てる。ボードが追いついた（自分の値も
+ * 実際に効く値も新しい値）か、ボードから消えた Issue の保留は外す。追いつく前のボードで古い値に戻さないため。
+ * モニターへ `fn.toString()` で埋め込むので、モジュールの外を参照しない（{@link withPriorityChange} は呼んでよい）。
+ * @param {object} pending { [issue]: 'P0' }
+ * @param {object[]} items ボードの item
+ * @returns {{pending: object, items: object[]}}
+ */
+function settlePriorityPending(pending, items) {
+    const left = {};
+    let out = items || [];
+    for (const k of Object.keys(pending || {})) {
+        const issue = Number(k);
+        const p = pending[k];
+        const it = out.find((x) => x && x.issue === issue);
+        if (!it) continue;
+        const e = it.effectivePriority || {};
+        if (it.priority === p && e.priority === p) continue;
+        left[k] = p;
+        out = withPriorityChange(out, issue, p);
+    }
+    return { pending: left, items: out };
+}
+
+/** モニターへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
+const PRIORITY_CLIENT_FNS = [withPriorityChange, settlePriorityPending];
+
 // ---- 続きの作業か（#2472） ----
 
 /**
@@ -389,6 +456,9 @@ module.exports = {
     DEFAULT_PRIORITY,
     normalizePriority,
     effectivePriority,
+    withPriorityChange,
+    settlePriorityPending,
+    PRIORITY_CLIENT_FNS,
     WORK_STAGES,
     WORK_STAGE_LABELS,
     workStage,

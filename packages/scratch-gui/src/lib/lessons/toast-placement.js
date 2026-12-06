@@ -9,9 +9,8 @@
 export const AVOID_SELECTOR = [
     'studuino-practice-board',
     'studuino-practice-board-open',
-    // Studuino モードの練習用の基板のパネル
+    // Studuino モードの練習用の基板（右の列。たたむ・ひらくボタンは無い・#3103）
     'studuino-mode-practice-board',
-    'studuino-mode-practice-board-open',
 ]
     .map((id) => `[data-testid="${id}"]`)
     .join(', ');

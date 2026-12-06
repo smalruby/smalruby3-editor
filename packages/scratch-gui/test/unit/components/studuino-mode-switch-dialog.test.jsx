@@ -55,5 +55,16 @@ describe('StuduinoModeSwitchDialog (#2869・P5)', () => {
         expect(onClearAndSwitch).not.toHaveBeenCalled();
         expect(screen.queryByTestId('studuino-mode-switch-dialog-confirm')).toBeNull();
         expect(screen.getByTestId('studuino-mode-switch-dialog-show-blocks')).toBeInTheDocument();
+        // 消えた［やめる］の代わりに、押したリンクへフォーカスを戻す
+        expect(screen.getByTestId('studuino-mode-switch-dialog-clear')).toHaveFocus();
+    });
+});
+
+describe('StuduinoModeSwitchDialog warning (#3085)', () => {
+    test('shows the reason in the warning box with an icon', () => {
+        renderDialog();
+        const warning = screen.getByTestId('studuino-mode-switch-dialog-warning');
+        expect(warning).toHaveTextContent('2 blocks can not be used, so the mode can not be switched.');
+        expect(warning.querySelector('svg')).not.toBeNull();
     });
 });

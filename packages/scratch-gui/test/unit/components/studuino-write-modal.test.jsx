@@ -14,6 +14,7 @@ jest.mock('../../../src/containers/modal.jsx', () => {
 
 const renderModal = (props = {}) => {
     const handlers = {
+        onAbort: jest.fn(),
         onClose: jest.fn(),
         onRetry: jest.fn(),
         onSaveSource: jest.fn(),
@@ -40,15 +41,9 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('write')).getByTestId('studuino-write-step-number')).toHaveTextContent('3');
     });
 
-    test('shows the progress dots for the three steps', () => {
+    test('has no progress dots under the steps (the step list already shows the progress)', () => {
         renderModal({ step: STEP.COMPILING });
-        const dots = screen.getByTestId('studuino-write-dots');
-        expect(dots.dataset.status).toBe('doing');
-        expect(
-            within(dots)
-                .getAllByTestId('studuino-write-dot')
-                .map((d) => d.dataset.status),
-        ).toEqual(['done', 'doing', 'todo']);
+        expect(screen.queryByTestId('studuino-write-dots')).toBeNull();
     });
 
     test('the second "Write" button is inside the third step', () => {
@@ -69,7 +64,6 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('check')).getByTestId('studuino-write-message')).toHaveTextContent(
             '1 blocks can not be used',
         );
-        expect(screen.getByTestId('studuino-write-dots').dataset.status).toBe('failed');
         fireEvent.click(screen.getByTestId('studuino-write-show-blocks'));
         expect(onShowBlocks).toHaveBeenCalled();
     });
@@ -82,9 +76,46 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(screen.getByTestId('studuino-write-retry')).toBeInTheDocument();
     });
 
-    test('done: all the dots are done', () => {
+    test.each([STEP.COMPILING, STEP.WRITING])('%s: the bottom button is "Stop" and stops it (#3089)', (step) => {
+        const handlers = renderModal({ step });
+        expect(screen.queryByTestId('studuino-write-close')).toBeNull();
+        const abort = screen.getByTestId('studuino-write-abort');
+        expect(abort).toHaveTextContent('Stop');
+        fireEvent.click(abort);
+        expect(handlers.onAbort).toHaveBeenCalled();
+        expect(handlers.onClose).not.toHaveBeenCalled();
+    });
+
+    test.each([STEP.CHECK_FAILED, STEP.COMPILE_FAILED, STEP.READY, STEP.ABORTED, STEP.DONE])(
+        '%s: the bottom button is "Close"',
+        (step) => {
+            renderModal({ step });
+            expect(screen.queryByTestId('studuino-write-abort')).toBeNull();
+            expect(screen.getByTestId('studuino-write-close')).toHaveTextContent('Close');
+        },
+    );
+
+    test('stopped while making the hex: says it stopped, without the firmware note (#3089)', () => {
+        renderModal({ step: STEP.ABORTED });
+        const message = screen.getByTestId('studuino-write-message');
+        expect(message).toHaveTextContent('Stopped.');
+        expect(message).not.toHaveTextContent('firmware');
+    });
+
+    test('stopped while writing: tells to write again or write back the firmware', () => {
+        renderModal({ step: STEP.ABORTED, compiled: { hex: ':00000001FF', source: '' } });
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('firmware');
+    });
+
+    test('the program does not fit in the flash: tells the limit (#3089)', () => {
+        renderModal({ step: STEP.COMPILE_FAILED, messageId: 'gui.studuinoWrite.error.flashOverflow' });
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('16 KB');
+        expect(screen.getByTestId('studuino-write-message')).toHaveTextContent('15.5 KB');
+    });
+
+    test('done: the third step says it is done', () => {
         renderModal({ step: STEP.DONE });
-        expect(screen.getByTestId('studuino-write-dots').dataset.status).toBe('done');
+        expect(within(stepOf('write')).getByTestId('studuino-write-step-number')).toHaveTextContent('✓');
         expect(within(stepOf('write')).getByTestId('studuino-write-message')).toHaveTextContent('Done!');
     });
 });

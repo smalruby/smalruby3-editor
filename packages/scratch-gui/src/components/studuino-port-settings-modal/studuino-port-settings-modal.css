@@ -1,6 +1,13 @@
 @import '../../css/colors.css';
 @import '../../css/units.css';
 
+/* 本体の絵の色（docs/design-system/extension-modals.md の「Studuino の入出力の設定」） */
+$studuino-board-surface: #f7f8fb;
+$studuino-board-line: #3c4152;
+$studuino-board-zone-output: #f9d6d3;
+$studuino-board-zone-input: #d7e6f8;
+$studuino-board-power: #f5d63d;
+
 .modal-content {
     /* 授業 PC（1300×600）に収まる幅。ポートは左右とも 2 列にして、縦の長さを抑える */
     width: 1000px;
@@ -92,13 +99,12 @@ button.slot:hover {
     opacity: 0.6;
 }
 
-/* 部品の絵（写真は 4:3。写真の無い部品は線の絵） */
+/* 部品の線の絵（#3083）。薄い青の地のタイルに、本文の色の線（太さ 2）で描く */
 .picture-small,
 .picture-large {
     display: block;
     box-sizing: border-box;
     border-radius: 0.25rem;
-    object-fit: cover;
     user-select: none;
 }
 
@@ -116,7 +122,7 @@ button.slot:hover {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.25rem;
+    padding: 0.1875rem;
     background-color: $ui-primary;
     color: $text-primary;
 }
@@ -130,35 +136,80 @@ button.slot:hover {
     border: 1px dashed $ui-black-transparent;
 }
 
-/* 本体の写真（写真の中の基板だけを切り抜く。位置は jsx の BOARD_CROP）と、ポートの位置の枠 */
+/* 本体の線の絵（board-picture.jsx・viewBox 0 0 200 200）。幅は 170px */
 .board {
-    flex: 0 0 10rem;
+    flex: 0 0 10.625rem;
 }
 
-.board-frame {
-    position: relative;
-    width: 100%;
-    overflow: hidden;
-    border-radius: 0.25rem;
-}
-
-.board-photo {
-    position: absolute;
+.board-svg {
     display: block;
-    max-width: none;
+    width: 100%;
     height: auto;
-    user-select: none;
 }
 
+.board-body {
+    fill: $studuino-board-surface;
+    stroke: $studuino-board-line;
+    stroke-width: 1.5;
+}
+
+.board-chip {
+    stroke-width: 1;
+}
+
+.board-zone-output {
+    fill: $studuino-board-zone-output;
+}
+
+.board-zone-input {
+    fill: $studuino-board-zone-input;
+}
+
+.board-header {
+    fill: none;
+    stroke: $studuino-board-line;
+    stroke-width: 1.2;
+}
+
+.board-pin {
+    fill: $studuino-board-line;
+}
+
+.board-label {
+    fill: $studuino-board-line;
+    font:
+        bold 6.5px Helvetica,
+        Arial,
+        sans-serif;
+}
+
+.board-label-small {
+    font-size: 5.5px;
+}
+
+.board-label-tiny {
+    font-size: 5px;
+    font-weight: normal;
+}
+
+.board-button {
+    fill: none;
+    stroke: $studuino-board-line;
+    stroke-width: 1.2;
+}
+
+.board-power {
+    fill: $studuino-board-power;
+    stroke: $studuino-board-line;
+    stroke-width: 1;
+}
+
+/* 示すポートの差しこむ場所: 紫の枠と淡い塗り（点滅しない） */
 .board-spot {
-    position: absolute;
-    /* D の 1 行は写真の上で数 px しかないので、枠の線は外側に出して中を潰さない */
-    box-sizing: content-box;
-    margin: -2px 0 0 -2px;
-    border: 2px solid $looks-secondary;
-    border-radius: 0.1875rem;
-    background-color: $looks-light-transparent;
-    box-shadow: 0 0 0 2px $ui-white;
+    fill: $looks-transparent;
+    fill-opacity: 0.6;
+    stroke: $looks-secondary;
+    stroke-width: 2.2;
     pointer-events: none;
 }
 

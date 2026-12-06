@@ -1,9 +1,9 @@
 // 入出力の設定のモーダル（#2215・S2・S14・#2867）。ポートは基板で決まっているので、ポートを押すと、
-// そのポートにつなげる部品が写真のタイルで並ぶ（写真の無い部品は絵）。左に出力（D2〜D12 = サーボモーター・
-// M1/M2 = DC モーター）、まん中に本体の写真、右に入力・出力（A0〜A7）。補正値（サーボの角度のずれ・
+// そのポートにつなげる部品が線の絵のタイルで並ぶ（#3083）。左に出力（D2〜D12 = サーボモーター・
+// M1/M2 = DC モーター）、まん中に本体の絵、右に入力・出力（A0〜A7）。補正値（サーボの角度のずれ・
 // DC モーターの速さの割合）は、開いたポートのタイルの下に出す。通常モードはまだこの設定を使わないので、
 // 「確かめる」だけの画面にする（readOnly。選ぶ欄もボタンも出さない）。画面は独自に描く（本家の画面は写さない）。
-// 本体は写真 1 枚だけにし（#2891）、押した・乗せたポートの位置を写真の上の枠で示す。
+// 本体は線の絵にし（#3083・board-picture.jsx）、押した・乗せたポートの差しこむ場所を光らせる。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,8 +17,8 @@ import {
     partsForPort,
 } from '../../lib/studuino-port-settings';
 import Box from '../box/box.jsx';
+import BoardPicture from './board-picture.jsx';
 import PartPicture from './part-picture.jsx';
-import boardPhoto from './parts/board.jpg';
 import styles from './studuino-port-settings-modal.css';
 
 const messages = defineMessages({
@@ -105,83 +105,46 @@ const partMessages = defineMessages({
 
 const portTestId = (port) => port.toLowerCase();
 
-// 写真（parts/board.jpg・640×480）の中の基板だけを切り抜いて見せる範囲と、写真に刷られた各ポートの位置
-// （写真の画素。[左, 上, 右, 下]）。位置は写真の文字とコネクターに合わせた目安。
-const BOARD_CROP = [175, 25, 465, 265];
-const BOARD_PHOTO_SIZE = [640, 480];
-const PORT_SPOTS = {
-    D9: [203, 68, 272, 77],
-    D10: [203, 77, 272, 86],
-    D11: [203, 86, 272, 95],
-    D12: [203, 95, 272, 104],
-    D2: [203, 111, 268, 120],
-    D4: [203, 120, 268, 129],
-    D7: [203, 129, 268, 138],
-    D8: [203, 138, 268, 147],
-    M1: [400, 105, 452, 140],
-    M2: [400, 145, 452, 182],
-    A0: [398, 183, 410, 250],
-    A1: [410, 183, 421, 250],
-    A2: [421, 183, 432, 250],
-    A3: [432, 183, 445, 250],
-    A4: [228, 172, 240, 240],
-    A5: [240, 172, 249, 240],
-    A6: [249, 172, 258, 240],
-    A7: [258, 172, 272, 240],
-};
-
-const percent = (value) => `${(value * 100).toFixed(3)}%`;
-const cropWidth = BOARD_CROP[2] - BOARD_CROP[0];
-const cropHeight = BOARD_CROP[3] - BOARD_CROP[1];
-// 枠の高さは padding-top で幅に合わせる（aspect-ratio は Chrome 88・Safari 15 より前で効かず、写真が消える）
-const boardFrameStyle = { paddingTop: percent(cropHeight / cropWidth) };
-const boardPhotoStyle = {
-    left: percent(-BOARD_CROP[0] / cropWidth),
-    top: percent(-BOARD_CROP[1] / cropHeight),
-    width: percent(BOARD_PHOTO_SIZE[0] / cropWidth),
-};
-const spotStyle = ([left, top, right, bottom]) => ({
-    left: percent((left - BOARD_CROP[0]) / cropWidth),
-    top: percent((top - BOARD_CROP[1]) / cropHeight),
-    width: percent((right - left) / cropWidth),
-    height: percent((bottom - top) / cropHeight),
-});
-
-const BoardPhoto = ({ port }) => {
-    const spot = port && PORT_SPOTS[port];
-    return (
-        <div aria-hidden="true" className={styles.board}>
-            <div className={styles.boardFrame} style={boardFrameStyle}>
-                <img
-                    alt=""
-                    className={styles.boardPhoto}
-                    data-testid="studuino-port-settings-board"
-                    draggable={false}
-                    src={boardPhoto}
-                    style={boardPhotoStyle}
-                />
-                {spot ? (
-                    <span
-                        className={styles.boardSpot}
-                        data-port={port}
-                        data-testid="studuino-port-settings-board-spot"
-                        style={spotStyle(spot)}
-                    />
-                ) : null}
-            </div>
-        </div>
-    );
-};
-
-BoardPhoto.propTypes = {
-    port: PropTypes.string,
+/**
+ * Whether the focus of the element came from the keyboard (`:focus-visible`). A press with the mouse or a finger
+ * also moves the focus to the button, but that focus should not light the board: on the iPad the board stayed lit
+ * after closing the port with a second press (#2891). Browsers without `:focus-visible` keep the old behavior.
+ * @param {Element} element - The focused element.
+ * @returns {boolean} Whether to light the board for the focus.
+ */
+const isKeyboardFocus = (element) => {
+    try {
+        return element.matches(':focus-visible');
+    } catch (e) {
+        return true;
+    }
 };
 
 const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
     const intl = useIntl();
     const handleClick = useCallback(() => onToggle(port), [onToggle, port]);
-    const handlePoint = useCallback(() => onPoint(port), [onPoint, port]);
+    const handleFocus = useCallback(
+        (e) => {
+            if (isKeyboardFocus(e.currentTarget)) onPoint(port);
+        },
+        [onPoint, port],
+    );
+    // A finger has no hover: on the iPad the tap also sends a pointer that stays "over" the port until another tap
+    const handlePointerEnter = useCallback(
+        (e) => {
+            if (e.pointerType !== 'touch') onPoint(port);
+        },
+        [onPoint, port],
+    );
     const handleLeave = useCallback(() => onPoint(null), [onPoint]);
+    // マウスが離れても、キーボードのフォーカスがポートにあれば、そのポートを示しつづける（光が消えると、フォーカスの場所が分からなくなる）
+    const handlePointerLeave = useCallback(() => {
+        const active = typeof document === 'undefined' ? null : document.activeElement;
+        const focusedPort = active && active.dataset && active.dataset.port;
+        onPoint(focusedPort && isKeyboardFocus(active) ? focusedPort : null);
+    }, [onPoint]);
+    // 確かめるだけの画面（readOnly）にはポートを開く操作が無いので、指で押したポートを示す（iPad には乗せる操作が無い）
+    const handleTap = useCallback(() => onPoint(port), [onPoint, port]);
     const name = intl.formatMessage(kind ? partMessages[kind] : messages.none);
     const content = (
         <>
@@ -197,13 +160,20 @@ const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
             [styles.slotExpanded]: expanded,
         }),
         'data-part': kind,
+        'data-port': port,
         'data-testid': `studuino-port-settings-port-${portTestId(port)}`,
         onBlur: handleLeave,
-        onFocus: handlePoint,
-        onMouseEnter: handlePoint,
-        onMouseLeave: handleLeave,
+        onFocus: handleFocus,
+        onPointerEnter: handlePointerEnter,
+        onPointerLeave: handlePointerLeave,
     };
-    if (readOnly) return <div {...common}>{content}</div>;
+    if (readOnly) {
+        return (
+            <div {...common} onClick={handleTap}>
+                {content}
+            </div>
+        );
+    }
     return (
         <button aria-expanded={expanded} type="button" onClick={handleClick} {...common}>
             {content}
@@ -304,6 +274,60 @@ PartPicker.propTypes = {
     }).isRequired,
 };
 
+// 変えたまま閉じるときの確認（docs/design-system/components/confirm.md の紫の地の形）
+const DiscardConfirm = ({ onDiscard, onKeepEditing }) => {
+    // 押した［やめる］が消えるので、フォーカスを消さない方の［もどる］へ移す（モード切替のダイアログと同じ・#2869）
+    const keepRef = useRef(null);
+    useEffect(() => {
+        if (keepRef.current) keepRef.current.focus();
+    }, []);
+    return (
+        <div
+            className={styles.discardConfirm}
+            data-testid="studuino-port-settings-discard-confirm"
+            role="alertdialog"
+        >
+            <span className={styles.discardLabel}>
+                <FormattedMessage
+                    defaultMessage="Throw away the changes?"
+                    description="Confirmation shown when closing the Studuino port settings with changes"
+                    id="gui.studuinoPortSettings.discardConfirm"
+                />
+            </span>
+            <button
+                className={styles.discardCancelButton}
+                data-testid="studuino-port-settings-keep"
+                ref={keepRef}
+                type="button"
+                onClick={onKeepEditing}
+            >
+                <FormattedMessage
+                    defaultMessage="Keep editing"
+                    description="Button to go back to the Studuino port settings without closing"
+                    id="gui.studuinoPortSettings.keepEditing"
+                />
+            </button>
+            <button
+                className={styles.discardConfirmButton}
+                data-testid="studuino-port-settings-discard"
+                type="button"
+                onClick={onDiscard}
+            >
+                <FormattedMessage
+                    defaultMessage="Throw away and close"
+                    description="Button to close the Studuino port settings throwing away the changes"
+                    id="gui.studuinoPortSettings.discard"
+                />
+            </button>
+        </div>
+    );
+};
+
+DiscardConfirm.propTypes = {
+    onDiscard: PropTypes.func,
+    onKeepEditing: PropTypes.func,
+};
+
 const ButtonRow = ({
     confirmingDiscard,
     readOnly,
@@ -314,6 +338,13 @@ const ButtonRow = ({
     onDiscard,
     onKeepEditing,
 }) => {
+    // ［もどる］で確認を閉じたら、押した［やめる］へフォーカスを戻す（［もどる］が消えてフォーカスが行き場を失わないように）
+    const cancelRef = useRef(null);
+    const wasConfirming = useRef(confirmingDiscard);
+    useEffect(() => {
+        if (wasConfirming.current && !confirmingDiscard && cancelRef.current) cancelRef.current.focus();
+        wasConfirming.current = confirmingDiscard;
+    }, [confirmingDiscard]);
     if (readOnly) {
         return (
             <div className={styles.buttonRow}>
@@ -332,48 +363,7 @@ const ButtonRow = ({
             </div>
         );
     }
-    if (confirmingDiscard) {
-        // 変えたまま閉じるときの確認（docs/design-system/components/confirm.md の紫の地の形）
-        return (
-            <div
-                className={styles.discardConfirm}
-                data-testid="studuino-port-settings-discard-confirm"
-                role="alertdialog"
-            >
-                <span className={styles.discardLabel}>
-                    <FormattedMessage
-                        defaultMessage="Throw away the changes?"
-                        description="Confirmation shown when closing the Studuino port settings with changes"
-                        id="gui.studuinoPortSettings.discardConfirm"
-                    />
-                </span>
-                <button
-                    className={styles.discardCancelButton}
-                    data-testid="studuino-port-settings-keep"
-                    type="button"
-                    onClick={onKeepEditing}
-                >
-                    <FormattedMessage
-                        defaultMessage="Keep editing"
-                        description="Button to go back to the Studuino port settings without closing"
-                        id="gui.studuinoPortSettings.keepEditing"
-                    />
-                </button>
-                <button
-                    className={styles.discardConfirmButton}
-                    data-testid="studuino-port-settings-discard"
-                    type="button"
-                    onClick={onDiscard}
-                >
-                    <FormattedMessage
-                        defaultMessage="Throw away and close"
-                        description="Button to close the Studuino port settings throwing away the changes"
-                        id="gui.studuinoPortSettings.discard"
-                    />
-                </button>
-            </div>
-        );
-    }
+    if (confirmingDiscard) return <DiscardConfirm onDiscard={onDiscard} onKeepEditing={onKeepEditing} />;
     return (
         <div className={styles.buttonRow}>
             <button
@@ -391,6 +381,7 @@ const ButtonRow = ({
             <button
                 className={styles.secondaryButton}
                 data-testid="studuino-port-settings-cancel"
+                ref={cancelRef}
                 type="button"
                 onClick={onCancel}
             >
@@ -443,8 +434,9 @@ const StuduinoPortSettingsModal = ({
     onTogglePort,
 }) => {
     const intl = useIntl();
-    // 乗せている（フォーカスしている）ポートを、開いているポートより先に写真の上で示す
+    // 乗せている（フォーカスしている）ポートを、開いているポートより先に本体の絵で示す
     const [pointedPort, setPointedPort] = useState(null);
+    const shownPort = pointedPort || (readOnly ? null : openPort);
     const slots = (ports) =>
         ports.map((port) => (
             <PortSlot
@@ -484,7 +476,10 @@ const StuduinoPortSettingsModal = ({
                 )}
                 <div className={styles.columns}>
                     <div className={styles.column}>{slots(OUTPUT_PORTS)}</div>
-                    <BoardPhoto port={pointedPort || (readOnly ? null : openPort)} />
+                    <BoardPicture
+                        buttonLit={Boolean(shownPort) && settings.ports[shownPort] === 'push_switch'}
+                        port={shownPort}
+                    />
                     <div className={styles.column}>{slots(INPUT_PORTS)}</div>
                 </div>
                 {!readOnly && openPort ? (

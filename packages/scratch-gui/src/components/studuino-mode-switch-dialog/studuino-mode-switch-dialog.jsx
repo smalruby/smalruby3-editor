@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import Box from '../box/box.jsx';
+import StuduinoWarningIcon from '../studuino-warning-icon/studuino-warning-icon.jsx';
 import styles from './studuino-mode-switch-dialog.css';
 
 const messages = defineMessages({
@@ -77,6 +78,13 @@ const StuduinoModeSwitchDialog = ({ count, toStuduino, onCancel, onClearAndSwitc
     const [confirming, setConfirming] = useState(false);
     const handleAskClear = useCallback(() => setConfirming(true), []);
     const handleBack = useCallback(() => setConfirming(false), []);
+    // ［やめる］で確認を閉じたら、押したリンクへフォーカスを戻す（［やめる］が消えてフォーカスが行き場を失わないように）
+    const clearRef = useRef(null);
+    const wasConfirming = useRef(false);
+    useEffect(() => {
+        if (wasConfirming.current && !confirming && clearRef.current) clearRef.current.focus();
+        wasConfirming.current = confirming;
+    }, [confirming]);
     return (
         <Modal
             className={styles.modalContent}
@@ -85,7 +93,9 @@ const StuduinoModeSwitchDialog = ({ count, toStuduino, onCancel, onClearAndSwitc
             onRequestClose={onCancel}
         >
             <Box className={styles.body} data-testid="studuino-mode-switch-dialog">
-                <p className={styles.message}>
+                {/* 止める理由は注意の色の組の囲み（docs/design-system/components/alerts.md・#3085） */}
+                <p className={styles.warning} data-testid="studuino-mode-switch-dialog-warning">
+                    <StuduinoWarningIcon className={styles.warningIcon} />
                     <FormattedMessage
                         defaultMessage="{count} blocks can not be used, so the mode can not be switched."
                         description="Message of the dialog shown when the mode can not be switched"
@@ -100,6 +110,7 @@ const StuduinoModeSwitchDialog = ({ count, toStuduino, onCancel, onClearAndSwitc
                         <button
                             className={styles.link}
                             data-testid="studuino-mode-switch-dialog-clear"
+                            ref={clearRef}
                             onClick={handleAskClear}
                         >
                             <FormattedMessage

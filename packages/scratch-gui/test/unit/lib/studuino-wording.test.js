@@ -45,10 +45,32 @@ describe('Studuino mode wording', () => {
         expect(left).toEqual([]);
     });
 
-    test('the practice board of the Studuino mode has the same title as the normal one and a one-line note', () => {
+    test('the practice board of the Studuino mode has the same title as the normal one', () => {
         expect(ja['gui.studuinoModePracticeBoard.title']).toBe('練習用の基板');
         expect(jaHira['gui.studuinoModePracticeBoard.title']).toBe('れんしゅうようのきばん');
-        expect(ja['gui.studuinoModePracticeBoard.note']).toBe('［旗のスクリプトを試す］で試せます。');
-        expect(jaHira['gui.studuinoModePracticeBoard.note']).toBe('［はたのスクリプトをためす］でためせます。');
+    });
+
+    test('the green flag tries on the practice board; the button next to it writes (#3097)', () => {
+        expect(ja['gui.studuinoModePracticeBoard.note']).toBeUndefined();
+        expect(ja['gui.studuinoModePracticeBoard.try']).toBeUndefined();
+        expect(ja['gui.studuinoMode.flagChip']).toBeUndefined();
+        expect(ja['gui.studuinoMode.writeButton']).toBe('Studuino に書きこむ');
+        expect(jaHira['gui.studuinoMode.writeButton']).toBe('スタディーノにかきこむ');
+    });
+
+    test('the practice board titles are short (#3091)', () => {
+        expect(ja['gui.studuinoPracticeBoard.practiceTitle']).toBe('練習用の基板');
+        expect(jaHira['gui.studuinoPracticeBoard.practiceTitle']).toBe('れんしゅうようのきばん');
+        expect(ja['gui.studuinoPracticeBoard.deviceTitle']).toBe('実機（Studuino）');
+        expect(jaHira['gui.studuinoPracticeBoard.deviceTitle']).toBe('じっき（スタディーノ）');
+    });
+
+    test('a stopped DC motor says only 止まっている, whether braked or coasting (#3091)', () => {
+        expect(ja['gui.studuinoModePracticeBoard.motorStop']).toBe('止まっている');
+        expect(jaHira['gui.studuinoModePracticeBoard.motorStop']).toBe('とまっている');
+        expect(ja['gui.studuinoModePracticeBoard.motorBrake']).toBeUndefined();
+        expect(ja['gui.studuinoModePracticeBoard.motorCoast']).toBeUndefined();
+        expect(jaHira['gui.studuinoModePracticeBoard.motorBrake']).toBeUndefined();
+        expect(jaHira['gui.studuinoModePracticeBoard.motorCoast']).toBeUndefined();
     });
 });

@@ -213,6 +213,15 @@ test('EPIC: 「この EPIC を AI に任せる」で子 5 件の 🙋 を外す�
     assert.strictEqual(res.nextPhase, 'implement');
 });
 
+test('delegateTargets: 「いまはできない」の断り（応答の notNow）で任せられなかった子には notNow を付ける（#3026）', async () => {
+    const res = await delegateTargets([1, 2, 3], async (n) => {
+        if (n === 1) { const e = new Error('#1 は処理中です'); e.status = 409; e.body = { error: 'busy', notNow: true }; throw e; }
+        if (n === 2) { const e = new Error('no 🙋'); e.status = 409; e.body = { code: 'not-human-wait' }; throw e; }
+        return { ok: true };
+    });
+    assert.deepStrictEqual(res.failed, [{ issue: 1, error: '#1 は処理中です', notNow: true }, { issue: 2, error: 'no 🙋' }]);
+});
+
 test('EPIC: Release Check は「最後の確認」で「確認ページを開く」（いまは確認の結果を書くダイアログ）', () => {
     const m = forYouModel(EPIC_BOARD, { repoUrl: REPO });
     const e = m.sections.find((s) => s.kind === 'check').rows.find((w) => w.issue === 2430);

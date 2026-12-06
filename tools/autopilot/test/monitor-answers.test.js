@@ -288,6 +288,47 @@ test('delegateOnce: releases 🙋 (Issue and PR), remembers it, then asks for a 
     assert.equal((await delegateOnce(ctx, { issue: 9 }, delegateIo([]))).status, 409);
 });
 
+test('delegateOnce: 「いまはできない」の断り（worker が走っている・処理中）にだけ notNow を付ける（#3026）', async () => {
+    const state = { running: new Map([[9, {}]]), board: { items: [wait()] } };
+    const ctx = { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => 5 };
+    const running = await delegateOnce(ctx, { issue: 9 }, delegateIo([]));
+    assert.equal(running.status, 409);
+    assert.equal(running.body.code, 'running');
+    assert.equal(running.body.notNow, true);
+    // 処理中の二度押し（in-flight）
+    state.running = new Map();
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const slow = { ...delegateIo([]), editLabels: () => gate };
+    const first = delegateOnce(ctx, { issue: 9 }, slow);
+    await new Promise((r) => setImmediate(r));
+    const dup = await delegateOnce(ctx, { issue: 9 }, delegateIo([]));
+    assert.equal(dup.body.code, 'in-flight');
+    assert.equal(dup.body.notNow, true);
+    release();
+    await first;
+    // 直す必要のある断り（🙋 が無い）には付けない
+    const nohitl = await delegateOnce({ ...ctx, state: { running: new Map(), board: { items: [wait({ hitlLabel: false, labels: [] })] } } }, { issue: 9 }, delegateIo([]));
+    assert.equal(nohitl.body.code, 'not-human-wait');
+    assert.equal(nohitl.body.notNow, undefined);
+});
+
+test('answerOnce / proceedMonitorAnswer: 処理中の二度押しと worker が走っている断りに notNow を付ける（#3026）', async () => {
+    const store = createAnswerStore({ now: () => 0 });
+    store.setQuestions(7, { phase: 'triage', round: 1, questions: [QUESTIONS[0]] });
+    let release;
+    const ctx = { store, now: () => 9, onProceed: () => new Promise((r) => { release = () => r({ status: 200, body: {} }); }) };
+    const first = answerOnce(ctx, { issue: 7, answers: [{ q: 'q1', key: 'a' }], proceed: true });
+    const dup = await answerOnce(ctx, { issue: 7, answers: [{ q: 'q1', key: 'a' }], proceed: true });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.body.notNow, true);
+    release();
+    await first;
+    const r = await proceedMonitorAnswer(7, store.get(7), {}, { cfg: { repo: 'o/r' }, state: { running: new Map([[7, {}]]) }, log: () => {} });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.notNow, true);
+});
+
 test('delegateOnce: Backlog EPIC moves to Sprint Backlog before releasing 🙋', async () => {
     const calls = [];
     const state = { running: new Map(), board: { items: [wait({ status: 'Backlog', kind: 'EPIC' })] } };

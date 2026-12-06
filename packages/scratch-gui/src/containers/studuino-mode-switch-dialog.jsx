@@ -14,13 +14,16 @@ import {
     closeStuduinoSwitchDialog,
     getStuduinoSwitchDialog,
     setStuduinoPendingSettings,
+    showStuduinoNormalModeMarks,
 } from '../reducers/studuino-mode';
 
-const StuduinoModeSwitchDialogContainer = ({ dialog, vm, onClear, onClose }) => {
+const StuduinoModeSwitchDialogContainer = ({ dialog, vm, onClear, onClose, onShowNormalModeMarks }) => {
     const handleShowBlocks = useCallback(() => {
         onClose();
+        // 通常モードから入ろうとして止まったときは、通常モードでも使えないブロックに印を付ける（#3085）
+        if (dialog && dialog.toStuduino) onShowNormalModeMarks();
         if (dialog && dialog.blocks.length > 0) jumpToBlock(vm, dialog.blocks[0]);
-    }, [dialog, vm, onClose]);
+    }, [dialog, vm, onClose, onShowNormalModeMarks]);
     const handleClear = useCallback(() => {
         onClear(settingsAfterClear(getStuduinoSettings(vm.runtime), dialog.toStuduino));
     }, [dialog, vm, onClear]);
@@ -44,6 +47,7 @@ StuduinoModeSwitchDialogContainer.propTypes = {
     vm: PropTypes.object,
     onClear: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
+    onShowNormalModeMarks: PropTypes.func.isRequired,
 };
 
 const mapStateToProps = (state) => ({
@@ -53,6 +57,7 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onClose: () => dispatch(closeStuduinoSwitchDialog()),
+    onShowNormalModeMarks: () => dispatch(showStuduinoNormalModeMarks()),
     onClear: (settings) => {
         dispatch(closeStuduinoSwitchDialog());
         dispatch(setStuduinoPendingSettings(settings));
@@ -60,5 +65,7 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(clearGoogleDriveFile());
     },
 });
+
+export { StuduinoModeSwitchDialogContainer };
 
 export default connect(mapStateToProps, mapDispatchToProps)(StuduinoModeSwitchDialogContainer);
