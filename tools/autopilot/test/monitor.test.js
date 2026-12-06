@@ -83,7 +83,8 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
     assert.match(MONITOR_HTML, /getElementById\('resume'\)\.hidden = !d\.paused/);
     // 名前の付いた小さな札（worker・Claude・API）で 1 行に収める（#2935）
     assert.match(MONITOR_HTML, /<span class="svcname">Claude<\/span>/);
-    assert.match(MONITOR_HTML, /<span class="svcname">API<\/span>/);
+    // 札の名前は「残API」（何の数か分かるように・#3076）
+    assert.match(MONITOR_HTML, /<span class="svcname">残API<\/span>/);
     assert.match(MONITOR_HTML, /<span class="svcname">worker<\/span>/);
     // [hidden] は .ibtn の display より強くする（一時停止と再開が両方出ない）
     assert.match(MONITOR_HTML, /\[hidden\] \{ display: none !important; \}/);

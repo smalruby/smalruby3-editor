@@ -1334,6 +1334,10 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   `GET /board`・`POST /refresh` で読み直したもの（API 予算を使わない）。80% 以上で注意の色。最終更新からの経過を
   併記し、90 秒以上更新が無ければ据え置き（stale）の色にする（基準は usage ファイルの mtime）。Claude の印を押す
   （Enter / Space）と、セッション / 週間の使用率とリセット日時（JST）のポップオーバー。未取得は「—」。
+  セッションの値が無く週間の値だけがある（Ultra のプラン）ときは、札に週間の % を「週 42%」の形で出す（`usageChip`）。
+- **残API**: 上の帯の「残API 4666」は、GitHub API の 1 時間の枠 5000 のうち、Bot と読み取り用のトークンの少ないほうの残り
+  （`/board` の `rate`）。札を押すと、トークンごとの用途と REST / GraphQL の残り・枠・戻る時刻（`/board` の `rateLimits`）、
+  休む閾値（`rateThresholds`）と、いま低い優先の確認を休んでいるかの窓が開く（`monitor-topline.js` の `apiPopModel`）。
 - **データ**: ブラウザは 5 秒ごとに `GET /board`（daemon のキャッシュ）と `GET /learnings`・`GET /tasks`
   （手元のファイル）を読むだけで、GitHub には触らない。board の再取得（`listItems` は REST＋ETag。変わっていなければ 0 点、
   変わったページだけ 1 ページ 1 点）は専用のタイマーを持たず、すぐ最新にしたいときは ⋯ の「更新」（`POST /refresh`）。
@@ -2021,7 +2025,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | メソッド・パス | 用途 |
 |---|---|
 | `GET /` | Web モニタ（俯瞰ボード HTML） |
-| `GET /board` | 俯瞰ボードデータ（items + running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides`）を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
+| `GET /board` | 俯瞰ボードデータ（items + running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides` + GitHub API の残り `rate`（少ないほう）/ `rateLimits`（トークン → `core` / `graphql` の `{remaining, limit, reset}`）/ `rateThresholds`（`{skip, warn}`））を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
 | `GET /status.json` | 現在地の材料（`buildStatusMaterial`）: `groups`（EPIC ごと）・`priorities`（優先している順）・`running`・`waitingHuman`・`nextInterview`・`pendingDecisionsTotal`・`blocked`・`recentHistory`・`currentStatus` |
 | `GET /api-usage` | GitHub API の呼び出しの記録の集計（`{generatedAt, windows:[{key:'1h'\|'24h', calls, cost, rateLimited, fallbacks, failures, byToken, byCaller}], remaining:[{tokenKinds, resource, remaining, used, autopilotCost, outside, resetAt}]}`）。記録のファイルを読むだけで GitHub に触らない（上の「API の呼び出しの記録」） |
 | `GET /status` | `{paused, pausedBy, pausedAt, authError, reauthHint, booting, bootWait, notice, assignee, concurrency, claudeUsage, usagePause, usageOverrides, version, autopilotUpdate, running:[{issue,phase}], monitorQuestions}`。`pausedBy` は `human` / `auth` / `usage`。`usagePause` は判定結果（`pause, window, percent, threshold, resetsAt, thresholds, forced[]`） |

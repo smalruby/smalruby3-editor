@@ -2057,6 +2057,34 @@ test('boardResponse: tick 中・ボードの取り直し中と interval を返�
     assert.strictEqual(boardResponse({ concurrency: 1 }, { running: new Map() }).intervalMs, null);
 });
 
+test('boardResponse: トークンごとの残り（rateLimits）と休む閾値を返す（残API の窓・#3076）', () => {
+    const empty = boardResponse({ concurrency: 1 }, { running: new Map() });
+    assert.strictEqual(empty.rateLimits, null);
+    assert.deepStrictEqual(empty.rateThresholds, { skip: 200, warn: 500 });
+    const limits = { bot: { core: { remaining: 4900, limit: 5000, reset: 1700 } }, read: { graphql: { remaining: 10, limit: 5000, reset: 1800 } } };
+    const b = boardResponse({ concurrency: 1, rateThresholds: { skip: 100 } }, { running: new Map(), rateLimits: limits });
+    assert.deepStrictEqual(b.rateLimits, limits);
+    assert.deepStrictEqual(b.rateThresholds, { skip: 100, warn: 500 });
+});
+
+test('boardResponse: 読み取りの使い切りのあいだは、窓の rateLimits も札と同じく残り 0 にする（#3076）', () => {
+    const now = 1_000_000_000_000;
+    const limits = {
+        bot: { core: { remaining: 4900, limit: 5000, reset: 1700 } },
+        read: { graphql: { remaining: 3054, limit: 5000, reset: 1800 } },
+    };
+    const state = { running: new Map(), rateLimits: limits, readExhaustion: { until: now + 60_000 } };
+    const b = boardResponse({ concurrency: 1, now: () => now }, state);
+    assert.strictEqual(b.rateLimits.read.graphql.remaining, 0);
+    assert.strictEqual(b.rateLimits.read.graphql.reset, Math.floor((now + 60_000) / 1000));
+    assert.deepStrictEqual(b.rateLimits.bot, limits.bot);
+    // 元の state は書きかえない
+    assert.strictEqual(state.rateLimits.read.graphql.remaining, 3054);
+    // 使い切りが過ぎたら rate_limit の口の答えのまま
+    const after = boardResponse({ concurrency: 1, now: () => now + 120_000 }, state);
+    assert.strictEqual(after.rateLimits.read.graphql.remaining, 3054);
+});
+
 test('statusResponse: state.claudeUsage を含める', () => {
     const cfg = { assignee: null, concurrency: 1 };
     const usage = { session: { percent: 5 }, weekly: { percent: 9 }, updatedAt: 2 };
