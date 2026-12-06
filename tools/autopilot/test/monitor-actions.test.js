@@ -367,7 +367,7 @@ test('createActionLog: file があれば失敗を書き出し、次の起動で�
     const c = createActionLog({ now: () => 1, file, fsImpl: { ...fsImpl, writeFileSync: () => { throw new Error('EROFS'); } }, log: (m) => logs.push(m) });
     c.recordFailure({ action: 'tick', status: 500 });
     assert.strictEqual(c.snapshot().failures.length, 1);
-    assert.ok(logs.some((m) => /save failed: EROFS/.test(m)), logs.join("\n"));
+    assert.ok(logs.some((m) => /save failed: EROFS/.test(m)), logs.join('\n'));
 });
 
 test('restoreFailures: 形の合わないものを捨て、文を伏せ直し、上限で切る', () => {

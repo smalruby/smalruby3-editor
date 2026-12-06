@@ -25,7 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const { sanitizeForSurface } = require('./phases');
-const { logLinesNear } = require('./monitor-failures');
+const { logLinesNear, failureEndpoint } = require('./monitor-failures');
 
 /** 残す失敗の件数（新しいものから） */
 const ACTION_FAILURE_LIMIT = 50;
@@ -197,7 +197,7 @@ function surfaceErrorText(error) {
  */
 function actionLogLine({ action, issue = null, status, error = '', notNow = false }) {
     const head = notNow ? 'action refused (not now):' : 'action failed:';
-    const parts = [head, 'POST /' + String(action || 'unknown')];
+    const parts = [head, failureEndpoint(action)];
     if (Number.isInteger(issue)) parts.push('#' + issue);
     parts.push(String(Number(status) || 0));
     const text = surfaceErrorText(error);
