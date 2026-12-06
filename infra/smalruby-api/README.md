@@ -57,9 +57,10 @@ rm .env && ln -s .env.prod .env   # → prod
 |----------|-------------|
 | `STAGE` | Deployment stage (`stg`, `prod`) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins |
-| `ROUTE53_PARENT_ZONE_NAME` | Parent zone for custom domain (default: `api.smalruby.app`) |
 | `SMALRUBY_API_CUSTOM_DOMAIN` | Override custom domain. Set `false` to disable |
-| `ROUTE53_EXTRA_ZONE_NAME` | Also write the ALIAS and the certificate validation CNAME to this parent zone (default: `smalruby.app`; `false` to skip). Skipped for the delegated name itself (prod `api.smalruby.app`) and for an imported custom domain (`docs/hosting/README.md`, step 12) |
+| `API_BASE_DOMAIN` | Base of the custom domain (default: `api.smalruby.app`) |
+| `ROUTE53_ZONE_NAME` | Hosted zone for the ALIAS and the certificate validation CNAME (default: `smalruby.app`). `api.smalruby.app` was merged into it (`docs/hosting/README.md`, step 12). The old `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` are no longer read |
+| `ROUTE53_MANAGE_VALIDATION_RECORD` | `false` で証明書の検証 CNAME をスタックで持たない（既定: 持つ）。新しく立てるスタックだけ `false` にする（ACM が先に同じ CNAME を作り、already exists で落ちるため） |
 | `MESH_ZONE_SECRET_KEY` | Secret key used to derive Mesh group identity from source IP |
 
 ## Migration Notes

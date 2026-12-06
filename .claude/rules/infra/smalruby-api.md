@@ -95,9 +95,10 @@ rm .env && ln -s .env.prod .env   # → prod
 |----------|-------------|
 | `STAGE` | Deployment stage (`stg`, `prod`) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins |
-| `ROUTE53_PARENT_ZONE_NAME` | Parent zone for custom domain (default: `api.smalruby.app`) |
 | `SMALRUBY_API_CUSTOM_DOMAIN` | Override custom domain. Set `false` to disable |
-| `ROUTE53_EXTRA_ZONE_NAME` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（default: `smalruby.app`。`false` で書かない）。stg（`stg.api.smalruby.app`）だけが対象。prod の `api.smalruby.app` は委任の名前そのもので、import もしているので書かない（`docs/hosting/README.md` の段 12） |
+| `API_BASE_DOMAIN` | Base of the custom domain (default: `api.smalruby.app`) |
+| `ROUTE53_ZONE_NAME` | Hosted zone for the ALIAS and the certificate validation CNAME (default: `smalruby.app`). Not written for an imported custom domain (prod `api.smalruby.app`; its A in `smalruby.app` lives outside CDK). `api.smalruby.app` was merged into it (`docs/hosting/README.md`, step 12). The old `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` are no longer read |
+| `ROUTE53_MANAGE_VALIDATION_RECORD` | `false` で証明書の検証 CNAME をスタックで持たない（既定: 持つ）。新しく立てるスタックだけ `false` にする（ACM が先に同じ CNAME を作り、already exists で落ちるため） |
 | `MESH_ZONE_SECRET_KEY` | **Secret** — used to derive Mesh group identity from source IP |
 
 ## 実装事実（スタック構成の補足）

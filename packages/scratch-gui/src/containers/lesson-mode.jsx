@@ -38,6 +38,7 @@ import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import sharedMessages from '../lib/shared-messages';
+import { startChallengeGuard } from '../lib/studuino-lesson-guard';
 import { closeCards } from '../reducers/cards';
 import { selectStudentLesson } from '../reducers/classroom';
 import { requestExternalExitDnclMode, setDnclMode } from '../reducers/dncl-mode';
@@ -69,6 +70,7 @@ import {
     requestNewProject,
 } from '../reducers/project-state';
 import { updateRubyCodeTarget } from '../reducers/ruby-code';
+import { isStuduinoMode, openStuduinoLessonGuard } from '../reducers/studuino-mode';
 import LessonHint from './lesson-hint.jsx';
 import LessonPracticePartner from './lesson-practice-partner.jsx';
 import LessonReadinessCheck from './lesson-readiness-check.jsx';
@@ -98,6 +100,7 @@ const LessonMode = ({
     onMarkReadinessOffered,
     onMissPartQuiz,
     onOpenChallenge,
+    onOpenStuduinoLessonGuard,
     onRequestNewProject,
     onSetRole,
     onShowCompleted,
@@ -115,6 +118,7 @@ const LessonMode = ({
     rolePair = null,
     rubyVersion,
     scratchBlocks = null,
+    studuinoMode = false,
     teacherLoggedIn = false,
     toastVisible,
     vm,
@@ -137,6 +141,14 @@ const LessonMode = ({
             return;
         }
         if (!isShowingProject || startedForRef.current !== null) return;
+        // 計測と制御のコースは通常モード専用（#3094）。Studuino モードのままなら、先に通常モードへもどすよう促す。
+        // もどせばここをもう一度通って始まり、やめれば確かめのダイアログ（containers/studuino-lesson-guard.jsx）が
+        // 始めるのを取り消す
+        const studuinoGuard = startChallengeGuard({ studuinoMode, challengeId: pendingChallengeId });
+        if (studuinoGuard) {
+            onOpenStuduinoLessonGuard(studuinoGuard);
+            return;
+        }
         startedForRef.current = pendingChallengeId;
         // eslint-disable-next-line no-alert
         if (projectChanged && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
@@ -154,8 +166,10 @@ const LessonMode = ({
         projectChanged,
         intl,
         dnclMode,
+        studuinoMode,
         onCancelStart,
         onExitDnclMode,
+        onOpenStuduinoLessonGuard,
         onRequestNewProject,
     ]);
 
@@ -520,6 +534,8 @@ LessonMode.propTypes = {
     // 「どこでしょう？」のクイズでまちがえた（1 回もまちがえずに答えたら、レッスンを飛ばせる）
     onMissPartQuiz: PropTypes.func.isRequired,
     onOpenChallenge: PropTypes.func.isRequired,
+    // 計測と制御のコースを Studuino モードのまま始めようとしたときの確かめを開く（#3094）
+    onOpenStuduinoLessonGuard: PropTypes.func.isRequired,
     // いまのチャレンジの役を選びなおす（始めなおさない役の変更・#2062）
     onSetRole: PropTypes.func.isRequired,
     onRequestNewProject: PropTypes.func.isRequired,
@@ -546,6 +562,7 @@ LessonMode.propTypes = {
     rubyVersion: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     // 対応していないブロックの名前を図に書くときの Msg（reducers/block-display）
     scratchBlocks: PropTypes.object,
+    studuinoMode: PropTypes.bool,
     // 先生（クラス管理にログイン中）か（GA に送らない）
     teacherLoggedIn: PropTypes.bool,
     toastVisible: PropTypes.bool,
@@ -587,6 +604,7 @@ const mapStateToProps = (state) => {
         readiness: state.scratchGui.lessonMode.readiness || null,
         rubyVersion: state.scratchGui.settings.rubyVersion,
         scratchBlocks: state.scratchGui.blockDisplay.scratchBlocks,
+        studuinoMode: isStuduinoMode(state),
         // lesson-goal-watcher.jsx が「できた！」の toast を出す条件と同じ（いっとき隠しているあいだは出ていない）
         toastVisible:
             state.scratchGui.lessonMode.challengeId !== null &&
@@ -629,6 +647,7 @@ const mapDispatchToProps = (dispatch) => ({
                 roleInfo ? { role: roleInfo.role, roleSource: roleInfo.source, rolePair: roleInfo.pair } : {},
             ),
         ),
+    onOpenStuduinoLessonGuard: (guard) => dispatch(openStuduinoLessonGuard(guard)),
     onSetRole: (role, options) => dispatch(setLessonRole(role, options)),
     onRequestNewProject: () => {
         // メニューの「新規」と同じ: Google Drive のファイルとの結び付きも切る。

@@ -383,7 +383,10 @@ async function delegateTargets(targets, post) {
             out.ok.push(n);
             if (j && j.nextPhase && !out.nextPhase) out.nextPhase = j.nextPhase;
         } catch (e) {
-            out.failed.push({ issue: n, error: (e && e.message) || String(e) });
+            const f = { issue: n, error: (e && e.message) || String(e) };
+            // 「いまはできない」の断り（処理中など・応答の notNow）は印を残す。モニターは「一覧で見る」を付けない（#3026）
+            if (e && e.body && e.body.notNow === true) f.notNow = true;
+            out.failed.push(f);
         }
     }
     return out;

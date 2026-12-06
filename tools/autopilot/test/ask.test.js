@@ -132,7 +132,9 @@ test('registerQuestionsOnce: 置き場に載せる。同じ round の同じ質�
     assert.deepStrictEqual(store.get(2552).drafts, { q1: { key: 'b', note: null, at: 1 } });
     assert.strictEqual(registerQuestionsOnce({ store, state }, { ...body, round: 2 }).body.action, 'set');
     state.running.set(2555, {});
-    assert.strictEqual(registerQuestionsOnce({ store, state }, { ...body, issue: 2555 }).status, 409);
+    const busy = registerQuestionsOnce({ store, state }, { ...body, issue: 2555 });
+    // worker が走っているあいだは「いまはできない」の断り（失敗の一覧に載せない・#3026）
+    assert.deepStrictEqual([busy.status, busy.body.notNow], [409, true]);
     assert.strictEqual(registerQuestionsOnce({ store, state }, { ...body, round: 0 }).status, 400);
     assert.strictEqual(registerQuestionsOnce({ store, state }, { ...body, questions: [] }).status, 400);
     assert.strictEqual(normalizeQuestionsRegistration(null).ok, false);
@@ -148,6 +150,8 @@ test('registerQuestionsOnce: 答え済みでまだ worker に渡していない�
     assert.strictEqual(store.get(2552).status, 'answered');
     const r = registerQuestionsOnce({ store, state }, { ...body, round: 2 });
     assert.deepStrictEqual([r.status, r.body.error], [409, 'answers not yet delivered']);
+    // worker が来ない Issue では --replace が要ることがあるので、直す必要のある失敗として一覧に残す（#3026）
+    assert.strictEqual(r.body.notNow, undefined);
     assert.strictEqual(store.get(2552).round, 1);
     // 同じ round の同じ質問は、答え済みでもそのまま（keep）
     assert.strictEqual(registerQuestionsOnce({ store, state }, body).body.action, 'keep');

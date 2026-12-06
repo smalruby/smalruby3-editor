@@ -3786,6 +3786,15 @@ function isAuthError(err) {
 }
 
 /**
+ * rate_limit の閾値（設定で上書きできる）。{@link rateLimitPlan} とモニターの「残API」の窓（#3076）が同じ値を使う。
+ * @param {{skip?:number, warn?:number}|null|undefined} thresholds
+ * @returns {{skip:number, warn:number}}
+ */
+function rateThresholdsOf(thresholds) {
+    return { skip: 200, warn: 500, ...(thresholds || {}) };
+}
+
+/**
  * rate_limit の残量から実行計画を立てる（純粋関数）。
  * 入力はトークン別の残量（例 { bot: {core:{remaining,limit}, graphql:{...}}, read: {...} }）。
  * 最小残量が閾値を割ったら**低優先処理（PR 面投影・俯瞰ボード更新）をスキップ**して
@@ -3795,7 +3804,7 @@ function isAuthError(err) {
  * @returns {{minRemaining: number|null, minAt: string|null, warn: boolean, skipLowPriority: boolean}}
  */
 function rateLimitPlan(limitsByToken, thresholds = {}) {
-    const t = { skip: 200, warn: 500, ...thresholds };
+    const t = rateThresholdsOf(thresholds);
     let minRemaining = null;
     let minAt = null;
     for (const [tokenName, resources] of Object.entries(limitsByToken || {})) {
@@ -4683,10 +4692,11 @@ function normalizeQuestionsRegistration(body) {
  * @param {object|null} entry 置き場の 1 件
  * @param {object} reg {@link normalizeQuestionsRegistration} の結果
  * @param {{running:boolean}} opts
- * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string}}
+ * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string, notNow?:boolean}}
  */
 function planQuestionsRegistration(entry, reg, opts = {}) {
-    if (opts.running) return { ok: false, status: 409, error: 'worker is running' };
+    // worker が走っているあいだは待てば通る「いまはできない」の断り（失敗の一覧に載せない・#3026）
+    if (opts.running) return { ok: false, status: 409, error: 'worker is running', notNow: true };
     if (entry && entry.round === reg.round
         && JSON.stringify(entry.questions) === JSON.stringify(reg.questions)) {
         return { ok: true, status: 200, action: 'keep' };
@@ -5311,6 +5321,7 @@ module.exports = {
     selectMarkedComments,
     stickyUpsertPlan,
     rateLimitPlan,
+    rateThresholdsOf,
     isRateLimitError, bootRateLimitWait, restoredHumanPause, humanPauseFileAction,
     READ_EXHAUSTION_DEFAULT_MS, rateLimitResetFromError, readExhaustionFromError, isReadExhausted,
     shouldRetryReadWithBot, withReadExhaustion, clockHm, readFallbackNotice, rateLimitSurfaceMessage,

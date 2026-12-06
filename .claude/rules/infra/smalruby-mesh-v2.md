@@ -52,8 +52,9 @@ docker compose run --rm infra npm run -w /app infra:mesh-v2:deploy
 | `MESH_EVENT_TTL_SECONDS` | イベントの TTL（既定 10） |
 | `MESH_POLLING_INTERVAL_SECONDS` | Polling モードの周期（既定 2） |
 | `APPSYNC_CUSTOM_DOMAIN` | カスタムドメイン上書き。`false` で無効化 |
-| `ROUTE53_PARENT_ZONE_NAME` | 親ゾーン（既定 `api.smalruby.app`） |
-| `ROUTE53_EXTRA_ZONE_NAME` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（既定 `smalruby.app`、`false` で書かない）。証明書は us-east-1 なので、検証 CNAME も us-east-1 の DescribeCertificate で読む |
+| `API_BASE_DOMAIN` | カスタムドメインの土台（既定 `api.smalruby.app`） |
+| `ROUTE53_ZONE_NAME` | ALIAS と証明書の検証 CNAME を書くゾーン（既定 `smalruby.app`。`api.smalruby.app` のゾーンはここにまとめた・`docs/hosting/README.md` の段 12）。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない。証明書は us-east-1 なので、検証 CNAME も us-east-1 の DescribeCertificate で読む |
+| `ROUTE53_MANAGE_VALIDATION_RECORD` | `false` で証明書の検証 CNAME をスタックで持たない（既定: 持つ）。新しく立てるスタックだけ `false` にする（ACM が先に同じ CNAME を作り、already exists で落ちるため） |
 
 Copy `.env.example` to `.env` inside `infra/smalruby-mesh-v2/` for local values.
 
@@ -94,6 +95,9 @@ AppSync JavaScript resolvers (`js/resolvers/`, `js/functions/`) handle most oper
   （handler の fieldName case 分岐。エラーは rescue せず AppSync に伝播させる方針）。
 - カスタムドメインの ACM 証明書は **us-east-1** に発行する（AppSync の要件。HTTP API
   プロジェクトのリージョン内 `acm.Certificate` と異なる）。
+- 証明書の検証のゾーンは、作ったときの `api.smalruby.app` のまま変えない（ID は `cdk.context.json` の控え）。
+  変えると新しい証明書になり、AppSync の DomainName は証明書の ARN を変えられないので置き換えになって落ちる
+  （`docs/hosting/README.md` の段 12）。`cdk.context.json` の `api.smalruby.app` の控えを消さない。
 - CDK の Jest は `test/`（mesh-v2 のテスト）と `lambda/tests/`（`infra/shared` のコピー）の 2 か所にある。
   `lib/cors-origins.ts` は共有のコピーとして置かれるだけで、mesh-v2 は使っていない。
   `lambda/` は Ruby の Lambda の資産でもあるので、`lambda/tests` は資産から外している

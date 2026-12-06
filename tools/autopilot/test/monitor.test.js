@@ -42,7 +42,7 @@ test('MONITOR_HTML wires the daemon control endpoints', () => {
 test('MONITOR_HTML exposes a "poll now" (即時 tick) control', () => {
     assert.match(MONITOR_HTML, /id="ticknow"/);
     // tick は後ろで続けてもらう（受け付けたら返る・#2874）
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', background: true/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', menu: 'global', background: true/);
 });
 
 test('MONITOR_HTML: 並べ方 D — 左に「作業机」、右に Issues、実行履歴とタスクは横の欄（#2404）', () => {
@@ -83,7 +83,8 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
     assert.match(MONITOR_HTML, /getElementById\('resume'\)\.hidden = !d\.paused/);
     // 名前の付いた小さな札（worker・Claude・API）で 1 行に収める（#2935）
     assert.match(MONITOR_HTML, /<span class="svcname">Claude<\/span>/);
-    assert.match(MONITOR_HTML, /<span class="svcname">API<\/span>/);
+    // 札の名前は「残API」（何の数か分かるように・#3076）
+    assert.match(MONITOR_HTML, /<span class="svcname">残API<\/span>/);
     assert.match(MONITOR_HTML, /<span class="svcname">worker<\/span>/);
     // [hidden] は .ibtn の display より強くする（一時停止と再開が両方出ない）
     assert.match(MONITOR_HTML, /\[hidden\] \{ display: none !important; \}/);
@@ -99,11 +100,12 @@ test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォ
     // ⋯ のボタン自身の開け閉めは、閉じる分岐より前
     assert.ok(MONITOR_HTML.indexOf("if (t.id === 'globalmenubtn')") < iGlobal);
     // tick は受け付けたら「受け付けました」、済んだら結果（#2874）。読み直しは押した直後に「頼みました」を出してから送る
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', background: true, accepted: 'tick を受け付けました'/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', menu: 'global', background: true, accepted: 'tick を受け付けました'/);
     assert.match(MONITOR_HTML, /toast\('GitHub からの読み直しを頼みました'\);\s*await runOp\(\{ op: 'refresh'/);
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status', ok: \(\) => '現在地を作り始めました'/);
-    // ⋯ の項目にはボタンを渡さない（押した項目をその場で押せなくすると ⋯ が閉じない）。印はメニューが閉じてから付ける
-    assert.match(MONITOR_HTML, /else setTimeout\(applyBusy, 0\);/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status', menu: 'global', ok: \(\) => '現在地を作り始めました'/);
+    // ⋯ の項目には押した項目のボタンを渡さない（押した項目をその場で押せなくすると ⋯ が閉じない）。
+    // かわりに ⋯ のボタンを回し（#3025）、項目の印はメニューが閉じてから付ける
+    assert.match(MONITOR_HTML, /if \(!o\.btn\) setTimeout\(applyBusy, 0\);/);
 });
 
 test('MONITOR_HTML: usage の更新からの経過は札のツールチップに出し、据え置き中が分かる（#883 / #2935）', () => {

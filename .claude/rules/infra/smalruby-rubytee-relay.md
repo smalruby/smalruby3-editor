@@ -59,8 +59,8 @@ takeover の上限・ジョブの流れ・集計表のキーの正準は `docs/r
 | stg | `stg.rubytee.api.smalruby.app` |
 | prod | `rubytee.api.smalruby.app` |
 
-`RUBYTEE_CUSTOM_DOMAIN` で上書き、`false` で無効化（親ゾーンは `ROUTE53_PARENT_ZONE_NAME`、
-既定 `api.smalruby.app`）。
+`RUBYTEE_CUSTOM_DOMAIN` で上書き、`false` で無効化（ドメインの土台は `API_BASE_DOMAIN`、
+既定 `api.smalruby.app`。レコードは `ROUTE53_ZONE_NAME`（既定 `smalruby.app`）のゾーンに書く）。
 
 ## Commands
 
@@ -98,8 +98,9 @@ docker compose run --rm -w /app/infra/smalruby-rubytee-relay infra npx cdk deplo
 | `MIN_USER_MESSAGE_LENGTH` | Min user message length (default: 10) |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated allowed origins |
 | `RUBYTEE_CUSTOM_DOMAIN` | Override custom domain. Set `false` to disable |
-| `ROUTE53_PARENT_ZONE_NAME` | Parent zone for custom domain (default: `api.smalruby.app`) |
-| `ROUTE53_EXTRA_ZONE_NAME` | 親のゾーンにも ALIAS と証明書の検証 CNAME を書く（default: `smalruby.app`。`false` で書かない） |
+| `API_BASE_DOMAIN` | Base of the custom domain (default: `api.smalruby.app`) |
+| `ROUTE53_ZONE_NAME` | Hosted zone for the ALIAS and the certificate validation CNAME (default: `smalruby.app`). `api.smalruby.app` was merged into it (`docs/hosting/README.md`, step 12). The old `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` are no longer read |
+| `ROUTE53_MANAGE_VALIDATION_RECORD` | `false` で証明書の検証 CNAME をスタックで持たない（既定: 持つ）。新しく立てるスタックだけ `false` にする（ACM が先に同じ CNAME を作り、already exists で落ちるため） |
 | `RUBYTEE_RELAY_ENDPOINT` | Integration テスト用（デプロイ済み stg エンドポイント） |
 
 ## Typical Deployment Flow

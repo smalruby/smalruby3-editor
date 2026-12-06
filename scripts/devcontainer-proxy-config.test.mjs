@@ -2,7 +2,7 @@
 // devcontainer の外向きのプロキシ（.devcontainer/proxy/）の許可の一覧と設定を検査する。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -50,15 +50,42 @@ test('the common allowlist passes the same check the image and the container run
     assert.equal(r.status, 0, r.stderr);
 });
 
-test('the common allowlist keeps the destinations the current firewall allows by name', () => {
+test('the common allowlist keeps the destinations the old in-container firewall allowed by name', () => {
     const names = new Set(listNames(read(ALLOWLIST)));
-    const firewall = read(path.join(ROOT, '.devcontainer', 'init-firewall.sh'));
-    const block = firewall.match(/^EXTRA_HOSTS=\(\n([\s\S]*?)^\)/m);
-    assert.ok(block, 'EXTRA_HOSTS not found in init-firewall.sh');
-    const extraHosts = listNames(block[1]);
-    assert.ok(extraHosts.length > 0);
-    for (const host of extraHosts) {
+    // 以前の init-firewall.sh の EXTRA_HOSTS。プロキシへ移ったときに黙って塞がらないよう、名前で残す
+    for (const host of [
+        'api.anthropic.com',
+        'claude.ai',
+        'sentry.io',
+        'registry.npmjs.org',
+        'objects.githubusercontent.com',
+        'codeload.github.com',
+        'nodejs.org',
+        'deb.debian.org',
+        'security.debian.org',
+        'cdn.jsdelivr.net',
+        'accounts.google.com',
+        'apis.google.com',
+    ]) {
         assert.ok(names.has(host), `missing from allowlist.txt: ${host}`);
+    }
+});
+
+test('the in-container iptables firewall is gone (the rules live in the proxy outside the container)', () => {
+    assert.equal(existsSync(path.join(ROOT, '.devcontainer', 'init-firewall.sh')), false);
+    for (const file of [
+        '.devcontainer/devcontainer.json.example',
+        '.devcontainer/compose.yml',
+        '.devcontainer/post-create.sh',
+        'Dockerfile',
+        '.gitignore',
+        'bin/devpod-up-checked',
+        '.claude/rules/devpod-workflow.md',
+        '.claude/rules/host-handoff.md',
+        '.claude/skills/devcontainer-setup/SKILL.md',
+    ]) {
+        const text = read(path.join(ROOT, file));
+        assert.doesNotMatch(text, /init-firewall|firewall-allow\.local|\bipset\b/, file);
     }
 });
 
@@ -275,6 +302,11 @@ test('the dev container goes out only through the proxy', () => {
     }
 });
 
+test('the dev container skips husky install, so core.hooksPath stays .githooks (#3073)', () => {
+    const app = composeBlock('services', 'app');
+    assert.ok(app.includes("      HUSKY: '0'\n"), "missing env: HUSKY: '0'");
+});
+
 test('the internal network cannot reach outside and has no IPv6', () => {
     const internal = composeBlock('networks', 'internal');
     assert.match(internal, /internal: true/);
@@ -300,6 +332,17 @@ test('the proxy is locked down and gets the personal list read-only', () => {
     assert.doesNotMatch(composeBlock('services', 'app'), /smalruby-devcontainer\/proxy|\/etc\/squid/);
 });
 
+test('the dev container image stops before the stage that copies repository files', () => {
+    // devpod は features を足すとき、build の context を devcontainer.json のあるディレクトリ（.devcontainer/）に
+    // するので、リポジトリのファイルを COPY する段まで作ると "not found" で落ちる。
+    assert.match(composeBlock('services', 'app'), /\n {6}target: base$/m);
+    const dockerfile = read(path.join(ROOT, 'Dockerfile'));
+    const stages = [...dockerfile.matchAll(/^FROM \S+ AS (\S+)$/gm)].map(m => m[1]);
+    assert.deepEqual(stages, ['base', 'app']);
+    const base = dockerfile.slice(0, dockerfile.indexOf('\nFROM base AS app'));
+    assert.doesNotMatch(base, /^(COPY|ADD) /m, 'the base stage must not read files from the build context');
+});
+
 test('the shared named volumes stay external with their current names', () => {
     for (const [key, name] of [
         ['node_modules', 'smalruby3-editor_smalruby3-editor_node_modules'],
@@ -320,6 +363,7 @@ test('devcontainer.json.example uses the compose file and drops the in-container
     assert.equal(json.workspaceFolder, '/app');
     assert.deepEqual(json.forwardPorts, [8601, 8787]);
     assert.equal(json.build, undefined);
+    assert.equal(json.dockerFile, undefined);
     assert.equal(json.runArgs, undefined);
     assert.equal(json.capAdd, undefined);
     assert.equal(json.privileged, undefined);
@@ -332,4 +376,10 @@ test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 4
     assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "git@github\.com:"$/m);
     assert.match(post, /^git config --system --add url\."https:\/\/github\.com\/"\.insteadOf "ssh:\/\/git@github\.com\/"$/m);
     assert.match(post, /https:\/\/\\1\.debian\.org/);
+});
+
+test('post-create.sh seeds the writable Claude settings from the read-only host copy only once', () => {
+    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
+    assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
+    assert.match(read(EXAMPLE), /target=\/root\/\.claude\/settings\.host\.json,type=bind,readonly/);
 });

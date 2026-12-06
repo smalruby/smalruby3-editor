@@ -123,15 +123,41 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 | 11 | 2 週間ほど様子を見てから GitHub Pages を止める | 人間 | なし |
 | 12 | 🧱 `api.` と `preview.` のゾーンを `smalruby.app` にまとめる（さらに分けて進める） | AI + 人間 | 慎重に 1 スタックずつ |
 
-🧱 は infra の変更（後方互換・develop 宛て・PR は `Refs`）。develop へマージすると `Deploy Infra` が stg → prod に出す（`.claude/rules/infra/development.md`）。**削除・置き換えを含む差分は自動では出ず、人間が手元から出す**。9 はレコードの値を変える更新（置き換えではない）なので、マージした時点で prod に出る。そのため 9 の PR は人間が夜間にマージする。
+🧱 は infra の変更（後方互換・develop 宛て・PR は `Refs`）。develop へマージすると `Deploy Infra` が stg → prod に出す（`.claude/rules/infra/development.md`）。**削除・置き換えを含む差分は自動では出ず、人間が承認つきの手動起動で出す**（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。9 はレコードの値を変える更新（置き換えではない）なので、マージした時点で prod に出る。そのため 9 の PR は人間が夜間にマージする。
 
 ### 段 12 のゾーンのまとめ方（二重に書く）
 
 `api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin・mesh-v2 など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
 
-1. 各スタックが、子のゾーン（`ROUTE53_PARENT_ZONE_NAME`）の ALIAS に加えて、親のゾーン `smalruby.app`（`ROUTE53_EXTRA_ZONE_NAME`。既定 `smalruby.app`、`false` で書かない）にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品 `infra/shared/extra-zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
+1. 各スタックが、子のゾーンの ALIAS に加えて、親のゾーン `smalruby.app` にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品。いまは `infra/shared/zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
 2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。mesh-v2（AppSync）の証明書は us-east-1 にあるので、そのリージョンで読む（部品の `certificateRegion`）。
-3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が手元から出す）。
+3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が承認つきの手動起動で出す）。
+4. 委任を消したあと、API 系のスタック（rubytee-relay・classroom・bug-report・admin・mesh-v2・smalruby-api）を `smalruby.app` のゾーンだけにする（下の「スタックを `smalruby.app` のゾーンだけにする」）。そのあとで子のゾーンを消す。
+
+#### スタックを `smalruby.app` のゾーンだけにする
+
+- ドメイン名の土台は `API_BASE_DOMAIN`（既定 `api.smalruby.app`）、レコードを書くゾーンは `ROUTE53_ZONE_NAME`（既定 `smalruby.app`）。ドメイン名とゾーン名を別に決める。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない（`.env.<stage>` に残っていても害は無い。消してよい）。studuino-hex は smalruby-api のドメインに mapping を足すだけなので、`API_BASE_DOMAIN` だけを読む。
+- 1 で親に書いた ALIAS と検証 CNAME を**本線にする**。コンストラクトの id を `ExtraZoneRecords` のまま残し、論理 ID を引き継ぐ。id を変えると、CloudFormation が同じ名前のレコードを新しく作ろうとして「already exists」で落ちる。検証 CNAME を消すと、証明書の更新が通らなくなる。
+- 証明書は `smalruby.app` のゾーンで検証し直す。検証の `HostedZoneId` が変わるので**証明書は置き換え**になる。新しい証明書の検証 CNAME は、同じドメインなので名前も値も前と同じで、親のゾーンにもうある（ACM は UPSERT する）。カスタムドメイン（`AWS::ApiGatewayV2::DomainName`）は、証明書の ARN の更新だけで済む（置き換えにならない）。
+- **mesh-v2 だけは証明書を変えない**。AppSync の `AWS::AppSync::DomainName` は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。そのため mesh-v2 の証明書（us-east-1 の `DnsValidatedCertificate`）は、作ったときのゾーン（`api.smalruby.app`。ID は `cdk.context.json` の控えから読む）で検証したままにし、カスタムリソースの `HostedZoneId` を変えない。更新の検証は、1 で親に書いた検証 CNAME で通る。`cdk.context.json` の `api.smalruby.app` の控えは、子のゾーンを消したあとも消さない。
+- 子のゾーンの ALIAS（`ApiAliasRecord`）は消える。委任はもう無いので、応答には影響しない。
+
+**`cdk diff` に出るもの**（スタックごと。これ以外が出たら止める）:
+
+- `[-] AWS::Route53::RecordSet ApiAliasRecord`（子のゾーンの ALIAS の削除）
+- `AWS::CertificateManager::Certificate ApiCertificate` の置き換え（mesh-v2 には出ない）
+- `AWS::ApiGatewayV2::DomainName` の証明書 ARN の更新（mesh-v2 には出ない。`AWS::AppSync::DomainName` が出たら止める）
+- `Custom::AWS`（`CertificateValidationLookup`）の更新（読む証明書の ARN が変わる。mesh-v2 には出ない）
+- `ExtraZoneRecords` の `ApiAliasRecord` と `CertificateValidationRecord` は**変わらない**こと
+
+**出し方**（削除・置き換えを含むので `Deploy Infra` は prod で止まる。人間が承認つきの手動起動で出す）:
+
+1. stg は develop へのマージで `Deploy Infra` が出す（stg は削除・置き換えでも止まらない）。出たら、各スタックのカスタムドメインに `curl -sI` して応答があること、`aws acm list-certificates` で新しい証明書が `ISSUED` で `InUse` なことを確かめる。
+2. prod は **21:00〜翌 7:00** に、**1 スタックずつ** `Deploy Infra` を手で起動する（`projects=<1 つ>`・`allow_risky_prod=true`）。要約の `cdk diff` が上の差分だけなことを確かめてから Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。mesh-v2 を含むので、平日の日中は develop へマージしない。
+3. 1 スタック出すたびに、そのカスタムドメインが応答すること（mesh-v2 は `dig graphql.api.smalruby.app A +short` と、エディタでメッシュにつながること）を確かめてから次へ進む。
+4. 古い証明書は、置き換えの最後の片付けで消える。API Gateway が古い証明書を手放す前だと「in use」で消せないことがある。片付けの失敗ではスタックは戻らず `UPDATE_COMPLETE` になるので、少し待ってから `aws acm list-certificates` で `InUse` でない古い証明書を確かめ、ACM から手で消す。
+5. smalruby-api の prod（`api.smalruby.app`）は import しているので、CDK はレコードも証明書も持たない。差分は出ない。
+6. 新しく立てるスタック（新しい stage）では、ACM が先に検証 CNAME を作るので、`ROUTE53_MANAGE_VALIDATION_RECORD=false` にする（スタックで持とうとすると「already exists」で落ちる）。
 
 #### `api.smalruby.app` そのもの（smalruby-api の prod）
 
@@ -147,7 +173,22 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
 2. 親のゾーンで、**1 つの変更バッチ**（`aws route53 change-resource-record-sets`）として「`api.smalruby.app` の NS を DELETE」と「`api.smalruby.app` の A（ALIAS。向き先は子のゾーンの A と同じ API Gateway のリージョンのドメイン。`.env.prod` の `IMPORTED_REGIONAL_DOMAIN_NAME` / `IMPORTED_REGIONAL_HOSTED_ZONE_ID`）を CREATE」を出す。変更バッチは全部が通るか全部が通らないかなので、A の無い時間ができない。
 3. `dig @<smalruby.app の NS> api.smalruby.app A` で ALIAS の IP が返ること、`curl -sI https://api.smalruby.app/mesh-domain` が 200 を返すことを確かめる。
 
-`zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A の `MISSING` が 1 件だけ必ず出る（親では NS と並べられないため）。1 回目はこの 1 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
+`preview.smalruby.app` も同じ流れにする。2 の変更バッチを `preview.smalruby.app` の NS の DELETE と A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）の CREATE で出し、3 は `dig @<smalruby.app の NS> preview.smalruby.app A` と、プレビューの URL が開くことで確かめる（証明書の検証 CNAME は #2879 で親に置いてある）。委任の NS は CDK で `RemovalPolicy.RETAIN` にしてあるので、手で消したあとで `SITE_DELEGATIONS` から外しても、CloudFormation は管理から外すだけで消しに行かない（`docs/infra/smalruby-web-hosting.md`）。
+
+`zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A、`preview.smalruby.app` の A / AAAA）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` の 3 件が必ず出る（親では NS と並べられないため）。1 回目はこの 3 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
+
+#### `preview.smalruby.app` の子のゾーンをやめる段（#2883）
+
+web-hosting の stg のスタックから子のゾーン `PreviewHostedZone` を外し、プレビューの証明書を親のゾーンで検証し直す。
+
+`Deploy Infra` が削除・置き換えで止まるのは prod だけで、**stg は止まらない**。この変更は stg のスタックだけを変える（prod のテンプレートは変わらない）ので、develop へのマージ（または PR の `deploy-stg` ラベル）でそのまま stg に出る。そのため 1 と 2 は**マージの前**（`deploy-stg` ラベルを付ける前）に人間が行う。
+
+1. **マージの前に** `zone-merge-check.mjs` の 2 回目を走らせ、何も出ないことを確かめる。出したあとは、子のゾーンの中の A / AAAA を CloudFormation が消すので、照合が意味を持たなくなる。
+2. **マージの前に** ホスト用の clone で PR のブランチを取り、`cdk diff --context stage=stg` で、消えるのが `PreviewHostedZone`（RETAIN なので管理から外れるだけ）と子のゾーンの中の `PreviewAliasA` / `PreviewAliasAAAA` だけであること、`PreviewCertificate` のカスタムリソースの `HostedZoneId` が `smalruby.app` のゾーンに変わることを確かめる。マージすると `Deploy Infra` が stg に出す。証明書は新しく発行され、配信の証明書が差し替わり、古い証明書は消える。
+3. 出たら、`curl -sI https://preview.smalruby.app/develop/` が 200 を返し、証明書が新しいもの（`openssl s_client -connect preview.smalruby.app:443 -servername preview.smalruby.app` の発行日）になったことを確かめる。
+4. 残ったゾーン `preview.smalruby.app` は、NS / SOA 以外のレコードを消してからゾーンを消す（Route 53 のコンソールか `aws route53 delete-hosted-zone`）。
+
+`preview.smalruby.app` の A / AAAA は、これからも **CDK の外**に置く（`docs/infra/smalruby-web-hosting.md` の「DNS」）。
 
 ## DNS の切り替え（段 6）
 
@@ -160,7 +201,7 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
   - `smalruby.app` CAA ×6（amazon.com / amazonaws.com / amazontrust.com / awstrust.com / letsencrypt.org / issuewild `;`）
   - `api.smalruby.app` NS ×4、`preview.smalruby.app` NS ×4（委任をそのまま写す）
   - `everdiary.smalruby.app` A は使っていないので写さない（人間が確かめ、お名前.com からも消した）
-- 段 3 のスクリプトで、両方のネームサーバーの応答が一致している（照合はホストか GitHub Actions で行う。コンテナの firewall は任意の DNS サーバーへの問い合わせを止めている）。
+- 段 3 のスクリプトで、両方のネームサーバーの応答が一致している（照合はホストか GitHub Actions で行う。コンテナからは任意の DNS サーバーへ問い合わせられない）。
 - DNSSEC は無効のまま（有効なら先に外す）。
 
 ### 手順
@@ -209,10 +250,10 @@ smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり�
 ```bash
 # 何も出ずに終了コード 0 なら、子のレコードは全部親にある
 node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
-  --child api.smalruby.app --child preview.smalruby.app --profile smalruby
+  --child api.smalruby.app --child preview.smalruby.app --profile admin
 ```
 
-- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。
+- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。
 - 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
 - 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
 

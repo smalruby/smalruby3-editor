@@ -329,3 +329,37 @@ test('planReleaseResult: 推奨でよい以外の決定待ちは直しの候補�
     const allRec = rc.planReleaseResult({ epic: 10, round: 1, review: { results: [], comment: '', decisions: [review.decisions[0]] } });
     assert.equal(allRec.allOk, true, '全部 推奨でよい なら全部 OK');
 });
+
+// #3003: 子が develop へ直接入った EPIC（topic ブランチが無い）のリリース確認で NG が出たとき
+test('releaseTopicBranchName: 題の範囲から topic の名前を作り、子の head（topic/autopilot-<N>）と取り違えない', () => {
+    assert.equal(rc.releaseTopicBranchName(2708, 'feat(dncl): 日本語モードを足す'), 'topic/dncl-2708');
+    assert.equal(rc.releaseTopicBranchName(2708, 'feat(Scratch GUI,vm)!: なにか'), 'topic/scratch-gui-2708', '範囲は 1 つ目・小文字・記号は -');
+    assert.equal(rc.releaseTopicBranchName(2708, '日本語だけの題'), 'topic/epic-2708', '範囲が無ければ epic');
+    assert.equal(rc.releaseTopicBranchName(2708, ''), 'topic/epic-2708');
+    // 範囲が autopilot だと topic/autopilot-2708 = #2708 の子の head と同じ形になる
+    const name = rc.releaseTopicBranchName(2708, 'feat(autopilot): モニターを直す');
+    assert.equal(name, 'topic/autopilot-epic-2708');
+    assert.equal(require('../src/epic-pr').issueFromHeadBranch(name), null, '子の head として読まれない');
+});
+
+test('releaseTopicPlan: topic が無い EPIC は develop から作る・あれば作らない', () => {
+    const title = 'feat(autopilot): リリース確認を直す';
+    // 子がどれも autopilot-base を持たない（develop へ直接入った）→ 作る
+    const created = rc.releaseTopicPlan({ epic: 2708, title, existingBodies: ['本文だけ', 'autopilot-after: #1'], remoteBranches: [] });
+    assert.deepEqual(created, { action: 'create', topic: 'topic/autopilot-epic-2708', from: 'develop' });
+    // 子の本文の行頭の autopilot-base（いちばん多いもの）を使う
+    const existing = rc.releaseTopicPlan({ epic: 2708, title, existingBodies: [
+        'autopilot-base: topic/japanese-mode-1731\n本文', '`autopilot-base: topic/japanese-mode-1731`', 'autopilot-base: develop',
+        'autopilot-base: topic/other-1',
+    ] });
+    assert.deepEqual(existing, { action: 'existing', topic: 'topic/japanese-mode-1731', from: null });
+    // 説明のための行頭でない記述は数えない
+    assert.equal(rc.releaseTopicPlan({ epic: 1, title: '', existingBodies: ['- `autopilot-base: topic/x-1`'] }).action, 'create');
+    // 前の実行で作ったブランチがリモートにある（sub-issue を作る前に止まった）→ 作らずに使う
+    const remote = rc.releaseTopicPlan({ epic: 2708, title, existingBodies: [], remoteBranches: ['topic/autopilot-epic-2708'] });
+    assert.deepEqual(remote, { action: 'remote', topic: 'topic/autopilot-epic-2708', from: null });
+    // refs/heads/ 付きでも読む（git ls-remote の出力）
+    assert.equal(rc.releaseTopicPlan({ epic: 2708, title, remoteBranches: ['refs/heads/topic/autopilot-epic-2708'] }).action, 'remote');
+    // 別案のブランチ（-alt-N）は topic として選ばない
+    assert.equal(rc.releaseTopicPlan({ epic: 5, title: '', existingBodies: ['autopilot-base: topic/a-5-alt-6'] }).action, 'create');
+});
