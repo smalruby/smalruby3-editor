@@ -10,7 +10,7 @@
 | `scripts/hosting/site-compare.mjs` | 段 8（apex を CloudFront に向ける前） | GitHub Pages と CloudFront が同じものを、設計どおりのヘッダで返すか |
 | `scripts/hosting/zone-merge-check.mjs` | 段 12（委任・子のゾーンを消す前） | `api.` / `preview.` のゾーンのレコードが、全部 `smalruby.app` のゾーンにあるか |
 
-**どこで走らせるか**: コンテナ（devcontainer）の firewall は、任意の DNS サーバーへの問い合わせと、許可していない宛先への通信を止めている。`dns-compare.mjs` の `ns:` はコンテナでは `connection refused` で止まる（終了コード 2）ので、**ホストか GitHub Actions で走らせる**。`site-compare.mjs` は、いまの `https://smalruby.app/`（GitHub Pages）にはコンテナからも届く。CloudFront に届かないときはホストで走らせる。
+**どこで走らせるか**: コンテナ（devcontainer）は、外への通信を名前で絞るプロキシしか通れず、任意の DNS サーバーへの問い合わせと、許可していない宛先への通信が止まっている。`dns-compare.mjs` の `ns:` はコンテナでは `connection refused` で止まる（終了コード 2）ので、**ホストか GitHub Actions で走らせる**。`site-compare.mjs` は、いまの `https://smalruby.app/`（GitHub Pages）にはコンテナからも届く。CloudFront に届かないときはホストで走らせる。
 
 ## DNS の照合（`dns-compare.mjs`）
 
@@ -117,7 +117,7 @@ node scripts/hosting/site-compare.mjs --a https://smalruby.app --b https://smalr
 ```bash
 # aws CLI でゾーンを探して読む（読み取りだけ。ホストで aws sso login してから）
 node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
-  --child api.smalruby.app --child preview.smalruby.app --profile smalruby
+  --child api.smalruby.app --child preview.smalruby.app --profile admin
 
 # 保存した JSON を読む（同じ名前のゾーンが 2 つあるとき・ネットワークに出ずに見るとき）
 aws route53 list-resource-record-sets --hosted-zone-id <ID> > tmp/api.json

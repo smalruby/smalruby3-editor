@@ -169,7 +169,7 @@ async function runDetachedWorker(p, deps) {
  */
 async function startLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
-    if (s.learningsBusy) return { started: false, error: 'busy' };
+    if (s.learningsBusy) return { started: false, error: 'busy', notNow: true }; // もう作っている（#3026）
     const root = rootOf(cfg);
     const entries = listLearnings(root);
     const pr = readPrRecord(root);

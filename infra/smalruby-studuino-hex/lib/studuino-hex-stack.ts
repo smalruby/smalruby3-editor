@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Construct } from 'constructs';
 import { resolveCorsOrigins } from './cors-origins';
+import { resolveApiBaseDomain } from './zone-records';
 
 /** container/third-party.json の形。 */
 export interface ThirdParty {
@@ -175,11 +176,11 @@ export class StuduinoHexStack extends cdk.Stack {
     // /studuino につなぐ（#2347）。ドメインの証明書と DNS は smalruby-api のもので、ここでは mapping だけ
     // 足す。HTTP API はいちばん長く一致するパスへ振り分け、ほかは空のパスの smalruby-api が受ける。
     // stg が stg. で始まるのでプレビューの判定に合い、学校のフィルタで許可するドメインも増えない。
-    const parentZoneName = env.ROUTE53_PARENT_ZONE_NAME || 'api.smalruby.app';
+    const apiBaseDomain = resolveApiBaseDomain(env.API_BASE_DOMAIN);
     const customDomain =
       env.STUDUINO_API_CUSTOM_DOMAIN === 'false'
         ? undefined
-        : env.STUDUINO_API_CUSTOM_DOMAIN || (stage === 'prod' ? parentZoneName : `${stage}.${parentZoneName}`);
+        : env.STUDUINO_API_CUSTOM_DOMAIN || (stage === 'prod' ? apiBaseDomain : `${stage}.${apiBaseDomain}`);
     if (customDomain && this.api.defaultStage) {
       const mapping = new apigatewayv2.CfnApiMapping(this, 'ApiMapping', {
         apiId: this.api.apiId,

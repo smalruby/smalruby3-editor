@@ -27,6 +27,7 @@ import rubyCodeReducer, { rubyCodeInitialState } from './ruby-code';
 import rubyRuntimeWarningBadgesReducer, { rubyRuntimeWarningBadgesInitialState } from './ruby-runtime-warning-badges';
 import smalrubotFirmwareReducer, { smalrubotFirmwareInitialState } from './smalrubot-firmware';
 import smalrubyConsoleReducer, { smalrubyConsoleInitialState } from './smalruby-console';
+import studuinoModeReducer, { studuinoModeInitialState } from './studuino-mode';
 import tutorialOnboardingReducer, { tutorialOnboardingInitialState } from './tutorial-onboarding';
 
 /**
@@ -45,6 +46,7 @@ export const smalrubyReducers = {
     rubyCode: rubyCodeReducer,
     rubyRuntimeWarningBadges: rubyRuntimeWarningBadgesReducer,
     smalrubotFirmware: smalrubotFirmwareReducer,
+    studuinoMode: studuinoModeReducer,
     cards: cardsReducer,
     tutorialOnboarding: tutorialOnboardingReducer,
     paletteVisibility: paletteVisibilityReducer,
@@ -68,6 +70,7 @@ export const smalrubyInitialState = {
     rubyCode: rubyCodeInitialState,
     rubyRuntimeWarningBadges: rubyRuntimeWarningBadgesInitialState,
     smalrubotFirmware: smalrubotFirmwareInitialState,
+    studuinoMode: studuinoModeInitialState,
     cards: cardsInitialState,
     tutorialOnboarding: tutorialOnboardingInitialState,
     paletteVisibility: paletteVisibilityInitialState,

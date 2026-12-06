@@ -20,6 +20,10 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      # Dockerfile の base の段で止める（entrypoint.sh を COPY する app の段は使わない）。devpod は features を
+      # 足すとき、build の context をリポジトリ直下ではなく .devcontainer/ にするので、リポジトリのファイルを
+      # COPY すると "not found" で落ちる。entrypoint は下で上書きするので、entrypoint.sh は要らない。
+      target: base
     # イメージの ENTRYPOINT（/app/entrypoint.sh。ビルドして dev server を起動する）は使わず、
     # 長く生きるだけにする（devcontainer.json の旧 overrideCommand と同じ）。
     entrypoint: ['/bin/sh', '-c', "trap 'exit 0' TERM; sleep infinity & wait"]
@@ -48,6 +52,8 @@ services:
     # 外へ出るのはプロキシだけ。名前を引くのもプロキシ（CONNECT の名前で渡す）。
     # 小文字と大文字の両方を書く（curl・git は http_proxy を小文字でしか読まない）。
     # NODE_USE_ENV_PROXY: Node 24.5 以降の fetch・http(s) が HTTPS_PROXY を読む。
+    # HUSKY: 0 で npm install の prepare（upstream の `husky install`）を飛ばす。コミットのフックは
+    # .githooks/ にあり（core.hooksPath=.githooks）、husky が .husky に戻さないようにする（#3073）。
     environment:
       HTTPS_PROXY: http://proxy:3128
       HTTP_PROXY: http://proxy:3128
@@ -56,6 +62,7 @@ services:
       NO_PROXY: localhost,127.0.0.1
       no_proxy: localhost,127.0.0.1
       NODE_USE_ENV_PROXY: '1'
+      HUSKY: '0'
     depends_on:
       - proxy
 

@@ -146,6 +146,23 @@ test('rootCommands: 秘密の検査と rules の paths の検査はいつも・h
     );
 });
 
+test('rootCommands: コミットのフックまわりを変えたときだけ、そのテストを node --test で直接流す', () => {
+    const hooks = ['node', '--test', 'scripts/check-commit-msg.test.mjs', 'scripts/githooks.test.mjs'];
+    for (const f of [
+        '.githooks/pre-commit',
+        '.husky/pre-commit',
+        'commitlint.config.js',
+        'scripts/check-commit-msg.mjs',
+        'scripts/check-commit-msg.test.mjs',
+        'scripts/githooks.test.mjs',
+    ]) {
+        assert.deepEqual(lc.rootCommands([f]).map(c => c.args).at(-1), hooks, f);
+    }
+    for (const f of ['scripts/check-dev-bypass-token.mjs', 'packages/scratch-gui/commitlint.config.js']) {
+        assert.equal(lc.rootCommands([f]).length, 2, f);
+    }
+});
+
 test('planCommands: 変えたファイルが無ければ空', () => {
     assert.deepEqual(lc.planCommands([], {}), []);
 });

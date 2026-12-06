@@ -33,6 +33,9 @@ const StageComponent = props => {
         consoleVisible,
         vm,
         // === Smalruby: End of console ===
+        // === Smalruby: Start of studuino practice board in the right column ===
+        studuinoBoardInColumn,
+        // === Smalruby: End of studuino practice board in the right column ===
         micIndicator,
         question,
         stageSize,
@@ -53,8 +56,12 @@ const StageComponent = props => {
                     {[styles.withColorPicker]: !isFullScreen && isColorPicking},
                     // === Smalruby: Start of console ===
                     // the console fills the right column of the editor in place of the stage
-                    {[styles.hiddenForConsole]: consoleInColumn && consoleVisible}
+                    {[styles.hiddenForConsole]: consoleInColumn && consoleVisible},
                     // === Smalruby: End of console ===
+                    // === Smalruby: Start of studuino practice board in the right column ===
+                    // the practice board of the Studuino mode fills the right column in place of the stage
+                    {[styles.hiddenForConsole]: studuinoBoardInColumn}
+                    // === Smalruby: End of studuino practice board in the right column ===
                 )}
                 onDoubleClick={onDoubleClick}
             >
@@ -176,6 +183,9 @@ StageComponent.propTypes = {
     consoleVisible: PropTypes.bool,
     vm: PropTypes.object,
     // === Smalruby: End of console ===
+    // === Smalruby: Start of studuino practice board in the right column ===
+    studuinoBoardInColumn: PropTypes.bool,
+    // === Smalruby: End of studuino practice board in the right column ===
     dragRef: PropTypes.func,
     isColorPicking: PropTypes.bool,
     isFullScreen: PropTypes.bool.isRequired,

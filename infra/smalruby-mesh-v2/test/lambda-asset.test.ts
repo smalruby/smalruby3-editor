@@ -9,7 +9,7 @@ import * as cdk from 'aws-cdk-lib/core';
 import { Template } from 'aws-cdk-lib/assertions';
 import { MeshV2Stack } from '../lib/mesh-v2-stack';
 
-const ENV_KEYS = ['ROUTE53_EXTRA_ZONE_NAME', 'ROUTE53_PARENT_ZONE_NAME', 'APPSYNC_CUSTOM_DOMAIN', 'STAGE'];
+const ENV_KEYS = ['API_BASE_DOMAIN', 'ROUTE53_ZONE_NAME', 'ROUTE53_MANAGE_VALIDATION_RECORD', 'APPSYNC_CUSTOM_DOMAIN', 'STAGE'];
 
 describe('MeshV2Stack の Ruby の Lambda の資産', () => {
   test('lambda/tests を含めず、Ruby のコードだけを入れる', () => {

@@ -53,7 +53,19 @@
         // fullscreen レンダラが差分描画で全角セルを消し残し、行頭に前フレームの
         // 全角文字 (例: "こ") が残るアーティファクトが出る。毎フレーム全画面を
         // 描き直すことで解消する (Ctrl+L 相当を常時適用)。
-        "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "1"
+        "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "1",
+
+        // 利用の計測を送らない。外への通信を絞るプロキシで拒まれ、拒否のログを埋めるため
+        // (Claude Code は datadoghq、gh は cafe.github.com)。sentry.io (Claude Code の
+        // エラーの報告) は許可の一覧に残している。
+        "DISABLE_TELEMETRY": "1",
+        "GH_TELEMETRY": "0",
+        // コンテナの中の devpod の agent (ssh-server・credentials-server) の計測
+        // (analytics.loft.rocks)。ホストの devpod の TELEMETRY=false はコンテナの中には届かない。
+        "DEVPOD_DISABLE_TELEMETRY": "true",
+        // infra の worker が cdk synth を流すときの CDK の CLI の計測 (cdk-cli-telemetry)。
+        // お知らせの取得 (cli.cdk.dev-tools.aws.dev) は post-create.sh の ~/.cdk.json で止める。
+        "CDK_DISABLE_CLI_TELEMETRY": "true"
     },
 
     // 8601: dev server、8787: autopilot のモニター。app は外へ出られないネットワークにいて
@@ -63,9 +75,8 @@
     "initializeCommand": ".devcontainer/initialize.sh",
     "postCreateCommand": ".devcontainer/post-create.sh",
 
-    // コンテナの中の iptables の firewall (init-firewall.sh) は使わない。外への規則は
-    // プロキシ (.devcontainer/proxy/) にある。許可の一覧の足し方は .devcontainer/README.md の
-    // 「外へ出られないネットワークとプロキシ」の「プロキシの中身」。
+    // 外への規則はコンテナの外のプロキシ (.devcontainer/proxy/) にある。許可の一覧の足し方は
+    // .devcontainer/README.md の「外へ出られないネットワークとプロキシ」の「許可の一覧を足す」。
 
     "mounts": [
         // ----- 全員共通 (必須) -----
@@ -122,7 +133,10 @@
         //   マウントしないことで他プロジェクトの transcripts を隔離。
 
         // host の skills / plugins / 設定を読むだけ (container は書き換え不可)
-        // ,"source=${localEnv:HOME}/.claude/settings.json,target=/root/.claude/settings.json,type=bind,readonly"
+        // settings.json は別のパス (settings.host.json) に read-only で持ち込み、post-create.sh が
+        // 書き込める /root/.claude/settings.json へ初回だけ写す (コンテナで /model などを変えられるように。
+        // settings.json に直接 read-only でマウントすると、書き込みに失敗する)。
+        // ,"source=${localEnv:HOME}/.claude/settings.json,target=/root/.claude/settings.host.json,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/skills,target=/root/.claude/skills,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/plugins,target=/root/.claude/plugins,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/statusline-command.sh,target=/root/.claude/statusline-command.sh,type=bind,readonly"

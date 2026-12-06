@@ -11,7 +11,8 @@ Claude Code をホスト直接実行せず、隔離されたコンテナ内で�
 - **named volume を共有**: `docker compose run app npm install` で作った `node_modules` を devcontainer も使う。`bin/dx` の起動高速化メリットと同じ。git worktree 切替時も再インストール不要。
 - **個人別設定はテンプレート方式**: `.devcontainer/devcontainer.json` は `.gitignore` 対象。`devcontainer.json.example` をコピーして自分の mount を編集する。
 - **外への通信は名前で絞る**: Bot（GitHub App）の秘密鍵や in-container Claude ログインなど非公開認証情報がコンテナに到達するため、
-  隔離ガイドラインに沿って到達先を限定する。以前のコンテナの中の iptables（`init-firewall.sh`）は使わなくなった（ファイルの片づけは EPIC #2957 の 4 番目）。
+  隔離ガイドラインに沿って到達先を限定する。規則はコンテナの外のプロキシにだけあり、コンテナの中には iptables の規則を張らない
+  （コンテナの中の root が書きかえ・消せる規則は、境目にならないため）。止めるもの・止めないものは下記「外への通信で守るもの・守らないもの」。
 
 ## 利用者の前提
 
@@ -63,16 +64,22 @@ VS Code 側で `Cmd+Shift+P` → **Dev Containers: Reopen in Container**。
 ### devpod (CLI)
 
 ```bash
-# 初回のみ
-brew install devpod
+# 初回のみ（devpod は v0.26 以上を入れる。下の「ホストの devpod」）
 devpod provider add docker
+devpod context set-options -o SSH_AGENT_FORWARDING=false \
+    -o SSH_INJECT_GIT_CREDENTIALS=false -o SSH_INJECT_DOCKER_CREDENTIALS=false
 
 # 起動: ホスト用の clone (コンテナにマウントしない clone) から実行する。
-# 共有の checkout の .devcontainer/ が書きかえられていないかを確かめてから devpod up する
+# 先に devpod stop し、共有の checkout の .devcontainer/ などが書きかえられていないかを確かめてから
+# devpod up する。起動のあとに、コンテナの外から外への規則が効いているかを確かめ、外れたら止める
 cd path/to/smalruby3-editor-host
-bin/devpod-up-checked              # 既定の workspace は、同じ親ディレクトリの smalruby3-editor
+bin/devpod-up-checked --ssh        # 起動して、そのまま入る。既定の workspace は、同じ親ディレクトリの smalruby3-editor
+#   すでに起動していれば、止めず・確かめず・devpod up をせずに入る。すでに別の端末から入っていれば何もしない
+#   （もう 1 つ入るときは --ssh=force）。端末が無いとき（AI が呼んだとき）は起動だけする。
+#   入るときは SSH_AUTH_SOCK を外す（SSH エージェントをコンテナへ渡さない）
+bin/devpod-up-checked              # 起動だけ
 
-# シェルに入る（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
+# 起動済みで、入るだけのとき（SSH エージェントをコンテナへ渡さないため、SSH_AUTH_SOCK を外す）
 env -u SSH_AUTH_SOCK devpod ssh smalruby3-editor
 
 # 停止
@@ -81,6 +88,26 @@ devpod stop smalruby3-editor
 # 完全削除
 devpod delete smalruby3-editor
 ```
+
+### ホストの devpod（版と設定）
+
+`bin/devpod-up-checked` は、起動の前にホストの devpod の版と設定を確かめ、合わなければ止まる。
+
+- **版は v0.26 以上**。loft-sh/devpod の v0.6.x（`brew install devpod`・DevPod.app で入るもの。2025-07 から更新が止まっている）には、
+  compose の形で次の不具合がある。
+  - **devcontainer.json の `mounts` の `readonly` を捨てる**。読むだけのはずのマウント（`~/.gitconfig`・`~/.claude/settings.json`・
+    skills・`~/ghq` など）が全部書けるようになり、コンテナの中の root がホストのファイルを書きかえられる（ホストの git・Claude で
+    コマンドを動かせる。T14）。
+  - features を足した build で、build context を features のフォルダに置きかえる（Dockerfile のリポジトリのファイルの `COPY` が落ちる）。
+  - compose の service に `build.target` があると、Dockerfile の中身を空にする（`FROM  AS base` で落ちる）。
+  前の 2 つは、活発な fork の skevetter/devpod v0.26.3 で直っている。3 つ目と SSH エージェントの転送（下）は、それを土台にした
+  takaokouji/devpod で直した。ホストではこの版を build して PATH の前に置く（`devpod version` は `v0.26.3` と出る）。
+- **設定を 3 つ `false` にする**（既定は `true`。`devpod context options` で `value` を見る）:
+  - `SSH_AGENT_FORWARDING`: ホストの SSH エージェントをコンテナへ渡さない（`devpod up` のトンネルと `~/.ssh/config` の `ForwardAgent` にも効く）。
+  - `SSH_INJECT_GIT_CREDENTIALS`: ホストの git の認証をコンテナから使わせない。
+  - `SSH_INJECT_DOCKER_CREDENTIALS`: ホストの docker の認証をコンテナから使わせない。
+- `env -u SSH_AUTH_SOCK` は、設定で止めたうえでも、守りを重ねるために残す。
+- devpod の不具合らしいものを見つけたら、人間に伝える（devpod の fork の保守はホストで行う）。
 
 ## コンテナ作成後の自動セットアップ (post-create.sh)
 
@@ -96,134 +123,43 @@ devpod delete smalruby3-editor
 4. **プロキシだけを出口にする構成に合わせる**: git の ssh の URL（`git@github.com:`・`ssh://git@github.com/`）を
    https に寄せる（`/etc/gitconfig` の `url.<base>.insteadOf`。`~/.gitconfig` はホストの read-only のマウントなので）。
    apt の取得元を `https://deb.debian.org`・`https://security.debian.org` にする（プロキシは 80 番を通さない）
-5. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
+5. **コミットのフック**: 共有の `core.hooksPath` を `.githooks` にする（値が違うときだけ書く）。
+   フック（`.githooks/pre-commit`・`.githooks/commit-msg`）は node だけで動くので、`npm install` を
+   していない worktree でもコミットの検査が通る。`compose.yml` の `app` の環境に **`HUSKY=0`** を入れて
+   いるのは、npm install の `prepare`（upstream の `husky install`）が `core.hooksPath` を `.husky` に
+   戻さないようにするため（husky 8 は `HUSKY=0` で install を飛ばす）。upstream の `package.json` を
+   変えずに済むよう、環境の側で止めている。`HUSKY=0` は `husky.sh` を読むフック（upstream の `.husky/commit-msg`、
+   `.githooks/` が入る前のブランチの `.husky/pre-commit`）も黙って飛ばすので、コンテナでは `.githooks/` のフックだけが動く
+6. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
 
-## egress allowlist firewall（使わなくなった）
+## 外への通信で守るもの・守らないもの
 
-> **この節は以前の構成の記録**。`devcontainer.json.example` は `postStartCommand` の `init-firewall.sh` を外し、
-> 外への規則は下記「外へ出られないネットワークとプロキシ」に移った。ファイルと、この節の片づけは EPIC #2957 の 4 番目。
+このコンテナは **非公開認証情報** を持つ:
 
-コンテナの外向き通信を **default-DROP** にし、必要な宛先のみ許可する firewall を
-`postStartCommand` で**毎起動時**に張る (`init-firewall.sh`)。iptables ルールは
-コンテナの network namespace に属し `devpod stop`/`up` で消えるため、起動のたびに
-張り直す必要がある。
-
-### なぜ必要か
-
-このコンテナは **非公開認証情報** を保持する:
-
-- Bot (GitHub App) の秘密鍵 (ホストの `~/.config/smalruby-bot/private-key.pem` を read-only でマウント)
+- Bot（GitHub App）の秘密鍵（ホストの `~/.config/smalruby-bot/private-key.pem` を read-only でマウント）
 - in-container でログインする Claude Code の認証
 
-コンテナでは AWS にログインしない (`cdk deploy` と本番のデータの確認はホストで行う)。
+コンテナでは AWS にログインしない（`cdk deploy` と本番のデータの確認はホストで行う）。参考にした隔離のガイドラインでは、
+非公開認証情報が届く隔離環境は外への通信を許可の一覧で限定することが必須なので、外への通信をプロキシで名前で絞る。
 
-参考にした隔離のガイドラインでは「非公開認証情報が到達する隔離環境は egress を allowlist で
-限定する」ことが必須要件。よって本 devcontainer では firewall を**既定で有効**にしている。
+方針（2026-12-04 に人間と決めた。`.claude/rules/host-handoff.md` の「方針」）:
 
-### 許可している宛先
-
-| 区分 | 宛先 | 用途 |
+| | 中身 | どう守るか |
 |---|---|---|
-| GitHub | `api.github.com/meta` の公開レンジ (web/api/git) | git / gh / upstream fetch / 一部 npm 依存 |
-| npm | `registry.npmjs.org`, `objects.githubusercontent.com`, `codeload.github.com`, `nodejs.org` | `npm install` とバイナリ取得 |
-| Anthropic | `api.anthropic.com`, `sentry.io` | Claude Code |
-| AWS | `ip-ranges.json` のうち **デプロイリージョン + us-east-1 + GLOBAL** | コンテナのブラウザでブランチのプレビュー（CloudFront）と stg の API（API Gateway・AppSync）を開くため。コンテナは AWS にログインしないので、SSO の宛先は許可しない |
-| DNS | `/etc/resolv.conf` のリゾルバ + docker DNS (127.0.0.11) の 53 番のみ | 名前解決 (任意 DNS への exfil を遮断) |
+| **止める** | AI・worker（コンテナの中の root）が規則を外すこと | 規則はプロキシのコンテナ（`proxy/`）にだけある。開発用のコンテナは `NET_ADMIN`・`NET_RAW` を持たず、Docker のソケットも無い |
+| | 規則が張られないまま動くこと | 開発用のコンテナは外へ出られないネットワーク（`internal: true`）にしかいない。プロキシが動いていない・一覧に誤りがあるときは、外へまったく出られない（fail-closed）。起動のたびに `bin/devcontainer-verify-egress` がコンテナの外から確かめる |
+| | 任意の宛先（攻撃者のサーバー・ほかへの攻撃）への通信 | 一覧に名前が完全一致で載っている宛先の 443 番だけを通す。IP の範囲（AWS など）は開けない |
+| | DNS での持ち出し | 開発用のコンテナからは外の DNS に届かない。外の名前を引くのはプロキシだけで、一覧に無い名前は引かない |
+| | ホストへ抜けること（T14） | 開発用のコンテナからホスト（`host.docker.internal`・ゲートウェイ）には届かない。ホストが読むファイル（compose・プロキシのイメージ・一覧）は、起動の前に `bin/devpod-up-checked` が origin/develop と比べる |
+| **止めない** | 許可した宛先（GitHub・npm・Anthropic・sentry.io など、誰でも書ける宛先）を使った持ち出し | 方針どおり許容する。コンテナには機密を極力置かず、置いた鍵・トークンは取られる前提で事後に替える（`.claude/rules/host-handoff.md` の「取られたときの事後対応」） |
 
-- 製品がランタイムで取りに行く先も許可している: **`cdn.jsdelivr.net`** (顔認識拡張が
-  `@mediapipe/face_detection` を CDN から読む。Monaco Editor 本体は自前配信に切り替えたので
-  この許可には依存しない → `docs/ruby-editor/README.md`)、**`accounts.google.com` /
-  `apis.google.com`** (Google ログイン)。これが無いと **コンテナ内のブラウザで該当機能を
-  使えず**、検証そのものができない。解析用の `www.googletagmanager.com` は
-  開発に不要なので入れていない (拒否されても即失敗するだけで先に進む)。
-- AWS のリージョンは **`infra/aws-sso.env`** から自動取得する
-  (fork 時はそのファイルだけ書き換えれば firewall も追従)。
+- 許可の一覧はワイルドカードを避け、名前をそのまま書く（広げるほど、止めないものが増える）。
+- **Remote Control の宛先を塞がない**: `claude.ai` は、人間が別の端末からセッションを見る・操る Claude Code の Remote Control に要る。
+  人間が使っているので、一覧から消さない・絞らない。プロキシの形を変えたときも、Remote Control でつながることを確かめる
+  （下記「起動のあとの確認」）。
 
-### 許可外は DROP ではなく REJECT (即座に失敗させる)
-
-許可外の宛先には **TCP RST / ICMP port-unreachable を返す**。外に出るデータは無いので遮断の
-強度は DROP と同じだが、**待たされない**のが大きく違う:
-
-| | DROP (以前) | REJECT (現在) |
-|---|---|---|
-| 許可外への接続 | タイムアウトまで無応答 (実測 8 秒以上) | **即座に失敗** (実測 0.01 秒) |
-| ブラウザで GUI を開いたとき | 外部依存を待ち続けて **ページ全体が読み込み完了しない** | その機能だけ失敗し、**エディタは使える** |
-| 何が弾かれたか | 分かりにくい | すぐ分かる |
-
-ポリシー自体は `-P OUTPUT DROP` のまま残してある (REJECT ルールの構築に失敗しても閉じる
-fail-closed の保険)。
-
-### ホスト名の allowlist は定期的に再解決される
-
-`dig` で引いた IP を入れているだけなので、**CDN のように A レコードが変わる宛先は
-起動時 1 回の解決では追随できない** (追加した直後は通るのに数十分後に切れる)。そのため:
-
-- ホスト名から入れた IP は **期限付き** (既定 1 時間) で ipset に入る。CIDR レンジ
-  (GitHub / AWS) は従来どおり無期限。
-- `init-firewall.sh` が **再解決ループを background で起動** し、既定 5 分ごとに
-  `EXTRA_HOSTS` と `firewall-allow.local` のホストを引き直して入れ直す。
-  消えた IP は期限切れで自然に落ちるので、許可が広がりっぱなしにならない。
-- 間隔と期限は env で変えられる: `FIREWALL_REFRESH_INTERVAL` (秒) / `FIREWALL_HOST_TTL` (秒)。
-- ループのログは `/tmp/init-firewall-refresh.log`、PID は `/tmp/init-firewall-refresh.pid`。
-- IPv4 allowlist のみ。**IPv6 は egress を全遮断**する (allowlist を IPv4 で組むため、
-  IPv6 を開けると素通りの抜け道になる)。
-- **fail-closed**: allowlist の構築に一部失敗しても、最後の DROP は必ず適用される。
-
-### 重要な性質 (ハマりポイント)
-
-- **ビルド時 (Dockerfile / 最初の `postCreate`) の取得は firewall より前**に走るので
-  影響を受けない。影響するのは **コンテナ起動後**の `npm install` / `cdk` / `git fetch` など。
-- 取りこぼすと「npm install が固まる」「cdk deploy が失敗」になる。**段階的に
-  allowlist を広げる**運用が現実的。
-- `forwardPorts` (dev server の `localhost:8601` 転送) は firewall と無関係。
-
-### 許可先を追加する
-
-詰まったら、弾かれた宛先を `curl -v <url>` で特定して以下のいずれかに足す:
-
-1. **全員に効かせる**: `init-firewall.sh` の `EXTRA_HOSTS`(dig 解決する小規模サービス)
-   か、GitHub/AWS のようにレンジで取り込む箇所を編集する。
-2. **自分だけ一時的に**: `.devcontainer/firewall-allow.local` (gitignored) に
-   ホスト名か CIDR を 1 行ずつ書く (`#` でコメント可)。再起動 or `init-firewall.sh`
-   再実行で反映。
-
-```text
-# .devcontainer/firewall-allow.local の例
-example.internal.service.com
-203.0.113.0/24
-```
-
-### 検証
-
-起動ログ末尾に以下が出れば成功:
-
-```
-init-firewall: applied. allowlist entries: <N>
-init-firewall: verify OK: github reachable
-init-firewall: verify OK: example.com blocked
-```
-
-手動で張り直す / 状態を見るには (コンテナ内、root):
-
-```bash
-.devcontainer/init-firewall.sh          # 張り直す
-ipset list allowed-dst | head           # 許可宛先を確認
-iptables -L OUTPUT -n --line-numbers    # ルールを確認
-```
-
-### firewall で守れるもの・守れないもの
-
-firewall は「うっかりの持ち出し」（依存のパッケージが知らない宛先へ送るなど）を止めるもので、乗っ取りを止めるものではない。
-コンテナの中は root で動き、`CAP_NET_ADMIN` も持つので、操られた Claude は firewall を消せる。消さなくても、許可している
-AWS の地域の範囲（EC2・S3・CloudFront）や DNS の問い合わせで外へ出られる。
-
-方針（2026-12-04 に人間と決めた）: **乗っ取られたときの外への不正な通信と、コンテナの中のデータの持ち出しは許容する。**
-そのかわり、コンテナには機密を極力置かず、置いた鍵・トークンは取られる前提で、事後にローテーションする
-（手順は `.claude/rules/host-handoff.md` の「取られたときの事後対応」）。ホストへ抜ける道（T14）は許容しないので、
-ホストの `bin/devpod-up-checked` は `init-firewall.sh` などのホストで動きうるファイルを起動の前に確かめる。
-
-## 外へ出られないネットワークとプロキシ（EPIC #2957）
+## 外へ出られないネットワークとプロキシ
 
 外への通信の規則を**コンテナの外**に置く。`compose.yml` が 2 つのコンテナを起動する。
 
@@ -285,15 +221,6 @@ app ──(internal: true)── proxy ──(egress)── 外
 中は復号しないので、HTTP のメソッドやパスでは絞らない。許可した宛先（GitHub・npm など誰でも書ける宛先）を使った
 持ち出しは止めない（`.claude/rules/host-handoff.md` の方針）。目的は、まったく知らない宛先に届かないこと。
 
-**一覧を足すとき**: `proxy/allowlist.txt` に名前をそのまま 1 行で足し、`node --test scripts/devcontainer-proxy-config.test.mjs`
-で検査する（重複・ワイルドカード・形。`npm run lint` にも入っている）。何を足すかは、プロキシのログの
-`TCP_DENIED` の行（`docker logs <プロキシのコンテナ> | grep TCP_DENIED`）を見て決める。
-
-**個人の追加**: 共有の checkout には置かない。ホストの `~/.config/smalruby-devcontainer/proxy/allowlist.local`
-（書き方は `allowlist.txt` と同じ）に置く。`compose.yml` がこのディレクトリを、プロキシのコンテナの `/etc/squid/local` にだけ
-read-only で渡す（開発用のコンテナからは見えない・書けない）。ディレクトリやファイルが無ければ追加なしで動く。
-書き方に誤りがあると、プロキシは起動しない（外へは出られないまま）。変えたら `devpod stop` → `bin/devpod-up-checked` で反映する。
-
 **compose での形**（`compose.yml` の `proxy`）:
 `user: proxy`（イメージの既定）・`cap_drop: [ALL]`・`read_only: true`・`security_opt: [no-new-privileges:true]`・
 `tmpfs: [/run/squid]`（利用者 `proxy` が書けるよう uid・gid は 13）。書くのは `/run/squid` だけ（pid・使い捨ての証明書・個人の追加の写し・ログの FIFO）。
@@ -307,27 +234,60 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
   `entrypoint.sh` の標準出力に流す。
 - 私的な IP で拒んだときだけ、squid 5 では接続をすぐに切れず、使い捨ての証明書で誤りのページを出そうとする。
   クライアントは信用しないので失敗し、宛先へは繋がない。
-- `bin/devpod-up-checked` は、`.devcontainer/` のサブディレクトリ（`proxy/`）の中も origin/develop と比べ、
-  知らないファイルがあれば止まる（書きかえられたイメージや一覧がホストの Docker で使われないように）。
+- `bin/devpod-up-checked` は、`.devcontainer/` のサブディレクトリ（`proxy/`）の中と、compose の build が読む
+  リポジトリ直下の `Dockerfile`・`.dockerignore` も origin/develop と比べ、知らないファイルがあれば止まる
+  （書きかえられたイメージや一覧・`privileged` を足した compose がホストの Docker で使われないように）。
+
+### 許可の一覧を足す
+
+| 誰に効かせるか | どこに書くか | 反映のしかた |
+|---|---|---|
+| 全員 | `proxy/allowlist.txt`（共通の一覧。プロキシのイメージに焼き込む） | PR にして develop に入れ、ホスト用の clone を更新してから `devpod stop` → `bin/devpod-up-checked`（イメージを作り直す） |
+| 自分だけ | ホストの `~/.config/smalruby-devcontainer/proxy/allowlist.local`（共有の checkout には置かない） | `devpod stop` → `bin/devpod-up-checked` |
+
+- どちらも、1 行に 1 つの名前をそのまま書く（`#` から行末はコメント）。ワイルドカード・先頭の `.`・IP・CIDR・ポート・URL は書けない。
+- 共通の一覧を変えたら `node --test scripts/devcontainer-proxy-config.test.mjs` で検査する（重複・ワイルドカード・形。`npm run lint` にも入っている）。
+- 個人の一覧は、`compose.yml` がそのディレクトリを**プロキシのコンテナの `/etc/squid/local` にだけ** read-only で渡す
+  （開発用のコンテナからは見えない・書けない）。ディレクトリやファイルが無ければ追加なしで動く。
+  `bin/devpod-up-checked` が起動の前にプロキシと同じ検査をホストで流し、誤りがあれば止まる
+  （検査を通らない一覧では、プロキシは起動しない。外へは出られないまま）。
+- 何を足すかは、下の拒否のログで決める。足すのは使う名前だけにする（広げるほど、止めないものが増える）。
+
+### 拒否のログを見る
+
+プロキシは、拒んだ CONNECT を `TCP_DENIED` の行でコンテナの標準出力に出す。**ホストで**見る（開発用のコンテナからは
+Docker のソケットが無いので見えない）:
+
+```bash
+docker ps --format '{{.Names}}' | grep proxy                 # プロキシのコンテナの名前
+docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED       # 拒んだもの
+docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流しながら見る
+```
+
+- 行の中の `CONNECT <名前>:443` が、拒んだ宛先。一覧に無い名前・443 以外のポート・`http://`・私的な IP に向く名前が出る。
+- SNI が CONNECT の名前と違って切ったものは、`bump=terminate` の行になる。
+- コンテナの中では、拒まれた通信はプロキシに接続を切られてすぐに失敗する（待たされない。curl では
+  `Proxy CONNECT aborted` や `Connection reset by peer`。`http://` は 403）。`npm install` などが失敗したら、まずこのログを見る。
 
 ### 既存コンテナからの移りかた
 
 1. 自分の `devcontainer.json` を、新しい `.example` から作り直す（`build`・`workspaceMount`・`runArgs`・`postStartCommand`・
    named volume の `mounts` が無くなり、`dockerComposeFile` の形になった）。個人のマウントは写し直す。
    ホストの控え（`~/.config/smalruby-devcontainer/devcontainer.json`）も同じにする。
-2. 個人の許可（以前の `firewall-allow.local`）の名前を、`~/.config/smalruby-devcontainer/proxy/allowlist.local` に写す
-   （名前だけ。CIDR は書けない）。
+2. 以前のコンテナの中の firewall の個人の一覧（`.devcontainer/firewall-allow.local`）があれば、その名前を
+   `~/.config/smalruby-devcontainer/proxy/allowlist.local` に写し（名前だけ。CIDR は書けない）、共有の checkout からは消す
+   （残っていると、`bin/devpod-up-checked` が知らないファイルとして止まる）。
 3. `devpod delete` → `bin/devpod-up-checked` で作り直す（1 つのコンテナから compose の形に替わるので、作り直しが要る）。
 
 ### 人間が実機で確かめること（compose の形にしたとき）
 
 コンテナの中からは試せないので、最初に `devpod up` するときに人間が確かめる。
 
-- [ ] `devpod up` が compose の形で通る（features の claude-code・github-cli が入る。以前、compose の形で features の
-      build context が壊れ `COPY entrypoint.sh` が "not found" になったことがある＝下記「なぜ以前は docker-compose を使わなかったか」）
+- [ ] `devpod up` が compose の形で通る（features の claude-code・github-cli が入る。devpod は features の build context を `.devcontainer/` にするので、
+      `compose.yml` の app は Dockerfile の `base` の段で止める＝下記「なぜ以前は docker-compose を使わなかったか」）
 - [ ] named volume（`node_modules` など）がこれまでのものとして見える（`ls /app/node_modules | head`）
 - [ ] ホストの `localhost:8601`（dev server）・`localhost:8787`（autopilot のモニター）に転送される
-- [ ] `env -u SSH_AUTH_SOCK devpod ssh` で入れて、`claude` が動く。Remote Control で別の端末からつながる
+- [ ] `bin/devpod-up-checked --ssh`（または `env -u SSH_AUTH_SOCK devpod ssh`）で入れて、tmux の `work` セッションに入り、`claude` が動く。Remote Control で別の端末からつながる
 - [ ] `devcontainer.json` の `mounts`・`remoteEnv`・`containerEnv` が compose の形でも効く（`~/.gitconfig`・
       `~/.config/smalruby-bot` が read-only で見え、`bin/bot-token --whoami` が通る。`echo "$GH_TOKEN" | head -c 4` が空でない）
 - [ ] `iptables -F` が `Operation not permitted`、`curl --noproxy '*' -m 5 https://example.com` が失敗、
@@ -338,8 +298,34 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
 - [ ] コンテナの中のブラウザ（`tools/autopilot/bin/pw-check`）で `https://preview.smalruby.app/` と stg の API が開け、
       メッシュの wss（`stg.graphql.api.smalruby.app`）がつながる
 - [ ] `dig example.com`・`dig @1.1.1.1 example.com` が失敗する（Docker Engine 26 以降か）
+- [ ] Remote Control で別の端末からつながる。そのあと、プロキシの拒否のログに Anthropic の名前が出ていない
+      （`docker logs <プロキシのコンテナ> 2>&1 | grep TCP_DENIED | grep -Ei 'anthropic|claude'`。出ていたら一覧に足す）
 
-起動のあとにホストから自動で確かめるのは、EPIC #2957 の 3 番目（`bin/devpod-up-checked`）。
+### 起動のあとの確認（コンテナの外から）
+
+`bin/devpod-up-checked` は `devpod up` のあとに **`bin/devcontainer-verify-egress`** を呼び、コンテナの外（ホスト）から
+規則が効いているかを確かめる。**1 つでも外れたら `devpod stop` して止まる**。規則を変えたあと・Docker を上げたあとに、
+ホスト用の clone で `bin/devcontainer-verify-egress [--workspace <共有の checkout>] [--id <workspace の名前>]` と手で流してもよい。
+
+| どこで | 確かめること |
+|---|---|
+| ホスト（`docker inspect`） | 共有の checkout を `/app` にマウントした compose の `app` と、同じプロジェクトの `proxy` が動いている。`app` が `privileged` でなく、`NET_ADMIN`・`NET_RAW` を足しておらず、つながるネットワークがすべて `internal` |
+| `app` の中（`docker exec`） | `iptables -F` が権限の誤り（`Operation not permitted` / `Permission denied`）で失敗する |
+| | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
+| | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
+| | `host.docker.internal` と、`app` のネットワークのゲートウェイ（80・8931 番）に届かない |
+| | プロキシ経由で `https://example.com` は拒まれ（プロキシが接続を切るか 403）、`https://api.github.com/zen` は通る |
+| | `SSH_AUTH_SOCK` が無く、`ssh-add -l` が何も返さない。`/tmp` に生きているエージェントのソケットが無い |
+| `devpod ssh`（`--id` のとき） | ホストのエージェントを渡さない形（`SSH_AUTH_SOCK` を外し、`--agent-forwarding=false`）で入ったシェルに、SSH のエージェントが無い（コンテナの側がソケットを持ちこんでいない） |
+
+- devpod は既定で SSH のエージェントを転送するので、確かめるときもホストのエージェントは渡さない
+  （渡して確かめると、確かめるつもりでホストの鍵をコンテナに渡してしまう）。ふだん入るときも `env -u SSH_AUTH_SOCK devpod ssh` で入る。
+- `app` の中で流すスクリプト（`.devcontainer/verify-egress.sh`）は、**ホスト用の clone のもの**を標準入力で渡す。
+  共有の checkout のものはコンテナから書きかえられるので使わない。
+- 「届かない」は、名前を引けない・つながらない・時間切れ（curl の 6・7・28）。断られた（refused）もつながらなかったものとして扱う。
+  TLS の誤りや空の応答など、それ以外の失敗は「つながった印」として NG にする。
+- 自動では確かめられないので、最後に人間が確かめることを出す: **Remote Control で別の端末からつながること**と、
+  そのあと**プロキシの拒否のログ（`TCP_DENIED`）に Anthropic の名前が出ていないこと**（出ていたら `proxy/allowlist.txt` に足す）。
 
 ## Playwright MCP (devpod 内外どちらでも動く headless 構成)
 
@@ -369,7 +355,7 @@ read-only で渡す（開発用のコンテナからは見えない・書けな�
 ### ラッパーが何をするか
 
 `tools/mcp/playwright-mcp.mjs` は、**リポジトリの `playwright`（root `node_modules`）が
-イメージビルド時（firewall 適用前）に既に導入済みの chromium** の実行ファイルパスを
+イメージビルド時（外への通信を絞る前）に既に導入済みの chromium** の実行ファイルパスを
 `require('playwright').chromium.executablePath()` で解決し、それを
 `@playwright/mcp` に `--executable-path <path> --headless` で渡す。
 
@@ -401,12 +387,22 @@ claude mcp add --scope local --transport http playwright http://localhost:8931/m
 # /mcp で Reconnect
 ```
 
-サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
-docker のゲートウェイ（`host.docker.internal`）は firewall で開けない（コンテナからホストへの道を増やさないため）。
+**人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
+開発用のコンテナは外へ出られないネットワークにいるので、docker のゲートウェイ・`host.docker.internal` からホストには届かない
+（コンテナからホストへの道を増やさない）。worker の MCP の設定（committed の `.mcp.json`）には入れない。
 スクリプトはサーバーが答えるのを待ってから、シェルを開かない `devpod ssh -R`（SSH エージェントを渡さない・
 devpod のサービスを起動しない）でトンネルを張り、切れたら 5 秒ごとに張り直す。サーバーの出力は
 `$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
 `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
+
+**起動していないときは、コンテナから届かない**:
+
+- コンテナの `localhost:8931` は、スクリプトのトンネルがあるあいだだけ開く。スクリプトを止めると、
+  `curl -s -m 5 localhost:8931/mcp` は `connection refused`（終了コード 7）で失敗する。
+- ホストへの別の道（`host.docker.internal`・`app` のネットワークのゲートウェイの 8931 番）に届かないことは、
+  起動のたびに `bin/devcontainer-verify-egress` が確かめる（届けば NG で止まる。下記「起動のあとの確認」）。
+- スクリプトを止めたまま、local scope の `playwright` を残していると、Claude Code の `/mcp` で接続できない表示になる
+  （届かないのが正しい）。使い終わったら `claude mcp remove --scope local playwright` で消してよい。
 
 `--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
 ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
@@ -486,7 +482,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
-| `~/.claude/settings.json` | 同上 (ro) | Claude Code グローバル設定 (host で編集、container は読むだけ) |
+| `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない) |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
@@ -514,6 +510,16 @@ devcontainer rebuild で消えるが、再ログインは数十秒で済む。
 加えて **`DISABLE_AUTOUPDATER=1`** を `containerEnv` に設定済み。container 内
 Claude は自動アップデートしない。version 固定は IDE 側で features が install する
 最新版を build 時に決め打ちする扱い。
+
+利用の計測も送らない（`containerEnv` の **`DISABLE_TELEMETRY=1`**（Claude Code）・**`GH_TELEMETRY=0`**（gh））。
+宛先（datadoghq・`cafe.github.com`）は外への通信を絞るプロキシの許可の一覧に無く、送ると拒否のログが埋まる。
+devpod の計測（`analytics.loft.rocks`）は、ホストの devpod の設定（`devpod context set-options -o TELEMETRY=false`）と、
+コンテナの中の agent 用の **`DEVPOD_DISABLE_TELEMETRY=true`** の両方で止める（ホストの設定はコンテナの中の agent に届かない）。
+infra の worker が `cdk synth` を流すときの CDK の CLI の計測は **`CDK_DISABLE_CLI_TELEMETRY=true`** で、お知らせの取得
+（`cli.cdk.dev-tools.aws.dev`）は `post-create.sh` が書く `~/.cdk.json`（`notices: false`）で止める。
+herdr（autopilot の worker の端末）の版の確認とエージェントの判定の取得（`herdr.dev`）は、`post-create.sh` が書く
+`~/.config/herdr/config.toml`（`[update]` の `version_check`・`manifest_check` を `false`）で止める。
+`containerEnv` は**コンテナを作り直さないと効かない**（`devpod stop` → `devpod up` では入らない。`devpod delete` → `bin/devpod-up-checked`）。
 
 **マウントしないもの (全員)**: `~/.ssh`, `~/.aws`, `~/Documents`, `~/Downloads`,
 `~/Desktop`, `~/Library`, 他案件ディレクトリ、**`~/.claude/projects/`,
@@ -592,12 +598,21 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 ## なぜ以前は docker-compose を使わなかったか
 
 > いまは、外への規則をコンテナの外に置くために compose の形（`compose.yml`）に戻した（EPIC #2957）。下の 1〜3 への手当て:
-> 1 は人間が実機で確かめる（上記「人間が実機で確かめること」）。2 は `app` が ports を公開しないので起きない。
+> 1 は原因が分かったので、`compose.yml` の app を Dockerfile の `base` の段で止めて避ける（下の 1 の説明）。2 は `app` が ports を公開しないので起きない。
 > 3 は `compose.yml` を共通にし、個人の差は `devcontainer.json`（`mounts` など）に置く。
 
 過去のリビジョンでは `dockerComposeFile` 形式で `app` サービスを共有していたが、以下の問題があり Dockerfile-only に移行した:
 
-1. **devpod での features 失敗**: `dockerComposeFile` + `features` の組み合わせで devpod が Dockerfile-with-features の build context を壊し、`COPY entrypoint.sh` が "not found" で失敗
+1. **devpod での features 失敗**: `dockerComposeFile` + `features` の組み合わせで devpod が Dockerfile-with-features の build context を壊し、`COPY entrypoint.sh` が "not found" で失敗。
+   原因: devpod は features を足した Dockerfile の build context を、compose のサービスの `build.context` ではなく、
+   `devcontainer.json` の `context`（`build.context`）から決め、どちらも無ければ `devcontainer.json` のあるディレクトリ（`.devcontainer/`）にする
+   （devpod の `GetContextPath` と `extendedDockerComposeBuild`）。`dockerFile`・`build.dockerfile` を書くと Dockerfile の形と見なされるので、
+   `devcontainer.json` に `"context": ".."` を書けばリポジトリ直下にできるが、`.dockerignore` が無いので、build のたびに
+   リポジトリ全体（`.env`・`notes/`・`tmp/` を含む）を builder に送ることになる。そこで、Dockerfile の `COPY entrypoint.sh` を
+   最後の段（`app`）に分け、`compose.yml` の app は `target: base` でその手前で止める（compose の形は entrypoint を上書きするので
+   entrypoint.sh は要らない。`docker compose run app` の旧ワークフローは最後の段を使うので変わらない）。
+   **`base` の段では、リポジトリのファイルを COPY・ADD しない**（`scripts/devcontainer-proxy-config.test.mjs` が見張る）。
+   公式の devcontainer CLI は、もとの context を残したまま features を別の名前付きの context で渡すので、これは devpod だけの動き
 2. **port 衝突**: 通常 `docker compose up app` と devcontainer 用 compose が同時に host port 8601 を取り合い、後発の network attach が失敗 → DNS 孤立
 3. **個人別の override 困難**: compose の override 構文 (`docker-compose.local.yml`) は便利だが、devcontainer.json 自体の個人別カスタマイズには使えない
 

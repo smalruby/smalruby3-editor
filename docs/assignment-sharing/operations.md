@@ -22,9 +22,9 @@ cd infra/smalruby-classroom
 ls -la .env            # -> .env.stg または .env.prod
 
 # AWS クレデンシャル（ホストで SSO。本番のデータはホストで扱い、コンテナでは AWS にログインしない）
-aws sso login --sso-session smalruby --use-device-code   # 失効時のみ
-export AWS_PROFILE=smalruby AWS_REGION=ap-northeast-1
-eval "$(aws configure export-credentials --profile smalruby --format env)"
+aws sso login --sso-session admin --use-device-code   # 失効時のみ
+export AWS_PROFILE=admin AWS_REGION=ap-northeast-1
+eval "$(aws configure export-credentials --profile admin --format env)"
 ```
 
 ## 通報対応フロー

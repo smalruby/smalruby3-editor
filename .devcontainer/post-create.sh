@@ -13,6 +13,35 @@ set -euo pipefail
 
 cd /app
 
+# ----- Claude Code の設定のシード -----
+# devcontainer.json の個人のマウントで、ホストの ~/.claude/settings.json を
+# /root/.claude/settings.host.json に read-only で持ち込んだときだけ、書き込める
+# /root/.claude/settings.json へ写す (コンテナで /model などを変えられるように)。
+# すでにあるときは写さない (コンテナでの変更を残す。作り直すと、またホストから写る)。
+CLAUDE_SETTINGS_HOST="${HOME}/.claude/settings.host.json"
+CLAUDE_SETTINGS="${HOME}/.claude/settings.json"
+if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
+    cp "${CLAUDE_SETTINGS_HOST}" "${CLAUDE_SETTINGS}"
+    echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
+fi
+
+# ----- 外へ出ない設定 (herdr・CDK) -----
+# 外への通信を絞るプロキシで拒まれる取得を、送る側で止める。すでにあるときは書きかえない。
+# - herdr (autopilot の worker の端末): 新しい版の確認 (herdr.dev/latest.json) と
+#   エージェントの判定の取得 (herdr.dev/agent-detection)。
+# - CDK の CLI (infra の cdk synth): お知らせの取得 (cli.cdk.dev-tools.aws.dev)。
+#   計測は containerEnv の CDK_DISABLE_CLI_TELEMETRY で止める。
+HERDR_CONFIG="${HOME}/.config/herdr/config.toml"
+if [ ! -f "${HERDR_CONFIG}" ]; then
+    mkdir -p "$(dirname "${HERDR_CONFIG}")"
+    printf '[update]\nversion_check = false\nmanifest_check = false\n' > "${HERDR_CONFIG}"
+    echo "post-create: wrote ${HERDR_CONFIG}"
+fi
+if [ ! -f "${HOME}/.cdk.json" ]; then
+    printf '{ "notices": false }\n' > "${HOME}/.cdk.json"
+    echo "post-create: wrote ${HOME}/.cdk.json"
+fi
+
 # ----- tmux セットアップ -----
 # .devcontainer/tmux.conf を ~/.tmux.conf にインストールし、
 # tpm (TMUX Plugin Manager) とプラグインをセットアップする。
@@ -45,19 +74,24 @@ fi
 
 
 # ----- SSH ログイン時の tmux 自動アタッチ -----
-# SSH_TTY が set されている（対話ログイン）ときだけ tmux に入る。
-# `devpod ssh -- command` のような非対話実行には干渉しない。
+# 端末のある対話ログインのときだけ、tmux の work セッションに入る（無ければ作る）。
+# devpod ssh は SSH_TTY を設定しないので、親が devpod の ssh-server かでも見る。
+# `devpod ssh --command ...` のような端末の無い実行や、autopilot の worker の端末
+# （親が ssh-server ではない）には干渉しない。bin/devpod-up-checked --ssh は、
+# この tmux に付いているクライアントの数で「すでに入っているか」を見る。
+# 古い形の設定が残っていれば、消してから書き直す。
 BASH_PROFILE="${HOME}/.bash_profile"
-TMUX_AUTO_ATTACH='
-# Auto-attach to tmux on interactive SSH login (devpod devcontainer)
-if [[ -z "${TMUX:-}" ]] && command -v tmux &>/dev/null && [[ -n "${SSH_TTY:-}" ]]; then
+TMUX_AUTO_ATTACH='# Auto-attach to tmux on interactive SSH login (devpod devcontainer)
+if [[ -z "${TMUX:-}" ]] && command -v tmux &>/dev/null && [[ -t 0 && -t 1 ]] \
+    && { [[ -n "${SSH_TTY:-}" ]] || ps -o args= -p "${PPID}" 2>/dev/null | grep -q "devpod helper ssh-server"; }; then
     exec tmux new-session -A -s work
 fi'
 
-if ! grep -q 'tmux new-session' "${BASH_PROFILE}" 2>/dev/null; then
-    echo "${TMUX_AUTO_ATTACH}" >> "${BASH_PROFILE}"
-    echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
+if [[ -f "${BASH_PROFILE}" ]]; then
+    sed -i '/^# Auto-attach to tmux on interactive SSH login (devpod devcontainer)$/,/^fi$/d' "${BASH_PROFILE}"
 fi
+printf '%s\n' "${TMUX_AUTO_ATTACH}" >> "${BASH_PROFILE}"
+echo "post-create: tmux auto-attach configured in ${BASH_PROFILE}"
 
 # ----- git クレデンシャル -----
 # コンテナには人間の書きこみの権限を置かない。push は Bot (bin/bot-git が自分のヘルパーを
@@ -91,6 +125,15 @@ fi
 
 GIT_COMMON_ABS=$(cd "${GIT_COMMON_DIR}" && pwd)
 GIT_DIR_ABS=$(cd "${GIT_DIR}" && pwd)
+
+# コミットのフックは .githooks/ にある (node だけで動く。husky も node_modules も要らない)。
+# core.hooksPath は main と全 worktree の共有の設定なので、値が違うときだけ書く。
+# npm install の prepare (`husky install`) が .husky に戻さないよう、compose.yml で HUSKY=0 にしている。
+current_hooks_path=$(git config --get core.hooksPath || true)
+if [[ "${current_hooks_path}" != ".githooks" ]]; then
+    git config core.hooksPath .githooks
+    echo "post-create: core.hooksPath=.githooks (was: ${current_hooks_path:-<unset>})"
+fi
 
 if [[ "${GIT_COMMON_ABS}" == "${GIT_DIR_ABS}" ]]; then
     echo "post-create: main checkout detected, no worktree setup needed"

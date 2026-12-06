@@ -136,6 +136,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 - **再利用/簡潔性/効率** — 重複・不要な複雑さ・明らかな非効率
 - テスト不足（直接の関連テストがあるか）、ドキュメント/DoD の整合、prettier 対象一覧の更新漏れ
 - 「動くが脆い/将来壊れる」設計の指摘
+- **upstream の方針変更の ADR**: diff が upstream のしくみ・ファイル・依存・設定を替える・外す・使わなくするのに、
+  同じ PR に `- Upstream:` の行の付いた ADR（`docs/adr/`）が無ければ **[Must]**
+  （`.claude/rules/working-practices.md`。マーカーで囲んで機能を足すだけのものは対象外）。
 - **翻訳カタログの揃い**: diff で追加された翻訳キー（`packages/scratch-gui/src/locales/`）が
   `en.js` / `ja.js` / `ja-Hira.js` の **3 ファイルすべて**にあるか。1 つでも欠けていれば **[Must]**
   （特に `en.js` は「`defaultMessage` があるから不要」と漏れやすい）。
