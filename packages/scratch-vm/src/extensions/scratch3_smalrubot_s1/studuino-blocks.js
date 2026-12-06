@@ -94,16 +94,45 @@ const portsForPart = (settings, part) => PORT_NAMES.filter((port) => settings.po
 /**
  * [ポート] のメニューの項目（「光センサー (A6)」の形）。割り当てが無いときも Blockly のメニューが
  * 空にならないよう、空の値の項目を 1 つ返す（その値のブロックは構文木の生成で使えないブロックになる）。
+ * 作品の中で、割り当てていないポートを指すその部品のブロック（通常モードの決まったポートに無いもの・
+ * 設定を変えたあとに残ったもの）があれば、そのポートも足す。足さないと Blockly が値のポート名だけを出し、
+ * 部品の名前が消える（#3153）。
  * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @param {string} part - 部品の内部の名前
  * @param {Function} formatMessage - 文言の関数
+ * @param {string[]} [usedPorts] - 作品の中でその部品のブロックが指しているポート
  * @returns {Array<{text: string, value: string}>} メニューの項目
  */
-const portMenuItems = (settings, part, formatMessage) => {
+const portMenuItems = (settings, part, formatMessage, usedPorts = []) => {
     const label = formatMessage(PART_LABELS[part]);
-    const ports = portsForPart(settings, part);
+    const assigned = portsForPart(settings, part);
+    const extra = PORT_NAMES.filter((port) => !assigned.includes(port) && usedPorts.includes(port));
+    const ports = [...assigned, ...extra];
     if (ports.length === 0) return [{ text: label, value: '' }];
     return ports.map((port) => ({ text: `${label} (${port})`, value: port }));
+};
+
+/**
+ * 作品の中で、その部品のブロックが [ポート] に指しているポート。
+ * @param {object} runtime - VM の runtime
+ * @param {string} part - 部品の内部の名前
+ * @returns {string[]} ポート名（重なりなし）
+ */
+const usedPortsForPart = (runtime, part) => {
+    const opcodes = STUDUINO_PART_BLOCKS.filter((b) => b.part === part && !b.noPort).map(
+        (b) => `smalrubotS1_${b.opcode}`,
+    );
+    const ports = new Set();
+    (runtime.targets || [])
+        .filter((target) => target.isOriginal)
+        .forEach((target) => {
+            Object.values(target.blocks._blocks).forEach((block) => {
+                if (!opcodes.includes(block.opcode)) return;
+                const field = block.fields && block.fields.PORT;
+                if (field && typeof field.value === 'string') ports.add(field.value);
+            });
+        });
+    return [...ports];
 };
 
 /**
@@ -288,7 +317,12 @@ const makeMethods = (getFormatMessage) => {
     const methods = {};
     Object.entries(PORT_MENU_BY_PART).forEach(([part, name]) => {
         methods[name] = function () {
-            return portMenuItems(getActiveStuduinoSettings(this.runtime), part, getFormatMessage());
+            return portMenuItems(
+                getActiveStuduinoSettings(this.runtime),
+                part,
+                getFormatMessage(),
+                usedPortsForPart(this.runtime, part),
+            );
         };
     });
     STUDUINO_PART_BLOCKS.forEach((b) => {
@@ -314,6 +348,7 @@ module.exports = {
     DEFAULTS,
     portsForPart,
     portMenuItems,
+    usedPortsForPart,
     paletteBlocks,
     blockInfos,
     menuInfos,
