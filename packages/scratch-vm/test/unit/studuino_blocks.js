@@ -228,6 +228,42 @@ test('paletteBlocks: 割り当てた部品のブロックだけ・予約のブ�
     t.end();
 });
 
+test('[ポート] のメニューに、割り当てていないが作品で使っているポートも部品の名前つきで足す（#3153）', (t) => {
+    const settings = normalizeSettings({ version: 1, mode: 'studuino', ports: { A0: 'buzzer' } });
+    t.same(studuinoBlocks.portMenuItems(settings, 'buzzer', formatMessage, ['A3', 'A0']), [
+        { text: 'buzzer (A0)', value: 'A0' },
+        { text: 'buzzer (A3)', value: 'A3' },
+    ]);
+    const none = normalizeSettings({ version: 1, ports: {} });
+    t.same(studuinoBlocks.portMenuItems(none, 'buzzer', formatMessage, ['A3']), [
+        { text: 'buzzer (A3)', value: 'A3' },
+    ]);
+    const runtime = {
+        targets: [
+            {
+                isOriginal: true,
+                blocks: {
+                    _blocks: {
+                        a: {
+                            opcode: 'smalrubotS1_studuinoBuzzerOn',
+                            fields: { PORT: { name: 'PORT', value: 'A3' } },
+                        },
+                        b: {
+                            opcode: 'smalrubotS1_studuinoBuzzerOff',
+                            fields: { PORT: { name: 'PORT', value: 'A3' } },
+                        },
+                        c: { opcode: 'smalrubotS1_studuinoLed', fields: { PORT: { name: 'PORT', value: 'A1' } } },
+                    },
+                },
+            },
+            { isOriginal: false, blocks: { _blocks: {} } },
+        ],
+    };
+    t.same(studuinoBlocks.usedPortsForPart(runtime, 'buzzer'), ['A3']);
+    t.same(studuinoBlocks.usedPortsForPart(runtime, 'led'), ['A1']);
+    t.end();
+});
+
 test('つないだ実機（通常モード）: 部品のブロックの速さ（%）は 0〜255 に変えて送る（#3033 R8）', (t) => {
     const StuduinoPartsDevice = require('../../src/extensions/scratch3_smalrubot_s1/studuino-parts-device');
     const { speedToPower } = require('../../src/extensions/scratch3_smalrubot_s1/studuino-mode-practice');
