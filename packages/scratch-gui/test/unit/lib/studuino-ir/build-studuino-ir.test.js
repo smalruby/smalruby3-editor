@@ -199,10 +199,19 @@ describe('buildStuduinoIr: 全体の形', () => {
                                 {
                                     op: 'dc_motor_speed',
                                     port: 'M1',
+                                    // 速さは %。IR には 0〜255 に変える式（× 2.55）で入れる
                                     speed: {
                                         op: '*',
-                                        a: { num: 2 },
-                                        b: { op: '-', a: { num: 100 }, b: { op: '+', a: { num: 1 }, b: { num: 2 } } },
+                                        a: {
+                                            op: '*',
+                                            a: { num: 2 },
+                                            b: {
+                                                op: '-',
+                                                a: { num: 100 },
+                                                b: { op: '+', a: { num: 1 }, b: { num: 2 } },
+                                            },
+                                        },
+                                        b: { num: 2.55 },
                                     },
                                 },
                                 { op: 'dc_motor_dir', port: 'M1', dir: 'normal' },
@@ -467,6 +476,21 @@ describe('buildStuduinoIr: 文と式の表', () => {
                 }),
             [{ op: 'buzzer_on', port: 'A1', pitch: { num: 262 } }],
         ],
+        ...[
+            [100, 255],
+            [50, 128],
+            [0, 0],
+            [150, 255],
+            [-5, 0],
+        ].map(([percent, power]) => [
+            `DC モーターの速さ ${percent} % は ${power}（0〜255）`,
+            (ws) =>
+                ws.add('smalrubotS1_studuinoDcMotorSpeed', {
+                    fields: { PORT: 'M1' },
+                    inputs: { SPEED: ws.num(String(percent)) },
+                }),
+            [{ op: 'dc_motor_speed', port: 'M1', speed: { num: power } }],
+        ]),
     ])('%s', (_name, make, expected) => {
         const ws = workspace();
         ws.script(make(ws));

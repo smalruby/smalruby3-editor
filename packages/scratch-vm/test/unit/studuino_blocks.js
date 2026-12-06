@@ -67,10 +67,10 @@ test('getInfo: docs の 16 個の部品のブロックがあり、割り当て�
     t.end();
 });
 
-test('getInfo: 入出力の設定を変えると、出す部品のブロックとポートの既定が変わる', (t) => {
+test('getInfo: Studuino モードで入出力の設定を変えると、出す部品のブロックとポートの既定が変わる', (t) => {
     const runtime = createRuntime();
     const ext = new SmalrubotS1Blocks(runtime);
-    setStuduinoSettings(runtime, { mode: 'normal', ports: { A3: 'buzzer', A1: 'buzzer' } });
+    setStuduinoSettings(runtime, { mode: 'studuino', ports: { A3: 'buzzer', A1: 'buzzer' } });
     const blocks = ext.getInfo().blocks.filter((b) => OPCODES.includes(b.opcode));
     t.same(
         blocks.filter((b) => !b.hideFromPalette).map((b) => b.opcode),
@@ -78,10 +78,25 @@ test('getInfo: 入出力の設定を変えると、出す部品のブロック�
     );
     t.equal(blocks.find((b) => b.opcode === 'studuinoBuzzerOn').arguments.PORT.defaultValue, 'A1');
     // 何も割り当てていなければ区切りも出さない
-    setStuduinoSettings(runtime, { mode: 'normal', ports: {} });
+    setStuduinoSettings(runtime, { mode: 'studuino', ports: {} });
     const info = ext.getInfo();
     t.notOk(info.blocks.includes('---'));
     t.ok(info.blocks.filter((b) => OPCODES.includes(b.opcode)).every((b) => b.hideFromPalette));
+    t.end();
+});
+
+test('getInfo: 通常モードは、入出力の設定を変えても決まったポート（ロボットカーの配線）のブロックを出す', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, { mode: 'normal', ports: { A3: 'buzzer', A1: 'buzzer' } });
+    const blocks = ext.getInfo().blocks.filter((b) => OPCODES.includes(b.opcode));
+    const hidden = blocks.filter((b) => b.hideFromPalette).map((b) => b.opcode);
+    t.same(hidden, ['studuinoBuzzerOn', 'studuinoBuzzerOff', 'studuinoTemperatureSensor', 'studuinoButtonPressed']);
+    t.equal(blocks.find((b) => b.opcode === 'studuinoLed').arguments.PORT.defaultValue, 'A0');
+    t.same(ext.studuinoLedPorts(), [
+        { text: 'LED (A0)', value: 'A0' },
+        { text: 'LED (A1)', value: 'A1' },
+    ]);
     t.end();
 });
 
@@ -133,8 +148,10 @@ test('ポートのメニュー: 割り当てたポートだけを「部品 (ポ�
     t.end();
 });
 
-test('ブラウザでは練習用の基板を動かす（はじめは 0 / 偽）', (t) => {
-    const ext = new SmalrubotS1Blocks(createRuntime());
+test('Studuino モードのブラウザでは、Studuino モードの練習用の基板を動かす（はじめは 0 / 偽）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    setStuduinoSettings(runtime, { mode: 'studuino', ports: normalizeSettings(null).ports });
     // 既定の配線: A6 = 光センサー・A2 = タッチセンサー・A0 = LED
     t.equal(ext.studuinoLightSensor({ PORT: 'A6' }), 0);
     t.equal(ext.studuinoTouchSensorPressed({ PORT: 'A2' }), false);
@@ -147,6 +164,40 @@ test('ブラウザでは練習用の基板を動かす（はじめは 0 / 偽）
     t.equal(ext.studuinoTouchSensorPressed({ PORT: 'A2' }), true);
     t.equal(ext.studuinoServoReserve({ PORT: 'D9', ANGLE: 90 }), undefined);
     t.equal(ext.studuinoServoMoveReservedIn({ SECS: 1 }), undefined);
+    t.end();
+});
+
+test('通常モードのブラウザでは、部品のブロックを通常の練習用の基板に写す（#3033 R9）', (t) => {
+    const runtime = createRuntime();
+    const ext = new SmalrubotS1Blocks(runtime);
+    const state = () => ext.getPracticeBoardState();
+    // LED
+    ext.studuinoLed({ PORT: 'A0', STATE: 'on' });
+    t.equal(state().leds.A0, true);
+    // DC モーター: 速さは %。回っているあいだに速さを変えると、すぐ変わる
+    ext.studuinoDcMotorSpeed({ PORT: 'M1', SPEED: 80 });
+    ext.studuinoDcMotorDirection({ PORT: 'M1', DIRECTION: 'reverse' });
+    t.same(state().motors.M1, { direction: 'reverse', speed: 80 });
+    ext.studuinoDcMotorSpeed({ PORT: 'M1', SPEED: 30 });
+    t.equal(state().motors.M1.speed, 30);
+    ext.studuinoDcMotorStop({ PORT: 'M1', MODE: 'brake' });
+    t.equal(state().motors.M1.direction, 'stop');
+    // アーム（D10）は通常のブロックのアームと同じ角度
+    ext.studuinoServo({ PORT: 'D10', ANGLE: 45 });
+    t.equal(ext.practiceBoard.armDegree, 45);
+    // センサー: 通常の基板の値を読む。タッチは 0 = 押した
+    ext.setPracticeSensorValue('A6', 512);
+    t.equal(ext.studuinoLightSensor({ PORT: 'A6' }), 512);
+    ext.setPracticeSensorValue('A2', 1);
+    t.equal(ext.studuinoTouchSensorPressed({ PORT: 'A2' }), false);
+    ext.setPracticeSensorValue('A2', 0);
+    t.equal(ext.studuinoTouchSensorPressed({ PORT: 'A2' }), true);
+    // 通常の基板に無い部品・ポートは何もしない
+    t.equal(ext.studuinoServo({ PORT: 'D9', ANGLE: 10 }), undefined);
+    t.equal(ext.studuinoLed({ PORT: 'A3', STATE: 'on' }), undefined);
+    t.notOk(Object.prototype.hasOwnProperty.call(state().leds, 'A3'));
+    // Studuino モードの練習用の基板は動かさない
+    t.notOk(ext.getStuduinoPracticeState().ports.find((p) => p.port === 'A0').on);
     t.end();
 });
 
@@ -175,4 +226,37 @@ test('paletteBlocks: 割り当てた部品のブロックだけ・予約のブ�
     t.same(studuinoBlocks.paletteBlocks(normalizeSettings({ version: 1, ports: {} })), []);
     t.same(studuinoBlocks.portMenuItems(one, 'led', formatMessage), [{ text: 'LED (A0)', value: 'A0' }]);
     t.end();
+});
+
+test('つないだ実機（通常モード）: 部品のブロックの速さ（%）は 0〜255 に変えて送る（#3033 R8）', (t) => {
+    const StuduinoPartsDevice = require('../../src/extensions/scratch3_smalrubot_s1/studuino-parts-device');
+    const { speedToPower } = require('../../src/extensions/scratch3_smalrubot_s1/studuino-mode-practice');
+    const calls = [];
+    const smalrubot = {
+        connectCount: 0,
+        layout: { servo: 'D10' },
+        writeCommand: (...args) => {
+            calls.push(args);
+            return Promise.resolve();
+        },
+    };
+    const runtime = createRuntime();
+    // 通常モードは、設定で M1 を外していても決まったポートで動かす
+    setStuduinoSettings(runtime, { mode: 'normal', ports: { A3: 'led' } });
+    const device = new StuduinoPartsDevice(smalrubot, runtime);
+    return device
+        .dcMotorSpeed('M1', 100)
+        .then(() => device.dcMotorSpeed('M1', 50))
+        .then(() => device.dcMotorSpeed('M1', 150))
+        .then(() => device.led('A3', 'on'))
+        .then(() => {
+            t.same(
+                calls.map((c) => c[2]),
+                [255, 128, 255],
+            );
+            t.equal(speedToPower(0), 0);
+            t.equal(speedToPower('x'), 0);
+            t.equal(speedToPower(-10), 0);
+            t.end();
+        });
 });
