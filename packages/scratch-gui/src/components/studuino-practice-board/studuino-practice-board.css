@@ -163,9 +163,15 @@
     outline: 2px solid $extensions-primary;
 }
 
+/*
+    押しているあいだは、色を濃くして押しこまれた形（内側の影）にする。押しているかはこの見た目と aria-pressed で伝え、
+    状態の文は出さない（文の幅が変わってパネルの行が動くため・#3102）。枠の太さ・余白は変えず、ボタンの大きさを保つ
+*/
 .touch-down {
+    border-color: $extensions-tertiary;
     background-color: $extensions-primary;
     color: $ui-white;
+    box-shadow: inset 0 0.125rem 0.25rem $ui-black-transparent;
 }
 
 /*

@@ -372,6 +372,25 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
         expect(ext.setStuduinoPracticeInput).toHaveBeenLastCalledWith('A2', false);
     });
 
+    // 押した・押していないの文を出すと、文の幅が変わってパネルの行が動く（#3102）。
+    // 押しているかはボタンの見た目と aria-pressed で伝え、行の中身は押す前と押したあとで変えない
+    test('pressing a touch sensor or a button changes only the button, not the text of the row (#3102)', () => {
+        const { vm } = makeStuduinoVm();
+        renderContainer({ vm, studuinoMode: true });
+        const press = screen.getByTestId('studuino-mode-practice-board-press-A2');
+        const row = press.parentElement;
+        expect(screen.queryByTestId('studuino-mode-practice-board-value-A2')).toBeNull();
+        expect(press).toHaveAttribute('aria-pressed', 'false');
+        const before = row.textContent;
+        fireEvent.pointerDown(press);
+        expect(press).toHaveAttribute('aria-pressed', 'true');
+        expect(row.textContent).toBe(before);
+        expect(row).not.toHaveTextContent(/pressed/);
+        fireEvent.pointerUp(press);
+        expect(press).toHaveAttribute('aria-pressed', 'false');
+        expect(row.textContent).toBe(before);
+    });
+
     test('[Try the flag script] converts the Ruby code and runs the flag scripts', async () => {
         const { vm } = makeStuduinoVm();
         const apply = jest.fn(() => Promise.resolve());
@@ -406,7 +425,7 @@ describe('StuduinoPracticeBoard container in the Studuino mode', () => {
 
     test('every Studuino mode panel message is in en, ja and ja-Hira', () => {
         const keys = Object.keys(en).filter((key) => key.startsWith('gui.studuinoModePracticeBoard.'));
-        expect(keys.length).toBeGreaterThan(20);
+        expect(keys.length).toBeGreaterThan(18);
         keys.forEach((key) => {
             expect(ja[key]).toEqual(expect.any(String));
             expect(jaHira[key]).toEqual(expect.any(String));

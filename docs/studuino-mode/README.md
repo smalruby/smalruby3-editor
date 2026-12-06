@@ -904,6 +904,8 @@ Content-Type: application/json
   （書きこみはしない）。止めるのはステージの停止（書きこみの中断と同じボタン）。
 - **センサー**: 光・音・赤外線センサー（フォトリフレクタ）・温度はスライダー（0〜1023）、タッチセンサー・ボタンは
   ［押す］を押しているあいだ「押した」（値のブロックは真）。はじめは 0・押していない。
+  押しているかは［押す］の見た目（押しているあいだは濃い色で押しこまれた形）と `aria-pressed` で伝え、
+  「押した / 押していない」の文は出さない（文の幅が変わって、パネルの行が押すたびに動くため）。
 - **仕事を行う部分**: LED のオン/オフ、DC モーターの向き（正転・逆転・ブレーキ・惰性）と速さ（ライブラリの 0〜255）、
   サーボモーターの角度（はじめは 90 度。予約があれば「予約 n°」も出す）、ブザーの音の高さ。
 - **値は Studuino IR の決まりに合わせる**（範囲に収めてから四捨五入）: DC モーターの速さ 0〜255、サーボ 0〜180 度、
@@ -942,8 +944,8 @@ Content-Type: application/json
 | `studuino-mode-practice-board-motor-<ポート>-icon` | DC モーターの絵（`data-icon` は `normal` / `reverse` / `stop`） |
 | `studuino-mode-practice-board-led-<ポート>-icon` | LED の絵（`data-lit` は `true` / `false`） |
 | `studuino-mode-practice-board-buzzer-<ポート>-icon` | ブザーの絵（`data-lit` は `true` / `false`） |
-| `studuino-mode-practice-board-press-<ポート>` | タッチセンサー・ボタンの［押す］ |
-| `studuino-mode-practice-board-value-<ポート>` | センサーの値 |
+| `studuino-mode-practice-board-press-<ポート>` | タッチセンサー・ボタンの［押す］（`aria-pressed` が押しているか） |
+| `studuino-mode-practice-board-value-<ポート>` | スライダーのセンサーの値（タッチセンサー・ボタンには無い） |
 | `studuino-mode-practice-board-part-<ポート>` | 仕事を行う部分の行（`data-state`） |
 | `studuino-mode-practice-board-empty` | 部品が無いときの案内 |
 

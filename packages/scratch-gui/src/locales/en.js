@@ -1905,8 +1905,6 @@ export default {
     'gui.studuinoModePracticeBoard.outputsHeading': 'Parts that do work',
     'gui.studuinoModePracticeBoard.partWithPort': '{part} ({port})',
     'gui.studuinoModePracticeBoard.press': 'Press',
-    'gui.studuinoModePracticeBoard.pressed': 'pressed',
-    'gui.studuinoModePracticeBoard.released': 'not pressed',
     'gui.studuinoModePracticeBoard.on': 'on',
     'gui.studuinoModePracticeBoard.off': 'off',
     'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}',
