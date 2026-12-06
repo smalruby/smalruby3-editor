@@ -35,4 +35,37 @@ describe('SmalrubotS1ErrorStep component', () => {
         fireEvent.click(getByTestId('smalrubot-s1-error-back'));
         expect(onBackToInitial).toHaveBeenCalledTimes(1);
     });
+
+    test('shows the hint to ask a teacher when it fails many times', () => {
+        const { getByTestId } = renderWithIntl(<SmalrubotS1ErrorStep {...defaultProps()} />);
+        expect(getByTestId('smalrubot-s1-error-teacher')).toHaveTextContent(/teacher/i);
+        expect(getByTestId('smalrubot-s1-error-teacher')).toHaveTextContent(/firmware/i);
+    });
+
+    test('places the teacher hint below the activity area, not beside the message', () => {
+        // The activity area is a fixed-height row; a second child there sits beside the message
+        const { container, getByTestId } = renderWithIntl(
+            <SmalrubotS1ErrorStep {...defaultProps()} />,
+        );
+        expect(getByTestId('smalrubot-s1-error-teacher').parentElement).toBe(container.firstChild);
+    });
+
+    test('shows the teacher link and goes on to flash firmware when clicked', () => {
+        const onFlashFirmware = jest.fn();
+        const { getByTestId } = renderWithIntl(
+            <SmalrubotS1ErrorStep {...defaultProps({ onFlashFirmware })} />,
+        );
+        const link = getByTestId('smalrubot-s1-error-flash-firmware');
+        expect(link).toHaveTextContent('Write firmware (for teachers)');
+        fireEvent.click(link);
+        expect(onFlashFirmware).toHaveBeenCalledTimes(1);
+    });
+
+    test('does not show the teacher link when firmware flash is not supported', () => {
+        const { queryByTestId } = renderWithIntl(
+            <SmalrubotS1ErrorStep {...defaultProps({ onFlashFirmware: null })} />,
+        );
+        expect(queryByTestId('smalrubot-s1-error-flash-firmware')).toBeNull();
+        expect(queryByTestId('smalrubot-s1-error-teacher')).not.toBeNull();
+    });
 });

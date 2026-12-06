@@ -6,7 +6,7 @@ const http = require('http');
 const {
     ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
     actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
-    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction,
+    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction, isNotNowRefusal, NOT_NOW_STATUSES,
 } = require('../src/monitor-actions');
 
 test('actionNameFor: パスから先頭の / を外した名前にする', () => {
@@ -301,7 +301,7 @@ test('trackHttpAction: 同じ Issue の同じ操作が後ろで走っていれ�
         assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{"issue":4}' })).status, 202);
         const dup = await fetch(`${base}/delegate?async=1&issue=4`, { method: 'POST', body: '{"issue":4}' });
         assert.strictEqual(dup.status, 409);
-        assert.deepStrictEqual(await dup.json(), { error: 'busy', message: '#4 は処理中です', issue: 4, action: 'delegate' });
+        assert.deepStrictEqual(await dup.json(), { error: 'busy', message: '#4 は処理中です', issue: 4, action: 'delegate', notNow: true });
         // ほかの Issue・ほかの操作は受け付ける
         assert.strictEqual((await fetch(`${base}/delegate?async=1&issue=5`, { method: 'POST', body: '{}' })).status, 202);
         assert.strictEqual((await fetch(`${base}/answer?async=1&issue=4`, { method: 'POST', body: '{}' })).status, 202);
@@ -382,4 +382,61 @@ test('restoreFailures: 形の合わないものを捨て、文を伏せ直し、
     // ログの行の形が壊れていても、ほかの失敗まで捨てない
     const broken = restoreFailures([{ ...ok, logLines: [null, 'x', { at: 'y', text: 't' }] }]);
     assert.deepStrictEqual(broken[0].logLines, [{ at: 'y', text: 't' }]);
+});
+
+// ---- 「いまはできない」の断り（#3026）: 失敗の一覧に載せない ----
+
+test('isNotNowRefusal: 409・503 で本文に notNow:true があるときだけ「いまはできない」の断り', () => {
+    assert.deepStrictEqual([...NOT_NOW_STATUSES].sort(), [409, 503]);
+    assert.strictEqual(isNotNowRefusal(409, JSON.stringify({ error: 'tick already running', notNow: true })), true);
+    assert.strictEqual(isNotNowRefusal(503, JSON.stringify({ booting: true, notNow: true })), true);
+    // 直す必要のある失敗は notNow が無い（409 でも載せる）
+    assert.strictEqual(isNotNowRefusal(409, JSON.stringify({ error: 'no open PR' })), false);
+    assert.strictEqual(isNotNowRefusal(409, JSON.stringify({ notNow: 'yes' })), false, 'true だけ');
+    // 400・500 などは印があっても載せる（直す必要のある失敗を隠さない）
+    assert.strictEqual(isNotNowRefusal(400, JSON.stringify({ notNow: true })), false);
+    assert.strictEqual(isNotNowRefusal(500, JSON.stringify({ notNow: true })), false);
+    assert.strictEqual(isNotNowRefusal(409, 'not json'), false);
+    assert.strictEqual(isNotNowRefusal(409, ''), false);
+});
+
+test('trackHttpAction: その場の応答の「いまはできない」の断りは記録しない（直す必要のある失敗は記録する）', async () => {
+    const log = createActionLog({ now: () => 0 });
+    const route = (req, res, url) => {
+        if (url.pathname === '/tick') return sendJson(res, 409, { ran: false, busy: true, error: 'tick already running', notNow: true });
+        if (url.pathname === '/refresh') return sendJson(res, 503, { booting: true, error: 'starting', notNow: true });
+        if (url.pathname === '/resolve-conflict') return sendJson(res, 409, { error: 'no open PR', issue: 2 });
+        return sendJson(res, 400, { error: 'invalid json' });
+    };
+    await withServer(route, log, async (base) => {
+        const r = await fetch(`${base}/tick`, { method: 'POST' });
+        assert.strictEqual(r.status, 409);
+        assert.strictEqual((await r.json()).notNow, true, '応答は変えない');
+        assert.strictEqual((await fetch(`${base}/refresh`, { method: 'POST' })).status, 503);
+        assert.strictEqual((await fetch(`${base}/resolve-conflict`, { method: 'POST' })).status, 409);
+        assert.strictEqual((await fetch(`${base}/answer`, { method: 'POST' })).status, 400);
+    });
+    assert.deepStrictEqual(log.snapshot().failures.map((f) => [f.action, f.status]), [['answer', 400], ['resolve-conflict', 409]]);
+});
+
+test('trackHttpAction: 後ろの処理の「いまはできない」の断りは、job を notNow にして失敗の一覧に載せない', async () => {
+    const log = createActionLog({ now: () => 0 });
+    const route = (req, res, url) => {
+        if (url.pathname === '/tick') return sendJson(res, 409, { ran: false, busy: true, error: 'tick already running', notNow: true });
+        return sendJson(res, 502, { error: 'github down' });
+    };
+    await withServer(route, log, async (base) => {
+        assert.strictEqual((await fetch(`${base}/tick?async=1`, { method: 'POST' })).status, 202);
+        assert.strictEqual((await fetch(`${base}/refresh?async=1`, { method: 'POST' })).status, 202);
+        await new Promise((r) => setTimeout(r, 20));
+    });
+    const s = log.snapshot();
+    const tick = s.jobs.find((j) => j.action === 'tick');
+    assert.strictEqual(tick.status, 'failed');
+    assert.strictEqual(tick.code, 409);
+    assert.strictEqual(tick.notNow, true);
+    assert.strictEqual(tick.error, 'tick already running', 'トーストの文に使う');
+    const refresh = s.jobs.find((j) => j.action === 'refresh');
+    assert.strictEqual(refresh.notNow, false);
+    assert.deepStrictEqual(s.failures.map((f) => [f.action, f.status]), [['refresh', 502]]);
 });
