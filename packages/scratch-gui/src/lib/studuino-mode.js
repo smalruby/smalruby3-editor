@@ -98,6 +98,19 @@ const setStuduinoMode = (vm, studuino) => {
     });
 };
 
+/**
+ * 日本語モードと Studuino モードが重なっているか（#3084）。最初のリリースでは、Studuino モードの間は日本語モード
+ * （日本語タブと、コードタブでも日本語で書いている状態）を使わない。基板には画面が無く、日本語モードのコンソールが使えないため。
+ * 止めるのは Studuino モードだけで、通常モード（つないで動かす）は日本語モードでも使える。
+ * @param {object} state - いまの状態。
+ * @param {boolean} state.studuinoMode - Studuino モードか。
+ * @param {boolean} state.dnclMode - 日本語モード（プログラムを日本語で書いている）か。
+ * @param {boolean} state.japaneseTabActive - 日本語タブを開いているか。
+ * @returns {boolean} 重なっていれば true。
+ */
+const conflictsWithJapanese = ({ studuinoMode, dnclMode, japaneseTabActive }) =>
+    Boolean(studuinoMode) && (Boolean(dnclMode) || Boolean(japaneseTabActive));
+
 const xmlEscape = (text) =>
     String(text)
         .replace(/&/g, '&amp;')
@@ -186,6 +199,7 @@ const registerStuduinoPaletteButtons = (workspace, onOpen) => {
 };
 
 export {
+    conflictsWithJapanese,
     makeStuduinoPartBlocksXml,
     STUDUINO_ALLOWED_BLOCKS,
     STUDUINO_EXTENSION_ID,

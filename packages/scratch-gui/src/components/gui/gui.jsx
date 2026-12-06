@@ -85,6 +85,7 @@ import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-m
 import StuduinoModeSwitchDialog from '../../containers/studuino-mode-switch-dialog.jsx';
 import StuduinoUnusableBlocks from '../../containers/studuino-unusable-blocks.jsx';
 import StuduinoWriteModal from '../../containers/studuino-write-modal.jsx';
+import StuduinoJapaneseGuard from '../../containers/studuino-japanese-guard.jsx';
 // === Smalruby: End of studuino mode ===
 // === Smalruby: Start of block activity diagram ===
 import BlockActivityDiagram from '../../containers/block-activity-diagram.jsx';
@@ -146,6 +147,11 @@ const japaneseTabMessages = defineMessages({
         id: 'gui.smalruby3.gui.japaneseTabLockedInLesson',
         description: 'Tooltip of the Japanese tab when the lesson does not allow Japanese',
         defaultMessage: 'You cannot use the Japanese tab in this lesson'
+    },
+    lockedInStuduinoMode: {
+        id: 'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode',
+        description: 'Tooltip of the Japanese tab in the Studuino mode (write and run), which does not use Japanese',
+        defaultMessage: 'You cannot use the Japanese tab with "Write and run"'
     }
 });
 // === Smalruby: End of Japanese tab ===
@@ -646,6 +652,8 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
                     <StuduinoModeSync />
+                    {/* 日本語モードと重なったら知らせて日本語モードをやめる（#3084。何も描かない） */}
+                    <StuduinoJapaneseGuard />
                     {/* 入出力の設定のモーダル（開いているときだけ描く） */}
                     <StuduinoPortSettingsModal />
                     {/* 使えないブロックの印と件数（#2214）・切り替えられないときのダイアログ */}
@@ -870,7 +878,9 @@ const GUIComponent = props => {
                                             role="tab"
                                             tabIndex="0"
                                             title={japaneseTabLocked ?
-                                                intl.formatMessage(japaneseTabMessages.lockedInLesson) :
+                                                intl.formatMessage(studuinoMode ?
+                                                    japaneseTabMessages.lockedInStuduinoMode :
+                                                    japaneseTabMessages.lockedInLesson) :
                                                 intl.formatMessage(japaneseTabMessages.title)}
                                         >
                                             <img

@@ -310,8 +310,9 @@ const mapStateToProps = (state, ownProps) => {
         rubyTabVisible: isTextTabIndex(state.scratchGui.editorTab.activeTabIndex),
         japaneseTabActive: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX,
         // Japanese is offered in the Japanese locales only, and not in a lesson that does not allow it
+        // nor in the Studuino mode (#3084)
         japaneseTabAvailable: isJapaneseLocale(state.locales.locale),
-        japaneseTabLocked: !getLessonDnclModeAllowed(state),
+        japaneseTabLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
         // === Smalruby: End of ruby tab ===
         targetIsStage: (
             state.scratchGui.targets.stage &&

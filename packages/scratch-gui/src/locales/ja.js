@@ -1408,6 +1408,7 @@ export default {
     'gui.smalruby3.gui.japaneseTab': '日本語',
     'gui.smalruby3.gui.japaneseTabTitle': 'プログラムを日本語（共通テスト用プログラム表記）で書く',
     'gui.smalruby3.gui.japaneseTabLockedInLesson': 'このレッスンでは日本語タブを使えません',
+    'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode': '「書きこんで動かす」の間は日本語タブを使えません',
     'gui.rubyTab.japaneseLanguageBand': '日本語（共通テスト用プログラム表記）',
     'gui.smalruby3.SpriteInfo.sizeIcon': '大きさ（%）',
     'gui.smalruby3.SpriteInfo.directionIcon': '向き（度）',
@@ -1767,6 +1768,8 @@ export default {
     'gui.smalruby3.extension.smalrubotS1Legacy.name': 'スモウルボットS1',
     'gui.smalruby3.extension.smalrubotS1Legacy.description':
         'アーテックロボの前の名前です。選ぶと、アーテックロボが使えます。',
+    'gui.smalruby3.alerts.studuinoJapaneseUnavailable':
+        '「書きこんで動かす」では日本語モードを使えません。日本語モードをやめたので、コードタブで続けてください。',
     'gui.smalruby3.alerts.smalrubotS1Renamed':
         'スモウルボットS1 は「アーテックロボ」に名前が変わりました。中身は同じです。これからは「アーテックロボ」を選んでください。',
     'gui.smalruby3.blockDisplayModal.title': 'ブロック表示設定',
