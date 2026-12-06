@@ -44,21 +44,6 @@ const ErrorStep = props => (
                 </div>
             )}
             {/* === Smalruby: End of update peripheral button === */}
-            {/* === Smalruby: Start of studuino mode firmware hint === */}
-            {props.onFlashFirmware && (
-                // After writing a Studuino mode program the board has no firmware (M7)
-                <div
-                    className={classNames(styles.bottomAreaItem, styles.instructions)}
-                    data-testid="connection-error-flash-firmware-hint"
-                >
-                    <FormattedMessage
-                        defaultMessage="If you wrote a program in the Studuino mode, write back the program to control Studuino from the computer (Write Firmware)."
-                        description="Hint shown with the firmware button when SmalrubotS1 is not found (after the Studuino mode)"
-                        id="gui.connection.error.flashFirmwareHint"
-                    />
-                </div>
-            )}
-            {/* === Smalruby: End of studuino mode firmware hint === */}
             <Dots
                 error
                 className={styles.bottomAreaItem}
@@ -111,25 +96,6 @@ const ErrorStep = props => (
                     </button>
                 )}
                 {/* === Smalruby: End of update peripheral button === */}
-                {/* === Smalruby: Start of smalrubot firmware flash === */}
-                {props.onFlashFirmware && (
-                    <button
-                        className={styles.connectionButton}
-                        data-testid="connection-error-flash-firmware"
-                        onClick={props.onFlashFirmware}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Write Firmware"
-                            description="Button to open the firmware flash modal for SmalrubotS1"
-                            id="gui.connection.error.flashFirmwareButton"
-                        />
-                        <img
-                            className={styles.buttonIconRight}
-                            src={enterUpdateIcon}
-                        />
-                    </button>
-                )}
-                {/* === Smalruby: End of smalrubot firmware flash === */}
             </Box>
         </Box>
     </Box>
@@ -137,9 +103,6 @@ const ErrorStep = props => (
 
 ErrorStep.propTypes = {
     connectionIconURL: PropTypes.string.isRequired,
-    // === Smalruby: Start of smalrubot firmware flash ===
-    onFlashFirmware: PropTypes.func,
-    // === Smalruby: End of smalrubot firmware flash ===
     onHelp: PropTypes.func,
     onScanning: PropTypes.func,
     // === Smalruby: Start of update peripheral button ===
