@@ -417,6 +417,7 @@ src/lib/*
 !src/lib/studuino-port-settings.js
 !src/lib/studuino-mode-check.js
 !src/lib/studuino-lesson-guard.js
+!src/lib/studuino-load-guard.js
 !src/lib/studuino-block-marks.js
 !src/lib/studuino-compile.js
 !src/lib/studuino-write-steps.js
@@ -732,6 +733,7 @@ test/unit/components/*
 test/unit/containers/*
 !test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
+!test/unit/containers/studuino-load-guard-loaders.test.jsx
 !test/unit/containers/studuino-mode-switch-dialog.test.jsx
 !test/unit/containers/studuino-unusable-blocks.test.jsx
 !test/unit/containers/ruby-tab/
@@ -956,6 +958,7 @@ test/unit/lib/*
 !test/unit/lib/smalrubot-firmware-flasher.test.js
 !test/unit/lib/studuino-mode.test.js
 !test/unit/lib/studuino-lesson-guard.test.js
+!test/unit/lib/studuino-load-guard.test.js
 !test/unit/lib/studuino-port-settings.test.js
 !test/unit/lib/studuino-mode-check.test.js
 !test/unit/lib/studuino-compile.test.js

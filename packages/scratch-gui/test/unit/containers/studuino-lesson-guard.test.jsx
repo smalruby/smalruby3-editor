@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { StuduinoLessonGuard } from '../../../src/containers/studuino-lesson-guard.jsx';
+import { askStuduinoLoad } from '../../../src/lib/studuino-load-guard';
 import ja from '../../../src/locales/ja';
 
 jest.mock('../../../src/containers/modal.jsx', () => {
@@ -162,6 +163,41 @@ describe('StuduinoLessonGuard', () => {
             expect(types(dispatch)).toEqual(['CLOSE_LESSON_GUARD', 'CANCEL_START_CHALLENGE', 'OPEN_SWITCH_DIALOG']);
             expect(dispatch.mock.calls[2][0].toStuduino).toBe(false);
             expect(modeOf(vm)).toBe('studuino');
+        });
+    });
+
+    describe('コースの途中に「書きこんで動かす」の作品を読みこもうとしたとき（load・#3111）', () => {
+        const guard = { kind: 'load', courseId: COURSE };
+
+        test('理由とレッスンをおえて開く道を出す', () => {
+            renderGuard({ guard, vm: fakeVm('normal') });
+            const dialog = screen.getByTestId('studuino-lesson-guard-dialog');
+            expect(dialog).toHaveAttribute('data-kind', 'load');
+            expect(dialog).toHaveTextContent('この作品は「書きこんで動かす」の作品です');
+            expect(dialog).toHaveTextContent(
+                '「自動でセンサーとモーターでうごかそう」のコースは、「つないで動かす」で進めます',
+            );
+            expect(screen.getByTestId('studuino-lesson-guard-confirm')).toHaveTextContent('レッスンをおえて開く');
+        });
+
+        test('やめると読みこまず、レッスンも続く', async () => {
+            const asked = askStuduinoLoad(jest.fn(), guard);
+            const vm = fakeVm('normal');
+            const dispatch = renderGuard({ guard, vm });
+            fireEvent.click(screen.getByTestId('studuino-lesson-guard-cancel'));
+            expect(types(dispatch)).toEqual(['CLOSE_LESSON_GUARD']);
+            await expect(asked).resolves.toBe(false);
+            expect(modeOf(vm)).toBe('normal');
+        });
+
+        test('レッスンをおえて開く（動かし方は読みこむ作品にまかせる）', async () => {
+            const asked = askStuduinoLoad(jest.fn(), guard);
+            const vm = fakeVm('normal');
+            const dispatch = renderGuard({ guard, vm });
+            fireEvent.click(screen.getByTestId('studuino-lesson-guard-confirm'));
+            expect(types(dispatch)).toEqual(['CLOSE_LESSON_GUARD', 'CLOSE_LESSON']);
+            await expect(asked).resolves.toBe(true);
+            expect(modeOf(vm)).toBe('normal');
         });
     });
 });

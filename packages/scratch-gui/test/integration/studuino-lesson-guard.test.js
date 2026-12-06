@@ -1,10 +1,11 @@
 // 計測と制御のコース（通常モード専用）と Studuino モードを重ねない（#3094・docs/studuino-mode/README.md）
 import path from 'path';
 import { until } from 'selenium-webdriver';
+import { FILE_MENU_XPATH } from '../helpers/menu-xpaths';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const seleniumHelper = new SeleniumHelper();
-const { clickText, clickXpath, findByXpath, getDriver, getLogs, loadUri } = seleniumHelper;
+const { clickText, clickXpath, findByText, findByXpath, getDriver, getLogs, loadUri } = seleniumHelper;
 
 const uri = path.resolve(__dirname, '../../build/index.html');
 
@@ -140,6 +141,48 @@ describe('The control course and the Studuino mode (#3094)', () => {
         await waitFor('lesson-task-bar', 'The challenge did not open');
         await waitFor('menu-smalrubot-s1', 'ArtecRobo menu is not shown');
         expect(await modeChip()).toBe('Run while connected');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('during the control course, loading a "Write and run" project from the computer asks first (#3111)', async () => {
+        const studuinoProject = path.resolve(__dirname, '../fixtures/studuino-mode-project.sb3');
+        const chooseFile = async () => {
+            await clickXpath(FILE_MENU_XPATH);
+            await clickText('Load from your computer');
+            const input = await findByXpath('//input[@accept=".sb,.sb2,.sb3"]');
+            await input.sendKeys(studuinoProject);
+        };
+        const acceptReplaceIfAsked = async () => {
+            try {
+                await driver.wait(until.alertIsPresent(), 2000);
+                await driver.switchTo().alert().accept();
+            } catch (_) {
+                // 変更が無ければ聞かれない
+            }
+        };
+
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await startChallenge(CONTROL_CHALLENGE);
+        await waitFor('lesson-task-bar', 'The challenge did not open');
+
+        // やめると読みこまず、レッスンが続く
+        await chooseFile();
+        await waitFor('studuino-lesson-guard-dialog', 'The guard was not shown');
+        expect(await guardKind()).toBe('load');
+        await clickByTestId('studuino-lesson-guard-cancel');
+        await waitForGone('studuino-lesson-guard-dialog', 'The guard did not close');
+        await sleep(1000);
+        expect(await existsByTestId('lesson-task-bar')).toBe(true);
+        expect(await driver.executeScript("return document.body.innerText.includes('project1-sprite')")).toBe(false);
+
+        // レッスンをおえて開く
+        await chooseFile();
+        await waitFor('studuino-lesson-guard-dialog', 'The guard was not shown again');
+        await clickByTestId('studuino-lesson-guard-confirm');
+        await acceptReplaceIfAsked();
+        await waitForGone('lesson-task-bar', 'The lesson did not end');
+        await findByText('project1-sprite');
 
         expect(await getLogs()).toEqual([]);
     });

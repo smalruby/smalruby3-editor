@@ -5,6 +5,8 @@
 // 次の 2 つの入口をふさぐ。
 //   - コースの途中で Studuino モードへ切り替えようとしたとき（メニュー）: 切り替えず、理由とレッスンをおえる道を出す
 //   - Studuino モードのときに、このコースを始めようとしたとき: 通常モードへもどすよう促す（やめれば始めない）
+//   - コースの途中に Studuino モードの作品をファイルから読みこもうとしたとき（#3111）: 読みこむ前に知らせ、
+//     レッスンをおえて開くか、読みこまないかを選ぶ（lib/studuino-load-guard.js）
 // ほかのコースは対象外（Studuino モードで始めてよいかは、いまのまま）。設計は docs/studuino-mode/README.md。
 import { findChallenge } from './lessons/courses';
 
@@ -17,6 +19,8 @@ const STUDUINO_LESSON_GUARD_KINDS = Object.freeze({
     ENTER: 'enter',
     // Studuino モードのときに、このコースを始めようとした
     START: 'start',
+    // コースの途中に Studuino モードの作品をファイルから読みこもうとした（#3111）
+    LOAD: 'load',
 });
 
 /**
@@ -64,10 +68,22 @@ const startChallengeGuard = ({ studuinoMode, challengeId }) => {
     return isNormalModeOnlyCourse(courseId) ? { kind: STUDUINO_LESSON_GUARD_KINDS.START, courseId } : null;
 };
 
+/**
+ * 作品を読みこむ前に、レッスンをおえるか聞くか（#3111）。
+ * @param {object} input - いまの状態。
+ * @param {?string} input.courseId - 開いている（始めようとしている）通常モード専用のコースの id
+ *   （enterStuduinoGuard の courseId）。
+ * @param {boolean} input.studuinoProject - 読みこもうとしている作品が Studuino モードか。
+ * @returns {?{kind: string, courseId: string}} 聞くならダイアログの中身、聞かないなら null。
+ */
+const loadProjectGuard = ({ courseId, studuinoProject }) =>
+    studuinoProject && isNormalModeOnlyCourse(courseId) ? { kind: STUDUINO_LESSON_GUARD_KINDS.LOAD, courseId } : null;
+
 export {
     NORMAL_MODE_ONLY_COURSE_IDS,
     STUDUINO_LESSON_GUARD_KINDS,
     enterStuduinoGuard,
     isNormalModeOnlyCourse,
+    loadProjectGuard,
     startChallengeGuard,
 };

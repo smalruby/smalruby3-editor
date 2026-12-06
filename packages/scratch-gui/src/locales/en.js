@@ -65,6 +65,10 @@ export default {
         'The course "{course}" uses "Run while connected". Switch back to "Run while connected" to start it.',
     'gui.studuinoMode.lessonGuard.endAndSwitch': 'End the lesson and switch',
     'gui.studuinoMode.lessonGuard.switchAndStart': 'Switch back to "Run while connected" and start',
+    'gui.studuinoMode.lessonGuard.loadTitle': 'Open the project',
+    'gui.studuinoMode.lessonGuard.loadMessage':
+        'This project uses "Write and run". The course "{course}" uses "Run while connected". To open it, end the lesson first.',
+    'gui.studuinoMode.lessonGuard.endAndOpen': 'End the lesson and open',
     'gui.studuinoWrite.title': 'Write to Studuino',
     'gui.studuinoWrite.step.check': 'Check the program',
     'gui.studuinoWrite.step.compile': 'Make the program for Studuino',

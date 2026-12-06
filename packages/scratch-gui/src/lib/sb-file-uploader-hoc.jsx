@@ -29,6 +29,10 @@ import {
 import {clearGoogleDriveFile} from '../reducers/google-drive-file';
 // === Smalruby: End of clear Google Drive state on file upload ===
 import {getProjectTitleFromFilename} from './sb-file-uploader-utils';
+// === Smalruby: Start of studuino lesson load guard ===
+import {enterStuduinoGuard} from './studuino-lesson-guard';
+import {askStuduinoLoad, confirmStuduinoProjectLoad, readFileAsArrayBuffer} from './studuino-load-guard';
+// === Smalruby: End of studuino lesson load guard ===
 
 const messages = defineMessages({
     loadError: {
@@ -56,6 +60,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 'handleFinishedLoadingUpload',
                 'handleStartSelectingFileUpload',
                 'handleChange',
+                // === Smalruby: Start of studuino lesson load guard ===
+                'handleFileChosen',
+                // === Smalruby: End of studuino lesson load guard ===
                 'onload',
                 'removeFileObjects'
             ]);
@@ -99,6 +106,34 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         // step 3: user has picked a file using the file chooser dialog.
         // We don't actually load the file here, we only decide whether to do so.
         handleChange (e) {
+            // === Smalruby: Start of studuino lesson load guard ===
+            // Upstream: the confirmation in handleFileChosen was here. During a course for the normal mode,
+            // a Studuino mode project asks to end the lesson before anything is replaced (#3111).
+            // Outside the course this goes on synchronously as before.
+            const thisFileInput = e.target;
+            if (!thisFileInput.files) return; // Don't attempt to load if no file was selected
+            this.fileToUpload = thisFileInput.files[0];
+            const courseId = this.props.studuinoLessonCourseId;
+            if (!courseId) {
+                this.handleFileChosen();
+                return;
+            }
+            const file = this.fileToUpload;
+            confirmStuduinoProjectLoad({
+                courseId,
+                readProjectData: () => readFileAsArrayBuffer(file),
+                ask: this.props.onAskStuduinoLoad
+            }).then(load => {
+                if (load) {
+                    this.handleFileChosen();
+                    return;
+                }
+                this.removeFileObjects();
+                this.props.closeFileMenu();
+            });
+        }
+        handleFileChosen () {
+            // === Smalruby: End of studuino lesson load guard ===
             const {
                 intl,
                 isShowingWithoutId,
@@ -106,32 +141,27 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 projectChanged,
                 userOwnsProject
             } = this.props;
-            const thisFileInput = e.target;
-            if (thisFileInput.files) { // Don't attempt to load if no file was selected
-                this.fileToUpload = thisFileInput.files[0];
-
-                // If user owns the project, or user has changed the project,
-                // we must confirm with the user that they really intend to
-                // replace it. (If they don't own the project and haven't
-                // changed it, no need to confirm.)
-                let uploadAllowed = true;
-                if (userOwnsProject || (projectChanged && isShowingWithoutId)) {
-                    uploadAllowed = confirm( // eslint-disable-line no-alert
-                        intl.formatMessage(sharedMessages.replaceProjectWarning)
-                    );
-                }
-                if (uploadAllowed) {
-                    // === Smalruby: Start of clear Google Drive state on file upload ===
-                    this.props.clearGoogleDriveFile();
-                    // === Smalruby: End of clear Google Drive state on file upload ===
-                    // cues step 4
-                    this.props.requestProjectUpload(loadingState);
-                } else {
-                    // skips ahead to step 7
-                    this.removeFileObjects();
-                }
-                this.props.closeFileMenu();
+            // If user owns the project, or user has changed the project,
+            // we must confirm with the user that they really intend to
+            // replace it. (If they don't own the project and haven't
+            // changed it, no need to confirm.)
+            let uploadAllowed = true;
+            if (userOwnsProject || (projectChanged && isShowingWithoutId)) {
+                uploadAllowed = confirm( // eslint-disable-line no-alert
+                    intl.formatMessage(sharedMessages.replaceProjectWarning)
+                );
             }
+            if (uploadAllowed) {
+                // === Smalruby: Start of clear Google Drive state on file upload ===
+                this.props.clearGoogleDriveFile();
+                // === Smalruby: End of clear Google Drive state on file upload ===
+                // cues step 4
+                this.props.requestProjectUpload(loadingState);
+            } else {
+                // skips ahead to step 7
+                this.removeFileObjects();
+            }
+            this.props.closeFileMenu();
         }
         // step 4 is below, in mapDispatchToProps
 
@@ -205,6 +235,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
                 isLoadingUpload,
                 isShowingWithoutId,
                 loadingState,
+                // === Smalruby: Start of studuino lesson load guard ===
+                onAskStuduinoLoad,
+                studuinoLessonCourseId,
+                // === Smalruby: End of studuino lesson load guard ===
                 onLoadingFinished,
                 onLoadingStarted,
                 onSetProjectTitle,
@@ -231,6 +265,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
     SBFileUploaderComponent.propTypes = {
         canSave: PropTypes.bool,
         cancelFileUpload: PropTypes.func,
+        // === Smalruby: Start of studuino lesson load guard ===
+        onAskStuduinoLoad: PropTypes.func,
+        studuinoLessonCourseId: PropTypes.string,
+        // === Smalruby: End of studuino lesson load guard ===
         // === Smalruby: Start of clear Google Drive state on file upload ===
         clearGoogleDriveFile: PropTypes.func,
         // === Smalruby: End of clear Google Drive state on file upload ===
@@ -266,6 +304,10 @@ const SBFileUploaderHOC = function (WrappedComponent) {
             // === Smalruby: End of skip file dialog in test mode ===
             loadingState: loadingState,
             projectChanged: state.scratchGui.projectChanged,
+            // === Smalruby: Start of studuino lesson load guard ===
+            // A string, not the lesson state, so this does not render again on every lesson change
+            studuinoLessonCourseId: (enterStuduinoGuard(state.scratchGui.lessonMode) || {}).courseId || null,
+            // === Smalruby: End of studuino lesson load guard ===
             userOwnsProject: ownProps.userOwnsProject ?? (
                 ownProps.authorUsername && user &&
                     (ownProps.authorUsername === user.username)
@@ -279,6 +321,9 @@ const SBFileUploaderHOC = function (WrappedComponent) {
         clearGoogleDriveFile: () => dispatch(clearGoogleDriveFile()),
         // === Smalruby: End of clear Google Drive state on file upload ===
         closeFileMenu: () => dispatch(closeFileMenu()),
+        // === Smalruby: Start of studuino lesson load guard ===
+        onAskStuduinoLoad: guard => askStuduinoLoad(dispatch, guard),
+        // === Smalruby: End of studuino lesson load guard ===
         // transition project state from loading to regular, and close
         // loading screen and file menu
         onLoadingFinished: (loadingState, success) => {

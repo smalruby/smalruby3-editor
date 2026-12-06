@@ -218,23 +218,32 @@ Studuino モードの警告は、デザインシステムの知らせ（`docs/de
 レッスンの「計測と制御」のコース（「自動でセンサーとモーターでうごかそう」・コース id `jidou-sensor-motor`）は、**通常モード
 （つないで動かす）専用**。コースの文とヒントが通常モードのブロック（「左 のLED をオンにする」など）を前提にしていて、Studuino モードの
 ブロック（「LED (A0) を オン にする」）ではヒントどおりに組めないため。Studuino モードに専用のコースは無い。
-次の 2 つの入口で、確かめのダイアログ（切り替えられないときのダイアログと同じ、ふつうのモーダル + 主ボタン・副ボタン。赤は使わない）を出す。
+次の 3 つの入口で、確かめのダイアログ（切り替えられないときのダイアログと同じ、ふつうのモーダル + 主ボタン・副ボタン。赤は使わない）を出す。
 
 | 場面 | 文（ja） | ボタン |
 |---|---|---|
 | コースの途中（始めようとしているあいだも）で、メニューの「書きこんで動かす」を選んだ | 「「{コースの名前}」のコースは、「つないで動かす」で進めます。「書きこんで動かす」にするには、先にレッスンをおえてください。」 | ［やめる］（切り替えず、レッスンも続く）・主ボタン［レッスンをおえて切り替える］（レッスンをおえて、メニューと同じ切り替え。使えないブロックがあれば、切り替えられないときのダイアログ） |
 | Studuino モードのまま、レッスン表などからこのコースのチャレンジを始めようとした | 「「{コースの名前}」のコースは、「つないで動かす」で進めます。「つないで動かす」にもどしてから始めます。」 | ［やめる］（始めない）・主ボタン［「つないで動かす」にもどして始める］ |
+| コースの途中（始めようとしているあいだも）で、Studuino モードの作品をファイル（コンピューターから・Google ドライブから）読みこもうとした | 「この作品は「書きこんで動かす」の作品です。「{コースの名前}」のコースは、「つないで動かす」で進めます。開くには、先にレッスンをおえてください。」（題は「作品を開く」） | ［やめる］（読みこまない。いまの作品とレッスンはそのまま）・主ボタン［レッスンをおえて開く］（レッスンをおえて、ふだんどおり読みこむ。動かし方は作品の設定のとおり） |
 
 - ［もどして始める］は、メニューの切り替えと同じ確かめ（`checkModeSwitch`）を通す。部品のブロックがあって通常モードにもどせなければ、
   始めずに、切り替えられないときのダイアログを開く。もどせたら、ふだんどおり新しい作品にして始める（生徒が変えたものがあれば、
   ふだんどおり「作品を置きかえますか」と聞く。動かし方を変えただけでは聞かない）。
+- 作品の読みこみは、**VM に読みこむ前に**作品の `project.json` の `extensionStorage`（`smalrubotS1` の `mode`）を読んで決める
+  （VM と同じ `normalizeSettings` を通すので、知らない版の設定は通常モード扱い）。読みこむ前に止めるので、［やめる］では
+  いまの作品に手を付けない。コンピューターからは「作品を置きかえますか」の確認より前に聞く（やめたときに Google ドライブとの
+  結び付きも消さない）。Google ドライブからは、聞くあいだ読みこみ中の画面を閉じ、やめたら題名をもとにもどす。
+  コースの外では作品を読まずに、これまでどおり読みこむ。読めない作品（sb2・こわれたファイル）は聞かずに、ふだんどおり読みこむ。
 - ほかのコースは対象外（Studuino モードのまま始めてよいかは、いまのまま）。
 - 実装: 判断は `lib/studuino-lesson-guard.js`（`enterStuduinoGuard`・`startChallengeGuard`。通常モード専用のコースの一覧は
   `NORMAL_MODE_ONLY_COURSE_IDS`）。メニューは `components/menu-bar/menu-bar.jsx` の `handleChooseStuduinoMode`、始める流れは
   `containers/lesson-mode.jsx`（新しい作品にする前）でダイアログを開く。ダイアログの状態は redux の `studuinoMode.lessonGuard`、
   つなぎこみは `containers/studuino-lesson-guard.jsx`、見た目は `components/studuino-lesson-guard-dialog/`。
   切り替えは `lib/studuino-mode-check.js` の `switchModeIfAllowed`（メニューと同じ道）。
-- data-testid: `studuino-lesson-guard-dialog`（`data-kind` は `enter` / `start`）・`studuino-lesson-guard-cancel`・`studuino-lesson-guard-confirm`。
+  読みこみは `lib/studuino-load-guard.js`（作品の動かし方を読む `isStuduinoModeProject`・聞いて答えを待つ `askStuduinoLoad` /
+  `answerStuduinoLoad`・まとめた `confirmStuduinoProjectLoad`。判断そのものは `lib/studuino-lesson-guard.js` の `loadProjectGuard`）を、
+  `lib/sb-file-uploader-hoc.jsx`（コンピューター）と `containers/google-drive-loader-hoc.jsx`（Google ドライブ）が呼ぶ。
+- data-testid: `studuino-lesson-guard-dialog`（`data-kind` は `enter` / `start` / `load`）・`studuino-lesson-guard-cancel`・`studuino-lesson-guard-confirm`。
 
 ## 第 1 弾のブロック（S1）
 

@@ -49,6 +49,10 @@ export default {
         '「{course}」のコースは、「つないで動かす」で進めます。「つないで動かす」にもどしてから始めます。',
     'gui.studuinoMode.lessonGuard.endAndSwitch': 'レッスンをおえて切り替える',
     'gui.studuinoMode.lessonGuard.switchAndStart': '「つないで動かす」にもどして始める',
+    'gui.studuinoMode.lessonGuard.loadTitle': '作品を開く',
+    'gui.studuinoMode.lessonGuard.loadMessage':
+        'この作品は「書きこんで動かす」の作品です。「{course}」のコースは、「つないで動かす」で進めます。開くには、先にレッスンをおえてください。',
+    'gui.studuinoMode.lessonGuard.endAndOpen': 'レッスンをおえて開く',
     'gui.studuinoWrite.title': 'Studuino に書きこむ',
     'gui.studuinoWrite.step.check': 'プログラムを調べる',
     'gui.studuinoWrite.step.compile': 'Studuino 用のプログラムを作る',
