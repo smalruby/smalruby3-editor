@@ -1,10 +1,9 @@
 /* eslint-env jest */
-// アーテックロボのメニューの「つないで動かす／書きこんで動かす」の 2 択と、メニューバー・旗の横の札 (#2868)。
+// アーテックロボのメニューの「つないで動かす／書きこんで動かす」の 2 択と、メニューバーの札 (#2868)。
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import { StuduinoFlagChip } from '../../../src/components/studuino-flag-chip/studuino-flag-chip.jsx';
 import {
     StuduinoModeChip,
     StuduinoModeMenuItems,
@@ -99,14 +98,5 @@ describe('StuduinoModeChip', () => {
         expect(screen.getByTestId('menu-smalrubot-s1-mode-chip')).toHaveTextContent('Run while connected');
         rerender(withIntl(<StuduinoModeChip studuinoMode />));
         expect(screen.getByTestId('menu-smalrubot-s1-mode-chip')).toHaveTextContent('Write and run');
-    });
-});
-
-describe('StuduinoFlagChip', () => {
-    test('is shown next to the green flag only in the Studuino mode', () => {
-        const { rerender } = render(withIntl(<StuduinoFlagChip studuinoMode={false} />));
-        expect(screen.queryByTestId('studuino-flag-chip')).toBeNull();
-        rerender(withIntl(<StuduinoFlagChip studuinoMode />));
-        expect(screen.getByTestId('studuino-flag-chip')).toHaveTextContent('The flag writes to Studuino');
     });
 });

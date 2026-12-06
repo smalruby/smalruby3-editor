@@ -7,16 +7,13 @@
 //   - コードのタブと Ruby のタブだけで出す（コスチューム・音のタブではエディタの道具に重なるため出さない）。
 //     小さい画面（MobileGui）には置かない（gui.jsx の desktop の木にだけ置く）。
 //   - Studuino モードでは、Studuino モードの練習用の基板（入出力の設定で割り当てた部品だけ・#2355）を出す。
-//     ［旗のスクリプトを試す］で旗のスクリプトをブラウザで動かす（緑の旗は書きこみのまま）。
+//     緑の旗で旗のスクリプトをブラウザで動かして試す（Studuino への書きこみは旗の右のボタン・#3097）。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
-import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import StuduinoModePracticeBoard from '../components/studuino-practice-board/studuino-mode-practice-board.jsx';
 import StuduinoPracticeBoard from '../components/studuino-practice-board/studuino-practice-board.jsx';
-import log from '../lib/log';
-import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import { BLOCKS_TAB_INDEX, RUBY_TAB_INDEX } from '../reducers/editor-tab';
 import { getCurrentChallenge } from '../reducers/lesson-mode';
 import { isStuduinoMode } from '../reducers/studuino-mode';
@@ -90,14 +87,7 @@ const initialStuduinoModeState = (vm) => {
     return vm.runtime.studuinoModePracticeState || null;
 };
 
-const StuduinoPracticeBoardContainer = ({
-    editorVisible = true,
-    partnerKey = null,
-    studuinoMode = false,
-    targetCodeToBlocks = null,
-    vm,
-}) => {
-    const intl = useIntl();
+const StuduinoPracticeBoardContainer = ({ editorVisible = true, partnerKey = null, studuinoMode = false, vm }) => {
     const [boardState, setBoardState] = useState(() => initialState(vm));
     const [studuinoState, setStuduinoState] = useState(() => initialStuduinoModeState(vm));
     const [open, setOpen] = useState(loadOpen);
@@ -128,22 +118,6 @@ const StuduinoPracticeBoardContainer = ({
         },
         [vm],
     );
-
-    // ［旗のスクリプトを試す］: 緑の旗と同じく Ruby の変更をブロックにしてから、旗のスクリプトを VM で動かす
-    const handleTry = useCallback(async () => {
-        if (!vm) return;
-        try {
-            if (targetCodeToBlocks) {
-                const converter = await targetCodeToBlocks(intl);
-                if (!converter.result) return;
-                await converter.apply();
-            }
-            if (typeof vm.start === 'function') vm.start();
-            vm.greenFlag();
-        } catch (e) {
-            log.error('Failed to try the flag script on the practice board:', e);
-        }
-    }, [intl, targetCodeToBlocks, vm]);
 
     const setSensor = useCallback(
         (port, value) => {
@@ -207,7 +181,6 @@ const StuduinoPracticeBoardContainer = ({
                 onClose={handleClose}
                 onInputChange={setStuduinoInput}
                 onOpen={handleOpen}
-                onTry={handleTry}
                 open={open}
                 position={position}
             />,
@@ -236,8 +209,6 @@ StuduinoPracticeBoardContainer.propTypes = {
     partnerKey: PropTypes.string,
     // Studuino モードか（Studuino モードの練習用の基板を出す）
     studuinoMode: PropTypes.bool,
-    // Ruby の変更をブロックにする（RubyToBlocksConverterHOC が渡す）
-    targetCodeToBlocks: PropTypes.func,
     vm: PropTypes.object,
 };
 
@@ -255,4 +226,4 @@ const mapStateToProps = (state) => {
 };
 
 export { StuduinoPracticeBoardContainer };
-export default RubyToBlocksConverterHOC(connect(mapStateToProps)(StuduinoPracticeBoardContainer));
+export default connect(mapStateToProps)(StuduinoPracticeBoardContainer);

@@ -89,11 +89,11 @@ describe('Studuino mode', () => {
             ['ArtecRobo', 'Events', 'Control', 'Sensing', 'Operators', 'Variables'],
             ['Motion', 'Looks', 'Sound', 'My Blocks', 'Pen'],
         );
-        // いまの使い方の札（メニューバー）と、旗の横の札
+        // いまの使い方の札（メニューバー）と、旗・停止の右の書きこみのボタン（#3097）
         const textOf = (testId) =>
             driver.executeScript(`return document.querySelector('[data-testid="${testId}"]').textContent`);
         expect(await textOf('menu-smalrubot-s1-mode-chip')).toBe('Write and run');
-        expect(await existsByTestId('studuino-flag-chip')).toBe(true);
+        expect(await textOf('studuino-write-button')).toBe('Write to Studuino');
 
         await chooseMode(false);
         await driver.wait(
@@ -103,7 +103,7 @@ describe('Studuino mode', () => {
         );
         expectCategories(await categoryNames(), ['Looks', 'Sound', 'My Blocks'], []);
         expect(await textOf('menu-smalrubot-s1-mode-chip')).toBe('Run while connected');
-        expect(await existsByTestId('studuino-flag-chip')).toBe(false);
+        expect(await existsByTestId('studuino-write-button')).toBe(false);
     });
 
     test('the port settings keep the assigned parts', async () => {
@@ -186,7 +186,7 @@ describe('Studuino mode', () => {
         expect(await existsByTestId('studuino-mode-switch-dialog')).toBe(false);
         expect(hasCategory(await categoryNames(), 'Motion')).toBe(true);
     });
-    test('the green flag opens the write modal in the Studuino mode (#2219)', async () => {
+    test('the green flag tries on the practice board; the button next to it opens the write modal (#3097)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await activateSmalrubotS1Extension();
         await chooseMode(true);
@@ -203,8 +203,14 @@ describe('Studuino mode', () => {
                 inputs: {}, fields: {}, topLevel: true, shadow: false, x: 0, y: 0,
             });
         `);
+        // 緑の旗は練習用の基板で試すだけ（書きこみのモーダルは開かない）。
         // ほかの表示（メニューなど）が旗に重なってもクリックが届くよう、JS で押す
         await driver.executeScript(`document.querySelector('img[title="Go"]').click()`);
+        await sleep(500);
+        expect(await existsByTestId('studuino-write-modal')).toBe(false);
+        await driver.executeScript(`document.querySelector('img[title="Stop"]').click()`);
+        // 書きこみは旗・停止の右のボタンで始める
+        await driver.executeScript(`document.querySelector('[data-testid="studuino-write-button"]').click()`);
         await driver.wait(() => existsByTestId('studuino-write-modal'), 5000, 'Write modal did not open');
         // 検査は通る（CI のビルドには API の場所が無いので、hex を作るところで止まる）
         await driver.wait(
@@ -229,7 +235,7 @@ describe('Studuino mode', () => {
         expect(await existsByTestId('studuino-write-modal')).toBe(false);
     });
 
-    test('two green flags: the write modal lists the unused script and a click colors it (#2353)', async () => {
+    test('two green flag scripts: the write modal lists the unused script and a click colors it (#2353)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await activateSmalrubotS1Extension();
         await chooseMode(true);
@@ -249,7 +255,7 @@ describe('Studuino mode', () => {
             window.smalruby.vm.emitWorkspaceUpdate();
         `);
         await sleep(500);
-        await driver.executeScript(`document.querySelector('img[title="Go"]').click()`);
+        await driver.executeScript(`document.querySelector('[data-testid="studuino-write-button"]').click()`);
         await driver.wait(() => existsByTestId('studuino-write-notices'), 5000, 'Notices did not show');
         const notices = await driver.executeScript(
             `return [...document.querySelectorAll('[data-testid^="studuino-write-notice-"]')]` +

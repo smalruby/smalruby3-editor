@@ -25,9 +25,9 @@ export default {
     'gui.menuBar.smalrubotS1.modeNormalDescription': 'パソコンと USB でつないだまま、ブロックで動かす',
     'gui.menuBar.smalrubotS1.modeStuduino': '書きこんで動かす',
     'gui.menuBar.smalrubotS1.modeStuduinoDescription': 'Studuino に書きこみ、USB を抜いても動く',
-    'gui.studuinoMode.flagChip': '旗で Studuino に書きこむ',
-    'gui.studuinoMode.flagChipTitle':
-        '「書きこんで動かす」では、緑の旗で Studuino に書きこみます。ここで試すときは、練習用の基板の［旗のスクリプトを試す］を使います。',
+    'gui.studuinoMode.writeButton': 'Studuino に書きこむ',
+    'gui.studuinoMode.writeButtonTitle':
+        'プログラムを Studuino に書きこみます。緑の旗は、ここで練習用の基板を使って試します。',
     'gui.studuinoMode.categoryName': 'アーテックロボ',
     'gui.studuinoMode.portSettingsButton': '入出力の設定',
     'gui.studuinoMode.unusableBlocks': '使えないブロックが {count} 個あります',
@@ -2214,8 +2214,6 @@ export default {
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}度',
     'gui.studuinoModePracticeBoard.title': '練習用の基板',
-    'gui.studuinoModePracticeBoard.note': '［旗のスクリプトを試す］で試せます。',
-    'gui.studuinoModePracticeBoard.try': '旗のスクリプトを試す',
     'gui.studuinoModePracticeBoard.empty': '入出力の設定で部品を選ぶと、ここに出ます。',
     'gui.studuinoModePracticeBoard.close': '練習用の基板をたたむ',
     'gui.studuinoModePracticeBoard.open': '練習用の基板',

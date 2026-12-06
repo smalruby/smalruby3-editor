@@ -662,7 +662,7 @@ const GUIComponent = props => {
                     <StuduinoModeSwitchDialog />
                     {/* 計測と制御のコース（通常モード専用）と重なりそうなときの確かめ（#3094。開いているときだけ描く） */}
                     <StuduinoLessonGuard />
-                    {/* 書きこみのモーダル（#2219。Studuino モードの緑の旗で開く） */}
+                    {/* 書きこみのモーダル（#2219。Studuino モードの旗の右の「Studuino に書きこむ」で開く・#3097） */}
                     <StuduinoWriteModal />
                     {/* === Smalruby: End of studuino mode === */}
                     {/* === Smalruby: End of smalrubot firmware modal === */}

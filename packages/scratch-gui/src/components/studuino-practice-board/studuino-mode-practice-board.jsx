@@ -4,7 +4,7 @@
 //     「押した」になるボタン。
 //   - 仕事を行う部分: LED のオン/オフ、DC モーターの向きと速さ（ライブラリの 0〜255）、サーボの角度（と予約の角度）、
 //     ブザーの音の高さ。
-//   - ［旗のスクリプトを試す］で、旗のスクリプトをブラウザで動かす（緑の旗は書きこみのまま）。
+//   - 緑の旗で、旗のスクリプトをブラウザで動かして試す（Studuino への書きこみは旗の右のボタン・#3097）。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
@@ -26,21 +26,6 @@ const messages = defineMessages({
         // 通常モードのパネル（「練習用の基板」）と同じ言い方にそろえ、1 行に収める
         description: 'Title of the practice board panel in the Studuino mode (keep it short: one line in the panel)',
         defaultMessage: 'Practice board',
-    },
-    note: {
-        id: 'gui.studuinoModePracticeBoard.note',
-        // 1 行（パネルの幅 14rem）に収める。緑の旗で書きこむことは、旗の横の札が伝える
-        description:
-            'One short line in the practice board panel of the Studuino mode: the button above runs the flag ' +
-            'script on this board',
-        defaultMessage: 'Try it here with "Try the flag script".',
-    },
-    try: {
-        id: 'gui.studuinoModePracticeBoard.try',
-        description:
-            'Button in the practice board panel of the Studuino mode: runs the green flag script in the browser ' +
-            'on the practice board (the green flag itself writes the program to the board)',
-        defaultMessage: 'Try the flag script',
     },
     empty: {
         id: 'gui.studuinoModePracticeBoard.empty',
@@ -251,7 +236,7 @@ PressButton.propTypes = {
     pressed: PropTypes.bool.isRequired,
 };
 
-const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen, onTry, open, position = null }) => {
+const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen, open, position = null }) => {
     const intl = useIntl();
     const idPrefix = useId();
     const openButtonRef = useRef(null);
@@ -318,16 +303,6 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
                 </button>
             </div>
             <div className={`${styles.body} ${styles.scroll}`}>
-                <button
-                    className={styles.try}
-                    data-testid="studuino-mode-practice-board-try"
-                    onClick={onTry}
-                    title={intl.formatMessage(messages.note)}
-                    type="button"
-                >
-                    {intl.formatMessage(messages.try)}
-                </button>
-                <p className={styles.note}>{intl.formatMessage(messages.note)}</p>
                 {ports.length === 0 ? (
                     <p className={styles.note} data-testid="studuino-mode-practice-board-empty">
                         {intl.formatMessage(messages.empty)}
@@ -445,8 +420,6 @@ StuduinoModePracticeBoard.propTypes = {
     // センサーのスライダー・ボタン（ポート・値。ボタンは押したか）
     onInputChange: PropTypes.func.isRequired,
     onOpen: PropTypes.func.isRequired,
-    // ［旗のスクリプトを試す］
-    onTry: PropTypes.func.isRequired,
     open: PropTypes.bool.isRequired,
     position: PropTypes.shape({ top: PropTypes.number, right: PropTypes.number }),
 };

@@ -9,7 +9,6 @@ const CLOSE_PORT_SETTINGS = 'scratch-gui/studuino-mode/CLOSE_PORT_SETTINGS';
 const SET_PENDING_SETTINGS = 'scratch-gui/studuino-mode/SET_PENDING_SETTINGS';
 const OPEN_WRITE = 'scratch-gui/studuino-mode/OPEN_WRITE';
 const CLOSE_WRITE = 'scratch-gui/studuino-mode/CLOSE_WRITE';
-const ABORT_WRITE = 'scratch-gui/studuino-mode/ABORT_WRITE';
 const OPEN_SWITCH_DIALOG = 'scratch-gui/studuino-mode/OPEN_SWITCH_DIALOG';
 const CLOSE_SWITCH_DIALOG = 'scratch-gui/studuino-mode/CLOSE_SWITCH_DIALOG';
 const OPEN_LESSON_GUARD = 'scratch-gui/studuino-mode/OPEN_LESSON_GUARD';
@@ -30,9 +29,8 @@ const initialState = {
     lessonGuard: null,
     // 通常モードで［使えないブロックを見る］から移ったときの印とバナー（#3085・containers/studuino-unusable-blocks.jsx）
     normalModeMarks: false,
-    // 書きこみのモーダル（#2219・S13）を開いているか、と停止（＝書きこみの中断）を押した回数
+    // 書きこみのモーダル（#2219）を開いているか。旗の右の「Studuino に書きこむ」で開く（#3097）
     writeVisible: false,
-    writeAbortCount: 0,
 };
 
 const reducer = (state, action) => {
@@ -52,8 +50,6 @@ const reducer = (state, action) => {
             return { ...state, writeVisible: true };
         case CLOSE_WRITE:
             return { ...state, writeVisible: false };
-        case ABORT_WRITE:
-            return { ...state, writeAbortCount: (state.writeAbortCount || 0) + 1 };
         case OPEN_SWITCH_DIALOG:
             // ダイアログを開き直したら、通常モードの印は外す（#3085）
             return {
@@ -95,7 +91,7 @@ const getStuduinoModeSettings = (state) =>
     (state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.settings) || initialState.settings;
 
 /**
- * Studuino モードか（GUI のどこからでもこれで判定する。緑の旗＝書きこみ・停止＝中断（#2219）もこれを見る）。
+ * Studuino モードか（GUI のどこからでもこれで判定する。旗の右の書きこみのボタン（#3097）もこれを見る）。
  * @param {object} state - redux の state。
  * @returns {boolean} Studuino モードなら true。
  */
@@ -200,7 +196,7 @@ const isStuduinoNormalModeMarksVisible = (state) =>
     Boolean(state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.normalModeMarks);
 
 /**
- * 書きこみのモーダルを開く（Studuino モードの緑の旗）。
+ * 書きこみのモーダルを開く（Studuino モードの旗の右の「Studuino に書きこむ」・#3097）。
  * @returns {object} action
  */
 const openStuduinoWrite = () => ({ type: OPEN_WRITE });
@@ -212,24 +208,17 @@ const openStuduinoWrite = () => ({ type: OPEN_WRITE });
 const closeStuduinoWrite = () => ({ type: CLOSE_WRITE });
 
 /**
- * 書きこみを中断する（Studuino モードの停止）。
- * @returns {object} action
- */
-const abortStuduinoWrite = () => ({ type: ABORT_WRITE });
-
-/**
  * 書きこみのモーダルの状態。
  * @param {object} state - redux の state。
- * @returns {{visible: boolean, abortCount: number}} 状態。
+ * @returns {{visible: boolean}} 状態。
  */
 const getStuduinoWriteState = (state) => {
     const s = state.scratchGui.studuinoMode || initialState;
-    return { visible: Boolean(s.writeVisible), abortCount: s.writeAbortCount || 0 };
+    return { visible: Boolean(s.writeVisible) };
 };
 
 export {
     reducer as default,
-    abortStuduinoWrite,
     closeStuduinoWrite,
     getStuduinoWriteState,
     openStuduinoWrite,
