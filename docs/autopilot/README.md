@@ -119,7 +119,8 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
   いれば辞書順先頭より優先してオーナーになる（下記ディレクティブ表・#938）。
 - **未 assign の item は誰も拾わない**。Issue を autopilot に処理させる enroll 手順は
   「① Project に追加 → ② 担当者を assign → ③ Status を設定（例 Sprint Backlog）」。
-- `--assignee` 未指定は従来どおり全件処理（単一 daemon 運用）。
+- `--assignee` 未指定は従来どおり全件処理（単一 daemon 運用）。ほかの開発者の daemon と同じ Project で動かすときは、
+  必ず自分の login を指定する。Bot の鍵は開発者ごとに別の 1 本を使う（`docs/github-app-bot/README.md` の「ほかの開発者に鍵を渡す」）。
 - **共同担当（オーナーでない Assignees）は自分の monitor で観察できる**（dispatch はしない）。
   Web モニタの俯瞰ボードは「自分がオーナー」ではなく「**自分が Assignees のいずれか**」の
   item を表示する（下記「俯瞰ボード」参照）。ある機能に詳しくない担当が別の担当に駆動を
