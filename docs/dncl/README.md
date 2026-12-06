@@ -117,7 +117,7 @@
 
 ![命令一覧](screenshots/0111-command-list-1300x600.png)
 
-- **中身**: ブロックのパレットと同じなかまに分け（制御・演算・変数・配列・関数・表示と入力）、見出しに色の丸、各行の左になかまの色の帯を付ける。命令は書いたときの形をそのまま等幅で見せ、右に「文 / 値」の印を付ける。字下げした中の `□` だけの行は見せない（`もし □ ならば:` と `もし〜そうでなければ` が見分けられるように、`そうでなければ:` の行は見せる）。
+- **中身**: ブロックのパレットと同じなかまに分け（制御・演算・変数・配列・関数・表示と入力。甲子園の拡張機能を足したあいだは「スモウルビー甲子園」も。命令は [`koshien.md`](koshien.md) の「命令の一覧」と同じ）、見出しに色の丸、各行の左になかまの色の帯を付ける。命令は書いたときの形をそのまま等幅で見せ、右に「文 / 値」の印を付ける。字下げした中の `□` だけの行は見せない（`もし □ ならば:` と `もし〜そうでなければ` が見分けられるように、`そうでなければ:` の行は見せる）。
 - **絞り込み**: 上の入力欄（`command-list-search`）に打つたびに絞る。命令の名前・書く形・ひらがなの読みで探す（カタカナも全角の英数字も同じに見る）。なかまの名前では探さない。合う命令が無いときは「合う命令がありません。ほかのことばで探してください。」と出す（`command-list-empty`）。
 - **入れる**: 命令（`command-list-command-<id>`）を押すと、エディタに入れて最初の `□` を選ぶ（値はカーソルの位置・文は行の決まった位置。決まりは `command-list.js` の `insertCommand`）。押してもエディタのフォーカスは外れない（読むモードにもどらない）。入れたものは 1 回の「元に戻す」で消える。テキストに `□` があるあいだは、**Tab で次の `□`** へ移る（最後の次は最初にもどる。文字列とコメントの中の `□` は空欄ではないので飛ばす。空欄の判定は日本語のチェックの `findBlanks` と同じ）。補完の候補が出ているときとスニペットの入力中は、そちらの Tab が先。空欄の `□` が無いときの Tab はいつもの字下げ。
 - **開け閉め**: ツールバーのスイッチ「命令一覧」（「自動置換」「行番号と罫線」と同じスイッチ）。開いているかはブラウザが覚え（`smalruby:commandListOpen`。はじめは開いている）、読み直しても保つ。
@@ -141,7 +141,7 @@
 
 ### ブロック制限の通知と、すべてのブロックに戻す導線
 
-日本語で書いているあいだ（日本語タブを開いてから、ルビータブを開くまで）はコードタブのブロックが制限される（後述の「関連ブロック」参照）ため、「ブロックが少ない・拡張機能が選べない」状態に気づけるよう、2 つの導線を用意している。
+日本語で書いているあいだ（日本語タブを開いてから、ルビータブを開くまで）はコードタブのブロックが制限される（後述の「関連ブロック」参照）ため、「ブロックが少ない」状態に気づけるよう、通知バナーを出す。拡張機能は、日本語で書けるコンソールとスモウルビー甲子園の 2 つだけを選べる。
 
 **通知バナー（コードタブ）**: ワークスペース右上に「日本語タブで書いています：ブロックが制限されています」バナー（`data-testid: dncl-mode-notice`）を常時表示する。見た目はデザインシステムのお知らせの色（`$color-info-background`・`$color-info`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md)）で、ボタンは小さい副ボタンの形。
 
@@ -149,12 +149,12 @@
 
 「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと confirm ダイアログを表示し、OK でタブ切り替えなしで全ブロックを即時復元する。
 
-**拡張機能ボタンの confirm ダイアログ**: 日本語で書いているあいだに拡張機能ボタン（`data-testid: extension-button`）を押すと、「日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。すべてのブロックと拡張機能を使えるようにしますか？（日本語タブに戻ると、また制限されます）」の confirm ダイアログを表示する。OK で全ブロックに戻して拡張機能ライブラリを開く。キャンセルでは何も変わらない。
+**拡張機能ボタン**: 日本語で書いているあいだも、拡張機能ボタン（`data-testid: extension-button`）はふだんどおり押せて、確認を出さずに拡張機能ライブラリを開く。ライブラリには、日本語で書ける拡張機能（`DNCL_EXTENSIONS`。コンソールとスモウルビー甲子園。パレットに出すものと同じ一覧）のカードだけを出し、「すべての拡張機能を表示」も出さない。選んでも日本語で書いたまま（ブロックの制限も続く）。ほかの拡張機能を使うときは、通知バナーの「すべてのブロックを使う」で日本語をやめる。
 
-どちらの導線も Redux signal パターンで実装している:
+「すべてのブロックを使う」は Redux signal パターンで実装している:
 
 ```
-バナー / 拡張機能ボタン (OK)
+バナー (OK)
   → dispatch(setDnclMode(false))             ← blocks.jsx が即座に全ブロック表示に更新
   → dispatch(requestExternalExitDnclMode())  ← ruby-tab へのシグナル（日本語タブにいればルビータブへ）
 ```
@@ -911,7 +911,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 - Round-trip テスト (左結合演算子の括弧除去): `packages/scratch-gui/test/unit/lib/ruby-roundtrip-puts-concat.test.js`
 - ブロック制限 UX の単体テスト:
   - `packages/scratch-gui/test/unit/reducers/dncl-mode-reducer.test.js` — `exitDnclModeExternallyRequested` シグナル
-  - `packages/scratch-gui/test/unit/components/extension-button-dncl.test.jsx` — 拡張機能ボタンの confirm フロー
+  - `packages/scratch-gui/test/unit/components/extension-button-dncl.test.jsx` — 日本語で書いているあいだも拡張機能ボタンが確認なしでライブラリを開くこと
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す

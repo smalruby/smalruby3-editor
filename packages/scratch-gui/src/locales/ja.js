@@ -2316,7 +2316,7 @@ export default {
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.extensionButton.dnclExtensionConfirm':
-        '日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
+        '日本語タブで書いているあいだは、コンソールとスモウルビー甲子園のほかの拡張機能と、一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
     'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',

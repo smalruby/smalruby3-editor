@@ -2374,7 +2374,7 @@ export default {
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.extensionButton.dnclExtensionConfirm':
-        'にほんごタブでかいているあいだは、かくちょうきのうといちぶのブロックはつかえません。\nすべてのブロックとかくちょうきのうをつかえるようにしますか？\n（にほんごタブにもどると、またせいげんされます）',
+        'にほんごタブでかいているあいだは、コンソールとスモウルビーこうしえんのほかのかくちょうきのうと、いちぶのブロックはつかえません。\nすべてのブロックとかくちょうきのうをつかえるようにしますか？\n（にほんごタブにもどると、またせいげんされます）',
     'gui.dnclModeNotice.message': 'にほんごタブでかいています：ブロックがせいげんされています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックをつかう',
     'gui.dnclCodeTabProblem.headingOne': 'にほんごにできないブロックがあります',
