@@ -2973,7 +2973,7 @@ document.getElementById('resume').onclick = async (ev) => {
   refresh();
 };
 // 上の ⋯ の項目は押すとすぐメニューが閉じる（#2525）。tick は受け付けたら「受け付けました」、済んだら結果を出す。
-// 読み直しはその場で結果を使うので待ち、押した直後に「頼みました」を出す。押しているあいだは同じ項目を押せない
+// 読み直しはその場で結果を使うので待ち、トーストは終わったときの 1 つだけ（#3028）。押しているあいだは ⋯ が回り（#3025）、同じ項目を押せない
 const tickMessage = (j) => (j.paused ? '一時停止中のため tick は走りませんでした' : 'tick を 1 回走らせました');
 document.getElementById('ticknow').onclick = async () => {
   await runOp({ op: 'tick', menu: 'global', background: true, accepted: 'tick を受け付けました', ok: tickMessage, done: tickMessage,
@@ -2982,7 +2982,6 @@ document.getElementById('ticknow').onclick = async () => {
   refresh();
 };
 document.getElementById('refreshboard').onclick = async () => {
-  if (!busyOps.has('refresh')) toast('GitHub からの読み直しを頼みました');
   await runOp({ op: 'refresh', menu: 'global',
     ok: (r) => (r.skipped ? 'API レート残量が僅少のためスキップしました（残 ' + r.minRemaining + '）' : 'GitHub から読み直しました'),
     err: (m) => 'GitHub から読み直せませんでした: ' + m });
