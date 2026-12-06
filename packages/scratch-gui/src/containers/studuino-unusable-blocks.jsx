@@ -89,9 +89,11 @@ const StuduinoUnusableBlocks = ({ normalModeMarks, settings, studuinoMode, vm, o
             </button>
             {inNormalMode && (
                 <div className={styles.close} data-testid="studuino-unusable-blocks-banner-close">
+                    {/* 知らせの閉じるボタンと同じ .large.orange（docs/design-system/components/buttons.md）。
+                        .small は紫の小さな丸で、注意の色の組と合わない */}
                     <CloseButton
                         color={CloseButton.COLOR_ORANGE}
-                        size={CloseButton.SIZE_SMALL}
+                        size={CloseButton.SIZE_LARGE}
                         onClick={onHideNormalModeMarks}
                     />
                 </div>
