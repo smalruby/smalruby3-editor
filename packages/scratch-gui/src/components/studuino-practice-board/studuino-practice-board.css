@@ -197,19 +197,23 @@
     white-space: nowrap;
 }
 
-.lamp {
-    display: inline-block;
-    width: 0.625rem;
-    height: 0.625rem;
-    border: 1px solid $color-border;
-    border-radius: 50%;
-    background-color: $color-disabled;
+/* センサーの名前の前の部品の絵（入出力の設定と同じ線の絵・#3083） */
+.sensor-icon {
+    flex-shrink: 0;
+    margin-right: 0.25rem;
+    vertical-align: -0.1875rem;
+    color: $color-text-muted;
 }
 
-.lamp-on {
-    border-color: $color-warning;
-    background-color: $color-warning;
-    box-shadow: 0 0 0.25rem $color-warning;
+/* LED・ブザーの印（入出力の設定と同じ線の絵）。消えている・鳴っていないあいだは淡い色 */
+.output-icon {
+    flex-shrink: 0;
+    color: $color-text-muted;
+}
+
+/* 点いている LED は注意の橙（前の丸い印と同じ色） */
+.led-icon-on {
+    color: $color-warning;
 }
 
 /* DC モーターの印。停止・正転・逆転がひと目で分かる大きさにする */
@@ -229,16 +233,7 @@
     color: $color-text-muted;
 }
 
-/* Studuino モードのブザーの印。鳴っているあいだは正転と同じ色にする */
-.buzzer-icon {
-    flex-shrink: 0;
-    width: 22px;
-    font-size: 1rem;
-    line-height: 1;
-    text-align: center;
-    color: $color-text-muted;
-}
-
+/* 鳴っているブザーは正転と同じ色にする */
 .buzzer-icon-on {
     color: $color-success;
 }

@@ -8,7 +8,9 @@ import {
     getStuduinoSettings,
     STUDUINO_SETTINGS_CHANGED,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
+import PartPicture from '../../../src/components/studuino-port-settings-modal/part-picture.jsx';
 import { PortSettingsModal } from '../../../src/containers/studuino-port-settings-modal.jsx';
+import { PART_ORDER } from '../../../src/lib/studuino-port-settings';
 import ja from '../../../src/locales/ja';
 
 jest.mock('../../../src/containers/modal.jsx', () => {
@@ -58,16 +60,15 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(screen.getByTestId('fake-modal-title')).toHaveTextContent('入出力の設定');
     });
 
-    test('shows only the photo of the board (#2891)', () => {
+    test('draws the board as a line drawing, not a photo (#3083)', () => {
         renderModal(makeVm());
         const board = screen.getByTestId('studuino-port-settings-board');
-        expect(board.tagName).toBe('IMG');
-        expect(board).toHaveAttribute('src');
-        // イラストを外し、本体の写真 1 枚だけにする
-        expect(board.closest('[aria-hidden]').querySelectorAll('img')).toHaveLength(1);
+        expect(board.tagName.toLowerCase()).toBe('svg');
+        // 写真は使わない（本体も部品も）
+        expect(screen.getByTestId('studuino-port-settings-modal').querySelectorAll('img')).toHaveLength(0);
     });
 
-    test('marks the place of the pressed or pointed port on the photo (#2891)', () => {
+    test('marks the place of the pressed or pointed port on the board (#2891・#3083)', () => {
         const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
         renderModal(makeVm());
         expect(spot()).toBeNull();
@@ -82,6 +83,33 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(spot()).toHaveAttribute('data-port', 'M2');
         fireEvent.mouseLeave(port('m2'));
         expect(spot()).toHaveAttribute('data-port', 'A0');
+        expect(screen.getByTestId('studuino-port-settings-board')).toContainElement(spot());
+    });
+
+    test('has a place on the board for every port (#3083)', () => {
+        renderModal(makeVm());
+        ['d2', 'd4', 'd7', 'd8', 'd9', 'd10', 'd11', 'd12', 'm1', 'm2']
+            .concat(['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'])
+            .forEach((name) => {
+                fireEvent.mouseEnter(port(name));
+                expect(screen.getByTestId('studuino-port-settings-board-spot')).toHaveAttribute(
+                    'data-port',
+                    name.toUpperCase(),
+                );
+                fireEvent.mouseLeave(port(name));
+            });
+    });
+
+    test('also lights the cross button of the board when a button is on A0-A3 (#3083)', () => {
+        const buttonSpot = () => screen.queryByTestId('studuino-port-settings-board-button-spot');
+        renderModal(makeVm());
+        choose('a1', 'push_switch');
+        fireEvent.mouseEnter(port('a1'));
+        expect(buttonSpot()).toHaveAttribute('data-port', 'A1');
+        fireEvent.mouseLeave(port('a1'));
+        choose('a1', 'led');
+        fireEvent.mouseEnter(port('a1'));
+        expect(buttonSpot()).toBeNull();
     });
 
     test('opens the tiles of the parts for the pressed port', () => {
@@ -94,10 +122,11 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(pick('led')).toBeInTheDocument();
         expect(pick('none')).toBeInTheDocument();
         expect(screen.queryByTestId('studuino-port-settings-part-dc_motor')).toBeNull();
-        // 写真のある部品は写真、無い部品は絵
-        expect(pick('led').querySelector('img')).not.toBeNull();
-        expect(pick('buzzer').querySelector('img')).toBeNull();
-        expect(pick('buzzer').querySelector('svg')).not.toBeNull();
+        // どの部品も線の絵（#3083）
+        expect(pick('led').querySelector('img')).toBeNull();
+        expect(pick('led').querySelector('svg[data-part="led"]')).not.toBeNull();
+        expect(pick('buzzer').querySelector('svg[data-part="buzzer"]')).not.toBeNull();
+        expect(port('a6').querySelector('svg[data-part="light_sensor"]')).not.toBeNull();
         // もう一度押すと閉じる
         fireEvent.click(port('a0'));
         expect(screen.queryByTestId('studuino-port-settings-picker')).toBeNull();
@@ -201,6 +230,40 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
     });
 });
 
+describe('PartPicture (#3083)', () => {
+    test('draws every one of the 10 parts as its own line drawing', () => {
+        // 選べる部品の並び（lib の PART_ORDER）を正にして、絵の無い部品（予備の丸）が無いことを確かめる
+        expect(PART_ORDER).toHaveLength(10);
+        const { container } = render(
+            <div>
+                {PART_ORDER.map((kind) => (
+                    <PartPicture key={kind} kind={kind} />
+                ))}
+            </div>,
+        );
+        expect(container.querySelectorAll('img')).toHaveLength(0);
+        const drawings = Array.from(container.querySelectorAll('svg'));
+        expect(drawings.map((svg) => svg.dataset.part)).toEqual([...PART_ORDER]);
+        expect(new Set(drawings.map((svg) => svg.innerHTML)).size).toBe(10);
+    });
+
+    test('tells the DC motor and the servo motor apart', () => {
+        const { container } = render(
+            <div>
+                <PartPicture kind="dc_motor" />
+                <PartPicture kind="servo_motor" />
+            </div>,
+        );
+        const [dc, servo] = Array.from(container.querySelectorAll('svg'));
+        expect(dc.innerHTML).not.toBe(servo.innerHTML);
+    });
+
+    test('shows an empty box for "not connected"', () => {
+        const { container } = render(<PartPicture kind="" />);
+        expect(container.querySelector('svg')).toBeNull();
+    });
+});
+
 describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
     test('shows the assignment but cannot change it', () => {
         const vm = makeVm();
@@ -221,7 +284,7 @@ describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
         expect(getStuduinoSettings(vm.runtime).ports.M1).toBe('dc_motor');
     });
 
-    test('marks the place of the pointed port on the photo', () => {
+    test('marks the place of the pointed port on the board', () => {
         renderModal(makeVm(), { readOnly: true });
         fireEvent.mouseEnter(port('a6'));
         expect(screen.getByTestId('studuino-port-settings-board-spot')).toHaveAttribute('data-port', 'A6');

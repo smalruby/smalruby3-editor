@@ -7,6 +7,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import { PartIcon } from '../studuino-port-settings-modal/part-picture.jsx';
 import styles from './studuino-practice-board.css';
 
 // アナログのセンサーの範囲（Studuino の analogRead と同じ 0〜1023）
@@ -158,6 +159,60 @@ const sensorMessages = defineMessages({
         defaultMessage: 'touch sensor (A2)',
     },
 });
+
+// センサーのポートの部品（名前の前に、入出力の設定と同じ線の絵を出す・#3083）
+const SENSOR_PARTS = Object.freeze({
+    A6: 'light_sensor',
+    A4: 'ir_photoreflector',
+    A5: 'ir_photoreflector',
+    A7: 'sound_sensor',
+    A2: 'touch_sensor',
+});
+
+// 部品の絵の大きさ（px）。センサーの名前の行は文字の高さに合わせて小さく、LED・ブザーの印は DC モーターの印に近づける
+const SENSOR_ICON_WIDTH = 16;
+const SENSOR_ICON_HEIGHT = 14;
+const OUTPUT_ICON_WIDTH = 20;
+const OUTPUT_ICON_HEIGHT = 18;
+
+/**
+ * センサーの名前の前の、部品の小さな線の絵（入出力の設定と同じ絵）。
+ * @param {object} props - props.
+ * @param {string} props.kind - 部品のキー。
+ * @returns {React.ReactElement} 絵。
+ */
+const SensorIcon = ({ kind }) => (
+    <PartIcon className={styles.sensorIcon} height={SENSOR_ICON_HEIGHT} kind={kind} width={SENSOR_ICON_WIDTH} />
+);
+
+SensorIcon.propTypes = {
+    kind: PropTypes.string.isRequired,
+};
+
+/**
+ * LED・ブザーの印（入出力の設定と同じ線の絵）。点いている・鳴っているあいだは色を付ける。
+ * @param {object} props - props.
+ * @param {string} props.kind - 'led' / 'buzzer'。
+ * @param {boolean} props.lit - 点いている・鳴っているか。
+ * @param {string} [props.testId] - data-testid。
+ * @returns {React.ReactElement} 絵。
+ */
+const OutputPartIcon = ({ kind, lit, testId }) => (
+    <PartIcon
+        className={classNames(styles.outputIcon, { [styles[`${kind}-icon-on`]]: lit })}
+        height={OUTPUT_ICON_HEIGHT}
+        kind={kind}
+        lit={lit}
+        testId={testId}
+        width={OUTPUT_ICON_WIDTH}
+    />
+);
+
+OutputPartIcon.propTypes = {
+    kind: PropTypes.oneOf(['led', 'buzzer']).isRequired,
+    lit: PropTypes.bool.isRequired,
+    testId: PropTypes.string,
+};
 
 // スライダーで変えるセンサー（拡張機能の選択肢と同じ順）
 const ANALOG_SENSOR_PORTS = ['A6', 'A4', 'A5', 'A7'];
@@ -392,6 +447,7 @@ const StuduinoPracticeBoard = ({
                             return (
                                 <div className={styles.sensor} key={port}>
                                     <span className={styles.label} id={labelId}>
+                                        <SensorIcon kind={SENSOR_PARTS[port]} />
                                         {intl.formatMessage(sensorMessages[port])}
                                     </span>
                                     <div className={styles.sliderRow}>
@@ -419,6 +475,7 @@ const StuduinoPracticeBoard = ({
                         })}
                         <div className={styles.touchRow}>
                             <span className={styles.label} id={touchLabelId}>
+                                <SensorIcon kind={SENSOR_PARTS.A2} />
                                 {intl.formatMessage(sensorMessages.A2)}
                             </span>
                             <TouchButton
@@ -450,10 +507,7 @@ const StuduinoPracticeBoard = ({
                                         data-testid={`studuino-practice-board-led-${port}`}
                                         key={port}
                                     >
-                                        <span
-                                            aria-hidden="true"
-                                            className={classNames(styles.lamp, { [styles.lampOn]: on })}
-                                        />
+                                        <OutputPartIcon kind="led" lit={on} />
                                         {intl.formatMessage(messages.led, { port })}
                                         <span className={styles.state}>
                                             {intl.formatMessage(on ? messages.ledOn : messages.ledOff)}
@@ -527,5 +581,5 @@ StuduinoPracticeBoard.propTypes = {
 };
 
 // Studuino モードの練習用の基板のパネル（studuino-mode-practice-board.jsx）も使う
-export { MotorIcon, ServoNeedle, TouchButton };
+export { MotorIcon, OutputPartIcon, SensorIcon, ServoNeedle, TouchButton };
 export default StuduinoPracticeBoard;
