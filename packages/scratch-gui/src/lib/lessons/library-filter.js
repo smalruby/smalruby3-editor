@@ -1,6 +1,6 @@
 // レッスン表の絞り込み（検索）と、上の帯に出すもの（言語のボタン・コースのボタン）を決める純粋関数。
 // 見せる側は components/lessons-library/lessons-library.jsx。
-import { LANGUAGES } from './courses';
+import { COURSE_CATEGORY_ORDER, LANGUAGES } from './courses';
 import { courseProgress } from './lesson-progress';
 
 /** 上の帯の言語のボタンの並び（コースがある言語だけ出す）。 */
@@ -83,3 +83,39 @@ export const libraryLanguages = (courses) =>
  * @returns {boolean} 出すなら true。
  */
 export const showCourseNav = (courses) => courses.length > COURSE_NAV_THRESHOLD;
+
+/**
+ * コースを、レッスン表に出す順（カテゴリの見出しの順 `COURSE_CATEGORY_ORDER`。カテゴリの中はもとの並び。カテゴリの
+ * 無いコースは最後）に並べ直す。コースのボタン・はじめに開くコースも、見出しで区切った表と同じ順にするため（#2792）。
+ * @param {Array<object>} courses - コース。
+ * @returns {Array<object>} 並べ直したコース（新しい配列）。
+ */
+export const sortCoursesByCategory = (courses) => {
+    const rank = (course) => {
+        const index = COURSE_CATEGORY_ORDER.indexOf(course.category);
+        return index < 0 ? COURSE_CATEGORY_ORDER.length : index;
+    };
+    return courses
+        .map((course, index) => ({ course, index }))
+        .sort((a, b) => rank(a.course) - rank(b.course) || a.index - b.index)
+        .map(({ course }) => course);
+};
+
+/**
+ * コースの並び（`filterCourseStatuses` の結果）を、カテゴリの見出しごとのまとまりにする（#2792）。まとまりは
+ * `COURSE_CATEGORY_ORDER` の順で、コースの無いカテゴリは出さない。まとまりの中はもとの並びのまま。カテゴリの無い
+ * コースは、最後に見出しの無いまとまり（`category: null`）で出す。
+ * @param {Array<object>} statuses - `filterCourseStatuses` の結果。
+ * @returns {Array<{category: ?string, statuses: Array<object>}>} まとまりの並び。
+ */
+export const groupStatusesByCategory = (statuses) => {
+    const groups = COURSE_CATEGORY_ORDER.map((category) => ({
+        category,
+        statuses: statuses.filter((status) => status.course.category === category),
+    }));
+    groups.push({
+        category: null,
+        statuses: statuses.filter((status) => !COURSE_CATEGORY_ORDER.includes(status.course.category)),
+    });
+    return groups.filter((group) => group.statuses.length > 0);
+};

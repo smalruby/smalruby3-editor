@@ -28,9 +28,10 @@
 | レッスン | チャレンジの並び | レッスン 1「うごかしてみよう」（4 個）・2「えらんで たずねよう」（3 個）・3「おぼえて つたえよう」（4 個） |
 | チャレンジ | いまの deck 1 本に当たる。毎回、新しい作品から始める | 「押したら話そう」 |
 
-段 1 には**「必須」も「できること」も無い**。レッスンやコースの「全部できた」は、そのチャレンジが全部できたとき
-（テーマを選ぶレッスンだけは、決めた数できたとき。下の「レッスン」の `checkCount`）。
-先生が必須にするチャレンジは、段 2 でクラス管理の「レッスンの課題」の側に持つ（レッスンのデータには持たない）。
+段 1 には**「できること」が無い**。レッスンやコースの「全部できた」（✓・「できた！」の場面）は、そのレッスンの
+**必須のチャレンジ**が全部できたとき（テーマを選ぶレッスンだけは、決めた数できたとき。下の「レッスン」の `checkCount`）。
+チャレンジは既定では必須で、新しいコースは一部を**発展**（`advanced: true`）にする（下の「必須と発展」）。
+先生が課題で必須（★）にするチャレンジは、段 2 でクラス管理の「レッスンの課題」の側に持つ。
 「できること」はバッジなどを考えるときにあらためて作る。
 
 ## データの形
@@ -49,12 +50,39 @@
 | `lessons` | レッスン[] | 並び順。**コースの数に入れるレッスンだけ**（`warmup` のレッスンは入らない） |
 | `warmupLessons` | レッスン[] | コースの数に入れない、はじめのレッスン（レッスン 0）。`defineCourse` が渡されたレッスンから `warmup: true` のものを分けて置く |
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
+| `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
+| `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
+| `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。書いていなければ `[]`（出さない） |
 
-`course.lessons` はコースの数（レッスン表の進みぐあいのバーと「n / 11」・コースの ✓・クラス管理の課題に選べるチャレンジ・
+`COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
+`validateCourse` は教材も確かめる（知らない `kind`・`https://` でない `url`・同じ id が 2 つ → `materials`）。
+いまのコース:
+
+| コース | カテゴリ | 対象 | 印（ja） |
+|---|---|---|---|
+| きょうからプログラマー | きほん | `{grades: [3, 9], subject: 'general'}` | 各教科・小学 3 年生〜 |
+| リズムをつくろう | 音と図形 | `{grades: [3, 3], subject: 'music'}` | 音楽・小学 3 年生 |
+| 正多角形をかこう | 音と図形 | `{grades: [5, 5], subject: 'math'}` | 算数・小学 5 年生 |
+| チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
+| ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
+| キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
+| 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
+| マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
+
+カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
+「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
+選ぶときに対象で伝える（コースの一覧の「対象: すべて／小 3〜4／小 5〜6／中学」とカテゴリのチップ・行の「教科・学年」と機材。
+`lib/classroom-course-picker.js`）。
+
+`course.lessons` はコースの数（レッスン表の進みぐあいのバーと「n / 13」・コースの ✓・クラス管理の課題に選べるチャレンジ・
 先生の進みぐあいの表・ウェルカムの案内の数）に使う。レッスン 0 を `lessons` から外して `warmupLessons` に置くので、レッスン 0 を
 足してもこれらの数とクラスの課題の中身は変わらない（課題の「全部」の条件・チャレンジ id の並びにも入らない）。レッスン表・
 チャレンジの検索（`findChallenge` / `findLesson`）・「次のレッスン」・ウェルカムの「レッスンを始める」は **`courseLessons(course)`**
 （レッスン 0 が先頭）を使い、レッスン表の番号は `lessonNumberOf`（レッスン 0 は 0）。
+
+数えるレッスンにチャレンジを足すと、コースの数（「n / 13」など）は増える。すでに配ったクラス管理の課題は、作ったときの
+チャレンジ id の並び（`challengeIds`）を持つので、中身も「全部」の数も変わらない（足したチャレンジは入らない。
+`lib/lessons/assignment-progress.js`）。足したチャレンジを課題に入れたいときは、先生が課題を作り直す。
 
 ### レッスン
 
@@ -67,15 +95,43 @@
 | `showPartNames` | boolean | チャレンジを開いたときから画面の部分の名前の札を出しておくか（下の「名前の札」。課題バーの「ガイド」で消せる）。**書いていなければ出さない**（`false`）。画面の部分の名前を覚えるレッスン 0 で使う |
 | `autoAdvanceHints` | boolean | ヒントのページの操作ができたら、吹き出しが**自分で次のページへ進む**か（ヒントの `advanceOn`・下の「ヒントの吹き出し」の「自分で次へ進む」）。**書いていなければ進まない**（`false`。「進める」で進む）。レッスン 0 だけ `true` |
 | `warmup` | boolean | コースの数に入れない、はじめのレッスンか（上の「コース」）。**書いていなければ数える**（`false`）。「きょうからプログラマー」のレッスン 0 だけ `true` |
-| `checkCount` | number | レッスンの ✓（「全部できた」）に要るできた数。**書いていなければチャレンジの数**（全部）。テーマを選んでやるレッスン（「チャットをつくろう」のレッスン 5）だけ `1` |
+| `checkCount` | number | レッスンの ✓（「全部できた」）に要る、**必須のチャレンジ**のできた数。**書いていなければ必須のチャレンジの数**（全部。発展は数えない）。書いても必須の数を超えない。テーマを選んでやるレッスン（「チャットをつくろう」のレッスン 5）だけ `1` |
 
-必須のチャレンジは持たない。`checkCount` を書いたレッスンは、その数だけできれば ✓ がつく。まだ残りのチャレンジがあるときの「できた！」は、
+`checkCount` を書いたレッスンは、その数だけできれば ✓ がつく。まだ残りのチャレンジがあるときの「できた！」は、
 見出しを「レッスン n クリア！」、2 行目を「「レッスン名」は n つできました。このレッスンはこれでクリア」にする（「ぜんぶ」とは言わない）。
 コースの ✓ はチャレンジのあるレッスンが全部 ✓ のとき（チャレンジが 0 のレッスンは外す）、レッスン表のコースの進み具合（数とバー）は
 レッスンごとに `checkCount` までを数える（バーがいっぱいになるのと ✓ をそろえる）。
 
 クラス管理の課題で絞ったレッスン表（「はじめる」で開いたとき・`restrictCourseStatus`）は、`checkCount` を使わず、**課題のチャレンジが
 全部**で数える（テーマを選ぶレッスンでも同じ。課題の残りは課題の帯が「あと n つ」で出し、先生は課題の「n つできたら」でテーマの数を決める）。
+
+#### 必須と発展
+
+新しいコースは 1 コース 5 チャレンジで、**3 つが必須（ルーブリックの A）、2 つが発展（できたら S）**。発展は、授業中に
+早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
+「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
+「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」は 1〜3 が必須、4〜5 が発展。
+これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
+クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
+`defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
+最初のレッスンが入るときも、同じ既定の印で入る（`withDefaultMarks`）。先生の「進み具合」の表は、必須の列に ★、発展の列に ☆ を付ける
+（`docs/classroom/ui-ux.md` の「先生: 課題の「説明」タブのレッスン欄」と「進み具合」）。
+
+| どこ | 必須 | 発展 |
+|---|---|---|
+| レッスン・コースの ✓、レッスン表の「n / m」とバー | 数える | 数えない |
+| 「できた！」の「このレッスンは、あと n つ」 | 数える | 数えない |
+| 「できた！」の場面（`completedAction`） | 全部できたらレッスンの場面（次のレッスンへ／レッスン表へ） | 残っていても先へ進める |
+| 「次はこれ！」（`lessonsLibraryFocus`） | 残っていれば先に選ぶ | 必須が全部できたら選ぶ |
+| レッスン表のカード | ふつう | 右上に **☆**・**点線の枠**（`data-advanced="true"`・「次はこれ！」やホバーでも点線のまま） |
+| 「できた！」の丸・閉じたレッスンの行の丸 | ふつう | 点線の丸（`data-advanced="true"`） |
+
+数え方は `lessonProgress` / `courseProgress`（`lesson-progress.js`）。`completedCount` は**必須の**できた数、`total` は発展も
+入れたチャレンジの数、発展は `advancedCompletedCount` / `advancedTotal` / `allAdvancedCompleted`（✓ がついて、発展もあって
+全部できた）に別に数える。
+
+チャレンジのあるレッスンは、**必須を 1 つ以上**持つ（発展だけのレッスンは、何もしないうちに ✓ がついてしまう）。
+`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る。
 
 #### 日本語タブ（`allowDnclMode`）
 
@@ -105,7 +161,7 @@
 
 | 項目 | 型 | 既定 | 説明 |
 |------|----|------|------|
-| `id` | string | — | **記録のキー**。並びを変えても変わらないよう番号を入れない（例: `blocks-l1-click-say`）。`blocks-l1-` は 11 のチャレンジが 1 つのレッスンだったころの名残で、レッスン 2・3 のチャレンジも `blocks-l1-…` のまま（記録を引き継ぐため変えない） |
+| `id` | string | — | **記録のキー**。並びを変えても変わらないよう番号を入れない（例: `blocks-l1-click-say`）。`blocks-l1-` は 11 のチャレンジが 1 つのレッスンだったころの名残で、レッスン 2・3 のチャレンジも `blocks-l1-…` のまま（記録を引き継ぐため変えない）。あとから足したチャレンジは、足したレッスンの id で始める（`blocks-l0-…`・`blocks-l2-chase`・`blocks-l3-catch`） |
 | `number` | number | 並びから | レッスンの中で何個めか（表示用。課題バーの「3 / 4」）。`defineLesson` が並びから付ける |
 | `name` | message | id から | チャレンジの名前 |
 | `task` | message \| null | null | 課題の 1 行。全文では改行（`\n`）をそのまま出す（バーの 1 行ではつなぐ） |
@@ -214,23 +270,25 @@ code: {
   `goal` を満たす（「できた」になる）ことを、全チャレンジ × 3 locale で確かめる。integration は `smalruby-lessons-en.test.js`（en で
   チャレンジ 1・8・9 を開いて「プログラムを入れる」→ 操作 →「できた」）。
 
-コース「きょうからプログラマー」の 11 のチャレンジは、どれも中身（課題・パレット・ヒント・判定・Ruby）が
+コース「きょうからプログラマー」の 13 のチャレンジは、どれも中身（課題・パレット・ヒント・判定・Ruby）が
 入っている（下の「コース「きょうからプログラマー」のチャレンジ」）。
 
 ### コース「きょうからプログラマー」のチャレンジ
 
 最初に **レッスン 0「スモウルビーをたんけんしよう」**（`blocks-l0`・`warmup`。下の「レッスン 0 のチャレンジ」）を置き、その後ろに
-11 のチャレンジを 3 つのレッスンに分ける（順番と中身は 1 つのレッスンだったころと同じ）。下の表の # は
-コースの通し番号で、課題バーやレッスン表の番号はレッスンの中の番号（例: 6 は レッスン 2 の 2 個め）。
+13 のチャレンジを 3 つのレッスンに分ける。下の表の # は 11 のチャレンジだったころからの通し番号（テストの名前や下のメモが
+使う）で、課題バーやレッスン表の番号はレッスンの中の番号（例: 6 は レッスン 2 の 3 個め）。書籍『小学生から楽しむ きらきら
+Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追いかけ、つかまえる」に合わせて足した「おいかけよう」（2-1）と
+「つかまえよう」（3-3）は、通し番号を持たない（表の # は「2-1」「3-3」）。
 
 | レッスン | id | 名前（ja / ja-Hira / en） | チャレンジ（通し番号） |
 |---------|----|------------------------|---------------------|
 | 0 | `blocks-l0` | スモウルビーをたんけんしよう / スモウルビーを たんけんしよう / Explore Smalruby | 0-1〜0-8（コースの数に入れない） |
 | 1 | `blocks-l1` | うごかしてみよう / うごかしてみよう / Let's Move | 1〜4 |
-| 2 | `blocks-l2` | えらんで たずねよう / えらんで たずねよう / Choose and Ask | 5〜7 |
-| 3 | `blocks-l3` | おぼえて つたえよう / おぼえて つたえよう / Remember and Tell | 8〜11 |
+| 2 | `blocks-l2` | えらんで たずねよう / えらんで たずねよう / Choose and Ask | おいかけよう（2-1）・5〜7 |
+| 3 | `blocks-l3` | おぼえて つたえよう / おぼえて つたえよう / Remember and Tell | 8・9・つかまえよう（3-3）・10・11 |
 
-1 つのチャレンジは 5 分・3〜5 ブロック。どれも「キーかスプライトを押したら、何かが起きる」形で、毎回
+1 つのチャレンジは 5 分・3〜5 ブロック。どれも「キー・スプライト・緑の旗を押したら、何かが起きる」形で、毎回
 新しい作品（ネコ）から始める。文言は `lessons.locale.js`（ja / ja-Hira / en）。
 
 | # | id | 課題 | パレット（`allowedBlocks`） | できた の条件（`goal`） |
@@ -239,11 +297,13 @@ code: {
 | 2 | `blocks-l1-arrow-move` | 上向き矢印キーで上へ、下向き矢印キーで下へ、ネコを動かす | `event_whenkeypressed` / `motion_changeyby` | 上向き矢印キーのスクリプトで `DY > 0`、下向き矢印キーのスクリプトで `DY < 0` の `motion_changeyby` が動いた |
 | 3 | `blocks-l1-click-say` | コスチュームを足して、押したら「こんにちは！」と言って、見た目がかわる | `event_whenthisspriteclicked` / `looks_sayforsecs` / `looks_nextcostume` | コスチュームが始めより 1 つ以上増え、スプライトを押したスクリプトで `looks_sayforsecs` と `looks_nextcostume` が動いた |
 | 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | ステージの 1 のキーのスクリプトで `control_repeat` が動き、`looks_switchbackdropto` が 6 回動いた |
+| 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトで `TOWARDS` がマウスのポインターの `motion_pointtowards` と `motion_movesteps` が動き、ネコの位置が変わった（`moved`） |
 | 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | 旗のスクリプトで `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の `looks_say` が 2 種類動いた |
 | 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えた名前と、答えるまでにかかった秒数を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトで `sensing_resettimer` → `sensing_askandwait` の順に動き、`sensing_answer`・`sensing_timer`・`looks_sayforsecs` 2 回が動いた。答えと同じことばを言った |
 | 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | 答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
 | 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | 変数「回数」（ja-Hira の「かいすう」、en の `count` も可）が 3 以上になり、その値を言った |
 | 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る・**別のスプライト**が受け取ったときに言う（`sentBy: 'other'`） |
+| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・旗のスクリプトで `TOWARDS` がマウスのポインターでない `motion_pointtowards` と、`TOUCHINGOBJECTMENU` がマウスのポインターでも端でもない（スプライトの）`sensing_touchingobject` が動いた・何か言った（`said` の `text: /\S/`。言う文字は何でもよい。ローマ字をまだ習っていない子のため） |
 | 10 | `blocks-l1-speak` | 拡張機能「音声合成」を足して、ネコを押したら「ボタンが押されました」としゃべる | `event_whenthisspriteclicked` / `text2speech_speakAndWait` | 拡張機能 `text2speech` が読み込まれている・押されたときで `text2speech_speakAndWait` |
 | 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | リスト「トーク」（en の `talk` も可）の長さ 3 以上・中身が答えから（`itemsFromAnswers`） |
 
@@ -251,7 +311,7 @@ code: {
 
 画面の部分の名前とレッスンの進め方（ヒントを出したまま操作する）を覚える。8 チャレンジ・合計 約 12〜15 分で、
 1 チャレンジで新しく出る名前は 1〜2 個。`showPartNames: true`（名前の札を最初から出す）で、
-**パレットはしぼらない**（`allowedBlocks: null`）。ヒントは各 1〜5 ページで、**1 ページで 1 つの操作**。吹き出しは
+**パレットはしぼらない**（`allowedBlocks: null`）。ヒントは各 1〜6 ページで、**1 ページで 1 つの操作**。吹き出しは
 **押すもの 1 つ**（`focus`。パレットの「10 歩動かす」・ステージのネコ・「15」・▼・2 つめの絵・再生ボタン・スプライトを選ぶ
 ボタンなど。タブ・旗・止めるは `target` がもうボタン 1 つ）を指して照らし（「見よう」のページのほかは `spotlight`）、
 そのページの操作ができたら**自分で次のページへ進む**（`autoAdvanceHints: true` と各ページの `advanceOn`。止めるボタンの
@@ -273,9 +333,9 @@ Stop Button / Sprite Pane など）で書く。
 | 0-2 | `blocks-l0-drag-cat` | ステージのネコを、マウスでつかんで好きなところへ動かす | ステージ・スプライト | `moved`（ネコの位置がチャレンジを開いたときから変わった） |
 | 0-3 | `blocks-l0-click-block` | ブロックパレットの「10 歩動かす」を押す（置かずにブロックパレットで） | ブロックパレット | `uses`・`trigger: {click: 'palette'}`・`motion_movesteps`（ブロックパレットで押して動いた。スクリプトエリアで押したもの・つかんで動かしたものは数えない） |
 | 0-4 | `blocks-l0-snap` | 「10 歩動かす」と「15 度回す」をスクリプトエリアに置いて、くっつけて押す | スクリプトエリア・ドラッグ・くっつける | `uses`・`trigger: {click: 'codeArea'}`・`together: true`（スクリプトエリアで押した 1 回の実行で 2 つとも動いた = つながっている） |
-| 0-5 | `blocks-l0-flag` | 「旗が押されたとき」をいちばん上にくっつけて緑の旗を押す。止めるときは停止ボタン（赤い ●） | 緑の旗・停止ボタン | `uses`・旗のスクリプトで「歩動かす」か「度回す」が動いた |
+| 0-5 | `blocks-l0-flag` | 「旗が押されたとき」をいちばん上にくっつけて緑の旗を押す。止めるときは停止ボタン（赤い ●）。「できた！」で「プログラムとは」を聞く（ふりかえりのクイズ） | 緑の旗・停止ボタン・プログラム | `uses`・旗のスクリプトで「歩動かす」か「度回す」が動いた |
 | 0-6 | `blocks-l0-change-number` | 「15 度回す」の「15」を「90」に変え、「マウスのポインターへ行く」の ▼ で「どこかの場所」をえらぶ。いらないブロックはブロックパレットへもどすと消える | 白いところ・▼・消す | `uses`・`trigger: {click: 'any'}`・`DEGREES` が 15 でない「度回す」と、`TO` がマウスのポインターでない「へ行く」が動いた（旗でも押してでも・別々の実行でもよい） |
-| 0-7 | `blocks-l0-tabs` | シマラビ（絵が 2 つ）で始め、コスチュームタブで 2 つめの絵をえらび、音タブで ▶ を押して「Chirp」という名前の音を聞き、コードタブにもどる（ヒントは 5 ページ: コスチュームタブ → 2 つめの絵 → 音タブ → 再生ボタン → コードタブ） | タブ | `currentCostume`（`number: 2`）・`tab`（`code`）。音の再生は判定しない |
+| 0-7 | `blocks-l0-tabs` | シマラビ（絵が 2 つ）で始め、コスチュームタブで 2 つめの絵をえらび、音タブで ▶ を押して「Chirp」という名前の音を聞き、コードタブにもどってから、さいごにルビータブを開く（プログラムの書き方がブロックと Ruby の 2 つあることを見る。ヒントは 6 ページ: コスチュームタブ → 2 つめの絵 → 音タブ → 再生ボタン → コードタブ → ルビータブ） | タブ・ルビータブ | `currentCostume`（`number: 2`）・`tab`（`ruby`）。音の再生は判定しない。次のチャレンジはコースの既定でコードタブから始まる（`challenge-setup.js`） |
 | 0-8 | `blocks-l0-sprite-backdrop` | スプライトを選ぶボタンからスプライトを 1 つ足し、背景を選ぶボタンで背景も 1 つえらぶ | スプライトペイン・背景 | `sprites`（`min: 2`）・`currentCostume`（`target: 'stage'`・`changed: true`） |
 
 「足す・えらぶ」場所を指すものと、
@@ -777,6 +837,171 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 - **土台のプログラムもヒントに描く**（4・5 の 2 ページ目・3 ページ目）。帽子のブロックをどこかのヒントに描く決まりのため。
 - 5 の合図「よびだし」は ja / ja-Hira で同じ（en `call`）。自分の合図も自分に届くので、ひとりでもできる。
 
+### コース「リズムをつくろう」のチャレンジ
+
+音楽・小学 3 年のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 2 章「音楽をつくろう！」への
+入り口・カテゴリは音と図形）。コース id は `rizumu-wo-tsukurou`、文言は `rhythm.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。レッスンは 1 つ（`rhythm-l1`「ドラムでリズムを組み立てよう」）で、チャレンジ id は `rhythm-l1-...`。
+
+- **書籍とは題材を変える**。書籍はメロディ（けんばんのスプライトの電子オルガン）から入るが、ここはドラムのリズムから入り、
+  メロディは発展の 5 だけにする。学ぶ考え方（順次・くり返し・同時に動くスクリプト）は章と合わせる。
+- **拍は Scratch の数え方のまま**（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。書籍の Ruby は 4 分音符を 0.25（1 小節 = 1）と書くので、
+  そのちがいを 1 のヒントの 2 ページ目と 3 のクイズの説明で言う（書籍・Ruby と対応が分かるように）。
+- 音楽（拡張機能）はチャレンジを開くと読み込む（setup の `extensions: ['music']`）。
+- 判定は**鳴らしたドラム・音符と拍の数**で見る。「1 小節の拍の合計がそろっている」「2 つが同時に鳴った」は `goal` で見られない。
+  拍の数だけ待つ音楽のブロック（ドラム・休む・音符）は、待つあいだ毎フレーム呼ばれるので、見張りは待ちの呼び直しを記録しない
+  （`goal-monitor.js` の `MUSIC_TIMED_OPCODES`。鳴らした回数で数える。下の「VM の見張り方」）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `rhythm-l1-beat` | 4 拍のリズムを鳴らそう: 旗で「タン・タン・タン・ウン」（ドラム 1 拍 × 3・休む 1 拍）（クイズ: 何拍？） | 旗・1 回の実行で 1 拍以上のドラム × 3 と `music_restForBeats`（`together`） |
+| 2 | `rhythm-l1-repeat` | くり返して 4 小節にしよう: 1 の小節を「繰り返す」で 4 回 | 旗・1 回の実行で `control_repeat` とドラム × 12（`together`） |
+| 3 | `rhythm-l1-ending` | 最後だけ変えよう: 3 回くり返したあと、最後の小節を「タン・タタ・タン・ウン」（8 分音符 = 0.5 拍）にして終わる（クイズ: 8 分音符は何拍？） | 旗・1 回の実行で `control_repeat` と 0 より大きく 1 より小さい拍のドラム（`together`） |
+| 4（発展） | `rhythm-l1-together` | 2 つの楽器をいっしょに鳴らそう: 旗のスクリプトを 2 本にして、バスドラムとハイハットを同時に刻む | 旗・バスドラム（`DRUM` 2）とハイハット（`DRUM` 5 か 6）が鳴った（同時かは見ない） |
+| 5（発展） | `rhythm-l1-melody` | キーでメロディを鳴らそう: 1・2・3 のキーでド・レ・ミ（音符 60・62・64）を、えらんだ楽器で鳴らす | キー 1 で 60・キー 2 で 62・キー 3 で 64 の `music_playNoteForBeats`、どこかのスクリプトで `music_setInstrument` |
+
+このあと書籍の第 2 章で、けんばんの絵のスプライトを並べ、メッセージで音色を切りかえられる電子オルガンを作れる
+（関連する教材の紹介の 1 文・コースの `materials` の `kirakira-ruby-ch2`）。指導案は `assignments/src/es-lesson-plan/music3-rhythm.html`（下の節）。
+
+### コース「正多角形をかこう」のチャレンジ
+
+算数・小学 5 年「正多角形と円」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 5 章
+「幾何学模様をかいてみよう！」への入り口・カテゴリは音と図形）。コース id は `seitakakkei-wo-kakou`、文言は
+`polygon.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`polygon-l1`
+「回る角度を見つけよう」）で、チャレンジ id は `polygon-l1-...`。
+
+- **必須の 3 つは書籍とほぼ同じ流れ**にする（文部科学省の指導案もこの流れのため）。正三角形で「ネコが回るのは内側の角ではなく
+  180 − 角」に気づき、くり返しで正方形・正六角形、**内角のきまり 180 ×（角の数 − 2）÷ 角の数** で正七角形をかく。
+  **発展の 2 つは書籍と変える**（星・円に近づける）。
+- **変数は使わない**。角の数は 7 などを直接書く。辺の数を変数にして正 n 角形をかき分けるのは書籍に任せる。
+- どのチャレンジも緑の旗でかく。ペン（拡張機能）はチャレンジを開くと読み込む（setup の `extensions: ['pen']`）。
+  答えのプログラムは左に回す（形がステージの真ん中から上にかける）。判定は右に回しても左に回しても通す。
+- 判定は**回る角度と回数**で見る（「図形が閉じた」「線を描いた」は `goal` で見られないので、その代わり）。
+  角度は計算した値（ブロックの引数の値）で見るので、3 は演算のブロックで書いても数を直接書いても角度は同じだが、
+  演算のブロック（`operator_multiply`・`operator_divide`）を使ったことも見る。
+- 1 の課題の全文に、内側の角（60 度）と回る角度（120 度）の絵（`images/turn-angle.svg`）を出す。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1 | `polygon-l1-triangle` | 正三角形をかこう: ペンを下ろし、1 辺 100 歩の正三角形。60 度回すとうまくいかない理由を考え、回す角度を直す（クイズ: 1 つの角で何度回った？） | `pen_penDown`・`motion_movesteps` × 3・回す（右か左）120 度 × 3 |
+| 2 | `polygon-l1-repeat` | くり返しで正多角形: 同じ組を「繰り返す」でまとめ、正方形と正六角形をかく（1 つの角は角の大きさの和から求める） | `control_repeat`・回す 90 度 × 4・回す 60 度 × 6（同じ実行でなくてよい） |
+| 3 | `polygon-l1-heptagon` | 計算して正七角形: 回す角度を 180 −（180 ×（7 − 2）÷ 7）と演算のブロックで計算する（クイズ: 回る角度はどれ？） | `control_repeat`・`operator_multiply`・`operator_divide`・回す 51.42〜51.44 度 × 7（1 回の実行の中で。`together`） |
+| 4（発展） | `polygon-l1-star` | 星をかこう: 同じ長さ・同じ角度を 5 回くり返して、とがりが 5 つの星（ヒントで正五角形の 72 度の 2 倍） | `control_repeat`・回す 144 度 × 5 |
+| 5（発展） | `polygon-l1-circle` | 円に近づけよう: 角の数を増やして正三十六角形をかき、円に近づくことを確かめる（回る角度は 3 と同じきまり） | `control_repeat`・回す × 36（角度は問わない） |
+
+このあと書籍の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、正八角形を並べてペンの色を少しずつ変える
+幾何学模様をかける（関連する教材の紹介の 1 文）。指導案は `assignments/src/es-lesson-plan/math5-polygon.html`（下の節）。
+
+### コース「マイクロビットで万歩計をつくろう」のチャレンジ
+
+理科・小学 6 年「電気の利用」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 6 章
+「マイクロビットを使ってみよう！」への入り口・カテゴリはハードウェア）。コース id は `manpokei-wo-tsukurou`、文言は
+`microbit.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`mbit-l1`
+「LED とセンサーを使おう」）で、チャレンジ id は `mbit-l1-...`。
+
+- **micro:bit More の拡張機能**（`microbitMore`。Ruby は `microbit.`）を使う。チャレンジを開くと拡張機能を読み込む
+  （setup の `extensions: ['microbitMore']`）。micro:bit をつなぐのは児童（1 の最初のヒント）。micro:bit には
+  **専用のファームウェア**を先生が入れておく（指導案の準備に書く）。
+- 明るさのセンサーは使わない。**LED の模様**と**加速度センサー**（ふる・かたむける）だけにする。LED に好きな絵をかくのは
+  子どもがみんな好きなので、必須に入れる。
+- 判定はブロックの記録で見る（LED に何が出たかは `goal` で見られない）。模様は「[模様] を表示する」の引数 `MATRIX`
+  （25 マスの 0 / 1 の文字。上の段から 5 マスずつ・1 が光る）を**正規表現**で比べる（数として比べると 25 けたが丸まる）。
+- 「ゆさぶられたとき」などのハットとセンサーのブロックは、micro:bit をつながないと動かない。3〜5 は実機が要る
+  （1・2 は旗で動くので、判定はつながなくても通る）。
+- 文字を出すのは「[ ] を表示する」（`microbitMore_display`）と「文字 [ ] を [ ] ミリ秒間隔で流す」のどちらでもよい。
+- 発展は、授業中に早く終わった子が進める（家に micro:bit が無い子が多いので、家でやる前提にしない）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `mbit-l1-heart` | LED に模様を出そう: micro:bit をつなぎ、旗でハートの模様を 5×5 の LED に出す | 「[模様] を表示する」がハート（`0101011111111110111000100`）で動いた（きっかけは問わない） |
+| 2 | `mbit-l1-draw` | 好きな絵をかこう: マス目に好きな絵をかいて LED に出す（クイズ: LED のマスはいくつ？） | 「[模様] を表示する」が、ハートと違い 1 マスでも光る模様で動いた |
+| 3 | `mbit-l1-pedometer` | ふって万歩計: ふるたびに変数「歩数」を 1 ふやして LED に出す。旗で 0 にもどす（クイズ: ふったことを感じとった部品は？） | 「ゆさぶられたとき」などジェスチャーのハットの 1 回の実行で、「歩数」を変えると表示（`together`）＋ 変数「歩数」（ja-Hira `ほすう`・en `steps`）が 3 以上 |
+| 4（発展） | `mbit-l1-dice` | ふってサイコロ: ふったら 1〜6 のどれかを LED に出す | ジェスチャーのハットの 1 回の実行で、「1 から 6 までの乱数」と表示（`together`） |
+| 5（発展） | `mbit-l1-tilt` | かたむけてネコを動かそう: 左にかたむけると左へ、右にかたむけると右へ | 旗のスクリプトの 1 回の実行で、`control_forever`・傾きのブロック（`isTilted` / `getTiltAngle` / `getRoll`）・x を負の数で変える・正の数で変える |
+
+このあと書籍の第 6 章で、micro:bit をふるとネコが進み、オニに見つかるとおわる「だるまさんが転んだ」を作れる
+（関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch6`）。指導案は `assignments/src/es-lesson-plan/science6-microbit.html`。
+本物の VM の確かめ（`challenge-goals-per-locale-microbit.test.js`）は、micro:bit をつながないので、ハット・センサー・表示の
+ブロックの関数を差しかえて動かす（`test/helpers/lesson-goal-operations.js`）。実機での確かめは人間が行う。
+
+### コース「ちほうクイズをつくろう」のチャレンジ
+
+社会・小学 4 年「都道府県の様子」のためのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 3 章
+「なぞなぞゲームをつくろう！」への入り口・カテゴリはアプリ・ゲーム）。コース id は `chihou-quiz-wo-tsukurou`、文言は
+`region.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`region-l1`
+「県と地方のクイズ」）で、チャレンジ id は `region-l1-...`。
+
+- **書籍とは題材を変える**: 県の名前から地方（8 地方区分）を当てるクイズ。学ぶ考え方（聞いて答える・分岐・変数・リスト）は章と合わせる。
+- **「きょうからプログラマー」の「聞いて答えよう」「クイズ」と重なってよい**（前提にしない。じゅんびチェックの土台も持たない）。
+  一度試しただけではどう使えるのかまだ分からないので、ここで目的のある使い方をして学びを確かにする。やっていない子も始められる。
+- **答えはひらがなで入力する**（ja も。かな入力なら変換しなくてよい）。問題は鳥取県（ちゅうごく）・宮城県（とうほく）・香川県（しこく）。
+  en は Tottori / Miyagi / Kagawa → Chugoku / Tohoku / Shikoku。変数・リストの名前は ja「得点」「番号」「県名」「地方」「にがて」、
+  ja-Hira「とくてん」「ばんごう」「けんめい」「ちほう」「にがて」、en `score` / `number` / `prefectures` / `regions` / `review`（判定はどれでも通す）。
+- 1 の判定は、**表記のゆれ**（ちゅうごく／ちゅうごくちほう／中国地方／Chugoku）をどれも正しい答えとして見る。子どものプログラムが
+  「ちゅうごく」だけを正解にしていて「ちゅうごくちほう」で「ざんねん」と言っても、まちがえたときを試したことにはしない（ほかの地方で試す）。
+- 3・4 の「◯番目」は変数「番号」で数える（Ruby の答えは `$県名[$番号 - 1]`。ブロックは「(県名) の (番号) 番目」）。
+- 4 は書籍とちがい、まちがえた県を「にがて」にためて、最後に「にがて: 」とリストの中身（全部をつないだ文字）を言う
+  （もう一度問題を出すのは、2 つのリストの番号を合わせる手間が大きいので、言うだけにした）。
+- 5 は足したスプライトを押して紹介する。答えのプログラムはライブラリの建物（`Buildings`）に入れ（`spriteCodes`）、
+  ネコには旗で「建物を押してね」と言う案内を入れる（`code`。判定には入れない）。ヒントに、住所や名前を書かない注意を入れる。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `region-l1-ask` | ちほうクイズを出そう: 旗で「鳥取県は何地方？」と聞き、あっていれば「せいかい！」、ちがえば「ざんねん！ ちゅうごく地方だよ」（クイズ: もし〜なら でなければ） | 旗のスクリプトで、正しい答えのときに「せいかい」と言い（`said` の `answer`）、まちがった答えのときに「せいかい」を言わずに地方の名前を言った（分けずにいつも「せいかい！ ちゅうごく地方だよ」と言うプログラムは通さない。「不正解」「Incorrect」は「せいかい」に数えない） |
+| 2 | `region-l1-score` | 3 問出して点数をつけよう: 変数「得点」を 0 にし、3 問を順に出して、あっていたら 1 ふやし、最後に得点を言う | 旗の 1 回の実行で `data_setvariableto`・ちがう問題の `sensing_askandwait` × 3（`distinct: 'QUESTION'`）・`data_changevariableby`（`together`）＋ 得点の値を言った（`equalsVariable`） |
+| 3 | `region-l1-list` | リストから順番に出そう: 「県名」「地方」に 3 つずつ入れ、番号を 1 からふやして 3 回くり返す（クイズ: 問題をふやすにはどこを直す？） | リスト「県名」「地方」が 3 つ以上 ＋ 旗の 1 回の実行で `control_repeat`・`data_itemoflist` × 3・ちがう問題の `sensing_askandwait` × 3 |
+| 4（発展） | `region-l1-weak` | にがてをおぼえよう: まちがえた県をリスト「にがて」にため、最後に「にがて: 」とつないで言う | リスト「にがて」が 1 つ以上 ＋ 旗の 1 回の実行で `data_addtolist`・`data_listcontents` |
+| 5（発展） | `region-l1-intro` | ふるさとを紹介しよう: スプライトを 1 つ足し、押したらちがう紹介の文を 3 つ順に言う | スプライト 2 つ以上 ＋ 押したときのスクリプトで、ちがう文の「言う」が 3 つ（`distinct: 'MESSAGE'`） |
+
+このあと書籍の第 3 章で、乱数で出題し続けるなぞなぞゲームや、自分で描いた町の地図に紹介の場所を置いた紹介マップを作れる
+（関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch3`）。指導案は `assignments/src/es-lesson-plan/social4-region.html`（下の節）。
+
+### コース「キャッチゲームをつくろう」のチャレンジ
+
+学級活動・総合（小学 5 年生〜）のためのゲームのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の第 4 章
+「シューティングゲームをつくろう！」への入り口・カテゴリはアプリ・ゲーム）。コース id は `catch-game-wo-tsukurou`、文言は
+`catch.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。レッスンは 1 つ（`catch-l1`「リンゴをキャッチ」）で、
+チャレンジ id は `catch-l1-...`。
+
+- **題材は書籍と変える**（撃つのではなく、上から落ちるリンゴをボウルで受ける）。学ぶ考え方（キーで動かす・座標・
+  〜まで繰り返す・当たり判定・得点の変数・乱数・クローン）は章とそろえる。
+- どのチャレンジも新しい作品で、ネコをライブラリの **Bowl と Apple** に置きかえて始める（`setup.sprites`）。1 はボウル、
+  2 からはリンゴを編集する（`sprites` の 1 つめが編集中になる）。ボウルを下（y = -130）に置く旗のプログラムは 1 の始めから
+  入れておき、2 からはボウルに 1 の答えを入れておく（`setup.spriteCodes`）。3 からは前のチャレンジの答えから始める（`setup.code`）。
+- 4 からは、キャッチしたら「キャッチ！と 1 秒言う」の代わりに得点をふやす（言っているあいだはリンゴが止まるため）。
+- 変数は ja「得点」・ja-Hira「とくてん」・en `score`。言うことは「キャッチ！」（en "Caught!"）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1 | `catch-l1-bowl` | ボウルを左右に動かそう: 右と左の矢印キーで、下のボウルを左右に動かす | 右向き矢印キーのスクリプトで x を増やす `motion_changexby`、左向き矢印キーのスクリプトで x を減らす `motion_changexby` |
+| 2 | `catch-l1-fall` | リンゴを落とそう: 旗でリンゴが上（y = 140）から落ち、端に触れるまで y を減らし、下まで来たら隠れる（クイズ: いつくり返しをやめる？） | 旗の 1 回の実行で `control_repeat_until`・y を減らす `motion_changeyby`・`looks_hide` |
+| 3 | `catch-l1-catch` | キャッチしよう: 落ちるあいだに、ボウルに触れたら「キャッチ！」と言って隠れる（クイズ: 「もし」をどこに入れる？） | 旗の 1 回の実行で `control_repeat_until` と、`Bowl` に触れたかの `sensing_touchingobject` ＋「キャッチ」（en "Caught"）で始まることを言った |
+| 4（発展） | `catch-l1-score` | 点数をつけよう: キャッチしたら得点を 1 ふやし、ずっと、乱数の x の上からまた落とす | 得点の変数が 3 以上 ＋ 旗の 1 回の実行で `control_forever`・`operator_random`・`data_changevariableby` |
+| 5（発展） | `catch-l1-clone` | たくさん落とそう: もとのリンゴは隠れて 1 秒ごとに自分のクローンを作り、クローンが落ちて端で消える | 旗のスクリプトで `control_create_clone_of` が 3 回 ＋ クローンされたときのスクリプトの 1 回の実行で y を減らす `motion_changeyby` と `control_delete_this_clone` |
+
+本物の VM のテスト（`challenge-goals-per-locale-catch.test.js`）は、レンダラーが無いので触れ方を y 座標で決める
+（下の端は y < -150、ボウルは見えていて y < -80。`test/helpers/lesson-goal-operations.js`）。
+
+このあと書籍の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れる（関連する教材 `kirakira-ruby-ch4`
+の一言。文言は `catch.locale.js`）。
+指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
+
+### 小学生向けのコースの標準課題（指導案）
+
+小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
+**ワークシートではなく指導案**にする。小学校ではワークシート（印刷物）をほとんど使わず、先生はコンピュータだけで授業を進めるため。
+児童の画面の流れ（何を作るか・ヒント）はレッスンが受け持ち、指導案には先生が授業を進めるのに要ること
+（ねらい・授業展開 45 分・評価とルーブリック・教科とのつながり）だけを書く。
+
+- 置き場: 原本（HTML）は `assignments/src/es-lesson-plan/`。雛形は `template.html`、見本は第 5 章（算数・小学 5 年）の
+  `math5-polygon.html`。各コースの指導案: 第 2 章（音楽・小学 3 年）の `music3-rhythm.html`・第 3 章（社会・小学 4 年）の `social4-region.html`。PDF は同じ場所の `render.mjs` で作る（手順は `assignments/src/README.md`）。
+- 各コースの指導案は、雛形を写して、それぞれのコースの Issue で作る。公開（`assignments/<課題の ID>/` に置く）は、
+  コースができてレッスンの ID が決まってから行う。
+- ルーブリック: **S** = 必須 3 つ＋発展 2 つ／**A** = 必須 3 つ（本時の目標）／**B** = 必須の 1〜2 つ／**C（支援）** = まだ 1 つもできていない。
+  見取りはレッスン表の ✓ とクラス管理の進み具合。
+- 発展のチャレンジ（4・5）のための時間は取らない。授業展開の留意点に「早くできた子は、発展のチャレンジへ進むよう伝える」と書くだけにする。
+- 書籍の指導案の文は写さない（項目の形だけを参考にする）。参考には書名と章名だけを書く。
+
 ## 記録の形（端末）
 
 `packages/scratch-gui/src/lib/lessons/lesson-progress.js`。localStorage の **`smalruby:lessonProgress`** に、
@@ -811,8 +1036,8 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `markChallengeCompleted(progress, challengeId, completedAt)` | 「できた」にした新しい記録を返す |
 | `mergeProgress(progress, other)` | 2 つの記録を合わせる（同じチャレンジは早い日時を残す） |
 | `isChallengeCompleted(progress, challengeId)` | できたか |
-| `lessonProgress(lesson, progress)` | `{completedCount, total, allCompleted}`（レッスンの進み具合） |
-| `courseProgress(course, progress)` | `{completedCount, total, allCompleted, lessons}`。`lessons` はレッスンごとの `{lesson, number, completedCount, total, allCompleted, challenges: [{challenge, completed}]}`（レッスン表が見せるもの） |
+| `lessonProgress(lesson, progress)` | `{completedCount, total, checkCount, allCompleted, advancedCompletedCount, advancedTotal, allAdvancedCompleted}`（レッスンの進み具合。`completedCount` は必須のできた数・上の「必須と発展」） |
+| `courseProgress(course, progress)` | `{completedCount, total, allCompleted, advancedCompletedCount, advancedTotal, allAdvancedCompleted, lessons}`。`completedCount` / `total` は必須だけ（レッスンごとに `checkCount` まで）。`lessons` はレッスンごとの lessonProgress の値と `{lesson, number, challenges: [{challenge, completed}]}`（レッスン表が見せるもの） |
 | `exportProgress(progress)` | 送るための形 |
 
 ## できた の判定（`goal`）
@@ -839,7 +1064,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `extension` | 拡張機能を読み込んだ | `id`（例: `text2speech`） |
 | `moved` | スプライトの位置が、チャレンジを開いたとき（見張りを始めたとき）から `min`（既定 1）以上動いた。後から足したスプライトは見ない | `min` |
 | `currentCostume` | いまのコスチューム（`target: 'stage'` なら背景）。`number` = 何番め（1 から）、`changed: true` = 開いたときと別のコスチュームになった。始めにいたものだけ見る | `number`, `changed`, `target`（どちらか 1 つは要る） |
-| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds`） | `tab` |
+| `tab` | いま開いているタブ（エディタの画面の状態。`code` / `costumes` / `sounds` / `ruby`） | `tab` |
 | `partQuiz` | 「どこでしょう？」のクイズに `count` 問正しく答えた（エディタの画面の状態） | `count` |
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
@@ -1047,6 +1272,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 - 判定は、何か記録があったあとの次の step（runtime の `BEFORE_STEP`）で 1 回だけ行う（1 step に何度も判定しない）。
   スプライト・コスチューム・拡張機能の変化は `PROJECT_CHANGED` / `targetWasCreated` / `EXTENSION_ADDED` で判定を
   予約する。
+- 拍の数だけ待つ音楽のブロック（`music_playDrumForBeats` / `music_restForBeats` / `music_playNoteForBeats`）は、待つあいだ
+  毎フレーム呼ばれる。スタックのタイマー（`util.stackFrame.timer`）がもうある呼び直しは記録しない（鳴らした回数で数える）。
+  「待つ」など本体のブロックの数え方は変えない（呼ばれた回数のまま）。
 - 記録は上限つき（run 200 本・言った文字 500・答え 500・1 ブロックの引数の組み合わせ 50 種）。ずっと動く
   プログラムでも増え続けない。
 - 満たしたら見張りをやめる（1 チャレンジにつき「できた」は 1 回。同じチャレンジを開き直せばまた見張る）。
@@ -1060,10 +1288,11 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `lesson-completed-toast` | div | 「できた！」の toast。`data-action` が場面（`next` / `otherLessons` / `library`）、`data-challenge-id` ができたチャレンジ（名前は出さないので、テストはこれで見る） |
-| `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」 |
+| `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」／「レッスン n クリア！」／「レッスン n 発展まで ぜんぶできた！」 |
 | `lesson-completed-toast-dots` | span | レッスンの中のできた数の丸 |
-| `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか） |
-| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n つ」（レッスンの途中だけ） |
+| `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか、`data-advanced` = 発展か（点線の丸）） |
+| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n つ」（レッスンの途中だけ。必須だけを数える） |
+| `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n つにも挑戦できます」、`true` なら「☆ 発展の n つもできました。すごい！」 |
 | `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n つ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
 | `lesson-completed-toast-next` | button | 「次のチャレンジへ」／「次のレッスンへ」／「レッスン表へ」。`data-action` が `next` / `otherLessons` / `library`（`COMPLETED_ACTIONS`） |
 | `lesson-completed-toast-close` | button | 「もう少し見る」（閉じるだけ） |
@@ -1094,6 +1323,14 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n つ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
 | `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n つ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
 | `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n つ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
+
+発展のあるレッスン（上の「必須と発展」）では、「レッスンが全部できた」は**必須が全部できた**ことを言う。そのときの
+`otherLessons` / `library` の場面は次のように変わる（課題クリアの場面は変えない）:
+
+| 発展 | タイトル | 2 行目 | 3 行目（`lesson-completed-toast-advanced`） |
+|---|---|---|---|
+| 残っている | レッスン n クリア！（「ぜんぶ」と言わない） | 「「レッスン名」は 3 つできました。このレッスンはこれでクリア」（コースが全部できたときは「これで全部です」） | ☆ 発展の n つにも挑戦できます |
+| 全部できた | レッスン n 発展まで ぜんぶできた！ | 「「レッスン名」の 3 つ、全部できました」（同上） | ☆ 発展の n つもできました。すごい！ |
 
 丸はレッスンのチャレンジの並び順で、できたもの = 塗り、いまできたもの = 塗り＋外側の輪。数（レッスン番号・
 レッスン名・コース名・できたかどうか）は `containers/lesson-goal-watcher.jsx` が `findChallenge` と記録
@@ -1127,8 +1364,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 （`components/lesson-completed-toast/lesson-completed-quiz.jsx`。方針は `design.md` の「ふりかえりのクイズ」）。
 `quiz` の無いチャレンジは、これまでどおりクイズを出さない。
 
-「きょうからプログラマー」は、**新しい考え方が出る 7 つ**だけに出す（毎回出すと読まずに押すようになるため）:
-1-1 きっかけ（イベント）・1-4 くり返し（反復）・2-1 分岐・2-2 入力（答え）・3-1 変数・3-2 メッセージ・3-4 リスト。
+「きょうからプログラマー」は、**新しい考え方が出る 8 つ**だけに出す（毎回出すと読まずに押すようになるため）:
+0-5 プログラムとは（命令を順にならべたもの）・1-1 きっかけ（イベント）・1-4 くり返し（反復）・2-2 分岐・2-3 入力（答え）・
+3-1 変数・3-2 メッセージ・3-5 リスト。
 ヒントのとおりに置くだけで「できた」になるので、何ができるようになったのかを言葉にしてもらうのがねらい。
 問いは「〜できたね。今回できるようになったことは？」の形で、いまやったことをふり返ってから、それを一般化した
 「できること」を選ぶ。言葉の名前（反復・分岐など）は解説にかっこで添える（教科書の「順次・繰り返し・分岐」や、
@@ -1450,9 +1688,19 @@ partner: {
   帯は 1 行に収め、はみ出すボタンは横にスクロールする（SP）。
 - **コースのボタン（増えたとき）**: 1 ページに縦に並べる。いま選んでいる言語のコースが **4 つを超えたら**、帯の
   2 段目にコースのボタン（押すとそのコースまでスクロール）を出す（`showCourseNav` / `COURSE_NAV_THRESHOLD`。
-  いまは 1 コースなので出ない）。
-- **コース** = 大きい見出し。右に**プログレスバー**と「**5 / 11**」（コース全体のできた数 / 全部の数。
-  `courseProgress`）。コースのチャレンジが**全部できたら名前の前に ✓**。
+  いまはブロックの 3 コースなので出ない）。
+- **カテゴリの見出し**: 言語のボタンで選んだコースを、カテゴリ（きほん／音と図形／アプリ・ゲーム／ハードウェア）の
+  小さな見出しで区切って並べる（チップで絞らない。スクロールで全部を見わたせるように）。見出しの順は `COURSE_CATEGORY_ORDER`（コースのボタンとはじめに開くコースも同じ順・`sortCoursesByCategory`）、
+  見出しの中はコースの並び（`COURSES`）のまま。コースの無いカテゴリの見出しは出さない（検索で隠れたときも）。
+  カテゴリの無いコースは、最後に見出し無しで並べる（`groupStatusesByCategory`）。クラスの課題のチャレンジだけのレッスン表は
+  課題のコースだけなので、見出しで区切らない。見出しの文言は `gui.lessons.courseCategory.<category>`。
+- **コース** = 大きい見出し。名前の右に**教科・学年の小さな印**（「算数・小学 5 年生」。学年に幅があれば
+  「各教科・小学 3 年生〜」。`courseAudienceLabel`）、その右に**プログレスバー**と「**5 / 13**」（コース全体のできた数 / 全部の数。
+  `courseProgress`）。コースのチャレンジが**全部できたら名前の前に ✓**。印に「小学生」「小学生向け」とは書かない。
+  文言は `gui.lessons.subject.<subject>` と `gui.lessons.audience.*`（ja「小学 {grade} 年生」・ja-Hira「しょうがく {grade} ねんせい」・
+  en「Grade {number}」（通しの数））。
+
+  ![カテゴリの見出しと教科・学年の印（1300×600。コースをたたんだところ）](screenshots/0308-lessons-library-categories-1300x600.png)
 - **レッスン** = コースの中の小さい見出し（「レッスン 1」＋ 名前）。
 - **チャレンジ** = カード（左にブロックの色の帯 ＋ 右に名前。白地で横長・背が低い）。できたら右上に ✓。
   1300×600 で 4 列、SP 横で 3 列、SP 縦で 2 列。授業のパソコン（1300×600）では 3 つのレッスンの 11 枚が
@@ -1484,6 +1732,8 @@ partner: {
   | broadcast | イベント 3・見た目 1 | イベント |
   | speak | 音声合成 1・イベント 1（同数） | 拡張機能（メイン） |
   | message-list | リスト 2・イベント 2・調べる 2（同数） | リスト（メイン） |
+- **発展のカード**: 発展のチャレンジ（`advanced: true`）は、右上に **☆**（色は `$text-primary-transparent`）と**点線の枠**
+  （`border-style: dashed`）。できたら ☆ は ✓ の左。レッスンの「n / m」とコースのバーには数えない（上の「必須と発展」）。
 - **出さないもの**: 「クリア！」「プログラマー デビュー！」、必須のマーク・必須のバー、「できること」の一覧。
   （段 2 で先生が必須にしたときだけ、バーを「必須」と「そのほか」の 2 本にする予定。今は作らない）
 - **検索**: チャレンジの名前（いまの locale の文言）の部分一致。前後の空白は無視し、大文字・小文字、全角・半角、カタカナ・ひらがなは
@@ -1540,6 +1790,55 @@ partner: {
 
 ひらがな表示で確かめるときは URL に `?locale=ja-Hira` を付ける（大文字・小文字は区別しない。`ja-hira` でもよい）。
 
+### 関連する教材（1 行のカルーセル）
+
+コースの `materials` を、**1 行の小さなカルーセル**（1 度に 1 つ・◀ ▶ で送る・**自動では送らない**）で紹介する。
+授業中に目が動かないように、チャレンジ中の画面（課題バー）には出さず、選ぶときと終わったときだけに出す。
+
+| 出す場所 | いつ |
+|---|---|
+| レッスン表 | コースを**開いている**とき、コース名の下（レッスンの上）。たたんだコースには出さない。課題のチャレンジだけのレッスン表（クラスの課題の「はじめる」）でも出す |
+| 「できた！」の画面 | レッスンの**必須が全部できた**とき（「レッスン n ぜんぶできた！」「レッスン n クリア！」）と「課題クリア！」。ボタンの上に出す。チャレンジの途中の「できた！」には出さない |
+
+- 1 つの教材は、アイコン（📖 書籍・🌐 教科書会社のページ・📄 スモウルビーのワークシート）・題名・一言。左に「関連する教材」の札、
+  右に ◀ 点 ▶（教材が 1 つなら出さない。最後の次は最初に戻る）。一言が長いときは 1 行に収めて省く（…）。
+- `url` のある教材は題名がリンク（↗）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
+  （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。
+- 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
+  [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
+- 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、
+  「できた！」は `components/lesson-completed-toast/` が置く。GA に送るのはコンテナ（`containers/lessons-library.jsx`・
+  `containers/lesson-goal-watcher.jsx`）。
+
+いまのコースの教材:
+
+| コース | 教材 | リンク |
+|---|---|---|
+| きょうからプログラマー | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 1 章（第 1 章の内容は、このコースで網羅している） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| チャットをつくろう | 🌐 開隆堂「やってみよう！プログラミング」 | https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/ |
+| チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
+| 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
+| リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| キャッチゲームをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 4 章（このあとシューティングゲームを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+
+新しいコース（書籍の第 2〜6 章）の教材は、それぞれのコースの sub-issue で足す。
+
+| data-testid | 要素 | 説明 |
+|------------|------|------|
+| `lesson-materials` | section | カルーセル全体（教材が無いコースでは無い）。`aria-roledescription="carousel"`・`aria-label`「関連する教材」 |
+| `lesson-materials-item` | div | いま見せている教材。`data-material-id`・`data-kind` |
+| `lesson-materials-icon` | span | 種類のアイコン |
+| `lesson-materials-title` | span | 題名 |
+| `lesson-materials-note` | span | 一言 |
+| `lesson-materials-link` | a | 題名のリンク（`url` のある教材だけ。新しいタブ） |
+| `lesson-materials-prev` / `lesson-materials-next` | button | 前の教材・次の教材（教材が 2 つ以上のときだけ） |
+| `lesson-materials-dot` | span | いまどこかの点。`data-current` |
+
+![レッスン表で開いたコースの関連する教材（1300×600）](screenshots/1001-lessons-library-related-materials-1300x600.png)
+
+![「レッスン 1 ぜんぶできた！」の関連する教材（1300×600）](screenshots/1002-completed-toast-related-materials-1300x600.png)
+
 ### data-testid（レッスン表）
 
 | data-testid | 要素 | 説明 |
@@ -1552,7 +1851,10 @@ partner: {
 | `lessons-library-tab-<blocks\|ruby\|dncl>` | button | 言語のボタン（コースがある言語だけ。`aria-pressed`） |
 | `lessons-library-course-nav` | div | コースのボタンの段（コースが 4 つを超えたときだけ） |
 | `lessons-library-course-nav-<courseId>` | button | コースのボタン（押すとそのコースまでスクロール） |
+| `lessons-library-category-<category>` | section | カテゴリのまとまり（見出しとコース。`aria-labelledby` = 見出し） |
+| `lessons-library-category-heading-<category>` | div | カテゴリの見出し（「きほん」など） |
 | `lessons-library-course-<courseId>` | section | コース（`data-expanded="true\|false"`） |
+| `lessons-library-course-audience` | span | コース名の横の「教科・学年」の印（`audience` のあるコースだけ） |
 | `lessons-library-course-toggle-<courseId>` | button | コースの見出し（押すと開閉。`aria-expanded`・`aria-controls`） |
 | `lessons-library-course-lessons-<courseId>` | div | コースのレッスンの入れ物（たたむと `hidden`） |
 | `lessons-library-course-done` | span | コース名の前の ✓（コースのチャレンジが全部できたときだけ） |
@@ -1563,12 +1865,13 @@ partner: {
 | `lessons-library-lesson-done` | span | レッスン名の前の ✓（レッスンが全部できたときだけ） |
 | `lessons-library-lesson-progress-text` | span | 見出しの右の「m / n」（レッスン） |
 | `lessons-library-lesson-dots` | span | 閉じたレッスンの丸の並び（閉じているときだけ） |
-| `lessons-library-lesson-dot` | span | 丸 1 つ（`data-state="done\|next\|todo"`） |
+| `lessons-library-lesson-dot` | span | 丸 1 つ（`data-state="done\|next\|todo"`、`data-advanced` = 発展か（点線の丸）） |
 | `lessons-library-challenge-<challengeId>` | button | チャレンジのカード（`data-completed="true\|false"`・`data-next`） |
 | `lessons-library-card-band` | span | カードの左の色の帯（`data-category` = なかま） |
 | `lessons-library-challenge-done` | span | カードの右上の ✓ |
 | `lessons-library-challenge-next` | span | 「次はこれ！」 |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
+| `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
 | `lesson-assignment-band-name` / `lesson-assignment-band-condition` | span | 帯の課題名・条件（「条件: 全部（6 つ）」） |
 | `lesson-assignment-dot` | span | クラスの画面の進み具合の丸 1 つ（`data-challenge-id` / `data-completed` / `data-required`）。課題の帯には出さない |
@@ -1674,8 +1977,9 @@ partner: {
 - **チャレンジの画像**（`image`。任意）: `{src, alt}`。`src` は `src/lib/lessons/images/` に置いた画像を
   `courses.js` で import した URL（webpack の asset。バンドルに入るので file:// の integration テストでもそのまま
   読める）。`alt` は message descriptor（`gui.lessons.challenge.<id>.image`）。画像の文字は言語で変わるので、
-  画像の中には字を入れない（言葉は課題の文と `alt` に書く）。例: チャレンジ 2「矢印キーで動かそう」の
-  `images/arrow-keys.svg`（上・下の矢印キーとネコの動く向き）。
+  画像の中には字を入れない（言葉は課題の文と `alt` に書く。言語で変わらない数と記号（`60°`）は入れてよい）。
+  例: チャレンジ 2「矢印キーで動かそう」の `images/arrow-keys.svg`（上・下の矢印キーとネコの動く向き）、
+  「正多角形をかこう」1 の `images/turn-angle.svg`（内側の角 60° と回る角度 120°）。
 - **パレットを絞る**: チャレンジの `allowedBlocks`。Blocks コンテナの `tutorialAllowedBlocks`（名前はもとの
   チュートリアルのまま）にレッスンの分を渡す（`allowedBlocks` が null なら絞らない。上流のチュートリアルは絞らない）。
   - **「変数」「ブロック定義」も絞る**: この 2 つは scratch-blocks が flyout を開くたびに中身を作る動的カテゴリ
@@ -1703,7 +2007,11 @@ partner: {
   定義」の flyout に入れる）。
   - `fields` はブロックそのもののフィールド（「キーが押されたとき」の `KEY_OPTION` など。ツールボックスの XML に
     書いていないフィールドは足す）。`inputs` は入力の影のフィールド（数・文字・音や背景のメニュー）。影の無い
-    入力（「もし」の六角形の穴など）には入れられない。
+    入力（「もし」の六角形の穴など）には入れられない。「[端 ▼] に触れた」の `TOUCHINGOBJECTMENU` のように
+    ツールボックスの XML が影のフィールドを書いていないメニューは、入力と同じ名前のフィールドを影に足す
+    （ブロックそのものには無いので `fields` ではなく `inputs` に書く）。入力と影のフィールドの名前が違うもの
+    （「メッセージを送る」の `BROADCAST_INPUT` → `BROADCAST_OPTION`、色の `COLOR` → `COLOUR`）には効かない。
+    1 つの opcode に初期値は 1 つだけ。
   - 値は文字列・数か、locale ごとの `{ja, 'ja-Hira', en}`（`code` と同じ選び方。無い locale は en → ja）。作品の
     中の名前（ネコの音「ニャー」/ "Meow"）は作品を作った locale で変わるので locale ごとに書く。▼ に無い名前
     （足す前の背景「Canyon」など）も、そのまま ▼ に出る。
@@ -2328,6 +2636,7 @@ partner: {
 | `screenshots/0304-lessons-library-cleared-1300x600.png` | コースのチャレンジが全部できた状態（コース名の前に ✓。そのコースはたたまれ、次のコースが開く） |
 | `screenshots/0306-lessons-library-667x375.png` | レッスン表（SP 横 667×375） |
 | `screenshots/0307-lessons-library-search-1300x600.png` | 検索したとき（「キー」） |
+| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである）。コースが 5 つを超えるので、上にコースのボタンが出ている |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
@@ -2421,6 +2730,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `other_challenge` | 課題バーの「ほかのチャレンジへ」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_end` | 課題バーの「レッスンをおえる」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
+| `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
 
 - **ヒントの滞在時間**（`hint_view` の `seconds`）: ページごとに、**そのページを出してから、次のページ・前のページへ
@@ -2471,6 +2781,12 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/chat.locale.js` | コース「チャットをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/rhythm.locale.js` | コース「リズムをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/polygon.locale.js` | コース「正多角形をかこう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
 | `packages/scratch-gui/src/containers/lesson-readiness-check.jsx` | 問いのパネルのコンテナ（問いのブロックを XML にし、選ぶ・進むを dispatch） |
@@ -2533,6 +2849,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/containers/lesson-mode.jsx` | チャレンジを開く流れ（新しい作品 → setup → レッスンモード）と課題バーのマウント。`gui.jsx` のエディタ列の先頭に常時マウント |
 | `packages/scratch-gui/src/components/lesson-task-bar/` | 課題バー（1 行・40px） |
 | `packages/scratch-gui/src/components/lessons-library/` | レッスン表（モーダル） |
+| `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・コースのボタンを出すか（`showCourseNav`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |

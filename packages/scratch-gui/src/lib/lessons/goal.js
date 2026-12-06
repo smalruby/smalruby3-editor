@@ -14,7 +14,7 @@
 //   extension 拡張機能を読み込んだ
 //   moved     スプライトの位置が、見張りを始めたときから変わった（ステージでつかんで動かした・#2134）
 //   currentCostume いまのコスチューム（背景）の番号・始めから変わったか
-//   tab       いま開いているタブ（コード・コスチューム・音）。エディタの画面の状態（snapshot.ui）
+//   tab       いま開いているタブ（コード・コスチューム・音・ルビー）。エディタの画面の状態（snapshot.ui）
 //   partQuiz  画面の部分をクリックして答えるクイズ（「どこでしょう？」）に、決めた数だけ正しく答えた（snapshot.ui）
 //   readinessCheck じゅんびチェック（#2299）の問いに、決めた数だけ答えた（正しいかは見ない・snapshot.ui）
 //   boardCommand 拡張機能（Studuino）が基板に出した命令（LED・モーター・サーボ）。`whenSensor` で、そのときに読んで
@@ -45,7 +45,7 @@ export const CONDITION_TYPES = Object.freeze([
 export const BOARD_COMMAND_KINDS = Object.freeze(['led', 'motor', 'servo', 'servoCalibration']);
 
 /** `tab` の条件のタブ（エディタのタブの並び。reducers/editor-tab.js の index と同じ順）。 */
-export const EDITOR_TABS = Object.freeze(['code', 'costumes', 'sounds']);
+export const EDITOR_TABS = Object.freeze(['code', 'costumes', 'sounds', 'ruby']);
 
 /** `uses` の `trigger.click`: コードエリア・パレットでスクリプトを押して動かしたもの（#2134）。 */
 export const CLICK_PLACES = Object.freeze(['palette', 'codeArea', 'any']);

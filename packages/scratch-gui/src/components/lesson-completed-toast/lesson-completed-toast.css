@@ -195,6 +195,20 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     color: var(--accent-on);
 }
 
+/* 発展のチャレンジ（#2793）: 点線の丸 */
+.dot-advanced {
+    border-style: dashed;
+}
+
+/* 必須が全部できたときの「☆ 発展の n つにも挑戦できます」／「☆ 発展の n つもできました。すごい！」 */
+.advanced-line {
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--accent-ink);
+    overflow-wrap: anywhere;
+}
+
 /* じゅんびチェックの結果（「じゅんび OK！」か「おすすめ」のチャレンジ） */
 .readiness {
     margin-top: 10px;
@@ -254,4 +268,10 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 
 .recommended-where {
     font-size: 12px;
+}
+
+/* 関連する教材（#2795）: ボタンの上に 1 行。トーストの幅に合わせ、長い一言は省く（…） */
+.materials {
+    margin-top: 10px;
+    max-width: 100%;
 }
