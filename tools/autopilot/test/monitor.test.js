@@ -90,7 +90,7 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
     assert.match(MONITOR_HTML, /\[hidden\] \{ display: none !important; \}/);
 });
 
-test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォーカスを戻して「頼みました」を出す（#2525）', () => {
+test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォーカスを戻す（#2525）', () => {
     // まとめてクリックを受ける所で、#globalmenu の中の button / a（更新・tick・現在地を作る・現在地を開く）なら閉じる
     assert.match(MONITOR_HTML, /if \(inMenu && inMenu\.id === 'globalmenu'\) \{\s*if \(t\.disabled\) return;\s*closeMenus\(\);\s*document\.getElementById\('globalmenubtn'\)\.focus\(\{ preventScroll: true \}\);\s*return;/);
     // 行の ⋯（data-mi）は従来どおり先に処理する（上の ⋯ の分岐より前）
@@ -99,9 +99,11 @@ test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォ
     assert.ok(iMi > -1 && iMi < iGlobal);
     // ⋯ のボタン自身の開け閉めは、閉じる分岐より前
     assert.ok(MONITOR_HTML.indexOf("if (t.id === 'globalmenubtn')") < iGlobal);
-    // tick は受け付けたら「受け付けました」、済んだら結果（#2874）。読み直しは押した直後に「頼みました」を出してから送る
+    // tick は受け付けたら「受け付けました」、済んだら結果（#2874）
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', menu: 'global', background: true, accepted: 'tick を受け付けました'/);
-    assert.match(MONITOR_HTML, /toast\('GitHub からの読み直しを頼みました'\);\s*await runOp\(\{ op: 'refresh'/);
+    // 読み直しは通信の前にトーストを出さず、終わったときの 1 つだけ（#3028・design-system の 11 節）
+    assert.doesNotMatch(MONITOR_HTML, /読み直しを頼みました/);
+    assert.match(MONITOR_HTML, /getElementById\('refreshboard'\)\.onclick = async \(\) => \{\s*await runOp\(\{ op: 'refresh', menu: 'global',/);
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status', menu: 'global', ok: \(\) => '現在地を作り始めました'/);
     // ⋯ の項目には押した項目のボタンを渡さない（押した項目をその場で押せなくすると ⋯ が閉じない）。
     // かわりに ⋯ のボタンを回し（#3025）、項目の印はメニューが閉じてから付ける
