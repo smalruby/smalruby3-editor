@@ -10,7 +10,15 @@ import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { partMessages } from '../studuino-port-settings-modal/studuino-port-settings-modal.jsx';
 import styles from './studuino-practice-board.css';
-import { ANALOG_MAX, ANALOG_MIN, MotorIcon, ServoNeedle, TouchButton } from './studuino-practice-board.jsx';
+import {
+    ANALOG_MAX,
+    ANALOG_MIN,
+    MotorIcon,
+    OutputPartIcon,
+    SensorIcon,
+    ServoNeedle,
+    TouchButton,
+} from './studuino-practice-board.jsx';
 
 const messages = defineMessages({
     title: {
@@ -145,7 +153,11 @@ const outputView = (intl, item, reservations) => {
         case 'led':
             return {
                 icon: (
-                    <span aria-hidden="true" className={item.on ? `${styles.lamp} ${styles.lampOn}` : styles.lamp} />
+                    <OutputPartIcon
+                        kind="led"
+                        lit={Boolean(item.on)}
+                        testId={`studuino-mode-practice-board-led-${item.port}-icon`}
+                    />
                 ),
                 text: intl.formatMessage(item.on ? messages.on : messages.off),
                 state: item.on ? 'on' : 'off',
@@ -192,13 +204,11 @@ const outputView = (intl, item, reservations) => {
         case 'buzzer':
             return {
                 icon: (
-                    <span
-                        aria-hidden="true"
-                        className={item.on ? `${styles.buzzerIcon} ${styles.buzzerIconOn}` : styles.buzzerIcon}
-                        data-testid={`studuino-mode-practice-board-buzzer-${item.port}-icon`}
-                    >
-                        {'♪'}
-                    </span>
+                    <OutputPartIcon
+                        kind="buzzer"
+                        lit={Boolean(item.on)}
+                        testId={`studuino-mode-practice-board-buzzer-${item.port}-icon`}
+                    />
                 ),
                 text: intl.formatMessage(item.on ? messages.buzzerOn : messages.buzzerOff, { pitch: item.pitch }),
                 state: item.on ? String(item.pitch) : 'off',
@@ -333,6 +343,7 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
                                     return (
                                         <div className={styles.touchRow} key={item.port}>
                                             <span className={styles.label} id={labelId}>
+                                                <SensorIcon kind={item.part} />
                                                 {label(item)}
                                             </span>
                                             <PressButton
@@ -357,6 +368,7 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
                                 return (
                                     <div className={styles.sensor} key={item.port}>
                                         <span className={styles.label} id={labelId}>
+                                            <SensorIcon kind={item.part} />
                                             {label(item)}
                                         </span>
                                         <div className={styles.sliderRow}>
