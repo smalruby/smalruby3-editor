@@ -69,10 +69,11 @@ in-container ログインする。つまり **非公開認証情報がコンテ�
 
 - **GitHub** … `github.com`・`api.github.com` など、git / gh / upstream fetch に使う名前
 - **npm** … `registry.npmjs.org` + バイナリ取得元 (`objects.githubusercontent.com` / `codeload.github.com` / `nodejs.org`)
+- **Google** … `accounts.google.com`・`apis.google.com`・`www.google.com`（Google のログインと画面の部品）
 - **Anthropic** … `api.anthropic.com`, `claude.ai`, `sentry.io`。
   `claude.ai` は Claude Code の **Remote Control**（人間が別の端末からセッションを見る・操る）に要る。**人間が使っているので、塞がない**
   （一覧から消す・絞るとき、プロキシの形を変えるときも、Remote Control の宛先を残し、つながることを確かめる）
-- **プレビューと stg の API** … `preview.smalruby.app` と stg の API の名前。AWS の IP の範囲は開けない（名前で通すので要らない）。
+- **プレビューと stg の API** … `preview.smalruby.app` と stg の API の名前、stg の「みんなの課題」の S3 のバケット 1 つの名前。AWS の IP の範囲は開けない（名前で通すので要らない）。
   本番の API の名前は入れない。コンテナは AWS にログインしないので、SSO の宛先も入れない
 - **DNS** … 開発用のコンテナからは外の DNS に届かない。外の名前を引くのはプロキシだけ
 - IPv6 は使わない（どちらのネットワークも `enable_ipv6: false`）

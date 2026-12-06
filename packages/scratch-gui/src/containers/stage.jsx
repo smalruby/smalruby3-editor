@@ -19,6 +19,9 @@ import {
 // === Smalruby: Start of console ===
 import {stageCanvasSize} from '../lib/smalruby-console.js';
 // === Smalruby: End of console ===
+// === Smalruby: Start of studuino practice board in the right column ===
+import {isStuduinoBoardInColumn} from '../reducers/studuino-mode';
+// === Smalruby: End of studuino practice board in the right column ===
 
 const colorPickerRadius = 20;
 const dragThreshold = 3; // Same as the block drag threshold
@@ -91,6 +94,9 @@ class Stage extends React.Component {
             this.props.consoleInColumn !== nextProps.consoleInColumn ||
             this.props.consoleVisible !== nextProps.consoleVisible ||
             // === Smalruby: End of console ===
+            // === Smalruby: Start of studuino practice board in the right column ===
+            this.props.studuinoBoardInColumn !== nextProps.studuinoBoardInColumn ||
+            // === Smalruby: End of studuino practice board in the right column ===
             this.props.isStarted !== nextProps.isStarted;
     }
     componentDidUpdate (prevProps) {
@@ -465,6 +471,9 @@ Stage.propTypes = {
     onActivateColorPicker: PropTypes.func,
     onDeactivateColorPicker: PropTypes.func,
     stageSize: PropTypes.oneOf(Object.keys(STAGE_DISPLAY_SIZES)).isRequired,
+    // === Smalruby: Start of studuino practice board in the right column ===
+    studuinoBoardInColumn: PropTypes.bool,
+    // === Smalruby: End of studuino practice board in the right column ===
     useEditorDragStyle: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired
 };
@@ -484,6 +493,10 @@ const mapStateToProps = state => ({
     // in every tab (the player has no right column, so the console stays on the stage there)
     consoleInColumn: !state.scratchGui.mode.isFullScreen && !state.scratchGui.mode.isPlayerOnly,
     // === Smalruby: End of console ===
+    // === Smalruby: Start of studuino practice board in the right column ===
+    // the practice board of the Studuino mode fills the right column in place of the stage (#3103)
+    studuinoBoardInColumn: isStuduinoBoardInColumn(state),
+    // === Smalruby: End of studuino practice board in the right column ===
     // Do not use editor drag style in fullscreen or player mode.
     useEditorDragStyle: !(state.scratchGui.mode.isFullScreen || state.scratchGui.mode.isPlayerOnly)
 });

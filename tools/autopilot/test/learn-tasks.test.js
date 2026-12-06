@@ -64,6 +64,8 @@ test('学び: ためる → PR を作る → CI が通ったらマージして�
     assert.ok(LT.addLearning(root, { kind: 'review', areas: ['scratch-gui'], text: 'B' }, cfg.now(), 'b').ok);
     const state = {};
     assert.equal(LT.learningsResponse(cfg, state).action.action, 'create');
+    // もう作っているあいだは「いまはできない」の断り（失敗の一覧に載せない・#3026）
+    assert.deepEqual(await LT.startLearningsPr(cfg, { learnTasks: { learningsBusy: 'create' } }, log, deps), { started: false, error: 'busy', notNow: true });
     deps.result = { issue: 0, phase: 'learnings', signal: 'done', summary: 's', hitl: false, pr: 77 };
     const r = await LT.startLearningsPr(cfg, state, log, deps);
     assert.equal(r.started, true);

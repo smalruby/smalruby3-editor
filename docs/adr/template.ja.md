@@ -4,6 +4,7 @@
 - Status: *[proposed | rejected | accepted | deprecated | superseded by]*
 - Deciders: *[Decider's GitHub account names]* <!-- optional -->
 - Date: *[YYYY-MM-DD(THH:MM:SSTZ)]*
+- Upstream: *[upstream の方針を変えるときだけ。変える upstream のファイル]* <!-- optional -->
 
 Sorry, this is written in Japanese.
 

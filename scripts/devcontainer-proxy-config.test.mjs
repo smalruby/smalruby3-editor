@@ -302,6 +302,11 @@ test('the dev container goes out only through the proxy', () => {
     }
 });
 
+test('the dev container skips husky install, so core.hooksPath stays .githooks (#3073)', () => {
+    const app = composeBlock('services', 'app');
+    assert.ok(app.includes("      HUSKY: '0'\n"), "missing env: HUSKY: '0'");
+});
+
 test('the internal network cannot reach outside and has no IPv6', () => {
     const internal = composeBlock('networks', 'internal');
     assert.match(internal, /internal: true/);

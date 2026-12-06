@@ -39,6 +39,8 @@ export const HINT_TARGETS = Object.freeze({
 const AVOID_SELECTORS = [
     '[data-testid="lesson-practice-partner"]',
     '[data-testid="studuino-practice-board"]',
+    // Studuino モードの練習用の基板（右の列・components/studuino-practice-board/studuino-mode-practice-board.jsx）
+    '[data-testid="studuino-mode-practice-board"]',
     '[class*="selector_wrapper_"]',
 ];
 
@@ -140,7 +142,13 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.PRACTICE_BOARD]: {
-        selectors: ['[data-testid="studuino-practice-board"]', '[data-testid="studuino-practice-board-open"]'],
+        // 開いたパネルを先に探し、閉じているときは開くボタンを指す（Studuino モードの基板は右の列にあり、
+        // たたむ・ひらくボタンは無い・#3103）
+        selectors: [
+            '[data-testid="studuino-practice-board"]',
+            '[data-testid="studuino-mode-practice-board"]',
+            '[data-testid="studuino-practice-board-open"]',
+        ],
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.ROLE_PICKER]: {
