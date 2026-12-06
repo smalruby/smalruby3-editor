@@ -5,7 +5,7 @@
 // 次の 2 つの入口をふさぐ。
 //   - コースの途中で Studuino モードへ切り替えようとしたとき（メニュー）: 切り替えず、理由とレッスンをおえる道を出す
 //   - Studuino モードのときに、このコースを始めようとしたとき: 通常モードへもどすよう促す（やめれば始めない）
-//   - コースの途中に Studuino モードの作品をファイルから読みこもうとしたとき（#3111）: 読みこむ前に知らせ、
+//   - コースの途中に Studuino モードの作品をファイル・URL・クラスの課題から読みこもうとしたとき（#3111・#3123）: 読みこむ前に知らせ、
 //     レッスンをおえて開くか、読みこまないかを選ぶ（lib/studuino-load-guard.js）
 // ほかのコースは対象外（Studuino モードで始めてよいかは、いまのまま）。設計は docs/studuino-mode/README.md。
 import { findChallenge } from './lessons/courses';
@@ -19,7 +19,7 @@ const STUDUINO_LESSON_GUARD_KINDS = Object.freeze({
     ENTER: 'enter',
     // Studuino モードのときに、このコースを始めようとした
     START: 'start',
-    // コースの途中に Studuino モードの作品をファイルから読みこもうとした（#3111）
+    // コースの途中に Studuino モードの作品をファイル・URL・クラスの課題から読みこもうとした（#3111・#3123）
     LOAD: 'load',
 });
 
