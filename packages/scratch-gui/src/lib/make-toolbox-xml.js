@@ -6,6 +6,9 @@ import {parseHexFormatToSelectedBlocks} from './block-utils';
 // === Smalruby: Start of lesson dynamic category filtering ===
 import {isDynamicCategoryAllowed} from './lesson-dynamic-categories';
 // === Smalruby: End of lesson dynamic category filtering ===
+// === Smalruby: Start of DNCL hide extensions ===
+import {isDnclExtension} from './dncl/dncl-block-filter';
+// === Smalruby: End of DNCL hide extensions ===
 
 const categorySeparator = '<sep gap="36"/>';
 
@@ -928,7 +931,8 @@ const HIDE_ALL_EXTENSIONS = 'all';
  * @param {?string} onlyBlocks - The only_blocks URL parameter for filtering blocks.
  * @param {?boolean} isOnlyBlocksSpecified - Whether the onlyBlocks parameter was explicitly specified.
  * @param {?(boolean|string)} dnclMode - Whether DNCL (Japanese) mode is active. Hides extension categories
- * but the console. HIDE_ALL_EXTENSIONS (the Studuino mode) hides the console too.
+ * but the ones the Japanese writes (the console and koshien). HIDE_ALL_EXTENSIONS (the Studuino mode) hides
+ * those too.
  * @param {?Array.<string>} dynamicCategoryIds - Allowed opcodes of a lesson / tutorial. When given, the
  * Variables and My Blocks categories are shown only if one of their blocks is allowed.
  * @returns {string} - a ScratchBlocks-style XML document for the contents of the toolbox.
@@ -1039,9 +1043,10 @@ const makeToolboxXML = function (
     // Upstream pushes every extension category with a gap before it here.
     // === Smalruby: End of only_blocks filtering ===
     // === Smalruby: Start of DNCL hide extensions ===
-    // The Japanese mode keeps only the console (表示する / 入力する, docs/dncl/design.md, chapter 5).
+    // The Japanese mode keeps only the extensions the Japanese writes: the console (表示する / 入力する,
+    // docs/dncl/design.md, chapter 5) and koshien (#2734).
     for (const extensionCategory of categoriesXML) {
-        if (!dnclMode || (dnclMode !== HIDE_ALL_EXTENSIONS && extensionCategory.id === 'smalrubyConsole')) {
+        if (!dnclMode || (dnclMode !== HIDE_ALL_EXTENSIONS && isDnclExtension(extensionCategory.id))) {
             addCategoryIfNotEmpty(extensionCategory.xml);
         }
     }

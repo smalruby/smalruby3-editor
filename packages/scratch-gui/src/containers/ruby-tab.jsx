@@ -24,7 +24,7 @@ import {
     loadCommandListOpen,
     saveCommandListOpen,
 } from '../lib/command-list/command-list-view';
-import { JA_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
+import { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE } from '../lib/command-list/ja-commands';
 import { findArrayIndexHints } from '../lib/dncl/dncl-array-index-hint';
 import {
     japaneseBlockErrors,
@@ -59,6 +59,7 @@ import {
     findBlanks,
 } from '../lib/dncl/dncl-validator';
 import { RUBY_SYNTAX_ERROR_ID } from '../lib/dncl/ja-notation-errors';
+import { CONNECT_GAME_ERROR_ID } from '../lib/dncl/koshien-connect-game';
 import { rubyToDncl } from '../lib/dncl/ruby-to-dncl';
 import downloadBlob from '../lib/download-blob';
 import FuriganaAnnotator from '../lib/furigana-annotator';
@@ -83,6 +84,7 @@ import {
     showSmalrubyConsole,
 } from '../lib/smalruby-console.js';
 import { getUrlParams } from '../lib/url-params';
+import { useExtensionLoaded } from '../lib/use-extension-loaded';
 import useIsNarrowScreen from '../lib/use-is-narrow-screen';
 import { showAlertWithTimeout, closeAlertWithId } from '../reducers/alerts';
 import {
@@ -132,7 +134,12 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
-import { japaneseScriptsToRun, japaneseGreenFlagRun, japaneseScriptsToStart } from './ruby-tab/dncl-green-flag';
+import {
+    japaneseScriptsToRun,
+    japaneseGreenFlagRun,
+    japaneseScriptsToStart,
+    koshienGameToRestart,
+} from './ruby-tab/dncl-green-flag';
 import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
@@ -333,7 +340,10 @@ const RubyTab = (props) => {
     // The command list beside the editor (Issue #2777): the commands of the tab (the Japanese
     // tab only, for now), whether it is open (the browser remembers it), and whether the editor
     // is so narrow that it is a drawer over the editor.
-    const commandListLanguage = dnclMode ? JA_COMMAND_LANGUAGE : null;
+    // The koshien commands are listed while the koshien extension is loaded (#2716).
+    const koshienLoaded = useExtensionLoaded(vm, 'koshien');
+    const japaneseCommandList = koshienLoaded ? JA_KOSHIEN_COMMAND_LANGUAGE : JA_COMMAND_LANGUAGE;
+    const commandListLanguage = dnclMode ? japaneseCommandList : null;
     const commandListLanguageRef = useRef(commandListLanguage);
     commandListLanguageRef.current = commandListLanguage;
     const [commandListOpen, setCommandListOpen] = useState(loadCommandListOpen);
@@ -998,6 +1008,8 @@ const RubyTab = (props) => {
             // Ruby prism cannot read (Japanese typed in the Ruby tab): its words are Japanese, as
             // the Japanese tab is only in the Japanese locales (Issue #2547).
             if (err.id === RUBY_SYNTAX_ERROR_ID) return err.message;
+            // A statement out of the koshien connect HAT, or a second HAT (#2733): Japanese too.
+            if (err.id === CONNECT_GAME_ERROR_ID) return err.message;
             if (err.id === UNSUPPORTED_COMMAND_ERROR_ID && !isRubyCommandName(err.name)) {
                 // A Japanese name is a function to define, not a Ruby command.
                 return intl.formatMessage(
@@ -1695,7 +1707,10 @@ const RubyTab = (props) => {
                         const allTopBlocks = greenFlag
                             ? japaneseScriptsToStart(blocks, vm.runtime)
                             : japaneseScriptsToRun(blocks);
-                        if (allTopBlocks.length === 0) {
+                        // Making the blocks again retired the koshien connect HAT the green flag
+                        // had started: start the game over with the new blocks.
+                        const restartKoshien = greenFlag && koshienGameToRestart(blocks, vm.runtime);
+                        if (allTopBlocks.length === 0 && !restartKoshien) {
                             if (!greenFlag) onShowAlert('cannotExecuteLine');
                             return;
                         }
@@ -1724,6 +1739,7 @@ const RubyTab = (props) => {
                         // script with a loop gives way to the later ones (Issue #2647). A new run
                         // drops the rest of the last one.
                         stopJapaneseRun();
+                        if (restartKoshien) vm.runtime.emit('KOSHIEN_RESTART_GAME');
                         const target = vm.editingTarget;
                         japaneseRunRef.current = runScriptsInOrder(vm.runtime, allTopBlocks, (topBlockId) =>
                             vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),

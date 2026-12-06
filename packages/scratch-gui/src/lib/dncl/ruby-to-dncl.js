@@ -3,6 +3,7 @@ import { rubyToJa } from '@smalruby/ja-notation';
 import { getPrism } from '../prism-parser';
 import { rubyErrorWords } from './ja-notation-errors';
 import { SMALRUBY_RUBY_TO_JA } from './ja-notation-table';
+import { connectGameRubyErrors } from './koshien-connect-game';
 
 // The types of the Scratch variables that are names in the program (not the messages).
 const NAMED_VARIABLE_TYPES = ['', 'list'];
@@ -59,7 +60,15 @@ const rubyToDncl = (source, target = null) => {
             parse: (ruby) => prism.parse(ruby),
             reservedNames: reservedNamesOf(target),
         });
-        return { dncl: result.ja, errors: rubyErrorWords(result.errors) };
+        const errors = rubyErrorWords(result.errors);
+        // The statements out of the koshien connect HAT (#2733); not when prism could not read the Ruby.
+        const hatErrors = result.errors.some((e) => e.code === 'ruby-syntax')
+            ? []
+            : connectGameRubyErrors(result.program);
+        return {
+            dncl: result.ja,
+            errors: [...errors, ...hatErrors].sort((a, b) => a.line - b.line || a.column - b.column),
+        };
     } catch (e) {
         // prism reads its syntax tree into JavaScript by recursion, so an expression
         // of some thousands of terms is too deep for it (ja-notation itself walks

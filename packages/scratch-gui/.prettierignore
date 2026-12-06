@@ -447,6 +447,7 @@ src/lib/*
 !src/lib/url-params.js
 !src/lib/url-parser.js
 !src/lib/use-display-mode.js
+!src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
 !src/lib/tutorial-url-analytics.js

@@ -60,6 +60,7 @@ describe('command-list: categories', () => {
             ['lists', '#FF661A'],
             ['functions', '#FF6680'],
             ['console', '#5C6B73'],
+            ['koshien', '#0FBD8C'],
         ]);
     });
 
