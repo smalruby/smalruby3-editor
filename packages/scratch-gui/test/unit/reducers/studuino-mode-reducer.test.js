@@ -4,7 +4,11 @@ import reducer, {
     getStuduinoLessonGuard,
     openStuduinoLessonGuard,
     getStuduinoModeSettings,
+    hideStuduinoNormalModeMarks,
+    isStuduinoNormalModeMarksVisible,
     isStuduinoPortSettingsVisible,
+    openStuduinoSwitchDialog,
+    showStuduinoNormalModeMarks,
     openStuduinoPortSettings,
     isStuduinoMode,
     setStuduinoModeSettings,
@@ -51,5 +55,29 @@ describe('studuino-mode reducer', () => {
         expect(getStuduinoLessonGuard(wrap(state))).toEqual({ kind: 'start', courseId: 'jidou-sensor-motor' });
         state = reducer(state, closeStuduinoLessonGuard());
         expect(getStuduinoLessonGuard(wrap(state))).toBeNull();
+    });
+
+    describe('the marks in the normal mode (#3085)', () => {
+        test('are hidden at first, shown and hidden again', () => {
+            expect(isStuduinoNormalModeMarksVisible(wrap(reducer(undefined, { type: 'anything' })))).toBe(false);
+            let state = reducer(undefined, showStuduinoNormalModeMarks());
+            expect(isStuduinoNormalModeMarksVisible(wrap(state))).toBe(true);
+            state = reducer(state, hideStuduinoNormalModeMarks());
+            expect(isStuduinoNormalModeMarksVisible(wrap(state))).toBe(false);
+        });
+
+        test('are hidden when the switch dialog opens again', () => {
+            let state = reducer(undefined, showStuduinoNormalModeMarks());
+            state = reducer(state, openStuduinoSwitchDialog(true, []));
+            expect(isStuduinoNormalModeMarksVisible(wrap(state))).toBe(false);
+        });
+
+        test('are hidden when the mode is switched to the Studuino mode', () => {
+            let state = reducer(undefined, showStuduinoNormalModeMarks());
+            state = reducer(state, setStuduinoModeSettings({ mode: 'normal', ports: {} }));
+            expect(isStuduinoNormalModeMarksVisible(wrap(state))).toBe(true);
+            state = reducer(state, setStuduinoModeSettings({ mode: 'studuino', ports: {} }));
+            expect(isStuduinoNormalModeMarksVisible(wrap(state))).toBe(false);
+        });
     });
 });

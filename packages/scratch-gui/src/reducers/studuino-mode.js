@@ -13,6 +13,8 @@ const OPEN_SWITCH_DIALOG = 'scratch-gui/studuino-mode/OPEN_SWITCH_DIALOG';
 const CLOSE_SWITCH_DIALOG = 'scratch-gui/studuino-mode/CLOSE_SWITCH_DIALOG';
 const OPEN_LESSON_GUARD = 'scratch-gui/studuino-mode/OPEN_LESSON_GUARD';
 const CLOSE_LESSON_GUARD = 'scratch-gui/studuino-mode/CLOSE_LESSON_GUARD';
+const SHOW_NORMAL_MODE_MARKS = 'scratch-gui/studuino-mode/SHOW_NORMAL_MODE_MARKS';
+const HIDE_NORMAL_MODE_MARKS = 'scratch-gui/studuino-mode/HIDE_NORMAL_MODE_MARKS';
 
 const initialState = {
     // VM の getStuduinoSettings の写し（mode・ports・calibration・unknownVersion）
@@ -25,6 +27,8 @@ const initialState = {
     switchDialog: null,
     // 通常モード専用のコースと重なったときの確かめ（#3094・lib/studuino-lesson-guard.js）: { kind, courseId } か null
     lessonGuard: null,
+    // 通常モードで［使えないブロックを見る］から移ったときの印とバナー（#3085・containers/studuino-unusable-blocks.jsx）
+    normalModeMarks: false,
     // 書きこみのモーダル（#2219）を開いているか。旗の右の「Studuino に書きこむ」で開く（#3097）
     writeVisible: false,
 };
@@ -32,8 +36,12 @@ const initialState = {
 const reducer = (state, action) => {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
-        case SET_SETTINGS:
-            return { ...state, settings: action.settings || defaultSettings() };
+        case SET_SETTINGS: {
+            const settings = action.settings || defaultSettings();
+            // Studuino モードに切り替えたら、通常モードの印は外す（Studuino モードの印に替わる）
+            const normalModeMarks = isStuduinoModeSettings(settings) ? false : state.normalModeMarks;
+            return { ...state, settings, normalModeMarks };
+        }
         case OPEN_PORT_SETTINGS:
             return { ...state, portSettingsVisible: true };
         case CLOSE_PORT_SETTINGS:
@@ -43,13 +51,22 @@ const reducer = (state, action) => {
         case CLOSE_WRITE:
             return { ...state, writeVisible: false };
         case OPEN_SWITCH_DIALOG:
-            return { ...state, switchDialog: { toStuduino: action.toStuduino, blocks: action.blocks } };
+            // ダイアログを開き直したら、通常モードの印は外す（#3085）
+            return {
+                ...state,
+                switchDialog: { toStuduino: action.toStuduino, blocks: action.blocks },
+                normalModeMarks: false,
+            };
         case CLOSE_SWITCH_DIALOG:
             return { ...state, switchDialog: null };
         case OPEN_LESSON_GUARD:
             return { ...state, lessonGuard: { kind: action.guard.kind, courseId: action.guard.courseId } };
         case CLOSE_LESSON_GUARD:
             return { ...state, lessonGuard: null };
+        case SHOW_NORMAL_MODE_MARKS:
+            return { ...state, normalModeMarks: true };
+        case HIDE_NORMAL_MODE_MARKS:
+            return { ...state, normalModeMarks: false };
         case SET_PENDING_SETTINGS:
             return { ...state, pendingSettings: action.settings || null };
         default:
@@ -159,6 +176,26 @@ const getStuduinoLessonGuard = (state) =>
     (state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.lessonGuard) || null;
 
 /**
+ * 通常モードで、Studuino モードで使えないブロックに印を付け、バナーを出す（#3085）。
+ * @returns {object} action
+ */
+const showStuduinoNormalModeMarks = () => ({ type: SHOW_NORMAL_MODE_MARKS });
+
+/**
+ * 通常モードの印とバナーを外す（#3085）。
+ * @returns {object} action
+ */
+const hideStuduinoNormalModeMarks = () => ({ type: HIDE_NORMAL_MODE_MARKS });
+
+/**
+ * 通常モードの印とバナーを出しているか（#3085）。
+ * @param {object} state - redux の state。
+ * @returns {boolean} 出していれば true。
+ */
+const isStuduinoNormalModeMarksVisible = (state) =>
+    Boolean(state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.normalModeMarks);
+
+/**
  * 書きこみのモーダルを開く（Studuino モードの旗の右の「Studuino に書きこむ」・#3097）。
  * @returns {object} action
  */
@@ -193,6 +230,9 @@ export {
     openStuduinoLessonGuard,
     getStuduinoPendingSettings,
     setStuduinoPendingSettings,
+    hideStuduinoNormalModeMarks,
+    isStuduinoNormalModeMarksVisible,
+    showStuduinoNormalModeMarks,
     initialState as studuinoModeInitialState,
     SET_SETTINGS,
     closeStuduinoPortSettings,
