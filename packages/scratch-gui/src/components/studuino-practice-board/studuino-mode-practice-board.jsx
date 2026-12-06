@@ -1,7 +1,8 @@
 // Studuino モードの練習用の基板のパネル（#2355・S16）。通常モードのパネル（studuino-practice-board.jsx）と同じ場所・
 // 同じ見た目で、入出力の設定で割り当てた部品だけを出す。
 //   - センサー: 光・音・赤外線センサー（フォトリフレクタ）・温度はスライダー（0〜1023）、タッチセンサー・ボタンは押しているあいだ
-//     「押した」になるボタン。
+//     「押した」になるボタン。押しているかはボタンの見た目と aria-pressed だけで伝え、「押した / 押していない」の文は
+//     出さない（文の幅が変わってパネルの行が動くため・#3102）。
 //   - 仕事を行う部分: LED のオン/オフ、DC モーターの向きと速さ（ライブラリの 0〜255）、サーボの角度（と予約の角度）、
 //     ブザーの音の高さ。
 //   - 緑の旗で、旗のスクリプトをブラウザで動かして試す（Studuino への書きこみは旗の右のボタン・#3097）。
@@ -63,16 +64,6 @@ const messages = defineMessages({
         id: 'gui.studuinoModePracticeBoard.press',
         description: 'Button of a touch sensor or a button part: hold it down to press it',
         defaultMessage: 'Press',
-    },
-    pressed: {
-        id: 'gui.studuinoModePracticeBoard.pressed',
-        description: 'State of a touch sensor or a button part: pressed',
-        defaultMessage: 'pressed',
-    },
-    released: {
-        id: 'gui.studuinoModePracticeBoard.released',
-        description: 'State of a touch sensor or a button part: not pressed',
-        defaultMessage: 'not pressed',
     },
     on: {
         id: 'gui.studuinoModePracticeBoard.on',
@@ -328,14 +319,6 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
                                                 port={item.port}
                                                 pressed={Boolean(item.pressed)}
                                             />
-                                            <span
-                                                className={styles.number}
-                                                data-testid={`studuino-mode-practice-board-value-${item.port}`}
-                                            >
-                                                {intl.formatMessage(
-                                                    item.pressed ? messages.pressed : messages.released,
-                                                )}
-                                            </span>
                                         </div>
                                     );
                                 }

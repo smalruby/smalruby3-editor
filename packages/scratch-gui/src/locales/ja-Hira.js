@@ -2285,8 +2285,6 @@ export default {
     'gui.studuinoModePracticeBoard.outputsHeading': 'しごとをおこなうぶぶん',
     'gui.studuinoModePracticeBoard.partWithPort': '{part} ({port})',
     'gui.studuinoModePracticeBoard.press': 'おす',
-    'gui.studuinoModePracticeBoard.pressed': 'おした',
-    'gui.studuinoModePracticeBoard.released': 'おしていない',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
     'gui.studuinoModePracticeBoard.motorNormal': 'せいてん・はやさ {speed}',

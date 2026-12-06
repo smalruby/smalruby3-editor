@@ -2221,8 +2221,6 @@ export default {
     'gui.studuinoModePracticeBoard.outputsHeading': '仕事を行う部分',
     'gui.studuinoModePracticeBoard.partWithPort': '{part} ({port})',
     'gui.studuinoModePracticeBoard.press': '押す',
-    'gui.studuinoModePracticeBoard.pressed': '押した',
-    'gui.studuinoModePracticeBoard.released': '押していない',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
     'gui.studuinoModePracticeBoard.motorNormal': '正転・速さ {speed}',
