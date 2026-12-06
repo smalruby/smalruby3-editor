@@ -401,6 +401,36 @@ describe('LessonMode container', () => {
         expect(props.onOpenChallenge).toHaveBeenCalledWith('blocks-l1-quiz', null);
     });
 
+    test('the control course in the Studuino mode asks to go back to the normal mode first (#3094)', () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: 'ctrl-l1-measure',
+            studuinoMode: true,
+            onOpenStuduinoLessonGuard: jest.fn(),
+        };
+        const { rerender } = renderLessonMode(props);
+        expect(props.onOpenStuduinoLessonGuard).toHaveBeenCalledWith({
+            kind: 'start',
+            courseId: 'jidou-sensor-motor',
+        });
+        expect(props.onRequestNewProject).not.toHaveBeenCalled();
+        // 通常モードにもどしたら始まる
+        rerender({ ...props, studuinoMode: false });
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+    });
+
+    test('other courses start in the Studuino mode as before (#3094)', () => {
+        const props = {
+            ...baseProps(),
+            pendingChallengeId: CHALLENGE_ID,
+            studuinoMode: true,
+            onOpenStuduinoLessonGuard: jest.fn(),
+        };
+        renderLessonMode(props);
+        expect(props.onOpenStuduinoLessonGuard).not.toHaveBeenCalled();
+        expect(props.onRequestNewProject).toHaveBeenCalledTimes(1);
+    });
+
     test('waits until a project is showing before starting a new one', () => {
         const props = { ...baseProps(), pendingChallengeId: CHALLENGE_ID, isShowingProject: false };
         const { rerender } = renderLessonMode(props);

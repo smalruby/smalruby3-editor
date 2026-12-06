@@ -12,6 +12,8 @@ const CLOSE_WRITE = 'scratch-gui/studuino-mode/CLOSE_WRITE';
 const ABORT_WRITE = 'scratch-gui/studuino-mode/ABORT_WRITE';
 const OPEN_SWITCH_DIALOG = 'scratch-gui/studuino-mode/OPEN_SWITCH_DIALOG';
 const CLOSE_SWITCH_DIALOG = 'scratch-gui/studuino-mode/CLOSE_SWITCH_DIALOG';
+const OPEN_LESSON_GUARD = 'scratch-gui/studuino-mode/OPEN_LESSON_GUARD';
+const CLOSE_LESSON_GUARD = 'scratch-gui/studuino-mode/CLOSE_LESSON_GUARD';
 
 const initialState = {
     // VM の getStuduinoSettings の写し（mode・ports・calibration・unknownVersion）
@@ -22,6 +24,8 @@ const initialState = {
     pendingSettings: null,
     // 切り替えられないときのダイアログ（#2214・S11）: { toStuduino, blocks } か null
     switchDialog: null,
+    // 通常モード専用のコースと重なったときの確かめ（#3094・lib/studuino-lesson-guard.js）: { kind, courseId } か null
+    lessonGuard: null,
     // 書きこみのモーダル（#2219・S13）を開いているか、と停止（＝書きこみの中断）を押した回数
     writeVisible: false,
     writeAbortCount: 0,
@@ -46,6 +50,10 @@ const reducer = (state, action) => {
             return { ...state, switchDialog: { toStuduino: action.toStuduino, blocks: action.blocks } };
         case CLOSE_SWITCH_DIALOG:
             return { ...state, switchDialog: null };
+        case OPEN_LESSON_GUARD:
+            return { ...state, lessonGuard: { kind: action.guard.kind, courseId: action.guard.courseId } };
+        case CLOSE_LESSON_GUARD:
+            return { ...state, lessonGuard: null };
         case SET_PENDING_SETTINGS:
             return { ...state, pendingSettings: action.settings || null };
         default:
@@ -134,6 +142,27 @@ const getStuduinoSwitchDialog = (state) =>
     (state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.switchDialog) || null;
 
 /**
+ * 通常モード専用のコースと重なったときの確かめを開く（#3094）。
+ * @param {{kind: string, courseId: string}} guard - lib/studuino-lesson-guard.js の判断の戻り値。
+ * @returns {object} action
+ */
+const openStuduinoLessonGuard = (guard) => ({ type: OPEN_LESSON_GUARD, guard });
+
+/**
+ * 通常モード専用のコースと重なったときの確かめを閉じる。
+ * @returns {object} action
+ */
+const closeStuduinoLessonGuard = () => ({ type: CLOSE_LESSON_GUARD });
+
+/**
+ * 通常モード専用のコースと重なったときの確かめの中身。
+ * @param {object} state - redux の state。
+ * @returns {?{kind: string, courseId: string}} 開いていなければ null。
+ */
+const getStuduinoLessonGuard = (state) =>
+    (state.scratchGui.studuinoMode && state.scratchGui.studuinoMode.lessonGuard) || null;
+
+/**
  * 書きこみのモーダルを開く（Studuino モードの緑の旗）。
  * @returns {object} action
  */
@@ -170,6 +199,9 @@ export {
     closeStuduinoSwitchDialog,
     getStuduinoSwitchDialog,
     openStuduinoSwitchDialog,
+    closeStuduinoLessonGuard,
+    getStuduinoLessonGuard,
+    openStuduinoLessonGuard,
     getStuduinoPendingSettings,
     setStuduinoPendingSettings,
     initialState as studuinoModeInitialState,

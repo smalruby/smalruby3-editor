@@ -6,7 +6,7 @@
 //   旗の下に無いスクリプトは、コメントと同じ扱いで印を付けない（S8。生成が検査しないので）。
 // - 通常モードで使えないブロック = 書きこまないと動かない Studuino モードの部品のブロック。
 import { buildStuduinoIr, STUDUINO_IR_ERRORS } from './studuino-ir/build-studuino-ir';
-import { STUDUINO_EXTENSION_ID } from './studuino-mode';
+import { setStuduinoMode, STUDUINO_EXTENSION_ID } from './studuino-mode';
 
 /**
  * ブロックに結びつくエラーか（旗が無い・全体が大きすぎるなど、ブロックに結びつかないものは印にしない）。
@@ -76,6 +76,20 @@ const checkModeSwitch = (targets, settings, toStuduino) => {
 };
 
 /**
+ * 動かし方を確かめてから変える（メニューの切り替えと、レッスンとの重なりの確かめ（#3094）が同じ道を通る）。
+ * 使えないブロックがあれば変えずに、止める理由のブロックを返す（呼ぶ側が切り替えられないときのダイアログを開く）。
+ * @param {object} vm - VM
+ * @param {object} settings - getStuduinoSettings の戻り値（ポートの設定）
+ * @param {boolean} toStuduino - Studuino モードに入るなら true、通常モードにもどすなら false
+ * @returns {{allowed: boolean, blocks: Array<object>}} 変えたか、と止める理由のブロック
+ */
+const switchModeIfAllowed = (vm, settings, toStuduino) => {
+    const check = checkModeSwitch(targetsFromVm(vm), settings, toStuduino);
+    if (check.allowed) setStuduinoMode(vm, toStuduino);
+    return check;
+};
+
+/**
  * 「すべて消して切り替える」で新規の作品にしたあとに入れる設定（ポートの設定・補正値は残し、動かし方だけ変える）。
  * @param {object} settings - いまの設定
  * @param {boolean} toStuduino - Studuino モードに入るなら true
@@ -91,5 +105,6 @@ export {
     findNormalModeUnusableBlocks,
     findStuduinoUnusableBlocks,
     settingsAfterClear,
+    switchModeIfAllowed,
     targetsFromVm,
 };

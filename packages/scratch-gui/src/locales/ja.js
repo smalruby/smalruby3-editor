@@ -41,6 +41,14 @@ export default {
     'gui.studuinoMode.switchDialog.confirmClear':
         'すべてのブロックを消して、新しい作品にします。保存していない変更も消えます。元に戻せません。',
     'gui.studuinoMode.switchDialog.confirmClearButton': '消して切り替える',
+    'gui.studuinoMode.lessonGuard.enterTitle': '書きこんで動かす',
+    'gui.studuinoMode.lessonGuard.startTitle': 'レッスンを始める',
+    'gui.studuinoMode.lessonGuard.enterMessage':
+        '「{course}」のコースは、「つないで動かす」で進めます。「書きこんで動かす」にするには、先にレッスンをおえてください。',
+    'gui.studuinoMode.lessonGuard.startMessage':
+        '「{course}」のコースは、「つないで動かす」で進めます。「つないで動かす」にもどしてから始めます。',
+    'gui.studuinoMode.lessonGuard.endAndSwitch': 'レッスンをおえて切り替える',
+    'gui.studuinoMode.lessonGuard.switchAndStart': '「つないで動かす」にもどして始める',
     'gui.studuinoWrite.title': 'Studuino に書きこむ',
     'gui.studuinoWrite.step.check': 'プログラムを調べる',
     'gui.studuinoWrite.step.compile': 'Studuino 用のプログラムを作る',

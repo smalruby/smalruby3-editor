@@ -3,6 +3,7 @@ import {
     findNormalModeUnusableBlocks,
     findStuduinoUnusableBlocks,
     settingsAfterClear,
+    switchModeIfAllowed,
     targetsFromVm,
 } from '../../../src/lib/studuino-mode-check';
 
@@ -133,4 +134,32 @@ test('targetsFromVm は元の target だけ（クローンは除く）', () => {
     const vm = { runtime: { targets: [t('a', true), t('b', false)] } };
     expect(targetsFromVm(vm).map((x) => x.id)).toEqual(['a']);
     expect(targetsFromVm(null)).toEqual([]);
+});
+
+describe('switchModeIfAllowed（#3094）', () => {
+    // VM の extensionStorage を持つだけの小さなにせもの
+    const fakeVm = (blocks, mode) => ({
+        runtime: {
+            targets: [{ id: 'stage', isOriginal: true, isStage: true, blocks: { _blocks: blocks }, variables: {} }],
+            extensionStorage: { smalrubotS1: { mode, ports: {} } },
+            emit: () => {},
+        },
+    });
+    const modeOf = (vm) => vm.runtime.extensionStorage.smalrubotS1.mode;
+
+    test('使えないブロックが無ければ動かし方を変える', () => {
+        const vm = fakeVm({}, 'studuino');
+        expect(switchModeIfAllowed(vm, SETTINGS, false)).toEqual({ allowed: true, blocks: [] });
+        expect(modeOf(vm)).toBe('normal');
+    });
+
+    test('使えないブロックがあれば変えずに理由を返す', () => {
+        const ws = makeBlocks();
+        ws.add('smalrubotS1_studuinoLightSensor', { topLevel: true });
+        const vm = fakeVm(ws.blocks, 'studuino');
+        const result = switchModeIfAllowed(vm, SETTINGS, false);
+        expect(result.allowed).toBe(false);
+        expect(result.blocks).toHaveLength(1);
+        expect(modeOf(vm)).toBe('studuino');
+    });
 });
