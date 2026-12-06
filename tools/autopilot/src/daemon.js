@@ -3415,7 +3415,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         }
         if (req.method === 'POST' && url.pathname === '/current-status') {
             // 「現在地を作る」（#2388）。人間が押したときだけ worker を 1 つ起動する（並行上限の外・Status は動かさない）
-            if (state.currentStatusJob) return send(409, { error: 'already running', currentStatus: state.currentStatus });
+            // 「いまはできない」の断りは notNow を付ける（失敗の一覧に載せない・monitor-actions.js の isNotNowRefusal・#3026）
+            if (state.currentStatusJob) return send(409, { error: 'already running', currentStatus: state.currentStatus, notNow: true });
             currentStatusJob.runCurrentStatusJob(cfg, state, log, { material: () => statusMaterialResponse(cfg, state) })
                 .catch((e) => {
                     log(`current-status error: ${e.message}`);
@@ -3429,6 +3430,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 起動待ち（#1510）: Project 情報がまだ無いので、Bot のトークンが取れるまで断る。
             return send(503, {
                 booting: true,
+                notNow: true, // 待てば通る（#3026）
                 error: state.authError ? 'waiting for the bot token' : 'starting: loading project info',
             });
         }
@@ -3437,7 +3439,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 再入防止つき。実行中なら 409 busy。pause 中は tick が早期 return し no-op（paused:true で返る）。
             runTickOnce(cfg, state, log)
                 .then((result) => {
-                    if (result.busy) return send(409, { ran: false, busy: true, error: 'tick already running' });
+                    if (result.busy) return send(409, { ran: false, busy: true, error: 'tick already running', notNow: true });
                     send(200, result);
                     refreshBoardAndProjectTrackers(cfg, state, log); // 手動 tick 後もボードを追従（fire-and-forget）
                 })
@@ -3559,7 +3561,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             const issue = Number(url.searchParams.get('issue'));
             const phase = url.searchParams.get('phase');
             if (!issue || !PHASE_BY_COMMAND[phase]) return send(400, { error: 'issue and valid phase required' });
-            if (state.running.has(issue)) return send(409, { error: 'already running', issue });
+            if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             dispatch({ issue, phase }, cfg, state, log);
             log(`injected #${issue} (${phase})`);
             return send(202, { injected: issue, phase });
@@ -3568,7 +3570,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             // モニタの「解消」ボタン（#1348）。Status と 🙋 は動かさない割り込みなので並行上限の外。
             const issue = Number(url.searchParams.get('issue'));
             if (!issue) return send(400, { error: 'issue required' });
-            if (state.running.has(issue)) return send(409, { error: 'already running', issue });
+            if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             if (it && prConflictState(it.prs) === null) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり

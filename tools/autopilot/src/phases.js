@@ -4692,10 +4692,11 @@ function normalizeQuestionsRegistration(body) {
  * @param {object|null} entry 置き場の 1 件
  * @param {object} reg {@link normalizeQuestionsRegistration} の結果
  * @param {{running:boolean}} opts
- * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string}}
+ * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string, notNow?:boolean}}
  */
 function planQuestionsRegistration(entry, reg, opts = {}) {
-    if (opts.running) return { ok: false, status: 409, error: 'worker is running' };
+    // worker が走っているあいだは待てば通る「いまはできない」の断り（失敗の一覧に載せない・#3026）
+    if (opts.running) return { ok: false, status: 409, error: 'worker is running', notNow: true };
     if (entry && entry.round === reg.round
         && JSON.stringify(entry.questions) === JSON.stringify(reg.questions)) {
         return { ok: true, status: 200, action: 'keep' };

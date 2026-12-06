@@ -274,8 +274,10 @@ test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通�
     const busy = ctxFor(epicItem({ itemId: 'I' }));
     busy.state.running.set(2438, {});
     assert.equal((await releaseMergeOnce(busy, 2438, {}, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseMergeOnce(busy, 2438, {}, mergeDeps().deps)).body.notNow, true, '「いまはできない」の断り（#3026）');
     // Release Check の 🙋 待ちでない
     assert.equal((await releaseMergeOnce(ctxFor(epicItem({ hitl: false })), 2438, {}, mergeDeps().deps)).body.code, 'not-release-check');
+    assert.equal((await releaseMergeOnce(ctxFor(epicItem({ hitl: false })), 2438, {}, mergeDeps().deps)).body.notNow, undefined, '直す必要のある断りには付けない');
     // 二重押し: 1 回目の最中の 2 回目は断る
     let release;
     m = mergeDeps({ listIssueComments: () => new Promise((res) => { release = () => res(okComments()); }) });
@@ -283,6 +285,7 @@ test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通�
     const first = releaseMergeOnce(ctx, 2438, {}, m.deps);
     const second = await releaseMergeOnce(ctx, 2438, {}, m.deps);
     assert.equal(second.body.code, 'in-flight');
+    assert.equal(second.body.notNow, true);
     release();
     assert.equal((await first).status, 200);
     // Bot の権限で通らない → 理由を返して GitHub でのマージを頼む。EPIC は閉じない
@@ -413,6 +416,7 @@ test('releaseCloseOnce: PR を読み直して merged なら閉じる。材料が
     ({ ctx } = mk({ pr: 2479 }));
     ctx.state.running.set(2438, {});
     assert.equal((await releaseCloseOnce(ctx, 2438, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseCloseOnce(ctx, 2438, mergeDeps().deps)).body.notNow, true);
 });
 
 test('applyReleaseMergedEpics: Release Check でない EPIC は自動で閉じず「EPIC を閉じる」の材料を置く', async () => {

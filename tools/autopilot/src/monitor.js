@@ -940,7 +940,7 @@ const goBtn = (label, attrs, big) => '<button type="button" class="go' + (big ? 
 const moreBtn = (issue) => '<button type="button" class="ibtn icon" data-act="rowmenu" data-issue="' + issue + '" data-menu-key="row:' + issue + '" aria-haspopup="menu" aria-label="ほかの操作">' + ICON_MORE + '</button>';
 const mins = (ms) => Math.max(0, Math.round(ms / 60000));
 // 成功は role=status で 4 秒、失敗は role=alert で 10 秒・✕ 付き（design-system.md 11 節）
-// opts.list === false: 失敗の一覧に載らない失敗（入力の不足・コピーできない）には「一覧で見る」を付けない（#2875）
+// opts.list === false: 失敗の一覧に載らない失敗（入力の不足・コピーできない・「いまはできない」の断り）には「一覧で見る」を付けない（#2875・#3026）
 function toast(msg, isErr, opts) {
   const t = document.createElement('div');
   t.className = 'toast' + (isErr ? ' err' : '');
@@ -1093,7 +1093,8 @@ async function runOp(o) {
     // daemon に届かなかった失敗（つながらない・合言葉が古い）は daemon が記録できないので、このページの一覧に足す
     if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, msg);
     const m = o.err ? o.err(msg, e) : who + '「' + label + '」ができませんでした: ' + msg;
-    if (m) toast(m, true);
+    // 「いまはできない」の断り（待てば通る）は daemon も一覧に載せないので、「一覧で見る」を付けない（#3026）
+    if (m) toast(m, true, isNotNowError(e) ? { list: false } : undefined);
     if (o.onErr) o.onErr(e);
     return null;
   } finally {
@@ -1209,14 +1210,15 @@ function finishWatched(w, job) {
   if (w.group) {
     const g = jobGroups[w.group];
     if (!g) return;
-    if (job.status === 'failed') g.failed.push({ issue: job.issue, error: job.error || '' }); else g.ok.push(job.issue);
+    if (job.status === 'failed') g.failed.push(isNotNowError(job) ? { issue: job.issue, error: job.error || '', notNow: true } : { issue: job.issue, error: job.error || '' });
+    else g.ok.push(job.issue);
     g.left -= 1;
-    if (g.left <= 0) { delete jobGroups[w.group]; const m = g.finish(g); if (m) toast(m.text, m.isErr); }
+    if (g.left <= 0) { delete jobGroups[w.group]; const m = g.finish(g); if (m) toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); }
     return;
   }
   if (job.status === 'failed') {
     const m = w.err ? w.err(job.error || ('HTTP ' + job.code), job) : jobToast(job, OP_LABELS).text;
-    if (m) toast(m, true);
+    if (m) toast(m, true, isNotNowError(job) ? { list: false } : undefined);
   } else {
     const m = w.done ? w.done(job.result || {}, job) : jobToast(job, OP_LABELS).text;
     if (m) toast(m);
@@ -2361,8 +2363,9 @@ async function closeEpic(w, btn) {
 // 「この EPIC を AI に任せる」（#2475）: 子の 🙋 を 1 件ずつ外し、結果を 1 回だけ知らせる
 // 子ごとに後ろで続けてもらい、全部が済んだら 1 回だけ知らせる（受け付けで断られた子は、その場で失敗に数える）
 let delegateGroupSeq = 0;
+// 任せられなかった子が全部「いまはできない」の断り（処理中など）なら、失敗の一覧に載らないので「一覧で見る」を付けない（#3026）
 function delegateManyMessage(epic, g) {
-  if (g.failed.length) return { text: '#' + epic + ': ' + g.ok.length + ' 件を任せ、' + g.failed.map((f) => '#' + f.issue).join('・') + ' は任せられませんでした: ' + g.failed[0].error, isErr: true };
+  if (g.failed.length) return { text: '#' + epic + ': ' + g.ok.length + ' 件を任せ、' + g.failed.map((f) => '#' + f.issue).join('・') + ' は任せられませんでした: ' + g.failed[0].error, isErr: true, list: g.failed.every((f) => f.notNow) ? false : undefined };
   return { text: '#' + epic + ' を AI に任せました（子 ' + g.ok.length + ' 件の 🙋 を外した）', isErr: false };
 }
 async function delegateMany(w, btn) {
@@ -2376,7 +2379,7 @@ async function delegateMany(w, btn) {
         return j;
       });
       const g = { ok: [], failed: res.failed.slice(), left: jobs.length, finish: (x) => delegateManyMessage(w.issue, x) };
-      if (!jobs.length) { const m = delegateManyMessage(w.issue, g); toast(m.text, m.isErr); return {}; }
+      if (!jobs.length) { const m = delegateManyMessage(w.issue, g); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return {}; }
       jobGroups[group] = g;
       for (const x of jobs) { watchedJobs.push(x); heldOps.add(x.key); busyByIssue[x.issue] = OP_LABELS.delegate; }
       toast('#' + w.issue + ' の子 ' + jobs.length + ' 件を AI に任せるのを受け付けました');
