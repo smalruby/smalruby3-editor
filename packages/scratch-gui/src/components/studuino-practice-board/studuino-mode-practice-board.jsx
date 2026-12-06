@@ -2,7 +2,8 @@
 // 右の列の高さいっぱいに、ステージとスプライトの一覧の代わりに出す（#3103・components/studuino-right-column/）。
 //   - 1 列: センサー（入力）の段の下に、仕事を行う部分（出力）の段（同意したモックアップ）。
 //   - センサー: 光・音・赤外線センサー（フォトリフレクタ）・温度はスライダー（0〜1023）、タッチセンサー・ボタンは押しているあいだ
-//     「押した」になるボタン。
+//     「押した」になるボタン。押しているかはボタンの見た目と aria-pressed だけで伝え、「押した / 押していない」の文は
+//     出さない（文の幅が変わってパネルの行が動くため・#3102）。
 //   - 仕事を行う部分: LED のオン/オフ、DC モーターの向きと速さ（ライブラリの 0〜255）、サーボの角度（と予約の角度）、
 //     ブザーの音の高さ。
 //   - 緑の旗で、旗のスクリプトをブラウザで動かして試す（Studuino への書きこみは旗の右のボタン・#3097）。
@@ -65,16 +66,6 @@ const messages = defineMessages({
         id: 'gui.studuinoModePracticeBoard.press',
         description: 'Button of a touch sensor or a button part: hold it down to press it',
         defaultMessage: 'Press',
-    },
-    pressed: {
-        id: 'gui.studuinoModePracticeBoard.pressed',
-        description: 'State of a touch sensor or a button part: pressed',
-        defaultMessage: 'pressed',
-    },
-    released: {
-        id: 'gui.studuinoModePracticeBoard.released',
-        description: 'State of a touch sensor or a button part: not pressed',
-        defaultMessage: 'not pressed',
     },
     on: {
         id: 'gui.studuinoModePracticeBoard.on',
@@ -293,14 +284,6 @@ const StuduinoModePracticeBoard = ({ boardState, onInputChange }) => {
                                                 port={item.port}
                                                 pressed={Boolean(item.pressed)}
                                             />
-                                            <span
-                                                className={styles.number}
-                                                data-testid={`studuino-mode-practice-board-value-${item.port}`}
-                                            >
-                                                {intl.formatMessage(
-                                                    item.pressed ? messages.pressed : messages.released,
-                                                )}
-                                            </span>
                                         </div>
                                     );
                                 }

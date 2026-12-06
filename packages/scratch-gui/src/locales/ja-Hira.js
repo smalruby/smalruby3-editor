@@ -2252,7 +2252,7 @@ export default {
     'gui.studuinoPracticeBoard.practiceTitle': 'れんしゅうようのきばん',
     'gui.studuinoPracticeBoard.practiceNote':
         'じっきがつながっていないので、ブロックはこのれんしゅうようのきばんでうごきます。',
-    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（Studuino）',
+    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（スタディーノ）',
     'gui.studuinoPracticeBoard.deviceNote':
         'ブロックはじっきでうごきます。せつぞくをきると、れんしゅうようのきばんにもどります。',
     'gui.studuinoPracticeBoard.close': 'れんしゅうようのきばんをたたむ',
@@ -2285,8 +2285,6 @@ export default {
     'gui.studuinoModePracticeBoard.outputsHeading': 'しごとをおこなうぶぶん',
     'gui.studuinoModePracticeBoard.partWithPort': '{part} ({port})',
     'gui.studuinoModePracticeBoard.press': 'おす',
-    'gui.studuinoModePracticeBoard.pressed': 'おした',
-    'gui.studuinoModePracticeBoard.released': 'おしていない',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
     'gui.studuinoModePracticeBoard.motorNormal': 'せいてん・はやさ {speed}',
