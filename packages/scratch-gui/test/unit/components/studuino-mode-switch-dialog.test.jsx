@@ -57,3 +57,12 @@ describe('StuduinoModeSwitchDialog (#2869・P5)', () => {
         expect(screen.getByTestId('studuino-mode-switch-dialog-show-blocks')).toBeInTheDocument();
     });
 });
+
+describe('StuduinoModeSwitchDialog warning (#3085)', () => {
+    test('shows the reason in the warning box with an icon', () => {
+        renderDialog();
+        const warning = screen.getByTestId('studuino-mode-switch-dialog-warning');
+        expect(warning).toHaveTextContent('2 blocks can not be used, so the mode can not be switched.');
+        expect(warning.querySelector('svg')).not.toBeNull();
+    });
+});

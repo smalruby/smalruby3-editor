@@ -149,6 +149,8 @@ src/components/*
 !src/components/studuino-flag-chip/**
 !src/components/studuino-lesson-guard-dialog/
 !src/components/studuino-lesson-guard-dialog/**
+!src/components/studuino-warning-icon/
+!src/components/studuino-warning-icon/**
 !src/components/mobile-bottom-tabs/
 !src/components/mobile-bottom-tabs/**
 !src/components/mobile-drawer/
@@ -730,6 +732,8 @@ test/unit/components/*
 test/unit/containers/*
 !test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
+!test/unit/containers/studuino-mode-switch-dialog.test.jsx
+!test/unit/containers/studuino-unusable-blocks.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx

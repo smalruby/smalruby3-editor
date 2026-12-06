@@ -1,5 +1,6 @@
 @import '../../css/colors.css';
 @import '../../css/units.css';
+@import '../../css/smalruby-tokens.css';
 
 /* 幅は機器との接続の画面と同じ 480px（docs/design-system/extension-modals.md・#2869） */
 .modal-content {
@@ -16,8 +17,23 @@
     color: $text-primary;
 }
 
-.message {
+/* 止める理由。知らせの「注意」の色の組（alerts.md の .warn と同じ枠・地・淡い輪）の囲み。文は太字（#3085） */
+.warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
     margin: 0 0 1.25rem;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid $color-warning;
+    border-radius: 0.5rem;
+    background-color: $color-warning-background;
+    box-shadow: 0 0 0 2px rgba(255, 140, 26, 0.25);
+    color: $color-text;
+    font-weight: bold;
+}
+
+.warning-icon {
+    margin-top: 0.2rem;
 }
 
 .buttons {

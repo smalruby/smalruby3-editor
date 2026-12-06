@@ -109,8 +109,9 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 
 ### 使えないブロック（M6・S5）
 
-- 使えないブロックには **印** をつける（日本語モードのエラーと同じ見た目）。
+- 使えないブロックには **印**（濃い朱色の点線）をつける。
 - 画面の上に「使えないブロックが n 個あります」と出す。押すと、そのブロックへ移る。
+- 見た目はデザインシステムの知らせの「注意」の色の組にそろえる（下の「警告の見た目」）。赤は使わない。
 - 使えないブロックが 1 つでもあれば、**書きこみを止める**。
 - 使えないブロックになるもの:
   - Studuino モードのブロックの一覧（下）に無いブロック（見た目・音・ペン・メッシュ・文字列の演算など）
@@ -124,7 +125,7 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
   - 通常のブロック（見た目など）が残っていると切り替えられない。
   - Studuino → 通常は、ブロックが 1 組なので、書きこまないと動かないブロックを使っていなければそのまま切り替わる。
 - 切り替えを選んだとき、使えないブロックがあれば次のダイアログを出す:
-  - 本文:「使えないブロックが n 個あるので切り替えられません」
+  - 本文:「使えないブロックが n 個あるので切り替えられません」。止める理由なので、注意の色の組の囲み（⚠ のアイコンつき・太字）にする
   - 主ボタンは ［使えないブロックを見る］ の 1 つ。となりに ［やめる］。
   - 左に目立たないリンク「すべて消して切り替える…」。押すと、ボタンの段が紫の地の確認
     （「すべてのブロックを消して、新しい作品にします。保存していない変更も消えます。元に戻せません。」
@@ -137,6 +138,31 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 
   ![「すべて消して切り替える…」を押したときの確認（1300×600）](screenshots/0602-switch-dialog-confirm-1300x600.png)
 - 使えないブロックが無ければ、そのまま切り替わる。
+- **通常モードで［使えないブロックを見る］を押したとき**（通常 → Studuino で止まったとき）は、通常モードのままでも、
+  Studuino モードで使えないブロックに同じ印を付け、画面の上に「使えないブロックが n 個あります」のバナーを
+  閉じるボタン（✕）つきで出す（バナーを押すと次の使えないブロックへ移るのは Studuino モードと同じ）。
+  印とバナーは、次のときに消す:
+  - 使えないブロックが 0 個になった（数え直して）
+  - 動かし方を Studuino モードに切り替えた（Studuino モードの印とバナーに替わる）
+  - 切り替えのダイアログをもう一度開いた
+  - 作品を読みこんだ・新しく作った
+  - バナーの ✕ を押した
+- Studuino → 通常で止まったとき（部品のブロックが残っている）は、移るだけで、通常モードの印は付けない。
+
+### 警告の見た目（#3085）
+
+Studuino モードの警告は、デザインシステムの知らせ（`docs/design-system/components/alerts.md`）の
+**注意の色の組**を使う。赤（`#e60000` などの直書き）は使わない。
+
+| 画面 | 見た目 |
+|---|---|
+| 「使えないブロックが n 個あります」のバナー | 枠 `$color-warning`・地 `$color-warning-background`・淡いオレンジの輪（alerts.md の `.warn` と同じ）。⚠ のアイコン、文は本文の色（`$color-text`）の太字 |
+| 使えないブロックの印 | `$color-emphasis`（濃い朱色）の 3px の点線。オレンジ（`$color-warning`）はイベント・制御・変数のブロックの地と近くて見えにくいので使わない。書きこみの一覧から移ったときのオレンジの光と重ねても点線が残る |
+| 切り替えのダイアログの止める理由 | バナーと同じ色の組の囲み。⚠ のアイコンつき・太字 |
+| 切り替えのダイアログの「すべて消して切り替える…」の確認 | 紫の地（`components/confirm.md`）のまま |
+
+⚠ のアイコンは `components/studuino-warning-icon/`（`$color-warning` の三角）。書きこみのモーダルの一覧はもう
+`$color-warning` の帯で、練習用の基板には赤の警告が無いので、どちらも変えていない。
 
 ### 実装（#2214）
 
@@ -144,12 +170,16 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
   そのまま使う（印・件数・書きこみの検査が同じ判断になる）。旗が無いこと・全体が大きすぎることは、ブロックに結びつかないので印にしない。
   **旗の下に無いスクリプトはコメントと同じ扱い**で、印も件数も付けない（生成が検査しないため・S8）。
 - Studuino → 通常で止めるのは、書きこまないと動かない**部品のブロック**（`smalrubotS1_studuino*`）だけ。
-- 印は、ブロックの枠を赤い点線にする（CSS のクラス `studuinoUnusableBlock`）。いま開いている target のブロックにつける。
+- 印は、ブロックの枠を濃い朱色（`$color-emphasis`）の点線にする（CSS のクラス `studuinoUnusableBlock`）。いま開いている target のブロックにつける。
+- 通常モードの印とバナーを出しているかは redux の `normalModeMarks`（`showStuduinoNormalModeMarks` / `hideStuduinoNormalModeMarks`）。
+  ダイアログを開いたとき・Studuino モードの設定が入ったときは reducer が外し、0 個になった・`PROJECT_LOADED`・✕ は
+  `containers/studuino-unusable-blocks.jsx` が外す。
 - 「使えないブロックが n 個あります」はメニューバーの下のまん中に出す。押すと 1 つ目のブロックへ移り（target を開いて、
   ブロックをまん中に出して選ぶ）、もう一度押すと次のブロックへ移る。ブロックを動かしてから 0.3 秒で数え直す。
 - ［消して切り替える］: ダイアログの中の確認のあと、新規の作品を読みこみ、
   **ポートの設定と補正値を残して**動かし方だけ変える。Studuino モードに入ったときは入出力の設定を 1 回開く。
-- data-testid: `studuino-unusable-blocks-banner`、`studuino-mode-switch-dialog`（本文）、
+- data-testid: `studuino-unusable-blocks-banner`、`studuino-unusable-blocks-banner-close`（通常モードの ✕）、
+  `studuino-mode-switch-dialog`（本文）、`studuino-mode-switch-dialog-warning`（止める理由の囲み）、
   `studuino-mode-switch-dialog-show-blocks` / `-clear`（リンク）/ `-cancel`、
   確認の `studuino-mode-switch-dialog-confirm` / `-confirm-clear` / `-confirm-back`。
 
@@ -847,7 +877,7 @@ Content-Type: application/json
 - 並びは、使われる旗 → 使われない旗 → ほかの使えないブロック → 警告。同じブロックは 1 回だけ。
   旗が無い・全体が大きすぎる（ブロックに結びつかない）ものは一覧に出さず、これまでどおり本文の文で知らせる。
 - 項目を押すと、モーダルを閉じて、そのブロックのある target（スプライト・ステージ）に切りかえ、ブロックを
-  まん中に出して選び、**オレンジの光で囲む**（CSS のクラス `studuinoNoticeBlock`。使えないブロックの赤い点線と重ねられる）。
+  まん中に出して選び、**オレンジの光で囲む**（CSS のクラス `studuinoNoticeBlock`。使えないブロックの点線と重ねられる）。
   色は次の項目を押すか、ワークスペースが作り直される（target を変える）まで残る。［ブロックを見る］も同じく色をつける。
 
   ![使われない旗のスクリプトへ移ったところ](screenshots/0202-write-notice-jump-to-block-1366x900.png)
@@ -1035,7 +1065,8 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/components/studuino-flag-chip/` — 旗の横の「旗で Studuino に書きこむ」の札（`stage-header.jsx` にマーカーつきで置く）
 - `packages/scratch-gui/src/lib/studuino-mode-check.js` — 使えないブロックの判断・切り替えてよいか（純粋関数）
 - `packages/scratch-gui/src/lib/studuino-block-marks.js` — ブロックの印・そのブロックへ移る（ワークスペースを触る）
-- `packages/scratch-gui/src/containers/studuino-unusable-blocks.jsx` — 印と「使えないブロックが n 個あります」
+- `packages/scratch-gui/src/containers/studuino-unusable-blocks.jsx` — 印と「使えないブロックが n 個あります」（通常モードで［使えないブロックを見る］から移ったときも）
+- `packages/scratch-gui/src/components/studuino-warning-icon/` — 注意の ⚠ のアイコン（バナーと切り替えのダイアログ）
 - `packages/scratch-gui/src/containers/studuino-mode-switch-dialog.jsx` / `components/studuino-mode-switch-dialog/` — 切り替えられないときのダイアログ
 - `packages/scratch-gui/src/containers/studuino-japanese-guard.jsx` — 日本語モードと重なったら知らせて日本語モードをやめる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
