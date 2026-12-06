@@ -2213,7 +2213,7 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': '停止',
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}度',
-    'gui.studuinoModePracticeBoard.title': '基板（Studuino モード）',
+    'gui.studuinoModePracticeBoard.title': '練習用の基板',
     'gui.studuinoModePracticeBoard.lead': '旗を押すと、この基板で試せます',
     'gui.studuinoModePracticeBoard.footer': 'Studuino に書きこむと、本物の基板で動きます。',
     'gui.studuinoModePracticeBoard.empty': '入出力の設定で部品を選ぶと、ここに出ます。',

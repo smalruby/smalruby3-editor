@@ -1894,7 +1894,7 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': 'stopped',
     'gui.studuinoPracticeBoard.servo': 'Servo motor ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}°',
-    'gui.studuinoModePracticeBoard.title': 'Board (Studuino mode)',
+    'gui.studuinoModePracticeBoard.title': 'Practice board',
     'gui.studuinoModePracticeBoard.lead': 'Press the green flag to try it on this board.',
     'gui.studuinoModePracticeBoard.footer': 'Write it to the Studuino to run it on the real board.',
     'gui.studuinoModePracticeBoard.empty': 'Choose parts in the port settings to show them here.',

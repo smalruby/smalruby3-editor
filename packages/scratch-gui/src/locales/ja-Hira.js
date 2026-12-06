@@ -2277,7 +2277,7 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': 'ていし',
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}ど',
-    'gui.studuinoModePracticeBoard.title': 'きばん（スタディーノモード）',
+    'gui.studuinoModePracticeBoard.title': 'れんしゅうようのきばん',
     'gui.studuinoModePracticeBoard.lead': 'はたをおすと、このきばんでためせます',
     'gui.studuinoModePracticeBoard.footer': 'スタディーノにかきこむと、ほんもののきばんでうごきます。',
     'gui.studuinoModePracticeBoard.empty': 'にゅうしゅつりょくのせっていでぶひんをえらぶと、ここにでます。',

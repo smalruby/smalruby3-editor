@@ -127,6 +127,7 @@ const StuduinoRightColumn = ({
         onShowBoard();
     }, [onShowBoard]);
 
+    // at least as wide as the stage (the column keeps its width), and as wide as the column when it is wider (#3103)
     const width = `calc(${getStageDimensions(stageSize, false).width}px + ${STAGE_BORDERS})`;
     let strip = null;
     if (boardInColumn) {
@@ -172,7 +173,7 @@ const StuduinoRightColumn = ({
     return (
         <React.Fragment>
             {boardInColumn ? (
-                <div className={styles.board} data-testid="studuino-right-column-board" style={{ width }}>
+                <div className={styles.board} data-testid="studuino-right-column-board" style={{ minWidth: width }}>
                     <StuduinoModePracticeBoard boardState={boardState || EMPTY_BOARD} onInputChange={handleInput} />
                 </div>
             ) : null}

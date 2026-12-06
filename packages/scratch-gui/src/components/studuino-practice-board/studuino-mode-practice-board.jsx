@@ -28,7 +28,7 @@ const messages = defineMessages({
         description:
             'Title of the practice board in the right column in the Studuino mode, in place of the stage ' +
             '(keep it short: one line)',
-        defaultMessage: 'Board (Studuino mode)',
+        defaultMessage: 'Practice board',
     },
     lead: {
         id: 'gui.studuinoModePracticeBoard.lead',

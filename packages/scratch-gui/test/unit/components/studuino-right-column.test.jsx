@@ -207,7 +207,7 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
         const { vm } = makeStuduinoVm();
         renderColumn({ vm }, ja, 'ja');
         const panel = screen.getByTestId('studuino-mode-practice-board');
-        expect(panel).toHaveTextContent('基板（Studuino モード）');
+        expect(panel).toHaveTextContent('練習用の基板');
         expect(panel).toHaveTextContent('旗を押すと、この基板で試せます');
         expect(screen.getByTestId('studuino-mode-practice-board-footer')).toHaveTextContent(
             'Studuino に書きこむと、本物の基板で動きます。',
@@ -216,10 +216,10 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
         expect(screen.queryByTestId('studuino-mode-practice-board-close')).toBeNull();
     });
 
-    test('takes the width of the stage, as the console does', () => {
+    test('is at least as wide as the stage, as the console is (#3103)', () => {
         const { vm } = makeStuduinoVm();
         renderColumn({ vm, stageSize: 'middle' });
-        expect(screen.getByTestId('studuino-right-column-board').style.width).toBe('calc(360px + 0.125rem)');
+        expect(screen.getByTestId('studuino-right-column-board').style.minWidth).toBe('calc(360px + 0.125rem)');
     });
 
     test('hides the sprites behind a strip with the name of the edited sprite', () => {
