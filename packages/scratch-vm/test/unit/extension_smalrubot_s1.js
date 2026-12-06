@@ -5,6 +5,7 @@ minilog.suggest.deny('vm', 'debug');
 minilog.suggest.deny('vm', 'info');
 
 const SmalrubotS1Blocks = require('../../src/extensions/scratch3_smalrubot_s1/index.js');
+const vmLog = require('../../src/util/log');
 
 /**
  * Create a mock runtime for testing
@@ -851,6 +852,25 @@ test('Smalrubot S1 Blocks', (t) => {
         // stopAll of the real board is a chain of promises: wait for it.
         return new Promise((resolve) => setTimeout(resolve, 10)).then(() => {
             st.same(written, ['!5100000.', '!5101000.', '!4300003.', '!4301003.']);
+            st.equal(blocks.getPracticeBoardState().motors.M1.direction, 'stop');
+            st.end();
+        });
+    });
+
+    t.test('switching: stop after the real board was made but not connected writes nothing', (st) => {
+        // The connection modal makes the real board when it scans. Stopping (loading a new project)
+        // without connecting must not write to the closed port: that only logs "Serial port closed" (#3094).
+        const blocks = new SmalrubotS1Blocks(createRecordingRuntime());
+        const written = connectWithRecordingWriter(blocks);
+        blocks.smalrubot.setConnectionState('disconnected');
+        const errors = [];
+        const savedError = vmLog.error;
+        vmLog.error = (...args) => errors.push(args.join(' '));
+        blocks.stopAll();
+        return new Promise((resolve) => setTimeout(resolve, 10)).then(() => {
+            vmLog.error = savedError;
+            st.same(written, []);
+            st.same(errors, []);
             st.equal(blocks.getPracticeBoardState().motors.M1.direction, 'stop');
             st.end();
         });

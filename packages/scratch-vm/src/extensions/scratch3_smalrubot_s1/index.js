@@ -1859,7 +1859,9 @@ class Scratch3SmalrubotS1Blocks {
         const stopped = this.practiceBoard.stopAll();
         this.studuinoPractice.stopAll();
 
-        if (this._smalrubot) {
+        // The real board is made when the connection modal scans, even if it is never connected:
+        // stop it only while connected, or the writes to the closed port only log errors (#3094).
+        if (this.isConnected()) {
             this._smalrubot.stopAll();
         }
         return stopped;
