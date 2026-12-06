@@ -10,7 +10,7 @@ const { FAILURE_CLIENT_FNS } = require('../src/monitor-failures');
 
 const {
     TOAST_OK_MS, TOAST_ERR_MS, MONITOR_OPERATIONS, OP_LABELS,
-    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, OPS_CLIENT_FNS,
+    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, OPS_CLIENT_FNS,
 } = ops;
 
 // ---- 操作の一覧（漏れの検出） ----
@@ -239,6 +239,38 @@ test('runOp: 失敗したらボタンを戻してもう一度押せるように�
     assert.ok(!btn.classes.has('op-ok'));
     assert.strictEqual(seen.status, 409);
     assert.deepStrictEqual(toasts, [{ text: '#4 の「あとでやるを切りかえる」ができませんでした: #4 は処理中です', isErr: true }]);
+});
+
+// ---- 「いまはできない」の断り（#3026）: トーストだけ（「一覧で見る」なし）・失敗の一覧に載せない ----
+
+test('isNotNowError: その場の応答の本文か、後ろの処理の job の notNow が true のときだけ', () => {
+    assert.strictEqual(isNotNowError({ status: 409, body: { error: 'busy', notNow: true } }), true);
+    assert.strictEqual(isNotNowError({ status: 'failed', code: 409, notNow: true }), true);
+    assert.strictEqual(isNotNowError({ status: 409, body: { error: 'no open PR' } }), false);
+    assert.strictEqual(isNotNowError({ notNow: 'yes' }), false);
+    assert.strictEqual(isNotNowError(null), false);
+    assert.strictEqual(isNotNowError(new Error('Failed to fetch')), false);
+});
+
+test('runOp: 「いまはできない」の断りは、失敗のトーストに「一覧で見る」を付けず、このページの一覧にも足さない', async () => {
+    const fetchImpl = async () => jsonResponse(409, { ran: false, busy: true, error: 'tick already running', notNow: true });
+    const btn = fakeButton();
+    const { api, toasts } = loadRunOp({ fetchImpl, buttons: [btn] });
+    assert.strictEqual(await api.runOp({ op: 'tick', btn }), null);
+    // opts はページの中（vm）の物なので、JSON にして比べる
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{ text: '「tick を走らせる」ができませんでした: tick already running', isErr: true, opts: { list: false } }]);
+    assert.strictEqual(api.localFailures.length, 0);
+    assert.strictEqual(btn.disabled, false, 'もう一度押せる');
+});
+
+test('settleJobs: 後ろの処理が「いまはできない」の断りで済んだら、「一覧で見る」なしの失敗のトースト', async () => {
+    const fetchImpl = async () => jsonResponse(202, { accepted: true, jobId: 'j1' });
+    const { api, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'tick', background: true, err: (m, x) => (x && x.code === 409 ? 'tick はもう走っています' : 'tick を走らせられませんでした: ' + m) });
+    toasts.length = 0;
+    api.settleJobs({ actions: { jobs: [{ id: 'j1', action: 'tick', issue: null, status: 'failed', code: 409, error: 'tick already running', notNow: true }] } });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{ text: 'tick はもう走っています', isErr: true, opts: { list: false } }]);
+    assert.strictEqual(api.localFailures.length, 0);
 });
 
 /** ⋯ のボタン（行の ⋯ は data-menu-key="row:<issue>"） */

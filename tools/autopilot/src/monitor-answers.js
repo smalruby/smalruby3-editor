@@ -149,6 +149,12 @@ function readJsonPost(req, res, run) {
 const inFlight = new Set();
 
 /**
+ * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る）の code（#3026）。
+ * 応答に `notNow: true` を付け、失敗の一覧に載せない（monitor-actions.js の `isNotNowRefusal`）。
+ */
+const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight']);
+
+/**
  * 答えを 1 回受ける（HTTP を外したところ。テストはここを呼ぶ）。
  * @param {object} ctx { store, now, onProceed }
  * @param {object} body
@@ -164,7 +170,7 @@ async function answerOnce(ctx, body) {
         ctx.store.saveDrafts(n.issue, plan.drafts);
         return { status: 200, body: { issue: n.issue, saved: true, proceed: false, answered: plan.records.length, total: entry.questions.length } };
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding' } };
+    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', notNow: true } }; // 処理中の二度押し（#3026）
     inFlight.add(n.issue);
     try {
         const r = await ctx.onProceed(n.issue, entry, plan);
@@ -278,7 +284,7 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
  */
 async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
     const { cfg, state, log } = ctx;
-    if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue } };
+    if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue, notNow: true } };
     const io = { ...defaultIo(), ...deps };
     const token = await io.botToken();
     const readToken = await io.readToken();
@@ -382,7 +388,10 @@ async function delegateOnce(ctx, body, deps = {}) {
     // 断ったときは daemon のログに 1 行残し、トーストには何をすればよいかを日本語で返す（#2862）
     const refuse = (status, code, error) => {
         log(`#${n.issue}: delegate refused (${code}): ${error}`);
-        return { status, body: { error, code, issue: n.issue, message: delegateRefusalMessage(code) } };
+        const body = { error, code, issue: n.issue, message: delegateRefusalMessage(code) };
+        // worker が走っている・処理中の二度押しは「いまはできない」の断り（失敗の一覧に載せない・#3026）
+        if (DELEGATE_NOT_NOW_CODES.has(code)) body.notNow = true;
+        return { status, body };
     };
     const ins = normalizeDelegateInstruction(body);
     if (!ins.ok) return refuse(400, 'bad-instruction', ins.error);

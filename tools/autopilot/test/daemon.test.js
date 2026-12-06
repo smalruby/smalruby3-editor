@@ -2723,6 +2723,7 @@ test('startHttp: 起動待ちの間は Project 情報が要る操作を 503 で�
             const { status, body } = await httpRequestJson(port, 'POST', p);
             assert.strictEqual(status, 503, p);
             assert.strictEqual(body.booting, true, p);
+            assert.strictEqual(body.notNow, true, p + ': 起動待ちは「いまはできない」の断り（#3026）');
         }
         assert.strictEqual(state.paused, true, '/resume で auth の pause が外れていない');
         const board = await httpRequestJson(port, 'GET', '/board');

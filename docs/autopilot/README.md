@@ -1398,6 +1398,8 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   自動でかかる。要旨は応答の `message`（日本語の案内）を先に、無ければ `error` を使い、`sanitizeForSurface` で秘密を伏せる。
   Issue は応答の `issue` → URL の `?issue=` → 要求の本文（JSON）の `issue` の順に拾う（失敗の応答は `{error}` だけの口が多いため）。
   応答を返したあとに後ろで失敗した口（`POST /resolve-conflict`・`POST /current-status`）も記録する。守りで断った要求は記録しない。
+  「いまはできない」の断り（tick がもう走っている・起動待ちの 503・処理中の二度押しなど。本文に `notNow: true` を付けた 409 / 503）も
+  記録しない。解決する必要のない失敗だから（モニターはトーストだけを出す。分け方の正は `design-system.md` の 11 節「失敗の一覧」）。
 - **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
   処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。
   対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/merge`・`/release-check/close`・`/later`・
