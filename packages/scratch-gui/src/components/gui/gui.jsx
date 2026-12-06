@@ -85,6 +85,8 @@ import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-m
 import StuduinoModeSwitchDialog from '../../containers/studuino-mode-switch-dialog.jsx';
 import StuduinoUnusableBlocks from '../../containers/studuino-unusable-blocks.jsx';
 import StuduinoWriteModal from '../../containers/studuino-write-modal.jsx';
+import StuduinoJapaneseGuard from '../../containers/studuino-japanese-guard.jsx';
+import StuduinoLessonGuard from '../../containers/studuino-lesson-guard.jsx';
 // === Smalruby: End of studuino mode ===
 // === Smalruby: Start of block activity diagram ===
 import BlockActivityDiagram from '../../containers/block-activity-diagram.jsx';
@@ -131,6 +133,9 @@ import {ModalFocusProvider} from '../../contexts/modal-focus-context.jsx';
 // === Smalruby: Start of Japanese right column ===
 import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.jsx';
 // === Smalruby: End of Japanese right column ===
+// === Smalruby: Start of studuino practice board in the right column ===
+import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
+// === Smalruby: End of studuino practice board in the right column ===
 // === Smalruby: Start of feedback form URL ===
 import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
 // === Smalruby: End of feedback form URL ===
@@ -146,6 +151,11 @@ const japaneseTabMessages = defineMessages({
         id: 'gui.smalruby3.gui.japaneseTabLockedInLesson',
         description: 'Tooltip of the Japanese tab when the lesson does not allow Japanese',
         defaultMessage: 'You cannot use the Japanese tab in this lesson'
+    },
+    lockedInStuduinoMode: {
+        id: 'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode',
+        description: 'Tooltip of the Japanese tab in the Studuino mode (write and run), which does not use Japanese',
+        defaultMessage: 'You cannot use the Japanese tab with "Write and run"'
     }
 });
 // === Smalruby: End of Japanese tab ===
@@ -646,12 +656,16 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of studuino mode === */}
                     {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
                     <StuduinoModeSync />
+                    {/* 日本語モードと重なったら知らせて日本語モードをやめる（#3084。何も描かない） */}
+                    <StuduinoJapaneseGuard />
                     {/* 入出力の設定のモーダル（開いているときだけ描く） */}
                     <StuduinoPortSettingsModal />
                     {/* 使えないブロックの印と件数（#2214）・切り替えられないときのダイアログ */}
                     <StuduinoUnusableBlocks />
                     <StuduinoModeSwitchDialog />
-                    {/* 書きこみのモーダル（#2219。Studuino モードの緑の旗で開く） */}
+                    {/* 計測と制御のコース（通常モード専用）と重なりそうなときの確かめ（#3094。開いているときだけ描く） */}
+                    <StuduinoLessonGuard />
+                    {/* 書きこみのモーダル（#2219。Studuino モードの旗の右の「Studuino に書きこむ」で開く・#3097） */}
                     <StuduinoWriteModal />
                     {/* === Smalruby: End of studuino mode === */}
                     {/* === Smalruby: End of smalrubot firmware modal === */}
@@ -870,7 +884,9 @@ const GUIComponent = props => {
                                             role="tab"
                                             tabIndex="0"
                                             title={japaneseTabLocked ?
-                                                intl.formatMessage(japaneseTabMessages.lockedInLesson) :
+                                                intl.formatMessage(studuinoMode ?
+                                                    japaneseTabMessages.lockedInStuduinoMode :
+                                                    japaneseTabMessages.lockedInLesson) :
                                                 intl.formatMessage(japaneseTabMessages.title)}
                                         >
                                             <img
@@ -1067,6 +1083,9 @@ const GUIComponent = props => {
                                 stageSize={stageSize}
                             >
                                 {/* === Smalruby: End of Japanese right column === */}
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                <StuduinoRightColumn stageSize={stageSize}>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
                                 <Box
                                     className={styles.targetWrapper}
                                     role="region"
@@ -1080,6 +1099,9 @@ const GUIComponent = props => {
                                         onNewBackdropClick={onNewLibraryBackdropClick}
                                     />
                                 </Box>
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                </StuduinoRightColumn>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
                                 {/* === Smalruby: Start of Japanese right column === */}
                             </JapaneseRightColumn>
                             {/* === Smalruby: End of Japanese right column === */}

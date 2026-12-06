@@ -1,0 +1,13 @@
+@import '../../css/smalruby-tokens.css';
+
+/* The practice board fills the height of the right column, as the console does, and its width too
+   (with the small stage the column is wider than the stage; a board as wide as the stage left a gap). */
+.board {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    padding-top: $space;
+}

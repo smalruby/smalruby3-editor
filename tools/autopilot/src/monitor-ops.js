@@ -175,10 +175,23 @@ function jobToast(job, labels) {
     return { text: who + '「' + label + '」が済みました', isErr: false };
 }
 
+/**
+ * 「いまはできない」の断りか（#3026）。その場の応答なら opPost が投げた誤りの本文（`e.body.notNow`）、
+ * 後ろの処理なら job の `notNow`（monitor-actions.js の `finishJob` が付ける）を見る。
+ * この断りは daemon も失敗の一覧に載せないので、トーストに「一覧で見る」を付けない（design-system.md 11 節）。
+ * @param {object|null} x opPost の誤り、または `actions.jobs` の 1 件
+ * @returns {boolean}
+ */
+function isNotNowError(x) {
+    if (!x || typeof x !== 'object') return false;
+    if (x.notNow === true) return true;
+    return Boolean(x.body && typeof x.body === 'object' && x.body.notNow === true);
+}
+
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const OPS_CLIENT_FNS = [opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast];
+const OPS_CLIENT_FNS = [opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError];
 
 module.exports = {
     TOAST_OK_MS, TOAST_ERR_MS, OP_FLASH_MS, MONITOR_OPERATIONS, OP_LABELS,
-    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, OPS_CLIENT_FNS,
+    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, OPS_CLIENT_FNS,
 };

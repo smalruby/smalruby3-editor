@@ -14,9 +14,9 @@ import meshStatusButtonStyles from '../mesh-status-button/mesh-status-button.css
 // === Smalruby: Start of console button ===
 import SmalrubyConsoleButton from '../smalruby-console/smalruby-console-button.jsx';
 // === Smalruby: End of console button ===
-// === Smalruby: Start of studuino flag chip ===
-import StuduinoFlagChip from '../studuino-flag-chip/studuino-flag-chip.jsx';
-// === Smalruby: End of studuino flag chip ===
+// === Smalruby: Start of studuino write button ===
+import StuduinoWriteButton from '../studuino-write-button/studuino-write-button.jsx';
+// === Smalruby: End of studuino write button ===
 import {getStageDimensions} from '../../lib/screen-utils';
 import {STAGE_SIZE_MODES} from '../../lib/layout-constants';
 
@@ -254,9 +254,9 @@ const StageHeaderComponent = function (props) {
                     {/* === Smalruby: Start of mesh status button === */}
                     <div className={meshStatusButtonStyles.controlsGroup}>
                         <Controls vm={vm} />
-                        {/* === Smalruby: Start of studuino flag chip === */}
-                        <StuduinoFlagChip />
-                        {/* === Smalruby: End of studuino flag chip === */}
+                        {/* === Smalruby: Start of studuino write button === */}
+                        <StuduinoWriteButton />
+                        {/* === Smalruby: End of studuino write button === */}
                         <MeshStatusButton vm={vm} />
                         {/* === Smalruby: Start of console button === */}
                         <SmalrubyConsoleButton vm={vm} />
@@ -309,9 +309,9 @@ const StageHeaderComponent = function (props) {
                     {/* === Smalruby: Start of mesh status button === */}
                     <div className={meshStatusButtonStyles.controlsGroup}>
                         <Controls vm={vm} />
-                        {/* === Smalruby: Start of studuino flag chip === */}
-                        <StuduinoFlagChip />
-                        {/* === Smalruby: End of studuino flag chip === */}
+                        {/* === Smalruby: Start of studuino write button === */}
+                        <StuduinoWriteButton />
+                        {/* === Smalruby: End of studuino write button === */}
                         <MeshStatusButton vm={vm} />
                         {/* === Smalruby: Start of console button === */}
                         <SmalrubyConsoleButton vm={vm} />

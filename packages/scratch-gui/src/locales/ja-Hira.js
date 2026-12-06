@@ -21,16 +21,18 @@ export default {
     'gui.menuBar.smalrubotS1': 'アーテックロボ',
     'gui.menuBar.smalrubotS1.portSettings': 'にゅうしゅつりょくのせってい',
     'gui.menuBar.smalrubotS1.checkPorts': 'にゅうしゅつりょくをたしかめる',
+    'gui.menuBar.smalrubotS1.modeGroup': 'つかいかた',
     'gui.menuBar.smalrubotS1.modeNormal': 'つないでうごかす',
     'gui.menuBar.smalrubotS1.modeNormalDescription': 'パソコンと USB でつないだまま、ブロックでうごかす',
     'gui.menuBar.smalrubotS1.modeStuduino': 'かきこんでうごかす',
     'gui.menuBar.smalrubotS1.modeStuduinoDescription': 'スタディーノにかきこみ、USB をぬいてもうごく',
-    'gui.studuinoMode.flagChip': 'はたでスタディーノにかきこむ',
-    'gui.studuinoMode.flagChipTitle':
-        '「かきこんでうごかす」では、みどりのはたでスタディーノにかきこみます。ここでためすときは、れんしゅうようのきばんの［はたのスクリプトをためす］をつかいます。',
+    'gui.studuinoMode.writeButton': 'スタディーノにかきこむ',
+    'gui.studuinoMode.writeButtonTitle':
+        'プログラムをスタディーノにかきこみます。みどりのはたは、ここでれんしゅうようのきばんをつかってためします。',
     'gui.studuinoMode.categoryName': 'アーテックロボ',
     'gui.studuinoMode.portSettingsButton': 'にゅうしゅつりょくのせってい',
     'gui.studuinoMode.unusableBlocks': 'つかえないブロックが {count} こあります',
+    'gui.studuinoMode.unusableBlocksClose': 'とじる',
     'gui.studuinoMode.switchDialog.toStuduinoTitle': 'スタディーノモードにきりかえる',
     'gui.studuinoMode.switchDialog.toNormalTitle': 'つうじょうモードにきりかえる',
     'gui.studuinoMode.switchDialog.message': 'つかえないブロックが {count} こあるので、きりかえられません。',
@@ -41,6 +43,18 @@ export default {
     'gui.studuinoMode.switchDialog.confirmClear':
         'すべてのブロックをけして、あたらしいさくひんにします。ほぞんしていないへんこうもきえます。もとにもどせません。',
     'gui.studuinoMode.switchDialog.confirmClearButton': 'けしてきりかえる',
+    'gui.studuinoMode.lessonGuard.enterTitle': 'かきこんでうごかす',
+    'gui.studuinoMode.lessonGuard.startTitle': 'レッスンをはじめる',
+    'gui.studuinoMode.lessonGuard.enterMessage':
+        '「{course}」のコースは、「つないでうごかす」ですすめます。「かきこんでうごかす」にするには、さきにレッスンをおえてください。',
+    'gui.studuinoMode.lessonGuard.startMessage':
+        '「{course}」のコースは、「つないでうごかす」ですすめます。「つないでうごかす」にもどしてから、はじめます。',
+    'gui.studuinoMode.lessonGuard.endAndSwitch': 'レッスンをおえてきりかえる',
+    'gui.studuinoMode.lessonGuard.switchAndStart': '「つないでうごかす」にもどしてはじめる',
+    'gui.studuinoMode.lessonGuard.loadTitle': 'さくひんをひらく',
+    'gui.studuinoMode.lessonGuard.loadMessage':
+        'このさくひんは「かきこんでうごかす」のさくひんです。「{course}」のコースは、「つないでうごかす」ですすめます。ひらくには、さきにレッスンをおえてください。',
+    'gui.studuinoMode.lessonGuard.endAndOpen': 'レッスンをおえてひらく',
     'gui.studuinoWrite.title': 'スタディーノにかきこむ',
     'gui.studuinoWrite.step.check': 'プログラムをしらべる',
     'gui.studuinoWrite.step.compile': 'スタディーノようのプログラムをつくる',
@@ -61,6 +75,7 @@ export default {
     'gui.studuinoWrite.notice.wrongPart':
         'このポートには、にゅうしゅつりょくのせっていでべつのぶひんをえらんでいます。',
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムがおおきすぎます。',
+    'gui.studuinoWrite.notice.tooManyVariables': 'このへんすうで、{limit} こをこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックはスタディーノモードではつかえません。',
     'gui.studuinoWrite.notice.label.stop': 'なおす',
     'gui.studuinoWrite.notice.label.warning': 'ちゅうい',
@@ -77,6 +92,8 @@ export default {
     'gui.studuinoWrite.retry': 'もういちどためす',
     'gui.studuinoWrite.write': 'かきこむ',
     'gui.studuinoWrite.close': 'とじる',
+    'gui.studuinoWrite.abort': 'ちゅうだんする',
+    'gui.studuinoWrite.abortedCompile': 'とめました。',
     'gui.studuinoWrite.license':
         'かきこむプログラムは、アーテックしゃのスタディーノライブラリ（GPL）をつかっています。ライブラリのソースは {library}、このページのソースは {smalruby} にあります。',
     'gui.studuinoWrite.saveSource': 'このプログラムの C++ をほぞんする',
@@ -92,7 +109,7 @@ export default {
         'へんすうがおおすぎます。スタディーノでつかえるへんすうは {limit} こまでです。へんすうをへらしてください。',
     'gui.studuinoWrite.error.compileFailed': 'スタディーノようのプログラムをつくれませんでした。',
     'gui.studuinoWrite.error.flashOverflow':
-        'スタディーノにはいりきらないおおきさです。プログラムをちいさくしてください。',
+        'スタディーノにはいりきらないおおきさです。スタディーノは 16KB で、プログラムにつかえるのは 15.5KB までです。プログラムをちいさくしてください。',
     'gui.studuinoWrite.error.rateLimited':
         'みじかいじかんになんどもかきこんでいます。すこしまってから、もういちどためしてください。',
     'gui.studuinoWrite.error.timeout': 'つくるのにじかんがかかりすぎました。もういちどためしてください。',
@@ -145,9 +162,6 @@ export default {
     'gui.smalrubotFirmware.macSetupInstruction':
         'アプリのせつめいにしたがってインストール・セットアップをおこなってください。',
     'gui.smalrubotFirmware.macSetupProceed': 'セットアップかんりょう、かきこみにすすむ',
-    'gui.connection.error.flashFirmwareButton': 'ファームウェアかきこみ',
-    'gui.connection.error.flashFirmwareHint':
-        'スタディーノモードでかきこんだあとは、パソコンからそうさするためのプログラム（ファームウェア）をかきもどしてください（［ファームウェアかきこみ］）。',
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラスかんり',
@@ -1451,6 +1465,8 @@ export default {
     'gui.smalruby3.gui.japaneseTab': 'にほんご',
     'gui.smalruby3.gui.japaneseTabTitle': 'プログラムを にほんご（きょうつうテストようプログラムひょうき）で かく',
     'gui.smalruby3.gui.japaneseTabLockedInLesson': 'このレッスンでは にほんごタブを つかえません',
+    'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode':
+        '「かきこんでうごかす」の あいだは にほんごタブを つかえません',
     'gui.rubyTab.japaneseLanguageBand': 'にほんご（きょうつうテストようプログラムひょうき）',
     'gui.smalruby3.SpriteInfo.sizeIcon': 'おおきさ（%）',
     'gui.smalruby3.SpriteInfo.directionIcon': 'むき（ど）',
@@ -1819,6 +1835,8 @@ export default {
     'gui.smalruby3.extension.smalrubotS1Legacy.name': 'スモウルボットS1 (エス1)',
     'gui.smalruby3.extension.smalrubotS1Legacy.description':
         'アーテックロボ のまえのなまえです。えらぶと、アーテックロボ がつかえます。',
+    'gui.smalruby3.alerts.studuinoJapaneseUnavailable':
+        '「かきこんでうごかす」では にほんごモードを つかえません。にほんごモードを やめたので、コードタブで つづけてください。',
     'gui.smalruby3.alerts.smalrubotS1Renamed':
         'スモウルボットS1 (エス1) は「アーテックロボ」になまえがかわりました。なかみはおなじです。これからは「アーテックロボ」をえらんでください。',
     'gui.smalruby3.blockDisplayModal.title': 'ブロックひょうじせってい',
@@ -2125,6 +2143,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': 'せつぞくにしっぱいしました',
     'gui.connection.smalrubotS1Error.description':
         'スタディーノにせつぞくできませんでした。デバイスがせつぞくされていることをかくにんして、もういちどおためしください。',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        'なんどもしっぱいするときは、せんせいにつたえて、ファームウェアをかきこんでもらってください。',
     'gui.connection.smalrubotS1Error.retryButton': 'もういちどためす',
     'gui.connection.smalrubotS1.backButton': 'もどる',
 
@@ -2235,10 +2255,10 @@ export default {
     'gui.lessonPracticePartner.nothingReceived': '（まだ なにも とどいていない）',
     'gui.lessonPracticePartner.missingVariable': '「{name}」が まだ から。さきに みどりのはたを おして いれよう。',
     'gui.lessonPracticePartner.open': 'れんしゅうあいて',
-    'gui.studuinoPracticeBoard.practiceTitle': 'いま れんしゅうよう きばん',
+    'gui.studuinoPracticeBoard.practiceTitle': 'れんしゅうようのきばん',
     'gui.studuinoPracticeBoard.practiceNote':
         'じっきがつながっていないので、ブロックはこのれんしゅうようのきばんでうごきます。',
-    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（スタディーノ）につながっています',
+    'gui.studuinoPracticeBoard.deviceTitle': 'じっき（スタディーノ）',
     'gui.studuinoPracticeBoard.deviceNote':
         'ブロックはじっきでうごきます。せつぞくをきると、れんしゅうようのきばんにもどります。',
     'gui.studuinoPracticeBoard.close': 'れんしゅうようのきばんをたたむ',
@@ -2263,28 +2283,27 @@ export default {
     'gui.studuinoPracticeBoard.servo': 'サーボモーター ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}ど',
     'gui.studuinoModePracticeBoard.title': 'れんしゅうようのきばん',
-    'gui.studuinoModePracticeBoard.note': '［はたのスクリプトをためす］でためせます。',
-    'gui.studuinoModePracticeBoard.try': 'はたのスクリプトをためす',
+    'gui.studuinoModePracticeBoard.lead': 'はたをおすと、このきばんでためせます',
+    'gui.studuinoModePracticeBoard.footer': 'スタディーノにかきこむと、ほんもののきばんでうごきます。',
     'gui.studuinoModePracticeBoard.empty': 'にゅうしゅつりょくのせっていでぶひんをえらぶと、ここにでます。',
-    'gui.studuinoModePracticeBoard.close': 'れんしゅうようのきばんをたたむ',
-    'gui.studuinoModePracticeBoard.open': 'れんしゅうようのきばん',
     'gui.studuinoModePracticeBoard.sensorsHeading': 'センサー',
     'gui.studuinoModePracticeBoard.outputsHeading': 'しごとをおこなうぶぶん',
     'gui.studuinoModePracticeBoard.partWithPort': '{part} ({port})',
     'gui.studuinoModePracticeBoard.press': 'おす',
-    'gui.studuinoModePracticeBoard.pressed': 'おした',
-    'gui.studuinoModePracticeBoard.released': 'おしていない',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
     'gui.studuinoModePracticeBoard.motorNormal': 'せいてん・はやさ {speed}',
     'gui.studuinoModePracticeBoard.motorReverse': 'ぎゃくてん・はやさ {speed}',
-    'gui.studuinoModePracticeBoard.motorBrake': 'とまっている（ブレーキ）',
-    'gui.studuinoModePracticeBoard.motorCoast': 'とまっている（だせい）',
     'gui.studuinoModePracticeBoard.motorStop': 'とまっている',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}°（よやく {reserved}°）',
     'gui.studuinoModePracticeBoard.buzzerOn': '{pitch} Hz でなっている',
     'gui.studuinoModePracticeBoard.buzzerOff': 'なっていない',
+    'gui.studuinoRightColumn.hidden': '{name}・ステージはかくれています。',
+    'gui.studuinoRightColumn.hiddenStage': 'ステージはかくれています。',
+    'gui.studuinoRightColumn.showTargets': 'スプライトとはいけいをみる',
+    'gui.studuinoRightColumn.shown': 'ステージとスプライトをだしています。',
+    'gui.studuinoRightColumn.backToBoard': 'れんしゅうようのきばんにもどす',
     'gui.lessonHint.ariaLabel': 'ヒント',
     'gui.lessonHint.position': 'ヒント {number} / {count}',
     'gui.lessonHint.prev': 'もどる',

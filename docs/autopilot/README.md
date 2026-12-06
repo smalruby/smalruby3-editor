@@ -119,7 +119,8 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
   いれば辞書順先頭より優先してオーナーになる（下記ディレクティブ表・#938）。
 - **未 assign の item は誰も拾わない**。Issue を autopilot に処理させる enroll 手順は
   「① Project に追加 → ② 担当者を assign → ③ Status を設定（例 Sprint Backlog）」。
-- `--assignee` 未指定は従来どおり全件処理（単一 daemon 運用）。
+- `--assignee` 未指定は従来どおり全件処理（単一 daemon 運用）。ほかの開発者の daemon と同じ Project で動かすときは、
+  必ず自分の login を指定する。Bot の鍵は開発者ごとに別の 1 本を使う（`docs/github-app-bot/README.md` の「ほかの開発者に鍵を渡す」）。
 - **共同担当（オーナーでない Assignees）は自分の monitor で観察できる**（dispatch はしない）。
   Web モニタの俯瞰ボードは「自分がオーナー」ではなく「**自分が Assignees のいずれか**」の
   item を表示する（下記「俯瞰ボード」参照）。ある機能に詳しくない担当が別の担当に駆動を
@@ -569,6 +570,16 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    直しが要るものごとに EPIC の sub-issue を作る（決定待ちの目印は `point=D1` など。本文の行頭に
    `autopilot-base: <topic ブランチ>`、目印 `<!-- autopilot-release-ng epic=E round=N point=R1 -->` で二重に作らない・
    `planReleaseResult`）。daemon が sub-issue を Sprint Backlog / Kind=Issue にし、トラッカーは EPIC Decomposed に戻る。
+   **topic の無い EPIC**（子がどれも `autopilot-base:` を持たず、develop へ直接入ったもの）は、sub-issue を作る前に
+   release-check が **develop から topic を作る**（`releaseTopicPlan`・#3003）。名前は EPIC の題の範囲から
+   `topic/<範囲>-<EPIC>`（範囲が無ければ `topic/epic-<EPIC>`。範囲が `autopilot` なら子の head と取り違えないよう
+   `topic/autopilot-epic-<EPIC>`・`releaseTopicBranchName`）。子の本文に `autopilot-base:` があるか、同じ名前のブランチが
+   もうリモートにあれば作らない。作るのは Bot（`bin/bot-git push origin origin/develop:refs/heads/<topic>`）。直しの子の本文に
+   その topic を書くので、それ以降の round と daemon の `epicTopicBranch` はその子から topic を取れ、直しが topic にマージされると
+   daemon が topic → develop の draft の PR を作る。push が失敗してリモートにも無いときは、sub-issue を作らずにエラーで止まる
+   （無いブランチを base にした子は worktree を作れないため）。round 1 の観点にはプレビューが無い（topic → develop の PR が無く、
+   変更はもう develop に入っている。`release-page-render` の `--pr` は省く）。次の round から topic のプレビューになる。直しは同じ EPIC の sub-issue にする
+   （フォローアップの EPIC は作らない）。
    作った子が全部済むと、1. から次の round になる。全部 OK なら topic → develop の PR の本文を更新して 🙋 で人間に返す。
    受けたことは `<!-- autopilot-release-result round=N -->` で残す。
    **topic → develop の PR に人間が直接書いたレビュー・コメント**（Request changes・レビューの本文・行コメント・
@@ -1334,6 +1345,10 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   `GET /board`・`POST /refresh` で読み直したもの（API 予算を使わない）。80% 以上で注意の色。最終更新からの経過を
   併記し、90 秒以上更新が無ければ据え置き（stale）の色にする（基準は usage ファイルの mtime）。Claude の印を押す
   （Enter / Space）と、セッション / 週間の使用率とリセット日時（JST）のポップオーバー。未取得は「—」。
+  セッションの値が無く週間の値だけがある（Ultra のプラン）ときは、札に週間の % を「週 42%」の形で出す（`usageChip`）。
+- **残API**: 上の帯の「残API 4666」は、GitHub API の 1 時間の枠 5000 のうち、Bot と読み取り用のトークンの少ないほうの残り
+  （`/board` の `rate`）。札を押すと、トークンごとの用途と REST / GraphQL の残り・枠・戻る時刻（`/board` の `rateLimits`）、
+  休む閾値（`rateThresholds`）と、いま低い優先の確認を休んでいるかの窓が開く（`monitor-topline.js` の `apiPopModel`）。
 - **データ**: ブラウザは 5 秒ごとに `GET /board`（daemon のキャッシュ）と `GET /learnings`・`GET /tasks`
   （手元のファイル）を読むだけで、GitHub には触らない。board の再取得（`listItems` は REST＋ETag。変わっていなければ 0 点、
   変わったページだけ 1 ページ 1 点）は専用のタイマーを持たず、すぐ最新にしたいときは ⋯ の「更新」（`POST /refresh`）。
@@ -1398,6 +1413,8 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   自動でかかる。要旨は応答の `message`（日本語の案内）を先に、無ければ `error` を使い、`sanitizeForSurface` で秘密を伏せる。
   Issue は応答の `issue` → URL の `?issue=` → 要求の本文（JSON）の `issue` の順に拾う（失敗の応答は `{error}` だけの口が多いため）。
   応答を返したあとに後ろで失敗した口（`POST /resolve-conflict`・`POST /current-status`）も記録する。守りで断った要求は記録しない。
+  「いまはできない」の断り（tick がもう走っている・起動待ちの 503・処理中の二度押しなど。本文に `notNow: true` を付けた 409 / 503）も
+  記録しない。解決する必要のない失敗だから（モニターはトーストだけを出す。分け方の正は `design-system.md` の 11 節「失敗の一覧」）。
 - **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
   処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。
   対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/merge`・`/release-check/close`・`/later`・
@@ -2019,7 +2036,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | メソッド・パス | 用途 |
 |---|---|
 | `GET /` | Web モニタ（俯瞰ボード HTML） |
-| `GET /board` | 俯瞰ボードデータ（items + running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides`）を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
+| `GET /board` | 俯瞰ボードデータ（items + running + history + auth 状態 + `claudeUsage` + `usagePause` / `usageOverrides` + `version` + `autopilotUpdate` + `epicGroups` + `currentStatus` + `monitorQuestions`（モニターで答える質問）+ `humanWait`（🙋 の付いた人間待ちと「AI に任せる」が押せるか `[{issue, title, status, aiStatus, kind, delegate:{ok, action?, nextPhase?, code?, error?}}]`）+ 並列の計画 `schedule` / `schedulerLimits` / `schedulerOverrides` + GitHub API の残り `rate`（少ないほう）/ `rateLimits`（トークン → `core` / `graphql` の `{remaining, limit, reset}`）/ `rateThresholds`（`{skip, warn}`））を JSON で返す。items は `priority`（自分の値）と `effectivePriority`（`{priority, source: own\|inherited\|default, from}`）を持つ |
 | `GET /status.json` | 現在地の材料（`buildStatusMaterial`）: `groups`（EPIC ごと）・`priorities`（優先している順）・`running`・`waitingHuman`・`nextInterview`・`pendingDecisionsTotal`・`blocked`・`recentHistory`・`currentStatus` |
 | `GET /api-usage` | GitHub API の呼び出しの記録の集計（`{generatedAt, windows:[{key:'1h'\|'24h', calls, cost, rateLimited, fallbacks, failures, byToken, byCaller}], remaining:[{tokenKinds, resource, remaining, used, autopilotCost, outside, resetAt}]}`）。記録のファイルを読むだけで GitHub に触らない（上の「API の呼び出しの記録」） |
 | `GET /status` | `{paused, pausedBy, pausedAt, authError, reauthHint, booting, bootWait, notice, assignee, concurrency, claudeUsage, usagePause, usageOverrides, version, autopilotUpdate, running:[{issue,phase}], monitorQuestions}`。`pausedBy` は `human` / `auth` / `usage`。`usagePause` は判定結果（`pause, window, percent, threshold, resetsAt, thresholds, forced[]`） |

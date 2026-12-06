@@ -137,6 +137,8 @@ src/components/*
 !src/components/mesh-practice-partner/**
 !src/components/studuino-practice-board/
 !src/components/studuino-practice-board/**
+!src/components/studuino-right-column/
+!src/components/studuino-right-column/**
 !src/components/studuino-port-settings-modal/
 !src/components/studuino-port-settings-modal/**
 !src/components/studuino-mode-switch-dialog/
@@ -145,8 +147,12 @@ src/components/*
 !src/components/studuino-write-modal/**
 !src/components/studuino-mode-menu/
 !src/components/studuino-mode-menu/**
-!src/components/studuino-flag-chip/
-!src/components/studuino-flag-chip/**
+!src/components/studuino-write-button/
+!src/components/studuino-write-button/**
+!src/components/studuino-lesson-guard-dialog/
+!src/components/studuino-lesson-guard-dialog/**
+!src/components/studuino-warning-icon/
+!src/components/studuino-warning-icon/**
 !src/components/mobile-bottom-tabs/
 !src/components/mobile-bottom-tabs/**
 !src/components/mobile-drawer/
@@ -272,6 +278,8 @@ src/containers/*
 !src/containers/lesson-practice-partner.jsx
 !src/containers/studuino-practice-board.jsx
 !src/containers/studuino-mode-sync.jsx
+!src/containers/studuino-japanese-guard.jsx
+!src/containers/studuino-lesson-guard.jsx
 !src/containers/studuino-port-settings-modal.jsx
 !src/containers/studuino-mode-switch-dialog.jsx
 !src/containers/studuino-unusable-blocks.jsx
@@ -408,8 +416,11 @@ src/lib/*
 !src/lib/smalrubot-firmware-flasher.js
 !src/lib/smalrubot-firmware.hex.js
 !src/lib/studuino-mode.js
+!src/lib/studuino-practice-state.js
 !src/lib/studuino-port-settings.js
 !src/lib/studuino-mode-check.js
+!src/lib/studuino-lesson-guard.js
+!src/lib/studuino-load-guard.js
 !src/lib/studuino-block-marks.js
 !src/lib/studuino-compile.js
 !src/lib/studuino-write-steps.js
@@ -558,6 +569,7 @@ test/integration/*
 !test/integration/smalrubot-firmware.test.js
 !test/integration/smalrubot-s1-connection-flow.test.js
 !test/integration/studuino-mode.test.js
+!test/integration/studuino-lesson-guard.test.js
 !test/integration/smalrubot-s1-legacy-card.test.js
 !test/integration/lesson-goal.test.js
 !test/integration/smalruby-lesson1-challenges-5-8.test.js
@@ -610,6 +622,7 @@ test/unit/components/*
 !test/unit/components/genai-face.test.jsx
 !test/unit/components/inner-stepper.test.jsx
 !test/unit/components/carousel.test.jsx
+!test/unit/components/studuino-right-column.test.jsx
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
 !test/unit/components/image-viewer.test.jsx
@@ -722,6 +735,11 @@ test/unit/components/*
 
 # Level 3: test/unit/containers/*
 test/unit/containers/*
+!test/unit/containers/studuino-japanese-guard.test.jsx
+!test/unit/containers/studuino-lesson-guard.test.jsx
+!test/unit/containers/studuino-load-guard-loaders.test.jsx
+!test/unit/containers/studuino-mode-switch-dialog.test.jsx
+!test/unit/containers/studuino-unusable-blocks.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
@@ -943,6 +961,8 @@ test/unit/lib/*
 !test/unit/lib/stale-block-delete-guard.test.js
 !test/unit/lib/smalrubot-firmware-flasher.test.js
 !test/unit/lib/studuino-mode.test.js
+!test/unit/lib/studuino-lesson-guard.test.js
+!test/unit/lib/studuino-load-guard.test.js
 !test/unit/lib/studuino-port-settings.test.js
 !test/unit/lib/studuino-mode-check.test.js
 !test/unit/lib/studuino-compile.test.js
