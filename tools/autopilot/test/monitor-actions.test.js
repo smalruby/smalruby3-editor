@@ -6,7 +6,7 @@ const http = require('http');
 const {
     ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
     actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
-    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction, isNotNowRefusal, NOT_NOW_STATUSES,
+    restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction, isNotNowRefusal, NOT_NOW_STATUSES, actionLogLine,
 } = require('../src/monitor-actions');
 
 test('actionNameFor: パスから先頭の / を外した名前にする', () => {
@@ -367,7 +367,7 @@ test('createActionLog: file があれば失敗を書き出し、次の起動で�
     const c = createActionLog({ now: () => 1, file, fsImpl: { ...fsImpl, writeFileSync: () => { throw new Error('EROFS'); } }, log: (m) => logs.push(m) });
     c.recordFailure({ action: 'tick', status: 500 });
     assert.strictEqual(c.snapshot().failures.length, 1);
-    assert.match(logs[0], /save failed: EROFS/);
+    assert.ok(logs.some((m) => /save failed: EROFS/.test(m)), logs.join('\n'));
 });
 
 test('restoreFailures: 形の合わないものを捨て、文を伏せ直し、上限で切る', () => {
@@ -439,4 +439,69 @@ test('trackHttpAction: 後ろの処理の「いまはできない」の断りは
     const refresh = s.jobs.find((j) => j.action === 'refresh');
     assert.strictEqual(refresh.notNow, false);
     assert.deepStrictEqual(s.failures.map((f) => [f.action, f.status]), [['refresh', 502]]);
+});
+
+// ---- 断った操作も daemon のログに 1 行残す（#3029） ----
+
+test('actionLogLine: 操作・#番号・状態・要旨を 1 行にし、秘密を伏せる（#3029）', () => {
+    assert.strictEqual(actionLogLine({ action: 'priority', issue: 12, status: 400, error: 'priority must be\n high or low' }),
+        'action failed: POST /priority #12 400 priority must be high or low');
+    assert.strictEqual(actionLogLine({ action: 'tick', status: 409, error: 'tick already running', notNow: true }),
+        'action refused (not now): POST /tick 409 tick already running');
+    assert.strictEqual(actionLogLine({ action: 'answer', status: 500, error: '' }), 'action failed: POST /answer 500');
+    assert.match(actionLogLine({ action: 'answer', status: 500, error: 'token=ghp_abcdefghijklmnopqrstuv' }), /\[REDACTED\]/);
+    assert.doesNotMatch(actionLogLine({ action: 'answer', status: 500, error: 'token=ghp_abcdefghijklmnopqrstuv' }), /ghp_abc/);
+});
+
+test('createActionLog: 失敗を記録するとき daemon のログに 1 行書き、その行が失敗の logLines に入る（#3029）', () => {
+    const t0 = Date.parse('2026-12-04T04:00:00.000Z');
+    const lines = [];
+    const written = [];
+    const log = (m) => { written.push(m); lines.push({ seq: lines.length + 1, at: new Date(t0).toISOString(), text: m }); };
+    const a = createActionLog({ now: () => t0, log, logLines: () => lines });
+    const e = a.recordFailure({ action: 'priority', issue: 12, status: 400, error: 'bad priority' });
+    assert.deepStrictEqual(written, ['action failed: POST /priority #12 400 bad priority']);
+    assert.deepStrictEqual(e.logLines.map((l) => l.text), ['action failed: POST /priority #12 400 bad priority']);
+    // log が投げても記録は止めない
+    const b = createActionLog({ now: () => t0, log: () => { throw new Error('x'); } });
+    assert.strictEqual(b.recordFailure({ action: 'tick', status: 500 }).status, 500);
+});
+
+test('trackHttpAction: 「いまはできない」の断りは一覧に載せず、daemon のログには 1 行残す（#3029）', async () => {
+    const written = [];
+    const a = createActionLog({ now: () => 0, log: (m) => written.push(m) });
+    const route = (req, res, url) => {
+        if (url.pathname === '/tick') return sendJson(res, 409, { ran: false, busy: true, error: 'tick already running', notNow: true });
+        if (url.pathname === '/priority') {
+            // 本物の口と同じく、本文を読み終えてから断る（要求の本文の issue が記録に入る）
+            req.on('data', () => {});
+            return req.on('end', () => sendJson(res, 400, { error: 'priority is required' }));
+        }
+        return sendJson(res, 503, { booting: true, error: 'starting', notNow: true });
+    };
+    await withServer(route, a, async (base) => {
+        assert.strictEqual((await fetch(`${base}/tick`, { method: 'POST' })).status, 409);
+        assert.strictEqual((await fetch(`${base}/priority`, { method: 'POST', body: JSON.stringify({ issue: 7 }) })).status, 400);
+        assert.strictEqual((await fetch(`${base}/refresh?async=1`, { method: 'POST' })).status, 202);
+        await new Promise((r) => setTimeout(r, 20));
+    });
+    assert.deepStrictEqual(written, [
+        'action refused (not now): POST /tick 409 tick already running',
+        'action failed: POST /priority #7 400 priority is required',
+        'action refused (not now): POST /refresh 503 starting',
+    ]);
+    assert.deepStrictEqual(a.snapshot().failures.map((f) => [f.action, f.status]), [['priority', 400]]);
+});
+
+test('trackHttpAction: 後ろで走っている同じ操作の二度押しの断りも daemon のログに 1 行残す（#3029）', async () => {
+    const written = [];
+    const a = createActionLog({ now: () => 0, log: (m) => written.push(m) });
+    let finish;
+    const route = (req, res) => new Promise((r) => { finish = () => { sendJson(res, 200, { ok: true }); r(); }; });
+    await withServer(route, a, async (base) => {
+        assert.strictEqual((await fetch(`${base}/delegate?issue=4&async=1`, { method: 'POST' })).status, 202);
+        assert.strictEqual((await fetch(`${base}/delegate?issue=4&async=1`, { method: 'POST' })).status, 409);
+        finish();
+    });
+    assert.deepStrictEqual(written, ['action refused (not now): POST /delegate #4 409 #4 は処理中です']);
 });
