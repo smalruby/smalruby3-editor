@@ -137,6 +137,12 @@ const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
         [onPoint, port],
     );
     const handleLeave = useCallback(() => onPoint(null), [onPoint]);
+    // マウスが離れても、キーボードのフォーカスがポートにあれば、そのポートを示しつづける（光が消えると、フォーカスの場所が分からなくなる）
+    const handlePointerLeave = useCallback(() => {
+        const active = typeof document === 'undefined' ? null : document.activeElement;
+        const focusedPort = active && active.dataset && active.dataset.port;
+        onPoint(focusedPort && isKeyboardFocus(active) ? focusedPort : null);
+    }, [onPoint]);
     // 確かめるだけの画面（readOnly）にはポートを開く操作が無いので、指で押したポートを示す（iPad には乗せる操作が無い）
     const handleTap = useCallback(() => onPoint(port), [onPoint, port]);
     const name = intl.formatMessage(kind ? partMessages[kind] : messages.none);
@@ -154,11 +160,12 @@ const PortSlot = ({ expanded, kind, port, readOnly, onPoint, onToggle }) => {
             [styles.slotExpanded]: expanded,
         }),
         'data-part': kind,
+        'data-port': port,
         'data-testid': `studuino-port-settings-port-${portTestId(port)}`,
         onBlur: handleLeave,
         onFocus: handleFocus,
         onPointerEnter: handlePointerEnter,
-        onPointerLeave: handleLeave,
+        onPointerLeave: handlePointerLeave,
     };
     if (readOnly) {
         return (

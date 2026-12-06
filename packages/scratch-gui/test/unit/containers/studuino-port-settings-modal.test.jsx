@@ -138,6 +138,21 @@ describe('StuduinoPortSettingsModal (Studuino mode)', () => {
         expect(spot()).toBeNull();
     });
 
+    test('keeps the keyboard-focused port lit after the mouse leaves another port (#3112)', () => {
+        const spot = () => screen.queryByTestId('studuino-port-settings-board-spot');
+        renderModal(makeVm());
+        focusWith(port('d9'), { keyboard: true });
+        hover(port('m2'));
+        expect(spot()).toHaveAttribute('data-port', 'M2');
+        const matches = Element.prototype.matches;
+        const spy = jest.spyOn(Element.prototype, 'matches').mockImplementation(function (selector) {
+            return selector === ':focus-visible' ? true : matches.call(this, selector);
+        });
+        unhover(port('m2'));
+        spy.mockRestore();
+        expect(spot()).toHaveAttribute('data-port', 'D9');
+    });
+
     test('has a place on the board for every port (#3083)', () => {
         renderModal(makeVm());
         ['d2', 'd4', 'd7', 'd8', 'd9', 'd10', 'd11', 'd12', 'm1', 'm2']
