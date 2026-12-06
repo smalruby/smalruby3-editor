@@ -10,7 +10,7 @@ const { FAILURE_CLIENT_FNS } = require('../src/monitor-failures');
 
 const {
     TOAST_OK_MS, TOAST_ERR_MS, MONITOR_OPERATIONS, OP_LABELS,
-    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, OPS_CLIENT_FNS,
+    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, isNoResponseError, NO_RESPONSE_MESSAGE, OPS_CLIENT_FNS,
 } = ops;
 
 // ---- 操作の一覧（漏れの検出） ----
@@ -404,6 +404,42 @@ test('runOp: 後ろの処理が失敗したら失敗のトースト、daemon の
     assert.strictEqual(api.watched.length, 0);
 });
 
+// ---- daemon につながらない（#3027）: ブラウザの生の「Failed to fetch」ではなく「daemon とつながりません」 ----
+
+test('isNoResponseError: 応答の無い fetch の失敗（TypeError・状態なし）だけ', () => {
+    assert.strictEqual(NO_RESPONSE_MESSAGE, 'daemon とつながりません');
+    assert.strictEqual(isNoResponseError(new TypeError('Failed to fetch')), true);
+    assert.strictEqual(isNoResponseError(new TypeError('NetworkError when attempting to fetch resource.')), true);
+    assert.strictEqual(isNoResponseError(new TypeError('Load failed')), true);
+    // ページの中（vm）の TypeError は別の realm なので、名前で見る
+    assert.strictEqual(isNoResponseError({ name: 'TypeError', message: 'Failed to fetch' }), true);
+    const http = new Error('boom');
+    http.status = 500;
+    assert.strictEqual(isNoResponseError(http), false);
+    assert.strictEqual(isNoResponseError(new Error('Failed to fetch')), false);
+    assert.strictEqual(isNoResponseError(null), false);
+    assert.strictEqual(isNoResponseError('Failed to fetch'), false);
+});
+
+test('runOp: daemon につながらないときは、トーストも一覧の行も「daemon とつながりません」にする（#3027）', async () => {
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const { api, el, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'refresh', err: (m) => 'GitHub から読み直せませんでした: ' + m });
+    await api.runOp({ op: 'later', issue: 4, body: {} });
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr]), [
+        ['GitHub から読み直せませんでした: daemon とつながりません', true],
+        ['#4 の「あとでやるを切りかえる」ができませんでした: daemon とつながりません', true],
+    ]);
+    // 一覧には載るので「一覧で見る」を付ける
+    assert.strictEqual(toasts[0].opts, undefined);
+    // ブラウザの元の文は、一覧の行（と依頼文）に補足として残す
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => f.error))), [
+        'daemon とつながりません（ブラウザの文: Failed to fetch）',
+        'daemon とつながりません（ブラウザの文: Failed to fetch）',
+    ]);
+    assert.ok(el('pane-fail').innerHTML.includes('daemon とつながりません（ブラウザの文: Failed to fetch）'));
+});
+
 // ---- 失敗の一覧と「AI に調べてもらう」（#2875） ----
 
 test('runOp: daemon に届かなかった失敗（つながらない・合言葉が古い）は、このページの失敗の一覧に足す', async () => {
@@ -421,7 +457,7 @@ test('runOp: daemon に届かなかった失敗（つながらない・合言葉
     await api.runOp({ op: 'priority', issue: 5, body: {} });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.status, f.error, f.local]))), [
         ['tick', null, 403, 'forbidden: token', true],
-        ['later', 4, 0, 'Failed to fetch', true],
+        ['later', 4, 0, 'daemon とつながりません（ブラウザの文: Failed to fetch）', true],
     ], 'daemon が記録する失敗（500）は足さない');
     // 札に数を出す
     assert.strictEqual(el('failpill').hidden, false);

@@ -1089,9 +1089,12 @@ async function runOp(o) {
     if (o.onOk) o.onOk(j || {});
     return j || {};
   } catch (e) {
-    const msg = (e && e.message) || String(e);
+    // daemon につながらない（応答が無い）ときは、ブラウザの生の文（Failed to fetch）でなく「daemon とつながりません」にし、
+    // 元の文は一覧の行と依頼文に補足として残す（design-system.md 11 節・#3027）
+    const noResp = noResponseFailure(e);
+    const msg = noResp ? noResp.message : ((e && e.message) || String(e));
     // daemon に届かなかった失敗（つながらない・合言葉が古い）は daemon が記録できないので、このページの一覧に足す
-    if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, msg);
+    if (!(e && e.status) || e.status === 403) addLocalFailure(op, o.issue, e && e.status, noResp ? noResp.detail : msg);
     const m = o.err ? o.err(msg, e) : who + '「' + label + '」ができませんでした: ' + msg;
     // 「いまはできない」の断り（待てば通る）は daemon も一覧に載せないので、「一覧で見る」を付けない（#3026）
     if (m) toast(m, true, isNotNowError(e) ? { list: false } : undefined);
