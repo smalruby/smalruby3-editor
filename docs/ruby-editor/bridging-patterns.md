@@ -789,7 +789,7 @@ _1_文字えらぶ(1)
 
 ### P21. Studuino モードのポートの設定（`class Studuino`）と部品の呼び出し
 
-**Ruby で書きたいこと**: Studuino モードの作品の、ポートにつないだ部品（入出力の設定）と、その部品を動かす・読むこと。例: `class Studuino` の中の `light_sensor :A6` と、`studuino.light_sensor_a6`・`studuino.dc_motor_m1.speed = 200`。
+**Ruby で書きたいこと**: Studuino モードの作品の、ポートにつないだ部品（入出力の設定）と、その部品を動かす・読むこと。例: `class Studuino` の中の `light_sensor :A6` と、`studuino.light_sensor_a6`・`studuino.dc_motor_m1.speed = 80`。
 
 **Scratch での表し方**: ポートの設定はブロックではなく、作品の `extensionStorage.smalrubotS1`（`docs/studuino-mode/README.md` の「保存の形」）。部品はポートのメニューを持つ部品のブロック（`smalrubotS1_studuino*`）。
 

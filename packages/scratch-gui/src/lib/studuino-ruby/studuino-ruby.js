@@ -78,7 +78,7 @@ const O = STUDUINO_OPCODES;
 /**
  * 部品の呼び出しの表（予約したサーボモーターを動かす呼び出し以外）。1 行が `studuino.<部品>[.<method>]` の 1 つの形。
  * - `method`: 部品に続けて呼ぶメソッド（null なら部品そのものが値）。`=` で終わるものは代入
- *   （`studuino.dc_motor_m1.speed = 200`）
+ *   （`studuino.dc_motor_m1.speed = 80`）
  * - `arg`: 数の引数（`{name, default}`）
  * - `fields`: そのメソッドで決まるメニューの値（`forward` → `DIRECTION: normal`）
  * - `type`: 変換器のブロックの種類

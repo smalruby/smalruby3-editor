@@ -100,7 +100,7 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
                 end
                 if studuino.touch_sensor_a2.pressed?
                   studuino.servo_motor_d9.angle = 90
-                  studuino.dc_motor_m1.speed = 200
+                  studuino.dc_motor_m1.speed = 80
                   studuino.dc_motor_m1.forward
                   sleep(1)
                   studuino.dc_motor_m1.brake
@@ -134,7 +134,7 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
             end
 
             when_flag_clicked do
-              studuino.dc_motor_m1.speed = 200
+              studuino.dc_motor_m1.speed = 80
               studuino.dc_motor_m1.forward
               studuino.servo_motor_d9.reserve(90)
               studuino.servo_motor_d10.reserve(45)
@@ -147,7 +147,7 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
         const speed = script.next;
         expect(speed.opcode).toBe('smalrubotS1_studuinoDcMotorSpeed');
         expect(speed.fields).toEqual({ PORT: 'M1' });
-        expect(speed.inputs.SPEED.fields).toEqual({ NUM: '200' });
+        expect(speed.inputs.SPEED.fields).toEqual({ NUM: '80' });
         expect(speed.next.opcode).toBe('smalrubotS1_studuinoDcMotorDirection');
         expect(speed.next.fields).toEqual({ PORT: 'M1', DIRECTION: 'normal' });
         const reserve = speed.next.next;
