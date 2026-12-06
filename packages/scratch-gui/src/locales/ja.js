@@ -2078,6 +2078,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': '接続に失敗しました',
     'gui.connection.smalrubotS1Error.description':
         'Studuino に接続できませんでした。デバイスが接続されていることを確認して、もう一度お試しください。',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        '何度も失敗するときは、先生に伝えて、ファームウェアを書きこんでもらってください。',
     'gui.connection.smalrubotS1Error.retryButton': 'もう一度試す',
     'gui.connection.smalrubotS1.backButton': 'もどる',
 

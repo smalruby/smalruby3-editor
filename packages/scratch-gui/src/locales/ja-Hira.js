@@ -2140,6 +2140,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': 'せつぞくにしっぱいしました',
     'gui.connection.smalrubotS1Error.description':
         'スタディーノにせつぞくできませんでした。デバイスがせつぞくされていることをかくにんして、もういちどおためしください。',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        'なんどもしっぱいするときは、せんせいにつたえて、ファームウェアをかきこんでもらってください。',
     'gui.connection.smalrubotS1Error.retryButton': 'もういちどためす',
     'gui.connection.smalrubotS1.backButton': 'もどる',
 

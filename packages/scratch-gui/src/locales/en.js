@@ -1785,6 +1785,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': 'Connection failed',
     'gui.connection.smalrubotS1Error.description':
         'Could not connect to Studuino. Make sure your device is plugged in and try again.',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        'If it fails many times, tell your teacher and ask them to write the firmware.',
     'gui.connection.smalrubotS1Error.retryButton': 'Try again',
     'gui.connection.smalrubotS1.backButton': 'Back',
 
