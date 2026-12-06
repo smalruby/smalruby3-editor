@@ -42,6 +42,14 @@ describe('SmalrubotS1ErrorStep component', () => {
         expect(getByTestId('smalrubot-s1-error-teacher')).toHaveTextContent(/firmware/i);
     });
 
+    test('places the teacher hint below the activity area, not beside the message', () => {
+        // The activity area is a fixed-height row; a second child there sits beside the message
+        const { container, getByTestId } = renderWithIntl(
+            <SmalrubotS1ErrorStep {...defaultProps()} />,
+        );
+        expect(getByTestId('smalrubot-s1-error-teacher').parentElement).toBe(container.firstChild);
+    });
+
     test('shows the teacher link and goes on to flash firmware when clicked', () => {
         const onFlashFirmware = jest.fn();
         const { getByTestId } = renderWithIntl(
