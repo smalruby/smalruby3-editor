@@ -5,6 +5,7 @@ import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
+import ExternalLinkIcon from './external-link-icon.jsx';
 import TeacherCloseRow, { closeRowMessages } from './teacher-close-row.jsx';
 
 const TeacherPostAssignment = ({
@@ -110,6 +111,7 @@ const TeacherPostAssignment = ({
                                     description="View posted assignment on Google Classroom"
                                     id="gui.classroom.postAssignment.viewOnGC"
                                 />
+                                <ExternalLinkIcon />
                             </a>
                         )}
                     </div>

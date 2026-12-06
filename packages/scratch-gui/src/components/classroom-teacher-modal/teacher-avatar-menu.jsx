@@ -7,9 +7,10 @@
  * あることを示す。
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import { initialsFromEmail } from '../../lib/avatar-initials.js';
+import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
 import styles from './classroom-teacher-modal.css';
 
 const messages = defineMessages({
@@ -24,6 +25,7 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const wrapperRef = useRef(null);
+    const buttonRef = useRef(null);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
     const handleLogout = useCallback(() => {
@@ -31,22 +33,8 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
         onLogout();
     }, [onLogout]);
 
-    // 外側クリック / Esc で閉じる。
-    useEffect(() => {
-        if (!open) return () => {};
-        const onDocDown = (e) => {
-            if (wrapperRef.current && !wrapperRef.current.contains(e.target)) setOpen(false);
-        };
-        const onKey = (e) => {
-            if (e.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('mousedown', onDocDown);
-        document.addEventListener('keydown', onKey);
-        return () => {
-            document.removeEventListener('mousedown', onDocDown);
-            document.removeEventListener('keydown', onKey);
-        };
-    }, [open]);
+    // 外側クリック / Esc で閉じる（Esc はクラス管理の画面全体を閉じない）。
+    useDismissMenu(open, setOpen, wrapperRef, buttonRef);
 
     return (
         <div className={styles.avatarMenu} ref={wrapperRef}>
@@ -56,6 +44,7 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.avatarButton}
                 data-testid="classroom-avatar-button"
+                ref={buttonRef}
                 title={email || ''}
                 type="button"
                 onClick={toggle}

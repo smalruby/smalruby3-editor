@@ -54,6 +54,7 @@ import TeacherGradingShapes, { ShapeDots, ShapeTags, shapeMessages, shapedCells 
 import TeacherLegacyImport from './teacher-legacy-import.jsx';
 import TeacherOverallGrade from './teacher-overall-grade.jsx';
 import { TeacherScreen } from './teacher-view-layout.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const evalMessages = defineMessages({
     // Asking before work is lost (#1923 C4). Separate sentences: what is
@@ -1050,7 +1051,17 @@ const TeacherEvaluation = ({
         [lesson, handleSelectSeat],
     );
     const [hintOpen, setHintOpen] = useState(false);
-    const handleHintToggle = useCallback(() => setHintOpen((prev) => !prev), []);
+    // 説明を人が開いたら、見出しを枠の上へ寄せる（#3014。見えていれば動かない）。
+    // 説明はタブの行の外（hint の段）に出るので、トグルの親ではなく説明そのものを測る。
+    const revealHint = useRevealOnExpand();
+    const hintDetailRef = useRef(null);
+    const handleHintToggle = useCallback(
+        (e) => {
+            if (!hintOpen) revealHint(e.currentTarget, () => hintDetailRef.current);
+            setHintOpen((prev) => !prev);
+        },
+        [hintOpen, revealHint],
+    );
     // Every way out asks first when comments not returned or grades not saved would be
     // lost (#1923 C4). The container decides (requestLeave).
     const handleLeave = useCallback(() => onRequestLeave(onBack, 'back'), [onRequestLeave, onBack]);
@@ -1308,7 +1319,7 @@ const TeacherEvaluation = ({
         );
     const hintDetail =
         !(view === 'assignment' && lessonOnly) && hintOpen ? (
-            <span className={styles.evalHintDetail} data-testid="classroom-eval-hint-detail">
+            <span className={styles.evalHintDetail} data-testid="classroom-eval-hint-detail" ref={hintDetailRef}>
                 {intl.formatMessage(evalMessages.hintDetail)}
             </span>
         ) : null;

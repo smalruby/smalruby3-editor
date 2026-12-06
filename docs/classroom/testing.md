@@ -411,9 +411,9 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-genai-{groupId}` | span | クラスカードの生成AI の札（「生成AI: Gemini」。使うときだけ） |
 | `classroom-class-menu-{groupId}` | button | クラスカードの ⋮（一覧は `classroom-class-menu-{groupId}-list`） |
 | `classroom-class-archive-{groupId}` | button (`role="menuitem"`) | ⋮ の「アーカイブ」（確認の小さな画面を開く） |
-| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認（Esc で閉じる） |
+| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認のダイアログ（Esc で閉じる） |
 | `classroom-class-archive-confirm-message` | p | その確認の説明 |
-| `classroom-class-archive-cancel` / `classroom-class-archive-confirm` | button | その確認の［アーカイブしない］（開いたときにフォーカス）/［アーカイブする］ |
+| `classroom-class-archive-cancel` / `classroom-class-archive-confirm` | button | その確認の［アーカイブしない］/［アーカイブする］（開いたときにフォーカス） |
 | `classroom-review-band` | section | 「確認が必要な課題」の帯（どの課題にも `unreturnedCount` が無いとき（古い API）・課題が無いときは出ない。数の無い課題（レッスンなど）は帯に出ない） |
 | `classroom-review-item-{classroomId}` | li | 帯の 1 件（クラス名・課題名・「返却していない {数}」） |
 | `classroom-review-open-{classroomId}` | button | 帯の［開く］（その課題の詳細を［メンバー］で開く＝返却する画面） |
@@ -452,7 +452,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-ai-url-change` | button | 「生徒が開くページを変える（いまは …）」。必須のチェックと同じ行の右。押すと URL の入力欄を出す（「その他」では出ず、最初から入力欄） |
 | `classroom-class-ai-url` | input | 生徒が開くページの URL（Gemini / ChatGPT は既定値入り） |
 | `classroom-class-ai-url-error` | span | URL の誤り（空・https 以外・18 歳以上限定サービス）。「試す」と同じ場所に出る |
-| `classroom-class-ai-try` | a | 「試す（別タブ）」（URL が正しいときだけ表示） |
+| `classroom-class-ai-try` | a | 「試す」＋外部リンクのアイコン（新しいタブ。URL が正しいときだけ表示） |
 | `classroom-class-ai-rubytee-row` | div | ルビティーの行 |
 | `classroom-class-ai-rubytee` | checkbox (`role="switch"`) | ルビティーのオン/オフ（既定オフ） |
 | `classroom-class-ai-rubytee-unsaved` | span | ルビティーの行の「未保存」の印 |
@@ -461,7 +461,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-ai-rubytee-conditions-toggle` | button | ［詳しく］/［閉じる］（`aria-expanded`）。条件の箇条書きを開く・畳む |
 | `classroom-class-ai-rubytee-conditions` | ul | ルビティーの条件の箇条書き（［詳しく］で開いたときだけ） |
 | `classroom-class-ai-rubytee-confirm` | checkbox | 「このクラスは上の条件を満たしています（必須）」。オンなのに未チェックだと保存できない。オフにすると外れる |
-| `classroom-class-ai-rubytee-terms` / `classroom-class-ai-rubytee-privacy` | a | 利用規約 / プライバシーポリシー（別タブ） |
+| `classroom-class-ai-rubytee-terms` / `classroom-class-ai-rubytee-privacy` | a | 利用規約 / プライバシーポリシー（新しいタブ・外部リンクのアイコン付き） |
 | `classroom-class-ai-rubytee-unconfirmed` | p | 確認の仕組みより前に有効にしたクラス（`rubytee.confirmed` が無い）の「まだ確認されていません」 |
 | `classroom-class-ai-preview` | aside | 「生徒の画面はこうなります」の見本（幅 1100px 未満では `display: none`） |
 | `classroom-class-ai-preview-consult` | span | 見本のコード画面の「AI に相談」の顔（生成AI を使うときだけ） |
@@ -546,11 +546,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-form-tags` | input | タグ（カンマ区切り・最大5） |
 | `shared-form-lesson-count` | input | 想定コマ数 |
 | `shared-form-url` | input | 補足資料 URL（https のみ。ガイダンス=`shared-form-url-hint`、エラー=`shared-form-url-error`） |
-| `shared-form-author-name` / `shared-form-author-affiliation` | input | 表示名 / 所属表記（localStorage 記憶） |
+| `shared-form-author-name` / `shared-form-author-affiliation` | input | 表示名（畳む側の外） / 所属表記（「詳しい設定」の中）。前回の値（localStorage・無ければ自分の投稿）を入れておく |
 | `shared-form-consent` | checkbox | CC BY 4.0 同意（未チェックだと送信不可） |
-| `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・表示名・所属を畳む。表示名が空のときは開いて始める） |
+| `shared-form-hint` | p | 何が公開されるかの 1 行（ボタンの行の［キャンセル］と［共有する］の間） |
+| `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・所属を畳む。いつも閉じて始める） |
 | `shared-form-advanced-toggle` | summary | 「詳しい設定」の開閉（押すと開く・閉じる） |
-| `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・表示名） |
+| `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・所属） |
+| `shared-form-advanced-summary-url-error` | span | 1 行の要約の中の、補足資料の URL の誤り（https でないとき）。赤（`$color-error`） |
 | `shared-form-submit` / `shared-form-cancel` | button | 共有する / キャンセル |
 | `shared-form-success` | p | 公開完了メッセージ（© 表示名 / CC BY 4.0） |
 | `classroom-board-shared-catalog` | button (menuitem) | 作成メニューの「みんなの課題からさがす」 |
@@ -567,22 +569,28 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-detail-close` | button | 左上の ✕（名前は「みんなの課題に戻る」）。一覧に戻る |
 | `shared-detail-cancel` | button | 右下の［キャンセル］。一覧に戻る |
 | `shared-detail-more-menu` / `shared-detail-more-menu-list` | button/div | 見出しの行の右端の ⋮ とその中身 |
-| `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行 |
-| `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字 |
+| `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行（限定公開は「© 表示名（所属）」だけ。表示名が無いと出ない） |
+| `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字（どれも無いと出ない） |
 | `shared-detail-starter` | p | スターター付きの説明 |
-| `shared-detail-url` | button | 補足資料（テキストボタン＋「↗」。押すと確認を出す） |
-| `shared-detail-url-confirm` / `shared-detail-url-open` / `shared-detail-url-cancel` | span/a/button | 外部ドメイン名付き確認 →「開く ↗」（rel=noopener・新規タブ） |
+| `shared-detail-url` | button | 補足資料（テキストボタン＋外部リンクのアイコン。押すと確認のダイアログを出す） |
+| `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。Esc でダイアログだけ閉じる） |
+| `shared-detail-url-open` / `shared-detail-url-cancel` | a/button | そのダイアログの［開く］（外部リンクのアイコン付き・rel=noopener・新しいタブ・開いたときにフォーカス。押すとダイアログも閉じる）/［キャンセル］ |
+| `classroom-external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
 | `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
 | `shared-detail-report` | button (menuitem) | ⋮ の「通報」（他人の投稿のみ） |
-| `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | form/textarea/button/button | 通報の小さなダイアログ（ラベル「通報の理由」・必須）と［キャンセル］［通報する］ |
+| `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | dialog/textarea/button/button | 通報の確認のダイアログ（`ClassroomConfirmDialog`。ラベル「通報の理由」と補助の文字「（必須・200字まで）」）と［キャンセル］［通報を送る］ |
+| `shared-report-reason-hint` | span | 通報の理由のラベルの横の補助の文字（理由の欄の `aria-describedby`） |
 | `shared-report-sent` | p | 通報完了メッセージ |
 | `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる / 再公開（自分の投稿） |
 | `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
-| `shared-detail-recommended-note` | p | 自分の限定公開が推薦を受けたときの注記（#1110） |
+| `shared-detail-recommended-note` | div | 自分の限定公開が推薦を受けたときの青の提案の帯（#1110・#3020。`data-kind="suggestion"`） |
+| `shared-detail-recommended-note-action` / `shared-detail-recommended-note-later` | button | 提案の帯の［みんなの課題に公開する］（⋮ の「みんなの課題に公開する」と同じ動き）/［あとで］（その投稿では帯を出さない） |
 | `shared-detail-broaden` | button (menuitem) | ⋮ の先頭の「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
-| `shared-broaden-done` | p | 全体公開の完了メッセージ（#1110） |
-| `shared-import-success` | div | 取り込み完了の成功のアラート（ボード上） |
-| `shared-import-open` | button | 成功のアラートの「課題を開く」。取り込んだ課題を開く |
+| `shared-broaden-done` | div | 全体公開の完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・5 秒で消える） |
+| `shared-broaden-done-close` | button | 全体公開の完了のトーストの ✕ |
+| `shared-import-success` | div | 取り込み完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・10 秒で消える。マウスが乗っている・フォーカスが中にあるあいだは消えない） |
+| `shared-import-success-close` | button | 取り込み完了のトーストの ✕ |
+| `shared-import-open` | button | 取り込み完了のトーストの「課題を開く」。取り込んだ課題を開く（トーストも閉じる） |
 | `classroom-share-suggestion-banner` / `classroom-share-suggestion-open` | div/button | 共有推奨バナーと「共有フォームを開く」CTA（#1106） |
 | `classroom-board-share-suggested-{classroomId}` | span | ボード行の「共有おすすめ」マーク（#1106） |
 | `classroom-teacher-header` | header | 紫のヘッダー（「← エディタに戻る｜クラス管理 › …」・ベル・アバター） |
@@ -808,7 +816,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-teacher-kick-toast` | div | 画面下部のトースト / 一覧（新しい依頼で 30 秒表示。メニューから開くと一覧） |
+| `classroom-teacher-kick-toast` | div | 画面の左下のトースト（`#classroom-toast-region` の中） / 一覧（新しい依頼で 30 秒表示。メニューから開くと一覧） |
 | `classroom-teacher-kick-toast-request` | div | 依頼 1 件（`data-request-id` に requestId） |
 | `classroom-teacher-kick-toast-reason` | div | 依頼のひと言 |
 | `classroom-teacher-kick-toast-approve` | button | 承認 |

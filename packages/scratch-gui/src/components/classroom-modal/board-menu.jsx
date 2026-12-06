@@ -4,12 +4,15 @@
  * does not import from the board).
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import styles from './classroom-modal.css';
+import useDismissMenu from './use-dismiss-menu.js';
 
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
  * outside click, on Escape, and after an item runs (items call `close`).
+ * Escape with the list open closes only the list (focus back on the toggle);
+ * the next Escape closes the class management modal as before (#3001).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items
  * @param {string} props.buttonClassName - class of the toggle button
@@ -23,23 +26,10 @@ import styles from './classroom-modal.css';
 const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled, label, testId }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
+    const buttonRef = useRef(null);
     const close = useCallback(() => setOpen(false), []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
-    useEffect(() => {
-        if (!open) return () => {};
-        const handleDown = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        const handleKey = (e) => {
-            if (e.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey);
-        return () => {
-            document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey);
-        };
-    }, [open]);
+    useDismissMenu(open, setOpen, ref, buttonRef);
     return (
         <div className={styles.boardMenu} ref={ref}>
             <button
@@ -49,6 +39,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
                 className={buttonClassName}
                 data-testid={testId}
                 disabled={disabled}
+                ref={buttonRef}
                 type="button"
                 onClick={handleToggle}
             >

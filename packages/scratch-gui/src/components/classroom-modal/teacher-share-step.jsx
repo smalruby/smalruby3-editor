@@ -15,7 +15,7 @@ import SharedAssignmentForm from './shared-assignment-form.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
 
-const TeacherShareStep = ({ classroom, isLoading, lastShared, onShare, onCancel }) => {
+const TeacherShareStep = ({ classroom, isLoading, lastShared, previousProfile, onShare, onCancel }) => {
     const intl = useIntl();
     const backLabel = intl.formatMessage(closeRowMessages.backToAssignments);
     const [mode, setMode] = useState('limited');
@@ -234,6 +234,7 @@ const TeacherShareStep = ({ classroom, isLoading, lastShared, onShare, onCancel 
             ) : (
                 <SharedAssignmentForm
                     isLoading={isLoading}
+                    previousProfile={previousProfile}
                     selectedClassroom={classroom}
                     onCancel={onCancel}
                     onShare={onShare}
@@ -256,6 +257,11 @@ TeacherShareStep.propTypes = {
     }),
     onCancel: PropTypes.func.isRequired,
     onShare: PropTypes.func.isRequired,
+    /** 自分の過去の投稿の表示名・所属（#3013）。全体公開のフォームの初期値。 */
+    previousProfile: PropTypes.shape({
+        authorAffiliation: PropTypes.string,
+        authorName: PropTypes.string,
+    }),
 };
 
 export default TeacherShareStep;

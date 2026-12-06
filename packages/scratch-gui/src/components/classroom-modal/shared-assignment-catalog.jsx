@@ -2,22 +2,27 @@
  * みんなの課題 catalog (EPIC #1066, S3): browse/filter the nationwide shared
  * assignment library, preview an item, import it into the current class, and
  * manage the caller's own posts (unlist / republish). Supplement URLs open
- * behind an explicit confirmation that names the external domain (D4).
+ * behind an explicit confirmation dialog that names the external domain (D4・#3000).
  *
  * The list and the detail are sub views of the board (#2789): ✕ at the top
  * left goes back, the only main button is［このクラスに取り込む］, and the rare
  * actions (withdraw / republish / report) sit in the ⋮ of the title row.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
+import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
+import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ClassroomTab from './classroom-tab.jsx';
+import ExternalLinkIcon from './external-link-icon.jsx';
 import SharedAssignmentForm from './shared-assignment-form.jsx';
+import SuggestionBanner from './suggestion-banner.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
 
@@ -75,6 +80,11 @@ const messages = defineMessages({
         description: 'Label of the reason field in the report dialog of a shared assignment',
         id: 'gui.classroom.shared.reportReasonLabel',
     },
+    urlConfirmTitle: {
+        defaultMessage: 'Open an external site?',
+        description: 'Question of the dialog before opening the supplement URL of a shared assignment (D4)',
+        id: 'gui.classroom.shared.urlConfirmTitle',
+    },
     reportTitle: {
         defaultMessage: 'Report this assignment?',
         description: 'Title of the report dialog of a shared assignment',
@@ -91,7 +101,9 @@ const messages = defineMessages({
  */
 const attributeLine = (intl, item) =>
     [
-        intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other),
+        // A limited post need not have a school level (#3021): leave it out rather than reading
+        // "Other", which looks as if the teacher chose it. A level we do not know is still "Other".
+        item.schoolLevel ? intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other) : null,
         item.subject,
         (item.grades || []).length > 0
             ? intl.formatMessage(messages.gradesBadge, { grades: (item.grades || []).join('・') })
@@ -99,6 +111,20 @@ const attributeLine = (intl, item) =>
     ]
         .filter(Boolean)
         .join('・');
+
+/**
+ * 「© 表示名（所属） / CC BY 4.0」. Only a public post has the CC BY consent, so a limited post
+ * (whose name, level and consent the API does not require) shows the name alone, and nothing
+ * when it has no name (#3021).
+ * @param {object} detail - shared assignment detail
+ * @returns {?string} the credit line, or null when there is no name
+ */
+const creditLine = (detail) => {
+    if (!detail.authorName) return null;
+    const affiliation = detail.authorAffiliation ? `（${detail.authorAffiliation}）` : '';
+    const license = detail.visibility === 'limited' ? '' : ' / CC BY 4.0';
+    return `© ${detail.authorName}${affiliation}${license}`;
+};
 
 /* State badges (A11): the meaning is in the words, the outline only supports it. */
 const CardBadges = ({ item }) => (
@@ -140,6 +166,7 @@ CardBadges.propTypes = {
 const CatalogCard = ({ item, onOpenDetail }) => {
     const intl = useIntl();
     const handleOpen = useCallback(() => onOpenDetail(item.sharedId), [onOpenDetail, item.sharedId]);
+    const attrs = attributeLine(intl, item);
     return (
         <li className={styles.sharedCard} data-testid={`shared-catalog-item-${item.sharedId}`}>
             <button
@@ -153,23 +180,35 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                     <CardBadges item={item} />
                 </span>
                 {item.summary ? <span className={styles.sharedCardSummary}>{item.summary}</span> : null}
-                <span className={styles.sharedCardAttrs}>
-                    <span>{attributeLine(intl, item)}</span>
-                    {(item.tags || []).map((tag) => (
-                        <span key={tag} className={styles.sharedCardTag}>
-                            {`#${tag}`}
-                        </span>
-                    ))}
-                </span>
+                {attrs || (item.tags || []).length > 0 ? (
+                    <span className={styles.sharedCardAttrs}>
+                        {attrs ? <span>{attrs}</span> : null}
+                        {(item.tags || []).map((tag) => (
+                            <span key={tag} className={styles.sharedCardTag}>
+                                {`#${tag}`}
+                            </span>
+                        ))}
+                    </span>
+                ) : null}
                 <span className={styles.sharedCardMeta}>
-                    {intl.formatMessage(
-                        {
-                            defaultMessage: 'by {author} — imported {count} times',
-                            description: 'Author + reuse count line on a catalog card',
-                            id: 'gui.classroom.shared.cardMeta',
-                        },
-                        { author: item.authorName, count: item.reuseCount || 0 },
-                    )}
+                    {item.authorName
+                        ? intl.formatMessage(
+                              {
+                                  defaultMessage: 'by {author} — imported {count} times',
+                                  description: 'Author + reuse count line on a catalog card',
+                                  id: 'gui.classroom.shared.cardMeta',
+                              },
+                              { author: item.authorName, count: item.reuseCount || 0 },
+                          )
+                        : intl.formatMessage(
+                              {
+                                  defaultMessage: 'imported {count} times',
+                                  description:
+                                      'Reuse count line on a catalog card whose post has no author name (a limited post, #3021)',
+                                  id: 'gui.classroom.shared.cardMetaNoAuthor',
+                              },
+                              { count: item.reuseCount || 0 },
+                          )}
                 </span>
             </button>
         </li>
@@ -181,71 +220,74 @@ CatalogCard.propTypes = {
     onOpenDetail: PropTypes.func.isRequired,
 };
 
-/* 通報 (A7): a small confirm dialog opened from ⋮, with a visible label on the reason. */
+/*
+ * 通報 (A7): opened from ⋮. It is the classroom confirm dialog (#3000) with the reason field in
+ * its body (#3009): the label with "(required, up to 200 characters)" beside it, and an example as
+ * the placeholder (R1). The field has the focus; Escape and Cancel close it like the other dialogs.
+ */
 const SharedReportDialog = ({ isLoading, onCancel, onSend }) => {
     const intl = useIntl();
+    const hintId = useId();
     const [reason, setReason] = useState('');
     const handleChange = useCallback((e) => setReason(e.target.value), []);
-    const handleSubmit = useCallback(
-        (e) => {
-            e.preventDefault();
-            if (reason.trim()) onSend(reason.trim());
-        },
-        [reason, onSend],
-    );
-    const title = intl.formatMessage(messages.reportTitle);
+    const handleConfirm = useCallback(() => {
+        if (reason.trim()) onSend(reason.trim());
+    }, [reason, onSend]);
     return (
-        <div className={styles.boardDialogOverlay}>
-            <form
-                aria-label={title}
-                aria-modal="true"
-                className={styles.boardDialog}
-                data-testid="shared-report-form"
-                role="dialog"
-                onSubmit={handleSubmit}
-            >
-                <h3 className={styles.boardDialogTitle}>{title}</h3>
-                <label className={styles.label} htmlFor="shared-report-reason">
+        <ClassroomConfirmDialog
+            cancelLabel={
+                <FormattedMessage
+                    defaultMessage="Cancel"
+                    description="Cancel button of the share form"
+                    id="gui.classroom.shared.cancel"
+                />
+            }
+            cancelTestId="shared-report-cancel"
+            confirmDisabled={reason.trim().length === 0}
+            confirmLabel={
+                <FormattedMessage
+                    defaultMessage="Send report"
+                    description="Submit the report"
+                    id="gui.classroom.shared.reportSubmit"
+                />
+            }
+            confirmTestId="shared-report-submit"
+            focusConfirm={false}
+            isLoading={isLoading}
+            testId="shared-report-form"
+            title={intl.formatMessage(messages.reportTitle)}
+            onCancel={onCancel}
+            onConfirm={handleConfirm}
+        >
+            <div className={styles.sharedReportLabelRow}>
+                <label className={styles.sharedFormLabel} htmlFor="shared-report-reason">
                     {intl.formatMessage(messages.reportReasonLabel)}
                 </label>
-                <textarea
-                    autoFocus
-                    className={styles.input}
-                    data-testid="shared-report-reason"
-                    id="shared-report-reason"
-                    maxLength={200}
-                    placeholder={intl.formatMessage({
-                        defaultMessage: 'Why are you reporting this? (required)',
-                        description: 'Placeholder of the report reason',
-                        id: 'gui.classroom.shared.reportPlaceholder',
-                    })}
-                    rows={3}
-                    value={reason}
-                    onChange={handleChange}
-                />
-                <div className={styles.boardDialogFooter}>
-                    <ClassroomButton dataTestId="shared-report-cancel" onClick={onCancel}>
-                        <FormattedMessage
-                            defaultMessage="Cancel"
-                            description="Cancel button of the share form"
-                            id="gui.classroom.shared.cancel"
-                        />
-                    </ClassroomButton>
-                    <ClassroomButton
-                        dataTestId="shared-report-submit"
-                        disabled={isLoading || reason.trim().length === 0}
-                        type="submit"
-                        variant="primary"
-                    >
-                        <FormattedMessage
-                            defaultMessage="Send report"
-                            description="Submit the report"
-                            id="gui.classroom.shared.reportSubmit"
-                        />
-                    </ClassroomButton>
-                </div>
-            </form>
-        </div>
+                <span className={styles.sharedFormOptional} data-testid="shared-report-reason-hint" id={hintId}>
+                    <FormattedMessage
+                        defaultMessage="(required, up to 200 characters)"
+                        description="Hint beside the label of the report reason"
+                        id="gui.classroom.shared.reportReasonHint"
+                    />
+                </span>
+            </div>
+            <textarea
+                autoFocus
+                aria-describedby={hintId}
+                className={styles.input}
+                data-testid="shared-report-reason"
+                id="shared-report-reason"
+                maxLength={200}
+                placeholder={intl.formatMessage({
+                    defaultMessage: 'e.g. It contains images that are not suitable for school',
+                    description: 'Placeholder (an example) of the report reason',
+                    id: 'gui.classroom.shared.reportPlaceholder',
+                })}
+                rows={3}
+                value={reason}
+                onChange={handleChange}
+            />
+        </ClassroomConfirmDialog>
     );
 };
 
@@ -269,6 +311,10 @@ const SharedAssignmentDetail = ({
     const intl = useIntl();
     const [showUrlConfirm, setShowUrlConfirm] = useState(false);
     const [showReport, setShowReport] = useState(false);
+    // ［あとで］を押した投稿には、提案の帯をもう出さない（#3020）。
+    // 別の投稿に切りかえたときに前の投稿の値が 1 回描かれないよう、押した投稿の id を持って毎回比べる。
+    const [laterSharedId, setLaterSharedId] = useState(null);
+    const recommendLater = laterSharedId === detail.sharedId || isRecommendLater(detail.sharedId);
 
     const handleImport = useCallback(
         () => onImport(detail.sharedId, group.groupId),
@@ -284,7 +330,13 @@ const SharedAssignmentDetail = ({
         () => onSetStatus(detail.sharedId, 'published'),
         [onSetStatus, detail.sharedId],
     );
+    const credit = creditLine(detail);
+    const attrs = attributeLine(intl, detail);
     const handleBroaden = useCallback(() => onOpenBroaden(detail), [onOpenBroaden, detail]);
+    const handleRecommendLater = useCallback(() => {
+        rememberRecommendLater(detail.sharedId);
+        setLaterSharedId(detail.sharedId);
+    }, [detail.sharedId]);
 
     let urlDomain = '';
     if (detail.supplementUrl) {
@@ -394,13 +446,55 @@ const SharedAssignmentDetail = ({
             onClose={onClose}
         >
             <div className={styles.sharedDetailBody}>
-                <p className={styles.sharedCardMeta} data-testid="shared-detail-credit">
-                    {`© ${detail.authorName}${detail.authorAffiliation ? `（${detail.authorAffiliation}）` : ''} / CC BY 4.0`}
-                </p>
-                <p className={styles.sharedCardMeta} data-testid="shared-detail-attrs">
-                    {attributeLine(intl, detail)}
-                </p>
+                {credit ? (
+                    <p className={styles.sharedCardMeta} data-testid="shared-detail-credit">
+                        {credit}
+                    </p>
+                ) : null}
+                {attrs ? (
+                    <p className={styles.sharedCardMeta} data-testid="shared-detail-attrs">
+                        {attrs}
+                    </p>
+                ) : null}
                 {detail.summary ? <p className={styles.subViewHint}>{detail.summary}</p> : null}
+
+                {/* 推薦を受けた自分の限定公開 (#1110): 全体公開を勧める青の提案の帯（#3020）。
+                    ［みんなの課題に公開する］は ⋮ の項目と同じ動き。［あとで］でこの投稿には出さない。
+                    本文（課題のページ）の上に置き、スクロールしなくても見えるようにする（見本の案 A）。 */}
+                {canBroaden && detail.recommended && !recommendLater ? (
+                    <SuggestionBanner
+                        actionLabel={
+                            <FormattedMessage
+                                defaultMessage="Publish to みんなの課題"
+                                description="Broaden an own limited post to the public catalog (#1110)"
+                                id="gui.classroom.shared.broaden"
+                            />
+                        }
+                        heading={
+                            <FormattedMessage
+                                defaultMessage="The operators recommended this assignment"
+                                description="Heading of the suggestion banner on an own limited post that operators recommended (#3020)"
+                                id="gui.classroom.shared.recommendedHeading"
+                            />
+                        }
+                        laterLabel={
+                            <FormattedMessage
+                                defaultMessage="Later"
+                                description="Button that hides the recommendation suggestion banner for this post (#3020)"
+                                id="gui.classroom.shared.recommendedLater"
+                            />
+                        }
+                        testId="shared-detail-recommended-note"
+                        onAction={handleBroaden}
+                        onLater={handleRecommendLater}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Publish it to みんなの課題 and teachers across the country can use it in their lessons."
+                            description="Text of the suggestion banner on an own limited post that operators recommended (#3020)"
+                            id="gui.classroom.shared.recommendedNote"
+                        />
+                    </SuggestionBanner>
+                ) : null}
 
                 {(detail.pages || []).map((page, index) => (
                     <div key={index} className={styles.sharedDetailPage}>
@@ -423,63 +517,17 @@ const SharedAssignmentDetail = ({
 
                 {detail.supplementUrl ? (
                     <div className={styles.sharedDetailUrlBlock}>
-                        {showUrlConfirm ? (
-                            <span className={styles.sharedDetailUrlConfirm} data-testid="shared-detail-url-confirm">
-                                <FormattedMessage
-                                    defaultMessage="Opens an external site ({domain}). Its content is managed by the author."
-                                    description="Confirmation before opening the supplement URL (D4)"
-                                    id="gui.classroom.shared.urlConfirm"
-                                    values={{ domain: urlDomain }}
-                                />
-                                <a
-                                    className={styles.textButton}
-                                    data-testid="shared-detail-url-open"
-                                    href={detail.supplementUrl}
-                                    rel="noopener noreferrer"
-                                    target="_blank"
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Open"
-                                        description="Open the supplement URL"
-                                        id="gui.classroom.shared.urlOpen"
-                                    />
-                                    <span aria-hidden="true">{'↗'}</span>
-                                </a>
-                                <ClassroomButton
-                                    dataTestId="shared-detail-url-cancel"
-                                    variant="text"
-                                    onClick={handleHideUrl}
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Cancel"
-                                        description="Cancel button of the share form"
-                                        id="gui.classroom.shared.cancel"
-                                    />
-                                </ClassroomButton>
-                            </span>
-                        ) : (
-                            <ClassroomButton dataTestId="shared-detail-url" variant="text" onClick={handleShowUrl}>
-                                <FormattedMessage
-                                    defaultMessage="Supplement material (lesson plan etc.)"
-                                    description="Button that reveals the supplement URL confirmation"
-                                    id="gui.classroom.shared.urlButton"
-                                />
-                                <span aria-hidden="true">{'↗'}</span>
-                            </ClassroomButton>
-                        )}
+                        <ClassroomButton dataTestId="shared-detail-url" variant="text" onClick={handleShowUrl}>
+                            <FormattedMessage
+                                defaultMessage="Supplement material (lesson plan etc.)"
+                                description="Button that reveals the supplement URL confirmation"
+                                id="gui.classroom.shared.urlButton"
+                            />
+                            <ExternalLinkIcon />
+                        </ClassroomButton>
                     </div>
                 ) : null}
 
-                {/* 推薦を受けた自分の限定公開 (#1110): 全体公開への発展導線 (⋮ の先頭)。 */}
-                {detail.isMine && detail.recommended && detail.visibility === 'limited' ? (
-                    <p className={styles.sharedAlertSuccess} data-testid="shared-detail-recommended-note">
-                        <FormattedMessage
-                            defaultMessage="The operators recommended this assignment. Consider publishing it to the nationwide catalog!"
-                            description="Note on an own limited post that operators recommended (#1110)"
-                            id="gui.classroom.shared.recommendedNote"
-                        />
-                    </p>
-                ) : null}
                 {reportSent ? (
                     <p className={styles.sharedAlertSuccess} data-testid="shared-report-sent" role="status">
                         <FormattedMessage
@@ -492,6 +540,41 @@ const SharedAssignmentDetail = ({
             </div>
             {showReport && !reportSent ? (
                 <SharedReportDialog isLoading={isLoading} onCancel={handleCloseReport} onSend={handleSendReport} />
+            ) : null}
+            {/* 外のサイトへ出る確認はダイアログの形（#3000・D4）。開く先の名前を出し、［開く］で新しいタブに開く。 */}
+            {showUrlConfirm && detail.supplementUrl ? (
+                <ClassroomConfirmDialog
+                    cancelLabel={
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel button of the share form"
+                            id="gui.classroom.shared.cancel"
+                        />
+                    }
+                    cancelTestId="shared-detail-url-cancel"
+                    confirmHref={detail.supplementUrl}
+                    confirmLabel={
+                        <FormattedMessage
+                            defaultMessage="Open"
+                            description="Open the supplement URL"
+                            id="gui.classroom.shared.urlOpen"
+                        />
+                    }
+                    confirmTestId="shared-detail-url-open"
+                    testId="shared-detail-url-confirm"
+                    title={intl.formatMessage(messages.urlConfirmTitle)}
+                    onCancel={handleHideUrl}
+                    onConfirm={handleHideUrl}
+                >
+                    {urlDomain ? <p className={styles.sharedDetailUrlDomain}>{urlDomain}</p> : null}
+                    <p>
+                        <FormattedMessage
+                            defaultMessage="The linked content is managed by the author."
+                            description="Note in the dialog before opening the supplement URL of a shared assignment (D4)"
+                            id="gui.classroom.shared.urlConfirmNote"
+                        />
+                    </p>
+                </ClassroomConfirmDialog>
             ) : null}
         </TeacherSubView>
     );
@@ -625,6 +708,9 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
         clearTagTimer();
         shared.handleCatalogTabChange('mine');
     }, [shared, clearTagTimer]);
+    const handleCloseBroadenToast = useCallback(() => {
+        if (shared.handleDismissBroaden) shared.handleDismissBroaden();
+    }, [shared]);
 
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const busy = isLoading || shared.catalogLoading;
@@ -645,6 +731,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                     }
                     initialValues={shared.broadenTarget}
                     isLoading={busy}
+                    previousProfile={shared.ownAuthorProfile}
                     submitLabel={
                         <FormattedMessage
                             defaultMessage="Publish"
@@ -717,13 +804,18 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
             </div>
 
             {shared.broadenDone ? (
-                <p className={styles.sharedAlertSuccess} data-testid="shared-broaden-done" role="status">
-                    <FormattedMessage
-                        defaultMessage="Published to みんなの課題. Thank you for sharing!"
-                        description="Success note after broadening a limited post to public (#1110)"
-                        id="gui.classroom.shared.broadenDone"
-                    />
-                </p>
+                // The result of an operation is a toast at the bottom left (#3011).
+                <ClassroomToast
+                    message={
+                        <FormattedMessage
+                            defaultMessage="Published to みんなの課題. Thank you for sharing!"
+                            description="Success note after broadening a limited post to public (#1110)"
+                            id="gui.classroom.shared.broadenDone"
+                        />
+                    }
+                    testId="shared-broaden-done"
+                    onClose={handleCloseBroadenToast}
+                />
             ) : null}
             {shared.catalogTab === 'all' ? (
                 // The filters stay enabled while the list loads: disabling them would drop the

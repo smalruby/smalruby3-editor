@@ -20,6 +20,7 @@ import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-l
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
+import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -33,6 +34,7 @@ import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 /**
  * Heading of a topic section. Named topics have a ⋮ menu to rename (inline)
@@ -65,6 +67,8 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
             // Enter commits and Escape cancels an IME conversion; neither must
             // end the inline edit. React's SyntheticKeyboardEvent omits
             // isComposing, so read the native event (keyCode 229 as fallback).
+            // Escape stays in the field: it must not also close the modal (#3001).
+            if (e.key === 'Escape') e.stopPropagation();
             if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
             if (e.key === 'Enter') handleCommit();
             if (e.key === 'Escape') setEditing(false);
@@ -171,6 +175,17 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
+    // Escape closes only this dialog, not the class management modal behind it
+    // (#3001). Escape during an IME conversion only ends the conversion.
+    const handleKeyDown = useCallback(
+        (e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            onCancel();
+        },
+        [onCancel],
+    );
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -192,6 +207,7 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
                 className={styles.boardDialog}
                 data-testid="classroom-topic-add-dialog"
                 role="dialog"
+                onKeyDown={handleKeyDown}
                 onSubmit={handleSubmit}
             >
                 <h3 className={styles.boardDialogTitle}>{title}</h3>
@@ -370,7 +386,18 @@ const AssignmentRow = ({
         () => onSelectClassroom(classroom.classroomId),
         [onSelectClassroom, classroom.classroomId],
     );
-    const handleToggle = useCallback(() => onToggle(classroom), [onToggle, classroom]);
+    // 行を人が開いたら、行の見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const handleToggle = useCallback(
+        (e) => {
+            if (!isOpen) {
+                const row = e.currentTarget.closest('li');
+                reveal(e.currentTarget, row);
+            }
+            onToggle(classroom);
+        },
+        [onToggle, classroom, isOpen, reveal],
+    );
     const handleShare = useCallback(() => onShare(classroom), [onShare, classroom]);
     const handleDownload = useCallback(() => onDownloadAssignment(classroom), [onDownloadAssignment, classroom]);
     const handleTopicChange = useCallback(
@@ -1370,6 +1397,17 @@ const TeacherAssignmentBoard = ({
     const handleOpenImported = useCallback(() => {
         if (lastImportedId) onSelectClassroom(lastImportedId);
     }, [onSelectClassroom, lastImportedId]);
+    const handleDismissImported = shared && shared.handleDismissImported;
+    const handleCloseImportToast = useCallback(() => {
+        if (handleDismissImported) handleDismissImported();
+    }, [handleDismissImported]);
+    // After an import the board goes back to［授業］, where the imported assignment is
+    // listed (docs/classroom/ui-ux.md 「取り込んだあと」・#3011).
+    const lastImported = shared ? shared.lastImported : null;
+    useEffect(() => {
+        if (lastImported) setTab('classwork');
+        // Only when a new import arrives, not when setTab changes.
+    }, [lastImported]);
     const handleBoardHome = useCallback(() => {
         resetSubViewForms();
         setShowInlineCreate(false);
@@ -1647,32 +1685,43 @@ const TeacherAssignmentBoard = ({
             ) : null}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
             {shared && shared.lastImported ? (
-                // A13: the success alert of the design system, with a link to the imported assignment.
-                <div className={styles.sharedAlertSuccess} data-testid="shared-import-success" role="status">
-                    <span className={styles.sharedAlertText}>
+                // A13: the result of the import is a toast at the bottom left (#3011), with
+                // a button that opens the imported assignment. A new import replaces it.
+                <ClassroomToast
+                    action={
+                        shared.lastImported.classroomId
+                            ? {
+                                  label: (
+                                      <FormattedMessage
+                                          defaultMessage="Open the assignment"
+                                          description="Link in the import success alert that opens the imported assignment"
+                                          id="gui.classroom.shared.importedOpen"
+                                      />
+                                  ),
+                                  onClick: handleOpenImported,
+                                  testId: 'shared-import-open',
+                              }
+                            : null
+                    }
+                    key={`import-${shared.lastImported.classroomId || shared.lastImported.assignmentName}`}
+                    message={
                         <FormattedMessage
                             defaultMessage={'Imported "{name}" into this class. A new join code was issued.'}
                             description="Confirmation after importing a shared assignment"
                             id="gui.classroom.shared.imported"
                             values={{ name: shared.lastImported.assignmentName }}
                         />
-                    </span>
-                    {shared.lastImported.classroomId ? (
-                        <ClassroomButton dataTestId="shared-import-open" variant="text" onClick={handleOpenImported}>
-                            <FormattedMessage
-                                defaultMessage="Open the assignment"
-                                description="Link in the import success alert that opens the imported assignment"
-                                id="gui.classroom.shared.importedOpen"
-                            />
-                        </ClassroomButton>
-                    ) : null}
-                </div>
+                    }
+                    testId="shared-import-success"
+                    onClose={handleCloseImportToast}
+                />
             ) : null}
             {shared && shared.shareTarget ? (
                 <TeacherShareStep
                     classroom={shared.shareTarget}
                     isLoading={isLoading}
                     lastShared={shared.lastShared}
+                    previousProfile={shared.ownAuthorProfile}
                     onCancel={shared.handleCloseShareForm}
                     onShare={shared.handleShareAssignment}
                 />

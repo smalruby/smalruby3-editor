@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { FormattedMessage } from 'react-intl';
+import { inClassroomToastRegion } from '../classroom-toast/classroom-toast.jsx';
 import styles from './classroom-teacher-kick-toast.css';
 
 /**
@@ -142,7 +143,8 @@ const ClassroomTeacherKickToast = ({
 }) => {
     const shown = expanded ? requests : requests.slice(0, 1);
     const others = requests.length - shown.length;
-    return (
+    // The bottom-left place shared with the result toasts (#3011): they line up, not overlap.
+    return inClassroomToastRegion(
         <div aria-live="polite" className={styles.toast} data-testid="classroom-teacher-kick-toast" role="status">
             <div className={styles.header}>
                 <FormattedMessage
@@ -192,7 +194,7 @@ const ClassroomTeacherKickToast = ({
                     />
                 </button>
             </div>
-        </div>
+        </div>,
     );
 };
 
