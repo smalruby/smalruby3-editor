@@ -53,12 +53,15 @@ const PART_BLOCK_PREFIX = `${STUDUINO_EXTENSION_ID}_`;
 const PART_BLOCK_BY_OPCODE = Object.fromEntries(STUDUINO_PART_BLOCKS.map((b) => [b.opcode, b]));
 
 /**
- * 部品のブロックの [ポート] の値（影のメニューのブロックのフィールド）。
+ * 部品のブロックの [ポート] の値。ポートのメニューは acceptReporters: false なので、ふつうはブロックの
+ * フィールド（`fields.PORT`）にある。影のメニューのブロックに入っている形（古い作品）も読む。
  * @param {object} blocks - target のブロック
  * @param {object} block - 部品のブロック
  * @returns {?string} ポート名（読めなければ null）
  */
 const portOf = (blocks, block) => {
+    const own = block.fields && block.fields.PORT;
+    if (own && typeof own.value === 'string') return own.value;
     const input = block.inputs && block.inputs.PORT;
     const menu = input && blocks[input.block || input.shadow];
     if (!menu || !menu.shadow || !menu.fields) return null;

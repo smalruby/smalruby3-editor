@@ -88,20 +88,16 @@ describe('findStuduinoUnusableBlocks', () => {
 
 describe('findNormalModeUnusableBlocks', () => {
     // 部品のブロック（ポートは影のメニューのブロックに入る）
-    const addPart = (ws, opcode, menu, port) => {
-        const shadow = ws.add(`smalrubotS1_menu_${menu}`, {
-            fields: { [menu]: { name: menu, value: port } },
-            shadow: true,
-        });
-        return ws.add(`smalrubotS1_${opcode}`, { inputs: { PORT: { block: shadow, shadow } }, topLevel: true });
-    };
+    // ポートのメニューは acceptReporters: false なので、ポートはブロックのフィールドに入る（パレットから置いた形）
+    const addPart = (ws, opcode, port) =>
+        ws.add(`smalrubotS1_${opcode}`, { fields: { PORT: { name: 'PORT', value: port } }, topLevel: true });
 
     test('通常モードの決まったポートにある部品のブロックは数えない', () => {
         const ws = makeBlocks();
-        addPart(ws, 'studuinoDcMotorSpeed', 'studuinoDcMotorPorts', 'M1');
-        addPart(ws, 'studuinoLed', 'studuinoLedPorts', 'A0');
-        addPart(ws, 'studuinoServo', 'studuinoServoMotorPorts', 'D10');
-        addPart(ws, 'studuinoLightSensor', 'studuinoLightSensorPorts', 'A6');
+        addPart(ws, 'studuinoDcMotorSpeed', 'M1');
+        addPart(ws, 'studuinoLed', 'A0');
+        addPart(ws, 'studuinoServo', 'D10');
+        addPart(ws, 'studuinoLightSensor', 'A6');
         // ポートを持たない「予約したサーボモーターを動かす」は、通常モードにもサーボモーター（D10）があるので数えない
         ws.add('smalrubotS1_studuinoServoMoveReserved', { topLevel: true });
         ws.add('smalrubotS1_setMotorSpeed', { topLevel: true });
@@ -111,9 +107,9 @@ describe('findNormalModeUnusableBlocks', () => {
 
     test('決まったポートに無い部品・ちがうポートの部品のブロックを数える', () => {
         const ws = makeBlocks();
-        const led = addPart(ws, 'studuinoLed', 'studuinoLedPorts', 'A3');
-        const buzzer = addPart(ws, 'studuinoBuzzerOn', 'studuinoBuzzerPorts', 'A0');
-        const servo = addPart(ws, 'studuinoServo', 'studuinoServoMotorPorts', 'D9');
+        const led = addPart(ws, 'studuinoLed', 'A3');
+        const buzzer = addPart(ws, 'studuinoBuzzerOn', 'A0');
+        const servo = addPart(ws, 'studuinoServo', 'D9');
         const button = ws.add('smalrubotS1_studuinoButtonPressed', { topLevel: true });
         expect(findNormalModeUnusableBlocks(stage(ws.blocks)).map((b) => b.blockId)).toEqual([
             led,
@@ -192,5 +188,18 @@ describe('switchModeIfAllowed（#3094）', () => {
         expect(result.allowed).toBe(false);
         expect(result.blocks).toHaveLength(1);
         expect(modeOf(vm)).toBe('studuino');
+    });
+
+    test('影のメニューのブロックに入ったポートも読む', () => {
+        const ws = makeBlocks();
+        const shadow = ws.add('smalrubotS1_menu_studuinoLedPorts', {
+            fields: { studuinoLedPorts: { name: 'studuinoLedPorts', value: 'A3' } },
+            shadow: true,
+        });
+        const led = ws.add('smalrubotS1_studuinoLed', {
+            inputs: { PORT: { block: shadow, shadow } },
+            topLevel: true,
+        });
+        expect(findNormalModeUnusableBlocks(stage(ws.blocks)).map((b) => b.blockId)).toEqual([led]);
     });
 });
