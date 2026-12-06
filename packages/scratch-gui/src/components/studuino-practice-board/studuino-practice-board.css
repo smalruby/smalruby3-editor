@@ -165,10 +165,12 @@
 
 /*
     押しているあいだは、色を濃くして押しこまれた形（内側の影）にする。押しているかはこの見た目と aria-pressed で伝え、
-    状態の文は出さない（文の幅が変わってパネルの行が動くため・#3102）。枠の太さ・余白は変えず、ボタンの大きさを保つ
+    状態の文は出さない（文の幅が変わってパネルの行が動くため・#3102）。枠の太さ・余白は変えず、ボタンの大きさを保つ。
+    地は濃い緑（$extensions-tertiary）。淡い緑（$extensions-primary）に白い文字は約 2.4:1 で読みにくい（濃い緑は約 4.1:1。
+    #3103 で同意したモックアップの形）
 */
 .touch-down {
-    background-color: $extensions-primary;
+    background-color: $extensions-tertiary;
     color: $ui-white;
     box-shadow: inset 0 0.125rem 0.25rem $ui-black-transparent;
 }
