@@ -133,7 +133,12 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
-import { japaneseScriptsToRun, japaneseGreenFlagRun, japaneseScriptsToStart } from './ruby-tab/dncl-green-flag';
+import {
+    japaneseScriptsToRun,
+    japaneseGreenFlagRun,
+    japaneseScriptsToStart,
+    koshienGameToRestart,
+} from './ruby-tab/dncl-green-flag';
 import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
@@ -1698,7 +1703,10 @@ const RubyTab = (props) => {
                         const allTopBlocks = greenFlag
                             ? japaneseScriptsToStart(blocks, vm.runtime)
                             : japaneseScriptsToRun(blocks);
-                        if (allTopBlocks.length === 0) {
+                        // Making the blocks again retired the koshien connect HAT the green flag
+                        // had started: start the game over with the new blocks.
+                        const restartKoshien = greenFlag && koshienGameToRestart(blocks, vm.runtime);
+                        if (allTopBlocks.length === 0 && !restartKoshien) {
                             if (!greenFlag) onShowAlert('cannotExecuteLine');
                             return;
                         }
@@ -1727,6 +1735,7 @@ const RubyTab = (props) => {
                         // script with a loop gives way to the later ones (Issue #2647). A new run
                         // drops the rest of the last one.
                         stopJapaneseRun();
+                        if (restartKoshien) vm.runtime.emit('KOSHIEN_RESTART_GAME');
                         const target = vm.editingTarget;
                         japaneseRunRef.current = runScriptsInOrder(vm.runtime, allTopBlocks, (topBlockId) =>
                             vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),

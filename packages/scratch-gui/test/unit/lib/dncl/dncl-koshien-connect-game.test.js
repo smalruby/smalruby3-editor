@@ -1,6 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the koshien connect HAT from the Japanese, #2728) ===
 import VM from '@smalruby/scratch-vm';
-import { japaneseScriptsToStart } from '../../../../src/containers/ruby-tab/dncl-green-flag';
+import { japaneseScriptsToStart, koshienGameToRestart } from '../../../../src/containers/ruby-tab/dncl-green-flag';
 import { dnclToRuby } from '../../../../src/lib/dncl/dncl-to-ruby';
 import { targetCodeToBlocks } from '../../../../src/lib/ruby-to-blocks-converter';
 
@@ -271,5 +271,51 @@ describe('the koshien connect HAT made from the Japanese, as blocks (#2728)', ()
         });
         vm.greenFlag();
         expect(vm.runtime.threads.filter((thread) => thread.topBlock === hats[0])).toHaveLength(1);
+    });
+
+    test('the Japanese run of the green flag starts the game over after making the blocks again', async () => {
+        vm = new VM();
+        await vm.loadProject({
+            targets: [targetJson(true, 'Stage'), targetJson(false, 'Sprite1')],
+            monitors: [],
+            extensions: [],
+            meta: { semver: '3.0.0' },
+        });
+        await vm.extensionManager.loadExtensionURL('koshien');
+        const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
+        vm.setEditingTarget(sprite.id);
+        vm.runtime.getKoshienMockConfig = () => ({
+            mapId: 'meadow',
+            side: 1,
+            rival: 'stop',
+            turnInterval: 0,
+            seed: 1,
+        });
+
+        const { ruby } = dnclToRuby(['ゲームに接続する("player1")', 'a = 1'].join('\n'));
+        const apply = async () => {
+            const converter = await targetCodeToBlocks(vm, sprite, ruby, null, { version: '2' });
+            expect(converter.errors).toEqual([]);
+            await converter.apply();
+        };
+        const connectHat = () =>
+            sprite.blocks.getScripts().find((id) => sprite.blocks.getBlock(id).opcode === 'koshien_connectGame');
+        const hatThreads = () =>
+            vm.runtime.threads.filter((thread) => thread.topBlock === connectHat() && thread.status !== 4);
+        await apply();
+
+        // The green flag starts the HAT first; the Japanese run then makes the blocks again.
+        vm.greenFlag();
+        expect(hatThreads()).toHaveLength(1);
+        expect(koshienGameToRestart(sprite.blocks, vm.runtime)).toBe(false);
+        vm.runtime.threads.forEach((thread) => {
+            thread.status = 4;
+        });
+        await apply();
+        expect(koshienGameToRestart(sprite.blocks, vm.runtime)).toBe(true);
+
+        vm.runtime.emit('KOSHIEN_RESTART_GAME');
+        expect(hatThreads()).toHaveLength(1);
+        expect(koshienGameToRestart(sprite.blocks, vm.runtime)).toBe(false);
     });
 });
