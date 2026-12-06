@@ -4,7 +4,7 @@
 //   - センサー: 光・音・赤外線センサー（フォトリフレクタ）・温度はスライダー（0〜1023）、タッチセンサー・ボタンは押しているあいだ
 //     「押した」になるボタン。押しているかはボタンの見た目と aria-pressed だけで伝え、「押した / 押していない」の文は
 //     出さない（文の幅が変わってパネルの行が動くため・#3102）。
-//   - 仕事を行う部分: LED のオン/オフ、DC モーターの向きと速さ（ライブラリの 0〜255）、サーボの角度（と予約の角度）、
+//   - 仕事を行う部分: LED のオン/オフ、DC モーターの向きと速さ（%。通常のブロックと同じ単位）、サーボの角度（と予約の角度）、
 //     ブザーの音の高さ。
 //   - 緑の旗で、旗のスクリプトをブラウザで動かして試す（Studuino への書きこみは旗の右のボタン・#3097）。
 import PropTypes from 'prop-types';
@@ -79,13 +79,13 @@ const messages = defineMessages({
     },
     motorNormal: {
         id: 'gui.studuinoModePracticeBoard.motorNormal',
-        description: 'DC motor state: turning forward ({speed} = 0-255, the value of the speed block)',
-        defaultMessage: 'forward, speed {speed}',
+        description: 'DC motor state: turning forward ({speed} = %, the value of the speed block)',
+        defaultMessage: 'forward, speed {speed}%',
     },
     motorReverse: {
         id: 'gui.studuinoModePracticeBoard.motorReverse',
-        description: 'DC motor state: turning backward ({speed} = 0-255, the value of the speed block)',
-        defaultMessage: 'backward, speed {speed}',
+        description: 'DC motor state: turning backward ({speed} = %, the value of the speed block)',
+        defaultMessage: 'backward, speed {speed}%',
     },
     motorStop: {
         id: 'gui.studuinoModePracticeBoard.motorStop',

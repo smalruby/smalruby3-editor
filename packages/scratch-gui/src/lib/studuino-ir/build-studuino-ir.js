@@ -335,6 +335,21 @@ const checkAny = (ctx, target, blockId) => {
  * @param {Set<string>} seen - たどったブロック（壊れた作品の輪を避ける）
  * @returns {?object} 式
  */
+/**
+ * DC モーターの速さ（%。通常のブロックと同じ単位）を、IR の dc_motor_speed の値（ライブラリの DCMotorPower の
+ * 0〜255）に変える。数の値は範囲に収めてから 255 × % ÷ 100 を四捨五入する（VM の speedToPower と同じ）。
+ * 式（変数など）は × 2.55 の式にし、範囲は C++ の sr_clamp(0〜255) が収める（100 % を超えたら 255）。
+ * @param {?object} speed - 速さの式（`{num}` か式。読めなければ null）
+ * @returns {?object} 0〜255 の式
+ */
+const percentToPower = (speed) => {
+    if (!speed) return speed;
+    if (typeof speed.num === 'number' && Object.keys(speed).length === 1) {
+        return { num: Math.round((255 * Math.min(100, Math.max(0, speed.num))) / 100) };
+    }
+    return { op: '*', a: speed, b: { num: 2.55 } };
+};
+
 const numberInput = (ctx, target, block, name, seen) => {
     const id = inputBlockId(block, name);
     const child = id ? target.blocks[id] : null;
@@ -688,7 +703,7 @@ const buildStatement = (ctx, target, block, seen) => {
             return mark(ctx, { op: 'timer_reset' }, block.id);
         case `${EXT}studuinoDcMotorSpeed`: {
             const p = port('dc_motor');
-            const speed = num('SPEED');
+            const speed = percentToPower(num('SPEED'));
             return all({ op: 'dc_motor_speed', port: p, speed }, [p, speed]);
         }
         case `${EXT}studuinoDcMotorDirection`: {

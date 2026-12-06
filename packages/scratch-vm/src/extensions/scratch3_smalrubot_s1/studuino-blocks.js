@@ -17,7 +17,7 @@
  */
 const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
-const { getStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
+const { getActiveStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
 const { PART_HANDLERS } = require('./studuino-mode-practice');
 
 /** 部品の内部の名前 → 表示の名前（formatMessage の id と英語の既定）。 */
@@ -75,7 +75,7 @@ const STUDUINO_PART_BLOCKS = [
     { opcode: 'studuinoButtonPressed', part: 'push_switch', blockType: BlockType.BOOLEAN },
 ];
 
-/** 数の引数の既定（パレットの影の値）。DC モーターの速さはライブラリの 0〜255。 */
+/** 数の引数の既定（パレットの影の値）。DC モーターの速さは通常のブロックと同じ %。 */
 const DEFAULTS = {
     SPEED: 100,
     ANGLE: 90,
@@ -85,7 +85,7 @@ const DEFAULTS = {
 
 /**
  * 設定のうち、その部品を割り当てたポート（ポートの表の順）。
- * @param {object} settings - getStuduinoSettings の戻り値
+ * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @param {string} part - 部品の内部の名前
  * @returns {string[]} ポート名
  */
@@ -94,7 +94,7 @@ const portsForPart = (settings, part) => PORT_NAMES.filter((port) => settings.po
 /**
  * [ポート] のメニューの項目（「光センサー (A6)」の形）。割り当てが無いときも Blockly のメニューが
  * 空にならないよう、空の値の項目を 1 つ返す（その値のブロックは構文木の生成で使えないブロックになる）。
- * @param {object} settings - getStuduinoSettings の戻り値
+ * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @param {string} part - 部品の内部の名前
  * @param {Function} formatMessage - 文言の関数
  * @returns {Array<{text: string, value: string}>} メニューの項目
@@ -108,7 +108,7 @@ const portMenuItems = (settings, part, formatMessage) => {
 
 /**
  * Studuino モードのパレットに出すブロックの opcode（割り当てた部品のブロックだけ・表の順）。
- * @param {object} settings - getStuduinoSettings の戻り値
+ * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @returns {Array<{opcode: string, part: string, ports: string[], hasPort: boolean}>} 出すブロックと、
  *   その部品のポート。`hasPort` は [ポート] の引数を持つか（予約したサーボを動かすブロックは持たない）
  */
@@ -120,7 +120,7 @@ const paletteBlocks = (settings) =>
 /**
  * getInfo の blocks に足すブロックの定義。
  * @param {Function} formatMessage - 文言の関数
- * @param {object} settings - getStuduinoSettings の戻り値（パレットに出すブロックと、ポートの既定を決める）
+ * @param {object} settings - getActiveStuduinoSettings の戻り値（パレットに出すブロックと、ポートの既定を決める）
  * @returns {Array<object|string>} ブロックの定義（出すブロックがあれば、その前に区切りの '---'）
  */
 const blockInfos = (formatMessage, settings) => {
@@ -134,7 +134,7 @@ const blockInfos = (formatMessage, settings) => {
     const text = {
         studuinoDcMotorSpeed: {
             id: 'smalrubotS1.studuino.dcMotorSpeed',
-            default: 'set [PORT] speed to [SPEED]',
+            default: 'set [PORT] speed to [SPEED] (%)',
             arguments: { PORT: port('dc_motor'), SPEED: number('SPEED') },
         },
         studuinoDcMotorDirection: {
@@ -288,7 +288,7 @@ const makeMethods = (getFormatMessage) => {
     const methods = {};
     Object.entries(PORT_MENU_BY_PART).forEach(([part, name]) => {
         methods[name] = function () {
-            return portMenuItems(getStuduinoSettings(this.runtime), part, getFormatMessage());
+            return portMenuItems(getActiveStuduinoSettings(this.runtime), part, getFormatMessage());
         };
     });
     STUDUINO_PART_BLOCKS.forEach((b) => {

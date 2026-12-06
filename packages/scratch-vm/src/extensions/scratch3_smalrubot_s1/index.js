@@ -11,9 +11,15 @@ const StuduinoPracticeBoard = require('./practice-board');
 const StuduinoCommandLog = require('./command-log');
 const StuduinoModePracticeBoard = require('./studuino-mode-practice');
 const StuduinoPartsDevice = require('./studuino-parts-device');
+const NormalPracticeParts = require('./normal-practice-parts');
 const studuinoBlocks = require('./studuino-blocks');
 const { resolveNormalLayout, sensorPort, ledPort, withPort, SENSOR_ROLE_BY_POSITION } = require('./normal-layout');
-const { getStuduinoSettings, MODE_NORMAL, STUDUINO_SETTINGS_CHANGED } = require('./studuino-settings');
+const {
+    getStuduinoSettings,
+    getActiveStuduinoSettings,
+    MODE_NORMAL,
+    STUDUINO_SETTINGS_CHANGED,
+} = require('./studuino-settings');
 
 /**
  * Icon png to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -593,7 +599,7 @@ class SmalrubotS1 extends Smalrubot {
      * @returns {object} - the ports of the normal blocks, from the port settings (normal-layout.js).
      */
     get layout() {
-        return resolveNormalLayout(getStuduinoSettings(this.runtime));
+        return resolveNormalLayout(getActiveStuduinoSettings(this.runtime));
     }
 
     updateSensorValues() {
@@ -888,7 +894,7 @@ class SmalrubotS1 extends Smalrubot {
      * @returns {Promise} - resolved when all the ports are set.
      */
     initPorts() {
-        const { ports } = getStuduinoSettings(this.runtime);
+        const { ports } = getActiveStuduinoSettings(this.runtime);
         let promise = Promise.resolve();
         Object.keys(DC_MOTOR_PIN_BY_PORT).forEach((port) => {
             if (ports[port] === 'dc_motor') {
@@ -1254,7 +1260,7 @@ class Scratch3SmalrubotS1Blocks {
      * @returns {string} - the port settings as a string, to see whether they changed.
      */
     portsKey() {
-        return JSON.stringify(getStuduinoSettings(this.runtime).ports);
+        return JSON.stringify(getActiveStuduinoSettings(this.runtime).ports);
     }
 
     /**
@@ -1317,7 +1323,7 @@ class Scratch3SmalrubotS1Blocks {
      * @returns {object} - the ports of the normal blocks, from the port settings (normal-layout.js, #2816).
      */
     get layout() {
-        return resolveNormalLayout(getStuduinoSettings(this.runtime));
+        return resolveNormalLayout(getActiveStuduinoSettings(this.runtime));
     }
 
     recordLed(position, on) {
@@ -1401,19 +1407,26 @@ class Scratch3SmalrubotS1Blocks {
     }
 
     /**
-     * The board the part blocks talk to (#2817, M4): the real board while it is connected in the normal mode,
-     * otherwise the practice board of the Studuino mode.
-     * @returns {StuduinoPartsDevice|StuduinoModePracticeBoard} - the board.
+     * The board the part blocks talk to (#2817, M4). In the normal mode: the real board while it is connected,
+     * otherwise the normal practice board (normal-practice-parts.js, #3033 R9). In the Studuino mode: the practice
+     * board of the Studuino mode.
+     * @returns {StuduinoPartsDevice|NormalPracticeParts|StuduinoModePracticeBoard} - the board.
      */
     get studuinoPartsBoard() {
-        if (this.isConnected() && getStuduinoSettings(this.runtime).mode === MODE_NORMAL) {
+        if (getStuduinoSettings(this.runtime).mode !== MODE_NORMAL) {
+            return this.studuinoPractice;
+        }
+        if (this.isConnected()) {
             if (!this._studuinoPartsDevice || this._studuinoPartsDevice.smalrubot !== this._smalrubot) {
                 this._studuinoPartsDevice = new StuduinoPartsDevice(this._smalrubot, this.runtime);
             }
             this._studuinoPartsDevice.syncConnection();
             return this._studuinoPartsDevice;
         }
-        return this.studuinoPractice;
+        if (!this._normalPracticeParts) {
+            this._normalPracticeParts = new NormalPracticeParts(this.practiceBoard, this.runtime);
+        }
+        return this._normalPracticeParts;
     }
 
     /**
@@ -1673,7 +1686,7 @@ class Scratch3SmalrubotS1Blocks {
                     },
                 },
                 // 部品のブロック（#2216）。通常モードのパレットにも、割り当てた部品のものだけを出す（#2817）
-                ...studuinoBlocks.blockInfos(formatMessage, getStuduinoSettings(this.runtime)),
+                ...studuinoBlocks.blockInfos(formatMessage, getActiveStuduinoSettings(this.runtime)),
             ],
             menus: {
                 actions: {
@@ -1952,6 +1965,9 @@ class Scratch3SmalrubotS1Blocks {
         this.studuinoPractice.stopAll();
         if (this._studuinoPartsDevice) {
             this._studuinoPartsDevice.stopAll();
+        }
+        if (this._normalPracticeParts) {
+            this._normalPracticeParts.stopAll();
         }
 
         // The real board is made when the connection modal scans, even if it is never connected:

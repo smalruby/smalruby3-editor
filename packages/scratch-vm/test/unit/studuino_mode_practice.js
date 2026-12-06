@@ -60,9 +60,12 @@ test('getState: 割り当てたポートだけを、ポートの表の順に、�
 
 test('部品の命令: 値は範囲に収め、割り当てていないポート・別の部品は何もしない', (t) => {
     const { board, port } = setup();
+    // 速さは %（通常のブロックと同じ）。100 を超えたら 100
     board.dcMotorSpeed('M1', 300.4);
     board.dcMotorDirection('M1', 'normal');
-    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 255 });
+    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 100 });
+    board.dcMotorSpeed('M1', 49.6);
+    t.equal(port('M1').speed, 50);
     board.dcMotorStop('M1', 'brake');
     t.equal(port('M1').direction, 'brake');
     board.servo('D9', 200);

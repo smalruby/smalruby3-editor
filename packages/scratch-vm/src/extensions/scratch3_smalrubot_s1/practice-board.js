@@ -14,14 +14,14 @@
  */
 
 const { resolveNormalLayout, sensorPort, ledPort } = require('./normal-layout');
-const { getStuduinoSettings, STUDUINO_SETTINGS_CHANGED } = require('./studuino-settings');
+const { getActiveStuduinoSettings, STUDUINO_SETTINGS_CHANGED } = require('./studuino-settings');
 
 const STATE_EVENT = 'STUDUINO_PRACTICE_BOARD_STATE';
 
 const DEFAULT_DC_MOTOR_POWER_RATIO = 50;
 const DEFAULT_ARM_DEGREE = 90;
 
-// The ports come from the port settings of the Studuino mode (#2816, M3). See normal-layout.js.
+// The normal mode always uses the fixed ports of the robot car (getActiveStuduinoSettings). See normal-layout.js.
 const MOTOR_POSITIONS = ['left', 'right'];
 const MOTOR_DIRECTIONS = ['normal', 'reverse', 'stop'];
 const POSITION_BY_MOTOR_PORT = { M1: 'left', M2: 'right' };
@@ -85,7 +85,7 @@ class StuduinoPracticeBoard {
      * Read the port settings again and keep the values of the parts that stay on the same ports.
      */
     applyLayout() {
-        this.layout = resolveNormalLayout(getStuduinoSettings(this.runtime));
+        this.layout = resolveNormalLayout(getActiveStuduinoSettings(this.runtime));
         const leds = {};
         [this.layout.leds.left, this.layout.leds.right].forEach((port) => {
             if (port) leds[port] = Boolean(this.leds[port]);
@@ -189,6 +189,45 @@ class StuduinoPracticeBoard {
             this.emitState();
         }
         return Promise.resolve();
+    }
+
+    /**
+     * Turn an LED on or off by its port (the part blocks, normal-practice-parts.js). A port without an LED does
+     * nothing.
+     * @param {string} port - 'A0', 'A1', ...
+     * @param {boolean} on - true to turn it on.
+     */
+    setLedAt(port, on) {
+        if (!Object.prototype.hasOwnProperty.call(this.leds, port) || this.leds[port] === on) {
+            return;
+        }
+        this.leds[port] = on;
+        this.emitState();
+    }
+
+    /**
+     * @param {string} port - a port with a sensor ('A6').
+     * @returns {number} - its value (0 when the board has no sensor there).
+     */
+    sensorAt(port) {
+        return Number(this.sensors[port]) || 0;
+    }
+
+    /**
+     * Change a motor's speed now, as the part block (DCMotorPower of the library) does: a motor that is turning
+     * changes its speed at once. The normal blocks use setMotorSpeed, which waits for the next action.
+     * @param {string} position - 'left' (M1) or 'right' (M2).
+     * @param {number} speedRatio - %.
+     */
+    setRunningMotorSpeed(position, speedRatio) {
+        this.setMotorSpeed(position, speedRatio);
+        const port = this.layout.motors[position];
+        const motor = port && this.motors[port];
+        if (!motor || motor.direction === 'stop' || motor.speed === this.dcMotorPowerRatios[position]) {
+            return;
+        }
+        motor.speed = this.dcMotorPowerRatios[position];
+        this.emitState();
     }
 
     getMotorSpeed(position) {

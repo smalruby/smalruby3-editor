@@ -4,14 +4,14 @@
  * 練習用の基板（studuino-mode-practice.js）と同じ名前のメソッドを持ち、PART_HANDLERS から呼ばれる。
  * 命令はいまのファームウェアのコマンドに変える（ポートの番号は firmware-ports.js）。
  *
- * - ポートは入出力の設定（getStuduinoSettings）で割り当てたものだけを動かす。割り当てていないポートや、
+ * - ポートは通常モードの決まったポート（getActiveStuduinoSettings）にあるものだけを動かす。割り当てていないポートや、
  *   別の部品を割り当てたポートへの命令は何もしない（練習用の基板と同じ）。
- * - 値は Studuino IR と同じ範囲に収めてから四捨五入する。DC モーターの速さはライブラリの 0〜255 で、
- *   ファームウェアの dc_motor_power（!42）にそのまま送る（通常のブロックの % とは別。docs の「速さの単位」）。
+ * - 値は Studuino IR と同じ範囲に収めてから四捨五入する。DC モーターの速さは通常のブロックと同じ % で、
+ *   ファームウェアの dc_motor_power（!42）には 0〜255 に変えて送る（speedToPower。docs の「速さの単位」）。
  * - ファームウェアにコマンドが無いもの（ブザー・温度センサー）は何もしない（値は 0）。
  *   ボタン（基板の十字ボタン）はタッチセンサーと同じコマンド（!61。0 = 押した）で読む。
  */
-const { getStuduinoSettings } = require('./studuino-settings');
+const { getActiveStuduinoSettings } = require('./studuino-settings');
 const {
     SERVO_PIN_BY_PORT,
     DC_MOTOR_PIN_BY_PORT,
@@ -21,7 +21,7 @@ const {
     BRAKE,
     COAST,
 } = require('./firmware-ports');
-const { clampRound, DC_MOTOR_SPEED_RANGE, SERVO_RANGE, DEFAULT_SERVO_DEGREE } = require('./studuino-mode-practice');
+const { clampRound, speedToPower, SERVO_RANGE, DEFAULT_SERVO_DEGREE } = require('./studuino-mode-practice');
 
 const DC_MOTOR_VALUE = Object.freeze({ normal: NORMAL, reverse: REVERSE, brake: BRAKE, coast: COAST });
 
@@ -73,7 +73,7 @@ class StuduinoPartsDevice {
      * @returns {boolean} そのポートにその部品を割り当てたか
      */
     hasPart(port, part) {
-        return getStuduinoSettings(this.runtime).ports[port] === part;
+        return getActiveStuduinoSettings(this.runtime).ports[port] === part;
     }
 
     /**
@@ -88,7 +88,7 @@ class StuduinoPartsDevice {
 
     dcMotorSpeed(port, speed) {
         if (!this.hasPart(port, 'dc_motor')) return Promise.resolve();
-        return this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], clampRound(speed, DC_MOTOR_SPEED_RANGE));
+        return this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], speedToPower(speed));
     }
 
     dcMotorControl(port, value) {

@@ -83,7 +83,7 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
                 makeStuduinoState({
                     ports: [
                         { port: 'D9', part: 'servo_motor', degree: 30 },
-                        { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 200 },
+                        { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 80 },
                         { port: 'A0', part: 'led', on: true },
                         { port: 'A1', part: 'buzzer', on: true, pitch: 440 },
                     ],
@@ -92,7 +92,7 @@ describe('StuduinoRightColumn: the practice board of the Studuino mode', () => {
             );
         });
         expect(screen.getByTestId('studuino-mode-practice-board-part-A0')).toHaveAttribute('data-state', 'on');
-        expect(screen.getByTestId('studuino-mode-practice-board-part-M1')).toHaveTextContent('forward, speed 200');
+        expect(screen.getByTestId('studuino-mode-practice-board-part-M1')).toHaveTextContent('forward, speed 80%');
         expect(screen.getByTestId('studuino-mode-practice-board-part-D9')).toHaveTextContent('30° (reserved 120°)');
         expect(screen.getByTestId('studuino-mode-practice-board-part-A1')).toHaveTextContent('playing 440 Hz');
     });
