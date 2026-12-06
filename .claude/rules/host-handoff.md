@@ -30,7 +30,7 @@
 - コンテナには AWS の認証を置かない（`aws sso login` をしない）。Bot の鍵は取られることを受け入れ、そのかわりすぐに替えられるようにする。
   乗っ取りを疑わなくても、Bot の鍵は定期的に替える（目安は 90 日ごと。読むだけの PAT の期限と同じ日）。
 - 終わったら、コンテナを作り直す（`devpod delete` → `bin/devpod-up-checked`。中に仕込まれたものを残さない）。
-- ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.husky/`・`.claude/settings.json`・`bin/` を、
+- ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.githooks/`・`.husky/`・`.claude/settings.json`・`bin/` を、
   ホスト用の clone の origin/develop と比べる。
 
 ## コンテナとホストの役割（2026-12-04 に人間と決めた）
@@ -47,7 +47,7 @@
 
 コンテナと共有している checkout（ホストの `path/to/smalruby3-editor`。コンテナでは `/app`）は、
 コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
-書きかえられた hooks（`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
+書きかえられた hooks（`.githooks/`・`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
 **ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
 
 | 置き場（ホスト） | 使いかた |

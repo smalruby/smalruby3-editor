@@ -190,6 +190,38 @@ costumes.json から削除する。
 
 ---
 
+### コミットのフック（`.husky/`・`.githooks/`・`commitlint.config.js`）
+
+Smalruby は upstream の husky を使わず、`.githooks/`（`core.hooksPath=.githooks`）のフックを node だけで動かす。
+upstream の husky 一式は、取りこむたびにぶつからないよう**残して使っていない**。
+
+| ファイル | upstream | 扱い |
+|---|---|---|
+| `package.json` の `"prepare": "husky install"`・`husky`・`@commitlint/cli`・`@commitlint/config-conventional` | ある | upstream のまま受け入れる。Smalruby はこの行を変えていない。コンテナは `HUSKY=0`（`.devcontainer/compose.yml`）で `husky install` を飛ばす |
+| `.husky/commit-msg`・`.husky/.gitattributes` | ある | upstream のまま受け入れる（使っていない） |
+| `.husky/pre-commit` | 無い | **Smalruby の中継**（`.githooks/pre-commit` を呼ぶだけ）。`core.hooksPath` が `.husky` に戻っても pre-commit の検査が抜けないようにしている。upstream が同じ名前で足したら、中継を残して upstream の中身を `.githooks/pre-commit` へ移すかを考える |
+| `commitlint.config.js` | ある | upstream の行はそのまま。Smalruby の Dependabot の除外は、`// === Smalruby: Start of Dependabot commit ignore ===` / `End` のマーカーの中で `ignores` に `push` している |
+| `AGENTS.md` | ある | upstream の行はそのまま。husky に触れた upstream の文の後ろに、`<!-- === Smalruby: Start of commit hooks without husky === -->` / `End` のマーカーで囲んだ注記を足している |
+| `.githooks/*`・`scripts/check-commit-msg.mjs`・`scripts/githooks.test.mjs` | 無い | Smalruby だけ |
+
+**CI の commitlint**: `.github/workflows/commitlint.yml` の `wagoid/commitlint-github-action`（v6.2.1）は、
+自分の中の commitlint 19.1.0（`@commitlint/config-conventional` 19.1.0。`header-trim` がある）で検査する。
+設定は `./commitlint.config.mjs` を探し、無いので素の `config-conventional` を使う（`commitlint.config.js` は読まない）。
+ルートの node_modules の commitlint（upstream の依存。17.8.1）とは版が違う。
+
+**次が変わったら、`scripts/check-commit-msg.mjs` も合わせる**（フックはこのスクリプトで検査し、CI は本物の commitlint で検査するので、ずれると「手元で通って CI で落ちる」になる）:
+
+- `wagoid/commitlint-github-action` の版（Dependabot が上げる。中の `@commitlint/config-conventional` の決まり・既定の除外・parser の設定）
+- `commitlint.config.js` の `extends`・`rules`（`ignores` はスクリプトが直接読むので合わせなくてよい）
+- `.husky/commit-msg` の中身（検査のしかたを変えたとき）
+- ルートの `@commitlint/*` の版
+
+合わせたかは `node --test scripts/check-commit-msg.test.mjs` で確かめる。node_modules に commitlint があれば、
+本物の commitlint と同じ判定になるかを比べるテストも走る（比べる相手はルートの node_modules の版。
+その版に無い決まり（`header-trim` など）は比べない）。
+
+---
+
 ## Unexpected Conflicts
 
 上記以外のファイルでコンフリクトが発生した場合:
