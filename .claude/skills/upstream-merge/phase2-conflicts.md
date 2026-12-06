@@ -190,6 +190,30 @@ costumes.json から削除する。
 
 ---
 
+### コミットのフック（`.husky/`・`.githooks/`・`commitlint.config.js`）
+
+Smalruby は upstream の husky を使わず、`.githooks/`（`core.hooksPath=.githooks`）のフックを node だけで動かす。
+upstream の husky 一式は、取りこむたびにぶつからないよう**残して使っていない**。
+
+| ファイル | upstream | 扱い |
+|---|---|---|
+| `package.json` の `"prepare": "husky install"`・`husky`・`@commitlint/cli`・`@commitlint/config-conventional` | ある | upstream のまま受け入れる。Smalruby はこの行を変えていない。コンテナは `HUSKY=0`（`.devcontainer/compose.yml`）で `husky install` を飛ばす |
+| `.husky/commit-msg`・`.husky/.gitattributes` | ある | upstream のまま受け入れる（使っていない） |
+| `.husky/pre-commit` | 無い | **Smalruby の中継**（`.githooks/pre-commit` を呼ぶだけ）。`core.hooksPath` が `.husky` に戻っても pre-commit の検査が抜けないようにしている。upstream が同じ名前で足したら、中継を残して upstream の中身を `.githooks/pre-commit` へ移すかを考える |
+| `commitlint.config.js` | ある | upstream の行はそのまま。Smalruby の Dependabot の除外は、`// === Smalruby: Start of Dependabot commit ignore ===` / `End` のマーカーの中で `ignores` に `push` している |
+| `.githooks/*`・`scripts/check-commit-msg.mjs`・`scripts/githooks.test.mjs` | 無い | Smalruby だけ |
+
+**upstream が次を変えたら、`scripts/check-commit-msg.mjs` も合わせる**（フックはこのスクリプトで検査し、CI は本物の commitlint で検査するので、ずれると「手元で通って CI で落ちる」になる）:
+
+- `commitlint.config.js` の `extends`・`rules`（`ignores` はスクリプトが直接読むので合わせなくてよい）
+- `.husky/commit-msg` の中身（検査のしかたを変えたとき）
+- `@commitlint/*` の版（`@commitlint/config-conventional` の決まり・既定の除外・parser の設定）
+
+合わせたかは `node --test scripts/check-commit-msg.test.mjs` で確かめる。node_modules に commitlint があれば、
+本物の commitlint と同じ判定になるかを比べるテストも走る（版を上げてずれたら、ここで落ちる）。
+
+---
+
 ## Unexpected Conflicts
 
 上記以外のファイルでコンフリクトが発生した場合:

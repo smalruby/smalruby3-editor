@@ -126,6 +126,15 @@ fi
 GIT_COMMON_ABS=$(cd "${GIT_COMMON_DIR}" && pwd)
 GIT_DIR_ABS=$(cd "${GIT_DIR}" && pwd)
 
+# コミットのフックは .githooks/ にある (node だけで動く。husky も node_modules も要らない)。
+# core.hooksPath は main と全 worktree の共有の設定なので、値が違うときだけ書く。
+# npm install の prepare (`husky install`) が .husky に戻さないよう、compose.yml で HUSKY=0 にしている。
+current_hooks_path=$(git config --get core.hooksPath || true)
+if [[ "${current_hooks_path}" != ".githooks" ]]; then
+    git config core.hooksPath .githooks
+    echo "post-create: core.hooksPath=.githooks (was: ${current_hooks_path:-<unset>})"
+fi
+
 if [[ "${GIT_COMMON_ABS}" == "${GIT_DIR_ABS}" ]]; then
     echo "post-create: main checkout detected, no worktree setup needed"
     exit 0
