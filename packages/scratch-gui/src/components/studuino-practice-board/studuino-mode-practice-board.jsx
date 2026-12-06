@@ -101,19 +101,9 @@ const messages = defineMessages({
         description: 'DC motor state: turning backward ({speed} = 0-255, the value of the speed block)',
         defaultMessage: 'backward, speed {speed}',
     },
-    motorBrake: {
-        id: 'gui.studuinoModePracticeBoard.motorBrake',
-        description: 'DC motor state: stopped with the brake',
-        defaultMessage: 'stopped (brake)',
-    },
-    motorCoast: {
-        id: 'gui.studuinoModePracticeBoard.motorCoast',
-        description: 'DC motor state: stopped by coasting',
-        defaultMessage: 'stopped (coast)',
-    },
     motorStop: {
         id: 'gui.studuinoModePracticeBoard.motorStop',
-        description: 'DC motor state: not turned yet',
+        description: 'DC motor state: stopped (not turned yet, braked or coasting)',
         defaultMessage: 'stopped',
     },
     servoDegree: {
@@ -165,8 +155,9 @@ const outputView = (intl, item, reservations) => {
             const message = {
                 normal: messages.motorNormal,
                 reverse: messages.motorReverse,
-                brake: messages.motorBrake,
-                coast: messages.motorCoast,
+                // 止め方（ブレーキ / 惰性）は文に出さない。板の幅で部品名と重なるため（#3091）
+                brake: messages.motorStop,
+                coast: messages.motorStop,
                 stop: messages.motorStop,
             }[direction];
             // ブレーキ・空転・停止は、通常の基板と同じ停止の絵（四角）
