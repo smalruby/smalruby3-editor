@@ -224,6 +224,7 @@
 ![上の帯（1280・ライト）](./screenshots/monitor-topline-1280-light.png)
 ![上の帯（1470・ダーク）](./screenshots/monitor-topline-1470-dark.png)
 ![worker の札から開く並列の上限の窓](./screenshots/monitor-topline-limit-pop-dark.png)
+![「残API」の札から開く使いかたの窓](./screenshots/monitor-topline-api-pop-light.png)
 
 ## 7. 並べ方 D
 
