@@ -1,12 +1,13 @@
-// Studuino モードの練習用の基板のパネル（#2355・S16）。通常モードのパネル（studuino-practice-board.jsx）と同じ場所・
-// 同じ見た目で、入出力の設定で割り当てた部品だけを出す。
+// Studuino モードの練習用の基板（#2355・S16）。入出力の設定で割り当てた部品だけを出す。
+// 右の列の高さいっぱいに、ステージとスプライトの一覧の代わりに出す（#3103・components/studuino-right-column/）。
+//   - 1 列: センサー（入力）の段の下に、仕事を行う部分（出力）の段（同意したモックアップ）。
 //   - センサー: 光・音・赤外線センサー（フォトリフレクタ）・温度はスライダー（0〜1023）、タッチセンサー・ボタンは押しているあいだ
 //     「押した」になるボタン。
 //   - 仕事を行う部分: LED のオン/オフ、DC モーターの向きと速さ（ライブラリの 0〜255）、サーボの角度（と予約の角度）、
 //     ブザーの音の高さ。
 //   - 緑の旗で、旗のスクリプトをブラウザで動かして試す（Studuino への書きこみは旗の右のボタン・#3097）。
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useId, useRef } from 'react';
+import React, { useCallback, useId } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { partMessages } from '../studuino-port-settings-modal/studuino-port-settings-modal.jsx';
 import styles from './studuino-practice-board.css';
@@ -23,24 +24,25 @@ import {
 const messages = defineMessages({
     title: {
         id: 'gui.studuinoModePracticeBoard.title',
-        // 通常モードのパネル（「練習用の基板」）と同じ言い方にそろえ、1 行に収める
-        description: 'Title of the practice board panel in the Studuino mode (keep it short: one line in the panel)',
-        defaultMessage: 'Practice board',
+        description:
+            'Title of the practice board in the right column in the Studuino mode, in place of the stage ' +
+            '(keep it short: one line)',
+        defaultMessage: 'Board (Studuino mode)',
+    },
+    lead: {
+        id: 'gui.studuinoModePracticeBoard.lead',
+        description: 'Line under the title of the practice board of the Studuino mode: how to try the program',
+        defaultMessage: 'Press the green flag to try it on this board.',
+    },
+    footer: {
+        id: 'gui.studuinoModePracticeBoard.footer',
+        description: 'Line at the bottom of the practice board of the Studuino mode: how to run it on the real board',
+        defaultMessage: 'Write it to the Studuino to run it on the real board.',
     },
     empty: {
         id: 'gui.studuinoModePracticeBoard.empty',
         description: 'Shown in the practice board panel of the Studuino mode when no part is assigned to a port',
         defaultMessage: 'Choose parts in the port settings to show them here.',
-    },
-    close: {
-        id: 'gui.studuinoModePracticeBoard.close',
-        description: 'Accessible name of the button that folds the practice board panel of the Studuino mode',
-        defaultMessage: 'Fold the practice board',
-    },
-    open: {
-        id: 'gui.studuinoModePracticeBoard.open',
-        description: 'Button that opens the folded practice board panel of the Studuino mode',
-        defaultMessage: 'Practice board',
     },
     sensorsHeading: {
         id: 'gui.studuinoModePracticeBoard.sensorsHeading',
@@ -236,39 +238,13 @@ PressButton.propTypes = {
     pressed: PropTypes.bool.isRequired,
 };
 
-const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen, open, position = null }) => {
+const StuduinoModePracticeBoard = ({ boardState, onInputChange }) => {
     const intl = useIntl();
     const idPrefix = useId();
-    const openButtonRef = useRef(null);
-    const panelRef = useRef(null);
-    const wasOpenRef = useRef(open);
-    // 開く・たたむでボタンが消えてフォーカスが body に落ちないように、もう片方のボタンへ移す（最初の描画では動かさない）
-    useEffect(() => {
-        if (wasOpenRef.current === open) return;
-        wasOpenRef.current = open;
-        const target = open ? panelRef.current && panelRef.current.querySelector('button') : openButtonRef.current;
-        if (target) target.focus();
-    }, [open]);
     const handleSlider = useCallback(
         (e) => onInputChange(e.target.dataset.port, Number(e.target.value)),
         [onInputChange],
     );
-
-    if (!open) {
-        return (
-            <button
-                className={styles.open}
-                data-mode="studuino"
-                data-testid="studuino-mode-practice-board-open"
-                onClick={onOpen}
-                ref={openButtonRef}
-                style={position || {}}
-                type="button"
-            >
-                {intl.formatMessage(messages.open)}
-            </button>
-        );
-    }
 
     const ports = boardState.ports || [];
     const reservations = boardState.reservations || {};
@@ -283,26 +259,15 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
     return (
         <section
             aria-label={title}
-            className={styles.panel}
+            className={styles.columnPanel}
             data-mode="studuino"
             data-testid="studuino-mode-practice-board"
-            ref={panelRef}
-            style={position || {}}
         >
-            <div className={styles.header}>
-                <span className={styles.title}>{title}</span>
-                <button
-                    aria-label={intl.formatMessage(messages.close)}
-                    className={styles.close}
-                    data-testid="studuino-mode-practice-board-close"
-                    onClick={onClose}
-                    title={intl.formatMessage(messages.close)}
-                    type="button"
-                >
-                    {'−'}
-                </button>
+            <div className={styles.columnHeader}>
+                <h2 className={styles.columnTitle}>{title}</h2>
+                <p className={styles.columnLead}>{intl.formatMessage(messages.lead)}</p>
             </div>
-            <div className={`${styles.body} ${styles.scroll}`}>
+            <div className={`${styles.body} ${styles.columnBody}`}>
                 {ports.length === 0 ? (
                     <p className={styles.note} data-testid="studuino-mode-practice-board-empty">
                         {intl.formatMessage(messages.empty)}
@@ -406,6 +371,9 @@ const StuduinoModePracticeBoard = ({ boardState, onClose, onInputChange, onOpen,
                     </>
                 ) : null}
             </div>
+            <p className={styles.columnFooter} data-testid="studuino-mode-practice-board-footer">
+                {intl.formatMessage(messages.footer)}
+            </p>
         </section>
     );
 };
@@ -416,12 +384,8 @@ StuduinoModePracticeBoard.propTypes = {
         ports: PropTypes.arrayOf(PropTypes.object),
         reservations: PropTypes.object,
     }).isRequired,
-    onClose: PropTypes.func.isRequired,
     // センサーのスライダー・ボタン（ポート・値。ボタンは押したか）
     onInputChange: PropTypes.func.isRequired,
-    onOpen: PropTypes.func.isRequired,
-    open: PropTypes.bool.isRequired,
-    position: PropTypes.shape({ top: PropTypes.number, right: PropTypes.number }),
 };
 
 export default StuduinoModePracticeBoard;

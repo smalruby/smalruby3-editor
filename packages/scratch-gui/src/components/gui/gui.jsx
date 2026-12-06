@@ -133,6 +133,9 @@ import {ModalFocusProvider} from '../../contexts/modal-focus-context.jsx';
 // === Smalruby: Start of Japanese right column ===
 import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.jsx';
 // === Smalruby: End of Japanese right column ===
+// === Smalruby: Start of studuino practice board in the right column ===
+import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
+// === Smalruby: End of studuino practice board in the right column ===
 // === Smalruby: Start of feedback form URL ===
 import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
 // === Smalruby: End of feedback form URL ===
@@ -1080,6 +1083,9 @@ const GUIComponent = props => {
                                 stageSize={stageSize}
                             >
                                 {/* === Smalruby: End of Japanese right column === */}
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                <StuduinoRightColumn stageSize={stageSize}>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
                                 <Box
                                     className={styles.targetWrapper}
                                     role="region"
@@ -1093,6 +1099,9 @@ const GUIComponent = props => {
                                         onNewBackdropClick={onNewLibraryBackdropClick}
                                     />
                                 </Box>
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                </StuduinoRightColumn>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
                                 {/* === Smalruby: Start of Japanese right column === */}
                             </JapaneseRightColumn>
                             {/* === Smalruby: End of Japanese right column === */}
