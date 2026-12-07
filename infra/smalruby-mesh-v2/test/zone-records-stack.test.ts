@@ -85,6 +85,13 @@ describe('MeshV2Stack のゾーンのレコード', () => {
     });
   });
 
+  test('証明書のカスタムリソースを消しても証明書は残す（RETAIN）', () => {
+    synth().hasResourceProperties('AWS::CloudFormation::CustomResource', {
+      DomainName: 'stg.graphql.api.smalruby.app',
+      RemovalPolicy: 'retain',
+    });
+  });
+
   test('証明書の検証 CNAME を、証明書のある us-east-1 で読んで書く（段 1 の論理 ID のまま）', () => {
     const template = synth();
     const calls = Object.values(template.findResources('Custom::AWS'));

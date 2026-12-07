@@ -59,11 +59,16 @@ export class MeshV2Stack extends cdk.Stack {
         domainName: apiBaseDomain,
       });
 
-      certificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
+      const dnsValidatedCertificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
         domainName: customDomain,
         hostedZone: certificateZone,
         region: certificateRegion,
       });
+      // カスタムリソースを消しても証明書は消さない（R9 の B2 の 1 回目・#2011）。次の変更で証明書を
+      // ARN で読みこむ形に替えてカスタムリソースを外すので、その前に RETAIN を出しておく。
+      // カスタムリソースの更新は RemovalPolicy の変化では証明書を作り直さない（ARN は変わらない）。
+      dnsValidatedCertificate.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
+      certificate = dnsValidatedCertificate;
 
       domainOptions = {
         certificate,
