@@ -512,25 +512,37 @@ const findListItems = (snapshot, name) => {
 
 // `wrongAnswers`: リストの項目が全部、まちがえた問題のもの（「にがて」にまちがえた県だけを入れた・#2849）。
 // 項目は問いのリスト（`questions`）の何番目かを探し、答えのリスト（`answers`）の同じ番目を正しい答えにする。
-// その項目の名前を含む問いへの、いちばん新しい答えが正しい答えとちがえば、まちがえた問題とみなす
+// その項目の名前を含む問い（含む名前がいくつもあれば、いちばん長い名前のもの）への、いちばん新しい答えが正しい答えとちがえば、まちがえた問題とみなす
 // （比べ方は Scratch の「=」と同じ。問いの文に項目の名前を入れて聞くプログラムを前提にする）
 const itemsAnsweredWrong = (spec, facts, snapshot, items) => {
     const questions = findListItems(snapshot, spec.questions);
     const answers = findListItems(snapshot, spec.answers);
     if (!questions || !answers) return false;
-    const log = (facts && facts.answerLog) || [];
+    const names = questions.map((question) => String(question).toLowerCase());
+    // 問いの文が、問いのリストのどの項目のものか（文に含まれる名前のうち、いちばん長いもの。「京都」と「東京都」の
+    // ように、名前が別の名前に含まれるときに取りちがえない）。どれも含まなければ -1
+    const subjectOf = (text) => {
+        const lower = String(text).toLowerCase();
+        let subject = -1;
+        names.forEach((name, i) => {
+            if (name !== '' && lower.includes(name) && (subject < 0 || name.length > names[subject].length)) {
+                subject = i;
+            }
+        });
+        return subject;
+    };
+    const log = ((facts && facts.answerLog) || [])
+        .filter((entry) => !isUnset(entry.question))
+        .map((entry) => ({ subject: subjectOf(entry.question), answer: entry.answer }));
     return items.every((item) => {
         const index = questions.findIndex((question) => compareValues(question, item) === 0);
         if (index < 0 || index >= answers.length) return false;
-        const name = String(item).toLowerCase();
-        let latest = null;
         for (let i = log.length - 1; i >= 0; i -= 1) {
-            if (!isUnset(log[i].question) && String(log[i].question).toLowerCase().includes(name)) {
-                latest = log[i];
-                break;
+            if (log[i].subject >= 0 && compareValues(questions[log[i].subject], item) === 0) {
+                return compareValues(log[i].answer, answers[index]) !== 0;
             }
         }
-        return latest !== null && compareValues(latest.answer, answers[index]) !== 0;
+        return false;
     });
 };
 

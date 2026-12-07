@@ -569,6 +569,26 @@ describe('result conditions on the snapshot', () => {
             expect(satisfied(goal, facts, lists(['北海道']))).toBe(false);
         });
 
+        test('does not take a question about a longer name for a name inside it', () => {
+            const facts = createFacts();
+            const kyoto = (weak) =>
+                snapshot({
+                    variables: [
+                        { name: '県名', type: 'list', value: ['京都', '東京都'], isStage: false },
+                        { name: '地方', type: 'list', value: ['近畿', '関東'], isStage: false },
+                        { name: 'にがて', type: 'list', value: weak, isStage: false },
+                    ],
+                });
+            ask(facts, '京都府は何地方？', '関東');
+            // the question about 東京都 contains 京都 too, and its answer 近畿 is right for 京都
+            ask(facts, '東京都は何地方？', '近畿');
+            expect(satisfied(goal, facts, kyoto(['京都']))).toBe(true);
+            expect(satisfied(goal, facts, kyoto(['京都', '東京都']))).toBe(true);
+            ask(facts, '東京都は何地方？', '関東');
+            expect(satisfied(goal, facts, kyoto(['東京都']))).toBe(false);
+            expect(satisfied(goal, facts, kyoto(['京都']))).toBe(true);
+        });
+
         test('validateGoal checks the shape of wrongAnswers', () => {
             expect(validateGoal(goal)).toEqual([]);
             expect(validateGoal([{ type: 'list', name: 'a', wrongAnswers: { questions: 'q' } }])).toEqual([
