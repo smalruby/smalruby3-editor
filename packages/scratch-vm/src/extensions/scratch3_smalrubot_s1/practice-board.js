@@ -64,19 +64,35 @@ class StuduinoPracticeBoard {
         if (runtime && typeof runtime.on === 'function') {
             // A project read in replaces the settings without STUDUINO_SETTINGS_CHANGED: the extension stays
             // loaded across projects, so read them again then too.
-            const sync = () => this.syncLayout();
-            runtime.on(STUDUINO_SETTINGS_CHANGED, sync);
-            runtime.on('PROJECT_LOADED', sync);
+            runtime.on(STUDUINO_SETTINGS_CHANGED, () => this.syncLayout());
+            runtime.on('PROJECT_LOADED', () => this.resetForNewProject());
         }
     }
 
     /**
      * Read the port settings again and send the state when the ports changed.
+     * @returns {boolean} - true when the ports changed (the state was sent).
      */
     syncLayout() {
         const before = JSON.stringify(this.layout);
         this.applyLayout();
-        if (JSON.stringify(this.layout) !== before) {
+        if (JSON.stringify(this.layout) === before) {
+            return false;
+        }
+        this.emitState();
+        return true;
+    }
+
+    /**
+     * A project was read in (also "File > New"): put the servo back to its first angle and calibration, and
+     * read the port settings again. Loading a project stops all (PROJECT_STOP_ALL), which turns off the LEDs
+     * and stops the motors, but stopAll keeps the servo's angle, as the real board does. The green flag
+     * (PROJECT_START) keeps it too (#3159).
+     */
+    resetForNewProject() {
+        const servoChanged = this.servo.degree !== DEFAULT_ARM_DEGREE || this.servo.calibration !== 0;
+        this.servo = { degree: DEFAULT_ARM_DEGREE, calibration: 0 };
+        if (!this.syncLayout() && servoChanged) {
             this.emitState();
         }
     }

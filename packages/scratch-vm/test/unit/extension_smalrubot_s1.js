@@ -810,6 +810,32 @@ test('Smalrubot S1 Blocks', (t) => {
         st.end();
     });
 
+    t.test('practice board: loading a project (a new one) puts the servo back, the green flag does not', (st) => {
+        const runtime = createRecordingRuntime();
+        const handlers = {};
+        runtime.on = (event, handler) => {
+            (handlers[event] = handlers[event] || []).push(handler);
+        };
+        const blocks = new SmalrubotS1Blocks(runtime);
+        const fire = (event) => (handlers[event] || []).forEach((handler) => handler());
+        return blocks.practiceBoard
+            .bendArm(30)
+            .then(() => blocks.practiceBoard.setArmCalibration(10))
+            .then(() => {
+                fire('PROJECT_START');
+                st.same(blocks.getPracticeBoardState().servo, { D10: { degree: 30, calibration: 10 } }, 'flag');
+                runtime.events.length = 0;
+                fire('PROJECT_LOADED');
+                st.same(blocks.getPracticeBoardState().servo, { D10: { degree: 90, calibration: 0 } });
+                st.equal(blocks.practiceBoard.armDegree, 90, 'bendArm starts from the initial angle');
+                st.ok(
+                    runtime.events.some(([event]) => event === PRACTICE_EVENT),
+                    'the state is sent',
+                );
+                st.end();
+            });
+    });
+
     t.test('practice board: LEDs turn on and off', (st) => {
         const runtime = createRecordingRuntime();
         const blocks = new SmalrubotS1Blocks(runtime);
