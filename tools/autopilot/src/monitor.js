@@ -2353,14 +2353,15 @@ async function doForYou(issue, btn) {
 // 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
 // どちらも後ろで続け、済んだらトースト。同じ EPIC のマージと「EPIC を閉じる」が重なったときは、
 // daemon が Issue ごとの inFlight で 409 を返して断る（release-check-http.js）
+// 閉じきれなかったときも 200 で返り、daemon は失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
 const epicMergedMessage = (n, j) => (j.closed
   ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
-  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true });
+  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true, list: false });
 async function mergeEpic(w, btn) {
   await runOp({ op: 'release-check/merge', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: { confirmOffHours: true },
     accepted: 'EPIC #' + w.issue + ' のマージを受け付けました',
-    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
-    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
+    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return null; },
+    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return null; },
     err: (m) => 'EPIC #' + w.issue + ' をマージできませんでした: ' + m });
   await refresh();
 }
@@ -2387,9 +2388,11 @@ async function delegateMany(w, btn) {
       const jobs = [];
       const res = await delegateTargets(w.targets, async (n) => {
         // 子ごとの送信は runOp の外で失敗を受けるので、daemon に届かなかった失敗は runOp と同じく
-        // 「daemon とつながりません」にし、このページの失敗の一覧に足す（#3027）
+        // 「daemon とつながりません」にし、このページの失敗の一覧に足す（#3027）。合言葉が古い（403）も
+        // daemon が記録しないので、runOp の catch と同じく一覧に足す（design-system.md 11 節・#3202）
         const j = await opPost(opUrl('delegate', { background: true, issue: n }), { issue: n }).catch((e) => {
           const noResp = noResponseFailure(e);
+          if (e && e.status === 403) addLocalFailure('delegate', n, 403, (e && e.message) || String(e));
           if (!noResp) throw e;
           addLocalFailure('delegate', n, 0, noResp.detail);
           throw new Error(noResp.message);
