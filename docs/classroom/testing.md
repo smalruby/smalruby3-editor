@@ -497,6 +497,22 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-create-menu` | button | ［＋ 作成 ▾］（主ボタン）。開いた一覧は `classroom-board-create-menu-list`（`role="menu"`） |
 | `classroom-board-create` | button (menuitem) | 作成メニューの「課題」（課題の作成画面へ） |
 | `classroom-board-create-lesson` | button (menuitem) | 作成メニューの「レッスン」（「課題」のすぐ下。同じ作成画面へ。作ると説明タブでレッスン欄が開き、最初のコースの最初のレッスンが選ばれる） |
+| `classroom-board-create-standard` | button (menuitem) | 作成メニューの「📘 標準課題」（「レッスン」のすぐ下・#3036）。「標準課題から作成」のサブ画面を開く |
+| `classroom-standard-view` | form | 「標準課題から作成」のサブ画面 |
+| `classroom-standard-school` | select | 学校の種類の絞り込み |
+| `classroom-standard-list` | div | 単元と時間の一覧（この枠だけスクロール） |
+| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行） |
+| `classroom-standard-series-check-{seriesId}` | checkbox | 単元をまとめて選ぶ（一部だけ選ぶと indeterminate） |
+| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す |
+| `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |
+| `classroom-standard-detail` | section | 右の中身 |
+| `classroom-standard-detail-goal` / `-lesson` / `-files` / `-version` | dd / ul / p | 中身のめあて・レッスン・資料（「先生だけ」「生徒にも見せる」の札）・残す版 |
+| `classroom-standard-summary` | span | 下の行の説明（何件を作るか） |
+| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］ |
+| `classroom-standard-error` | p | 標準課題を読み込めなかった |
+| `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
+| `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 N 時間め」（標準課題から作った課題だけ） |
+| `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
 | `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
 | `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
 | `classroom-board-empty` | p | ボードの空メッセージ |

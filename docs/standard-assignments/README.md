@@ -72,7 +72,7 @@ assignments/
 
 `series.json` は `id` / `version` / `title` / `description` / `hours`（単元の時間数）/ `assignments`（課題の ID の並び）/ `files`（評価規準など。無ければ空の配列）を持つ。
 
-課題テンプレート（クラス管理で標準課題から課題を作る機能）は、これらの JSON を読む形にする（まだ無い）。
+クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、これらの JSON を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。
 
 ## 公開のしかた
 

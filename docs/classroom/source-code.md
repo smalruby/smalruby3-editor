@@ -105,6 +105,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-assignment-goal.js ← ゴールのカードの数（N・★ M・レッスン。課題の帯と同じ数え方・純粋）
 │   │   │   ├── classroom-read-wait.js ← 参加した直後に始めるボタンを待たせる秒（文字数で 2〜5 秒・純粋）
 │   │   │   ├── classroom-lesson-settings.js ← 課題のレッスンの設定の純粋ロジック（下書き ↔ API の lesson・完了の条件・採点の点）
+│   │   │   ├── classroom-standard-assignments.js ← 標準課題（assignments/）を読み、選んだものを単元の順に並べ、課題の内容（ページ・レッスン・standardSource）に変える純粋ロジック（#3036）
 │   │   │   ├── classroom-lesson-progress.js ← 先生の進み具合の純粋ロジック（座席の色・表の記号・できた人・並べ方・CSV）
 │   │   │   ├── classroom-lesson-summary.js ← パネル・席の詳細・［授業］の行・採点・提出状況.csv のレッスンの要約（純粋ロジック）
 │   │   │   ├── classroom-class-color.js ← クラスの色（帯）を先生のクラスの作成日の順から選ぶ純粋関数
@@ -268,6 +269,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `classroom-modal/teacher-view-layout.jsx` | `TeacherScreen`（いまいる所を持つトップレベル画面）と `TeacherSubView`（パネル内サブ画面。`as="form"` で `<form>` になる。`onClose` を渡すとタイトルが「✕ ＋ 見出し」の行になる）。タブの行 → タイトル → 説明 → エラー → 本文 → フッター の順を固定する。`breadcrumbs` は紫のヘッダーへ運ばれる（`teacher-breadcrumbs.jsx`） |
 | `classroom-modal/teacher-breadcrumbs.jsx` | `TeacherBreadcrumbs`（いまいる所「クラス管理 › クラス名 › 課題名」）。`BreadcrumbSlotContext` で渡されたヘッダーの要素へポータルで描く（無ければその場に描く）。いまの画面は太字で `aria-current="page"`、長い名前は「…」で切って `title` に全体。`breadcrumbMessages`（「クラス管理」・nav の名前） |
 | `classroom-modal/teacher-close-row.jsx` | `TeacherCloseRow`（1 つの物を編集する画面の本文の上の「✕ ＋ 見出し」の行）。✕ は `onClose`（行き先は画面ごと）、`unsaved` のときは先に行の中で「変更を破棄しますか？」［キャンセル］［破棄］を聞く。右端は `children`（課題詳細の参加コード・［課題を保存］）。`TeacherSubView` は `onClose` を渡すとタイトルをこの行にする。`closeRowMessages`（✕ の名前・確認の文） |
+| `classroom-modal/teacher-standard-assignments.jsx` | 「標準課題から作成」のサブ画面（#3036）。学校の種類の絞り込み・単元と時間の一覧（単元ごと・時間ごとのチェック）・右の中身・［作成］／［N 件を作成］。`index.json` と、選んだ課題の `assignment.json` を読み、［作成］で `buildStandardCreations` の結果を `onCreate` に渡す。作るのは `use-teacher-groups.js` の `handleCreateFromStandard`（課題を作り、`PUT /assignment` でページ・レッスン・`standardSource` を入れる） |
 | `classroom-modal/teacher-class-tabs.jsx` | `TeacherClassTabs`（クラスの中のタブ［ストリーム］［授業］［採点］と、tablist の外の［⚙ クラスの設定］）。クラスの画面と採点の画面で使う。`classTabMessages` |
 | `classroom-teacher-modal/teacher-header.jsx` | `TeacherHeader`（紫のヘッダー「← エディタに戻る｜いまいる所」＋ 右にベル・アバター）。いまいる所はポータルで運び込まれる要素（`slotRef`）。共有 `Modal` のヘッダーは隠す |
 | `classroom-modal/class-ai-settings.jsx` | クラス設定の「このクラスで使う AI」欄。「学校の生成AI に相談」（使わない / Gemini / ChatGPT / その他）とルビティー（トグル）の 2 行に、それぞれ生徒の画面に起こることを書く。生成AI を選ぶとその行の下に条件・必須の確認・URL を、ルビティーをオンにするとその行の下に条件・必須の確認を開く。下書きは親のクラス設定フォームが持ち、「保存」で変わった項目だけ送る |
