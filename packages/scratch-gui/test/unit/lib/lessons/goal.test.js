@@ -704,7 +704,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead',
+            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
@@ -1247,5 +1247,111 @@ describe('boardCommand and sensorRead: the Studuino commands and sensor reads (#
         expect(validateGoal([{ type: 'boardCommand', kind: 'buzzer' }])).toHaveLength(1);
         expect(validateGoal([{ type: 'boardCommand', kind: 'led', whenSensor: 'light' }])).toHaveLength(1);
         expect(validateGoal([{ type: 'sensorRead', value: { between: 1 } }])).toHaveLength(1);
+    });
+});
+
+describe('anyOf and a trigger with hat fields or a list of triggers (#2852)', () => {
+    const tilted = (direction) => ({ hat: 'microbitMore_whenTilted', fields: { DIRECTION: direction } });
+    const gesture = (name) => ({ hat: 'microbitMore_whenGesture', fields: { GESTURE: name } });
+    const left = [
+        { hat: 'microbitMore_whenTilted', fields: { DIRECTION: 'LEFT' } },
+        { hat: 'microbitMore_whenGesture', fields: { GESTURE: 'TILT_LEFT' } },
+    ];
+    const movesLeft = {
+        type: 'uses',
+        trigger: left,
+        blocks: [{ opcode: 'motion_changexby', args: { DX: { lt: 0 } } }],
+    };
+
+    test('trigger.fields: the hat field must match', () => {
+        const facts = createFacts();
+        run(facts, tilted('RIGHT'), [['motion_changexby', { DX: -10 }]]);
+        const goal = [{ type: 'uses', trigger: left[0], blocks: ['motion_changexby'] }];
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied(goal, facts)).toBe(true);
+    });
+
+    test('trigger.fields: a run without the field does not match', () => {
+        const facts = createFacts();
+        run(facts, { hat: 'microbitMore_whenTilted' }, [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([{ type: 'uses', trigger: left[0], blocks: ['motion_changexby'] }], facts)).toBe(false);
+    });
+
+    test('a list of triggers: any of them may start the script', () => {
+        const byGesture = createFacts();
+        run(byGesture, gesture('TILT_LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([movesLeft], byGesture)).toBe(true);
+        const byTilt = createFacts();
+        run(byTilt, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([movesLeft], byTilt)).toBe(true);
+        const other = createFacts();
+        run(other, gesture('SHAKE'), [['motion_changexby', { DX: -10 }]]);
+        run(other, flag, [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([movesLeft], other)).toBe(false);
+    });
+
+    test('anyOf: satisfied when every condition of one option is satisfied', () => {
+        const goal = [
+            {
+                type: 'anyOf',
+                options: [
+                    [{ type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['control_forever'] }],
+                    [movesLeft, { type: 'sprites', min: 2 }],
+                ],
+            },
+        ];
+        const facts = createFacts();
+        run(facts, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        // 2 つめの案は、スプライトが 2 つ要る
+        expect(satisfied(goal, facts)).toBe(false);
+        expect(satisfied(goal, facts, snapshot({ spriteCount: 2 }))).toBe(true);
+        const byFlag = createFacts();
+        run(byFlag, flag, [['control_forever', {}]]);
+        expect(satisfied(goal, byFlag)).toBe(true);
+        expect(satisfied(goal, createFacts())).toBe(false);
+    });
+
+    test('anyOf is combined with the other conditions of the goal (all of them)', () => {
+        const goal = [
+            { type: 'anyOf', options: [[movesLeft]] },
+            { type: 'sprites', min: 2 },
+        ];
+        const facts = createFacts();
+        run(facts, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied(goal, facts)).toBe(false);
+        expect(satisfied(goal, facts, snapshot({ spriteCount: 2 }))).toBe(true);
+    });
+
+    test('validateGoal checks anyOf, trigger lists and trigger.fields', () => {
+        expect(validateGoal([{ type: 'anyOf', options: [[movesLeft], [{ type: 'sprites', min: 2 }]] }])).toEqual([]);
+        expect(validateGoal([{ type: 'anyOf', options: [] }])).toEqual([
+            'goal[0]: anyOf.options must be a non-empty array of goals',
+        ]);
+        expect(validateGoal([{ type: 'anyOf', options: [[]] }])).toEqual([
+            'goal[0].options[0]: goal must be a non-empty array of conditions',
+        ]);
+        expect(validateGoal([{ type: 'anyOf', options: [[{ type: 'sprites', min: 0 }]] }])).toEqual([
+            'goal[0].options[0][0]: sprites.min must be a positive integer',
+        ]);
+        expect(validateGoal([{ type: 'anyOf', options: [[movesLeft]], not: true }])).toEqual([
+            'goal[0]: not is only for uses',
+        ]);
+        const uses = (trigger) => [{ type: 'uses', trigger, blocks: ['motion_changexby'] }];
+        expect(validateGoal(uses([]))).toEqual([
+            'goal[0]: trigger must be an object or a non-empty array of objects',
+        ]);
+        expect(validateGoal(uses([{ target: 'x' }]))).toEqual([
+            "goal[0].trigger[0]: trigger.target must be 'stage' or 'sprite'",
+        ]);
+        expect(validateGoal(uses({ hat: 'h', fields: 'LEFT' }))).toEqual([
+            'goal[0]: trigger.fields must be an object of matchers',
+        ]);
+        expect(validateGoal(uses({ hat: 'h', fields: { DIRECTION: { between: 1 } } }))).toEqual([
+            'goal[0]: trigger.fields.DIRECTION: invalid matcher',
+        ]);
+        expect(
+            validateGoal([{ type: 'said', text: 'a', trigger: [{ hat: 'h', fields: { DIRECTION: 'LEFT' } }] }]),
+        ).toEqual([]);
     });
 });

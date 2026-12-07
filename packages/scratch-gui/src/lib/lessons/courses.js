@@ -4679,6 +4679,11 @@ const MBIT_HEART = '0101011111111110111000100';
 // 1 と違う、どこか 1 マスでも光る模様（数として比べると 25 けたが丸まるので、文字の正規表現で見る）
 const MBIT_OWN_PICTURE = new RegExp(`^(?!${MBIT_HEART}$)[01]*1[01]*$`);
 const MBIT_FLAG = { hat: 'event_whenflagclicked' };
+// 左（右）に傾いたときのハット: 「[左] に傾いたとき」（DIRECTION）と、ジェスチャーの「[左に傾いた] とき」（GESTURE）
+const mbitTiltHats = (direction) => [
+    { hat: mbitOpcode('whenTilted'), fields: { DIRECTION: direction } },
+    { hat: MBIT_GESTURE, fields: { GESTURE: `TILT_${direction}` } },
+];
 // Ruby の display_pattern は 5 段の文字（1〜9 が光る・それ以外は消える）
 const mbitPattern = (matrix) =>
     `microbit.display_pattern(\n${matrix
@@ -4840,17 +4845,37 @@ const mbitLesson1 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('mbit-l1-tilt', 2),
-            // 傾きを調べるブロックと、x を減らす・増やすの両方（左にも右にも動いた）
+            // 傾きを調べるブロックと、x を減らす・増やすの両方（左にも右にも動いた）。パレットには傾いたときのハットも
+            // 出るので、「左に傾いたら x を減らす」「右に傾いたら x を増やす」をハットで作ってもよい（#2852）
             goal: [
                 {
-                    type: 'uses',
-                    trigger: MBIT_FLAG,
-                    together: true,
-                    blocks: [
-                        'control_forever',
-                        { opcode: MBIT_TILT },
-                        { opcode: 'motion_changexby', args: { DX: { lt: 0 } } },
-                        { opcode: 'motion_changexby', args: { DX: { gt: 0 } } },
+                    type: 'anyOf',
+                    options: [
+                        [
+                            {
+                                type: 'uses',
+                                trigger: MBIT_FLAG,
+                                together: true,
+                                blocks: [
+                                    'control_forever',
+                                    { opcode: MBIT_TILT },
+                                    { opcode: 'motion_changexby', args: { DX: { lt: 0 } } },
+                                    { opcode: 'motion_changexby', args: { DX: { gt: 0 } } },
+                                ],
+                            },
+                        ],
+                        [
+                            {
+                                type: 'uses',
+                                trigger: mbitTiltHats('LEFT'),
+                                blocks: [{ opcode: 'motion_changexby', args: { DX: { lt: 0 } } }],
+                            },
+                            {
+                                type: 'uses',
+                                trigger: mbitTiltHats('RIGHT'),
+                                blocks: [{ opcode: 'motion_changexby', args: { DX: { gt: 0 } } }],
+                            },
+                        ],
                     ],
                 },
             ],
