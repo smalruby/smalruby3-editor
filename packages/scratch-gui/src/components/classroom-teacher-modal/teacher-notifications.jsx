@@ -181,13 +181,13 @@ const TeacherNotifications = ({
     const bellRef = useRef(null);
 
     // Esc closes only the panel and puts the focus back on the bell; it does not
-    // close the class management screen. Listened on body, so the ⋮ menu in the
-    // panel (or a dialog over it) closes first (#3010).
+    // close the class management screen. The ⋮ menu in the panel (or a dialog
+    // over it) closes first (#3010).
     const closeByEscape = useCallback(() => {
         onToggle();
         if (bellRef.current) bellRef.current.focus();
     }, [onToggle]);
-    useEscapeToClose(isOpen, closeByEscape, 'body');
+    useEscapeToClose(isOpen, closeByEscape);
 
     return (
         <React.Fragment>
