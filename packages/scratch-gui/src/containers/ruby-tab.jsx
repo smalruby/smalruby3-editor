@@ -136,7 +136,12 @@ import {
 } from './ruby-tab/constants';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
-import { japaneseScriptsToRun, japaneseGreenFlagRun, japaneseScriptsToStart } from './ruby-tab/dncl-green-flag';
+import {
+    japaneseScriptsToRun,
+    japaneseGreenFlagRun,
+    japaneseRunToKeep,
+    japaneseScriptsToStart,
+} from './ruby-tab/dncl-green-flag';
 import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
@@ -2402,13 +2407,13 @@ const RubyTab = (props) => {
                                     // Leaving the Japanese tab makes the blocks again (new ids): the green
                                     // flag on the other tabs finds the lines through them (Issue #2858).
                                     if (dnclModeRef.current && rubyCode.target) {
-                                        lastJapaneseRunRef.current = {
+                                        lastJapaneseRunRef.current = japaneseRunToKeep({
                                             targetId: rubyCode.target.id,
                                             converter,
                                             code: rubyCode.code,
                                             sourceMap: dnclSourceMapRef.current,
                                             japanese: editorRef.current ? editorRef.current.getValue() : '',
-                                        };
+                                        });
                                     }
                                     if (rubyCode.target && String(rubyVersion) === '2') {
                                         try {
