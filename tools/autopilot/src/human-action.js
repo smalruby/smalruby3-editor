@@ -14,8 +14,7 @@
 
 /**
  * develop へのマージの時間の決まり（純粋関数・#2544・`.claude/rules/merge-and-release.md`）。日本時間で見る。
- * - 平日の 12:50〜13:15 は時間の中。土日も時間の中（決まりは平日だけ）
- * - 平日の 16:15 以降は予備（人間の意向を確かめてから使う）なので、時間の外として確かめを求める
+ * - 平日の 12:50〜13:15 と 16:15〜翌 8:00 は時間の中。土日も時間の中（決まりは平日だけ）
  * - weekdayDaytime: 平日の 8:00〜19:00（授業のある日中）。メッシュに関わる変更はこの間はマージしない
  * 祝日は見ない（平日として扱う・安全側）。モニターにも埋め込むので外を参照しない。
  * @param {number} nowMs ms epoch
@@ -29,10 +28,8 @@ function developMergeWindow(nowMs) {
     if (day === 0 || day === 6) return { inWindow: true, weekdayDaytime: false, note: '' };
     const weekdayDaytime = m >= 8 * 60 && m < 19 * 60;
     if (m >= 12 * 60 + 50 && m <= 13 * 60 + 15) return { inWindow: true, weekdayDaytime, note: '' };
-    const note = m >= 16 * 60 + 15
-        ? 'いまは予備の時間（平日の 16:15 以降）です。昼（12:50〜13:15）に入りきらなかったときだけ使ってください'
-        : 'いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降にマージしてください';
-    return { inWindow: false, weekdayDaytime, note };
+    if (m >= 16 * 60 + 15 || m < 8 * 60) return { inWindow: true, weekdayDaytime, note: '' };
+    return { inWindow: false, weekdayDaytime, note: 'いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降にマージしてください' };
 }
 
 /**

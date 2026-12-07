@@ -141,19 +141,25 @@ test('planReleaseMerge: workflow のファイルと時間の外は断らず、�
     assert.match(p.notes[0].text, /昼休み（12:50〜13:15）か 16:15 以降/);
 });
 
-test('developMergeWindow: 平日の 12:50〜13:15 と土日は時間の中。16:15 以降は予備として確かめる', () => {
+test('developMergeWindow: 平日の 12:50〜13:15・16:15〜翌 8:00 と土日は時間の中（merge-and-release.md）', () => {
     assert.equal(developMergeWindow(jst(25, 12, 50)).inWindow, true);
     assert.equal(developMergeWindow(jst(25, 13, 15)).inWindow, true);
     assert.equal(developMergeWindow(jst(25, 13, 16)).inWindow, false);
     assert.equal(developMergeWindow(jst(25, 12, 49)).inWindow, false);
+    const off = developMergeWindow(jst(25, 10));
+    assert.equal(off.inWindow, false);
+    assert.match(off.note, /昼休み（12:50〜13:15）か 16:15 以降/);
+    assert.equal(developMergeWindow(jst(27, 16, 14)).inWindow, false);
     const late = developMergeWindow(jst(27, 16, 30));
-    assert.equal(late.inWindow, false);
-    assert.match(late.note, /予備の時間/);
-    assert.equal(late.weekdayDaytime, true);
+    assert.equal(late.inWindow, true);
+    assert.equal(late.note, '');
+    assert.equal(late.weekdayDaytime, true, '16:15〜19:00 はマージの時間の中でも、メッシュは日中として断る');
     assert.equal(developMergeWindow(jst(27, 20)).weekdayDaytime, false, '平日の夜はメッシュも通る');
+    assert.equal(developMergeWindow(jst(27, 7, 59)).inWindow, true);
+    assert.equal(developMergeWindow(jst(27, 8)).inWindow, false);
     assert.deepEqual(developMergeWindow(jst(29, 10)), { inWindow: true, weekdayDaytime: false, note: '' });
-    // 日本時間の月曜 0 時台（UTC では日曜）も平日として見る
-    assert.equal(developMergeWindow(jst(23, 0, 30)).inWindow, false);
+    // 日本時間の月曜 0 時台（UTC では日曜）も平日として見る（翌 8:00 までは時間の中）
+    assert.equal(developMergeWindow(jst(23, 0, 30)).inWindow, true);
 });
 
 const epicItem = (over = {}) => ({
@@ -218,7 +224,6 @@ function mergeDeps(over = {}) {
         listSubIssueBodies: async () => [],
         resolvePermissions: async () => ({ h: 'write' }),
         getEpicMergeFacts: async () => prFacts(),
-        markPrReady: async (repo, pr) => calls.push(['ready', pr]),
         mergePr: async (repo, pr) => calls.push(['merge', pr]),
         applyIntents: async (ctx, itemId, intents) => calls.push(['intents', itemId, intents]),
         editLabels: async (repo, n, type, diff) => calls.push(['labels', n, diff]),

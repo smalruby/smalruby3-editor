@@ -2413,6 +2413,8 @@ async function checkMergeEpic(w, btn) {
     err: (m, e) => {
       // 「いまはできない」（処理中など）は覚えない。待てば通るので、ボタンは押せるままにする
       if (isNotNowError(e)) return 'EPIC #' + w.issue + ' はいま確かめられません: ' + m;
+      // 読み取りの失敗（502）・daemon につながらないなどは、確かめの断り（409）ではない。押せなくせず、もう一度押せるままにする
+      if (!(e && e.status === 409)) return 'EPIC #' + w.issue + ': GitHub で開く前の確かめができませんでした: ' + m;
       mergeChecks[w.issue] = { head, ok: false, reason: m };
       return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
     } });
