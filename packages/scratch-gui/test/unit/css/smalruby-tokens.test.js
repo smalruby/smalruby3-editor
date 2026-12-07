@@ -60,7 +60,7 @@ describe('class AI settings', () => {
         .replace(/\/\*[\s\S]*?\*\//g, '');
     const ruleOf = (selector) => {
         const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const rule = css.match(new RegExp(`\\n\\s*\\n${escaped} \\{([^}]*)\\}`));
+        const rule = css.match(new RegExp(`(?:^|})\\s*${escaped}\\s*\\{([^}]*)\\}`));
         expect(rule).not.toBeNull();
         return rule[1];
     };

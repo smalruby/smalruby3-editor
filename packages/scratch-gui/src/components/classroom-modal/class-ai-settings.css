@@ -222,7 +222,7 @@
 
 .unsaved {
     padding: 0 0.4rem;
-    border-radius: 0.5rem;
+    border-radius: $radius-medium;
     background: $color-confirm-background;
     color: $color-confirm-text;
     font-size: $font-size-small;
@@ -262,7 +262,9 @@
     /* The outline is an inset shadow so the knob keeps its place. */
     background: $color-surface;
     box-shadow: inset 0 0 0 1px $color-text-muted;
-    transition: background 0.15s;
+    transition:
+        background 0.15s,
+        box-shadow 0.15s;
 }
 
 .toggle-track::after {
@@ -274,7 +276,9 @@
     height: 0.9rem;
     border-radius: $radius-round;
     background: $color-text-muted;
-    transition: left 0.15s;
+    transition:
+        left 0.15s,
+        background 0.15s;
 }
 
 .toggle-input:checked + .toggle-track {
