@@ -11,7 +11,7 @@
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useEffect } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { summarizeAssignmentRow } from '../../lib/classroom-assignment-utils.js';
@@ -111,20 +111,8 @@ const projectionSeats = ({ studentCount, memberMap, lessonTiles, lessonStatus = 
 
 const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, members, submitsWork, onClose }) => {
     const intl = useIntl();
-    // Esc goes back to the assignment only (stopped here so it does not close the modal too).
-    useEffect(() => {
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            // Capture on document + stopImmediatePropagation: nothing else (the modal,
-            // another document listener) sees this Escape.
-            e.stopImmediatePropagation();
-            e.stopPropagation();
-            e.preventDefault();
-            onClose();
-        };
-        document.addEventListener('keydown', handleKey, true);
-        return () => document.removeEventListener('keydown', handleKey, true);
-    }, [onClose]);
+    // Esc hides the whole class management, as everywhere else in it (#3220);
+    // the［閉じる］button goes back to the assignment.
 
     const memberMap = React.useMemo(() => {
         const map = {};

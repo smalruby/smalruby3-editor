@@ -638,7 +638,7 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
         expect(byTestId('classroom-topic-add-input').value).toBe('');
     });
 
-    test('Escape closes only the add-topic dialog, not the modal (#3001)', () => {
+    test('Escape in the add-topic dialog is left to class management, which hides with it (#3220)', () => {
         const props = defaultProps();
         const onModalKeyDown = jest.fn();
         render(
@@ -650,14 +650,8 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
             </div>,
         );
         clickCreateItem('classroom-board-create-topic');
-        const input = byTestId('classroom-topic-add-input');
-        // An Escape that ends an IME conversion keeps the dialog open.
-        fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 });
-        expect(byTestId('classroom-topic-add-dialog')).toBeInTheDocument();
-
-        fireEvent.keyDown(input, { key: 'Escape', keyCode: 27 });
-        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
-        expect(onModalKeyDown).not.toHaveBeenCalled();
+        fireEvent.keyDown(byTestId('classroom-topic-add-input'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
         expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
     });
 });
@@ -695,23 +689,16 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
         fireEvent.click(byTestId('classroom-topic-remove-第1回'));
         expect(props.onUpdateGroupTopics).toHaveBeenCalledWith('g1', { action: 'remove', name: '第1回' });
     });
-    test('Escape in the topic rename field cancels the edit without closing the modal (#3001)', () => {
+    test('the Enter that commits an IME conversion does not end the rename', () => {
         const props = defaultProps();
         props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };
-        const onModalKeyDown = jest.fn();
-        render(
-            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-            <div onKeyDown={onModalKeyDown}>
-                <IntlProvider locale="en">
-                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
-                </IntlProvider>
-            </div>,
-        );
+        renderBoard(props);
         fireEvent.click(byTestId('classroom-topic-menu-第1回'));
         fireEvent.click(byTestId('classroom-topic-rename-第1回'));
-        fireEvent.keyDown(byTestId('classroom-topic-rename-input-第1回'), { key: 'Escape', keyCode: 27 });
-        expect(byTestId('classroom-topic-rename-input-第1回')).toBeNull();
-        expect(onModalKeyDown).not.toHaveBeenCalled();
+        const input = byTestId('classroom-topic-rename-input-第1回');
+        fireEvent.change(input, { target: { value: '第一回' } });
+        fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+        expect(byTestId('classroom-topic-rename-input-第1回')).toBeInTheDocument();
         expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
     });
 });

@@ -1,7 +1,8 @@
 /* eslint-env jest */
 /**
  * クラス管理の確認のダイアログ（#3000）: 画面を離れる・取り消せない・外のサイトへ出るときの形。
- * 上に問い、下に説明、右下に［キャンセル］と決める方。決める方にはじめからフォーカス、Esc で閉じる。
+ * 上に問い、下に説明、右下に［キャンセル］と決める方。決める方にはじめからフォーカス。
+ * Esc はクラス管理ごと隠す（#3220・use-escape-to-hide.test.jsx）。ダイアログ自身は Esc を扱わない。
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
@@ -56,27 +57,13 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         expect(buttons.indexOf(byTestId('dlg-cancel'))).toBeLessThan(buttons.indexOf(byTestId('dlg-confirm')));
     });
 
-    test('Cancel and Escape close only the dialog (Escape does not reach what is behind)', () => {
+    test('Cancel closes the dialog; Escape is left to class management (#3220)', () => {
         const { onCancel, onOuterKeyDown } = renderDialog();
         fireEvent.click(byTestId('dlg-cancel'));
         expect(onCancel).toHaveBeenCalledTimes(1);
         fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape' });
-        expect(onCancel).toHaveBeenCalledTimes(2);
-        expect(onOuterKeyDown).not.toHaveBeenCalled();
-    });
-
-    test('Escape closes only the dialog even when the focus has left it (e.g. a click on the backdrop)', () => {
-        const { onCancel } = renderDialog();
-        const behind = jest.fn();
-        document.addEventListener('keydown', behind);
-        try {
-            document.body.focus();
-            fireEvent.keyDown(document.body, { key: 'Escape' });
-            expect(onCancel).toHaveBeenCalledTimes(1);
-            expect(behind).not.toHaveBeenCalled();
-        } finally {
-            document.removeEventListener('keydown', behind);
-        }
+        expect(onCancel).toHaveBeenCalledTimes(1);
+        expect(onOuterKeyDown).toHaveBeenCalledTimes(1);
     });
 
     test('after it closes, the focus goes back to the button that opened it', () => {
@@ -111,12 +98,17 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         expect(byTestId('opener')).toHaveFocus();
     });
 
-    test('while a request is in flight both buttons are disabled and Escape does nothing', () => {
-        const { onCancel } = renderDialog({ isLoading: true });
+    test('while a request is in flight both buttons are disabled and the dialog is busy (Escape cannot hide it)', () => {
+        renderDialog({ isLoading: true });
         expect(byTestId('dlg-cancel')).toBeDisabled();
         expect(byTestId('dlg-confirm')).toBeDisabled();
-        fireEvent.keyDown(byTestId('dlg'), { key: 'Escape' });
-        expect(onCancel).not.toHaveBeenCalled();
+        // use-escape-to-hide.js does nothing on Escape while a dialog is busy (#3220).
+        expect(byTestId('dlg')).toHaveAttribute('aria-busy', 'true');
+    });
+
+    test('is not busy without a request in flight', () => {
+        renderDialog();
+        expect(byTestId('dlg')).toHaveAttribute('aria-busy', 'false');
     });
 
     test('the deciding button runs onConfirm', () => {
@@ -179,13 +171,5 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         expect(byTestId('dlg-field')).toHaveFocus();
         fireEvent.click(byTestId('dlg-cancel'));
         expect(byTestId('opener')).toHaveFocus();
-    });
-
-    test('Escape during an IME conversion only ends the conversion (and does not reach what is behind)', () => {
-        const { onCancel, onOuterKeyDown } = renderDialog();
-        fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape', isComposing: true });
-        fireEvent.keyDown(byTestId('dlg-confirm'), { key: 'Escape', keyCode: 229 });
-        expect(onCancel).not.toHaveBeenCalled();
-        expect(onOuterKeyDown).not.toHaveBeenCalled();
     });
 });

@@ -43,6 +43,7 @@ export default {
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラスかんり',
+    'gui.classroomTeacherMenu.resume': 'クラスかんりにもどる',
     'gui.classroomTeacherMenu.currentAssignment': 'いまのかだいをひらく',
     'gui.classroomTeacherMenu.classList': 'クラスいちらんをひらく',
     'gui.classroomTeacherMenu.notifications': 'おしらせ',

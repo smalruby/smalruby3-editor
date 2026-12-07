@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
+import { describeFocus, findFocusTarget } from '../../lib/classroom-teacher-escape.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
@@ -31,6 +32,7 @@ import TeacherLogoutConfirm from './teacher-logout-confirm.jsx';
 import TeacherNotificationsList from './teacher-notifications-list.jsx';
 import TeacherNotifications from './teacher-notifications.jsx';
 import TeacherOpenWorkConfirm from './teacher-open-work-confirm.jsx';
+import useEscapeToHide from './use-escape-to-hide.js';
 
 const messagesBreadcrumbs = defineMessages({
     assignments: {
@@ -61,7 +63,7 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     (groups || []).find((g) => g.status !== 'archived') ||
     null;
 
-const ClassroomTeacherModal = ({ containerProps, onClose }) => {
+const ClassroomTeacherModal = ({ containerProps, focusMemoryRef, navPending, onClose }) => {
     const intl = useIntl();
     const {
         phase,
@@ -300,6 +302,37 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
             if (mainRef.current) mainRef.current.focus({ preventScroll: true });
         }, 0);
     }, []);
+
+    // Escape anywhere hides class management (#3220). Hiding remembers where the focus
+    // was; showing it again from the teacher menu's「クラス管理に戻る」puts the focus
+    // back there, or on the screen (main) when that element is gone (a dialog that
+    // closed with it). A jump from the menu (navPending) goes to another screen: it
+    // does not put the focus back. The root comes after react-modal opens (a second
+    // render), and react-modal focuses its content then: the effect runs after that.
+    const rootRef = useRef(null);
+    const [rootEl, setRootEl] = useState(null);
+    const setRoot = useCallback((el) => {
+        rootRef.current = el;
+        setRootEl(el);
+    }, []);
+    const [restoreFocusOnOpen] = useState(() => !navPending);
+    const handleHide = useCallback(() => {
+        if (focusMemoryRef) focusMemoryRef.current = describeFocus(rootRef.current, document.activeElement);
+        onClose();
+    }, [focusMemoryRef, onClose]);
+    useEscapeToHide(rootRef, handleHide);
+    useEffect(() => {
+        if (!rootEl || !focusMemoryRef) return;
+        const memory = focusMemoryRef.current;
+        focusMemoryRef.current = null;
+        if (!memory || !restoreFocusOnOpen) return;
+        const target = findFocusTarget(rootEl, memory);
+        if (target) target.focus({ preventScroll: true });
+        if ((!target || document.activeElement !== target) && mainRef.current) {
+            mainRef.current.focus({ preventScroll: true });
+        }
+        // Once, when the shown screen is there.
+    }, [rootEl]);
 
     const renderMain = () => {
         if (phase === 'teacher-login') {
@@ -654,17 +687,18 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
             fullScreen
             headerClassName={styles.modalHeaderHidden}
             id="classroomTeacherModal"
-            onRequestClose={onClose}
+            onRequestClose={handleHide}
         >
             <div
                 className={styles.layout}
                 data-testid="classroom-teacher-modal"
+                ref={setRoot}
                 onClickCapture={handleNavClickCapture}
             >
                 {/* 紫のヘッダー（#1956 Q2）:「← エディタに戻る｜クラス管理 › クラス名 › 課題名」。
                     右は通知ベル → アバターメニュー（#1111 レビュー）。共有 Modal のヘッダーは
                     隠し、この画面のヘッダーを置く（upstream の Modal を変えないため）。 */}
-                <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={onClose}>
+                <TeacherHeader slotRef={setCrumbSlot} onBackToEditor={handleHide}>
                     {phase !== 'teacher-login' && notificationsCenter && (
                         <TeacherNotifications
                             isOpen={notificationsCenter.isOpen}
@@ -700,6 +734,10 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
 
 ClassroomTeacherModal.propTypes = {
     containerProps: PropTypes.object.isRequired,
+    // Where the focus was when class management was hidden (#3220), kept by the container.
+    focusMemoryRef: PropTypes.shape({ current: PropTypes.object }),
+    // Shown for a jump from the teacher menu (not「クラス管理に戻る」): no focus to put back.
+    navPending: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
 };
 

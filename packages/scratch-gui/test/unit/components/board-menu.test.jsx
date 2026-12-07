@@ -27,29 +27,13 @@ const renderInModal = () => {
     return { onModalKeyDown, onSelect };
 };
 
-describe('BoardMenu — Escape (#3001)', () => {
-    test('Escape with the menu open closes only the menu and focuses the ⋮ button', () => {
-        const { onModalKeyDown } = renderInModal();
-        fireEvent.click(byTestId('menu'));
-        expect(byTestId('menu-list')).toBeInTheDocument();
-        const item = byTestId('menu-item');
-        item.focus();
-
-        fireEvent.keyDown(item, { key: 'Escape', code: 'Escape', keyCode: 27 });
-
-        expect(byTestId('menu-list')).toBeNull();
-        expect(onModalKeyDown).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(byTestId('menu'));
-    });
-
-    test('Escape with the menu closed still reaches the modal', () => {
+describe('BoardMenu — Escape (#3220)', () => {
+    test('Escape is left to class management: the open menu does not stop it', () => {
+        // Escape hides the whole class management (use-escape-to-hide.js); the menu
+        // goes with the hidden screen, so it does not handle the key itself.
         const { onModalKeyDown } = renderInModal();
         fireEvent.click(byTestId('menu'));
         fireEvent.keyDown(byTestId('menu-item'), { key: 'Escape', code: 'Escape', keyCode: 27 });
-        expect(onModalKeyDown).not.toHaveBeenCalled();
-
-        fireEvent.keyDown(byTestId('menu'), { key: 'Escape', code: 'Escape', keyCode: 27 });
-
         expect(onModalKeyDown).toHaveBeenCalledTimes(1);
     });
 
@@ -138,18 +122,6 @@ describe('BoardMenu — focus after an item runs (#3018)', () => {
         expect(document.activeElement).toBe(byTestId('dialog-ok'));
 
         fireEvent.click(byTestId('dialog-cancel'));
-
-        expect(byTestId('dialog')).toBeNull();
-        expect(document.activeElement).toBe(byTestId('menu'));
-    });
-
-    test('a confirm dialog opened from an item gives the focus back to ⋮ on Escape', () => {
-        render(<DialogFromMenu />);
-        fireEvent.click(byTestId('menu'));
-        byTestId('menu-item').focus();
-        fireEvent.click(byTestId('menu-item'));
-
-        fireEvent.keyDown(document.activeElement, { key: 'Escape', code: 'Escape', keyCode: 27 });
 
         expect(byTestId('dialog')).toBeNull();
         expect(document.activeElement).toBe(byTestId('menu'));

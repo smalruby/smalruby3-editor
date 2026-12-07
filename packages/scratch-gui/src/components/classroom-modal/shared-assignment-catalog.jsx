@@ -11,6 +11,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import isImeComposing from '../../lib/ime-composing.js';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
 import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
@@ -685,10 +686,8 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
     );
     const handleTagKeyDown = useCallback(
         (e) => {
-            // Enter that confirms an IME conversion must not filter. React's
-            // SyntheticKeyboardEvent omits isComposing, so read the native event
-            // (keyCode 229 as fallback).
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            // Enter that confirms an IME conversion must not filter.
+            if (isImeComposing(e)) return;
             if (e.key === 'Enter') {
                 e.preventDefault();
                 apply({ tag: e.target.value });
