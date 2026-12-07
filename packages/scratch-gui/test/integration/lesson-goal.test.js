@@ -184,7 +184,7 @@ describe('Lesson goal monitor', () => {
             // The blocks are made from the Ruby before the goal is attached: the Ruby tab then
             // shows the Ruby of the blocks, not changed.
             await putRubyProgram(SAY_PROGRAM, 'event_whenflagclicked');
-            await clickText('Ruby', '*[@role="tab"]');
+            await clickByTestId('gui-tab-ruby');
             await driver.wait(
                 async () => (await rubyHelper.currentRubyProgram()).includes('書きかえた'),
                 10000,
