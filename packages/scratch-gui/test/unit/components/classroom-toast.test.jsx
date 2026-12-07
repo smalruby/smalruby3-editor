@@ -41,6 +41,62 @@ describe('ClassroomToast', () => {
         expect(toast.parentElement.parentElement).toBe(document.body);
     });
 
+    describe('while a modal is open (#3022)', () => {
+        let portal;
+        const openModal = () => {
+            portal = document.createElement('div');
+            portal.className = 'ReactModal__Portal';
+            portal.innerHTML =
+                '<div class="ReactModal__Overlay"><div class="ReactModal__Content" role="dialog">' +
+                '<button>in modal</button></div></div>';
+            document.body.appendChild(portal);
+            return portal.querySelector('.ReactModal__Content');
+        };
+        afterEach(() => {
+            if (portal && portal.parentNode) portal.parentNode.removeChild(portal);
+            portal = null;
+        });
+        // MutationObserver calls back in a microtask.
+        const flush = () => act(() => Promise.resolve());
+
+        test('the region is inside the modal content, so Tab reaches the toast', () => {
+            const content = openModal();
+            renderToast({ action: { label: '課題を開く', onClick: jest.fn(), testId: 't-open' } });
+            const region = document.getElementById(CLASSROOM_TOAST_REGION_ID);
+            expect(region.parentElement).toBe(content);
+            expect(content.contains(screen.getByTestId('t-open'))).toBe(true);
+            expect(content.contains(screen.getByTestId('t-close'))).toBe(true);
+        });
+
+        test('a toast already shown moves into a modal opened later', async () => {
+            renderToast();
+            const content = openModal();
+            await flush();
+            expect(document.getElementById(CLASSROOM_TOAST_REGION_ID).parentElement).toBe(content);
+            expect(content.contains(screen.getByTestId('t'))).toBe(true);
+        });
+
+        test('the region goes back to <body> when the modal closes, and the toast stays', async () => {
+            openModal();
+            renderToast();
+            const overlay = portal.firstChild;
+            portal.removeChild(overlay);
+            await flush();
+            const region = document.getElementById(CLASSROOM_TOAST_REGION_ID);
+            expect(region.parentElement).toBe(document.body);
+            expect(region.contains(screen.getByTestId('t'))).toBe(true);
+        });
+
+        test('keeps the focus inside the toast when the region moves', async () => {
+            renderToast();
+            const close = screen.getByTestId('t-close');
+            act(() => close.focus());
+            openModal();
+            await flush();
+            expect(document.activeElement).toBe(close);
+        });
+    });
+
     test('goes away after 5 seconds', () => {
         const onClose = jest.fn();
         renderToast({ onClose });
