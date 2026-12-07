@@ -718,6 +718,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-menu.test.jsx
 !test/unit/containers/use-teacher-auth-restore.test.js
 !test/unit/containers/use-shared-assignments.test.js
+!test/unit/containers/use-google-classroom.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
 !test/unit/containers/classroom-modal-last-seat.test.jsx
 !test/unit/containers/classroom-modal-analytics.test.jsx

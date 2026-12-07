@@ -76,8 +76,12 @@ const useSharedAssignments = ({
     const [sharedStatusChanged, setSharedStatusChanged] = useState(null);
     const sharedStatusSeqRef = useRef(0);
 
+    // Moving between screens (the share step, the catalog, a shared item, the passcode
+    // import, the broaden form) drops the error of the screen left behind (#3239):
+    // a failed report on a shared item must not stay above the share step.
     const handleOpenShareFor = useCallback(
         (classroom) => {
+            clearError();
             setLastShared(null);
             setShareTarget(classroom);
             // 表示名の初期値（#3013）: この端末に記憶が無ければ、自分の投稿から探す。
@@ -90,12 +94,13 @@ const useSharedAssignments = ({
                 .then((data) => rememberOwnAuthorProfile(data && data.items, idToken))
                 .catch(() => {});
         },
-        [idToken, ownAuthorProfile, rememberOwnAuthorProfile],
+        [idToken, ownAuthorProfile, rememberOwnAuthorProfile, clearError],
     );
     const handleCloseShareForm = useCallback(() => {
+        clearError();
         setShareTarget(null);
         setLastShared(null);
-    }, []);
+    }, [clearError]);
 
     const handleShareAssignment = useCallback(
         async (payload) => {
@@ -121,15 +126,17 @@ const useSharedAssignments = ({
     // --- 合言葉で取り込み（#1109・受け取る側） ---
 
     const handleOpenPasscodeImport = useCallback(() => {
+        clearError();
         setPasscodeLookup(null);
         setPasscodeError(null);
         setShowPasscodeImport(true);
-    }, []);
+    }, [clearError]);
     const handleClosePasscodeImport = useCallback(() => {
+        clearError();
         setShowPasscodeImport(false);
         setPasscodeLookup(null);
         setPasscodeError(null);
-    }, []);
+    }, [clearError]);
 
     /** Preview a limited-published item by 合言葉 (sharedId は返らない). */
     const handleLookupPasscode = useCallback(
@@ -215,6 +222,7 @@ const useSharedAssignments = ({
     );
 
     const handleOpenCatalog = useCallback(() => {
+        clearError();
         setShowCatalog(true);
         setCatalogTab('all');
         setSharedDetail(null);
@@ -225,13 +233,14 @@ const useSharedAssignments = ({
         setBroadenDone(false);
         setSharedStatusChanged(null);
         loadCatalog({ tab: 'all' });
-    }, [loadCatalog]);
+    }, [loadCatalog, clearError]);
 
     /**
      * Open the catalog directly on 自分の投稿 (お知らせの推薦通知からの
      * ジャンプ先 #1110/#1111).
      */
     const handleOpenCatalogMine = useCallback(() => {
+        clearError();
         setShowCatalog(true);
         setCatalogTab('mine');
         setSharedDetail(null);
@@ -240,18 +249,20 @@ const useSharedAssignments = ({
         setBroadenDone(false);
         setSharedStatusChanged(null);
         loadCatalog({ tab: 'mine' });
-    }, [loadCatalog]);
+    }, [loadCatalog, clearError]);
 
     const handleCloseCatalog = useCallback(() => {
+        clearError();
         setShowCatalog(false);
         setSharedDetail(null);
         setBroadenTarget(null);
         setBroadenDone(false);
         setSharedStatusChanged(null);
-    }, []);
+    }, [clearError]);
 
     const handleCatalogTabChange = useCallback(
         (tab) => {
+            clearError();
             setCatalogTab(tab);
             setSharedDetail(null);
             setBroadenTarget(null);
@@ -259,7 +270,7 @@ const useSharedAssignments = ({
             setSharedStatusChanged(null);
             loadCatalog({ tab });
         },
-        [loadCatalog],
+        [loadCatalog, clearError],
     );
 
     const handleApplyCatalogFilters = useCallback((filters) => loadCatalog({ filters }), [loadCatalog]);
@@ -289,7 +300,10 @@ const useSharedAssignments = ({
         [idToken, clearError, showError, handleTeacher401, intl],
     );
 
-    const handleCloseSharedDetail = useCallback(() => setSharedDetail(null), []);
+    const handleCloseSharedDetail = useCallback(() => {
+        clearError();
+        setSharedDetail(null);
+    }, [clearError]);
 
     const handleImportShared = useCallback(
         async (sharedId, groupId) => {
@@ -359,12 +373,19 @@ const useSharedAssignments = ({
 
     // --- 限定公開 → 全体公開に広げる (#1110) ---
 
-    const handleOpenBroaden = useCallback((detail) => {
-        setBroadenDone(false);
-        setSharedStatusChanged(null);
-        setBroadenTarget(detail);
-    }, []);
-    const handleCloseBroaden = useCallback(() => setBroadenTarget(null), []);
+    const handleOpenBroaden = useCallback(
+        (detail) => {
+            clearError();
+            setBroadenDone(false);
+            setSharedStatusChanged(null);
+            setBroadenTarget(detail);
+        },
+        [clearError],
+    );
+    const handleCloseBroaden = useCallback(() => {
+        clearError();
+        setBroadenTarget(null);
+    }, [clearError]);
 
     /**
      * PATCH the caller's own limited item to public. The server requires the
