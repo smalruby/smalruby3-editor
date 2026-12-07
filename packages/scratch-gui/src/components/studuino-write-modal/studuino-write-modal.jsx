@@ -152,13 +152,14 @@ const noticeMessages = defineMessages({
     },
 });
 
-/** 知らせの文言の {limit}（何の上限か）。 */
+/** 知らせの文言の {limit}（何の上限か）。上限の無い知らせは {limit} を使わない。 */
 const LIMIT_BY_REASON = {
+    too_many_variables: STUDUINO_IR_LIMITS.maxVariables,
     too_many_functions: STUDUINO_IR_LIMITS.maxFunctions,
     too_many_arguments: STUDUINO_IR_LIMITS.maxArguments,
     too_deep_calls: STUDUINO_IR_LIMITS.maxCallDepth,
 };
-const noticeLimit = (reason) => LIMIT_BY_REASON[reason] || STUDUINO_IR_LIMITS.maxVariables;
+const noticeLimit = (reason) => LIMIT_BY_REASON[reason];
 
 const noticeLabels = defineMessages({
     stop: {
