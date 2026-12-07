@@ -195,7 +195,7 @@ describe('LessonHint', () => {
         );
     });
 
-    test('"No" on the confirmation does nothing and brings the button back', () => {
+    test('"Cancel" on the confirmation does nothing and brings the button back', () => {
         const { getByTestId, queryByTestId, onInsertCode, onClose } = renderHint({
             index: 6,
             lastResort: true,
@@ -212,7 +212,7 @@ describe('LessonHint', () => {
         expect(getByTestId('lesson-hint-insert-code')).toBeInTheDocument();
     });
 
-    test('"Yes" on the confirmation inserts the program', () => {
+    test('"Use the correct program" on the confirmation inserts the program', () => {
         const { getByTestId, queryByTestId, onInsertCode } = renderHint({
             index: 6,
             lastResort: true,
@@ -237,11 +237,57 @@ describe('LessonHint', () => {
         expect(getByTestId('lesson-hint-insert-code-confirm')).toHaveTextContent(
             '正解のプログラムで置き換えますか？あなたが作成したプログラムは消えます。',
         );
-        expect(getByTestId('lesson-hint-insert-code-yes')).toHaveTextContent('はい');
-        expect(getByTestId('lesson-hint-insert-code-no')).toHaveTextContent('いいえ');
+        // 決める方は何が起きるかを動詞で、やめる方は「やめる」（デザインシステムの「警告と確認の使い分け」）
+        expect(getByTestId('lesson-hint-insert-code-yes')).toHaveTextContent('正解のプログラムにする');
+        expect(getByTestId('lesson-hint-insert-code-no')).toHaveTextContent('やめる');
     });
 
-    test('the insert errors still show under the button after "Yes"', () => {
+    test('the confirmation buttons say what happens in English', () => {
+        const { getByTestId } = renderHint({
+            index: 6,
+            lastResort: true,
+            debug,
+            hasCode: true,
+            title: null,
+            target: null,
+        });
+        fireEvent.click(getByTestId('lesson-hint-insert-code'));
+        expect(getByTestId('lesson-hint-insert-code-yes')).toHaveTextContent('Use the correct program');
+        expect(getByTestId('lesson-hint-insert-code-no')).toHaveTextContent('Cancel');
+    });
+
+    test('the confirmation puts the first focus on the cancel button', () => {
+        const { getByTestId } = renderHint({
+            index: 6,
+            lastResort: true,
+            debug,
+            hasCode: true,
+            title: null,
+            target: null,
+        });
+        fireEvent.click(getByTestId('lesson-hint-insert-code'));
+        expect(getByTestId('lesson-hint-insert-code-no')).toHaveFocus();
+    });
+
+    test('Esc on the confirmation cancels like the cancel button', () => {
+        const { getByTestId, queryByTestId, onInsertCode, onClose } = renderHint({
+            index: 6,
+            lastResort: true,
+            debug,
+            hasCode: true,
+            title: null,
+            target: null,
+        });
+        fireEvent.click(getByTestId('lesson-hint-insert-code'));
+        fireEvent.keyDown(getByTestId('lesson-hint-insert-code-no'), { key: 'Escape' });
+        expect(onInsertCode).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(queryByTestId('lesson-hint-insert-code-confirm')).not.toBeInTheDocument();
+        // やめたら、押したボタンにフォーカスを戻す
+        expect(getByTestId('lesson-hint-insert-code')).toHaveFocus();
+    });
+
+    test('the insert errors still show under the button after replacing', () => {
         const { getByTestId } = renderHint({
             index: 6,
             lastResort: true,

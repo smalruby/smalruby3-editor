@@ -2,7 +2,9 @@
 // クラス管理の課題に引き継ぐ（exportProgress の形で送る）。
 //
 // 保存の形:
-//   { version: 1, challenges: { <challengeId>: { completedAt, courseId, lessonId } } }
+//   { version: 1, challenges: { <challengeId>: { completedAt, courseId, lessonId } }, clearedAt? }
+// clearedAt は記録を消した日時（本人の確認で「消す」・#1600）。開いたままの別のタブの写しに残った、
+// それより前の記録を書き戻さないために使う（mergeProgress・#2980）
 // 記録の主はチャレンジ id。courseId / lessonId は書いたときの定義の写しで、読むときは
 // いまの定義（courses.js）から読みかえる（レッスンの分け方が変わっても、古い記録の
 // lessonId を信じない。11 のチャレンジを 3 つのレッスンに分けた #1529）。
@@ -64,7 +66,9 @@ export const loadProgress = (storage = defaultStorage(), courses = COURSES) => {
             const record = normalizeRecord(id, value, courses);
             if (record) challenges[id] = record;
         });
-        return { version: PROGRESS_VERSION, challenges };
+        const progress = { version: PROGRESS_VERSION, challenges };
+        if (typeof parsed.clearedAt === 'string') progress.clearedAt = parsed.clearedAt;
+        return progress;
     } catch (e) {
         return emptyProgress();
     }
@@ -87,13 +91,36 @@ export const saveProgress = (progress, storage = defaultStorage()) => {
 };
 
 /**
+ * 記録を消した日時より前の記録を落とす（消したあとにできた記録は残す）。
+ * @param {object} progress - 記録。
+ * @param {string} clearedAt - 消した日時。
+ * @returns {object} 落とした記録（相手の消した日時を写す）。
+ */
+const dropClearedRecords = (progress, clearedAt) => ({
+    ...progress,
+    clearedAt,
+    challenges: Object.fromEntries(
+        Object.entries(progress.challenges).filter(([, record]) => record.completedAt >= clearedAt),
+    ),
+});
+
+/**
  * 2 つの記録を合わせる（同じチャレンジは早い日時を残す）。別のタブが先に書いた
- * 分を、こちらの写しで上書きして消さないために使う。
+ * 分を、こちらの写しで上書きして消さないために使う。相手の記録の消した日時（clearedAt）が
+ * こちらより新しければ、別のタブで記録を消したので、こちらの写しのそれより前の記録は
+ * 落とす（消した前の人の記録を書き戻さない・#2980）。逆向きも同じ。
  * @param {object} progress - こちらの記録。
  * @param {object} other - 合わせる記録（例: いまの localStorage）。
- * @returns {object} 合わせた記録（other で何も変わらなければ progress そのもの）。
+ * @returns {object} 合わせた記録（other で何も変わらなければ progress そのもの。相手の消した日時の方が
+ *   新しいときは、落とす記録が無くても消した日時を写した新しい記録）。
  */
 export const mergeProgress = (progress, other) => {
+    if (typeof other.clearedAt === 'string' && !(progress.clearedAt >= other.clearedAt)) {
+        progress = dropClearedRecords(progress, other.clearedAt);
+    } else if (typeof progress.clearedAt === 'string' && !(other.clearedAt >= progress.clearedAt)) {
+        // 逆に、こちらが新しく消していれば、相手のそれより前の記録を取りこまない
+        other = dropClearedRecords(other, progress.clearedAt);
+    }
     let challenges = null;
     Object.entries(other.challenges).forEach(([id, record]) => {
         const mine = progress.challenges[id];

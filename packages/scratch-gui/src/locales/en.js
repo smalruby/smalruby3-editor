@@ -1934,8 +1934,8 @@ export default {
     'gui.lessonHint.checkAnswer': 'See the correct program',
     'gui.lessonHint.checkAnswerConfirm':
         'Replace your program with the correct program? The program you made will be deleted.',
-    'gui.lessonHint.checkAnswerYes': 'Yes',
-    'gui.lessonHint.checkAnswerNo': 'No',
+    'gui.lessonHint.checkAnswerReplace': 'Use the correct program',
+    'gui.lessonHint.checkAnswerCancel': 'Cancel',
     'gui.lessonHint.finish': 'Finish',
     'gui.lessonHint.dragLabel': 'Drag to move',
     'gui.lessonHint.insertCodeError': 'The program cannot be inserted yet. Do the earlier hints first.',

@@ -40,6 +40,7 @@ import {
 } from '../lib/dncl/dncl-code-tab-problems';
 import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
+import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/dncl/dncl-draft';
 import { slashCommentRows, tidyPastedDncl, withDoubleSlashHint } from '../lib/dncl/dncl-paste-tidy';
 import { problemFormText } from '../lib/dncl/dncl-problem-form';
 import { rubyInScriptOrder } from '../lib/dncl/dncl-script-order';
@@ -278,8 +279,15 @@ const RubyTab = (props) => {
     // Japanese tab, false in the Ruby tab (docs/dncl/design.md 1 章). On the other tabs it keeps
     // the language of the last text tab, and the Code tab narrows the blocks while it is true.
     const [dnclMode, setDnclMode] = useState(() => isJapaneseLocale(locale) && getInitialDnclMode());
+    // The Japanese text with errors the tab had before it was made anew (the window changed
+    // between the PC and the phone layouts): the blocks do not hold it (issue #2774).
+    const [restoredJapaneseDraft] = useState(() =>
+        dnclMode
+            ? japaneseDraftFor({ targetId: rubyCode.target ? rubyCode.target.id : null, ruby: rubyCode.code })
+            : null,
+    );
     // Separate DNCL display code to prevent editor from showing Ruby
-    const [dnclDisplayCode, setDnclDisplayCode] = useState('');
+    const [dnclDisplayCode, setDnclDisplayCode] = useState(() => restoredJapaneseDraft ?? '');
     // Ruby → Japanese parses the Ruby with prism (ja-notation), so the Japanese is
     // shown once prism is loaded.
     const [prismReady, setPrismReady] = useState(() => Boolean(getPrism()));
@@ -309,12 +317,14 @@ const RubyTab = (props) => {
     const runtimeWarningsRef = useRef(null);
     // Whether the Japanese text the student typed makes no Ruby. Such text is kept only in
     // the editor (dispatchCode does not send it), so it must not be left behind (Issue #2546).
-    const dnclEditErrorRef = useRef(false);
+    const dnclEditErrorRef = useRef(restoredJapaneseDraft !== null);
     // The HOC reads it from Redux to stop saving, submitting and running too (Issue #2560).
     const onSetJapaneseEditErrorRef = useRef(onSetJapaneseEditError);
     onSetJapaneseEditErrorRef.current = onSetJapaneseEditError;
     const setDnclEditError = useCallback((error) => {
         const value = Boolean(error);
+        // Text that makes Ruby, or that was given up, is not kept for a tab made anew (issue #2774).
+        if (!value) dropJapaneseDraft();
         if (dnclEditErrorRef.current === value) return;
         dnclEditErrorRef.current = value;
         if (onSetJapaneseEditErrorRef.current) onSetJapaneseEditErrorRef.current(value);
@@ -328,6 +338,13 @@ const RubyTab = (props) => {
     const externalDnclExitCountRef = useRef(0);
     const dnclModeRef = useRef(dnclMode);
     dnclModeRef.current = dnclMode;
+    // The tab made anew tells its state: the text shown again has errors, and saving, submitting
+    // and running stay stopped. Without it (another sprite or Ruby) the kept text is of no use, and
+    // the flag the old tab left must not stop them (issue #2774).
+    useEffect(() => {
+        if (restoredJapaneseDraft === null) dropJapaneseDraft();
+        if (onSetJapaneseEditErrorRef.current) onSetJapaneseEditErrorRef.current(restoredJapaneseDraft !== null);
+    }, []);
     // The toggle reads it through a ref so that a stale callback (requestAnimationFrame) sees the latest lock
     // The Japanese failed coming from the Code tab, which kept the notice (issue #2654).
     const japaneseKeptForCodeTabRef = useRef(false);
@@ -643,6 +660,12 @@ const RubyTab = (props) => {
             const result = dnclToRuby(code);
             setDnclEditError(Boolean(result.errors && result.errors.length > 0));
             if (dnclEditErrorRef.current) {
+                // Kept out of the tab, so that the tab made anew shows it again (issue #2774).
+                keepJapaneseDraft({
+                    targetId: rubyCodeTargetRef.current ? rubyCodeTargetRef.current.id : null,
+                    ruby: rubyCodeCodeRef.current,
+                    text: code,
+                });
                 // Don't dispatch code that makes no Ruby: its errors are shown
                 // on their DNCL lines by the DNCL error markers, so the markers
                 // of the last conversion of the blocks are taken off.
@@ -2091,7 +2114,7 @@ const RubyTab = (props) => {
                 };
             });
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_INDEX_HINT_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, intl]);
+    }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
 
     // `//` is the quotient in Smalruby DNCL, so a 共通テスト style `//` comment
     // (`a = 1 // 生徒番号`) converts without an error, into a different program.
@@ -2115,7 +2138,7 @@ const RubyTab = (props) => {
             severity: monacoRef.current.MarkerSeverity.Warning,
         }));
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_SLASH_COMMENT_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, intl]);
+    }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
 
     // `+` with a string and `-` / `*` / `/` are worked out from the left, so in
     // `"残り" + a - 1` the `- 1` is taken from a string and only a number is shown.
@@ -2141,7 +2164,7 @@ const RubyTab = (props) => {
             severity: monacoRef.current.MarkerSeverity.Warning,
         }));
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_STRING_ARITHMETIC_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, intl]);
+    }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
 
     // DNCL that makes no Ruby is told on its lines, whether it was typed or
     // shown from blocks: the post-test loop (Issue #1626), the Ruby commands
@@ -2188,7 +2211,7 @@ const RubyTab = (props) => {
                 };
             });
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_UNSUPPORTED_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, dnclErrorText, intl]);
+    }, [dnclMode, dnclDisplayCode, editorMounted, dnclErrorText, intl]);
 
     // Japanese that makes Ruby with no blocks (`a, b = b, a`, `"a" + 1`, a change of an argument)
     // is told on its lines while the student writes, a moment after the last key (Issue #2547).
@@ -2206,7 +2229,7 @@ const RubyTab = (props) => {
             showJapaneseBlockErrors(errors || []);
         }, JAPANESE_BLOCKS_CHECK_DELAY_MS);
         return () => clearTimeout(timer);
-    }, [dnclMode, dnclDisplayCode, rubyCode.target, rubyVersion]);
+    }, [dnclMode, dnclDisplayCode, editorMounted, rubyCode.target, rubyVersion]);
 
     // componentDidUpdate equivalent
     const prevPropsRef = useRef(null);

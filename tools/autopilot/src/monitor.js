@@ -506,7 +506,7 @@ ${TOKEN_META_EMPTY}
   /* ---- 作業机の「すること」（#2466・docs/autopilot/design-system.md） ---- */
   .a-check { --c: var(--ap-act-check); --w: var(--ap-act-check-wash); }
   .a-answer { --c: var(--ap-human); --w: var(--ap-human-wash); }
-  .a-go, .a-decompose { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
+  .a-go, .a-decompose, .a-start { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
   .a-hand { --c: var(--ap-act-hand); --w: var(--ap-act-hand-wash); }
   .a-idle { --c: var(--ap-idle); --w: var(--ap-idle-wash); }
   .fy-sum { font-weight: 400; margin-left: 6px; }
@@ -1791,8 +1791,10 @@ function questionCard(entry, open) {
 let openQuestion = null;   // いま開いている質問の Issue（null なら 1 件目）
 let lastQuestionsHtml = '';
 let lastInbox = { questions: [], answered: [], learn: [], waits: [] };
-let lastForYou = { sections: [], idle: [], counts: { total: 0, check: 0, answer: 0, go: 0, hand: 0 } };
+let lastForYou = { sections: [], idle: [], start: [], counts: { total: 0, check: 0, answer: 0, go: 0, hand: 0 } };
 let fyConfirm = null;     // 「これを行います」と確かめている行の Issue
+let fyHandOver = null;    // 人間の作業を AI に渡すかを確かめている行の Issue（⋯ の「AI に始めてもらう」・#3167）
+let fyStartOpen = false;  // 「AI に始めてもらえる（Backlog）」を開いているか（#3167）
 let fyIdleOpen = false;   // 「人間の番ではない」を開いているか（5 秒ごとの描き直しで閉じないように覚える）
 function renderInbox(d) {
   clearTipInfos(false);
@@ -1821,8 +1823,9 @@ function renderInbox(d) {
   // 人間待ち: することごとの欄（確かめる → 答える → ゴーサイン → 分解 → 人間の作業）。中は P1 → P3（#2466・forYouModel）
   const fy = filterForYou(forYouModel(Object.assign({}, d, { items }), { repoUrl, now: Date.now() }), findQuery());
   lastForYou = fy;
-  const fyAll = fy.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(fy.idle);
+  const fyAll = fy.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(fy.idle).concat(fy.start || []);
   if (fyConfirm != null && !fyAll.some((w) => w.issue === fyConfirm && w.button)) fyConfirm = null;
+  if (fyHandOver != null && !fyAll.some((w) => w.issue === fyHandOver)) fyHandOver = null;
   const lr = (t) => linkIssueRefs(t, repoUrl);
   const fyRow = (w) => {
     // EPIC そのものの札は題名の前（種類の札）、子の行の親 EPIC はリンクなので 2 行目に置く
@@ -1835,6 +1838,12 @@ function renderInbox(d) {
       ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + lr(w.happens) + '</span><span class="cbtns">'
         + '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">行う</button>'
         + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
+    // 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
+    const handOver = fyHandOver === w.issue
+      ? '<div class="fy-confirm" role="status" data-testid="inbox-handover-confirm"><span>これを行います: 人間が行う作業 ' + lr('#' + w.issue)
+        + ' を AI に渡す。Status を Sprint Backlog へ動かして 🙋 を外し、AI が実装を始めます</span><span class="cbtns">'
+        + '<button type="button" class="vbtn a-start" data-act="fy-handover" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-handover-do">AI に渡す</button>'
+        + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
     // 1 行目は種類の札と題名だけにして、題名にペインの幅を使わせる（#2483）。番号・優先度・ボタンは 2 行目
     return '<div class="fy-row" data-testid="inbox-wait" data-issue="' + w.issue + '" data-kind="' + w.kind + '"'
       + (w.epicPhase ? ' data-epic-phase="' + esc(w.epicPhase) + '"' : '')
@@ -1847,7 +1856,7 @@ function renderInbox(d) {
       + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
       + '<span class="acts-r">' + btn + moreBtn(w.issue) + '</span></div>'
       + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '')
-      + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + '</div>';
+      + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + handOver + '</div>';
   };
   const c = fy.counts;
   const sum = [['確かめる', c.check], ['答える', c.answer], ['ゴーサイン', c.go], ['人間の作業', c.hand]]
@@ -1859,6 +1868,9 @@ function renderInbox(d) {
         + '<span class="why">' + esc(sec.why) + '</span></div>' + sec.rows.map(fyRow).join('') + '</div>').join('')
       + (fy.idle.length ? '<details class="fy-fold a-idle" data-testid="inbox-idle"' + (fyIdleOpen ? ' open' : '') + '><summary>人間の番ではない · '
         + fy.idle.length + '（いま、することはありません）</summary>' + fy.idle.map(fyRow).join('') + '</details>' : '')
+      // 🙋 なしの Backlog の Issue（#3167）。人間の番ではないので数えず、たたんでおく。始めてよければ AI に渡す
+      + ((fy.start || []).length ? '<details class="fy-fold a-start" data-testid="inbox-backlog-start"' + (fyStartOpen ? ' open' : '') + '><summary>AI に始めてもらえる（Backlog） · '
+        + fy.start.length + '（いまは進めないと置いたもの。始めてよければ AI に渡す）</summary>' + fy.start.map(fyRow).join('') + '</details>' : '')
     : '';
   renderRail(m);
   const total = m.questions.length + m.learn.length + fy.counts.total;
@@ -1874,10 +1886,11 @@ function filterForYou(fy, q) {
   if (!String(q || '').trim()) return fy;
   const sections = fy.sections.map((sec) => Object.assign({}, sec, { rows: sec.rows.filter((w) => matchesQuery(w, q)) })).filter((sec) => sec.rows.length);
   const idle = fy.idle.filter((w) => matchesQuery(w, q));
+  const start = (fy.start || []).filter((w) => matchesQuery(w, q));
   const n = (k) => sections.filter((sec) => sec.kind === k).reduce((a, sec) => a + sec.rows.length, 0);
   const counts = { check: n('check'), answer: n('answer'), go: n('go') + n('decompose'), hand: n('hand') };
   counts.total = counts.check + counts.answer + counts.go + counts.hand;
-  return { sections, idle, counts };
+  return { sections, idle, start, counts };
 }
 // 題名の中の当たった文字に薄い地の印を付ける（エスケープした上で 1 か所だけ）
 function markHit(text, q) {
@@ -2307,6 +2320,12 @@ function openRowMenu(anchor, issue) {
   if (wait && wait.goLabel) {
     entries.push({ label: '✨ ' + wait.goLabel, act: () => (wait.release ? openRelease(issue) : wait.fix ? openFix(issue) : delegateIssue(issue)) });
   }
+  // Backlog の Issue を Sprint Backlog へ動かして AI に渡す（#3167）。🙋 付き（人間の作業）は確かめてから渡す
+  if (it.title && canStartBacklog(it, running)) {
+    const hand = Boolean(it.hitl);
+    entries.push(busyOps.has(opKey('delegate', issue)) ? { label: '⏳ 依頼中', disabled: true }
+      : { label: '✨ AI に始めてもらう（Sprint Backlog へ）', note: hand ? '人間の作業。確かめてから渡す' : '🙋 なし', act: () => startBacklog(issue, hand) });
+  }
   if (it.title && canResolveConflict(it, running)) {
     entries.push(busyOps.has(opKey('resolve-conflict', issue)) ? { label: '⏳ 依頼中', disabled: true }
       : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
@@ -2328,7 +2347,7 @@ function openRowMenu(anchor, issue) {
 // ---- 操作 ----
 // 作業机の動詞のボタン（#2466）: 「行う」を押したときだけ行う。EPIC にまとめたゴーサインは子ごとに POST /delegate
 function findForYou(issue) {
-  return lastForYou.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(lastForYou.idle).find((w) => w.issue === issue) || null;
+  return lastForYou.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(lastForYou.idle).concat(lastForYou.start || []).find((w) => w.issue === issue) || null;
 }
 async function doForYou(issue, btn) {
   const w = findForYou(issue);
@@ -2408,12 +2427,38 @@ async function delegateMany(w, btn) {
 }
 // 「AI に任せる」（人間待ちの行）: daemon が 🙋 を外し、autopilot が次のフェーズを拾う（POST /delegate）
 const delegatedMessage = (issue, j) => '#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
-async function delegateIssue(issue, btn, key) {
-  await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: { issue },
+async function delegateIssue(issue, btn, key, extra) {
+  await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: Object.assign({ issue }, extra || {}),
     accepted: '#' + issue + ' を AI に任せるのを受け付けました',
     ok: (j) => delegatedMessage(issue, j), done: (j) => delegatedMessage(issue, j),
     err: (m) => '#' + issue + ' を任せられませんでした: ' + m });
   refresh();
+}
+// 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・相談中・🧭 でない）で、AI が作業していない。
+// daemon の planDelegate の start と同じ条件（🙋 付きは確かめを付けて送る）
+function canStartBacklog(it, running) {
+  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.aiStatus !== 'Discussing' && !it.tracker
+    && (it.labels || []).indexOf('🧭 tracking') < 0 && (running || []).indexOf(it.issue) < 0;
+}
+// 「AI に始めてもらう」（#3167）: Status を Sprint Backlog へ動かして AI に渡す（POST /delegate）。
+// 人間の作業（🙋 付き）は誤って渡さないよう、作業机のその行で「これを行います」と確かめる（ブラウザの confirm は使わない）。
+// 「AI に渡す」を押したときだけ confirmHumanWork を付けて送る
+async function startBacklog(issue, humanWork) {
+  if (!humanWork) { await delegateIssue(issue); return; }
+  const w = findForYou(issue);
+  if (!w) {
+    // 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
+    toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
+      ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
+    return;
+  }
+  fyConfirm = null;
+  fyHandOver = issue;
+  if (lastForYou.idle.some((x) => x.issue === issue)) fyIdleOpen = true;
+  goTo('inbox');
+  rerender();
+  const row = document.querySelector('[data-testid="inbox-wait"][data-issue="' + issue + '"]');
+  if (row) row.scrollIntoView({ block: 'nearest' });
 }
 // 「AI に直してもらう」（Review / DoD・#2415）: 押したときだけ bot の指摘を取ってきて見せ、書いた指示と一緒に渡す
 let fixIssue = null;
@@ -2752,6 +2797,7 @@ document.getElementById('relpoints').addEventListener('input', updateRelSend);
 document.getElementById('relmodal').addEventListener('click', (e) => { if (e.target.id === 'relmodal') closeRelease(); });
 document.addEventListener('toggle', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.testid === 'inbox-idle') fyIdleOpen = e.target.open;
+  if (e.target && e.target.dataset && e.target.dataset.testid === 'inbox-backlog-start') fyStartOpen = e.target.open;
 }, true);
 document.getElementById('fixcancel').onclick = closeFix;
 document.getElementById('fixsend').onclick = sendFix;
@@ -2901,6 +2947,8 @@ document.addEventListener('click', (ev) => {
   if (act === 'delegate') { delegateIssue(issue, t); return; }
   if (act === 'fy-ask') { fyConfirm = issue; rerender(); return; }
   if (act === 'fy-cancel') { fyConfirm = null; rerender(); return; }
+  if (act === 'fy-handover') { fyHandOver = null; delegateIssue(issue, t, opKey('delegate', issue), { confirmHumanWork: true }); return; }
+  if (act === 'fy-handover-cancel') { fyHandOver = null; rerender(); return; }
   if (act === 'fy-do') { doForYou(issue, t); return; }
   if (act === 'fix') { openFix(issue); return; }
   if (act === 'release') { openRelease(issue); return; }
