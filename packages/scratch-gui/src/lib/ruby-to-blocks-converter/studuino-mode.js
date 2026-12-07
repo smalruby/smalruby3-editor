@@ -14,6 +14,7 @@ import {
     getStuduinoSettings,
     setStuduinoSettings,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
+import { STUDUINO_IR_ERRORS, buildStuduinoIr } from '../studuino-ir/build-studuino-ir';
 import { partMessages } from '../studuino-ruby/studuino-part-messages';
 import {
     MENU_FORM,
@@ -221,6 +222,49 @@ const StuduinoMode = {
     _isStuduinoModeCode() {
         const studuino = this._context.studuino;
         return !!studuino && studuino.mode === MODE_STUDUINO;
+    },
+
+    /**
+     * The calls of block definitions that cannot be written into the board are errors of the conversion
+     * (#3162): a recursive call, and a string to an argument. They are decided as the blocks decide them
+     * (`buildStuduinoIr`), so only the definitions called from the flag are checked, and a string of a
+     * number (`"2"`) is a number. The other blocks that cannot be used stay marks on the blocks, as before.
+     * Only in the code of Studuino mode (the finish stage, after the top-level blocks are marked).
+     */
+    _rejectStuduinoProcedureCalls() {
+        if (!this._isStuduinoModeCode()) return;
+        const callNodes = this._context.procedureCallNodes;
+        if (Object.keys(callNodes).length === 0) return;
+        const studuino = this._context.studuino;
+        const target = this._context.target;
+        const { errors } = buildStuduinoIr({
+            targets: [
+                {
+                    id: target && target.id ? target.id : 'target',
+                    isStage: !!(target && target.isStage),
+                    blocks: this._context.blocks,
+                    variables: {},
+                },
+            ],
+            settings: { mode: MODE_STUDUINO, ports: studuino.ports, calibration: studuino.calibration },
+        });
+        const error = (errors || []).find(
+            (e) =>
+                e.blockId &&
+                callNodes[e.blockId] &&
+                (e.reason === STUDUINO_IR_ERRORS.RECURSIVE_CALL || e.reason === STUDUINO_IR_ERRORS.STRING_VALUE),
+        );
+        if (!error) return;
+        const node = callNodes[error.blockId];
+        const values = {
+            SOURCE: this._truncateSource(this._getSource(node)),
+            NAME: String(node.name),
+        };
+        throw this._studuinoError(
+            node,
+            error.reason === STUDUINO_IR_ERRORS.RECURSIVE_CALL ? 'studuinoRecursiveCall' : 'studuinoStringArgument',
+            values,
+        );
     },
 
     /**

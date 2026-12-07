@@ -1629,6 +1629,10 @@ export default {
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nstuduino do ... end で宣言した部品を使ってください（例: studuino.dc_motor(:M1).forward）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '「{ SOURCE }」: 「{ NAME }」が自分を呼んでいます（ほかのブロック定義を通して呼ぶときも同じです）。\nStuduino モードでは、ブロック定義から自分を呼ぶことはできません（基板のメモリが足りなくなるため）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '「{ SOURCE }」: 「{ NAME }」の引数に文字が入っています。\nStuduino モードでは、ブロック定義の引数には数か、真偽（true / false）だけを入れてください。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` が足りません。\n`]` を追加して配列を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` が足りません。\n`}` を追加してハッシュを閉じてください。',

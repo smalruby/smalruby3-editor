@@ -1676,6 +1676,10 @@ export default {
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルでかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nstuduino do ... end でせんげんしたぶひんをつかってください（れい: studuino.dc_motor(:M1).forward）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '「{ SOURCE }」: 「{ NAME }」がじぶんをよんでいます（ほかのブロックていぎをとおしてよぶときもおなじです）。\nスタディーノモードでは、ブロックていぎからじぶんをよぶことはできません（きばんのメモリがたりなくなるため）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '「{ SOURCE }」: 「{ NAME }」のひきすうにもじがはいっています。\nスタディーノモードでは、ブロックていぎのひきすうにはかずか、しんぎ（true / false）だけをいれてください。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` がたりません。\n`)` をついかしてひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` がたりません。\n`]` をついかしてはいれつをとじてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` がたりません。\n`}` をついかしてハッシュをとじてください。',

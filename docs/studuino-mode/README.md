@@ -416,6 +416,8 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 - 上限: 定義の数 32・1 つの定義の引数 8・呼び出しの深さ 8（定義から定義を呼ぶ段の数）。こえたら `too_large` の印
   （`too_many_functions` は 33 個目を呼ぶブロック、`too_many_arguments` と `too_deep_calls` は定義のブロック）。
 - 「画面を再描画せずに実行する」は見ない（基板には画面が無い）。
+- Ruby では `def` と呼び出しで書く（下の「Ruby」の「ブロック定義」。「前に進む」「後ろに進む」「スピンする」の例もそこ）。
+  再帰と文字の引数は、Ruby → ブロックの変換のエラーになる。
 
 ## ポートの設定（入出力の設定・S2）
 
@@ -667,6 +669,55 @@ end
 - ふりがなは書いたとおり: `studuino.light_sensor` の上に「光センサー」、`studuino.led(:A0)` の上に「LED(A0)」。
   `studuino.move_reserved_servo_motors` には「予約したサーボモーターを動かす」。補完（スニペット）は第 1 弾では足さない。
 
+### ブロック定義（`def`・#3162）
+
+ブロック定義は、いまの Ruby（v2）の `def` と呼び出しの形をそのまま使う（Studuino モードのための新しい書き方は作らない）。
+ブロック → Ruby → ブロックの行き来で、定義・引数（数か文字・真偽）・呼び出しは変わらない。
+
+```ruby
+studuino do
+  dc_motor :M1
+  dc_motor :M2
+end
+
+def 前に進む
+  studuino.dc_motor(:M1).forward
+  studuino.dc_motor(:M2).forward
+end
+
+def 後ろに進む
+  studuino.dc_motor(:M1).backward
+  studuino.dc_motor(:M2).backward
+end
+
+def スピンする(秒)
+  studuino.dc_motor(:M1).forward
+  studuino.dc_motor(:M2).backward
+  sleep(秒)
+  studuino.dc_motor(:M1).brake
+  studuino.dc_motor(:M2).brake
+end
+
+when_flag_clicked do
+  前に進む
+  sleep(1)
+  後ろに進む
+  sleep(1)
+  スピンする(2)
+end
+```
+
+- 真偽の引数は、ほかの Ruby と同じく `if 光る` のように条件に使うと真偽の引数になる（`光って進む(0.5, true)`）。
+- 「画面を再描画せずに実行する」（`without_screen_refresh def ...`）も書けるが、基板では意味が無い（同じ C++ になる）。
+- **基板に書きこめない形は、Studuino モードの Ruby → ブロックの変換のエラーにする**:
+  - 自分を呼ぶ定義（再帰）。ほかの定義を通して自分に戻るときも同じ。エラーの場所は、輪を閉じる呼び出しの行。
+  - 引数に文字を入れた呼び出し（`スピンする("すこし")`）。数の文字（`"2"`）はブロックと同じく数として通す。
+- どちらも、ブロックの「使えないブロックの印」（`recursive_call` / `string_value`）と同じ判断にする。変換したブロックから
+  構文木を作り（`buildStuduinoIr`）、ブロック定義の呼び出しに付いた印だけをエラーにする
+  （`src/lib/ruby-to-blocks-converter/studuino-mode.js` の `_rejectStuduinoProcedureCalls`）。そのため、旗の下から呼ばれない定義は、
+  ブロックと同じく検査しない。ほかの使えないブロック（`say` など）は、これまでどおりエラーにせず、ブロックの印で知らせる。
+- 通常モードのコードは検査しない（つないで動かすときは、ほかの作品と同じく再帰も文字の引数も使える）。
+
 ### 決まりごと
 
 - `studuino do ... end` は **ステージのスクリプトの先頭に 1 つだけ**。Ruby → ブロックの変換では、これを読んで
@@ -691,7 +742,8 @@ end
 - 変換のエラー: つないでいないポートの部品を呼んだ（`studuino.led(:A1)` で A1 に LED がない）・ポートに合わない部品
   （`led :A6`・`studuino.led(:A6)`）・ポートを省いたのにその部品が 2 つ以上か 1 つもない・ポートがシンボルでない・
   知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・範囲の外か整数でない補正値・
-  補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`。
+  補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`・
+  旗の下から呼ばれる定義の再帰と、その呼び出しの文字の引数（上の「ブロック定義」）。
 - エラーの文の中の部品の名前は、画面の部品の名前（入出力の設定と同じ「LED」「ブザー」「光センサー」。言語ごとの訳）にする
   （`studuino.buzzer` →「ブザーを使えません」）。Ruby のコードの例（「studuino do ... end に `led :A3` と書く」
   「`studuino.led(:A0)` のように」「`calibration:` を書けるのは `dc_motor` と `servo_motor`」）は Ruby の名前のまま。
@@ -1278,7 +1330,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/lib/studuino-ir/limits.js` — 構文木の上限（Lambda と同じ数字）
 - `packages/scratch-gui/src/lib/studuino-ruby/studuino-part-messages.js` — 部品の画面の名前の訳（入出力の設定の画面・練習用の基板のパネルと、Ruby の変換のエラーの文で使う）
 - `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の呼び出しの書き方（ポートを省くか）・部品と opcode とメソッドの表・メニューの形・`studuino do` の書き出し）
-- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ）
+- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ・ブロック定義の再帰と文字の引数のエラー）
 - `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `studuino do`。`code-finisher.js` がステージの先頭に置く）
 - `infra/smalruby-studuino-hex/lambda/ir.ts` / `codegen.ts` — 構文木の検査と C++ の書き出し（Lambda）
 

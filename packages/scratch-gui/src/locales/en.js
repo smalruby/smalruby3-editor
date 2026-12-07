@@ -1274,6 +1274,10 @@ export default {
         '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\nIn Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '"{ SOURCE }": a string is given to an argument of "{ NAME }".\nIn Studuino mode, give only numbers and true / false to the arguments of a block definition.',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
