@@ -63,7 +63,7 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     (groups || []).find((g) => g.status !== 'archived') ||
     null;
 
-const ClassroomTeacherModal = ({ containerProps, focusMemoryRef, navPending, onClose }) => {
+const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryRef, navPending, onClose }) => {
     const intl = useIntl();
     const {
         phase,
@@ -196,7 +196,14 @@ const ClassroomTeacherModal = ({ containerProps, focusMemoryRef, navPending, onC
     // class or the class list starts on the stream again.
     // `openId`: the assignment row to open once when the board mounts — the ✕ of the
     // assignment detail comes back to［授業］with that assignment's row open (#2089).
-    const [boardTab, setBoardTab] = useState({ groupId: null, tab: 'stream', openId: null });
+    // Hiding class management (Esc,「← エディタに戻る」) unmounts this screen, so the
+    // tab is also kept in the container's ref and read back when it is shown again (#3232).
+    const [boardTab, setBoardTab] = useState(
+        () => (boardTabMemoryRef && boardTabMemoryRef.current) || { groupId: null, tab: 'stream', openId: null },
+    );
+    useEffect(() => {
+        if (boardTabMemoryRef) boardTabMemoryRef.current = boardTab;
+    }, [boardTabMemoryRef, boardTab]);
     const selectedGroupId = selectedGroup ? selectedGroup.groupId : null;
     const selectedClassroomId = selectedClassroom ? selectedClassroom.classroomId : null;
     const handleCloseDetail = useCallback(() => {
@@ -735,6 +742,8 @@ const ClassroomTeacherModal = ({ containerProps, focusMemoryRef, navPending, onC
 };
 
 ClassroomTeacherModal.propTypes = {
+    // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).
+    boardTabMemoryRef: PropTypes.shape({ current: PropTypes.object }),
     containerProps: PropTypes.object.isRequired,
     // Where the focus was when class management was hidden (#3220), kept by the container.
     focusMemoryRef: PropTypes.shape({ current: PropTypes.object }),

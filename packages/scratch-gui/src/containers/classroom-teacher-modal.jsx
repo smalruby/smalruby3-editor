@@ -417,6 +417,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // open over it is closed (cancelled): the menus and dialogs of the screen go
     // with its unmount, the ones kept here are closed here.
     const focusMemoryRef = useRef(null);
+    // The class's tab, kept while the screen is hidden (#3232).
+    const boardTabMemoryRef = useRef(null);
     const teacherForCloseRef = useRef(teacher);
     teacherForCloseRef.current = teacher;
     const handleClose = useCallback(() => {
@@ -563,6 +565,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     return (
         <ClassroomTeacherModalComponent
             containerProps={teacherContainerProps}
+            boardTabMemoryRef={boardTabMemoryRef}
             focusMemoryRef={focusMemoryRef}
             navPending={!!classroomState.teacherNavTarget}
             onClose={handleClose}
