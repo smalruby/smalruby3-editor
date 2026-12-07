@@ -35,7 +35,7 @@ jest.mock('../../../src/components/classroom-modal/teacher-assignment-board.jsx'
 const group = { groupId: 'g1', name: '技術', year: 2026, topics: [] };
 const classroom = { classroomId: 'c2', groupId: 'g1', assignmentName: '課題2', joinCode: 'abc234' };
 
-const renderModal = (containerProps) => {
+const renderModal = (containerProps, boardTabMemoryRef) => {
     const props = {
         classrooms: [classroom],
         groups: [group],
@@ -44,20 +44,25 @@ const renderModal = (containerProps) => {
         onSelectGroup: jest.fn(),
         onShowClassList: jest.fn(),
         onBackToDashboard: jest.fn(),
+        onTeacherLogout: jest.fn(),
         ...containerProps,
     };
     const result = render(
         <IntlProvider locale="en">
-            <ClassroomTeacherModal containerProps={props} onClose={jest.fn()} />
+            <ClassroomTeacherModal boardTabMemoryRef={boardTabMemoryRef} containerProps={props} onClose={jest.fn()} />
         </IntlProvider>,
     );
     const rerender = (over) =>
         result.rerender(
             <IntlProvider locale="en">
-                <ClassroomTeacherModal containerProps={{ ...props, ...over }} onClose={jest.fn()} />
+                <ClassroomTeacherModal
+                    boardTabMemoryRef={boardTabMemoryRef}
+                    containerProps={{ ...props, ...over }}
+                    onClose={jest.fn()}
+                />
             </IntlProvider>,
         );
-    return { props, rerender };
+    return { props, rerender, unmount: result.unmount };
 };
 
 describe('ClassroomTeacherModal — ✕ of the assignment detail (#2089)', () => {
@@ -94,5 +99,34 @@ describe('ClassroomTeacherModal — ✕ of the assignment detail (#2089)', () =>
         expect(props.onBackToDashboard).toHaveBeenCalled();
         rerender({ phase: 'teacher-dashboard', selectedClassroom: null });
         expect(mockBoardProps.initialOpenId).toBe(null);
+    });
+});
+
+describe('ClassroomTeacherModal — the class tab is kept while hidden (#3232)', () => {
+    beforeEach(() => {
+        mockBoardProps = null;
+    });
+
+    const mount = (boardTabMemoryRef) => renderModal({ phase: 'teacher-dashboard' }, boardTabMemoryRef);
+
+    test('［授業］stays［授業］after hiding and showing the screen again', () => {
+        const boardTabMemoryRef = { current: null };
+        const first = mount(boardTabMemoryRef);
+        expect(mockBoardProps.initialTab).toBe('stream');
+        act(() => mockBoardProps.onTabChange('classwork'));
+        // Hiding unmounts the screen; the container keeps the ref.
+        first.unmount();
+        mount(boardTabMemoryRef);
+        expect(mockBoardProps.initialTab).toBe('classwork');
+    });
+
+    test('［ストリーム］stays［ストリーム］', () => {
+        const boardTabMemoryRef = { current: null };
+        const first = mount(boardTabMemoryRef);
+        act(() => mockBoardProps.onTabChange('classwork'));
+        act(() => mockBoardProps.onTabChange('stream'));
+        first.unmount();
+        mount(boardTabMemoryRef);
+        expect(mockBoardProps.initialTab).toBe('stream');
     });
 });
