@@ -230,6 +230,20 @@
             "jaLines": [1, 2, 2, 3]
         },
         {
+            "title": "a parameter in capitals is a local variable with _ before it (an array outside keeps its name)",
+            "table": "none",
+            "ja": "関数 goukei(Data, n):\n｜ s = 0\n｜ Data[0] += n\n⎿ Data[0] + s を返す\nx = goukei([1, 2], 2)",
+            "ruby": "def goukei(_Data, n)\n  s = 0\n  _Data[0] += n\n  return _Data[0] + s\nend\nx = goukei([1, 2], 2)",
+            "jaLines": [1, 2, 3, 4, 4, 5]
+        },
+        {
+            "title": "a parameter in capitals is not the variable of the same name outside the function",
+            "table": "plain",
+            "ja": "関数 f(A):\n⎿ A を返す\nA = 1\n表示する(f(A))",
+            "ruby": "def f(_A)\n  return _A\nend\nA = 1\nputs(f(A))",
+            "jaLines": [1, 2, 2, 3, 4]
+        },
+        {
             "title": "the settings: indexes from 1",
             "table": "none",
             "ja": "# すべての配列の添字は 1 から始まる。\nA[i] = A[i + 1]",

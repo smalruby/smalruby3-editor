@@ -15,6 +15,7 @@
 // The lines of the JaAST are the lines of the Ruby. The settings are read from
 // the comments at the top (./settings.js), and what they change is changed
 // back on the tree: with indexes from 1, `@A[i - 1]` is read as `A[i]`.
+import { jaParameterName } from './parameter-name.js';
 import { callOf, childrenOf, field, hasFlag, SourceIndex, statementsOf, typeOf, unwrap } from './prism-reader.js';
 import { each, run } from './run.js';
 import { indexToJa, readSettings } from './settings.js';
@@ -71,6 +72,8 @@ class RubyReader {
     constructor(result, source, options) {
         this.index = new SourceIndex(source);
         this.options = options;
+        // The Ruby names of the parameters of the function being read (null outside one).
+        this.params = null;
         this.calls = options.calls || {};
         this.keywordCalls = options.keywordCalls || {};
         this.blockCalls = options.blockCalls || {};
@@ -499,6 +502,16 @@ class RubyReader {
     }
 
     /**
+     * The Japanese name of a local variable: a parameter of the function being
+     * read in capitals is written in Ruby with `_` before it (./parameter-name.js).
+     * @param {string} name - The Ruby name.
+     * @returns {string} The Japanese name.
+     */
+    localName(name) {
+        return this.params && this.params.has(name) ? jaParameterName(name) : name;
+    }
+
+    /**
      * The target of a variable write, or null when the variable has no Japanese name.
      * @param {object} node - The write (or target) node.
      * @returns {?object} The Name.
@@ -506,7 +519,8 @@ class RubyReader {
     target(node) {
         const type = typeOf(node);
         const name = field(node, 'name');
-        if (type.startsWith('Local')) return { type: 'Name', name, line: this.lineOf(node), column: 0 };
+        if (type.startsWith('Local'))
+            return { type: 'Name', name: this.localName(name), line: this.lineOf(node), column: 0 };
         // With no table, a name in capitals is a constant (`A = 3`, as `buildRuby` writes it).
         if (type.startsWith('Constant') && !this.options.variable) {
             return { type: 'Name', name, line: this.lineOf(node), column: 0 };
@@ -733,11 +747,15 @@ class RubyReader {
         const line = this.lineOf(node);
         const closeLine = this.lineOf(end);
         const comment = this.takeComments(line);
+        const outer = this.params;
+        this.params = new Set(params);
+        const statements = yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 });
+        this.params = outer;
         const statement = {
             type: 'FunctionDef',
             name: field(node, 'name'),
-            params,
-            body: yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 }),
+            params: params.map(jaParameterName),
+            body: statements,
             line,
             column: 0,
             endLine: closeLine,
@@ -1164,7 +1182,7 @@ class RubyReader {
                 return name ? { type: 'Name', name, ...where } : yield this.raw(node);
             }
             case 'LocalVariableReadNode':
-                return { type: 'Name', name: field(node, 'name'), ...where };
+                return { type: 'Name', name: this.localName(field(node, 'name')), ...where };
             case 'GlobalVariableReadNode':
                 this.failStageVariable(node);
                 return yield this.raw(node);

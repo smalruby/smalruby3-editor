@@ -61,6 +61,8 @@ Ruby → 日本語では、`keywordCalls` が `helpers.assign(左の変数, 値)
 `arrayArgument` は `true`（1 つ目の引数）のほかに、配列の引数の位置（0 から）を数で書けます。
 `build` は、引数がちがう理由を `ruby.fail(message)` で返せます（`bad-arguments` の誤りの文になる）。
 プログラムが `関数 名前(…):` で定義した関数は、表の同じ名前の関数より先に使います（人が作った関数を、黙って表の関数に置きかえない）。
+関数の引数は Ruby のローカル変数なので、表の `variable` を通しません。大文字で始まる引数（`関数 goukei(Data):`）は、Ruby では前に `_` を付けた名前（`def goukei(_Data)`）にし、
+Ruby → 日本語では、関数の引数のうち `_` と大文字で始まるものを `_` を外した名前に戻します（[`src/parameter-name.js`](src/parameter-name.js)。関数の外のローカル変数 `_A` はそのままです）。
 
 ## JaAST の形
 
