@@ -454,9 +454,9 @@ class RubyReader {
     /**
      * A call with a block of the program (not inside another statement) that the caller's
      * table reads (`options.blockCalls`): the call alone, and the statements of its block
-     * below it at the same level. Its `end` has no line in the Japanese. The call keeps the
-     * line of its `end` (`closeLine`), so the caller can tell the statements of the block
-     * from the ones after it.
+     * below it at the same level. Its `end` has no line in the Japanese (a comment on it goes to
+     * the line of the call). The call keeps the line of its `end` (`closeLine`), so the caller
+     * can tell the statements of the block from the ones after it.
      * @param {object} node - The statement.
      * @yields {object} The readings of its parts (./run.js).
      * @returns {?Array<object>} The statements, or null when it is not one.
@@ -482,7 +482,9 @@ class RubyReader {
             { endLine: line },
         );
         statement.closeLine = closeLine;
-        const comment = this.takeComments(line, line);
+        // The comment on its `end` (`end # c`) goes to the line of the call too, as the `end` has
+        // no line in the Japanese: otherwise it would be a line of its own in the block.
+        const comment = [this.takeComments(line, line), this.takeComments(closeLine)].filter(Boolean).join(' ');
         if (comment) statement.comment = comment;
         const inside = yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 });
         return [statement, ...inside];

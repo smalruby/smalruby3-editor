@@ -75,7 +75,8 @@ const isTopLevel = (text) => text !== '' && !/^\s/.test(text);
  *
  * The statements below the connect line go into the HAT, in their order. A function defined
  * below it (with the comment lines just above it) goes after the HAT, as a `def` is not put in a
- * block; the calls of it stay in the HAT. The blank lines at the end stay after the HAT.
+ * block; the calls of it stay in the HAT. The blank lines and the comment lines at the end (after the
+ * last statement) stay after the HAT.
  * A statement other than a comment or a function definition before the connect line, and a
  * connect line that is not a statement of the top level or is a second one, are errors.
  * @param {object} program - The JaAST of the Japanese.
@@ -127,8 +128,11 @@ const wrapConnectGame = (program, ruby, jaLines) => {
             body.push(line);
         }
     });
+    // The blank lines and the comment lines of the top level after the last statement stay after
+    // the HAT (#2751): a comment after `end` in Ruby is one there, and the blocks put both a
+    // comment after the last statement and one after the HAT out of the script alike.
     let last = body.length;
-    while (last > 0 && body[last - 1].text === '') last--;
+    while (last > 0 && (body[last - 1].text === '' || /^#/.test(body[last - 1].text))) last--;
     const endJa = last > 0 ? body[last - 1].ja : connect.line;
 
     const out = [

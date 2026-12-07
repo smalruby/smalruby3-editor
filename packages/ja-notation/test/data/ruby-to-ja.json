@@ -475,6 +475,20 @@
             "errors": []
         },
         {
+            "title": "the comment on the end of a call with a block goes to the line of the call (as it has no line in the Japanese)",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do\n  x = 1\nend # おわり",
+            "ja": "始める(\"a\") # おわり\nx = 1",
+            "errors": []
+        },
+        {
+            "title": "the comments on the first line and on the end of a call with a block are joined on the line of the call",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do # はじめ\n  x = 1\nend # おわり",
+            "ja": "始める(\"a\") # はじめ # おわり\nx = 1",
+            "errors": []
+        },
+        {
             "title": "a call with an empty block is the call alone",
             "table": "keywords",
             "ruby": "start(name: \"a\") do\nend",
