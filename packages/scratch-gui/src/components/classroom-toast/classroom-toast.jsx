@@ -15,6 +15,10 @@ const messages = defineMessages({
     },
 });
 
+// react-modal's default portalClassName (the overlay and the content are `ReactModal__*`,
+// but the portal is not). No modal of the GUI passes its own portalClassName.
+const MODAL_PORTAL_CLASS = 'ReactModalPortal';
+
 /**
  * The content of the open react-modal on top, or null (#3022). react-modal keeps the
  * Tab key inside this element (scopeTab), and on the phone screen the modal is raised
@@ -23,7 +27,7 @@ const messages = defineMessages({
  * @returns {HTMLElement|null} the modal content
  */
 const findOpenModalContent = (doc) => {
-    const contents = doc.querySelectorAll('.ReactModal__Portal > .ReactModal__Overlay > .ReactModal__Content');
+    const contents = doc.querySelectorAll(`.${MODAL_PORTAL_CLASS} > .ReactModal__Overlay > .ReactModal__Content`);
     return contents.length ? contents[contents.length - 1] : null;
 };
 
@@ -42,9 +46,10 @@ const placeClassroomToastRegion = (region) => {
 };
 
 let regionObserver = null;
+let classroomToastRegion = null;
 
 /**
- * Follows modals opening and closing. react-modal puts one portal (`.ReactModal__Portal`)
+ * Follows modals opening and closing. react-modal puts one portal (`.ReactModalPortal`)
  * per modal in <body> and renders the overlay into it only while open, so watching the
  * children of <body> and of each portal is enough (no subtree watching of the editor).
  * When a modal closes, the region (detached with the overlay) goes back to <body>.
@@ -54,7 +59,7 @@ const watchModals = (region) => {
     if (regionObserver || typeof MutationObserver === 'undefined') return;
     const observePortals = () => {
         regionObserver.observe(document.body, { childList: true });
-        document.querySelectorAll('.ReactModal__Portal').forEach((portal) => {
+        document.querySelectorAll(`.${MODAL_PORTAL_CLASS}`).forEach((portal) => {
             regionObserver.observe(portal, { childList: true });
         });
     };
@@ -77,13 +82,16 @@ const watchModals = (region) => {
  */
 const getClassroomToastRegion = () => {
     if (typeof document === 'undefined' || !document.body) return null;
-    let region = document.getElementById(CLASSROOM_TOAST_REGION_ID);
+    // Keep the region itself: right after a modal closes it is out of the document (until
+    // the observer puts it back), and getElementById alone would make a second one.
+    let region = classroomToastRegion || document.getElementById(CLASSROOM_TOAST_REGION_ID);
     if (!region) {
         region = document.createElement('div');
         region.id = CLASSROOM_TOAST_REGION_ID;
         region.className = styles.region;
         document.body.appendChild(region);
     }
+    classroomToastRegion = region;
     watchModals(region);
     placeClassroomToastRegion(region);
     return region;
