@@ -496,7 +496,7 @@ test('MONITOR_HTML: 色は :root の --ap-* トークンで持ち、CSS に 16 �
 
 test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答える（/answer）・数字キー（#2404）', () => {
     // 「AI に任せる」は人間待ちの行から POST /delegate。失敗は toast に出す
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'delegate', issue, btn, key: key \|\| null, background: true, body: \{ issue \}/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'delegate', issue, btn, key: key \|\| null, background: true, body: Object\.assign\(\{ issue \}, extra \|\| \{\}\)/);
     assert.match(MONITOR_HTML, /err: \(m\) => '#' \+ issue \+ ' を任せられませんでした: ' \+ m/);
     // 質問: 推奨で進める / 選んだ答えで進める / メモだけ保存 は POST /answer
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'answer', issue, btn, background: proceed, body: \{ issue, answers, proceed \}/);
@@ -722,4 +722,17 @@ test('MONITOR_HTML: ⋯ の「API の使い方」で /api-usage の集計を表�
     // GitHub に触らない口を読む・表は api-ledger.js の関数を埋め込む（二重定義しない）
     assert.ok(MONITOR_HTML.includes("fetch('/api-usage'"));
     assert.ok(MONITOR_HTML.includes('function renderApiUsageHtml'));
+});
+
+// Backlog の Issue を「AI に始めてもらう」（Sprint Backlog へ・#3167）
+test('MONITOR_HTML: 行の ⋯ の「AI に始めてもらう」と、作業机のたたんだ「AI に始めてもらえる（Backlog）」', () => {
+    assert.ok(MONITOR_HTML.includes('✨ AI に始めてもらう（Sprint Backlog へ）'));
+    assert.ok(MONITOR_HTML.includes('data-testid="inbox-backlog-start"'));
+    assert.ok(MONITOR_HTML.includes('.a-start'));
+    // 人間の作業（🙋 付き）は、作業机の行で確かめてから confirmHumanWork を付けて送る（ブラウザの confirm は使わない）
+    assert.ok(MONITOR_HTML.includes('data-testid="inbox-handover-confirm"'));
+    assert.match(MONITOR_HTML, /act === 'fy-handover'\) \{ fyHandOver = null; delegateIssue\(issue, t, opKey\('delegate', issue\), \{ confirmHumanWork: true \}\)/);
+    assert.doesNotMatch(MONITOR_HTML, /\bconfirm\(/);
+    // 探す欄で行が隠れているときは、探す欄を空にするよう伝える
+    assert.ok(MONITOR_HTML.includes('探す欄を空にしてから、もう一度押してください'));
 });

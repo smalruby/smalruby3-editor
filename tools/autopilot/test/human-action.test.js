@@ -476,7 +476,7 @@ test('forYouModel: every delegate row targets an item that planDelegate accepts'
     }
     const board = { items, humanWait: humanWaitRows(items), running: [], monitorQuestions: [], repo: 'smalruby/smalruby3-editor' };
     const model = forYouModel(board, { repoUrl: REPO });
-    const rows = model.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(model.idle);
+    const rows = model.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(model.idle).concat(model.start);
     const byIssue = {};
     for (const it of items) byIssue[it.issue] = it;
     const delegated = rows.filter((w) => w.act === 'delegate');
@@ -484,6 +484,9 @@ test('forYouModel: every delegate row targets an item that planDelegate accepts'
     // 答えたあとの Backlog の EPIC（🙋 なし）も「分解を始めてもらう」に出る
     const answeredEpic = items.find((it) => it.status === 'Backlog' && it.aiStatus === null && it.kind === 'EPIC' && !it.hitl && !it.labels.length);
     assert.ok(delegated.some((w) => w.targets.indexOf(answeredEpic.issue) >= 0));
+    // 🙋 なしの Backlog の Issue も「AI に始めてもらう」に出る（#3167）
+    const backlogIssue = items.find((it) => it.status === 'Backlog' && it.aiStatus === null && it.kind === 'Issue' && !it.hitl && !it.labels.length);
+    assert.ok(delegated.some((w) => w.targets.indexOf(backlogIssue.issue) >= 0));
     for (const w of delegated) {
         for (const t of w.targets) {
             const p = planDelegate(byIssue[t]);
@@ -552,4 +555,45 @@ test('humanAction: レビューの 🙋 に古い ⏳ が残っていても、da
     assert.notStrictEqual(humanAction(it, { repoUrl: REPO }).kind, 'idle');
     // 理由が依存待ちなら、ラベルが無くても依存待ち
     assert.strictEqual(humanAction({ issue: 4, status: 'Sprint Backlog', hitl: true, waitReason: 'waiting', waitingOn: [1] }, {}).kind, 'idle');
+});
+
+// === Backlog の Issue を「AI に始めてもらう」（Sprint Backlog へ・#3167） ===
+
+test('humanAction: 🙋 なしの Backlog の Issue は「AI に始めてもらう」（start）・🙋 付きは人間の作業のまま', () => {
+    const it = { issue: 2986, title: 'feat(classroom): モックアップ', status: 'Backlog', kind: 'Issue', hitl: false, labels: ['🤖 autopilot'] };
+    const r = humanAction(it, { repoUrl: REPO });
+    assert.deepStrictEqual([r.kind, r.button, r.act, r.targets], ['start', 'AI に始めてもらう', 'delegate', [2986]]);
+    assert.match(r.happens, /Sprint Backlog へ動かす/);
+    assert.match(r.state, /いまは進めない/);
+    // EPIC の子なら topic 宛て
+    assert.match(humanAction(Object.assign({}, it, { parent: { number: 1731 } }), { repoUrl: REPO }).happens, /topic 宛て/);
+    // 🙋 付き（人間の作業）はこれまでどおり
+    const hand = humanAction(Object.assign({}, it, { hitl: true, labels: ['🙋 HITL'] }), { repoUrl: REPO });
+    assert.deepStrictEqual([hand.kind, hand.act], ['hand', 'open']);
+    // 相談中・🧭・依存待ち・作業中は start にしない
+    assert.notStrictEqual(humanAction(Object.assign({}, it, { aiStatus: 'Discussing' }), { repoUrl: REPO }).kind, 'start');
+    assert.notStrictEqual(humanAction(Object.assign({}, it, { tracker: true }), { repoUrl: REPO }).kind, 'start');
+    assert.strictEqual(humanAction(Object.assign({}, it, { waiting: true, waitingOn: [1] }), { repoUrl: REPO }).kind, 'idle');
+    assert.strictEqual(humanAction(it, { repoUrl: REPO, running: [2986] }).kind, 'idle');
+});
+
+test('forYouModel: 🙋 なしの Backlog の Issue は、たたんだ「AI に始めてもらえる」（start）に出し、数えない', () => {
+    const items = ITEMS.concat([
+        { issue: 2986, title: 'feat(classroom)', status: 'Backlog', kind: 'Issue', hitl: false, priority: 'P2' },
+        { issue: 2659, title: 'fix(genai)', status: 'Backlog', kind: 'Issue', hitl: false, priority: 'P1' },
+        { issue: 2700, title: '相談中', status: 'Backlog', kind: 'Issue', hitl: false, aiStatus: 'Discussing' },
+        { issue: 2701, title: '分解前の EPIC', status: 'Backlog', kind: 'EPIC', hitl: false },
+    ]);
+    const before = forYouModel(BOARD, { repoUrl: REPO });
+    const m = forYouModel(Object.assign({}, BOARD, { items }), { repoUrl: REPO });
+    assert.deepStrictEqual(m.start.map((w) => w.issue), [2659, 2986]);
+    assert.ok(m.start.every((w) => w.kind === 'start' && w.act === 'delegate'));
+    // 人間の番（件数）と欄は変わらない
+    assert.deepStrictEqual(m.counts, before.counts);
+    assert.ok(m.sections.every((s) => s.kind !== 'start'));
+    assert.ok(m.idle.every((w) => w.issue !== 2986));
+    // 🙋 付きの Backlog の Issue（#2010）は人間の作業の欄のまま
+    assert.ok(m.sections.find((s) => s.kind === 'hand').rows.some((w) => w.issue === 2010));
+    // 古い形（start なし）でも読める
+    assert.deepStrictEqual(before.start, []);
 });
