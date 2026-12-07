@@ -93,7 +93,7 @@ describe('ClassAiSettings', () => {
         expect(byTestId('classroom-class-ai-try')).toHaveAttribute('target', '_blank');
         // New-tab links carry the external link icon and say so to screen readers (#3000).
         expect(
-            byTestId('classroom-class-ai-try').querySelector('[data-testid="classroom-external-link-icon"]'),
+            byTestId('classroom-class-ai-try').querySelector('[data-testid="external-link-icon"]'),
         ).toBeInTheDocument();
         expect(byTestId('classroom-class-ai-try')).toHaveTextContent('(opens in a new tab)');
 
@@ -131,7 +131,7 @@ describe('ClassAiSettings', () => {
         expect(byTestId('classroom-class-ai-rubytee-terms')).toHaveAttribute('href', '/terms-of-service.html');
         expect(byTestId('classroom-class-ai-rubytee-privacy')).toHaveAttribute('href', '/privacy-policy.html');
         for (const id of ['classroom-class-ai-rubytee-terms', 'classroom-class-ai-rubytee-privacy']) {
-            expect(byTestId(id).querySelector('[data-testid="classroom-external-link-icon"]')).toBeInTheDocument();
+            expect(byTestId(id).querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
         }
         expect(byTestId('classroom-class-ai-rubytee-confirm')).not.toBeChecked();
         expect(lastDraft()).toMatchObject({ rubytee: true, rubyteeConfirmed: false });

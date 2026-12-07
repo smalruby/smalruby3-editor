@@ -6,6 +6,7 @@ import React, { useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { DEV_GENAI_SERVICES, copyChecklist } from '../../lib/genai-concierge-state.js';
 import { splitPrompt } from '../../lib/genai-prompt.js';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './genai-concierge.css';
 import messages from './messages.js';
 
@@ -164,7 +165,10 @@ const GenaiCopyStep = ({
                             {aiOpened ? (
                                 <FormattedMessage {...messages.copyOnly} />
                             ) : (
-                                <FormattedMessage {...messages.copyOpen} values={{ name }} />
+                                <>
+                                    <FormattedMessage {...messages.copyOpen} values={{ name }} />
+                                    <ExternalLinkIcon />
+                                </>
                             )}
                         </button>
                     </div>
@@ -220,6 +224,7 @@ const GenaiCopyStep = ({
                         {aiOpened && (
                             <a href="#" data-testid="genai-reopen" onClick={handleReopen}>
                                 <FormattedMessage {...messages.reopen} values={{ name }} />
+                                <ExternalLinkIcon />
                             </a>
                         )}{' '}
                         {canChangeService && (

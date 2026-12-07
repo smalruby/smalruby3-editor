@@ -24,6 +24,7 @@ import { isMemberSeated } from '../../lib/classroom-presence.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
@@ -38,7 +39,6 @@ import ClassroomStatusIcon, {
 } from './classroom-status-icon.jsx';
 import ClassroomTab from './classroom-tab.jsx';
 import ErrorDisplay from './error-display.jsx';
-import ExternalLinkIcon from './external-link-icon.jsx';
 import LessonSeatTile, { lessonSeatMessages } from './lesson-seat-tile.jsx';
 import SeatColorLegend, {
     LESSON_SEAT_COLOR_ITEMS,

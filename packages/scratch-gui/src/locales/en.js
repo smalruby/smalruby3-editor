@@ -737,7 +737,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
     'gui.classroom.shared.urlSet': 'set',
-    'gui.classroom.externalLink.newTab': '(opens in a new tab)',
+    'gui.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',

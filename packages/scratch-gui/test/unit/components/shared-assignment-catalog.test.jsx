@@ -216,7 +216,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         renderCatalog(shared);
         // The button carries the external link icon, not the「↗」character.
         expect(byTestId('shared-detail-url').textContent).not.toContain('↗');
-        expect(byTestId('shared-detail-url').querySelector('[data-testid="classroom-external-link-icon"]'))
+        expect(byTestId('shared-detail-url').querySelector('[data-testid="external-link-icon"]'))
             .toBeInTheDocument();
 
         fireEvent.click(byTestId('shared-detail-url'));
