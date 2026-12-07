@@ -11,6 +11,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const {
     PERSONAL_TOKEN_ENV_KEYS, workerLaunchEnv, workerLaunchCommand,
+    autopilotBotEnv, getAutopilotBot, setAutopilotBot,
 } = require('../src/phases');
 const { runPhase } = require('../src/runner');
 const { resolveTerminalSettings } = require('../src/blocked');
@@ -65,7 +66,7 @@ test('runPhase: 端末へ渡す環境とコマンドに個人のトークンが�
     });
     assert.ok(launches.length >= 1);
     for (const l of launches) {
-        assert.deepStrictEqual(l.env, { AUTOPILOT_ISSUE: '1' });
+        assert.deepStrictEqual(l.env, { ...autopilotBotEnv(), AUTOPILOT_ISSUE: '1' });
         assert.match(l.command, /^env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude$/);
     }
 });
@@ -78,8 +79,39 @@ test('runner の launch（外に出している口）も個人のトークンを
     });
     launch('s', '/w', { AUTOPILOT_ISSUE: '2', GITHUB_TOKEN: 'personal' }, 'claude');
     assert.deepStrictEqual(launches, [{
-        env: { AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
+        env: { ...autopilotBotEnv(), AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
     }]);
+});
+
+test('runner の launch: daemon が決めた Bot を worker の env に入れる（#2911）', () => {
+    const { configureRunner, launch } = require('../src/runner');
+    const prev = getAutopilotBot();
+    const launches = [];
+    try {
+        setAutopilotBot({ login: 'other-app[bot]', id: 4242 });
+        configureRunner({}, () => {}, {
+            createTerminal: () => ({ kind: 'fake', launch(name, cwd, env) { launches.push(env); } }),
+        });
+        launch('s', '/w', { AUTOPILOT_ISSUE: '3' }, 'claude');
+    } finally {
+        setAutopilotBot(prev);
+    }
+    assert.deepStrictEqual(launches, [{ AUTOPILOT_BOT_LOGIN: 'other-app[bot]', AUTOPILOT_BOT_ID: '4242', AUTOPILOT_ISSUE: '3' }]);
+});
+
+test('bin/author-permissions: env の Bot の目印つきコメントだけを Bot として残す（#2911）', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ap2911-'));
+    const file = path.join(dir, 'c.json');
+    fs.writeFileSync(file, JSON.stringify([
+        { id: 1, body: 'a', user: { login: 'other-app[bot]', type: 'Bot', id: 4242 } },
+        { id: 2, body: 'b', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 } },
+    ]));
+    const bin = path.join(__dirname, '..', 'bin', 'author-permissions');
+    const out = execFileSync(process.execPath, [bin, '--filter', 'o/r', file], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+        env: { ...process.env, AUTOPILOT_BOT_LOGIN: 'other-app', AUTOPILOT_BOT_ID: '4242' },
+    });
+    assert.deepStrictEqual(JSON.parse(out).map((c) => c.id), [1]);
 });
 
 test('プロンプト: 素の gh を使わない（bin/bot-gh だけ・#2908）', () => {

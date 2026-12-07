@@ -19,7 +19,7 @@ const {
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
-    normalizeIssueAuthorship,
+    normalizeIssueAuthorship, parseBotEmailOutput,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
@@ -464,17 +464,15 @@ async function archiveItem(projectId, itemId, token, deps = {}) {
 }
 
 /**
- * bot の GraphQL author login（= App slug。コメント作者の human/bot 判定に使う）。
- * `bin/bot-token --bot-email` は "<slug>[bot]\t<id>+<slug>[bot]@..." を返すので slug を取り出す。
- * @returns {string}
+ * Bot の設定（`~/.config/smalruby-bot/config` の `APP_SLUG`）から、目印を信じる Bot の login と数値の id を引く（#2911）。
+ * `bin/bot-token --bot-email` は `<slug>[bot]\t<id>+<slug>[bot]@...` を返す（読みは phases.js の `parseBotEmailOutput`）。
+ * @param {object} [deps] { execFileP }（テスト用）
+ * @returns {Promise<{login:string, id:(number|null)}|null>} 読めなければ null
  */
-let botLoginCache = null;
-async function botLogin() {
-    if (botLoginCache) return botLoginCache;
-    const { stdout } = await execFileP(BOT_TOKEN_BIN, ['--bot-email'], { encoding: 'utf8' });
-    const name = (stdout.trim().split(/\s+/)[0] || '').trim();
-    botLoginCache = name.replace(/\[bot\]$/, '');
-    return botLoginCache;
+async function botIdentity(deps = {}) {
+    const exec = deps.execFileP || execFileP;
+    const { stdout } = await exec(BOT_TOKEN_BIN, ['--bot-email'], { encoding: 'utf8' });
+    return parseBotEmailOutput(stdout);
 }
 
 /**
@@ -1373,7 +1371,7 @@ module.exports = {
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
-    botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
+    botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,

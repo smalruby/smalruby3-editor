@@ -880,8 +880,9 @@ function isBotUser(user) {
 }
 
 /**
- * autopilot の Bot の login（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
+ * autopilot の Bot の login の既定（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
  * REST は `<slug>[bot]`、GraphQL の author は `<slug>` なので、比べるときは `[bot]` を外す。
+ * 実際に比べる値は {@link getAutopilotBot}（env `AUTOPILOT_BOT_LOGIN`・daemon が Bot の設定から決め直す・#2911）。
  */
 const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
 
@@ -890,6 +891,124 @@ const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
  * 同じ名前の User（`smalruby3-editor-bot`）を取った外部の人が Bot になりすませるので、id が分かるときは id でも固定する（#2900）。
  */
 const AUTOPILOT_BOT_ID = 297607354;
+
+/** GitHub App の slug の形（英数字とハイフン。先頭は英数字・#2911） */
+const BOT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/;
+
+/**
+ * Bot の login を `<slug>[bot]` の形にそろえる（純粋関数・#2911）。slug だけでも `<slug>[bot]` でもよい。
+ * おかしな形（空・空白・スラッシュ・`[bot]` だけ）は null。
+ * @param {*} login
+ * @returns {string|null}
+ */
+function normalizeBotLogin(login) {
+    if (typeof login !== 'string') return null;
+    const slug = login.trim().replace(/\[bot\]$/i, '');
+    return BOT_SLUG_RE.test(slug) ? `${slug}[bot]` : null;
+}
+
+/** Bot の数値の id を正の整数にそろえる。違えば null */
+function normalizeBotId(id) {
+    if (id == null || id === '') return null;
+    const s = String(id).trim();
+    if (!/^[1-9][0-9]{0,15}$/.test(s)) return null;
+    return Number(s);
+}
+
+/**
+ * env から目印を信じる Bot を決める（純粋関数・#2911）。`AUTOPILOT_BOT_LOGIN`（slug か `<slug>[bot]`）と
+ * `AUTOPILOT_BOT_ID`（数値）を読む。login が無い・おかしければ既定の Bot。既定と違う Bot で id が無ければ、
+ * 既定の id を使わず null（id では比べない）。daemon は worker の env にこの 2 つを入れて渡す（{@link autopilotBotEnv}）。
+ * @param {object} [env]
+ * @returns {{login:string, id:(number|null)}}
+ */
+function botIdentityFromEnv(env) {
+    const e = env || {};
+    const login = normalizeBotLogin(e.AUTOPILOT_BOT_LOGIN);
+    if (!login) return { login: AUTOPILOT_BOT_LOGIN, id: AUTOPILOT_BOT_ID };
+    const id = normalizeBotId(e.AUTOPILOT_BOT_ID);
+    if (id != null) return { login, id };
+    return { login, id: loginKey(login) === loginKey(AUTOPILOT_BOT_LOGIN) ? AUTOPILOT_BOT_ID : null };
+}
+
+/**
+ * `bin/bot-token --bot-email` の出力（`<slug>[bot]\t<id>+<slug>[bot]@users.noreply.github.com`）から
+ * Bot の login と id を取る（純粋関数・#2911）。email の slug が名前と違うときは id を信じない。読めなければ null。
+ * @param {*} stdout
+ * @returns {{login:string, id:(number|null)}|null}
+ */
+function parseBotEmailOutput(stdout) {
+    if (typeof stdout !== 'string') return null;
+    const parts = stdout.trim().split(/\s+/);
+    const login = normalizeBotLogin(parts[0] || '');
+    if (!login || parts.length > 2) return null;
+    const m = /^([0-9]+)\+([^@]+)@/.exec(parts[1] || '');
+    const id = m && loginKey(m[2]) === loginKey(login) ? normalizeBotId(m[1]) : null;
+    return { login, id };
+}
+
+/**
+ * いま信じている Bot と、Bot の設定（`bin/bot-token --bot-email`）の Bot が食い違うときの daemon のログの 1 行
+ * （純粋関数・#2911）。食い違いが無ければ null。設定側に id が無いだけなら食い違いとしない。
+ * @param {{login:string, id:(number|null)}} configured
+ * @param {{login:string, id:(number|null)}} actual
+ * @returns {string|null}
+ */
+function botIdentityMismatchLine(configured, actual) {
+    if (!configured || !actual) return null;
+    const sameLogin = loginKey(configured.login) === loginKey(actual.login);
+    const sameId = configured.id == null || actual.id == null || configured.id === actual.id;
+    if (sameLogin && sameId) return null;
+    const show = (b) => `${b.login}${b.id != null ? ` (id ${b.id})` : ''}`;
+    return `bot: 目印を信じる Bot の設定 ${show(configured)} が Bot の設定（bin/bot-token --bot-email）の ` +
+        `${show(actual)} と違う — Bot の設定のほうを使う`;
+}
+
+/**
+ * daemon が起動のときに決め直す Bot（純粋関数・#2911）。Bot の設定（`bin/bot-token --bot-email`）の値を使うが、
+ * login が同じで設定側に id が無いときは、いまの id を残す（id での比べを黙って外さない）。
+ * @param {{login:string, id:(number|null)}} current
+ * @param {{login:string, id:(number|null)}} actual
+ * @returns {{login:string, id:(number|null)}}
+ */
+function chooseAutopilotBot(current, actual) {
+    if (actual.id == null && current && loginKey(current.login) === loginKey(actual.login)) {
+        return { login: actual.login, id: current.id };
+    }
+    return actual;
+}
+
+/**
+ * 目印を信じる Bot（#2911）。読み込んだときに env（`AUTOPILOT_BOT_LOGIN` / `AUTOPILOT_BOT_ID`）から決め、
+ * daemon は起動のときに Bot の設定から決め直す（{@link setAutopilotBot}）。worker の道具
+ * （`bin/author-permissions`・プロンプトの `node -e`）は、daemon が渡した env で同じ値になる。
+ * 判定の関数（{@link isAutopilotBot}）がここを読む 1 か所だけの設定。
+ */
+let autopilotBot = botIdentityFromEnv(process.env);
+
+/**
+ * 目印を信じる Bot を決める（#2911）。daemon の起動時に 1 回だけ呼ぶ。おかしな login は受けない（投げる）。
+ * @param {{login:string, id?:(number|null)}} identity
+ */
+function setAutopilotBot(identity) {
+    const login = normalizeBotLogin(identity && identity.login);
+    if (!login) throw new Error('setAutopilotBot: Bot の login の形が違う');
+    autopilotBot = { login, id: normalizeBotId(identity.id) };
+}
+
+/** いま目印を信じる Bot（#2911） */
+function getAutopilotBot() {
+    return { ...autopilotBot };
+}
+
+/**
+ * worker に渡す env（#2911）。`bin/author-permissions` とプロンプトの `node -e` が、daemon と同じ Bot を信じるように。
+ * @param {{login:string, id:(number|null)}} [identity] 既定はいまの Bot
+ * @returns {{AUTOPILOT_BOT_LOGIN:string, AUTOPILOT_BOT_ID:string}}
+ */
+function autopilotBotEnv(identity = autopilotBot) {
+    return { AUTOPILOT_BOT_LOGIN: identity.login, AUTOPILOT_BOT_ID: identity.id != null ? String(identity.id) : '' };
+}
 
 /**
  * このリポジトリの CI（GitHub Actions）の login（#2900）。ブランチのプレビューの URL のコメントを書く。
@@ -944,12 +1063,12 @@ function isBotAccount(user, login, id = null) {
 /**
  * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type, id}` と GraphQL の
  * `{login, __typename, databaseId}` のどちらも受ける。種類が Bot であることが必須（同じ名前の User は Bot ではない）。
- * 書いた人が無いときは Bot とみなさない（信用しない側）。
+ * 書いた人が無いときは Bot とみなさない（信用しない側）。比べる Bot は {@link getAutopilotBot}（#2911）。
  * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
  * @returns {boolean}
  */
 function isAutopilotBot(user) {
-    return isBotAccount(user, AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID);
+    return isBotAccount(user, autopilotBot.login, autopilotBot.id);
 }
 
 /**
@@ -5215,6 +5334,14 @@ module.exports = {
     isMonitorInstructionComment,
     AUTOPILOT_BOT_LOGIN,
     AUTOPILOT_BOT_ID,
+    normalizeBotLogin,
+    botIdentityFromEnv,
+    parseBotEmailOutput,
+    botIdentityMismatchLine,
+    chooseAutopilotBot,
+    setAutopilotBot,
+    getAutopilotBot,
+    autopilotBotEnv,
     CI_BOT_LOGIN,
     TRUSTED_PERMISSIONS,
     AUTOPILOT_MARKER_PREFIX,
