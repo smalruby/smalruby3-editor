@@ -11,6 +11,9 @@ export const ja = {
     'gui.lessons.course.seitakakkei-wo-kakou.description':
         '「進む」と「回る」のくり返しで正多角形をかき、回る角度を角の大きさの和のきまりから求めるよ。',
     'gui.lessons.lesson.polygon-l1.name': '回る角度を見つけよう',
+    'gui.lessons.material.kirakira-ruby-ch5.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 5 章',
+    'gui.lessons.material.kirakira-ruby-ch5.note':
+        'このあと本の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、きれいな模様をかけるよ',
 
     [`${C}polygon-l1-triangle.name`]: '正三角形をかこう',
     [`${C}polygon-l1-triangle.task`]:
@@ -97,6 +100,10 @@ export const jaHira = {
     'gui.lessons.course.seitakakkei-wo-kakou.description':
         '「すすむ」と「まわる」の くりかえしで せいたかっけいを かき、まわる かくどを かくの おおきさの わの きまりから もとめるよ。',
     'gui.lessons.lesson.polygon-l1.name': 'まわる かくどを みつけよう',
+    'gui.lessons.material.kirakira-ruby-ch5.title':
+        '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 5 しょう',
+    'gui.lessons.material.kirakira-ruby-ch5.note':
+        'このあと ほんの だい 5 しょうで、へんの かずを へんすうにして いろいろな せいたかっけいを かきわけ、きれいな もようを かけるよ',
 
     [`${C}polygon-l1-triangle.name`]: 'せいさんかっけいを かこう',
     [`${C}polygon-l1-triangle.task`]:
@@ -191,6 +198,9 @@ export const en = {
     'gui.lessons.course.seitakakkei-wo-kakou.description':
         'Draw regular polygons by repeating "move" and "turn", and find the turning angle from the rule of the sum of the angles.',
     'gui.lessons.lesson.polygon-l1.name': 'Find the Turning Angle',
+    'gui.lessons.material.kirakira-ruby-ch5.title': 'The book "Kirakira Ruby Programming", Chapter 5',
+    'gui.lessons.material.kirakira-ruby-ch5.note':
+        'Next, use a variable for the number of sides to draw many regular polygons and beautiful patterns in Chapter 5 of the book',
 
     [`${C}polygon-l1-triangle.name`]: 'Draw a Regular Triangle',
     [`${C}polygon-l1-triangle.task`]:
