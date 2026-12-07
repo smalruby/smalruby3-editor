@@ -246,7 +246,7 @@ class RubyRuntimeWarnings {
         const runtime = this.vm.runtime;
         const ranOn = (event.targetId && runtime.getTargetById(event.targetId)) || this.vm.editingTarget;
         const stage = runtime.getTargetForStage ? runtime.getTargetForStage() : null;
-        return describeRubyViolation(event, { target: ranOn, stage }) !== null;
+        return describeRubyViolation(event, { target: ranOn, stage, version: this.getVersion() }) !== null;
     }
 
     /**
@@ -432,7 +432,7 @@ class RubyRuntimeWarnings {
             .then((lines) => {
                 if (this._run !== run) return;
                 const stage = runtime.getTargetForStage ? runtime.getTargetForStage() : null;
-                const described = describeRubyViolation(event, { target: ranOn, stage });
+                const described = describeRubyViolation(event, { target: ranOn, stage, version: this.getVersion() });
                 if (!described) {
                     run.keys.set(blockKey, null);
                     return;

@@ -244,6 +244,75 @@ describe('describeRubyViolation (C2)', () => {
     });
 });
 
+describe('describeRubyViolation (Ruby v1)', () => {
+    const v1 = { ...targets, version: '1' };
+    const v1Text = (event, intl = enIntl) => rubyRuntimeWarningText(describeRubyViolation(event, v1), intl);
+
+    test('counts the index of an array from 1 and writes it as list("@items")', () => {
+        expect(v1Text(listEvent('read', 6, 3))).toBe(
+            'list("@items")[6]: the index 6 is out of range. list("@items") has 3 items, ' +
+                'so the index goes from 1 to 3. It goes on with an empty value. In Ruby, it is nil.',
+        );
+        expect(v1Text(listEvent('read', 6, 3), jaIntl)).toBe(
+            'list("@items")[6]: 添字 6 は範囲の外です。list("@items") は要素が 3 個なので、添字は 1 から 3 までです。' +
+                '空の値として続けます。Ruby では nil になります。',
+        );
+        expect(v1Text(listEvent('read', 6, 3), jaHiraIntl)).toMatch(/そえじは 1 から 3 までです。/);
+        expect(v1Text(listEvent('insert', 6, 3))).toMatch(/goes from 1 to 4\./);
+    });
+
+    test('writes a list of the stage as list("$scores")', () => {
+        expect(v1Text(listEvent('read', 4, 2, 'scores'))).toMatch(/^list\("\$scores"\)\[4\]: /);
+    });
+
+    test('tells a negative index of an array from 1, with the note of Ruby', () => {
+        expect(v1Text(listEvent('read', 0, 3))).toMatch(/^list\("@items"\)\[0\]: .* In Ruby, it is nil\.$/);
+        expect(v1Text(listEvent('read', -1, 3))).toMatch(/\(list\("@items"\)\[-1\] is the last item\)/);
+    });
+
+    test('tells an index of an array that is not an integer, counted from 1', () => {
+        const event = {
+            checkId: 'C2',
+            message: 'indexNotInteger',
+            blockId: 'item',
+            values: { kind: 'list', operation: 'read', index: 2.5, used: 2, name: 'items' },
+        };
+        expect(v1Text(event)).toBe(
+            'list("@items")[2.5]: the index 2.5 is not an integer. It goes on with the index 2, rounded down.',
+        );
+    });
+
+    test('writes the array of the limit of items as list("@items")', () => {
+        const event = {
+            checkId: 'C8',
+            message: 'listLimit',
+            blockId: 'item',
+            values: { operation: 'add', length: 200000, limit: 200000, name: 'items' },
+        };
+        expect(v1Text(event)).toMatch(/^list\("@items"\): /);
+    });
+
+    test('keeps the index of a string from 0, as the "letter of" block of v1 writes "abc"[i]', () => {
+        const event = {
+            checkId: 'C1',
+            message: 'indexOutOfRange',
+            blockId: 'letter',
+            values: { kind: 'string', operation: 'read', index: 6, length: 3 },
+        };
+        expect(v1Text(event)).toMatch(/^@word\[5\]: .*goes from 0 to 2\./);
+    });
+
+    test('writes v2 when no version is given', () => {
+        expect(text(listEvent('read', 6, 3))).toMatch(/^@items\[5\]: /);
+        expect(
+            rubyRuntimeWarningText(
+                describeRubyViolation(listEvent('read', 6, 3), { ...targets, version: '2' }),
+                enIntl,
+            ),
+        ).toMatch(/^@items\[5\]: /);
+    });
+});
+
 describe('describeRubyViolation (C8)', () => {
     test('tells the limit of an array and that Ruby has none', () => {
         const event = {
