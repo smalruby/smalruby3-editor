@@ -350,3 +350,66 @@ describe('useSharedAssignments own author profile (#3013)', () => {
         expect(result.current.ownAuthorProfile).toEqual({ authorName: 'るびお', authorAffiliation: '' });
     });
 });
+
+describe('useSharedAssignments clears the error of the screen left behind (#3239)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    const renderWithClearError = () => {
+        const clearError = jest.fn();
+        const hook = renderHook(() =>
+            useSharedAssignments({
+                idToken: 'token',
+                handleTeacher401: jest.fn(),
+                loadClassrooms: jest.fn(),
+                clearError,
+                showError: jest.fn(),
+                intl: { formatMessage: (m) => m.defaultMessage },
+                setIsLoading: jest.fn(),
+            }),
+        );
+        return { ...hook, clearError };
+    };
+
+    test.each([
+        ['handleOpenShareFor', (s) => s.handleOpenShareFor({ classroomId: 'c1' })],
+        ['handleCloseShareForm', (s) => s.handleCloseShareForm()],
+        ['handleOpenPasscodeImport', (s) => s.handleOpenPasscodeImport()],
+        ['handleClosePasscodeImport', (s) => s.handleClosePasscodeImport()],
+        ['handleOpenCatalog', (s) => s.handleOpenCatalog()],
+        ['handleOpenCatalogMine', (s) => s.handleOpenCatalogMine()],
+        ['handleCloseCatalog', (s) => s.handleCloseCatalog()],
+        ['handleCatalogTabChange', (s) => s.handleCatalogTabChange('mine')],
+        ['handleCloseSharedDetail', (s) => s.handleCloseSharedDetail()],
+        ['handleOpenBroaden', (s) => s.handleOpenBroaden({ sharedId: 's1' })],
+        ['handleCloseBroaden', (s) => s.handleCloseBroaden()],
+    ])('%s clears the error', async (_name, open) => {
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        const { result, clearError } = renderWithClearError();
+        await act(async () => {
+            open(result.current);
+            await Promise.resolve();
+        });
+        expect(clearError).toHaveBeenCalled();
+    });
+
+    test('a failed report still shows its error on the detail', async () => {
+        jest.spyOn(classroomAPI, 'reportSharedAssignment').mockRejectedValue(new Error('Failed to fetch'));
+        const showError = jest.fn();
+        const { result } = renderHook(() =>
+            useSharedAssignments({
+                idToken: 'token',
+                handleTeacher401: jest.fn(),
+                loadClassrooms: jest.fn(),
+                clearError: jest.fn(),
+                showError,
+                intl: { formatMessage: (m) => m.defaultMessage },
+                setIsLoading: jest.fn(),
+            }),
+        );
+        await act(async () => {
+            await result.current.handleReportShared('s1', 'spam');
+        });
+        expect(showError).toHaveBeenCalled();
+        expect(result.current.reportSent).toBe(false);
+    });
+});
