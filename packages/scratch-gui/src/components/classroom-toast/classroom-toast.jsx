@@ -15,22 +15,85 @@ const messages = defineMessages({
     },
 });
 
+// react-modal's default portalClassName (the overlay and the content are `ReactModal__*`,
+// but the portal is not). No modal of the GUI passes its own portalClassName.
+const MODAL_PORTAL_CLASS = 'ReactModalPortal';
+
+/**
+ * The content of the open react-modal on top, or null (#3022). react-modal keeps the
+ * Tab key inside this element (scopeTab), and on the phone screen the modal is raised
+ * to 10000 (mobile-gui.css), so a toast outside it can be neither reached nor seen.
+ * @param {Document} doc - the document
+ * @returns {HTMLElement|null} the modal content
+ */
+const findOpenModalContent = (doc) => {
+    const contents = doc.querySelectorAll(`.${MODAL_PORTAL_CLASS} > .ReactModal__Overlay > .ReactModal__Content`);
+    return contents.length ? contents[contents.length - 1] : null;
+};
+
+/**
+ * Puts the region where the toasts can be reached: inside the open modal, or in <body>.
+ * Keeps the focus when it was inside a toast (moving a node takes the focus away).
+ * @param {HTMLElement} region - the region
+ */
+const placeClassroomToastRegion = (region) => {
+    const target = findOpenModalContent(document) || document.body;
+    if (region.parentNode === target) return;
+    const active = document.activeElement;
+    const hadFocus = !!active && active !== document.body && region.contains(active);
+    target.appendChild(region);
+    if (hadFocus && typeof active.focus === 'function') active.focus();
+};
+
+let regionObserver = null;
+let classroomToastRegion = null;
+
+/**
+ * Follows modals opening and closing. react-modal puts one portal (`.ReactModalPortal`)
+ * per modal in <body> and renders the overlay into it only while open, so watching the
+ * children of <body> and of each portal is enough (no subtree watching of the editor).
+ * When a modal closes, the region (detached with the overlay) goes back to <body>.
+ * @param {HTMLElement} region - the region
+ */
+const watchModals = (region) => {
+    if (regionObserver || typeof MutationObserver === 'undefined') return;
+    const observePortals = () => {
+        regionObserver.observe(document.body, { childList: true });
+        document.querySelectorAll(`.${MODAL_PORTAL_CLASS}`).forEach((portal) => {
+            regionObserver.observe(portal, { childList: true });
+        });
+    };
+    regionObserver = new MutationObserver(() => {
+        if (typeof document === 'undefined' || !document.body) return;
+        observePortals();
+        placeClassroomToastRegion(region);
+    });
+    observePortals();
+};
+
 /**
  * The one place at the bottom left where the class management toasts appear (#3011).
- * It is a child of <body>, so a toast shows above the class management modal and
- * outside any transformed box, and toasts shown at the same time (the kick-request
- * toast and a result toast) line up instead of overlapping.
+ * Toasts shown at the same time (the kick-request toast and a result toast) line up
+ * instead of overlapping. It is a child of <body>, but while a modal is open it moves
+ * into the modal content (#3022), so the Tab key reaches the toast's buttons and it
+ * shows above the modal on the phone screen too. The region is `position: fixed` and
+ * the modal content has no transform, so it stays at the bottom left of the screen.
  * @returns {HTMLElement|null} the region, or null without a DOM
  */
 const getClassroomToastRegion = () => {
     if (typeof document === 'undefined' || !document.body) return null;
-    let region = document.getElementById(CLASSROOM_TOAST_REGION_ID);
+    // Keep the region itself: right after a modal closes it is out of the document (until
+    // the observer puts it back), and getElementById alone would make a second one.
+    let region = classroomToastRegion || document.getElementById(CLASSROOM_TOAST_REGION_ID);
     if (!region) {
         region = document.createElement('div');
         region.id = CLASSROOM_TOAST_REGION_ID;
         region.className = styles.region;
         document.body.appendChild(region);
     }
+    classroomToastRegion = region;
+    watchModals(region);
+    placeClassroomToastRegion(region);
     return region;
 };
 
