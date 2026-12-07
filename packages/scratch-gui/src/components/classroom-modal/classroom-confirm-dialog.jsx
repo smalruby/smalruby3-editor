@@ -16,10 +16,11 @@
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { BUTTON_VARIANT_STYLE_KEYS } from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ExternalLinkIcon from './external-link-icon.jsx';
+import useReturnFocus from './use-return-focus.js';
 
 /**
  * The confirmation dialog of the classroom screens.
@@ -61,15 +62,10 @@ const ClassroomConfirmDialog = ({
     // When the dialog closes, the focus goes back to what opened it (when that is still on the page).
     // The opener is read while rendering, before a field in children takes the focus with autoFocus.
     const confirmRef = useRef(null);
-    const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement));
+    useReturnFocus();
     useEffect(() => {
         if (focusConfirm && confirmRef.current) confirmRef.current.focus();
-        return () => {
-            if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') {
-                opener.focus();
-            }
-        };
-        // Only on open and close: the focus is not moved again while the dialog is shown.
+        // Only on open: the focus is not moved again while the dialog is shown.
     }, []);
     // Escape closes only this dialog, wherever the focus is (also after a click on the backdrop):
     // caught on document in the capture phase and stopped, so the classroom modal behind never

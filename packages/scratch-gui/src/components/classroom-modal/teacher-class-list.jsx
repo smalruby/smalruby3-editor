@@ -31,6 +31,7 @@ import { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherReviewBand from './teacher-review-band.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useReturnFocus from './use-return-focus.js';
 
 /** Default school year: before April it is still the previous year's term. */
 const currentSchoolYear = () => {
@@ -538,6 +539,8 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
     const [section, setSection] = useState('');
     const [studentCount, setStudentCount] = useState('');
     const nameRef = useRef(null);
+    // Closed, the focus goes back to［クラスを作成］(#3213). Called before the name field takes it.
+    useReturnFocus();
     useEffect(() => {
         if (nameRef.current) nameRef.current.focus();
     }, []);

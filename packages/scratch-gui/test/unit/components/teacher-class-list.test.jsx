@@ -126,6 +126,22 @@ describe('TeacherClassList', () => {
 
     test.each([
         ['cancel', (byTestId) => fireEvent.click(byTestId('classroom-class-create-cancel'))],
+        ['Escape', (byTestId) => fireEvent.keyDown(byTestId('classroom-class-create-name'), { key: 'Escape' })],
+    ])('puts the focus back on［クラスを作成］when the create dialog is left by %s (#3213)', (_label, leave) => {
+        renderList();
+        const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+        const opener = byTestId('classroom-class-create');
+        // jsdom does not focus a button on click; a real click does.
+        opener.focus();
+        fireEvent.click(opener);
+        expect(document.activeElement).toBe(byTestId('classroom-class-create-name'));
+        leave(byTestId);
+        expect(byTestId('classroom-class-create-dialog')).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    test.each([
+        ['cancel', (byTestId) => fireEvent.click(byTestId('classroom-class-create-cancel'))],
         ['Escape', (byTestId) => fireEvent.keyDown(byTestId('classroom-class-create-dialog'), { key: 'Escape' })],
     ])('closes and resets the create dialog when it is left by %s', (_label, leave) => {
         renderList();

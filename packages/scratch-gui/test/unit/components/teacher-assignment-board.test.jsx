@@ -660,6 +660,42 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
         expect(onModalKeyDown).not.toHaveBeenCalled();
         expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
     });
+
+    test('closing the add-topic dialog puts the focus back on［＋ 作成］, so the next Escape reaches the modal (#3213)', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherAssignmentBoard {...defaultProps()} initialTab="classwork" />
+                </IntlProvider>
+            </div>,
+        );
+        clickCreateItem('classroom-board-create-topic');
+        fireEvent.keyDown(byTestId('classroom-topic-add-input'), { key: 'Escape', keyCode: 27 });
+        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+
+        fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['cancel', () => fireEvent.click(byTestId('classroom-topic-add-cancel'))],
+        [
+            'add',
+            () => {
+                fireEvent.change(byTestId('classroom-topic-add-input'), { target: { value: '第1回' } });
+                fireEvent.click(byTestId('classroom-topic-add'));
+            },
+        ],
+    ])('leaving the add-topic dialog by %s puts the focus back on［＋ 作成］ (#3213)', (_label, leave) => {
+        renderBoard();
+        clickCreateItem('classroom-board-create-topic');
+        leave();
+        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+    });
 });
 
 describe('TeacherAssignmentBoard — topic sections (B6)', () => {

@@ -34,6 +34,7 @@ import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useReturnFocus from './use-return-focus.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
 /**
@@ -173,6 +174,9 @@ TopicHeading.propTypes = {
  */
 const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
+    // Closed by Escape,［キャンセル］or［追加］, the focus goes back to［＋ 作成］, so the next
+    // Escape closes the class management modal (#3213).
+    useReturnFocus();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
     // Escape closes only this dialog, not the class management modal behind it
