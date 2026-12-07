@@ -248,6 +248,28 @@ describe('RubyToBlocksConverterHOC', () => {
             expect(secondApply).toHaveBeenCalledTimes(1);
         });
 
+        // The Ruby applied before an apply that failed is not on the blocks any more: a call that
+        // waited for the failed one converts the Ruby again even when it is the same as that one.
+        test('a call after the apply failed converts again even if the Ruby was applied before', async () => {
+            const firstApply = jest.fn(() => Promise.resolve());
+            const failedApply = jest.fn(() => Promise.reject(new Error('apply failed')));
+            const thirdApply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockResolvedValueOnce({ result: true, errors: [], apply: firstApply })
+                .mockResolvedValueOnce({ result: true, errors: [], apply: failedApply })
+                .mockResolvedValueOnce({ result: true, errors: [], apply: thirdApply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            await (await targetCodeToBlocksProp(null)).apply();
+            const failedConverter = await targetCodeToBlocksProp(null);
+            const third = targetCodeToBlocksProp(null);
+            await expect(failedConverter.apply()).rejects.toThrow('apply failed');
+            const thirdConverter = await third;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(3);
+            await thirdConverter.apply();
+            expect(thirdApply).toHaveBeenCalledTimes(1);
+        });
+
         test('three calls at the same time make one conversion', async () => {
             const conversion = deferred();
             const apply = jest.fn(() => Promise.resolve());

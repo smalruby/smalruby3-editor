@@ -63,6 +63,9 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 };
             });
             this.runningConversion = running;
+            // Forget the Ruby applied before: when this conversion or its apply fails, the blocks
+            // may not be that Ruby any more, and a call waiting for this one must convert again.
+            this.appliedRuby = null;
             try {
                 const converter = await this.convertModifiedRuby(intl, finish);
                 if (!converter.result) finish();
