@@ -26,7 +26,7 @@ topic → develop の PR に人間が直接書いたレビュー・コメント�
 | `AUTOPILOT_RELEASE_PAGE_ANSWER` | ページで送られた答えを結果のコメントにするコマンド |
 | `AUTOPILOT_MONITOR_URL` | この EPIC の行で探した状態で開くモニターの URL（ページの「モニターで開く ↗」。下書きに入る） |
 
-- コードを変えない・コミットしない・PR をマージしない。**develop へのマージは人間**（モニターの「develop へマージする」か GitHub。#2544）。
+- コードを変えない・コミットしない・PR をマージしない。**develop へのマージは人間が GitHub で行う**（develop は人間の Approve が必須。モニターの「GitHub で Approve してマージする」は確かめてから PR を開くだけ。#2544・#3259）。
 - Project のフィールドと 🙋 は書かない（daemon が結果を見て書く・単一ライター）。書くのはコメントと sub-issue と、
   topic の無い EPIC の topic ブランチ（develop から作るだけ。2. の 2.・#3003）だけ。
 - 判断の純粋関数は `tools/autopilot/src/release-check.js`。目印の形はそこに合わせる。
@@ -261,8 +261,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **全部 OK のとき**は、1 行目の目印を `releaseResultMarker(round, {allOk: true, pr, head})` で作る
      （`<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->`）。`head` は topic → develop の PR の
      いまの head の SHA（`bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid`）。
-     モニターの「develop へマージする」は、この SHA と PR の head が同じときだけマージする（確かめた中身と違うものをマージしない）。
-     PR が無いときは `pr` と `head` を省く（モニターからはマージできない）。
+     モニターの「GitHub で Approve してマージする」は、この SHA と PR の head が同じときだけ PR を開く（確かめた中身と違うものを
+     人間にマージさせない）。PR が無いときは `pr` と `head` を省く（モニターからは確かめられない）。
    - **`prOnly` のときは `autopilot-release-result` の目印を書かない**（書くと、その round のモニターの結果をあとで
      人間が書いても「もう受けた」と読まれて取りこぼす・`releaseCheckMode`）。新しいコメントに、1 行目に
      `releasePrSeenMarker(refs)`（直すことが無かった ref が無ければ省く）、続けて受けた PR のレビュー・コメントと
@@ -273,10 +273,10 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - **全部 OK**（作るものが無い）→ topic → develop の PR の本文を更新する（入っている sub-issue・確認の結果・プレビュー）。
      ただし本文の 1 行目が `<!-- autopilot-epic-pr ` で始まる PR（daemon が作った PR）の本文は daemon だけが書くので、
      本文は変えず、確認の結果を PR のコメントに書く。
-     draft は外さない・マージしない。トラッカーに「develop へのマージと EPIC の Close は、モニターの『develop へマージする』か
-     GitHub で人間が行う」と書いて人間に返す（どちらでも daemon が EPIC を Close にして閉じる）:
+     draft は外さない・マージしない。トラッカーに「develop へのマージは、モニターの『GitHub で Approve してマージする』で確かめてから、
+     人間が GitHub で Approve してマージする。マージされたら autopilot が EPIC を Close にして閉じる」と書いて人間に返す:
      `{"signal":"done","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<SHA>","round":N, ...}`
-     （`allOk` / `pr` / `headSha` は 5. の目印と同じ値。daemon がモニターの主ボタンを「develop へマージする」にする。PR が無ければ
+     （`allOk` / `pr` / `headSha` は 5. の目印と同じ値。daemon がモニターの主ボタンを「GitHub で Approve してマージする」にする。PR が無ければ
      `pr` と `headSha` を省く）
    - **`prOnly` で作るものが無かった**ときは「全部 OK」にしない（人間はまだその round の観点を確かめていない）。
      続けて **1. 観点をまとめる**（0. の `round`）を行い、その結果を返す。

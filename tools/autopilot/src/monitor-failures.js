@@ -44,7 +44,7 @@ function logLinesNear(lines, atMs, o) {
 
 /**
  * 口の名前（`POST /answer` など）。
- * @param {string} action 操作の名前（`answer`・`release-check/merge`）
+ * @param {string} action 操作の名前（`answer`・`release-check/merge-check`）
  * @returns {string}
  */
 function failureEndpoint(action) {

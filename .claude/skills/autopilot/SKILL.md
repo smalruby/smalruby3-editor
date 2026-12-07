@@ -243,8 +243,9 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
    ```
 
    人間との確認で「レビューでこれを見てほしい」と分かったものは `--kind review` でためる。
-6. **学びを PR にする**: たまるとモニターの「📚 学び」にボタンが出る（PR を作る → CI のあとマージ）。
-   develop 宛ての docs だけの PR なので、CI が通れば AI がマージしてよい（`.claude/rules/topic-branches.md`）。
+6. **学びを PR にする**: たまるとモニターの「📚 学び」にボタンが出る（PR を作る → PR を開いて CI を確かめる）。
+   develop 宛ての PR は人間の Approve が必須なので、AI も Bot もマージしない。CI が通ったら、人間に GitHub で
+   Approve してマージするよう頼む（マージされたら、もう一度ボタンを押すと学びが片づく）。
    仕組みは `docs/autopilot/learnings-and-tasks.md`。
 7. 全部の問いを反映したら、topic → develop の draft PR を ready にしてよいかを人間に聞く（develop への
    マージは人間）。

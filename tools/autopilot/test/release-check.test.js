@@ -363,3 +363,14 @@ test('releaseTopicPlan: topic が無い EPIC は develop から作る・あれ�
     // 別案のブランチ（-alt-N）は topic として選ばない
     assert.equal(rc.releaseTopicPlan({ epic: 5, title: '', existingBodies: ['autopilot-base: topic/a-5-alt-6'] }).action, 'create');
 });
+
+test('selectPrFeedback: 本文のある APPROVED のレビュー（「LGTM」など）は直してほしいことに数えない（#3259）', () => {
+    const reviews = [
+        { id: 7101, user: human, state: 'APPROVED', body: 'LGTM' },
+        { id: 7102, user: human, state: 'COMMENTED', body: 'ここだけ気になる' },
+    ];
+    const out = rc.selectPrFeedback({ reviews, permissions: PERMS });
+    assert.deepEqual(out.map((f) => f.ref), ['review-7102']);
+    // 権限が分からないときの待ちにも入れない（Approve でマージを待たせない）
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ reviews, permissions: {} }).map((f) => f.ref), ['review-7102']);
+});

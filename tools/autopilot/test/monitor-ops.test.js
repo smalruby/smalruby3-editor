@@ -88,7 +88,7 @@ test('opKey: Issue があれば op:番号、無ければ op だけ', () => {
 
 test('opUrl: 後ろで続ける操作は async=1 と issue を付ける（URL に issue があれば重ねない）', () => {
     assert.strictEqual(opUrl('delegate', { background: true, issue: 7 }), '/delegate?async=1&issue=7');
-    assert.strictEqual(opUrl('release-check/merge', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/merge?issue=9&async=1');
+    assert.strictEqual(opUrl('release-check/close', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/close?issue=9&async=1');
     assert.strictEqual(opUrl('tick', { background: true }), '/tick?async=1');
     assert.strictEqual(opUrl('tasks/run', { query: { id: 'a b' } }), '/tasks/run?id=a%20b');
     assert.strictEqual(opUrl('answer', { background: false, issue: 3 }), '/answer');
@@ -103,7 +103,7 @@ test('opKeyForControl: 描き直したボタンから操作の鍵を決める', 
     assert.strictEqual(opKeyForControl({ act: 'rel-collect', issue: '7' }), 'delegate:7');
     assert.strictEqual(opKeyForControl({ act: 'ans-go', issue: '8' }), 'answer:8');
     assert.strictEqual(opKeyForControl({ act: 'ans-save', issue: '8' }), 'answer:8');
-    assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'merge-epic' }), 'release-check/merge:9');
+    assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'merge-epic' }), 'release-check/merge-check:9');
     assert.strictEqual(opKeyForControl({ act: 'fy-ask', issue: '9', fyAct: 'resolve' }), 'resolve-conflict:9');
     assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'open' }), null);
     assert.strictEqual(opKeyForControl({ act: 'exp' }), null);
