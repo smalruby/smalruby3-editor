@@ -190,6 +190,48 @@ describe('Ruby Roundtrip: block definitions in Studuino mode (#3162)', () => {
         expect(errors[0].text).toContain('"進む"');
     });
 
+    test('a loop closed by a call before the definition is an error, at that call', async () => {
+        const errors = await convertErrors(
+            HEAD +
+                dedent`
+            def 進む
+              曲がる
+            end
+
+            def 曲がる
+              進む
+            end
+
+            when_flag_clicked do
+              曲がる
+            end
+        `,
+        );
+        expect(errors).toHaveLength(1);
+        // 曲がる → 進む → 曲がる: the call that comes back is in 進む, before 曲がる is defined
+        expect(errors[0].row).toBe(7);
+        expect(errors[0].text).toContain('"曲がる"');
+        expect(errors[0].text).toContain('calls itself');
+    });
+
+    test('a variable to an argument is not an error', async () => {
+        await convertOk(
+            HEAD +
+                dedent`
+            def スピンする(秒)
+              sleep(秒)
+            end
+
+            when_flag_clicked do
+              $x = 1
+              @y = 2
+              スピンする($x)
+              スピンする(@y)
+            end
+        `,
+        );
+    });
+
     test('a string to an argument is an error', async () => {
         const errors = await convertErrors(
             HEAD +
