@@ -1348,6 +1348,13 @@ const TeacherAssignmentBoard = ({
         if (onInitialOpenUsed) onInitialOpenUsed();
         // Mount only: the row is opened once, not again when the props change.
     }, []);
+    // Once on mount: the row kept open through a hide (#3254) whose counts were still loading
+    // then (dropped above) is read again; counts already read are used as they are.
+    useEffect(() => {
+        const classroom = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (classroom) ensureSummary(classroom);
+        // Mount only, like the open-once row above.
+    }, []);
     const handleRenameTopic = useCallback(
         (name, to) => onUpdateGroupTopics(group.groupId, { action: 'rename', name, to }),
         [onUpdateGroupTopics, group.groupId],

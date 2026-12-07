@@ -1023,6 +1023,26 @@ describe('TeacherAssignmentBoard — the open row is kept while class management
         expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
     });
 
+    test('counts still loading when hidden are read again for the open row', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = defaultProps();
+        // The first load never lands (the board is hidden before it does); the second one does.
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockReturnValueOnce(new Promise(() => {}))
+            .mockResolvedValue(summary);
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('true');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+    });
+
     test('a closed row stays closed after a hide', async () => {
         const rowMemory = { hidden: false, rows: null };
         const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
