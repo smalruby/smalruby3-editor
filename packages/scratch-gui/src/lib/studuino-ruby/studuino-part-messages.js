@@ -1,4 +1,5 @@
-// Studuino の部品の名前（画面に出す名前）。入出力の設定の画面と、Ruby の変換のエラーの文（#3174）が使う。
+// Studuino の部品の名前（画面に出す名前）。入出力の設定の画面・練習用の基板のパネルと、
+// Ruby の変換のエラーの文（#3174）が使う。
 // キーは部品の内部の名前（Ruby の名前。studuino-ruby.js の PART_KINDS）。
 import { defineMessages } from 'react-intl';
 

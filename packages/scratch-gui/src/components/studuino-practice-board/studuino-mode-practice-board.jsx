@@ -10,7 +10,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useId } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
-import { partMessages } from '../studuino-port-settings-modal/studuino-port-settings-modal.jsx';
+import { partMessages } from '../../lib/studuino-ruby/studuino-part-messages';
 import styles from './studuino-practice-board.css';
 import {
     ANALOG_MAX,
