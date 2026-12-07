@@ -394,6 +394,7 @@ const useTeacherClassroom = ({
         handleUpdateGroupTopics: groups.handleUpdateGroupTopics,
         handleCreateAssignmentInClass,
         handleReuseAssignment: groups.handleReuseAssignment,
+        handleCreateFromStandard: groups.handleCreateFromStandard,
         handleUpdateGroup: groups.handleUpdateGroup,
 
         // Google Classroom

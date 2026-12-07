@@ -934,3 +934,105 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
         expect(props.onSelectClassroom).toHaveBeenCalledWith('c9');
     });
 });
+
+describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
+    const INDEX = {
+        series: [
+            {
+                id: 'jhs-tech-d2-chat',
+                version: '0.1.1',
+                title: 'チャットを作ろう',
+                schoolType: 'jhs',
+                assignments: [
+                    { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.1', number: 1, title: '1 時間め' },
+                    { id: 'jhs-tech-d2-chat-02-input-output', version: '0.1.1', number: 2, title: '2 時間め' },
+                ],
+            },
+        ],
+    };
+    const ASSIGNMENT = (id, title) => ({
+        id,
+        version: '0.1.1',
+        title,
+        goal: 'めあての文',
+        hours: 1,
+        starter: null,
+        submit: { project: '01_れんしゅう' },
+        files: [
+            { file: 'worksheet.pdf', kind: 'worksheet', audience: 'student' },
+            { file: 'worksheet-teacher.pdf', kind: 'worksheet', audience: 'teacher' },
+        ],
+    });
+    beforeEach(() => {
+        global.fetch = jest.fn((url) => {
+            let body = {};
+            if (url.endsWith('index.json')) body = INDEX;
+            else if (url.endsWith('series.json')) body = { assignments: INDEX.series[0].assignments.map((a) => a.id) };
+            else {
+                const item = INDEX.series[0].assignments.find((a) => url.includes(`/${a.id}/`));
+                body = ASSIGNMENT(item.id, item.title);
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+        });
+    });
+    afterEach(() => {
+        delete global.fetch;
+    });
+
+    test('「標準課題」 sits after「レッスン」 only when the board can create from it', () => {
+        renderBoard();
+        openCreateMenu();
+        expect(byTestId('classroom-board-create-standard')).not.toBeInTheDocument();
+    });
+
+    test('a whole unit: the series checkbox, the detail, then［2 件を作成］', async () => {
+        const onCreateFromStandard = jest.fn(() => Promise.resolve(2));
+        renderBoard({ onCreateFromStandard });
+        openCreateMenu();
+        const items = [...document.querySelectorAll('[data-testid^="classroom-board-create"]')].map((el) =>
+            el.getAttribute('data-testid'),
+        );
+        expect(items.indexOf('classroom-board-create-standard')).toBe(items.indexOf('classroom-board-create-lesson') + 1);
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+
+        await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toHaveTextContent('めあての文'));
+        // 先生用の資料には「先生だけ」の札。
+        expect(byTestId('classroom-standard-detail-files')).toHaveTextContent('Teacher only');
+        expect(byTestId('classroom-standard-create')).toHaveTextContent('Create');
+
+        fireEvent.click(byTestId('classroom-standard-series-check-jhs-tech-d2-chat'));
+        expect(byTestId('classroom-standard-create')).toHaveTextContent('Create 2');
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-standard-create'));
+        });
+        await waitFor(() => expect(onCreateFromStandard).toHaveBeenCalled());
+        const [group, creations] = onCreateFromStandard.mock.calls[0];
+        expect(group.groupId).toBe('g1');
+        expect(creations.map((c) => c.standardSource.id)).toEqual([
+            'jhs-tech-d2-chat-01-intro',
+            'jhs-tech-d2-chat-02-input-output',
+        ]);
+        expect(creations.map((c) => c.topic)).toEqual(['チャットを作ろう', 'チャットを作ろう']);
+        expect(creations[0].pages[0].text).not.toContain('worksheet-teacher.pdf');
+        await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
+    });
+
+    test('rows and topic headings of assignments from the standard assignments carry the marks', () => {
+        const std = (id, n) =>
+            classroom({
+                classroomId: id,
+                topic: 'チャットを作ろう',
+                standardSource: { id: `jhs-tech-d2-chat-0${n}-x`, version: '0.1.1' },
+            });
+        renderBoard({
+            classrooms: [std('s1', 1), std('s2', 2), classroom()],
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: ['チャットを作ろう'] },
+        });
+        expect(byTestId('classroom-board-standard-mark-s2')).toHaveTextContent('Hour 2');
+        expect(byTestId('classroom-board-standard-mark-c1')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-section-standard-チャットを作ろう')).toBeInTheDocument();
+        expect(byTestId('classroom-board-section-standard-none')).not.toBeInTheDocument();
+    });
+});

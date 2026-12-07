@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import {
     MAX_TOPIC_NAME_LENGTH,
+    buildStandardCreations,
     fetchStandardAssignment,
     fetchStandardIndex,
     fetchStandardSeries,
@@ -79,7 +80,11 @@ describe('filterSeriesBySchool', () => {
 
 describe('orderStandardSelection', () => {
     test('series order of index.json, whatever order they were checked in', () => {
-        const ids = ['jhs-tech-d2-chat-03-message', 'es-pg-kyou-kara-programmer-01-first-step', 'jhs-tech-d2-chat-01-intro'];
+        const ids = [
+            'jhs-tech-d2-chat-03-message',
+            'es-pg-kyou-kara-programmer-01-first-step',
+            'jhs-tech-d2-chat-01-intro',
+        ];
         const ordered = orderStandardSelection(INDEX, ids);
         expect(ordered.map((x) => x.item.id)).toEqual([
             'es-pg-kyou-kara-programmer-01-first-step',
@@ -175,7 +180,9 @@ describe('files', () => {
     });
 
     test('the URL of a file keeps the version', () => {
-        expect(standardFileUrl(BASE, a, 'worksheet.pdf')).toBe(`${BASE}jhs-tech-d2-chat-01-intro/0.1.1/worksheet.pdf`);
+        expect(standardFileUrl(BASE, a, 'worksheet.pdf')).toBe(
+            `${BASE}jhs-tech-d2-chat-01-intro/0.1.1/worksheet.pdf`,
+        );
     });
 });
 
@@ -231,7 +238,9 @@ describe('standardAssignmentContent', () => {
 
     test('a long title is cut to the 50 characters of an assignment name', () => {
         const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), title: 'あ'.repeat(60) };
-        expect(standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES }).assignmentName).toHaveLength(50);
+        expect(
+            standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES }).assignmentName,
+        ).toHaveLength(50);
     });
 });
 
@@ -255,5 +264,67 @@ describe('topics and marks', () => {
         expect(isStandardTopicSection({ topic: 't', classrooms: [std, {}] })).toBe(false);
         expect(isStandardTopicSection({ topic: null, classrooms: [std] })).toBe(false);
         expect(isStandardTopicSection({ topic: 't', classrooms: [] })).toBe(false);
+    });
+});
+
+describe('buildStandardCreations', () => {
+    const fileFetch = () =>
+        jest.fn((url) => {
+            const rel = url.slice(BASE.length).replace(/\/\d+\.\d+\.\d+\//, '/');
+            return Promise.resolve({ ok: true, json: () => Promise.resolve(readJson(rel)) });
+        });
+
+    test('a whole series: the series order, the series topic, the first one on top', async () => {
+        const ids = ['jhs-tech-d2-chat-02-input-output', 'jhs-tech-d2-chat-01-intro'];
+        const fetchFn = fileFetch();
+        const now = Date.parse('2026-12-07T03:00:00.000Z');
+        const list = await buildStandardCreations({
+            index: INDEX,
+            ids,
+            baseUrl: BASE,
+            messages: MESSAGES,
+            courses: COURSES,
+            fetchFn,
+            now,
+        });
+        expect(fetchFn).toHaveBeenCalledWith(`${BASE}jhs-tech-d2-chat/0.1.1/series.json`);
+        expect(list.map((c) => c.standardSource.id)).toEqual(ids.slice().reverse());
+        expect(list.map((c) => c.topic)).toEqual([INDEX.series[1].title, INDEX.series[1].title]);
+        expect(list.map((c) => c.number)).toEqual([1, 2]);
+        // 一覧は新しい順なので、1 時間めの授業日をいちばん新しくする。
+        expect(list[0].sortDate > list[1].sortDate).toBe(true);
+    });
+
+    test('one assignment goes without a topic', async () => {
+        const list = await buildStandardCreations({
+            index: INDEX,
+            ids: ['jhs-tech-d2-chat-01-intro'],
+            baseUrl: BASE,
+            messages: MESSAGES,
+            courses: COURSES,
+            fetchFn: fileFetch(),
+        });
+        expect(list).toHaveLength(1);
+        expect(list[0].topic).toBeNull();
+    });
+
+    test('fails when an assignment.json cannot be read', async () => {
+        const fetchFn = jest.fn((url) =>
+            Promise.resolve(
+                url.endsWith('assignment.json')
+                    ? { ok: false, status: 404 }
+                    : { ok: true, json: () => Promise.resolve({}) },
+            ),
+        );
+        await expect(
+            buildStandardCreations({
+                index: INDEX,
+                ids: ['jhs-tech-d2-chat-01-intro'],
+                baseUrl: BASE,
+                messages: MESSAGES,
+                courses: COURSES,
+                fetchFn,
+            }),
+        ).rejects.toThrow('404');
     });
 });

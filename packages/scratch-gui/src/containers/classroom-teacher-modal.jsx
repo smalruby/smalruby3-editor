@@ -533,6 +533,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         detailEntry: teacher.detailEntry,
         onProjectEntryUsed: teacher.consumeDetailProject,
         onReuseAssignment: teacher.handleReuseAssignment,
+        onCreateFromStandard: teacher.handleCreateFromStandard,
         onUpdateGroup: teacher.handleUpdateGroup,
         evaluation: teacher.evaluation,
         memberCommentDrafts: memberDraftsForClassroom(memberDrafts, selectedDetailId),

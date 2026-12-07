@@ -156,6 +156,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
         onLoadAssignmentSummary,
         onCreateAssignmentInClass,
         onReuseAssignment,
+        onCreateFromStandard,
         onDetailTabChange,
         detailTab,
         detailEntry,
@@ -601,6 +602,7 @@ const ClassroomTeacherModal = ({ containerProps, onClose }) => {
                         onLoadAssignmentSummary={onLoadAssignmentSummary}
                         onRestoreClassroom={onRestoreClassroom}
                         onReuseAssignment={onReuseAssignment}
+                        onCreateFromStandard={onCreateFromStandard}
                         onSelectClassroom={onSelectClassroom}
                         onShowClassList={onShowClassList}
                         onShowGrading={evaluation ? handleShowGradingFromClass : null}

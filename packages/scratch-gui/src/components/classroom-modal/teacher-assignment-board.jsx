@@ -19,6 +19,7 @@ import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
+import { isStandardTopicSection, standardNumberOf } from '../../lib/classroom-standard-assignments.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -32,6 +33,7 @@ import TeacherClassTabs, { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
+import TeacherStandardAssignments, { standardMessages } from './teacher-standard-assignments.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
 
 /**
@@ -41,10 +43,11 @@ import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
  * @param {boolean} props.isLoading - disable while a request runs
  * @param {Function} props.onRemove - (topic) => void
  * @param {Function} props.onRename - (topic, newName) => void
+ * @param {boolean} [props.standard] - every assignment of the topic comes from the standard assignments
  * @param {?string} props.topic - topic name; null for "no topic"
  * @returns {React.ReactElement} the heading
  */
-const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
+const TopicHeading = ({ topic, isLoading, standard, onRename, onRemove }) => {
     const [editing, setEditing] = useState(false);
     const [name, setName] = useState(topic || '');
 
@@ -110,6 +113,18 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
                         id="gui.classroom.board.noTopicSection"
                     />
                 )}
+                {standard ? (
+                    <span
+                        className={styles.boardSectionStandardMark}
+                        data-testid={`classroom-board-section-standard-${key}`}
+                    >
+                        <FormattedMessage
+                            defaultMessage="📘 From the standard assignments"
+                            description="Mark on a topic heading whose assignments were all created from the standard assignments (#3036)"
+                            id="gui.classroom.board.standardTopicMark"
+                        />
+                    </span>
+                ) : null}
             </h3>
             {topic ? (
                 <BoardMenu
@@ -154,6 +169,7 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
 
 TopicHeading.propTypes = {
     isLoading: PropTypes.bool,
+    standard: PropTypes.bool,
     onRemove: PropTypes.func.isRequired,
     onRename: PropTypes.func.isRequired,
     topic: PropTypes.string,
@@ -421,6 +437,20 @@ const AssignmentRow = ({
                                 defaultMessage="Lesson"
                                 description="Per-row label on an assignment that uses a lesson (EPIC #1592)"
                                 id="gui.classroom.board.lessonMark"
+                            />
+                        </span>
+                    ) : null}
+                    {/* 標準課題から作った課題の印 (#3036): 何時間めか（R5: 文字のラベル）。 */}
+                    {standardNumberOf(classroom.standardSource, null) ? (
+                        <span
+                            className={styles.boardRowStandardMark}
+                            data-testid={`classroom-board-standard-mark-${id}`}
+                        >
+                            <FormattedMessage
+                                defaultMessage="📘 Hour {number}"
+                                description="Per-row label on an assignment created from a standard assignment: which hour of the unit (#3036)"
+                                id="gui.classroom.board.standardMark"
+                                values={{ number: standardNumberOf(classroom.standardSource, null) }}
                             />
                         </span>
                     ) : null}
@@ -1037,6 +1067,7 @@ const TeacherAssignmentBoard = ({
     initialTab,
     isLoading,
     onCreateAssignmentInClass,
+    onCreateFromStandard,
     onDownloadClassAll,
     onLoadAssignmentSummary,
     onRestoreClassroom,
@@ -1069,6 +1100,9 @@ const TeacherAssignmentBoard = ({
     const [createLesson, setCreateLesson] = useState(false);
     const [newAssignmentName, setNewAssignmentName] = useState('');
     const [showReuse, setShowReuse] = useState(false);
+    // ［＋ 作成 ▾］→「📘 標準課題」(#3036) と、作ったあとの成功の知らせ（作った数）。
+    const [showStandard, setShowStandard] = useState(false);
+    const [standardCreated, setStandardCreated] = useState(0);
     const [reuseFilterGroupId, setReuseFilterGroupId] = useState('');
     const [showArchived, setShowArchived] = useState(false);
     // ［⚙ クラスの設定］ at the right of the tabs opens the settings inside the class.
@@ -1118,12 +1152,14 @@ const TeacherAssignmentBoard = ({
     const handleToggleInlineCreate = useCallback(() => {
         resetSubViewForms();
         setShowReuse(false);
+        setShowStandard(false);
         setCreateLesson(false);
         setShowInlineCreate((v) => !v);
     }, [resetSubViewForms]);
     const handleOpenLessonCreate = useCallback(() => {
         resetSubViewForms();
         setShowReuse(false);
+        setShowStandard(false);
         setCreateLesson(true);
         setShowInlineCreate(true);
     }, [resetSubViewForms]);
@@ -1149,8 +1185,29 @@ const TeacherAssignmentBoard = ({
     const handleToggleReuse = useCallback(() => {
         resetSubViewForms();
         setShowInlineCreate(false);
+        setShowStandard(false);
         setShowReuse((v) => !v);
     }, [resetSubViewForms]);
+    const handleOpenStandard = useCallback(() => {
+        resetSubViewForms();
+        setShowInlineCreate(false);
+        setShowReuse(false);
+        setStandardCreated(0);
+        setShowStandard(true);
+    }, [resetSubViewForms]);
+    const handleCloseStandard = useCallback(() => setShowStandard(false), []);
+    const handleCreateFromStandard = useCallback(
+        async (creations) => {
+            const made = await onCreateFromStandard(group, creations);
+            // 作れたものがあれば授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
+            if (made > 0) {
+                setShowStandard(false);
+                setStandardCreated(made);
+                setTab('classwork');
+            }
+        },
+        [onCreateFromStandard, group, setTab],
+    );
     const handleReuseFilterChange = useCallback((e) => setReuseFilterGroupId(e.target.value), []);
     const handleReuseCopy = useCallback(
         (e) => {
@@ -1328,15 +1385,17 @@ const TeacherAssignmentBoard = ({
     // 上部アクションバーを隠し、パンくずに現在地を出す。「課題一覧」で元に戻る。
     const subView = showInlineCreate
         ? 'create'
-        : showReuse
-          ? 'reuse'
-          : shared && shared.shareTarget
-            ? 'share'
-            : shared && shared.showPasscodeImport
-              ? 'passcode'
-              : shared && shared.showCatalog
-                ? 'catalog'
-                : null;
+        : showStandard
+          ? 'standard'
+          : showReuse
+            ? 'reuse'
+            : shared && shared.shareTarget
+              ? 'share'
+              : shared && shared.showPasscodeImport
+                ? 'passcode'
+                : shared && shared.showCatalog
+                  ? 'catalog'
+                  : null;
     // 各 id の descriptor は元の使用箇所と一致させる（react-intl は同一 id で
     // defaultMessage/description の不一致を許さない）。
     const subViewMessages = {
@@ -1345,6 +1404,7 @@ const TeacherAssignmentBoard = ({
             description: 'Button on the board to create a new assignment',
             id: 'gui.classroom.board.create',
         },
+        standard: standardMessages.crumb,
         reuse: {
             defaultMessage: 'Reuse an assignment',
             description: 'Button on the board to reuse (duplicate) an existing assignment',
@@ -1373,6 +1433,7 @@ const TeacherAssignmentBoard = ({
     const handleBoardHome = useCallback(() => {
         resetSubViewForms();
         setShowInlineCreate(false);
+        setShowStandard(false);
         setShowReuse(false);
         if (shared) {
             if (shared.shareTarget) shared.handleCloseShareForm();
@@ -1484,6 +1545,18 @@ const TeacherAssignmentBoard = ({
                                                 id="gui.classroom.board.createLessonItem"
                                             />
                                         </BoardMenuItem>
+                                        {onCreateFromStandard ? (
+                                            <BoardMenuItem
+                                                close={close}
+                                                testId="classroom-board-create-standard"
+                                                onSelect={handleOpenStandard}
+                                            >
+                                                <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                                    {'📘'}
+                                                </span>
+                                                {intl.formatMessage(standardMessages.crumb)}
+                                            </BoardMenuItem>
+                                        ) : null}
                                         <BoardMenuItem
                                             close={close}
                                             testId="classroom-board-reuse"
@@ -1646,6 +1719,21 @@ const TeacherAssignmentBoard = ({
                 <TopicAddDialog isLoading={isLoading} onAdd={handleAddTopic} onCancel={handleCloseTopicDialog} />
             ) : null}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
+            {!subView && tab === 'classwork' && standardCreated > 0 ? (
+                <div className={styles.sharedAlertSuccess} data-testid="classroom-standard-success" role="status">
+                    <span className={styles.sharedAlertText}>
+                        <FormattedMessage
+                            defaultMessage={
+                                '✓ Created {count, plural, one {# assignment} other {# assignments}} (in the order of the unit). ' +
+                                'Set the lesson date and share the join code on each assignment.'
+                            }
+                            description="Success alert after creating assignments from the standard assignments (#3036)"
+                            id="gui.classroom.board.standardCreated"
+                            values={{ count: standardCreated }}
+                        />
+                    </span>
+                </div>
+            ) : null}
             {shared && shared.lastImported ? (
                 // A13: the success alert of the design system, with a link to the imported assignment.
                 <div className={styles.sharedAlertSuccess} data-testid="shared-import-success" role="status">
@@ -1688,6 +1776,12 @@ const TeacherAssignmentBoard = ({
                 />
             ) : shared && shared.showCatalog ? (
                 <SharedAssignmentCatalog group={group} isLoading={isLoading} shared={shared} />
+            ) : showStandard ? (
+                <TeacherStandardAssignments
+                    isLoading={isLoading}
+                    onCancel={handleCloseStandard}
+                    onCreate={handleCreateFromStandard}
+                />
             ) : showInlineCreate ? (
                 // 課題を作る（#1108: popover → 画面遷移。フッター キャンセル左/作成右）
                 <TeacherSubView
@@ -1864,6 +1958,7 @@ const TeacherAssignmentBoard = ({
                         >
                             <TopicHeading
                                 isLoading={isLoading}
+                                standard={isStandardTopicSection(section)}
                                 topic={section.topic}
                                 onRemove={handleRemoveTopic}
                                 onRename={handleRenameTopic}
@@ -1980,6 +2075,8 @@ TeacherAssignmentBoard.propTypes = {
     initialTab: PropTypes.oneOf(['stream', 'classwork']),
     isLoading: PropTypes.bool,
     onCreateAssignmentInClass: PropTypes.func.isRequired,
+    /** 標準課題から作る (#3036): (group, creations) => Promise<number>。渡さなければメニューに出さない。 */
+    onCreateFromStandard: PropTypes.func,
     onDownloadClassAll: PropTypes.func,
     onLoadAssignmentSummary: PropTypes.func,
     onRestoreClassroom: PropTypes.func,

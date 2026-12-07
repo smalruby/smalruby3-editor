@@ -241,3 +241,46 @@ export const isStandardTopicSection = (section) =>
  */
 export const standardTopicsFor = (ordered) =>
     ordered.map(({ series }) => (ordered.length > 1 ? standardTopicName(series) : null));
+
+/** まとめて作るとき、上から単元の順に並ぶように授業日（sortDate）を 1 秒ずつずらす（一覧は新しい順）。 */
+const SORT_DATE_STEP_MS = 1000;
+
+/**
+ * 選んだ標準課題から、作る課題の一覧を作る（series.json と assignment.json を読む）。
+ * series.json が読めないシリーズは index.json の順で作る。assignment.json が読めなければ失敗する。
+ * @param {object} params - params
+ * @param {object} params.index - index.json
+ * @param {Array<string>} params.ids - 選んだ課題の ID
+ * @param {string} params.baseUrl - standardAssignmentsBaseUrl
+ * @param {object} params.messages - standardPageText の messages
+ * @param {Array<object>} params.courses - コース
+ * @param {Function} [params.fetchFn] - fetch
+ * @param {number} [params.now] - いまの時刻（ms）
+ * @returns {Promise<Array<object>>} 作る順の課題: standardAssignmentContent に `topic` / `sortDate` / `number`
+ */
+export const buildStandardCreations = async ({ index, ids, baseUrl, messages, courses, fetchFn = fetch, now }) => {
+    const first = orderStandardSelection(index, ids);
+    const seriesList = [...new Map(first.map(({ series }) => [series.id, series])).values()];
+    const seriesById = {};
+    await Promise.all(
+        seriesList.map((series) =>
+            fetchStandardSeries(baseUrl, series.id, series.version, fetchFn)
+                .then((json) => {
+                    seriesById[series.id] = json;
+                })
+                .catch(() => null),
+        ),
+    );
+    const ordered = orderStandardSelection(index, ids, seriesById);
+    const assignments = await Promise.all(
+        ordered.map(({ item }) => fetchStandardAssignment(baseUrl, item.id, item.version, fetchFn)),
+    );
+    const topics = standardTopicsFor(ordered);
+    const start = typeof now === 'number' ? now : Date.now();
+    return assignments.map((assignment, i) => ({
+        ...standardAssignmentContent(assignment, { baseUrl, messages, courses }),
+        topic: topics[i],
+        sortDate: new Date(start - i * SORT_DATE_STEP_MS).toISOString(),
+        number: ordered[i].item.number,
+    }));
+};

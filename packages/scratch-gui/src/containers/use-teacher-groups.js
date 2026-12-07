@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { DEFAULT_MESH_GROUP_LIMIT } from '../lib/classroom-assignment-utils.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
 
@@ -240,6 +241,87 @@ const useTeacherGroups = ({
     );
 
     /**
+     * Create assignments from the standard assignments (#3036): one by one in the
+     * series order (buildStandardCreations), each with its page, lesson and the
+     * standard assignment it comes from (`standardSource`), in the series topic
+     * when several are made. Stops at the first error; the ones made stay.
+     * @param {object} group - the class
+     * @param {Array<object>} creations - buildStandardCreations
+     * @returns {Promise<number>} how many assignments were made
+     */
+    const handleCreateFromStandard = useCallback(
+        async (group, creations) => {
+            clearError();
+            setIsLoading(true);
+            let made = 0;
+            try {
+                for (const creation of creations) {
+                    const created = await classroomAPI.createClassroom(
+                        idToken,
+                        group.name,
+                        creation.assignmentName,
+                        null, // inherit studentCount from the class
+                        null,
+                        group.groupId,
+                        {
+                            meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
+                            ...(creation.topic ? { topic: creation.topic } : {}),
+                            sortDate: creation.sortDate,
+                            standardSource: creation.standardSource,
+                        },
+                    );
+                    const result = await classroomAPI.setAssignment(idToken, created.classroomId, {
+                        pages: creation.pages,
+                        lesson: creation.lesson,
+                        standardSource: creation.standardSource,
+                        ...(creation.starterUrl ? { newStarter: true } : {}),
+                    });
+                    if (creation.starterUrl && result && result.starterUploadUrl) {
+                        const response = await fetch(creation.starterUrl);
+                        if (!response.ok) throw new Error(`Failed to load ${creation.starterUrl}`);
+                        await classroomAPI.uploadToPresignedUrl(
+                            result.starterUploadUrl,
+                            await response.arrayBuffer(),
+                            'application/octet-stream',
+                        );
+                    }
+                    made++;
+                    markClassroomCreated(created.classroomId);
+                    setClassrooms((prev) => [
+                        ...prev,
+                        {
+                            ...created,
+                            hasAssignment: true,
+                            hasLesson: !!creation.lesson,
+                            standardSource: creation.standardSource,
+                            role: 'owner',
+                            coTeacherEmails: [],
+                        },
+                    ]);
+                    if (created.topic) {
+                        setGroups((prev) =>
+                            prev.map((g) => (g.groupId === group.groupId ? appendReusedTopic(g, created.topic) : g)),
+                        );
+                        setSelectedGroup((prev) =>
+                            prev && prev.groupId === group.groupId ? appendReusedTopic(prev, created.topic) : prev,
+                        );
+                    }
+                }
+            } catch (err) {
+                if (err.status === 401) {
+                    handleTeacher401();
+                    return made;
+                }
+                showError(translateError(intl, err));
+            } finally {
+                setIsLoading(false);
+            }
+            return made;
+        },
+        [idToken, setClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401, markClassroomCreated],
+    );
+
+    /**
      * Reuse an existing assignment (own or another class's) into the target
      * class — server-side duplicate carries pages/starter/topic. Same-class
      * reuse gets the copy suffix so the two are distinguishable.
@@ -407,6 +489,7 @@ const useTeacherGroups = ({
         handleCreateClassWithAssignment,
         handleUpdateGroupTopics,
         handleCreateAssignmentInClass,
+        handleCreateFromStandard,
         handleReuseAssignment,
         handleCreateClassFromCourse,
         handleUpdateGroup,
