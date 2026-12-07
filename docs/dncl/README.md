@@ -233,6 +233,7 @@
 | `dncl-string-arithmetic-hint.js` | **文字列と `-` `*` `/` の警告**（`stringArithmeticRows`）。文字列を `+` でつないだ後の `-` や、文字列に `-` `*` `/` を使う行を見つける。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）にして、数の計算をかっこで囲むよう表示する。下の「文字列と数の計算」 |
 | `dncl-array-index-hint.js` | **範囲外の添字の警告**（`findArrayIndexHints`）。1 から始まる添字で書いたときのように配列の範囲外を読む `X[i]` / `X[3]` を見つける。ja-notation の `parse` で読んだ構文木を見る（読めないプログラムには出さない）。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclArrayIndexHint`）にして、添字が 0 から始まることと直し方を表示する。下の「配列の添字は 0 から」 |
 | `dncl-index-note.js` | **貼り付けたテキストの「添字は 1 から始まる」の注釈を見つける**（`hasOneBasedIndexNote`）。コメントだけを見る。下の「貼り付け時の添字の設定」 |
+| `dncl-draft.js` | **誤りのある日本語の置き場**（`keepJapaneseDraft` / `japaneseDraftFor` / `dropJapaneseDraft`）。PC とスマホの画面が切りかわって日本語タブが作り直されても、ブロックに無い誤りのある日本語を出し直すために、タブの外に残す |
 | `dncl-script-order.js` | ブロックから日本語にするときの**スクリプトの並び**（`rubyInScriptOrder`）。ルビータブの Ruby は関数の定義を先に出すが、日本語タブには書いた順（スクリプトの並び）のまま、スクリプトの間に空の行を入れない Ruby（`RubyGenerator.targetToCode` の `keepScriptOrder`）を作って日本語にする。下の「ブロックを通ったときの並び」 |
 | `dncl-settings.js` | **設定のパターン**（`dnclSettingsPatternId` / `dnclSettingsSentences` / `dnclWithSettingsPattern` / `dnclWithIndexFromOne`）。冒頭の説明文からいまのパターンを読み、パターンが先頭に書く文を出し（「問題の約束」のポップアップで見せる）、パターンの説明文を書いてプログラムをその設定で表し直す（Ruby を通るので意味は変わらない）。下の「設定（冒頭の説明文）」 |
 | `dncl-keywords.js` | DNCL キーワード定義（`もし`, `ならば`, `を繰り返す` など）|
@@ -409,6 +410,9 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
   （`convertJapaneseError`）を出す。ルビータブが変換できない Ruby で移らないのと同じ。黙って Ruby から書き直すと、生徒の書いた行が消えるため。
   レッスンの設定や言語の切りかえなど、エディタの外から日本語タブを離れるときは止めない。作品を読みこんで元のスプライトが無くなったときも止めない
   （`ruby-tab.jsx` の `dnclEditErrorRef`）。
+- ウインドウの幅が変わって PC の画面とスマホの画面が切りかわると、日本語タブ（`RubyTab`）は作り直される。誤りのある日本語はブロックに無いので、
+  タブの外（`dncl-draft.js` のモジュールの変数）に、書いていたスプライトの id とそのときの Ruby と一緒に残し、作り直したタブはブロックの Ruby より先にそれを出す
+  （誤りの印と、保存・提出・実行を止める状態も続く）。スプライトか Ruby が違えば使わずに捨て、保存・提出・実行も止めない（作り直したタブが、自分の誤りの有無を Redux にそろえる）。誤りが無くなったとき・誤りの行をあきらめたとき（エディタの外から離れた・スプライトが無くなった）は捨てる。
 - 同じ理由で、誤りがあるあいだは**作品の保存（コンピューターに保存・Google ドライブ）・クラス管理の提出・旗やツールバーの［実行］での実行・ルビーのバージョンの切りかえも止める**。
   どれも日本語タブ（と書いていたスプライト）に戻して同じ警告を出す。保存や提出をすると誤りのある行の無い作品になり、バージョンを切りかえるとブロックから書き直して行が消えるため。
   エディタの誤りの有無は Redux の `dnclMode.japaneseEditError`（`setJapaneseEditError`）に出し、保存・提出・旗が通る `ruby-to-blocks-converter-hoc.jsx` の
