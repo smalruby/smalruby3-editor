@@ -286,35 +286,44 @@ const pushHeredocBodies = (regions, code, norm, newline, heredocs) => {
 
 /**
  * Read a percent literal opened at `index` (`%w[…]`, `%q(…)`, `%Q{…}`,
- * `%i<…>`, `%q|…|`). Brackets of its kind nest in it, and it goes on to the
+ * `%W<…>`, `%q|…|`). Brackets of its kind nest in it, and it goes on to the
  * next lines until it is closed; if it is not closed, it ends with its line.
  * A `%` after a name, a number or a closing bracket is the remainder.
+ * `%i[…]` is not read: what is in it are names, made half-width as `:ａ` is.
+ *
+ * When its opening bracket is half-width, only half-width brackets and `\`
+ * are its marks: a full-width `）` in `%q(笑）)` is text, as Ruby reads it.
+ * When it is full-width (`％ｑ（`), it is being written with an IME, and the
+ * full-width marks close it too.
+ * @param {string} code - The source code.
  * @param {string} norm - The half-width source (see `normalize`).
  * @param {number} index - The index of the `%`.
  * @returns {{open: number, close: number, closed: boolean, interpolates: boolean}|null}
  *     The indexes of its opening and closing marks (or the end of its line), or null.
  */
-const readPercentLiteral = (norm, index) => {
+const readPercentLiteral = (code, norm, index) => {
     const kind = norm[index + 1];
     const opener = norm[index + 2];
-    if (!kind || !'wWiIqQ'.includes(kind)) return null;
+    if (!kind || !'wWqQ'.includes(kind)) return null;
     if (!opener || !(PERCENT_BRACKETS[opener] || PERCENT_MARKS.includes(opener))) return null;
     if (index > 0 && /[\w)\]}]/.test(norm[index - 1])) return null;
     const closer = PERCENT_BRACKETS[opener] || opener;
     const open = index + 2;
+    const interpolates = 'WQ'.includes(kind);
+    const marks = code[open] === opener ? code : norm;
     let depth = 0;
-    for (let j = open + 1; j < norm.length; j++) {
-        if (norm[j] === '\\') {
+    for (let j = open + 1; j < marks.length; j++) {
+        if (marks[j] === '\\') {
             j++;
-        } else if (norm[j] === closer) {
-            if (depth === 0) return { open, close: j, closed: true, interpolates: 'WIQ'.includes(kind) };
+        } else if (marks[j] === closer) {
+            if (depth === 0) return { open, close: j, closed: true, interpolates };
             depth--;
-        } else if (closer !== opener && norm[j] === opener) {
+        } else if (closer !== opener && marks[j] === opener) {
             depth++;
         }
     }
     const lineEnd = norm.indexOf('\n', open);
-    return { open, close: lineEnd === -1 ? norm.length : lineEnd, closed: false, interpolates: 'WIQ'.includes(kind) };
+    return { open, close: lineEnd === -1 ? norm.length : lineEnd, closed: false, interpolates };
 };
 
 /**
@@ -364,7 +373,7 @@ const findRegions = (code, options = {}) => {
         const ch = code[i];
         const closers = closersOf(ch);
         const heredoc = ruby && norm[i] === '<' && norm[i + 1] === '<' ? readHeredocOpener(norm, i) : null;
-        const percent = ruby && !heredoc && norm[i] === '%' ? readPercentLiteral(norm, i) : null;
+        const percent = ruby && !heredoc && norm[i] === '%' ? readPercentLiteral(code, norm, i) : null;
         if (ch === '\n' && heredocs.length > 0) {
             i = pushHeredocBodies(strings, code, norm, i, heredocs);
             heredocs = [];

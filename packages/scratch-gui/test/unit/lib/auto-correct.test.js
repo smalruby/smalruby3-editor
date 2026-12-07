@@ -404,9 +404,18 @@ describe('autoCorrect', () => {
     });
 
     describe('percent literals (kept as they are written, Issue #3070)', () => {
-        test('should keep what is written in %w[] and %i[]', () => {
+        test('should keep what is written in %w[] and %W[]', () => {
             expect(autoCorrect('a = %w[あ、 い。 ！]', allOn)).toBe('a = %w[あ、 い。 ！]');
-            expect(autoCorrect('a = %i[あ、 い。]', allOn)).toBe('a = %i[あ、 い。]');
+            expect(autoCorrect('a = %W[あ、 い。]', allOn)).toBe('a = %W[あ、 い。]');
+        });
+
+        test('should correct the names in %i[] as it does :ａ', () => {
+            expect(autoCorrect('a = %i[ａ ｂ]\nb = :ａ', allOn)).toBe('a = %i[a b]\nb = :a');
+        });
+
+        test('should take a full-width bracket in a half-width percent literal as text', () => {
+            expect(autoCorrect('say(%q(笑）)，１', allOn)).toBe('say(%q(笑）),1');
+            expect(autoCorrect('say(%q(あ＼)，１', allOn)).toBe('say(%q(あ＼),1');
         });
 
         test('should keep what is written in %q() and %Q{} with nested brackets', () => {
