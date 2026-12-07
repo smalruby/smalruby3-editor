@@ -110,4 +110,158 @@ describe('RubyToBlocksConverterHOC', () => {
             expect(vm.runtime.emit).not.toHaveBeenCalled();
         });
     });
+
+    // Issue #3068: the green flag, a tab switch, saving and a press of a key or the stage each call
+    // the HOC. A call that came while another one was converting (or applying) converted the same
+    // Ruby again and applied it twice: the second apply made all the blocks again and stopped the
+    // scripts that the first one had let start.
+    describe('makes one conversion of the calls that come at the same time', () => {
+        const modifiedRuby = { modified: true, target, code: 'move(10)' };
+
+        const deferred = () => {
+            let resolve;
+            let reject;
+            const promise = new Promise((res, rej) => {
+                resolve = res;
+                reject = rej;
+            });
+            return { promise, resolve, reject };
+        };
+
+        test('a call during the conversion waits and does not convert the same Ruby again', async () => {
+            const conversion = deferred();
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockReturnValueOnce(conversion.promise);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const first = targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            conversion.resolve({ result: true, errors: [], apply });
+            const firstConverter = await first;
+            await firstConverter.apply();
+            const secondConverter = await second;
+
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
+            expect(secondConverter.result).toBe(true);
+            await secondConverter.apply();
+            expect(apply).toHaveBeenCalledTimes(1);
+        });
+
+        test('a call during the apply waits for the apply to end', async () => {
+            const applying = deferred();
+            const apply = jest.fn(() => applying.promise);
+            targetCodeToBlocks.mockResolvedValueOnce({ result: true, errors: [], apply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const firstConverter = await targetCodeToBlocksProp(null);
+            const applied = firstConverter.apply();
+            let secondDone = false;
+            const second = targetCodeToBlocksProp(null).then((converter) => {
+                secondDone = true;
+                return converter;
+            });
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(secondDone).toBe(false);
+
+            applying.resolve();
+            await applied;
+            const secondConverter = await second;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
+            await secondConverter.apply();
+            expect(apply).toHaveBeenCalledTimes(1);
+        });
+
+        test('a call after the Ruby changed again converts the new Ruby', async () => {
+            const conversion = deferred();
+            const firstApply = jest.fn(() => Promise.resolve());
+            const secondApply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockReturnValueOnce(conversion.promise)
+                .mockResolvedValueOnce({ result: true, errors: [], apply: secondApply });
+            const rubyCode = { ...modifiedRuby };
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, rubyCode);
+
+            const first = targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            conversion.resolve({ result: true, errors: [], apply: firstApply });
+            const firstConverter = await first;
+            // The Ruby is edited again before the first conversion is applied.
+            rubyCode.code = 'move(20)';
+            await firstConverter.apply();
+            const secondConverter = await second;
+
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+            expect(targetCodeToBlocks.mock.calls[1][2]).toBe('move(20)');
+            await secondConverter.apply();
+            expect(secondApply).toHaveBeenCalledTimes(1);
+        });
+
+        test('a call after a conversion with an error converts again', async () => {
+            const conversion = deferred();
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockReturnValueOnce(conversion.promise)
+                .mockResolvedValueOnce({ result: true, errors: [], apply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const first = targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            conversion.resolve({ result: false, errors: [{ row: 1 }], apply: jest.fn() });
+            expect((await first).result).toBe(false);
+            const secondConverter = await second;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+            expect(secondConverter.result).toBe(true);
+        });
+
+        test('a call after a conversion that threw converts again', async () => {
+            const conversion = deferred();
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockReturnValueOnce(conversion.promise)
+                .mockResolvedValueOnce({ result: true, errors: [], apply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const first = targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            conversion.reject(new Error('broken'));
+            await expect(first).rejects.toThrow('broken');
+            const secondConverter = await second;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+            expect(secondConverter.result).toBe(true);
+        });
+
+        test('a call after the apply failed converts again', async () => {
+            const firstApply = jest.fn(() => Promise.reject(new Error('apply failed')));
+            const secondApply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks
+                .mockResolvedValueOnce({ result: true, errors: [], apply: firstApply })
+                .mockResolvedValueOnce({ result: true, errors: [], apply: secondApply });
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const firstConverter = await targetCodeToBlocksProp(null);
+            const second = targetCodeToBlocksProp(null);
+            await expect(firstConverter.apply()).rejects.toThrow('apply failed');
+            const secondConverter = await second;
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
+            await secondConverter.apply();
+            expect(secondApply).toHaveBeenCalledTimes(1);
+        });
+
+        test('three calls at the same time make one conversion', async () => {
+            const conversion = deferred();
+            const apply = jest.fn(() => Promise.resolve());
+            targetCodeToBlocks.mockReturnValueOnce(conversion.promise);
+            const { targetCodeToBlocksProp } = renderHOC({ dnclMode: false }, modifiedRuby);
+
+            const first = targetCodeToBlocksProp(null);
+            const others = [targetCodeToBlocksProp(null), targetCodeToBlocksProp(null)];
+            conversion.resolve({ result: true, errors: [], apply });
+            await (await first).apply();
+            const converters = await Promise.all(others);
+            await Promise.all(converters.map((c) => c.apply()));
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
+            expect(apply).toHaveBeenCalledTimes(1);
+        });
+    });
 });
