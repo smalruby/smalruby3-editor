@@ -38,7 +38,8 @@ function developMergeWindow(nowMs) {
 /**
  * 1 件の item で人間がすること（純粋関数）。kind は次のどれか:
  * check（確かめる）/ answer（答える）/ go（ゴーサイン）/ decompose（分解を始めるか決める）/
- * hand（人間の作業）/ idle（人間の番ではない）。終端（Close / Done）・Icebox は null。
+ * hand（人間の作業）/ start（🙋 なしの Backlog の Issue。AI に始めてもらえる・#3167）/ idle（人間の番ではない）。
+ * 終端（Close / Done）・Icebox は null。
  *
  * act はボタンを押して「行う」を選んだときの操作:
  * open（url を別タブで開く。リリース確認の確認ページもこれ）/ release（確認の結果を書くダイアログ）/
@@ -262,6 +263,13 @@ function humanAction(it, ctx) {
         return r('decompose', '分解を始めてもらう', 'Sprint Backlog へ動かす。AI が sub-issue に分け、設計で迷うところは質問として返す',
             'まだ分解していない EPIC', 'delegate', null, [it.issue]);
     }
+    // triage が「いまは進めない」と置いた Backlog の Issue（🙋 なし・#3167）。人間が始めてよいと決めたら Sprint Backlog へ動かして
+    // AI に渡す（daemon の planDelegate の start）。人間の番ではないので、作業机ではたたんだ欄に出して数えない（forYouModel の start）
+    if (s === 'Backlog' && it.kind !== 'EPIC' && !(it.hitl || it.hitlLabel) && !it.tracker && labels.indexOf('🧭 tracking') < 0 && ai !== 'Discussing') {
+        const to = parent != null && !isInfra(it) ? 'topic 宛て' : 'develop 宛て';
+        return r('start', 'AI に始めてもらう', 'Sprint Backlog へ動かす。AI が実装して ' + to + 'の PR を作る',
+            'triage が「いまは進めない」と Backlog に置いた。始めてよければ AI に渡す', 'delegate', null, [it.issue]);
+    }
     if (s === 'Backlog') {
         return r('hand', 'Issue を開く', 'Issue を開く。済んだら GitHub で閉じる', '人間が行う作業', 'open', issueUrl);
     }
@@ -286,7 +294,8 @@ function humanAction(it, ctx) {
  * 子の行として重ねて出さない。モニターの「答えが要る」の欄に出している質問の Issue は出さない。
  * @param {object} board GET /board の応答（items / humanWait / running / monitorQuestions / repo）
  * @param {object} [opts] { repoUrl, now }
- * @returns {{sections: object[], idle: object[], counts: {total:number, check:number, answer:number, go:number, hand:number}}}
+ * @returns {{sections: object[], idle: object[], start: object[], counts: {total:number, check:number, answer:number, go:number, hand:number}}}
+ *   start は 🙋 なしの Backlog の Issue（「AI に始めてもらう」・#3167）。人間の番ではないので数えない
  */
 function forYouModel(board, opts) {
     const d = board || {};
@@ -313,13 +322,7 @@ function forYouModel(board, opts) {
     const rank = (p) => ({ P0: 0, P1: 1, P2: 2, P3: 3 }[p] == null ? 4 : { P0: 0, P1: 1, P2: 2, P3: 3 }[p]);
     const prio = (it) => (it.effectivePriority && it.effectivePriority.priority) || it.priority || null;
     const rows = [];
-    for (const it of source) {
-        if (asked.indexOf(it.issue) >= 0) continue;
-        const a = humanAction(it, {
-            kids: kidsOf[it.issue] || [], running, questions: asked, repoUrl: o.repoUrl, decisions: decisionsOf[it.issue] || 0, now: o.now,
-        });
-        if (!a) continue;
-        rows.push(Object.assign({
+    const toRow = (it, a) => Object.assign({
             issue: it.issue, title: it.title || '', url: it.url || null, priority: prio(it),
             parent: it.parent && it.parent.number != null ? it.parent.number : null,
             isEpic: it.kind === 'EPIC' || Boolean(it.tracker), later: Boolean(it.later),
@@ -327,7 +330,24 @@ function forYouModel(board, opts) {
             // PR の番号も行に出し、探す欄で PR の番号から引けるようにする
             prs: (it.prs || []).filter((p) => p && p.number != null && p.state !== 'CLOSED')
                 .map((p) => ({ number: p.number, state: p.state || null, branch: p.branch || p.headRefName || null })),
-        }, a));
+        }, a);
+    for (const it of source) {
+        if (asked.indexOf(it.issue) >= 0) continue;
+        const a = humanAction(it, {
+            kids: kidsOf[it.issue] || [], running, questions: asked, repoUrl: o.repoUrl, decisions: decisionsOf[it.issue] || 0, now: o.now,
+        });
+        if (!a) continue;
+        rows.push(toRow(it, a));
+    }
+    // 🙋 なしの Backlog の Issue（#3167）: 人間の番ではない（humanWait に無い）が、始めてよければ AI に渡せる。
+    // たたんだ「AI に始めてもらえる」の欄に出し、件数には入れない
+    const inSource = {};
+    for (const it of source) inSource[it.issue] = true;
+    const start = [];
+    for (const it of items) {
+        if (inSource[it.issue] || asked.indexOf(it.issue) >= 0 || it.status !== 'Backlog') continue;
+        const a = humanAction(it, { running, questions: asked, repoUrl: o.repoUrl, now: o.now });
+        if (a && a.kind === 'start') start.push(toRow(it, a));
     }
     // EPIC の行にまとめた子（任せる前のゴーサイン・途中の相談）は、子の行として重ねない
     const folded = [];
@@ -349,7 +369,7 @@ function forYouModel(board, opts) {
     const n = (k) => shown.filter((w) => w.kind === k).length;
     const counts = { check: n('check'), answer: n('answer'), go: n('go') + n('decompose'), hand: n('hand') };
     counts.total = counts.check + counts.answer + counts.go + counts.hand;
-    return { sections, idle, counts };
+    return { sections, idle, start: start.sort(order), counts };
 }
 
 /**

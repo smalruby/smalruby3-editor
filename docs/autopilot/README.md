@@ -459,7 +459,8 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 | 人間ゲート（Review / DoD / Blocked / Discussing / Awaiting Continuation / Decomposing / Triaging）・New Item | 🙋 を外す | 🙋 を外したときと同じ（address-review・triage・discuss など） |
 | 分解済みの EPIC（🧭・In Progress / EPIC Decomposed） | 受けない（409 `tracker`）。子が全部済んだら人間が閉じる | — |
 | リリース確認の EPIC（🧭・In Progress / Release Check） | 🙋 を外す（ボタンは「確認の結果を書く」。下の節） | release-check |
-| 人間がする作業（Backlog・Kind=Issue） | 受けない（409 `human-work`）。AI に渡すなら人間が Sprint Backlog へ動かす | — |
+| Backlog の Issue（Kind=EPIC 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
+| 人間がする作業（Backlog・Kind=Issue・🙋 付き） | ふだんは受けない（409 `human-work`）。人間が ⋯ の「AI に始めてもらう」で確かめたとき（body `{issue, confirmHumanWork: true}`）だけ、Status を Sprint Backlog にして 🙋 を外す（`start`） | implement |
 | 答え待ちの質問がある Issue | 受けない（409 `open-questions`）。「AI の推奨で進める」は `POST /answer` で推奨の選択肢を送る | — |
 | 外しても進める段が無い（例: セッションの作業の In Progress・AI Status 空）・Icebox / Close / Done | 受けない（409 `no-ai-phase` / `resting`） | — |
 
@@ -467,6 +468,25 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 （`monitor-answers.js` の `releaseHumanGate`）。通ったら pause 中でなければすぐ 1 tick 回す（pause 中は外して覚えるだけ）。
 判断は `phases.js` の `planDelegate` / `humanWaitRows`。`humanWait` には、🙋 の付いた Issue に加えて、
 🙋 の外れたまだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）も入る（人間の番のため）。
+🙋 の無い Backlog の Issue は人間の番ではないので `humanWait` に入れない（作業机は items から拾う。下の節）。
+
+#### AI に始めてもらう（Backlog の Issue を Sprint Backlog へ）
+
+triage が「いまは進めない（Scope: Backlog）」と判断した Issue は、🙋 の無い Backlog に置かれる。人間が「始めてよい」と
+決めたら、モニターから Sprint Backlog へ動かして autopilot に渡せる（`planDelegate` の action `start`。Status を
+Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの実装の流れ = 状態遷移表の #7）。
+
+- **作業机**: 🙋 の無い Backlog の Issue（EPIC・相談中・🧭・依存待ち・作業中のものを除く）を、たたんだ欄
+  「**AI に始めてもらえる（Backlog） · N**」（`data-testid="inbox-backlog-start"`）に出す。人間の番ではないので、
+  見出しの件数・内訳には入れない。行のボタンは「**AI に始めてもらう**」（押すと: Sprint Backlog へ動かす。AI が実装して
+  develop 宛て（EPIC の子なら topic 宛て）の PR を作る）。ほかの行と同じく「これを行います」で確かめてから送る
+  （`forYouModel` の `start`）。
+- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC 以外・Discussing でない・🧭 でない・作業中でない）には
+  「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
+- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
+  「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
+  #N を AI に渡す…」と出して確かめ、「AI に渡す」を押したときだけ `confirmHumanWork: true` を付けて送る
+  （`data-testid="inbox-handover-confirm"`。ブラウザの confirm は使わない）。確かめの無い送信は daemon が 409 `human-work` で断る。
 
 断ったときは、daemon のログに `#N: delegate refused (<code>): <理由>` を 1 行残し、応答の `message` に
 何をすればよいかを日本語で返す（`phases.js` の `delegateRefusalMessage`）。モニターのトーストはこの文を出す
@@ -1240,7 +1260,8 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
   | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
   | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
-  | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる |
+  | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
+  | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
 
   行は 優先度・題・`#番号`・状態の一文（EPIC の子には札「EPIC #N」）・「押すと: …」・動詞のボタン・「⋯」。
   ボタンを押すと行の中で「これを行います: …」と確かめ、「行う」で初めて行う。前の「AI に任せる」「AI に直してもらう」
