@@ -876,6 +876,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'ひらく',
     'gui.classroom.shared.unlist': 'とりさげる',
     'gui.classroom.shared.republish': 'さいこうかいする',
+    'gui.classroom.shared.unlistConfirmTitle': '「{title}」を とりさげますか？',
+    'gui.classroom.shared.unlistConfirmNote':
+        'みんなのかだいに でなくなります。［さいこうかいする］で いつでも もどせます。',
+    'gui.classroom.shared.unlistDone': '「{title}」を とりさげました',
+    'gui.classroom.shared.republishDone': '「{title}」を さいこうかいしました',
     'gui.classroom.shared.report': 'つうほう',
     'gui.classroom.shared.reportPlaceholder': 'れい: ないようがきょういくにてきさないがぞうをふくんでいる',
     'gui.classroom.shared.reportSubmit': 'つうほうをおくる',

@@ -393,7 +393,11 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         openMoreMenu();
         expect(byTestId('shared-detail-report')).not.toBeInTheDocument();
         fireEvent.click(byTestId('shared-detail-unlist'));
-        expect(mine.handleSetSharedStatus).toHaveBeenCalledWith('s1', 'unlisted');
+        // Withdrawing asks first (#3214).
+        expect(mine.handleSetSharedStatus).not.toHaveBeenCalled();
+        fireEvent.click(byTestId('shared-unlist-confirm'));
+        expect(mine.handleSetSharedStatus).toHaveBeenCalledWith('s1', 'unlisted', 'ねこあつめ入門');
+        expect(byTestId('shared-unlist-dialog')).not.toBeInTheDocument();
         unmount();
 
         const unlisted = sharedState({
@@ -403,7 +407,8 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-detail-import')).not.toBeInTheDocument();
         openMoreMenu();
         fireEvent.click(byTestId('shared-detail-republish'));
-        expect(unlisted.handleSetSharedStatus).toHaveBeenCalledWith('s1', 'published');
+        // Republishing only puts the post back, so it does not ask (like restoring an archived class).
+        expect(unlisted.handleSetSharedStatus).toHaveBeenCalledWith('s1', 'published', 'ねこあつめ入門');
     });
 
     test('the detail is a sub view: ✕ and［キャンセル］go back to the list (#2789 A2/A3)', () => {
@@ -553,6 +558,43 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-form-title').value).toBe('ねこあつめ入門');
         // 全体公開には CC BY 同意が改めて必要 (未チェックなので submit 不可)。
         expect(byTestId('shared-form-submit')).toBeDisabled();
+    });
+
+    test('the withdraw dialog names the post and does nothing on cancel or Escape (#3214)', () => {
+        const mine = sharedState({ sharedDetail: detail({ isMine: true }) });
+        renderCatalog(mine);
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-unlist'));
+        const dialog = byTestId('shared-unlist-dialog');
+        expect(dialog).toHaveTextContent('Withdraw "ねこあつめ入門"?');
+        expect(dialog).toHaveTextContent('Republish');
+        fireEvent.click(byTestId('shared-unlist-cancel'));
+        expect(byTestId('shared-unlist-dialog')).not.toBeInTheDocument();
+
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-unlist'));
+        fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 });
+        expect(byTestId('shared-unlist-dialog')).not.toBeInTheDocument();
+        expect(mine.handleSetSharedStatus).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['unlisted', 'Withdrew "ねこあつめ入門".'],
+        ['published', 'Republished "ねこあつめ入門".'],
+    ])('a %s post shows the result as a toast (#3214)', (status, text) => {
+        const handleDismissSharedStatusChanged = jest.fn();
+        renderCatalog(
+            sharedState({
+                catalogTab: 'mine',
+                sharedStatusChanged: { id: 1, status, title: 'ねこあつめ入門' },
+                handleDismissSharedStatusChanged,
+            }),
+        );
+        const toast = byTestId('shared-status-done');
+        expect(toast).toHaveTextContent(text);
+        expect(toast.parentElement.id).toBe('classroom-toast-region');
+        fireEvent.click(byTestId('shared-status-done-close'));
+        expect(handleDismissSharedStatusChanged).toHaveBeenCalledTimes(1);
     });
 
     test('broadenDone で一覧に完了メッセージが出る (#1110)', () => {
