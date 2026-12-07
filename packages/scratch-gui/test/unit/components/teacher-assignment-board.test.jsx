@@ -1104,3 +1104,68 @@ describe('TeacherAssignmentBoard — the open row is kept while class management
         expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('TeacherAssignmentBoard — the open screen and its fields are kept while hidden (#3243)', () => {
+    // Hiding: the container marks the memory hidden, then the screen unmounts.
+    const hideAndShow = (first, memory, props) => {
+        memory.hidden = true;
+        first.unmount();
+        memory.hidden = false;
+        return renderStream({ initialTab: 'classwork', ...props, screenMemory: memory });
+    };
+
+    test('the create screen comes back with the name typed in, for a lesson too', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create-lesson');
+        fireEvent.change(byTestId('classroom-board-create-name'), { target: { value: '書きかけ' } });
+        hideAndShow(first, memory, {});
+        expect(byTestId('classroom-board-create-view')).toHaveTextContent('Create a lesson assignment');
+        expect(byTestId('classroom-board-create-name').value).toBe('書きかけ');
+    });
+
+    test('the reuse screen comes back with its filter', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const props = {
+            allGroups: [
+                { groupId: 'g1', name: '技術', year: 2026 },
+                { groupId: 'g2', name: '情報', year: 2026 },
+            ],
+        };
+        const first = renderBoard({ ...props, screenMemory: memory });
+        clickCreateItem('classroom-board-reuse');
+        fireEvent.change(byTestId('classroom-board-reuse-filter'), { target: { value: 'g2' } });
+        hideAndShow(first, memory, props);
+        expect(byTestId('classroom-board-reuse-filter').value).toBe('g2');
+    });
+
+    test('the class settings inside the class come back with the fields typed in', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderStream({ onUpdateGroup: jest.fn(), screenMemory: memory });
+        fireEvent.click(byTestId('classroom-board-class-settings'));
+        fireEvent.change(byTestId('classroom-class-settings-section'), { target: { value: '2年3組' } });
+        hideAndShow(first, memory, { onUpdateGroup: jest.fn() });
+        expect(byTestId('classroom-board-settings-view')).toBeInTheDocument();
+        expect(byTestId('classroom-class-settings-section').value).toBe('2年3組');
+    });
+
+    test('leaving the board while shown, or another class, starts on the board', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create');
+        first.unmount();
+        renderBoard({ screenMemory: memory });
+        expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+
+    test('a hide in one class does not open the create screen of another class', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create');
+        hideAndShow(first, memory, {
+            group: { groupId: 'g2', name: '情報', year: 2026, topics: [] },
+            classrooms: [classroom({ groupId: 'g2' })],
+        });
+        expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+});

@@ -43,4 +43,33 @@ const useDraftStore = (owner) => {
     return ref.current.store;
 };
 
-export { useDraftStore, useKeptState };
+/**
+ * A store for a screen's own state (which screen is open, what was typed) that lives only
+ * through a hide of class management (#3243). The container keeps `memory`
+ * (`{hidden, stores}`) and sets `hidden` before the screen unmounts for a hide; the screen
+ * gets the same store back under `name` when it is shown again. When the screen unmounts
+ * while shown (the teacher moved to another screen, logged out), its store is forgotten,
+ * so the next time it starts from the beginning.
+ * @param {{hidden: boolean, stores: Map}|null} memory - kept by the container, or null
+ * @param {string} name - the screen (and what it is for, e.g. `board:<groupId>`)
+ * @returns {Map|null} the store for useKeptState, or null without a memory
+ */
+const useHideStore = (memory, name) => {
+    // Another name (another class) while mounted takes its own store.
+    const ref = useRef({ memory: null, name: null, store: null });
+    if (ref.current.memory !== memory || ref.current.name !== name) {
+        if (memory && !memory.stores.has(name)) memory.stores.set(name, new Map());
+        ref.current = { memory, name, store: memory ? memory.stores.get(name) : null };
+    }
+    const store = ref.current.store;
+    useEffect(() => {
+        if (!memory || !store) return;
+        memory.stores.set(name, store);
+        return () => {
+            if (!memory.hidden) memory.stores.delete(name);
+        };
+    }, [memory, name, store]);
+    return store;
+};
+
+export { useDraftStore, useHideStore, useKeptState };

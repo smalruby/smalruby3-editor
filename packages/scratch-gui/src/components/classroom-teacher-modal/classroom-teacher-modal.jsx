@@ -70,6 +70,7 @@ const ClassroomTeacherModal = ({
     focusMemoryRef,
     navPending,
     onClose,
+    screenMemory,
 }) => {
     const intl = useIntl();
     const {
@@ -410,6 +411,7 @@ const ClassroomTeacherModal = ({
                         onShowEvaluation={evaluation ? handleShowGradingFromList : null}
                         onShowGoogleCourses={authProvider === 'google' ? onShowGoogleCourses : null}
                         onUpdateGroup={onUpdateGroup}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -659,6 +661,7 @@ const ClassroomTeacherModal = ({
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
                         rowMemory={boardRowMemory}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -760,6 +763,8 @@ ClassroomTeacherModal.propTypes = {
     // Shown for a jump from the teacher menu (not「クラス管理に戻る」): no focus to put back.
     navPending: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
+    // Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`).
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 export default ClassroomTeacherModal;

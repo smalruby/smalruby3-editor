@@ -612,3 +612,65 @@ describe('TeacherClassList — 「確認が必要な課題」 band (#1959)', () 
         expect(byTestId('classroom-review-item-c2')).toBeNull();
     });
 });
+
+describe('TeacherClassList — the class settings are kept while class management is hidden (#3243)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    // Hiding: the container marks the memory hidden, then the screen unmounts.
+    const hideAndShow = (first, memory, props) => {
+        memory.hidden = true;
+        first.unmount();
+        memory.hidden = false;
+        return renderList({ ...props, screenMemory: memory });
+    };
+
+    test('comes back on the settings of the same class, with the fields typed in', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderList({ screenMemory: memory });
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        fireEvent.change(byTestId('classroom-class-settings-name'), { target: { value: '技術' } });
+        fireEvent.change(byTestId('classroom-class-settings-section'), { target: { value: '2年3組' } });
+        fireEvent.change(byTestId('classroom-class-settings-count'), { target: { value: '12' } });
+        fireEvent.change(byTestId('classroom-class-settings-co-teacher-input'), {
+            target: { value: 'co@example.com' },
+        });
+        fireEvent.click(byTestId('classroom-class-settings-add-co-teacher'));
+        fireEvent.change(byTestId('classroom-class-settings-co-teacher-input'), {
+            target: { value: 'next@example.com' },
+        });
+        fireEvent.click(byTestId('classroom-class-ai-service-gemini'));
+
+        hideAndShow(first, memory, {});
+
+        expect(byTestId('classroom-class-settings-g1')).toBeInTheDocument();
+        expect(byTestId('classroom-class-settings-name').value).toBe('技術');
+        expect(byTestId('classroom-class-settings-section').value).toBe('2年3組');
+        expect(byTestId('classroom-class-settings-count').value).toBe('12');
+        expect(byTestId('classroom-class-settings-co-teacher-input').value).toBe('next@example.com');
+        expect(byTestId('classroom-class-settings-g1')).toHaveTextContent('co@example.com');
+        expect(byTestId('classroom-class-ai-preview-consult')).toBeInTheDocument();
+    });
+
+    test('closing the settings while shown forgets them: the list and the saved values come back', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderList({ screenMemory: memory });
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        fireEvent.change(byTestId('classroom-class-settings-name'), { target: { value: '技術' } });
+        fireEvent.click(byTestId('classroom-breadcrumb-class-list'));
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        expect(byTestId('classroom-class-settings-name').value).toBe('2年1組');
+        fireEvent.click(byTestId('classroom-breadcrumb-class-list'));
+
+        hideAndShow(first, memory, {});
+        expect(byTestId('classroom-class-settings-g1')).toBeNull();
+        expect(byTestId('classroom-class-card-g1')).toBeInTheDocument();
+    });
+
+    test('leaving the class list while shown (a class opened, a logout) starts on the list', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderList({ screenMemory: memory });
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        first.unmount();
+        renderList({ screenMemory: memory });
+        expect(byTestId('classroom-class-settings-g1')).toBeNull();
+    });
+});

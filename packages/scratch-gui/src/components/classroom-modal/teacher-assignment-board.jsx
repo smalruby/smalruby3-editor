@@ -21,6 +21,7 @@ import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import isImeComposing from '../../lib/ime-composing.js';
+import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -1063,6 +1064,7 @@ const TeacherAssignmentBoard = ({
     onUpdateGroup,
     onUpdateGroupTopics,
     rowMemory,
+    screenMemory,
     shared,
 }) => {
     const intl = useIntl();
@@ -1077,16 +1079,19 @@ const TeacherAssignmentBoard = ({
         [onTabChange],
     );
     const [showTopicDialog, setShowTopicDialog] = useState(false);
-    const [showInlineCreate, setShowInlineCreate] = useState(false);
+    // The open screen (create, reuse, settings) and what was typed in it come back after a
+    // hide of class management, which unmounts the board (#3243). Another class starts anew.
+    const keptScreen = useHideStore(screenMemory, `board:${group.groupId}`);
+    const [showInlineCreate, setShowInlineCreate] = useKeptState(keptScreen, 'showInlineCreate', false);
     // 「レッスン」(#1780) uses the same create screen; the new assignment then
     // opens with the first lesson chosen.
-    const [createLesson, setCreateLesson] = useState(false);
-    const [newAssignmentName, setNewAssignmentName] = useState('');
-    const [showReuse, setShowReuse] = useState(false);
-    const [reuseFilterGroupId, setReuseFilterGroupId] = useState('');
+    const [createLesson, setCreateLesson] = useKeptState(keptScreen, 'createLesson', false);
+    const [newAssignmentName, setNewAssignmentName] = useKeptState(keptScreen, 'newAssignmentName', '');
+    const [showReuse, setShowReuse] = useKeptState(keptScreen, 'showReuse', false);
+    const [reuseFilterGroupId, setReuseFilterGroupId] = useKeptState(keptScreen, 'reuseFilterGroupId', '');
     const [showArchived, setShowArchived] = useState(false);
     // ［⚙ クラスの設定］ at the right of the tabs opens the settings inside the class.
-    const [showSettings, setShowSettings] = useState(false);
+    const [showSettings, setShowSettings] = useKeptState(keptScreen, 'showSettings', false);
     const topics = Array.isArray(group.topics) ? group.topics : [];
     const sections = buildAssignmentSections(classrooms, topics);
     // Archived assignments of this class (issue #1051), newest first. Shown
@@ -1464,6 +1469,7 @@ const TeacherAssignmentBoard = ({
                         isLoading={isLoading || archiving}
                         onCancel={handleCloseSettings}
                         onUpdateGroup={handleUpdateGroupInClass}
+                        screenMemory={screenMemory}
                     />
                 </TeacherSubView>
             </TeacherScreen>
@@ -1748,6 +1754,7 @@ const TeacherAssignmentBoard = ({
                     onCancel={shared.handleClosePasscodeImport}
                     onImport={shared.handleImportByPasscode}
                     onLookup={shared.handleLookupPasscode}
+                    screenMemory={screenMemory}
                 />
             ) : shared && shared.showCatalog ? (
                 <SharedAssignmentCatalog group={group} isLoading={isLoading} shared={shared} />
@@ -2056,6 +2063,8 @@ TeacherAssignmentBoard.propTypes = {
      * hidden (#3254): `hidden` is set by the container before the screen unmounts.
      */
     rowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
+    /** Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`). */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
     onTabChange: PropTypes.func,

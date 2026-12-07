@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import { act, renderHook } from '@testing-library/react';
-import { useDraftStore, useKeptState } from '../../../src/lib/kept-state.js';
+import { useDraftStore, useHideStore, useKeptState } from '../../../src/lib/kept-state.js';
 
 describe('useKeptState (#3235)', () => {
     test('works like useState without a store', () => {
@@ -67,5 +67,63 @@ describe('useDraftStore (#3235)', () => {
         rerender({ owner: null });
         rerender({ owner: a });
         expect(result.current.has('mode')).toBe(false);
+    });
+});
+
+describe('useHideStore (#3243)', () => {
+    const memory = () => ({ hidden: false, stores: new Map() });
+
+    test('is null without a memory, so useKeptState works like useState', () => {
+        const { result } = renderHook(() => useHideStore(null, 'board:g1'));
+        expect(result.current).toBeNull();
+    });
+
+    test('keeps the store through a hide (unmounted while hidden)', () => {
+        const m = memory();
+        const first = renderHook(() => {
+            const store = useHideStore(m, 'board:g1');
+            return useKeptState(store, 'name', '');
+        });
+        act(() => first.result.current[1]('ねこ'));
+        m.hidden = true;
+        first.unmount();
+        m.hidden = false;
+        const second = renderHook(() => useKeptState(useHideStore(m, 'board:g1'), 'name', ''));
+        expect(second.result.current[0]).toBe('ねこ');
+    });
+
+    test('forgets the store when the screen unmounts while shown', () => {
+        const m = memory();
+        const first = renderHook(() => useKeptState(useHideStore(m, 'board:g1'), 'name', ''));
+        act(() => first.result.current[1]('ねこ'));
+        first.unmount();
+        expect(m.stores.has('board:g1')).toBe(false);
+        const second = renderHook(() => useKeptState(useHideStore(m, 'board:g1'), 'name', ''));
+        expect(second.result.current[0]).toBe('');
+    });
+
+    test('another name does not see the store of the first', () => {
+        const m = memory();
+        const first = renderHook(() => useKeptState(useHideStore(m, 'board:g1'), 'name', ''));
+        act(() => first.result.current[1]('ねこ'));
+        m.hidden = true;
+        first.unmount();
+        m.hidden = false;
+        const second = renderHook(() => useKeptState(useHideStore(m, 'board:g2'), 'name', ''));
+        expect(second.result.current[0]).toBe('');
+    });
+});
+
+describe('useHideStore with another name while mounted (#3243)', () => {
+    test('takes the store of the new name, and forgets the old one', () => {
+        const m = { hidden: false, stores: new Map() };
+        const { result, rerender } = renderHook(({ name }) => useHideStore(m, name), {
+            initialProps: { name: 'board:g1' },
+        });
+        const first = result.current;
+        rerender({ name: 'board:g2' });
+        expect(result.current).not.toBe(first);
+        expect(m.stores.has('board:g1')).toBe(false);
+        expect(m.stores.get('board:g2')).toBe(result.current);
     });
 });
