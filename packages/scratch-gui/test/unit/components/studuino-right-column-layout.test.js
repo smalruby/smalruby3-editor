@@ -62,10 +62,24 @@ describe('the top of the right column of the Studuino mode (#3197)', () => {
         stageHeader = await compile('stage-header/stage-header.css');
     });
 
-    // the stage header is as high as the tabs everywhere; the tabs are lower in a short window
+    // the tabs are lower in a short window; so is the stage header while the board or the console is in
+    // the column (`.column-in-use`: containers/stage-header.jsx)
     const tabListHeight = (media) =>
         toRem(valueOf(gui, 'tab-list', 'height', media) || valueOf(gui, 'tab-list', 'height'));
-    const stageMenuHeight = () => toRem(valueOf(stageHeader, 'stage-menu-wrapper', 'height'));
+    const columnInUse = (prop, media) => {
+        let value = null;
+        stageHeader.walkRules((rule) => {
+            const parent = rule.parent;
+            const inMedia = parent.type === 'atrule' && parent.name === 'media' ? parent.params : null;
+            if (inMedia !== media || !rule.selectors.some((s) => /\.stage-menu-wrapper\.column-in-use$/.test(s))) {
+                return;
+            }
+            rule.walkDecls(prop, (decl) => {
+                value = decl.value;
+            });
+        });
+        return value || valueOf(stageHeader, 'stage-menu-wrapper', prop);
+    };
 
     test.each([
         ['practice board', 'studuino-right-column/studuino-right-column.css', 'board'],
@@ -79,11 +93,24 @@ describe('the top of the right column of the Studuino mode (#3197)', () => {
             const paddingTop = toRem(
                 valueOf(root, className, 'padding-top', media) || valueOf(root, className, 'padding-top'),
             );
-            expect({ media, top: stageMenuHeight() + marginTop + paddingTop }).toEqual({
+            expect({ media, top: toRem(columnInUse('height', media)) + marginTop + paddingTop }).toEqual({
                 media,
                 top: tabListHeight(media),
             });
         });
+    });
+
+    test.each([
+        ['a tall window', null],
+        ['a short window', SHORT_WINDOW],
+    ])('the buttons of the stage header stay in it, above the board, in %s', (_name, media) => {
+        const height = toRem(columnInUse('height', media));
+        const paddingTop = toRem(columnInUse('padding-top', media));
+        const inside = height - paddingTop - toRem(columnInUse('padding-bottom', media));
+        // the stage size buttons are the highest (2rem + 2px, stage-header.css), centered in the header
+        const button = 2 + 2 / 16;
+        expect(paddingTop + (inside - button) / 2).toBeGreaterThanOrEqual(0);
+        expect(paddingTop + (inside + button) / 2).toBeLessThanOrEqual(height);
     });
 });
 
