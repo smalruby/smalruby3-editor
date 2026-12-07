@@ -97,14 +97,19 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     useDismissMenu(open, setOpen, ref, buttonRef);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
+    // 項目のボタンは一覧と一緒に消えるので、フォーカスを ⋮ へ移す（BoardMenu と同じ。#3018）。
+    const close = useCallback(() => {
+        setOpen(false);
+        if (buttonRef.current) buttonRef.current.focus();
+    }, []);
     const handleMark = useCallback(() => {
-        setOpen(false);
+        close();
         onMarkAllRead();
-    }, [onMarkAllRead]);
+    }, [close, onMarkAllRead]);
     const handleOpen = useCallback(() => {
-        setOpen(false);
+        close();
         onShowAll();
-    }, [onShowAll]);
+    }, [close, onShowAll]);
 
     return (
         <div className={styles.notificationsMenu} ref={ref}>
