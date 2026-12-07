@@ -96,3 +96,50 @@ describe('ClassroomTeacherModal — ✕ of the assignment detail (#2089)', () =>
         expect(mockBoardProps.initialOpenId).toBe(null);
     });
 });
+
+describe('ClassroomTeacherModal — the class tab is kept while hidden (#3232)', () => {
+    beforeEach(() => {
+        mockBoardProps = null;
+    });
+
+    const mount = (boardTabMemoryRef) =>
+        render(
+            <IntlProvider locale="en">
+                <ClassroomTeacherModal
+                    boardTabMemoryRef={boardTabMemoryRef}
+                    containerProps={{
+                        classrooms: [classroom],
+                        groups: [group],
+                        members: [],
+                        phase: 'teacher-dashboard',
+                        selectedGroup: group,
+                        onSelectGroup: jest.fn(),
+                        onShowClassList: jest.fn(),
+                        onBackToDashboard: jest.fn(),
+                    }}
+                    onClose={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+
+    test('［授業］stays［授業］after hiding and showing the screen again', () => {
+        const boardTabMemoryRef = { current: null };
+        const first = mount(boardTabMemoryRef);
+        expect(mockBoardProps.initialTab).toBe('stream');
+        act(() => mockBoardProps.onTabChange('classwork'));
+        // Hiding unmounts the screen; the container keeps the ref.
+        first.unmount();
+        mount(boardTabMemoryRef);
+        expect(mockBoardProps.initialTab).toBe('classwork');
+    });
+
+    test('［ストリーム］stays［ストリーム］', () => {
+        const boardTabMemoryRef = { current: null };
+        const first = mount(boardTabMemoryRef);
+        act(() => mockBoardProps.onTabChange('classwork'));
+        act(() => mockBoardProps.onTabChange('stream'));
+        first.unmount();
+        mount(boardTabMemoryRef);
+        expect(mockBoardProps.initialTab).toBe('stream');
+    });
+});

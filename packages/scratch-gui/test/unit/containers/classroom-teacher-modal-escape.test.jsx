@@ -114,6 +114,8 @@ describe('ClassroomTeacherModal — hiding with Escape (#3220)', () => {
     test('gives the component a place to remember the focus, and whether a jump is pending', () => {
         const store = renderModal();
         expect(mockComponentProps.focusMemoryRef).toEqual({ current: null });
+        // The class's tab (［ストリーム］［授業］) is kept here too (#3232).
+        expect(mockComponentProps.boardTabMemoryRef).toEqual({ current: null });
         expect(mockComponentProps.navPending).toBe(false);
         // A jump from the teacher menu is pending until the container handles it.
         mockTeacher.groupsLoaded = false;
