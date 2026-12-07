@@ -1,4 +1,7 @@
-import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
+import {
+    getActiveStuduinoSettings,
+    getStuduinoSettings,
+} from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import {
     FALLBACK_PORTS,
     MENU_FORM,
@@ -6,8 +9,8 @@ import {
     PART_CALLS,
     STUDUINO_OPCODES,
     STUDUINO_RECEIVER,
-    partMethodName,
-    studuinoClassCode,
+    partCallCode,
+    studuinoDeclarationCode,
 } from '../studuino-ruby/studuino-ruby';
 
 /**
@@ -82,7 +85,7 @@ export default function (Generator) {
         return `studuino.arm_calibration = ${degree}\n`;
     };
 
-    // === Studuino mode (#2218): the part blocks and `class Studuino` ===
+    // === Studuino mode (#2218): the part blocks and `studuino do ... end` ===
 
     /**
      * The value of a menu argument (`PORT`, `DIRECTION`, ...). It is read from the field of the
@@ -107,7 +110,19 @@ export default function (Generator) {
         return typeof port === 'string' && port !== '' ? port : FALLBACK_PORTS[kind];
     };
 
-    const partCode = (kind, port) => `${STUDUINO_RECEIVER}.${partMethodName(kind, port)}`;
+    /**
+     * The ports of the parts that the current target sees (the port settings in Studuino mode, the
+     * fixed ports in normal mode), or null when the target has no runtime.
+     * @returns {?object} Port name → part.
+     */
+    const activePorts = () => {
+        const target = Generator.currentTarget;
+        if (!target || !target.runtime) return null;
+        return getActiveStuduinoSettings(target.runtime).ports;
+    };
+
+    // `studuino.light_sensor` (only one light sensor) / `studuino.led(:A0)` (two or more LEDs) (#3155)
+    const partCode = (kind, port) => partCallCode(kind, port, activePorts());
 
     const callsByOpcode = new Map();
     PART_CALLS.forEach((call) => {
@@ -151,17 +166,17 @@ export default function (Generator) {
     };
 
     /**
-     * `class Studuino ... end` of the Stage in Studuino mode (#2218), or '' (other targets, normal
+     * `studuino do ... end` of the Stage in Studuino mode (#3155), or '' (other targets, normal
      * mode). The port settings are in `runtime.extensionStorage`, not in the blocks, so they are
      * written here from the settings.
-     * @returns {string} The Ruby code of the class.
+     * @returns {string} The Ruby code of the declaration.
      */
-    Generator.studuinoClass_ = function () {
+    Generator.studuinoDeclaration_ = function () {
         const target = this.currentTarget;
         if (!target || !target.isStage || !target.runtime) return '';
         const settings = getStuduinoSettings(target.runtime);
         if (settings.mode !== 'studuino') return '';
-        return studuinoClassCode(settings, Generator.INDENT);
+        return studuinoDeclarationCode(settings, Generator.INDENT);
     };
 
     return Generator;

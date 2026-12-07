@@ -191,24 +191,25 @@
 
 ### Studuino モード（ポートの設定と部品）
 
-Studuino モード（Studuino に書きこんで動かす）では、ステージのスクリプトの先頭の `class Studuino` に、ポートにつないだ部品を
-`<部品> :<ポート>` で宣言し、部品を `studuino.<部品>_<ポートの小文字>` で呼びます。詳しくは
-[`docs/studuino-mode/README.md`](studuino-mode/README.md) の「Ruby」。
+Studuino モード（Studuino に書きこんで動かす）では、ステージのスクリプトの先頭の `studuino do ... end` に、ポートにつないだ部品を
+`<部品> :<ポート>` で宣言し、部品を `studuino.<部品>` で呼びます。同じ種類の部品が 2 つ以上あるときだけ、
+`studuino.<部品>(:<ポート>)` とポートを書きます。詳しくは [`docs/studuino-mode/README.md`](studuino-mode/README.md) の「Ruby」。
 
 ```ruby
-class Studuino
+studuino do
   dc_motor :M1, calibration: 90
   servo_motor :D9
   led :A0
+  led :A1
   light_sensor :A6
 end
 
 when_flag_clicked do
-  studuino.dc_motor_m1.speed = 80
-  studuino.dc_motor_m1.forward
-  studuino.servo_motor_d9.angle = 90
-  if studuino.light_sensor_a6 < 300
-    studuino.led_a0.on
+  studuino.dc_motor.speed = 80
+  studuino.dc_motor.forward
+  studuino.servo_motor.angle = 90
+  if studuino.light_sensor < 300
+    studuino.led(:A0).on
   end
 end
 ```
@@ -219,7 +220,7 @@ end
 | `servo_motor`（D2・D4・D7〜D12） | `.angle = 角度`、`.reserve(角度)`（予約）。予約したものをまとめて動かすのは `studuino.move_reserved_servo_motors`（M 秒でなら `studuino.move_reserved_servo_motors(M)`） |
 | `led` | `.on` / `.off` |
 | `buzzer` | `.on(音の高さ)` / `.off` |
-| `light_sensor` / `sound_sensor` / `ir_photoreflector` / `temperature_sensor` | 値（`studuino.light_sensor_a6`） |
+| `light_sensor` / `sound_sensor` / `ir_photoreflector` / `temperature_sensor` | 値（`studuino.light_sensor`） |
 | `touch_sensor` / `push_switch` | `.pressed?` |
 
 補正値は `calibration:`（`dc_motor` は 0〜100、`servo_motor` は −15〜15）。Studuino モードでは上の通常モードのメソッド（`studuino.action` など）は使えません。

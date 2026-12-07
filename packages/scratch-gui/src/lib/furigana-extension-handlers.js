@@ -3,7 +3,6 @@
  * Extension-specific furigana handler methods and configuration.
  * Mixed into FuriganaAnnotator.prototype via Object.assign.
  */
-import { parsePartMethodName } from './studuino-ruby/studuino-ruby';
 
 /**
  * The names of the parts of Studuino mode (docs/studuino-mode/README.md の「部品の内部の名前」).
@@ -362,10 +361,29 @@ const extensionHandlers = {
             // Studuino mode (#2352)
             move_reserved_servo_motors: '予約したサーボモーターを動かす',
         };
-        // Studuino mode (#2218): `studuino.light_sensor_a6` → 光センサー(A6)
-        const part = parsePartMethodName(name);
-        const label = labels[name] || (part ? `${STUDUINO_PART_LABELS[part.kind]}(${part.port})` : null);
+        // Studuino mode (#3155): a part as written. `studuino.light_sensor` → 光センサー,
+        // `studuino.led(:A0)` → LED(A0). `led` / `dc_motor` with two or more arguments are the blocks of
+        // normal mode (`studuino.led("left", true)`).
+        const partLabel = this._studuinoPartLabel(node, name);
+        const label = partLabel || labels[name];
         if (label) this._addAnnotation(node.messageLoc, label);
+    },
+
+    /**
+     * The furigana of a call of a part of Studuino mode, or null for another call.
+     * @param {object} node - The CallNode.
+     * @param {string} name - The method name.
+     * @returns {?string} The label.
+     */
+    _studuinoPartLabel(node, name) {
+        if (!Object.prototype.hasOwnProperty.call(STUDUINO_PART_LABELS, name)) return null;
+        const args = node.arguments_ ? node.arguments_.arguments_ : [];
+        if (args.length === 0) return STUDUINO_PART_LABELS[name];
+        const arg = args[0];
+        const type = args.length === 1 && typeof arg.toJSON === 'function' ? arg.toJSON().type : null;
+        if (type !== 'SymbolNode') return null;
+        const port = arg.unescaped && typeof arg.unescaped === 'object' ? arg.unescaped.value : arg.unescaped;
+        return `${STUDUINO_PART_LABELS[name]}(${port})`;
     },
 
     // v2 API handlers

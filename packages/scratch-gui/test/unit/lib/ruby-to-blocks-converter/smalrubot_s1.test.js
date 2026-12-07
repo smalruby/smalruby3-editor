@@ -168,8 +168,6 @@ describe.each(['studuino', 'smalrubot_s1'])('RubyToBlocksConverter/SmalrubotS1 (
 
         {
             for (const s of [
-                `${receiver}.led`,
-                `${receiver}.led(1)`,
                 `${receiver}.led("invalid position", true)`,
                 `${receiver}.led("left", "invalid state")`,
                 `${receiver}.led("left", true, "invalid argument")`,
@@ -292,8 +290,6 @@ describe.each(['studuino', 'smalrubot_s1'])('RubyToBlocksConverter/SmalrubotS1 (
         }
 
         for (const s of [
-            `${receiver}.dc_motor`,
-            `${receiver}.dc_motor("M1")`,
             `${receiver}.dc_motor("M3", "normal")`,
             `${receiver}.dc_motor("M1", "forward")`,
             `${receiver}.dc_motor(1, "normal")`,
@@ -327,5 +323,21 @@ describe.each(['studuino', 'smalrubot_s1'])('RubyToBlocksConverter/SmalrubotS1 (
         ]) {
             await convertAndExpectRubyBlockError(converter, target, s);
         }
+    });
+});
+
+// In normal mode the parts are on the fixed ports (two LEDs, two DC motors), so a call of a part without
+// its port, or with a port that is not a symbol, is an error of the part call (#3155)
+describe('RubyToBlocksConverter/SmalrubotS1 (part calls in normal mode)', () => {
+    test.each([
+        ['studuino.led', 'led is connected to A0, A1'],
+        ['studuino.led(1)', 'write the port as a symbol'],
+        ['studuino.dc_motor', 'dc_motor is connected to M1, M2'],
+        ['studuino.dc_motor("M1")', 'write the port as a symbol'],
+    ])('%s', async (code, message) => {
+        const converter = new RubyToBlocksConverter(null, { version: '2' });
+        const ok = await converter.targetCodeToBlocks(null, code);
+        expect(ok).toBe(false);
+        expect(converter.errors.map((e) => e.text).join('\n')).toContain(message);
     });
 });

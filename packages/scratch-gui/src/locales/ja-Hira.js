@@ -1636,12 +1636,12 @@ export default {
         '「{ SOURCE }」— シンボルは +、-、*、/ などのけいさんにはつかえません。\n{ SUGGESTION } のように .to_s するとけいさんにつかえます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
         '「{ SOURCE }」— シンボルとシンボルいがいのあたいは >、<、>=、<= でくらべられません。\n== でくらべるか、.to_s でもじれつにへんかんしてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino は 1 つだけかけます。\nぶひんはすべて 1 つの class Studuino にまとめてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino は、ほかの class やブロックのなかではなく、ステージのスクリプトのせんとうにかいてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end は 1 つだけかけます。\nぶひんはすべて 1 つの studuino do ... end にまとめてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end は、class・メソッド・ブロックのなかではなく、ステージのスクリプトのせんとうにかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '「{ SOURCE }」はぶひんのせんげんではありません。\nぶひんとポートをかいてください（れい: light_sensor :A6）。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1657,9 +1657,15 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         '{ PART } のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nstuduino do ... end に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '「{ SOURCE }」: { PART } をつないでいません。\nstuduino do ... end に { PART } とポートをかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '「{ SOURCE }」: { PART } は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートをかいてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルでかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nclass Studuino でせんげんしたぶひんをつかってください（れい: studuino.dc_motor_m1.forward）。',
+        '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nstuduino do ... end でせんげんしたぶひんをつかってください（れい: studuino.dc_motor(:M1).forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` がたりません。\n`)` をついかしてひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` がたりません。\n`]` をついかしてはいれつをとじてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` がたりません。\n`}` をついかしてハッシュをとじてください。',
