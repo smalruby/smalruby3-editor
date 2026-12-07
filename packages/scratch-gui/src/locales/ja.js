@@ -74,6 +74,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムが大きすぎます。',
     'gui.studuinoWrite.notice.tooManyVariables': 'この変数で、{limit} 個をこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックは Studuino モードでは使えません。',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'ここで、ブロック定義が自分を呼んでいます。Studuino では、自分を呼ぶブロック定義は使えません。',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'このブロックで、ブロック定義が {limit} 個をこえました。',
+    'gui.studuinoWrite.notice.tooManyArguments': 'このブロック定義は、引数が {limit} 個より多いです。',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'ここから、ブロック定義がブロック定義を呼ぶ段が深すぎます。Studuino では {limit} 段までです。',
     'gui.studuinoWrite.notice.label.stop': '直す',
     'gui.studuinoWrite.notice.label.warning': '注意',
     'gui.studuinoWrite.notice.label.info': '動く',

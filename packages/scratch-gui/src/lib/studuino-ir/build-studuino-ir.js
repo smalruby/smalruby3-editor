@@ -26,6 +26,8 @@ export const STUDUINO_IR_ERRORS = Object.freeze({
     WRONG_PART: 'wrong_part',
     UNKNOWN_VALUE: 'unknown_value',
     TOO_LARGE: 'too_large',
+    // ブロック定義が自分を呼ぶ（呼び出しの輪）。RAM が 1KB で、スタックがあふれると基板が止まるため（#3162）
+    RECURSIVE_CALL: 'recursive_call',
 });
 
 /**
@@ -40,6 +42,12 @@ const E = STUDUINO_IR_ERRORS;
 
 const FLAG_OPCODE = 'event_whenflagclicked';
 const EXT = 'smalrubotS1_';
+
+// ブロック定義（「ブロックを作る」・#3162）
+const DEFINITION_OPCODE = 'procedures_definition';
+const CALL_OPCODE = 'procedures_call';
+const ARG_NUMBER_OPCODE = 'argument_reporter_string_number';
+const ARG_BOOL_OPCODE = 'argument_reporter_boolean';
 
 /** 2 つの数から数を作る演算（Scratch の opcode → 構文木の op・入力の名前）。 */
 const BINARY_NUM = {
@@ -77,6 +85,7 @@ const NUMBER_REPORTERS = new Set([
     'operator_round',
     'sensing_timer',
     'data_variable',
+    ARG_NUMBER_OPCODE,
     ...Object.keys(SENSOR_BLOCKS),
 ]);
 
@@ -85,6 +94,7 @@ const BOOLEAN_REPORTERS = new Set([
     'operator_and',
     'operator_or',
     'operator_not',
+    ARG_BOOL_OPCODE,
     ...Object.keys(BUTTON_BLOCKS),
 ]);
 
@@ -99,6 +109,7 @@ const STATEMENTS = new Set([
     'data_setvariableto',
     'data_changevariableby',
     'sensing_resettimer',
+    CALL_OPCODE,
     `${EXT}studuinoDcMotorSpeed`,
     `${EXT}studuinoDcMotorDirection`,
     `${EXT}studuinoDcMotorStop`,
@@ -157,6 +168,16 @@ const createContext = (targets, settings) => {
         registerVariables: true,
         // 構文木のノード → ブロック（上限をこえた場所を GUI で示すため）
         nodeBlocks: new Map(),
+        // ブロック定義（#3162）。旗の下から呼ばれた定義だけを、呼ばれた順に f0, f1, … にする
+        functions: [],
+        // 「ターゲットの ID + proccode」→ `{id, depth}`（depth は呼び出しの深さ。呼ぶ定義の無い定義は 1）
+        functionIds: new Map(),
+        // ターゲットの ID → proccode → 定義（definitionsOf が作る）
+        definitions: new Map(),
+        // いま作っている定義（外から順）。再帰の検出と呼び出しの深さに使う
+        callStack: [],
+        // いま作っている定義の引数（`型 + 名前` → `a0` などの ID）。main では null
+        scope: null,
     };
 };
 
@@ -444,6 +465,9 @@ const buildExpr = (ctx, target, blockId, type, seen) => {
             const v = variableRef(ctx, target, block);
             return v ? mark(ctx, { var: v }, block.id) : null;
         }
+        case ARG_NUMBER_OPCODE:
+        case ARG_BOOL_OPCODE:
+            return mark(ctx, argumentRef(ctx, block), block.id);
         default:
             break;
     }
@@ -459,6 +483,179 @@ const buildExpr = (ctx, target, blockId, type, seen) => {
     }
     unsupported(ctx, target, block);
     return null;
+};
+
+// --- ブロック定義（「ブロックを作る」・#3162） -----------------------------------------------------
+//
+// 定義は C++ の関数にする（構文木の `functions` と文の `call`。中身を展開すると、呼ぶ回数だけコードが増えて
+// flash の 16KB にすぐ当たるため）。旗の下から（定義を通して）呼ばれた定義だけを、呼ばれた順に `f0`, `f1`, … にし、
+// 引数は定義ごとに `a0`, `a1`, … にする。ブロックの名前・引数の名前（利用者の文字）は構文木に入れない。
+// 呼ばれない定義は、ほかのスクリプトと同じくコメントの扱い（検査しない・印を付けない・S8）。
+// 「画面を再描画せずに実行する」は基板では意味が無いので見ない。
+
+const ARG_TYPE_TOKENS = /%[snb]/g;
+
+const parseJsonArray = (value) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== 'string') return [];
+    try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+};
+
+/**
+ * 定義の引数（並びの順）。型は「ブロックを作る」の画面で選んだもの（引数のブロックが真偽か）で決め、
+ * 読めなければ proccode の `%b`（真偽）/ `%s`（数か文字）で決める。
+ * @param {object} target - ターゲット
+ * @param {object} proto - `procedures_prototype` のブロック
+ * @returns {Array<{argId: string, name: string, type: string}>} 引数
+ */
+const readParams = (target, proto) => {
+    const mutation = proto.mutation;
+    const ids = parseJsonArray(mutation.argumentids);
+    const names = parseJsonArray(mutation.argumentnames);
+    const tokens = mutation.proccode.match(ARG_TYPE_TOKENS) || [];
+    return ids.map((argId, i) => {
+        const input = proto.inputs && proto.inputs[argId];
+        const reporter = input ? target.blocks[input.block || input.shadow] : null;
+        const isBool = reporter ? reporter.opcode === ARG_BOOL_OPCODE : tokens[i] === '%b';
+        return { argId, name: String(names[i]), type: isBool ? 'bool' : 'number' };
+    });
+};
+
+/**
+ * ターゲットのブロック定義（proccode → 定義）。同じ proccode が 2 つあれば、VM と同じく先のもの。
+ * @param {object} ctx - 状態
+ * @param {object} target - ターゲット
+ * @returns {Map<string, {block: object, params: Array<object>}>} 定義
+ */
+const definitionsOf = (ctx, target) => {
+    const known = ctx.definitions.get(target.id);
+    if (known) return known;
+    const map = new Map();
+    for (const block of Object.values(target.blocks || {})) {
+        if (block.opcode !== DEFINITION_OPCODE || block.shadow) continue;
+        const protoId = inputBlockId(block, 'custom_block');
+        const proto = protoId ? target.blocks[protoId] : null;
+        const mutation = proto && proto.mutation;
+        if (!mutation || typeof mutation.proccode !== 'string' || map.has(mutation.proccode)) continue;
+        map.set(mutation.proccode, { block, params: readParams(target, proto) });
+    }
+    ctx.definitions.set(target.id, map);
+    return map;
+};
+
+/**
+ * 呼び出しのブロックが呼ぶ定義。
+ * @param {object} ctx - 状態
+ * @param {object} target - ターゲット
+ * @param {object} block - `procedures_call` のブロック
+ * @returns {?{block: object, params: Array<object>}} 定義（無ければ null）
+ */
+const definitionOfCall = (ctx, target, block) => {
+    const proccode = block.mutation && block.mutation.proccode;
+    if (typeof proccode !== 'string') return null;
+    return definitionsOf(ctx, target).get(proccode) || null;
+};
+
+/**
+ * 引数のブロック（定義の中で引数を読む）を式にする。定義の外や、名前の合う引数が無いときは、
+ * Scratch と同じく 0（数か文字）と偽（真偽）にする。
+ * @param {object} ctx - 状態
+ * @param {object} block - 引数のブロック
+ * @returns {object} 式
+ */
+const argumentRef = (ctx, block) => {
+    const type = block.opcode === ARG_BOOL_OPCODE ? 'bool' : 'number';
+    const name = block.fields && block.fields.VALUE ? String(block.fields.VALUE.value) : '';
+    const id = ctx.scope ? ctx.scope.get(`${type}\u0000${name}`) : null;
+    if (id) return { arg: id };
+    return type === 'bool' ? { bool: false } : { num: 0 };
+};
+
+/**
+ * 定義を関数にする（はじめて呼ばれたとき）。ID を先に決めてから本体を作る（本体の中の呼び出しが先に番号を取る）。
+ * @param {object} ctx - 状態
+ * @param {object} target - ターゲット
+ * @param {{block: object, params: Array<object>}} def - 定義
+ * @param {string} key - `ターゲットの ID + proccode`
+ * @param {object} callBlock - はじめて呼んだブロック（定義の数が多すぎるときの印の場所）
+ * @returns {?{id: string, depth: number}} 関数。上限をこえたら null
+ */
+const defineFunction = (ctx, target, def, key, callBlock) => {
+    if (ctx.functions.length >= STUDUINO_IR_LIMITS.maxFunctions) {
+        addError(ctx, target, callBlock.id, E.TOO_LARGE, {
+            detail: 'too_many_functions',
+            limit: STUDUINO_IR_LIMITS.maxFunctions,
+        });
+        return null;
+    }
+    if (def.params.length > STUDUINO_IR_LIMITS.maxArguments) {
+        addError(ctx, target, def.block.id, E.TOO_LARGE, {
+            detail: 'too_many_arguments',
+            limit: STUDUINO_IR_LIMITS.maxArguments,
+        });
+        return null;
+    }
+    const fn = { id: `f${ctx.functions.length}`, depth: 1 };
+    const params = def.params.map((p, i) => ({ id: `a${i}`, type: p.type }));
+    const node = { id: fn.id, params, body: [] };
+    ctx.functions.push(node);
+    ctx.functionIds.set(key, fn);
+
+    // 同じ名前の引数が 2 つあれば、VM と同じくあとのもの
+    const scope = new Map();
+    def.params.forEach((p, i) => scope.set(`${p.type}\u0000${p.name}`, params[i].id));
+    const frame = { key, maxCallee: 0 };
+    const outerScope = ctx.scope;
+    ctx.callStack.push(frame);
+    ctx.scope = scope;
+    const body = buildStack(ctx, target, def.block.next, new Set());
+    ctx.scope = outerScope;
+    ctx.callStack.pop();
+
+    node.body = body || [];
+    fn.depth = frame.maxCallee + 1;
+    // いちばん内側の、上限をこえた定義だけに印を付ける（その外の定義もこえるが、直す所は同じ）
+    if (fn.depth === STUDUINO_IR_LIMITS.maxCallDepth + 1) {
+        addError(ctx, target, def.block.id, E.TOO_LARGE, {
+            detail: 'too_deep_calls',
+            limit: STUDUINO_IR_LIMITS.maxCallDepth,
+        });
+    }
+    return fn;
+};
+
+/**
+ * 呼び出しのブロックを文 `call` にする。
+ * @param {object} ctx - 状態
+ * @param {object} target - ターゲット
+ * @param {object} block - `procedures_call` のブロック
+ * @param {Set<string>} seen - たどったブロック
+ * @returns {?(object|Array<object>)} 文。定義が無ければ文は無し（Scratch と同じく何もしない）。エラーなら null
+ */
+const buildCall = (ctx, target, block, seen) => {
+    const def = definitionOfCall(ctx, target, block);
+    if (!def) return [];
+    const key = `${target.id}\u0000${block.mutation.proccode}`;
+    if (ctx.callStack.some((frame) => frame.key === key)) {
+        addError(ctx, target, block.id, E.RECURSIVE_CALL);
+        return null;
+    }
+    const fn = ctx.functionIds.get(key) || defineFunction(ctx, target, def, key, block);
+    if (!fn) return null;
+    const caller = ctx.callStack[ctx.callStack.length - 1];
+    if (caller) caller.maxCallee = Math.max(caller.maxCallee, fn.depth);
+    // 引数の入力の名前は引数の ID（呼び出しと定義で同じ）
+    const args = def.params.map((p) =>
+        p.type === 'bool'
+            ? boolInput(ctx, target, block, p.argId, seen)
+            : numberInput(ctx, target, block, p.argId, seen),
+    );
+    return args.every((a) => a !== null) ? mark(ctx, { op: 'call', fn: fn.id, args }, block.id) : null;
 };
 
 // --- サーボモーターの予約（#2352・S6） ---------------------------------------------------------
@@ -520,6 +717,10 @@ const prepareServoReservations = (ctx, target, firstId) => {
             if (ctx.ports[value] === 'servo_motor') ports.add(value);
         } else if (block.opcode === MOVE_IN_OPCODE) {
             timed = true;
+        } else if (block.opcode === CALL_OPCODE) {
+            // 呼ぶ定義の中の予約も（定義の本体は同じターゲットにある）
+            const def = definitionOfCall(ctx, target, block);
+            if (def && def.block.next) queue.push(def.block.next);
         }
         if (block.next) queue.push(block.next);
         Object.values(block.inputs || {}).forEach((input) => {
@@ -702,6 +903,8 @@ const buildStatement = (ctx, target, block, seen) => {
         }
         case 'sensing_resettimer':
             return mark(ctx, { op: 'timer_reset' }, block.id);
+        case CALL_OPCODE:
+            return buildCall(ctx, target, block, seen);
         case `${EXT}studuinoDcMotorSpeed`: {
             const p = port('dc_motor');
             const speed = percentToPower(num('SPEED'));
@@ -846,7 +1049,10 @@ export const measureStuduinoIr = (ir, limits = STUDUINO_IR_LIMITS) => {
                 if (Array.isArray(s[key])) s[key].forEach((child) => stmt(child, depth + 1));
             });
             if (Array.isArray(s.items)) s.items.forEach((item) => expr(item.angle, depth + 1));
+            if (Array.isArray(s.args)) s.args.forEach((arg) => expr(arg, depth + 1));
         });
+    // Lambda と同じく、定義の本体（それぞれ深さ 1 から）を先に、main をあとに数える
+    (ir.functions || []).forEach((fn) => fn.body.forEach((s) => stmt(s, 1)));
     ir.main.forEach((s) => stmt(s, 1));
     return state;
 };
@@ -924,6 +1130,8 @@ export const buildStuduinoIr = ({ targets, settings }) => {
         variables: ctx.variables,
         main: [...dcMotorSpeedPrelude(normalized.ports), ...main],
     };
+    // 定義が無ければ `functions` を入れない（いままでと同じ構文木・同じ C++）
+    if (ctx.functions.length > 0) ir.functions = ctx.functions;
 
     const measured = measureStuduinoIr(ir);
     if (measured.over) {

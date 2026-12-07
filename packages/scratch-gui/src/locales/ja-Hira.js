@@ -77,6 +77,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムがおおきすぎます。',
     'gui.studuinoWrite.notice.tooManyVariables': 'このへんすうで、{limit} こをこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックはスタディーノモードではつかえません。',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'ここで、ブロックていぎがじぶんをよんでいます。スタディーノでは、じぶんをよぶブロックていぎはつかえません。',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'このブロックで、ブロックていぎが {limit} こをこえました。',
+    'gui.studuinoWrite.notice.tooManyArguments': 'このブロックていぎは、ひきすうが {limit} こよりおおいです。',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'ここから、ブロックていぎがブロックていぎをよぶだんがふかすぎます。スタディーノでは {limit} だんまでです。',
     'gui.studuinoWrite.notice.label.stop': 'なおす',
     'gui.studuinoWrite.notice.label.warning': 'ちゅうい',
     'gui.studuinoWrite.notice.label.info': 'うごく',
