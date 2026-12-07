@@ -7,7 +7,8 @@
  *
  * It is drawn over the whole page (portal) while the assignment detail stays mounted
  * underneath, so the detail's 30-second refresh keeps changing the seats here too.
- * Esc and［閉じる］go back. The stream's［⛶ 全画面で映す］opens the same screen.
+ * ［閉じる］goes back; Escape hides the whole class management (#3220). The stream's
+ * ［⛶ 全画面で映す］opens the same screen.
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
