@@ -256,6 +256,30 @@ const putMenu = (converter, block, name, value) => {
 const callSource = (kind, port) => `${STUDUINO_RECEIVER}.${kind}(:${port})`;
 
 /**
+ * The error of a part that is not on the fixed ports of normal mode (#3160). The port settings are not
+ * used in normal mode, so the message shows the fixed ports, or says that the part needs Studuino mode,
+ * instead of asking for studuino do ... end or the port settings.
+ * @param {object} converter - The converter.
+ * @param {object} node - The node of the call.
+ * @param {string} kind - The part.
+ * @param {object} ports - The fixed ports of normal mode.
+ * @returns {Error} The error of the conversion.
+ */
+const normalModePartError = (converter, node, kind, ports) => {
+    const source = converter._truncateSource(converter._getSource(node));
+    const connected = portsOfPart(ports, kind);
+    if (connected.length === 0) {
+        return converter._studuinoError(node, 'studuinoNormalPartUnavailable', { SOURCE: source, PART: kind });
+    }
+    return converter._studuinoError(node, 'studuinoNormalPartPorts', {
+        SOURCE: source,
+        PART: kind,
+        PORTS: connected.join(', '),
+        EXAMPLE: callSource(kind, connected[0]),
+    });
+};
+
+/**
  * Check that a part is declared at a port, or throw the error of the conversion.
  * @param {object} converter - The converter.
  * @param {object} node - The node of the call.
@@ -272,6 +296,7 @@ const checkDeclared = (converter, node, kind, port) => {
     const studuino = converter._context.studuino;
     const ports = (studuino && studuino.ports) || {};
     if (ports[port] !== kind) {
+        if (!converter._isStuduinoModeCode()) throw normalModePartError(converter, node, kind, ports);
         throw converter._studuinoError(node, 'studuinoPartNotDeclared', {
             SOURCE: converter._truncateSource(converter._getSource(node)),
             PART: kind,
@@ -307,6 +332,7 @@ const portOfCall = (converter, node, kind, args) => {
     }
     if (connected.length === 1) return connected[0];
     if (connected.length === 0) {
+        if (!converter._isStuduinoModeCode()) throw normalModePartError(converter, node, kind, ports);
         throw converter._studuinoError(node, 'studuinoPartNotConnected', {
             SOURCE: converter._truncateSource(converter._getSource(node)),
             PART: kind,

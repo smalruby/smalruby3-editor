@@ -273,6 +273,21 @@ const messages = defineMessages({
         description: 'Error message of Studuino mode in Ruby: a part without its port is not connected (#3155)',
         id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected',
     },
+    studuinoNormalPartPorts: {
+        defaultMessage:
+            '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\n' +
+            'Write it like { EXAMPLE }.',
+        description:
+            'Error message of normal mode in Ruby: a part at a port that is not one of the fixed ports (#3160)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts',
+    },
+    studuinoNormalPartUnavailable: {
+        defaultMessage:
+            '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\n' +
+            'To use it, change to "Write and run" (Studuino mode).',
+        description: 'Error message of normal mode in Ruby: a part that is not on the fixed ports (#3160)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable',
+    },
     studuinoPortNeeded: {
         defaultMessage: '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
         description: 'Error message of Studuino mode in Ruby: two or more parts of a kind need the port (#3155)',

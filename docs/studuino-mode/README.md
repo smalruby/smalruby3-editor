@@ -649,6 +649,9 @@ end
   Studuino モードでは、ステージの Ruby にまた宣言が書き出される。
 - **通常モード** では、部品はいつも決まったポート（ロボットカーの配線: LED は A0・A1、DC モーターは M1・M2 など）にあるとみなす。
   `studuino.light_sensor` は書けるが、LED や DC モーターはポートを書く（`studuino.led(:A0).on`）。
+  通常モードでは入出力の設定を使わないので、決まったポートに無い部品のエラーは「studuino do ... end に書く・入出力の設定で選ぶ」
+  ではなく、決まったポートを案内する（`studuino.led(:A3)` →「LED は A0・A1 だけにつないでいます。`studuino.led(:A0)` のように」）。
+  決まったポートに 1 つも無い部品（`studuino.buzzer` など）は「通常モードでは使えない。使うときは『書きこんで動かす』にする」と出す。
 - 通常モードの書き出しも `studuino.` になる（[`docs/extension-smalrubot-s1/`](../extension-smalrubot-s1/) の
   「Ruby の書き方」）。名前はぶつからない。通常モードの命令はブロックの名前（`studuino.turn_led_on(:left)`・
   `studuino.control_motor(:M1, :normal)` など）で、部品の名前（`led`・`dc_motor`）を使わない。

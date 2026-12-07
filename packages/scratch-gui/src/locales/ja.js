@@ -1613,6 +1613,10 @@ export default {
         '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nstuduino do ... end に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
         '「{ SOURCE }」: { PART } をつないでいません。\nstuduino do ... end に { PART } とポートを書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART } は { PORTS } だけにつないでいます。\n{ EXAMPLE } のように書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART } を使えません。\n使うときは、「書きこんで動かす」（Studuino モード）にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
         '「{ SOURCE }」: { PART } は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートを書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
