@@ -151,7 +151,7 @@ const EPIC_ITEMS = [
     { issue: 2438, title: 'feat(classroom): grading', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
         hitl: true, priority: 'P0', subIssues: { total: 5, completed: 2 } },
     kid(2439, 2438, { status: 'In Progress', aiStatus: 'Implementing', priority: 'P0' }),
-    kid(2440, 2438, { status: 'In Progress', aiStatus: 'Self-Reviewing', priority: 'P0' }),
+    kid(2440, 2438, { status: 'In Progress', aiStatus: 'Self-Reviewing', priority: 'P0', prs: [{ number: 2601, state: 'OPEN', base: 'topic/classroom-grading-2438' }] }),
     kid(2441, 2438, { status: 'Sprint Backlog', priority: 'P0' }),
     { issue: 2103, title: 'EPIC: ことばを予想する AI', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
         hitl: true, priority: 'P3', subIssues: { total: 11, completed: 6 } },
@@ -552,4 +552,63 @@ test('humanAction: レビューの 🙋 に古い ⏳ が残っていても、da
     assert.notStrictEqual(humanAction(it, { repoUrl: REPO }).kind, 'idle');
     // 理由が依存待ちなら、ラベルが無くても依存待ち
     assert.strictEqual(humanAction({ issue: 4, status: 'Sprint Backlog', hitl: true, waitReason: 'waiting', waitingOn: [1] }, {}).kind, 'idle');
+});
+
+test('humanAction: 入れ子の EPIC の子が人間の番なら、親の EPIC の行は「AI が進めています」と言わずにそれを示す（#3179）', () => {
+    // #1931 の形: 子 14/15 済み。残りは入れ子の EPIC #2011 で、Release Check・🙋（確認ページの答え待ち）。topic は無い
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 15, completed: 14 } };
+    const nested = kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true,
+        releasePageUrl: 'https://claude.ai/artifact/x', subIssues: { total: 3, completed: 3 } });
+    const r = humanAction(epic, { kids: [nested], repoUrl: REPO });
+    // 同じ人間の番を 2 回出さない（#2011 の行が「確かめる」に出る）ので、親の行は idle のまま
+    assert.deepStrictEqual([r.kind, r.epicPhase], ['idle', 'autonomous']);
+    assert.match(r.state, /子は 14\/15 済み/);
+    assert.match(r.state, /#2011（入れ子の EPIC）のリリース確認/);
+    assert.doesNotMatch(r.state, /AI が進めています/);
+    assert.doesNotMatch(r.state, /topic に自動でマージ/);
+    // 人間の作業の子と入れ子の EPIC の人間の番だけが残るときも同じ
+    const r2 = humanAction(epic, { kids: [nested, kid(2211, 1931, { status: 'Backlog', kind: 'Issue', hitl: true })], repoUrl: REPO });
+    assert.match(r2.state, /#2211/);
+    assert.match(r2.state, /#2011（入れ子の EPIC）/);
+    assert.doesNotMatch(r2.state, /AI が進めています/);
+});
+
+test('humanAction: 入れ子の EPIC の子が人間の番でも、AI の子が残っていれば進行中と言い、「人間の番は最後の確認だけ」と言わない（#3179）', () => {
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 15, completed: 13 } };
+    const kids = [
+        kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true }),
+        kid(2012, 1931, { status: 'In Progress', aiStatus: 'Implementing', prs: [{ number: 50, state: 'OPEN', base: 'topic/x-1931' }] }),
+    ];
+    const r = humanAction(epic, { kids, repoUrl: REPO });
+    assert.strictEqual(r.kind, 'idle');
+    assert.match(r.state, /AI が進めています/);
+    assert.match(r.state, /#2011（入れ子の EPIC）/);
+    assert.doesNotMatch(r.state, /人間の番は最後の確認だけ/);
+});
+
+test('humanAction: 入れ子の EPIC の子が AI の番なら、AI の残りに数える（#3179）', () => {
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 } };
+    const kids = [
+        kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', subIssues: { total: 2, completed: 0 } }),
+        kid(2211, 1931, { status: 'Backlog', kind: 'Issue', hitl: true }),
+    ];
+    const r = humanAction(epic, { kids, repoUrl: REPO });
+    assert.match(r.state, /AI が進めています/);
+    assert.doesNotMatch(r.state, /残りは人間の作業/);
+});
+
+test('humanAction: topic があると分かるときだけ「topic に自動でマージ」と言う（#3179）', () => {
+    const epic = (prs) => ({ issue: 9, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 3, completed: 1 }, prs });
+    const work = kid(10, 9, { status: 'In Progress', aiStatus: 'Implementing' });
+    assert.doesNotMatch(humanAction(epic([]), { kids: [work], repoUrl: REPO }).state, /topic に自動でマージ/);
+    // EPIC の topic → develop の PR がある
+    const own = [{ number: 70, state: 'OPEN', branch: 'topic/x-9', base: 'develop' }];
+    assert.match(humanAction(epic(own), { kids: [work], repoUrl: REPO }).state, /topic に自動でマージ/);
+    // 子の PR が topic 宛て
+    const viaKid = kid(11, 9, { status: 'Review', prs: [{ number: 71, state: 'OPEN', base: 'topic/x-9' }] });
+    assert.match(humanAction(epic([]), { kids: [viaKid], repoUrl: REPO }).state, /topic に自動でマージ/);
 });

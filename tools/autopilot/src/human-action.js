@@ -203,14 +203,32 @@ function humanAction(it, ctx) {
             const more = consult.length > 1 ? '（ほか ' + consult.slice(1).map((y) => '#' + y.k.issue).join('・') + ' も）' : '';
             return phase('consult', r(x.a.kind, x.a.button, x.a.happens, what + more + '。' + decisions, x.a.act, x.a.url, [x.k.issue]));
         }
-        // 残りが人間の作業だけなら、AI は進めていない（人間の作業の行は「人間の作業」の欄に出る）
-        const aiLeft = kids.filter((k) => k.kind !== 'EPIC' && !(k.status === 'Backlog' && (k.hitl || k.hitlLabel))).length;
-        if (hands.length && !aiLeft) {
+        // 入れ子の EPIC の子（#3179）: その子の行が人間の番（リリース確認・質問など）なら、親の行でもそれを示す。
+        // 同じ人間の番を 2 回出さないよう、親の行は idle のまま（人間の番は入れ子の EPIC の行で扱う）。
+        // 入れ子の EPIC の子の子はここに無いので、その子の行と同じ材料（running・questions）だけで判定する
+        const nested = kids.filter((k) => k.kind === 'EPIC')
+            .map((k) => ({ k, a: humanAction(k, { running, questions, repoUrl: repo }) }));
+        const nestedWhat = (a) => (a.epicPhase === 'final-check' ? 'リリース確認'
+            : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? 'ゴーサイン' : a.kind === 'decompose' ? '分解の判断' : '確認');
+        const nestedHuman = nested.filter((x) => x.a && x.a.kind !== 'idle').sort((a, b) => a.k.issue - b.k.issue)
+            .map((x) => '#' + x.k.issue + '（入れ子の EPIC）の' + nestedWhat(x.a));
+        const nestedNote = nestedHuman.length ? nestedHuman.join('・') + 'が人間の番（その行で）。' : '';
+        // 残りが人間の作業・人間の番の入れ子の EPIC だけなら、AI は進めていない（それぞれの行は人間の番の欄に出る）
+        const aiLeft = kids.filter((k) => k.kind !== 'EPIC' && !(k.status === 'Backlog' && (k.hitl || k.hitlLabel))).length
+            + nested.filter((x) => !x.a || x.a.kind === 'idle').length;
+        if ((hands.length || nestedHuman.length) && !aiLeft) {
+            const rest = (hands.length ? ['人間の作業 ' + hands.join('・')] : []).concat(nestedHuman).join(' と ');
             return phase('autonomous', r('idle', null, null,
-                '子は ' + done + ' 済み。残りは人間の作業 ' + hands.join('・') + ' だけ（済んだら最後の確認へ進みます）。' + decisions));
+                '子は ' + done + ' 済み。残りは' + (hands.length ? '' : ' ') + rest + ' だけ（済んだら最後の確認へ進みます）。' + decisions));
         }
+        // topic があると分かるときだけ「topic に自動でマージ」と言う（子が develop へ直接入る EPIC もある・#3179）。
+        // 材料はボードの値だけ: EPIC の topic → develop の PR か、topic 宛ての子の PR
+        const isTopic = (b) => /^topic\//.test(String(b || ''));
+        const hasTopic = (it.prs || []).some((p) => p && isTopic(p.branch || p.headRefName))
+            || kids.some((k) => (k.prs || []).some((p) => p && isTopic(p.base || p.baseRefName)));
         return phase('autonomous', r('idle', null, null,
-            'AI が進めています（' + done + ' 済み・topic に自動でマージ）。人間の番は最後の確認だけ。' + handNote + decisions));
+            'AI が進めています（' + done + ' 済み' + (hasTopic ? '・topic に自動でマージ' : '') + '）。'
+            + (nestedNote ? nestedNote : '人間の番は最後の確認だけ。') + handNote + decisions));
     }
     // PR が base とコンフリクトしていると、レビューしてもマージできない。まず AI に解消してもらう（#2524）。
     // worker が走っていれば上で idle になっている。canResolveConflict と同じ条件を、埋め込みのためここに書く
