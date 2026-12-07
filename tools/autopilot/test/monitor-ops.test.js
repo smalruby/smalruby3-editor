@@ -472,6 +472,39 @@ test('delegateMany: 子に届かなかったときも「daemon とつながり�
     ]);
 });
 
+test('delegateMany: 子の 403（合言葉が古い）も、ふつうの操作と同じく失敗の一覧に足し、「一覧で見る」を付ける（#3202）', async () => {
+    const start = MONITOR_HTML.indexOf('let delegateGroupSeq = 0;');
+    const end = MONITOR_HTML.indexOf('// 「AI に任せる」（人間待ちの行）', start);
+    const fetchImpl = async (url) => (url.includes('issue=11')
+        ? jsonResponse(403, { error: 'forbidden: token' })
+        : jsonResponse(500, { error: 'boom' }));
+    const { api, toasts } = loadRunOp({ fetchImpl, extraSrc: MONITOR_HTML.slice(start, end) });
+    await api.delegateMany({ issue: 10, targets: [11, 12] }, null);
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr, t.opts]), [
+        ['#10: 0 件を任せ、#11・#12 は任せられませんでした: forbidden: token', true, undefined],
+    ]);
+    // 403 の子だけを足す（500 は daemon が記録するので足さない。runOp の catch と同じ）
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.status, f.error]))), [
+        ['delegate', 11, 403, 'forbidden: token'],
+    ]);
+});
+
+test('学びの PR のマージの断り（200 で merged:false）は失敗の一覧に載らないので、「一覧で見る」を付けない（#3202）', async () => {
+    const start = MONITOR_HTML.indexOf("document.getElementById('lt-learn-btn').onclick");
+    const end = MONITOR_HTML.indexOf("document.getElementById('lt-task-form').onsubmit", start);
+    assert.ok(start > 0 && end > start);
+    const fetchImpl = async () => jsonResponse(200, { merged: false, error: 'CI が通っていません' });
+    const { api, toasts, el } = loadRunOp({ fetchImpl,
+        extraSrc: 'let ltLearnAction = \'merge\'; function ltRefresh() {}\n' + MONITOR_HTML.slice(start, end) });
+    await el('lt-learn-btn').onclick({ currentTarget: null });
+    // opts はページの中（vm）の物なので、JSON にして比べる
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
+        { text: '学びの PR をマージできませんでした: CI が通っていません', isErr: true, opts: { list: false } },
+    ]);
+    assert.strictEqual(el('lt-learn-msg').textContent, 'CI が通っていません');
+    assert.strictEqual(api.localFailures.length, 0);
+});
+
 // ---- 失敗の一覧と「AI に調べてもらう」（#2875） ----
 
 test('runOp: daemon に届かなかった失敗（つながらない・合言葉が古い）は、このページの失敗の一覧に足す', async () => {

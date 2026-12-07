@@ -90,8 +90,9 @@ document.getElementById('lt-learn-btn').onclick = async (ev) => {
   msg.textContent = '';
   const op = ltLearnAction === 'merge' ? 'learnings/merge' : 'learnings/pr';
   await runOp({ op, key: 'learnings', btn: ev.currentTarget,
-    // マージの断り（{merged:false, error}）は 200 で返るので、トーストを失敗の形にして欄にも残す
-    ok: (r) => { const why = r.error || r.reason; if (why) { msg.textContent = why; toast('学びの PR をマージできませんでした: ' + why, true); return null; } return op === 'learnings/merge' ? '学びの PR をマージしました' : '学びの PR を作り始めました'; },
+    // マージの断り（{merged:false, error}）は 200 で返るので、トーストを失敗の形にして欄にも残す。
+    // daemon は 200 を失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
+    ok: (r) => { const why = r.error || r.reason; if (why) { msg.textContent = why; toast('学びの PR をマージできませんでした: ' + why, true, { list: false }); return null; } return op === 'learnings/merge' ? '学びの PR をマージしました' : '学びの PR を作り始めました'; },
     err: (m) => { msg.textContent = m; return (op === 'learnings/merge' ? '学びの PR をマージできませんでした: ' : '学びの PR を作れませんでした: ') + m; } });
   ltRefresh();
 };
