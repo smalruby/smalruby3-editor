@@ -10,9 +10,8 @@ import useDismissMenu from './use-dismiss-menu.js';
 
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
- * outside click, on Escape, and after an item runs (items call `close`).
- * Escape with the list open closes only the list (focus back on the toggle);
- * the next Escape closes the class management modal as before (#3001).
+ * outside click and after an item runs (items call `close`). Escape hides the
+ * whole class management with the list (#3220).
  * Running an item also puts the focus back on the toggle (#3018).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items
@@ -36,7 +35,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
         if (buttonRef.current) buttonRef.current.focus();
     }, []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
-    useDismissMenu(open, setOpen, ref, buttonRef);
+    useDismissMenu(open, setOpen, ref);
     return (
         <div className={styles.boardMenu} ref={ref}>
             <button

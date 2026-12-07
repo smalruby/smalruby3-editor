@@ -93,8 +93,8 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
     const ref = useRef(null);
     const buttonRef = useRef(null);
 
-    // 外側クリック / Esc で閉じる（Esc はクラス管理の画面全体を閉じない）。
-    useDismissMenu(open, setOpen, ref, buttonRef);
+    // 外側クリックで閉じる。Esc はクラス管理ごと隠す（#3220）。
+    useDismissMenu(open, setOpen, ref);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
     // 項目のボタンは一覧と一緒に消えるので、フォーカスを ⋮ へ移す（BoardMenu と同じ。#3018）。

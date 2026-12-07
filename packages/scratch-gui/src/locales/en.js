@@ -56,6 +56,7 @@ export default {
     'gui.classroom.title': 'Classroom',
     'gui.menuBar.classroom': 'Classroom',
     'gui.classroomTeacherMenu.label': 'Class Management',
+    'gui.classroomTeacherMenu.resume': 'Back to class management',
     'gui.classroomTeacherMenu.currentAssignment': 'Open current assignment',
     'gui.classroomTeacherMenu.classList': 'Open class list',
     'gui.classroomTeacherMenu.notifications': 'Notifications',

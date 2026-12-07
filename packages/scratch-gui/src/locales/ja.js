@@ -42,6 +42,7 @@ export default {
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラス管理',
+    'gui.classroomTeacherMenu.resume': 'クラス管理に戻る',
     'gui.classroomTeacherMenu.currentAssignment': 'いまの課題を開く',
     'gui.classroomTeacherMenu.classList': 'クラス一覧を開く',
     'gui.classroomTeacherMenu.notifications': 'お知らせ',

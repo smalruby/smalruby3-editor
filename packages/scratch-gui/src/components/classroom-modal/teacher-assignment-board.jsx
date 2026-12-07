@@ -20,6 +20,7 @@ import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-l
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
+import isImeComposing from '../../lib/ime-composing.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -64,14 +65,10 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
     }, [name, topic, onRename]);
     const handleKeyDown = useCallback(
         (e) => {
-            // Enter commits and Escape cancels an IME conversion; neither must
-            // end the inline edit. React's SyntheticKeyboardEvent omits
-            // isComposing, so read the native event (keyCode 229 as fallback).
-            // Escape stays in the field: it must not also close the modal (#3001).
-            if (e.key === 'Escape') e.stopPropagation();
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            // The Enter that commits an IME conversion must not end the inline edit.
+            // Escape hides the whole class management (#3220), the edit with it.
+            if (isImeComposing(e)) return;
             if (e.key === 'Enter') handleCommit();
-            if (e.key === 'Escape') setEditing(false);
         },
         [handleCommit],
     );
@@ -175,17 +172,7 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
-    // Escape closes only this dialog, not the class management modal behind it
-    // (#3001). Escape during an IME conversion only ends the conversion.
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
-            onCancel();
-        },
-        [onCancel],
-    );
+    // Escape hides the whole class management with this dialog (#3220).
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -207,7 +194,6 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
                 className={styles.boardDialog}
                 data-testid="classroom-topic-add-dialog"
                 role="dialog"
-                onKeyDown={handleKeyDown}
                 onSubmit={handleSubmit}
             >
                 <h3 className={styles.boardDialogTitle}>{title}</h3>
