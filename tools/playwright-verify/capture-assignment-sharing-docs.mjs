@@ -379,7 +379,10 @@ try {
         // 片付け: 限定公開の投稿を取り下げる。
         try {
             // 開いている詳細がほかの人の投稿（0108・0109）のこともあるので、いつも自分の投稿を開き直す。
-            if (await page.$(tid('shared-form-cancel'))) await page.click(tid('shared-form-cancel'));
+            // 確認のダイアログは後ろを背景でおおうので、0108・0109 の途中で止まったときは先に閉じる。
+            for (const cancel of ['shared-detail-url-cancel', 'shared-report-cancel', 'shared-form-cancel']) {
+                if (await page.$(tid(cancel))) await page.click(tid(cancel));
+            }
             if (await page.$(tid('shared-detail-close'))) await page.click(tid('shared-detail-close'));
             if (!(await page.$(tid('shared-catalog')))) await openCatalog();
             await page.click(tid('shared-catalog-tab-mine'));
