@@ -551,106 +551,117 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 
 ## Ruby（S3）
 
-Studuino モードでも Ruby で書ける。ポートの設定は `class Studuino` の中で部品を宣言し、
-プログラムは `studuino.<部品>` で呼ぶ（S3 = 案 A）。
+Studuino モードでも Ruby で書ける。ポートの設定は、ステージの先頭の `studuino do ... end` の中で部品を宣言する。
+プログラムは `studuino.<部品>` で部品を呼ぶ。同じ種類の部品が 2 つ以上あるときだけ、`studuino.<部品>(:<ポート>)` とポートを書く。
 
-### 宣言のシンボルの決め方（このページで決める）
+### 書き方の決め方
 
-S2 で「部品の名前は自由につけず、ポートに対して部品の名前をドロップダウンから選ぶ」に決まったので、
-案 A の例 `light_sensor :brightness, port: :A6` の `:brightness`（利用者がつける名前）は使えない。
-次の 3 つを比べた。
+決める前に、従来の書き方（`class Studuino` と `studuino.light_sensor_a6`）と新しい書き方を並べて比べた（EPIC #3033 の API の提案のページ）。
+決めるときに大事にしたことは次のとおり。
 
-| 案 | 宣言 | 呼び出し | よいところ | 困るところ |
-|---|---|---|---|---|
-| **1（採用）** | `light_sensor :A6` | `studuino.light_sensor_a6` | 1 つの情報（部品とポート）を 1 回だけ書く。呼び出しは「`studuino.<部品>`」の形のまま。ブロックの表示「光センサー (A6)」と 1 対 1 | 呼び出しの名前は宣言から機械的に作られる（規則を docs と変換器で持つ） |
-| 2 | `light_sensor :light_sensor_a6, port: :A6` | `studuino.light_sensor_a6` | 案 A の形そのまま | 同じことを 2 回書く。シンボルが規則に合わないときのエラーが要る |
-| 3 | `light_sensor :A6` | `studuino.light_sensor(:A6)` | 呼び出しにポートが見える | 呼び出しが「部品のメソッド」でなくなる（案 B に近い） |
+- **gem として作れること**: 呼び出しの名前にポートを入れない。`light_sensor_a6` のような名前は、ポートの数だけメソッドが要る。
+  部品の種類ごとに 1 つのメソッドにして、ポートは引数で渡す。
+- **Ruby らしい書き方**: 宣言は Rails の `has_many` のように、ブロックの中に 1 行ずつ書く（`studuino do ... end`）。
+  gem では `class Stage < Smalruby3::Stage` の中の `studuino do ... end` になる。
+- **長すぎず、略さない**: ポートが 1 つしかない部品はポートを書かない（`studuino.light_sensor`）。
+  `p` のような略語は使わない。
+- **初期化を 1 か所にする**: 宣言はステージだけに書く（スプライトに書くとエラー）。
+- **ブロックとの変換がやさしい**: キーワード引数を使わない（補正値の `calibration:` だけは宣言の行に残す）。
 
-**案 1 を採用する。**
+### 宣言
 
-- **宣言**: `class Studuino` の中に、部品ごとに `<部品の内部の名前> :<ポート>` を 1 行ずつ書く。
-- **呼び出しの名前**: `<部品の内部の名前>_<ポートの小文字>`（例 `light_sensor_a6`、`dc_motor_m1`、`servo_motor_d9`）。
-  宣言から機械的に決まるので、利用者は名前を考えない。
+- ステージのスクリプトの先頭に `studuino do ... end` を 1 つだけ書き、中に部品ごとに `<部品の内部の名前> :<ポート>` を 1 行ずつ書く。
 - **補正値**: 宣言の後ろのキーワード引数で書く。はじめの値のときは書かない。
   `dc_motor :M1, calibration: 90` / `servo_motor :D9, calibration: -5`
-- **将来**: 自由な名前を許すことになったら、`light_sensor :A6, name: :brightness` のように後ろに足せる（いまの書き方はそのまま読める）。
+
+### 部品の呼び出しとポート
+
+- その種類の部品が **1 つだけ** つながっているときは、ポートを書かない: `studuino.light_sensor`、`studuino.dc_motor.speed = 80`。
+- **2 つ以上** つながっているときは、シンボルでポートを書く: `studuino.led(:A0).on`、`studuino.dc_motor(:M1).speed = 80`。
+- ブロック → Ruby は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く。
+  ほかのとき（2 つ以上・ブロックのポートに部品がない）は、いつもポートを書く。
+- Ruby → ブロックは、どちらの形も読む。ポートを省いたのに、その種類の部品が 2 つ以上・1 つもないときはエラー。
+  ポートがシンボルでない（`studuino.led("A0")`）ときもエラー。
 
 ### 例
 
 ```ruby
-class Studuino
+studuino do
+  servo_motor :D9
   dc_motor :M1
   dc_motor :M2, calibration: 90
-  servo_motor :D9
   led :A0
-  light_sensor :A6
   touch_sensor :A2
+  light_sensor :A6
 end
 
 when_flag_clicked do
   loop do
-    if studuino.light_sensor_a6 < 300
-      studuino.led_a0.on
+    if studuino.light_sensor < 300
+      studuino.led.on
     else
-      studuino.led_a0.off
+      studuino.led.off
     end
-    if studuino.touch_sensor_a2.pressed?
-      studuino.servo_motor_d9.angle = 90
-      studuino.dc_motor_m1.speed = 80
-      studuino.dc_motor_m1.forward
+    if studuino.touch_sensor.pressed?
+      studuino.servo_motor.angle = 90
+      studuino.dc_motor(:M1).speed = 80
+      studuino.dc_motor(:M1).forward
       sleep(1)
-      studuino.dc_motor_m1.brake
+      studuino.dc_motor(:M1).brake
     end
   end
 end
 ```
 
-### 部品の呼び出し
+### 部品のメソッド
 
-部品は `studuino.<部品の内部の名前>_<ポートの小文字>` で、続けて書くメソッドがブロックになる。
+部品（`studuino.<部品>` か `studuino.<部品>(:<ポート>)`）に続けて書くメソッドがブロックになる。下の表は、その種類の部品が 1 つだけのときの形。
 
 | 部品のブロック（opcode） | Ruby |
 |---|---|
-| `studuinoDcMotorSpeed`（`PORT`, `SPEED`） | `studuino.dc_motor_m1.speed = 80` |
-| `studuinoDcMotorDirection`（`DIRECTION`: `normal` / `reverse`） | `studuino.dc_motor_m1.forward` / `studuino.dc_motor_m1.backward` |
-| `studuinoDcMotorStop`（`MODE`: `brake` / `coast`） | `studuino.dc_motor_m1.brake` / `studuino.dc_motor_m1.coast` |
-| `studuinoServo`（`PORT`, `ANGLE`） | `studuino.servo_motor_d9.angle = 90` |
-| `studuinoServoReserve`（`PORT`, `ANGLE`） | `studuino.servo_motor_d9.reserve(90)` |
+| `studuinoDcMotorSpeed`（`PORT`, `SPEED`） | `studuino.dc_motor.speed = 80` |
+| `studuinoDcMotorDirection`（`DIRECTION`: `normal` / `reverse`） | `studuino.dc_motor.forward` / `studuino.dc_motor.backward` |
+| `studuinoDcMotorStop`（`MODE`: `brake` / `coast`） | `studuino.dc_motor.brake` / `studuino.dc_motor.coast` |
+| `studuinoServo`（`PORT`, `ANGLE`） | `studuino.servo_motor.angle = 90` |
+| `studuinoServoReserve`（`PORT`, `ANGLE`） | `studuino.servo_motor.reserve(90)` |
 | `studuinoServoMoveReserved` | `studuino.move_reserved_servo_motors`（部品でなく `studuino.` のメソッド） |
 | `studuinoServoMoveReservedIn`（`SECS`） | `studuino.move_reserved_servo_motors(1)`（秒はうしろの数。通常モードの `studuino.bend_arm(90, 1)` と同じ） |
-| `studuinoLed`（`STATE`: `on` / `off`） | `studuino.led_a0.on` / `studuino.led_a0.off` |
-| `studuinoBuzzerOn`（`PORT`, `PITCH`） | `studuino.buzzer_a1.on(440)` |
-| `studuinoBuzzerOff`（`PORT`） | `studuino.buzzer_a1.off` |
-| `studuinoLightSensor` / `studuinoSoundSensor` / `studuinoIrPhotoreflector` / `studuinoTemperatureSensor`（`PORT`） | `studuino.light_sensor_a6` / `studuino.sound_sensor_a7` / `studuino.ir_photoreflector_a4` / `studuino.temperature_sensor_a3`（値） |
-| `studuinoTouchSensorPressed` / `studuinoButtonPressed`（`PORT`） | `studuino.touch_sensor_a2.pressed?` / `studuino.push_switch_a0.pressed?`（真偽） |
+| `studuinoLed`（`STATE`: `on` / `off`） | `studuino.led.on` / `studuino.led.off` |
+| `studuinoBuzzerOn`（`PORT`, `PITCH`） | `studuino.buzzer.on(440)` |
+| `studuinoBuzzerOff`（`PORT`） | `studuino.buzzer.off` |
+| `studuinoLightSensor` / `studuinoSoundSensor` / `studuinoIrPhotoreflector` / `studuinoTemperatureSensor`（`PORT`） | `studuino.light_sensor` / `studuino.sound_sensor` / `studuino.ir_photoreflector` / `studuino.temperature_sensor`（値） |
+| `studuinoTouchSensorPressed` / `studuinoButtonPressed`（`PORT`） | `studuino.touch_sensor.pressed?` / `studuino.push_switch.pressed?`（真偽） |
 
 - メニューの引数（`PORT` など）は、いまはブロックのフィールドとして読み書きする（いまの拡張機能のブロックと同じ）。
   部品のブロックでメニューが影のブロックになったら、`src/lib/studuino-ruby/studuino-ruby.js` の `MENU_FORM` だけを変える。
 - ポートが空の部品のブロックは、その種類の既定のポート（ロボットカーの配線など）で書き出す（`FALLBACK_PORTS`）。
-- ふりがなは部品の名前とポート（`studuino.light_sensor_a6` の上に「光センサー(A6)」）。
+- ふりがなは書いたとおり: `studuino.light_sensor` の上に「光センサー」、`studuino.led(:A0)` の上に「LED(A0)」。
   `studuino.move_reserved_servo_motors` には「予約したサーボモーターを動かす」。補完（スニペット）は第 1 弾では足さない。
 
 ### 決まりごと
 
-- `class Studuino` は **ステージのスクリプトの先頭に 1 つだけ**。Ruby → ブロックの変換では、この class を読んで
+- `studuino do ... end` は **ステージのスクリプトの先頭に 1 つだけ**。Ruby → ブロックの変換では、これを読んで
   ポートの設定（`extensionStorage`）を置きかえ、ブロックには出さない。ブロック → Ruby では保存されたポートの
-  設定から class を作る（ポートの表の順。はじめの値の補正値は書かない。部品が 1 つも無ければ中が空の class）。
-- **`class Studuino` がある Ruby は Studuino モードの作品** として扱う（変換すると Studuino モードになる）。
-- class が無いコード（スプライト、通常モード、class を消したステージ）は、**いまの作品のポートの設定を宣言とみなす**。
-  ステージから class を消しても設定とモードは変わらない（通常モードに戻すのはモードの切り替えで行う）。
-  Studuino モードでは、ステージの Ruby にまた class が書き出される。
+  設定から書き出す（ポートの表の順。はじめの値の補正値は書かない。部品が 1 つも無ければ中が空）。
+- **`studuino do` がある Ruby は Studuino モードの作品** として扱う（変換すると Studuino モードになる）。
+- 宣言が無いコード（スプライト、通常モード、宣言を消したステージ）は、**いまの作品のポートの設定を宣言とみなす**。
+  ステージから宣言を消しても設定とモードは変わらない（通常モードに戻すのはモードの切り替えで行う）。
+  Studuino モードでは、ステージの Ruby にまた宣言が書き出される。
+- **通常モード** では、部品はいつも決まったポート（ロボットカーの配線: LED は A0・A1、DC モーターは M1・M2 など）にあるとみなす。
+  `studuino.light_sensor` は書けるが、LED や DC モーターはポートを書く（`studuino.led(:A0).on`）。
 - 通常モードの書き出しも `studuino.` になる（[`docs/extension-smalrubot-s1/`](../extension-smalrubot-s1/) の
-  「Ruby の書き方」）。名前はぶつからない（通常モードは `studuino.action(...)` / `studuino.sensor_value(...)` などの
-  メソッド、Studuino モードは `studuino.<部品>_<ポート>` の部品）。
+  「Ruby の書き方」）。名前はぶつからない。通常モードの `studuino.led("left", true)`（引数 2 つ）と、
+  部品の `studuino.led(:A0)`（引数 0 か 1 つ）は、引数の数で分かれる。
 - **Studuino モードのコードで通常モードの呼び出し**（`studuino.action(...)`・`smalrubot_s1.led(...)` など）は変換のエラー
   （つないで動かすときのブロックで、Studuino モードでは使えないため）。部品の呼び出しは通常モードでも変換する
   （ブロックは 1 組・M2。使えるかの印は部品のブロックの側で決める）。
-- 変換のエラー: 宣言していないポートの部品を呼んだ（`studuino.led_a1` で A1 を宣言していない）・ポートに合わない部品
-  （`led :A6`・`studuino.led_a6`）・知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・
-  範囲の外か整数でない補正値・補正値の無い部品の `calibration:`・ステージ以外や一番外でない `class Studuino`。
+- 変換のエラー: つないでいないポートの部品を呼んだ（`studuino.led(:A1)` で A1 に LED がない）・ポートに合わない部品
+  （`led :A6`・`studuino.led(:A6)`）・ポートを省いたのにその部品が 2 つ以上か 1 つもない・ポートがシンボルでない・
+  知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・範囲の外か整数でない補正値・
+  補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`。
+- 従来の書き方（`class Studuino`・`studuino.light_sensor_a6`）は読まない（Studuino モードはまだ公開していないため）。
 - 「旗が押されたとき」は既存の `when_flag_clicked do` のまま。2 つ以上なら警告（M4）。
-- いまの Ruby v2 には `@ruby:class:` のコメントで class の情報を持つ前例がある。Studuino の class は保存の形が
-  `extensionStorage` なので、コメントには持たない（`docs/ruby-editor/bridging-patterns.md` の P21）。
+- 宣言はコメント（`@ruby:*`）には持たない。保存の形が `extensionStorage` なので（`docs/ruby-editor/bridging-patterns.md` の P21）。
 
 ## 構文木（Studuino IR・S6）
 
@@ -1191,9 +1202,9 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-vm/src/serialization/sb3.js` / `src/engine/runtime.js` — `extensionStorage` の保存・読みこみ（マーカーつき）
 - `packages/scratch-gui/src/lib/studuino-ir/build-studuino-ir.js` — ブロックから構文木を作る（純粋関数。エラーの理由の一覧）
 - `packages/scratch-gui/src/lib/studuino-ir/limits.js` — 構文木の上限（Lambda と同じ数字）
-- `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の名前の規則・部品と opcode とメソッドの表・メニューの形・`class Studuino` の書き出し）
-- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`class Studuino` の読みこみと検査・部品の呼び出し・設定の置きかえ）
-- `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `class Studuino`。`code-finisher.js` がステージの先頭に置く）
+- `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の呼び出しの書き方（ポートを省くか）・部品と opcode とメソッドの表・メニューの形・`studuino do` の書き出し）
+- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ）
+- `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `studuino do`。`code-finisher.js` がステージの先頭に置く）
 - `infra/smalruby-studuino-hex/lambda/ir.ts` / `codegen.ts` — 構文木の検査と C++ の書き出し（Lambda）
 
 参考にする、いまあるファイル:

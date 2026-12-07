@@ -1589,12 +1589,12 @@ export default {
         '「{ SOURCE }」— シンボルは +、-、*、/ などの計算には使えません。\n{ SUGGESTION } のように .to_s すると計算に使えます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
         '「{ SOURCE }」— シンボルとシンボル以外の値は >、<、>=、<= で比較できません。\n== で比較するか、.to_s で文字列に変換してください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino は 1 つだけ書けます。\n部品はすべて 1 つの class Studuino にまとめてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino は、ほかの class やブロックの中ではなく、ステージのスクリプトの先頭に書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end は 1 つだけ書けます。\n部品はすべて 1 つの studuino do ... end にまとめてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end は、class・メソッド・ブロックの中ではなく、ステージのスクリプトの先頭に書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '「{ SOURCE }」は部品の宣言ではありません。\n部品とポートを書いてください（例: light_sensor :A6）。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1610,9 +1610,15 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         '{ PART } の補正値は { MIN } から { MAX } までの整数にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nstuduino do ... end に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '「{ SOURCE }」: { PART } をつないでいません。\nstuduino do ... end に { PART } とポートを書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '「{ SOURCE }」: { PART } は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートを書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nclass Studuino で宣言した部品を使ってください（例: studuino.dc_motor_m1.forward）。',
+        '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nstuduino do ... end で宣言した部品を使ってください（例: studuino.dc_motor(:M1).forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` が足りません。\n`]` を追加して配列を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` が足りません。\n`}` を追加してハッシュを閉じてください。',

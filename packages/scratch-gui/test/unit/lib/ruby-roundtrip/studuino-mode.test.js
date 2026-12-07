@@ -1,15 +1,12 @@
 /**
- * Studuino mode in Ruby (#2218): `class Studuino` at the top of the Stage holds the port settings,
- * and the parts are called as `studuino.<part>_<port>` (docs/studuino-mode/README.md「Ruby」).
+ * Studuino mode in Ruby (#2218, #3155): `studuino do ... end` at the top of the Stage holds the port
+ * settings, and the parts are called as `studuino.<part>` (only one of the part) or
+ * `studuino.<part>(:<port>)` (two or more) (docs/studuino-mode/README.md「Ruby」).
  */
 import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import dedent from 'dedent';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
-import {
-    parsePartMethodName,
-    partMethodName,
-    studuinoClassCode,
-} from '../../../../src/lib/studuino-ruby/studuino-ruby';
+import { partCallCode, studuinoDeclarationCode } from '../../../../src/lib/studuino-ruby/studuino-ruby';
 import {
     blockTrees,
     expectRoundTrip,
@@ -39,20 +36,24 @@ const convertErrors = async (converter, target, code) => {
 };
 
 describe('studuino-ruby helpers', () => {
-    test('the method name of a part is <part>_<port in lower case>', () => {
-        expect(partMethodName('light_sensor', 'A6')).toBe('light_sensor_a6');
-        expect(parsePartMethodName('servo_motor_d10')).toEqual({ kind: 'servo_motor', port: 'D10' });
-        expect(parsePartMethodName('action')).toBeNull();
+    test('a call of a part has the port only when two or more of the part are connected', () => {
+        const ports = { A0: 'led', A1: 'led', A6: 'light_sensor' };
+        expect(partCallCode('light_sensor', 'A6', ports)).toBe('studuino.light_sensor');
+        expect(partCallCode('led', 'A0', ports)).toBe('studuino.led(:A0)');
+        // a port that is not connected, or no settings: the port is written
+        expect(partCallCode('light_sensor', 'A7', ports)).toBe('studuino.light_sensor(:A7)');
+        expect(partCallCode('buzzer', 'A3', ports)).toBe('studuino.buzzer(:A3)');
+        expect(partCallCode('light_sensor', 'A6', null)).toBe('studuino.light_sensor(:A6)');
     });
 
-    test('class Studuino is written in the order of the ports, without the default calibration', () => {
-        const code = studuinoClassCode({
+    test('studuino do ... end is written in the order of the ports, without the default calibration', () => {
+        const code = studuinoDeclarationCode({
             ports: { A6: 'light_sensor', M2: 'dc_motor', M1: 'dc_motor', D9: 'servo_motor' },
             calibration: { dcMotor: { M2: 90 }, servoMotor: { D9: -5 } },
         });
         expect(code).toBe(
             dedent`
-            class Studuino
+            studuino do
               servo_motor :D9, calibration: -5
               dc_motor :M1
               dc_motor :M2, calibration: 90
@@ -72,12 +73,12 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
         converter = makeConverter(target, runtime, { version: '2' });
     });
 
-    test('class Studuino and the parts come back as they are, and set the port settings', async () => {
+    test('studuino do and the parts come back as they are, and set the port settings', async () => {
         await expectRoundTrip(
             converter,
             target,
             dedent`
-            class Studuino
+            studuino do
               servo_motor :D9
               dc_motor :M1
               dc_motor :M2, calibration: 90
@@ -93,24 +94,24 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
 
             when_flag_clicked do
               loop do
-                if studuino.light_sensor_a6 < 300
-                  studuino.led_a0.on
+                if studuino.light_sensor < 300
+                  studuino.led.on
                 else
-                  studuino.led_a0.off
+                  studuino.led.off
                 end
-                if studuino.touch_sensor_a2.pressed?
-                  studuino.servo_motor_d9.angle = 90
-                  studuino.dc_motor_m1.speed = 80
-                  studuino.dc_motor_m1.forward
+                if studuino.touch_sensor.pressed?
+                  studuino.servo_motor.angle = 90
+                  studuino.dc_motor(:M1).speed = 80
+                  studuino.dc_motor(:M1).forward
                   sleep(1)
-                  studuino.dc_motor_m1.brake
+                  studuino.dc_motor(:M1).brake
                 end
-                studuino.dc_motor_m2.backward
-                studuino.dc_motor_m2.coast
-                studuino.buzzer_a1.on(440)
-                studuino.buzzer_a1.off
-                wait until studuino.push_switch_a3.pressed?
-                $x = studuino.sound_sensor_a7 + studuino.ir_photoreflector_a4 + studuino.temperature_sensor_a5
+                studuino.dc_motor(:M2).backward
+                studuino.dc_motor(:M2).coast
+                studuino.buzzer.on(440)
+                studuino.buzzer.off
+                wait until studuino.push_switch.pressed?
+                $x = studuino.sound_sensor + studuino.ir_photoreflector + studuino.temperature_sensor
               end
             end
             `,
@@ -127,17 +128,17 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
             converter,
             target,
             dedent`
-            class Studuino
+            studuino do
               servo_motor :D9
               servo_motor :D10
               dc_motor :M1
             end
 
             when_flag_clicked do
-              studuino.dc_motor_m1.speed = 80
-              studuino.dc_motor_m1.forward
-              studuino.servo_motor_d9.reserve(90)
-              studuino.servo_motor_d10.reserve(45)
+              studuino.dc_motor.speed = 80
+              studuino.dc_motor(:M1).forward
+              studuino.servo_motor(:D9).reserve(90)
+              studuino.servo_motor(:D10).reserve(45)
               studuino.move_reserved_servo_motors
               studuino.move_reserved_servo_motors(2)
             end
@@ -159,33 +160,36 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
         expect(move.opcode).toBe('smalrubotS1_studuinoServoMoveReserved');
         expect(move.next.opcode).toBe('smalrubotS1_studuinoServoMoveReservedIn');
         expect(move.next.inputs.SECS.fields).toEqual({ NUM: '2' });
+        // The only DC motor is written without its port, even when the Ruby had it
         const code = RubyGenerator.targetToCode(target, { version: '2' });
         expect(code).toContain(
             dedent`
-              studuino.servo_motor_d9.reserve(90)
-              studuino.servo_motor_d10.reserve(45)
+              studuino.dc_motor.speed = 80
+              studuino.dc_motor.forward
+              studuino.servo_motor(:D9).reserve(90)
+              studuino.servo_motor(:D10).reserve(45)
               studuino.move_reserved_servo_motors
               studuino.move_reserved_servo_motors(2)
             `.replace(/^/gm, '  '),
         );
     });
 
-    test('an empty class Studuino means that nothing is connected', async () => {
-        await expectRoundTrip(converter, target, 'class Studuino\nend');
+    test('an empty studuino do means that nothing is connected', async () => {
+        await expectRoundTrip(converter, target, 'studuino do\nend');
         const settings = getStuduinoSettings(runtime);
         expect(settings.mode).toBe('studuino');
         expect(settings.ports).toEqual({});
     });
 
-    test('without class Studuino the port settings are left as they are', async () => {
+    test('without studuino do the port settings are left as they are', async () => {
         runtime.extensionStorage = { smalrubotS1: STUDUINO_STORAGE };
-        // The class is written again from the settings
+        // The declaration is written again from the settings
         await expectRoundTrip(
             converter,
             target,
-            'studuino.led_a0.on',
+            'studuino.led.on',
             dedent`
-            class Studuino
+            studuino do
               servo_motor :D9
               dc_motor :M1
               led :A0
@@ -193,37 +197,47 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
               light_sensor :A6
             end
 
-            studuino.led_a0.on
+            studuino.led.on
             `,
         );
         expect(getStuduinoSettings(runtime).ports).toEqual(STUDUINO_STORAGE.ports);
     });
 
-    test('normal mode writes no class Studuino and keeps the Ruby of normal mode', async () => {
+    test('normal mode writes no studuino do and calls the parts on the fixed ports', async () => {
+        // The fixed ports have one light sensor and two LEDs (A0, A1)
         await expectRoundTrip(
             converter,
             target,
             dedent`
             studuino.action("forward")
 
-            studuino.light_sensor_a6
+            studuino.light_sensor
+
+            studuino.led(:A1).on
             `,
         );
         expect(getStuduinoSettings(runtime).mode).toBe('normal');
     });
 
-    test('errors of class Studuino', async () => {
+    test('normal mode uses the fixed ports, not the stored port settings', async () => {
+        runtime.extensionStorage = {
+            smalrubotS1: { version: 1, mode: 'normal', ports: { A0: 'buzzer', A6: 'light_sensor' } },
+        };
+        await expectRoundTrip(converter, target, 'studuino.led(:A0).on');
+    });
+
+    test('errors of studuino do', async () => {
         const cases = [
-            ['class Studuino\n  led :A6\nend', 'cannot be connected to port A6'],
-            ['class Studuino\n  lamp :A0\nend', 'not a part of Studuino'],
-            ['class Studuino\n  led :X1\nend', 'not a port of Studuino'],
-            ['class Studuino\n  led :A0\n  buzzer :A0\nend', 'declared twice'],
-            ['class Studuino\n  led "A0"\nend', 'not a declaration of a part'],
-            ['class Studuino\n  dc_motor :M1, calibration: 120\nend', 'from 0 to 100'],
-            ['class Studuino\n  led :A0, calibration: 1\nend', 'has no calibration'],
-            ['class Studuino\nend\nclass Studuino\nend', 'only once'],
-            ['class Studuino < Foo\nend', 'not a declaration of a part'],
-            ['when_flag_clicked do\n  class Studuino\n  end\nend', 'at the top of the Stage script'],
+            ['studuino do\n  led :A6\nend', 'cannot be connected to port A6'],
+            ['studuino do\n  lamp :A0\nend', 'not a part of Studuino'],
+            ['studuino do\n  led :X1\nend', 'not a port of Studuino'],
+            ['studuino do\n  led :A0\n  buzzer :A0\nend', 'declared twice'],
+            ['studuino do\n  led "A0"\nend', 'not a declaration of a part'],
+            ['studuino do\n  dc_motor :M1, calibration: 120\nend', 'from 0 to 100'],
+            ['studuino do\n  led :A0, calibration: 1\nend', 'has no calibration'],
+            ['studuino do\nend\nstuduino do\nend', 'only once'],
+            ['studuino do |x|\nend', 'not a declaration of a part'],
+            ['when_flag_clicked do\n  studuino do\n  end\nend', 'at the top of the Stage script'],
         ];
         for (const [code, message] of cases) {
             const errors = await convertErrors(converter, target, code);
@@ -232,13 +246,17 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
     });
 
     test('errors of the calls of the parts', async () => {
-        const head = 'class Studuino\n  led :A0\n  servo_motor :D9\nend\n';
+        const head = 'studuino do\n  led :A0\n  led :A1\n  servo_motor :D9\nend\n';
         const cases = [
-            [`${head}studuino.led_a1.on`, 'led is not connected to port A1'],
-            [`${head}studuino.buzzer_a0.on(440)`, 'buzzer is not connected to port A0'],
-            [`${head}studuino.led_a6.on`, 'cannot be connected to port A6'],
+            [`${head}studuino.led.on`, 'led is connected to A0, A1'],
+            [`${head}studuino.led.on`, 'studuino.led(:A0)'],
+            [`${head}studuino.buzzer.on(440)`, 'no buzzer is connected'],
+            [`${head}studuino.led(:A2).on`, 'led is not connected to port A2'],
+            [`${head}studuino.led(:A6).on`, 'cannot be connected to port A6'],
+            [`${head}studuino.led(:X1).on`, 'not a port of Studuino'],
+            [`${head}studuino.led("A0").on`, 'write the port as a symbol'],
             [`${head}studuino.action("forward")`, 'cannot be used in Studuino mode'],
-            [`${head}studuino.servo_motor_d10.reserve(45)`, 'servo_motor is not connected to port D10'],
+            [`${head}studuino.servo_motor(:D10).reserve(45)`, 'servo_motor is not connected to port D10'],
         ];
         for (const [code, message] of cases) {
             const errors = await convertErrors(converter, target, code);
@@ -248,7 +266,7 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
 });
 
 describe('Ruby Roundtrip: Studuino mode (sprite)', () => {
-    test('a sprite uses the port settings of the project and has no class Studuino', async () => {
+    test('a sprite uses the port settings of the project and has no studuino do', async () => {
         const { target, runtime } = withRuntimeApi(makeSpriteTarget(), STUDUINO_STORAGE);
         setupRubyGenerator();
         const converter = makeConverter(target, runtime, { version: '2' });
@@ -257,13 +275,13 @@ describe('Ruby Roundtrip: Studuino mode (sprite)', () => {
             target,
             dedent`
             when_flag_clicked do
-              studuino.servo_motor_d9.angle = 45
+              studuino.servo_motor.angle = 45
             end
             `,
         );
-        const errors = await convertErrors(converter, target, 'class Studuino\nend');
+        const errors = await convertErrors(converter, target, 'studuino do\nend');
         expect(errors.join('\n')).toContain('only be written in the Stage');
-        const notDeclared = await convertErrors(converter, target, 'studuino.dc_motor_m2.forward');
+        const notDeclared = await convertErrors(converter, target, 'studuino.dc_motor(:M2).forward');
         expect(notDeclared.join('\n')).toContain('dc_motor is not connected to port M2');
     });
 });

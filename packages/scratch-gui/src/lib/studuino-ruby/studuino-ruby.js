@@ -4,8 +4,10 @@
 // （ruby-to-blocks-converter/studuino-mode.js）の両方がここを使う。形の正は
 // docs/studuino-mode/README.md の「Ruby（S3）」と「第 1 弾のブロック」。
 //
-// - 宣言: `class Studuino` の中に `<部品の内部の名前> :<ポート>`（補正値は `calibration: n`）。
-// - 呼び出し: `studuino.<部品の内部の名前>_<ポートの小文字>`（例 `studuino.light_sensor_a6`）。
+// - 宣言: ステージの `studuino do ... end` の中に `<部品の内部の名前> :<ポート>`（補正値は `calibration: n`）。
+// - 呼び出し: `studuino.<部品の内部の名前>`。その部品がポートの設定に 1 つだけならポートを書かず
+//   （`studuino.light_sensor`）、2 つ以上ならポートをシンボルの引数で書く（`studuino.led(:A0)`）。
+//   メソッドの名前にポートを入れない: gem で、ポートの数だけメソッドを作らずに済むようにする（#3155）。
 import {
     DC_MOTOR_CALIBRATION,
     PARTS_BY_PORT,
@@ -13,8 +15,8 @@ import {
     SERVO_CALIBRATION,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 
-/** ポートの設定を書く class の名前。 */
-const STUDUINO_CLASS_NAME = 'Studuino';
+/** ポートの設定を書くメソッドの名前（ステージの `studuino do ... end`）。 */
+const STUDUINO_DECLARATION_METHOD = 'studuino';
 
 /** 部品を呼ぶレシーバー（通常モードと同じ `studuino.`）。 */
 const STUDUINO_RECEIVER = 'studuino';
@@ -78,7 +80,7 @@ const O = STUDUINO_OPCODES;
 /**
  * 部品の呼び出しの表（予約したサーボモーターを動かす呼び出し以外）。1 行が `studuino.<部品>[.<method>]` の 1 つの形。
  * - `method`: 部品に続けて呼ぶメソッド（null なら部品そのものが値）。`=` で終わるものは代入
- *   （`studuino.dc_motor_m1.speed = 80`）
+ *   （`studuino.dc_motor(:M1).speed = 80`）
  * - `arg`: 数の引数（`{name, default}`）
  * - `fields`: そのメソッドで決まるメニューの値（`forward` → `DIRECTION: normal`）
  * - `type`: 変換器のブロックの種類
@@ -126,31 +128,26 @@ const FALLBACK_PORTS = Object.freeze({
 });
 
 /**
- * 部品を呼ぶメソッドの名前（`light_sensor` と `A6` → `light_sensor_a6`）。
+ * その種類の部品がつながっているポート（ポートの表の順）。
+ * @param {object} ports - ポート名 → 部品の内部の名前
+ * @param {string} kind - 部品の内部の名前
+ * @returns {Array<string>} ポート名
+ */
+const portsOfPart = (ports, kind) => PORT_NAMES.filter((port) => ports && ports[port] === kind);
+
+/**
+ * 部品の呼び出しの Ruby（`studuino.light_sensor` / `studuino.led(:A0)`）。その種類の部品がポートの設定に
+ * 1 つだけで、それが `port` なら、ポートを書かない。それ以外（2 つ以上・つないでいないポート）は書く。
  * @param {string} kind - 部品の内部の名前
  * @param {string} port - ポート名
- * @returns {string} メソッドの名前
+ * @param {?object} ports - ポートの設定（ポート名 → 部品）。分からなければ null（いつもポートを書く）
+ * @returns {string} Ruby
  */
-const partMethodName = (kind, port) => `${kind}_${String(port).toLowerCase()}`;
-
-const PART_BY_METHOD = new Map();
-PART_KINDS.forEach((kind) => {
-    PORT_NAMES.forEach((port) => PART_BY_METHOD.set(partMethodName(kind, port), { kind, port }));
-});
-
-/**
- * メソッドの名前を部品とポートに分ける（`light_sensor_a6` → `{kind: 'light_sensor', port: 'A6'}`）。
- * ポートに合わない組み合わせ（`led_a6`）も分ける（合うかは `isPartAllowedAtPort`）。
- * @param {string} name - メソッドの名前
- * @returns {?{kind: string, port: string}} 部品とポート。部品の呼び出しでなければ null
- */
-const parsePartMethodName = (name) => PART_BY_METHOD.get(name) || null;
-
-/**
- * 部品の呼び出しになりうるメソッドの名前の一覧（変換器が登録する）。
- * @returns {Array<string>} メソッドの名前
- */
-const allPartMethodNames = () => [...PART_BY_METHOD.keys()];
+const partCallCode = (kind, port, ports) => {
+    const connected = ports ? portsOfPart(ports, kind) : [];
+    const omit = connected.length === 1 && connected[0] === port;
+    return omit ? `${STUDUINO_RECEIVER}.${kind}` : `${STUDUINO_RECEIVER}.${kind}(:${port})`;
+};
 
 /**
  * ポートにその部品をつなげるか（docs の「ポートごとに選べる部品」）。
@@ -162,14 +159,14 @@ const isPartAllowedAtPort = (kind, port) =>
     Object.prototype.hasOwnProperty.call(PARTS_BY_PORT, port) && PARTS_BY_PORT[port].includes(kind);
 
 /**
- * ポートの設定から `class Studuino ... end` を作る。ポートの表の順に 1 行ずつ書き、
- * はじめの値の補正値は書かない。
+ * ポートの設定から `studuino do ... end` を作る。ポートの表の順に 1 行ずつ書き、
+ * はじめの値の補正値は書かない。部品が 1 つも無ければ中が空のブロック。
  * @param {object} settings - ポートの設定（normalizeSettings したもの）
  * @param {string} indent - 字下げ
- * @returns {string} class の Ruby（最後に改行）
+ * @returns {string} 宣言の Ruby（最後に改行）
  */
-const studuinoClassCode = (settings, indent = '  ') => {
-    const lines = [`class ${STUDUINO_CLASS_NAME}`];
+const studuinoDeclarationCode = (settings, indent = '  ') => {
+    const lines = [`${STUDUINO_DECLARATION_METHOD} do`];
     const ports = (settings && settings.ports) || {};
     const calibration = (settings && settings.calibration) || {};
     PORT_NAMES.forEach((port) => {
@@ -188,7 +185,7 @@ const studuinoClassCode = (settings, indent = '  ') => {
 };
 
 export {
-    STUDUINO_CLASS_NAME,
+    STUDUINO_DECLARATION_METHOD,
     STUDUINO_RECEIVER,
     PART_KINDS,
     PART_CALIBRATIONS,
@@ -197,9 +194,8 @@ export {
     PART_CALLS,
     MOVE_RESERVED_SERVO_MOTORS_METHOD,
     FALLBACK_PORTS,
-    partMethodName,
-    parsePartMethodName,
-    allPartMethodNames,
+    portsOfPart,
+    partCallCode,
     isPartAllowedAtPort,
-    studuinoClassCode,
+    studuinoDeclarationCode,
 };

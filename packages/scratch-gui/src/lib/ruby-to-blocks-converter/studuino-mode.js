@@ -1,14 +1,16 @@
-// Studuino モードの Ruby → ブロック（#2218・S3）。形の正は docs/studuino-mode/README.md の「Ruby」。
+// Studuino モードの Ruby → ブロック（#2218・S3・#3155）。形の正は docs/studuino-mode/README.md の「Ruby」。
 //
-// - `class Studuino ... end`（ステージの先頭に 1 つだけ）を読んで、ポートの設定と補正値を作る。
+// - `studuino do ... end`（ステージの先頭に 1 つだけ）を読んで、ポートの設定と補正値を作る。
 //   ブロックには出さず、ブロックを書きこむとき（applyTargetBlocks）に設定を置きかえ、
 //   Studuino モードにする。
-// - `studuino.<部品>_<ポート>` の呼び出しを部品のブロックにする。宣言していないポートの部品は
-//   エラー。class が無いコード（スプライト・通常モード）は、いまの設定を宣言とみなす。
+// - `studuino.<部品>` / `studuino.<部品>(:<ポート>)` の呼び出しを部品のブロックにする。ポートを書かないのは、
+//   その部品が 1 つだけのとき。宣言していないポートの部品はエラー。宣言の無いコード（スプライト・通常モード）は、
+//   いまの設定（通常モードは決まったポート）を宣言とみなす。
 // - Studuino モードのコードでは、通常モードの呼び出し（`studuino.action(...)` など）はエラー。
 import {
     MODE_STUDUINO,
     PORT_NAMES,
+    getActiveStuduinoSettings,
     getStuduinoSettings,
     setStuduinoSettings,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
@@ -18,13 +20,11 @@ import {
     PART_CALLS,
     PART_KINDS,
     MOVE_RESERVED_SERVO_MOTORS_METHOD,
-    STUDUINO_CLASS_NAME,
+    STUDUINO_DECLARATION_METHOD,
     STUDUINO_OPCODES,
     STUDUINO_RECEIVER,
-    allPartMethodNames,
     isPartAllowedAtPort,
-    parsePartMethodName,
-    partMethodName,
+    portsOfPart,
 } from '../studuino-ruby/studuino-ruby';
 import { messages } from './converter-errors';
 import { RubyToBlocksConverterError } from './errors';
@@ -33,10 +33,18 @@ import { nodeTypeName } from './node-walk';
 const unescapedOf = (unescaped) =>
     typeof unescaped === 'object' && unescaped !== null ? unescaped.value : unescaped;
 
-const isStuduinoClassNode = (node) =>
-    nodeTypeName(node) === 'ClassNode' &&
-    nodeTypeName(node.constantPath) === 'ConstantReadNode' &&
-    String(node.constantPath.name) === STUDUINO_CLASS_NAME;
+/**
+ * Whether a node is `studuino do ... end` (the port settings of Studuino mode).
+ * @param {object} node - A prism node.
+ * @returns {boolean} true for the declaration.
+ */
+const isStuduinoDeclarationNode = (node) =>
+    nodeTypeName(node) === 'CallNode' &&
+    !node.receiver &&
+    String(node.name) === STUDUINO_DECLARATION_METHOD &&
+    !node.arguments_ &&
+    !!node.block &&
+    nodeTypeName(node.block) === 'BlockNode';
 
 /**
  * The value of an integer literal (`90`, `-5`), or null.
@@ -63,49 +71,53 @@ const StuduinoMode = {
     },
 
     /**
-     * Read `class Studuino` of the code before converting, so that a call of a part anywhere in the
-     * code knows the declarations. Without the class, the declarations are the port settings of
-     * the project (a sprite, or a program of normal mode).
+     * Read `studuino do ... end` of the code before converting, so that a call of a part anywhere in
+     * the code knows the declarations. Without it, the declarations are the ports of the project that
+     * the blocks use (the port settings in Studuino mode, the fixed ports in normal mode).
      * @param {object} root - The ProgramNode.
      */
     _analyzeStuduino(root) {
         const runtime = this.vm && this.vm.runtime;
-        const current = getStuduinoSettings(runtime);
+        const current = getActiveStuduinoSettings(runtime);
         const statements = root && root.statements && Array.isArray(root.statements.body) ? root.statements.body : [];
-        const classNodes = statements.filter(isStuduinoClassNode);
+        const declarationNodes = statements.filter(isStuduinoDeclarationNode);
         const studuino = {
             declared: false,
-            classNode: null,
+            declarationNode: null,
             mode: current.mode,
             ports: current.ports,
             calibration: current.calibration,
         };
         this._context.studuino = studuino;
-        if (classNodes.length === 0) return;
+        if (declarationNodes.length === 0) return;
 
         const target = this._context.target;
         if (!target || !target.isStage) {
-            throw this._studuinoError(classNodes[0], 'studuinoClassOnlyInStage');
+            throw this._studuinoError(declarationNodes[0], 'studuinoDeclarationOnlyInStage');
         }
-        if (classNodes.length > 1) {
-            throw this._studuinoError(classNodes[1], 'studuinoClassDuplicated');
+        if (declarationNodes.length > 1) {
+            throw this._studuinoError(declarationNodes[1], 'studuinoDeclarationDuplicated');
         }
-        const parsed = this._parseStuduinoClass(classNodes[0]);
-        Object.assign(studuino, parsed, { declared: true, classNode: classNodes[0], mode: MODE_STUDUINO });
+        const parsed = this._parseStuduinoDeclaration(declarationNodes[0]);
+        Object.assign(studuino, parsed, {
+            declared: true,
+            declarationNode: declarationNodes[0],
+            mode: MODE_STUDUINO,
+        });
     },
 
     /**
-     * The port settings that `class Studuino` declares.
-     * @param {object} node - The ClassNode.
+     * The port settings that `studuino do ... end` declares.
+     * @param {object} node - The CallNode of the declaration.
      * @returns {{ports: object, calibration: object}} The ports and the calibration.
      */
-    _parseStuduinoClass(node) {
-        if (node.superclass) {
+    _parseStuduinoDeclaration(node) {
+        if (node.block.parameters) {
             throw this._studuinoError(node, 'studuinoWrongDeclaration', {
                 SOURCE: this._firstLineSource(node),
             });
         }
-        const body = node.body;
+        const body = node.block.body;
         if (body && nodeTypeName(body) !== 'StatementsNode') {
             throw this._studuinoError(node, 'studuinoWrongDeclaration', { SOURCE: this._firstLineSource(node) });
         }
@@ -173,22 +185,22 @@ const StuduinoMode = {
     },
 
     /**
-     * `class Studuino` makes no blocks: it was read by `_analyzeStuduino`. A `class Studuino` that
-     * it did not read (inside another class or a block) is an error.
-     * @param {object} node - The ClassNode.
-     * @returns {?Array} An empty list for the class that was read, or null for another class.
+     * `studuino do ... end` makes no blocks: it was read by `_analyzeStuduino`. A declaration that
+     * it did not read (inside a class, a method or a block) is an error.
+     * @param {object} node - The CallNode.
+     * @returns {?Array} An empty list for the declaration that was read, or null for another call.
      */
-    _visitStuduinoClass(node) {
-        if (!isStuduinoClassNode(node)) return null;
+    _visitStuduinoDeclaration(node) {
+        if (!isStuduinoDeclarationNode(node)) return null;
         const studuino = this._context.studuino;
-        if (!studuino || studuino.classNode !== node) {
-            throw this._studuinoError(node, 'studuinoClassNotAtTop');
+        if (!studuino || studuino.declarationNode !== node) {
+            throw this._studuinoError(node, 'studuinoDeclarationNotAtTop');
         }
         return [];
     },
 
     /**
-     * Whether the code is a program of Studuino mode: it has `class Studuino`, or the project is
+     * Whether the code is a program of Studuino mode: it has `studuino do ... end`, or the project is
      * in Studuino mode.
      * @returns {boolean} true in Studuino mode.
      */
@@ -198,8 +210,8 @@ const StuduinoMode = {
     },
 
     /**
-     * Write the port settings that `class Studuino` declared into the project (from
-     * applyTargetBlocks). Without the class, the settings are left as they are.
+     * Write the port settings that `studuino do ... end` declared into the project (from
+     * applyTargetBlocks). Without the declaration, the settings are left as they are.
      */
     _applyStuduinoSettings() {
         const studuino = this._context.studuino;
@@ -236,6 +248,14 @@ const putMenu = (converter, block, name, value) => {
 };
 
 /**
+ * The Ruby of a call of a part (`studuino.led(:A0)`), for the messages.
+ * @param {string} kind - The part.
+ * @param {string} port - The port.
+ * @returns {string} The Ruby.
+ */
+const callSource = (kind, port) => `${STUDUINO_RECEIVER}.${kind}(:${port})`;
+
+/**
  * Check that a part is declared at a port, or throw the error of the conversion.
  * @param {object} converter - The converter.
  * @param {object} node - The node of the call.
@@ -243,6 +263,9 @@ const putMenu = (converter, block, name, value) => {
  * @param {string} port - The port.
  */
 const checkDeclared = (converter, node, kind, port) => {
+    if (!PORT_NAMES.includes(port)) {
+        throw converter._studuinoError(node, 'studuinoUnknownPort', { PORT: port });
+    }
     if (!isPartAllowedAtPort(kind, port)) {
         throw converter._studuinoError(node, 'studuinoPartNotForPort', { PART: kind, PORT: port });
     }
@@ -250,7 +273,7 @@ const checkDeclared = (converter, node, kind, port) => {
     const ports = (studuino && studuino.ports) || {};
     if (ports[port] !== kind) {
         throw converter._studuinoError(node, 'studuinoPartNotDeclared', {
-            SOURCE: `${STUDUINO_RECEIVER}.${partMethodName(kind, port)}`,
+            SOURCE: converter._truncateSource(converter._getSource(node)),
             PART: kind,
             PORT: port,
             DECLARATION: `${kind} :${port}`,
@@ -259,7 +282,46 @@ const checkDeclared = (converter, node, kind, port) => {
 };
 
 /**
- * Change the text of the Ruby expression block of the receiver (`studuino` → `studuino.led_a0`),
+ * The port of a call of a part: the symbol argument (`studuino.led(:A0)`), or the only port of the part
+ * (`studuino.light_sensor`). Throws the error of the conversion when the port is not clear.
+ * @param {object} converter - The converter.
+ * @param {object} node - The node of the call.
+ * @param {string} kind - The part.
+ * @param {Array} args - The arguments of the call (none or one).
+ * @returns {string} The port.
+ */
+const portOfCall = (converter, node, kind, args) => {
+    const studuino = converter._context.studuino;
+    const ports = (studuino && studuino.ports) || {};
+    const connected = portsOfPart(ports, kind);
+    if (args.length === 1) {
+        if (!converter._isSymbol(args[0])) {
+            throw converter._studuinoError(node, 'studuinoPortNotSymbol', {
+                SOURCE: converter._truncateSource(converter._getSource(node)),
+                EXAMPLE: callSource(kind, connected[0] || 'A0'),
+            });
+        }
+        const port = String(args[0].value);
+        checkDeclared(converter, node, kind, port);
+        return port;
+    }
+    if (connected.length === 1) return connected[0];
+    if (connected.length === 0) {
+        throw converter._studuinoError(node, 'studuinoPartNotConnected', {
+            SOURCE: converter._truncateSource(converter._getSource(node)),
+            PART: kind,
+        });
+    }
+    throw converter._studuinoError(node, 'studuinoPortNeeded', {
+        SOURCE: converter._truncateSource(converter._getSource(node)),
+        PART: kind,
+        PORTS: connected.join(', '),
+        EXAMPLE: callSource(kind, connected[0]),
+    });
+};
+
+/**
+ * Change the text of the Ruby expression block of the receiver (`studuino` → `studuino.led(:A0)`),
  * so that the method after it (`.on`) finds the part by the receiver name.
  * @param {object} converter - The converter.
  * @param {object} receiver - The Ruby expression block of `studuino`.
@@ -279,27 +341,28 @@ const renameExpression = (converter, receiver, text) => {
 const registerStuduinoParts = (converter) => {
     const valueCalls = new Map(PART_CALLS.filter((c) => !c.method).map((c) => [c.kind, c]));
 
-    // `studuino.<part>_<port>`: a sensor is a value block; another part is the receiver of a method
-    allPartMethodNames().forEach((name) => {
-        const { kind, port } = parsePartMethodName(name);
-        converter.registerOnSend(STUDUINO_RECEIVER, name, 0, (params) => {
-            const { receiver, node } = params;
-            checkDeclared(converter, node, kind, port);
-            const valueCall = valueCalls.get(kind);
-            if (valueCall) {
-                const block = converter.changeRubyExpressionBlock(receiver, valueCall.opcode, valueCall.type);
-                putMenu(converter, block, 'PORT', port);
-                return block;
-            }
-            return renameExpression(converter, receiver, `${STUDUINO_RECEIVER}.${name}`);
+    // `studuino.<part>` / `studuino.<part>(:<port>)`: a sensor is a value block; another part is the
+    // receiver of a method, named with its port (`studuino.led(:A0)`) whether the port was written or not
+    PART_KINDS.forEach((kind) => {
+        [0, 1].forEach((numArgs) => {
+            converter.registerOnSend(STUDUINO_RECEIVER, kind, numArgs, (params) => {
+                const { receiver, node, args } = params;
+                const port = portOfCall(converter, node, kind, args);
+                const valueCall = valueCalls.get(kind);
+                if (valueCall) {
+                    const block = converter.changeRubyExpressionBlock(receiver, valueCall.opcode, valueCall.type);
+                    putMenu(converter, block, 'PORT', port);
+                    return block;
+                }
+                return renameExpression(converter, receiver, callSource(kind, port));
+            });
         });
     });
 
-    // `studuino.<part>_<port>.<method>`
+    // `studuino.<part>(:<port>).<method>`
     PART_CALLS.filter((c) => c.method).forEach((call) => {
         PORT_NAMES.filter((port) => isPartAllowedAtPort(call.kind, port)).forEach((port) => {
-            const receiverName = `${STUDUINO_RECEIVER}.${partMethodName(call.kind, port)}`;
-            converter.registerOnSend(receiverName, call.method, call.arg ? 1 : 0, (params) => {
+            converter.registerOnSend(callSource(call.kind, port), call.method, call.arg ? 1 : 0, (params) => {
                 const { receiver, args } = params;
                 if (call.arg && !converter.isNumberOrBlock(args[0])) return null;
                 const block = converter.changeRubyExpressionBlock(receiver, call.opcode, call.type || 'statement');
@@ -333,4 +396,4 @@ const registerStuduinoParts = (converter) => {
     });
 };
 
-export { StuduinoMode as default, registerStuduinoParts, isStuduinoClassNode };
+export { StuduinoMode as default, registerStuduinoParts, isStuduinoDeclarationNode };

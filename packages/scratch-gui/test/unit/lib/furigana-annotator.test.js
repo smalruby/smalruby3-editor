@@ -1311,15 +1311,23 @@ describe('FuriganaAnnotator', () => {
         test('receiver → アーテックロボ', () => {
             expect(labelsAt(annotate(`${receiver}.action("forward")`), 1)).toContain('アーテックロボ');
         });
-        // Studuino mode (#2218)
-        test('.light_sensor_a6 → 光センサー(A6)', () => {
-            expect(labelsAt(annotate(`${receiver}.light_sensor_a6`), 1)).toContain('光センサー(A6)');
+        // Studuino mode (#3155): the part as written, with the port only when it is written
+        test('.light_sensor → 光センサー', () => {
+            expect(labelsAt(annotate(`${receiver}.light_sensor`), 1)).toContain('光センサー');
+        });
+        test('.led(:A0).on → LED(A0)', () => {
+            expect(labelsAt(annotate(`${receiver}.led(:A0).on`), 1)).toContain('LED(A0)');
         });
         // 赤外線の部品は教科書の名前にそろえる（#2802）
-        test('.ir_photoreflector_a4 → 赤外線センサー（フォトリフレクタ）(A4)', () => {
-            expect(labelsAt(annotate(`${receiver}.ir_photoreflector_a4`), 1)).toContain(
+        test('.ir_photoreflector(:A4) → 赤外線センサー（フォトリフレクタ）(A4)', () => {
+            expect(labelsAt(annotate(`${receiver}.ir_photoreflector(:A4)`), 1)).toContain(
                 '赤外線センサー（フォトリフレクタ）(A4)',
             );
+        });
+        test('.led("left", true) stays the LED of normal mode', () => {
+            const labels = labelsAt(annotate(`${receiver}.led("left", true)`), 1);
+            expect(labels).toContain('LED設定');
+            expect(labels).not.toContain('LED');
         });
         // #2352
         test('.move_reserved_servo_motors(1) → 予約したサーボモーターを動かす', () => {
