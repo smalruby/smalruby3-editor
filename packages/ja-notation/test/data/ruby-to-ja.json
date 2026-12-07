@@ -2,6 +2,20 @@
     "about": "rubyToJa(ruby, {parse, ...table}): the Japanese in the standard form (written also when there are errors) and the errors (on Ruby lines). The Ruby is parsed with prism. \"none\" is no table of a Ruby system.",
     "cases": [
         {
+            "title": "a parameter that starts with _ and a capital is the parameter in capitals",
+            "table": "none",
+            "ruby": "def goukei(_Data, n)\n  s = 0\n  _Data[0] += n\n  return _Data[0] + s\nend\nx = goukei([1, 2], 2)",
+            "ja": "関数 goukei(Data, n):\n    s = 0\n    Data[0] += n\n    Data[0] + s を返す\nx = goukei([1, 2], 2)",
+            "errors": []
+        },
+        {
+            "title": "a local variable that starts with _ and a capital outside a function keeps its name",
+            "table": "none",
+            "ruby": "def f(a)\n  return a\nend\n_A = 1\nx = f(_A)",
+            "ja": "関数 f(a):\n    a を返す\n_A = 1\nx = f(_A)",
+            "errors": []
+        },
+        {
             "title": "the quotient of a negative number keeps the sign on its left",
             "table": "none",
             "ruby": "b = (-7 / 2).to_i",

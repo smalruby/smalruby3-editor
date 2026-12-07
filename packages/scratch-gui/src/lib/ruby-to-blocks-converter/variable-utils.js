@@ -54,13 +54,17 @@ const messages = defineMessages({
  * @mixes RubyToBlocksConverter
  */
 const VariableUtils = {
-    // Helper function to convert argument names to snake_case lowercase
+    // Helper function to convert argument names to snake_case lowercase. A name that starts with
+    // `_` and a capital letter keeps its case: it is how the Japanese mode writes a parameter in
+    // capitals (`関数 goukei(Data):` is `def goukei(_Data)`, ja-notation), and it comes back (issue #2663).
     _toSnakeCaseLowercase(name) {
+        const escaped = name
+            // Replace ASCII non-alphanumeric characters (except underscores) with underscore.
+            // Unicode characters (Japanese kana/kanji, etc.) are preserved as-is.
+            .replace(/[^a-zA-Z0-9_\u0100-\uFFFF]+/g, '_');
+        if (/^_[A-Z]/.test(escaped)) return escaped;
         return (
-            name
-                // Replace ASCII non-alphanumeric characters (except underscores) with underscore.
-                // Unicode characters (Japanese kana/kanji, etc.) are preserved as-is.
-                .replace(/[^a-zA-Z0-9_\u0100-\uFFFF]+/g, '_')
+            escaped
                 // Convert camelCase to snake_case: insert underscore before uppercase letters
                 .replace(/([a-z])([A-Z])/g, '$1_$2')
                 // Convert to lowercase
