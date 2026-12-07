@@ -86,7 +86,8 @@ describe('describeFocus / findFocusTarget (#3220)', () => {
 
         // Shown again with the panel closed: the bell is there.
         const again = makeRoot('<button data-testid="classroom-notifications-button">bell</button>');
-        expect(findFocusTarget(again, describeFocus(root, root.querySelector('button')))).toBe(again.firstChild);
+        const item = root.querySelector('[data-testid="classroom-notification-item-n1"]');
+        expect(findFocusTarget(again, describeFocus(root, item))).toBe(again.firstChild);
     });
 
     test('a disabled element is not focused again', () => {
