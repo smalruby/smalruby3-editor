@@ -554,6 +554,13 @@ Google または Microsoft アカウントでサインインする画面。先�
 - CSS と簡単な要素で描く（画像やスクリーンショットは使わない）。生徒の画面の顔やパネルの見た目が変わったら `class-ai-student-preview.jsx` を合わせる
 - 幅 1100px 未満の画面では出さない（フォームの説明文だけで足りる）
 
+**色と文字の大きさ**（`class-ai-settings.css`。値はどれもトークン・[`../design-system/tokens.md`](../design-system/tokens.md)）:
+
+- AI の欄であることは、欄の枠と条件の確認の囲みの紫（`$color-ai-border` / `$color-ai-background`。「AI に相談」と同じ紫）で示す。
+- 先生が選ぶ・押すもの（選んだサービスのボタン・スイッチのオン・フォーカスの輪）と文字リンク（「生徒が開くページを変える」「試す」「詳しく」・規約へのリンク）は、クラス管理の主の色の青（`$color-action`）。紫はヘッダーと AI の印だけにする。
+- スイッチのオフは、デザインシステムのスイッチと同じく白いトラックに補助の文字の色の枠とつまみ（`$color-surface` / `$color-text-muted`）。
+- 文字は、行の名前・サービスのボタン・確認のチェックが `$font-size-dialog`（13.6px）、説明・条件・リンク・「未保存」の印が `$font-size-small`（12px。［保存］の左の注意書きと同じ）、欄の見出しが `$font-size-medium`（14px）。
+
 ![生成AI を使わない・ルビティーがオフのとき](screenshots/0231-class-ai-settings-service.png)
 
 ![Gemini とルビティーの両方を確認したとき（未保存・［保存］の行は下に留まる）](screenshots/0230-class-ai-settings-confirm.png)

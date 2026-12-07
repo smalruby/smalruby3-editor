@@ -53,6 +53,40 @@ describe('design-system parts', () => {
     });
 });
 
+// The class AI settings (#3242) take every font size and color from tokens, and text links are the action blue.
+describe('class AI settings', () => {
+    const css = fs
+        .readFileSync(path.resolve(__dirname, '../../../src/components/classroom-modal/class-ai-settings.css'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
+    const ruleOf = (selector) => {
+        const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rule = css.match(new RegExp(`\\n\\s*\\n${escaped} \\{([^}]*)\\}`));
+        expect(rule).not.toBeNull();
+        return rule[1];
+    };
+
+    test('has no hard-coded font size', () => {
+        expect(css).not.toMatch(/font-size:\s*[\d.]/);
+    });
+
+    test('has no hard-coded color', () => {
+        expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|hsla?\(|rgba?\(|\bwhite\b(?!-)/i);
+    });
+
+    test.each(['.links a', '.link-button', '.try-link'])('%s is a text link in $color-action', (selector) => {
+        expect(ruleOf(selector)).toMatch(/\bcolor: \$color-action;/);
+    });
+
+    test('the selected service and the switch that is on use the classroom action blue', () => {
+        expect(ruleOf('.service-selected')).toMatch(/background: \$color-action;/);
+        expect(ruleOf('.toggle-input:checked + .toggle-track')).toMatch(/background: \$color-action;/);
+    });
+
+    test('the unsaved badge is as large as the warning beside Save', () => {
+        expect(ruleOf('.unsaved')).toMatch(/font-size: \$font-size-small;/);
+    });
+});
+
 // The clickable warning beside the disabled Save button (#3224) takes its color and size from tokens.
 describe('clickable warning (class settings save hint)', () => {
     test('uses $color-confirm-text and $font-size-small, not hard-coded values', () => {
