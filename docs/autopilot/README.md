@@ -314,6 +314,12 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
   なりすませる。`isAutopilotBot` は、種類が Bot であること（REST の `type`・GraphQL の `__typename`）を必須にし、
   数値の id（REST の `user.id`・GraphQL の `databaseId`）が分かるときは Bot の id でも比べる。CI（`github-actions[bot]`）も
   同じく種類が Bot のものだけ（`isCiBot`）。
+- **どの Bot を信じるか**: 既定は `smalruby3-editor-bot[bot]`。daemon は起動のとき（Project 情報を取れたあと）に
+  Bot の設定（`bin/bot-token --bot-email`。`~/.config/smalruby-bot/config` の `APP_SLUG`）から login と数値の id を引いて
+  決め直す（`resolveAutopilotBotIdentity` → `phases.js` の `setAutopilotBot`）。それまでの値（env か既定）と食い違えば
+  daemon のログに 1 行出し、Bot の設定のほうを使う。Bot の設定を読めなければ、それまでの値のまま。
+  worker には env の `AUTOPILOT_BOT_LOGIN`・`AUTOPILOT_BOT_ID` で渡し（runner が入れる）、`bin/author-permissions` と
+  プロンプトの `node -e` も同じ Bot を信じる。App の slug が違うリポジトリで動かしても、Bot の目印が信用されないことは起きない。
   `author_association` は使わない（人間も org の公開のメンバーでないと `NONE` になる）。協力の開発者も、権限が `read` なら信用しない。
 - **権限の問い合わせ**: `GET /repos/{owner}/{repo}/collaborators/{login}/permission`（`project.js` の `resolvePermissions`）。
   login ごとに daemon のメモリに 1 時間覚え（失敗は 5 分）、同じ人に何度も問わない。取れなかった人は信用しない。

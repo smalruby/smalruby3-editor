@@ -118,6 +118,7 @@ const {
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
+    getAutopilotBot, setAutopilotBot, botIdentityMismatchLine,
 } = require('./phases');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -808,6 +809,34 @@ async function bootProjectInfo(cfg, state, log, deps = {}) {
         state.booting = false;
         return;
     }
+}
+
+/**
+ * 目印を信じる Bot を、Bot の設定（`bin/bot-token --bot-email`）から決め直す（#2911）。起動の Project 情報の
+ * 取得のあと（Bot のトークンが取れてから）に 1 回だけ呼ぶ。いまの値（env か既定）と食い違えばログに 1 行出し、
+ * Bot の設定のほうを使う（目印を書くのはその Bot なので）。読めなければ、いまの値のままにしてログに 1 行出す。
+ * @param {function} log
+ * @param {object} [deps] { botIdentity }（テスト用）
+ * @returns {Promise<{login:string, id:(number|null)}>} 決めた Bot
+ */
+async function resolveAutopilotBotIdentity(log, deps = {}) {
+    const read = deps.botIdentity || project.botIdentity;
+    const current = getAutopilotBot();
+    let actual = null;
+    try {
+        actual = await read();
+    } catch (e) {
+        log(`bot: Bot の設定から login を引けない — ${current.login} のまま（${sanitizeForSurface(e.message || String(e), 200)}）`);
+        return current;
+    }
+    if (!actual) {
+        log(`bot: Bot の設定（bin/bot-token --bot-email）を読めない — ${current.login} のまま`);
+        return current;
+    }
+    const line = botIdentityMismatchLine(current, actual);
+    if (line) log(line);
+    setAutopilotBot(actual);
+    return getAutopilotBot();
 }
 
 /**
@@ -3824,6 +3853,8 @@ async function main(opts = {}) {
     }));
     // Bot のトークンが取れなければ、ここで取れるようになるまで待つ（定期の再試行・#1510）
     await bootProjectInfo(cfg, state, log, { once: !!opts.once });
+    // 目印を信じる Bot を Bot の設定から決める（#2911。Bot のトークンが取れてから）
+    await resolveAutopilotBotIdentity(log);
     log(`daemon up: project #${cfg.project}, assignee ${cfg.assignee || '(all)'}, concurrency ${cfg.concurrency}, interval ${cfg.intervalMs}ms, pid ${process.pid} (${pidFilePath()})`);
     // 俯瞰ボードは起動時に 1 度だけ即時取得する。以降は専用タイマーを持たず、
     // 各 poll/tick の直後（下の refreshBoard）と、モニタの「🔄 更新」ボタン
@@ -3862,7 +3893,7 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
