@@ -87,6 +87,10 @@ const MyBlocksConverter = {
                 block.comment = converter._createComment(commentText, block.id);
             }
 
+            // The node of the call, so that a call that cannot be written into Studuino (a recursive call, a
+            // string to an argument) is an error at its line (#3162, studuino-mode.js)
+            converter._context.procedureCallNodes[block.id] = converter._context.currentNode;
+
             if (Object.prototype.hasOwnProperty.call(converter._context.procedureCallBlocks, procedure.id)) {
                 converter._context.procedureCallBlocks[procedure.id].push(block.id);
             } else {
