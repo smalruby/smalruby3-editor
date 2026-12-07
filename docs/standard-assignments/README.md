@@ -72,7 +72,7 @@ assignments/
 
 `series.json` は `id` / `version` / `title` / `description` / `hours`（単元の時間数）/ `assignments`（課題の ID の並び）/ `files`（評価規準など。無ければ空の配列）を持つ。
 
-クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、これらの JSON を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。
+クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、これらの JSON を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
 
 ## 公開のしかた
 

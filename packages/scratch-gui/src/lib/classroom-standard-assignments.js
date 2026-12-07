@@ -284,3 +284,104 @@ export const buildStandardCreations = async ({ index, ids, baseUrl, messages, co
         number: ordered[i].item.number,
     }));
 };
+
+// ---- 先生用の資料と新しい版の知らせ（#3037） ----
+
+/**
+ * 標準課題の版（`x.y.z`）を数として比べる。
+ * @param {string} a - 版
+ * @param {string} b - 版
+ * @returns {number} a が古ければ負、同じなら 0、新しければ正
+ */
+export const compareStandardVersions = (a, b) => {
+    const pa = String(a || '').split('.');
+    const pb = String(b || '').split('.');
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const diff = (parseInt(pa[i], 10) || 0) - (parseInt(pb[i], 10) || 0);
+        if (diff !== 0) return diff;
+    }
+    return 0;
+};
+
+/**
+ * 作った課題に残した版より新しい版が index.json にあれば、その版。
+ * @param {?object} standardSource - 課題の `standardSource`
+ * @param {?object} index - index.json
+ * @returns {?string} 新しい版。無ければ null
+ */
+export const newerStandardVersion = (standardSource, index) => {
+    if (!standardSource || !standardSource.id) return null;
+    for (const series of filterSeriesBySchool(index, 'all')) {
+        const item = (series.assignments || []).find((a) => a.id === standardSource.id);
+        if (item) {
+            return compareStandardVersions(item.version, standardSource.version) > 0 ? item.version : null;
+        }
+    }
+    return null;
+};
+
+/**
+ * 先生用の資料（生徒に見せないもの）。課題の内容には入れず、先生の画面だけが出す。
+ * @param {?object} assignment - assignment.json
+ * @returns {Array<object>} 資料
+ */
+export const standardTeacherFiles = (assignment) =>
+    standardFilesFor(assignment, 'all').filter((f) => f.audience !== 'student');
+
+const lessonsText = (lessons) =>
+    (Array.isArray(lessons) ? lessons : [])
+        .map((l) => {
+            const parts = [...(l.lessons || []), ...(l.challenges || [])];
+            return `${l.course}: ${parts.join(', ')}`;
+        })
+        .join(' / ');
+
+// 違いを見る部分と、その文にするしかた（課題の内容に入るもの）。
+const DIFF_FIELDS = [
+    ['title', (a) => String(a.title || '')],
+    ['goal', (a) => String(a.goal || '')],
+    ['lessons', (a) => lessonsText(a.lessons)],
+    ['project', (a) => String((a.submit && a.submit.project) || '')],
+    ['starter', (a) => String(a.starter || '')],
+    [
+        'files',
+        (a) =>
+            standardFilesFor(a, 'all')
+                .map((f) => f.file)
+                .join(', '),
+    ],
+];
+
+/**
+ * 2 つの版の assignment.json の違い（［違いを見る］）。
+ * @param {object} before - いまの版
+ * @param {object} after - 新しい版
+ * @returns {Array<{key: string, before: string, after: string}>} 変わった部分（変わっていなければ空）
+ */
+export const standardAssignmentDiff = (before, after) =>
+    DIFF_FIELDS.map(([key, text]) => ({ key, before: text(before || {}), after: text(after || {}) })).filter(
+        (d) => d.before !== d.after,
+    );
+
+/**
+ * ［新しい版の内容にする］: ページ 1 の文を新しい版の文にする。ページ 1 の画像とほかのページは残す
+ * （先生が足したものは消さない）。
+ * @param {Array<object>} pages - 編集中のページ
+ * @param {{pages: Array<{text: string}>}} content - standardAssignmentContent
+ * @returns {Array<object>} 新しいページ
+ */
+export const pagesWithStandardContent = (pages, content) => {
+    const text = content.pages[0].text;
+    if (!pages || pages.length === 0) return [{ text }];
+    return pages.map((page, i) => (i === 0 ? { ...page, text } : page));
+};
+
+/**
+ * @param {?object} a - standardSource
+ * @param {?object} b - standardSource
+ * @returns {boolean} 同じ標準課題の同じ版（どちらも無いときも同じ）
+ */
+export const sameStandardSource = (a, b) => {
+    if (!a || !b) return !a && !b;
+    return a.id === b.id && a.version === b.version;
+};

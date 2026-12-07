@@ -253,6 +253,7 @@ src/containers/*
 !src/containers/use-overall-grade-settings.js
 !src/containers/use-grading-rubric.js
 !src/containers/use-teacher-groups.js
+!src/containers/use-standard-source.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
@@ -312,6 +313,7 @@ src/lib/*
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
 !src/lib/classroom-standard-assignments.js
+!src/lib/classroom-standard-messages.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
 !src/lib/classroom-lesson-description.js
@@ -735,6 +737,8 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-create.test.js
 !test/unit/containers/use-teacher-groups-update.test.js
 !test/unit/containers/use-teacher-groups-standard.test.js
+!test/unit/containers/use-teacher-assignment-standard.test.js
+!test/unit/components/teacher-assignment-editor-standard.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js

@@ -42,8 +42,16 @@ import {
     lessonDraftFromSaved,
     validateLessonDraft,
 } from '../lib/classroom-lesson-settings.js';
-import { findCourse } from '../lib/lessons/courses.js';
+import {
+    pagesWithStandardContent,
+    sameStandardSource,
+    standardAssignmentContent,
+    standardAssignmentDiff,
+} from '../lib/classroom-standard-assignments.js';
+import { standardTextMessages } from '../lib/classroom-standard-messages.js';
+import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
+import useStandardSource from './use-standard-source.js';
 
 const STARTER_DESCRIBE_IDLE = Object.freeze({ status: 'idle', message: '' });
 
@@ -88,6 +96,12 @@ const messages = defineMessages({
         defaultMessage: 'The starter project could not be read. Choose the starter again and try again.',
         description: 'Assignment editor: reading the starter to draft the description failed (#2517)',
         id: 'gui.classroom.assignmentEditor.starterDescribeReadFailed',
+    },
+    standardLoadFailed: {
+        defaultMessage: 'Could not load the new version of the standard assignment. Try again later.',
+        description:
+            'Assignment editor error: the new version of the standard assignment could not be loaded (#3037)',
+        id: 'gui.classroom.assignmentEditor.standardLoadFailed',
     },
     templateOverwriteConfirm: {
         defaultMessage: 'Replace the current pages with the template?',
@@ -152,6 +166,17 @@ const useTeacherAssignment = ({
     // does not know — is kept by omitting it).
     const [lessonDraft, setLessonDraft] = useState(null);
     const [savedLesson, setSavedLesson] = useState(null);
+    // The standard assignment it comes from (#3037): the stored `{id, version}` and
+    // the one the editor holds (another version after［新しい版の内容にする］, until
+    // ［課題を保存］stores it). The new version is put in only when the teacher asks.
+    const [standardSource, setStandardSource] = useState(null);
+    const [savedStandardSource, setSavedStandardSource] = useState(null);
+    // ［違いを見る］: null (closed) | {status: 'loading' | 'ready' | 'failed', version, items}
+    const [standardDiff, setStandardDiff] = useState(null);
+    // What［新しい版の内容にする］put in (not saved yet), for the note:
+    // null | {version, starter} (starter: the new version's starter replaced the editor's).
+    const [standardApplied, setStandardApplied] = useState(null);
+    const standardInfo = useStandardSource(standardSource);
     // The pages and the starter as loaded (or last saved), so the ✕ of the
     // detail can tell whether leaving loses a change (#2089 N3).
     const [savedPages, setSavedPages] = useState([]);
@@ -225,6 +250,10 @@ const useTeacherAssignment = ({
             setPeerView(normalizePeerView(data.peerView));
             setSavedPeerView(normalizePeerView(data.peerView));
             setSavedLesson(data.lesson || null);
+            setSavedStandardSource(data.standardSource || null);
+            setStandardSource(data.standardSource || null);
+            setStandardDiff(null);
+            setStandardApplied(null);
             // Challenges the course no longer has are left out (#1765 FYI2).
             let draft = lessonDraftFromSaved(data.lesson || null, data.lesson && findCourse(data.lesson.courseId));
             // ［＋ 作成 ▾］→「レッスン」(#1780): the new assignment starts with the
@@ -303,7 +332,103 @@ const useTeacherAssignment = ({
         meshGroupLimit,
         savedMeshGroupLimit: storedMeshGroupLimit,
         lessonChanged: lessonChanges(lessonDraft, savedLesson).any,
+        standardSourceChanged: !sameStandardSource(standardSource, savedStandardSource),
     });
+
+    const { newerVersion: standardNewerVersion, loadVersion: loadStandardVersion } = standardInfo;
+
+    /** ［違いを見る］: opens (reads the new version) or closes the list of differences. */
+    const handleToggleStandardDiff = useCallback(async () => {
+        if (standardDiff || !standardNewerVersion || !standardInfo.assignment) {
+            setStandardDiff(null);
+            return;
+        }
+        const version = standardNewerVersion;
+        const current = standardInfo.assignment;
+        setStandardDiff({ status: 'loading', version, items: [] });
+        try {
+            const next = await loadStandardVersion(version);
+            setStandardDiff((d) =>
+                d && d.version === version
+                    ? { status: 'ready', version, items: standardAssignmentDiff(current, next) }
+                    : d,
+            );
+        } catch {
+            setStandardDiff((d) => (d && d.version === version ? { status: 'failed', version, items: [] } : d));
+        }
+    }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion]);
+
+    /**
+     * ［新しい版の内容にする］: page 1, the lesson, the starter (when the new version has one)
+     * and the kept version become those of the new version in the editor. Nothing is saved:
+     * the teacher reads it and saves with［課題を保存］. A version without a starter leaves
+     * the editor's starter as it is (the teacher may have put it in).
+     */
+    const handleApplyStandardVersion = useCallback(async () => {
+        if (!standardNewerVersion) return;
+        const version = standardNewerVersion;
+        try {
+            const next = await loadStandardVersion(version);
+            const content = standardAssignmentContent(next, {
+                baseUrl: standardInfo.baseUrl,
+                messages: standardTextMessages(intl),
+                courses: COURSES,
+            });
+            // Read the starter before changing anything, so a failure changes nothing.
+            let starterFile = null;
+            if (content.starterUrl) {
+                const response = await fetch(content.starterUrl);
+                if (!response.ok) throw new Error(`Failed to load ${content.starterUrl}`);
+                const blob = await response.blob();
+                starterFile = { blob, name: String(next.starter).split('/').pop() };
+            }
+            setEditorPages((pages) => pagesWithStandardContent(pages, content));
+            setLessonDraft(
+                content.lesson ? lessonDraftFromSaved(content.lesson, findCourse(content.lesson.courseId)) : null,
+            );
+            if (starterFile) {
+                setStarterMode('new');
+                setStarterSource({ source: 'file', blob: starterFile.blob, name: starterFile.name });
+                dropStarterDescribeRun();
+            }
+            setStandardSource(content.standardSource);
+            setStandardApplied({ version, starter: !!starterFile });
+            setStandardDiff(null);
+        } catch {
+            showError(intl.formatMessage(messages.standardLoadFailed));
+        }
+    }, [standardNewerVersion, loadStandardVersion, standardInfo.baseUrl, intl, showError, dropStarterDescribeRun]);
+
+    const standard = useMemo(
+        () =>
+            standardSource
+                ? {
+                      source: standardSource,
+                      savedSource: savedStandardSource,
+                      status: standardInfo.status,
+                      assignment: standardInfo.assignment,
+                      baseUrl: standardInfo.baseUrl,
+                      newerVersion: standardNewerVersion,
+                      appliedVersion: standardApplied ? standardApplied.version : null,
+                      appliedStarter: !!(standardApplied && standardApplied.starter),
+                      diff: standardDiff,
+                      onToggleDiff: handleToggleStandardDiff,
+                      onApplyNewVersion: handleApplyStandardVersion,
+                  }
+                : null,
+        [
+            standardSource,
+            savedStandardSource,
+            standardInfo.status,
+            standardInfo.assignment,
+            standardInfo.baseUrl,
+            standardNewerVersion,
+            standardApplied,
+            standardDiff,
+            handleToggleStandardDiff,
+            handleApplyStandardVersion,
+        ],
+    );
 
     const handleAddPage = useCallback(() => {
         setEditorPages((pages) => (pages.length >= MAX_ASSIGNMENT_PAGES ? pages : [...pages, { text: '' }]));
@@ -612,6 +737,8 @@ const useTeacherAssignment = ({
 
             const payload = buildAssignmentPayload(editorPages, starterMode, peerView);
             if (lessonChanged) payload.lesson = buildLessonPayload(lessonDraft);
+            const standardChanged = !sameStandardSource(standardSource, savedStandardSource);
+            if (standardChanged) payload.standardSource = standardSource;
             const result = await classroomAPI.setAssignment(idToken, selectedClassroom.classroomId, payload);
 
             // Upload newly attached images / starter to the presigned URLs.
@@ -646,6 +773,14 @@ const useTeacherAssignment = ({
                 setSelectedClassroom((c) => (c && c.classroomId === classroomId ? { ...c, hasLesson } : c));
             }
 
+            // The board shows「📘 N 時間め」from the classroom's standardSource.
+            if (standardChanged) {
+                const { classroomId } = selectedClassroom;
+                const apply = (c) => (c && c.classroomId === classroomId ? { ...c, standardSource } : c);
+                if (setSelectedClassroom) setSelectedClassroom(apply);
+                if (setClassrooms) setClassrooms((prev) => prev.map(apply));
+            }
+
             if (meshGroupLimit !== normalizeMeshGroupLimit(selectedClassroom.meshGroupLimit)) {
                 const { classroomId } = selectedClassroom;
                 await classroomAPI.updateClassroom(idToken, classroomId, { meshGroupLimit });
@@ -678,6 +813,8 @@ const useTeacherAssignment = ({
         meshGroupLimit,
         lessonDraft,
         savedLesson,
+        standardSource,
+        savedStandardSource,
         vm,
         clearError,
         showError,
@@ -700,6 +837,7 @@ const useTeacherAssignment = ({
         savedSettings,
         lessonDraft,
         savedLesson,
+        standard,
         hasUnsavedChanges,
         loadAssignmentEditor,
         handleAddPage,

@@ -8,100 +8,24 @@
  */
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import {
     buildStandardCreations,
     fetchStandardAssignment,
     fetchStandardIndex,
     filterSeriesBySchool,
     standardAssignmentsBaseUrl,
-    standardFileUrl,
     standardFilesFor,
 } from '../../lib/classroom-standard-assignments.js';
+import { standardMessages, standardTextMessages } from '../../lib/classroom-standard-messages.js';
 import { COURSES, courseLessons, lessonNumberOf } from '../../lib/lessons/courses.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
+import StandardFileList from './standard-file-list.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
 
-export const standardMessages = defineMessages({
-    title: {
-        defaultMessage: 'Create from a standard assignment',
-        description: 'Title of the screen that creates assignments from the standard assignments (#3036)',
-        id: 'gui.classroom.standard.title',
-    },
-    crumb: {
-        defaultMessage: 'Standard assignments',
-        description: 'Breadcrumb and create-menu item of the standard assignments (#3036)',
-        id: 'gui.classroom.standard.crumb',
-    },
-    schoolAll: {
-        defaultMessage: 'All',
-        description: 'School type filter of the standard assignments: every school',
-        id: 'gui.classroom.standard.schoolAll',
-    },
-    schoolEs: {
-        defaultMessage: 'Elementary school',
-        description: 'School type of a standard assignment: elementary school',
-        id: 'gui.classroom.standard.schoolEs',
-    },
-    schoolJhs: {
-        defaultMessage: 'Junior high school',
-        description: 'School type of a standard assignment: junior high school',
-        id: 'gui.classroom.standard.schoolJhs',
-    },
-    goal: {
-        defaultMessage: 'Goal',
-        description: 'The goal of a standard assignment (also written on the page of the created assignment)',
-        id: 'gui.classroom.standard.goal',
-    },
-    project: {
-        defaultMessage: 'Name of the work',
-        description: 'The name of the work to submit (also written on the page of the created assignment)',
-        id: 'gui.classroom.standard.project',
-    },
-    materials: {
-        defaultMessage: 'Materials',
-        description: 'The materials (PDF) of a standard assignment',
-        id: 'gui.classroom.standard.materials',
-    },
-    kindWorksheet: {
-        defaultMessage: 'Worksheet',
-        description: 'Kind of a material of a standard assignment: worksheet',
-        id: 'gui.classroom.standard.kindWorksheet',
-    },
-    kindRubric: {
-        defaultMessage: 'Rubric',
-        description: 'Kind of a material of a standard assignment: rubric',
-        id: 'gui.classroom.standard.kindRubric',
-    },
-    kindMap: {
-        defaultMessage: 'Map of Smalruby',
-        description: 'Kind of a material of a standard assignment: the map of the Smalruby screen',
-        id: 'gui.classroom.standard.kindMap',
-    },
-    kindScript: {
-        defaultMessage: 'Script of the lesson',
-        description: 'Kind of a material of a standard assignment: the script of the lesson for the teacher',
-        id: 'gui.classroom.standard.kindScript',
-    },
-});
-
-/**
- * @param {object} intl - react-intl
- * @returns {object} standardPageText の messages（課題のページに書く言葉）
- */
-export const standardTextMessages = (intl) => ({
-    goal: intl.formatMessage(standardMessages.goal),
-    project: intl.formatMessage(standardMessages.project),
-    materials: intl.formatMessage(standardMessages.materials),
-    kinds: {
-        worksheet: intl.formatMessage(standardMessages.kindWorksheet),
-        rubric: intl.formatMessage(standardMessages.kindRubric),
-        map: intl.formatMessage(standardMessages.kindMap),
-        script: intl.formatMessage(standardMessages.kindScript),
-    },
-});
+export { standardMessages, standardTextMessages };
 
 const SCHOOL_MESSAGES = { es: standardMessages.schoolEs, jhs: standardMessages.schoolJhs };
 
@@ -145,10 +69,6 @@ const lessonLine = (intl, lessons) => {
  */
 const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
     const intl = useIntl();
-    const kindLabel = (kind) => {
-        const key = `kind${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
-        return standardMessages[key] ? intl.formatMessage(standardMessages[key]) : kind;
-    };
     let body;
     if (failed) {
         body = (
@@ -238,36 +158,12 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
                     </dd>
                     <dt>{intl.formatMessage(standardMessages.materials)}</dt>
                     <dd>
-                        <ul className={styles.standardFiles} data-testid="classroom-standard-detail-files">
-                            {files.map((f) => (
-                                <li key={f.file}>
-                                    <a
-                                        href={standardFileUrl(baseUrl, assignment, f.file)}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    >
-                                        {kindLabel(f.kind)}
-                                    </a>
-                                    {f.audience === 'teacher' ? (
-                                        <span className={styles.standardAudienceTeacher}>
-                                            <FormattedMessage
-                                                defaultMessage="Teacher only"
-                                                description="Tag of a material that only the teacher sees"
-                                                id="gui.classroom.standard.audienceTeacher"
-                                            />
-                                        </span>
-                                    ) : (
-                                        <span className={styles.standardAudience}>
-                                            <FormattedMessage
-                                                defaultMessage="Shown to students"
-                                                description="Tag of a material that the students also see"
-                                                id="gui.classroom.standard.audienceStudent"
-                                            />
-                                        </span>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
+                        <StandardFileList
+                            assignment={assignment}
+                            baseUrl={baseUrl}
+                            files={files}
+                            testId="classroom-standard-detail-files"
+                        />
                     </dd>
                 </dl>
                 <p className={styles.standardMuted} data-testid="classroom-standard-detail-version">

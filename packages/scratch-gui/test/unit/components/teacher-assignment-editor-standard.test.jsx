@@ -1,0 +1,156 @@
+/* eslint-env jest */
+/**
+ * 標準課題から作った課題の［説明］のタブ（#3037）。
+ *
+ * - 新しい版があれば、お知らせの色で知らせ、［違いを見る］［新しい版の内容にする］を付ける。
+ * - 標準課題の資料を、先生用は「先生だけ」の札で出す（版を固定した URL）。
+ * - 「詳しい設定」に、標準課題の id と版を出す。
+ */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import TeacherAssignmentEditor from '../../../src/components/classroom-modal/teacher-assignment-editor.jsx';
+
+const BASE = 'http://localhost/assignments/';
+const ASSIGNMENT = {
+    id: 'es-pg-kyou-kara-programmer-01-first-step',
+    version: '0.1.0',
+    title: 'First step',
+    files: [
+        { file: 'map.pdf', kind: 'map', audience: 'student' },
+        { file: 'script.pdf', kind: 'script', audience: 'teacher' },
+    ],
+};
+
+const standardOf = (over = {}) => ({
+    source: { id: ASSIGNMENT.id, version: '0.1.0' },
+    savedSource: { id: ASSIGNMENT.id, version: '0.1.0' },
+    status: 'ready',
+    assignment: ASSIGNMENT,
+    baseUrl: BASE,
+    newerVersion: '0.1.2',
+    appliedVersion: null,
+    diff: null,
+    onToggleDiff: jest.fn(),
+    onApplyNewVersion: jest.fn(),
+    ...over,
+});
+
+const renderEditor = (standard) =>
+    render(
+        <IntlProvider locale="en">
+            <TeacherAssignmentEditor
+                editorPages={[{ text: '' }]}
+                savedSettings={{ peerView: 'none', meshGroupLimit: 6 }}
+                starterMode="none"
+                standard={standard}
+                onAddPage={jest.fn()}
+                onAttachPageImage={jest.fn()}
+                onChangeMeshGroupLimit={jest.fn()}
+                onChangePageText={jest.fn()}
+                onChangePeerView={jest.fn()}
+                onMovePage={jest.fn()}
+                onRemovePage={jest.fn()}
+                onRemovePageImage={jest.fn()}
+                onRemoveStarter={jest.fn()}
+                onUseCurrentProject={jest.fn()}
+                onUseFile={jest.fn()}
+            />
+        </IntlProvider>,
+    );
+
+describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
+    test('nothing of the standard assignments without one', () => {
+        renderEditor(null);
+        expect(screen.queryByTestId('classroom-standard-new-version')).toBeNull();
+        expect(screen.queryByTestId('classroom-standard-materials')).toBeNull();
+        expect(screen.getByTestId('classroom-assignment-advanced-summary')).not.toHaveTextContent('Standard');
+    });
+
+    test('the notice of a new version with its two buttons', () => {
+        const standard = standardOf();
+        renderEditor(standard);
+        const notice = screen.getByTestId('classroom-standard-new-version');
+        expect(notice).toHaveTextContent('A new version 0.1.2 of the standard assignment "First step" is out.');
+        fireEvent.click(screen.getByTestId('classroom-standard-diff-toggle'));
+        expect(standard.onToggleDiff).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        expect(standard.onApplyNewVersion).toHaveBeenCalledTimes(1);
+    });
+
+    test('the kept version could not be read: the notice has no "See the differences"', () => {
+        renderEditor(standardOf({ status: 'failed', assignment: null }));
+        expect(screen.getByTestId('classroom-standard-new-version')).toHaveTextContent(ASSIGNMENT.id);
+        expect(screen.queryByTestId('classroom-standard-diff-toggle')).toBeNull();
+        expect(screen.getByTestId('classroom-standard-apply')).toBeInTheDocument();
+    });
+
+    test('the note says the starter too when the new version put one in', () => {
+        renderEditor(
+            standardOf({
+                source: { id: ASSIGNMENT.id, version: '0.1.2' },
+                newerVersion: null,
+                appliedVersion: '0.1.2',
+                appliedStarter: true,
+            }),
+        );
+        expect(screen.getByTestId('classroom-standard-applied')).toHaveTextContent(
+            'page 1, the lesson and the starter',
+        );
+    });
+
+    test('no notice when the kept version is the latest', () => {
+        renderEditor(standardOf({ newerVersion: null }));
+        expect(screen.queryByTestId('classroom-standard-new-version')).toBeNull();
+    });
+
+    test('the differences, before and after', () => {
+        renderEditor(
+            standardOf({
+                diff: { status: 'ready', version: '0.1.2', items: [{ key: 'goal', before: 'g1', after: '' }] },
+            }),
+        );
+        expect(screen.getByTestId('classroom-standard-diff-toggle')).toHaveTextContent('Hide the differences');
+        expect(screen.getByTestId('classroom-standard-diff-goal')).toHaveTextContent('g1 → (none)');
+    });
+
+    test('the materials, the teacher one tagged "Teacher only", at the fixed version', () => {
+        renderEditor(standardOf());
+        const items = within(screen.getByTestId('classroom-standard-materials-files')).getAllByRole('listitem');
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveTextContent('Shown to students');
+        expect(items[1]).toHaveTextContent('Teacher only');
+        expect(within(items[1]).getByRole('link')).toHaveAttribute(
+            'href',
+            `${BASE}${ASSIGNMENT.id}/0.1.0/script.pdf`,
+        );
+    });
+
+    test('the advanced settings show the id and version', () => {
+        renderEditor(standardOf());
+        expect(screen.getByTestId('classroom-assignment-advanced-summary')).toHaveTextContent(
+            'Standard assignment: version 0.1.0',
+        );
+        fireEvent.click(screen.getByTestId('classroom-assignment-advanced-toggle'));
+        expect(screen.getByTestId('classroom-assignment-standard-source')).toHaveTextContent(
+            `Standard assignment it comes from: ${ASSIGNMENT.id} version 0.1.0`,
+        );
+    });
+
+    test('after "Use the new version": a note until it is saved, and the version is marked unsaved', () => {
+        renderEditor(
+            standardOf({
+                source: { id: ASSIGNMENT.id, version: '0.1.2' },
+                newerVersion: null,
+                appliedVersion: '0.1.2',
+            }),
+        );
+        expect(screen.getByTestId('classroom-standard-applied')).toHaveTextContent('version 0.1.2');
+        expect(screen.getByTestId('classroom-assignment-advanced-unsaved')).toBeInTheDocument();
+        expect(screen.getByTestId('classroom-assignment-advanced-summary-standard')).toHaveAttribute(
+            'data-changed',
+            'true',
+        );
+    });
+});

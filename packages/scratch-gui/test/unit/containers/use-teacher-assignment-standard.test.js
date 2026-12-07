@@ -1,0 +1,245 @@
+/* eslint-env jest */
+/**
+ * 標準課題から作った課題の［説明］（#3037）: もとの標準課題を読み、新しい版を知らせ、
+ * 先生が選んだときだけ新しい版の内容を編集中の課題に入れて、［課題を保存］で版を残す。
+ */
+import { act, renderHook } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
+import useTeacherAssignment from '../../../src/containers/use-teacher-assignment.js';
+
+const mockGetAssignment = jest.fn();
+const mockSetAssignment = jest.fn();
+jest.mock('../../../src/lib/classroom-api.js', () => ({
+    __esModule: true,
+    default: {
+        getAssignment: (...args) => mockGetAssignment(...args),
+        setAssignment: (...args) => mockSetAssignment(...args),
+        updateClassroom: jest.fn(),
+        uploadToPresignedUrl: jest.fn(),
+    },
+}));
+
+// 同じオリジンの assignments/ を、リポジトリの assignments/ から返す。
+const ROOT = path.resolve(__dirname, '../../../../../assignments');
+const BASE = new URL('assignments/', document.baseURI).href;
+const fetched = [];
+const okFetch = (url) => {
+    fetched.push(url);
+    const file = path.join(ROOT, url.slice(BASE.length));
+    if (!url.startsWith(BASE) || !fs.existsSync(file)) return Promise.resolve({ ok: false, status: 404 });
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(fs.readFileSync(file, 'utf8'))) });
+};
+
+const ID = 'es-pg-kyou-kara-programmer-01-first-step';
+
+const setup = (overrides = {}) => {
+    const deps = {
+        idToken: 'id-token',
+        selectedClassroom: { classroomId: 'c1' },
+        handleTeacher401: jest.fn(),
+        clearError: jest.fn(),
+        showError: jest.fn(),
+        intl: { formatMessage: (m) => m.defaultMessage },
+        setIsLoading: jest.fn(),
+        phase: 'teacher-class-detail',
+        setPhase: jest.fn(),
+        vm: {},
+        setSelectedClassroom: jest.fn(),
+        setClassrooms: jest.fn(),
+        ...overrides,
+    };
+    return { deps, hook: renderHook(() => useTeacherAssignment(deps)) };
+};
+
+const settle = () => act(async () => {});
+
+beforeEach(() => {
+    fetched.length = 0;
+    global.fetch = jest.fn(okFetch);
+    mockGetAssignment.mockReset();
+    mockSetAssignment.mockReset();
+    mockSetAssignment.mockResolvedValue({ imageUploadUrls: [], starterUploadUrl: null });
+});
+
+afterEach(() => {
+    delete global.fetch;
+});
+
+describe('useTeacherAssignment — the standard assignment it comes from (#3037)', () => {
+    test('no standard assignment: nothing is read and nothing is sent', async () => {
+        mockGetAssignment.mockResolvedValue({ assignment: { pages: [{ text: 'p' }] } });
+        const { hook } = setup();
+        await settle();
+        expect(hook.result.current.standard).toBeNull();
+        expect(global.fetch).not.toHaveBeenCalled();
+        await act(async () => {
+            await hook.result.current.handleSaveAssignment();
+        });
+        expect(mockSetAssignment.mock.calls[0][2]).not.toHaveProperty('standardSource');
+    });
+
+    test('reads the kept version and index.json; tells the newer version', async () => {
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { hook } = setup();
+        await settle();
+        await settle();
+        const { standard } = hook.result.current;
+        expect(fetched).toEqual(expect.arrayContaining([`${BASE}${ID}/0.1.0/assignment.json`, `${BASE}index.json`]));
+        expect(standard.status).toBe('ready');
+        expect(standard.assignment.version).toBe('0.1.0');
+        expect(standard.newerVersion).toBe('0.1.2');
+        expect(hook.result.current.hasUnsavedChanges).toBe(false);
+    });
+
+    test('the latest version: no notice', async () => {
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'p' }] },
+            standardSource: { id: ID, version: '0.1.2' },
+        });
+        const { hook } = setup();
+        await settle();
+        await settle();
+        expect(hook.result.current.standard.status).toBe('ready');
+        expect(hook.result.current.standard.newerVersion).toBeNull();
+    });
+
+    test('［違いを見る］reads the new version and lists what changed; pressed again, it closes', async () => {
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { hook } = setup();
+        await settle();
+        await settle();
+        await act(async () => {
+            await hook.result.current.standard.onToggleDiff();
+        });
+        const { diff } = hook.result.current.standard;
+        expect(diff.status).toBe('ready');
+        expect(diff.items.map((d) => d.key)).toContain('lessons');
+        await act(async () => {
+            await hook.result.current.standard.onToggleDiff();
+        });
+        expect(hook.result.current.standard.diff).toBeNull();
+    });
+
+    test('［新しい版の内容にする］changes the editor only; ［課題を保存］keeps the new version', async () => {
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }, { text: 'mine' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { deps, hook } = setup();
+        await settle();
+        await settle();
+        await act(async () => {
+            await hook.result.current.standard.onApplyNewVersion();
+        });
+        await settle();
+        const current = hook.result.current;
+        expect(mockSetAssignment).not.toHaveBeenCalled();
+        expect(current.editorPages[0].text).toContain('はじめの一歩');
+        expect(current.editorPages[1].text).toBe('mine');
+        expect(current.lessonDraft.courseId).toBe('kyou-kara-programmer');
+        expect(current.standard.source).toEqual({ id: ID, version: '0.1.2' });
+        expect(current.standard.appliedVersion).toBe('0.1.2');
+        expect(current.hasUnsavedChanges).toBe(true);
+
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: current.editorPages },
+            standardSource: { id: ID, version: '0.1.2' },
+        });
+        await act(async () => {
+            await hook.result.current.handleSaveAssignment();
+        });
+        const payload = mockSetAssignment.mock.calls[0][2];
+        expect(payload.standardSource).toEqual({ id: ID, version: '0.1.2' });
+        expect(payload.lesson.courseId).toBe('kyou-kara-programmer');
+        expect(deps.setClassrooms).toHaveBeenCalled();
+        const apply = deps.setClassrooms.mock.calls[0][0];
+        expect(apply([{ classroomId: 'c1' }, { classroomId: 'c2' }])).toEqual([
+            { classroomId: 'c1', standardSource: { id: ID, version: '0.1.2' } },
+            { classroomId: 'c2' },
+        ]);
+        await settle();
+        expect(hook.result.current.standard.appliedVersion).toBeNull();
+    });
+
+    test('［新しい版の内容にする］with a starter: the starter of the new version is put in too', async () => {
+        const starterUrl = `${BASE}${ID}/0.1.2/starter.sb3`;
+        const blob = { size: 3 };
+        global.fetch = jest.fn((url) => {
+            if (url === starterUrl) return Promise.resolve({ ok: true, blob: () => Promise.resolve(blob) });
+            if (url === `${BASE}${ID}/0.1.2/assignment.json`) {
+                return okFetch(url).then((r) => ({
+                    ok: true,
+                    json: () => r.json().then((a) => ({ ...a, starter: 'starter.sb3' })),
+                }));
+            }
+            return okFetch(url);
+        });
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { hook } = setup();
+        await settle();
+        await settle();
+        await act(async () => {
+            await hook.result.current.standard.onApplyNewVersion();
+        });
+        await settle();
+        const current = hook.result.current;
+        expect(current.starterMode).toBe('new');
+        expect(current.starterSource).toEqual({ source: 'file', blob, name: 'starter.sb3' });
+        expect(current.standard.appliedVersion).toBe('0.1.2');
+        expect(current.standard.appliedStarter).toBe(true);
+    });
+
+    test('a starter of the new version that cannot be read is an error, and nothing changes', async () => {
+        global.fetch = jest.fn((url) => {
+            if (url.endsWith('/starter.sb3')) return Promise.resolve({ ok: false, status: 404 });
+            if (url === `${BASE}${ID}/0.1.2/assignment.json`) {
+                return okFetch(url).then((r) => ({
+                    ok: true,
+                    json: () => r.json().then((a) => ({ ...a, starter: 'starter.sb3' })),
+                }));
+            }
+            return okFetch(url);
+        });
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { deps, hook } = setup();
+        await settle();
+        await settle();
+        await act(async () => {
+            await hook.result.current.standard.onApplyNewVersion();
+        });
+        expect(deps.showError).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.editorPages[0].text).toBe('old');
+        expect(hook.result.current.starterMode).toBe('none');
+        expect(hook.result.current.standard.source.version).toBe('0.1.0');
+    });
+
+    test('a new version that cannot be read is an error, and nothing changes', async () => {
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { deps, hook } = setup();
+        await settle();
+        await settle();
+        global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 500 }));
+        await act(async () => {
+            await hook.result.current.standard.onApplyNewVersion();
+        });
+        expect(deps.showError).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.editorPages[0].text).toBe('old');
+        expect(hook.result.current.standard.source.version).toBe('0.1.0');
+    });
+});

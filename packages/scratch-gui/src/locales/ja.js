@@ -1171,6 +1171,33 @@ export default {
         'レッスンのコースが見つかりません。別のコースか「レッスンを使わない」を選んでください。',
     'gui.classroom.assignmentEditor.errorLessonNoChallenges': 'レッスンのチャレンジを 1 つ以上選んでください。',
     'gui.classroom.assignmentEditor.advancedSummary': '他者参照: {peerView}・メッシュ: {mesh}',
+    'gui.classroom.assignmentEditor.standardNewVersion':
+        '標準課題「{title}」に新しい版 {version} が出ています。この課題は自動では変わりません。',
+    'gui.classroom.assignmentEditor.standardShowDiff': '違いを見る',
+    'gui.classroom.assignmentEditor.standardHideDiff': '違いを閉じる',
+    'gui.classroom.assignmentEditor.standardApply': '新しい版の内容にする',
+    'gui.classroom.assignmentEditor.standardDiffLoading': '新しい版を読みこんでいます…',
+    'gui.classroom.assignmentEditor.standardDiffFailed':
+        '新しい版を読みこめませんでした。しばらくしてから試してください。',
+    'gui.classroom.assignmentEditor.standardDiffNone':
+        '課題に入る内容は変わっていません（資料の中身や、課題に入らない部分だけが変わっています）。',
+    'gui.classroom.assignmentEditor.standardDiffEmpty': '（なし）',
+    'gui.classroom.assignmentEditor.standardDiffTitle': '題',
+    'gui.classroom.assignmentEditor.standardDiffGoal': 'めあて',
+    'gui.classroom.assignmentEditor.standardDiffLessons': 'レッスン',
+    'gui.classroom.assignmentEditor.standardDiffProject': '作品の名前',
+    'gui.classroom.assignmentEditor.standardDiffStarter': 'スターター',
+    'gui.classroom.assignmentEditor.standardDiffFiles': '資料',
+    'gui.classroom.assignmentEditor.standardApplied':
+        '版 {version} の内容をページ 1 とレッスンに入れました。［課題を保存］で保存します。',
+    'gui.classroom.assignmentEditor.standardAppliedStarter':
+        '版 {version} の内容をページ 1・レッスン・スターターに入れました。［課題を保存］で保存します。',
+    'gui.classroom.assignmentEditor.standardMaterials': '標準課題の資料',
+    'gui.classroom.assignmentEditor.standardSummary': '標準課題: 版 {version}',
+    'gui.classroom.assignmentEditor.standardSetting': 'もとにした標準課題: {id} の版 {version}',
+    'gui.classroom.assignmentEditor.standardLoadFailed':
+        '標準課題の新しい版を読みこめませんでした。しばらくしてから試してください。',
+    'gui.classroom.teacherDetail.previewTeacherFiles': '標準課題の先生用の資料（先生だけ）は、生徒には出ません。',
     'gui.classroom.teacherCreate.assignmentNameHint': '人数と課題名はいつでも変更できます。',
     'gui.classroom.carousel.label': 'クラス管理でできること',
     'gui.classroom.carousel.sameAsGcTitle': 'Google Classroom と同じ使い方',

@@ -345,6 +345,7 @@ const useTeacherClassroom = ({
         assignmentSavedSettings: assignment.savedSettings,
         assignmentLessonDraft: assignment.lessonDraft,
         assignmentSavedLesson: assignment.savedLesson,
+        assignmentStandard: assignment.standard,
         assignmentHasUnsavedChanges: assignment.hasUnsavedChanges,
         handleAssignmentAddPage: assignment.handleAddPage,
         handleAssignmentRemovePage: assignment.handleRemovePage,

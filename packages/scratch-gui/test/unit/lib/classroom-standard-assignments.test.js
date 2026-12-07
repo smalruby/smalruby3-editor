@@ -8,19 +8,25 @@ import path from 'path';
 import {
     MAX_TOPIC_NAME_LENGTH,
     buildStandardCreations,
+    compareStandardVersions,
     fetchStandardAssignment,
     fetchStandardIndex,
     fetchStandardSeries,
     filterSeriesBySchool,
     isStandardTopicSection,
+    newerStandardVersion,
     orderStandardSelection,
+    pagesWithStandardContent,
+    sameStandardSource,
     standardAssignmentContent,
+    standardAssignmentDiff,
     standardAssignmentsBaseUrl,
     standardFileUrl,
     standardFilesFor,
     standardLessonSetting,
     standardNumberOf,
     standardPageText,
+    standardTeacherFiles,
     standardTopicName,
 } from '../../../src/lib/classroom-standard-assignments.js';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
@@ -326,5 +332,102 @@ describe('buildStandardCreations', () => {
                 fetchFn,
             }),
         ).rejects.toThrow('404');
+    });
+});
+
+// ---- #3037: 先生用の資料と新しい版の知らせ ----
+
+describe('compareStandardVersions', () => {
+    test('compares x.y.z as numbers', () => {
+        expect(compareStandardVersions('0.1.2', '0.1.10')).toBeLessThan(0);
+        expect(compareStandardVersions('1.0.0', '0.9.9')).toBeGreaterThan(0);
+        expect(compareStandardVersions('0.1.1', '0.1.1')).toBe(0);
+        expect(compareStandardVersions('0.2', '0.2.0')).toBe(0);
+    });
+});
+
+describe('newerStandardVersion', () => {
+    const source = { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.0' };
+    test('the version of index.json when it is newer than the kept one', () => {
+        expect(newerStandardVersion(source, INDEX)).toBe('0.1.1');
+    });
+    test('null when the kept version is the latest, or newer', () => {
+        expect(newerStandardVersion({ ...source, version: '0.1.1' }, INDEX)).toBeNull();
+        expect(newerStandardVersion({ ...source, version: '0.2.0' }, INDEX)).toBeNull();
+    });
+    test('null without a standard source, without index.json, or for an id index.json does not have', () => {
+        expect(newerStandardVersion(null, INDEX)).toBeNull();
+        expect(newerStandardVersion(source, null)).toBeNull();
+        expect(newerStandardVersion({ id: 'gone', version: '0.0.1' }, INDEX)).toBeNull();
+    });
+});
+
+describe('standardTeacherFiles', () => {
+    test('only the materials that are not shown to students', () => {
+        const a = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.2/assignment.json');
+        expect(standardTeacherFiles(a).map((f) => f.file)).toEqual(['script.pdf']);
+        expect(standardTeacherFiles(null)).toEqual([]);
+    });
+});
+
+describe('standardAssignmentDiff', () => {
+    const before = {
+        id: 'x',
+        version: '0.1.0',
+        title: 'A',
+        goal: 'g1',
+        starter: null,
+        lessons: [{ course: 'c', lessons: ['l1'] }],
+        submit: { project: 'p1' },
+        files: [{ file: 'worksheet.pdf', kind: 'worksheet', audience: 'student' }],
+    };
+    test('nothing when only the version changed', () => {
+        expect(standardAssignmentDiff(before, { ...before, version: '0.1.1' })).toEqual([]);
+    });
+    test('each changed part, before and after', () => {
+        const after = {
+            ...before,
+            version: '0.1.1',
+            goal: 'g2',
+            lessons: [{ course: 'c', lessons: ['l1', 'l2'] }],
+            submit: { project: null },
+            files: [
+                { file: 'worksheet.pdf', kind: 'worksheet', audience: 'student' },
+                { file: 'worksheet-teacher.pdf', kind: 'worksheet', audience: 'teacher' },
+            ],
+        };
+        expect(standardAssignmentDiff(before, after)).toEqual([
+            { key: 'goal', before: 'g1', after: 'g2' },
+            { key: 'lessons', before: 'c: l1', after: 'c: l1, l2' },
+            { key: 'project', before: 'p1', after: '' },
+            { key: 'files', before: 'worksheet.pdf', after: 'worksheet.pdf, worksheet-teacher.pdf' },
+        ]);
+    });
+    test('the published versions of the first standard assignment differ in their lessons', () => {
+        const v0 = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.0/assignment.json');
+        const v2 = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.2/assignment.json');
+        expect(standardAssignmentDiff(v0, v2).map((d) => d.key)).toContain('lessons');
+    });
+});
+
+describe('pagesWithStandardContent', () => {
+    test('page 1 gets the text of the new version; its image and the other pages stay', () => {
+        const pages = [{ text: 'old', imageKey: 'k', imageUrl: 'u' }, { text: 'page 2' }];
+        expect(pagesWithStandardContent(pages, { pages: [{ text: 'new' }] })).toEqual([
+            { text: 'new', imageKey: 'k', imageUrl: 'u' },
+            { text: 'page 2' },
+        ]);
+    });
+    test('an empty editor gets one page', () => {
+        expect(pagesWithStandardContent([], { pages: [{ text: 'new' }] })).toEqual([{ text: 'new' }]);
+    });
+});
+
+describe('sameStandardSource', () => {
+    test('the same id and version, or neither', () => {
+        expect(sameStandardSource({ id: 'a', version: '1' }, { id: 'a', version: '1' })).toBe(true);
+        expect(sameStandardSource({ id: 'a', version: '1' }, { id: 'a', version: '2' })).toBe(false);
+        expect(sameStandardSource(null, undefined)).toBe(true);
+        expect(sameStandardSource(null, { id: 'a', version: '1' })).toBe(false);
     });
 });

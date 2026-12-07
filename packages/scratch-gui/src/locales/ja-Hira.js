@@ -1204,6 +1204,34 @@ export default {
         'レッスンのコースがみつかりません。べつのコースか「レッスンをつかわない」をえらんでください。',
     'gui.classroom.assignmentEditor.errorLessonNoChallenges': 'レッスンのチャレンジを 1 ついじょうえらんでください。',
     'gui.classroom.assignmentEditor.advancedSummary': 'たしゃさんしょう: {peerView}・メッシュ: {mesh}',
+    'gui.classroom.assignmentEditor.standardNewVersion':
+        'ひょうじゅんかだい「{title}」に あたらしい はん {version} が でています。この かだいは じどうでは かわりません。',
+    'gui.classroom.assignmentEditor.standardShowDiff': 'ちがいを みる',
+    'gui.classroom.assignmentEditor.standardHideDiff': 'ちがいを とじる',
+    'gui.classroom.assignmentEditor.standardApply': 'あたらしい はんの ないようにする',
+    'gui.classroom.assignmentEditor.standardDiffLoading': 'あたらしい はんを よみこんでいます…',
+    'gui.classroom.assignmentEditor.standardDiffFailed':
+        'あたらしい はんを よみこめませんでした。しばらくしてから ためしてください。',
+    'gui.classroom.assignmentEditor.standardDiffNone':
+        'かだいに はいる ないようは かわっていません（しりょうの なかみや、かだいに はいらない ぶぶんだけが かわっています）。',
+    'gui.classroom.assignmentEditor.standardDiffEmpty': '（なし）',
+    'gui.classroom.assignmentEditor.standardDiffTitle': 'だい',
+    'gui.classroom.assignmentEditor.standardDiffGoal': 'めあて',
+    'gui.classroom.assignmentEditor.standardDiffLessons': 'レッスン',
+    'gui.classroom.assignmentEditor.standardDiffProject': 'さくひんの なまえ',
+    'gui.classroom.assignmentEditor.standardDiffStarter': 'スターター',
+    'gui.classroom.assignmentEditor.standardDiffFiles': 'しりょう',
+    'gui.classroom.assignmentEditor.standardApplied':
+        'はん {version} の ないようを ページ 1 と レッスンに いれました。［かだいをほぞん］で ほぞんします。',
+    'gui.classroom.assignmentEditor.standardAppliedStarter':
+        'はん {version} の ないようを ページ 1・レッスン・スターターに いれました。［かだいをほぞん］で ほぞんします。',
+    'gui.classroom.assignmentEditor.standardMaterials': 'ひょうじゅんかだいの しりょう',
+    'gui.classroom.assignmentEditor.standardSummary': 'ひょうじゅんかだい: はん {version}',
+    'gui.classroom.assignmentEditor.standardSetting': 'もとにした ひょうじゅんかだい: {id} の はん {version}',
+    'gui.classroom.assignmentEditor.standardLoadFailed':
+        'ひょうじゅんかだいの あたらしい はんを よみこめませんでした。しばらくしてから ためしてください。',
+    'gui.classroom.teacherDetail.previewTeacherFiles':
+        'ひょうじゅんかだいの せんせいようの しりょう（せんせいだけ）は、せいとには でません。',
     'gui.classroom.teacherCreate.assignmentNameHint': 'にんずうとかだいめいはいつでもへんこうできます。',
     'gui.classroom.carousel.label': 'クラスかんりでできること',
     'gui.classroom.carousel.sameAsGcTitle': 'Google Classroom とおなじつかいかた',
