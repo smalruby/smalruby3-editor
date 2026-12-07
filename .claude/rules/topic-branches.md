@@ -32,5 +32,6 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 ## 例外
 
 - `.claude/` と `docs/` だけを変える PR は、CI が通れば AI が develop にマージしてよい（時間帯の決まりもない）。
+  ただし develop のルールセットは人間の Approve を 1 つ必須にしている（`.claude/rules/github-app-bot.md`）。CI が通ったら人間に Approve を頼み、Approve のあとで AI がマージする。
   ただし EPIC の docs は topic に入れる（上）。
 - 小さな直し（EPIC に属さない不具合の修正など）は、これまでどおり develop 宛ての PR にする。

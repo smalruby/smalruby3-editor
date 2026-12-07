@@ -34,6 +34,7 @@ autopilot（`tools/autopilot/`）の改良は、速いサイクルで回した�
 人間のレビュー待ち（Status=Review・🙋）になったら、**人間を待たずに、セッションの AI が評価して develop へマージしてよい**。
 `tools/**`・`bin/**`・`docs/**`・`.claude/**` は CI/CD の `paths-ignore` にあり、マージしても smalruby.app には出ないので、
 **時間帯の決まりはない**。
+ただし develop のルールセットは人間の Approve を 1 つ必須にしている（`.claude/rules/github-app-bot.md`）。CI が通ったら人間に Approve を頼み、Approve のあとで AI がマージする。
 
 - **対象**: 変えたファイルが次だけの、develop 宛ての PR。
   - `tools/autopilot/**`
