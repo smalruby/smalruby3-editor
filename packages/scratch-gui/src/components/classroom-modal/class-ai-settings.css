@@ -132,7 +132,7 @@
     margin: 0;
     font-size: 0.8rem;
     font-weight: bold;
-    color: hsla(30, 60%, 30%, 1);
+    color: $color-confirm-text;
 }
 
 .condition {
@@ -221,7 +221,7 @@
     padding: 0 0.4rem;
     border-radius: 0.5rem;
     background: hsla(40, 90%, 88%, 1);
-    color: hsla(30, 60%, 30%, 1);
+    color: $color-confirm-text;
     font-size: 0.7rem;
     font-weight: bold;
 }

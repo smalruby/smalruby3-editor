@@ -4146,12 +4146,14 @@ $seat-tile-min: 36px;
     box-shadow: 0 -0.5rem 0.5rem -0.5rem hsla(0, 0%, 0%, 0.15);
 }
 
+/* 押せる注意書き（docs/design-system/components/confirm.md の「押せる注意書き」）。
+   注意の色＋下線で、押すと足りないチェックへ移る。文字リンクの青（$color-action）とは使い分ける。 */
 .class-settings-save-hint {
     padding: 0;
     border: none;
     background: none;
-    color: hsla(30, 60%, 30%, 1);
-    font-size: 0.8rem;
+    color: $color-confirm-text;
+    font-size: $font-size-small;
     text-decoration: underline;
     cursor: pointer;
 }

@@ -44,11 +44,22 @@ describe('smalruby-tokens.css', () => {
 
 // The design-system parts (#2454) use only tokens: a typo would otherwise show up only in a build.
 describe('design-system parts', () => {
-    test.each(['inner-stepper/inner-stepper.css', 'ask-ai/ask-ai.css', 'command-list/command-list.css', 'classroom-modal/classroom-modal.css'])('%s compiles with no unknown variable', async (file) => {
+    test.each(['inner-stepper/inner-stepper.css', 'ask-ai/ask-ai.css', 'command-list/command-list.css', 'classroom-modal/classroom-modal.css', 'classroom-modal/class-ai-settings.css'])('%s compiles with no unknown variable', async (file) => {
         const partPath = path.resolve(__dirname, '../../../src/components', file);
         const result = await postcss([postcssImport, postcssSimpleVars]).process(fs.readFileSync(partPath, 'utf8'), {
             from: partPath,
         });
         expect(result.css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\$[\w-]/);
+    });
+});
+
+// The clickable warning beside the disabled Save button (#3224) takes its color and size from tokens.
+describe('clickable warning (class settings save hint)', () => {
+    test('uses $color-confirm-text and $font-size-small, not hard-coded values', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, '../../../src/components/classroom-modal/classroom-modal.css'), 'utf8');
+        const rule = css.match(/\n\.class-settings-save-hint \{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/color: \$color-confirm-text;/);
+        expect(rule[1]).toMatch(/font-size: \$font-size-small;/);
     });
 });
