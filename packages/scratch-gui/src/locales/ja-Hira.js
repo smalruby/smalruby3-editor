@@ -1649,23 +1649,23 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
         '「{ PORT }」はスタディーノのポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
-        '{ PART } はポート { PORT } につなげません。\nそのぶひんをつなげるポートをえらんでください。',
+        '{ PART }はポート { PORT } につなげません。\nそのぶひんをつなげるポートをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
         'ポート { PORT } を 2 かいせんげんしています。\n1 つのポートにつなげるぶひんは 1 つだけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration':
-        '{ PART } にはほせいちがありません。\ncalibration: をかけるのは dc_motor と servo_motor だけです。',
+        '{ PART }にはほせいちがありません。\ncalibration: をかけるのは dc_motor と servo_motor だけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
-        '{ PART } のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
+        '{ PART }のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nstuduino do ... end に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+        '「{ SOURCE }」: ポート { PORT } に{ PART }をつないでいません。\nstuduino do ... end に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
-        '「{ SOURCE }」: { PART } をつないでいません。\nstuduino do ... end に { PART } とポートをかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+        '「{ SOURCE }」: { PART }をつないでいません。\nstuduino do ... end に { RUBY_PART } とポートをかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
-        '「{ SOURCE }」: つないでうごかすとき（つうじょうモード）は、{ PART } は { PORTS } だけにつないでいます。\n{ EXAMPLE } のようにかいてください。',
+        '「{ SOURCE }」: つないでうごかすとき（つうじょうモード）は、{ PART }は { PORTS } だけにつないでいます。\n{ EXAMPLE } のようにかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
-        '「{ SOURCE }」: つないでうごかすとき（つうじょうモード）は、{ PART } をつかえません。\nつかうときは、「かきこんでうごかす」（スタディーノモード）にしてください。',
+        '「{ SOURCE }」: つないでうごかすとき（つうじょうモード）は、{ PART }をつかえません。\nつかうときは、「かきこんでうごかす」（スタディーノモード）にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
-        '「{ SOURCE }」: { PART } は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートをかいてください。',
+        '「{ SOURCE }」: { PART }は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートをかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルでかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':

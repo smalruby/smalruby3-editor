@@ -663,6 +663,10 @@ end
   （`led :A6`・`studuino.led(:A6)`）・ポートを省いたのにその部品が 2 つ以上か 1 つもない・ポートがシンボルでない・
   知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・範囲の外か整数でない補正値・
   補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`。
+- エラーの文の中の部品の名前は、画面の部品の名前（入出力の設定と同じ「LED」「ブザー」「光センサー」。言語ごとの訳）にする
+  （`studuino.buzzer` →「ブザーを使えません」）。Ruby のコードの例（「studuino do ... end に `led :A3` と書く」
+  「`studuino.led(:A0)` のように」「`calibration:` を書けるのは `dc_motor` と `servo_motor`」）は Ruby の名前のまま。
+  訳は `src/lib/studuino-ruby/studuino-part-messages.js` を入出力の設定の画面と変換器で共有する。
 - 従来の書き方（`class Studuino`・`studuino.light_sensor_a6`）は読まない（Studuino モードはまだ公開していないため）。
 - 「旗が押されたとき」は既存の `when_flag_clicked do` のまま。2 つ以上なら警告（M4）。
 - 宣言はコメント（`@ruby:*`）には持たない。保存の形が `extensionStorage` なので（`docs/ruby-editor/bridging-patterns.md` の P21）。
@@ -1206,6 +1210,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-vm/src/serialization/sb3.js` / `src/engine/runtime.js` — `extensionStorage` の保存・読みこみ（マーカーつき）
 - `packages/scratch-gui/src/lib/studuino-ir/build-studuino-ir.js` — ブロックから構文木を作る（純粋関数。エラーの理由の一覧）
 - `packages/scratch-gui/src/lib/studuino-ir/limits.js` — 構文木の上限（Lambda と同じ数字）
+- `packages/scratch-gui/src/lib/studuino-ruby/studuino-part-messages.js` — 部品の画面の名前の訳（入出力の設定の画面と、Ruby の変換のエラーの文で使う）
 - `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の呼び出しの書き方（ポートを省くか）・部品と opcode とメソッドの表・メニューの形・`studuino do` の書き出し）
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ）
 - `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `studuino do`。`code-finisher.js` がステージの先頭に置く）

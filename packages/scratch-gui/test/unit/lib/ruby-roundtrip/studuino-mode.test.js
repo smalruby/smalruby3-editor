@@ -7,6 +7,8 @@ import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch
 import dedent from 'dedent';
 import RubyGenerator from '../../../../src/lib/ruby-generator';
 import { partCallCode, studuinoDeclarationCode } from '../../../../src/lib/studuino-ruby/studuino-ruby';
+import jaMessages from '../../../../src/locales/ja';
+import jaHiraMessages from '../../../../src/locales/ja-Hira';
 import {
     blockTrees,
     expectRoundTrip,
@@ -228,13 +230,16 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
 
     test('errors of studuino do', async () => {
         const cases = [
-            ['studuino do\n  led :A6\nend', 'cannot be connected to port A6'],
+            ['studuino do\n  led :A6\nend', 'LED cannot be connected to port A6'],
             ['studuino do\n  lamp :A0\nend', 'not a part of Studuino'],
             ['studuino do\n  led :X1\nend', 'not a port of Studuino'],
             ['studuino do\n  led :A0\n  buzzer :A0\nend', 'declared twice'],
             ['studuino do\n  led "A0"\nend', 'not a declaration of a part'],
-            ['studuino do\n  dc_motor :M1, calibration: 120\nend', 'from 0 to 100'],
-            ['studuino do\n  led :A0, calibration: 1\nend', 'has no calibration'],
+            [
+                'studuino do\n  dc_motor :M1, calibration: 120\nend',
+                'The calibration of DC motor must be an integer from 0 to 100',
+            ],
+            ['studuino do\n  led :A0, calibration: 1\nend', 'LED has no calibration'],
             ['studuino do\nend\nstuduino do\nend', 'only once'],
             ['studuino do |x|\nend', 'not a declaration of a part'],
             ['when_flag_clicked do\n  studuino do\n  end\nend', 'at the top of the Stage script'],
@@ -248,15 +253,15 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
     test('errors of the calls of the parts', async () => {
         const head = 'studuino do\n  led :A0\n  led :A1\n  servo_motor :D9\nend\n';
         const cases = [
-            [`${head}studuino.led.on`, 'led is connected to A0, A1'],
+            [`${head}studuino.led.on`, 'LED is connected to A0, A1'],
             [`${head}studuino.led.on`, 'studuino.led(:A0)'],
-            [`${head}studuino.buzzer.on(440)`, 'no buzzer is connected'],
-            [`${head}studuino.led(:A2).on`, 'led is not connected to port A2'],
-            [`${head}studuino.led(:A6).on`, 'cannot be connected to port A6'],
+            [`${head}studuino.buzzer.on(440)`, 'no Buzzer is connected'],
+            [`${head}studuino.led(:A2).on`, 'LED is not connected to port A2'],
+            [`${head}studuino.led(:A6).on`, 'LED cannot be connected to port A6'],
             [`${head}studuino.led(:X1).on`, 'not a port of Studuino'],
             [`${head}studuino.led("A0").on`, 'write the port as a symbol'],
             [`${head}studuino.action("forward")`, 'cannot be used in Studuino mode'],
-            [`${head}studuino.servo_motor(:D10).reserve(45)`, 'servo_motor is not connected to port D10'],
+            [`${head}studuino.servo_motor(:D10).reserve(45)`, 'Servo motor is not connected to port D10'],
         ];
         for (const [code, message] of cases) {
             const errors = await convertErrors(converter, target, code);
@@ -272,10 +277,10 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
             smalrubotS1: { version: 1, mode: 'normal', ports: { A3: 'buzzer', A0: 'led' } },
         };
         const cases = [
-            ['studuino.led(:A3).on', ['led is connected only to A0, A1', 'studuino.led(:A0)']],
+            ['studuino.led(:A3).on', ['LED is connected only to A0, A1', 'studuino.led(:A0)']],
             ['studuino.dc_motor(:M3).forward', ['not a port of Studuino']],
-            ['studuino.buzzer.on(440)', ['buzzer cannot be used', 'Write and run']],
-            ['studuino.buzzer(:A3).on(440)', ['buzzer cannot be used', 'Write and run']],
+            ['studuino.buzzer.on(440)', ['Buzzer cannot be used', 'Write and run']],
+            ['studuino.buzzer(:A3).on(440)', ['Buzzer cannot be used', 'Write and run']],
         ];
         for (const [code, messages] of cases) {
             const text = (await convertErrors(converter, target, code)).join('\n');
@@ -283,6 +288,46 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
             expect(text).not.toContain('studuino do ... end');
             expect(text).not.toContain('port settings');
         }
+    });
+
+    describe('the names of the parts in the messages (#3174)', () => {
+        const translateWith = (locale) => (message, values) => {
+            let text = locale[message.id] || message.defaultMessage;
+            Object.keys(values || {}).forEach((key) => {
+                text = text.replace(new RegExp(`\\{\\s*${key}\\s*\\}`, 'g'), values[key]);
+            });
+            return text;
+        };
+
+        test('normal mode: the names of the parts of the screen, not of Ruby', async () => {
+            converter.setTranslatorFunction(translateWith(jaMessages));
+            const led = (await convertErrors(converter, target, 'studuino.led(:A3)')).join('\n');
+            expect(led).toContain('通常モード）は、LEDは A0, A1 だけにつないでいます。');
+            expect(led).toContain('studuino.led(:A0) のように書いてください');
+            const buzzer = (await convertErrors(converter, target, 'studuino.buzzer')).join('\n');
+            expect(buzzer).toContain('通常モード）は、ブザーを使えません。');
+        });
+
+        test('Studuino mode: the names of the parts, and the Ruby names in the examples of Ruby', async () => {
+            converter.setTranslatorFunction(translateWith(jaHiraMessages));
+            const head = 'studuino do\n  led :A0\n  led :A1\n  dc_motor :M1\nend\n';
+            const cases = [
+                [`${head}studuino.buzzer.on(440)`, ['ブザーをつないでいません', 'studuino do ... end に buzzer と']],
+                [`${head}studuino.led(:A2).on`, ['ポート A2 にLEDを', 'led :A2 と']],
+                [`${head}studuino.light_sensor(:A6)`, ['ポート A6 にひかりセンサーを', 'light_sensor :A6 と']],
+                [`${head}studuino.led.on`, ['LEDは A0, A1 に', 'studuino.led(:A0) のように']],
+                ['studuino do\n  led :A6\nend', ['LEDはポート A6 に']],
+                [
+                    'studuino do\n  led :A0, calibration: 1\nend',
+                    ['LEDにはほせいちがありません', 'dc_motor と servo_motor'],
+                ],
+                ['studuino do\n  dc_motor :M1, calibration: 120\nend', ['DCモーターのほせいちは']],
+            ];
+            for (const [code, messages] of cases) {
+                const text = (await convertErrors(converter, target, code)).join('\n');
+                for (const message of messages) expect(text).toContain(message);
+            }
+        });
     });
 });
 
@@ -303,6 +348,6 @@ describe('Ruby Roundtrip: Studuino mode (sprite)', () => {
         const errors = await convertErrors(converter, target, 'studuino do\nend');
         expect(errors.join('\n')).toContain('only be written in the Stage');
         const notDeclared = await convertErrors(converter, target, 'studuino.dc_motor(:M2).forward');
-        expect(notDeclared.join('\n')).toContain('dc_motor is not connected to port M2');
+        expect(notDeclared.join('\n')).toContain('DC motor is not connected to port M2');
     });
 });

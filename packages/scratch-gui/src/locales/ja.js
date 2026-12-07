@@ -1602,23 +1602,23 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
         '「{ PORT }」は Studuino のポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
-        '{ PART } はポート { PORT } につなげません。\nその部品をつなげるポートを選んでください。',
+        '{ PART }はポート { PORT } につなげません。\nその部品をつなげるポートを選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
         'ポート { PORT } を 2 回宣言しています。\n1 つのポートにつなげる部品は 1 つだけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration':
-        '{ PART } には補正値がありません。\ncalibration: を書けるのは dc_motor と servo_motor だけです。',
+        '{ PART }には補正値がありません。\ncalibration: を書けるのは dc_motor と servo_motor だけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
-        '{ PART } の補正値は { MIN } から { MAX } までの整数にしてください。',
+        '{ PART }の補正値は { MIN } から { MAX } までの整数にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nstuduino do ... end に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+        '「{ SOURCE }」: ポート { PORT } に{ PART }をつないでいません。\nstuduino do ... end に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
-        '「{ SOURCE }」: { PART } をつないでいません。\nstuduino do ... end に { PART } とポートを書くか、入出力の設定で部品を選んでください。',
+        '「{ SOURCE }」: { PART }をつないでいません。\nstuduino do ... end に { RUBY_PART } とポートを書くか、入出力の設定で部品を選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
-        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART } は { PORTS } だけにつないでいます。\n{ EXAMPLE } のように書いてください。',
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART }は { PORTS } だけにつないでいます。\n{ EXAMPLE } のように書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
-        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART } を使えません。\n使うときは、「書きこんで動かす」（Studuino モード）にしてください。',
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART }を使えません。\n使うときは、「書きこんで動かす」（Studuino モード）にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
-        '「{ SOURCE }」: { PART } は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートを書いてください。',
+        '「{ SOURCE }」: { PART }は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートを書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':

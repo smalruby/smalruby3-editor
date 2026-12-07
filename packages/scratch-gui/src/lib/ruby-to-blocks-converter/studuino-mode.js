@@ -14,6 +14,7 @@ import {
     getStuduinoSettings,
     setStuduinoSettings,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
+import { partMessages } from '../studuino-ruby/studuino-part-messages';
 import {
     MENU_FORM,
     PART_CALIBRATIONS,
@@ -68,6 +69,16 @@ const integerOf = (node) => {
 const StuduinoMode = {
     _studuinoError(node, message, values) {
         return new RubyToBlocksConverterError(node, this._translator(messages[message], values));
+    },
+
+    /**
+     * The name of a part on the screen (「LED」「ブザー」), for the words of the messages (#3174). The
+     * examples of Ruby in the messages keep the Ruby name (`led :A3`).
+     * @param {string} kind - The part (its Ruby name).
+     * @returns {string} The name in the language of the editor.
+     */
+    _studuinoPartName(kind) {
+        return partMessages[kind] ? this._translator(partMessages[kind]) : kind;
     },
 
     /**
@@ -145,7 +156,10 @@ const StuduinoMode = {
                 throw this._studuinoError(stmt, 'studuinoUnknownPort', { PORT: port });
             }
             if (!isPartAllowedAtPort(kind, port)) {
-                throw this._studuinoError(stmt, 'studuinoPartNotForPort', { PART: kind, PORT: port });
+                throw this._studuinoError(stmt, 'studuinoPartNotForPort', {
+                    PART: this._studuinoPartName(kind),
+                    PORT: port,
+                });
             }
             if (ports[port]) {
                 throw this._studuinoError(stmt, 'studuinoPortDuplicated', { PORT: port });
@@ -169,11 +183,11 @@ const StuduinoMode = {
                 }
                 const value = integerOf(element.value);
                 if (!cal) {
-                    throw this._studuinoError(stmt, 'studuinoNoCalibration', { PART: kind });
+                    throw this._studuinoError(stmt, 'studuinoNoCalibration', { PART: this._studuinoPartName(kind) });
                 }
                 if (value === null || value < cal.range.min || value > cal.range.max) {
                     throw this._studuinoError(stmt, 'studuinoBadCalibration', {
-                        PART: kind,
+                        PART: this._studuinoPartName(kind),
                         MIN: cal.range.min,
                         MAX: cal.range.max,
                     });
@@ -269,11 +283,14 @@ const normalModePartError = (converter, node, kind, ports) => {
     const source = converter._truncateSource(converter._getSource(node));
     const connected = portsOfPart(ports, kind);
     if (connected.length === 0) {
-        return converter._studuinoError(node, 'studuinoNormalPartUnavailable', { SOURCE: source, PART: kind });
+        return converter._studuinoError(node, 'studuinoNormalPartUnavailable', {
+            SOURCE: source,
+            PART: converter._studuinoPartName(kind),
+        });
     }
     return converter._studuinoError(node, 'studuinoNormalPartPorts', {
         SOURCE: source,
-        PART: kind,
+        PART: converter._studuinoPartName(kind),
         PORTS: connected.join(', '),
         EXAMPLE: callSource(kind, connected[0]),
     });
@@ -291,7 +308,10 @@ const checkDeclared = (converter, node, kind, port) => {
         throw converter._studuinoError(node, 'studuinoUnknownPort', { PORT: port });
     }
     if (!isPartAllowedAtPort(kind, port)) {
-        throw converter._studuinoError(node, 'studuinoPartNotForPort', { PART: kind, PORT: port });
+        throw converter._studuinoError(node, 'studuinoPartNotForPort', {
+            PART: converter._studuinoPartName(kind),
+            PORT: port,
+        });
     }
     const studuino = converter._context.studuino;
     const ports = (studuino && studuino.ports) || {};
@@ -299,7 +319,7 @@ const checkDeclared = (converter, node, kind, port) => {
         if (!converter._isStuduinoModeCode()) throw normalModePartError(converter, node, kind, ports);
         throw converter._studuinoError(node, 'studuinoPartNotDeclared', {
             SOURCE: converter._truncateSource(converter._getSource(node)),
-            PART: kind,
+            PART: converter._studuinoPartName(kind),
             PORT: port,
             DECLARATION: `${kind} :${port}`,
         });
@@ -335,12 +355,13 @@ const portOfCall = (converter, node, kind, args) => {
         if (!converter._isStuduinoModeCode()) throw normalModePartError(converter, node, kind, ports);
         throw converter._studuinoError(node, 'studuinoPartNotConnected', {
             SOURCE: converter._truncateSource(converter._getSource(node)),
-            PART: kind,
+            PART: converter._studuinoPartName(kind),
+            RUBY_PART: kind,
         });
     }
     throw converter._studuinoError(node, 'studuinoPortNeeded', {
         SOURCE: converter._truncateSource(converter._getSource(node)),
-        PART: kind,
+        PART: converter._studuinoPartName(kind),
         PORTS: connected.join(', '),
         EXAMPLE: callSource(kind, connected[0]),
     });
