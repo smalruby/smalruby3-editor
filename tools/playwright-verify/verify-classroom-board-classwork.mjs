@@ -283,6 +283,7 @@ try {
     const CREATE_MENU = [
         'classroom-board-create',
         'classroom-board-create-lesson',
+        'classroom-board-create-standard',
         'classroom-board-reuse',
         'classroom-board-shared-catalog',
         'classroom-board-passcode-import',

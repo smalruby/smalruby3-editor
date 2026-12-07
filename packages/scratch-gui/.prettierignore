@@ -311,6 +311,7 @@ src/lib/*
 !src/lib/classroom-assignment-goal.js
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
+!src/lib/classroom-standard-assignments.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
 !src/lib/classroom-lesson-description.js
@@ -733,6 +734,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-topics.test.js
 !test/unit/containers/use-teacher-groups-create.test.js
 !test/unit/containers/use-teacher-groups-update.test.js
+!test/unit/containers/use-teacher-groups-standard.test.js
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
@@ -812,6 +814,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-assignment-goal.test.js
 !test/unit/lib/classroom-read-wait.test.js
 !test/unit/lib/classroom-lesson-settings.test.js
+!test/unit/lib/classroom-standard-assignments.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
 !test/unit/lib/classroom-lesson-description.test.js

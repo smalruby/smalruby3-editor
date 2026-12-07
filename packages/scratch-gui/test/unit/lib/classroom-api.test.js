@@ -349,6 +349,25 @@ describe('ClassroomAPI.createClassroom — meshGroupLimit (#1257)', () => {
         });
     });
 
+    test('sends the topic, the sort date and the standard assignment it comes from (#3036)', async () => {
+        await classroomAPI.createClassroom('tok', '技術', '課題', null, null, 'g1', {
+            meshGroupLimit: 6,
+            topic: '単元',
+            sortDate: '2026-12-07T00:00:00.000Z',
+            standardSource: { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.1' },
+        });
+        const [, opts] = global.fetch.mock.calls[0];
+        expect(JSON.parse(opts.body)).toEqual({
+            className: '技術',
+            assignmentName: '課題',
+            groupId: 'g1',
+            meshGroupLimit: 6,
+            topic: '単元',
+            sortDate: '2026-12-07T00:00:00.000Z',
+            standardSource: { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.1' },
+        });
+    });
+
     test('omits meshGroupLimit otherwise (the server stores 6)', async () => {
         await classroomAPI.createClassroom('tok', '技術', '課題', null, null, 'g1');
         const [, opts] = global.fetch.mock.calls[0];
