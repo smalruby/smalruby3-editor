@@ -120,10 +120,13 @@ describe('BoardMenu — focus after an item runs (#3018)', () => {
                 )}
             </BoardMenu>,
         );
-        fireEvent.click(byTestId('menu'));
-        fireEvent.click(byTestId('menu-item'));
-        expect(document.activeElement).toBe(other);
-        other.remove();
+        try {
+            fireEvent.click(byTestId('menu'));
+            fireEvent.click(byTestId('menu-item'));
+            expect(document.activeElement).toBe(other);
+        } finally {
+            other.remove();
+        }
     });
 
     test('a confirm dialog opened from an item gives the focus back to ⋮ on Cancel', () => {
