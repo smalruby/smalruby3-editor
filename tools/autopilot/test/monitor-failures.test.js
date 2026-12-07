@@ -122,3 +122,15 @@ test('MONITOR_HTML: 失敗の一覧の部品を埋め込み、札・引き出し
     assert.ok(MONITOR_HTML.includes("'保存するものがありません', true, { list: false });"));
     assert.ok(MONITOR_HTML.includes("openDrawer('fail')"));
 });
+
+test('狭い幅ではトーストを画面の幅に合わせて広げ、ボタンを下の行に回せる（#3031）', () => {
+    const m = MONITOR_HTML.match(/@media \(max-width: 599px\) \{ #toasts \{([^}]*)\}([^@]*)\}/);
+    assert.ok(m, '狭い幅の #toasts の決まりがある');
+    assert.match(m[1], /left: 8px/);
+    assert.match(m[1], /right: 8px/);
+    assert.match(m[1], /transform: none/);
+    assert.match(m[2], /\.toast \{[^}]*flex-wrap: wrap/, '文とボタンが並ばなければ折り返す');
+    assert.match(m[2], /\.toast > span \{[^}]*flex: 1 1/, '文が先に幅を取る');
+    // 1280px の見た目は変えない: 既定の #toasts は下の中央のまま
+    assert.match(MONITOR_HTML, /#toasts \{ position: fixed; z-index: 70; left: 50%;/);
+});

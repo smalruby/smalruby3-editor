@@ -603,6 +603,11 @@ ${TOKEN_META_EMPTY}
            display: flex; align-items: center; gap: 10px; }
   .toast.err { background: var(--ap-stop); color: var(--ap-on-solid); }
   .toast .tx-close { border: 0; background: transparent; color: inherit; padding: 0 2px; font-size: var(--ap-font-sm); cursor: pointer; }
+  /* 狭い幅（スマホ・tmux の横のペイン）: left: 50% のままだと使える幅が画面の半分になり、文が 1〜3 文字ずつ折り返す。
+     左右 8px まで広げ、文とボタンが並ばなければボタンを下の行に回す（design-system.md 11 節・#3031） */
+  @media (max-width: 599px) { #toasts { left: 8px; right: 8px; transform: none; max-width: none; }
+    .toast { max-width: 100%; box-sizing: border-box; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+    .toast > span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; } }
   /* ---- 操作の 4 つの状態（design-system.md 11 節・#2874）: 押した直後に回る印、成功で地を一瞬光らせる ---- */
   button.op-busy { position: relative; cursor: progress; color: transparent !important; }
   button.op-busy > * { visibility: hidden; }
