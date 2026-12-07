@@ -52,3 +52,14 @@ describe('design-system parts', () => {
         expect(result.css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/\$[\w-]/);
     });
 });
+
+// The clickable warning beside the disabled Save button (#3224) takes its color and size from tokens.
+describe('clickable warning (class settings save hint)', () => {
+    test('uses $color-confirm-text and $font-size-small, not hard-coded values', () => {
+        const css = fs.readFileSync(path.resolve(__dirname, '../../../src/components/classroom-modal/classroom-modal.css'), 'utf8');
+        const rule = css.match(/\n\.class-settings-save-hint \{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/color: \$color-confirm-text;/);
+        expect(rule[1]).toMatch(/font-size: \$font-size-small;/);
+    });
+});
