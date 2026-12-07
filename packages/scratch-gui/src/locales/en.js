@@ -774,6 +774,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'Open',
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
+    'gui.classroom.shared.unlistConfirmTitle': 'Withdraw "{title}"?',
+    'gui.classroom.shared.unlistConfirmNote':
+        'It will no longer appear in みんなの課題. You can bring it back anytime with "Republish".',
+    'gui.classroom.shared.unlistDone': 'Withdrew "{title}".',
+    'gui.classroom.shared.republishDone': 'Republished "{title}".',
     'gui.classroom.shared.report': 'Report',
     'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
     'gui.classroom.shared.recommendedNote':
