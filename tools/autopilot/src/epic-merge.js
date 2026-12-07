@@ -149,7 +149,9 @@ async function epicFixBaseRound({ epicFlow, phase, pr }, cfg, log, deps = {}) {
  * fixResetRoundFromUnlabels。読めなければ 0（従来どおり止める）。
  * @param {object} item
  * @param {number} pr
- * @param {object[]} comments PR の会話コメント（`createdAt` 付き）。印を書いたら末尾に足す
+ * @param {object[]} comments PR の会話コメント（`createdAt` 付き）
+ * @param {object} cfg daemon の設定（`repo`）
+ * @param {Function} log
  * @param {object} deps { getHitlUnlabels, postIssueComment, token, readToken }
  * @returns {Promise<number>} 書いた印の round（書かなければ 0）
  */
@@ -160,9 +162,7 @@ async function humanUnlabelReset(item, pr, comments, cfg, log, deps = {}) {
         const round = fixResetRoundFromUnlabels(comments, [...((faces && faces.issue) || []), ...((faces && faces.pr) || [])]);
         if (!round) return 0;
         const post = deps.postIssueComment || project.postIssueComment;
-        const body = renderFixResetComment(round);
-        await post(cfg.repo, pr, body, deps.token || await project.botToken());
-        comments.push({ body, createdAt: new Date((cfg.now || Date.now)()).toISOString() });
+        await post(cfg.repo, pr, renderFixResetComment(round), deps.token || await project.botToken());
         log(`#${item.issue}: 人間が 🙋 を両方の面から外していた → PR #${pr} の直しの回数を数え直す（round ${round} まで）`);
         return round;
     } catch (e) {

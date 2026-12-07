@@ -408,6 +408,9 @@ test('fixResetRound / fixResetPlan / roundSinceReset: 人間の解除で直し�
     assert.equal(ef.fixResetRound([...four, reset]), 4);
     assert.deepEqual(ef.fixResetPlan([...four, reset]), { action: 'skip' });
     assert.deepEqual(ef.fixResetPlan([...four, reset, findings(5)]), { action: 'post', round: 5 });
+    // 目印は autopilot の Bot が書いたものだけ（人間・ほかの書き手が写した印・書き手の無い形は数えない・#2900）
+    const copied = { body: ef.renderFixResetComment(4), user: { login: 'takaokouji', type: 'User' } };
+    assert.equal(ef.fixResetRound([...four, copied, { body: ef.renderFixResetComment(4) }]), 0);
     // 印の round が 1 回目。直せる回数は最初と同じ 3 回（round 4 相当で止める）
     assert.equal(ef.roundSinceReset(4, 4), 1);
     assert.equal(ef.roundSinceReset(5, 4), 2);
@@ -441,7 +444,7 @@ test('applyEpicHumanReleases: 解除で数え直しの印を書き、二度は�
     const deps = {
         token: 'b', readToken: 'r',
         listIssueComments: async (repo, n) => comments[n] || [],
-        postIssueComment: async (repo, n, body) => { posted.push(n); (comments[n] = comments[n] || []).push({ body }); },
+        postIssueComment: async (repo, n, body) => { posted.push(n); (comments[n] = comments[n] || []).push({ body, user: BOT }); },
     };
     await em.applyEpicHumanReleases(items, contexts, cfg, quiet, deps);
     assert.deepEqual(posted, [21]);
@@ -473,7 +476,7 @@ test('applyEpicAutoMerge: 人間の解除のあとは、直しの回数が尽き
         getPrMergeFacts: async (repo, pr) => byPr[pr],
         mergePr: async () => { throw new Error('マージしてはいけない'); },
         listIssueComments: async (repo, n) => comments[n] || [],
-        postIssueComment: async (repo, n, body) => comments[n].push({ body }),
+        postIssueComment: async (repo, n, body) => comments[n].push({ body, user: BOT }),
         listPrReviews: async () => [{ id: 1, state: 'CHANGES_REQUESTED', user: { login: 'h', type: 'User' } }],
         resolvePermissions: async () => ({ h: 'write' }),
         applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
@@ -552,6 +555,9 @@ test('fixResetRoundFromUnlabels: 最後の数え直しの印より後に人間�
     assert.equal(ef.fixResetRoundFromUnlabels([...comments, reset], [human('12:50')]), 0);
     // 印のあとに review が進み、また外した → 新しい round
     assert.equal(ef.fixResetRoundFromUnlabels([...comments, reset, findingsAt(5, '13:00')], [human('13:30')]), 5);
+    // Bot でない書き手が写した印は、印の時刻にも使わない（#2900）
+    const copiedReset = { body: ef.renderFixResetComment(4), user: { login: 'takaokouji', type: 'User' }, createdAt: at('12:40') };
+    assert.equal(ef.fixResetRoundFromUnlabels([...comments, copiedReset], [human('12:30')]), 4);
     // 時刻の無いコメント（古い形）は印の時刻に使わない・round にも数えない
     assert.equal(ef.fixResetRoundFromUnlabels([{ body: ef.renderFixResetComment(1), user: BOT }, ...comments], [human('12:30')]), 4);
 });

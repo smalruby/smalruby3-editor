@@ -17,6 +17,7 @@
 
 const {
     applyResult, hitlDesireFromResult, isTrackerItem, isCheckpointResult, isGateReleased, nextReviewFindingsRound,
+    isAutopilotMarkerComment,
 } = require('./phases');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
@@ -568,13 +569,16 @@ function selectHumanReleases(items, contexts = {}) {
 
 /**
  * PR の会話コメントから、いちばん新しい数え直しの印の round を読む（純粋関数）。無ければ 0。
- * @param {Array<{body?: string}>} comments
+ * 印は autopilot の Bot が書いたものだけを数える（{@link isAutopilotMarkerComment}）。
+ * @param {Array<{body?: string, user?: object}>} comments
  * @returns {number}
  */
 function fixResetRound(comments) {
     let max = 0;
     for (const c of comments || []) {
-        const m = FIX_RESET_ROUND_RE.exec((c && c.body) || '');
+        // 目印は autopilot の Bot が書いたものだけを信じる（#2900）
+        if (!isAutopilotMarkerComment(c)) continue;
+        const m = FIX_RESET_ROUND_RE.exec(c.body || '');
         if (m && Number(m[1]) > max) max = Number(m[1]);
     }
     return max;
@@ -617,7 +621,7 @@ function fixResetRoundFromUnlabels(comments, unlabels) {
     const timed = (comments || []).filter((c) => c && Number.isFinite(Date.parse(c.createdAt || '')));
     let markerAt = -Infinity;
     for (const c of timed) {
-        if (FIX_RESET_ROUND_RE.test(c.body || '')) markerAt = Math.max(markerAt, Date.parse(c.createdAt));
+        if (isAutopilotMarkerComment(c) && FIX_RESET_ROUND_RE.test(c.body || '')) markerAt = Math.max(markerAt, Date.parse(c.createdAt));
     }
     let releasedAt = -Infinity;
     for (const e of unlabels || []) {
