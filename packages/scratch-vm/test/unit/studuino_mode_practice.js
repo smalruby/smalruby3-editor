@@ -133,6 +133,31 @@ test('stopAll: LED・ブザーを消し DC モーターを止める（サーボ�
     t.end();
 });
 
+test('作品を読みこむ（PROJECT_LOADED）と、サーボの角度がはじめにもどる（ほかの部品・旗は変えない）', (t) => {
+    const { runtime, board, port } = setup();
+    board.servo('D9', 30);
+    board.servo('D10', 150);
+    board.setInput('A6', 500);
+    runtime.emit('PROJECT_START');
+    t.equal(port('D9').degree, 30, '旗ではサーボの角度は残す');
+    runtime.emitted.length = 0;
+    runtime.emit('PROJECT_LOADED');
+    t.equal(port('D9').degree, 90);
+    t.equal(port('D10').degree, 90);
+    t.equal(port('A6').value, 500, 'センサーの値は変えない');
+    t.ok(
+        runtime.emitted.some(({ name }) => name === StuduinoModePracticeBoard.STATE_EVENT),
+        '変わった状態を送る',
+    );
+    runtime.emitted.length = 0;
+    runtime.emit('PROJECT_LOADED');
+    t.notOk(
+        runtime.emitted.some(({ name }) => name === StuduinoModePracticeBoard.STATE_EVENT),
+        '変わらなければ送らない',
+    );
+    t.end();
+});
+
 test('予約: 積み重ねて、動かすと全部いっしょに動いて空になる・旗で空にする', (t) => {
     const { runtime, board, port } = setup();
     const ext = { studuinoPractice: board };

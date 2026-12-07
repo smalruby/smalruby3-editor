@@ -114,7 +114,24 @@ class StuduinoModePracticeBoard {
             runtime.on('PROJECT_START', () => {
                 this.reservations = {};
             });
+            // 作品を読みこんだら（「ファイル → 新規」も）、サーボの角度をはじめにもどす（#3159）。
+            // 読みこみの stopAll（PROJECT_STOP_ALL）は LED・ブザー・DC モーターを止めるが、サーボの角度は残すため
+            runtime.on('PROJECT_LOADED', () => this.resetServos());
         }
+    }
+
+    /**
+     * サーボモーターの角度を、はじめの角度にもどす（変わったときだけ送る）。旗では呼ばない（角度は残す）。
+     */
+    resetServos() {
+        let changed = false;
+        Object.values(this.parts).forEach((state) => {
+            if (state.part === 'servo_motor' && state.degree !== DEFAULT_SERVO_DEGREE) {
+                state.degree = DEFAULT_SERVO_DEGREE;
+                changed = true;
+            }
+        });
+        if (changed) this.emitState();
     }
 
     /**
