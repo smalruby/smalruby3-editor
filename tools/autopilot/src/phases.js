@@ -965,6 +965,20 @@ function botIdentityMismatchLine(configured, actual) {
 }
 
 /**
+ * daemon が起動のときに決め直す Bot（純粋関数・#2911）。Bot の設定（`bin/bot-token --bot-email`）の値を使うが、
+ * login が同じで設定側に id が無いときは、いまの id を残す（id での比べを黙って外さない）。
+ * @param {{login:string, id:(number|null)}} current
+ * @param {{login:string, id:(number|null)}} actual
+ * @returns {{login:string, id:(number|null)}}
+ */
+function chooseAutopilotBot(current, actual) {
+    if (actual.id == null && current && loginKey(current.login) === loginKey(actual.login)) {
+        return { login: actual.login, id: current.id };
+    }
+    return actual;
+}
+
+/**
  * 目印を信じる Bot（#2911）。読み込んだときに env（`AUTOPILOT_BOT_LOGIN` / `AUTOPILOT_BOT_ID`）から決め、
  * daemon は起動のときに Bot の設定から決め直す（{@link setAutopilotBot}）。worker の道具
  * （`bin/author-permissions`・プロンプトの `node -e`）は、daemon が渡した env で同じ値になる。
@@ -5324,6 +5338,7 @@ module.exports = {
     botIdentityFromEnv,
     parseBotEmailOutput,
     botIdentityMismatchLine,
+    chooseAutopilotBot,
     setAutopilotBot,
     getAutopilotBot,
     autopilotBotEnv,

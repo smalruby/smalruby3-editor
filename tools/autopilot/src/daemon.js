@@ -118,7 +118,7 @@ const {
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
-    getAutopilotBot, setAutopilotBot, botIdentityMismatchLine,
+    getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -835,7 +835,7 @@ async function resolveAutopilotBotIdentity(log, deps = {}) {
     }
     const line = botIdentityMismatchLine(current, actual);
     if (line) log(line);
-    setAutopilotBot(actual);
+    setAutopilotBot(chooseAutopilotBot(current, actual));
     return getAutopilotBot();
 }
 

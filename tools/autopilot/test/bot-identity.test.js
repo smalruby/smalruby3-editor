@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
     AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID,
-    normalizeBotLogin, botIdentityFromEnv, parseBotEmailOutput, botIdentityMismatchLine,
+    normalizeBotLogin, botIdentityFromEnv, parseBotEmailOutput, botIdentityMismatchLine, chooseAutopilotBot,
     setAutopilotBot, getAutopilotBot, autopilotBotEnv,
     isAutopilotBot, isTrustedAuthor, isAutopilotMarkerComment,
 } = require('../src/phases');
@@ -134,6 +134,27 @@ test('resolveAutopilotBotIdentity: Bot の設定が読めなければ、いま�
         await resolveAutopilotBotIdentity((m) => logs2.push(m), { botIdentity: async () => null });
         assert.deepStrictEqual(getAutopilotBot(), prev);
         assert.equal(logs2.length, 1);
+    } finally {
+        setAutopilotBot(prev);
+    }
+});
+
+test('chooseAutopilotBot: login が同じで Bot の設定に id が無ければ、いまの id を残す', () => {
+    assert.deepStrictEqual(chooseAutopilotBot({ login: 'Other-App[bot]', id: 4242 }, { login: 'other-app[bot]', id: null }),
+        { login: 'other-app[bot]', id: 4242 });
+    assert.deepStrictEqual(chooseAutopilotBot({ login: AUTOPILOT_BOT_LOGIN, id: AUTOPILOT_BOT_ID }, OTHER), OTHER);
+    assert.deepStrictEqual(chooseAutopilotBot({ login: AUTOPILOT_BOT_LOGIN, id: AUTOPILOT_BOT_ID }, { login: 'other-app[bot]', id: null }),
+        { login: 'other-app[bot]', id: null }, '別の Bot なら既定の id を持ちこまない');
+});
+
+test('resolveAutopilotBotIdentity: 同じ Bot で設定に id が無くても、id での比べを外さない', async () => {
+    const prev = getAutopilotBot();
+    try {
+        setAutopilotBot(OTHER);
+        const logs = [];
+        const got = await resolveAutopilotBotIdentity((m) => logs.push(m), { botIdentity: async () => ({ login: 'other-app[bot]', id: null }) });
+        assert.deepStrictEqual(got, OTHER);
+        assert.deepStrictEqual(logs, []);
     } finally {
         setAutopilotBot(prev);
     }
