@@ -13,8 +13,9 @@
  * name stays outside the fold (#3013) and is prefilled from the previous share.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import { useKeptState } from '../../lib/kept-state.js';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL, gradesForLevel, parseTags } from '../../lib/shared-assignment-taxonomy.js';
 import { detectSharedAuthorProfile, persistSharedAuthorProfile } from '../../lib/shared-author-profile.js';
 import ClassroomButton from './classroom-button.jsx';
@@ -84,6 +85,7 @@ FieldLabel.propTypes = {
 };
 
 const SharedAssignmentForm = ({
+    draft,
     selectedClassroom,
     initialValues,
     previousProfile,
@@ -103,17 +105,23 @@ const SharedAssignmentForm = ({
     // 編集モード (#1110: 限定公開 → 全体公開に広げる) では既存項目の値を
     // 初期値にする。新規共有では対象課題の名前から始める。
     const initial = initialValues || {};
-    const [title, setTitle] = useState(
+    const [title, setTitle] = useKeptState(
+        draft,
+        'title',
         initial.title || selectedClassroom?.assignmentName || selectedClassroom?.className || '',
     );
-    const [summary, setSummary] = useState(initial.summary || '');
-    const [schoolLevel, setSchoolLevel] = useState(initial.schoolLevel || 'junior-high');
-    const [grades, setGrades] = useState(initial.grades || []);
-    const [subject, setSubject] = useState(initial.subject || '');
-    const [tagsText, setTagsText] = useState((initial.tags || []).join(', '));
-    const [lessonCount, setLessonCount] = useState(initial.lessonCount ? String(initial.lessonCount) : '');
-    const [supplementUrl, setSupplementUrl] = useState(initial.supplementUrl || '');
-    const [initialProfile] = useState(() => {
+    const [summary, setSummary] = useKeptState(draft, 'summary', initial.summary || '');
+    const [schoolLevel, setSchoolLevel] = useKeptState(draft, 'schoolLevel', initial.schoolLevel || 'junior-high');
+    const [grades, setGrades] = useKeptState(draft, 'grades', initial.grades || []);
+    const [subject, setSubject] = useKeptState(draft, 'subject', initial.subject || '');
+    const [tagsText, setTagsText] = useKeptState(draft, 'tagsText', (initial.tags || []).join(', '));
+    const [lessonCount, setLessonCount] = useKeptState(
+        draft,
+        'lessonCount',
+        initial.lessonCount ? String(initial.lessonCount) : '',
+    );
+    const [supplementUrl, setSupplementUrl] = useKeptState(draft, 'supplementUrl', initial.supplementUrl || '');
+    const [initialProfile] = useKeptState(draft, 'initialProfile', () => {
         if (initial.authorName) {
             return { authorName: initial.authorName, authorAffiliation: initial.authorAffiliation || '' };
         }
@@ -123,11 +131,16 @@ const SharedAssignmentForm = ({
             authorAffiliation: previousProfile?.authorAffiliation || '',
         };
     });
-    const [authorName, setAuthorName] = useState(initialProfile.authorName);
-    const [authorAffiliation, setAuthorAffiliation] = useState(initialProfile.authorAffiliation);
+    const [authorName, setAuthorName] = useKeptState(draft, 'authorName', initialProfile.authorName);
+    const [authorAffiliation, setAuthorAffiliation] = useKeptState(
+        draft,
+        'authorAffiliation',
+        initialProfile.authorAffiliation,
+    );
     // 自分の投稿は開いたあとで届くことがある（#3013）。先生がまだ表示名・所属に触っていなければ、
     // 届いた値で埋める。
-    const authorTouchedRef = useRef(false);
+    // Kept with the other values, so a hide (#3235) does not refill a name the teacher cleared.
+    const authorTouchedRef = useRef(!!(draft && draft.get('authorTouched')));
     const previousName = previousProfile?.authorName || '';
     const previousAffiliation = previousProfile?.authorAffiliation || '';
     useEffect(() => {
@@ -135,9 +148,9 @@ const SharedAssignmentForm = ({
         setAuthorName(previousName);
         setAuthorAffiliation((aff) => aff || previousAffiliation);
     }, [previousName, previousAffiliation, authorName]);
-    const [consent, setConsent] = useState(false);
+    const [consent, setConsent] = useKeptState(draft, 'consent', false);
     // 「詳しい設定」はいつも閉じて始める（#3013）。必須の表示名は畳む側の外にある。
-    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [advancedOpen, setAdvancedOpen] = useKeptState(draft, 'advancedOpen', false);
 
     const handleTitleChange = useCallback((e) => setTitle(e.target.value), []);
     const handleSummaryChange = useCallback((e) => setSummary(e.target.value), []);
@@ -155,14 +168,22 @@ const SharedAssignmentForm = ({
     const handleTagsChange = useCallback((e) => setTagsText(e.target.value), []);
     const handleLessonCountChange = useCallback((e) => setLessonCount(e.target.value), []);
     const handleUrlChange = useCallback((e) => setSupplementUrl(e.target.value), []);
-    const handleAuthorNameChange = useCallback((e) => {
-        authorTouchedRef.current = true;
-        setAuthorName(e.target.value);
-    }, []);
-    const handleAffiliationChange = useCallback((e) => {
-        authorTouchedRef.current = true;
-        setAuthorAffiliation(e.target.value);
-    }, []);
+    const handleAuthorNameChange = useCallback(
+        (e) => {
+            authorTouchedRef.current = true;
+            if (draft) draft.set('authorTouched', true);
+            setAuthorName(e.target.value);
+        },
+        [draft],
+    );
+    const handleAffiliationChange = useCallback(
+        (e) => {
+            authorTouchedRef.current = true;
+            if (draft) draft.set('authorTouched', true);
+            setAuthorAffiliation(e.target.value);
+        },
+        [draft],
+    );
     const handleConsentChange = useCallback((e) => setConsent(e.target.checked), []);
     const handleAdvancedToggle = useCallback((e) => setAdvancedOpen(e.currentTarget.open), []);
     // 人が開いたときだけ、見出しを枠の上へ寄せる（#3014）。閉じるときは動かさない。
@@ -606,6 +627,8 @@ const SharedAssignmentForm = ({
 };
 
 SharedAssignmentForm.propTypes = {
+    /** The draft store kept by the container (#3235): the values live through a hide. */
+    draft: PropTypes.instanceOf(Map),
     heading: PropTypes.node,
     initialValues: PropTypes.object,
     isLoading: PropTypes.bool,

@@ -1705,6 +1705,7 @@ const TeacherAssignmentBoard = ({
             {shared && shared.shareTarget ? (
                 <TeacherShareStep
                     classroom={shared.shareTarget}
+                    draft={shared.shareDraft}
                     isLoading={isLoading}
                     lastShared={shared.lastShared}
                     previousProfile={shared.ownAuthorProfile}
