@@ -1,0 +1,124 @@
+/* eslint-env jest */
+import {
+    describeFocus,
+    escapeAction,
+    findFocusTarget,
+    leaveFocus,
+} from '../../../src/lib/classroom-teacher-escape.js';
+
+const makeRoot = (html) => {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    document.body.appendChild(root);
+    return root;
+};
+
+afterEach(() => {
+    document.body.innerHTML = '';
+});
+
+describe('escapeAction (#3220)', () => {
+    test('Escape hides class management', () => {
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, makeRoot('<button>x</button>'))).toBe('hide');
+    });
+
+    test('other keys are ignored', () => {
+        expect(escapeAction({ key: 'Enter', keyCode: 13 }, null)).toBe('ignore');
+    });
+
+    test('Escape during an IME conversion only ends the conversion', () => {
+        expect(escapeAction({ key: 'Escape', keyCode: 229 }, null)).toBe('compose');
+        expect(escapeAction({ key: 'Escape', keyCode: 27, isComposing: true }, null)).toBe('compose');
+    });
+
+    test('a dialog waiting for a request cannot be closed', () => {
+        const root = makeRoot('<div role="dialog" aria-busy="true"></div>');
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, root)).toBe('blocked');
+        root.firstChild.setAttribute('aria-busy', 'false');
+        expect(escapeAction({ key: 'Escape', keyCode: 27 }, root)).toBe('hide');
+    });
+});
+
+describe('describeFocus / findFocusTarget (#3220)', () => {
+    test('finds the same element again by its data-testid and order', () => {
+        const html =
+            '<button data-testid="row">a</button><button data-testid="row">b</button>' +
+            '<div data-testid="card"><span>c</span></div>';
+        const root = makeRoot(html);
+        const memory = describeFocus(root, root.querySelectorAll('button')[1]);
+        expect(memory).toEqual({ testId: 'row', index: 1 });
+
+        // The screen is drawn again while hidden: a new element with the same id.
+        const again = makeRoot(html);
+        expect(findFocusTarget(again, memory)).toBe(again.querySelectorAll('button')[1]);
+    });
+
+    test('uses the nearest element with a data-testid', () => {
+        const root = makeRoot('<div data-testid="card"><input /></div>');
+        expect(describeFocus(root, root.querySelector('input'))).toEqual({ testId: 'card', index: 0 });
+    });
+
+    test('nothing when the focus is outside or the element is gone', () => {
+        const root = makeRoot('<button data-testid="row">a</button>');
+        const outside = makeRoot('<button data-testid="other">b</button>');
+        expect(describeFocus(root, outside.firstChild)).toBeNull();
+        expect(describeFocus(root, null)).toBeNull();
+        expect(findFocusTarget(root, { testId: 'dialog-input', index: 0 })).toBeNull();
+        expect(findFocusTarget(root, { testId: 'row', index: 3 })).toBeNull();
+        expect(findFocusTarget(root, null)).toBeNull();
+    });
+
+    test('the focus in the notification panel goes back to the bell, as the panel closes (#3231)', () => {
+        const html =
+            '<button data-testid="classroom-notifications-button">bell</button>' +
+            '<div data-testid="classroom-notifications-panel">' +
+            '<button data-testid="classroom-notifications-menu-button">menu</button>' +
+            '<ul><li><button data-testid="classroom-notification-item-n1">n1</button></li></ul>' +
+            '</div>';
+        const root = makeRoot(html);
+        const bell = { testId: 'classroom-notifications-button', index: 0 };
+        expect(describeFocus(root, root.querySelector('[data-testid="classroom-notification-item-n1"]'))).toEqual(
+            bell,
+        );
+        expect(
+            describeFocus(root, root.querySelector('[data-testid="classroom-notifications-menu-button"]')),
+        ).toEqual(bell);
+
+        // Shown again with the panel closed: the bell is there.
+        const again = makeRoot('<button data-testid="classroom-notifications-button">bell</button>');
+        const item = root.querySelector('[data-testid="classroom-notification-item-n1"]');
+        expect(findFocusTarget(again, describeFocus(root, item))).toBe(again.firstChild);
+    });
+
+    test('a disabled element is not focused again', () => {
+        const root = makeRoot('<button data-testid="save" disabled>a</button>');
+        expect(findFocusTarget(root, { testId: 'save', index: 0 })).toBeNull();
+    });
+});
+
+describe('leaveFocus (#3220)', () => {
+    test('leaves the focused field in class management, so a field that saves on blur saves', () => {
+        const root = makeRoot('<input data-testid="name">');
+        const input = root.querySelector('input');
+        const onBlur = jest.fn();
+        input.addEventListener('blur', onBlur);
+        input.focus();
+        leaveFocus(root, document.activeElement);
+        expect(onBlur).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).not.toBe(input);
+    });
+
+    test('does not touch the focus outside class management', () => {
+        const root = makeRoot('<button>x</button>');
+        const outside = document.createElement('input');
+        document.body.appendChild(outside);
+        const onBlur = jest.fn();
+        outside.addEventListener('blur', onBlur);
+        outside.focus();
+        leaveFocus(root, document.activeElement);
+        expect(onBlur).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(outside);
+        leaveFocus(null, outside);
+        expect(onBlur).not.toHaveBeenCalled();
+    });
+});

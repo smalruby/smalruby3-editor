@@ -7,12 +7,13 @@
  * - 画面の中央に出し、後ろを灰色でおおう（`$color-dialog-backdrop`）。
  * - 上に問い（「〜しますか？」）、下に何が起きるかの説明（children）、右下に［キャンセル］と決める方。
  * - 決める方は主ボタン。取り消せない削除は赤（`confirmVariant="danger"`・R4）。
- * - 決める方にはじめからフォーカス。Esc と［キャンセル］で閉じる（Esc は後ろのモーダルへ届けない）。
- *   閉じたら、開いたボタンへフォーカスを戻す。
+ * - 決める方にはじめからフォーカス。［キャンセル］で閉じ、閉じたら開いたボタンへフォーカスを戻す。
+ *   Esc はクラス管理ごと隠す（#3220・use-escape-to-hide.js）。ダイアログはそのとき閉じる（キャンセル扱い）。
+ *   送っているあいだ（`isLoading`）は `aria-busy` にし、Esc でも閉じない（隠さない）。
  * - `confirmHref` を渡すと、決める方は新しいタブで開くリンクになり、外部リンクのアイコンが付く。
  * - 説明のかわりに入力欄を置いてよい（通報の理由・#3009）。そのときは `focusConfirm={false}` にして
  *   入力欄に `autoFocus` を付け、入力が足りないあいだは `confirmDisabled` で決める方を押せなくする。
- *   IME の変換中の Esc は変換を終えるだけで、ダイアログを閉じない。
+ *   IME の変換中の Esc は変換を終えるだけで、ダイアログを閉じない（隠さない）。
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -71,27 +72,11 @@ const ClassroomConfirmDialog = ({
         };
         // Only on open and close: the focus is not moved again while the dialog is shown.
     }, []);
-    // Escape closes only this dialog, wherever the focus is (also after a click on the backdrop):
-    // caught on document in the capture phase and stopped, so the classroom modal behind never
-    // sees it (the same way as teacher-projection-view.jsx).
-    useEffect(() => {
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopImmediatePropagation();
-            e.stopPropagation();
-            // Escape during an IME conversion only ends the conversion (the reason field of the report):
-            // still stopped above so it never reaches the modal behind, but it does not close the dialog.
-            if (e.isComposing || e.keyCode === 229) return;
-            e.preventDefault();
-            if (!isLoading) onCancel();
-        };
-        document.addEventListener('keydown', handleKey, true);
-        return () => document.removeEventListener('keydown', handleKey, true);
-    }, [isLoading, onCancel]);
     const confirmClassName = styles[BUTTON_VARIANT_STYLE_KEYS[confirmVariant]];
     return (
         <div className={styles.confirmDialogBackdrop}>
             <div
+                aria-busy={isLoading ? 'true' : 'false'}
                 aria-labelledby={titleId}
                 aria-modal="true"
                 className={styles.confirmDialog}

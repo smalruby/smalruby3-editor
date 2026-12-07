@@ -211,7 +211,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(anchor).toHaveAttribute('target', '_blank');
     });
 
-    test('the supplement confirmation is a dialog: question, domain, focus on Open, Esc closes only it (#3000)', () => {
+    test('the supplement confirmation is a dialog: question, domain, focus on Open, Cancel closes only it (#3000)', () => {
         const shared = sharedState({ sharedDetail: detail() });
         renderCatalog(shared);
         // The button carries the external link icon, not the「↗」character.
@@ -227,15 +227,12 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(dialog.textContent).not.toContain('↗');
         expect(byTestId('shared-detail-url-open')).toHaveFocus();
 
-        fireEvent.keyDown(byTestId('shared-detail-url-open'), { key: 'Escape' });
+        fireEvent.click(byTestId('shared-detail-url-cancel'));
         expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
         expect(byTestId('shared-catalog-detail')).toBeInTheDocument();
         expect(shared.handleCloseSharedDetail).not.toHaveBeenCalled();
 
-        // Cancel closes it too; Open closes it after opening the new tab.
-        fireEvent.click(byTestId('shared-detail-url'));
-        fireEvent.click(byTestId('shared-detail-url-cancel'));
-        expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
+        // Open closes it after opening the new tab.
         fireEvent.click(byTestId('shared-detail-url'));
         fireEvent.click(byTestId('shared-detail-url-open'));
         expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
@@ -366,7 +363,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-report-form')).not.toBeInTheDocument();
     });
 
-    test('Escape closes only the report dialog, not the modal (#3001)', () => {
+    test('Escape in the report dialog is left to class management, which hides with it (#3220)', () => {
         const onModalKeyDown = jest.fn();
         render(
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -383,8 +380,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         openMoreMenu();
         fireEvent.click(byTestId('shared-detail-report'));
         fireEvent.keyDown(byTestId('shared-report-reason'), { key: 'Escape', keyCode: 27 });
-        expect(byTestId('shared-report-form')).not.toBeInTheDocument();
-        expect(onModalKeyDown).not.toHaveBeenCalled();
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
     });
 
     test('own published posts offer unlist in ⋮; own unlisted posts offer republish (no import)', () => {
@@ -560,7 +556,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-form-submit')).toBeDisabled();
     });
 
-    test('the withdraw dialog names the post and does nothing on cancel or Escape (#3214)', () => {
+    test('the withdraw dialog names the post and does nothing on cancel (#3214)', () => {
         const mine = sharedState({ sharedDetail: detail({ isMine: true }) });
         renderCatalog(mine);
         openMoreMenu();
@@ -570,11 +566,24 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(dialog).toHaveTextContent('Republish');
         fireEvent.click(byTestId('shared-unlist-cancel'));
         expect(byTestId('shared-unlist-dialog')).not.toBeInTheDocument();
+        expect(mine.handleSetSharedStatus).not.toHaveBeenCalled();
+    });
 
+    test('Escape in the withdraw dialog is left to class management, which hides with it (#3220)', () => {
+        const mine = sharedState({ sharedDetail: detail({ isMine: true }) });
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <SharedAssignmentCatalog group={group} isLoading={false} shared={mine} />
+                </IntlProvider>
+            </div>,
+        );
         openMoreMenu();
         fireEvent.click(byTestId('shared-detail-unlist'));
-        fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 });
-        expect(byTestId('shared-unlist-dialog')).not.toBeInTheDocument();
+        fireEvent.keyDown(byTestId('shared-unlist-confirm'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
         expect(mine.handleSetSharedStatus).not.toHaveBeenCalled();
     });
 

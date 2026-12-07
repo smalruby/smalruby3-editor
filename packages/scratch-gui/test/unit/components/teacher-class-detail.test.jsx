@@ -760,13 +760,11 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         );
     });
 
-    test('E2: 開いた詳しい設定は Escape で閉じる', () => {
+    test('E2: 開いた詳しい設定は Escape を扱わない（クラス管理ごと隠す・#3220）', () => {
         renderDescription();
         openAdvanced();
-        expect(byTestId('classroom-assignment-advanced-panel')).toBeInTheDocument();
         fireEvent.keyDown(document, { key: 'Escape' });
-        expect(byTestId('classroom-assignment-advanced-panel')).not.toBeInTheDocument();
-        expect(byTestId('classroom-assignment-advanced-toggle')).toHaveAttribute('aria-expanded', 'false');
+        expect(byTestId('classroom-assignment-advanced-panel')).toBeInTheDocument();
     });
 
     test('E2: 保存した値と同じなら「保存していません」も色も出さない', () => {
@@ -1034,10 +1032,13 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         expect(screen.textContent).not.toContain('えおか');
     });
 
-    test('Esc and［閉じる］go back to the assignment', () => {
+    test('［閉じる］goes back to the assignment; Esc is left to class management (#3220)', () => {
         renderDetail();
         fireEvent.click(byTestId('classroom-detail-project'));
+        // Esc hides the whole class management (use-escape-to-hide.js), not only the projector screen.
         fireEvent.keyDown(document, { key: 'Escape' });
+        expect(byTestId('classroom-projection')).not.toBeNull();
+        fireEvent.click(byTestId('classroom-projection-close'));
         expect(byTestId('classroom-projection')).toBeNull();
         fireEvent.click(byTestId('classroom-detail-expand-code'));
         expect(byTestId('classroom-projection')).not.toBeNull();
@@ -1065,25 +1066,12 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
             button.focus();
             fireEvent.click(button);
             expect(document.activeElement).toBe(byTestId('classroom-projection-close'));
-            fireEvent.keyDown(document, { key: 'Escape' });
+            fireEvent.click(byTestId('classroom-projection-close'));
             act(() => jest.runAllTimers());
             expect(document.activeElement).toBe(button);
         } finally {
             jest.useRealTimers();
         }
-    });
-
-    test('Esc stops at the projector screen (nothing else hears it)', () => {
-        renderDetail();
-        fireEvent.click(byTestId('classroom-detail-project'));
-        const other = jest.fn();
-        document.addEventListener('keydown', other, true);
-        try {
-            fireEvent.keyDown(document, { key: 'Escape' });
-        } finally {
-            document.removeEventListener('keydown', other, true);
-        }
-        expect(other).not.toHaveBeenCalled();
     });
 
     test('from the stream: opens once, and closing goes back to the stream (M1・Q1)', () => {

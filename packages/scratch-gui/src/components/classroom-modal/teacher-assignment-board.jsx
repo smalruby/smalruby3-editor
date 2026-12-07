@@ -20,6 +20,7 @@ import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-l
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
+import isImeComposing from '../../lib/ime-composing.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -64,14 +65,10 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
     }, [name, topic, onRename]);
     const handleKeyDown = useCallback(
         (e) => {
-            // Enter commits and Escape cancels an IME conversion; neither must
-            // end the inline edit. React's SyntheticKeyboardEvent omits
-            // isComposing, so read the native event (keyCode 229 as fallback).
-            // Escape stays in the field: it must not also close the modal (#3001).
-            if (e.key === 'Escape') e.stopPropagation();
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            // The Enter that commits an IME conversion must not end the inline edit.
+            // Escape hides the whole class management (#3220), the edit with it.
+            if (isImeComposing(e)) return;
             if (e.key === 'Enter') handleCommit();
-            if (e.key === 'Escape') setEditing(false);
         },
         [handleCommit],
     );
@@ -175,17 +172,7 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
-    // Escape closes only this dialog, not the class management modal behind it
-    // (#3001). Escape during an IME conversion only ends the conversion.
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
-            onCancel();
-        },
-        [onCancel],
-    );
+    // Escape hides the whole class management with this dialog (#3220).
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -207,7 +194,6 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
                 className={styles.boardDialog}
                 data-testid="classroom-topic-add-dialog"
                 role="dialog"
-                onKeyDown={handleKeyDown}
                 onSubmit={handleSubmit}
             >
                 <h3 className={styles.boardDialogTitle}>{title}</h3>
@@ -1076,6 +1062,7 @@ const TeacherAssignmentBoard = ({
     onUpdateAssignmentMeta,
     onUpdateGroup,
     onUpdateGroupTopics,
+    rowMemory,
     shared,
 }) => {
     const intl = useIntl();
@@ -1259,10 +1246,29 @@ const TeacherAssignmentBoard = ({
     // Accordion (B7): one open row at a time. Its counts and description are
     // loaded when it opens (not with the list) and kept for this board.
     // The ✕ of the assignment detail comes back with that assignment's row open (#2089).
-    const [openId, setOpenId] = useState(
-        initialOpenId && classrooms.some((c) => c.classroomId === initialOpenId) ? initialOpenId : null,
+    // Hiding class management (Esc,「← エディタに戻る」) unmounts the board, so the open row
+    // and the counts already read are also kept in the container's `rowMemory` and read back
+    // when it is shown again (#3254). Only for a hide: leaving the board while it is shown (an
+    // assignment, the class list) forgets them, and so does another class.
+    const kept = rowMemory && rowMemory.rows && rowMemory.rows.groupId === group.groupId ? rowMemory.rows : null;
+    const hasRow = (id) => !!id && classrooms.some((c) => c.classroomId === id);
+    const [openId, setOpenId] = useState(() => {
+        if (hasRow(initialOpenId)) return initialOpenId;
+        return kept && hasRow(kept.openId) ? kept.openId : null;
+    });
+    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    const [summaries, setSummaries] = useState(() =>
+        kept ? Object.fromEntries(Object.entries(kept.summaries).filter(([, v]) => !v.loading)) : {},
     );
-    const [summaries, setSummaries] = useState({});
+    useEffect(() => {
+        if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
+    }, [rowMemory, group.groupId, openId, summaries]);
+    useEffect(
+        () => () => {
+            if (rowMemory && !rowMemory.hidden) rowMemory.rows = null;
+        },
+        [rowMemory],
+    );
     const summariesRef = useRef(summaries);
     summariesRef.current = summaries;
     // Load a row's summary once (the opened row and the stream card share it), but retry
@@ -1341,6 +1347,13 @@ const TeacherAssignmentBoard = ({
         }
         if (onInitialOpenUsed) onInitialOpenUsed();
         // Mount only: the row is opened once, not again when the props change.
+    }, []);
+    // Once on mount: the row kept open through a hide (#3254) whose counts were still loading
+    // then (dropped above) is read again; counts already read are used as they are.
+    useEffect(() => {
+        const classroom = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (classroom) ensureSummary(classroom);
+        // Mount only, like the open-once row above.
     }, []);
     const handleRenameTopic = useCallback(
         (name, to) => onUpdateGroupTopics(group.groupId, { action: 'rename', name, to }),
@@ -1719,6 +1732,7 @@ const TeacherAssignmentBoard = ({
             {shared && shared.shareTarget ? (
                 <TeacherShareStep
                     classroom={shared.shareTarget}
+                    draft={shared.shareDraft}
                     isLoading={isLoading}
                     lastShared={shared.lastShared}
                     previousProfile={shared.ownAuthorProfile}
@@ -2037,6 +2051,11 @@ TeacherAssignmentBoard.propTypes = {
     onShowClassList: PropTypes.func.isRequired,
     /** ［採点］のタブ。このクラスの採点の画面を開く。 */
     onShowGrading: PropTypes.func,
+    /**
+     * The open row and the counts read, kept by the container while class management is
+     * hidden (#3254): `hidden` is set by the container before the screen unmounts.
+     */
+    rowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
     onTabChange: PropTypes.func,

@@ -31,15 +31,7 @@ describe('TeacherAvatarMenu (#1111 レビュー)', () => {
         expect(screen.queryByTestId('classroom-avatar-popup')).not.toBeInTheDocument();
     });
 
-    test('Escape closes the popup', () => {
-        renderMenu();
-        fireEvent.click(screen.getByTestId('classroom-avatar-button'));
-        expect(screen.getByTestId('classroom-avatar-popup')).toBeInTheDocument();
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(screen.queryByTestId('classroom-avatar-popup')).not.toBeInTheDocument();
-    });
-
-    test('Escape with the popup open does not reach the modal and focuses the avatar button (#3001)', () => {
+    test('Escape is left to class management, which hides with the popup (#3220)', () => {
         const onModalKeyDown = jest.fn();
         render(
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -51,12 +43,6 @@ describe('TeacherAvatarMenu (#1111 レビュー)', () => {
         );
         fireEvent.click(screen.getByTestId('classroom-avatar-button'));
         fireEvent.keyDown(screen.getByTestId('classroom-teacher-logout'), { key: 'Escape', keyCode: 27 });
-        expect(screen.queryByTestId('classroom-avatar-popup')).not.toBeInTheDocument();
-        expect(onModalKeyDown).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(screen.getByTestId('classroom-avatar-button'));
-
-        // With the popup closed, Escape reaches the modal again.
-        fireEvent.keyDown(screen.getByTestId('classroom-avatar-button'), { key: 'Escape', keyCode: 27 });
         expect(onModalKeyDown).toHaveBeenCalledTimes(1);
     });
 

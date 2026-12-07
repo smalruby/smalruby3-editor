@@ -7,6 +7,7 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { useDraftStore } from '../lib/kept-state.js';
 import { detectSharedAuthorProfile, pickAuthorProfileFromPosts } from '../lib/shared-author-profile.js';
 import translateError from './classroom-error-utils.js';
 
@@ -75,6 +76,10 @@ const useSharedAssignments = ({
     // 取り下げ・再公開の結果のトースト（#3214）: { id, status, title }。id は同じ操作を続けたときにトーストを出し直すため。
     const [sharedStatusChanged, setSharedStatusChanged] = useState(null);
     const sharedStatusSeqRef = useRef(0);
+    // What the teacher entered in the share form and the broaden form, kept here so it
+    // lives through a hide of class management (#3235). A new target starts empty.
+    const shareDraft = useDraftStore(shareTarget);
+    const broadenDraft = useDraftStore(broadenTarget);
 
     // Moving between screens (the share step, the catalog, a shared item, the passcode
     // import, the broaden form) drops the error of the screen left behind (#3239):
@@ -471,6 +476,7 @@ const useSharedAssignments = ({
 
     return {
         shareTarget,
+        shareDraft,
         lastShared,
         ownAuthorProfile,
         handleOpenShareFor,
@@ -510,6 +516,7 @@ const useSharedAssignments = ({
         handleDismissSharedStatusChanged,
         handleOpenBroaden,
         handleCloseBroaden,
+        broadenDraft,
         handleBroadenShared,
         resetSharedAssignments,
     };

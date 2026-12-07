@@ -109,7 +109,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(onShowAll).toHaveBeenCalled();
     });
 
-    test('⋮メニューを開いたままの Esc はメニューだけを閉じ、モーダルへ届かない (#3001)', () => {
+    test('Esc はメニューもパネルも止めず、クラス管理に任せる（クラス管理ごと隠す・#3220）', () => {
         const onModalKeyDown = jest.fn();
         render(
             // eslint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -121,10 +121,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         );
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
         fireEvent.keyDown(screen.getByTestId('classroom-notifications-open-all'), { key: 'Escape', keyCode: 27 });
-        expect(screen.queryByTestId('classroom-notifications-menu')).not.toBeInTheDocument();
-        expect(screen.getByTestId('classroom-notifications-panel')).toBeInTheDocument();
-        expect(onModalKeyDown).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(screen.getByTestId('classroom-notifications-menu-button'));
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
     });
 
     test('⋮メニューの項目を押すと、メニューを閉じてフォーカスを ⋮ へ移す (#3018)', () => {

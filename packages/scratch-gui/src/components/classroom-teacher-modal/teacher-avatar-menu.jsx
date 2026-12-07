@@ -25,7 +25,6 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const wrapperRef = useRef(null);
-    const buttonRef = useRef(null);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
     const handleLogout = useCallback(() => {
@@ -33,8 +32,8 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
         onLogout();
     }, [onLogout]);
 
-    // 外側クリック / Esc で閉じる（Esc はクラス管理の画面全体を閉じない）。
-    useDismissMenu(open, setOpen, wrapperRef, buttonRef);
+    // 外側クリックで閉じる。Esc はクラス管理ごと隠す（#3220）。
+    useDismissMenu(open, setOpen, wrapperRef);
 
     return (
         <div className={styles.avatarMenu} ref={wrapperRef}>
@@ -44,7 +43,6 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.avatarButton}
                 data-testid="classroom-avatar-button"
-                ref={buttonRef}
                 title={email || ''}
                 type="button"
                 onClick={toggle}

@@ -154,7 +154,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-projection` | div[role=dialog] | 映す画面の全体。Esc でも閉じる |
+| `classroom-projection` | div[role=dialog] | 映す画面の全体。［閉じる］で閉じる（Esc はクラス管理ごと隠す） |
 | `classroom-projection-title` | span | 「クラス名 › 課題名」 |
 | `classroom-projection-close` | button | ［閉じる］（開いたときにフォーカスがある） |
 | `classroom-projection-code` | span | 参加コード（大きく） |
@@ -399,7 +399,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 |------------|------|------|
 | `classroom-class-create` | button | クラス一覧の主ボタン「＋ クラスを作成」（作成ダイアログを開く） |
 | `classroom-class-list-loading` | span | 「クラスを作成」の横の「読み込み中…」（処理中のみ） |
-| `classroom-class-create-dialog` | form (`role="dialog"`) | 「クラスを作成」の小さな画面（クラス一覧の上に開く。Esc で閉じる） |
+| `classroom-class-create-dialog` | form (`role="dialog"`) | 「クラスを作成」の小さな画面（クラス一覧の上に開く。［キャンセル］で閉じる） |
 | `classroom-class-create-name` | input | 作成: クラス名（必須） |
 | `classroom-class-create-year` | input | 作成: 年度 |
 | `classroom-class-create-count` | input | 作成: 人数（出席番号の数・必須） |
@@ -411,7 +411,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-genai-{groupId}` | span | クラスカードの生成AI の札（「生成AI: Gemini」。使うときだけ） |
 | `classroom-class-menu-{groupId}` | button | クラスカードの ⋮（一覧は `classroom-class-menu-{groupId}-list`） |
 | `classroom-class-archive-{groupId}` | button (`role="menuitem"`) | ⋮ の「アーカイブ」（確認の小さな画面を開く） |
-| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認のダイアログ（Esc で閉じる） |
+| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認のダイアログ（［アーカイブしない］で閉じる） |
 | `classroom-class-archive-confirm-message` | p | その確認の説明 |
 | `classroom-class-archive-cancel` / `classroom-class-archive-confirm` | button | その確認の［アーカイブしない］/［アーカイブする］（開いたときにフォーカス） |
 | `classroom-review-band` | section | 「確認が必要な課題」の帯（どの課題にも `unreturnedCount` が無いとき（古い API）・課題が無いときは出ない。数の無い課題（レッスンなど）は帯に出ない） |
@@ -573,7 +573,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字（どれも無いと出ない） |
 | `shared-detail-starter` | p | スターター付きの説明 |
 | `shared-detail-url` | button | 補足資料（テキストボタン＋外部リンクのアイコン。押すと確認のダイアログを出す） |
-| `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。Esc でダイアログだけ閉じる） |
+| `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。［キャンセル］でダイアログだけ閉じる） |
 | `shared-detail-url-open` / `shared-detail-url-cancel` | a/button | そのダイアログの［開く］（外部リンクのアイコン付き・rel=noopener・新しいタブ・開いたときにフォーカス。押すとダイアログも閉じる）/［キャンセル］ |
 | `external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
 | `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
@@ -806,6 +806,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-menu-caret` | img | ボタンの ▾ |
 | `classroom-teacher-menu-label` | span | ボタンのラベル（「クラス管理」） |
 | `classroom-teacher-menu-badge` | span | 未読お知らせがあるときの「!」バッジ |
+| `classroom-teacher-menu-resume` | span | 「クラス管理に戻る」（Esc などで隠したクラス管理があるときのみ・先頭） |
 | `classroom-teacher-menu-current-assignment` | span | 「いまの課題を開く」（最後に開いた課題があるときのみ） |
 | `classroom-teacher-menu-class-list` | span | 「クラス一覧を開く」 |
 | `classroom-teacher-menu-notifications` | span | 「お知らせ」 |
