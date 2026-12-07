@@ -71,13 +71,16 @@ class StuduinoPracticeBoard {
 
     /**
      * Read the port settings again and send the state when the ports changed.
+     * @returns {boolean} - true when the ports changed (the state was sent).
      */
     syncLayout() {
         const before = JSON.stringify(this.layout);
         this.applyLayout();
-        if (JSON.stringify(this.layout) !== before) {
-            this.emitState();
+        if (JSON.stringify(this.layout) === before) {
+            return false;
         }
+        this.emitState();
+        return true;
     }
 
     /**
@@ -89,9 +92,7 @@ class StuduinoPracticeBoard {
     resetForNewProject() {
         const servoChanged = this.servo.degree !== DEFAULT_ARM_DEGREE || this.servo.calibration !== 0;
         this.servo = { degree: DEFAULT_ARM_DEGREE, calibration: 0 };
-        const before = JSON.stringify(this.layout);
-        this.applyLayout();
-        if (servoChanged || JSON.stringify(this.layout) !== before) {
+        if (!this.syncLayout() && servoChanged) {
             this.emitState();
         }
     }
