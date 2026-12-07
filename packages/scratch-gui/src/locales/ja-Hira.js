@@ -799,7 +799,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'しょぞく',
     'gui.classroom.shared.noneValue': 'なし',
     'gui.classroom.shared.urlSet': 'あり',
-    'gui.classroom.externalLink.newTab': '（あたらしいタブでひらきます）',
+    'gui.externalLink.newTab': '（あたらしいタブでひらきます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': 'きょうゆうする',
     'gui.classroom.shared.published': '「みんなのかだい」にこうかいしました: {title}（© {author} / CC BY 4.0）',

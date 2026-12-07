@@ -133,7 +133,7 @@ describe('ClassroomConfirmDialog (#3000)', () => {
         expect(link).toHaveAttribute('target', '_blank');
         expect(link).toHaveAttribute('rel', 'noopener noreferrer');
         expect(link).toHaveFocus();
-        expect(link.querySelector('[data-testid="classroom-external-link-icon"]')).toBeInTheDocument();
+        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
         expect(link.textContent).not.toContain('↗');
         fireEvent.click(link);
         expect(onConfirm).toHaveBeenCalledTimes(1);

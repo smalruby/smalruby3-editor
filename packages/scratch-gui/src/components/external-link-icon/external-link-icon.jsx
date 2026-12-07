@@ -1,5 +1,6 @@
 /**
- * 外部リンクのアイコン（#3000）: 新しいタブで開くリンク・ボタンの文字の後ろに置く。
+ * 外部リンクのアイコン: 新しいタブで開くリンク・ボタンの文字の後ろに置く。
+ * クラス管理・エディタのヘッダー・ダイアログの文字リンクで共通に使う。
  *
  * - 四角から右上へ矢印が出る形。インラインの SVG（外の CDN は使わない）。
  * - 大きさは文字にそろえ（1em）、色は文字の色を引き継ぐ（currentColor）。
@@ -8,13 +9,13 @@
  */
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
-import styles from './classroom-modal.css';
+import styles from './external-link-icon.css';
 
 const messages = defineMessages({
     newTab: {
         defaultMessage: '(opens in a new tab)',
         description: 'Screen reader text after a link that opens in a new tab (next to the external link icon)',
-        id: 'gui.classroom.externalLink.newTab',
+        id: 'gui.externalLink.newTab',
     },
 });
 
@@ -29,7 +30,7 @@ const ExternalLinkIcon = () => {
             <svg
                 aria-hidden="true"
                 className={styles.externalLinkIcon}
-                data-testid="classroom-external-link-icon"
+                data-testid="external-link-icon"
                 fill="none"
                 focusable="false"
                 stroke="currentColor"

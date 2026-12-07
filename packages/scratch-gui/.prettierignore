@@ -91,6 +91,8 @@ src/components/*
 !src/components/google-sign-in-slot/**
 !src/components/sign-in-button/
 !src/components/sign-in-button/**
+!src/components/external-link-icon/
+!src/components/external-link-icon/**
 !src/components/image-viewer/
 !src/components/image-viewer/**
 !src/components/dncl-mode-notice/
@@ -595,6 +597,8 @@ test/unit/components/*
 !test/unit/components/suggestion-banner.test.jsx
 !test/unit/components/image-viewer.test.jsx
 !test/unit/components/bug-report-consent.test.jsx
+!test/unit/components/external-link-icon.test.jsx
+!test/unit/components/smalrubot-firmware-modal.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
 !test/unit/components/koshien-mock-panel.test.jsx
 !test/unit/components/koshien-settings-modal.test.jsx
