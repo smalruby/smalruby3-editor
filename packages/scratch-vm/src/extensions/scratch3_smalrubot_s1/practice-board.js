@@ -15,10 +15,10 @@
 
 const { resolveNormalLayout, sensorPort, ledPort } = require('./normal-layout');
 const { getActiveStuduinoSettings, STUDUINO_SETTINGS_CHANGED } = require('./studuino-settings');
+const { DEFAULT_DC_MOTOR_SPEED: DEFAULT_DC_MOTOR_POWER_RATIO } = require('./dc-motor-speed');
 
 const STATE_EVENT = 'STUDUINO_PRACTICE_BOARD_STATE';
 
-const DEFAULT_DC_MOTOR_POWER_RATIO = 50;
 const DEFAULT_ARM_DEGREE = 90;
 
 // The normal mode always uses the fixed ports of the robot car (getActiveStuduinoSettings). See normal-layout.js.

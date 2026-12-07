@@ -8,6 +8,7 @@
 // - 呼び出し: `studuino.<部品の内部の名前>`。その部品がポートの設定に 1 つだけならポートを書かず
 //   （`studuino.light_sensor`）、2 つ以上ならポートをシンボルの引数で書く（`studuino.led(:A0)`）。
 //   メソッドの名前にポートを入れない: gem で、ポートの数だけメソッドを作らずに済むようにする（#3155）。
+import { DEFAULT_DC_MOTOR_SPEED } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/dc-motor-speed';
 import {
     DC_MOTOR_CALIBRATION,
     PARTS_BY_PORT,
@@ -87,7 +88,12 @@ const O = STUDUINO_OPCODES;
  * @type {Array<object>}
  */
 const PART_CALLS = Object.freeze([
-    { opcode: O.dcMotorSpeed, kind: 'dc_motor', method: 'speed=', arg: { name: 'SPEED', default: 100 } },
+    {
+        opcode: O.dcMotorSpeed,
+        kind: 'dc_motor',
+        method: 'speed=',
+        arg: { name: 'SPEED', default: DEFAULT_DC_MOTOR_SPEED },
+    },
     { opcode: O.dcMotorDirection, kind: 'dc_motor', method: 'forward', fields: { DIRECTION: 'normal' } },
     { opcode: O.dcMotorDirection, kind: 'dc_motor', method: 'backward', fields: { DIRECTION: 'reverse' } },
     { opcode: O.dcMotorStop, kind: 'dc_motor', method: 'brake', fields: { MODE: 'brake' } },

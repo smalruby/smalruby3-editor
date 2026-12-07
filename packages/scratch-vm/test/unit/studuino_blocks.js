@@ -110,6 +110,9 @@ test('getInfo: 引数の名前とメニュー（docs の約束）', (t) => {
     t.same(args('studuinoServoMoveReserved'), []);
     t.same(args('studuinoServoMoveReservedIn'), ['SECS']);
     t.equal(info.blocks.find((b) => b.opcode === 'studuinoServoMoveReservedIn').arguments.SECS.defaultValue, 1);
+    // 速さの既定は、通常モードの「DC モーターの速度を (%) にする」と同じ 50（#3173）
+    t.equal(info.blocks.find((b) => b.opcode === 'studuinoDcMotorSpeed').arguments.SPEED.defaultValue, 50);
+    t.equal(info.blocks.find((b) => b.opcode === 'setMotorSpeed').arguments.SPEED.defaultValue, 50);
     t.same(args('studuinoLed'), ['PORT', 'STATE']);
     t.same(args('studuinoBuzzerOn'), ['PORT', 'PITCH']);
     t.same(
@@ -293,6 +296,44 @@ test('つないだ実機（通常モード）: 部品のブロックの速さ（
             t.equal(speedToPower(0), 0);
             t.equal(speedToPower('x'), 0);
             t.equal(speedToPower(-10), 0);
+            t.end();
+        });
+});
+
+test('つないだ実機: 速さを決めずに向きだけを送ると、つないだあと初めの 1 回は既定の速さ 50%（128）を先に送る（#3173）', (t) => {
+    const StuduinoPartsDevice = require('../../src/extensions/scratch3_smalrubot_s1/studuino-parts-device');
+    const calls = [];
+    const smalrubot = {
+        connectCount: 0,
+        layout: { servo: 'D10' },
+        writeCommand: (...args) => {
+            calls.push(args);
+            return Promise.resolve();
+        },
+    };
+    const runtime = createRuntime();
+    setStuduinoSettings(runtime, { mode: 'normal', ports: {} });
+    const device = new StuduinoPartsDevice(smalrubot, runtime);
+    const names = () => calls.map((c) => `${c[0]}:${c[2]}`);
+    return device
+        .dcMotorDirection('M1', 'reverse')
+        .then(() => device.dcMotorDirection('M1', 'normal'))
+        .then(() => {
+            t.same(names(), ['dc_motor_power:128', 'dc_motor_control:1', 'dc_motor_control:0']);
+            calls.length = 0;
+            // 速さを決めたポートは、その速さのまま（既定で上書きしない）
+            return device.dcMotorSpeed('M2', 80).then(() => device.dcMotorDirection('M2', 'normal'));
+        })
+        .then(() => {
+            t.same(names(), ['dc_motor_power:204', 'dc_motor_control:0']);
+            calls.length = 0;
+            // つなぎ直したら、実機は初めの状態にもどるので、もう一度送る
+            smalrubot.connectCount = 1;
+            device.syncConnection();
+            return device.dcMotorDirection('M2', 'normal');
+        })
+        .then(() => {
+            t.same(names(), ['dc_motor_power:128', 'dc_motor_control:0']);
             t.end();
         });
 });

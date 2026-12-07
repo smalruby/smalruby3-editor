@@ -72,7 +72,8 @@ const READ_COMMAND_BY_SENSOR_ROLE = {
 const ON = 1;
 const OFF = 0;
 
-const DEFAULT_DC_MOTOR_POWER_RATIO = 50;
+// The default speed (%) is shared with the Studuino mode (dc-motor-speed.js, #3173).
+const { DEFAULT_DC_MOTOR_SPEED: DEFAULT_DC_MOTOR_POWER_RATIO } = require('./dc-motor-speed');
 
 const FPS = 30;
 

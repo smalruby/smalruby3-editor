@@ -180,3 +180,13 @@ test('M 秒で動かす: 予約が無ければ何もしない・0 秒ならす�
     t.equal(port('D9').degree, 20);
     t.end();
 });
+
+test('DC モーターの既定の速さは 50%: 速さを決めずに向きだけを決めると 50% で回る（#3173）', (t) => {
+    const { DEFAULT_DC_MOTOR_SPEED } = require('../../src/extensions/scratch3_smalrubot_s1/dc-motor-speed');
+    t.equal(DEFAULT_DC_MOTOR_SPEED, 50);
+    const { board, port } = setup();
+    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'stop', speed: 50 });
+    board.dcMotorDirection('M1', 'reverse');
+    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'reverse', speed: 50 });
+    t.end();
+});

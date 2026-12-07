@@ -8,6 +8,7 @@
  *   別の部品を割り当てたポートへの命令は何もしない（練習用の基板と同じ）。
  * - 値は Studuino IR と同じ範囲に収めてから四捨五入する。DC モーターの速さは通常のブロックと同じ % で、
  *   ファームウェアの dc_motor_power（!42）には 0〜255 に変えて送る（speedToPower。docs の「速さの単位」）。
+ *   速さを決めずに向きだけを送ったときは、つないだあと初めの 1 回に既定の速さ（50%）を先に送る（#3173）。
  * - ファームウェアにコマンドが無いもの（ブザー・温度センサー）は何もしない（値は 0）。
  *   ボタン（基板の十字ボタン）はタッチセンサーと同じコマンド（!61。0 = 押した）で読む。
  */
@@ -21,7 +22,8 @@ const {
     BRAKE,
     COAST,
 } = require('./firmware-ports');
-const { clampRound, speedToPower, SERVO_RANGE, DEFAULT_SERVO_DEGREE } = require('./studuino-mode-practice');
+const { clampRound, SERVO_RANGE, DEFAULT_SERVO_DEGREE } = require('./studuino-mode-practice');
+const { DEFAULT_DC_MOTOR_POWER, speedToPower } = require('./dc-motor-speed');
 
 const DC_MOTOR_VALUE = Object.freeze({ normal: NORMAL, reverse: REVERSE, brake: BRAKE, coast: COAST });
 
@@ -46,6 +48,8 @@ class StuduinoPartsDevice {
         this.degrees = {};
         /** 予約したサーボモーターの角度（ポート → 角度）。 */
         this.reservations = {};
+        /** この接続で速さを送った DC モーターのポート（ポート → true）。 */
+        this.powered = {};
         /** 覚えている角度がどの接続のものか（実機の connectCount）。 */
         this.connectCount = smalrubot.connectCount;
     }
@@ -65,6 +69,7 @@ class StuduinoPartsDevice {
     reset() {
         this.degrees = {};
         this.reservations = {};
+        this.powered = {};
     }
 
     /**
@@ -88,6 +93,7 @@ class StuduinoPartsDevice {
 
     dcMotorSpeed(port, speed) {
         if (!this.hasPart(port, 'dc_motor')) return Promise.resolve();
+        this.powered[port] = true;
         return this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], speedToPower(speed));
     }
 
@@ -103,7 +109,13 @@ class StuduinoPartsDevice {
      */
     dcMotorDirection(port, direction) {
         if (direction !== 'normal' && direction !== 'reverse') return Promise.resolve();
-        return this.dcMotorControl(port, DC_MOTOR_VALUE[direction]);
+        if (!this.hasPart(port, 'dc_motor')) return Promise.resolve();
+        // 速さを決めていなければ、既定の速さで回す（書きこむプログラムの初めの dc_motor_speed と同じ・#3173）
+        const power = this.powered[port]
+            ? Promise.resolve()
+            : this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], DEFAULT_DC_MOTOR_POWER);
+        this.powered[port] = true;
+        return power.then(() => this.dcMotorControl(port, DC_MOTOR_VALUE[direction]));
     }
 
     /**

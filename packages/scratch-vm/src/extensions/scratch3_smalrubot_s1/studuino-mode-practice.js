@@ -19,15 +19,17 @@
 const Cast = require('../../util/cast');
 const Timer = require('../../util/timer');
 const { getStuduinoSettings, PORT_NAMES, STUDUINO_SETTINGS_CHANGED } = require('./studuino-settings');
+const {
+    DEFAULT_DC_MOTOR_SPEED,
+    DC_MOTOR_SPEED_RANGE,
+    DC_MOTOR_POWER_RANGE,
+    speedToPower,
+} = require('./dc-motor-speed');
 
 const STATE_EVENT = 'STUDUINO_MODE_PRACTICE_STATE';
 
 /** アナログのセンサーの値の範囲（Studuino の analogRead と同じ）。 */
 const ANALOG_RANGE = Object.freeze({ min: 0, max: 1023 });
-/** DC モーターの速さ（%）の範囲。通常のブロック（左のDCモーターの速度を 50 (%) にする）と同じ単位。 */
-const DC_MOTOR_SPEED_RANGE = Object.freeze({ min: 0, max: 100 });
-/** ライブラリの DCMotorPower・ファームウェアの dc_motor_power の範囲（Lambda の C++ の sr_clamp と同じ数）。 */
-const DC_MOTOR_POWER_RANGE = Object.freeze({ min: 0, max: 255 });
 /** Studuino IR と同じ範囲（Lambda の C++ の sr_clamp と同じ数）。 */
 const SERVO_RANGE = Object.freeze({ min: 0, max: 180 });
 const BUZZER_PITCH_RANGE = Object.freeze({ min: 130, max: 4186 });
@@ -52,21 +54,6 @@ const clampRound = (value, range) => {
 };
 
 /**
- * 速さ（%）を、ライブラリの DCMotorPower の値（0〜255）に変える。通常のブロック（index.js の applyDcMotorPower）と
- * 同じ計算（255 × % ÷ 100 を四捨五入）。数でない値は 0 とみなす。
- * @param {*} speed - 速さ（%）
- * @returns {number} 0〜255 の整数
- */
-const speedToPower = (speed) => {
-    const n = Number(speed);
-    const percent = Math.min(
-        DC_MOTOR_SPEED_RANGE.max,
-        Math.max(DC_MOTOR_SPEED_RANGE.min, Number.isFinite(n) ? n : 0),
-    );
-    return Math.round((DC_MOTOR_POWER_RANGE.max * percent) / DC_MOTOR_SPEED_RANGE.max);
-};
-
-/**
  * 部品のはじめの状態。
  * @param {string} part - 部品の内部の名前
  * @returns {object} 状態（part を含む）
@@ -74,8 +61,8 @@ const speedToPower = (speed) => {
 const initialPartState = (part) => {
     switch (part) {
         case 'dc_motor':
-            // 速さは %。DCMotorPower を呼ぶまでは 0
-            return { part, direction: 'stop', speed: 0 };
+            // 速さは %。速さを決めるまでは既定の速さ（通常モードと同じ 50%・書きこむプログラムも初めに決める・#3173）
+            return { part, direction: 'stop', speed: DEFAULT_DC_MOTOR_SPEED };
         case 'servo_motor':
             return { part, degree: DEFAULT_SERVO_DEGREE };
         case 'led':
