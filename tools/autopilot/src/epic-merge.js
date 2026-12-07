@@ -22,7 +22,7 @@ const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
     nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
-    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset,
+    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, fixResetRoundFromUnlabels,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
@@ -143,6 +143,35 @@ async function epicFixBaseRound({ epicFlow, phase, pr }, cfg, log, deps = {}) {
 }
 
 /**
+ * 🙋 を Issue と PR の両方から外した人間の解除を timeline から見つけ、数え直しの印を書く（#2725）。
+ * Review + 🙋 なしは自動マージ待ちのふだんの形なので {@link applyEpicHumanReleases} では見つからない。
+ * 読むのは直しの回数が尽きたときだけ（API の予算・{@link applyEpicAutoMerge} から呼ぶ）。判断は epic-flow.js の
+ * fixResetRoundFromUnlabels。読めなければ 0（従来どおり止める）。
+ * @param {object} item
+ * @param {number} pr
+ * @param {object[]} comments PR の会話コメント（`createdAt` 付き）
+ * @param {object} cfg daemon の設定（`repo`）
+ * @param {Function} log
+ * @param {object} deps { getHitlUnlabels, postIssueComment, token, readToken }
+ * @returns {Promise<number>} 書いた印の round（書かなければ 0）
+ */
+async function humanUnlabelReset(item, pr, comments, cfg, log, deps = {}) {
+    try {
+        const getUnlabels = deps.getHitlUnlabels || project.getHitlUnlabels;
+        const faces = await getUnlabels(cfg.repo, { issue: item.issue, pr }, deps.readToken || await project.readToken());
+        const round = fixResetRoundFromUnlabels(comments, [...((faces && faces.issue) || []), ...((faces && faces.pr) || [])]);
+        if (!round) return 0;
+        const post = deps.postIssueComment || project.postIssueComment;
+        await post(cfg.repo, pr, renderFixResetComment(round), deps.token || await project.botToken());
+        log(`#${item.issue}: 人間が 🙋 を両方の面から外していた → PR #${pr} の直しの回数を数え直す（round ${round} まで）`);
+        return round;
+    } catch (e) {
+        log(`#${item.issue}: 🙋 を外した記録の読み取りに失敗: ${sanitizeForSurface(e.message || '')}`);
+        return 0;
+    }
+}
+
+/**
  * topic 宛ての PR を自動でマージする tick ステップ。
  * - `merge` → PR をマージ（同じ tick の merge-progression が Close + Issue を閉じる）
  * - `conflict` → resolve-conflict を起動（空きがあるとき）
@@ -213,9 +242,19 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 // 直した回数は PR のレビューのまとめコメントの round から数える（状態ファイルを持たない）
                 // 人間が 🙋 を外したあとは、数え直しの印の round を 1 回目として数える（#2721）
                 const comments = await listComments(cfg.repo, pr, readTok);
-                const base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
-                const round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
-                const next = mustFixPlan({ mustCount: 1, round });
+                let base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
+                let round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                let next = mustFixPlan({ mustCount: 1, round });
+                if (next !== 'fix') {
+                    // 🙋 を両方の面から外した解除は Review + 🙋 なし（自動マージ待ち）と見分けがつかないので、
+                    // 直しの回数が尽きたときだけ timeline を読み、人間が外していれば数え直す（#2725）
+                    const reset = await humanUnlabelReset(item, pr, comments, cfg, log, { ...deps, readToken: readTok });
+                    if (reset > base) {
+                        base = reset;
+                        round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                        next = mustFixPlan({ mustCount: 1, round });
+                    }
+                }
                 const intents = next === 'fix'
                     ? [{ field: 'Status', value: 'In Progress' }, { field: 'AI Status', value: 'Addressing Comments' }]
                     : [{ field: 'Status', value: 'Blocked' }, { field: 'AI Status', value: null }];

@@ -90,6 +90,10 @@ EPIC の sub-issue（`autopilot-base: topic/...`）では、人間は EPIC の�
 - 人間が 🙋 を外したとき（Review で片方の面に 🙋 が残る解除・モニターの解除・Blocked の解除。`isHumanRelease`）は、
   daemon が PR に数え直しの印（`<!-- autopilot-fix-reset round=N -->`・`applyEpicHumanReleases`）を書く。
   直しの回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、上限で止めたあとや CI のログ待ちのあとでも、もう一度直しに入る。
+- Review の 🙋 を Issue と PR の**両方**から外した解除は、自動マージ待ち（Review + 🙋 なし）と同じ形なので `isHumanRelease` では見分けられない。
+  そこで、自動マージの直し（#24）で直しの回数が尽きたときだけ、daemon が Issue と PR の timeline の「🙋 を外した」を読む
+  （`getHitlUnlabels`・1 回の GraphQL）。いちばん新しい数え直しの印より後に人間（書きこみの権限がある User）が外していれば、
+  外したときの round で印を書いて数え直す（`fixResetRoundFromUnlabels`）。読めなければ従来どおり止める。
 - checkpoint（#22）は 🙋 を付けずに続きを再開する（反復上限の Blocked は従来どおり）。
 - 結果の `decisions` と、daemon が止めた理由は、EPIC の Issue の「決定待ち」まとめコメントに daemon が書く。
 

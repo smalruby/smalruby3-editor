@@ -15,7 +15,7 @@ const { promisify } = require('util');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
@@ -721,18 +721,20 @@ async function listIssueComments(repo, number, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = String(await ghFn(
         ['api', '--paginate', `repos/${repo}/issues/${number}/comments`,
-            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)\\t\\(.user.id // "")"'],
+            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)\\t\\(.user.id // "")\\t\\(.created_at // "")"'],
         { token, caller: 'listIssueComments' },
     )).trim();
     if (!out) return [];
     const comments = out.split('\n').filter(Boolean).map((line) => {
-        const [id, login, type, b64, userId] = line.split('\t');
+        const [id, login, type, b64, userId, createdAt] = line.split('\t');
         // 書いた人の数値の id も残す（Bot のなりすましを id でも防ぐ・isAutopilotBot）
         const user = login ? { login, type: type || null, ...(/^\d+$/.test(userId || '') ? { id: Number(userId) } : {}) } : null;
         return {
             id,
             body: Buffer.from(b64 || '', 'base64').toString('utf8'),
             user,
+            // 作った時刻（数え直しの印と 🙋 を外した時刻を比べる・#2725）
+            ...(createdAt ? { createdAt } : {}),
         };
     });
     // 信用する書き手（autopilot の Bot・書きこみの権限がある人）のものだけを返す（#2900）。
@@ -1079,6 +1081,33 @@ async function getHitlActivity(repo, targets, token, deps = {}) {
 }
 
 /**
+ * 1 つの item の Issue と PR の timeline から「🙋 を外した」を読む（#2725）。直しの回数が尽きたときだけ呼ぶので、
+ * 1 回の GraphQL（alias で 2 面）にまとめる。timeline は直近 30 件だけ。判定は epic-flow.js の fixResetRoundFromUnlabels。
+ * @param {string} repo `owner/name`
+ * @param {{issue:number, pr:number}} target
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function, resolvePermissions?:Function}} [deps]
+ * @returns {Promise<{issue:Array<{at:number, human:boolean}>, pr:Array<{at:number, human:boolean}>}>}
+ */
+async function getHitlUnlabels(repo, target, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    const issue = target && target.issue;
+    const pr = target && target.pr;
+    if (!(Number.isInteger(issue) && issue > 0) || !(Number.isInteger(pr) && pr > 0)) return { issue: [], pr: [] };
+    const items = 'timelineItems(last:30,itemTypes:[UNLABELED_EVENT]){nodes{ __typename '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }}';
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ i: issue(number:${issue}){ ${items} } `
+        + `p: pullRequest(number:${pr}){ ${items} } }}`;
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlUnlabels' }));
+    const repoData = (res.data && res.data.repository) || {};
+    const actors = ['i', 'p'].flatMap((k) => ((repoData[k] && repoData[k].timelineItems && repoData[k].timelineItems.nodes) || [])
+        .map((x) => x && x.actor && x.actor.__typename === 'User' ? x.actor : null));
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
+    return { issue: normalizeHitlUnlabels(repoData.i || null, permissions), pr: normalizeHitlUnlabels(repoData.p || null, permissions) };
+}
+
+/**
  * autopilot の head ブランチ（topic/autopilot-<N>）の PR を全状態で列挙する。
  * 非デフォルト base 宛て PR は close リンクに出ないため、ボード表示の補完に使う（#831 と同じ理由）。
  * @returns {Promise<Array<{number:number, state:string, isDraft:boolean}>>}
@@ -1381,7 +1410,7 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

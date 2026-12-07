@@ -976,6 +976,9 @@ daemon 側の実行は `src/epic-merge.js`。
   止めた sub-issue の 🙋 を人間が外すと、daemon が PR に `<!-- autopilot-fix-reset round=N -->` のコメントを書く。
   直した回数は印の round を 1 回目として数え直す（直せる回数は最初と同じ 3 回）ので、人間の答えのあとにもう一度直せる
   （まだ対応していない Request changes も、自動マージを待たずに Must の直しの流れで address-review が対応する）。
+  🙋 を Issue と PR の両方から外した解除は、自動マージ待ちと同じ形で見分けられないので、CI の失敗や Request changes で
+  直しの回数が尽きたときだけ、Issue と PR の timeline の「🙋 を外した」を読む（`getHitlUnlabels`）。いちばん新しい印より後に
+  人間が外していれば、外したときの round で印を書き、止めずに直しへ進む（判断は `fixResetRoundFromUnlabels`）。
 - **決定待ち**: `decisions`（review の Question・採用しなかった指摘・AI が決めたこと・2 案・3 案以上）と、daemon が
   止めた理由（Must が残った・CI が落ちたまま・想定外の 🙋）を、daemon が EPIC の Issue の「決定待ち」まとめコメント
   （`<!-- autopilot-epic-decisions count=N -->`・1 つ。中に機械用の JSON を base64 で埋める）に書き足す。**書くのは daemon だけ**。
