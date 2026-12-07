@@ -9,55 +9,55 @@
 import { defineBlockRubyTable } from '../../helpers/block-ruby-table';
 
 const rows = [
-    { blocks: 'smalrubotS1_action(ACTION = "forward")', ruby: 'studuino.action("forward")' },
-    { blocks: 'smalrubotS1_action(ACTION = "stop")', ruby: 'studuino.action("stop")' },
+    { blocks: 'smalrubotS1_action(ACTION = "forward")', ruby: 'studuino.action(:forward)' },
+    { blocks: 'smalrubotS1_action(ACTION = "stop")', ruby: 'studuino.action(:stop)' },
     {
         blocks: 'smalrubotS1_actionAndStopAfter(ACTION = "left", SECS: 0.5)',
-        ruby: 'studuino.action("left", 0.5)',
+        ruby: 'studuino.action(:left, 0.5)',
     },
     {
         blocks: 'smalrubotS1_actionAndStopAfter(ACTION = "right", SECS: $s)',
-        ruby: 'studuino.action("right", $s)',
+        ruby: 'studuino.action(:right, $s)',
     },
     { blocks: 'smalrubotS1_bendArm(DEGREE: 90, SECS: 1)', ruby: 'studuino.bend_arm(90, 1)' },
     { blocks: 'smalrubotS1_bendArm(DEGREE: $d, SECS: $s)', ruby: 'studuino.bend_arm($d, $s)' },
     {
         blocks: 'looks_say(MESSAGE: smalrubotS1_getSensorValue(POSITION = "light"))',
-        ruby: 'say(studuino.sensor_value("light"))',
+        ruby: 'say(studuino.sensor_value(:light))',
     },
     {
         blocks: 'looks_say(MESSAGE: smalrubotS1_getSensorValue(POSITION = "ir_a4"))',
-        ruby: 'say(studuino.sensor_value("ir_a4"))',
+        ruby: 'say(studuino.sensor_value(:ir_a4))',
     },
-    { blocks: 'smalrubotS1_turnLedOn(POSITION = "left")', ruby: 'studuino.led("left", true)' },
-    { blocks: 'smalrubotS1_turnLedOff(POSITION = "right")', ruby: 'studuino.led("right", false)' },
+    { blocks: 'smalrubotS1_turnLedOn(POSITION = "left")', ruby: 'studuino.turn_led_on(:left)' },
+    { blocks: 'smalrubotS1_turnLedOff(POSITION = "right")', ruby: 'studuino.turn_led_off(:right)' },
     {
         blocks: 'looks_say(MESSAGE: smalrubotS1_getMotorSpeed(POSITION = "right"))',
-        ruby: 'say(studuino.get_motor_speed("right"))',
+        ruby: 'say(studuino.motor_speed(:right))',
     },
     {
         blocks: 'smalrubotS1_setMotorSpeed(POSITION = "left", SPEED: 100)',
-        ruby: 'studuino.set_motor_speed("left", 100)',
+        ruby: 'studuino.set_motor_speed(:left, 100)',
     },
     {
         blocks: 'smalrubotS1_setMotorSpeed(POSITION = "right", SPEED: $v)',
-        ruby: 'studuino.set_motor_speed("right", $v)',
+        ruby: 'studuino.set_motor_speed(:right, $v)',
     },
     {
         blocks: 'smalrubotS1_controlMotor(MOTOR = "M1", DIRECTION = "normal")',
-        ruby: 'studuino.dc_motor("M1", "normal")',
+        ruby: 'studuino.control_motor(:M1, :normal)',
     },
     {
         blocks: 'smalrubotS1_controlMotor(MOTOR = "M2", DIRECTION = "stop")',
-        ruby: 'studuino.dc_motor("M2", "stop")',
+        ruby: 'studuino.control_motor(:M2, :stop)',
     },
     {
         blocks: 'smalrubotS1_controlMotorAndStopAfter(MOTOR = "M2", DIRECTION = "reverse", SECS: 0.5)',
-        ruby: 'studuino.dc_motor("M2", "reverse", 0.5)',
+        ruby: 'studuino.control_motor(:M2, :reverse, 0.5)',
     },
     {
         blocks: 'smalrubotS1_controlMotorAndStopAfter(MOTOR = "M1", DIRECTION = "normal", SECS: $s)',
-        ruby: 'studuino.dc_motor("M1", "normal", $s)',
+        ruby: 'studuino.control_motor(:M1, :normal, $s)',
     },
     { blocks: 'smalrubotS1_setArmCalibration(DEGREE: 0)', ruby: 'studuino.arm_calibration = 0' },
     { blocks: 'smalrubotS1_setArmCalibration(DEGREE: $d)', ruby: 'studuino.arm_calibration = $d' },
@@ -75,6 +75,6 @@ defineBlockRubyTable('Studuino blocks ⇔ Ruby', [...rows, ...oldRows], { versio
 
 defineBlockRubyTable(
     'Studuino blocks ⇔ Ruby (stage)',
-    [{ blocks: 'smalrubotS1_action(ACTION = "forward")', ruby: 'studuino.action("forward")' }],
+    [{ blocks: 'smalrubotS1_action(ACTION = "forward")', ruby: 'studuino.action(:forward)' }],
     { stage: true },
 );

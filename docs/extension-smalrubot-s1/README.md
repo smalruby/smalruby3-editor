@@ -178,28 +178,30 @@ Ruby の書き方は `studuino.` のまま（下の「Ruby の書き方」）。
 
 ## Ruby の書き方
 
-**書き出しは全部 `studuino.`**。**読みこみは `studuino.` と `smalrubot_s1.` の両方を受けつける**ので、前に書いた Ruby のプログラムや教材もそのままブロックにできる（ブロックにしてから書き出すと `studuino.` になる）。変わったのはレシーバーの名前だけで、メソッド名と引数の形は前と同じ。
+**書き出しは全部 `studuino.`**。メソッドの名前はブロックの名前にそろえ、メニューの選択肢はシンボル（`:forward`）で書く。**前の書き方も読みこめる**ので、前に書いた Ruby のプログラムや教材もそのままブロックにできる（ブロックにしてから書き出すと新しい書き方になる）。読みこめる前の書き方は、`smalrubot_s1.` の呼び出し・文字列で書いた選択肢（`"forward"`）・前の名前（`led(位置, true/false)`・`get_motor_speed(位置)`・`dc_motor(モーター, 向き[, 秒数])`）。
 
 | ブロック | Ruby |
 |---|---|
-| `action` | `studuino.action("forward")` |
-| `actionAndStopAfter` | `studuino.action("forward", 0.5)` |
+| `action` | `studuino.action(:forward)` |
+| `actionAndStopAfter` | `studuino.action(:forward, 0.5)` |
 | `bendArm` | `studuino.bend_arm(90, 1)` |
-| `getSensorValue` | `studuino.sensor_value("light")` |
-| `turnLedOn` / `turnLedOff` | `studuino.led("left", true)` / `studuino.led("left", false)` |
-| `getMotorSpeed` | `studuino.get_motor_speed("left")` |
-| `setMotorSpeed` | `studuino.set_motor_speed("left", 50)` |
-| `controlMotor` | `studuino.dc_motor("M1", "normal")` |
-| `controlMotorAndStopAfter` | `studuino.dc_motor("M1", "normal", 0.5)` |
+| `getSensorValue` | `studuino.sensor_value(:light)` |
+| `turnLedOn` / `turnLedOff` | `studuino.turn_led_on(:left)` / `studuino.turn_led_off(:left)` |
+| `getMotorSpeed` | `studuino.motor_speed(:left)` |
+| `setMotorSpeed` | `studuino.set_motor_speed(:left, 50)` |
+| `controlMotor` | `studuino.control_motor(:M1, :normal)` |
+| `controlMotorAndStopAfter` | `studuino.control_motor(:M1, :normal, 0.5)` |
 | `setArmCalibration` | `studuino.arm_calibration = 0` |
 
-引数の文字列はメニューの値（`forward` / `backward` / `left` / `right` / `stop`、`light` / `ir_a4` / `ir_a5` / `touch` / `sound` / `left` / `right`、`M1` / `M2`、`normal` / `reverse` / `stop`）。`dc_motor` は `studuino.` の新しいメソッドで、`smalrubot_s1.dc_motor` も読みこめる。
+シンボルはメニューの値（`forward` / `backward` / `left` / `right` / `stop`、`light` / `ir_a4` / `ir_a5` / `touch` / `sound` / `left` / `right`、`M1` / `M2`、`normal` / `reverse` / `stop`）。メニューに無い値（`studuino.action(:jump)` など）は、変換のエラーになる。
+
+シンボルにした理由: 選択肢は決まった値の中から選ぶもので、自由な文字列ではないため。Ruby の gem として実装するときも、決まった値をシンボルで受けとるのが Ruby のふつうの形になる。メソッドの名前をブロックの名前（`turnLedOn` → `turn_led_on`、`controlMotor` → `control_motor`）にそろえたのは、ブロックと Ruby を行き来するときに、名前から同じ命令だと分かるようにするため。
 
 ```ruby
 # 前の書き方（読みこめる）
 smalrubot_s1.sensor_value("ir_a4")
 # ブロックにしてから書き出すと
-studuino.sensor_value("ir_a4")
+studuino.sensor_value(:ir_a4)
 ```
 
 - 変換器は、同じ表（メソッドと引数のチェック）を `studuino` と `smalrubot_s1` の 2 つのレシーバーで登録している。Ruby タブのふりがな（「アーテックロボ」）と補完も両方のレシーバーで同じ。補完は `studuino.` を入れ、`smalrubot` と打っても見つかる。

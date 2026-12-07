@@ -650,8 +650,9 @@ end
 - **通常モード** では、部品はいつも決まったポート（ロボットカーの配線: LED は A0・A1、DC モーターは M1・M2 など）にあるとみなす。
   `studuino.light_sensor` は書けるが、LED や DC モーターはポートを書く（`studuino.led(:A0).on`）。
 - 通常モードの書き出しも `studuino.` になる（[`docs/extension-smalrubot-s1/`](../extension-smalrubot-s1/) の
-  「Ruby の書き方」）。名前はぶつからない。通常モードの `studuino.led("left", true)`（引数 2 つ）と、
-  部品の `studuino.led(:A0)`（引数 0 か 1 つ）は、引数の数で分かれる。
+  「Ruby の書き方」）。名前はぶつからない。通常モードの命令はブロックの名前（`studuino.turn_led_on(:left)`・
+  `studuino.control_motor(:M1, :normal)` など）で、部品の名前（`led`・`dc_motor`）を使わない。
+  まだ読む古い `studuino.led("left", true)`（引数 2 つ）も、部品の `studuino.led(:A0)`（引数 0 か 1 つ）と引数の数で分かれる。
 - **Studuino モードのコードで通常モードの呼び出し**（`studuino.action(...)`・`smalrubot_s1.led(...)` など）は変換のエラー
   （つないで動かすときのブロックで、Studuino モードでは使えないため）。部品の呼び出しは通常モードでも変換する
   （ブロックは 1 組・M2。使えるかの印は部品のブロックの側で決める）。

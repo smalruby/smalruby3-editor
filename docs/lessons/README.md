@@ -712,10 +712,10 @@ Studuino モードのまま始めようとすると、通常モードへもど�
 
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
-| 1 | `ctrl-l1-measure` | 拡張機能を足し、天井に向けた赤外線センサー (A4) の値を変数「明るさ」に入れて、ずっと言う | `loop do` 〔`$明るさ = studuino.sensor_value("ir_a4")` → `say($明るさ)`〕 | 拡張機能を読みこんだ ＋ 旗のスクリプトで `control_forever`・「明るさ」への `data_setvariableto`・センサーの値・`looks_say` が 2 種類の値で動いた（値が変わった）＋ センサーを読んだ | ②Studuino（インタフェース） |
-| 2 | `ctrl-l1-blink` | LED (A0) を 1 秒ごとにつけたり消したりする | `loop do` 〔`studuino.led("left", true)` → `sleep(1)` → `studuino.led("left", false)` → `sleep(1)`〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_wait` と LED のオン・オフが 2 回ずつ動いた ＋ LED のオン・オフの命令 | ②仕事を行う部分 |
-| 3 | `ctrl-l1-touch-led` | タッチセンサー (A2) を押しているあいだだけ LED をつける | `if studuino.sensor_value("touch") == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ センサーが 0 のときに LED オン ＋ 1 以上のときに LED オフ | ②デジタル |
-| 4 | `ctrl-l1-threshold` | 赤外線センサー (A4) の値がさかい目 250 より大きければ「暗い」、そうでなければ「明るい」と言う | `if studuino.sensor_value("ir_a4") > 250` 〔`say("暗い")`〕 `else` 〔`say("明るい")`〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・`<` か `>` ＋ 「暗い」（ja-Hira「くらい」、en "dark"）と「明るい」（「あかるい」・"bright"）の両方を言った | ①部屋の明るさで値が変わるから |
+| 1 | `ctrl-l1-measure` | 拡張機能を足し、天井に向けた赤外線センサー (A4) の値を変数「明るさ」に入れて、ずっと言う | `loop do` 〔`$明るさ = studuino.sensor_value(:ir_a4)` → `say($明るさ)`〕 | 拡張機能を読みこんだ ＋ 旗のスクリプトで `control_forever`・「明るさ」への `data_setvariableto`・センサーの値・`looks_say` が 2 種類の値で動いた（値が変わった）＋ センサーを読んだ | ②Studuino（インタフェース） |
+| 2 | `ctrl-l1-blink` | LED (A0) を 1 秒ごとにつけたり消したりする | `loop do` 〔`studuino.turn_led_on(:left)` → `sleep(1)` → `studuino.turn_led_off(:left)` → `sleep(1)`〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_wait` と LED のオン・オフが 2 回ずつ動いた ＋ LED のオン・オフの命令 | ②仕事を行う部分 |
+| 3 | `ctrl-l1-touch-led` | タッチセンサー (A2) を押しているあいだだけ LED をつける | `if studuino.sensor_value(:touch) == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ センサーが 0 のときに LED オン ＋ 1 以上のときに LED オフ | ②デジタル |
+| 4 | `ctrl-l1-threshold` | 赤外線センサー (A4) の値がさかい目 250 より大きければ「暗い」、そうでなければ「明るい」と言う | `if studuino.sensor_value(:ir_a4) > 250` 〔`say("暗い")`〕 `else` 〔`say("明るい")`〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・`<` か `>` ＋ 「暗い」（ja-Hira「くらい」、en "dark"）と「明るい」（「あかるい」・"bright"）の両方を言った | ①部屋の明るさで値が変わるから |
 
 - **タッチセンサー**は押すと 0、はなすと 1（拡張機能のライブラリと同じ）。3 は「0 のときにオン・1 以上のときにオフ」で見るので、
   タッチセンサーが無ければ、ほかのセンサー（練習用の基板ならスライダーを 0 にする）で試しても通る。
@@ -725,9 +725,9 @@ Studuino モードのまま始めようとすると、通常モードへもど�
 
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
-| 1 | `ctrl-l2-auto-light` | 自動点灯 LED ライト: 明るさを変数「明るさ」に入れ、250 より大きければ（暗い）LED をつけ、そうでなければ消す | `loop do` 〔`$明るさ = studuino.sensor_value("ir_a4")` → `if $明るさ > 250` 〔オン〕 `else` 〔オフ〕〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・「明るさ」への `data_setvariableto` ＋ 暗いとき（赤外線センサーなら 250 より大きい）に LED オン ＋ 明るいときに LED オフ | ①1 回はかるだけで、あとは変わらない |
-| 2 | `ctrl-l2-near-light` | 近づいたらつけよう: 赤外線センサー（フォトリフレクタ）(A4) の値が 250 より大きければ LED をつける | `if studuino.sensor_value("ir_a4") > 250` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ 250 より大きいときにオン ＋ 250 までのときにオフ（どのセンサーでも） | ①何を計測したいか |
-| 3 | `ctrl-l2-read-diagram` | 読んで作る（夜だけ押しボタン式）: 暗い「かつ」タッチセンサーを押しているときだけ LED をつける | `if studuino.sensor_value("ir_a4") > 250 && studuino.sensor_value("touch") == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_if_else`・`operator_and` とセンサーの値 2 回 ＋ 暗いときにオン ＋ 明るいときにオフ | ①「〜かつ〜」 |
+| 1 | `ctrl-l2-auto-light` | 自動点灯 LED ライト: 明るさを変数「明るさ」に入れ、250 より大きければ（暗い）LED をつけ、そうでなければ消す | `loop do` 〔`$明るさ = studuino.sensor_value(:ir_a4)` → `if $明るさ > 250` 〔オン〕 `else` 〔オフ〕〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値・「明るさ」への `data_setvariableto` ＋ 暗いとき（赤外線センサーなら 250 より大きい）に LED オン ＋ 明るいときに LED オフ | ①1 回はかるだけで、あとは変わらない |
+| 2 | `ctrl-l2-near-light` | 近づいたらつけよう: 赤外線センサー（フォトリフレクタ）(A4) の値が 250 より大きければ LED をつける | `if studuino.sensor_value(:ir_a4) > 250` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトで `control_forever`・`control_if_else`・センサーの値 ＋ 250 より大きいときにオン ＋ 250 までのときにオフ（どのセンサーでも） | ①何を計測したいか |
+| 3 | `ctrl-l2-read-diagram` | 読んで作る（夜だけ押しボタン式）: 暗い「かつ」タッチセンサーを押しているときだけ LED をつける | `if studuino.sensor_value(:ir_a4) > 250 && studuino.sensor_value(:touch) == 0` 〔オン〕 `else` 〔オフ〕 | 旗のスクリプトの 1 回の実行で `control_forever`・`control_if_else`・`operator_and` とセンサーの値 2 回 ＋ 暗いときにオン ＋ 明るいときにオフ | ①「〜かつ〜」 |
 
 - **判定は答えのさかい目 250 の前後で見る**。練習用の基板でスライダーを 250 の前後に動かせば通る。生徒が教室で決めた値（400 など）でも、
   十分暗くしてつけ・明るくして消せば通る（その命令が 1 度でもあればよい）。
@@ -738,10 +738,10 @@ Studuino モードのまま始めようとすると、通常モードへもど�
 
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
-| 1 | `ctrl-l3-dc-motor` | DC モーター (M1) を 0.5 秒正転 → 1 秒待つ → 0.5 秒逆転 | `studuino.dc_motor("M1", "normal", 0.5)` → `sleep(1)` → `studuino.dc_motor("M1", "reverse", 0.5)` | 旗のスクリプトで `control_wait` ＋ モーターの正転と逆転の命令（どのモーター・どのブロックでもよい） | ①逆転させる |
+| 1 | `ctrl-l3-dc-motor` | DC モーター (M1) を 0.5 秒正転 → 1 秒待つ → 0.5 秒逆転 | `studuino.control_motor(:M1, :normal, 0.5)` → `sleep(1)` → `studuino.control_motor(:M1, :reverse, 0.5)` | 旗のスクリプトで `control_wait` ＋ モーターの正転と逆転の命令（どのモーター・どのブロックでもよい） | ①逆転させる |
 | 2 | `ctrl-l3-servo` | 1 秒でアームを 0 度 → 1 秒待つ → 1 秒で 90 度 | `studuino.bend_arm(0, 1)` → `sleep(1)` → `studuino.bend_arm(90, 1)` | 旗のスクリプトでアームが 2 回動いた ＋ 30 度までの角度 ＋ 60 度からの角度 | ①決めた角度で止まる |
-| 3 | `ctrl-l3-auto-switch` | 自動スイッチ: 暗いときはアームを 90 度、明るいときは 0 度 | `if studuino.sensor_value("ir_a4") > 250` 〔`bend_arm(90, 1)`〕 `else` 〔`bend_arm(0, 1)`〕 | `control_forever`・`control_if_else`・センサーの値・アーム ＋ 暗いときに 60 度から ＋ 明るいときに 30 度まで | ①ギヤ比を変えて大きい歯車を回す |
-| 4 | `ctrl-l3-bumper-car` | ぶつかったら止まる車: タッチセンサーが押されたら止め、そうでなければ進める | `if studuino.sensor_value("touch") == 0` 〔`action("stop")`〕 `else` 〔`action("forward")`〕 | `control_forever`・`control_if_else`・センサーの値・`action` ＋ 1 以上のときにモーター正転 ＋ 0 のときに停止 | ①エレベーターのドア |
+| 3 | `ctrl-l3-auto-switch` | 自動スイッチ: 暗いときはアームを 90 度、明るいときは 0 度 | `if studuino.sensor_value(:ir_a4) > 250` 〔`bend_arm(90, 1)`〕 `else` 〔`bend_arm(0, 1)`〕 | `control_forever`・`control_if_else`・センサーの値・アーム ＋ 暗いときに 60 度から ＋ 明るいときに 30 度まで | ①ギヤ比を変えて大きい歯車を回す |
+| 4 | `ctrl-l3-bumper-car` | ぶつかったら止まる車: タッチセンサーが押されたら止め、そうでなければ進める | `if studuino.sensor_value(:touch) == 0` 〔`action("stop")`〕 `else` 〔`action("forward")`〕 | `control_forever`・`control_if_else`・センサーの値・`action` ＋ 1 以上のときにモーター正転 ＋ 0 のときに停止 | ①エレベーターのドア |
 
 - **サーボの角度**は、生徒がスイッチに合わせて変えるので、判定は 30 度まで／60 度からで見る（ちょうど 0 度・90 度でなくてよい）。
 - **トルク・ギヤ比・てこ**はワークシートと実物でやる（3 のクイズで少しふれるだけ）。電池ボックスのことは課題とつまずきに書く。
@@ -753,9 +753,9 @@ ja / ja-Hira とも「あかるさ」「うごけ」（en `brightness` / `move`�
 
 | # | id | 課題 | 答え（ja） | 練習相手 | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|---------|------------------------|-------------|
-| 1 | `ctrl-l4-send` | 計測する側: 赤外線センサー (A4) の値を共有する変数「あかるさ」に入れ続ける | `loop do` 〔`$あかるさ = studuino.sensor_value("ir_a4")`〕 | `watch: ['あかるさ']` だけ（届いた値を見せる） | 旗のスクリプトで `control_forever`・センサーの値・「あかるさ」への `data_setvariableto` を 2 種類以上の値で ＋ ステージの変数「あかるさ」 | ①はなれた場所のようすで機器が動く |
+| 1 | `ctrl-l4-send` | 計測する側: 赤外線センサー (A4) の値を共有する変数「あかるさ」に入れ続ける | `loop do` 〔`$あかるさ = studuino.sensor_value(:ir_a4)`〕 | `watch: ['あかるさ']` だけ（届いた値を見せる） | 旗のスクリプトで `control_forever`・センサーの値・「あかるさ」への `data_setvariableto` を 2 種類以上の値で ＋ ステージの変数「あかるさ」 | ①はなれた場所のようすで機器が動く |
 | 2 | `ctrl-l4-receive-led` | 仕事をする側: 届いた「あかるさ」が 250 より大きければ（暗い）LED をつける | `if mesh.sensor_value("あかるさ") > 250` 〔オン〕 `else` 〔オフ〕 | 「明るくする」（あかるさ = 30）・「暗くする」（= 300）。赤外線センサーで測った値 | 旗のスクリプトで `control_forever`・`control_if_else`・「あかるさ」の `meshV2_getSensorValue`・LED のオンとオフ ＋ LED のオン・オフの命令 | ①はなれた場所のようすで動かせる |
-| 3 | `ctrl-l4-signal-motor` | スペースキーで合図「うごけ」を送り、受け取ったら DC モーター (M1) を 1 秒正転 | `when_key_pressed("space")` 〔`broadcast("うごけ")`〕／`when_receive("うごけ")` 〔`studuino.dc_motor("M1", "normal", 1)`〕 | 「うごけ」ボタン（合図を送る） | スペースキーのスクリプトで「うごけ」を送った ＋ 「うごけ」を受け取ったスクリプトでモーターのブロック ＋ モーター正転の命令 | ①合図は「いま」、変数は値を伝える |
+| 3 | `ctrl-l4-signal-motor` | スペースキーで合図「うごけ」を送り、受け取ったら DC モーター (M1) を 1 秒正転 | `when_key_pressed("space")` 〔`broadcast("うごけ")`〕／`when_receive("うごけ")` 〔`studuino.control_motor(:M1, :normal, 1)`〕 | 「うごけ」ボタン（合図を送る） | スペースキーのスクリプトで「うごけ」を送った ＋ 「うごけ」を受け取ったスクリプトでモーターのブロック ＋ モーター正転の命令 | ①合図は「いま」、変数は値を伝える |
 
 - **ペアの進め方**: 1 人が 4-1、もう 1 人が 4-2 を同時にやり、終わったら交代する（課題の文に書く）。役の入れかえ（`roles`）は使わない
   （計測する側と仕事をする側でプログラムの形がちがうため）。

@@ -794,7 +794,7 @@ _1_文字えらぶ(1)
 **Scratch での表し方**: ポートの設定はブロックではなく、作品の `extensionStorage.smalrubotS1`（`docs/studuino-mode/README.md` の「保存の形」）。部品はポートのメニューを持つ部品のブロック（`smalrubotS1_studuino*`）。
 
 - **宣言**: 生成器は、Studuino モードのときだけ、ステージのコードの先頭に `studuino do ... end` を設定から書く（`ruby-generator/smalrubot_s1.js` の `studuinoDeclaration_` を `code-finisher.js` が呼ぶ）。変換器は、変換の前（分析の段）にステージの一番外の `studuino do` を読み（`studuino-mode.js` の `_analyzeStuduino`）、ブロックは作らず、ブロックを書きこむときに設定を置きかえて Studuino モードにする（`target-applier.js` から `_applyStuduinoSettings`）。`visitCallNode` の先頭で `studuino do` を飛ばす（`_visitStuduinoDeclaration`）。注釈は使わない（設定は `extensionStorage` にあるので）。
-- **部品の呼び出し**: `studuino.<部品の内部の名前>`、同じ種類の部品が 2 つ以上なら `studuino.<部品の内部の名前>(:<ポート>)`。メソッドの名前にポートを入れない（gem で部品の種類ごとに 1 つのメソッドにするため）。生成器は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く（`studuino-ruby.js` の `partCallCode`）。部品・メソッド・opcode・引数の表は `src/lib/studuino-ruby/studuino-ruby.js` の 1 か所にあり、生成器・変換器・ふりがなが使う。`studuino.led(:A0)` はいったん `ruby_expression`（文字は `studuino.led(:A0)`）になり、続く `.on` の変換器が部品のブロックに変える。通常モードの `studuino.led("left", true)` とは引数の数で分かれる。
+- **部品の呼び出し**: `studuino.<部品の内部の名前>`、同じ種類の部品が 2 つ以上なら `studuino.<部品の内部の名前>(:<ポート>)`。メソッドの名前にポートを入れない（gem で部品の種類ごとに 1 つのメソッドにするため）。生成器は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く（`studuino-ruby.js` の `partCallCode`）。部品・メソッド・opcode・引数の表は `src/lib/studuino-ruby/studuino-ruby.js` の 1 か所にあり、生成器・変換器・ふりがなが使う。`studuino.led(:A0)` はいったん `ruby_expression`（文字は `studuino.led(:A0)`）になり、続く `.on` の変換器が部品のブロックに変える。通常モードの命令（`studuino.turn_led_on(:left)` など）とは名前が違うのでぶつからない。古い `studuino.led("left", true)`（引数 2 つ）も、引数の数で部品の呼び出しと分かれる。
 - **宣言が無いとき**: 宣言が無いコード（スプライト・宣言を消したステージ）は、いまの作品の設定を宣言とみなす。通常モードは決まったポート（`DEFAULT_PORTS`）を使う。
 
 **往復の例**:

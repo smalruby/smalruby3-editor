@@ -127,7 +127,7 @@ const SMALRUBOT_S1_ACTION_LABELS = {
     stop: '止める',
 };
 
-// `dc_motor` writes the port name ('M1' / 'M2') as it is, so only the direction has a label.
+// `control_motor` writes the port name (`:M1` / `:M2`) as it is, so only the direction has a label.
 const SMALRUBOT_S1_MOTOR_DIRECTION_LABELS = {
     normal: '正転させる',
     reverse: '逆転させる',
@@ -211,9 +211,14 @@ const TM_VIDEO_STATE_LABELS = {
 const SMALRUBOT_S1_STRING_MAPS = {
     action: SMALRUBOT_S1_ACTION_LABELS,
     sensor_value: SMALRUBOT_S1_SENSOR_LABELS,
+    turn_led_on: SMALRUBOT_S1_POSITION_LABELS,
+    turn_led_off: SMALRUBOT_S1_POSITION_LABELS,
+    motor_speed: SMALRUBOT_S1_POSITION_LABELS,
+    set_motor_speed: SMALRUBOT_S1_POSITION_LABELS,
+    control_motor: SMALRUBOT_S1_MOTOR_DIRECTION_LABELS,
+    // older names (#3156), still read
     led: SMALRUBOT_S1_POSITION_LABELS,
     get_motor_speed: SMALRUBOT_S1_POSITION_LABELS,
-    set_motor_speed: SMALRUBOT_S1_POSITION_LABELS,
     dc_motor: SMALRUBOT_S1_MOTOR_DIRECTION_LABELS,
 };
 
@@ -352,9 +357,14 @@ const extensionHandlers = {
         const labels = {
             action: '動作する',
             bend_arm: 'アームを曲げる',
-            led: 'LED設定',
+            turn_led_on: 'LEDをオンにする',
+            turn_led_off: 'LEDをオフにする',
             set_motor_speed: 'モーター速度を設定',
             sensor_value: 'センサーの値',
+            motor_speed: 'モーター速度',
+            control_motor: 'DCモーターを動かす',
+            // older names (#3156), still read
+            led: 'LED設定',
             get_motor_speed: 'モーター速度',
             dc_motor: 'DCモーターを動かす',
             'arm_calibration=': 'アーム調整',
@@ -363,7 +373,7 @@ const extensionHandlers = {
         };
         // Studuino mode (#3155): a part as written. `studuino.light_sensor` → 光センサー,
         // `studuino.led(:A0)` → LED(A0). `led` / `dc_motor` with two or more arguments are the blocks of
-        // normal mode (`studuino.led("left", true)`).
+        // normal mode (the older `studuino.led("left", true)`).
         const partLabel = this._studuinoPartLabel(node, name);
         const label = partLabel || labels[name];
         if (label) this._addAnnotation(node.messageLoc, label);
