@@ -910,7 +910,7 @@ defineBlockRubyTable('Motion blocks ⇔ Ruby', [
 | 小文字で始まる名前 `x` | `@x` | `src/lib/dncl/ja-notation-table.js` の `variable` |
 | 大文字で始まり、配列として使う名前 `Data` | `@_array_Data_` | 同上 |
 | 大文字で始まる、それ以外の名前 `Kosu` | `@_var_Kosu_` | 同上 |
-| 大文字で始まる関数の引数 `Data`（`関数 goukei(Data):`） | `_Data`（`def goukei(_Data)`。ブロックの引数も `_Data`） | `packages/ja-notation/src/parameter-name.js`。変換器（`_toSnakeCaseLowercase`）と生成器（`procedure.js` の `toSnakeCaseLowercase`）は、`_` と大文字で始まる引数の名前を小文字にしない |
+| 大文字で始まる関数の引数 `Data`（`関数 goukei(Data):`） | `_Data`（`def goukei(_Data)`。ブロックの引数も `_Data`） | `packages/ja-notation/src/parameter-name.js`。変換器（`_toSnakeCaseLowercase`）と生成器（`procedure.js` の `toSnakeCaseLowercase`）は、`_` と大文字で始まる引数の名前を小文字にしない（変換器はローカル変数の名前にも同じ関数を使うので、ルビータブの `_Foo = 1` も `_Foo` のまま戻る） |
 
 Ruby から日本語モードに戻すときは `src/lib/dncl/ja-notation-table.js` の逆向きの表（`SMALRUBY_RUBY_TO_JA` の `variable`）が元の名前に戻す。
 
