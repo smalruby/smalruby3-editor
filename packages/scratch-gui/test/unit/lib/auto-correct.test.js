@@ -436,6 +436,11 @@ describe('autoCorrect', () => {
             expect(autoCorrect('a = %w[あ、\nｂ。to_s', allOn)).toBe('a = %w[あ、\nb.to_s');
         });
 
+        test('should not close a percent literal in a comment or a string on a line below', () => {
+            expect(autoCorrect('x = ％ｑ（\n# 1) まず、ｘを\nｙ', allOn)).toBe('x = %q(\n# 1) まず、ｘを\ny');
+            expect(autoCorrect('x = %w[\nputs("a]、b")\nｙ', allOn)).toBe('x = %w[\nputs("a]、b")\ny');
+        });
+
         test('should correct the code of a #{} in %Q and %W but not in %q', () => {
             expect(autoCorrect('say(%Q(あ、#{ｘ}。))', allOn)).toBe('say(%Q(あ、#{x}。))');
             expect(autoCorrect('say(%q(あ、#{ｘ}。))', allOn)).toBe('say(%q(あ、#{ｘ}。))');

@@ -285,9 +285,25 @@ const pushHeredocBodies = (regions, code, norm, newline, heredocs) => {
 };
 
 /**
+ * Whether a quote or a comment mark (a `#` that does not start `#{`) is at
+ * `index` of the half-width source.
+ * @param {string} norm - The half-width source (see `normalize`).
+ * @param {number} index - The character index.
+ * @returns {boolean} True for `"`, `'`, `` ` `` and a `#` of a comment.
+ */
+const isLineMark = (norm, index) =>
+    norm[index] === '"' ||
+    norm[index] === "'" ||
+    norm[index] === '`' ||
+    (norm[index] === '#' && norm[index + 1] !== '{');
+
+/**
  * Read a percent literal opened at `index` (`%w[…]`, `%q(…)`, `%Q{…}`,
  * `%W<…>`, `%q|…|`). Brackets of its kind nest in it, and it goes on to the
  * next lines until it is closed; if it is not closed, it ends with its line.
+ * It is not closed either when a quote or a comment mark comes on a line
+ * below before its closing mark: while `％ｑ（` is being typed, the `)` of
+ * `# 1) まず、` is in a comment.
  * A `%` after a name, a number or a closing bracket is the remainder.
  * `%i[…]` is not read: what is in it are names, made half-width as `:ａ` is.
  *
@@ -311,9 +327,15 @@ const readPercentLiteral = (code, norm, index) => {
     const open = index + 2;
     const interpolates = 'WQ'.includes(kind);
     const marks = code[open] === opener ? code : norm;
+    const lineEnd = norm.indexOf('\n', open);
     let depth = 0;
     for (let j = open + 1; j < marks.length; j++) {
-        if (marks[j] === '\\') {
+        if (lineEnd !== -1 && j > lineEnd && isLineMark(norm, j)) {
+            // A quote or a comment on a line below: the closing mark found
+            // after it would be in a string or a comment (`# 1) まず、`), and
+            // what follows it there would be read as code and be changed.
+            break;
+        } else if (marks[j] === '\\') {
             j++;
         } else if (marks[j] === closer) {
             if (depth === 0) return { open, close: j, closed: true, interpolates };
@@ -322,7 +344,6 @@ const readPercentLiteral = (code, norm, index) => {
             depth++;
         }
     }
-    const lineEnd = norm.indexOf('\n', open);
     return { open, close: lineEnd === -1 ? norm.length : lineEnd, closed: false, interpolates };
 };
 
