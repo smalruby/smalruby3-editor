@@ -13,6 +13,7 @@ import useDismissMenu from './use-dismiss-menu.js';
  * outside click, on Escape, and after an item runs (items call `close`).
  * Escape with the list open closes only the list (focus back on the toggle);
  * the next Escape closes the class management modal as before (#3001).
+ * Running an item also puts the focus back on the toggle (#3018).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items
  * @param {string} props.buttonClassName - class of the toggle button
@@ -27,7 +28,13 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
     const buttonRef = useRef(null);
-    const close = useCallback(() => setOpen(false), []);
+    // An item's button goes away with the list, so the focus moves to the toggle (WAI-ARIA menu
+    // button): a dialog the item opens then remembers ⋮ as its opener and gives the focus back to it
+    // on close. An item that moves the focus itself wins, since it runs after `close` (#3018).
+    const close = useCallback(() => {
+        setOpen(false);
+        if (buttonRef.current) buttonRef.current.focus();
+    }, []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
     useDismissMenu(open, setOpen, ref, buttonRef);
     return (
@@ -69,7 +76,7 @@ BoardMenu.propTypes = {
 };
 
 /**
- * One item of a BoardMenu: runs the action and closes the menu.
+ * One item of a BoardMenu: closes the menu (the focus goes to the toggle) and runs the action.
  * @param {object} props - component props
  * @param {React.ReactNode} props.children - item label
  * @param {Function} props.close - closes the menu
