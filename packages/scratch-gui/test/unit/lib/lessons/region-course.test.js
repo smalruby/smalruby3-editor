@@ -226,6 +226,37 @@ describe('the goals of the course "ちほうクイズをつくろう" (#2797)', 
         expect(run(three, { say: 'おわり' })).toBe(false);
     });
 
+    test('4: only the prefectures answered wrong go into the list "にがて" (#2849)', () => {
+        const run = (weak) => {
+            const facts = createFacts();
+            const r = startRun(facts, { trigger: FLAG, targetId: 'cat' });
+            [
+                ['鳥取', 'ちゅうごく'],
+                ['宮城', 'ちゅうごく'],
+                ['香川', 'しこく'],
+            ].forEach(([name, answer]) => {
+                recordExecution(facts, r, 'sensing_askandwait', { QUESTION: `${name}県は何地方？` });
+                recordAnswer(facts, answer);
+                recordExecution(facts, r, 'data_addtolist', { ITEM: name, LIST: { id: 'x', name: '県名' } });
+            });
+            recordExecution(facts, r, 'data_listcontents', {});
+            const snapshot = {
+                variables: [
+                    { name: '県名', type: 'list', value: ['鳥取', '宮城', '香川'], isStage: false },
+                    { name: '地方', type: 'list', value: ['ちゅうごく', 'とうほく', 'しこく'], isStage: false },
+                    { name: 'にがて', type: 'list', value: weak, isStage: false },
+                ],
+            };
+            return evaluateGoal(challenge('region-l1-weak').goal, facts, snapshot).satisfied;
+        };
+        expect(run(['宮城'])).toBe(true);
+        // まちがえたかどうかに関係なく、全部の県を入れた
+        expect(run(['鳥取', '宮城', '香川'])).toBe(false);
+        // まちがえていない県を入れた
+        expect(run(['香川'])).toBe(false);
+        expect(run([])).toBe(false);
+    });
+
     test('5: 3 different sentences when a sprite is clicked, with 2 sprites or more', () => {
         const run = (texts, spriteCount = 2) => {
             const facts = createFacts();

@@ -944,7 +944,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 1 | `region-l1-ask` | ちほうクイズを出そう: 旗で「鳥取県は何地方？」と聞き、あっていれば「せいかい！」、ちがえば「ざんねん！ ちゅうごく地方だよ」（クイズ: もし〜なら でなければ） | 旗のスクリプトで、正しい答えのときに「せいかい」と言い（`said` の `answer`）、まちがった答えのときに「せいかい」を言わずに地方の名前を言った（分けずにいつも「せいかい！ ちゅうごく地方だよ」と言うプログラムは通さない。「不正解」「Incorrect」は「せいかい」に数えない） |
 | 2 | `region-l1-score` | 3 問出して点数をつけよう: 変数「得点」を 0 にし、3 問を順に出して、あっていたら 1 ふやし、最後に得点を言う | 旗の 1 回の実行で `data_setvariableto`・ちがう問題の `sensing_askandwait` × 3（`distinct: 'QUESTION'`）・`data_changevariableby`（`together`）＋ 得点の値を言った（`equalsVariable`） |
 | 3 | `region-l1-list` | リストから順番に出そう: 「県名」「地方」に 3 つずつ入れ、番号を 1 からふやして 3 回くり返す（クイズ: 問題をふやすにはどこを直す？） | リスト「県名」「地方」が 3 つ以上 ＋ 旗の 1 回の実行で `control_repeat`・`data_itemoflist` × 3・ちがう問題の `sensing_askandwait` × 3 |
-| 4（発展） | `region-l1-weak` | にがてをおぼえよう: まちがえた県をリスト「にがて」にため、最後に「にがて: 」とつないで言う | リスト「にがて」が 1 つ以上 ＋ 旗の 1 回の実行で `data_addtolist`・`data_listcontents` |
+| 4（発展） | `region-l1-weak` | にがてをおぼえよう: まちがえた県をリスト「にがて」にため、最後に「にがて: 」とつないで言う | リスト「にがて」が 1 つ以上で、中身がまちがえた県だけ（`wrongAnswers`。全部の県を入れるプログラムは通さない） ＋ 旗の 1 回の実行で `data_addtolist`・`data_listcontents` |
 | 5（発展） | `region-l1-intro` | ふるさとを紹介しよう: スプライトを 1 つ足し、押したらちがう紹介の文を 3 つ順に言う | スプライト 2 つ以上 ＋ 押したときのスクリプトで、ちがう文の「言う」が 3 つ（`distinct: 'MESSAGE'`） |
 
 このあと書籍の第 3 章で、乱数で出題し続けるなぞなぞゲームや、自分で描いた町の地図に紹介の場所を置いた紹介マップを作れる
@@ -1052,7 +1052,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `uses` | 決めたきっかけ（`trigger`）から始まったスクリプトで、決めたブロックが動いた | `trigger`（省略可）, `blocks`（必須）, `order` |
 | `said` | 言った（考えた）文字 | `text`, `equalsAnswer`, `equalsVariable`, `answer`, `variable`, `target`, `trigger` |
 | `variable` | 変数の値（ステージの変数を先に探す） | `name`, `value`, `target`（`'stage'` ならステージの変数 = すべてのスプライト用だけ、`'sprite'` ならスプライトの変数だけ）, `fromAnswer: true`（値が「聞いて待つ」に入力した答えのどれか。空は合わない。作っただけの変数（0）や決まった文字を入れた変数を通さない）, `includesVariable`（値が、その変数（名前か名前の配列）の空でない値を含む。例: 「なまえ：メッセージ」に「なまえ」を入れた） |
-| `list` | リストの中身 | `name`, `length`, `itemsFromAnswers` |
+| `list` | リストの中身 | `name`, `length`, `itemsFromAnswers`, `wrongAnswers` |
 | `sprites` | スプライトの数（クローンを除く） | `min` |
 | `costumes` | コスチューム（`target: 'stage'` なら背景）の数が、チャレンジを開いたときより増えた。後から足したスプライトは数えない | `added`（既定 1）, `target` |
 | `extension` | 拡張機能を読み込んだ | `id`（例: `text2speech`） |
@@ -1126,7 +1126,10 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i`。en の `code` が言う文字も許す）。
 
 **`list` の項目**: `length`（matcher。例: `{gte: 3}`）、`itemsFromAnswers: true`（中身が全部「聞いて待つ」に
-入力した答え）。
+入力した答え）、`wrongAnswers: {questions, answers}`（中身が全部、まちがえた問題のもの。`questions` は問いのリスト、
+`answers` は正しい答えのリストの名前（配列でもよい）。項目を問いのリストで探し、答えのリストの同じ番目を正しい答えにして、
+その項目の名前を含む問い（文に問いのリストの名前がいくつも含まれるときは、いちばん長い名前の問い。「京都」と「東京都」など）への**いちばん新しい**答えが正しい答えとちがえば合う。比べ方は Scratch の「=」と同じ。
+「聞いて待つ」の問いの文に項目の名前を入れるプログラムを前提にする。例: 「にがて」にまちがえた県だけを入れた）。
 
 **`boardCommand` / `sensorRead` の項目**（Studuino の命令とセンサーの値の記録。形は `docs/extension-smalrubot-s1/README.md` の「命令とセンサーの値の記録」）
 
