@@ -173,7 +173,8 @@ const useTeacherAssignment = ({
     const [savedStandardSource, setSavedStandardSource] = useState(null);
     // ［違いを見る］: null (closed) | {status: 'loading' | 'ready' | 'failed', version, items}
     const [standardDiff, setStandardDiff] = useState(null);
-    // The version put in with［新しい版の内容にする］(not saved yet), for the note.
+    // What［新しい版の内容にする］put in (not saved yet), for the note:
+    // null | {version, starter} (starter: the new version's starter replaced the editor's).
     const [standardApplied, setStandardApplied] = useState(null);
     const standardInfo = useStandardSource(standardSource);
     // The pages and the starter as loaded (or last saved), so the ✕ of the
@@ -358,8 +359,10 @@ const useTeacherAssignment = ({
     }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion]);
 
     /**
-     * ［新しい版の内容にする］: page 1, the lesson and the kept version become those of the new
-     * version in the editor. Nothing is saved: the teacher reads it and saves with［課題を保存］.
+     * ［新しい版の内容にする］: page 1, the lesson, the starter (when the new version has one)
+     * and the kept version become those of the new version in the editor. Nothing is saved:
+     * the teacher reads it and saves with［課題を保存］. A version without a starter leaves
+     * the editor's starter as it is (the teacher may have put it in).
      */
     const handleApplyStandardVersion = useCallback(async () => {
         if (!standardNewerVersion) return;
@@ -371,17 +374,30 @@ const useTeacherAssignment = ({
                 messages: standardTextMessages(intl),
                 courses: COURSES,
             });
+            // Read the starter before changing anything, so a failure changes nothing.
+            let starterFile = null;
+            if (content.starterUrl) {
+                const response = await fetch(content.starterUrl);
+                if (!response.ok) throw new Error(`Failed to load ${content.starterUrl}`);
+                const blob = await response.blob();
+                starterFile = { blob, name: String(next.starter).split('/').pop() };
+            }
             setEditorPages((pages) => pagesWithStandardContent(pages, content));
             setLessonDraft(
                 content.lesson ? lessonDraftFromSaved(content.lesson, findCourse(content.lesson.courseId)) : null,
             );
+            if (starterFile) {
+                setStarterMode('new');
+                setStarterSource({ source: 'file', blob: starterFile.blob, name: starterFile.name });
+                dropStarterDescribeRun();
+            }
             setStandardSource(content.standardSource);
-            setStandardApplied(version);
+            setStandardApplied({ version, starter: !!starterFile });
             setStandardDiff(null);
         } catch {
             showError(intl.formatMessage(messages.standardLoadFailed));
         }
-    }, [standardNewerVersion, loadStandardVersion, standardInfo.baseUrl, intl, showError]);
+    }, [standardNewerVersion, loadStandardVersion, standardInfo.baseUrl, intl, showError, dropStarterDescribeRun]);
 
     const standard = useMemo(
         () =>
@@ -393,7 +409,8 @@ const useTeacherAssignment = ({
                       assignment: standardInfo.assignment,
                       baseUrl: standardInfo.baseUrl,
                       newerVersion: standardNewerVersion,
-                      appliedVersion: standardApplied,
+                      appliedVersion: standardApplied ? standardApplied.version : null,
+                      appliedStarter: !!(standardApplied && standardApplied.starter),
                       diff: standardDiff,
                       onToggleDiff: handleToggleStandardDiff,
                       onApplyNewVersion: handleApplyStandardVersion,

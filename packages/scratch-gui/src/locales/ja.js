@@ -1190,6 +1190,8 @@ export default {
     'gui.classroom.assignmentEditor.standardDiffFiles': '資料',
     'gui.classroom.assignmentEditor.standardApplied':
         '版 {version} の内容をページ 1 とレッスンに入れました。［課題を保存］で保存します。',
+    'gui.classroom.assignmentEditor.standardAppliedStarter':
+        '版 {version} の内容をページ 1・レッスン・スターターに入れました。［課題を保存］で保存します。',
     'gui.classroom.assignmentEditor.standardMaterials': '標準課題の資料',
     'gui.classroom.assignmentEditor.standardSummary': '標準課題: 版 {version}',
     'gui.classroom.assignmentEditor.standardSetting': 'もとにした標準課題: {id} の版 {version}',

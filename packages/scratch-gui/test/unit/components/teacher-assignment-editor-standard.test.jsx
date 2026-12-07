@@ -79,6 +79,27 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         expect(standard.onApplyNewVersion).toHaveBeenCalledTimes(1);
     });
 
+    test('the kept version could not be read: the notice has no "See the differences"', () => {
+        renderEditor(standardOf({ status: 'failed', assignment: null }));
+        expect(screen.getByTestId('classroom-standard-new-version')).toHaveTextContent(ASSIGNMENT.id);
+        expect(screen.queryByTestId('classroom-standard-diff-toggle')).toBeNull();
+        expect(screen.getByTestId('classroom-standard-apply')).toBeInTheDocument();
+    });
+
+    test('the note says the starter too when the new version put one in', () => {
+        renderEditor(
+            standardOf({
+                source: { id: ASSIGNMENT.id, version: '0.1.2' },
+                newerVersion: null,
+                appliedVersion: '0.1.2',
+                appliedStarter: true,
+            }),
+        );
+        expect(screen.getByTestId('classroom-standard-applied')).toHaveTextContent(
+            'page 1, the lesson and the starter',
+        );
+    });
+
     test('no notice when the kept version is the latest', () => {
         renderEditor(standardOf({ newerVersion: null }));
         expect(screen.queryByTestId('classroom-standard-new-version')).toBeNull();

@@ -1110,6 +1110,8 @@ export default {
     'gui.classroom.assignmentEditor.standardDiffFiles': 'Materials',
     'gui.classroom.assignmentEditor.standardApplied':
         'The content of version {version} is in page 1 and the lesson. Save with [Save Assignment] to keep it.',
+    'gui.classroom.assignmentEditor.standardAppliedStarter':
+        'The content of version {version} is in page 1, the lesson and the starter. Save with [Save Assignment] to keep it.',
     'gui.classroom.assignmentEditor.standardMaterials': 'Materials of the standard assignment',
     'gui.classroom.assignmentEditor.standardSummary': 'Standard assignment: version {version}',
     'gui.classroom.assignmentEditor.standardSetting': 'Standard assignment it comes from: {id} version {version}',

@@ -168,6 +168,64 @@ describe('useTeacherAssignment — the standard assignment it comes from (#3037)
         expect(hook.result.current.standard.appliedVersion).toBeNull();
     });
 
+    test('［新しい版の内容にする］with a starter: the starter of the new version is put in too', async () => {
+        const starterUrl = `${BASE}${ID}/0.1.2/starter.sb3`;
+        const blob = { size: 3 };
+        global.fetch = jest.fn((url) => {
+            if (url === starterUrl) return Promise.resolve({ ok: true, blob: () => Promise.resolve(blob) });
+            if (url === `${BASE}${ID}/0.1.2/assignment.json`) {
+                return okFetch(url).then((r) => ({
+                    ok: true,
+                    json: () => r.json().then((a) => ({ ...a, starter: 'starter.sb3' })),
+                }));
+            }
+            return okFetch(url);
+        });
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { hook } = setup();
+        await settle();
+        await settle();
+        await act(async () => {
+            await hook.result.current.standard.onApplyNewVersion();
+        });
+        await settle();
+        const current = hook.result.current;
+        expect(current.starterMode).toBe('new');
+        expect(current.starterSource).toEqual({ source: 'file', blob, name: 'starter.sb3' });
+        expect(current.standard.appliedVersion).toBe('0.1.2');
+        expect(current.standard.appliedStarter).toBe(true);
+    });
+
+    test('a starter of the new version that cannot be read is an error, and nothing changes', async () => {
+        global.fetch = jest.fn((url) => {
+            if (url.endsWith('/starter.sb3')) return Promise.resolve({ ok: false, status: 404 });
+            if (url === `${BASE}${ID}/0.1.2/assignment.json`) {
+                return okFetch(url).then((r) => ({
+                    ok: true,
+                    json: () => r.json().then((a) => ({ ...a, starter: 'starter.sb3' })),
+                }));
+            }
+            return okFetch(url);
+        });
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'old' }] },
+            standardSource: { id: ID, version: '0.1.0' },
+        });
+        const { deps, hook } = setup();
+        await settle();
+        await settle();
+        await act(async () => {
+            await hook.result.current.standard.onApplyNewVersion();
+        });
+        expect(deps.showError).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.editorPages[0].text).toBe('old');
+        expect(hook.result.current.starterMode).toBe('none');
+        expect(hook.result.current.standard.source.version).toBe('0.1.0');
+    });
+
     test('a new version that cannot be read is an error, and nothing changes', async () => {
         mockGetAssignment.mockResolvedValue({
             assignment: { pages: [{ text: 'old' }] },

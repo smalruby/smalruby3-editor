@@ -1223,6 +1223,8 @@ export default {
     'gui.classroom.assignmentEditor.standardDiffFiles': 'しりょう',
     'gui.classroom.assignmentEditor.standardApplied':
         'はん {version} の ないようを ページ 1 と レッスンに いれました。［かだいをほぞん］で ほぞんします。',
+    'gui.classroom.assignmentEditor.standardAppliedStarter':
+        'はん {version} の ないようを ページ 1・レッスン・スターターに いれました。［かだいをほぞん］で ほぞんします。',
     'gui.classroom.assignmentEditor.standardMaterials': 'ひょうじゅんかだいの しりょう',
     'gui.classroom.assignmentEditor.standardSummary': 'ひょうじゅんかだい: はん {version}',
     'gui.classroom.assignmentEditor.standardSetting': 'もとにした ひょうじゅんかだい: {id} の はん {version}',

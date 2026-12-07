@@ -172,6 +172,13 @@ const messages = defineMessages({
             'Assignment editor: note after the new version of the standard assignment was put in (not saved yet)',
         id: 'gui.classroom.assignmentEditor.standardApplied',
     },
+    standardAppliedStarter: {
+        defaultMessage:
+            'The content of version {version} is in page 1, the lesson and the starter. Save with [Save Assignment] to keep it.',
+        description:
+            'Assignment editor: note after the new version of the standard assignment, with its starter, was put in (not saved yet)',
+        id: 'gui.classroom.assignmentEditor.standardAppliedStarter',
+    },
     standardMaterials: {
         defaultMessage: 'Materials of the standard assignment',
         description:
@@ -221,16 +228,19 @@ const StandardVersionNotice = ({ disabled, standard }) => {
                         version: standard.newerVersion,
                     })}
                 </span>
-                <button
-                    aria-expanded={!!diff}
-                    className={styles.standardNoticeButton}
-                    data-testid="classroom-standard-diff-toggle"
-                    disabled={disabled}
-                    type="button"
-                    onClick={handleToggleDiff}
-                >
-                    {intl.formatMessage(diff ? messages.standardHideDiff : messages.standardShowDiff)}
-                </button>
+                {/* The differences need the kept version too: no button when it could not be read. */}
+                {standard.assignment && (
+                    <button
+                        aria-expanded={!!diff}
+                        className={styles.standardNoticeButton}
+                        data-testid="classroom-standard-diff-toggle"
+                        disabled={disabled}
+                        type="button"
+                        onClick={handleToggleDiff}
+                    >
+                        {intl.formatMessage(diff ? messages.standardHideDiff : messages.standardShowDiff)}
+                    </button>
+                )}
                 <button
                     className={styles.standardNoticeButton}
                     data-testid="classroom-standard-apply"
@@ -672,7 +682,10 @@ const TeacherAssignmentEditor = ({
                             data-testid="classroom-standard-applied"
                             role="status"
                         >
-                            {intl.formatMessage(messages.standardApplied, { version: standard.appliedVersion })}
+                            {intl.formatMessage(
+                                standard.appliedStarter ? messages.standardAppliedStarter : messages.standardApplied,
+                                { version: standard.appliedVersion },
+                            )}
                         </p>
                     )}
                     {/* The lesson row sits above the pages: the side column has
@@ -1077,16 +1090,9 @@ const TeacherAssignmentEditor = ({
                                         >
                                             {intl.formatMessage(messages.standardSetting, {
                                                 id: <code key="id">{standard.source.id}</code>,
-                                                version: (
-                                                    <a
-                                                        href={`${standard.baseUrl}${standard.source.id}/${standard.source.version}/`}
-                                                        key="version"
-                                                        rel="noopener noreferrer"
-                                                        target="_blank"
-                                                    >
-                                                        {standard.source.version}
-                                                    </a>
-                                                ),
+                                                // Plain text: the version folder has no page of its own
+                                                // (its materials are linked above the pages).
+                                                version: <code key="version">{standard.source.version}</code>,
                                             })}
                                         </p>
                                     )}
@@ -1127,6 +1133,7 @@ TeacherAssignmentEditor.propTypes = {
         baseUrl: PropTypes.string,
         newerVersion: PropTypes.string,
         appliedVersion: PropTypes.string,
+        appliedStarter: PropTypes.bool,
         diff: PropTypes.object,
         onToggleDiff: PropTypes.func,
         onApplyNewVersion: PropTypes.func,
