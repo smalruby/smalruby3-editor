@@ -330,14 +330,14 @@ describe.each(['studuino', 'smalrubot_s1'])('RubyToBlocksConverter/SmalrubotS1 (
 // its port, or with a port that is not a symbol, is an error of the part call (#3155)
 describe('RubyToBlocksConverter/SmalrubotS1 (part calls in normal mode)', () => {
     test.each([
-        ['studuino.led', 'led is connected to A0, A1'],
+        ['studuino.led', 'LED is connected to A0, A1'],
         ['studuino.led(1)', 'write the port as a symbol'],
-        ['studuino.dc_motor', 'dc_motor is connected to M1, M2'],
+        ['studuino.dc_motor', 'DC motor is connected to M1, M2'],
         ['studuino.dc_motor("M1")', 'write the port as a symbol'],
         // The port settings are not used in normal mode, so the messages show the fixed ports (#3160)
-        ['studuino.led(:A3).on', 'led is connected only to A0, A1'],
+        ['studuino.led(:A3).on', 'LED is connected only to A0, A1'],
         ['studuino.led(:A3).on', 'Write it like studuino.led(:A0)'],
-        ['studuino.buzzer.on(440)', 'buzzer cannot be used in "Run while connected"'],
+        ['studuino.buzzer.on(440)', 'Buzzer cannot be used in "Run while connected"'],
         ['studuino.buzzer(:A3).on(440)', 'change to "Write and run"'],
     ])('%s', async (code, message) => {
         const converter = new RubyToBlocksConverter(null, { version: '2' });

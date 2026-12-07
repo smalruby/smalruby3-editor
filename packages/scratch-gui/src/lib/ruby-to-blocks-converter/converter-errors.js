@@ -269,7 +269,7 @@ const messages = defineMessages({
     studuinoPartNotConnected: {
         defaultMessage:
             '"{ SOURCE }": no { PART } is connected.\n' +
-            'Write { PART } and its port in studuino do ... end, or set the port in the port settings.',
+            'Write { RUBY_PART } and its port in studuino do ... end, or set the port in the port settings.',
         description: 'Error message of Studuino mode in Ruby: a part without its port is not connected (#3155)',
         id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected',
     },
