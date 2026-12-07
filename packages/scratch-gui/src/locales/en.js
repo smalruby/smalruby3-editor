@@ -1258,6 +1258,10 @@ export default {
         '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in studuino do ... end, or set the port in the port settings.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
         '"{ SOURCE }": no { PART } is connected.\nWrite { PART } and its port in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\nWrite it like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\nTo use it, change to "Write and run" (Studuino mode).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
         '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':

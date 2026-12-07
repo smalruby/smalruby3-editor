@@ -334,6 +334,11 @@ describe('RubyToBlocksConverter/SmalrubotS1 (part calls in normal mode)', () => 
         ['studuino.led(1)', 'write the port as a symbol'],
         ['studuino.dc_motor', 'dc_motor is connected to M1, M2'],
         ['studuino.dc_motor("M1")', 'write the port as a symbol'],
+        // The port settings are not used in normal mode, so the messages show the fixed ports (#3160)
+        ['studuino.led(:A3).on', 'led is connected only to A0, A1'],
+        ['studuino.led(:A3).on', 'Write it like studuino.led(:A0)'],
+        ['studuino.buzzer.on(440)', 'buzzer cannot be used in "Run while connected"'],
+        ['studuino.buzzer(:A3).on(440)', 'change to "Write and run"'],
     ])('%s', async (code, message) => {
         const converter = new RubyToBlocksConverter(null, { version: '2' });
         const ok = await converter.targetCodeToBlocks(null, code);

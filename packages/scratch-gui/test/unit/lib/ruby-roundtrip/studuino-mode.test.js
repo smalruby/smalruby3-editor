@@ -261,6 +261,27 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
         for (const [code, message] of cases) {
             const errors = await convertErrors(converter, target, code);
             expect(errors.join('\n')).toContain(message);
+            // The messages of Studuino mode ask for studuino do ... end, not for the fixed ports (#3160)
+            expect(errors.join('\n')).not.toContain('normal mode');
+        }
+    });
+
+    test('errors of the calls of the parts in normal mode show the fixed ports (#3160)', async () => {
+        // The stored port settings are not used in normal mode, so a buzzer on A3 is still an error
+        runtime.extensionStorage = {
+            smalrubotS1: { version: 1, mode: 'normal', ports: { A3: 'buzzer', A0: 'led' } },
+        };
+        const cases = [
+            ['studuino.led(:A3).on', ['led is connected only to A0, A1', 'studuino.led(:A0)']],
+            ['studuino.dc_motor(:M3).forward', ['not a port of Studuino']],
+            ['studuino.buzzer.on(440)', ['buzzer cannot be used', 'Write and run']],
+            ['studuino.buzzer(:A3).on(440)', ['buzzer cannot be used', 'Write and run']],
+        ];
+        for (const [code, messages] of cases) {
+            const text = (await convertErrors(converter, target, code)).join('\n');
+            for (const message of messages) expect(text).toContain(message);
+            expect(text).not.toContain('studuino do ... end');
+            expect(text).not.toContain('port settings');
         }
     });
 });
