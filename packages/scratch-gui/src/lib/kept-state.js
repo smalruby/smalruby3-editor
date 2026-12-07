@@ -58,8 +58,10 @@ const useHideStore = (memory, name) => {
     // Another name (another class) while mounted takes its own store.
     const ref = useRef({ memory: null, name: null, store: null });
     if (ref.current.memory !== memory || ref.current.name !== name) {
-        if (memory && !memory.stores.has(name)) memory.stores.set(name, new Map());
-        ref.current = { memory, name, store: memory ? memory.stores.get(name) : null };
+        // Only read here: the effect below puts a new store in `memory` once it is mounted,
+        // so a render that React throws away leaves nothing behind in the container.
+        const store = memory ? memory.stores.get(name) || new Map() : null;
+        ref.current = { memory, name, store };
     }
     const store = ref.current.store;
     useEffect(() => {
