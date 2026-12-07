@@ -2065,6 +2065,24 @@ function selectHitlAfterWaitItems(items, opts = {}) {
 }
 
 /**
+ * ⏳ waiting が残っているのに、付け外しを判定する側（着手の候補 {@link selectActionable} と
+ * 🙋 の依存待ち {@link selectHitlAfterWaitItems}）のどちらにも入らない item を選ぶ（純粋関数・#2972）。
+ * 人間が ⏳ の item をほかの Status（セッションで始めた In Progress・そのあとの Review など）へ動かすと、
+ * どちらの側も見なくなり、依存が閉じても ⏳ が外れずに残る。依存を待つ Status ではもう無いので、外してよい。
+ * 実行中（worker が着手した時点で外れている）・🧭 トラッカー・担当外は触らない。
+ * 一時停止中は tick が先に返るので、ここに来ない（まとめて外れることはない）。
+ * @param {object[]} items Project items
+ * @param {object} [opts] { running: Set<number>, assignee: string, handled: Set<number>（候補と 🙋 の依存待ちの番号） }
+ * @returns {object[]}
+ */
+function selectStaleWaitingItems(items, opts = {}) {
+    const running = opts.running || new Set();
+    const handled = opts.handled || new Set();
+    return (items || []).filter((it) => it && Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL)
+        && !handled.has(it.issue) && !hasTrackingLabel(it) && !running.has(it.issue) && ownsItem(it, opts.assignee));
+}
+
+/**
  * 実装前に質問を出して 🙋 で止まるフェーズの AI Status（#1315）。triage の提案 HITL は
  * In Progress/Triaging のまま、understand の質問 HITL は Blocked/Understanding になる（#1310）。
  */
@@ -5458,6 +5476,7 @@ module.exports = {
     hasTrackingLabel,
     waitingLabelAction,
     selectHitlAfterWaitItems,
+    selectStaleWaitingItems,
     STICKY_MARKER,
     LEGACY_STICKY_MARKERS,
     STICKY_MARKERS,

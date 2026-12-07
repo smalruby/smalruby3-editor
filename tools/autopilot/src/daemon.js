@@ -76,6 +76,7 @@ const {
     withLaterLabel,
     waitingLabelAction,
     selectHitlAfterWaitItems,
+    selectStaleWaitingItems,
     isTrackerItem,
     needsPrLinkSticky,
     renderPrLinkSticky,
@@ -2237,6 +2238,27 @@ async function collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, cfg
 }
 
 /**
+ * 着手の候補にも 🙋 の依存待ちにも入らない item に残った ⏳ を「待ちではない」とする（#2972）。
+ * 選別は {@link selectStaleWaitingItems}。`waitingByIssue` に false を書き、`afterWaits` から消す
+ * （モニターの「⏳ 先に済ませる Issue」に古い依存を出し続けない）。本文は読まない（API を使わない）。
+ * @param {object[]} openItems 開いている Project items
+ * @param {object[]} handledItems 着手の候補と 🙋 の依存待ち（どちらかの側で ⏳ を判定する item）
+ * @param {object} opts { running: Set<number>, assignee: string }
+ * @param {Map<number,boolean>} waitingByIssue 書き足す先
+ * @param {Map<number,number[]>} afterWaits 消す先
+ * @returns {object[]} ⏳ を外す item（applyAfterWaitLabels に渡す）
+ */
+function collectStaleWaits(openItems, handledItems, opts, waitingByIssue, afterWaits) {
+    const handled = new Set((handledItems || []).map((it) => it.issue));
+    const stale = selectStaleWaitingItems(openItems, { ...opts, handled });
+    for (const item of stale) {
+        waitingByIssue.set(item.issue, false);
+        afterWaits.delete(item.issue);
+    }
+    return stale;
+}
+
+/**
  * autopilot-after ゲートで待たされている candidate に ⏳ waiting ラベルを担保する（純粋部は
  * {@link waitingLabelAction}）。依存が解決したら外す。GitHub Projects の view で「他 Issue 待ち」
  * を一目で判別できるようにするのが目的。
@@ -2607,11 +2629,15 @@ async function tickInScope(cfg, state, log) {
     const hitlWaitItems = selectHitlAfterWaitItems(openItems, { running, assignee: cfg.assignee })
         .filter((it) => !waitingByIssue.has(it.issue));
     await collectHitlAfterWaits(hitlWaitItems, afterCtx, waitingByIssue, afterWaits, cfg, state, log);
+    // どちらにも入らない Status へ人間が動かした item の ⏳ は、ここで外す（#2972）。
+    // 外さないと、依存が閉じても GitHub の Issue・Project の view に古い ⏳ が残る
+    const staleWaitItems = collectStaleWaits(openItems, candidates.concat(hitlWaitItems),
+        { running, assignee: cfg.assignee }, waitingByIssue, afterWaits);
     state.waitingOn = afterWaits;
     // ⏳ waiting ラベルを依存状態へ合わせる（待ち=付与 / 解決=除去）。picked を dispatch する
     // **前**に実行するので、これから着手する item からは ⏳ が外れる（実行中は candidate に
     // 含まれないので二重には触らない）。
-    await applyAfterWaitLabels(candidates.concat(hitlWaitItems), waitingByIssue, cfg, log);
+    await applyAfterWaitLabels(candidates.concat(hitlWaitItems, staleWaitItems), waitingByIssue, cfg, log);
     for (const item of picked) {
         // fire-and-forget（running で重複防止）
         dispatch(item, cfg, state, log);
@@ -3898,7 +3924,7 @@ module.exports = {
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, unresolvedAfterFor,
+    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
