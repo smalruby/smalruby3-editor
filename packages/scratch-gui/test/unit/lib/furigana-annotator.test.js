@@ -1373,6 +1373,32 @@ describe('FuriganaAnnotator', () => {
         test('.arm_calibration = 0 → アーム調整', () => {
             expect(labelsAt(annotate(`${receiver}.arm_calibration = 0`), 1)).toContain('アーム調整');
         });
+        // The names of the blocks and the choices as symbols (#3156)
+        test('.action(:forward) → 動作する + 進める', () => {
+            const labels = labelsAt(annotate(`${receiver}.action(:forward)`), 1);
+            expect(labels).toContain('動作する');
+            expect(labels).toContain('進める');
+            expect(labels.some((l) => l.startsWith('シンボル'))).toBe(false);
+        });
+        test('.sensor_value(:light) → 光センサー (A6)', () => {
+            expect(labelsAt(annotate(`${receiver}.sensor_value(:light)`), 1)).toContain('光センサー (A6)');
+        });
+        test('.turn_led_on(:left) / .turn_led_off(:right) → LEDをオン / オフにする + 左 / 右', () => {
+            const on = labelsAt(annotate(`${receiver}.turn_led_on(:left)`), 1);
+            expect(on).toEqual(expect.arrayContaining(['LEDをオンにする', '左']));
+            const off = labelsAt(annotate(`${receiver}.turn_led_off(:right)`), 1);
+            expect(off).toEqual(expect.arrayContaining(['LEDをオフにする', '右']));
+        });
+        test('.motor_speed(:left) → モーター速度 + 左', () => {
+            expect(labelsAt(annotate(`${receiver}.motor_speed(:left)`), 1)).toEqual(
+                expect.arrayContaining(['モーター速度', '左']),
+            );
+        });
+        test('.control_motor(:M1, :reverse) → DCモーターを動かす + 逆転させる', () => {
+            expect(labelsAt(annotate(`${receiver}.control_motor(:M1, :reverse)`), 1)).toEqual(
+                expect.arrayContaining(['DCモーターを動かす', '逆転させる']),
+            );
+        });
         test('.get_motor_speed("left") → モーター速度', () => {
             expect(labelsAt(annotate(`${receiver}.get_motor_speed("left")`), 1)).toContain('モーター速度');
         });

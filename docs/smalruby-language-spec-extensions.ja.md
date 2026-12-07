@@ -159,35 +159,36 @@
 
 アーテック社のロボットキット「アーテックロボ（ArtecRobo）」の制御基板 Studuino（スタディーノ）と、つないだ部品（センサー・LED・モーター・サーボ）を制御します。
 
-書き出しは `studuino.`。前の書き方の `smalrubot_s1.`（例: `smalrubot_s1.action("forward")`）も読みこめて、メソッド名と引数は同じです。
+書き出しは `studuino.` で、選択肢はシンボル（`:forward`）で書きます。前の書き方も読みこめます: `smalrubot_s1.` の呼び出し、文字列で書いた選択肢（`"forward"`）、前の名前 `led(位置, true/false)`・`get_motor_speed(位置)`・`dc_motor(モーター, 向き[, 秒数])`。読みこむと、新しい書き方で書き出します。
 
 ### コマンド
 
 | メソッド | 説明 | 例 |
 |---|---|---|
-| `studuino.action(アクション)` | アクションを実行 | `studuino.action("forward")` |
-| `studuino.action(アクション, 秒数)` | 秒数だけアクションを実行 | `studuino.action("forward", 1)` |
+| `studuino.action(:アクション)` | アクションを実行 | `studuino.action(:forward)` |
+| `studuino.action(:アクション, 秒数)` | 秒数だけアクションを実行 | `studuino.action(:forward, 1)` |
 | `studuino.bend_arm(角度, 秒数)` | アームを曲げる | `studuino.bend_arm(90, 1)` |
-| `studuino.led(位置, true/false)` | LEDのオン/オフ | `studuino.led("left", true)` |
-| `studuino.set_motor_speed(位置, 速度)` | モーター速度を設定 | `studuino.set_motor_speed("left", 100)` |
-| `studuino.dc_motor(モーター, 向き)` | DC モーターを 1 つだけ動かす | `studuino.dc_motor("M1", "normal")` |
-| `studuino.dc_motor(モーター, 向き, 秒数)` | DC モーターを秒数だけ動かして止める | `studuino.dc_motor("M1", "normal", 0.5)` |
+| `studuino.turn_led_on(:位置)` | LEDをオンにする | `studuino.turn_led_on(:left)` |
+| `studuino.turn_led_off(:位置)` | LEDをオフにする | `studuino.turn_led_off(:left)` |
+| `studuino.set_motor_speed(:位置, 速度)` | モーター速度を設定 | `studuino.set_motor_speed(:left, 100)` |
+| `studuino.control_motor(:モーター, :向き)` | DC モーターを 1 つだけ動かす | `studuino.control_motor(:M1, :normal)` |
+| `studuino.control_motor(:モーター, :向き, 秒数)` | DC モーターを秒数だけ動かして止める | `studuino.control_motor(:M1, :normal, 0.5)` |
 | `studuino.arm_calibration = 角度` | アームのキャリブレーション | `studuino.arm_calibration = 0` |
 
 ### レポーター
 
 | メソッド | 説明 | 例 |
 |---|---|---|
-| `studuino.sensor_value(位置)` | センサー値を取得 | `studuino.sensor_value("left")` |
-| `studuino.get_motor_speed(位置)` | モーター速度を取得 | `studuino.get_motor_speed("left")` |
+| `studuino.sensor_value(:センサー)` | センサー値を取得 | `studuino.sensor_value(:left)` |
+| `studuino.motor_speed(:位置)` | モーター速度を取得 | `studuino.motor_speed(:left)` |
 
-**アクションの値**: `"forward"`（進める）, `"backward"`（バックさせる）, `"left"`（左に曲げる）, `"right"`（右に曲げる）, `"stop"`（止める）
+**アクションの値**: `:forward`（進める）, `:backward`（バックさせる）, `:left`（左に曲げる）, `:right`（右に曲げる）, `:stop`（止める）
 
-**DC モーターの値**（`dc_motor`）: モーターは `"M1"` / `"M2"`、向きは `"normal"`（正転させる）, `"reverse"`（逆転させる）, `"stop"`（止める）
+**DC モーターの値**（`control_motor`）: モーターは `:M1` / `:M2`、向きは `:normal`（正転させる）, `:reverse`（逆転させる）, `:stop`（止める）
 
-**位置の値**（`led` / `set_motor_speed` / `get_motor_speed`）: `"left"`（左。LED は A0・DC モーターは M1）, `"right"`（右。LED は A1・DC モーターは M2）
+**位置の値**（`turn_led_on` / `turn_led_off` / `set_motor_speed` / `motor_speed`）: `:left`（左。LED は A0・DC モーターは M1）, `:right`（右。LED は A1・DC モーターは M2）
 
-**センサーの値**（`sensor_value`）: `"light"`（光センサー (A6)）, `"ir_a4"`（赤外線センサー（フォトリフレクタ）(A4)）, `"ir_a5"`（赤外線センサー（フォトリフレクタ）(A5)）, `"touch"`（タッチセンサー (A2)）, `"sound"`（音センサー (A7)）, `"left"`（左のセンサー (A4)。`"ir_a4"` と同じ）, `"right"`（右のセンサー (A5)。`"ir_a5"` と同じ）
+**センサーの値**（`sensor_value`）: `:light`（光センサー (A6)）, `:ir_a4`（赤外線センサー（フォトリフレクタ）(A4)）, `:ir_a5`（赤外線センサー（フォトリフレクタ）(A5)）, `:touch`（タッチセンサー (A2)）, `:sound`（音センサー (A7)）, `:left`（左のセンサー (A4)。`:ir_a4` と同じ）, `:right`（右のセンサー (A5)。`:ir_a5` と同じ）
 
 ### Studuino モード（ポートの設定と部品）
 

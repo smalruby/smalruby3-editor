@@ -13,6 +13,9 @@ import {
     studuinoDeclarationCode,
 } from '../studuino-ruby/studuino-ruby';
 
+// A choice of a menu is written as a symbol (`:left`, #3156); a value that is not a plain name stays a string.
+const SYMBOL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
 /**
  * Define Ruby code generator for Studuino (Smalrubot S1) Blocks.
  * The blocks write `studuino.` (#2190); the converter also reads the older `smalrubot_s1.`.
@@ -20,15 +23,18 @@ import {
  * @returns {RubyGenerator} same as param.
  */
 export default function (Generator) {
+    const choice = (block, field, defaultValue) => {
+        const value = String(Generator.getFieldValue(block, field, Generator.ORDER_NONE) || defaultValue);
+        return SYMBOL_NAME.test(value) ? `:${value}` : Generator.quote_(value);
+    };
+
     Generator.smalrubotS1_action = function (block) {
-        const action = Generator.quote_(Generator.getFieldValue(block, 'ACTION', Generator.ORDER_NONE) || 'forward');
-        return `studuino.action(${action})\n`;
+        return `studuino.action(${choice(block, 'ACTION', 'forward')})\n`;
     };
 
     Generator.smalrubotS1_actionAndStopAfter = function (block) {
-        const action = Generator.quote_(Generator.getFieldValue(block, 'ACTION', Generator.ORDER_NONE) || 'forward');
         const secs = Generator.valueToCode(block, 'SECS', Generator.ORDER_NONE) || 1;
-        return `studuino.action(${action}, ${secs})\n`;
+        return `studuino.action(${choice(block, 'ACTION', 'forward')}, ${secs})\n`;
     };
 
     Generator.smalrubotS1_bendArm = function (block) {
@@ -38,46 +44,34 @@ export default function (Generator) {
     };
 
     Generator.smalrubotS1_getSensorValue = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return [`studuino.sensor_value(${position})`, Generator.ORDER_ATOMIC];
+        return [`studuino.sensor_value(${choice(block, 'POSITION', 'left')})`, Generator.ORDER_ATOMIC];
     };
 
     Generator.smalrubotS1_turnLedOn = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return `studuino.led(${position}, true)\n`;
+        return `studuino.turn_led_on(${choice(block, 'POSITION', 'left')})\n`;
     };
 
     Generator.smalrubotS1_turnLedOff = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return `studuino.led(${position}, false)\n`;
+        return `studuino.turn_led_off(${choice(block, 'POSITION', 'left')})\n`;
     };
 
     Generator.smalrubotS1_getMotorSpeed = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return [`studuino.get_motor_speed(${position})`, Generator.ORDER_ATOMIC];
+        return [`studuino.motor_speed(${choice(block, 'POSITION', 'left')})`, Generator.ORDER_ATOMIC];
     };
 
     Generator.smalrubotS1_setMotorSpeed = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
         const speed = Generator.valueToCode(block, 'SPEED', Generator.ORDER_NONE) || 1;
-        return `studuino.set_motor_speed(${position}, ${speed})\n`;
+        return `studuino.set_motor_speed(${choice(block, 'POSITION', 'left')}, ${speed})\n`;
     };
 
     Generator.smalrubotS1_controlMotor = function (block) {
-        const motor = Generator.quote_(Generator.getFieldValue(block, 'MOTOR', Generator.ORDER_NONE) || 'M1');
-        const direction = Generator.quote_(
-            Generator.getFieldValue(block, 'DIRECTION', Generator.ORDER_NONE) || 'normal',
-        );
-        return `studuino.dc_motor(${motor}, ${direction})\n`;
+        return `studuino.control_motor(${choice(block, 'MOTOR', 'M1')}, ${choice(block, 'DIRECTION', 'normal')})\n`;
     };
 
     Generator.smalrubotS1_controlMotorAndStopAfter = function (block) {
-        const motor = Generator.quote_(Generator.getFieldValue(block, 'MOTOR', Generator.ORDER_NONE) || 'M1');
-        const direction = Generator.quote_(
-            Generator.getFieldValue(block, 'DIRECTION', Generator.ORDER_NONE) || 'normal',
-        );
         const secs = Generator.valueToCode(block, 'SECS', Generator.ORDER_NONE) || 0.5;
-        return `studuino.dc_motor(${motor}, ${direction}, ${secs})\n`;
+        const motor = choice(block, 'MOTOR', 'M1');
+        return `studuino.control_motor(${motor}, ${choice(block, 'DIRECTION', 'normal')}, ${secs})\n`;
     };
 
     Generator.smalrubotS1_setArmCalibration = function (block) {

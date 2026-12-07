@@ -209,7 +209,7 @@ describe('Ruby Roundtrip: Studuino mode (stage)', () => {
             converter,
             target,
             dedent`
-            studuino.action("forward")
+            studuino.action(:forward)
 
             studuino.light_sensor
 

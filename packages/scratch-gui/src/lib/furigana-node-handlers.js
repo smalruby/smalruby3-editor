@@ -112,6 +112,13 @@ const nodeHandlers = {
     _handleSymbolNode(node) {
         const unescaped = node.unescaped;
         const content = unescaped && typeof unescaped === 'object' ? unescaped.value : unescaped;
+        // A choice of a menu written as a symbol (`studuino.action(:forward)`, #3156) gets the label of the
+        // choice, as the same choice written as a string does
+        const map = this._stringLabelMap;
+        if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, content)) {
+            this._addAnnotation(node.location, map[content]);
+            return;
+        }
         this._addAnnotation(node.location, `シンボル「${content}」`);
     },
 

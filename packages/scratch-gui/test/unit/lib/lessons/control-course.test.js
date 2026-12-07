@@ -611,7 +611,7 @@ describe('control course lesson 5 "計測・制御システムを作ろう" (#21
 
     test('5-4 and 5-5 start with the program of the earlier lessons (setup.code)', () => {
         const car = challenge('ctrl-l5-slow-car');
-        expect(car.setup.code).toMatch(/studuino\.action\("stop"\)/);
+        expect(car.setup.code).toMatch(/studuino\.action\(:stop\)/);
         expect(car.code).toContain('set_motor_speed');
         const bell = challenge('ctrl-l5-doorbell');
         expect(localizeCode(bell.setup.code, 'ja')).toMatch(/^when_receive\("よびだし"\)/);
@@ -740,26 +740,26 @@ describe('control course with the infrared sensor as the base (#2674)', () => {
     });
 
     test('dark is bigger than 250: the answers compare the infrared sensor with "> 250"', () => {
-        expect(localizeCode(challenge('ctrl-l1-measure').code, 'ja')).toContain('studuino.sensor_value("ir_a4")');
+        expect(localizeCode(challenge('ctrl-l1-measure').code, 'ja')).toContain('studuino.sensor_value(:ir_a4)');
         expect(localizeCode(challenge('ctrl-l1-threshold').code, 'ja')).toContain(
-            'if studuino.sensor_value("ir_a4") > 250\n      say("暗い")',
+            'if studuino.sensor_value(:ir_a4) > 250\n      say("暗い")',
         );
         expect(localizeCode(challenge('ctrl-l2-auto-light').code, 'ja')).toContain('if $明るさ > 250');
         expect(challenge('ctrl-l2-read-diagram').code).toContain(
-            'studuino.sensor_value("ir_a4") > 250 && studuino.sensor_value("touch") == 0',
+            'studuino.sensor_value(:ir_a4) > 250 && studuino.sensor_value(:touch) == 0',
         );
         expect(challenge('ctrl-l3-auto-switch').code).toContain(
-            'if studuino.sensor_value("ir_a4") > 250\n      studuino.bend_arm(90, 1)',
+            'if studuino.sensor_value(:ir_a4) > 250\n      studuino.bend_arm(90, 1)',
         );
         expect(localizeCode(challenge('ctrl-l4-receive-led').code, 'ja')).toContain(
             'mesh.sensor_value("あかるさ") > 250',
         );
         // ろうか: 近さは A5、明るさは天井に向けた A4（どちらも「大きい側」）
         expect(challenge('ctrl-l5-hallway').code).toContain(
-            'studuino.sensor_value("ir_a5") > 250 && studuino.sensor_value("ir_a4") > 250',
+            'studuino.sensor_value(:ir_a5) > 250 && studuino.sensor_value(:ir_a4) > 250',
         );
         // 冷蔵庫: 開くと明るい＝小さい
-        expect(challenge('ctrl-l5-fridge').code).toContain('if studuino.sensor_value("ir_a4") < 250\n');
+        expect(challenge('ctrl-l5-fridge').code).toContain('if studuino.sensor_value(:ir_a4) < 250\n');
     });
 
     test.each([

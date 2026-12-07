@@ -341,3 +341,20 @@ describe('RubyToBlocksConverter/SmalrubotS1 (part calls in normal mode)', () => 
         expect(converter.errors.map((e) => e.text).join('\n')).toContain(message);
     });
 });
+
+// The names of the blocks with symbols (#3156): a choice that is not of the menu is not converted
+describe('RubyToBlocksConverter/SmalrubotS1 (names of the blocks)', () => {
+    test.each([
+        'studuino.action(:jump)',
+        'studuino.sensor_value(:color)',
+        'studuino.turn_led_on(:center)',
+        'studuino.turn_led_off(1)',
+        'studuino.motor_speed(:M1)',
+        'studuino.set_motor_speed(:up, 50)',
+        'studuino.control_motor(:M3, :normal)',
+        'studuino.control_motor(:M1, :forward)',
+    ])('%s', async (code) => {
+        const converter = new RubyToBlocksConverter(null, { version: '2' });
+        await convertAndExpectRubyBlockError(converter, null, code);
+    });
+});
