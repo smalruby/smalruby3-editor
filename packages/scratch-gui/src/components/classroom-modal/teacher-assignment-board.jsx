@@ -407,6 +407,7 @@ const AssignmentRow = ({
     );
 
     const id = classroom.classroomId;
+    const standardNumber = standardNumberOf(classroom.standardSource, null);
     // The lesson date in the user's time zone: a lesson stored as local midnight would be the
     // day before in UTC, so the first 10 characters of the ISO time are not used (#1960).
     const dateValue = lessonDateKey(classroom) || '';
@@ -441,7 +442,7 @@ const AssignmentRow = ({
                         </span>
                     ) : null}
                     {/* 標準課題から作った課題の印 (#3036): 何時間めか（R5: 文字のラベル）。 */}
-                    {standardNumberOf(classroom.standardSource, null) ? (
+                    {standardNumber ? (
                         <span
                             className={styles.boardRowStandardMark}
                             data-testid={`classroom-board-standard-mark-${id}`}
@@ -450,7 +451,7 @@ const AssignmentRow = ({
                                 defaultMessage="📘 Hour {number}"
                                 description="Per-row label on an assignment created from a standard assignment: which hour of the unit (#3036)"
                                 id="gui.classroom.board.standardMark"
-                                values={{ number: standardNumberOf(classroom.standardSource, null) }}
+                                values={{ number: standardNumber }}
                             />
                         </span>
                     ) : null}
@@ -1148,6 +1149,8 @@ const TeacherAssignmentBoard = ({
     const resetSubViewForms = useCallback(() => {
         setNewAssignmentName('');
         setReuseFilterGroupId('');
+        // The success alert of the standard assignments is for the list right after creating.
+        setStandardCreated(0);
     }, []);
     const handleToggleInlineCreate = useCallback(() => {
         resetSubViewForms();

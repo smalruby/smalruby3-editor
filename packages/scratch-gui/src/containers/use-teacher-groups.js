@@ -244,7 +244,9 @@ const useTeacherGroups = ({
      * Create assignments from the standard assignments (#3036): one by one in the
      * series order (buildStandardCreations), each with its page, lesson and the
      * standard assignment it comes from (`standardSource`), in the series topic
-     * when several are made. Stops at the first error; the ones made stay.
+     * when several are made. Stops at the first error; the ones made stay. Each one is
+     * put in the list as soon as the server creates it, so one whose content failed is
+     * still shown (it exists on the server).
      * @param {object} group - the class
      * @param {Array<object>} creations - buildStandardCreations
      * @returns {Promise<number>} how many assignments were made
@@ -270,29 +272,15 @@ const useTeacherGroups = ({
                             standardSource: creation.standardSource,
                         },
                     );
-                    const result = await classroomAPI.setAssignment(idToken, created.classroomId, {
-                        pages: creation.pages,
-                        lesson: creation.lesson,
-                        standardSource: creation.standardSource,
-                        ...(creation.starterUrl ? { newStarter: true } : {}),
-                    });
-                    if (creation.starterUrl && result && result.starterUploadUrl) {
-                        const response = await fetch(creation.starterUrl);
-                        if (!response.ok) throw new Error(`Failed to load ${creation.starterUrl}`);
-                        await classroomAPI.uploadToPresignedUrl(
-                            result.starterUploadUrl,
-                            await response.arrayBuffer(),
-                            'application/octet-stream',
-                        );
-                    }
-                    made++;
+                    // Show it in the list right away: if filling in its content fails below, the
+                    // assignment exists on the server anyway, and the teacher must see it (not make it twice).
                     markClassroomCreated(created.classroomId);
                     setClassrooms((prev) => [
                         ...prev,
                         {
                             ...created,
-                            hasAssignment: true,
-                            hasLesson: !!creation.lesson,
+                            hasAssignment: false,
+                            hasLesson: false,
                             standardSource: creation.standardSource,
                             role: 'owner',
                             coTeacherEmails: [],
@@ -306,6 +294,29 @@ const useTeacherGroups = ({
                             prev && prev.groupId === group.groupId ? appendReusedTopic(prev, created.topic) : prev,
                         );
                     }
+                    const result = await classroomAPI.setAssignment(idToken, created.classroomId, {
+                        pages: creation.pages,
+                        lesson: creation.lesson,
+                        standardSource: creation.standardSource,
+                        ...(creation.starterUrl ? { newStarter: true } : {}),
+                    });
+                    setClassrooms((prev) =>
+                        prev.map((c) =>
+                            c.classroomId === created.classroomId
+                                ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
+                                : c,
+                        ),
+                    );
+                    if (creation.starterUrl && result && result.starterUploadUrl) {
+                        const response = await fetch(creation.starterUrl);
+                        if (!response.ok) throw new Error(`Failed to load ${creation.starterUrl}`);
+                        await classroomAPI.uploadToPresignedUrl(
+                            result.starterUploadUrl,
+                            await response.arrayBuffer(),
+                            'application/octet-stream',
+                        );
+                    }
+                    made++;
                 }
             } catch (err) {
                 if (err.status === 401) {
