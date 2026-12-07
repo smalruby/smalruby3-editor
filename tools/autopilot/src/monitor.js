@@ -2446,7 +2446,12 @@ function canStartBacklog(it, running) {
 async function startBacklog(issue, humanWork) {
   if (!humanWork) { await delegateIssue(issue); return; }
   const w = findForYou(issue);
-  if (!w) { toast('#' + issue + ' は作業机に出ていません。モニターを更新してから、もう一度押してください', true); return; }
+  if (!w) {
+    // 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
+    toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
+      ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
+    return;
+  }
   fyConfirm = null;
   fyHandOver = issue;
   if (lastForYou.idle.some((x) => x.issue === issue)) fyIdleOpen = true;
