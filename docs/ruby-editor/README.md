@@ -73,7 +73,9 @@ ruby-toolbar 上部のセグメントで切替：
 ルビータブで実行すると、黙って結果がずれる操作（`7 / 0`・`@list[5]`・`"2面".to_i`・`rand(0)` など）を、
 エディタの下の欄（`ruby-runtime-warnings`）とエディタの波線で知らせる。仕組みの土台は日本語モードの
 実行時の警告（[`../dncl/README.md`](../dncl/README.md) の「実行時の警告」「実行時の境界チェック（VM 側）」）と同じで、
-文は Ruby の書き方（添字はいつも 0 から・「Ruby では〜」の一言つき）にする。見た目の決まりは
+文は Ruby の書き方（添字は 0 から・「Ruby では〜」の一言つき）にする。
+Ruby v1 で書いているときは、生成器と同じく配列を `list("$list")` の形で書き、配列の添字を 1 から数える
+（文字列の添字は v1 でも 0 から）。見た目の決まりは
 [`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md)。
 
 ![実行時の警告の欄（2 つのスプライトの警告と波線）](screenshots/0105-runtime-warnings-1280x800.png)

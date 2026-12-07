@@ -2,7 +2,9 @@
 //
 // The words of the runtime warnings when the Ruby tab runs its program (EPIC #2859): the
 // same checks (C1 to C8) as the Japanese mode (dncl/dncl-runtime-warnings.js), told with
-// Ruby expressions (`@list[5]`, `7 / 0`, `"12abc".to_i`). The indexes always start at 0.
+// Ruby expressions (`@list[5]`, `7 / 0`, `"12abc".to_i`). The indexes start at 0, but an array of
+// Ruby v1 is written `list("$list")[6]` with its indexes from 1, as the generator writes it
+// (ruby-generator/data-list.js).
 // Each warning also says how Ruby itself would do it ("In Ruby, ..."), the same as the
 // table "Ruby との違い（注意）" of docs/smalruby-language-spec.ja.md.
 import { defineMessages } from 'react-intl';
@@ -16,7 +18,7 @@ const messages = defineMessages({
     indexOutOfRange: {
         id: 'gui.rubyRuntimeWarning.indexOutOfRange',
         defaultMessage:
-            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from 0 to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
         description:
             'A warning in the console of the Ruby mode when the index of a string or an array is out of range (check C1)',
     },
@@ -184,11 +186,29 @@ const NAMES = encoding(variableNames({}));
 const rubyQuote = (text) => NAMES.quote_(text);
 
 /**
- * An index as the Ruby tab writes it: counted from 0, a text in Ruby quotes.
+ * An index as the Ruby tab writes it: counted from 0 (from 1 for an array of Ruby v1), a text in
+ * Ruby quotes.
  * @param {*} vmIndex - The index the block got.
+ * @param {number} [indexBase] - The first index (0, or 1 for an array of Ruby v1).
  * @returns {string} The index to show.
  */
-const rubyIndex = (vmIndex) => shownIndex(vmIndex, 0, rubyQuote);
+const rubyIndex = (vmIndex, indexBase = 0) => shownIndex(vmIndex, indexBase, rubyQuote);
+
+/**
+ * Whether the Ruby tab writes the program in Ruby v1, where an array is `list("$a")` and its
+ * indexes start at 1 (a string still starts at 0: `"abc"[0]`).
+ * @param {?string} version - The Ruby version (`'1'` or `'2'`; v2 when it is not given).
+ * @returns {boolean} true for v1.
+ */
+const isV1 = (version) => String(version) === '1';
+
+/**
+ * The first index of the string or the array of a warning, as the Ruby tab writes it.
+ * @param {string} kind - `string` or `list`.
+ * @param {?string} version - The Ruby version.
+ * @returns {number} 1 for an array of Ruby v1, 0 otherwise.
+ */
+const indexBaseOf = (kind, version) => (kind !== 'string' && isV1(version) ? 1 : 0);
 
 /**
  * A value as the Ruby tab writes it: a number as it is, a text in Ruby quotes.
@@ -280,6 +300,20 @@ const rubyVariableName = (targets, wanted) => {
 };
 
 /**
+ * The Ruby name of a list as the Ruby tab writes it: `@a` / `$a`, or `list("@a")` in Ruby v1
+ * (`renderList` of ruby-generator/data-list.js).
+ * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {object} wanted - The list (`id`, `name`), as `findVariable` takes it.
+ * @param {?string} version - The Ruby version.
+ * @returns {?string} The Ruby name, or null when it is not known.
+ */
+const rubyListName = (targets, wanted, version) => {
+    const name = rubyVariableName(targets, { ...wanted, type: 'list' });
+    if (name === null || !isV1(version) || !/^[@$]/.test(name)) return name;
+    return `list(${rubyQuote(name)})`;
+};
+
+/**
  * How the student wrote the string of a "letter of" block: the Ruby name of its variable, or
  * the text itself in quotes. Null when it is made by a calculation.
  * @param {object} targets - The sprite (`target`) and the stage (`stage`).
@@ -305,12 +339,13 @@ const stringOfLetterBlock = (targets, blockId) => {
  * The Ruby name of the string or the array of a warning about an index (C1, C2, C8).
  * @param {object} event - The violation event.
  * @param {object} targets - The sprite (`target`) and the stage (`stage`).
+ * @param {?string} version - The Ruby version.
  * @returns {?string} The name, or null when it is not known.
  */
-const nameOfIndexed = (event, targets) => {
+const nameOfIndexed = (event, targets, version) => {
     if (event.values.kind === 'string') return stringOfLetterBlock(targets, event.blockId);
     if (typeof event.values.name !== 'string') return null;
-    return rubyVariableName(targets, { id: event.values.listId, name: event.values.name, type: 'list' });
+    return rubyListName(targets, { id: event.values.listId, name: event.values.name }, version);
 };
 
 /**
@@ -333,12 +368,13 @@ const indexOutOfRangeNote = ({ kind, operation }, shown) => {
     return null;
 };
 
-DESCRIBERS.indexOutOfRange = (event, { targets }) => {
+DESCRIBERS.indexOutOfRange = (event, { targets, version }) => {
     const { kind, operation, index, length } = event.values;
     const isString = kind === 'string';
+    const indexBase = indexBaseOf(kind, version);
     // Insert can add one past the end.
     const count = operation === 'insert' ? length + 1 : length;
-    const shown = rubyIndex(index);
+    const shown = rubyIndex(index, indexBase);
     return {
         message: messages.indexOutOfRange,
         values: {
@@ -347,21 +383,23 @@ DESCRIBERS.indexOutOfRange = (event, { targets }) => {
             index: shown,
             length: String(length),
             empty: count > 0 ? 'no' : 'yes',
-            last: String(count - 1),
+            first: String(indexBase),
+            last: String(indexBase + count - 1),
         },
-        name: nameOfIndexed(event, targets),
+        name: nameOfIndexed(event, targets, version),
         index: shown,
         note: indexOutOfRangeNote(event.values, shown),
     };
 };
 
-DESCRIBERS.indexNotInteger = (event, { targets }) => {
+DESCRIBERS.indexNotInteger = (event, { targets, version }) => {
     const { kind, index, used } = event.values;
     const text = String(index).trim();
     const isNumber = text !== '' && !Number.isNaN(Number(text));
-    const shown = rubyIndex(index);
-    const usedShown = rubyIndex(used);
-    const name = nameOfIndexed(event, targets);
+    const indexBase = indexBaseOf(kind, version);
+    const shown = rubyIndex(index, indexBase);
+    const usedShown = rubyIndex(used, indexBase);
+    const name = nameOfIndexed(event, targets, version);
     let note = null;
     if (!isNumber) {
         // A string of Ruby takes a string as its index (`"abc"["b"]` finds "b"): only an array stops.
@@ -383,14 +421,14 @@ DESCRIBERS.indexNotInteger = (event, { targets }) => {
     };
 };
 
-DESCRIBERS.listLimit = (event, { targets }) => {
+DESCRIBERS.listLimit = (event, { targets, version }) => {
     const { operation, dropped, length, limit } = event.values;
     let result = 'add';
     if (operation === 'insert') result = dropped === 'item' ? 'item' : 'last';
     return {
         message: messages.listLimit,
         values: { result, length: String(length), limit: String(limit) },
-        name: nameOfIndexed({ ...event, values: { ...event.values, kind: 'list' } }, targets),
+        name: nameOfIndexed({ ...event, values: { ...event.values, kind: 'list' } }, targets, version),
         // The warning is about the whole array, so the expression has no index.
         index: null,
         note: { message: messages.rubyNoLimit, values: {} },
@@ -434,7 +472,7 @@ DESCRIBERS.divisionByZero = (event) => {
     };
 };
 
-DESCRIBERS.textInCalculation = (event, { targets }) => {
+DESCRIBERS.textInCalculation = (event, { targets, version }) => {
     const { left, right, notNumber } = event.values;
     const target = targets.target;
     const indexed = notNumber.includes('left')
@@ -442,7 +480,10 @@ DESCRIBERS.textInCalculation = (event, { targets }) => {
         : null;
     if (indexed) {
         // It is the index the student wrote, so tell it as an index that is not a number (C2).
-        return { ...DESCRIBERS.indexNotInteger(indexEventOf(indexed, left), { targets }), checkId: 'C2' };
+        return {
+            ...DESCRIBERS.indexNotInteger(indexEventOf(indexed, left), { targets, version }),
+            checkId: 'C2',
+        };
     }
     const shown = notNumber.map((side) => rubyValue(side === 'left' ? left : right));
     return {
@@ -568,17 +609,19 @@ DESCRIBERS.nameNotFound = (event) => {
  * @param {?object} [options.target] - The target the block ran on (its `blocks`, `comments`
  *     and `variables`, to write the names as Ruby does).
  * @param {?object} [options.stage] - The stage (its variables and lists are `$` in Ruby).
+ * @param {?string} [options.version] - The Ruby version the Ruby tab writes (`'1'`: an array is
+ *     `list("$a")` and its indexes start at 1; v2 when it is not given).
  * @returns {?object} The warning (`checkId`, `blockId`, the message and its values, and `note`:
  *     how Ruby does it, or null), or null when the check has no words in the GUI or the block
  *     is a part of a hash (`isHashBlock`).
  */
-const describeRubyViolation = (event, { target = null, stage = null } = {}) => {
+const describeRubyViolation = (event, { target = null, stage = null, version = null } = {}) => {
     const describe = event && DESCRIBERS[event.message];
     if (!describe || !event.values || isHashBlock(target, event.blockId)) return null;
     return {
         checkId: event.checkId,
         blockId: event.blockId || null,
-        ...describe(event, { targets: { target, stage } }),
+        ...describe(event, { targets: { target, stage }, version }),
     };
 };
 

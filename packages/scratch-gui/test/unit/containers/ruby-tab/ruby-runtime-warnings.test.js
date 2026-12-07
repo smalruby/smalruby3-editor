@@ -53,7 +53,7 @@ const makeTarget = (id, name, blocks) => ({
     variables: {},
 });
 
-const setup = ({ stopOnViolation = false } = {}) => {
+const setup = ({ stopOnViolation = false, version = '2' } = {}) => {
     const runtime = new EventEmitter();
     runtime._primitives = { operator_divide: () => Infinity, operator_random: () => 0 };
     const cat = makeTarget('cat', 'Cat', { divide: { id: 'divide', parent: 'say' }, say: { id: 'say' } });
@@ -83,7 +83,7 @@ const setup = ({ stopOnViolation = false } = {}) => {
         getEditor: () => editor,
         getMonaco: () => monaco,
         getIntl: () => createIntl({ locale: 'en', messages: en }),
-        getVersion: () => '2',
+        getVersion: () => version,
         onChange: (rows) => changes.push(rows),
         selectTarget,
         resolveLines,
@@ -174,6 +174,24 @@ describe('RubyRuntimeWarnings', () => {
             RUBY_RUNTIME_WARNING_OWNER,
             [expect.objectContaining({ startLineNumber: 3, severity: 4 })],
         );
+    });
+
+    test('writes an array of Ruby v1 as list("@a"), with its indexes from 1', async () => {
+        const { changes, runtime, warnings } = setup({ version: '1' });
+        warnings.startRun();
+        runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
+            stopped: false,
+            checkId: 'C1',
+            message: 'indexOutOfRange',
+            opcode: 'data_itemoflist',
+            blockId: 'divide',
+            targetId: 'cat',
+            values: { kind: 'list', operation: 'read', index: 6, length: 3, name: 'items' },
+        });
+        await settle();
+        jest.advanceTimersByTime(FLUSH_MS);
+        const rows = changes[changes.length - 1];
+        expect(rows[0].text).toMatch(/^list\("@items"\)\[6\]: .*goes from 1 to 3\./);
     });
 
     test('keeps the values of the first time a row is told, and asks the VM only for them', async () => {
