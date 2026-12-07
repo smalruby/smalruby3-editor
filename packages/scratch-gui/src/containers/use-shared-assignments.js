@@ -7,6 +7,7 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { useDraftStore } from '../lib/kept-state.js';
 import { detectSharedAuthorProfile, pickAuthorProfileFromPosts } from '../lib/shared-author-profile.js';
 import translateError from './classroom-error-utils.js';
 
@@ -72,6 +73,10 @@ const useSharedAssignments = ({
     // 項目の detail で、これが立っている間はカタログ内に公開フォームを出す。
     const [broadenTarget, setBroadenTarget] = useState(null);
     const [broadenDone, setBroadenDone] = useState(false);
+    // What the teacher entered in the share form and the broaden form, kept here so it
+    // lives through a hide of class management (#3235). A new target starts empty.
+    const shareDraft = useDraftStore(shareTarget);
+    const broadenDraft = useDraftStore(broadenTarget);
 
     const handleOpenShareFor = useCallback(
         (classroom) => {
@@ -423,6 +428,7 @@ const useSharedAssignments = ({
 
     return {
         shareTarget,
+        shareDraft,
         lastShared,
         ownAuthorProfile,
         handleOpenShareFor,
@@ -460,6 +466,7 @@ const useSharedAssignments = ({
         handleDismissBroaden,
         handleOpenBroaden,
         handleCloseBroaden,
+        broadenDraft,
         handleBroadenShared,
         resetSharedAssignments,
     };

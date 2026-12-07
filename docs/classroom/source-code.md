@@ -104,6 +104,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-teacher-session.js ← 先生ログインの永続化（provider + 最後の課題のみ、トークン非保存）・メニュー出し分け（純粋）#1199
 │   │   │   ├── classroom-teacher-escape.js ← クラス管理の Esc の判定と、隠す前のフォーカスの覚え・探し直し（純粋）#3220
 │   │   │   ├── ime-composing.js       ← 日本語の変換中のキーかの判定 `isImeComposing`（唯一の定義）
+│   │   │   ├── kept-state.js          ← 隠しても残すフォームの値（`useKeptState`・container が持つ下書きの置き場 `useDraftStore`）。共有のフォームが使う
 │   │   │   ├── classroom-teacher-reauth.js ← 先生ログインの有効期限切れ（401 判定・クリックからの再認証、純粋）#1250
 │   │   │   ├── classroom-assignment-utils.js ← 課題エディタの純粋ヘルパー
 │   │   │   ├── classroom-assignment-text.js ← 課題のページの文の書式の解析（純粋。保存する文は変えない）
