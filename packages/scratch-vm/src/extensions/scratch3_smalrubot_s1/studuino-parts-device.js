@@ -8,7 +8,9 @@
  *   別の部品を割り当てたポートへの命令は何もしない（練習用の基板と同じ）。
  * - 値は Studuino IR と同じ範囲に収めてから四捨五入する。DC モーターの速さは通常のブロックと同じ % で、
  *   ファームウェアの dc_motor_power（!42）には 0〜255 に変えて送る（speedToPower。docs の「速さの単位」）。
- *   速さを決めずに向きだけを送ったときは、つないだあと初めの 1 回に既定の速さ（50%）を先に送る（#3173）。
+ *   速さは通常のブロック（左右の DC モーター）と共有し、向きを送る前にいまの速さを送る（通常のブロックの dcMotor と同じ）。
+ *   速さを決めずに向きだけを送れば、通常のブロックと同じ既定の速さ（50%）で回る（#3173）。通常の練習用の基板
+ *   （normal-practice-parts.js）と同じ速さになる。
  * - ファームウェアにコマンドが無いもの（ブザー・温度センサー）は何もしない（値は 0）。
  *   ボタン（基板の十字ボタン）はタッチセンサーと同じコマンド（!61。0 = 押した）で読む。
  */
@@ -23,9 +25,12 @@ const {
     COAST,
 } = require('./firmware-ports');
 const { clampRound, SERVO_RANGE, DEFAULT_SERVO_DEGREE } = require('./studuino-mode-practice');
-const { DEFAULT_DC_MOTOR_POWER, speedToPower } = require('./dc-motor-speed');
+const { DEFAULT_DC_MOTOR_SPEED, DC_MOTOR_SPEED_RANGE, speedToPower } = require('./dc-motor-speed');
 
 const DC_MOTOR_VALUE = Object.freeze({ normal: NORMAL, reverse: REVERSE, brake: BRAKE, coast: COAST });
+
+/** DC モーターのポート → 通常のブロックの左右（M1 = 左・M2 = 右）。 */
+const POSITION_BY_MOTOR_PORT = Object.freeze({ M1: 'left', M2: 'right' });
 
 /** センサーの部品 → 読み出しのコマンド（ファームウェアに無い温度センサーは持たない）。 */
 const READ_COMMAND_BY_PART = Object.freeze({
@@ -48,8 +53,6 @@ class StuduinoPartsDevice {
         this.degrees = {};
         /** 予約したサーボモーターの角度（ポート → 角度）。 */
         this.reservations = {};
-        /** この接続で速さを送った DC モーターのポート（ポート → true）。 */
-        this.powered = {};
         /** 覚えている角度がどの接続のものか（実機の connectCount）。 */
         this.connectCount = smalrubot.connectCount;
     }
@@ -69,7 +72,6 @@ class StuduinoPartsDevice {
     reset() {
         this.degrees = {};
         this.reservations = {};
-        this.powered = {};
     }
 
     /**
@@ -91,10 +93,23 @@ class StuduinoPartsDevice {
         return this.smalrubot.writeCommand(commandName, pin, value);
     }
 
+    /**
+     * @param {string} port - ポート名
+     * @returns {number} いまの速さ（%）。通常のブロックの左右の速さ（はじめは既定の 50%）
+     */
+    dcMotorSpeedOf(port) {
+        const position = POSITION_BY_MOTOR_PORT[port];
+        const ratios = this.smalrubot.dcMotorPowerRatios || {};
+        return position && typeof ratios[position] === 'number' ? ratios[position] : DEFAULT_DC_MOTOR_SPEED;
+    }
+
     dcMotorSpeed(port, speed) {
         if (!this.hasPart(port, 'dc_motor')) return Promise.resolve();
-        this.powered[port] = true;
-        return this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], speedToPower(speed));
+        const percent = clampRound(speed, DC_MOTOR_SPEED_RANGE);
+        const position = POSITION_BY_MOTOR_PORT[port];
+        // 通常のブロックと速さを共有する（通常の練習用の基板の setRunningMotorSpeed と同じ）
+        if (position) this.smalrubot.setMotorSpeed(position, percent);
+        return this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], speedToPower(percent));
     }
 
     dcMotorControl(port, value) {
@@ -110,12 +125,11 @@ class StuduinoPartsDevice {
     dcMotorDirection(port, direction) {
         if (direction !== 'normal' && direction !== 'reverse') return Promise.resolve();
         if (!this.hasPart(port, 'dc_motor')) return Promise.resolve();
-        // 速さを決めていなければ、既定の速さで回す（書きこむプログラムの初めの dc_motor_speed と同じ・#3173）
-        const power = this.powered[port]
-            ? Promise.resolve()
-            : this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], DEFAULT_DC_MOTOR_POWER);
-        this.powered[port] = true;
-        return power.then(() => this.dcMotorControl(port, DC_MOTOR_VALUE[direction]));
+        // 通常のブロックの dcMotor と同じく、向きを送る前にいまの速さを送る。速さを決めていなければ既定の 50%
+        // （書きこむプログラムの初めの dc_motor_speed と同じ・#3173）
+        return this.write('dc_motor_power', DC_MOTOR_PIN_BY_PORT[port], speedToPower(this.dcMotorSpeedOf(port))).then(
+            () => this.dcMotorControl(port, DC_MOTOR_VALUE[direction]),
+        );
     }
 
     /**
