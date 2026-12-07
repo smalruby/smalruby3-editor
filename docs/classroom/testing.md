@@ -513,6 +513,15 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
 | `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 N 時間め」（標準課題から作った課題だけ） |
 | `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
+| `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
+| `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |
+| `classroom-standard-diff` / `classroom-standard-diff-{key}` | dl / dd | 違いの一覧と、その 1 つ（`key` は `title` / `goal` / `lessons` / `project` / `starter` / `files`） |
+| `classroom-standard-diff-none` | p | 課題に入る部分に違いが無い |
+| `classroom-standard-applied` | p | ［新しい版の内容にする］のあと、保存するまでの一言 |
+| `classroom-standard-materials` / `classroom-standard-materials-files` | div / ul | 課題の［説明］の「📘 標準課題の資料」と、その一覧（`li` の `data-audience` が `teacher` / `student`） |
+| `classroom-assignment-standard-source` | p | 「詳しい設定」の「もとにした標準課題: {id} の版 {version}」 |
+| `classroom-assignment-advanced-summary-standard` | span | 「詳しい設定」の要約の「標準課題: 版 X」（保存していなければ `data-changed="true"`） |
+| `classroom-description-preview-teacher-files` | div | 生徒のプレビューの「先生用の資料は生徒には出ません」 |
 | `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
 | `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
 | `classroom-board-empty` | p | ボードの空メッセージ |
