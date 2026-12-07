@@ -492,6 +492,91 @@ describe('result conditions on the snapshot', () => {
         expect(satisfied(goal, facts, list(['a', 'b', 'c']))).toBe(true);
     });
 
+    describe('list wrongAnswers (#2849)', () => {
+        const goal = [
+            {
+                type: 'list',
+                name: 'にがて',
+                length: { gte: 1 },
+                wrongAnswers: { questions: ['県名', 'prefectures'], answers: ['地方', 'regions'] },
+            },
+        ];
+        const lists = (weak) =>
+            snapshot({
+                variables: [
+                    { name: '県名', type: 'list', value: ['鳥取', '宮城', '香川'], isStage: false },
+                    { name: '地方', type: 'list', value: ['中国', '東北', '四国'], isStage: false },
+                    { name: 'にがて', type: 'list', value: weak, isStage: false },
+                ],
+            });
+        const ask = (facts, question, answer) => {
+            const run = startRun(facts, { trigger: flag, targetId: 'cat' });
+            recordExecution(facts, run, 'sensing_askandwait', { QUESTION: question });
+            recordAnswer(facts, answer);
+        };
+        const quiz = (answers) => {
+            const facts = createFacts();
+            ['鳥取', '宮城', '香川'].forEach((name, i) => ask(facts, `${name}県は何地方？`, answers[i]));
+            return facts;
+        };
+
+        test('passes when the list holds only the prefectures answered wrong', () => {
+            const facts = quiz(['中国', '中国', '四国']);
+            expect(satisfied(goal, facts, lists(['宮城']))).toBe(true);
+        });
+
+        test('fails when the list also holds a prefecture answered right', () => {
+            const facts = quiz(['中国', '中国', '四国']);
+            expect(satisfied(goal, facts, lists(['鳥取', '宮城', '香川']))).toBe(false);
+            expect(satisfied(goal, facts, lists(['鳥取']))).toBe(false);
+        });
+
+        test('looks at the latest answer to each question', () => {
+            const facts = quiz(['四国', '中国', '中国']);
+            // answered all of them right next time: nothing is weak any more
+            ['鳥取', '宮城', '香川'].forEach((name, i) =>
+                ask(facts, `${name}県は何地方？`, ['中国', '東北', '四国'][i]),
+            );
+            expect(satisfied(goal, facts, lists(['鳥取', '宮城', '香川']))).toBe(false);
+        });
+
+        test('compares answers like Scratch (case does not matter)', () => {
+            const facts = createFacts();
+            const en = snapshot({
+                variables: [
+                    { name: 'prefectures', type: 'list', value: ['Tottori', 'Miyagi'], isStage: false },
+                    { name: 'regions', type: 'list', value: ['Chugoku', 'Tohoku'], isStage: false },
+                    { name: 'にがて', type: 'list', value: ['Miyagi'], isStage: false },
+                ],
+            });
+            ask(facts, 'Which region is Tottori in?', 'chugoku');
+            ask(facts, 'Which region is Miyagi in?', 'Chugoku');
+            expect(satisfied(goal, facts, en)).toBe(true);
+            const enAll = snapshot({
+                ...en,
+                variables: en.variables.map((v) =>
+                    v.name === 'にがて' ? { ...v, value: ['Tottori', 'Miyagi'] } : v,
+                ),
+            });
+            expect(satisfied(goal, facts, enAll)).toBe(false);
+        });
+
+        test('fails for an item that is not a question or was never asked', () => {
+            const facts = createFacts();
+            ask(facts, '鳥取県は何地方？', '四国');
+            expect(satisfied(goal, facts, lists(['鳥取']))).toBe(true);
+            expect(satisfied(goal, facts, lists(['鳥取', '宮城']))).toBe(false);
+            expect(satisfied(goal, facts, lists(['北海道']))).toBe(false);
+        });
+
+        test('validateGoal checks the shape of wrongAnswers', () => {
+            expect(validateGoal(goal)).toEqual([]);
+            expect(validateGoal([{ type: 'list', name: 'a', wrongAnswers: { questions: 'q' } }])).toEqual([
+                'goal[0]: list.wrongAnswers needs questions and answers (list names)',
+            ]);
+        });
+    });
+
     test('sprites counts original sprites', () => {
         const goal = [{ type: 'sprites', min: 2 }];
         expect(satisfied(goal, createFacts(), snapshot({ spriteCount: 1 }))).toBe(false);

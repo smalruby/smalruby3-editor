@@ -8,7 +8,7 @@
 //             きっかけに合ういちばん新しい実行でそう動いていない）
 //   said      言った（考えた）文字
 //   variable  変数の値
-//   list      リストの中身
+//   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
 //   sprites   スプライトの数
 //   costumes  コスチューム（背景）の数が始めより増えた
 //   extension 拡張機能を読み込んだ
@@ -64,6 +64,9 @@ const MAX_SENSOR_READS = 1000;
 // メッセージを送るブロック（送り主の記録用）。メッシュの「といっしょに送る」も、引数は
 // 標準の「送る」と同じ BROADCAST_OPTION（goal-monitor でメッセージ名にする）。
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
+
+// 問いを出すブロック（答えと問いの文を対にする）
+const ASK_OPCODES = new Set(['sensing_askandwait']);
 
 const isUnset = (value) => typeof value === 'undefined' || value === null;
 
@@ -134,6 +137,10 @@ export const createFacts = () => ({
     says: [],
     // 「聞いて待つ」に入力した答え
     answers: [],
+    // 答えと、そのとき聞いていた問いの文（`{question, answer}`。list の `wrongAnswers` 用・#2849）
+    answerLog: [],
+    // 最後に動いた「聞いて待つ」の問いの文（次の答えと対にする）
+    lastQuestion: null,
     // メッセージ名（大文字）→ 最後に送ったターゲット id
     lastBroadcast: {},
     // 拡張機能（Studuino）が基板に出した命令。出した時点で最後に読んでいたセンサーの値を一緒に持つ（#2193）
@@ -203,6 +210,7 @@ export const recordExecution = (facts, run, opcode, args) => {
         } else if (op.argsSeen.size < MAX_ARGS_SEEN) {
             op.argsSeen.set(key, { args: { ...args }, count: 1 });
         }
+        if (ASK_OPCODES.has(opcode) && !isUnset(args.QUESTION)) facts.lastQuestion = String(args.QUESTION);
         if (BROADCAST_OPCODES.has(opcode) && !isUnset(args.BROADCAST_OPTION)) {
             facts.lastBroadcast[upper(args.BROADCAST_OPTION)] = run.targetId;
         }
@@ -241,6 +249,9 @@ export const recordSay = (facts, say) => {
 export const recordAnswer = (facts, answer) => {
     facts.answers.push(String(answer));
     if (facts.answers.length > MAX_ANSWERS) facts.answers.shift();
+    facts.answerLog.push({ question: facts.lastQuestion, answer: String(answer) });
+    if (facts.answerLog.length > MAX_ANSWERS) facts.answerLog.shift();
+    facts.lastQuestion = null;
 };
 
 /**
@@ -493,7 +504,37 @@ const evaluateVariable = (condition, facts, snapshot) =>
                 includesVariableValue(snapshot, condition.includesVariable, variable.value)),
     );
 
-const listMatches = (condition, facts, variable) => {
+// 名前（の配列）で見つかったリストの中身。無ければ null
+const findListItems = (snapshot, name) => {
+    const found = findVariables(snapshot, name, 'list').find((v) => Array.isArray(v.value));
+    return found ? found.value : null;
+};
+
+// `wrongAnswers`: リストの項目が全部、まちがえた問題のもの（「にがて」にまちがえた県だけを入れた・#2849）。
+// 項目は問いのリスト（`questions`）の何番目かを探し、答えのリスト（`answers`）の同じ番目を正しい答えにする。
+// その項目の名前を含む問いへの、いちばん新しい答えが正しい答えとちがえば、まちがえた問題とみなす
+// （比べ方は Scratch の「=」と同じ。問いの文に項目の名前を入れて聞くプログラムを前提にする）
+const itemsAnsweredWrong = (spec, facts, snapshot, items) => {
+    const questions = findListItems(snapshot, spec.questions);
+    const answers = findListItems(snapshot, spec.answers);
+    if (!questions || !answers) return false;
+    const log = (facts && facts.answerLog) || [];
+    return items.every((item) => {
+        const index = questions.findIndex((question) => compareValues(question, item) === 0);
+        if (index < 0 || index >= answers.length) return false;
+        const name = String(item).toLowerCase();
+        let latest = null;
+        for (let i = log.length - 1; i >= 0; i -= 1) {
+            if (!isUnset(log[i].question) && String(log[i].question).toLowerCase().includes(name)) {
+                latest = log[i];
+                break;
+            }
+        }
+        return latest !== null && compareValues(latest.answer, answers[index]) !== 0;
+    });
+};
+
+const listMatches = (condition, facts, variable, snapshot) => {
     if (!Array.isArray(variable.value)) return false;
     const items = variable.value;
     if (!isUnset(condition.length) && !matchValue(condition.length, items.length)) return false;
@@ -501,11 +542,16 @@ const listMatches = (condition, facts, variable) => {
         const answers = new Set(facts.answers);
         if (items.length === 0 || !items.every((item) => answers.has(String(item)))) return false;
     }
+    if (condition.wrongAnswers) {
+        if (items.length === 0 || !itemsAnsweredWrong(condition.wrongAnswers, facts, snapshot, items)) return false;
+    }
     return true;
 };
 
 const evaluateList = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, 'list').some((variable) => listMatches(condition, facts, variable));
+    findVariables(snapshot, condition.name, 'list').some((variable) =>
+        listMatches(condition, facts, variable, snapshot),
+    );
 
 const evaluateSprites = (condition, snapshot) => (snapshot.spriteCount || 0) >= (condition.min || 1);
 
@@ -815,6 +861,16 @@ const validateConditions = (goal, path) => {
             case 'list':
                 if (!isVariableName(condition.name)) errors.push(`${at}: list.name is required`);
                 if (!isMatcher(condition.length)) errors.push(`${at}: list.length must be a matcher`);
+                if (
+                    !isUnset(condition.wrongAnswers) &&
+                    !(
+                        condition.wrongAnswers &&
+                        isVariableName(condition.wrongAnswers.questions) &&
+                        isVariableName(condition.wrongAnswers.answers)
+                    )
+                ) {
+                    errors.push(`${at}: list.wrongAnswers needs questions and answers (list names)`);
+                }
                 break;
             case 'sprites':
                 if (!(Number.isInteger(condition.min) && condition.min >= 1)) {

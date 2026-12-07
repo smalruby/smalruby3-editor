@@ -5403,7 +5403,13 @@ const regionLesson1 = defineLesson({
             ]),
             debug: debugTips('region-l1-weak', 2),
             goal: [
-                { type: 'list', name: regionNames('weak'), length: { gte: 1 } },
+                // まちがえた県だけ（全部の県を入れるプログラムを通さない・#2849）
+                {
+                    type: 'list',
+                    name: regionNames('weak'),
+                    length: { gte: 1 },
+                    wrongAnswers: { questions: regionNames('prefectures'), answers: regionNames('regions') },
+                },
                 {
                     type: 'uses',
                     trigger: REGION_FLAG,
