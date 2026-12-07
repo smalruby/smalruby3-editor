@@ -2317,8 +2317,8 @@ export default {
     'gui.lessonHint.checkAnswer': 'せいかいのプログラムをかくにんする',
     'gui.lessonHint.checkAnswerConfirm':
         'せいかいのプログラムでおきかえますか？あなたがつくったプログラムはきえます。',
-    'gui.lessonHint.checkAnswerYes': 'はい',
-    'gui.lessonHint.checkAnswerNo': 'いいえ',
+    'gui.lessonHint.checkAnswerReplace': 'せいかいのプログラムにする',
+    'gui.lessonHint.checkAnswerCancel': 'やめる',
     'gui.lessonHint.finish': 'おわり',
     'gui.lessonHint.dragLabel': 'ドラッグでうごかせます',
     'gui.lessonHint.insertCodeError': 'まだプログラムをいれられないよ。さきにヒントのとおりにたそう。',
