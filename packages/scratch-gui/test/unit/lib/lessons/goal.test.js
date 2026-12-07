@@ -1341,6 +1341,7 @@ describe('anyOf and a trigger with hat fields or a list of triggers (#2852)', ()
         expect(validateGoal(uses([]))).toEqual([
             'goal[0]: trigger must be an object or a non-empty array of objects',
         ]);
+        expect(validateGoal(uses([null, { hat: 'h' }]))).toEqual(['goal[0].trigger[0]: trigger must be an object']);
         expect(validateGoal(uses([{ target: 'x' }]))).toEqual([
             "goal[0].trigger[0]: trigger.target must be 'stage' or 'sprite'",
         ]);

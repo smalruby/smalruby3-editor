@@ -659,8 +659,9 @@ const validateTrigger = (trigger, at) => {
     if (isUnset(trigger)) return [];
     if (Array.isArray(trigger)) {
         if (trigger.length === 0) return [`${at}: trigger must be an object or a non-empty array of objects`];
+        // 配列の中の null は、判定ではどの実行にも合ってしまうので通さない
         return trigger.flatMap((one, i) =>
-            Array.isArray(one)
+            Array.isArray(one) || isUnset(one)
                 ? [`${at}.trigger[${i}]: trigger must be an object`]
                 : validateTrigger(one, `${at}.trigger[${i}]`),
         );

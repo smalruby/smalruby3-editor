@@ -80,12 +80,21 @@ export const courseChallengeCounts = (course) => {
 };
 
 /**
+ * @param {*} goal - a goal (the conditions)
+ * @returns {Array<object>} the conditions, with those inside the options of `anyOf` too
+ */
+const goalConditions = (goal) =>
+    (Array.isArray(goal) ? goal : []).flatMap((g) =>
+        g && g.type === 'anyOf' && Array.isArray(g.options) ? g.options.flatMap(goalConditions) : [g],
+    );
+
+/**
  * @param {object} challenge - challenge
  * @returns {Array<string>} extension ids the challenge starts with or asks to add
  */
 const challengeExtensions = (challenge) => [
     ...((challenge.setup && challenge.setup.extensions) || []),
-    ...(Array.isArray(challenge.goal) ? challenge.goal : [])
+    ...goalConditions(challenge.goal)
         .filter((g) => g && g.type === 'extension')
         .map((g) => g.id),
 ];

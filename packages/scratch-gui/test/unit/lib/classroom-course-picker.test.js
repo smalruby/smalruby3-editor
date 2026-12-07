@@ -124,6 +124,27 @@ describe('courseEquipment', () => {
         expect(courseEquipment(c)).toEqual(['microbit']);
     });
 
+    test('goal の anyOf の案の中の拡張機能も見る', () => {
+        const c = course('c', [6, 6], 'hardware', [
+            {
+                id: 'l1',
+                challenges: [
+                    {
+                        id: 'a',
+                        setup: null,
+                        goal: [
+                            {
+                                type: 'anyOf',
+                                options: [[{ type: 'sprites', min: 2 }], [{ type: 'extension', id: 'microbitMore' }]],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+        expect(courseEquipment(c)).toEqual(['microbit']);
+    });
+
     test('いまのコース: 計測・制御はロボットの基板が要る。ほかは要らない', () => {
         const byId = Object.fromEntries(COURSES.map((c) => [c.id, courseEquipment(c)]));
         expect(byId['jidou-sensor-motor']).toEqual(['studuino']);
