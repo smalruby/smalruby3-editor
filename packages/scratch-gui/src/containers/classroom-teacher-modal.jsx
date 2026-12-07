@@ -239,10 +239,11 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         saveTeacherLastSelection(selection);
     }, [dispatch, selectedClassroomId, selectedClassroomGroupId]);
 
-    // Leaving the grading screen any way (the modal's ✕ / overlay / Esc,
-    // logout, the notifications) asks first when grades not exported or
-    // comments not returned would be lost (#1923 C4). The question is shown on
-    // the grading screen itself.
+    // Leaving the grading screen (logout, the notifications, the menu bar)
+    // asks first when grades not exported or comments not returned would be
+    // lost (#1923 C4). The question is shown on the grading screen itself.
+    // Hiding class management (Esc,「← エディタに戻る」) does not ask: the
+    // screen stays as it was (#3220).
     const evaluation = teacher.evaluation;
     const onEvaluation = phase === 'teacher-evaluation' && !!evaluation;
     // The grading screen waiting behind the login screen after the login expired (#1990):

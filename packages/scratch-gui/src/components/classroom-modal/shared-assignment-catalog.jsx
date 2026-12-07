@@ -224,7 +224,8 @@ CatalogCard.propTypes = {
 /*
  * 通報 (A7): opened from ⋮. It is the classroom confirm dialog (#3000) with the reason field in
  * its body (#3009): the label with "(required, up to 200 characters)" beside it, and an example as
- * the placeholder (R1). The field has the focus; Escape and Cancel close it like the other dialogs.
+ * the placeholder (R1). The field has the focus; Cancel closes it like the other dialogs, and
+ * Escape hides the whole class management with it (#3220).
  */
 const SharedReportDialog = ({ isLoading, onCancel, onSend }) => {
     const intl = useIntl();
