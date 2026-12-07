@@ -5,6 +5,7 @@
 // （infra/smalruby-studuino-hex/lambda/ir.ts の `validateIr`）を必ず通る形にする:
 // 知らないキーを入れない・変数は `v0`〜・ポートは割り当てたものだけ・型は数値と真偽だけ。
 // 構文木には、ブロックの ID・座標・コメント・変数の名前（利用者の文字列）を入れない。
+import { DEFAULT_DC_MOTOR_POWER } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/dc-motor-speed';
 import {
     normalizeSettings,
     PORT_NAMES,
@@ -335,6 +336,21 @@ const checkAny = (ctx, target, blockId) => {
  * @param {Set<string>} seen - たどったブロック（壊れた作品の輪を避ける）
  * @returns {?object} 式
  */
+/**
+ * DC モーターの速さ（%。通常のブロックと同じ単位）を、IR の dc_motor_speed の値（ライブラリの DCMotorPower の
+ * 0〜255）に変える。数の値は範囲に収めてから 255 × % ÷ 100 を四捨五入する（VM の speedToPower と同じ）。
+ * 式（変数など）は × 2.55 の式にし、範囲は C++ の sr_clamp(0〜255) が収める（100 % を超えたら 255）。
+ * @param {?object} speed - 速さの式（`{num}` か式。読めなければ null）
+ * @returns {?object} 0〜255 の式
+ */
+const percentToPower = (speed) => {
+    if (!speed) return speed;
+    if (typeof speed.num === 'number' && Object.keys(speed).length === 1) {
+        return { num: Math.round((255 * Math.min(100, Math.max(0, speed.num))) / 100) };
+    }
+    return { op: '*', a: speed, b: { num: 2.55 } };
+};
+
 const numberInput = (ctx, target, block, name, seen) => {
     const id = inputBlockId(block, name);
     const child = id ? target.blocks[id] : null;
@@ -688,7 +704,7 @@ const buildStatement = (ctx, target, block, seen) => {
             return mark(ctx, { op: 'timer_reset' }, block.id);
         case `${EXT}studuinoDcMotorSpeed`: {
             const p = port('dc_motor');
-            const speed = num('SPEED');
+            const speed = percentToPower(num('SPEED'));
             return all({ op: 'dc_motor_speed', port: p, speed }, [p, speed]);
         }
         case `${EXT}studuinoDcMotorDirection`: {
@@ -836,6 +852,20 @@ export const measureStuduinoIr = (ir, limits = STUDUINO_IR_LIMITS) => {
 };
 
 /**
+ * プログラムの初めに足す、DC モーターの速さを既定の速さ（50%・通常モードと同じ）に決める文（#3173）。
+ * Studuino のライブラリの初めの値に任せず、スモウルビーが決めた速さで、向きだけを決めても回るようにする。
+ * 割り当てた DC モーターのポートごとに、ポートの表の順で 1 つずつ。
+ * @param {{[port: string]: string}} ports - ポートの設定（ポート → 部品の内部の名前）
+ * @returns {Array<object>} `dc_motor_speed` の文
+ */
+export const dcMotorSpeedPrelude = (ports) =>
+    PORT_NAMES.filter((port) => ports && ports[port] === 'dc_motor').map((port) => ({
+        op: 'dc_motor_speed',
+        port,
+        speed: { num: DEFAULT_DC_MOTOR_POWER },
+    }));
+
+/**
  * 構文木を作る。
  * @param {object} options - 入力
  * @param {Array<object>} options.targets - ステージとスプライト。各要素は
@@ -892,7 +922,7 @@ export const buildStuduinoIr = ({ targets, settings }) => {
             servoMotor: { ...normalized.calibration.servoMotor },
         },
         variables: ctx.variables,
-        main,
+        main: [...dcMotorSpeedPrelude(normalized.ports), ...main],
     };
 
     const measured = measureStuduinoIr(ir);

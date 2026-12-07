@@ -353,12 +353,24 @@ describe('StuduinoPortSettingsModal (normal mode: check only)', () => {
         expect(screen.queryByTestId('studuino-port-settings-assign')).toBeNull();
         expect(screen.queryByTestId('studuino-port-settings-clear-all')).toBeNull();
         expect(screen.queryByTestId('studuino-port-settings-cancel')).toBeNull();
-        // 通常モードはまだこの設定を使わない（#2816）ので、「この割り当てで動く」とは書かない
+        // 通常モードはいつも決まった割り当て（ロボットカーの配線）で動く
         expect(screen.getByTestId('studuino-port-settings-readonly-note')).toHaveTextContent('決まった割り当て');
 
         fireEvent.click(screen.getByTestId('studuino-port-settings-close'));
         expect(onClose).toHaveBeenCalled();
         expect(getStuduinoSettings(vm.runtime).ports.M1).toBe('dc_motor');
+    });
+
+    test('shows the fixed ports, not the ports set in the Studuino mode (#3033 R2)', () => {
+        // 作品には Studuino モードで決めた割り当てが残っている
+        const vm = makeVm({ version: 1, mode: 'normal', ports: { A3: 'led', D9: 'servo_motor' } });
+        renderModal(vm, { readOnly: true });
+        expect(port('a0')).toHaveAttribute('data-part', 'led');
+        expect(port('d10')).toHaveAttribute('data-part', 'servo_motor');
+        expect(port('a3')).toHaveAttribute('data-part', '');
+        expect(port('d9')).toHaveAttribute('data-part', '');
+        // 作品の割り当ては変えない（Studuino モードに戻すと、また見える）
+        expect(getStuduinoSettings(vm.runtime).ports).toEqual({ A3: 'led', D9: 'servo_motor' });
     });
 
     test('marks the place of the pointed port on the board', () => {

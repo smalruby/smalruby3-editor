@@ -43,13 +43,17 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 - **ブロックは 1 組**。ポートを選べる部品のブロックは、どちらの動かし方でも使う（通常モードで動かすときに
   ファームウェアのコマンドで足りるかは、部品のブロックの sub-issue で確かめる）。書きこまないと動かないものだけ、
   Studuino モードのときにパレットに出す。
-  - **第 1 弾ではまだ**: 部品のブロック（`studuino-blocks.js`）は Studuino モード専用で、通常モードのパレットには
-    出ない（`hideFromPalette`）。押しても Studuino モードの練習用の基板だけが動き、つないだ実機には届かない。
-    速さも、通常のブロックは %（0〜100）、部品のブロックは 0〜255 の 2 通りある。後の Issue でそろえる。
-- **ポートの設定は 1 つ**（動かし方にかかわらず）。既定は教科書のロボットカーの配線。いまのブロック
-  （ポートが決まっているもの）もこの設定を使い、練習用の基板も同じ設定で表示する。
-  - **第 1 弾ではまだ**: 通常モードのブロックと通常の練習用の基板は、入出力の設定を見ず、決まったポート
-    （ロボットカーの配線）のまま。入出力の設定を使うのは Studuino モードだけ。後の Issue でそろえる。
+  - **実装**: 部品のブロック（`studuino-blocks.js`）は通常モードのパレットにも出し、つないだ実機を動かす
+    （「部品のブロックをつないで動かすとき」）。速さの単位は、部品のブロックも通常のブロックも %。
+- **ポートの設定は作品に 1 つ**。既定は教科書のロボットカーの配線。
+  - **通常モードは、いつも決まったポート（ロボットカーの配線）で動く**。通常モードのファームウェアのポートは
+    決まっているので、入出力の設定を変えると実機では動かなくなるため。通常のブロック・部品のブロック・通常の
+    練習用の基板・つないだ実機・命令の記録・センサーのメニューの文言は、どれも決まったポートを使う。
+  - 入出力の設定で決めたポートは **Studuino モードのときだけ使う**。通常モードのあいだも作品に残し、
+    Studuino モードに戻すと、またそのポートになる。
+  - **実装**: VM の `getActiveStuduinoSettings`（`studuino-settings.js`）が、通常モードでは `ports` を `DEFAULT_PORTS` に
+    した設定を返す。通常モードで使う所（`normal-layout.js`・パレット・ポートのメニュー・実機の初期化・
+    入出力を確かめる画面）はこれを読む。
 - Ruby は `studuino.`（ふりがなは「アーテックロボ」）。
 
 ### ねらい
@@ -126,7 +130,7 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 
 - **使えないブロックがあると、Studuino モードに変えられない**（通常 → Studuino）。
   - 通常のブロック（見た目など）が残っていると切り替えられない。
-  - Studuino → 通常は、ブロックが 1 組なので、書きこまないと動かないブロックを使っていなければそのまま切り替わる。
+  - Studuino → 通常は、ブロックが 1 組なので、通常モードの決まったポートで動かない部品のブロックを使っていなければそのまま切り替わる。
 - 切り替えを選んだとき、使えないブロックがあれば次のダイアログを出す:
   - 本文:「使えないブロックが n 個あるので切り替えられません」。止める理由なので、注意の色の組の囲み（⚠ のアイコンつき・太字）にする
   - 主ボタンは ［使えないブロックを見る］ の 1 つ。となりに ［やめる］。
@@ -155,7 +159,7 @@ Studuino の拡張機能そのもの（通常モード。パソコンにつな�
 
   ![通常モードのまま、使えないブロックに印を付けてバナーを出したところ（1300×600）](screenshots/0603-unusable-blocks-in-normal-mode-1300x600.png)
 
-- Studuino → 通常で止まったとき（部品のブロックが残っている）は、移るだけで、通常モードの印は付けない。
+- Studuino → 通常で止まったとき（決まったポートで動かない部品のブロックが残っている）は、移るだけで、通常モードの印は付けない。
 
 ### 警告の見た目（#3085）
 
@@ -177,7 +181,10 @@ Studuino モードの警告は、デザインシステムの知らせ（`docs/de
 - 使えないブロックの判断は `lib/studuino-mode-check.js`（純粋関数）。**構文木の生成（`lib/studuino-ir`）がエラーにするブロック**を
   そのまま使う（印・件数・書きこみの検査が同じ判断になる）。旗が無いこと・全体が大きすぎることは、ブロックに結びつかないので印にしない。
   **旗の下に無いスクリプトはコメントと同じ扱い**で、印も件数も付けない（生成が検査しないため・S8）。
-- Studuino → 通常で止めるのは、書きこまないと動かない**部品のブロック**（`smalrubotS1_studuino*`）だけ。
+- Studuino → 通常で止めるのは、通常モードの**決まったポート（`DEFAULT_PORTS`）で動かない部品のブロック**（`smalrubotS1_studuino*`）だけ。
+  ポートが決まったポートの部品と合わないもの（A3 の LED・D9 のサーボモーターなど）と、決まったポートに無い部品（ブザー・温度センサー・ボタン）のブロックを止める。
+  決まったポートで動く部品のブロック（M1 の DC モーター・A0 の LED・D10 のサーボモーター・センサーなど）は、通常モードでも
+  練習用の基板・つないだ実機で動くので止めない。ポートを持たない「予約したサーボモーターを動かす」は、決まったポートにサーボモーター（D10）があるので止めない。
 - 印は、ブロックの枠を濃い朱色（`$color-emphasis`）の点線にする（CSS のクラス `studuinoUnusableBlock`）。いま開いている target のブロックにつける。
 - 通常モードの印とバナーを出しているかは redux の `normalModeMarks`（`showStuduinoNormalModeMarks` / `hideStuduinoNormalModeMarks`）。
   ダイアログを開いたとき・Studuino モードの設定が入ったときは reducer が外し、0 個になった・`PROJECT_LOADED`・✕ は
@@ -238,7 +245,7 @@ Studuino モードの警告は、デザインシステムの知らせ（`docs/de
 
 ![Studuino モードのままコースのチャレンジを始めようとしたとき（1300×600）](screenshots/0702-lesson-guard-start-1300x600.png)
 
-- ［もどして始める］は、メニューの切り替えと同じ確かめ（`checkModeSwitch`）を通す。部品のブロックがあって通常モードにもどせなければ、
+- ［もどして始める］は、メニューの切り替えと同じ確かめ（`checkModeSwitch`）を通す。決まったポートで動かない部品のブロックがあって通常モードにもどせなければ、
   始めずに、切り替えられないときのダイアログを開く。もどせたら、ふだんどおり新しい作品にして始める（生徒が変えたものがあれば、
   ふだんどおり「作品を置きかえますか」と聞く。動かし方を変えただけでは聞かない）。
 - 作品の読みこみは、**VM に読みこむ前に**作品の `project.json` の `extensionStorage`（`smalrubotS1` の `mode`）を読んで決める
@@ -306,14 +313,64 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 - [ポート] のドロップダウンには、**その部品を割り当てたポートだけ** を「光センサー (A6)」のように
   部品とポートが分かる形で出す（S2）。
   割り当てが無いときは、空の値の項目（部品の名前だけ）を 1 つ出す（そのブロックは構文木の生成で使えないブロックになる）。
+  作品の中に、割り当てていないポートを指すその部品のブロック（通常モードの決まったポートに無いもの・設定を変えたあとに
+  残ったもの）があれば、そのポートも割り当てたポートのあとに「ブザー (A3)」の形で足す。足さないと、ブロックに
+  ポート名（`A3`）だけが出て部品の名前が消える。動きは変えない（割り当てていないポートの部品のブロックは何もしない）。
 - タッチセンサーとボタンは**真偽のブロック**（`もし <タッチセンサー (A2) が押された> なら` と書ける）。本家は丸い値のブロック（0 / 1）。
-- **通常モードのパレットには出さない**（E5）。VM のブロックの定義は `hideFromPalette: true` で、Studuino モードのパレットが
-  アーテックロボのカテゴリ（先頭の［入出力の設定］ボタンの下）に、**割り当てた部品のブロックだけ**を、その部品の最初のポートを
-  選んだ形で並べる（予約したサーボモーターを動かすブロックはポートを持たないので、そのまま並べる）。
-- パレットに並べるときの値: DC モーターの速さ 100（ライブラリの 0〜255）、サーボモーター 90 度、ブザー 440 Hz、
+- **通常モードのパレットにも出す**（M4）。VM のブロックの定義は、割り当てた部品のブロックだけを出し（ほかは `hideFromPalette: true`）、
+  [ポート] の既定はその部品の最初のポート。通常のブロックのあとに区切りを入れて並べる。通常モードは決まったポート
+  （ロボットカーの配線）の部品のブロックだけを出す（ブザー・温度センサー・ボタンは出ない）。
+  Studuino モードのパレットは拡張機能のカテゴリを出さず、アーテックロボのカテゴリ（先頭の［入出力の設定］ボタンの下）に、
+  **割り当てた部品のブロックだけ**を、その部品の最初のポートを選んだ形で並べる（予約したサーボモーターを動かすブロックはポートを持たないので、そのまま並べる）。
+- パレットに並べるときの値: DC モーターの速さ 50（%。下の「DC モーターの既定の速さ」）、サーボモーター 90 度、ブザー 440 Hz、
   向き = 正転、止め方 = ブレーキ、LED = オン、秒 = 1。
 - **ブラウザで動かすと、Studuino モードの練習用の基板が動く**（S16。下の「練習用の基板で試す」）。緑の旗はブラウザで試すだけで、書きこみは旗の右のボタン（下の「緑の旗と停止」）。
+  通常モードでは、実機をつないでいるときはつないだ実機が、つないでいないときは通常の練習用の基板が動く（下）。
 - 加速度センサー（I2C・A4/A5）・カラーセンサー・赤外線リモコンは第 1 弾では扱わない。
+
+### 部品のブロックをつないで動かすとき（M4）
+
+通常モードで Studuino（ファームウェア）をつないでいるときは、部品のブロックはつないだ実機を動かす
+（`studuino-parts-device.js`）。通常モードでつないでいないときは、**通常の練習用の基板に写す**
+（`normal-practice-parts.js`。画面に見えている基板が動く）。Studuino モードのときは、Studuino モードの練習用の基板を動かす。
+通常モードは決まったポート（ロボットカーの配線）だけを動かし、ほかのポートへの命令は何もしない。
+
+通常の練習用の基板に写すときの決まり:
+
+- LED（A0・A1）、DC モーター（M1・M2）、アームのサーボ（D10）、センサー（A2・A4〜A7）を動かす・読む。
+  ブザー・温度センサー・ボタンは通常の基板に無いので何もしない（値は 0 / 偽）。
+- DC モーターの速さは、回っていればすぐ変わる（ライブラリの DCMotorPower と同じ）。通常のブロックの速さと同じ値を使う
+  （はじめは 50%）。ブレーキと惰性は、どちらも「止める」。
+- アームのサーボは、通常のブロックのアームと同じ角度。タッチセンサーは、通常の基板の値が 0 のとき「押した」（実機と同じ）。
+
+| ブロック | ファームウェアのコマンド |
+|---|---|
+| DC モーターの速さ | `dc_motor_power`（!42。% を 0〜255 に変えて送る。255 × % ÷ 100 を四捨五入） |
+| DC モーターの正転・逆転、ブレーキ・惰性 | `dc_motor_control`（!43。0 = 正転・1 = 逆転・2 = ブレーキ・3 = 惰性） |
+| サーボモーター・予約したサーボモーターを動かす | `servo_motor`（!44）。M 秒で動かすときは練習用の基板と同じく少しずつ送る（同じ角度は送り直さない） |
+| LED | `led`（!51） |
+| 光センサー・音センサー・赤外線センサー | `get_light_sensor_value`（!62）・`get_sound_sensor_value`（!63）・`get_ir_photoreflector_value`（!64） |
+| タッチセンサー・ボタン | `get_touch_sensor_value`（!61。0 = 押した）。ボタンもライブラリの読み方が同じなので、このコマンドで読む |
+| ブザー・温度センサー | **ファームウェアにコマンドが無い**ので、つないだ実機では何もしない（温度センサーは 0）。書きこめば動く |
+
+- **DC モーターの既定の速さは 50%**: 速さを決めずに向きだけを決めたときの速さは、スモウルビーが 50% に決める
+  （速すぎると困るため。通常モードのはじめの速さと同じ）。値は 1 か所の定数
+  （`dc-motor-speed.js` の `DEFAULT_DC_MOTOR_SPEED`）にし、次の全部が同じものを使う。
+  - 通常のブロックの速さのはじめの値（実機・通常の練習用の基板）と、「DC モーターの速度を (%) にする」の既定の値。
+  - 部品のブロックの「速さを (%) にする」の既定の値と、Ruby の `speed=` の既定。
+  - Studuino モードの練習用の基板の DC モーターのはじめの速さ。
+  - つないだ実機の部品のブロック: 速さは通常のブロック（左 = M1・右 = M2）と共有し、向きを送る前にいまの速さを送る
+    （通常のブロックと同じ）。速さを決めずに向きだけを送れば 50%（128）で回り、通常の練習用の基板と同じ速さになる。
+  - **書きこむプログラム**: 構文木の `main` の初めに、割り当てた DC モーターのポートごとに
+    `dc_motor_speed`（128 = 50%）を足す（`dcMotorSpeedPrelude`）。Studuino のライブラリの初めの値に任せず、
+    向きだけを決めても練習用の基板と同じく回るようにして、誤解がないようにする。足すのは GUI で、Lambda は変えない。
+- **速さの単位は %**: 部品のブロックの速さ（ブロック・Ruby・練習用の基板）は、通常のブロック（「左のDCモーターの速度を
+  (n) (%) にする」）と同じ 0〜100 %。アーテックロボの拡張機能と同じ単位にそろえ、同じ作品の中で 2 つの単位が混ざらないようにする。
+  ライブラリの DCMotorPower（0〜255）に変えるのは、実機へ送るとき（`speedToPower`）と構文木を作るとき（`percentToPower`）だけで、
+  計算は通常のブロックと同じ（255 × % ÷ 100 を四捨五入）。構文木の `dc_motor_speed` は 0〜255 のままなので、Lambda は変えない
+  （式のときは × 2.55 の式にし、範囲は C++ の `sr_clamp` が収める）。
+- サーボモーターがアームと同じポートなら、通常のブロックのアームの角度もそろえる。
+- ブザーと温度センサーをつないで動かすには、ファームウェアにコマンドを足す必要がある（後の作業）。
 
 ### 標準のブロック（Scratch のブロックをそのまま使う）
 
@@ -384,8 +441,8 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 - 開き方は 3 つ: Studuino モードのパレットの先頭の「アーテックロボ」のカテゴリの［入出力の設定］ボタン
   （「変数を作る」と同じ形のボタン）、モードに入った直後に自動で 1 回、メニューバーの「アーテックロボ」の
   メニュー（Studuino モードでは「入出力の設定」、通常モードでは「入出力を確かめる」）。
-- **通常モードは確かめるだけ**。通常モードはまだこの設定を使わない（変えても動きは変わらず、変えた割り当てと
-  実際の動きが食い違う）ので、題を「入出力を確かめる」にし、いまの割り当てを読むだけにする。ポートは押せず、
+- **通常モードは確かめるだけ**。通常モードはいつも決まったポート（ロボットカーの配線）で動くので、題を「入出力を確かめる」にし、
+  **決まったポートを見せる**（作品に残っている Studuino モードの割り当ては見せない。Studuino モードにすると、またそれが見える）。ポートは押せず、
   ボタンは［閉じる］1 つ。上に「つないで動かすときは、アーテックロボの決まった割り当てで動きます。ここでは変えられません。
   変えたいときは、Studuino モードに切り替えてください」と出す（この割り当てで動くとは書かない）。
 - **Studuino モードは部品の絵のタイルで選ぶ**。左に D2〜D12・M1・M2、右に A0〜A7 を、それぞれ 2 列に並べる
@@ -445,7 +502,7 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 ### ブロックのドロップダウン
 
 - 部品のブロックのドロップダウンには、その種類の部品を割り当てたポートだけを出す。表示は「光センサー (A6)」の形。
-  メニューの値はポート名（`A6`）。
+  メニューの値はポート名（`A6`）。作品の中で割り当てていないポートを指しているブロックがあれば、そのポートも足す。
 - その種類の部品を 1 つも割り当てていなければ、そのブロックはパレットに出さない。
 
 ### 割り当てを外したとき（S5）
@@ -505,106 +562,125 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 
 ## Ruby（S3）
 
-Studuino モードでも Ruby で書ける。ポートの設定は `class Studuino` の中で部品を宣言し、
-プログラムは `studuino.<部品>` で呼ぶ（S3 = 案 A）。
+Studuino モードでも Ruby で書ける。ポートの設定は、ステージの先頭の `studuino do ... end` の中で部品を宣言する。
+プログラムは `studuino.<部品>` で部品を呼ぶ。同じ種類の部品が 2 つ以上あるときだけ、`studuino.<部品>(:<ポート>)` とポートを書く。
 
-### 宣言のシンボルの決め方（このページで決める）
+### 書き方の決め方
 
-S2 で「部品の名前は自由につけず、ポートに対して部品の名前をドロップダウンから選ぶ」に決まったので、
-案 A の例 `light_sensor :brightness, port: :A6` の `:brightness`（利用者がつける名前）は使えない。
-次の 3 つを比べた。
+決める前に、従来の書き方（`class Studuino` と `studuino.light_sensor_a6`）と新しい書き方を並べて比べた（EPIC #3033 の API の提案のページ）。
+決めるときに大事にしたことは次のとおり。
 
-| 案 | 宣言 | 呼び出し | よいところ | 困るところ |
-|---|---|---|---|---|
-| **1（採用）** | `light_sensor :A6` | `studuino.light_sensor_a6` | 1 つの情報（部品とポート）を 1 回だけ書く。呼び出しは「`studuino.<部品>`」の形のまま。ブロックの表示「光センサー (A6)」と 1 対 1 | 呼び出しの名前は宣言から機械的に作られる（規則を docs と変換器で持つ） |
-| 2 | `light_sensor :light_sensor_a6, port: :A6` | `studuino.light_sensor_a6` | 案 A の形そのまま | 同じことを 2 回書く。シンボルが規則に合わないときのエラーが要る |
-| 3 | `light_sensor :A6` | `studuino.light_sensor(:A6)` | 呼び出しにポートが見える | 呼び出しが「部品のメソッド」でなくなる（案 B に近い） |
+- **gem として作れること**: 呼び出しの名前にポートを入れない。`light_sensor_a6` のような名前は、ポートの数だけメソッドが要る。
+  部品の種類ごとに 1 つのメソッドにして、ポートは引数で渡す。
+- **Ruby らしい書き方**: 宣言は Rails の `has_many` のように、ブロックの中に 1 行ずつ書く（`studuino do ... end`）。
+  gem では `class Stage < Smalruby3::Stage` の中の `studuino do ... end` になる。
+- **長すぎず、略さない**: ポートが 1 つしかない部品はポートを書かない（`studuino.light_sensor`）。
+  `p` のような略語は使わない。
+- **初期化を 1 か所にする**: 宣言はステージだけに書く（スプライトに書くとエラー）。
+- **ブロックとの変換がやさしい**: キーワード引数を使わない（補正値の `calibration:` だけは宣言の行に残す）。
 
-**案 1 を採用する。**
+### 宣言
 
-- **宣言**: `class Studuino` の中に、部品ごとに `<部品の内部の名前> :<ポート>` を 1 行ずつ書く。
-- **呼び出しの名前**: `<部品の内部の名前>_<ポートの小文字>`（例 `light_sensor_a6`、`dc_motor_m1`、`servo_motor_d9`）。
-  宣言から機械的に決まるので、利用者は名前を考えない。
+- ステージのスクリプトの先頭に `studuino do ... end` を 1 つだけ書き、中に部品ごとに `<部品の内部の名前> :<ポート>` を 1 行ずつ書く。
 - **補正値**: 宣言の後ろのキーワード引数で書く。はじめの値のときは書かない。
   `dc_motor :M1, calibration: 90` / `servo_motor :D9, calibration: -5`
-- **将来**: 自由な名前を許すことになったら、`light_sensor :A6, name: :brightness` のように後ろに足せる（いまの書き方はそのまま読める）。
+
+### 部品の呼び出しとポート
+
+- その種類の部品が **1 つだけ** つながっているときは、ポートを書かない: `studuino.light_sensor`、`studuino.dc_motor.speed = 80`。
+- **2 つ以上** つながっているときは、シンボルでポートを書く: `studuino.led(:A0).on`、`studuino.dc_motor(:M1).speed = 80`。
+- ブロック → Ruby は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く。
+  ほかのとき（2 つ以上・ブロックのポートに部品がない）は、いつもポートを書く。
+- Ruby → ブロックは、どちらの形も読む。ポートを省いたのに、その種類の部品が 2 つ以上・1 つもないときはエラー。
+  ポートがシンボルでない（`studuino.led("A0")`）ときもエラー。
 
 ### 例
 
 ```ruby
-class Studuino
+studuino do
+  servo_motor :D9
   dc_motor :M1
   dc_motor :M2, calibration: 90
-  servo_motor :D9
   led :A0
-  light_sensor :A6
   touch_sensor :A2
+  light_sensor :A6
 end
 
 when_flag_clicked do
   loop do
-    if studuino.light_sensor_a6 < 300
-      studuino.led_a0.on
+    if studuino.light_sensor < 300
+      studuino.led.on
     else
-      studuino.led_a0.off
+      studuino.led.off
     end
-    if studuino.touch_sensor_a2.pressed?
-      studuino.servo_motor_d9.angle = 90
-      studuino.dc_motor_m1.speed = 200
-      studuino.dc_motor_m1.forward
+    if studuino.touch_sensor.pressed?
+      studuino.servo_motor.angle = 90
+      studuino.dc_motor(:M1).speed = 80
+      studuino.dc_motor(:M1).forward
       sleep(1)
-      studuino.dc_motor_m1.brake
+      studuino.dc_motor(:M1).brake
     end
   end
 end
 ```
 
-### 部品の呼び出し
+### 部品のメソッド
 
-部品は `studuino.<部品の内部の名前>_<ポートの小文字>` で、続けて書くメソッドがブロックになる。
+部品（`studuino.<部品>` か `studuino.<部品>(:<ポート>)`）に続けて書くメソッドがブロックになる。下の表は、その種類の部品が 1 つだけのときの形。
 
 | 部品のブロック（opcode） | Ruby |
 |---|---|
-| `studuinoDcMotorSpeed`（`PORT`, `SPEED`） | `studuino.dc_motor_m1.speed = 200` |
-| `studuinoDcMotorDirection`（`DIRECTION`: `normal` / `reverse`） | `studuino.dc_motor_m1.forward` / `studuino.dc_motor_m1.backward` |
-| `studuinoDcMotorStop`（`MODE`: `brake` / `coast`） | `studuino.dc_motor_m1.brake` / `studuino.dc_motor_m1.coast` |
-| `studuinoServo`（`PORT`, `ANGLE`） | `studuino.servo_motor_d9.angle = 90` |
-| `studuinoServoReserve`（`PORT`, `ANGLE`） | `studuino.servo_motor_d9.reserve(90)` |
+| `studuinoDcMotorSpeed`（`PORT`, `SPEED`） | `studuino.dc_motor.speed = 80` |
+| `studuinoDcMotorDirection`（`DIRECTION`: `normal` / `reverse`） | `studuino.dc_motor.forward` / `studuino.dc_motor.backward` |
+| `studuinoDcMotorStop`（`MODE`: `brake` / `coast`） | `studuino.dc_motor.brake` / `studuino.dc_motor.coast` |
+| `studuinoServo`（`PORT`, `ANGLE`） | `studuino.servo_motor.angle = 90` |
+| `studuinoServoReserve`（`PORT`, `ANGLE`） | `studuino.servo_motor.reserve(90)` |
 | `studuinoServoMoveReserved` | `studuino.move_reserved_servo_motors`（部品でなく `studuino.` のメソッド） |
 | `studuinoServoMoveReservedIn`（`SECS`） | `studuino.move_reserved_servo_motors(1)`（秒はうしろの数。通常モードの `studuino.bend_arm(90, 1)` と同じ） |
-| `studuinoLed`（`STATE`: `on` / `off`） | `studuino.led_a0.on` / `studuino.led_a0.off` |
-| `studuinoBuzzerOn`（`PORT`, `PITCH`） | `studuino.buzzer_a1.on(440)` |
-| `studuinoBuzzerOff`（`PORT`） | `studuino.buzzer_a1.off` |
-| `studuinoLightSensor` / `studuinoSoundSensor` / `studuinoIrPhotoreflector` / `studuinoTemperatureSensor`（`PORT`） | `studuino.light_sensor_a6` / `studuino.sound_sensor_a7` / `studuino.ir_photoreflector_a4` / `studuino.temperature_sensor_a3`（値） |
-| `studuinoTouchSensorPressed` / `studuinoButtonPressed`（`PORT`） | `studuino.touch_sensor_a2.pressed?` / `studuino.push_switch_a0.pressed?`（真偽） |
+| `studuinoLed`（`STATE`: `on` / `off`） | `studuino.led.on` / `studuino.led.off` |
+| `studuinoBuzzerOn`（`PORT`, `PITCH`） | `studuino.buzzer.on(440)` |
+| `studuinoBuzzerOff`（`PORT`） | `studuino.buzzer.off` |
+| `studuinoLightSensor` / `studuinoSoundSensor` / `studuinoIrPhotoreflector` / `studuinoTemperatureSensor`（`PORT`） | `studuino.light_sensor` / `studuino.sound_sensor` / `studuino.ir_photoreflector` / `studuino.temperature_sensor`（値） |
+| `studuinoTouchSensorPressed` / `studuinoButtonPressed`（`PORT`） | `studuino.touch_sensor.pressed?` / `studuino.push_switch.pressed?`（真偽） |
 
 - メニューの引数（`PORT` など）は、いまはブロックのフィールドとして読み書きする（いまの拡張機能のブロックと同じ）。
   部品のブロックでメニューが影のブロックになったら、`src/lib/studuino-ruby/studuino-ruby.js` の `MENU_FORM` だけを変える。
 - ポートが空の部品のブロックは、その種類の既定のポート（ロボットカーの配線など）で書き出す（`FALLBACK_PORTS`）。
-- ふりがなは部品の名前とポート（`studuino.light_sensor_a6` の上に「光センサー(A6)」）。
+- ふりがなは書いたとおり: `studuino.light_sensor` の上に「光センサー」、`studuino.led(:A0)` の上に「LED(A0)」。
   `studuino.move_reserved_servo_motors` には「予約したサーボモーターを動かす」。補完（スニペット）は第 1 弾では足さない。
 
 ### 決まりごと
 
-- `class Studuino` は **ステージのスクリプトの先頭に 1 つだけ**。Ruby → ブロックの変換では、この class を読んで
+- `studuino do ... end` は **ステージのスクリプトの先頭に 1 つだけ**。Ruby → ブロックの変換では、これを読んで
   ポートの設定（`extensionStorage`）を置きかえ、ブロックには出さない。ブロック → Ruby では保存されたポートの
-  設定から class を作る（ポートの表の順。はじめの値の補正値は書かない。部品が 1 つも無ければ中が空の class）。
-- **`class Studuino` がある Ruby は Studuino モードの作品** として扱う（変換すると Studuino モードになる）。
-- class が無いコード（スプライト、通常モード、class を消したステージ）は、**いまの作品のポートの設定を宣言とみなす**。
-  ステージから class を消しても設定とモードは変わらない（通常モードに戻すのはモードの切り替えで行う）。
-  Studuino モードでは、ステージの Ruby にまた class が書き出される。
+  設定から書き出す（ポートの表の順。はじめの値の補正値は書かない。部品が 1 つも無ければ中が空）。
+- **`studuino do` がある Ruby は Studuino モードの作品** として扱う（変換すると Studuino モードになる）。
+- 宣言が無いコード（スプライト、通常モード、宣言を消したステージ）は、**いまの作品のポートの設定を宣言とみなす**。
+  ステージから宣言を消しても設定とモードは変わらない（通常モードに戻すのはモードの切り替えで行う）。
+  Studuino モードでは、ステージの Ruby にまた宣言が書き出される。
+- **通常モード** では、部品はいつも決まったポート（ロボットカーの配線: LED は A0・A1、DC モーターは M1・M2 など）にあるとみなす。
+  `studuino.light_sensor` は書けるが、LED や DC モーターはポートを書く（`studuino.led(:A0).on`）。
+  通常モードでは入出力の設定を使わないので、決まったポートに無い部品のエラーは「studuino do ... end に書く・入出力の設定で選ぶ」
+  ではなく、決まったポートを案内する（`studuino.led(:A3)` →「LED は A0・A1 だけにつないでいます。`studuino.led(:A0)` のように」）。
+  決まったポートに 1 つも無い部品（`studuino.buzzer` など）は「通常モードでは使えない。使うときは『書きこんで動かす』にする」と出す。
 - 通常モードの書き出しも `studuino.` になる（[`docs/extension-smalrubot-s1/`](../extension-smalrubot-s1/) の
-  「Ruby の書き方」）。名前はぶつからない（通常モードは `studuino.action(...)` / `studuino.sensor_value(...)` などの
-  メソッド、Studuino モードは `studuino.<部品>_<ポート>` の部品）。
+  「Ruby の書き方」）。名前はぶつからない。通常モードの命令はブロックの名前（`studuino.turn_led_on(:left)`・
+  `studuino.control_motor(:M1, :normal)` など）で、部品の名前（`led`・`dc_motor`）を使わない。
+  まだ読む古い `studuino.led("left", true)`（引数 2 つ）も、部品の `studuino.led(:A0)`（引数 0 か 1 つ）と引数の数で分かれる。
 - **Studuino モードのコードで通常モードの呼び出し**（`studuino.action(...)`・`smalrubot_s1.led(...)` など）は変換のエラー
   （つないで動かすときのブロックで、Studuino モードでは使えないため）。部品の呼び出しは通常モードでも変換する
   （ブロックは 1 組・M2。使えるかの印は部品のブロックの側で決める）。
-- 変換のエラー: 宣言していないポートの部品を呼んだ（`studuino.led_a1` で A1 を宣言していない）・ポートに合わない部品
-  （`led :A6`・`studuino.led_a6`）・知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・
-  範囲の外か整数でない補正値・補正値の無い部品の `calibration:`・ステージ以外や一番外でない `class Studuino`。
+- 変換のエラー: つないでいないポートの部品を呼んだ（`studuino.led(:A1)` で A1 に LED がない）・ポートに合わない部品
+  （`led :A6`・`studuino.led(:A6)`）・ポートを省いたのにその部品が 2 つ以上か 1 つもない・ポートがシンボルでない・
+  知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・範囲の外か整数でない補正値・
+  補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`。
+- エラーの文の中の部品の名前は、画面の部品の名前（入出力の設定と同じ「LED」「ブザー」「光センサー」。言語ごとの訳）にする
+  （`studuino.buzzer` →「ブザーを使えません」）。Ruby のコードの例（「studuino do ... end に `led :A3` と書く」
+  「`studuino.led(:A0)` のように」「`calibration:` を書けるのは `dc_motor` と `servo_motor`」）は Ruby の名前のまま。
+  訳は `src/lib/studuino-ruby/studuino-part-messages.js` を入出力の設定の画面と変換器で共有する。
+- 従来の書き方（`class Studuino`・`studuino.light_sensor_a6`）は読まない（Studuino モードはまだ公開していないため）。
 - 「旗が押されたとき」は既存の `when_flag_clicked do` のまま。2 つ以上なら警告（M4）。
-- いまの Ruby v2 には `@ruby:class:` のコメントで class の情報を持つ前例がある。Studuino の class は保存の形が
-  `extensionStorage` なので、コメントには持たない（`docs/ruby-editor/bridging-patterns.md` の P21）。
+- 宣言はコメント（`@ruby:*`）には持たない。保存の形が `extensionStorage` なので（`docs/ruby-editor/bridging-patterns.md` の P21）。
 
 ## 構文木（Studuino IR・S6）
 
@@ -946,18 +1022,18 @@ Content-Type: application/json
   ［押す］を押しているあいだ「押した」（値のブロックは真）。はじめは 0・押していない。
   押しているかは［押す］の見た目（押しているあいだは濃い色で押しこまれた形）と `aria-pressed` で伝え、
   「押した / 押していない」の文は出さない（文の幅が変わって、パネルの行が押すたびに動くため）。
-- **仕事を行う部分**: LED のオン/オフ、DC モーターの向き（正転・逆転・ブレーキ・惰性）と速さ（ライブラリの 0〜255）、
+- **仕事を行う部分**: LED のオン/オフ、DC モーターの向き（正転・逆転・ブレーキ・惰性）と速さ（%）、
   サーボモーターの角度（はじめは 90 度。予約があれば「予約 n°」も出す）、ブザーの音の高さ。
-- **値は Studuino IR の決まりに合わせる**（範囲に収めてから四捨五入）: DC モーターの速さ 0〜255、サーボ 0〜180 度、
+- **値は Studuino IR の決まりに合わせる**（範囲に収めてから四捨五入）: DC モーターの速さ 0〜100 %、サーボ 0〜180 度、
   ブザー 130〜4186 Hz。予約は積み重なり（同じポートはあとの角度）、「動かす」で全部いっしょに動かして空にする。
   「M 秒で動かす」は、いまの角度から時間に比例して動かす。旗のスクリプトを始めると予約は空になる（電源を入れたときと同じ）。
 - **印**: DC モーターは通常モードの練習用の基板と同じ絵（正転 = 右回りの矢印・逆転 = 左回りの矢印・ブレーキ / 惰性 /
   停止 = 四角）で、状態の文字も同じ色にする。止まったときの文は、ブレーキでも惰性でも「止まっている」だけにする
   （止め方まで書くと、板の幅で部品名「DCモーター (M1)」と重なって読めないため）。
-  状態の文が長く部品名と 1 行に入りきらないとき（ひらがなの「ぎゃくてん・はやさ 255」・サーボの予約など）は、
+  状態の文が長く部品名と 1 行に入りきらないとき（ひらがなの「ぎゃくてん・はやさ 100%」・サーボの予約など）は、
   状態を部品名の下の行に右寄せで回す（1 行に入るときは 1 行のまま）。LED とブザーは入出力の設定と同じ線の絵
   （点いている LED は橙、鳴っているブザーは正転と同じ色）。センサーの名前の前にも同じ部品の絵を出す。
-- **置き方**: 右の列の幅いっぱい（少なくともステージの幅。小 240・中 360・大 480）で、旗・止める・書きこみのボタンの下から列の下まで。
+- **置き方**: 右の列の幅いっぱい（少なくともステージの幅。小 240・中 360・大 480）で、旗・止める・書きこみのボタンの下から列の下まで。上の端は左のスクリプトエリアの上の端と同じ高さ。下の札は、左の「バックパック」の見出しと同じ形で窓の下の端に付ける（コンソールを出したときも同じ）。
   並べ方は 1 列（センサー（入力）の段の下に、仕事を行う部分（出力）の段）。部品が多いときは本文だけがスクロールする。
   どのタブ（コード・コスチューム・音・ルビー）でも出す。全画面・プレーヤーでは、いつものステージにもどる。
 - **見出し**: 「練習用の基板」（通常モードの基板と同じ題名）と、その下に「旗を押すと、この基板で試せます」。下に「Studuino に書きこむと、
@@ -969,6 +1045,7 @@ Content-Type: application/json
 - レッスンの「できた！」とヒントの吹き出しは、このパネルを避ける・指す
   （`lib/lessons/toast-placement.js` の `AVOID_SELECTOR`・`lib/lessons/hint-targets.js`）。
 - **停止**で LED・ブザーを消し、DC モーターを止める（サーボの角度は残す）。
+- **作品を読みこむ**（「ファイル → 新規」も。`PROJECT_LOADED`）と、サーボの角度をはじめ（90°）にもどす。緑の旗ではもどさない。
 - **割り当てていないポート・別の部品のポート** への命令は何もしない（書きこみでは使えないブロックになるもの）。
 - **実機（つないで動かすファームウェア）には送らない**。部品のブロックは書きこんで動かすためのもので、
   ファームウェアのコマンドとは対応しないため。
@@ -1134,7 +1211,10 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/containers/studuino-mode-switch-dialog.jsx` / `components/studuino-mode-switch-dialog/` — 切り替えられないときのダイアログ
 - `packages/scratch-gui/src/containers/studuino-japanese-guard.jsx` — 日本語モードと重なったら知らせて日本語モードをやめる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
-- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックをブラウザで動かす関数（`PRACTICE_HANDLERS`）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/dc-motor-speed.js` — DC モーターの速さの決まり（既定の速さ 50%・% の範囲・0〜255 への変換 `speedToPower`）。通常モードと Studuino モード、GUI の構文木と Ruby が共有する
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックの実行（相手の基板に依らない `PART_HANDLERS` と、練習用の基板を動かす `PRACTICE_HANDLERS`）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-device.js` — 通常モードでつないだ実機を部品のブロックで動かす（ファームウェアのコマンドに変える・M4）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/firmware-ports.js` — ファームウェアのピンの番号と DC モーターの回し方の値（通常のブロックと部品のブロックで共有）
 - `packages/scratch-gui/src/components/studuino-practice-board/studuino-mode-practice-board.jsx` — Studuino モードの練習用の基板
 - `packages/scratch-gui/src/components/studuino-right-column/studuino-right-column.jsx` — Studuino モードの右の列（基板・下の札。VM の状態を受けて基板を描く）
 - `packages/scratch-gui/src/lib/studuino-practice-state.js` — 練習用の基板の状態を VM から読む関数
@@ -1143,9 +1223,10 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-vm/src/serialization/sb3.js` / `src/engine/runtime.js` — `extensionStorage` の保存・読みこみ（マーカーつき）
 - `packages/scratch-gui/src/lib/studuino-ir/build-studuino-ir.js` — ブロックから構文木を作る（純粋関数。エラーの理由の一覧）
 - `packages/scratch-gui/src/lib/studuino-ir/limits.js` — 構文木の上限（Lambda と同じ数字）
-- `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の名前の規則・部品と opcode とメソッドの表・メニューの形・`class Studuino` の書き出し）
-- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`class Studuino` の読みこみと検査・部品の呼び出し・設定の置きかえ）
-- `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `class Studuino`。`code-finisher.js` がステージの先頭に置く）
+- `packages/scratch-gui/src/lib/studuino-ruby/studuino-part-messages.js` — 部品の画面の名前の訳（入出力の設定の画面・練習用の基板のパネルと、Ruby の変換のエラーの文で使う）
+- `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の呼び出しの書き方（ポートを省くか）・部品と opcode とメソッドの表・メニューの形・`studuino do` の書き出し）
+- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ）
+- `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `studuino do`。`code-finisher.js` がステージの先頭に置く）
 - `infra/smalruby-studuino-hex/lambda/ir.ts` / `codegen.ts` — 構文木の検査と C++ の書き出し（Lambda）
 
 参考にする、いまあるファイル:

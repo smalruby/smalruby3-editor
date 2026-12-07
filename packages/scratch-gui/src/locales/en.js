@@ -1234,12 +1234,12 @@ export default {
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino can be written only once.\nPut all the parts in one class Studuino.',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino must be written at the top of the Stage script, not inside another class or block.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end can be written only once.\nPut all the parts in one studuino do ... end.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end must be written at the top of the Stage script, not inside a class, a method or a block.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '"{ SOURCE }" is not a declaration of a part.\nWrite a part and its port (e.g. light_sensor :A6).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1255,9 +1255,19 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         'The calibration of { PART } must be an integer from { MIN } to { MAX }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in class Studuino, or set the port in the port settings.',
+        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '"{ SOURCE }": no { PART } is connected.\nWrite { RUBY_PART } and its port in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\nWrite it like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\nTo use it, change to "Write and run" (Studuino mode).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in class Studuino (e.g. studuino.dc_motor_m1.forward).',
+        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1371,7 +1381,7 @@ export default {
     'smalrubotS1.studuino.part.temperatureSensor': 'temperature sensor',
     'smalrubotS1.studuino.part.touchSensor': 'touch sensor',
     'smalrubotS1.studuino.part.pushSwitch': 'button',
-    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED]',
+    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED] (%)',
     'smalrubotS1.studuino.dcMotorDirection': 'turn [PORT] [DIRECTION]',
     'smalrubotS1.studuino.dcMotorStop': 'stop [PORT] with [MODE]',
     'smalrubotS1.studuino.servo': 'set [PORT] to [ANGLE] degrees',
@@ -1883,11 +1893,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'Studuino: real board',
     'gui.studuinoPracticeBoard.sensorsHeading': 'Sensors',
     'gui.studuinoPracticeBoard.outputsHeading': 'Parts that do work',
-    'gui.studuinoPracticeBoard.sensorA6': 'light sensor (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': 'infrared sensor (photoreflector) (A4)',
-    'gui.studuinoPracticeBoard.sensorA5': 'infrared sensor (photoreflector) (A5)',
-    'gui.studuinoPracticeBoard.sensorA7': 'sound sensor (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'touch sensor (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': 'light sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': 'infrared sensor (photoreflector) ({port})',
+    'gui.studuinoPracticeBoard.sensorSound': 'sound sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'touch sensor ({port})',
     'gui.studuinoPracticeBoard.touchPress': 'Press',
     'gui.studuinoPracticeBoard.touchPressed': 'pressed',
     'gui.studuinoPracticeBoard.touchReleased': 'not pressed',
@@ -1910,8 +1919,8 @@ export default {
     'gui.studuinoModePracticeBoard.press': 'Press',
     'gui.studuinoModePracticeBoard.on': 'on',
     'gui.studuinoModePracticeBoard.off': 'off',
-    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}',
-    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}',
+    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}%',
     'gui.studuinoModePracticeBoard.motorStop': 'stopped',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}° (reserved {reserved}°)',

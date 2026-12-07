@@ -1589,12 +1589,12 @@ export default {
         '「{ SOURCE }」— シンボルは +、-、*、/ などの計算には使えません。\n{ SUGGESTION } のように .to_s すると計算に使えます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
         '「{ SOURCE }」— シンボルとシンボル以外の値は >、<、>=、<= で比較できません。\n== で比較するか、.to_s で文字列に変換してください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino は 1 つだけ書けます。\n部品はすべて 1 つの class Studuino にまとめてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino は、ほかの class やブロックの中ではなく、ステージのスクリプトの先頭に書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end は 1 つだけ書けます。\n部品はすべて 1 つの studuino do ... end にまとめてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end は、class・メソッド・ブロックの中ではなく、ステージのスクリプトの先頭に書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '「{ SOURCE }」は部品の宣言ではありません。\n部品とポートを書いてください（例: light_sensor :A6）。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1602,17 +1602,27 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
         '「{ PORT }」は Studuino のポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
-        '{ PART } はポート { PORT } につなげません。\nその部品をつなげるポートを選んでください。',
+        '{ PART }はポート { PORT } につなげません。\nその部品をつなげるポートを選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
         'ポート { PORT } を 2 回宣言しています。\n1 つのポートにつなげる部品は 1 つだけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration':
-        '{ PART } には補正値がありません。\ncalibration: を書けるのは dc_motor と servo_motor だけです。',
+        '{ PART }には補正値がありません。\ncalibration: を書けるのは dc_motor と servo_motor だけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
-        '{ PART } の補正値は { MIN } から { MAX } までの整数にしてください。',
+        '{ PART }の補正値は { MIN } から { MAX } までの整数にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+        '「{ SOURCE }」: ポート { PORT } に{ PART }をつないでいません。\nstuduino do ... end に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '「{ SOURCE }」: { PART }をつないでいません。\nstuduino do ... end に { RUBY_PART } とポートを書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART }は { PORTS } だけにつないでいます。\n{ EXAMPLE } のように書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART }を使えません。\n使うときは、「書きこんで動かす」（Studuino モード）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '「{ SOURCE }」: { PART }は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートを書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nclass Studuino で宣言した部品を使ってください（例: studuino.dc_motor_m1.forward）。',
+        '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nstuduino do ... end で宣言した部品を使ってください（例: studuino.dc_motor(:M1).forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` が足りません。\n`]` を追加して配列を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` が足りません。\n`}` を追加してハッシュを閉じてください。',
@@ -1739,7 +1749,7 @@ export default {
     'smalrubotS1.studuino.part.temperatureSensor': '温度センサー',
     'smalrubotS1.studuino.part.touchSensor': 'タッチセンサー',
     'smalrubotS1.studuino.part.pushSwitch': 'ボタン',
-    'smalrubotS1.studuino.dcMotorSpeed': '[PORT] の速さを [SPEED] にする',
+    'smalrubotS1.studuino.dcMotorSpeed': '[PORT] の速さを [SPEED] (%) にする',
     'smalrubotS1.studuino.dcMotorDirection': '[PORT] を [DIRECTION] で回す',
     'smalrubotS1.studuino.dcMotorStop': '[PORT] を [MODE] で止める',
     'smalrubotS1.studuino.servo': '[PORT] を [ANGLE] 度にする',
@@ -2202,11 +2212,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'Studuino: 実機',
     'gui.studuinoPracticeBoard.sensorsHeading': 'センサー',
     'gui.studuinoPracticeBoard.outputsHeading': '仕事を行う部分',
-    'gui.studuinoPracticeBoard.sensorA6': '光センサー (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': '赤外線センサー（フォトリフレクタ）(A4)',
-    'gui.studuinoPracticeBoard.sensorA5': '赤外線センサー（フォトリフレクタ）(A5)',
-    'gui.studuinoPracticeBoard.sensorA7': '音センサー (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'タッチセンサー (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': '光センサー ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': '赤外線センサー（フォトリフレクタ）({port})',
+    'gui.studuinoPracticeBoard.sensorSound': '音センサー ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'タッチセンサー ({port})',
     'gui.studuinoPracticeBoard.touchPress': '押す',
     'gui.studuinoPracticeBoard.touchPressed': '押している',
     'gui.studuinoPracticeBoard.touchReleased': '押していない',
@@ -2229,8 +2238,8 @@ export default {
     'gui.studuinoModePracticeBoard.press': '押す',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
-    'gui.studuinoModePracticeBoard.motorNormal': '正転・速さ {speed}',
-    'gui.studuinoModePracticeBoard.motorReverse': '逆転・速さ {speed}',
+    'gui.studuinoModePracticeBoard.motorNormal': '正転・速さ {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': '逆転・速さ {speed}%',
     'gui.studuinoModePracticeBoard.motorStop': '止まっている',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}°（予約 {reserved}°）',

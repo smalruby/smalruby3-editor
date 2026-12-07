@@ -1,7 +1,10 @@
 // 入出力の設定のモーダルのコンテナ（#2215・#2867）。開いたときの VM の設定を下書きにして変え、
 // ［決定］で VM（extensionStorage）に書く。変えたまま × や［やめる］で閉じるときは確認を出す（黙って捨てない）。
-// 通常モードはまだこの設定を使わないので、確かめるだけ（readOnly。下書きを変える道を出さない）。
+// 通常モードはいつも決まったポート（ロボットカーの配線）で動くので、その決まったポートを確かめるだけにする
+// （readOnly。下書きを変える道を出さない）。入出力の設定で決めたポートは作品に残り、Studuino モードにすると
+// また見える（getActiveStuduinoSettings）。
 import {
+    getActiveStuduinoSettings,
     getStuduinoSettings,
     setStuduinoSettings,
 } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
@@ -26,7 +29,10 @@ const sortedJson = (value) =>
 const sameSettings = (a, b) => sortedJson([a.ports, a.calibration]) === sortedJson([b.ports, b.calibration]);
 
 const PortSettingsModal = ({ onClose, readOnly, vm }) => {
-    const [initial] = useState(() => getStuduinoSettings(vm.runtime));
+    // 通常モード（readOnly）は、実際に使う決まったポートを見せる
+    const [initial] = useState(() =>
+        readOnly ? getActiveStuduinoSettings(vm.runtime) : getStuduinoSettings(vm.runtime),
+    );
     const [draft, setDraft] = useState(initial);
     const [openPort, setOpenPort] = useState(null);
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
