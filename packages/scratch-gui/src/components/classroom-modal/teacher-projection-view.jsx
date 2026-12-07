@@ -25,7 +25,6 @@ import SeatColorLegend, {
     SEAT_COLOR_MARKS,
     memberSeatColorKind,
 } from './seat-color-legend.jsx';
-import useReturnFocus from './use-return-focus.js';
 
 export const projectionMessages = defineMessages({
     open: {
@@ -112,8 +111,6 @@ const projectionSeats = ({ studentCount, memberMap, lessonTiles, lessonStatus = 
 
 const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, members, submitsWork, onClose }) => {
     const intl = useIntl();
-    // Closed, the focus goes back to［⛶ 映す］, so the next Escape closes the modal (#3213).
-    useReturnFocus();
     // Esc goes back to the assignment only (stopped here so it does not close the modal too).
     useEffect(() => {
         const handleKey = (e) => {
