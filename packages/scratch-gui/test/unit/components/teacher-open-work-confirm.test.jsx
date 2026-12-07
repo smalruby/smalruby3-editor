@@ -39,4 +39,20 @@ describe('TeacherOpenWorkConfirm', () => {
         fireEvent.click(screen.getByTestId('classroom-teacher-open-work-confirm'));
         expect(onConfirm).toHaveBeenCalledTimes(1);
     });
+
+    test('Esc は確認だけを閉じ（［やめる］と同じ）、モーダルへ届かない (#3010)', () => {
+        const onCancel = jest.fn();
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="ja" messages={ja}>
+                    <TeacherOpenWorkConfirm kind="own" onCancel={onCancel} onConfirm={jest.fn()} />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.keyDown(screen.getByTestId('classroom-teacher-open-work-cancel'), { key: 'Escape', keyCode: 27 });
+        expect(onCancel).toHaveBeenCalledTimes(1);
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+    });
 });

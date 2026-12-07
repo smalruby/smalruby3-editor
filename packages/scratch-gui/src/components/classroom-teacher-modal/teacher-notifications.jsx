@@ -10,6 +10,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import useDismissMenu from '../classroom-modal/use-dismiss-menu.js';
+import useEscapeToClose from '../classroom-modal/use-escape-to-close.js';
 import styles from './classroom-teacher-modal.css';
 
 const PANEL_PREVIEW_COUNT = 5;
@@ -177,6 +178,16 @@ const TeacherNotifications = ({
 }) => {
     const intl = useIntl();
     const preview = notifications.slice(0, PANEL_PREVIEW_COUNT);
+    const bellRef = useRef(null);
+
+    // Esc closes only the panel and puts the focus back on the bell; it does not
+    // close the class management screen. Listened on body, so the ⋮ menu in the
+    // panel (or a dialog over it) closes first (#3010).
+    const closeByEscape = useCallback(() => {
+        onToggle();
+        if (bellRef.current) bellRef.current.focus();
+    }, [onToggle]);
+    useEscapeToClose(isOpen, closeByEscape, 'body');
 
     return (
         <React.Fragment>
@@ -184,6 +195,7 @@ const TeacherNotifications = ({
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.titleBarNotifications}
                 data-testid="classroom-notifications-button"
+                ref={bellRef}
                 type="button"
                 onClick={onToggle}
             >

@@ -127,6 +127,71 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(document.activeElement).toBe(screen.getByTestId('classroom-notifications-menu-button'));
     });
 
+    test('パネルを開いたままの Esc はパネルだけを閉じてベルへフォーカスを戻し、モーダルへ届かない (#3010)', () => {
+        const onModalKeyDown = jest.fn();
+        const onToggle = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherNotifications
+                        {...defaultProps()}
+                        isOpen
+                        notifications={many(1)}
+                        unreadCount={1}
+                        onToggle={onToggle}
+                    />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.keyDown(screen.getByTestId('classroom-notification-item-id-0'), { key: 'Escape', keyCode: 27 });
+        expect(onToggle).toHaveBeenCalledTimes(1);
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(screen.getByTestId('classroom-notifications-button'));
+    });
+
+    test('パネルの ⋮ が開いているときの Esc は ⋮ だけを閉じ、次の Esc でパネルを閉じる (#3010)', () => {
+        const onModalKeyDown = jest.fn();
+        const onToggle = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherNotifications
+                        {...defaultProps()}
+                        isOpen
+                        notifications={many(1)}
+                        unreadCount={1}
+                        onToggle={onToggle}
+                    />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.keyDown(screen.getByTestId('classroom-notifications-open-all'), { key: 'Escape', keyCode: 27 });
+        expect(screen.queryByTestId('classroom-notifications-menu')).not.toBeInTheDocument();
+        expect(onToggle).not.toHaveBeenCalled();
+        fireEvent.keyDown(screen.getByTestId('classroom-notifications-menu-button'), { key: 'Escape', keyCode: 27 });
+        expect(onToggle).toHaveBeenCalledTimes(1);
+        expect(onModalKeyDown).not.toHaveBeenCalled();
+    });
+
+    test('パネルを閉じているときの Esc は受けない（モーダルへ届く） (#3010)', () => {
+        const onModalKeyDown = jest.fn();
+        const onToggle = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherNotifications {...defaultProps()} onToggle={onToggle} />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.keyDown(screen.getByTestId('classroom-notifications-button'), { key: 'Escape', keyCode: 27 });
+        expect(onToggle).not.toHaveBeenCalled();
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
+    });
+
     test('⋮メニューの項目を押すと、メニューを閉じてフォーカスを ⋮ へ移す (#3018)', () => {
         renderNotifications({ isOpen: true, notifications: many(3), unreadCount: 3 });
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
