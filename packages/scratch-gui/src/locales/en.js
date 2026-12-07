@@ -88,6 +88,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'The program is too large around here.',
     'gui.studuinoWrite.notice.tooManyVariables': 'With this variable, there are more than {limit} variables.',
     'gui.studuinoWrite.notice.unsupportedBlock': 'This block can not be used in the Studuino mode.',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'Here a block definition calls itself. Studuino can not use a block definition that calls itself.',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'With this block, there are more than {limit} block definitions.',
+    'gui.studuinoWrite.notice.tooManyArguments': 'This block definition has more than {limit} inputs.',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'Block definitions call each other too deeply from here. Studuino can go up to {limit} levels.',
     'gui.studuinoWrite.notice.label.stop': 'Fix',
     'gui.studuinoWrite.notice.label.warning': 'Note',
     'gui.studuinoWrite.notice.label.info': 'Used',

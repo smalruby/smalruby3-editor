@@ -47,6 +47,30 @@ describe('stepAfterCheck', () => {
     });
 });
 
+describe('stepAfterCheck: ブロック定義の上限（#3210）', () => {
+    test.each(['too_many_functions', 'too_many_arguments', 'too_deep_calls'])(
+        '「大きすぎる」の %s は、一覧で何が多すぎるかを分ける',
+        (detail) => {
+            const r = stepAfterCheck({
+                ok: false,
+                errors: [{ blockId: 'b1', targetId: 't', reason: 'too_large', detail, limit: 8 }],
+            });
+            expect(r).toMatchObject({ step: STEP.CHECK_FAILED, tooLarge: true, tooManyVariables: false });
+            expect(r.notices).toEqual([{ kind: NOTICE_KIND.STOP, reason: detail, blockId: 'b1', targetId: 't' }]);
+        },
+    );
+
+    test('再帰は recursive_call の知らせ', () => {
+        const r = stepAfterCheck({
+            ok: false,
+            errors: [{ blockId: 'b2', targetId: 't', reason: 'recursive_call' }],
+        });
+        expect(r.notices).toEqual([
+            { kind: NOTICE_KIND.STOP, reason: 'recursive_call', blockId: 'b2', targetId: 't' },
+        ]);
+    });
+});
+
 describe('writeNotices（#2353: 警告と止めた理由の一覧）', () => {
     test('検査が通って警告が無ければ空', () => {
         expect(writeNotices({ ok: true, ir: {}, warnings: [] })).toEqual([]);

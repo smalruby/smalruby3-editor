@@ -123,12 +123,42 @@ const noticeMessages = defineMessages({
         description: 'Notice in the Studuino write modal: the variable over the limit of the number of variables',
         id: 'gui.studuinoWrite.notice.tooManyVariables',
     },
+    recursive_call: {
+        defaultMessage:
+            'Here a block definition calls itself. Studuino can not use a block definition that calls itself.',
+        description: 'Notice in the Studuino write modal: a block definition calls itself (recursion)',
+        id: 'gui.studuinoWrite.notice.recursiveCall',
+    },
+    too_many_functions: {
+        defaultMessage: 'With this block, there are more than {limit} block definitions.',
+        description: 'Notice in the Studuino write modal: the call over the limit of the number of block definitions',
+        id: 'gui.studuinoWrite.notice.tooManyFunctions',
+    },
+    too_many_arguments: {
+        defaultMessage: 'This block definition has more than {limit} inputs.',
+        description: 'Notice in the Studuino write modal: a block definition has too many inputs',
+        id: 'gui.studuinoWrite.notice.tooManyArguments',
+    },
+    too_deep_calls: {
+        defaultMessage:
+            'Block definitions call each other too deeply from here. Studuino can go up to {limit} levels.',
+        description: 'Notice in the Studuino write modal: block definitions call each other too deeply',
+        id: 'gui.studuinoWrite.notice.tooDeepCalls',
+    },
     unsupported_block: {
         defaultMessage: 'This block can not be used in the Studuino mode.',
         description: 'Notice in the Studuino write modal: a block that can not be used',
         id: 'gui.studuinoWrite.notice.unsupportedBlock',
     },
 });
+
+/** 知らせの文言の {limit}（何の上限か）。 */
+const LIMIT_BY_REASON = {
+    too_many_functions: STUDUINO_IR_LIMITS.maxFunctions,
+    too_many_arguments: STUDUINO_IR_LIMITS.maxArguments,
+    too_deep_calls: STUDUINO_IR_LIMITS.maxCallDepth,
+};
+const noticeLimit = (reason) => LIMIT_BY_REASON[reason] || STUDUINO_IR_LIMITS.maxVariables;
 
 const noticeLabels = defineMessages({
     stop: {
@@ -165,7 +195,7 @@ const NoticeItem = ({ index, notice, onShowNotice }) => {
                 <span>
                     <FormattedMessage
                         {...(noticeMessages[notice.reason] || noticeMessages.unsupported_block)}
-                        values={{ limit: STUDUINO_IR_LIMITS.maxVariables, variable: notice.variable }}
+                        values={{ limit: noticeLimit(notice.reason), variable: notice.variable }}
                     />
                 </span>
             </button>

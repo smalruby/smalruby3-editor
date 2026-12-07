@@ -381,11 +381,13 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 | 演算 | `operator_add` / `operator_subtract` / `operator_multiply` / `operator_divide` / `operator_random` / `operator_gt` / `operator_lt` / `operator_equals` / `operator_and` / `operator_or` / `operator_not` / `operator_mod` / `operator_round` |
 | 調べる | `sensing_timer` / `sensing_resettimer` |
 | 変数 | `data_setvariableto` / `data_changevariableby` / `data_variable`（**数値だけ**） |
+| ブロック定義 | `procedures_definition` / `procedures_prototype` / `procedures_call` / `argument_reporter_string_number` / `argument_reporter_boolean`（引数は数と真偽だけ・再帰は使えない。下の「ブロック定義を使う」） |
 
 - この一覧の正は `packages/scratch-gui/src/lib/studuino-mode.js` の `STUDUINO_ALLOWED_BLOCKS`
   （パレットの絞り込みも、使えないブロックの印も、この一覧を使う。部品のブロックはここに足す）。
 - パレット: 上のカテゴリだけを出す。「変数」は「変数を作る」と数値の変数のブロック（表示・非表示は出さない）だけ、
-  リスト・「ブロック定義」・拡張機能のカテゴリ（アーテックロボを含む）は出さない。いまのアーテックロボのブロック
+  「ブロック定義」は「ブロックを作る」と呼び出しのブロックを出す（「ブロックを作る」の画面は Scratch のものをそのまま使う）。
+  リスト・拡張機能のカテゴリ（アーテックロボを含む）は出さない。いまのアーテックロボのブロック
   （ポートが決まっている通常モードのもの）は書きこみでは使わないので出さない。部品のブロックができたら、
   アーテックロボのカテゴリに部品のブロックだけを出す。
 - パレットの絞り込みは日本語モード・レッスンのチャレンジより優先する（作品で使えるのがこのブロックだけのため）。
@@ -398,8 +400,22 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 - **リスト**（数値のリスト。大きさの上限つき）と **「ブロックを作る」**（定義と呼び出し）。
 - 第 1 弾に入れない理由: C++ にしたときの配列の大きさ・引数の型・再帰の扱いが重く、構文木と Lambda の検査も増える。
 - 構文木のスキーマは、第 2 弾で `lists` / `functions` を足せる形にしておく（下の「構文木」）。
-- 「ブロックを作る」は、Lambda が `functions` と `call` を受け付ける（下の「ブロック定義」）。
-  ブラウザは、まだ定義と呼び出しを構文木に入れない。
+- 「ブロックを作る」は使えるようにした（Lambda は `functions` と `call` を受け付け、ブラウザは定義と呼び出しを構文木に入れる。
+  下の「ブロック定義を使う」と「ブロック定義」）。リストは、まだ使えない。
+
+### ブロック定義を使う（#3162）
+
+「前に進む」「後ろに進む」「スピンする（秒）」のように、いくつかのブロックを 1 つにまとめられる。
+
+- パレットの「ブロック定義」の［ブロックを作る］で作る。ラベル（文字）は自由に入れてよい。
+- **引数は「数か文字」と「真偽」**。「数か文字」の引数に入れられるのは数だけで、文字を入れると使えないブロックの印が付く
+  （`string_value`。「数を入れるところに文字が入っています」）。
+- **自分を呼ぶ定義（再帰）は使えない**。自分を呼ぶ・ほかの定義を通して自分に戻る呼び出しに印が付く（`recursive_call`）。
+- 旗の下から（定義を通して）呼ばれる定義だけを書きこむ。呼ばれない定義は、ほかのスクリプトと同じくコメントの扱い
+  （検査しない・印を付けない）。定義の無い呼び出しは、Scratch と同じく何もしない。定義の外に置いた引数のブロックは 0 と偽。
+- 上限: 定義の数 32・1 つの定義の引数 8・呼び出しの深さ 8（定義から定義を呼ぶ段の数）。こえたら `too_large` の印
+  （`too_many_functions` は 33 個目を呼ぶブロック、`too_many_arguments` と `too_deep_calls` は定義のブロック）。
+- 「画面を再描画せずに実行する」は見ない（基板には画面が無い）。
 
 ## ポートの設定（入出力の設定・S2）
 
@@ -816,7 +832,8 @@ Lambda の検査（`validateIr`）を必ず通る形にし、通らないもの�
 |---|---|
 | `no_flag` | 「旗が押されたとき」が 1 つも無い（`blockId` は null） |
 | `too_many_flags` | 旗が 2 つ以上（2 つ目以降のそれぞれ） |
-| `unsupported_block` | 第 1 弾のブロックでない（ほかのハット・見た目・リスト・ブロックを作る・通常モードの部品のブロックなど） |
+| `unsupported_block` | Studuino モードのブロックでない（ほかのハット・見た目・リスト・通常モードの部品のブロックなど） |
+| `recursive_call` | ブロック定義が自分を呼ぶ（呼び出しの輪を閉じる呼び出しのブロック）。RAM が 1KB で、スタックがあふれると基板が止まるため |
 | `string_value` | 数の所に数にできない文字がある（S6） |
 | `not_boolean` | 真偽の所に数のブロックがある（Scratch では起きない） |
 | `unknown_variable` | 変数が見つからない・リストの変数 |
@@ -824,7 +841,7 @@ Lambda の検査（`validateIr`）を必ず通る形にし、通らないもの�
 | `wrong_part` | そのポートに別の部品を割り当てている（S5） |
 | `unknown_port` | ポートの名前を知らない |
 | `unknown_value` | メニューの値を知らない（正転/逆転・ブレーキ/惰性・オン/オフ） |
-| `too_large` | 上限をこえた。`detail` は `too_many_nodes` / `too_deep` / `too_many_variables` / `too_many_bytes` |
+| `too_large` | 上限をこえた。`detail` は `too_many_nodes` / `too_deep` / `too_many_variables` / `too_many_functions` / `too_many_arguments` / `too_deep_calls` / `too_many_bytes` |
 
 決まりごと:
 
@@ -1022,7 +1039,7 @@ Content-Type: application/json
 | 種類（`data-kind`） | ラベル | いつ | 書きこみ |
 |---|---|---|---|
 | `info` | 動く | 旗が 2 つ以上のとき、Studuino で動く 1 つ目の旗（`used_flag`） | — |
-| `stop` | 直す | 旗が 2 つ以上のときの 2 つ目以降（`unused_flag`。「このスクリプトは使われません」）・使えないブロック（理由ごとの文言。変数の数の上限は `too_many_variables` で「この変数で、32 個をこえました」） | 止める |
+| `stop` | 直す | 旗が 2 つ以上のときの 2 つ目以降（`unused_flag`。「このスクリプトは使われません」）・使えないブロック（理由ごとの文言。変数の数の上限は `too_many_variables` で「この変数で、32 個をこえました」。ブロック定義の再帰は `recursive_call`、上限は `too_many_functions` / `too_many_arguments` / `too_deep_calls` で、何が多すぎるかを分ける） | 止める |
 | `warning` | 注意 | 変数のいまの値が数ではない（`string_initial_value`。「Studuino では 0 からはじめます」） | 止めない |
 
 - 並びは、使われる旗 → 使われない旗 → ほかの使えないブロック → 警告。同じブロックは 1 回だけ。

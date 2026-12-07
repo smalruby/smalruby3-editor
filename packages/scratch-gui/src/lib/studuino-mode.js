@@ -57,6 +57,13 @@ const STUDUINO_STANDARD_BLOCKS = Object.freeze([
     'data_variable',
     'data_setvariableto',
     'data_changevariableby',
+    // ブロック定義（#3162）。「ブロックを作る」の画面は Scratch のものをそのまま使う。
+    // 引数は数（「数か文字」の入力）と真偽だけ（文字の値は使えない）・再帰は使えない
+    'procedures_definition',
+    'procedures_prototype',
+    'procedures_call',
+    'argument_reporter_string_number',
+    'argument_reporter_boolean',
 ]);
 
 /**
