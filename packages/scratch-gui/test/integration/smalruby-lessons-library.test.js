@@ -174,6 +174,29 @@ describe('Smalruby Lessons Library', () => {
         expect(await countByTestId(driver, 'lessons-library-card-art')).toBe(0);
     });
 
+    test('the row of course buttons scrolls sideways and does not widen the library past the window', async () => {
+        await driver.manage().window().setRect({ width: 1300, height: 600 });
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await waitForLoadingFinished();
+        await clickByTestId(driver, 'menu-bar-lessons');
+        await findByXpath(byTestId('lessons-library-course-nav'));
+        await driver.sleep(300);
+
+        // コースが増えてボタンが 1 行に収まらなくても、レッスン表は画面の幅のまま。段の中だけ横にスクロールする
+        const widths = await driver.executeScript(
+            `const nav = document.querySelector('[data-testid="lessons-library-course-nav"]');
+            return {
+                innerWidth: window.innerWidth,
+                library: document.querySelector('[data-testid="lessons-library"]').getBoundingClientRect().width,
+                navClient: nav.clientWidth,
+                navScroll: nav.scrollWidth,
+            };`,
+        );
+        expect(widths.library).toBeLessThanOrEqual(widths.innerWidth);
+        expect(widths.navClient).toBeLessThanOrEqual(widths.innerWidth);
+        expect(widths.navScroll).toBeGreaterThan(widths.navClient);
+    });
+
     test('?locale=ja-Hira opens the library in hiragana', async () => {
         await loadUri(`${uri}?no_beforeunload=1&locale=ja-Hira`);
         await waitForLoadingFinished();

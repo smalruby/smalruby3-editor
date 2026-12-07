@@ -30,6 +30,8 @@
     font-size: 0.875rem;
     overflow-x: auto;
     scrollbar-width: thin;
+    /* 中の幅でモーダルを広げない（はみ出す分はこの帯の中で横にスクロールする） */
+    contain: inline-size;
 }
 
 .search {
@@ -69,6 +71,11 @@
     padding: 0.5rem 1rem 0;
     overflow-x: auto;
     scrollbar-width: thin;
+    /*
+        ボタンの幅の合計でモーダルを広げない。モーダルの箱は横並びの flex の子で min-width: auto なので、
+        これが無いとコースが増えたときにレッスン表全体が画面より広くなる。はみ出す分はこの段の中で横にスクロールする
+    */
+    contain: inline-size;
 }
 
 .course-nav-button {
