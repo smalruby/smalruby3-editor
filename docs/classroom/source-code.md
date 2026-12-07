@@ -104,7 +104,7 @@ smalruby3-editor/
 │   │   │   ├── classroom-teacher-session.js ← 先生ログインの永続化（provider + 最後の課題のみ、トークン非保存）・メニュー出し分け（純粋）#1199
 │   │   │   ├── classroom-teacher-escape.js ← クラス管理の Esc の判定と、隠す前のフォーカスの覚え・探し直し（純粋）#3220
 │   │   │   ├── ime-composing.js       ← 日本語の変換中のキーかの判定 `isImeComposing`（唯一の定義）
-│   │   │   ├── kept-state.js          ← 隠しても残すフォームの値（`useKeptState`・container が持つ下書きの置き場 `useDraftStore`）。共有のフォームが使う
+│   │   │   ├── kept-state.js          ← 隠しても残すフォームの値（`useKeptState`・container が持つ下書きの置き場 `useDraftStore`・隠している間だけ残す置き場 `useHideStore`）。共有のフォーム・クラスの設定・作成と再利用の画面・合言葉の欄が使う
 │   │   │   ├── classroom-teacher-reauth.js ← 先生ログインの有効期限切れ（401 判定・クリックからの再認証、純粋）#1250
 │   │   │   ├── classroom-assignment-utils.js ← 課題エディタの純粋ヘルパー
 │   │   │   ├── classroom-assignment-text.js ← 課題のページの文の書式の解析（純粋。保存する文は変えない）
@@ -295,7 +295,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 
 | ファイル | 責務 |
 |---------|------|
-| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信）。隠すとき（Esc・「← エディタに戻る」）にフォーカスの場所とクラスのタブ（［ストリーム］［授業］）を覚え、「クラス管理に戻る」で戻す。画面は隠すとアンマウントされるので、どれもコンテナ（`containers/classroom-teacher-modal.jsx`）の ref に置く。［授業］の開いていた行と読んだ数は `boardRowMemory`（`{hidden, rows}`）に置き、コンテナが隠す前に `hidden` を立てる。ボードは見えている間にアンマウントされたとき（課題・クラス一覧へ移った）だけ忘れる |
+| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信）。隠すとき（Esc・「← エディタに戻る」）にフォーカスの場所とクラスのタブ（［ストリーム］［授業］）を覚え、「クラス管理に戻る」で戻す。画面は隠すとアンマウントされるので、どれもコンテナ（`containers/classroom-teacher-modal.jsx`）の ref に置く。［授業］の開いていた行と読んだ数は `boardRowMemory`（`{hidden, rows}`）に置き、コンテナが隠す前に `hidden` を立てる。ボードは見えている間にアンマウントされたとき（課題・クラス一覧へ移った）だけ忘れる。開いていた画面（クラスの設定・課題の作成・再利用）と欄の値（クラスの設定の欄・課題の名前・合言葉）は `screenMemory`（`{hidden, stores}`）に画面ごとの名前（`class-list`・`class-settings:<groupId>`・`board:<groupId>`・`passcode:<groupId>`）で置き、`useHideStore` で読む。見えている間に画面がアンマウントされたら、その名前の値を忘れる |
 | `use-escape-to-hide.js` | Esc でクラス管理を隠す唯一の受け口（window のキャプチャの段で受けて止める。変換中・送っている間のダイアログでは隠さない）。メニュー・ダイアログの部品は Esc を扱わない（#3220） |
 | `teacher-login-phase.jsx` | ログイン画面（Google / Microsoft ボタン + カルーセル。カルーセルの部品は `src/components/carousel/carousel.jsx`、画像 `carousel-*.png` は `tools/playwright-verify/capture-classroom-login-carousel.mjs` が作る） |
 | `teacher-google-courses-phase.jsx` | Google Classroom コースインポート画面 |

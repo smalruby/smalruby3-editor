@@ -129,16 +129,24 @@ describe('ClassroomTeacherModal — hiding with Escape (#3220)', () => {
         });
         const memory = mockComponentProps.boardRowMemory;
         memory.rows = { groupId: 'g1', openId: 'c1', summaries: {} };
+        // The open screen and its fields (#3243) are marked the same way.
+        const screenMemory = mockComponentProps.screenMemory;
+        const kept = new Map([['showSettings', true]]);
+        screenMemory.stores.set('board:g1', kept);
         act(() => {
             mockComponentProps.onClose();
         });
         expect(memory.hidden).toBe(true);
+        expect(screenMemory.hidden).toBe(true);
         mockComponentProps = null;
         act(() => {
             store.dispatch(openTeacherModal());
         });
         expect(mockComponentProps.boardRowMemory).toBe(memory);
         expect(memory.hidden).toBe(false);
+        expect(mockComponentProps.screenMemory).toBe(screenMemory);
+        expect(screenMemory.hidden).toBe(false);
+        expect(screenMemory.stores.get('board:g1')).toBe(kept);
         expect(memory.rows).toEqual({ groupId: 'g1', openId: 'c1', summaries: {} });
     });
 
