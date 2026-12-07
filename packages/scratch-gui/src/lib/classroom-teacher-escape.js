@@ -68,4 +68,19 @@ const findFocusTarget = (root, memory) => {
     return holder;
 };
 
-export { BUSY_DIALOG_SELECTOR, escapeAction, describeFocus, findFocusTarget };
+/**
+ * Leave the focused field in class management before it is hidden.
+ *
+ * Hiding unmounts the screen without a blur, so a field that saves on blur (the
+ * assignment name, a topic name being renamed) would drop what was typed.
+ * Leaving it first saves it, the same as clicking「← エディタに戻る」(the click
+ * blurs the field). Call after describeFocus, which needs the focus still there.
+ * @param {?Element} root - the class management screen
+ * @param {?Element} active - document.activeElement
+ */
+const leaveFocus = (root, active) => {
+    if (!root || !active || !root.contains(active) || typeof active.blur !== 'function') return;
+    active.blur();
+};
+
+export { BUSY_DIALOG_SELECTOR, escapeAction, describeFocus, findFocusTarget, leaveFocus };

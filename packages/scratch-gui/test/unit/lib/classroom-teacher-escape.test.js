@@ -1,5 +1,10 @@
 /* eslint-env jest */
-import { describeFocus, escapeAction, findFocusTarget } from '../../../src/lib/classroom-teacher-escape.js';
+import {
+    describeFocus,
+    escapeAction,
+    findFocusTarget,
+    leaveFocus,
+} from '../../../src/lib/classroom-teacher-escape.js';
 
 const makeRoot = (html) => {
     const root = document.createElement('div');
@@ -66,5 +71,32 @@ describe('describeFocus / findFocusTarget (#3220)', () => {
     test('a disabled element is not focused again', () => {
         const root = makeRoot('<button data-testid="save" disabled>a</button>');
         expect(findFocusTarget(root, { testId: 'save', index: 0 })).toBeNull();
+    });
+});
+
+describe('leaveFocus (#3220)', () => {
+    test('leaves the focused field in class management, so a field that saves on blur saves', () => {
+        const root = makeRoot('<input data-testid="name">');
+        const input = root.querySelector('input');
+        const onBlur = jest.fn();
+        input.addEventListener('blur', onBlur);
+        input.focus();
+        leaveFocus(root, document.activeElement);
+        expect(onBlur).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).not.toBe(input);
+    });
+
+    test('does not touch the focus outside class management', () => {
+        const root = makeRoot('<button>x</button>');
+        const outside = document.createElement('input');
+        document.body.appendChild(outside);
+        const onBlur = jest.fn();
+        outside.addEventListener('blur', onBlur);
+        outside.focus();
+        leaveFocus(root, document.activeElement);
+        expect(onBlur).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(outside);
+        leaveFocus(null, outside);
+        expect(onBlur).not.toHaveBeenCalled();
     });
 });

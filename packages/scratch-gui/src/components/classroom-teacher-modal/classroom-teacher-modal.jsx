@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { describeFocus, findFocusTarget } from '../../lib/classroom-teacher-escape.js';
+import { describeFocus, findFocusTarget, leaveFocus } from '../../lib/classroom-teacher-escape.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
@@ -318,6 +318,8 @@ const ClassroomTeacherModal = ({ containerProps, focusMemoryRef, navPending, onC
     const [restoreFocusOnOpen] = useState(() => !navPending);
     const handleHide = useCallback(() => {
         if (focusMemoryRef) focusMemoryRef.current = describeFocus(rootRef.current, document.activeElement);
+        // A field that saves on blur keeps what was typed (as with「← エディタに戻る」).
+        leaveFocus(rootRef.current, document.activeElement);
         onClose();
     }, [focusMemoryRef, onClose]);
     useEscapeToHide(rootRef, handleHide);
