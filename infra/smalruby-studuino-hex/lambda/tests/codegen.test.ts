@@ -205,6 +205,110 @@ describe('スケッチの全体', () => {
   });
 });
 
+describe('ブロック定義の書き出し（functions と call・#3209）', () => {
+  const fns = [
+    {
+      id: 'f0',
+      params: [
+        { id: 'a0', type: 'number' },
+        { id: 'a1', type: 'bool' },
+      ],
+      body: [
+        { op: 'if', cond: { arg: 'a1' }, then: [{ op: 'call', fn: 'f1', args: [] }] },
+        { op: 'repeat', times: { arg: 'a0' }, body: [] },
+      ],
+    },
+    { id: 'f1', params: [], body: [{ op: 'led', port: 'A0', on: true }] },
+  ];
+  const src = () =>
+    generateSketch(
+      program({
+        ports: { A0: 'led' },
+        variables: [{ id: 'v0' }],
+        functions: fns,
+        main: [
+          { op: 'call', fn: 'f0', args: [{ var: 'v0' }, { op: '<', a: { num: 1 }, b: { num: 2 } }] },
+          { op: 'repeat', times: { num: 2 }, body: [] },
+        ],
+      }),
+    );
+
+  test('使う前に宣言し、double / bool の引数の関数として書き出す', () => {
+    const out = src();
+    const lines = out.split('\n');
+    const decl = lines.indexOf('static void sr_f0(double sr_a0, bool sr_a1);');
+    const decl1 = lines.indexOf('static void sr_f1();');
+    const def = lines.indexOf('static void sr_f0(double sr_a0, bool sr_a1) {');
+    const def1 = lines.indexOf('static void sr_f1() {');
+    const main = lines.indexOf('static void sr_main() {');
+    expect(decl).toBeGreaterThan(lines.indexOf('double sr_v0 = 0.0;'));
+    expect(decl1).toBe(decl + 1);
+    // 宣言 → 定義 → sr_main の順（f0 は後ろの f1 を呼べる）
+    expect(def).toBeGreaterThan(decl1);
+    expect(def1).toBeGreaterThan(def);
+    expect(main).toBeGreaterThan(def1);
+    expect(lines.slice(def, def1 - 1)).toEqual([
+      'static void sr_f0(double sr_a0, bool sr_a1) {',
+      '  if (sr_a1) {',
+      '    sr_f1();',
+      '  }',
+      '  for (long sr_i0 = 0, sr_n0 = (long)sr_round(sr_a0); sr_i0 < sr_n0; sr_i0++) {',
+      '  }',
+      '}',
+    ]);
+    expect(lines.slice(def1, def1 + 3)).toEqual(['static void sr_f1() {', '  board.LED(PORT_A0, ON);', '}']);
+  });
+
+  test('call は引数の式を順に渡し、ループの変数は定義と main で重ならない', () => {
+    expect(
+      mainLines({
+        ports: { A0: 'led' },
+        variables: [{ id: 'v0' }],
+        functions: fns,
+        main: [
+          { op: 'call', fn: 'f0', args: [{ var: 'v0' }, { op: '<', a: { num: 1 }, b: { num: 2 } }] },
+          { op: 'repeat', times: { num: 2 }, body: [] },
+        ],
+      }),
+    ).toEqual([
+      'sr_f0(sr_v0, (1.0 < 2.0));',
+      'for (long sr_i1 = 0, sr_n1 = (long)sr_round(2.0); sr_i1 < sr_n1; sr_i1++) {',
+      '}',
+    ]);
+  });
+
+  test('引数の参照は sr_ を付けた ID', () => {
+    expect(emitExpr({ arg: 'a3' })).toBe('sr_a3');
+  });
+
+  test('functions が無ければ、いまと同じスケッチ（宣言も定義も出さない）', () => {
+    const before = generateSketch(program({ ports: { A0: 'led' }, main: [{ op: 'led', port: 'A0', on: true }] }));
+    const empty = generateSketch(program({ ports: { A0: 'led' }, functions: [], main: [{ op: 'led', port: 'A0', on: true }] }));
+    expect(empty).toBe(before);
+    expect(before).not.toMatch(/sr_f\d/);
+  });
+
+  test('利用者の文字列は出ない（文字列リテラルが無い）', () => {
+    expect(src()).not.toMatch(/"/);
+  });
+});
+
+describe('fixtures/functions.request.json（stg で定義と呼び出しがコンパイルできるかを試す本文）', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const request = require('./fixtures/functions.request.json') as { ir: unknown };
+
+  test('検査を通り、定義と呼び出しを書き出す', () => {
+    const r = validateIr(request.ir);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.program.functions.length).toBeGreaterThan(1);
+    expect(r.program.functions.some(f => f.params.some(p => p.type === 'bool'))).toBe(true);
+    const out = generateSketch(r.program);
+    expect(out).toContain('sr_main();');
+    expect(out).toMatch(/static void sr_f0\(.*\);/);
+  });
+});
+
 describe('fixtures/all-ops.request.json（stg で第 1 弾の op がすべてコンパイルできるかを試す本文）', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const request = require('./fixtures/all-ops.request.json') as { ir: unknown };

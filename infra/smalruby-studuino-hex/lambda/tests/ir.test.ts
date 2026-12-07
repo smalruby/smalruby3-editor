@@ -87,7 +87,6 @@ describe('validateIr: 拒否するもの', () => {
     ['知らない版', { ...docExample(), version: 2 }, 'version', 'unknown_version'],
     ['知らない基板', { ...docExample(), board: 'arduino' }, 'board', 'unknown_board'],
     ['第 2 弾の lists', { ...docExample(), lists: [] }, 'lists', 'unknown_key'],
-    ['第 2 弾の functions', { ...docExample(), functions: [] }, 'functions', 'unknown_key'],
     ['main が無い', { version: 1, board: 'studuino', ports: {} }, 'main', 'missing_key'],
     ['知らないポート', { ...docExample(), ports: { A8: 'led' } }, 'ports.A8', 'unknown_port'],
     ['ポートに合わない部品', { ...docExample(), ports: { A6: 'led' } }, 'ports.A6', 'unknown_part'],
@@ -167,6 +166,182 @@ describe('validateIr: 拒否するもの', () => {
     let expr: Record<string, unknown> = { num: 1 };
     for (let i = 0; i < 5000; i++) expr = { op: 'round', a: expr };
     expect(rejected(withMain([{ op: 'wait', secs: expr }]))).toMatchObject({ error: 'too_large', reason: 'too_deep' });
+  });
+});
+
+describe('validateIr: ブロック定義（functions と call・#3209）', () => {
+  /** 数の引数と真偽の引数を持つ定義 f0 と、引数の無い定義 f1。 */
+  const withFunctions = (functions: unknown[], main: unknown[], over: Record<string, unknown> = {}) =>
+    withMain(main, { functions, ...over });
+
+  const f0 = () => ({
+    id: 'f0',
+    params: [
+      { id: 'a0', type: 'number' },
+      { id: 'a1', type: 'bool' },
+    ],
+    body: [
+      { op: 'if', cond: { arg: 'a1' }, then: [{ op: 'led', port: 'A0', on: true }] },
+      { op: 'wait', secs: { arg: 'a0' } },
+      { op: 'change', var: 'v0', by: { op: '+', a: { arg: 'a0' }, b: { num: 1 } } },
+    ],
+  });
+  const callF0 = () => ({ op: 'call', fn: 'f0', args: [{ num: 0.5 }, { bool: true }] });
+
+  test('functions の無い構文木は、いまと同じに通り、functions は空になる', () => {
+    const r = validateIr(docExample());
+    expect(r).toMatchObject({ ok: true, program: { functions: [] }, nodes: 11, depth: 4 });
+  });
+
+  test('定義と呼び出しが通り、定義の中のノードも数える', () => {
+    const r = validateIr(withFunctions([f0(), { id: 'f1', params: [], body: [] }], [callF0(), { op: 'call', fn: 'f1', args: [] }]));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.program.functions).toEqual([f0(), { id: 'f1', params: [], body: [] }]);
+    expect(r.program.main).toEqual([callF0(), { op: 'call', fn: 'f1', args: [] }]);
+    // f0: if・a1・led / wait・a0 / change・+・a0・1 で 9。main: call・0.5・true / call で 4
+    expect(r.nodes).toBe(13);
+  });
+
+  test('定義から別の定義を呼べる（後ろの定義を先に呼んでもよい）', () => {
+    const fns = [
+      { id: 'f0', params: [], body: [{ op: 'call', fn: 'f1', args: [{ num: 3 }] }] },
+      { id: 'f1', params: [{ id: 'a0', type: 'number' }], body: [{ op: 'servo', port: 'D9', angle: { arg: 'a0' } }] },
+    ];
+    expect(validateIr(withFunctions(fns, [{ op: 'call', fn: 'f0', args: [] }]))).toMatchObject({ ok: true });
+  });
+
+  test('引数の ID は定義ごと（f0 の a0 と f1 の a0 は別）', () => {
+    const fns = [
+      { id: 'f0', params: [{ id: 'a0', type: 'number' }], body: [{ op: 'wait', secs: { arg: 'a0' } }] },
+      { id: 'f1', params: [{ id: 'a0', type: 'bool' }], body: [{ op: 'wait_until', cond: { arg: 'a0' } }] },
+    ];
+    expect(validateIr(withFunctions(fns, []))).toMatchObject({ ok: true });
+  });
+
+  test.each([
+    ['functions が配列でない', { functions: {} }, 'functions', 'not_a_list'],
+    ['定義がオブジェクトでない', { functions: [1] }, 'functions[0]', 'not_a_function'],
+    ['定義の知らないキー（利用者の名前・画面を再描画しない）', { functions: [{ id: 'f0', params: [], body: [], name: 'jump' }] }, 'functions[0].name', 'unknown_key'],
+    ['定義の body が無い', { functions: [{ id: 'f0', params: [] }] }, 'functions[0].body', 'missing_key'],
+    ['定義の ID の形', { functions: [{ id: 'jump', params: [], body: [] }] }, 'functions[0].id', 'invalid_function_id'],
+    ['定義の ID の重なり', { functions: [{ id: 'f0', params: [], body: [] }, { id: 'f0', params: [], body: [] }] }, 'functions[1].id', 'duplicate_function'],
+    ['params が配列でない', { functions: [{ id: 'f0', params: {}, body: [] }] }, 'functions[0].params', 'not_a_list'],
+    ['引数がオブジェクトでない', { functions: [{ id: 'f0', params: ['a0'], body: [] }] }, 'functions[0].params[0]', 'not_an_argument'],
+    ['引数の ID の形', { functions: [{ id: 'f0', params: [{ id: 'size', type: 'number' }], body: [] }] }, 'functions[0].params[0].id', 'invalid_argument_id'],
+    ['引数の ID の重なり', { functions: [{ id: 'f0', params: [{ id: 'a0', type: 'number' }, { id: 'a0', type: 'bool' }], body: [] }] }, 'functions[0].params[1].id', 'duplicate_argument'],
+    ['引数の知らない型（文字）', { functions: [{ id: 'f0', params: [{ id: 'a0', type: 'string' }], body: [] }] }, 'functions[0].params[0].type', 'unknown_value'],
+    ['引数の知らないキー', { functions: [{ id: 'f0', params: [{ id: 'a0', type: 'number', name: 'x' }], body: [] }] }, 'functions[0].params[0].name', 'unknown_key'],
+    ['定義の中の知らない op', { functions: [{ id: 'f0', params: [], body: [{ op: 'say' }] }] }, 'functions[0].body[0].op', 'unknown_op'],
+  ])('%s', (_name, over, path, reason) => {
+    expect(rejected(withMain([], over))).toMatchObject({ error: 'invalid_ir', path, reason });
+  });
+
+  test.each([
+    ['知らない定義を呼ぶ', [], [{ op: 'call', fn: 'f3', args: [] }], 'main[0].fn', 'unknown_function'],
+    ['定義の ID でない名前を呼ぶ', [], [{ op: 'call', fn: 'jump', args: [] }], 'main[0].fn', 'invalid_function_id'],
+    ['call の args が無い', [f0()], [{ op: 'call', fn: 'f0' }], 'main[0].args', 'missing_key'],
+    ['call の args が配列でない', [f0()], [{ op: 'call', fn: 'f0', args: {} }], 'main[0].args', 'not_a_list'],
+    ['引数の数が足りない', [f0()], [{ op: 'call', fn: 'f0', args: [{ num: 1 }] }], 'main[0].args', 'argument_count'],
+    ['引数の数が多い', [f0()], [{ op: 'call', fn: 'f0', args: [{ num: 1 }, { bool: true }, { num: 2 }] }], 'main[0].args', 'argument_count'],
+    ['数の引数に真偽', [f0()], [{ op: 'call', fn: 'f0', args: [{ bool: true }, { bool: true }] }], 'main[0].args[0]', 'type_mismatch:number'],
+    ['真偽の引数に数', [f0()], [{ op: 'call', fn: 'f0', args: [{ num: 1 }, { num: 1 }] }], 'main[0].args[1]', 'type_mismatch:bool'],
+    ['main で引数を参照する', [f0()], [{ op: 'wait', secs: { arg: 'a0' } }], 'main[0].secs.arg', 'unknown_argument'],
+    ['引数の参照の形', [f0()], [{ op: 'wait', secs: { arg: 'x' } }], 'main[0].secs.arg', 'invalid_argument_id'],
+    ['引数の参照の知らないキー', [f0()], [{ op: 'wait', secs: { arg: 'a0', x: 1 } }], 'main[0].secs.x', 'unknown_key'],
+  ])('%s', (_name, functions, main, path, reason) => {
+    expect(rejected(withFunctions(functions, main))).toMatchObject({ error: 'invalid_ir', path, reason });
+  });
+
+  test('定義の中で、宣言していない引数・型の合わない引数を拒否する', () => {
+    const undeclared = { id: 'f0', params: [{ id: 'a0', type: 'number' }], body: [{ op: 'wait', secs: { arg: 'a1' } }] };
+    expect(rejected(withFunctions([undeclared], []))).toMatchObject({ path: 'functions[0].body[0].secs.arg', reason: 'unknown_argument' });
+    const wrongType = { id: 'f0', params: [{ id: 'a0', type: 'bool' }], body: [{ op: 'wait', secs: { arg: 'a0' } }] };
+    expect(rejected(withFunctions([wrongType], []))).toMatchObject({ path: 'functions[0].body[0].secs', reason: 'type_mismatch:number' });
+    // ほかの定義の引数は見えない
+    const other = [
+      { id: 'f0', params: [{ id: 'a0', type: 'number' }], body: [] },
+      { id: 'f1', params: [], body: [{ op: 'wait', secs: { arg: 'a0' } }] },
+    ];
+    expect(rejected(withFunctions(other, []))).toMatchObject({ path: 'functions[1].body[0].secs.arg', reason: 'unknown_argument' });
+  });
+
+  test('自分を呼ぶ（再帰）を拒否する', () => {
+    const fns = [{ id: 'f0', params: [], body: [{ op: 'forever', body: [{ op: 'call', fn: 'f0', args: [] }] }] }];
+    expect(rejected(withFunctions(fns, []))).toMatchObject({
+      error: 'invalid_ir',
+      path: 'functions[0].body[0].body[0]',
+      reason: 'recursive_call',
+    });
+  });
+
+  test('呼び出しの輪（f0 → f1 → f2 → f0）を拒否する', () => {
+    const fns = [
+      { id: 'f0', params: [], body: [{ op: 'call', fn: 'f1', args: [] }] },
+      { id: 'f1', params: [], body: [{ op: 'call', fn: 'f2', args: [] }] },
+      { id: 'f2', params: [], body: [{ op: 'timer_reset' }, { op: 'call', fn: 'f0', args: [] }] },
+    ];
+    expect(rejected(withFunctions(fns, [{ op: 'call', fn: 'f0', args: [] }]))).toMatchObject({
+      error: 'invalid_ir',
+      path: 'functions[2].body[1]',
+      reason: 'recursive_call',
+    });
+  });
+
+  test('同じ定義を何か所から呼んでも、輪でなければ通る', () => {
+    const fns = [
+      { id: 'f0', params: [], body: [{ op: 'call', fn: 'f2', args: [] }, { op: 'call', fn: 'f1', args: [] }] },
+      { id: 'f1', params: [], body: [{ op: 'call', fn: 'f2', args: [] }] },
+      { id: 'f2', params: [], body: [] },
+    ];
+    expect(validateIr(withFunctions(fns, [{ op: 'call', fn: 'f0', args: [] }, { op: 'call', fn: 'f2', args: [] }]))).toMatchObject({
+      ok: true,
+    });
+  });
+
+  test('定義の数の上限をこえたら too_large', () => {
+    const fns = Array.from({ length: 3 }, (_, i) => ({ id: `f${i}`, params: [], body: [] }));
+    expect(validateIr(withFunctions(fns, []), { ...DEFAULT_IR_LIMITS, maxFunctions: 2 })).toMatchObject({
+      ok: false,
+      error: 'too_large',
+      reason: 'too_many_functions',
+      limit: 2,
+      path: 'functions',
+    });
+    expect(validateIr(withFunctions(fns, []), { ...DEFAULT_IR_LIMITS, maxFunctions: 3 })).toMatchObject({ ok: true });
+  });
+
+  test('引数の数の上限をこえたら too_large', () => {
+    const params = Array.from({ length: 3 }, (_, i) => ({ id: `a${i}`, type: 'number' }));
+    expect(validateIr(withFunctions([{ id: 'f0', params, body: [] }], []), { ...DEFAULT_IR_LIMITS, maxArguments: 2 })).toMatchObject({
+      ok: false,
+      error: 'too_large',
+      reason: 'too_many_arguments',
+      limit: 2,
+      path: 'functions[0].params',
+    });
+  });
+
+  test('呼び出しの深さ（定義から定義を呼ぶ段の数）の上限をこえたら too_large', () => {
+    // main → f0 → f1 → f2 は 3 段
+    const fns = [
+      { id: 'f0', params: [], body: [{ op: 'call', fn: 'f1', args: [] }] },
+      { id: 'f1', params: [], body: [{ op: 'call', fn: 'f2', args: [] }] },
+      { id: 'f2', params: [], body: [] },
+    ];
+    const ir = withFunctions(fns, [{ op: 'call', fn: 'f0', args: [] }]);
+    expect(validateIr(ir, { ...DEFAULT_IR_LIMITS, maxCallDepth: 3 })).toMatchObject({ ok: true });
+    expect(validateIr(ir, { ...DEFAULT_IR_LIMITS, maxCallDepth: 2 })).toMatchObject({
+      ok: false,
+      error: 'too_large',
+      reason: 'too_deep_calls',
+      limit: 2,
+      path: 'functions[0]',
+    });
+  });
+
+  test('既定の上限（定義 32・引数 8・呼び出しの深さ 8）', () => {
+    expect(DEFAULT_IR_LIMITS).toMatchObject({ maxFunctions: 32, maxArguments: 8, maxCallDepth: 8 });
   });
 });
 
