@@ -68,6 +68,28 @@ describe('describeFocus / findFocusTarget (#3220)', () => {
         expect(findFocusTarget(root, null)).toBeNull();
     });
 
+    test('the focus in the notification panel goes back to the bell, as the panel closes (#3231)', () => {
+        const html =
+            '<button data-testid="classroom-notifications-button">bell</button>' +
+            '<div data-testid="classroom-notifications-panel">' +
+            '<button data-testid="classroom-notifications-menu-button">menu</button>' +
+            '<ul><li><button data-testid="classroom-notification-item-n1">n1</button></li></ul>' +
+            '</div>';
+        const root = makeRoot(html);
+        const bell = { testId: 'classroom-notifications-button', index: 0 };
+        expect(describeFocus(root, root.querySelector('[data-testid="classroom-notification-item-n1"]'))).toEqual(
+            bell,
+        );
+        expect(
+            describeFocus(root, root.querySelector('[data-testid="classroom-notifications-menu-button"]')),
+        ).toEqual(bell);
+
+        // Shown again with the panel closed: the bell is there.
+        const again = makeRoot('<button data-testid="classroom-notifications-button">bell</button>');
+        const item = root.querySelector('[data-testid="classroom-notification-item-n1"]');
+        expect(findFocusTarget(again, describeFocus(root, item))).toBe(again.firstChild);
+    });
+
     test('a disabled element is not focused again', () => {
         const root = makeRoot('<button data-testid="save" disabled>a</button>');
         expect(findFocusTarget(root, { testId: 'save', index: 0 })).toBeNull();

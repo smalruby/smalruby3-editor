@@ -29,6 +29,15 @@ const escapeAction = (event, root) => {
 };
 
 /**
+ * Popups kept open by state outside the screen, so they are closed when it is
+ * hidden (#3231): the focus in one of them goes back to the button that opens it.
+ * Keyed by the popup's data-testid, the value is its button's data-testid.
+ */
+const POPUP_OPENERS = {
+    'classroom-notifications-panel': 'classroom-notifications-button',
+};
+
+/**
  * The elements under root with this data-testid, in document order.
  * @param {Element} root - where to look
  * @param {string} testId - the data-testid
@@ -41,13 +50,20 @@ const withTestId = (root, testId) =>
  * Remember where the focus is in class management, to put it back after「クラス管理に戻る」.
  * The screen is unmounted while hidden, so the element is found again by its
  * data-testid (the nearest one) and its order among the elements with that id.
+ * The focus in a popup that closes with hiding (POPUP_OPENERS) is remembered as
+ * the button that opens it.
  * @param {?Element} root - the class management screen
  * @param {?Element} active - document.activeElement
  * @returns {?{testId: string, index: number}} where the focus was, or null
  */
 const describeFocus = (root, active) => {
     if (!root || !active || !root.contains(active)) return null;
-    const holder = active.closest ? active.closest('[data-testid]') : null;
+    if (!active.closest) return null;
+    const popup = Object.keys(POPUP_OPENERS).find((id) => {
+        const el = active.closest(`[data-testid="${id}"]`);
+        return el && root.contains(el);
+    });
+    const holder = popup ? withTestId(root, POPUP_OPENERS[popup])[0] || null : active.closest('[data-testid]');
     if (!holder || !root.contains(holder)) return null;
     const testId = holder.getAttribute('data-testid');
     const same = withTestId(root, testId);
