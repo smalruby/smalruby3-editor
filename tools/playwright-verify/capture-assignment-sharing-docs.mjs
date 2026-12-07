@@ -1,5 +1,5 @@
-// みんなの課題（assignment-sharing）の docs のスクリーンショット 0101〜0106 を 1300×600 で撮り、
-// 各画面の R6（`.claude/rules/scratch-gui/classroom-ui.md`）を測る（#3016）。
+// みんなの課題（assignment-sharing）の docs のスクリーンショット 0101〜0109 を 1300×600 で撮り、
+// 各画面の R6（`.claude/rules/scratch-gui/classroom-ui.md`）を測る（#3016・#3226）。
 //
 //   0101 課題を共有のフォーム（全体公開を選んだ直後）  ［共有する］の下端
 //   0102 みんなの課題の一覧                            一覧（shared-catalog-list）が枠の中でスクロールするか
@@ -7,6 +7,9 @@
 //   0104 取り込んだあと（左下のトーストと授業のタブ）
 //   0105 自分の投稿（推薦の札）
 //   0106 限定公開を広げるフォーム                      ［公開する］の下端
+//   0107 推薦を受けた自分の限定公開の詳細（提案の帯）  ［みんなの課題に公開する］の下端
+//   0108 補足資料のリンクを押したときの確認のダイアログ ［開く］の下端
+//   0109 通報のダイアログ                              ［通報を送る］の下端
 //
 // どの画面でも、スクロールできる要素（overflow-y が auto / scroll）の scrollHeight / clientHeight と、
 // ページ（documentElement）の scrollHeight / clientHeight を出す。
@@ -15,11 +18,13 @@
 // BASE_URL にブランチのプレビュー（https://preview.smalruby.app/<slug>）を渡す。
 // 全体公開の共有はしない（限定公開で共有して、撮ったら取り下げる）。0102〜0104 は、stg に
 // もとからある全体公開の投稿を使う。推薦は Admin の操作が要るので、0105 だけは自分の投稿の一覧の
-// 応答で、このスクリプトが作った投稿に recommended を付けて見せる（ほかの値は stg のまま）。
+// 応答で、このスクリプトが作った投稿に recommended を付けて見せる（ほかの値は stg のまま）。0107 も
+// 同じで、自分の投稿の詳細の応答に recommended を付ける。0108・0109 は 0103 と同じ全体公開の投稿の詳細で、
+// 補足資料が無い投稿なら詳細の応答に補足資料の URL を足して見せる。通報は送らずにキャンセルする。
 // 最後に、作ったクラス（頭が `共有スクショ-`。前に失敗した実行で残ったものも）をアーカイブする。
 //
 //   BASE_URL=https://preview.smalruby.app/<slug> node capture-assignment-sharing-docs.mjs
-//   BASE_URL=... DOCS_SHOTS=1 node capture-assignment-sharing-docs.mjs   # docs の 6 枚を上書きする
+//   BASE_URL=... DOCS_SHOTS=1 node capture-assignment-sharing-docs.mjs   # docs の 9 枚を上書きする
 //
 // Env: BASE_URL / DOCS_SHOTS / HEADLESS / CHANNEL / LOCALE (default ja-JP)
 import { chromium } from 'playwright';
@@ -75,6 +80,27 @@ await page.route(/\/shared-assignments\?.*mine=1/, async (route) => {
         return route.fulfill({ response, json });
     } catch (e) {
         log('could not mark the post as recommended:', e.message.split('\n')[0]);
+        return route.continue();
+    }
+});
+
+// 詳細（GET /shared-assignments/<id>）の応答: 自分の投稿には推薦の印を付け（0107）、
+// 補足資料の確認を撮る投稿（0108）には、補足資料が無ければ見本の URL を足す。
+const SAMPLE_SUPPLEMENT_URL = 'https://docs.google.com/document/d/sample/view';
+let supplementFor = null;
+await page.route(/\/shared-assignments\/[^/?]+$/, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    if (!markRecommended && !supplementFor) return route.continue();
+    try {
+        const response = await route.fetch();
+        const json = await response.json();
+        if (markRecommended && json.title === TITLE) json.recommended = true;
+        if (supplementFor && json.sharedId === supplementFor && !json.supplementUrl) {
+            json.supplementUrl = SAMPLE_SUPPLEMENT_URL;
+        }
+        return route.fulfill({ response, json });
+    } catch (e) {
+        log('could not change the detail:', e.message.split('\n')[0]);
         return route.continue();
     }
 });
@@ -304,6 +330,46 @@ try {
 
     await page.click(tid('shared-form-cancel'));
     await sleep(1000);
+
+    // 0107: 推薦を受けた自分の限定公開の詳細（提案の帯）。表示名が無いのでクレジットの行は出ない。
+    if (!(await page.$(tid('shared-detail-recommended-note')))) {
+        if (!(await page.$(tid('shared-catalog')))) await openCatalog();
+        if (await page.$(tid('shared-detail-close'))) await page.click(tid('shared-detail-close'));
+        await page.click(tid('shared-catalog-tab-mine'));
+        await sleep(1500);
+        await openMine();
+    }
+    await page.waitForSelector(tid('shared-detail-recommended-note'), { timeout: 20000 });
+    if (await page.$(tid('shared-detail-credit'))) throw new Error('0107 shows a credit line without a display name');
+    await record('0107-detail-recommended-suggestion', 'shared-detail-recommended-note-action');
+    markRecommended = false;
+
+    // 0108・0109: 0103 と同じ全体公開の投稿の詳細。
+    const otherId = others[0].replace('shared-catalog-open-', '');
+    supplementFor = otherId;
+    await page.click(tid('shared-detail-close'));
+    await page.waitForSelector(tid('shared-catalog-tab-mine'), { timeout: 20000 });
+    await page.click(tid('shared-catalog-tab-all')).catch(() => {});
+    await page.waitForSelector(tid(others[0]), { timeout: 20000 });
+    await page.click(tid(others[0]));
+    await page.waitForSelector(tid('shared-detail-url'), { timeout: 20000 });
+
+    // 0108: 補足資料のリンクを押したときの確認のダイアログ。
+    await page.click(tid('shared-detail-url'));
+    await page.waitForSelector(tid('shared-detail-url-open'), { timeout: 10000 });
+    await record('0108-supplementary-url-confirm', 'shared-detail-url-open');
+    await page.click(tid('shared-detail-url-cancel'));
+    await page.waitForSelector(tid('shared-detail-url-open'), { state: 'detached', timeout: 10000 });
+
+    // 0109: 通報のダイアログ（送らずにキャンセルする）。
+    await page.click(tid('shared-detail-more-menu'));
+    await page.click(tid('shared-detail-report'));
+    await page.waitForSelector(tid('shared-report-reason'), { timeout: 10000 });
+    await page.mouse.move(WIDTH - 10, 10);
+    await record('0109-report-dialog', 'shared-report-submit');
+    await page.click(tid('shared-report-cancel'));
+    await sleep(500);
+    supplementFor = null;
     ok = true;
 } catch (e) {
     log('ERROR:', e.message);
@@ -312,12 +378,16 @@ try {
     if (posted) {
         // 片付け: 限定公開の投稿を取り下げる。
         try {
-            if (!(await page.$(tid('shared-detail-more-menu')))) {
-                if (!(await page.$(tid('shared-catalog')))) await openCatalog();
-                await page.click(tid('shared-catalog-tab-mine'));
-                await sleep(1500);
-                await openMine();
+            // 開いている詳細がほかの人の投稿（0108・0109）のこともあるので、いつも自分の投稿を開き直す。
+            // 確認のダイアログは後ろを背景でおおうので、0108・0109 の途中で止まったときは先に閉じる。
+            for (const cancel of ['shared-detail-url-cancel', 'shared-report-cancel', 'shared-form-cancel']) {
+                if (await page.$(tid(cancel))) await page.click(tid(cancel));
             }
+            if (await page.$(tid('shared-detail-close'))) await page.click(tid('shared-detail-close'));
+            if (!(await page.$(tid('shared-catalog')))) await openCatalog();
+            await page.click(tid('shared-catalog-tab-mine'));
+            await sleep(1500);
+            await openMine();
             await page.click(tid('shared-detail-more-menu'));
             await page.click(tid('shared-detail-unlist'));
             await sleep(1500);

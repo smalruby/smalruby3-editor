@@ -62,6 +62,18 @@
 
 ![詳細プレビュー](screenshots/0103-detail.png)
 
+#### 補足資料の確認のダイアログ
+
+「補足資料（学習指導案など）」を押すと出る。題は「外部のサイトを開きますか？」。開く先のサイトの名前（画像では docs.google.com）と「リンク先の内容は投稿者が管理しています。」を示し、右下に［キャンセル］［開く］。
+
+![補足資料の確認のダイアログ](screenshots/0108-supplementary-url-confirm.png)
+
+#### 通報のダイアログ
+
+⋮ の「通報」で出る。題は「この課題を通報しますか？」。ラベル「通報の理由」と補助の文字「（必須・200字まで）」、プレースホルダーは「例: 内容が教育に適さない画像を含んでいる」。理由が空のあいだ［通報を送る］は押せない。
+
+![通報のダイアログ](screenshots/0109-report-dialog.png)
+
 ### 取り込み完了（ボードに新しい課題として出現）
 
 授業のタブ（課題一覧）に戻り、画面の左下にトースト（デザインシステムの成功の色の組。`docs/design-system/components/alerts.md` の「知らせの使い分け」）が出て、［課題を開く］で取り込んだ課題を開ける。トーストは 10 秒で消える（✕ でも閉じる）。限定公開を全体公開に広げたあとの「みんなの課題に公開しました。」も、同じ左下のトースト（5 秒）で知らせる。
@@ -88,6 +100,8 @@
 ### 推薦の提案の帯（自分の限定公開の詳細）
 
 ![推薦の提案の帯](screenshots/0107-detail-recommended-suggestion.png)
+
+表示名を入れずに限定公開した投稿なので、題の下にクレジットの行は出ない（表示名があれば「© 表示名」だけ。限定公開には CC BY 4.0 を付けない）。
 
 ### 全体公開フォーム（編集モード）
 
@@ -129,5 +143,5 @@
 ## テスト
 
 - unit: `lambda/tests/handler-shared-assignments.test.ts`（API 25件）/ `shared-admin-lib.test.ts`（CLI 6件）/ GUI `shared-assignment-form/catalog/taxonomy/author-profile`（24件）
-- スクリーンショット: 0101〜0106 は `tools/playwright-verify/capture-assignment-sharing-docs.mjs`（1300×600・stg。各画面の R6 も測る。0105 の推薦の札は、作った投稿に応答で付けて見せる）
+- スクリーンショット: 0101〜0109 は `tools/playwright-verify/capture-assignment-sharing-docs.mjs`（1300×600・stg。各画面の R6 も測る。0105 の推薦の札と 0107 の提案の帯は、作った投稿に応答で推薦の印を付けて見せる。0108 は補足資料の無い投稿なら応答で見本の URL を足す。0109 の通報は送らない）
 - E2E: `tools/playwright-verify/verify-assignment-sharing.mjs`（共有 → カタログ → 取り込み → 自分の投稿の通し。`LOCALE=ja-JP` で日本語スクリーンショット）
