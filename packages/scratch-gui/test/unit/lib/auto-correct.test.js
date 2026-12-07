@@ -339,6 +339,110 @@ describe('autoCorrect', () => {
         });
     });
 
+    describe('here documents (kept as they are written, Issue #3070)', () => {
+        test('should keep what is written in a <<~ here document', () => {
+            const code = 'x = <<~EOS\n  あ、い。！\nEOS\nｘ。to_s';
+            expect(autoCorrect(code, allOn)).toBe('x = <<~EOS\n  あ、い。！\nEOS\nx.to_s');
+        });
+
+        test('should keep what is written in a <<- and a << here document', () => {
+            expect(autoCorrect('say(<<-EOS)\nあ、い。\n  EOS\nｙ', allOn)).toBe('say(<<-EOS)\nあ、い。\n  EOS\ny');
+            expect(autoCorrect('say(<<EOS)\nあ、い。\nEOS\nｙ', allOn)).toBe('say(<<EOS)\nあ、い。\nEOS\ny');
+        });
+
+        test('should not end a << here document at a terminator with spaces before it', () => {
+            const code = 'say(<<EOS)\n  EOS\nあ、い。\nEOS\nｙ';
+            expect(autoCorrect(code, allOn)).toBe('say(<<EOS)\n  EOS\nあ、い。\nEOS\ny');
+        });
+
+        test('should keep what is written in a here document with a quoted terminator', () => {
+            expect(autoCorrect("x = <<~'EOS'\nあ、#{い}。\nEOS", allOn)).toBe("x = <<~'EOS'\nあ、#{い}。\nEOS");
+            expect(autoCorrect('x = <<~"EOS"\nあ、い。\nEOS', allOn)).toBe('x = <<~"EOS"\nあ、い。\nEOS');
+        });
+
+        test('should correct the rest of the line that opens a here document', () => {
+            expect(autoCorrect('say(<<~EOS，１０)\nあ、い。\nEOS', allOn)).toBe('say(<<~EOS,10)\nあ、い。\nEOS');
+        });
+
+        test('should keep the bodies of two here documents opened on one line', () => {
+            const code = 'say(<<~A, <<~B)\nあ、\nA\nい。\nB\nｚ';
+            expect(autoCorrect(code, allOn)).toBe('say(<<~A, <<~B)\nあ、\nA\nい。\nB\nz');
+        });
+
+        test('should correct the code of a #{} in a here document', () => {
+            const code = 'x = <<~EOS\n  あ、#{ｘ ＋ １}。\nEOS';
+            expect(autoCorrect(code, allOn)).toBe('x = <<~EOS\n  あ、#{x + 1}。\nEOS');
+        });
+
+        test('should read a here document written in full-width and make its marks half-width', () => {
+            const code = 'x = ＜＜～ＥＯＳ\nあ、い。\nＥＯＳ';
+            expect(autoCorrect(code, allOn)).toBe('x = <<~EOS\nあ、い。\nEOS');
+        });
+
+        test('should keep the lines below while the terminator of a <<~ is not written yet', () => {
+            expect(autoCorrect('x = <<~EOS\nあ、い。\n', allOn)).toBe('x = <<~EOS\nあ、い。\n');
+        });
+
+        test('should not take << with a space or a lower-case name as a here document', () => {
+            expect(autoCorrect('a << b\nｃ。to_s', allOn)).toBe('a << b\nc.to_s');
+            expect(autoCorrect('a<<b\nｃ。to_s\nb', allOn)).toBe('a<<b\nc.to_s\nb');
+            expect(autoCorrect('class << self\nｃ', allOn)).toBe('class << self\nc');
+        });
+
+        test('should not take a << with no terminator after it as a here document', () => {
+            expect(autoCorrect('a<<B\nｃ。to_s', allOn)).toBe('a<<B\nc.to_s');
+        });
+
+        test('should not take << in a string or a comment as a here document', () => {
+            expect(autoCorrect('say("<<~EOS")\nｃ。to_s\nEOS', allOn)).toBe('say("<<~EOS")\nc.to_s\nEOS');
+            expect(autoCorrect('# <<~EOS\nｃ。to_s\nEOS', allOn)).toBe('# <<~EOS\nc.to_s\nEOS');
+        });
+
+        test('should not read a here document in the Japanese tab', () => {
+            expect(autoCorrect('x = <<~EOS\nｙ\nEOS', allOn, { japanese: true })).toBe('x = <<~EOS\ny\nEOS');
+        });
+    });
+
+    describe('percent literals (kept as they are written, Issue #3070)', () => {
+        test('should keep what is written in %w[] and %i[]', () => {
+            expect(autoCorrect('a = %w[あ、 い。 ！]', allOn)).toBe('a = %w[あ、 い。 ！]');
+            expect(autoCorrect('a = %i[あ、 い。]', allOn)).toBe('a = %i[あ、 い。]');
+        });
+
+        test('should keep what is written in %q() and %Q{} with nested brackets', () => {
+            expect(autoCorrect('say(%q(あ（、）(い。)))', allOn)).toBe('say(%q(あ（、）(い。)))');
+            expect(autoCorrect('say(%Q{あ{、}い。})，１', allOn)).toBe('say(%Q{あ{、}い。}),1');
+        });
+
+        test('should keep what is written in a percent literal closed by the same mark', () => {
+            expect(autoCorrect('say(%q|あ、い。|)，１', allOn)).toBe('say(%q|あ、い。|),1');
+        });
+
+        test('should keep a percent literal that goes on to the next lines', () => {
+            const code = 'a = %w[\n  あ、\n  い。\n]\nｂ';
+            expect(autoCorrect(code, allOn)).toBe('a = %w[\n  あ、\n  い。\n]\nb');
+        });
+
+        test('should end a percent literal that is not closed with its line', () => {
+            expect(autoCorrect('a = %w[あ、\nｂ。to_s', allOn)).toBe('a = %w[あ、\nb.to_s');
+        });
+
+        test('should correct the code of a #{} in %Q and %W but not in %q', () => {
+            expect(autoCorrect('say(%Q(あ、#{ｘ}。))', allOn)).toBe('say(%Q(あ、#{x}。))');
+            expect(autoCorrect('say(%q(あ、#{ｘ}。))', allOn)).toBe('say(%q(あ、#{ｘ}。))');
+        });
+
+        test('should read a percent literal written in full-width', () => {
+            expect(autoCorrect('a = ％ｗ［あ、い。］', allOn)).toBe('a = %w[あ、い。]');
+        });
+
+        test('should still take % as the remainder', () => {
+            expect(autoCorrect('x = ｙ ％ ２', allOn)).toBe('x = y % 2');
+            expect(autoCorrect('x = y%w', allOn)).toBe('x = y%w');
+            expect(autoCorrect('x = y % (２)', allOn)).toBe('x = y % (2)');
+        });
+    });
+
     describe('defaultSettings', () => {
         test('should have all options enabled by default', () => {
             expect(defaultSettings).toEqual({
