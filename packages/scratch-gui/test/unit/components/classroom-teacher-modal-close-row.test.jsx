@@ -55,7 +55,11 @@ const renderModal = (containerProps, boardTabMemoryRef) => {
     const rerender = (over) =>
         result.rerender(
             <IntlProvider locale="en">
-                <ClassroomTeacherModal containerProps={{ ...props, ...over }} onClose={jest.fn()} />
+                <ClassroomTeacherModal
+                    boardTabMemoryRef={boardTabMemoryRef}
+                    containerProps={{ ...props, ...over }}
+                    onClose={jest.fn()}
+                />
             </IntlProvider>,
         );
     return { props, rerender, unmount: result.unmount };
