@@ -164,7 +164,7 @@
 | `$color-primary-dark` | `$looks-secondary-dark` | 主の色の上の枠・押したときの塗り |
 | `$color-primary-transparent` | `$looks-transparent` | フォーカスの輪・ホバーの枠 |
 | `$color-action` | `$motion-tertiary` | 青を主の色にしている独自の画面（クラス管理）の主ボタン・文字リンク・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$membership-blue` |
-| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1 |
+| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
 | `$color-text` | `$text-primary` | 本文の文字 |
 | `$color-text-muted` | `$text-primary-transparent` | 補助の文字 |
 | `$color-surface` | `$ui-white` | 本文・カード・モーダルの本文の背景 |

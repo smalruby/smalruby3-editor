@@ -126,9 +126,10 @@
     white-space: nowrap;
 }
 
-/* Text links are the action blue, as everywhere in the classroom screens. */
+/* Text links are the classroom action blue. They all sit on the confirm panel's AI tint, where */
+/* $color-action is 4.1:1, so they take the darker blue (4.65:1), as buttons do on the pale blue hover. */
 .links a {
-    color: $color-action;
+    color: $color-action-dark;
 }
 
 .unconfirmed {
@@ -208,7 +209,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: $color-action;
+    color: $color-action-dark;
     font-size: $font-size-small;
     text-decoration: underline;
     cursor: pointer;
@@ -217,7 +218,7 @@
 .try-link {
     white-space: nowrap;
     font-size: $font-size-small;
-    color: $color-action;
+    color: $color-action-dark;
 }
 
 .unsaved {

@@ -73,8 +73,9 @@ describe('class AI settings', () => {
         expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|hsla?\(|rgba?\(|\bwhite\b(?!-)/i);
     });
 
-    test.each(['.links a', '.link-button', '.try-link'])('%s is a text link in $color-action', (selector) => {
-        expect(ruleOf(selector)).toMatch(/\bcolor: \$color-action;/);
+    // The links sit on the confirm panel's AI tint, where $color-action is only 4.1:1 (small text needs 4.5:1).
+    test.each(['.links a', '.link-button', '.try-link'])('%s is a text link in $color-action-dark', (selector) => {
+        expect(ruleOf(selector)).toMatch(/\bcolor: \$color-action-dark;/);
     });
 
     test('the selected service and the switch that is on use the classroom action blue', () => {
