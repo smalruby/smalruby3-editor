@@ -5751,6 +5751,9 @@ export const COURSES = [
         // 書籍の第 5 章の入口（算数・小学 5 年「正多角形と円」・#1635）
         audience: { grades: [5, 5], subject: SUBJECTS.MATH },
         lessons: [polygonLesson1],
+        // 書籍の第 5 章（このあと、辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。
+        // 書籍のリンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'manpokei-wo-tsukurou',

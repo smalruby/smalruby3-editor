@@ -8,6 +8,7 @@ import {
     COURSE_CATEGORIES,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
     SUBJECTS,
     courseSize,
     findChallenge,
@@ -109,6 +110,19 @@ describe('course "正多角形をかこう" (#1635)', () => {
                 .filter((id) => /^gui\.lessons\.challenge\.polygon-/.test(id))
                 .sort(),
         ).toEqual(ids.filter((id) => /^gui\.lessons\.challenge\.polygon-/.test(id)).sort());
+    });
+
+    test('introduces Chapter 5 of the book as the related material (no link until the human decides it)', () => {
+        const { materials } = findCourse(COURSE_ID);
+        expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
+            ['kirakira-ruby-ch5', MATERIAL_KINDS.BOOK, null],
+        ]);
+        expect(ja[materials[0].title.id]).toMatch(/第 5 章/);
+        expect(ja[materials[0].note.id]).toMatch(/第 5 章/);
+        expect(jaHira[materials[0].title.id]).not.toMatch(/\p{Script=Han}/u);
+        expect(jaHira[materials[0].note.id]).not.toMatch(/\p{Script=Han}/u);
+        expect(en[materials[0].title.id]).toMatch(/Chapter 5/);
+        expect(en[materials[0].note.id]).toMatch(/Chapter 5/);
     });
 
     test('the task of challenge 1 shows the picture of the inner and the turning angles', () => {
