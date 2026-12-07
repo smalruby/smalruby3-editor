@@ -11,6 +11,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import isImeComposing from '../../lib/ime-composing.js';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
 import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
@@ -238,7 +239,8 @@ CatalogCard.propTypes = {
 /*
  * 通報 (A7): opened from ⋮. It is the classroom confirm dialog (#3000) with the reason field in
  * its body (#3009): the label with "(required, up to 200 characters)" beside it, and an example as
- * the placeholder (R1). The field has the focus; Escape and Cancel close it like the other dialogs.
+ * the placeholder (R1). The field has the focus; Cancel closes it like the other dialogs, and
+ * Escape hides the whole class management with it (#3220).
  */
 const SharedReportDialog = ({ isLoading, onCancel, onSend }) => {
     const intl = useIntl();
@@ -772,10 +774,8 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
     );
     const handleTagKeyDown = useCallback(
         (e) => {
-            // Enter that confirms an IME conversion must not filter. React's
-            // SyntheticKeyboardEvent omits isComposing, so read the native event
-            // (keyCode 229 as fallback).
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            // Enter that confirms an IME conversion must not filter.
+            if (isImeComposing(e)) return;
             if (e.key === 'Enter') {
                 e.preventDefault();
                 apply({ tag: e.target.value });
@@ -813,6 +813,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
         return (
             <div className={styles.panelInnerView} data-testid="shared-catalog">
                 <SharedAssignmentForm
+                    draft={shared.broadenDraft}
                     heading={
                         <FormattedMessage
                             defaultMessage="Publish to みんなの課題"

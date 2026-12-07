@@ -1,4 +1,6 @@
 /* Class settings: the AI used in the class (issue #1277, redesigned in #1290). */
+/* Colors (#3242): the AI box and its confirm panel wear the AI purple ($color-ai-*); what the teacher */
+/* picks, switches on, focuses or follows is the classroom action blue, like the selected class tab. */
 @import '../../css/smalruby-tokens.css';
 
 .section {
@@ -6,9 +8,9 @@
     display: flex;
     margin-top: 0.3rem;
     padding: 0.6rem 0.75rem 0.5rem;
-    border: 1px solid hsla(260, 60%, 60%, 0.3);
-    border-radius: 0.5rem;
-    background: white;
+    border: 1px solid $color-ai-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
 }
 
 .settings {
@@ -27,8 +29,8 @@
     transform: translateY(-50%);
     margin: 0;
     padding: 0 0.3rem;
-    background: white;
-    font-size: 0.9rem;
+    background: $color-surface;
+    font-size: $font-size-medium;
     font-weight: bold;
     line-height: 1.2;
 }
@@ -41,7 +43,7 @@
 
 .row + .row {
     padding-top: 0.4rem;
-    border-top: 1px solid hsla(0, 0%, 0%, 0.08);
+    border-top: 1px solid $ui-black-transparent-10;
 }
 
 .row-head {
@@ -52,7 +54,7 @@
 }
 
 .row-label {
-    font-size: 0.85rem;
+    font-size: $font-size-dialog;
     font-weight: bold;
 }
 
@@ -64,34 +66,34 @@
 
 .service,
 .service-selected {
-    border: 1px solid hsla(0, 0%, 0%, 0.2);
+    border: 1px solid $color-border;
     border-radius: 1rem;
-    background: white;
-    color: hsla(225, 15%, 20%, 1);
+    background: $color-surface;
+    color: $color-text;
     padding: 0.2rem 0.8rem;
-    font-size: 0.85rem;
+    font-size: $font-size-dialog;
     cursor: pointer;
 }
 
 .service-selected {
-    border-color: #855cd6;
-    background: #855cd6;
-    color: white;
+    border-color: $color-action;
+    background: $color-action;
+    color: $color-surface;
     font-weight: bold;
 }
 
 .inline-note {
     flex: 1;
     min-width: 0;
-    font-size: 0.75rem;
-    color: hsla(225, 15%, 40%, 1);
+    font-size: $font-size-small;
+    color: $color-text;
 }
 
 .note {
     display: block;
     margin: 0;
-    font-size: 0.75rem;
-    color: hsla(225, 15%, 40%, 1);
+    font-size: $font-size-small;
+    color: $color-text;
 }
 
 /* Opens under the row it belongs to (generative AI or Rubytee), so it reads as part of that choice. */
@@ -101,14 +103,14 @@
     gap: 0.3rem;
     margin-left: 0.75rem;
     padding: 0.4rem 0.6rem;
-    border-left: 3px solid #855cd6;
-    background: hsla(260, 60%, 60%, 0.06);
+    border-left: 3px solid $color-ai-border;
+    background: $color-ai-background;
 }
 
 .conditions {
     margin: 0;
     padding-left: 1.1rem;
-    font-size: 0.8rem;
+    font-size: $font-size-small;
 }
 
 .confirm-row {
@@ -120,31 +122,33 @@
 
 .links {
     margin-left: auto;
-    font-size: 0.8rem;
+    font-size: $font-size-small;
     white-space: nowrap;
 }
 
+/* Text links are the classroom action blue. They all sit on the confirm panel's AI tint, where */
+/* $color-action is 4.1:1, so they take the darker blue (4.65:1), as buttons do on the pale blue hover. */
 .links a {
-    color: #855cd6;
+    color: $color-action-dark;
 }
 
 .unconfirmed {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: $font-size-small;
     font-weight: bold;
-    color: hsla(30, 60%, 30%, 1);
+    color: $color-confirm-text;
 }
 
 .condition {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: $font-size-small;
 }
 
 .confirm {
     display: flex;
     align-items: flex-start;
     gap: 0.4rem;
-    font-size: 0.85rem;
+    font-size: $font-size-dialog;
 }
 
 .confirm-label {
@@ -159,7 +163,7 @@
 
 .url-error {
     max-width: 50%;
-    font-size: 0.8rem;
+    font-size: $font-size-small;
     white-space: normal;
     color: $color-error;
 }
@@ -168,7 +172,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.8rem;
+    font-size: $font-size-small;
     white-space: nowrap;
 }
 
@@ -205,24 +209,24 @@
     padding: 0;
     border: none;
     background: none;
-    color: #855cd6;
-    font-size: 0.8rem;
+    color: $color-action-dark;
+    font-size: $font-size-small;
     text-decoration: underline;
     cursor: pointer;
 }
 
 .try-link {
     white-space: nowrap;
-    font-size: 0.8rem;
-    color: #855cd6;
+    font-size: $font-size-small;
+    color: $color-action-dark;
 }
 
 .unsaved {
     padding: 0 0.4rem;
-    border-radius: 0.5rem;
-    background: hsla(40, 90%, 88%, 1);
-    color: hsla(30, 60%, 30%, 1);
-    font-size: 0.7rem;
+    border-radius: $radius-medium;
+    background: $color-confirm-background;
+    color: $color-confirm-text;
+    font-size: $font-size-small;
     font-weight: bold;
 }
 
@@ -255,8 +259,13 @@
     width: 2.2rem;
     height: 1.2rem;
     border-radius: 0.6rem;
-    background: hsla(0, 0%, 75%, 1);
-    transition: background 0.15s;
+    /* Shaped like the design-system switch (components/buttons.md): an outlined white track when off. */
+    /* The outline is an inset shadow so the knob keeps its place. */
+    background: $color-surface;
+    box-shadow: inset 0 0 0 1px $color-text-muted;
+    transition:
+        background 0.15s,
+        box-shadow 0.15s;
 }
 
 .toggle-track::after {
@@ -266,20 +275,24 @@
     left: 0.15rem;
     width: 0.9rem;
     height: 0.9rem;
-    border-radius: 50%;
-    background: white;
-    transition: left 0.15s;
+    border-radius: $radius-round;
+    background: $color-text-muted;
+    transition:
+        left 0.15s,
+        background 0.15s;
 }
 
 .toggle-input:checked + .toggle-track {
-    background: #855cd6;
+    background: $color-action;
+    box-shadow: none;
 }
 
 .toggle-input:checked + .toggle-track::after {
     left: 1.15rem;
+    background: $color-surface;
 }
 
 .toggle-input:focus-visible + .toggle-track {
-    outline: 2px solid #855cd6;
+    outline: 2px solid $color-action;
     outline-offset: 2px;
 }
