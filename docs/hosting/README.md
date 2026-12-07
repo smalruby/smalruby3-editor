@@ -51,7 +51,7 @@
 | DNS | Route 53 の `smalruby.app` のゾーン（`infra/smalruby-web-hosting` の prod ステージ・`RETAIN`）。お名前.com のネームサーバーの設定を Route 53 の 4 本に変える |
 | 配信 | S3 + CloudFront（`infra/smalruby-web-hosting` の prod ステージ）。CI がビルドを S3 に置く |
 | 証明書 | ACM（us-east-1）。Route 53 のゾーンで DNS 検証する |
-| `api.` / `preview.` | 切り替えが落ち着いたあと、それぞれのゾーンを `smalruby.app` のゾーンへまとめ、委任とゾーンを消す（費用を戻す） |
+| `api.` / `preview.` | `smalruby.app` のゾーンへまとめ、委任と子のゾーンを消した（段 12）。レコードは全部 `smalruby.app` のゾーンにある |
 
 prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hosting-stack.ts` の `createSiteDelivery()` にある。最初は独自ドメインも DNS も付けず、CloudFront の既定のドメイン（`*.cloudfront.net`）でしか見えない形で作った。段 7 で `smalruby.app` の証明書と代替ドメインを付けるが、apex の A が GitHub Pages を向いている間は利用者のリクエストが CloudFront に来ないので、いまの本番には何も起きない。
 
@@ -412,7 +412,7 @@ curl -s --resolve smalruby.app:443:$IP -H 'Accept-Encoding: identity' "https://s
 
 | 項目 | 見込み | 根拠 |
 |---|---|---|
-| Route 53 のゾーン | 月 0.5 → 一時的に 1.5 → 最後に 0.5 | いまは `api` と `preview` の 2 つ（月 1.0）。段 2 で 3 つになり、段 12 で 1 つにまとまる。ALIAS への問い合わせは無料 |
+| Route 53 のゾーン | 月 0.5 | `smalruby.app` の 1 つだけ。移す前は `api` と `preview` の 2 つ（月 1.0）で、段 2 で 3 つ（月 1.5）になり、段 12 で子のゾーン 2 つを `smalruby.app` へまとめて消した。ALIAS への問い合わせは無料 |
 | ACM の証明書 | 0 | パブリック証明書は無料 |
 | S3 の保存 | 月 0.1 未満 | ビルドは 1 版あたり 100〜200 MB。古い版を 30 日残しても数 GB |
 | CloudFront のデータ転送 | 月 0〜230 | 毎月 1 TB までは無料。1 日の利用者 3,000 人が平均 10〜30 MB を読むと月 1〜3 TB。1 TB を超えた分は 1 GB あたり約 0.114 |
