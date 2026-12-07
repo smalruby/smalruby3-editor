@@ -17,6 +17,11 @@ const JapaneseEditErrorConverter = {
     apply: () => Promise.resolve(),
 };
 
+// The conversion running now (until its blocks are applied, or it ends without blocks) and the
+// Ruby whose blocks were applied last, for each VM (Issue #3068). `rubyCode.modified` in the props
+// may still be true just after the apply, before the store reaches the HOC.
+const conversionStates = new WeakMap();
+
 /**
  * Higher Order Component to provide behavior for converting Ruby to Code.
  * @param {React.Component} WrappedComponent the component to add Ruby to Code converting functionality to
@@ -31,45 +36,64 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
         constructor(props) {
             super(props);
             bindAll(this, ['targetCodeToBlocks']);
-            // The conversion running now, until its blocks are applied (or it ends without
-            // blocks). The green flag, a tab switch, saving and a press of a key or the stage
-            // each call the HOC; a call that comes meanwhile waits for it (Issue #3068).
-            this.runningConversion = null;
-            // The Ruby whose blocks were applied last: `rubyCode.modified` in the props may
-            // still be true just after the apply, before the store reaches this component.
-            this.appliedRuby = null;
+        }
+
+        /**
+         * The conversion state shared by every HOC on the same VM: the Ruby tab (a tab switch, a
+         * key or a press of the stage), the green flag, saving and submitting are each wrapped by
+         * their own HOC, and a call from one must wait for a conversion started by another.
+         * @returns {{running: ?Promise<void>, applied: ?object}} The state of the VM.
+         */
+        conversionState() {
+            const key = this.props.vm || this;
+            let state = conversionStates.get(key);
+            if (!state) {
+                state = { running: null, applied: null };
+                conversionStates.set(key, state);
+            }
+            return state;
         }
 
         async targetCodeToBlocks(intl) {
+            const state = this.conversionState();
             let waited = false;
             // Check and take the place with no `await` in between, so that only one call
             // converts. Two calls of the same Ruby applied it twice, and the second apply made
             // all the blocks again: the scripts that the first one let start stopped.
-            while (this.runningConversion) {
+            while (state.running) {
                 waited = true;
-                await this.runningConversion;
+                await state.running;
             }
             if (this.props.dnclMode && this.props.japaneseEditError) {
                 return this.stopOnJapaneseEditError();
             }
-            if (!this.props.rubyCode.modified || (waited && this.isAppliedRuby())) {
+            if (!this.props.rubyCode.modified || (waited && this.isAppliedRuby(state))) {
                 return NullRubyToBlocksConverter;
             }
             let finish;
             const running = new Promise((resolve) => {
                 finish = () => {
-                    if (this.runningConversion === running) this.runningConversion = null;
+                    if (state.running === running) state.running = null;
                     resolve();
                 };
             });
-            this.runningConversion = running;
+            state.running = running;
             // Forget the Ruby applied before: when this conversion or its apply fails, the blocks
             // may not be that Ruby any more, and a call waiting for this one must convert again.
-            this.appliedRuby = null;
+            state.applied = null;
+            const { target, code } = this.props.rubyCode;
             try {
-                const converter = await this.convertModifiedRuby(intl, finish);
-                if (!converter.result) finish();
-                return converter;
+                // Await the conversion here and nowhere else: one more async step (an async
+                // helper) gives the result to the caller a microtask later, and the Ruby tab then
+                // misses a tab switch that comes meanwhile (adding a sprite opens the Code tab).
+                const converter = await targetCodeToBlocks(this.props.vm, target, code, intl, {
+                    version: this.props.rubyVersion,
+                });
+                if (!converter.result) {
+                    finish();
+                    return this.showConversionErrors(converter, target);
+                }
+                return this.applyLater(converter, { target, code }, state, finish);
             } catch (error) {
                 finish();
                 throw error;
@@ -78,11 +102,12 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
 
         /**
          * Whether the Ruby of the editor is the one whose blocks were applied last.
+         * @param {{applied: ?object}} state - The conversion state of the VM.
          * @returns {boolean} True when converting it again would only make the same blocks.
          */
-        isAppliedRuby() {
+        isAppliedRuby(state) {
             const { target, code } = this.props.rubyCode;
-            return Boolean(this.appliedRuby) && this.appliedRuby.target === target && this.appliedRuby.code === code;
+            return Boolean(state.applied) && state.applied.target === target && state.applied.code === code;
         }
 
         /**
@@ -103,29 +128,34 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
         }
 
         /**
-         * Converts the modified Ruby. The caller applies the converter when its result is true:
-         * the next call of the HOC waits until then.
-         * @param {object} intl - The intl to convert with.
-         * @param {function(): void} finish - Lets the next call of the HOC go on; the apply calls it.
-         * @returns {Promise<object>} The converter.
+         * Shows the errors of a conversion that made no blocks.
+         * @param {object} converter - The converter with the errors.
+         * @param {object} target - The target the Ruby is for.
+         * @returns {object} The converter.
          */
-        async convertModifiedRuby(intl, finish) {
-            const { target, code } = this.props.rubyCode;
-            const converter = await targetCodeToBlocks(this.props.vm, target, code, intl, {
-                version: this.props.rubyVersion,
-            });
-            if (!converter.result) {
-                this.props.vm.setEditingTarget(target.id);
-                if (!target.isStage) {
-                    this.props.onHighlightTarget(target.id);
-                }
-                // Show the errors in the language the program is written in: a program
-                // written in Japanese goes back to the Japanese tab, not to the Ruby tab.
-                this.props.onActivateRubyTab(this.props.dnclMode);
-                this.props.onShowConvertRubyToBlocksErrorAlert();
-                this.props.updateRubyCodeErrorsState(converter.errors);
-                return converter;
+        showConversionErrors(converter, target) {
+            this.props.vm.setEditingTarget(target.id);
+            if (!target.isStage) {
+                this.props.onHighlightTarget(target.id);
             }
+            // Show the errors in the language the program is written in: a program
+            // written in Japanese goes back to the Japanese tab, not to the Ruby tab.
+            this.props.onActivateRubyTab(this.props.dnclMode);
+            this.props.onShowConvertRubyToBlocksErrorAlert();
+            this.props.updateRubyCodeErrorsState(converter.errors);
+            return converter;
+        }
+
+        /**
+         * Makes the apply of the converter end the conversion. The caller applies the converter
+         * when its result is true: the next call of the HOC waits until then.
+         * @param {object} converter - The converter whose result is true.
+         * @param {{target: object, code: string}} ruby - The Ruby it was made from.
+         * @param {{applied: ?object}} state - The conversion state of the VM.
+         * @param {function(): void} finish - Lets the next call of the HOC go on.
+         * @returns {object} The converter.
+         */
+        applyLater(converter, ruby, state, finish) {
             this.props.updateRubyCodeErrorsState(converter.errors);
             // Clear the modified flag only after the blocks were actually
             // applied. Clearing it here (before apply) would skip
@@ -135,7 +165,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
             converter.apply = async (...args) => {
                 try {
                     const applied = await originalApply(...args);
-                    this.appliedRuby = { target, code };
+                    state.applied = ruby;
                     this.props.convertedRubyCodeState();
                     // The lessons count "edited in the Ruby tab and run" (Issue #3042): the
                     // program written in Japanese is not the Ruby tab.

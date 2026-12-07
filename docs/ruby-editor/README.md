@@ -30,7 +30,8 @@ Ruby エディタは、Scratch ブロックと **Ruby コードを相互変換**
 （`japaneseEditError`）も、旗と同じく動かさずにエラーを見せる。
 
 これらの道（旗・タブの切りかえ・保存・提出・キー・ステージ）は、どれも `lib/ruby-to-blocks-converter-hoc.jsx` の
-`targetCodeToBlocks` を通る。HOC は、走っている変換を apply が終わるまで覚え、そのあいだに来た呼び出しを待たせる。
+`targetCodeToBlocks` を通る。HOC は、走っている変換を apply が終わるまで VM ごとに覚え、そのあいだに来た呼び出しを待たせる
+（HOC は呼び出す部品ごとに別にあるが、ルビータブ・旗・保存・提出の HOC は同じ VM の状態を共有する）。
 待ったあとで Ruby が直前に apply したものと同じなら、もう一度変換しない（同じ Ruby を 2 回 apply すると、2 回目が
 ブロックを作り直し、1 回目のあとで動き出したスクリプトが止まるため）。
 
