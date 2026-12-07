@@ -496,6 +496,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         assignmentSavedSettings: teacher.assignmentSavedSettings,
         assignmentLessonDraft: teacher.assignmentLessonDraft,
         assignmentSavedLesson: teacher.assignmentSavedLesson,
+        assignmentStandard: teacher.assignmentStandard,
         assignmentHasUnsavedChanges: teacher.assignmentHasUnsavedChanges,
         onAssignmentAddPage: teacher.handleAssignmentAddPage,
         onAssignmentRemovePage: teacher.handleAssignmentRemovePage,

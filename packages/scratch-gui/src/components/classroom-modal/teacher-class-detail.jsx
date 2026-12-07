@@ -22,6 +22,7 @@ import {
 import { seatChallengeDetails } from '../../lib/classroom-lesson-summary.js';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
+import { standardTeacherFiles } from '../../lib/classroom-standard-assignments.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 import Spinner from '../spinner/spinner.jsx';
@@ -960,6 +961,7 @@ const TeacherClassDetail = ({
                             meshGroupLimit={descEditor.meshGroupLimit}
                             lessonDraft={descEditor.lessonDraft || null}
                             savedLesson={descEditor.savedLesson || null}
+                            standard={descEditor.standard || null}
                             descriptionQuestion={!!descEditor.descriptionQuestion}
                             lessonPanelAutoOpen={!!descEditor.lessonPanelAutoOpen}
                             onAnswerDescriptionQuestion={handleDescAnswerDescriptionQuestion}
@@ -1293,6 +1295,21 @@ const TeacherClassDetail = ({
                                                 );
                                             })()}
                                         </div>
+                                        {/* #3037: the teacher-only materials of the standard assignment
+                                                    are not in the pages, so students never see them. */}
+                                        {descEditor.standard &&
+                                        standardTeacherFiles(descEditor.standard.assignment).length > 0 ? (
+                                            <div
+                                                className={styles.assignmentPreviewStart}
+                                                data-testid="classroom-description-preview-teacher-files"
+                                            >
+                                                <FormattedMessage
+                                                    defaultMessage="The teacher-only materials of the standard assignment are not shown to students."
+                                                    description="Student-view preview: the teacher-only materials of the standard assignment are left out (#3037)"
+                                                    id="gui.classroom.teacherDetail.previewTeacherFiles"
+                                                />
+                                            </div>
+                                        ) : null}
                                         {/* The goal card students see on the last page of a lesson
                                                     assignment: how many challenges to clear (★ = required). */}
                                         {descEditor.lessonDraft && descEditor.lessonDraft.challengeIds.length > 0 ? (

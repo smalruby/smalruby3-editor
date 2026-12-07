@@ -7171,3 +7171,104 @@ $seat-tile-min: 36px;
         grid-template-columns: 1fr;
     }
 }
+
+/* 標準課題の新しい版の知らせ（#3037）。お知らせの色（alerts の .info-blue と同じ。赤は使わない・R4）。 */
+.standard-notice {
+    flex: 0 0 auto;
+    margin: 0.25rem 0;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid $color-info;
+    border-radius: $radius-medium;
+    background: $color-info-background;
+    color: $color-text;
+    font-size: 0.8rem;
+}
+
+.standard-notice-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+.standard-notice-text {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+/* 文字のボタン（主ボタンは［課題を保存］の 1 つ・R2）。 */
+.standard-notice-button {
+    padding: 0.15rem 0.5rem;
+    border: 0;
+    background: none;
+    color: $color-action;
+    font: inherit;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.standard-notice-button:disabled {
+    color: $color-text-muted;
+    cursor: not-allowed;
+}
+
+.standard-notice-detail {
+    margin: 0.25rem 0 0;
+    color: $color-text-muted;
+}
+
+/* 違いは知らせの中だけでスクロールさせ、ページの枠を押し出しすぎない（R6）。 */
+.standard-diff {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.125rem 0.75rem;
+    max-height: 7.5rem;
+    margin: 0.375rem 0 0;
+    overflow: auto;
+}
+
+.standard-diff dt {
+    color: $color-text-muted;
+}
+
+.standard-diff dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.standard-diff del {
+    color: $color-text-muted;
+}
+
+.standard-diff ins {
+    text-decoration: none;
+    font-weight: $font-weight-bold;
+}
+
+/* 作った課題の［説明］の、標準課題の資料（#3037）。 */
+.standard-materials {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    font-size: 0.8rem;
+}
+
+.standard-materials-title {
+    font-weight: $font-weight-bold;
+    color: $color-text;
+}
+
+.standard-materials .standard-files {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+}
+
+.standard-materials a {
+    color: $color-action;
+}

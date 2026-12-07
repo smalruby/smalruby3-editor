@@ -1092,6 +1092,31 @@ export default {
         'The course of the lesson is not available. Choose another course or "Don\'t use lessons".',
     'gui.classroom.assignmentEditor.errorLessonNoChallenges': 'Choose at least one challenge for the lesson.',
     'gui.classroom.assignmentEditor.advancedSummary': 'Peer view: {peerView} · Mesh: {mesh}',
+    'gui.classroom.assignmentEditor.standardNewVersion':
+        'A new version {version} of the standard assignment "{title}" is out. This assignment does not change by itself.',
+    'gui.classroom.assignmentEditor.standardShowDiff': 'See the differences',
+    'gui.classroom.assignmentEditor.standardHideDiff': 'Hide the differences',
+    'gui.classroom.assignmentEditor.standardApply': 'Use the new version',
+    'gui.classroom.assignmentEditor.standardDiffLoading': 'Loading the new version…',
+    'gui.classroom.assignmentEditor.standardDiffFailed': 'Could not load the new version. Try again later.',
+    'gui.classroom.assignmentEditor.standardDiffNone':
+        'The content of the assignment is the same (only the materials or the wording outside it changed).',
+    'gui.classroom.assignmentEditor.standardDiffEmpty': '(none)',
+    'gui.classroom.assignmentEditor.standardDiffTitle': 'Title',
+    'gui.classroom.assignmentEditor.standardDiffGoal': 'Goal',
+    'gui.classroom.assignmentEditor.standardDiffLessons': 'Lessons',
+    'gui.classroom.assignmentEditor.standardDiffProject': 'Name of the work',
+    'gui.classroom.assignmentEditor.standardDiffStarter': 'Starter',
+    'gui.classroom.assignmentEditor.standardDiffFiles': 'Materials',
+    'gui.classroom.assignmentEditor.standardApplied':
+        'The content of version {version} is in page 1 and the lesson. Save with [Save Assignment] to keep it.',
+    'gui.classroom.assignmentEditor.standardMaterials': 'Materials of the standard assignment',
+    'gui.classroom.assignmentEditor.standardSummary': 'Standard assignment: version {version}',
+    'gui.classroom.assignmentEditor.standardSetting': 'Standard assignment it comes from: {id} version {version}',
+    'gui.classroom.assignmentEditor.standardLoadFailed':
+        'Could not load the new version of the standard assignment. Try again later.',
+    'gui.classroom.teacherDetail.previewTeacherFiles':
+        'The teacher-only materials of the standard assignment are not shown to students.',
     'gui.classroom.teacherCreate.assignmentNameHint': 'You can change the student count and assignment name anytime.',
     'gui.classroom.carousel.label': 'What Class management can do',
     'gui.classroom.carousel.sameAsGcTitle': 'Works just like Google Classroom',
