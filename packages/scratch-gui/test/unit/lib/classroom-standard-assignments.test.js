@@ -1,0 +1,259 @@
+/* eslint-env jest */
+/**
+ * 標準課題（assignments/）から課題を作る部品（#3036・EPIC #2086）: JSON を読む・選んだものを並べる・
+ * 課題の内容（ページ・レッスン・standardSource）に変える。
+ */
+import fs from 'fs';
+import path from 'path';
+import {
+    MAX_TOPIC_NAME_LENGTH,
+    fetchStandardAssignment,
+    fetchStandardIndex,
+    fetchStandardSeries,
+    filterSeriesBySchool,
+    isStandardTopicSection,
+    orderStandardSelection,
+    standardAssignmentContent,
+    standardAssignmentsBaseUrl,
+    standardFileUrl,
+    standardFilesFor,
+    standardLessonSetting,
+    standardNumberOf,
+    standardPageText,
+    standardTopicName,
+} from '../../../src/lib/classroom-standard-assignments.js';
+import { COURSES } from '../../../src/lib/lessons/courses.js';
+
+const ROOT = path.resolve(__dirname, '../../../../../assignments');
+const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+const INDEX = readJson('index.json');
+const BASE = 'https://smalruby.app/assignments/';
+const MESSAGES = {
+    goal: 'めあて',
+    project: '作品の名前',
+    materials: '資料',
+    kinds: { worksheet: 'ワークシート', rubric: '評価規準', map: 'スモウルビーの地図', script: '台本' },
+};
+
+const okFetch = (body) => jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(body) }));
+
+describe('standardAssignmentsBaseUrl', () => {
+    test('resolves assignments/ against the page (the branch preview has a path)', () => {
+        expect(standardAssignmentsBaseUrl('https://smalruby.app/')).toBe(BASE);
+        expect(standardAssignmentsBaseUrl('https://preview.smalruby.app/foo/index.html?x=1')).toBe(
+            'https://preview.smalruby.app/foo/assignments/',
+        );
+    });
+});
+
+describe('fetching', () => {
+    test('reads index.json from the same origin', async () => {
+        const fetchFn = okFetch(INDEX);
+        await expect(fetchStandardIndex(BASE, fetchFn)).resolves.toBe(INDEX);
+        expect(fetchFn).toHaveBeenCalledWith(`${BASE}index.json`);
+    });
+
+    test('reads assignment.json and series.json of the fixed version', async () => {
+        const fetchFn = okFetch({});
+        await fetchStandardAssignment(BASE, 'jhs-tech-d2-chat-01-intro', '0.1.1', fetchFn);
+        expect(fetchFn).toHaveBeenLastCalledWith(`${BASE}jhs-tech-d2-chat-01-intro/0.1.1/assignment.json`);
+        await fetchStandardSeries(BASE, 'jhs-tech-d2-chat', '0.1.1', fetchFn);
+        expect(fetchFn).toHaveBeenLastCalledWith(`${BASE}jhs-tech-d2-chat/0.1.1/series.json`);
+    });
+
+    test('rejects when the file is missing', async () => {
+        const fetchFn = jest.fn(() => Promise.resolve({ ok: false, status: 404 }));
+        await expect(fetchStandardIndex(BASE, fetchFn)).rejects.toThrow('404');
+    });
+});
+
+describe('filterSeriesBySchool', () => {
+    test('all, or only one school type', () => {
+        expect(filterSeriesBySchool(INDEX, 'all')).toHaveLength(INDEX.series.length);
+        const es = filterSeriesBySchool(INDEX, 'es');
+        expect(es.length).toBeGreaterThan(0);
+        expect(es.every((s) => s.schoolType === 'es')).toBe(true);
+        expect(filterSeriesBySchool(null, 'all')).toEqual([]);
+    });
+});
+
+describe('orderStandardSelection', () => {
+    test('series order of index.json, whatever order they were checked in', () => {
+        const ids = ['jhs-tech-d2-chat-03-message', 'es-pg-kyou-kara-programmer-01-first-step', 'jhs-tech-d2-chat-01-intro'];
+        const ordered = orderStandardSelection(INDEX, ids);
+        expect(ordered.map((x) => x.item.id)).toEqual([
+            'es-pg-kyou-kara-programmer-01-first-step',
+            'jhs-tech-d2-chat-01-intro',
+            'jhs-tech-d2-chat-03-message',
+        ]);
+        expect(ordered[1].series.id).toBe('jhs-tech-d2-chat');
+    });
+
+    test('the assignments order of series.json wins when it is given', () => {
+        const ids = ['jhs-tech-d2-chat-01-intro', 'jhs-tech-d2-chat-02-input-output'];
+        const seriesById = {
+            'jhs-tech-d2-chat': { assignments: ['jhs-tech-d2-chat-02-input-output', 'jhs-tech-d2-chat-01-intro'] },
+        };
+        expect(orderStandardSelection(INDEX, ids, seriesById).map((x) => x.item.id)).toEqual([
+            'jhs-tech-d2-chat-02-input-output',
+            'jhs-tech-d2-chat-01-intro',
+        ]);
+    });
+
+    test('unknown ids are dropped', () => {
+        expect(orderStandardSelection(INDEX, ['nope'])).toEqual([]);
+    });
+});
+
+describe('standardLessonSetting', () => {
+    test('the challenges of the listed lessons, every one to clear', () => {
+        const lesson = standardLessonSetting(
+            [{ course: 'chat-wo-tsukurou', lessons: ['chat-l1'] }],
+            { submitProject: true },
+            COURSES,
+        );
+        const course = COURSES.find((c) => c.id === 'chat-wo-tsukurou');
+        const l1 = course.lessons.find((l) => l.id === 'chat-l1');
+        expect(lesson).toEqual({
+            courseId: 'chat-wo-tsukurou',
+            challengeIds: l1.challenges.map((c) => c.id),
+            requiredChallengeIds: [],
+            completion: { type: 'all', count: null },
+            submitWork: true,
+            scoring: null,
+        });
+    });
+
+    test('challenges narrow their lesson; the other lessons come whole', () => {
+        const lesson = standardLessonSetting(
+            [{ course: 'chat-wo-tsukurou', lessons: ['chat-l3', 'chat-l4'], challenges: ['chat-l3-mesh-signal'] }],
+            {},
+            COURSES,
+        );
+        const course = COURSES.find((c) => c.id === 'chat-wo-tsukurou');
+        const l4 = course.lessons.find((l) => l.id === 'chat-l4');
+        expect(lesson.challengeIds).toEqual(['chat-l3-mesh-signal', ...l4.challenges.map((c) => c.id)]);
+    });
+
+    test('the warm-up lesson (lesson 0) is not a lesson setting', () => {
+        const lesson = standardLessonSetting(
+            [{ course: 'kyou-kara-programmer', lessons: ['blocks-l0', 'blocks-l1'] }],
+            { submitProject: false },
+            COURSES,
+        );
+        expect(lesson.challengeIds.some((id) => id.startsWith('blocks-l0'))).toBe(false);
+        expect(lesson.challengeIds.length).toBeGreaterThan(0);
+        expect(lesson.submitWork).toBe(false);
+    });
+
+    test('null without lessons, or for a course this editor does not know', () => {
+        expect(standardLessonSetting(undefined, {}, COURSES)).toBeNull();
+        expect(standardLessonSetting([], {}, COURSES)).toBeNull();
+        expect(standardLessonSetting([{ course: 'nope', lessons: ['x'] }], {}, COURSES)).toBeNull();
+    });
+
+    test('every lessons of the published standard assignments become a lesson setting', () => {
+        for (const series of INDEX.series) {
+            for (const item of series.assignments) {
+                const a = readJson(`${item.id}/assignment.json`);
+                if (!a.lessons || a.lessons.length === 0) continue;
+                const lesson = standardLessonSetting(a.lessons, { submitProject: !!a.submit.project }, COURSES);
+                expect(lesson).not.toBeNull();
+                expect(lesson.challengeIds.length).toBeGreaterThan(0);
+            }
+        }
+    });
+});
+
+describe('files', () => {
+    const a = readJson('jhs-tech-d2-chat-01-intro/assignment.json');
+
+    test('the student files only, or every file', () => {
+        expect(standardFilesFor(a, 'student').map((f) => f.file)).toEqual(['worksheet.pdf']);
+        expect(standardFilesFor(a, 'all').map((f) => f.file)).toEqual(['worksheet.pdf', 'worksheet-teacher.pdf']);
+        expect(standardFilesFor({}, 'all')).toEqual([]);
+    });
+
+    test('the URL of a file keeps the version', () => {
+        expect(standardFileUrl(BASE, a, 'worksheet.pdf')).toBe(`${BASE}jhs-tech-d2-chat-01-intro/0.1.1/worksheet.pdf`);
+    });
+});
+
+describe('standardPageText', () => {
+    test('title, goal, the name of the work and the student materials', () => {
+        const a = readJson('jhs-tech-d2-chat-01-intro/assignment.json');
+        const text = standardPageText(a, { baseUrl: BASE, messages: MESSAGES });
+        expect(text.split('\n')).toEqual([
+            '双方向性のあるコンテンツとスモウルビー',
+            `*めあて*: ${a.goal}`,
+            '作品の名前: 【01_れんしゅう】',
+            '資料:',
+            `・ワークシート ${BASE}jhs-tech-d2-chat-01-intro/0.1.1/worksheet.pdf`,
+        ]);
+        // 先生用の資料は生徒にも返る課題の内容に入れない。
+        expect(text).not.toContain('worksheet-teacher.pdf');
+    });
+
+    test('no line for the work when nothing is submitted', () => {
+        const a = readJson('es-pg-kyou-kara-programmer-01-first-step/assignment.json');
+        const text = standardPageText(a, { baseUrl: BASE, messages: MESSAGES });
+        expect(text).not.toContain('作品の名前');
+        expect(text).toContain('・スモウルビーの地図 ');
+        expect(text).not.toContain('script.pdf');
+    });
+
+    test('fits the 500 characters of a page by shortening the goal', () => {
+        const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), goal: 'あ'.repeat(600) };
+        const text = standardPageText(a, { baseUrl: BASE, messages: MESSAGES });
+        expect(text.length).toBeLessThanOrEqual(500);
+        expect(text).toContain('…');
+        expect(text).toContain('worksheet.pdf');
+    });
+});
+
+describe('standardAssignmentContent', () => {
+    test('name, one page, the lesson and where it came from', () => {
+        const a = readJson('jhs-tech-d2-chat-02-input-output/assignment.json');
+        const content = standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES });
+        expect(content.assignmentName).toBe(a.title);
+        expect(content.pages).toHaveLength(1);
+        expect(content.pages[0].text).toContain(a.goal);
+        expect(content.lesson.courseId).toBe('chat-wo-tsukurou');
+        expect(content.standardSource).toEqual({ id: a.id, version: a.version });
+        expect(content.starterUrl).toBeNull();
+    });
+
+    test('a starter of the standard assignment is the starter of the assignment', () => {
+        const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), starter: 'starter.sb3' };
+        const content = standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES });
+        expect(content.starterUrl).toBe(`${BASE}jhs-tech-d2-chat-01-intro/0.1.1/starter.sb3`);
+    });
+
+    test('a long title is cut to the 50 characters of an assignment name', () => {
+        const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), title: 'あ'.repeat(60) };
+        expect(standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES }).assignmentName).toHaveLength(50);
+    });
+});
+
+describe('topics and marks', () => {
+    test('the topic of a series is its title, at most 50 characters', () => {
+        expect(standardTopicName({ title: '双方向性' })).toBe('双方向性');
+        expect(standardTopicName({ title: 'あ'.repeat(60) })).toHaveLength(MAX_TOPIC_NAME_LENGTH);
+    });
+
+    test('the number of the standard assignment of an assignment', () => {
+        expect(standardNumberOf({ id: 'jhs-tech-d2-chat-03-message', version: '0.1.1' }, INDEX)).toBe(3);
+        // index.json がまだ無いときは ID の番号の部分から。
+        expect(standardNumberOf({ id: 'jhs-tech-d2-chat-03-message', version: '0.1.1' }, null)).toBe(3);
+        expect(standardNumberOf(null, INDEX)).toBeNull();
+        expect(standardNumberOf({ id: 'weird', version: '1.0.0' }, null)).toBeNull();
+    });
+
+    test('a topic section is from the standard assignments when all of its assignments are', () => {
+        const std = { standardSource: { id: 'a-01-x', version: '1.0.0' } };
+        expect(isStandardTopicSection({ topic: 't', classrooms: [std, std] })).toBe(true);
+        expect(isStandardTopicSection({ topic: 't', classrooms: [std, {}] })).toBe(false);
+        expect(isStandardTopicSection({ topic: null, classrooms: [std] })).toBe(false);
+        expect(isStandardTopicSection({ topic: 't', classrooms: [] })).toBe(false);
+    });
+});
