@@ -1062,6 +1062,7 @@ const TeacherAssignmentBoard = ({
     onUpdateAssignmentMeta,
     onUpdateGroup,
     onUpdateGroupTopics,
+    rowMemory,
     shared,
 }) => {
     const intl = useIntl();
@@ -1245,10 +1246,29 @@ const TeacherAssignmentBoard = ({
     // Accordion (B7): one open row at a time. Its counts and description are
     // loaded when it opens (not with the list) and kept for this board.
     // The ✕ of the assignment detail comes back with that assignment's row open (#2089).
-    const [openId, setOpenId] = useState(
-        initialOpenId && classrooms.some((c) => c.classroomId === initialOpenId) ? initialOpenId : null,
+    // Hiding class management (Esc,「← エディタに戻る」) unmounts the board, so the open row
+    // and the counts already read are also kept in the container's `rowMemory` and read back
+    // when it is shown again (#3254). Only for a hide: leaving the board while it is shown (an
+    // assignment, the class list) forgets them, and so does another class.
+    const kept = rowMemory && rowMemory.rows && rowMemory.rows.groupId === group.groupId ? rowMemory.rows : null;
+    const hasRow = (id) => !!id && classrooms.some((c) => c.classroomId === id);
+    const [openId, setOpenId] = useState(() => {
+        if (hasRow(initialOpenId)) return initialOpenId;
+        return kept && hasRow(kept.openId) ? kept.openId : null;
+    });
+    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    const [summaries, setSummaries] = useState(() =>
+        kept ? Object.fromEntries(Object.entries(kept.summaries).filter(([, v]) => !v.loading)) : {},
     );
-    const [summaries, setSummaries] = useState({});
+    useEffect(() => {
+        if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
+    }, [rowMemory, group.groupId, openId, summaries]);
+    useEffect(
+        () => () => {
+            if (rowMemory && !rowMemory.hidden) rowMemory.rows = null;
+        },
+        [rowMemory],
+    );
     const summariesRef = useRef(summaries);
     summariesRef.current = summaries;
     // Load a row's summary once (the opened row and the stream card share it), but retry
@@ -2024,6 +2044,11 @@ TeacherAssignmentBoard.propTypes = {
     onShowClassList: PropTypes.func.isRequired,
     /** ［採点］のタブ。このクラスの採点の画面を開く。 */
     onShowGrading: PropTypes.func,
+    /**
+     * The open row and the counts read, kept by the container while class management is
+     * hidden (#3254): `hidden` is set by the container before the screen unmounts.
+     */
+    rowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
     onTabChange: PropTypes.func,

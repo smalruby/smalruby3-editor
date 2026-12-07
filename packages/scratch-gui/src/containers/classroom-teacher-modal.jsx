@@ -420,6 +420,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const focusMemoryRef = useRef(null);
     // The class's tab, kept while the screen is hidden (#3232).
     const boardTabMemoryRef = useRef(null);
+    // The open row of［授業］and the counts read, kept while the screen is hidden (#3254).
+    // `hidden` is set below before the screen unmounts, so the board keeps them only for a hide.
+    const boardRowMemory = useRef({ hidden: false, rows: null }).current;
     const teacherForCloseRef = useRef(teacher);
     teacherForCloseRef.current = teacher;
     const handleClose = useCallback(() => {
@@ -562,10 +565,12 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         shared: teacher.shared,
         notificationsCenter: guardedNotificationsCenter,
     };
+    boardRowMemory.hidden = !visible;
     if (!visible) return null;
     return (
         <ClassroomTeacherModalComponent
             containerProps={teacherContainerProps}
+            boardRowMemory={boardRowMemory}
             boardTabMemoryRef={boardTabMemoryRef}
             focusMemoryRef={focusMemoryRef}
             navPending={!!classroomState.teacherNavTarget}

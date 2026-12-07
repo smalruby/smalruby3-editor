@@ -63,7 +63,14 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     (groups || []).find((g) => g.status !== 'archived') ||
     null;
 
-const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryRef, navPending, onClose }) => {
+const ClassroomTeacherModal = ({
+    boardRowMemory,
+    boardTabMemoryRef,
+    containerProps,
+    focusMemoryRef,
+    navPending,
+    onClose,
+}) => {
     const intl = useIntl();
     const {
         phase,
@@ -651,6 +658,7 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        rowMemory={boardRowMemory}
                     />
                 </div>
             );
@@ -742,6 +750,8 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
 };
 
 ClassroomTeacherModal.propTypes = {
+    // The open row of［授業］and its counts, kept by the container while hidden (#3254).
+    boardRowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).
     boardTabMemoryRef: PropTypes.shape({ current: PropTypes.object }),
     containerProps: PropTypes.object.isRequired,

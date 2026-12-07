@@ -998,3 +998,89 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
         expect(handleDismissImported).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
+    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+
+    test('hiding and showing again opens the same row, with the counts already read', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = defaultProps();
+        props.classrooms = [classroom(), classroom({ classroomId: 'c2', assignmentName: '課題2' })];
+        props.onLoadAssignmentSummary = jest.fn().mockResolvedValue(summary);
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c2');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3'));
+
+        // Hiding: the container marks the memory hidden, then the screen unmounts.
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+
+        expect(byTestId('classroom-board-row-toggle-c2').getAttribute('aria-expanded')).toBe('true');
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+
+    test('a closed row stays closed after a hide', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('leaving the board while shown (an assignment, the class list) forgets the row', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        first.unmount();
+        expect(rowMemory.rows).toBe(null);
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('another class does not open the row kept for the first one', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({
+            ...props,
+            group: { groupId: 'g2', name: '情報', year: 2026, topics: [] },
+            classrooms: [classroom({ groupId: 'g2' })],
+            initialTab: 'classwork',
+            rowMemory,
+        });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('the open-once row from the stream is not opened again by a hide and show', () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const onInitialOpenUsed = jest.fn();
+        const first = renderStream({ ...props, initialTab: 'classwork', initialOpenId: 'c1', onInitialOpenUsed, rowMemory });
+        expect(onInitialOpenUsed).toHaveBeenCalledTimes(1);
+        // The teacher closes it, then hides and shows again: it stays closed.
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+});
