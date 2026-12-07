@@ -99,6 +99,18 @@ describe('TeacherShareStep keeps the entered values across a hide (#3235)', () =
         expect(byTestId('shared-form-consent')).toBeChecked();
     });
 
+    test('a name the teacher cleared is not refilled from the own posts after a hide', () => {
+        const draft = new Map();
+        const first = renderStep({ draft });
+        fireEvent.click(byTestId('classroom-share-mode-public'));
+        fireEvent.change(byTestId('shared-form-author-name'), { target: { value: 'るびお' } });
+        fireEvent.change(byTestId('shared-form-author-name'), { target: { value: '' } });
+        first.unmount();
+        // The own posts arrive while class management is hidden.
+        renderStep({ draft, previousProfile: { authorName: '前の投稿', authorAffiliation: '松江市' } });
+        expect(byTestId('shared-form-author-name').value).toBe('');
+    });
+
     test('a new draft (another share) starts from the defaults', () => {
         const first = renderStep({ draft: new Map() });
         fireEvent.click(byTestId('classroom-share-mode-public'));

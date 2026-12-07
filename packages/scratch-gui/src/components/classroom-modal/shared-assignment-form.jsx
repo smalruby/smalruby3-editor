@@ -149,7 +149,8 @@ const SharedAssignmentForm = ({
         setAuthorAffiliation((aff) => aff || previousAffiliation);
     }, [previousName, previousAffiliation, authorName]);
     const [consent, setConsent] = useKeptState(draft, 'consent', false);
-    // 「詳しい設定」はいつも閉じて始める（#3013）。必須の表示名は畳む側の外にある。
+    // 「詳しい設定」は新しい下書きでは閉じて始める（#3013）。隠して戻したときは開閉も残す（#3235）。
+    // 必須の表示名は畳む側の外にある。
     const [advancedOpen, setAdvancedOpen] = useKeptState(draft, 'advancedOpen', false);
 
     const handleTitleChange = useCallback((e) => setTitle(e.target.value), []);
