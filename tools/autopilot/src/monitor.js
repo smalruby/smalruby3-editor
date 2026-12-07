@@ -597,12 +597,19 @@ ${TOKEN_META_EMPTY}
   .menu .prios button { flex: 1; justify-content: center; border: 1px solid var(--ap-line-strong); padding: 2px 0; font-size: var(--ap-font-xs);
                         font-family: var(--ap-font-mono); }
   .menu .prios button[aria-checked="true"] { background: var(--ap-ink); color: var(--ap-surface); border-color: var(--ap-ink); }
-  #toasts { position: fixed; z-index: 70; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-            display: flex; flex-direction: column; gap: 6px; align-items: center; max-width: calc(100% - 32px); }
+  /* 置き場は左右 16px まで広げ、トーストを下の中央に並べる（design-system.md 11 節・#3031）。left: 50% で置くと、
+     使える幅が画面の半分になり、狭い幅で文が 1〜3 文字ずつ折り返した。置き場の空いたところは下の画面を押せるようにする */
+  #toasts { position: fixed; z-index: 70; left: 16px; right: 16px; bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+            display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+  /* 幅の上限は画面の半分か 560px の大きいほう（置き場の幅まで）。1120px 以上は left: 50% のときと同じ幅になる */
   .toast { background: var(--ap-ink); color: var(--ap-surface); padding: 8px 16px; border-radius: var(--ap-radius-md); font-size: var(--ap-font-sm);
-           display: flex; align-items: center; gap: 10px; }
+           display: flex; align-items: center; gap: 10px; max-width: min(100%, max(50vw, 560px)); pointer-events: auto; }
   .toast.err { background: var(--ap-stop); color: var(--ap-on-solid); }
   .toast .tx-close { border: 0; background: transparent; color: inherit; padding: 0 2px; font-size: var(--ap-font-sm); cursor: pointer; }
+  /* 狭い幅（スマホ・tmux の横のペイン）: 左右 8px まで広げ、文とボタンが並ばなければボタンを下の行に回す */
+  @media (max-width: 599px) { #toasts { left: 8px; right: 8px; }
+    .toast { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
+    .toast > span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; } }
   /* ---- 操作の 4 つの状態（design-system.md 11 節・#2874）: 押した直後に回る印、成功で地を一瞬光らせる ---- */
   button.op-busy { position: relative; cursor: progress; color: transparent !important; }
   button.op-busy > * { visibility: hidden; }
