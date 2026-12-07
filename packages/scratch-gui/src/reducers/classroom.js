@@ -166,7 +166,8 @@ const initialState = {
     modalVisible: false,
     teacherModalVisible: false,
     // Class management was opened and is kept (hidden) until a logout (#1990):
-    // the teacher menu then offers「クラス管理に戻る」(#3220).
+    // ClassroomTeacherModalHost keeps it mounted, and the teacher menu then
+    // offers「クラス管理に戻る」(#3220).
     teacherModalOpened: false,
     role: storedSession ? 'student' : null,
     classroomId: storedSession?.classroomId || null,
@@ -421,7 +422,7 @@ const reducer = (state, action) => {
                 teacherOpenedWork: null,
                 teacherHasUnsavedWork: false,
                 teacherLogoutCount: state.teacherLogoutCount + 1,
-                // Hidden screens are dropped (ClassroomTeacherModalHost); a shown one stays.
+                // A hidden screen is dropped (ClassroomTeacherModalHost unmounts it); a shown one stays.
                 teacherModalOpened: state.teacherModalVisible,
             };
         case SET_TEACHER_HAS_UNSAVED_WORK:
