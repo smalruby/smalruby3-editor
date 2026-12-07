@@ -911,7 +911,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | 2 | `mbit-l1-draw` | 好きな絵をかこう: マス目に好きな絵をかいて LED に出す（クイズ: LED のマスはいくつ？） | 「[模様] を表示する」が、ハートと違い 1 マスでも光る模様で動いた |
 | 3 | `mbit-l1-pedometer` | ふって万歩計: ふるたびに変数「歩数」を 1 ふやして LED に出す。旗で 0 にもどす（クイズ: ふったことを感じとった部品は？） | 「ゆさぶられたとき」などジェスチャーのハットの 1 回の実行で、「歩数」を変えると表示（`together`）＋ 変数「歩数」（ja-Hira `ほすう`・en `steps`）が 3 以上 |
 | 4（発展） | `mbit-l1-dice` | ふってサイコロ: ふったら 1〜6 のどれかを LED に出す | ジェスチャーのハットの 1 回の実行で、「1 から 6 までの乱数」と表示（`together`） |
-| 5（発展） | `mbit-l1-tilt` | かたむけてネコを動かそう: 左にかたむけると左へ、右にかたむけると右へ | 旗のスクリプトの 1 回の実行で、`control_forever`・傾きのブロック（`isTilted` / `getTiltAngle` / `getRoll`）・x を負の数で変える・正の数で変える |
+| 5（発展） | `mbit-l1-tilt` | かたむけてネコを動かそう: 左にかたむけると左へ、右にかたむけると右へ | 次のどちらか（`anyOf`）: 旗のスクリプトの 1 回の実行で、`control_forever`・傾きのブロック（`isTilted` / `getTiltAngle` / `getRoll`）・x を負の数で変える・正の数で変える ／ 左に傾いたときのハット（「[左] に傾いたとき」か「[左に傾いた] とき」）で x を負の数で変え、右に傾いたときのハットで x を正の数で変える |
 
 このあと書籍の第 6 章で、micro:bit をふるとネコが進み、オニに見つかるとおわる「だるまさんが転んだ」を作れる
 （関連する教材の紹介の 1 文。コースの `materials` の `kirakira-ruby-ch6`）。指導案は `assignments/src/es-lesson-plan/science6-microbit.html`。
@@ -1063,6 +1063,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
 | `sensorRead` | アーテックロボの拡張機能がセンサーの値を読んだ | `port`, `sensor`, `value` |
+| `anyOf` | `options` のどれか 1 つを満たした。`options` は goal（条件の配列）の配列で、1 つの案の中は全部を満たす。作り方が何通りもあり、案ごとに条件の組がちがうときに使う（例: かたむけてネコを動かす） | `options`（必須） |
 
 `tab` と `partQuiz` は VM ではなく**エディタの画面の状態**を見る。見張り（`attachGoalMonitor`）に `getUi`（`{activeTab, partQuizSolved}` を
 返す関数。じゅんびチェックの `readinessAnswered` も入る）を渡し、`containers/lesson-goal-watcher.jsx` がタブ・クイズの答えが変わったら `refresh()` で判定を予約する。
@@ -1080,6 +1081,9 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
   合わない。メッシュの合図に `'other'` は使えない。`'remote'` はレッスン 5 で使う）。
   省くとどのハットから始まったスクリプトでもよい。コードエリアでスクリプトをクリックして動かしたものは
   数えない（きっかけが違う）。
+  `fields` はハットのフィールドの条件（フィールド名 → 値の条件。例: `{DIRECTION: 'LEFT'}` = 「[左] に傾いたとき」）。そのフィールドの
+  無いハットは合わない。`trigger` は、どれでもよい trigger の配列にも書ける（例: `[{hat: 'microbitMore_whenTilted', fields: {DIRECTION: 'LEFT'}},
+  {hat: 'microbitMore_whenGesture', fields: {GESTURE: 'TILT_LEFT'}}]` = 「[左] に傾いたとき」と「[左に傾いた] とき」のどちらで始まってもよい）。
   `click` は、ブロックを**押して**動かしたものを数える: `'palette'` = パレットで（置かずに）押した、`'codeArea'` = コードエリアで
   押した、`'any'` = どちらでもよく、ハットから始まった実行も数える。パレットで押したかは、スレッドの先頭のブロックがスプライトの
   ブロックに無く `runtime.flyoutBlocks` にあることで分ける（`goal-monitor.js` の `describeThread`）。

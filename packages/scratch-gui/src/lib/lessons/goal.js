@@ -21,6 +21,8 @@
 //             いたセンサーの値も見る（「暗いときに LED をオンにした」。配列なら、どれか 1 つに合えばよい）。
 //             実機でも練習用の基板でも同じ記録（#2193）
 //   sensorRead  拡張機能（Studuino）がセンサーの値を読んだ（どのセンサーか・いくつだったか）
+//   anyOf     `options`（goal の配列）のどれか 1 つを満たした（作り方が何通りもあるとき。例: 「ずっと」＋「もし」でも、
+//             傾いたときのハットでもよい・#2852）
 //
 // プログラムの形は見ない（ブロックの並びや個数は条件にしない）。
 
@@ -39,6 +41,7 @@ export const CONDITION_TYPES = Object.freeze([
     'readinessCheck',
     'boardCommand',
     'sensorRead',
+    'anyOf',
 ]);
 
 /** `boardCommand` の `kind`（scratch-vm の scratch3_smalrubot_s1/command-log.js の記録の種類）。 */
@@ -297,10 +300,17 @@ const clickMatches = (click, run) => {
     return false;
 };
 
+// ハットのフィールドの条件（フィールド名 → matcher。例: `{DIRECTION: 'LEFT'}`）。そのフィールドの無いハットは合わない
+const fieldsMatch = (matchers, fields) =>
+    Object.entries(matchers).every(([name, matcher]) => !isUnset(fields[name]) && matchValue(matcher, fields[name]));
+
+// trigger は 1 つか、どれでもよい trigger の配列（「[左] に傾いたとき」と「[左に傾いた] とき」のどちらでもよい、など）
 const triggerMatches = (trigger, run) => {
+    if (Array.isArray(trigger)) return trigger.some((one) => triggerMatches(one, run));
     if (!clickMatches(trigger ? trigger.click : null, run)) return false;
     if (!trigger) return true;
     if (trigger.hat && run.trigger.hat !== trigger.hat) return false;
+    if (trigger.fields && !fieldsMatch(trigger.fields, run.trigger.fields)) return false;
     if (!isUnset(trigger.key) && !sameKey(run.trigger.fields.KEY_OPTION, trigger.key)) return false;
     if (!isUnset(trigger.message)) {
         // 名前の配列なら、どれか 1 つに合えばよい（ペアのどちらの役の名前・どの locale の名前でも通す）
@@ -614,6 +624,8 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateBoardCommand(condition, facts);
         case 'sensorRead':
             return evaluateSensorRead(condition, facts);
+        case 'anyOf':
+            return condition.options.some((option) => evaluateGoal(option, facts, snapshot).satisfied);
         default:
             return false;
     }
@@ -642,11 +654,29 @@ const isMatcher = (value) =>
             ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'includes', 'matches'].includes(key),
         ));
 
-// uses / said の `trigger` の形
+// uses / said の `trigger` の形（1 つか、どれでもよい trigger の配列）
 const validateTrigger = (trigger, at) => {
     if (isUnset(trigger)) return [];
+    if (Array.isArray(trigger)) {
+        if (trigger.length === 0) return [`${at}: trigger must be an object or a non-empty array of objects`];
+        // 配列の中の null は、判定ではどの実行にも合ってしまうので通さない
+        return trigger.flatMap((one, i) =>
+            Array.isArray(one) || isUnset(one)
+                ? [`${at}.trigger[${i}]: trigger must be an object`]
+                : validateTrigger(one, `${at}.trigger[${i}]`),
+        );
+    }
     if (typeof trigger !== 'object') return [`${at}: trigger must be an object`];
     const errors = [];
+    if (!isUnset(trigger.fields)) {
+        if (typeof trigger.fields !== 'object' || Array.isArray(trigger.fields)) {
+            errors.push(`${at}: trigger.fields must be an object of matchers`);
+        } else {
+            Object.entries(trigger.fields).forEach(([name, matcher]) => {
+                if (!isMatcher(matcher)) errors.push(`${at}: trigger.fields.${name}: invalid matcher`);
+            });
+        }
+    }
     if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
         errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
     }
@@ -674,16 +704,14 @@ const validateSensorSpec = (spec, at) => {
     return errors;
 };
 
-/**
- * goal の形を確かめる（courses.js に入れる前のテスト用）。
- * @param {*} goal - goal。
- * @returns {Array<string>} 問題の説明（空なら正しい）。
- */
-export const validateGoal = (goal) => {
+// goal（条件の配列）の形を確かめる。`path` は問題の説明の頭（いちばん外は 'goal'、anyOf の中は 'goal[0].options[1]'）
+const validateConditions = (goal, path) => {
     const errors = [];
-    if (!Array.isArray(goal) || goal.length === 0) return ['goal must be a non-empty array of conditions'];
+    if (!Array.isArray(goal) || goal.length === 0) {
+        return [`${path === 'goal' ? '' : `${path}: `}goal must be a non-empty array of conditions`];
+    }
     goal.forEach((condition, index) => {
-        const at = `goal[${index}]`;
+        const at = `${path}[${index}]`;
         if (!condition || typeof condition !== 'object' || !CONDITION_TYPES.includes(condition.type)) {
             errors.push(`${at}: type must be one of ${CONDITION_TYPES.join(', ')}`);
             return;
@@ -858,9 +886,25 @@ export const validateGoal = (goal) => {
             case 'sensorRead':
                 errors.push(...validateSensorSpec(condition, at));
                 break;
+            case 'anyOf':
+                if (!Array.isArray(condition.options) || condition.options.length === 0) {
+                    errors.push(`${at}: anyOf.options must be a non-empty array of goals`);
+                    break;
+                }
+                condition.options.forEach((option, i) => {
+                    errors.push(...validateConditions(option, `${at}.options[${i}]`));
+                });
+                break;
             default:
                 break;
         }
     });
     return errors;
 };
+
+/**
+ * goal の形を確かめる（courses.js に入れる前のテスト用）。
+ * @param {*} goal - goal。
+ * @returns {Array<string>} 問題の説明（空なら正しい）。
+ */
+export const validateGoal = (goal) => validateConditions(goal, 'goal');

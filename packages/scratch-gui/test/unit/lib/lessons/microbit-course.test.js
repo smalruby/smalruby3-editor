@@ -211,4 +211,44 @@ describe('the goals of the course "マイクロビットで万歩計をつくろ
             ]),
         ).toBe(false);
     });
+
+    // 「[左] に傾いたとき」「[左に傾いた] とき」のハットで作っても、左右に動けば「できた」（#2852）
+    test('5 かたむける: the tilt hats that change x both ways also count', () => {
+        const hatRun = (facts, hat, fields, dx) => {
+            const r = startRun(facts, { trigger: { hat, fields }, targetId: 'cat' });
+            recordExecution(facts, r, 'motion_changexby', { DX: dx });
+        };
+        const tiltHat = (facts, direction, dx) => hatRun(facts, mbit('whenTilted'), { DIRECTION: direction }, dx);
+        const gestureHat = (facts, name, dx) => hatRun(facts, SHAKE, { GESTURE: name }, dx);
+        const goalOf = (facts) => evaluateGoal(challenge('mbit-l1-tilt').goal, facts, { variables: [] }).satisfied;
+
+        const tilts = createFacts();
+        tiltHat(tilts, 'LEFT', -10);
+        expect(goalOf(tilts)).toBe(false);
+        tiltHat(tilts, 'RIGHT', 10);
+        expect(goalOf(tilts)).toBe(true);
+
+        const gestures = createFacts();
+        gestureHat(gestures, 'TILT_LEFT', -10);
+        gestureHat(gestures, 'TILT_RIGHT', 10);
+        expect(goalOf(gestures)).toBe(true);
+
+        // 片方をジェスチャーのハットで作ってもよい
+        const mixed = createFacts();
+        tiltHat(mixed, 'LEFT', -10);
+        gestureHat(mixed, 'TILT_RIGHT', 10);
+        expect(goalOf(mixed)).toBe(true);
+
+        // 傾きでないハット・向きの違うハットでは動かしたことにしない
+        const others = createFacts();
+        gestureHat(others, 'SHAKE', -10);
+        tiltHat(others, 'FRONT', 10);
+        tiltHat(others, 'ANY', 10);
+        expect(goalOf(others)).toBe(false);
+        // 右に傾いたのに x を減らしても、左へ動かしたことにしない
+        const reversed = createFacts();
+        tiltHat(reversed, 'RIGHT', -10);
+        tiltHat(reversed, 'LEFT', 10);
+        expect(goalOf(reversed)).toBe(false);
+    });
 });
