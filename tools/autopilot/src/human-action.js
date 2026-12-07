@@ -47,7 +47,9 @@ function developMergeWindow(nowMs) {
  * close-epic（topic → develop の PR はマージ済みなのに開いたままの EPIC を閉じる・#2544）/ null（ボタンなし）。
  * @param {object} it board item（GET /board の items に humanWait の delegate を重ねたもの）
  * @param {object} [ctx] { kids: object[]（親がこの item の board item）, running: number[], questions: number[], repoUrl: string,
- *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。マージの時間の外を確かめに出す） }
+ *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。マージの時間の外を確かめに出す）,
+ *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
+ *   path: number[]（たどってきた EPIC の番号。内部用） }
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl? }
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
@@ -205,9 +207,13 @@ function humanAction(it, ctx) {
         }
         // 入れ子の EPIC の子（#3179）: その子の行が人間の番（リリース確認・質問など）なら、親の行でもそれを示す。
         // 同じ人間の番を 2 回出さないよう、親の行は idle のまま（人間の番は入れ子の EPIC の行で扱う）。
-        // 入れ子の EPIC の子の子はここに無いので、その子の行と同じ材料（running・questions）だけで判定する
+        // 入れ子の EPIC の人間の番は、その子（孫）から決まることがある（任せる前・途中の相談）。その行と同じになるよう、
+        // 子の一覧（kidsOf）があれば孫も渡す。sub-issue は木なので巡回しないが、念のため通った EPIC は渡さない
+        const kidsOf = c.kidsOf || {};
+        const path = (c.path || []).concat([it.issue]);
         const nested = kids.filter((k) => k.kind === 'EPIC')
-            .map((k) => ({ k, a: humanAction(k, { running, questions, repoUrl: repo }) }));
+            .map((k) => ({ k, a: humanAction(k, path.indexOf(k.issue) >= 0 ? { running, questions, repoUrl: repo }
+                : { kids: kidsOf[k.issue] || [], kidsOf, path, running, questions, repoUrl: repo }) }));
         const nestedWhat = (a) => (a.epicPhase === 'final-check' ? 'リリース確認'
             : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? 'ゴーサイン' : a.kind === 'decompose' ? '分解の判断' : '確認');
         const nestedHuman = nested.filter((x) => x.a && x.a.kind !== 'idle').sort((a, b) => a.k.issue - b.k.issue)
@@ -334,7 +340,7 @@ function forYouModel(board, opts) {
     for (const it of source) {
         if (asked.indexOf(it.issue) >= 0) continue;
         const a = humanAction(it, {
-            kids: kidsOf[it.issue] || [], running, questions: asked, repoUrl: o.repoUrl, decisions: decisionsOf[it.issue] || 0, now: o.now,
+            kids: kidsOf[it.issue] || [], kidsOf, running, questions: asked, repoUrl: o.repoUrl, decisions: decisionsOf[it.issue] || 0, now: o.now,
         });
         if (!a) continue;
         rows.push(Object.assign({

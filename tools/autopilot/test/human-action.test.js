@@ -612,3 +612,38 @@ test('humanAction: topic があると分かるときだけ「topic に自動で�
     const viaKid = kid(11, 9, { status: 'Review', prs: [{ number: 71, state: 'OPEN', base: 'topic/x-9' }] });
     assert.match(humanAction(epic([]), { kids: [viaKid], repoUrl: REPO }).state, /topic に自動でマージ/);
 });
+
+test('humanAction: 入れ子の EPIC の人間の番が孫から決まるときも（kidsOf）、親の行で示す（#3179）', () => {
+    const epic = { issue: 1931, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 15, completed: 14 } };
+    // 入れ子の EPIC #2011 の子 #3001 がゴーサイン待ち（任せる前）。#2011 の行は「ゴーサイン」になる
+    const nested = kid(2011, 1931, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', hitl: true,
+        subIssues: { total: 2, completed: 0 } });
+    const grandkids = [kid(3001, 2011, { status: 'Sprint Backlog', hitl: true }), kid(3002, 2011, { status: 'Sprint Backlog', hitl: true })];
+    const kidsOf = { 1931: [nested], 2011: grandkids };
+    assert.strictEqual(humanAction(nested, { kids: grandkids, kidsOf, repoUrl: REPO }).kind, 'go');
+    const r = humanAction(epic, { kids: [nested], kidsOf, repoUrl: REPO });
+    assert.deepStrictEqual([r.kind, r.epicPhase], ['idle', 'autonomous']);
+    assert.match(r.state, /#2011（入れ子の EPIC）のゴーサイン/);
+    assert.doesNotMatch(r.state, /AI が進めています/);
+});
+
+test('forYouModel: 入れ子の EPIC の孫も渡し、親の EPIC の行が入れ子の EPIC のゴーサインを示す（#3179）', () => {
+    const items = [
+        { issue: 1931, title: 'EPIC: parent', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
+            hitl: true, subIssues: { total: 15, completed: 14 } },
+        kid(2011, 1931, { title: 'EPIC: nested', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed',
+            hitl: true, subIssues: { total: 1, completed: 0 } }),
+        kid(3001, 2011, { status: 'Sprint Backlog', hitl: true }),
+    ];
+    const humanWait = [{ issue: 1931, delegate: { ok: false, code: 'tracker' } }, { issue: 2011, delegate: { ok: false, code: 'tracker' } },
+        { issue: 3001, delegate: { ok: true } }];
+    const m = forYouModel({ items, humanWait }, { repoUrl: REPO });
+    const rows = allRows(m);
+    const nestedRow = rows.find((w) => w.issue === 2011);
+    assert.strictEqual(nestedRow.kind, 'go');
+    const parentRow = rows.find((w) => w.issue === 1931);
+    assert.strictEqual(parentRow.kind, 'idle');
+    assert.match(parentRow.state, /#2011（入れ子の EPIC）のゴーサイン/);
+    assert.doesNotMatch(parentRow.state, /AI が進めています/);
+});

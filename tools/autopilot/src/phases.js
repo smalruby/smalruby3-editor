@@ -2659,6 +2659,9 @@ function normalizeBoardEnrichment(node) {
             // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
             // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
             mergeable: n.mergeable || null,
+            // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
+            branch: n.headRefName || null,
+            base: n.baseRefName || null,
         })),
     };
 }
