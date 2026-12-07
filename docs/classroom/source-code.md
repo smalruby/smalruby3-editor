@@ -295,7 +295,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 
 | ファイル | 責務 |
 |---------|------|
-| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信）。隠すとき（Esc・「← エディタに戻る」）にフォーカスの場所を覚え、「クラス管理に戻る」で戻す |
+| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信）。隠すとき（Esc・「← エディタに戻る」）にフォーカスの場所とクラスのタブ（［ストリーム］［授業］）を覚え、「クラス管理に戻る」で戻す。画面は隠すとアンマウントされるので、どちらもコンテナ（`containers/classroom-teacher-modal.jsx`）の ref に置く |
 | `use-escape-to-hide.js` | Esc でクラス管理を隠す唯一の受け口（window のキャプチャの段で受けて止める。変換中・送っている間のダイアログでは隠さない）。メニュー・ダイアログの部品は Esc を扱わない（#3220） |
 | `teacher-login-phase.jsx` | ログイン画面（Google / Microsoft ボタン + カルーセル。カルーセルの部品は `src/components/carousel/carousel.jsx`、画像 `carousel-*.png` は `tools/playwright-verify/capture-classroom-login-carousel.mjs` が作る） |
 | `teacher-google-courses-phase.jsx` | Google Classroom コースインポート画面 |
