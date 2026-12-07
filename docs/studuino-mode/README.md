@@ -322,7 +322,7 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
   （ロボットカーの配線）の部品のブロックだけを出す（ブザー・温度センサー・ボタンは出ない）。
   Studuino モードのパレットは拡張機能のカテゴリを出さず、アーテックロボのカテゴリ（先頭の［入出力の設定］ボタンの下）に、
   **割り当てた部品のブロックだけ**を、その部品の最初のポートを選んだ形で並べる（予約したサーボモーターを動かすブロックはポートを持たないので、そのまま並べる）。
-- パレットに並べるときの値: DC モーターの速さ 100（%）、サーボモーター 90 度、ブザー 440 Hz、
+- パレットに並べるときの値: DC モーターの速さ 50（%。下の「DC モーターの既定の速さ」）、サーボモーター 90 度、ブザー 440 Hz、
   向き = 正転、止め方 = ブレーキ、LED = オン、秒 = 1。
 - **ブラウザで動かすと、Studuino モードの練習用の基板が動く**（S16。下の「練習用の基板で試す」）。緑の旗はブラウザで試すだけで、書きこみは旗の右のボタン（下の「緑の旗と停止」）。
   通常モードでは、実機をつないでいるときはつないだ実機が、つないでいないときは通常の練習用の基板が動く（下）。
@@ -353,6 +353,17 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 | タッチセンサー・ボタン | `get_touch_sensor_value`（!61。0 = 押した）。ボタンもライブラリの読み方が同じなので、このコマンドで読む |
 | ブザー・温度センサー | **ファームウェアにコマンドが無い**ので、つないだ実機では何もしない（温度センサーは 0）。書きこめば動く |
 
+- **DC モーターの既定の速さは 50%**: 速さを決めずに向きだけを決めたときの速さは、スモウルビーが 50% に決める
+  （速すぎると困るため。通常モードのはじめの速さと同じ）。値は 1 か所の定数
+  （`dc-motor-speed.js` の `DEFAULT_DC_MOTOR_SPEED`）にし、次の全部が同じものを使う。
+  - 通常のブロックの速さのはじめの値（実機・通常の練習用の基板）と、「DC モーターの速度を (%) にする」の既定の値。
+  - 部品のブロックの「速さを (%) にする」の既定の値と、Ruby の `speed=` の既定。
+  - Studuino モードの練習用の基板の DC モーターのはじめの速さ。
+  - つないだ実機の部品のブロック: 速さは通常のブロック（左 = M1・右 = M2）と共有し、向きを送る前にいまの速さを送る
+    （通常のブロックと同じ）。速さを決めずに向きだけを送れば 50%（128）で回り、通常の練習用の基板と同じ速さになる。
+  - **書きこむプログラム**: 構文木の `main` の初めに、割り当てた DC モーターのポートごとに
+    `dc_motor_speed`（128 = 50%）を足す（`dcMotorSpeedPrelude`）。Studuino のライブラリの初めの値に任せず、
+    向きだけを決めても練習用の基板と同じく回るようにして、誤解がないようにする。足すのは GUI で、Lambda は変えない。
 - **速さの単位は %**: 部品のブロックの速さ（ブロック・Ruby・練習用の基板）は、通常のブロック（「左のDCモーターの速度を
   (n) (%) にする」）と同じ 0〜100 %。アーテックロボの拡張機能と同じ単位にそろえ、同じ作品の中で 2 つの単位が混ざらないようにする。
   ライブラリの DCMotorPower（0〜255）に変えるのは、実機へ送るとき（`speedToPower`）と構文木を作るとき（`percentToPower`）だけで、
@@ -1200,6 +1211,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/containers/studuino-mode-switch-dialog.jsx` / `components/studuino-mode-switch-dialog/` — 切り替えられないときのダイアログ
 - `packages/scratch-gui/src/containers/studuino-japanese-guard.jsx` — 日本語モードと重なったら知らせて日本語モードをやめる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-blocks.js` — 部品のブロックの定義（`getInfo` に足す・`hideFromPalette`）、ポートの動的メニュー、パレットに並べるブロックの選び方（`paletteBlocks`）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/dc-motor-speed.js` — DC モーターの速さの決まり（既定の速さ 50%・% の範囲・0〜255 への変換 `speedToPower`）。通常モードと Studuino モード、GUI の構文木と Ruby が共有する
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-mode-practice.js` — Studuino モードの練習用の基板（状態・値の範囲・予約）と、部品のブロックの実行（相手の基板に依らない `PART_HANDLERS` と、練習用の基板を動かす `PRACTICE_HANDLERS`）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-parts-device.js` — 通常モードでつないだ実機を部品のブロックで動かす（ファームウェアのコマンドに変える・M4）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/firmware-ports.js` — ファームウェアのピンの番号と DC モーターの回し方の値（通常のブロックと部品のブロックで共有）

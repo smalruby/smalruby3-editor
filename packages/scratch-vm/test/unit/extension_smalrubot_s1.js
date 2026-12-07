@@ -685,6 +685,7 @@ test('Smalrubot S1 Blocks', (t) => {
             .then(() => {
                 st.same(written, [
                     '!4201255.', // M2 speed (300 % is clamped to 100 % = 255)
+                    '!4201255.', // M2 speed again before the direction, as the normal blocks do (#3173)
                     '!4301001.', // M2 reverse
                     '!4300002.', // M1 brake
                     '!4300003.', // M1 coast
@@ -693,6 +694,11 @@ test('Smalrubot S1 Blocks', (t) => {
                     '!5101000.', // A1 LED off
                 ]);
                 st.equal(blocks.smalrubot.armDegree, 45, 'the arm of the normal blocks is the same servo');
+                st.equal(
+                    blocks.smalrubot.dcMotorPowerRatios.right,
+                    100,
+                    'the speed is shared with the normal blocks',
+                );
                 written.length = 0;
                 return blocks.studuinoLightSensor({ PORT: 'A6' });
             })

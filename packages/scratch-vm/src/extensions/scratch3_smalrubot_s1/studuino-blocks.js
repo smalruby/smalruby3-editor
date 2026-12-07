@@ -19,6 +19,7 @@ const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
 const { getActiveStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
 const { PART_HANDLERS } = require('./studuino-mode-practice');
+const { DEFAULT_DC_MOTOR_SPEED } = require('./dc-motor-speed');
 
 /** 部品の内部の名前 → 表示の名前（formatMessage の id と英語の既定）。 */
 const PART_LABELS = {
@@ -77,7 +78,8 @@ const STUDUINO_PART_BLOCKS = [
 
 /** 数の引数の既定（パレットの影の値）。DC モーターの速さは通常のブロックと同じ %。 */
 const DEFAULTS = {
-    SPEED: 100,
+    // 通常モードの「DC モーターの速度を (%) にする」と同じ既定の速さ（#3173）
+    SPEED: DEFAULT_DC_MOTOR_SPEED,
     ANGLE: 90,
     PITCH: 440,
     SECS: 1,

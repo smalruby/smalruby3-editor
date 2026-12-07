@@ -195,7 +195,7 @@ describe('部品のブロック（#2216）', () => {
     test('数の引数は math_number の影・予約したサーボを動かすブロックはポートを持たない', () => {
         const one = makeStuduinoPartBlocksXml(settings({ M1: 'dc_motor', D9: 'servo_motor' }));
         expect(one).toContain(
-            '<value name="SPEED"><shadow type="math_number"><field name="NUM">100</field></shadow></value>',
+            '<value name="SPEED"><shadow type="math_number"><field name="NUM">50</field></shadow></value>',
         );
         expect(one).toContain(
             '<block type="smalrubotS1_studuinoServoReserve"><field name="PORT">D9</field>' +

@@ -1,6 +1,7 @@
 import {
     buildStuduinoIr,
     buildStuduinoIrFromVm,
+    dcMotorSpeedPrelude,
     measureStuduinoIr,
     toStuduinoNumber,
 } from '../../../../src/lib/studuino-ir/build-studuino-ir';
@@ -93,12 +94,43 @@ const stageWith = (ws, variables = {}) => ({ id: 'stage', isStage: true, blocks:
 const build = (ws, { variables, settings = SETTINGS, extraTargets = [] } = {}) =>
     buildStuduinoIr({ targets: [stageWith(ws, variables), ...extraTargets], settings });
 
-/** 旗の下の 1 つの文だけを作る。 */
+/** SETTINGS（M1・M2 が DC モーター）で、初めに足される既定の速さの文（#3173）。 */
+const PRELUDE = dcMotorSpeedPrelude(SETTINGS.ports);
+
+/** 旗の下の 1 つの文だけを作る（初めに足す DC モーターの既定の速さの文は除く）。 */
 const mainOf = (ws, opts) => {
     const result = build(ws, opts);
     if (!result.ok) throw new Error(JSON.stringify(result.errors));
-    return result.ir.main;
+    const settings = (opts && opts.settings) || SETTINGS;
+    return result.ir.main.slice(dcMotorSpeedPrelude(settings.ports).length);
 };
+
+describe('DC モーターの既定の速さ（#3173）', () => {
+    test('割り当てた DC モーターのポートごとに、初めに速さを 50%（128）に決める', () => {
+        const ws = workspace();
+        ws.script(
+            ws.add('smalrubotS1_studuinoDcMotorDirection', {
+                fields: { PORT: 'M2', DIRECTION: 'reverse' },
+            }),
+        );
+        const result = build(ws);
+        expect(result.ok).toBe(true);
+        expect(result.ir.main).toEqual([
+            { op: 'dc_motor_speed', port: 'M1', speed: { num: 128 } },
+            { op: 'dc_motor_speed', port: 'M2', speed: { num: 128 } },
+            { op: 'dc_motor_dir', port: 'M2', dir: 'reverse' },
+        ]);
+    });
+
+    test('DC モーターを割り当てていなければ何も足さない', () => {
+        const ws = workspace();
+        ws.script(ws.add('control_wait', { inputs: { DURATION: ws.num('1') } }));
+        const result = build(ws, { settings: { ports: { A0: 'led' } } });
+        expect(result.ok).toBe(true);
+        expect(result.ir.main).toEqual([{ op: 'wait', secs: { num: 1 } }]);
+        expect(dcMotorSpeedPrelude({ A0: 'led' })).toEqual([]);
+    });
+});
 
 describe('toStuduinoNumber', () => {
     test.each([
@@ -137,7 +169,7 @@ describe('buildStuduinoIr: 全体の形', () => {
                 ports: SETTINGS.ports,
                 calibration: { dcMotor: { M2: 90 }, servoMotor: { D9: -5, D10: 3 } },
                 variables: [{ id: 'v0', init: 7 }],
-                main: [{ op: 'set', var: 'v0', value: { num: 5 } }],
+                main: [...PRELUDE, { op: 'set', var: 'v0', value: { num: 5 } }],
             },
             warnings: [],
         });
@@ -172,6 +204,8 @@ describe('buildStuduinoIr: 全体の形', () => {
                 { id: 'v1', init: 1.5 },
             ],
             main: [
+                // ブロックには無い、DC モーターの既定の速さを決める文（#3173）
+                ...PRELUDE,
                 { op: 'timer_reset' },
                 { op: 'set', var: 'v0', value: { op: 'random', a: { num: 1 }, b: { num: 10 } } },
                 { op: 'change', var: 'v1', by: { op: '%', a: { var: 'v0' }, b: { num: -3 } } },
@@ -535,7 +569,7 @@ describe('buildStuduinoIr: 文と式の表', () => {
             { id: 'v0', init: 4 },
             { id: 'v1', init: 0 },
         ]);
-        expect(result.ir.main.map((s) => s.var)).toEqual(['v0', 'v1', 'v0']);
+        expect(result.ir.main.slice(PRELUDE.length).map((s) => s.var)).toEqual(['v0', 'v1', 'v0']);
     });
 
     test('旗の下にない、使えるブロックだけのばらばらのスクリプトは無視する', () => {
@@ -591,6 +625,7 @@ describe('buildStuduinoIr: サーボモーターの予約（#2352・S6）', () =
             { id: 'v1', init: -1 },
         ]);
         expect(result.ir.main).toEqual([
+            ...PRELUDE,
             ...clamped('v1', { num: 45 }),
             ...clamped('v0', { num: 200 }),
             ...clamped('v0', { num: 30 }),
@@ -623,7 +658,7 @@ describe('buildStuduinoIr: サーボモーターの予約（#2352・S6）', () =
         const result = build(ws);
         expect(result.ok).toBe(true);
         expect(result.ir.variables).toEqual([]);
-        expect(result.ir.main).toEqual([{ op: 'timer_reset' }]);
+        expect(result.ir.main).toEqual([...PRELUDE, { op: 'timer_reset' }]);
     });
 
     test('M 秒で動かすときは、いまの角度から予約の角度へ、タイマーで測りながら動かす', () => {
@@ -650,6 +685,7 @@ describe('buildStuduinoIr: サーボモーターの予約（#2352・S6）', () =
         ]);
         const elapsed = { op: '-', a: { op: 'timer' }, b: { var: 'v2' } };
         expect(result.ir.main).toEqual([
+            ...PRELUDE,
             ...clamped('v1', { num: 45 }),
             { op: 'servo', port: 'D9', angle: { var: 'v1' } },
             { op: 'servo', port: 'D10', angle: { num: 10 } },
@@ -952,7 +988,8 @@ describe('buildStuduinoIr: エラー', () => {
     test('ノードの数が上限をこえたら too_large', () => {
         const ws = workspace();
         const stmts = [];
-        for (let i = 0; i < STUDUINO_IR_LIMITS.maxNodes / 2 + 1; i++) {
+        // 初めに足す DC モーターの既定の速さの文（1 つで 2 つのノード）の分を引く
+        for (let i = 0; i < (STUDUINO_IR_LIMITS.maxNodes - PRELUDE.length * 2) / 2 + 1; i++) {
             stmts.push(ws.add('control_wait', { inputs: { DURATION: ws.num(1) } }));
         }
         ws.script(...stmts);
@@ -1026,7 +1063,7 @@ describe('buildStuduinoIrFromVm', () => {
         };
         const result = buildStuduinoIrFromVm(vm, SETTINGS);
         expect(result.ok).toBe(true);
-        expect(result.ir.main).toEqual([{ op: 'timer_reset' }]);
+        expect(result.ir.main).toEqual([...PRELUDE, { op: 'timer_reset' }]);
     });
 });
 

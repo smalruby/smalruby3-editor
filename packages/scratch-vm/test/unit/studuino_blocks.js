@@ -110,6 +110,9 @@ test('getInfo: 引数の名前とメニュー（docs の約束）', (t) => {
     t.same(args('studuinoServoMoveReserved'), []);
     t.same(args('studuinoServoMoveReservedIn'), ['SECS']);
     t.equal(info.blocks.find((b) => b.opcode === 'studuinoServoMoveReservedIn').arguments.SECS.defaultValue, 1);
+    // 速さの既定は、通常モードの「DC モーターの速度を (%) にする」と同じ 50（#3173）
+    t.equal(info.blocks.find((b) => b.opcode === 'studuinoDcMotorSpeed').arguments.SPEED.defaultValue, 50);
+    t.equal(info.blocks.find((b) => b.opcode === 'setMotorSpeed').arguments.SPEED.defaultValue, 50);
     t.same(args('studuinoLed'), ['PORT', 'STATE']);
     t.same(args('studuinoBuzzerOn'), ['PORT', 'PITCH']);
     t.same(
@@ -271,6 +274,10 @@ test('つないだ実機（通常モード）: 部品のブロックの速さ（
     const smalrubot = {
         connectCount: 0,
         layout: { servo: 'D10' },
+        dcMotorPowerRatios: { left: 50, right: 50 },
+        setMotorSpeed(position, ratio) {
+            this.dcMotorPowerRatios[position] = ratio;
+        },
         writeCommand: (...args) => {
             calls.push(args);
             return Promise.resolve();
@@ -293,6 +300,49 @@ test('つないだ実機（通常モード）: 部品のブロックの速さ（
             t.equal(speedToPower(0), 0);
             t.equal(speedToPower('x'), 0);
             t.equal(speedToPower(-10), 0);
+            t.end();
+        });
+});
+
+test('つないだ実機: 速さは通常のブロックと共有し、向きを送る前にいまの速さを送る（既定は 50% = 128・#3173）', (t) => {
+    const StuduinoPartsDevice = require('../../src/extensions/scratch3_smalrubot_s1/studuino-parts-device');
+    const calls = [];
+    const smalrubot = {
+        connectCount: 0,
+        layout: { servo: 'D10' },
+        // 実機（index.js の SmalrubotS1）のはじめの速さ
+        dcMotorPowerRatios: { left: 50, right: 50 },
+        setMotorSpeed(position, ratio) {
+            this.dcMotorPowerRatios[position] = ratio;
+        },
+        writeCommand: (...args) => {
+            calls.push(args);
+            return Promise.resolve();
+        },
+    };
+    const runtime = createRuntime();
+    setStuduinoSettings(runtime, { mode: 'normal', ports: {} });
+    const device = new StuduinoPartsDevice(smalrubot, runtime);
+    const names = () => calls.map((c) => `${c[0]}:${c[2]}`);
+    return device
+        .dcMotorDirection('M1', 'reverse')
+        .then(() => {
+            // 速さを決めずに向きだけを送ると、既定の 50%（128）で回る
+            t.same(names(), ['dc_motor_power:128', 'dc_motor_control:1']);
+            calls.length = 0;
+            // 部品のブロックで決めた速さは、通常のブロックの右の速さにもなる（通常の練習用の基板と同じ）
+            return device.dcMotorSpeed('M2', 80).then(() => device.dcMotorDirection('M2', 'normal'));
+        })
+        .then(() => {
+            t.same(names(), ['dc_motor_power:204', 'dc_motor_power:204', 'dc_motor_control:0']);
+            t.same(smalrubot.dcMotorPowerRatios, { left: 50, right: 80 });
+            calls.length = 0;
+            // 通常のブロックで決めた速さ（「左の DC モーターの速度を 30 % にする」）で、部品のブロックも回る
+            smalrubot.setMotorSpeed('left', 30);
+            return device.dcMotorDirection('M1', 'normal');
+        })
+        .then(() => {
+            t.same(names(), ['dc_motor_power:77', 'dc_motor_control:0']);
             t.end();
         });
 });
