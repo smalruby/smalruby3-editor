@@ -4974,6 +4974,25 @@ function normalizeHitlTimeline(node, permissions) {
     return { hitl: labels.includes(HITL_LABEL), events: events.filter((e) => Number.isFinite(e.at)) };
 }
 
+/**
+ * Issue / PR の timeline から「🙋 を外した」を取り出す（純粋関数・#2725）。人間かどうかは
+ * {@link normalizeHitlTimeline} と同じく、actor の `__typename` が User で、書きこみの権限がある人（{@link isTrustedAuthor}）。
+ * autopilot の Bot・ほかの bot が外したものは人間の解除にしない。
+ * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ timelineItems{nodes} }`（UnlabeledEvent）
+ * @param {Object<string,string>|Map<string,string>} [permissions] actor の login → 権限
+ * @returns {Array<{at:number, human:boolean}>}
+ */
+function normalizeHitlUnlabels(node, permissions) {
+    const out = [];
+    for (const n of (node && node.timelineItems && node.timelineItems.nodes) || []) {
+        if (!n || n.__typename !== 'UnlabeledEvent' || !n.label || n.label.name !== HITL_LABEL) continue;
+        const at = toMs(n.createdAt);
+        if (!at) continue;
+        out.push({ at, human: Boolean(n.actor && n.actor.__typename === 'User' && isTrustedAuthor(n.actor, permissions)) });
+    }
+    return out;
+}
+
 /** 人間が答えたと見るレビューの状態（下書き PENDING と DISMISSED は答えにしない・#2719） */
 const ANSWER_REVIEW_STATES = new Set(['CHANGES_REQUESTED', 'COMMENTED', 'APPROVED']);
 
@@ -5351,7 +5370,7 @@ module.exports = {
     selectBoardItems,
     normalizeBoardEnrichment,
     selectHitlActivityTargets,
-    normalizeHitlTimeline,
+    normalizeHitlTimeline, normalizeHitlUnlabels,
     hitlAnsweredAfter,
     BOARD_WATCH_TTL_MS,
     BOARD_UPKEEP_MS,

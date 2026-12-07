@@ -604,6 +604,32 @@ function fixResetPlan(comments) {
 }
 
 /**
+ * 🙋 を Issue と PR の両方から外した人間の解除を、timeline から見つけて数え直しの round を返す（純粋関数・#2725）。
+ * Review + 🙋 なしは自動マージ待ちのふだんの形なので、{@link isHumanRelease} では見分けられない。
+ * いちばん新しい数え直しの印より後に人間が 🙋 を外していれば、そのとき（外した時刻まで）の review の round を返す。
+ * 外したあとに進んだ直しは数えたままになり、外した時点で印を書いたのと同じ数え方になる。
+ * 時刻（`createdAt`）の無いコメントは、印の時刻にも round にも使わない。
+ * @param {Array<{body?:string, createdAt?:string}>} comments PR の会話コメント（信用する書き手のもの）
+ * @param {Array<{at:number, human:boolean}>} unlabels Issue と PR の「🙋 を外した」（phases.js の normalizeHitlUnlabels）
+ * @returns {number} 数え直しの印に書く round。数え直さないときは 0
+ */
+function fixResetRoundFromUnlabels(comments, unlabels) {
+    const timed = (comments || []).filter((c) => c && Number.isFinite(Date.parse(c.createdAt || '')));
+    let markerAt = -Infinity;
+    for (const c of timed) {
+        if (FIX_RESET_ROUND_RE.test(c.body || '')) markerAt = Math.max(markerAt, Date.parse(c.createdAt));
+    }
+    let releasedAt = -Infinity;
+    for (const e of unlabels || []) {
+        if (e && e.human && Number.isFinite(e.at) && e.at > markerAt && e.at > releasedAt) releasedAt = e.at;
+    }
+    if (!Number.isFinite(releasedAt)) return 0;
+    const round = nextReviewFindingsRound(timed.filter((c) => Date.parse(c.createdAt) <= releasedAt)) - 1;
+    if (round < 1 || round <= fixResetRound(comments)) return 0;
+    return round;
+}
+
+/**
  * 数え直したあとの round（1 から）。直した回数は {@link mustFixPlan} がこれから数える。
  * 印の round は、人間の答えのあとまだ直していない 1 回目にあたる（印の round の次の review は 2 回目）。
  * こうすると数え直したあとも、直せる回数は最初と同じ {@link MAX_MUST_FIX_ROUNDS} 回になる。
@@ -640,5 +666,5 @@ module.exports = {
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
-    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
+    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset, fixResetRoundFromUnlabels,
 };
