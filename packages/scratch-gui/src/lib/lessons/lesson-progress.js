@@ -111,7 +111,8 @@ const dropClearedRecords = (progress, clearedAt) => ({
  * 落とす（消した前の人の記録を書き戻さない・#2980）。逆向きも同じ。
  * @param {object} progress - こちらの記録。
  * @param {object} other - 合わせる記録（例: いまの localStorage）。
- * @returns {object} 合わせた記録（other で何も変わらなければ progress そのもの）。
+ * @returns {object} 合わせた記録（other で何も変わらなければ progress そのもの。相手の消した日時の方が
+ *   新しいときは、落とす記録が無くても消した日時を写した新しい記録）。
  */
 export const mergeProgress = (progress, other) => {
     if (typeof other.clearedAt === 'string' && !(progress.clearedAt >= other.clearedAt)) {
