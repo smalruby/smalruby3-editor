@@ -2353,14 +2353,15 @@ async function doForYou(issue, btn) {
 // 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
 // どちらも後ろで続け、済んだらトースト。同じ EPIC のマージと「EPIC を閉じる」が重なったときは、
 // daemon が Issue ごとの inFlight で 409 を返して断る（release-check-http.js）
+// 閉じきれなかったときも 200 で返り、daemon は失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
 const epicMergedMessage = (n, j) => (j.closed
   ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
-  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true });
+  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true, list: false });
 async function mergeEpic(w, btn) {
   await runOp({ op: 'release-check/merge', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: { confirmOffHours: true },
     accepted: 'EPIC #' + w.issue + ' のマージを受け付けました',
-    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
-    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
+    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return null; },
+    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return null; },
     err: (m) => 'EPIC #' + w.issue + ' をマージできませんでした: ' + m });
   await refresh();
 }

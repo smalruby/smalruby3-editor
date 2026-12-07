@@ -197,7 +197,7 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {}, extraSrc
         + '\nthis.api = { runOp, delegateMany: typeof delegateMany === \'function\' ? delegateMany : null, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
         + ' get localFailures() { return localFailures; }, get copied() { return copiedFailures; }, setBoard(d) { lastBoard = d; },'
         + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures, runMenuAct, applyBusy, menuOps };', ctx);
-    return { api: ctx.api, toasts, el: getElementById };
+    return { api: ctx.api, toasts, el: getElementById, ctx };
 }
 
 function jsonResponse(status, body) {
@@ -502,6 +502,19 @@ test('学びの PR のマージの断り（200 で merged:false）は失敗の�
         { text: '学びの PR をマージできませんでした: CI が通っていません', isErr: true, opts: { list: false } },
     ]);
     assert.strictEqual(el('lt-learn-msg').textContent, 'CI が通っていません');
+    assert.strictEqual(api.localFailures.length, 0);
+});
+
+test('EPIC のマージのあとに閉じきれなかった（200 で closed:false）ときは失敗のトーストにするが、一覧に載らないので「一覧で見る」を付けない（#3202）', async () => {
+    const start = MONITOR_HTML.indexOf('const epicMergedMessage');
+    const end = MONITOR_HTML.indexOf('// 「EPIC を閉じる」', start);
+    assert.ok(start > 0 && end > start);
+    const fetchImpl = async () => jsonResponse(200, { ok: true, issue: 9, pr: 90, closed: false, failed: ['close: boom'] });
+    const { api, toasts, ctx } = loadRunOp({ fetchImpl, extraSrc: MONITOR_HTML.slice(start, end) });
+    await ctx.mergeEpic({ issue: 9 }, null);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
+        { text: 'EPIC #9: PR #90 はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: close: boom', isErr: true, opts: { list: false } },
+    ]);
     assert.strictEqual(api.localFailures.length, 0);
 });
 
