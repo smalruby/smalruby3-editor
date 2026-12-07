@@ -721,6 +721,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
         return (
             <div className={styles.panelInnerView} data-testid="shared-catalog">
                 <SharedAssignmentForm
+                    draft={shared.broadenDraft}
                     heading={
                         <FormattedMessage
                             defaultMessage="Publish to みんなの課題"
