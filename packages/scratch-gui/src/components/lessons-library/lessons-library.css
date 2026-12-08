@@ -120,6 +120,11 @@
     min-height: 0;
     overflow-y: auto;
     padding: 1rem 1rem 0.5rem;
+    /*
+        中の幅でモーダルを広げない（#3286）。モーダルの箱は横並びの flex の子で min-width: auto なので、1 行の
+        「関連する教材」などの最小の幅がそのままレッスン表の幅になり、狭い窓（800px）でカードが右にはみ出していた
+    */
+    contain: inline-size;
 }
 
 .no-match {
