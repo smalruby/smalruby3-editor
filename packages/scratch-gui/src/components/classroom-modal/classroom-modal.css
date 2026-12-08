@@ -408,7 +408,7 @@ $teacher-screen-padding-top: $space-small;
 
 /* 赤は保存に失敗して対処が要るときだけ（R4）。 */
 .assignment-name-save-error {
-    color: #d32f2f;
+    color: $color-error;
 }
 
 /* 参加コードカード (redesign): 右カラム。コードと 3 つのボタンを 1 つの
@@ -723,10 +723,135 @@ $teacher-screen-padding-top: $space-small;
 
 /* 取り消せる操作の確認の枠（クラス設定・課題のアーカイブ、退室させる、採点を離れる・#1923）。
    淡いオレンジの地。赤は使わない（R4）。並び（余白・幅）は各画面のクラスで決める。 */
+/* 出てくるときは高さが開く短い動き（$motion-confirm）を付けて、何が起きたかを分かるようにする（#3000）。
+   枠も動きもなく文字が置きかわる確認は使わない（docs/design-system/components/confirm.md の「クラス管理の確認」）。 */
 .confirm-note {
     border-radius: $radius-medium;
     background: $color-confirm-background;
     color: $color-confirm-text;
+    transform-origin: top;
+    animation: confirm-note-open $motion-confirm ease-out;
+}
+
+@keyframes confirm-note-open {
+    from {
+        opacity: 0;
+        transform: scaleY(0.5);
+    }
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
+/* --- クラス管理の確認のダイアログ（classroom-confirm-dialog.jsx・#3000） ---
+   画面を離れる・取り消せない・外のサイトへ出るときの形。値はトークン（docs/design-system/tokens.md）。 */
+.confirm-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: $color-dialog-backdrop;
+    animation: confirm-dialog-fade $motion-confirm ease-out;
+}
+
+.confirm-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: $space-medium;
+    width: $size-dialog-width;
+    max-width: calc(100% - 2rem);
+    padding: $space-dialog;
+    border-radius: $radius-medium;
+    background-color: $color-surface;
+    box-shadow: $shadow-dialog;
+    animation: confirm-dialog-open $motion-confirm ease-out;
+}
+
+.confirm-dialog-title {
+    margin: 0;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
+    color: $color-text;
+}
+
+.confirm-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: $space-small;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+.confirm-dialog-body p {
+    margin: 0;
+}
+
+.confirm-dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space-medium;
+    margin-top: $space-medium;
+}
+
+/* 決める方が新しいタブで開くリンクのとき（補足資料の［開く］）: ボタンと同じ形で、下線を引かない。 */
+.confirm-dialog-link {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-small;
+    text-decoration: none;
+}
+
+@keyframes confirm-dialog-fade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes confirm-dialog-open {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .confirm-note,
+    .confirm-dialog-backdrop,
+    .confirm-dialog {
+        animation: none;
+    }
+}
+
+/* 外部リンクのアイコン（external-link-icon.jsx・#3000）: 文字の大きさにそろえ、色は文字の色を引き継ぐ。 */
+.external-link-icon {
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    margin-left: 0.25em;
+    vertical-align: -0.125em;
+}
+
+/* 読み上げだけに出す文字（「（新しいタブで開きます）」など）。 */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 /* 採点を離れる確認（#1923 C4）。手順のボタンの行に、［採点を続ける］・文・［書き出す］・［戻る］を並べる。 */
@@ -911,7 +1036,7 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .passcode-error {
-    color: hsla(10, 80%, 42%, 1);
+    color: $color-error;
     font-size: 0.85rem;
     margin: 0.3rem 0;
 }
@@ -1072,7 +1197,7 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .error-text {
-    color: #ff6680;
+    color: $color-error;
     font-size: 0.85rem;
     margin-top: 0.5rem;
 }
@@ -1247,7 +1372,7 @@ $teacher-screen-padding-top: $space-small;
 
 .kick-request-dialog-error {
     margin-top: 0.5rem;
-    color: #d32f2f;
+    color: $color-error;
     font-size: 0.85rem;
 }
 
@@ -1279,10 +1404,10 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* エラーの枠（参加できなかったときなど）。何が起きて何をすればよいかを、見出しと本文で言う。
-   見出しの赤は地に 7.5:1、本文は $color-text */
+   見出しの赤は地に 7.3:1、本文は $color-text */
 .error-box {
-    background-color: #fff1f2;
-    border: 1px solid #f2a7ac;
+    background-color: $color-error-background;
+    border: 1px solid $color-error-border;
     border-radius: $radius-medium;
     padding: 0.625rem 0.875rem;
     margin-top: 0.75rem;
@@ -1290,7 +1415,7 @@ $teacher-screen-padding-top: $space-small;
 
 .error-box-title {
     font-weight: $font-weight-bold;
-    color: #a1121b;
+    color: $color-error-strong;
     font-size: $font-size-medium;
     margin-bottom: 0.15rem;
 }
@@ -3846,12 +3971,6 @@ $seat-tile-min: 36px;
     flex: 1;
 }
 
-.class-archive-note {
-    margin: 0;
-    font-size: $font-size-medium;
-    color: $color-text;
-}
-
 /* 「確認が必要な課題」（#1959）: カードの上の 1 行の帯。 */
 .review-band {
     display: flex;
@@ -3933,7 +4052,7 @@ $seat-tile-min: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: hsla(215, 30%, 20%, 0.35);
+    background: $color-dialog-backdrop;
 }
 
 .create-class-dialog {
@@ -4027,12 +4146,14 @@ $seat-tile-min: 36px;
     box-shadow: 0 -0.5rem 0.5rem -0.5rem hsla(0, 0%, 0%, 0.15);
 }
 
+/* 押せる注意書き（docs/design-system/components/confirm.md の「押せる注意書き」）。
+   注意の色＋下線で、押すと足りないチェックへ移る。文字リンクの青（$color-action）とは使い分ける。 */
 .class-settings-save-hint {
     padding: 0;
     border: none;
     background: none;
-    color: hsla(30, 60%, 30%, 1);
-    font-size: 0.8rem;
+    color: $color-confirm-text;
+    font-size: $font-size-small;
     text-decoration: underline;
     cursor: pointer;
 }
@@ -4095,11 +4216,13 @@ $seat-tile-min: 36px;
 /* --- みんなの課題: share form (EPIC #1066 S2) --- */
 
 /* 共有のフォーム（#2791）。サブ画面の中に置くので枠の箱は持たない。
-   欄はいつも見えるラベル付き（R1）、あまり変えない欄は「詳しい設定」に畳む（R3・R6）。 */
+   欄はいつも見えるラベル付き（R1）、あまり変えない欄は「詳しい設定」に畳む（R3・R6）。
+   縦の余白（このすき間・欄の行のすき間・「詳しい設定」の枠の上下）は 6px にそろえる。
+   1300×600 で全体公開を選んだとき、本文の枠にスクロールバーが出ないため（#3222）。 */
 .shared-form {
     display: flex;
     flex-direction: column;
-    gap: 0.625rem;
+    gap: 0.375rem;
     color: $color-text;
     font-size: $font-size-medium;
 }
@@ -4119,6 +4242,11 @@ $seat-tile-min: 36px;
     box-sizing: border-box;
 }
 
+/* 誤りのある入力欄は枠を赤にする（aria-invalid と同じ条件・#3015）。 */
+.shared-form input[aria-invalid='true'] {
+    border-color: $color-error;
+}
+
 .shared-form input::placeholder {
     color: $color-text-muted;
 }
@@ -4131,16 +4259,18 @@ $seat-tile-min: 36px;
     color: $color-text;
 }
 
+/* 何が公開されるか（#3013）: ［キャンセル］と［共有する］の間に置く。 */
 .shared-form-hint {
-    margin: 0;
-    font-size: 0.8125rem;
+    flex: 1;
+    margin: 0 $space-medium;
+    font-size: $font-size-small;
     color: $color-text-muted;
 }
 
 .shared-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.625rem 0.875rem;
+    gap: 0.375rem 0.875rem;
 }
 
 @media (max-width: 40rem) {
@@ -4173,11 +4303,27 @@ $seat-tile-min: 36px;
     color: $color-text-muted;
 }
 
+/* 通報のダイアログの理由の欄（#3009）: ラベルの横に「（必須・200字まで）」の補助の文字（共有フォームの A5 と同じ形）。 */
+.shared-report-label-row {
+    display: flex;
+    align-items: baseline;
+}
+
 .shared-form-grades {
     display: flex;
     flex-wrap: wrap;
     gap: $space-small 0.875rem;
     align-items: center;
+}
+
+/* 表の中（表示名の横・#3013）では、ほかの欄と同じくラベルを上に置く。 */
+.shared-form-grid > .shared-form-grades {
+    align-content: flex-start;
+    row-gap: 0.125rem;
+}
+
+.shared-form-grid > .shared-form-grades > span:first-child {
+    flex-basis: 100%;
 }
 
 .shared-form-grade {
@@ -4191,7 +4337,7 @@ $seat-tile-min: 36px;
 .shared-form-advanced {
     border: 1px solid $color-border;
     border-radius: $radius-small;
-    padding: $space-medium 0.75rem;
+    padding: 0.375rem 0.75rem;
 }
 
 .shared-form-advanced[open] > .shared-form-advanced-toggle {
@@ -4219,7 +4365,12 @@ $seat-tile-min: 36px;
 .shared-form-url-error {
     font-size: $font-size-small;
     font-weight: bold;
-    color: $color-text;
+    color: $color-error;
+}
+
+/* 「詳しい設定」の 1 行の要約の中の誤り（https でない URL）は、その部分だけ赤にする（#3015）。 */
+.shared-form-advanced-error {
+    color: $color-error;
 }
 
 /* CC BY の同意: ふつうのチェックボックスと説明（注意の色の地を使わない・R4）。 */
@@ -4401,13 +4552,10 @@ $seat-tile-min: 36px;
     border-radius: $radius-small;
 }
 
-.shared-detail-url-confirm {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $space-small;
-    font-size: 0.8125rem;
-    color: $color-text;
+/* 補足資料の確認のダイアログの、開く先の名前（docs.google.com など）。 */
+.shared-detail-url-domain {
+    font-weight: $font-weight-bold;
+    overflow-wrap: anywhere;
 }
 
 .shared-filter-field,
@@ -4494,6 +4642,58 @@ $seat-tile-min: 36px;
     display: flex;
 }
 
+/* 提案の帯（suggestion-banner.jsx・#3020・docs/design-system/components/alerts.md）。
+   アイコン ＋ 見出し ＋ 一言 ＋ 右に操作。狭い幅では操作が下に折り返す。 */
+.suggestion-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small 0.75rem;
+    margin: 0 0 $space-small;
+    padding: 0.75rem;
+    border: 1px solid $color-suggestion;
+    border-radius: $radius-medium;
+    background: $color-suggestion-background;
+    color: $color-text;
+}
+
+.suggestion-banner-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: $color-action;
+    color: $ui-white;
+    font-size: 1rem;
+}
+
+.suggestion-banner-body {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.suggestion-banner-heading {
+    margin: 0;
+    font-size: $font-size-medium;
+    font-weight: bold;
+}
+
+.suggestion-banner-text {
+    margin: 0.125rem 0 0;
+    font-size: $font-size-small;
+}
+
+.suggestion-banner-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: $space-small;
+    margin-left: auto;
+}
+
 /* 成功のアラート（docs/design-system/components/alerts.md の成功の色の組・A13）。 */
 .shared-alert-success {
     display: flex;
@@ -4508,10 +4708,6 @@ $seat-tile-min: 36px;
     color: $color-text;
     font-size: 0.8125rem;
     font-weight: bold;
-}
-
-.shared-alert-text {
-    flex: 1 1 auto;
 }
 
 /* --- Assignment board (inside a class) --- */
@@ -5377,6 +5573,11 @@ $seat-tile-min: 36px;
     text-align: center;
     border: 2px solid #4c97ff;
     border-radius: 6px;
+}
+
+/* 誤りのある番号の欄は枠を赤にする（aria-invalid と同じ条件・#3015）。 */
+.seat-number-input[aria-invalid='true'] {
+    border-color: $color-error;
 }
 
 /* Heading and "Last time you were number 03" share one line so a 40-seat

@@ -211,6 +211,33 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(anchor).toHaveAttribute('target', '_blank');
     });
 
+    test('the supplement confirmation is a dialog: question, domain, focus on Open, Cancel closes only it (#3000)', () => {
+        const shared = sharedState({ sharedDetail: detail() });
+        renderCatalog(shared);
+        // The button carries the external link icon, not the「↗」character.
+        expect(byTestId('shared-detail-url').textContent).not.toContain('↗');
+        expect(byTestId('shared-detail-url').querySelector('[data-testid="classroom-external-link-icon"]'))
+            .toBeInTheDocument();
+
+        fireEvent.click(byTestId('shared-detail-url'));
+        const dialog = byTestId('shared-detail-url-confirm');
+        expect(dialog).toHaveAttribute('role', 'dialog');
+        expect(dialog.textContent).toContain('Open an external site?');
+        expect(dialog.textContent).toContain('The linked content is managed by the author.');
+        expect(dialog.textContent).not.toContain('↗');
+        expect(byTestId('shared-detail-url-open')).toHaveFocus();
+
+        fireEvent.click(byTestId('shared-detail-url-cancel'));
+        expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
+        expect(byTestId('shared-catalog-detail')).toBeInTheDocument();
+        expect(shared.handleCloseSharedDetail).not.toHaveBeenCalled();
+
+        // Open closes it after opening the new tab.
+        fireEvent.click(byTestId('shared-detail-url'));
+        fireEvent.click(byTestId('shared-detail-url-open'));
+        expect(byTestId('shared-detail-url-confirm')).not.toBeInTheDocument();
+    });
+
     test('shows the CC BY credit line on the detail', () => {
         renderCatalog(sharedState({
             sharedDetail: detail({ authorAffiliation: '島根県 公立中学校' }),
@@ -218,6 +245,64 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(byTestId('shared-detail-credit').textContent).toBe(
             '© るびお（島根県 公立中学校） / CC BY 4.0',
         );
+    });
+
+    test('a limited post with a name shows the name without CC BY (#3021)', () => {
+        renderCatalog(sharedState({
+            sharedDetail: detail({ visibility: 'limited', authorAffiliation: '島根県 公立中学校' }),
+        }));
+        expect(byTestId('shared-detail-credit').textContent).toBe('© るびお（島根県 公立中学校）');
+    });
+
+    test('a limited post without a name has no credit line, no "Other" and no "undefined" (#3021)', () => {
+        const bare = {
+            visibility: 'limited',
+            authorName: undefined,
+            schoolLevel: undefined,
+            subject: undefined,
+            grades: [],
+        };
+        renderCatalog(sharedState({ sharedDetail: detail(bare) }));
+        expect(byTestId('shared-detail-credit')).not.toBeInTheDocument();
+        expect(byTestId('shared-detail-attrs')).not.toBeInTheDocument();
+        const body = byTestId('shared-catalog-detail').textContent;
+        expect(body).not.toContain('undefined');
+        expect(body).not.toContain('CC BY');
+        expect(body).not.toContain('Other');
+    });
+
+    test('a card without a name shows only the reuse count; no "Other" (#3021)', () => {
+        renderCatalog(sharedState({
+            catalogTab: 'mine',
+            catalogItems: [item({
+                visibility: 'limited',
+                authorName: undefined,
+                schoolLevel: undefined,
+                subject: undefined,
+                grades: [],
+                tags: [],
+            })],
+        }));
+        const card = byTestId('shared-catalog-item-s1');
+        // No empty attribute row is left to add a gap (CSS modules are mocked, so look for empty rows).
+        const rows = Array.from(card.querySelector('button').children);
+        expect(rows.filter((row) => row.textContent === '')).toEqual([]);
+        expect(card.textContent).toContain('imported 4 times');
+        expect(card.textContent).not.toContain('by ');
+        expect(card.textContent).not.toContain('undefined');
+        expect(card.textContent).not.toContain('Other');
+        expect(byTestId('shared-card-limited-badge')).toBeInTheDocument();
+    });
+
+    test('the "Other" level and a level the catalog does not know both read "Other"', () => {
+        renderCatalog(sharedState({
+            catalogItems: [
+                item({ schoolLevel: 'other', subject: undefined, grades: [] }),
+                item({ sharedId: 's2', schoolLevel: 'kindergarten', subject: undefined, grades: [] }),
+            ],
+        }));
+        expect(byTestId('shared-catalog-item-s1').textContent).toContain('Other');
+        expect(byTestId('shared-catalog-item-s2').textContent).toContain('Other');
     });
 
     test('strangers report from ⋮ in a small dialog with a labelled reason (#2789 A7)', () => {
@@ -235,12 +320,67 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(shared.handleReportShared).toHaveBeenCalledWith('s1', '不適切な内容');
     });
 
+    test('the report dialog is the classroom confirm dialog: hint beside the label, an example as placeholder (#3009)', () => {
+        renderCatalog(sharedState({ sharedDetail: detail() }));
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        const dialog = byTestId('shared-report-form');
+        expect(dialog).toHaveAttribute('aria-modal', 'true');
+        expect(document.getElementById(dialog.getAttribute('aria-labelledby')).textContent).toBe(
+            'Report this assignment?',
+        );
+        const reason = byTestId('shared-report-reason');
+        expect(reason).toHaveFocus();
+        expect(reason).toHaveAttribute('maxLength', '200');
+        expect(reason.getAttribute('placeholder')).toMatch(/^e\.g\. /);
+        const hint = byTestId('shared-report-reason-hint');
+        expect(hint.textContent).toBe('(required, up to 200 characters)');
+        expect(reason.getAttribute('aria-describedby')).toBe(hint.id);
+        const buttons = Array.from(dialog.querySelectorAll('button'));
+        expect(buttons.indexOf(byTestId('shared-report-cancel'))).toBeLessThan(
+            buttons.indexOf(byTestId('shared-report-submit')),
+        );
+        expect(byTestId('shared-report-cancel').parentElement).toBe(byTestId('shared-report-submit').parentElement);
+    });
+
+    test('a reason of only spaces cannot be sent; the sent reason is trimmed', () => {
+        const shared = sharedState({ sharedDetail: detail() });
+        renderCatalog(shared);
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        fireEvent.change(byTestId('shared-report-reason'), { target: { value: '   ' } });
+        expect(byTestId('shared-report-submit')).toBeDisabled();
+        fireEvent.change(byTestId('shared-report-reason'), { target: { value: '  理由  ' } });
+        fireEvent.click(byTestId('shared-report-submit'));
+        expect(shared.handleReportShared).toHaveBeenCalledWith('s1', '理由');
+    });
+
     test('the report dialog closes with Cancel', () => {
         renderCatalog(sharedState({ sharedDetail: detail() }));
         openMoreMenu();
         fireEvent.click(byTestId('shared-detail-report'));
         fireEvent.click(byTestId('shared-report-cancel'));
         expect(byTestId('shared-report-form')).not.toBeInTheDocument();
+    });
+
+    test('Escape in the report dialog is left to class management, which hides with it (#3220)', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <SharedAssignmentCatalog
+                        group={group}
+                        isLoading={false}
+                        shared={sharedState({ sharedDetail: detail() })}
+                    />
+                </IntlProvider>
+            </div>,
+        );
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        fireEvent.keyDown(byTestId('shared-report-reason'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
     });
 
     test('own published posts offer unlist in ⋮; own unlisted posts offer republish (no import)', () => {
@@ -345,6 +485,45 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         );
     });
 
+    test('推薦の帯は青の提案の帯で、［みんなの課題に公開する］でフォームを開く (#3020)', () => {
+        window.localStorage.clear();
+        const shared = sharedState({
+            sharedDetail: detail({ isMine: true, visibility: 'limited', recommended: true }),
+        });
+        renderCatalog(shared);
+        const banner = byTestId('shared-detail-recommended-note');
+        expect(banner).toHaveAttribute('data-kind', 'suggestion');
+        expect(banner.textContent).toContain('The operators recommended this assignment');
+        // 本文（課題のページ）の上に出し、長いページでもスクロールせずに見えるようにする（見本の案 A）。
+        const page = screen.getByText('ページ1');
+        expect(banner.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        fireEvent.click(byTestId('shared-detail-recommended-note-action'));
+        expect(shared.handleOpenBroaden).toHaveBeenCalledWith(expect.objectContaining({ sharedId: 's1' }));
+    });
+
+    test('［あとで］を押すと、その投稿では推薦の帯を出さない (#3020)', () => {
+        window.localStorage.clear();
+        const shared = sharedState({
+            sharedDetail: detail({ isMine: true, visibility: 'limited', recommended: true }),
+        });
+        const { unmount } = renderCatalog(shared);
+        fireEvent.click(byTestId('shared-detail-recommended-note-later'));
+        expect(byTestId('shared-detail-recommended-note')).not.toBeInTheDocument();
+        // ⋮ の「みんなの課題に公開する」は残る。
+        openMoreMenu();
+        expect(byTestId('shared-detail-broaden')).toBeInTheDocument();
+        unmount();
+        // 開き直しても出ない。ほかの投稿には出る。
+        const again = renderCatalog(shared);
+        expect(byTestId('shared-detail-recommended-note')).not.toBeInTheDocument();
+        again.unmount();
+        renderCatalog(sharedState({
+            sharedDetail: detail({ sharedId: 's2', isMine: true, visibility: 'limited', recommended: true }),
+        }));
+        expect(byTestId('shared-detail-recommended-note')).toBeInTheDocument();
+        window.localStorage.clear();
+    });
+
     test('公開項目や他人の詳細には broaden CTA を出さない (#1110)', () => {
         const publicMine = sharedState({ sharedDetail: detail({ isMine: true }) });
         const { unmount } = renderCatalog(publicMine);
@@ -373,7 +552,13 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     });
 
     test('broadenDone で一覧に完了メッセージが出る (#1110)', () => {
-        renderCatalog(sharedState({ catalogTab: 'mine', broadenDone: true }));
-        expect(byTestId('shared-broaden-done')).toBeInTheDocument();
+        const handleDismissBroaden = jest.fn();
+        renderCatalog(sharedState({ catalogTab: 'mine', broadenDone: true, handleDismissBroaden }));
+        const toast = byTestId('shared-broaden-done');
+        expect(toast).toHaveAttribute('role', 'status');
+        // 操作の結果は左下のトースト (#3011)。✕ で閉じる。
+        expect(toast.parentElement.id).toBe('classroom-toast-region');
+        fireEvent.click(byTestId('shared-broaden-done-close'));
+        expect(handleDismissBroaden).toHaveBeenCalledTimes(1);
     });
 });

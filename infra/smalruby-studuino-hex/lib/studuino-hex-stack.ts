@@ -143,6 +143,9 @@ export class StuduinoHexStack extends cdk.Stack {
         MAX_IR_NODES: env.STUDUINO_MAX_IR_NODES || '10000',
         MAX_IR_DEPTH: env.STUDUINO_MAX_IR_DEPTH || '100',
         MAX_IR_VARIABLES: env.STUDUINO_MAX_IR_VARIABLES || '64',
+        MAX_IR_FUNCTIONS: env.STUDUINO_MAX_IR_FUNCTIONS || '32',
+        MAX_IR_ARGUMENTS: env.STUDUINO_MAX_IR_ARGUMENTS || '8',
+        MAX_IR_CALL_DEPTH: env.STUDUINO_MAX_IR_CALL_DEPTH || '8',
       },
     });
     rateLimitTable.grantReadWriteData(compileFn);

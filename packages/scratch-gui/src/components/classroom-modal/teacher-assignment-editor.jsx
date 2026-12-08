@@ -514,31 +514,21 @@ const TeacherAssignmentEditor = ({
     const advancedRef = useRef(null);
     const advancedToggleRef = useRef(null);
     const handleToggleAdvanced = useCallback(() => setShowAdvanced((v) => !v), []);
-    // ✕ (#1770) and Escape: the panel unmounts, so keep the keyboard user on the toggle.
+    // ✕ (#1770): the panel unmounts, so keep the keyboard user on the toggle.
     const handleCloseAdvanced = useCallback(() => {
         setShowAdvanced(false);
         if (advancedToggleRef.current) advancedToggleRef.current.focus();
     }, []);
-    // The open panel floats over the pages, so a click elsewhere or Escape
-    // closes it. Escape is caught in the capture phase and stopped there:
-    // otherwise the same key also reaches the modal and closes it.
+    // The open panel floats over the pages, so a click elsewhere closes it.
+    // Escape hides the whole class management with it (#3220).
     useEffect(() => {
         if (!showAdvanced) return () => {};
         const handleDown = (e) => {
             if (advancedRef.current && !advancedRef.current.contains(e.target)) setShowAdvanced(false);
         };
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            handleCloseAdvanced();
-        };
         document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey, true);
-        return () => {
-            document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey, true);
-        };
-    }, [showAdvanced, handleCloseAdvanced]);
+        return () => document.removeEventListener('mousedown', handleDown);
+    }, [showAdvanced]);
     const hasAdvanced = Boolean(onChangePeerView || onChangeMeshGroupLimit);
     // With many settings it is easy to lose track of which values are still
     // unsaved, so a value that differs from the saved one is coloured (in the

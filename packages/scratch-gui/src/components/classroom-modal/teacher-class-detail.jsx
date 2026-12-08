@@ -23,6 +23,7 @@ import { seatChallengeDetails } from '../../lib/classroom-lesson-summary.js';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { standardTeacherFiles } from '../../lib/classroom-standard-assignments.js';
+import isImeComposing from '../../lib/ime-composing.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
 import Spinner from '../spinner/spinner.jsx';
@@ -39,6 +40,7 @@ import ClassroomStatusIcon, {
 } from './classroom-status-icon.jsx';
 import ClassroomTab from './classroom-tab.jsx';
 import ErrorDisplay from './error-display.jsx';
+import ExternalLinkIcon from './external-link-icon.jsx';
 import LessonSeatTile, { lessonSeatMessages } from './lesson-seat-tile.jsx';
 import SeatColorLegend, {
     LESSON_SEAT_COLOR_ITEMS,
@@ -300,9 +302,7 @@ const TeacherClassDetail = ({
     // Enter saves and leaves the name field (the value is saved on blur).
     const handleAssignmentNameKeyDown = useCallback((e) => {
         // The Enter that commits an IME conversion must not end the edit.
-        // React's SyntheticKeyboardEvent omits isComposing, so read the native
-        // event; keyCode 229 covers browsers that do not set isComposing.
-        if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+        if (isImeComposing(e)) return;
         if (e.key === 'Enter') {
             e.preventDefault();
             e.target.blur();
@@ -659,6 +659,7 @@ const TeacherClassDetail = ({
                                         id="gui.classroom.joinCode.openInGcShort"
                                     />
                                 </span>
+                                <ExternalLinkIcon />
                             </a>
                         ) : (
                             <button

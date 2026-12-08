@@ -211,7 +211,7 @@
     }
   },
   "ruby-07b0faa6ff": {
-    "ja": "関数 greet():\n    puts(\"hi\")\na = greet",
+    "ja": "関数 greet():\n    puts(\"hi\")\na = greet()",
     "errors": [
       {
         "line": 2,
@@ -4473,7 +4473,7 @@
     }
   },
   "ruby-c2470cd865": {
-    "ja": "関数 greet():\n    puts(\"hi\")\ngreet",
+    "ja": "関数 greet():\n    puts(\"hi\")\ngreet()",
     "errors": [
       {
         "line": 2,

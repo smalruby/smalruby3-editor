@@ -7,7 +7,7 @@ process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join
 const {
     applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits,
+    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits, collectStaleWaits,
     applyDecomposeSubIssueSetup,
     updateClaudeUsage, boardResponse, statusResponse,
     checkForUpdate, startUpdateChecks,
@@ -1181,6 +1181,28 @@ test('applyAfterWaitLabels: 着手の候補と 🙋 の item に同じ Issue が
     assert.strictEqual(calls.length, 1);
 });
 
+test('collectStaleWaits: 候補にも 🙋 の依存待ちにも入らない item の ⏳ を外す（#2972）', async () => {
+    const W = '⏳ waiting';
+    const session = { issue: 1, status: 'In Progress', aiStatus: '', labels: [W] }; // 人間がセッションで始めた
+    const review = { issue: 2, status: 'Review', hitlLabel: true, labels: [W] };
+    const candidate = { issue: 3, status: 'Sprint Backlog', labels: [W] };
+    const hitlWait = { issue: 4, status: 'Backlog', hitlLabel: true, labels: [W] };
+    const waitingByIssue = new Map([[3, true], [4, true]]);
+    const afterWaits = new Map([[1, [99]], [3, [99]], [4, [99]]]);
+    const stale = collectStaleWaits([session, review, candidate, hitlWait], [candidate, hitlWait],
+        { running: new Set() }, waitingByIssue, afterWaits);
+    assert.deepStrictEqual(stale.map((it) => it.issue), [1, 2]);
+    // 候補・🙋 の依存待ちの判定はそのまま
+    assert.deepStrictEqual([...waitingByIssue], [[3, true], [4, true], [1, false], [2, false]]);
+    // 古い依存はモニターに出さない
+    assert.deepStrictEqual([...afterWaits.keys()], [3, 4]);
+    const calls = [];
+    await applyAfterWaitLabels([candidate, hitlWait, ...stale], waitingByIssue, makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.deepStrictEqual(calls, [{ number: 1, remove: [W] }, { number: 2, remove: [W] }]);
+});
+
 // === 俯瞰ボード: refreshBoard / recordHistory ===
 
 test('refreshBoard: 非終端 item を Board 順で enrich し state.board に置く', async () => {
@@ -2057,6 +2079,34 @@ test('boardResponse: tick 中・ボードの取り直し中と interval を返�
     assert.strictEqual(boardResponse({ concurrency: 1 }, { running: new Map() }).intervalMs, null);
 });
 
+test('boardResponse: トークンごとの残り（rateLimits）と休む閾値を返す（残API の窓・#3076）', () => {
+    const empty = boardResponse({ concurrency: 1 }, { running: new Map() });
+    assert.strictEqual(empty.rateLimits, null);
+    assert.deepStrictEqual(empty.rateThresholds, { skip: 200, warn: 500 });
+    const limits = { bot: { core: { remaining: 4900, limit: 5000, reset: 1700 } }, read: { graphql: { remaining: 10, limit: 5000, reset: 1800 } } };
+    const b = boardResponse({ concurrency: 1, rateThresholds: { skip: 100 } }, { running: new Map(), rateLimits: limits });
+    assert.deepStrictEqual(b.rateLimits, limits);
+    assert.deepStrictEqual(b.rateThresholds, { skip: 100, warn: 500 });
+});
+
+test('boardResponse: 読み取りの使い切りのあいだは、窓の rateLimits も札と同じく残り 0 にする（#3076）', () => {
+    const now = 1_000_000_000_000;
+    const limits = {
+        bot: { core: { remaining: 4900, limit: 5000, reset: 1700 } },
+        read: { graphql: { remaining: 3054, limit: 5000, reset: 1800 } },
+    };
+    const state = { running: new Map(), rateLimits: limits, readExhaustion: { until: now + 60_000 } };
+    const b = boardResponse({ concurrency: 1, now: () => now }, state);
+    assert.strictEqual(b.rateLimits.read.graphql.remaining, 0);
+    assert.strictEqual(b.rateLimits.read.graphql.reset, Math.floor((now + 60_000) / 1000));
+    assert.deepStrictEqual(b.rateLimits.bot, limits.bot);
+    // 元の state は書きかえない
+    assert.strictEqual(state.rateLimits.read.graphql.remaining, 3054);
+    // 使い切りが過ぎたら rate_limit の口の答えのまま
+    const after = boardResponse({ concurrency: 1, now: () => now + 120_000 }, state);
+    assert.strictEqual(after.rateLimits.read.graphql.remaining, 3054);
+});
+
 test('statusResponse: state.claudeUsage を含める', () => {
     const cfg = { assignee: null, concurrency: 1 };
     const usage = { session: { percent: 5 }, weekly: { percent: 9 }, updatedAt: 2 };
@@ -2723,6 +2773,7 @@ test('startHttp: 起動待ちの間は Project 情報が要る操作を 503 で�
             const { status, body } = await httpRequestJson(port, 'POST', p);
             assert.strictEqual(status, 503, p);
             assert.strictEqual(body.booting, true, p);
+            assert.strictEqual(body.notNow, true, p + ': 起動待ちは「いまはできない」の断り（#3026）');
         }
         assert.strictEqual(state.paused, true, '/resume で auth の pause が外れていない');
         const board = await httpRequestJson(port, 'GET', '/board');

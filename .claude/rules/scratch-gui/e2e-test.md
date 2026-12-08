@@ -93,7 +93,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 |------------|------|------|
 | `command-list` | aside | エディタの左の命令一覧（日本語タブ。スマホ・狭い幅では引き出し） |
 | `command-list-search` | input | 絞り込み（打つたびに絞る。ひらがなの読みでも探せる） |
-| `command-list-category-<id>` | section | なかまのまとまり（`control` / `operators` / `variables` / `lists` / `functions` / `console`） |
+| `command-list-category-<id>` | section | なかまのまとまり（`control` / `operators` / `variables` / `lists` / `functions` / `console`、甲子園の拡張機能を足したときは `koshien`） |
 | `command-list-command-<id>` | button | 命令の行（押すとエディタに入れて最初の `□` を選ぶ。id は `ja-commands.js`） |
 | `command-list-empty` | p | 合う命令が無いときの一言 |
 | `command-list-close` | button | 引き出しを閉じる（引き出しのときだけ） |

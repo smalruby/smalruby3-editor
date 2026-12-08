@@ -40,6 +40,7 @@ import Spinner from '../spinner/spinner.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import modalStyles from './classroom-modal.css';
 import styles from './teacher-grading-rubric.css';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 const messages = defineMessages({
     description: {
@@ -581,7 +582,15 @@ const RepresentativeRow = ({
 }) => {
     const intl = useIntl();
     const seat = rep.seatNumber;
-    const handleToggle = useCallback(() => onToggle(seat), [onToggle, seat]);
+    // 行を人が開いたら、行の見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const handleToggle = useCallback(
+        (e) => {
+            if (!open) reveal(e.currentTarget);
+            onToggle(seat);
+        },
+        [onToggle, seat, open, reveal],
+    );
     const handleGrade = useCallback(
         (e) => onSetAnswer(seat, { grade: e.currentTarget.dataset.grade }),
         [onSetAnswer, seat],

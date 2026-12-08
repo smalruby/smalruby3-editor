@@ -23,10 +23,11 @@ EPIC 単位の確認（決定ページ）で人間が答えたことから、aut
 2. **PR にする**: 5 件たまるか、いちばん古いものが 14 日たつと、モニターの「📚 学び」に
    「📝 学び N 件を PR にする」が出る。押すと worker（`prompts/autopilot-learnings.md`）が develop から切った
    ブランチで `docs/autopilot/learned/<area>.md` を分野ごとに書き直し、develop 宛ての PR を作る。
-3. **マージする**: 同じボタンが「✅ PR #N をマージ」になる。押すと daemon が CI を確かめ、通っていれば
-   develop にマージし、PR に入れた学びを置き場から消す。PR が変えてよいのは `docs/` と `.claude/` だけで、
-   それ以外が入っていたらマージしない（`.claude/rules/topic-branches.md` の例外: docs だけの PR は CI が通れば AI がマージしてよい）。
-   PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
+3. **人間が GitHub で Approve してマージする**（#3259）: 同じボタンが「👀 PR #N を開く（GitHub で Approve してマージ）」になる。
+   develop のルールセットは人間の Approve を 1 つ必須にしているので、Bot はマージしない。押すと PR を新しいタブで開き、
+   daemon が CI と変えたファイルを確かめて欄に出す（読むだけ）。PR が変えてよいのは `docs/` と `.claude/` だけで、
+   それ以外が入っていたら「マージしてよい」とは出さない。人間が GitHub で Approve してマージしたあと、もう一度押すと、
+   daemon がマージを見て PR に入れた学びを置き場から消す。PR が閉じられていたら記録だけ消し、学びは残る（もう一度 PR にできる）。
 
 ### 読むとき
 
@@ -89,7 +90,7 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 | `GET /learnings` | ためた学びの数・PR にできるか・ボタンの状態 |
 | `POST /learnings` | 学びを 1 件ためる（body: `{kind, areas, text, reason?, source?: {epic, question, recommendation, answer}}`） |
 | `POST /learnings/pr` | 学びを PR にする worker を起こす（`?force=1` で件数が少なくても） |
-| `POST /learnings/merge` | 学びの PR を、CI が通っていればマージする |
+| `POST /learnings/check` | 学びの PR を確かめる（読むだけ。Bot はマージしない）。マージされていれば学びと記録を消す。開いていれば `{merged:false, ready, pr, url, reason}`（`ready` は CI と変えたファイルが通っているか） |
 | `GET /tasks` | タスクの一覧と、正しくない定義 |
 | `POST /tasks` | 手元にタスクを足す（body: `{title, prompt, at?, cron?, tz?, id?}`） |
 | `POST /tasks/run?id=<id>` | いま実行する |

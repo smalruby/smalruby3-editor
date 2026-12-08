@@ -51,3 +51,27 @@ test('⋯ のメニューの優先度: 見出し・P0〜P3・いまの値を押�
     run({}, [{ prio: { priority: 'P2', source: 'inherited', tip: 'x', epic: false }, issue: 9 }]);
     assert.doesNotMatch(html, /sub-issue にも効く/);
 });
+
+test('setPriority: 成功したら読み直さずに帯と ⋯ の値を変え、EPIC を継ぐ sub-issue の帯も変える（#3025）', async () => {
+    const src = script.match(/async function setPriority\(issue, priority\) \{[\s\S]*?\n\}/)[0];
+    const { withPriorityChange, settlePriorityPending } = require('../src/scheduler');
+    let rerendered = 0;
+    const board = { items: [
+        { issue: 10, kind: 'EPIC', priority: 'P2', effectivePriority: { priority: 'P2', source: 'own', from: null } },
+        { issue: 11, parent: { number: 10 }, priority: null, effectivePriority: { priority: 'P2', source: 'inherited', from: 10 } },
+    ] };
+    // eslint-disable-next-line no-new-func
+    const make = new Function('runOp', 'withPriorityChange', 'rerender', 'lastBoard',
+        `let prioPending = {}; ${src}; return { setPriority, pending: () => prioPending };`);
+    const env = make(async (o) => { o.onOk({ issue: 10, priority: 'P0' }); }, withPriorityChange, () => { rerendered++; }, board);
+    await env.setPriority(10, 'P0');
+    const prioInfo = pick('prioInfo');
+    assert.strictEqual(prioInfo(board.items[0]).priority, 'P0');
+    assert.strictEqual(prioInfo(board.items[0]).source, 'own');
+    assert.strictEqual(prioInfo(board.items[1]).priority, 'P0');
+    assert.strictEqual(rerendered, 1);
+    assert.deepStrictEqual(env.pending(), { 10: 'P0' });
+    // 5 秒ごとの読み込みが古いキャッシュを返しても、保留で新しい値を保つ
+    assert.match(script, /const pr = settlePriorityPending\(prioPending, d\.items \|\| \[\]\);\n {4}prioPending = pr\.pending;\n {4}d\.items = pr\.items;/);
+    assert.ok(script.includes(String(settlePriorityPending)), '純粋関数を verbatim で埋め込む');
+});

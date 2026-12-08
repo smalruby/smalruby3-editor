@@ -7,8 +7,8 @@
  * 🙋 で人間に渡す → 人間がプレビューで確かめ、モニターの「確認の結果を書く」で送る（daemon が
  * `<!-- autopilot-release-review round=N -->` を Bot で書き、🙋 を外す）→ release-check が結果を受け、
  * NG ごとに sub-issue を作る（`<!-- autopilot-release-result round=N -->`）。NG から作った sub-issue が
- * 全部済むと、次の round のリリース確認になる。全部 OK のあとの develop へのマージは人間が決める（モニターの
- * 「develop へマージする」か GitHub。判断は release-merge.js・#2544）。
+ * 全部済むと、次の round のリリース確認になる。全部 OK のあとの develop へのマージは人間が GitHub で Approve して行う
+ * （モニターの「GitHub で Approve してマージする」は確かめてから PR を開くだけ。判断は release-merge.js・#2544・#3259）。
  *
  * どちらの段（観点をまとめる / 結果を受ける）かは、トラッカーの目印付きコメントだけで決める
  * （{@link releaseCheckMode}。時刻や daemon の状態ファイルを使わない・I5）。
@@ -24,9 +24,9 @@
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
     TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf,
+    permissionOf, parseBaseBranch,
 } = require('./phases');
-const { previewStatusText } = require('./epic-pr');
+const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 
 /** 目印の正規表現（round を捕捉する） */
 const CHECK_RE = /<!--\s*autopilot-release-check\s+round=(\d+)\s*-->/;
@@ -63,8 +63,8 @@ function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=
 /** @param {number} round @returns {string} */
 function releaseReviewMarker(round) { return `<!-- autopilot-release-review round=${round} -->`; }
 /**
- * 結果を受けたことの目印。全部 OK のときは、モニターから develop へマージするための印（#2544）を足す:
- * `allOk=1`・topic → develop の PR の番号・そのときの topic の head の SHA（確かめた中身と同じものだけをマージする）。
+ * 結果を受けたことの目印。全部 OK のときは、モニターで確かめて PR を開くための印（#2544・#3259）を足す:
+ * `allOk=1`・topic → develop の PR の番号・そのときの topic の head の SHA（確かめた中身と同じものだけを人間にマージしてもらう）。
  * @param {number} round
  * @param {{allOk?:boolean, pr?:number, head?:string}} [opts]
  * @returns {string}
@@ -514,6 +514,52 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
     };
 }
 
+/** 2 案のときの別案のブランチ（`epic-flow.js` の `altBranchName`。`topic/<stem>-alt-<N>`）。EPIC の topic には選ばない */
+const ALT_BRANCH_RE = /-alt-\d+$/;
+
+/**
+ * topic の無い EPIC に作る topic ブランチの名前（純粋関数・#3003）。
+ * 題の Conventional Commits の範囲（`feat(dncl): ...` の `dncl`）を短い名前にし、`topic/<範囲>-<EPIC>` にする
+ * （`topic/japanese-mode-1731` などの既存の形）。範囲が無ければ `topic/epic-<EPIC>`。
+ * 範囲が `autopilot` だと `topic/autopilot-<EPIC>` が子の head（`topic/autopilot-<N>`・{@link issueFromHeadBranch}）と
+ * 同じ形になり、EPIC の番号の Issue の PR と取り違えるので、そのときは `-epic-` をはさむ。
+ * @param {number} epic
+ * @param {string} title EPIC の題
+ * @returns {string}
+ */
+function releaseTopicBranchName(epic, title) {
+    const m = String(title || '').match(/^\s*[a-z]+\(([^)]*)\)/i);
+    const scope = m ? m[1].split(',')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) : '';
+    if (!scope) return `topic/epic-${epic}`;
+    const name = `topic/${scope}-${epic}`;
+    return issueFromHeadBranch(name) == null ? name : `topic/${scope}-epic-${epic}`;
+}
+
+/**
+ * リリース確認の NG から直しの sub-issue を作るときの topic ブランチ（純粋関数・#3003）。
+ * - `existing`: EPIC の sub-issue の本文の行頭の `autopilot-base: topic/...`（いちばん多いもの。daemon の
+ *   `epicTopicBranch` と同じ選び方）。
+ * - `remote`: 子に無いが、作る名前のブランチがもうリモートにある（前の実行が sub-issue を作る前に止まった）。作らずに使う。
+ * - `create`: どちらも無い（子が develop へ直接入った EPIC）。`from`（develop）から作る。I/O（push）は worker が行う。
+ * @param {{epic:number, title?:string, existingBodies?:string[], remoteBranches?:string[], base?:string}} p
+ *   remoteBranches は `git ls-remote --heads origin 'topic/*'` のブランチ名（`refs/heads/` 付きでもよい）
+ * @returns {{action:'existing'|'remote'|'create', topic:string, from:(string|null)}}
+ */
+function releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base = 'develop' }) {
+    const count = new Map();
+    for (const b of existingBodies || []) {
+        const t = parseBaseBranch(String(b || ''));
+        if (typeof t === 'string' && /^topic\//.test(t) && !ALT_BRANCH_RE.test(t)) count.set(t, (count.get(t) || 0) + 1);
+    }
+    let best = null;
+    for (const [t, n] of count) if (!best || n > count.get(best)) best = t;
+    if (best) return { action: 'existing', topic: best, from: null };
+    const topic = releaseTopicBranchName(epic, title);
+    const remote = new Set((remoteBranches || []).map((r) => String(r || '').trim().replace(/^refs\/heads\//, '')));
+    if (remote.has(topic)) return { action: 'remote', topic, from: null };
+    return { action: 'create', topic, from: base };
+}
+
 /** 人間のもの（bot でない・user がある）か。PR の REST はいつも user を返す */
 function isHuman(user) { return Boolean(user) && !isBotish(user); }
 
@@ -586,7 +632,9 @@ function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled 
         });
     };
     for (const r of reviews || []) {
-        if (!r || r.state === 'PENDING' || r.state === 'DISMISSED') continue;
+        // 承認（APPROVED）は本文があっても（「LGTM」など）直してほしいことではない。数えると、人間が Approve した
+        // とたんにリリース確認の round がやり直しになり、マージの前で止まる（#3259）
+        if (!r || r.state === 'PENDING' || r.state === 'DISMISSED' || r.state === 'APPROVED') continue;
         push('review', r, { state: r.state || null });
     }
     for (const c of reviewComments || []) {
@@ -622,6 +670,8 @@ module.exports = {
     parseReleaseReview,
     planReleaseReviewPost,
     planReleaseResult,
+    releaseTopicBranchName,
+    releaseTopicPlan,
     handledPrFeedbackRefs,
     selectPrFeedback,
     unknownPrFeedbackAuthors,

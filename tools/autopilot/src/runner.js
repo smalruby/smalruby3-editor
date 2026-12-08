@@ -13,6 +13,7 @@ const fs = require('fs');
 const {
     evaluate, planResend, acceptWindowFor, DEFAULT_WATCHDOG, DEFAULT_CLAUDE_COMMAND, phasePromptCommand,
     shouldSignalCheckpoint, checkpointSignalMessage, workerLaunchEnv, workerLaunchCommand,
+    autopilotBotEnv,
 } = require('./phases');
 
 // claude TUI が「実行中」のときに pane に出る指標（spinner のトークンカウンタ "· ↓"、
@@ -64,8 +65,16 @@ const listSessions = () => getTerminal().listSessions();
 const capture = (session) => getTerminal().capture(session);
 const killSession = (session) => getTerminal().killSession(session);
 // worker を起こす経路はどれも個人のトークンを外す（#2908）
+/**
+ * worker の env に、目印を信じる Bot（daemon が Bot の設定から決めたもの）を入れる（#2911）。
+ * worker の `bin/author-permissions` とプロンプトの `node -e` が daemon と同じ Bot を信じるように。呼び出し側の値が勝つ。
+ * @param {object} [env]
+ * @returns {object}
+ */
+const workerEnvWithBot = (env) => ({ ...autopilotBotEnv(), ...(env || {}) });
+
 const launch = (session, cwd, env, command) =>
-    getTerminal().launch(session, cwd, workerLaunchEnv(env), workerLaunchCommand(command));
+    getTerminal().launch(session, cwd, workerLaunchEnv(workerEnvWithBot(env)), workerLaunchCommand(command));
 const sendLine = (session, text) => getTerminal().sendLine(session, text);
 
 /**
@@ -115,7 +124,7 @@ async function runPhase(opts) {
         const reinforce = restarts > 0;
         log(`launch (attempt ${restarts + 1}, ${term.kind}): ${command}`);
         // 人間の個人のトークンは worker に渡さない（#2908）。端末の server が受け継いだ分も起動の行で外す。
-        term.launch(opts.session, opts.cwd, workerLaunchEnv(opts.env), workerLaunchCommand(command));
+        term.launch(opts.session, opts.cwd, workerLaunchEnv(workerEnvWithBot(opts.env)), workerLaunchCommand(command));
 
         const startedAt = now();
         let ready = false;

@@ -22,7 +22,7 @@
 
 | コンテナにあるもの | 取られたときの被害 | 取り消し方（ホスト・ブラウザ） |
 |---|---|---|
-| Bot（GitHub App）の秘密鍵（`~/.config/smalruby-bot/private-key.pem`。ホストのファイルを read-only でマウント） | Bot の名義で Issue・PR・push。develop へのマージは人間の Approve が要るので通らない | GitHub App の設定で新しい鍵を作ってホストの `private-key.pem` を替え、古い鍵を消す（手順の正は `docs/github-app-bot/README.md` の「鍵のローテーション」） |
+| Bot（GitHub App）の秘密鍵（`~/.config/smalruby-bot/private-key.pem`。ホストのファイルを read-only でマウント） | Bot の名義で Issue・PR・push。develop へのマージは人間の Approve が要るので通らない | GitHub App の設定で新しい鍵を作ってホストの `private-key.pem` を替え、古い鍵を消す。鍵は開発者ごとに別なので、漏れた人の鍵だけを消せばよい（手順の正は `docs/github-app-bot/README.md` の「鍵のローテーション」と「ほかの開発者に鍵を渡す」） |
 | 公開リポジトリを読むだけの PAT | 公開の情報を読むだけ | GitHub の設定（Fine-grained tokens）で消して作り直し、`~/.config/smalruby-gh/container-token` を替える |
 | Claude Code のログイン（コンテナの `~/.claude.json`） | Claude の利用枠を使われる | claude.ai の設定でセッションを取り消す |
 | `/app/.env` の値 | `DEV_BYPASS_TOKEN` は stg のログインを飛ばせる。ほかはビルドで公開される値 | stg の `DEV_BYPASS_TOKEN` の値を替えてデプロイする（infra の .env はホスト） |
@@ -30,7 +30,7 @@
 - コンテナには AWS の認証を置かない（`aws sso login` をしない）。Bot の鍵は取られることを受け入れ、そのかわりすぐに替えられるようにする。
   乗っ取りを疑わなくても、Bot の鍵は定期的に替える（目安は 90 日ごと。読むだけの PAT の期限と同じ日）。
 - 終わったら、コンテナを作り直す（`devpod delete` → `bin/devpod-up-checked`。中に仕込まれたものを残さない）。
-- ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.husky/`・`.claude/settings.json`・`bin/` を、
+- ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.githooks/`・`.husky/`・`.claude/settings.json`・`bin/` を、
   ホスト用の clone の origin/develop と比べる。
 
 ## コンテナとホストの役割（2026-12-04 に人間と決めた）
@@ -47,7 +47,7 @@
 
 コンテナと共有している checkout（ホストの `path/to/smalruby3-editor`。コンテナでは `/app`）は、
 コンテナの中の root（autopilot の worker）が書きかえられる。ホストでそこの git・Claude・`devpod up` を動かすと、
-書きかえられた hooks（`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
+書きかえられた hooks（`.githooks/`・`.husky/`・`.claude/settings.json`）や `.git/config`（`core.fsmonitor` など）・`initialize.sh` が
 **ホストで**動く（T14）。そこで、ホストの作業は**コンテナにマウントしない別の clone**で行う。
 
 | 置き場（ホスト） | 使いかた |

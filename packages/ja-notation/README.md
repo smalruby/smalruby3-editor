@@ -43,6 +43,28 @@ const { ja } = rubyToJa('x = 1\nwhile x < 10\n  x += 2\nend', { parse });
 表（`table`）の欄は `src/build-ruby.js`（日本語 → Ruby）と `src/read-ruby.js`（Ruby → 日本語）の JSDoc にあります。
 スモウルビーの表は `packages/scratch-gui/src/lib/dncl/ja-notation-table.js` です（このパッケージには入れません）。
 
+キーワード引数（`koshien.calc_route(result: x)` のような Ruby）は、日本語には書き方を出しません。日本語では位置の引数だけを書き、
+表がキーワードに対応づけます。日本語 → Ruby は表の `build` の中で `ruby.keywords({result: x})` を引数の最後に置き、
+Ruby → 日本語はキーワード引数で終わる呼び出しを表の `keywordCalls` だけが読みます（`calls` には渡しません。
+キーワードを落として読むことが無いように）。`**h`・`:k => v`・値を省いた `k:` は読まず、日本語では書けない命令として伝えます。
+
+結果を引数の変数に書き込む Ruby（`koshien.calc_route(result: x)` のような）は、日本語では値を返す関数として書きます（`x = 最短経路()`）。
+Ruby → 日本語では、`keywordCalls` が `helpers.assign(左の変数, 値)` を返すと、その呼び出しを代入の文として読みます
+（呼び出しが文そのもののときだけ。式の中では読まず、日本語では書けない命令として伝えます）。
+
+ブロック付きの呼び出し（`koshien.when_connect_game(name: x) do ... end` のような）は、表の `blockCalls` が読むと、
+日本語では呼び出しだけの 1 行と、その下に同じ字下げで並ぶブロックの中の文になります（`end` の行は日本語にありません。
+`end` の行末のコメント（`end # c`）は、呼び出しの行の行末に付けます。呼び出しの行にもコメントがあれば、その後ろにつなげます）。
+読むのはプログラムの文（ほかの文の中ではないもの）で、ブロックに引数（`|x|`）が無いものだけです。呼び出しの文は、
+`end` の行を `closeLine` に持ちます（ブロックの中の文と、そのあとの文を見分けるため）。
+表の関数に `assignsArray: true` を付けると、その関数は `変数 = 関数(…)` の形でだけ書け（ほかの所に書くと `needs-assign` の誤り）、
+左の変数は配列になり、`build(args, ruby, target)` の `target` にその変数の Ruby が渡ります。
+`arrayArgument` は `true`（1 つ目の引数）のほかに、配列の引数の位置（0 から）を数で書けます。
+`build` は、引数がちがう理由を `ruby.fail(message)` で返せます（`bad-arguments` の誤りの文になる）。
+プログラムが `関数 名前(…):` で定義した関数は、表の同じ名前の関数より先に使います（人が作った関数を、黙って表の関数に置きかえない）。
+関数の引数は Ruby のローカル変数なので、表の `variable` を通しません。大文字で始まる引数（`関数 goukei(Data):`）は、Ruby では前に `_` を付けた名前（`def goukei(_Data)`）にし、
+Ruby → 日本語では、関数の引数のうち `_` と大文字で始まるものを `_` を外した名前に戻します（[`src/parameter-name.js`](src/parameter-name.js)。関数の外のローカル変数 `_A` はそのままです）。
+
 ## JaAST の形
 
 JaAST はただの JSON（クラスなし）なので、ほかの言語の実装とテストのデータを分け合えます。正は [`src/ja-ast.js`](src/ja-ast.js) です。
@@ -77,8 +99,10 @@ npm run test:unit --workspace=packages/ja-notation
 データの中の `table` は、各実装がテストの中で作る表の名前です:
 
 - `none`: 表なし（名前はローカル変数、関数なし）
-- `plain`: `表示する` だけが `puts`
+- `plain`: `表示する` が `puts`、`整数(x)` が `x.to_i`（引数の要る関数）
 - `gets`: 入力が `gets` だけの値（`x = gets`、`【整数を入力】` は `gets.to_i`）。Ruby → 日本語では、入力だけを代入する行を入力として読む（表の `input.kindOfAlone`）
+- `keywords`: Ruby がキーワード引数をとる関数（`記録する(x)` は `record(result: x)`、`置く(a, b, c)` は `place(a, at: b, size: c)`）
+- `results`: 配列は `名前_list`。`x = 集める(a)` は結果を `x` に書き込む（`collect(a, into: x_list)`）、`探す(a, B)` の 2 つ目は配列、`選ぶ(a)` は文字列でない引数の理由を言う
 
 誤りは `{code, message, line, column, name?}` をそのまま比べます（`message` もライブラリの出力です）。
 

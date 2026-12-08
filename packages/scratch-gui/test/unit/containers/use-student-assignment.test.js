@@ -26,10 +26,17 @@ jest.mock('../../../src/lib/project-loader-utils.js', () => ({
 }));
 
 let mockProjectChanged = false;
+let mockLessonMode = null;
 const mockDispatch = jest.fn();
 jest.mock('react-redux', () => ({
-    useSelector: (fn) => fn({ scratchGui: { projectChanged: mockProjectChanged } }),
+    useSelector: (fn) => fn({ scratchGui: { projectChanged: mockProjectChanged, lessonMode: mockLessonMode } }),
     useDispatch: () => mockDispatch,
+}));
+
+const mockAskStuduinoLoad = jest.fn();
+jest.mock('../../../src/lib/studuino-load-guard', () => ({
+    ...jest.requireActual('../../../src/lib/studuino-load-guard'),
+    askStuduinoLoad: (...args) => mockAskStuduinoLoad(...args),
 }));
 
 const ASSIGNMENT = { pages: [{ text: 'p1' }], starterUrl: 'https://signed.example/starter.sb3' };
@@ -611,5 +618,85 @@ describe('useStudentAssignment — このタブで読み込んだ提出物を覚
             await hook.result.current.refreshContinueOptions();
         });
         expect(hook.result.current.continueOptions).toBeNull();
+    });
+});
+
+// 計測と制御のコース（通常モード専用）の途中に、課題から Studuino モードの作品を開く入口（#3123）
+describe('useStudentAssignment — コースの途中の Studuino モードの作品（#3123）', () => {
+    const CONTROL_COURSE = 'jidou-sensor-motor';
+    // TextEncoder（Node）の ArrayBuffer は jsdom の ArrayBuffer と別物なので、バイト列のまま渡す
+    const projectBytes = (mode) =>
+        new TextEncoder().encode(
+            JSON.stringify({ targets: [], extensionStorage: { smalrubotS1: { version: 1, mode, ports: {} } } }),
+        );
+
+    beforeEach(() => {
+        mockGetAssignment.mockReset();
+        mockGetContinuable.mockReset();
+        mockLoadProject.mockReset();
+        mockAskStuduinoLoad.mockReset();
+        mockDispatch.mockReset();
+        mockProjectChanged = false;
+        mockLessonMode = { courseId: CONTROL_COURSE, challengeId: 'ctrl-l1-blink', pendingChallengeId: null };
+        window.confirm = jest.fn(() => true);
+        mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
+        mockGetContinuable.mockResolvedValue({ current: null, previous: PREVIOUS });
+    });
+
+    afterEach(() => {
+        mockLessonMode = null;
+    });
+
+    const fetchMode = (mode) => {
+        global.fetch = jest.fn(async () => ({ ok: true, arrayBuffer: async () => projectBytes(mode) }));
+    };
+
+    test('［やめる］なら、スターターを読みこまず、始めない（いまの作品とレッスンはそのまま）', async () => {
+        fetchMode('studuino');
+        mockAskStuduinoLoad.mockResolvedValue(false);
+        const { hook, deps } = setup();
+        await act(async () => {
+            await hook.result.current.handleChooseStarter();
+        });
+        expect(mockAskStuduinoLoad).toHaveBeenCalledWith(mockDispatch, { kind: 'load', courseId: CONTROL_COURSE });
+        expect(mockLoadProject).not.toHaveBeenCalled();
+        expect(deps.onStarted).not.toHaveBeenCalled();
+        expect(deps.showError).not.toHaveBeenCalled();
+        expect(hook.result.current.loadedChoice).toBeNull();
+    });
+
+    test('［レッスンをおえて開く］なら、提出物を読みこんで始める', async () => {
+        fetchMode('studuino');
+        mockAskStuduinoLoad.mockResolvedValue(true);
+        const { hook, deps } = setup();
+        await act(async () => {
+            await hook.result.current.handleLoadSubmission('previous');
+        });
+        expect(mockAskStuduinoLoad).toHaveBeenCalledTimes(1);
+        expect(mockLoadProject).toHaveBeenCalledTimes(1);
+        expect(deps.onStarted).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.loadedChoice).toBe('previous');
+    });
+
+    test('通常モードの作品は聞かずに読みこむ', async () => {
+        fetchMode('normal');
+        const { hook, deps } = setup();
+        await act(async () => {
+            await hook.result.current.handleLoadSubmission('previous');
+        });
+        expect(mockAskStuduinoLoad).not.toHaveBeenCalled();
+        expect(mockLoadProject).toHaveBeenCalledTimes(1);
+        expect(deps.onStarted).toHaveBeenCalledTimes(1);
+    });
+
+    test('コースの外なら聞かずに読みこむ', async () => {
+        mockLessonMode = null;
+        fetchMode('studuino');
+        const { hook } = setup();
+        await act(async () => {
+            await hook.result.current.handleChooseStarter();
+        });
+        expect(mockAskStuduinoLoad).not.toHaveBeenCalled();
+        expect(mockLoadProject).toHaveBeenCalledTimes(1);
     });
 });

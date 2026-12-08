@@ -1,0 +1,102 @@
+/**
+ * Escape in the teacher's class management (#3220).
+ *
+ * Escape anywhere in class management hides it and shows the editor (the same
+ * as「← エディタに戻る」). Menus, confirmations and small dialogs close with it.
+ * The teacher menu's「クラス管理に戻る」shows the hidden screen again and puts
+ * the focus back where it was (the screen itself when that element is gone).
+ */
+import isImeComposing from './ime-composing.js';
+
+/**
+ * A dialog that must not close now (a request in flight) is marked with
+ * aria-busy (ClassroomConfirmDialog). Escape then does nothing.
+ */
+const BUSY_DIALOG_SELECTOR = '[role="dialog"][aria-busy="true"]';
+
+/**
+ * What an Escape keydown does in the teacher's class management.
+ * @param {KeyboardEvent} event - the keydown
+ * @param {?Element} root - the class management screen
+ * @returns {string} 'ignore' (not Escape), 'compose' (ends an IME conversion only),
+ *   'blocked' (a dialog that cannot close now), or 'hide'
+ */
+const escapeAction = (event, root) => {
+    if (!event || event.key !== 'Escape') return 'ignore';
+    if (isImeComposing(event)) return 'compose';
+    if (root && root.querySelector(BUSY_DIALOG_SELECTOR)) return 'blocked';
+    return 'hide';
+};
+
+/**
+ * Popups kept open by state outside the screen, so they are closed when it is
+ * hidden (#3231): the focus in one of them goes back to the button that opens it.
+ * Keyed by the popup's data-testid, the value is its button's data-testid.
+ */
+const POPUP_OPENERS = {
+    'classroom-notifications-panel': 'classroom-notifications-button',
+};
+
+/**
+ * The elements under root with this data-testid, in document order.
+ * @param {Element} root - where to look
+ * @param {string} testId - the data-testid
+ * @returns {Array<Element>} the elements
+ */
+const withTestId = (root, testId) =>
+    Array.from(root.querySelectorAll('[data-testid]')).filter((el) => el.getAttribute('data-testid') === testId);
+
+/**
+ * Remember where the focus is in class management, to put it back after「クラス管理に戻る」.
+ * The screen is unmounted while hidden, so the element is found again by its
+ * data-testid (the nearest one) and its order among the elements with that id.
+ * The focus in a popup that closes with hiding (POPUP_OPENERS) is remembered as
+ * the button that opens it.
+ * @param {?Element} root - the class management screen
+ * @param {?Element} active - document.activeElement
+ * @returns {?{testId: string, index: number}} where the focus was, or null
+ */
+const describeFocus = (root, active) => {
+    if (!root || !active || !root.contains(active)) return null;
+    if (!active.closest) return null;
+    const popup = Object.keys(POPUP_OPENERS).find((id) => {
+        const el = active.closest(`[data-testid="${id}"]`);
+        return el && root.contains(el);
+    });
+    const holder = popup ? withTestId(root, POPUP_OPENERS[popup])[0] || null : active.closest('[data-testid]');
+    if (!holder || !root.contains(holder)) return null;
+    const testId = holder.getAttribute('data-testid');
+    const same = withTestId(root, testId);
+    return { testId, index: Math.max(0, same.indexOf(holder)) };
+};
+
+/**
+ * Find the element to focus again in the shown class management.
+ * @param {?Element} root - the class management screen
+ * @param {?{testId: string, index: number}} memory - from describeFocus
+ * @returns {?HTMLElement} the element, or null when it is gone (or cannot take the focus)
+ */
+const findFocusTarget = (root, memory) => {
+    if (!root || !memory || !memory.testId) return null;
+    const same = withTestId(root, memory.testId);
+    const holder = same[memory.index] || null;
+    if (!holder || holder.disabled || typeof holder.focus !== 'function') return null;
+    return holder;
+};
+
+/**
+ * Leave the focused field in class management before it is hidden.
+ *
+ * Hiding unmounts the screen without a blur, so a field that saves on blur (the
+ * assignment name, a topic name being renamed) would drop what was typed.
+ * Leaving it first saves it, the same as clicking「← エディタに戻る」(the click
+ * blurs the field). Call after describeFocus, which needs the focus still there.
+ * @param {?Element} root - the class management screen
+ * @param {?Element} active - document.activeElement
+ */
+const leaveFocus = (root, active) => {
+    if (!root || !active || !root.contains(active) || typeof active.blur !== 'function') return;
+    active.blur();
+};
+
+export { BUSY_DIALOG_SELECTOR, escapeAction, describeFocus, findFocusTarget, leaveFocus };
