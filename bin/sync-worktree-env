@@ -43,6 +43,15 @@ GIT_COMMON_ABS=$(cd "${GIT_COMMON_DIR}" && pwd)
 MAIN_CHECKOUT=$(dirname "${GIT_COMMON_ABS}")
 WORKTREE_ROOT=$(git rev-parse --show-toplevel)
 
+# コミットのフックは .githooks/ にある（node だけで動く。husky も node_modules も要らない）。
+# core.hooksPath は main と全 worktree の共有の設定なので、値が違うときだけ書く。
+# `husky install`（npm install の prepare）は .husky に戻すが、コンテナでは HUSKY=0 で止めている。
+current_hooks_path=$(git config --get core.hooksPath || true)
+if [[ "${current_hooks_path}" != ".githooks" ]]; then
+    git config core.hooksPath .githooks
+    echo "set: core.hooksPath=.githooks (was: ${current_hooks_path:-<unset>})"
+fi
+
 if [[ "${MAIN_CHECKOUT}" == "${WORKTREE_ROOT}" ]]; then
     echo "info: current directory is the main checkout, nothing to sync."
     exit 0
@@ -122,9 +131,9 @@ if [[ ${copied} -gt 0 ]]; then
 fi
 
 # host 側 node_modules への symlink を作成。
-# 理由: husky の git hook (commit-msg → npx --no-install commitlint) が
-# host の node_modules/.bin を必要とするが、git worktree では空のため
-# commit が失敗する。docker のマウント (named volume) は影響しない。
+# 理由: worktree の node_modules は空なので、jest・eslint などの npx が main の依存を使えるようにする。
+# コミットのフック（.githooks/）は node だけで動くので、これが無くてもコミットはできる。
+# docker のマウント (named volume) は影響しない。
 host_node_modules="${WORKTREE_ROOT}/node_modules"
 main_node_modules="${MAIN_CHECKOUT}/node_modules"
 if [[ ! -e "${host_node_modules}" ]] || [[ -d "${host_node_modules}" && -z "$(ls -A "${host_node_modules}" 2>/dev/null)" ]]; then

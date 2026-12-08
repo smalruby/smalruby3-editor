@@ -6,6 +6,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import {
     addSmalrubyConsoleLine,
+    addSmalrubyConsoleWarning,
     CONSOLE_LINE_KINDS,
     clearSmalrubyConsole,
     setSmalrubyConsoleVisible,
@@ -19,6 +20,12 @@ const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
 // The event the Japanese tab emits when its run button starts the program, so
 // that the lines are cleared as by the green flag (Issue #2557, B17-4).
 const CLEAR_EVENT = 'SMALRUBY_CONSOLE_CLEAR';
+// The event the Japanese tab emits for a runtime warning of the program (docs/dncl/README.md):
+// `{key, text, line, label}`. The console puts the same key on one row, with a count.
+const WARNING_EVENT = 'SMALRUBY_CONSOLE_WARNING';
+// The event the console emits when the line number of a warning is pressed: the Japanese tab
+// moves the editor to that line.
+const GO_TO_LINE_EVENT = 'SMALRUBY_CONSOLE_GO_TO_LINE';
 
 const stopPropagation = (e) => e.stopPropagation();
 
@@ -48,30 +55,101 @@ const messages = defineMessages({
         defaultMessage: 'What the program prints appears here.',
         description: 'Shown in the console before anything is printed',
     },
+    warning: {
+        id: 'gui.smalrubyConsole.warning',
+        defaultMessage: 'Warning',
+        description: 'Read out for the mark of a runtime warning in the console',
+    },
+    warningCount: {
+        id: 'gui.smalrubyConsole.warningCount',
+        defaultMessage: ' ({count} times)',
+        description: 'How many times the same runtime warning happened in a run',
+    },
+    goToLine: {
+        id: 'gui.smalrubyConsole.goToLine',
+        defaultMessage: 'Go to line {label}',
+        description: 'Label of the line number of a runtime warning, which moves the editor to the line',
+    },
 });
 
 /**
- * Keeps the lines of the console from the VM: the printed lines, cleared when
- * the green flag or the run button of the Japanese tab starts the project.
- * Mounted with the stage, shown or not.
+ * Keeps the lines of the console from the VM: the printed lines and the runtime
+ * warnings, cleared when the green flag or the run button of the Japanese tab starts
+ * the project. Mounted with the stage, shown or not.
  * @param {?object} vm - The VM.
  * @param {Function} onLine - Adds a printed line.
+ * @param {Function} onWarning - Adds a runtime warning.
  * @param {Function} onClear - Clears the lines.
  */
-const useConsoleLines = (vm, onLine, onClear) => {
+const useConsoleLines = (vm, onLine, onWarning, onClear) => {
     useEffect(() => {
         const runtime = vm && vm.runtime;
         if (!runtime || typeof runtime.on !== 'function') return () => {};
         const handlePrint = (text) => onLine(text);
         runtime.on(PRINT_EVENT, handlePrint);
+        runtime.on(WARNING_EVENT, onWarning);
         runtime.on('PROJECT_START', onClear);
         runtime.on(CLEAR_EVENT, onClear);
         return () => {
             runtime.removeListener(PRINT_EVENT, handlePrint);
+            runtime.removeListener(WARNING_EVENT, onWarning);
             runtime.removeListener('PROJECT_START', onClear);
             runtime.removeListener(CLEAR_EVENT, onClear);
         };
-    }, [vm, onLine, onClear]);
+    }, [vm, onLine, onWarning, onClear]);
+};
+
+/**
+ * A runtime warning of the Japanese mode: the mark, the line number (pressed, the editor
+ * moves to the line), the words and how many times it happened in the run.
+ * @param {object} props - The props.
+ * @param {object} props.line - The warning row.
+ * @param {Function} props.onGoToLine - Moves the editor to a line.
+ * @returns {React.ReactElement} The row.
+ */
+const WarningLine = ({ line, onGoToLine }) => {
+    const intl = useIntl();
+    const handleGoToLine = useCallback(() => onGoToLine(line.line), [line.line, onGoToLine]);
+    return (
+        <div
+            className={classNames(styles.line, styles.warningLine)}
+            data-kind="warning"
+            data-testid="smalruby-console-warning"
+        >
+            <span aria-label={intl.formatMessage(messages.warning)} className={styles.warningMark} role="img">
+                {'⚠'}
+            </span>
+            {line.line ? (
+                <button
+                    aria-label={intl.formatMessage(messages.goToLine, { label: line.label || String(line.line) })}
+                    className={styles.warningLineNumber}
+                    data-testid="smalruby-console-warning-line"
+                    onClick={handleGoToLine}
+                    type="button"
+                >
+                    {line.label || line.line}
+                </button>
+            ) : null}
+            <span className={styles.warningText}>
+                {line.text}
+                {line.count > 1 ? (
+                    <span className={styles.warningCount} data-testid="smalruby-console-warning-count">
+                        {intl.formatMessage(messages.warningCount, { count: String(line.count) })}
+                    </span>
+                ) : null}
+            </span>
+        </div>
+    );
+};
+
+WarningLine.propTypes = {
+    line: PropTypes.shape({
+        count: PropTypes.number,
+        label: PropTypes.string,
+        line: PropTypes.number,
+        text: PropTypes.string,
+    }).isRequired,
+    onGoToLine: PropTypes.func.isRequired,
 };
 
 /**
@@ -91,6 +169,7 @@ const useConsoleLines = (vm, onLine, onClear) => {
  * @param {boolean} props.visible - Whether the console is shown.
  * @param {?object} props.vm - The VM.
  * @param {Function} props.onAddLine - Adds a line.
+ * @param {Function} props.onAddWarning - Adds a runtime warning, or counts it again.
  * @param {Function} props.onClear - Clears the lines.
  * @param {Function} props.onClose - Hides the console.
  * @param {Function} props.onQuestionAnswered - Answers the question.
@@ -104,6 +183,7 @@ const SmalrubyConsole = ({
     visible,
     vm,
     onAddLine,
+    onAddWarning,
     onClear,
     onClose,
     onQuestionAnswered,
@@ -118,7 +198,13 @@ const SmalrubyConsole = ({
     const asking = question !== null && typeof question !== 'undefined';
 
     const handleLine = useCallback((text) => onAddLine(text, CONSOLE_LINE_KINDS.output), [onAddLine]);
-    useConsoleLines(vm, handleLine, onClear);
+    useConsoleLines(vm, handleLine, onAddWarning, onClear);
+    const handleGoToLine = useCallback(
+        (lineNumber) => {
+            if (vm && vm.runtime) vm.runtime.emit(GO_TO_LINE_EVENT, lineNumber);
+        },
+        [vm],
+    );
 
     useEffect(() => {
         if (visible && linesRef.current) linesRef.current.scrollTop = linesRef.current.scrollHeight;
@@ -177,17 +263,22 @@ const SmalrubyConsole = ({
                 {lines.length === 0 && !asking ? (
                     <div className={styles.empty}>{intl.formatMessage(messages.empty)}</div>
                 ) : null}
-                {lines.map((line, index) => (
-                    <div
-                        className={classNames(styles.line, { [styles.inputLine]: line.kind === 'input' })}
-                        data-kind={line.kind}
-                        data-testid="smalruby-console-line"
+                {lines.map((line, index) =>
+                    line.kind === CONSOLE_LINE_KINDS.warning ? (
                         // The lines are only ever added at the end or all cleared.
-                        key={index}
-                    >
-                        {line.text}
-                    </div>
-                ))}
+                        <WarningLine key={index} line={line} onGoToLine={handleGoToLine} />
+                    ) : (
+                        <div
+                            className={classNames(styles.line, { [styles.inputLine]: line.kind === 'input' })}
+                            data-kind={line.kind}
+                            data-testid="smalruby-console-line"
+                            // The lines are only ever added at the end or all cleared.
+                            key={index}
+                        >
+                            {line.text}
+                        </div>
+                    ),
+                )}
                 {asking ? (
                     <div className={styles.inputRow}>
                         {question ? <span className={styles.prompt}>{question}</span> : null}
@@ -216,11 +307,15 @@ SmalrubyConsole.propTypes = {
     inColumn: PropTypes.bool,
     lines: PropTypes.arrayOf(
         PropTypes.shape({
+            count: PropTypes.number,
             kind: PropTypes.string,
+            label: PropTypes.string,
+            line: PropTypes.number,
             text: PropTypes.string,
         }),
     ).isRequired,
     onAddLine: PropTypes.func.isRequired,
+    onAddWarning: PropTypes.func,
     onClear: PropTypes.func.isRequired,
     onClose: PropTypes.func.isRequired,
     onQuestionAnswered: PropTypes.func,
@@ -232,6 +327,7 @@ SmalrubyConsole.propTypes = {
 
 SmalrubyConsole.defaultProps = {
     inColumn: false,
+    onAddWarning: () => {},
     onQuestionAnswered: () => {},
     onShow: () => {},
     question: null,
@@ -244,10 +340,11 @@ const mapStateToProps = (state) => ({
 
 const mapDispatchToProps = (dispatch) => ({
     onAddLine: (text, kind) => dispatch(addSmalrubyConsoleLine(text, kind)),
+    onAddWarning: (warning) => dispatch(addSmalrubyConsoleWarning(warning)),
     onClear: () => dispatch(clearSmalrubyConsole()),
     onClose: () => dispatch(setSmalrubyConsoleVisible(false)),
     onShow: () => dispatch(setSmalrubyConsoleVisible(true)),
 });
 
-export { CLEAR_EVENT, PRINT_EVENT, SmalrubyConsole };
+export { CLEAR_EVENT, GO_TO_LINE_EVENT, PRINT_EVENT, SmalrubyConsole, WARNING_EVENT };
 export default connect(mapStateToProps, mapDispatchToProps)(SmalrubyConsole);

@@ -9,14 +9,19 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-version-footer.png` | フッターに稼働バージョン `branch @ shortCommit` を常時表示。更新があるときは `⬆️ 更新あり（N 件）` バッジを表示（#885） |
 | `monitor-update-modal.png` | 更新バッジ押下で開く更新手順モーダル。`update autopilot` 指示のコピー、手動更新手順、`tools/autopilot` の差分コミット一覧（#885） |
 | `monitor-d-wide-light.png` / `monitor-d-wide-dark.png` | 並べ方 D「作業机＋表」（1440×900）。左に答えが要る質問・学び・人間待ち、右に EPIC ごとの Issues（#2404） |
+| `monitor-board-narrow-1470-light.png` / `monitor-board-narrow-1470-dark.png` | Issues の欄（画面 1470px・欄 約 520px）。優先度の帯・開閉・Issue（PR の印）・題名（EPIC の 19/25 と進みの線）・いま・⋯ の 6 列で、横に動かさずに全部見える（#2934） |
+| `monitor-board-narrow-1280-light.png` / `monitor-board-narrow-1280-dark.png` | 同じく画面 1280px・欄 約 460px（#2934） |
+| `monitor-board-two-line-light.png` | 欄が約 440px より狭いとき。「いま」を題名の下の 2 行目に回す（#2934） |
+| `monitor-board-priority-menu-dark.png` | 行の ⋯ の「優先度」。P0〜P3 の 4 つのボタンで、いまの値を押した形（#2934） |
 | `monitor-board-solo-priority.png` | Issues の並び。EPIC に属さない Issue は優先度ごとのまとまりにし、同じ優先度の EPIC の下に置く（P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC → EPIC に属さない · P3）（#2411） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |
 | `monitor-fix-instruction-light.png` / `monitor-fix-instruction-dark.png` | 「AI に直してもらう」のダイアログ。PR のいちばん新しい round の bot の指摘を整形して見せ、下のコメント欄に直してほしいことを書いて送る（空では送れない）（#2415） |
 | `monitor-release-check-row-light.png` / `monitor-release-check-row-dark.png` | 「作業机」のリリース確認の行。札「リリース確認」、プレビューへのリンク、「確認の結果を書く」ボタン（#2430） |
 | `monitor-release-check-dialog-light.png` / `monitor-release-check-dialog-dark.png` | 「確認の結果を書く」のダイアログ。観点（R1, R2, …）ごとに OK / NG とメモ、全体のコメントを書いて送る（#2430） |
-| `monitor-board-sticky-before.png` / `monitor-board-sticky-after.png` | Issues を横にスクロールする前と、右端までスクロールして行の ⋯ を開いたところ。開閉・Issue · PR・題名の 3 列は左に残る（#2527） |
-| `monitor-board-sticky-after-dark.png` / `monitor-board-sticky-phone-dark.png` | 同じくダーク（1280px）と、幅 400px で右端までスクロールしたところ（#2527） |
 | `monitor-for-you-conflict-light.png` / `monitor-for-you-conflict-dark.png` | 「作業机」で、Review の PR が base とコンフリクトしている行。主ボタンは「コンフリクトを解消してもらう」（`POST /resolve-conflict`）（#2524） |
+| `monitor-topline-1280-light.png` / `monitor-topline-1470-dark.png` | 上の帯を 1 行に収めた形（画面 1280・1470）。状態・札「worker 3/3 · 重 1/1 · 5.4GB ▾」「Claude 36%」「残API 4666」・短い探す欄・実行履歴とタスクの数の付いた小さなボタン・一時停止・⋯（#2935・#3076） |
+| `monitor-topline-api-pop-light.png` / `monitor-topline-api-pop-dark.png` | 「残API」の札を押して出る使いかたの窓。トークンごとの用途と REST / GraphQL の残り・枠・戻る時刻（少ないほうを太字）、少なくなったときに休む確認、記録の窓へのつながり（#3076） |
+| `monitor-topline-limit-pop-light.png` / `monitor-topline-limit-pop-dark.png` | worker の札を押して出る並列の上限の窓。全体・重いの −/+ と始めない理由の一文。Issues の欄の負荷の行の代わり（#2935） |
 | `monitor-global-menu-closed.png` | 上の行の「⋯」から「tick を 1 回走らせる」を選んだ直後。メニューはすぐ閉じ、「tick を頼みました」のトーストが出る（#2525） |
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |

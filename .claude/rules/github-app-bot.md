@@ -11,7 +11,7 @@ Claude が行う **コミット・push・PR 作成/マージ・Issue/PR コメ�
 
 devpod コンテナ内で作業しているので、コマンドは `docker compose run` / `bin/dx` で包まず
 直接実行する（`CLAUDE.md`「Development Environment」参照）。秘密は `~/.config/smalruby-bot/`
-に置く（`private-key.pem` + `config`）。`bin/bot-token` がトークンを発行・キャッシュする。
+に置く（`private-key.pem` + `config`。ホストのファイルを read-only でマウント）。`bin/bot-token` がトークンを発行・キャッシュする。
 
 **同じ checkout を人間と共有する。** 人間が Claude 外で叩く plain `git` / `gh` は人間名義
 （`Kouji Takao` / takaokouji）でなければならない。だから **共有 git 設定（`.git/config`）は
@@ -41,7 +41,7 @@ devpod コンテナ内で作業しているので、コマンドは `docker comp
 | 用途 | トークン | 使い方 |
 |---|---|---|
 | **名義が見える書き込み** (commit / PR / コメント / ラベル / Projects) | Bot (GitHub App) | `bin/bot-git` / `bin/bot-gh ...` |
-| **読み取り** (一覧・PR/Issue 情報。レート予算の分散) | 個人 (read) | autopilot が `AUTOPILOT_READ_TOKEN` → `GH_TOKEN` → `gh auth token` の順で解決 |
+| **読み取り** (一覧・PR/Issue 情報。レート予算の分散) | 個人の**公開リポジトリを読むだけ**の PAT（コンテナの `GH_TOKEN`） | autopilot が `AUTOPILOT_READ_TOKEN` → `GH_TOKEN` → `gh auth token` の順で解決。人間の普段のトークンはコンテナに置かない（`.claude/rules/devpod-workflow.md`） |
 | **repo 設定の変更** (Actions の Variables / Secrets / Environments) | 個人 (admin) | **`bin/gh-admin` 経由のみ** |
 
 **なぜ admin を分けるか**: bot トークンでは repo 設定を変更できない
@@ -71,10 +71,37 @@ bin/gh-admin api --method PUT repos/{owner}/{repo}/environments/stg
 
 ## トークンが取れないときは止まる
 
-AWS SSO が切れるなどで `bin/bot-token` が失敗したら、`bin/bot-gh` は gh を呼ばずに、`bin/bot-git push` は
-credential helper の `quit=1` で失敗する。**個人の名義で代わりに書き込まない**。直し方は
-`aws sso login --sso-session smalruby --use-device-code`（確認は `bin/bot-token --whoami`）。
-回復するまで、plain `gh` / plain `git push` で代わりに済ませない。詳細は `docs/github-app-bot/README.md`。
+鍵のファイルが無い・古い鍵のままなどで `bin/bot-token` が失敗したら、`bin/bot-gh` は gh を呼ばずに、`bin/bot-git push` は
+credential helper の `quit=1` で失敗する。**個人の名義で代わりに書き込まない**。
+まず `~/.config/smalruby-bot/private-key.pem` があるかと `bin/bot-token --whoami` を確かめる。
+鍵が無い・替えた（古い鍵を GitHub で消した）ときは、人間に新しい鍵を置いてもらう
+（手順の正は `docs/github-app-bot/README.md` の「鍵のローテーション」）。
+回復するまで、plain `gh` / plain `git push` で代わりに済ませない。
+
+コンテナには AWS の認証は要らない（`aws sso login` も `bin/setup-aws-sso` もしない）。
+Bot の鍵は、ホストのファイルを read-only でマウントしたもの（取られることは受け入れ、すぐに替えられるようにする）。
+
+## 鍵は人ごとに別（ほかの開発者と分けるとき）
+
+- 同じ App の鍵を、開発者ごとに 1 本ずつ作る。同じ鍵を 2 人以上で使わない。
+- 鍵は相手の SSH の公開鍵で暗号化して（age）、ホストからホストへ渡す。平文の `.pem` を GitHub・チャット・メールに置かない。
+- 渡す・受け取るは、**ホストの Claude のスキル**で行う。管理者は `/bot-key-give`、開発者は `/bot-key-receive`。
+  スキルの手順には【AI】（AI がコマンドを実行する）と【人間】（AI が案内し、人間が行う）の印があり、人間の手順が済むまで AI は先へ進まない。
+- **コンテナの AI は鍵を扱わない**（作る・暗号化・復号・置くはホストで行う）。コンテナの AI がするのは `bin/bot-token --whoami` での確かめだけ。
+- **ホストの Claude も、鍵の中身を読まない・出さない**（`.pem` を Read・`cat` しない。出力が指紋・パス・成否だけのコマンドだけを使う）。
+- 手順の正は `docs/github-app-bot/README.md` の「ほかの開発者に鍵を渡す」。
+
+## workflow のファイルを変える PR（develop は人間の承認が必須）
+
+develop のルールセットは、人間の Approve を 1 つ必須にしている（2026-12-04・autopilot の脅威の洗い出しの T13）。
+人間は自分が作った PR を Approve できないので、**PR はいつも Bot の名義で開く**。
+
+- Bot（GitHub App）は `.github/workflows/`・`.github/actions/` を含む**コミットを push できない**。コンテナには人間の書きこみの
+  トークンが無いので、セッションの AI はブランチをコミットまで作り、**ホスト用の clone で人間が差分を読んで push する**
+  （手順は `.claude/rules/host-handoff.md` の「ホスト用の clone」。`bin/autopilot-push` は worker には断る）。
+- **PR は Bot で開く**（`bin/bot-gh pr create --head <ブランチ>`）。PR を開くのに workflow の権限は要らない。人間の名義で PR を作ると、
+  人間が Approve できずに止まる（#2929 で実際に起きた）。
+- workflow の変更を含む PR は、Bot の権限ではマージできないので、**人間が Approve してマージする**。
 
 ## やってはいけないこと
 

@@ -71,6 +71,11 @@ const messages = defineMessages({
         description: 'Error when the submission was not found',
         id: 'gui.classroom.serverError.submissionNotFound',
     },
+    projectNotUploaded: {
+        defaultMessage: 'The project could not be uploaded. Please submit again.',
+        description: 'Error when a submission is confirmed but its project file is not in storage',
+        id: 'gui.classroom.serverError.projectNotUploaded',
+    },
     sharedNotFound: {
         defaultMessage: 'The shared assignment could not be found. It may have been deleted.',
         description: 'Error when the shared assignment was not found',
@@ -154,6 +159,7 @@ const RULES = [
     { pattern: /^AI evaluation is not configured$/, message: messages.aiNotConfigured },
     { pattern: /^Classroom not found$/, message: messages.classroomNotFound },
     { pattern: /^Submission not found$/, message: messages.submissionNotFound },
+    { pattern: /^The project file has not been uploaded$/, message: messages.projectNotUploaded },
     { pattern: /^Shared assignment not found$/, message: messages.sharedNotFound },
     { pattern: /^This assignment has no lesson$/, message: messages.noLesson },
     { pattern: /^This assignment has no content \(.*\) to share$/, message: messages.shareNoContent },

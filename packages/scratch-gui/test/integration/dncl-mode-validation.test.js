@@ -94,12 +94,6 @@ const setConfirmResult = (d, result) =>
 
 const getConfirmCallCount = (d) => d.executeScript('return window.__confirmCalls || 0');
 
-const isExtensionButtonDisabled = (d) =>
-    d.executeScript(
-        `return document.querySelector('[data-testid="extension-button"]')` +
-            `?.className?.includes('disabled') ?? false`,
-    );
-
 const isExtensionLibraryOpen = (d) =>
     d.executeScript(`return document.querySelector('[class*="library-scroll-grid"]') !== null`);
 
@@ -112,6 +106,16 @@ const getToolboxCategoryCount = (d) =>
         `const toolbox = document.querySelector('.blocklyToolbox');` +
             `if (!toolbox || toolbox.style.display === 'none') return 0;` +
             `return toolbox.querySelectorAll('.blocklyToolboxCategory').length;`,
+    );
+
+// Whether the palette is narrowed to the Japanese mode (no more categories than the Japanese mode has).
+const isPaletteNarrowed = async (d) => (await getToolboxCategoryCount(d)) <= DNCL_TOOLBOX_CATEGORY_COUNT;
+
+// The names on the cards of the extension library.
+const getExtensionLibraryNames = (d) =>
+    d.executeScript(
+        `return [...document.querySelectorAll('[class*="library-item_library-item-extension"]')]` +
+            `.map((item) => item.innerText.split('\\n')[0].trim());`,
     );
 
 const waitForMonacoLanguage = (d, expected) =>
@@ -363,6 +367,77 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         expect((await consoleLines()).filter((line) => line.includes('こんにちは'))).toHaveLength(1);
     });
 
+    // In the Japanese mode the green flag runs the Japanese program on the Code tab too, as if it had
+    // a green flag hat (Issue #2858). The warnings find their lines through the blocks last made from
+    // the Japanese: leaving the Japanese tab makes them again, and so does a run there.
+    test('the green flag runs the Japanese program on the Code tab', async () => {
+        const consoleLines = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-line"]\')]' +
+                    '.map((e) => e.textContent)',
+            );
+        const warningLineNumbers = () =>
+            driver.executeScript(
+                'return [...document.querySelectorAll(\'[data-testid="smalruby-console-warning"]\')]' +
+                    '.map((e) => { const n = e.querySelector(\'[data-testid="smalruby-console-warning-line"]\');' +
+                    ' return n ? n.textContent : null; })',
+            );
+        const runOnCodeTab = async (message) => {
+            await driver.executeScript('window.smalruby.vm.greenFlag()');
+            await driver.wait(
+                async () => {
+                    const lines = await consoleLines();
+                    return (
+                        lines.some((line) => line.includes('はじめ')) && lines.some((line) => line.includes('おわり'))
+                    );
+                },
+                10000,
+                message,
+            );
+            await driver.wait(async () => (await warningLineNumbers()).length > 0, 10000, 'No runtime warning');
+        };
+        await loadInRubyMode(driver);
+        await fillInRubyProgram('@x = 10\n');
+        await waitForEditorValue(driver, '@x = 10');
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(
+            '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n',
+        );
+        await waitForEditorValue(driver, '表示する("おわり")');
+
+        // Leaving the Japanese tab made the blocks: the green flag on the Code tab tells the line.
+        await clickCodeTab(driver);
+        await runOnCodeTab('The green flag did not run the Japanese program on the Code tab');
+        const lines = await consoleLines();
+        expect(lines.findIndex((line) => line.includes('はじめ'))).toBeLessThan(
+            lines.findIndex((line) => line.includes('おわり')),
+        );
+        const firstNumbers = await warningLineNumbers();
+        expect(firstNumbers).toHaveLength(1);
+        expect(firstNumbers[0]).toContain('4');
+
+        // Write the program again and run it on the Japanese tab, as a student does: the run and leaving
+        // the tab make the blocks again with new ids, and the green flag on the Code tab still tells the line.
+        await clickJapaneseTab(driver);
+        await waitForMonacoLanguage(driver, 'dncl');
+        await fillInRubyProgram(
+            '回数 = 0\n言う内容 = "abc"\n表示する("はじめ")\n表示する(言う内容[回数 - 1])\n表示する("おわり")\n表示する("さいご")\n',
+        );
+        await waitForEditorValue(driver, '表示する("さいご")');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            async () => (await consoleLines()).some((line) => line.includes('さいご')),
+            10000,
+            'The run button did not run the Japanese program',
+        );
+        await clickCodeTab(driver);
+        await runOnCodeTab('The second green flag did not run the Japanese program on the Code tab');
+        const numbers = await warningLineNumbers();
+        expect(numbers).toHaveLength(1);
+        expect(numbers[0]).toContain('4');
+    });
+
     // A function definition splits the program into scripts: they run one by one, in the written
     // order, or the later script without a loop would end first (Issue #2647).
     test('the Japanese program runs its scripts in the written order', async () => {
@@ -562,8 +637,8 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         await clickCodeTab(driver);
 
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
-        // Extension button is rendered in disabled style while DNCL mode is on
-        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+        // The blocks are narrowed while DNCL mode is on
+        expect(await isPaletteNarrowed(driver)).toBe(true);
     });
 
     test('banner exit button: cancel keeps DNCL mode', async () => {
@@ -578,7 +653,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         // Banner stays and blocks remain restricted
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
-        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+        expect(await isPaletteNarrowed(driver)).toBe(true);
     });
 
     test('banner exit button: OK exits DNCL mode and restores full toolbox', async () => {
@@ -597,10 +672,12 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             10000,
             'Toolbox categories were not restored after exiting DNCL mode via banner',
         );
-        expect(await isExtensionButtonDisabled(driver)).toBe(false);
+        expect(await isPaletteNarrowed(driver)).toBe(false);
     });
 
-    test('extension button: cancel keeps DNCL mode and does not open library', async () => {
+    // The Japanese mode writes the console and koshien: the extension button opens the library with
+    // only them, and the Japanese mode goes on (no confirm).
+    test('extension button opens the library with the console and koshien only', async () => {
         await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
         await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
@@ -608,30 +685,10 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
 
         await setConfirmResult(driver, false);
         await clickByTestId(driver, 'extension-button');
-        expect(await getConfirmCallCount(driver)).toBe(1);
-
-        // Extension library does not open, DNCL mode continues
-        expect(await isExtensionLibraryOpen(driver)).toBe(false);
+        await driver.wait(() => isExtensionLibraryOpen(driver), 10000, 'Extension library did not open');
+        expect(await getConfirmCallCount(driver)).toBe(0);
+        expect((await getExtensionLibraryNames(driver)).sort()).toEqual(['コンソール', 'スモウルビー甲子園'].sort());
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
-        expect(await isExtensionButtonDisabled(driver)).toBe(true);
-    });
-
-    test('extension button: OK exits DNCL mode and opens extension library', async () => {
-        await loadUri(`${uri}?rubyMode=dncl&locale=ja&tab=ruby`);
-        await waitForMonacoLanguage(driver, 'dncl');
-        await clickCodeTab(driver);
-        await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
-
-        await setConfirmResult(driver, true);
-        await clickByTestId(driver, 'extension-button');
-
-        // Extension library opens and DNCL restriction is lifted
-        await driver.wait(
-            () => isExtensionLibraryOpen(driver),
-            10000,
-            'Extension library did not open after confirming exit from DNCL mode',
-        );
-        await waitForTestIdPresence(driver, 'dncl-mode-notice', false);
     });
 
     test('Ruby tab shows Ruby code after exiting DNCL mode via banner', async () => {
@@ -690,7 +747,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         `);
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(true);
-        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+        expect(await isPaletteNarrowed(driver)).toBe(true);
     });
 
     // "Use all blocks" pressed on the Code tab before the check of the Japanese tab ends: the check
@@ -712,7 +769,7 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
         `);
         await driver.sleep(2000);
         expect(await existsByTestId(driver, 'dncl-mode-notice')).toBe(false);
-        expect(await isExtensionButtonDisabled(driver)).toBe(false);
+        expect(await isPaletteNarrowed(driver)).toBe(false);
     });
 
     // The console extension added for `表示する` belongs to the Japanese tab (issue #2607).
@@ -732,14 +789,14 @@ describe('the Japanese tab (DNCL) and the check on switching to it', () => {
             'The console extension was not added',
         );
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
-        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+        expect(await isPaletteNarrowed(driver)).toBe(true);
 
         // Back and forth again: the notice is shown each time the Code tab is opened
         await clickJapaneseTab(driver);
         await waitForMonacoLanguage(driver, 'dncl');
         await clickCodeTab(driver);
         await waitForTestIdPresence(driver, 'dncl-mode-notice', true);
-        expect(await isExtensionButtonDisabled(driver)).toBe(true);
+        expect(await isPaletteNarrowed(driver)).toBe(true);
     });
 
     // Issue #2654: from the Code tab, blocks that cannot be written in Japanese keep the student in the

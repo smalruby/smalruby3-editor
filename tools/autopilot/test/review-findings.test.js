@@ -18,8 +18,11 @@ const {
     planAddressReview,
 } = require('../src/phases');
 
+// 目印は autopilot の Bot が書いたものだけを読む（#2900）
+const BOT = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const combined = (round, lines) => ({
     body: [reviewFindingsMarker(round), '🤖 敵対的レビュー', ...lines].join('\n'),
+    user: BOT,
 });
 
 test('reviewFindingsMarker / parseReviewFindingsRound: round を往復できる（#1248）', () => {
@@ -81,8 +84,8 @@ test('parseReviewFindings: 旧形式（1 コメント 1 マーカー）は ID �
 
 test('countReviewFindings: 1 コメント内の複数指摘を数え、旧形式とも合算する（後方互換）', () => {
     const comments = [
-        { body: '**[Must]** 旧形式のバグ' },
-        { body: '**[FYI]** 旧形式の気になる点' },
+        { body: '**[Must]** 旧形式のバグ', user: BOT },
+        { body: '**[FYI]** 旧形式の気になる点', user: BOT },
         combined(1, ['- **[M1]** a', '- **[Q1]** b', '- **[Q2]** c', '- **[FYI1]** d']),
         { body: '<!-- autopilot-sticky-status -->\n## 🤖 autopilot status' },
         { body: 'Q1はOK, FYI1は修正して' },
@@ -227,7 +230,7 @@ test('planAddressReview: 「Q1はOK, FYI1は修正して」→ Q1 は変更な�
 });
 
 test('planAddressReview: 存在しない ID への言及は無視し、旧形式コメントは計画に載らない', () => {
-    const comments = [{ body: '**[Must]** 旧形式' }, combined(1, ['- **[Q1]** b'])];
+    const comments = [{ body: '**[Must]** 旧形式', user: BOT }, combined(1, ['- **[Q1]** b'])];
     const plan = planAddressReview(comments, ['Q9 直して', 'q1 直して']);
     assert.deepEqual(plan.map(p => [p.id, p.action, p.source]), [['Q1', 'fix', 'human']]);
     assert.deepEqual(planAddressReview([], []), []);

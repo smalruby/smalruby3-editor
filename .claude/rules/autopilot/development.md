@@ -25,7 +25,7 @@ paths:
 
 | モジュール | 責務 | 禁止事項 |
 |---|---|---|
-| `src/phases.js` | 判断ロジックの**純粋関数のみ**（フェーズ選択・ゲート解除・watchdog 判断・ラベル差分・sticky 計画・ディレクティブ解析・サニタイズ） | I/O・時計（`Date.now()`）・乱数を持ち込まない。時刻は ms epoch / ISO 文字列を**引数で受け** `toMs` で正規化する |
+| `src/phases.js` | 判断ロジックの**純粋関数のみ**（フェーズ選択・ゲート解除・watchdog 判断・ラベル差分・sticky 計画・ディレクティブ解析・サニタイズ） | I/O・時計（`Date.now()`）・乱数を持ち込まない。時刻は ms epoch / ISO 文字列を**引数で受け** `toMs` で正規化する。例外は目印を信じる Bot の設定（`autopilotBot`）だけ: 読み込みのときに env の `AUTOPILOT_BOT_LOGIN` / `AUTOPILOT_BOT_ID` を読み、daemon が起動のときに 1 回 `setAutopilotBot` で決め直す（#2911。判定の関数の呼び出し元が多く、worker の `node -e` にも同じ値を届けるため）。ほかの可変の状態・env の読み取りを足さない |
 | `src/scheduler.js` | 並列の計画（重さの推定・上限と空きメモリ・CPU）と優先度の並べ替えの**純粋関数のみ** | /proc・`os.loadavg`・GitHub を読まない（daemon が読んで値を渡す）。時計を持ち込まない |
 | `src/contract.js` | 結果ペイロード（`AUTOPILOT_RESULT_FILE`）の検証。`TOKENS` / `SIGNALS` / `validateResult` | スキーマを変えるときは `docs/autopilot/autonomous-contract.md` §2 と**対で更新** |
 | `src/project.js` | GitHub（Projects v2 / Issue / PR / ラベル / sticky）への **gh CLI ラッパ**。GitHub I/O はここに集約 | 判断ロジックを書かない（純粋な選別・整形は phases.js へ） |
@@ -40,6 +40,10 @@ paths:
 | `src/epic-summary.js` / `src/current-status.js` | EPIC ごとのまとめ・見込み・現在地の材料とテンプレートの描画の**純粋関数**。`renderEpicGroupsHtml` はモニタへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態の**純粋関数** | I/O・`Date.now()` を持ち込まない（URL の状態ファイルと答えの書き込みは `release-check-http.js`） |
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
+| `src/monitor-actions.js` | モニターの操作（POST）の失敗の記録と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（#2873）。startHttp の守りのあとの 1 か所（`trackHttpAction`）で応答を写す。失敗は直近 50 件を状態の置き場へ書き出して再起動しても残し、daemon のログの該当の行を添える（#2875）。後ろの処理はメモリだけ | 各口のコードに記録を書き足さない（あとから足す POST にも自動でかかる形を保つ）。記録の失敗で応答を止めない。文は `sanitizeForSurface` を通す |
+| `src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の依頼文の**純粋関数**（#2875）。`FAILURE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（一緒に埋める `sanitizeForSurface` は呼んでよい） | 依頼文を `sanitizeForSurface` を通さずに作らない |
+| `src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、操作の部品（monitor.js の `runOp`）の判断の**純粋関数**（#2874）。`OPS_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | モニターの POST を `runOp` の外で送らない（`opPost` の 1 か所だけ）。操作を足したら一覧も足す（`test/monitor-ops.test.js`） |
+| `src/monitor-topline.js` | モニターの上の帯（状態の 1 行）の札の文字とツールチップの**純粋関数**（#2935）。`TOPLINE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（ほかの関数も呼ばない） | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |
 | `src/api-ledger.js` | GitHub API の呼び出しの記録の**純粋関数**（gh の引数の書きかえ・応答の頭の読み取り・記録の 1 行・集計）。`renderApiUsageHtml` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（#2697） | I/O・時計を持ち込まない |
@@ -95,7 +99,7 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   ~/.config/autopilot/settings.json（開発者ごと。env AUTOPILOT_SETTINGS で場所変更可）`。
 - `phases` はフェーズ単位 shallow merge、配列（`addDirs` / `args` 等）は**置き換え**
   （`mergeSettings`）。この挙動を変えない。
-- permission モードは **`auto`**。root では `bypassPermissions` が使えず（社内規定でも禁止）、
+- permission モードは **`auto`**。root では `bypassPermissions` が使えず（参考にしたガイドラインでも避ける）、
   `acceptEdits` は確認プロンプトで worker が停止した実績があるため。
   **`auto` のとき `--allowedTools` / `permissions.allow` を出力しない**
   （classifier が判定を握るため機能しない。`buildClaudeCommand` の `allowlistApplies` 分岐）。
@@ -117,7 +121,7 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
 ## 変更の反映は daemon 再起動
 
 daemon はモジュールを**起動時にロード**し、さらに**プロンプト一式 + 解決済み settings を
-tmpdir へスナップショット**する（`snapshotRunAssets`）。つまり `tools/autopilot/` の
+`<repo>/tmp/autopilot-run-*` へスナップショット**する（`snapshotRunAssets`。`/tmp` に置くと `--add-dir` の信頼の確認で worker が止まる）。つまり `tools/autopilot/` の
 コード・プロンプト・settings をいくら編集しても、**走行中の daemon には反映されない**。
 変更を効かせるには daemon を再起動する（`POST /shutdown` → 再起動）。
 「merge したのに挙動が変わらない」の第一容疑者はこれ。

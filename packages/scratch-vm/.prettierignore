@@ -27,6 +27,8 @@ src/*
 !src/extension-support/
 !src/extensions/
 !src/serialization/
+!src/smalruby/
+!src/smalruby/**
 !src/util/
 
 # Level 2: src/extension-support/*
@@ -110,6 +112,10 @@ test/unit/*
 !test/unit/extension_mesh_v2_stage_reload.js
 !test/unit/extension_mesh_v2_status_snapshot.js
 !test/unit/extension_smalrubot_s1.js
+!test/unit/studuino_settings.js
+!test/unit/studuino_normal_layout.js
+!test/unit/studuino_blocks.js
+!test/unit/studuino_mode_practice.js
 !test/unit/extension_translate_proxy.js
 !test/unit/extension_text2speech_proxy.js
 !test/unit/util_cors-proxy-url.js
@@ -131,6 +137,7 @@ test/unit/*
 !test/unit/rate_limiter.js
 !test/unit/scratch3_mesh_v2_rate_limiter_repro.js
 !test/unit/smalruby_migration.js
+!test/unit/smalruby_runtime_checks.js
 
 # Level 3: test/unit/extensions/*
 test/unit/extensions/*

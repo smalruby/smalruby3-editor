@@ -1,6 +1,6 @@
 'use strict';
 /**
- * release-merge.test.js — リリース確認が全部 OK の EPIC を、モニターから develop へマージする（#2544）。
+ * release-merge.test.js — リリース確認が全部 OK の EPIC を、人間が GitHub で Approve してマージする前の確かめと、マージのあとの終わり方（#2544・#3259）。
  * 判断（release-merge.js / human-action.js）と I/O（release-check-http.js）。I/O は deps で差し替え、実 GitHub に触らない。
  */
 const { test } = require('node:test');
@@ -9,7 +9,7 @@ const rc = require('../src/release-check');
 const rm = require('../src/release-merge');
 const { developMergeWindow, humanAction, forYouModel } = require('../src/human-action');
 const {
-    releaseMergeOnce, applyReleaseMergedEpics, rememberReleaseMerge, releaseMergeOf,
+    releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, releaseMergeOf, handleReleaseCheckHttp,
 } = require('../src/release-check-http');
 const { TRACKING_LABEL, HITL_LABEL } = require('../src/phases');
 
@@ -18,7 +18,8 @@ const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const jst = (d, h, m = 0) => Date.UTC(2026, 10, d, h - 9, m);
 const LUNCH = jst(25, 13, 0);
 
-const c = (body) => ({ body });
+// 目印は autopilot の Bot が書いたものだけを読む（#2900）
+const c = (body) => ({ body, user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 } });
 const check = (n) => c(`${rc.releaseCheckMarker(n)}\n### R1. 開ける`);
 const review = (n) => c(rc.renderReleaseReviewComment({ round: n, results: [{ id: 'R1', verdict: 'ok', note: '' }], comment: '' }));
 const allOk = (n, pr = 2479, head = HEAD) => c(`${rc.releaseResultMarker(n, { allOk: true, pr, head })}\n全部 OK`);
@@ -58,20 +59,53 @@ test('releaseMergeReadiness: 全部 OK の round のあとだけ ready', () => {
     // 人間が目印をまねて書いたコメントは数えない（bot のものだけ）
     const fake = { body: allOk(1).body, user: { login: 'someone', type: 'User' } };
     assert.equal(rm.releaseMergeReadiness({ comments: [check(1), review(1), fake] }).code, 'no-result');
+    // 同じ名前の User（Bot のなりすまし）・書いた人の無い形も数えない（#2900）
+    const spoof = { body: allOk(1).body, user: { login: 'smalruby3-editor-bot', type: 'User' } };
+    assert.equal(rm.releaseMergeReadiness({ comments: [check(1), review(1), spoof] }).code, 'no-result');
+    assert.equal(rm.releaseMergeReadiness({ comments: [check(1), review(1), { body: allOk(1).body }] }).code, 'no-result');
+    // 書いた人の権限を確かめられなかったコメントがあれば待つ（#2900）
+    assert.equal(rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [], unknownFeedback: [{ ref: 'comment-1', author: 'h' }] }).code,
+        'permission-unknown');
+    assert.equal(rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [], unknownFeedback: [] }).ready, true);
 });
 
-test('planReleaseMerge: 通るときは draft を外す → マージ → Close の順', () => {
+test('unknownPrFeedbackAuthors: 権限が分からない人間のまだ受けていないものだけ（外部の人・Bot・受けたものは入らない・#2900）', () => {
+    const h = { login: 'h', type: 'User' };
+    const src = {
+        reviews: [{ id: 1, state: 'COMMENTED', body: '直して', user: h }, { id: 2, state: 'APPROVED', body: '', user: h }],
+        reviewComments: [{ id: 3, body: 'ここ', path: 'a.js', line: 1, user: { login: 'x', type: 'User' } }],
+        issueComments: [
+            { id: 4, body: 'まとめ', user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot' } },
+            { id: 5, body: '受けた', user: h },
+        ],
+        handled: new Set(['comment-5']),
+    };
+    // 問い合わせに失敗した（null）・渡されていない人は「分からない」
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ ...src, permissions: { h: null, x: 'read' } }), [{ ref: 'review-1', author: 'h' }]);
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ ...src, permissions: {} }).map((f) => f.ref), ['review-1', 'review-comment-3']);
+    // 分かれば入らない（write は selectPrFeedback が直しにする。read は外部の人として読まない）
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ ...src, permissions: { h: 'write', x: 'read' } }), []);
+    assert.deepEqual(rc.selectPrFeedback({ ...src, permissions: { h: 'write', x: 'read' } }).map((f) => f.ref), ['review-1']);
+    assert.equal(rc.selectPrFeedback({ ...src, permissions: { h: 'write' } })[0].user, undefined, '書いた人の欄は返さない（形は前のまま）');
+});
+
+test('planReleaseMerge: 通るときは PR を開く（autopilot はマージしない・#3259）。確かめた topic の SHA を短い形で返す', () => {
     const readiness = rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [] });
-    const plan = rm.planReleaseMerge({ readiness, pr: prFacts(), nowMs: LUNCH, epic: 2438 });
-    assert.equal(plan.action, 'merge');
-    assert.deepEqual(plan.steps, ['ready', 'merge', 'close']);
+    const plan = rm.planReleaseMerge({ readiness, pr: prFacts({ isDraft: false }), nowMs: LUNCH, epic: 2438 });
+    assert.equal(plan.action, 'open');
     assert.equal(plan.pr, 2479);
-    assert.match(plan.reason, /PR #2479 の draft を外して develop へマージし、EPIC #2438 を Close にする/);
-    // draft でなければ外す段は無い
-    assert.deepEqual(rm.planReleaseMerge({ readiness, pr: prFacts({ isDraft: false }), nowMs: LUNCH, epic: 2438 }).steps, ['merge', 'close']);
+    assert.equal(plan.head, HEAD.slice(0, 7));
+    assert.deepEqual(plan.notes, []);
+    assert.equal(plan.steps, undefined, 'draft を外す・マージする段は無い');
+    assert.match(plan.reason, /GitHub で Approve して develop へマージしてください/);
+    assert.match(plan.reason, /EPIC #2438 は autopilot が閉じます/);
+    // draft は止めずに、GitHub で Ready for review にするよう添える
+    const draft = rm.planReleaseMerge({ readiness, pr: prFacts(), nowMs: LUNCH, epic: 2438 });
+    assert.equal(draft.action, 'open');
+    assert.deepEqual(draft.notes.map((n) => n.code), ['draft']);
 });
 
-test('planReleaseMerge: CI・コンフリクト・SHA 違い・権限外・メッシュ・PR の状態で断る', () => {
+test('planReleaseMerge: CI・コンフリクト・SHA 違い・メッシュ・PR の状態で断る', () => {
     const readiness = rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [] });
     const code = (pr, nowMs = LUNCH) => rm.planReleaseMerge({ readiness, pr, nowMs, epic: 2438 }).code;
     assert.equal(code(prFacts({ statusCheckRollup: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE' }] })), 'ci-failed');
@@ -84,40 +118,48 @@ test('planReleaseMerge: CI・コンフリクト・SHA 違い・権限外・メ�
     assert.equal(code(prFacts({ number: 1 })), 'pr-mismatch');
     assert.equal(code(prFacts({ baseRefName: 'main' })), 'not-develop');
     assert.equal(code(null), 'no-pr');
-    assert.equal(code(prFacts({ files: ['.github/workflows/ci-cd.yml'] })), 'protected');
-    // ファイルの一覧が切れている（changedFiles より少ない）と、メッシュ・権限外を見落とすので断る
+    // ファイルの一覧が切れている（changedFiles より少ない）と、メッシュを見落とすので断る
     assert.equal(code(prFacts({ changedFiles: 150 })), 'files-incomplete');
     assert.equal(code(prFacts({ changedFiles: 1 })), undefined, '全部読めていれば通る');
     const mesh = prFacts({ files: [{ path: 'packages/scratch-vm/src/extensions/scratch3_mesh_v2/index.js' }] });
     assert.equal(code(mesh), 'mesh-daytime', '平日の昼はメッシュを確かめても通さない');
-    assert.equal(rm.planReleaseMerge({ readiness, pr: mesh, nowMs: jst(28, 11), epic: 1 }).action, 'merge', '土日は通る');
+    assert.equal(rm.planReleaseMerge({ readiness, pr: mesh, nowMs: jst(28, 11), epic: 1 }).action, 'open', '土日は通る');
     // ready でなければ理由をそのまま返す
     assert.equal(rm.planReleaseMerge({ readiness: { ready: false, code: 'pr-feedback' }, pr: prFacts(), nowMs: LUNCH }).code, 'pr-feedback');
     for (const k of Object.keys(rm.REFUSE_TEXT)) assert.ok(rm.REFUSE_TEXT[k].length > 5, k);
+    assert.ok(!Object.values(rm.REFUSE_TEXT).some((t) => /GitHub でマージしてください/.test(t)), 'Bot でマージする前提の文を残さない');
 });
 
-test('planReleaseMerge: 時間の外は確かめを求め、確かめたら通す', () => {
+test('planReleaseMerge: workflow のファイルと時間の外は断らず、注意を添える（人間が判断する）', () => {
     const readiness = rm.releaseMergeReadiness({ comments: okComments(), prFeedback: [] });
-    const p = rm.planReleaseMerge({ readiness, pr: prFacts(), nowMs: jst(25, 10), epic: 1 });
-    assert.equal(p.action, 'confirm');
-    assert.equal(p.code, 'off-hours');
-    assert.match(p.reason, /いまは平日のマージの時間の外です/);
-    assert.equal(rm.planReleaseMerge({ readiness, pr: prFacts(), nowMs: jst(25, 10), epic: 1, confirmOffHours: true }).action, 'merge');
+    const wf = rm.planReleaseMerge({ readiness, pr: prFacts({ isDraft: false, files: ['.github/workflows/ci-cd.yml'] }), nowMs: LUNCH, epic: 1 });
+    assert.equal(wf.action, 'open');
+    assert.deepEqual(wf.notes.map((n) => n.code), ['protected']);
+    const p = rm.planReleaseMerge({ readiness, pr: prFacts({ isDraft: false }), nowMs: jst(25, 10), epic: 1 });
+    assert.equal(p.action, 'open');
+    assert.deepEqual(p.notes.map((n) => n.code), ['off-hours']);
+    assert.match(p.notes[0].text, /昼休み（12:50〜13:15）か 16:15 以降/);
 });
 
-test('developMergeWindow: 平日の 12:50〜13:15 と土日は時間の中。16:15 以降は予備として確かめる', () => {
+test('developMergeWindow: 平日の 12:50〜13:15・16:15〜翌 8:00 と土日は時間の中（merge-and-release.md）', () => {
     assert.equal(developMergeWindow(jst(25, 12, 50)).inWindow, true);
     assert.equal(developMergeWindow(jst(25, 13, 15)).inWindow, true);
     assert.equal(developMergeWindow(jst(25, 13, 16)).inWindow, false);
     assert.equal(developMergeWindow(jst(25, 12, 49)).inWindow, false);
+    const off = developMergeWindow(jst(25, 10));
+    assert.equal(off.inWindow, false);
+    assert.match(off.note, /昼休み（12:50〜13:15）か 16:15 以降/);
+    assert.equal(developMergeWindow(jst(27, 16, 14)).inWindow, false);
     const late = developMergeWindow(jst(27, 16, 30));
-    assert.equal(late.inWindow, false);
-    assert.match(late.note, /予備の時間/);
-    assert.equal(late.weekdayDaytime, true);
+    assert.equal(late.inWindow, true);
+    assert.equal(late.note, '');
+    assert.equal(late.weekdayDaytime, true, '16:15〜19:00 はマージの時間の中でも、メッシュは日中として断る');
     assert.equal(developMergeWindow(jst(27, 20)).weekdayDaytime, false, '平日の夜はメッシュも通る');
+    assert.equal(developMergeWindow(jst(27, 7, 59)).inWindow, true);
+    assert.equal(developMergeWindow(jst(27, 8)).inWindow, false);
     assert.deepEqual(developMergeWindow(jst(29, 10)), { inWindow: true, weekdayDaytime: false, note: '' });
-    // 日本時間の月曜 0 時台（UTC では日曜）も平日として見る
-    assert.equal(developMergeWindow(jst(23, 0, 30)).inWindow, false);
+    // 日本時間の月曜 0 時台（UTC では日曜）も平日として見る（翌 8:00 までは時間の中）
+    assert.equal(developMergeWindow(jst(23, 0, 30)).inWindow, true);
 });
 
 const epicItem = (over = {}) => ({
@@ -125,25 +167,30 @@ const epicItem = (over = {}) => ({
     labels: [TRACKING_LABEL, HITL_LABEL], subIssues: { total: 3, completed: 3 }, releasePageUrl: 'https://claude.ai/artifact/x', ...over,
 });
 
-test('humanAction: 全部 OK の EPIC だけ主ボタンが「develop へマージする」になる', () => {
+test('humanAction: 全部 OK の EPIC だけ主ボタンが「GitHub で Approve してマージする」になる（#3259）', () => {
     const a = humanAction(epicItem({ releaseMerge: { pr: 2479, round: 2, head: HEAD } }), { now: LUNCH });
-    assert.equal(a.button, 'develop へマージする');
+    assert.equal(a.button, 'GitHub で Approve してマージする');
     assert.equal(a.act, 'merge-epic');
     assert.equal(a.epicPhase, 'final-check');
     assert.deepEqual(a.targets, [2438]);
     assert.equal(a.url, 'https://claude.ai/artifact/x', '確認ページへのリンクは残す（⋯）');
-    assert.equal(a.happens, 'topic → develop の PR #2479 の draft を外して develop へマージし、EPIC #2438 を Close にする');
+    assert.equal(a.mergePr, 2479);
+    assert.equal(a.mergeHead, HEAD);
+    assert.match(a.happens, /PR #2479 を確かめ（確かめる topic abc1234）、通れば PR を新しいタブで開く/);
+    assert.match(a.happens, /Approve とマージは GitHub で人間が行う/);
+    assert.ok(!/draft を外して develop へマージ/.test(a.happens), 'autopilot はマージしない');
     assert.match(a.state, /全部 OK（round 2）/);
     // 時間の外は確かめ（押すと:）に出す
-    assert.match(humanAction(epicItem({ releaseMerge: { pr: 2479 } }), { now: jst(25, 10) }).happens, /⚠️ いまは平日のマージの時間の外です/);
+    assert.match(humanAction(epicItem({ releaseMerge: { pr: 2479 } }), { now: jst(25, 10) }).happens, /⚠️ いまは平日のマージの時間の外です。昼休み/);
     // 全部 OK の材料が無ければ今までどおり確認ページ
     assert.equal(humanAction(epicItem(), { now: LUNCH }).button, '確認ページを開く');
     // 🙋 が外れて AI が結果を受けているあいだは出さない
-    assert.equal(humanAction(epicItem({ hitl: false, releaseMerge: { pr: 2479 } }), {}).button === 'develop へマージする', false);
+    assert.notEqual(humanAction(epicItem({ hitl: false, releaseMerge: { pr: 2479 } }), {}).button, 'GitHub で Approve してマージする');
     // forYouModel でも「確かめる」の欄に出る
-    const fy = forYouModel({ items: [epicItem({ releaseMerge: { pr: 2479 } })] }, { now: LUNCH });
+    const fy = forYouModel({ items: [epicItem({ releaseMerge: { pr: 2479, head: HEAD } })] }, { now: LUNCH });
     assert.equal(fy.sections[0].kind, 'check');
     assert.equal(fy.sections[0].rows[0].act, 'merge-epic');
+    assert.equal(fy.sections[0].rows[0].mergeHead, HEAD);
 });
 
 test('releaseMergeCandidate / rememberReleaseMerge: 全部 OK の結果のときだけ材料を覚え、ほかの結果で消す', () => {
@@ -167,7 +214,7 @@ test('releaseMergeCandidate / rememberReleaseMerge: 全部 OK の結果のとき
     assert.match(writes[0][0], /release-check-merges\.json$/);
 });
 
-/** releaseMergeOnce の I/O をまとめて差し替える（呼ばれた順を記録する） */
+/** releaseMergeCheckOnce などの I/O をまとめて差し替える（呼ばれた順を記録する） */
 function mergeDeps(over = {}) {
     const calls = [];
     const deps = {
@@ -175,8 +222,8 @@ function mergeDeps(over = {}) {
         listIssueComments: async () => okComments(),
         listPrFeedbackSources: async () => ({ reviews: [], reviewComments: [], issueComments: [] }),
         listSubIssueBodies: async () => [],
+        resolvePermissions: async () => ({ h: 'write' }),
         getEpicMergeFacts: async () => prFacts(),
-        markPrReady: async (repo, pr) => calls.push(['ready', pr]),
         mergePr: async (repo, pr) => calls.push(['merge', pr]),
         applyIntents: async (ctx, itemId, intents) => calls.push(['intents', itemId, intents]),
         editLabels: async (repo, n, type, diff) => calls.push(['labels', n, diff]),
@@ -192,60 +239,90 @@ const ctxFor = (item, now = LUNCH) => ({
     state: { running: new Map(), board: { items: [item] }, releaseMerges: { 2438: { pr: 2479, head: HEAD, round: 1 } } },
 });
 
-test('releaseMergeOnce: 確かめてから draft を外す → マージ → Close・🙋 を外す・Issue を閉じる', async () => {
+test('releaseMergeCheckOnce: 確かめて PR の URL を返すだけ。Bot はマージしない・何も書かない（#3259）', async () => {
     const item = epicItem({ itemId: 'PVTI_1' });
     const ctx = ctxFor(item);
-    const { deps, calls } = mergeDeps();
-    const r = await releaseMergeOnce(ctx, '2438', {}, deps);
+    const { deps, calls } = mergeDeps({ botToken: async () => { throw new Error('Bot のトークンは使わない'); } });
+    const r = await releaseMergeCheckOnce(ctx, '2438', deps);
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: true, issue: 2438, pr: 2479, closed: true, failed: [] });
-    // Issue を閉じてから Project を Close にする（閉じられないと開いた Issue が終端に残るため）
-    assert.deepEqual(calls.map((x) => x[0]), ['ready', 'merge', 'labels', 'close', 'intents']);
-    assert.deepEqual(calls[4][2], [{ field: 'Status', value: 'Close' }, { field: 'AI Status', value: null }]);
-    assert.deepEqual(calls[2][2], { remove: [HITL_LABEL] });
-    assert.equal(item.status, 'Close');
-    assert.equal(ctx.state.releaseMerges[2438], undefined, '材料を消す');
+    assert.equal(r.body.ok, true);
+    assert.equal(r.body.pr, 2479);
+    assert.equal(r.body.url, 'https://github.com/o/r/pull/2479');
+    assert.equal(r.body.head, HEAD.slice(0, 7));
+    assert.deepEqual(r.body.notes.map((n) => n.code), ['draft']);
+    assert.deepEqual(calls, [], 'draft を外す・マージ・ラベル・閉じるのどれもしない');
+    assert.equal(item.status, 'In Progress', 'EPIC はマージされるまで閉じない');
+    assert.deepEqual(ctx.state.releaseMerges[2438], { pr: 2479, head: HEAD, round: 1 }, '材料は残す（マージを見て閉じるまで）');
 });
 
-test('releaseMergeOnce: 断るとき・時間の外・二重押し・Bot で通らないとき', async () => {
-    // まだ受けていない PR のレビューがある → 409 で何も書かない
+test('releaseMergeCheckOnce: 断るとき・時間の外・二重押し', async () => {
+    // まだ受けていない PR のレビューがある → 409
     let m = mergeDeps({
         listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'COMMENTED', body: '直して', user: { login: 'h', type: 'User' } }], reviewComments: [], issueComments: [] }),
     });
-    let r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, {}, m.deps);
+    let r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps);
     assert.equal(r.status, 409);
     assert.equal(r.body.code, 'pr-feedback');
+    assert.match(r.body.error, /まだ受けていないレビュー/);
     assert.deepEqual(m.calls, []);
-    // 時間の外は確かめを求め、confirmOffHours で通す
-    m = mergeDeps();
-    r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' }), jst(25, 10)), 2438, {}, m.deps);
-    assert.equal(r.status, 409);
-    assert.equal(r.body.code, 'off-hours');
-    assert.equal(r.body.confirm, true);
-    r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I' }), jst(25, 10)), 2438, { confirmOffHours: true }, m.deps);
+    // 本文のある Approve（「LGTM」）は直してほしいことにしない
+    m = mergeDeps({
+        listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'APPROVED', body: 'LGTM', user: { login: 'h', type: 'User' } }], reviewComments: [], issueComments: [] }),
+    });
+    assert.equal((await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps)).status, 200);
+    // 外部の人（権限が read）のレビューは直してほしいことにしない（#2900）
+    m = mergeDeps({
+        listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'COMMENTED', body: '直して', user: { login: 'x', type: 'User' } }], reviewComments: [], issueComments: [] }),
+        resolvePermissions: async () => ({ x: 'read' }),
+    });
+    r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps);
     assert.equal(r.status, 200);
+    // 権限の問い合わせに失敗した（null）人のレビューは黙って落とさず、待たせる（#2900）
+    m = mergeDeps({
+        listPrFeedbackSources: async () => ({ reviews: [{ id: 9, state: 'COMMENTED', body: '直して', user: { login: 'h', type: 'User' } }], reviewComments: [], issueComments: [] }),
+        resolvePermissions: async () => ({ h: null }),
+    });
+    r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps);
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'permission-unknown');
+    // 時間の外は断らず、注意を添える
+    m = mergeDeps({ getEpicMergeFacts: async () => prFacts({ isDraft: false }) });
+    r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' }), jst(25, 10)), 2438, m.deps);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.notes.map((n) => n.code), ['off-hours']);
     // worker が同じ EPIC を扱っている
     const busy = ctxFor(epicItem({ itemId: 'I' }));
     busy.state.running.set(2438, {});
-    assert.equal((await releaseMergeOnce(busy, 2438, {}, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseMergeCheckOnce(busy, 2438, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseMergeCheckOnce(busy, 2438, mergeDeps().deps)).body.notNow, true, '「いまはできない」の断り（#3026）');
     // Release Check の 🙋 待ちでない
-    assert.equal((await releaseMergeOnce(ctxFor(epicItem({ hitl: false })), 2438, {}, mergeDeps().deps)).body.code, 'not-release-check');
+    assert.equal((await releaseMergeCheckOnce(ctxFor(epicItem({ hitl: false })), 2438, mergeDeps().deps)).body.code, 'not-release-check');
     // 二重押し: 1 回目の最中の 2 回目は断る
     let release;
     m = mergeDeps({ listIssueComments: () => new Promise((res) => { release = () => res(okComments()); }) });
     const ctx = ctxFor(epicItem({ itemId: 'I' }));
-    const first = releaseMergeOnce(ctx, 2438, {}, m.deps);
-    const second = await releaseMergeOnce(ctx, 2438, {}, m.deps);
+    const first = releaseMergeCheckOnce(ctx, 2438, m.deps);
+    const second = await releaseMergeCheckOnce(ctx, 2438, m.deps);
     assert.equal(second.body.code, 'in-flight');
+    assert.equal(second.body.notNow, true);
     release();
     assert.equal((await first).status, 200);
-    // Bot の権限で通らない → 理由を返して GitHub でのマージを頼む。EPIC は閉じない
-    m = mergeDeps({ mergePr: async () => { throw new Error('Resource not accessible by integration token=ghs_abcdefghijklmnopqrstuvwxyz0123456789'); } });
-    r = await releaseMergeOnce(ctxFor(epicItem({ itemId: 'I', isDraft: false })), 2438, {}, m.deps);
+    // 読み取りの失敗はサニタイズして返す
+    m = mergeDeps({ getEpicMergeFacts: async () => { throw new Error('boom token=ghs_abcdefghijklmnopqrstuvwxyz0123456789'); } });
+    r = await releaseMergeCheckOnce(ctxFor(epicItem({ itemId: 'I' })), 2438, m.deps);
     assert.equal(r.status, 502);
-    assert.match(r.body.error, /GitHub でマージしてください/);
-    assert.ok(!r.body.error.includes('ghs_abcdefghijklmnopqrstuvwxyz0123456789'), 'エラーはサニタイズする');
-    assert.ok(!m.calls.some((x) => x[0] === 'close'));
+    assert.ok(!r.body.error.includes('ghs_abcdefghijklmnopqrstuvwxyz0123456789'));
+});
+
+test('handleReleaseCheckHttp: マージの口（/release-check/merge）は無い。確かめの口は /release-check/merge-check（#3259）', () => {
+    const ctx = { cfg, state: {}, log: () => {} };
+    const res = { writeHead() {}, end() {} };
+    assert.equal(handleReleaseCheckHttp({ method: 'POST' }, res, new URL('http://x/release-check/merge?issue=1'), ctx), false);
+    const req = { method: 'GET', on() {} };
+    let code = null;
+    const res2 = { writeHead: (c) => { code = c; }, end() {} };
+    assert.equal(handleReleaseCheckHttp(req, res2, new URL('http://x/release-check/merge-check?issue=1'), ctx), true);
+    assert.equal(code, 405, 'POST だけを受ける');
 });
 
 test('applyReleaseMergedEpics: 人間が GitHub で topic → develop の PR をマージしたら EPIC を閉じる', async () => {
@@ -308,7 +385,7 @@ test('finishEpicMerge: Issue を閉じられなければ Project は動かさず
     assert.equal(item.status, 'In Progress');
     assert.deepEqual(state.epicCloseOffers, { 2438: { pr: 2479 } });
     assert.deepEqual(item.epicCloseOffer, { pr: 2479 });
-    assert.equal(state.releaseMerges[2438], undefined, 'PR はマージ済みなので「develop へマージする」は消す');
+    assert.equal(state.releaseMerges[2438], undefined, 'PR はマージ済みなので「GitHub で Approve してマージする」は消す');
 });
 
 test('selectEpicCloseOffers / planEpicClose: merged なのに開いたままの EPIC は「EPIC を閉じる」で確かめてから閉じる', () => {
@@ -367,6 +444,7 @@ test('releaseCloseOnce: PR を読み直して merged なら閉じる。材料が
     ({ ctx } = mk({ pr: 2479 }));
     ctx.state.running.set(2438, {});
     assert.equal((await releaseCloseOnce(ctx, 2438, mergeDeps().deps)).body.code, 'busy');
+    assert.equal((await releaseCloseOnce(ctx, 2438, mergeDeps().deps)).body.notNow, true);
 });
 
 test('applyReleaseMergedEpics: Release Check でない EPIC は自動で閉じず「EPIC を閉じる」の材料を置く', async () => {

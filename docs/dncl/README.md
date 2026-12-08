@@ -53,7 +53,7 @@
   - 日本語タブを開くとコンソールを出す（`src/lib/smalruby-console.js` の `showSmalrubyConsole`。隠していればそのまま）。出すのは画面だけで、コンソール拡張機能は、日本語 → Ruby の変換で `表示する` / `【外部からの入力】` が出たときに初めて作品に足す（[`docs/extension-smalruby-console/`](../extension-smalruby-console/)）。日本語にできずルビータブへ戻ったときは出さない。
   - **ルビータブを開くと**、いつものステージとスプライト・背景の一覧に戻す（`hideSmalrubyConsole`。次に日本語タブを開くと、またコンソールを出す）。
   - スマホ（MobileGui）では編集中のステージが隠れているので、プログラムが表示したり答えを待ったりしたら再生の画面（全画面のステージ）に移してコンソールを見せる（[`docs/mobile-ui/ui-ux.md`](../mobile-ui/ui-ux.md) の 2.8）。
-- **動かし方**: ルビーツールバーの実行ボタンか、**緑の旗**で、日本語のプログラムを上から順に動かす。日本語のプログラムはハットの無いスクリプトになるので、日本語タブを開いているあいだは、緑の旗でもツールバーの実行と同じく動かす（`src/containers/ruby-tab/dncl-green-flag.js`。ブロックの形は変えない）。関数の定義（`関数 名前(引数):`）は、呼ばれたときだけ動く（実行ボタンでも緑の旗でも、定義の本体をそれだけで動かさない）。ブロックは関数の定義のところでスクリプトが分かれるが、それらは**書いた順に 1 つずつ**動く（前のスクリプトが終わってから次を始める。いっしょに始めると、繰り返しのあるスクリプトが譲るあいだに後ろのスクリプトが先に終わるため。`src/containers/ruby-tab/dncl-run-in-order.js`）。止めるボタン・実行ボタンで止めると、まだ始めていない残りも動かさない。ツールバーで止めると、そのスプライトの動いているスクリプトをすべて止め、`入力する` の答えを待っていればその待ちも消す（残すと、次に動かしたときに前の分まで入力を求めてしまう）。もう一度実行すると、前の続きを捨てて始めから動かす。緑の旗は、ほかのスプライトの「緑の旗が押されたとき」もいつもどおり動かし、動いているスクリプトは止めずに残す。ほかのタブでは、緑の旗はいつもどおりハットのスクリプトだけを動かす。
+- **動かし方**: ルビーツールバーの実行ボタンか、**緑の旗**で、日本語のプログラムを上から順に動かす。日本語のプログラムはハットの無いスクリプトになるので、日本語モードのあいだは、**どのタブを開いていても**、緑の旗でもツールバーの実行と同じく動かす（「緑の旗が押されたとき」のハットがあるのと同じようにふるまう。`src/containers/ruby-tab/dncl-green-flag.js` の `japaneseGreenFlagRun`。ブロックの形は変えない）。日本語タブでは日本語からブロックを作り直してから動かし、ほかのタブ（コードタブなど）では、そこでブロックを変えたかもしれないので、作り直さずにいまのブロックをそのまま動かす。関数の定義（`関数 名前(引数):`）は、呼ばれたときだけ動く（実行ボタンでも緑の旗でも、定義の本体をそれだけで動かさない）。ブロックは関数の定義のところでスクリプトが分かれるが、それらは**書いた順に 1 つずつ**動く（前のスクリプトが終わってから次を始める。いっしょに始めると、繰り返しのあるスクリプトが譲るあいだに後ろのスクリプトが先に終わるため。`src/containers/ruby-tab/dncl-run-in-order.js`）。止めるボタン・実行ボタンで止めると、まだ始めていない残りも動かさない。ツールバーで止めると、そのスプライトの動いているスクリプトをすべて止め、`入力する` の答えを待っていればその待ちも消す（残すと、次に動かしたときに前の分まで入力を求めてしまう）。もう一度実行すると、前の続きを捨てて始めから動かす。緑の旗は、ほかのスプライトの「緑の旗が押されたとき」もいつもどおり動かし、動いているスクリプトは止めずに残す。日本語モードでない（ルビーモード・ブロックだけの作品）ときは、緑の旗はいつもどおりハットのスクリプトだけを動かす。
 
 ![日本語タブの右の列（コンソール）](screenshots/0107-right-column-console-1366x768.png)
 
@@ -109,6 +109,21 @@
 | スプライトを選ぶ ◀ ▶ と入力欄（`ruby-toolbar-prev-sprite` など） | **出さない**（スプライトはスプライトのペインで選ぶ） | 出す |
 | ふりがな / Ruby | 出さない | 出す |
 | 「行番号と罫線」のスイッチ（`ruby-toolbar-rules`） | 出す（上の「読むモードと書くモード」） | 出さない |
+| スイッチ「命令一覧」（`ruby-toolbar-command-list`・命令一覧が出ているあいだは `aria-checked="true"`） | 出す（下の「命令一覧」） | 出さない（命令の表を足せば出る） |
+
+### 命令一覧
+
+命令を覚えなくても書けるように、エディタの左に**命令一覧**を出す（[`policy.md`](./policy.md) の「書くのはスモウルビーが支える」）。見た目の決まりはデザインシステムの [`command-list.md`](../design-system/components/command-list.md)。
+
+![命令一覧](screenshots/0111-command-list-1300x600.png)
+
+- **中身**: ブロックのパレットと同じなかまに分け（制御・演算・変数・配列・関数・表示と入力。甲子園の拡張機能を足したあいだは「スモウルビー甲子園」も。命令は [`koshien.md`](koshien.md) の「命令の一覧」と同じ）、見出しに色の丸、各行の左になかまの色の帯を付ける。命令は書いたときの形をそのまま等幅で見せ、右に「文 / 値」の印を付ける。字下げした中の `□` だけの行は見せない（`もし □ ならば:` と `もし〜そうでなければ` が見分けられるように、`そうでなければ:` の行は見せる）。
+- **絞り込み**: 上の入力欄（`command-list-search`）に打つたびに絞る。命令の名前・書く形・ひらがなの読みで探す（カタカナも全角の英数字も同じに見る）。なかまの名前では探さない。合う命令が無いときは「合う命令がありません。ほかのことばで探してください。」と出す（`command-list-empty`）。
+- **入れる**: 命令（`command-list-command-<id>`）を押すと、エディタに入れて最初の `□` を選ぶ（値はカーソルの位置・文は行の決まった位置。決まりは `command-list.js` の `insertCommand`）。押してもエディタのフォーカスは外れない（読むモードにもどらない）。入れたものは 1 回の「元に戻す」で消える。テキストに `□` があるあいだは、**Tab で次の `□`** へ移る（最後の次は最初にもどる。文字列とコメントの中の `□` は空欄ではないので飛ばす。空欄の判定は日本語のチェックの `findBlanks` と同じ）。補完の候補が出ているときとスニペットの入力中は、そちらの Tab が先。空欄の `□` が無いときの Tab はいつもの字下げ。
+- **開け閉め**: ツールバーのスイッチ「命令一覧」（「自動置換」「行番号と罫線」と同じスイッチ）。開いているかはブラウザが覚え（`smalruby:commandListOpen`。はじめは開いている）、読み直しても保つ。
+- **スマホ・狭い幅**: スマホの画面（`useIsNarrowScreen`）か、エディタの幅が 560px より狭いときは、エディタの上に重なる引き出しになる（幅は画面の 82%・最大 280px）。命令を入れると閉じる（ブラウザが覚える「開いている」はそのまま）。見出しの ◀（`command-list-close`）でも閉じる（こちらはスイッチ「命令一覧」と同じく閉じたことを覚え、スイッチも OFF になるので、スマホで日本語タブを開くたびに引き出しがエディタを覆うことはない）。行・ボタン・入力欄は 44px 以上。
+
+![スマホの命令一覧（引き出し）](screenshots/0112-command-list-drawer-844x390.png)
 
 `⋯` メニュー（日本語タブ。上から）:
 
@@ -126,7 +141,7 @@
 
 ### ブロック制限の通知と、すべてのブロックに戻す導線
 
-日本語で書いているあいだ（日本語タブを開いてから、ルビータブを開くまで）はコードタブのブロックが制限される（後述の「関連ブロック」参照）ため、「ブロックが少ない・拡張機能が選べない」状態に気づけるよう、2 つの導線を用意している。
+日本語で書いているあいだ（日本語タブを開いてから、ルビータブを開くまで）はコードタブのブロックが制限される（後述の「関連ブロック」参照）ため、「ブロックが少ない」状態に気づけるよう、通知バナーを出す。拡張機能は、日本語で書けるコンソールとスモウルビー甲子園の 2 つだけを選べる。
 
 **通知バナー（コードタブ）**: ワークスペース右上に「日本語タブで書いています：ブロックが制限されています」バナー（`data-testid: dncl-mode-notice`）を常時表示する。見た目はデザインシステムのお知らせの色（`$color-info-background`・`$color-info`。[`../design-system/components/alerts.md`](../design-system/components/alerts.md)）で、ボタンは小さい副ボタンの形。
 
@@ -134,12 +149,12 @@
 
 「すべてのブロックを使う」ボタン（`data-testid: dncl-mode-notice-exit-button`）を押すと confirm ダイアログを表示し、OK でタブ切り替えなしで全ブロックを即時復元する。
 
-**拡張機能ボタンの confirm ダイアログ**: 日本語で書いているあいだに拡張機能ボタン（`data-testid: extension-button`）を押すと、「日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。すべてのブロックと拡張機能を使えるようにしますか？（日本語タブに戻ると、また制限されます）」の confirm ダイアログを表示する。OK で全ブロックに戻して拡張機能ライブラリを開く。キャンセルでは何も変わらない。
+**拡張機能ボタン**: 日本語で書いているあいだも、拡張機能ボタン（`data-testid: extension-button`）はふだんどおり押せて、確認を出さずに拡張機能ライブラリを開く。ライブラリには、日本語で書ける拡張機能（`DNCL_EXTENSIONS`。コンソールとスモウルビー甲子園。パレットに出すものと同じ一覧）のカードだけを出し、「すべての拡張機能を表示」も出さない。選んでも日本語で書いたまま（ブロックの制限も続く）。ほかの拡張機能を使うときは、通知バナーの「すべてのブロックを使う」で日本語をやめる。
 
-どちらの導線も Redux signal パターンで実装している:
+「すべてのブロックを使う」は Redux signal パターンで実装している:
 
 ```
-バナー / 拡張機能ボタン (OK)
+バナー (OK)
   → dispatch(setDnclMode(false))             ← blocks.jsx が即座に全ブロック表示に更新
   → dispatch(requestExternalExitDnclMode())  ← ruby-tab へのシグナル（日本語タブにいればルビータブへ）
 ```
@@ -218,6 +233,7 @@
 | `dncl-string-arithmetic-hint.js` | **文字列と `-` `*` `/` の警告**（`stringArithmeticRows`）。文字列を `+` でつないだ後の `-` や、文字列に `-` `*` `/` を使う行を見つける。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）にして、数の計算をかっこで囲むよう表示する。下の「文字列と数の計算」 |
 | `dncl-array-index-hint.js` | **範囲外の添字の警告**（`findArrayIndexHints`）。1 から始まる添字で書いたときのように配列の範囲外を読む `X[i]` / `X[3]` を見つける。ja-notation の `parse` で読んだ構文木を見る（読めないプログラムには出さない）。`ruby-tab.jsx` が警告マーカー（`gui.rubyTab.dnclArrayIndexHint`）にして、添字が 0 から始まることと直し方を表示する。下の「配列の添字は 0 から」 |
 | `dncl-index-note.js` | **貼り付けたテキストの「添字は 1 から始まる」の注釈を見つける**（`hasOneBasedIndexNote`）。コメントだけを見る。下の「貼り付け時の添字の設定」 |
+| `dncl-draft.js` | **誤りのある日本語の置き場**（`keepJapaneseDraft` / `japaneseDraftFor` / `dropJapaneseDraft`）。PC とスマホの画面が切りかわって日本語タブが作り直されても、ブロックに無い誤りのある日本語を出し直すために、タブの外に残す |
 | `dncl-script-order.js` | ブロックから日本語にするときの**スクリプトの並び**（`rubyInScriptOrder`）。ルビータブの Ruby は関数の定義を先に出すが、日本語タブには書いた順（スクリプトの並び）のまま、スクリプトの間に空の行を入れない Ruby（`RubyGenerator.targetToCode` の `keepScriptOrder`）を作って日本語にする。下の「ブロックを通ったときの並び」 |
 | `dncl-settings.js` | **設定のパターン**（`dnclSettingsPatternId` / `dnclSettingsSentences` / `dnclWithSettingsPattern` / `dnclWithIndexFromOne`）。冒頭の説明文からいまのパターンを読み、パターンが先頭に書く文を出し（「問題の約束」のポップアップで見せる）、パターンの説明文を書いてプログラムをその設定で表し直す（Ruby を通るので意味は変わらない）。下の「設定（冒頭の説明文）」 |
 | `dncl-keywords.js` | DNCL キーワード定義（`もし`, `ならば`, `を繰り返す` など）|
@@ -328,6 +344,7 @@ ja-notation の誤りは `ja-notation-errors.js` が、生徒に見えている�
 | `bad-number` | 「「0x5」は日本語タブでは書けない数の書き方です（…）」（`unsupportedNumber`） |
 | `post-test-loop` | 後判定の繰り返しの文（`postTestLoop`） |
 | `unknown-command` | 「「move」は日本語タブでは書けない命令です。ルビータブでは書けます。」、日本語の名前は「「差分」は定義されていない関数です。「関数 差分(…):」で定義してください。」（`unsupportedCommand`） |
+| `missing-parentheses`（引数無しで呼べる表の関数を `()` 無しで書いた。`x = 乱数`） | 「「乱数()」のように「()」を付けてください」（ja-notation の文のまま。変数として読んで書いたとおりに動かないのを防ぐ。プログラムで値を入れた同じ名前の変数と、`関数` で定義した名前は対象外） |
 | `no-ja-form` | 「「case」は日本語タブでは書けません。ルビータブでは書けます。」（`unsupportedNotation`。Ruby → 日本語だけ） |
 | `stage-variable` | 「ステージの変数（$a）は日本語タブでは書けません。ルビータブでは書けます。」（`stageVariable`。Ruby → 日本語だけ） |
 | `unclosed` / `empty-block` / `block`（閉じのことば・`そうでなければ`） | 下の「閉じ忘れのエラー」の文 |
@@ -336,6 +353,7 @@ ja-notation の誤りは `ja-notation-errors.js` が、生徒に見えている�
 - ことばの誤り（上の表の上 4 つ）があれば、それだけを出す（ブロックの誤りは出さない。切りかえる前と同じ）。
 - 読めない行があるときは、Ruby → 日本語と同じ判定（`findUnsupportedCommands`）で Ruby の命令（`with_screen_refresh do`・`[1, 2].each do |x|`・`break if …`・`range(…)` など）を探し、あればその行に「書けない命令」を出す。読めない行が後判定の繰り返しの行なら後判定の文を出す。
 - 文言の列は 1 から数える（ブロックの誤りは 1）。
+- **空欄 `□` が残っているとき**は、ja-notation で読む前に、`□` だけを誤りにする（`dncl-validator.js` の `findBlanks`。id `blank`）。文は「□ のところに書いてください（□ を消して、値や名前、式を書きます）」。命令一覧から入れた命令の `□` は打ちまちがいで、まわりの行はまだ書き終わっていないので、ほかの誤りは出さない。印は `□` の 1 字に付ける（列は行番号・罫線を含めて書いたとおりの位置）。文字列（`「□」` / `"□"` / `“□”`）とコメント（`#` / `＃`、約束で `//` にしたときは `//`）の中の `□` は空欄ではない（ja-notation の読み方にそろえる）。
 
 
 #### エラー行の対応（ソースマップ）
@@ -392,6 +410,9 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
   （`convertJapaneseError`）を出す。ルビータブが変換できない Ruby で移らないのと同じ。黙って Ruby から書き直すと、生徒の書いた行が消えるため。
   レッスンの設定や言語の切りかえなど、エディタの外から日本語タブを離れるときは止めない。作品を読みこんで元のスプライトが無くなったときも止めない
   （`ruby-tab.jsx` の `dnclEditErrorRef`）。
+- ウインドウの幅が変わって PC の画面とスマホの画面が切りかわると、日本語タブ（`RubyTab`）は作り直される。誤りのある日本語はブロックに無いので、
+  タブの外（`dncl-draft.js` のモジュールの変数）に、書いていたスプライトの id とそのときの Ruby と一緒に残し、作り直したタブはブロックの Ruby より先にそれを出す
+  （誤りの印と、保存・提出・実行を止める状態も続く）。スプライトか Ruby が違えば使わずに捨て、保存・提出・実行も止めない（作り直したタブが、自分の誤りの有無を Redux にそろえる）。誤りが無くなったとき・誤りの行をあきらめたとき（エディタの外から離れた・スプライトが無くなった）は捨てる。
 - 同じ理由で、誤りがあるあいだは**作品の保存（コンピューターに保存・Google ドライブ）・クラス管理の提出・旗やツールバーの［実行］での実行・ルビーのバージョンの切りかえも止める**。
   どれも日本語タブ（と書いていたスプライト）に戻して同じ警告を出す。保存や提出をすると誤りのある行の無い作品になり、バージョンを切りかえるとブロックから書き直して行が消えるため。
   エディタの誤りの有無は Redux の `dnclMode.japaneseEditError`（`setJapaneseEditError`）に出し、保存・提出・旗が通る `ruby-to-blocks-converter-hoc.jsx` の
@@ -405,7 +426,13 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 #### Monaco Editor 言語定義
 
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-mode.js` — Monaco の DNCL 言語定義（トークナイザ、シンタックスハイライト）
-- `packages/scratch-gui/src/containers/ruby-tab/dncl-snippets.js` — DNCL コード補完スニペット。ブロックは標準の形（`もし 条件 ならば:` / `〜の間繰り返す:` / `関数 名前(引数):` と字下げ 4 つ。閉じのことばの行は入れない）で入れる
+- `packages/scratch-gui/src/lib/dncl/dncl-snippets.js` — DNCL コード補完スニペットのデータ（`DNCL_SNIPPETS`）。ブロックは標準の形（`もし 条件 ならば:` / `〜の間繰り返す:` / `関数 名前(引数):` と字下げ 4 つ。閉じのことばの行は入れない）で入れる。エディタの補完と命令一覧の両方が使うので `src/lib` に置く
+- `packages/scratch-gui/src/containers/ruby-tab/dncl-snippets.js` — Monaco の補完の部品（`DnclSnippetsCompleter`）。データは `src/lib/dncl/dncl-snippets.js` から読む（`src/lib` から `src/containers` へは import しない）
+- `packages/scratch-gui/src/lib/command-list/command-list.js` — 命令一覧の言語に依らない部品（純粋関数）。カテゴリと色（ブロックのパレットと同じ）・絞り込み（名前・書く形・ひらがなの読み。カテゴリ名では探さない）・入れ方（値はカーソルの位置、文は前が空白ならその位置（字下げの途中なら行の字下げの位置）・文字があれば行の終わりで改行して正しい字下げ）・次の `□` を探す。言語は `defineCommandLanguage` で命令の表と字下げの決まりを渡す（ルビーの表を足せる口）
+- `packages/scratch-gui/src/lib/command-list/command-list-view.js` — 命令一覧の開け閉めの記憶（`smalruby:commandListOpen`）・引き出しにするか（`isCommandListOverlay`）・行に見せる書く形（`commandShownLines`）
+- `packages/scratch-gui/src/components/command-list/command-list.jsx` — 命令一覧の画面（言語に依らない。命令の表を渡せばルビータブでも使える）
+- `packages/scratch-gui/src/containers/ruby-tab/command-list-monaco.js` — 選んだ命令を Monaco に入れる・Tab で次の `□` へ（空欄の `□` があるあいだだけの文脈キー `smalrubyCommandListBlank`。どの `□` が空欄かは言語が渡す。日本語タブは `findBlanks`）
+- `packages/scratch-gui/src/lib/command-list/ja-commands.js` — 日本語タブの命令の表。ブロックと組み込み関数の書く形は `src/lib/dncl/dncl-snippets.js` から作り（二重に持たない）、カテゴリ・値か文か・ひらがなの読みを足す。論理は標準の形の `and` / `or` / `not` で入れる
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-auto-outdent.js` — 書くときの字下げの戻し（`そうでなければ` / `そうでなくもし` を対応する `もし` の深さへ、終わりの行を閉じるブロックの深さへ。`outdentIndent` / `createDnclAutoOutdent`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-green-flag.js` — 日本語タブのあいだ、緑の旗でも日本語のプログラムを動かす判断と、動かすスクリプトの選び方（関数の定義を除く。緑の旗では、ハットのスクリプトと動いているものも除く。`shouldRunJapaneseOnGreenFlag` / `japaneseScriptsToRun` / `japaneseScriptsToStart`）
 - `packages/scratch-gui/src/containers/ruby-tab/dncl-run-in-order.js` — 日本語のプログラムのスクリプトを、書いた順に 1 つずつ動かす（前のスレッドが終わってから次を始める。止めると残りを始めない。`runScriptsInOrder` / `isScriptRunning`）。ツールバーの停止（入力の待ちも消す）は `stopFromToolbar`
@@ -434,9 +461,107 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — DnclModeNotice の配置と `onRequestExitDnclMode` の Redux 配線（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/containers/blocks.jsx` — DNCL モードのブロックフィルタ適用と即時再レンダリング（upstream ファイル、Smalruby マーカー付き）
 
+#### 実行時の警告（GUI 側）
+
+VM 側の境界チェック（下の「実行時の境界チェック（VM 側）」）が知らせた違反を、コンソールの警告の行とエディタの波線で見せる。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-gui/src/lib/dncl/dncl-runtime-warnings.js` | 純粋関数。違反を文にする（`describeViolation` / `runtimeWarningText`。チェックごとの文の組み立ては `DESCRIBERS`）・ブロック → 日本語の行（`blockLineResolver`）・書きなおされた行を追う（`relocateLine`）・同じ警告をまとめる鍵（`runtimeWarningKey`） |
+| `packages/scratch-gui/src/containers/ruby-tab/dncl-runtime-warnings.js` | `DnclRuntimeWarnings`。日本語タブで実行するときに VM のチェックを入れ（`startRun`）、ルビーモードの実行と日本語モードを抜けるときに切る（`stopChecks`）。違反を聞いてコンソールへ知らせ、波線を付ける |
+| `packages/scratch-gui/src/components/smalruby-console/smalruby-console.jsx` / `src/reducers/smalruby-console.js` | 警告の行（[`docs/extension-smalruby-console/README.md`](../extension-smalruby-console/README.md)） |
+
+- **流れ**: 実行ボタン（と日本語タブの緑の旗）でブロックを作ったあと、スクリプトを始める前に `startRun` でチェックを入れる。
+  日本語タブ以外の緑の旗（ブロックを作り直さない）は、同じスプライトで最後に日本語からブロックを作ったとき
+  （日本語タブでの実行か、日本語タブを離れるときの変換。どちらもブロックの id が新しくなる）の対応で行を求め、
+  その対応が無いか、そのあとで足したブロックで行が見つからなければ、行番号なしで出す。
+  違反 → ブロック → Ruby の行（変換器の `getLineForBlockId`。`nodeToBlockMap` から。値のブロックに行が無ければ親をたどる）→
+  日本語の行（実行したときの `DnclSourceMap`）→ いまのエディタの行（実行でプログラムが書きなおされて行が動いても、
+  同じコードの行を探す）。ソースマップが実行した Ruby のものでない（関数の定義を書いた順に並べ直した）ときは、行番号なしで出す。
+- **まとめ（D3）**: 鍵は「チェック + 行」（行が無ければ「チェック + ブロック」）。日本語タブは 50 ms ごとに
+  回数をまとめてコンソールへ知らせ（`SMALRUBY_CONSOLE_WARNING`）、コンソールが鍵ごとに 1 行にして回数を足す。
+  コンソールの行は実行の始めに消える。
+- **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。
+  エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。コンソールの行番号を押すと
+  `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
+- **添字の番号（D8）**: VM の添字（1 から）を、プログラムの数え方に直して出す（`VM の添字 - 1 + 添字の始まり`）。
+  添字の始まりは日本語の冒頭の説明文（`settingsOfSource`）で決まり、配列も文字列も同じ。
+- **ルビーモードでは出さない**: チェックはルビータブの実行では切り、違反を聞いても日本語モードでなければ何もしない。
+
+**新しいチェックの足し方**（表の 1 行・文・テスト）:
+
+1. VM: `checks.js` の `CHECKS` に 1 行（`id`・`message`・opcode ごとの `facts`・`judge`）を足し、
+   `test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+2. GUI: `dncl-runtime-warnings.js` の `messages` に文を、`DESCRIBERS[<message>]` に値の組み立て（添字なら `shownIndex` で直す）を足す。
+3. 文を `en.js` / `ja.js` / `ja-Hira.js` の 3 つに入れる（id は `gui.dnclRuntimeWarning.<message>`）。
+4. `test/unit/lib/dncl/dncl-runtime-warnings.test.js` に文のテストを足し、下の表と
+   [`docs/smalruby-dncl-spec.ja.md`](../smalruby-dncl-spec.ja.md) の「実行時の警告」、
+   [`docs/smalruby-language-spec.ja.md`](../smalruby-language-spec.ja.md)（と英語版）の「Ruby との違い（注意）」に足す。
+
 ### scratch-vm
 
-なし（GUI 側のトランスパイルで完結）。
+#### 実行時の境界チェック（VM 側）
+
+日本語モードで実行しているあいだだけ、黙って結果がずれるブロックを見張る。upstream の VM のファイルは変えず、
+`runtime._primitives` の関数を包む（コンソール拡張が「聞いて待つ」を使うのと同じやり方）。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-vm/src/smalruby/runtime-checks/checks.js` | **チェックの表**。1 行 = 1 つのチェック（`id`・文の型の id `message`・見張るブロックの opcode ごとの `facts`・違反の判定の純粋関数 `judge`） |
+| `packages/scratch-vm/src/smalruby/runtime-checks/index.js` | 包む部品 `RuntimeChecks`。`RuntimeChecks.of(runtime)` で 1 つを取り、`setEnabled(true / false)` で入り切りする。違反はイベントで知らせる |
+| `packages/scratch-vm/src/smalruby/runtime-checks/block-id.js` | 動いているブロックの id を探す `findBlockId` と、そのブロックのコメントに変換の目印（`@ruby:rand:n` など）があるかを見る `blockHasMarker` |
+
+- **入り切り**: 切れているときは元の関数のまま（Ruby モード・ブロックだけの作品の動きと速さは変わらない）。
+  入り切りのたびに、ブロックが覚えている関数を捨てる（`blocks.resetCache()`）。
+- **流れ**: ブロックが動く前に `facts`（例: 削除する前の要素数）を読み、元の処理を動かしてから `judge(facts, 結果)` で判定する。
+  動いたあとでないと分からないもの（`【整数を入力】` に入れた答え）は、opcode の値を `{before, after}` にし、
+  `after(結果, runtime)` で読んで `facts` に足す。ブロックが Promise を返すとき（入力を待つ）は、待つ前のブロックの id と
+  スプライトを覚えておき、そこに知らせる（ブロックの部品 `util` は待つあいだにほかのブロックのものになるため）。
+  ブロックの動きは変えない（範囲の外は、いままでどおり空の値・何もしない）。
+- **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
+  `{checkId, message, opcode, blockId, targetId, values}`。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
+  （見つからないときは、それを含む文のブロックの id）。
+  `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
+  `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
+  イベントの受け手が例外を投げても、ブロックの実行は止めない（警告をログに出すだけ）。
+- **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
+
+| id | チェック | 見張るブロック | `values` |
+|---|---|---|---|
+| C1 | 添字の範囲の外（読む・置きかえる・削除する・挿入する） | `operator_letter_of`・`data_itemoflist`・`data_replaceitemoflist`・`data_deleteoflist`・`data_insertatlist` | `kind`（`string` / `list`）・`operation`（`read` / `replace` / `delete` / `insert`）・`index`・`length`・`name`（配列のとき） |
+| C2 | 添字が整数でない（`A[1.5]`・`A["x"]`）。ブロックは小さいほうの整数に切り捨て、数として読めない文字は 0 として読む。切り捨てた添字が範囲の外かどうかは C1 | C1 と同じ 5 つ | C1 と同じ `kind`・`operation`・`index`・`name` と、ブロックが使った添字 `used`（VM の添字） |
+| C8 | 配列の要素数の上限（Scratch のリストは 200,000 個まで）。「追加する」は何もしない。「挿入する」は最後の要素を消して入れる（上限の次の添字なら入れない） | `data_addtolist`・`data_insertatlist` | `operation`（`add` / `insert`）・`length`・`limit`・`name`・`index` と `dropped`（`last` / `item`。挿入のとき） |
+| C3 | 0 で割る（`/`・`÷`・`％`）。ブロックは Infinity・NaN で続ける。割る数が数として読めない文字（0 として読む）のときは C4 も知らせる | `operator_divide`・`operator_mod`（`÷` は「切り下げ」の中の `operator_divide`） | `operation`（`divide` / `mod`）・`left`・`right`・`result`（文字にした結果） |
+| C4 | 数として読めない文字で計算する（`"abc" - 1`、入力した文字）。ブロックは 0 として計算する。数の文字（`"12"`・`" 1.5 "`）・数・true / false は知らせない。空の文字・全角の数字は知らせる | `operator_add`・`operator_subtract`・`operator_multiply`・`operator_divide`・`operator_mod` | `operation`・`left`・`right`・`notNumber`（`left` / `right` の配列）・`result` |
+| C5 | 数として読めない文字を整数にする。`整数(x)`（`.to_i`）と `切り捨て(x)` は「切り下げ」のブロックで、文字全体が数でないと 0（Ruby の `"12abc".to_i` は 12）。`【整数を入力】` は先頭の数字を読む（全角も）ので、先頭に数字が無いときだけ | `operator_mathop`（`floor`）・`smalrubyConsole_inputInteger` | `source`（`to_i` / `floor` / `input`。`to_i` はコメントの `@ruby:method:to_i` で見分ける）・`value`・`result` |
+| C6 | 負の数の平方根。ブロックは NaN で続ける | `operator_mathop`（`sqrt`） | `value`・`result` |
+| C7 | `乱数(n)` の n が 1 より小さい。ブロック「0 から (n - 1) までの乱数」は 0 以下の数を出す（Ruby の `rand(0)` は小数、`rand(-5)` は 0〜4）。`乱数(n)` から来たブロック（コメントの `@ruby:rand:n`）だけ。目印は「0 から負の数まで」のときだけ探す | `operator_random` | `n`・`to`（ブロックが使った終わり） |
+
+GUI の文（`gui.dnclRuntimeWarning.*`）:
+
+| id | 文の id | 例（`ja`） |
+|---|---|---|
+| C1 | `indexOutOfRange` | `言う内容[-1]: 添字 -1 は範囲の外です。言う内容 は 3 文字なので、添字は 0 から 2 までです。空の文字として続けます。`（置きかえる・削除する・挿入するは「何もせずに続けます。」、配列は「A は要素が 3 個なので」） |
+| C2 | `indexNotInteger` | `A[1.5]: 添字 1.5 は整数ではありません。小数点より下を切り捨てて、添字 1 として続けます。`（数として読めない文字は「`A["x"]: 添字 "x" は数ではありません。0 として読み、…`」。文字の添字は引用符を付けて出す） |
+| C8 | `listLimit` | `A: 配列の要素は 200000 個までです。A はもう 200000 個なので、追加せずに続けます。`（挿入は「挿入して、最後の要素を消して続けます。」か「挿入せずに続けます。」） |
+| C3 | `divisionByZero` | `7 / 0: 0 で割ることはできません。結果を Infinity として続けます。`（`％` は「0 で割った余りは求められません。」） |
+| C4 | `textInCalculation` | `"残り5" - 1: "残り5" は数ではありません。0 として計算して続けます。`（両方なら「`"x" と "" は`」） |
+| C5 | `textToInteger` | `整数("12abc"): "12abc" は数ではありません。0 として続けます。`（入力は「`【整数を入力】: 入力された "abc" は整数として読めません。0 として続けます。`」） |
+| C6 | `sqrtOfNegative` | `平方根(-4): 負の数 -4 の平方根は求められません。NaN として続けます。` |
+| C7 | `randomBelowOne` | `乱数(0): 乱数(n) の n は 1 以上にします。n が 0 なので、0 から -1 までの乱数として続けます。` |
+
+計算の警告（C3〜C7）は名前ではなく、式を値で書いて出す（`described.expression`。数として読めない文字は引用符を付ける。ブロックに書いた数・変数の数は文字 `"7"` として届くが、数として読めるので `7` と出す）。行番号でどの行かが分かり、値で何が入ったかが分かる。
+`÷` は「切り下げ」の中の割り算のブロックなので、`/` で出す。
+C4 の文は、エディタの静かな警告（`dncl-string-arithmetic-hint.js`。文字列のリテラルと `-` などの並び）と食い違わない:
+エディタは書き方から「左から順に計算される」ことを、実行時は実際に数として読めなかった値を知らせる。
+
+添字の始まりが 0 のプログラム（既定）では、変換が添字に 1 を足すブロック（`@ruby:array:index`）を挟む。
+そのため `A["x"]` の文字は、添字のブロックではなくその「+」のブロックに届き、VM は C4 として知らせる。
+GUI は、注釈 `@ruby:array:index` の付いた「+」が添字のブロック（配列の読み出し・置きかえ・削除・挿入、文字の位置）の添字に入っているときは、
+C2 の文（`A["x"]: 添字 "x" は数ではありません。0 として読み、添字 0 として続けます。`）にする
+（`indexedByAddBlock`。注釈はターゲットのコメントから読む。生徒が自分の「+」に付けたコメントでは読みかえない）。
+VM の実行の仕組み（見張るブロックの包み方・入力の値の読み方）には手を入れず、GUI の文の作り方だけで C2 にしている。`A[1.5]` は 2.5 として添字のブロックに届くので、そのまま C2 で知らせる。
+添字の始まりが 1 の設定では、文字のまま添字のブロックに届くので C2 で知らせる。
 
 ### infra
 
@@ -459,6 +584,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 | リスト | リスト、「〜を追加する」「〜番目を〜で置き換える」「〜番目」「長さ」「含む」 | `L`、`L に x を追加する`、`L[i] = x`、`L[i]`、`要素数(L)`、`含む(L, x)` |
 | ブロック定義 | 定義、呼び出し、引数 | `関数 f(x):`、`f(1)` |
 | コンソール（拡張機能） | 「(…) を表示する」「入力する」「整数を入力する」 | `表示する(…)`、`【外部からの入力】`、`【整数を入力】` |
+| 甲子園（拡張機能） | すべて（作品に甲子園の拡張機能があるときだけ） | `ゲームに接続する(…)`、`移動する(…)`、`経路 = ゴールまでの最短経路()`、`自分の座標()` など（命令の一覧と例の AI は [`koshien.md`](koshien.md)） |
 
 コンソールのカテゴリは、日本語モードのあいだ**いつも**出す。日本語モードになったとき・読み込み直したとき・作品を開いたとき・
 新しい作品でも、コンソールの拡張機能（`smalrubyConsole`）を読み込む（`src/lib/smalruby-console.js` の
@@ -471,7 +597,14 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 - 動き・見た目・音・イベント・調べるのカテゴリ（日本語タブにはステージが無い。「言う」「聞いて待つ」は上の「「言う」「聞いて待つ」を日本語にしない理由」）。
 - 制御の「〜秒待つ」「ずっと」「〜まで待つ」「止める」とクローンのブロック。
 - 変数・リストの「表示する」「隠す」、リストの「〜番目を削除する」「すべて削除する」「〜番目に挿入する」「〜の番号」（日本語に書き方が無い）。
-- コンソール以外の拡張機能。
+- コンソールと甲子園のほかの拡張機能。
+
+甲子園のカテゴリは、作品に甲子園の拡張機能があるときだけ出す（拡張機能を読み込むのは人間。日本語モードが読み込むことはない）。
+甲子園のブロックはどれも日本語で書ける（`dncl-koshien-palette.test.js`）。「(…) の (座標)」（`koshien_targetCoordinate`）は、
+はじめの選択の「座標」が `自分の座標()` などになる。「x 座標」「y 座標」の選択（`koshien.player_x` など）は日本語に命令が無い
+（同じ値は `X座標(自分の座標())` と書くが、こちらは「(…) の (x 座標)」と「(…) の (座標)」の 2 つのブロックになる）。
+ブロックから日本語に直す向き（コードタブ → 日本語タブ）も、日本語で書いたのと同じ形のブロックは日本語に戻る（`dncl-koshien-roundtrip.test.js`）。
+甲子園の AI の書き方の決まり・命令の一覧・例の AI は [`koshien.md`](koshien.md)。
 
 「数学の関数」（`operator_mathop`）は、はじめの選択の「絶対値」と「切り下げ」「切り上げ」「平方根」が日本語にある
 （`絶対値(…)` / `切り捨て(…)` / `切り上げ(…)` / `平方根(…)`）。`sin` などほかの選択にすると「「sin」は日本語タブでは書けない命令です。」の誤りになる
@@ -494,7 +627,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
 
 | 設定 | 冒頭の説明文 | 既定 | 変換での表し方 |
 |---|---|---|---|
-| 添字の始まり（`indexBase`） | `# すべての配列の添字は 1 から始まる。`（`添え字`・全角数字・`すべての` 無しも読む） | 0 から | 1 からのとき、Ruby を組み立てるときに添字の構文木を 1 ずらす: `A[i]` → `@A[i - 1]`、`A[1]` → `@A[0]`、`A[i + 1]` → `@A[i]`、ほかの式は `- 1` を付ける。Ruby から日本語にするときはその逆（`@A[i]` → `A[i + 1]`）。文字列の添字は変えない。式の中のどこにあっても同じ（代入の左辺、`+=`、入れ子の添字） |
+| 添字の始まり（`indexBase`） | `# すべての配列の添字は 1 から始まる。`（`添え字`・全角数字・`すべての` 無しも読む） | 0 から | 1 からのとき、Ruby を組み立てるときに添字の構文木を 1 ずらす: `A[i]` → `@A[i - 1]`、`A[1]` → `@A[0]`、`A[i + 1]` → `@A[i]`、ほかの式は `- 1` を付ける。Ruby から日本語にするときはその逆（`@A[i]` → `A[i + 1]`）。文字列の添字も同じくずらす（`s[1]` → `@s[0]`）。式の中のどこにあっても同じ（代入の左辺、`+=`、入れ子の添字） |
 | コメントの記号（`commentMarker`） | `// 「//」から行の終わりまでは，処理の対象とならない。` | `#` | `//` のとき、`//` はコメント（整数の商は `÷`）。`#` もコメントとして読む。Ruby では `#`、日本語に戻すときは `//` で書く |
 | 論理演算子の説明（`logicNote`） | `# 「and」は「かつ」を意味する論理演算子であり，…` の型の文 | 書かない | 変換は変えない（書き方はいつも `and` / `or` / `not`）。説明文があるかどうかだけを持つ |
 
@@ -522,6 +655,7 @@ flyout を開くたびに作るカテゴリコールバック（`blocks.jsx` の
   - `'true'` で開き直すと、コードタブのブロックを絞った状態（バナーあり）で始まる。最初のタブはこれまでどおりコードタブで、日本語タブを開けば続きを日本語で書ける
   - 日本語タブができる前は「ルビータブを日本語モードで開くか」の意味だった。同じ「最後に日本語で書いていた」の意味として読み続ける（移しかえはしない）。ただしルビータブはいつも Ruby で開く
 - `smalruby:furiganaEnabled` — ルビータブのふりがな（日本語タブを開いても変えない）
+- `smalruby:commandListOpen` — 命令一覧が開いているか（`'false'` のときだけ閉じて出す。はじめは開いている）
 
 ### URL パラメータ
 
@@ -679,7 +813,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 
 ### 文字列と数の計算
 
-`+` は文字列をつなぎ、`-` `*` `/` は数を計算する。文字列と数のリテラルをそのまま `+` でつなぐ（`"残り" + 3`）とブロックにできないので誤りになる（上の「ブロックにできない日本語」）。どちらも左から順に計算するので、`表示する("残り" + a - 1 + "日")` は、文字列 `"残り" + a` から 1 を引くことになり、数だけが表示される（Ruby でも同じ順に読む。本物の Ruby では文字列に `-` が無いのでエラーになる）。計算の順番は変えない。代わりに日本語モードのエディタは、次の行に「数の計算はかっこで囲む」警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）を出す（`dncl-string-arithmetic-hint.js` の `stringArithmeticRows`）。警告は変換を止めない。マーカーの owner は `smalruby-dncl-string-arithmetic`（`ruby-tab/constants.js` の `DNCL_STRING_ARITHMETIC_OWNER`）。
+`+` は文字列をつなぎ、`-` `*` `/` は数を計算する。文字列と数のリテラルをそのまま `+` でつなぐ（`"残り" + 3`）とブロックにできないので誤りになる（上の「ブロックにできない日本語」）。どちらも左から順に計算するので、`表示する("残り" + a - 1 + "日")` は、文字列 `"残り" + a` から 1 を引くことになり、数だけが表示される（Ruby でも同じ順に読む。本物の Ruby では文字列に `-` が無いのでエラーになる）。計算の順番は変えない。代わりに日本語モードのエディタは、次の行に「数の計算はかっこで囲む」警告マーカー（`gui.rubyTab.dnclStringArithmeticHint`）を出す（`dncl-string-arithmetic-hint.js` の `stringArithmeticRows`）。警告は変換を止めない。マーカーの owner は `smalruby-dncl-string-arithmetic`（`ruby-tab/constants.js` の `DNCL_STRING_ARITHMETIC_OWNER`）。動かすと、数として読めなかった値（`"残り5" - 1` の `"残り5"`）を実行時の警告 C4 でも知らせる（上の「実行時の境界チェック」）。
 
 - 文字列（`"..."`・`'...'`・`「...」`・`文字列(...)`・`... .to_s`）を `+` でつないだ後の `-`（`"a" + x - 1`）
 - 文字列のすぐ隣の `-` `*` `/` `%` `÷`（`"a" * 2`、`x - 文字列(1)`）
@@ -777,11 +911,11 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-script-order.test.js` — ブロックを通っても書いた順に戻ること（関数をプログラムの後ろに定義した形・先に定義した形）と、ルビータブの Ruby は関数の定義を先に出すこと
   - `dncl-display-sync.test.js` — ターゲットが変わって Ruby が空ならエディタを空にすること、ブロックを全部消したら空にすること、設定・コメントだけの日本語と誤りのある日本語は空の Ruby で消さないこと
 - エディタ側の単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-index-setting.test.js`（注釈なし・設定済みでは聞かない・「いいえ」で何も変えない・「はい」で冒頭に 1 回の編集、違うところだけの書きかえ）、`test/unit/components/problem-settings-modal.test.jsx`（「問題の約束」のポップアップ: はじめに選ばれるカード・先頭に入る文・決定で選んだパターン・キャンセルで変えない・「そのほか」では決定できない。ツールバーのいまの約束と「変える」。`ruby-toolbar-japanese-tab.test.jsx` も、日本語タブのツールバーに出ること）、`dncl-problem-form-view.test.js`（罫線のデコレーションの位置・タブの字下げ・空の行の縦線・行番号の桁と欄の幅・読むモードと書くモードの切りかえ: フォーカス・クリック・入力・5 秒の待ち・貼り付け・ボタン・日本語モードの出入り）、`test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx`（自動置換のスイッチ: 両方のタブで `role="switch"`・`aria-checked`・押すと切りかわる）、`test/unit/components/ruby-toolbar-rules-switch.test.jsx`（日本語タブにスプライトを選ぶ部品が無い・スイッチは日本語タブだけ・`role="switch"` と `aria-checked`・フォーカスを動かさない・その他メニューの項目と並び・.txt の保存）、`test/unit/lib/dncl/dncl-download.test.js`（.txt のファイル名と UTF-8）。`marker-navigation.test.js`（誤りの表示を閉じるときにフォーカスを動かさない）。統合テスト `test/integration/dncl-problem-form.test.js`（スイッチ・入力・5 秒の待ち・クリック・貼り付け・緑の旗での切りかえ、読み込み直した直後の 1 回目の実行ボタン、Ruby に戻すと行番号と空白の点が戻ること）
-- 補完と色分けの単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-snippets.test.js`（スニペットが標準の形（`:` と字下げ 4 つ・閉じのことばの行なし・`繰り返す:`）で、場所を埋めて入れたものがそのまま Ruby とブロックになり、Ruby から同じ日本語に戻ること）、`dncl-mode.test.js`（開始の行の後の字下げ・`and` / `or` / `not`・`繰り返す` の付いたことば・`を返す`・全角の `％` の色分け）
+- 補完と色分けの単体テスト: `packages/scratch-gui/test/unit/lib/dncl/dncl-snippets.test.js`（スニペットが標準の形（`:` と字下げ 4 つ・閉じのことばの行なし・`繰り返す:`）で、場所を埋めて入れたものがそのまま Ruby とブロックになり、Ruby から同じ日本語に戻ること）、`packages/scratch-gui/test/unit/containers/ruby-tab/dncl-mode.test.js`（開始の行の後の字下げ・`and` / `or` / `not`・`繰り返す` の付いたことば・`を返す`・全角の `％` の色分け）
 - Round-trip テスト (左結合演算子の括弧除去): `packages/scratch-gui/test/unit/lib/ruby-roundtrip-puts-concat.test.js`
 - ブロック制限 UX の単体テスト:
   - `packages/scratch-gui/test/unit/reducers/dncl-mode-reducer.test.js` — `exitDnclModeExternallyRequested` シグナル
-  - `packages/scratch-gui/test/unit/components/extension-button-dncl.test.jsx` — 拡張機能ボタンの confirm フロー
+  - `packages/scratch-gui/test/unit/components/extension-button-dncl.test.jsx` — 日本語で書いているあいだも拡張機能ボタンが確認なしでライブラリを開くこと
   - `packages/scratch-gui/test/unit/components/dncl-mode-notice.test.jsx` — 通知バナー
   - `packages/scratch-gui/test/unit/lib/dncl/dncl-code-tab-problems.test.js` / `dncl-value-block-alone.test.js` — 日本語にできないブロックの見分けと文言、単体の値のブロックの表
   - `packages/scratch-gui/test/unit/components/dncl-code-tab-problem.test.jsx` / `test/unit/containers/dncl-code-tab-problem.test.jsx` — 段の文言・「次へ」・ブロックへ動かして光らせる・消したブロックの段を消す
@@ -790,6 +924,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 
 ## 関連ドキュメント
 
+- [`koshien.md`](koshien.md) — 日本語で書く甲子園の AI（書き方の決まり・命令の一覧・例の AI）
 - [`docs/smalruby-dncl-spec.ja.md`](../smalruby-dncl-spec.ja.md) — DNCL 言語仕様完全版
 - [`docs/ruby-editor/`](../ruby-editor/) — Ruby エディタ全般（DNCL の親機能）
 - [`docs/furigana/`](../furigana/) — ふりがなモード（DNCL とは排他）

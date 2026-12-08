@@ -1,5 +1,5 @@
 {
-    "about": "jaToRuby(ja, table): the Ruby and the Japanese line of each Ruby line, or the errors (on Japanese lines) when there is no Ruby. The tables are made by each implementation: \"none\" is no table (names are local variables, no function), \"plain\" has only 表示する → puts, \"gets\" has the inputs as gets alone (see README.md).",
+    "about": "jaToRuby(ja, table): the Ruby and the Japanese line of each Ruby line, or the errors (on Japanese lines) when there is no Ruby. The tables are made by each implementation: \"none\" is no table (names are local variables, no function), \"plain\" has 表示する → puts and 整数(x) → x.to_i, \"gets\" has the inputs as gets alone (see README.md).",
     "cases": [
         {
             "title": "an assignment",
@@ -181,6 +181,69 @@
             ]
         },
         {
+            "title": "a function of the table without () in an expression is an error",
+            "table": "plain",
+            "ja": "x = 表示する",
+            "errors": [
+                {
+                    "code": "missing-parentheses",
+                    "message": "「表示する()」のように「()」を付けてください",
+                    "line": 1,
+                    "column": 4,
+                    "name": "表示する"
+                }
+            ]
+        },
+        {
+            "title": "a function of the table without () alone on a line is an error",
+            "table": "plain",
+            "ja": "表示する",
+            "errors": [
+                {
+                    "code": "missing-parentheses",
+                    "message": "「表示する()」のように「()」を付けてください",
+                    "line": 1,
+                    "column": 0,
+                    "name": "表示する"
+                }
+            ]
+        },
+        {
+            "title": "a name of a function of the table that needs arguments is a variable (a variable of the sprite may have it)",
+            "table": "plain",
+            "ja": "x = 整数",
+            "ruby": "x = 整数",
+            "jaLines": [1]
+        },
+        {
+            "title": "a name of the table given a value is a variable",
+            "table": "plain",
+            "ja": "表示する = 1\nx = 表示する",
+            "ruby": "表示する = 1\nx = 表示する",
+            "jaLines": [1, 2]
+        },
+        {
+            "title": "a defined function without () is a call",
+            "table": "none",
+            "ja": "関数 f():\n⎿x = 1\ny = f",
+            "ruby": "def f()\n  x = 1\nend\ny = f",
+            "jaLines": [1, 2, 2, 3]
+        },
+        {
+            "title": "a parameter in capitals is a local variable with _ before it (an array outside keeps its name)",
+            "table": "none",
+            "ja": "関数 goukei(Data, n):\n｜ s = 0\n｜ Data[0] += n\n⎿ Data[0] + s を返す\nx = goukei([1, 2], 2)",
+            "ruby": "def goukei(_Data, n)\n  s = 0\n  _Data[0] += n\n  return _Data[0] + s\nend\nx = goukei([1, 2], 2)",
+            "jaLines": [1, 2, 3, 4, 4, 5]
+        },
+        {
+            "title": "a parameter in capitals is not the variable of the same name outside the function",
+            "table": "plain",
+            "ja": "関数 f(A):\n⎿ A を返す\nA = 1\n表示する(f(A))",
+            "ruby": "def f(_A)\n  return _A\nend\nA = 1\nputs(f(A))",
+            "jaLines": [1, 2, 2, 3, 4]
+        },
+        {
             "title": "the settings: indexes from 1",
             "table": "none",
             "ja": "# すべての配列の添字は 1 から始まる。\nA[i] = A[i + 1]",
@@ -350,6 +413,140 @@
             "ja": "もし x > 0 ならば:\n    y = 1\nそうでなければ:\n    y = 2\n# C",
             "ruby": "if x > 0\n  y = 1\nelse\n  y = 2\nend\n# C",
             "jaLines": [1, 2, 3, 4, 4, 5]
+        },
+        {
+            "title": "a function whose Ruby takes a keyword argument",
+            "table": "keywords",
+            "ja": "記録する(x)",
+            "ruby": "record(result: x)",
+            "jaLines": [1]
+        },
+        {
+            "title": "positional and keyword arguments, the keywords in the order of the table",
+            "table": "keywords",
+            "ja": "置く(1, a + 1, [1, 2])",
+            "ruby": "place(1, at: a + 1, size: [1, 2])",
+            "jaLines": [1]
+        },
+        {
+            "title": "a call with keyword arguments as the receiver of a method",
+            "table": "keywords",
+            "ja": "y = 記録する(x) + 1",
+            "ruby": "y = record(result: x) + 1",
+            "jaLines": [1]
+        },
+        {
+            "title": "a function with keyword arguments given the wrong number of arguments",
+            "table": "keywords",
+            "ja": "記録する(x, y)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "「記録する」の引数の数が違います",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
+        },
+        {
+            "title": "a function whose Ruby writes its result into the variable on the left",
+            "table": "results",
+            "ja": "x = 集める(1)",
+            "ruby": "collect(1, into: x_list)",
+            "jaLines": [1]
+        },
+        {
+            "title": "the variable a result is written into is an array",
+            "table": "results",
+            "ja": "x = 集める(1)\n表示する(x[0])",
+            "ruby": "collect(1, into: x_list)\nputs(x_list[0])",
+            "jaLines": [1, 2]
+        },
+        {
+            "title": "a function whose result is written into a variable, called alone",
+            "table": "results",
+            "ja": "集める(1)",
+            "errors": [
+                {
+                    "code": "needs-assign",
+                    "message": "「集める」は「変数 = 集める(…)」のように、変数に代入して書いてください",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
+        },
+        {
+            "title": "a function whose result is written into a variable, in an expression",
+            "table": "results",
+            "ja": "y = 集める(1) + 1",
+            "errors": [
+                {
+                    "code": "needs-assign",
+                    "message": "「集める」は「変数 = 集める(…)」のように、変数に代入して書いてください",
+                    "line": 1,
+                    "column": 4
+                }
+            ]
+        },
+        {
+            "title": "a function whose result is written into a variable, given to an element",
+            "table": "results",
+            "ja": "A[0] = 集める(1)",
+            "errors": [
+                {
+                    "code": "needs-assign",
+                    "message": "「集める」は「変数 = 集める(…)」のように、変数に代入して書いてください",
+                    "line": 1,
+                    "column": 7
+                }
+            ]
+        },
+        {
+            "title": "a function whose result is written into a variable, with the wrong number of arguments",
+            "table": "results",
+            "ja": "x = 集める(1, 2)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "「集める」の引数の数が違います",
+                    "line": 1,
+                    "column": 4
+                }
+            ]
+        },
+        {
+            "title": "an argument other than the first that is an array",
+            "table": "results",
+            "ja": "探す(1, B)",
+            "ruby": "find(1, B_list)",
+            "jaLines": [1]
+        },
+        {
+            "title": "a table that says why the arguments are wrong",
+            "table": "results",
+            "ja": "選ぶ(1)",
+            "errors": [
+                {
+                    "code": "bad-arguments",
+                    "message": "「選ぶ」には文字列を書いてください",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
+        },
+        {
+            "title": "a table that takes the arguments",
+            "table": "results",
+            "ja": "選ぶ(\"a\")",
+            "ruby": "pick(\"a\")",
+            "jaLines": [1]
+        },
+        {
+            "title": "a function the program defines is called rather than the function of the table with its name",
+            "table": "results",
+            "ja": "関数 探す(a):\n    返す a\n探す(1)\nx = 集める(1)\n関数 集める(a):\n    返す a",
+            "ruby": "def 探す(a)\n  return a\nend\n探す(1)\nx = 集める(1)\ndef 集める(a)\n  return a\nend",
+            "jaLines": [1, 2, 2, 3, 4, 5, 6, 6]
         }
     ]
 }

@@ -17,6 +17,7 @@
 
 const {
     applyResult, hitlDesireFromResult, isTrackerItem, isCheckpointResult, isGateReleased, nextReviewFindingsRound,
+    isAutopilotMarkerComment,
 } = require('./phases');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
@@ -85,8 +86,11 @@ const FIX_RESET_MARKER = '<!-- autopilot-fix-reset';
 
 const FIX_RESET_ROUND_RE = /<!--\s*autopilot-fix-reset\s+round=(\d+)\s*-->/;
 
-/** CI のチェックが 1 つも無い PR を「通過」とみなすまでの猶予（push 直後はまだ登録されていない） */
-const AUTO_MERGE_NO_CHECKS_GRACE_MS = 10 * 60 * 1000;
+/**
+ * チェックが 0 件のまま、この時間がたったら「Actions が起動していないかも」と知らせる（#2838。
+ * 2026-12-02 の GitHub の障害で、CI を 1 度も走らせずに topic へマージされた）
+ */
+const CI_NOT_STARTED_WARN_MS = 30 * 60 * 1000;
 
 /**
  * PR の base が EPIC の流れ（topic への自動マージ・🙋 を 3 つだけ）か。
@@ -473,9 +477,12 @@ function ciStateFromRollup(rollup) {
  * topic 宛ての PR を自動でマージしてよいかを決める（Must 0 は呼び出し側の前提 = Review + 🙋 なし）。
  * @param {object} facts `gh pr view --json number,state,isDraft,baseRefName,mergeable,reviewDecision,statusCheckRollup,updatedAt`
  *   + 任意の `unhandledRequestedReviews`（daemon が selectRequestedReviews で数えたもの）
- * @param {{nowMs?: number, graceMs?: number, defaultBase?: string}} [opts]
- * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[]}}
- *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）
+ *   + 任意の `unknownRequestedReviews`（書いた人の権限を確かめられない Request changes の数。あれば待つ・#2900）
+ * @param {{nowMs?: number, warnMs?: number, defaultBase?: string}} [opts]
+ * @returns {{action: 'merge'|'wait'|'conflict'|'fix'|'skip', reason: string, cause?: 'ci'|'review', failedChecks?: string[],
+ *   ciNotStarted?: boolean}}
+ *   `fix` のときは `cause`（CI の失敗か Request changes か）を付け、CI なら落ちた check の名前も付ける（#2720）。
+ *   チェックが 0 件の `wait` には `ciNotStarted`（長く続いて知らせるときだけ true）を付ける
  */
 function autoMergePlan(facts, opts = {}) {
     if (!facts) return { action: 'skip', reason: 'PR がありません' };
@@ -487,6 +494,8 @@ function autoMergePlan(facts, opts = {}) {
         ? facts.unhandledRequestedReviews
         : (facts.reviewDecision === 'CHANGES_REQUESTED' ? 1 : 0);
     if (pendingReviews > 0) return { action: 'fix', cause: 'review', reason: 'まだ対応していない Request changes があります' };
+    // 書いた人の権限を確かめられない Request changes は、人間のものかもしれないので飛ばさずに待つ（#2900）
+    if (facts.unknownRequestedReviews > 0) return { action: 'wait', reason: 'Request changes を書いた人の権限を確かめられません（取り直すまで待つ）' };
     if (facts.mergeable === 'CONFLICTING') return { action: 'conflict', reason: 'base とコンフリクトしています' };
     if (facts.isDraft) return { action: 'wait', reason: 'draft のまま（PR 投影が Ready にするのを待つ）' };
     if (facts.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${facts.mergeable || '不明'}）` };
@@ -496,11 +505,19 @@ function autoMergePlan(facts, opts = {}) {
     }
     if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
     if (ci === 'none') {
-        const grace = opts.graceMs == null ? AUTO_MERGE_NO_CHECKS_GRACE_MS : opts.graceMs;
+        // commitlint はパスで絞らずどの PR にも付くので、チェックが 0 件なのは Actions が起動していないとき
+        // （GitHub の障害など）。CI を 1 度も走らせずにマージしないよう、チェックが付くまで待つ（#2838）
         const updated = Date.parse(facts.updatedAt || '') || 0;
-        if (opts.nowMs != null && opts.nowMs - updated < grace) return { action: 'wait', reason: 'CI のチェックがまだ登録されていません' };
+        const warn = opts.warnMs == null ? CI_NOT_STARTED_WARN_MS : opts.warnMs;
+        const ciNotStarted = opts.nowMs != null && opts.nowMs - updated >= warn;
+        return {
+            action: 'wait', ciNotStarted,
+            reason: ciNotStarted
+                ? `CI がまだ起動していません（${Math.round(warn / 60000)} 分以上。Actions が起動していないかもしれない。GitHub の状態を見る: https://www.githubstatus.com/）`
+                : 'CI がまだ起動していません',
+        };
     }
-    return { action: 'merge', reason: ci === 'none' ? 'CI のチェックなし（対象外のパスだけ）' : 'CI 通過' };
+    return { action: 'merge', reason: 'CI 通過' };
 }
 
 /**
@@ -552,13 +569,16 @@ function selectHumanReleases(items, contexts = {}) {
 
 /**
  * PR の会話コメントから、いちばん新しい数え直しの印の round を読む（純粋関数）。無ければ 0。
- * @param {Array<{body?: string}>} comments
+ * 印は autopilot の Bot が書いたものだけを数える（{@link isAutopilotMarkerComment}）。
+ * @param {Array<{body?: string, user?: object}>} comments
  * @returns {number}
  */
 function fixResetRound(comments) {
     let max = 0;
     for (const c of comments || []) {
-        const m = FIX_RESET_ROUND_RE.exec((c && c.body) || '');
+        // 目印は autopilot の Bot が書いたものだけを信じる（#2900）
+        if (!isAutopilotMarkerComment(c)) continue;
+        const m = FIX_RESET_ROUND_RE.exec(c.body || '');
         if (m && Number(m[1]) > max) max = Number(m[1]);
     }
     return max;
@@ -585,6 +605,32 @@ function fixResetPlan(comments) {
     const round = nextReviewFindingsRound(comments) - 1;
     if (round < 1 || fixResetRound(comments) >= round) return { action: 'skip' };
     return { action: 'post', round };
+}
+
+/**
+ * 🙋 を Issue と PR の両方から外した人間の解除を、timeline から見つけて数え直しの round を返す（純粋関数・#2725）。
+ * Review + 🙋 なしは自動マージ待ちのふだんの形なので、{@link isHumanRelease} では見分けられない。
+ * いちばん新しい数え直しの印より後に人間が 🙋 を外していれば、そのとき（外した時刻まで）の review の round を返す。
+ * 外したあとに進んだ直しは数えたままになり、外した時点で印を書いたのと同じ数え方になる。
+ * 時刻（`createdAt`）の無いコメントは、印の時刻にも round にも使わない。
+ * @param {Array<{body?:string, createdAt?:string}>} comments PR の会話コメント（信用する書き手のもの）
+ * @param {Array<{at:number, human:boolean}>} unlabels Issue と PR の「🙋 を外した」（phases.js の normalizeHitlUnlabels）
+ * @returns {number} 数え直しの印に書く round。数え直さないときは 0
+ */
+function fixResetRoundFromUnlabels(comments, unlabels) {
+    const timed = (comments || []).filter((c) => c && Number.isFinite(Date.parse(c.createdAt || '')));
+    let markerAt = -Infinity;
+    for (const c of timed) {
+        if (isAutopilotMarkerComment(c) && FIX_RESET_ROUND_RE.test(c.body || '')) markerAt = Math.max(markerAt, Date.parse(c.createdAt));
+    }
+    let releasedAt = -Infinity;
+    for (const e of unlabels || []) {
+        if (e && e.human && Number.isFinite(e.at) && e.at > markerAt && e.at > releasedAt) releasedAt = e.at;
+    }
+    if (!Number.isFinite(releasedAt)) return 0;
+    const round = nextReviewFindingsRound(timed.filter((c) => Date.parse(c.createdAt) <= releasedAt)) - 1;
+    if (round < 1 || round <= fixResetRound(comments)) return 0;
+    return round;
 }
 
 /**
@@ -619,10 +665,10 @@ function markAutoMergeContexts(contexts, defaultBase = 'develop') {
 module.exports = {
     EPIC_FLOW_BASE_PREFIX, MAX_MUST_FIX_ROUNDS, HITL_KINDS, EPIC_CHILD_NO_HITL_PHASES, EPIC_CHILD_ALLOWED_HITL,
     DECISION_KINDS, DECISION_KIND_LABELS, BLOCKING_DECISION_KINDS, EPIC_DECISIONS_MARKER, EPIC_DECISIONS_DATA_RE,
-    AUTO_MERGE_NO_CHECKS_GRACE_MS, FIX_RESET_MARKER,
+    CI_NOT_STARTED_WARN_MS, FIX_RESET_MARKER,
     isEpicFlowBase, altBranchName, mustFixPlan, resolveRunOutcome,
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
-    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
+    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset, fixResetRoundFromUnlabels,
 };

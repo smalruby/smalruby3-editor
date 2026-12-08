@@ -294,12 +294,41 @@ class ClassroomAPI {
      * @param {string} projectName - Project name
      * @param {number} [screenshotCount] - Number of block screenshots
      * @param {Array<string>} [screenshotLabels] - Sprite name of each screenshot (#1208)
+     * @param {object} [options] - Options
+     * @param {boolean} [options.confirm] - Create it as `uploading`; it becomes
+     *     submitted only through `completeSubmission` after the upload (#2855)
      * @returns {Promise<object>} Submission data with upload URLs
      */
-    async createSubmission(sessionToken, classroomId, projectName, screenshotCount = 0, screenshotLabels) {
+    async createSubmission(
+        sessionToken,
+        classroomId,
+        projectName,
+        screenshotCount = 0,
+        screenshotLabels,
+        { confirm = false } = {},
+    ) {
         const body = { projectName, screenshotCount };
         if (Array.isArray(screenshotLabels)) body.screenshotLabels = screenshotLabels;
+        if (confirm) body.confirm = true;
         return this._request('POST', `/classrooms/${classroomId}/submissions`, body, sessionToken);
+    }
+
+    /**
+     * Confirm a submission created with `confirm: true` once its files are
+     * uploaded (#2855). The server checks project.sb3 is in S3 (409 if not),
+     * then replaces the seat's previous submission with it.
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - Classroom ID
+     * @param {string} submissionId - Submission ID
+     * @returns {Promise<object>} {submissionId, projectName, status, submittedAt}
+     */
+    async completeSubmission(sessionToken, classroomId, submissionId) {
+        return this._request(
+            'POST',
+            `/classrooms/${classroomId}/submissions/${submissionId}/complete`,
+            null,
+            sessionToken,
+        );
     }
 
     /**

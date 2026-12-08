@@ -7,6 +7,7 @@
 import { findChallenge } from '../lib/lessons/courses';
 import {
     emptyProgress,
+    isChallengeCompleted,
     loadProgress,
     markChallengeCompleted as markProgress,
     mergeProgress,
@@ -340,9 +341,18 @@ const reducer = function (state, action) {
             return { ...state, hintIndex: state.hintIndex - 1 };
         case MARK_CHALLENGE_COMPLETED: {
             // 別のタブが起動後に書いた分を消さないよう、localStorage の最新と合わせてから足す
-            const latest = mergeProgress(state.progress, loadProgress());
+            const stored = loadProgress();
+            const latest = mergeProgress(state.progress, stored);
             const progress = markProgress(latest, action.challengeId, action.completedAt);
-            if (progress !== state.progress) saveProgress(progress);
+            // 写しにだけ記録があり、localStorage に無いとき（起動後に消された・#2978）も書き戻す。
+            // 記録の正は localStorage なので、できたチャレンジがそこに無いままにしない
+            if (
+                progress !== state.progress ||
+                (isChallengeCompleted(progress, action.challengeId) &&
+                    !isChallengeCompleted(stored, action.challengeId))
+            ) {
+                saveProgress(progress);
+            }
             // じゅんびチェックで「おすすめ」にしたチャレンジができたら、「おすすめ」を消す（#2299）
             const readiness = markReadinessChallengeCleared(
                 state.readiness || emptyReadiness(),
@@ -423,7 +433,9 @@ const reducer = function (state, action) {
         case CLEAR_PROGRESS: {
             // 本人の確認で「ちがう」→「消す」（#1600）。端末のレッスンの記録だけを空にする。じゅんびチェックの記録も
             // 同じ人のものなので消す（ほかの人の「おすすめ」を残さない）
-            const progress = emptyProgress();
+            // 消した日時を残す。開いたままの別のタブが、写しに残った記録を書き戻さないように
+            // する（lesson-progress.js の mergeProgress・#2980）
+            const progress = { ...emptyProgress(), clearedAt: action.clearedAt };
             saveProgress(progress);
             const readiness = emptyReadiness();
             saveReadiness(readiness);
@@ -582,9 +594,10 @@ const reloadProgress = () => ({ type: RELOAD_PROGRESS });
 
 /**
  * 端末のレッスンの記録を空にする（本人の確認で「消す」を選んだとき・#1600）。
+ * @param {string} [clearedAt] - 消した日時（ISO 文字列。既定はいま）。
  * @returns {object} action。
  */
-const clearProgress = () => ({ type: CLEAR_PROGRESS });
+const clearProgress = (clearedAt = new Date().toISOString()) => ({ type: CLEAR_PROGRESS, clearedAt });
 
 /**
  * クラスの課題へ進み具合を送ってもらう（クラスの画面を開いたとき・#1600）。

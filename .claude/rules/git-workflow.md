@@ -14,7 +14,7 @@
 
 ## Git Worktree Setup
 
-Sibling worktrees (e.g. `~/work/smalruby/smalruby3-editor-<feature>/`) are
+Sibling worktrees (e.g. `../smalruby3-editor-<feature>/` next to the main checkout) are
 recommended for parallel development. The compose project name is pinned to
 `smalruby3-editor`, so `docker compose run` and `bin/dx` from a worktree share
 the main checkout's image and `node_modules` named volume — no rebuild needed.
@@ -42,7 +42,7 @@ bin/setup-worktree   # all-in-one setup: env + node_modules + dist/
 | 何が無い | 必要になる場面 | 解決方法 |
 |---------|-------------|---------|
 | `.env`, `infra/*/.env.*` | webpack build / CDK deploy / mesh v2 integration test | `bin/sync-worktree-env` |
-| host 側 `node_modules` symlink | husky の commit-msg hook（`npx --no-install commitlint`） | `bin/sync-worktree-env` |
+| host 側 `node_modules` symlink | host から `npx` で jest・eslint などを動かすとき（コミットのフックは node だけで動くので不要） | `bin/sync-worktree-env` |
 | `packages/*/node_modules` (per-package) | jest の workspace 依存解決（例: `scratch-blocks` は scratch-gui の local node_modules にある） | `npm install`（docker 経由） |
 | `packages/scratch-vm/dist/`, `packages/scratch-svg-renderer/dist/`, `packages/scratch-render/dist/` | jest が `@smalruby/scratch-vm` 等の bare package import を解決するときに `package.json` の `"main"` / `"exports"` が指す `dist/...` を読む | `npm run build:dev`（docker 経由） |
 | `packages/scratch-gui/src/generated`, `static/microbit`, `static/microbitMore`（prepare 生成物: microbit hex とその URL モジュール、すべて gitignored） | webpack dev server（無いと `Module not found: microbit-*-hex-url` で起動失敗） | `npm install`（`scripts/prepare.mjs` が DL 生成）。autopilot 軽量 worktree（`bin/autopilot-worktree`）は npm install しないので main へ **symlink** する（#1001） |
@@ -64,8 +64,8 @@ bin/setup-worktree   # all-in-one setup: env + node_modules + dist/
     `.claude/rules/env-file.md`）、tracked な `.env.example`、
     `.env.prod.20260719` / `.env.stg.bak-bootstrap` のような日付・接尾辞付きバックアップ
 - worktree の host 側 `node_modules` を main checkout のものに symlink
-  （host 側 husky hook が `node_modules/.bin` を必要とするため。docker named
-  volume には影響しない）
+  （host から `npx` の道具を使うため。docker named volume には影響しない）
+- 共有の `core.hooksPath` を `.githooks` にそろえる（値が違うときだけ書く。下の「コミットのフック」）
 
 idempotent — 何度実行しても安全。`--force` で既存ファイルを上書き。
 
@@ -90,6 +90,21 @@ cd <main-checkout>
 git worktree remove ../smalruby3-editor-<feature>
 git branch -d <type>/<branch-name>  # if branch is merged
 ```
+
+## コミットのフック
+
+- フックは **`.githooks/`** にある（共有の `core.hooksPath=.githooks`）。node だけで動き、husky も `node_modules` も要らない。
+  `npm install` をしていない worktree でも検査が通る。
+  - `pre-commit`: `DEV_BYPASS_TOKEN` の値・試験と採点のファイル・`.claude/rules` の paths の検査。
+  - `commit-msg`: `scripts/check-commit-msg.mjs`（`@commitlint/config-conventional` の決まり。最後の判定は CI の commitlint）。
+- node が無いと、理由を出してコミットを止める（検査は必須）。`--no-verify` で検査を飛ばさない。
+- `bin/sync-worktree-env`・`bin/autopilot-worktree`・`.devcontainer/post-create.sh` が、`core.hooksPath` が
+  `.githooks` でなければ合わせる。コンテナは `HUSKY=0` で、npm install（upstream の `prepare` の `husky install`）が
+  `.husky` に戻さない。戻っても `.husky/pre-commit` は `.githooks/pre-commit` への中継なので、pre-commit の検査は抜けない。
+- `.githooks/` がまだ入っていない古いブランチでは、フックが動かない（`HUSKY=0` のコンテナでは `.husky/` のフックも飛ぶ）。
+  develop を取りこめば動く。そのあいだは CI（`npm run lint` の `lint:secrets` と commitlint）が同じ検査をする。
+- upstream の husky 一式（`package.json` の `prepare`・依存・`.husky/commit-msg`）は残して使っていない
+  （upstream を取りこむときの扱いは `.claude/skills/upstream-merge/phase2-conflicts.md` の「コミットのフック」）。
 
 ## Commit Message Format
 

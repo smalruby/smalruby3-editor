@@ -66,6 +66,23 @@ class DnclSourceMap {
     }
 
     /**
+     * Whether the map was made for this Ruby (the lines of another Ruby do not match).
+     * @param {string} ruby - The Ruby.
+     * @returns {boolean} True when the map is of this Ruby.
+     */
+    isOfRuby(ruby) {
+        return Boolean(this._rubyLines) && this._rubyLines.join('\n') === ruby;
+    }
+
+    /**
+     * The lines of the Japanese the map was made from.
+     * @returns {?Array<string>} The lines, or null when the map has no text.
+     */
+    get jaLines() {
+        return this._jaLines;
+    }
+
+    /**
      * Map a DNCL line number to a Ruby line number.
      * @param {number} dnclLine - 1-based DNCL line number.
      * @returns {number} 1-based Ruby line number.

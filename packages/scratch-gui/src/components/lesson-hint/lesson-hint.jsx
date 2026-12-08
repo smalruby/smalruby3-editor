@@ -1,7 +1,8 @@
 // レッスンモードのヒントの吹き出し。指す場所（lib/lessons/hint-targets.js）のそばに出し、
 // 中に本物のブロック（LessonHintBlocks）を描く。spotlight のときは周りを暗くして指す場所を照らす。
 // 最後のページは「うまく動かないときは」と「正解のプログラムを確認する」（最後の手段）。押すと吹き出しの中で
-// 「置き換えますか？」を確かめ、はいで正解のプログラムを入れる（onInsertCode）。最後のページの「進める」は「おわり」
+// 「置き換えますか？」を確かめ、「正解のプログラムにする」で正解のプログラムを入れる（onInsertCode）。
+// 最初のフォーカスは「やめる」に置き、Esc は「やめる」と同じ。最後のページの「進める」は「おわり」
 // （押すと閉じる）。
 // 読んで作るチャレンジ（`mode: 'readDiagram'`）は最後の手段のページを持たず、3 ページ目の答えをブロックで描くだけ
 // （lib/lessons/read-diagram.js。ページは steps と同じ形なので、この部品は文言の下の一言 `note` を出すだけ）。
@@ -94,15 +95,15 @@ const messages = defineMessages({
         description: 'Confirmation shown before replacing the program with the correct one',
         defaultMessage: 'Replace your program with the correct program? The program you made will be deleted.',
     },
-    checkAnswerYes: {
-        id: 'gui.lessonHint.checkAnswerYes',
-        description: 'Button that replaces the program with the correct one',
-        defaultMessage: 'Yes',
+    checkAnswerReplace: {
+        id: 'gui.lessonHint.checkAnswerReplace',
+        description: 'Button that replaces the program with the correct one (says what happens)',
+        defaultMessage: 'Use the correct program',
     },
-    checkAnswerNo: {
-        id: 'gui.lessonHint.checkAnswerNo',
+    checkAnswerCancel: {
+        id: 'gui.lessonHint.checkAnswerCancel',
         description: 'Button that cancels replacing the program',
-        defaultMessage: 'No',
+        defaultMessage: 'Cancel',
     },
     finish: {
         id: 'gui.lessonHint.finish',
@@ -347,8 +348,34 @@ const LessonHint = ({
     // 「正解のプログラムを確認する」を押して、置き換えてよいかを確かめているところか（ページが変わったらやめる）
     const [confirming, setConfirming] = useState(false);
     useEffect(() => setConfirming(false), [index, lastResort]);
+    // 確認を開いたら、やめる方にフォーカスを置く（Enter を続けて押して、取り消せない置き換えをしないように）。
+    // やめたら、押したボタンにフォーカスを戻す（デザインシステムの「警告と確認の使い分け」）
+    const cancelInsertRef = useRef(null);
+    const insertButtonRef = useRef(null);
+    const refocusInsertRef = useRef(false);
+    useEffect(() => {
+        if (confirming) {
+            if (cancelInsertRef.current) cancelInsertRef.current.focus();
+        } else if (refocusInsertRef.current) {
+            refocusInsertRef.current = false;
+            if (insertButtonRef.current) insertButtonRef.current.focus();
+        }
+    }, [confirming]);
     const handleAskInsert = useCallback(() => setConfirming(true), []);
-    const handleCancelInsert = useCallback(() => setConfirming(false), []);
+    const handleCancelInsert = useCallback(() => {
+        refocusInsertRef.current = true;
+        setConfirming(false);
+    }, []);
+    // Esc はやめる方と同じ（吹き出しそのものは閉じない）
+    const handleConfirmKeyDown = useCallback(
+        (event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            handleCancelInsert();
+        },
+        [handleCancelInsert],
+    );
     const handleConfirmInsert = useCallback(() => {
         setConfirming(false);
         if (onInsertCode) onInsertCode();
@@ -435,6 +462,7 @@ const LessonHint = ({
                             {hasCode && !confirming ? (
                                 <button
                                     type="button"
+                                    ref={insertButtonRef}
                                     className={styles.insertButton}
                                     data-testid="lesson-hint-insert-code"
                                     onClick={handleAskInsert}
@@ -448,23 +476,25 @@ const LessonHint = ({
                                     data-testid="lesson-hint-insert-code-confirm"
                                     role="alertdialog"
                                     aria-label={intl.formatMessage(messages.checkAnswer)}
+                                    onKeyDown={handleConfirmKeyDown}
                                 >
                                     <p className={styles.confirmText}>
                                         {intl.formatMessage(messages.checkAnswerConfirm)}
                                     </p>
                                     <div className={styles.confirmButtons}>
                                         <BalloonButton
+                                            ref={cancelInsertRef}
                                             data-testid="lesson-hint-insert-code-no"
                                             onClick={handleCancelInsert}
                                         >
-                                            {intl.formatMessage(messages.checkAnswerNo)}
+                                            {intl.formatMessage(messages.checkAnswerCancel)}
                                         </BalloonButton>
                                         <BalloonButton
                                             primary
                                             data-testid="lesson-hint-insert-code-yes"
                                             onClick={handleConfirmInsert}
                                         >
-                                            {intl.formatMessage(messages.checkAnswerYes)}
+                                            {intl.formatMessage(messages.checkAnswerReplace)}
                                         </BalloonButton>
                                     </div>
                                 </div>

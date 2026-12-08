@@ -58,9 +58,9 @@ const onlyScript = (model) => {
 describe('buildActivityModel', () => {
     test('the ArtecRobo blocks read like the textbook diagram (LED をつける, the sensor name) (#2170)', async () => {
         const code =
-            'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("light") < 500\n' +
-            '      studuino.led("left", true)\n    else\n      studuino.led("right", false)\n    end\n' +
-            '    studuino.dc_motor("M1", "normal", 0.5)\n    studuino.bend_arm(90, 1)\n    studuino.action("stop")\n' +
+            'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:light) < 500\n' +
+            '      studuino.turn_led_on(:left)\n    else\n      studuino.turn_led_off(:right)\n    end\n' +
+            '    studuino.control_motor(:M1, :normal, 0.5)\n    studuino.bend_arm(90, 1)\n    studuino.action(:stop)\n' +
             '  end\nend\n';
         const labels = (model) => JSON.stringify(onlyScript(model).body);
         const ja = labels(await modelOf(code));

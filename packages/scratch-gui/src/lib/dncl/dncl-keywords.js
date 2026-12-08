@@ -40,6 +40,8 @@ const DNCL_KEYWORDS = new Set([
     // `A に 値 を追加する` (Issue #1759).
     'に',
     'を追加する',
+    // The connect line of a koshien program (Issue #2728).
+    'ゲームに接続する',
 ]);
 
 /**

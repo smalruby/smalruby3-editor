@@ -17,7 +17,8 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
 | 人間がする作業 | Backlog（Kind=Issue） | あり | 人間が済ませて閉じる |
 | ずっと先のもの | Icebox | なし | 人間が Status を戻す |
 
-担当（assignee）は daemon の担当（`takaokouji`）にする。担当が違うと daemon は見ない。
+担当（assignee）は、その Issue を進める daemon の担当（`AUTOPILOT_ASSIGNEE`。App の持ち主の daemon は `takaokouji`）にする。
+担当が違うと daemon は見ない（開発者ごとの daemon は `docs/autopilot/README.md` の「enroll モデル」）。
 
 ## セッションで作業するとき
 

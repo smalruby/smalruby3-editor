@@ -12,6 +12,10 @@ name: Deploy Infra
 # 置き換え**が含まれるときは自動では出さずに止める（非互換になりうる変更は人間が判断する）。
 # 差分が無いプロジェクトはデプロイしない。prod に出せたら、マージした PR が参照する
 # 🧱 infra の Issue を閉じる（後続の GUI Issue が autopilot-after で動き出す合図）。
+#
+# 削除・置き換えを含む prod の変更は、人間が手動起動（workflow_dispatch）で `allow_risky_prod` を付けて
+# 1 プロジェクトずつ出す。diff の段が差分を要約に出し、人間が読んで Environment `prod-risky` を承認すると、
+# 出す段が同じ差分であることを確かめてから `cdk deploy` する（秘密の .env を手元に置かずに済む）。
 
 on:
   pull_request:
@@ -28,6 +32,11 @@ on:
         description: 'デプロイする infra プロジェクト（カンマ区切り。空なら変更から自動検出）'
         required: false
         default: ''
+      allow_risky_prod:
+        description: '削除・置き換えを含む prod の差分も、人間の承認（Environment prod-risky）のあとで出す。projects に 1 つだけ指定する'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,6 +66,7 @@ jobs:
         name: 変更された infra プロジェクトを洗い出す
         env:
           MANUAL_PROJECTS: ${{ github.event.inputs.projects }}
+          ALLOW_RISKY_PROD: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_risky_prod }}
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -74,6 +84,11 @@ jobs:
             fi
             mapfile -t names < <(git diff --name-only "${BASE_REF}" "${HEAD_REF}" -- 'infra/*' \
               | cut -d/ -f2 | sort -u | grep -v '^$')
+          fi
+          # 削除・置き換えを出すときは、1 回に 1 プロジェクトだけ（人間が 1 つずつ差分を読んで承認する）。
+          if [ "${ALLOW_RISKY_PROD}" = "true" ] && [ "${#names[@]}" -ne 1 ]; then
+            echo "::error::allow_risky_prod のときは projects に 1 つだけ指定してください（いま: ${#names[@]} 個）。"
+            exit 1
           fi
           selected=()
           for name in "${names[@]}"; do
@@ -107,7 +122,11 @@ jobs:
     needs: select
     if: needs.select.outputs.projects != '[]'
     runs-on: ubuntu-26.04
-    environment: stg
+    # PR のブランチのコードを AWS のデプロイのロールで動かすので、人間の承認を挟む。Environment `stg-infra` は
+    # 承認者（Required reviewers）を持ち、AWS 側の信頼条件も sub = repo:smalruby/smalruby3-editor:environment:stg-infra。
+    # stg の .env（INFRA_STG_DOTENV_*）もこの Environment の Secrets に置く。プレビューの `stg` とは分ける
+    # （プレビューは PR ごとに動くので承認を挟まない）。autopilot の脅威の洗い出し（2026-12-04）の T11。
+    environment: stg-infra
     strategy:
       fail-fast: false
       matrix:
@@ -334,6 +353,155 @@ jobs:
 
       - name: cdk deploy (prod)
         if: steps.diff.outputs.changed == 'true'
+        working-directory: infra/${{ matrix.project }}
+        run: npx cdk deploy --context stage=prod --require-approval never
+
+  # ---- prod（削除・置き換えを含む。人間の手動起動と承認だけ）----
+  # 手動起動で allow_risky_prod を付けたときだけ動く。stg がすべて成功したあとに、
+  #   1. diff-prod-risky: prod の cdk diff を取り、要約に出して artifact に残す（出さない）。
+  #   2. approve-prod-risky: Environment `prod-risky`（Required reviewers は人間）で止まる。
+  #      人間は 1. の要約で差分を読んでから承認する。このジョブは AWS に触れない。
+  #   3. deploy-prod-risky: もう一度 cdk diff を取り、1. と同じ差分であることを確かめてから cdk deploy する。
+  #      承認のあいだに prod やコードが変わっていたら、出さずに止める。
+  # 1. と 3. は Environment `prod` を通る（prod 用ロールの信頼条件と .env はそのまま使う）。
+  diff-prod-risky:
+    name: "[${{ matrix.project }}] prod diff（削除・置き換えを含む）"
+    needs: [select, deploy]
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.allow_risky_prod &&
+      needs.select.outputs.prod_projects != '[]' && needs.deploy.result == 'success'
+    runs-on: ubuntu-26.04
+    environment: prod
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.select.outputs.prod_projects) }}
+    concurrency:
+      group: infra-deploy-prod-${{ matrix.project }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: prod の .env を用意する
+        env:
+          PROD_DOTENV: ${{ secrets[matrix.secret] }}
+          PROJECT: ${{ matrix.project }}
+          SECRET_NAME: ${{ matrix.secret }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PROD_DOTENV}" ]; then
+            echo "::error::Environment prod の Secrets に ${SECRET_NAME} が未設定です。"
+            exit 1
+          fi
+          printf '%s\n' "${PROD_DOTENV}" > "infra/${PROJECT}/.env.prod"
+          ln -sf .env.prod "infra/${PROJECT}/.env"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: infra/${{ matrix.project }}/.node-version
+          cache: npm
+          cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install dependencies
+        working-directory: infra/${{ matrix.project }}
+        run: npm ci
+
+      - name: cdk diff (prod) — 人間が読む差分
+        working-directory: infra/${{ matrix.project }}
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          npx cdk diff --context stage=prod --no-color 2>&1 | tee "${RUNNER_TEMP}/cdk-diff.txt"
+          node "${GITHUB_WORKSPACE}/scripts/infra/normalize-cdk-diff.mjs" < "${RUNNER_TEMP}/cdk-diff.txt" > "${RUNNER_TEMP}/cdk-diff-${PROJECT}.norm"
+          {
+            printf '### `%s` の prod 差分（削除・置き換えを含む）\n\n' "${PROJECT}"
+            printf 'この差分を読んで、問題が無ければ Environment `prod-risky` を承認してください。\n'
+            printf '承認のあと、出す段がもう一度 diff を取り、この差分と同じときだけ出します。\n\n```\n'
+            grep -vE '^\s*$' "${RUNNER_TEMP}/cdk-diff.txt" | tail -n 300
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdk-diff-${{ matrix.project }}
+          path: ${{ runner.temp }}/cdk-diff-${{ matrix.project }}.norm
+          retention-days: 7
+
+  approve-prod-risky:
+    name: prod に削除・置き換えを出す承認
+    needs: [select, diff-prod-risky]
+    runs-on: ubuntu-26.04
+    # Required reviewers を持つ承認のためだけの Environment。AWS のロールも Secrets も持たない。
+    environment: prod-risky
+    steps:
+      - name: 承認された
+        env:
+          PROJECTS: ${{ needs.select.outputs.prod_projects }}
+        run: |
+          echo "人間が prod の差分を承認した: ${PROJECTS}"
+
+  deploy-prod-risky:
+    name: "[${{ matrix.project }}] deploy prod（削除・置き換えを含む）"
+    needs: [select, approve-prod-risky]
+    runs-on: ubuntu-26.04
+    environment: prod
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.select.outputs.prod_projects) }}
+    concurrency:
+      group: infra-deploy-prod-${{ matrix.project }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: prod の .env を用意する
+        env:
+          PROD_DOTENV: ${{ secrets[matrix.secret] }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${PROD_DOTENV}" > "infra/${PROJECT}/.env.prod"
+          ln -sf .env.prod "infra/${PROJECT}/.env"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: infra/${{ matrix.project }}/.node-version
+          cache: npm
+          cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install dependencies
+        working-directory: infra/${{ matrix.project }}
+        run: npm ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cdk-diff-${{ matrix.project }}
+          path: ${{ runner.temp }}/approved
+
+      - name: 承認した差分と同じかを確かめる
+        working-directory: infra/${{ matrix.project }}
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          set -euo pipefail
+          npx cdk diff --context stage=prod --no-color 2>&1 \
+            | node "${GITHUB_WORKSPACE}/scripts/infra/normalize-cdk-diff.mjs" > "${RUNNER_TEMP}/now.norm"
+          if ! diff -u "${RUNNER_TEMP}/approved/cdk-diff-${PROJECT}.norm" "${RUNNER_TEMP}/now.norm"; then
+            echo "::error::承認したあとに prod の差分が変わりました。出さずに止めます。もう一度起動して、新しい差分を読んで承認してください。"
+            exit 1
+          fi
+
+      - name: cdk deploy (prod)
         working-directory: infra/${{ matrix.project }}
         run: npx cdk deploy --context stage=prod --require-approval never
 

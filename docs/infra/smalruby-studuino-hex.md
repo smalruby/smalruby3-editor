@@ -92,11 +92,16 @@ Content-Type: application/json
 - **厳密に検査する**: 知らない op・知らないキー・知らないポート・ポートに合わない部品・割り当てていないポート・
   型の合わない式（数の所に真偽など）・宣言していない変数は、すべて `400 invalid_ir` で拒否し、
   `path`（例 `main[0].body[2].cond.a`）と `reason`（例 `unknown_op`・`port_not_assigned`・`type_mismatch:number`）を返す。
-  第 2 弾の `lists` / `functions` も、まだ知らないキーとして拒否する。
-- **利用者の文字列は C++ に入らない**: 変数は `v0`〜`v9999` の ID だけを受け付け、C++ では `sr_v0` にする。
+  第 2 弾の `lists` は、まだ知らないキーとして拒否する。
+- **ブロック定義**（`functions` と文の `call`・式の `arg`）を受け付ける。定義は `f0`、引数は `a0` の ID と型（`number` /
+  `bool`）だけ。宣言していない定義・引数、引数の数や型の違い、**再帰（呼び出しの輪。`recursive_call`）**を拒否する。
+  C++ では `sr_main()` の前に `static void sr_f0(double sr_a0, bool sr_a1);` と宣言してから定義する。
+  `functions` の無い構文木は、いままでと同じ C++ になる（後方互換）。
+- **利用者の文字列は C++ に入らない**: 変数は `v0`〜`v9999`、定義は `f0`〜`f9999`、引数は `a0`〜`a9999` の ID だけを
+  受け付け、C++ では `sr_v0`・`sr_f0`・`sr_a0` にする。
   値は数値（有限の数）と真偽だけ。ポートは `PORT_A0` などの定数の名前、部品は `PIDLED` などの決まった名前で書き出す。
 - **書き出しの形**: `Studuino board;`、Scratch の計算に合わせる補助関数（`sr_mod`・`sr_round`・`sr_random`・
-  `sr_clamp`・`sr_timer`）、変数（`double`）、`sr_main()`（「旗が押されたとき」の下）。`setup()` でポートを
+  `sr_clamp`・`sr_timer`）、変数（`double`）、ブロック定義（宣言と定義）、`sr_main()`（「旗が押されたとき」の下）。`setup()` でポートを
   表の順に初期化し、補正値を設定し、`sr_main()` を 1 回呼ぶ。`loop()` は空。
 - 値はライブラリの範囲に収める（DC モーターの速さ 0〜255・サーボ 0〜180 度・ブザー 130〜4186 Hz に
   `sr_clamp` してから四捨五入）。待つ秒数は 0 未満を 0 にする。
@@ -110,7 +115,7 @@ Content-Type: application/json
 |---|---|---|---|
 | `blink` | 小 | A0 の LED を 0.5 秒ごとに点滅（`digitalWrite`） | 要らない |
 | `studuino-led` | 小 | 同じことを Studuino ライブラリ（`InitSensorPort`・`LED`・`Timer`）で | 要る |
-| `robot-car` | 中 | ロボットカーの自動運転（赤外線フォトリフレクタ 2 つで線をたどる・タッチで止まってブザー・サーボで首をふる・暗いと LED） | 要る |
+| `robot-car` | 中 | ロボットカーの自動運転（赤外線センサー（フォトリフレクタ） 2 つで線をたどる・タッチで止まってブザー・サーボで首をふる・暗いと LED） | 要る |
 | `smalrubot-s1` | 大 | スモウルボット S1 のファームウェア（`sr_studu`。smalruby/smalrubot、MIT。フォルダに LICENSE）。フラッシュの上限に近い | 要る（＋ Adafruit NeoPixel） |
 
 成功（200）:
@@ -134,7 +139,7 @@ Content-Type: application/json
 | 400 | `invalid_request` | JSON が壊れている（`reason: "invalid_json"`）・知らないサンプル（`reason: "unknown_sample"`） |
 | 400 | `invalid_ir` | 構文木の検査に通らない（`reason`・`path`） |
 | 403 | `forbidden_origin` | 許していない Origin・Origin が無い |
-| 413 | `too_large` | 本文が上限を超えた（`maxBytes`）・構文木のノードの数・深さ・変数の数が上限を超えた（`reason`: `too_many_nodes` / `too_deep` / `too_many_variables`・`limit`・`path`） |
+| 413 | `too_large` | 本文が上限を超えた（`maxBytes`）・構文木のノードの数・深さ・変数の数・定義の数・引数の数・呼び出しの深さが上限を超えた（`reason`: `too_many_nodes` / `too_deep` / `too_many_variables` / `too_many_functions` / `too_many_arguments` / `too_deep_calls`・`limit`・`path`） |
 | 422 | `compile_failed` | コンパイルの失敗（`reason`: `compile_failed` / `flash_overflow` / `library_missing`） |
 | 429 | `rate_limited` | IP ごとの回数を超えた（`retryAfter` 秒・`Retry-After` ヘッダ） |
 | 504 | `timeout` | コンパイルを打ち切った（`timeoutMs`） |
@@ -158,6 +163,9 @@ Content-Type: application/json
 | 構文木のノードの数 | 10,000 個 | `STUDUINO_MAX_IR_NODES` |
 | 構文木の入れ子の深さ | 100 | `STUDUINO_MAX_IR_DEPTH` |
 | 変数の数 | 64 個（ATmega168PA の RAM は 1KB） | `STUDUINO_MAX_IR_VARIABLES` |
+| ブロック定義の数 | 32 個 | `STUDUINO_MAX_IR_FUNCTIONS` |
+| 1 つの定義の引数の数 | 8 個 | `STUDUINO_MAX_IR_ARGUMENTS` |
+| 呼び出しの深さ（main から定義を呼ぶ段の数） | 8 段（呼ぶたびにスタックを使う） | `STUDUINO_MAX_IR_CALL_DEPTH` |
 | API 全体 | prod 毎秒 10（バースト 20）・stg 5（10） | （CDK の中） |
 
 - **コンパイルの打ち切りは 60 秒にできない**: API Gateway（HTTP API）の統合は 30 秒で切れる。Lambda のタイムアウトも
@@ -216,6 +224,9 @@ curl -sS -X POST "$EP/compile" -H 'Origin: https://smalruby.app' -H 'Content-Typ
 # 構文木から hex が返る（第 1 弾の op をすべて使う本文）
 curl -sS -X POST "$EP/compile" -H 'Origin: https://smalruby.app' -H 'Content-Type: application/json' \
   -d @infra/smalruby-studuino-hex/lambda/tests/fixtures/all-ops.request.json | head -c 300
+# ブロック定義と呼び出し（引数の数・真偽・定義から定義を呼ぶ）の本文
+curl -sS -X POST "$EP/compile" -H 'Origin: https://smalruby.app' -H 'Content-Type: application/json' \
+  -d @infra/smalruby-studuino-hex/lambda/tests/fixtures/functions.request.json | head -c 300
 # 許可外の Origin は 403
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$EP/compile" -H 'Origin: https://evil.example' -d '{"sample":"blink"}'
 ```

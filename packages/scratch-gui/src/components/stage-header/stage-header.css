@@ -26,6 +26,22 @@
     padding-bottom: $space;
 }
 
+/* === Smalruby: Start of right column top === */
+/*
+    With the practice board of the Studuino mode or the console in the right column, the column starts
+    at the top of the script area on the left (#3197). In a short window the tabs are lower (gui.css,
+    max-height: 800px), and so is this header then: the buttons (2rem + 2px) still fit, and the board
+    does not cover them.
+*/
+@media (max-height: 800px) {
+    .stage-header-wrapper .stage-menu-wrapper.column-in-use {
+        height: 2.25rem;
+        padding-top: 0.0625rem;
+        padding-bottom: 0.0625rem;
+    }
+}
+/* === Smalruby: End of right column top === */
+
 .embed-scratch-logo img {
     height:  1.6rem;
     vertical-align: middle;
