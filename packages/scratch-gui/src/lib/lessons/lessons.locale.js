@@ -93,7 +93,7 @@ export const ja = {
         'いらないブロックは、右クリックして「ブロックを削除」をえらんでも消せるよ。',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'タブをめぐろう',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'シマラビには絵が 2 つあるよ。コスチュームタブ（左上の「コスチューム」と書いてあるところ）で、2 つめの絵をえらぼう。\n音タブ（左上の「音」と書いてあるところ）で ▶ を押して「Chirp」という名前の音を聞こう。コードタブ（左上の「コード」と書いてあるところ）にもどったら、さいごにルビータブ（左上の「ルビー」と書いてあるところ）を開こう',
+        'シマラビには絵が 2 つあり、旗で動くブロックもあるよ。コスチュームタブ（左上の「コスチューム」と書いてあるところ）で、2 つめの絵をえらぼう。\n音タブ（左上の「音」と書いてあるところ）で ▶ を押して「Chirp」という名前の音を聞こう。コードタブ（左上の「コード」と書いてあるところ）にもどったら、さいごにルビータブ（左上の「ルビー」と書いてあるところ）を開こう。コードタブのブロックが、ルビータブでは Ruby（ルビー）という文字で書かれているよ',
     'gui.lessons.challenge.blocks-l0-tabs.step1':
         'コスチュームタブ（左上の「コスチューム」と書いてあるところ）を押そう。',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
@@ -102,9 +102,9 @@ export const ja = {
     'gui.lessons.challenge.blocks-l0-tabs.step4':
         '「Chirp」という名前の音がえらばれているよ。▶（再生ボタン）を押して、音を聞こう。',
     'gui.lessons.challenge.blocks-l0-tabs.step5':
-        'コードタブ（左上の「コード」と書いてあるところ）を押して、もどろう。',
+        'コードタブ（左上の「コード」と書いてあるところ）を押して、もどろう。旗を押すと、ブロックのとおりにシマラビが動くよ。',
     'gui.lessons.challenge.blocks-l0-tabs.step6':
-        'さいごにルビータブ（左上の「ルビー」と書いてあるところ）を押そう。プログラムは、ブロックのほかに Ruby（ルビー）という文字でも書けるよ。ブロックで作ったプログラムは、ここで Ruby の形で見られる。',
+        'さいごにルビータブ（左上の「ルビー」と書いてあるところ）を押そう。プログラムは、ブロックのほかに Ruby（ルビー）という文字でも書けるよ。コードタブのブロックが、ここでは Ruby の文で書かれている。文の上の小さな字（ふりがな）で、何をするのかが読めるよ。',
     'gui.lessons.challenge.blocks-l0-tabs.debug1': 'ステージのシマラビが、2 つめの絵になっているか見よう。',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.name': 'なかまと背景をふやそう',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.task':
@@ -547,7 +547,7 @@ export const jaHira = {
         'いらない ブロックは、みぎクリックして「ブロックを さくじょ」を えらんでも けせるよ。',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'タブを めぐろう',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'シマラビには えが 2 つ あるよ。コスチュームタブ（ひだりうえの「コスチューム」と かいてある ところ）で、2 つめの えを えらぼう。\nおとタブ（ひだりうえの「おと」と かいてある ところ）で ▶ を おして「Chirp」という なまえの おとを きこう。コードタブ（ひだりうえの「コード」と かいてある ところ）に もどったら、さいごに ルビータブ（ひだりうえの「ルビー」と かいてある ところ）を ひらこう',
+        'シマラビには えが 2 つ あり、はたで うごく ブロックも あるよ。コスチュームタブ（ひだりうえの「コスチューム」と かいてある ところ）で、2 つめの えを えらぼう。\nおとタブ（ひだりうえの「おと」と かいてある ところ）で ▶ を おして「Chirp」という なまえの おとを きこう。コードタブ（ひだりうえの「コード」と かいてある ところ）に もどったら、さいごに ルビータブ（ひだりうえの「ルビー」と かいてある ところ）を ひらこう。コードタブの ブロックが、ルビータブでは Ruby（ルビー）という もじで かかれているよ',
     'gui.lessons.challenge.blocks-l0-tabs.step1':
         'コスチュームタブ（ひだりうえの「コスチューム」と かいてある ところ）を おそう。',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
@@ -556,9 +556,9 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l0-tabs.step4':
         '「Chirp」という なまえの おとが えらばれているよ。▶（さいせいボタン）を おして、おとを きこう。',
     'gui.lessons.challenge.blocks-l0-tabs.step5':
-        'コードタブ（ひだりうえの「コード」と かいてある ところ）を おして、もどろう。',
+        'コードタブ（ひだりうえの「コード」と かいてある ところ）を おして、もどろう。はたを おすと、ブロックの とおりに シマラビが うごくよ。',
     'gui.lessons.challenge.blocks-l0-tabs.step6':
-        'さいごに ルビータブ（ひだりうえの「ルビー」と かいてある ところ）を おそう。プログラムは、ブロックの ほかに Ruby（ルビー）という もじでも かけるよ。ブロックで つくった プログラムは、ここで Ruby の かたちで みられる。',
+        'さいごに ルビータブ（ひだりうえの「ルビー」と かいてある ところ）を おそう。プログラムは、ブロックの ほかに Ruby（ルビー）という もじでも かけるよ。コードタブの ブロックが、ここでは Ruby の ぶんで かかれている。ぶんの うえの ちいさな じ（ふりがな）で、なにを するのかが よめるよ。',
     'gui.lessons.challenge.blocks-l0-tabs.debug1': 'ステージの シマラビが、2 つめの えに なっているか みよう。',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.name': 'なかまと はいけいを ふやそう',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.task':
@@ -1005,16 +1005,17 @@ export const en = {
         'You can also right-click a block you do not need and choose "Delete Block".',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'Visit the tabs',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'Shimaraby has 2 costumes. In the Costumes tab (the word "Costumes" at the top left), choose the 2nd costume.\nIn the Sounds tab (the word "Sounds" at the top left), click ▶ to hear the sound named "Chirp". Go back to the Code tab (the word "Code" at the top left), and at the end open the Ruby tab (the word "Ruby" at the top left)',
+        'Shimaraby has 2 costumes and blocks that move it with the green flag. In the Costumes tab (the word "Costumes" at the top left), choose the 2nd costume.\nIn the Sounds tab (the word "Sounds" at the top left), click ▶ to hear the sound named "Chirp". Go back to the Code tab (the word "Code" at the top left), and at the end open the Ruby tab (the word "Ruby" at the top left). The blocks in the Code tab are written in text called Ruby in the Ruby tab',
     'gui.lessons.challenge.blocks-l0-tabs.step1': 'Click the Costumes tab (the word "Costumes" at the top left).',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
         'Click the 2nd costume in the list on the left. Shimaraby on the stage changes.',
     'gui.lessons.challenge.blocks-l0-tabs.step3': 'Click the Sounds tab (the word "Sounds" at the top left).',
     'gui.lessons.challenge.blocks-l0-tabs.step4':
         'The sound named "Chirp" is chosen. Click ▶ (the play button) to hear it.',
-    'gui.lessons.challenge.blocks-l0-tabs.step5': 'Click the Code tab (the word "Code" at the top left) to go back.',
+    'gui.lessons.challenge.blocks-l0-tabs.step5':
+        'Click the Code tab (the word "Code" at the top left) to go back. Click the green flag, and Shimaraby moves as the blocks say.',
     'gui.lessons.challenge.blocks-l0-tabs.step6':
-        'At the end, click the Ruby tab (the word "Ruby" at the top left). You can write a program not only with blocks but also in text called Ruby. Here you can see the program you made with blocks written in Ruby.',
+        'At the end, click the Ruby tab (the word "Ruby" at the top left). You can write a program not only with blocks but also in text called Ruby. Here the blocks in the Code tab are written as lines of Ruby.',
     'gui.lessons.challenge.blocks-l0-tabs.debug1': 'Look at the stage. Is Shimaraby showing the 2nd costume?',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.name': 'Add a friend and a backdrop',
     'gui.lessons.challenge.blocks-l0-sprite-backdrop.task':

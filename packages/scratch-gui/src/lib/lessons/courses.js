@@ -562,6 +562,10 @@ const L0_FLAG_MOVE_TURN = 'when_flag_clicked do\n  move(10)\n  turn_right(15)\ne
 // 「歩動かす」には ▼ で選ぶ相手のブロックが無く、ヒント 2 が置いていないブロックを指していたため（#2146）
 const L0_FLAG_TURN_GOTO = 'when_flag_clicked do\n  turn_right(15)\n  go_to("_mouse_")\nend\n';
 const L0_FLAG_TURN_GOTO_CHANGED = 'when_flag_clicked do\n  turn_right(90)\n  go_to("_random_")\nend\n';
+// 0-7 はシマラビが旗で動くブロックから始める。ルビータブを開くと、そのブロックが Ruby の文で見える（#3288）。
+// 2 つめの絵をえらぶ判定とぶつかるので、絵を変えるブロックは入れない。跳ね返ったときに逆さにならないよう、左右だけ向きを変える
+const L0_TABS_CODE =
+    'when_flag_clicked do\n  self.rotation_style = "left-right"\n  loop do\n    move(10)\n    bounce_if_on_edge\n  end\nend\n';
 // ヒントが指す 1 つのもの（hint-targets.js の HINT_FOCUS）。ステージのネコと、パレットの「10 歩動かす」
 const L0_CAT = Object.freeze({ kind: HINT_FOCUS.STAGE_SPRITE });
 const L0_PALETTE_MOVE = Object.freeze({
@@ -729,7 +733,7 @@ const blocksLesson0 = defineLesson({
             ],
             code: L0_FLAG_TURN_GOTO_CHANGED,
         },
-        // 0-7 タブをめぐろう（タブ）: 絵（コスチューム）が 2 つあるシマラビで始める（スモウルビーのネコは絵が 1 つで、
+        // 0-7 タブをめぐろう（タブ）: 絵（コスチューム）が 2 つあり、旗で動くブロックのあるシマラビで始める（スモウルビーのネコは絵が 1 つで、
         // 絵を足す操作が要った・#2146）。2 つめの絵をえらんでコスチュームが変わり、さいごにルビータブを開いた（音の再生は
         // 判定しない）。ルビータブは、プログラムの書き方がブロックと Ruby の 2 つあることを見せる（書籍の第 1 章・#2805。
         // 次のチャレンジはコースの既定でコードタブから始まる・challenge-setup.js）。シマラビはこのチャレンジだけ
@@ -738,7 +742,9 @@ const blocksLesson0 = defineLesson({
             id: 'blocks-l0-tabs',
             card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
             task: challengeMessage('blocks-l0-tabs', 'task'),
-            setup: { sprites: ['Shimaraby'] },
+            // タブはコードのまま（ブロックのコースの既定）、ルビータブだけをふりがなにする。小学生がはじめて見る Ruby なので
+            // 読み方を付ける（#3288）。ふりがなの設定はチャレンジのあとも残る（ルビーのコースは 'ruby' を当てなおす）
+            setup: { sprites: ['Shimaraby'], code: L0_TABS_CODE, rubyMode: 'furigana' },
             steps: withTitles('blocks-l0-tabs', [
                 // 1 ページで 1 つの操作（タブを押す → 絵を押す → タブを押す → ▶ を押す → タブを押す）
                 { target: HINT_TARGETS.COSTUMES_TAB, spotlight: true, advanceOn: { tab: 'costumes' } },

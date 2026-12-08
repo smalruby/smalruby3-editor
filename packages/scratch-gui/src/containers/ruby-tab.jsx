@@ -55,6 +55,7 @@ import FuriganaAnnotator from '../lib/furigana-annotator';
 import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
 import { wrapCurrentCodeWithClass } from '../lib/insert-class';
 import intlShape from '../lib/intlShape.js';
+import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { isJapaneseLocale } from '../lib/locale-utils';
 import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
@@ -1377,6 +1378,19 @@ const RubyTab = (props) => {
             return enabled;
         });
     }, []);
+
+    // A lesson's setup changed the furigana setting (lib/lessons/apply-setup.js): this tab is mounted all
+    // the time and reads the setting only when it is made, so follow it here. Only in Japanese, like the
+    // setting itself (#3288).
+    useEffect(() => {
+        if (typeof window === 'undefined') return () => {};
+        const handleFuriganaSetting = (event) => {
+            const enabled = !!(event && event.detail && event.detail.enabled);
+            setFuriganaEnabled(isJapaneseLocale(locale) && enabled);
+        };
+        window.addEventListener(FURIGANA_SETTING_EVENT, handleFuriganaSetting);
+        return () => window.removeEventListener(FURIGANA_SETTING_EVENT, handleFuriganaSetting);
+    }, [locale]);
 
     const handleToggleAutoCorrect = useCallback(() => {
         setAutoCorrectEnabled((prev) => {

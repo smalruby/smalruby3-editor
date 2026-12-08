@@ -2638,12 +2638,39 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
 
     test('0-6 starts with Shimaraby, who has 2 costumes, and names its sound "Chirp" (#2146)', () => {
         const tabs = findChallenge('blocks-l0-tabs').challenge;
-        expect(tabs.setup).toEqual({ sprites: ['Shimaraby'] });
+        expect(tabs.setup).toEqual(expect.objectContaining({ sprites: ['Shimaraby'] }));
         // ほかのレッスン 0 のチャレンジはネコのまま
         lesson0.challenges.filter((c) => c !== tabs).forEach((c) => expect((c.setup || {}).sprites).toBeUndefined());
         expect(ja['gui.lessons.challenge.blocks-l0-tabs.task']).toContain('「Chirp」という名前の音');
         expect(en['gui.lessons.challenge.blocks-l0-tabs.task']).toContain('"Chirp"');
         expect(jaHira['gui.lessons.challenge.blocks-l0-tabs.step4']).toContain('「Chirp」という なまえの おと');
+    });
+
+    test('0-6 starts with blocks that move Shimaraby, and opens the Ruby tab with furigana (#3288)', () => {
+        const tabs = findChallenge('blocks-l0-tabs').challenge;
+        // 旗で動くブロックを入れて始める（ルビータブで、そのブロックが Ruby の文で見える）
+        expect(tabs.setup.code).toBe(
+            'when_flag_clicked do\n  self.rotation_style = "left-right"\n  loop do\n    move(10)\n    bounce_if_on_edge\n  end\nend\n',
+        );
+        // 2 つめの絵をえらぶ判定とぶつからないよう、絵を変えるブロックは入れない
+        expect(tabs.setup.code).not.toMatch(/costume/);
+        expect(tabs.goal).toEqual([
+            { type: 'currentCostume', number: 2 },
+            { type: 'tab', tab: 'ruby' },
+        ]);
+        // タブはコードのまま、ルビータブのモードだけをふりがなにする
+        expect(tabs.setup.rubyMode).toBe('furigana');
+        expect(tabs.setup.tab).toBeUndefined();
+        expect(setupForChallenge(course, tabs)).toEqual(
+            expect.objectContaining({ tab: 'code', rubyMode: 'furigana', sprites: ['Shimaraby'] }),
+        );
+        // 課題とヒントで、コードタブのブロックがルビータブでは Ruby の文で書かれていることを言う
+        expect(ja[tabs.task.id]).toContain('コードタブのブロック');
+        expect(ja['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('コードタブのブロック');
+        expect(jaHira[tabs.task.id]).toContain('コードタブの ブロック');
+        expect(jaHira['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('コードタブの ブロック');
+        expect(en[tabs.task.id]).toContain('blocks in the Code tab');
+        expect(en['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('blocks in the Code tab');
     });
 });
 
