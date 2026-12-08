@@ -1687,15 +1687,23 @@ partner: {
   **言語のボタン**（選んでいるものはオレンジ・`aria-pressed`）。言語のボタンは**コースがある言語だけ**出す
   （いまは「ブロック」だけ。Ruby・日本語のコースができたら自然に出る。`libraryLanguages`）。
   帯は 1 行に収め、はみ出すボタンは横にスクロールする（SP）。
-- **コースのボタン（増えたとき）**: 1 ページに縦に並べる。いま選んでいる言語のコースが **4 つを超えたら**、帯の
-  2 段目にコースのボタン（押すとそのコースまでスクロール）を出す（`showCourseNav` / `COURSE_NAV_THRESHOLD`。
-  いまはブロックのコースが 4 つを超えるので出る）。ボタンが 1 行に収まらないときは、段の中だけ横にスクロールする
-  （段の幅でレッスン表を広げない。上の帯も同じ。CSS の `contain: inline-size`）。
+- **ジャンルへのリンク（2 段目）**: 1 ページに縦に並べ、帯の 2 段目に**ジャンル（カテゴリ）へのリンク**を出す
+  （色の点＋名前。押すとそのジャンルの見出しまでスクロール）。コースごとのボタンは出さない（コースが増えると 1 行に
+  収まらないため）。点線の枠は付けない（進み具合は各コースにあるので、リンクには要らない）。リンクは表に出ている
+  ジャンルだけで（検索で隠れたジャンルは出さない・`categoryNavItems`）、2 つ以上のときだけ出す（`showCategoryNav`）。
+  クラスの課題のチャレンジだけのレッスン表では出さない。**いま見ているジャンル**（見出しが表の枠の上から 40px 以内まで
+  来た最後のジャンル。いちばん下までスクロールしたら最後のジャンル・`currentCategory`）は、白い地＋ジャンルの色の輪
+  （`aria-current="true"`）。リンクは折り返すので、1300×600 で全部見える。
 
-  ![コースのボタンで「マイクロビットで万歩計をつくろう」まで移ったところ（1300×600）](screenshots/0309-lessons-library-course-nav-1300x600.png)
+  ![ジャンルのリンクで「ハードウェア」まで移ったところ（1300×600）](screenshots/0310-lessons-library-genre-nav-1300x600.png)
 - **カテゴリの見出し**: 言語のボタンで選んだコースを、カテゴリ（きほん／音と図形／アプリ・ゲーム／ハードウェア）の
-  小さな見出しで区切って並べる（チップで絞らない。スクロールで全部を見わたせるように）。見出しの順は `COURSE_CATEGORY_ORDER`（コースのボタンとはじめに開くコースも同じ順・`sortCoursesByCategory`）、
-  見出しの中はコースの並び（`COURSES`）のまま。コースの無いカテゴリの見出しは出さない（検索で隠れたときも）。
+  小さな見出しで区切って並べる（チップで絞らない。スクロールで全部を見わたせるように）。見出しの順は `COURSE_CATEGORY_ORDER`（ジャンルのリンクとはじめに開くコースも同じ順・`sortCoursesByCategory`）、
+  見出しの中は**対象の学年の低い順**（`audience.grades` のはじめ。同じ学年は `COURSES` の並び。対象の無いコースはそのジャンルの最後）。
+  例: ハードウェアは「マイクロビットで万歩計をつくろう」（小 6）→「自動でセンサーとモーターでうごかそう」（中 3）。
+  コースの無いカテゴリの見出しは出さない（検索で隠れたときも）。
+  **ジャンルの色**: ジャンルのまとまり全体に、ブロックのなかまの色を 12% 混ぜた薄い地を敷き、見出しの文字と下の線、
+  見出しの左の小さな四角もその色に寄せる（きほん＝動き・音と図形＝音・アプリ・ゲーム＝イベント・ハードウェア＝拡張。
+  色はいまの色のモードのブロックの色で、ダークは縁の色。値と理由は `design.md` の「レッスン表」）。
   カテゴリの無いコースは、最後に見出し無しで並べる（`groupStatusesByCategory`）。クラスの課題のチャレンジだけのレッスン表は
   課題のコースだけなので、見出しで区切らない。見出しの文言は `gui.lessons.courseCategory.<category>`。
 - **コース** = 大きい見出し。名前の右に**教科・学年の小さな印**（「算数・小学 5 年生」。学年に幅があれば
@@ -1707,8 +1715,8 @@ partner: {
   ![カテゴリの見出しと教科・学年の印（1300×600。コースをたたんだところ）](screenshots/0308-lessons-library-categories-1300x600.png)
 - **レッスン** = コースの中の小さい見出し（「レッスン 1」＋ 名前）。
 - **チャレンジ** = カード（左にブロックの色の帯 ＋ 右に名前。白地で横長・背が低い）。できたら右上に ✓。
-  1300×600 で 4 列、SP 横で 3 列、SP 縦で 2 列。授業のパソコン（1300×600）では 3 つのレッスンの 11 枚が
-  スクロールなしで見える。押すと `startChallenge(id)` を呼んでレッスン表を閉じ、レッスンモードに入る
+  **画面の幅に合わせて折り返す**（`repeat(auto-fill, minmax(240px, 1fr))`。SP 縦は 150px を目安に 2 列）ので、
+  800px などの狭い窓でもはみ出さない。押すと `startChallenge(id)` を呼んでレッスン表を閉じ、レッスンモードに入る
   （作品を置きかえる確認を含む）。カードの絵（イラスト・絵文字）は使わない（描き続けるのが難しいため。`design.md` の「カード」）。
 - **カードの色**: そのチャレンジで多く使うブロックのなかまの色（`card.category`。なかまの名前は帯の `aria-label`）。
   決め方（`design.md` の「カード」）:
@@ -1755,8 +1763,7 @@ partner: {
     次（「次はこれ！」のチャレンジ）＝オレンジ、まだ＝白（`lessonDots`）。開いたレッスンの行には丸を出さない（カードで見える）。
   - 閉じてもカードは DOM に残して隠す（`hidden`）。
   - 開閉は覚えない（表を開くたびに決まりどおり）。検索中と、クラスの課題のチャレンジだけのレッスン表は全部開く。
-    検索を始めた・やめたときは、見出しを押して変えた分を捨てる。コースのボタン（コースが 4 つを超えたとき）を押すと
-    そのコースを開いてスクロールする。
+    検索を始めた・やめたときは、見出しを押して変えた分を捨てる。ジャンルのリンクを押しても開閉は変えない（スクロールするだけ）。
 - **記録の取り込み**: 開くたびに `reloadProgress()` を呼び、別のタブで書いた記録も反映する。
 - **ほかのチャレンジへ → もどる**: レッスンモードの「ほかのチャレンジへ」は `closeLesson()` のあとレッスン表を開く（次のチャレンジを
   すぐ選べる）。
@@ -1855,9 +1862,9 @@ partner: {
 | `lessons-library-search` | div | 検索ボックス（中の `input` に入力する。`button` は消すボタン） |
 | `lessons-library-no-match` | p | 検索に合うチャレンジが無いときの文 |
 | `lessons-library-tab-<blocks\|ruby\|dncl>` | button | 言語のボタン（コースがある言語だけ。`aria-pressed`） |
-| `lessons-library-course-nav` | div | コースのボタンの段（コースが 4 つを超えたときだけ） |
-| `lessons-library-course-nav-<courseId>` | button | コースのボタン（押すとそのコースまでスクロール） |
-| `lessons-library-category-<category>` | section | カテゴリのまとまり（見出しとコース。`aria-labelledby` = 見出し） |
+| `lessons-library-category-nav` | nav | ジャンルへのリンクの段（ジャンルが 2 つ以上のときだけ。課題だけの表では出さない） |
+| `lessons-library-category-nav-<category>` | button | ジャンルへのリンク（押すとそのジャンルまでスクロール。いま見ているものは `aria-current="true"`。`data-genre-color` = 色） |
+| `lessons-library-category-<category>` | section | カテゴリのまとまり（見出しとコース。`aria-labelledby` = 見出し。`data-genre-color` = ジャンルの色） |
 | `lessons-library-category-heading-<category>` | div | カテゴリの見出し（「きほん」など） |
 | `lessons-library-course-<courseId>` | section | コース（`data-expanded="true\|false"`） |
 | `lessons-library-course-audience` | span | コース名の横の「教科・学年」の印（`audience` のあるコースだけ） |
@@ -2642,8 +2649,9 @@ partner: {
 | `screenshots/0304-lessons-library-cleared-1300x600.png` | コースのチャレンジが全部できた状態（コース名の前に ✓。そのコースはたたまれ、次のコースが開く） |
 | `screenshots/0306-lessons-library-667x375.png` | レッスン表（SP 横 667×375） |
 | `screenshots/0307-lessons-library-search-1300x600.png` | 検索したとき（「キー」） |
-| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）と、コース名の横の教科・学年の印（コースはたたんである）。コースが 4 つを超えるので、上にコースのボタンが出ている（入りきらない分は横にスクロール） |
-| `screenshots/0309-lessons-library-course-nav-1300x600.png` | コースのボタンで最後のコース（マイクロビットで万歩計をつくろう）を押したところ。そのコースが開いてスクロールし、ボタンの段も横にスクロールしている |
+| `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）とジャンルの色の地、コース名の横の教科・学年の印（コースはたたんである）。上の段はジャンルへのリンク |
+| `screenshots/0310-lessons-library-genre-nav-1300x600.png` | ジャンルのリンクで「ハードウェア」を押したところ。ハードウェアの見出しまでスクロールし、リンクに白い地と緑の輪の印が付く。万歩計（小 6）が先 |
+| `screenshots/0311-lessons-library-800x600.png` | 800×600 の狭い窓。チャレンジのカードが 3 列に折り返し、はみ出さない |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
@@ -2857,7 +2865,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/components/lesson-task-bar/` | 課題バー（1 行・40px） |
 | `packages/scratch-gui/src/components/lessons-library/` | レッスン表（モーダル） |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
-| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・コースのボタンを出すか（`showCourseNav`） |
+| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
