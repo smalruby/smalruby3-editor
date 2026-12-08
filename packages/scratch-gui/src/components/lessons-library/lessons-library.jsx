@@ -911,6 +911,8 @@ const LessonsLibrary = ({
     const navCategories = useMemo(() => categoryNavItems(groups), [groups]);
     const [viewedCategory, setViewedCategory] = useState(null);
     const current = navCategories.includes(viewedCategory) ? viewedCategory : navCategories[0] || null;
+    // リンクで選んだジャンル。いちばん下に着いても、見えているあいだは印を残す（スクロールで別のジャンルになったら忘れる）
+    const navTargetRef = useRef(null);
     const handleContentScroll = useCallback(() => {
         const content = contentRef.current;
         if (!content) return;
@@ -921,11 +923,17 @@ const LessonsLibrary = ({
         }));
         const atBottom =
             content.scrollTop > 0 && content.scrollTop + content.clientHeight >= content.scrollHeight - 2;
-        const found = currentCategory(sections, { atBottom });
+        const found = currentCategory(sections, {
+            atBottom,
+            preferred: navTargetRef.current,
+            viewportHeight: content.clientHeight,
+        });
+        if (found !== navTargetRef.current) navTargetRef.current = null;
         if (found) setViewedCategory(found);
     }, []);
     // ジャンルのリンク: そのジャンルの見出しまでスクロールする（印はすぐ付ける。スクロールで決め直す）
     const handleCategoryNav = useCallback((category) => {
+        navTargetRef.current = category;
         setViewedCategory(category);
         const content = contentRef.current;
         if (!content) return;

@@ -129,6 +129,28 @@ describe('currentCategory (#3286)', () => {
         expect(currentCategory(sections, { atBottom: true })).toBe('hardware');
         expect(currentCategory([])).toBe(null);
     });
+
+    test('keeps the chosen category at the bottom while its heading is visible', () => {
+        // 「アプリ・ゲーム」を押したが、後ろの「ハードウェア」が短く、見出しが上まで来ないままいちばん下に着いた
+        const bottom = [
+            { category: 'basics', top: -700 },
+            { category: 'sound-and-shapes', top: -300 },
+            { category: 'apps-and-games', top: 90 },
+            { category: 'hardware', top: 300 },
+        ];
+        const options = { atBottom: true, viewportHeight: 430 };
+        expect(currentCategory(bottom, { ...options, preferred: 'apps-and-games' })).toBe('apps-and-games');
+        // 選んでいなければ、最後のジャンル
+        expect(currentCategory(bottom, options)).toBe('hardware');
+        // 選んだジャンルが見えていない・見出しが上まで来たジャンルより前なら、最後のジャンル
+        const hidden = bottom.map((s) => (s.category === 'apps-and-games' ? { ...s, top: 500 } : s));
+        expect(currentCategory(hidden, { ...options, preferred: 'apps-and-games' })).toBe('hardware');
+        expect(currentCategory(bottom, { ...options, preferred: 'basics' })).toBe('hardware');
+        // いちばん下でなければ、選んだジャンルは見ない
+        expect(currentCategory(bottom, { viewportHeight: 430, preferred: 'apps-and-games' })).toBe(
+            'sound-and-shapes',
+        );
+    });
 });
 
 describe('groupStatusesByCategory (#2792)', () => {

@@ -95,18 +95,27 @@ export const showCategoryNav = (categories) => categories.length >= 2;
 /**
  * いま見ているジャンル（上の段のリンクで印を付けるもの・#3286）。見出しが枠の上の近く（`CATEGORY_NAV_SPY_OFFSET`
  * 未満）まで来たジャンルのうち最後のもの。どれもまだなら最初のジャンル。いちばん下までスクロールしたら、最後の
- * ジャンル（短いジャンルは見出しが上まで来ないため）。
+ * ジャンル（短いジャンルは見出しが上まで来ないため）。ただし、いちばん下でも、リンクで選んだジャンル（`preferred`）の
+ * 見出しが枠の中に見えていれば、そのジャンルにする（後ろのジャンルが短いと、押したジャンルの見出しが上まで来ないまま
+ * いちばん下に着き、押したのと違うジャンルに印が移ってしまうため）。
  * @param {Array<{category: string, top: number}>} sections - ジャンルの並びと、枠の上から見出しまでの距離（px）。
- * @param {{atBottom: boolean}} [options] - `atBottom`: いちばん下までスクロールしたか。
+ * @param {{atBottom: boolean, preferred: ?string, viewportHeight: number}} [options] - `atBottom`: いちばん下まで
+ *     スクロールしたか。`preferred`: リンクで選んだジャンル。`viewportHeight`: 枠の見えている高さ（px）。
  * @returns {?string} カテゴリ。ジャンルが無ければ null。
  */
-export const currentCategory = (sections, { atBottom = false } = {}) => {
+export const currentCategory = (sections, { atBottom = false, preferred = null, viewportHeight = Infinity } = {}) => {
     if (sections.length === 0) return null;
-    if (atBottom) return sections[sections.length - 1].category;
-    return sections.reduce(
+    const spied = sections.reduce(
         (current, section) => (section.top < CATEGORY_NAV_SPY_OFFSET ? section.category : current),
         sections[0].category,
     );
+    if (!atBottom) return spied;
+    // 選んだジャンルは、見出しが上まで来たジャンルより後ろで、見えているときだけ残す
+    const from = sections.findIndex((section) => section.category === spied);
+    const chosen = sections
+        .slice(from)
+        .find((section) => section.category === preferred && section.top < viewportHeight);
+    return chosen ? chosen.category : sections[sections.length - 1].category;
 };
 
 /**
