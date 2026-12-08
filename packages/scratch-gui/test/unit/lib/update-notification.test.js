@@ -79,18 +79,8 @@ describe('update-notification', () => {
     });
 
     describe('nextUpdateNotification', () => {
-        test('shows the held notification once the project is saved', () => {
-            expect(
-                nextUpdateNotification({
-                    shown: false,
-                    pending: true,
-                    projectChanged: false,
-                    studentInClass: false,
-                }),
-            ).toEqual({ shown: true, pending: false });
-        });
-
-        test('shows the held notification once the student leaves the class', () => {
+        // The project was saved, or the student left the class: both end in this state
+        test('shows the held notification once nothing holds it back', () => {
             expect(
                 nextUpdateNotification({
                     shown: false,
