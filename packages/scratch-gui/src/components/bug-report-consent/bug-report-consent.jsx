@@ -67,9 +67,10 @@ const messages = defineMessages({
  * heads-up (not a consent gate): the project is shared only with the Smalruby
  * developers (never published), login lets us tell the reporter when it's
  * fixed, personal info should not be written, and a summary of the description
- * (personal info removed) may be published as a development record. Students can proceed casually
- * — no age/guardian-consent checkbox (data stays on our own infra, handled only
- * by the admin). A one-line guardian note is informational only.
+ * (personal info removed) may be published as a development record. Students
+ * can proceed casually — no age/guardian-consent checkbox (data stays on our
+ * own infra, handled only by the admin). A one-line guardian note is
+ * informational only.
  * @param {object} props - Component props
  * @param {function} props.onAccept - Called when the user taps OK
  * @param {function} props.onCancel - Called when the user cancels
