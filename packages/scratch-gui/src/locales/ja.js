@@ -1857,6 +1857,8 @@ export default {
     'gui.bugReportConsent.pointShared': '送った作品を見られるのは、あなたと開発者だけです。',
     'gui.bugReportConsent.pointLogin': '直ったときにお知らせできるように、GoogleまたはMicrosoftでログインします。',
     'gui.bugReportConsent.pointNoPersonalInfo': '説明には個人情報（名前・住所など）を書かないでください。',
+    'gui.bugReportConsent.pointPublished':
+        '説明の要点（個人情報をのぞいたもの）を、開発の記録として公開することがあります。',
     'gui.bugReportConsent.guardianNote':
         '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。対応が終わったあとに削除されます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',

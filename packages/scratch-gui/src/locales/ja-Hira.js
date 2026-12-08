@@ -1915,6 +1915,8 @@ export default {
     'gui.bugReportConsent.pointLogin': 'なおったときにおしらせできるように、GoogleまたはMicrosoftでログインします。',
     'gui.bugReportConsent.pointNoPersonalInfo':
         'せつめいにはこじんじょうほう（なまえ・じゅうしょなど）をかかないでください。',
+    'gui.bugReportConsent.pointPublished':
+        'せつめいのようてん（こじんじょうほうをのぞいたもの）を、かいはつのきろくとしてこうかいすることがあります。',
     'gui.bugReportConsent.guardianNote':
         'ほごしゃのかたへ：おくられたさくひん・サムネイル・スクリーンショット・せつめい・アカウントのメールアドレスはあんぜんにほかんされ、スモウルビーのかいはつしゃのみがあつかいます。たいおうがおわったあとにさくじょされます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',

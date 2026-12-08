@@ -1555,6 +1555,8 @@ export default {
     'gui.bugReportConsent.pointLogin': 'You sign in with Google or Microsoft so we can tell you when it is fixed.',
     'gui.bugReportConsent.pointNoPersonalInfo':
         'Do not write personal information (name, address, etc.) in the description.',
+    'gui.bugReportConsent.pointPublished':
+        'A short summary of your description (without personal information) may be made public as a record of our development work.',
     'gui.bugReportConsent.guardianNote':
         'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers, and deleted after the bug is resolved.',
     'gui.bugReportConsent.privacyLink': 'Privacy Policy',
