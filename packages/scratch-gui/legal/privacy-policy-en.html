@@ -109,8 +109,8 @@
       <tbody>
         <tr><td>Making projects (no sign-in)</td><td>Projects, settings</td><td>Your device (browser)</td><td>Until you delete them</td></tr>
         <tr><td>Google Drive</td><td>Access token, files you choose</td><td>Google (your Drive)</td><td>Token is not stored</td></tr>
-        <tr><td>Classroom (teachers)</td><td>Sign-in ID, co-teacher email addresses, email address of the teacher who linked Google Classroom, class names, etc.</td><td>Our servers (AWS)</td><td>Assignments: 365 days from creation; classes: 400 days</td></tr>
-        <tr><td>Classroom (students)</td><td>Seat number, nickname (optional), submissions, teacher comments and grades, lesson progress</td><td>Our servers (AWS)</td><td>365 days from the assignment's creation; a backup for about 90 more days</td></tr>
+        <tr><td>Classroom (teachers)</td><td>Sign-in ID, co-teacher email addresses, email address of the teacher who linked Google Classroom, class names, etc.</td><td>Our servers (AWS)</td><td>Assignments: 365 days from creation; classes: 400 days. Backups of deleted data: 455 days after deletion</td></tr>
+        <tr><td>Classroom (students)</td><td>Seat number, nickname (optional), submissions, teacher comments and grades, lesson progress</td><td>Our servers (AWS)</td><td>Hidden from the screens 365 days after the assignment is created. Submissions and seat records on our servers: 365 days after the last submission or use. Backups: 455 days after deletion (project files: 455 days after they are sent)</td></tr>
         <tr><td>AI evaluation support (teachers)</td><td>Seat numbers, pseudocode of projects, evaluation criteria</td><td>Anthropic, via our servers (AWS)</td><td>We do not store what is sent</td></tr>
         <tr><td>Rubytee (students)</td><td>Request text, project code, class and seat number</td><td>Anthropic, via our servers (AWS)</td><td>Answers: 1 hour; usage counts: no time limit</td></tr>
         <tr><td>Shared Assignments (teachers)</td><td>Display name, affiliation (optional), assignment content</td><td>Our servers (AWS)</td><td>No time limit</td></tr>
@@ -141,7 +141,7 @@
     <li>A teacher's email address is used to verify sign-in and to match co-teacher invitations. We store email addresses when a teacher invites a co-teacher (the invited address) and when a teacher links a class to a Google Classroom course (the linking teacher's address, so other teachers can be told whom to ask).</li>
     <li>We store what teachers enter, such as class names, assignment names and descriptions, starter projects and evaluation criteria.</li>
     <li>The teacher's sign-in state is stored in the teacher's browser (localStorage).</li>
-    <li>Retention: an assignment and its data are deleted <strong>365 days</strong> after creation. Class (group) information without student data (class name, co-teacher email addresses, Google Classroom link) is deleted after <strong>400 days</strong>. Backups are handled as in 2.4.</li>
+    <li>Retention: an assignment is deleted <strong>365 days</strong> after creation. Class (group) information without student data (class name, co-teacher email addresses, Google Classroom link) is deleted <strong>400 days</strong> after creation. Backups of deleted data are handled as in 2.4.</li>
   </ul>
 
   <h3>2.4 Classroom (students)</h3>
@@ -150,8 +150,8 @@
     <li>We store the following on our servers (AWS): seat number and attendance status; nickname (optional, shown to the teacher); submitted project files (.sb3) and screenshots; teacher comments and grades (S/A/B/C); lesson progress; a request to the teacher to change seats (deleted after 1 hour); and the number of times Rubytee was used (see 2.6).</li>
     <li><strong>About seat numbers:</strong> students are identified by seat number, not by name. Whoever picks the same seat number in the next assignment of the same class can see that seat's submission from the previous assignment and the comment the teacher returned. When classmates are allowed to view each other's work, other students' submissions are also visible (teachers can hide each submission). Teachers should make sure students pick the correct seat.</li>
     <li>The student's joining state is also stored in the student's browser (localStorage).</li>
-    <li>Retention: <strong>365 days</strong> after the assignment is created, the data disappears from the screens and is deleted from our servers. Before then, teachers can download all submissions at any time.</li>
-    <li>To answer requests to recover data lost by mistake or by expiry, we keep a backup of deleted data for <strong>about 90 more days</strong> (455 days from creation). Only our staff who handle recovery can access it. After that, it is completely deleted and cannot be recovered.</li>
+    <li>Retention: <strong>365 days</strong> after the assignment is created, the assignment is deleted and disappears from the student and teacher screens. Submissions (including teacher comments) and seat records on our servers are deleted <strong>365 days</strong> after the last submission or use of that seat (at most about two years after the assignment is created). Before the assignment expires, teachers can download all submissions at any time.</li>
+    <li>To answer requests to recover data lost by mistake or by expiry, we keep a backup of data deleted from the Classroom servers (assignments, classes, seats, submissions, grades, lesson progress, etc.) for <strong>455 days</strong> after it is deleted. Submitted project files and images are kept for <strong>455 days</strong> after they are sent. Only our staff who handle recovery can access the backups. After that, they are completely deleted and cannot be recovered.</li>
   </ul>
 
   <h3>2.5 AI evaluation support (teachers)</h3>
