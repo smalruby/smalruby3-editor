@@ -241,6 +241,26 @@ function releaseCheckMode(comments, opts = {}) {
     return { mode: 'collect', round };
 }
 
+/** 確認ページの答えが無いのに渡されたときにトラッカーへ書く文（#3267）。 */
+const RELEASE_PAGE_UNANSWERED_TEXT = '確認ページの答えがまだありません。答えを送ってから、もう一度渡してください';
+
+/**
+ * 確認ページの答えを送る前に「AI に渡す」が押されたかを決める（純粋関数・#3267）。
+ * 観点のコメント（round R）が既にあり、その round の結果も PR のまだ受けていないレビューも無く（{@link releaseCheckMode} が
+ * 同じ round の collect）、確認ページの答えが送られていない（`release-page-answer.js` の action が `none`）とき。
+ * このとき worker は観点をまとめ直さず、{@link RELEASE_PAGE_UNANSWERED_TEXT} をトラッカーに書いて 🙋 を戻す。
+ * 確認ページの無い EPIC（pageAction が null）は対象外（モニターのダイアログの「まとめ直す」で観点を作り直す）。
+ * @param {Array<{body:string}>} comments トラッカーのコメント
+ * @param {{pendingPrFeedback?:number, pageAction?:(string|null)}} [opts] pageAction は release-page-answer.js の action
+ * @returns {{unanswered:boolean, round:number}}
+ */
+function releasePageUnanswered(comments, opts = {}) {
+    const check = maxRound(roundsOf(comments, CHECK_RE));
+    const mode = releaseCheckMode(comments, { pendingPrFeedback: opts.pendingPrFeedback || 0 });
+    const unanswered = check > 0 && opts.pageAction === 'none' && mode.mode === 'collect' && mode.round === check;
+    return { unanswered, round: check };
+}
+
 /**
  * 観点のコメントから、番号付きの確認の観点を取り出す（純粋関数）。形は `### R1. <題>` の見出しと、
  * 次の見出しまでの本文（プロンプトの書き方と対）。
@@ -646,6 +666,8 @@ function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled 
 
 module.exports = {
     releasePreviewLine,
+    RELEASE_PAGE_UNANSWERED_TEXT,
+    releasePageUnanswered,
     AFTER_RELEASE_LABEL,
     MAX_RELEASE_NOTE,
     MAX_RELEASE_COMMENT,

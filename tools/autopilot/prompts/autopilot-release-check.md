@@ -70,7 +70,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
 
-人間は確認ページで答えを送ったあと、モニターの「確認ページの答えを AI に渡す」（またはトラッカーの 🙋 を外す）で
+人間は確認ページで答えを送ったあと、モニターの行の「答えを AI に渡す」（⋯ の「確認ページの答えを AI に渡す」・トラッカーの 🙋 を外す・
+スキル `release-check` ではセッションの AI が `POST /delegate`）で
 このフェーズを起こす。ページの答えはページの保存先（artifact の db）にあり、**読めるのは Claude の ArtifactData だけ**
 （daemon は読めない）。上の node の出力で段を決める前に、次を行う:
 
@@ -81,10 +82,29 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 3. `node "$AUTOPILOT_RELEASE_PAGE_ANSWER" --issue "$N" --answer "tmp/release-page-answer-$N.json"` を流す。
    送った答え（`status: "submitted"`・その round）なら、モニターの結果と同じ目印
    `<!-- autopilot-release-review round=R -->` のコメントを Bot で書く（同じ round の結果が既にあれば書かない・`action:"skip"`）。
-   `action:"none"` は下書きのまま（まだ送っていない）。そのまま下の段（同じ round の観点をまとめ直す・同じ URL を更新するので
-   db の下書きは残る）へ進み、トラッカーの観点のコメントの末尾と結果の `summary` に「確認ページの答えはまだ送られていない
-   （下書きのまま）」と 1 行書く（人間が「答えを送る」を押し忘れたと分かるように）。形が悪くて断られたら（`ok:false`）、理由をトラッカーにコメントして、
-   観点のコメントとページはそのままで 🙋 で人間に返す（`hitl:true`・`nextAiStatus:"Release Check"`）。
+   `action:"none"` は答えが無い（下書きのまま・まだ送っていない）。**答えを送る前に「答えを AI に渡す」が押された**かを
+   `releasePageUnanswered`（`release-check.js`・#3267）で決める:
+
+   ```bash
+   node -e '
+   const fs = require("fs");
+   const rc = require("./tools/autopilot/src/release-check");
+   const n = process.argv[1];
+   const comments = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${n}.json`, "utf8"));
+   const pr = JSON.parse(fs.readFileSync(`tmp/release-check-pr-feedback-${n}.json`, "utf8"));
+   console.log(JSON.stringify({ ...rc.releasePageUnanswered(comments, { pageAction: "none", pendingPrFeedback: pr.length }),
+     text: rc.RELEASE_PAGE_UNANSWERED_TEXT }));
+   ' "$N"
+   ```
+
+   - `unanswered:true` なら、**観点をまとめ直さない・ページも観点のコメントも変えない**。トラッカーに `text`（「確認ページの答えが
+     まだありません。答えを送ってから、もう一度渡してください」）を Bot でコメントし、🙋 で人間に返す
+     （「1. 観点をまとめる」の 6. と同じ形の `signal:"done"`・`hitl:true`・`nextAiStatus:"Release Check"`。`artifactUrl` は
+     `$AUTOPILOT_ARTIFACT_URL`、`round` は R、`summary` にも同じ文）。ここで終える。
+   - `unanswered:false`（PR のまだ受けていないレビューがある・観点がまだ無いなど）は、下の段へ進み、トラッカーの観点のコメントの
+     末尾と結果の `summary` に「確認ページの答えはまだ送られていない（下書きのまま）」と 1 行書く（人間が「答えを送る」を押し忘れたと分かるように）。
+
+   形が悪くて断られたら（`ok:false`）、理由をトラッカーにコメントして、観点のコメントとページはそのままで 🙋 で人間に返す（`hitl:true`・`nextAiStatus:"Release Check"`）。
 4. `action` が `post` か `skip`（送った答えを受けた）なら、**AI が受け取ったことをページに知らせる**（#2687）。
    **ArtifactData** の `update` で、2. で読んだのと同じ文書（`collection: "answers"`・`doc_id: "round-R"`）に
    `{"receivedAt": "<いまの ISO の時刻>"}` だけを足す。`if_version` は 2. で読んだときの version。`status` などほかの

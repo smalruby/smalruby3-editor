@@ -1837,6 +1837,11 @@ function renderInbox(d) {
     const btn = w.button ? '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-ask" data-issue="' + w.issue + '" data-testid="inbox-action"'
       + (refused ? ' disabled' : '')
       + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(w.button) + '</button>' : '';
+    // 2 つ目のボタン（#3267）: 確認ページのある Release Check の行の「答えを AI に渡す」。⋯ の項目と同じ 🙋 を外す操作で、押すとすぐ送る
+    const sec = w.secondary && w.secondary.act === 'delegate'
+      ? '<button type="button" class="ibtn" data-act="delegate" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-secondary"'
+        + (busyOps.has(opKey('delegate', w.issue)) ? ' disabled' : '')
+        + ' title="' + esc('押すと: ' + w.secondary.happens) + '">' + esc(w.secondary.button) + '</button>' : '';
     const refusedNote = refused
       ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ 確かめが通りません: ' + esc(mc.reason) + '（直ったら ⋯ の「もう一度確かめる」）</div>' : '';
     // 確かめが通った: 行の中で PR を開く（開くのは人間の操作。Approve とマージは GitHub で）
@@ -1865,7 +1870,7 @@ function renderInbox(d) {
       + (w.prs || []).map((p) => '<span class="fy-pr">PR ' + ilink(p.number, repoUrl + '/pull/' + p.number) + '</span>').join('')
       + (w.priority ? '<span class="gprio ' + esc(w.priority.toLowerCase()) + '">' + esc(w.priority) + '</span>' : '')
       + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
-      + '<span class="acts-r">' + btn + moreBtn(w.issue) + '</span></div>'
+      + '<span class="acts-r">' + btn + sec + moreBtn(w.issue) + '</span></div>'
       + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '') + refusedNote
       + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + handOver + '</div>';
   };

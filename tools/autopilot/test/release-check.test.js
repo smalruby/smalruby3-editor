@@ -54,6 +54,27 @@ test('releaseCheckMode: 目印付きの bot コメントだけで段を決める
     assert.deepEqual(rc.releaseCheckMode([check1, c(rc.releaseReviewMarker(1), human)]), { mode: 'collect', round: 1 });
 });
 
+test('releasePageUnanswered: 確認ページの答えを送る前に渡されたら、まとめ直さずに 🙋 を戻す（#3267）', () => {
+    const c = (body) => ({ id: Math.random(), body, user: bot });
+    const check1 = c(rc.releaseCheckMarker(1));
+    // 観点のコメントがあり、答えが下書きのまま（action=none）→ 答えが無い
+    assert.deepEqual(rc.releasePageUnanswered([check1], { pageAction: 'none' }), { unanswered: true, round: 1 });
+    // 答えを受けた（post / skip）・確認ページが無い（null）は対象外
+    for (const pageAction of ['post', 'skip', null, undefined]) {
+        assert.equal(rc.releasePageUnanswered([check1], { pageAction }).unanswered, false, String(pageAction));
+    }
+    // 観点のコメントがまだ無い（最初の collect）は対象外
+    assert.equal(rc.releasePageUnanswered([], { pageAction: 'none' }).unanswered, false);
+    // PR のまだ受けていないレビューがあれば、それを受ける（対象外）
+    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', pendingPrFeedback: 1 }).unanswered, false);
+    // モニターのダイアログの結果がある（result の段）は対象外
+    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(1))], { pageAction: 'none' }).unanswered, false);
+    // 前の round の結果を受けたあと（次の round の collect）は、新しい観点をまとめる（対象外）
+    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(1)), c(rc.releaseResultMarker(1))],
+        { pageAction: 'none' }).unanswered, false);
+    assert.match(rc.RELEASE_PAGE_UNANSWERED_TEXT, /答えを送ってから、もう一度渡してください/);
+});
+
 const CHECK_BODY = [
     rc.releaseCheckMarker(2),
     '## リリース確認（round 2）',
