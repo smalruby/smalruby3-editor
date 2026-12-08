@@ -1741,6 +1741,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'This is the answer. Compare it with your program. Your program stays as it is.',
     'gui.menuBar.lessons': 'Lessons',
+    'gui.lessonsLibrary.categoryNav': 'Genres',
     'gui.lessonsLibrary.title': 'Choose a Lesson',
     'gui.lessonsLibrary.search': 'Search',
     'gui.lessonsLibrary.noMatch': 'No challenges match "{query}"',

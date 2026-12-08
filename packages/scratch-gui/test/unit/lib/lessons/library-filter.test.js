@@ -7,13 +7,15 @@ import {
 } from '../../../../src/lib/lessons/courses';
 import { emptyProgress } from '../../../../src/lib/lessons/lesson-progress';
 import {
-    COURSE_NAV_THRESHOLD,
+    CATEGORY_NAV_SPY_OFFSET,
+    categoryNavItems,
+    currentCategory,
     filterCourseStatuses,
     groupStatusesByCategory,
     libraryLanguages,
     matchesQuery,
     normalizeQuery,
-    showCourseNav,
+    showCategoryNav,
     sortCoursesByCategory,
 } from '../../../../src/lib/lessons/library-filter';
 
@@ -90,13 +92,42 @@ describe('libraryLanguages', () => {
     });
 });
 
-describe('showCourseNav', () => {
-    test('shows the course buttons only when there are more than 4 courses', () => {
-        expect(COURSE_NAV_THRESHOLD).toBe(4);
-        const many = (n) => Array.from({ length: n }, (_, i) => makeCourse(`c${i}`, []));
-        expect(showCourseNav(many(1))).toBe(false);
-        expect(showCourseNav(many(4))).toBe(false);
-        expect(showCourseNav(many(5))).toBe(true);
+describe('categoryNavItems / showCategoryNav (#3286)', () => {
+    const groups = (...categories) => categories.map((category) => ({ category, statuses: [] }));
+
+    test('the links are the categories shown in the table, leaving out the group without a heading', () => {
+        expect(categoryNavItems(groups('basics', 'hardware', null))).toEqual(['basics', 'hardware']);
+        expect(categoryNavItems([])).toEqual([]);
+    });
+
+    test('shows the links only when there are 2 categories or more', () => {
+        expect(showCategoryNav([])).toBe(false);
+        expect(showCategoryNav(['basics'])).toBe(false);
+        expect(showCategoryNav(['basics', 'hardware'])).toBe(true);
+    });
+});
+
+describe('currentCategory (#3286)', () => {
+    const sections = [
+        { category: 'basics', top: -500 },
+        { category: 'sound-and-shapes', top: -20 },
+        { category: 'apps-and-games', top: 300 },
+        { category: 'hardware', top: 900 },
+    ];
+
+    test('is the last category whose heading reached the top of the list', () => {
+        expect(currentCategory(sections)).toBe('sound-and-shapes');
+        expect(currentCategory(sections.map((s, i) => ({ ...s, top: i * 400 })))).toBe('basics');
+        // 見出しが上の近く（CATEGORY_NAV_SPY_OFFSET 未満）まで来たら、そのカテゴリ
+        const near = sections.map((s) => (s.category === 'apps-and-games' ? { ...s, top: 30 } : s));
+        expect(CATEGORY_NAV_SPY_OFFSET).toBe(40);
+        expect(currentCategory(near)).toBe('apps-and-games');
+    });
+
+    test('is the first category before scrolling, and the last one at the bottom of the list', () => {
+        expect(currentCategory(sections.map((s, i) => ({ ...s, top: 10 + i * 400 })))).toBe('basics');
+        expect(currentCategory(sections, { atBottom: true })).toBe('hardware');
+        expect(currentCategory([])).toBe(null);
     });
 });
 
@@ -143,16 +174,18 @@ describe('groupStatusesByCategory (#2792)', () => {
         ]);
     });
 
-    test('the real courses: きほん, 音と図形, アプリ・ゲーム, ハードウェア', () => {
-        const statuses = filterCourseStatuses(COURSES, emptyProgress(), '', nameOf);
+    test('the real courses: きほん, 音と図形, アプリ・ゲーム, ハードウェア, from the lower grades (#3286)', () => {
+        const statuses = filterCourseStatuses(sortCoursesByCategory(COURSES), emptyProgress(), '', nameOf);
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
             { category: 'basics', courses: ['kyou-kara-programmer'] },
             { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },
             {
                 category: 'apps-and-games',
-                courses: ['chat-wo-tsukurou', 'chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou'],
+                // 小 4 → 小 5〜6 → 中 2
+                courses: ['chihou-quiz-wo-tsukurou', 'catch-game-wo-tsukurou', 'chat-wo-tsukurou'],
             },
-            { category: 'hardware', courses: ['jidou-sensor-motor', 'manpokei-wo-tsukurou'] },
+            // 小 6 → 中 3
+            { category: 'hardware', courses: ['manpokei-wo-tsukurou', 'jidou-sensor-motor'] },
         ]);
     });
 });
@@ -171,5 +204,36 @@ describe('sortCoursesByCategory (#2792)', () => {
         ];
         expect(sortCoursesByCategory(courses).map((c) => c.id)).toEqual(['basic', 'app1', 'app2', 'hw', 'plain']);
         expect(courses.map((c) => c.id)).toEqual(['plain', 'hw', 'app1', 'basic', 'app2']);
+    });
+
+    test('in a category, puts the courses from the lower grade (the first grade of the audience) (#3286)', () => {
+        const withGrades = (id, category, grades) =>
+            defineCourse({
+                id,
+                language: LANGUAGES.BLOCKS,
+                lessons: [makeLesson(`${id}-l1`, [`${id}-a`])],
+                category,
+                audience: { grades, subject: 'general' },
+            });
+        const courses = [
+            withGrades('jhs2', COURSE_CATEGORIES.APPS_AND_GAMES, [8, 8]),
+            withGrades('hw9', COURSE_CATEGORIES.HARDWARE, [9, 9]),
+            withGrades('es4', COURSE_CATEGORIES.APPS_AND_GAMES, [4, 4]),
+            withGrades('es5a', COURSE_CATEGORIES.APPS_AND_GAMES, [5, 6]),
+            withGrades('hw6', COURSE_CATEGORIES.HARDWARE, [6, 6]),
+            withGrades('es5b', COURSE_CATEGORIES.APPS_AND_GAMES, [5, 5]),
+            // 対象の無いコースは、そのカテゴリの最後
+            withCategory('none', COURSE_CATEGORIES.APPS_AND_GAMES),
+        ];
+        // 同じ学年（es5a と es5b）はもとの並びのまま
+        expect(sortCoursesByCategory(courses).map((c) => c.id)).toEqual([
+            'es4',
+            'es5a',
+            'es5b',
+            'jhs2',
+            'none',
+            'hw6',
+            'hw9',
+        ]);
     });
 });

@@ -63,25 +63,56 @@
     white-space: nowrap;
 }
 
-/* コースのボタン（コースが 4 つを超えたとき）。2 段目、押すとそのコースまでスクロール */
-.course-nav {
+/*
+    ジャンル（カテゴリ）へのリンクの段（#3286・同意したモックアップの「色の点＋文字」）。2 段目、押すとそのジャンルまで
+    スクロール。点線の枠は付けない（進み具合は各コースにあるので、リンクには要らない）。4 つなので折り返して全部見せる。
+    いま見ているジャンルは白い地＋ジャンルの色の 2px の輪。色は style の --genre-color（ブロックのなかまの色）
+*/
+.category-nav {
     display: flex;
     flex-shrink: 0;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    /*
-        ボタンの幅の合計でモーダルを広げない。モーダルの箱は横並びの flex の子で min-width: auto なので、
-        これが無いとコースが増えたときにレッスン表全体が画面より広くなる。はみ出す分はこの段の中で横にスクロールする
-    */
-    contain: inline-size;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.5rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid $ui-black-transparent;
 }
 
-.course-nav-button {
+.category-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: 1rem;
     background: transparent;
-    border: 2px dashed $looks-secondary;
-    color: $looks-secondary;
+    color: $text-primary;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.category-nav-link:hover {
+    background-color: $ui-white;
+}
+
+.category-nav-link:focus-visible {
+    outline: 2px solid $looks-secondary;
+    outline-offset: 2px;
+}
+
+.category-nav-link-current {
+    background-color: $ui-white;
+    box-shadow: inset 0 0 0 2px var(--genre-color, $looks-secondary);
+}
+
+.category-nav-dot {
+    flex-shrink: 0;
+    width: 0.6875rem;
+    height: 0.6875rem;
+    border-radius: 50%;
+    background-color: var(--genre-color, $looks-secondary);
 }
 
 .content {
@@ -111,6 +142,9 @@
 }
 
 .category-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin-bottom: 0.75rem;
     padding-bottom: 0.125rem;
     border-bottom: 1px solid $color-border;
@@ -118,6 +152,36 @@
     font-size: 0.85rem;
     font-weight: bold;
     letter-spacing: 0.06em;
+}
+
+/* 見出しの左の色の四角（ジャンルの色）。色の無いカテゴリでは出さない */
+.category-swatch {
+    display: none;
+    flex-shrink: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 3px;
+    background-color: var(--genre-color);
+}
+
+/*
+    ジャンルの色（#3286・同意したモックアップの「B: ジャンル全体に薄い地」・濃さ 12%）。ジャンルのまとまり全体に
+    ジャンルの色を 12% 混ぜた地を敷き、見出しの文字と下の線もジャンルの色に寄せる。color-mix が無いブラウザでは
+    地はそのまま（見出しの四角でジャンルが分かる）。間は 2rem のまま
+*/
+.category-genre {
+    padding: 0.5rem 0.75rem 0.25rem;
+    border-radius: 0.625rem;
+    background-color: color-mix(in srgb, var(--genre-color) 12%, $ui-secondary);
+}
+
+.category-genre .category-heading {
+    border-bottom-color: color-mix(in srgb, var(--genre-color) 45%, transparent);
+    color: color-mix(in srgb, var(--genre-color) 65%, #3a3f52);
+}
+
+.category-genre .category-swatch {
+    display: block;
 }
 
 /* コース名の横の「教科・学年」の小さな印（#2792）。白地の丸い枠に、薄い文字色の小さな字 */
@@ -378,9 +442,13 @@
 /*
     チャレンジ = カード。1300×600 の授業のパソコンで 4 列、SP 縦（375px）で 2 列。
 */
+/*
+    カードは画面の幅に合わせて折り返す（#3286・同意したモックアップの値 240px）。列の数は幅で決まり、はみ出さない。
+    min() は、枠が 240px より狭いときに 1 列で枠に収めるため
+*/
 .cards {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
     gap: 0.75rem;
     margin: 0;
     padding: 0;
@@ -543,14 +611,7 @@
     font-size: 0.8125rem;
 }
 
-/* パソコンの幅が狭いとき・SP 横は 3 列 */
-@media (max-width: 860px) {
-    .cards {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-/* SP 縦は 2 列。帯は詰める */
+/* SP 縦。帯とジャンルの地を詰める */
 @media (max-width: 560px) {
     .filter-bar {
         padding: 0.625rem 0.5rem;
@@ -571,9 +632,18 @@
         font-size: 1.25rem;
     }
 
+    /* SP は 150px を目安に折り返す（縦の 375px で 2 列。同意したモックアップのスマホの値） */
     .cards {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(9.375rem, 100%), 1fr));
         gap: 0.5rem;
+    }
+
+    .category-nav {
+        padding: 0.375rem 0.5rem;
+    }
+
+    .category-genre {
+        padding: 0.375rem 0.5rem 0.125rem;
     }
 }
 

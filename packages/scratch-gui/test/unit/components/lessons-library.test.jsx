@@ -74,18 +74,27 @@ describe('LessonsLibrary', () => {
         // Ruby・日本語のボタンは、コースができたら出す
         expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
-        // コースが 4 つを超えたら（いまは 6 つ）、コースのボタンを出す。並びはカテゴリの順
+        // 上の段はコースのボタンではなく、ジャンル（カテゴリ）へのリンク（#3286）。点線のコースのボタンは無い
+        expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();
         expect(
-            getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
+            getAllByTestId(/^lessons-library-category-nav-/).map((el) =>
+                el.dataset.testid.replace(/^lessons-library-category-nav-/, ''),
+            ),
+        ).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
+        // コースは、ジャンルの中で学年の低い順（#3286）
+        expect(
+            getAllByTestId(/^lessons-library-course-[a-z-]+$/)
+                .filter((el) => el.tagName === 'SECTION')
+                .map((el) => el.dataset.testid.replace(/^lessons-library-course-/, '')),
         ).toEqual([
             'kyou-kara-programmer',
             'rizumu-wo-tsukurou',
             'seitakakkei-wo-kakou',
-            'chat-wo-tsukurou',
             'chihou-quiz-wo-tsukurou',
             'catch-game-wo-tsukurou',
-            'jidou-sensor-motor',
+            'chat-wo-tsukurou',
             'manpokei-wo-tsukurou',
+            'jidou-sensor-motor',
         ]);
     });
 
@@ -301,25 +310,71 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-lesson-blocks-l3')).toBeInTheDocument();
     });
 
-    test('shows course buttons when there are more than 4 courses, and they scroll to the course', () => {
+    test('the genre links scroll to the genre and mark it as the one being looked at (#3286)', () => {
         const scrollIntoView = jest.fn();
         window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
         try {
-            const courses = Array.from({ length: 5 }, (_, i) =>
-                defineCourse({
-                    id: `c${i}`,
-                    language: LANGUAGES.BLOCKS,
-                    lessons: [defineLesson({ id: `c${i}-l1`, challenges: [{ id: `c${i}-a` }] })],
-                }),
-            );
-            const { getByTestId } = renderLibrary({ courses });
-            expect(getByTestId('lessons-library-course-nav')).toBeInTheDocument();
-            fireEvent.click(getByTestId('lessons-library-course-nav-c3'));
+            const { getByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+            const nav = getByTestId('lessons-library-category-nav');
+            expect(nav).toHaveAttribute('aria-label', 'ジャンル');
+            const link = (category) => getByTestId(`lessons-library-category-nav-${category}`);
+            expect(link('basics')).toHaveTextContent('きほん');
+            expect(link('hardware')).toHaveTextContent('ハードウェア');
+            // はじめは最初のジャンルを見ている
+            expect(link('basics')).toHaveAttribute('aria-current', 'true');
+            expect(link('hardware')).not.toHaveAttribute('aria-current');
+            fireEvent.click(link('hardware'));
             expect(scrollIntoView).toHaveBeenCalledTimes(1);
-            expect(scrollIntoView.mock.instances[0]).toBe(getByTestId('lessons-library-course-c3'));
+            expect(scrollIntoView.mock.instances[0]).toBe(getByTestId('lessons-library-category-hardware'));
+            expect(link('hardware')).toHaveAttribute('aria-current', 'true');
+            expect(link('basics')).not.toHaveAttribute('aria-current');
         } finally {
             delete window.HTMLElement.prototype.scrollIntoView;
         }
+    });
+
+    test('each genre has the color of a block category, on the link and on the genre (#3286)', () => {
+        const { getByTestId } = renderLibrary();
+        const expected = {
+            basics: '#4C97FF',
+            'sound-and-shapes': '#CF63CF',
+            'apps-and-games': '#FFBF00',
+            hardware: '#0FBD8C',
+        };
+        Object.entries(expected).forEach(([category, color]) => {
+            // 色はいまの色のモードのブロックの色（既定の拡張の緑は '#0fBD8C' と書かれているので大文字にそろえて比べる）
+            expect(getByTestId(`lessons-library-category-${category}`).dataset.genreColor.toUpperCase()).toBe(color);
+            expect(getByTestId(`lessons-library-category-nav-${category}`).dataset.genreColor.toUpperCase()).toBe(
+                color,
+            );
+        });
+    });
+
+    test('no genre links when there is only one genre, or in the assignment-only table', () => {
+        const course = (id, category) =>
+            defineCourse({
+                id,
+                language: LANGUAGES.BLOCKS,
+                category,
+                lessons: [defineLesson({ id: `${id}-l1`, challenges: [{ id: `${id}-a` }] })],
+            });
+        const single = renderLibrary({
+            courses: [course('a', COURSE_CATEGORIES.BASICS), course('b', COURSE_CATEGORIES.BASICS)],
+        });
+        expect(single.queryByTestId('lessons-library-category-nav')).not.toBeInTheDocument();
+        single.unmount();
+        const assignment = renderLibrary({ assignmentChallengeIds: ['blocks-l1-repeat'] });
+        expect(assignment.queryByTestId('lessons-library-category-nav')).not.toBeInTheDocument();
+    });
+
+    test('searching leaves out the links of the genres hidden by the search', () => {
+        const { queryAllByTestId, getByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+        typeSearch(getByTestId, 'LED');
+        expect(
+            queryAllByTestId(/^lessons-library-category-nav-/).map((el) =>
+                el.dataset.testid.replace(/^lessons-library-category-nav-/, ''),
+            ),
+        ).not.toContain('basics');
     });
 
     test('shows the category headings between the courses, and the subject and grade next to the course name', () => {
@@ -370,7 +425,7 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-course-audience')).toHaveTextContent('All subjects · Grade 3+');
     });
 
-    test('the course buttons follow the order of the category headings', () => {
+    test('the courses follow the order of the category headings', () => {
         const categories = [
             COURSE_CATEGORIES.HARDWARE,
             COURSE_CATEGORIES.BASICS,
@@ -387,13 +442,18 @@ describe('LessonsLibrary', () => {
             }),
         );
         const { getAllByTestId } = renderLibrary({ courses });
-        const order = ['c1', 'c3', 'c4', 'c2', 'c0'];
+        expect(getAllByTestId(/^lessons-library-course-c\d$/).map((el) => el.dataset.testid.slice(-2))).toEqual([
+            'c1',
+            'c3',
+            'c4',
+            'c2',
+            'c0',
+        ]);
         expect(
-            getAllByTestId(/^lessons-library-course-nav-/).map((el) => el.dataset.testid.replace(/^.*-nav-/, '')),
-        ).toEqual(order);
-        expect(getAllByTestId(/^lessons-library-course-c\d$/).map((el) => el.dataset.testid.slice(-2))).toEqual(
-            order,
-        );
+            getAllByTestId(/^lessons-library-category-nav-/).map((el) =>
+                el.dataset.testid.replace(/^lessons-library-category-nav-/, ''),
+            ),
+        ).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
     });
 
     test('a course without a category or an audience has no heading and no mark', () => {

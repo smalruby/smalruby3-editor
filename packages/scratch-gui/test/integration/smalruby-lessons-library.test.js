@@ -174,27 +174,60 @@ describe('Smalruby Lessons Library', () => {
         expect(await countByTestId(driver, 'lessons-library-card-art')).toBe(0);
     });
 
-    test('the row of course buttons scrolls sideways and does not widen the library past the window', async () => {
+    test('the genre links fit in one row at 1300x600 and the cards wrap at 800x600 (#3286)', async () => {
         await driver.manage().window().setRect({ width: 1300, height: 600 });
         await loadUri(`${uri}?no_beforeunload=1`);
         await waitForLoadingFinished();
         await clickByTestId(driver, 'menu-bar-lessons');
-        await findByXpath(byTestId('lessons-library-course-nav'));
+        await findByXpath(byTestId('lessons-library-category-nav'));
         await driver.sleep(300);
 
-        // コースが増えてボタンが 1 行に収まらなくても、レッスン表は画面の幅のまま。段の中だけ横にスクロールする
-        const widths = await driver.executeScript(
-            `const nav = document.querySelector('[data-testid="lessons-library-course-nav"]');
+        // 上の段はジャンルへのリンクだけ（点線のコースのボタンは無い）。全部が画面の中に見える
+        const nav = await driver.executeScript(
+            `const nav = document.querySelector('[data-testid="lessons-library-category-nav"]');
+            const links = Array.from(nav.querySelectorAll('[data-testid^="lessons-library-category-nav-"]'));
             return {
                 innerWidth: window.innerWidth,
-                library: document.querySelector('[data-testid="lessons-library"]').getBoundingClientRect().width,
-                navClient: nav.clientWidth,
-                navScroll: nav.scrollWidth,
+                courseNav: Boolean(document.querySelector('[data-testid="lessons-library-course-nav"]')),
+                links: links.map((el) => el.dataset.testid.replace('lessons-library-category-nav-', '')),
+                maxRight: Math.max(...links.map((el) => el.getBoundingClientRect().right)),
+                dashed: links.filter((el) => getComputedStyle(el).borderStyle === 'dashed').length,
+                scroll: nav.scrollWidth - nav.clientWidth,
             };`,
         );
-        expect(widths.library).toBeLessThanOrEqual(widths.innerWidth);
-        expect(widths.navClient).toBeLessThanOrEqual(widths.innerWidth);
-        expect(widths.navScroll).toBeGreaterThan(widths.navClient);
+        expect(nav.courseNav).toBe(false);
+        expect(nav.links).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
+        expect(nav.maxRight).toBeLessThanOrEqual(nav.innerWidth);
+        expect(nav.dashed).toBe(0);
+        expect(nav.scroll).toBeLessThanOrEqual(0);
+
+        // ジャンルのリンクを押すと、そのジャンルに印が付く
+        await clickByTestId(driver, 'lessons-library-category-nav-hardware');
+        await driver.sleep(300);
+        expect(
+            await driver.executeScript(
+                `return document.querySelector('[data-testid="lessons-library-category-nav-hardware"]')
+                    .getAttribute('aria-current')`,
+            ),
+        ).toBe('true');
+
+        // 800x600 でも、開いたレッスンのカードは画面の中で折り返す（はみ出さない）
+        await driver.manage().window().setRect({ width: 800, height: 600 });
+        await driver.sleep(500);
+        const cards = await driver.executeScript(
+            `const cards = Array.from(document.querySelectorAll('[data-testid^="lessons-library-challenge-blocks-"]'))
+                .filter((el) => el.offsetParent !== null);
+            return {
+                innerWidth: window.innerWidth,
+                count: cards.length,
+                maxRight: Math.max(...cards.map((el) => el.getBoundingClientRect().right)),
+                library: document.querySelector('[data-testid="lessons-library"]').getBoundingClientRect().width,
+            };`,
+        );
+        expect(cards.count).toBeGreaterThan(0);
+        expect(cards.maxRight).toBeLessThanOrEqual(cards.innerWidth);
+        expect(cards.library).toBeLessThanOrEqual(cards.innerWidth);
+        await driver.manage().window().setRect({ width: 1300, height: 600 });
     });
 
     test('?locale=ja-Hira opens the library in hiragana', async () => {
