@@ -561,7 +561,6 @@ function boardNow(n, mode) {
     return o.status ? { kind: 'status', text: o.status } : none;
 }
 
-/** 「いま」の列の中身の切りかえ（#2934）。先頭が既定 */
 /**
  * Issues の表で、行を「AI が動いている」と目立たせるか（#3263）。
  * 点の色が AI（In Progress）でも、worker が実際に走っていなければ目立たせない（待っている行と分けるため）。
@@ -574,16 +573,36 @@ function boardNow(n, mode) {
 function boardRowRunning(semKey, run) {
     return semKey === 'ai' && Boolean(run);
 }
+
+/**
+ * 動いている行の光の流れ（#3263）を、表を描き直しても途中から続けるための animation-delay（負の ms）。
+ * 表は 5 秒ごとに innerHTML で作り直すので、そのままでは光が毎回左端へ跳んで戻る。
+ * 壁の時計で位相を決めると、描き直しの前後でも、ほかの動いている行とも、光の位置がそろう。
+ * 1 回の長さは CSS と同じ `--ap-motion-sweep` × 1.5。読めないときは 0（最初から流す）。
+ * ブラウザへ埋め込むので、ほかの関数を参照しない。
+ * @param {number} nowMs いまの時刻（ms epoch）
+ * @param {string} sweepToken `--ap-motion-sweep` の値（例: "3s" / "3000ms"）
+ * @returns {number} animation-delay に使う ms（0 以下）
+ */
+function boardSweepDelay(nowMs, sweepToken) {
+    const m = /^\s*([0-9.]+)\s*(ms|s)\s*$/.exec(String(sweepToken == null ? '' : sweepToken));
+    const unit = m ? Number(m[1]) * (m[2] === 's' ? 1000 : 1) : NaN;
+    const period = Math.round(unit * 1.5);
+    if (!(period > 0) || !Number.isFinite(Number(nowMs))) return 0;
+    return -(Math.floor(Number(nowMs)) % period);
+}
+
+/** 「いま」の列の中身の切りかえ（#2934）。先頭が既定 */
 const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時刻'], ['wait', '人間待ち']];
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardSweepDelay,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, NOW_MODES,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

@@ -444,7 +444,8 @@ ${TOKEN_META_EMPTY}
      光は行（tr）の背景に流し、セルは透かす。⋯ の固定の列は下が透けないよう、同じ地を塗る */
   #board tr.kid.ai-run { background-color: var(--ap-ai-row);
     background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--ap-ai) 18%, transparent) 50%, transparent 100%);
-    background-size: 40% 100%; background-repeat: no-repeat; animation: aiSweep calc(var(--ap-motion-sweep) * 1.5) linear infinite; }
+    background-size: 40% 100%; background-repeat: no-repeat; animation: aiSweep calc(var(--ap-motion-sweep) * 1.5) linear infinite;
+    animation-delay: var(--sweep-delay, 0ms); }
   #board tr.kid.ai-run > td { background: transparent; }
   #board tr.kid.ai-run:hover > td { background: var(--ap-tint-1); }
   #board tr.kid.ai-run > td.mcell { background: var(--ap-ai-row); }
@@ -2084,6 +2085,9 @@ function renderBoard(d) {
     || '<tr><td colspan="6" class="muted">' + (boardFilter === 'later'
       ? '（あとでやる の Issue はありません。行の ⋯ の「💤 あとで」で移せます）'
       : '（表示する Issue はありません）') + '</td></tr>';
+  // 動いている行の光は、描き直し（5 秒ごと）のたびに左端へ跳ばないよう、時計に合わせて途中から流す（#3263）
+  const sweepDelay = boardSweepDelay(Date.now(), getComputedStyle(document.documentElement).getPropertyValue('--ap-motion-sweep'));
+  document.querySelectorAll('#rows tr.ai-run').forEach((tr) => tr.style.setProperty('--sweep-delay', sweepDelay + 'ms'));
   const groups = d.epicGroups || [];
   const solos = groups.filter((g) => g.solo);
   const soloN = solos.reduce((n, g) => n + (g.items || []).length, 0);
