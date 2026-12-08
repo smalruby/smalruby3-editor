@@ -355,6 +355,55 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(shared.handleReportShared).toHaveBeenCalledWith('s1', '理由');
     });
 
+    test('a failed report is shown in the dialog above its buttons, and the reason stays (#3277)', () => {
+        const shared = sharedState({ sharedDetail: detail() });
+        const { rerender } = renderCatalog(shared);
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        fireEvent.change(byTestId('shared-report-reason'), { target: { value: '不適切な内容' } });
+        fireEvent.click(byTestId('shared-report-submit'));
+        rerender(
+            <IntlProvider locale="en">
+                <SharedAssignmentCatalog
+                    group={group}
+                    isLoading={false}
+                    shared={{ ...shared, reportError: 'Could not connect to the server.' }}
+                />
+            </IntlProvider>,
+        );
+        const dialog = byTestId('shared-report-form');
+        const error = dialog.querySelector('[data-testid="classroom-error"]');
+        expect(error).not.toBeNull();
+        expect(error.textContent).toContain('Could not connect to the server.');
+        expect(error.closest('[role="alert"]')).not.toBeNull();
+        // The failure sits before the buttons, so the teacher reads it before sending again.
+        expect(error.compareDocumentPosition(byTestId('shared-report-submit')) & Node.DOCUMENT_POSITION_FOLLOWING)
+            .toBeTruthy();
+        expect(byTestId('shared-report-reason').value).toBe('不適切な内容');
+        expect(byTestId('shared-report-submit')).not.toBeDisabled();
+        fireEvent.click(byTestId('shared-report-submit'));
+        expect(shared.handleReportShared).toHaveBeenCalledTimes(2);
+    });
+
+    test('the report dialog has no alert while nothing has failed (#3277)', () => {
+        renderCatalog(sharedState({ sharedDetail: detail() }));
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        const dialog = byTestId('shared-report-form');
+        expect(dialog.querySelector('[role="alert"]')).toBeNull();
+        expect(dialog.querySelector('[data-testid="classroom-error"]')).toBeNull();
+    });
+
+    test('opening and cancelling the report dialog forget an earlier failure (#3277)', () => {
+        const handleClearReportError = jest.fn();
+        renderCatalog(sharedState({ sharedDetail: detail(), handleClearReportError }));
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        expect(handleClearReportError).toHaveBeenCalledTimes(1);
+        fireEvent.click(byTestId('shared-report-cancel'));
+        expect(handleClearReportError).toHaveBeenCalledTimes(2);
+    });
+
     test('the report dialog closes with Cancel', () => {
         renderCatalog(sharedState({ sharedDetail: detail() }));
         openMoreMenu();

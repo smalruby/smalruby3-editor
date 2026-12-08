@@ -69,6 +69,9 @@ const useSharedAssignments = ({
     const [sharedDetail, setSharedDetail] = useState(null);
     const [lastImported, setLastImported] = useState(null);
     const [reportSent, setReportSent] = useState(false);
+    // A failed report is shown in the report dialog, which stays open with the reason (#3277),
+    // not at the top of the screen behind the dialog's backdrop.
+    const [reportError, setReportError] = useState(null);
     // 限定公開 → 全体公開に広げる (#1110)。broadenTarget は自分の限定公開
     // 項目の detail で、これが立っている間はカタログ内に公開フォームを出す。
     const [broadenTarget, setBroadenTarget] = useState(null);
@@ -271,6 +274,7 @@ const useSharedAssignments = ({
             clearError();
             setCatalogLoading(true);
             setReportSent(false);
+            setReportError(null);
             try {
                 setSharedDetail(await classroomAPI.getSharedAssignment(idToken, sharedId));
             } catch (err) {
@@ -386,6 +390,7 @@ const useSharedAssignments = ({
     const handleReportShared = useCallback(
         async (sharedId, reason) => {
             clearError();
+            setReportError(null);
             setCatalogLoading(true);
             try {
                 await classroomAPI.reportSharedAssignment(idToken, sharedId, reason);
@@ -394,14 +399,15 @@ const useSharedAssignments = ({
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
-                    showError(translateError(intl, err));
+                    setReportError(translateError(intl, err));
                 }
             } finally {
                 setCatalogLoading(false);
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl],
+        [idToken, clearError, handleTeacher401, intl],
     );
+    const handleClearReportError = useCallback(() => setReportError(null), []);
 
     // The result toasts (#3011) call these when they go away (time, ✕ or the button).
     const handleDismissImported = useCallback(() => setLastImported(null), []);
@@ -420,6 +426,7 @@ const useSharedAssignments = ({
         setSharedDetail(null);
         setLastImported(null);
         setReportSent(false);
+        setReportError(null);
         setBroadenTarget(null);
         setBroadenDone(false);
         setOwnAuthorEntry(null);
@@ -450,6 +457,8 @@ const useSharedAssignments = ({
         lastImported,
         handleDismissImported,
         reportSent,
+        reportError,
+        handleClearReportError,
         handleOpenCatalog,
         handleOpenCatalogMine,
         handleCloseCatalog,
