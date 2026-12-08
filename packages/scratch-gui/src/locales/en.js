@@ -88,6 +88,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'The program is too large around here.',
     'gui.studuinoWrite.notice.tooManyVariables': 'With this variable, there are more than {limit} variables.',
     'gui.studuinoWrite.notice.unsupportedBlock': 'This block can not be used in the Studuino mode.',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'Here a block definition calls itself. Studuino can not use a block definition that calls itself.',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'With this block, there are more than {limit} block definitions.',
+    'gui.studuinoWrite.notice.tooManyArguments': 'This block definition has more than {limit} inputs.',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'Block definitions call each other too deeply from here. Studuino can go up to {limit} levels.',
     'gui.studuinoWrite.notice.label.stop': 'Fix',
     'gui.studuinoWrite.notice.label.warning': 'Note',
     'gui.studuinoWrite.notice.label.info': 'Used',
@@ -1276,6 +1282,10 @@ export default {
         '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\nIn Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '"{ SOURCE }": a string is given to an argument of "{ NAME }".\nIn Studuino mode, give only numbers and true / false to the arguments of a block definition.',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':

@@ -74,6 +74,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムが大きすぎます。',
     'gui.studuinoWrite.notice.tooManyVariables': 'この変数で、{limit} 個をこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックは Studuino モードでは使えません。',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'ここで、ブロック定義が自分を呼んでいます。Studuino では、自分を呼ぶブロック定義は使えません。',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'このブロックで、ブロック定義が {limit} 個をこえました。',
+    'gui.studuinoWrite.notice.tooManyArguments': 'このブロック定義は、引数が {limit} 個より多いです。',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'ここから、ブロック定義がブロック定義を呼ぶ段が深すぎます。Studuino では {limit} 段までです。',
     'gui.studuinoWrite.notice.label.stop': '直す',
     'gui.studuinoWrite.notice.label.warning': '注意',
     'gui.studuinoWrite.notice.label.info': '動く',
@@ -1629,6 +1635,10 @@ export default {
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nstuduino do ... end で宣言した部品を使ってください（例: studuino.dc_motor(:M1).forward）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '「{ SOURCE }」: 「{ NAME }」が自分を呼んでいます（ほかのブロック定義を通して呼ぶときも同じです）。\nStuduino モードでは、ブロック定義から自分を呼ぶことはできません（基板のメモリが足りなくなるため）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '「{ SOURCE }」: 「{ NAME }」の引数に文字が入っています。\nStuduino モードでは、ブロック定義の引数には数か、真偽（true / false）だけを入れてください。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` が足りません。\n`]` を追加して配列を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` が足りません。\n`}` を追加してハッシュを閉じてください。',

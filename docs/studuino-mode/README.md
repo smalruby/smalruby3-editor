@@ -381,11 +381,13 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 | 演算 | `operator_add` / `operator_subtract` / `operator_multiply` / `operator_divide` / `operator_random` / `operator_gt` / `operator_lt` / `operator_equals` / `operator_and` / `operator_or` / `operator_not` / `operator_mod` / `operator_round` |
 | 調べる | `sensing_timer` / `sensing_resettimer` |
 | 変数 | `data_setvariableto` / `data_changevariableby` / `data_variable`（**数値だけ**） |
+| ブロック定義 | `procedures_definition` / `procedures_prototype` / `procedures_call` / `argument_reporter_string_number` / `argument_reporter_boolean`（引数は数と真偽だけ・再帰は使えない。下の「ブロック定義を使う」） |
 
 - この一覧の正は `packages/scratch-gui/src/lib/studuino-mode.js` の `STUDUINO_ALLOWED_BLOCKS`
   （パレットの絞り込みも、使えないブロックの印も、この一覧を使う。部品のブロックはここに足す）。
 - パレット: 上のカテゴリだけを出す。「変数」は「変数を作る」と数値の変数のブロック（表示・非表示は出さない）だけ、
-  リスト・「ブロック定義」・拡張機能のカテゴリ（アーテックロボを含む）は出さない。いまのアーテックロボのブロック
+  「ブロック定義」は「ブロックを作る」と呼び出しのブロックを出す（「ブロックを作る」の画面は Scratch のものをそのまま使う）。
+  リスト・拡張機能のカテゴリ（アーテックロボを含む）は出さない。いまのアーテックロボのブロック
   （ポートが決まっている通常モードのもの）は書きこみでは使わないので出さない。部品のブロックができたら、
   アーテックロボのカテゴリに部品のブロックだけを出す。
 - パレットの絞り込みは日本語モード・レッスンのチャレンジより優先する（作品で使えるのがこのブロックだけのため）。
@@ -398,8 +400,31 @@ opcode は拡張機能 `smalrubotS1` のブロック（実行時は `smalrubotS1
 - **リスト**（数値のリスト。大きさの上限つき）と **「ブロックを作る」**（定義と呼び出し）。
 - 第 1 弾に入れない理由: C++ にしたときの配列の大きさ・引数の型・再帰の扱いが重く、構文木と Lambda の検査も増える。
 - 構文木のスキーマは、第 2 弾で `lists` / `functions` を足せる形にしておく（下の「構文木」）。
-- 「ブロックを作る」は、Lambda が `functions` と `call` を受け付ける（下の「ブロック定義」）。
-  ブラウザは、まだ定義と呼び出しを構文木に入れない。
+- 「ブロックを作る」は使えるようにした（Lambda は `functions` と `call` を受け付け、ブラウザは定義と呼び出しを構文木に入れる。
+  下の「ブロック定義を使う」と「ブロック定義」）。リストは、まだ使えない。
+
+### ブロック定義を使う（#3162）
+
+「前に進む」「後ろに進む」「スピンする（秒）」のように、いくつかのブロックを 1 つにまとめられる。
+
+![「前に進む」「後ろに進む」「スピンする（秒）」をブロック定義で作り、旗の下から呼んでいるところ（1300×600）](screenshots/0801-procedures-blocks-1300x600.png)
+
+- パレットの「ブロック定義」の［ブロックを作る］で作る。ラベル（文字）は自由に入れてよい。
+- **引数は「数か文字」と「真偽」**。「数か文字」の引数に入れられるのは数だけで、文字を入れると使えないブロックの印が付く
+  （`string_value`。「数を入れるところに文字が入っています」）。
+- **自分を呼ぶ定義（再帰）は使えない**。自分を呼ぶ・ほかの定義を通して自分に戻る呼び出しに印が付く（`recursive_call`）。
+  書きこむときは、書きこみのモーダルの一覧に「直す」として出る。押すと、自分を呼んでいるブロックへ移る。
+
+  ![「前に進む」の中で「前に進む」を呼んだときの一覧（1366×900）](screenshots/0803-write-notice-recursive-call-1366x900.png)
+
+  ![一覧の項目を押して、自分を呼んでいるブロックへ移ったところ（1366×900）](screenshots/0804-write-notice-recursive-call-jump-1366x900.png)
+- 旗の下から（定義を通して）呼ばれる定義だけを書きこむ。呼ばれない定義は、ほかのスクリプトと同じくコメントの扱い
+  （検査しない・印を付けない）。定義の無い呼び出しは、Scratch と同じく何もしない。定義の外に置いた引数のブロックは 0 と偽。
+- 上限: 定義の数 32・1 つの定義の引数 8・呼び出しの深さ 8（定義から定義を呼ぶ段の数）。こえたら `too_large` の印
+  （`too_many_functions` は 33 個目を呼ぶブロック、`too_many_arguments` と `too_deep_calls` は定義のブロック）。
+- 「画面を再描画せずに実行する」は見ない（基板には画面が無い）。
+- Ruby では `def` と呼び出しで書く（下の「Ruby」の「ブロック定義」。「前に進む」「後ろに進む」「スピンする」の例もそこ）。
+  再帰と文字の引数は、Ruby → ブロックの変換のエラーになる。
 
 ## ポートの設定（入出力の設定・S2）
 
@@ -598,7 +623,10 @@ Studuino モードでも Ruby で書ける。ポートの設定は、ステー�
 
 ### 例
 
+ポートの設定は、**ステージ**の Ruby に書く（ブロックの「入出力の設定」で決めてもよい）。
+
 ```ruby
+# ステージ
 studuino do
   servo_motor :D9
   dc_motor :M1
@@ -607,7 +635,12 @@ studuino do
   touch_sensor :A2
   light_sensor :A6
 end
+```
 
+部品を動かすプログラムは、スプライトの Ruby に書く。
+
+```ruby
+# スプライト
 when_flag_clicked do
   loop do
     if studuino.light_sensor < 300
@@ -651,6 +684,63 @@ end
 - ふりがなは書いたとおり: `studuino.light_sensor` の上に「光センサー」、`studuino.led(:A0)` の上に「LED(A0)」。
   `studuino.move_reserved_servo_motors` には「予約したサーボモーターを動かす」。補完（スニペット）は第 1 弾では足さない。
 
+### ブロック定義（`def`・#3162）
+
+ブロック定義は、いまの Ruby（v2）の `def` と呼び出しの形をそのまま使う（Studuino モードのための新しい書き方は作らない）。
+ブロック → Ruby → ブロックの行き来で、定義・引数（数か文字・真偽）・呼び出しは変わらない。
+
+ポートの設定は、上の「例」と同じく**ステージ**に書く（入出力の設定で M1 と M2 に DC モーターを選んでもよい）。
+
+```ruby
+# ステージ
+studuino do
+  dc_motor :M1
+  dc_motor :M2
+end
+```
+
+```ruby
+# スプライト
+def 前に進む
+  studuino.dc_motor(:M1).forward
+  studuino.dc_motor(:M2).forward
+end
+
+def 後ろに進む
+  studuino.dc_motor(:M1).backward
+  studuino.dc_motor(:M2).backward
+end
+
+def スピンする(秒)
+  studuino.dc_motor(:M1).forward
+  studuino.dc_motor(:M2).backward
+  sleep(秒)
+  studuino.dc_motor(:M1).brake
+  studuino.dc_motor(:M2).brake
+end
+
+when_flag_clicked do
+  前に進む
+  sleep(1)
+  後ろに進む
+  sleep(1)
+  スピンする(2)
+end
+```
+
+![スプライトの Ruby（Ruby の表示・1300×900）](screenshots/0802-procedures-ruby-1300x900.png)
+
+- 真偽の引数は、ほかの Ruby と同じく `if 光る` のように条件に使うと真偽の引数になる（`光って進む(0.5, true)`）。
+- 「画面を再描画せずに実行する」（`without_screen_refresh def ...`）も書けるが、基板では意味が無い（同じ C++ になる）。
+- **基板に書きこめない形は、Studuino モードの Ruby → ブロックの変換のエラーにする**:
+  - 自分を呼ぶ定義（再帰）。ほかの定義を通して自分に戻るときも同じ。エラーの場所は、輪を閉じる呼び出しの行。
+  - 引数に文字を入れた呼び出し（`スピンする("すこし")`）。数の文字（`"2"`）はブロックと同じく数として通す。
+- どちらも、ブロックの「使えないブロックの印」（`recursive_call` / `string_value`）と同じ判断にする。変換したブロックから
+  構文木を作り（`buildStuduinoIr`）、ブロック定義の呼び出しに付いた印だけをエラーにする
+  （`src/lib/ruby-to-blocks-converter/studuino-mode.js` の `_rejectStuduinoProcedureCalls`）。そのため、旗の下から呼ばれない定義は、
+  ブロックと同じく検査しない。ほかの使えないブロック（`say` など）は、これまでどおりエラーにせず、ブロックの印で知らせる。
+- 通常モードのコードは検査しない（つないで動かすときは、ほかの作品と同じく再帰も文字の引数も使える）。
+
 ### 決まりごと
 
 - `studuino do ... end` は **ステージのスクリプトの先頭に 1 つだけ**。Ruby → ブロックの変換では、これを読んで
@@ -675,7 +765,8 @@ end
 - 変換のエラー: つないでいないポートの部品を呼んだ（`studuino.led(:A1)` で A1 に LED がない）・ポートに合わない部品
   （`led :A6`・`studuino.led(:A6)`）・ポートを省いたのにその部品が 2 つ以上か 1 つもない・ポートがシンボルでない・
   知らない部品（`lamp :A0`）・知らないポート・同じポートを 2 回宣言・部品の宣言でない行・範囲の外か整数でない補正値・
-  補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`。
+  補正値の無い部品の `calibration:`・ステージ以外や一番外でない `studuino do`・2 つ以上の `studuino do`・
+  旗の下から呼ばれる定義の再帰と、その呼び出しの文字の引数（上の「ブロック定義」）。
 - エラーの文の中の部品の名前は、画面の部品の名前（入出力の設定と同じ「LED」「ブザー」「光センサー」。言語ごとの訳）にする
   （`studuino.buzzer` →「ブザーを使えません」）。Ruby のコードの例（「studuino do ... end に `led :A3` と書く」
   「`studuino.led(:A0)` のように」「`calibration:` を書けるのは `dc_motor` と `servo_motor`」）は Ruby の名前のまま。
@@ -716,8 +807,8 @@ end
 - **変数の ID は `v0`, `v1`, … にブラウザが置きかえる**。変数の名前（利用者の文字列）は送らない。
   ブロックの ID・座標・コメントも送らない（大きさを小さくし、作品の情報を出さない）。
 - ポートの名前は `D2`〜`D12` / `M1` / `M2` / `A0`〜`A7` だけ。部品の種類は上の「部品の内部の名前」だけ。
-- 第 2 弾で `lists`（数値のリスト）と `functions`（定義）を足す。Lambda は `functions` を受け付ける（下の「ブロック定義」）。
-  `lists` は、まだ知らないキーとして拒否する。
+- 第 2 弾で `lists`（数値のリスト）と `functions`（定義）を足す。`functions` は Lambda が受け付け、ブラウザも
+  旗の下から呼ばれた定義を入れる（下の「ブロック定義」）。`lists` は、まだ知らないキーとして拒否する。
 - `version` が知らない値なら Lambda は拒否する。
 
 ### 文の op と C++ の書き出し
@@ -816,7 +907,8 @@ Lambda の検査（`validateIr`）を必ず通る形にし、通らないもの�
 |---|---|
 | `no_flag` | 「旗が押されたとき」が 1 つも無い（`blockId` は null） |
 | `too_many_flags` | 旗が 2 つ以上（2 つ目以降のそれぞれ） |
-| `unsupported_block` | 第 1 弾のブロックでない（ほかのハット・見た目・リスト・ブロックを作る・通常モードの部品のブロックなど） |
+| `unsupported_block` | Studuino モードのブロックでない（ほかのハット・見た目・リスト・通常モードの部品のブロックなど） |
+| `recursive_call` | ブロック定義が自分を呼ぶ（呼び出しの輪を閉じる呼び出しのブロック）。RAM が 1KB で、スタックがあふれると基板が止まるため |
 | `string_value` | 数の所に数にできない文字がある（S6） |
 | `not_boolean` | 真偽の所に数のブロックがある（Scratch では起きない） |
 | `unknown_variable` | 変数が見つからない・リストの変数 |
@@ -824,7 +916,7 @@ Lambda の検査（`validateIr`）を必ず通る形にし、通らないもの�
 | `wrong_part` | そのポートに別の部品を割り当てている（S5） |
 | `unknown_port` | ポートの名前を知らない |
 | `unknown_value` | メニューの値を知らない（正転/逆転・ブレーキ/惰性・オン/オフ） |
-| `too_large` | 上限をこえた。`detail` は `too_many_nodes` / `too_deep` / `too_many_variables` / `too_many_bytes` |
+| `too_large` | 上限をこえた。`detail` は `too_many_nodes` / `too_deep` / `too_many_variables` / `too_many_functions` / `too_many_arguments` / `too_deep_calls` / `too_many_bytes` |
 
 決まりごと:
 
@@ -1022,7 +1114,7 @@ Content-Type: application/json
 | 種類（`data-kind`） | ラベル | いつ | 書きこみ |
 |---|---|---|---|
 | `info` | 動く | 旗が 2 つ以上のとき、Studuino で動く 1 つ目の旗（`used_flag`） | — |
-| `stop` | 直す | 旗が 2 つ以上のときの 2 つ目以降（`unused_flag`。「このスクリプトは使われません」）・使えないブロック（理由ごとの文言。変数の数の上限は `too_many_variables` で「この変数で、32 個をこえました」） | 止める |
+| `stop` | 直す | 旗が 2 つ以上のときの 2 つ目以降（`unused_flag`。「このスクリプトは使われません」）・使えないブロック（理由ごとの文言。変数の数の上限は `too_many_variables` で「この変数で、32 個をこえました」。ブロック定義の再帰は `recursive_call`、上限は `too_many_functions` / `too_many_arguments` / `too_deep_calls` で、何が多すぎるかを分ける） | 止める |
 | `warning` | 注意 | 変数のいまの値が数ではない（`string_initial_value`。「Studuino では 0 からはじめます」） | 止めない |
 
 - 並びは、使われる旗 → 使われない旗 → ほかの使えないブロック → 警告。同じブロックは 1 回だけ。
@@ -1261,7 +1353,7 @@ prod に出す前に回答を待つ必要は無い。
 - `packages/scratch-gui/src/lib/studuino-ir/limits.js` — 構文木の上限（Lambda と同じ数字）
 - `packages/scratch-gui/src/lib/studuino-ruby/studuino-part-messages.js` — 部品の画面の名前の訳（入出力の設定の画面・練習用の基板のパネルと、Ruby の変換のエラーの文で使う）
 - `packages/scratch-gui/src/lib/studuino-ruby/studuino-ruby.js` — Ruby の約束（部品の呼び出しの書き方（ポートを省くか）・部品と opcode とメソッドの表・メニューの形・`studuino do` の書き出し）
-- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ）
+- `packages/scratch-gui/src/lib/ruby-to-blocks-converter/studuino-mode.js` — Ruby → ブロック（`studuino do` の読みこみと検査・部品の呼び出し・設定の置きかえ・ブロック定義の再帰と文字の引数のエラー）
 - `packages/scratch-gui/src/lib/ruby-generator/smalrubot_s1.js` — ブロック → Ruby（部品のブロックと `studuino do`。`code-finisher.js` がステージの先頭に置く）
 - `infra/smalruby-studuino-hex/lambda/ir.ts` / `codegen.ts` — 構文木の検査と C++ の書き出し（Lambda）
 

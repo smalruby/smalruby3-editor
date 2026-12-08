@@ -802,7 +802,8 @@ class Blocks extends React.Component {
     getTutorialAllowedBlockIds () {
         // === Smalruby: Start of studuino mode palette ===
         // Studuino mode narrows the palette the same way (the Variables flyout keeps only number variables,
-        // My Blocks is hidden). It has priority over DNCL mode and lessons: the project can only use these blocks.
+        // My Blocks keeps "Make a Block" and the calls). It has priority over DNCL mode and lessons: the project
+        // can only use these blocks.
         if (this.props.studuinoMode) return STUDUINO_ALLOWED_BLOCKS.slice();
         // === Smalruby: End of studuino mode palette ===
         if (this.props.dnclMode) return null;
