@@ -2939,6 +2939,8 @@ describe('related materials (#2795)', () => {
                     ja: 'string',
                     jaHira: 'string',
                 });
+                // ふりがなの短い文言にも漢字を使わない
+                expect(jaHira[id]).not.toMatch(/\p{Script=Han}/u);
             });
         });
     });
