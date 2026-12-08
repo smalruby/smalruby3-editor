@@ -21,6 +21,7 @@ import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ClassroomTab from './classroom-tab.jsx';
+import ErrorDisplay from './error-display.jsx';
 import ExternalLinkIcon from './external-link-icon.jsx';
 import SharedAssignmentForm from './shared-assignment-form.jsx';
 import SuggestionBanner from './suggestion-banner.jsx';
@@ -225,9 +226,10 @@ CatalogCard.propTypes = {
  * 通報 (A7): opened from ⋮. It is the classroom confirm dialog (#3000) with the reason field in
  * its body (#3009): the label with "(required, up to 200 characters)" beside it, and an example as
  * the placeholder (R1). The field has the focus; Cancel closes it like the other dialogs, and
- * Escape hides the whole class management with it (#3220).
+ * Escape hides the whole class management with it (#3220). A failed send is shown in the dialog
+ * above its buttons, and the reason stays so it can be sent again (#3277).
  */
-const SharedReportDialog = ({ isLoading, onCancel, onSend }) => {
+const SharedReportDialog = ({ error, isLoading, onCancel, onSend }) => {
     const intl = useIntl();
     const hintId = useId();
     const [reason, setReason] = useState('');
@@ -289,11 +291,15 @@ const SharedReportDialog = ({ isLoading, onCancel, onSend }) => {
                 value={reason}
                 onChange={handleChange}
             />
+            <div role="alert">
+                <ErrorDisplay error={error} />
+            </div>
         </ClassroomConfirmDialog>
     );
 };
 
 SharedReportDialog.propTypes = {
+    error: PropTypes.string,
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
     onSend: PropTypes.func.isRequired,
@@ -304,7 +310,9 @@ const SharedAssignmentDetail = ({
     group,
     isLoading,
     onOpenBroaden,
+    reportError,
     reportSent,
+    onClearReportError,
     onClose,
     onImport,
     onReport,
@@ -324,8 +332,15 @@ const SharedAssignmentDetail = ({
     );
     const handleShowUrl = useCallback(() => setShowUrlConfirm(true), []);
     const handleHideUrl = useCallback(() => setShowUrlConfirm(false), []);
-    const handleOpenReport = useCallback(() => setShowReport(true), []);
-    const handleCloseReport = useCallback(() => setShowReport(false), []);
+    // An earlier failure belongs to the earlier dialog: opening or cancelling starts over (#3277).
+    const handleOpenReport = useCallback(() => {
+        if (onClearReportError) onClearReportError();
+        setShowReport(true);
+    }, [onClearReportError]);
+    const handleCloseReport = useCallback(() => {
+        if (onClearReportError) onClearReportError();
+        setShowReport(false);
+    }, [onClearReportError]);
     const handleSendReport = useCallback((reason) => onReport(detail.sharedId, reason), [onReport, detail.sharedId]);
     const handleUnlist = useCallback(() => onSetStatus(detail.sharedId, 'unlisted'), [onSetStatus, detail.sharedId]);
     const handleRepublish = useCallback(
@@ -541,7 +556,12 @@ const SharedAssignmentDetail = ({
                 ) : null}
             </div>
             {showReport && !reportSent ? (
-                <SharedReportDialog isLoading={isLoading} onCancel={handleCloseReport} onSend={handleSendReport} />
+                <SharedReportDialog
+                    error={reportError}
+                    isLoading={isLoading}
+                    onCancel={handleCloseReport}
+                    onSend={handleSendReport}
+                />
             ) : null}
             {/* 外のサイトへ出る確認はダイアログの形（#3000・D4）。開く先の名前を出し、［開く］で新しいタブに開く。 */}
             {showUrlConfirm && detail.supplementUrl ? (
@@ -588,9 +608,11 @@ SharedAssignmentDetail.propTypes = {
     isLoading: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
     onImport: PropTypes.func.isRequired,
+    onClearReportError: PropTypes.func,
     onOpenBroaden: PropTypes.func,
     onReport: PropTypes.func.isRequired,
     onSetStatus: PropTypes.func.isRequired,
+    reportError: PropTypes.string,
     reportSent: PropTypes.bool,
 };
 
@@ -753,7 +775,9 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                 detail={shared.sharedDetail}
                 group={group}
                 isLoading={busy}
+                reportError={shared.reportError}
                 reportSent={shared.reportSent}
+                onClearReportError={shared.handleClearReportError}
                 onClose={shared.handleCloseSharedDetail}
                 onImport={shared.handleImportShared}
                 onOpenBroaden={shared.handleOpenBroaden}
