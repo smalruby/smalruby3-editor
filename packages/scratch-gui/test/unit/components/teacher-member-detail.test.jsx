@@ -70,7 +70,7 @@ describe('TeacherMemberDetail — レッスンの詳細 (#1603)', () => {
     const NOW = new Date(2026, 10, 15, 10, 30).getTime();
     const name = (id) => ({ id: `c.${id}`, defaultMessage: id.toUpperCase() });
     const lessonDetail = {
-        progress: { cleared: false, shown: 2, target: 3, requiredLeft: 1 },
+        progress: { cleared: false, done: 2, total: 3, requiredLeft: 1 },
         rows: [
             {
                 id: 'a',
@@ -107,6 +107,15 @@ describe('TeacherMemberDetail — レッスンの詳細 (#1603)', () => {
         expect(byTestId('classroom-member-lesson-detail-b')).toHaveTextContent('Before 11/10');
         expect(byTestId('classroom-member-lesson-detail-c')).toHaveTextContent('▶ On it now (12 min)');
         expect(byTestId('classroom-member-lesson-detail-d')).toHaveTextContent('・');
+    });
+
+    test('課題クリアでも、できた数 / チャレンジの数を出し、クリアを添える（#3295）', () => {
+        renderDetail(member(), {
+            lessonDetail: { ...lessonDetail, progress: { cleared: true, done: 4, total: 5, requiredLeft: 0 } },
+            lessonNow: NOW,
+        });
+        expect(byTestId('classroom-member-lesson-detail-count')).toHaveTextContent('4 / 5');
+        expect(byTestId('classroom-member-lesson-detail-cleared')).toHaveTextContent('Cleared');
     });
 
     test('作品も提出する課題では、その下に作品の詳細が続く', () => {

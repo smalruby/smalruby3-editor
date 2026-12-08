@@ -82,14 +82,38 @@ describe('seatProgress', () => {
         expect(p.requiredLeft).toBe(2);
     });
 
-    test('条件の数を超えてできても必須が残れば緑にしない・できた数は条件で止める', () => {
+    test('条件の数を超えてできても必須が残れば緑にしない', () => {
         const row = { challenges: { a: done(), e: done(), b: done(), x: done() }, current: null };
         const p = seatProgress(row, ctx, NOW);
         expect(p.done).toBe(3);
+        expect(p.total).toBe(4);
         expect(p.state).toBe(SEAT_STATES.IN_PROGRESS);
         expect(p.requiredLeft).toBe(1);
         expect(p.remaining).toBe(1);
-        expect(p.shown).toBe(3);
+    });
+
+    test('先生に見せるできた数は条件の数で止めず、できた数 / チャレンジの数（#3295）', () => {
+        // 条件 3 つ・チャレンジ 5 つ・★ 3 つ
+        const five = {
+            id: 'c5',
+            lessons: [{ id: 'l1', challenges: [{ id: 'p' }, { id: 'q' }, { id: 'r' }, { id: 's' }, { id: 't' }] }],
+        };
+        const c5 = lessonProgressContext(
+            {
+                courseId: 'c5',
+                challengeIds: ['p', 'q', 'r', 's', 't'],
+                requiredChallengeIds: ['p', 'q', 'r'],
+                completion: { type: 'count', count: 3 },
+                submitWork: false,
+                scoring: null,
+            },
+            five,
+        );
+        const cleared = seatProgress({ challenges: { p: done(), q: done(), r: done(), s: done() } }, c5, NOW);
+        expect([cleared.done, cleared.total, cleared.state]).toEqual([4, 5, SEAT_STATES.CLEARED]);
+        const working = seatProgress({ challenges: { p: done(), q: done(), s: done() } }, c5, NOW);
+        expect([working.done, working.total, working.state]).toEqual([3, 5, SEAT_STATES.IN_PROGRESS]);
+        expect(c5.target).toBe(3);
     });
 
     test('今の設定に無いチャレンジの記録は数えない', () => {

@@ -95,7 +95,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-seat-legend-{kind}` | span | 凡例の 1 項目（`kind` = `empty` / `notStarted` / `inProgress` / `cleared`） |
 | `classroom-lesson-seat-cleared-{n}` | span | 課題クリアした席の ★ |
 | `classroom-lesson-cleared-summary` | span | 「クリア N / 参加 N」 |
-| `classroom-lesson-seat-count-{seat}` | span[role=img] | タイルの「できた数 / 条件の数」（できた数は条件の数で止める） |
+| `classroom-lesson-seat-count-{seat}` | span[role=img] | タイルの「できた数 / 課題のチャレンジの数」（条件の数で止めない） |
 | `classroom-lesson-seat-required-{seat}` | span | タイルの「★ あと n」（必須が残っているときだけ。`role="img"`・`aria-label` は「★ あと n」。中に下の 2 つがあり、CSS がどちらかを出す） |
 | `classroom-lesson-seat-required-full-{seat}` | span | 「★ あと n」（ふつうの高さのタイル） |
 | `classroom-lesson-seat-required-short-{seat}` | span | 「★n」（高さ 52px 以下のタイル。1300×600 で 40 席を 4 行に収めたとき） |
@@ -114,6 +114,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-progress-row-{memberId}` | tr | 席の行 |
 | `classroom-lesson-progress-seat-{memberId}` | button | 席番号（押すと右にメンバーの詳細） |
 | `classroom-lesson-progress-cell-{memberId}-{challengeId}` | span | セル（`data-kind` = `done` / `before` / `current` / `stuck` / `todo`） |
+| `classroom-lesson-progress-done-{memberId}` | td | 「できた」の列（できた数 / 課題のチャレンジの数。条件の数で止めない） |
 | `classroom-lesson-progress-readiness-{memberId}` | span | じゅんび・おさらいの列の「じゅんび ✓」/「じゅんび △ …」（結果を送った席だけ・`title` に全部の名前） |
 | `classroom-lesson-progress-review-{memberId}` | span | じゅんび・おさらいの列の「おさらい中: <チャレンジ>」（おさらい中の席だけ） |
 | `classroom-lesson-progress-unknown-course` | p | このスモウルビーに無いコースのとき表の代わりに出す文 |
@@ -145,7 +146,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-member-remove-cancel` | button | 確認の［キャンセル］ |
 | `classroom-member-remove-confirm` | button | 確認の［退室させる］（主ボタン。押すとメンバーを退室させる） |
 | `classroom-member-lesson-detail` | div | レッスンの課題の席の詳細（チャレンジの一覧。#1603） |
-| `classroom-member-lesson-detail-count` | span | 「できた数 / 条件の数」（課題クリアなら「課題クリア」） |
+| `classroom-member-lesson-detail-count` | span | 「できた数 / 課題のチャレンジの数」（条件の数で止めない） |
+| `classroom-member-lesson-detail-cleared` | span | 課題クリアのときだけ、数の横に出す「課題クリア」 |
 | `classroom-member-lesson-detail-list` | ul | チャレンジの一覧の枠（この枠の中だけスクロール） |
 | `classroom-member-lesson-detail-{challengeId}` | li | チャレンジ 1 行（`data-kind` = `done` / `before` / `current` / `stuck` / `todo`） |
 

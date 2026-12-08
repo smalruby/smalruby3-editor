@@ -90,11 +90,12 @@ const LessonMemberDetail = ({ detail, now }) => {
         <div className={styles.lessonDetail} data-testid="classroom-member-lesson-detail">
             <div className={styles.lessonDetailHeader}>
                 <span className={styles.lessonDetailTitle}>{intl.formatMessage(messages.title)}</span>
-                <span data-testid="classroom-member-lesson-detail-count">
-                    {progress.cleared
-                        ? intl.formatMessage(lessonSeatMessages.cleared)
-                        : `${progress.shown} / ${progress.target}`}
-                </span>
+                <span data-testid="classroom-member-lesson-detail-count">{`${progress.done} / ${progress.total}`}</span>
+                {progress.cleared ? (
+                    <span data-testid="classroom-member-lesson-detail-cleared">
+                        {intl.formatMessage(lessonSeatMessages.cleared)}
+                    </span>
+                ) : null}
                 {progress.requiredLeft > 0 ? (
                     <span className={styles.lessonDetailRequiredLeft}>
                         {intl.formatMessage(lessonSeatMessages.requiredLeft, { count: progress.requiredLeft })}

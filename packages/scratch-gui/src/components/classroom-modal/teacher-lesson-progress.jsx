@@ -545,8 +545,11 @@ const TeacherLessonProgress = ({
                                         </td>
                                     );
                                 })}
-                                <td className={styles.lessonProgressDoneCell}>
-                                    {`${row.progress.shown} / ${row.progress.target}`}
+                                <td
+                                    className={styles.lessonProgressDoneCell}
+                                    data-testid={`classroom-lesson-progress-done-${row.memberId}`}
+                                >
+                                    {`${row.progress.done} / ${row.progress.total}`}
                                 </td>
                                 <td>
                                     <span

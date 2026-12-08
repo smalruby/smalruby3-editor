@@ -142,3 +142,55 @@ describe('TeacherLessonProgress seat note (#2301)', () => {
         expect(container).not.toHaveTextContent('じゅんび・おさらい');
     });
 });
+
+describe('TeacherLessonProgress「できた」の列（#3295）', () => {
+    const NOW = Date.UTC(2026, 10, 15, 1, 0);
+    const recent = new Date(NOW - 60 * 1000).toISOString();
+    const course = findCourse('kyou-kara-programmer');
+    // 条件 3 つ・チャレンジ 5 つ・★ 3 つ
+    const ids = course.lessons
+        .flatMap((l) => l.challenges)
+        .slice(0, 5)
+        .map((c) => c.id);
+    const fiveCtx = lessonProgressContext(
+        {
+            courseId: course.id,
+            challengeIds: ids,
+            requiredChallengeIds: ids.slice(0, 3),
+            completion: { type: 'count', count: 3 },
+            submitWork: false,
+            scoring: null,
+        },
+        course,
+    );
+    const doneOf = (list) => Object.fromEntries(list.map((id) => [id, { completedAt: recent, before: false }]));
+    const members = [1, 2].map((n) => ({ memberId: `seat-0${n}`, displayName: `s${n}` }));
+    const rowsByMember = {
+        // ★ 3 つ + ☆ 1 つ
+        'seat-01': { memberId: 'seat-01', challenges: doneOf(ids.slice(0, 4)), current: null, updatedAt: recent },
+        // ★ 2 つ + ☆ 1 つ
+        'seat-02': {
+            memberId: 'seat-02',
+            challenges: doneOf([ids[0], ids[1], ids[3]]),
+            current: null,
+            updatedAt: recent,
+        },
+    };
+
+    test('できた数 / チャレンジの数を、条件の数で止めずに出す', () => {
+        const { getByTestId } = render(
+            <IntlProvider locale="ja" messages={jaAll}>
+                <TeacherLessonProgress
+                    ctx={fiveCtx}
+                    members={members}
+                    now={NOW}
+                    rowsByMember={rowsByMember}
+                    status="ready"
+                    studentCount={2}
+                />
+            </IntlProvider>,
+        );
+        expect(getByTestId('classroom-lesson-progress-done-seat-01')).toHaveTextContent('4 / 5');
+        expect(getByTestId('classroom-lesson-progress-done-seat-02')).toHaveTextContent('3 / 5');
+    });
+});

@@ -44,7 +44,7 @@ export const lessonSeatMessages = defineMessages({
     },
     progress: {
         defaultMessage: '{done} of {target} done',
-        description: 'Accessible label of the「done / condition」count on a lesson seat tile',
+        description: 'Accessible label of the「done / challenges」count on a lesson seat tile',
         id: 'gui.classroom.lessonSeat.progressLabel',
     },
     loading: {
@@ -98,20 +98,20 @@ const LessonSeatTile = ({ seatNumber, tile, presence, submission }) => {
                 <React.Fragment>
                     <span
                         aria-label={intl.formatMessage(lessonSeatMessages.progress, {
-                            done: progress.shown,
-                            target: progress.target,
+                            done: progress.done,
+                            target: progress.total,
                         })}
                         className={styles.lessonSeatCount}
                         data-testid={`classroom-lesson-seat-count-${seatNumber}`}
                         role="img"
                     >
-                        {`${progress.shown} / ${progress.target}`}
+                        {`${progress.done} / ${progress.total}`}
                     </span>
                     <span aria-hidden="true" className={styles.lessonSeatMeter}>
                         <span
                             className={styles.lessonSeatMeterFill}
                             style={{
-                                width: `${progress.target > 0 ? Math.round((progress.shown / progress.target) * 100) : 0}%`,
+                                width: `${progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0}%`,
                             }}
                         />
                     </span>

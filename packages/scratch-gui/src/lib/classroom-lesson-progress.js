@@ -133,7 +133,10 @@ export const lessonProgressContext = (lesson, course) => {
  * @param {?object} row - the seat's progress row (null when it has sent nothing)
  * @param {object} ctx - lessonProgressContext
  * @param {number} now - current time (ms epoch)
- * @returns {object} {state, done, before, shown, target, requiredLeft, remaining, cleared,
+ * The teacher sees 「できた数 / チャレンジの数」 (`done` / `total`), not capped at the
+ * condition (#3295): whether the condition is met is the state (cleared). The
+ * student side (assignmentProgress `text`) keeps the capped count.
+ * @returns {object} {state, done, before, total, requiredLeft, remaining, cleared,
  *   doneIds, cells: {[id]: kind}, current: ?{challengeId, openedAt, elapsedMs}, stuck}
  */
 export const seatProgress = (row, ctx, now) => {
@@ -188,9 +191,8 @@ export const seatProgress = (row, ctx, now) => {
         state,
         done,
         before,
-        // 「5/4」にしない: できた数は条件の数で止める.
-        shown: status.cappedCount,
-        target: status.conditionCount,
+        // 先生には発展までやったかが分かるよう、条件の数で止めない（#3295）.
+        total: status.challenges.length,
         requiredLeft: status.requiredRemaining,
         remaining: status.remaining,
         cleared,
