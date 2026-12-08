@@ -623,28 +623,30 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    未対応のものとして受ける。モニターのまだ受けていない結果が無いとき（PR のレビューだけを受けるとき）は
    `autopilot-release-result` の目印を書かず（あとで書かれたモニターの結果を取りこぼさないため）、作るものが無ければ
    続けて観点をまとめる。
-5. **develop へのマージは人間が決める**（#2544）。全部 OK のとき、release-check は結果の目印を
+5. **develop へのマージは人間が GitHub で行う**（#2544・#3259）。develop のルールセットは人間の Approve を 1 つ必須にしているので、
+   Bot は develop 宛ての PR をマージできない。autopilot は確かめてから、人間に「Approve してマージしてください」と頼むだけにする。
+   全部 OK のとき、release-check は結果の目印を
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
    topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
-   「作業机」の行の主ボタンを **「develop へマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
-   - 押すと「これを行います: topic → develop の PR #N の draft を外して develop へマージし、EPIC #M を Close にする」と確かめる。
-     平日の 12:50〜13:15 の外（16:15 以降の予備も含む）なら、ここに「⚠️ いまは平日のマージの時間の外です」と出す
-     （`developMergeWindow`。日本時間・祝日は見ない）。
-   - 「行う」で `POST /release-check/merge?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
+   「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
+   - 「押すと:」に、確かめる PR と topic の SHA（短い形）を出す。平日の 12:50〜13:15・16:15〜翌 8:00 の外なら、
+     「⚠️ いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降に…」を添える
+     （`developMergeWindow`。日本時間・祝日は見ない）。押せなくはしない（人間が判断する）。
+   - 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
      sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
-     いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い、
-     PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ、
-     `.github/workflows` などの Bot の権限外のファイルを含まない。どれかに当たれば 409 で理由を返して何もしない。
-   - **時間の決まり**（`.claude/rules/merge-and-release.md`）: 時間の外は、確かめに出したうえで人間が押せば通す
-     （押すのは人間の判断。モニターは確かめを出したので `confirmOffHours: true` を送る。ほかから叩いて付けなければ
-     409 `off-hours`）。メッシュに関わる変更（`MESH_PATH_PATTERNS`）は、平日の 8:00〜19:00 は確かめても断る。
-   - 通れば Bot で draft を外し、`--merge` でマージし（squash は使えない）、EPIC を Status=Close・AI Status 空にし、
-     🙋 を外して Issue を閉じる（`finishEpicMerge`）。Bot の権限で通らないときは理由を返し、GitHub でのマージを頼む。
-   - 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`）。
-   - **人間が GitHub でマージしたとき**も同じ終わり方にする: ボードを更新したあと、Release Check の EPIC ごとに
-     topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` する
-     （`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）が
-     あればその PR の状態を見る（1 件につき 1 回の read）。
+     いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
+     （本文のある Approve は数えない）、PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ、
+     メッシュに関わる変更（`MESH_PATH_PATTERNS`）なら平日の 8:00〜19:00 でない。**読むだけで、GitHub に何も書かない**。
+   - 通らなければ 409 で理由を返す。モニターはボタンを押せなくして理由を行に出す（直ったら ⋯ の「🔄 もう一度確かめる」）。
+     結果は EPIC と topic の SHA の組で覚えるので、新しい全部 OK の結果で SHA が変われば、また押せるようになる。
+   - 通れば、行の中に「これを行います: GitHub で PR #N を開く（確かめた topic `abc1234`）」と **「PR を開く」** を出す。
+     押すと PR を新しいタブで開く。人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
+     時間の外・`.github/workflows` などのファイルを含む（差分を読んでから Approve）・PR が draft（GitHub で「Ready for review」にしてから）。
+   - 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+   - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
+     topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
+     EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
+     覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）があればその PR の状態を見る（1 件につき 1 回の read）。
    - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
      次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
    - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
@@ -653,12 +655,12 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
      確かめに開いたままの子の一覧を出す。押すと `POST /release-check/close?issue=N` で PR を読み直し（`planEpicClose`）、
      同じ `finishEpicMerge` で閉じる。**開いたままの子は閉じない**（リリース後の作業は EPIC が閉じるのを待って始まるもの。
      閉じるかは人間が決める）。Release Check でない EPIC は開いた子があり得るので、自動では閉じない。
-   - マージの前のファイルの確かめ（メッシュ・Bot の権限外）は、REST でページを送って全部のファイルを読む
+   - 確かめのファイルの一覧（メッシュ・workflow のファイル）は、REST でページを送って全部のファイルを読む
      （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ `files-incomplete` で断る。
 
-![全部 OK の EPIC の「develop へマージする」](screenshots/monitor-release-merge-row-light.png)
+![全部 OK の EPIC の「GitHub で Approve してマージする」。確かめが通り、行の中に「PR を開く」が出たところ](screenshots/monitor-release-merge-row-light.png)
 
-![時間の外の確かめ](screenshots/monitor-release-merge-offhours-light.png)
+![確かめが通らなかったところ（ボタンを押せなくして理由を出す）](screenshots/monitor-release-merge-refused-light.png)
 
 どちらの段（まとめる / 受ける）かは、トラッカーの目印付きコメントと、PR のまだ受けていないレビュー・コメントの数だけで
 決める（`releaseCheckMode`）。
@@ -1458,7 +1460,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   記録しない。解決する必要のない失敗だから（モニターはトーストだけを出す。分け方の正は `design-system.md` の 11 節「失敗の一覧」）。
 - **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
   処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。
-  対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/merge`・`/release-check/close`・`/later`・
+  対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/close`・`/later`・
   `/priority`・`/refresh`・`/tick`（`BACKGROUND_ACTION_PATHS`）。`/pause` などは入れない。
 - **見る場所**: `GET /board` の `actions`（daemon のメモリを読むだけ。GitHub に触らない・新しい定期ポーリングは無い）。
 
@@ -2093,7 +2095,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `GET /delegate/findings` | `?issue=N`。「AI に直してもらう」のダイアログで見せる、PR のいちばん新しい round の bot の指摘（`{issue, pr, findings:{round, id, body, counts}\|null, pendingInstructions:[]}`）。押したときだけ REST を 1 回。Project に無いと 404 |
 | `POST /delegate` | body `{issue, instruction?}`。`instruction` があれば、目印付きのコメントとして Bot で PR に残してから 🙋 を外す（address-review の段だけ。空は 400・ほかの段は 409 `no-instruction-phase`・PR が無いと 409 `no-pr`）。モニターの「AI に任せる」（「モニターの『AI に任せる』」の節）。🙋 を外して（まだ分解していない EPIC は Sprint Backlog へ動かしてから）autopilot に渡し、pause 中でなければ 1 tick 回す。`{ok:true, issue, action:'release'\|'decompose', nextPhase}`。入力が違うと 400、Project に無いと 404、🙋 が無い（まだ分解していない EPIC を除く）・worker が実行中・答え待ちの質問がある・トラッカー・人間がする作業などは 409 `{error, code, issue, message}`（`message` は人間向けの日本語の文。断ったことは daemon のログにも残す）、GitHub に書けないと 502 |
 | `GET /release-check` | `?issue=N`。「確認の結果を書く」のダイアログで見せる、トラッカーのいちばん新しい round の観点（`{issue, check:{round, id, body, points:[{id,title,body}], previewUrl}\|null, reviewed}`）。押したときだけ REST を 1 回。Project に無いと 404 |
-| `POST /release-check/merge` | `?issue=N`・body `{confirmOffHours?: boolean}`。全部 OK の EPIC の topic → develop の PR を確かめてから draft を外して develop へマージし、EPIC を Close にして閉じる（#2544）。確かめで断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー。時間の外は `off-hours` + `confirm: true`）、マージの失敗は 502。Project に無いと 404 |
+| `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `off-hours` / `protected` / `draft`）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
 | `POST /release-check/close` | `?issue=N`。topic → develop の PR は merged なのに開いたままの EPIC を、PR を読み直して確かめてから Close にして閉じる（「EPIC を閉じる」・#2544）。材料が無いと 409 `no-offer`、PR がまだ merged でないと 409 `pr-not-merged`、worker の実行中・二重押しは 409、閉じきれないと 502 |
 | `POST /release-check/review` | body `{issue, round, results:[{id:"R1", verdict:"ok"\|"ng", note?}], comment?}`。結果を目印付きのコメントとして Bot でトラッカーに書いてから 🙋 を外す（リリース確認の節）。Release Check の 🙋 待ちでないと 409 `not-release-check`、round が最新の観点と違うと 409 `stale-round`、入力が違うと 400 |
 | `POST /tick` | interval を待たず 1 サイクル即実行。`{ran, paused, picked:[...], running:[...]}` を返す。実行中は `409 {busy:true}`、pause 中は `{ran:true, paused:true, picked:[]}` の no-op |

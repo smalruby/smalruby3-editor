@@ -14,8 +14,7 @@
 
 /**
  * develop へのマージの時間の決まり（純粋関数・#2544・`.claude/rules/merge-and-release.md`）。日本時間で見る。
- * - 平日の 12:50〜13:15 は時間の中。土日も時間の中（決まりは平日だけ）
- * - 平日の 16:15 以降は予備（人間の意向を確かめてから使う）なので、時間の外として確かめを求める
+ * - 平日の 12:50〜13:15 と 16:15〜翌 8:00 は時間の中。土日も時間の中（決まりは平日だけ）
  * - weekdayDaytime: 平日の 8:00〜19:00（授業のある日中）。メッシュに関わる変更はこの間はマージしない
  * 祝日は見ない（平日として扱う・安全側）。モニターにも埋め込むので外を参照しない。
  * @param {number} nowMs ms epoch
@@ -29,10 +28,8 @@ function developMergeWindow(nowMs) {
     if (day === 0 || day === 6) return { inWindow: true, weekdayDaytime: false, note: '' };
     const weekdayDaytime = m >= 8 * 60 && m < 19 * 60;
     if (m >= 12 * 60 + 50 && m <= 13 * 60 + 15) return { inWindow: true, weekdayDaytime, note: '' };
-    const note = m >= 16 * 60 + 15
-        ? 'いまは予備の時間（平日の 16:15 以降）です。昼（12:50〜13:15）に入りきらなかったときだけ使ってください'
-        : 'いまは平日のマージの時間の外です（12:50〜13:15。予備は 16:15 以降）';
-    return { inWindow: false, weekdayDaytime, note };
+    if (m >= 16 * 60 + 15 || m < 8 * 60) return { inWindow: true, weekdayDaytime, note: '' };
+    return { inWindow: false, weekdayDaytime, note: 'いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降にマージしてください' };
 }
 
 /**
@@ -44,14 +41,16 @@ function developMergeWindow(nowMs) {
  * act はボタンを押して「行う」を選んだときの操作:
  * open（url を別タブで開く。リリース確認の確認ページもこれ）/ release（確認の結果を書くダイアログ）/
  * delegate（targets の 🙋 を外す）/ resolve（targets[0] の PR のコンフリクトを AI に解消してもらう）/
- * merge-epic（リリース確認が全部 OK の EPIC の topic → develop の PR をマージして EPIC を閉じる・#2544）/
+ * merge-epic（リリース確認が全部 OK の EPIC の topic → develop の PR を daemon が確かめ、通れば GitHub の PR を開く。
+ *   Approve とマージは人間が GitHub で行う・#2544・#3259）/
  * close-epic（topic → develop の PR はマージ済みなのに開いたままの EPIC を閉じる・#2544）/ null（ボタンなし）。
  * @param {object} it board item（GET /board の items に humanWait の delegate を重ねたもの）
  * @param {object} [ctx] { kids: object[]（親がこの item の board item）, running: number[], questions: number[], repoUrl: string,
  *   decisions: number（この EPIC の決定待ちの件数）, now: number（ms epoch。マージの時間の外を確かめに出す）,
  *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
  *   path: number[]（たどってきた EPIC の番号。内部用） }
- * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl? }
+ * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead? }
+ *   mergePr / mergeHead は merge-epic の行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
  *   consult（途中の相談）/ final-check（最後の確認）
@@ -136,15 +135,18 @@ function humanAction(it, ctx) {
         if (conflicted) return conflicted;
         const pr = prUrl ? 'PR #' + openPr.number : 'topic → develop の PR';
         // 全部 OK でマージを待っている（#2544）。board の releaseMerge は daemon が release-check の結果から載せる。
-        // 押すと daemon がトラッカー・PR を読み直して確かめてからマージする（ここでは出すかだけを決める）
+        // develop は人間の Approve が必須なので、autopilot はマージしない（#3259）。押すと daemon がトラッカー・PR を
+        // 読み直して確かめ、通れば GitHub の PR を開く（ここでは出すかだけを決める）
         const rm = it.releaseMerge;
         if (rm && rm.pr) {
             const w = developMergeWindow(c.now);
             const note = c.now != null && !w.inWindow ? '。⚠️ ' + w.note : '';
-            return phase('final-check', r('check', 'develop へマージする',
-                'topic → develop の PR #' + rm.pr + ' の draft を外して develop へマージし、EPIC #' + it.issue + ' を Close にする' + note,
-                'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。develop へ出してよければマージしてください（確認ページは ⋯ から）',
-                'merge-epic', it.releasePageUrl || null, [it.issue]));
+            const sha = typeof rm.head === 'string' && rm.head ? '（確かめる topic ' + rm.head.slice(0, 7) + '）' : '';
+            return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする',
+                'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
+                + 'Approve とマージは GitHub で人間が行う。マージされたら EPIC #' + it.issue + ' は autopilot が Close にする' + note,
+                'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。develop へ出してよければ GitHub で Approve してマージしてください（確認ページは ⋯ から）',
+                'merge-epic', it.releasePageUrl || null, [it.issue])), { mergePr: rm.pr, mergeHead: rm.head || null });
         }
         // 確認ページ（#2474）があれば、プレビュー・観点・決定待ちを 1 枚で見て答えを送る
         if (it.releasePageUrl) {

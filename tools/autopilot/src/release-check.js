@@ -7,8 +7,8 @@
  * 🙋 で人間に渡す → 人間がプレビューで確かめ、モニターの「確認の結果を書く」で送る（daemon が
  * `<!-- autopilot-release-review round=N -->` を Bot で書き、🙋 を外す）→ release-check が結果を受け、
  * NG ごとに sub-issue を作る（`<!-- autopilot-release-result round=N -->`）。NG から作った sub-issue が
- * 全部済むと、次の round のリリース確認になる。全部 OK のあとの develop へのマージは人間が決める（モニターの
- * 「develop へマージする」か GitHub。判断は release-merge.js・#2544）。
+ * 全部済むと、次の round のリリース確認になる。全部 OK のあとの develop へのマージは人間が GitHub で Approve して行う
+ * （モニターの「GitHub で Approve してマージする」は確かめてから PR を開くだけ。判断は release-merge.js・#2544・#3259）。
  *
  * どちらの段（観点をまとめる / 結果を受ける）かは、トラッカーの目印付きコメントだけで決める
  * （{@link releaseCheckMode}。時刻や daemon の状態ファイルを使わない・I5）。
@@ -63,8 +63,8 @@ function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=
 /** @param {number} round @returns {string} */
 function releaseReviewMarker(round) { return `<!-- autopilot-release-review round=${round} -->`; }
 /**
- * 結果を受けたことの目印。全部 OK のときは、モニターから develop へマージするための印（#2544）を足す:
- * `allOk=1`・topic → develop の PR の番号・そのときの topic の head の SHA（確かめた中身と同じものだけをマージする）。
+ * 結果を受けたことの目印。全部 OK のときは、モニターで確かめて PR を開くための印（#2544・#3259）を足す:
+ * `allOk=1`・topic → develop の PR の番号・そのときの topic の head の SHA（確かめた中身と同じものだけを人間にマージしてもらう）。
  * @param {number} round
  * @param {{allOk?:boolean, pr?:number, head?:string}} [opts]
  * @returns {string}
@@ -632,7 +632,9 @@ function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled 
         });
     };
     for (const r of reviews || []) {
-        if (!r || r.state === 'PENDING' || r.state === 'DISMISSED') continue;
+        // 承認（APPROVED）は本文があっても（「LGTM」など）直してほしいことではない。数えると、人間が Approve した
+        // とたんにリリース確認の round がやり直しになり、マージの前で止まる（#3259）
+        if (!r || r.state === 'PENDING' || r.state === 'DISMISSED' || r.state === 'APPROVED') continue;
         push('review', r, { state: r.state || null });
     }
     for (const c of reviewComments || []) {

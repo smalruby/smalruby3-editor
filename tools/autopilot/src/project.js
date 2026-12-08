@@ -1380,12 +1380,6 @@ async function listSubIssueBodies(repo, issueNumber, token, deps = {}) {
     return (await paginateJson(ghFn, `repos/${repo}/issues/${issueNumber}/sub_issues`, token, 'listSubIssueBodies')).map((x) => String((x && x.body) || ''));
 }
 
-/** draft の PR を Ready にする（Bot 名義・#2544）。deps で差し替えられる setPrDraft */
-async function markPrReady(repo, prNumber, token, deps = {}) {
-    const ghFn = deps.gh || gh;
-    await ghFn(['pr', 'ready', String(prNumber), '--repo', repo], { token, caller: 'markPrReady' });
-}
-
 /**
  * head が topic で base が develop の merged な PR の番号（#2544）。無ければ null。
  * 人間が GitHub で topic → develop の PR をマージしたのを見つけるのに使う（Release Check の EPIC だけ）。
@@ -1400,7 +1394,7 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 }
 
 module.exports = {
-    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
+    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,

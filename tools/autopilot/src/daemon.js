@@ -1579,7 +1579,7 @@ async function dispatchInScope(item, cfg, state, log) {
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
             // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
-            // 全部 OK（#2544）なら「develop へマージする」を出す材料を覚える（ほかの結果なら消す）
+            // 全部 OK（#2544）なら「GitHub で Approve してマージする」を出す材料を覚える（ほかの結果なら消す）
             releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
         }
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
@@ -3064,7 +3064,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 previewUrl: (state.releasePreviews && state.releasePreviews[it.issue]) || null,
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
-                // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「develop へマージする」にする
+                // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#3259）
                 releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),

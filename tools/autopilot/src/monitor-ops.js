@@ -31,7 +31,7 @@ const MONITOR_OPERATIONS = [
     { op: 'delegate', label: 'AI に任せる', background: true },
     { op: 'answer', label: '質問に答える', background: true },
     { op: 'release-check/review', label: '確認の結果を送る', background: true },
-    { op: 'release-check/merge', label: 'develop へマージする', background: true },
+    { op: 'release-check/merge-check', label: 'GitHub で開く前に確かめる', background: false },
     { op: 'release-check/close', label: 'EPIC を閉じる', background: true },
     { op: 'tick', label: 'tick を走らせる', background: true },
     { op: 'resolve-conflict', label: 'コンフリクトを解消する', background: false },
@@ -47,7 +47,7 @@ const MONITOR_OPERATIONS = [
     { op: 'tasks/run', label: 'タスクをいま実行する', background: false },
     { op: 'tasks', label: 'タスクを作る', background: false },
     { op: 'learnings/pr', label: '学びの PR を作る', background: false },
-    { op: 'learnings/merge', label: '学びの PR をマージする', background: false },
+    { op: 'learnings/check', label: '学びの PR を確かめる', background: false },
     { op: 'failures/dismiss', label: '失敗を片づける', background: false },
     { op: 'failures/clear', label: '失敗をすべて片づける', background: false },
 ];
@@ -105,7 +105,7 @@ function opKeyForControl(c) {
     if (acts[x.act]) return opKey(acts[x.act], issue);
     // 作業机の行のボタン（fy-ask）と「行う」（fy-do）は、行の動詞の操作として扱う
     if (x.act === 'fy-do' || x.act === 'fy-ask') {
-        const fy = { delegate: 'delegate', 'merge-epic': 'release-check/merge', 'close-epic': 'release-check/close', resolve: 'resolve-conflict' };
+        const fy = { delegate: 'delegate', 'merge-epic': 'release-check/merge-check', 'close-epic': 'release-check/close', resolve: 'resolve-conflict' };
         return fy[x.fyAct] ? opKey(fy[x.fyAct], issue) : null;
     }
     return null;

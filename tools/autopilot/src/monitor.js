@@ -1844,12 +1844,23 @@ function renderInbox(d) {
     // EPIC そのものの札は題名の前（種類の札）、子の行の親 EPIC はリンクなので 2 行目に置く
     const kindChip = w.isEpic && w.parent == null ? '<span class="epicchip">EPIC</span>' : '';
     const parentChip = w.parent != null ? '<span class="epicchip">EPIC ' + ilink(w.parent) + '</span>' : '';
+    // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ押せなくして理由を出す
+    const mc = w.act === 'merge-epic' ? mergeCheckOf(w) : null;
+    const refused = Boolean(mc && !mc.ok);
     const btn = w.button ? '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-ask" data-issue="' + w.issue + '" data-testid="inbox-action"'
-      + ' title="押すと: ' + esc(w.happens) + '">' + esc(w.button) + '</button>' : '';
+      + (refused ? ' disabled' : '')
+      + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(w.button) + '</button>' : '';
+    const refusedNote = refused
+      ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ 確かめが通りません: ' + esc(mc.reason) + '（直ったら ⋯ の「もう一度確かめる」）</div>' : '';
+    // 確かめが通った: 行の中で PR を開く（開くのは人間の操作。Approve とマージは GitHub で）
+    const mergeOpen = mc && mc.ok
+      ? lr('GitHub で PR #' + mc.pr + ' を開く（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
+        + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
+        + (mc.notes || []).map((n) => '<br>⚠️ ' + esc(n.text)).join('') : '';
     // 押すとすぐ行わず、行の中で「これを行います」と確かめる
-    const confirm = fyConfirm === w.issue && w.button
-      ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + lr(w.happens) + '</span><span class="cbtns">'
-        + '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">行う</button>'
+    const confirm = fyConfirm === w.issue && w.button && (w.act !== 'merge-epic' || (mc && mc.ok))
+      ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + (mergeOpen || lr(w.happens)) + '</span><span class="cbtns">'
+        + '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">' + (mergeOpen ? 'PR を開く' : '行う') + '</button>'
         + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
     // 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
     const handOver = fyHandOver === w.issue
@@ -1868,7 +1879,7 @@ function renderInbox(d) {
       + (w.priority ? '<span class="gprio ' + esc(w.priority.toLowerCase()) + '">' + esc(w.priority) + '</span>' : '')
       + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
       + '<span class="acts-r">' + btn + moreBtn(w.issue) + '</span></div>'
-      + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '')
+      + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '') + refusedNote
       + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + handOver + '</div>';
   };
   const c = fy.counts;
@@ -2318,8 +2329,14 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
-  // 全部 OK で「develop へマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
+  // 全部 OK で「GitHub で Approve してマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
   if (it.releaseMerge && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
+  // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
+  const mw = findForYou(issue);
+  if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {
+    entries.push(busyOps.has(opKey('release-check/merge-check', issue)) ? { label: '⏳ 確かめています', disabled: true }
+      : { label: '🔄 もう一度確かめる', note: 'GitHub で開く前の確かめ', act: () => checkMergeEpic(mw) });
+  }
   // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
@@ -2375,26 +2392,46 @@ async function doForYou(issue, btn) {
     await resolveConflict((w.targets && w.targets[0]) || issue, btn);
     return;
   }
-  else if (w.act === 'merge-epic') { await mergeEpic(w, btn); return; }
+  else if (w.act === 'merge-epic') {
+    // 確かめが通ったときだけ開く（行の中の「PR を開く」）。Approve とマージは GitHub で人間が行う
+    const mc = mergeCheckOf(w);
+    const href = mc && mc.ok && mc.url ? safeHref(mc.url) : '#';
+    if (href !== '#') window.open(href, '_blank', 'noopener');
+  }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
   else if (w.act === 'delegate' && w.targets.length > 1) { await delegateMany(w, btn); return; }
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
-// 「develop へマージする」（#2544）: daemon がトラッカー・PR を読み直して確かめてからマージし、EPIC を閉じる。
-// 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
-// どちらも後ろで続け、済んだらトースト。同じ EPIC のマージと「EPIC を閉じる」が重なったときは、
-// daemon が Issue ごとの inFlight で 409 を返して断る（release-check-http.js）
-const epicMergedMessage = (n, j) => (j.closed
-  ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
-  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true });
-async function mergeEpic(w, btn) {
-  await runOp({ op: 'release-check/merge', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: { confirmOffHours: true },
-    accepted: 'EPIC #' + w.issue + ' のマージを受け付けました',
-    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
-    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr); return null; },
-    err: (m) => 'EPIC #' + w.issue + ' をマージできませんでした: ' + m });
-  await refresh();
+// 「GitHub で Approve してマージする」（#2544・#3259）: develop は人間の Approve が必須なので、autopilot はマージしない。
+// 押すと daemon がトラッカー・PR を読み直して確かめ（POST /release-check/merge-check。読むだけ）、通れば行の中に
+// 「PR を開く」を出す（押したその場で開くので、ブラウザのポップアップの止めに当たらない）。通らなければボタンを押せなくして
+// 理由を出す（⋯ の「もう一度確かめる」でやり直す）。結果は EPIC ごとに、確かめた topic の SHA と組で覚える
+// （新しい全部 OK の結果で SHA が変わったら、覚えたものは使わない）。マージされたら daemon が次のボードの更新で EPIC を閉じる
+let mergeChecks = {};
+function mergeCheckOf(w) {
+  const m = w ? mergeChecks[w.issue] : null;
+  return m && m.head === (w.mergeHead || null) ? m : null;
+}
+async function checkMergeEpic(w, btn) {
+  delete mergeChecks[w.issue];
+  fyConfirm = null;
+  const head = w.mergeHead || null;
+  await runOp({ op: 'release-check/merge-check', issue: w.issue, btn, query: { issue: w.issue }, body: {},
+    ok: () => null,
+    onOk: (j) => {
+      mergeChecks[w.issue] = { head, ok: true, url: j.url || null, pr: j.pr, sha: j.head || '', notes: j.notes || [] };
+      fyConfirm = w.issue;
+    },
+    err: (m, e) => {
+      // 「いまはできない」（処理中など）は覚えない。待てば通るので、ボタンは押せるままにする
+      if (isNotNowError(e)) return 'EPIC #' + w.issue + ' はいま確かめられません: ' + m;
+      // 読み取りの失敗（502）・daemon につながらないなどは、確かめの断り（409）ではない。押せなくせず、もう一度押せるままにする
+      if (!(e && e.status === 409)) return 'EPIC #' + w.issue + ': GitHub で開く前の確かめができませんでした: ' + m;
+      mergeChecks[w.issue] = { head, ok: false, reason: m };
+      return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
+    } });
+  rerender();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
 async function closeEpic(w, btn) {
@@ -2958,7 +2995,12 @@ document.addEventListener('click', (ev) => {
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
   if (act === 'exp') { const k = t.dataset.key; if (openGroups.has(k)) openGroups.delete(k); else openGroups.add(k); rerender(); return; }
   if (act === 'delegate') { delegateIssue(issue, t); return; }
-  if (act === 'fy-ask') { fyConfirm = issue; rerender(); return; }
+  if (act === 'fy-ask') {
+    // 「GitHub で Approve してマージする」は、押すとまず daemon に確かめてもらう（#3259）
+    const fw = findForYou(issue);
+    if (fw && fw.act === 'merge-epic') { checkMergeEpic(fw, t); return; }
+    fyConfirm = issue; rerender(); return;
+  }
   if (act === 'fy-cancel') { fyConfirm = null; rerender(); return; }
   if (act === 'fy-handover') { fyHandOver = null; delegateIssue(issue, t, opKey('delegate', issue), { confirmHumanWork: true }); return; }
   if (act === 'fy-handover-cancel') { fyHandOver = null; rerender(); return; }

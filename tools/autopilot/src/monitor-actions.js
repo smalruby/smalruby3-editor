@@ -42,7 +42,7 @@ const ACTION_ERROR_MAX_CHARS = 600;
  */
 const BACKGROUND_ACTION_PATHS = new Set([
     '/answer', '/delegate',
-    '/release-check/review', '/release-check/merge', '/release-check/close',
+    '/release-check/review', '/release-check/close',
     '/later', '/priority', '/refresh', '/tick',
 ]);
 
@@ -73,7 +73,7 @@ function isNotNowRefusal(status, raw) {
 /**
  * 操作の名前（記録とモニターの表示用）。
  * @param {string} pathname
- * @returns {string} 例 `answer`・`release-check/merge`
+ * @returns {string} 例 `answer`・`release-check/merge-check`
  */
 function actionNameFor(pathname) {
     const s = String(pathname || '').replace(/^\/+/, '');
