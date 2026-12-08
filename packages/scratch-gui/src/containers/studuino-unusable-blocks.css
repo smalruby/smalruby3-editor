@@ -1,17 +1,20 @@
 @import '../css/colors.css';
 @import '../css/units.css';
+@import '../css/z-index.css';
 @import '../css/smalruby-tokens.css';
 
 /*
  * 画面の上（コードの場所の上）に出す「使えないブロックが n 個あります」。
  * 知らせの「注意」の色の組（docs/design-system/components/alerts.md の .warn と同じ枠・地・淡い輪）。文は本文の色（#3085）
+ * 重なりはメニューバー（gui.css の .menu-bar-position・$z-index-menu-bar）のすぐ下にする（#3261）。
+ * 上にすると、開いたメニュー（「アーテックロボ」の「つないで動かす」など）の項目に印が重なって押せない
  */
 .banner {
     position: fixed;
     top: calc($menu-bar-height + 0.5rem);
     left: 50%;
     transform: translateX(-50%);
-    z-index: 500;
+    z-index: $z-index-tooltip;
     display: flex;
     align-items: center;
     gap: 0.25rem;
