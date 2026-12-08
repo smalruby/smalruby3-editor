@@ -11,18 +11,20 @@ const {
 
 test('actionNameFor: パスから先頭の / を外した名前にする', () => {
     assert.strictEqual(actionNameFor('/answer'), 'answer');
-    assert.strictEqual(actionNameFor('/release-check/merge'), 'release-check/merge');
+    assert.strictEqual(actionNameFor('/release-check/merge-check'), 'release-check/merge-check');
     assert.strictEqual(actionNameFor(''), 'unknown');
 });
 
 test('wantsBackground: POST・?async=1・時間のかかる操作のときだけ', () => {
     const u = (s) => new URL(s, 'http://localhost');
     assert.strictEqual(wantsBackground('POST', u('/answer?async=1')), true);
-    assert.strictEqual(wantsBackground('POST', u('/release-check/merge?issue=1&async=1')), true);
+    assert.strictEqual(wantsBackground('POST', u('/release-check/close?issue=1&async=1')), true);
+    // 確かめ（#3259）はその場で結果を使うので、後ろへ回さない
+    assert.strictEqual(wantsBackground('POST', u('/release-check/merge-check?issue=1&async=1')), false);
     assert.strictEqual(wantsBackground('POST', u('/answer')), false, 'async を付けないと今までどおり');
     assert.strictEqual(wantsBackground('GET', u('/answer?async=1')), false);
     assert.strictEqual(wantsBackground('POST', u('/pause?async=1')), false, '一覧に無い操作は今までどおり');
-    for (const p of ['/answer', '/delegate', '/release-check/merge', '/release-check/close', '/release-check/review']) {
+    for (const p of ['/answer', '/delegate', '/release-check/close', '/release-check/review']) {
         assert.ok(BACKGROUND_ACTION_PATHS.has(p), p);
     }
 });

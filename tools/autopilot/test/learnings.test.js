@@ -70,7 +70,9 @@ test('canMergeLearningsPr: docs/.claude だけ・develop 宛て・CI が通っ�
 
 test('learningsAction', () => {
     assert.equal(L.learningsAction({ plan: { ready: true, count: 5 }, pr: null }).action, 'create');
-    assert.equal(L.learningsAction({ plan: { ready: false }, pr: { number: 3 } }).action, 'merge');
+    const m = L.learningsAction({ plan: { ready: false }, pr: { number: 3 } });
+    assert.equal(m.action, 'merge');
+    assert.match(m.label, /PR #3 を開く（GitHub で Approve してマージ）/, 'Bot でマージする文にしない（#3259）');
     assert.equal(L.learningsAction({ plan: { ready: true }, pr: null, creating: true }).action, 'creating');
     assert.equal(L.learningsAction({ plan: { ready: false, reason: 'x' }, pr: null }).disabled, true);
 });

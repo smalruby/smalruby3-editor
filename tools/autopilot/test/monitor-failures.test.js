@@ -29,7 +29,7 @@ test('logLinesNear: 失敗の時刻から 2 分遡り、5 秒あとまでの行�
 });
 
 test('failureEndpoint / failureClockJst: 口の名前と日本時間', () => {
-    assert.strictEqual(failureEndpoint('release-check/merge'), 'POST /release-check/merge');
+    assert.strictEqual(failureEndpoint('release-check/merge-check'), 'POST /release-check/merge-check');
     assert.strictEqual(failureClockJst('2026-12-04T15:05:09.000Z'), '2026-12-05 00:05:09 JST');
     assert.strictEqual(failureClockJst('bad'), 'bad');
 });

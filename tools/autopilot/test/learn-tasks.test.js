@@ -73,22 +73,33 @@ test('学び: ためる → PR を作る → CI が通ったらマージして�
     assert.equal(LT.readPrRecord(root).number, 77);
     assert.equal(LT.learningsResponse(cfg, state).action.action, 'merge');
 
+    // develop 宛ての PR は Bot でマージしない（develop は人間の Approve が必須・#3259）。確かめて、人間に頼むだけ
+    let prState = 'open';
     let merged = false;
     const proj = {
-        readToken: async () => 'r', botToken: async () => 'b',
-        getPrMergeStatus: async () => ({ state: 'open', base: 'develop', head: 'h', files: ['docs/autopilot/learned/autopilot.md'],
+        readToken: async () => 'r', botToken: async () => { throw new Error('Bot のトークンは使わない'); },
+        getPrMergeStatus: async () => ({ state: prState, merged, base: 'develop', head: 'h', files: ['docs/autopilot/learned/autopilot.md'],
             checkRuns: deps.checks }),
-        mergePr: async () => { merged = true; },
+        mergePr: async () => { throw new Error('Bot でマージしない'); },
     };
     deps.project = proj;
     deps.checks = [{ status: 'in_progress', conclusion: null }];
-    const pending = await LT.mergeLearningsPr(cfg, state, log, deps);
+    const pending = await LT.checkLearningsPr(cfg, state, log, deps);
     assert.equal(pending.merged, false);
-    assert.equal(merged, false);
+    assert.equal(pending.ready, false);
+    assert.match(pending.reason, /CI がまだ終わっていません/);
+    assert.equal(pending.url, 'https://github.com/o/r/pull/77');
     deps.checks = [{ status: 'completed', conclusion: 'success' }];
-    const ok = await LT.mergeLearningsPr(cfg, state, log, deps);
-    assert.equal(ok.merged, true);
-    assert.equal(merged, true);
+    const ready = await LT.checkLearningsPr(cfg, state, log, deps);
+    assert.equal(ready.merged, false);
+    assert.equal(ready.ready, true);
+    assert.match(ready.reason, /GitHub で Approve してマージしてください/);
+    assert.equal(LT.listLearnings(root).length, 2, 'マージされるまで学びは消さない');
+    // 人間が GitHub でマージしたら、学びと記録を消す
+    prState = 'closed';
+    merged = true;
+    const done = await LT.checkLearningsPr(cfg, state, log, deps);
+    assert.equal(done.merged, true);
     assert.equal(LT.listLearnings(root).length, 0);
     assert.equal(LT.readPrRecord(root), null);
 });
