@@ -14,6 +14,8 @@ export const ja = {
     'gui.lessons.material.kirakira-ruby-ch2.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 2 章',
     'gui.lessons.material.kirakira-ruby-ch2.note':
         'このあと本の第 2 章で、けんばんの絵をならべて電子オルガンを作れるよ',
+    'gui.lessons.material.kirakira-ruby-ch2.shortTitle': '『きらきらRuby』第2章',
+    'gui.lessons.material.kirakira-ruby-ch2.shortNote': '電子オルガンを作れるよ',
 
     [`${C}rhythm-l1-beat.name`]: '4 拍のリズムを鳴らそう',
     [`${C}rhythm-l1-beat.task`]:
@@ -101,6 +103,8 @@ export const jaHira = {
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 2 しょう',
     'gui.lessons.material.kirakira-ruby-ch2.note':
         'このあと ほんの だい 2 しょうで、けんばんの えを ならべて でんしオルガンを つくれるよ',
+    'gui.lessons.material.kirakira-ruby-ch2.shortTitle': '『きらきらRuby』だい2しょう',
+    'gui.lessons.material.kirakira-ruby-ch2.shortNote': 'でんしオルガンを つくれるよ',
 
     [`${C}rhythm-l1-beat.name`]: '4 はくの リズムを ならそう',
     [`${C}rhythm-l1-beat.task`]:
@@ -190,6 +194,8 @@ export const en = {
     'gui.lessons.material.kirakira-ruby-ch2.title': 'The book "Kirakira Ruby Programming", Chapter 2',
     'gui.lessons.material.kirakira-ruby-ch2.note':
         'Next, line up pictures of keys and make an electronic organ in Chapter 2 of the book',
+    'gui.lessons.material.kirakira-ruby-ch2.shortTitle': '"Kirakira Ruby", Ch. 2',
+    'gui.lessons.material.kirakira-ruby-ch2.shortNote': 'Make an electronic organ',
 
     [`${C}rhythm-l1-beat.name`]: 'Play a 4-Beat Rhythm',
     [`${C}rhythm-l1-beat.task`]:

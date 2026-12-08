@@ -5,6 +5,7 @@
     関連する教材の 1 行のカルーセル（#2795）。同意したモックアップ（相談のページの `.promo`）の値:
     高さ 36px・薄い青の地・角丸 8px・字 0.8rem。左に「関連する教材」の札、真ん中に 1 つ（アイコン・題名・一言）、
     右に ◀ 点 ▶。長い一言は 1 行に収めて省く（…）。
+    幅の狭い「できた！」の画面（.compact）は短い文言を出し、省かずに折り返す（#3292）。
 */
 $materials-ink: hsla(206, 54%, 40%, 1); /* #2F6F9F（モックアップの --promo。白地で約 5.6:1・下の地の上で約 4.7:1） */
 $materials-bg: hsla(205, 56%, 93%, 1); /* #E5F0F8（モックアップの --promo-soft） */
@@ -118,4 +119,12 @@ $materials-dot: hsla(253, 41%, 89%, 1); /* #DDD8EC（モックアップの --lin
 
 .dot-current {
     background-color: $materials-ink;
+}
+
+/* 「できた！」の画面（#3292）: 短い題名と短い一言を「…」で切らず、収まらなければ 2 行に折り返す */
+.compact .text {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }

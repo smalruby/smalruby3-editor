@@ -14,6 +14,8 @@ export const ja = {
     'gui.lessons.material.kirakira-ruby-ch4.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 4 章',
     'gui.lessons.material.kirakira-ruby-ch4.note':
         'このあと本の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れるよ',
+    'gui.lessons.material.kirakira-ruby-ch4.shortTitle': '『きらきらRuby』第4章',
+    'gui.lessons.material.kirakira-ruby-ch4.shortNote': 'シューティングゲームを作れるよ',
 
     [`${C}catch-l1-bowl.name`]: 'ボウルを左右に動かそう',
     [`${C}catch-l1-bowl.task`]:
@@ -108,6 +110,8 @@ export const jaHira = {
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 4 しょう',
     'gui.lessons.material.kirakira-ruby-ch4.note':
         'この あと ほんの だい 4 しょうで、タマを うって、つぎつぎに あらわれる てきを やっつける シューティングゲームを つくれるよ',
+    'gui.lessons.material.kirakira-ruby-ch4.shortTitle': '『きらきらRuby』だい4しょう',
+    'gui.lessons.material.kirakira-ruby-ch4.shortNote': 'シューティングゲームを つくれるよ',
 
     [`${C}catch-l1-bowl.name`]: 'ボウルを さゆうに うごかそう',
     [`${C}catch-l1-bowl.task`]:
@@ -208,6 +212,8 @@ export const en = {
     'gui.lessons.material.kirakira-ruby-ch4.title': 'The book "Kirakira Ruby Programming", Chapter 4',
     'gui.lessons.material.kirakira-ruby-ch4.note':
         'Next, in Chapter 4 of the book, you can make a shooting game where you shoot down enemies one after another',
+    'gui.lessons.material.kirakira-ruby-ch4.shortTitle': '"Kirakira Ruby", Ch. 4',
+    'gui.lessons.material.kirakira-ruby-ch4.shortNote': 'Make a shooting game',
 
     [`${C}catch-l1-bowl.name`]: 'Move the Bowl Left and Right',
     [`${C}catch-l1-bowl.task`]:

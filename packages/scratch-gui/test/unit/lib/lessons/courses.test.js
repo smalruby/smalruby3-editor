@@ -2928,6 +2928,37 @@ describe('related materials (#2795)', () => {
         });
     });
 
+    test('the chapters of the book have the short title and note in en / ja / ja-Hira (#3292)', () => {
+        const chapters = COURSES.flatMap((c) => c.materials).filter((m) => m.id.startsWith('kirakira-ruby-ch'));
+        // 同じ章を 2 つのコースが使っても落ちないように、id は重ねずに比べる
+        expect([...new Set(chapters.map((m) => m.id))].sort()).toEqual(
+            [1, 2, 3, 4, 5, 6].map((n) => `kirakira-ruby-ch${n}`),
+        );
+        chapters.forEach((m) => {
+            [m.shortTitle.id, m.shortNote.id].forEach((id) => {
+                expect({ id, en: typeof en[id], ja: typeof ja[id], jaHira: typeof jaHira[id] }).toEqual({
+                    id,
+                    en: 'string',
+                    ja: 'string',
+                    jaHira: 'string',
+                });
+                // ふりがなの短い文言にも漢字を使わない
+                expect(jaHira[id]).not.toMatch(/\p{Script=Han}/u);
+            });
+        });
+    });
+
+    test('a material without the short wording has no short title and note (#3292)', () => {
+        const course = defineCourse({
+            id: 'c',
+            language: LANGUAGES.BLOCKS,
+            lessons: [],
+            materials: [{ id: 'no-such-material', kind: MATERIAL_KINDS.BOOK }],
+        });
+        expect(course.materials[0].shortTitle).toBeNull();
+        expect(course.materials[0].shortNote).toBeNull();
+    });
+
     test('defineCourse makes the materials with message descriptors; without them it is empty', () => {
         const course = defineCourse({
             id: 'c',
@@ -2942,6 +2973,14 @@ describe('related materials (#2795)', () => {
                 url: null,
                 title: { id: 'gui.lessons.material.kirakira-ruby-ch1.title', defaultMessage: expect.any(String) },
                 note: { id: 'gui.lessons.material.kirakira-ruby-ch1.note', defaultMessage: expect.any(String) },
+                shortTitle: {
+                    id: 'gui.lessons.material.kirakira-ruby-ch1.shortTitle',
+                    defaultMessage: expect.any(String),
+                },
+                shortNote: {
+                    id: 'gui.lessons.material.kirakira-ruby-ch1.shortNote',
+                    defaultMessage: expect.any(String),
+                },
             },
         ]);
         expect(defineCourse({ id: 'd', language: LANGUAGES.BLOCKS, lessons: [] }).materials).toEqual([]);

@@ -530,6 +530,8 @@ describe('LessonCompletedToast: required and advanced challenges (#2793)', () =>
                 onOpenMaterial,
             });
             expect(getByTestId('lesson-materials')).toBeInTheDocument();
+            // 幅が狭いので短い文言の形（「…」で切らない・#3292）
+            expect(getByTestId('lesson-materials')).toHaveAttribute('data-compact', 'true');
             fireEvent.click(getByTestId('lesson-materials-link'));
             expect(onOpenMaterial).toHaveBeenCalledWith('worksheet-d3-control');
         });
