@@ -1,0 +1,121 @@
+import VM from '@smalruby/scratch-vm';
+import { act, render } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import { Provider } from 'react-redux';
+import configureStore from 'redux-mock-store';
+import MenuBar from '../../../src/components/menu-bar/menu-bar';
+import { PLATFORM } from '../../../src/lib/platform';
+import { DEFAULT_MODE } from '../../../src/lib/settings/color-mode';
+import { lessonModeInitialState } from '../../../src/reducers/lesson-mode';
+import { menuInitialState } from '../../../src/reducers/menus';
+import { LoadingState } from '../../../src/reducers/project-state';
+import { tutorialOnboardingInitialState } from '../../../src/reducers/tutorial-onboarding';
+
+jest.mock('../../../src/lib/classroom-api', () => ({
+    __esModule: true,
+    default: {},
+    isClassroomConfigured: () => true,
+}));
+
+jest.mock('../../../src/containers/classroom-teacher-menu.jsx', () => ({
+    __esModule: true,
+    default: () => null,
+}));
+
+// Capture the callback the menu bar gives to the version checker, so a test can
+// tell the menu bar that a newer version was found.
+let onUpdateAvailable = null;
+jest.mock('../../../src/lib/version-checker', () => ({
+    createVersionChecker: (options) => {
+        onUpdateAvailable = options.onUpdateAvailable;
+        return { start: () => {}, stop: () => {}, check: () => {} };
+    },
+}));
+
+const UPDATE_TEXT = 'Try the new Smalruby!';
+
+const buildStore = ({ classroom = {}, projectChanged = false } = {}) =>
+    configureStore()({
+        locales: { isRtl: false, locale: 'en-US' },
+        scratchGui: {
+            menus: menuInitialState,
+            projectState: { loadingState: LoadingState.NOT_LOADED },
+            settings: { colorMode: DEFAULT_MODE },
+            timeTravel: { year: 'NOW' },
+            vm: new VM(),
+            platform: { platform: PLATFORM.WEB },
+            targets: { editingTarget: 'target-id' },
+            rubyCode: { target: null, code: '', modified: false, errors: [], markers: [], fontSize: 16 },
+            koshienFile: { extensionLoadCounter: 0, aiSaveStatus: {} },
+            googleDriveFile: { isGoogleDriveFile: false },
+            meshV2: { domain: null },
+            cards: { visible: false, activeDeckId: null, step: 0 },
+            tutorialOnboarding: tutorialOnboardingInitialState,
+            lessonMode: lessonModeInitialState,
+            classroom: { className: null, seatNumber: null, ...classroom },
+            projectChanged,
+            projectTitle: 'Untitled',
+        },
+        session: {
+            session: { user: { username: 'test-user', membership_avatar_badge: null, thumbnailUrl: '' } },
+            permissions: { educator: false, student: false },
+        },
+    });
+
+const ui = (store) => (
+    <IntlProvider locale="en" messages={{}}>
+        <Provider store={store}>
+            <MenuBar />
+        </Provider>
+    </IntlProvider>
+);
+
+const joined = { className: '1年1組', seatNumber: 3 };
+
+const findUpdate = () => {
+    act(() => {
+        onUpdateAvailable();
+    });
+};
+
+describe('MenuBar version update notification while a student is in a class', () => {
+    beforeEach(() => {
+        onUpdateAvailable = null;
+    });
+
+    test('shows the notification for a student who is not in a class', () => {
+        const { queryByText } = render(ui(buildStore()));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+    });
+
+    test('does not show the notification while a student is in a class', () => {
+        const { queryByText } = render(ui(buildStore({ classroom: joined })));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+    });
+
+    test('shows the held notification after the student leaves the class', () => {
+        const { queryByText, rerender } = render(ui(buildStore({ classroom: joined })));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+        rerender(ui(buildStore()));
+        expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+    });
+
+    test('waits for the save when the student leaves with unsaved changes', () => {
+        const { queryByText, rerender } = render(ui(buildStore({ classroom: joined, projectChanged: true })));
+        findUpdate();
+        rerender(ui(buildStore({ projectChanged: true })));
+        expect(queryByText(UPDATE_TEXT)).toBeFalsy();
+        rerender(ui(buildStore()));
+        expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+    });
+
+    test('shows the notification while a teacher is logged in, even in a class', () => {
+        const { queryByText } = render(ui(buildStore({ classroom: { ...joined, teacherLoggedIn: true } })));
+        findUpdate();
+        expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+    });
+});
