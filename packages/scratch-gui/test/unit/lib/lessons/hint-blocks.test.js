@@ -141,6 +141,30 @@ describe('rubyToBlocksXml', () => {
         }
     });
 
+    // 始めのプログラム（setup）は、変換できないと注意を出すだけで、ブロックの無い作品で始まってしまう
+    // （challenge-start.js の insertCode）。答えの code が無いチャレンジ（0-7 タブをめぐろう・#3288）もここで確かめる
+    test('every starting program (setup.code / stageCode / spriteCodes) converts to blocks', async () => {
+        // レッスン 0 のような warmup は course.lessons に入らない（courses.js の defineCourse）
+        const lessons = COURSES.flatMap((course) => [...(course.warmupLessons || []), ...course.lessons]);
+        const entries = lessons
+            .flatMap((l) => l.challenges)
+            .flatMap((c) => {
+                const setup = c.setup || {};
+                return [
+                    { id: c.id, code: setup.code },
+                    { id: c.id, code: setup.stageCode },
+                    ...(setup.spriteCodes || []).map((entry) => ({ id: c.id, code: entry.code })),
+                ].filter((entry) => entry.code);
+            });
+        expect(entries.map((e) => e.id)).toContain('blocks-l0-tabs');
+        for (const { id, code } of entries) {
+            for (const locale of LOCALES) {
+                const { errors } = await rubyToBlocksXml(null, null, localizeCode(code, locale));
+                expect({ id, locale, errors }).toEqual({ id, locale, errors: [] });
+            }
+        }
+    });
+
     test('every program for another sprite (spriteCodes) converts to blocks (challenge 9 penguin)', async () => {
         const entries = COURSES.flatMap((c) => c.lessons.flatMap((l) => l.challenges)).flatMap((c) =>
             c.spriteCodes.map((entry) => ({ id: c.id, ...entry })),
