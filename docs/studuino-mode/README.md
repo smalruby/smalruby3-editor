@@ -616,7 +616,10 @@ Studuino モードでも Ruby で書ける。ポートの設定は、ステー�
 
 ### 例
 
+ポートの設定は、**ステージ**の Ruby に書く（ブロックの「入出力の設定」で決めてもよい）。
+
 ```ruby
+# ステージ
 studuino do
   servo_motor :D9
   dc_motor :M1
@@ -625,7 +628,12 @@ studuino do
   touch_sensor :A2
   light_sensor :A6
 end
+```
 
+部品を動かすプログラムは、スプライトの Ruby に書く。
+
+```ruby
+# スプライト
 when_flag_clicked do
   loop do
     if studuino.light_sensor < 300
@@ -674,12 +682,18 @@ end
 ブロック定義は、いまの Ruby（v2）の `def` と呼び出しの形をそのまま使う（Studuino モードのための新しい書き方は作らない）。
 ブロック → Ruby → ブロックの行き来で、定義・引数（数か文字・真偽）・呼び出しは変わらない。
 
+ポートの設定は、上の「例」と同じく**ステージ**に書く（入出力の設定で M1 と M2 に DC モーターを選んでもよい）。
+
 ```ruby
+# ステージ
 studuino do
   dc_motor :M1
   dc_motor :M2
 end
+```
 
+```ruby
+# スプライト
 def 前に進む
   studuino.dc_motor(:M1).forward
   studuino.dc_motor(:M2).forward
