@@ -30,6 +30,13 @@ const messages = defineMessages({
         defaultMessage: 'Do not write personal information (name, address, etc.) in the description.',
         description: 'Warning about personal information',
     },
+    pointPublished: {
+        id: 'gui.bugReportConsent.pointPublished',
+        defaultMessage:
+            'A short summary of your description (without personal information) may be made public ' +
+            'as a record of our development work.',
+        description: 'Notice that a summary of the description may be published in the public issue tracker',
+    },
     guardianNote: {
         id: 'gui.bugReportConsent.guardianNote',
         defaultMessage:
@@ -59,9 +66,11 @@ const messages = defineMessages({
  * Light, one-time notice shown before the first program bug report. It is a
  * heads-up (not a consent gate): the project is shared only with the Smalruby
  * developers (never published), login lets us tell the reporter when it's
- * fixed, and personal info should not be written. Students can proceed casually
- * — no age/guardian-consent checkbox (data stays on our own infra, handled only
- * by the admin). A one-line guardian note is informational only.
+ * fixed, personal info should not be written, and a summary of the description
+ * (personal info removed) may be published as a development record. Students
+ * can proceed casually — no age/guardian-consent checkbox (data stays on our
+ * own infra, handled only by the admin). A one-line guardian note is
+ * informational only.
  * @param {object} props - Component props
  * @param {function} props.onAccept - Called when the user taps OK
  * @param {function} props.onCancel - Called when the user cancels
@@ -89,6 +98,9 @@ const BugReportConsent = ({ onAccept, onCancel, intl }) => (
                 </li>
                 <li>
                     <FormattedMessage {...messages.pointNoPersonalInfo} />
+                </li>
+                <li data-testid="bug-report-consent-point-published">
+                    <FormattedMessage {...messages.pointPublished} />
                 </li>
             </ul>
 

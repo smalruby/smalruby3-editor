@@ -31,6 +31,14 @@ describe('BugReportConsent', () => {
         expect(onAccept).toHaveBeenCalledTimes(1);
     });
 
+    test('tells that a summary of the description may be published (without personal info)', () => {
+        const { getByTestId } = renderConsent({ onAccept: jest.fn(), onCancel: jest.fn() });
+        const point = getByTestId('bug-report-consent-point-published');
+        expect(point).toHaveTextContent(/summary of your description/i);
+        expect(point).toHaveTextContent(/without personal information/i);
+        expect(point).toHaveTextContent(/made public/i);
+    });
+
     test('cancel calls onCancel', () => {
         const onCancel = jest.fn();
         const { getByTestId } = renderConsent({ onAccept: jest.fn(), onCancel });
