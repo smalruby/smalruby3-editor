@@ -14,6 +14,8 @@ export const ja = {
     'gui.lessons.material.kirakira-ruby-ch5.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 5 章',
     'gui.lessons.material.kirakira-ruby-ch5.note':
         'このあと本の第 5 章で、辺の数を変数にしていろいろな正多角形をかき分け、きれいな模様をかけるよ',
+    'gui.lessons.material.kirakira-ruby-ch5.shortTitle': '『きらきらRuby』第5章',
+    'gui.lessons.material.kirakira-ruby-ch5.shortNote': 'きれいな模様をかけるよ',
 
     [`${C}polygon-l1-triangle.name`]: '正三角形をかこう',
     [`${C}polygon-l1-triangle.task`]:
@@ -104,6 +106,8 @@ export const jaHira = {
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 5 しょう',
     'gui.lessons.material.kirakira-ruby-ch5.note':
         'このあと ほんの だい 5 しょうで、へんの かずを へんすうにして いろいろな せいたかっけいを かきわけ、きれいな もようを かけるよ',
+    'gui.lessons.material.kirakira-ruby-ch5.shortTitle': '『きらきらRuby』だい5しょう',
+    'gui.lessons.material.kirakira-ruby-ch5.shortNote': 'きれいな もようを かけるよ',
 
     [`${C}polygon-l1-triangle.name`]: 'せいさんかっけいを かこう',
     [`${C}polygon-l1-triangle.task`]:
@@ -201,6 +205,8 @@ export const en = {
     'gui.lessons.material.kirakira-ruby-ch5.title': 'The book "Kirakira Ruby Programming", Chapter 5',
     'gui.lessons.material.kirakira-ruby-ch5.note':
         'Next, use a variable for the number of sides to draw many regular polygons and beautiful patterns in Chapter 5 of the book',
+    'gui.lessons.material.kirakira-ruby-ch5.shortTitle': '"Kirakira Ruby", Ch. 5',
+    'gui.lessons.material.kirakira-ruby-ch5.shortNote': 'Draw beautiful patterns',
 
     [`${C}polygon-l1-triangle.name`]: 'Draw a Regular Triangle',
     [`${C}polygon-l1-triangle.task`]:

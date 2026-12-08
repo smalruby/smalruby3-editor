@@ -52,7 +52,7 @@
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
 | `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
 | `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
-| `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。書いていなければ `[]`（出さない） |
+| `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。「できた！」で使う短い題名と短い一言は任意で `.shortTitle` / `.shortNote`（`shortTitle` / `shortNote`。無ければ `null`）。書いていなければ `[]`（出さない） |
 
 `COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
 `validateCourse` は教材も確かめる（知らない `kind`・`https://` でない `url`・同じ id が 2 つ → `materials`）。
@@ -1817,7 +1817,12 @@ partner: {
 | 「できた！」の画面 | レッスンの**必須が全部できた**とき（「レッスン n ぜんぶできた！」「レッスン n クリア！」）と「課題クリア！」。ボタンの上に出す。チャレンジの途中の「できた！」には出さない |
 
 - 1 つの教材は、アイコン（📖 書籍・🌐 教科書会社のページ・📄 スモウルビーのワークシート）・題名・一言。左に「関連する教材」の札、
-  右に ◀ 点 ▶（教材が 1 つなら出さない。最後の次は最初に戻る）。一言が長いときは 1 行に収めて省く（…）。
+  右に ◀ 点 ▶（教材が 1 つなら出さない。最後の次は最初に戻る）。レッスン表では長い題名と一言を 1 行で出し、長いときは省く（…）。
+- **「できた！」の画面では「…」で切らない**。幅が狭い（1300×780 で約 460px）ので、`LessonMaterials` の `compact` の形で
+  **短い題名**（`gui.lessons.material.<id>.shortTitle`。例「『きらきらRuby』第2章」）と**短い一言**（`.shortNote`。例
+  「電子オルガンを作れるよ」）を出し、収まらなければ 2 行に折り返す。元の長い題名と一言は、マウスを乗せると出る（`title`）。
+  短い文言は任意で、無い教材（いまはワークシートと教科書会社のページ）は長い文言のまま折り返す。`defineCourse` は ja にキーが
+  あるときだけ `shortTitle` / `shortNote` を作る（無ければ `null`）。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は短い文言を持つ。
 - `url` のある教材は題名がリンク（↗）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
   （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。
 - 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
@@ -1844,9 +1849,10 @@ partner: {
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `lesson-materials` | section | カルーセル全体（教材が無いコースでは無い）。`aria-roledescription="carousel"`・`aria-label`「関連する教材」 |
+| `lesson-materials` | section | カルーセル全体（教材が無いコースでは無い）。`aria-roledescription="carousel"`・`aria-label`「関連する教材」。`data-compact`（「できた！」の短い文言の形なら `true`） |
 | `lesson-materials-item` | div | いま見せている教材。`data-material-id`・`data-kind` |
 | `lesson-materials-icon` | span | 種類のアイコン |
+| `lesson-materials-text` | span | 題名と一言。`compact` のとき `title` に元の長い題名と一言 |
 | `lesson-materials-title` | span | 題名 |
 | `lesson-materials-note` | span | 一言 |
 | `lesson-materials-link` | a | 題名のリンク（`url` のある教材だけ。新しいタブ） |

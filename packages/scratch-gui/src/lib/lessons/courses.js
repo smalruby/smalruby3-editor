@@ -88,6 +88,8 @@ const JUNIOR_HIGH_LAST_GRADE = 9;
 
 // defaultMessage は ja の文言（FormattedMessage が locale に無いときの表示）。
 const message = (id) => ({ id, defaultMessage: ja[id] });
+// 任意の文言: ja にキーがあるときだけ message descriptor、無ければ null
+const optionalMessage = (id) => (typeof ja[id] === 'string' ? message(id) : null);
 
 // locale ごとに持つ Ruby（`code` / `spriteCodes[].code` / ヒントの `blocks`）で、いまの locale の
 // キーが無いときに使う locale（en → ja の順）
@@ -300,7 +302,8 @@ export const defineLesson = ({
  * @param {string} [def.category] - カテゴリ（`COURSE_CATEGORIES`・#2792）。
  * @param {{grades: Array<number>, subject: string}} [def.audience] - 対象の学年の範囲（通しの数）と教科（`SUBJECTS`）。
  * @param {Array<{id: string, kind: string, url: ?string}>} [def.materials] - 関連する教材（#2795）。題名と一言は
- *   `gui.lessons.material.<id>.title` / `.note`。`url` が無ければリンクなしで出す。
+ *   `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は `.shortTitle` / `.shortNote`
+ *   （任意・#3292）。`url` が無ければリンクなしで出す。
  * @returns {object} コース。
  */
 export const defineCourse = ({
@@ -336,6 +339,9 @@ export const defineCourse = ({
         url,
         title: message(`gui.lessons.material.${materialId}.title`),
         note: message(`gui.lessons.material.${materialId}.note`),
+        // 短い題名と短い一言（#3292）: 幅の狭い「できた！」の画面で、省かずに出すため。無い教材は null（長い文言を使う）
+        shortTitle: optionalMessage(`gui.lessons.material.${materialId}.shortTitle`),
+        shortNote: optionalMessage(`gui.lessons.material.${materialId}.shortNote`),
     })),
 });
 

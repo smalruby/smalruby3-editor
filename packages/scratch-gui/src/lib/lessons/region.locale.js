@@ -14,6 +14,8 @@ export const ja = {
     'gui.lessons.lesson.region-l1.name': '県と地方のクイズ',
     'gui.lessons.material.kirakira-ruby-ch3.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 3 章',
     'gui.lessons.material.kirakira-ruby-ch3.note': 'このあと本の第 3 章で、なぞなぞゲームや町の紹介マップを作れるよ',
+    'gui.lessons.material.kirakira-ruby-ch3.shortTitle': '『きらきらRuby』第3章',
+    'gui.lessons.material.kirakira-ruby-ch3.shortNote': 'なぞなぞゲームを作れるよ',
 
     [`${C}region-l1-ask.name`]: 'ちほうクイズを出そう',
     [`${C}region-l1-ask.task`]:
@@ -113,6 +115,8 @@ export const jaHira = {
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 3 しょう',
     'gui.lessons.material.kirakira-ruby-ch3.note':
         'このあと ほんの だい 3 しょうで、なぞなぞゲームや まちの しょうかいマップを つくれるよ',
+    'gui.lessons.material.kirakira-ruby-ch3.shortTitle': '『きらきらRuby』だい3しょう',
+    'gui.lessons.material.kirakira-ruby-ch3.shortNote': 'なぞなぞゲームを つくれるよ',
 
     [`${C}region-l1-ask.name`]: 'ちほうクイズをだそう',
     [`${C}region-l1-ask.task`]:
@@ -215,6 +219,8 @@ export const en = {
     'gui.lessons.material.kirakira-ruby-ch3.title': 'The book "Kirakira Ruby Programming", Chapter 3',
     'gui.lessons.material.kirakira-ruby-ch3.note':
         'Next, make a riddle game and a map that introduces your town in Chapter 3 of the book',
+    'gui.lessons.material.kirakira-ruby-ch3.shortTitle': '"Kirakira Ruby", Ch. 3',
+    'gui.lessons.material.kirakira-ruby-ch3.shortNote': 'Make a riddle game',
 
     [`${C}region-l1-ask.name`]: 'Ask a Region Quiz',
     [`${C}region-l1-ask.task`]:

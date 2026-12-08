@@ -425,7 +425,12 @@ const LessonCompletedToast = ({
                 )}
                 {/* 関連する教材（#2795）: レッスンの必須が全部できたとき（課題クリアも）だけ。チャレンジの途中には出さない */}
                 {lessonDone && materials.length > 0 && (
-                    <LessonMaterials className={styles.materials} materials={materials} onOpen={onOpenMaterial} />
+                    <LessonMaterials
+                        className={styles.materials}
+                        materials={materials}
+                        onOpen={onOpenMaterial}
+                        compact
+                    />
                 )}
                 {skip && (
                     <div className={styles.skipDetail} data-testid="lesson-completed-toast-skip-detail">

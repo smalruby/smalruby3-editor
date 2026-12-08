@@ -1,7 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (related materials carousel of the lessons) ===
 // 関連する教材の 1 行のカルーセル（#2795）。レッスン表でコースを開いたとき（コース名の下）と、「できた！」の画面
 // （レッスンの必須が全部できたとき）に、コースの `materials` を 1 度に 1 つ出し、◀ ▶ で送る。自動では送らない
-// （授業中に目が動かないように）。外へのリンクは新しいタブで開き、押したことを onOpen で知らせる（GA の計測）。
+// （授業中に目が動かないように）。幅の狭い「できた！」では `compact` で短い文言を省かずに出す（#3292）。外へのリンクは新しいタブで開き、押したことを onOpen で知らせる（GA の計測）。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useState } from 'react';
@@ -56,9 +56,11 @@ export const materialIcon = (kind) => MATERIAL_ICONS[kind] || null;
  * @param {Array<object>} props.materials - コースの教材（courses.js の defineCourse の `materials`）。
  * @param {?Function} props.onOpen - リンクを押したとき（教材の id を渡す）。
  * @param {?string} props.className - 置く場所で足すクラス。
+ * @param {boolean} props.compact - 幅の狭い所（「できた！」の画面）の形。短い題名と短い一言（無い教材は長い文言）を、
+ *   省かずに折り返して出す。長い文言はマウスを乗せると出す（#3292）。
  * @returns {?React.ReactElement} カルーセル。
  */
-const LessonMaterials = ({ materials, onOpen = null, className = null }) => {
+const LessonMaterials = ({ materials, onOpen = null, className = null, compact = false }) => {
     const intl = useIntl();
     const [index, setIndex] = useState(0);
     const total = materials.length;
@@ -70,12 +72,17 @@ const LessonMaterials = ({ materials, onOpen = null, className = null }) => {
     }, [current, onOpen]);
     if (!current) return null;
     const title = intl.formatMessage(current.title);
+    const note = intl.formatMessage(current.note);
+    // compact では短い文言を使う。短い文言が無い教材（足し忘れも）は長い文言のまま
+    const shownTitle = compact && current.shortTitle ? intl.formatMessage(current.shortTitle) : title;
+    const shownNote = compact && current.shortNote ? intl.formatMessage(current.shortNote) : note;
     return (
         <section
-            className={classNames(styles.materials, className)}
+            className={classNames(styles.materials, { [styles.compact]: compact }, className)}
             aria-roledescription="carousel"
             aria-label={intl.formatMessage(messages.label)}
             data-testid="lesson-materials"
+            data-compact={compact ? 'true' : 'false'}
         >
             <span className={styles.label} aria-hidden="true">
                 {intl.formatMessage(messages.label)}
@@ -94,7 +101,12 @@ const LessonMaterials = ({ materials, onOpen = null, className = null }) => {
                 <span className={styles.icon} aria-hidden="true" data-testid="lesson-materials-icon">
                     {materialIcon(current.kind)}
                 </span>
-                <span className={styles.text}>
+                <span
+                    className={styles.text}
+                    // compact では短い文言を出すので、元の長い題名と一言をマウスを乗せたときに出す
+                    title={compact ? `${title} ・ ${note}` : null}
+                    data-testid="lesson-materials-text"
+                >
                     {current.url ? (
                         <a
                             className={classNames(styles.title, styles.link)}
@@ -105,16 +117,16 @@ const LessonMaterials = ({ materials, onOpen = null, className = null }) => {
                             onClick={handleOpen}
                             data-testid="lesson-materials-link"
                         >
-                            <span data-testid="lesson-materials-title">{title}</span>
+                            <span data-testid="lesson-materials-title">{shownTitle}</span>
                             <span aria-hidden="true">{' ↗'}</span>
                         </a>
                     ) : (
                         <span className={styles.title} data-testid="lesson-materials-title">
-                            {title}
+                            {shownTitle}
                         </span>
                     )}
                     <span className={styles.note} data-testid="lesson-materials-note">
-                        {` ・ ${intl.formatMessage(current.note)}`}
+                        {` ・ ${shownNote}`}
                     </span>
                 </span>
             </div>
@@ -164,10 +176,13 @@ LessonMaterials.propTypes = {
             url: PropTypes.string,
             title: PropTypes.object.isRequired,
             note: PropTypes.object.isRequired,
+            shortTitle: PropTypes.object,
+            shortNote: PropTypes.object,
         }),
     ).isRequired,
     onOpen: PropTypes.func,
     className: PropTypes.string,
+    compact: PropTypes.bool,
 };
 
 export default LessonMaterials;

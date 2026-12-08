@@ -7,10 +7,10 @@ import LessonMaterials, { materialIcon } from '../../../src/components/lesson-ma
 import { findCourse, MATERIAL_KINDS } from '../../../src/lib/lessons/courses.js';
 import { en, ja } from '../../../src/lib/lessons/lessons.locale.js';
 
-const renderMaterials = (materials, { onOpen = jest.fn(), locale = 'en', messages = en } = {}) =>
+const renderMaterials = (materials, { onOpen = jest.fn(), locale = 'en', messages = en, compact = false } = {}) =>
     render(
         <IntlProvider locale={locale} messages={messages}>
-            <LessonMaterials materials={materials} onOpen={onOpen} />
+            <LessonMaterials materials={materials} onOpen={onOpen} compact={compact} />
         </IntlProvider>,
     );
 
@@ -75,5 +75,37 @@ describe('LessonMaterials (#2795)', () => {
         expect(materialIcon(MATERIAL_KINDS.TEXTBOOK)).toBe('🌐');
         expect(materialIcon(MATERIAL_KINDS.WORKSHEET)).toBe('📄');
         expect(materialIcon('video')).toBeNull();
+    });
+
+    describe('compact (the "Done!" screen, #3292)', () => {
+        const rhythm = findCourse('rizumu-wo-tsukurou').materials;
+
+        test('uses the short title and the short note, and keeps the long ones in the tooltip', () => {
+            const { getByTestId } = renderMaterials(rhythm, { locale: 'ja', messages: ja, compact: true });
+            expect(getByTestId('lesson-materials')).toHaveAttribute('data-compact', 'true');
+            expect(getByTestId('lesson-materials-title')).toHaveTextContent(
+                ja['gui.lessons.material.kirakira-ruby-ch2.shortTitle'],
+            );
+            expect(getByTestId('lesson-materials-note')).toHaveTextContent(
+                ja['gui.lessons.material.kirakira-ruby-ch2.shortNote'],
+            );
+            const tip = getByTestId('lesson-materials-text').getAttribute('title');
+            expect(tip).toContain(ja['gui.lessons.material.kirakira-ruby-ch2.title']);
+            expect(tip).toContain(ja['gui.lessons.material.kirakira-ruby-ch2.note']);
+        });
+
+        test('without the short wording, it uses the long title and note', () => {
+            const { getByTestId } = renderMaterials(chat, { locale: 'ja', messages: ja, compact: true });
+            expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[chat[0].title.id]);
+            expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[chat[0].note.id]);
+        });
+
+        test('the short wording is not used in the lessons library (not compact)', () => {
+            const { getByTestId } = renderMaterials(rhythm, { locale: 'ja', messages: ja });
+            expect(getByTestId('lesson-materials')).toHaveAttribute('data-compact', 'false');
+            expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[rhythm[0].title.id]);
+            expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[rhythm[0].note.id]);
+            expect(getByTestId('lesson-materials-text')).not.toHaveAttribute('title');
+        });
     });
 });
