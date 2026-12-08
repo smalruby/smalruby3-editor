@@ -1566,7 +1566,7 @@ export default {
     'gui.bugReportConsent.pointNoPersonalInfo':
         'Do not write personal information (name, address, etc.) in the description.',
     'gui.bugReportConsent.guardianNote':
-        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers, and deleted after the bug is resolved.',
+        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers. The problem may be described in public development records without anything that identifies you. Reports are deleted 30 days after they are resolved, and attachments 180 days after they are sent.',
     'gui.bugReportConsent.privacyLink': 'Privacy Policy',
     'gui.bugReportConsent.cancel': 'Not now',
     'gui.bugReportConsent.accept': 'OK',

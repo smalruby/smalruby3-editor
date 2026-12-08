@@ -1868,7 +1868,7 @@ export default {
     'gui.bugReportConsent.pointLogin': '直ったときにお知らせできるように、GoogleまたはMicrosoftでログインします。',
     'gui.bugReportConsent.pointNoPersonalInfo': '説明には個人情報（名前・住所など）を書かないでください。',
     'gui.bugReportConsent.guardianNote':
-        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。対応が終わったあとに削除されます。',
+        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。不具合の内容は、個人がわからない形で公開の開発の記録に書くことがあります。報告は解決してから30日で、添付は送ってから180日で削除されます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',
     'gui.bugReportConsent.cancel': 'いまはやめる',
     'gui.bugReportConsent.accept': 'OK',
