@@ -2,7 +2,7 @@
  * rubyToBlocksXml: ヒントの `blocks`（Ruby）を本物のブロックの XML にする。
  * 変換はいまの code と同じ ruby-to-blocks-converter（prism）を使う。
  */
-import { COURSES, localizeCode } from '../../../../src/lib/lessons/courses';
+import { COURSES, courseLessons, localizeCode } from '../../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
 
 // code / blocks は locale ごとに持てる（courses.js の localizeCode）ので、UI の 3 つの locale で確かめる
@@ -131,7 +131,9 @@ describe('rubyToBlocksXml', () => {
     });
 
     test('every challenge code converts to blocks', async () => {
-        const challenges = COURSES.flatMap((c) => c.lessons.flatMap((l) => l.challenges)).filter((c) => c.code);
+        const challenges = COURSES.flatMap(courseLessons)
+            .flatMap((l) => l.challenges)
+            .filter((c) => c.code);
         expect(challenges.length).toBeGreaterThan(0);
         for (const challenge of challenges) {
             for (const locale of LOCALES) {
@@ -144,8 +146,8 @@ describe('rubyToBlocksXml', () => {
     // 始めのプログラム（setup）は、変換できないと注意を出すだけで、ブロックの無い作品で始まってしまう
     // （challenge-start.js の insertCode）。答えの code が無いチャレンジ（0-7 タブをめぐろう・#3288）もここで確かめる
     test('every starting program (setup.code / stageCode / spriteCodes) converts to blocks', async () => {
-        // レッスン 0 のような warmup は course.lessons に入らない（courses.js の defineCourse）
-        const lessons = COURSES.flatMap((course) => [...(course.warmupLessons || []), ...course.lessons]);
+        // レッスン 0 のような warmup は course.lessons に入らないので、courseLessons で見る
+        const lessons = COURSES.flatMap(courseLessons);
         const entries = lessons
             .flatMap((l) => l.challenges)
             .flatMap((c) => {
@@ -166,9 +168,9 @@ describe('rubyToBlocksXml', () => {
     });
 
     test('every program for another sprite (spriteCodes) converts to blocks (challenge 9 penguin)', async () => {
-        const entries = COURSES.flatMap((c) => c.lessons.flatMap((l) => l.challenges)).flatMap((c) =>
-            c.spriteCodes.map((entry) => ({ id: c.id, ...entry })),
-        );
+        const entries = COURSES.flatMap(courseLessons)
+            .flatMap((l) => l.challenges)
+            .flatMap((c) => c.spriteCodes.map((entry) => ({ id: c.id, ...entry })));
         expect(entries.map((e) => e.sprite)).toContain('Penguin');
         for (const { id, sprite, code } of entries) {
             for (const locale of LOCALES) {
