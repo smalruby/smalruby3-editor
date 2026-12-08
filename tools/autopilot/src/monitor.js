@@ -2460,9 +2460,11 @@ async function delegateMany(w, btn) {
       const jobs = [];
       const res = await delegateTargets(w.targets, async (n) => {
         // 子ごとの送信は runOp の外で失敗を受けるので、daemon に届かなかった失敗は runOp と同じく
-        // 「daemon とつながりません」にし、このページの失敗の一覧に足す（#3027）
+        // 「daemon とつながりません」にし、このページの失敗の一覧に足す（#3027）。合言葉が古い（403）も
+        // daemon が記録しないので、runOp の catch と同じく一覧に足す（design-system.md 11 節・#3202）
         const j = await opPost(opUrl('delegate', { background: true, issue: n }), { issue: n }).catch((e) => {
           const noResp = noResponseFailure(e);
+          if (e && e.status === 403) addLocalFailure('delegate', n, 403, (e && e.message) || String(e));
           if (!noResp) throw e;
           addLocalFailure('delegate', n, 0, noResp.detail);
           throw new Error(noResp.message);

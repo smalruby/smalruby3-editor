@@ -92,11 +92,12 @@ document.getElementById('lt-learn-btn').onclick = async (ev) => {
   msg.textContent = '';
   // 学びの PR は develop 宛て。develop は人間の Approve が必須なので、Bot はマージしない（#3259）。
   // 押したその場で PR を開き（ポップアップの止めに当たらないよう、待つ前に開く）、daemon に CI と、マージされたかを確かめてもらう
+  // 断り（{error}）は 200 で返り、daemon は失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
   if (ltLearnAction === 'merge') {
     if (ltLearnPr) window.open(repoUrl + '/pull/' + ltLearnPr, '_blank', 'noopener');
     await runOp({ op: 'learnings/check', key: 'learnings', btn: ev.currentTarget,
       ok: (r) => {
-        if (r.error) { msg.textContent = r.error; toast('学びの PR を確かめられませんでした: ' + r.error, true); return null; }
+        if (r.error) { msg.textContent = r.error; toast('学びの PR を確かめられませんでした: ' + r.error, true, { list: false }); return null; }
         msg.textContent = r.reason || '';
         return r.merged ? (r.reason || '学びの PR はマージされました') : null;
       },
@@ -105,7 +106,7 @@ document.getElementById('lt-learn-btn').onclick = async (ev) => {
     return;
   }
   await runOp({ op: 'learnings/pr', key: 'learnings', btn: ev.currentTarget,
-    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの PR を作れませんでした: ' + r.error, true); return null; } return '学びの PR を作り始めました'; },
+    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの PR を作れませんでした: ' + r.error, true, { list: false }); return null; } return '学びの PR を作り始めました'; },
     err: (m) => { msg.textContent = m; return '学びの PR を作れませんでした: ' + m; } });
   ltRefresh();
 };
