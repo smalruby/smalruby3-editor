@@ -24,7 +24,7 @@
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
     TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch,
+    permissionOf, parseBaseBranch, toMs,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 
@@ -250,14 +250,24 @@ const RELEASE_PAGE_UNANSWERED_TEXT = '確認ページの答えがまだありま
  * 同じ round の collect）、確認ページの答えが送られていない（`release-page-answer.js` の action が `none`）とき。
  * このとき worker は観点をまとめ直さず、{@link RELEASE_PAGE_UNANSWERED_TEXT} をトラッカーに書いて 🙋 を戻す。
  * 確認ページの無い EPIC（pageAction が null）は対象外（モニターのダイアログの「まとめ直す」で観点を作り直す）。
- * @param {Array<{body:string}>} comments トラッカーのコメント
- * @param {{pendingPrFeedback?:number, pageAction?:(string|null)}} [opts] pageAction は release-page-answer.js の action
+ *
+ * 観点のコメントを書いた（直した）あとに EPIC の子が足されていれば対象外（観点が古いので、これまでどおりまとめ直す）。
+ * PR のレビューだけを受けた段（`prOnly`）は結果の目印を書かないので、直しの子が済んで戻ってきても同じ round の collect に
+ * なる。このときページの答えは無いのが普通で、ここで止めると新しい観点をまとめられずに行き止まりになる。
+ * @param {Array<{body:string, created_at?:string, updated_at?:string}>} comments トラッカーのコメント
+ * @param {{pendingPrFeedback?:number, pageAction?:(string|null), subs?:Array<{created_at?:string}>}} [opts]
+ *   pageAction は release-page-answer.js の action、subs は EPIC の sub-issue（`issues/<N>/sub_issues` の応答）
  * @returns {{unanswered:boolean, round:number}}
  */
 function releasePageUnanswered(comments, opts = {}) {
-    const check = maxRound(roundsOf(comments, CHECK_RE));
+    const checks = roundsOf(comments, CHECK_RE);
+    const check = maxRound(checks);
     const mode = releaseCheckMode(comments, { pendingPrFeedback: opts.pendingPrFeedback || 0 });
-    const unanswered = check > 0 && opts.pageAction === 'none' && mode.mode === 'collect' && mode.round === check;
+    const checkedAt = checks.filter((x) => x.round === check)
+        .reduce((a, x) => Math.max(a, toMs(x.comment.created_at), toMs(x.comment.updated_at)), 0);
+    const kidsAfterCheck = (opts.subs || []).some((s) => s && toMs(s.created_at) > checkedAt);
+    const unanswered = check > 0 && opts.pageAction === 'none' && mode.mode === 'collect' && mode.round === check
+        && !kidsAfterCheck;
     return { unanswered, round: check };
 }
 

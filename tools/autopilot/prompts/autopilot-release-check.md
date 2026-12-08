@@ -92,7 +92,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    const n = process.argv[1];
    const comments = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${n}.json`, "utf8"));
    const pr = JSON.parse(fs.readFileSync(`tmp/release-check-pr-feedback-${n}.json`, "utf8"));
-   console.log(JSON.stringify({ ...rc.releasePageUnanswered(comments, { pageAction: "none", pendingPrFeedback: pr.length }),
+   const subs = JSON.parse(fs.readFileSync(`tmp/release-check-subs-${n}.json`, "utf8"));
+   console.log(JSON.stringify({ ...rc.releasePageUnanswered(comments, { pageAction: "none", pendingPrFeedback: pr.length, subs }),
      text: rc.RELEASE_PAGE_UNANSWERED_TEXT }));
    ' "$N"
    ```
@@ -101,7 +102,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      まだありません。答えを送ってから、もう一度渡してください」）を Bot でコメントし、🙋 で人間に返す
      （「1. 観点をまとめる」の 6. と同じ形の `signal:"done"`・`hitl:true`・`nextAiStatus:"Release Check"`。`artifactUrl` は
      `$AUTOPILOT_ARTIFACT_URL`、`round` は R、`summary` にも同じ文）。ここで終える。
-   - `unanswered:false`（PR のまだ受けていないレビューがある・観点がまだ無いなど）は、下の段へ進み、トラッカーの観点のコメントの
+   - `unanswered:false`（PR のまだ受けていないレビューがある・観点がまだ無い・観点を書いたあとに子が足された（PR のレビューだけを
+     受けた直しが済んで戻ってきた）など）は、下の段へ進み、トラッカーの観点のコメントの
      末尾と結果の `summary` に「確認ページの答えはまだ送られていない（下書きのまま）」と 1 行書く（人間が「答えを送る」を押し忘れたと分かるように）。
 
    形が悪くて断られたら（`ok:false`）、理由をトラッカーにコメントして、観点のコメントとページはそのままで 🙋 で人間に返す（`hitl:true`・`nextAiStatus:"Release Check"`）。

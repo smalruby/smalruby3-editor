@@ -75,6 +75,19 @@ test('releasePageUnanswered: 確認ページの答えを送る前に渡された
     assert.match(rc.RELEASE_PAGE_UNANSWERED_TEXT, /答えを送ってから、もう一度渡してください/);
 });
 
+test('releasePageUnanswered: 観点を書いたあとに子が足された（prOnly の直しが済んで戻った）ら、まとめ直す（#3267）', () => {
+    const check1 = { id: 1, body: rc.releaseCheckMarker(1), user: bot, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T01:00:00Z' };
+    const before = { number: 10, created_at: '2026-11-30T00:00:00Z' };
+    const fix = { number: 11, created_at: '2026-12-02T00:00:00Z' };
+    // 前からある子だけなら、答えが無い
+    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', subs: [before] }).unanswered, true);
+    // PR のレビューだけを受けて（結果の目印なし）作った直しの子がある → 観点が古いので、まとめ直す（対象外）
+    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', subs: [before, fix] }).unanswered, false);
+    // まとめ直して観点のコメントを直した（updated_at が子より後）なら、また答えを待つ
+    const check1b = { ...check1, updated_at: '2026-12-03T00:00:00Z' };
+    assert.equal(rc.releasePageUnanswered([check1b], { pageAction: 'none', subs: [before, fix] }).unanswered, true);
+});
+
 const CHECK_BODY = [
     rc.releaseCheckMarker(2),
     '## リリース確認（round 2）',

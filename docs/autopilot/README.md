@@ -592,7 +592,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    （`POST /delegate`。`humanAction` の `secondary`。develop へのマージを待つ行・確認ページの無い行には出ない）。
    worker が答えを読み、`<!-- autopilot-release-review round=N -->` のコメントを Bot で書いてから 4. に進む。
    **答えを送る前に渡したとき**（ページの答えが下書きのまま・同じ round の結果も PR のまだ受けていないレビューも無い・
-   `releasePageUnanswered`）は、worker は観点をまとめ直さず、トラッカーに「確認ページの答えがまだありません。答えを送ってから、
+   観点を書いたあとに子が足されていない・`releasePageUnanswered`）は、worker は観点をまとめ直さず、トラッカーに「確認ページの答えがまだありません。答えを送ってから、
    もう一度渡してください」と書いて 🙋 を戻す。
    AI といっしょに確かめるときは、セッションで「リリース確認 #<EPIC>」と頼む（スキル `.claude/skills/release-check/SKILL.md`。
    AI が観点を 3〜5 件ずつのまとまりにして画面を動かし、人間の判定を確認ページに書く。書いたあとは**セッションの AI が daemon の
