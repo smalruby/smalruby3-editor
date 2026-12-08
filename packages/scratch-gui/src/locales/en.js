@@ -170,6 +170,7 @@ export default {
     'gui.classroom.title': 'Classroom',
     'gui.menuBar.classroom': 'Classroom',
     'gui.classroomTeacherMenu.label': 'Class Management',
+    'gui.classroomTeacherMenu.resume': 'Back to class management',
     'gui.classroomTeacherMenu.currentAssignment': 'Open current assignment',
     'gui.classroomTeacherMenu.classList': 'Open class list',
     'gui.classroomTeacherMenu.notifications': 'Notifications',
@@ -608,7 +609,7 @@ export default {
     'gui.classroom.classAi.confirm': 'This class meets the conditions (required)',
     'gui.classroom.classAi.urlChange': 'Change the page students open (now {url})',
     'gui.classroom.classAi.urlLabel': 'Page students open',
-    'gui.classroom.classAi.try': 'Try (new tab)',
+    'gui.classroom.classAi.try': 'Try',
     'gui.classroom.classAi.urlError.required': 'Enter the URL.',
     'gui.classroom.classAi.urlError.https': 'Enter a URL that starts with https://.',
     'gui.classroom.classAi.urlError.adultOnly': "This service is only for ages 18 and up, so it can't be used.",
@@ -816,8 +817,7 @@ export default {
     'gui.classroom.shared.levelHigh': 'High school',
     'gui.classroom.shared.levelOther': 'Other',
     'gui.classroom.shared.formHint':
-        'The assignment pages and starter project are published as a snapshot. ' +
-        'Submissions and student data are never shared.',
+        'Only the assignment pages and starter are published. Submissions and student data are never shared.',
     'gui.classroom.shared.titlePlaceholder': 'e.g. Cat collector for beginners',
     'gui.classroom.shared.summaryPlaceholder': 'e.g. A first game-making lesson',
     'gui.classroom.shared.subjectPlaceholder': 'e.g. Integrated studies',
@@ -844,15 +844,15 @@ export default {
     'gui.classroom.shared.optional': '(optional)',
     'gui.classroom.shared.advanced': 'Advanced settings',
     'gui.classroom.shared.advancedSummary':
-        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Display name: {author}',
+        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Affiliation: {affiliation}',
     'gui.classroom.shared.lessonCountLabel': 'Lessons',
     'gui.classroom.shared.tagsLabel': 'Tags (comma separated, up to 5)',
     'gui.classroom.shared.urlLabel': 'Supplement URL (https only)',
     'gui.classroom.shared.authorNameLabel': 'Display name (shown as the author credit)',
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
-    'gui.classroom.shared.authorMissing': 'please enter',
     'gui.classroom.shared.urlSet': 'set',
+    'gui.classroom.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',
@@ -876,17 +876,25 @@ export default {
     'gui.classroom.shared.unlistedBadge': 'Unlisted',
     'gui.classroom.shared.gradesBadge': 'Grade {grades}',
     'gui.classroom.shared.cardMeta': 'by {author} — imported {count} times',
+    'gui.classroom.shared.cardMetaNoAuthor': 'imported {count} times',
     'gui.classroom.shared.reportTitle': 'Report this assignment?',
     'gui.classroom.shared.reportReasonLabel': 'Reason for the report',
+    'gui.classroom.shared.reportReasonHint': '(required, up to 200 characters)',
     'gui.classroom.shared.importedOpen': 'Open the assignment',
+    'gui.classroom.toast.close': 'Close',
     'gui.classroom.shared.hasStarter': 'Includes a starter project — importing loads it for your class.',
     'gui.classroom.shared.urlButton': 'Supplement material (lesson plan etc.)',
-    'gui.classroom.shared.urlConfirm': 'Opens an external site ({domain}). Its content is managed by the author.',
+    'gui.classroom.shared.urlConfirmNote': 'The linked content is managed by the author.',
+    'gui.classroom.shared.urlConfirmTitle': 'Open an external site?',
     'gui.classroom.shared.urlOpen': 'Open',
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
     'gui.classroom.shared.report': 'Report',
-    'gui.classroom.shared.reportPlaceholder': 'Why are you reporting this? (required)',
+    'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
+    'gui.classroom.shared.recommendedNote':
+        'Publish it to みんなの課題 and teachers across the country can use it in their lessons.',
+    'gui.classroom.shared.recommendedLater': 'Later',
+    'gui.classroom.shared.reportPlaceholder': 'e.g. It contains images that are not suitable for school',
     'gui.classroom.shared.reportSubmit': 'Send report',
     'gui.classroom.shared.reportSent': 'Thank you. The report has been sent to the operators.',
     'gui.classroom.shared.import': 'Import into this class',
@@ -1234,12 +1242,12 @@ export default {
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino can be written only once.\nPut all the parts in one class Studuino.',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino must be written at the top of the Stage script, not inside another class or block.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end can be written only once.\nPut all the parts in one studuino do ... end.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end must be written at the top of the Stage script, not inside a class, a method or a block.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '"{ SOURCE }" is not a declaration of a part.\nWrite a part and its port (e.g. light_sensor :A6).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1255,9 +1263,19 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         'The calibration of { PART } must be an integer from { MIN } to { MAX }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in class Studuino, or set the port in the port settings.',
+        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '"{ SOURCE }": no { PART } is connected.\nWrite { RUBY_PART } and its port in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\nWrite it like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\nTo use it, change to "Write and run" (Studuino mode).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in class Studuino (e.g. studuino.dc_motor_m1.forward).',
+        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1371,7 +1389,7 @@ export default {
     'smalrubotS1.studuino.part.temperatureSensor': 'temperature sensor',
     'smalrubotS1.studuino.part.touchSensor': 'touch sensor',
     'smalrubotS1.studuino.part.pushSwitch': 'button',
-    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED]',
+    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED] (%)',
     'smalrubotS1.studuino.dcMotorDirection': 'turn [PORT] [DIRECTION]',
     'smalrubotS1.studuino.dcMotorStop': 'stop [PORT] with [MODE]',
     'smalrubotS1.studuino.servo': 'set [PORT] to [ANGLE] degrees',
@@ -1883,11 +1901,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'Studuino: real board',
     'gui.studuinoPracticeBoard.sensorsHeading': 'Sensors',
     'gui.studuinoPracticeBoard.outputsHeading': 'Parts that do work',
-    'gui.studuinoPracticeBoard.sensorA6': 'light sensor (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': 'infrared sensor (photoreflector) (A4)',
-    'gui.studuinoPracticeBoard.sensorA5': 'infrared sensor (photoreflector) (A5)',
-    'gui.studuinoPracticeBoard.sensorA7': 'sound sensor (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'touch sensor (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': 'light sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': 'infrared sensor (photoreflector) ({port})',
+    'gui.studuinoPracticeBoard.sensorSound': 'sound sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'touch sensor ({port})',
     'gui.studuinoPracticeBoard.touchPress': 'Press',
     'gui.studuinoPracticeBoard.touchPressed': 'pressed',
     'gui.studuinoPracticeBoard.touchReleased': 'not pressed',
@@ -1910,8 +1927,8 @@ export default {
     'gui.studuinoModePracticeBoard.press': 'Press',
     'gui.studuinoModePracticeBoard.on': 'on',
     'gui.studuinoModePracticeBoard.off': 'off',
-    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}',
-    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}',
+    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}%',
     'gui.studuinoModePracticeBoard.motorStop': 'stopped',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}° (reserved {reserved}°)',
@@ -1934,8 +1951,8 @@ export default {
     'gui.lessonHint.checkAnswer': 'See the correct program',
     'gui.lessonHint.checkAnswerConfirm':
         'Replace your program with the correct program? The program you made will be deleted.',
-    'gui.lessonHint.checkAnswerYes': 'Yes',
-    'gui.lessonHint.checkAnswerNo': 'No',
+    'gui.lessonHint.checkAnswerReplace': 'Use the correct program',
+    'gui.lessonHint.checkAnswerCancel': 'Cancel',
     'gui.lessonHint.finish': 'Finish',
     'gui.lessonHint.dragLabel': 'Drag to move',
     'gui.lessonHint.insertCodeError': 'The program cannot be inserted yet. Do the earlier hints first.',

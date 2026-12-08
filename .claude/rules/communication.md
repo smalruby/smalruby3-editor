@@ -30,7 +30,8 @@
 
 ## Issue・PR を頼むときは番号をそろえる
 
-- 人間にレビュー・マージ・確認を頼むときは、**Issue の番号・短い題名・PR の番号・autopilot のモニターのリンク**をそろえて書く。
-  例: 「#2512 fix(hosting): /ja.html を / へ（PR #2513）— http://localhost:8787/#2513」。PR の番号だけで頼まない。
-- なぜ: モニターの行は Issue の番号でできている。PR の番号だけだと、人間がモニターで行を探せない。
-  モニターは `#番号` 付きのリンクで開くと、その番号で探した状態で開く（`docs/autopilot/README.md` の「探す欄」）。
+- 人間にレビュー・マージ・確認を頼むときは、**Issue の番号・短い題名・PR の番号・GitHub の URL**をそろえて書く。
+  例: 「#2512 fix(hosting): /ja.html を / へ（PR #2513）— https://github.com/smalruby/smalruby3-editor/pull/2513」。PR の番号だけで頼まない。
+- autopilot のモニターのリンク（`http://localhost:8787/#番号`）は出さない。
+- なぜ: Issue の番号があれば、人間は Issue の一覧やモニターで探せる。モニターは autopilot が管理している Issue しか
+  出せず、セッションで進めた Issue では開いても何も出ない。モニターのリンクが役に立つことは少なかった（人間の判断・2026-12-08）。

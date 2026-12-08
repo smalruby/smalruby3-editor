@@ -4,19 +4,22 @@
  * opcode・引数の名前・メニューの値は docs/studuino-mode/README.md の「部品のブロック」の表が正で、
  * 構文木の生成（scratch-gui の lib/studuino-ir）と Ruby（lib/studuino-ruby）が同じ約束を使う。
  *
- * - 通常モードのパレットには出さない（E5）。どのブロックも `hideFromPalette: true` にし、
- *   Studuino モードのパレット（scratch-gui の lib/studuino-mode.js）が、割り当てた部品の
- *   ブロックだけを XML で並べる。
+ * - ブロックは 1 組（M4・#2817）。通常モードのパレットにも、割り当てた部品のブロックだけを、その部品の
+ *   最初のポートを選んだ形で出す（割り当てていない部品のブロックは `hideFromPalette: true`）。
+ *   Studuino モードのパレット（scratch-gui の lib/studuino-mode.js）は、拡張機能のカテゴリを出さずに、
+ *   割り当てた部品のブロックを XML で並べる。
  * - [ポート] のメニューは、その部品を割り当てたポートだけを「光センサー (A6)」の形で出す（S2）。
  *   値はポート名（`A6`）。
  * - ブラウザで動かしたとき（緑の旗・ブロックやスクリプトをクリックしたとき）は、Studuino モードの
  *   練習用の基板（studuino-mode-practice.js）を動かす（#2355・S16）。Studuino への書きこみは、
  *   旗・停止の右の「Studuino に書きこむ」のボタンで行う（#3097）。
+ * - 通常モードで実機をつないでいるときは、つないだ実機（studuino-parts-device.js）を動かす（M4・#2817）。
  */
 const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
-const { getStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
-const { PRACTICE_HANDLERS } = require('./studuino-mode-practice');
+const { getActiveStuduinoSettings, PORT_NAMES } = require('./studuino-settings');
+const { PART_HANDLERS } = require('./studuino-mode-practice');
+const { DEFAULT_DC_MOTOR_SPEED } = require('./dc-motor-speed');
 
 /** 部品の内部の名前 → 表示の名前（formatMessage の id と英語の既定）。 */
 const PART_LABELS = {
@@ -73,9 +76,10 @@ const STUDUINO_PART_BLOCKS = [
     { opcode: 'studuinoButtonPressed', part: 'push_switch', blockType: BlockType.BOOLEAN },
 ];
 
-/** 数の引数の既定（パレットの影の値）。DC モーターの速さはライブラリの 0〜255。 */
+/** 数の引数の既定（パレットの影の値）。DC モーターの速さは通常のブロックと同じ %。 */
 const DEFAULTS = {
-    SPEED: 100,
+    // 通常モードの「DC モーターの速度を (%) にする」と同じ既定の速さ（#3173）
+    SPEED: DEFAULT_DC_MOTOR_SPEED,
     ANGLE: 90,
     PITCH: 440,
     SECS: 1,
@@ -83,7 +87,7 @@ const DEFAULTS = {
 
 /**
  * 設定のうち、その部品を割り当てたポート（ポートの表の順）。
- * @param {object} settings - getStuduinoSettings の戻り値
+ * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @param {string} part - 部品の内部の名前
  * @returns {string[]} ポート名
  */
@@ -92,21 +96,50 @@ const portsForPart = (settings, part) => PORT_NAMES.filter((port) => settings.po
 /**
  * [ポート] のメニューの項目（「光センサー (A6)」の形）。割り当てが無いときも Blockly のメニューが
  * 空にならないよう、空の値の項目を 1 つ返す（その値のブロックは構文木の生成で使えないブロックになる）。
- * @param {object} settings - getStuduinoSettings の戻り値
+ * 作品の中で、割り当てていないポートを指すその部品のブロック（通常モードの決まったポートに無いもの・
+ * 設定を変えたあとに残ったもの）があれば、そのポートも足す。足さないと Blockly が値のポート名だけを出し、
+ * 部品の名前が消える（#3153）。
+ * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @param {string} part - 部品の内部の名前
  * @param {Function} formatMessage - 文言の関数
+ * @param {string[]} [usedPorts] - 作品の中でその部品のブロックが指しているポート
  * @returns {Array<{text: string, value: string}>} メニューの項目
  */
-const portMenuItems = (settings, part, formatMessage) => {
+const portMenuItems = (settings, part, formatMessage, usedPorts = []) => {
     const label = formatMessage(PART_LABELS[part]);
-    const ports = portsForPart(settings, part);
+    const assigned = portsForPart(settings, part);
+    const extra = PORT_NAMES.filter((port) => !assigned.includes(port) && usedPorts.includes(port));
+    const ports = [...assigned, ...extra];
     if (ports.length === 0) return [{ text: label, value: '' }];
     return ports.map((port) => ({ text: `${label} (${port})`, value: port }));
 };
 
 /**
+ * 作品の中で、その部品のブロックが [ポート] に指しているポート。
+ * @param {object} runtime - VM の runtime
+ * @param {string} part - 部品の内部の名前
+ * @returns {string[]} ポート名（重なりなし）
+ */
+const usedPortsForPart = (runtime, part) => {
+    const opcodes = STUDUINO_PART_BLOCKS.filter((b) => b.part === part && !b.noPort).map(
+        (b) => `smalrubotS1_${b.opcode}`,
+    );
+    const ports = new Set();
+    (runtime.targets || [])
+        .filter((target) => target.isOriginal)
+        .forEach((target) => {
+            Object.values(target.blocks._blocks).forEach((block) => {
+                if (!opcodes.includes(block.opcode)) return;
+                const field = block.fields && block.fields.PORT;
+                if (field && typeof field.value === 'string') ports.add(field.value);
+            });
+        });
+    return [...ports];
+};
+
+/**
  * Studuino モードのパレットに出すブロックの opcode（割り当てた部品のブロックだけ・表の順）。
- * @param {object} settings - getStuduinoSettings の戻り値
+ * @param {object} settings - getActiveStuduinoSettings の戻り値
  * @returns {Array<{opcode: string, part: string, ports: string[], hasPort: boolean}>} 出すブロックと、
  *   その部品のポート。`hasPort` は [ポート] の引数を持つか（予約したサーボを動かすブロックは持たない）
  */
@@ -118,15 +151,21 @@ const paletteBlocks = (settings) =>
 /**
  * getInfo の blocks に足すブロックの定義。
  * @param {Function} formatMessage - 文言の関数
- * @returns {object[]} ブロックの定義
+ * @param {object} settings - getActiveStuduinoSettings の戻り値（パレットに出すブロックと、ポートの既定を決める）
+ * @returns {Array<object|string>} ブロックの定義（出すブロックがあれば、その前に区切りの '---'）
  */
-const blockInfos = (formatMessage) => {
-    const port = (part) => ({ type: ArgumentType.STRING, menu: PORT_MENU_BY_PART[part], defaultValue: '' });
+const blockInfos = (formatMessage, settings) => {
+    const firstPort = (part) => portsForPart(settings, part)[0] || '';
+    const port = (part) => ({
+        type: ArgumentType.STRING,
+        menu: PORT_MENU_BY_PART[part],
+        defaultValue: firstPort(part),
+    });
     const number = (name) => ({ type: ArgumentType.NUMBER, defaultValue: DEFAULTS[name] });
     const text = {
         studuinoDcMotorSpeed: {
             id: 'smalrubotS1.studuino.dcMotorSpeed',
-            default: 'set [PORT] speed to [SPEED]',
+            default: 'set [PORT] speed to [SPEED] (%)',
             arguments: { PORT: port('dc_motor'), SPEED: number('SPEED') },
         },
         studuinoDcMotorDirection: {
@@ -214,7 +253,7 @@ const blockInfos = (formatMessage) => {
             arguments: { PORT: port('push_switch') },
         },
     };
-    return STUDUINO_PART_BLOCKS.map((b) => ({
+    const blocks = STUDUINO_PART_BLOCKS.map((b) => ({
         opcode: b.opcode,
         blockType: b.blockType,
         text: formatMessage({
@@ -223,9 +262,11 @@ const blockInfos = (formatMessage) => {
             description: `${b.opcode} block text (Studuino mode)`,
         }),
         arguments: text[b.opcode].arguments,
-        // 通常モードのパレットには出さない（E5）。Studuino モードのパレットが XML で並べる
-        hideFromPalette: true,
+        // 割り当てていない部品のブロックはパレットに出さない（作品のブロックは動く・#2817）
+        hideFromPalette: portsForPart(settings, b.part).length === 0,
     }));
+    // 通常のブロック（役割で部品を指すもの）と部品のブロックの間に区切りを入れる
+    return blocks.some((b) => !b.hideFromPalette) ? ['---', ...blocks] : blocks;
 };
 
 /**
@@ -278,18 +319,24 @@ const makeMethods = (getFormatMessage) => {
     const methods = {};
     Object.entries(PORT_MENU_BY_PART).forEach(([part, name]) => {
         methods[name] = function () {
-            return portMenuItems(getStuduinoSettings(this.runtime), part, getFormatMessage());
+            return portMenuItems(
+                getActiveStuduinoSettings(this.runtime),
+                part,
+                getFormatMessage(),
+                usedPortsForPart(this.runtime, part),
+            );
         };
     });
     STUDUINO_PART_BLOCKS.forEach((b) => {
-        // ブラウザでは練習用の基板（studuino-mode-practice.js）を動かす（#2355）。書きこみは緑の旗。
-        // 練習用の基板で動かせないブロックは何もしない（値のブロックは 0 / 偽）
+        // 通常モードで実機をつないでいればその実機を、そうでなければ練習用の基板（studuino-mode-practice.js）を
+        // 動かす（#2355・#2817）。書きこみは緑の旗。動かせないブロックは何もしない（値のブロックは 0 / 偽）
         const fallback =
             b.blockType === BlockType.REPORTER ? 0 : b.blockType === BlockType.BOOLEAN ? false : undefined;
         methods[b.opcode] = function (args, util) {
-            const handler = PRACTICE_HANDLERS[b.opcode];
-            if (!handler || !this.studuinoPractice) return fallback;
-            const value = handler(this, args || {}, util);
+            const handler = PART_HANDLERS[b.opcode];
+            const board = this.studuinoPartsBoard;
+            if (!handler || !board) return fallback;
+            const value = handler(board, args || {}, util);
             return typeof value === 'undefined' ? fallback : value;
         };
     });
@@ -303,6 +350,7 @@ module.exports = {
     DEFAULTS,
     portsForPart,
     portMenuItems,
+    usedPortsForPart,
     paletteBlocks,
     blockInfos,
     menuInfos,

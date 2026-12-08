@@ -164,7 +164,7 @@
 | `$color-primary-dark` | `$looks-secondary-dark` | 主の色の上の枠・押したときの塗り |
 | `$color-primary-transparent` | `$looks-transparent` | フォーカスの輪・ホバーの枠 |
 | `$color-action` | `$motion-tertiary` | 青を主の色にしている独自の画面（クラス管理）の主ボタン・文字リンク・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$membership-blue` |
-| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1 |
+| `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
 | `$color-text` | `$text-primary` | 本文の文字 |
 | `$color-text-muted` | `$text-primary-transparent` | 補助の文字 |
 | `$color-surface` | `$ui-white` | 本文・カード・モーダルの本文の背景 |
@@ -174,9 +174,13 @@
 | `$color-warning` / `$color-warning-background` | `$data-primary` / `$ui-alert-orange` | 注意（`alert.css` の `.warn`） |
 | `$color-success` / `$color-success-background` | `$extensions-tertiary` / `$extensions-light` | 成功（`alert.css` の `.success`） |
 | `$color-info` / `$color-info-background` | `$motion-primary` / `$ui-primary` | お知らせ（`alert.css` の `.info-blue`） |
+| `$color-suggestion` / `$color-suggestion-background` | `$color-info` / `$color-info-background`（枠 `$motion-primary`・地 `#E5F0FF`） | 提案・お知らせの帯（クラス管理の「提案の帯」。[`components/alerts.md`](components/alerts.md)）。**色は 1 色 1 意味**: 提案・お知らせは青。緑（`$color-success*`）は済んだ知らせと推薦の札だけ。赤は入力の誤りだけ。提案を緑で出すと、済んだ知らせと見分けられず、そこにその色で出す理由が分からなくなる |
 | `$color-emphasis` / `$color-emphasis-background` | `#a33d00` / `$ui-alert-orange` | 文言の中の強調（レッスンのヒントの `**…**`）。上流の `$red-tertiary`（`#E64D00`）は淡い地に 3.5:1 で足りないので濃くした値を持つ（地に 5.9:1・白に 6.5:1） |
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
-| `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の取り消せる操作の確認の枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
+| `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の、フォームの中で聞く確認のオレンジの枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`）、押せる注意書き（`.class-settings-save-hint`）、AI の設定の「まだ確認されていません」の注意と「未保存」の印（`class-ai-settings.css` の `.unconfirmed` / `.unsaved`）の文字。ダイアログとの使い分けは [`components/confirm.md`](components/confirm.md) の「クラス管理の確認」）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
+| `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
+| `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
+| `$color-error-background` / `$color-error-border` / `$color-error-strong` | `#fff1f2` / `#f2a7ac` / `#a1121b` | エラーの囲み（クラス管理の `classroom-modal.css` の `.error-box`。参加できなかったときなど）の地・枠・見出しの文字。見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
@@ -187,12 +191,13 @@
 | `$color-seat-not-started` / `$color-seat-not-started-text` | `#eceef3` / `$text-primary` | 座席: レッスンを始めていない。文字は地に 5.5:1 |
 | `$color-disabled` / `$color-disabled-text` | `#eceef3` / `#9ca0ad` | クラス管理の押せないボタン（主・副・テキストとも同じ）。押せない部品は WCAG 1.4.3 の対象外なので、はっきり淡くする（文字は地に 2.3:1） |
 | `$color-ai-1`〜`$color-ai-6` | `#7b6cf0` `#3fa9e6` `#3cc59a` `#e9b93c` `#ee7f8c` `#b77ad9` | **AI を使うボタン**（「AI に相談」の `AskAiButton`）の虹色の枠（[`components/ask-ai.md`](components/ask-ai.md)）。autopilot のモニターの「AI に任せる」の輪（`--ap-go-1`〜`--ap-go-6` のライト）と同じ 6 色にして、AI を使うものの見た目を 1 つにする。虹色は AI を使うボタンだけに使う。枠は飾りなので文字のコントラストの対象にしない |
-| `$color-ai-background` / `$color-ai-text` / `$color-ai-border` | `#f1ecff` / `#4b2a91` / `#b9a3ef` | 「AI に相談」の囲みとボタン（[`components/ask-ai.md`](components/ask-ai.md)）。淡い紫の地（囲み・ボタンに乗せたとき・いまの手順のボタン）・濃い紫の文字（地に 9:1 以上）・囲みの紫の点線の枠。「AI」の印は文字の色を地にして白い文字（10:1） |
+| `$color-ai-background` / `$color-ai-text` / `$color-ai-border` | `#f1ecff` / `#4b2a91` / `#b9a3ef` | 「AI に相談」の囲みとボタン（[`components/ask-ai.md`](components/ask-ai.md)）。淡い紫の地（囲み・ボタンに乗せたとき・いまの手順のボタン）・濃い紫の文字（地に 9:1 以上）・囲みの紫の点線の枠。「AI」の印は文字の色を地にして白い文字（10:1）。クラスの設定の「このクラスで使う AI」の欄（`class-ai-settings.css`）も、欄の枠と条件の確認の囲み（左の線と地）にこの紫を使う |
 | `$color-step-now` / `$color-step-done` / `$color-step-todo` | `$color-action` / `$color-seat-submitted` / `$color-border` | 縦のステッパーの番号の丸と枠（[`components/inner-stepper.md`](components/inner-stepper.md)）。いまの小手順と枠は操作の青、済んだ小手順は提出済みの緑（白い ✓ が 5.1:1）、まだの小手順は枠線の色 |
 | `$color-grade-s` / `$color-grade-a` / `$color-grade-b` / `$color-grade-c` | `#1e4a8c` / `$color-action` / `#9dbce8` / `#dbe6f6` | 評価 S/A/B/C のグラフの色（総合評価の積み上げ帯と点）。S → C の順の評価なので、操作の青の 1 色の濃さで並べる（赤は使わない） |
 | `$color-grade-on-dark` / `$color-grade-on-light` | `#ffffff` / `#1a2a4a` | 評価の色の上の文字。S・A の地には白（8.7:1 / 4.7:1）、B・C の地には濃い紺（7.3:1 / 11:1） |
 | （クラスの色） | JS の `CLASS_COLORS`（`src/lib/classroom-class-color.js`） | クラス管理のクラスの色の帯。その先生のクラスの一覧から画面の側で選ぶので CSS のトークンにはしない。8 色・どれも白に 4.5:1 以上。決め方は [`../classroom/ui-ux.md`](../classroom/ui-ux.md) の「共通: クラスの色」 |
 | `$space-small` / `$space-medium` / `$space-large` | `calc($space / 2)` / `$space` / `calc($space * 2)` | 余白 0.25rem / 0.5rem / 1rem |
+| `$space-dialog` | `1.25rem 1.5rem` | クラス管理の確認のダイアログの内側の余白（上下・左右） |
 | `$radius-small` | `$form-radius` | ボタン・入力欄 |
 | `$radius-medium` | `0.5rem` | カード・ライブラリの項目・吹き出し |
 | `$radius-round` | `50%` | 丸いアイコンボタン・アバター |
@@ -202,6 +207,9 @@
 | `$size-tab-min-width` | `5rem`（80px） | クラス管理のタブの最小の幅。「形」のような短いラベルのタブも押しやすい幅にそろえる |
 | `$size-ai-border` | `2px` | AI を使うボタンの虹色の枠の太さ（ふつうのボタンの枠は 1px。細いと虹が見えにくいので太くする） |
 | `$size-command-list-width` / `$space-command-list-row` / `$size-category-bar` | `15rem`（240px）/ `0.25rem`（4px）/ `4px` | 命令一覧の幅・行の上下の余白・行の左のなかまの色の帯（[`components/command-list.md`](components/command-list.md)） |
+| `$size-dialog-width` | `28rem`（448px） | クラス管理の確認のダイアログの幅（狭い画面では画面の幅 - 2rem まで縮む） |
+| `$space-toast-edge` / `$size-toast-width` | `1.5rem`（24px）/ `24rem` | クラス管理のトースト（操作の結果の知らせ）の画面の端（左・下）からの余白と幅（[`components/alerts.md`](components/alerts.md) の「知らせの使い分け」） |
+| `$z-index-toast` / `$duration-toast-enter` | `600` / `0.2s` | トーストの重なり順（モーダル 510・上流のアラート 520 の上）と出るときの動きの時間 |
 | `$size-touch-target` | `2.75rem`（44px） | 指で押す所の最小の大きさ（スマホ・引き出しの行とボタン。WCAG 2.5.5） |
 | `$font-size-xsmall` | `0.625rem` | 入力欄のラベル・バッジ |
 | `$font-size-small` | `$menu-bar-standard-font-size` | メニューバー・タブ |
@@ -214,6 +222,8 @@
 | `$font-weight-bold` | `bold` | 太字 |
 | `$shadow-raised` | `0 0 0.5rem hsla(0, 0%, 0%, 0.25)` | 浮いたもの（札・吹き出し） |
 | `$transition-standard` | `all 0.25s ease` | ホバー・選択の切り替え |
+| `$shadow-dialog` | `0 0.5rem 1.5rem hsla(0, 0%, 0%, 0.2)` | クラス管理の確認のダイアログの影（ページから浮いて見える） |
+| `$motion-confirm` | `0.15s` | クラス管理の確認が出てくる動きの時間（ダイアログがふわっと出る・オレンジの枠の高さが開く）。何が起きたかが分かる短さ。`prefers-reduced-motion: reduce` では動かさない |
 | `$motion-ai` | `5s` | AI を使うボタンの虹色が 1 周する時間。ゆっくりめぐらせて「AI がやる」ことを示し、急かさない。押せないときと `prefers-reduced-motion: reduce` では止める |
 
 重なり順は別名を作らない。独自のモーダルやメニューは上流の `$z-index-modal` などをそのまま使う。

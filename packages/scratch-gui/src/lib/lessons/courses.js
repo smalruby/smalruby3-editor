@@ -3206,11 +3206,11 @@ const ctrlLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\n  loop do\n  end\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: ctrlCode((w) => `loop do\n  ${w.v} = studuino.sensor_value("ir_a4")\nend\n`),
+                    blocks: ctrlCode((w) => `loop do\n  ${w.v} = studuino.sensor_value(:ir_a4)\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: ctrlCode((w) => `${w.v} = studuino.sensor_value("ir_a4")\nsay(${w.v})\n`),
+                    blocks: ctrlCode((w) => `${w.v} = studuino.sensor_value(:ir_a4)\nsay(${w.v})\n`),
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
             ]),
@@ -3234,7 +3234,7 @@ const ctrlLesson1 = defineLesson({
             quiz: challengeQuiz('ctrl-l1-measure', 1),
             code: ctrlCode(
                 (w) =>
-                    `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("ir_a4")\n` +
+                    `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value(:ir_a4)\n` +
                     `    say(${w.v})\n  end\nend\n`,
             ),
         },
@@ -3254,11 +3254,11 @@ const ctrlLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\n  loop do\n  end\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'loop do\n  studuino.led("left", true)\n  sleep(1)\nend\n',
+                    blocks: 'loop do\n  studuino.turn_led_on(:left)\n  sleep(1)\nend\n',
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'studuino.led("left", true)\nsleep(1)\nstuduino.led("left", false)\nsleep(1)\n',
+                    blocks: 'studuino.turn_led_on(:left)\nsleep(1)\nstuduino.turn_led_off(:left)\nsleep(1)\n',
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -3281,8 +3281,8 @@ const ctrlLesson1 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l1-blink', 1),
             code:
-                'when_flag_clicked do\n  loop do\n    studuino.led("left", true)\n    sleep(1)\n' +
-                '    studuino.led("left", false)\n    sleep(1)\n  end\nend\n',
+                'when_flag_clicked do\n  loop do\n    studuino.turn_led_on(:left)\n    sleep(1)\n' +
+                '    studuino.turn_led_off(:left)\n    sleep(1)\n  end\nend\n',
         },
         // 3 タッチセンサーで LED をつけよう: 押しているあいだだけ LED をつける。タッチセンサーは押すと 0、
         // はなすと 1（とびとびの値＝デジタル）
@@ -3304,13 +3304,13 @@ const ctrlLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  if false\n  else\n  end\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("touch") == 0\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value(:touch) == 0\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("touch") == 0\n  studuino.led("left", true)\n' +
-                        'else\n  studuino.led("left", false)\nend\n',
+                        'if studuino.sensor_value(:touch) == 0\n  studuino.turn_led_on(:left)\n' +
+                        'else\n  studuino.turn_led_off(:left)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
             ]),
@@ -3328,8 +3328,8 @@ const ctrlLesson1 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l1-touch-led', 1),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("touch") == 0\n' +
-                '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:touch) == 0\n' +
+                '      studuino.turn_led_on(:left)\n    else\n      studuino.turn_led_off(:left)\n    end\n' +
                 '  end\nend\n',
         },
         // 4 さかい目を決めよう: 赤外線センサー (A4) の値がさかい目（250）より大きければ「暗い」、そうでなければ「明るい」と
@@ -3355,13 +3355,13 @@ const ctrlLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  if false\n  else\n  end\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("ir_a4") > 250\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value(:ir_a4) > 250\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: ctrlCode(
                         (w) =>
-                            `if studuino.sensor_value("ir_a4") > 250\n  say("${w.dark}")\n` +
+                            `if studuino.sensor_value(:ir_a4) > 250\n  say("${w.dark}")\n` +
                             `else\n  say("${w.bright}")\nend\n`,
                     ),
                 },
@@ -3386,7 +3386,7 @@ const ctrlLesson1 = defineLesson({
             quiz: challengeQuiz('ctrl-l1-threshold', 0),
             code: ctrlCode(
                 (w) =>
-                    `when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n` +
+                    `when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 250\n` +
                     `      say("${w.dark}")\n    else\n      say("${w.bright}")\n    end\n  end\nend\n`,
             ),
         },
@@ -3417,19 +3417,19 @@ const ctrlLesson2 = defineLesson({
                     target: HINT_TARGETS.PALETTE,
                     blocks: ctrlCode(
                         (w) =>
-                            `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("ir_a4")\n  end\nend\n`,
+                            `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value(:ir_a4)\n  end\nend\n`,
                     ),
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: ctrlCode((w) => `${w.v} = studuino.sensor_value("ir_a4")\nif ${w.v} > 250\nelse\nend\n`),
+                    blocks: ctrlCode((w) => `${w.v} = studuino.sensor_value(:ir_a4)\nif ${w.v} > 250\nelse\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: ctrlCode(
                         (w) =>
-                            `if ${w.v} > 250\n  studuino.led("left", true)\nelse\n` +
-                            '  studuino.led("left", false)\nend\n',
+                            `if ${w.v} > 250\n  studuino.turn_led_on(:left)\nelse\n` +
+                            '  studuino.turn_led_off(:left)\nend\n',
                     ),
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -3453,9 +3453,9 @@ const ctrlLesson2 = defineLesson({
             quiz: challengeQuiz('ctrl-l2-auto-light', 0),
             code: ctrlCode(
                 (w) =>
-                    `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("ir_a4")\n` +
-                    `    if ${w.v} > 250\n      studuino.led("left", true)\n    else\n` +
-                    '      studuino.led("left", false)\n    end\n  end\nend\n',
+                    `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value(:ir_a4)\n` +
+                    `    if ${w.v} > 250\n      studuino.turn_led_on(:left)\n    else\n` +
+                    '      studuino.turn_led_off(:left)\n    end\n  end\nend\n',
             ),
         },
         // 2 近づいたらつけよう: センサーを赤外線センサー（フォトリフレクタ）に替え、近づいた（値が大きい）ときに LED を
@@ -3479,13 +3479,13 @@ const ctrlLesson2 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("ir_a4") > 250\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value(:ir_a4) > 250\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") > 250\n  studuino.led("left", true)\nelse\n' +
-                        '  studuino.led("left", false)\nend\n',
+                        'if studuino.sensor_value(:ir_a4) > 250\n  studuino.turn_led_on(:left)\nelse\n' +
+                        '  studuino.turn_led_off(:left)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
             ]),
@@ -3502,8 +3502,8 @@ const ctrlLesson2 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l2-near-light', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n' +
-                '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 250\n' +
+                '      studuino.turn_led_on(:left)\n    else\n      studuino.turn_led_off(:left)\n    end\n' +
                 '  end\nend\n',
         },
         // 3 図から作ろう：夜だけ押しボタン式（読んで作る）: 暗い「かつ」タッチセンサーを押している ときだけ LED をつける
@@ -3538,8 +3538,8 @@ const ctrlLesson2 = defineLesson({
             quiz: challengeQuiz('ctrl-l2-read-diagram', 0),
             code:
                 'when_flag_clicked do\n  loop do\n' +
-                '    if studuino.sensor_value("ir_a4") > 250 && studuino.sensor_value("touch") == 0\n' +
-                '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
+                '    if studuino.sensor_value(:ir_a4) > 250 && studuino.sensor_value(:touch) == 0\n' +
+                '      studuino.turn_led_on(:left)\n    else\n      studuino.turn_led_off(:left)\n    end\n' +
                 '  end\nend\n',
         },
     ],
@@ -3572,11 +3572,11 @@ const ctrlLesson3 = defineLesson({
             steps: withDiagramFirst('ctrl-l3-dc-motor', [
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'when_flag_clicked do\n  studuino.dc_motor("M1", "normal", 0.5)\nend\n',
+                    blocks: 'when_flag_clicked do\n  studuino.control_motor(:M1, :normal, 0.5)\nend\n',
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'studuino.dc_motor("M1", "normal", 0.5)\nsleep(1)\nstuduino.dc_motor("M1", "reverse", 0.5)\n',
+                    blocks: 'studuino.control_motor(:M1, :normal, 0.5)\nsleep(1)\nstuduino.control_motor(:M1, :reverse, 0.5)\n',
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -3589,8 +3589,8 @@ const ctrlLesson3 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l3-dc-motor', 0),
             code:
-                'when_flag_clicked do\n  studuino.dc_motor("M1", "normal", 0.5)\n  sleep(1)\n' +
-                '  studuino.dc_motor("M1", "reverse", 0.5)\nend\n',
+                'when_flag_clicked do\n  studuino.control_motor(:M1, :normal, 0.5)\n  sleep(1)\n' +
+                '  studuino.control_motor(:M1, :reverse, 0.5)\nend\n',
         },
         // 2 サーボで角度を決めよう（課題⑤B）: 1 秒でアームを 0 度 → 1 秒待つ → 1 秒で 90 度。決めた角度で止まる
         {
@@ -3646,12 +3646,12 @@ const ctrlLesson3 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("ir_a4") > 250\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value(:ir_a4) > 250\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") > 250\n  studuino.bend_arm(90, 1)\nelse\n' +
+                        'if studuino.sensor_value(:ir_a4) > 250\n  studuino.bend_arm(90, 1)\nelse\n' +
                         '  studuino.bend_arm(0, 1)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -3669,7 +3669,7 @@ const ctrlLesson3 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l3-auto-switch', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 250\n' +
                 '      studuino.bend_arm(90, 1)\n    else\n      studuino.bend_arm(0, 1)\n    end\n  end\nend\n',
         },
         // 4 ぶつかったら止まる車: タッチセンサーを押したら（ぶつかったら）車を止め、そうでなければ前に進める
@@ -3692,13 +3692,13 @@ const ctrlLesson3 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("touch") == 0\nelse\nend\n',
+                    blocks: 'if studuino.sensor_value(:touch) == 0\nelse\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("touch") == 0\n  studuino.action("stop")\nelse\n' +
-                        '  studuino.action("forward")\nend\n',
+                        'if studuino.sensor_value(:touch) == 0\n  studuino.action(:stop)\nelse\n' +
+                        '  studuino.action(:forward)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
             ]),
@@ -3715,8 +3715,8 @@ const ctrlLesson3 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l3-bumper-car', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("touch") == 0\n' +
-                '      studuino.action("stop")\n    else\n      studuino.action("forward")\n    end\n  end\nend\n',
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:touch) == 0\n' +
+                '      studuino.action(:stop)\n    else\n      studuino.action(:forward)\n    end\n  end\nend\n',
         },
     ],
 });
@@ -3780,7 +3780,7 @@ const ctrlLesson4 = defineLesson({
                     target: HINT_TARGETS.PALETTE,
                     blocks: ctrlL4Code(
                         (w) =>
-                            `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("ir_a4")\n  end\nend\n`,
+                            `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value(:ir_a4)\n  end\nend\n`,
                     ),
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -3806,7 +3806,7 @@ const ctrlLesson4 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l4-send', 0),
             code: ctrlL4Code(
-                (w) => `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value("ir_a4")\n  end\nend\n`,
+                (w) => `when_flag_clicked do\n  loop do\n    ${w.v} = studuino.sensor_value(:ir_a4)\n  end\nend\n`,
             ),
         },
         // 2 届いた明るさで LED（仕事をする側）: 相手から届いた「あかるさ」（メッシュのセンサーの値）が 250 より大きければ
@@ -3846,8 +3846,8 @@ const ctrlLesson4 = defineLesson({
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: ctrlL4Code(
                         (w) =>
-                            `if mesh.sensor_value("${w.name}") > 250\n  studuino.led("left", true)\nelse\n` +
-                            '  studuino.led("left", false)\nend\n',
+                            `if mesh.sensor_value("${w.name}") > 250\n  studuino.turn_led_on(:left)\nelse\n` +
+                            '  studuino.turn_led_off(:left)\nend\n',
                     ),
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
@@ -3873,7 +3873,7 @@ const ctrlLesson4 = defineLesson({
             code: ctrlL4Code(
                 (w) =>
                     `when_flag_clicked do\n  loop do\n    if mesh.sensor_value("${w.name}") > 250\n` +
-                    '      studuino.led("left", true)\n    else\n      studuino.led("left", false)\n    end\n' +
+                    '      studuino.turn_led_on(:left)\n    else\n      studuino.turn_led_off(:left)\n    end\n' +
                     '  end\nend\n',
             ),
         },
@@ -3907,7 +3907,7 @@ const ctrlLesson4 = defineLesson({
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: ctrlL4Code(
-                        (w) => `when_receive("${w.go}") do\n  studuino.dc_motor("M1", "normal", 1)\nend\n`,
+                        (w) => `when_receive("${w.go}") do\n  studuino.control_motor(:M1, :normal, 1)\nend\n`,
                     ),
                 },
                 { target: HINT_TARGETS.KEYBOARD },
@@ -3934,7 +3934,7 @@ const ctrlLesson4 = defineLesson({
             code: ctrlL4Code(
                 (w) =>
                     `when_key_pressed("space") do\n  broadcast("${w.go}")\nend\n\n` +
-                    `when_receive("${w.go}") do\n  studuino.dc_motor("M1", "normal", 1)\nend\n`,
+                    `when_receive("${w.go}") do\n  studuino.control_motor(:M1, :normal, 1)\nend\n`,
             ),
         },
     ],
@@ -3948,23 +3948,23 @@ const ctrlLesson4 = defineLesson({
 const CTRL_SET_SPEED = studuinoOpcode('setMotorSpeed');
 // 5-4 の土台: 近づいたら止まり、そうでなければ進む車（3-4 のタッチセンサーを赤外線センサーにしたもの）
 const CTRL_L5_CAR_BASE =
-    'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 700\n      studuino.action("stop")\n' +
-    '    else\n      studuino.action("forward")\n    end\n  end\nend\n';
+    'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 700\n      studuino.action(:stop)\n' +
+    '    else\n      studuino.action(:forward)\n    end\n  end\nend\n';
 const CTRL_L5_CAR =
-    'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 700\n      studuino.action("stop")\n' +
-    '    else\n      if studuino.sensor_value("ir_a4") > 300\n        studuino.set_motor_speed("left", 20)\n' +
-    '        studuino.set_motor_speed("right", 20)\n      else\n        studuino.set_motor_speed("left", 60)\n' +
-    '        studuino.set_motor_speed("right", 60)\n      end\n      studuino.action("forward")\n    end\n  end\nend\n';
+    'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 700\n      studuino.action(:stop)\n' +
+    '    else\n      if studuino.sensor_value(:ir_a4) > 300\n        studuino.set_motor_speed(:left, 20)\n' +
+    '        studuino.set_motor_speed(:right, 20)\n      else\n        studuino.set_motor_speed(:left, 60)\n' +
+    '        studuino.set_motor_speed(:right, 60)\n      end\n      studuino.action(:forward)\n    end\n  end\nend\n';
 const CTRL_L5_WORDS = { ja: { call: 'よびだし' }, 'ja-Hira': { call: 'よびだし' }, en: { call: 'call' } };
 const ctrlL5Code = (make) =>
     Object.fromEntries(Object.entries(CTRL_L5_WORDS).map(([locale, words]) => [locale, make(words)]));
 const CTRL_CALL_MESSAGE = ['よびだし', 'call'];
 // 5-5 の土台: 合図「よびだし」を受け取ったら LED を 3 回点滅させる（仕事をする側）
 const ctrlL5Receiver = (w) =>
-    `when_receive("${w.call}") do\n  3.times do\n    studuino.led("left", true)\n    sleep(0.3)\n` +
-    '    studuino.led("left", false)\n    sleep(0.3)\n  end\nend\n';
+    `when_receive("${w.call}") do\n  3.times do\n    studuino.turn_led_on(:left)\n    sleep(0.3)\n` +
+    '    studuino.turn_led_off(:left)\n    sleep(0.3)\n  end\nend\n';
 const ctrlL5Sender = (w) =>
-    `when_flag_clicked do\n  loop do\n    if studuino.sensor_value("touch") == 0\n      broadcast("${w.call}")\n` +
+    `when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:touch) == 0\n      broadcast("${w.call}")\n` +
     '      sleep(1)\n    end\n  end\nend\n';
 const ctrlLesson5 = defineLesson({
     id: 'ctrl-l5',
@@ -4003,8 +4003,8 @@ const ctrlLesson5 = defineLesson({
             quiz: challengeQuiz('ctrl-l5-hallway', 0),
             code:
                 'when_flag_clicked do\n  loop do\n' +
-                '    if studuino.sensor_value("ir_a5") > 250 && studuino.sensor_value("ir_a4") > 250\n' +
-                '      studuino.led("left", true)\n      sleep(3)\n    else\n      studuino.led("left", false)\n' +
+                '    if studuino.sensor_value(:ir_a5) > 250 && studuino.sensor_value(:ir_a4) > 250\n' +
+                '      studuino.turn_led_on(:left)\n      sleep(3)\n    else\n      studuino.turn_led_off(:left)\n' +
                 '    end\n  end\nend\n',
         },
         // 2 冷蔵庫の開けっぱなしを知らせる: 冷蔵庫の中の赤外線センサーが明るい（値が小さい・とびらが開いている）あいだ、LED を
@@ -4029,14 +4029,14 @@ const ctrlLesson5 = defineLesson({
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks:
-                        'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") < 250\n    else\n' +
+                        'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) < 250\n    else\n' +
                         '    end\n  end\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") < 250\n  studuino.led("left", true)\n  sleep(0.5)\n' +
-                        '  studuino.led("left", false)\n  sleep(0.5)\nelse\n  studuino.led("left", false)\nend\n',
+                        'if studuino.sensor_value(:ir_a4) < 250\n  studuino.turn_led_on(:left)\n  sleep(0.5)\n' +
+                        '  studuino.turn_led_off(:left)\n  sleep(0.5)\nelse\n  studuino.turn_led_off(:left)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
             ]),
@@ -4059,9 +4059,9 @@ const ctrlLesson5 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l5-fridge', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") < 250\n' +
-                '      studuino.led("left", true)\n      sleep(0.5)\n      studuino.led("left", false)\n      sleep(0.5)\n' +
-                '    else\n      studuino.led("left", false)\n    end\n  end\nend\n',
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) < 250\n' +
+                '      studuino.turn_led_on(:left)\n      sleep(0.5)\n      studuino.turn_led_off(:left)\n      sleep(0.5)\n' +
+                '    else\n      studuino.turn_led_off(:left)\n    end\n  end\nend\n',
         },
         // 3 自動で開くごみ箱: 手を近づけたら（赤外線センサーの値が大きい）アームでふたを開け、2 秒待って閉める
         {
@@ -4079,12 +4079,12 @@ const ctrlLesson5 = defineLesson({
             steps: withDiagramFirst('ctrl-l5-trash-can', [
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n    end\n  end\nend\n',
+                    blocks: 'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 250\n    end\n  end\nend\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") > 250\n  studuino.bend_arm(90, 0.5)\n  sleep(2)\n' +
+                        'if studuino.sensor_value(:ir_a4) > 250\n  studuino.bend_arm(90, 0.5)\n  sleep(2)\n' +
                         '  studuino.bend_arm(0, 0.5)\nend\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
@@ -4108,7 +4108,7 @@ const ctrlLesson5 = defineLesson({
             ],
             quiz: challengeQuiz('ctrl-l5-trash-can', 0),
             code:
-                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value("ir_a4") > 250\n' +
+                'when_flag_clicked do\n  loop do\n    if studuino.sensor_value(:ir_a4) > 250\n' +
                 '      studuino.bend_arm(90, 0.5)\n      sleep(2)\n      studuino.bend_arm(0, 0.5)\n    end\n  end\nend\n',
         },
         // 4 ぶつかる前にゆっくり止まる車: 近づいたら止まる車（土台）に、少し近いときはゆっくり（速さ 20）、遠いときは
@@ -4133,14 +4133,14 @@ const ctrlLesson5 = defineLesson({
                 { target: HINT_TARGETS.CODE_AREA, blocks: CTRL_L5_CAR_BASE },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: 'if studuino.sensor_value("ir_a4") > 300\nelse\nend\nstuduino.action("forward")\n',
+                    blocks: 'if studuino.sensor_value(:ir_a4) > 300\nelse\nend\nstuduino.action(:forward)\n',
                 },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     blocks:
-                        'if studuino.sensor_value("ir_a4") > 300\n  studuino.set_motor_speed("left", 20)\n' +
-                        '  studuino.set_motor_speed("right", 20)\nelse\n  studuino.set_motor_speed("left", 60)\n' +
-                        '  studuino.set_motor_speed("right", 60)\nend\nstuduino.action("forward")\n',
+                        'if studuino.sensor_value(:ir_a4) > 300\n  studuino.set_motor_speed(:left, 20)\n' +
+                        '  studuino.set_motor_speed(:right, 20)\nelse\n  studuino.set_motor_speed(:left, 60)\n' +
+                        '  studuino.set_motor_speed(:right, 60)\nend\nstuduino.action(:forward)\n',
                 },
                 { target: HINT_TARGETS.PRACTICE_BOARD },
             ]),

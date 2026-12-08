@@ -17,6 +17,15 @@ import {
   resolveZoneName,
 } from './zone-records';
 
+/**
+ * CDK の外で持つ、いまの AppSync のカスタムドメインの証明書（us-east-1）。
+ * ここに無いドメインは、スタックが新しく証明書を作る。
+ */
+export const EXISTING_CERTIFICATE_ARNS: Readonly<Record<string, string>> = {
+  'graphql.api.smalruby.app': 'arn:aws:acm:us-east-1:007325983811:certificate/e3f02ada-4335-4147-9fcb-1bd5e075e2fd',
+  'stg.graphql.api.smalruby.app': 'arn:aws:acm:us-east-1:007325983811:certificate/bd7dddfd-7379-4a70-b4c9-c20ae891bcef',
+};
+
 /** Ruby の Lambda の資産（`lambda/`）から外すもの。`lambda/tests` は infra/shared のテストのコピー。 */
 export const LAMBDA_ASSET_EXCLUDE = 'tests';
 
@@ -50,25 +59,19 @@ export class MeshV2Stack extends cdk.Stack {
         domainName: resolveZoneName(process.env.ROUTE53_ZONE_NAME, customDomain),
       });
 
-      // 証明書だけは、作ったときのゾーン（`api.smalruby.app`）で検証したままにする（#2882 のレビュー）。
-      // カスタムリソースの HostedZoneId が変わると新しい証明書を作り、ARN が変わる。AppSync の
-      // DomainName は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。
-      // ゾーンの ID は cdk.context.json の控えから読む（子のゾーンを消したあとも、控えがあれば引ける）。
-      // 更新の検証は smalruby.app に書いた検証 CNAME（ZoneRecords）で通る。
-      const certificateZone = route53.HostedZone.fromLookup(this, 'CertificateHostedZone', {
-        domainName: apiBaseDomain,
-      });
-
-      const dnsValidatedCertificate = new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
-        domainName: customDomain,
-        hostedZone: certificateZone,
-        region: certificateRegion,
-      });
-      // カスタムリソースを消しても証明書は消さない（R9 の B2 の 1 回目・#2011）。次の変更で証明書を
-      // ARN で読みこむ形に替えてカスタムリソースを外すので、その前に RETAIN を出しておく。
-      // カスタムリソースの更新は RemovalPolicy の変化では証明書を作り直さない（ARN は変わらない）。
-      dnsValidatedCertificate.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
-      certificate = dnsValidatedCertificate;
+      // いまの prod・stg の証明書は ARN で読みこむ（CDK の外で持つ・#3199）。作ったときのカスタムリソース
+      // （DnsValidatedCertificate）は消した子のゾーン（`api.smalruby.app`）の ID を持っていたので外した。
+      // AppSync の DomainName は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちるため、
+      // 証明書は作り直さずに同じ ARN を使い続ける。更新の検証は smalruby.app の検証 CNAME（ZoneRecords）で通る。
+      const existingCertificateArn = EXISTING_CERTIFICATE_ARNS[customDomain];
+      certificate = existingCertificateArn
+        ? acm.Certificate.fromCertificateArn(this, 'ApiCertificate', existingCertificateArn)
+        : // 新しく立てるドメインは、smalruby.app のゾーンで検証する証明書を作る（AppSync の要件で us-east-1）。
+          new acm.DnsValidatedCertificate(this, 'ApiCertificate', {
+            domainName: customDomain,
+            hostedZone: zone,
+            region: certificateRegion,
+          });
 
       domainOptions = {
         certificate,

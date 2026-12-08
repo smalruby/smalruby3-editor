@@ -18,6 +18,7 @@
 //
 // Every Ruby statement has `jaLine` (the Japanese line it comes from) and may
 // have `comment`; a block has `closeLine` / `closeAfter` (see ./ja-ast.js).
+import { rubyParameterName } from './parameter-name.js';
 import { each, run } from './run.js';
 import { indexToRuby, settingsOf } from './settings.js';
 
@@ -291,7 +292,7 @@ class RubyBuilder {
      * @returns {string} The Ruby name (`@x`, `x`, ...).
      */
     variableName(name) {
-        if (this.params && this.params.has(name)) return name;
+        if (this.params && this.params.has(name)) return rubyParameterName(name);
         const naming = this.options.variable || ((n) => n);
         return naming(name, { array: this.names.arrays.has(name) });
     }
@@ -711,7 +712,7 @@ class RubyBuilder {
         return {
             type: 'DefNode',
             name: s.name,
-            parameters: s.params,
+            parameters: s.params.map(rubyParameterName),
             statements,
             ...closing(s),
         };

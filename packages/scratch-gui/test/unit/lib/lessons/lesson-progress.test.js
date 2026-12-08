@@ -112,6 +112,32 @@ describe('lesson progress', () => {
             expect(mergeProgress(mine, other)).toBe(mine);
             expect(mergeProgress(mine, emptyProgress())).toBe(mine);
         });
+
+        // 別のタブで記録を消したあと、こちらの写しに残った古い記録を戻さない（#2980）
+        test('drops records in the copy that are older than when the other side cleared them', () => {
+            let mine = markChallengeCompleted(emptyProgress(), 'blocks-l1-quiz', NOW);
+            mine = markChallengeCompleted(mine, 'blocks-l1-count', '2026-11-12T00:00:00.000Z');
+            const cleared = { ...emptyProgress(), clearedAt: LATER };
+            const merged = mergeProgress(mine, cleared);
+            expect(Object.keys(merged.challenges)).toEqual(['blocks-l1-count']);
+            expect(merged.clearedAt).toBe(LATER);
+            // 消したあとに別のタブが足した記録は残す
+            const other = markChallengeCompleted(cleared, 'blocks-l1-broadcast', '2026-11-13T00:00:00.000Z');
+            expect(Object.keys(mergeProgress(mine, other).challenges).sort()).toEqual([
+                'blocks-l1-broadcast',
+                'blocks-l1-count',
+            ]);
+        });
+
+        test('keeps the copy when it already knows the same or a newer clear', () => {
+            const mine = { ...markChallengeCompleted(emptyProgress(), 'blocks-l1-quiz', LATER), clearedAt: NOW };
+            expect(mergeProgress(mine, { ...emptyProgress(), clearedAt: NOW })).toBe(mine);
+            // 相手が古い（消す前の）記録でも、こちらの消した日時は残す
+            const old = markChallengeCompleted(emptyProgress(), 'blocks-l1-count', '2026-11-01T00:00:00.000Z');
+            const merged = mergeProgress(mine, old);
+            expect(merged.clearedAt).toBe(NOW);
+            expect(Object.keys(merged.challenges)).toEqual(['blocks-l1-quiz']);
+        });
     });
 
     describe('lessonProgress', () => {
@@ -322,6 +348,14 @@ describe('lesson progress', () => {
             saveProgress(progress, storage);
             expect(JSON.parse(storage.data[LESSON_PROGRESS_STORAGE_KEY]).version).toBe(1);
             expect(loadProgress(storage)).toEqual(progress);
+        });
+
+        test('keeps when the records were cleared', () => {
+            const storage = makeStorage();
+            saveProgress({ ...emptyProgress(), clearedAt: NOW }, storage);
+            expect(loadProgress(storage)).toEqual({ ...emptyProgress(), clearedAt: NOW });
+            storage.data[LESSON_PROGRESS_STORAGE_KEY] = '{"challenges":{},"clearedAt":3}';
+            expect(loadProgress(storage)).toEqual(emptyProgress());
         });
 
         test('loads empty progress when nothing is stored', () => {

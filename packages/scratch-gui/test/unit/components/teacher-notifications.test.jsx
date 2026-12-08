@@ -109,6 +109,31 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(onShowAll).toHaveBeenCalled();
     });
 
+    test('Esc はメニューもパネルも止めず、クラス管理に任せる（クラス管理ごと隠す・#3220）', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherNotifications {...defaultProps()} isOpen notifications={many(1)} unreadCount={1} />
+                </IntlProvider>
+            </div>,
+        );
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.keyDown(screen.getByTestId('classroom-notifications-open-all'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
+    });
+
+    test('⋮メニューの項目を押すと、メニューを閉じてフォーカスを ⋮ へ移す (#3018)', () => {
+        renderNotifications({ isOpen: true, notifications: many(3), unreadCount: 3 });
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        const item = screen.getByTestId('classroom-notifications-mark-all-read');
+        item.focus();
+        fireEvent.click(item);
+        expect(screen.queryByTestId('classroom-notifications-menu')).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(screen.getByTestId('classroom-notifications-menu-button'));
+    });
+
     test('未読0なら「すべて既読にする」は無効。1件でも一覧は件数に依らず開ける', () => {
         renderNotifications({ isOpen: true, notifications: many(1), unreadCount: 0 });
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));

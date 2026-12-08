@@ -113,6 +113,76 @@ describe('dnclToRuby: the koshien connect HAT (#2728)', () => {
         expect(jaLinesOf(result)).toEqual([1, 2, 3, 7, 7, 4, 5, 6, 6]);
     });
 
+    test('the comment lines after the last statement go after the HAT (#2751)', () => {
+        const ja = ['ゲームに接続する("player1")', 'a = 1', '# あとのコメント'].join('\n');
+        const result = dnclToRuby(ja);
+        expect(result.errors).toEqual([]);
+        expect(result.ruby).toBe(
+            ['koshien.when_connect_game(name: "player1") do', '  @a = 1', 'end', '# あとのコメント'].join('\n'),
+        );
+        expect(jaLinesOf(result)).toEqual([1, 2, 2, 3]);
+    });
+
+    test('the blank lines and the comment lines at the end stay in their order after the HAT (#2751)', () => {
+        const ja = ['ゲームに接続する("player1")', 'a = 1', '', '# あと 1', '# あと 2', ''].join('\n');
+        expect(dnclToRuby(ja).ruby).toBe(
+            ['koshien.when_connect_game(name: "player1") do', '  @a = 1', 'end', '', '# あと 1', '# あと 2', ''].join(
+                '\n',
+            ),
+        );
+    });
+
+    test('a comment line between the statements stays in the HAT (#2751)', () => {
+        expect(dnclToRuby(['ゲームに接続する("player1")', '# a に 1', 'a = 1', '# おわり'].join('\n')).ruby).toBe(
+            ['koshien.when_connect_game(name: "player1") do', '  # a に 1', '  @a = 1', 'end', '# おわり'].join('\n'),
+        );
+    });
+
+    test('a comment line at the end of a block in the HAT stays in the block (#2751)', () => {
+        const ja = ['ゲームに接続する("player1")', 'もし 真 ならば:', '    a = 1', '    # おわり'].join('\n');
+        expect(dnclToRuby(ja).ruby).toBe(
+            [
+                'koshien.when_connect_game(name: "player1") do',
+                '  if true',
+                '    @a = 1',
+                '    # おわり',
+                '  end',
+                'end',
+            ].join('\n'),
+        );
+    });
+
+    test('a comment line after the last statement and before a function goes after the HAT (#2751)', () => {
+        const ja = [
+            'ゲームに接続する("player1")',
+            '一歩進む()',
+            '# あと',
+            '',
+            '# 1 歩だけ進む',
+            '関数 一歩進む():',
+            '    表示する("進む")',
+        ].join('\n');
+        expect(dnclToRuby(ja).ruby).toBe(
+            [
+                'koshien.when_connect_game(name: "player1") do',
+                '  一歩進む()',
+                'end',
+                '# あと',
+                '',
+                '# 1 歩だけ進む',
+                'def 一歩進む()',
+                '  console.puts("進む")',
+                'end',
+            ].join('\n'),
+        );
+    });
+
+    test('with only comment lines below it the HAT is empty and the comments follow it (#2751)', () => {
+        expect(dnclToRuby('ゲームに接続する("player1")\n# まだ書いていない').ruby).toBe(
+            'koshien.when_connect_game(name: "player1") do\nend\n# まだ書いていない',
+        );
+    });
+
     test('a call of a function whose name starts with `def` stays in the HAT', () => {
         const ja = ['関数 def処理():', '    表示する(1)', 'ゲームに接続する("player1")', 'def処理()', 'a = 1'].join(
             '\n',

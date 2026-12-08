@@ -165,6 +165,7 @@ export default {
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラスかんり',
+    'gui.classroomTeacherMenu.resume': 'クラスかんりにもどる',
     'gui.classroomTeacherMenu.currentAssignment': 'いまのかだいをひらく',
     'gui.classroomTeacherMenu.classList': 'クラスいちらんをひらく',
     'gui.classroomTeacherMenu.notifications': 'おしらせ',
@@ -667,7 +668,7 @@ export default {
     'gui.classroom.classAi.confirm': 'このクラスはじょうけんをみたしています（ひっす）',
     'gui.classroom.classAi.urlChange': 'せいとがひらくページをかえる（いまは {url}）',
     'gui.classroom.classAi.urlLabel': 'せいとがひらくページ',
-    'gui.classroom.classAi.try': 'ためす（べつタブ）',
+    'gui.classroom.classAi.try': 'ためす',
     'gui.classroom.classAi.urlError.required': 'URL をいれてください。',
     'gui.classroom.classAi.urlError.https': 'https:// ではじまる URL をいれてください。',
     'gui.classroom.classAi.urlError.adultOnly': '18 さいいじょうだけがつかえるサービスなのでえらべません。',
@@ -889,7 +890,7 @@ export default {
     'gui.classroom.shared.levelHigh': 'こうとうがっこう',
     'gui.classroom.shared.levelOther': 'そのた',
     'gui.classroom.shared.formHint':
-        'かだいのせつめいページとスタータープロジェクトがスナップショットとしてこうかいされます。ていしゅつぶつやせいとのじょうほうはきょうゆうされません。',
+        'こうかいされるのはせつめいページとスターターだけです。ていしゅつぶつやせいとのじょうほうはきょうゆうされません。',
     'gui.classroom.shared.titlePlaceholder': 'れい: ねこあつめにゅうもん',
     'gui.classroom.shared.summaryPlaceholder': 'れい: はじめてのゲームづくり',
     'gui.classroom.shared.subjectPlaceholder': 'れい: そうごうてきながくしゅうのじかん',
@@ -913,15 +914,15 @@ export default {
     'gui.classroom.shared.optional': '（なくてもよい）',
     'gui.classroom.shared.advanced': 'くわしいせってい',
     'gui.classroom.shared.advancedSummary':
-        'コマすう: {lessons}・タグ: {tags}・ほそくしりょう: {url}・ひょうじめい: {author}',
+        'コマすう: {lessons}・タグ: {tags}・ほそくしりょう: {url}・しょぞく: {affiliation}',
     'gui.classroom.shared.lessonCountLabel': 'コマすう',
     'gui.classroom.shared.tagsLabel': 'タグ（カンマくぎり・5こまで）',
     'gui.classroom.shared.urlLabel': 'ほそくしりょうの URL（https のみ）',
     'gui.classroom.shared.authorNameLabel': 'ひょうじめい（とうこうしゃのクレジットとしてこうかいされます）',
     'gui.classroom.shared.affiliationLabel': 'しょぞく',
     'gui.classroom.shared.noneValue': 'なし',
-    'gui.classroom.shared.authorMissing': 'いれてください',
     'gui.classroom.shared.urlSet': 'あり',
+    'gui.classroom.externalLink.newTab': '（あたらしいタブでひらきます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': 'きょうゆうする',
     'gui.classroom.shared.published': '「みんなのかだい」にこうかいしました: {title}（© {author} / CC BY 4.0）',
@@ -971,8 +972,10 @@ export default {
     'gui.classroom.shared.unlistedBadge': 'とりさげちゅう',
     'gui.classroom.shared.limitedBadge': 'げんていこうかい',
     'gui.classroom.shared.recommendedBadge': 'すいせん',
+    'gui.classroom.shared.recommendedHeading': 'うんえいが この かだいを すいせんしました',
     'gui.classroom.shared.recommendedNote':
-        'このかだいは うんえいの すいせんを うけています。みんなのかだいへの ぜんたいこうかいを けんとうしてみませんか？',
+        'みんなのかだいに ぜんたいこうかいすると、ぜんこくの せんせいが じゅぎょうで つかえます。',
+    'gui.classroom.shared.recommendedLater': 'あとで',
     'gui.classroom.shared.broaden': 'みんなのかだいに こうかいする',
     'gui.classroom.shared.broadenSubmit': 'ぜんたいこうかいする',
     'gui.classroom.shared.broadenDone': 'みんなのかだいに こうかいしました。きょうゆう ありがとうございます！',
@@ -983,18 +986,21 @@ export default {
     'gui.classroom.board.shareSuggested': 'きょうゆう おすすめ',
     'gui.classroom.shared.gradesBadge': '{grades}ねん',
     'gui.classroom.shared.cardMeta': 'とうこう: {author} ・ とりこみ {count} かい',
+    'gui.classroom.shared.cardMetaNoAuthor': 'とりこみ {count} かい',
     'gui.classroom.shared.reportTitle': 'このかだいをつうほうしますか？',
     'gui.classroom.shared.reportReasonLabel': 'つうほうのりゆう',
+    'gui.classroom.shared.reportReasonHint': '（ひっす・200じまで）',
     'gui.classroom.shared.importedOpen': 'かだいをひらく',
+    'gui.classroom.toast.close': 'とじる',
     'gui.classroom.shared.hasStarter': 'スタータープロジェクトつき — とりこむとじゅぎょうでそのままつかえます。',
     'gui.classroom.shared.urlButton': 'ほそくしりょう（がくしゅうしどうあんなど）',
-    'gui.classroom.shared.urlConfirm':
-        'がいぶサイト（{domain}）をひらきます。リンクさきのないようはとうこうしゃがかんりしています。',
+    'gui.classroom.shared.urlConfirmNote': 'リンクさきのないようは、とうこうしゃがかんりしています。',
+    'gui.classroom.shared.urlConfirmTitle': 'がいぶのサイトをひらきますか？',
     'gui.classroom.shared.urlOpen': 'ひらく',
     'gui.classroom.shared.unlist': 'とりさげる',
     'gui.classroom.shared.republish': 'さいこうかいする',
     'gui.classroom.shared.report': 'つうほう',
-    'gui.classroom.shared.reportPlaceholder': 'つうほうのりゆう（ひっす・200じまで）',
+    'gui.classroom.shared.reportPlaceholder': 'れい: ないようがきょういくにてきさないがぞうをふくんでいる',
     'gui.classroom.shared.reportSubmit': 'つうほうをおくる',
     'gui.classroom.shared.reportSent': 'ありがとうございます。うんえいにつうほうをおくりました。',
     'gui.classroom.shared.import': 'このクラスにとりこむ',
@@ -1636,12 +1642,12 @@ export default {
         '「{ SOURCE }」— シンボルは +、-、*、/ などのけいさんにはつかえません。\n{ SUGGESTION } のように .to_s するとけいさんにつかえます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
         '「{ SOURCE }」— シンボルとシンボルいがいのあたいは >、<、>=、<= でくらべられません。\n== でくらべるか、.to_s でもじれつにへんかんしてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino は 1 つだけかけます。\nぶひんはすべて 1 つの class Studuino にまとめてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino は、ほかの class やブロックのなかではなく、ステージのスクリプトのせんとうにかいてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end（スタディーノのポートのせってい）はステージにだけかけます。\nステージのスクリプトのせんとうにうつしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end は 1 つだけかけます。\nぶひんはすべて 1 つの studuino do ... end にまとめてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end は、class・メソッド・ブロックのなかではなく、ステージのスクリプトのせんとうにかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '「{ SOURCE }」はぶひんのせんげんではありません。\nぶひんとポートをかいてください（れい: light_sensor :A6）。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1649,17 +1655,27 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
         '「{ PORT }」はスタディーノのポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかをつかってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
-        '{ PART } はポート { PORT } につなげません。\nそのぶひんをつなげるポートをえらんでください。',
+        '{ PART }はポート { PORT } につなげません。\nそのぶひんをつなげるポートをえらんでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
         'ポート { PORT } を 2 かいせんげんしています。\n1 つのポートにつなげるぶひんは 1 つだけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration':
-        '{ PART } にはほせいちがありません。\ncalibration: をかけるのは dc_motor と servo_motor だけです。',
+        '{ PART }にはほせいちがありません。\ncalibration: をかけるのは dc_motor と servo_motor だけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
-        '{ PART } のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
+        '{ PART }のほせいちは { MIN } から { MAX } までのせいすうにしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+        '「{ SOURCE }」: ポート { PORT } に{ PART }をつないでいません。\nstuduino do ... end に { DECLARATION } とかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '「{ SOURCE }」: { PART }をつないでいません。\nstuduino do ... end に { RUBY_PART } とポートをかくか、にゅうしゅつりょくのせっていでぶひんをえらんでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '「{ SOURCE }」: つないでうごかすとき（つうじょうモード）は、{ PART }は { PORTS } だけにつないでいます。\n{ EXAMPLE } のようにかいてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '「{ SOURCE }」: つないでうごかすとき（つうじょうモード）は、{ PART }をつかえません。\nつかうときは、「かきこんでうごかす」（スタディーノモード）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '「{ SOURCE }」: { PART }は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートをかいてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルでかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nclass Studuino でせんげんしたぶひんをつかってください（れい: studuino.dc_motor_m1.forward）。',
+        '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nstuduino do ... end でせんげんしたぶひんをつかってください（れい: studuino.dc_motor(:M1).forward）。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` がたりません。\n`)` をついかしてひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` がたりません。\n`]` をついかしてはいれつをとじてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` がたりません。\n`}` をついかしてハッシュをとじてください。',
@@ -1796,7 +1812,7 @@ export default {
     'smalrubotS1.studuino.part.temperatureSensor': 'おんどセンサー',
     'smalrubotS1.studuino.part.touchSensor': 'タッチセンサー',
     'smalrubotS1.studuino.part.pushSwitch': 'ボタン',
-    'smalrubotS1.studuino.dcMotorSpeed': '[PORT] のはやさを [SPEED] にする',
+    'smalrubotS1.studuino.dcMotorSpeed': '[PORT] のはやさを [SPEED] (%) にする',
     'smalrubotS1.studuino.dcMotorDirection': '[PORT] を [DIRECTION] でまわす',
     'smalrubotS1.studuino.dcMotorStop': '[PORT] を [MODE] でとめる',
     'smalrubotS1.studuino.servo': '[PORT] を [ANGLE] どにする',
@@ -2266,11 +2282,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'スタディーノ: じっき',
     'gui.studuinoPracticeBoard.sensorsHeading': 'センサー',
     'gui.studuinoPracticeBoard.outputsHeading': 'しごとをおこなうぶぶん',
-    'gui.studuinoPracticeBoard.sensorA6': 'ひかりセンサー (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': 'せきがいせんセンサー (A4)',
-    'gui.studuinoPracticeBoard.sensorA5': 'せきがいせんセンサー (A5)',
-    'gui.studuinoPracticeBoard.sensorA7': 'おとセンサー (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'タッチセンサー (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': 'ひかりセンサー ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': 'せきがいせんセンサー ({port})',
+    'gui.studuinoPracticeBoard.sensorSound': 'おとセンサー ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'タッチセンサー ({port})',
     'gui.studuinoPracticeBoard.touchPress': 'おす',
     'gui.studuinoPracticeBoard.touchPressed': 'おしている',
     'gui.studuinoPracticeBoard.touchReleased': 'おしていない',
@@ -2293,8 +2308,8 @@ export default {
     'gui.studuinoModePracticeBoard.press': 'おす',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
-    'gui.studuinoModePracticeBoard.motorNormal': 'せいてん・はやさ {speed}',
-    'gui.studuinoModePracticeBoard.motorReverse': 'ぎゃくてん・はやさ {speed}',
+    'gui.studuinoModePracticeBoard.motorNormal': 'せいてん・はやさ {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': 'ぎゃくてん・はやさ {speed}%',
     'gui.studuinoModePracticeBoard.motorStop': 'とまっている',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}°（よやく {reserved}°）',
@@ -2317,8 +2332,8 @@ export default {
     'gui.lessonHint.checkAnswer': 'せいかいのプログラムをかくにんする',
     'gui.lessonHint.checkAnswerConfirm':
         'せいかいのプログラムでおきかえますか？あなたがつくったプログラムはきえます。',
-    'gui.lessonHint.checkAnswerYes': 'はい',
-    'gui.lessonHint.checkAnswerNo': 'いいえ',
+    'gui.lessonHint.checkAnswerReplace': 'せいかいのプログラムにする',
+    'gui.lessonHint.checkAnswerCancel': 'やめる',
     'gui.lessonHint.finish': 'おわり',
     'gui.lessonHint.dragLabel': 'ドラッグでうごかせます',
     'gui.lessonHint.insertCodeError': 'まだプログラムをいれられないよ。さきにヒントのとおりにたそう。',

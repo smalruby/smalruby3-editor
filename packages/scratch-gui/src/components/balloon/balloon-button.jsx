@@ -4,8 +4,10 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import styles from './balloon.css';
 
-const BalloonButton = ({ children, className, primary = false, ...rest }) => (
+// ref はボタンに渡す（確認を開いたときに、やめる方へフォーカスを移すため）
+const BalloonButton = React.forwardRef(({ children, className, primary = false, ...rest }, ref) => (
     <button
+        ref={ref}
         type="button"
         className={classNames(styles.button, { [styles.primary]: primary }, className)}
         data-balloon-primary={primary ? 'true' : 'false'}
@@ -13,7 +15,9 @@ const BalloonButton = ({ children, className, primary = false, ...rest }) => (
     >
         {children}
     </button>
-);
+));
+
+BalloonButton.displayName = 'BalloonButton';
 
 BalloonButton.propTypes = {
     children: PropTypes.node,

@@ -88,7 +88,7 @@ test('opKey: Issue があれば op:番号、無ければ op だけ', () => {
 
 test('opUrl: 後ろで続ける操作は async=1 と issue を付ける（URL に issue があれば重ねない）', () => {
     assert.strictEqual(opUrl('delegate', { background: true, issue: 7 }), '/delegate?async=1&issue=7');
-    assert.strictEqual(opUrl('release-check/merge', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/merge?issue=9&async=1');
+    assert.strictEqual(opUrl('release-check/close', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/close?issue=9&async=1');
     assert.strictEqual(opUrl('tick', { background: true }), '/tick?async=1');
     assert.strictEqual(opUrl('tasks/run', { query: { id: 'a b' } }), '/tasks/run?id=a%20b');
     assert.strictEqual(opUrl('answer', { background: false, issue: 3 }), '/answer');
@@ -103,7 +103,7 @@ test('opKeyForControl: 描き直したボタンから操作の鍵を決める', 
     assert.strictEqual(opKeyForControl({ act: 'rel-collect', issue: '7' }), 'delegate:7');
     assert.strictEqual(opKeyForControl({ act: 'ans-go', issue: '8' }), 'answer:8');
     assert.strictEqual(opKeyForControl({ act: 'ans-save', issue: '8' }), 'answer:8');
-    assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'merge-epic' }), 'release-check/merge:9');
+    assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'merge-epic' }), 'release-check/merge-check:9');
     assert.strictEqual(opKeyForControl({ act: 'fy-ask', issue: '9', fyAct: 'resolve' }), 'resolve-conflict:9');
     assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'open' }), null);
     assert.strictEqual(opKeyForControl({ act: 'exp' }), null);
@@ -489,33 +489,23 @@ test('delegateMany: 子の 403（合言葉が古い）も、ふつうの操作�
     ]);
 });
 
-test('学びの PR のマージの断り（200 で merged:false）は失敗の一覧に載らないので、「一覧で見る」を付けない（#3202）', async () => {
+test('学びの PR の確かめ・作成の断り（200 で error）は失敗の一覧に載らないので、「一覧で見る」を付けない（#3202）', async () => {
     const start = MONITOR_HTML.indexOf("document.getElementById('lt-learn-btn').onclick");
     const end = MONITOR_HTML.indexOf("document.getElementById('lt-task-form').onsubmit", start);
     assert.ok(start > 0 && end > start);
-    const fetchImpl = async () => jsonResponse(200, { merged: false, error: 'CI が通っていません' });
-    const { api, toasts, el } = loadRunOp({ fetchImpl,
-        extraSrc: 'let ltLearnAction = \'merge\'; function ltRefresh() {}\n' + MONITOR_HTML.slice(start, end) });
-    await el('lt-learn-btn').onclick({ currentTarget: null });
-    // opts はページの中（vm）の物なので、JSON にして比べる
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
-        { text: '学びの PR をマージできませんでした: CI が通っていません', isErr: true, opts: { list: false } },
-    ]);
-    assert.strictEqual(el('lt-learn-msg').textContent, 'CI が通っていません');
-    assert.strictEqual(api.localFailures.length, 0);
-});
-
-test('EPIC のマージのあとに閉じきれなかった（200 で closed:false）ときは失敗のトーストにするが、一覧に載らないので「一覧で見る」を付けない（#3202）', async () => {
-    const start = MONITOR_HTML.indexOf('const epicMergedMessage');
-    const end = MONITOR_HTML.indexOf('// 「EPIC を閉じる」', start);
-    assert.ok(start > 0 && end > start);
-    const fetchImpl = async () => jsonResponse(200, { ok: true, issue: 9, pr: 90, closed: false, failed: ['close: boom'] });
-    const { api, toasts, ctx } = loadRunOp({ fetchImpl, extraSrc: MONITOR_HTML.slice(start, end) });
-    await ctx.mergeEpic({ issue: 9 }, null);
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [
-        { text: 'EPIC #9: PR #90 はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: close: boom', isErr: true, opts: { list: false } },
-    ]);
-    assert.strictEqual(api.localFailures.length, 0);
+    for (const [action, text] of [
+        ['merge', '学びの PR を確かめられませんでした: CI が通っていません'],
+        ['pr', '学びの PR を作れませんでした: CI が通っていません'],
+    ]) {
+        const fetchImpl = async () => jsonResponse(200, { merged: false, error: 'CI が通っていません' });
+        const { api, toasts, el } = loadRunOp({ fetchImpl,
+            extraSrc: 'let ltLearnAction = ' + JSON.stringify(action) + '; let ltLearnPr = null; function ltRefresh() {}\n' + MONITOR_HTML.slice(start, end) });
+        await el('lt-learn-btn').onclick({ currentTarget: null });
+        // opts はページの中（vm）の物なので、JSON にして比べる
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{ text, isErr: true, opts: { list: false } }]);
+        assert.strictEqual(el('lt-learn-msg').textContent, 'CI が通っていません');
+        assert.strictEqual(api.localFailures.length, 0);
+    }
 });
 
 // ---- 失敗の一覧と「AI に調べてもらう」（#2875） ----

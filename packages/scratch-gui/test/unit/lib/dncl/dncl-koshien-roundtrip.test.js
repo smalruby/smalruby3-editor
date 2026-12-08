@@ -97,6 +97,40 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
         expect(dnclToRuby(ja).ruby).toBe(ruby);
     });
 
+    test('a comment after the HAT stays after it (#2751)', () => {
+        const ruby = dedent`
+            koshien.when_connect_game(name: "player1") do
+              koshien.turn_over
+            end
+            # あとのコメント
+        `;
+        const ja = dedent`
+            ゲームに接続する("player1")
+            ターンを終了する()
+            # あとのコメント
+        `;
+        expect(rubyToDncl(ruby)).toEqual({ dncl: ja, errors: [] });
+        expect(dnclToRuby(ja).ruby).toBe(ruby);
+    });
+
+    test('the comment on the end of the HAT goes to the connect line, as the blocks write it (#2751)', () => {
+        const ruby = dedent`
+            koshien.when_connect_game(name: "player1") do
+              koshien.turn_over
+            end # おわり
+        `;
+        const ja = dedent`
+            ゲームに接続する("player1") # おわり
+            ターンを終了する()
+        `;
+        expect(rubyToDncl(ruby)).toEqual({ dncl: ja, errors: [] });
+        expect(dnclToRuby(ja).ruby).toBe(dedent`
+            koshien.when_connect_game(name: "player1") do # おわり
+              koshien.turn_over
+            end
+        `);
+    });
+
     test('a statement out of the HAT is an error, and the Ruby is not changed', () => {
         const ruby = dedent`
             @a = 1

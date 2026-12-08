@@ -178,28 +178,30 @@ Ruby の書き方は `studuino.` のまま（下の「Ruby の書き方」）。
 
 ## Ruby の書き方
 
-**書き出しは全部 `studuino.`**。**読みこみは `studuino.` と `smalrubot_s1.` の両方を受けつける**ので、前に書いた Ruby のプログラムや教材もそのままブロックにできる（ブロックにしてから書き出すと `studuino.` になる）。変わったのはレシーバーの名前だけで、メソッド名と引数の形は前と同じ。
+**書き出しは全部 `studuino.`**。メソッドの名前はブロックの名前にそろえ、メニューの選択肢はシンボル（`:forward`）で書く。**前の書き方も読みこめる**ので、前に書いた Ruby のプログラムや教材もそのままブロックにできる（ブロックにしてから書き出すと新しい書き方になる）。読みこめる前の書き方は、`smalrubot_s1.` の呼び出し・文字列で書いた選択肢（`"forward"`）・前の名前（`led(位置, true/false)`・`get_motor_speed(位置)`・`dc_motor(モーター, 向き[, 秒数])`）。
 
 | ブロック | Ruby |
 |---|---|
-| `action` | `studuino.action("forward")` |
-| `actionAndStopAfter` | `studuino.action("forward", 0.5)` |
+| `action` | `studuino.action(:forward)` |
+| `actionAndStopAfter` | `studuino.action(:forward, 0.5)` |
 | `bendArm` | `studuino.bend_arm(90, 1)` |
-| `getSensorValue` | `studuino.sensor_value("light")` |
-| `turnLedOn` / `turnLedOff` | `studuino.led("left", true)` / `studuino.led("left", false)` |
-| `getMotorSpeed` | `studuino.get_motor_speed("left")` |
-| `setMotorSpeed` | `studuino.set_motor_speed("left", 50)` |
-| `controlMotor` | `studuino.dc_motor("M1", "normal")` |
-| `controlMotorAndStopAfter` | `studuino.dc_motor("M1", "normal", 0.5)` |
+| `getSensorValue` | `studuino.sensor_value(:light)` |
+| `turnLedOn` / `turnLedOff` | `studuino.turn_led_on(:left)` / `studuino.turn_led_off(:left)` |
+| `getMotorSpeed` | `studuino.motor_speed(:left)` |
+| `setMotorSpeed` | `studuino.set_motor_speed(:left, 50)` |
+| `controlMotor` | `studuino.control_motor(:M1, :normal)` |
+| `controlMotorAndStopAfter` | `studuino.control_motor(:M1, :normal, 0.5)` |
 | `setArmCalibration` | `studuino.arm_calibration = 0` |
 
-引数の文字列はメニューの値（`forward` / `backward` / `left` / `right` / `stop`、`light` / `ir_a4` / `ir_a5` / `touch` / `sound` / `left` / `right`、`M1` / `M2`、`normal` / `reverse` / `stop`）。`dc_motor` は `studuino.` の新しいメソッドで、`smalrubot_s1.dc_motor` も読みこめる。
+シンボルはメニューの値（`forward` / `backward` / `left` / `right` / `stop`、`light` / `ir_a4` / `ir_a5` / `touch` / `sound` / `left` / `right`、`M1` / `M2`、`normal` / `reverse` / `stop`）。メニューに無い値（`studuino.action(:jump)` など）は、変換のエラーになる。
+
+シンボルにした理由: 選択肢は決まった値の中から選ぶもので、自由な文字列ではないため。Ruby の gem として実装するときも、決まった値をシンボルで受けとるのが Ruby のふつうの形になる。メソッドの名前をブロックの名前（`turnLedOn` → `turn_led_on`、`controlMotor` → `control_motor`）にそろえたのは、ブロックと Ruby を行き来するときに、名前から同じ命令だと分かるようにするため。
 
 ```ruby
 # 前の書き方（読みこめる）
 smalrubot_s1.sensor_value("ir_a4")
 # ブロックにしてから書き出すと
-studuino.sensor_value("ir_a4")
+studuino.sensor_value(:ir_a4)
 ```
 
 - 変換器は、同じ表（メソッドと引数のチェック）を `studuino` と `smalrubot_s1` の 2 つのレシーバーで登録している。Ruby タブのふりがな（「アーテックロボ」）と補完も両方のレシーバーで同じ。補完は `studuino.` を入れ、`smalrubot` と打っても見つかる。
@@ -216,6 +218,7 @@ studuino.sensor_value("ir_a4")
 - **実機がつながったら（`connected` になったら）、実機** を使う。切れたら（`disconnecting` / `disconnected`）練習用の基板にもどる。つないでいる途中（`scanned` / `connecting`）は、まだ練習用の基板。
 - 実機につながっているときにシリアルへ出すコマンドは、練習用の基板を入れる前と同じ。
 - 作品を止める（止めるボタン）と、実機（つながっていれば）と練習用の基板の両方で、LED を消してモーターを止める。
+- 作品を読みこむ（「ファイル → 新規」も。`PROJECT_LOADED`）と、練習用の基板のサーボの角度とキャリブレーションをはじめ（90°・0）にもどす。緑の旗（`PROJECT_START`）と止めるボタンでは、サーボの角度は残す。
 - モーターの速さ（`setMotorSpeed`）は設定なので、両方の基板に入れる。つなぐ前に決めた速さも、つないだあとに使われる。
 - いまどちらを使っているかは、状態の `mode` でわかる（パネルの「練習用の基板」/「実機（Studuino）」の見出しに使う）。
 
@@ -226,28 +229,56 @@ studuino.sensor_value("ir_a4")
 ```js
 {
     mode: 'practice',            // 'practice'（練習用の基板を使っている）/ 'device'（実機につながっている）
-    leds: { A0: false, A1: false },                 // 左（A0）・右（A1）の LED。true = オン
+    leds: { A0: false, A1: false },                 // 左・右の LED。true = オン
     motors: {
         M1: { direction: 'stop', speed: 50 },       // 左のモーター
         M2: { direction: 'stop', speed: 50 },       // 右のモーター
     },
     servo: { D10: { degree: 90, calibration: 0 } }, // アームのいまの角度（0〜180）と調整（-15〜15）
-    sensors: { A2: 0, A4: 0, A5: 0, A6: 0, A7: 0 }, // タッチ・赤外線 A4・赤外線 A5・光・音
+    sensors: { A2: 0, A4: 0, A5: 0, A6: 0, A7: 0 }, // タッチ・赤外線（左）・赤外線（右）・光・音
+    layout: {                                       // 役割ごとのポート（入出力の設定から決める。割り当てが無い役割は null）
+        leds: { left: 'A0', right: 'A1' },
+        motors: { left: 'M1', right: 'M2' },
+        servo: 'D10',
+        sensors: { touch: 'A2', irLeft: 'A4', irRight: 'A5', light: 'A6', sound: 'A7' },
+    },
 }
 ```
 
+- 通常モードは、いつも教科書のロボットカーの配線。`leds` / `motors` / `servo` / `sensors` のキーは、
+  **決まったポート**（下の「入出力の設定とポート」）。
 - `direction` は `'normal'`（正転）・`'reverse'`（逆転）・`'stop'`（停止）。`controlMotor` はそのモーターだけを変える。前進 = M1/M2 とも正転、後退 = とも逆転、左に回る = M1 逆転・M2 正転、右に回る = M1 正転・M2 逆転。
 - `speed` は、最後に動かしたときの速さ（%）。実機と同じく、速さのブロックは次に動かしたときから使われる。止めても `speed` は残る。
 - `bendArm` は実機と同じく、秒数のあいだ角度を少しずつ変える（`degree` がフレームごとに変わる）。
+
+### 入出力の設定とポート
+
+通常モード（つないで動かす）は、**いつも決まったポート（教科書のロボットカーの配線）** で動く。通常モードのファームウェアの
+ポートは決まっているので、入出力の設定（`extensionStorage.smalrubotS1` の `ports`）を変えると実機では動かなくなるため。
+入出力の設定は Studuino モードのときだけ使い（[`docs/studuino-mode/README.md`](../studuino-mode/README.md) の「保存の形」）、
+通常モードのあいだも作品に残す。実装は VM の `getActiveStuduinoSettings`（通常モードでは `ports` を `DEFAULT_PORTS` にする）と `normal-layout.js`。
+
+| ブロックの役割 | ポート |
+|---|---|
+| LED の左・右 | A0・A1 |
+| 赤外線センサーの左（`left` / `ir_a4`）・右（`right` / `ir_a5`） | A4・A5 |
+| タッチ・光・音のセンサー | A2・A6・A7 |
+| アーム（サーボモーター） | D10 |
+| DC モーターの左・右 | M1・M2 |
+
+- センサーのメニューの文言のポート（「光センサー (A6)」の A6）も決まったポートのまま。
+- 実機は、つないだときに決まったポートを初期化する。練習用の基板とパネルも決まったポートで描く。
+- 通常モードのパレットの部品のブロック（`studuino.`）も、決まったポートの部品だけを出す。つないでいないときは、この練習用の基板に写す
+  （[`docs/studuino-mode/README.md`](../studuino-mode/README.md) の「部品のブロックをつないで動かすとき」）。
 
 ### 初期値
 
 | もの | 初期値 | 理由 |
 |---|---|---|
-| センサー（A2 / A4 / A5 / A6 / A7） | すべて `0` | 実機なしで動かしていた作品は、これまでセンサーが 0 だった。同じ値から始める |
-| LED（A0 / A1） | オフ | 実機の初期化のあとと同じ |
-| モーター（M1 / M2） | 停止・速さ 50 | 速さは実機の既定値（50%）と同じ |
-| サーボ（D10） | 90 度・調整 0 | 実機をつないだときの角度と同じ |
+| センサー（既定は A2 / A4 / A5 / A6 / A7） | すべて `0` | 実機なしで動かしていた作品は、これまでセンサーが 0 だった。同じ値から始める |
+| LED（既定は A0 / A1） | オフ | 実機の初期化のあとと同じ |
+| モーター（既定は M1 / M2） | 停止・速さ 50 | 速さは実機の既定値（50%）と同じ |
+| サーボ（既定は D10） | 90 度・調整 0 | 実機をつないだときの角度と同じ |
 
 センサーの値は数で受け取り、範囲は制限しない（パネルのスライダーの範囲はパネルで決める）。
 
@@ -275,12 +306,13 @@ GUI は、イベントを聞いて表示し、センサーの値はこのメソ�
 - **見出し**: 「練習用の基板」（ひらがなの表示は「れんしゅうようのきばん」。Studuino モードのパネルと同じ題。見出しにマウスを乗せると「実機がつながっていないので、ブロックはこの練習用の基板で動きます。」）。実機につながっているあいだ（`mode` が `'device'`）は
   「実機（Studuino）」（ひらがなの表示は「じっき（スタディーノ）」）に変わり、センサーの操作と部品の表示を消す（命令は実機に届き、練習用の基板は使わないため）。
   実機と練習用は、見出しの色の違いでも見分けられる（`studuino-practice-board.css`）。
-- **センサー**（拡張機能の選択肢と同じ名前）:
+- **センサー**（拡張機能の選択肢と同じ名前。ポートは入出力の設定で割り当てたもの。下は既定の設定のとき。割り当てていない部品は出さない）:
   - 光センサー (A6)・赤外線センサー（フォトリフレクタ）(A4) / (A5)・音センサー (A7) は **スライダー（0〜1023）と数字**。
     範囲は Studuino のアナログの値（`analogRead`）と同じ。
   - タッチセンサー (A2) は **押しているあいだだけ押した値になるボタン**（マウス・タッチ・スペース / Enter キー）。
     Studuino のタッチセンサーと同じく **押すと 0、はなすと 1**。拡張機能を読みこんだ直後の練習用の基板は 0（押した）なので、
-    パネルは最初に 1 回だけ 1（はなした）にそろえる。
+    パネルは最初に 1 回だけ 1（はなした）にそろえる。入出力の設定でタッチセンサーを別のポートに移したときも、
+    新しいポートは 0 から始まるので、そのポートで 1 回だけそろえる。
   - センサーの名前の前に、入出力の設定と同じ部品の線の絵（光センサー・赤外線センサー・音センサー・タッチセンサー）を出す。
 - **仕事を行う部分**: LED (A0) / (A1) のオン・オフ（入出力の設定と同じ LED の線の絵。点いているあいだは橙）、DC モーター (M1) / (M2) の向きと速さ (%)（向きは大きめの印と色で見分ける: 正転 = 緑の右回りの矢印、逆転 = 青の左回りの矢印、停止 = 灰色の四角。状態の文字も同じ色）、
   サーボモーター (D10) のいまの角度（数字と簡単な針）。
@@ -313,12 +345,14 @@ GUI は、イベントを聞いて表示し、センサーの値はこのメソ�
 | `studuino-practice-board-close` | button | たたむ |
 | `studuino-practice-board-open` | button | たたんだときの「練習用の基板」のボタン（ひらく） |
 | `studuino-practice-board-device-note` | p | 実機につながっているときの説明 |
-| `studuino-practice-board-sensor-A6` / `-A4` / `-A5` / `-A7` | input (range) | センサーのスライダー |
-| `studuino-practice-board-sensor-value-<port>` | span | センサーの値の数字（A2 も） |
-| `studuino-practice-board-touch-A2` | button | タッチセンサーのボタン（`aria-pressed`） |
-| `studuino-practice-board-led-A0` / `-A1` | span | LED（`data-on` = `true` / `false`） |
-| `studuino-practice-board-motor-M1` / `-M2` | div | DC モーター（`data-direction` = `normal` / `reverse` / `stop`） |
-| `studuino-practice-board-servo-D10` | div | サーボモーター |
+| `studuino-practice-board-sensor-<port>` | input (range) | センサーのスライダー（既定は A6 / A4 / A5 / A7） |
+| `studuino-practice-board-sensor-value-<port>` | span | センサーの値の数字（タッチセンサーも） |
+| `studuino-practice-board-touch-<port>` | button | タッチセンサーのボタン（`aria-pressed`。既定は A2） |
+| `studuino-practice-board-led-<port>` | span | LED（`data-on` = `true` / `false`。既定は A0 / A1） |
+| `studuino-practice-board-motor-<port>` | div | DC モーター（`data-direction` = `normal` / `reverse` / `stop`。M1 / M2） |
+| `studuino-practice-board-servo-<port>` | div | サーボモーター（既定は D10） |
+
+`<port>` は決まったポート（「入出力の設定とポート」）。
 | `studuino-practice-board-servo-degree` | span | サーボの角度の数字 |
 
 ## 命令とセンサーの値の記録
@@ -457,6 +491,7 @@ Ruby タブのふりがなでは、`studuino` の上に「アーテックロボ�
 
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/index.js` — 拡張機能本体（Web Serial 通信、コマンド送受信、センサー値ポーリング、ポートの初期化、実機と練習用の基板の切りかえ）
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/practice-board.js` — 練習用の基板（状態と、実機と同じ操作）
+- `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/normal-layout.js` — 通常のブロックの役割（左の LED・アームなど）を、入出力の設定のポートに対応させる
 - `packages/scratch-vm/src/extensions/scratch3_smalrubot_s1/command-log.js` — 出した命令と読んだセンサーの値の記録（レッスンの判定用・上限つき）
 
 ### infra / ruby

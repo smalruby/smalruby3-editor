@@ -2659,6 +2659,9 @@ function normalizeBoardEnrichment(node) {
             // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
             // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
             mergeable: n.mergeable || null,
+            // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
+            branch: n.headRefName || null,
+            base: n.baseRefName || null,
         })),
     };
 }
@@ -5032,7 +5035,8 @@ function normalizeDelegateBody(body) {
     if (!body || typeof body !== 'object') return { ok: false, error: 'body must be an object' };
     const issue = typeof body.issue === 'string' && /^\d+$/.test(body.issue) ? Number(body.issue) : body.issue;
     if (!Number.isInteger(issue) || issue <= 0) return { ok: false, error: 'issue (positive integer) required' };
-    return { ok: true, issue };
+    // 人間の作業（🙋 付きの Backlog の Issue）を AI に渡すと確かめたか（#3167）。true のときだけ
+    return { ok: true, issue, confirmHumanWork: body.confirmHumanWork === true };
 }
 
 /**
@@ -5173,19 +5177,21 @@ function hitlAnsweredAfter(activity) {
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
- * - 人間がする作業（Backlog・Kind=Issue。Discussing でない）→ 受けない（AI がしてよいかは人間が決める）
+ * - Backlog の Issue（Kind=EPIC 以外。Discussing でない）→ Status を Sprint Backlog にして 🙋 を外す（start・#3167）。
+ *   🙋 が無いもの（triage が「いまは進めない」と置いたもの）は 🙋 が無くても受ける。🙋 の付いたもの（人間がする作業）は、
+ *   人間が「AI に渡す」と確かめたとき（`opts.confirmHumanWork`）だけ受け、ほかは断る（409 `human-work`）
  * - それ以外 → 🙋 を外すだけ。ただし外しても autopilot が進める段が無い（`phaseForItem` が null）なら受けない
  *   （例: セッションの作業の In Progress・AI Status 空）。外したのに何も起きない、を作らない（I3 と同じ考え）
  *
  * @param {object|null} item Project の item { issue, status, aiStatus, kind, hitlLabel, labels }
- * @param {object} [opts] { running:boolean, openQuestions:boolean, pr:boolean }
- * @returns {{ok:boolean, status:number, code?:string, error?:string, action?:'release'|'decompose',
+ * @param {object} [opts] { running:boolean, openQuestions:boolean, pr:boolean, confirmHumanWork:boolean }
+ * @returns {{ok:boolean, status:number, code?:string, error?:string, action?:'release'|'decompose'|'start',
  *   intents?:Array<{field:string, value:(string|null)}>, nextPhase?:string}}
  */
 function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
-    if (!itemHasHitl(item) && !isBacklogEpic(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
+    if (!itemHasHitl(item) && !isBacklogEpic(item) && !isBacklogIssue(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
     const status = item.status || 'New Item';
@@ -5200,12 +5206,14 @@ function planDelegate(item, opts = {}) {
     let action = 'release';
     let intents = [];
     if (status === 'Backlog' && item.aiStatus !== 'Discussing') {
-        if (item.kind !== 'EPIC') return no(409, 'human-work', 'Backlog Issue is human work: move it to Sprint Backlog to hand it over');
-        action = 'decompose';
+        if (item.kind !== 'EPIC' && itemHasHitl(item) && !opts.confirmHumanWork) {
+            return no(409, 'human-work', 'Backlog Issue with 🙋 is human work: confirm to hand it over to AI');
+        }
+        action = item.kind === 'EPIC' ? 'decompose' : 'start';
         intents = [{ field: 'Status', value: 'Sprint Backlog' }];
     }
     const projected = {
-        ...item, status: action === 'decompose' ? 'Sprint Backlog' : status, hitlLabel: false, hitl: false,
+        ...item, status: action === 'release' ? status : 'Sprint Backlog', hitlLabel: false, hitl: false,
     };
     const nextPhase = phaseForItem(projected, { monitorReleased: true, pr: Boolean(opts.pr) });
     if (!nextPhase) return no(409, 'no-ai-phase', 'autopilot has nothing to do after releasing 🙋');
@@ -5220,7 +5228,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
-    'human-work': '人間がする作業（Backlog の Issue）です。AI に任せるなら、GitHub で Status を Sprint Backlog に動かしてください',
+    'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
     'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
     'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
     'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
@@ -5246,6 +5254,16 @@ function delegateRefusalMessage(code) {
  */
 function isBacklogEpic(item) {
     return Boolean(item) && item.status === 'Backlog' && item.kind === 'EPIC' && item.aiStatus !== 'Discussing';
+}
+
+/**
+ * Backlog の Issue（Kind=EPIC 以外・Discussing でない）か（純粋関数・#3167）。モニターの「AI に始めてもらう」で
+ * Sprint Backlog へ動かせる（{@link planDelegate} の start）。🙋 の付いたものは人間がする作業で、人間の確かめが要る。
+ * @param {object|null} item board item
+ * @returns {boolean}
+ */
+function isBacklogIssue(item) {
+    return Boolean(item) && item.status === 'Backlog' && item.kind !== 'EPIC' && item.aiStatus !== 'Discussing';
 }
 
 /**
@@ -5316,6 +5334,7 @@ module.exports = {
     normalizeDelegateBody,
     itemHasHitl,
     isBacklogEpic,
+    isBacklogIssue,
     planDelegate,
     DELEGATE_REFUSAL_MESSAGES,
     delegateRefusalMessage,

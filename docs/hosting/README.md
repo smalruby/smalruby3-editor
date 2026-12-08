@@ -139,7 +139,9 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 - ドメイン名の土台は `API_BASE_DOMAIN`（既定 `api.smalruby.app`）、レコードを書くゾーンは `ROUTE53_ZONE_NAME`（既定 `smalruby.app`）。ドメイン名とゾーン名を別に決める。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない（`.env.<stage>` に残っていても害は無い。消してよい）。studuino-hex は smalruby-api のドメインに mapping を足すだけなので、`API_BASE_DOMAIN` だけを読む。
 - 1 で親に書いた ALIAS と検証 CNAME を**本線にする**。コンストラクトの id を `ExtraZoneRecords` のまま残し、論理 ID を引き継ぐ。id を変えると、CloudFormation が同じ名前のレコードを新しく作ろうとして「already exists」で落ちる。検証 CNAME を消すと、証明書の更新が通らなくなる。
 - 証明書は `smalruby.app` のゾーンで検証し直す。検証の `HostedZoneId` が変わるので**証明書は置き換え**になる。新しい証明書の検証 CNAME は、同じドメインなので名前も値も前と同じで、親のゾーンにもうある（ACM は UPSERT する）。カスタムドメイン（`AWS::ApiGatewayV2::DomainName`）は、証明書の ARN の更新だけで済む（置き換えにならない）。
-- **mesh-v2 だけは証明書を変えない**。AppSync の `AWS::AppSync::DomainName` は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。そのため mesh-v2 の証明書（us-east-1 の `DnsValidatedCertificate`）は、作ったときのゾーン（`api.smalruby.app`。ID は `cdk.context.json` の控えから読む）で検証したままにし、カスタムリソースの `HostedZoneId` を変えない。更新の検証は、1 で親に書いた検証 CNAME で通る。`cdk.context.json` の `api.smalruby.app` の控えは、子のゾーンを消したあとも消さない。
+- **mesh-v2 だけは証明書を変えない**。AppSync の `AWS::AppSync::DomainName` は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。そのため prod・stg の証明書（us-east-1）は CDK の外で持ち、スタックは ARN で読みこむ（`lib/mesh-v2-stack.ts` の `EXISTING_CERTIFICATE_ARNS`）。更新の検証は、1 で親に書いた検証 CNAME で通る。
+  - 作ったときのカスタムリソース（`DnsValidatedCertificate`）は、子のゾーンの ID を持っていたので外した。外す前に RemovalPolicy RETAIN を出し、カスタムリソースを消しても証明書が消えないようにしてから、ARN で読みこむ形に替えた（2 回のデプロイ。AppSync には触れないので、メッシュは止まらない）。
+  - 新しい stage のドメインは、スタックが `smalruby.app` のゾーンで検証する証明書を作る。
 - 子のゾーンの ALIAS（`ApiAliasRecord`）は消える。委任はもう無いので、応答には影響しない。
 
 **`cdk diff` に出るもの**（スタックごと。これ以外が出たら止める）:

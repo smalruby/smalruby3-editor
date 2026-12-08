@@ -377,7 +377,7 @@ async function prNumberFor(item, issue, cfg, io) {
  * コメントとして Bot で PR に残す（address-review が `selectMonitorInstructions` で読む）。先に書くので、
  * 🙋 を外すのに失敗しても押し直せば続きから進む（同じ文はもう一度書かない・{@link planMonitorInstructionPost}）。
  * @param {object} ctx { cfg, state, log, now, afterRelease() }
- * @param {object} body `{issue, instruction?}`
+ * @param {object} body `{issue, instruction?, confirmHumanWork?}`（confirmHumanWork: 人間の作業の Backlog を AI に渡すと確かめた・#3167）
  * @param {object} [deps] I/O の差し替え
  * @returns {Promise<{status:number, body:object}>}
  */
@@ -402,6 +402,7 @@ async function delegateOnce(ctx, body, deps = {}) {
         running: Boolean(state.running && state.running.has(n.issue)),
         openQuestions: Boolean(q && q.status === 'open'),
         pr: Boolean(item && item.prs && item.prs.length),
+        confirmHumanWork: n.confirmHumanWork,
     });
     if (!plan.ok) return refuse(plan.status, plan.code, plan.error);
     if (ins.instruction && plan.nextPhase !== 'address-review') {

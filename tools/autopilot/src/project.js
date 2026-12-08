@@ -1021,7 +1021,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
-            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable}} }',
+            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName baseRefName}} }',
         ).join(' ');
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(
@@ -1110,13 +1110,15 @@ async function getHitlUnlabels(repo, target, token, deps = {}) {
 /**
  * autopilot の head ブランチ（topic/autopilot-<N>）の PR を全状態で列挙する。
  * 非デフォルト base 宛て PR は close リンクに出ないため、ボード表示の補完に使う（#831 と同じ理由）。
- * @returns {Promise<Array<{number:number, state:string, isDraft:boolean}>>}
+ * branch / base は作業机の一文で topic 宛てかを見分ける材料（#3179）。
+ * @returns {Promise<Array<{number:number, state:string, isDraft:boolean, mergeable:(string|null),
+ *   branch:(string|null), base:(string|null)}>>}
  */
 async function listHeadPrs(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
-            '--json', 'number,state,isDraft,mergeable', '--limit', '10'],
+            '--json', 'number,state,isDraft,mergeable,headRefName,baseRefName', '--limit', '10'],
         { token, caller: 'listHeadPrs' },
     );
     const arr = JSON.parse(out);
@@ -1125,6 +1127,8 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
         state: p.state,
         isDraft: Boolean(p.isDraft),
         mergeable: p.mergeable || null,
+        branch: p.headRefName || null,
+        base: p.baseRefName || null,
     }));
 }
 
@@ -1376,12 +1380,6 @@ async function listSubIssueBodies(repo, issueNumber, token, deps = {}) {
     return (await paginateJson(ghFn, `repos/${repo}/issues/${issueNumber}/sub_issues`, token, 'listSubIssueBodies')).map((x) => String((x && x.body) || ''));
 }
 
-/** draft の PR を Ready にする（Bot 名義・#2544）。deps で差し替えられる setPrDraft */
-async function markPrReady(repo, prNumber, token, deps = {}) {
-    const ghFn = deps.gh || gh;
-    await ghFn(['pr', 'ready', String(prNumber), '--repo', repo], { token, caller: 'markPrReady' });
-}
-
 /**
  * head が topic で base が develop の merged な PR の番号（#2544）。無ければ null。
  * 人間が GitHub で topic → develop の PR をマージしたのを見つけるのに使う（Release Check の EPIC だけ）。
@@ -1396,7 +1394,7 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 }
 
 module.exports = {
-    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
+    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,

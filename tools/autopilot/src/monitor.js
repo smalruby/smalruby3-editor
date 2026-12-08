@@ -128,8 +128,8 @@ ${TOKEN_META_EMPTY}
     /* 更新の知らせ: 押すのは人間なので人間の色（オレンジの面はやめる） */
     --ap-update:var(--ap-human); --ap-update-line:var(--ap-human);
     --ap-update-hover:color-mix(in oklab, var(--ap-human) 85%, var(--ap-ink));
-    /* AI が動いている（行の地には塗らない） */
-    --ap-ai-row:var(--ap-surface); --ap-ai-phase:var(--ap-ai); --ap-ai-phase-wash:var(--ap-ai-wash);
+    /* AI が動いている。行の地に塗るのは、worker が動いている sub-issue の行だけ（#3263・淡い地。design-system §3） */
+    --ap-ai-row:color-mix(in oklab, var(--ap-ai-wash) 30%, var(--ap-surface-2)); --ap-ai-phase:var(--ap-ai); --ap-ai-phase-wash:var(--ap-ai-wash);
     --ap-ai-chip:var(--ap-ai); --ap-ai-state:var(--ap-ai); --ap-ai-state-wash:var(--ap-ai-wash);
     /* 人間の番（Review・DoD・人間待ちは同じ色） */
     --ap-human-dod:var(--ap-human); --ap-human-dod-wash:var(--ap-human-wash); --ap-human-chip:var(--ap-human);
@@ -165,7 +165,7 @@ ${TOKEN_META_EMPTY}
     --ap-row-dense:30px; --ap-row-two:44px; --ap-row-comfy:40px; --ap-human-font:15px; --ap-human-gap:16px;
     --ap-space-1:2px; --ap-space-2:4px; --ap-space-3:8px; --ap-space-4:12px; --ap-space-5:16px; --ap-space-6:24px;
     --ap-radius-sm:4px; --ap-radius-md:6px; --ap-radius-pill:999px; --ap-dot:8px;
-    --ap-motion-pulse:2s; --ap-motion-go:5s; --ap-motion-pane:150ms;
+    --ap-motion-pulse:2s; --ap-motion-go:5s; --ap-motion-pane:150ms; --ap-motion-sweep:3s;
     --ap-rail-w:44px;
     --ap-font-ui:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", Meiryo, sans-serif;
     --ap-font-mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -440,6 +440,20 @@ ${TOKEN_META_EMPTY}
   #board td.mcell::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; pointer-events: none;
                             background: linear-gradient(to right, transparent, var(--ap-surface)); }
   #board tr.kid > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-surface-2)); }
+  /* AI が動いている sub-issue の行（#3263・案 C）: 淡い AI の地・左の線・左から右へ流れる光。EPIC の行は点だけ。
+     光は行（tr）の背景に流し、セルは透かす。⋯ の固定の列は下が透けないよう、同じ地を塗る */
+  #board tr.kid.ai-run { background-color: var(--ap-ai-row);
+    background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--ap-ai) 18%, transparent) 50%, transparent 100%);
+    background-size: 40% 100%; background-repeat: no-repeat; animation: aiSweep calc(var(--ap-motion-sweep) * 1.5) linear infinite;
+    animation-delay: var(--sweep-delay, 0ms); }
+  #board tr.kid.ai-run > td { background: transparent; }
+  #board tr.kid.ai-run:hover > td { background: var(--ap-tint-1); }
+  #board tr.kid.ai-run > td.mcell { background: var(--ap-ai-row); }
+  #board tr.kid.ai-run:hover > td.mcell { background: linear-gradient(var(--ap-tint-1), var(--ap-tint-1)) var(--ap-ai-row); }
+  #board tr.kid.ai-run > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-ai-row)); }
+  #board tr.kid.ai-run td.band i { background: var(--ap-ai); }
+  @keyframes aiSweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+  @media (prefers-reduced-motion: reduce) { #board tr.kid.ai-run { animation: none; background-image: none; } }
   /* とても狭いとき（欄が約 440px 未満）は、「いま」を題名の下の小さな 2 行目に回す（行の高さ 30px → 44px） */
   @container (max-width: 440px) {
     #board th.now, #board td.now { display: none; }
@@ -506,7 +520,7 @@ ${TOKEN_META_EMPTY}
   /* ---- 作業机の「すること」（#2466・docs/autopilot/design-system.md） ---- */
   .a-check { --c: var(--ap-act-check); --w: var(--ap-act-check-wash); }
   .a-answer { --c: var(--ap-human); --w: var(--ap-human-wash); }
-  .a-go, .a-decompose { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
+  .a-go, .a-decompose, .a-start { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
   .a-hand { --c: var(--ap-act-hand); --w: var(--ap-act-hand-wash); }
   .a-idle { --c: var(--ap-idle); --w: var(--ap-idle-wash); }
   .fy-sum { font-weight: 400; margin-left: 6px; }
@@ -1791,8 +1805,10 @@ function questionCard(entry, open) {
 let openQuestion = null;   // いま開いている質問の Issue（null なら 1 件目）
 let lastQuestionsHtml = '';
 let lastInbox = { questions: [], answered: [], learn: [], waits: [] };
-let lastForYou = { sections: [], idle: [], counts: { total: 0, check: 0, answer: 0, go: 0, hand: 0 } };
+let lastForYou = { sections: [], idle: [], start: [], counts: { total: 0, check: 0, answer: 0, go: 0, hand: 0 } };
 let fyConfirm = null;     // 「これを行います」と確かめている行の Issue
+let fyHandOver = null;    // 人間の作業を AI に渡すかを確かめている行の Issue（⋯ の「AI に始めてもらう」・#3167）
+let fyStartOpen = false;  // 「AI に始めてもらえる（Backlog）」を開いているか（#3167）
 let fyIdleOpen = false;   // 「人間の番ではない」を開いているか（5 秒ごとの描き直しで閉じないように覚える）
 function renderInbox(d) {
   clearTipInfos(false);
@@ -1821,20 +1837,38 @@ function renderInbox(d) {
   // 人間待ち: することごとの欄（確かめる → 答える → ゴーサイン → 分解 → 人間の作業）。中は P1 → P3（#2466・forYouModel）
   const fy = filterForYou(forYouModel(Object.assign({}, d, { items }), { repoUrl, now: Date.now() }), findQuery());
   lastForYou = fy;
-  const fyAll = fy.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(fy.idle);
+  const fyAll = fy.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(fy.idle).concat(fy.start || []);
   if (fyConfirm != null && !fyAll.some((w) => w.issue === fyConfirm && w.button)) fyConfirm = null;
+  if (fyHandOver != null && !fyAll.some((w) => w.issue === fyHandOver)) fyHandOver = null;
   const lr = (t) => linkIssueRefs(t, repoUrl);
   const fyRow = (w) => {
     // EPIC そのものの札は題名の前（種類の札）、子の行の親 EPIC はリンクなので 2 行目に置く
     const kindChip = w.isEpic && w.parent == null ? '<span class="epicchip">EPIC</span>' : '';
     const parentChip = w.parent != null ? '<span class="epicchip">EPIC ' + ilink(w.parent) + '</span>' : '';
+    // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ押せなくして理由を出す
+    const mc = w.act === 'merge-epic' ? mergeCheckOf(w) : null;
+    const refused = Boolean(mc && !mc.ok);
     const btn = w.button ? '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-ask" data-issue="' + w.issue + '" data-testid="inbox-action"'
-      + ' title="押すと: ' + esc(w.happens) + '">' + esc(w.button) + '</button>' : '';
+      + (refused ? ' disabled' : '')
+      + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(w.button) + '</button>' : '';
+    const refusedNote = refused
+      ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ 確かめが通りません: ' + esc(mc.reason) + '（直ったら ⋯ の「もう一度確かめる」）</div>' : '';
+    // 確かめが通った: 行の中で PR を開く（開くのは人間の操作。Approve とマージは GitHub で）
+    const mergeOpen = mc && mc.ok
+      ? lr('GitHub で PR #' + mc.pr + ' を開く（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
+        + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
+        + (mc.notes || []).map((n) => '<br>⚠️ ' + esc(n.text)).join('') : '';
     // 押すとすぐ行わず、行の中で「これを行います」と確かめる
-    const confirm = fyConfirm === w.issue && w.button
-      ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + lr(w.happens) + '</span><span class="cbtns">'
-        + '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">行う</button>'
+    const confirm = fyConfirm === w.issue && w.button && (w.act !== 'merge-epic' || (mc && mc.ok))
+      ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + (mergeOpen || lr(w.happens)) + '</span><span class="cbtns">'
+        + '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">' + (mergeOpen ? 'PR を開く' : '行う') + '</button>'
         + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
+    // 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
+    const handOver = fyHandOver === w.issue
+      ? '<div class="fy-confirm" role="status" data-testid="inbox-handover-confirm"><span>これを行います: 人間が行う作業 ' + lr('#' + w.issue)
+        + ' を AI に渡す。Status を Sprint Backlog へ動かして 🙋 を外し、AI が実装を始めます</span><span class="cbtns">'
+        + '<button type="button" class="vbtn a-start" data-act="fy-handover" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-handover-do">AI に渡す</button>'
+        + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
     // 1 行目は種類の札と題名だけにして、題名にペインの幅を使わせる（#2483）。番号・優先度・ボタンは 2 行目
     return '<div class="fy-row" data-testid="inbox-wait" data-issue="' + w.issue + '" data-kind="' + w.kind + '"'
       + (w.epicPhase ? ' data-epic-phase="' + esc(w.epicPhase) + '"' : '')
@@ -1846,8 +1880,8 @@ function renderInbox(d) {
       + (w.priority ? '<span class="gprio ' + esc(w.priority.toLowerCase()) + '">' + esc(w.priority) + '</span>' : '')
       + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
       + '<span class="acts-r">' + btn + moreBtn(w.issue) + '</span></div>'
-      + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '')
-      + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + '</div>';
+      + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '') + refusedNote
+      + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + handOver + '</div>';
   };
   const c = fy.counts;
   const sum = [['確かめる', c.check], ['答える', c.answer], ['ゴーサイン', c.go], ['人間の作業', c.hand]]
@@ -1859,6 +1893,9 @@ function renderInbox(d) {
         + '<span class="why">' + esc(sec.why) + '</span></div>' + sec.rows.map(fyRow).join('') + '</div>').join('')
       + (fy.idle.length ? '<details class="fy-fold a-idle" data-testid="inbox-idle"' + (fyIdleOpen ? ' open' : '') + '><summary>人間の番ではない · '
         + fy.idle.length + '（いま、することはありません）</summary>' + fy.idle.map(fyRow).join('') + '</details>' : '')
+      // 🙋 なしの Backlog の Issue（#3167）。人間の番ではないので数えず、たたんでおく。始めてよければ AI に渡す
+      + ((fy.start || []).length ? '<details class="fy-fold a-start" data-testid="inbox-backlog-start"' + (fyStartOpen ? ' open' : '') + '><summary>AI に始めてもらえる（Backlog） · '
+        + fy.start.length + '（いまは進めないと置いたもの。始めてよければ AI に渡す）</summary>' + fy.start.map(fyRow).join('') + '</details>' : '')
     : '';
   renderRail(m);
   const total = m.questions.length + m.learn.length + fy.counts.total;
@@ -1874,10 +1911,11 @@ function filterForYou(fy, q) {
   if (!String(q || '').trim()) return fy;
   const sections = fy.sections.map((sec) => Object.assign({}, sec, { rows: sec.rows.filter((w) => matchesQuery(w, q)) })).filter((sec) => sec.rows.length);
   const idle = fy.idle.filter((w) => matchesQuery(w, q));
+  const start = (fy.start || []).filter((w) => matchesQuery(w, q));
   const n = (k) => sections.filter((sec) => sec.kind === k).reduce((a, sec) => a + sec.rows.length, 0);
   const counts = { check: n('check'), answer: n('answer'), go: n('go') + n('decompose'), hand: n('hand') };
   counts.total = counts.check + counts.answer + counts.go + counts.hand;
-  return { sections, idle, counts };
+  return { sections, idle, start, counts };
 }
 // 題名の中の当たった文字に薄い地の印を付ける（エスケープした上で 1 か所だけ）
 function markHit(text, q) {
@@ -2011,7 +2049,7 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
   };
   const pi = prioInfo(it);
   const now2 = nowHtml(sem, n);
-  return '<tr class="kid' + copyFlashAttrs(it) + '" data-issue="' + it.issue + '" data-testid="board-item">'
+  return '<tr class="kid' + (boardRowRunning(sem.key, r) ? ' ai-run' : '') + copyFlashAttrs(it) + '" data-issue="' + it.issue + '" data-testid="board-item">'
     + bandCell(pi.priority, pi.tip)
     + '<td></td><td class="links">' + boardLinks(it) + '</td>'
     + '<td class="title"><span class="tx">'
@@ -2047,6 +2085,9 @@ function renderBoard(d) {
     || '<tr><td colspan="6" class="muted">' + (boardFilter === 'later'
       ? '（あとでやる の Issue はありません。行の ⋯ の「💤 あとで」で移せます）'
       : '（表示する Issue はありません）') + '</td></tr>';
+  // 動いている行の光は、描き直し（5 秒ごと）のたびに左端へ跳ばないよう、時計に合わせて途中から流す（#3263）
+  const sweepDelay = boardSweepDelay(Date.now(), getComputedStyle(document.documentElement).getPropertyValue('--ap-motion-sweep'));
+  document.querySelectorAll('#rows tr.ai-run').forEach((tr) => tr.style.setProperty('--sweep-delay', sweepDelay + 'ms'));
   const groups = d.epicGroups || [];
   const solos = groups.filter((g) => g.solo);
   const soloN = solos.reduce((n, g) => n + (g.items || []).length, 0);
@@ -2292,8 +2333,14 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
-  // 全部 OK で「develop へマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
+  // 全部 OK で「GitHub で Approve してマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
   if (it.releaseMerge && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
+  // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
+  const mw = findForYou(issue);
+  if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {
+    entries.push(busyOps.has(opKey('release-check/merge-check', issue)) ? { label: '⏳ 確かめています', disabled: true }
+      : { label: '🔄 もう一度確かめる', note: 'GitHub で開く前の確かめ', act: () => checkMergeEpic(mw) });
+  }
   // 分解案の確認待ちの EPIC（#2768）は、分解案のコメントのある Issue を開けるようにする
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
@@ -2306,6 +2353,12 @@ function openRowMenu(anchor, issue) {
   }
   if (wait && wait.goLabel) {
     entries.push({ label: '✨ ' + wait.goLabel, act: () => (wait.release ? openRelease(issue) : wait.fix ? openFix(issue) : delegateIssue(issue)) });
+  }
+  // Backlog の Issue を Sprint Backlog へ動かして AI に渡す（#3167）。🙋 付き（人間の作業）は確かめてから渡す
+  if (it.title && canStartBacklog(it, running)) {
+    const hand = Boolean(it.hitl);
+    entries.push(busyOps.has(opKey('delegate', issue)) ? { label: '⏳ 依頼中', disabled: true }
+      : { label: '✨ AI に始めてもらう（Sprint Backlog へ）', note: hand ? '人間の作業。確かめてから渡す' : '🙋 なし', act: () => startBacklog(issue, hand) });
   }
   if (it.title && canResolveConflict(it, running)) {
     entries.push(busyOps.has(opKey('resolve-conflict', issue)) ? { label: '⏳ 依頼中', disabled: true }
@@ -2328,7 +2381,7 @@ function openRowMenu(anchor, issue) {
 // ---- 操作 ----
 // 作業机の動詞のボタン（#2466）: 「行う」を押したときだけ行う。EPIC にまとめたゴーサインは子ごとに POST /delegate
 function findForYou(issue) {
-  return lastForYou.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(lastForYou.idle).find((w) => w.issue === issue) || null;
+  return lastForYou.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(lastForYou.idle).concat(lastForYou.start || []).find((w) => w.issue === issue) || null;
 }
 async function doForYou(issue, btn) {
   const w = findForYou(issue);
@@ -2343,27 +2396,46 @@ async function doForYou(issue, btn) {
     await resolveConflict((w.targets && w.targets[0]) || issue, btn);
     return;
   }
-  else if (w.act === 'merge-epic') { await mergeEpic(w, btn); return; }
+  else if (w.act === 'merge-epic') {
+    // 確かめが通ったときだけ開く（行の中の「PR を開く」）。Approve とマージは GitHub で人間が行う
+    const mc = mergeCheckOf(w);
+    const href = mc && mc.ok && mc.url ? safeHref(mc.url) : '#';
+    if (href !== '#') window.open(href, '_blank', 'noopener');
+  }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
   else if (w.act === 'delegate' && w.targets.length > 1) { await delegateMany(w, btn); return; }
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
-// 「develop へマージする」（#2544）: daemon がトラッカー・PR を読み直して確かめてからマージし、EPIC を閉じる。
-// 時間の外は「これを行います」に出してあるので、押した人はもう確かめている（confirmOffHours）
-// どちらも後ろで続け、済んだらトースト。同じ EPIC のマージと「EPIC を閉じる」が重なったときは、
-// daemon が Issue ごとの inFlight で 409 を返して断る（release-check-http.js）
-// 閉じきれなかったときも 200 で返り、daemon は失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
-const epicMergedMessage = (n, j) => (j.closed
-  ? { text: 'EPIC #' + n + ': PR #' + j.pr + ' を develop へマージし、EPIC を閉じました', isErr: false }
-  : { text: 'EPIC #' + n + ': PR #' + j.pr + ' はマージしましたが、EPIC を閉じきれませんでした（「EPIC を閉じる」でやり直せます）: ' + (j.failed || []).join(' / '), isErr: true, list: false });
-async function mergeEpic(w, btn) {
-  await runOp({ op: 'release-check/merge', issue: w.issue, btn, background: true, query: { issue: w.issue }, body: { confirmOffHours: true },
-    accepted: 'EPIC #' + w.issue + ' のマージを受け付けました',
-    ok: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return null; },
-    done: (j) => { const m = epicMergedMessage(w.issue, j); toast(m.text, m.isErr, m.list === false ? { list: false } : undefined); return null; },
-    err: (m) => 'EPIC #' + w.issue + ' をマージできませんでした: ' + m });
-  await refresh();
+// 「GitHub で Approve してマージする」（#2544・#3259）: develop は人間の Approve が必須なので、autopilot はマージしない。
+// 押すと daemon がトラッカー・PR を読み直して確かめ（POST /release-check/merge-check。読むだけ）、通れば行の中に
+// 「PR を開く」を出す（押したその場で開くので、ブラウザのポップアップの止めに当たらない）。通らなければボタンを押せなくして
+// 理由を出す（⋯ の「もう一度確かめる」でやり直す）。結果は EPIC ごとに、確かめた topic の SHA と組で覚える
+// （新しい全部 OK の結果で SHA が変わったら、覚えたものは使わない）。マージされたら daemon が次のボードの更新で EPIC を閉じる
+let mergeChecks = {};
+function mergeCheckOf(w) {
+  const m = w ? mergeChecks[w.issue] : null;
+  return m && m.head === (w.mergeHead || null) ? m : null;
+}
+async function checkMergeEpic(w, btn) {
+  delete mergeChecks[w.issue];
+  fyConfirm = null;
+  const head = w.mergeHead || null;
+  await runOp({ op: 'release-check/merge-check', issue: w.issue, btn, query: { issue: w.issue }, body: {},
+    ok: () => null,
+    onOk: (j) => {
+      mergeChecks[w.issue] = { head, ok: true, url: j.url || null, pr: j.pr, sha: j.head || '', notes: j.notes || [] };
+      fyConfirm = w.issue;
+    },
+    err: (m, e) => {
+      // 「いまはできない」（処理中など）は覚えない。待てば通るので、ボタンは押せるままにする
+      if (isNotNowError(e)) return 'EPIC #' + w.issue + ' はいま確かめられません: ' + m;
+      // 読み取りの失敗（502）・daemon につながらないなどは、確かめの断り（409）ではない。押せなくせず、もう一度押せるままにする
+      if (!(e && e.status === 409)) return 'EPIC #' + w.issue + ': GitHub で開く前の確かめができませんでした: ' + m;
+      mergeChecks[w.issue] = { head, ok: false, reason: m };
+      return 'EPIC #' + w.issue + ': GitHub で開く前の確かめが通りません: ' + m;
+    } });
+  rerender();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
 async function closeEpic(w, btn) {
@@ -2411,12 +2483,38 @@ async function delegateMany(w, btn) {
 }
 // 「AI に任せる」（人間待ちの行）: daemon が 🙋 を外し、autopilot が次のフェーズを拾う（POST /delegate）
 const delegatedMessage = (issue, j) => '#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
-async function delegateIssue(issue, btn, key) {
-  await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: { issue },
+async function delegateIssue(issue, btn, key, extra) {
+  await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: Object.assign({ issue }, extra || {}),
     accepted: '#' + issue + ' を AI に任せるのを受け付けました',
     ok: (j) => delegatedMessage(issue, j), done: (j) => delegatedMessage(issue, j),
     err: (m) => '#' + issue + ' を任せられませんでした: ' + m });
   refresh();
+}
+// 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・相談中・🧭 でない）で、AI が作業していない。
+// daemon の planDelegate の start と同じ条件（🙋 付きは確かめを付けて送る）
+function canStartBacklog(it, running) {
+  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.aiStatus !== 'Discussing' && !it.tracker
+    && (it.labels || []).indexOf('🧭 tracking') < 0 && (running || []).indexOf(it.issue) < 0;
+}
+// 「AI に始めてもらう」（#3167）: Status を Sprint Backlog へ動かして AI に渡す（POST /delegate）。
+// 人間の作業（🙋 付き）は誤って渡さないよう、作業机のその行で「これを行います」と確かめる（ブラウザの confirm は使わない）。
+// 「AI に渡す」を押したときだけ confirmHumanWork を付けて送る
+async function startBacklog(issue, humanWork) {
+  if (!humanWork) { await delegateIssue(issue); return; }
+  const w = findForYou(issue);
+  if (!w) {
+    // 探す欄で絞り込んでいると、作業机の行が隠れて確かめの行を出せない
+    toast('#' + issue + ' は作業机に出ていません。' + (String(findQuery() || '').trim()
+      ? '探す欄を空にしてから、もう一度押してください' : 'モニターを更新してから、もう一度押してください'), true);
+    return;
+  }
+  fyConfirm = null;
+  fyHandOver = issue;
+  if (lastForYou.idle.some((x) => x.issue === issue)) fyIdleOpen = true;
+  goTo('inbox');
+  rerender();
+  const row = document.querySelector('[data-testid="inbox-wait"][data-issue="' + issue + '"]');
+  if (row) row.scrollIntoView({ block: 'nearest' });
 }
 // 「AI に直してもらう」（Review / DoD・#2415）: 押したときだけ bot の指摘を取ってきて見せ、書いた指示と一緒に渡す
 let fixIssue = null;
@@ -2755,6 +2853,7 @@ document.getElementById('relpoints').addEventListener('input', updateRelSend);
 document.getElementById('relmodal').addEventListener('click', (e) => { if (e.target.id === 'relmodal') closeRelease(); });
 document.addEventListener('toggle', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.testid === 'inbox-idle') fyIdleOpen = e.target.open;
+  if (e.target && e.target.dataset && e.target.dataset.testid === 'inbox-backlog-start') fyStartOpen = e.target.open;
 }, true);
 document.getElementById('fixcancel').onclick = closeFix;
 document.getElementById('fixsend').onclick = sendFix;
@@ -2902,8 +3001,15 @@ document.addEventListener('click', (ev) => {
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
   if (act === 'exp') { const k = t.dataset.key; if (openGroups.has(k)) openGroups.delete(k); else openGroups.add(k); rerender(); return; }
   if (act === 'delegate') { delegateIssue(issue, t); return; }
-  if (act === 'fy-ask') { fyConfirm = issue; rerender(); return; }
+  if (act === 'fy-ask') {
+    // 「GitHub で Approve してマージする」は、押すとまず daemon に確かめてもらう（#3259）
+    const fw = findForYou(issue);
+    if (fw && fw.act === 'merge-epic') { checkMergeEpic(fw, t); return; }
+    fyConfirm = issue; rerender(); return;
+  }
   if (act === 'fy-cancel') { fyConfirm = null; rerender(); return; }
+  if (act === 'fy-handover') { fyHandOver = null; delegateIssue(issue, t, opKey('delegate', issue), { confirmHumanWork: true }); return; }
+  if (act === 'fy-handover-cancel') { fyHandOver = null; rerender(); return; }
   if (act === 'fy-do') { doForYou(issue, t); return; }
   if (act === 'fix') { openFix(issue); return; }
   if (act === 'release') { openRelease(issue); return; }

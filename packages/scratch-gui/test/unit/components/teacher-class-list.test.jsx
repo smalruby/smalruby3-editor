@@ -126,7 +126,6 @@ describe('TeacherClassList', () => {
 
     test.each([
         ['cancel', (byTestId) => fireEvent.click(byTestId('classroom-class-create-cancel'))],
-        ['Escape', (byTestId) => fireEvent.keyDown(byTestId('classroom-class-create-dialog'), { key: 'Escape' })],
     ])('closes and resets the create dialog when it is left by %s', (_label, leave) => {
         renderList();
         const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);

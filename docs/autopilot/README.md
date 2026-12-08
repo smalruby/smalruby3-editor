@@ -459,7 +459,8 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 | 人間ゲート（Review / DoD / Blocked / Discussing / Awaiting Continuation / Decomposing / Triaging）・New Item | 🙋 を外す | 🙋 を外したときと同じ（address-review・triage・discuss など） |
 | 分解済みの EPIC（🧭・In Progress / EPIC Decomposed） | 受けない（409 `tracker`）。子が全部済んだら人間が閉じる | — |
 | リリース確認の EPIC（🧭・In Progress / Release Check） | 🙋 を外す（ボタンは「確認の結果を書く」。下の節） | release-check |
-| 人間がする作業（Backlog・Kind=Issue） | 受けない（409 `human-work`）。AI に渡すなら人間が Sprint Backlog へ動かす | — |
+| Backlog の Issue（Kind=EPIC 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
+| 人間がする作業（Backlog・Kind=Issue・🙋 付き） | ふだんは受けない（409 `human-work`）。人間が ⋯ の「AI に始めてもらう」で確かめたとき（body `{issue, confirmHumanWork: true}`）だけ、Status を Sprint Backlog にして 🙋 を外す（`start`） | implement |
 | 答え待ちの質問がある Issue | 受けない（409 `open-questions`）。「AI の推奨で進める」は `POST /answer` で推奨の選択肢を送る | — |
 | 外しても進める段が無い（例: セッションの作業の In Progress・AI Status 空）・Icebox / Close / Done | 受けない（409 `no-ai-phase` / `resting`） | — |
 
@@ -467,6 +468,25 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 （`monitor-answers.js` の `releaseHumanGate`）。通ったら pause 中でなければすぐ 1 tick 回す（pause 中は外して覚えるだけ）。
 判断は `phases.js` の `planDelegate` / `humanWaitRows`。`humanWait` には、🙋 の付いた Issue に加えて、
 🙋 の外れたまだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）も入る（人間の番のため）。
+🙋 の無い Backlog の Issue は人間の番ではないので `humanWait` に入れない（作業机は items から拾う。下の節）。
+
+#### AI に始めてもらう（Backlog の Issue を Sprint Backlog へ）
+
+triage が「いまは進めない（Scope: Backlog）」と判断した Issue は、🙋 の無い Backlog に置かれる。人間が「始めてよい」と
+決めたら、モニターから Sprint Backlog へ動かして autopilot に渡せる（`planDelegate` の action `start`。Status を
+Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの実装の流れ = 状態遷移表の #7）。
+
+- **作業机**: 🙋 の無い Backlog の Issue（EPIC・相談中・🧭・依存待ち・作業中のものを除く）を、たたんだ欄
+  「**AI に始めてもらえる（Backlog） · N**」（`data-testid="inbox-backlog-start"`）に出す。人間の番ではないので、
+  見出しの件数・内訳には入れない。行のボタンは「**AI に始めてもらう**」（押すと: Sprint Backlog へ動かす。AI が実装して
+  develop 宛て（EPIC の子なら topic 宛て）の PR を作る）。ほかの行と同じく「これを行います」で確かめてから送る
+  （`forYouModel` の `start`）。
+- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC 以外・Discussing でない・🧭 でない・作業中でない）には
+  「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
+- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
+  「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
+  #N を AI に渡す…」と出して確かめ、「AI に渡す」を押したときだけ `confirmHumanWork: true` を付けて送る
+  （`data-testid="inbox-handover-confirm"`。ブラウザの confirm は使わない）。確かめの無い送信は daemon が 409 `human-work` で断る。
 
 断ったときは、daemon のログに `#N: delegate refused (<code>): <理由>` を 1 行残し、応答の `message` に
 何をすればよいかを日本語で返す（`phases.js` の `delegateRefusalMessage`）。モニターのトーストはこの文を出す
@@ -570,6 +590,8 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    決定待ちごとの答え・全体のコメントを書いて「答えを送る」を押し、モニターの行の ⋯ にある
    **「確認ページの答えを AI に渡す」**（またはトラッカーの 🙋 を外す）で AI に渡す。worker が答えを読み、
    `<!-- autopilot-release-review round=N -->` のコメントを Bot で書いてから 4. に進む。
+   AI といっしょに確かめるときは、セッションで「リリース確認 #<EPIC>」と頼む（スキル `.claude/skills/release-check/SKILL.md`。
+   AI が観点を 3〜5 件ずつのまとまりにして画面を動かし、人間の判定を確認ページに書くところまで手伝う）。
    **モニターのダイアログ「確認の結果を書く」も残す**（確認ページが開けないときの予備。⋯ の「✨ 確認の結果を書く」）。
    ダイアログは観点のコメントを整形して見せ、観点ごとに **OK / NG** と
    メモ、全体のコメントを書ける（`GET /release-check?issue=N` で押したときだけトラッカーのコメントを 1 回読む）。
@@ -603,28 +625,30 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    未対応のものとして受ける。モニターのまだ受けていない結果が無いとき（PR のレビューだけを受けるとき）は
    `autopilot-release-result` の目印を書かず（あとで書かれたモニターの結果を取りこぼさないため）、作るものが無ければ
    続けて観点をまとめる。
-5. **develop へのマージは人間が決める**（#2544）。全部 OK のとき、release-check は結果の目印を
+5. **develop へのマージは人間が GitHub で行う**（#2544・#3259）。develop のルールセットは人間の Approve を 1 つ必須にしているので、
+   Bot は develop 宛ての PR をマージできない。autopilot は確かめてから、人間に「Approve してマージしてください」と頼むだけにする。
+   全部 OK のとき、release-check は結果の目印を
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
    topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
-   「作業机」の行の主ボタンを **「develop へマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
-   - 押すと「これを行います: topic → develop の PR #N の draft を外して develop へマージし、EPIC #M を Close にする」と確かめる。
-     平日の 12:50〜13:15 の外（16:15 以降の予備も含む）なら、ここに「⚠️ いまは平日のマージの時間の外です」と出す
-     （`developMergeWindow`。日本時間・祝日は見ない）。
-   - 「行う」で `POST /release-check/merge?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
+   「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
+   - 「押すと:」に、確かめる PR と topic の SHA（短い形）を出す。平日の 12:50〜13:15・16:15〜翌 8:00 の外なら、
+     「⚠️ いまは平日のマージの時間の外です。昼休み（12:50〜13:15）か 16:15 以降に…」を添える
+     （`developMergeWindow`。日本時間・祝日は見ない）。押せなくはしない（人間が判断する）。
+   - 押すと `POST /release-check/merge-check?issue=N`。daemon は押したときだけトラッカーのコメント・PR のレビューとコメント・
      sub-issue の本文・PR を読み直し、`releaseMergeReadiness` / `planReleaseMerge`（`src/release-merge.js`）で確かめる:
-     いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い、
-     PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ、
-     `.github/workflows` などの Bot の権限外のファイルを含まない。どれかに当たれば 409 で理由を返して何もしない。
-   - **時間の決まり**（`.claude/rules/merge-and-release.md`）: 時間の外は、確かめに出したうえで人間が押せば通す
-     （押すのは人間の判断。モニターは確かめを出したので `confirmOffHours: true` を送る。ほかから叩いて付けなければ
-     409 `off-hours`）。メッシュに関わる変更（`MESH_PATH_PATTERNS`）は、平日の 8:00〜19:00 は確かめても断る。
-   - 通れば Bot で draft を外し、`--merge` でマージし（squash は使えない）、EPIC を Status=Close・AI Status 空にし、
-     🙋 を外して Issue を閉じる（`finishEpicMerge`）。Bot の権限で通らないときは理由を返し、GitHub でのマージを頼む。
-   - 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`）。
-   - **人間が GitHub でマージしたとき**も同じ終わり方にする: ボードを更新したあと、Release Check の EPIC ごとに
-     topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` する
-     （`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）が
-     あればその PR の状態を見る（1 件につき 1 回の read）。
+     いちばん新しい round の結果が全部 OK で、そのあとに新しい観点・結果・PR のまだ受けていないレビューやコメントが無い
+     （本文のある Approve は数えない）、PR が open・develop 宛て・コンフリクト無し・CI が全部通っている、PR の head が目印の SHA と同じ、
+     メッシュに関わる変更（`MESH_PATH_PATTERNS`）なら平日の 8:00〜19:00 でない。**読むだけで、GitHub に何も書かない**。
+   - 通らなければ 409 で理由を返す。モニターはボタンを押せなくして理由を行に出す（直ったら ⋯ の「🔄 もう一度確かめる」）。
+     結果は EPIC と topic の SHA の組で覚えるので、新しい全部 OK の結果で SHA が変われば、また押せるようになる。
+   - 通れば、行の中に「これを行います: GitHub で PR #N を開く（確かめた topic `abc1234`）」と **「PR を開く」** を出す。
+     押すと PR を新しいタブで開く。人間が GitHub で Approve してマージする（squash は使えない）。注意（`NOTE_TEXT`）も添える:
+     時間の外・`.github/workflows` などのファイルを含む（差分を読んでから Approve）・PR が draft（GitHub で「Ready for review」にしてから）。
+   - 二重押し・その EPIC で worker が走っているときは 409（`in-flight` / `busy`。「いまはできない」の断りなので、ボタンは押せるまま）。
+   - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
+     topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
+     EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
+     覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）があればその PR の状態を見る（1 件につき 1 回の read）。
    - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
      次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
    - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
@@ -633,12 +657,12 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
      確かめに開いたままの子の一覧を出す。押すと `POST /release-check/close?issue=N` で PR を読み直し（`planEpicClose`）、
      同じ `finishEpicMerge` で閉じる。**開いたままの子は閉じない**（リリース後の作業は EPIC が閉じるのを待って始まるもの。
      閉じるかは人間が決める）。Release Check でない EPIC は開いた子があり得るので、自動では閉じない。
-   - マージの前のファイルの確かめ（メッシュ・Bot の権限外）は、REST でページを送って全部のファイルを読む
+   - 確かめのファイルの一覧（メッシュ・workflow のファイル）は、REST でページを送って全部のファイルを読む
      （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ `files-incomplete` で断る。
 
-![全部 OK の EPIC の「develop へマージする」](screenshots/monitor-release-merge-row-light.png)
+![全部 OK の EPIC の「GitHub で Approve してマージする」。確かめが通り、行の中に「PR を開く」が出たところ](screenshots/monitor-release-merge-row-light.png)
 
-![時間の外の確かめ](screenshots/monitor-release-merge-offhours-light.png)
+![確かめが通らなかったところ（ボタンを押せなくして理由を出す）](screenshots/monitor-release-merge-refused-light.png)
 
 どちらの段（まとめる / 受ける）かは、トラッカーの目印付きコメントと、PR のまだ受けていないレビュー・コメントの数だけで
 決める（`releaseCheckMode`）。
@@ -1240,7 +1264,8 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
   | Awaiting Continuation | ゴーサイン | 続きを始めてもらう | 🙋 を外す |
   | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | ゴーサイン | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
   | Backlog + 🙋（EPIC・未分解） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
-  | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる |
+  | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
+  | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
 
   行は 優先度・題・`#番号`・状態の一文（EPIC の子には札「EPIC #N」）・「押すと: …」・動詞のボタン・「⋯」。
   ボタンを押すと行の中で「これを行います: …」と確かめ、「行う」で初めて行う。前の「AI に任せる」「AI に直してもらう」
@@ -1263,6 +1288,9 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
      （確かめてから、子ごとに `POST /delegate` で 🙋 を外す）。
   2. **自律で進行中**（`autonomous`）: AI が子を順に実装し、topic 宛ての PR を自分でマージする。人間の番ではないので数えない。
      途中で AI が決めたことは「決定待ち」にためて、最後にまとめて確かめる。
+     子に**入れ子の EPIC**（Kind=EPIC の子）があり、その行が人間の番（リリース確認・質問など）なら、親の行は人間の番の欄に
+     出さず（同じ番を 2 回出さない）、一文で「#N（入れ子の EPIC）のリリース確認」のように示す。残りがそれと人間の作業だけなら
+     「AI が進めています」と言わない。「topic に自動でマージ」は、topic があると分かるとき（EPIC の topic → develop の PR か、topic 宛ての子の PR）だけ書く。
   3. **途中の相談**（`consult`）: 途中で人間に返すのは 2 種類だけ — 方針が 3 案以上に分かれた（`diverge`。子の質問に答える）と、
      環境の問題で止まった（`environment`。Blocked の理由を確かめる）。EPIC の行に子の番号とボタンを出す。
   4. **最後の確認**（`final-check`）: 子が全部 topic に入ると Release Check になる。「確認ページを開く」で確かめて答える
@@ -1336,6 +1364,10 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
     既定の「自動」は 人間待ち（「人間: 分解案の確認」。作業机の札の言葉）→ 動いている（「review · 6 分」）→ 依存待ち（「#2867 のあと」）→
     次の動き（EPIC は段と残り・見込み）→ Status の順で選ぶ（`monitor-inbox.js` の `boardNow`）。見出しの切りかえで
     「次の動き」「時刻」「人間待ち」も選べる（ブラウザに覚える）。文の `#番号` は別のタブで開くリンク。
+  - **動いている行**（#3263）: worker が動いている sub-issue の行（と EPIC に属さない Issue の行）は、淡い AI の地を塗り、
+    左端の帯を青緑の線にし、その上を細い光が左から右へゆっくり流れる（`monitor-inbox.js` の `boardRowRunning`）。
+    EPIC の行は「いま」の点の脈だけ。worker が終わると元の見た目に戻る。動きを減らす設定では光を流さず、地と線だけ
+    （決まりは `design-system.md` の 3 節と 8 節）。
     人間待ちの一言は、人間が答えるところ（`waitUrl`。Spike の質問・分解案のコメントなど）を別のタブで開くリンク。
     依存の番号は `GET /board` の item の `waitingOn`（tick が `autopilot-after` から知ったまだ済んでいない Issue。⏳ の行だけ。
     追加の API は使わない）。
@@ -1430,7 +1462,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   記録しない。解決する必要のない失敗だから（モニターはトーストだけを出す。分け方の正は `design-system.md` の 11 節「失敗の一覧」）。
 - **後ろで続ける**: 次の操作に `?async=1` を付けて呼ぶと、daemon は **202 `{accepted:true, jobId, action}`** をすぐに返し、
   処理は後ろで続ける。`async` を付けない呼び出しは今までどおり、処理が済んでから結果を返す。
-  対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/merge`・`/release-check/close`・`/later`・
+  対象: `POST /answer`・`/delegate`・`/release-check/review`・`/release-check/close`・`/later`・
   `/priority`・`/refresh`・`/tick`（`BACKGROUND_ACTION_PATHS`）。`/pause` などは入れない。
 - **見る場所**: `GET /board` の `actions`（daemon のメモリを読むだけ。GitHub に触らない・新しい定期ポーリングは無い）。
 
@@ -2065,7 +2097,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `GET /delegate/findings` | `?issue=N`。「AI に直してもらう」のダイアログで見せる、PR のいちばん新しい round の bot の指摘（`{issue, pr, findings:{round, id, body, counts}\|null, pendingInstructions:[]}`）。押したときだけ REST を 1 回。Project に無いと 404 |
 | `POST /delegate` | body `{issue, instruction?}`。`instruction` があれば、目印付きのコメントとして Bot で PR に残してから 🙋 を外す（address-review の段だけ。空は 400・ほかの段は 409 `no-instruction-phase`・PR が無いと 409 `no-pr`）。モニターの「AI に任せる」（「モニターの『AI に任せる』」の節）。🙋 を外して（まだ分解していない EPIC は Sprint Backlog へ動かしてから）autopilot に渡し、pause 中でなければ 1 tick 回す。`{ok:true, issue, action:'release'\|'decompose', nextPhase}`。入力が違うと 400、Project に無いと 404、🙋 が無い（まだ分解していない EPIC を除く）・worker が実行中・答え待ちの質問がある・トラッカー・人間がする作業などは 409 `{error, code, issue, message}`（`message` は人間向けの日本語の文。断ったことは daemon のログにも残す）、GitHub に書けないと 502 |
 | `GET /release-check` | `?issue=N`。「確認の結果を書く」のダイアログで見せる、トラッカーのいちばん新しい round の観点（`{issue, check:{round, id, body, points:[{id,title,body}], previewUrl}\|null, reviewed}`）。押したときだけ REST を 1 回。Project に無いと 404 |
-| `POST /release-check/merge` | `?issue=N`・body `{confirmOffHours?: boolean}`。全部 OK の EPIC の topic → develop の PR を確かめてから draft を外して develop へマージし、EPIC を Close にして閉じる（#2544）。確かめで断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー。時間の外は `off-hours` + `confirm: true`）、マージの失敗は 502。Project に無いと 404 |
+| `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `off-hours` / `protected` / `draft`）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
 | `POST /release-check/close` | `?issue=N`。topic → develop の PR は merged なのに開いたままの EPIC を、PR を読み直して確かめてから Close にして閉じる（「EPIC を閉じる」・#2544）。材料が無いと 409 `no-offer`、PR がまだ merged でないと 409 `pr-not-merged`、worker の実行中・二重押しは 409、閉じきれないと 502 |
 | `POST /release-check/review` | body `{issue, round, results:[{id:"R1", verdict:"ok"\|"ng", note?}], comment?}`。結果を目印付きのコメントとして Bot でトラッカーに書いてから 🙋 を外す（リリース確認の節）。Release Check の 🙋 待ちでないと 409 `not-release-check`、round が最新の観点と違うと 409 `stale-round`、入力が違うと 400 |
 | `POST /tick` | interval を待たず 1 サイクル即実行。`{ran, paused, picked:[...], running:[...]}` を返す。実行中は `409 {busy:true}`、pause 中は `{ran:true, paused:true, picked:[]}` の no-op |

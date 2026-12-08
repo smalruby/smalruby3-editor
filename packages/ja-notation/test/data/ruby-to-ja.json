@@ -2,6 +2,20 @@
     "about": "rubyToJa(ruby, {parse, ...table}): the Japanese in the standard form (written also when there are errors) and the errors (on Ruby lines). The Ruby is parsed with prism. \"none\" is no table of a Ruby system.",
     "cases": [
         {
+            "title": "a parameter that starts with _ and a capital is the parameter in capitals",
+            "table": "none",
+            "ruby": "def goukei(_Data, n)\n  s = 0\n  _Data[0] += n\n  return _Data[0] + s\nend\nx = goukei([1, 2], 2)",
+            "ja": "関数 goukei(Data, n):\n    s = 0\n    Data[0] += n\n    Data[0] + s を返す\nx = goukei([1, 2], 2)",
+            "errors": []
+        },
+        {
+            "title": "a local variable that starts with _ and a capital outside a function keeps its name",
+            "table": "none",
+            "ruby": "def f(a)\n  return a\nend\n_A = 1\nx = f(_A)",
+            "ja": "関数 f(a):\n    a を返す\n_A = 1\nx = f(_A)",
+            "errors": []
+        },
+        {
             "title": "the quotient of a negative number keeps the sign on its left",
             "table": "none",
             "ruby": "b = (-7 / 2).to_i",
@@ -472,6 +486,20 @@
             "table": "keywords",
             "ruby": "# はじめ\nstart(name: \"a\") do # 名前\n  # 1 を入れる\n  x = 1\nend\n\ndef f(y)\n  return y\nend",
             "ja": "# はじめ\n始める(\"a\") # 名前\n# 1 を入れる\nx = 1\n\n関数 f(y):\n    y を返す",
+            "errors": []
+        },
+        {
+            "title": "the comment on the end of a call with a block goes to the line of the call (as it has no line in the Japanese)",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do\n  x = 1\nend # おわり",
+            "ja": "始める(\"a\") # おわり\nx = 1",
+            "errors": []
+        },
+        {
+            "title": "the comments on the first line and on the end of a call with a block are joined on the line of the call",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do # はじめ\n  x = 1\nend # おわり",
+            "ja": "始める(\"a\") # はじめ # おわり\nx = 1",
             "errors": []
         },
         {
