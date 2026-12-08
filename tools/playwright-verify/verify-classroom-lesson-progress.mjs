@@ -195,7 +195,8 @@ try {
     record('「!」on seat 4 (14 min)', !!(await page.$(tid('classroom-lesson-seat-stuck-4'))));
     // #1767 Q1: seat 8 is cleared and 14 min on a further challenge — no「!」.
     record('no「!」on a cleared seat (seat 8)', !(await page.$(tid('classroom-lesson-seat-stuck-8'))));
-    record('count capped at the condition (seat 11: 11 done → 8 / 8)', (await text('classroom-lesson-seat-count-11')) === '8 / 8');
+    // #3295: the teacher sees done / challenges of the assignment, not capped at the condition.
+    record('count not capped at the condition (seat 11: 11 done → 11 / 11)', (await text('classroom-lesson-seat-count-11')) === '11 / 11');
     await shot('members', '0247-detail-lesson-members.png');
 
     // 2. Progress tab.
