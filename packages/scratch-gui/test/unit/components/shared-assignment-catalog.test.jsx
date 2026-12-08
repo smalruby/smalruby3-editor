@@ -385,6 +385,15 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
         expect(shared.handleReportShared).toHaveBeenCalledTimes(2);
     });
 
+    test('the report dialog has no alert while nothing has failed (#3277)', () => {
+        renderCatalog(sharedState({ sharedDetail: detail() }));
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-report'));
+        const dialog = byTestId('shared-report-form');
+        expect(dialog.querySelector('[role="alert"]')).toBeNull();
+        expect(dialog.querySelector('[data-testid="classroom-error"]')).toBeNull();
+    });
+
     test('opening and cancelling the report dialog forget an earlier failure (#3277)', () => {
         const handleClearReportError = jest.fn();
         renderCatalog(sharedState({ sharedDetail: detail(), handleClearReportError }));

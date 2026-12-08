@@ -291,9 +291,12 @@ const SharedReportDialog = ({ error, isLoading, onCancel, onSend }) => {
                 value={reason}
                 onChange={handleChange}
             />
-            <div role="alert">
-                <ErrorDisplay error={error} />
-            </div>
+            {/* Only while there is a failure: an empty item would add a gap to the dialog body. */}
+            {error ? (
+                <div role="alert">
+                    <ErrorDisplay error={error} />
+                </div>
+            ) : null}
         </ClassroomConfirmDialog>
     );
 };
