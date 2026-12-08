@@ -2930,7 +2930,10 @@ describe('related materials (#2795)', () => {
 
     test('the chapters of the book have the short title and note in en / ja / ja-Hira (#3292)', () => {
         const chapters = COURSES.flatMap((c) => c.materials).filter((m) => m.id.startsWith('kirakira-ruby-ch'));
-        expect(chapters.map((m) => m.id).sort()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `kirakira-ruby-ch${n}`));
+        // 同じ章を 2 つのコースが使っても落ちないように、id は重ねずに比べる
+        expect([...new Set(chapters.map((m) => m.id))].sort()).toEqual(
+            [1, 2, 3, 4, 5, 6].map((n) => `kirakira-ruby-ch${n}`),
+        );
         chapters.forEach((m) => {
             [m.shortTitle.id, m.shortNote.id].forEach((id) => {
                 expect({ id, en: typeof en[id], ja: typeof ja[id], jaHira: typeof jaHira[id] }).toEqual({
