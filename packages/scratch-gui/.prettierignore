@@ -457,6 +457,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
+!src/lib/update-notification.js
 !src/lib/tutorial-url-analytics.js
 !src/lib/help-menu.js
 
@@ -715,6 +716,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
 !test/unit/components/student-screen-parts.test.jsx
@@ -996,6 +998,7 @@ test/unit/lib/*
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js
 !test/unit/lib/help-menu.test.js
+!test/unit/lib/update-notification.test.js
 
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
