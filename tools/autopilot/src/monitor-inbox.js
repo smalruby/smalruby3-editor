@@ -562,16 +562,28 @@ function boardNow(n, mode) {
 }
 
 /** 「いま」の列の中身の切りかえ（#2934）。先頭が既定 */
+/**
+ * Issues の表で、行を「AI が動いている」と目立たせるか（#3263）。
+ * 点の色が AI（In Progress）でも、worker が実際に走っていなければ目立たせない（待っている行と分けるため）。
+ * EPIC の行には使わない（呼ぶのは sub-issue の行だけ。人間とモックアップで決めた）。
+ * ブラウザへ埋め込むので、ほかの関数を参照しない。
+ * @param {string} semKey 行の状態の意味（itemSem の key）
+ * @param {object|null|undefined} run その Issue で走っている worker（無ければ null / undefined）
+ * @returns {boolean} 目立たせるなら true
+ */
+function boardRowRunning(semKey, run) {
+    return semKey === 'ai' && Boolean(run);
+}
 const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時刻'], ['wait', '人間待ち']];
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning,
 ];
 
 module.exports = {
     itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
-    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, NOW_MODES,
+    agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

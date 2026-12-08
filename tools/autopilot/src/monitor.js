@@ -128,8 +128,8 @@ ${TOKEN_META_EMPTY}
     /* 更新の知らせ: 押すのは人間なので人間の色（オレンジの面はやめる） */
     --ap-update:var(--ap-human); --ap-update-line:var(--ap-human);
     --ap-update-hover:color-mix(in oklab, var(--ap-human) 85%, var(--ap-ink));
-    /* AI が動いている（行の地には塗らない） */
-    --ap-ai-row:var(--ap-surface); --ap-ai-phase:var(--ap-ai); --ap-ai-phase-wash:var(--ap-ai-wash);
+    /* AI が動いている。行の地に塗るのは、worker が動いている sub-issue の行だけ（#3263・淡い地。design-system §3） */
+    --ap-ai-row:color-mix(in oklab, var(--ap-ai-wash) 30%, var(--ap-surface-2)); --ap-ai-phase:var(--ap-ai); --ap-ai-phase-wash:var(--ap-ai-wash);
     --ap-ai-chip:var(--ap-ai); --ap-ai-state:var(--ap-ai); --ap-ai-state-wash:var(--ap-ai-wash);
     /* 人間の番（Review・DoD・人間待ちは同じ色） */
     --ap-human-dod:var(--ap-human); --ap-human-dod-wash:var(--ap-human-wash); --ap-human-chip:var(--ap-human);
@@ -165,7 +165,7 @@ ${TOKEN_META_EMPTY}
     --ap-row-dense:30px; --ap-row-two:44px; --ap-row-comfy:40px; --ap-human-font:15px; --ap-human-gap:16px;
     --ap-space-1:2px; --ap-space-2:4px; --ap-space-3:8px; --ap-space-4:12px; --ap-space-5:16px; --ap-space-6:24px;
     --ap-radius-sm:4px; --ap-radius-md:6px; --ap-radius-pill:999px; --ap-dot:8px;
-    --ap-motion-pulse:2s; --ap-motion-go:5s; --ap-motion-pane:150ms;
+    --ap-motion-pulse:2s; --ap-motion-go:5s; --ap-motion-pane:150ms; --ap-motion-sweep:3s;
     --ap-rail-w:44px;
     --ap-font-ui:-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", Meiryo, sans-serif;
     --ap-font-mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -440,6 +440,19 @@ ${TOKEN_META_EMPTY}
   #board td.mcell::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; pointer-events: none;
                             background: linear-gradient(to right, transparent, var(--ap-surface)); }
   #board tr.kid > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-surface-2)); }
+  /* AI が動いている sub-issue の行（#3263・案 C）: 淡い AI の地・左の線・左から右へ流れる光。EPIC の行は点だけ。
+     光は行（tr）の背景に流し、セルは透かす。⋯ の固定の列は下が透けないよう、同じ地を塗る */
+  #board tr.kid.ai-run { background-color: var(--ap-ai-row);
+    background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--ap-ai) 18%, transparent) 50%, transparent 100%);
+    background-size: 40% 100%; background-repeat: no-repeat; animation: aiSweep calc(var(--ap-motion-sweep) * 1.5) linear infinite; }
+  #board tr.kid.ai-run > td { background: transparent; }
+  #board tr.kid.ai-run:hover > td { background: var(--ap-tint-1); }
+  #board tr.kid.ai-run > td.mcell { background: var(--ap-ai-row); }
+  #board tr.kid.ai-run:hover > td.mcell { background: linear-gradient(var(--ap-tint-1), var(--ap-tint-1)) var(--ap-ai-row); }
+  #board tr.kid.ai-run > td.mcell::before { background: linear-gradient(to right, transparent, var(--ap-ai-row)); }
+  #board tr.kid.ai-run td.band i { background: var(--ap-ai); }
+  @keyframes aiSweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+  @media (prefers-reduced-motion: reduce) { #board tr.kid.ai-run { animation: none; background-image: none; } }
   /* とても狭いとき（欄が約 440px 未満）は、「いま」を題名の下の小さな 2 行目に回す（行の高さ 30px → 44px） */
   @container (max-width: 440px) {
     #board th.now, #board td.now { display: none; }
@@ -2024,7 +2037,7 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
   };
   const pi = prioInfo(it);
   const now2 = nowHtml(sem, n);
-  return '<tr class="kid' + copyFlashAttrs(it) + '" data-issue="' + it.issue + '" data-testid="board-item">'
+  return '<tr class="kid' + (boardRowRunning(sem.key, r) ? ' ai-run' : '') + copyFlashAttrs(it) + '" data-issue="' + it.issue + '" data-testid="board-item">'
     + bandCell(pi.priority, pi.tip)
     + '<td></td><td class="links">' + boardLinks(it) + '</td>'
     + '<td class="title"><span class="tx">'

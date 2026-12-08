@@ -41,3 +41,35 @@ test('NOW_MODES: 既定は自動・4 つ。boardNow はブラウザへ埋め込�
     // 埋め込むので自己完結（外の名前を参照しない）
     assert.doesNotThrow(() => new Function(`${boardNow.toString()}; return boardNow({ phase: 'a', minutes: 1 }, 'auto');`)());
 });
+
+// AI が動いている行を目立たせる（#3263・案 C）。目立たせるのは sub-issue の行（と EPIC に属さない行）だけ
+const { boardRowRunning } = require('../src/monitor-inbox');
+const { MONITOR_HTML: HTML_3263 } = require('../src/monitor');
+
+test('boardRowRunning: AI の色で、実際に worker が走っている行だけ', () => {
+    assert.strictEqual(boardRowRunning('ai', { issue: 1, phase: 'implement', since: 0 }), true);
+    assert.strictEqual(boardRowRunning('ai', undefined), false);
+    assert.strictEqual(boardRowRunning('ai', null), false);
+    assert.strictEqual(boardRowRunning('human', { issue: 1 }), false);
+    assert.strictEqual(boardRowRunning('stop', { issue: 1 }), false);
+    assert.ok(INBOX_CLIENT_FNS.includes(boardRowRunning));
+});
+
+test('MONITOR_HTML: 動いている sub-issue の行に ai-run を付け、EPIC の行には付けない（#3263）', () => {
+    assert.match(HTML_3263, /'<tr class="kid' \+ \(boardRowRunning\(sem\.key, r\) \? ' ai-run' : ''\)/);
+    assert.doesNotMatch(HTML_3263, /<tr class="epic[^"]*ai-run/);
+});
+
+test('MONITOR_HTML: 動いている行は淡い AI の地・左の線・流れる光（トークンだけ・#3263）', () => {
+    assert.match(HTML_3263, /--ap-ai-row:color-mix\(in oklab, var\(--ap-ai-wash\) 30%, var\(--ap-surface-2\)\);/);
+    assert.match(HTML_3263, /--ap-motion-sweep:3s;/);
+    assert.match(HTML_3263, /#board tr\.kid\.ai-run \{ background-color: var\(--ap-ai-row\);[^}]*color-mix\(in oklab, var\(--ap-ai\) 18%, transparent\)[^}]*background-size: 40% 100%;[^}]*animation: aiSweep calc\(var\(--ap-motion-sweep\) \* 1\.5\) linear infinite;/);
+    assert.match(HTML_3263, /#board tr\.kid\.ai-run td\.band i \{ background: var\(--ap-ai\); \}/);
+    // ⋯ の固定の列とそのぼかしも同じ地。乗せたときの色も崩さない
+    assert.match(HTML_3263, /#board tr\.kid\.ai-run > td\.mcell \{ background: var\(--ap-ai-row\); \}/);
+    assert.match(HTML_3263, /#board tr\.kid\.ai-run > td\.mcell::before \{ background: linear-gradient\(to right, transparent, var\(--ap-ai-row\)\); \}/);
+    assert.match(HTML_3263, /#board tr\.kid\.ai-run:hover > td \{ background: var\(--ap-tint-1\); \}/);
+    assert.match(HTML_3263, /#board tr\.kid\.ai-run:hover > td\.mcell \{ background: linear-gradient\(var\(--ap-tint-1\), var\(--ap-tint-1\)\) var\(--ap-ai-row\); \}/);
+    // 動きを減らす設定では光を流さず、地と線だけ
+    assert.match(HTML_3263, /@media \(prefers-reduced-motion: reduce\) \{ #board tr\.kid\.ai-run \{ animation: none; background-image: none; \} \}/);
+});
