@@ -5,8 +5,8 @@
 import Utils from './smt_common.js';
 
 //sensors including RTC
-const I2C_SENSORS = ['BME688', 'BMP280', 'DPS310', 'SCD30', 'SCD41', 'SHT30', 'SHT35', 'SHT40', 'VL53L0X'];
-const I2C_SENSORS_METHOD = ['pressure', 'temperature', 'humidity', 'co2', 'distance'];
+const I2C_SENSORS = ['BME688', 'BMP280', 'BMP581', 'DPS310', 'SCD30', 'SCD41', 'SHT30', 'SHT35', 'SHT40', 'VL53L0X', 'BH1750FVI', 'QMP6988', 'VL53L1X'];
+const I2C_SENSORS_METHOD = ['pressure', 'temperature', 'humidity', 'co2', 'distance', 'lux'];
 
 const SmT_I2C_Sensors_Converter = {
     register: function (converter) {

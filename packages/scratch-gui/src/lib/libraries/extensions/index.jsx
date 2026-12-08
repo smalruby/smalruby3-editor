@@ -150,6 +150,27 @@ export default [
         ),
         featured: true,
     },
+/*    {
+        name: (
+            <FormattedMessage
+                defaultMessage="UnifiedAPI (Object Oriented Programming)"
+                description="Name for the 'UnifiedAPI OOP' extension"
+                id="gui.unifiedapi2.name"
+            />
+        ),
+        extensionId: 'unifiedapi2',
+        iconURL: unifiedapi,
+        insetIconURL: unifiedapiInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Unified I/O API Blocks"
+                description="Description for the 'Unifiedapi2' extension"
+                id="gui.unifiedapi2.description"
+            />
+        ),
+        featured: true,
+    },
+*/
     {
         name: (
             <FormattedMessage
@@ -170,6 +191,28 @@ export default [
         ),
         featured: true
     },
+/*
+    {
+        name: (
+            <FormattedMessage
+                defaultMessage="Peripherals (Object Oriented Programming)"
+                description="Name for the 'Peripherals OOP' extension"
+                id="gui.peripherals2.name"
+            />
+        ),
+        extensionId: 'peripherals2',
+        iconURL: peripherals,
+        insetIconURL: peripheralsInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="Peripherals (sensors)"
+                description="Description for the 'peripherals2' extension"
+                id="gui.peripherals2.description"
+            />
+        ),
+        featured: true
+    },
+*/	
     {
         name: (
             <FormattedMessage
@@ -190,6 +233,26 @@ export default [
         ),
         featured: true
     },    
+/*    {
+        name: (
+            <FormattedMessage
+                defaultMessage="M5unified (Object Oriented Programming)"
+                description="Name for the 'M5unified OOP' extension"
+                id="gui.m5unified2.name"
+            />
+        ),
+        extensionId: 'm5unified2',
+        iconURL: m5stack,
+        insetIconURL: m5stackInsetIconURL,
+        description: (
+            <FormattedMessage
+                defaultMessage="M5unified2"
+                description="Description for the 'M5unified' extension"
+                id="gui.m5unified2.description"
+            />
+        ),
+        featured: true
+    },    */
     // === Smalruby: Start of Ruby String extension ===
 //    ruby
     // === Smalruby: End of Ruby String extension ===

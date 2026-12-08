@@ -44,6 +44,9 @@ import MCTBoardBlocks from './smt_mctboard.js'
 import UnifiedAPIBlocks from './smt_unifiedapi.js'
 import PeripheralsBlocks from './smt_peripherals.js'
 import M5unifiedBlocks from './smt_m5unified.js'
+import UnifiedAPI2Blocks from './smt_unifiedapi2.js'
+import Peripherals2Blocks from './smt_peripherals2.js'
+//import M5unified2Blocks from './smt_m5unified2.js'
 
 const SCALAR_TYPE = '';
 const LIST_TYPE = 'list';
@@ -700,6 +703,9 @@ MCTBoardBlocks(RubyGenerator);
 UnifiedAPIBlocks(RubyGenerator);
 PeripheralsBlocks(RubyGenerator);
 M5unifiedBlocks(RubyGenerator);
+UnifiedAPI2Blocks(RubyGenerator);
+Peripherals2Blocks(RubyGenerator);
+//M5unifiedBlocks(RubyGenerator);
 
 
 export default RubyGenerator;

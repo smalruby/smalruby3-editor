@@ -80,7 +80,11 @@ export default function (Generator) {
     };
 
     Generator.unifiedapi_i2c_init = function (block) {
-        return `i2c = I2C.new\n`;
+	let sda =
+            Generator.valueToCode(block, "SDA", Generator.ORDER_NONE) || null;
+	let scl =
+            Generator.valueToCode(block, "SCL", Generator.ORDER_NONE) || null;	
+        return `i2c = I2C.new(sda_pin: ${sda}, scl_pin: ${scl})\n`;
     };
 
     Generator.unifiedapi_i2c_write = function (block) {
@@ -123,9 +127,9 @@ export default function (Generator) {
             Generator.valueToCode(block, "MISO", Generator.ORDER_NONE) || 19;
         const mosi =
             Generator.valueToCode(block, "MOSI", Generator.ORDER_NONE) || 23;
-        const clk =
-            Generator.valueToCode(block, "CLK", Generator.ORDER_NONE) || 18;
-        return `spi = SPI.new( miso_pin:${miso}, mosi_pin:${mosi}, clk_pin:${clk} )\n`;
+        const sclk =
+            Generator.valueToCode(block, "SCLK", Generator.ORDER_NONE) || 18;
+        return `spi = SPI.new( miso_pin:${miso}, mosi_pin:${mosi}, sclk_pin:${sclk} )\n`;
     };
 
     Generator.unifiedapi_spi_write = function (block) {

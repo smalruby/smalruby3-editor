@@ -54,7 +54,7 @@ const MCTBoardMenus = {
 	    {id: 'mctboard.menuNote_F', default: 'F', value: '349'},
 	    {id: 'mctboard.menuNote_G', default: 'G', value: '392'},
 	    {id: 'mctboard.menuNote_A', default: 'A', value: '440'},
-	    {id: 'mctboard.menuNote_H', default: 'H', value: '494'},
+	    {id: 'mctboard.menuNote_B', default: 'B', value: '494'},
 	    {id: 'mctboard.menuNote_hiC', default: 'hiC', value: '523'}
 	]
     },

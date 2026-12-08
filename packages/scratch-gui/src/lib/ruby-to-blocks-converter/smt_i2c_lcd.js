@@ -81,6 +81,25 @@ const SmT_I2C_LCD_Converter = {
 		}
 		return null;
             });
+
+	    // --- メソッド (.puts) ---
+            converter.registerOnSend('variable', 'puts', 1, (params) => {
+		const { receiver, node, args } = params;
+		const varName = receiver.fields?.VARIABLE?.value || "";
+		
+		if (converter._instanceTypeMap[varName] !== "I2C_LCD") return null;
+		if (! varName.includes( sensorName.toLowerCase() )) return null;		
+		
+		const opcode = "peripherals_lcd_puts"; 
+		const block = converter.createBlock(opcode, "statement", node);
+		
+		if (block) {
+		    converter.addField(block, "LCD", sensorName);
+                    converter.addTextInput(block, "TEXT", args[0], "");
+                    return block;
+		}
+		return null;
+            });
 	    
 	    // --- メソッド (.clear) ---
             converter.registerOnSend('variable', 'clear', 0, (params) => {

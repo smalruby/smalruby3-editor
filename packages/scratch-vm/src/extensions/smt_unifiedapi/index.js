@@ -28,14 +28,14 @@ const UnifiedAPIMenus = {
     },
     menuTools: {
         items: [
-	    { id: 'unifiedapi.menutools.str',    default: '.to_s',     value: 'to_s' },
-            { id: 'unifiedapi.menutools.str16',  default: '.to_s(16)', value: 'to_s(16)' },
-	    { id: 'unifiedapi.menutools.ord',    default: '.ord',      value: 'ord' },
-            { id: 'unifiedapi.menutools.bytes',  default: '.bytes',    value: 'bytes' },
-	    { id: 'unifiedapi.menutools.split',  default: '.split',    value: 'split(",")' },
-	    { id: 'unifiedapi.menutools.size',   default: '.size',     value: 'size' }
+	    { id: 'unifiedapi.menutools.str',   default: 'Convert to string',             value: 'to_s' },
+	    { id: 'unifiedapi.menutools.str16', default: 'Convert to hexadecimal string', value: 'to_s(16)' },
+	    { id: 'unifiedapi.menutools.ord',   default: 'Get character code',            value: 'ord' },
+	    { id: 'unifiedapi.menutools.bytes', default: 'Get byte array',                value: 'bytes' },
+	    { id: 'unifiedapi.menutools.split', default: 'Split by commas',               value: 'split(",")' },
+	    { id: 'unifiedapi.menutools.size',  default: 'Get length',                    value: 'size' }
 	]
-    }
+    },
 };
 
 function createMenuItems(menuKey) {
@@ -93,7 +93,7 @@ class UnifiedAPI {
                         },
                         VALUE: {
                             type: ArgumentType.NUMBER,
-                            defaultValue: 1
+                            defaultValue: 0
                         }
                     }
                 },
@@ -243,6 +243,16 @@ class UnifiedAPI {
                         default: 'I2C: set up' 
                     }),
                     blockType: BlockType.COMMAND,
+                    arguments: {
+                        SDA: {
+                            type: ArgumentType.NUMBER, 
+                            defaultValue: 21
+                        },
+                        SCL: {
+                            type: ArgumentType.NUMBER, 
+                            defaultValue: 22
+                        }
+                    }
                 },
                 {
                     opcode: 'i2c_write',
@@ -292,7 +302,7 @@ class UnifiedAPI {
                     opcode: 'spi_init',
                     text: formatMessage({
                         id: 'unifiedapi.spi_init',
-                        default: 'SPI: set up (MISO: [MISO], MOSI: [MOSI], CLK: [CLK])' 
+                        default: 'SPI: set up (MISO: [MISO], MOSI: [MOSI], SCLK: [SCLK])' 
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -304,7 +314,7 @@ class UnifiedAPI {
                             type: ArgumentType.NUMBER,
                             defaultValue: 23
                         },
-			CLK: {
+			SCLK: {
                             type: ArgumentType.NUMBER,
                             defaultValue: 18
                         }
@@ -428,7 +438,7 @@ class UnifiedAPI {
                     opcode: 'tools',
                     text: formatMessage({
                         id: 'unifiedapi.tools',
-                        default: '[STR] [TOOL]'
+                        default: '[TOOL]([STR])'
                     }),
                     blockType: BlockType.REPORTER,
                     arguments: {

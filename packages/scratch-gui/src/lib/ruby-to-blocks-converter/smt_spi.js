@@ -40,8 +40,8 @@ const SmT_SPI_Converter = {
 		const mosi = Number(args[0]?.get("sym:mosi_pin").value);
                 converter.addNumberInput(block, "MOSI", "math_integer", mosi, 23);	
                 
-                const clk  = Number(args[0]?.get("sym:clk_pin").value);
-                converter.addNumberInput(block, "CLK", "math_integer", clk, 18);
+                const sclk  = Number(args[0]?.get("sym:sclk_pin").value);
+                converter.addNumberInput(block, "SCLK", "math_integer", sclk, 18);
 
 		return block;
             }

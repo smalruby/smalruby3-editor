@@ -5,7 +5,6 @@
  */
 export default function (Generator) {
 
-
     Generator.peripherals_lcdspi_init = function (){
         return (
 	    `ili934x = LCDSPI.new( spi, cs_pin: 14, dc_pin: 27, rst_pin: 33, bl_pin: 32, rotation: 1)\n`
@@ -106,12 +105,12 @@ export default function (Generator) {
 	);
     };
 
-    Generator.peripherals_lcd_print = function (block) {
+    Generator.peripherals_lcd_puts = function (block) {
         const lcd = Generator.getFieldValue(block, 'LCD') || null;
         const text = Generator.valueToCode(block, 'TEXT', Generator.ORDER_NONE) || null;
 	const instance = lcd.toLowerCase()
         return (
-	    `${instance}.print(${text})\n`
+	    `${instance}.puts(${text})\n`
 	);
     };
 

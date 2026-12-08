@@ -12,7 +12,7 @@ const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZ
 
 
 //メニューで使う配列
-const PeripheralsMenus = {
+const Peripherals2Menus = {
     menuSensors: {
 	items: [
 	    { text: 'BME688', value: 'BME688' },
@@ -28,35 +28,40 @@ const PeripheralsMenus = {
     },
     menuTargets: {
 	items: [
-	    { id: 'peripherals.menu_pres', default: 'Pressure',    value: 'pressure' },
-	    { id: 'peripherals.menu_temp', default: 'Temperature', value: 'temperature' },
-	    { id: 'peripherals.menu_humi', default: 'Humidity',    value: 'humidity' },
-	    { id: 'peripherals.menu_co2',  default: 'CO2',         value: 'co2'},
-	    { id: 'peripherals.menu_dist', default: 'Distance',    value: 'distance'}
+	    { id: 'peripherals2.menu_pres', default: 'Pressure',    value: 'pressure' },
+	    { id: 'peripherals2.menu_temp', default: 'Temperature', value: 'temperature' },
+	    { id: 'peripherals2.menu_humi', default: 'Humidity',    value: 'humidity' },
+	    { id: 'peripherals2.menu_co2',  default: 'CO2',         value: 'co2'},
+	    { id: 'peripherals2.menu_dist', default: 'Distance',    value: 'distance'}
 	]
     },    
-    menuILI934Xline: {
+    menuCOLOR: {
 	items: [
-	    { id: 'peripherals.menuILI934Xline_line', default: 'Line', value: 'line' },
-	    { id: 'peripherals.menuILI934Xline_fillrectangle', default: 'FillRectangle', value: 'fillrectangle' },
-	    { id: 'peripherals.menuILI934Xline_rectangle', default: 'Rectangle', valueo: 'rectangle' }
+	    {id: 'm5unified.menuColor01', default: 'BLACK',   value: '[0,0,0]' },
+	    {id: 'm5unified.menuColor02', default: 'WHITE',   value: '[255,255,255]' },
+	    {id: 'm5unified.menuColor03', default: 'RED',     value: '[255,0,0]' },
+	    {id: 'm5unified.menuColor04', default: 'GREEN',   value: '[0,255,0]' },
+	    {id: 'm5unified.menuColor05', default: 'BLUE',    value: '[0,0,255]' },
+	    {id: 'm5unified.menuColor06', default: 'YELLOW',  value: '[255,255,0]' },
+	    {id: 'm5unified.menuColor07', default: 'CYAN',    value: '[0,255,255]' },
+	    {id: 'm5unified.menuColor08', default: 'MAGENTA', value: '[255,0,255]' },
+	    {id: 'm5unified.menuColor09', default: 'GRAY',    value: '[128,128,128]' },
+	    {id: 'm5unified.menuColor10', default: 'SILVER',  value: '[192,192,192]' },
+	    {id: 'm5unified.menuColor11', default: 'MAROON',  value: '[128,0,0]' },
+	    {id: 'm5unified.menuColor12', default: 'OLIVE',   value: '[128,128,0]' },
+	    {id: 'm5unified.menuColor13', default: 'TEAL',    value: '[0,128,128]' },
+	    {id: 'm5unified.menuColor14', default: 'NAVY',    value: '[0,0,128]' },
+	    {id: 'm5unified.menuColor15', default: 'PURPLE',  value: '[128,0,128]' },
+	    {id: 'm5unified.menuColor16', default: 'ORANGE',  value: '[255,165,0]' },
+	    {id: 'm5unified.menuColor17', default: 'PINK',    value: '[255,192,203]' },
+	    {id: 'm5unified.menuColor18', default: 'BROWN',   value: '[165,42,42]' },
+	    {id: 'm5unified.menuColor19', default: 'GOLD',    value: '[255,215,0]' }
 	]
     },
-    menuILI934Xcircle: {
+    menuFILL: {
 	items: [
-	    { id: 'peripherals.menuILI934Xcircle_fillcircle', default: 'FillCircle', value: 'fillcircle' },
-	    { id: 'peripherals.menuILI934Xcircle_circle', default: 'Circle', value: 'circle' }
-	]
-    },
-    menuILI934Xcolor: {
-	items: [
-	    { id: 'peripherals.menuILI934Xcolor_white',  default: 'white',  value: '[0xFF, 0xFF, 0xFF]' },
-	    { id: 'peripherals.menuILI934Xcolor_black',  default: 'black',  value: '[0x00, 0x00, 0x00]' },
-	    { id: 'peripherals.menuILI934Xcolor_red',    default: 'red',    OAvalue: '[0xFF, 0x00, 0x00]' },
-	    { id: 'peripherals.menuILI934Xcolor_green',  default: 'green',  value: '[0x00, 0xFF, 0x00]' },
-	    { id: 'peripherals.menuILI934Xcolor_blue',   default: 'blue',   value: '[0x00, 0x00, 0xFF]' },
-	    { id: 'peripherals.menuILI934Xcolor_yellow', default: 'yellow', value: '[0xFF, 0xFF, 0x00]' },
-
+	    { text: 'OFF', value: 'false'},
+	    { text: 'ON',  value: 'true'}
 	]
     },
     menuSensors2: {
@@ -72,56 +77,43 @@ const PeripheralsMenus = {
     },
     menuTime: {
 	items: [
-	    {id: 'mctboard.menuTime_str_datetime', default: '%Y%m%d %H%M%S', value: 'str_datetime' },
-	    {id: 'mctboard.menuTime_str_date', default: '%Y-%m-%d', value: 'str_date' },
-	    {id: 'mctboard.menuTime_str_time', default: '%H:%M:%S', value: 'str_time' },
-	    {id: 'mctboard.menuTime_year', default: '%Y', value: 'year' },
-	    {id: 'mctboard.menuTime_mon',  default: '%m', value: 'mon' },
-	    {id: 'mctboard.menuTime_mday', default: '%d', value: 'mday' },
-	    {id: 'mctboard.menuTime_wday', default: '%w', value: 'wday' },
-	    {id: 'mctboard.menuTime_hour', default: '%H', value: 'hour' },
-	    {id: 'mctboard.menuTime_min',  default: '%M', value: 'min' },
-	    {id: 'mctboard.menuTime_sec',  default: '%S', value: 'sec' },
-	    {id: 'mctboard.menuTime_msec', default: '%ms', value: 'msec' }
+	    {text: 'str_datetime (%Y%m%d %H%M%S)', value: 'str_datetime' },
+	    {text: 'str_date (%Y-%m-%d)', value: 'str_date' },
+	    {text: 'str_time (%H:%M:%S)', value: 'str_time' },
+	    {text: 'year (%Y)', value: 'year' },
+	    {text: 'mon (%m)', value: 'mon' },
+	    {text: 'mday (%d)', value: 'mday' },
+	    {text: 'wday (%w)', value: 'wday' },
+	    {text: 'hour (%H)', value: 'hour' },
+	    {text: 'min (%M)', value: 'min' },
+	    {text: 'sec (%S)', value: 'sec' },
+	    {text: 'msec (%ms)', value: 'msec' }
 	]
     },
-/*    
-    menuSNTP: {
-	items: [
-	    {id: 'mctboard.menuSNTP_year', default: '%Y', value: 'year' },
-	    {id: 'mctboard.menuSNTP_mon',  default: '%m', value: 'mon' },
-	    {id: 'mctboard.menuSNTP_mday', default: '%d', value: 'mday' },
-	    {id: 'mctboard.menuSNTP_wday', default: '%w', value: 'wday' },
-	    {id: 'mctboard.menuSNTP_hour', default: '%H', value: 'hour' },
-	    {id: 'mctboard.menuSNTP_min',  default: '%M', value: 'min' },
-	    {id: 'mctboard.menuSNTP_sec',  default: '%S', value: 'sec' }
-	]
-    },
-*/	
     menuSDopen: {
 	items: [
-	    {id: 'mctboard.menuSDopen_w', default: '(new)', value: 'w' },
-	    {id: 'mctboard.menuSDopen_a', default: '(add)', value: 'a' },
-	    {id: 'mctboard.menuSDopen_r', default: '(read)',value: 'r' }
+	    {text: 'w (new)', value: 'w' },
+	    {text: 'a (add)', value: 'a' },
+	    {text: 'r (read)',value: 'r' }
 	]
     },
     menuSDread: {
 	items: [
-	    {id: 'mctboard.menuSDread_read', default: '(all lines)', value: 'read' },
-	    {id: 'mctboard.menuSDread_gets', default: '(1 line)',    value: 'gets' }
+	    {text: '.read (all lines)', value: 'read' },
+	    {text: '.get (1 line)',    value: 'gets' }
 	]
     }
 };
 
 function createMenuItems(menuKey) {
-    return PeripheralsMenus[menuKey].items.map(item => ({
+    return Peripherals2Menus[menuKey].items.map(item => ({
         text: item.text || formatMessage({ id: item.id, default: item.default }),
         value: item.value
     }));
 }
 
 //クラス定義
-class Peripherals {
+class Peripherals2 {
     constructor (runtime) {
         this.runtime = runtime;
     }
@@ -129,10 +121,10 @@ class Peripherals {
     //ブロック定義
     getInfo () {
         return {
-            id: 'peripherals',
+            id: 'peripherals2',
             name: formatMessage({
-                id: 'peripherals.name',
-                default: 'Peripherals'
+                id: 'peripherals2.name',
+                default: 'Peripherals2'
             }),
             menuIconURI: menuIconURI,
             blockIconURI: blockIconURI,
@@ -143,18 +135,18 @@ class Peripherals {
                 {
                     opcode: 'i2c_sensor_init',
                     text: formatMessage({
-                        id: 'peripherals.i2c_sensor_init',
-                        default: 'I2C: setup [SENSOR] named [INSTANCE2] using [INSTANCE1]'
+                        id: 'peripherals2.i2c_sensor_init',
+                        default: 'Initialize I2C sensor: [INSTANCE] = [SENSOR].new( [INSTANCE0] )'
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
-                        INSTANCE1: {
+                        INSTANCE0: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[i2c]'
+                            defaultValue: 'i2c'
 			},
-                        INSTANCE2: {
+                        INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[sensor]'
+                            defaultValue: 'sensor'
 			},
                         SENSOR: {
                             type: ArgumentType.STRING,
@@ -165,28 +157,42 @@ class Peripherals {
                 {
                     opcode: 'i2c_sensor_read',
                     text: formatMessage({
-                        id: 'peripherals.i2c_sensor_read',
-                        default: 'I2C: [INSTANCE] fetch all data' 
+                        id: 'peripherals2.i2c_sensor_read',
+                        default: 'Read I2C sensor data: [INSTANCE].read' 
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[sensor]'
+                            defaultValue: 'sensor'
+			}
+                    }		    
+                }, 
+                {
+                    opcode: 'i2c_sensor_read2',
+                    text: formatMessage({
+                        id: 'peripherals2.i2c_sensor_read2',
+                        default: 'Read I2C sensor data: [INSTANCE].read' 
+                    }),
+		    blockType: BlockType.BOOLEAN,		    
+                    arguments: {
+                        INSTANCE: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'sensor'
 			}
                     }		    
                 }, 
                 {
                     opcode: 'i2c_sensor_value',
                     text: formatMessage({
-                        id: 'peripherals.i2c_sensor_value',
-                        default: 'I2C: [TARGET] of [INSTANCE]' 
+                        id: 'peripherals2.i2c_sensor_value',
+                        default: 'Get I2C sensor value: [INSTANCE].[TARGET]' 
                     }),
                     blockType: BlockType.REPORTER,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[sensor]'
+                            defaultValue: 'sensor'
 			},
                         TARGET: {
                             type: ArgumentType.STRING,
@@ -194,69 +200,21 @@ class Peripherals {
                         }
                     }		    
                 },
-/*		
-                {
-                    opcode: 'ili934x_write_line',
-                    text: formatMessage({
-                        id: 'peripherals.ili934x_write_line',
-                        default: 'ILI934x: Line, line from ([X1], [Y1]) to ([X2], [Y2]), type = [TYPE], color = [COLOR]',
-                    }),
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-			X1: { type: ArgumentType.NUMBER, defaultValue: 0 },
-			Y1: { type: ArgumentType.NUMBER, defaultValue: 10 },
-			X2: { type: ArgumentType.NUMBER, defaultValue: 100 },
-			Y2: { type: ArgumentType.NUMBER, defaultValue: 200 },
-			TYPE: { type: ArgumentType.STRING, menu: 'menuILI934Xline' },
-			COLOR:{ type: ArgumentType.STRING, menu: 'menuILI934Xcolor' }
-                    }
-		},
-                {
-                    opcode: 'ili934x_write_circle',
-                    text: formatMessage({
-                        id: 'peripherals.ili934x_write_circle',
-                        default: 'ILI934x: Circle, center = ([X1], [Y1]), radius = [SIZE], type = [TYPE], color = [COLOR]',
-                    }),		    		    
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-			X1:   { type: ArgumentType.NUMBER, defaultValue: 100 },
-			Y1:   { type: ArgumentType.NUMBER, defaultValue: 200 },
-			SIZE: { type: ArgumentType.NUMBER, defaultValue: 50 },
-			TYPE: { type: ArgumentType.STRING, menu: 'menuILI934Xcircle' },
-			COLOR:{ type: ArgumentType.STRING, menu: 'menuILI934Xcolor' }
-                    }
-		},
-                {
-                    opcode: 'ili934x_write_string',
-                    text: formatMessage({
-                        id: 'peripherals.ili934x_write_string',
-                        default: 'ILI934x: String, center = ([X1], [Y1]), font size = [SIZE], message = [MESS], color = [COLOR]',
-                    }),		    		    
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-			X1:   { type: ArgumentType.NUMBER, defaultValue: 0 },
-			Y1:   { type: ArgumentType.NUMBER, defaultValue: 10 },
-			SIZE: { type: ArgumentType.NUMBER, defaultValue: 20 },
-			MESS: { type: ArgumentType.STRING, defaultValue: "Hello world!" },
-			COLOR:{ type: ArgumentType.STRING, menu: 'menuILI934Xcolor' }
-                    }
-                    }
-*/
                 {
                     opcode: 'lcd_init',
                     text: formatMessage({
-                        id: 'peripherals.lcd_init',
-                        default: 'LCD: setup [SENSOR] named [INSTANCE2] using [INSTANCE1]'
+                        id: 'peripherals2.lcd_init',
+                        default: 'Initialize I2C LCD: [INSTANCE] = [SENSOR].new( [INSTANCE0] )'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
-                        INSTANCE1: {
+                        INSTANCE0: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[i2c]'
+                            defaultValue: 'i2c'
 			},
-                        INSTANCE2: {
+                        INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[lcd]'
+                            defaultValue: 'lcd'
 			},
                         SENSOR: {
                             type: ArgumentType.STRING,
@@ -265,54 +223,147 @@ class Peripherals {
                     }
                 },
                 {
-                    opcode: 'lcd_cursor',
+                    opcode: 'lcd_clear',
                     text: formatMessage({
-                        id: 'peripherals.lcd_cursor',
-                        default: 'LCD: [INSTANCE] set cursor to line [LINE]',
+                        id: 'peripherals2.lcd_clear',
+                        default: 'Clear I2C LCD screen: [INSTANCE].clear',
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[lcd]'
+                            defaultValue: 'lcd'
+			}
+                    }
+                },
+                {
+                    opcode: 'lcd_cursor',
+                    text: formatMessage({
+                        id: 'peripherals2.lcd_cursor',
+                        default: 'Move I2C LCD cursor: [INSTANCE].cursor( row: [LINE] )',
+                    }),		    		    
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INSTANCE: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'lcd'
 			},
 			LINE: { type: ArgumentType.NUMBER, defaultValue: 1 }
                     }
                 },
                 {
-                    opcode: 'lcd_print',
+                    opcode: 'lcd_puts',
                     text: formatMessage({
-                        id: 'peripherals.lcd_print',
-                        default: 'LCD: [INSTANCE] print [TEXT]',
+                        id: 'peripherals2.lcd_puts',
+                        default: 'Display text on I2C LCD: [INSTANCE].puts( [TEXT] )',
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[lcd]'
+                            defaultValue: 'lcd'
 			},
 			TEXT: { type: ArgumentType.STRING, defaultValue: "hogehoge" }
 		    }
                 },
+/*		
                 {
-                    opcode: 'lcd_clear',
+                    opcode: 'lcdspi_init',
                     text: formatMessage({
-                        id: 'peripherals.lcd_clear',
-                        default: 'LCD: [INSTANCE] clear',
-                    }),		    		    
+                        id: 'peripherals2.lcdspi_init',
+                        default: 'LCDSPI: setup ILI934x (M5StackBasic) named [INSTANCE] using [INSTANCE0]'
+                    }),
                     blockType: BlockType.COMMAND,
                     arguments: {
-                        INSTANCE: {
-                            type: ArgumentType.STRING,
-                            defaultValue: '[lcd]'
-			}
+		        INSTANCE0: {type: ArgumentType.STRING, defaultValue: 'spi'},
+		        INSTANCE: {type: ArgumentType.STRING, defaultValue: 'lcdspi'}
+		    }
+                },
+                {
+                    opcode: 'lcdspi_clear',
+                    text: formatMessage({
+                        id: 'peripherals2.lcdspi_clear',
+                        default: 'LCDSPI: [INSTANCE] clear. color: [COLOR]'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+		        INSTANCE: {type: ArgumentType.STRING, defaultValue: 'lcdspi'},
+                        COLOR: { type: ArgumentType.STRING, menu: 'menuCOLOR' },
                     }
                 },
                 {
+                    opcode: 'lcdspi_rect',
+                    text: formatMessage({
+                        id: 'peripherals2.lcdspi_rect',
+                        default: 'LCDSPI: [INSTANCE] draw rectangle. position: ([POS1],[POS2]), size: ([SIZE1],[SIZE2]), color: [COLOR], fill: [FILL]'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+		        INSTANCE: {type: ArgumentType.STRING, defaultValue: 'lcdspi'},
+                        POS1:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS2:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        SIZE1: { type: ArgumentType.NUMBER, defaultValue: 40},
+                        SIZE2: { type: ArgumentType.NUMBER, defaultValue: 40},
+                        COLOR: { type: ArgumentType.STRING, menu: 'menuCOLOR' },			
+                        FILL:  { type: ArgumentType.STRING, menu: 'menuFILL' }
+                    }
+                },
+                {
+                    opcode: 'lcdspi_circle',
+                    text: formatMessage({
+                        id: 'peripherals2.lcdspi_circle',
+                        default: 'LCDSPI: [INSTANCE] draw circle. position: ([POS1],[POS2]), radius: [RADIUS], color: [COLOR], fill: [FILL]'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+		        INSTANCE: {type: ArgumentType.STRING, defaultValue: 'lcdspi'},			
+                        POS1:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS2:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        RADIUS:{ type: ArgumentType.NUMBER, defaultValue: 20},
+                        COLOR: { type: ArgumentType.STRING, menu: 'menuCOLOR' },			
+                        FILL:  { type: ArgumentType.STRING, menu: 'menuFILL' }
+                    }
+                },
+                {
+                    opcode: 'lcdspi_line',
+                    text: formatMessage({
+                        id: 'peripherals2.lcdspi_line',
+                        default: 'LCDSPI: [INSTANCE] draw line. pos_from: ([POS1],[POS2]), pos_end: ([POS3],[POS4]), width: [WIDTH], color: [COLOR]'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+		        INSTANCE: {type: ArgumentType.STRING, defaultValue: 'lcdspi'},			
+                        POS1:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS2:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS3:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS4:  { type: ArgumentType.NUMBER, defaultValue: 50},
+                        WIDTH: { type: ArgumentType.NUMBER, defaultValue: 3},
+                        COLOR: { type: ArgumentType.STRING, menu: 'menuCOLOR' }
+                    }
+                },
+		{                    
+                    opcode :'lcdspi_text',
+                    text: formatMessage({
+                        id: 'peripherals2.lcdspi_text',
+                        default:'LCDSPI: [INSTANCE] draw [TEXT]. pos: ([POS1],[POS2]), pointsize: [SIZE], color: [COLOR], backgroud_color: [COLOR2]'
+                    }),
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+		        INSTANCE: {type: ArgumentType.STRING, defaultValue: 'lcdspi'},			
+                        TEXT:  { type: ArgumentType.STRING, defaultValue: "text"},
+                        POS1:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS2:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        SIZE:  { type: ArgumentType.NUMBER, defaultValue: 12},
+                        COLOR: { type: ArgumentType.STRING, menu: 'menuCOLOR' },
+                        COLOR2:{ type: ArgumentType.STRING, menu: 'menuCOLOR' }
+                    }
+                },
+*/
+                {
                     opcode: 'time_sync_ntp',
                     text: formatMessage({
-                        id: 'peripherals.time_time_sync_ntp',
-                        default: 'Time: setup using [NTP]'
+                        id: 'peripherals2.time_sync_ntp',
+                        default: 'Synchronize time with NTP: Time.sync_ntp( [NTP] )'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -325,8 +376,8 @@ class Peripherals {
                 {
                     opcode: 'time_mktime',
                     text: formatMessage({
-                        id: 'peripherals.time_mktime',
-                        default: 'Time: setup using year:[YEAR],month:[MON],day:[DAY],hour:[HOUR],minute:[MIN],second:[SEC]',
+                        id: 'peripherals2.time_mktime',
+                        default: 'Set time: Time.mktime( year: [YEAR], month: [MON], day: [DAY], hour: [HOUR], minute: [MIN], second: [SEC] )',
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -341,28 +392,28 @@ class Peripherals {
                 {
                     opcode: 'time_now',
                     text: formatMessage({
-                        id: 'peripherals.time_now',
-                        default: 'Time: insert current time into [INSTANCE]',
+                        id: 'peripherals2.time_now',
+                        default: 'Get current time: [INSTANCE] = Time.now',
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[time]'
+                            defaultValue: 'time'
 			}
 		    }
                 },
                 {
                     opcode: 'time_value',
                     text: formatMessage({
-                        id: 'peripherals.time_value',
-                        default: 'Time: [TARGET] of [INSTANCE]',
+                        id: 'peripherals2.time_value',
+                        default: 'Get time information: [INSTANCE].[TARGET]',
                     }),		    		    
                     blockType: BlockType.REPORTER,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[time]'
+                            defaultValue: 'time'
 			},
 			TARGET: { type: ArgumentType.STRING, menu: 'menuTime' }
                     }
@@ -370,28 +421,28 @@ class Peripherals {
 		{
 		    opcode: 'wifi_init',
 		    text: formatMessage({
-                        id: 'peripherals.wifi_init',
-                        default: 'Wi-Fi: setup named [INSTANCE]',
+                        id: 'peripherals2.wifi_init',
+                        default: 'Initialize Wi-Fi: [INSTANCE] = WLAN.new',
                     }),	
                     blockType: BlockType.COMMAND,   
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[wlan]'
+                            defaultValue: 'wlan'
 			}
                     }
                 },
 		{
 		    opcode: 'wifi_connect',
 		    text: formatMessage({
-                        id: 'peripherals.wifi_connect',
-                        default: 'Wi-Fi: [INSTANCE] connect using SSID=[SSID], passphrase=[PASS]',
+                        id: 'peripherals2.wifi_connect',
+                        default: 'Connect to Wi-Fi: [INSTANCE].connect( SSID: [SSID], passphrase: [PASS] )',
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[wlan]'
+                            defaultValue: 'wlan'
 			},			
 			SSID: { type: ArgumentType.STRING, defaultValue: "SugiyamaLab" },
 			PASS: { type: ArgumentType.STRING, defaultValue: "hogehoge" }
@@ -400,22 +451,22 @@ class Peripherals {
                 {
                     opcode: 'wifi_connected',
                     text: formatMessage({
-                        id: 'peripherals.wifi_connected',
-                        default: 'Wi-Fi: [INSTANCE] connected?'
+                        id: 'peripherals2.wifi_connected',
+                        default: 'Check Wi-Fi connection: [INSTANCE].connected?'
                     }),
 		    blockType: BlockType.BOOLEAN,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[wlan]'
+                            defaultValue: 'wlan'
 			}
                     }
                 },
                 {
                     opcode: 'http_get',
                     text: formatMessage({
-                        id: 'peripherals.http_get',
-                        default: 'WI-Fi: HTTP GET, URL = [URL]'
+                        id: 'peripherals2.http_get',
+                        default: 'Send HTTP GET request: HTTP.get( URL: [URL] )'
                     }),		    		    
                     blockType: BlockType.REPORTER,
                     arguments: {
@@ -425,8 +476,8 @@ class Peripherals {
                 {
                     opcode: 'http_post',
                     text: formatMessage({
-                        id: 'peripherals.http_post',
-                        default: 'Wi-Fi: HTTP POST, URL = [URL], JSON data = [DATA]'
+                        id: 'peripherals2.http_post',
+                        default: 'Send HTTP POST request: HTTP.post( URL: [URL], JSON data: [DATA] )'
                     }),		    		    
                     blockType: BlockType.REPORTER,
                     arguments: {
@@ -437,18 +488,18 @@ class Peripherals {
                 {
                     opcode: 'sd_init',
                     text: formatMessage({
-                        id: 'peripherals.sd_init',
-                        default: 'SD: mount [INSTANCE1] as [INSTANCE2] (cs_pin:[PIN], mount_point:[DIR])'
+                        id: 'peripherals2.sd_init',
+                        default: 'Initialize SD card: [INSTANCE] = SDSPI.new( [INSTANCE0], CS: [PIN], folder: [DIR] )'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
-                        INSTANCE1: {
+                        INSTANCE0: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[spi]'
+                            defaultValue: 'spi'
 			},
-                        INSTANCE2: {
+                        INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[sd]'
+                            defaultValue: 'sd'
 			},
 			PIN: { type: ArgumentType.NUMBER, defaultValue: 2 },
 			DIR: { type: ArgumentType.STRING, defaultValue: "/sd" },
@@ -457,14 +508,14 @@ class Peripherals {
                 {
                     opcode: 'sd_open',
                     text: formatMessage({
-                        id: 'peripherals.sd_open',
-                        default: 'SD: file open named [INSTANCE] (file:[FILE], mode:[MODE])'
+                        id: 'peripherals2.sd_open',
+                        default: 'Open SD file: [INSTANCE].open( file: [FILE], mode: [MODE] )'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[file]'
+                            defaultValue: 'file'
 			},
 			FILE: { type: ArgumentType.STRING, defaultValue: "/sd/filename.txt" },
 			MODE: { type: ArgumentType.STRING, menu: 'menuSDopen' }
@@ -473,14 +524,14 @@ class Peripherals {
                 {
                     opcode: 'sd_puts',
                     text: formatMessage({
-                        id: 'peripherals.sd_puts',
-                        default: 'SD: [INSTANCE] puts [TEXT]'
+                        id: 'peripherals2.sd_puts',
+                        default: 'Write to SD file: [INSTANCE].puts( [TEXT] )'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[file]'
+                            defaultValue: 'file'
 			},
 			TEXT: { type: ArgumentType.STRING, defaultValue: "Hello World!" }
                     }
@@ -488,14 +539,14 @@ class Peripherals {
                 {
                     opcode: 'sd_gets',
                     text: formatMessage({
-                        id: 'peripherals.sd_gets',
-                        default: 'SD: [INSTANCE] [MODE]'
+                        id: 'peripherals2.sd_gets',
+                        default: 'Read from SD file: [INSTANCE].[MODE]'
                     }),
                     blockType: BlockType.REPORTER,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[file]'
+                            defaultValue: 'file'
 			},
 			MODE: { type: ArgumentType.STRING, menu: 'menuSDread' }
                     }
@@ -503,28 +554,28 @@ class Peripherals {
                 {
                     opcode: 'sd_close',
                     text: formatMessage({
-                        id: 'peripherals.sd_close',
-                        default: 'SD: [INSTANCE] close'
+                        id: 'peripherals2.sd_close',
+                        default: 'Close SD file: [INSTANCE].close'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[file]'
+                            defaultValue: 'file'
 			},
                     }		    
                 },
                 {
                     opcode: 'sd_umount',
                     text: formatMessage({
-                        id: 'peripherals.sd_umount',
-                        default: 'SD: [INSTANCE] umount'
+                        id: 'peripherals2.sd_umount',
+                        default: 'Unmount SD card: [INSTANCE].umount'
                     }),		    		    
                     blockType: BlockType.COMMAND,
                     arguments: {
                         INSTANCE: {
                             type: ArgumentType.STRING,
-                            defaultValue: '[sd]'
+                            defaultValue: 'sd'
 			},
                     }		    
                 },
@@ -534,11 +585,9 @@ class Peripherals {
 		menuSensors2: { acceptReporters: false, items: createMenuItems('menuSensors2')},
 		menuTargets:  { acceptReporters: false, items: createMenuItems('menuTargets')},
 		menuLCD:      { acceptReporters: false, items: createMenuItems('menuLCD')},
-		// menuILI934Xline:   { acceptReporters: false, items: createMenuItems('menuILI934Xline')},
-		// menuILI934Xcircle: { acceptReporters: false, items: createMenuItems('menuILI934Xcircle')},
-		// menuILI934Xcolor:  { acceptReporters: false, items: createMenuItems('menuILI934Xcolor')},
+		menuCOLOR:  { acceptReporters: false, items: createMenuItems('menuCOLOR') },
+		menuFILL:   { acceptReporters: false, items: createMenuItems('menuFILL') },
                 menuTime:   { acceptReporters: false, items: createMenuItems('menuTime')},
-                // menuSNTP:  { acceptReporters: false, items: createMenuItems('menuSNTP')},
 		menuSDopen:{ acceptReporters: false, items: createMenuItems('menuSDopen') },
 		menuSDread:{ acceptReporters: false, items: createMenuItems('menuSDread') }		
             }
@@ -549,12 +598,15 @@ class Peripherals {
     i2c_sensor_init () {}
     i2c_sensor_read () {}
     i2c_sensor_value () {}
-//    ili934x_write_line() {}
-//    ili934x_write_circle() {}
-//    ili934x_write_string() {}
+//    lcdspi_init(){}
+//    lcdspi_clear() {}
+//    lcdspi_rect() {}
+//    lcdspi_circle() {}
+//    lcdspi_text() {}
+//    lcdspi_line() {}
     lcd_init(){}
     lcd_cursor(){}
-    lcd_print(){}
+    lcd_puts(){}
     lcd_clear(){}
     time_sync_ntp(){}
     time_mktime(){}
@@ -573,4 +625,4 @@ class Peripherals {
     sd_umount(){}
 }
 
-module.exports = Peripherals
+module.exports = Peripherals2

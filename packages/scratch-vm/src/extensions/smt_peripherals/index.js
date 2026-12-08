@@ -15,15 +15,19 @@ const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZ
 const PeripheralsMenus = {
     menuSensors: {
 	items: [
-	    { text: 'BME688', value: 'BME688' },
-	    { text: 'BMP280', value: 'BMP280' },
-	    { text: 'DPS310', value: 'DPS310' },
-	    { text: 'SCD30',  value: 'SCD30' },
-	    { text: 'SCD41',  value: 'SCD41' },
-	    { text: 'SHT30',  value: 'SHT30' },
-	    { text: 'SHT35',  value: 'SHT35' },
-	    { text: 'SHT40',  value: 'SHT40' },
-	    { text: 'VL53L0X',value: 'VL53L0X' }
+	    { id: 'peripherals.menu_BMP280', default: 'BMP280', value: 'BMP280' },
+	    { id: 'peripherals.menu_BMP581', default: 'BMP581', value: 'BMP581' },
+	    { id: 'peripherals.menu_DPS310', default: 'DPS310', value: 'DPS310' },
+	    { id: 'peripherals.menu_QMP6988', default: 'QMP6988',value: 'QMP6988' },
+	    { id: 'peripherals.menu_SHT30',  default: 'SHT30',  value: 'SHT30' },
+	    { id: 'peripherals.menu_SHT35',  default: 'SHT35',  value: 'SHT35' },
+	    { id: 'peripherals.menu_SHT40',  default: 'SHT40',  value: 'SHT40' },
+	    { id: 'peripherals.menu_SCD30',  default: 'SCD30',  value: 'SCD30' },
+	    { id: 'peripherals.menu_SCD41',  default: 'SCD41',  value: 'SCD41' },
+	    { id: 'peripherals.menu_BME688', default: 'BME688', value: 'BME688' },
+	    { id: 'peripherals.menu_BH1750FVI', default: 'BH1750FVI', value: 'BH1750FVI' },
+	    { id: 'peripherals.menu_VL53L0X',default: 'VL53L0X',value: 'VL53L0X' },
+	    { id: 'peripherals.menu_VL53L1X',default: 'VL53L1X',value: 'VL53L1X' }
 	]
     },
     menuTargets: {
@@ -32,7 +36,8 @@ const PeripheralsMenus = {
 	    { id: 'peripherals.menu_temp', default: 'Temperature', value: 'temperature' },
 	    { id: 'peripherals.menu_humi', default: 'Humidity',    value: 'humidity' },
 	    { id: 'peripherals.menu_co2',  default: 'CO2',         value: 'co2'},
-	    { id: 'peripherals.menu_dist', default: 'Distance',    value: 'distance'}
+	    { id: 'peripherals.menu_dist', default: 'Distance',    value: 'distance'},
+	    { id: 'peripherals.menu_lux',  default: 'lux',         value: 'lux'}
 	]
     },    
     menuCOLOR: {
@@ -55,7 +60,7 @@ const PeripheralsMenus = {
 	    {id: 'm5unified.menuColor16', default: 'ORANGE',  value: '[255,165,0]' },
 	    {id: 'm5unified.menuColor17', default: 'PINK',    value: '[255,192,203]' },
 	    {id: 'm5unified.menuColor18', default: 'BROWN',   value: '[165,42,42]' },
-	    {id: 'm5unified.menuColor19', default:'GOLD',     value: '[255,215,0]' }
+	    {id: 'm5unified.menuColor19', default: 'GOLD',    value: '[255,215,0]' }
 	]
     },
     menuFILL: {
@@ -222,9 +227,9 @@ class Peripherals {
                     }
                 },
                 {
-                    opcode: 'lcd_print',
+                    opcode: 'lcd_puts',
                     text: formatMessage({
-                        id: 'peripherals.lcd_print',
+                        id: 'peripherals.lcd_puts',
                         default: 'LCD: [LCD] print [TEXT]',
                     }),		    		    
                     blockType: BlockType.COMMAND,
@@ -236,6 +241,7 @@ class Peripherals {
 			TEXT: { type: ArgumentType.STRING, defaultValue: "hogehoge" }
 		    }
                 },
+/*
                 {
                     opcode: 'lcdspi_init',
                     text: formatMessage({
@@ -318,10 +324,11 @@ class Peripherals {
                         COLOR2:{ type: ArgumentType.STRING, menu: 'menuCOLOR' }
                     }
                 },
+*/		    
                 {
                     opcode: 'time_sync_ntp',
                     text: formatMessage({
-                        id: 'peripherals.time_time_sync_ntp',
+                        id: 'peripherals.time_sync_ntp',
                         default: 'Time: setup using [NTP]'
                     }),		    		    
                     blockType: BlockType.COMMAND,
@@ -499,15 +506,15 @@ class Peripherals {
     i2c_sensor_init () {}
     i2c_sensor_read () {}
     i2c_sensor_value () {}
-    lcdspi_init(){}
-    lcdspi_clear() {}
-    lcdspi_rect() {}
-    lcdspi_circle() {}
-    lcdspi_text() {}
-    lcdspi_line() {}
+//    lcdspi_init(){}
+//    lcdspi_clear() {}
+//    lcdspi_rect() {}
+//    lcdspi_circle() {}
+//    lcdspi_text() {}
+//    lcdspi_line() {}
     lcd_init(){}
     lcd_cursor(){}
-    lcd_print(){}
+    lcd_puts(){}
     lcd_clear(){}
     time_sync_ntp(){}
     time_mktime(){}

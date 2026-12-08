@@ -42,7 +42,60 @@ const M5unifiedMenus = {
 	    { text: 'OFF', value: 'false'},
 	    { text: 'ON',  value: 'true'}
 	]
-    }
+    },
+    menuROTATION: {
+	items: [
+	    { text: '0', value: '0'},
+	    { text: '1', value: '1'},
+	    { text: '2', value: '2'},
+	    { text: '3', value: '3'}
+	]
+    },
+    menuIMU: {
+	items: [
+	    {id: 'm5unified.accel',  default:'IMU_ACCEL',  value: 'accel'},
+	    {id: 'm5unified.gyro',   default:'IMU_GYRO',   value: 'gyro'},
+	    {id: 'm5unified.magnet', default:'IMU_MAGNET', value: 'magnet'},
+	]
+    },
+    menuAXIS: {
+	items: [
+	    {id: 'm5unified.menuX', default:'X-axis',  value: 'x'},
+	    {id: 'm5unified.menuY', default:'Y-axis',  value: 'y'},
+	    {id: 'm5unified.menuZ', default:'Z-axis',  value: 'z'},
+	]
+    },
+    menuAXIS2D: {
+	items: [
+	    {id: 'm5unified.menuX', default:'X-axis',  value: 'x'},
+	    {id: 'm5unified.menuY', default:'Y-axis',  value: 'y'},
+	]
+    },
+    menuOPERATION: {
+	items: [
+	    {id: 'm5unified.pressed',  default:'pressed?',  value: 'pressed?'},
+	    {id: 'm5unified.released', default:'released?', value: 'released?'}
+	]
+    },
+    menuBUTTON: {
+	items: [
+	    { text: 'A', value: 'a'},
+	    { text: 'B', value: 'b'},
+	    { text: 'C', value: 'c'},
+	    { text: 'Power', value: 'power'}
+	]
+    },
+    menuNOTE: {
+	items: [
+	    {id: 'mctboard.menuNote_C', default: 'C', value: '\"C\"'},
+	    {id: 'mctboard.menuNote_D', default: 'D', value: '\"D\"'},
+	    {id: 'mctboard.menuNote_E', default: 'E', value: '\"E\"'},
+	    {id: 'mctboard.menuNote_F', default: 'F', value: '\"F\"'},
+	    {id: 'mctboard.menuNote_G', default: 'G', value: '\"G\"'},
+	    {id: 'mctboard.menuNote_A', default: 'A', value: '\"A\"'},
+	    {id: 'mctboard.menuNote_B', default: 'B', value: '\"B\"'}
+	]
+    },
 };
 
 function createMenuItems(menuKey) {
@@ -73,10 +126,45 @@ class M5unified {
             color3: '#4d8a35',
 	    blocks: [
                 {
-                    opcode: 'clear',
+                    opcode: 'init',
                     text: formatMessage({
-                        id: 'm5unified.clear',
-                        default: 'clear Display. color: [COLOR]'
+                        id: 'm5unified.init',
+                        default: 'M5unified: Setup'
+                    }),
+                    blockType: BlockType.COMMAND,
+                },
+                {
+                    opcode: 'board',
+                    text: formatMessage({
+                        id: 'm5unified.board',
+                        default: 'M5unified: board name'
+                    }),
+                    blockType: BlockType.REPORTER,
+                },
+                {
+                    opcode: 'read',
+                    text: formatMessage({
+                        id: 'm5unified.read',
+                        default: 'M5 unified: fetch all data (Touch, Button, IMU)'
+                    }),
+                    blockType: BlockType.COMMAND,
+                },
+                {
+                    opcode: 'lcd_rotation',
+                    text: formatMessage({
+                        id: 'm5unified.lcd_rotation',
+                        default: 'LCD: Setup ( rotation: [ROTATION] )'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        ROTATION:{ type: ArgumentType.STRING, menu: 'menuROTATION'},
+                    }
+                },
+                {
+                    opcode: 'lcd_clear',
+                    text: formatMessage({
+                        id: 'm5unified.lcd_clear',
+                        default: 'LCD: clear Display. color: [COLOR]'
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -84,10 +172,10 @@ class M5unified {
                     }
                 },
                 {
-                    opcode: 'rect',
+                    opcode: 'lcd_rect',
                     text: formatMessage({
-                        id: 'm5unified.rect',
-                        default: 'draw rectangle. position: ([POS1],[POS2]), size: ([SIZE1],[SIZE2]), color: [COLOR], fill: [FILL]'
+                        id: 'm5unified.lcd_rect',
+                        default: 'LCD: draw rectangle. position: ([POS1],[POS2]), size: ([SIZE1],[SIZE2]), color: [COLOR], fill: [FILL]'
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -100,10 +188,10 @@ class M5unified {
                     }
                 },
                 {
-                    opcode: 'circle',
+                    opcode: 'lcd_circle',
                     text: formatMessage({
-                        id: 'm5unified.circle',
-                        default: 'draw circle. position: ([POS1],[POS2]), radius: [RADIUS], color: [COLOR], fill: [FILL]'
+                        id: 'm5unified.lcd_circle',
+                        default: 'LCD: draw circle. position: ([POS1],[POS2]), radius: [RADIUS], color: [COLOR], fill: [FILL]'
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -115,10 +203,10 @@ class M5unified {
                     }
                 },
                 {
-                    opcode: 'line',
+                    opcode: 'lcd_line',
                     text: formatMessage({
-                        id: 'm5unified.line',
-                        default: 'draw line. pos_from: ([POS1],[POS2]), pos_end: ([POS3],[POS4]), width: [WIDTH], color: [COLOR]'
+                        id: 'm5unified.lcd_line',
+                        default: 'LCD: draw line. pos_from: ([POS1],[POS2]), pos_end: ([POS3],[POS4]), width: [WIDTH], color: [COLOR]'
                     }),
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -131,10 +219,10 @@ class M5unified {
                     }
                 },
 		{                    
-                    opcode :'text',
+                    opcode :'lcd_text',
                     text: formatMessage({
-                        id: 'm5unified.text',
-                        default:'draw [TEXT]. pos: ([POS1],[POS2]), pointsize: [SIZE], color: [COLOR], backgroud_color: [COLOR2]'
+                        id: 'm5unified.lcd_text',
+                        default:'LCD: draw [TEXT]. position: ([POS1],[POS2]), pointsize: [SIZE], color: [COLOR], backgroud_color: [COLOR2]'
                     }),
                     blockType:BlockType.COMMAND,
                     arguments: {
@@ -146,21 +234,164 @@ class M5unified {
                         COLOR2:{ type: ArgumentType.STRING, menu: 'menuCOLOR' }
                     }
                 },
+		{                    
+                    opcode :'lcd_pixel',
+                    text: formatMessage({
+                        id: 'm5unified.lcd_pixel',
+                        default:'LCD: draw pixel. position: ([POS1],[POS2]), color: [COLOR]'
+                    }),
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+                        POS1:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        POS2:  { type: ArgumentType.NUMBER, defaultValue: 10},
+                        COLOR: { type: ArgumentType.STRING, menu: 'menuCOLOR' }
+                    }
+                },
+		{                    
+                    opcode :'touch_available',
+                    text: formatMessage({
+                        id: 'm5unified.touch_available',
+			default: 'Touch: available?'
+                    }),
+                    blockType:BlockType.BOOLEAN,
+                },
+		{                    
+                    opcode :'touch_data',
+                    text: formatMessage({
+                        id: 'm5unified.touch_data',
+			default: 'Touch: posion [AXIS]'
+                    }),
+                    blockType:BlockType.REPORTER,
+                    arguments: {
+                        AXIS:{ type: ArgumentType.STRING, menu: 'menuAXIS2D' }
+                    }
+                },
+		{                    
+                    opcode :'button',
+                    text: formatMessage({
+                        id: 'm5unified.button',
+			default: 'Button: [BUTTON] is [OPERATION]'
+                    }),
+                    blockType:BlockType.BOOLEAN,
+                    arguments: {
+                        BUTTON: { type: ArgumentType.STRING, menu: 'menuBUTTON' },
+                        OPERATION:{ type: ArgumentType.STRING, menu: 'menuOPERATION' }
+                    }		    
+                },
+		{                    
+                    opcode :'imu_available',
+                    text: formatMessage({
+                        id: 'm5unified.imu_available',
+			default: 'IMU: available?'
+                    }),
+                    blockType:BlockType.BOOLEAN,
+                },
+		{                    
+                    opcode :'imu_data',
+                    text: formatMessage({
+                        id: 'm5unified.imu_data',
+			default: 'IMU: [SENSOR] [AXIS]'
+                    }),
+                    blockType:BlockType.REPORTER,
+                    arguments: {
+                        SENSOR: { type: ArgumentType.STRING, menu: 'menuIMU' },
+                        AXIS:{ type: ArgumentType.STRING, menu: 'menuAXIS' }
+                    }
+                },
+		{                    
+                    opcode :'imu_temperature',
+                    text: formatMessage({
+                        id: 'm5unified.imu_temperature',
+			default: 'IMU: Temperature'
+                    }),
+                    blockType:BlockType.REPORTER,
+                },
+		{                    
+                    opcode :'speaker_available',
+                    text: formatMessage({
+                        id: 'm5unified.speaker_available',
+			default: 'Speaker: available?'
+                    }),
+                    blockType:BlockType.BOOLEAN,
+                },		
+		{                    
+                    opcode :'speaker_set_volume',
+                    text: formatMessage({
+                        id: 'm5unified.speaker_set_volume',
+			default: 'Speaker: set volume [VOLUME]%'
+                    }),
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+                        VOLUME:{ type: ArgumentType.NUMBER, defaultValue: 50 }
+                    },
+		},
+		{                    
+                    opcode :'speaker_note',
+                    text: formatMessage({
+                        id: 'm5unified.speaker_note',
+			default: 'Speaker: set [NOTE], [DURATION] ms, octave: [OCTAVE] (default: 4)'
+                    }),
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+                        NOTE:{ type: ArgumentType.STRING, menu: 'menuNOTE' },
+                        OCTAVE:{ type: ArgumentType.NUMBER, defaultValue: 4 },
+                        DURATION:{ type: ArgumentType.NUMBER, defaultValue: 500 }
+                    },
+		},
+		{                    
+                    opcode :'speaker_stop',
+                    text: formatMessage({
+                        id: 'm5unified.speaker_stop',
+			default: 'Speaker: stop'
+                    }),
+                    blockType:BlockType.COMMAND,
+                },
+		{                    
+                    opcode :'battery_level',
+                    text: formatMessage({
+                        id: 'm5unified.battery_level',
+			default: 'Battery: level'
+                    }),
+                    blockType:BlockType.REPORTER,
+                }
 	    ],
             //ドロップボックスメニューを使う場合は以下に定義が必要
             menus: {
 		menuCOLOR: { acceptReporters: false, items: createMenuItems('menuCOLOR') },
 		menuFILL:{ acceptReporters: false, items: createMenuItems('menuFILL') },
+		menuROTATION:{  acceptReporters: false, items: createMenuItems('menuROTATION') },
+		menuIMU:{  acceptReporters: false, items: createMenuItems('menuIMU') },
+		menuAXIS:{ acceptReporters: false, items: createMenuItems('menuAXIS') },
+		menuAXIS2D:{ acceptReporters: false, items: createMenuItems('menuAXIS2D') },
+		menuOPERATION:{ acceptReporters: false, items: createMenuItems('menuOPERATION') },
+		menuBUTTON:{ acceptReporters: false, items: createMenuItems('menuBUTTON') },
+		menuNOTE:{ acceptReporters: false, items: createMenuItems('menuNOTE') },
             }
         };
     }
 
     //クリックされた時の挙動. 何も行わない．   
-    clear() {}
-    rect() {}
-    circle() {}
-    text() {}
-    line() {}
+    init(){}
+    board(){}
+    read(){}
+    lcd_rotation() {}
+    lcd_clear() {}
+    lcd_rect() {}
+    lcd_circle() {}
+    lcd_text() {}
+    lcd_line() {}
+    lcd_pixel() {}
+    touch_available() {}
+    touch_data() {}
+    button() {}
+    imu_available() {}
+    imu_data() {}
+    imu_temperature() {}
+    speaker_available() {}
+    speaker_set_volume() {}
+    speaker_note() {}
+    speaker_stop() {}
+    battery_level() {}
 }
 
 module.exports = M5unified

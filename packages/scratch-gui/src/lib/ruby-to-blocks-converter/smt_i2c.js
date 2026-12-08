@@ -52,13 +52,19 @@ const SmT_I2C_Converter = {
         });
 
         // --- 初期化 (I2C.new) ---
-        converter.registerOnSend("::I2C", "new", 0, (params) => {
+        converter.registerOnSend("::I2C", "new", 1, (params) => {
             const { args, node } = params;
             const block = converter.createBlock("unifiedapi_i2c_init", "statement", node);
             
             Utils.fixLocationToLineStart(block);
 	    
             if (block){
+		const sda = Number(args[0]?.get("sym:sda_pin").value);
+                converter.addNumberInput(block, "SDA", "math_integer", sda, 21);
+
+		const scl = Number(args[0]?.get("sym:scl_pin").value);
+                converter.addNumberInput(block, "SCL", "math_integer", scl, 22);
+
                 return block;
             }
             return null;
