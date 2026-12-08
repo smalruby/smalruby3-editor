@@ -318,6 +318,23 @@ test('EPIC: 途中の相談の子の PR がコンフリクトしていれば、E
     assert.notStrictEqual(r2.act, 'resolve');
 });
 
+test('EPIC: 確認ページのある Release Check の行には 2 つ目のボタン「答えを AI に渡す」（#3267）', () => {
+    const epic = (extra) => Object.assign({ issue: 1731, kind: 'EPIC', tracker: true, status: 'In Progress', hitl: true,
+        aiStatus: 'Release Check', subIssues: { total: 2, completed: 2 }, prs: [{ number: 2206, state: 'OPEN' }] }, extra);
+    const r = humanAction(epic({ releasePageUrl: 'https://claude.ai/artifact/x' }), { repoUrl: REPO });
+    assert.deepStrictEqual([r.button, r.act], ['確認ページを開く', 'open']);
+    assert.deepStrictEqual([r.secondary.button, r.secondary.act, r.secondary.targets], ['答えを AI に渡す', 'delegate', [1731]]);
+    assert.match(r.secondary.happens, /🙋 を外す/);
+    // develop へマージする行（releaseMerge）・確認ページの無い行・🙋 の無い行には出さない
+    assert.strictEqual(humanAction(epic({ releasePageUrl: 'u', releaseMerge: { pr: 2206, round: 1 } }), { repoUrl: REPO }).secondary, undefined);
+    assert.strictEqual(humanAction(epic({}), { repoUrl: REPO }).secondary, undefined);
+    assert.strictEqual((humanAction(epic({ hitl: false, releasePageUrl: 'u' }), { repoUrl: REPO }) || {}).secondary, undefined);
+    // 作業机の行（forYouModel）にもそのまま載る
+    const fy = forYouModel({ items: [epic({ releasePageUrl: 'https://claude.ai/artifact/x' })] }, { repoUrl: REPO });
+    const row = fy.sections.reduce((a, s) => a.concat(s.rows), []).find((w) => w.issue === 1731);
+    assert.strictEqual(row.secondary.button, '答えを AI に渡す');
+});
+
 test('EPIC: 最後の確認で topic → develop の PR がコンフリクトしていれば、確かめる前に解消してもらう（#2536）', () => {
     const conflict = [{ number: 2206, state: 'OPEN', mergeable: 'CONFLICTING' }];
     const epic = (extra) => Object.assign({ issue: 1731, kind: 'EPIC', tracker: true, status: 'In Progress', hitl: true,

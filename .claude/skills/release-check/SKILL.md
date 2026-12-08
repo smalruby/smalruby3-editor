@@ -101,9 +101,21 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    `ok: true` を確かめてから、確認ページの db に `status: "submitted"` で書く（`db_write`・`ifVersion` は直前の `db_get` の版）。
 2. `comment` には「AI と人間がいっしょに確かめた答え」「作った Issue の番号（二重に作らないでください）」「topic に入れた直しの PR」を書く。
 3. 確かめているあいだに topic が進んだ（SHA が変わった）ときは、そのことと、変わった中身が確認に響くかを人間に伝える。
-4. 人間に、モニターの操作を頼む: 「#<EPIC> の行の ⋯ にある『確認ページの答えを AI に渡す』を押してください」。
+4. **セッションの AI が daemon に「AI に渡す」を頼む**（モニターの行の「答えを AI に渡す」と同じ呼び先の `POST /delegate`）。
+   合言葉は daemon が書いたファイルから読んでヘッダに付け、**値を出力しない**（`echo` しない・ログに出さない）:
+   ```bash
+   PORT=8787
+   curl -sS -X POST -H "X-Autopilot-Token: $(cat /tmp/autopilot-http-token-$PORT)" \
+     -H 'content-type: application/json' -d '{"issue":<EPIC>}' -w '\nHTTP %{http_code}\n' "localhost:$PORT/delegate"
+   ```
+   - HTTP 200 で返事が `ok: true`（`nextPhase` は `release-check`）なら渡せた。daemon が 🙋 を外し、release-check の worker が確認ページの答えを読む。
+   - daemon が動いていない（合言葉のファイルが無い・つながらない）・断られた（`ok: false`・HTTP 4xx / 5xx）ときは、
+     これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確認ページを開く』の右）を押してください」。
+     断られた理由（`error` の文）を添える。
+5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
+   全部 OK なら、release-check の worker が確かめたあと、topic → develop の PR を人間が GitHub で Approve してマージする
+   （`.claude/rules/merge-and-release.md` の時間に注意）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
-   全部 OK なら、そのあとは topic → develop の PR を人間が GitHub で Approve してマージする（`.claude/rules/merge-and-release.md` の時間に注意）。
 
 ## 確認ページの答えの形
 

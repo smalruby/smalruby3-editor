@@ -511,6 +511,16 @@ test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答�
     assert.match(MONITOR_HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.go, \.pulse \{ animation: none; \} \}/);
 });
 
+test('MONITOR_HTML: 作業机の行の 2 つ目のボタン（答えを AI に渡す）は /delegate へ送る（#3267）', () => {
+    // 主ボタンの右に枠だけのボタン（ibtn）。押すと既存の data-act="delegate"（delegateIssue）で 🙋 を外す
+    assert.match(MONITOR_HTML, /w\.secondary && w\.secondary\.act === 'delegate'/);
+    assert.match(MONITOR_HTML, /'<button type="button" class="ibtn" data-act="delegate" data-issue="' \+ w\.issue \+ '" data-op-key="delegate:' \+ w\.issue \+ '" data-testid="inbox-secondary"'/);
+    assert.match(MONITOR_HTML, /'<span class="acts-r">' \+ btn \+ sec \+ moreBtn\(w\.issue\)/);
+    assert.match(MONITOR_HTML, /if \(act === 'delegate'\) \{ delegateIssue\(issue, t\); return; \}/);
+    // ⋯ の項目も残す
+    assert.ok(MONITOR_HTML.includes("label: '✨ 確認ページの答えを AI に渡す'"));
+});
+
 test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を選び /release-check/review へ送る（#2430）', () => {
     // 「確認の結果を書く」は ⋯ のメニューと、動詞のボタン（act=release）から開く（#2466）
     assert.match(MONITOR_HTML, /wait\.release \? openRelease\(issue\)/);
@@ -695,7 +705,7 @@ test('MONITOR_HTML: 作業机の行は 2 行。1 行目は種類の札と題名�
     assert.ok(meta > 0, 'fy-meta の 2 行目は番号のリンクから始まる');
     const metaEnd = MONITOR_HTML.indexOf("'</span></div>'", meta);
     const metaSrc = MONITOR_HTML.slice(meta, metaEnd);
-    for (const part of ['gprio', 'parentChip', "'<span class=\"acts-r\">' + btn + moreBtn(w.issue)"]) {
+    for (const part of ['gprio', 'parentChip', "'<span class=\"acts-r\">' + btn + sec + moreBtn(w.issue)"]) {
         assert.ok(metaSrc.includes(part), part);
     }
     // 題名は 1 行目の幅いっぱい（行を 3 列の grid にしない）
