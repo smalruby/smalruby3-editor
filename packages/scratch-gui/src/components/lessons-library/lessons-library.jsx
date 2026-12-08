@@ -2,11 +2,13 @@
 // そろえる（児童・生徒が見慣れているため・#1530）:
 //   - 紫のヘッダー（← 戻る ／ レッスンを選ぶ）
 //   - 薄い紫の帯に検索ボックス ＋ 区切り ＋ 言語のボタン（コースがある言語だけ。選んだものはオレンジ）。
-//     コースが 4 つを超えたら 2 段目にコースのボタン（押すとそのコースまでスクロール）
-//   - カテゴリ = コースの上の小さな見出し（きほん／音と図形／アプリ・ゲーム／ハードウェア・#2792）
+//     ジャンルが 2 つ以上なら 2 段目にジャンル（カテゴリ）へのリンク（色の点＋名前。押すとそのジャンルまで
+//     スクロール。いま見ているジャンルは白い地＋ジャンルの色の輪・#3286）
+//   - カテゴリ = コースの上の小さな見出し（きほん／音と図形／アプリ・ゲーム／ハードウェア・#2792）。ジャンルごとに
+//     ブロックのなかまの色を薄く敷いた地で囲む（#3286）。ジャンルの中のコースは学年の低い順
 //   - コース = 大きい見出し（全部できたら名前の前に ✓、右に教科・学年の小さな印とプログレスバーと「5 / 11」）、
 //     レッスン = 小さい見出し、チャレンジ = カード（左にブロックの色の帯・右に名前。できたら右上に ✓）
-// 絞り込み・言語・コースのボタンの判定は lib/lessons/library-filter.js（純粋関数）。
+// 絞り込み・言語・ジャンルのリンクの判定は lib/lessons/library-filter.js（純粋関数）。
 // コース・レッスンの見出しは押すと開閉できる。表を開いたときの開き方（いま進めているところだけ開く・#2148）は
 // lib/lessons/library-fold.js（純粋関数）。開閉は覚えない（表を開くたびに決まりどおり）。
 // 状態（記録・開く・閉じる）は containers/lessons-library.jsx が渡す。
@@ -17,14 +19,16 @@ import { defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import TagButton from '../../containers/tag-button.jsx';
 import { restrictCourseStatus } from '../../lib/lessons/assignment-progress';
-import { courseAudienceLabel, courseCategoryMessage, LANGUAGES } from '../../lib/lessons/courses';
+import { COURSE_CATEGORIES, courseAudienceLabel, courseCategoryMessage, LANGUAGES } from '../../lib/lessons/courses';
 import {
+    categoryNavItems,
+    currentCategory,
     filterCourseStatuses,
     groupStatusesByCategory,
     libraryLanguages,
     matchesQuery,
     normalizeQuery,
-    showCourseNav,
+    showCategoryNav,
     sortCoursesByCategory,
 } from '../../lib/lessons/library-filter';
 import { initialFoldState, lessonDots } from '../../lib/lessons/library-fold';
@@ -35,6 +39,11 @@ import LessonMaterials from '../lesson-materials/lesson-materials.jsx';
 import styles from './lessons-library.css';
 
 const messages = defineMessages({
+    categoryNav: {
+        id: 'gui.lessonsLibrary.categoryNav',
+        description: 'Label (for screen readers) of the row of links to the genres of courses in the lessons library',
+        defaultMessage: 'Genres',
+    },
     title: {
         id: 'gui.lessonsLibrary.title',
         description: 'Title of the lessons library modal',
@@ -215,6 +224,30 @@ const CATEGORY_STYLES = {
     extensions: { colorKey: 'pen', label: messages.categoryExtensions },
 };
 
+// ジャンル（コースのカテゴリ）→ その色にするブロックのなかま（lib/settings/color-mode のキー・#3286）。
+// 同意したモックアップの値: きほん＝動き、音と図形＝音、アプリ・ゲーム＝イベント、ハードウェア＝拡張（ペン）
+const GENRE_COLOR_KEYS = {
+    [COURSE_CATEGORIES.BASICS]: 'motion',
+    [COURSE_CATEGORIES.SOUND_AND_SHAPES]: 'sounds',
+    [COURSE_CATEGORIES.APPS_AND_GAMES]: 'event',
+    [COURSE_CATEGORIES.HARDWARE]: 'pen',
+};
+
+// 白っぽい地の上に置くブロックの色。ダークのブロックは地（colourPrimary）がほぼ黒なので、縁（colourTertiary）を使う
+// （docs/design-system/blocks.md・カードの帯と同じ）
+const blockColorOnLight = (colorMode, colorKey) => {
+    const colors = getColorsForMode(colorMode)[colorKey];
+    if (!colors) return null;
+    return colorMode === DARK_MODE ? colors.colourTertiary : colors.colourPrimary;
+};
+
+// ジャンルの色。色の無いジャンルは null
+const genreColor = (colorMode, category) =>
+    GENRE_COLOR_KEYS[category] ? blockColorOnLight(colorMode, GENRE_COLOR_KEYS[category]) : null;
+
+// ジャンルの色を CSS の変数（--genre-color）と data-genre-color で渡す
+const genreColorProps = (color) => (color ? { style: { '--genre-color': color }, 'data-genre-color': color } : {});
+
 // 見せたいところへスクロールする（jsdom には scrollIntoView が無い）
 const scrollToElement = (element) => {
     if (element && typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'start' });
@@ -227,13 +260,12 @@ const CardBand = ({ challenge, colorMode }) => {
     const categoryId = challenge.card ? challenge.card.category : null;
     const category = categoryId ? CATEGORY_STYLES[categoryId] : null;
     const label = category ? intl.formatMessage(category.label) : null;
-    const colors = category ? getColorsForMode(colorMode)[category.colorKey] : null;
     // ダークのブロックは地（colourPrimary）がほぼ黒で、なかまの色は縁（colourTertiary）に出る。
     // 白いカードの帯では地の色だとどれも黒く見えるので、縁の色を使う
-    const bandColor = colors && (colorMode === DARK_MODE ? colors.colourTertiary : colors.colourPrimary);
+    const bandColor = category ? blockColorOnLight(colorMode, category.colorKey) : null;
     return (
         <span
-            className={classNames(styles.cardBand, { [styles.cardBandNone]: !colors })}
+            className={classNames(styles.cardBand, { [styles.cardBandNone]: !bandColor })}
             data-testid="lessons-library-card-band"
             data-category={categoryId || ''}
             {...(bandColor ? { style: { backgroundColor: bandColor } } : {})}
@@ -704,6 +736,70 @@ CourseSection.propTypes = {
     onToggleLesson: PropTypes.func.isRequired,
 };
 
+// ジャンルへのリンク 1 つ（色の点＋名前）
+const CategoryNavLink = ({ category, color, current, onSelect }) => {
+    const intl = useIntl();
+    const handleClick = useCallback(() => onSelect(category), [category, onSelect]);
+    return (
+        <button
+            type="button"
+            className={classNames(styles.categoryNavLink, { [styles.categoryNavLinkCurrent]: current })}
+            data-testid={`lessons-library-category-nav-${category}`}
+            {...(current ? { 'aria-current': 'true' } : {})}
+            {...genreColorProps(color)}
+            onClick={handleClick}
+        >
+            <span className={styles.categoryNavDot} aria-hidden="true" />
+            {intl.formatMessage(courseCategoryMessage(category))}
+        </button>
+    );
+};
+
+CategoryNavLink.propTypes = {
+    category: PropTypes.string.isRequired,
+    color: PropTypes.string,
+    current: PropTypes.bool.isRequired,
+    onSelect: PropTypes.func.isRequired,
+};
+
+/**
+ * 上の段のジャンル（カテゴリ）へのリンク（#3286）。色の点＋名前。押すとそのジャンルまでスクロールする。
+ * いま見ているジャンルは白い地＋ジャンルの色の輪（aria-current）。
+ * @param {object} props - props。
+ * @param {Array<string>} props.categories - リンクにするカテゴリ（`categoryNavItems`）。
+ * @param {?string} props.current - いま見ているカテゴリ。
+ * @param {string} props.colorMode - 色のモード。
+ * @param {function(string): void} props.onSelect - リンクを押した（カテゴリを渡す）。
+ * @returns {React.ReactElement} リンクの段。
+ */
+const CategoryNav = ({ categories, current, colorMode, onSelect }) => {
+    const intl = useIntl();
+    return (
+        <nav
+            className={styles.categoryNav}
+            aria-label={intl.formatMessage(messages.categoryNav)}
+            data-testid="lessons-library-category-nav"
+        >
+            {categories.map((category) => (
+                <CategoryNavLink
+                    key={category}
+                    category={category}
+                    color={genreColor(colorMode, category)}
+                    current={category === current}
+                    onSelect={onSelect}
+                />
+            ))}
+        </nav>
+    );
+};
+
+CategoryNav.propTypes = {
+    categories: PropTypes.arrayOf(PropTypes.string).isRequired,
+    current: PropTypes.string,
+    colorMode: PropTypes.string.isRequired,
+    onSelect: PropTypes.func.isRequired,
+};
+
 const NO_REVIEW_CHALLENGES = [];
 
 const LessonsLibrary = ({
@@ -730,7 +826,8 @@ const LessonsLibrary = ({
     const [query, setQuery] = useState('');
     const contentRef = useRef(null);
 
-    // カテゴリの見出しの順に並べる（コースのボタン・はじめに開くコースも、見出しで区切った表と同じ順に・#2792）
+    // カテゴリの見出しの順、ジャンルの中は学年の低い順に並べる（はじめに開くコースも、見出しで区切った表と同じ順に・
+    // #2792・#3286）
     const languageCourses = useMemo(
         () => sortCoursesByCategory(courses.filter((course) => course.language === language)),
         [courses, language],
@@ -803,16 +900,45 @@ const LessonsLibrary = ({
     const handleQueryChange = useCallback((event) => setQuery(event.target.value), []);
     const handleQueryClear = useCallback(() => setQuery(''), []);
     const handleLanguage = useCallback((tag) => setLanguage(tag), []);
-    // コースのボタン: そのコースを開いて、そこまでスクロールする
-    const handleCourseNav = useCallback(
-        (courseId) => {
-            setExpanded('courses', courseId, true);
-            const content = contentRef.current;
-            if (!content) return;
-            scrollToElement(content.querySelector(`[data-testid="lessons-library-course-${courseId}"]`));
-        },
-        [setExpanded],
+
+    // カテゴリの見出しで区切る（チップで絞らない・#2792）。課題のチャレンジだけの表は課題のコースだけなので、
+    // 見出しで区切らない
+    const groups = useMemo(
+        () => (assignmentChallengeIds ? [{ category: null, statuses }] : groupStatusesByCategory(statuses)),
+        [assignmentChallengeIds, statuses],
     );
+    // 上の段のジャンルへのリンク（#3286）。いま見ているジャンルは、表のスクロールに合わせて変える
+    const navCategories = useMemo(() => categoryNavItems(groups), [groups]);
+    const [viewedCategory, setViewedCategory] = useState(null);
+    const current = navCategories.includes(viewedCategory) ? viewedCategory : navCategories[0] || null;
+    // リンクで選んだジャンル。いちばん下に着いても、見えているあいだは印を残す（スクロールで別のジャンルになったら忘れる）
+    const navTargetRef = useRef(null);
+    const handleContentScroll = useCallback(() => {
+        const content = contentRef.current;
+        if (!content) return;
+        const top = content.getBoundingClientRect().top;
+        const sections = Array.from(content.querySelectorAll('[data-genre-section]')).map((el) => ({
+            category: el.dataset.genreSection,
+            top: el.getBoundingClientRect().top - top,
+        }));
+        const atBottom =
+            content.scrollTop > 0 && content.scrollTop + content.clientHeight >= content.scrollHeight - 2;
+        const found = currentCategory(sections, {
+            atBottom,
+            preferred: navTargetRef.current,
+            viewportHeight: content.clientHeight,
+        });
+        if (found !== navTargetRef.current) navTargetRef.current = null;
+        if (found) setViewedCategory(found);
+    }, []);
+    // ジャンルのリンク: そのジャンルの見出しまでスクロールする（印はすぐ付ける。スクロールで決め直す）
+    const handleCategoryNav = useCallback((category) => {
+        navTargetRef.current = category;
+        setViewedCategory(category);
+        const content = contentRef.current;
+        if (!content) return;
+        scrollToElement(content.querySelector(`[data-testid="lessons-library-category-${category}"]`));
+    }, []);
 
     return (
         <Modal
@@ -848,33 +974,23 @@ const LessonsLibrary = ({
                         />
                     ))}
                 </div>
-                {showCourseNav(languageCourses) ? (
-                    <div className={styles.courseNav} data-testid="lessons-library-course-nav">
-                        {languageCourses.map((course) => (
-                            <TagButton
-                                key={course.id}
-                                tag={course.id}
-                                intlLabel={course.name}
-                                className={classNames(styles.tagButton, styles.courseNavButton)}
-                                data-testid={`lessons-library-course-nav-${course.id}`}
-                                onClick={handleCourseNav}
-                            />
-                        ))}
-                    </div>
+                {showCategoryNav(navCategories) ? (
+                    <CategoryNav
+                        categories={navCategories}
+                        current={current}
+                        colorMode={colorMode}
+                        onSelect={handleCategoryNav}
+                    />
                 ) : null}
                 {assignmentBand}
-                <div className={styles.content} ref={contentRef}>
+                <div className={styles.content} ref={contentRef} onScroll={handleContentScroll}>
                     {statuses.length === 0 && reviewItems.length === 0 && query.trim() ? (
                         <p className={styles.noMatch} data-testid="lessons-library-no-match">
                             {intl.formatMessage(messages.noMatch, { query: query.trim() })}
                         </p>
                     ) : (
-                        // カテゴリの見出しで区切る（チップで絞らない・#2792）。カテゴリの無いコースは見出し無しで最後に。
-                        // 課題のチャレンジだけの表は課題のコースだけなので、見出しで区切らない
-                        (assignmentChallengeIds
-                            ? [{ category: null, statuses }]
-                            : groupStatusesByCategory(statuses)
-                        ).map((group) => {
+                        // カテゴリの無いコースは見出し無しで最後に
+                        groups.map((group) => {
                             const courseSections = group.statuses.map((status) => (
                                 <CourseSection
                                     key={status.course.id}
@@ -898,12 +1014,17 @@ const LessonsLibrary = ({
                             return (
                                 <section
                                     key={group.category}
-                                    className={styles.category}
+                                    className={classNames(styles.category, {
+                                        [styles.categoryGenre]: Boolean(genreColor(colorMode, group.category)),
+                                    })}
                                     data-testid={`lessons-library-category-${group.category}`}
+                                    data-genre-section={group.category}
                                     aria-labelledby={headingId}
+                                    {...genreColorProps(genreColor(colorMode, group.category))}
                                 >
                                     {/* コースの見出し（h2）より小さく目立たない区切り。見出しの段は増やさない */}
                                     <div id={headingId} className={styles.categoryHeading} data-testid={headingId}>
+                                        <span className={styles.categorySwatch} aria-hidden="true" />
                                         {intl.formatMessage(courseCategoryMessage(group.category))}
                                     </div>
                                     {courseSections}

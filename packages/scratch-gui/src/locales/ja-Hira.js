@@ -2114,6 +2114,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'これがこたえのプログラムだよ。じぶんのプログラムとみくらべよう。あなたのプログラムはそのままだよ。',
     'gui.menuBar.lessons': 'レッスン',
+    'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンをえらぶ',
     'gui.lessonsLibrary.search': 'けんさく',
     'gui.lessonsLibrary.noMatch': '「{query}」にあうチャレンジはありません',

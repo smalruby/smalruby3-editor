@@ -2057,6 +2057,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'これが答えのプログラムだよ。自分のプログラムと見くらべよう。あなたのプログラムはそのままだよ。',
     'gui.menuBar.lessons': 'レッスン',
+    'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンを選ぶ',
     'gui.lessonsLibrary.search': '検索',
     'gui.lessonsLibrary.noMatch': '「{query}」に合うチャレンジはありません',
