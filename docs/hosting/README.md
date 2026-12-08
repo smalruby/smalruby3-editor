@@ -77,6 +77,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 | `index.html` やハッシュ付きのアセット | CI が `dist` をそのまま S3 に置く（GitHub Pages と同じ中身） |
 | `/admin/`（管理 SPA） | CI が `admin/` に置く。本体の片付け（下の「前のビルドのファイルを残す」）で消えないよう、本体の片付けでは `admin/` を除く |
 | `/.well-known/microsoft-identity-association.json` | `packages/scratch-gui/legal/.well-known/` からビルドに入る。ドットで始まるディレクトリも同期の対象にする（Microsoft のパブリッシャー検証に要る） |
+| `/privacy-policy.html`・`/privacy-policy-en.html`・`/privacy-policy-kids.html`・`/terms-of-service.html`（法的な文書） | `packages/scratch-gui/legal/` からビルドに入る。プライバシーポリシーは日本語が正文で、英語版（参考訳）と子ども向けのやさしい説明（ひらがな）を並べて置く。保存期間などを変えたら 3 つとも直す |
 | `/auth-redirect.html`（Microsoft ログインの戻り先） | ビルドに入っている。オリジンが同じなので Microsoft / Google の設定は変えない |
 | `/about.html` などの静的ページ | ビルドに入っている。拡張子付きの URL はそのまま返す。`/about` のように拡張子を省いた URL は開けない（`/about/` へ 301 したあと 404 ページになる。下の「拡張子の無い URL」） |
 | `/404.html`（存在しないファイルのページ） | ビルドに入っている（`packages/scratch-gui/pages/404.html`）。CloudFront のエラー応答が中身に使う（下の「存在しないファイル」） |

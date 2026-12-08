@@ -41,8 +41,10 @@ const messages = defineMessages({
         id: 'gui.bugReportConsent.guardianNote',
         defaultMessage:
             'For parents/guardians: the project, thumbnail, screenshots, description and account ' +
-            'email are stored securely, handled only by the Smalruby developers, and deleted after ' +
-            'the bug is resolved.',
+            'email are stored securely and handled only by the Smalruby developers. The problem may ' +
+            'be described in public development records without anything that identifies you. ' +
+            'Reports are deleted 30 days after they are resolved, and attachments 180 days after ' +
+            'they are sent.',
         description: 'One-line informational note for guardians (not a consent gate)',
     },
     privacyLink: {

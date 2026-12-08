@@ -1870,7 +1870,7 @@ export default {
     'gui.bugReportConsent.pointPublished':
         '説明の要点（個人情報をのぞいたもの）を、開発の記録として公開することがあります。',
     'gui.bugReportConsent.guardianNote':
-        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。対応が終わったあとに削除されます。',
+        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。不具合の内容は、個人がわからない形で公開の開発の記録に書くことがあります。報告は解決してから30日で、添付は送ってから180日で削除されます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',
     'gui.bugReportConsent.cancel': 'いまはやめる',
     'gui.bugReportConsent.accept': 'OK',
