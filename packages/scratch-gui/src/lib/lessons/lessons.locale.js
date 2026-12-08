@@ -1005,7 +1005,7 @@ export const en = {
         'You can also right-click a block you do not need and choose "Delete Block".',
     'gui.lessons.challenge.blocks-l0-tabs.name': 'Visit the tabs',
     'gui.lessons.challenge.blocks-l0-tabs.task':
-        'Shimaraby has 2 costumes and blocks that move it with the green flag. In the Costumes tab (the word "Costumes" at the top left), choose the 2nd costume.\nIn the Sounds tab (the word "Sounds" at the top left), click ▶ to hear the sound named "Chirp". Go back to the Code tab (the word "Code" at the top left), and at the end open the Ruby tab (the word "Ruby" at the top left). The blocks in the Code tab are written in text called Ruby in the Ruby tab',
+        'Shimaraby has 2 costumes and blocks that move it with the green flag. In the Costumes tab (the word "Costumes" at the top left), choose the 2nd costume.\nIn the Sounds tab (the word "Sounds" at the top left), click ▶ to hear the sound named "Chirp". Go back to the Code tab (the word "Code" at the top left), and at the end open the Ruby tab (the word "Ruby" at the top left). In the Ruby tab, the blocks in the Code tab are written in text called Ruby',
     'gui.lessons.challenge.blocks-l0-tabs.step1': 'Click the Costumes tab (the word "Costumes" at the top left).',
     'gui.lessons.challenge.blocks-l0-tabs.step2':
         'Click the 2nd costume in the list on the left. Shimaraby on the stage changes.',
