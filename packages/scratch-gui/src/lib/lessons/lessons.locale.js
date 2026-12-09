@@ -9,6 +9,7 @@ import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
 import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
+import { en as ruby2En, ja as ruby2Ja, jaHira as ruby2JaHira } from './ruby2.locale';
 import { en as rubyEn, ja as rubyJa, jaHira as rubyJaHira } from './ruby.locale';
 
 export const ja = {
@@ -455,6 +456,7 @@ export const ja = {
     ...regionJa,
     ...catchJa,
     ...rubyJa,
+    ...ruby2Ja,
 };
 
 export const jaHira = {
@@ -923,6 +925,7 @@ export const jaHira = {
     ...regionJaHira,
     ...catchJaHira,
     ...rubyJaHira,
+    ...ruby2JaHira,
 };
 
 export const en = {
@@ -1378,4 +1381,5 @@ export const en = {
     ...regionEn,
     ...catchEn,
     ...rubyEn,
+    ...ruby2En,
 };

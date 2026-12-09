@@ -6378,6 +6378,326 @@ const rubyLesson4 = defineLesson({
     ],
 });
 
+// コース「正多角形をかこう（Ruby）」（R2・Ruby のコース・#3048・EPIC #2806）。ブロックのコース「正多角形をかこう」（#1635）の
+// Ruby 版。`pen.down`・`N.times`・`360 / n`・変数を、R1 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
+// 書きかえる段は**数だけを書きかえて図形を変える**（Ruby では数を変えるだけで形が変わる）。レッスン 1 は回る角度を直接書き、
+// レッスン 2 は角度を 360 / 角の数 で計算し、レッスン 3 は角の数を変数 `$n` にして、1 か所を変えるだけで図形を変える。
+// ペンはコースの setup で読み込む。答えのプログラムはブロックのコースと同じく左に回す（形がステージの真ん中から上にかける）。
+// 判定はブロックのコースと同じく回る角度と回数で見て（右に回しても通す）、「ルビータブで書きかえて動かした」を足す
+// 旗 → 全部消す → ペンを下ろす のあとに body をつなげる（ルビータブに出る形と同じに、空の行の後ろは字下げしない）
+const r2Code = (body) => `${POLYGON_PEN}${body.replace(/^(?=.)/gm, '  ')}end\n`;
+const R2_TIMES_TURN = (times, steps, degrees) => r2Code(polygonRepeat(times, steps, degrees));
+// 角の数を変数 `$n` にした正多角形（turn は回る角度の式）
+const r2Variable = (n, steps, turn = '360 / $n') =>
+    r2Code(`$n = ${n}\n$n.times do\n  move(${steps})\n  turn_left(${turn})\nend\n`);
+const r2RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+// 白紙から書く段の命令一覧（ペン・くり返す・歩動かす・回す）
+const R2_WRITE_BLOCKS = {
+    ...POLYGON_EVENT,
+    ...POLYGON_PEN_BLOCKS,
+    ...POLYGON_REPEAT,
+    motion: ['motion_movesteps', 'motion_turnleft', 'motion_turnright'],
+};
+const R2_SET_N = 'data_setvariableto';
+
+// レッスン 1「くり返しで正多角形をかこう」: pen.clear・pen.down・N.times・move・turn_left（角度は直接書く）
+const R2_L1_CODE = R2_TIMES_TURN(4, 100, 90);
+const R2_L1_WRITE = R2_TIMES_TURN(3, 100, 120);
+const ruby2Lesson1 = defineLesson({
+    id: 'ruby2-l1',
+    challenges: [
+        {
+            id: 'ruby2-l1-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-read', 'task'),
+            setup: { code: R2_L1_CODE },
+            partQuiz: r1LineQuiz('ruby2-l1-read', [3, 4, 6]),
+            steps: withTitles('ruby2-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L1_CODE, ruby: R2_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R2_L1_CODE,
+        },
+        // 1-2 正六角形にしよう: 4.times → 6.times、90 → 60
+        {
+            id: 'ruby2-l1-edit-hexagon',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-edit-hexagon', 'task'),
+            setup: { code: R2_L1_CODE },
+            steps: withTitles('ruby2-l1-edit-hexagon', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r2RubyLine(4),
+                    blocks: R2_TIMES_TURN(6, 100, 60),
+                    ruby: R2_TIMES_TURN(6, 100, 60),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(6) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l1-edit-hexagon', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(6, 60)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(6, 100, 60),
+        },
+        // 1-3 大きさを変えよう: move(100) の数（1 辺の長さ）を書きかえる
+        {
+            id: 'ruby2-l1-edit-size',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-edit-size', 'task'),
+            setup: { code: R2_L1_CODE },
+            steps: withTitles('ruby2-l1-edit-size', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r2RubyLine(5),
+                    blocks: R2_TIMES_TURN(4, 50, 90),
+                    ruby: R2_TIMES_TURN(4, 50, 90),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l1-edit-size', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['control_repeat', { opcode: 'motion_movesteps', args: { STEPS: { ne: 100 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(4, 50, 90),
+        },
+        // 1-4（発展）正三角形を書こう: 白紙から（回るのは 180 − 60 = 120 度。ブロックのコースの 1 と同じ）
+        {
+            id: 'ruby2-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-write', 'task'),
+            allowedBlocks: R2_WRITE_BLOCKS,
+            steps: withTitles('ruby2-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L1_WRITE },
+                { target: HINT_TARGETS.RUBY_EDITOR, ruby: R2_TIMES_TURN('＿＿', 100, '＿＿') },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby2-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['pen_penDown', 'control_repeat', polygonTurns(3, 120)],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「角度を計算しよう」: 回る角度を 360 / 角の数 で書く（1 周 360 度を角の数で分ける）。式の形は見ない
+// （45 と直接書いても通す）。360 を割り切れる角の数だけを使う（Ruby の整数の割り算で迷わないように）
+const R2_L2_CODE = R2_TIMES_TURN(6, 60, '360 / 6');
+const R2_L2_WRITE = R2_TIMES_TURN(10, 40, '360 / 10');
+const ruby2Lesson2 = defineLesson({
+    id: 'ruby2-l2',
+    challenges: [
+        {
+            id: 'ruby2-l2-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-read', 'task'),
+            setup: { code: R2_L2_CODE },
+            partQuiz: r1LineQuiz('ruby2-l2-read', [2, 4, 6]),
+            steps: withTitles('ruby2-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L2_CODE, ruby: R2_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(1) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R2_L2_CODE,
+        },
+        // 2-2 正八角形にしよう: 6 を 8 に（2 か所）
+        {
+            id: 'ruby2-l2-edit-octagon',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-edit-octagon', 'task'),
+            setup: { code: R2_L2_CODE },
+            steps: withTitles('ruby2-l2-edit-octagon', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r2RubyLine(4),
+                    blocks: R2_TIMES_TURN(8, 60, '360 / 8'),
+                    ruby: R2_TIMES_TURN(8, 60, '360 / 8'),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(6) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l2-edit-octagon', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(8, 45)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(8, 60, '360 / 8'),
+        },
+        // 2-3 円に近づけよう: 角の数を 36 にして、1 辺を短く（move(10)）。ブロックのコースの 5 と同じ正三十六角形
+        {
+            id: 'ruby2-l2-edit-circle',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-edit-circle', 'task'),
+            setup: { code: R2_L2_CODE },
+            steps: withTitles('ruby2-l2-edit-circle', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r2RubyLine(4),
+                    blocks: R2_TIMES_TURN(36, 10, '360 / 36'),
+                    ruby: R2_TIMES_TURN(36, 10, '360 / 36'),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(5) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l2-edit-circle', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(36, 10)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(36, 10, '360 / 36'),
+        },
+        // 2-4（発展）正十角形を書こう: 白紙から、角度を 360 / 10 で
+        {
+            id: 'ruby2-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-write', 'task'),
+            allowedBlocks: { ...R2_WRITE_BLOCKS, operators: ['operator_divide'] },
+            steps: withTitles('ruby2-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L2_WRITE },
+                { target: HINT_TARGETS.RUBY_EDITOR, ruby: R2_TIMES_TURN('＿＿', 40, '360 / ＿＿') },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby2-l2-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['pen_penDown', 'control_repeat', polygonTurns(10, 36)],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L2_WRITE,
+        },
+    ],
+});
+
+// レッスン 3「変数で形を変えよう」: 角の数を変数 `$n`（すべてのスプライト用）にし、`$n.times` と `360 / $n` で使う。
+// `$n = 6` の 1 か所を変えるだけで、どの正多角形もかける。星は 720 / $n（2 周して 5 つのとがり）
+const R2_L3_CODE = r2Variable(6, 60);
+const R2_L3_WRITE = r2Variable(5, 60);
+const R2_L3_STAR = r2Variable(5, 60, '720 / $n');
+const ruby2Lesson3 = defineLesson({
+    id: 'ruby2-l3',
+    challenges: [
+        {
+            id: 'ruby2-l3-read',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-read', 'task'),
+            setup: { code: R2_L3_CODE },
+            partQuiz: r1LineQuiz('ruby2-l3-read', [4, 5, 7]),
+            steps: withTitles('ruby2-l3-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L3_CODE, ruby: R2_L3_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(1) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l3-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R2_L3_CODE,
+        },
+        // 3-2 変数だけを変えよう: `$n = 6` の 6 をほかの数に（回る角度も 360 / $n で変わる）
+        {
+            id: 'ruby2-l3-edit-n',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-edit-n', 'task'),
+            setup: { code: R2_L3_CODE },
+            steps: withTitles('ruby2-l3-edit-n', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r2RubyLine(4),
+                    blocks: r2Variable(8, 60),
+                    ruby: r2Variable(8, 60),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l3-edit-n', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    together: true,
+                    blocks: [
+                        { opcode: R2_SET_N, args: { VALUE: { ne: 6 } } },
+                        'control_repeat',
+                        { opcode: POLYGON_TURNS, args: { DEGREES: { ne: 60 } } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r2Variable(8, 60),
+        },
+        // 3-3 星をかこう: `$n = 5` にして、360 を 720 に（2 周して、とがりが 5 つの星・144 度）
+        {
+            id: 'ruby2-l3-edit-star',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-edit-star', 'task'),
+            setup: { code: R2_L3_CODE },
+            steps: withTitles('ruby2-l3-edit-star', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(4), blocks: R2_L3_STAR, ruby: R2_L3_STAR },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(7) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l3-edit-star', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(5, 144)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L3_STAR,
+        },
+        // 3-4（発展）変数で正五角形を書こう: 白紙から、`$n = 5` と `$n.times`・`360 / $n`
+        {
+            id: 'ruby2-l3-write',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-write', 'task'),
+            allowedBlocks: {
+                ...R2_WRITE_BLOCKS,
+                operators: ['operator_divide'],
+                data: [R2_SET_N, 'data_variable'],
+            },
+            steps: withTitles('ruby2-l3-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L3_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r2Code('$n = ＿＿\n＿＿.times do\n  move(60)\n  turn_left(360 / ＿＿)\nend\n'),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby2-l3-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    together: true,
+                    blocks: ['pen_penDown', R2_SET_N, 'control_repeat', polygonTurns(5, 72)],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L3_WRITE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -6488,6 +6808,19 @@ export const COURSES = [
         // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜4 は「読む → 書きかえる → 書く（発展）」の段（#3046）。
         // レッスン 4 はブロックのコースの「おいかけっこ」（#3047）
         lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3, rubyLesson4],
+    }),
+    defineCourse({
+        id: 'seitakakkei-wo-kakou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        // ブロックのコース「正多角形をかこう」（算数・小学 5 年）と R1 を終えた子。算数の正多角形と円なので小学生まで
+        audience: { grades: [5, 6], subject: SUBJECTS.MATH },
+        // 小学生向けなのでふりがなモード。どのチャレンジもペンでかくので、ペンを読み込む
+        setup: { rubyMode: 'furigana', extensions: ['pen'] },
+        // レッスン 1〜3 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3048）
+        lessons: [ruby2Lesson1, ruby2Lesson2, ruby2Lesson3],
+        // 書籍の第 5 章（Ruby で辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 

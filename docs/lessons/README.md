@@ -13,7 +13,7 @@
 このドキュメントは仕組みの全体像（データの形・記録の形・状態・レッスン表・レッスンモード・主要ファイル）をまとめる。
 ヒントの吹き出しと判定は、それぞれの実装に合わせて追記する。
 
-Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
+Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 と、R2「正多角形をかこう（Ruby）」のレッスン 1〜3 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」「コース「正多角形をかこう（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
 「Ruby のコース（ルビータブのレッスン）」。レッスンのあいだは、ルビータブに命令一覧（チャレンジの `allowedBlocks` で絞った Ruby の命令）が出る
 （同じ節の「ルビータブの命令一覧（レッスンのあいだ）」）。
 Ruby を書きはじめた子のための手がかり（全角の「、」「。」の自動置換・`end` の無い `do` / `if` の行を指すエラー）は、
@@ -76,6 +76,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 | きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
+| 正多角形をかこう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'math'}` | 算数・小学 5 年生〜 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -1048,6 +1049,43 @@ Ruby のコース R1（言語は Ruby・EPIC #2806）。ブロックのコース
 判定は結果で見る（ルビータブにいて動いた・ルビータブで書きかえて動いた）。Ruby の文の形は見ない。仕様のテストは
 `test/unit/lib/lessons/ruby-course.test.js`。
 
+### コース「正多角形をかこう（Ruby）」のチャレンジ
+
+Ruby のコース R2（言語は Ruby・EPIC #2806）。ブロックのコース「正多角形をかこう」の Ruby 版で、`pen.down`・`N.times`・
+`360 / n`・変数を学ぶ。数を変えるだけで図形が変わる、Ruby の良さを見せる。コース id は `seitakakkei-wo-kakou-ruby`、
+文言は `ruby2.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `ruby2-...`。
+
+- カテゴリは音と図形、対象は算数・小学 5〜6 年生（ブロックのコース「正多角形をかこう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**と**ペン**（`extensions: ['pen']`）を既定にする（どのチャレンジもペンでかく）。
+- レッスン 0 は無い（ルビータブの使い方は R1 のレッスン 0 で覚える）。レッスン 1〜3 は R1 と同じ
+  **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（12 チャレンジ。うち発展が 3）。
+- 書きかえる段は、どれも**数だけ**を書きかえて図形を変える。レッスン 1 は回る角度を直接書き、レッスン 2 は回る角度を
+  `360 / 角の数` で計算し（式の形は見ない。`45` と直接書いても通す）、レッスン 3 は角の数を変数 `$n` にして
+  `$n = 6` の 1 か所を変えるだけで図形を変える。角の数は 360 を割り切れるものだけを使う（Ruby の整数の割り算で迷わないように）。
+- 判定はブロックのコースと同じく**回る角度と回数**で見て（右に回しても左に回しても通す）、`rubyEdited` を足す。
+  答えのプログラムは左に回す（形がステージの真ん中から上にかける）。
+- 関連する教材は、ブロックのコースと同じ書籍の第 5 章（`kirakira-ruby-ch5`）。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1-1 | `ruby2-l1-read` | Rubyを読もう（ペンとくり返し）: 正方形（`pen.clear`・`pen.down`・`4.times`・`move(100)`・`turn_left(90)`）を読み、「ペンを下ろす」「4 回繰り返す」「左に 90 度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby2-l1-edit-hexagon` | 正六角形にしよう: `4.times` を `6.times`、`turn_left(90)` を `turn_left(60)` に | `control_repeat`・回す 60 度 × 6 ＋ `rubyEdited` |
+| 1-3 | `ruby2-l1-edit-size` | 大きさを変えよう: `move(100)` の数を変える | `control_repeat`・100 でない `motion_movesteps` ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby2-l1-write` | 正三角形を書こう: 白紙に書く（回るのは 180 − 60 = 120 度） | `pen_penDown`・`control_repeat`・回す 120 度 × 3 ＋ `rubyEdited` |
+| 2-1 | `ruby2-l2-read` | Rubyを読もう（角度の計算）: 正六角形（`6.times`・`move(60)`・`turn_left(360 / 6)`）を読み、「全部消す」「6 回繰り返す」「左に（360 ÷ 6）度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby2-l2-edit-octagon` | 正八角形にしよう: 2 か所の 6 を 8 に | `control_repeat`・回す 45 度 × 8 ＋ `rubyEdited` |
+| 2-3 | `ruby2-l2-edit-circle` | 円に近づけよう: 角の数を 36 に、`move(60)` を `move(10)` に | `control_repeat`・回す 10 度 × 36 ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby2-l2-write` | 正十角形を書こう: 白紙に、角度を `360 / 10` で書く | `pen_penDown`・`control_repeat`・回す 36 度 × 10 ＋ `rubyEdited` |
+| 3-1 | `ruby2-l3-read` | Rubyを読もう（変数）: `$n = 6`・`$n.times`・`turn_left(360 / $n)` を読み、「n を 6 にする」「n 回繰り返す」「左に（360 ÷ n）度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 3-2 | `ruby2-l3-edit-n` | 変数だけを変えよう: `$n = 6` の 6 だけをほかの数に | 1 回の実行の中で、6 でない `data_setvariableto`・`control_repeat`・60 度でない回す ＋ `rubyEdited` |
+| 3-3 | `ruby2-l3-edit-star` | 星をかこう: `$n = 5` にして、`360 / $n` を `720 / $n` に（2 周して 5 つのとがり） | `control_repeat`・回す 144 度 × 5 ＋ `rubyEdited` |
+| 3-4 ☆ | `ruby2-l3-write` | 変数で正五角形を書こう: 白紙に `$n = 5`・`$n.times`・`360 / $n` を書く | 1 回の実行の中で `pen_penDown`・`data_setvariableto`・`control_repeat`・回す 72 度 × 5 ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ
+（ペン・くり返す・歩動かす・回す。レッスン 2・3 は割り算、レッスン 3 は変数も）。読む段の問いの行は、`ruby-polygon-course.test.js` が
+ルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを確かめる。仕様のテストは
+`test/unit/lib/lessons/ruby-polygon-course.test.js`。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -1935,6 +1973,7 @@ partner: {
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
 | リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | 正多角形をかこう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 5 章（このあと、辺の数を変数にしていろいろな正多角形をかき分け、幾何学模様をかける） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| 正多角形をかこう（Ruby） | 📖 同じ第 5 章（ブロックのコースと同じ教材） | なし（同上） |
 | マイクロビットで万歩計をつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 6 章（このあと、micro:bit をふるとネコが進む「だるまさんが転んだ」を作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | キャッチゲームをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 4 章（このあとシューティングゲームを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
@@ -2933,6 +2972,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
