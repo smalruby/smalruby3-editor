@@ -28,7 +28,7 @@ export const ja = {
     [`${C}ruby4-l1-edit-drum.task`]:
         '1 つ目の music.play_drum の drum: 1 を drum: 2 に書きかえて、緑の旗で「ドン・タン・タン・ウン」を鳴らそう',
     [`${C}ruby4-l1-edit-drum.step1`]:
-        'drum: のあとの数が、ドラムの種類だよ。1 はスネアドラム、2 はバスドラム。1 つ目の行の 1 を 2 に書きかえよう。',
+        'drum: のあとの数が、ドラムの種類だよ。1 はスネアドラム、2 はバスドラム。光っている 1 つ目の music.play_drum の行の、drum: 1 を drum: 2 に書きかえよう（beats: の 1 はそのまま）。',
     [`${C}ruby4-l1-edit-drum.step2`]: '緑の旗を押して、音が変わったか聞いてみよう。',
     [`${C}ruby4-l1-edit-drum.debug1`]:
         'ほかの数もためそう。6 はクローズハイハット、4 はクラッシュシンバルだよ。数はブロックの ▼ の番号と同じだよ。',
@@ -123,7 +123,7 @@ export const jaHira = {
     [`${C}ruby4-l1-edit-drum.task`]:
         '1 つめの music.play_drum の drum: 1 を drum: 2 に かきかえて、みどりのはたで「ドン・タン・タン・ウン」を ならそう',
     [`${C}ruby4-l1-edit-drum.step1`]:
-        'drum: の あとの かずが、ドラムの しゅるいだよ。1 は スネアドラム、2 は バスドラム。1 つめの ぎょうの 1 を 2 に かきかえよう。',
+        'drum: の あとの かずが、ドラムの しゅるいだよ。1 は スネアドラム、2 は バスドラム。ひかって いる 1 つめの music.play_drum の ぎょうの、drum: 1 を drum: 2 に かきかえよう（beats: の 1 は そのまま）。',
     [`${C}ruby4-l1-edit-drum.step2`]: 'みどりのはたを おして、おとが かわったか きいて みよう。',
     [`${C}ruby4-l1-edit-drum.debug1`]:
         'ほかの かずも ためそう。6 は クローズハイハット、4 は クラッシュシンバルだよ。かずは ブロックの ▼ の ばんごうと おなじだよ。',
@@ -223,7 +223,7 @@ export const en = {
     [`${C}ruby4-l1-edit-drum.task`]:
         'Change drum: 1 of the first music.play_drum to drum: 2, and play "don, tan, tan, rest" with the green flag',
     [`${C}ruby4-l1-edit-drum.step1`]:
-        'The number after drum: is the kind of drum. 1 is the snare drum and 2 is the bass drum. Change 1 to 2 in the first line.',
+        'The number after drum: is the kind of drum. 1 is the snare drum and 2 is the bass drum. In the highlighted line of the first music.play_drum, change drum: 1 to drum: 2 (keep the 1 of beats:).',
     [`${C}ruby4-l1-edit-drum.step2`]: 'Click the green flag and listen if the sound changed.',
     [`${C}ruby4-l1-edit-drum.debug1`]:
         'Try other numbers too. 6 is the closed hi-hat and 4 is the crash cymbal. The numbers are the same as in the ▼ of the block.',
