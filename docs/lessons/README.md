@@ -13,7 +13,7 @@
 このドキュメントは仕組みの全体像（データの形・記録の形・状態・レッスン表・レッスンモード・主要ファイル）をまとめる。
 ヒントの吹き出しと判定は、それぞれの実装に合わせて追記する。
 
-Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 と、R2「正多角形をかこう（Ruby）」のレッスン 1〜3 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」「コース「正多角形をかこう（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
+Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 と、R2「正多角形をかこう（Ruby）」のレッスン 1〜3 と、R3「ちほうクイズをつくろう（Ruby）」のレッスン 1〜2 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」「コース「正多角形をかこう（Ruby）」のチャレンジ」「コース「ちほうクイズをつくろう（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
 「Ruby のコース（ルビータブのレッスン）」。レッスンのあいだは、ルビータブに命令一覧（チャレンジの `allowedBlocks` で絞った Ruby の命令）が出る
 （同じ節の「ルビータブの命令一覧（レッスンのあいだ）」）。
 Ruby を書きはじめた子のための手がかり（全角の「、」「。」の自動置換・`end` の無い `do` / `if` の行を指すエラー）は、
@@ -77,6 +77,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 | きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
 | 正多角形をかこう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'math'}` | 算数・小学 5 年生〜 |
+| ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -1086,6 +1087,39 @@ Ruby のコース R2（言語は Ruby・EPIC #2806）。ブロックのコース
 ルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを確かめる。仕様のテストは
 `test/unit/lib/lessons/ruby-polygon-course.test.js`。
 
+### コース「ちほうクイズをつくろう（Ruby）」のチャレンジ
+
+Ruby のコース R3（言語は Ruby・EPIC #2806）。ブロックのコース「ちほうクイズをつくろう」の Ruby 版で、`==`（くらべる）と
+配列（リスト）を学ぶ。コース id は `chihou-quiz-wo-tsukurou-ruby`、文言は `ruby3.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。チャレンジ id は `ruby3-...`。
+
+- カテゴリはアプリ・ゲーム、対象は社会・小学 5〜6 年生（ブロックのコース「ちほうクイズをつくろう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**を既定にする。
+- レッスン 0 は無い（ルビータブの使い方は R1 のレッスン 0 で覚える）。レッスン 1〜2 は R1 と同じ
+  **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（8 チャレンジ。うち発展が 2）。
+- 答えのプログラムはブロックのコースと同じもの（レッスン 1 はブロックのコースの 1、レッスン 2 は 3）で、
+  変数とリストの名前だけを英字（`$prefectures`・`$regions`・`$number`）にする（R1 と同じ。Ruby の名前を日本語で打たなくてよい）。
+  作品の中の文字（問い・言う言葉・県と地方）は locale で変える（ブロックのコースと同じ `REGION_WORDS`）。
+- リストは `$prefectures.clear` と `$prefectures.push("鳥取")` で作り、`$regions[$number - 1]` で取り出す
+  （ルビータブに出る形と同じ。Ruby の配列は 0 番から数えるので `$number - 1`）。
+- 判定はブロックのコースと同じく**言った文字・答え・リストの中身**で見て、`rubyEdited` を足す。Ruby の文の形は見ない。
+- 関連する教材は、ブロックのコースと同じ書籍の第 3 章（`kirakira-ruby-ch3`）。
+
+| # | id | 課題 | 判定（`goal`。きっかけはどれも旗） |
+|---|---|---|---|
+| 1-1 | `ruby3-l1-read` | Rubyを読もう（== でくらべる）: 1 問のクイズ（`ask`・`if answer == "ちゅうごく"`・`else`）を読み、「聞いて待つ」「もし 答え = ちゅうごく なら」「でなければ」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby3-l1-edit-question` | 問題を変えよう: 鳥取県を宮城県に、`==` の右を「とうほく」に | 鳥取県でない問いの `sensing_askandwait` ＋ 「ちゅうごく」でない答えに「せいかい」と言った ＋ `rubyEdited` |
+| 1-3 | `ruby3-l1-edit-say` | ほめる言葉を変えよう: 「せいかい！」を好きな言葉に | 正しい答えに「せいかい！」でない言葉を言った ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby3-l1-write` | クイズを書こう: 白紙に、香川県の 1 問のクイズを書く | `sensing_askandwait`・`control_if_else` ＋ 「せいかい」と言った・「せいかい」でない言葉を言った ＋ `rubyEdited` |
+| 2-1 | `ruby3-l2-read` | Rubyを読もう（リスト）: リストに入れた 3 問を順に出すプログラムを読み、「鳥取 を prefectures に追加する」「もし 答え = regions の number 番目 なら」「number を 1 ずつ変える」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby3-l2-edit-add` | 問題を 1 つふやそう: 2 つのリストに大分・きゅうしゅうを `push` し、`3.times` を `4.times` に | リスト「prefectures」「regions」が 4 つ以上 ＋ 1 回の実行の中で `control_repeat`・ちがう問い 4 つ ＋ `rubyEdited` |
+| 2-3 | `ruby3-l2-edit-item` | 問題を入れかえよう: 2 番目の宮城・とうほくを長野・ちゅうぶに | はじめのリストに無い地方の答えに「せいかい」と言った ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby3-l2-write` | リストを順に言おう: 白紙に、リストに県を 3 つ入れ、`$number` を 1 ずつふやして順に言う | リスト「prefectures」が 3 つ以上 ＋ 1 回の実行の中で `control_repeat`・`data_itemoflist` × 3 ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ。
+読む段の問いの行は、`ruby-region-course.test.js` がルビータブの Ruby（ブロックから作る・version 2・ja / ja-Hira / en）と
+同じ行であることを確かめる。仕様のテストは `test/unit/lib/lessons/ruby-region-course.test.js`。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -1976,6 +2010,7 @@ partner: {
 | 正多角形をかこう（Ruby） | 📖 同じ第 5 章（ブロックのコースと同じ教材） | なし（同上） |
 | マイクロビットで万歩計をつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 6 章（このあと、micro:bit をふるとネコが進む「だるまさんが転んだ」を作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | ちほうクイズをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 3 章（このあと、なぞなぞゲームと町の紹介マップを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| ちほうクイズをつくろう（Ruby） | 📖 同じ第 3 章（ブロックのコースと同じ教材） | なし（同上） |
 | キャッチゲームをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 4 章（このあとシューティングゲームを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 
 書籍の各章の入口のコース（第 1〜6 章）は、それぞれその章を教材に持つ。新しいコースの教材は、そのコースの sub-issue で足す。
@@ -2973,6 +3008,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby3.locale.js` | Ruby のコース「ちほうクイズをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
