@@ -164,14 +164,16 @@ const useSharedAssignments = ({
             setIsLoading(true);
             try {
                 const created = await classroomAPI.importSharedByPasscode(idToken, { passcode, groupId });
+                // Reload the list before leaving this step, so the board does not show
+                // "no assignments" next to the import toast while the list loads (#3283).
+                if (loadClassrooms) {
+                    await loadClassrooms();
+                }
                 setLastImported(created);
                 // One result toast at a time: the new one replaces the old (#3011).
                 setBroadenDone(false);
                 setShowPasscodeImport(false);
                 setPasscodeLookup(null);
-                if (loadClassrooms) {
-                    await loadClassrooms();
-                }
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
@@ -298,14 +300,16 @@ const useSharedAssignments = ({
             setIsLoading(true);
             try {
                 const created = await classroomAPI.importSharedAssignment(idToken, sharedId, { groupId });
+                // Reload the list before closing the catalog, so the board does not show
+                // "no assignments" next to the import toast while the list loads (#3283).
+                if (loadClassrooms) {
+                    await loadClassrooms();
+                }
                 setLastImported(created);
                 // One result toast at a time: the new one replaces the old (#3011).
                 setBroadenDone(false);
                 setShowCatalog(false);
                 setSharedDetail(null);
-                if (loadClassrooms) {
-                    await loadClassrooms();
-                }
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();

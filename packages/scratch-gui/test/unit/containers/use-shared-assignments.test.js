@@ -336,3 +336,81 @@ describe('useSharedAssignments report failure (#3277)', () => {
         expect(result.current.reportError).toBeNull();
     });
 });
+
+describe('useSharedAssignments import waits for the reloaded list (#3283)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    const renderWithLoad = (loadClassrooms) =>
+        renderHook(() =>
+            useSharedAssignments({
+                idToken: 'token',
+                handleTeacher401: jest.fn(),
+                loadClassrooms,
+                clearError: jest.fn(),
+                showError: jest.fn(),
+                intl: { formatMessage: (m) => m.defaultMessage },
+                setIsLoading: jest.fn(),
+            }),
+        );
+
+    test('the catalog stays open and no toast shows until the list of the class is reloaded', async () => {
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        jest.spyOn(classroomAPI, 'getSharedAssignment').mockResolvedValue({ sharedId: 's2' });
+        jest.spyOn(classroomAPI, 'importSharedAssignment').mockResolvedValue({
+            assignmentName: 'ねこあつめ入門',
+            classroomId: 'c9',
+        });
+        const reload = deferred();
+        const loadClassrooms = jest.fn(() => reload.promise);
+        const { result } = renderWithLoad(loadClassrooms);
+
+        await act(async () => {
+            result.current.handleOpenCatalog();
+        });
+        await act(async () => {
+            await result.current.handleOpenSharedDetail('s2');
+        });
+        let importing;
+        await act(async () => {
+            importing = result.current.handleImportShared('s2', 'g1');
+        });
+        expect(loadClassrooms).toHaveBeenCalled();
+        // While the list is reloading the board would show "まだ課題がありません".
+        expect(result.current.showCatalog).toBe(true);
+        expect(result.current.lastImported).toBeNull();
+
+        await act(async () => {
+            reload.resolve();
+            await importing;
+        });
+        expect(result.current.showCatalog).toBe(false);
+        expect(result.current.sharedDetail).toBeNull();
+        expect(result.current.lastImported).toEqual({ assignmentName: 'ねこあつめ入門', classroomId: 'c9' });
+    });
+
+    test('an import by 合言葉 also waits for the reloaded list', async () => {
+        jest.spyOn(classroomAPI, 'importSharedByPasscode').mockResolvedValue({
+            assignmentName: 'ねこあつめ入門',
+            classroomId: 'c9',
+        });
+        const reload = deferred();
+        const loadClassrooms = jest.fn(() => reload.promise);
+        const { result } = renderWithLoad(loadClassrooms);
+
+        act(() => result.current.handleOpenPasscodeImport());
+        let importing;
+        await act(async () => {
+            importing = result.current.handleImportByPasscode('abcd', 'g1');
+        });
+        expect(loadClassrooms).toHaveBeenCalled();
+        expect(result.current.showPasscodeImport).toBe(true);
+        expect(result.current.lastImported).toBeNull();
+
+        await act(async () => {
+            reload.resolve();
+            await importing;
+        });
+        expect(result.current.showPasscodeImport).toBe(false);
+        expect(result.current.lastImported).toEqual({ assignmentName: 'ねこあつめ入門', classroomId: 'c9' });
+    });
+});
