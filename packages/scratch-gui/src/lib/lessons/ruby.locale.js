@@ -9,15 +9,15 @@ const C = 'gui.lessons.challenge.';
 export const ja = {
     'gui.lessons.course.kyou-kara-programmer-ruby.name': 'きょうからプログラマー（Ruby）',
     'gui.lessons.course.kyou-kara-programmer-ruby.description':
-        '「きょうからプログラマー」で作ったプログラムを、ルビータブで Ruby の文で読み、書きかえ、自分で書くよ。',
+        '「きょうからプログラマー」で作ったプログラムを、ルビータブでRubyの文で読み、書きかえ、自分で書くよ。',
     'gui.lessons.lesson.ruby1-l0.name': 'ルビータブをたんけんしよう',
 
     [`${C}ruby1-l0-open.name`]: 'ルビータブをひらこう',
     [`${C}ruby1-l0-open.task`]:
-        'コードタブのブロックが、ルビータブでは Ruby の文で書かれているよ。\nルビータブを開いてブロックと見比べ、緑の旗でネコを動かそう',
+        'コードタブのブロックが、ルビータブではRubyの文で書かれているよ。\nルビータブを開いてブロックと見比べ、緑の旗でネコを動かそう',
     [`${C}ruby1-l0-open.step1`]: 'ルビータブ（左上の「ルビー」と書いてあるところ）を押そう。',
     [`${C}ruby1-l0-open.step2`]:
-        'コードタブのブロックは、エディタでは Ruby の文になっているよ。「10 歩動かす」は move(10)。ブロックと見比べよう。行の上の灰色の小さな字は、その行の読み方（ふりがな）だよ。',
+        'コードタブのブロックは、エディタではRubyの文になっているよ。「10 歩動かす」は move(10)。ブロックと見比べよう。行の上の灰色の小さな字は、その行の読み方（ふりがな）だよ。',
     [`${C}ruby1-l0-open.step3`]: 'ルビータブのまま、緑の旗を押してネコを動かそう。',
     [`${C}ruby1-l0-open.debug1`]: 'ルビータブを開いたまま、緑の旗を押したか見よう。',
 
@@ -31,18 +31,18 @@ export const ja = {
     [`${C}ruby1-l0-edit.name`]: '数を書きかえよう',
     [`${C}ruby1-l0-edit.task`]: 'エディタで turn_right(15)の 15 を、ほかの数に書きかえて動かそう',
     [`${C}ruby1-l0-edit.step1`]:
-        '「15 度回す」は、Ruby では turn_right(15)だよ。( ) の中の 15 を 90 に書きかえよう。ブロックの白いところと同じで、数を変えられるよ。',
+        '「15 度回す」は、Rubyでは turn_right(15)だよ。( ) の中の 15 を 90 に書きかえよう。ブロックの白いところと同じで、数を変えられるよ。',
     [`${C}ruby1-l0-edit.step2`]: '書きかえたら、ツールバーの ▶ か緑の旗を押して、ネコの回り方が変わったか見よう。',
     [`${C}ruby1-l0-edit.debug1`]: '( ) は消さずに、中の数だけを書きかえよう。',
     [`${C}ruby1-l0-edit.debug2`]: '赤い波線が出たら、そこを書き直そう。',
 
     [`${C}ruby1-l0-command-list.name`]: '命令一覧から入れよう',
     [`${C}ruby1-l0-command-list.task`]:
-        'ツールバーの「命令一覧」から「右に 15 度回す」を選んで、move(10)の下に入れて動かそう',
+        'ツールバーの「命令一覧」から「右に 15 度回す」（turn_right(15)）を選んで、move(10)の下に入れて動かそう',
     [`${C}ruby1-l0-command-list.step1`]:
         'ツールバーの「命令一覧」のスイッチを押そう。エディタの左に、このチャレンジで使う命令の一覧が出るよ。',
     [`${C}ruby1-l0-command-list.step2`]:
-        'move(10)の行の終わりを押してカーソルを置き、Enter キーで新しい行を作ろう。それから命令一覧の「右に 15 度回す」を押すと、turn_right(15)が入るよ。',
+        'move(10)の行の終わりを押してカーソルを置き、Enterキーで新しい行を作ろう。それから命令一覧の「右に 15 度回す」（turn_right(15)）を押すと、その行に入るよ。',
     [`${C}ruby1-l0-command-list.step3`]: 'ツールバーの ▶ か緑の旗を押して、ネコが動いて回るか見よう。',
     [`${C}ruby1-l0-command-list.debug1`]: 'turn_right(15)が、move(10)と end のあいだに入っているか見よう。',
     [`${C}ruby1-l0-command-list.debug2`]: '命令一覧が出ないときは、ツールバーの「命令一覧」のスイッチを押そう。',
@@ -82,11 +82,11 @@ export const jaHira = {
 
     [`${C}ruby1-l0-command-list.name`]: 'めいれいいちらんから いれよう',
     [`${C}ruby1-l0-command-list.task`]:
-        'ツールバーの「めいれいいちらん」から「みぎに 15 ど まわす」を えらんで、move(10)の したに いれて うごかそう',
+        'ツールバーの「めいれいいちらん」から「みぎに 15 ど まわす」（turn_right(15)）を えらんで、move(10)の したに いれて うごかそう',
     [`${C}ruby1-l0-command-list.step1`]:
         'ツールバーの「めいれいいちらん」の スイッチを おそう。エディタの ひだりに、この チャレンジで つかう めいれいの いちらんが でるよ。',
     [`${C}ruby1-l0-command-list.step2`]:
-        'move(10)の ぎょうの おわりを おして カーソルを おき、Enter キーで あたらしい ぎょうを つくろう。それから めいれいいちらんの「みぎに 15 ど まわす」を おすと、turn_right(15)が はいるよ。',
+        'move(10)の ぎょうの おわりを おして カーソルを おき、Enter キーで あたらしい ぎょうを つくろう。それから めいれいいちらんの「みぎに 15 ど まわす」（turn_right(15)）を おすと、その ぎょうに はいるよ。',
     [`${C}ruby1-l0-command-list.step3`]: 'ツールバーの ▶ か みどりのはたを おして、ネコが うごいて まわるか みよう。',
     [`${C}ruby1-l0-command-list.debug1`]: 'turn_right(15)が、move(10)と end の あいだに はいっているか みよう。',
     [`${C}ruby1-l0-command-list.debug2`]:
@@ -126,11 +126,11 @@ export const en = {
 
     [`${C}ruby1-l0-command-list.name`]: 'Put a command from the list',
     [`${C}ruby1-l0-command-list.task`]:
-        'Choose "turn right 15 degrees" in "Command list" on the toolbar, put it under move(10) and run it',
+        'Choose turn_right(15) in "Command list" on the toolbar, put it under move(10) and run it',
     [`${C}ruby1-l0-command-list.step1`]:
         'Click the "Command list" switch on the toolbar. The commands of this challenge are listed at the left of the editor.',
     [`${C}ruby1-l0-command-list.step2`]:
-        'Click the end of the line move(10) to put the cursor there, and press Enter to make a new line. Then click "turn right 15 degrees" in the list to put turn_right(15).',
+        'Click the end of the line move(10) to put the cursor there, and press Enter to make a new line. Then click turn_right(15) in the list to put it there.',
     [`${C}ruby1-l0-command-list.step3`]:
         'Click ▶ on the toolbar or the green flag, and see if the cat moves and turns.',
     [`${C}ruby1-l0-command-list.debug1`]: 'Check that turn_right(15) is between move(10) and end.',
