@@ -472,32 +472,36 @@ const findRubyLineRect = (doc, line) => {
     return isVisibleRect(rect) ? rect : null;
 };
 
-// エディタの行の、行ぜんたい（エディタの左の端から右の端まで）。見えていない行は null
-const rubyLineRow = (editor, line) => {
+// エディタの行の、行ぜんたい（エディタの左の端から右の端まで）。見えていない行は null。`clip` なら、エディタの上か下の
+// 端で一部が切れている行も、見えている部分を返す（押して答えるとき。切れていても、見えている所を押せばその行）
+const rubyLineRow = (editor, line, clip = false) => {
     const model = editor.getModel();
     if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return null;
     const position = editor.getScrolledVisiblePosition({ lineNumber: line, column: 1 });
     if (!position) return null;
     const box = editor.getDomNode().getBoundingClientRect();
-    if (position.top < 0 || position.top + position.height > box.bottom - box.top) return null;
-    return {
-        left: box.left,
-        top: box.top + position.top,
-        right: box.right,
-        bottom: box.top + position.top + position.height,
-    };
+    let top = box.top + position.top;
+    let bottom = top + position.height;
+    if (clip) {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+        if (bottom <= top) return null;
+    } else if (top < box.top || bottom > box.bottom) {
+        return null;
+    }
+    return { left: box.left, top, right: box.right, bottom };
 };
 
-// 押して答えるときの、行の受けもちの矩形。行ぜんたいに、行の上のふりがなの帯（ふりがなモードの ViewZone・行と行の
-// あいだに入る）を足す。ふりがなは、その下の行の読みなので、帯を押してもその行にする（#3046）。上の行が見えて
-// いなければ、行の上の端から（1 行目は、エディタの上の端から）
-const rubyLineHitRow = (editor, line) => {
-    const row = rubyLineRow(editor, line);
+// 行の受けもちの矩形。行ぜんたいに、行の上のふりがなの帯（ふりがなモードの ViewZone・行と行のあいだに入る）を足す。
+// ふりがなは、その下の行の読みなので、帯を押してもその行にする（#3046）。上の行が見えていなければ、行の上の端から
+// （1 行目は、エディタの上の端から）。`clip` は rubyLineRow と同じ
+const rubyLineHitRow = (editor, line, clip = false) => {
+    const row = rubyLineRow(editor, line, clip);
     if (!row) return null;
-    const above = line > 1 ? rubyLineRow(editor, line - 1) : null;
+    const above = line > 1 ? rubyLineRow(editor, line - 1, clip) : null;
     let top = row.top;
     if (above) top = Math.min(above.bottom, row.top);
-    else if (line === 1) top = editor.getDomNode().getBoundingClientRect().top;
+    else if (line === 1) top = Math.min(editor.getDomNode().getBoundingClientRect().top, row.top);
     return { ...row, top };
 };
 
@@ -531,7 +535,7 @@ export const findRubyLineAtPoint = (doc, point) => {
         const model = editor && editor.getModel();
         if (!model) return null;
         for (let line = 1; line <= model.getLineCount(); line++) {
-            const row = rubyLineHitRow(editor, line);
+            const row = rubyLineHitRow(editor, line, true);
             if (row && point.x >= row.left && point.x <= row.right && point.y >= row.top && point.y < row.bottom) {
                 return line;
             }

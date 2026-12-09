@@ -917,6 +917,24 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         expect(revealRubyLine(document, 1)).toBe(false);
     });
 
+    test('a line cut at the edge of the editor is answered by its visible part, but is not lit (#3046)', () => {
+        // エディタは 120〜560。10px スクロールして、23 行目（550〜570）が下の端で切れている
+        const lines = Array.from({ length: 30 }, (_, i) => `move(${i})`);
+        window.monaco = {
+            editor: {
+                getEditors: () => [
+                    fakeEditor(document.getElementById('monaco'), lines, { scrollTop: 10, height: 440 }),
+                ],
+            },
+        };
+        expect(findRubyLineAtPoint(document, { x: 100, y: 545 })).toBe(22);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 555 })).toBe(23);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 565 })).toBeNull();
+        // 光らせるのは行ぜんたいが見えているときだけ（切れていれば、クイズはその行をエディタの真ん中に出してから光らせる）
+        expect(findRubyLineRowRect(document, 22)).toEqual(rect(0, 530, 900, 550));
+        expect(findRubyLineRowRect(document, 23)).toBeNull();
+    });
+
     test('the Ruby tab is pointed at with a ring, the other places are not', () => {
         expect(hintRing(HINT_TARGETS.RUBY_EDITOR)).toBe(true);
         expect(hintRing(HINT_TARGETS.RUBY_TOOLBAR)).toBe(true);
