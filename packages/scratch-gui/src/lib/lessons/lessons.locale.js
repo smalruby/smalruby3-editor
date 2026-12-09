@@ -11,6 +11,7 @@ import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region
 import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
 import { en as ruby2En, ja as ruby2Ja, jaHira as ruby2JaHira } from './ruby2.locale';
 import { en as ruby3En, ja as ruby3Ja, jaHira as ruby3JaHira } from './ruby3.locale';
+import { en as ruby4En, ja as ruby4Ja, jaHira as ruby4JaHira } from './ruby4.locale';
 import { en as rubyEn, ja as rubyJa, jaHira as rubyJaHira } from './ruby.locale';
 
 export const ja = {
@@ -459,6 +460,7 @@ export const ja = {
     ...rubyJa,
     ...ruby2Ja,
     ...ruby3Ja,
+    ...ruby4Ja,
 };
 
 export const jaHira = {
@@ -929,6 +931,7 @@ export const jaHira = {
     ...rubyJaHira,
     ...ruby2JaHira,
     ...ruby3JaHira,
+    ...ruby4JaHira,
 };
 
 export const en = {
@@ -1386,4 +1389,5 @@ export const en = {
     ...rubyEn,
     ...ruby2En,
     ...ruby3En,
+    ...ruby4En,
 };

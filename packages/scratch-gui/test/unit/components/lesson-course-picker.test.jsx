@@ -74,6 +74,8 @@ describe('コースの一覧（#2794）', () => {
             'seitakakkei-wo-kakou-ruby',
             // Ruby のコース R3（社会・小学 5〜6 年・#3049）
             'chihou-quiz-wo-tsukurou-ruby',
+            // Ruby のコース R4（音楽・小学 5〜6 年・#3050）
+            'rizumu-wo-tsukurou-ruby',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
