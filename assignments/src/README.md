@@ -25,7 +25,7 @@ node assignments/src/check-public.mjs
 
 | ディレクトリ | 課題 | 原本 | 手順書 |
 |---|---|---|---|
-| [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `jhs-tech-d3-control-*`（中学校 技術 D(3) 計測・制御） | `worksheet.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
+| [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `jhs-tech-d3-control-*`（中学校 技術 D(3) 計測・制御） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `jhs-tech-d2-chat-*`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `es-pg-kyou-kara-programmer-01-first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
@@ -64,7 +64,7 @@ chromium は playwright のもの（`channel: 'chromium'`）を使います。
 ## PDF を作り直す
 
 ```bash
-node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs
+node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf も作る
 node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf も作る
 node assignments/src/first-step/render.mjs
 ```
@@ -85,5 +85,5 @@ python3 assignments/src/first-step/publish.py assignments 0.1.3
 - `assignments/<ID>/<版>/` に PDF と `assignment.json`（`series.json`）を置き、`assignments/<ID>/`（最新）を同じ中身にします。
   既にある版のディレクトリは上書きしません。課題の説明（タイトル・めあて・レッスン）は公開のスクリプトの中に書いてあります。
 - `--replace-unreleased`（d3・d2）: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
-- `--only=<ID>,...`（d3）: 直した課題だけ版を上げます（シリーズの ID も書けます）。
+- `--only=<ID>,...`（d3・d2）: 直した課題だけ版を上げます（シリーズの ID も書けます）。
 - 版を上げたら、`assignments/index.json` の版をそろえ、`packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
