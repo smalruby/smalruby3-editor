@@ -102,6 +102,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-seat-stuck-{seat}` | span[role=img] | タイルの「!」（同じチャレンジに 10 分以上・最後の送信から 35 分未満のときだけ） |
 | `classroom-lesson-progress` | div | 「進み具合」タブの中身 |
 | `classroom-lesson-progress-legend` | div | 記号の凡例（✓・前・▶・!・・・★） |
+| `classroom-lesson-progress-legend-advanced` | span | 凡例の「☆ 発展」（必須のある課題に、必須でないチャレンジがあるときだけ） |
 | `classroom-lesson-progress-sort` | select | 並べ方（`seat` / `progress` / `stuck`） |
 | `classroom-lesson-progress-frame` | div | 表の枠（この枠の中だけスクロールする。見出しと席の列は固定） |
 | `classroom-lesson-progress-head-{challengeId}` | th | チャレンジの見出し（縦書き・`title` に全文） |
@@ -347,11 +348,18 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-close` | button | 開いたレッスン欄の右上の ✕（`aria-label`「閉じる」。閉じたら開閉ボタンにフォーカスを戻す） |
 | `classroom-lesson-description-question` | div | 「ページの説明をレッスンの説明で上書きしますか？」（レッスン欄を閉じたとき、変えたレッスンの説明文と 1 ページめが違うときだけ） |
 | `classroom-lesson-description-yes` / `-no` | button | 上の［はい］（1 ページめの文を説明文にする）/［いいえ］（そのまま） |
-| `classroom-lesson-course` | select | コース（`""` = レッスンを使わない / コース id） |
+| `classroom-lesson-course` | div | コースの選び方（絞り込みのチップとコースの一覧） |
+| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学」（`aria-pressed`。学年の範囲が重なるコースを出す） |
+| `classroom-lesson-course-category-{all\|basics\|sound-and-shapes\|apps-and-games\|hardware}` | button | カテゴリのチップ（`aria-pressed`） |
+| `classroom-lesson-course-none` | button | 「レッスンを使わない」（`aria-pressed` = レッスンを選んでいない） |
+| `classroom-lesson-course-list` | div | コースの一覧の枠（この枠の中だけスクロールする。選んだコースはいつも先頭） |
+| `classroom-lesson-course-{courseId}` | button | コースの行（`value` = コース id・`aria-pressed` = 選んでいる。教科・学年・チャレンジの数・機材を出す） |
+| `classroom-lesson-course-unknown` | div | このスモウルビーに無いコースを選んでいるときの先頭の行（「見つからないコース」） |
+| `classroom-lesson-course-empty` | p | 絞り込みに合うコースが無いときの文 |
 | `classroom-lesson-challenges` | div | レッスンとチャレンジの一覧の枠（この枠の中だけスクロールする） |
 | `classroom-lesson-lesson-{lessonId}` | input (checkbox) | レッスン（チェックで中のチャレンジが全部入る。一部だけなら indeterminate） |
 | `classroom-lesson-challenge-{challengeId}` | input (checkbox) | チャレンジ |
-| `classroom-lesson-required-{challengeId}` | button | ★「必須にする」（`aria-pressed`。名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
+| `classroom-lesson-required-{challengeId}` | button | 必須と発展の印。「★ 必須（A）」（`aria-pressed="true"`）/「☆ 発展（S）」。押すと切りかわる（名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
 | `classroom-lesson-completion-all` / `-count` | input (radio) | 完了の条件「全部」/「n つ（必須をふくむ）」 |
 | `classroom-lesson-completion-count-value` | input (number) | 「n つ」の n（必須の数（最低 1）〜選んだ数。名前は「完了の条件の数」。打っている途中は直さず、欄を出る・Enter のときに範囲へ収める） |
 | `classroom-lesson-sentence` | span | 生徒に出る文（「6 つのうち 4 つ（★ 2 つをふくむ）」） |

@@ -162,17 +162,35 @@ export const markChallengeCompleted = (progress, challengeId, completedAt, cours
 export const isChallengeCompleted = (progress, challengeId) => Boolean(progress.challenges[challengeId]);
 
 /**
- * レッスンの進み具合（できた数・全部の数・全部できたか）。「全部できた」（✓）は、レッスンの `checkCount`
- * （ふつうはチャレンジの数。テーマを選ぶレッスンは 1）だけできたとき。
+ * レッスンの進み具合。「全部できた」（✓）は、必須のチャレンジ（`advanced` でないもの）がレッスンの `checkCount`
+ * （ふつうは必須のチャレンジの数。テーマを選ぶレッスンは 1）だけできたとき。発展のチャレンジ（#2793）は
+ * ✓ に数えず、`advanced*` に別に数える。印の無いレッスンは全部が必須なので、`completedCount` はできた数のまま。
  * @param {object} lesson - レッスン。
  * @param {object} progress - 記録。
- * @returns {{completedCount: number, total: number, checkCount: number, allCompleted: boolean}} 進み具合。
+ * @returns {{completedCount: number, total: number, checkCount: number, allCompleted: boolean,
+ *   advancedCompletedCount: number, advancedTotal: number, allAdvancedCompleted: boolean}} 進み具合。
+ *   `completedCount` は必須のできた数、`total` は発展も入れたチャレンジの数。`allAdvancedCompleted` は
+ *   ✓ がついて、発展もあって全部できたとき。
  */
 export const lessonProgress = (lesson, progress) => {
-    const completedCount = lesson.challenges.filter((c) => isChallengeCompleted(progress, c.id)).length;
+    const required = lesson.challenges.filter((c) => !c.advanced);
+    const advanced = lesson.challenges.filter((c) => c.advanced);
+    const completedCount = required.filter((c) => isChallengeCompleted(progress, c.id)).length;
+    const advancedCompletedCount = advanced.filter((c) => isChallengeCompleted(progress, c.id)).length;
     const total = lesson.challenges.length;
-    const checkCount = Number.isInteger(lesson.checkCount) ? Math.min(lesson.checkCount, total) : total;
-    return { completedCount, total, checkCount, allCompleted: total > 0 && completedCount >= checkCount };
+    const checkCount = Number.isInteger(lesson.checkCount)
+        ? Math.min(lesson.checkCount, required.length)
+        : required.length;
+    const allCompleted = total > 0 && completedCount >= checkCount;
+    return {
+        completedCount,
+        total,
+        checkCount,
+        allCompleted,
+        advancedCompletedCount,
+        advancedTotal: advanced.length,
+        allAdvancedCompleted: allCompleted && advanced.length > 0 && advancedCompletedCount === advanced.length,
+    };
 };
 
 /**
@@ -182,9 +200,11 @@ export const lessonProgress = (lesson, progress) => {
  * なるのと ✓ がつくのをそろえる）。`checkCount` を書いていないコースでは、チャレンジの数と同じ。
  * @param {object} course - コース。
  * @param {object} progress - 記録。
- * @returns {{completedCount: number, total: number, allCompleted: boolean, lessons: Array<object>}}
- *   コース全体の数と、`lessons`（並び順に `{lesson, number, completedCount, total, checkCount, allCompleted,
- *   challenges: [{challenge, completed}]}`。`number` はコースの中のレッスンの番号）。
+ * 発展のチャレンジ（#2793）はバーにも ✓ にも数えず、`advanced*` に別に数える。
+ * @returns {{completedCount: number, total: number, allCompleted: boolean, advancedCompletedCount: number,
+ *   advancedTotal: number, allAdvancedCompleted: boolean, lessons: Array<object>}}
+ *   コース全体の数と、`lessons`（並び順に lessonProgress の値と `{lesson, number, challenges: [{challenge,
+ *   completed}]}`。`number` はコースの中のレッスンの番号）。
  */
 export const courseProgress = (course, progress) => {
     // レッスン 0（`warmup`）はレッスン表に最初に出すが、コースの数（バー・n / 全部・コースの ✓）には入れない（#2134）
@@ -203,7 +223,17 @@ export const courseProgress = (course, progress) => {
     // チャレンジがまだ無いコースを「全部できた」にしない。チャレンジが 0 のレッスン（まだ中身の無いもの）は
     // ✓ の判定から外す（前と同じく、チャレンジのあるレッスンが全部 ✓ ならコースの ✓）
     const allCompleted = total > 0 && counted.every((l) => l.total === 0 || l.allCompleted);
-    return { completedCount, total, allCompleted, lessons };
+    const advancedCompletedCount = counted.reduce((sum, l) => sum + l.advancedCompletedCount, 0);
+    const advancedTotal = counted.reduce((sum, l) => sum + l.advancedTotal, 0);
+    return {
+        completedCount,
+        total,
+        allCompleted,
+        advancedCompletedCount,
+        advancedTotal,
+        allAdvancedCompleted: allCompleted && advancedTotal > 0 && advancedCompletedCount === advancedTotal,
+        lessons,
+    };
 };
 
 /**
@@ -269,7 +299,8 @@ export const completedAction = (challengeId, progress, courses = COURSES) => {
 
 /**
  * レッスンの中で、`afterId` の次から並び順にさがして（最後まで行ったら先頭にもどる）、
- * まだできていない最初のチャレンジ。`afterId` 自身は選ばない。
+ * まだできていない最初のチャレンジ。`afterId` 自身は選ばない。必須のチャレンジが残っていれば、
+ * 発展（#2793）より先にそれを選ぶ（✓ に要るものから進める）。
  * @param {object} lesson - レッスン。
  * @param {object} progress - 記録。
  * @param {?string} afterId - ここの次からさがす。null なら先頭から。
@@ -278,11 +309,9 @@ export const completedAction = (challengeId, progress, courses = COURSES) => {
 const nextIncompleteChallenge = (lesson, progress, afterId) => {
     const { challenges } = lesson;
     const start = afterId === null ? 0 : challenges.findIndex((c) => c.id === afterId) + 1;
-    for (let i = 0; i < challenges.length; i++) {
-        const challenge = challenges[(start + i) % challenges.length];
-        if (challenge.id !== afterId && !isChallengeCompleted(progress, challenge.id)) return challenge;
-    }
-    return null;
+    const ordered = challenges.map((_, i) => challenges[(start + i) % challenges.length]);
+    const candidates = ordered.filter((c) => c.id !== afterId && !isChallengeCompleted(progress, c.id));
+    return candidates.find((c) => !c.advanced) || candidates[0] || null;
 };
 
 /**

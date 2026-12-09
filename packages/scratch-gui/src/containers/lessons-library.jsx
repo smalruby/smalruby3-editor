@@ -25,6 +25,7 @@ import {
     isAssignmentChallenge,
 } from '../lib/lessons/assignment-progress';
 import { COURSES, findCourse } from '../lib/lessons/courses';
+import { sendMaterialOpenEvent } from '../lib/lessons/lesson-analytics';
 import { lessonsLibraryFocus, startLessonsFocus } from '../lib/lessons/lesson-progress';
 import { assignmentReviewChallenges, challengeOpenContext, recommendedChallengeIds } from '../lib/lessons/readiness';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom';
@@ -45,6 +46,7 @@ const LessonsLibrary = ({
     readiness = null,
     startFocus = false,
     submitted = false,
+    teacherLoggedIn = false,
     visible,
 }) => {
     useEffect(() => {
@@ -84,6 +86,12 @@ const LessonsLibrary = ({
         [lesson, onRequestClose, onStartChallenge, restricted],
     );
 
+    // 関連する教材のリンクを押した（#2795）。リンクは新しいタブで開くので、レッスン表は閉じない
+    const handleOpenMaterial = useCallback(
+        (courseId, materialId) => sendMaterialOpenEvent(findCourse(courseId), materialId, { teacherLoggedIn }),
+        [teacherLoggedIn],
+    );
+
     const handleSubmitAssignment = useCallback(() => {
         onRequestClose();
         onSubmitAssignment();
@@ -114,6 +122,7 @@ const LessonsLibrary = ({
             {...(focus ? { initialLanguage: focus.language } : {})}
             focusLessonId={focus ? focus.lessonId : null}
             nextChallengeId={focus ? focus.nextChallengeId : null}
+            onOpenMaterial={handleOpenMaterial}
             onRequestClose={onRequestClose}
             onSelectChallenge={handleSelectChallenge}
         />
@@ -148,6 +157,8 @@ LessonsLibrary.propTypes = {
     startFocus: PropTypes.bool,
     // 作品をもう提出したか（帯の提出の案内はクラスの画面と同じく、はじめて提出するまで）
     submitted: PropTypes.bool,
+    // 先生がクラス管理にログイン中か（そのときは GA に送らない）
+    teacherLoggedIn: PropTypes.bool,
     visible: PropTypes.bool.isRequired,
 };
 
@@ -161,6 +172,7 @@ const mapStateToProps = (state) => ({
     progress: state.scratchGui.lessonMode.progress,
     readiness: state.scratchGui.lessonMode.readiness || null,
     startFocus: Boolean(state.scratchGui.lessonMode.libraryStartFocus),
+    teacherLoggedIn: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.teacherLoggedIn),
     visible: state.scratchGui.modals.lessonsLibrary,
 });
 

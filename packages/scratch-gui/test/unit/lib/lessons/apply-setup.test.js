@@ -1,4 +1,4 @@
-import { applySetup } from '../../../../src/lib/lessons/apply-setup';
+import { applySetup, FURIGANA_SETTING_EVENT } from '../../../../src/lib/lessons/apply-setup';
 import { SET_DNCL_MODE } from '../../../../src/reducers/dncl-mode';
 
 const ACTIVATE_TAB = 'scratch-gui/navigation/ACTIVATE_TAB';
@@ -102,6 +102,23 @@ describe('applySetup', () => {
             dnclMode: false,
         });
         expect(window.localStorage.getItem(FURIGANA_KEY)).toBe('false');
+    });
+
+    test('rubyMode tells the Ruby tab that is already there to follow the new furigana setting', async () => {
+        // The Ruby tab stays mounted and reads localStorage only when it is made: it listens to this event
+        const heard = [];
+        const listener = (e) => heard.push(e.detail);
+        window.addEventListener(FURIGANA_SETTING_EVENT, listener);
+        try {
+            await applySetup({ rubyMode: 'furigana' }, makeDispatch(), makeVM());
+            await applySetup({ rubyMode: 'ruby' }, makeDispatch(), makeVM());
+            // Japanese leaves the furigana of the Ruby tab as it is
+            await applySetup({ rubyMode: 'dncl' }, makeDispatch(), makeVM());
+            await applySetup({ tab: 'code' }, makeDispatch(), makeVM());
+        } finally {
+            window.removeEventListener(FURIGANA_SETTING_EVENT, listener);
+        }
+        expect(heard).toEqual([{ enabled: true }, { enabled: false }]);
     });
 
     test('invalid rubyMode value is ignored', async () => {

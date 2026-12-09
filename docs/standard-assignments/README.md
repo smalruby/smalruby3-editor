@@ -14,6 +14,8 @@
 | `jhs-tech-d2-chat`           | 中学校 技術・家庭科〈技術分野〉D(2)「双方向性のあるコンテンツ」8 時間                                                                                                                                                                                    | 「チャットをつくろう」（対応は `docs/lessons/design.md` の「ワークシートとのリンク」）                                      |
 | `jhs-tech-d3-control`        | 中学校 技術・家庭科〈技術分野〉D(3)「計測・制御のプログラミングによる問題解決」10 時間・6 つの課題（問題解決の第 6〜10 時・ワークシート 8〜12 ページは 1 つの課題 `jhs-tech-d3-control-06-problem-solving`・5 時間）。評価規準はまだ無い（`files` は空） | 「自動でセンサーとモーターでうごかそう」（対応は `docs/lessons/design.md` の「中 3 のコース」の「ワークシートとのリンク」） |
 
+小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、ワークシートではなく**指導案**にする（小学校ではワークシートをほとんど使わず、先生はコンピュータだけで授業を進めるため）。原本と雛形は `assignments/src/es-lesson-plan/`（`assignments/src/README.md` の「小学生向けの指導案」）。公開するときの資料の種類（`files` の `kind`）は `lesson-plan`（`audience` は `teacher`）にする。
+
 「はじめの一歩」は単元ではないが、レッスン「きょうからプログラマー」を使う小学校の授業の 1 時間めなので、そのレッスンに合わせたシリーズの 1 つめの課題にした（あとの時間の課題を同じシリーズに足せる）。小学校のプログラミングは決まった教科の単元ではないので、ID の教科と単元の部分は `pg`（プログラミング）とコースの名前（`kyou-kara-programmer`）にした。
 
 ## 決まりごと
@@ -66,7 +68,7 @@ assignments/
 | `schedule`                                                  | 2 時間以上の課題だけ: 時間ごとの流れ（1 時間に 1 つ。`title` = その時間の名前、`goal` = その時間のめあて、`worksheetPages` = その時間に使うページ）。ページを順に合わせると課題の `worksheetPages` になる。`goal` にも流れを短く書く |
 | `lessons`                                                   | 合わせて使うスモウルビーのレッスン（`course` = コースの ID、`lessons` / `challenges` = レッスン・チャレンジの ID。`src/lib/lessons/courses.js`）                                                                                     |
 | `submit`                                                    | 提出するもの（`project` = 作品の名前の例、`worksheet` = ワークシートを提出するか）                                                                                                                                                   |
-| `files`                                                     | 資料（`file` = ファイル名、`kind` = 種類〔`worksheet` / `rubric` / `map`（スモウルビーの地図）/ `script`（授業の台本）〕、`audience` = `student` / `teacher`）                                                                       |
+| `files`                                                     | 資料（`file` = ファイル名、`kind` = 種類〔`worksheet` / `rubric` / `map`（スモウルビーの地図）/ `script`（授業の台本）/ `lesson-plan`（小学校の指導案）〕、`audience` = `student` / `teacher`）                                                                       |
 | `starter`                                                   | スターターの sb3（いまは `null`）                                                                                                                                                                                                    |
 | `license`                                                   | `CC0-1.0`                                                                                                                                                                                                                            |
 
@@ -84,8 +86,8 @@ assignments/
 
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 新しい版のディレクトリ `<ID>/<新しい版>/` に置き、`<ID>/` をその版と同じ中身にする（単元の公開スクリプトが行う）。`index.json` の版も上げる。
-3. 新しい課題・シリーズは `index.json` と `index.html` に足す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（最新と版の中身が同じか、ID・版・レッスンの ID が正しいか、2 時間以上の課題の `schedule` と時間数が合っているか、一覧のページから全部の資料にリンクしているか）。
+3. 新しい課題・シリーズは `index.json` と `index.html` に足す。シリーズの `<section>` には、シリーズの ID を `id` に付ける（レッスンの「関連する教材」が `https://smalruby.app/assignments/#<シリーズの ID>` でその位置へリンクする）。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（最新と版の中身が同じか、ID・版・レッスンの ID が正しいか、2 時間以上の課題の `schedule` と時間数が合っているか、一覧のページから全部の資料にリンクしているか、レッスンの教材がリンクするシリーズの `id` があるか）。
 
 ## 主要ファイル
 
