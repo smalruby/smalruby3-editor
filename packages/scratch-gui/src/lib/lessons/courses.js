@@ -6994,11 +6994,16 @@ const ruby3Lesson2 = defineLesson({
             debug: debugTips('ruby3-l2-write', 2),
             goal: [
                 { type: 'list', name: regionNames('prefectures'), length: { gte: 3 } },
+                // リストから取り出して、ちがう県を 3 つ言った（$number をふやし忘れて同じ県ばかり言うのは通さない）
                 {
                     type: 'uses',
                     trigger: R3_FLAG,
                     together: true,
-                    blocks: ['control_repeat', { opcode: 'data_itemoflist', count: 3 }],
+                    blocks: [
+                        'control_repeat',
+                        { opcode: 'data_itemoflist', count: 3 },
+                        { opcode: ['looks_sayforsecs', 'looks_say'], distinct: 'MESSAGE', count: 3 },
+                    ],
                 },
                 { type: 'rubyEdited' },
             ],

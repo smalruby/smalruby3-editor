@@ -1114,7 +1114,7 @@ Ruby のコース R3（言語は Ruby・EPIC #2806）。ブロックのコース
 | 2-1 | `ruby3-l2-read` | Rubyを読もう（リスト）: リストに入れた 3 問を順に出すプログラムを読み、「鳥取 を prefectures に追加する」「もし 答え = regions の number 番目 なら」「number を 1 ずつ変える」が何行目かを答える | `partQuiz`（`count: 3`） |
 | 2-2 | `ruby3-l2-edit-add` | 問題を 1 つふやそう: 2 つのリストに大分・きゅうしゅうを `push` し、`3.times` を `4.times` に | リスト「prefectures」「regions」が 4 つ以上 ＋ 1 回の実行の中で `control_repeat`・ちがう問い 4 つ ＋ `rubyEdited` |
 | 2-3 | `ruby3-l2-edit-item` | 問題を入れかえよう: 2 番目の宮城・とうほくを長野・ちゅうぶに | はじめのリストに無い地方の答えに「せいかい」と言った ＋ `rubyEdited` |
-| 2-4 ☆ | `ruby3-l2-write` | リストを順に言おう: 白紙に、リストに県を 3 つ入れ、`$number` を 1 ずつふやして順に言う | リスト「prefectures」が 3 つ以上 ＋ 1 回の実行の中で `control_repeat`・`data_itemoflist` × 3 ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby3-l2-write` | リストを順に言おう: 白紙に、リストに県を 3 つ入れ、`$number` を 1 ずつふやして順に言う | リスト「prefectures」が 3 つ以上 ＋ 1 回の実行の中で `control_repeat`・`data_itemoflist` × 3・ちがう言葉を 3 つ言う ＋ `rubyEdited` |
 
 ☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ。
 読む段の問いの行は、`ruby-region-course.test.js` がルビータブの Ruby（ブロックから作る・version 2・ja / ja-Hira / en）と

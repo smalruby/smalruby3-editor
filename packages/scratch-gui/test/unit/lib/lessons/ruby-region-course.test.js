@@ -312,6 +312,23 @@ describe('the writing challenges write from a blank Ruby tab (advanced)', () => 
         ];
         expect(evaluate(id, [run], { lists: { prefectures: ['鳥取', '宮城', '香川'] } })).toBe(true);
         expect(evaluate(id, [run], { lists: { prefectures: ['鳥取'] } })).toBe(false);
+        // $number をふやし忘れて、同じ県ばかり言う
+        const same = [
+            ['op', 'control_repeat', { TIMES: 3 }],
+            ...[0, 1, 2].flatMap(() => [
+                ['op', 'data_itemoflist'],
+                ['say', '鳥取'],
+            ]),
+        ];
+        expect(evaluate(id, [same], { lists: { prefectures: ['鳥取', '宮城', '香川'] } })).toBe(false);
+        // リストから取り出すだけで、言わない
+        const silent = [
+            ['op', 'control_repeat', { TIMES: 3 }],
+            ['op', 'data_itemoflist'],
+            ['op', 'data_itemoflist'],
+            ['op', 'data_itemoflist'],
+        ];
+        expect(evaluate(id, [silent], { lists: { prefectures: ['鳥取', '宮城', '香川'] } })).toBe(false);
         expect(evaluate(id, [run], { lists: { prefectures: ['鳥取', '宮城', '香川'] }, edited: false })).toBe(false);
     });
 });
