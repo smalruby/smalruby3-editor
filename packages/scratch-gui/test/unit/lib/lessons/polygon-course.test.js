@@ -112,6 +112,17 @@ describe('course "正多角形をかこう" (#1635)', () => {
         ).toEqual(ids.filter((id) => /^gui\.lessons\.challenge\.polygon-/.test(id)).sort());
     });
 
+    test('ja-Hira reads 多角形 as in the math textbook (かくけい) and says 1 つの へん, not 1 ぺん', () => {
+        const texts = Object.keys(jaHira)
+            .filter((id) => id.startsWith('gui.lessons.'))
+            .map((id) => jaHira[id]);
+        expect(texts.filter((text) => /かっけい|ぺん/.test(text))).toEqual([]);
+        expect(jaHira[`gui.lessons.course.${COURSE_ID}.name`]).toBe('せいたかくけいを かこう');
+        expect(jaHira['gui.lessons.challenge.polygon-l1-triangle.task']).toMatch(
+            /1 つの へんが 100 ほの せいさんかくけい/,
+        );
+    });
+
     test('introduces Chapter 5 of the book as the related material (no link until the human decides it)', () => {
         const { materials } = findCourse(COURSE_ID);
         expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([

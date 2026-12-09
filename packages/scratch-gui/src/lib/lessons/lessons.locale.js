@@ -666,7 +666,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-if.step2': 'はたのブロックのしたに「ずっと」をつなげよう。',
     'gui.lessons.challenge.blocks-l1-if.step3': '「ずっと」のなかに「もし〜なら でなければ」をいれよう。',
     'gui.lessons.challenge.blocks-l1-if.step4':
-        'みずいろの「しらべる」から、ろっかっけいのブロックを「もし」のろっかっけいのあなにいれよう。',
+        'みずいろの「しらべる」から、ろっかくけいのブロックを「もし」のろっかくけいのあなにいれよう。',
     'gui.lessons.challenge.blocks-l1-if.step5': 'うえとしたに「いう」をいれて、それぞれのセリフをかこう。',
     'gui.lessons.challenge.blocks-l1-if.step6':
         'みどりのはたをおして、マウスをネコにかさねたり、はなしたりしよう。とめるときは、あかい●のていしボタンをおそう。',
