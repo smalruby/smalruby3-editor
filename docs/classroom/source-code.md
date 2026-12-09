@@ -99,7 +99,7 @@ smalruby3-editor/
 │   │   │   ├── use-teacher-panel-polling.js ← パネルのメンバー・提出ポーリング（開いている間・30 秒・タブ表示中）
 │   │   │   ├── use-google-classroom.js ← Google Classroom API 連携
 │   │   │   ├── classroom-error-utils.js ← エラーメッセージ変換
-│   │   │   └── alert.jsx             ← Alert コンテナ（参加しなおす対応）
+│   │   │   └── alert.jsx             ← Alert コンテナ（参加しなおす・ログインしなおす対応）
 │   │   ├── lib/
 │   │   │   ├── classroom-api.js       ← API クライアント (リトライ付き)
 │   │   │   ├── classroom-presence.js  ← 着席判定のしきい値（唯一の定義）

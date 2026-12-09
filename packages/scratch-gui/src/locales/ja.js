@@ -446,6 +446,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'セッションが無効になりました。もう一度参加してください。',
     'gui.classroom.sessionExpiredBanner': 'セッションが無効になりました。',
     'gui.classroom.alert.rejoin': '参加しなおす',
+    'gui.classroom.teacherSessionExpiredBanner': 'ログインが切れました。',
+    'gui.classroom.alert.relogin': 'ログインしなおす',
     'gui.classroom.error.networkUnreachable':
         'サーバーに接続できませんでした。ネットワークやファイアウォールの設定で {host}（HTTPS / 443）への通信が許可されているかご確認ください。',
     'gui.classroom.error.googleTokenExpired':
