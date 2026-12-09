@@ -277,10 +277,10 @@ export const jaHira = {
 
     [`${C}ruby1-l2-edit-times.name`]: 'かいすうと かくどを かきかえよう',
     [`${C}ruby1-l2-edit-times.task`]:
-        'せいほうけいを かく プログラムの 4.times を 3.times に、turn_right(90) を turn_right(120) に かきかえて、みどりのはたで さんかっけいに しよう',
+        'せいほうけいを かく プログラムの 4.times を 3.times に、turn_right(90) を turn_right(120) に かきかえて、みどりのはたで さんかくけいに しよう',
     [`${C}ruby1-l2-edit-times.step1`]: '「4.times do」は「4 かい くりかえす」。. の まえの 4 を 3 に かきかえよう。',
     [`${C}ruby1-l2-edit-times.step2`]: 'turn_right(90) の 90 を 120 に かきかえよう。',
-    [`${C}ruby1-l2-edit-times.step3`]: 'みどりのはたを おして、ネコの うごきが さんかっけいに なったか みよう。',
+    [`${C}ruby1-l2-edit-times.step3`]: 'みどりのはたを おして、ネコの うごきが さんかくけいに なったか みよう。',
     [`${C}ruby1-l2-edit-times.debug1`]: '「4.times」の . は けさずに、かずだけを かきかえよう。',
     [`${C}ruby1-l2-edit-times.debug2`]: '3 かいで 1 しゅう するには、120 どずつ まわるよ（3 × 120 = 360）。',
 
