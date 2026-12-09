@@ -116,7 +116,8 @@ describe('course "正多角形をかこう" (#1635)', () => {
         const texts = Object.keys(jaHira)
             .filter((id) => id.startsWith('gui.lessons.'))
             .map((id) => jaHira[id]);
-        expect(texts.filter((text) => /かっけい|ぺん/.test(text))).toEqual([]);
+        // 「\d ぺん」だけを見る（ほかのコースの「あたまの てっぺん」などで落ちないように）
+        expect(texts.filter((text) => /かっけい|\d ?ぺん/.test(text))).toEqual([]);
         expect(jaHira[`gui.lessons.course.${COURSE_ID}.name`]).toBe('せいたかくけいを かこう');
         expect(jaHira['gui.lessons.challenge.polygon-l1-triangle.task']).toMatch(
             /1 つの へんが 100 ほの せいさんかくけい/,
