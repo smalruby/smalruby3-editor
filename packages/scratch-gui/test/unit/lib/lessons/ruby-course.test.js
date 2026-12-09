@@ -45,6 +45,8 @@ const STAGES = {
     'ruby1-l1': ['read', 'edit-say', 'edit-key', 'write'],
     'ruby1-l2': ['read', 'edit-times', 'edit-if', 'write'],
     'ruby1-l3': ['read', 'edit-ask', 'edit-count', 'write'],
+    // おいかけっこ（ブロックのコースの「おいかけよう」「つかまえよう」・#3047）
+    'ruby1-l4': ['read', 'edit-speed', 'edit-say', 'write'],
 };
 const LESSON_IDS = Object.entries(STAGES).flatMap(([lesson, stages]) => stages.map((stage) => `${lesson}-${stage}`));
 const challenge = (id) => findChallenge(id).challenge;
@@ -100,7 +102,7 @@ describe('Ruby course R1 "きょうからプログラマー（Ruby）" (#3045)',
         expect(lesson0.autoAdvanceHints).toBe(true);
         expect(lesson0.challenges.map((c) => c.id)).toEqual(IDS);
         expect(course.lessons).toEqual(lessons);
-        expect(lessons.map((l) => l.id)).toEqual(['ruby1-l1', 'ruby1-l2', 'ruby1-l3']);
+        expect(lessons.map((l) => l.id)).toEqual(['ruby1-l1', 'ruby1-l2', 'ruby1-l3', 'ruby1-l4']);
         // 各レッスンは 読む → 書きかえる ×2 → 書く（小学生向けなので発展）
         lessons.forEach((lesson, i) => {
             expect(lessonNumberOf(course, lesson)).toBe(i + 1);
@@ -109,7 +111,7 @@ describe('Ruby course R1 "きょうからプログラマー（Ruby）" (#3045)',
             // レッスンの ✓ は必須の 3 つ
             expect(lesson.checkCount).toBe(3);
         });
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 12 });
+        expect(courseSize(course)).toEqual({ lessonCount: 4, challengeCount: 16 });
     });
 
     test('has the name, the description and the lesson name in en / ja / ja-Hira, and ja-Hira has no kanji', () => {
@@ -138,7 +140,7 @@ describe('Ruby course R1 "きょうからプログラマー（Ruby）" (#3045)',
                 expect(ids).toContain(m.id),
             );
         });
-        ['ruby1-l1', 'ruby1-l2', 'ruby1-l3'].forEach((id) => expect(ids).toContain(`gui.lessons.lesson.${id}.name`));
+        Object.keys(STAGES).forEach((id) => expect(ids).toContain(`gui.lessons.lesson.${id}.name`));
     });
 });
 
@@ -233,7 +235,7 @@ describe('lesson 0 "ルビータブをたんけんしよう" (#3045)', () => {
     });
 });
 
-describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3046)', () => {
+describe('lessons 1-4: read, rewrite and write the Ruby of the blocks course (#3046)', () => {
     const lineOf = (code, text) => code.split('\n').findIndex((line) => line.includes(text)) + 1;
 
     test('every challenge has a goal that validates, hints and the answer program in Ruby version 2', () => {
@@ -254,7 +256,7 @@ describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3
     });
 
     test('a reading challenge starts with the answer and asks which line a block is in', () => {
-        ['ruby1-l1-read', 'ruby1-l2-read', 'ruby1-l3-read'].forEach((id) => {
+        ['ruby1-l1-read', 'ruby1-l2-read', 'ruby1-l3-read', 'ruby1-l4-read'].forEach((id) => {
             const c = challenge(id);
             expect(c.setup.code).toEqual(c.code);
             expect(validatePartQuiz(c.partQuiz)).toEqual([]);
@@ -282,7 +284,7 @@ describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3
     });
 
     test('the rewriting challenges start with the program of the lesson and point at what to rewrite', () => {
-        ['l1', 'l2', 'l3'].forEach((lesson) => {
+        ['l1', 'l2', 'l3', 'l4'].forEach((lesson) => {
             const read = challenge(`ruby1-${lesson}-read`);
             STAGES[`ruby1-${lesson}`]
                 .filter((stage) => stage.startsWith('edit-'))
@@ -371,8 +373,66 @@ describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3
         expect(evaluate('ruby1-l3-write', { edited: true, after: [[FLAG, ops.slice(0, 1)]] })).toBe(false);
     });
 
+    describe('lesson 4 "おいかけっこ": the Ruby of "おいかけよう" and "つかまえよう" of the blocks course (#3047)', () => {
+        const CAT_CHASE = (towards, steps = 10) => [
+            ['motion_pointtowards', { TOWARDS: towards }],
+            ['motion_movesteps', { STEPS: steps }],
+        ];
+        const TOUCHED = ['sensing_touchingobject', { TOUCHINGOBJECTMENU: 'Mouse1' }];
+
+        test('starts with the cat chasing the mouse, and the mouse following the mouse pointer', () => {
+            ['ruby1-l4-read', 'ruby1-l4-edit-speed', 'ruby1-l4-edit-say'].forEach((id) => {
+                const c = challenge(id);
+                expect(c.setup.spriteCodes).toEqual([
+                    { sprite: 'Mouse1', code: expect.stringContaining('go_to("_mouse_")') },
+                ]);
+                expect(c.spriteCodes).toEqual(c.setup.spriteCodes);
+                expect(localizeCode(c.setup.code, 'ja')).toMatch(/point_towards\("Mouse1"\)/);
+            });
+            const l4 = localizeCode(challenge('ruby1-l4-read').code, 'ja');
+            expect(challenge('ruby1-l4-read').partQuiz.questions.map((q) => q.rubyLine)).toEqual([
+                lineOf(l4, 'point_towards('),
+                lineOf(l4, 'if touching?('),
+                lineOf(l4, 'say('),
+            ]);
+        });
+
+        test('the rewriting challenges point at the line of move and the line of say', () => {
+            const l4 = localizeCode(challenge('ruby1-l4-read').code, 'ja');
+            expect(challenge('ruby1-l4-edit-speed').steps[0].focus.line).toBe(lineOf(l4, 'move('));
+            expect(challenge('ruby1-l4-edit-say').steps[0].focus.line).toBe(lineOf(l4, 'say('));
+        });
+
+        test('4-2 rewrites the steps of move to change the speed of the cat', () => {
+            const run = (steps) => [[FLAG, CAT_CHASE('Mouse1', steps)]];
+            expect(evaluate('ruby1-l4-edit-speed', { edited: true, after: run(5) })).toBe(true);
+            expect(evaluate('ruby1-l4-edit-speed', { edited: true, after: run(10) })).toBe(false);
+            expect(evaluate('ruby1-l4-edit-speed', { after: run(5) })).toBe(false);
+        });
+
+        test('4-3 rewrites the words said when the cat touches the mouse', () => {
+            const run = (text) => [[FLAG, [...CAT_CHASE('Mouse1'), TOUCHED, ['looks_say', { MESSAGE: text }]]]];
+            expect(evaluate('ruby1-l4-edit-say', { edited: true, after: run('やったね！') })).toBe(true);
+            expect(evaluate('ruby1-l4-edit-say', { edited: true, after: run('つかまえた！') })).toBe(false);
+            expect(evaluate('ruby1-l4-edit-say', { edited: true, after: run('Caught you!') })).toBe(false);
+            expect(evaluate('ruby1-l4-edit-say', { after: run('やったね！') })).toBe(false);
+        });
+
+        test('4-4 writes the chase of the mouse pointer from a blank Ruby tab (advanced)', () => {
+            const c = challenge('ruby1-l4-write');
+            expect(c.setup).toBeNull();
+            expect(c.allowedBlocks).toEqual(
+                expect.objectContaining({ motion: ['motion_pointtowards', 'motion_movesteps'] }),
+            );
+            const run = (towards) => [[FLAG, [['control_forever'], ...CAT_CHASE(towards)]]];
+            expect(evaluate('ruby1-l4-write', { edited: true, after: run('_mouse_') })).toBe(true);
+            expect(evaluate('ruby1-l4-write', { after: run('_mouse_') })).toBe(false);
+            expect(evaluate('ruby1-l4-write', { edited: true, after: [[FLAG, [MOVE]]] })).toBe(false);
+        });
+    });
+
     test('the writing challenges give the hints in 3 steps: the blocks, the Ruby with blanks, then run', () => {
-        ['ruby1-l1-write', 'ruby1-l2-write', 'ruby1-l3-write'].forEach((id) => {
+        ['ruby1-l1-write', 'ruby1-l2-write', 'ruby1-l3-write', 'ruby1-l4-write'].forEach((id) => {
             const c = challenge(id);
             expect(c.steps).toHaveLength(3);
             expect(c.steps[0]).toEqual(expect.objectContaining({ blocks: c.code, ruby: null }));

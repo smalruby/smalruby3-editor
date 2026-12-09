@@ -1003,11 +1003,11 @@ const catchCode = (make) =>
     Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
 const CATCH_CAT_LOOP = (said) =>
     `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n    say("${said}")\n  end\nend\n`;
-const CATCH_CODE = catchCode(
-    (said) =>
-        `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
-        `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`,
-);
+// ネコのプログラム（旗で、ずっとネズミへ向けて動き、ふれたら言う）。Ruby のコース R1 のレッスン 4 も同じものを使う
+const catchCatCode = (said) =>
+    `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
+    `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`;
+const CATCH_CODE = catchCode(catchCatCode);
 
 const blocksLesson2 = defineLesson({
     id: 'blocks-l2',
@@ -5856,6 +5856,8 @@ const R1_WORDS = {
         hey: 'やあ！',
         tickles: 'くすぐったい！',
         food: 'すきなたべものは？',
+        caught: 'つかまえた！',
+        yay: 'やったね！',
     },
     en: {
         hello: 'Hello!',
@@ -5866,6 +5868,8 @@ const R1_WORDS = {
         hey: 'Hey!',
         tickles: 'That tickles!',
         food: 'What food do you like?',
+        caught: 'Caught you!',
+        yay: 'Yay!',
     },
 };
 const r1Code = (make) => ({ ja: make(R1_WORDS.ja), 'ja-Hira': make(R1_WORDS.ja), en: make(R1_WORDS.en) });
@@ -6254,6 +6258,126 @@ const rubyLesson3 = defineLesson({
     ],
 });
 
+// レッスン 4「おいかけっこ」（#3047）: ブロックのコースの「おいかけよう」「つかまえよう」（#2805・書籍の第 1 章の「ネコが
+// マウスを追いかけ、つかまえる」）の Ruby。読む・書きかえる段は「つかまえよう」の答え（ネコがネズミを追いかけ、ふれたら言う。
+// ネズミはマウスのポインターへ行く）で始め、書く段は「おいかけよう」（ネコがマウスのポインターを追いかける）を白紙から書く。
+// ネズミのプログラムは spriteCodes で入れる（いなければライブラリから足す）。ルビータブに出るのはネコのプログラム
+// （ブロックのコースの「つかまえよう」と同じ catchCatCode）
+const R1_L4_CODE = r1Code((w) => catchCatCode(w.caught));
+const R1_L4_MOUSE = [{ sprite: CATCH_MOUSE, code: CATCH_MOUSE_CODE }];
+const R1_L4_SETUP = { code: R1_L4_CODE, spriteCodes: R1_L4_MOUSE };
+// 書きかえる段の判定のきっかけ: 旗で、ネコがネズミ（マウスのポインターではない）へ向いた
+const R1_L4_POINT_MOUSE = { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } };
+const rubyLesson4 = defineLesson({
+    id: 'ruby1-l4',
+    challenges: [
+        {
+            id: 'ruby1-l4-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-read', 'task'),
+            setup: R1_L4_SETUP,
+            partQuiz: r1LineQuiz('ruby1-l4-read', [3, 5, 6]),
+            steps: withTitles('ruby1-l4-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L4_CODE, ruby: R1_L4_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l4-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L4_CODE,
+            spriteCodes: R1_L4_MOUSE,
+        },
+        {
+            id: 'ruby1-l4-edit-speed',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-edit-speed', 'task'),
+            setup: R1_L4_SETUP,
+            steps: withTitles('ruby1-l4-edit-speed', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R1_L4_CODE,
+                    ruby: R1_L4_CODE,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l4-edit-speed', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [R1_L4_POINT_MOUSE, { opcode: 'motion_movesteps', args: { STEPS: { ne: 10 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code((w) => catchCatCode(w.caught).replace('move(10)', 'move(5)')),
+            spriteCodes: R1_L4_MOUSE,
+        },
+        {
+            id: 'ruby1-l4-edit-say',
+            // 答えはブロックのコースの「つかまえよう」と同じ形（動きと制御が 3 つずつ）なので、色も同じ動き
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-edit-say', 'task'),
+            setup: R1_L4_SETUP,
+            steps: withTitles('ruby1-l4-edit-say', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(6),
+                    blocks: R1_L4_CODE,
+                    ruby: R1_L4_CODE,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l4-edit-say', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [
+                        R1_L4_POINT_MOUSE,
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+                        { opcode: 'looks_say', args: { MESSAGE: r1Changed('caught') } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code((w) => catchCatCode(w.yay)),
+            spriteCodes: R1_L4_MOUSE,
+        },
+        {
+            id: 'ruby1-l4-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: ['control_forever'],
+                motion: ['motion_pointtowards', 'motion_movesteps'],
+            },
+            steps: withTitles('ruby1-l4-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: CHASE_CODE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  ＿＿ do\n    point_towards("_mouse_")\n    move(＿＿)\n  end\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l4-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: CHASE_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -6361,8 +6485,9 @@ export const COURSES = [
         audience: { grades: [5, 9], subject: SUBJECTS.GENERAL },
         // 小学生向けなので、Ruby の各行の上に日本語の読みを出すふりがなモードを既定にする（#2806 の人間の答え・furigana）
         setup: { rubyMode: 'furigana' },
-        // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜3 は「読む → 書きかえる → 書く（発展）」の段（#3046）
-        lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3],
+        // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜4 は「読む → 書きかえる → 書く（発展）」の段（#3046）。
+        // レッスン 4 はブロックのコースの「おいかけっこ」（#3047）
+        lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3, rubyLesson4],
     }),
 ];
 
