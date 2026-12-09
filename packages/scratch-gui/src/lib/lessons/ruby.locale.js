@@ -169,6 +169,52 @@ export const ja = {
     [`${C}ruby1-l3-write.step3`]: 'ツールバーの ▶ か緑の旗を押して、名前を答えよう。',
     [`${C}ruby1-l3-write.debug1`]: '変数の名前の前に $ が付いているか見よう。',
     [`${C}ruby1-l3-write.debug2`]: '赤い波線が出たら、そこを書き直そう。',
+
+    'gui.lessons.lesson.ruby1-l4.name': 'おいかけっこ',
+
+    [`${C}ruby1-l4-read.name`]: 'Rubyを読もう（おいかけっこ）',
+    [`${C}ruby1-l4-read.task`]:
+        'ネコがネズミを追いかけて、つかまえたら言うプログラムが、Rubyの文で入っているよ（ネズミはマウスのポインターへ行くよ）。\nヒントのブロックと見比べて、問いの命令が何行目かを、エディタの行を押して答えよう',
+    [`${C}ruby1-l4-read.step1`]:
+        'ブロックとRubyを見比べよう。「ずっと」は loop do、「もし〜なら」は if、「〜にふれた」は touching? だよ。( ) の中の "Mouse1" が ▼ でえらんだネズミだよ。',
+    [`${C}ruby1-l4-read.step2`]:
+        '答えるときは、エディタの行を押そう。行の左の数（行番号）が何行目かだよ。まちがえたら、正しい行が光るよ。',
+    [`${C}ruby1-l4-read.step3`]:
+        '答えたら、緑の旗を押して、マウスのポインターを動かそう。ネコがネズミを追いかけるよ。',
+    [`${C}ruby1-l4-read.debug1`]:
+        'ルビータブに出るのは、えらんでいるネコのプログラムだよ。ネズミのプログラムは、ネズミをえらぶと見えるよ。',
+    [`${C}ruby1-l4-read.quiz1`]: 'Mouse1 へ向ける',
+    [`${C}ruby1-l4-read.quiz2`]: 'もし Mouse1 にふれたなら',
+    [`${C}ruby1-l4-read.quiz3`]: '「つかまえた！」と言う',
+
+    [`${C}ruby1-l4-edit-speed.name`]: '追いかける速さを書きかえよう',
+    [`${C}ruby1-l4-edit-speed.task`]: 'move(10)の 10 を 5 に書きかえて、緑の旗でネコの追いかける速さが変わるか見よう',
+    [`${C}ruby1-l4-edit-speed.step1`]:
+        '「move(10)」は「10 歩動かす」。ずっとくり返すので、( ) の中の数が大きいほど速く追いかけるよ。10 を 5 に書きかえよう。',
+    [`${C}ruby1-l4-edit-speed.step2`]:
+        '緑の旗を押して、マウスのポインターを動かそう。ネコがゆっくりになったか見よう。',
+    [`${C}ruby1-l4-edit-speed.debug1`]: '「( )」は消さずに、中の数だけを書きかえよう。',
+    [`${C}ruby1-l4-edit-speed.debug2`]: '速くしたいときは、10 より大きい数にしてもいいよ。',
+
+    [`${C}ruby1-l4-edit-say.name`]: 'つかまえたときの言葉を書きかえよう',
+    [`${C}ruby1-l4-edit-say.task`]:
+        'say("つかまえた！")の「つかまえた！」を、自分の言葉に書きかえて、緑の旗でネズミをつかまえよう',
+    [`${C}ruby1-l4-edit-say.step1`]:
+        'if touching?("Mouse1") の下の行が、ネズミにふれたときに言う言葉だよ。「"」は消さずに、中の文字だけを書きかえよう。',
+    [`${C}ruby1-l4-edit-say.step2`]:
+        '緑の旗を押して、マウスのポインターをネコに近づけよう。ネズミがつかまると言うよ。',
+    [`${C}ruby1-l4-edit-say.debug1`]: '「"」が 2 つそろっているか見よう。',
+    [`${C}ruby1-l4-edit-say.debug2`]: 'ネズミがにげつづけると言わないよ。マウスのポインターを止めて、ネコを待とう。',
+
+    [`${C}ruby1-l4-write.name`]: '追いかけるプログラムを書こう',
+    [`${C}ruby1-l4-write.task`]:
+        '白紙のルビータブに、「旗が押されたとき・ずっと・マウスのポインターへ向ける・10 歩動かす」のプログラムを書いて、緑の旗で動かそう',
+    [`${C}ruby1-l4-write.step1`]: 'このブロックを、Rubyで書こう。ツールバーの「命令一覧」から入れてもよいよ。',
+    [`${C}ruby1-l4-write.step2`]:
+        '「＿＿」のところをうめよう。「ずっと」は loop、マウスのポインターは "_mouse_" と書くよ。中の行は 1 段下げよう。',
+    [`${C}ruby1-l4-write.step3`]: 'ツールバーの ▶ か緑の旗を押して、マウスのポインターを動かそう。',
+    [`${C}ruby1-l4-write.debug1`]: 'ネコが 1 回しか向かないときは、point_towards と move を loop do の中に入れよう。',
+    [`${C}ruby1-l4-write.debug2`]: 'do と end が 2 組そろっているか見よう。赤い波線が出たら、そこを書き直そう。',
 };
 
 export const jaHira = {
@@ -347,6 +393,57 @@ export const jaHira = {
     [`${C}ruby1-l3-write.step3`]: 'ツールバーの ▶ か みどりのはたを おして、なまえを こたえよう。',
     [`${C}ruby1-l3-write.debug1`]: 'へんすうの なまえの まえに $ が ついているか みよう。',
     [`${C}ruby1-l3-write.debug2`]: 'あかい なみせんが でたら、そこを かきなおそう。',
+
+    'gui.lessons.lesson.ruby1-l4.name': 'おいかけっこ',
+
+    [`${C}ruby1-l4-read.name`]: 'Ruby を よもう（おいかけっこ）',
+    [`${C}ruby1-l4-read.task`]:
+        'ネコが ネズミを おいかけて、つかまえたら いう プログラムが、Ruby の ぶんで はいっているよ（ネズミは マウスのポインターへ いくよ）。\nヒントの ブロックと みくらべて、といの めいれいが なんぎょうめかを、エディタの ぎょうを おして こたえよう',
+    [`${C}ruby1-l4-read.step1`]:
+        'ブロックと Ruby を みくらべよう。「ずっと」は loop do、「もし〜なら」は if、「〜に ふれた」は touching? だよ。( ) の なかの "Mouse1" が ▼ で えらんだ ネズミだよ。',
+    [`${C}ruby1-l4-read.step2`]:
+        'こたえる ときは、エディタの ぎょうを おそう。ぎょうの ひだりの かず（ぎょうばんごう）が なんぎょうめかだよ。まちがえたら、ただしい ぎょうが ひかるよ。',
+    [`${C}ruby1-l4-read.step3`]:
+        'こたえたら、みどりのはたを おして、マウスのポインターを うごかそう。ネコが ネズミを おいかけるよ。',
+    [`${C}ruby1-l4-read.debug1`]:
+        'ルビータブに でるのは、えらんでいる ネコの プログラムだよ。ネズミの プログラムは、ネズミを えらぶと みえるよ。',
+    [`${C}ruby1-l4-read.quiz1`]: 'Mouse1 へ むける',
+    [`${C}ruby1-l4-read.quiz2`]: 'もし Mouse1 に ふれたなら',
+    [`${C}ruby1-l4-read.quiz3`]: '「つかまえた！」と いう',
+
+    [`${C}ruby1-l4-edit-speed.name`]: 'おいかける はやさを かきかえよう',
+    [`${C}ruby1-l4-edit-speed.task`]:
+        'move(10) の 10 を 5 に かきかえて、みどりのはたで ネコの おいかける はやさが かわるか みよう',
+    [`${C}ruby1-l4-edit-speed.step1`]:
+        '「move(10)」は「10 ほ うごかす」。ずっと くりかえすので、( ) の なかの かずが おおきいほど はやく おいかけるよ。10 を 5 に かきかえよう。',
+    [`${C}ruby1-l4-edit-speed.step2`]:
+        'みどりのはたを おして、マウスのポインターを うごかそう。ネコが ゆっくりに なったか みよう。',
+    [`${C}ruby1-l4-edit-speed.debug1`]: '「( )」は けさずに、なかの かずだけを かきかえよう。',
+    [`${C}ruby1-l4-edit-speed.debug2`]: 'はやく したい ときは、10 より おおきい かずに しても いいよ。',
+
+    [`${C}ruby1-l4-edit-say.name`]: 'つかまえた ときの ことばを かきかえよう',
+    [`${C}ruby1-l4-edit-say.task`]:
+        'say("つかまえた！") の「つかまえた！」を、じぶんの ことばに かきかえて、みどりのはたで ネズミを つかまえよう',
+    [`${C}ruby1-l4-edit-say.step1`]:
+        'if touching?("Mouse1") の したの ぎょうが、ネズミに ふれた ときに いう ことばだよ。「"」は けさずに、なかの もじだけを かきかえよう。',
+    [`${C}ruby1-l4-edit-say.step2`]:
+        'みどりのはたを おして、マウスのポインターを ネコに ちかづけよう。ネズミが つかまると いうよ。',
+    [`${C}ruby1-l4-edit-say.debug1`]: '「"」が 2 つ そろっているか みよう。',
+    [`${C}ruby1-l4-edit-say.debug2`]:
+        'ネズミが にげつづけると いわないよ。マウスのポインターを とめて、ネコを まとう。',
+
+    [`${C}ruby1-l4-write.name`]: 'おいかける プログラムを かこう',
+    [`${C}ruby1-l4-write.task`]:
+        'はくしの ルビータブに、「はたが おされたとき・ずっと・マウスのポインターへ むける・10 ほ うごかす」の プログラムを かいて、みどりのはたで うごかそう',
+    [`${C}ruby1-l4-write.step1`]:
+        'この ブロックを、Ruby で かこう。ツールバーの「めいれいいちらん」から いれても よいよ。',
+    [`${C}ruby1-l4-write.step2`]:
+        '「＿＿」の ところを うめよう。「ずっと」は loop、マウスのポインターは "_mouse_" と かくよ。なかの ぎょうは 1 だん さげよう。',
+    [`${C}ruby1-l4-write.step3`]: 'ツールバーの ▶ か みどりのはたを おして、マウスのポインターを うごかそう。',
+    [`${C}ruby1-l4-write.debug1`]:
+        'ネコが 1 かいしか むかない ときは、point_towards と move を loop do の なかに いれよう。',
+    [`${C}ruby1-l4-write.debug2`]:
+        'do と end が 2 くみ そろっているか みよう。あかい なみせんが でたら、そこを かきなおそう。',
 };
 
 export const en = {
@@ -520,4 +617,53 @@ export const en = {
     [`${C}ruby1-l3-write.step3`]: 'Click ▶ of the toolbar or the green flag, and answer your name.',
     [`${C}ruby1-l3-write.debug1`]: 'Check that the name of the variable starts with $.',
     [`${C}ruby1-l3-write.debug2`]: 'If a red wavy line shows, fix that part.',
+
+    'gui.lessons.lesson.ruby1-l4.name': 'Tag',
+
+    [`${C}ruby1-l4-read.name`]: 'Read Ruby (tag)',
+    [`${C}ruby1-l4-read.task`]:
+        'The program in Ruby makes the cat chase the mouse and say something when it catches it (the mouse goes to the mouse pointer).\nCompare it with the blocks of the hint, and answer which line each command is in by clicking the line in the editor',
+    [`${C}ruby1-l4-read.step1`]:
+        'Compare the blocks and Ruby. "forever" is loop do, "if" is if, and "touching" is touching?. "Mouse1" in ( ) is the mouse you chose with ▼.',
+    [`${C}ruby1-l4-read.step2`]:
+        'To answer, click the line in the editor. The number at the left (the line number) tells which line it is. If you are wrong, the right line glows.',
+    [`${C}ruby1-l4-read.step3`]:
+        'After you answer, click the green flag and move the mouse pointer. The cat chases the mouse.',
+    [`${C}ruby1-l4-read.debug1`]:
+        "The Ruby tab shows the program of the cat you chose. Choose the mouse to see the mouse's program.",
+    [`${C}ruby1-l4-read.quiz1`]: 'point towards (Mouse1)',
+    [`${C}ruby1-l4-read.quiz2`]: 'if touching (Mouse1)',
+    [`${C}ruby1-l4-read.quiz3`]: 'say (Caught you!)',
+
+    [`${C}ruby1-l4-edit-speed.name`]: 'Change how fast the cat chases',
+    [`${C}ruby1-l4-edit-speed.task`]:
+        'Change 10 of move(10) to 5, and see with the green flag if the cat chases at another speed',
+    [`${C}ruby1-l4-edit-speed.step1`]:
+        '"move(10)" is "move (10) steps". It repeats forever, so the bigger the number in ( ), the faster it chases. Change 10 to 5.',
+    [`${C}ruby1-l4-edit-speed.step2`]: 'Click the green flag and move the mouse pointer. See if the cat goes slower.',
+    [`${C}ruby1-l4-edit-speed.debug1`]: 'Keep "( )" and change the number in it only.',
+    [`${C}ruby1-l4-edit-speed.debug2`]: 'To make it faster, you can use a number bigger than 10.',
+
+    [`${C}ruby1-l4-edit-say.name`]: 'Change the words when the cat catches',
+    [`${C}ruby1-l4-edit-say.task`]:
+        'Change "Caught you!" of say("Caught you!") to your own words, and catch the mouse with the green flag',
+    [`${C}ruby1-l4-edit-say.step1`]:
+        'The line under if touching?("Mouse1") has the words said when the cat touches the mouse. Keep the " and change the words in them only.',
+    [`${C}ruby1-l4-edit-say.step2`]:
+        'Click the green flag and move the mouse pointer near the cat. The cat says it when it catches the mouse.',
+    [`${C}ruby1-l4-edit-say.debug1`]: 'Check that you have two ".',
+    [`${C}ruby1-l4-edit-say.debug2`]:
+        'The cat does not say it while the mouse keeps running away. Stop the mouse pointer and wait for the cat.',
+
+    [`${C}ruby1-l4-write.name`]: 'Write a program to chase',
+    [`${C}ruby1-l4-write.task`]:
+        'In the blank Ruby tab, write "when green flag clicked, forever, point towards the mouse pointer, move 10 steps", and run it with the green flag',
+    [`${C}ruby1-l4-write.step1`]:
+        'Write these blocks in Ruby. You can also put commands from the "Command list" of the toolbar.',
+    [`${C}ruby1-l4-write.step2`]:
+        'Fill in the "＿＿". "forever" is loop, and the mouse pointer is "_mouse_". Indent the lines inside.',
+    [`${C}ruby1-l4-write.step3`]: 'Click ▶ of the toolbar or the green flag, and move the mouse pointer.',
+    [`${C}ruby1-l4-write.debug1`]: 'If the cat turns only once, put point_towards and move inside loop do.',
+    [`${C}ruby1-l4-write.debug2`]:
+        'Check that you have two pairs of do and end. If a red wavy line shows, fix that part.',
 };
