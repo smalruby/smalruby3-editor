@@ -6791,7 +6791,8 @@ const ruby3Lesson1 = defineLesson({
         // 聞き、「ちゅうごく」でない答えに「せいかい」と言ったこと（== の右を書きかえた）
         {
             id: 'ruby3-l1-edit-question',
-            card: { category: CATEGORIES.SENSING, main: CATEGORIES.OPERATORS },
+            // 見た目 2・調べる 2 で同数なので、メインは書きかえる問い（ask）の調べる
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
             task: challengeMessage('ruby3-l1-edit-question', 'task'),
             setup: { code: R3_L1_CODE },
             steps: withTitles('ruby3-l1-edit-question', [
@@ -6819,7 +6820,8 @@ const ruby3Lesson1 = defineLesson({
         // 1-3 ほめる言葉を変えよう: 「せいかい！」を書きかえる。判定は、正しい答えのときに「せいかい！」でない言葉を言ったこと
         {
             id: 'ruby3-l1-edit-say',
-            card: { category: CATEGORIES.SENSING, main: CATEGORIES.LOOKS },
+            // 見た目 2・調べる 2 で同数なので、書きかえる言葉（say）の見た目の色
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
             task: challengeMessage('ruby3-l1-edit-say', 'task'),
             setup: { code: R3_L1_CODE },
             steps: withTitles('ruby3-l1-edit-say', [
@@ -6913,7 +6915,8 @@ const ruby3Lesson2 = defineLesson({
             setup: { code: R3_L2_CODE },
             steps: withTitles('ruby3-l2-edit-add', [
                 { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5), blocks: R3_L2_ADDED, ruby: R3_L2_ADDED },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(9) },
+                // 「〜の下に」と置く場所を言う段には、つないだ絵を出す（hint-pictures のテスト）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(9), blocks: R3_L2_ADDED },
                 { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(11) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
