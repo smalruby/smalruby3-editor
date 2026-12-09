@@ -6706,11 +6706,9 @@ const ruby2Lesson3 = defineLesson({
 // Ruby の名前を日本語で打たなくてよい）。判定はブロックのコースと同じく言った文字・答え・リストの中身で見て、
 // 「ルビータブで書きかえて動かした」を足す。Ruby の文の形は見ない
 const R3_NAMES = {
-    score: '$score',
     number: '$number',
     prefectures: '$prefectures',
     regions: '$regions',
-    weak: '$review',
 };
 // 書きかえる段・書く段の答えのプログラムの文字（locale ごと）
 const R3_WORDS = {
@@ -6759,8 +6757,8 @@ const R3_ANY_ANSWER = /\S/;
 const R3_NOT_CORRECT_TEXT = new RegExp(`^(?![\\s\\S]*(${REGION_CORRECT_TEXT.source}))\\S`, 'i');
 // 書きかえる前の問い（鳥取県）ではない問い
 const R3_NOT_TOTTORI = /^(?![\s\S]*(鳥取|とっとり|tottori))\S/i;
-// 書きかえる前の「せいかい！」のままではない、空でない文字
-const R3_NOT_CORRECT_WORD = /^(?!(せいかい！|Correct!)$)\S/;
+// 書きかえる前の「せいかい！」のままではない、空でない文字（前後の空白だけを足したものは書きかえていない）
+const R3_NOT_CORRECT_WORD = /^(?!\s*(せいかい！|Correct!)\s*$)\s*\S/;
 // はじめのリストに無い地方（中国・東北・四国のどれでもない）の答え
 const R3_NEW_REGION =
     /^(?!\s*(中国|ちゅうごく|chugoku|東北|とうほく|tohoku|四国|しこく|shikoku)(地方|ちほう)?\s*$)\s*\S/i;

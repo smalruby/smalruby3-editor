@@ -231,6 +231,9 @@ describe('the rewriting challenges', () => {
         expect(evaluate(id, [askRun('鳥取県は何地方？', 'ちゅうごく', 'やったね！ せいかい！')])).toBe(true);
         expect(evaluate(id, [askRun('鳥取県は何地方？', 'ちゅうごく', 'すごい！')])).toBe(true);
         expect(evaluate(id, [askRun('鳥取県は何地方？', 'ちゅうごく', 'せいかい！')])).toBe(false);
+        // 空白を足しただけ
+        expect(evaluate(id, [askRun('鳥取県は何地方？', 'ちゅうごく', ' せいかい！ ')])).toBe(false);
+        expect(evaluate(id, [askRun('鳥取県は何地方？', 'ちゅうごく', ' すごい！')])).toBe(true);
         // まちがえたときの言葉を書きかえただけ
         expect(evaluate(id, [askRun('鳥取県は何地方？', 'とうほく', 'ざんねん')])).toBe(false);
         expect(evaluate(id, [askRun('鳥取県は何地方？', 'ちゅうごく', 'すごい！')], { edited: false })).toBe(false);

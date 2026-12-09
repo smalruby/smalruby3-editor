@@ -16,7 +16,7 @@ export const ja = {
     [`${C}ruby3-l1-read.task`]:
         '1 問のちほうクイズのプログラムが、Rubyの文で入っているよ。\nヒントのブロックと見比べて、問いの命令が何行目かを、エディタの行を押して答えよう',
     [`${C}ruby3-l1-read.step1`]:
-        'ブロックとRubyを見比べよう。ask は「聞いて待つ」、answer は「答え」。「==」は「=」と同じで、左と右が同じかをくらべるよ。',
+        'ブロックとRubyを見比べよう。ask は「聞いて待つ」、answer は「答え」。「==」はブロックの「=」と同じで、左と右が同じかをくらべるよ。',
     [`${C}ruby3-l1-read.step2`]: '答えるときは、エディタの行を押そう。',
     [`${C}ruby3-l1-read.step3`]: '答えたら、緑の旗を押して、クイズに答えてみよう。',
     [`${C}ruby3-l1-read.debug1`]: 'まちがえたら、正しい行が光るよ。もう一度答えよう。',
@@ -61,7 +61,7 @@ export const ja = {
     [`${C}ruby3-l2-read.task`]:
         'リスト（配列）に入れた 3 問を、順番に出すプログラムが、Rubyの文で入っているよ。\nヒントのブロックと見比べて、問いの命令が何行目かを、エディタの行を押して答えよう',
     [`${C}ruby3-l2-read.step1`]:
-        'ブロックとRubyを見比べよう。push は「追加する」、clear は「全部削除する」。Rubyのリストは 0 番から数えるので、「番号 番目」を [$number - 1] と書くよ。',
+        'ブロックとRubyを見比べよう。push は「追加する」、clear は「すべてを削除する」。Rubyのリストは 0 番から数えるので、「番号 番目」を [$number - 1] と書くよ。',
     [`${C}ruby3-l2-read.step2`]: '答えるときは、エディタの行を押そう。',
     [`${C}ruby3-l2-read.step3`]: '答えたら、緑の旗を押して、3 問に答えてみよう。',
     [`${C}ruby3-l2-read.debug1`]: 'まちがえたら、正しい行が光るよ。もう一度答えよう。',
@@ -112,7 +112,7 @@ export const jaHira = {
     [`${C}ruby3-l1-read.task`]:
         '1 もんの ちほうクイズの プログラムが、Ruby の ぶんで はいって いるよ。\nヒントの ブロックと みくらべて、といの めいれいが なんぎょうめかを、エディタの ぎょうを おして こたえよう',
     [`${C}ruby3-l1-read.step1`]:
-        'ブロックと Ruby を みくらべよう。ask は「きいて まつ」、answer は「こたえ」。「==」は「=」と おなじで、ひだりと みぎが おなじかを くらべるよ。',
+        'ブロックと Ruby を みくらべよう。ask は「きいて まつ」、answer は「こたえ」。「==」は ブロックの「=」と おなじで、ひだりと みぎが おなじかを くらべるよ。',
     [`${C}ruby3-l1-read.step2`]: 'こたえる ときは、エディタの ぎょうを おそう。',
     [`${C}ruby3-l1-read.step3`]: 'こたえたら、みどりのはたを おして、クイズに こたえて みよう。',
     [`${C}ruby3-l1-read.debug1`]: 'まちがえたら、ただしい ぎょうが ひかるよ。もう いちど こたえよう。',
@@ -161,7 +161,7 @@ export const jaHira = {
     [`${C}ruby3-l2-read.task`]:
         'リスト（はいれつ）に いれた 3 もんを、じゅんばんに だす プログラムが、Ruby の ぶんで はいって いるよ。\nヒントの ブロックと みくらべて、といの めいれいが なんぎょうめかを、エディタの ぎょうを おして こたえよう',
     [`${C}ruby3-l2-read.step1`]:
-        'ブロックと Ruby を みくらべよう。push は「ついかする」、clear は「すべて さくじょする」。Ruby の リストは 0 ばんから かぞえるので、「ばんごう ばんめ」を [$number - 1] と かくよ。',
+        'ブロックと Ruby を みくらべよう。push は「ついかする」、clear は「すべてを さくじょする」。Ruby の リストは 0 ばんから かぞえるので、「ばんごう ばんめ」を [$number - 1] と かくよ。',
     [`${C}ruby3-l2-read.step2`]: 'こたえる ときは、エディタの ぎょうを おそう。',
     [`${C}ruby3-l2-read.step3`]: 'こたえたら、みどりのはたを おして、3 もんに こたえて みよう。',
     [`${C}ruby3-l2-read.debug1`]: 'まちがえたら、ただしい ぎょうが ひかるよ。もう いちど こたえよう。',
@@ -216,7 +216,7 @@ export const en = {
     [`${C}ruby3-l1-read.task`]:
         'A region quiz with one question is in Ruby.\nCompare it with the blocks in the hint, and answer which line each command is in by clicking the line in the editor',
     [`${C}ruby3-l1-read.step1`]:
-        'Compare the blocks and the Ruby. ask is "ask and wait" and answer is "answer". "==" is the same as "=": it checks if the left and the right are the same.',
+        'Compare the blocks and the Ruby. ask is "ask and wait" and answer is "answer". "==" is the same as the "=" block: it checks if the left and the right are the same.',
     [`${C}ruby3-l1-read.step2`]: 'To answer, click the line in the editor.',
     [`${C}ruby3-l1-read.step3`]: 'After answering, click the green flag and answer the quiz.',
     [`${C}ruby3-l1-read.debug1`]: 'If you are wrong, the right line lights up. Answer again.',
