@@ -120,6 +120,14 @@ describe('course "ちほうクイズをつくろう" (#2797)', () => {
         ).toEqual(ids.filter((id) => /^gui\.lessons\.challenge\.region-/.test(id)).sort());
     });
 
+    test('ja-Hira separates the words with spaces like the other new courses', () => {
+        expect(jaHira['gui.lessons.course.chihou-quiz-wo-tsukurou.name']).toBe('ちほうクイズを つくろう');
+        expect(jaHira['gui.lessons.challenge.region-l1-ask.task']).toMatch(/^みどりの はたを おしたら/);
+        expect(jaHira['gui.lessons.course.chihou-quiz-wo-tsukurou.description']).toMatch(/クイズを つくり/);
+        // the answer that the student types stays as it is
+        expect(jaHira['gui.lessons.challenge.region-l1-ask.task']).toMatch(/こたえが「ちゅうごく」なら/);
+    });
+
     test('the code of ja-Hira has no kanji (the program says hiragana only)', () => {
         IDS.map(challenge).forEach((c) => {
             expect(c.code['ja-Hira']).not.toMatch(/\p{Script=Han}/u);
