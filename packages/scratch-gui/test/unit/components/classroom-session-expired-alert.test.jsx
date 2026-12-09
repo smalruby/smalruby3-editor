@@ -8,6 +8,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import AlertComponent from '../../../src/components/alerts/alert.jsx';
 import alerts from '../../../src/lib/alerts/index.jsx';
+import enMessages from '../../../src/locales/en.js';
 import jaHiraMessages from '../../../src/locales/ja-Hira.js';
 import jaMessages from '../../../src/locales/ja.js';
 
@@ -55,7 +56,7 @@ describe('classroom session expired alerts (#3282)', () => {
     });
 
     test('the teacher alert has English wording', () => {
-        renderAlert('classroomTeacherSessionExpired', { locale: 'en', messages: {} });
+        renderAlert('classroomTeacherSessionExpired', { locale: 'en', messages: enMessages });
         expect(screen.getByText('Your login has expired.')).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Log in again' })).toBeTruthy();
     });
