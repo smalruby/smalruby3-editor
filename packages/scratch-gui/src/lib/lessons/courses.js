@@ -5839,6 +5839,413 @@ const rubyLesson0 = defineLesson({
     ],
 });
 
+// レッスン 1〜3（#3046）: ブロックのコース「きょうからプログラマー」の命令を、1 つのレッスンで「読む → 書きかえる → 書く」の
+// 段で Ruby にする。読む: 答えのプログラムが入った状態で始め、「「10 歩動かす」は何行目？」にエディタの行を押して答える
+// （partQuiz の行の問い・動きでは判定できないので問いで「できた」にする）。書きかえる: 同じプログラムの数・文字・▼ に当たる
+// ところを書きかえて動かす（rubyEdited）。書く: 白紙のルビータブで書く。小学生向けのコースなので発展（advanced・#2806 の
+// 人間の答え split）。ヒントは 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、最後の手段は「正解のプログラムを確認する」。
+// 作品の中の文字は locale で変える（ja と ja-Hira は同じひらがなの文字・en は英語）
+const R1_WORDS = {
+    ja: {
+        hello: 'こんにちは！',
+        touched: 'さわった！',
+        notYet: 'まだだよ',
+        ask: 'なにをはなす？',
+        name: 'なまえは？',
+    },
+    en: {
+        hello: 'Hello!',
+        touched: 'Touched!',
+        notYet: 'Not yet',
+        ask: 'What do you say?',
+        name: 'What is your name?',
+    },
+};
+const r1Code = (make) => ({ ja: make(R1_WORDS.ja), 'ja-Hira': make(R1_WORDS.ja), en: make(R1_WORDS.en) });
+// 決まった文字（どの locale のものも）のままではない、空でない文字（「書きかえて動かした」の判定）
+const r1Changed = (...keys) => {
+    const words = keys.flatMap((key) => [R1_WORDS.ja[key], R1_WORDS.en[key]]);
+    return new RegExp(`^(?!(${words.map((w) => w.replace(/[?!]/g, '\\$&')).join('|')})$)\\S`);
+};
+// 行を聞く問い（行の番号と、聞くブロックの名前 `quiz1`〜）
+const r1LineQuiz = (challengeId, lines) => ({
+    questions: lines.map((line, i) => ({ rubyLine: line, name: challengeMessage(challengeId, `quiz${i + 1}`) })),
+});
+// レッスンのプログラムの 1 つのスクリプト（書きかえる段のヒントの絵。帽子のブロックから描く）
+const R1_L1_CLICK = r1Code((w) => `when_clicked do\n  say("${w.hello}", 2)\nend\n`);
+const R1_L2_FLAG = 'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n';
+const R1_L2_CLICK = r1Code(
+    (w) =>
+        `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.touched}")\n    else\n` +
+        `      say("${w.notYet}")\n    end\n  end\nend\n`,
+);
+const R1_L3_CLICK = r1Code(
+    (w) => `when_clicked do\n  ask("${w.ask}")\n  $talk.push(answer)\n  $count += 1\n  broadcast("message1")\nend\n`,
+);
+const R1_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+
+// レッスン 1「キーとクリックで動かそう」: when_key_pressed・when_clicked・move・say（と、書く段の when_flag_clicked）
+const R1_L1_CODE = r1Code(
+    (w) => `when_key_pressed("right arrow") do\n  move(10)\nend\n\nwhen_clicked do\n  say("${w.hello}", 2)\nend\n`,
+);
+const R1_L1_WRITE = r1Code((w) => `when_flag_clicked do\n  move(10)\n  say("${w.hello}", 2)\nend\n`);
+const rubyLesson1 = defineLesson({
+    id: 'ruby1-l1',
+    challenges: [
+        {
+            id: 'ruby1-l1-read',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('ruby1-l1-read', 'task'),
+            setup: { code: R1_L1_CODE },
+            partQuiz: r1LineQuiz('ruby1-l1-read', [2, 5, 6]),
+            steps: withTitles('ruby1-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L1_CODE, ruby: R1_L1_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(2) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L1_CODE,
+        },
+        {
+            id: 'ruby1-l1-edit-say',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('ruby1-l1-edit-say', 'task'),
+            setup: { code: R1_L1_CODE },
+            steps: withTitles('ruby1-l1-edit-say', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(6),
+                    blocks: R1_L1_CLICK,
+                    ruby: R1_L1_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l1-edit-say', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: 'looks_sayforsecs', args: { MESSAGE: r1Changed('hello') } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                () =>
+                    'when_key_pressed("right arrow") do\n  move(10)\nend\n\nwhen_clicked do\n  say("やあ！", 2)\nend\n',
+            ),
+        },
+        {
+            id: 'ruby1-l1-edit-key',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('ruby1-l1-edit-key', 'task'),
+            setup: { code: R1_L1_CODE },
+            steps: withTitles('ruby1-l1-edit-key', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(1),
+                    // 書きかえたあとの形（スペースキー）を描く
+                    blocks: 'when_key_pressed("space") do\n  move(10)\nend\n',
+                    ruby: 'when_key_pressed("space") do\n  move(10)\nend\n',
+                },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l1-edit-key', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', fields: { KEY_OPTION: { ne: 'right arrow' } } },
+                    blocks: ['motion_movesteps'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    `when_key_pressed("space") do\n  move(10)\nend\n\nwhen_clicked do\n  say("${w.hello}", 2)\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('ruby1-l1-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                motion: ['motion_movesteps'],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('ruby1-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L1_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  move(＿＿)\n  say("＿＿", 2)\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['motion_movesteps', { opcode: ['looks_sayforsecs', 'looks_say'] }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「くり返しと、もし」: N.times・loop・if / else・touching?
+const R1_L2_CODE = r1Code(
+    (w) =>
+        'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n\n' +
+        `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.touched}")\n    else\n` +
+        `      say("${w.notYet}")\n    end\n  end\nend\n`,
+);
+const R1_L2_WRITE = 'when_flag_clicked do\n  10.times do\n    move(10)\n    turn_right(36)\n  end\nend\n';
+const rubyLesson2 = defineLesson({
+    id: 'ruby1-l2',
+    challenges: [
+        {
+            id: 'ruby1-l2-read',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby1-l2-read', 'task'),
+            setup: { code: R1_L2_CODE },
+            partQuiz: r1LineQuiz('ruby1-l2-read', [2, 9, 12]),
+            steps: withTitles('ruby1-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L2_CODE, ruby: R1_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L2_CODE,
+        },
+        {
+            id: 'ruby1-l2-edit-times',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l2-edit-times', 'task'),
+            setup: { code: R1_L2_CODE },
+            steps: withTitles('ruby1-l2-edit-times', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(2),
+                    blocks: R1_L2_FLAG,
+                    ruby: R1_L2_FLAG,
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(4) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l2-edit-times', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['control_repeat', { opcode: 'motion_turnright', args: { DEGREES: { ne: 90 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  3.times do\n    move(100)\n    turn_right(120)\n  end\nend\n\n' +
+                    `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.touched}")\n    else\n` +
+                    `      say("${w.notYet}")\n    end\n  end\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l2-edit-if',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby1-l2-edit-if', 'task'),
+            setup: { code: R1_L2_CODE },
+            steps: withTitles('ruby1-l2-edit-if', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(11),
+                    blocks: R1_L2_CLICK,
+                    ruby: R1_L2_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l2-edit-if', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [
+                        'sensing_touchingobject',
+                        {
+                            opcode: 'looks_say',
+                            args: { MESSAGE: r1Changed('touched', 'notYet') },
+                        },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n\n' +
+                    'when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n    else\n' +
+                    `      say("${w.notYet}")\n    end\n  end\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby1-l2-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                motion: ['motion_movesteps', 'motion_turnright'],
+                control: ['control_repeat'],
+            },
+            steps: withTitles('ruby1-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  ＿＿.times do\n    move(10)\n    turn_right(＿＿)\n  end\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l2-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['control_repeat', 'motion_movesteps', 'motion_turnright'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_L2_WRITE,
+        },
+    ],
+});
+
+// レッスン 3「聞いて、覚えて、合図しよう」: ask / answer・$変数・リスト・broadcast / when_receive。変数とリストは
+// 「すべてのスプライト用」（`$`）。名前は locale で変えない（Ruby の名前は英字で書く・命令一覧の `$score`・`$list` と同じ）
+const R1_L3_CODE = r1Code(
+    (w) =>
+        'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
+        `when_clicked do\n  ask("${w.ask}")\n  $talk.push(answer)\n  $count += 1\n  broadcast("message1")\nend\n\n` +
+        'when_receive("message1") do\n  say(answer, 2)\nend\n',
+);
+const R1_L3_WRITE = r1Code(
+    (w) => `when_flag_clicked do\n  ask("${w.name}")\n  $name = answer\n  say($name, 2)\nend\n`,
+);
+const rubyLesson3 = defineLesson({
+    id: 'ruby1-l3',
+    challenges: [
+        {
+            id: 'ruby1-l3-read',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby1-l3-read', 'task'),
+            setup: { code: R1_L3_CODE },
+            partQuiz: r1LineQuiz('ruby1-l3-read', [7, 8, 13]),
+            steps: withTitles('ruby1-l3-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L3_CODE, ruby: R1_L3_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(10) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l3-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L3_CODE,
+        },
+        {
+            id: 'ruby1-l3-edit-ask',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby1-l3-edit-ask', 'task'),
+            setup: { code: R1_L3_CODE },
+            steps: withTitles('ruby1-l3-edit-ask', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(7),
+                    blocks: R1_L3_CLICK,
+                    ruby: R1_L3_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l3-edit-ask', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: 'sensing_askandwait', args: { QUESTION: r1Changed('ask') } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                () =>
+                    'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
+                    'when_clicked do\n  ask("すきなたべものは？")\n  $talk.push(answer)\n  $count += 1\n' +
+                    '  broadcast("message1")\nend\n\nwhen_receive("message1") do\n  say(answer, 2)\nend\n',
+            ),
+        },
+        {
+            id: 'ruby1-l3-edit-count',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby1-l3-edit-count', 'task'),
+            setup: { code: R1_L3_CODE },
+            steps: withTitles('ruby1-l3-edit-count', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(9),
+                    blocks: R1_L3_CLICK,
+                    ruby: R1_L3_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l3-edit-count', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: 'data_changevariableby', args: { VALUE: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
+                    `when_clicked do\n  ask("${w.ask}")\n  $talk.push(answer)\n  $count += 10\n` +
+                    '  broadcast("message1")\nend\n\nwhen_receive("message1") do\n  say(answer, 2)\nend\n',
+            ),
+        },
+        {
+            id: 'ruby1-l3-write',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby1-l3-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                looks: ['looks_sayforsecs'],
+                sensing: ['sensing_askandwait', 'sensing_answer'],
+                data: ['data_setvariableto', 'data_variable'],
+            },
+            steps: withTitles('ruby1-l3-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L3_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  ask("＿＿")\n  $name = ＿＿\n  say(＿＿, 2)\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l3-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['sensing_askandwait', 'data_setvariableto'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_L3_WRITE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -5946,8 +6353,8 @@ export const COURSES = [
         audience: { grades: [5, 9], subject: SUBJECTS.GENERAL },
         // 小学生向けなので、Ruby の各行の上に日本語の読みを出すふりがなモードを既定にする（#2806 の人間の答え・furigana）
         setup: { rubyMode: 'furigana' },
-        // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜3（読む → 書きかえる → 書く）は #3046 で足す
-        lessons: [rubyLesson0],
+        // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜3 は「読む → 書きかえる → 書く（発展）」の段（#3046）
+        lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3],
     }),
 ];
 

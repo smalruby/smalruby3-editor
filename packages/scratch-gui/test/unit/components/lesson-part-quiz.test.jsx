@@ -97,4 +97,50 @@ describe('LessonPartQuiz (#2134)', () => {
         expect(q('lesson-part-quiz-done')).toHaveTextContent('2 問ぜんぶ せいかい！');
         expect(q('lesson-part-quiz-catcher')).toBeNull();
     });
+
+    describe('questions on the lines of the Ruby tab (#3046)', () => {
+        const name = { id: 'gui.lessons.challenge.x.quiz1', defaultMessage: '10 歩動かす' };
+        beforeEach(() => {
+            const wrapper = addPart('ruby-editor', { left: 0, top: 100, right: 600, bottom: 500 });
+            const node = document.createElement('div');
+            node.getBoundingClientRect = wrapper.getBoundingClientRect;
+            wrapper.appendChild(node);
+            window.monaco = {
+                editor: {
+                    getEditors: () => [
+                        {
+                            getDomNode: () => node,
+                            getModel: () => ({ getLineCount: () => 3 }),
+                            getScrolledVisiblePosition: ({ lineNumber }) => ({
+                                top: (lineNumber - 1) * 20,
+                                left: 60,
+                                height: 20,
+                            }),
+                        },
+                    ],
+                },
+            };
+        });
+        afterEach(() => {
+            delete window.monaco;
+        });
+
+        test('asks which line the block is in, and a click on the row answers it', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }, 'taskBar'], onSolve });
+            expect(q('lesson-part-quiz-title')).toHaveTextContent('何行目でしょう？ 1 / 2');
+            expect(q('lesson-part-quiz-question')).toHaveTextContent('「10 歩動かす」は何行目？');
+            expect(q('lesson-part-quiz-question')).toHaveAttribute('data-ruby-line', '2');
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 130 });
+            expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
+        test('a click on another line lights the row of the right line', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(onSolve).not.toHaveBeenCalled();
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ left: '0px', top: '120px', height: '20px' });
+        });
+    });
 });

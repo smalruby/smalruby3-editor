@@ -2268,6 +2268,9 @@ export default {
     'gui.lessonPartQuiz.question': '「{name}」は どこ？ クリックしよう',
     'gui.lessonPartQuiz.correct': 'せいかい！',
     'gui.lessonPartQuiz.wrong': 'ちがうよ。ひかっている ところを みて、もう いちど',
+    'gui.lessonPartQuiz.lineTitle': 'なんぎょうめでしょう？ {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion':
+        '「{name}」は なんぎょうめ？ ルビータブの エディタで、その ぎょうを クリックしよう',
     'gui.lessonPartQuiz.done': '{count} もん ぜんぶ せいかい！',
     'gui.lessonPartQuiz.part.taskBar': 'かだいバー',
     'gui.lessonPartQuiz.part.hint': 'ヒント',

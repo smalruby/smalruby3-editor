@@ -161,9 +161,9 @@ describe('assignableCourses (#3045)', () => {
         expect(assignableCourses([warmupOnly, counted])).toEqual([counted]);
     });
 
-    test('the Ruby course with lesson 0 only is not listed yet', () => {
+    test('the Ruby course is listed once it has lessons 1-3 (#3046)', () => {
         const ids = assignableCourses(COURSES).map((c) => c.id);
         expect(ids).toContain('kyou-kara-programmer');
-        expect(ids).not.toContain('kyou-kara-programmer-ruby');
+        expect(ids).toContain('kyou-kara-programmer-ruby');
     });
 });

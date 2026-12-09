@@ -13,7 +13,7 @@
 このドキュメントは仕組みの全体像（データの形・記録の形・状態・レッスン表・レッスンモード・主要ファイル）をまとめる。
 ヒントの吹き出しと判定は、それぞれの実装に合わせて追記する。
 
-Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0 まである（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
+Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜3 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
 「Ruby のコース（ルビータブのレッスン）」。レッスンのあいだは、ルビータブに命令一覧（チャレンジの `allowedBlocks` で絞った Ruby の命令）が出る
 （同じ節の「ルビータブの命令一覧（レッスンのあいだ）」）。
 Ruby を書きはじめた子のための手がかり（全角の「、」「。」の自動置換・`end` の無い `do` / `if` の行を指すエラー）は、
@@ -186,7 +186,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `activityDiagram` | boolean | false | 答えのプログラム（`code` と `spriteCodes`）から描くアクティビティ図を、課題の全文とヒントの 1 ページ目に出すか。答えが無いチャレンジでは true でも出さない。描き方は下の「アクティビティ図（答えから描く）」 |
 | `partner` | object \| null | null | メッシュの練習相手の定義 `{name, buttons: [{label, set, broadcast}], replies: [{onBroadcast, set, broadcast}], watch}`（`set` = `{variable, value}` か、その配列。`watch` は任意で、パネルの「〜に届いた」に出す生徒の変数の名前の配列）。あればチャレンジ中に練習相手のパネルを出す（下の「メッシュの練習相手」）。図では相手のスイムレーンになる。無ければ自分のプログラムだけを描く |
 | `quiz` | `{question, choices, answer, explanation}` \| null | null | ふりかえりのクイズ（3 択）。「できた！」の表示の中に出す（下の「ふりかえりのクイズ」）。`question` / `choices`（3 つ）/ `explanation` は message、`answer` は正解が `choices` の何番目か（0 から）。ふつうは `challengeQuiz(id, answer)` で書く |
-| `partQuiz` | `{questions: [label, ...], offerLessonSkip?: boolean}` \| null | null | 「どこでしょう？」のクイズ（下の「どこでしょう？のクイズ」）。`offerLessonSkip: true` なら、1 回もまちがえずに全部答えたとき「できた！」で次のレッスンへ進むこともえらべる。`label` は名前の札の名前（`lib/lessons/part-names.js` の `PART_NAMES`）。クイズのあいだは画面のクリックをクイズが受け、名前の札と「ガイド」のボタンは出さない。`validatePartQuiz` が形を確かめる |
+| `partQuiz` | `{questions: [label \| {rubyLine, name}, ...], offerLessonSkip?: boolean}` \| null | null | 「どこでしょう？」のクイズ（下の「どこでしょう？のクイズ」）。`{rubyLine, name}` はルビータブの行を聞く問い（Ruby のコースの「読む」段・同じ節の「何行目でしょう？」）。`offerLessonSkip: true` なら、1 回もまちがえずに全部答えたとき「できた！」で次のレッスンへ進むこともえらべる。`label` は名前の札の名前（`lib/lessons/part-names.js` の `PART_NAMES`）。クイズのあいだは画面のクリックをクイズが受け、名前の札と「ガイド」のボタンは出さない。`validatePartQuiz` が形を確かめる |
 | `readinessCheck` | `{questions: [{baseChallengeId, blocks, question, choices, answer, explanation}]}` \| null | null | じゅんびチェック（下の「じゅんびチェック」）。問いはふりかえりのクイズと同じ形に、土台のチャレンジ id と問いの上に描くブロック（`blocks`。ヒントの `blocks` と同じ Ruby・locale ごとにも書ける）を足したもの。ふつうは `readinessQuestion(checkId, baseChallengeId, answer, blocks)` で書く。文言の id は `gui.lessons.challenge.<checkId>.<baseChallengeId>.question` / `.choice1`〜`3` / `.explanation`。`validateReadinessCheck` が形を確かめる |
 | `mode` | `'readDiagram'` \| null | null | チャレンジの形。null = ふつう。`'readDiagram'` = **読んで作る**（説明とアクティビティ図だけで指示する）。図を必ず出し（`activityDiagram` は true になる）、ヒントを 3 ページ（図と説明 → 試す → 答えを見る）に置き換える（`steps` は使わない）。最後の手段のページ（「正解のプログラムを確認する」）は付かない。答えは `code`。下の「読んで作るチャレンジ」 |
 | `explanation` | message \| null | null | 読んで作るチャレンジのヒントの 1 ページ目の説明。無ければ `task` を出す |
@@ -1003,9 +1003,15 @@ Ruby のコース R1（言語は Ruby・EPIC #2806）。ブロックのコース
 
 - ルビータブで始める（言語の既定。Ruby の版も 2 にする）。小学生向けなので、コースの `setup` で**ふりがなモード**を既定にする
   （Ruby の各行の上に日本語の読みが出る）。チャレンジの `setup` で上書きできる（0-1 はブロックと見比べるのでコードタブで始める）。
-- いまはレッスン 0（`ruby1-l0`「ルビータブをたんけんしよう」・`warmup`）だけ。コースの数（レッスン表の「n / 全部」・クラス管理）は
-  0 なので、**クラス管理の課題には選べない**（コースの一覧に出さない。`assignableCourses`・`lib/classroom-course-picker.js`）。
-  レッスン 1〜3（読む → 書きかえる → 書く）は続きの sub-issue で足す。
+- レッスン 0（`ruby1-l0`「ルビータブをたんけんしよう」・`warmup`）と、レッスン 1〜3（数えるレッスン・12 チャレンジ。うち発展が 3）。
+  レッスン 0 だけのあいだはクラス管理の課題に選べなかった（数えるチャレンジの無いコースは一覧に出さない。`assignableCourses`・
+  `lib/classroom-course-picker.js`）が、レッスン 1〜3 が入ったので選べる。
+- レッスン 1〜3 は、どれも **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ。同じレッスンのプログラムを、読む段では答えの
+  プログラムが入った状態で読み、書きかえる段ではその数・文字・▼ に当たるところを書きかえて動かす。書く段は白紙のルビータブで
+  書く（小学生向けのコースなので発展・`advanced`。レッスンの ✓ は必須の 3 つ）。書く段のヒントは 3 段（ブロックの絵 → 穴あきの
+  Ruby（`＿＿`）→ ▶ で動かす）で、最後の手段は「正解のプログラムを確認する」。命令一覧は、書く段のチャレンジで使う命令だけ
+  （`allowedBlocks`）。作品の中の文字は ja / ja-Hira が同じひらがな、en は英語（`r1Code`）。変数とリストの名前は英字
+  （`$count`・`$talk`・`$name`）。
 - レッスン 0 は、ブロックのコースのレッスン 0 と同じく **1 ページで 1 つの操作**を指し、できたら自分で次のページへ進む
   （`autoAdvanceHints`）。ルビータブの中は `ruby-editor`・`ruby-toolbar` と、押すもの `rubyLine`・`rubyRun`・`rubyCommandList`
   で指す（下の「ヒントの吹き出し」）。ブロックと見比べるページは、吹き出しにブロックの絵と Ruby（`ruby`）を並べる。
@@ -1016,6 +1022,20 @@ Ruby のコース R1（言語は Ruby・EPIC #2806）。ブロックのコース
 | 0-2 | `ruby1-l0-run` | ▶ で動かそう: ツールバーの ▶（カーソルのある行のスクリプトを動かす）でネコを動かす | `trigger: {click: 'any'}`（▶ でも旗でも）で `motion_movesteps`・`motion_turnright` が動いた ＋ `tab`（`ruby`） |
 | 0-3 | `ruby1-l0-edit` | 数を書きかえよう: `turn_right(15)` の 15 をほかの数に書きかえて動かす | 15 でない `motion_turnright` が動いた ＋ `rubyEdited` |
 | 0-4 | `ruby1-l0-command-list` | 命令一覧から入れよう: ツールバーの「命令一覧」から「右に 15 度回す」を選んで `move(10)` の下に入れて動かす。パレット（命令一覧）は旗・歩動かす・度回すだけ | `motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
+| 1-1 | `ruby1-l1-read` | Rubyを読もう（キーとクリック）: `when_key_pressed("right arrow")`（`move(10)`）と `when_clicked`（`say("こんにちは！", 2)`）を読み、「10 歩動かす」「このスプライトが押されたとき」「「こんにちは！」と 2 秒言う」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby1-l1-edit-say` | 言うことを書きかえよう: `say` の「こんにちは！」を自分の言葉にして、ネコを押す | ネコを押したときに「こんにちは！」でない `looks_sayforsecs` が動いた ＋ `rubyEdited` |
+| 1-3 | `ruby1-l1-edit-key` | キーを書きかえよう: `"right arrow"` を `"space"` にして、そのキーで動かす | 右向き矢印キーでないキーで `motion_movesteps` が動いた ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby1-l1-write` | 旗のプログラムを書こう: 白紙に `when_flag_clicked`・`move`・`say` を書く | 旗で `motion_movesteps` と `looks_say(forsecs)` が動いた ＋ `rubyEdited` |
+| 2-1 | `ruby1-l2-read` | Rubyを読もう（くり返しと、もし）: `4.times`（正方形）と `when_clicked` の `loop`・`if touching?("_mouse_")`・`else` を読み、「4 回繰り返す」「ずっと」「でなければ」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby1-l2-edit-times` | 回数と角度を書きかえよう: `3.times`・`turn_right(120)` にして三角形にする | 旗で `control_repeat` と 90 でない `motion_turnright` が動いた ＋ `rubyEdited` |
+| 2-3 | `ruby1-l2-edit-if` | もしのときの言葉を書きかえよう: `if` の下の `say` の言葉を変え、ネコを押してマウスのポインターを当てる | ネコを押したスクリプトで `sensing_touchingobject` と、もとの 2 つの言葉でない `looks_say` が動いた ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby1-l2-write` | くり返しを書こう: 白紙に `10.times`（`move(10)`・`turn_right(36)`）を書く | 旗で `control_repeat`・`motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
+| 3-1 | `ruby1-l3-read` | Rubyを読もう（聞く・変数・リスト・メッセージ）: `ask`・`$talk.push(answer)`・`$count += 1`・`broadcast` / `when_receive` を読み、「聞いて待つ」「答えをリストに追加する」「メッセージを受け取ったとき」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 3-2 | `ruby1-l3-edit-ask` | 聞くことを書きかえよう: `ask` の質問を変えて、ネコを押して答える | ネコを押したスクリプトで、もとの質問でない `sensing_askandwait` が動いた ＋ `rubyEdited` |
+| 3-3 | `ruby1-l3-edit-count` | 変数の変え方を書きかえよう: `$count += 1` を `+= 10` にする | ネコを押したスクリプトで、1 でない `data_changevariableby` が動いた ＋ `rubyEdited` |
+| 3-4 ☆ | `ruby1-l3-write` | 聞いて覚えるプログラムを書こう: 白紙に `ask`・`$name = answer`・`say($name, 2)` を書く | 旗で `sensing_askandwait` と `data_setvariableto` が動いた ＋ `rubyEdited` |
+
+☆ は発展。読む段の問いの行は、`ruby-course.test.js` がルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを確かめる。
 
 判定は結果で見る（ルビータブにいて動いた・ルビータブで書きかえて動いた）。Ruby の文の形は見ない。仕様のテストは
 `test/unit/lib/lessons/ruby-course.test.js`。
@@ -2541,6 +2561,13 @@ partner: {
 - **問いの札**: コードエリアの下のほう（真ん中）に出す（パレット・タブ・旗・スプライトリストを隠さない。1300×600 で問いの文と
   結果が見える）。ヒントの 1 ページ目はこの札を指す（`HINT_TARGETS.PART_QUIZ`）。
 - クイズのチャレンジでは、名前の札（`showPartNames` のレッスンでも）と課題バーの「ガイド」を出さない（答えが見えてしまう）。
+- **何行目でしょう？**（Ruby のコースの「読む」段）: 問いを `{rubyLine, name}`（行の番号と、聞くブロックの名前の message
+  descriptor。文言は `gui.lessons.challenge.<id>.quiz<n>`）にすると、「「10 歩動かす」は何行目？ ルビータブのエディタで、その行を
+  クリックしよう」と聞き、エディタの行をクリックして答える（題は「何行目でしょう？ 1 / 3」）。行の文の外（行番号・行の終わりのうしろ）を
+  押しても、その行にする（`lib/lessons/hint-targets.js` の `findRubyLineAtPoint`。受け皿が上に重なるので、Monaco の当たり判定ではなく
+  行の位置から求める）。まちがえたら正しい行ぜんたいを光らせる（`findRubyLineRowRect`）。問いの札はエディタの下のほうに出す。
+  行の番号は、ルビータブがブロックから作る Ruby（version 2）の行なので、始めのプログラムがそのとおりの行で出ることを
+  `ruby-course.test.js` が往復の変換で確かめる。
 - **レッスンを飛ばす**（`partQuiz.offerLessonSkip: true`）: 1 回もまちがえずに全部答えたら、その「できた！」に
   「1 回もまちがえずに全問正解！ …レッスン 1 へ進んでもいいよ」の行と「レッスン 1 へ進む」を足し、主ボタンを
   「続けてレッスン 0 をやる」にする（動きは「次のチャレンジへ」と同じ）。まちがえたかは Redux の

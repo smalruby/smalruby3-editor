@@ -12,6 +12,8 @@ import {
     findHintFocusElement,
     findHintFocusRect,
     findHintTargetRect,
+    findRubyLineAtPoint,
+    findRubyLineRowRect,
     focusSides,
     hintRing,
     hintViewport,
@@ -853,6 +855,23 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         document.body.appendChild(outside);
         window.monaco = { editor: { getEditors: () => [fakeEditor(outside, lines)] } };
         expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 2 }, document)).toBeNull();
+    });
+
+    test('a point on the editor finds its line (anywhere on the row), and the row of a line (#3046)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBeNull();
+        window.monaco = { editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines)] } };
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBe(1);
+        // 行の文の外（行番号・行の終わりのうしろ）でも、その行
+        expect(findRubyLineAtPoint(document, { x: 5, y: 145 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 800, y: 175 })).toBe(3);
+        // プログラムの下の空き・エディタの外は行ではない
+        expect(findRubyLineAtPoint(document, { x: 100, y: 300 })).toBeNull();
+        expect(findRubyLineAtPoint(document, { x: 950, y: 125 })).toBeNull();
+        expect(findRubyLineAtPoint(document, { x: 100, y: 100 })).toBeNull();
+        expect(findRubyLineRowRect(document, 2)).toEqual(rect(0, 140, 900, 160));
+        expect(findRubyLineRowRect(document, 4)).toBeNull();
+        expect(findRubyLineRowRect(document, 0)).toBeNull();
     });
 
     test('the Ruby tab is pointed at with a ring, the other places are not', () => {

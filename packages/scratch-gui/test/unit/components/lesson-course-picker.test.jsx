@@ -68,6 +68,8 @@ describe('コースの一覧（#2794）', () => {
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
             'catch-game-wo-tsukurou',
+            // Ruby のコース R1（小学 5 年生〜中学 3 年生・レッスン 1〜3 が入って課題に選べる・#3046）
+            'kyou-kara-programmer-ruby',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));

@@ -472,6 +472,63 @@ const findRubyLineRect = (doc, line) => {
     return isVisibleRect(rect) ? rect : null;
 };
 
+// エディタの行の、行ぜんたい（エディタの左の端から右の端まで）。見えていない行は null
+const rubyLineRow = (editor, line) => {
+    const model = editor.getModel();
+    if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return null;
+    const position = editor.getScrolledVisiblePosition({ lineNumber: line, column: 1 });
+    if (!position) return null;
+    const box = editor.getDomNode().getBoundingClientRect();
+    if (position.top < 0 || position.top + position.height > box.bottom - box.top) return null;
+    return {
+        left: box.left,
+        top: box.top + position.top,
+        right: box.right,
+        bottom: box.top + position.top + position.height,
+    };
+};
+
+/**
+ * ルビータブのエディタの、何行目かの行ぜんたいの矩形（viewport 座標）。「何行目でしょう？」のクイズで、まちがえたときに
+ * 正しい行を光らせる（#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} line - 行（1 から）。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。エディタが無い・見えていない行は null。
+ */
+export const findRubyLineRowRect = (doc, line) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        return editor ? rubyLineRow(editor, line) : null;
+    } catch (e) {
+        return null;
+    }
+};
+
+/**
+ * ルビータブのエディタの、点（viewport 座標）がある行。「何行目でしょう？」のクイズの答え（#3046）。クイズのあいだは
+ * 画面に透明な受け皿を重ねるので、Monaco の当たり判定（DOM を見る）は使わず、行の位置から求める。行の文の外
+ * （行番号・行の終わりのうしろ）を押しても、その行にする（子どもが行をねらって押しやすいように）。
+ * @param {Document} doc - 探す document。
+ * @param {{x: number, y: number}} point - 点。
+ * @returns {?number} 行（1 から）。エディタの外・プログラムの下の空きは null。
+ */
+export const findRubyLineAtPoint = (doc, point) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        const model = editor && editor.getModel();
+        if (!model) return null;
+        for (let line = 1; line <= model.getLineCount(); line++) {
+            const row = rubyLineRow(editor, line);
+            if (row && point.x >= row.left && point.x <= row.right && point.y >= row.top && point.y < row.bottom) {
+                return line;
+            }
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+};
+
 /**
  * 指す 1 つのもの（`focus`）の矩形（viewport 座標）。見つからなければ null（呼ぶ側は `target` の場所を指す）。
  * @param {?object} focus - 指す 1 つのもの（`HINT_FOCUS`）。
