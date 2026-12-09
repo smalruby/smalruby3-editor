@@ -25,7 +25,7 @@ node assignments/src/check-public.mjs
 
 | ディレクトリ | 課題 | 原本 | 手順書 |
 |---|---|---|---|
-| [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `jhs-tech-d3-control-*`（中学校 技術 D(3) 計測・制御） | `worksheet.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
+| [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `jhs-tech-d3-control-*`（中学校 技術 D(3) 計測・制御） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `jhs-tech-d2-chat-*`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `es-pg-kyou-kara-programmer-01-first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 
@@ -49,7 +49,7 @@ chromium は playwright のもの（`channel: 'chromium'`）を使います。
 ## PDF を作り直す
 
 ```bash
-node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs
+node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf も作る
 node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf も作る
 node assignments/src/first-step/render.mjs
 ```
