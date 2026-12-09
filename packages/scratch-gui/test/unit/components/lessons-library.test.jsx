@@ -64,6 +64,17 @@ const renderLibrary = (props = {}, { locale = 'en', messages = en } = {}) => {
 };
 
 describe('LessonsLibrary', () => {
+    test('the Ruby button lists the Ruby course with its lesson 0 (#3045)', () => {
+        const { getByTestId, queryByTestId } = renderLibrary();
+        fireEvent.click(getByTestId('lessons-library-tab-ruby'));
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'true');
+        expect(getByTestId('lessons-library-course-kyou-kara-programmer-ruby')).toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-kyou-kara-programmer')).not.toBeInTheDocument();
+        expect(getByTestId('lessons-library-course-kyou-kara-programmer-ruby')).toHaveTextContent(
+            'Explore the Ruby tab',
+        );
+    });
+
     test('shows the title, the search box and only the languages that have a course', () => {
         const { getAllByTestId, getByTestId, queryByTestId, getByText } = renderLibrary();
         expect(getByTestId('lessons-library')).toBeInTheDocument();
@@ -71,8 +82,9 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveTextContent('Blocks');
         expect(getByTestId('lessons-library-tab-blocks')).toHaveAttribute('aria-pressed', 'true');
-        // Ruby・日本語のボタンは、コースができたら出す
-        expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
+        // Ruby・日本語のボタンは、コースができたら出す（Ruby は「きょうからプログラマー（Ruby）」がある・#3045）
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveTextContent('Ruby');
+        expect(getByTestId('lessons-library-tab-ruby')).toHaveAttribute('aria-pressed', 'false');
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
         // 上の段はコースのボタンではなく、ジャンル（カテゴリ）へのリンク（#3286）。点線のコースのボタンは無い
         expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();

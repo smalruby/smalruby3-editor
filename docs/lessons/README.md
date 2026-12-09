@@ -13,7 +13,7 @@
 このドキュメントは仕組みの全体像（データの形・記録の形・状態・レッスン表・レッスンモード・主要ファイル）をまとめる。
 ヒントの吹き出しと判定は、それぞれの実装に合わせて追記する。
 
-Ruby のコース（ルビータブのレッスン）は計画中。画面の案と人間と決めたことは [`design.md`](design.md) の
+Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0 まである（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
 「Ruby のコース（ルビータブのレッスン）」。レッスンのあいだは、ルビータブに命令一覧（チャレンジの `allowedBlocks` で絞った Ruby の命令）が出る
 （同じ節の「ルビータブの命令一覧（レッスンのあいだ）」）。
 Ruby を書きはじめた子のための手がかり（全角の「、」「。」の自動置換・`end` の無い `do` / `if` の行を指すエラー）は、
@@ -58,6 +58,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `baseChallenges` | string[] | コースの土台のチャレンジ id（始める前にできていてほしいことを教えるチャレンジ。ほかのコースのものでもよい）。じゅんびチェック（下の「じゅんびチェック」）はこの 1 つに 1 問ずつ聞く。書いていなければ `[]` |
 | `category` | `basics` \| `sound-and-shapes` \| `apps-and-games` \| `hardware` | カテゴリ（`COURSE_CATEGORIES`。作るものの種類）。レッスン表は、言語の中でこの見出しで区切る（下の「レッスン表」）。書いていなければ `null` |
 | `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
+| `setup` | object | コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`）。言語の既定（ブロックはコードタブ・Ruby はルビータブと Ruby モードと version 2・日本語は日本語タブ）を上書きし、チャレンジの `setup` に上書きされる。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`）に使う。書いていなければ `null` |
 | `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。「できた！」で使う短い題名と短い一言は任意で `.shortTitle` / `.shortNote`（`shortTitle` / `shortNote`。無ければ `null`）。書いていなければ `[]`（出さない） |
 
 `COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
@@ -74,6 +75,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
+| きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -993,6 +995,31 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 の一言。文言は `catch.locale.js`）。
 指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
 
+### コース「きょうからプログラマー（Ruby）」のチャレンジ
+
+Ruby のコース R1（言語は Ruby・EPIC #2806）。ブロックのコース「きょうからプログラマー」を終えた子（小学 5 年生〜）が、
+同じプログラムを Ruby（version 2）で読み・書きかえ・書く。コース id は `kyou-kara-programmer-ruby`、文言は `ruby.locale.js`
+（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `ruby1-...`。
+
+- ルビータブで始める（言語の既定。Ruby の版も 2 にする）。小学生向けなので、コースの `setup` で**ふりがなモード**を既定にする
+  （Ruby の各行の上に日本語の読みが出る）。チャレンジの `setup` で上書きできる（0-1 はブロックと見比べるのでコードタブで始める）。
+- いまはレッスン 0（`ruby1-l0`「ルビータブをたんけんしよう」・`warmup`）だけ。コースの数（レッスン表の「n / 全部」・クラス管理）は
+  0 なので、**クラス管理の課題には選べない**（コースの一覧に出さない。`assignableCourses`・`lib/classroom-course-picker.js`）。
+  レッスン 1〜3（読む → 書きかえる → 書く）は続きの sub-issue で足す。
+- レッスン 0 は、ブロックのコースのレッスン 0 と同じく **1 ページで 1 つの操作**を指し、できたら自分で次のページへ進む
+  （`autoAdvanceHints`）。ルビータブの中は `ruby-editor`・`ruby-toolbar` と、押すもの `rubyLine`・`rubyRun`・`rubyCommandList`
+  で指す（下の「ヒントの吹き出し」）。ブロックと見比べるページは、吹き出しにブロックの絵と Ruby（`ruby`）を並べる。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 0-1 | `ruby1-l0-open` | ルビータブをひらこう: コードタブの「旗が押されたとき・10 歩動かす」で始め、ルビータブで同じプログラムが Ruby の文（`move(10)`）になっているのを見比べ、ルビータブのまま緑の旗で動かす | 旗のスクリプトで `motion_movesteps` が動いた ＋ `tab`（`ruby`） |
+| 0-2 | `ruby1-l0-run` | ▶ で動かそう: ツールバーの ▶（カーソルのある行のスクリプトを動かす）でネコを動かす | `trigger: {click: 'any'}`（▶ でも旗でも）で `motion_movesteps`・`motion_turnright` が動いた ＋ `tab`（`ruby`） |
+| 0-3 | `ruby1-l0-edit` | 数を書きかえよう: `turn_right(15)` の 15 をほかの数に書きかえて動かす | 15 でない `motion_turnright` が動いた ＋ `rubyEdited` |
+| 0-4 | `ruby1-l0-command-list` | 命令一覧から入れよう: ツールバーの「命令一覧」から「右に 15 度回す」を選んで `move(10)` の下に入れて動かす。パレット（命令一覧）は旗・歩動かす・度回すだけ | `motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
+
+判定は結果で見る（ルビータブにいて動いた・ルビータブで書きかえて動いた）。Ruby の文の形は見ない。仕様のテストは
+`test/unit/lib/lessons/ruby-course.test.js`。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -1723,7 +1750,7 @@ partner: {
 
 - **上の帯**: 紫のヘッダー（← 戻る ／ 「レッスンを選ぶ」）、その下の薄い紫の帯に**検索ボックス** ＋ 区切り ＋
   **言語のボタン**（選んでいるものはオレンジ・`aria-pressed`）。言語のボタンは**コースがある言語だけ**出す
-  （いまは「ブロック」だけ。Ruby・日本語のコースができたら自然に出る。`libraryLanguages`）。
+  （いまは「ブロック」と「Ruby」。日本語のコースができたら自然に出る。`libraryLanguages`）。
   帯は 1 行に収め、はみ出すボタンは横にスクロールする（SP）。
 - **ジャンルへのリンク（2 段目）**: 1 ページに縦に並べ、帯の 2 段目に**ジャンル（カテゴリ）へのリンク**を出す
   （色の点＋名前。押すとそのジャンルの見出しまでスクロール）。コースごとのボタンは出さない（コースが増えると 1 行に
@@ -2867,6 +2894,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |

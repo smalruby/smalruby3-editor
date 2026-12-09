@@ -306,6 +306,8 @@ export const defineLesson = ({
  * @param {Array<{id: string, kind: string, url: ?string}>} [def.materials] - 関連する教材（#2795）。題名と一言は
  *   `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は `.shortTitle` / `.shortNote`
  *   （任意・#3292）。`url` が無ければリンクなしで出す。
+ * @param {object} [def.setup] - コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`。言語の既定を
+ *   上書きし、チャレンジの setup に上書きされる）。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・#3045）。
  * @returns {object} コース。
  */
 export const defineCourse = ({
@@ -316,9 +318,12 @@ export const defineCourse = ({
     category = null,
     audience = null,
     materials = [],
+    setup = null,
 }) => ({
     id,
     language,
+    // コースのどのチャレンジにも当てる setup（challenge-setup.js）。無ければ null（言語の既定のまま）
+    setup: setup ? { ...setup } : null,
     // カテゴリ（`COURSE_CATEGORIES`）。レッスン表の見出し。無ければ null（見出しの無い最後のまとまりに出す）
     category,
     // 対象: {grades: [はじめ, おわり], subject}（学年は通しの数・教科は `SUBJECTS`）。コース名の横の印と、
@@ -5707,6 +5712,133 @@ const catchLesson1 = defineLesson({
     ],
 });
 
+// コース「きょうからプログラマー（Ruby）」（R1・Ruby のコース・EPIC #2806）。ブロックのコース「きょうからプログラマー」を
+// 終えた子（小学 5 年生〜）が、同じプログラムを Ruby（version 2）で読み・書きかえ・書く。ルビータブで始め、小学生向けなので
+// ふりがなモードを既定にする（コースの setup）。レッスン 0「ルビータブをたんけんしよう」（#3045）は、ルビータブ・Ruby の
+// エディタ・ツールバー（▶・命令一覧）を、1 ページで 1 つの操作を指すヒント（ブロックの絵と Ruby を並べる）で案内する。
+// コースの数には入れない（`warmup`）。判定は結果で見る（ルビータブで動いた・書きかえて動いた）
+const R1_FLAG_MOVE = 'when_flag_clicked do\n  move(10)\nend\n';
+const R1_FLAG_MOVE_TURN = 'when_flag_clicked do\n  move(10)\n  turn_right(15)\nend\n';
+const R1_FLAG_MOVE_TURN_CHANGED = 'when_flag_clicked do\n  move(10)\n  turn_right(90)\nend\n';
+const R1_MOVE_LINE = 2;
+const R1_TURN_LINE = 3;
+const r1RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+
+const rubyLesson0 = defineLesson({
+    id: 'ruby1-l0',
+    warmup: true,
+    // 1 ページで 1 つの操作を指し、できたら自分で次のページへ進む（ブロックのコースのレッスン 0 と同じ）
+    autoAdvanceHints: true,
+    challenges: [
+        // 0-1 ルビータブをひらこう（ルビータブ・エディタ・ふりがな）: コードタブのブロックで始め、ルビータブで同じプログラムが
+        // Ruby の文で書かれているのを見比べ、ルビータブのまま緑の旗で動かした
+        {
+            id: 'ruby1-l0-open',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-open', 'task'),
+            // ブロックと見比べるので、コードタブで始める（コースの既定はルビータブ）
+            setup: { tab: 'code', code: R1_FLAG_MOVE },
+            steps: withTitles('ruby1-l0-open', [
+                { target: HINT_TARGETS.RUBY_TAB, spotlight: true, advanceOn: { tab: 'ruby' } },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(R1_MOVE_LINE),
+                    blocks: R1_FLAG_MOVE,
+                    ruby: R1_FLAG_MOVE,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l0-open', 1),
+            goal: [
+                { type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['motion_movesteps'] },
+                { type: 'tab', tab: 'ruby' },
+            ],
+            code: R1_FLAG_MOVE,
+        },
+        // 0-2 ▶ で動かそう（ツールバーの ▶）: ▶ はカーソルのある行のスクリプトを押して動かす（`click: 'any'`）。旗で動かしても
+        // 同じに数える
+        {
+            id: 'ruby1-l0-run',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-run', 'task'),
+            setup: { code: R1_FLAG_MOVE_TURN },
+            steps: withTitles('ruby1-l0-run', [
+                {
+                    target: HINT_TARGETS.RUBY_TOOLBAR,
+                    focus: { kind: HINT_FOCUS.RUBY_RUN },
+                    advanceOn: { focusClicked: true },
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l0-run', 1),
+            goal: [
+                { type: 'uses', trigger: { click: 'any' }, blocks: ['motion_movesteps', 'motion_turnright'] },
+                { type: 'tab', tab: 'ruby' },
+            ],
+            code: R1_FLAG_MOVE_TURN,
+        },
+        // 0-3 数を書きかえよう（エディタで書きかえる）: turn_right(15) の 15 を書きかえて動かした（ルビータブで書きかえた
+        // Ruby がブロックになってから動いた。数はいくつでもよい）
+        {
+            id: 'ruby1-l0-edit',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-edit', 'task'),
+            setup: { code: R1_FLAG_MOVE_TURN },
+            steps: withTitles('ruby1-l0-edit', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(R1_TURN_LINE),
+                    blocks: 'turn_right(15)\n',
+                    ruby: 'turn_right(15)\n',
+                },
+                { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } },
+            ]),
+            debug: debugTips('ruby1-l0-edit', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { click: 'any' },
+                    blocks: [{ opcode: 'motion_turnright', args: { DEGREES: { ne: 15 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_FLAG_MOVE_TURN_CHANGED,
+        },
+        // 0-4 命令一覧から入れよう（ツールバーの「命令一覧」）: 命令一覧は、このチャレンジで使う命令だけを出す
+        // （allowedBlocks・#3041）。move(10) の下に turn_right を入れて動かした
+        {
+            id: 'ruby1-l0-command-list',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-command-list', 'task'),
+            setup: { code: R1_FLAG_MOVE },
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                motion: ['motion_movesteps', 'motion_turnright'],
+            },
+            steps: withTitles('ruby1-l0-command-list', [
+                {
+                    target: HINT_TARGETS.RUBY_TOOLBAR,
+                    focus: { kind: HINT_FOCUS.RUBY_COMMAND_LIST },
+                    advanceOn: { focusClicked: true },
+                },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(R1_MOVE_LINE),
+                    blocks: R1_FLAG_MOVE_TURN,
+                    ruby: R1_FLAG_MOVE_TURN,
+                },
+                { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } },
+            ]),
+            debug: debugTips('ruby1-l0-command-list', 2),
+            goal: [
+                { type: 'uses', trigger: { click: 'any' }, blocks: ['motion_movesteps', 'motion_turnright'] },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_FLAG_MOVE_TURN,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -5805,6 +5937,17 @@ export const COURSES = [
         lessons: [catchLesson1],
         // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンク先は人間が決める（決まるまでリンクなし）
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
+    }),
+    defineCourse({
+        id: 'kyou-kara-programmer-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.BASICS,
+        // ブロックのコース「きょうからプログラマー」を終えた、小学 5 年生から（#2806 の人間の答え・e5）。中学生も使う
+        audience: { grades: [5, 9], subject: SUBJECTS.GENERAL },
+        // 小学生向けなので、Ruby の各行の上に日本語の読みを出すふりがなモードを既定にする（#2806 の人間の答え・furigana）
+        setup: { rubyMode: 'furigana' },
+        // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜3（読む → 書きかえる → 書く）は #3046 で足す
+        lessons: [rubyLesson0],
     }),
 ];
 

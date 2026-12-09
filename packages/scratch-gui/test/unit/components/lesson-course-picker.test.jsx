@@ -7,6 +7,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
+import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import ja from '../../../src/locales/ja.js';
@@ -29,7 +30,8 @@ const rowIds = (getByTestId) =>
 describe('コースの一覧（#2794）', () => {
     test('行に教科・学年・チャレンジの数・機材を出す', () => {
         const { getByTestId } = renderField(null);
-        expect(rowIds(getByTestId)).toEqual(COURSES.map((c) => c.id));
+        // レッスン 0 だけの Ruby のコース（#3045）は、課題に選べるチャレンジが無いので出さない
+        expect(rowIds(getByTestId)).toEqual(assignableCourses(COURSES).map((c) => c.id));
         const robot = getByTestId('classroom-lesson-course-jidou-sensor-motor');
         expect(robot).toHaveTextContent('Studuino が要る');
         expect(robot).toHaveTextContent('技術');
@@ -69,7 +71,7 @@ describe('コースの一覧（#2794）', () => {
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
-        expect(rowIds(getByTestId)).toHaveLength(COURSES.length);
+        expect(rowIds(getByTestId)).toHaveLength(assignableCourses(COURSES).length);
     });
 
     test('選んだコースは上に固定し、絞り込みで外れても出す', () => {

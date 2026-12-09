@@ -9,6 +9,7 @@ import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
 import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
+import { en as rubyEn, ja as rubyJa, jaHira as rubyJaHira } from './ruby.locale';
 
 export const ja = {
     // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
@@ -453,6 +454,7 @@ export const ja = {
     ...rhythmJa,
     ...regionJa,
     ...catchJa,
+    ...rubyJa,
 };
 
 export const jaHira = {
@@ -920,6 +922,7 @@ export const jaHira = {
     ...rhythmJaHira,
     ...regionJaHira,
     ...catchJaHira,
+    ...rubyJaHira,
 };
 
 export const en = {
@@ -1374,4 +1377,5 @@ export const en = {
     ...rhythmEn,
     ...regionEn,
     ...catchEn,
+    ...rubyEn,
 };
