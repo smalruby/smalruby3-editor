@@ -984,17 +984,13 @@ const GUIComponent = props => {
                                         <GenaiConcierge vm={vm} />
                                         {/* === Smalruby: End of genai concierge === */}
                                     </Box>
-                                    {/* === Smalruby: Start of DNCL extension button === */}
                                     <ExtensionsButton
                                         intl={intl}
-                                        dnclMode={dnclMode}
                                         onExtensionButtonClick={onExtensionButtonClick}
-                                        onRequestExitDnclMode={onRequestExitDnclMode}
                                         // === Smalruby: Start of studuino mode extension button ===
                                         studuinoMode={studuinoMode}
                                         // === Smalruby: End of studuino mode extension button ===
                                     />
-                                    {/* === Smalruby: End of DNCL extension button === */}
                                     <Box className={styles.watermark}>
                                         <Watermark />
                                     </Box>

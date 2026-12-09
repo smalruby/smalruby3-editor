@@ -14,11 +14,11 @@ const STUDUINO_KEY = new RegExp(
 const studuinoEntries = (messages) =>
     Object.entries(messages).filter(([key, value]) => STUDUINO_KEY.test(key) && typeof value === 'string');
 
-// 商標の表記（Studuino®）と Ruby のコード（class Studuino・studuino.xxx）は、ひらがなの表示でもそのまま残す
+// 商標の表記（Studuino®）と Ruby のコード（studuino do・studuino.xxx）は、ひらがなの表示でもそのまま残す
 const withoutKeptForms = (text) =>
     text
         .replace(/Studuino®/g, '')
-        .replace(/class Studuino/g, '')
+        .replace(/studuino do/g, '')
         .replace(/studuino\./g, '');
 
 describe('Studuino mode wording', () => {

@@ -51,7 +51,7 @@
 | DNS | Route 53 の `smalruby.app` のゾーン（`infra/smalruby-web-hosting` の prod ステージ・`RETAIN`）。お名前.com のネームサーバーの設定を Route 53 の 4 本に変える |
 | 配信 | S3 + CloudFront（`infra/smalruby-web-hosting` の prod ステージ）。CI がビルドを S3 に置く |
 | 証明書 | ACM（us-east-1）。Route 53 のゾーンで DNS 検証する |
-| `api.` / `preview.` | 切り替えが落ち着いたあと、それぞれのゾーンを `smalruby.app` のゾーンへまとめ、委任とゾーンを消す（費用を戻す） |
+| `api.` / `preview.` | `smalruby.app` のゾーンへまとめ、委任と子のゾーンを消した（段 12）。レコードは全部 `smalruby.app` のゾーンにある |
 
 prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hosting-stack.ts` の `createSiteDelivery()` にある。最初は独自ドメインも DNS も付けず、CloudFront の既定のドメイン（`*.cloudfront.net`）でしか見えない形で作った。段 7 で `smalruby.app` の証明書と代替ドメインを付けるが、apex の A が GitHub Pages を向いている間は利用者のリクエストが CloudFront に来ないので、いまの本番には何も起きない。
 
@@ -77,6 +77,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 | `index.html` やハッシュ付きのアセット | CI が `dist` をそのまま S3 に置く（GitHub Pages と同じ中身） |
 | `/admin/`（管理 SPA） | CI が `admin/` に置く。本体の片付け（下の「前のビルドのファイルを残す」）で消えないよう、本体の片付けでは `admin/` を除く |
 | `/.well-known/microsoft-identity-association.json` | `packages/scratch-gui/legal/.well-known/` からビルドに入る。ドットで始まるディレクトリも同期の対象にする（Microsoft のパブリッシャー検証に要る） |
+| `/privacy-policy.html`・`/privacy-policy-en.html`・`/privacy-policy-kids.html`・`/terms-of-service.html`（法的な文書） | `packages/scratch-gui/legal/` からビルドに入る。プライバシーポリシーは日本語が正文で、英語版（参考訳）と子ども向けのやさしい説明（ひらがな）を並べて置く。保存期間などを変えたら 3 つとも直す |
 | `/auth-redirect.html`（Microsoft ログインの戻り先） | ビルドに入っている。オリジンが同じなので Microsoft / Google の設定は変えない |
 | `/about.html` などの静的ページ | ビルドに入っている。拡張子付きの URL はそのまま返す。`/about` のように拡張子を省いた URL は開けない（`/about/` へ 301 したあと 404 ページになる。下の「拡張子の無い URL」） |
 | `/404.html`（存在しないファイルのページ） | ビルドに入っている（`packages/scratch-gui/pages/404.html`）。CloudFront のエラー応答が中身に使う（下の「存在しないファイル」） |
@@ -139,7 +140,9 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 - ドメイン名の土台は `API_BASE_DOMAIN`（既定 `api.smalruby.app`）、レコードを書くゾーンは `ROUTE53_ZONE_NAME`（既定 `smalruby.app`）。ドメイン名とゾーン名を別に決める。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない（`.env.<stage>` に残っていても害は無い。消してよい）。studuino-hex は smalruby-api のドメインに mapping を足すだけなので、`API_BASE_DOMAIN` だけを読む。
 - 1 で親に書いた ALIAS と検証 CNAME を**本線にする**。コンストラクトの id を `ExtraZoneRecords` のまま残し、論理 ID を引き継ぐ。id を変えると、CloudFormation が同じ名前のレコードを新しく作ろうとして「already exists」で落ちる。検証 CNAME を消すと、証明書の更新が通らなくなる。
 - 証明書は `smalruby.app` のゾーンで検証し直す。検証の `HostedZoneId` が変わるので**証明書は置き換え**になる。新しい証明書の検証 CNAME は、同じドメインなので名前も値も前と同じで、親のゾーンにもうある（ACM は UPSERT する）。カスタムドメイン（`AWS::ApiGatewayV2::DomainName`）は、証明書の ARN の更新だけで済む（置き換えにならない）。
-- **mesh-v2 だけは証明書を変えない**。AppSync の `AWS::AppSync::DomainName` は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。そのため mesh-v2 の証明書（us-east-1 の `DnsValidatedCertificate`）は、作ったときのゾーン（`api.smalruby.app`。ID は `cdk.context.json` の控えから読む）で検証したままにし、カスタムリソースの `HostedZoneId` を変えない。更新の検証は、1 で親に書いた検証 CNAME で通る。`cdk.context.json` の `api.smalruby.app` の控えは、子のゾーンを消したあとも消さない。
+- **mesh-v2 だけは証明書を変えない**。AppSync の `AWS::AppSync::DomainName` は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。そのため prod・stg の証明書（us-east-1）は CDK の外で持ち、スタックは ARN で読みこむ（`lib/mesh-v2-stack.ts` の `EXISTING_CERTIFICATE_ARNS`）。更新の検証は、1 で親に書いた検証 CNAME で通る。
+  - 作ったときのカスタムリソース（`DnsValidatedCertificate`）は、子のゾーンの ID を持っていたので外した。外す前に RemovalPolicy RETAIN を出し、カスタムリソースを消しても証明書が消えないようにしてから、ARN で読みこむ形に替えた（2 回のデプロイ。AppSync には触れないので、メッシュは止まらない）。
+  - 新しい stage のドメインは、スタックが `smalruby.app` のゾーンで検証する証明書を作る。
 - 子のゾーンの ALIAS（`ApiAliasRecord`）は消える。委任はもう無いので、応答には影響しない。
 
 **`cdk diff` に出るもの**（スタックごと。これ以外が出たら止める）:
@@ -412,7 +415,7 @@ curl -s --resolve smalruby.app:443:$IP -H 'Accept-Encoding: identity' "https://s
 
 | 項目 | 見込み | 根拠 |
 |---|---|---|
-| Route 53 のゾーン | 月 0.5 → 一時的に 1.5 → 最後に 0.5 | いまは `api` と `preview` の 2 つ（月 1.0）。段 2 で 3 つになり、段 12 で 1 つにまとまる。ALIAS への問い合わせは無料 |
+| Route 53 のゾーン | 月 0.5 | `smalruby.app` の 1 つだけ。移す前は `api` と `preview` の 2 つ（月 1.0）で、段 2 で 3 つ（月 1.5）になり、段 12 で子のゾーン 2 つを `smalruby.app` へまとめて消した。ALIAS への問い合わせは無料 |
 | ACM の証明書 | 0 | パブリック証明書は無料 |
 | S3 の保存 | 月 0.1 未満 | ビルドは 1 版あたり 100〜200 MB。古い版を 30 日残しても数 GB |
 | CloudFront のデータ転送 | 月 0〜230 | 毎月 1 TB までは無料。1 日の利用者 3,000 人が平均 10〜30 MB を読むと月 1〜3 TB。1 TB を超えた分は 1 GB あたり約 0.114 |

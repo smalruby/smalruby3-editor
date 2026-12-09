@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>計測・制御のプログラミング 評価規準とルーブリック</title>
+<style>
+/* 標準課題（assignments/）で公開する評価規準・ルーブリック。このファイルが原本。
+   公開するので、テストの問題・学校の内部の資料への参照は入れない。
+   見た目は d2 の rubric.html にそろえる。 */
+@page { size: A4 portrait; margin: 0; }
+*{ box-sizing:border-box; }
+body{ margin:0; color:#1a1a1a;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.4pt; line-height:1.45; }
+.sheet{ position:relative; width:210mm; min-height:297mm; padding:9mm 10mm 16mm;
+  page-break-after:always; break-after:page; }
+.sheet:last-child{ page-break-after:auto; break-after:auto; }
+.banner{ display:flex; justify-content:space-between; align-items:center;
+  border-bottom:2px solid #333; padding-bottom:1.5mm; margin-bottom:3mm; }
+.banner .unit{ background:#222; color:#fff; padding:0.6mm 2.5mm; font-size:8.5pt; }
+.banner .series{ font-weight:bold; font-size:9pt; }
+h1{ font-size:14pt; margin:1mm 0 2mm; }
+h2{ font-size:11pt; margin:4mm 0 1.5mm; border-left:4px solid #333; padding-left:2mm; }
+p{ margin:1mm 0; }
+ul{ margin:1mm 0; padding-left:5mm; }
+li{ margin:0.6mm 0; }
+table{ width:100%; border-collapse:collapse; margin:1mm 0 2mm; }
+th, td{ border:1px solid #555; padding:1.2mm 1.6mm; vertical-align:top; }
+th{ background:#eee; font-weight:bold; }
+th.g{ text-align:center; width:56mm; font-size:11pt; }
+.note{ background:#f5f5f5; border:1px solid #bbb; padding:1.5mm 2.5mm; margin:1.5mm 0; font-size:8.8pt; }
+.foot{ position:absolute; left:10mm; right:10mm; bottom:6mm; border-top:1px solid #888;
+  padding-top:1mm; font-size:7.6pt; color:#444; }
+</style>
+</head>
+<body>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">計測・制御</span><span class="series">スモウルビー・オン・中学校</span></div>
+  <h1>評価規準とルーブリック（先生用）</h1>
+  <p>中学校 技術・家庭科〈技術分野〉D(3)「計測・制御のプログラミングによる問題解決」（10 時間・ワークシート 0〜12 ページ）。
+    ワークシートの決まったページと提出された作品だけを見て、観点別に評価できるようにしています。
+    配点や評定への換算は、学校の方針に合わせて決めてください（この資料では決めません）。</p>
+
+  <h2>1. 評価規準（3 観点）</h2>
+  <table>
+    <tr><th style="width:34mm">観点</th><th>評価規準</th></tr>
+    <tr><td><b>知識・技能</b></td><td><b>計測・制御システムの仕組み</b>や、情報の技術と生活や社会、環境との関わりについて理解しているとともに、<b>安全・適切なプログラムの制作、動作の確認及びデバッグ等ができる技術</b>を身に付けている。</td></tr>
+    <tr><td><b>思考・判断・表現</b></td><td>問題を見いだして課題を設定し、<b>入出力されるデータの流れを元に計測・制御システムを構想</b>して情報処理の手順を具体化するとともに、<b>制作の過程や結果の評価、改善及び修正</b>について考え、表現している。</td></tr>
+    <tr><td><b>主体的に学習に取り組む態度</b></td><td>よりよい生活の実現や持続可能な社会の構築に向けて、<b>課題の解決に主体的に取り組んだり、振り返って改善したり</b>して、情報の技術を工夫し創造しようとしている。</td></tr>
+  </table>
+
+  <h2>2. 評価の材料（どこを見れば何を評価できるか）</h2>
+  <table>
+    <tr><th style="width:34mm">観点</th><th>授業での提出物（ワークシートのページ）</th></tr>
+    <tr><td><b>知識・技能</b></td><td>見本のプログラム s1〜s8 を動かした作品（4〜7 ページ）／第 8〜9 時に作ったシステム（10 ページ）／1 ページの言葉と流れ図</td></tr>
+    <tr><td><b>思考・判断・表現</b></td><td>問題の発見と課題（8 ページ）／構想図（9 ページ）／制作とデバッグの記録（10 ページ）／発表・評価と改善（11・12 ページ）</td></tr>
+    <tr><td><b>主体的に学習に取り組む態度</b></td><td>毎時のふりかえり（各ページの下）／単元のめあて（0 ページ）とまとめ（12 ページ）</td></tr>
+  </table>
+  <p>ワークシートには成績の記録欄を置いていません。見取りの目安として使い、評定のしかたは学校で決めてください。</p>
+
+  <div class="foot">スモウルビー標準課題 jhs-tech-d3-control ／ https://smalruby.app/assignments/ ／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）</div>
+</section>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">計測・制御</span><span class="series">スモウルビー・オン・中学校</span></div>
+  <h2>3. ルーブリック（Ａ・Ｓ）</h2>
+  <ul>
+    <li><b>Ａ</b>: この単元で、<b>全員が最低限できるようにすること</b>。Ａがこの単元のゴールです。</li>
+    <li><b>Ｓ</b>: Ａができた人が、さらに上を目指すための目標。「これができたらすごい」。</li>
+  </ul>
+  <table>
+    <tr><th style="width:26mm">観点</th><th class="g">Ａ</th><th class="g">Ｓ</th><th style="width:28mm">見るところ</th></tr>
+    <tr><td><b>知識・技能</b></td>
+      <td>センサーの値で LED やモーターを動かすプログラムを完成させ、動かせる。</td>
+      <td>値を測ってしきい値を自分で決めたり、ギヤ比・てこを使って、うまく動かない所を工夫して直す。</td>
+      <td>4〜7・10 ページ、作品</td></tr>
+    <tr><td><b>思考・判断・表現</b></td>
+      <td>問題を見つけ、何を計測し・どう判断し・何を動かすかを構想図に書ける。</td>
+      <td>発表と評価をもとに、計測・判断・動作のどこを直すかを考え、改善して確かめる。</td>
+      <td>8〜12 ページ</td></tr>
+    <tr><td><b>主体的に学習に取り組む態度</b></td>
+      <td>毎時ふりかえりを書き、次にやることを書ける。</td>
+      <td>学んだ技術で生活や社会のどんな問題を解決できるかを、自分の言葉で提案する。</td>
+      <td>各ページのふりかえり、0・12 ページ</td></tr>
+  </table>
+
+  <h2>4. 使い方</h2>
+  <ul>
+    <li>単元の初め（0 ページ）に見せて、<b>まずＡをゴールに</b>、毎時のふりかえりで、Ａまであと何が要るか・Ｓに挑めるかを確かめるのに使います。</li>
+  </ul>
+  <div class="note"><b>作品が完成しなくても</b>、「どうしたかったか」が書けていれば、思考・判断・表現はＡにできます。</div>
+  <div class="note">配点や評定への換算は、学校の方針に合わせて決めてください（この資料では決めません）。</div>
+
+  <div class="foot">スモウルビー標準課題 jhs-tech-d3-control ／ https://smalruby.app/assignments/ ／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）</div>
+</section>
+
+</body>
+</html>

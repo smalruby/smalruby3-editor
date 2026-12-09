@@ -114,6 +114,13 @@ await page.route(/\/classrooms\/c\d\/assignment$/, (r) => {
 });
 
 const tid = (id) => `[data-testid="${id}"]`;
+// #2794: choosing a course adds every challenge with the default marks; the
+// steps below build the choice from none, so uncheck every lesson first.
+const chooseCourseFromNone = async (p, courseId) => {
+    await p.locator(tid(`classroom-lesson-course-${courseId}`)).click();
+    await p.waitForTimeout(200);
+    for (const box of await p.$$('[data-testid^="classroom-lesson-lesson-"]')) if (await box.isChecked()) await box.click();
+};
 const shot = async (name, docsName) => {
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-1780-${name}.png`) });
     if (DOCS_SHOTS && docsName) await page.screenshot({ path: resolve(DOCS_DIR, docsName) });
@@ -253,7 +260,7 @@ try {
     await backToBoard();
     await openDescription('c1');
     await page.locator(tid('classroom-lesson-toggle')).click();
-    await page.selectOption(tid('classroom-lesson-course'), 'kyou-kara-programmer');
+    await chooseCourseFromNone(page, 'kyou-kara-programmer');
     await page.locator(tid('classroom-lesson-lesson-blocks-l2')).click();
     await page.waitForTimeout(200);
     record('teacher page untouched while choosing', (await pageText()) === 'きょうは自由にプログラムを作ろう。');

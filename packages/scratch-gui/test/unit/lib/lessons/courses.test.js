@@ -10,10 +10,18 @@ import { allowedBlockOpcode } from '../../../../src/lib/lessons/block-defaults';
 import { setupForChallenge } from '../../../../src/lib/lessons/challenge-setup';
 import {
     CATEGORIES,
+    COURSE_CATEGORIES,
+    COURSE_CATEGORY_ORDER,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
+    SUBJECTS,
+    courseAudienceLabel,
+    courseCategoryMessage,
+    validateCourse,
     UNDERSTAND_STEP_KIND,
     defineChallenge,
+    defineCourse,
     defineLesson,
     findChallenge,
     findCourse,
@@ -52,7 +60,8 @@ const allowedOpcodes = (challenge) =>
 
 const LOCALES = { en, ja, 'ja-Hira': jaHira };
 
-// 11 のチャレンジを 3 つのレッスンに分ける（#1529）。番号はレッスンの中の番号
+// 13 のチャレンジを 3 つのレッスンに分ける（#1529）。番号はレッスンの中の番号。「おいかけよう」「つかまえよう」は
+// 書籍の第 1 章で抜けていたもの（#2805）
 const LESSONS = [
     {
         id: 'blocks-l1',
@@ -62,12 +71,18 @@ const LESSONS = [
     {
         id: 'blocks-l2',
         names: { ja: 'えらんで たずねよう', 'ja-Hira': 'えらんで たずねよう', en: 'Choose and Ask' },
-        challenges: ['1 もし〜なら', '2 聞いて答えよう', '3 クイズを作ろう'],
+        challenges: ['1 おいかけよう', '2 もし〜なら', '3 聞いて答えよう', '4 クイズを作ろう'],
     },
     {
         id: 'blocks-l3',
         names: { ja: 'おぼえて つたえよう', 'ja-Hira': 'おぼえて つたえよう', en: 'Remember and Tell' },
-        challenges: ['1 数えよう', '2 なかまに合図しよう', '3 しゃべらせよう', '4 メッセージをためよう'],
+        challenges: [
+            '1 数えよう',
+            '2 なかまに合図しよう',
+            '3 つかまえよう',
+            '4 しゃべらせよう',
+            '5 メッセージをためよう',
+        ],
     },
 ];
 
@@ -145,6 +160,8 @@ describe('reflection quiz (#1639)', () => {
             .filter((challenge) => challenge.quiz)
             .map((challenge) => challenge.id);
         expect(withQuiz).toEqual([
+            // 「プログラムとは」の問い（書籍の第 1 章・#2805）
+            'blocks-l0-flag',
             'blocks-l1-key-sound',
             'blocks-l1-repeat',
             'blocks-l1-if',
@@ -363,11 +380,13 @@ describe('lesson courses', () => {
             'motion',
             'looks',
             'control',
+            'motion',
             'control',
             'sensing',
             'sensing',
             'variables',
             'events',
+            'motion',
             'extensions',
             'lists',
         ]);
@@ -445,6 +464,7 @@ describe('lesson courses', () => {
             mode: null,
             explanation: null,
             wrongPlaceTip: null,
+            advanced: false,
             steps: [
                 {
                     title: null,
@@ -524,7 +544,7 @@ describe('lesson courses', () => {
 
         test('5 もし〜なら: says one line when the mouse touches the cat and another when it does not', () => {
             const c = challenge('blocks-l1-if');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 1]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 2]);
             // 課題の全文では読みやすいところで改行する（課題バーの 1 行ではつなぐ）
             expect(jaText(c.task)).toBe(
                 'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」と言うようにしよう',
@@ -562,6 +582,7 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 'セリフがかわらないときは、「言う」が「もし」の中と「でなければ」の中に 1 つずつ入っているか見よう。',
                 '1 回しか調べないときは、「ずっと」の中に入っているか見よう。',
+                '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
             ]);
             expect(c.goal).toEqual([
                 {
@@ -578,7 +599,7 @@ describe('lesson courses', () => {
 
         test('6 聞いて答えよう: asks the name and says the answer and the seconds it took', () => {
             const c = challenge('blocks-l1-ask-answer');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 2]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 3]);
             expect(jaText(c.task)).toBe(
                 'ネコを押したら名前を聞いて、\n答えた名前と、答えるまでにかかった秒数を言うようにしよう',
             );
@@ -610,6 +631,7 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 '「答え」という文字を言ってしまうときは、文字を書いたのではなく、丸い「答え」のブロックを入れたか見よう。',
                 '秒数がとても大きいときは、「タイマーをリセット」が「聞いて待つ」の前にあるか見よう。',
+                '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
             ]);
             expect(c.goal).toEqual([
                 {
@@ -634,7 +656,7 @@ describe('lesson courses', () => {
 
         test('7 クイズを作ろう: says 正解です for 7 and ちがいます for another number', () => {
             const c = challenge('blocks-l1-quiz');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 3]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l2', 4]);
             expect(jaText(c.task)).toBe(
                 'ネコを押したら「4＋3＝？」と聞いて、\n7 なら「正解です」、ちがえば「ちがいます」と言うようにしよう',
             );
@@ -772,7 +794,7 @@ describe('lesson courses', () => {
 
         test('10 しゃべらせよう: the Text to Speech extension speaks when the cat is clicked', () => {
             const c = challenge('blocks-l1-speak');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 3]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 4]);
             expect(jaText(c.task)).toBe(
                 '拡張機能「音声合成」を足して、\nネコを押したら「ボタンが押されました」としゃべるようにしよう',
             );
@@ -810,7 +832,7 @@ describe('lesson courses', () => {
 
         test('11 メッセージをためよう: keeps the answers in the list トーク', () => {
             const c = challenge('blocks-l1-message-list');
-            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 4]);
+            expect([findChallenge(c.id).lesson.id, c.number]).toEqual(['blocks-l3', 5]);
             expect(jaText(c.task)).toBe(
                 'ネコを押したら「メッセージは？」と聞いて、\n答えをリスト「トーク」にためよう。\n3 つためてみよう',
             );
@@ -1108,7 +1130,8 @@ describe('lesson courses', () => {
                 const hats = [code, ...built.map((s) => s.code)]
                     .join('\n')
                     .split('\n')
-                    .filter((line) => /^when_\w+/.test(line))
+                    // 拡張機能のハット（micro:bit More の `microbit.when("shake")` など・#2799）も帽子のブロック
+                    .filter((line) => /^(when_\w+|\w+\.when\w*\()/.test(line))
                     .map((line) => line.replace(/ do$/, ''));
                 expect(hats.length).toBeGreaterThan(0);
                 const drawn = c.steps.map((s) => localizeCode(s.blocks, locale) || '');
@@ -1948,7 +1971,8 @@ describe('the emphasis marks (**) in the hints', () => {
     test('the activity diagram hints describe the shapes, not pentagons or boxes', () => {
         Object.keys(LOCALES).forEach((locale) =>
             Object.entries(LOCALES[locale])
-                .filter(([id]) => id.startsWith('gui.lessons.challenge.'))
+                // 正多角形のコース（#1635）は算数の図形として正五角形を言う（アクティビティ図のヒントではない）
+                .filter(([id]) => id.startsWith('gui.lessons.challenge.') && !/\.polygon-/.test(id))
                 .forEach(([id, text]) =>
                     expect({ id, text }).toEqual({
                         id,
@@ -2441,7 +2465,7 @@ describe('courseSize (#1888)', () => {
             lessonCount: course.lessons.length,
             challengeCount: course.lessons.reduce((sum, lesson) => sum + lesson.challenges.length, 0),
         });
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 11 });
+        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 13 });
     });
 });
 
@@ -2449,13 +2473,13 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
     const course = findCourse('kyou-kara-programmer');
     const lesson0 = findLesson('blocks-l0');
 
-    test('is the warmup lesson at the start of the course, outside the 11 of the course', () => {
+    test('is the warmup lesson at the start of the course, outside the 13 of the course', () => {
         expect(lesson0.warmup).toBe(true);
         expect(course.warmupLessons).toEqual([lesson0]);
         expect(courseLessons(course).map((l) => l.id)).toEqual(['blocks-l0', 'blocks-l1', 'blocks-l2', 'blocks-l3']);
-        // コースの数（課題・進みぐあい・クラスの画面の n / 11）は変えない
+        // コースの数（課題・進みぐあい・クラスの画面の n / 13）は変えない
         expect(course.lessons).not.toContain(lesson0);
-        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 11 });
+        expect(courseSize(course)).toEqual({ lessonCount: 3, challengeCount: 13 });
         expect(lessonNumberOf(course, lesson0)).toBe(0);
         expect(lessonNumberOf(course, findLesson('blocks-l1'))).toBe(1);
         expect(findChallenge('blocks-l0-where')).toEqual({
@@ -2471,7 +2495,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         expect(ja[lesson0.name.id]).toBe('スモウルビーをたんけんしよう');
     });
 
-    test('has the 8 challenges of the spec, with 1 to 5 hint pages each', () => {
+    test('has the 8 challenges of the spec, with 1 to 6 hint pages each', () => {
         expect(lesson0.challenges.map((c) => `0-${c.number} ${ja[c.name.id]}`)).toEqual([
             '0-1 どこでしょう？',
             '0-2 ネコをつかんで動かそう',
@@ -2484,7 +2508,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         ]);
         lesson0.challenges.forEach((c) => {
             expect(c.steps.length).toBeGreaterThanOrEqual(1);
-            expect(c.steps.length).toBeLessThanOrEqual(5);
+            expect(c.steps.length).toBeLessThanOrEqual(6);
             expect(validateGoal(c.goal)).toEqual([]);
         });
     });
@@ -2507,9 +2531,10 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
                 ],
             },
         ]);
+        // さいごにルビータブを開く（プログラムの書き方が 2 つあることを見る・#2805）
         expect(goals['blocks-l0-tabs']).toEqual([
             { type: 'currentCostume', number: 2 },
-            { type: 'tab', tab: 'code' },
+            { type: 'tab', tab: 'ruby' },
         ]);
         expect(goals['blocks-l0-sprite-backdrop']).toEqual([
             { type: 'sprites', min: 2 },
@@ -2551,6 +2576,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
                 HINT_TARGETS.COSTUMES_TAB,
                 HINT_TARGETS.SOUNDS_TAB,
                 HINT_TARGETS.CODE_TAB,
+                HINT_TARGETS.RUBY_TAB,
             ]),
         );
     });
@@ -2571,6 +2597,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
             { costume: 2 },
             { tab: 'sounds' },
             { focusClicked: true },
+            { tab: 'code' },
             null,
         ]);
         // 止めるボタンのページは押さなくてもよいので「次へ」で進む
@@ -2629,11 +2656,374 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
 
     test('0-6 starts with Shimaraby, who has 2 costumes, and names its sound "Chirp" (#2146)', () => {
         const tabs = findChallenge('blocks-l0-tabs').challenge;
-        expect(tabs.setup).toEqual({ sprites: ['Shimaraby'] });
+        expect(tabs.setup).toEqual(expect.objectContaining({ sprites: ['Shimaraby'] }));
         // ほかのレッスン 0 のチャレンジはネコのまま
         lesson0.challenges.filter((c) => c !== tabs).forEach((c) => expect((c.setup || {}).sprites).toBeUndefined());
         expect(ja['gui.lessons.challenge.blocks-l0-tabs.task']).toContain('「Chirp」という名前の音');
         expect(en['gui.lessons.challenge.blocks-l0-tabs.task']).toContain('"Chirp"');
         expect(jaHira['gui.lessons.challenge.blocks-l0-tabs.step4']).toContain('「Chirp」という なまえの おと');
+    });
+
+    test('0-6 starts with blocks that move Shimaraby, and opens the Ruby tab with furigana (#3288)', () => {
+        const tabs = findChallenge('blocks-l0-tabs').challenge;
+        // 旗で動くブロックを入れて始める（ルビータブで、そのブロックが Ruby の文で見える）
+        expect(tabs.setup.code).toBe(
+            'when_flag_clicked do\n  self.rotation_style = "left-right"\n  loop do\n    move(10)\n    bounce_if_on_edge\n  end\nend\n',
+        );
+        // 2 つめの絵をえらぶ判定とぶつからないよう、絵を変えるブロックは入れない
+        expect(tabs.setup.code).not.toMatch(/costume/);
+        expect(tabs.goal).toEqual([
+            { type: 'currentCostume', number: 2 },
+            { type: 'tab', tab: 'ruby' },
+        ]);
+        // タブはコードのまま、ルビータブのモードだけをふりがなにする
+        expect(tabs.setup.rubyMode).toBe('furigana');
+        expect(tabs.setup.tab).toBeUndefined();
+        expect(setupForChallenge(course, tabs)).toEqual(
+            expect.objectContaining({ tab: 'code', rubyMode: 'furigana', sprites: ['Shimaraby'] }),
+        );
+        // 課題とヒントで、コードタブのブロックがルビータブでは Ruby の文で書かれていることを言う
+        expect(ja[tabs.task.id]).toContain('コードタブのブロック');
+        expect(ja['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('コードタブのブロック');
+        expect(jaHira[tabs.task.id]).toContain('コードタブの ブロック');
+        expect(jaHira['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('コードタブの ブロック');
+        expect(en[tabs.task.id]).toContain('blocks in the Code tab');
+        expect(en['gui.lessons.challenge.blocks-l0-tabs.step6']).toContain('blocks in the Code tab');
+    });
+});
+
+// 書籍の第 1 章「今日から君はプログラマー！」で抜けていたもの（#2805）
+describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () => {
+    test('おいかけよう opens lesson 2: forever point towards the mouse pointer and move', () => {
+        const { lesson, challenge: c } = findChallenge('blocks-l2-chase');
+        expect([lesson.id, c.number]).toEqual(['blocks-l2', 1]);
+        expect(c.allowedBlocks).toEqual({
+            event: ['event_whenflagclicked'],
+            control: ['control_forever'],
+            motion: ['motion_pointtowards', 'motion_movesteps'],
+        });
+        expect(c.goal).toEqual([
+            {
+                type: 'uses',
+                trigger: { hat: 'event_whenflagclicked' },
+                blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+            },
+            { type: 'moved' },
+        ]);
+        expect(validateGoal(c.goal)).toEqual([]);
+        expect(c.code).toBe(
+            'when_flag_clicked do\n  loop do\n    point_towards("_mouse_")\n    move(10)\n  end\nend\n',
+        );
+        // 1 回しか向かない・「へ行く」ととりちがえる
+        expect(c.debug.map((tip) => ja[tip.id])).toEqual([
+            expect.stringContaining('「ずっと」の中'),
+            expect.stringContaining('「へ行く」ではなく「へ向ける」'),
+        ]);
+    });
+
+    test('つかまえよう follows the message in lesson 3: the cat chases the mouse and says when it touches it', () => {
+        const { lesson, challenge: c } = findChallenge('blocks-l3-catch');
+        expect([lesson.id, c.number]).toEqual(['blocks-l3', 3]);
+        expect(c.goal).toEqual([
+            { type: 'sprites', min: 2 },
+            {
+                type: 'uses',
+                trigger: { hat: 'event_whenflagclicked' },
+                blocks: [
+                    { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
+                    { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: /^(?!_mouse_$|_edge_$)/ } },
+                ],
+            },
+            { type: 'said', text: /\S/ },
+        ]);
+        expect(validateGoal(c.goal)).toEqual([]);
+        // 「にふれた」の相手はスプライトだけ（マウスのポインター・端では通さない）
+        const touching = c.goal[1].blocks[1].args.TOUCHINGOBJECTMENU;
+        expect(['Mouse1', '_mouse_', '_edge_'].map((name) => touching.test(name))).toEqual([true, false, false]);
+        // 言う文字は何でもよい（ローマ字をまだ習っていない子のため）
+        expect(c.goal[2].text.test('ねこ')).toBe(true);
+        expect(c.goal[2].text.test('')).toBe(false);
+        expect(c.spriteCodes).toEqual([
+            { sprite: 'Mouse1', code: 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n' },
+        ]);
+        expect(c.code.en).toContain('touching?("Mouse1")');
+        expect(c.code.ja).toContain('say("つかまえた！")');
+        // 最後のヒントで、名前を付けてコンピューターに保存する
+        const last = c.steps[c.steps.length - 1];
+        expect(ja[last.title.id]).toContain('コンピューターに保存する');
+        expect(en[last.title.id]).toContain('Save to your computer');
+    });
+
+    test('the hints add how to take off and delete a block, and how to type Japanese', () => {
+        expect(ja['gui.lessons.challenge.blocks-l0-snap.step3']).toContain('下のブロックをドラッグすると外れる');
+        expect(findChallenge('blocks-l0-change-number').challenge.debug.map((tip) => ja[tip.id])[1]).toContain(
+            '右クリックして「ブロックを削除」',
+        );
+        ['blocks-l1-if', 'blocks-l1-ask-answer'].forEach((id) => {
+            const tips = findChallenge(id).challenge.debug.map((tip) => ja[tip.id]);
+            expect(tips[tips.length - 1]).toContain('「半角／全角」');
+        });
+    });
+
+    test('0-5 asks what a program is, and 0-7 ends at the Ruby tab', () => {
+        const flag = findChallenge('blocks-l0-flag').challenge;
+        expect(flag.quiz).toEqual(challengeQuiz('blocks-l0-flag', 0));
+        expect(ja[flag.quiz.choices[0].id]).toContain('順番にならべた命令');
+        const tabs = findChallenge('blocks-l0-tabs').challenge;
+        expect(tabs.steps.map((s) => s.target).slice(-2)).toEqual([HINT_TARGETS.CODE_TAB, HINT_TARGETS.RUBY_TAB]);
+    });
+
+    test('the ja-Hira strings of the new challenges have no kanji', () => {
+        Object.keys(jaHira)
+            .filter((id) => /blocks-l2-chase|blocks-l3-catch|blocks-l0-flag\.quiz|blocks-l0-tabs\.step6/.test(id))
+            .forEach((id) =>
+                expect({ id, text: jaHira[id] }).toEqual({ id, text: expect.not.stringMatching(/\p{Script=Han}/u) }),
+            );
+    });
+});
+
+describe('course category and audience (#2792)', () => {
+    const fakeIntl = (messages) => ({
+        formatMessage: ({ id }, values = {}) => messages[id].replace(/\{(\w+)\}/g, (_, key) => String(values[key])),
+    });
+
+    test('the 4 categories in the order of the lessons library', () => {
+        expect(COURSE_CATEGORY_ORDER).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
+        expect(Object.values(COURSE_CATEGORIES).sort()).toEqual([...COURSE_CATEGORY_ORDER].sort());
+    });
+
+    test('the courses are in the decided categories', () => {
+        expect(findCourse('kyou-kara-programmer').category).toBe(COURSE_CATEGORIES.BASICS);
+        expect(findCourse('chat-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
+        expect(findCourse('jidou-sensor-motor').category).toBe(COURSE_CATEGORIES.HARDWARE);
+        expect(findCourse('seitakakkei-wo-kakou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
+        expect(findCourse('manpokei-wo-tsukurou').category).toBe(COURSE_CATEGORIES.HARDWARE);
+        expect(findCourse('rizumu-wo-tsukurou').category).toBe(COURSE_CATEGORIES.SOUND_AND_SHAPES);
+        expect(findCourse('chihou-quiz-wo-tsukurou').category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
+    });
+
+    test('the courses have their audience (grades counted from 小 1 = 1, and a subject)', () => {
+        expect(findCourse('kyou-kara-programmer').audience).toEqual({ grades: [3, 9], subject: SUBJECTS.GENERAL });
+        expect(findCourse('chat-wo-tsukurou').audience).toEqual({ grades: [8, 8], subject: SUBJECTS.TECHNOLOGY });
+        expect(findCourse('jidou-sensor-motor').audience).toEqual({ grades: [9, 9], subject: SUBJECTS.TECHNOLOGY });
+        expect(findCourse('seitakakkei-wo-kakou').audience).toEqual({ grades: [5, 5], subject: SUBJECTS.MATH });
+        expect(findCourse('manpokei-wo-tsukurou').audience).toEqual({ grades: [6, 6], subject: SUBJECTS.SCIENCE });
+        expect(findCourse('rizumu-wo-tsukurou').audience).toEqual({ grades: [3, 3], subject: SUBJECTS.MUSIC });
+        expect(findCourse('chihou-quiz-wo-tsukurou').audience).toEqual({
+            grades: [4, 4],
+            subject: SUBJECTS.SOCIAL_STUDIES,
+        });
+    });
+
+    test('every course is valid', () => {
+        COURSES.forEach((course) =>
+            expect({ id: course.id, errors: validateCourse(course) }).toEqual({
+                id: course.id,
+                errors: [],
+            }),
+        );
+    });
+
+    test('defineCourse keeps the category and copies the audience; without them they are null', () => {
+        const grades = [5, 5];
+        const course = defineCourse({
+            id: 'c',
+            language: LANGUAGES.BLOCKS,
+            lessons: [],
+            category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+            audience: { grades, subject: SUBJECTS.MATH },
+        });
+        expect(course.category).toBe('sound-and-shapes');
+        expect(course.audience).toEqual({ grades: [5, 5], subject: 'math' });
+        expect(course.audience.grades).not.toBe(grades);
+        const bare = defineCourse({ id: 'd', language: LANGUAGES.BLOCKS, lessons: [] });
+        expect(bare.category).toBeNull();
+        expect(bare.audience).toBeNull();
+    });
+
+    test('validateCourse finds what is wrong with the category, the audience and the required ones', () => {
+        const make = (category, audience) =>
+            defineCourse({ id: 'x', language: LANGUAGES.BLOCKS, lessons: [], category, audience });
+        const ok = { grades: [5, 6], subject: SUBJECTS.MATH };
+        expect(validateCourse(make(COURSE_CATEGORIES.BASICS, ok))).toEqual([]);
+        expect(validateCourse(make(undefined, ok))).toEqual(['category']);
+        expect(validateCourse(make('kids', ok))).toEqual(['category']);
+        expect(validateCourse(make(COURSE_CATEGORIES.BASICS, undefined))).toEqual(['audience']);
+        expect(validateCourse(make(COURSE_CATEGORIES.BASICS, { grades: [5, 6], subject: 'art' }))).toEqual([
+            'audience.subject',
+        ]);
+        // 発展だけのレッスン（#2793）
+        const advancedOnly = defineCourse({
+            id: 'y',
+            language: LANGUAGES.BLOCKS,
+            lessons: [
+                defineLesson({ id: 'y-l1', challenges: [{ id: 'y1' }, { id: 'y2', advanced: true }] }),
+                defineLesson({ id: 'y-l2', challenges: [{ id: 'y3', advanced: true }] }),
+            ],
+            category: COURSE_CATEGORIES.BASICS,
+            audience: ok,
+        });
+        expect(validateCourse(advancedOnly)).toEqual(['lessons.required']);
+        [[6, 5], [0, 3], [3, 13], [3], [3.5, 4], ['3', 4]].forEach((grades) =>
+            expect({
+                grades,
+                errors: validateCourse(make(COURSE_CATEGORIES.BASICS, { grades, subject: SUBJECTS.MATH })),
+            }).toEqual({ grades, errors: ['audience.grades'] }),
+        );
+    });
+
+    test('every category and subject has its words in en / ja / ja-Hira, and ja-Hira has no kanji', () => {
+        const ids = [
+            ...COURSE_CATEGORY_ORDER.map((c) => courseCategoryMessage(c).id),
+            ...Object.values(SUBJECTS).map((s) => `gui.lessons.subject.${s}`),
+            ...['elementary', 'juniorHigh', 'highSchool', 'from', 'label'].map((k) => `gui.lessons.audience.${k}`),
+        ];
+        Object.entries(LOCALES).forEach(([locale, messages]) =>
+            ids.forEach((id) =>
+                expect({ locale, id, text: typeof messages[id] }).toEqual({ locale, id, text: 'string' }),
+            ),
+        );
+        ids.forEach((id) =>
+            expect({ id, text: jaHira[id] }).toEqual({ id, text: expect.not.stringMatching(/\p{Script=Han}/u) }),
+        );
+    });
+
+    test('courseAudienceLabel says the subject and the grade like 算数・小学 5 年生', () => {
+        const intl = fakeIntl(ja);
+        const label = (grades, subject) => courseAudienceLabel({ audience: { grades, subject } }, intl);
+        expect(label([5, 5], SUBJECTS.MATH)).toBe('算数・小学 5 年生');
+        expect(label([3, 9], SUBJECTS.GENERAL)).toBe('各教科・小学 3 年生〜');
+        expect(label([8, 8], SUBJECTS.TECHNOLOGY)).toBe('技術・中学 2 年生');
+        expect(label([9, 9], SUBJECTS.TECHNOLOGY)).toBe('技術・中学 3 年生');
+        expect(label([10, 12], SUBJECTS.INFORMATICS)).toBe('情報・高校 1 年生〜');
+        expect(courseAudienceLabel({ audience: null }, intl)).toBeNull();
+        expect(courseAudienceLabel({}, intl)).toBeNull();
+    });
+
+    test('courseAudienceLabel in en and ja-Hira', () => {
+        const course = { audience: { grades: [5, 5], subject: SUBJECTS.MATH } };
+        expect(courseAudienceLabel(course, fakeIntl(en))).toBe('Math · Grade 5');
+        expect(courseAudienceLabel({ audience: { grades: [3, 9], subject: SUBJECTS.GENERAL } }, fakeIntl(en))).toBe(
+            'All subjects · Grade 3+',
+        );
+        expect(courseAudienceLabel(course, fakeIntl(jaHira))).toBe('さんすう・しょうがく 5 ねんせい');
+    });
+});
+
+describe('related materials (#2795)', () => {
+    const materialsOf = (id) => findCourse(id).materials.map((m) => [m.id, m.kind, m.url]);
+
+    test('the courses have their related materials', () => {
+        expect(materialsOf('kyou-kara-programmer')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('chat-wo-tsukurou')).toEqual([
+            [
+                'kairyudo-twoway-web',
+                MATERIAL_KINDS.TEXTBOOK,
+                'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
+            ],
+            ['worksheet-d2-chat', MATERIAL_KINDS.WORKSHEET, 'https://smalruby.app/assignments/#jhs-tech-d2-chat'],
+        ]);
+        expect(materialsOf('jidou-sensor-motor')).toEqual([
+            [
+                'worksheet-d3-control',
+                MATERIAL_KINDS.WORKSHEET,
+                'https://smalruby.app/assignments/#jhs-tech-d3-control',
+            ],
+        ]);
+        expect(materialsOf('catch-game-wo-tsukurou')).toEqual([['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, null]]);
+    });
+
+    test('every material has its title and note in en / ja / ja-Hira', () => {
+        COURSES.flatMap((c) => c.materials).forEach((m) => {
+            [m.title.id, m.note.id].forEach((id) => {
+                expect({ id, en: typeof en[id], ja: typeof ja[id], jaHira: typeof jaHira[id] }).toEqual({
+                    id,
+                    en: 'string',
+                    ja: 'string',
+                    jaHira: 'string',
+                });
+            });
+        });
+    });
+
+    test('the chapters of the book have the short title and note in en / ja / ja-Hira (#3292)', () => {
+        const chapters = COURSES.flatMap((c) => c.materials).filter((m) => m.id.startsWith('kirakira-ruby-ch'));
+        // 同じ章を 2 つのコースが使っても落ちないように、id は重ねずに比べる
+        expect([...new Set(chapters.map((m) => m.id))].sort()).toEqual(
+            [1, 2, 3, 4, 5, 6].map((n) => `kirakira-ruby-ch${n}`),
+        );
+        chapters.forEach((m) => {
+            [m.shortTitle.id, m.shortNote.id].forEach((id) => {
+                expect({ id, en: typeof en[id], ja: typeof ja[id], jaHira: typeof jaHira[id] }).toEqual({
+                    id,
+                    en: 'string',
+                    ja: 'string',
+                    jaHira: 'string',
+                });
+                // ふりがなの短い文言にも漢字を使わない
+                expect(jaHira[id]).not.toMatch(/\p{Script=Han}/u);
+            });
+        });
+    });
+
+    test('a material without the short wording has no short title and note (#3292)', () => {
+        const course = defineCourse({
+            id: 'c',
+            language: LANGUAGES.BLOCKS,
+            lessons: [],
+            materials: [{ id: 'no-such-material', kind: MATERIAL_KINDS.BOOK }],
+        });
+        expect(course.materials[0].shortTitle).toBeNull();
+        expect(course.materials[0].shortNote).toBeNull();
+    });
+
+    test('defineCourse makes the materials with message descriptors; without them it is empty', () => {
+        const course = defineCourse({
+            id: 'c',
+            language: LANGUAGES.BLOCKS,
+            lessons: [],
+            materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
+        });
+        expect(course.materials).toEqual([
+            {
+                id: 'kirakira-ruby-ch1',
+                kind: 'book',
+                url: null,
+                title: { id: 'gui.lessons.material.kirakira-ruby-ch1.title', defaultMessage: expect.any(String) },
+                note: { id: 'gui.lessons.material.kirakira-ruby-ch1.note', defaultMessage: expect.any(String) },
+                shortTitle: {
+                    id: 'gui.lessons.material.kirakira-ruby-ch1.shortTitle',
+                    defaultMessage: expect.any(String),
+                },
+                shortNote: {
+                    id: 'gui.lessons.material.kirakira-ruby-ch1.shortNote',
+                    defaultMessage: expect.any(String),
+                },
+            },
+        ]);
+        expect(defineCourse({ id: 'd', language: LANGUAGES.BLOCKS, lessons: [] }).materials).toEqual([]);
+    });
+
+    test('validateCourse finds a material with an unknown kind, a non-https url or a duplicated id', () => {
+        const make = (materials) =>
+            defineCourse({
+                id: 'x',
+                language: LANGUAGES.BLOCKS,
+                lessons: [],
+                category: COURSE_CATEGORIES.BASICS,
+                audience: { grades: [5, 6], subject: SUBJECTS.MATH },
+                materials,
+            });
+        expect(validateCourse(make([{ id: 'a', kind: 'book', url: 'https://example.com/' }]))).toEqual([]);
+        expect(validateCourse(make([{ id: 'a', kind: 'video' }]))).toEqual(['materials']);
+        expect(validateCourse(make([{ id: 'a', kind: 'book', url: 'http://example.com/' }]))).toEqual(['materials']);
+        expect(
+            validateCourse(
+                make([
+                    { id: 'a', kind: 'book' },
+                    { id: 'a', kind: 'worksheet' },
+                ]),
+            ),
+        ).toEqual(['materials']);
     });
 });

@@ -226,6 +226,22 @@ end
 
 緑の旗（ステージまたは練習ゲームパネル）を押すと接続 HAT から実行され、パネルの盤面で 1 ターンずつ動きを確認できる。妨害キャラを避けたい・アイテムを拾いたい場合は、`locate_objects` や `koshien.enemy` を使って経路を工夫していく。
 
+### 日本語で書く
+
+日本語モード（日本語タブ）でも、甲子園の AI を書ける（甲子園の拡張機能だけの特別な扱い）。上のサンプル AI は、日本語では次のようになる。
+
+```text
+ゲームに接続する("player1")
+自分の座標() != ゴールの座標() の間繰り返す:
+｜  マップ情報を取得する(自分の座標())
+｜  経路 = ゴールまでの最短経路()
+｜  移動する(経路[1])
+⎿  ターンを終了する()
+```
+
+ゴールに着くまで繰り返すときは `自分の座標() != ゴールの座標() の間繰り返す:` と書く（ずっと繰り返すと、ゴールのあとも命令を出し続けて誤りになる）。
+`経路` はスプライトのリスト（`@経路`）になる。書き方の決まり・命令の一覧・ほかの例の AI は [`docs/dncl/koshien.md`](../dncl/koshien.md)。
+
 ## 設定・データ永続化
 
 - `koshien-file` reducer で Koshien プロジェクトファイルの状態を管理
@@ -235,9 +251,11 @@ end
 
 - VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）
 - GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`
+- 日本語モード: `packages/scratch-gui/test/unit/lib/dncl/dncl-koshien-*.test.js`（`dncl-koshien-practice-game.test.js` は `docs/dncl/koshien.md` の例の AI が練習ゲームでゴールすることを確かめる）
 
 ## 関連ドキュメント
 
+- [`docs/dncl/koshien.md`](../dncl/koshien.md) — 日本語モードで甲子園の AI を書く（命令の一覧・例の AI）
 - [`docs/rubytee/`](../rubytee/) — Koshien プロジェクトの自動保存連携
 - [`docs/extension-smalruby-ruby/`](../extension-smalruby-ruby/) — 競技プログラム作成時に活用される Ruby 拡張
 

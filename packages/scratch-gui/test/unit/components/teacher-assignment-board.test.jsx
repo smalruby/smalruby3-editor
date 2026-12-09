@@ -637,6 +637,23 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
         clickCreateItem('classroom-board-create-topic');
         expect(byTestId('classroom-topic-add-input').value).toBe('');
     });
+
+    test('Escape in the add-topic dialog is left to class management, which hides with it (#3220)', () => {
+        const props = defaultProps();
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
+                </IntlProvider>
+            </div>,
+        );
+        clickCreateItem('classroom-board-create-topic');
+        fireEvent.keyDown(byTestId('classroom-topic-add-input'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+    });
 });
 
 describe('TeacherAssignmentBoard — topic sections (B6)', () => {
@@ -671,6 +688,18 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
         fireEvent.click(byTestId('classroom-topic-menu-第1回'));
         fireEvent.click(byTestId('classroom-topic-remove-第1回'));
         expect(props.onUpdateGroupTopics).toHaveBeenCalledWith('g1', { action: 'remove', name: '第1回' });
+    });
+    test('the Enter that commits an IME conversion does not end the rename', () => {
+        const props = defaultProps();
+        props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };
+        renderBoard(props);
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        fireEvent.click(byTestId('classroom-topic-rename-第1回'));
+        const input = byTestId('classroom-topic-rename-input-第1回');
+        fireEvent.change(input, { target: { value: '第一回' } });
+        fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+        expect(byTestId('classroom-topic-rename-input-第1回')).toBeInTheDocument();
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
     });
 });
 
@@ -930,7 +959,42 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
         const alert = byTestId('shared-import-success');
         expect(alert).toHaveAttribute('role', 'status');
         expect(alert.textContent).toContain('ねこあつめ入門');
+        // A result toast at the bottom left (#3011), outside the board.
+        expect(alert.parentElement.id).toBe('classroom-toast-region');
         fireEvent.click(byTestId('shared-import-open'));
         expect(props.onSelectClassroom).toHaveBeenCalledWith('c9');
+    });
+
+    test('after an import from the stream, the board goes back to the classwork tab (#3011)', () => {
+        const shared = catalogShared({ showCatalog: false });
+        const { rerender } = renderStream({ shared });
+        expect(byTestId('classroom-board-stream')).toBeInTheDocument();
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    shared={{
+                        ...shared,
+                        showCatalog: false,
+                        lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+                    }}
+                />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
+        expect(byTestId('shared-import-success')).toBeInTheDocument();
+    });
+
+    test('✕ on the import toast dismisses it (#3011)', () => {
+        const handleDismissImported = jest.fn();
+        renderBoard({
+            shared: catalogShared({
+                showCatalog: false,
+                handleDismissImported,
+                lastImported: { assignmentName: 'ねこあつめ入門', classroomId: 'c9' },
+            }),
+        });
+        fireEvent.click(byTestId('shared-import-success-close'));
+        expect(handleDismissImported).toHaveBeenCalledTimes(1);
     });
 });

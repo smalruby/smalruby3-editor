@@ -10,9 +10,10 @@
  * - `POST /release-check/review`: 結果を目印付きのコメントとして Bot で書き、🙋 を外す
  *   （外す流れは「AI に任せる」と同じ monitor-answers.js の releaseHumanGate）
  *
- * - `POST /release-check/merge?issue=N`（#2544）: 全部 OK の EPIC の topic → develop の PR を、トラッカー・PR を
- *   読み直して確かめてから draft を外してマージし、EPIC を Close にして閉じる（{@link releaseMergeOnce}）。
- *   人間が GitHub でマージしたときも同じ終わり方にする（{@link applyReleaseMergedEpics}）
+ * - `POST /release-check/merge-check?issue=N`（#2544・#3259）: 全部 OK の EPIC の topic → develop の PR を、トラッカー・PR を
+ *   読み直して確かめ、通れば PR の URL を返す（{@link releaseMergeCheckOnce}）。develop は人間の Approve が必須なので
+ *   Bot はマージしない・何も書かない。モニターが PR を開き、人間が GitHub で Approve してマージする。
+ *   merged を見て EPIC を Close にして閉じるのは {@link applyReleaseMergedEpics}
  * - `POST /release-check/close?issue=N`（#2544 の予備の口）: topic → develop の PR は merged なのに EPIC が開いたままのとき、
  *   確かめてから同じ形で閉じる（{@link releaseCloseOnce}）
  * - 確認ページ（artifact・#2474）: URL を EPIC ごとに状態ファイル（`$AUTOPILOT_STATE_DIR/release-check-pages.json`）に
@@ -45,7 +46,7 @@ function defaultIo() {
         botToken: project.botToken, readToken: project.readToken, applyIntents: project.applyIntents,
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
-        listSubIssueBodies: project.listSubIssueBodies, markPrReady: project.markPrReady, mergePr: project.mergePr,
+        listSubIssueBodies: project.listSubIssueBodies,
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
         resolvePermissions: project.resolvePermissions,
     };
@@ -215,7 +216,7 @@ async function finishEpicMerge(ctx, item, io, token, pr) {
             if (io.patchBoardCache) io.patchBoardCache(state, item.issue, intents);
         });
     }
-    // PR はもうマージ済みなので「develop へマージする」の材料は消す
+    // PR はもうマージ済みなので「GitHub で Approve してマージする」の材料は消す
     forgetReleaseMerge(state, item.issue, io);
     if (closed) setEpicCloseOffer(state, item, null);
     else if (pr) setEpicCloseOffer(state, item, { pr });
@@ -248,15 +249,15 @@ function epicCloseOfferOf(state, it) {
 }
 
 /**
- * `POST /release-check/merge?issue=N` を 1 回受ける。押したときだけトラッカーと PR を読み直し、
- * {@link planReleaseMerge} で確かめてから行う。書き込みは Bot。
+ * `POST /release-check/merge-check?issue=N` を 1 回受ける（#3259）。押したときだけトラッカーと PR を読み直し、
+ * {@link planReleaseMerge} で確かめる。読むだけで、GitHub に何も書かない（develop へのマージは人間が GitHub で行う）。
+ * 通れば PR の URL・確かめた topic の SHA（短い形）・注意（時間の外・workflow のファイル・draft）を返す。
  * @param {object} ctx { cfg, state, log, now }
  * @param {number|string} issueRaw
- * @param {object} body `{confirmOffHours?: boolean}`
  * @param {object} [deps] I/O の差し替え
  * @returns {Promise<{status:number, body:object}>}
  */
-async function releaseMergeOnce(ctx, issueRaw, body, deps = {}) {
+async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
     const issue = /^\d+$/.test(String(issueRaw || '')) ? Number(issueRaw) : null;
     if (!issue) return { status: 400, body: { error: 'issue (positive integer) required' } };
     const { cfg, state, log } = ctx;
@@ -290,44 +291,32 @@ async function releaseMergeOnce(ctx, issueRaw, body, deps = {}) {
                 const permissions = await io.resolvePermissions(cfg.repo,
                     [...(src.reviews || []), ...(src.reviewComments || []), ...(src.issueComments || [])].map((x) => x && x.user), readTok);
                 prFeedback = selectPrFeedback({ ...src, handled, permissions });
-                // 権限を確かめられなかった人のものは、黙って落とさずにマージを待たせる
+                // 権限を確かめられなかった人のものは、黙って落とさずに待たせる
                 unknownFeedback = unknownPrFeedbackAuthors({ ...src, handled, permissions });
                 if (unknownFeedback.length) {
-                    log(`#${issue}: release merge waits: permission unknown for ${unknownFeedback.map((f) => `${f.author}:${f.ref}`).join(', ')}`);
+                    log(`#${issue}: release merge check waits: permission unknown for ${unknownFeedback.map((f) => `${f.author}:${f.ref}`).join(', ')}`);
                 }
                 pr = await io.getEpicMergeFacts(cfg.repo, marker.pr, readTok);
             }
             const readiness = releaseMergeReadiness({ comments, prFeedback, unknownFeedback });
-            plan = planReleaseMerge({
-                readiness, pr, nowMs: (ctx.now || Date.now)(), confirmOffHours: Boolean(body && body.confirmOffHours === true), epic: issue,
-            });
+            plan = planReleaseMerge({ readiness, pr, nowMs: (ctx.now || Date.now)(), epic: issue });
         } catch (e) {
             const error = sanitizeForSurface(e.message);
             log(`#${issue}: release merge check failed: ${error}`);
             return { status: 502, body: { error, issue } };
         }
         if (plan.action === 'refuse') {
-            log(`#${issue}: release merge refused (${plan.code})`);
+            log(`#${issue}: release merge check refused (${plan.code})`);
             return { status: 409, body: { error: plan.reason, code: plan.code, issue } };
         }
-        if (plan.action === 'confirm') {
-            return { status: 409, body: { error: plan.reason, code: plan.code, confirm: true, issue } };
-        }
-        const token = await io.botToken();
-        try {
-            if (plan.steps.includes('ready')) await io.markPrReady(cfg.repo, plan.pr, token);
-            await io.mergePr(cfg.repo, plan.pr, token);
-        } catch (e) {
-            const error = sanitizeForSurface(e.message);
-            log(`#${issue}: release merge of PR #${plan.pr} failed: ${error}`);
-            return {
-                status: 502,
-                body: { error: `PR #${plan.pr} をマージできませんでした（${error}）。Bot の権限で通らないときは GitHub でマージしてください`, issue, pr: plan.pr },
-            };
-        }
-        log(`#${issue}: PR #${plan.pr} merged to develop from the monitor`);
-        const failed = await finishEpicMerge(ctx, item, io, token, plan.pr);
-        return { status: 200, body: { ok: true, issue, pr: plan.pr, closed: !failed.length, failed } };
+        log(`#${issue}: release merge check passed for PR #${plan.pr} (${plan.head}) -> the human approves and merges on GitHub`);
+        return {
+            status: 200,
+            body: {
+                ok: true, issue, pr: plan.pr, head: plan.head, notes: plan.notes, reason: plan.reason,
+                url: `https://github.com/${cfg.repo}/pull/${plan.pr}`,
+            },
+        };
     } finally {
         inFlight.delete(issue);
     }
@@ -437,7 +426,7 @@ async function applyReleaseMergedEpics(boardItems, cfg, state, log, deps = {}) {
     return done;
 }
 
-/** 全部 OK の材料の状態ファイル（daemon の再起動をまたいで「develop へマージする」を出し続ける） */
+/** 全部 OK の材料の状態ファイル（daemon の再起動をまたいで「GitHub で Approve してマージする」を出し続ける） */
 function releaseMergesPath(env) { return path.join(stateDir(env), 'release-check-merges.json'); }
 
 /** 全部 OK の材料を読む。無い・壊れているときは空 */
@@ -457,7 +446,7 @@ function saveReleaseMerges(merges, deps = {}) {
 }
 
 /**
- * release-check の結果から、モニターの「develop へマージする」を出す材料を覚える（全部 OK のときだけ。
+ * release-check の結果から、モニターの「GitHub で Approve してマージする」を出す材料を覚える（全部 OK のときだけ。
  * ほかの結果なら消す）。board のキャッシュにも載せる。押したときは daemon が改めて確かめる。
  * @returns {boolean} 変わったか
  */
@@ -612,7 +601,7 @@ function readJson(req, max, cb) {
 }
 
 /**
- * daemon の HTTP に `GET /release-check`・`POST /release-check/review`・`POST /release-check/merge`・`POST /release-check/close` を足す。扱ったら true を返す。
+ * daemon の HTTP に `GET /release-check`・`POST /release-check/review`・`POST /release-check/merge-check`・`POST /release-check/close` を足す。扱ったら true を返す。
  * @param {object} req
  * @param {object} res
  * @param {URL} url
@@ -620,7 +609,7 @@ function readJson(req, max, cb) {
  * @returns {boolean}
  */
 function handleReleaseCheckHttp(req, res, url, ctx) {
-    const paths = ['/release-check', '/release-check/review', '/release-check/merge', '/release-check/close'];
+    const paths = ['/release-check', '/release-check/review', '/release-check/merge-check', '/release-check/close'];
     if (!ctx || !paths.includes(url.pathname)) return false;
     const send = (code, obj) => {
         res.writeHead(code, { 'content-type': 'application/json' });
@@ -636,7 +625,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
     readJson(req, 64 * 1024, (err, body) => {
         if (err) return send(400, { error: `bad body: ${err.message}` });
         const issue = url.searchParams.get('issue');
-        const run = url.pathname === '/release-check/merge' ? releaseMergeOnce(ctx, issue, body, ctx.deps)
+        const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps)
             : url.pathname === '/release-check/close' ? releaseCloseOnce(ctx, issue, ctx.deps)
                 : releaseReviewOnce(ctx, body, ctx.deps);
         run.then((r) => send(r.status, r.body)).catch(fail);
@@ -647,6 +636,6 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
 module.exports = {
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
-    postReleasePageAnswer, releaseMergeOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
+    postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
     saveReleaseMerges, rememberReleaseMerge, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

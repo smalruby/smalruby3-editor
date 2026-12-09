@@ -16,6 +16,7 @@ import {
     OUTPUT_PORTS,
     partsForPort,
 } from '../../lib/studuino-port-settings';
+import { partMessages } from '../../lib/studuino-ruby/studuino-part-messages';
 import Box from '../box/box.jsx';
 import BoardPicture from './board-picture.jsx';
 import PartPicture from './part-picture.jsx';
@@ -51,55 +52,6 @@ const messages = defineMessages({
         defaultMessage: 'Max speed (%)',
         description: 'Label of the DC motor max speed rate input (0 to 100 percent)',
         id: 'gui.studuinoPortSettings.dcMotorCalibration',
-    },
-});
-
-const partMessages = defineMessages({
-    servo_motor: {
-        defaultMessage: 'Servo motor',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.servoMotor',
-    },
-    dc_motor: {
-        defaultMessage: 'DC motor',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.dcMotor',
-    },
-    led: { defaultMessage: 'LED', description: 'Studuino part name', id: 'gui.studuinoPortSettings.part.led' },
-    buzzer: {
-        defaultMessage: 'Buzzer',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.buzzer',
-    },
-    light_sensor: {
-        defaultMessage: 'Light sensor',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.lightSensor',
-    },
-    sound_sensor: {
-        defaultMessage: 'Sound sensor',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.soundSensor',
-    },
-    ir_photoreflector: {
-        defaultMessage: 'Infrared sensor (photoreflector)',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.irPhotoreflector',
-    },
-    temperature_sensor: {
-        defaultMessage: 'Temperature sensor',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.temperatureSensor',
-    },
-    touch_sensor: {
-        defaultMessage: 'Touch sensor',
-        description: 'Studuino part name',
-        id: 'gui.studuinoPortSettings.part.touchSensor',
-    },
-    push_switch: {
-        defaultMessage: 'Button',
-        description: 'Studuino part name (the cross buttons on the board)',
-        id: 'gui.studuinoPortSettings.part.pushSwitch',
     },
 });
 
@@ -531,6 +483,4 @@ StuduinoPortSettingsModal.propTypes = {
     }).isRequired,
 };
 
-// 部品の名前（Studuino モードの練習用の基板のパネルも使う）
-export { partMessages };
 export default StuduinoPortSettingsModal;

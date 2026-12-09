@@ -54,6 +54,40 @@ test('releaseCheckMode: 目印付きの bot コメントだけで段を決める
     assert.deepEqual(rc.releaseCheckMode([check1, c(rc.releaseReviewMarker(1), human)]), { mode: 'collect', round: 1 });
 });
 
+test('releasePageUnanswered: 確認ページの答えを送る前に渡されたら、まとめ直さずに 🙋 を戻す（#3267）', () => {
+    const c = (body) => ({ id: Math.random(), body, user: bot });
+    const check1 = c(rc.releaseCheckMarker(1));
+    // 観点のコメントがあり、答えが下書きのまま（action=none）→ 答えが無い
+    assert.deepEqual(rc.releasePageUnanswered([check1], { pageAction: 'none' }), { unanswered: true, round: 1 });
+    // 答えを受けた（post / skip）・確認ページが無い（null）は対象外
+    for (const pageAction of ['post', 'skip', null, undefined]) {
+        assert.equal(rc.releasePageUnanswered([check1], { pageAction }).unanswered, false, String(pageAction));
+    }
+    // 観点のコメントがまだ無い（最初の collect）は対象外
+    assert.equal(rc.releasePageUnanswered([], { pageAction: 'none' }).unanswered, false);
+    // PR のまだ受けていないレビューがあれば、それを受ける（対象外）
+    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', pendingPrFeedback: 1 }).unanswered, false);
+    // モニターのダイアログの結果がある（result の段）は対象外
+    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(1))], { pageAction: 'none' }).unanswered, false);
+    // 前の round の結果を受けたあと（次の round の collect）は、新しい観点をまとめる（対象外）
+    assert.equal(rc.releasePageUnanswered([check1, c(rc.releaseReviewMarker(1)), c(rc.releaseResultMarker(1))],
+        { pageAction: 'none' }).unanswered, false);
+    assert.match(rc.RELEASE_PAGE_UNANSWERED_TEXT, /答えを送ってから、もう一度渡してください/);
+});
+
+test('releasePageUnanswered: 観点を書いたあとに子が足された（prOnly の直しが済んで戻った）ら、まとめ直す（#3267）', () => {
+    const check1 = { id: 1, body: rc.releaseCheckMarker(1), user: bot, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T01:00:00Z' };
+    const before = { number: 10, created_at: '2026-11-30T00:00:00Z' };
+    const fix = { number: 11, created_at: '2026-12-02T00:00:00Z' };
+    // 前からある子だけなら、答えが無い
+    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', subs: [before] }).unanswered, true);
+    // PR のレビューだけを受けて（結果の目印なし）作った直しの子がある → 観点が古いので、まとめ直す（対象外）
+    assert.equal(rc.releasePageUnanswered([check1], { pageAction: 'none', subs: [before, fix] }).unanswered, false);
+    // まとめ直して観点のコメントを直した（updated_at が子より後）なら、また答えを待つ
+    const check1b = { ...check1, updated_at: '2026-12-03T00:00:00Z' };
+    assert.equal(rc.releasePageUnanswered([check1b], { pageAction: 'none', subs: [before, fix] }).unanswered, true);
+});
+
 const CHECK_BODY = [
     rc.releaseCheckMarker(2),
     '## リリース確認（round 2）',
@@ -362,4 +396,15 @@ test('releaseTopicPlan: topic が無い EPIC は develop から作る・あれ�
     assert.equal(rc.releaseTopicPlan({ epic: 2708, title, remoteBranches: ['refs/heads/topic/autopilot-epic-2708'] }).action, 'remote');
     // 別案のブランチ（-alt-N）は topic として選ばない
     assert.equal(rc.releaseTopicPlan({ epic: 5, title: '', existingBodies: ['autopilot-base: topic/a-5-alt-6'] }).action, 'create');
+});
+
+test('selectPrFeedback: 本文のある APPROVED のレビュー（「LGTM」など）は直してほしいことに数えない（#3259）', () => {
+    const reviews = [
+        { id: 7101, user: human, state: 'APPROVED', body: 'LGTM' },
+        { id: 7102, user: human, state: 'COMMENTED', body: 'ここだけ気になる' },
+    ];
+    const out = rc.selectPrFeedback({ reviews, permissions: PERMS });
+    assert.deepEqual(out.map((f) => f.ref), ['review-7102']);
+    // 権限が分からないときの待ちにも入れない（Approve でマージを待たせない）
+    assert.deepEqual(rc.unknownPrFeedbackAuthors({ reviews, permissions: {} }).map((f) => f.ref), ['review-7102']);
 });

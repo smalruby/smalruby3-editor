@@ -62,7 +62,6 @@ describe('studuino-mode', () => {
             'sensing_askandwait',
             'data_showvariable',
             'data_addtolist',
-            'procedures_call',
             'looks_say',
             'motion_movesteps',
             'smalrubotS1_action',
@@ -85,11 +84,37 @@ describe('studuino-mode', () => {
             expect(xml).not.toContain('toolboxitemid="sound"');
         });
 
-        test('keeps Variables and hides My Blocks', () => {
+        test('keeps Variables and My Blocks (#3210)', () => {
             const xml = studuinoToolbox();
             expect(xml).toContain('custom="VARIABLE"');
-            expect(xml).not.toContain('custom="PROCEDURE"');
-            expect(isDynamicCategoryAllowed('myBlocks', STUDUINO_ALLOWED_BLOCKS.slice())).toBe(false);
+            expect(xml).toContain('custom="PROCEDURE"');
+            expect(isDynamicCategoryAllowed('myBlocks', STUDUINO_ALLOWED_BLOCKS.slice())).toBe(true);
+        });
+
+        test('allows block definitions, their calls and arguments (#3210)', () => {
+            [
+                'procedures_definition',
+                'procedures_prototype',
+                'procedures_call',
+                'argument_reporter_string_number',
+                'argument_reporter_boolean',
+            ].forEach((opcode) => expect(isStuduinoAllowedBlock(opcode)).toBe(true));
+        });
+
+        test('the My Blocks flyout keeps the "Make a Block" button and the calls', () => {
+            const el = (tag, attrs) => {
+                const e = document.createElement(tag);
+                Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+                return e;
+            };
+            const list = [
+                el('button', { callbackKey: 'CREATE_PROCEDURE' }),
+                el('block', { type: 'procedures_call' }),
+            ];
+            const kept = filterDynamicCategoryXmlList(list, STUDUINO_ALLOWED_BLOCKS.slice()).map(
+                (e) => e.getAttribute('type') || e.getAttribute('callbackKey'),
+            );
+            expect(kept).toEqual(['CREATE_PROCEDURE', 'procedures_call']);
         });
 
         test('hides extension categories', () => {
@@ -195,7 +220,7 @@ describe('部品のブロック（#2216）', () => {
     test('数の引数は math_number の影・予約したサーボを動かすブロックはポートを持たない', () => {
         const one = makeStuduinoPartBlocksXml(settings({ M1: 'dc_motor', D9: 'servo_motor' }));
         expect(one).toContain(
-            '<value name="SPEED"><shadow type="math_number"><field name="NUM">100</field></shadow></value>',
+            '<value name="SPEED"><shadow type="math_number"><field name="NUM">50</field></shadow></value>',
         );
         expect(one).toContain(
             '<block type="smalrubotS1_studuinoServoReserve"><field name="PORT">D9</field>' +

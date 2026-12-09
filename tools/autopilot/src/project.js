@@ -15,11 +15,11 @@ const { promisify } = require('util');
 const path = require('path');
 const {
     HITL_LABEL, AUTOPILOT_LABEL, selectMarkedComments, stickyUpsertPlan, STICKY_MARKERS,
-    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, hasMergedHeadPr, botTokenFromOutput,
+    autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
     screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
-    normalizeIssueAuthorship,
+    normalizeIssueAuthorship, parseBotEmailOutput,
 } = require('./phases');
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
@@ -464,17 +464,15 @@ async function archiveItem(projectId, itemId, token, deps = {}) {
 }
 
 /**
- * bot の GraphQL author login（= App slug。コメント作者の human/bot 判定に使う）。
- * `bin/bot-token --bot-email` は "<slug>[bot]\t<id>+<slug>[bot]@..." を返すので slug を取り出す。
- * @returns {string}
+ * Bot の設定（`~/.config/smalruby-bot/config` の `APP_SLUG`）から、目印を信じる Bot の login と数値の id を引く（#2911）。
+ * `bin/bot-token --bot-email` は `<slug>[bot]\t<id>+<slug>[bot]@...` を返す（読みは phases.js の `parseBotEmailOutput`）。
+ * @param {object} [deps] { execFileP }（テスト用）
+ * @returns {Promise<{login:string, id:(number|null)}|null>} 読めなければ null
  */
-let botLoginCache = null;
-async function botLogin() {
-    if (botLoginCache) return botLoginCache;
-    const { stdout } = await execFileP(BOT_TOKEN_BIN, ['--bot-email'], { encoding: 'utf8' });
-    const name = (stdout.trim().split(/\s+/)[0] || '').trim();
-    botLoginCache = name.replace(/\[bot\]$/, '');
-    return botLoginCache;
+async function botIdentity(deps = {}) {
+    const exec = deps.execFileP || execFileP;
+    const { stdout } = await exec(BOT_TOKEN_BIN, ['--bot-email'], { encoding: 'utf8' });
+    return parseBotEmailOutput(stdout);
 }
 
 /**
@@ -723,18 +721,20 @@ async function listIssueComments(repo, number, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = String(await ghFn(
         ['api', '--paginate', `repos/${repo}/issues/${number}/comments`,
-            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)\\t\\(.user.id // "")"'],
+            '--jq', '.[] | "\\(.id)\\t\\(.user.login // "")\\t\\(.user.type // "")\\t\\(.body | @base64)\\t\\(.user.id // "")\\t\\(.created_at // "")"'],
         { token, caller: 'listIssueComments' },
     )).trim();
     if (!out) return [];
     const comments = out.split('\n').filter(Boolean).map((line) => {
-        const [id, login, type, b64, userId] = line.split('\t');
+        const [id, login, type, b64, userId, createdAt] = line.split('\t');
         // 書いた人の数値の id も残す（Bot のなりすましを id でも防ぐ・isAutopilotBot）
         const user = login ? { login, type: type || null, ...(/^\d+$/.test(userId || '') ? { id: Number(userId) } : {}) } : null;
         return {
             id,
             body: Buffer.from(b64 || '', 'base64').toString('utf8'),
             user,
+            // 作った時刻（数え直しの印と 🙋 を外した時刻を比べる・#2725）
+            ...(createdAt ? { createdAt } : {}),
         };
     });
     // 信用する書き手（autopilot の Bot・書きこみの権限がある人）のものだけを返す（#2900）。
@@ -1021,7 +1021,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
-            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable}} }',
+            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName baseRefName}} }',
         ).join(' ');
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(
@@ -1081,15 +1081,44 @@ async function getHitlActivity(repo, targets, token, deps = {}) {
 }
 
 /**
+ * 1 つの item の Issue と PR の timeline から「🙋 を外した」を読む（#2725）。直しの回数が尽きたときだけ呼ぶので、
+ * 1 回の GraphQL（alias で 2 面）にまとめる。timeline は直近 30 件だけ。判定は epic-flow.js の fixResetRoundFromUnlabels。
+ * @param {string} repo `owner/name`
+ * @param {{issue:number, pr:number}} target
+ * @param {string} token 読み取りのトークン
+ * @param {{gh?:Function, resolvePermissions?:Function}} [deps]
+ * @returns {Promise<{issue:Array<{at:number, human:boolean}>, pr:Array<{at:number, human:boolean}>}>}
+ */
+async function getHitlUnlabels(repo, target, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = repo.split('/');
+    const issue = target && target.issue;
+    const pr = target && target.pr;
+    if (!(Number.isInteger(issue) && issue > 0) || !(Number.isInteger(pr) && pr > 0)) return { issue: [], pr: [] };
+    const items = 'timelineItems(last:30,itemTypes:[UNLABELED_EVENT]){nodes{ __typename '
+        + '... on UnlabeledEvent{ createdAt label{name} actor{ __typename login } } }}';
+    const query = `query{repository(owner:"${owner}",name:"${name}"){ i: issue(number:${issue}){ ${items} } `
+        + `p: pullRequest(number:${pr}){ ${items} } }}`;
+    const res = JSON.parse(await ghFn(['api', 'graphql', '-f', `query=${query}`], { token, caller: 'getHitlUnlabels' }));
+    const repoData = (res.data && res.data.repository) || {};
+    const actors = ['i', 'p'].flatMap((k) => ((repoData[k] && repoData[k].timelineItems && repoData[k].timelineItems.nodes) || [])
+        .map((x) => x && x.actor && x.actor.__typename === 'User' ? x.actor : null));
+    const permissions = await (deps.resolvePermissions || resolvePermissions)(repo, actors, token);
+    return { issue: normalizeHitlUnlabels(repoData.i || null, permissions), pr: normalizeHitlUnlabels(repoData.p || null, permissions) };
+}
+
+/**
  * autopilot の head ブランチ（topic/autopilot-<N>）の PR を全状態で列挙する。
  * 非デフォルト base 宛て PR は close リンクに出ないため、ボード表示の補完に使う（#831 と同じ理由）。
- * @returns {Promise<Array<{number:number, state:string, isDraft:boolean}>>}
+ * branch / base は作業机の一文で topic 宛てかを見分ける材料（#3179）。
+ * @returns {Promise<Array<{number:number, state:string, isDraft:boolean, mergeable:(string|null),
+ *   branch:(string|null), base:(string|null)}>>}
  */
 async function listHeadPrs(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
-            '--json', 'number,state,isDraft,mergeable', '--limit', '10'],
+            '--json', 'number,state,isDraft,mergeable,headRefName,baseRefName', '--limit', '10'],
         { token, caller: 'listHeadPrs' },
     );
     const arr = JSON.parse(out);
@@ -1098,6 +1127,8 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
         state: p.state,
         isDraft: Boolean(p.isDraft),
         mergeable: p.mergeable || null,
+        branch: p.headRefName || null,
+        base: p.baseRefName || null,
     }));
 }
 
@@ -1349,12 +1380,6 @@ async function listSubIssueBodies(repo, issueNumber, token, deps = {}) {
     return (await paginateJson(ghFn, `repos/${repo}/issues/${issueNumber}/sub_issues`, token, 'listSubIssueBodies')).map((x) => String((x && x.body) || ''));
 }
 
-/** draft の PR を Ready にする（Bot 名義・#2544）。deps で差し替えられる setPrDraft */
-async function markPrReady(repo, prNumber, token, deps = {}) {
-    const ghFn = deps.gh || gh;
-    await ghFn(['pr', 'ready', String(prNumber), '--repo', repo], { token, caller: 'markPrReady' });
-}
-
 /**
  * head が topic で base が develop の merged な PR の番号（#2544）。無ければ null。
  * 人間が GitHub で topic → develop の PR をマージしたのを見つけるのに使う（Release Check の EPIC だけ）。
@@ -1369,11 +1394,11 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
 }
 
 module.exports = {
-    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, markPrReady, findMergedTopicPr,
+    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
-    botLogin, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
+    botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,
@@ -1383,7 +1408,7 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
-    getBoardEnrichment, getHitlActivity, listHeadPrs, getRateLimit,
+    getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,

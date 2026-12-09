@@ -21,6 +21,8 @@ const COMMAND_CATEGORIES = [
     { id: 'lists', color: '#FF661A' },
     { id: 'functions', color: '#FF6680' },
     { id: 'console', color: '#5C6B73' },
+    // The koshien extension, in the default color of an extension (the Japanese mode, #2716).
+    { id: 'koshien', color: '#0FBD8C' },
 ];
 
 /** A command that is a value (goes in an expression) or a statement (a line). */

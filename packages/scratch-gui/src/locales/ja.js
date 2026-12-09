@@ -74,6 +74,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムが大きすぎます。',
     'gui.studuinoWrite.notice.tooManyVariables': 'この変数で、{limit} 個をこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックは Studuino モードでは使えません。',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'ここで、ブロック定義が自分を呼んでいます。Studuino では、自分を呼ぶブロック定義は使えません。',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'このブロックで、ブロック定義が {limit} 個をこえました。',
+    'gui.studuinoWrite.notice.tooManyArguments': 'このブロック定義は、引数が {limit} 個より多いです。',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'ここから、ブロック定義がブロック定義を呼ぶ段が深すぎます。Studuino では {limit} 段までです。',
     'gui.studuinoWrite.notice.label.stop': '直す',
     'gui.studuinoWrite.notice.label.warning': '注意',
     'gui.studuinoWrite.notice.label.info': '動く',
@@ -158,6 +164,7 @@ export default {
     'gui.classroom.title': 'クラス',
     'gui.menuBar.classroom': 'クラス',
     'gui.classroomTeacherMenu.label': 'クラス管理',
+    'gui.classroomTeacherMenu.resume': 'クラス管理に戻る',
     'gui.classroomTeacherMenu.currentAssignment': 'いまの課題を開く',
     'gui.classroomTeacherMenu.classList': 'クラス一覧を開く',
     'gui.classroomTeacherMenu.notifications': 'お知らせ',
@@ -643,7 +650,7 @@ export default {
     'gui.classroom.classAi.confirm': 'このクラスは条件を満たしています（必須）',
     'gui.classroom.classAi.urlChange': '生徒が開くページを変える（いまは {url}）',
     'gui.classroom.classAi.urlLabel': '生徒が開くページ',
-    'gui.classroom.classAi.try': '試す（別タブ）',
+    'gui.classroom.classAi.try': '試す',
     'gui.classroom.classAi.urlError.required': 'URL を入れてください。',
     'gui.classroom.classAi.urlError.https': 'https:// で始まる URL を入れてください。',
     'gui.classroom.classAi.urlError.adultOnly': '18 歳以上だけが使えるサービスなので選べません。',
@@ -862,7 +869,7 @@ export default {
     'gui.classroom.shared.levelHigh': '高等学校',
     'gui.classroom.shared.levelOther': 'その他',
     'gui.classroom.shared.formHint':
-        '課題の説明ページとスタータープロジェクトがスナップショットとして公開されます。提出物や生徒の情報は共有されません。',
+        '公開されるのは説明ページとスターターだけです。提出物や生徒の情報は共有されません。',
     'gui.classroom.shared.titlePlaceholder': '例: ねこあつめ入門',
     'gui.classroom.shared.summaryPlaceholder': '例: はじめてのゲームづくり',
     'gui.classroom.shared.subjectPlaceholder': '例: 総合的な学習の時間',
@@ -885,15 +892,15 @@ export default {
     'gui.classroom.shared.subjectChoose': '選んでください',
     'gui.classroom.shared.optional': '（なくてもよい）',
     'gui.classroom.shared.advanced': '詳しい設定',
-    'gui.classroom.shared.advancedSummary': 'コマ数: {lessons}・タグ: {tags}・補足資料: {url}・表示名: {author}',
+    'gui.classroom.shared.advancedSummary': 'コマ数: {lessons}・タグ: {tags}・補足資料: {url}・所属: {affiliation}',
     'gui.classroom.shared.lessonCountLabel': 'コマ数',
     'gui.classroom.shared.tagsLabel': 'タグ（カンマ区切り・5 個まで）',
     'gui.classroom.shared.urlLabel': '補足資料の URL（https のみ）',
     'gui.classroom.shared.authorNameLabel': '表示名（投稿者のクレジットとして公開されます）',
     'gui.classroom.shared.affiliationLabel': '所属',
     'gui.classroom.shared.noneValue': 'なし',
-    'gui.classroom.shared.authorMissing': '入れてください',
     'gui.classroom.shared.urlSet': 'あり',
+    'gui.classroom.externalLink.newTab': '（新しいタブで開きます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': '共有する',
     'gui.classroom.shared.published': '「みんなの課題」に公開しました: {title}（© {author} / CC BY 4.0）',
@@ -941,8 +948,9 @@ export default {
     'gui.classroom.shared.unlistedBadge': '取り下げ中',
     'gui.classroom.shared.limitedBadge': '限定公開',
     'gui.classroom.shared.recommendedBadge': '推薦',
-    'gui.classroom.shared.recommendedNote':
-        'この課題は運営の推薦を受けています。みんなの課題への全体公開を検討してみませんか？',
+    'gui.classroom.shared.recommendedHeading': '運営がこの課題を推薦しました',
+    'gui.classroom.shared.recommendedNote': 'みんなの課題に全体公開すると、全国の先生が授業で使えます。',
+    'gui.classroom.shared.recommendedLater': 'あとで',
     'gui.classroom.shared.broaden': 'みんなの課題に公開する',
     'gui.classroom.shared.broadenSubmit': '全体公開する',
     'gui.classroom.shared.broadenDone': 'みんなの課題に公開しました。共有ありがとうございます！',
@@ -953,17 +961,21 @@ export default {
     'gui.classroom.board.shareSuggested': '共有おすすめ',
     'gui.classroom.shared.gradesBadge': '{grades}年',
     'gui.classroom.shared.cardMeta': '投稿: {author} ・ 取り込み {count} 回',
+    'gui.classroom.shared.cardMetaNoAuthor': '取り込み {count} 回',
     'gui.classroom.shared.reportTitle': 'この課題を通報しますか？',
     'gui.classroom.shared.reportReasonLabel': '通報の理由',
+    'gui.classroom.shared.reportReasonHint': '（必須・200字まで）',
     'gui.classroom.shared.importedOpen': '課題を開く',
+    'gui.classroom.toast.close': '閉じる',
     'gui.classroom.shared.hasStarter': 'スタータープロジェクト付き — 取り込むと授業でそのまま使えます。',
     'gui.classroom.shared.urlButton': '補足資料（学習指導案など）',
-    'gui.classroom.shared.urlConfirm': '外部サイト（{domain}）を開きます。リンク先の内容は投稿者が管理しています。',
+    'gui.classroom.shared.urlConfirmNote': 'リンク先の内容は投稿者が管理しています。',
+    'gui.classroom.shared.urlConfirmTitle': '外部のサイトを開きますか？',
     'gui.classroom.shared.urlOpen': '開く',
     'gui.classroom.shared.unlist': '取り下げる',
     'gui.classroom.shared.republish': '再公開する',
     'gui.classroom.shared.report': '通報',
-    'gui.classroom.shared.reportPlaceholder': '通報の理由（必須・200字まで）',
+    'gui.classroom.shared.reportPlaceholder': '例: 内容が教育に適さない画像を含んでいる',
     'gui.classroom.shared.reportSubmit': '通報を送る',
     'gui.classroom.shared.reportSent': 'ありがとうございます。運営に通報を送りました。',
     'gui.classroom.shared.import': 'このクラスに取り込む',
@@ -1039,16 +1051,29 @@ export default {
     'gui.classroom.lessonSettings.sentenceAll': '{total} つ全部',
     'gui.classroom.lessonSettings.sentenceCount': '{total} つのうち {target} つ',
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} つをふくむ）',
-    'gui.classroom.lessonSettings.requiredMark': '必須にする',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} を必須にする',
     'gui.classroom.lessonSettings.countLabel': '完了の条件の数',
     'gui.classroom.lessonSettings.missingChallenges':
         '保存したチャレンジのうち {count} 個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'このコースは、このスモウルビーにはありません。設定はそのまま残ります。変えるときは別のコースを選んでください。',
+    'gui.classroom.lessonSettings.requiredOn': '必須（A）',
+    'gui.classroom.lessonSettings.advancedOn': '発展（S）',
+    'gui.classroom.lessonProgress.legendAdvanced': '☆ 発展',
+    'gui.classroom.lessonCourses.audience': '対象',
+    'gui.classroom.lessonCourses.category': 'カテゴリ',
+    'gui.classroom.lessonCourses.all': 'すべて',
+    'gui.classroom.lessonCourses.elementaryMiddle': '小 3〜4',
+    'gui.classroom.lessonCourses.elementaryUpper': '小 5〜6',
+    'gui.classroom.lessonCourses.juniorHigh': '中学',
+    'gui.classroom.lessonCourses.challenges': '{total} チャレンジ',
+    'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（必須 {required}・発展 {advanced}）',
+    'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit が要る',
+    'gui.classroom.lessonCourses.equipment.studuino': 'Studuino が要る',
+    'gui.classroom.lessonCourses.empty': '合うコースがありません。「すべて」を選ぶと全部のコースが出ます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':
-        'レッスンにチェックすると、中のチャレンジが全部入ります。要らないものは外してください。生徒には選んだチャレンジだけが、レッスンの順に出ます。',
+        'コースを選ぶと、全部のチャレンジが、レッスンの既定の印（★ 必須（A）・☆ 発展（S））つきで入ります。要らないものはチェックを外し、印は押すと切りかわります。生徒には選んだチャレンジだけが、レッスンの順に出ます。',
     'gui.classroom.lessonSettings.completion': '完了の条件',
     'gui.classroom.lessonSettings.completionCount': '{count} つ（必須をふくむ）',
     'gui.classroom.lessonSettings.sentencePreview': '生徒に出る文: {sentence}',
@@ -1589,12 +1614,12 @@ export default {
         '「{ SOURCE }」— シンボルは +、-、*、/ などの計算には使えません。\n{ SUGGESTION } のように .to_s すると計算に使えます。',
     'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare':
         '「{ SOURCE }」— シンボルとシンボル以外の値は >、<、>=、<= で比較できません。\n== で比較するか、.to_s で文字列に変換してください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino は 1 つだけ書けます。\n部品はすべて 1 つの class Studuino にまとめてください。',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino は、ほかの class やブロックの中ではなく、ステージのスクリプトの先頭に書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end（Studuino のポートの設定）はステージにだけ書けます。\nステージのスクリプトの先頭に移してください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end は 1 つだけ書けます。\n部品はすべて 1 つの studuino do ... end にまとめてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end は、class・メソッド・ブロックの中ではなく、ステージのスクリプトの先頭に書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '「{ SOURCE }」は部品の宣言ではありません。\n部品とポートを書いてください（例: light_sensor :A6）。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1602,17 +1627,31 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
         '「{ PORT }」は Studuino のポートではありません。\nD2・D4・D7〜D12・M1・M2・A0〜A7 のどれかを使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
-        '{ PART } はポート { PORT } につなげません。\nその部品をつなげるポートを選んでください。',
+        '{ PART }はポート { PORT } につなげません。\nその部品をつなげるポートを選んでください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
         'ポート { PORT } を 2 回宣言しています。\n1 つのポートにつなげる部品は 1 つだけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration':
-        '{ PART } には補正値がありません。\ncalibration: を書けるのは dc_motor と servo_motor だけです。',
+        '{ PART }には補正値がありません。\ncalibration: を書けるのは dc_motor と servo_motor だけです。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
-        '{ PART } の補正値は { MIN } から { MAX } までの整数にしてください。',
+        '{ PART }の補正値は { MIN } から { MAX } までの整数にしてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '「{ SOURCE }」: ポート { PORT } に { PART } をつないでいません。\nclass Studuino に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+        '「{ SOURCE }」: ポート { PORT } に{ PART }をつないでいません。\nstuduino do ... end に { DECLARATION } と書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '「{ SOURCE }」: { PART }をつないでいません。\nstuduino do ... end に { RUBY_PART } とポートを書くか、入出力の設定で部品を選んでください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART }は { PORTS } だけにつないでいます。\n{ EXAMPLE } のように書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '「{ SOURCE }」: つないで動かすとき（通常モード）は、{ PART }を使えません。\n使うときは、「書きこんで動かす」（Studuino モード）にしてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '「{ SOURCE }」: { PART }は { PORTS } につないでいます。\n{ EXAMPLE } のようにポートを書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nclass Studuino で宣言した部品を使ってください（例: studuino.dc_motor_m1.forward）。',
+        '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nstuduino do ... end で宣言した部品を使ってください（例: studuino.dc_motor(:M1).forward）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '「{ SOURCE }」: 「{ NAME }」が自分を呼んでいます（ほかのブロック定義を通して呼ぶときも同じです）。\nStuduino モードでは、ブロック定義から自分を呼ぶことはできません（基板のメモリが足りなくなるため）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '「{ SOURCE }」: 「{ NAME }」の引数に文字が入っています。\nStuduino モードでは、ブロック定義の引数には数か、真偽（true / false）だけを入れてください。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` が足りません。\n`]` を追加して配列を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` が足りません。\n`}` を追加してハッシュを閉じてください。',
@@ -1741,7 +1780,7 @@ export default {
     'smalrubotS1.studuino.part.temperatureSensor': '温度センサー',
     'smalrubotS1.studuino.part.touchSensor': 'タッチセンサー',
     'smalrubotS1.studuino.part.pushSwitch': 'ボタン',
-    'smalrubotS1.studuino.dcMotorSpeed': '[PORT] の速さを [SPEED] にする',
+    'smalrubotS1.studuino.dcMotorSpeed': '[PORT] の速さを [SPEED] (%) にする',
     'smalrubotS1.studuino.dcMotorDirection': '[PORT] を [DIRECTION] で回す',
     'smalrubotS1.studuino.dcMotorStop': '[PORT] を [MODE] で止める',
     'smalrubotS1.studuino.servo': '[PORT] を [ANGLE] 度にする',
@@ -1843,8 +1882,10 @@ export default {
     'gui.bugReportConsent.pointShared': '送った作品を見られるのは、あなたと開発者だけです。',
     'gui.bugReportConsent.pointLogin': '直ったときにお知らせできるように、GoogleまたはMicrosoftでログインします。',
     'gui.bugReportConsent.pointNoPersonalInfo': '説明には個人情報（名前・住所など）を書かないでください。',
+    'gui.bugReportConsent.pointPublished':
+        '説明の要点（個人情報をのぞいたもの）を、開発の記録として公開することがあります。',
     'gui.bugReportConsent.guardianNote':
-        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。対応が終わったあとに削除されます。',
+        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。不具合の内容は、個人がわからない形で公開の開発の記録に書くことがあります。報告は解決してから30日で、添付は送ってから180日で削除されます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',
     'gui.bugReportConsent.cancel': 'いまはやめる',
     'gui.bugReportConsent.accept': 'OK',
@@ -2204,11 +2245,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'Studuino: 実機',
     'gui.studuinoPracticeBoard.sensorsHeading': 'センサー',
     'gui.studuinoPracticeBoard.outputsHeading': '仕事を行う部分',
-    'gui.studuinoPracticeBoard.sensorA6': '光センサー (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': '赤外線センサー（フォトリフレクタ）(A4)',
-    'gui.studuinoPracticeBoard.sensorA5': '赤外線センサー（フォトリフレクタ）(A5)',
-    'gui.studuinoPracticeBoard.sensorA7': '音センサー (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'タッチセンサー (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': '光センサー ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': '赤外線センサー（フォトリフレクタ）({port})',
+    'gui.studuinoPracticeBoard.sensorSound': '音センサー ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'タッチセンサー ({port})',
     'gui.studuinoPracticeBoard.touchPress': '押す',
     'gui.studuinoPracticeBoard.touchPressed': '押している',
     'gui.studuinoPracticeBoard.touchReleased': '押していない',
@@ -2231,8 +2271,8 @@ export default {
     'gui.studuinoModePracticeBoard.press': '押す',
     'gui.studuinoModePracticeBoard.on': 'オン',
     'gui.studuinoModePracticeBoard.off': 'オフ',
-    'gui.studuinoModePracticeBoard.motorNormal': '正転・速さ {speed}',
-    'gui.studuinoModePracticeBoard.motorReverse': '逆転・速さ {speed}',
+    'gui.studuinoModePracticeBoard.motorNormal': '正転・速さ {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': '逆転・速さ {speed}%',
     'gui.studuinoModePracticeBoard.motorStop': '止まっている',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}°（予約 {reserved}°）',
@@ -2254,8 +2294,8 @@ export default {
     'gui.lessonHint.debugTitle': 'うまく動かないときは',
     'gui.lessonHint.checkAnswer': '正解のプログラムを確認する',
     'gui.lessonHint.checkAnswerConfirm': '正解のプログラムで置き換えますか？あなたが作成したプログラムは消えます。',
-    'gui.lessonHint.checkAnswerYes': 'はい',
-    'gui.lessonHint.checkAnswerNo': 'いいえ',
+    'gui.lessonHint.checkAnswerReplace': '正解のプログラムにする',
+    'gui.lessonHint.checkAnswerCancel': 'やめる',
     'gui.lessonHint.finish': 'おわり',
     'gui.lessonHint.dragLabel': 'ドラッグで動かせます',
     'gui.lessonHint.insertCodeError': 'まだプログラムを入れられないよ。先にヒントのとおりに足そう。',
@@ -2268,6 +2308,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'これが答えのプログラムだよ。自分のプログラムと見くらべよう。あなたのプログラムはそのままだよ。',
     'gui.menuBar.lessons': 'レッスン',
+    'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンを選ぶ',
     'gui.lessonsLibrary.search': '検索',
     'gui.lessonsLibrary.noMatch': '「{query}」に合うチャレンジはありません',
@@ -2284,6 +2325,7 @@ export default {
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': '次はこれ！',
     'gui.lessonsLibrary.recommended': 'おすすめ',
+    'gui.lessonsLibrary.advanced': '発展',
     'gui.lessonsLibrary.required': '必須',
     'gui.classroom.studentStatus.lessonProgress': '進み具合',
     'gui.classroom.studentStatus.continueLesson': 'レッスンを続ける',
@@ -2318,7 +2360,7 @@ export default {
     'gui.welcomeTooltip.label': 'スモウルビーへようこそ',
     'gui.aria.clearButton': 'クリア',
     'gui.extensionButton.dnclExtensionConfirm':
-        '日本語タブで書いているあいだは、拡張機能と一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
+        '日本語タブで書いているあいだは、コンソールとスモウルビー甲子園のほかの拡張機能と、一部のブロックは使えません。\nすべてのブロックと拡張機能を使えるようにしますか？\n（日本語タブに戻ると、また制限されます）',
     'gui.dnclModeNotice.message': '日本語タブで書いています：ブロックが制限されています',
     'gui.dnclModeNotice.exitButton': 'すべてのブロックを使う',
     'gui.dnclCodeTabProblem.headingOne': '日本語にできないブロックがあります',
@@ -2839,4 +2881,5 @@ export default {
     'gui.commandList.category.events': 'イベント',
     'gui.commandList.category.sensing': '調べる',
     'gui.commandList.lessonNote': 'このチャレンジで使う命令だけを出しています。',
+    'gui.commandList.category.koshien': 'スモウルビー甲子園',
 };

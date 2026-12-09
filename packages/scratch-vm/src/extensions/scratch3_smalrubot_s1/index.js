@@ -10,7 +10,16 @@ const Timer = require('../../util/timer');
 const StuduinoPracticeBoard = require('./practice-board');
 const StuduinoCommandLog = require('./command-log');
 const StuduinoModePracticeBoard = require('./studuino-mode-practice');
+const StuduinoPartsDevice = require('./studuino-parts-device');
+const NormalPracticeParts = require('./normal-practice-parts');
 const studuinoBlocks = require('./studuino-blocks');
+const { resolveNormalLayout, sensorPort, ledPort, withPort, SENSOR_ROLE_BY_POSITION } = require('./normal-layout');
+const {
+    getStuduinoSettings,
+    getActiveStuduinoSettings,
+    MODE_NORMAL,
+    STUDUINO_SETTINGS_CHANGED,
+} = require('./studuino-settings');
 
 /**
  * Icon png to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -21,48 +30,50 @@ const studuinoBlocks = require('./studuino-blocks');
 const blockIconURI =
     'data:image/png;base64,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';
 
-const _PORT_D2 = 0;
-const _PORT_D4 = 1;
-const _PORT_D7 = 2;
-const _PORT_D8 = 3;
-const _PORT_D9 = 4;
-const PORT_D10 = 5;
-const _PORT_D11 = 6;
-const _PORT_D12 = 7;
-
-const PORT_M1 = 0;
-const PORT_M2 = 1;
-
-const PORT_A0 = 0;
-const PORT_A1 = 1;
-const PORT_A2 = 2;
-const _PORT_A3 = 3;
-const PORT_A4 = 4;
-const PORT_A5 = 5;
-const PORT_A6 = 6;
-const PORT_A7 = 7;
+// The pin numbers of the firmware for each port name.
+const {
+    SERVO_PIN_BY_PORT,
+    DC_MOTOR_PIN_BY_PORT,
+    SENSOR_PIN_BY_PORT,
+    NORMAL,
+    REVERSE,
+    COAST,
+} = require('./firmware-ports');
 
 const _PIDOPEN = 0;
 const PIDLED = 1;
-const _PIDBUZZER = 2;
+const PIDBUZZER = 2;
 const PIDLIGHTSENSOR = 3;
 const PIDSOUNDSENSOR = 4;
 const PIDIRPHOTOREFLECTOR = 5;
 const _PIDACCELEROMETER = 6;
 const PIDTOUCHSENSOR = 7;
-const _PIDPUSHSWITCH = 8;
+const PIDPUSHSWITCH = 8;
 
-const NORMAL = 0;
-const REVERSE = 1;
-const _BRAKE = 2;
-const COAST = 3;
+// The part of a sensor port (the port settings) -> the firmware's part id. The temperature sensor has none.
+const PID_BY_PART = {
+    led: PIDLED,
+    buzzer: PIDBUZZER,
+    light_sensor: PIDLIGHTSENSOR,
+    sound_sensor: PIDSOUNDSENSOR,
+    ir_photoreflector: PIDIRPHOTOREFLECTOR,
+    touch_sensor: PIDTOUCHSENSOR,
+    push_switch: PIDPUSHSWITCH,
+};
+// The read command for each sensor of the normal blocks (normal-layout.js).
+const READ_COMMAND_BY_SENSOR_ROLE = {
+    touch: 'get_touch_sensor_value',
+    irLeft: 'get_ir_photoreflector_value',
+    irRight: 'get_ir_photoreflector_value',
+    light: 'get_light_sensor_value',
+    sound: 'get_sound_sensor_value',
+};
 
 const ON = 1;
 const OFF = 0;
 
-const DEFAULT_DC_MOTOR_POWER_RATIO = 50;
-
-const SERVO_MOTOR_PORT = PORT_D10;
+// The default speed (%) is shared with the Studuino mode (dc-motor-speed.js, #3173).
+const { DEFAULT_DC_MOTOR_SPEED: DEFAULT_DC_MOTOR_POWER_RATIO } = require('./dc-motor-speed');
 
 const FPS = 30;
 
@@ -577,33 +588,19 @@ class SmalrubotS1 extends Smalrubot {
 
     resetSensorValues() {
         const nowMilliseconds = Number(new Date());
-        this.sensorValues = {
-            // HACK: for reset_v2
-            0: {
-                value: '0',
-                updatedAt: nowMilliseconds,
-            },
-            [PORT_A2]: {
-                value: '0',
-                updatedAt: nowMilliseconds,
-            },
-            [PORT_A4]: {
-                value: '0',
-                updatedAt: nowMilliseconds,
-            },
-            [PORT_A5]: {
-                value: '0',
-                updatedAt: nowMilliseconds,
-            },
-            [PORT_A6]: {
-                value: '0',
-                updatedAt: nowMilliseconds,
-            },
-            [PORT_A7]: {
-                value: '0',
-                updatedAt: nowMilliseconds,
-            },
-        };
+        // Every sensor port can be read: the port settings decide which ones the blocks use (#2816).
+        // The pin 0 is also used by reset_v2.
+        this.sensorValues = {};
+        Object.values(SENSOR_PIN_BY_PORT).forEach((pin) => {
+            this.sensorValues[pin] = { value: '0', updatedAt: nowMilliseconds };
+        });
+    }
+
+    /**
+     * @returns {object} - the ports of the normal blocks, from the port settings (normal-layout.js).
+     */
+    get layout() {
+        return resolveNormalLayout(getActiveStuduinoSettings(this.runtime));
     }
 
     updateSensorValues() {
@@ -704,6 +701,8 @@ class SmalrubotS1 extends Smalrubot {
                 this.reader = this.serialPort.readable.getReader();
 
                 this.armDegree = 90;
+                // The part blocks (studuino-parts-device.js) forget the servo angles they sent before.
+                this.connectCount = (this.connectCount || 0) + 1;
 
                 this.updateSensorValues();
 
@@ -718,16 +717,7 @@ class SmalrubotS1 extends Smalrubot {
                     throw new SmalrubotError('Smalrubot S1 not found.');
                 }
             })
-            .then(() => this.initDcMotorPort(PORT_M1))
-            .then(() => this.initDcMotorPort(PORT_M2))
-            .then(() => this.initServoMotorPort(SERVO_MOTOR_PORT))
-            .then(() => this.initSensorPort(PORT_A0, PIDLED))
-            .then(() => this.initSensorPort(PORT_A1, PIDLED))
-            .then(() => this.initSensorPort(PORT_A2, PIDTOUCHSENSOR))
-            .then(() => this.initSensorPort(PORT_A4, PIDIRPHOTOREFLECTOR))
-            .then(() => this.initSensorPort(PORT_A5, PIDIRPHOTOREFLECTOR))
-            .then(() => this.initSensorPort(PORT_A6, PIDLIGHTSENSOR))
-            .then(() => this.initSensorPort(PORT_A7, PIDSOUNDSENSOR))
+            .then(() => this.initPorts())
             .then(() => {
                 this.setConnectionState('connected');
             });
@@ -745,9 +735,12 @@ class SmalrubotS1 extends Smalrubot {
     led(position, state) {
         debug(() => `led: position=<${position}> state=<${state}>`);
 
-        const pin = position === 'left' ? PORT_A0 : PORT_A1;
+        const port = ledPort(this.layout, position);
+        if (!port) {
+            return Promise.resolve();
+        }
         const value = state ? ON : OFF;
-        return this.writeCommand('led', pin, value);
+        return this.writeCommand('led', SENSOR_PIN_BY_PORT[port], value);
     }
 
     getMotorSpeed(position) {
@@ -775,13 +768,18 @@ class SmalrubotS1 extends Smalrubot {
         } else if (degree < -15) {
             degree = -15;
         }
-        return this.writeCommand('set_servomotor_calibration', SERVO_MOTOR_PORT, degree).then(() => {
+        const port = this.layout.servo;
+        if (!port) {
+            return Promise.resolve();
+        }
+        const pin = SERVO_PIN_BY_PORT[port];
+        return this.writeCommand('set_servomotor_calibration', pin, degree).then(() => {
             // Send the current angle again so the arm moves to the adjusted position right away (#2202).
             // Without it, nothing moves until the arm is bent to a different angle.
             if (typeof this.armDegree !== 'number') {
                 return Promise.resolve();
             }
-            return this.writeCommand('servo_motor', SERVO_MOTOR_PORT, this.armDegree);
+            return this.writeCommand('servo_motor', pin, this.armDegree);
         });
     }
 
@@ -824,8 +822,8 @@ class SmalrubotS1 extends Smalrubot {
                 }
                 return Promise.resolve();
             })
-            .then(() => this.writeCommand('dc_motor_control', PORT_M1, leftValue))
-            .then(() => this.writeCommand('dc_motor_control', PORT_M2, rightValue));
+            .then(() => this.controlDcMotor('left', leftValue))
+            .then(() => this.controlDcMotor('right', rightValue));
     }
 
     dcMotor(port, direction) {
@@ -840,7 +838,11 @@ class SmalrubotS1 extends Smalrubot {
                 ),
             );
         }
-        const pin = port === 'M2' ? PORT_M2 : PORT_M1;
+        if (this.layout.motors[position] !== port) {
+            // The motor is not in the port settings.
+            return Promise.resolve();
+        }
+        const pin = DC_MOTOR_PIN_BY_PORT[port];
 
         return Promise.resolve()
             .then(() => (direction === 'stop' ? Promise.resolve() : this.applyDcMotorPower(position)))
@@ -864,41 +866,62 @@ class SmalrubotS1 extends Smalrubot {
         }
 
         this.armDegree = degree;
-        return this.writeCommand('servo_motor', SERVO_MOTOR_PORT, degree);
+        const port = this.layout.servo;
+        if (!port) {
+            return Promise.resolve();
+        }
+        return this.writeCommand('servo_motor', SERVO_PIN_BY_PORT[port], degree);
     }
 
     getSensorValue(position) {
         debug(() => `getSensorValue: position=<${position}>`);
 
-        let commandName;
-        let pin;
-        switch (position) {
-            case 'touch':
-                commandName = 'get_touch_sensor_value';
-                pin = PORT_A2;
-                break;
-            // `ir_a4` / `ir_a5` are the textbook names of `left` / `right` (same sensors and ports, #2189).
-            case 'left':
-            case 'ir_a4':
-                commandName = 'get_ir_photoreflector_value';
-                pin = PORT_A4;
-                break;
-            case 'right':
-            case 'ir_a5':
-                commandName = 'get_ir_photoreflector_value';
-                pin = PORT_A5;
-                break;
-            case 'light':
-                commandName = 'get_light_sensor_value';
-                pin = PORT_A6;
-                break;
-            case 'sound':
-                commandName = 'get_sound_sensor_value';
-                pin = PORT_A7;
-                break;
+        const layout = this.layout;
+        const port = sensorPort(layout, position);
+        if (!port) {
+            // The sensor is not in the port settings.
+            return Promise.resolve(0);
         }
+        const role = Object.keys(layout.sensors).find((key) => layout.sensors[key] === port);
+        const commandName = READ_COMMAND_BY_SENSOR_ROLE[role];
+        const pin = SENSOR_PIN_BY_PORT[port];
 
         return this.readCommand(commandName, pin).then((value) => Number(value));
+    }
+
+    /**
+     * Get the board ready for the parts of the port settings (#2816). Called when connected and when the
+     * port settings change while connected.
+     * @returns {Promise} - resolved when all the ports are set.
+     */
+    initPorts() {
+        const { ports } = getActiveStuduinoSettings(this.runtime);
+        let promise = Promise.resolve();
+        Object.keys(DC_MOTOR_PIN_BY_PORT).forEach((port) => {
+            if (ports[port] === 'dc_motor') {
+                promise = promise.then(() => this.initDcMotorPort(DC_MOTOR_PIN_BY_PORT[port]));
+            }
+        });
+        Object.keys(SERVO_PIN_BY_PORT).forEach((port) => {
+            if (ports[port] === 'servo_motor') {
+                promise = promise.then(() => this.initServoMotorPort(SERVO_PIN_BY_PORT[port]));
+            }
+        });
+        Object.keys(SENSOR_PIN_BY_PORT).forEach((port) => {
+            const pid = PID_BY_PART[ports[port]];
+            if (typeof pid === 'number') {
+                promise = promise.then(() => this.initSensorPort(SENSOR_PIN_BY_PORT[port], pid));
+            }
+        });
+        return promise;
+    }
+
+    controlDcMotor(position, value) {
+        const port = this.layout.motors[position];
+        if (!port) {
+            return Promise.resolve();
+        }
+        return this.writeCommand('dc_motor_control', DC_MOTOR_PIN_BY_PORT[port], value);
     }
 
     initDcMotorPort(port) {
@@ -929,10 +952,11 @@ class SmalrubotS1 extends Smalrubot {
 
         debug(() => `applyDcMotorPower: position=<${position}> speed=<${ratio} %> power=<${power}>`);
 
-        let pin = PORT_M1;
-        if (position === 'right') {
-            pin = PORT_M2;
+        const port = this.layout.motors[position];
+        if (!port) {
+            return Promise.resolve();
         }
+        const pin = DC_MOTOR_PIN_BY_PORT[port];
 
         return this.writeCommand('dc_motor_power', pin, power);
     }
@@ -946,9 +970,7 @@ class SmalrubotS1 extends Smalrubot {
     }
 }
 
-// The ports and names in the command record (#2193): the fixed S1 layout, the same for both boards.
-const LOG_LED_PORT_BY_POSITION = { left: 'A0', right: 'A1' };
-const LOG_MOTOR_PORT_BY_POSITION = { left: 'M1', right: 'M2' };
+// The command record (#2193) uses the ports of the port settings (normal-layout.js), the same for both boards.
 const LOG_MOTOR_DIRECTIONS_BY_ACTION = {
     forward: ['normal', 'normal'],
     backward: ['reverse', 'reverse'],
@@ -956,14 +978,12 @@ const LOG_MOTOR_DIRECTIONS_BY_ACTION = {
     right: ['normal', 'reverse'],
     stop: ['stop', 'stop'],
 };
-const LOG_SENSOR_BY_POSITION = {
-    touch: { port: 'A2', kind: 'touch' },
-    left: { port: 'A4', kind: 'irPhotoreflector' },
-    ir_a4: { port: 'A4', kind: 'irPhotoreflector' },
-    right: { port: 'A5', kind: 'irPhotoreflector' },
-    ir_a5: { port: 'A5', kind: 'irPhotoreflector' },
-    light: { port: 'A6', kind: 'light' },
-    sound: { port: 'A7', kind: 'sound' },
+const LOG_SENSOR_KIND_BY_ROLE = {
+    touch: 'touch',
+    irLeft: 'irPhotoreflector',
+    irRight: 'irPhotoreflector',
+    light: 'light',
+    sound: 'sound',
 };
 
 /**
@@ -1112,8 +1132,19 @@ class Scratch3SmalrubotS1Blocks {
      * @returns {Array} - text and values for each sensor positions menu element
      */
     get SENSOR_POSITIONS_MENU() {
-        // The textbook names come first (#2189). The values are saved in projects:
-        // never rename or remove them, only add new ones.
+        // The port in each text follows the port settings (#2816): "light sensor (A6)" becomes
+        // "light sensor (A3)" when the light sensor is on A3, and "(-)" when there is none.
+        const { sensors } = this.layout;
+        return this.SENSOR_POSITIONS_MENU_ITEMS.map((item) => ({
+            text: withPort(item.text, sensors[SENSOR_ROLE_BY_POSITION[item.value]]),
+            value: item.value,
+        }));
+    }
+
+    /**
+     * @returns {Array} - the sensor positions menu with the ports of the robot car (the texts of the translations).
+     */
+    get SENSOR_POSITIONS_MENU_ITEMS() {
         return [
             {
                 text: formatMessage({
@@ -1197,7 +1228,7 @@ class Scratch3SmalrubotS1Blocks {
 
         /**
          * The practice board of the Studuino mode (#2355): the part blocks of the Studuino mode drive it
-         * when they run in the browser. It is separate from the practice board above (the fixed S1 layout).
+         * when they run in the browser. It is separate from the practice board above (the normal blocks).
          * @type {StuduinoModePracticeBoard}
          */
         this.studuinoPractice = new StuduinoModePracticeBoard(this.runtime);
@@ -1212,6 +1243,39 @@ class Scratch3SmalrubotS1Blocks {
         // A new run (green flag) and a new project start a new record.
         this.runtime.on('PROJECT_START', () => this.commandLog.clear());
         this.runtime.on('PROJECT_LOADED', () => this.commandLog.clear());
+        // The normal blocks follow the port settings (#2816): a connected board gets its ports ready again,
+        // and the sensor menu shows the new ports.
+        this._portsKey = this.portsKey();
+        this.runtime.on(STUDUINO_SETTINGS_CHANGED, () => {
+            this.initPortsIfChanged();
+            if (typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
+                this.runtime.requestToolboxExtensionsUpdate();
+            }
+        });
+        // A project read in replaces the settings without the event (the extension stays loaded). The menus are
+        // made again by the new editing target, so only the connected board is left to get ready.
+        this.runtime.on('PROJECT_LOADED', () => this.initPortsIfChanged());
+    }
+
+    /**
+     * @returns {string} - the port settings as a string, to see whether they changed.
+     */
+    portsKey() {
+        return JSON.stringify(getActiveStuduinoSettings(this.runtime).ports);
+    }
+
+    /**
+     * Get the ports of a connected board ready again when the port settings changed.
+     */
+    initPortsIfChanged() {
+        const key = this.portsKey();
+        if (key === this._portsKey) {
+            return;
+        }
+        this._portsKey = key;
+        if (this.isConnected()) {
+            this._smalrubot.initPorts().catch((error) => log.error(error));
+        }
     }
 
     /**
@@ -1256,12 +1320,19 @@ class Scratch3SmalrubotS1Blocks {
         }
     }
 
+    /**
+     * @returns {object} - the ports of the normal blocks, from the port settings (normal-layout.js, #2816).
+     */
+    get layout() {
+        return resolveNormalLayout(getActiveStuduinoSettings(this.runtime));
+    }
+
     recordLed(position, on) {
-        this.recordCommand({
-            kind: 'led',
-            port: LOG_LED_PORT_BY_POSITION[position] || 'A1',
-            value: on ? 'on' : 'off',
-        });
+        const port = ledPort(this.layout, position);
+        if (!port) {
+            return;
+        }
+        this.recordCommand({ kind: 'led', port, value: on ? 'on' : 'off' });
     }
 
     recordAction(direction) {
@@ -1269,10 +1340,14 @@ class Scratch3SmalrubotS1Blocks {
         if (!directions) {
             return;
         }
+        const { motors } = this.layout;
         ['left', 'right'].forEach((position, index) => {
+            if (!motors[position]) {
+                return;
+            }
             const value = directions[index];
             const speed = value === 'stop' ? 0 : Number(this.board.getMotorSpeed(position)) || 0;
-            this.recordCommand({ kind: 'motor', port: LOG_MOTOR_PORT_BY_POSITION[position], value, speed });
+            this.recordCommand({ kind: 'motor', port: motors[position], value, speed });
         });
     }
 
@@ -1285,18 +1360,20 @@ class Scratch3SmalrubotS1Blocks {
     bendBoardArm(degree, onTheWay = false) {
         let value = Cast.toNumber(degree);
         value = value < 0 ? 0 : value > 180 ? 180 : Math.round(value);
-        if (!onTheWay || this.board.armDegree !== value) {
-            this.recordCommand({ kind: 'servo', port: 'D10', value });
+        const port = this.layout.servo;
+        if (port && (!onTheWay || this.board.armDegree !== value)) {
+            this.recordCommand({ kind: 'servo', port, value });
         }
         this.board.bendArm(degree);
     }
 
     recordSensorRead(position, value) {
-        const sensor = LOG_SENSOR_BY_POSITION[position];
-        if (!sensor) {
+        const role = SENSOR_ROLE_BY_POSITION[position];
+        const port = role ? this.layout.sensors[role] : null;
+        if (!port) {
             return;
         }
-        this.recordCommand({ kind: 'sensorRead', port: sensor.port, sensor: sensor.kind, value: Number(value) });
+        this.recordCommand({ kind: 'sensorRead', port, sensor: LOG_SENSOR_KIND_BY_ROLE[role], value: Number(value) });
     }
 
     /**
@@ -1328,6 +1405,29 @@ class Scratch3SmalrubotS1Blocks {
      */
     get board() {
         return this.isConnected() ? this._smalrubot : this.practiceBoard;
+    }
+
+    /**
+     * The board the part blocks talk to (#2817, M4). In the normal mode: the real board while it is connected,
+     * otherwise the normal practice board (normal-practice-parts.js, #3033 R9). In the Studuino mode: the practice
+     * board of the Studuino mode.
+     * @returns {StuduinoPartsDevice|NormalPracticeParts|StuduinoModePracticeBoard} - the board.
+     */
+    get studuinoPartsBoard() {
+        if (getStuduinoSettings(this.runtime).mode !== MODE_NORMAL) {
+            return this.studuinoPractice;
+        }
+        if (this.isConnected()) {
+            if (!this._studuinoPartsDevice || this._studuinoPartsDevice.smalrubot !== this._smalrubot) {
+                this._studuinoPartsDevice = new StuduinoPartsDevice(this._smalrubot, this.runtime);
+            }
+            this._studuinoPartsDevice.syncConnection();
+            return this._studuinoPartsDevice;
+        }
+        if (!this._normalPracticeParts) {
+            this._normalPracticeParts = new NormalPracticeParts(this.practiceBoard, this.runtime);
+        }
+        return this._normalPracticeParts;
     }
 
     /**
@@ -1586,8 +1686,8 @@ class Scratch3SmalrubotS1Blocks {
                         },
                     },
                 },
-                // Studuino モードの部品のブロック（#2216）。通常モードのパレットには出さない
-                ...studuinoBlocks.blockInfos(formatMessage),
+                // 部品のブロック（#2216）。通常モードのパレットにも、割り当てた部品のものだけを出す（#2817）
+                ...studuinoBlocks.blockInfos(formatMessage, getActiveStuduinoSettings(this.runtime)),
             ],
             menus: {
                 actions: {
@@ -1655,6 +1755,9 @@ class Scratch3SmalrubotS1Blocks {
     recordDcMotor(port, direction) {
         const position = POSITION_BY_MOTOR_PORT[port];
         if (!position || !Object.prototype.hasOwnProperty.call(DC_MOTOR_VALUE_BY_DIRECTION, direction)) {
+            return;
+        }
+        if (this.layout.motors[position] !== port) {
             return;
         }
         const speed = direction === 'stop' ? 0 : Number(this.board.getMotorSpeed(position)) || 0;
@@ -1799,7 +1902,10 @@ class Scratch3SmalrubotS1Blocks {
             debug(() => `setArmCalibration: args=<${JSON.stringify(args, null, 2)}>`);
 
             const degree = Cast.toNumber(args.DEGREE);
-            this.recordCommand({ kind: 'servoCalibration', port: 'D10', value: Math.min(15, Math.max(-15, degree)) });
+            const port = this.layout.servo;
+            if (port) {
+                this.recordCommand({ kind: 'servoCalibration', port, value: Math.min(15, Math.max(-15, degree)) });
+            }
             return this.board.setArmCalibration(degree);
         } catch (error) {
             log.error(error);
@@ -1858,6 +1964,12 @@ class Scratch3SmalrubotS1Blocks {
         // The practice board stops too, so a project stopped while connected does not leave it running.
         const stopped = this.practiceBoard.stopAll();
         this.studuinoPractice.stopAll();
+        if (this._studuinoPartsDevice) {
+            this._studuinoPartsDevice.stopAll();
+        }
+        if (this._normalPracticeParts) {
+            this._normalPracticeParts.stopAll();
+        }
 
         // The real board is made when the connection modal scans, even if it is never connected:
         // stop it only while connected, or the writes to the closed port only log errors (#3094).

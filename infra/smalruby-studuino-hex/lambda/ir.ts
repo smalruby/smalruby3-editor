@@ -2,8 +2,9 @@
  * 構文木（Studuino IR）の検査（純粋関数・#2210）。
  *
  * ブラウザが送った構文木を厳密に検査する。知らない op・知らないポート・知らない部品・知らないキーは
- * すべて拒否する（S8 = A）。利用者の文字列は C++ に入らない: 変数は `v0` `v1` … の ID だけを受け付け、
- * 値は数値と真偽だけ（S6 = A）。形の正は docs/studuino-mode/README.md の「構文木」。
+ * すべて拒否する（S8 = A）。利用者の文字列は C++ に入らない: 変数は `v0` `v1` …、ブロック定義は `f0` …、
+ * その引数は `a0` … の ID だけを受け付け、値は数値と真偽だけ（S6 = A）。
+ * 形の正は docs/studuino-mode/README.md の「構文木」。
  */
 
 /** 検査の上限（S12 = C。環境変数で変えられる）。 */
@@ -14,12 +15,22 @@ export interface IrLimits {
   maxDepth: number;
   /** 変数の数（ATmega168PA の RAM は 1KB しかない）。 */
   maxVariables: number;
+  /** ブロック定義の数。 */
+  maxFunctions: number;
+  /** 1 つのブロック定義の引数の数。 */
+  maxArguments: number;
+  /** 呼び出しの深さ（main から定義を呼ぶ段の数。呼ぶたびにスタックを使う）。 */
+  maxCallDepth: number;
 }
 
 export const DEFAULT_IR_LIMITS: IrLimits = {
   maxNodes: 10_000,
   maxDepth: 100,
   maxVariables: 64,
+  // ブラウザの limits.js と同じ数字にする（#3162）
+  maxFunctions: 32,
+  maxArguments: 8,
+  maxCallDepth: 8,
 };
 
 /** 構文木の版（知らない版は拒否する）。 */
@@ -93,6 +104,7 @@ export type Expr =
   | { num: number }
   | { bool: boolean }
   | { var: string }
+  | { arg: string }
   | { op: '+' | '-' | '*' | '/' | '%' | 'random'; a: Expr; b: Expr }
   | { op: '<' | '>' | '='; a: Expr; b: Expr }
   | { op: 'and' | 'or'; a: Expr; b: Expr }
@@ -118,7 +130,21 @@ export type Stmt =
   | { op: 'servo_multi'; items: { port: PortName; angle: Expr }[]; msPerDegree?: number }
   | { op: 'led'; port: PortName; on: boolean }
   | { op: 'buzzer_on'; port: PortName; pitch: Expr }
-  | { op: 'buzzer_off'; port: PortName };
+  | { op: 'buzzer_off'; port: PortName }
+  | { op: 'call'; fn: string; args: Expr[] };
+
+/** ブロック定義の引数（数 = C++ の double・真偽 = bool）。 */
+export interface FunctionParam {
+  id: string;
+  type: 'number' | 'bool';
+}
+
+/** ブロック定義（C++ の `void sr_f0(...)`）。利用者の付けた名前は持たない。 */
+export interface FunctionDef {
+  id: string;
+  params: FunctionParam[];
+  body: Stmt[];
+}
 
 export interface Program {
   version: 1;
@@ -129,6 +155,8 @@ export interface Program {
     servoMotor: Partial<Record<(typeof SERVO_PORTS)[number], number>>;
   };
   variables: { id: string; init: number }[];
+  /** ブロック定義（無ければ空）。 */
+  functions: FunctionDef[];
   main: Stmt[];
 }
 
@@ -162,6 +190,8 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
 
 const VARIABLE_ID = /^v(0|[1-9]\d{0,3})$/;
+const FUNCTION_ID = /^f(0|[1-9]\d{0,3})$/;
+const ARGUMENT_ID = /^a(0|[1-9]\d{0,3})$/;
 const ALL_PORTS = Object.keys(PARTS_BY_PORT) as PortName[];
 
 const SENSOR_KINDS: readonly PartKind[] = ANALOG_SENSORS;
@@ -186,6 +216,7 @@ const STMT_KEYS: Record<Stmt['op'], { keys: string[]; optional?: string[] }> = {
   led: { keys: ['port', 'on'] },
   buzzer_on: { keys: ['port', 'pitch'] },
   buzzer_off: { keys: ['port'] },
+  call: { keys: ['fn', 'args'] },
 };
 
 const BINARY_NUM_OPS = ['+', '-', '*', '/', '%', 'random'];
@@ -197,6 +228,12 @@ interface Walker {
   limits: IrLimits;
   ports: Partial<Record<PortName, PartKind>>;
   variables: Set<string>;
+  /** ブロック定義の ID → 引数（本体を検査する前にすべて読んでおく）。 */
+  functions: Map<string, FunctionParam[]>;
+  /** いま検査している定義の引数（main では空）。 */
+  scope: Map<string, ValueType>;
+  /** いま検査している本体の呼び出し（呼ぶ定義の ID と場所）。 */
+  calls: { fn: string; path: string }[];
   nodes: number;
   maxDepth: number;
 }
@@ -285,6 +322,14 @@ const checkExpr = (w: Walker, v: unknown, path: string, depth: number, expected:
     exactKeys(v, path, ['var']);
     typed('number');
     return { var: variableRef(w, v.var, `${path}.var`) };
+  }
+  if ('arg' in v) {
+    exactKeys(v, path, ['arg']);
+    if (typeof v.arg !== 'string' || !ARGUMENT_ID.test(v.arg)) throw new IrError(`${path}.arg`, 'invalid_argument_id');
+    const type = w.scope.get(v.arg);
+    if (!type) throw new IrError(`${path}.arg`, 'unknown_argument');
+    typed(type);
+    return { arg: v.arg };
   }
   const op = v.op;
   if (typeof op !== 'string') throw new IrError(`${path}.op`, 'unknown_op');
@@ -437,6 +482,20 @@ const checkStmt = (w: Walker, v: unknown, path: string, depth: number): Stmt => 
       return { op: 'buzzer_on', port: port(['buzzer']), pitch: num('pitch') };
     case 'buzzer_off':
       return { op: 'buzzer_off', port: port(['buzzer']) };
+    case 'call': {
+      if (typeof v.fn !== 'string' || !FUNCTION_ID.test(v.fn)) throw new IrError(`${path}.fn`, 'invalid_function_id');
+      const params = w.functions.get(v.fn);
+      if (!params) throw new IrError(`${path}.fn`, 'unknown_function');
+      const args = v.args;
+      if (!Array.isArray(args)) throw new IrError(`${path}.args`, 'not_a_list');
+      if (args.length !== params.length) throw new IrError(`${path}.args`, 'argument_count');
+      w.calls.push({ fn: v.fn, path });
+      return {
+        op: 'call',
+        fn: v.fn,
+        args: args.map((a, i) => checkExpr(w, a, `${path}.args[${i}]`, depth + 1, params[i].type)),
+      };
+    }
     default:
       throw new IrError(`${path}.op`, 'unknown_op');
   }
@@ -497,6 +556,85 @@ const checkVariables = (v: unknown, limits: IrLimits): Program['variables'] => {
   });
 };
 
+/** 定義の頭（ID と引数）。本体はあとで検査する。 */
+interface FunctionHead {
+  id: string;
+  params: FunctionParam[];
+  body: unknown;
+  path: string;
+}
+
+const checkFunctionHeads = (v: unknown, limits: IrLimits): FunctionHead[] => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) throw new IrError('functions', 'not_a_list');
+  if (v.length > limits.maxFunctions) {
+    throw new IrError('functions', 'too_many_functions', { limit: limits.maxFunctions });
+  }
+  const seen = new Set<string>();
+  return v.map((item, i) => {
+    const p = `functions[${i}]`;
+    if (!isPlainObject(item)) throw new IrError(p, 'not_a_function');
+    // 利用者の付けた名前や「画面を再描画せずに実行する」は受け付けない（どちらでも同じ C++ になる）
+    exactKeys(item, p, ['id', 'params', 'body']);
+    if (typeof item.id !== 'string' || !FUNCTION_ID.test(item.id)) throw new IrError(`${p}.id`, 'invalid_function_id');
+    if (seen.has(item.id)) throw new IrError(`${p}.id`, 'duplicate_function');
+    seen.add(item.id);
+    if (!Array.isArray(item.params)) throw new IrError(`${p}.params`, 'not_a_list');
+    if (item.params.length > limits.maxArguments) {
+      throw new IrError(`${p}.params`, 'too_many_arguments', { limit: limits.maxArguments });
+    }
+    const seenArgs = new Set<string>();
+    const params = item.params.map((param, j): FunctionParam => {
+      const pp = `${p}.params[${j}]`;
+      if (!isPlainObject(param)) throw new IrError(pp, 'not_an_argument');
+      exactKeys(param, pp, ['id', 'type']);
+      if (typeof param.id !== 'string' || !ARGUMENT_ID.test(param.id)) throw new IrError(`${pp}.id`, 'invalid_argument_id');
+      if (seenArgs.has(param.id)) throw new IrError(`${pp}.id`, 'duplicate_argument');
+      seenArgs.add(param.id);
+      if (param.type !== 'number' && param.type !== 'bool') throw new IrError(`${pp}.type`, 'unknown_value');
+      return { id: param.id, type: param.type };
+    });
+    return { id: item.id, params, body: item.body, path: p };
+  });
+};
+
+/**
+ * 呼び出しの輪（再帰）と、呼び出しの深さを確かめる。
+ *
+ * 基板の RAM は 1KB しかなく、再帰や深い呼び出しはスタックをあふれさせて基板を止める。
+ * 深さは「その定義を呼んだときに積まれる定義の段の数」（呼ぶ定義の無い定義は 1）。
+ * @param heads - 定義の頭（並びの順）
+ * @param calls - 定義の ID → その本体の呼び出し
+ * @param limits - 上限
+ */
+const checkCallGraph = (
+  heads: FunctionHead[],
+  calls: Map<string, { fn: string; path: string }[]>,
+  limits: IrLimits,
+): void => {
+  const depthOf = new Map<string, number>();
+  const visiting = new Set<string>();
+  // 定義の数は上限（既定 32）で抑えているので、再帰で辿っても深くならない
+  const walk = (fn: string): number => {
+    const known = depthOf.get(fn);
+    if (known !== undefined) return known;
+    visiting.add(fn);
+    let deepest = 0;
+    for (const call of calls.get(fn) ?? []) {
+      if (visiting.has(call.fn)) throw new IrError(call.path, 'recursive_call');
+      deepest = Math.max(deepest, walk(call.fn));
+    }
+    visiting.delete(fn);
+    depthOf.set(fn, deepest + 1);
+    return deepest + 1;
+  };
+  for (const head of heads) {
+    if (walk(head.id) > limits.maxCallDepth) {
+      throw new IrError(head.path, 'too_deep_calls', { limit: limits.maxCallDepth });
+    }
+  }
+};
+
 /**
  * 構文木を検査する。
  * @param ir - ブラウザが送った構文木（JSON を読んだもの）
@@ -506,18 +644,44 @@ const checkVariables = (v: unknown, limits: IrLimits): Program['variables'] => {
 export const validateIr = (ir: unknown, limits: IrLimits = DEFAULT_IR_LIMITS): IrCheck => {
   try {
     if (!isPlainObject(ir)) throw new IrError('', 'not_an_object');
-    // lists / functions は第 2 弾。第 1 弾は知らないキーとして拒否する
-    exactKeys(ir, '', ['version', 'board', 'ports', 'calibration', 'variables', 'main'], ['calibration', 'variables']);
+    // lists は第 2 弾。まだ知らないキーとして拒否する。functions は無くてもよい（後方互換）
+    exactKeys(
+      ir,
+      '',
+      ['version', 'board', 'ports', 'calibration', 'variables', 'functions', 'main'],
+      ['calibration', 'variables', 'functions'],
+    );
     if (ir.version !== IR_VERSION) throw new IrError('version', 'unknown_version');
     if (ir.board !== 'studuino') throw new IrError('board', 'unknown_board');
     const ports = checkPorts(ir.ports);
     const calibration = checkCalibration(ir.calibration);
     const variables = checkVariables(ir.variables, limits);
-    const w: Walker = { limits, ports, variables: new Set(variables.map(x => x.id)), nodes: 0, maxDepth: 0 };
+    const heads = checkFunctionHeads(ir.functions, limits);
+    const w: Walker = {
+      limits,
+      ports,
+      variables: new Set(variables.map(x => x.id)),
+      functions: new Map(heads.map(h => [h.id, h.params])),
+      scope: new Map(),
+      calls: [],
+      nodes: 0,
+      maxDepth: 0,
+    };
+    const calls = new Map<string, { fn: string; path: string }[]>();
+    const functions = heads.map((head): FunctionDef => {
+      w.scope = new Map(head.params.map(param => [param.id, param.type]));
+      w.calls = [];
+      const body = checkBlock(w, head.body, `${head.path}.body`, 1);
+      calls.set(head.id, w.calls);
+      return { id: head.id, params: head.params, body };
+    });
+    w.scope = new Map();
+    w.calls = [];
     const main = checkBlock(w, ir.main, 'main', 1);
+    checkCallGraph(heads, calls, limits);
     return {
       ok: true,
-      program: { version: 1, board: 'studuino', ports, calibration, variables, main },
+      program: { version: 1, board: 'studuino', ports, calibration, variables, functions, main },
       nodes: w.nodes,
       depth: w.maxDepth,
     };

@@ -179,6 +179,18 @@ const getStuduinoSettings = (runtime) =>
     normalizeSettings(runtime && runtime.extensionStorage ? runtime.extensionStorage[STORAGE_KEY] : null);
 
 /**
+ * いまの動かし方で使うポートの設定。通常モードは、いつも決まったポート（DEFAULT_PORTS・教科書のロボットカーの配線）を
+ * 使う（通常モードのファームウェアのポートは決まっているので、変えると実機では動かない）。入出力の設定で決めたポートは
+ * Studuino モードのときだけ使い、通常モードのあいだも作品に残しておく（Studuino モードに戻すと、またそのポートになる）。
+ * @param {Runtime} runtime - VM の runtime
+ * @returns {StuduinoSettings} 設定（通常モードでは ports だけを DEFAULT_PORTS にしたもの）
+ */
+const getActiveStuduinoSettings = (runtime) => {
+    const settings = getStuduinoSettings(runtime);
+    return settings.mode === MODE_NORMAL ? { ...settings, ports: { ...DEFAULT_PORTS } } : settings;
+};
+
+/**
  * runtime に設定を書く（既定と同じならキーを消す）。変わったら STUDUINO_SETTINGS_CHANGED と
  * PROJECT_CHANGED（保存していない変更）を出す。
  * @param {Runtime} runtime - VM の runtime
@@ -218,5 +230,6 @@ module.exports = {
     isDefaultSettings,
     toStorage,
     getStuduinoSettings,
+    getActiveStuduinoSettings,
     setStuduinoSettings,
 };
