@@ -12,10 +12,14 @@ import {
     findHintFocusElement,
     findHintFocusRect,
     findHintTargetRect,
+    findRubyLineAtPoint,
+    findRubyLineRowRect,
     focusSides,
     hintRing,
     hintViewport,
     preferredSides,
+    revealRubyLine,
+    scrollRubyEditorBy,
     stageBoundsToRect,
 } from '../../../../src/lib/lessons/hint-targets';
 
@@ -853,6 +857,82 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         document.body.appendChild(outside);
         window.monaco = { editor: { getEditors: () => [fakeEditor(outside, lines)] } };
         expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 2 }, document)).toBeNull();
+    });
+
+    test('a point on the editor finds its line (anywhere on the row), and the row of a line (#3046)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBeNull();
+        window.monaco = { editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines)] } };
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBe(1);
+        // 行の文の外（行番号・行の終わりのうしろ）でも、その行
+        expect(findRubyLineAtPoint(document, { x: 5, y: 145 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 800, y: 175 })).toBe(3);
+        // プログラムの下の空き・エディタの外は行ではない
+        expect(findRubyLineAtPoint(document, { x: 100, y: 300 })).toBeNull();
+        expect(findRubyLineAtPoint(document, { x: 950, y: 125 })).toBeNull();
+        expect(findRubyLineAtPoint(document, { x: 100, y: 100 })).toBeNull();
+        expect(findRubyLineRowRect(document, 2)).toEqual(rect(0, 140, 900, 160));
+        expect(findRubyLineRowRect(document, 4)).toBeNull();
+        expect(findRubyLineRowRect(document, 0)).toBeNull();
+    });
+
+    test('the furigana above a line (a view zone) belongs to the line, and the editor scrolls (#3046)', () => {
+        // ふりがなモード: 2 行目と 3 行目の上に 12px の帯（ViewZone）がある。行の top は帯のぶん下がる
+        const zones = { 2: 12, 3: 12 };
+        let scrollTop = 0;
+        const revealed = [];
+        const editor = {
+            getDomNode: () => document.getElementById('monaco'),
+            getModel: () => ({ getLineCount: () => 3 }),
+            getScrolledVisiblePosition: ({ lineNumber }) => {
+                let top = -scrollTop;
+                for (let l = 1; l < lineNumber; l++) top += 20 + (zones[l + 1] || 0);
+                return { top, left: 60, height: 20 };
+            },
+            getScrollTop: () => scrollTop,
+            setScrollTop: (value) => {
+                scrollTop = value;
+            },
+            revealLineInCenter: (line, scrollType) => revealed.push([line, scrollType]),
+        };
+        window.monaco = { editor: { getEditors: () => [editor] } };
+        // 1 行目 120〜140、2 行目の帯 140〜152・行 152〜172、3 行目の帯 172〜184・行 184〜204
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBe(1);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 145 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 160 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 175 })).toBe(3);
+        expect(findRubyLineRowRect(document, 2)).toEqual(rect(0, 140, 900, 172));
+        // スクロール: 受け皿が受けたホイールをエディタに渡す。上の端より上には行かない
+        expect(scrollRubyEditorBy(document, 30)).toBe(true);
+        expect(scrollTop).toBe(30);
+        expect(scrollRubyEditorBy(document, -100)).toBe(true);
+        expect(scrollTop).toBe(0);
+        expect(scrollRubyEditorBy(document, 0)).toBe(false);
+        // 行をエディタの真ん中に出す（すぐに動かす = ScrollType.Immediate）。無い行は動かさない
+        expect(revealRubyLine(document, 3)).toBe(true);
+        expect(revealRubyLine(document, 4)).toBe(false);
+        expect(revealed).toEqual([[3, 1]]);
+        delete window.monaco;
+        expect(scrollRubyEditorBy(document, 30)).toBe(false);
+        expect(revealRubyLine(document, 1)).toBe(false);
+    });
+
+    test('a line cut at the edge of the editor is answered by its visible part, but is not lit (#3046)', () => {
+        // エディタは 120〜560。10px スクロールして、23 行目（550〜570）が下の端で切れている
+        const lines = Array.from({ length: 30 }, (_, i) => `move(${i})`);
+        window.monaco = {
+            editor: {
+                getEditors: () => [
+                    fakeEditor(document.getElementById('monaco'), lines, { scrollTop: 10, height: 440 }),
+                ],
+            },
+        };
+        expect(findRubyLineAtPoint(document, { x: 100, y: 545 })).toBe(22);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 555 })).toBe(23);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 565 })).toBeNull();
+        // 光らせるのは行ぜんたいが見えているときだけ（切れていれば、クイズはその行をエディタの真ん中に出してから光らせる）
+        expect(findRubyLineRowRect(document, 22)).toEqual(rect(0, 530, 900, 550));
+        expect(findRubyLineRowRect(document, 23)).toBeNull();
     });
 
     test('the Ruby tab is pointed at with a ring, the other places are not', () => {

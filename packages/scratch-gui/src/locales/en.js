@@ -1889,6 +1889,8 @@ export default {
     'gui.lessonPartQuiz.question': 'Where is the "{name}"? Click it.',
     'gui.lessonPartQuiz.correct': 'Correct!',
     'gui.lessonPartQuiz.wrong': 'Not there. Look at the glowing part and try again.',
+    'gui.lessonPartQuiz.lineTitle': 'Which line? {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion': 'Which line is "{name}"? Click the line in the Ruby tab.',
     'gui.lessonPartQuiz.done': 'All {count} correct!',
     'gui.lessonPartQuiz.part.taskBar': 'Task bar',
     'gui.lessonPartQuiz.part.hint': 'Hint',

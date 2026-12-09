@@ -2206,6 +2206,8 @@ export default {
     'gui.lessonPartQuiz.question': '「{name}」はどこ？ クリックしよう',
     'gui.lessonPartQuiz.correct': 'せいかい！',
     'gui.lessonPartQuiz.wrong': 'ちがうよ。光っているところを見て、もう一度',
+    'gui.lessonPartQuiz.lineTitle': '何行目でしょう？ {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion': '「{name}」は何行目？ ルビータブのエディタで、その行をクリックしよう',
     'gui.lessonPartQuiz.done': '{count} 問ぜんぶ せいかい！',
     'gui.lessonPartQuiz.part.taskBar': '課題バー',
     'gui.lessonPartQuiz.part.hint': 'ヒント',

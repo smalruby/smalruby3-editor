@@ -472,6 +472,118 @@ const findRubyLineRect = (doc, line) => {
     return isVisibleRect(rect) ? rect : null;
 };
 
+// エディタの行の、行ぜんたい（エディタの左の端から右の端まで）。見えていない行は null。`clip` なら、エディタの上か下の
+// 端で一部が切れている行も、見えている部分を返す（押して答えるとき。切れていても、見えている所を押せばその行）
+const rubyLineRow = (editor, line, clip = false) => {
+    const model = editor.getModel();
+    if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return null;
+    const position = editor.getScrolledVisiblePosition({ lineNumber: line, column: 1 });
+    if (!position) return null;
+    const box = editor.getDomNode().getBoundingClientRect();
+    let top = box.top + position.top;
+    let bottom = top + position.height;
+    if (clip) {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+        if (bottom <= top) return null;
+    } else if (top < box.top || bottom > box.bottom) {
+        return null;
+    }
+    return { left: box.left, top, right: box.right, bottom };
+};
+
+// 行の受けもちの矩形。行ぜんたいに、行の上のふりがなの帯（ふりがなモードの ViewZone・行と行のあいだに入る）を足す。
+// ふりがなは、その下の行の読みなので、帯を押してもその行にする（#3046）。上の行が見えていなければ、行の上の端から
+// （1 行目は、エディタの上の端から）。`clip` は rubyLineRow と同じ
+const rubyLineHitRow = (editor, line, clip = false) => {
+    const row = rubyLineRow(editor, line, clip);
+    if (!row) return null;
+    const above = line > 1 ? rubyLineRow(editor, line - 1, clip) : null;
+    let top = row.top;
+    if (above) top = Math.min(above.bottom, row.top);
+    else if (line === 1) top = Math.min(editor.getDomNode().getBoundingClientRect().top, row.top);
+    return { ...row, top };
+};
+
+/**
+ * ルビータブのエディタの、何行目かの行ぜんたい（行の上のふりがなの帯も入れる）の矩形（viewport 座標）。
+ * 「何行目でしょう？」のクイズで、まちがえたときに正しい行を光らせる（#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} line - 行（1 から）。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。エディタが無い・見えていない行は null。
+ */
+export const findRubyLineRowRect = (doc, line) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        return editor ? rubyLineHitRow(editor, line) : null;
+    } catch (e) {
+        return null;
+    }
+};
+
+/**
+ * ルビータブのエディタの、点（viewport 座標）がある行。「何行目でしょう？」のクイズの答え（#3046）。クイズのあいだは
+ * 画面に透明な受け皿を重ねるので、Monaco の当たり判定（DOM を見る）は使わず、行の位置から求める。行の文の外
+ * （行番号・行の終わりのうしろ・行の上のふりがな）を押しても、その行にする（子どもが行をねらって押しやすいように）。
+ * @param {Document} doc - 探す document。
+ * @param {{x: number, y: number}} point - 点。
+ * @returns {?number} 行（1 から）。エディタの外・プログラムの下の空きは null。
+ */
+export const findRubyLineAtPoint = (doc, point) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        const model = editor && editor.getModel();
+        if (!model) return null;
+        for (let line = 1; line <= model.getLineCount(); line++) {
+            const row = rubyLineHitRow(editor, line, true);
+            if (row && point.x >= row.left && point.x <= row.right && point.y >= row.top && point.y < row.bottom) {
+                return line;
+            }
+        }
+        return null;
+    } catch (e) {
+        return null;
+    }
+};
+
+/**
+ * ルビータブのエディタを縦にスクロールする。「何行目でしょう？」のクイズのあいだは受け皿がホイールを受けるので、
+ * その分をエディタに渡す（下のほうの行・問いの札の下に隠れた行も見られるように・#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} deltaY - スクロールする量（px）。
+ * @returns {boolean} スクロールしたら true。エディタが無ければ false。
+ */
+export const scrollRubyEditorBy = (doc, deltaY) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        if (!editor || !Number.isFinite(deltaY) || deltaY === 0) return false;
+        editor.setScrollTop(Math.max(0, editor.getScrollTop() + deltaY));
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
+/**
+ * ルビータブのエディタの、何行目かをエディタの真ん中に出す（クイズでまちがえたとき、正しい行が見えていない・問いの札に
+ * 隠れているときに、光らせる前に見せる・#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} line - 行（1 から）。
+ * @returns {boolean} 動かしたら true。エディタが無い・行が無ければ false。
+ */
+export const revealRubyLine = (doc, line) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        const model = editor && editor.getModel();
+        if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return false;
+        // 1 = monaco.editor.ScrollType.Immediate（すぐに動かす。光らせる場所をすぐ求めるため）
+        editor.revealLineInCenter(line, 1);
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
 /**
  * 指す 1 つのもの（`focus`）の矩形（viewport 座標）。見つからなければ null（呼ぶ側は `target` の場所を指す）。
  * @param {?object} focus - 指す 1 つのもの（`HINT_FOCUS`）。

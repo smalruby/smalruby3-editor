@@ -1097,6 +1097,8 @@ describe('lesson courses', () => {
                 HINT_TARGETS.KEYBOARD,
                 HINT_TARGETS.GREEN_FLAG,
                 HINT_TARGETS.PRACTICE_BOARD,
+                // Ruby のコースは、ツールバーの ▶ を指して試す（#3046）
+                HINT_TARGETS.RUBY_TOOLBAR,
             ];
             // 読んで作るチャレンジのヒントは決まった 3 ページ（どれもステージの左に出す・read-diagram.js）なので除く
             countedChallenges()

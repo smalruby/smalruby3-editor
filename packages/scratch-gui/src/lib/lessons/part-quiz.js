@@ -2,7 +2,10 @@
 // 答える。部分の名前と場所は名前の札（「ガイド」）（part-names.js）と同じ（label = PART_NAMES の label、場所の探し方 =
 // hint-targets.js の findHintTargetRect）。ここは判定の純粋関数だけで、クリックを受けるのは
 // components/lesson-part-quiz/。
-import { findHintTargetRect } from './hint-targets';
+// Ruby のコースの「読む」段（#3046）では、同じクイズで「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
+// クリックして答える。問いは部分の名前（文字列）の代わりに `{rubyLine, name}`（行の番号と、聞くブロックの名前の
+// message descriptor）。
+import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect, revealRubyLine } from './hint-targets';
 import { PART_NAMES } from './part-names';
 
 /** まちがえたときに、正しい場所を光らせておく時間（ms）。 */
@@ -19,8 +22,33 @@ export const partQuizTarget = (label) => {
 };
 
 /**
+ * ルビータブの行を聞く問い（`{rubyLine, name}`）か。
+ * @param {*} question - 問い。
+ * @returns {boolean} 行を聞く問いなら true。
+ */
+export const isRubyLineQuestion = (question) =>
+    Boolean(question) && typeof question === 'object' && Object.prototype.hasOwnProperty.call(question, 'rubyLine');
+
+// 同じ問いが 2 つないかを見るためのキー
+const questionKey = (question) => (isRubyLineQuestion(question) ? `rubyLine:${question.rubyLine}` : question);
+
+const validateQuestion = (question, i) => {
+    if (!isRubyLineQuestion(question)) {
+        return partQuizTarget(question) === null ? [`partQuiz.questions[${i}]: unknown part name ${question}`] : [];
+    }
+    const errors = [];
+    if (!(Number.isInteger(question.rubyLine) && question.rubyLine >= 1)) {
+        errors.push(`partQuiz.questions[${i}]: rubyLine must be a line number (1 and up)`);
+    }
+    if (!question.name || typeof question.name !== 'object' || typeof question.name.id !== 'string') {
+        errors.push(`partQuiz.questions[${i}]: a question on a line needs the name of the block (a message)`);
+    }
+    return errors;
+};
+
+/**
  * チャレンジの `partQuiz` の形を確かめる（定義の誤りをテストで見つけるため。アプリでは投げない）。
- * @param {*} quiz - チャレンジの `partQuiz`（`{questions: [label, ...], offerLessonSkip?: boolean}`）。
+ * @param {*} quiz - チャレンジの `partQuiz`（`{questions: [label | {rubyLine, name}, ...], offerLessonSkip?: boolean}`）。
  *   `offerLessonSkip` は、1 回もまちがえずに全部答えたとき「できた！」で次のレッスンへ進めるようにするか
  *   （lesson-progress.js の lessonSkipOffer）。
  * @returns {Array<string>} 誤り（無ければ空）。
@@ -30,10 +58,10 @@ export const validatePartQuiz = (quiz) => {
         return ['partQuiz.questions must be a non-empty array of part names'];
     }
     const errors = [];
-    quiz.questions.forEach((label, i) => {
-        if (partQuizTarget(label) === null) errors.push(`partQuiz.questions[${i}]: unknown part name ${label}`);
-    });
-    if (new Set(quiz.questions).size !== quiz.questions.length) errors.push('partQuiz.questions must be unique');
+    quiz.questions.forEach((question, i) => errors.push(...validateQuestion(question, i)));
+    if (new Set(quiz.questions.map(questionKey)).size !== quiz.questions.length) {
+        errors.push('partQuiz.questions must be unique');
+    }
     if (typeof quiz.offerLessonSkip !== 'undefined' && typeof quiz.offerLessonSkip !== 'boolean') {
         errors.push('partQuiz.offerLessonSkip must be a boolean');
     }
@@ -50,13 +78,34 @@ export const isPointInRect = (point, rect) =>
     Boolean(rect) && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 
 /**
- * クリックした場所が、問いの部分か。
- * @param {string} label - 問いの部分の名前（PART_NAMES の label）。
+ * クリックした場所が、問いの部分（行を聞く問いなら、その行）か。
+ * @param {string|{rubyLine: number}} question - 問いの部分の名前（PART_NAMES の label）か、行を聞く問い。
  * @param {{x: number, y: number}} point - クリックした点（画面の座標）。
  * @param {Document} doc - 探す document。
  * @returns {boolean} 正しければ true。部分が画面に無いときは false。
  */
-export const isPartQuizAnswer = (label, point, doc) => {
-    const target = partQuizTarget(label);
+export const isPartQuizAnswer = (question, point, doc) => {
+    if (isRubyLineQuestion(question)) return findRubyLineAtPoint(doc, point) === question.rubyLine;
+    const target = partQuizTarget(question);
     return target !== null && isPointInRect(point, findHintTargetRect(target, doc));
+};
+
+// 2 つの矩形が重なるか
+const rectsOverlap = (a, b) =>
+    Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * まちがえたときに光らせる場所（正しい部分か、正しい行ぜんたい）。行を聞く問いで、正しい行が見えていない（エディタの
+ * 外までスクロールしている）か `avoid`（問いの札）に隠れているときは、その行をエディタの真ん中に出してから求める
+ * （受け皿がタッチのスクロールを受けるので、自分でスクロールできなくても答えられるように・#3046）。
+ * @param {string|{rubyLine: number}} question - 問い。
+ * @param {Document} doc - 探す document。
+ * @param {?{left: number, top: number, right: number, bottom: number}} [avoid] - 隠れてはいけない矩形（問いの札）。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。画面に無ければ null。
+ */
+export const partQuizRevealRect = (question, doc, avoid = null) => {
+    if (!isRubyLineQuestion(question)) return findHintTargetRect(partQuizTarget(question), doc);
+    const rect = findRubyLineRowRect(doc, question.rubyLine);
+    if (rect && !rectsOverlap(rect, avoid)) return rect;
+    return revealRubyLine(doc, question.rubyLine) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
 };
