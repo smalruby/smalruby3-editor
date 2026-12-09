@@ -805,6 +805,8 @@ describe('required and advanced challenges (#2793)', () => {
         'seitakakkei-wo-kakou-ruby',
         // Ruby のコース R3 の「0 から書く」段（#3049）
         'chihou-quiz-wo-tsukurou-ruby',
+        // Ruby のコース R4 の「0 から書く」段（#3050）
+        'rizumu-wo-tsukurou-ruby',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {

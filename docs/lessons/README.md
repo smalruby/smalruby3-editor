@@ -13,7 +13,7 @@
 このドキュメントは仕組みの全体像（データの形・記録の形・状態・レッスン表・レッスンモード・主要ファイル）をまとめる。
 ヒントの吹き出しと判定は、それぞれの実装に合わせて追記する。
 
-Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 と、R2「正多角形をかこう（Ruby）」のレッスン 1〜3 と、R3「ちほうクイズをつくろう（Ruby）」のレッスン 1〜2 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」「コース「正多角形をかこう（Ruby）」のチャレンジ」「コース「ちほうクイズをつくろう（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
+Ruby のコース（ルビータブのレッスン）は、R1「きょうからプログラマー（Ruby）」のレッスン 0〜4 と、R2「正多角形をかこう（Ruby）」のレッスン 1〜3 と、R3「ちほうクイズをつくろう（Ruby）」のレッスン 1〜2 と、R4「リズムをつくろう（Ruby）」のレッスン 1〜2 がある（下の「コース「きょうからプログラマー（Ruby）」のチャレンジ」「コース「正多角形をかこう（Ruby）」のチャレンジ」「コース「ちほうクイズをつくろう（Ruby）」のチャレンジ」「コース「リズムをつくろう（Ruby）」のチャレンジ」）。画面の案と人間と決めたことは [`design.md`](design.md) の
 「Ruby のコース（ルビータブのレッスン）」。レッスンのあいだは、ルビータブに命令一覧（チャレンジの `allowedBlocks` で絞った Ruby の命令）が出る
 （同じ節の「ルビータブの命令一覧（レッスンのあいだ）」）。
 Ruby を書きはじめた子のための手がかり（全角の「、」「。」の自動置換・`end` の無い `do` / `if` の行を指すエラー）は、
@@ -78,6 +78,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | きょうからプログラマー（Ruby）（言語は Ruby） | きほん | `{grades: [5, 9], subject: 'general'}` | 各教科・小学 5 年生〜 |
 | 正多角形をかこう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'math'}` | 算数・小学 5 年生〜 |
 | ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
+| リズムをつくろう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'music'}` | 音楽・小学 5 年生〜 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -1120,6 +1121,37 @@ Ruby のコース R3（言語は Ruby・EPIC #2806）。ブロックのコース
 読む段の問いの行は、`ruby-region-course.test.js` がルビータブの Ruby（ブロックから作る・version 2・ja / ja-Hira / en）と
 同じ行であることを確かめる。仕様のテストは `test/unit/lib/lessons/ruby-region-course.test.js`。
 
+### コース「リズムをつくろう（Ruby）」のチャレンジ
+
+Ruby のコース R4（言語は Ruby・EPIC #2806）。ブロックのコース「リズムをつくろう」の Ruby 版で、音楽の命令
+（`music.play_drum`・`music.rest`・`music.instrument`・`music.play_note`）とくり返しを学ぶ。コース id は `rizumu-wo-tsukurou-ruby`、
+文言は `ruby4.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。チャレンジ id は `ruby4-...`。
+
+- カテゴリは音と図形、対象は音楽・小学 5〜6 年生（ブロックのコース「リズムをつくろう」と R1 を終えた子）。
+  コースの `setup` で**ふりがなモード**と**音楽**（拡張機能）を既定にする。
+- レッスン 0 は無い。レッスン 1〜2 は R1 と同じ **読む → 書きかえる ×2 → 書く（発展）** の 4 チャレンジ（8 チャレンジ。うち発展が 2）。
+- 答えのプログラムはブロックのコースと同じもの（レッスン 1 はブロックのコースの 2「くり返して 4 小節」、レッスン 2 は 5「キーでメロディ」。
+  楽器はピアノ（1）から始める）。拍はブロックのコースと同じ Scratch の数え方（4 分音符 = 1 拍・8 分音符 = 0.5 拍）。
+- 書きかえる段は**数だけ**を書きかえて音を変える（ドラムの種類・くり返す回数・楽器・音の高さ）。`drum:`・`instrument` の数はブロックの ▼ の番号と同じ。
+- 読む段の問いは、プログラムの中で**同じ文の行がほかに無い行**だけにする（ドラムの行は 3 つ同じなので聞かない）。
+- 判定はブロックのコースと同じく**鳴らしたドラム・音符・楽器と回数**で見て、`rubyEdited` を足す。Ruby の文の形は見ない。
+- 関連する教材は、ブロックのコースと同じ書籍の第 2 章（`kirakira-ruby-ch2`）。
+
+| # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|
+| 1-1 | `ruby4-l1-read` | Rubyを読もう（ドラムとくり返し）: 「タン・タン・タン・ウン」を `4.times` でくり返すプログラムを読み、「4 回繰り返す」「1 拍休む」「「4 回繰り返す」のおわりの end」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 1-2 | `ruby4-l1-edit-drum` | ドラムの音を変えよう: 1 つ目の `drum: 1` を `drum: 2` に | 旗で、スネアドラム（1）でないドラムを鳴らした ＋ `rubyEdited` |
+| 1-3 | `ruby4-l1-edit-times` | くり返す回数を変えよう: `4.times` を `8.times` に | 旗で、4 回でない `control_repeat` とドラムを 1 回の実行の中で ＋ `rubyEdited` |
+| 1-4 ☆ | `ruby4-l1-write` | 「ドン・タン」を書こう: 白紙に、バスドラム（2）とスネアドラム（1）を交互に 8 回くり返す | 旗で、1 回の実行の中で `control_repeat`・バスドラム・スネアドラム ＋ `rubyEdited` |
+| 2-1 | `ruby4-l2-read` | Rubyを読もう（楽器と音符）: 旗で楽器をピアノにし、1・2・3 のキーでド・レ・ミを鳴らすプログラムを読み、「楽器を ピアノ にする」「1 キーが押されたとき」「62 の音符を 1 拍鳴らす」が何行目かを答える | `partQuiz`（`count: 3`） |
+| 2-2 | `ruby4-l2-edit-instrument` | 楽器を変えよう: `music.instrument = 1` を 3 などに | ピアノ（1）でない楽器にした ＋ `rubyEdited` |
+| 2-3 | `ruby4-l2-edit-note` | 音を変えよう: 3 のキーの `note: 64`（ミ）を `note: 67`（ソ）に | 3 のキーで、64 でない音符を鳴らした ＋ `rubyEdited` |
+| 2-4 ☆ | `ruby4-l2-write` | メロディをくり返そう: 白紙に、旗で「ド・レ・ミ」（0.5・0.5・1 拍）を 2 回くり返す | 旗で、1 回の実行の中で `control_repeat`・ちがう音符 3 つ ＋ `rubyEdited` |
+
+☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ。
+読む段の問いの行は、`ruby-rhythm-course.test.js` がルビータブの Ruby（ブロックから作る・version 2）と同じ行であることを
+確かめる。仕様のテストは `test/unit/lib/lessons/ruby-rhythm-course.test.js`。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -2006,6 +2038,7 @@ partner: {
 | チャットをつくろう | 📄 ワークシート「双方向性のあるコンテンツ」 | https://smalruby.app/assignments/#jhs-tech-d2-chat（標準課題の一覧のページのシリーズの位置） |
 | 自動でセンサーとモーターでうごかそう | 📄 ワークシート「計測・制御」 | https://smalruby.app/assignments/#jhs-tech-d3-control |
 | リズムをつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 2 章（このあと、けんばんの絵のスプライトで電子オルガンを作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
+| リズムをつくろう（Ruby） | 📖 同じ第 2 章（ブロックのコースと同じ教材） | なし（同上） |
 | 正多角形をかこう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 5 章（このあと、辺の数を変数にしていろいろな正多角形をかき分け、幾何学模様をかける） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
 | 正多角形をかこう（Ruby） | 📖 同じ第 5 章（ブロックのコースと同じ教材） | なし（同上） |
 | マイクロビットで万歩計をつくろう | 📖 『小学生から楽しむ きらきら Ruby プログラミング』第 6 章（このあと、micro:bit をふるとネコが進む「だるまさんが転んだ」を作れる） | なし（書籍のリンク先は人間が決める。決まったら `url` を足す） |
@@ -3009,6 +3042,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby3.locale.js` | Ruby のコース「ちほうクイズをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/ruby4.locale.js` | Ruby のコース「リズムをつくろう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |

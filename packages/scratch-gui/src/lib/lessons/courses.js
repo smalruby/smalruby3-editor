@@ -7012,6 +7012,245 @@ const ruby3Lesson2 = defineLesson({
     ],
 });
 
+// コース「リズムをつくろう（Ruby）」（R4・Ruby のコース・#3050・EPIC #2806）。ブロックのコース「リズムをつくろう」（#2796）の
+// Ruby 版。音楽の命令（music.play_drum・music.rest・music.instrument・music.play_note）とくり返しを、R1〜R3 と同じ
+// 「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。レッスン 1 はドラムと休みを N.times でくり返すリズム（ブロックのコースの 2）、
+// レッスン 2 は楽器をえらび、キーで音符を鳴らすメロディ（ブロックのコースの 5）。音楽はコースの setup で読み込む。
+// 拍はブロックのコースと同じ Scratch の数え方（4 分音符 = 1 拍）。判定はブロックのコースと同じく鳴らしたドラム・音符と
+// 拍の数で見て、「ルビータブで書きかえて動かした」を足す。Ruby の文の形は見ない
+const R4_FLAG = RHYTHM_FLAG;
+// ルビータブに出る形と同じにするため、rhythmScript / rhythmRepeat と違って、body の最後の改行のあと（空の行）は字下げしない
+// （r2Code と同じ。最後の end の前に空白を残さない）
+const r4Indent = (body) => body.replace(/^(?=.)/gm, '  ');
+const r4Script = (body) => `when_flag_clicked do\n${r4Indent(body)}end\n`;
+const r4Repeat = (times, body) => `${times}.times do\n${r4Indent(body)}end\n`;
+// ドラムの命令一覧（ドラムと休む）・くり返す
+const R4_DRUM_BLOCKS = { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS };
+// 「タン・タン・タン・ウン」の 1 つ目のドラムだけを drum にしたもの（times 回くり返す）
+const r4Measures = (times, drum = RHYTHM_SNARE) =>
+    r4Script(r4Repeat(times, rhythmDrum(drum, 1) + rhythmDrum(RHYTHM_SNARE, 1).repeat(2) + rhythmRest(1)));
+// キーで音符を鳴らすスクリプト（ルビータブに出る形と同じく、スクリプトのあいだは空の行）
+const r4KeyScripts = (notes) => RHYTHM_KEYS.map(([key], i) => rhythmKeyScript(key, notes[i])).join('\n');
+const r4Melody = (instrument, notes = RHYTHM_KEYS.map(([, n]) => n)) =>
+    `when_flag_clicked do\n  music.instrument = ${instrument}\nend\n\n${r4KeyScripts(notes)}`;
+
+// レッスン 1「くり返しでリズムをつくろう」: music.play_drum・music.rest・N.times（ブロックのコースの 2 と同じプログラム）
+const R4_L1_CODE = r4Measures(4);
+// 「ドン・タン」（バスドラムとスネアドラムを 1 拍ずつ）を 8 回
+const R4_L1_WRITE = r4Script(r4Repeat(8, rhythmDrum(RHYTHM_BASS, 1) + rhythmDrum(RHYTHM_SNARE, 1)));
+const ruby4Lesson1 = defineLesson({
+    id: 'ruby4-l1',
+    challenges: [
+        // 1-1 読む: 「4 回繰り返す」「1 拍休む」と、くり返しのおわりの end（同じ文の行がほかに無いものだけを聞く）
+        {
+            id: 'ruby4-l1-read',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l1-read', 'task'),
+            setup: { code: R4_L1_CODE },
+            partQuiz: r1LineQuiz('ruby4-l1-read', [2, 6, 7]),
+            steps: withTitles('ruby4-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L1_CODE, ruby: R4_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby4-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R4_L1_CODE,
+        },
+        // 1-2 ドラムの音を変えよう: 1 つ目の drum: 1（スネアドラム）を drum: 2（バスドラム）に。判定は、スネアドラムでない
+        // ドラムを鳴らしたこと（どのドラムでもよい）
+        {
+            id: 'ruby4-l1-edit-drum',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l1-edit-drum', 'task'),
+            setup: { code: R4_L1_CODE },
+            steps: withTitles('ruby4-l1-edit-drum', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(3),
+                    blocks: r4Measures(4, RHYTHM_BASS),
+                    ruby: r4Measures(4, RHYTHM_BASS),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby4-l1-edit-drum', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    blocks: [{ opcode: 'music_playDrumForBeats', args: { DRUM: { ne: RHYTHM_SNARE } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r4Measures(4, RHYTHM_BASS),
+        },
+        // 1-3 くり返す回数を変えよう: 4.times を 8.times に（8 小節）。判定は、4 回でないくり返しでドラムを鳴らしたこと
+        {
+            id: 'ruby4-l1-edit-times',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l1-edit-times', 'task'),
+            setup: { code: R4_L1_CODE },
+            steps: withTitles('ruby4-l1-edit-times', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(2),
+                    blocks: r4Measures(8),
+                    ruby: r4Measures(8),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby4-l1-edit-times', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    together: true,
+                    blocks: [{ opcode: 'control_repeat', args: { TIMES: { ne: 4 } } }, 'music_playDrumForBeats'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r4Measures(8),
+        },
+        // 1-4（発展）「ドン・タン」を書こう: 白紙から、バスドラムとスネアドラムを交互に 8 回くり返す
+        {
+            id: 'ruby4-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l1-write', 'task'),
+            allowedBlocks: R4_DRUM_BLOCKS,
+            steps: withTitles('ruby4-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L1_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r4Script(r4Repeat('＿＿', 'music.play_drum(drum: ＿＿, beats: 1)\n'.repeat(2))),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby4-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat',
+                        { opcode: 'music_playDrumForBeats', args: { DRUM: RHYTHM_BASS } },
+                        { opcode: 'music_playDrumForBeats', args: { DRUM: RHYTHM_SNARE } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「キーでメロディを鳴らそう」: music.instrument・when_key_pressed・music.play_note（ブロックのコースの 5 と同じ
+// プログラム。楽器はピアノ（1）から始める）
+const R4_L2_CODE = r4Melody(1);
+const R4_L2_ORGAN = r4Melody(3);
+// 3 のキーをミ（64）からソ（67）に
+const R4_L2_SOL = r4Melody(1, [60, 62, 67]);
+// 「ドレミ」（0.5 拍・0.5 拍・1 拍）を 2 回くり返すメロディ
+const r4Note = (n, beats) => `music.play_note(note: ${n}, beats: ${beats})\n`;
+const R4_L2_WRITE = r4Script(r4Repeat(2, r4Note(60, 0.5) + r4Note(62, 0.5) + r4Note(64, 1)));
+const ruby4Lesson2 = defineLesson({
+    id: 'ruby4-l2',
+    challenges: [
+        {
+            id: 'ruby4-l2-read',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l2-read', 'task'),
+            setup: { code: R4_L2_CODE },
+            partQuiz: r1LineQuiz('ruby4-l2-read', [2, 5, 10]),
+            steps: withTitles('ruby4-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L2_CODE, ruby: R4_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('ruby4-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R4_L2_CODE,
+        },
+        // 2-2 楽器を変えよう: music.instrument = 1（ピアノ）を 3（オルガン）などに。判定は、ピアノでない楽器にしたこと
+        {
+            id: 'ruby4-l2-edit-instrument',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l2-edit-instrument', 'task'),
+            setup: { code: R4_L2_CODE },
+            steps: withTitles('ruby4-l2-edit-instrument', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(2), blocks: R4_L2_ORGAN, ruby: R4_L2_ORGAN },
+                // 旗で楽器を決めてから、キーで鳴らす（試すヒントは最後の 1 つだけ）
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('ruby4-l2-edit-instrument', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    blocks: [{ opcode: 'music_setInstrument', args: { INSTRUMENT: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L2_ORGAN,
+        },
+        // 2-3 音を変えよう: 3 のキーのミ（64）をソ（67）に。判定は、3 のキーでミでない音符を鳴らしたこと（どの音でもよい）
+        {
+            id: 'ruby4-l2-edit-note',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l2-edit-note', 'task'),
+            setup: { code: R4_L2_CODE },
+            steps: withTitles('ruby4-l2-edit-note', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(14), blocks: R4_L2_SOL, ruby: R4_L2_SOL },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('ruby4-l2-edit-note', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: '3' },
+                    blocks: [{ opcode: 'music_playNoteForBeats', args: { NOTE: { ne: 64 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L2_SOL,
+        },
+        // 2-4（発展）メロディをくり返そう: 白紙から、旗で「ドレミ」を 2 回くり返す。判定は、くり返しの中で 3 つのちがう音符を
+        // 鳴らしたこと
+        {
+            id: 'ruby4-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l2-write', 'task'),
+            allowedBlocks: {
+                ...RHYTHM_EVENT,
+                ...RHYTHM_REPEAT,
+                music: [{ opcode: 'music_playNoteForBeats', inputs: { NOTE: 60, BEATS: 1 } }],
+            },
+            steps: withTitles('ruby4-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r4Script(r4Repeat(2, r4Note(60, 0.5) + r4Note('＿＿', 0.5) + r4Note('＿＿', 1))),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby4-l2-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'music_playNoteForBeats', distinct: 'NOTE', count: 3 }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L2_WRITE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -7148,6 +7387,19 @@ export const COURSES = [
         lessons: [ruby3Lesson1, ruby3Lesson2],
         // 書籍の第 3 章（なぞなぞゲームと町の紹介マップ）。ブロックのコースと同じ教材
         materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
+    }),
+    defineCourse({
+        id: 'rizumu-wo-tsukurou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        // ブロックのコース「リズムをつくろう」（音楽・小学 3 年）と R1 を終えた子（R1 の対象の小学 5 年生から）
+        audience: { grades: [5, 6], subject: SUBJECTS.MUSIC },
+        // 小学生向けなのでふりがなモード。どのチャレンジも音楽の命令を使うので、音楽を読み込む
+        setup: { rubyMode: 'furigana', extensions: ['music'] },
+        // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3050）
+        lessons: [ruby4Lesson1, ruby4Lesson2],
+        // 書籍の第 2 章（電子オルガン）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 
