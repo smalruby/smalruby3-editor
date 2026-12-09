@@ -433,6 +433,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'Your session has expired. Please rejoin the classroom.',
     'gui.classroom.sessionExpiredBanner': 'Session expired.',
     'gui.classroom.alert.rejoin': 'Rejoin',
+    'gui.classroom.teacherSessionExpiredBanner': 'Your login has expired.',
+    'gui.classroom.alert.relogin': 'Log in again',
     'gui.classroom.error.networkUnreachable':
         'Could not connect to the server. Please check that your network or firewall allows access to {host} (HTTPS / port 443).',
     'gui.classroom.error.generic': 'An unexpected error occurred. Please try again.',

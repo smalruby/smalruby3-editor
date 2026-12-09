@@ -106,7 +106,7 @@ sequenceDiagram
 | 認証方式 | Google ID Token (JWT) または Microsoft ID Token (JWT) |
 | 有効期限 | 1時間（Google / Microsoft 共通）。stg は `ID_TOKEN_MAX_AGE_SECONDS` で短縮可 |
 | サイレント再認証 | Google: `auto_select: true`（FedCM 10分制限あり）、Microsoft: `acquireTokenSilent({ forceRefresh: true })` |
-| 再認証失敗時 | Alert バナー「セッションが無効になりました。」+ 「参加しなおす」ボタン |
+| 再認証失敗時 | Alert バナー「ログインが切れました。」+ 「ログインしなおす」ボタン（先生のログイン画面に戻る）。生徒向けの「参加しなおす」は出さない |
 | 自動リフレッシュ | 30秒ごとにメンバー情報を更新（`refreshMembersOnly`、詳細パネルの状態は保持） |
 
 ### Google サインイン UI の置き場所

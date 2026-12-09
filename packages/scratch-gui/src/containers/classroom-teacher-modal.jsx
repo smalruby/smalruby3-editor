@@ -399,7 +399,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         teacher.groupsLoaded,
     ]);
 
-    // Handle relogin request from Alert "参加しなおす" button
+    // Handle relogin request from the teacher Alert "ログインしなおす" button
     useEffect(() => {
         if (classroomState.reloginRequested) {
             dispatch(clearClassroomSession());

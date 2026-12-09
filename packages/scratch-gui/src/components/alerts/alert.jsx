@@ -109,11 +109,19 @@ const AlertComponent = ({
                     className={styles.alertConnectionButton}
                     onClick={onRejoin}
                 >
-                    <FormattedMessage
-                        defaultMessage="Rejoin"
-                        description="Button to rejoin classroom after session expiry"
-                        id="gui.classroom.alert.rejoin"
-                    />
+                    {showRejoin === 'teacher' ? (
+                        <FormattedMessage
+                            defaultMessage="Log in again"
+                            description="Button to log in again after the teacher's classroom login expires"
+                            id="gui.classroom.alert.relogin"
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Rejoin"
+                            description="Button to rejoin classroom after session expiry"
+                            id="gui.classroom.alert.rejoin"
+                        />
+                    )}
                 </button>
             )}
             {/* === Smalruby: End of classroom session expired === */}
