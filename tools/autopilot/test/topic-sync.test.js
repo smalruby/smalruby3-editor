@@ -240,6 +240,30 @@ test('applyEpicTopicSync: 再起動して追跡を失っても、Bot の目印�
     assert.equal(posts.length, 1);
 });
 
+test('applyEpicTopicSync: 人間に渡したあと人間が取り込む PR をマージ・クローズしたら、古い topicPr で始め直さず追跡をやめる', async () => {
+    // 子を topic にマージした tick で覚えた topicPr は、取り込む PR がマージされるまで CONFLICTING のまま
+    const tracked = { topic: TOPIC, base: 'develop', topicPr: { number: 2479, mergeable: 'CONFLICTING' }, syncPr: 2484,
+        handedOff: true, hitlCause: 'ci' };
+    assert.equal(ep.topicSyncPlan({ topicPr: tracked.topicPr, syncPr: { state: 'CLOSED' } }).action, 'none');
+    for (const st of ['MERGED', 'CLOSED']) {
+        const state = { running: new Map(), topicSyncs: { 2438: { ...tracked } } };
+        const started = [];
+        const refreshed = [];
+        const deps = {
+            token: 'b', readToken: 'r', hasCapacity: () => true,
+            startSync: (t) => started.push(t),
+            getPrMergeFacts: async () => ({ state: st, mergeable: 'UNKNOWN', statusCheckRollup: [] }),
+            refreshTopicPr: async (epic) => refreshed.push(epic),
+            postIssueComment: async () => { throw new Error('should not post'); },
+        };
+        assert.deepEqual((await em.applyEpicTopicSync([], cfg, state, quiet, deps)).map((d) => d.action), ['none']);
+        assert.deepEqual(started, []);
+        assert.deepEqual(state.topicSyncs, {});
+        // マージしたときだけ topic → develop の PR の本文を直す
+        assert.deepEqual(refreshed, st === 'MERGED' ? [2438] : []);
+    }
+});
+
 test('topicSyncHitlBody: 競合のときはこれまでの文', () => {
     const t = { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 };
     assert.match(em.topicSyncHitlBody(t, 'x', 'conflict'), /取り込む PR #2484 を見て、競合を解いてください。/);

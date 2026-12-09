@@ -406,6 +406,11 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 ...(t.handedOff ? { handedOff: true, hitlCause: t.hitlCause || null } : {}) };
             if (plan.action === 'none') {
                 delete state.topicSyncs[t.epic];
+                // 人間が取り込む PR を自分でマージしたときも、topic → develop の PR の本文（プレビューの状態）を直す
+                if (syncPr && syncPr.state === 'MERGED') {
+                    log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr} は ${t.topic} へマージ済み → 追跡をやめる`);
+                    if (deps.refreshTopicPr) await deps.refreshTopicPr(t.epic, t.topic);
+                }
             } else if (plan.action === 'wait') {
                 state.topicSyncs[t.epic] = { ...keep, polled: true };
             } else if (plan.action === 'resolve') {

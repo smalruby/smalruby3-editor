@@ -562,7 +562,8 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    topic にマージします」、競合したときは「競合を解いてください」。
 5. 人間に渡したあとも、取り込む PR が open のあいだは追跡を消さず（`state.topicSyncs` の `handedOff`）、毎 tick
    PR 1 本ぶんだけ読んで見続ける。人間が直して CI が通り `MERGEABLE` になったら、3. と同じく daemon が topic にマージする。
-   人間が自分でマージ・クローズしたら追跡をやめる。
+   人間が自分でマージ・クローズしたら追跡をやめる（覚えている topic → develop の PR の mergeable は古いことがあるので、
+   それで取り込みを始め直さない。マージしたときは topic → develop の PR の本文を直す）。
 6. コメントは同じ取り込む PR・同じ理由で 1 回だけ（`shouldPostTopicSyncHandoff`）。理由が変わった（CI を直したら
    競合した など）ときだけもう 1 回書く。コメントには目印 `<!-- autopilot-topic-sync-handoff pr=<N> cause=<ci|conflict> -->`
    （`topicSyncHandoffMarker`）を付け、再起動で追跡を失っても、Bot の目印があれば書き直さない（`hasTopicSyncHandoffComment`。

@@ -381,6 +381,7 @@ function renderTopicSyncBody({ epic, topic, base = 'develop', topicPr = null, su
  * - 取り込む PR が open: CI 通過・競合なしなら merge、CI 失敗・競合は hitl、それ以外は wait。
  *   hitl には理由の種類 `cause`（`ci` / `conflict`）を付ける。人間に渡したあとも、取り込む PR が open のあいだは
  *   同じ判断で見続け、人間が直して CI が通れば merge になる（#3306）
+ * - 取り込む PR がマージ・クローズされた: none（人間が自分で片付けた。覚えている topicPr は見ない）
  * - 取り込む PR が無い: topic → develop の PR が競合していれば resolve（ブランチを作って merge で解く）、
  *   mergeable を計算中なら wait、競合していなければ none
  * @param {{topicPr:(object|null), syncPr:(object|null)}} p
@@ -388,7 +389,12 @@ function renderTopicSyncBody({ epic, topic, base = 'develop', topicPr = null, su
  * @returns {{action:'none'|'wait'|'resolve'|'merge'|'hitl', reason:string, cause?:('ci'|'conflict')}}
  */
 function topicSyncPlan({ topicPr, syncPr } = {}) {
-    if (syncPr && (!syncPr.state || syncPr.state === 'OPEN')) {
+    // 追跡していた取り込む PR を人間がマージ・クローズした。覚えている topicPr の mergeable は古い（CONFLICTING のまま）
+    // ことがあるので、それで取り込みを始め直さず追跡をやめる（#3306）
+    if (syncPr && syncPr.state && syncPr.state !== 'OPEN') {
+        return { action: 'none', reason: `取り込む PR は${syncPr.state === 'MERGED' ? 'マージ' : 'クローズ'}されました` };
+    }
+    if (syncPr) {
         if (syncPr.mergeable === 'CONFLICTING') return { action: 'hitl', reason: '取り込む PR がまた競合しています', cause: 'conflict' };
         if (syncPr.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${syncPr.mergeable || '不明'}）` };
         const ci = ciStateFromRollup(syncPr.statusCheckRollup);
