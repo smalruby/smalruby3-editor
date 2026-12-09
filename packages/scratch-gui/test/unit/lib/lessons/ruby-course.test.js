@@ -235,7 +235,7 @@ describe('lesson 0 "ルビータブをたんけんしよう" (#3045)', () => {
     });
 });
 
-describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3046)', () => {
+describe('lessons 1-4: read, rewrite and write the Ruby of the blocks course (#3046)', () => {
     const lineOf = (code, text) => code.split('\n').findIndex((line) => line.includes(text)) + 1;
 
     test('every challenge has a goal that validates, hints and the answer program in Ruby version 2', () => {
@@ -395,6 +395,12 @@ describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3
                 lineOf(l4, 'if touching?('),
                 lineOf(l4, 'say('),
             ]);
+        });
+
+        test('the rewriting challenges point at the line of move and the line of say', () => {
+            const l4 = localizeCode(challenge('ruby1-l4-read').code, 'ja');
+            expect(challenge('ruby1-l4-edit-speed').steps[0].focus.line).toBe(lineOf(l4, 'move('));
+            expect(challenge('ruby1-l4-edit-say').steps[0].focus.line).toBe(lineOf(l4, 'say('));
         });
 
         test('4-2 rewrites the steps of move to change the speed of the cat', () => {

@@ -1003,11 +1003,11 @@ const catchCode = (make) =>
     Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
 const CATCH_CAT_LOOP = (said) =>
     `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n    say("${said}")\n  end\nend\n`;
-const CATCH_CODE = catchCode(
-    (said) =>
-        `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
-        `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`,
-);
+// ネコのプログラム（旗で、ずっとネズミへ向けて動き、ふれたら言う）。Ruby のコース R1 のレッスン 4 も同じものを使う
+const catchCatCode = (said) =>
+    `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
+    `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`;
+const CATCH_CODE = catchCode(catchCatCode);
 
 const blocksLesson2 = defineLesson({
     id: 'blocks-l2',
@@ -6262,11 +6262,8 @@ const rubyLesson3 = defineLesson({
 // マウスを追いかけ、つかまえる」）の Ruby。読む・書きかえる段は「つかまえよう」の答え（ネコがネズミを追いかけ、ふれたら言う。
 // ネズミはマウスのポインターへ行く）で始め、書く段は「おいかけよう」（ネコがマウスのポインターを追いかける）を白紙から書く。
 // ネズミのプログラムは spriteCodes で入れる（いなければライブラリから足す）。ルビータブに出るのはネコのプログラム
-const r1CatchCode = (said) =>
-    'when_flag_clicked do\n  loop do\n' +
-    `    point_towards("${CATCH_MOUSE}")\n    move(10)\n    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n` +
-    '    end\n  end\nend\n';
-const R1_L4_CODE = r1Code((w) => r1CatchCode(w.caught));
+// （ブロックのコースの「つかまえよう」と同じ catchCatCode）
+const R1_L4_CODE = r1Code((w) => catchCatCode(w.caught));
 const R1_L4_MOUSE = [{ sprite: CATCH_MOUSE, code: CATCH_MOUSE_CODE }];
 const R1_L4_SETUP = { code: R1_L4_CODE, spriteCodes: R1_L4_MOUSE };
 // 書きかえる段の判定のきっかけ: 旗で、ネコがネズミ（マウスのポインターではない）へ向いた
@@ -6315,12 +6312,13 @@ const rubyLesson4 = defineLesson({
                 },
                 { type: 'rubyEdited' },
             ],
-            code: r1Code((w) => r1CatchCode(w.caught).replace('move(10)', 'move(5)')),
+            code: r1Code((w) => catchCatCode(w.caught).replace('move(10)', 'move(5)')),
             spriteCodes: R1_L4_MOUSE,
         },
         {
             id: 'ruby1-l4-edit-say',
-            card: { category: CATEGORIES.SENSING, main: CATEGORIES.LOOKS },
+            // 答えはブロックのコースの「つかまえよう」と同じ形（動きと制御が 3 つずつ）なので、色も同じ動き
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
             task: challengeMessage('ruby1-l4-edit-say', 'task'),
             setup: R1_L4_SETUP,
             steps: withTitles('ruby1-l4-edit-say', [
@@ -6345,7 +6343,7 @@ const rubyLesson4 = defineLesson({
                 },
                 { type: 'rubyEdited' },
             ],
-            code: r1Code((w) => r1CatchCode(w.yay)),
+            code: r1Code((w) => catchCatCode(w.yay)),
             spriteCodes: R1_L4_MOUSE,
         },
         {
