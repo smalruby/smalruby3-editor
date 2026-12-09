@@ -248,6 +248,8 @@ describe('lessons 1-3: read, rewrite and write the Ruby of the blocks course (#3
                 // version 1 の命令（self.when(:flag_clicked) など）を使わない
                 expect(code).not.toMatch(/self\.when|:flag_clicked/);
             });
+            // en の作品の文字は英語（日本語の文字が残っていない）
+            expect(localizeCode(c.code, 'en')).not.toMatch(/[ぁ-んァ-ヶ一-龯！？]/);
         });
     });
 

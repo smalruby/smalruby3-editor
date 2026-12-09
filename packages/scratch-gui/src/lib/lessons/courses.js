@@ -5852,6 +5852,10 @@ const R1_WORDS = {
         notYet: 'まだだよ',
         ask: 'なにをはなす？',
         name: 'なまえは？',
+        // 書きかえる段の答えのプログラムの、書きかえたあとの文字
+        hey: 'やあ！',
+        tickles: 'くすぐったい！',
+        food: 'すきなたべものは？',
     },
     en: {
         hello: 'Hello!',
@@ -5859,6 +5863,9 @@ const R1_WORDS = {
         notYet: 'Not yet',
         ask: 'What do you say?',
         name: 'What is your name?',
+        hey: 'Hey!',
+        tickles: 'That tickles!',
+        food: 'What food do you like?',
     },
 };
 const r1Code = (make) => ({ ja: make(R1_WORDS.ja), 'ja-Hira': make(R1_WORDS.ja), en: make(R1_WORDS.en) });
@@ -5900,7 +5907,8 @@ const rubyLesson1 = defineLesson({
             partQuiz: r1LineQuiz('ruby1-l1-read', [2, 5, 6]),
             steps: withTitles('ruby1-l1-read', [
                 { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L1_CODE, ruby: R1_L1_CODE },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(2) },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
                 // 読めたら、動かして確かめる（判定には入れない）
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -5932,8 +5940,8 @@ const rubyLesson1 = defineLesson({
                 { type: 'rubyEdited' },
             ],
             code: r1Code(
-                () =>
-                    'when_key_pressed("right arrow") do\n  move(10)\nend\n\nwhen_clicked do\n  say("やあ！", 2)\nend\n',
+                (w) =>
+                    `when_key_pressed("right arrow") do\n  move(10)\nend\n\nwhen_clicked do\n  say("${w.hey}", 2)\nend\n`,
             ),
         },
         {
@@ -6087,7 +6095,7 @@ const rubyLesson2 = defineLesson({
             code: r1Code(
                 (w) =>
                     'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n\n' +
-                    'when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n    else\n' +
+                    `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.tickles}")\n    else\n` +
                     `      say("${w.notYet}")\n    end\n  end\nend\n`,
             ),
         },
@@ -6177,9 +6185,9 @@ const rubyLesson3 = defineLesson({
                 { type: 'rubyEdited' },
             ],
             code: r1Code(
-                () =>
+                (w) =>
                     'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
-                    'when_clicked do\n  ask("すきなたべものは？")\n  $talk.push(answer)\n  $count += 1\n' +
+                    `when_clicked do\n  ask("${w.food}")\n  $talk.push(answer)\n  $count += 1\n` +
                     '  broadcast("message1")\nend\n\nwhen_receive("message1") do\n  say(answer, 2)\nend\n',
             ),
         },

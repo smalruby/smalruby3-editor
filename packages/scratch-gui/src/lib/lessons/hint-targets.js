@@ -488,9 +488,22 @@ const rubyLineRow = (editor, line) => {
     };
 };
 
+// 押して答えるときの、行の受けもちの矩形。行ぜんたいに、行の上のふりがなの帯（ふりがなモードの ViewZone・行と行の
+// あいだに入る）を足す。ふりがなは、その下の行の読みなので、帯を押してもその行にする（#3046）。上の行が見えて
+// いなければ、行の上の端から（1 行目は、エディタの上の端から）
+const rubyLineHitRow = (editor, line) => {
+    const row = rubyLineRow(editor, line);
+    if (!row) return null;
+    const above = line > 1 ? rubyLineRow(editor, line - 1) : null;
+    let top = row.top;
+    if (above) top = Math.min(above.bottom, row.top);
+    else if (line === 1) top = editor.getDomNode().getBoundingClientRect().top;
+    return { ...row, top };
+};
+
 /**
- * ルビータブのエディタの、何行目かの行ぜんたいの矩形（viewport 座標）。「何行目でしょう？」のクイズで、まちがえたときに
- * 正しい行を光らせる（#3046）。
+ * ルビータブのエディタの、何行目かの行ぜんたい（行の上のふりがなの帯も入れる）の矩形（viewport 座標）。
+ * 「何行目でしょう？」のクイズで、まちがえたときに正しい行を光らせる（#3046）。
  * @param {Document} doc - 探す document。
  * @param {number} line - 行（1 から）。
  * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。エディタが無い・見えていない行は null。
@@ -498,7 +511,7 @@ const rubyLineRow = (editor, line) => {
 export const findRubyLineRowRect = (doc, line) => {
     try {
         const editor = doc && findRubyEditor(doc);
-        return editor ? rubyLineRow(editor, line) : null;
+        return editor ? rubyLineHitRow(editor, line) : null;
     } catch (e) {
         return null;
     }
@@ -507,7 +520,7 @@ export const findRubyLineRowRect = (doc, line) => {
 /**
  * ルビータブのエディタの、点（viewport 座標）がある行。「何行目でしょう？」のクイズの答え（#3046）。クイズのあいだは
  * 画面に透明な受け皿を重ねるので、Monaco の当たり判定（DOM を見る）は使わず、行の位置から求める。行の文の外
- * （行番号・行の終わりのうしろ）を押しても、その行にする（子どもが行をねらって押しやすいように）。
+ * （行番号・行の終わりのうしろ・行の上のふりがな）を押しても、その行にする（子どもが行をねらって押しやすいように）。
  * @param {Document} doc - 探す document。
  * @param {{x: number, y: number}} point - 点。
  * @returns {?number} 行（1 から）。エディタの外・プログラムの下の空きは null。
@@ -518,7 +531,7 @@ export const findRubyLineAtPoint = (doc, point) => {
         const model = editor && editor.getModel();
         if (!model) return null;
         for (let line = 1; line <= model.getLineCount(); line++) {
-            const row = rubyLineRow(editor, line);
+            const row = rubyLineHitRow(editor, line);
             if (row && point.x >= row.left && point.x <= row.right && point.y >= row.top && point.y < row.bottom) {
                 return line;
             }
@@ -526,6 +539,44 @@ export const findRubyLineAtPoint = (doc, point) => {
         return null;
     } catch (e) {
         return null;
+    }
+};
+
+/**
+ * ルビータブのエディタを縦にスクロールする。「何行目でしょう？」のクイズのあいだは受け皿がホイールを受けるので、
+ * その分をエディタに渡す（下のほうの行・問いの札の下に隠れた行も見られるように・#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} deltaY - スクロールする量（px）。
+ * @returns {boolean} スクロールしたら true。エディタが無ければ false。
+ */
+export const scrollRubyEditorBy = (doc, deltaY) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        if (!editor || !Number.isFinite(deltaY) || deltaY === 0) return false;
+        editor.setScrollTop(Math.max(0, editor.getScrollTop() + deltaY));
+        return true;
+    } catch (e) {
+        return false;
+    }
+};
+
+/**
+ * ルビータブのエディタの、何行目かをエディタの真ん中に出す（クイズでまちがえたとき、正しい行が見えていない・問いの札に
+ * 隠れているときに、光らせる前に見せる・#3046）。
+ * @param {Document} doc - 探す document。
+ * @param {number} line - 行（1 から）。
+ * @returns {boolean} 動かしたら true。エディタが無い・行が無ければ false。
+ */
+export const revealRubyLine = (doc, line) => {
+    try {
+        const editor = doc && findRubyEditor(doc);
+        const model = editor && editor.getModel();
+        if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return false;
+        // 1 = monaco.editor.ScrollType.Immediate（すぐに動かす。光らせる場所をすぐ求めるため）
+        editor.revealLineInCenter(line, 1);
+        return true;
+    } catch (e) {
+        return false;
     }
 };
 

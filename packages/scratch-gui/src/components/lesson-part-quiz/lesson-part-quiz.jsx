@@ -5,12 +5,13 @@
 // 判定（クリックした点が部分の中か）は lib/lessons/part-quiz.js、正しく答えた数は Redux（lesson-mode の
 // partQuizSolved）に持ち、goal の `partQuiz` が「できた」を決める。document.body への portal で出す。
 // Ruby のコースの「読む」段（#3046）では、同じ形で「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
-// クリックして答える（行の当たり判定は hint-targets.js の findRubyLineAtPoint）。
+// クリックして答える（行の当たり判定は hint-targets.js の findRubyLineAtPoint）。受け皿がホイールを受けるので、その分を
+// エディタのスクロールに渡す（下のほうの行・問いの札に隠れた行も見られるように）。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
-import { HINT_TARGETS, findHintTargetRect } from '../../lib/lessons/hint-targets';
+import { HINT_TARGETS, findHintTargetRect, scrollRubyEditorBy } from '../../lib/lessons/hint-targets';
 import {
     PART_QUIZ_REVEAL_MS,
     isPartQuizAnswer,
@@ -133,6 +134,7 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
     const [feedback, setFeedback] = useState(null);
     const [reveal, setReveal] = useState(null);
     const revealTimerRef = useRef(null);
+    const panelRef = useRef(null);
     const finished = solved >= questions.length;
     const label = finished ? null : questions[solved];
     // ルビータブの行を聞く問い（Ruby のコースの「読む」段・#3046）
@@ -175,7 +177,11 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
             }
             setFeedback('wrong');
             if (onMiss) onMiss(solved);
-            const rect = partQuizRevealRect(label, document);
+            const rect = partQuizRevealRect(
+                label,
+                document,
+                panelRef.current ? panelRef.current.getBoundingClientRect() : null,
+            );
             if (rect) {
                 setReveal(rect);
                 revealTimerRef.current = setTimeout(() => setReveal(null), PART_QUIZ_REVEAL_MS);
@@ -183,6 +189,12 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
         },
         [label, onMiss, onSolve, solved],
     );
+    // 行を聞く問いのあいだは、ホイールでルビータブのエディタをスクロールする（受け皿が上に重なっているため）
+    const handleWheel = useCallback((event) => {
+        // deltaMode: 0 = px、1 = 行、2 = ページ
+        const unit = [1, 16, window.innerHeight][event.deltaMode] || 1;
+        scrollRubyEditorBy(document, event.deltaY * unit);
+    }, []);
     // クリック・右クリックのメニューも下の部品へ届けない
     const swallow = useCallback((event) => {
         event.preventDefault();
@@ -193,6 +205,7 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
     const panel = (
         <div
             className={styles.panel}
+            ref={panelRef}
             data-testid="lesson-part-quiz-panel"
             role="status"
             aria-live="polite"
@@ -240,6 +253,7 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
                     className={styles.catcher}
                     data-testid="lesson-part-quiz-catcher"
                     onPointerDown={handlePointerDown}
+                    onWheel={asksLine ? handleWheel : null}
                     onMouseDown={swallow}
                     onClick={swallow}
                     onContextMenu={swallow}

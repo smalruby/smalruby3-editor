@@ -100,22 +100,33 @@ describe('LessonPartQuiz (#2134)', () => {
 
     describe('questions on the lines of the Ruby tab (#3046)', () => {
         const name = { id: 'gui.lessons.challenge.x.quiz1', defaultMessage: '10 歩動かす' };
+        let scrollTop = 0;
         beforeEach(() => {
             const wrapper = addPart('ruby-editor', { left: 0, top: 100, right: 600, bottom: 500 });
             const node = document.createElement('div');
             node.getBoundingClientRect = wrapper.getBoundingClientRect;
             wrapper.appendChild(node);
+            scrollTop = 0;
             window.monaco = {
                 editor: {
                     getEditors: () => [
                         {
                             getDomNode: () => node,
-                            getModel: () => ({ getLineCount: () => 3 }),
+                            getModel: () => ({ getLineCount: () => 30 }),
+                            // エディタの高さは 400px（20 行ぶん）。はみ出す行は見えない
                             getScrolledVisiblePosition: ({ lineNumber }) => ({
-                                top: (lineNumber - 1) * 20,
+                                top: (lineNumber - 1) * 20 - scrollTop,
                                 left: 60,
                                 height: 20,
                             }),
+                            getScrollTop: () => scrollTop,
+                            setScrollTop: (value) => {
+                                scrollTop = value;
+                            },
+                            // 行を真ん中（上から 200px）に出す
+                            revealLineInCenter: (line) => {
+                                scrollTop = Math.max(0, (line - 1) * 20 - 190);
+                            },
                         },
                     ],
                 },
@@ -141,6 +152,42 @@ describe('LessonPartQuiz (#2134)', () => {
             fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
             expect(onSolve).not.toHaveBeenCalled();
             expect(q('lesson-part-quiz-reveal')).toHaveStyle({ left: '0px', top: '120px', height: '20px' });
+        });
+
+        test('the wheel on the catcher scrolls the Ruby editor while it asks a line', () => {
+            renderQuiz({ questions: [{ rubyLine: 25, name }] });
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: 120, deltaMode: 0 });
+            expect(scrollTop).toBe(120);
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: -3, deltaMode: 1 });
+            expect(scrollTop).toBe(72);
+        });
+
+        test('the wheel does not scroll the editor while it asks a part of the screen', () => {
+            renderQuiz();
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: 120, deltaMode: 0 });
+            expect(scrollTop).toBe(0);
+        });
+
+        test('a miss shows the right line in the middle of the editor when it is out of the editor', () => {
+            renderQuiz({ questions: [{ rubyLine: 25, name }] });
+            // 25 行目は 400px の外（見えない）。まちがえたら真ん中に出してから光らせる
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(scrollTop).toBe(290);
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px', height: '20px' });
+        });
+
+        test('a miss shows the right line in the middle when the question panel hides it', () => {
+            renderQuiz({ questions: [{ rubyLine: 18, name }] });
+            // 問いの札がエディタの下のほう（420〜500）を隠している。18 行目（440〜460）は見えない
+            q('lesson-part-quiz-panel').getBoundingClientRect = () => ({
+                left: 100,
+                top: 420,
+                right: 500,
+                bottom: 500,
+            });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(scrollTop).toBe(150);
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px' });
         });
     });
 });

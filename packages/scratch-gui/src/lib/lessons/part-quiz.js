@@ -5,7 +5,7 @@
 // Ruby のコースの「読む」段（#3046）では、同じクイズで「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
 // クリックして答える。問いは部分の名前（文字列）の代わりに `{rubyLine, name}`（行の番号と、聞くブロックの名前の
 // message descriptor）。
-import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect } from './hint-targets';
+import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect, revealRubyLine } from './hint-targets';
 import { PART_NAMES } from './part-names';
 
 /** まちがえたときに、正しい場所を光らせておく時間（ms）。 */
@@ -90,13 +90,22 @@ export const isPartQuizAnswer = (question, point, doc) => {
     return target !== null && isPointInRect(point, findHintTargetRect(target, doc));
 };
 
+// 2 つの矩形が重なるか
+const rectsOverlap = (a, b) =>
+    Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 /**
- * まちがえたときに光らせる場所（正しい部分か、正しい行ぜんたい）。
+ * まちがえたときに光らせる場所（正しい部分か、正しい行ぜんたい）。行を聞く問いで、正しい行が見えていない（エディタの
+ * 外までスクロールしている）か `avoid`（問いの札）に隠れているときは、その行をエディタの真ん中に出してから求める
+ * （受け皿がタッチのスクロールを受けるので、自分でスクロールできなくても答えられるように・#3046）。
  * @param {string|{rubyLine: number}} question - 問い。
  * @param {Document} doc - 探す document。
+ * @param {?{left: number, top: number, right: number, bottom: number}} [avoid] - 隠れてはいけない矩形（問いの札）。
  * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。画面に無ければ null。
  */
-export const partQuizRevealRect = (question, doc) =>
-    isRubyLineQuestion(question)
-        ? findRubyLineRowRect(doc, question.rubyLine)
-        : findHintTargetRect(partQuizTarget(question), doc);
+export const partQuizRevealRect = (question, doc, avoid = null) => {
+    if (!isRubyLineQuestion(question)) return findHintTargetRect(partQuizTarget(question), doc);
+    const rect = findRubyLineRowRect(doc, question.rubyLine);
+    if (rect && !rectsOverlap(rect, avoid)) return rect;
+    return revealRubyLine(doc, question.rubyLine) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
+};
