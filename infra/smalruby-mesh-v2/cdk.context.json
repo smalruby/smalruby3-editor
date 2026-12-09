@@ -1,5 +1,9 @@
 {
   "acknowledged-issue-numbers": [
     34892
-  ]
+  ],
+  "hosted-zone:account=007325983811:domainName=smalruby.app:region=ap-northeast-1": {
+    "Id": "/hostedzone/Z0631903972OB43THZ10",
+    "Name": "smalruby.app."
+  }
 }
