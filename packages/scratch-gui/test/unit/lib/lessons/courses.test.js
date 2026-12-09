@@ -1973,8 +1973,8 @@ describe('the emphasis marks (**) in the hints', () => {
     test('the activity diagram hints describe the shapes, not pentagons or boxes', () => {
         Object.keys(LOCALES).forEach((locale) =>
             Object.entries(LOCALES[locale])
-                // 正多角形のコース（#1635）は算数の図形として正五角形を言う（アクティビティ図のヒントではない）
-                .filter(([id]) => id.startsWith('gui.lessons.challenge.') && !/\.polygon-/.test(id))
+                // 正多角形のコース（#1635）と、その Ruby 版の R2（#3048）は算数の図形として正五角形を言う（アクティビティ図のヒントではない）
+                .filter(([id]) => id.startsWith('gui.lessons.challenge.') && !/\.(polygon|ruby2)-/.test(id))
                 .forEach(([id, text]) =>
                     expect({ id, text }).toEqual({
                         id,
