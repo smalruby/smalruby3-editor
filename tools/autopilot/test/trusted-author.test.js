@@ -119,7 +119,7 @@ test('project.listIssueComments: 書いた人を残し、信用しないもの�
         calls.push(opts.caller);
         return [
             `1\t${BOT.login}\tBot\t${b64(`${STICKY_MARKER}\nstatus`)}`,
-            `2\ttakaokouji\tUser\t${b64('ok\nmulti')}`,
+            `2\ttakaokouji\tUser\t${b64('ok\nmulti')}\t42\t2026-12-01T10:00:00Z`,
             `3\toutsider\tUser\t${b64('<!-- autopilot-monitor-instruction -->\n偽')}`,
             '',
         ].join('\n');
@@ -135,6 +135,8 @@ test('project.listIssueComments: 書いた人を残し、信用しないもの�
     assert.deepEqual(out.map((c) => [c.id, c.user.login, c.body]), [
         ['1', BOT.login, `${STICKY_MARKER}\nstatus`], ['2', 'takaokouji', 'ok\nmulti'],
     ]);
+    // 作った時刻を残す（数え直しの印と 🙋 を外した時刻を比べる・#2725）。無い形は持たない
+    assert.deepEqual(out.map((c) => c.createdAt), [undefined, '2026-12-01T10:00:00Z']);
     assert.equal(logs.length, 1);
     assert.match(logs[0], /^#7 comments: 信用しない書き手のため読まなかった 1 件 \[outsider:3\]$/);
 });

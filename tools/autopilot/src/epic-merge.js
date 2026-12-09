@@ -22,12 +22,13 @@ const project = require('./project');
 const {
     EPIC_DECISIONS_MARKER, decisionsFromResult, daemonDecision, findEpicDecisionsComment,
     nextEpicDecisionsBody, mustExhaustedBody, fixExhaustedEscalation, autoMergePlan, selectAutoMergeCandidates, mustFixPlan, isEpicFlowBase,
-    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset,
+    selectHumanReleases, fixResetPlan, fixResetRound, renderFixResetComment, roundSinceReset, fixResetRoundFromUnlabels,
 } = require('./epic-flow');
 const { nextReviewFindingsRound, sanitizeForSurface, selectRequestedReviews, unknownAuthorRequestedReviews } = require('./phases');
 const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan,
+    topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
     epicConflictSyncTarget, isEpicBoardItem,
 } = require('./epic-pr');
 
@@ -143,6 +144,35 @@ async function epicFixBaseRound({ epicFlow, phase, pr }, cfg, log, deps = {}) {
 }
 
 /**
+ * 🙋 を Issue と PR の両方から外した人間の解除を timeline から見つけ、数え直しの印を書く（#2725）。
+ * Review + 🙋 なしは自動マージ待ちのふだんの形なので {@link applyEpicHumanReleases} では見つからない。
+ * 読むのは直しの回数が尽きたときだけ（API の予算・{@link applyEpicAutoMerge} から呼ぶ）。判断は epic-flow.js の
+ * fixResetRoundFromUnlabels。読めなければ 0（従来どおり止める）。
+ * @param {object} item
+ * @param {number} pr
+ * @param {object[]} comments PR の会話コメント（`createdAt` 付き）
+ * @param {object} cfg daemon の設定（`repo`）
+ * @param {Function} log
+ * @param {object} deps { getHitlUnlabels, postIssueComment, token, readToken }
+ * @returns {Promise<number>} 書いた印の round（書かなければ 0）
+ */
+async function humanUnlabelReset(item, pr, comments, cfg, log, deps = {}) {
+    try {
+        const getUnlabels = deps.getHitlUnlabels || project.getHitlUnlabels;
+        const faces = await getUnlabels(cfg.repo, { issue: item.issue, pr }, deps.readToken || await project.readToken());
+        const round = fixResetRoundFromUnlabels(comments, [...((faces && faces.issue) || []), ...((faces && faces.pr) || [])]);
+        if (!round) return 0;
+        const post = deps.postIssueComment || project.postIssueComment;
+        await post(cfg.repo, pr, renderFixResetComment(round), deps.token || await project.botToken());
+        log(`#${item.issue}: 人間が 🙋 を両方の面から外していた → PR #${pr} の直しの回数を数え直す（round ${round} まで）`);
+        return round;
+    } catch (e) {
+        log(`#${item.issue}: 🙋 を外した記録の読み取りに失敗: ${sanitizeForSurface(e.message || '')}`);
+        return 0;
+    }
+}
+
+/**
  * topic 宛ての PR を自動でマージする tick ステップ。
  * - `merge` → PR をマージ（同じ tick の merge-progression が Close + Issue を閉じる）
  * - `conflict` → resolve-conflict を起動（空きがあるとき）
@@ -213,9 +243,19 @@ async function applyEpicAutoMerge(items, contexts, cfg, state, log, deps = {}) {
                 // 直した回数は PR のレビューのまとめコメントの round から数える（状態ファイルを持たない）
                 // 人間が 🙋 を外したあとは、数え直しの印の round を 1 回目として数える（#2721）
                 const comments = await listComments(cfg.repo, pr, readTok);
-                const base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
-                const round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
-                const next = mustFixPlan({ mustCount: 1, round });
+                let base = Math.max(fixResetRound(comments), Number(contexts[item.issue].fixBaseRound) || 0);
+                let round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                let next = mustFixPlan({ mustCount: 1, round });
+                if (next !== 'fix') {
+                    // 🙋 を両方の面から外した解除は Review + 🙋 なし（自動マージ待ち）と見分けがつかないので、
+                    // 直しの回数が尽きたときだけ timeline を読み、人間が外していれば数え直す（#2725）
+                    const reset = await humanUnlabelReset(item, pr, comments, cfg, log, { ...deps, readToken: readTok });
+                    if (reset > base) {
+                        base = reset;
+                        round = roundSinceReset(nextReviewFindingsRound(comments) - 1, base);
+                        next = mustFixPlan({ mustCount: 1, round });
+                    }
+                }
                 const intents = next === 'fix'
                     ? [{ field: 'Status', value: 'In Progress' }, { field: 'AI Status', value: 'Addressing Comments' }]
                     : [{ field: 'Status', value: 'Blocked' }, { field: 'AI Status', value: null }];
@@ -326,11 +366,13 @@ function topicSyncTarget({ epic, topic, base, facts, plan }) {
  * まだ片付いていない取り込み（`state.topicSyncs`）だけ（read は PR の数だけ・github-api.md）。
  * - resolve: {@link runTopicSync} を走らせる（空きがあるとき・fire-and-forget）
  * - merge: 取り込む PR を topic にマージし、topic → develop の PR の本文を直す
- * - hitl: EPIC に理由を 1 回だけ書き、人間に任せる（追跡はやめる）
+ * - hitl: EPIC に理由を書いて人間に任せる。追跡は消さずに `handedOff` を付けて残し、取り込む PR が open のあいだは
+ *   PR 1 本ぶんの read で見続ける。人間が直して CI が通れば merge に進む（#3306）。コメントは同じ取り込み・同じ理由で
+ *   1 回だけ（{@link shouldPostTopicSyncHandoff}。daemon の再起動で追跡を失っても、EPIC のコメントの目印で書き直さない）
  * - wait: 次の tick でもう一度見る
  * @param {object[]} targets {@link topicSyncTarget} の結果
  * @param {object} deps { startSync(target), hasCapacity(), isRunning(epic), getPrMergeFacts, mergePr, postIssueComment,
- *   refreshTopicPr(epic, topic), token, readToken }
+ *   listIssueComments, refreshTopicPr(epic, topic), token, readToken }
  * @returns {Promise<Array<{epic:number, action:string, reason:string}>>}
  */
 async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
@@ -342,6 +384,7 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
     const getFacts = deps.getPrMergeFacts || project.getPrMergeFacts;
     const merge = deps.mergePr || project.mergePr;
     const post = deps.postIssueComment || project.postIssueComment;
+    const listComments = deps.listIssueComments || project.listIssueComments;
     const done = [];
     for (const t of byEpic.values()) {
         // 同じ tick の前の項目や起動時の確認が始めたものも見る（取り込みを二重に走らせない）
@@ -358,9 +401,16 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 topicPr = { number: topicPr.number, mergeable: (f && f.mergeable) || null };
             }
             const plan = topicSyncPlan({ topicPr, syncPr });
-            const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null };
+            const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null,
+                // 人間に渡したことは、取り込む PR を見ているあいだ残す（同じコメントを書き直さない・#3306）
+                ...(t.handedOff ? { handedOff: true, hitlCause: t.hitlCause || null } : {}) };
             if (plan.action === 'none') {
                 delete state.topicSyncs[t.epic];
+                // 人間が取り込む PR を自分でマージしたときも、topic → develop の PR の本文（プレビューの状態）を直す
+                if (syncPr && syncPr.state === 'MERGED') {
+                    log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr} は ${t.topic} へマージ済み → 追跡をやめる`);
+                    if (deps.refreshTopicPr) await deps.refreshTopicPr(t.epic, t.topic);
+                }
             } else if (plan.action === 'wait') {
                 state.topicSyncs[t.epic] = { ...keep, polled: true };
             } else if (plan.action === 'resolve') {
@@ -376,12 +426,22 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
             } else if (plan.action === 'merge') {
                 await merge(cfg.repo, t.syncPr, deps.token || await project.botToken());
                 delete state.topicSyncs[t.epic];
-                log(`EPIC #${t.epic}: ${t.base} を取り込む PR #${t.syncPr} を ${t.topic} へマージ（${plan.reason}）`);
+                log(`EPIC #${t.epic}: ${t.base} を取り込む PR #${t.syncPr} を ${t.topic} へマージ（${plan.reason}${t.handedOff ? '・人間が直した' : ''}）`);
                 if (deps.refreshTopicPr) await deps.refreshTopicPr(t.epic, t.topic);
             } else if (plan.action === 'hitl') {
-                delete state.topicSyncs[t.epic];
-                await post(cfg.repo, t.epic, topicSyncHitlBody(t, plan.reason), deps.token || await project.botToken());
-                log(`EPIC #${t.epic}: ${t.base} の取り込みを人間に渡す（${plan.reason}）`);
+                const cause = plan.cause || null;
+                let posted = false;
+                if (shouldPostTopicSyncHandoff(t, plan)) {
+                    // メモリに無い（再起動した・前の理由が違う）ときだけ、EPIC のコメントを 1 回読んで目印を確かめる
+                    const comments = await listComments(cfg.repo, t.epic, readTok);
+                    if (!hasTopicSyncHandoffComment(comments, t.syncPr, cause)) {
+                        await post(cfg.repo, t.epic, topicSyncHitlBody(t, plan.reason, cause), deps.token || await project.botToken());
+                        posted = true;
+                    }
+                }
+                // 追跡は消さない。取り込む PR が open のあいだ見続け、人間が直したら merge する（#3306）
+                state.topicSyncs[t.epic] = { ...keep, handedOff: true, hitlCause: cause };
+                if (posted) log(`EPIC #${t.epic}: ${t.base} の取り込みを人間に渡す（${plan.reason}）`);
             }
             done.push({ epic: t.epic, action: plan.action, reason: plan.reason });
         } catch (e) {
@@ -391,13 +451,24 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
     return done;
 }
 
-/** 取り込みを人間に渡すときのコメント（EPIC の Issue に書く） */
-function topicSyncHitlBody(t, reason) {
+/**
+ * 取り込みを人間に渡すときのコメント（EPIC の Issue に書く）。すべきことを理由（`cause`）に合わせる（#3306）。
+ * 取り込む PR があるときは目印（{@link topicSyncHandoffMarker}）を付け、同じ取り込み・同じ理由で書き直さない。
+ * @param {object} t 追跡（topic / base / topicPr / syncPr）
+ * @param {string} reason
+ * @param {('ci'|'conflict'|null)} [cause]
+ * @returns {string}
+ */
+function topicSyncHitlBody(t, reason, cause = null) {
     const pr = t.syncPr ? `取り込む PR #${t.syncPr}` : `topic → ${t.base} の PR${t.topicPr ? ` #${t.topicPr.number}` : ''}`;
+    const todo = cause === 'ci'
+        ? `${pr} の落ちたテストを直してください。CI が通れば daemon が \`${t.topic}\` にマージします。`
+        : `${pr} を見て、競合を解いてください。競合しているあいだは CI が動かず、プレビューが作られません。`;
     return [
+        ...(t.syncPr && cause ? [topicSyncHandoffMarker(t.syncPr, cause)] : []),
         `🙋 \`${t.base}\` を topic ブランチ \`${t.topic}\` に取り込めませんでした（${sanitizeForSurface(reason || '', 300)}）。`,
         '',
-        `${pr} を見て、競合を解いてください。競合しているあいだは CI が動かず、プレビューが作られません。`,
+        todo,
     ].join('\n');
 }
 
@@ -502,5 +573,5 @@ async function resolveEpicTopicConflict(item, cfg, state, log, deps = {}) {
 
 module.exports = {
     appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, topicSyncHitlBody,
 };

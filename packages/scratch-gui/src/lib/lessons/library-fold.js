@@ -108,15 +108,16 @@ export const initialFoldState = (
 export const DOT_STATES = Object.freeze({ DONE: 'done', NEXT: 'next', TODO: 'todo' });
 
 /**
- * 閉じたレッスンの行に出す丸（チャレンジの数だけ。できた＝塗り・つぎ＝オレンジ・まだ＝白）。
+ * 閉じたレッスンの行に出す丸（チャレンジの数だけ。できた＝塗り・つぎ＝オレンジ・まだ＝白）。発展のチャレンジ
+ * （#2793）は `advanced`（点線の丸。カードの点線の枠とそろえる）。
  * @param {object} lessonStatus - `courseProgress` の `lessons` の 1 つ。
  * @param {?string} nextChallengeId - 「つぎ！」のチャレンジ。
- * @returns {Array<{id: string, state: string}>} 丸の並び。
+ * @returns {Array<{id: string, state: string, advanced: boolean}>} 丸の並び。
  */
 export const lessonDots = (lessonStatus, nextChallengeId = null) =>
     lessonStatus.challenges.map(({ challenge, completed }) => {
         let state = DOT_STATES.TODO;
         if (completed) state = DOT_STATES.DONE;
         else if (challenge.id === nextChallengeId) state = DOT_STATES.NEXT;
-        return { id: challenge.id, state };
+        return { id: challenge.id, state, advanced: Boolean(challenge.advanced) };
     });

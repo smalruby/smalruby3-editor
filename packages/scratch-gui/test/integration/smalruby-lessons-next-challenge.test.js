@@ -22,11 +22,17 @@ const uri = `${path.resolve(__dirname, '../../build/index.html')}?no_beforeunloa
 
 // レッスン 1（うごかしてみよう）・レッスン 3（おぼえて つたえよう）のチャレンジ
 const LESSON1 = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
-const LESSON3 = ['blocks-l1-count', 'blocks-l1-broadcast', 'blocks-l1-speak', 'blocks-l1-message-list'];
+const LESSON3 = [
+    'blocks-l1-count',
+    'blocks-l1-broadcast',
+    'blocks-l3-catch',
+    'blocks-l1-speak',
+    'blocks-l1-message-list',
+];
 const [FIRST, SECOND] = LESSON1;
 const LAST = LESSON1[LESSON1.length - 1];
 // レッスン 2 の最初
-const LESSON2_FIRST = 'blocks-l1-if';
+const LESSON2_FIRST = 'blocks-l2-chase';
 
 let driver;
 
@@ -196,7 +202,7 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
 
         // レッスン 1・2 はまだなので「これで全部です」とは言わず、レッスン名の行にする（ボタンはレッスン表へ）
         const detail = await waitForTestId('lesson-completed-toast-detail');
-        expect(await detail.getText()).toBe('You finished all 4 challenges of "Remember and Tell".');
+        expect(await detail.getText()).toBe(`You finished all ${LESSON3.length} challenges of "Remember and Tell".`);
         expect(await (await driver.findElement({ css: byTestId('lesson-completed-toast-title') })).getText()).toBe(
             'Lesson 3 complete!',
         );

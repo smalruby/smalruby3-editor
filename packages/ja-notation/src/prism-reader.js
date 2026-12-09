@@ -66,23 +66,58 @@ const statementsOf = (node) => (node && typeOf(node) === 'StatementsNode' ? fiel
 const childrenOf = (node) => (typeof node.childNodes === 'function' ? node.childNodes().filter(Boolean) : []);
 
 /**
+ * Whether an argument is a plain value (not `*a`, `k: 1`, `&b`, `...`).
+ * @param {object} arg - The argument.
+ * @returns {boolean} True if it is.
+ */
+const isPlainArgument = (arg) => !/^(?:Splat|KeywordHash|BlockArgument|Forwarding)/.test(typeOf(arg) || '');
+
+/**
+ * The keyword arguments a call ends with, when they are all written
+ * `keyword: value` (not `**h`, `:k => v`, `"k": v` or `k:` without its value)
+ * and the arguments before them are plain values.
+ * @param {Array<object>} all - The arguments.
+ * @returns {?{args: Array<object>, keywords: object}} The arguments before them
+ *   and `{keyword: value}` (prism nodes), or null.
+ */
+const keywordArgsOf = (all) => {
+    const last = all[all.length - 1];
+    if (typeOf(last) !== 'KeywordHashNode') return null;
+    const args = all.slice(0, -1);
+    if (!args.every(isPlainArgument)) return null;
+    const keywords = Object.create(null);
+    for (const pair of field(last, 'elements')) {
+        if (typeOf(pair) !== 'AssocNode' || field(pair, 'operatorLoc') !== null) return null;
+        const key = field(pair, 'key');
+        const value = field(pair, 'value');
+        if (typeOf(key) !== 'SymbolNode' || field(key, 'openingLoc') !== null) return null;
+        if (typeOf(value) === 'ImplicitNode') return null;
+        const name = field(key, 'unescaped').value;
+        if (name in keywords) return null;
+        keywords[name] = value;
+    }
+    return { args, keywords };
+};
+
+/**
  * A call as the reading sees it: `receiver.name(args)` and its block.
  * @param {object} node - A node.
- * @returns {?object} `{node, name, receiver, args, hasParens, block, isVariableCall}`, or null
- *   when the node is not a call. `args` is null when an argument is not a plain value
- *   (`*a`, `k: 1`, `&b`).
+ * @returns {?object} `{node, name, receiver, args, keywordArgs, hasParens, block, isVariableCall}`,
+ *   or null when the node is not a call. `args` is null when an argument is not a plain
+ *   value (`*a`, `k: 1`, `&b`). `keywordArgs` is `{args, keywords}` when the call ends
+ *   with keyword arguments (see `keywordArgsOf`), else null.
  */
 const callOf = (node) => {
     if (typeOf(node) !== 'CallNode') return null;
     const argumentsNode = field(node, 'arguments');
-    let args = argumentsNode ? field(argumentsNode, 'arguments') : [];
-    const plain = (arg) => !/^(?:Splat|KeywordHash|BlockArgument|Forwarding)/.test(typeOf(arg) || '');
-    if (!args.every(plain)) args = null;
+    const all = argumentsNode ? field(argumentsNode, 'arguments') : [];
+    const args = all.every(isPlainArgument) ? all : null;
     return {
         node,
         name: field(node, 'name'),
         receiver: field(node, 'receiver'),
         args,
+        keywordArgs: args ? null : keywordArgsOf(all),
         hasParens: field(node, 'openingLoc') !== null,
         block: field(node, 'block'),
         isVariableCall: hasFlag(node, 'isVariableCall'),

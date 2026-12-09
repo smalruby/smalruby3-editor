@@ -186,6 +186,14 @@ describe('findHintTargetRect', () => {
         expect(findHintAvoidRects(document)).toEqual([rect(560, 132, 740, 420)]);
     });
 
+    test('the practice board of the Studuino mode is found and is avoided (#2801, #3103)', () => {
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toBeNull();
+        expect(findHintAvoidRects(document)).toEqual([]);
+        addEl('', rect(930, 132, 1300, 560), { 'data-testid': 'studuino-mode-practice-board' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(930, 132, 1300, 560));
+        expect(findHintAvoidRects(document)).toEqual([rect(930, 132, 1300, 560)]);
+    });
+
     test('the list of costumes or sounds is avoided, so the balloon does not hide the 2nd costume (#2146)', () => {
         expect(findHintAvoidRects(document, HINT_TARGETS.COSTUMES_TAB)).toEqual([]);
         addEl('selector_wrapper_abc', rect(0, 117, 150, 563));

@@ -64,16 +64,16 @@ export class ClassroomStack extends cdk.Stack {
       throw new Error('DEV_BYPASS_TOKEN must not be set in production. Remove it from .env.prod.');
     }
 
-    // Classroom TTL in days (default 90 — covers a school term so term-end
-    // batch evaluation can still read every submission; configurable via env)
-    const classroomTtlDays = parseInt(process.env.CLASSROOM_TTL_DAYS || '90', 10);
+    // Classroom TTL in days (default 365 — keeps assignments for the whole school
+    // year so year-end evaluation can still read every submission; configurable via env)
+    const classroomTtlDays = parseInt(process.env.CLASSROOM_TTL_DAYS || '365', 10);
 
     // Last-resort retention (issue #1053, EPIC #1049 D7): S3 keeps submission
     // files and DynamoDB delete-snapshots for this many days so operators can
     // restore an expired classroom on request. Must not be shorter than the
     // classroom TTL — the presigned download URLs assume the S3 object
     // outlives the metadata.
-    const archiveRetentionDays = parseInt(process.env.ARCHIVE_RETENTION_DAYS || '365', 10);
+    const archiveRetentionDays = parseInt(process.env.ARCHIVE_RETENTION_DAYS || '455', 10);
     if (archiveRetentionDays < classroomTtlDays) {
       throw new Error(
         `ARCHIVE_RETENTION_DAYS (${archiveRetentionDays}) must be >= CLASSROOM_TTL_DAYS (${classroomTtlDays}).`,

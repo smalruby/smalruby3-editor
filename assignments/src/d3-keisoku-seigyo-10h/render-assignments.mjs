@@ -96,7 +96,7 @@ try {
         await p.close();
     }
 
-    // 評価規準・ルーブリック（rubric.html）は、作ったら公開する（いまは無い）
+    // 評価規準・ルーブリック（rubric.html）
     const rubric = `${DIR}/rubric.html`;
     if (fs.existsSync(rubric)) {
         const p = await b.newPage();

@@ -1,9 +1,4 @@
 #!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
-# Stop commits that contain a real DEV_BYPASS_TOKEN value (#1393)
-node scripts/check-dev-bypass-token.mjs --staged
-# Stop exam and grading material from entering this public repository (#2758)
-node scripts/check-education-content.mjs --staged
-# Keep .claude/rules paths loading where they should and the always-loaded rules small
-node scripts/check-rule-paths.mjs
+# Smalruby: the commit checks live in .githooks/ (core.hooksPath=.githooks). This forwarder keeps them
+# running when `husky install` set core.hooksPath back to .husky. It does not source husky.sh.
+exec "$(dirname -- "$0")/../.githooks/pre-commit" "$@"

@@ -2,6 +2,20 @@
     "about": "rubyToJa(ruby, {parse, ...table}): the Japanese in the standard form (written also when there are errors) and the errors (on Ruby lines). The Ruby is parsed with prism. \"none\" is no table of a Ruby system.",
     "cases": [
         {
+            "title": "a parameter that starts with _ and a capital is the parameter in capitals",
+            "table": "none",
+            "ruby": "def goukei(_Data, n)\n  s = 0\n  _Data[0] += n\n  return _Data[0] + s\nend\nx = goukei([1, 2], 2)",
+            "ja": "関数 goukei(Data, n):\n    s = 0\n    Data[0] += n\n    Data[0] + s を返す\nx = goukei([1, 2], 2)",
+            "errors": []
+        },
+        {
+            "title": "a local variable that starts with _ and a capital outside a function keeps its name",
+            "table": "none",
+            "ruby": "def f(a)\n  return a\nend\n_A = 1\nx = f(_A)",
+            "ja": "関数 f(a):\n    a を返す\n_A = 1\nx = f(_A)",
+            "errors": []
+        },
+        {
             "title": "the quotient of a negative number keeps the sign on its left",
             "table": "none",
             "ruby": "b = (-7 / 2).to_i",
@@ -339,6 +353,219 @@
             "table": "none",
             "ruby": "def f(i)\n  2.times do\n    a = i\n  end\nend\nj = 1\nk = 2",
             "ja": "関数 f(i):\n    i2 を 1 から 2 まで 1 ずつ増やしながら繰り返す:\n        a = i\nj = 1\nk = 2",
+            "errors": []
+        },
+        {
+            "title": "a call with a keyword argument is read by the keyword table",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x)",
+            "ja": "x = 1\n記録する(x)",
+            "errors": []
+        },
+        {
+            "title": "the keyword arguments are read in any order",
+            "table": "keywords",
+            "ruby": "a = 1\nplace(1, size: [1, 2], at: a + 1)",
+            "ja": "a = 1\n置く(1, a + 1, [1, 2])",
+            "errors": []
+        },
+        {
+            "title": "a keyword the table does not read is told as an error and kept as Ruby",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x, other: 1)",
+            "ja": "x = 1\nrecord(result: x, other: 1)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword argument without its value is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(x:)",
+            "ja": "x = 1\nrecord(x:)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a double splat is not read as keyword arguments",
+            "table": "keywords",
+            "ruby": "h = 1\nrecord(**h)",
+            "ja": "h = 1\nrecord(**h)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword written with => is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(:result => x)",
+            "ja": "x = 1\nrecord(:result => x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword written as a string (\"k\": v) is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(\"result\": x)",
+            "ja": "x = 1\nrecord(\"result\": x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a keyword given twice is not read",
+            "table": "keywords",
+            "ruby": "x = 1\nrecord(result: x, result: x)",
+            "ja": "x = 1\nrecord(result: x, result: x)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「record」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 0,
+                    "name": "record"
+                }
+            ]
+        },
+        {
+            "title": "a call with keyword arguments the table has no entry for is told as an error",
+            "table": "plain",
+            "ruby": "puts(1, sep: 2)",
+            "ja": "puts(1, sep: 2)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「puts」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "puts"
+                }
+            ]
+        },
+        {
+            "title": "a call with a block the table reads is the call and the statements of its block below it",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do\n  x = 1\n  x = x + 1\nend",
+            "ja": "始める(\"a\")\nx = 1\nx = x + 1",
+            "errors": []
+        },
+        {
+            "title": "the comments of a call with a block stay on their lines, and a definition after it stays after it",
+            "table": "keywords",
+            "ruby": "# はじめ\nstart(name: \"a\") do # 名前\n  # 1 を入れる\n  x = 1\nend\n\ndef f(y)\n  return y\nend",
+            "ja": "# はじめ\n始める(\"a\") # 名前\n# 1 を入れる\nx = 1\n\n関数 f(y):\n    y を返す",
+            "errors": []
+        },
+        {
+            "title": "the comment on the end of a call with a block goes to the line of the call (as it has no line in the Japanese)",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do\n  x = 1\nend # おわり",
+            "ja": "始める(\"a\") # おわり\nx = 1",
+            "errors": []
+        },
+        {
+            "title": "the comments on the first line and on the end of a call with a block are joined on the line of the call",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do # はじめ\n  x = 1\nend # おわり",
+            "ja": "始める(\"a\") # はじめ # おわり\nx = 1",
+            "errors": []
+        },
+        {
+            "title": "a call with an empty block is the call alone",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do\nend",
+            "ja": "始める(\"a\")",
+            "errors": []
+        },
+        {
+            "title": "a call with a block that has parameters is not read",
+            "table": "keywords",
+            "ruby": "start(name: \"a\") do |x|\n  x = 1\nend",
+            "ja": "start(name: \"a\") do |x|\n  x = 1\nend",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「start」は日本語では書けない命令です",
+                    "line": 1,
+                    "column": 0,
+                    "name": "start"
+                }
+            ]
+        },
+        {
+            "title": "a call with a block inside another statement is not read",
+            "table": "keywords",
+            "ruby": "if true\n  start(name: \"a\") do\n    x = 1\n  end\nend",
+            "ja": "もし 真 ならば:\n    start(name: \"a\") do\n      x = 1\n    end",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「start」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 2,
+                    "name": "start"
+                }
+            ]
+        },
+        {
+            "title": "a call the keyword table reads as an assignment",
+            "table": "results",
+            "ruby": "x_list = []\ncollect(1, into: x_list)",
+            "ja": "x_list = []\nx = 集める(1)",
+            "errors": []
+        },
+        {
+            "title": "a call the keyword table reads as an assignment is not read in an expression",
+            "table": "results",
+            "ruby": "x_list = []\ny = collect(1, into: x_list)",
+            "ja": "x_list = []\ny = collect(1, into: x_list)",
+            "errors": [
+                {
+                    "code": "unknown-command",
+                    "message": "「collect」は日本語では書けない命令です",
+                    "line": 2,
+                    "column": 4,
+                    "name": "collect"
+                }
+            ]
+        },
+        {
+            "title": "a function the program defines, called without (), is written with ()",
+            "table": "none",
+            "ruby": "def f\n  return 1\nend\nx = f\nf",
+            "ja": "関数 f():\n    1 を返す\nx = f()\nf()",
             "errors": []
         }
     ]

@@ -82,6 +82,15 @@ import LessonGoalWatcher from '../../containers/lesson-goal-watcher.jsx';
 // === Smalruby: Start of studuino practice board ===
 import StuduinoPracticeBoard from '../../containers/studuino-practice-board.jsx';
 // === Smalruby: End of studuino practice board ===
+// === Smalruby: Start of studuino mode ===
+import StuduinoModeSync from '../../containers/studuino-mode-sync.jsx';
+import StuduinoPortSettingsModal from '../../containers/studuino-port-settings-modal.jsx';
+import StuduinoModeSwitchDialog from '../../containers/studuino-mode-switch-dialog.jsx';
+import StuduinoUnusableBlocks from '../../containers/studuino-unusable-blocks.jsx';
+import StuduinoWriteModal from '../../containers/studuino-write-modal.jsx';
+import StuduinoJapaneseGuard from '../../containers/studuino-japanese-guard.jsx';
+import StuduinoLessonGuard from '../../containers/studuino-lesson-guard.jsx';
+// === Smalruby: End of studuino mode ===
 // === Smalruby: Start of block activity diagram ===
 import BlockActivityDiagram from '../../containers/block-activity-diagram.jsx';
 // === Smalruby: End of block activity diagram ===
@@ -127,6 +136,9 @@ import {ModalFocusProvider} from '../../contexts/modal-focus-context.jsx';
 // === Smalruby: Start of Japanese right column ===
 import JapaneseRightColumn from '../japanese-right-column/japanese-right-column.jsx';
 // === Smalruby: End of Japanese right column ===
+// === Smalruby: Start of studuino practice board in the right column ===
+import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.jsx';
+// === Smalruby: End of studuino practice board in the right column ===
 // === Smalruby: Start of feedback form URL ===
 import {FEEDBACK_FORM_URL} from '../../lib/feedback-form.js';
 // === Smalruby: End of feedback form URL ===
@@ -142,6 +154,11 @@ const japaneseTabMessages = defineMessages({
         id: 'gui.smalruby3.gui.japaneseTabLockedInLesson',
         description: 'Tooltip of the Japanese tab when the lesson does not allow Japanese',
         defaultMessage: 'You cannot use the Japanese tab in this lesson'
+    },
+    lockedInStuduinoMode: {
+        id: 'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode',
+        description: 'Tooltip of the Japanese tab in the Studuino mode (write and run), which does not use Japanese',
+        defaultMessage: 'You cannot use the Japanese tab with "Write and run"'
     }
 });
 // === Smalruby: End of Japanese tab ===
@@ -261,6 +278,9 @@ const GUIComponent = props => {
         // === Smalruby: Start of lesson mode ===
         lessonTaskBarVisible,
         // === Smalruby: End of lesson mode ===
+        // === Smalruby: Start of studuino mode extension button ===
+        studuinoMode,
+        // === Smalruby: End of studuino mode extension button ===
         cardsVisible,
         canChangeLanguage,
         canChangeColorMode,
@@ -636,6 +656,21 @@ const GUIComponent = props => {
                     {/* Studuino の練習用の基板のパネル（拡張機能を読みこんだときだけ。document.body への portal） */}
                     <StuduinoPracticeBoard />
                     {/* === Smalruby: End of studuino practice board === */}
+                    {/* === Smalruby: Start of studuino mode === */}
+                    {/* VM の Studuino の設定（extensionStorage）を redux へ写す（何も描かない） */}
+                    <StuduinoModeSync />
+                    {/* 日本語モードと重なったら知らせて日本語モードをやめる（#3084。何も描かない） */}
+                    <StuduinoJapaneseGuard />
+                    {/* 入出力の設定のモーダル（開いているときだけ描く） */}
+                    <StuduinoPortSettingsModal />
+                    {/* 使えないブロックの印と件数（#2214）・切り替えられないときのダイアログ */}
+                    <StuduinoUnusableBlocks />
+                    <StuduinoModeSwitchDialog />
+                    {/* 計測と制御のコース（通常モード専用）と重なりそうなときの確かめ（#3094。開いているときだけ描く） */}
+                    <StuduinoLessonGuard />
+                    {/* 書きこみのモーダル（#2219。Studuino モードの旗の右の「Studuino に書きこむ」で開く・#3097） */}
+                    <StuduinoWriteModal />
+                    {/* === Smalruby: End of studuino mode === */}
                     {/* === Smalruby: End of smalrubot firmware modal === */}
                     {/* === Smalruby: Start of welcome modal === */}
                     <WelcomeModalHOC />
@@ -852,7 +887,9 @@ const GUIComponent = props => {
                                             role="tab"
                                             tabIndex="0"
                                             title={japaneseTabLocked ?
-                                                intl.formatMessage(japaneseTabMessages.lockedInLesson) :
+                                                intl.formatMessage(studuinoMode ?
+                                                    japaneseTabMessages.lockedInStuduinoMode :
+                                                    japaneseTabMessages.lockedInLesson) :
                                                 intl.formatMessage(japaneseTabMessages.title)}
                                         >
                                             <img
@@ -952,14 +989,13 @@ const GUIComponent = props => {
                                         <GenaiConcierge vm={vm} />
                                         {/* === Smalruby: End of genai concierge === */}
                                     </Box>
-                                    {/* === Smalruby: Start of DNCL extension button === */}
                                     <ExtensionsButton
                                         intl={intl}
-                                        dnclMode={dnclMode}
                                         onExtensionButtonClick={onExtensionButtonClick}
-                                        onRequestExitDnclMode={onRequestExitDnclMode}
+                                        // === Smalruby: Start of studuino mode extension button ===
+                                        studuinoMode={studuinoMode}
+                                        // === Smalruby: End of studuino mode extension button ===
                                     />
-                                    {/* === Smalruby: End of DNCL extension button === */}
                                     <Box className={styles.watermark}>
                                         <Watermark />
                                     </Box>
@@ -1048,6 +1084,9 @@ const GUIComponent = props => {
                                 stageSize={stageSize}
                             >
                                 {/* === Smalruby: End of Japanese right column === */}
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                <StuduinoRightColumn stageSize={stageSize}>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
                                 <Box
                                     className={styles.targetWrapper}
                                     role="region"
@@ -1061,6 +1100,9 @@ const GUIComponent = props => {
                                         onNewBackdropClick={onNewLibraryBackdropClick}
                                     />
                                 </Box>
+                                {/* === Smalruby: Start of studuino practice board in the right column === */}
+                                </StuduinoRightColumn>
+                                {/* === Smalruby: End of studuino practice board in the right column === */}
                                 {/* === Smalruby: Start of Japanese right column === */}
                             </JapaneseRightColumn>
                             {/* === Smalruby: End of Japanese right column === */}
@@ -1102,6 +1144,9 @@ GUIComponent.propTypes = {
     // === Smalruby: Start of lesson mode ===
     lessonTaskBarVisible: PropTypes.bool,
     // === Smalruby: End of lesson mode ===
+    // === Smalruby: Start of studuino mode extension button ===
+    studuinoMode: PropTypes.bool,
+    // === Smalruby: End of studuino mode extension button ===
     blocksId: PropTypes.string,
     canChangeLanguage: PropTypes.bool,
     canChangeColorMode: PropTypes.bool,

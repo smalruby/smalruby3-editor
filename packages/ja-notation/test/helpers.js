@@ -26,19 +26,112 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 /**
  * The tables the data names. Each implementation makes them in its own language:
  * - `none`: no table (the names are local variables, there is no function).
- * - `plain`: only `表示する` is `puts`.
+ * - `plain`: `表示する` is `puts` and `整数(x)` is `x.to_i` (a function that needs its argument).
  * - `gets`: an input is `gets` by itself (`x = gets`, `x = gets.to_i` for `【整数を入力】`).
+ * - `keywords`: functions whose Ruby takes keyword arguments: `記録する(x)` is
+ *   `record(result: x)` and `置く(a, b, c)` is `place(a, at: b, size: c)`. Ruby → Japanese,
+ *   `start(name: x) do ... end` is `始める(x)` with the statements of its block below it.
+ * - `results`: an array is `名前_list`; `x = 集める(a)` writes the result into
+ *   `x` (`collect(a, into: x_list)`), the second argument of `探す(a, B)` is an
+ *   array, `選ぶ(a)` says why its argument is wrong when it is not a string.
  */
 const TABLES = {
     none: {},
     plain: {
-        functions: { 表示する: { build: (args, ruby) => ruby.send(null, 'puts', args) } },
+        functions: {
+            表示する: { build: (args, ruby) => ruby.send(null, 'puts', args) },
+            整数: { build: (args, ruby) => (args.length === 1 ? ruby.send(args[0], 'to_i') : null) },
+        },
     },
     gets: {
         input: (kind, ruby) => {
             const gets = ruby.send(null, 'gets', null);
             return { before: [], value: kind === 'integer' ? ruby.send(gets, 'to_i') : gets };
         },
+    },
+    keywords: {
+        functions: {
+            記録する: {
+                build: (args, ruby) =>
+                    args.length === 1 ? ruby.send(null, 'record', [ruby.keywords({ result: args[0] })]) : null,
+            },
+            置く: {
+                build: (args, ruby) =>
+                    args.length === 3
+                        ? ruby.send(null, 'place', [args[0], ruby.keywords({ at: args[1], size: args[2] })])
+                        : null,
+            },
+        },
+    },
+    results: {
+        variable: (name, { array }) => (array ? `${name}_list` : name),
+        functions: {
+            表示する: { build: (args, ruby) => ruby.send(null, 'puts', args) },
+            集める: {
+                assignsArray: true,
+                build: (args, ruby, target) =>
+                    args.length === 1 ? ruby.send(null, 'collect', [args[0], ruby.keywords({ into: target })]) : null,
+            },
+            探す: {
+                arrayArgument: 1,
+                build: (args, ruby) => (args.length === 2 ? ruby.send(null, 'find', args) : null),
+            },
+            選ぶ: {
+                build: (args, ruby) =>
+                    args.length === 1 && ruby.isString(args[0])
+                        ? ruby.send(null, 'pick', args)
+                        : ruby.fail('「選ぶ」には文字列を書いてください'),
+            },
+        },
+    },
+};
+
+/**
+ * Whether the keyword arguments of a call are just these (in any order).
+ * @param {object} call - The call (`keywords` is `{name: node}`).
+ * @param {Array<string>} names - The keywords.
+ * @returns {boolean} True if they are.
+ */
+const hasKeywords = (call, names) => {
+    const keys = Object.keys(call.keywords);
+    return keys.length === names.length && names.every((name) => keys.includes(name));
+};
+
+// The Ruby → Japanese side of the `keywords` table.
+TABLES.keywords.keywordCalls = {
+    record: (call, r) =>
+        !call.receiver && call.args.length === 0 && hasKeywords(call, ['result'])
+            ? r.call('記録する', [r.expression(call.keywords.result)])
+            : null,
+    place: (call, r) =>
+        !call.receiver && call.args.length === 1 && hasKeywords(call, ['at', 'size'])
+            ? r.call('置く', [
+                  r.expression(call.args[0]),
+                  r.expression(call.keywords.at),
+                  r.expression(call.keywords.size),
+              ])
+            : null,
+};
+
+// `start(name: x) do ... end` (with no block parameter) is `始める(x)` and the statements of the
+// block below it, at the same level.
+TABLES.keywords.blockCalls = {
+    start: (call, r) =>
+        !call.receiver && call.args.length === 0 && hasKeywords(call, ['name'])
+            ? r.call('始める', [r.expression(call.keywords.name)])
+            : null,
+};
+
+// `collect(a, into: x_list)` is `x = 集める(a)`: a statement that gives the variable a value.
+TABLES.results.keywordCalls = {
+    collect: (call, r) => {
+        if (call.receiver || call.args.length !== 1 || !hasKeywords(call, ['into'])) return null;
+        const target = r.expression(call.keywords.into);
+        if (target.type !== 'Name' || !target.name.endsWith('_list')) return null;
+        return r.assign(
+            { ...target, name: target.name.slice(0, -'_list'.length) },
+            r.call('集める', [r.expression(call.args[0])]),
+        );
     },
 };
 

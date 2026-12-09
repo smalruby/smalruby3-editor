@@ -25,6 +25,23 @@ if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
     echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
 fi
 
+# ----- 外へ出ない設定 (herdr・CDK) -----
+# 外への通信を絞るプロキシで拒まれる取得を、送る側で止める。すでにあるときは書きかえない。
+# - herdr (autopilot の worker の端末): 新しい版の確認 (herdr.dev/latest.json) と
+#   エージェントの判定の取得 (herdr.dev/agent-detection)。
+# - CDK の CLI (infra の cdk synth): お知らせの取得 (cli.cdk.dev-tools.aws.dev)。
+#   計測は containerEnv の CDK_DISABLE_CLI_TELEMETRY で止める。
+HERDR_CONFIG="${HOME}/.config/herdr/config.toml"
+if [ ! -f "${HERDR_CONFIG}" ]; then
+    mkdir -p "$(dirname "${HERDR_CONFIG}")"
+    printf '[update]\nversion_check = false\nmanifest_check = false\n' > "${HERDR_CONFIG}"
+    echo "post-create: wrote ${HERDR_CONFIG}"
+fi
+if [ ! -f "${HOME}/.cdk.json" ]; then
+    printf '{ "notices": false }\n' > "${HOME}/.cdk.json"
+    echo "post-create: wrote ${HOME}/.cdk.json"
+fi
+
 # ----- tmux セットアップ -----
 # .devcontainer/tmux.conf を ~/.tmux.conf にインストールし、
 # tpm (TMUX Plugin Manager) とプラグインをセットアップする。
@@ -108,6 +125,15 @@ fi
 
 GIT_COMMON_ABS=$(cd "${GIT_COMMON_DIR}" && pwd)
 GIT_DIR_ABS=$(cd "${GIT_DIR}" && pwd)
+
+# コミットのフックは .githooks/ にある (node だけで動く。husky も node_modules も要らない)。
+# core.hooksPath は main と全 worktree の共有の設定なので、値が違うときだけ書く。
+# npm install の prepare (`husky install`) が .husky に戻さないよう、compose.yml で HUSKY=0 にしている。
+current_hooks_path=$(git config --get core.hooksPath || true)
+if [[ "${current_hooks_path}" != ".githooks" ]]; then
+    git config core.hooksPath .githooks
+    echo "post-create: core.hooksPath=.githooks (was: ${current_hooks_path:-<unset>})"
+fi
 
 if [[ "${GIT_COMMON_ABS}" == "${GIT_DIR_ABS}" ]]; then
     echo "post-create: main checkout detected, no worktree setup needed"

@@ -13,7 +13,7 @@ import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import {
     completionRange,
     completionTarget,
-    createLessonDraft,
+    defaultLessonDraft,
     droppedChallengeIds,
     missingChallengeIds,
     lessonChanges,
@@ -23,8 +23,9 @@ import {
     setCompletion,
     setLessonChecked,
 } from '../../lib/classroom-lesson-settings.js';
-import { COURSES, findCourse } from '../../lib/lessons/courses.js';
+import { findCourse } from '../../lib/lessons/courses.js';
 import styles from './classroom-modal.css';
+import LessonCoursePicker from './lesson-course-picker.jsx';
 import LessonNumberInput from './lesson-number-input.jsx';
 import PanelCloseButton from './panel-close-button.jsx';
 
@@ -99,10 +100,17 @@ export const lessonMessages = defineMessages({
         description: 'Assignment editor: accessible name of the n field of the completion condition',
         id: 'gui.classroom.lessonSettings.countLabel',
     },
-    requiredMark: {
-        defaultMessage: 'Make required',
-        description: 'Assignment editor: button that marks a challenge as required (★)',
-        id: 'gui.classroom.lessonSettings.requiredMark',
+    requiredOn: {
+        defaultMessage: 'Required (A)',
+        description:
+            'Assignment editor: mark of a required challenge (★, A of the rubric); pressing it makes the challenge advanced',
+        id: 'gui.classroom.lessonSettings.requiredOn',
+    },
+    advancedOn: {
+        defaultMessage: 'Advanced (S)',
+        description:
+            'Assignment editor: mark of an advanced challenge (☆, S of the rubric); pressing it makes the challenge required',
+        id: 'gui.classroom.lessonSettings.advancedOn',
     },
 });
 
@@ -121,8 +129,6 @@ export const formatCompletionSentence = (intl, draft) => {
             : intl.formatMessage(lessonMessages.sentenceAll, { total: selected });
     return required > 0 ? intl.formatMessage(lessonMessages.sentenceRequired, { sentence, required }) : sentence;
 };
-
-const NO_COURSE = '';
 
 /**
  * Where the open panel goes. At 1300x600 the editor's columns are only about
@@ -201,9 +207,14 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
     const dropped = droppedChallengeIds(draft, saved);
     const missing = draft && saved && saved.courseId === draft.courseId ? missingChallengeIds(saved, course) : [];
 
-    const handleCourseChange = useCallback(
-        (e) => onChange(e.target.value === NO_COURSE ? null : createLessonDraft(e.target.value)),
-        [onChange],
+    // Choosing a course starts from the lesson's default marks (#2794): every
+    // challenge, required (A) unless it is advanced (S).
+    const handleCourseSelect = useCallback(
+        (courseId) => {
+            if (courseId === (draft ? draft.courseId : null)) return;
+            onChange(courseId ? defaultLessonDraft(findCourse(courseId)) : null);
+        },
+        [draft, onChange],
     );
     const handleLessonChange = useCallback(
         (e) => onChange(setLessonChecked(draft, course, e.target.value, e.target.checked)),
@@ -321,39 +332,29 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
             {open && (
                 <div className={styles.lessonPanel} data-testid="classroom-lesson-panel" style={placement}>
                     <PanelCloseButton testId="classroom-lesson-close" onClick={handleClose} />
-                    <label className={classNames(styles.lessonCourseRow, settingClass('course'))}>
-                        <span className={styles.assignmentOptionLabel}>
-                            <FormattedMessage
-                                defaultMessage="Course"
-                                description="Assignment editor: label of the lesson course select"
-                                id="gui.classroom.lessonSettings.course"
-                            />
-                        </span>
-                        <select
-                            className={styles.assignmentPeerViewSelect}
-                            data-testid="classroom-lesson-course"
+                    <div className={settingClass('course')}>
+                        <LessonCoursePicker
                             disabled={disabled}
-                            value={draft ? draft.courseId : NO_COURSE}
-                            onChange={handleCourseChange}
-                        >
-                            <option value={NO_COURSE}>{intl.formatMessage(lessonMessages.summaryNone)}</option>
-                            {COURSES.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {intl.formatMessage(c.name)}
-                                </option>
-                            ))}
-                            {draft && !course && (
-                                <option value={draft.courseId}>
-                                    {intl.formatMessage(lessonMessages.unknownCourse)}
-                                </option>
-                            )}
-                        </select>
-                    </label>
+                            label={
+                                <span className={styles.assignmentOptionLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="Course"
+                                        description="Assignment editor: label of the lesson course list"
+                                        id="gui.classroom.lessonSettings.course"
+                                    />
+                                </span>
+                            }
+                            noneLabel={intl.formatMessage(lessonMessages.summaryNone)}
+                            selectedId={draft ? draft.courseId : null}
+                            unknownLabel={intl.formatMessage(lessonMessages.unknownCourse)}
+                            onSelect={handleCourseSelect}
+                        />
+                    </div>
                     {course && (
                         <React.Fragment>
                             <p className={styles.lessonHint}>
                                 <FormattedMessage
-                                    defaultMessage="Check a lesson to add all its challenges, then remove the ones you don't need. Students see only the chosen challenges, in the lesson order."
+                                    defaultMessage="Choosing a course adds all its challenges with the lesson's marks: ★ required (A) and ☆ advanced (S). Uncheck the ones you don't need and press a mark to switch it. Students see only the chosen challenges, in the lesson order."
                                     description="Assignment editor: how to choose lessons and challenges"
                                     id="gui.classroom.lessonSettings.challengesHint"
                                 />
@@ -415,6 +416,8 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
                                                             aria-pressed={required}
                                                             className={classNames(styles.lessonRequiredButton, {
                                                                 [styles.lessonRequiredButtonOn]: required,
+                                                                [styles.lessonAdvancedButtonOn]:
+                                                                    selected && !required,
                                                             })}
                                                             data-testid={`classroom-lesson-required-${challenge.id}`}
                                                             disabled={disabled || !selected}
@@ -423,7 +426,11 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
                                                             onClick={handleRequiredClick}
                                                         >
                                                             {required ? '★ ' : '☆ '}
-                                                            {intl.formatMessage(lessonMessages.requiredMark)}
+                                                            {intl.formatMessage(
+                                                                required
+                                                                    ? lessonMessages.requiredOn
+                                                                    : lessonMessages.advancedOn,
+                                                            )}
                                                         </button>
                                                     </div>
                                                 );

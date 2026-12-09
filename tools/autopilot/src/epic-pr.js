@@ -13,7 +13,7 @@
  */
 
 const crypto = require('crypto');
-const { AUTOPILOT_BRANCH_PREFIX, TERMINAL_STATUSES } = require('./phases');
+const { AUTOPILOT_BRANCH_PREFIX, TERMINAL_STATUSES, isAutopilotBot } = require('./phases');
 const { ciStateFromRollup } = require('./epic-flow');
 
 /** daemon が作った topic → develop の PR の本文の目印（前方一致で探す） */
@@ -378,19 +378,27 @@ function renderTopicSyncBody({ epic, topic, base = 'develop', topicPr = null, su
 
 /**
  * topic を develop に追従させるために、いま何をするか（純粋関数・#2485）。
- * - 取り込む PR が open: CI 通過・競合なしなら merge、CI 失敗・競合は hitl、それ以外は wait
+ * - 取り込む PR が open: CI 通過・競合なしなら merge、CI 失敗・競合は hitl、それ以外は wait。
+ *   hitl には理由の種類 `cause`（`ci` / `conflict`）を付ける。人間に渡したあとも、取り込む PR が open のあいだは
+ *   同じ判断で見続け、人間が直して CI が通れば merge になる（#3306）
+ * - 取り込む PR がマージ・クローズされた: none（人間が自分で片付けた。覚えている topicPr は見ない）
  * - 取り込む PR が無い: topic → develop の PR が競合していれば resolve（ブランチを作って merge で解く）、
  *   mergeable を計算中なら wait、競合していなければ none
  * @param {{topicPr:(object|null), syncPr:(object|null)}} p
  *   topicPr は `{number, mergeable}`、syncPr は `gh pr view --json state,isDraft,mergeable,statusCheckRollup,updatedAt`
- * @returns {{action:'none'|'wait'|'resolve'|'merge'|'hitl', reason:string}}
+ * @returns {{action:'none'|'wait'|'resolve'|'merge'|'hitl', reason:string, cause?:('ci'|'conflict')}}
  */
 function topicSyncPlan({ topicPr, syncPr } = {}) {
-    if (syncPr && (!syncPr.state || syncPr.state === 'OPEN')) {
-        if (syncPr.mergeable === 'CONFLICTING') return { action: 'hitl', reason: '取り込む PR がまた競合しています' };
+    // 追跡していた取り込む PR を人間がマージ・クローズした。覚えている topicPr の mergeable は古い（CONFLICTING のまま）
+    // ことがあるので、それで取り込みを始め直さず追跡をやめる（#3306）
+    if (syncPr && syncPr.state && syncPr.state !== 'OPEN') {
+        return { action: 'none', reason: `取り込む PR は${syncPr.state === 'MERGED' ? 'マージ' : 'クローズ'}されました` };
+    }
+    if (syncPr) {
+        if (syncPr.mergeable === 'CONFLICTING') return { action: 'hitl', reason: '取り込む PR がまた競合しています', cause: 'conflict' };
         if (syncPr.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${syncPr.mergeable || '不明'}）` };
         const ci = ciStateFromRollup(syncPr.statusCheckRollup);
-        if (ci === 'failure') return { action: 'hitl', reason: '取り込む PR の CI が落ちています' };
+        if (ci === 'failure') return { action: 'hitl', reason: '取り込む PR の CI が落ちています', cause: 'ci' };
         if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
         // develop を取り込む PR は packages なども変える。チェックが 0 件なのは Actions が起動していないときなので、
         // CI を 1 度も走らせずにマージしないよう待つ（#2838）
@@ -401,6 +409,40 @@ function topicSyncPlan({ topicPr, syncPr } = {}) {
     if (topicPr.mergeable === 'CONFLICTING') return { action: 'resolve', reason: 'topic → develop の PR が競合しています' };
     if (topicPr.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${topicPr.mergeable || '不明'}）` };
     return { action: 'none', reason: '競合していません' };
+}
+
+/**
+ * 取り込みを人間に渡したコメントの目印（#3306）。取り込む PR と理由ごとに 1 つ。
+ * @param {number} syncPr 取り込む PR の番号
+ * @param {string} cause {@link topicSyncPlan} の `cause`
+ * @returns {string}
+ */
+function topicSyncHandoffMarker(syncPr, cause) {
+    return `<!-- autopilot-topic-sync-handoff pr=${Number(syncPr)} cause=${String(cause || '').replace(/[^a-z-]/g, '')} -->`;
+}
+
+/**
+ * 同じ取り込む PR・同じ理由で、人間に渡すコメントを autopilot の Bot がもう書いたか（純粋関数・#3306）。
+ * 目印は Bot のものだけを信じる（#2900）。daemon を再起動して追跡を失っても、同じコメントを書き直さない。
+ * @param {Array<{body:string, user:object}>} comments
+ * @param {number} syncPr
+ * @param {string} cause
+ * @returns {boolean}
+ */
+function hasTopicSyncHandoffComment(comments, syncPr, cause) {
+    const marker = topicSyncHandoffMarker(syncPr, cause);
+    return (comments || []).some((c) => c && isAutopilotBot(c.user) && String(c.body || '').includes(marker));
+}
+
+/**
+ * hitl のときに EPIC へコメントを書くか（純粋関数・#3306）。人間に渡したあとも追跡を続けるので、
+ * 同じ取り込みで同じ理由なら書かない。理由が変わった（CI を直したらまた競合した など）ときだけ書く。
+ * @param {{handedOff?:boolean, hitlCause?:string}|null} tracked いまの追跡（`state.topicSyncs[epic]`）
+ * @param {{cause?:string}} plan {@link topicSyncPlan} の結果
+ * @returns {boolean}
+ */
+function shouldPostTopicSyncHandoff(tracked, plan) {
+    return !(tracked && tracked.handedOff && tracked.hitlCause === ((plan && plan.cause) || null));
 }
 
 /**
@@ -437,5 +479,6 @@ module.exports = {
     epicPrMarker, epicPrStatusMarker, previewSlug, previewUrlForBranch, epicPrTitle, issueFromHeadBranch,
     childStates, renderEpicPrBody, renderEpicPrStatusComment, selectEpicPr, epicPrPlan, topicMergeTargets,
     previewStatus, previewStatusText, topicSyncBranch, topicSyncMarker, renderTopicSyncBody, topicSyncPlan,
+    topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
     isEpicBoardItem, epicConflictSyncTarget,
 };

@@ -20,6 +20,7 @@ export default {
     'gui.smalruby3.gui.japaneseTab': 'Japanese',
     'gui.smalruby3.gui.japaneseTabTitle': 'Write the program in Japanese (the notation of the common test)',
     'gui.smalruby3.gui.japaneseTabLockedInLesson': 'You cannot use the Japanese tab in this lesson',
+    'gui.smalruby3.gui.japaneseTabLockedInStuduinoMode': 'You cannot use the Japanese tab with "Write and run"',
     'gui.rubyTab.japaneseLanguageBand': 'Japanese (the program notation of the common test)',
     'gui.smalruby3.SpriteInfo.sizeIcon': 'Size (%)',
     'gui.smalruby3.SpriteInfo.directionIcon': 'Direction (degrees)',
@@ -32,7 +33,127 @@ export default {
     'gui.smalruby3.menuBar.downloadRubyCodeToComputer': 'Save Ruby to your computer',
     'gui.menuBar.meshV2': 'Mesh',
     'gui.menuBar.smalrubotS1': 'ArtecRobo',
-    'gui.menuBar.smalrubotS1.flashFirmware': 'Write Firmware',
+    'gui.menuBar.smalrubotS1.portSettings': 'Port Settings',
+    'gui.menuBar.smalrubotS1.checkPorts': 'Check Ports',
+    'gui.menuBar.smalrubotS1.modeGroup': 'How to run',
+    'gui.menuBar.smalrubotS1.modeNormal': 'Run while connected',
+    'gui.menuBar.smalrubotS1.modeNormalDescription':
+        'Keep Studuino connected to the computer with USB and run it with blocks',
+    'gui.menuBar.smalrubotS1.modeStuduino': 'Write and run',
+    'gui.menuBar.smalrubotS1.modeStuduinoDescription':
+        'Write the program to Studuino. It runs even after you unplug the USB cable',
+    'gui.studuinoMode.writeButton': 'Write to Studuino',
+    'gui.studuinoMode.writeButtonTitle':
+        'Writes the program to Studuino. The green flag tries the program on the practice board here.',
+    'gui.studuinoMode.categoryName': 'ArtecRobo',
+    'gui.studuinoMode.portSettingsButton': 'Port Settings',
+    'gui.studuinoMode.unusableBlocks': '{count} blocks can not be used in the Studuino mode',
+    'gui.studuinoMode.unusableBlocksClose': 'Close',
+    'gui.studuinoMode.switchDialog.toStuduinoTitle': 'Switch to the Studuino mode',
+    'gui.studuinoMode.switchDialog.toNormalTitle': 'Switch to the normal mode',
+    'gui.studuinoMode.switchDialog.message': '{count} blocks can not be used, so the mode can not be switched.',
+    'gui.studuinoMode.switchDialog.showBlocks': 'Show the blocks',
+    'gui.studuinoMode.switchDialog.clearAndSwitch': 'Delete all and switch…',
+    'gui.studuinoMode.switchDialog.cancel': 'Cancel',
+    'gui.studuinoMode.switchDialog.showUnusableBlocks': 'Show the unusable blocks',
+    'gui.studuinoMode.switchDialog.confirmClear':
+        'All the blocks are deleted and a new project starts. Changes that are not saved are lost. This can not be undone.',
+    'gui.studuinoMode.switchDialog.confirmClearButton': 'Delete and switch',
+    'gui.studuinoMode.lessonGuard.enterTitle': 'Write and run',
+    'gui.studuinoMode.lessonGuard.startTitle': 'Start the lesson',
+    'gui.studuinoMode.lessonGuard.enterMessage':
+        'The course "{course}" uses "Run while connected". To use "Write and run", end the lesson first.',
+    'gui.studuinoMode.lessonGuard.startMessage':
+        'The course "{course}" uses "Run while connected". Switch back to "Run while connected" to start it.',
+    'gui.studuinoMode.lessonGuard.endAndSwitch': 'End the lesson and switch',
+    'gui.studuinoMode.lessonGuard.switchAndStart': 'Switch back to "Run while connected" and start',
+    'gui.studuinoMode.lessonGuard.loadTitle': 'Open the project',
+    'gui.studuinoMode.lessonGuard.loadMessage':
+        'This project uses "Write and run". The course "{course}" uses "Run while connected". To open it, end the lesson first.',
+    'gui.studuinoMode.lessonGuard.endAndOpen': 'End the lesson and open',
+    'gui.studuinoWrite.title': 'Write to Studuino',
+    'gui.studuinoWrite.step.check': 'Check the program',
+    'gui.studuinoWrite.step.compile': 'Make the program for Studuino',
+    'gui.studuinoWrite.step.write': 'Write to Studuino',
+    'gui.studuinoWrite.noFlag': 'Put a "when green flag clicked" block. It runs when Studuino is turned on.',
+    'gui.studuinoWrite.unusableBlocks': '{count} blocks can not be used. Fix them and try again.',
+    'gui.studuinoWrite.notice.usedFlag': 'This "when green flag clicked" script runs on Studuino.',
+    'gui.studuinoWrite.notice.unusedFlag':
+        'This "when green flag clicked" script is not used. Studuino runs only one. Put them together.',
+    'gui.studuinoWrite.notice.stringInitialValue':
+        'The variable "{variable}" is not a number now. It starts from 0 on Studuino.',
+    'gui.studuinoWrite.notice.stringValue': 'There are letters where a number goes.',
+    'gui.studuinoWrite.notice.portNotAssigned': 'This port has no part in the I/O settings.',
+    'gui.studuinoWrite.notice.wrongPart': 'Another part is set to this port in the I/O settings.',
+    'gui.studuinoWrite.notice.tooLarge': 'The program is too large around here.',
+    'gui.studuinoWrite.notice.tooManyVariables': 'With this variable, there are more than {limit} variables.',
+    'gui.studuinoWrite.notice.unsupportedBlock': 'This block can not be used in the Studuino mode.',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'Here a block definition calls itself. Studuino can not use a block definition that calls itself.',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'With this block, there are more than {limit} block definitions.',
+    'gui.studuinoWrite.notice.tooManyArguments': 'This block definition has more than {limit} inputs.',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'Block definitions call each other too deeply from here. Studuino can go up to {limit} levels.',
+    'gui.studuinoWrite.notice.label.stop': 'Fix',
+    'gui.studuinoWrite.notice.label.warning': 'Note',
+    'gui.studuinoWrite.notice.label.info': 'Used',
+    'gui.studuinoWrite.notice.hint': 'Click to see the block.',
+    'gui.studuinoWrite.ready': 'Connect Studuino with the USB cable and press Write.',
+    'gui.studuinoWrite.noWebSerial': 'This browser can not write to Studuino. Use Chrome or Edge.',
+    'gui.studuinoWrite.writeFailed': 'Could not write to Studuino. Check the USB cable and try again.',
+    'gui.studuinoWrite.aborted':
+        'Stopped. Write again, or write back the firmware to use Studuino from the computer.',
+    'gui.studuinoWrite.done': 'Done! Unplug the USB cable and connect the battery to run the program.',
+    'gui.studuinoWrite.retry': 'Try again',
+    'gui.studuinoWrite.write': 'Write',
+    'gui.studuinoWrite.close': 'Close',
+    'gui.studuinoWrite.abort': 'Stop',
+    'gui.studuinoWrite.abortedCompile': 'Stopped.',
+    'gui.studuinoWrite.license':
+        'The program uses the Studuino library of Artec (GPL). Get its source from {library}. The source of this page is at {smalruby}.',
+    'gui.studuinoWrite.saveSource': 'Save the C++ of this program',
+    'gui.studuinoWrite.trademark': 'Studuino® is a registered trademark of Artec Co., Ltd.',
+    'gui.studuinoWrite.error.notConfigured': 'Writing to Studuino is not available here.',
+    'gui.studuinoWrite.error.network': 'Could not connect to the server. Check the network and try again.',
+    'gui.studuinoWrite.error.invalidIr': 'The program has something that can not be written.',
+    'gui.studuinoWrite.error.forbidden': 'Writing to Studuino is not available from this page.',
+    'gui.studuinoWrite.error.tooLarge': 'The program is too large. Make it smaller.',
+    'gui.studuinoWrite.error.tooManyVariables':
+        'Too many variables. Studuino can use up to {limit} variables. Use fewer variables.',
+    'gui.studuinoWrite.error.compileFailed': 'Could not make the program for Studuino.',
+    'gui.studuinoWrite.error.flashOverflow':
+        'The program is too large for Studuino. Studuino has 16 KB, and a program can use up to 15.5 KB. Make it smaller.',
+    'gui.studuinoWrite.error.rateLimited': 'Too many writes in a short time. Wait a little and try again.',
+    'gui.studuinoWrite.error.timeout': 'It took too long to make the program. Try again.',
+    'gui.studuinoWrite.error.internal': 'Something went wrong on the server. Try again.',
+    'gui.studuinoPortSettings.title': 'Port Settings',
+    'gui.studuinoPortSettings.checkTitle': 'Check Ports',
+    'gui.studuinoPortSettings.readOnlyNote':
+        'When you run it connected to the PC, the robot uses the fixed ArtecRobo assignment. You cannot change the parts here. To change them, switch to the Studuino mode.',
+    'gui.studuinoPortSettings.pickerTitle': 'Choose the part connected to {port}',
+    'gui.studuinoPortSettings.cancel': 'Cancel',
+    'gui.studuinoPortSettings.close': 'Close',
+    'gui.studuinoPortSettings.discardConfirm': 'Throw away the changes?',
+    'gui.studuinoPortSettings.keepEditing': 'Keep editing',
+    'gui.studuinoPortSettings.discard': 'Throw away and close',
+    'gui.studuinoPortSettings.description':
+        'Press a port and choose the part connected to it. Only the parts you choose appear in the blocks.',
+    'gui.studuinoPortSettings.none': 'Not connected',
+    'gui.studuinoPortSettings.servoCalibration': 'Offset (°)',
+    'gui.studuinoPortSettings.dcMotorCalibration': 'Max speed (%)',
+    'gui.studuinoPortSettings.clearAll': 'Set all to “Not connected”',
+    'gui.studuinoPortSettings.assign': 'OK',
+    'gui.studuinoPortSettings.trademark': 'Studuino® is a registered trademark of Artec Co., Ltd.',
+    'gui.studuinoPortSettings.part.servoMotor': 'Servo motor',
+    'gui.studuinoPortSettings.part.dcMotor': 'DC motor',
+    'gui.studuinoPortSettings.part.led': 'LED',
+    'gui.studuinoPortSettings.part.buzzer': 'Buzzer',
+    'gui.studuinoPortSettings.part.lightSensor': 'Light sensor',
+    'gui.studuinoPortSettings.part.soundSensor': 'Sound sensor',
+    'gui.studuinoPortSettings.part.irPhotoreflector': 'Infrared sensor (photoreflector)',
+    'gui.studuinoPortSettings.part.temperatureSensor': 'Temperature sensor',
+    'gui.studuinoPortSettings.part.touchSensor': 'Touch sensor',
+    'gui.studuinoPortSettings.part.pushSwitch': 'Button',
     'gui.smalrubotFirmware.title': 'Studuino Firmware',
     'gui.smalrubotFirmware.description':
         'Write the firmware to the Studuino board. Connect the board via USB cable, then press the button below and select your Studuino in the serial port dialog.',
@@ -52,7 +173,6 @@ export default {
     'gui.smalrubotFirmware.macSetupInstruction':
         'Install and set up the app following the instructions on the app page.',
     'gui.smalrubotFirmware.macSetupProceed': 'Setup Complete, Proceed to Flash',
-    'gui.connection.error.flashFirmwareButton': 'Write Firmware',
     'gui.classroom.title': 'Classroom',
     'gui.menuBar.classroom': 'Classroom',
     'gui.classroomTeacherMenu.label': 'Class Management',
@@ -856,16 +976,30 @@ export default {
     'gui.classroom.lessonSettings.sentenceAll': 'All {total}',
     'gui.classroom.lessonSettings.sentenceCount': '{target} of {total}',
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence} (including {required} ★)',
-    'gui.classroom.lessonSettings.requiredMark': 'Make required',
     'gui.classroom.lessonSettings.requiredMarkLabel': 'Make {challenge} required',
     'gui.classroom.lessonSettings.countLabel': 'Number of challenges to complete',
     'gui.classroom.lessonSettings.missingChallenges':
         '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'This course is not in this version of Smalruby. The setting is kept as it is; choose another course to change it.',
+    'gui.classroom.lessonSettings.requiredOn': 'Required (A)',
+    'gui.classroom.lessonSettings.advancedOn': 'Advanced (S)',
+    'gui.classroom.lessonProgress.legendAdvanced': '☆ Advanced',
+    'gui.classroom.lessonCourses.audience': 'Grades',
+    'gui.classroom.lessonCourses.category': 'Category',
+    'gui.classroom.lessonCourses.all': 'All',
+    'gui.classroom.lessonCourses.elementaryMiddle': 'Grades 3–4',
+    'gui.classroom.lessonCourses.elementaryUpper': 'Grades 5–6',
+    'gui.classroom.lessonCourses.juniorHigh': 'Junior high',
+    'gui.classroom.lessonCourses.challenges': '{total} challenges',
+    'gui.classroom.lessonCourses.challengesAdvanced':
+        '{total} challenges ({required} required · {advanced} advanced)',
+    'gui.classroom.lessonCourses.equipment.microbit': 'Needs a micro:bit',
+    'gui.classroom.lessonCourses.equipment.studuino': 'Needs a Studuino',
+    'gui.classroom.lessonCourses.empty': 'No course matches. Choose "All" to see every course.',
     'gui.classroom.lessonSettings.course': 'Course',
     'gui.classroom.lessonSettings.challengesHint':
-        "Check a lesson to add all its challenges, then remove the ones you don't need. Students see only the chosen challenges, in the lesson order.",
+        "Choosing a course adds all its challenges with the lesson's marks: ★ required (A) and ☆ advanced (S). Uncheck the ones you don't need and press a mark to switch it. Students see only the chosen challenges, in the lesson order.",
     'gui.classroom.lessonSettings.completion': 'Completion condition',
     'gui.classroom.lessonSettings.completionCount': '{count} (including the required ones)',
     'gui.classroom.lessonSettings.sentencePreview': 'Students see: {sentence}',
@@ -1133,6 +1267,44 @@ export default {
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end can be written only once.\nPut all the parts in one studuino do ... end.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end must be written at the top of the Stage script, not inside a class, a method or a block.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
+        '"{ SOURCE }" is not a declaration of a part.\nWrite a part and its port (e.g. light_sensor :A6).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
+        '"{ SOURCE }": this part is not a part of Studuino.\nUse one of: { PARTS }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort':
+        '"{ PORT }" is not a port of Studuino.\nUse D2, D4, D7-D12, M1, M2 or A0-A7.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort':
+        '{ PART } cannot be connected to port { PORT }.\nChoose a port that the part can be connected to.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated':
+        'Port { PORT } is declared twice.\nOne port can have only one part.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration':
+        '{ PART } has no calibration.\nOnly dc_motor and servo_motor take calibration:.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
+        'The calibration of { PART } must be an integer from { MIN } to { MAX }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
+        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '"{ SOURCE }": no { PART } is connected.\nWrite { RUBY_PART } and its port in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\nWrite it like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\nTo use it, change to "Write and run" (Studuino mode).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
+        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\nIn Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '"{ SOURCE }": a string is given to an argument of "{ NAME }".\nIn Studuino mode, give only numbers and true / false to the arguments of a block definition.',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1235,6 +1407,39 @@ export default {
     'smalrubotS1.getMotorSpeed': '[POSITION] DC motor speed (%) (left:M1, right:M2)',
     'smalrubotS1.setMotorSpeed': 'set [POSITION] DC motor speed [SPEED] (%) (left:M1, right:M2)',
     'smalrubotS1.setArmCalibration': 'Adjust arm (servo motor D10) [DEGREE] degrees',
+    // Studuino モードの部品のブロック（#2216）
+    'smalrubotS1.studuino.part.servoMotor': 'servo motor',
+    'smalrubotS1.studuino.part.dcMotor': 'DC motor',
+    'smalrubotS1.studuino.part.led': 'LED',
+    'smalrubotS1.studuino.part.buzzer': 'buzzer',
+    'smalrubotS1.studuino.part.lightSensor': 'light sensor',
+    'smalrubotS1.studuino.part.soundSensor': 'sound sensor',
+    'smalrubotS1.studuino.part.irPhotoreflector': 'infrared sensor (photoreflector)',
+    'smalrubotS1.studuino.part.temperatureSensor': 'temperature sensor',
+    'smalrubotS1.studuino.part.touchSensor': 'touch sensor',
+    'smalrubotS1.studuino.part.pushSwitch': 'button',
+    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED] (%)',
+    'smalrubotS1.studuino.dcMotorDirection': 'turn [PORT] [DIRECTION]',
+    'smalrubotS1.studuino.dcMotorStop': 'stop [PORT] with [MODE]',
+    'smalrubotS1.studuino.servo': 'set [PORT] to [ANGLE] degrees',
+    'smalrubotS1.studuino.servoReserve': 'reserve [PORT] at [ANGLE] degrees',
+    'smalrubotS1.studuino.servoMoveReserved': 'move reserved servos',
+    'smalrubotS1.studuino.servoMoveReservedIn': 'move reserved servos in [SECS] seconds',
+    'smalrubotS1.studuino.led': 'turn [PORT] [STATE]',
+    'smalrubotS1.studuino.buzzerOn': 'play [PORT] at [PITCH] Hz',
+    'smalrubotS1.studuino.buzzerOff': 'stop [PORT]',
+    'smalrubotS1.studuino.lightSensor': '[PORT]',
+    'smalrubotS1.studuino.soundSensor': '[PORT]',
+    'smalrubotS1.studuino.irPhotoreflector': '[PORT]',
+    'smalrubotS1.studuino.temperatureSensor': '[PORT]',
+    'smalrubotS1.studuino.touchSensorPressed': '[PORT] pressed?',
+    'smalrubotS1.studuino.buttonPressed': '[PORT] pressed?',
+    'smalrubotS1.studuino.direction.normal': 'forward',
+    'smalrubotS1.studuino.direction.reverse': 'backward',
+    'smalrubotS1.studuino.stop.brake': 'brake',
+    'smalrubotS1.studuino.stop.coast': 'coast',
+    'smalrubotS1.studuino.led.on': 'on',
+    'smalrubotS1.studuino.led.off': 'off',
     'smalrubotS1.controlMotor': 'DC motor [MOTOR] [DIRECTION]',
     'smalrubotS1.controlMotorAndStopAfter': 'DC motor [MOTOR] [DIRECTION] for [SECS] seconds',
     'smalrubotS1.motorDirectionsMenu.normal': 'turn forward',
@@ -1257,6 +1462,8 @@ export default {
     'gui.smalruby3.extension.smalrubotS1Legacy.name': 'Smalrubot S1',
     'gui.smalruby3.extension.smalrubotS1Legacy.description':
         'The former name of ArtecRobo. Choosing it adds ArtecRobo.',
+    'gui.smalruby3.alerts.studuinoJapaneseUnavailable':
+        'You cannot use the Japanese mode with "Write and run". The Japanese mode was turned off: go on in the Code tab.',
     'gui.smalruby3.alerts.smalrubotS1Renamed':
         'Smalrubot S1 is now called "ArtecRobo". It works the same. From now on, please choose "ArtecRobo".',
     'gui.smalruby3.blockDisplayModal.title': 'Block Display Settings',
@@ -1377,8 +1584,10 @@ export default {
     'gui.bugReportConsent.pointLogin': 'You sign in with Google or Microsoft so we can tell you when it is fixed.',
     'gui.bugReportConsent.pointNoPersonalInfo':
         'Do not write personal information (name, address, etc.) in the description.',
+    'gui.bugReportConsent.pointPublished':
+        'A short summary of your description (without personal information) may be made public as a record of our development work.',
     'gui.bugReportConsent.guardianNote':
-        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers, and deleted after the bug is resolved.',
+        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers. The problem may be described in public development records without anything that identifies you. Reports are deleted 30 days after they are resolved, and attachments 180 days after they are sent.',
     'gui.bugReportConsent.privacyLink': 'Privacy Policy',
     'gui.bugReportConsent.cancel': 'Not now',
     'gui.bugReportConsent.accept': 'OK',
@@ -1607,7 +1816,7 @@ export default {
     'gui.connection.smalrubotS1Initial.connectDescription': 'Connect to a Studuino with firmware already written.',
     'gui.connection.smalrubotS1Initial.flashFirmware': 'Write firmware (for teachers)',
     'gui.connection.smalrubotS1Initial.flashFirmwareDescription':
-        'Only once for each new Studuino. Students do not need this.',
+        'For a new Studuino, and after writing a program in the Studuino mode.',
     'gui.connection.smalrubotS1Initial.practice': 'No ArtecRobo (Studuino)? Click here',
     'gui.connection.smalrubotS1Initial.practiceDescription':
         'Close this window and go on with the practice board shown at the upper right of the code area.',
@@ -1628,6 +1837,8 @@ export default {
     'gui.connection.smalrubotS1Error.title': 'Connection failed',
     'gui.connection.smalrubotS1Error.description':
         'Could not connect to Studuino. Make sure your device is plugged in and try again.',
+    'gui.connection.smalrubotS1Error.teacherHint':
+        'If it fails many times, tell your teacher and ask them to write the firmware.',
     'gui.connection.smalrubotS1Error.retryButton': 'Try again',
     'gui.connection.smalrubotS1.backButton': 'Back',
 
@@ -1711,9 +1922,9 @@ export default {
     'gui.lessonPracticePartner.nothingReceived': '(nothing yet)',
     'gui.lessonPracticePartner.missingVariable': '"{name}" is still empty. Click the Green Flag and enter it first.',
     'gui.lessonPracticePartner.open': 'Practice partner',
-    'gui.studuinoPracticeBoard.practiceTitle': 'Now: practice board',
+    'gui.studuinoPracticeBoard.practiceTitle': 'Practice board',
     'gui.studuinoPracticeBoard.practiceNote': 'No board is connected, so the blocks use this practice board.',
-    'gui.studuinoPracticeBoard.deviceTitle': 'Connected to the real board (Studuino)',
+    'gui.studuinoPracticeBoard.deviceTitle': 'Real board (Studuino)',
     'gui.studuinoPracticeBoard.deviceNote':
         'The blocks use the real board. Disconnect it to use the practice board again.',
     'gui.studuinoPracticeBoard.close': 'Fold the practice board',
@@ -1721,11 +1932,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'Studuino: real board',
     'gui.studuinoPracticeBoard.sensorsHeading': 'Sensors',
     'gui.studuinoPracticeBoard.outputsHeading': 'Parts that do work',
-    'gui.studuinoPracticeBoard.sensorA6': 'light sensor (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': 'infrared sensor (photoreflector) (A4)',
-    'gui.studuinoPracticeBoard.sensorA5': 'infrared sensor (photoreflector) (A5)',
-    'gui.studuinoPracticeBoard.sensorA7': 'sound sensor (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'touch sensor (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': 'light sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': 'infrared sensor (photoreflector) ({port})',
+    'gui.studuinoPracticeBoard.sensorSound': 'sound sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'touch sensor ({port})',
     'gui.studuinoPracticeBoard.touchPress': 'Press',
     'gui.studuinoPracticeBoard.touchPressed': 'pressed',
     'gui.studuinoPracticeBoard.touchReleased': 'not pressed',
@@ -1738,6 +1948,28 @@ export default {
     'gui.studuinoPracticeBoard.motorStop': 'stopped',
     'gui.studuinoPracticeBoard.servo': 'Servo motor ({port})',
     'gui.studuinoPracticeBoard.servoDegree': '{degree}°',
+    'gui.studuinoModePracticeBoard.title': 'Practice board',
+    'gui.studuinoModePracticeBoard.lead': 'Press the green flag to try it on this board.',
+    'gui.studuinoModePracticeBoard.footer': 'Write it to the Studuino to run it on the real board.',
+    'gui.studuinoModePracticeBoard.empty': 'Choose parts in the port settings to show them here.',
+    'gui.studuinoModePracticeBoard.sensorsHeading': 'Sensors',
+    'gui.studuinoModePracticeBoard.outputsHeading': 'Parts that do work',
+    'gui.studuinoModePracticeBoard.partWithPort': '{part} ({port})',
+    'gui.studuinoModePracticeBoard.press': 'Press',
+    'gui.studuinoModePracticeBoard.on': 'on',
+    'gui.studuinoModePracticeBoard.off': 'off',
+    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}%',
+    'gui.studuinoModePracticeBoard.motorStop': 'stopped',
+    'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
+    'gui.studuinoModePracticeBoard.servoReserved': '{degree}° (reserved {reserved}°)',
+    'gui.studuinoModePracticeBoard.buzzerOn': 'playing {pitch} Hz',
+    'gui.studuinoModePracticeBoard.buzzerOff': 'not playing',
+    'gui.studuinoRightColumn.hidden': '{name} and the stage are hidden.',
+    'gui.studuinoRightColumn.hiddenStage': 'The stage is hidden.',
+    'gui.studuinoRightColumn.showTargets': 'See the sprites and backdrops',
+    'gui.studuinoRightColumn.shown': 'The stage and the sprites are shown.',
+    'gui.studuinoRightColumn.backToBoard': 'Back to the practice board',
     'gui.lessonHint.ariaLabel': 'Hint',
     'gui.lessonHint.position': 'Hint {number} of {count}',
     'gui.lessonHint.prev': 'Back',
@@ -1750,8 +1982,8 @@ export default {
     'gui.lessonHint.checkAnswer': 'See the correct program',
     'gui.lessonHint.checkAnswerConfirm':
         'Replace your program with the correct program? The program you made will be deleted.',
-    'gui.lessonHint.checkAnswerYes': 'Yes',
-    'gui.lessonHint.checkAnswerNo': 'No',
+    'gui.lessonHint.checkAnswerReplace': 'Use the correct program',
+    'gui.lessonHint.checkAnswerCancel': 'Cancel',
     'gui.lessonHint.finish': 'Finish',
     'gui.lessonHint.dragLabel': 'Drag to move',
     'gui.lessonHint.insertCodeError': 'The program cannot be inserted yet. Do the earlier hints first.',
@@ -1764,6 +1996,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'This is the answer. Compare it with your program. Your program stays as it is.',
     'gui.menuBar.lessons': 'Lessons',
+    'gui.lessonsLibrary.categoryNav': 'Genres',
     'gui.lessonsLibrary.title': 'Choose a Lesson',
     'gui.lessonsLibrary.search': 'Search',
     'gui.lessonsLibrary.noMatch': 'No challenges match "{query}"',
@@ -1780,6 +2013,7 @@ export default {
     'gui.lessonsLibrary.done': 'Done',
     'gui.lessonsLibrary.next': 'Next!',
     'gui.lessonsLibrary.recommended': 'Recommended',
+    'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',
     'gui.classroom.studentStatus.lessonProgress': 'Progress',
     'gui.classroom.studentStatus.continueLesson': 'Continue the lesson',
@@ -1802,7 +2036,7 @@ export default {
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
     'gui.extensionButton.dnclExtensionConfirm':
-        'While you write in the Japanese tab, extensions and some blocks are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
+        'While you write in the Japanese tab, the extensions other than the console and Smalruby Koshien, and some blocks, are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
     'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
@@ -2283,4 +2517,5 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.koshien': 'Smalruby Koshien',
 };

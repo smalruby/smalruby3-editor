@@ -14,6 +14,7 @@ import {
 } from '../../reducers/editor-tab.js';
 import { getLessonDnclModeAllowed } from '../../reducers/lesson-mode.js';
 import { setFullScreen } from '../../reducers/mode.js';
+import { isStuduinoMode } from '../../reducers/studuino-mode.js';
 import codeIcon from '../gui/icon--code.svg';
 import costumesIcon from '../gui/icon--costumes.svg';
 import japaneseIcon from '../gui/icon--japanese.svg';
@@ -55,7 +56,7 @@ const SPRITE_KEY = 'sprite';
  * @param {boolean} props.backpackOpen - バックパックパネルが開いているか (親管理)
  * @param {Function} props.onToggleBackpack - バックパックパネル開閉切替 (親管理)
  * @param {boolean} [props.japaneseTabAvailable] - 日本語タブを出すか（日本語の表示のときだけ）
- * @param {boolean} [props.japaneseTabLocked] - 日本語タブを押せなくするか（日本語を使わないレッスン）
+ * @param {boolean} [props.japaneseTabLocked] - 日本語タブを押せなくするか（日本語を使わないレッスン・Studuino モード）
  * @param {boolean} [props.submitReminderDue] - 「提出しよう」の吹き出しを出す時か (#1835)。
  *   スマホでは「提出する」が ☰ のドロワーの中にあるので、☰ に小さな点を出して知らせる
  * @returns {JSX.Element|null} portal で document.body 直下にレンダリング
@@ -315,7 +316,8 @@ const mapStateToProps = (state) => ({
     activeTabIndex: state.scratchGui.editorTab.activeTabIndex,
     submitReminderDue: !!state.scratchGui.classroom?.submitReminderVisible,
     japaneseTabAvailable: isJapaneseLocale(state.locales?.locale),
-    japaneseTabLocked: !getLessonDnclModeAllowed(state),
+    // 日本語を使わないレッスンと、Studuino モード（書きこんで動かす・#3084）では押せない
+    japaneseTabLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

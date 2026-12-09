@@ -26,6 +26,8 @@ worksheet.html  ←── 原本（ここを手で直す）
   ふりかえり枠が指導メモに入れ替わる（`body.teacher`）。
 - 印刷するときは A4 縦・余白なし・「背景のグラフィック」を ON。
 
+評価規準とルーブリックは `rubric.html`（シリーズの `rubric.pdf`）。
+
 ## 2. 直して確かめる
 
 1. `worksheet.html` を直す。

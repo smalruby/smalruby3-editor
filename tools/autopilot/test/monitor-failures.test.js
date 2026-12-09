@@ -29,7 +29,7 @@ test('logLinesNear: 失敗の時刻から 2 分遡り、5 秒あとまでの行�
 });
 
 test('failureEndpoint / failureClockJst: 口の名前と日本時間', () => {
-    assert.strictEqual(failureEndpoint('release-check/merge'), 'POST /release-check/merge');
+    assert.strictEqual(failureEndpoint('release-check/merge-check'), 'POST /release-check/merge-check');
     assert.strictEqual(failureClockJst('2026-12-04T15:05:09.000Z'), '2026-12-05 00:05:09 JST');
     assert.strictEqual(failureClockJst('bad'), 'bad');
 });
@@ -70,6 +70,11 @@ test('failureRequestText: daemon に届かなかった失敗・ログの行が�
     const local = localFailureEntry({ id: 'l', atMs: Date.parse(at(1)), action: 'tick', issue: null, error: 'Failed to fetch' });
     const t1 = failureRequestText(local, { labels: OP_LABELS });
     assert.ok(t1.includes('daemon に届かなかったもの'));
+    // ログの行が無いので、ログの前後を調べさせない。かわりに daemon が動いているかの確かめ方を入れる（#3030）
+    assert.ok(!t1.includes('tmp/autopilot-daemon.log'), 'ログを調べる行を入れない');
+    assert.ok(t1.includes('モニターと同じポート（既定 8787）で `GET /status.json` が返るか'));
+    assert.ok(t1.includes('autopilot-daemon.pid'));
+    assert.ok(t1.includes('`tools/autopilot/src/daemon.js` の POST /tick の口'));
     assert.ok(!t1.includes('- Issue:'));
     assert.ok(!t1.includes('- 応答:'));
     const t2 = failureRequestText({ id: 'f', at: at(1), action: 'unknown-op', issue: 3, status: 400, error: '' }, {});
@@ -77,6 +82,9 @@ test('failureRequestText: daemon に届かなかった失敗・ログの行が�
     assert.ok(t2.includes('- Issue: #3\n'));
     assert.ok(t2.includes('（エラーの文はありません）'));
     assert.ok(t2.includes('同じ時刻の前後の行は残っていませんでした'));
+    // daemon に届いた失敗は、これまでどおりログの前後を調べるところに入れる
+    assert.ok(t2.includes('`tmp/autopilot-daemon.log` の同じ時刻の前後'));
+    assert.ok(!t2.includes('/status.json'));
 });
 
 test('failureRequestText: 長いログでも上限で切る（埋め込むので上限は直書き。定数と同じ値）', () => {
@@ -113,4 +121,21 @@ test('MONITOR_HTML: 失敗の一覧の部品を埋め込み、札・引き出し
     // 一覧に載らない失敗（入力の不足）には付けない
     assert.ok(MONITOR_HTML.includes("'保存するものがありません', true, { list: false });"));
     assert.ok(MONITOR_HTML.includes("openDrawer('fail')"));
+});
+
+test('トーストは left: 50% で置かず、狭い幅では画面の幅に合わせて広げ、ボタンを下の行に回せる（#3031）', () => {
+    // left: 50% で置くと、使える幅が画面の半分になる。置き場を左右に広げ、空いたところは下の画面を押せるようにする
+    const box = MONITOR_HTML.match(/#toasts \{ position: fixed;([^}]*)\}/);
+    assert.ok(box, '既定の #toasts の決まりがある');
+    assert.doesNotMatch(box[1], /left: 50%/);
+    assert.match(box[1], /left: 16px; right: 16px;/);
+    assert.match(box[1], /align-items: center/, '短いトーストは下の中央のまま');
+    assert.match(box[1], /pointer-events: none/);
+    // 幅の上限は画面の半分か 560px の大きいほう。1120px 以上は left: 50% のときと同じ幅
+    assert.match(MONITOR_HTML, /\.toast \{[^}]*max-width: min\(100%, max\(50vw, 560px\)\); pointer-events: auto;/);
+    const m = MONITOR_HTML.match(/@media \(max-width: 599px\) \{ #toasts \{([^}]*)\}([\s\S]*?)\} \}/);
+    assert.ok(m, '狭い幅の #toasts の決まりがある');
+    assert.match(m[1], /left: 8px; right: 8px;/);
+    assert.match(m[2], /\.toast \{[^}]*flex-wrap: wrap/, '文とボタンが並ばなければ折り返す');
+    assert.match(m[2], /\.toast > span \{[^}]*flex: 1 1/, '文が先に幅を取る');
 });

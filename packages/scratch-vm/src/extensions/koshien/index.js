@@ -97,6 +97,15 @@ const KoshienObjectName = {
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
 
 /**
+ * Runtime event that starts the game over as the green flag does. The
+ * Japanese tab makes the blocks again from its text after the green flag has
+ * started the connect-game hat, which retires that thread; it emits this
+ * event to start a fresh game with the new blocks.
+ * @type {string}
+ */
+const RESTART_GAME_EVENT = 'KOSHIEN_RESTART_GAME';
+
+/**
  * Rival strategies the mock game accepts (see mock-rival.js).
  * @type {Array<string>}
  */
@@ -914,6 +923,7 @@ class KoshienBlocks {
         this._handleProjectStart = this._handleProjectStart.bind(this);
         if (this.runtime && typeof this.runtime.on === 'function') {
             this.runtime.on('PROJECT_START', this._handleProjectStart);
+            this.runtime.on(RESTART_GAME_EVENT, this._handleProjectStart);
             this.runtime.on('PROJECT_STOP_ALL', this._resetMockWorld);
         }
     }

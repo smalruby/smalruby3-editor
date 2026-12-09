@@ -253,3 +253,30 @@ test('humanAction: EPIC の子が答えたのに 🙋 が付いたままなら�
     assert.deepEqual([r.epicPhase, r.kind, r.act, r.targets], ['consult', 'go', 'delegate', [2457]]);
     assert.match(r.state, /#2457: 答えたあと 🙋 が付いたまま/);
 });
+
+test('project.getHitlUnlabels: Issue と PR の「🙋 を外した」を 1 回の GraphQL で読む (#2725)', async () => {
+    const project = require('../src/project');
+    const calls = [];
+    const unlabeled = (at, typename, login) => ({ __typename: 'UnlabeledEvent', createdAt: at, label: { name: HITL_LABEL }, actor: { __typename: typename, login } });
+    const gh = async (args, opts) => {
+        calls.push(opts.caller);
+        const q = args.find((a) => a.startsWith('query='));
+        assert.match(q, /i: issue\(number:7\)/);
+        assert.match(q, /p: pullRequest\(number:70\)/);
+        assert.match(q, /UNLABELED_EVENT/);
+        return JSON.stringify({ data: { repository: {
+            i: { timelineItems: { nodes: [unlabeled('2026-12-01T10:00:00Z', 'User', 'u')] } },
+            p: { timelineItems: { nodes: [unlabeled('2026-12-01T10:01:00Z', 'Bot', 'smalruby3-editor-bot')] } },
+        } } });
+    };
+    let asked = null;
+    const out = await project.getHitlUnlabels('o/r', { issue: 7, pr: 70 }, 't', {
+        gh, resolvePermissions: async (repo, users) => { asked = users.filter(Boolean).map((u) => u.login); return PERMS; },
+    });
+    assert.deepEqual(calls, ['getHitlUnlabels']);
+    assert.deepEqual(asked, ['u']);
+    assert.deepEqual(out.issue, [{ at: Date.parse('2026-12-01T10:00:00Z'), human: true }]);
+    assert.deepEqual(out.pr, [{ at: Date.parse('2026-12-01T10:01:00Z'), human: false }]);
+    assert.deepEqual(await project.getHitlUnlabels('o/r', { issue: 7, pr: null }, 't', { gh }), { issue: [], pr: [] });
+    assert.equal(calls.length, 1);
+});
