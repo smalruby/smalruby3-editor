@@ -557,7 +557,16 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
 2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
-4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを 1 回書いて人間に任せる。
+4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
+   コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
+   topic にマージします」、競合したときは「競合を解いてください」。
+5. 人間に渡したあとも、取り込む PR が open のあいだは追跡を消さず（`state.topicSyncs` の `handedOff`）、毎 tick
+   PR 1 本ぶんだけ読んで見続ける。人間が直して CI が通り `MERGEABLE` になったら、3. と同じく daemon が topic にマージする。
+   人間が自分でマージ・クローズしたら追跡をやめる。
+6. コメントは同じ取り込む PR・同じ理由で 1 回だけ（`shouldPostTopicSyncHandoff`）。理由が変わった（CI を直したら
+   競合した など）ときだけもう 1 回書く。コメントには目印 `<!-- autopilot-topic-sync-handoff pr=<N> cause=<ci|conflict> -->`
+   （`topicSyncHandoffMarker`）を付け、再起動で追跡を失っても、Bot の目印があれば書き直さない（`hasTopicSyncHandoffComment`。
+   EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
 
 read は、子を topic にマージしたときに読む `getEpicPrFacts`（もとからある 1 回）に相乗りし、追加は取り込み中の
 PR の数だけ（`getPrMergeFacts`）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら

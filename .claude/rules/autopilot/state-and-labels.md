@@ -135,6 +135,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-fix-reset round=N -->`（`FIX_RESET_MARKER`・`epic-flow.js`） | 人間が 🙋 を外した topic 宛ての PR の、Must の直しの回数の数え直し（#2721）。**書くのは daemon だけ** | `fixResetPlan` — いまの round で印があれば書かない。両方の面を外した解除は、直しが尽きたときに timeline から `fixResetRoundFromUnlabels`（印より後の人間の解除だけ・#2725）。数えるのは `roundSinceReset` |
 | `<!-- autopilot-review-findings round=N -->`（`reviewFindingsMarker`） | review フェーズの全指摘のまとめコメント（`M1` / `Q1` / `FYI1` 連番・#1248） | `findReviewFindingsComment` — 同じ round が既にあれば **PATCH**（二重投稿しない）。新 round は `nextReviewFindingsRound`、連番の継続は `nextReviewFindingNumbers` |
 | `<!-- autopilot-protected-diff -->` | implement が workflow のファイル（Bot 権限外パス）を変えたいときに、push せずに Issue へ書く差分（#2902）。**書くのは worker**、機械は読まない | プロンプト（`autopilot-implement.md` の 3.5）が書く前に同じマーカー・同じ中身のコメントを探す |
+| `<!-- autopilot-topic-sync-handoff pr=N cause=C -->`（`topicSyncHandoffMarker`・`epic-pr.js`） | develop を topic に取り込む PR を人間に渡したときの EPIC へのコメント（#3306）。**書くのは daemon だけ**（`applyEpicTopicSync`） | `shouldPostTopicSyncHandoff`（メモリの `handedOff` と理由）→ 無ければ `hasTopicSyncHandoffComment`（Bot の同じ目印があれば書かない） |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、

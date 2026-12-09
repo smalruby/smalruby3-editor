@@ -153,19 +153,98 @@ test('applyEpicTopicSync: EPIC の worker が動いているあいだは取り�
     assert.equal(started.length, 1);
 });
 
-test('applyEpicTopicSync: 取り込む PR の CI が落ちたら EPIC に 1 回だけ書いて人間に渡す', async () => {
+const BOT = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+const failing = { state: 'OPEN', mergeable: 'MERGEABLE', statusCheckRollup: [{ ...ok('lint'), conclusion: 'FAILURE' }] };
+
+test('topicSyncPlan: hitl に理由の種類（ci / conflict）を付ける', () => {
+    assert.equal(ep.topicSyncPlan({ syncPr: failing }).cause, 'ci');
+    assert.equal(ep.topicSyncPlan({ syncPr: { ...failing, mergeable: 'CONFLICTING' } }).cause, 'conflict');
+});
+
+test('applyEpicTopicSync: 取り込む PR の CI が落ちたら EPIC に 1 回だけ書いて人間に渡し、直って CI が通ったらマージする（#3306）', async () => {
     const state = { running: new Map(), topicSyncs: { 2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 } } };
     const posts = [];
+    const merged = [];
+    let lists = 0;
+    let facts = failing;
     const deps = {
         token: 'b', readToken: 'r',
-        getPrMergeFacts: async () => ({ state: 'OPEN', mergeable: 'MERGEABLE', statusCheckRollup: [{ ...ok('lint'), conclusion: 'FAILURE' }] }),
+        getPrMergeFacts: async () => facts,
+        listIssueComments: async () => { lists += 1; return []; },
         postIssueComment: async (repo, n, body) => posts.push({ n, body }),
+        mergePr: async (repo, pr) => merged.push(pr),
     };
     await em.applyEpicTopicSync([], cfg, state, quiet, deps);
     await em.applyEpicTopicSync([], cfg, state, quiet, deps);
     assert.equal(posts.length, 1);
+    assert.equal(lists, 1);
     assert.equal(posts[0].n, 2438);
     assert.match(posts[0].body, /🙋/);
+    assert.match(posts[0].body, /落ちたテストを直してください。CI が通れば daemon が/);
+    assert.doesNotMatch(posts[0].body, /競合を解いてください/);
+    assert.ok(posts[0].body.includes(ep.topicSyncHandoffMarker(2484, 'ci')));
+    // 人間に渡したあとも追跡を残す
+    assert.deepEqual(state.topicSyncs[2438], { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484, handedOff: true, hitlCause: 'ci' });
+    // 人間が直して push → CI 待ち（印は残る）→ 通ったらマージ
+    facts = { state: 'OPEN', mergeable: 'MERGEABLE', statusCheckRollup: [{ name: 'lint', status: 'IN_PROGRESS' }] };
+    assert.deepEqual((await em.applyEpicTopicSync([], cfg, state, quiet, deps)).map((d) => d.action), ['wait']);
+    assert.equal(state.topicSyncs[2438].handedOff, true);
+    // 子を topic にマージした tick で同じ EPIC が対象として来ても、人間に渡した印は消えない
+    facts = failing;
+    await em.applyEpicTopicSync([{ epic: 2438, topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 }], cfg, state, quiet, deps);
+    assert.equal(posts.length, 1);
+    facts = { state: 'OPEN', mergeable: 'MERGEABLE', statusCheckRollup: [ok('lint')] };
+    assert.deepEqual((await em.applyEpicTopicSync([], cfg, state, quiet, deps)).map((d) => d.action), ['merge']);
+    assert.deepEqual(merged, [2484]);
+    assert.deepEqual(state.topicSyncs, {});
+    assert.equal(posts.length, 1);
+});
+
+test('applyEpicTopicSync: 理由が変わったら（CI を直したら競合した）もう 1 回だけ書く', async () => {
+    const state = { running: new Map(), topicSyncs: { 2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 } } };
+    const posts = [];
+    let facts = failing;
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async () => facts,
+        listIssueComments: async () => [],
+        postIssueComment: async (repo, n, body) => posts.push(body),
+    };
+    await em.applyEpicTopicSync([], cfg, state, quiet, deps);
+    facts = { ...failing, mergeable: 'CONFLICTING' };
+    await em.applyEpicTopicSync([], cfg, state, quiet, deps);
+    await em.applyEpicTopicSync([], cfg, state, quiet, deps);
+    assert.equal(posts.length, 2);
+    assert.match(posts[1], /競合を解いてください/);
+    assert.equal(state.topicSyncs[2438].hitlCause, 'conflict');
+});
+
+test('applyEpicTopicSync: 再起動して追跡を失っても、Bot の目印があれば書き直さない', async () => {
+    const state = { running: new Map() };
+    const posts = [];
+    const marker = ep.topicSyncHandoffMarker(2484, 'ci');
+    let comments = [{ body: `${marker}\n🙋 ...`, user: BOT }];
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async () => failing,
+        listIssueComments: async () => comments,
+        postIssueComment: async (repo, n, body) => posts.push(body),
+    };
+    const target = { epic: 2438, topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 };
+    await em.applyEpicTopicSync([target], cfg, state, quiet, deps);
+    assert.equal(posts.length, 0);
+    assert.equal(state.topicSyncs[2438].handedOff, true);
+    // Bot でない人が書いた目印は信じない
+    comments = [{ body: marker, user: { login: 'someone', type: 'User' } }];
+    await em.applyEpicTopicSync([target], cfg, { running: new Map() }, quiet, deps);
+    assert.equal(posts.length, 1);
+});
+
+test('topicSyncHitlBody: 競合のときはこれまでの文', () => {
+    const t = { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 };
+    assert.match(em.topicSyncHitlBody(t, 'x', 'conflict'), /取り込む PR #2484 を見て、競合を解いてください。/);
+    // 取り込む PR を作れなかったとき（runTopicSync の失敗）は目印を付けない
+    assert.doesNotMatch(em.topicSyncHitlBody({ ...t, syncPr: null, topicPr: { number: 2479 } }, 'x'), /autopilot-topic-sync-handoff/);
 });
 
 test('applyEpicTopicSync: mergeable が計算中なら次の tick で topic → develop の PR だけ読み直す', async () => {
