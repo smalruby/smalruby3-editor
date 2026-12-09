@@ -6390,7 +6390,6 @@ const R2_TIMES_TURN = (times, steps, degrees) => r2Code(polygonRepeat(times, ste
 // 角の数を変数 `$n` にした正多角形（turn は回る角度の式）
 const r2Variable = (n, steps, turn = '360 / $n') =>
     r2Code(`$n = ${n}\n$n.times do\n  move(${steps})\n  turn_left(${turn})\nend\n`);
-const r2RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
 // 白紙から書く段の命令一覧（ペン・くり返す・歩動かす・回す）
 const R2_WRITE_BLOCKS = {
     ...POLYGON_EVENT,
@@ -6415,7 +6414,7 @@ const ruby2Lesson1 = defineLesson({
             steps: withTitles('ruby2-l1-read', [
                 { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L1_CODE, ruby: R2_L1_CODE },
                 // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(1) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
                 // 読めたら、動かして確かめる（判定には入れない）
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -6432,11 +6431,11 @@ const ruby2Lesson1 = defineLesson({
             steps: withTitles('ruby2-l1-edit-hexagon', [
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
-                    focus: r2RubyLine(4),
+                    focus: r1RubyLine(4),
                     blocks: R2_TIMES_TURN(6, 100, 60),
                     ruby: R2_TIMES_TURN(6, 100, 60),
                 },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(6) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l1-edit-hexagon', 2),
@@ -6455,7 +6454,7 @@ const ruby2Lesson1 = defineLesson({
             steps: withTitles('ruby2-l1-edit-size', [
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
-                    focus: r2RubyLine(5),
+                    focus: r1RubyLine(5),
                     blocks: R2_TIMES_TURN(4, 50, 90),
                     ruby: R2_TIMES_TURN(4, 50, 90),
                 },
@@ -6513,7 +6512,7 @@ const ruby2Lesson2 = defineLesson({
             partQuiz: r1LineQuiz('ruby2-l2-read', [2, 4, 6]),
             steps: withTitles('ruby2-l2-read', [
                 { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L2_CODE, ruby: R2_L2_CODE },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(1) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l2-read', 1),
@@ -6529,11 +6528,11 @@ const ruby2Lesson2 = defineLesson({
             steps: withTitles('ruby2-l2-edit-octagon', [
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
-                    focus: r2RubyLine(4),
+                    focus: r1RubyLine(4),
                     blocks: R2_TIMES_TURN(8, 60, '360 / 8'),
                     ruby: R2_TIMES_TURN(8, 60, '360 / 8'),
                 },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(6) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l2-edit-octagon', 2),
@@ -6552,11 +6551,11 @@ const ruby2Lesson2 = defineLesson({
             steps: withTitles('ruby2-l2-edit-circle', [
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
-                    focus: r2RubyLine(4),
+                    focus: r1RubyLine(4),
                     blocks: R2_TIMES_TURN(36, 10, '360 / 36'),
                     ruby: R2_TIMES_TURN(36, 10, '360 / 36'),
                 },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(5) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l2-edit-circle', 2),
@@ -6608,7 +6607,7 @@ const ruby2Lesson3 = defineLesson({
             partQuiz: r1LineQuiz('ruby2-l3-read', [4, 5, 7]),
             steps: withTitles('ruby2-l3-read', [
                 { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L3_CODE, ruby: R2_L3_CODE },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(1) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l3-read', 1),
@@ -6624,7 +6623,7 @@ const ruby2Lesson3 = defineLesson({
             steps: withTitles('ruby2-l3-edit-n', [
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
-                    focus: r2RubyLine(4),
+                    focus: r1RubyLine(4),
                     blocks: r2Variable(8, 60),
                     ruby: r2Variable(8, 60),
                 },
@@ -6653,8 +6652,8 @@ const ruby2Lesson3 = defineLesson({
             task: challengeMessage('ruby2-l3-edit-star', 'task'),
             setup: { code: R2_L3_CODE },
             steps: withTitles('ruby2-l3-edit-star', [
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(4), blocks: R2_L3_STAR, ruby: R2_L3_STAR },
-                { target: HINT_TARGETS.RUBY_EDITOR, focus: r2RubyLine(7) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(4), blocks: R2_L3_STAR, ruby: R2_L3_STAR },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(7) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l3-edit-star', 2),

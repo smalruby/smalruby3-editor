@@ -32,7 +32,7 @@ export const ja = {
     [`${C}ruby2-l1-edit-hexagon.step2`]: 'turn_left(90)の 90 を 60 に書きかえよう。',
     [`${C}ruby2-l1-edit-hexagon.step3`]: '緑の旗を押して、正六角形がかけたか見よう。',
     [`${C}ruby2-l1-edit-hexagon.debug1`]: '6 回で 1 周するには、60 度ずつ回るよ（6 × 60 = 360）。',
-    [`${C}ruby2-l1-edit-hexagon.debug2`]: '数を書きかえたのが 2 か所とも、か見よう。',
+    [`${C}ruby2-l1-edit-hexagon.debug2`]: '2 か所とも書きかえたか見よう。',
 
     [`${C}ruby2-l1-edit-size.name`]: '大きさを変えよう',
     [`${C}ruby2-l1-edit-size.task`]:
@@ -164,7 +164,7 @@ export const jaHira = {
     [`${C}ruby2-l1-edit-hexagon.step2`]: 'turn_left(90) の 90 を 60 に かきかえよう。',
     [`${C}ruby2-l1-edit-hexagon.step3`]: 'みどりのはたを おして、せいろっかくけいが かけたか みよう。',
     [`${C}ruby2-l1-edit-hexagon.debug1`]: '6 かいで 1 しゅう するには、60 どずつ まわるよ（6 × 60 = 360）。',
-    [`${C}ruby2-l1-edit-hexagon.debug2`]: 'かずを かきかえたのが 2 かしょとも、か みよう。',
+    [`${C}ruby2-l1-edit-hexagon.debug2`]: '2 かしょとも かきかえたか みよう。',
 
     [`${C}ruby2-l1-edit-size.name`]: 'おおきさを かえよう',
     [`${C}ruby2-l1-edit-size.task`]:
@@ -278,7 +278,7 @@ export const jaHira = {
 export const en = {
     'gui.lessons.course.seitakakkei-wo-kakou-ruby.name': 'Draw Regular Polygons (Ruby)',
     'gui.lessons.course.seitakakkei-wo-kakou-ruby.description':
-        'Read in Ruby the program that draws regular polygons with the pen, change its numbers to change the shape, and write it yourself. Turn 360 ÷ the corners, and put the corners in a variable.',
+        'Read in Ruby the program that draws regular polygons with the pen, change its numbers to change the shape, and write it yourself. Calculate the turn as 360 ÷ the number of corners, and put the number of corners in a variable.',
 
     'gui.lessons.lesson.ruby2-l1.name': 'Draw Regular Polygons with a Repeat',
 
@@ -347,7 +347,7 @@ export const en = {
     [`${C}ruby2-l2-edit-octagon.debug1`]: 'There are 2 places to change the 6.',
     [`${C}ruby2-l2-edit-octagon.debug2`]: 'Do not change the 360 (one turn is 360 degrees).',
 
-    [`${C}ruby2-l2-edit-circle.name`]: 'Come Near a Circle',
+    [`${C}ruby2-l2-edit-circle.name`]: 'Get Close to a Circle',
     [`${C}ruby2-l2-edit-circle.task`]:
         'Make the number of corners 36 (36.times and 360 / 36), change move(60) to move(10), and draw a shape near a circle with the green flag',
     [`${C}ruby2-l2-edit-circle.step1`]: 'Change the 6 of "6.times do" and the 6 of 360 / 6 to 36.',
