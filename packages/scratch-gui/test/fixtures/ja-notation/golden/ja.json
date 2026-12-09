@@ -7529,7 +7529,7 @@
     "blocks": "procedures_definition(custom_block: shadow procedures_prototype)\nsmalrubyConsole_print(TEXT: \"こんにちは\")\n\nprocedures_call",
     "shown": {
       "ruby": "def あいさつ\n  console.puts(\"こんにちは\")\nend\n\nあいさつ",
-      "ja": "関数 あいさつ():\n    表示する(\"こんにちは\")\n\nあいさつ",
+      "ja": "関数 あいさつ():\n    表示する(\"こんにちは\")\n\nあいさつ()",
       "errors": []
     }
   },
@@ -7546,7 +7546,7 @@
     "blocks": "procedures_definition(custom_block: shadow procedures_prototype)\nsmalrubyConsole_print(TEXT: \"hi\")\n\nprocedures_call",
     "shown": {
       "ruby": "def greet\n  console.puts(\"hi\")\nend\n\ngreet",
-      "ja": "関数 greet():\n    表示する(\"hi\")\n\ngreet",
+      "ja": "関数 greet():\n    表示する(\"hi\")\n\ngreet()",
       "errors": []
     }
   },

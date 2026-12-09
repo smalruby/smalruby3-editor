@@ -19,7 +19,7 @@
 
 2. スナップショットを検索する（運用者、下記「復元スクリプト」）
    ├─ 見つかった → dry-run でプラン確認 → --apply で復元 → 3 へ
-   └─ 見つからない → ARCHIVE_RETENTION_DAYS（365日）超過。復元不可能。
+   └─ 見つからない → ARCHIVE_RETENTION_DAYS（455日）超過。復元不可能。
         その旨を丁寧に回答する（提出物のダウンロード習慣と期限アラートを案内）
 
 3. 復元後の確認と連絡
@@ -36,10 +36,10 @@ cd infra/smalruby-classroom
 # ステージを .env symlink で選択（deploy と同じ流儀。コマンドラインで env 上書きしない）
 ls -la .env            # -> .env.stg または .env.prod
 
-# AWS クレデンシャル（コンテナ内 SSO）
-aws sso login --sso-session smalruby --use-device-code   # 失効時のみ
-export AWS_PROFILE=smalruby
-eval "$(aws configure export-credentials --profile smalruby --format env)"
+# AWS クレデンシャル（ホストで SSO。本番のデータはホストで扱い、コンテナでは AWS にログインしない）
+aws sso login --sso-session admin --use-device-code   # 失効時のみ
+export AWS_PROFILE=admin
+eval "$(aws configure export-credentials --profile admin --format env)"
 ```
 
 ## 復元スクリプト `bin/restore-classroom.ts`
@@ -151,6 +151,24 @@ npx ts-node bin/backfill-coteacher-index.ts --apply
 - 索引行は資源の `ttl` を写すので、資源と一緒に自然消滅する
 - email は保存時と同じ正規化（trim + 小文字）でキーにする。**手で書き換えた項目**が正規化されて
   いないと索引に載らない（一覧に出ない）ので、その場合は項目側を直してから再実行する
+
+## 保存期限を延ばす `bin/extend-classroom-ttl.ts`
+
+`CLASSROOM_TTL_DAYS` を長くしたとき、すでにある課題は古い期限のままになる。このスクリプトで、
+まだ消えていない課題を「作った日 + 日数」（既定 365）まで延ばす。課題にぶら下がる席・提出・
+レッスンの進み・共同の先生の索引も、課題と同じ期限まで延ばす。
+
+- 延ばすだけ。縮めない・期限が過ぎたものは戻さない・退室させた席（短い期限の印）は延ばさない。
+- 書くときも「いまの期限が新しい値より短いとき」の条件を付けるので、その間に Lambda が書いた値を縮めない。
+- 何度流してもよい。2 回目の dry-run で件数が 0 になれば済んでいる。
+- Lambda を新しい日数で出す前に流したときは、出したあとにもう一度流す（その間に、席の更新や新しい提出が古い日数の期限を書くため）。
+- 出すのは件数だけ（名前・参加コードを出さない）。
+
+```bash
+npx ts-node bin/extend-classroom-ttl.ts            # dry-run（既定）。延ばす件数を表ごとに出す
+npx ts-node bin/extend-classroom-ttl.ts --apply    # 書く
+npx ts-node bin/extend-classroom-ttl.ts --days 400 # 日数を変える
+```
 
 ## よくあるケース
 

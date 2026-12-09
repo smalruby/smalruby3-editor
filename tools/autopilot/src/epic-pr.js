@@ -381,22 +381,21 @@ function renderTopicSyncBody({ epic, topic, base = 'develop', topicPr = null, su
  * - 取り込む PR が open: CI 通過・競合なしなら merge、CI 失敗・競合は hitl、それ以外は wait
  * - 取り込む PR が無い: topic → develop の PR が競合していれば resolve（ブランチを作って merge で解く）、
  *   mergeable を計算中なら wait、競合していなければ none
- * @param {{topicPr:(object|null), syncPr:(object|null), nowMs?:number}} p
+ * @param {{topicPr:(object|null), syncPr:(object|null)}} p
  *   topicPr は `{number, mergeable}`、syncPr は `gh pr view --json state,isDraft,mergeable,statusCheckRollup,updatedAt`
  * @returns {{action:'none'|'wait'|'resolve'|'merge'|'hitl', reason:string}}
  */
-function topicSyncPlan({ topicPr, syncPr, nowMs = null, graceMs = 10 * 60 * 1000 } = {}) {
+function topicSyncPlan({ topicPr, syncPr } = {}) {
     if (syncPr && (!syncPr.state || syncPr.state === 'OPEN')) {
         if (syncPr.mergeable === 'CONFLICTING') return { action: 'hitl', reason: '取り込む PR がまた競合しています' };
         if (syncPr.mergeable !== 'MERGEABLE') return { action: 'wait', reason: `mergeable を計算中（${syncPr.mergeable || '不明'}）` };
         const ci = ciStateFromRollup(syncPr.statusCheckRollup);
         if (ci === 'failure') return { action: 'hitl', reason: '取り込む PR の CI が落ちています' };
         if (ci === 'pending') return { action: 'wait', reason: 'CI の結果待ち' };
-        if (ci === 'none') {
-            const updated = Date.parse(syncPr.updatedAt || '') || 0;
-            if (nowMs == null || nowMs - updated < graceMs) return { action: 'wait', reason: 'CI のチェックがまだ登録されていません' };
-        }
-        return { action: 'merge', reason: ci === 'none' ? 'CI のチェックなし' : 'CI 通過' };
+        // develop を取り込む PR は packages なども変える。チェックが 0 件なのは Actions が起動していないときなので、
+        // CI を 1 度も走らせずにマージしないよう待つ（#2838）
+        if (ci === 'none') return { action: 'wait', reason: 'CI がまだ起動していません' };
+        return { action: 'merge', reason: 'CI 通過' };
     }
     if (!topicPr) return { action: 'none', reason: 'topic → develop の PR がありません' };
     if (topicPr.mergeable === 'CONFLICTING') return { action: 'resolve', reason: 'topic → develop の PR が競合しています' };

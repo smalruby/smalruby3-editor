@@ -62,7 +62,7 @@ const SmalrubotS1InitialStep = (props) => (
                     </button>
                 )}
             </div>
-            {/* ファームウェアの書き込みは先生が教材を準備するときに Studuino 1 台につき 1 回だけ。生徒用と同列にしない */}
+            {/* ファームウェアの書き込みは、先生が新しい Studuino を準備するときと、Studuino モードで書きこんだあと（設計の M7）。生徒用と同列にしない */}
             <div className={initialStyles.teacherRow} data-testid="smalrubot-s1-initial-teacher">
                 <button
                     className={initialStyles.teacherLink}
@@ -77,7 +77,7 @@ const SmalrubotS1InitialStep = (props) => (
                 </button>
                 <span className={initialStyles.teacherNote}>
                     <FormattedMessage
-                        defaultMessage="Only once for each new Studuino. Students do not need this."
+                        defaultMessage="For a new Studuino, and after writing a program in the Studuino mode."
                         description="Description for the flash firmware option"
                         id="gui.connection.smalrubotS1Initial.flashFirmwareDescription"
                     />

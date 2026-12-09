@@ -8,6 +8,7 @@ smalruby3-editor/
 │   ├── lib/classroom-stack.ts         ← CDK スタック定義
 │   ├── lambda/handler.ts              ← Lambda ハンドラー (全 API ロジック)
 │   ├── lambda/anthropic-client.ts     ← AI 評価の Claude client (WIF。relay と同じ内容)
+│   ├── lambda/standard-source-lib.ts  ← 作るもとにした標準課題 (standardSource) の検証
 │   ├── lambda/tests/
 │   │   └── handler.integration.test.ts ← 結合テスト
 │   ├── .env.stg / .env.prod           ← ステージ別環境変数
@@ -46,6 +47,8 @@ smalruby3-editor/
 │   │   │   │   ├── lesson-scoring-field.jsx ← 「詳しい設定」の中のレッスンの点（満点・必須の点）
 │   │   │   │   ├── lesson-number-input.jsx ← レッスン欄の数の欄（打っている途中は直さず、欄を出る・Enter で確定）
 │   │   │   │   ├── board-menu.jsx ← 小さなドロップダウン（［＋ 作成 ▾］・⋮・課題詳細の ⋮ で共用）
+│   │   │   │   ├── use-dismiss-menu.js ← ドロップダウンを外のクリックで閉じる（hook。Esc は扱わない＝クラス管理ごと隠す。アバター・お知らせの ⋮ でも共用）
+│   │   │   │   ├── use-reveal-on-expand.js ← 開け閉めする部品を人が開いたら、見出しをスクロールする枠の上へ寄せる（hook。ui-ux.md の「共通: 開け閉めする部品」）
 │   │   │   │   ├── mesh-group-limit-field.jsx ← 「メッシュのグループの人数」の選択（作成画面と課題エディタで共用・#1257）
 │   │   │   │   ├── teacher-group-manage.jsx ← 組（グループ）管理
 │   │   │   │   ├── teacher-evaluation.jsx ← 採点（点だけの採点簿の表・手順 1〜4・書き出しメニュー）
@@ -62,6 +65,7 @@ smalruby3-editor/
 │   │   │   ├── carousel/              ← カルーセル（ログイン画面の紹介。デザインシステムの carousel.md）
 │   │   │   ├── classroom-teacher-modal/ ← 先生用フルスクリーンモーダル
 │   │   │   │   ├── classroom-teacher-modal.jsx ← メイン（ダッシュボード/詳細/作成等）
+│   │   │   │   ├── use-escape-to-hide.js ← Esc でクラス管理を隠す唯一の受け口（window のキャプチャの段）#3220
 │   │   │   │   ├── classroom-teacher-modal.css
 │   │   │   │   ├── teacher-login-phase.jsx ← ログイン画面（カルーセル付き）
 │   │   │   │   ├── teacher-google-courses-phase.jsx ← GC コースインポート
@@ -100,6 +104,9 @@ smalruby3-editor/
 │   │   │   ├── classroom-api.js       ← API クライアント (リトライ付き)
 │   │   │   ├── classroom-presence.js  ← 着席判定のしきい値（唯一の定義）
 │   │   │   ├── classroom-teacher-session.js ← 先生ログインの永続化（provider + 最後の課題のみ、トークン非保存）・メニュー出し分け（純粋）#1199
+│   │   │   ├── classroom-teacher-escape.js ← クラス管理の Esc の判定と、隠す前のフォーカスの覚え・探し直し（純粋）#3220
+│   │   │   ├── ime-composing.js       ← 日本語の変換中のキーかの判定 `isImeComposing`（唯一の定義）
+│   │   │   ├── kept-state.js          ← 隠しても残すフォームの値（`useKeptState`・container が持つ下書きの置き場 `useDraftStore`）。共有のフォームが使う
 │   │   │   ├── classroom-teacher-reauth.js ← 先生ログインの有効期限切れ（401 判定・クリックからの再認証、純粋）#1250
 │   │   │   ├── classroom-assignment-utils.js ← 課題エディタの純粋ヘルパー
 │   │   │   ├── classroom-assignment-text.js ← 課題のページの文の書式の解析（純粋。保存する文は変えない）
@@ -173,6 +180,7 @@ CDK スタック定義。以下のリソースを作成:
 | `handleJoinClassroom()` | 課題に参加 |
 | `handleVerifySession()` | セッション検証 |
 | `handleCreateSubmission()` | 提出 (Presigned URL 生成) |
+| `handleCompleteSubmission()` | 提出の確定 (S3 の作品を確かめて submitted に。前の提出を消す) |
 | `handleListSubmissions()` | 提出一覧 |
 | `handleUpdateSubmission()` | 提出更新 (返却・コメント) |
 | `handleSetAssignment()` | 課題コンテンツ設定 (ページ + スターター、Presigned URL 生成) |
@@ -248,7 +256,7 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `use-teacher-classrooms.js` | 課題 CRUD、メンバー管理、30秒ごとの自動リフレッシュ |
 | `use-teacher-submissions.js` | 提出一覧、返却、コメント、全作品一括ダウンロード |
 | `use-google-classroom.js` | Google Classroom コース取得・インポート |
-| `use-student-submit.js` | 生徒の提出フロー (サムネイル/スクリーンショット生成 + S3 アップロード) |
+| `use-student-submit.js` | 生徒の提出フロー (サムネイル/スクリーンショット生成 + S3 アップロード + アップロード後の確定) |
 
 ### `packages/scratch-gui/src/components/classroom-modal/classroom-modal.jsx`
 
@@ -275,7 +283,9 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 | `classroom-modal/class-ai-student-preview.jsx` | クラス設定フォームの右に出す「生徒の画面はこうなります」の見本（CSS だけで描く）。未保存の入力に合わせて、コード・Ruby 両方の「AI に相談」の顔と、顔のパネルの［ルビティーにまかせる］の有無を変える。幅 1100px 未満では出さない |
 | `classroom-modal/classroom-button.jsx` | `ClassroomButton`（`variant="primary" / "secondary" / "text" / "danger"`）。ボタンの見た目はここだけが持つ（Scratch の形・高さ 36px。[`../design-system/components/buttons.md`](../design-system/components/buttons.md) の「クラス管理のボタン」） |
 | `classroom-modal/classroom-tab.jsx` | `ClassroomTab`（下に線のタブ。選ばれたら主の色の文字と 3px の線）。並びは `styles.tabList` の `role="tablist"` で包み、右端のボタンは tablist の外の同じ行に置く（[`../design-system/components/tabs.md`](../design-system/components/tabs.md) の「クラス管理のタブ」） |
-| `classroom-modal/teacher-class-card.jsx` | クラス一覧のカード `ClassCard`（色の帯・要約・次の授業日・札、下に［採点］［⚙ 設定］⋮）と、⋮ の「アーカイブ」の確認 `ArchiveClassDialog` |
+| `classroom-modal/teacher-class-card.jsx` | クラス一覧のカード `ClassCard`（色の帯・要約・次の授業日・札、下に［採点］［⚙ 設定］⋮）と、⋮ の「アーカイブ」の確認 `ArchiveClassDialog`（`ClassroomConfirmDialog` を使う） |
+| `classroom-modal/classroom-confirm-dialog.jsx` | クラス管理の確認のダイアログ `ClassroomConfirmDialog`（問い・説明・［キャンセル］と決める方。決める方にフォーカス・［キャンセル］で閉じる・送っている間は `aria-busy`（Esc でも隠さない）・`confirmHref` で新しいタブに開くリンク）。使い分けは `docs/design-system/components/confirm.md` の「クラス管理の確認」 |
+| `classroom-modal/external-link-icon.jsx` | 外部リンクのアイコン `ExternalLinkIcon`（インラインの SVG・`currentColor`・読み上げ用の「（新しいタブで開きます）」）。新しいタブで開くリンクの文字の後ろに置く |
 | `classroom-modal/teacher-review-band.jsx` | クラス一覧の上の「確認が必要な課題」`TeacherReviewBand`。課題の一覧の各課題の `unreturnedCount` を読み、返却していない提出がある課題を最大 3 件出す（提出の一覧は問い合わせない） |
 | `lib/classroom-class-list-summary.js` | クラス一覧の要約の純粋関数: 授業日 `lessonDateKey`（UTC の ISO を利用者の時間帯の日付に直す）、次の授業日 `nextLessonFor`、「確認が必要な課題」`reviewItems`（`unreturnedCount` を読む。数がそろわなければ null）、ストリームの「いまの課題」`currentAssignmentFor`（授業日が今日、無ければいちばん近い授業日） |
 | `lib/classroom-class-color.js` | クラスの色（帯の色）を先生のクラスの一覧の作成日の順（取れなければ id のハッシュ）から選ぶ純粋関数 `classColorFor` / `classColorStyle` と色の一覧 `CLASS_COLORS`（[`ui-ux.md`](ui-ux.md) の「共通: クラスの色」） |
@@ -288,7 +298,8 @@ GOOGLE_ID_TOKEN=eyJ... docker compose run --rm -w /app/infra/smalruby-classroom 
 
 | ファイル | 責務 |
 |---------|------|
-| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信） |
+| `classroom-teacher-modal.jsx` | 先生モーダル本体（ダッシュボード、課題詳細、作成、課題配信）。隠すとき（Esc・「← エディタに戻る」）にフォーカスの場所とクラスのタブ（［ストリーム］［授業］）を覚え、「クラス管理に戻る」で戻す。画面は隠すとアンマウントされるので、どちらもコンテナ（`containers/classroom-teacher-modal.jsx`）の ref に置く |
+| `use-escape-to-hide.js` | Esc でクラス管理を隠す唯一の受け口（window のキャプチャの段で受けて止める。変換中・送っている間のダイアログでは隠さない）。メニュー・ダイアログの部品は Esc を扱わない（#3220） |
 | `teacher-login-phase.jsx` | ログイン画面（Google / Microsoft ボタン + カルーセル。カルーセルの部品は `src/components/carousel/carousel.jsx`、画像 `carousel-*.png` は `tools/playwright-verify/capture-classroom-login-carousel.mjs` が作る） |
 | `teacher-google-courses-phase.jsx` | Google Classroom コースインポート画面 |
 | `teacher-notifications.jsx` | お知らせセンター（🔔 + 未読バッジ + 一覧パネル、EPIC #1111） |

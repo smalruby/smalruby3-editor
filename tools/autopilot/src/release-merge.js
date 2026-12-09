@@ -1,11 +1,14 @@
 'use strict';
 /**
- * release-merge.js — リリース確認が全部 OK の EPIC を、モニターから develop へマージする判断（純粋関数・#2544）。
+ * release-merge.js — リリース確認が全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前の
+ * 確かめ（純粋関数・#2544・#3259）。
  *
- * 流れ: release-check が全部 OK の結果をトラッカーに書く（`<!-- autopilot-release-result round=N allOk=1 pr=P head=SHA -->`）
- * → 人間がモニターの「develop へマージする」を押す（`POST /release-check/merge`）→ daemon がここの
- * {@link planReleaseMerge} で確かめてから、draft を外す → `--merge` でマージ → EPIC を Close にして閉じる。
- * 人間が GitHub で直接マージしたときも、{@link selectMergedReleaseEpics} で同じ終わり方にする。
+ * develop のルールセットは人間の Approve を 1 つ必須にしている（2026-12-04 から）。Bot は develop 宛ての PR をマージできない
+ * ので、autopilot はマージしない。流れ: release-check が全部 OK の結果をトラッカーに書く
+ * （`<!-- autopilot-release-result round=N allOk=1 pr=P head=SHA -->`）→ 人間がモニターの「GitHub で Approve してマージする」を
+ * 押す（`POST /release-check/merge-check`）→ daemon がここの {@link planReleaseMerge} で確かめる → 通れば、モニターが
+ * GitHub の PR を新しいタブで開き、人間が Approve してマージする → 次のボードの更新で {@link selectMergedReleaseEpics} が
+ * merged を見て、EPIC を Close にして閉じる。
  *
  * 「全部 OK でマージを待っている」は、トラッカーの目印付きコメントと PR のまだ受けていないレビュー・コメントだけで
  * 決める（{@link releaseMergeReadiness}。時刻や daemon の状態ファイルを使わない・I5）。目印の head の SHA は、
@@ -34,9 +37,10 @@ const MESH_PATH_PATTERNS = [
 const REFUSE_TEXT = {
     'no-result': 'リリース確認の結果がまだありません',
     'not-all-ok': 'いちばん新しいリリース確認の結果が全部 OK ではありません',
-    'no-head': '全部 OK の結果に topic の SHA がありません（古い形の結果です）。GitHub でマージしてください',
+    'no-head': '全部 OK の結果に topic の SHA がありません（古い形の結果です）。もう一度リリース確認をしてください',
     'new-round': '全部 OK のあとに新しい観点か確認の結果があります',
     'pr-feedback': 'topic → develop の PR に、まだ受けていないレビュー・コメントがあります',
+    'permission-unknown': 'topic → develop の PR のレビュー・コメントに、書いた人の権限を確かめられなかったものがあります。少し待ってから押してください',
     'no-pr': 'topic → develop の PR が見つかりません',
     'pr-not-open': 'topic → develop の PR が open ではありません',
     'pr-mismatch': '全部 OK の結果の PR と、いまの PR が違います',
@@ -47,8 +51,7 @@ const REFUSE_TEXT = {
     'ci-pending': 'PR の CI がまだ終わっていません',
     'no-ci': 'PR の CI がまだ動いていません',
     'head-changed': '全部 OK のあとに topic が変わりました（確かめた中身と違います）。もう一度リリース確認をしてください',
-    'files-incomplete': 'PR のファイルの一覧を全部読めませんでした（多すぎる）。GitHub でマージしてください',
-    protected: 'Bot の権限で通らないファイル（.github/workflows など）を含みます。GitHub でマージしてください',
+    'files-incomplete': 'PR のファイルの一覧を全部読めませんでした（多すぎる）。メッシュのファイルを含むかを GitHub で確かめてください',
     'mesh-daytime': 'メッシュに関わる変更は、平日の日中は develop へマージしません（土日か夜に）',
 };
 
@@ -57,10 +60,13 @@ const REFUSE_TEXT = {
  * - いちばん新しい round の結果（`autopilot-release-result`）が全部 OK（`allOk=1`）で、topic の head の SHA を持つ
  * - そのあとに新しい観点・確認の結果（round が大きいもの）が無い
  * - topic → develop の PR に、まだ受けていない人間のレビュー・コメントが無い（`prFeedback` は selectPrFeedback の結果）
- * @param {{comments:Array<{body?:string, user?:object}>, prFeedback?:object[]}} p comments はトラッカーの会話コメント
+ * - その中に、書いた人の権限を確かめられなかったものが無い（`unknownFeedback` は unknownPrFeedbackAuthors の結果・#2900。
+ *   権限の問い合わせの一時的な失敗で人間のコメントが黙って落ち、マージが通ってしまわないように）
+ * @param {{comments:Array<{body?:string, user?:object}>, prFeedback?:object[], unknownFeedback?:object[]}} p
+ *   comments はトラッカーの会話コメント
  * @returns {{ready:boolean, code?:string, round?:number, pr?:(number|null), head?:(string|null)}}
  */
-function releaseMergeReadiness({ comments, prFeedback }) {
+function releaseMergeReadiness({ comments, prFeedback, unknownFeedback }) {
     const r = releaseCheckRounds(comments);
     if (!r.result) return { ready: false, code: 'no-result' };
     const m = parseReleaseResultMarker(r.resultComment.body);
@@ -69,6 +75,7 @@ function releaseMergeReadiness({ comments, prFeedback }) {
     if (r.check > r.result || r.review > r.result) return { ready: false, code: 'new-round', ...base };
     if (!m.head) return { ready: false, code: 'no-head', ...base };
     if (Array.isArray(prFeedback) && prFeedback.length) return { ready: false, code: 'pr-feedback', ...base };
+    if (Array.isArray(unknownFeedback) && unknownFeedback.length) return { ready: false, code: 'permission-unknown', ...base };
     return { ready: true, ...base };
 }
 
@@ -78,17 +85,29 @@ function touchesMesh(files) {
 }
 
 /**
- * マージの計画（純粋関数）。断る（refuse）・確かめを求める（confirm）・行う（merge）のどれか。
+ * 確かめを通ったときに添える注意（押せなくはしない・人間が判断する）
+ * - off-hours: develop へマージしてよい時間の外（文は `developMergeWindow` の note）
+ * - protected: workflow のファイル（Bot の権限外）を含む。人間がマージするので止めないが、差分を読んでもらう
+ * - draft: PR が draft。GitHub で「Ready for review」にしてから Approve とマージをする
+ */
+const NOTE_TEXT = {
+    protected: 'workflow のファイル（.github/workflows など）を含みます。差分を読んでから Approve してください',
+    draft: 'PR は draft です。GitHub で「Ready for review」にしてから Approve してマージしてください',
+};
+
+/**
+ * topic → develop の PR を人間が GitHub で Approve してマージしてよいかの確かめ（純粋関数・#3259）。
+ * 断る（refuse）か、PR を開いてよい（open）かのどちらか。autopilot はマージしない（develop は人間の Approve が必須）。
  *
- * 時間の外（平日の 12:50〜13:15 の外）は、モニターの確かめで人間に見せてから通す（`confirmOffHours`）。
- * 押すのは人間の判断で、授業中に画面が変わる心配は人間が一番よく分かるから。メッシュに関わる変更は
- * 平日の日中は断る（確かめても通さない）。メッシュは授業で使う最も大事な機能だから。
- * @param {{readiness:object, pr:(object|null), nowMs:number, confirmOffHours?:boolean, epic:number}} p
+ * 時間の外は断らず、注意を添える（押すのは人間の判断で、授業中に画面が変わる心配は人間が一番よく分かるから）。
+ * メッシュに関わる変更は平日の日中は断る。メッシュは授業で使う最も大事な機能だから。
+ * @param {{readiness:object, pr:(object|null), nowMs:number, epic:number}} p
  *   pr は project.js の getEpicMergeFacts の形（`gh pr view` の項目 + changedFiles + files は `[{path}]` か文字列の配列。
  *   files が changedFiles より少なければ一覧が切れているので断る）
- * @returns {{action:'refuse'|'confirm'|'merge', code?:string, reason:string, steps?:string[], pr?:number}}
+ * @returns {{action:'refuse'|'open', code?:string, reason:string, pr?:number, head?:string,
+ *   notes?:Array<{code:string, text:string}>}} head は確かめた topic の SHA（短い形・7 文字）
  */
-function planReleaseMerge({ readiness, pr, nowMs, confirmOffHours, epic }) {
+function planReleaseMerge({ readiness, pr, nowMs, epic }) {
     const refuse = (code) => ({ action: 'refuse', code, reason: REFUSE_TEXT[code] || code });
     if (!readiness || !readiness.ready) return refuse((readiness && readiness.code) || 'no-result');
     if (!pr) return refuse('no-pr');
@@ -103,16 +122,18 @@ function planReleaseMerge({ readiness, pr, nowMs, confirmOffHours, epic }) {
     if (ci === 'none') return refuse('no-ci');
     if (!pr.headRefOid || pr.headRefOid !== readiness.head) return refuse('head-changed');
     const files = (pr.files || []).map((f) => (typeof f === 'string' ? f : f && f.path)).filter(Boolean);
-    // 一覧が切れていると、メッシュ・Bot の権限外のファイルを見落とす
+    // 一覧が切れていると、メッシュのファイルを見落とす
     if (Number.isInteger(pr.changedFiles) && files.length < pr.changedFiles) return refuse('files-incomplete');
-    if (protectedPaths(files).length) return refuse('protected');
     const w = developMergeWindow(nowMs);
     if (w.weekdayDaytime && touchesMesh(files)) return refuse('mesh-daytime');
-    if (!w.inWindow && !confirmOffHours) return { action: 'confirm', code: 'off-hours', reason: w.note };
-    const steps = [...(pr.isDraft ? ['ready'] : []), 'merge', 'close'];
+    const notes = [];
+    if (!w.inWindow) notes.push({ code: 'off-hours', text: w.note });
+    if (protectedPaths(files).length) notes.push({ code: 'protected', text: NOTE_TEXT.protected });
+    if (pr.isDraft) notes.push({ code: 'draft', text: NOTE_TEXT.draft });
     return {
-        action: 'merge', pr: pr.number, steps,
-        reason: `PR #${pr.number} の draft を外して develop へマージし、EPIC #${epic} を Close にする`,
+        action: 'open', pr: pr.number, head: String(pr.headRefOid).slice(0, 7), notes,
+        reason: `PR #${pr.number}（topic ${String(pr.headRefOid).slice(0, 7)}）を確かめました。GitHub で Approve して develop へマージしてください。`
+            + `マージされたら EPIC #${epic} は autopilot が閉じます`,
     };
 }
 
@@ -207,7 +228,7 @@ const EPIC_CLOSE_REFUSE_TEXT = {
 
 /**
  * topic → develop の PR が merged になった Release Check の EPIC を選び、終わらせる意図を添える（純粋関数）。
- * 人間が GitHub でマージしたときも、モニターから押したときと同じ終わり方にする。
+ * develop へのマージは人間が GitHub で行う（#3259）。merged を見て EPIC を閉じるのは、この 1 つの口だけ。
  * @param {object[]} boardItems
  * @param {object} mergedByIssue `{ [epic]: prNumber }`（merged の PR が見つかったものだけ）
  * @returns {Array<{item:object, pr:number, intents:object[]}>}
@@ -219,7 +240,7 @@ function selectMergedReleaseEpics(boardItems, mergedByIssue) {
 }
 
 /**
- * release-check の結果ファイルから、モニターに「develop へマージする」を出す材料を作る（純粋関数）。
+ * release-check の結果ファイルから、モニターに「GitHub で Approve してマージする」を出す材料を作る（純粋関数）。
  * 全部 OK（`allOk: true`）で PR の番号と head の SHA があるときだけ。ほかの結果では null（前の材料を消す）。
  * @param {object} result
  * @returns {{round:(number|null), pr:number, head:string}|null}
@@ -236,6 +257,7 @@ function releaseMergeCandidate(result) {
 module.exports = {
     MESH_PATH_PATTERNS,
     REFUSE_TEXT,
+    NOTE_TEXT,
     releaseMergeReadiness,
     touchesMesh,
     planReleaseMerge,

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Smalruby commit hook (core.hooksPath=.githooks). Checks the Conventional Commits form with node only
+# (scripts/check-commit-msg.mjs follows @commitlint/config-conventional; CI runs the real commitlint).
+set -e
+msg_file=$(cd "$(dirname -- "$1")" && pwd)/$(basename -- "$1")
+cd "$(git rev-parse --show-toplevel)"
+. .githooks/_require-node.sh
+
+node scripts/check-commit-msg.mjs "$msg_file"

@@ -1,20 +1,26 @@
-// The green flag runs the Japanese program while the Japanese tab is open (Issue #2552).
-// The Japanese program is made of scripts without a hat, so the green flag alone would not run it.
+// The green flag runs the Japanese program in the Japanese mode, on any tab (Issues #2552, #2858).
+// The Japanese program is made of scripts without a hat, so the green flag alone would not run it:
+// it behaves as if the program had a "when green flag clicked" hat (the blocks keep their shape).
 import { JAPANESE_TAB_INDEX } from '../../reducers/editor-tab';
 
 // Thread.STATUS_DONE of scratch-vm.
 const THREAD_STATUS_DONE = 4;
 
 /**
- * Whether the green flag should run the Japanese program, as the run button of the toolbar does.
- * The Japanese mode is kept while another tab is open, so the tab is checked too.
+ * How the green flag runs the Japanese program, as the run button of the toolbar does.
+ * On the Japanese tab the blocks are made from the Japanese first. On the other tabs the blocks
+ * may have been changed there, and the Ruby kept for the Japanese tab is not written again from
+ * them, so the blocks run as they are.
  * @param {object} state - The editor state.
  * @param {boolean} state.dnclMode - Whether the editor shows the program in Japanese.
  * @param {number} state.activeTabIndex - The index of the open tab.
- * @returns {boolean} True to run the Japanese program.
+ * @returns {?string} 'japanese' to make the blocks and run them, 'blocks' to run the blocks as
+ *     they are, or null not to run the Japanese program.
  */
-const shouldRunJapaneseOnGreenFlag = ({ dnclMode, activeTabIndex }) =>
-    !!dnclMode && activeTabIndex === JAPANESE_TAB_INDEX;
+const japaneseGreenFlagRun = ({ dnclMode, activeTabIndex }) => {
+    if (!dnclMode) return null;
+    return activeTabIndex === JAPANESE_TAB_INDEX ? 'japanese' : 'blocks';
+};
 
 /**
  * The top-level scripts that make up the Japanese program, in the written order.
@@ -43,4 +49,26 @@ const japaneseScriptsToStart = (blocks, runtime) =>
         );
     });
 
-export { japaneseScriptsToRun, japaneseScriptsToStart, shouldRunJapaneseOnGreenFlag };
+// The opcode of the koshien connect HAT, the one hat the Japanese can write (docs/dncl/koshien.md).
+const KOSHIEN_CONNECT_GAME = 'koshien_connectGame';
+
+/**
+ * Whether the koshien game must be started over after the Japanese run of the green flag made
+ * the blocks again. The green flag started the connect HAT before that, and making the blocks
+ * again retires its thread; the client is still connected, so the HAT alone would not run again.
+ * @param {object} blocks - The blocks container of the editing target.
+ * @param {object} runtime - The VM runtime.
+ * @returns {boolean} Whether a connect HAT has no running thread.
+ */
+const koshienGameToRestart = (blocks, runtime) =>
+    blocks
+        .getScripts()
+        .some(
+            (topBlockId) =>
+                blocks.getOpcode(blocks.getBlock(topBlockId)) === KOSHIEN_CONNECT_GAME &&
+                !runtime.threads.some(
+                    (thread) => thread.topBlock === topBlockId && thread.status !== THREAD_STATUS_DONE,
+                ),
+        );
+
+export { japaneseGreenFlagRun, japaneseScriptsToRun, japaneseScriptsToStart, koshienGameToRestart };

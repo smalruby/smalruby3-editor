@@ -110,3 +110,19 @@ describe('バックフィル', () => {
     expect(needsUnreturnedVerify({ classroomId: 'c', status: 'deleted', unreturnedCount: 1 })).toBe(false);
   });
 });
+
+describe('countUnreturnedSubmissions と uploading (issue #2854)', () => {
+  test('アップロードが済む前の提出は数えず、その席の前の提出を数える', () => {
+    expect(countUnreturnedSubmissions([
+      { memberId: 'seat-01', status: 'returned', submittedAt: '2026-11-01T00:00:00Z' },
+      { memberId: 'seat-01', status: 'uploading', submittedAt: '2026-11-02T00:00:00Z' },
+      { memberId: 'seat-02', status: 'uploading', submittedAt: '2026-11-02T00:00:00Z' },
+      { memberId: 'seat-03', status: 'submitted', submittedAt: '2026-11-01T00:00:00Z' },
+      { memberId: 'seat-03', status: 'uploading', submittedAt: '2026-11-02T00:00:00Z' },
+    ])).toBe(1);
+  });
+
+  test('uploading だけの席には、返却していない提出が無い', () => {
+    expect(hasUnreturnedSubmission([{ memberId: 'seat-01', status: 'uploading', submittedAt: 'x' }])).toBe(false);
+  });
+});

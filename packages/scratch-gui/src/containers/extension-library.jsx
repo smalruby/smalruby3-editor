@@ -16,6 +16,9 @@ import extensionIcon from '../components/action-menu/icon--sprite.svg';
 // === Smalruby: Start of show all extensions ===
 import {toggleShowAllExtensions} from '../reducers/extension-filter';
 // === Smalruby: End of show all extensions ===
+// === Smalruby: Start of DNCL extension library ===
+import {isDnclExtension} from '../lib/dncl/dncl-block-filter';
+// === Smalruby: End of DNCL extension library ===
 // === Smalruby: Start of Smalrubot S1 legacy card ===
 import {showStandardAlert} from '../reducers/alerts';
 import {
@@ -115,6 +118,11 @@ class ExtensionLibrary extends React.PureComponent {
                 return true;
             })
             // === Smalruby: End of show all extensions ===
+            // === Smalruby: Start of DNCL extension library ===
+            // The Japanese mode writes only the console and koshien: the other extensions are not
+            // shown, as the palette does not show their blocks (docs/dncl/policy.md).
+            .filter(extension => !this.props.dnclMode || isDnclExtension(extension.extensionId))
+            // === Smalruby: End of DNCL extension library ===
             .map(extension => ({
                 rawURL: extension.iconURL || extensionIcon,
                 ...extension
@@ -150,7 +158,8 @@ class ExtensionLibrary extends React.PureComponent {
                 data={extensionLibraryThumbnailData}
                 filterable={false}
                 // === Smalruby: Start of show all extensions ===
-                headerActions={headerActions}
+                // The Japanese mode shows its two extensions only, so the check box does nothing there.
+                headerActions={this.props.dnclMode ? null : headerActions}
                 // === Smalruby: End of show all extensions ===
                 id="extensionLibrary"
                 title={this.props.intl.formatMessage(messages.extensionTitle)}
@@ -163,6 +172,9 @@ class ExtensionLibrary extends React.PureComponent {
 }
 
 ExtensionLibrary.propTypes = {
+    // === Smalruby: Start of DNCL extension library ===
+    dnclMode: PropTypes.bool,
+    // === Smalruby: End of DNCL extension library ===
     intl: intlShape.isRequired,
     onCategorySelected: PropTypes.func,
     onRequestClose: PropTypes.func,
@@ -179,7 +191,10 @@ ExtensionLibrary.propTypes = {
 
 // === Smalruby: Start of show all extensions ===
 const mapStateToProps = state => ({
-    showAllExtensions: state.scratchGui.extensionFilter.showAllExtensions
+    showAllExtensions: state.scratchGui.extensionFilter.showAllExtensions,
+    // === Smalruby: Start of DNCL extension library ===
+    dnclMode: state.scratchGui.dnclMode.dnclMode
+    // === Smalruby: End of DNCL extension library ===
 });
 // === Smalruby: End of show all extensions ===
 

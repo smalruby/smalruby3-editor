@@ -166,7 +166,7 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
         setOpen(true);
         if (onAutoOpened) onAutoOpened();
     }, [autoOpen, onAutoOpened]);
-    // Every way of closing (✕・外・Escape・the toggle) ends here, so the
+    // Every way of closing (✕・外・the toggle) ends here, so the
     // editor can ask about the page description (#1780).
     const wasOpenRef = useRef(open);
     useEffect(() => {
@@ -189,26 +189,15 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
         window.addEventListener('resize', place);
         return () => window.removeEventListener('resize', place);
     }, [open]);
-    // Same as「詳しい設定」: a click outside or Escape closes the floating
-    // panel; Escape is stopped here so it does not close the modal too.
+    // Same as「詳しい設定」: a click outside closes the floating panel.
+    // Escape hides the whole class management with it (#3220).
     useEffect(() => {
         if (!open) return () => {};
         const handleDown = (e) => {
             if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
         };
-        const handleKey = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            setOpen(false);
-            // The panel unmounts; keep the keyboard user on the toggle.
-            if (toggleRef.current) toggleRef.current.focus();
-        };
         document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey, true);
-        return () => {
-            document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey, true);
-        };
+        return () => document.removeEventListener('mousedown', handleDown);
     }, [open]);
 
     const course = draft ? findCourse(draft.courseId) : null;

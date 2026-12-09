@@ -5,20 +5,22 @@
     display: contents;
 }
 
-/* One line under the console: whose program is edited, and the way to the sprites. */
+/* One line under the console: whose program is edited, and the way to the sprites. It has the look of
+   the header of the backpack on the left (backpack.css), with its bottom at the bottom of the window (#3197). */
 .strip {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: $space-small;
-    margin-top: $space;
-    margin-bottom: $space;
-    padding: 0.375rem 0.625rem;
+    margin-top: 0.5rem;
+    margin-bottom: 0;
+    padding: 0.25rem 0.625rem;
     border: 1px solid $ui-black-transparent;
-    border-radius: $radius-medium;
+    border-top-left-radius: $space;
+    border-top-right-radius: $space;
     background-color: $ui-white;
     color: $text-primary;
-    font-size: $font-size-small;
+    font-size: 0.85rem;
 }
 
 .program {

@@ -1,8 +1,10 @@
 // === Smalruby: This file is Smalruby-specific (DNCL to Ruby transpiler) ===
 import { jaToRuby } from '@smalruby/ja-notation';
 import { DnclSourceMap } from './dncl-source-map';
+import { findBlanks } from './dncl-validator';
 import { jaNotationErrors } from './ja-notation-errors';
 import { SMALRUBY_JA_NOTATION } from './ja-notation-table';
+import { wrapConnectGame } from './koshien-connect-game';
 
 /**
  * Transpile the Japanese of the Japanese mode (the standard form, the
@@ -21,6 +23,11 @@ import { SMALRUBY_JA_NOTATION } from './ja-notation-table';
  *   `DnclSourceMap` between `source` and `ruby`, or `null` on errors).
  */
 const dnclToRuby = (source) => {
+    // A blank `□` left from the list of commands is told before anything
+    // else, at the `□` (issue #2776): the line around it is not finished, so
+    // the other errors of the line would only mislead.
+    const blanks = findBlanks(source);
+    if (blanks.length > 0) return { ruby: null, errors: blanks, sourceMap: null };
     let result;
     try {
         result = jaToRuby(source, SMALRUBY_JA_NOTATION);
@@ -38,10 +45,13 @@ const dnclToRuby = (source) => {
     if (result.ruby === null) {
         return { ruby: null, errors: jaNotationErrors(source, result.errors), sourceMap: null };
     }
+    // A koshien program starts at the connect HAT (`ゲームに接続する`, issue #2728).
+    const { ruby, jaLines, errors } = wrapConnectGame(result.program, result.ruby, result.jaLines) || result;
+    if (ruby === null) return { ruby: null, errors, sourceMap: null };
     return {
-        ruby: result.ruby,
+        ruby,
         errors: [],
-        sourceMap: new DnclSourceMap(result.jaLines, source.split('\n').length, { ja: source, ruby: result.ruby }),
+        sourceMap: new DnclSourceMap(jaLines, source.split('\n').length, { ja: source, ruby }),
     };
 };
 

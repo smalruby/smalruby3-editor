@@ -100,7 +100,7 @@ jest.mock('../../../../src/containers/ruby-tab/ruby-tab.css', () => ({}));
 const FURIGANA_KEY = 'smalruby:furiganaEnabled';
 
 const makeVM = () => ({
-    runtime: { targets: [] },
+    runtime: { targets: [], on: jest.fn(), removeListener: jest.fn() },
     on: jest.fn(),
     off: jest.fn(),
     addListener: jest.fn(),

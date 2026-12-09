@@ -97,6 +97,7 @@ Scratch の変数・リストの名前で、Ruby の情報を持たせている�
 | `__lit_<番号>__1_` | 何もしないリテラルだけの行（`"Jimmy"`） | スプライトの変数・リスト | `finish.js` の `_convertBareLiteralToAssignment` |
 | `_super_<メソッド>_<番号>_` | `super` で呼ばれる、module 側の同じ名前のメソッド | 定義ブロック（手続き名） | `class-visitor.js` |
 | `_<名前>`（`_1_文字えらぶ`・`_end`。1 けたの数字は `__1`） | 数字で始まる名前・予約語の名前の定義ブロック（「1 文字えらぶ」「end」） | 定義ブロック（Ruby のメソッド名だけ。ブロックの名前には `_` を付けない） | `src/lib/ruby-method-name.js`（P20） |
+| `studuino`（ブロック付きの呼び出し） | Studuino モードのポートの設定（`studuino do ... end`） | 作品の `extensionStorage.smalrubotS1`（ブロックにしない） | `studuino-ruby/studuino-ruby.js`・`ruby-to-blocks-converter/studuino-mode.js`（P21） |
 
 生成器だけが使う、出力の途中の目印もある（Ruby には残らない）。
 
@@ -786,6 +787,38 @@ _1_文字えらぶ(1)
 
 **テスト**: `ruby-roundtrip/my-block-warp-and-name.test.js`、`ruby-roundtrip/my_blocks.test.js`。
 
+### P21. Studuino モードのポートの設定（`studuino do`）と部品の呼び出し
+
+**Ruby で書きたいこと**: Studuino モードの作品の、ポートにつないだ部品（入出力の設定）と、その部品を動かす・読むこと。例: `studuino do` の中の `light_sensor :A6` と、`studuino.light_sensor`・`studuino.dc_motor(:M1).speed = 80`。
+
+**Scratch での表し方**: ポートの設定はブロックではなく、作品の `extensionStorage.smalrubotS1`（`docs/studuino-mode/README.md` の「保存の形」）。部品はポートのメニューを持つ部品のブロック（`smalrubotS1_studuino*`）。
+
+- **宣言**: 生成器は、Studuino モードのときだけ、ステージのコードの先頭に `studuino do ... end` を設定から書く（`ruby-generator/smalrubot_s1.js` の `studuinoDeclaration_` を `code-finisher.js` が呼ぶ）。変換器は、変換の前（分析の段）にステージの一番外の `studuino do` を読み（`studuino-mode.js` の `_analyzeStuduino`）、ブロックは作らず、ブロックを書きこむときに設定を置きかえて Studuino モードにする（`target-applier.js` から `_applyStuduinoSettings`）。`visitCallNode` の先頭で `studuino do` を飛ばす（`_visitStuduinoDeclaration`）。注釈は使わない（設定は `extensionStorage` にあるので）。
+- **部品の呼び出し**: `studuino.<部品の内部の名前>`、同じ種類の部品が 2 つ以上なら `studuino.<部品の内部の名前>(:<ポート>)`。メソッドの名前にポートを入れない（gem で部品の種類ごとに 1 つのメソッドにするため）。生成器は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く（`studuino-ruby.js` の `partCallCode`）。部品・メソッド・opcode・引数の表は `src/lib/studuino-ruby/studuino-ruby.js` の 1 か所にあり、生成器・変換器・ふりがなが使う。`studuino.led(:A0)` はいったん `ruby_expression`（文字は `studuino.led(:A0)`）になり、続く `.on` の変換器が部品のブロックに変える。通常モードの命令（`studuino.turn_led_on(:left)` など）とは名前が違うのでぶつからない。古い `studuino.led("left", true)`（引数 2 つ）も、引数の数で部品の呼び出しと分かれる。
+- **宣言が無いとき**: 宣言が無いコード（スプライト・宣言を消したステージ）は、いまの作品の設定を宣言とみなす。通常モードは決まったポート（`DEFAULT_PORTS`）を使う。
+
+**往復の例**:
+
+```ruby
+studuino do
+  dc_motor :M1, calibration: 90
+  dc_motor :M2
+  light_sensor :A6
+end
+
+when_flag_clicked do
+  if studuino.light_sensor < 300
+    studuino.dc_motor(:M1).forward
+  end
+end
+```
+
+- 同じコードに戻り、ポートの設定は M1・M2 = DC モーター（M1 は補正 90）・A6 = 光センサーになる。
+
+**できないこと**: `studuino do` の中に部品の宣言以外は書けない。つないでいないポートの部品・ポートに合わない部品・ポートを省いたのにその部品が 2 つ以上か 1 つもない・シンボルでないポート・知らない部品・同じポートの 2 回の宣言・範囲の外の補正値・ステージ以外や一番外でない `studuino do`・Studuino モードでの通常モードの呼び出し（`studuino.action(...)`）はエラー（P17）。`x = studuino.led(:A0)` のように部品だけを値にすると `ruby_expression` のまま残る（`studuino` だけを書いたときと同じ）。
+
+**テスト**: `ruby-roundtrip/studuino-mode.test.js`、`furigana-annotator.test.js`。
+
 ## 注釈 `@ruby:*` の一覧（仕様）
 
 「書く」はその注釈を作るところ、「読む」は使うところ。変換器・生成器は `packages/scratch-gui/src/lib/` の `ruby-to-blocks-converter/` と `ruby-generator/` のこと。
@@ -878,6 +911,7 @@ defineBlockRubyTable('Motion blocks ⇔ Ruby', [
 | 小文字で始まる名前 `x` | `@x` | `src/lib/dncl/ja-notation-table.js` の `variable` |
 | 大文字で始まり、配列として使う名前 `Data` | `@_array_Data_` | 同上 |
 | 大文字で始まる、それ以外の名前 `Kosu` | `@_var_Kosu_` | 同上 |
+| 大文字で始まる関数の引数 `Data`（`関数 goukei(Data):`） | `_Data`（`def goukei(_Data)`。ブロックの引数も `_Data`） | `packages/ja-notation/src/parameter-name.js`。変換器（`_toSnakeCaseLowercase`）と生成器（`procedure.js` の `toSnakeCaseLowercase`）は、`_` と大文字で始まる引数の名前を小文字にしない（変換器はローカル変数の名前にも同じ関数を使うので、ルビータブの `_Foo = 1` も `_Foo` のまま戻る） |
 
 Ruby から日本語モードに戻すときは `src/lib/dncl/ja-notation-table.js` の逆向きの表（`SMALRUBY_RUBY_TO_JA` の `variable`）が元の名前に戻す。
 

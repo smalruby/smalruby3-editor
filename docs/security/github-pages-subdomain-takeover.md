@@ -103,7 +103,7 @@ dig +short smalruby.jp CAA
 
 | ドメイン | DNS 管理 | 用途 | サービス |
 |---|---|---|---|
-| `smalruby.app` (apex) | dnsv.jp | プロダクト本体 | GitHub Pages (`smalruby/smalruby.app`) |
+| `smalruby.app` (apex) | AWS Route53 | プロダクト本体 | AWS CloudFront + S3（`docs/hosting/README.md`） |
 | `api.smalruby.app` + `*.api.smalruby.app` | AWS Route53 | バックエンド API | AWS API Gateway / AppSync / Lambda |
 | `smalruby.jp` (apex) | dnsv.jp | プロダクト本体 (旧) + 各 repo 配信中継 | GitHub Pages (`smalruby/smalruby.github.com`) |
 
@@ -111,7 +111,7 @@ dig +short smalruby.jp CAA
 
 | Repo | cname | 配信 URL | 状態 |
 |---|---|---|---|
-| `smalruby.app` | `smalruby.app` | https://smalruby.app/ | 🟢 現役 — smalruby3-editor から CI/CD で gh-pages push |
+| `smalruby.app` | — | — | ⚪ Pages は無効 — 本番は CloudFront へ移した。リポジトリは残し、組織の Verified domain と TXT も残す（他のアカウントに `smalruby.app` を取らせないため）。見張りの Pages の検査からは外した |
 | `smalruby.github.com` | `smalruby.jp` | https://smalruby.jp/ | 🟢 現役 — 静的ランディング |
 | `smalruby3-editor` | (なし) | smalruby.jp/smalruby3-editor/ | 🟡 更新停止 — 旧 develop 版・ブランチプレビューの配信。CI は出力しなくなった（プレビューは `preview.smalruby.app` へ移行）。既存の内容は残している |
 | `smalruby3-gui` | (なし) | smalruby.jp/smalruby3-gui/ | 🟡 archive 済 — smalruby3-editor monorepo 統合後の後継誘導ページ |
@@ -197,7 +197,7 @@ gh api orgs/smalruby/invitations --jq '[.[] | {login, role, created_at}]'
 ```
 
 期待値:
-- Pages リポジトリ数: 5 (新規追加があれば本ドキュメントに追記)
+- Pages リポジトリ数: 4 (新規追加があれば本ドキュメントに追記)
 - `two_factor_requirement_enabled: true`
 - outside_collaborators: 0
 - pending invitations: 0 件 or 業務に必要なもののみ

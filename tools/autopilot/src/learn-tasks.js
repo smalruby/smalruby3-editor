@@ -110,7 +110,7 @@ function learningsResponse(cfg, state) {
     const s = lt(state);
     const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, threshold: cfg.learningsThreshold });
     const action = L.learningsAction({
-        plan, pr, creating: s.learningsBusy === 'create', merging: s.learningsBusy === 'merge',
+        plan, pr, creating: s.learningsBusy === 'create', merging: s.learningsBusy === 'check',
     });
     return {
         count: entries.length,
@@ -169,7 +169,7 @@ async function runDetachedWorker(p, deps) {
  */
 async function startLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
-    if (s.learningsBusy) return { started: false, error: 'busy' };
+    if (s.learningsBusy) return { started: false, error: 'busy', notNow: true }; // もう作っている（#3026）
     const root = rootOf(cfg);
     const entries = listLearnings(root);
     const pr = readPrRecord(root);
@@ -209,37 +209,42 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
 }
 
 /**
- * 学びの PR を、CI が通っていればマージする（モニターのボタン・`POST /learnings/merge`）。
- * PR が閉じられていたら記録だけ消す（学びは残る＝次に PR にし直せる）。
+ * 学びの PR を確かめる（モニターのボタン・`POST /learnings/check`・#3259）。develop は人間の Approve が必須なので、
+ * Bot はマージしない。モニターが PR を開き、人間が GitHub で Approve してマージする。
+ * - マージされていたら、PR に入れた学びと記録を消す（学びの worktree も片づける）
+ * - 閉じられていたら記録だけ消す（学びは残る＝次に PR にし直せる）
+ * - 開いていれば、マージしてよいか（CI・変えたファイル）を返す。読むだけで何も書かない
  */
-async function mergeLearningsPr(cfg, state, log, deps = {}) {
+async function checkLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
-    if (s.learningsBusy) return { merged: false, error: 'busy' };
+    if (s.learningsBusy) return { merged: false, error: 'busy', notNow: true };
     const root = rootOf(cfg);
     const rec = readPrRecord(root);
     if (!rec || !rec.number) return { merged: false, error: '学びの PR はありません' };
-    s.learningsBusy = 'merge';
+    const url = `https://github.com/${cfg.repo}/pull/${rec.number}`;
+    s.learningsBusy = 'check';
     try {
         const p = deps.project || project;
         const info = await p.getPrMergeStatus(cfg.repo, rec.number, await p.readToken());
         if (info.merged || info.state === 'closed') {
             if (info.merged) removeLearnings(root, rec.ids);
             fs.rmSync(prRecordPath(root), { force: true });
-            return { merged: Boolean(info.merged), cleared: true, reason: info.merged ? 'もうマージされていました' : 'PR は閉じられていました' };
+            if (info.merged && rec.key) {
+                log(`learnings: PR #${rec.number} は develop にマージされました。学びを片づけます`);
+                const exec = deps.execFileP || execFileP;
+                exec(path.join(root, 'bin', 'autopilot-worktree'), ['remove', rec.key, '--delete-branch'], { cwd: root })
+                    .catch(() => { /* 片付けの失敗は致命ではない */ });
+            }
+            return {
+                merged: Boolean(info.merged), cleared: true, pr: rec.number, url,
+                reason: info.merged ? `PR #${rec.number} はマージされました。学びを片づけました` : `PR #${rec.number} は閉じられていました（学びは残します）`,
+            };
         }
         const verdict = L.canMergeLearningsPr({ ...info, checks: L.summarizeChecks(info.checkRuns) });
-        if (!verdict.ok) return { merged: false, reason: verdict.reason };
-        // head ブランチはリポジトリの設定で自動で消える（#2385 の mergePr と同じ前提）
-        await p.mergePr(cfg.repo, rec.number, await p.botToken());
-        removeLearnings(root, rec.ids);
-        fs.rmSync(prRecordPath(root), { force: true });
-        log(`learnings: PR #${rec.number} を develop にマージしました`);
-        if (rec.key) {
-            const exec = deps.execFileP || execFileP;
-            exec(path.join(root, 'bin', 'autopilot-worktree'), ['remove', rec.key, '--delete-branch'], { cwd: root })
-                .catch(() => { /* 片付けの失敗は致命ではない */ });
-        }
-        return { merged: true, pr: rec.number };
+        return {
+            merged: false, ready: verdict.ok, pr: rec.number, url,
+            reason: verdict.ok ? `${verdict.reason}。GitHub で Approve してマージしてください` : verdict.reason,
+        };
     } catch (e) {
         const msg = sanitizeForSurface(e.message || String(e), 300);
         s.lastLearningsError = msg;
@@ -414,8 +419,8 @@ function handleLearnTasksHttp(req, res, url, ctx) {
             .then((r) => send(r.started ? 200 : 409, r)).catch(fail);
         return true;
     }
-    if (req.method === 'POST' && p === '/learnings/merge') {
-        mergeLearningsPr(cfg, state, log, deps).then((r) => send(200, r)).catch(fail);
+    if (req.method === 'POST' && p === '/learnings/check') {
+        checkLearningsPr(cfg, state, log, deps).then((r) => send(200, r)).catch(fail);
         return true;
     }
     if (req.method === 'GET' && p === '/tasks') { send(200, tasksResponse(cfg, state)); return true; }
@@ -460,7 +465,7 @@ module.exports = {
     readPrRecord,
     learningsResponse,
     startLearningsPr,
-    mergeLearningsPr,
+    checkLearningsPr,
     loadTasks,
     addLocalTask,
     loadTaskState,

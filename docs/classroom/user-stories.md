@@ -199,17 +199,20 @@ sequenceDiagram
     S->>UI: メニューバー「提出する」クリック
     UI-->>S: 確認画面（サムネイルプレビュー）
     S->>UI: 「提出する」
-    UI->>API: POST /classrooms/{id}/submissions
-    API-->>UI: Presigned URLs
-    UI->>UI: プロジェクト保存 + サムネイル/スクリーンショット生成
+    UI->>UI: スクリーンショット生成 + プロジェクト保存（10 MB を超えたらここでエラー）
+    UI->>API: POST /classrooms/{id}/submissions（confirm: true）
+    API-->>UI: Presigned URLs（記録は uploading。前の提出は残る）
     UI->>S3: PUT project.sb3 (Presigned URL)
     UI->>S3: PUT thumbnail.png (Presigned URL)
     UI->>S3: PUT screenshot-*.png (Presigned URL)
+    UI->>API: POST /classrooms/{id}/submissions/{subId}/complete
+    API-->>UI: submitted（前の提出を消す）
     UI-->>S: 「提出できました ✓」（メニューバーは緑の「提出済み ✓」）
 ```
 
 **ポイント:**
 - 提出は何度でもやり直せる（緑の「提出済み ✓」を押すと再提出の流れ。再提出で上書き）
+- 作品を上げ終えて確定できたときだけ「提出できました ✓」になる。アップロードか確定に失敗したらエラーを出し、前の提出がそのまま残る（先生の画面に「開けない提出済み」が残らない）。10 MB を超えた作品は、提出の記録を作る前に止める
 - 先生が「返却」した場合は、メニューバーが緑の「返却済み ✓」になり、コメント付きで表示される。押すと提出済みと同じ再提出の流れ
 - 提出済み/返却済みのステータスはリアルタイムで更新
 

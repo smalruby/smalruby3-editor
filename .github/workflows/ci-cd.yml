@@ -73,7 +73,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       - name: Lint
         run: npm run lint
 
@@ -96,7 +96,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       - name: Run scratch-vm Unit Tests
         run: npm run test:unit --workspace=packages/scratch-vm
 
@@ -139,7 +139,7 @@ jobs:
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
       - name: Build dependency packages
-        run: npm run build:dev --workspace=packages/scratch-svg-renderer --workspace=packages/scratch-render --workspace=packages/scratch-vm
+        uses: ./.github/actions/build-dependency-packages
       # The github-actions reporter shows each failed test (with the expected / received diff) as a
       # check-run annotation, which can be read from the container via api.github.com
       # (.claude/rules/ci-failure-logs.md). The CLI --reporters replaces the reporters of package.json
@@ -190,8 +190,15 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache when unchanged;
+      # build:dev the other workspaces (in the order of package.json) as `npm run build:dev` did.
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
       - name: Build packages
-        run: npm run build:dev
+        run: >-
+          npm run build:dev $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Create test-results directories
         run: mkdir -p packages/scratch-vm/test-results
       - name: Run scratch-vm Integration Tests
@@ -260,12 +267,19 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm come from the dist cache when unchanged;
+      # build:dev the other workspaces (in the order of package.json) as `npm run build:dev` did.
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
       - name: Build packages
         # A dummy classroom endpoint so the classroom menus render; the integration tests stub
         # window.fetch for the classroom paths and never reach it (#1775).
         env:
           CLASSROOM_API_ENDPOINT: https://classroom.invalid
-        run: npm run build:dev
+        run: >-
+          npm run build:dev $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Create test-results directories
         run: mkdir -p packages/scratch-gui/test-results
       # Failed tests as check-run annotations: see the scratch-gui unit tests.
@@ -286,6 +300,24 @@ jobs:
         with:
           name: test-output-integration-gui-shard-${{ matrix.shard }}
           path: packages/scratch-gui/test-results/*
+
+  # The test jobs above are skipped on develop, so nothing would save the dist cache there. A cache
+  # saved by a PR is only visible to that PR, so warm it on develop for every PR to restore.
+  cache-dependency-dist:
+    runs-on: ubuntu-26.04
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    env:
+      NODE_OPTIONS: --max-old-space-size=4000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          cache: 'npm'
+          node-version-file: '.nvmrc'
+      - name: Install Dependencies
+        uses: ./.github/actions/install-dependencies
+      - name: Build dependency packages
+        uses: ./.github/actions/build-dependency-packages
 
   build-and-deploy:
     runs-on: ubuntu-26.04
@@ -357,46 +389,8 @@ jobs:
         with:
           name: dist-output
           path: packages/scratch-gui/dist
-      - name: Prepare deployment files for smalruby.app
-        if: github.ref == 'refs/heads/develop'
-        run: touch packages/scratch-gui/dist/.nojekyll
-      - name: Deploy to smalruby.app GitHub Pages
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        if: github.ref == 'refs/heads/develop'
-        with:
-          deploy_key: ${{ secrets.SMALRUBY_APP_DEPLOY_KEY }}
-          publish_dir: ./packages/scratch-gui/dist
-          full_commit_message: "Build for ${{ github.sha }} ${{ github.event.head_commit.message }}"
-          cname: smalruby.app
-          external_repository: smalruby/smalruby.app
-      # peaceiris/actions-gh-pages binds a fixed SSH_AUTH_SOCK
-      # (/tmp/ssh-auth.sock) when deploying with deploy_key. The main deploy
-      # above leaves that ssh-agent running, so the second (admin) deploy
-      # cannot rebind the socket and fails with "Address already in use".
-      # Free it before the second deploy.
-      - name: Free ssh-agent socket before the admin deploy
-        if: github.ref == 'refs/heads/develop'
-        run: |
-          pkill ssh-agent || true
-          rm -f /tmp/ssh-auth.sock
-      # Admin SPA at smalruby.app/admin/ (EPIC #1073). Must run AFTER the
-      # main deploy: that step replaces the gh-pages content, so the admin
-      # subdirectory is re-published on every release (destination_dir +
-      # keep_files).
-      - name: Deploy admin SPA to smalruby.app/admin/
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        if: github.ref == 'refs/heads/develop'
-        with:
-          deploy_key: ${{ secrets.SMALRUBY_APP_DEPLOY_KEY }}
-          publish_dir: ./packages/admin/build
-          destination_dir: admin
-          keep_files: true
-          full_commit_message: "Admin build for ${{ github.sha }}"
-          external_repository: smalruby/smalruby.app
-
-      # The same build also goes to the production S3 + CloudFront (EPIC #1931, #2002), next to
-      # GitHub Pages, so the two can be compared before smalruby.app is switched over
-      # (docs/hosting/README.md). GitHub Pages stays the live site until then.
+      # smalruby.app is served from S3 + CloudFront (EPIC #1931). The GitHub Pages deploy was
+      # removed once CloudFront had served it for two weeks (#2010, docs/hosting/README.md).
       - name: Check the S3 site settings
         id: site
         if: github.ref == 'refs/heads/develop'
@@ -410,8 +404,9 @@ jobs:
           [ -n "${SITE_BUCKET_NAME}" ] || missing+=(SITE_BUCKET_NAME)
           [ -n "${SITE_DISTRIBUTION_ID}" ] || missing+=(SITE_DISTRIBUTION_ID)
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::warning::repo の Variables に ${missing[*]} が未設定のため、S3 + CloudFront への配置を飛ばします（docs/hosting/README.md）。"
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            # S3 + CloudFront is the only production site now, so a missing setting is an error.
+            echo "::error::repo の Variables に ${missing[*]} が未設定のため、本番（S3 + CloudFront）へ配置できません（docs/hosting/README.md）。"
+            exit 1
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
@@ -421,9 +416,9 @@ jobs:
           role-to-assume: ${{ vars.SITE_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
       # CloudFront does not compress files over 10,000,000 bytes, and gui.<hash>.js is about
-      # 25 MB (#2198). Write gui.<hash>.js.br / .gz into dist here, after GitHub Pages got dist,
-      # so only S3 has them. A CloudFront Function picks them by Accept-Encoding (#2200); until
-      # then nothing requests them. Also warns about other files over 10,000,000 bytes.
+      # 25 MB (#2198). Write gui.<hash>.js.br / .gz into dist here. A CloudFront Function picks
+      # them by Accept-Encoding (#2200); until then nothing requests them. Also warns about other
+      # files over 10,000,000 bytes.
       - name: Pre-compress the gui JS (brotli / gzip)
         if: steps.site.outputs.enabled == 'true'
         run: |

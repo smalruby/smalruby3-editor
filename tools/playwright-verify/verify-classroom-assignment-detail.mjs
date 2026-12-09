@@ -197,7 +197,7 @@ try {
     let m = await measure(tid('classroom-board-create-submit'), MODAL_BODY);
     const meshAsked = !!(await page.$(tid('classroom-board-create-mesh-group-limit')));
     record('create screen (C1)', !meshAsked && m.bottom !== null && m.bottom <= m.vh && m.pageOk && m.bodyOk, `${describe(m)} meshField=${meshAsked}`);
-    await shot('create', '0226-board-create-assignment.png');
+    await shot('create', '0253-board-create-assignment.png');
     // #2089: ✕ of the create screen goes back to the assignments.
     await page.locator(tid('classroom-close-row-close')).click();
     await page.waitForTimeout(300);
@@ -513,7 +513,7 @@ try {
     const empty = await page.$(tid('classroom-description-preview-empty'));
     m = await measure(tid('classroom-assignment-save'), BODY);
     record('empty description preview (E3)', !!empty && m.bottom !== null && m.bottom <= m.vh && m.pageOk && m.bodyOk, `save ${describe(m)}`);
-    await shot('description-empty', '0233-detail-description-empty.png');
+    await shot('description-empty', '0238-detail-description-empty.png');
 
     // Share suggestion banner (#1106) on the detail of a recommended assignment.
     await backToBoard();

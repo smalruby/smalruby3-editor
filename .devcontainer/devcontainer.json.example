@@ -9,28 +9,27 @@
 // 詳細は .devcontainer/README.md を参照。
 //
 // ## 設計方針
-// - **Dockerfile-only** 構成 (docker-compose は使わない)。devpod でも features が
-//   そのまま動く。
+// - **compose の形** (.devcontainer/compose.yml)。開発用のコンテナ (app) は外へ出られない
+//   ネットワークに置き、名前で絞るプロキシ (proxy。.devcontainer/proxy/) だけを出口にする。
+//   規則はコンテナの外にあるので、コンテナの中の root では外せない (EPIC #2957)。
 // - 既存 docker-compose の named volume (`smalruby3-editor_*_node_modules` 等) を
-//   そのまま mount することで、`docker compose run app npm install` と
+//   compose.yml で external として mount することで、`docker compose run app npm install` と
 //   devcontainer 起動の **両方が同じ deps を共有** する (起動高速化、git
 //   worktree 切替時もインストール不要)。
+// - ネットワーク・capability・volume・プロキシの設定は compose.yml に書く (このファイルに
+//   runArgs・capAdd・privileged を足さない。足すと外への規則やホストとの境目が緩む)。
 // - 個人マウント (~/.claude*, ~/ghq 等) はテンプレートではコメントアウト。
 //   使うものだけアンコメントする。
 {
     "name": "smalruby3-editor",
 
-    // 既存の Dockerfile をそのまま使う (context = repo root, dockerfile も repo root)
-    "build": {
-        "context": "..",
-        "dockerfile": "../Dockerfile"
-    },
-
+    // 開発用のコンテナ (app) とプロキシ (proxy) を compose.yml で起動する。
+    // イメージ (リポジトリ直下の Dockerfile)・workspace の mount・長く生きる entrypoint も compose.yml にある。
+    "dockerComposeFile": ["compose.yml"],
+    "service": "app",
+    "runServices": ["app", "proxy"],
     "workspaceFolder": "/app",
-    "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind,consistency=cached",
-
-    // entrypoint.sh の "build if not built" 処理を抑止して container を長寿命化
-    "overrideCommand": true,
+    "shutdownAction": "stopCompose",
 
     "features": {
         "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {},
@@ -38,9 +37,10 @@
     },
 
     "remoteEnv": {
-        // macOS の gh は PAT を keychain に保存するため、devcontainer 起動前に
-        //   export GH_TOKEN=$(gh auth token)
-        // が必要。詳細は README.md。
+        // 公開リポジトリを読むだけの PAT を渡す (autopilot の読み取り・gh の確認用)。
+        // 人間の普段のトークン (`gh auth token`) は渡さない。書きこみは Bot (bin/bot-gh) だけ。
+        // ホスト用の clone から bin/devpod-up-checked で起動すると、
+        // ~/.config/smalruby-gh/container-token を GH_TOKEN にする。詳細は README.md。
         "GH_TOKEN": "${localEnv:GH_TOKEN}"
     },
 
@@ -53,57 +53,55 @@
         // fullscreen レンダラが差分描画で全角セルを消し残し、行頭に前フレームの
         // 全角文字 (例: "こ") が残るアーティファクトが出る。毎フレーム全画面を
         // 描き直すことで解消する (Ctrl+L 相当を常時適用)。
-        "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "1"
+        "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT": "1",
+
+        // 利用の計測を送らない。外への通信を絞るプロキシで拒まれ、拒否のログを埋めるため
+        // (Claude Code は datadoghq、gh は cafe.github.com)。sentry.io (Claude Code の
+        // エラーの報告) は許可の一覧に残している。
+        "DISABLE_TELEMETRY": "1",
+        "GH_TELEMETRY": "0",
+        // コンテナの中の devpod の agent (ssh-server・credentials-server) の計測
+        // (analytics.loft.rocks)。ホストの devpod の TELEMETRY=false はコンテナの中には届かない。
+        "DEVPOD_DISABLE_TELEMETRY": "true",
+        // infra の worker が cdk synth を流すときの CDK の CLI の計測 (cdk-cli-telemetry)。
+        // お知らせの取得 (cli.cdk.dev-tools.aws.dev) は post-create.sh の ~/.cdk.json で止める。
+        "CDK_DISABLE_CLI_TELEMETRY": "true"
     },
 
-    "forwardPorts": [8601],
-
-    // egress allowlist firewall (.devcontainer/init-firewall.sh) が iptables/ipset を
-    // 操作するための capability。これが無いと firewall は張られず警告で終わる。
-    "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW"],
+    // 8601: dev server、8787: autopilot のモニター。app は外へ出られないネットワークにいて
+    // ports を公開できないので、devpod (の SSH のトンネル) で転送する。
+    "forwardPorts": [8601, 8787],
 
     "initializeCommand": ".devcontainer/initialize.sh",
     "postCreateCommand": ".devcontainer/post-create.sh",
 
-    // 毎起動時に egress allowlist firewall を張り直す (iptables ルールは
-    // コンテナの network namespace に属し stop/start で消えるため)。default-DROP で
-    // GitHub / npm / Anthropic / AWS (このリージョン) のみ許可する。許可先の調整は
-    // .devcontainer/init-firewall.sh の EXTRA_HOSTS か .devcontainer/firewall-allow.local
-    // (gitignored) で行う。詳細は .devcontainer/README.md「egress allowlist firewall」。
-    // 一時的に無効化したい場合のみこの行をコメントアウトする (非推奨)。
-    "postStartCommand": ".devcontainer/init-firewall.sh",
+    // 外への規則はコンテナの外のプロキシ (.devcontainer/proxy/) にある。許可の一覧の足し方は
+    // .devcontainer/README.md の「外へ出られないネットワークとプロキシ」の「許可の一覧を足す」。
 
     "mounts": [
         // ----- 全員共通 (必須) -----
         // git の identity (commit author 等)
-        "source=${localEnv:HOME}/.gitconfig,target=/root/.gitconfig,type=bind,readonly",
-        // gh CLI 設定 (PAT 本体は GH_TOKEN env で渡す。これは hosts.yml のユーザ情報のみ)
-        "source=${localEnv:HOME}/.config/gh,target=/root/.config/gh,type=bind",
+        "source=${localEnv:HOME}/.gitconfig,target=/root/.gitconfig,type=bind,readonly"
+        // ~/.config/gh はマウントしない。hosts.yml に人間のトークンが入り、alias はホストの
+        // gh でシェルのコマンドとして動くので、コンテナから書きかえられるとホストに届く。
 
         // ----- 既存 docker-compose との volume 共有 -----
-        // `docker compose run app npm install` で生成された node_modules を
-        // devcontainer でもそのまま使う。volume 名は <project_name>_<volume_name>
-        // 形式で、project_name は docker-compose.yml の `name:` 指定で固定済み。
-        "source=smalruby3-editor_smalruby3-editor_node_modules,target=/app/node_modules,type=volume",
-        "source=smalruby3-editor_smalruby3-editor_root_npm,target=/root/.npm,type=volume",
-        "source=smalruby3-editor_smalruby3-editor_root_cache,target=/root/.cache,type=volume"
+        // node_modules / ~/.npm / ~/.cache の named volume は compose.yml に書いてある (external)。
 
         // ----- 個人マウント (必要なものだけアンコメント) -----
 
         // 関連 OSS の参照 (smalruby/ruby-sdl2, scratchfoundation/scratch-editor 等)
         // ,"source=${localEnv:HOME}/ghq,target=/ghq,type=bind"
 
-        // private の教材リポジトリ (smalruby/education。試験・採点・内部資料)。
-        // ホストの置き場所に合わせて source を直す。/app (このリポジトリ) とは別の git なので、
-        // 試験・採点のものはこちらで扱う (.claude/rules/education-content.md)。
-        // ,"source=${localEnv:HOME}/work/smalruby/education,target=/education,type=bind"
+        // private の教材リポジトリ (smalruby/education) はマウントしない。試験の解答などを、
+        // 公開リポジトリの文で操られうる worker に読ませないため (.claude/rules/education-content.md)。
 
         // ---- GitHub App bot (autopilot / bot 名義コミット) ----
-        // bot 設定 (~/.config/smalruby-bot/config = APP_ID / INSTALLATION_ID /
-        // APP_SLUG / PRIVATE_KEY_SECRET_ID 等の **非秘密設定**) を host から
+        // bot 設定 (~/.config/smalruby-bot/config = APP_ID / INSTALLATION_ID / APP_SLUG) と
+        // 秘密鍵 (~/.config/smalruby-bot/private-key.pem, mode 600) を host から
         // **read-only** で持ち込み、rebuild / delete を跨いで永続させる。
-        // 秘密鍵は AWS Secrets Manager (PRIVATE_KEY_SECRET_ID) 側に置き、生の .pem は
-        // host にもマウントにも載せない。bot-token はこのディレクトリを **読むだけ**
+        // 鍵は取られうる前提で、すぐに替えられるようにしておく (コンテナに AWS の認証は要らない。
+        // 替え方は docs/github-app-bot/README.md の「鍵のローテーション」)。bot-token はこのディレクトリを **読むだけ**
         // (token キャッシュは ~/.cache 側 = 別 volume)。ro なのでコンテナ側から host の
         // 設定を消す事故も起きない (「認証を rw マウントしない」原則に沿う)。
         // 詳細は .claude/rules/github-app-bot.md / docs/github-app-bot/README.md。
@@ -135,7 +133,10 @@
         //   マウントしないことで他プロジェクトの transcripts を隔離。
 
         // host の skills / plugins / 設定を読むだけ (container は書き換え不可)
-        // ,"source=${localEnv:HOME}/.claude/settings.json,target=/root/.claude/settings.json,type=bind,readonly"
+        // settings.json は別のパス (settings.host.json) に read-only で持ち込み、post-create.sh が
+        // 書き込める /root/.claude/settings.json へ初回だけ写す (コンテナで /model などを変えられるように。
+        // settings.json に直接 read-only でマウントすると、書き込みに失敗する)。
+        // ,"source=${localEnv:HOME}/.claude/settings.json,target=/root/.claude/settings.host.json,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/skills,target=/root/.claude/skills,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/plugins,target=/root/.claude/plugins,type=bind,readonly"
         // ,"source=${localEnv:HOME}/.claude/statusline-command.sh,target=/root/.claude/statusline-command.sh,type=bind,readonly"

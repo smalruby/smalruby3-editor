@@ -40,11 +40,12 @@ describe('writeJa through rubyToDncl', () => {
 });
 
 describe('the Smalruby Ruby of the Japanese mode', () => {
+    // The call is written with () also when the Ruby has none, as the blocks write it (#2733).
     test('a function without parameters goes back to `関数 名前():` and its call (#2166)', () => {
         const { dncl, errors } = rubyToDncl(lines('def greet', '  console.puts("hi")', 'end', '', 'greet'));
         expect(errors).toEqual([]);
-        expect(dncl).toBe(lines('関数 greet():', '    表示する("hi")', '', 'greet'));
-        expect(dnclToRuby(dncl).ruby).toBe(lines('def greet()', '  console.puts("hi")', 'end', '', 'greet'));
+        expect(dncl).toBe(lines('関数 greet():', '    表示する("hi")', '', 'greet()'));
+        expect(dnclToRuby(dncl).ruby).toBe(lines('def greet()', '  console.puts("hi")', 'end', '', 'greet()'));
     });
 
     // A sign binds tighter than `÷` (`-7 ÷ 2` is `-4`, docs/smalruby-dncl-spec.ja.md, #2548).

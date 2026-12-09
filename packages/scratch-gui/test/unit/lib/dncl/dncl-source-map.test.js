@@ -293,4 +293,17 @@ describe('DnclSourceMap', () => {
             expect(map.rubyErrorsToDncl([{ row: 99, column: 0, text: 'eof' }])[0].row).toBe(1);
         });
     });
+    // The runtime warnings use the map only for the Ruby it was made with (#2782).
+    describe('isOfRuby and jaLines', () => {
+        test('tells whether the map is of the Ruby, and gives the Japanese lines', () => {
+            const dncl = 'a = 1\n表示する(a)';
+            const { ruby, sourceMap } = dnclToRuby(dncl);
+            expect(sourceMap.isOfRuby(ruby)).toBe(true);
+            expect(sourceMap.isOfRuby(`${ruby}\n@b = 2`)).toBe(false);
+            expect(sourceMap.jaLines).toEqual(['a = 1', '表示する(a)']);
+            const bare = new DnclSourceMap([1], 1);
+            expect(bare.isOfRuby('@a = 1')).toBe(false);
+            expect(bare.jaLines).toBeNull();
+        });
+    });
 });

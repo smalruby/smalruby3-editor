@@ -56,6 +56,14 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   拡張機能が入らない（`表示する` / `【外部からの入力】` を書くと、そのブロックと一緒に入る）。
   日本語モードを許さないレッスンでは読み込まない。日本語モードを抜けても、ページを読み込み直すまでは
   読み込んだままになる（拡張機能を外す仕組みが無いため）。
+- **実行時の警告の行**（日本語モード）: 日本語タブで動かしたプログラムが、黙って結果がずれる操作（添字の範囲の外など）を
+  したら、コンソールに警告の行を出す（仕組みは [`docs/dncl/README.md`](../dncl/README.md) の「実行時の警告」）。
+  行は、左の注意の色（`$color-warning` のオレンジ）の帯と ⚠・行番号・文で、表示した行と見分けられる形にする。
+  行番号はエディタと同じ形（`(04)`）で、押すとエディタのその行へ移る（コンソールがランタイムのイベント
+  `SMALRUBY_CONSOLE_GO_TO_LINE` を出し、日本語タブが移す）。行を求められないときは行番号を出さない。
+  1 回の実行で同じ行の同じ警告は 1 行だけにし、2 回目からは文の後ろに「（3 回）」のように回数を出す。
+  警告の行は、表示した行と同じく、実行を始めると消える。日本語タブは警告をランタイムのイベント
+  `SMALRUBY_CONSOLE_WARNING`（`{key, text, line, label, count}`）で知らせ、コンソールが `key` ごとにまとめる。
 - スマホ（MobileGui）は編集中のステージを隠すので、日本語タブのプログラムが行を表示したり答えを待ったりしたら、
   再生の画面（全画面のステージ）に移してコンソールを見せる（`src/components/mobile-gui/use-console-play-view.js`。
   [`docs/mobile-ui/ui-ux.md`](../mobile-ui/ui-ux.md) の 2.8）。
@@ -67,6 +75,9 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
 | `smalruby-console`                   | コンソール                                       |
 | `smalruby-console-lines`             | 行の並び                                         |
 | `smalruby-console-line`              | 1 行（`data-kind` は `output` か `input`）       |
+| `smalruby-console-warning`           | 実行時の警告の行（`data-kind` は `warning`）     |
+| `smalruby-console-warning-line`      | 警告の行の行番号（押すとエディタのその行へ移る） |
+| `smalruby-console-warning-count`     | 警告の回数（2 回目から）                         |
 | `smalruby-console-input`             | 答えの入力の欄                                   |
 | `smalruby-console-clear`             | ［消す］                                         |
 | `smalruby-console-close`             | ［ステージにもどる］（日本語タブでは出さない）   |
@@ -130,7 +141,7 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   置き場（コンソールはステージの子のまま、質問と答えをステージから受け、portal でここに描く）
 - `packages/scratch-gui/src/components/japanese-right-column/japanese-right-column.jsx` — コンソールを出しているとき（と日本語タブ）の右の列
   （置き場・スプライトと背景の一覧の出し入れ・下の札）
-- `packages/scratch-gui/src/reducers/smalruby-console.js` — 表示するか・行・隠しているあいだの行の数
+- `packages/scratch-gui/src/reducers/smalruby-console.js` — 表示するか・行（警告の行は `key` ごとに 1 行にまとめて回数を数える）・隠しているあいだの行の数
 - `packages/scratch-gui/src/lib/smalruby-console.js` — ほかの画面（日本語タブ）から表示する口
 - `packages/scratch-gui/src/components/mobile-gui/use-console-play-view.js` — スマホで、表示・入力のときに再生の画面へ移す
 - upstream のファイル（マーカー付き）: `src/components/stage/stage.jsx`・`src/containers/stage.jsx`・
