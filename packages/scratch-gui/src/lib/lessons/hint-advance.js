@@ -15,7 +15,7 @@ export const ADVANCE_KINDS = Object.freeze([
     'placed',
     // {together: [opcode, ...]}: そのブロックが全部 1 つのスクリプトにつながった
     'together',
-    // {tab: 'code' | 'costumes' | 'sounds'}: そのタブを開いた
+    // {tab: 'code' | 'costumes' | 'sounds' | 'ruby'}: そのタブを開いた
     'tab',
     // {costume: n}: いま選んでいるスプライトの絵が n 番目（1 から）になった
     'costume',

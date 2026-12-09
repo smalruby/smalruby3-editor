@@ -203,6 +203,122 @@ const messages = defineMessages({
         description: 'Error message when a symbol is compared with non-symbol using >, <, >=, <=',
         id: 'gui.smalruby3.rubyToBlocksConverter.symbolCannotCompare',
     },
+    studuinoDeclarationOnlyInStage: {
+        defaultMessage:
+            'studuino do ... end (the port settings of Studuino) can only be written in the Stage.\n' +
+            'Move it to the top of the Stage script.',
+        description: 'Error message of Studuino mode in Ruby (#3155)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage',
+    },
+    studuinoDeclarationDuplicated: {
+        defaultMessage:
+            'studuino do ... end can be written only once.\nPut all the parts in one studuino do ... end.',
+        description: 'Error message of Studuino mode in Ruby (#3155)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated',
+    },
+    studuinoDeclarationNotAtTop: {
+        defaultMessage:
+            'studuino do ... end must be written at the top of the Stage script, not inside a class, a method or a block.',
+        description: 'Error message of Studuino mode in Ruby (#3155)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop',
+    },
+    studuinoWrongDeclaration: {
+        defaultMessage:
+            '"{ SOURCE }" is not a declaration of a part.\nWrite a part and its port (e.g. light_sensor :A6).',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration',
+    },
+    studuinoUnknownPart: {
+        defaultMessage: '"{ SOURCE }": this part is not a part of Studuino.\nUse one of: { PARTS }.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart',
+    },
+    studuinoUnknownPort: {
+        defaultMessage: '"{ PORT }" is not a port of Studuino.\nUse D2, D4, D7-D12, M1, M2 or A0-A7.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPort',
+    },
+    studuinoPartNotForPort: {
+        defaultMessage:
+            '{ PART } cannot be connected to port { PORT }.\nChoose a port that the part can be connected to.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotForPort',
+    },
+    studuinoPortDuplicated: {
+        defaultMessage: 'Port { PORT } is declared twice.\nOne port can have only one part.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPortDuplicated',
+    },
+    studuinoNoCalibration: {
+        defaultMessage: '{ PART } has no calibration.\nOnly dc_motor and servo_motor take calibration:.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNoCalibration',
+    },
+    studuinoBadCalibration: {
+        defaultMessage: 'The calibration of { PART } must be an integer from { MIN } to { MAX }.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration',
+    },
+    studuinoPartNotDeclared: {
+        defaultMessage:
+            '"{ SOURCE }": { PART } is not connected to port { PORT }.\n' +
+            'Write { DECLARATION } in studuino do ... end, or set the port in the port settings.',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared',
+    },
+    studuinoPartNotConnected: {
+        defaultMessage:
+            '"{ SOURCE }": no { PART } is connected.\n' +
+            'Write { RUBY_PART } and its port in studuino do ... end, or set the port in the port settings.',
+        description: 'Error message of Studuino mode in Ruby: a part without its port is not connected (#3155)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected',
+    },
+    studuinoNormalPartPorts: {
+        defaultMessage:
+            '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\n' +
+            'Write it like { EXAMPLE }.',
+        description:
+            'Error message of normal mode in Ruby: a part at a port that is not one of the fixed ports (#3160)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts',
+    },
+    studuinoNormalPartUnavailable: {
+        defaultMessage:
+            '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\n' +
+            'To use it, change to "Write and run" (Studuino mode).',
+        description: 'Error message of normal mode in Ruby: a part that is not on the fixed ports (#3160)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable',
+    },
+    studuinoPortNeeded: {
+        defaultMessage: '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
+        description: 'Error message of Studuino mode in Ruby: two or more parts of a kind need the port (#3155)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded',
+    },
+    studuinoPortNotSymbol: {
+        defaultMessage: '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
+        description: 'Error message of Studuino mode in Ruby: the port is not a symbol (#3155)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol',
+    },
+    studuinoNormalModeCall: {
+        defaultMessage:
+            '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\n' +
+            'Use the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
+        description: 'Error message of Studuino mode in Ruby (#2218)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall',
+    },
+    studuinoRecursiveCall: {
+        defaultMessage:
+            '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\n' +
+            'In Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+        description: 'Error message of Studuino mode in Ruby: a recursive call of a block definition (#3162)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall',
+    },
+    studuinoStringArgument: {
+        defaultMessage:
+            '"{ SOURCE }": a string is given to an argument of "{ NAME }".\n' +
+            'In Studuino mode, give only numbers and true / false to the arguments of a block definition.',
+        description: 'Error message of Studuino mode in Ruby: a string to an argument of a block definition (#3162)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument',
+    },
 });
 
 // from scratch-vm/src/serialization/sb3.js

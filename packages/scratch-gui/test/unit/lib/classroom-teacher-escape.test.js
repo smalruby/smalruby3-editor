@@ -3,7 +3,10 @@ import {
     describeFocus,
     escapeAction,
     findFocusTarget,
+    focusToRemember,
+    isHideButton,
     leaveFocus,
+    rememberFocus,
 } from '../../../src/lib/classroom-teacher-escape.js';
 
 const makeRoot = (html) => {
@@ -120,5 +123,83 @@ describe('leaveFocus (#3220)', () => {
         expect(document.activeElement).toBe(outside);
         leaveFocus(null, outside);
         expect(onBlur).not.toHaveBeenCalled();
+    });
+});
+
+describe('focusToRemember (#3281)', () => {
+    const html =
+        '<header><button data-testid="classroom-teacher-back-to-editor"><span>back</span></button></header>' +
+        '<button data-testid="row-toggle">a</button><button data-testid="row-toggle">b</button>';
+
+    test('the「← エディタに戻る」button is the hiding button, not a place to come back to', () => {
+        const root = makeRoot(html);
+        expect(isHideButton(root.querySelector('[data-testid="classroom-teacher-back-to-editor"]'))).toBe(true);
+        expect(isHideButton(root.querySelector('span'))).toBe(true);
+        expect(isHideButton(root.querySelectorAll('[data-testid="row-toggle"]')[1])).toBe(false);
+        expect(isHideButton(null)).toBe(false);
+    });
+
+    test('hiding with「← エディタに戻る」remembers where the focus was before the button', () => {
+        const root = makeRoot(html);
+        const back = root.querySelector('[data-testid="classroom-teacher-back-to-editor"]');
+        const toggle = root.querySelectorAll('[data-testid="row-toggle"]')[1];
+        expect(focusToRemember(root, back, toggle)).toBe(toggle);
+        expect(describeFocus(root, focusToRemember(root, back, toggle))).toEqual({ testId: 'row-toggle', index: 1 });
+    });
+
+    test('Escape (the focus is not on the button) keeps the focused element', () => {
+        const root = makeRoot(html);
+        const toggles = root.querySelectorAll('[data-testid="row-toggle"]');
+        expect(focusToRemember(root, toggles[0], toggles[1])).toBe(toggles[0]);
+        expect(focusToRemember(root, document.body, toggles[1])).toBe(document.body);
+    });
+
+    test('nothing to come back to when the earlier element is gone or outside', () => {
+        const root = makeRoot(html);
+        const back = root.querySelector('[data-testid="classroom-teacher-back-to-editor"]');
+        const gone = document.createElement('button');
+        const outside = makeRoot('<button data-testid="other">x</button>').firstChild;
+        expect(focusToRemember(root, back, null)).toBeNull();
+        expect(focusToRemember(root, back, gone)).toBeNull();
+        expect(focusToRemember(root, back, outside)).toBeNull();
+        expect(focusToRemember(root, back, back)).toBeNull();
+    });
+});
+
+describe('rememberFocus (#3281)', () => {
+    const html =
+        '<header><button data-testid="classroom-teacher-back-to-editor">back</button></header>' +
+        '<div data-testid="board-menu"><button data-testid="board-menu-item">x</button></div>' +
+        '<button data-testid="row-toggle">a</button><button data-testid="row-toggle">b</button>';
+
+    test('Escape remembers the focused element', () => {
+        const root = makeRoot(html);
+        const toggle = root.querySelectorAll('[data-testid="row-toggle"]')[1];
+        expect(rememberFocus(root, toggle, null)).toEqual({ testId: 'row-toggle', index: 1 });
+    });
+
+    test('the button remembers the element focused before it, where it is now', () => {
+        const root = makeRoot(html);
+        const back = root.querySelector('[data-testid="classroom-teacher-back-to-editor"]');
+        const toggle = root.querySelectorAll('[data-testid="row-toggle"]')[1];
+        const last = { element: toggle, memory: { testId: 'stale', index: 0 } };
+        expect(rememberFocus(root, back, last)).toEqual({ testId: 'row-toggle', index: 1 });
+    });
+
+    test('the button remembers where a removed element was (a menu closed on mousedown)', () => {
+        const root = makeRoot(html);
+        const back = root.querySelector('[data-testid="classroom-teacher-back-to-editor"]');
+        const item = root.querySelector('[data-testid="board-menu-item"]');
+        const last = { element: item, memory: describeFocus(root, item) };
+        item.remove();
+        expect(rememberFocus(root, back, last)).toEqual({ testId: 'board-menu-item', index: 0 });
+        expect(findFocusTarget(root, rememberFocus(root, back, last))).toBeNull();
+    });
+
+    test('nothing is remembered when nothing was focused before the button', () => {
+        const root = makeRoot(html);
+        const back = root.querySelector('[data-testid="classroom-teacher-back-to-editor"]');
+        expect(rememberFocus(root, back, null)).toBeNull();
+        expect(rememberFocus(root, back, { element: document.createElement('button'), memory: null })).toBeNull();
     });
 });

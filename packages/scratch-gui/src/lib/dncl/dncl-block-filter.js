@@ -24,6 +24,10 @@ const DNCL_ALLOWED_BLOCKS = [
     // Console: 表示する and 【外部からの入力】 (docs/dncl/design.md, chapter 5)
     'smalrubyConsole_',
 
+    // Koshien: all, when the project has the extension (#2734). Every block is written in the
+    // Japanese (`移動する(…)`, `自分の座標()`, …, ./koshien-ja-notation.js).
+    'koshien_',
+
     // Variables: no "show variable" / "hide variable" (the Japanese has no stage, #2629)
     'data_variable',
     'data_setvariableto',
@@ -45,6 +49,19 @@ const DNCL_ALLOWED_BLOCKS = [
     'argument_reporter_string_number',
     'argument_reporter_boolean',
 ];
+
+/**
+ * The extensions whose category the palette of DNCL mode shows (when the project has them):
+ * the console (表示する / 入力する, docs/dncl/design.md, chapter 5) and koshien (#2734).
+ */
+const DNCL_EXTENSIONS = ['smalrubyConsole', 'koshien'];
+
+/**
+ * Check if the category of an extension is shown in DNCL mode.
+ * @param {string} extensionId - The extension (category) id.
+ * @returns {boolean} True if the category is shown.
+ */
+const isDnclExtension = (extensionId) => DNCL_EXTENSIONS.includes(extensionId);
 
 /**
  * Check if a block opcode is allowed in DNCL mode.
@@ -71,4 +88,11 @@ const DNCL_HIDDEN_CATEGORIES = ['motion', 'looks', 'sound', 'events', 'sensing']
  */
 const isDnclHiddenCategory = (categoryId) => DNCL_HIDDEN_CATEGORIES.includes(categoryId);
 
-export { DNCL_ALLOWED_BLOCKS, DNCL_HIDDEN_CATEGORIES, isDnclAllowedBlock, isDnclHiddenCategory };
+export {
+    DNCL_ALLOWED_BLOCKS,
+    DNCL_EXTENSIONS,
+    DNCL_HIDDEN_CATEGORIES,
+    isDnclAllowedBlock,
+    isDnclExtension,
+    isDnclHiddenCategory,
+};

@@ -22,6 +22,7 @@ const Finish = {
         this._markTopLevelBlocks(topBlocks);
         this._rejectRubyBlocksAndCollectExtensions();
         this._rejectProceduresNotDefined();
+        this._rejectStuduinoProcedureCalls();
 
         this._dropUnusedHashVariables();
         this._rejectVariableAndListOfSameName();

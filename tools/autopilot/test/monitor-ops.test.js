@@ -7,10 +7,11 @@ const { MONITOR_HTML } = require('../src/monitor');
 const { BACKGROUND_ACTION_PATHS } = require('../src/monitor-actions');
 const ops = require('../src/monitor-ops');
 const { FAILURE_CLIENT_FNS } = require('../src/monitor-failures');
+const { delegateTargets } = require('../src/human-action');
 
 const {
     TOAST_OK_MS, TOAST_ERR_MS, MONITOR_OPERATIONS, OP_LABELS,
-    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, OPS_CLIENT_FNS,
+    opKey, opUrl, opKeyForControl, settleWatchedJobs, runningJobKeys, runningJobsByIssue, jobToast, isNotNowError, markNoResponse, isNoResponseError, NO_RESPONSE_MESSAGE, OPS_CLIENT_FNS,
 } = ops;
 
 // ---- 操作の一覧（漏れの検出） ----
@@ -87,7 +88,7 @@ test('opKey: Issue があれば op:番号、無ければ op だけ', () => {
 
 test('opUrl: 後ろで続ける操作は async=1 と issue を付ける（URL に issue があれば重ねない）', () => {
     assert.strictEqual(opUrl('delegate', { background: true, issue: 7 }), '/delegate?async=1&issue=7');
-    assert.strictEqual(opUrl('release-check/merge', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/merge?issue=9&async=1');
+    assert.strictEqual(opUrl('release-check/close', { background: true, issue: 9, query: { issue: 9 } }), '/release-check/close?issue=9&async=1');
     assert.strictEqual(opUrl('tick', { background: true }), '/tick?async=1');
     assert.strictEqual(opUrl('tasks/run', { query: { id: 'a b' } }), '/tasks/run?id=a%20b');
     assert.strictEqual(opUrl('answer', { background: false, issue: 3 }), '/answer');
@@ -102,7 +103,7 @@ test('opKeyForControl: 描き直したボタンから操作の鍵を決める', 
     assert.strictEqual(opKeyForControl({ act: 'rel-collect', issue: '7' }), 'delegate:7');
     assert.strictEqual(opKeyForControl({ act: 'ans-go', issue: '8' }), 'answer:8');
     assert.strictEqual(opKeyForControl({ act: 'ans-save', issue: '8' }), 'answer:8');
-    assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'merge-epic' }), 'release-check/merge:9');
+    assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'merge-epic' }), 'release-check/merge-check:9');
     assert.strictEqual(opKeyForControl({ act: 'fy-ask', issue: '9', fyAct: 'resolve' }), 'resolve-conflict:9');
     assert.strictEqual(opKeyForControl({ act: 'fy-do', issue: '9', fyAct: 'open' }), null);
     assert.strictEqual(opKeyForControl({ act: 'exp' }), null);
@@ -170,7 +171,7 @@ function fakeElements() {
     };
 }
 
-function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
+function loadRunOp({ fetchImpl, buttons = [], navigator = {}, doc = {}, extraSrc = '' }) {
     const start = MONITOR_HTML.indexOf('// ---- 操作の部品（#2874）');
     const end = MONITOR_HTML.indexOf('\n// Size（triage', start);
     assert.ok(start > 0 && end > start);
@@ -180,22 +181,23 @@ function loadRunOp({ fetchImpl, buttons = [], navigator = {} }) {
         OP_LABELS, esc: (x) => String(x), setTimeout, toasts, navigator, lastBoard: null,
         ilink: (n) => '#' + n, goBtn: (label, attrs) => '<button ' + attrs + '>' + label + '</button>', findItem: () => null,
         toast: (text, isErr, opts) => toasts.push(opts ? { text, isErr: Boolean(isErr), opts } : { text, isErr: Boolean(isErr) }),
-        fetch: fetchImpl,
-        document: {
+        fetch: fetchImpl, delegateTargets, refresh: () => {},
+        // doc: テストが activeElement などを足して、あとから書きかえられるよう、同じ物を document にする
+        document: Object.assign(doc, {
             getElementById,
             querySelectorAll: (sel) => {
                 if (sel === 'button.op-busy') return buttons.filter((b) => b.classList.contains('op-busy'));
                 if (sel === 'button.op-held') return buttons.filter((b) => b.classList.contains('op-held'));
                 return buttons;
             },
-        },
+        }),
     });
     const fns = [...OPS_CLIENT_FNS, ...FAILURE_CLIENT_FNS].map(String).join('\n');
-    vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end)
-        + '\nthis.api = { runOp, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
+    vm.runInContext(fns + '\n' + MONITOR_HTML.slice(start, end) + '\n' + extraSrc
+        + '\nthis.api = { runOp, delegateMany: typeof delegateMany === \'function\' ? delegateMany : null, settleJobs, busyOps, get heldOps() { return heldOps; }, get watched() { return watchedJobs; }, get busyByIssue() { return busyByIssue; },'
         + ' get localFailures() { return localFailures; }, get copied() { return copiedFailures; }, setBoard(d) { lastBoard = d; },'
-        + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures };', ctx);
-    return { api: ctx.api, toasts, el: getElementById };
+        + ' renderFailures, currentFailures, openFailureRequest, copyFailureRequest, dismissFailure, clearFailures, runMenuAct, applyBusy, menuOps };', ctx);
+    return { api: ctx.api, toasts, el: getElementById, ctx };
 }
 
 function jsonResponse(status, body) {
@@ -238,6 +240,125 @@ test('runOp: 失敗したらボタンを戻してもう一度押せるように�
     assert.ok(!btn.classes.has('op-ok'));
     assert.strictEqual(seen.status, 409);
     assert.deepStrictEqual(toasts, [{ text: '#4 の「あとでやるを切りかえる」ができませんでした: #4 は処理中です', isErr: true }]);
+});
+
+// ---- 「いまはできない」の断り（#3026）: トーストだけ（「一覧で見る」なし）・失敗の一覧に載せない ----
+
+test('isNotNowError: その場の応答の本文か、後ろの処理の job の notNow が true のときだけ', () => {
+    assert.strictEqual(isNotNowError({ status: 409, body: { error: 'busy', notNow: true } }), true);
+    assert.strictEqual(isNotNowError({ status: 'failed', code: 409, notNow: true }), true);
+    assert.strictEqual(isNotNowError({ status: 409, body: { error: 'no open PR' } }), false);
+    assert.strictEqual(isNotNowError({ notNow: 'yes' }), false);
+    assert.strictEqual(isNotNowError(null), false);
+    assert.strictEqual(isNotNowError(new Error('Failed to fetch')), false);
+});
+
+test('runOp: 「いまはできない」の断りは、失敗のトーストに「一覧で見る」を付けず、このページの一覧にも足さない', async () => {
+    const fetchImpl = async () => jsonResponse(409, { ran: false, busy: true, error: 'tick already running', notNow: true });
+    const btn = fakeButton();
+    const { api, toasts } = loadRunOp({ fetchImpl, buttons: [btn] });
+    assert.strictEqual(await api.runOp({ op: 'tick', btn }), null);
+    // opts はページの中（vm）の物なので、JSON にして比べる
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{ text: '「tick を走らせる」ができませんでした: tick already running', isErr: true, opts: { list: false } }]);
+    assert.strictEqual(api.localFailures.length, 0);
+    assert.strictEqual(btn.disabled, false, 'もう一度押せる');
+});
+
+test('settleJobs: 後ろの処理が「いまはできない」の断りで済んだら、「一覧で見る」なしの失敗のトースト', async () => {
+    const fetchImpl = async () => jsonResponse(202, { accepted: true, jobId: 'j1' });
+    const { api, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'tick', background: true, err: (m, x) => (x && x.code === 409 ? 'tick はもう走っています' : 'tick を走らせられませんでした: ' + m) });
+    toasts.length = 0;
+    api.settleJobs({ actions: { jobs: [{ id: 'j1', action: 'tick', issue: null, status: 'failed', code: 409, error: 'tick already running', notNow: true }] } });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{ text: 'tick はもう走っています', isErr: true, opts: { list: false } }]);
+    assert.strictEqual(api.localFailures.length, 0);
+});
+
+/** ⋯ のボタン（行の ⋯ は data-menu-key="row:<issue>"） */
+function fakeMenuButton(menuKey) {
+    const b = fakeButton();
+    b.dataset.menuKey = menuKey;
+    return b;
+}
+
+test('⋯ の項目: 押した項目ではなく ⋯ のボタンを回し、描き直した ⋯ も回したまま、成功したら ⋯ を光らせる（#3025）', async () => {
+    let release;
+    const fetchImpl = () => new Promise((r) => { release = () => r(jsonResponse(200, { priority: 'P0' })); });
+    const more = fakeMenuButton('row:5');
+    const other = fakeMenuButton('row:6');
+    const buttons = [more, other];
+    const { api } = loadRunOp({ fetchImpl, buttons });
+    // メニューの項目（setPriority など）は btn を渡さずに runOp を呼ぶ。⋯ の鍵は runMenuAct が渡す
+    let p;
+    api.runMenuAct(() => { p = api.runOp({ op: 'priority', issue: 5, body: { issue: 5, priority: 'P0' } }); }, 'row:5');
+    assert.strictEqual(more.disabled, true, '押した直後に ⋯ を押せなくする');
+    assert.ok(more.classes.has('op-busy'), '⋯ の中に回る印');
+    assert.ok(!other.classes.has('op-busy'), 'ほかの行の ⋯ はそのまま');
+    // 5 秒ごとの描き直しで ⋯ が作り直されても、通信中は回したまま
+    const fresh = fakeMenuButton('row:5');
+    buttons.splice(0, 1, fresh);
+    api.applyBusy();
+    assert.ok(fresh.classes.has('op-busy'));
+    assert.strictEqual(fresh.disabled, true);
+    release();
+    await p;
+    assert.ok(!fresh.classes.has('op-busy'));
+    assert.strictEqual(fresh.disabled, false);
+    assert.ok(fresh.classes.has('op-ok'), '成功したら ⋯ を光らせる');
+    assert.deepStrictEqual(Object.keys(api.menuOps), [], '済んだら ⋯ の覚えを消す');
+});
+
+test('⋯ の項目: 失敗したら ⋯ を元に戻して押せるようにし、光らせない（#3025）', async () => {
+    const fetchImpl = async () => jsonResponse(500, { error: 'boom' });
+    const more = fakeMenuButton('row:4');
+    const { api } = loadRunOp({ fetchImpl, buttons: [more] });
+    let p;
+    api.runMenuAct(() => { p = api.runOp({ op: 'later', issue: 4, body: {} }); }, 'row:4');
+    assert.ok(more.classes.has('op-busy'));
+    await p;
+    assert.strictEqual(more.disabled, false);
+    assert.ok(!more.classes.has('op-busy'));
+    assert.ok(!more.classes.has('op-ok'));
+});
+
+test('上の ⋯ の項目（tick）: ⋯ を回し、受け付けたら ⋯ を戻して光らせる（後ろの処理のあいだ ⋯ は押せる・#3025）', async () => {
+    const fetchImpl = async () => jsonResponse(202, { accepted: true, jobId: 'j9', action: 'tick' });
+    const more = fakeMenuButton('global');
+    const { api } = loadRunOp({ fetchImpl, buttons: [more] });
+    const p = api.runOp({ op: 'tick', menu: 'global', background: true });
+    assert.ok(more.classes.has('op-busy'));
+    assert.strictEqual(more.disabled, true);
+    await p;
+    assert.ok(api.heldOps.has('tick'));
+    assert.ok(!more.classes.has('op-busy'));
+    assert.ok(!more.classes.has('op-held'), '⋯ はほかの項目のために押せるまま');
+    assert.strictEqual(more.disabled, false);
+    assert.ok(more.classes.has('op-ok'));
+});
+
+test('上の ⋯ の項目: 済んだら、外れていたフォーカスを ⋯ へ戻す。ほかへ動いたフォーカスは奪わない（#2525・#3025）', async () => {
+    const body = { tag: 'body' };
+    const doc = { body, activeElement: body };
+    const fetchImpl = async () => jsonResponse(200, {});
+    const more = fakeMenuButton('global');
+    const focused = [];
+    more.focus = () => { focused.push(more.disabled); doc.activeElement = more; };
+    const { api } = loadRunOp({ fetchImpl, buttons: [more], doc });
+    await api.runOp({ op: 'refresh', menu: 'global' });
+    assert.deepStrictEqual(focused, [false], '押せるようにしてから ⋯ へ戻す');
+    // 人間がほかの所へフォーカスを動かしていたら奪わない
+    doc.activeElement = { tag: 'input' };
+    await api.runOp({ op: 'refresh', menu: 'global' });
+    assert.deepStrictEqual(focused, [false]);
+});
+
+test('⋯ の項目の配線: 行の ⋯ と上の ⋯ に鍵、メニューの項目は runMenuAct を通し、上の ⋯ の項目は menu を渡す（#3025）', () => {
+    assert.match(MONITOR_HTML, /data-act="rowmenu" data-issue="' \+ issue \+ '" data-menu-key="row:' \+ issue \+ '"/);
+    assert.match(MONITOR_HTML, /id="globalmenubtn" data-menu-key="global"/);
+    assert.match(MONITOR_HTML, /const mk = openMenuKey; closeMenus\(\); if \(fn\) runMenuAct\(fn, mk\);/);
+    for (const op of ['tick', 'refresh', 'current-status']) {
+        assert.match(MONITOR_HTML, new RegExp("runOp\\(\\{ op: '" + op + "', menu: 'global'"), op);
+    }
 });
 
 test('runOp: 後ろで続ける操作は受け付けたら戻し、処理中のあいだは押せず、/board で済んだらトースト', async () => {
@@ -284,6 +405,109 @@ test('runOp: 後ろの処理が失敗したら失敗のトースト、daemon の
     assert.strictEqual(api.watched.length, 0);
 });
 
+// ---- daemon につながらない（#3027）: ブラウザの生の「Failed to fetch」ではなく「daemon とつながりません」 ----
+
+test('markNoResponse / isNoResponseError: fetch が投げた TypeError（状態なし）にだけ印を付ける', () => {
+    assert.strictEqual(NO_RESPONSE_MESSAGE, 'daemon とつながりません');
+    for (const m of ['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed']) {
+        assert.strictEqual(isNoResponseError(markNoResponse(new TypeError(m))), true, m);
+    }
+    // ページの中（vm）の TypeError は別の realm なので、名前で見る
+    assert.strictEqual(isNoResponseError(markNoResponse({ name: 'TypeError', message: 'Failed to fetch' })), true);
+    // 印の無い TypeError（後ろの処理のバグ）は取り違えない
+    assert.strictEqual(isNoResponseError(new TypeError('Cannot read properties of undefined')), false);
+    const http = new Error('boom');
+    http.status = 500;
+    assert.strictEqual(isNoResponseError(markNoResponse(http)), false);
+    assert.strictEqual(isNoResponseError(markNoResponse(new Error('Failed to fetch'))), false);
+    assert.strictEqual(markNoResponse(null), null);
+    assert.strictEqual(isNoResponseError(null), false);
+    assert.strictEqual(isNoResponseError('Failed to fetch'), false);
+});
+
+test('runOp: daemon につながらないときは、トーストも一覧の行も「daemon とつながりません」にする（#3027）', async () => {
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const { api, el, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'refresh', err: (m) => 'GitHub から読み直せませんでした: ' + m });
+    await api.runOp({ op: 'later', issue: 4, body: {} });
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr]), [
+        ['GitHub から読み直せませんでした: daemon とつながりません', true],
+        ['#4 の「あとでやるを切りかえる」ができませんでした: daemon とつながりません', true],
+    ]);
+    // 一覧には載るので「一覧で見る」を付ける
+    assert.strictEqual(toasts[0].opts, undefined);
+    // ブラウザの元の文は、一覧の行（と依頼文）に補足として残す
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => f.error))), [
+        'daemon とつながりません（ブラウザの文: Failed to fetch）',
+        'daemon とつながりません（ブラウザの文: Failed to fetch）',
+    ]);
+    assert.ok(el('pane-fail').innerHTML.includes('daemon とつながりません（ブラウザの文: Failed to fetch）'));
+});
+
+test('runOp: 後ろの処理（onOk）のバグの TypeError は「daemon とつながりません」にしない（#3027）', async () => {
+    const fetchImpl = async () => jsonResponse(200, {});
+    const { api, toasts } = loadRunOp({ fetchImpl });
+    await api.runOp({ op: 'refresh', err: (m) => 'GitHub から読み直せませんでした: ' + m,
+        onOk: () => { throw new TypeError('Cannot read properties of undefined'); } });
+    // 送信は済んでいる（成功のトーストのあと onOk で落ちる）。失敗のトーストはブラウザの元の文のまま
+    assert.strictEqual(toasts.length, 2);
+    assert.deepStrictEqual([toasts[1].text, toasts[1].isErr],
+        ['GitHub から読み直せませんでした: Cannot read properties of undefined', true]);
+    assert.ok(!toasts[1].text.includes('daemon とつながりません'));
+});
+
+test('delegateMany: 子に届かなかったときも「daemon とつながりません」にし、失敗の一覧に足す（#3027）', async () => {
+    const start = MONITOR_HTML.indexOf('let delegateGroupSeq = 0;');
+    const end = MONITOR_HTML.indexOf('// 「AI に任せる」（人間待ちの行）', start);
+    assert.ok(start > 0 && end > start);
+    const fetchImpl = async () => { throw new TypeError('Failed to fetch'); };
+    const { api, toasts } = loadRunOp({ fetchImpl, extraSrc: MONITOR_HTML.slice(start, end) });
+    await api.delegateMany({ issue: 10, targets: [11, 12] }, null);
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr]), [
+        ['#10: 0 件を任せ、#11・#12 は任せられませんでした: daemon とつながりません', true],
+    ]);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.error]))), [
+        ['delegate', 12, 'daemon とつながりません（ブラウザの文: Failed to fetch）'],
+        ['delegate', 11, 'daemon とつながりません（ブラウザの文: Failed to fetch）'],
+    ]);
+});
+
+test('delegateMany: 子の 403（合言葉が古い）も、ふつうの操作と同じく失敗の一覧に足し、「一覧で見る」を付ける（#3202）', async () => {
+    const start = MONITOR_HTML.indexOf('let delegateGroupSeq = 0;');
+    const end = MONITOR_HTML.indexOf('// 「AI に任せる」（人間待ちの行）', start);
+    const fetchImpl = async (url) => (url.includes('issue=11')
+        ? jsonResponse(403, { error: 'forbidden: token' })
+        : jsonResponse(500, { error: 'boom' }));
+    const { api, toasts } = loadRunOp({ fetchImpl, extraSrc: MONITOR_HTML.slice(start, end) });
+    await api.delegateMany({ issue: 10, targets: [11, 12] }, null);
+    assert.deepStrictEqual(toasts.map((t) => [t.text, t.isErr, t.opts]), [
+        ['#10: 0 件を任せ、#11・#12 は任せられませんでした: forbidden: token', true, undefined],
+    ]);
+    // 403 の子だけを足す（500 は daemon が記録するので足さない。runOp の catch と同じ）
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.status, f.error]))), [
+        ['delegate', 11, 403, 'forbidden: token'],
+    ]);
+});
+
+test('学びの PR の確かめ・作成の断り（200 で error）は失敗の一覧に載らないので、「一覧で見る」を付けない（#3202）', async () => {
+    const start = MONITOR_HTML.indexOf("document.getElementById('lt-learn-btn').onclick");
+    const end = MONITOR_HTML.indexOf("document.getElementById('lt-task-form').onsubmit", start);
+    assert.ok(start > 0 && end > start);
+    for (const [action, text] of [
+        ['merge', '学びの PR を確かめられませんでした: CI が通っていません'],
+        ['pr', '学びの PR を作れませんでした: CI が通っていません'],
+    ]) {
+        const fetchImpl = async () => jsonResponse(200, { merged: false, error: 'CI が通っていません' });
+        const { api, toasts, el } = loadRunOp({ fetchImpl,
+            extraSrc: 'let ltLearnAction = ' + JSON.stringify(action) + '; let ltLearnPr = null; function ltRefresh() {}\n' + MONITOR_HTML.slice(start, end) });
+        await el('lt-learn-btn').onclick({ currentTarget: null });
+        // opts はページの中（vm）の物なので、JSON にして比べる
+        assert.deepStrictEqual(JSON.parse(JSON.stringify(toasts)), [{ text, isErr: true, opts: { list: false } }]);
+        assert.strictEqual(el('lt-learn-msg').textContent, 'CI が通っていません');
+        assert.strictEqual(api.localFailures.length, 0);
+    }
+});
+
 // ---- 失敗の一覧と「AI に調べてもらう」（#2875） ----
 
 test('runOp: daemon に届かなかった失敗（つながらない・合言葉が古い）は、このページの失敗の一覧に足す', async () => {
@@ -301,7 +525,7 @@ test('runOp: daemon に届かなかった失敗（つながらない・合言葉
     await api.runOp({ op: 'priority', issue: 5, body: {} });
     assert.deepStrictEqual(JSON.parse(JSON.stringify(api.localFailures.map((f) => [f.action, f.issue, f.status, f.error, f.local]))), [
         ['tick', null, 403, 'forbidden: token', true],
-        ['later', 4, 0, 'Failed to fetch', true],
+        ['later', 4, 0, 'daemon とつながりません（ブラウザの文: Failed to fetch）', true],
     ], 'daemon が記録する失敗（500）は足さない');
     // 札に数を出す
     assert.strictEqual(el('failpill').hidden, false);

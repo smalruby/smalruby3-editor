@@ -39,9 +39,10 @@ describe('DNCL → Ruby → DNCL: calls the Japanese mode has (issue #1679)', ()
         expect(dnclToRuby(dncl).ruby.split('\n')[3]).toBe('あいさつ()');
     });
 
+    // It is written back with () (#2733), as the blocks write it without.
     test('a call of a defined function without parentheses', () => {
         const dncl = lines('関数 greet():', '    表示する("hi")', 'greet');
-        expect(roundtrip(dncl)).toBe(dncl);
+        expect(roundtrip(dncl)).toBe(lines('関数 greet():', '    表示する("hi")', 'greet()'));
         expect(dnclToRuby(dncl).ruby.split('\n')[3]).toBe('greet');
     });
 

@@ -6,7 +6,14 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import LessonsLibrary from '../../../src/components/lessons-library/lessons-library.jsx';
-import { COURSES, defineCourse, defineLesson, findChallenge, LANGUAGES } from '../../../src/lib/lessons/courses';
+import {
+    COURSE_CATEGORIES,
+    COURSES,
+    defineCourse,
+    defineLesson,
+    findChallenge,
+    LANGUAGES,
+} from '../../../src/lib/lessons/courses';
 import { emptyProgress, markChallengeCompleted } from '../../../src/lib/lessons/lesson-progress';
 import { colorModeMap } from '../../../src/lib/settings/color-mode';
 import en from '../../../src/locales/en';
@@ -16,7 +23,7 @@ import ja from '../../../src/locales/ja';
 const store = configureStore()({ locales: { isRtl: false } });
 
 const LESSON = COURSES[0].lessons[0];
-// コースの 11 のチャレンジ（レッスン 1: 4・レッスン 2: 3・レッスン 3: 4）
+// コースの 13 のチャレンジ（レッスン 1: 4・レッスン 2: 4・レッスン 3: 5）
 const ALL_IDS = COURSES[0].lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
 const LESSON_IDS = ['blocks-l1', 'blocks-l2', 'blocks-l3'];
 
@@ -58,7 +65,7 @@ const renderLibrary = (props = {}, { locale = 'en', messages = en } = {}) => {
 
 describe('LessonsLibrary', () => {
     test('shows the title, the search box and only the languages that have a course', () => {
-        const { getByTestId, queryByTestId, getByText } = renderLibrary();
+        const { getAllByTestId, getByTestId, queryByTestId, getByText } = renderLibrary();
         expect(getByTestId('lessons-library')).toBeInTheDocument();
         expect(getByText('Choose a Lesson')).toBeInTheDocument();
         expect(getByTestId('lessons-library-search').querySelector('input')).toHaveAttribute('placeholder', 'Search');
@@ -67,8 +74,28 @@ describe('LessonsLibrary', () => {
         // Ruby・日本語のボタンは、コースができたら出す
         expect(queryByTestId('lessons-library-tab-ruby')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-tab-dncl')).not.toBeInTheDocument();
-        // コースが 4 つまではコースのボタンを出さない
+        // 上の段はコースのボタンではなく、ジャンル（カテゴリ）へのリンク（#3286）。点線のコースのボタンは無い
         expect(queryByTestId('lessons-library-course-nav')).not.toBeInTheDocument();
+        expect(
+            getAllByTestId(/^lessons-library-category-nav-/).map((el) =>
+                el.dataset.testid.replace(/^lessons-library-category-nav-/, ''),
+            ),
+        ).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
+        // コースは、ジャンルの中で学年の低い順（#3286）
+        expect(
+            getAllByTestId(/^lessons-library-course-[a-z-]+$/)
+                .filter((el) => el.tagName === 'SECTION')
+                .map((el) => el.dataset.testid.replace(/^lessons-library-course-/, '')),
+        ).toEqual([
+            'kyou-kara-programmer',
+            'rizumu-wo-tsukurou',
+            'seitakakkei-wo-kakou',
+            'chihou-quiz-wo-tsukurou',
+            'catch-game-wo-tsukurou',
+            'chat-wo-tsukurou',
+            'manpokei-wo-tsukurou',
+            'jidou-sensor-motor',
+        ]);
     });
 
     test('shows the blocks course with the 3 lessons and their challenge cards in order', () => {
@@ -145,12 +172,70 @@ describe('LessonsLibrary', () => {
         expect(band.getAttribute('style')).toBeNull();
     });
 
-    test('shows the progress of the whole course as a bar and "0 / 11" before anything is done', () => {
+    // 発展のチャレンジ（#2793）: ☆ と点線の枠。レッスン・コースの数には必須だけを数える
+    test('marks an advanced challenge with ☆ and counts only the required ones', () => {
+        const course = defineCourse({
+            id: 'five',
+            language: LANGUAGES.BLOCKS,
+            lessons: [
+                defineLesson({
+                    id: 'five-l1',
+                    challenges: [
+                        { id: 'five-r1' },
+                        { id: 'five-r2' },
+                        { id: 'five-r3' },
+                        { id: 'five-a1', advanced: true },
+                        { id: 'five-a2', advanced: true },
+                    ],
+                }),
+            ],
+        });
+        const courses = [course];
+        const { getByTestId, queryByTestId, rerender } = renderLibrary({
+            courses,
+            progress: progressWith(['five-r1', 'five-a1'], courses),
+        });
+        expect(getByTestId('lessons-library-challenge-five-r1')).toHaveAttribute('data-advanced', 'false');
+        const advanced = getByTestId('lessons-library-challenge-five-a2');
+        expect(advanced).toHaveAttribute('data-advanced', 'true');
+        expect(advanced.querySelector('[data-testid="lessons-library-challenge-advanced"]')).toHaveAttribute(
+            'aria-label',
+            'Advanced',
+        );
+        expect(
+            getByTestId('lessons-library-challenge-five-r2').querySelector(
+                '[data-testid="lessons-library-challenge-advanced"]',
+            ),
+        ).toBeNull();
+        expect(courseProgressText(getByTestId, 'five')).toBe('1 / 3');
+        expect(queryByTestId('lessons-library-course-done')).not.toBeInTheDocument();
+        // 先生が課題で必須（★）にしたら ★ を出し、☆ は出さない
+        rerender(
+            <Provider store={store}>
+                <IntlProvider locale="en" messages={en}>
+                    <LessonsLibrary
+                        courses={courses}
+                        progress={progressWith(['five-r1', 'five-r2', 'five-r3'], courses)}
+                        requiredChallengeIds={['five-a2']}
+                        onRequestClose={jest.fn()}
+                        onSelectChallenge={jest.fn()}
+                    />
+                </IntlProvider>
+            </Provider>,
+        );
+        expect(getByTestId('lessons-library-challenge-five-a2')).toHaveAttribute('data-advanced', 'false');
+        expect(getByTestId('lessons-library-challenge-five-a2')).toHaveAttribute('data-required', 'true');
+        // 必須の 3 つができたら、発展が残っていてもコースの ✓
+        expect(courseProgressText(getByTestId, 'five')).toBe('3 / 3');
+        expect(getByTestId('lessons-library-course-done')).toBeInTheDocument();
+    });
+
+    test('shows the progress of the whole course as a bar and "0 / 13" before anything is done', () => {
         const { getByTestId } = renderLibrary();
-        expect(courseProgressText(getByTestId)).toBe('0 / 11');
+        expect(courseProgressText(getByTestId)).toBe('0 / 13');
         const bar = getByTestId(`lessons-library-course-${COURSE_ID}`).querySelector('[role="progressbar"]');
         expect(bar).toHaveAttribute('aria-valuenow', '0');
-        expect(bar).toHaveAttribute('aria-valuemax', '11');
+        expect(bar).toHaveAttribute('aria-valuemax', '13');
     });
 
     test('marks completed challenges with a check and counts them in the course progress', () => {
@@ -163,7 +248,7 @@ describe('LessonsLibrary', () => {
         );
         expect(getByTestId('lessons-library-challenge-blocks-l1-repeat')).toHaveAttribute('data-completed', 'true');
         expect(getByTestId('lessons-library-challenge-blocks-l1-if')).toHaveAttribute('data-completed', 'false');
-        expect(courseProgressText(getByTestId)).toBe('3 / 11');
+        expect(courseProgressText(getByTestId)).toBe('3 / 13');
         const bar = getByTestId(`lessons-library-course-${COURSE_ID}`).querySelector('[role="progressbar"]');
         expect(bar).toHaveAttribute('aria-valuenow', '3');
     });
@@ -175,7 +260,7 @@ describe('LessonsLibrary', () => {
 
     test('puts a check before the course name when every challenge of the course is done', () => {
         const { getByTestId } = renderLibrary({ progress: progressWith(ALL_IDS) });
-        expect(courseProgressText(getByTestId)).toBe('11 / 11');
+        expect(courseProgressText(getByTestId)).toBe('13 / 13');
         // 見出しのボタンの中で、開閉の印のすぐ後（名前の前）
         const toggle = getByTestId(`lessons-library-course-toggle-${COURSE_ID}`);
         expect(toggle.children[1]).toBe(getByTestId('lessons-library-course-done'));
@@ -204,7 +289,7 @@ describe('LessonsLibrary', () => {
         expect(queryByTestId('lessons-library-lesson-blocks-l2')).not.toBeInTheDocument();
         expect(queryByTestId('lessons-library-lesson-blocks-l3')).not.toBeInTheDocument();
         // コースのバーは検索で変えない
-        expect(courseProgressText(getByTestId)).toBe('0 / 11');
+        expect(courseProgressText(getByTestId)).toBe('0 / 13');
         expect(queryByTestId('lessons-library-no-match')).not.toBeInTheDocument();
     });
 
@@ -225,25 +310,162 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-lesson-blocks-l3')).toBeInTheDocument();
     });
 
-    test('shows course buttons when there are more than 4 courses, and they scroll to the course', () => {
+    test('the genre links scroll to the genre and mark it as the one being looked at (#3286)', () => {
         const scrollIntoView = jest.fn();
         window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
         try {
-            const courses = Array.from({ length: 5 }, (_, i) =>
-                defineCourse({
-                    id: `c${i}`,
-                    language: LANGUAGES.BLOCKS,
-                    lessons: [defineLesson({ id: `c${i}-l1`, challenges: [{ id: `c${i}-a` }] })],
-                }),
-            );
-            const { getByTestId } = renderLibrary({ courses });
-            expect(getByTestId('lessons-library-course-nav')).toBeInTheDocument();
-            fireEvent.click(getByTestId('lessons-library-course-nav-c3'));
+            const { getByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+            const nav = getByTestId('lessons-library-category-nav');
+            expect(nav).toHaveAttribute('aria-label', 'ジャンル');
+            const link = (category) => getByTestId(`lessons-library-category-nav-${category}`);
+            expect(link('basics')).toHaveTextContent('きほん');
+            expect(link('hardware')).toHaveTextContent('ハードウェア');
+            // はじめは最初のジャンルを見ている
+            expect(link('basics')).toHaveAttribute('aria-current', 'true');
+            expect(link('hardware')).not.toHaveAttribute('aria-current');
+            fireEvent.click(link('hardware'));
             expect(scrollIntoView).toHaveBeenCalledTimes(1);
-            expect(scrollIntoView.mock.instances[0]).toBe(getByTestId('lessons-library-course-c3'));
+            expect(scrollIntoView.mock.instances[0]).toBe(getByTestId('lessons-library-category-hardware'));
+            expect(link('hardware')).toHaveAttribute('aria-current', 'true');
+            expect(link('basics')).not.toHaveAttribute('aria-current');
         } finally {
             delete window.HTMLElement.prototype.scrollIntoView;
         }
+    });
+
+    test('each genre has the color of a block category, on the link and on the genre (#3286)', () => {
+        const { getByTestId } = renderLibrary();
+        const expected = {
+            basics: '#4C97FF',
+            'sound-and-shapes': '#CF63CF',
+            'apps-and-games': '#FFBF00',
+            hardware: '#0FBD8C',
+        };
+        Object.entries(expected).forEach(([category, color]) => {
+            // 色はいまの色のモードのブロックの色（既定の拡張の緑は '#0fBD8C' と書かれているので大文字にそろえて比べる）
+            expect(getByTestId(`lessons-library-category-${category}`).dataset.genreColor.toUpperCase()).toBe(color);
+            expect(getByTestId(`lessons-library-category-nav-${category}`).dataset.genreColor.toUpperCase()).toBe(
+                color,
+            );
+        });
+    });
+
+    test('no genre links when there is only one genre, or in the assignment-only table', () => {
+        const course = (id, category) =>
+            defineCourse({
+                id,
+                language: LANGUAGES.BLOCKS,
+                category,
+                lessons: [defineLesson({ id: `${id}-l1`, challenges: [{ id: `${id}-a` }] })],
+            });
+        const single = renderLibrary({
+            courses: [course('a', COURSE_CATEGORIES.BASICS), course('b', COURSE_CATEGORIES.BASICS)],
+        });
+        expect(single.queryByTestId('lessons-library-category-nav')).not.toBeInTheDocument();
+        single.unmount();
+        const assignment = renderLibrary({ assignmentChallengeIds: ['blocks-l1-repeat'] });
+        expect(assignment.queryByTestId('lessons-library-category-nav')).not.toBeInTheDocument();
+    });
+
+    test('searching leaves out the links of the genres hidden by the search', () => {
+        const { queryAllByTestId, getByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+        typeSearch(getByTestId, 'LED');
+        expect(
+            queryAllByTestId(/^lessons-library-category-nav-/).map((el) =>
+                el.dataset.testid.replace(/^lessons-library-category-nav-/, ''),
+            ),
+        ).not.toContain('basics');
+    });
+
+    test('shows the category headings between the courses, and the subject and grade next to the course name', () => {
+        const { getByTestId, getAllByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
+        expect(getAllByTestId(/^lessons-library-category-heading-/).map((el) => el.textContent)).toEqual([
+            'きほん',
+            '音と図形',
+            'アプリ・ゲーム',
+            'ハードウェア',
+        ]);
+        expect(getByTestId('lessons-library-category-basics')).toContainElement(
+            getByTestId(`lessons-library-course-${COURSE_ID}`),
+        );
+        expect(getByTestId('lessons-library-category-hardware')).toContainElement(
+            getByTestId('lessons-library-course-jidou-sensor-motor'),
+        );
+        const audienceOf = (courseId) =>
+            getByTestId(`lessons-library-course-${courseId}`).querySelector(
+                '[data-testid="lessons-library-course-audience"]',
+            ).textContent;
+        expect(audienceOf(COURSE_ID)).toBe('各教科・小学 3 年生〜');
+        expect(audienceOf('chat-wo-tsukurou')).toBe('技術・中学 2 年生');
+        expect(getByTestId('lessons-library-category-sound-and-shapes')).toContainElement(
+            getByTestId('lessons-library-course-seitakakkei-wo-kakou'),
+        );
+        expect(audienceOf('seitakakkei-wo-kakou')).toBe('算数・小学 5 年生');
+        expect(getByTestId('lessons-library-category-hardware')).toContainElement(
+            getByTestId('lessons-library-course-manpokei-wo-tsukurou'),
+        );
+        expect(audienceOf('manpokei-wo-tsukurou')).toBe('理科・小学 6 年生');
+        expect(getByTestId('lessons-library-category-sound-and-shapes')).toContainElement(
+            getByTestId('lessons-library-course-rizumu-wo-tsukurou'),
+        );
+        expect(audienceOf('rizumu-wo-tsukurou')).toBe('音楽・小学 3 年生');
+        expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
+            getByTestId('lessons-library-course-chihou-quiz-wo-tsukurou'),
+        );
+        expect(audienceOf('chihou-quiz-wo-tsukurou')).toBe('社会・小学 4 年生');
+        expect(getByTestId('lessons-library-category-apps-and-games')).toContainElement(
+            getByTestId('lessons-library-course-catch-game-wo-tsukurou'),
+        );
+        expect(audienceOf('catch-game-wo-tsukurou')).toBe('学級活動・小学 5 年生〜');
+    });
+
+    test('the assignment-only table has no category heading (one course), but keeps the mark', () => {
+        const { getByTestId, queryByTestId } = renderLibrary({ assignmentChallengeIds: ['blocks-l1-repeat'] });
+        expect(queryByTestId(/^lessons-library-category-/)).not.toBeInTheDocument();
+        expect(getByTestId('lessons-library-course-audience')).toHaveTextContent('All subjects · Grade 3+');
+    });
+
+    test('the courses follow the order of the category headings', () => {
+        const categories = [
+            COURSE_CATEGORIES.HARDWARE,
+            COURSE_CATEGORIES.BASICS,
+            COURSE_CATEGORIES.APPS_AND_GAMES,
+            COURSE_CATEGORIES.BASICS,
+            COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        ];
+        const courses = categories.map((category, i) =>
+            defineCourse({
+                id: `c${i}`,
+                language: LANGUAGES.BLOCKS,
+                category,
+                lessons: [defineLesson({ id: `c${i}-l1`, challenges: [{ id: `c${i}-a` }] })],
+            }),
+        );
+        const { getAllByTestId } = renderLibrary({ courses });
+        expect(getAllByTestId(/^lessons-library-course-c\d$/).map((el) => el.dataset.testid.slice(-2))).toEqual([
+            'c1',
+            'c3',
+            'c4',
+            'c2',
+            'c0',
+        ]);
+        expect(
+            getAllByTestId(/^lessons-library-category-nav-/).map((el) =>
+                el.dataset.testid.replace(/^lessons-library-category-nav-/, ''),
+            ),
+        ).toEqual(['basics', 'sound-and-shapes', 'apps-and-games', 'hardware']);
+    });
+
+    test('a course without a category or an audience has no heading and no mark', () => {
+        const course = defineCourse({
+            id: 'plain',
+            language: LANGUAGES.BLOCKS,
+            lessons: [defineLesson({ id: 'plain-l1', challenges: [{ id: 'plain-a' }] })],
+        });
+        const { getByTestId, queryByTestId } = renderLibrary({ courses: [course] });
+        expect(getByTestId('lessons-library-course-plain')).toBeInTheDocument();
+        expect(queryByTestId(/^lessons-library-category-/)).not.toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-audience')).not.toBeInTheDocument();
     });
 
     test('the language buttons switch the courses', () => {
@@ -271,7 +493,7 @@ describe('LessonsLibrary', () => {
         expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveTextContent('レッスン 1');
         expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveTextContent('うごかしてみよう');
         expect(getByTestId('lessons-library-lesson-blocks-l3')).toHaveTextContent('おぼえて つたえよう');
-        expect(courseProgressText(getByTestId)).toBe('0 / 11');
+        expect(courseProgressText(getByTestId)).toBe('0 / 13');
     });
 
     test('without a focus, no lesson is focused and no challenge is marked as next', () => {
@@ -391,7 +613,7 @@ describe('LessonsLibrary', () => {
         const states = Array.from(l3.querySelectorAll('[data-testid="lessons-library-lesson-dot"]')).map((d) =>
             d.getAttribute('data-state'),
         );
-        expect(states).toEqual(['done', 'next', 'todo', 'todo']);
+        expect(states).toEqual(['done', 'next', 'todo', 'todo', 'todo']);
     });
 
     test('opens everything while searching, and goes back to the rule when the search is cleared', () => {
@@ -468,5 +690,44 @@ describe('LessonsLibrary: the review section', () => {
     test('is not shown for the whole courses', () => {
         const { queryByTestId } = renderLibrary({ reviewChallenges: review });
         expect(queryByTestId('lessons-library-review')).toBeNull();
+    });
+
+    describe('related materials (#2795)', () => {
+        const materialsIn = (getByTestId, courseId) =>
+            getByTestId(`lessons-library-course-${courseId}`).querySelector('[data-testid="lesson-materials"]');
+
+        test('an open course shows its materials under the course name; a closed one does not', () => {
+            const { getByTestId } = renderLibrary();
+            expect(getByTestId(`lessons-library-course-${COURSE_ID}`)).toHaveAttribute('data-expanded', 'true');
+            expect(materialsIn(getByTestId, COURSE_ID)).toBeVisible();
+            expect(getByTestId('lesson-materials-item')).toHaveAttribute('data-material-id', 'kirakira-ruby-ch1');
+            const chat = 'chat-wo-tsukurou';
+            expect(materialsIn(getByTestId, chat)).toBeNull();
+            fireEvent.click(getByTestId(`lessons-library-course-toggle-${chat}`));
+            expect(materialsIn(getByTestId, chat)).toBeVisible();
+        });
+
+        test('the assignment-only table shows them too, and opening one is told with the course', () => {
+            const onOpenMaterial = jest.fn();
+            const { getByTestId } = renderLibrary({
+                courses: [COURSES.find((c) => c.id === 'chat-wo-tsukurou')],
+                assignmentChallengeIds: ['chat-l1-sequence'],
+                onOpenMaterial,
+            });
+            const materials = materialsIn(getByTestId, 'chat-wo-tsukurou');
+            expect(materials).toBeVisible();
+            fireEvent.click(materials.querySelector('[data-testid="lesson-materials-link"]'));
+            expect(onOpenMaterial).toHaveBeenCalledWith('chat-wo-tsukurou', 'kairyudo-twoway-web');
+        });
+
+        test('a course without materials has no carousel', () => {
+            const course = defineCourse({
+                id: 'plain2',
+                language: LANGUAGES.BLOCKS,
+                lessons: [defineLesson({ id: 'plain2-l1', challenges: [{ id: 'plain2-a' }] })],
+            });
+            const { queryByTestId } = renderLibrary({ courses: [course] });
+            expect(queryByTestId('lesson-materials')).not.toBeInTheDocument();
+        });
     });
 });

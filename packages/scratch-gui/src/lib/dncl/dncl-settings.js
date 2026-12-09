@@ -40,8 +40,9 @@ const dnclSettingsSentences = (patternId) => {
  * The same program written by the settings of a pattern: the sentences at the
  * top are written for the pattern and the program is written again by them, so
  * it means the same (`A[0]` becomes `A[1]` when the indexes come to start at
- * 1). A program that cannot become Ruby keeps its code as it is, and only the
- * sentences at the top change.
+ * 1). A program that cannot become Ruby, or whose Ruby cannot come back to
+ * the Japanese (the koshien connect HAT until it has Japanese, #2728), keeps its
+ * code as it is, and only the sentences at the top change.
  * prism must be loaded first (`loadPrism()` of src/lib/prism-parser.js).
  * @param {string} dncl - The Japanese of the editor.
  * @param {string} patternId - The id of the pattern.
@@ -53,7 +54,8 @@ const dnclWithSettingsPattern = (dncl, patternId, target = null) => {
     if (!pattern) return dncl;
     const { ruby } = dnclToRuby(dncl);
     if (ruby === null) return withSettings(dncl, pattern.settings);
-    return rubyToDncl(withSettings(ruby, pattern.settings), target).dncl;
+    const back = rubyToDncl(withSettings(ruby, pattern.settings), target);
+    return back.errors.length > 0 ? withSettings(dncl, pattern.settings) : back.dncl;
 };
 
 /**

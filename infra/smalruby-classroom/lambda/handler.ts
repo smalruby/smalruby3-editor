@@ -43,6 +43,11 @@ import {
   type LessonProgress,
 } from './lesson-lib';
 import {
+  StandardSourceInputError,
+  standardSourceOf,
+  validateStandardSource,
+} from './standard-source-lib';
+import {
   hasUnreturnedSubmission,
   isSeatOccupied,
   unreturnedCountOf,
@@ -90,9 +95,9 @@ const MAX_NICKNAME_LENGTH = 20;
 // 6-digit alphanumeric, excluding confusing chars (I, O, 0, 1)
 const JOIN_CODE_CHARS = 'abcdefghjklmnpqrstuvwxyz23456789';
 const JOIN_CODE_LENGTH = 6;
-// Classroom TTL from environment (default 90 days — covers a school term so
+// Classroom TTL from environment (default 365 days — covers a whole school year so
 // term-end batch evaluation can still read every submission)
-const CLASSROOM_TTL_DAYS = parseInt(process.env.CLASSROOM_TTL_DAYS || '90', 10);
+const CLASSROOM_TTL_DAYS = parseInt(process.env.CLASSROOM_TTL_DAYS || '365', 10);
 const CLASSROOM_TTL_SECONDS = CLASSROOM_TTL_DAYS * 24 * 60 * 60;
 // Session and membership TTL matches classroom TTL
 const SESSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
@@ -850,6 +855,8 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
   }
   const sortDate = body.sortDate !== undefined ? validateSortDate(body.sortDate) : undefined;
   const meshGroupLimit = validateMeshGroupLimit(body.meshGroupLimit) ?? DEFAULT_MESH_GROUP_LIMIT;
+  // 作るもとにした標準課題 (#3035)。任意: 送られなければ（null も）保存しない。
+  const standardSource = validateStandardSource(body.standardSource) ?? null;
 
   // Auto-number duplicate assignment names within the same class. Inside a
   // class (組) the siblings are enumerated by groupId so a co-teacher's
@@ -915,6 +922,7 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
       topic,
       sortDate: sortDate || now,
       meshGroupLimit,
+      ...(standardSource ? { standardSource } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
       unreturnedCount: 0,
       status: 'active',
@@ -926,7 +934,7 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
 
   return {
     statusCode: 201,
-    body: JSON.stringify({ classroomId, className, assignmentName, joinCode, studentCount, googleClassroomCourseId: googleClassroomCourseId || null, groupId: groupId || null, topic: topic || null, sortDate: sortDate || now, meshGroupLimit, status: 'active', createdAt: now, expiresAt }),
+    body: JSON.stringify({ classroomId, className, assignmentName, joinCode, studentCount, googleClassroomCourseId: googleClassroomCourseId || null, groupId: groupId || null, topic: topic || null, sortDate: sortDate || now, meshGroupLimit, standardSource, status: 'active', createdAt: now, expiresAt }),
   };
 }
 
@@ -1181,6 +1189,8 @@ function mapClassroomSummary(item: Record<string, unknown>, identity: TeacherIde
     hasAssignment: hasAssignmentContent(item),
     hasLesson: lessonSettingOf(item) !== null,
     meshGroupLimit: meshGroupLimitOf(item),
+    // 作るもとにした標準課題 (#3035)。先生の画面が先生用の資料と新しい版の知らせに使う。
+    standardSource: standardSourceOf(item),
     // 共有推奨 (#1106): 書き込みは admin スタックのみ。boolean へ投影する
     // （recommendedForSharingBy = admin email は内部情報）。
     recommendedForSharing: !!item.recommendedForSharingAt,
@@ -1375,6 +1385,7 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
       hasAssignment: hasAssignmentContent(result.Item),
       hasLesson: lessonSettingOf(result.Item) !== null,
       meshGroupLimit: meshGroupLimitOf(result.Item),
+      standardSource: standardSourceOf(result.Item),
       recommendedForSharing: !!result.Item.recommendedForSharingAt,
       archivedAt: archivedAtOf(result.Item),
       role: result.Item.teacherSub === identity.sub ? 'owner' : 'co-teacher',
@@ -4461,6 +4472,8 @@ async function handleDuplicateClassroom(
       ...(hasStoredMeshGroupLimit(source) ? { meshGroupLimit: source.meshGroupLimit } : {}),
       // ...and its lesson setting (#1597). Progress is per assignment and is not copied.
       ...(lessonSettingOf(source) ? { lesson: lessonSettingOf(source) } : {}),
+      // ...and the standard assignment it was made from (#3035).
+      ...(standardSourceOf(source) ? { standardSource: standardSourceOf(source) } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
       unreturnedCount: 0,
       status: 'active',
@@ -4484,6 +4497,7 @@ async function handleDuplicateClassroom(
       hasAssignment: !!assignment,
       hasLesson: lessonSettingOf(source) !== null,
       meshGroupLimit: meshGroupLimitOf(source),
+      standardSource: standardSourceOf(source),
       status: 'active',
       createdAt: now,
       expiresAt: new Date(ttl * 1000).toISOString(),
@@ -4669,6 +4683,7 @@ async function handleSetAssignment(
   const startFromPreviousInput = validateStartFromPrevious(body.startFromPrevious);
   const peerViewInput = validatePeerView(body.peerView);
   const lessonInput = validateLessonSetting(body.lesson);
+  const standardSourceInput = validateStandardSource(body.standardSource);
   const keepStarter = body.keepStarter === true;
   const newStarter = body.newStarter === true;
   if (keepStarter && newStarter) {
@@ -4747,29 +4762,40 @@ async function handleSetAssignment(
   const lessonValues = lessonInput ? { ':lesson': lessonInput } : {};
   const removeLesson = lessonInput === null ? ['lesson'] : [];
   const lesson = lessonInput === undefined ? lessonSettingOf(classroomResult.Item) : lessonInput;
+  // The standard assignment it was made from (#3035): the same rule as lesson.
+  const setStandardSource = standardSourceInput ? ', standardSource = :ss' : '';
+  const standardSourceValues = standardSourceInput ? { ':ss': standardSourceInput } : {};
+  const removeStandardSource = standardSourceInput === null ? ['standardSource'] : [];
+  const standardSource = standardSourceInput === undefined
+    ? standardSourceOf(classroomResult.Item)
+    : standardSourceInput;
+  const removes = [...removeLesson, ...removeStandardSource];
+  const setSettings = `${setStartFromPrevious}${setPeerView}${setLesson}${setStandardSource}`;
+  const settingValues = { ...startFromPreviousValues, ...peerViewValues, ...lessonValues, ...standardSourceValues };
   if (pages.length === 0 && !starterKey) {
     // An empty request clears the assignment content (the settings stay).
     await docClient.send(new UpdateCommand({
       TableName: CLASSROOMS_TABLE,
       Key: { classroomId },
       UpdateExpression:
-        `REMOVE ${['assignment', ...removeLesson].join(', ')} SET updatedAt = :now${setStartFromPrevious}${setPeerView}${setLesson}`,
-      ExpressionAttributeValues: { ':now': now, ...startFromPreviousValues, ...peerViewValues, ...lessonValues },
+        `REMOVE ${['assignment', ...removes].join(', ')} SET updatedAt = :now${setSettings}`,
+      ExpressionAttributeValues: { ':now': now, ...settingValues },
     }));
-    return { statusCode: 200, body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson }) };
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson, standardSource }),
+    };
   }
 
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    UpdateExpression: `SET assignment = :assignment, updatedAt = :now${setStartFromPrevious}${setPeerView}${setLesson}` +
-      (removeLesson.length ? ` REMOVE ${removeLesson.join(', ')}` : ''),
+    UpdateExpression: `SET assignment = :assignment, updatedAt = :now${setSettings}` +
+      (removes.length ? ` REMOVE ${removes.join(', ')}` : ''),
     ExpressionAttributeValues: {
       ':assignment': { pages, starterKey, updatedAt: now },
       ':now': now,
-      ...startFromPreviousValues,
-      ...peerViewValues,
-      ...lessonValues,
+      ...settingValues,
     },
   }));
 
@@ -4780,6 +4806,7 @@ async function handleSetAssignment(
       startFromPrevious,
       peerView,
       lesson,
+      standardSource,
       imageUploadUrls,
       starterUploadUrl,
     }),
@@ -4858,7 +4885,8 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
   }
 
   const isDevBypass = DEV_BYPASS_TOKEN !== '' && rawToken === DEV_BYPASS_TOKEN && STAGE !== 'prod';
-  if (isDevBypass || rawToken.includes('.')) {
+  const isTeacher = isDevBypass || rawToken.includes('.');
+  if (isTeacher) {
     const identity = await verifyTeacherIdToken(rawToken);
     if (!(await canManageViaGroup(classroomResult.Item, identity))) {
       throw new AuthError('Not authorized to view this classroom');
@@ -4874,8 +4902,14 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
   const startFromPrevious = startFromPreviousOf(classroomResult.Item);
   const peerView = peerViewOf(classroomResult.Item);
   const lesson = lessonSettingOf(classroomResult.Item);
+  // The standard assignment it was made from (#3035) is for the teacher's screen
+  // only (teacher notes and the new-version notice), so students do not get it.
+  const teacherFields = isTeacher ? { standardSource: standardSourceOf(classroomResult.Item) } : {};
   if (!hasAssignmentContent(classroomResult.Item)) {
-    return { statusCode: 200, body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson }) };
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ assignment: null, startFromPrevious, peerView, lesson, ...teacherFields }),
+    };
   }
 
   // imageKey is echoed back so the teacher editor can round-trip unchanged
@@ -4913,6 +4947,7 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
       startFromPrevious,
       peerView,
       lesson,
+      ...teacherFields,
     }),
   };
 }
@@ -6663,6 +6698,7 @@ async function handleShareAssignment(
     summary,
     content: { pages, starterKey },
     ...(sourceLesson ? { lesson: sourceLesson } : {}),
+    ...(standardSourceOf(classroomResult.Item) ? { standardSource: standardSourceOf(classroomResult.Item) } : {}),
     supplementUrl,
     ...attributes,
     ...profile,
@@ -6804,6 +6840,7 @@ async function handleGetSharedAssignment(
       pages,
       starterUrl,
       lesson: lessonSettingOf(item),
+      standardSource: standardSourceOf(item),
       isMine,
     }),
   };
@@ -6897,6 +6934,8 @@ async function importSharedItem(
       meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
       // The shared lesson setting comes along (#1597).
       ...(lessonSettingOf(item) ? { lesson: lessonSettingOf(item) } : {}),
+      // ...and the standard assignment it was made from (#3035).
+      ...(standardSourceOf(item) ? { standardSource: standardSourceOf(item) } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
       unreturnedCount: 0,
       status: 'active',
@@ -6931,6 +6970,7 @@ async function importSharedItem(
       hasAssignment: !!assignment,
       hasLesson: lessonSettingOf(item) !== null,
       meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
+      standardSource: standardSourceOf(item),
       status: 'active',
       createdAt: now,
       expiresAt: new Date(ttl * 1000).toISOString(),
@@ -7128,6 +7168,13 @@ async function handleUpdateSharedAssignment(
       updates.lesson = sourceLesson;
     } else if (lessonSettingOf(item)) {
       removes.push('lesson');
+    }
+    // ...and so does the standard assignment it was made from (#3035).
+    const sourceStandard = standardSourceOf(classroomResult.Item);
+    if (sourceStandard) {
+      updates.standardSource = sourceStandard;
+    } else if (item.standardSource !== undefined) {
+      removes.push('standardSource');
     }
   }
 
@@ -7691,7 +7738,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
   } catch (err) {
     console.error('Handler error:', err);
 
-    if (err instanceof ValidationError || err instanceof LessonInputError) {
+    if (err instanceof ValidationError || err instanceof LessonInputError || err instanceof StandardSourceInputError) {
       return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: err.message }) };
     }
     if (err instanceof AuthError) {

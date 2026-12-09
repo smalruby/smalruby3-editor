@@ -391,25 +391,66 @@ describe('useSharedAssignments clears the error of the screen left behind (#3239
         });
         expect(clearError).toHaveBeenCalled();
     });
+});
 
-    test('a failed report still shows its error on the detail', async () => {
-        jest.spyOn(classroomAPI, 'reportSharedAssignment').mockRejectedValue(new Error('Failed to fetch'));
+describe('useSharedAssignments report failure (#3277)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    const renderWithSpies = () => {
         const showError = jest.fn();
-        const { result } = renderHook(() =>
+        const clearError = jest.fn();
+        const hook = renderHook(() =>
             useSharedAssignments({
                 idToken: 'token',
                 handleTeacher401: jest.fn(),
                 loadClassrooms: jest.fn(),
-                clearError: jest.fn(),
+                clearError,
                 showError,
                 intl: { formatMessage: (m) => m.defaultMessage },
                 setIsLoading: jest.fn(),
             }),
         );
+        return { ...hook, showError, clearError };
+    };
+
+    test('a failed report is kept for the dialog, not shown at the top of the screen', async () => {
+        jest.spyOn(classroomAPI, 'reportSharedAssignment').mockRejectedValue(new TypeError('Failed to fetch'));
+        const { result, showError } = renderWithSpies();
+
         await act(async () => {
-            await result.current.handleReportShared('s1', 'spam');
+            await result.current.handleReportShared('s1', '理由');
         });
-        expect(showError).toHaveBeenCalled();
+        expect(showError).not.toHaveBeenCalled();
+        expect(typeof result.current.reportError).toBe('string');
+        expect(result.current.reportError.length).toBeGreaterThan(0);
         expect(result.current.reportSent).toBe(false);
+    });
+
+    test('sending again clears the failure, and a success marks the report as sent', async () => {
+        jest.spyOn(classroomAPI, 'reportSharedAssignment')
+            .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+            .mockResolvedValueOnce({});
+        const { result } = renderWithSpies();
+
+        await act(async () => {
+            await result.current.handleReportShared('s1', '理由');
+        });
+        expect(result.current.reportError).toBeTruthy();
+        await act(async () => {
+            await result.current.handleReportShared('s1', '理由');
+        });
+        expect(result.current.reportError).toBeNull();
+        expect(result.current.reportSent).toBe(true);
+    });
+
+    test('closing the report dialog forgets the failure', async () => {
+        jest.spyOn(classroomAPI, 'reportSharedAssignment').mockRejectedValue(new TypeError('Failed to fetch'));
+        const { result } = renderWithSpies();
+
+        await act(async () => {
+            await result.current.handleReportShared('s1', '理由');
+        });
+        act(() => result.current.handleClearReportError());
+        expect(result.current.reportError).toBeNull();
     });
 });

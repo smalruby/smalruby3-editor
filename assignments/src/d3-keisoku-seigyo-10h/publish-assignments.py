@@ -239,11 +239,10 @@ def main():
         **{k: COMMON[k] for k in ('schoolType', 'subject', 'curriculum', 'grade', 'license')},
         'hours': sum(h.get('hours', COMMON['hours']) for h in HOURS),
         'assignments': ids,
-        # 評価規準・ルーブリック（rubric.pdf）はまだ無い。作ったら d2 と同じく足す
-        'files': [],
+        'files': [{'file': 'rubric.pdf', 'kind': 'rubric', 'audience': 'teacher'}],
     }
     if not only or SERIES in only:
-        put(dest, SERIES, version, [], 'series.json', series)
+        put(dest, SERIES, version, [(os.path.join(OUT, f'{SERIES}-rubric.pdf'), 'rubric.pdf')], 'series.json', series)
     print('done')
 
 

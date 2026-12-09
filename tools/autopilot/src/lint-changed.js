@@ -23,6 +23,10 @@ const PACKAGE_RE = /^(packages\/[^/]+|infra\/[^/]+|tools\/autopilot)\//;
 
 /** これを変えたときだけ hosting のスクリプトのテスト（`test:hosting-scripts`）を流す。 */
 const HOSTING_TEST_RE = /^scripts\/(hosting\/|precompress-assets)/;
+// コミットのフック（.githooks/）とコミットメッセージの検査（#3073）。ルートの package.json（upstream の
+// ファイル）の scripts を変えずに済むよう、ここから node --test を直接呼ぶ
+const GIT_HOOKS_TEST_RE = /^(\.githooks\/|\.husky\/|commitlint\.config\.js$|scripts\/(check-commit-msg|githooks)[.-])/;
+const GIT_HOOKS_TESTS = ['scripts/check-commit-msg.test.mjs', 'scripts/githooks.test.mjs'];
 
 /**
  * ファイルが属するパッケージのディレクトリ。パッケージの外なら null。
@@ -167,7 +171,8 @@ function packageCommands(dir, files, info) {
 
 /**
  * リポジトリ root で流すコマンド。秘密の検査と `.claude/rules` の paths の検査は軽いのでいつも流す
- * （paths の検査は、ルールの見本にしたファイルを動かしたときにも落ちる）。
+ * （paths の検査は、ルールの見本にしたファイルを動かしたときにも落ちる）。hosting のテストと、
+ * コミットのフックのテストは、その対象を変えたときだけ流す。
  * @param {string[]} files 変えたファイル（root からの相対パス・全部）
  * @returns {{cwd:string, args:string[]}[]}
  */
@@ -178,6 +183,9 @@ function rootCommands(files) {
     ];
     if (files.some(f => HOSTING_TEST_RE.test(f))) {
         cmds.push({ cwd: '.', args: ['npm', 'run', 'test:hosting-scripts'] });
+    }
+    if (files.some(f => GIT_HOOKS_TEST_RE.test(f))) {
+        cmds.push({ cwd: '.', args: ['node', '--test', ...GIT_HOOKS_TESTS] });
     }
     return cmds;
 }

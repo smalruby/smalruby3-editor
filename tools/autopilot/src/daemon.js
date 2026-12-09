@@ -63,6 +63,7 @@ const {
     BOARD_UPKEEP_MS,
     selectClosedCheckIssues,
     rateLimitPlan,
+    rateThresholdsOf,
     withReadExhaustion, readFallbackNotice,
     isRateLimitError,
     bootRateLimitWait,
@@ -75,6 +76,7 @@ const {
     withLaterLabel,
     waitingLabelAction,
     selectHitlAfterWaitItems,
+    selectStaleWaitingItems,
     isTrackerItem,
     needsPrLinkSticky,
     renderPrLinkSticky,
@@ -117,6 +119,7 @@ const {
     watchdogFromSettings,
     selectArchivableItems, archiveBookkeeping, archiveAfterDays,
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
+    getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -807,6 +810,34 @@ async function bootProjectInfo(cfg, state, log, deps = {}) {
         state.booting = false;
         return;
     }
+}
+
+/**
+ * 目印を信じる Bot を、Bot の設定（`bin/bot-token --bot-email`）から決め直す（#2911）。起動の Project 情報の
+ * 取得のあと（Bot のトークンが取れてから）に 1 回だけ呼ぶ。いまの値（env か既定）と食い違えばログに 1 行出し、
+ * Bot の設定のほうを使う（目印を書くのはその Bot なので）。読めなければ、いまの値のままにしてログに 1 行出す。
+ * @param {function} log
+ * @param {object} [deps] { botIdentity }（テスト用）
+ * @returns {Promise<{login:string, id:(number|null)}>} 決めた Bot
+ */
+async function resolveAutopilotBotIdentity(log, deps = {}) {
+    const read = deps.botIdentity || project.botIdentity;
+    const current = getAutopilotBot();
+    let actual = null;
+    try {
+        actual = await read();
+    } catch (e) {
+        log(`bot: Bot の設定から login を引けない — ${current.login} のまま（${sanitizeForSurface(e.message || String(e), 200)}）`);
+        return current;
+    }
+    if (!actual) {
+        log(`bot: Bot の設定（bin/bot-token --bot-email）を読めない — ${current.login} のまま`);
+        return current;
+    }
+    const line = botIdentityMismatchLine(current, actual);
+    if (line) log(line);
+    setAutopilotBot(chooseAutopilotBot(current, actual));
+    return getAutopilotBot();
 }
 
 /**
@@ -1548,7 +1579,7 @@ async function dispatchInScope(item, cfg, state, log) {
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
             // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
-            // 全部 OK（#2544）なら「develop へマージする」を出す材料を覚える（ほかの結果なら消す）
+            // 全部 OK（#2544）なら「GitHub で Approve してマージする」を出す材料を覚える（ほかの結果なら消す）
             releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
         }
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
@@ -2207,6 +2238,27 @@ async function collectHitlAfterWaits(items, ctx, waitingByIssue, afterWaits, cfg
 }
 
 /**
+ * 着手の候補にも 🙋 の依存待ちにも入らない item に残った ⏳ を「待ちではない」とする（#2972）。
+ * 選別は {@link selectStaleWaitingItems}。`waitingByIssue` に false を書き、`afterWaits` から消す
+ * （モニターの「⏳ 先に済ませる Issue」に古い依存を出し続けない）。本文は読まない（API を使わない）。
+ * @param {object[]} openItems 開いている Project items
+ * @param {object[]} handledItems 着手の候補と 🙋 の依存待ち（どちらかの側で ⏳ を判定する item）
+ * @param {object} opts { running: Set<number>, assignee: string }
+ * @param {Map<number,boolean>} waitingByIssue 書き足す先
+ * @param {Map<number,number[]>} afterWaits 消す先
+ * @returns {object[]} ⏳ を外す item（applyAfterWaitLabels に渡す）
+ */
+function collectStaleWaits(openItems, handledItems, opts, waitingByIssue, afterWaits) {
+    const handled = new Set((handledItems || []).map((it) => it.issue));
+    const stale = selectStaleWaitingItems(openItems, { ...opts, handled });
+    for (const item of stale) {
+        waitingByIssue.set(item.issue, false);
+        afterWaits.delete(item.issue);
+    }
+    return stale;
+}
+
+/**
  * autopilot-after ゲートで待たされている candidate に ⏳ waiting ラベルを担保する（純粋部は
  * {@link waitingLabelAction}）。依存が解決したら外す。GitHub Projects の view で「他 Issue 待ち」
  * を一目で判別できるようにするのが目的。
@@ -2577,11 +2629,15 @@ async function tickInScope(cfg, state, log) {
     const hitlWaitItems = selectHitlAfterWaitItems(openItems, { running, assignee: cfg.assignee })
         .filter((it) => !waitingByIssue.has(it.issue));
     await collectHitlAfterWaits(hitlWaitItems, afterCtx, waitingByIssue, afterWaits, cfg, state, log);
+    // どちらにも入らない Status へ人間が動かした item の ⏳ は、ここで外す（#2972）。
+    // 外さないと、依存が閉じても GitHub の Issue・Project の view に古い ⏳ が残る
+    const staleWaitItems = collectStaleWaits(openItems, candidates.concat(hitlWaitItems),
+        { running, assignee: cfg.assignee }, waitingByIssue, afterWaits);
     state.waitingOn = afterWaits;
     // ⏳ waiting ラベルを依存状態へ合わせる（待ち=付与 / 解決=除去）。picked を dispatch する
     // **前**に実行するので、これから着手する item からは ⏳ が外れる（実行中は candidate に
     // 含まれないので二重には触らない）。
-    await applyAfterWaitLabels(candidates.concat(hitlWaitItems), waitingByIssue, cfg, log);
+    await applyAfterWaitLabels(candidates.concat(hitlWaitItems, staleWaitItems), waitingByIssue, cfg, log);
     for (const item of picked) {
         // fire-and-forget（running で重複防止）
         dispatch(item, cfg, state, log);
@@ -2797,6 +2853,13 @@ async function setItemPriority(cfg, state, log, req, deps = {}) {
     if (!next) throw new Error(`priority が不正です: ${req.priority}`);
     await setPriorityFn({ projectId: cfg.projectId, fields: cfg.fields }, found.itemId, next);
     for (const arr of pools) for (const x of arr) if (x && x.issue === issue) x.priority = next;
+    // ボードのキャッシュの実際に効く値も直す（直さないと、モニターは読み直すまで古い帯と ⋯ の値を出す・#3025）
+    priorityByIssue.set(issue, next);
+    for (const x of (state.board && state.board.items) || []) {
+        if (x && x.effectivePriority) {
+            x.effectivePriority = scheduler.effectivePriority(x.issue, { priorityByIssue, parentByIssue: state.parents || new Map() });
+        }
+    }
     log(`#${issue}: Priority ${cur.priority}${cur.source === 'own' ? '' : `（${cur.source}）`} → ${next}`);
     return { issue, priority: next, from: cur.priority };
 }
@@ -3001,7 +3064,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 previewUrl: (state.releasePreviews && state.releasePreviews[it.issue]) || null,
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
-                // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「develop へマージする」にする
+                // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#3259）
                 releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
@@ -3170,6 +3233,10 @@ function boardResponse(cfg, state) {
         schedulerLimits: currentSchedulerLimits(cfg, state),
         schedulerOverrides: state.schedulerOverrides || {},
         rate: state.ratePlan || null,
+        // 「残API」の窓（#3076）: トークンごとの残り・枠・戻る時刻と、低い優先の確認を休む閾値。
+        // 札（rate）と同じく、読み取りの「使い切り」を rate_limit の口の答えより優先する（#2690）
+        rateLimits: state.rateLimits ? withReadExhaustion(state.rateLimits, state.readExhaustion, nowOf(cfg)) : null,
+        rateThresholds: rateThresholdsOf(cfg.rateThresholds),
         // 「読み取りのトークンを使い切り・HH:MM まで Bot で読んでいます」（#2690）
         readFallback: readFallbackNotice(state.readExhaustion, nowOf(cfg)),
         claudeUsage: state.claudeUsage || null,
@@ -3403,7 +3470,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         }
         if (req.method === 'POST' && url.pathname === '/current-status') {
             // 「現在地を作る」（#2388）。人間が押したときだけ worker を 1 つ起動する（並行上限の外・Status は動かさない）
-            if (state.currentStatusJob) return send(409, { error: 'already running', currentStatus: state.currentStatus });
+            // 「いまはできない」の断りは notNow を付ける（失敗の一覧に載せない・monitor-actions.js の isNotNowRefusal・#3026）
+            if (state.currentStatusJob) return send(409, { error: 'already running', currentStatus: state.currentStatus, notNow: true });
             currentStatusJob.runCurrentStatusJob(cfg, state, log, { material: () => statusMaterialResponse(cfg, state) })
                 .catch((e) => {
                     log(`current-status error: ${e.message}`);
@@ -3417,6 +3485,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 起動待ち（#1510）: Project 情報がまだ無いので、Bot のトークンが取れるまで断る。
             return send(503, {
                 booting: true,
+                notNow: true, // 待てば通る（#3026）
                 error: state.authError ? 'waiting for the bot token' : 'starting: loading project info',
             });
         }
@@ -3425,7 +3494,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 再入防止つき。実行中なら 409 busy。pause 中は tick が早期 return し no-op（paused:true で返る）。
             runTickOnce(cfg, state, log)
                 .then((result) => {
-                    if (result.busy) return send(409, { ran: false, busy: true, error: 'tick already running' });
+                    if (result.busy) return send(409, { ran: false, busy: true, error: 'tick already running', notNow: true });
                     send(200, result);
                     refreshBoardAndProjectTrackers(cfg, state, log); // 手動 tick 後もボードを追従（fire-and-forget）
                 })
@@ -3547,7 +3616,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             const issue = Number(url.searchParams.get('issue'));
             const phase = url.searchParams.get('phase');
             if (!issue || !PHASE_BY_COMMAND[phase]) return send(400, { error: 'issue and valid phase required' });
-            if (state.running.has(issue)) return send(409, { error: 'already running', issue });
+            if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             dispatch({ issue, phase }, cfg, state, log);
             log(`injected #${issue} (${phase})`);
             return send(202, { injected: issue, phase });
@@ -3556,7 +3625,7 @@ function startHttp(cfg, state, log, hooks = {}) {
             // モニタの「解消」ボタン（#1348）。Status と 🙋 は動かさない割り込みなので並行上限の外。
             const issue = Number(url.searchParams.get('issue'));
             if (!issue) return send(400, { error: 'issue required' });
-            if (state.running.has(issue)) return send(409, { error: 'already running', issue });
+            if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             if (it && prConflictState(it.prs) === null) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
@@ -3810,6 +3879,8 @@ async function main(opts = {}) {
     }));
     // Bot のトークンが取れなければ、ここで取れるようになるまで待つ（定期の再試行・#1510）
     await bootProjectInfo(cfg, state, log, { once: !!opts.once });
+    // 目印を信じる Bot を Bot の設定から決める（#2911。Bot のトークンが取れてから）
+    await resolveAutopilotBotIdentity(log);
     log(`daemon up: project #${cfg.project}, assignee ${cfg.assignee || '(all)'}, concurrency ${cfg.concurrency}, interval ${cfg.intervalMs}ms, pid ${process.pid} (${pidFilePath()})`);
     // 俯瞰ボードは起動時に 1 度だけ即時取得する。以降は専用タイマーを持たず、
     // 各 poll/tick の直後（下の refreshBoard）と、モニタの「🔄 更新」ボタン
@@ -3848,12 +3919,12 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
     listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, unresolvedAfterFor,
+    applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,

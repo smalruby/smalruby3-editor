@@ -55,6 +55,7 @@ const {
     hasTrackingLabel,
     waitingLabelAction,
     selectHitlAfterWaitItems,
+    selectStaleWaitingItems,
     protectedPaths,
     touchedRuleAreas,
     rulePathPatterns,
@@ -2355,4 +2356,31 @@ test('selectHitlAfterWaitItems: 🙋 のゴーサイン待ち・人間の作業�
     const mine = items.map((it) => Object.assign({ assignees: ['takaokouji'] }, it));
     const out = selectHitlAfterWaitItems(mine, { running: new Set([6]), assignee: 'takaokouji' });
     assert.deepStrictEqual(out.map((it) => it.issue), [1, 2]);
+});
+
+test('selectStaleWaitingItems: 候補にも 🙋 の依存待ちにも入らない ⏳ の item を選ぶ（#2972）', () => {
+    const W = '⏳ waiting';
+    const items = [
+        { issue: 1, status: 'In Progress', aiStatus: '', labels: [W] }, // 人間がセッションで始めた
+        { issue: 2, status: 'Review', hitlLabel: true, labels: [W] }, // レビュー待ちに進んだ
+        { issue: 3, status: 'Sprint Backlog', labels: [W] }, // 着手の候補（候補の側で見る）
+        { issue: 4, status: 'Backlog', hitlLabel: true, labels: [W] }, // 🙋 の依存待ち（その側で見る）
+        { issue: 5, status: 'In Progress', labels: [] }, // ⏳ なし
+        { issue: 6, status: 'In Progress', labels: [W] }, // 実行中
+        { issue: 7, status: 'Review', labels: [W], assignees: ['someone-else'] }, // 担当外
+        { issue: 8, status: 'In Progress', kind: 'EPIC', labels: [W, '🧭 tracking'] }, // トラッカー
+        { issue: 9, status: 'Icebox' }, // labels が無い
+    ];
+    const mine = items.map((it) => Object.assign({ assignees: ['takaokouji'] }, it));
+    const out = selectStaleWaitingItems(mine, {
+        running: new Set([6]),
+        assignee: 'takaokouji',
+        handled: new Set([3, 4]),
+    });
+    assert.deepStrictEqual(out.map((it) => it.issue), [1, 2]);
+});
+
+test('selectStaleWaitingItems: 入力が空でも落ちない（#2972）', () => {
+    assert.deepStrictEqual(selectStaleWaitingItems(undefined), []);
+    assert.deepStrictEqual(selectStaleWaitingItems([null, { issue: 1, labels: ['⏳ waiting'] }]).map((it) => it.issue), [1]);
 });
