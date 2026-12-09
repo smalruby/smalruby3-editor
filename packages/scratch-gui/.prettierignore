@@ -67,6 +67,8 @@ src/components/*
 !src/components/classroom-teacher-menu/**
 !src/components/classroom-teacher-kick-toast/
 !src/components/classroom-teacher-kick-toast/**
+!src/components/classroom-toast/
+!src/components/classroom-toast/**
 !src/components/classroom-teacher-panel/
 !src/components/classroom-teacher-panel/**
 !src/components/classroom-teacher-work-bar/
@@ -120,6 +122,8 @@ src/components/*
 !src/components/koshien-mock-panel/
 !src/components/lesson-completed-toast/
 !src/components/lesson-completed-toast/**
+!src/components/lesson-materials/
+!src/components/lesson-materials/**
 !src/components/lesson-assignment-band/
 !src/components/lesson-assignment-band/**
 !src/components/lesson-progress-confirm/
@@ -339,6 +343,7 @@ src/lib/*
 !src/lib/classroom-assignment-goal.js
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
+!src/lib/classroom-course-picker.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
 !src/lib/classroom-lesson-description.js
@@ -361,10 +366,14 @@ src/lib/*
 !src/lib/classroom-retention.js
 !src/lib/classroom-stream.js
 !src/lib/classroom-teacher-session.js
+!src/lib/classroom-teacher-escape.js
+!src/lib/ime-composing.js
+!src/lib/kept-state.js
 !src/lib/classroom-teacher-work.js
 !src/lib/classroom-presence.js
 !src/lib/shared-assignment-taxonomy.js
 !src/lib/shared-author-profile.js
+!src/lib/shared-recommend-later-storage.js
 !src/lib/classroom-kick-request-storage.js
 !src/lib/classroom-last-seats-storage.js
 !src/lib/classroom-seat-selection.js
@@ -372,6 +381,7 @@ src/lib/*
 !src/lib/classroom-welcome-back.js
 !src/lib/classroom-mesh-connect.js
 !src/lib/classroom-teacher-kick-alerts.js
+!src/lib/classroom-toast.js
 !src/lib/classroom-teacher-panel.js
 !src/lib/classroom-teacher-reauth.js
 !src/lib/classroom-peer-view.js
@@ -448,8 +458,10 @@ src/lib/*
 !src/lib/url-params.js
 !src/lib/url-parser.js
 !src/lib/use-display-mode.js
+!src/lib/use-extension-loaded.js
 !src/lib/use-is-narrow-screen.js
 !src/lib/version-checker.js
+!src/lib/update-notification.js
 !src/lib/tutorial-url-analytics.js
 !src/lib/help-menu.js
 
@@ -601,6 +613,7 @@ test/unit/*
 !test/unit/components/
 !test/unit/containers/
 !test/unit/css/
+!test/unit/css/**
 !test/unit/helpers/
 !test/unit/helpers/**
 !test/unit/lib/
@@ -617,6 +630,9 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/classroom-toast.test.jsx
+!test/unit/components/board-menu.test.jsx
+!test/unit/components/use-escape-to-hide.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
@@ -624,14 +640,19 @@ test/unit/components/*
 !test/unit/components/inner-stepper.test.jsx
 !test/unit/components/carousel.test.jsx
 !test/unit/components/studuino-right-column.test.jsx
+!test/unit/components/studuino-right-column-layout.test.js
 !test/unit/components/teacher-member-detail.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
+!test/unit/components/classroom-use-reveal-on-expand.test.jsx
+!test/unit/components/classroom-confirm-dialog.test.jsx
+!test/unit/components/suggestion-banner.test.jsx
 !test/unit/components/image-viewer.test.jsx
 !test/unit/components/bug-report-consent.test.jsx
 !test/unit/components/bug-report-modal-date.test.jsx
 !test/unit/components/koshien-mock-panel.test.jsx
 !test/unit/components/koshien-settings-modal.test.jsx
 !test/unit/components/lesson-settings-field-close.test.jsx
+!test/unit/components/lesson-course-picker.test.jsx
 !test/unit/components/lesson-settings-field-auto-open.test.jsx
 !test/unit/components/koshien-test-modal.test.jsx
 !test/unit/components/url-loader-modal.test.jsx
@@ -664,6 +685,7 @@ test/unit/components/*
 !test/unit/components/studuino-mode-menu.test.jsx
 !test/unit/components/connected-step.test.jsx
 !test/unit/components/lesson-completed-toast.test.jsx
+!test/unit/components/lesson-materials.test.jsx
 !test/unit/components/lesson-completed-quiz.test.jsx
 !test/unit/components/lesson-assignment-band.test.jsx
 !test/unit/components/lesson-progress-confirm.test.jsx
@@ -693,6 +715,7 @@ test/unit/components/*
 !test/unit/components/teacher-open-work-confirm.test.jsx
 !test/unit/components/teacher-close-row.test.jsx
 !test/unit/components/classroom-teacher-modal-close-row.test.jsx
+!test/unit/components/classroom-teacher-modal-hide-focus.test.jsx
 !test/unit/components/classroom-tab.test.jsx
 !test/unit/components/classroom-teacher-view-layout.test.jsx
 !test/unit/components/classroom-teacher-evaluation.test.jsx
@@ -701,6 +724,7 @@ test/unit/components/*
 !test/unit/components/classroom-teacher-menu.test.jsx
 !test/unit/components/menu-bar-classroom.test.jsx
 !test/unit/components/menu-bar-help-menu.test.jsx
+!test/unit/components/menu-bar-update-notification.test.jsx
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
 !test/unit/components/student-screen-parts.test.jsx
@@ -757,6 +781,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-classcode-utils.test.js
 !test/unit/containers/classroom-error-utils.test.js
 !test/unit/containers/classroom-teacher-menu.test.jsx
+!test/unit/containers/classroom-teacher-modal-escape.test.jsx
 !test/unit/containers/use-teacher-auth-restore.test.js
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
@@ -789,6 +814,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-create.test.js
 !test/unit/containers/use-teacher-groups-update.test.js
 !test/unit/containers/use-teacher-notifications.test.js
+!test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
 !test/unit/containers/use-grading-rubric.test.js
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js
@@ -858,6 +884,9 @@ test/unit/lib/*
 !test/unit/lib/classroom-menu-submit.test.js
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
+!test/unit/lib/classroom-teacher-escape.test.js
+!test/unit/lib/ime-composing.test.js
+!test/unit/lib/kept-state.test.js
 !test/unit/lib/classroom-teacher-work.test.js
 !test/unit/lib/classroom-teacher-kick-alerts.test.js
 !test/unit/lib/classroom-teacher-panel.test.js
@@ -869,6 +898,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-assignment-goal.test.js
 !test/unit/lib/classroom-read-wait.test.js
 !test/unit/lib/classroom-lesson-settings.test.js
+!test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
 !test/unit/lib/classroom-lesson-description.test.js
@@ -883,6 +913,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-presence.test.js
 !test/unit/lib/shared-assignment-taxonomy.test.js
 !test/unit/lib/shared-author-profile.test.js
+!test/unit/lib/shared-recommend-later-storage.test.js
 !test/unit/lib/teacher-auth-google-signin.test.js
 !test/unit/lib/evaluation-utils.test.js
 !test/unit/lib/classroom-eval-status.test.js
@@ -977,6 +1008,7 @@ test/unit/lib/*
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js
 !test/unit/lib/help-menu.test.js
+!test/unit/lib/update-notification.test.js
 
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*

@@ -54,12 +54,12 @@ describe('makeToolboxXML: extensions in the Japanese mode', () => {
 
 // The Studuino mode hides every extension, the console too: the board has no screen (#3084).
 describe('makeToolboxXML: extensions in the Studuino mode', () => {
-    test('hides the console too', () => {
+    test('hides the console and koshien too', () => {
         const xml = makeToolboxXML(
             false,
             false,
             'sprite',
-            [category('smalrubyConsole'), category('pen')],
+            [category('smalrubyConsole'), category('koshien'), category('pen')],
             'costume1',
             'backdrop1',
             '',
@@ -69,6 +69,7 @@ describe('makeToolboxXML: extensions in the Studuino mode', () => {
             HIDE_ALL_EXTENSIONS,
         );
         expect(xml).not.toContain('id="smalrubyConsole"');
+        expect(xml).not.toContain('id="koshien"');
         expect(xml).not.toContain('id="pen"');
     });
 });

@@ -17,18 +17,15 @@
     pointer-events: auto;
 }
 
-/* The right column of the Japanese tab: the place between the stage header and the strip. */
+/* The right column of the Japanese tab: the place between the stage header and the strip. Its top is
+   at the top of the script area on the left, as the practice board of the Studuino mode: the stage
+   header above it is as high as the tabs (stage-header.css, "right column top", #3197). */
 .slot {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
     flex-basis: 0;
     min-height: 0;
-    padding-top: $space;
-}
-
-.slot:empty {
-    padding-top: 0;
 }
 
 /* The console is hidden and the sprites and backdrops are open: they take the whole height. */

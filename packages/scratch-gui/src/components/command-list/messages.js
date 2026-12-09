@@ -92,6 +92,11 @@ const messages = defineMessages({
         defaultMessage: 'Only the commands of this challenge are shown.',
         description: 'Under the list of commands in a lesson, which shows only the commands the challenge uses',
     },
+    categoryKoshien: {
+        id: 'gui.commandList.category.koshien',
+        defaultMessage: 'Smalruby Koshien',
+        description: 'Category of the commands of the Smalruby Koshien extension',
+    },
 });
 
 /** The message of each category of COMMAND_CATEGORIES. */
@@ -107,6 +112,7 @@ const CATEGORY_MESSAGES = {
     sound: messages.categorySound,
     events: messages.categoryEvents,
     sensing: messages.categorySensing,
+    koshien: messages.categoryKoshien,
 };
 
 export { CATEGORY_MESSAGES };

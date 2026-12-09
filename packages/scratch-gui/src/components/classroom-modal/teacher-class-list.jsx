@@ -546,15 +546,6 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
     const handleSectionChange = useCallback((e) => setSection(e.target.value), []);
     const handleStudentCountChange = useCallback((e) => setStudentCount(e.target.value), []);
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation();
-                onCancel();
-            }
-        },
-        [onCancel],
-    );
 
     const canSubmit = name.trim().length > 0 && parseInt(studentCount, 10) > 0 && parseInt(year, 10) >= 2000;
     const handleSubmit = useCallback(
@@ -579,7 +570,6 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
                 className={styles.createClassDialog}
                 data-testid="classroom-class-create-dialog"
                 role="dialog"
-                onKeyDown={handleKeyDown}
                 onSubmit={handleSubmit}
             >
                 <h3 className={styles.createClassTitle} id="classroom-class-create-title">

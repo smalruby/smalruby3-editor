@@ -179,11 +179,21 @@ describe('lessonDots', () => {
         const progress = progressWith(['a1-1']);
         const lessonStatus = statusesOf(progress)[0].lessons.find((l) => l.lesson.id === 'a-l1');
         expect(lessonDots(lessonStatus, 'a1-2')).toEqual([
-            { id: 'a1-1', state: DOT_STATES.DONE },
-            { id: 'a1-2', state: DOT_STATES.NEXT },
-            { id: 'a1-3', state: DOT_STATES.TODO },
+            { id: 'a1-1', state: DOT_STATES.DONE, advanced: false },
+            { id: 'a1-2', state: DOT_STATES.NEXT, advanced: false },
+            { id: 'a1-3', state: DOT_STATES.TODO, advanced: false },
         ]);
         expect(lessonDots(lessonStatus).map((d) => d.state)).toEqual(['done', 'todo', 'todo']);
+    });
+
+    test('marks the advanced challenges (#2793)', () => {
+        const lessonStatus = {
+            challenges: [
+                { challenge: { id: 'r1' }, completed: true },
+                { challenge: { id: 'x1', advanced: true }, completed: false },
+            ],
+        };
+        expect(lessonDots(lessonStatus).map((d) => d.advanced)).toEqual([false, true]);
     });
 
     test('a done challenge stays done even if it is the next one', () => {

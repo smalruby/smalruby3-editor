@@ -86,8 +86,9 @@ describe('Studuino mode', () => {
         );
         expectCategories(
             await categoryNames(),
-            ['ArtecRobo', 'Events', 'Control', 'Sensing', 'Operators', 'Variables'],
-            ['Motion', 'Looks', 'Sound', 'My Blocks', 'Pen'],
+            // ブロック定義（My Blocks）は Studuino モードでも使える（#3210）
+            ['ArtecRobo', 'Events', 'Control', 'Sensing', 'Operators', 'Variables', 'My Blocks'],
+            ['Motion', 'Looks', 'Sound', 'Pen'],
         );
         // いまの使い方の札（メニューバー）と、旗・停止の右の書きこみのボタン（#3097）
         const textOf = (testId) =>

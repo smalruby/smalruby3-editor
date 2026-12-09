@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """render-assignments.mjs が作った PDF を、smalruby3-editor の assignments/ へ置く。
 
-    python3 assignments/src/d2-bidirectional-content-8h/publish-assignments.py assignments <版> [--replace-unreleased]
+    python3 assignments/src/d2-bidirectional-content-8h/publish-assignments.py assignments <版> [--replace-unreleased] [--only=<id>,...]
 
 - assignments/<id>/<版>/ に固定の版を置き、assignments/<id>/ （最新）にも同じものを置く。
   既にある版のディレクトリは上書きしない（固定の版は変えない。直したら版を上げる）。
 - --replace-unreleased: その版がまだ公開されていない（リポジトリの origin/develop に無い＝PR が
   マージされていない）ときだけ、置き直す。origin/develop にある版は、この指定があっても変えない。
+- --only=<id>,...: 直した課題（シリーズの id も書ける）だけを置く。ほかの課題の版は上げない。
 - 課題の説明（assignment.json）はここで作る。
 """
 import json, os, shutil, subprocess, sys
@@ -151,11 +152,20 @@ def put(dest_root, item_id, version, files, meta_name, meta):
     shutil.copyfile(os.path.join(fixed, meta_name), os.path.join(latest, meta_name))
 
 
+def parse_only(argv):
+    """--only=<id>[,<id>...]: 直した課題（とシリーズ）だけを新しい版で置く。指定が無ければ全部。"""
+    for a in argv:
+        if a.startswith('--only='):
+            return set(x for x in a[len('--only='):].split(',') if x)
+    return set()
+
+
 def main():
     global REPLACE_UNRELEASED
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     REPLACE_UNRELEASED = '--replace-unreleased' in sys.argv[1:]
     dest, version = args[0], args[1]
+    only = parse_only(sys.argv[1:])
     ids = []
     for n, h in enumerate(HOURS, start=1):
         meta = {
@@ -172,9 +182,11 @@ def main():
             'submit': h['submit'],
             'files': FILES,
         }
+        ids.append(h['id'])
+        if only and h['id'] not in only:
+            continue
         src = [(os.path.join(OUT, h['id'], f['file']), f['file']) for f in FILES]
         put(dest, h['id'], version, src, 'assignment.json', meta)
-        ids.append(h['id'])
 
     series = {
         'schemaVersion': 1,
@@ -191,7 +203,8 @@ def main():
         'assignments': ids,
         'files': [{'file': 'rubric.pdf', 'kind': 'rubric', 'audience': 'teacher'}],
     }
-    put(dest, SERIES, version, [(os.path.join(OUT, f'{SERIES}-rubric.pdf'), 'rubric.pdf')], 'series.json', series)
+    if not only or SERIES in only:
+        put(dest, SERIES, version, [(os.path.join(OUT, f'{SERIES}-rubric.pdf'), 'rubric.pdf')], 'series.json', series)
     print('done')
 
 

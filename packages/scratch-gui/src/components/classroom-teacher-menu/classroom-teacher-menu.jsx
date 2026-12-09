@@ -9,6 +9,13 @@ import styles from './classroom-teacher-menu.css';
 import teacherIcon from './icon--teacher.svg';
 
 const ITEM_LABELS = {
+    resume: (
+        <FormattedMessage
+            defaultMessage="Back to class management"
+            description="Teacher menu item: show the class management screen hidden with Escape again, as it was (#3220)"
+            id="gui.classroomTeacherMenu.resume"
+        />
+    ),
     'kick-requests': (count) => (
         <FormattedMessage
             defaultMessage="Kick requests ({count})"

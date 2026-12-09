@@ -47,6 +47,14 @@ describe('TeacherLessonProgress challenge headers (#1779 Q8)', () => {
         expect(requiredHead).toHaveTextContent(`★1-${second.challenge.number}`);
     });
 
+    test('ja: 必須は ★、発展（S）は ☆。凡例に ☆ 発展を出す（#2794）', () => {
+        const { getByTestId } = renderTab('ja', jaAll);
+        const [first, second] = ctx.columns;
+        expect(getByTestId(`classroom-lesson-progress-head-${first.id}`)).toHaveTextContent(/^☆/);
+        expect(getByTestId(`classroom-lesson-progress-head-${second.id}`)).toHaveTextContent(/^★/);
+        expect(getByTestId('classroom-lesson-progress-legend-advanced')).toHaveTextContent('☆ 発展');
+    });
+
     test('ja: the header keeps the challenge name', () => {
         const { getByTestId } = renderTab('ja', ja);
         const [first] = ctx.columns;

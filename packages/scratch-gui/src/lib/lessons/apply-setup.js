@@ -16,6 +16,9 @@ import { VERSION_1, VERSION_2 } from '../settings/ruby-version';
 import { persistRubyVersion } from '../settings/ruby-version/persistence';
 
 const FURIGANA_ENABLED_KEY = 'smalruby:furiganaEnabled';
+// setup がふりがなの設定を変えたことを、もう出ているルビータブに知らせるイベント（detail は `{enabled}`）。
+// ルビータブはずっと出たままで、localStorage を読むのは作られたときだけなので、書くだけでは変わらない（#3288）
+export const FURIGANA_SETTING_EVENT = 'smalruby:furiganaSetting';
 
 const TAB_INDEX_MAP = {
     code: BLOCKS_TAB_INDEX,
@@ -70,16 +73,17 @@ export const applySetup = async (setup, dispatch, vm) => {
         dispatch(activateTab(TAB_INDEX_MAP[tab]));
     }
 
-    // 2. Ruby mode. The furigana flag is stored in localStorage and read by
-    // ruby-tab.jsx on mount. For an already-mounted ruby-tab, the change
-    // takes effect on the next remount (e.g. tab switch) — acceptable for
-    // tutorial flows that start from a fresh tab activation.
+    // 2. Ruby mode. The furigana flag is stored in localStorage (it stays after the challenge, like the
+    // switch on the Ruby toolbar) and read by ruby-tab.jsx on mount. The Ruby tab is mounted all the
+    // time, so the event tells the one already there to follow it.
     if (setup.rubyMode && VALID_RUBY_MODES.has(setup.rubyMode)) {
         const mode = setup.rubyMode;
         dispatch(setDnclMode(mode === 'dncl'));
         // Furigana is a setting of the Ruby tab only: writing in Japanese leaves it as it is.
-        if (mode !== 'dncl' && typeof window !== 'undefined' && window.localStorage) {
-            window.localStorage.setItem(FURIGANA_ENABLED_KEY, mode === 'furigana' ? 'true' : 'false');
+        if (mode !== 'dncl' && typeof window !== 'undefined') {
+            const enabled = mode === 'furigana';
+            if (window.localStorage) window.localStorage.setItem(FURIGANA_ENABLED_KEY, enabled ? 'true' : 'false');
+            window.dispatchEvent(new CustomEvent(FURIGANA_SETTING_EVENT, { detail: { enabled } }));
         }
     }
 

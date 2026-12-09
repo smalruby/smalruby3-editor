@@ -33,10 +33,10 @@ describe('LessonSettingsField ✕ (#1770)', () => {
         expect(getByTestId('classroom-lesson-toggle')).toHaveAttribute('aria-expanded', 'false');
     });
 
-    test('Escape still closes the panel', () => {
-        const { getByTestId, queryByTestId } = renderField();
+    test('Escape is left to class management, which hides with the panel (#3220)', () => {
+        const { getByTestId } = renderField();
         fireEvent.click(getByTestId('classroom-lesson-toggle'));
         fireEvent.keyDown(document, { key: 'Escape' });
-        expect(queryByTestId('classroom-lesson-panel')).toBeNull();
+        expect(getByTestId('classroom-lesson-panel')).toBeInTheDocument();
     });
 });

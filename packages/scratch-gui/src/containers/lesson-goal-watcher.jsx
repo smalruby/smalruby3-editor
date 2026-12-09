@@ -10,7 +10,7 @@ import {
 import { findChallenge, lessonNumberOf } from '../lib/lessons/courses.js';
 import { attachGoalMonitor } from '../lib/lessons/goal-monitor.js';
 import { EDITOR_TABS, evaluateGoal, validateGoal } from '../lib/lessons/goal.js';
-import { LESSON_EVENTS, sendLessonEvent } from '../lib/lessons/lesson-analytics.js';
+import { LESSON_EVENTS, sendLessonEvent, sendMaterialOpenEvent } from '../lib/lessons/lesson-analytics.js';
 import {
     completedAction,
     courseProgress,
@@ -176,6 +176,12 @@ const LessonGoalWatcher = ({
         [fromAssignment, fromReview, lesson, onDismiss, onStartChallenge],
     );
 
+    // 関連する教材のリンクを押した（#2795）。リンクは新しいタブで開くので、「できた！」は閉じない
+    const handleOpenMaterial = useCallback(
+        (materialId) => sendMaterialOpenEvent(found && found.course, materialId, { teacherLoggedIn }),
+        [found, teacherLoggedIn],
+    );
+
     const handleSubmitAssignment = useCallback(() => {
         onDismiss();
         onSubmitAssignment();
@@ -218,6 +224,7 @@ const LessonGoalWatcher = ({
             challenges={found.lesson.challenges.map((c) => ({
                 id: c.id,
                 completed: isChallengeCompleted(progress, c.id),
+                advanced: c.advanced,
             }))}
             courseCompleted={courseProgress(course, progress).allCompleted}
             courseName={course.name}
@@ -230,6 +237,8 @@ const LessonGoalWatcher = ({
             readiness={readinessSummary}
             onOpenRecommended={readinessSummary ? handleOpenRecommended : null}
             placement={toastPlace}
+            materials={course.materials}
+            onOpenMaterial={handleOpenMaterial}
             skipLesson={skipOffer}
             onSkipLesson={skipOffer && onSkipLesson ? handleSkipLesson : null}
         />

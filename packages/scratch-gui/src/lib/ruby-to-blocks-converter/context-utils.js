@@ -15,6 +15,8 @@ const ContextUtils = {
             errors: [],
             argumentBlocks: Object.create(null),
             procedureCallBlocks: Object.create(null),
+            // procedures_call block id -> the node of the call (#3162)
+            procedureCallNodes: Object.create(null),
             extensionIDs: new Set(),
 
             methodCallIndices: Object.create(null),

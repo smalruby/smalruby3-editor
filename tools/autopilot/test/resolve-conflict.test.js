@@ -46,6 +46,18 @@ test('normalizeBoardEnrichment は PR の mergeable を持ち回る', () => {
     assert.equal(out.prs[1].mergeable, null);
 });
 
+test('normalizeBoardEnrichment は PR の head / base のブランチを持ち回る（#3179）', () => {
+    const out = normalizeBoardEnrichment({
+        state: 'OPEN',
+        closedByPullRequestsReferences: { nodes: [
+            { number: 1, state: 'OPEN', isDraft: true, headRefName: 'topic/x-9', baseRefName: 'develop' },
+            { number: 2, state: 'MERGED', isDraft: false },
+        ] },
+    });
+    assert.deepEqual([out.prs[0].branch, out.prs[0].base], ['topic/x-9', 'develop']);
+    assert.deepEqual([out.prs[1].branch, out.prs[1].base], [null, null]);
+});
+
 test('prConflictState: OPEN の PR だけを見て conflict / unknown / clean / null を返す', () => {
     assert.equal(prConflictState([]), null);
     assert.equal(prConflictState([{ state: 'MERGED', mergeable: 'CONFLICTING' }]), null);

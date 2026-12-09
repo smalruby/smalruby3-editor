@@ -239,10 +239,11 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         saveTeacherLastSelection(selection);
     }, [dispatch, selectedClassroomId, selectedClassroomGroupId]);
 
-    // Leaving the grading screen any way (the modal's ✕ / overlay / Esc,
-    // logout, the notifications) asks first when grades not exported or
-    // comments not returned would be lost (#1923 C4). The question is shown on
-    // the grading screen itself.
+    // Leaving the grading screen (logout, the notifications, the menu bar)
+    // asks first when grades not exported or comments not returned would be
+    // lost (#1923 C4). The question is shown on the grading screen itself.
+    // Hiding class management (Esc,「← エディタに戻る」) does not ask: the
+    // screen stays as it was (#3220).
     const evaluation = teacher.evaluation;
     const onEvaluation = phase === 'teacher-evaluation' && !!evaluation;
     // The grading screen waiting behind the login screen after the login expired (#1990):
@@ -413,7 +414,22 @@ const ClassroomTeacherModal = ({ visible = true }) => {
 
     // Closing keeps this container mounted (#1990): nothing on the grading screen
     // is lost, so it does not ask. Reloading the tab still asks (above).
+    // Escape hides it the same way (#3220). The screen and its fields stay; what is
+    // open over it is closed (cancelled): the menus and dialogs of the screen go
+    // with its unmount, the ones kept here are closed here.
+    const focusMemoryRef = useRef(null);
+    // The class's tab, kept while the screen is hidden (#3232).
+    const boardTabMemoryRef = useRef(null);
+    const teacherForCloseRef = useRef(teacher);
+    teacherForCloseRef.current = teacher;
     const handleClose = useCallback(() => {
+        const current = teacherForCloseRef.current;
+        setLogoutConfirm(null);
+        if (current.notificationsCenter && current.notificationsCenter.handleCloseNotifications) {
+            current.notificationsCenter.handleCloseNotifications();
+        }
+        if (current.handleCancelOpenWork) current.handleCancelOpenWork();
+        if (current.evaluation && current.evaluation.handleCancelLeave) current.evaluation.handleCancelLeave();
         dispatch(closeTeacherModal());
     }, [dispatch]);
 
@@ -547,7 +563,15 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         notificationsCenter: guardedNotificationsCenter,
     };
     if (!visible) return null;
-    return <ClassroomTeacherModalComponent containerProps={teacherContainerProps} onClose={handleClose} />;
+    return (
+        <ClassroomTeacherModalComponent
+            containerProps={teacherContainerProps}
+            boardTabMemoryRef={boardTabMemoryRef}
+            focusMemoryRef={focusMemoryRef}
+            navPending={!!classroomState.teacherNavTarget}
+            onClose={handleClose}
+        />
+    );
 };
 
 ClassroomTeacherModal.propTypes = {

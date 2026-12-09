@@ -7,6 +7,8 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { useDraftStore } from '../lib/kept-state.js';
+import { detectSharedAuthorProfile, pickAuthorProfileFromPosts } from '../lib/shared-author-profile.js';
 import translateError from './classroom-error-utils.js';
 
 /**
@@ -34,6 +36,20 @@ const useSharedAssignments = ({
     // lastShared に発行結果（限定公開なら合言葉）を保持してステップ内で確認する。
     const [shareTarget, setShareTarget] = useState(null);
     const [lastShared, setLastShared] = useState(null);
+    // 自分の過去の投稿の表示名・所属（#3013）。共有フォームの表示名の初期値に使う
+    // （この端末に前回の値が記憶されていないとき）。まだ分からなければ null。
+    // 読んだときの idToken と組で持ち、いまの idToken と同じときだけ使う。先生のモーダルは
+    // ログアウトしてもマウントされたままなので、別の先生がログインしたときに前の先生の
+    // 表示名を出さないため（読みかけの応答があとから届いても同じ）。
+    const [ownAuthorEntry, setOwnAuthorEntry] = useState(null);
+    const ownAuthorProfile = ownAuthorEntry && ownAuthorEntry.idToken === idToken ? ownAuthorEntry.profile : null;
+    // 共有の手順を開いたときに自分の投稿を読みにいった idToken（読むのはログインごとに 1 回）。
+    const ownAuthorLookupTokenRef = useRef(null);
+    const rememberOwnAuthorProfile = useCallback((items, token) => {
+        const profile = pickAuthorProfileFromPosts(items);
+        if (!profile.authorName) return;
+        setOwnAuthorEntry({ idToken: token, profile });
+    }, []);
 
     // Catalog state (S3). `catalogTab` switches the whole list between the
     // public catalog and the caller's own posts (mine=1).
@@ -53,15 +69,34 @@ const useSharedAssignments = ({
     const [sharedDetail, setSharedDetail] = useState(null);
     const [lastImported, setLastImported] = useState(null);
     const [reportSent, setReportSent] = useState(false);
+    // A failed report is shown in the report dialog, which stays open with the reason (#3277),
+    // not at the top of the screen behind the dialog's backdrop.
+    const [reportError, setReportError] = useState(null);
     // 限定公開 → 全体公開に広げる (#1110)。broadenTarget は自分の限定公開
     // 項目の detail で、これが立っている間はカタログ内に公開フォームを出す。
     const [broadenTarget, setBroadenTarget] = useState(null);
     const [broadenDone, setBroadenDone] = useState(false);
+    // What the teacher entered in the share form and the broaden form, kept here so it
+    // lives through a hide of class management (#3235). A new target starts empty.
+    const shareDraft = useDraftStore(shareTarget);
+    const broadenDraft = useDraftStore(broadenTarget);
 
-    const handleOpenShareFor = useCallback((classroom) => {
-        setLastShared(null);
-        setShareTarget(classroom);
-    }, []);
+    const handleOpenShareFor = useCallback(
+        (classroom) => {
+            setLastShared(null);
+            setShareTarget(classroom);
+            // 表示名の初期値（#3013）: この端末に記憶が無ければ、自分の投稿から探す。
+            // 失敗しても共有はできる（欄が空のまま）ので、エラーは出さない。
+            if (!idToken || detectSharedAuthorProfile().authorName || ownAuthorProfile) return;
+            if (ownAuthorLookupTokenRef.current === idToken) return;
+            ownAuthorLookupTokenRef.current = idToken;
+            classroomAPI
+                .listSharedAssignments(idToken, { mine: '1' })
+                .then((data) => rememberOwnAuthorProfile(data && data.items, idToken))
+                .catch(() => {});
+        },
+        [idToken, ownAuthorProfile, rememberOwnAuthorProfile],
+    );
     const handleCloseShareForm = useCallback(() => {
         setShareTarget(null);
         setLastShared(null);
@@ -130,6 +165,8 @@ const useSharedAssignments = ({
             try {
                 const created = await classroomAPI.importSharedByPasscode(idToken, { passcode, groupId });
                 setLastImported(created);
+                // One result toast at a time: the new one replaces the old (#3011).
+                setBroadenDone(false);
                 setShowPasscodeImport(false);
                 setPasscodeLookup(null);
                 if (loadClassrooms) {
@@ -163,6 +200,8 @@ const useSharedAssignments = ({
                     ...(cursor ? { cursor } : {}),
                 });
                 if (!isLatest()) return;
+                // 続きのページは古い投稿なので、最初のページだけから選ぶ。
+                if (tab === 'mine' && !append) rememberOwnAuthorProfile(data.items, idToken);
                 setCatalogItems((prev) => (append ? [...prev, ...(data.items || [])] : data.items || []));
                 setCatalogCursor(data.cursor || null);
             } catch (err) {
@@ -176,7 +215,7 @@ const useSharedAssignments = ({
                 if (isLatest()) setCatalogLoading(false);
             }
         },
-        [idToken, catalogTab, clearError, showError, handleTeacher401, intl],
+        [idToken, catalogTab, clearError, showError, handleTeacher401, intl, rememberOwnAuthorProfile],
     );
 
     const handleOpenCatalog = useCallback(() => {
@@ -235,6 +274,7 @@ const useSharedAssignments = ({
             clearError();
             setCatalogLoading(true);
             setReportSent(false);
+            setReportError(null);
             try {
                 setSharedDetail(await classroomAPI.getSharedAssignment(idToken, sharedId));
             } catch (err) {
@@ -259,6 +299,8 @@ const useSharedAssignments = ({
             try {
                 const created = await classroomAPI.importSharedAssignment(idToken, sharedId, { groupId });
                 setLastImported(created);
+                // One result toast at a time: the new one replaces the old (#3011).
+                setBroadenDone(false);
                 setShowCatalog(false);
                 setSharedDetail(null);
                 if (loadClassrooms) {
@@ -328,6 +370,7 @@ const useSharedAssignments = ({
                     visibility: 'public',
                 });
                 setBroadenTarget(null);
+                setLastImported(null);
                 setBroadenDone(true);
                 setSharedDetail(null);
                 await loadCatalog({ tab: 'mine' });
@@ -347,6 +390,7 @@ const useSharedAssignments = ({
     const handleReportShared = useCallback(
         async (sharedId, reason) => {
             clearError();
+            setReportError(null);
             setCatalogLoading(true);
             try {
                 await classroomAPI.reportSharedAssignment(idToken, sharedId, reason);
@@ -355,14 +399,19 @@ const useSharedAssignments = ({
                 if (err.status === 401) {
                     await handleTeacher401();
                 } else {
-                    showError(translateError(intl, err));
+                    setReportError(translateError(intl, err));
                 }
             } finally {
                 setCatalogLoading(false);
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl],
+        [idToken, clearError, handleTeacher401, intl],
     );
+    const handleClearReportError = useCallback(() => setReportError(null), []);
+
+    // The result toasts (#3011) call these when they go away (time, ✕ or the button).
+    const handleDismissImported = useCallback(() => setLastImported(null), []);
+    const handleDismissBroaden = useCallback(() => setBroadenDone(false), []);
 
     /** Reset share state (view switch / logout). */
     const resetSharedAssignments = useCallback(() => {
@@ -377,13 +426,18 @@ const useSharedAssignments = ({
         setSharedDetail(null);
         setLastImported(null);
         setReportSent(false);
+        setReportError(null);
         setBroadenTarget(null);
         setBroadenDone(false);
+        setOwnAuthorEntry(null);
+        ownAuthorLookupTokenRef.current = null;
     }, []);
 
     return {
         shareTarget,
+        shareDraft,
         lastShared,
+        ownAuthorProfile,
         handleOpenShareFor,
         handleCloseShareForm,
         handleShareAssignment,
@@ -401,7 +455,10 @@ const useSharedAssignments = ({
         catalogLoading,
         sharedDetail,
         lastImported,
+        handleDismissImported,
         reportSent,
+        reportError,
+        handleClearReportError,
         handleOpenCatalog,
         handleOpenCatalogMine,
         handleCloseCatalog,
@@ -415,8 +472,10 @@ const useSharedAssignments = ({
         handleReportShared,
         broadenTarget,
         broadenDone,
+        handleDismissBroaden,
         handleOpenBroaden,
         handleCloseBroaden,
+        broadenDraft,
         handleBroadenShared,
         resetSharedAssignments,
     };

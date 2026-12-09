@@ -2,15 +2,15 @@
  * mesh-v2 が、カスタムドメインのレコードを smalruby.app のゾーンだけに書くこと (#2882)。
  *
  * - api.smalruby.app のゾーンにはレコードを書かない（段 12 で smalruby.app にまとめた）。
- * - 証明書だけは、作ったときのゾーン（api.smalruby.app）で検証したまま変えない。カスタムリソースの
- *   HostedZoneId が変わると新しい証明書になり、AppSync の DomainName が置き換えになって落ちる。
+ * - いまの prod・stg の証明書は ARN で読みこみ、作り直さない。証明書の ARN が変わると AppSync の
+ *   DomainName が置き換えになって落ちる（#3199）。新しいドメインの証明書は smalruby.app のゾーンで検証する。
  * - 段 1（#2877）で親のゾーンに作った ALIAS と検証 CNAME は、同じ論理 ID のまま引き継ぐ
  *   （id を変えると同じ名前のレコードを作り直そうとして「already exists」で落ちる）。
  * - AppSync の証明書は us-east-1 にあるので、検証 CNAME を読む DescribeCertificate も us-east-1 で呼ぶ。
  */
 import * as cdk from 'aws-cdk-lib/core';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { MeshV2Stack } from '../lib/mesh-v2-stack';
+import { EXISTING_CERTIFICATE_ARNS, MeshV2Stack } from '../lib/mesh-v2-stack';
 
 const account = '123456789012';
 const region = 'ap-northeast-1';
@@ -29,17 +29,13 @@ const synth = (env: Record<string, string> = {}, stage = 'stg') => {
   for (const k of ENV_KEYS) delete process.env[k];
   Object.assign(process.env, env);
   try {
-    // レコードは smalruby.app、証明書の検証は api.smalruby.app（cdk.context.json の控えと同じ形）。
+    // レコードも、新しく作る証明書の検証も smalruby.app のゾーン（api.smalruby.app のゾーンはもう無い）。
     const app = new cdk.App({
       context: {
         stage,
         [`hosted-zone:account=${account}:domainName=smalruby.app:region=${region}`]: {
           Id: '/hostedzone/ZPARENT',
           Name: 'smalruby.app.',
-        },
-        [`hosted-zone:account=${account}:domainName=api.smalruby.app:region=${region}`]: {
-          Id: '/hostedzone/ZCHILD',
-          Name: 'api.smalruby.app.',
         },
       },
     });
@@ -77,10 +73,25 @@ describe('MeshV2Stack のゾーンのレコード', () => {
     for (const record of records) expect(record.Properties.HostedZoneId).toBe('ZPARENT');
   });
 
-  test('証明書は作ったときのゾーン（api.smalruby.app）で検証したまま（証明書と AppSync の DomainName を変えない）', () => {
-    synth().hasResourceProperties('AWS::CloudFormation::CustomResource', {
-      DomainName: 'stg.graphql.api.smalruby.app',
-      HostedZoneId: 'ZCHILD',
+  test.each([
+    ['stg', 'stg.graphql.api.smalruby.app', EXISTING_CERTIFICATE_ARNS['stg.graphql.api.smalruby.app']],
+    ['prod', 'graphql.api.smalruby.app', EXISTING_CERTIFICATE_ARNS['graphql.api.smalruby.app']],
+  ])('%s の証明書は ARN で読みこみ、作らない（AppSync の DomainName を変えない）', (stage, domain, arn) => {
+    const template = synth({}, stage);
+    expect(Object.keys(template.findResources('AWS::CloudFormation::CustomResource'))).toHaveLength(0);
+    template.hasResourceProperties('AWS::AppSync::DomainName', { DomainName: domain, CertificateArn: arn });
+  });
+
+  test('いまの証明書は us-east-1 にある', () => {
+    for (const arn of Object.values(EXISTING_CERTIFICATE_ARNS)) {
+      expect(arn).toMatch(/^arn:aws:acm:us-east-1:\d{12}:certificate\//);
+    }
+  });
+
+  test('新しいドメインは、smalruby.app のゾーンで検証する証明書を us-east-1 に作る', () => {
+    synth({}, 'dev').hasResourceProperties('AWS::CloudFormation::CustomResource', {
+      DomainName: 'dev.graphql.api.smalruby.app',
+      HostedZoneId: 'ZPARENT',
       Region: 'us-east-1',
     });
   });

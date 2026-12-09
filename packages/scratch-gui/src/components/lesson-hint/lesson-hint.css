@@ -256,8 +256,14 @@
 
 .confirm-buttons {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
+}
+
+/* ボタンの文字は途中で折り返さない（SP の幅で「やめ／る」と割れないように）。入りきらなければボタンごと次の行へ */
+.confirm-buttons > button {
+    white-space: nowrap;
 }
 
 .footer {

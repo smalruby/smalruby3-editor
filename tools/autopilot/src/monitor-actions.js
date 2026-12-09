@@ -16,12 +16,16 @@
  * 失敗の記録は直近の 50 件を daemon の状態の置き場へ書き出し、再起動しても残す（#2875。後ろの処理はメモリだけ）。
  * 失敗には daemon のログの該当の行も添える（「AI に調べてもらう」の依頼文に使う）。各口のコードは変えず、
  * startHttp のルーティングの手前の 1 か所で応答を写して記録する（あとから足される POST にも自動でかかる）。
+ *
+ * 断った操作（失敗と「いまはできない」の断りの両方）は、daemon のログにも 1 行書く（{@link actionLogLine}・#3029）。
+ * 400 で断った操作は各口がログに書かないので、書かないと依頼文の「daemon のログ」にその操作の行が入らない。
+ * 「いまはできない」の断りも、一覧には載せないが、調べる材料としてログには残す。
  */
 
 const fs = require('fs');
 const path = require('path');
 const { sanitizeForSurface } = require('./phases');
-const { logLinesNear } = require('./monitor-failures');
+const { logLinesNear, failureEndpoint } = require('./monitor-failures');
 
 /** 残す失敗の件数（新しいものから） */
 const ACTION_FAILURE_LIMIT = 50;
@@ -38,7 +42,7 @@ const ACTION_ERROR_MAX_CHARS = 600;
  */
 const BACKGROUND_ACTION_PATHS = new Set([
     '/answer', '/delegate',
-    '/release-check/review', '/release-check/merge', '/release-check/close',
+    '/release-check/review', '/release-check/close',
     '/later', '/priority', '/refresh', '/tick',
 ]);
 
@@ -69,7 +73,7 @@ function isNotNowRefusal(status, raw) {
 /**
  * 操作の名前（記録とモニターの表示用）。
  * @param {string} pathname
- * @returns {string} 例 `answer`・`release-check/merge`
+ * @returns {string} 例 `answer`・`release-check/merge-check`
  */
 function actionNameFor(pathname) {
     const s = String(pathname || '').replace(/^\/+/, '');
@@ -186,6 +190,22 @@ function surfaceErrorText(error) {
 }
 
 /**
+ * 断った操作を daemon のログに書く 1 行（#3029）。操作・#番号・HTTP の状態・エラーの要旨。
+ * daemon のログのファイル（stderr）にはそのまま書かれるので、ここで秘密を伏せる（{@link surfaceErrorText}）。
+ * @param {object} p { action, issue, status, error, notNow }
+ * @returns {string} 例 `action failed: POST /priority #12 400 priority is required`
+ */
+function actionLogLine({ action, issue = null, status, error = '', notNow = false }) {
+    const head = notNow ? 'action refused (not now):' : 'action failed:';
+    const parts = [head, failureEndpoint(action)];
+    if (Number.isInteger(issue)) parts.push('#' + issue);
+    parts.push(String(Number(status) || 0));
+    const text = surfaceErrorText(error);
+    if (text) parts.push(text);
+    return parts.join(' ');
+}
+
+/**
  * 失敗の 1 件。文は秘密を伏せて切る。`logLines` は daemon のログの該当の行（daemon-log.js が伏せたもの。依頼文に使う・#2875）。
  * @param {object} p { id, atMs, action, issue, status, error, jobId, logLines }
  * @returns {{id:string, at:string, action:string, issue:number|null, status:number, error:string, jobId:(string|null), logLines:Array}}
@@ -232,7 +252,7 @@ function restoreFailures(raw, limit = ACTION_FAILURE_LIMIT) {
  * 失敗と後ろの処理の置き場（daemon）。時計は引数で受ける。
  * 失敗は `file` があれば書き出し、次の起動で読み直す（直近 {@link ACTION_FAILURE_LIMIT} 件・#2875）。後ろの処理はメモリだけ。
  * @param {object} [opts] { now, failureLimit, jobLimit, logLines: () => daemon のログの行, file, fsImpl, log }
- * @returns {{recordFailure:Function, dismissFailure:Function, clearFailures:Function, startJob:Function, finishJob:Function, isRunning:Function, snapshot:Function}}
+ * @returns {{recordFailure:Function, noteRefusal:Function, dismissFailure:Function, clearFailures:Function, startJob:Function, finishJob:Function, isRunning:Function, snapshot:Function}}
  */
 function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE_LIMIT, jobLimit = ACTION_JOB_LIMIT, logLines = null, file = null, fsImpl = fs, log = () => {} } = {}) {
     let failures = [];
@@ -255,9 +275,21 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
         }
     }
 
+    /** daemon のログに 1 行書く（#3029）。ログの失敗で操作・記録を止めない */
+    function writeLog(p) {
+        try { log(actionLogLine(p)); } catch { /* 書けなくても続ける */ }
+    }
+
+    /** 一覧に載せない「いまはできない」の断りを、daemon のログにだけ残す（#3029） */
+    function noteRefusal(p) {
+        writeLog({ ...p, notNow: true });
+    }
+
     function recordFailure(p) {
         const atMs = now();
         fseq += 1;
+        // 先にログへ書く。書いた行が下の logLinesNear に入り、依頼文の「daemon のログ」に載る
+        writeLog({ ...p, notNow: false });
         let near = [];
         try { near = typeof logLines === 'function' ? logLinesNear(logLines(), atMs) : []; } catch { near = []; }
         const e = failureEntry({ ...p, id: `f${atMs.toString(36)}-${fseq}`, atMs, logLines: near });
@@ -303,6 +335,7 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
             // 「いまはできない」の断り（#3026）: 一覧に載せず、モニターのトーストの文だけを残す
             job.notNow = true;
             job.error = surfaceErrorText(errorTextFromBody(body));
+            noteRefusal({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body) });
         } else if (failed) {
             const e = recordFailure({ action: job.action, issue: job.issue, status: job.code, error: errorTextFromBody(body), jobId: id });
             job.error = e.error;
@@ -321,7 +354,7 @@ function createActionLog({ now = () => Date.now(), failureLimit = ACTION_FAILURE
         return { failures: failures.map((f) => ({ ...f, logLines: f.logLines.map((l) => ({ ...l })) })), jobs: jobs.map((j) => ({ ...j })) };
     }
 
-    return { recordFailure, dismissFailure, clearFailures, startJob, finishJob, isRunning, snapshot };
+    return { recordFailure, noteRefusal, dismissFailure, clearFailures, startJob, finishJob, isRunning, snapshot };
 }
 
 /**
@@ -374,6 +407,7 @@ function tapResponse(res, onDone) {
  *   この断りは「いまはできない」の断り（`notNow: true`）なので、記録しない（#3026）。
  * - ほかの POST: 本物の応答を写し、失敗（400 以上）なら記録する。ただし「いまはできない」の断り
  *   （{@link isNotNowRefusal}）は記録しない（#3026）。後ろの処理の結果も同じ（`finishJob`）。
+ * - どちらの断りも daemon のログには 1 行書く（{@link actionLogLine}・#3029）。
  * - GET・actionLog が無いとき: そのまま route に渡す。
  * @param {object} req
  * @param {object} res
@@ -389,8 +423,10 @@ function trackHttpAction(req, res, url, actionLog, route) {
     if (wantsBackground(req.method, url)) {
         const busyIssue = issueOf(url, '');
         if (busyIssue !== null && actionLog.isRunning && actionLog.isRunning(action, busyIssue)) {
+            const message = '#' + busyIssue + ' は処理中です';
+            if (actionLog.noteRefusal) actionLog.noteRefusal({ action, issue: busyIssue, status: 409, error: message });
             res.writeHead(409, { 'content-type': 'application/json' });
-            res.end(JSON.stringify({ error: 'busy', message: '#' + busyIssue + ' は処理中です', issue: busyIssue, action, notNow: true }));
+            res.end(JSON.stringify({ error: 'busy', message, issue: busyIssue, action, notNow: true }));
             return undefined;
         }
         const jobId = actionLog.startJob({ action, issue: issueOf(url, '') });
@@ -406,13 +442,16 @@ function trackHttpAction(req, res, url, actionLog, route) {
         return undefined;
     }
     tapResponse(res, ({ status, body }) => {
-        if (status >= 400 && !isNotNowRefusal(status, body)) actionLog.recordFailure({ action, issue: issueOf(url, body, requestBody()), status, error: errorTextFromBody(body) });
+        if (status < 400) return;
+        const p = { action, issue: issueOf(url, body, requestBody()), status, error: errorTextFromBody(body) };
+        if (!isNotNowRefusal(status, body)) actionLog.recordFailure(p);
+        else if (actionLog.noteRefusal) actionLog.noteRefusal(p);
     });
     return route(req, res, url);
 }
 
 module.exports = {
     ACTION_FAILURE_LIMIT, ACTION_JOB_LIMIT, ACTION_ERROR_MAX_CHARS, BACKGROUND_ACTION_PATHS, REQUEST_PEEK_MAX_BYTES, JOB_RESULT_KEYS,
-    NOT_NOW_STATUSES, isNotNowRefusal, actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, surfaceErrorText, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
+    NOT_NOW_STATUSES, isNotNowRefusal, actionLogLine, actionNameFor, pickJobResult, wantsBackground, errorTextFromBody, surfaceErrorText, issueFromJson, issueOf, peekRequestBody, failureEntry, pushCapped,
     restoreFailures, createActionLog, captureResponse, tapResponse, trackHttpAction,
 };

@@ -47,3 +47,25 @@ export const persistSharedAuthorProfile = (profile) => {
         // Storage may be unavailable (private mode) — sharing still works.
     }
 };
+
+/**
+ * Pick the author profile from the caller's own posts (#3013): the display
+ * name and affiliation of the most recently updated post that has a display
+ * name. Limited (passcode) posts may have none.
+ * @param {Array<{authorName?: string, authorAffiliation?: string, updatedAt?: string, createdAt?: string}>} items -
+ *     own posts (the 自分の投稿 list)
+ * @returns {{authorName: string, authorAffiliation: string}} the profile
+ *     (empty strings when no post has a display name)
+ */
+export const pickAuthorProfileFromPosts = (items) => {
+    const named = (Array.isArray(items) ? items : []).filter(
+        (it) => it && typeof it.authorName === 'string' && it.authorName.trim(),
+    );
+    if (named.length === 0) return { authorName: '', authorAffiliation: '' };
+    const stamp = (it) => it.updatedAt || it.createdAt || '';
+    const newest = named.reduce((a, b) => (stamp(b) > stamp(a) ? b : a));
+    return {
+        authorName: newest.authorName.trim(),
+        authorAffiliation: typeof newest.authorAffiliation === 'string' ? newest.authorAffiliation : '',
+    };
+};
