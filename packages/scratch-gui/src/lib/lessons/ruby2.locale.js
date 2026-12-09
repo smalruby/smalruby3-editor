@@ -278,7 +278,7 @@ export const jaHira = {
 export const en = {
     'gui.lessons.course.seitakakkei-wo-kakou-ruby.name': 'Draw Regular Polygons (Ruby)',
     'gui.lessons.course.seitakakkei-wo-kakou-ruby.description':
-        'Read in Ruby the program that draws regular polygons with the pen, change its numbers to change the shape, and write it yourself. Calculate the turn as 360 ÷ the number of corners, and put the number of corners in a variable.',
+        'Read a Ruby program that draws regular polygons with the pen, change its numbers to change the shape, and write your own. The turn is 360 ÷ the number of corners, kept in a variable.',
 
     'gui.lessons.lesson.ruby2-l1.name': 'Draw Regular Polygons with a Repeat',
 
