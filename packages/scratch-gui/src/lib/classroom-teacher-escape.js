@@ -85,6 +85,37 @@ const findFocusTarget = (root, memory) => {
 };
 
 /**
+ * The header's「← エディタに戻る」button: pressing it hides class management.
+ */
+const HIDE_BUTTON_SELECTOR = '[data-testid="classroom-teacher-back-to-editor"]';
+
+/**
+ * Whether the element is (in) the button that hides class management (#3281).
+ * @param {?Element} el - an element
+ * @returns {boolean} true for「← エディタに戻る」
+ */
+const isHideButton = (el) => !!(el && el.closest && el.closest(HIDE_BUTTON_SELECTOR));
+
+/**
+ * The element whose place is remembered when class management is hidden (#3281).
+ *
+ * Escape hides it with the focus where the teacher was working. Pressing
+ * 「← エディタに戻る」moves the focus to that button first, so the place to come
+ * back to is the element focused before it (kept by a focusin listener). It is
+ * null when that element is gone (a dialog that closed) or not in the screen.
+ * @param {?Element} root - the class management screen
+ * @param {?Element} active - document.activeElement
+ * @param {?Element} lastFocused - the last element focused in the screen other than the button
+ * @returns {?Element} the element to pass to describeFocus
+ */
+const focusToRemember = (root, active, lastFocused) => {
+    if (!isHideButton(active)) return active;
+    if (!root || !lastFocused || isHideButton(lastFocused)) return null;
+    if (!lastFocused.isConnected || !root.contains(lastFocused)) return null;
+    return lastFocused;
+};
+
+/**
  * Leave the focused field in class management before it is hidden.
  *
  * Hiding unmounts the screen without a blur, so a field that saves on blur (the
@@ -99,4 +130,12 @@ const leaveFocus = (root, active) => {
     active.blur();
 };
 
-export { BUSY_DIALOG_SELECTOR, escapeAction, describeFocus, findFocusTarget, leaveFocus };
+export {
+    BUSY_DIALOG_SELECTOR,
+    escapeAction,
+    describeFocus,
+    findFocusTarget,
+    focusToRemember,
+    isHideButton,
+    leaveFocus,
+};

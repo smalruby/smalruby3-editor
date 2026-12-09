@@ -9,7 +9,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { describeFocus, findFocusTarget, leaveFocus } from '../../lib/classroom-teacher-escape.js';
+import {
+    describeFocus,
+    findFocusTarget,
+    focusToRemember,
+    isHideButton,
+    leaveFocus,
+} from '../../lib/classroom-teacher-escape.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
@@ -323,8 +329,23 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
         setRootEl(el);
     }, []);
     const [restoreFocusOnOpen] = useState(() => !navPending);
+    // 「← エディタに戻る」takes the focus before it hides the screen (#3281): keep the
+    // last element focused in the screen, so hiding with it remembers the same place
+    // as Escape does (the row's ▼ the teacher was on).
+    const lastFocusedRef = useRef(null);
+    useEffect(() => {
+        if (!rootEl) return;
+        const handleFocusIn = (event) => {
+            if (!isHideButton(event.target)) lastFocusedRef.current = event.target;
+        };
+        rootEl.addEventListener('focusin', handleFocusIn);
+        return () => rootEl.removeEventListener('focusin', handleFocusIn);
+    }, [rootEl]);
     const handleHide = useCallback(() => {
-        if (focusMemoryRef) focusMemoryRef.current = describeFocus(rootRef.current, document.activeElement);
+        if (focusMemoryRef) {
+            const focused = focusToRemember(rootRef.current, document.activeElement, lastFocusedRef.current);
+            focusMemoryRef.current = describeFocus(rootRef.current, focused);
+        }
         // A field that saves on blur keeps what was typed (as with「← エディタに戻る」).
         leaveFocus(rootRef.current, document.activeElement);
         onClose();
