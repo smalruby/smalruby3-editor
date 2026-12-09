@@ -69,7 +69,15 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     (groups || []).find((g) => g.status !== 'archived') ||
     null;
 
-const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryRef, navPending, onClose }) => {
+const ClassroomTeacherModal = ({
+    boardRowMemory,
+    boardTabMemoryRef,
+    containerProps,
+    focusMemoryRef,
+    navPending,
+    onClose,
+    screenMemory,
+}) => {
     const intl = useIntl();
     const {
         phase,
@@ -425,6 +433,7 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
                         onShowEvaluation={evaluation ? handleShowGradingFromList : null}
                         onShowGoogleCourses={authProvider === 'google' ? onShowGoogleCourses : null}
                         onUpdateGroup={onUpdateGroup}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -673,6 +682,8 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        rowMemory={boardRowMemory}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -764,6 +775,8 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
 };
 
 ClassroomTeacherModal.propTypes = {
+    // The open row of［授業］and its counts, kept by the container while hidden (#3254).
+    boardRowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).
     boardTabMemoryRef: PropTypes.shape({ current: PropTypes.object }),
     containerProps: PropTypes.object.isRequired,
@@ -772,6 +785,8 @@ ClassroomTeacherModal.propTypes = {
     // Shown for a jump from the teacher menu (not「クラス管理に戻る」): no focus to put back.
     navPending: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
+    // Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`).
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 export default ClassroomTeacherModal;

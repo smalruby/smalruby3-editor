@@ -148,6 +148,82 @@ describe('useSharedAssignments result toasts (#3011)', () => {
     });
 });
 
+describe('useSharedAssignments withdraw / republish (#3214)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test('withdrawing from the all tab goes back to the mine tab and shows a toast', async () => {
+        jest.spyOn(classroomAPI, 'unlistSharedAssignment').mockResolvedValue({});
+        const list = jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        const { result } = renderShared();
+
+        await act(async () => {
+            await result.current.handleOpenCatalog();
+        });
+        expect(result.current.catalogTab).toBe('all');
+        await act(async () => {
+            await result.current.handleSetSharedStatus('s1', 'unlisted', 'ねこあつめ入門');
+        });
+        // The tab and the list agree: both are 自分の投稿.
+        expect(result.current.catalogTab).toBe('mine');
+        expect(list).toHaveBeenLastCalledWith('token', { mine: '1' });
+        expect(result.current.sharedStatusChanged).toEqual(
+            expect.objectContaining({ status: 'unlisted', title: 'ねこあつめ入門' }),
+        );
+
+        act(() => result.current.handleDismissSharedStatusChanged());
+        expect(result.current.sharedStatusChanged).toBeNull();
+    });
+
+    test('republishing shows a toast and replaces the other result toasts', async () => {
+        jest.spyOn(classroomAPI, 'updateSharedAssignment').mockResolvedValue({});
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        jest.spyOn(classroomAPI, 'importSharedAssignment').mockResolvedValue({ classroomId: 'c9' });
+        const { result } = renderShared();
+
+        act(() => result.current.handleOpenBroaden({ sharedId: 's1' }));
+        await act(async () => {
+            await result.current.handleBroadenShared({});
+        });
+        expect(result.current.catalogTab).toBe('mine');
+        await act(async () => {
+            await result.current.handleSetSharedStatus('s1', 'published', 'ねこあつめ入門');
+        });
+        expect(result.current.broadenDone).toBe(false);
+        expect(result.current.sharedStatusChanged).toEqual(
+            expect.objectContaining({ status: 'published', title: 'ねこあつめ入門' }),
+        );
+
+        await act(async () => {
+            await result.current.handleImportShared('s2', 'g1');
+        });
+        expect(result.current.sharedStatusChanged).toBeNull();
+    });
+
+    test('a failed withdraw shows no toast', async () => {
+        jest.spyOn(classroomAPI, 'unlistSharedAssignment').mockRejectedValue(new Error('boom'));
+        const { result } = renderShared();
+
+        await act(async () => {
+            await result.current.handleSetSharedStatus('s1', 'unlisted', 'ねこあつめ入門');
+        });
+        expect(result.current.sharedStatusChanged).toBeNull();
+    });
+
+    test('switching the tab clears the toast', async () => {
+        jest.spyOn(classroomAPI, 'unlistSharedAssignment').mockResolvedValue({});
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        const { result } = renderShared();
+
+        await act(async () => {
+            await result.current.handleSetSharedStatus('s1', 'unlisted', 'ねこあつめ入門');
+        });
+        await act(async () => {
+            await result.current.handleCatalogTabChange('all');
+        });
+        expect(result.current.sharedStatusChanged).toBeNull();
+    });
+});
+
 describe('useSharedAssignments own author profile (#3013)', () => {
     beforeEach(() => window.localStorage.clear());
     afterEach(() => jest.restoreAllMocks());
@@ -272,6 +348,48 @@ describe('useSharedAssignments own author profile (#3013)', () => {
             await Promise.resolve();
         });
         expect(result.current.ownAuthorProfile).toEqual({ authorName: 'るびお', authorAffiliation: '' });
+    });
+});
+
+describe('useSharedAssignments clears the error of the screen left behind (#3239)', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    const renderWithClearError = () => {
+        const clearError = jest.fn();
+        const hook = renderHook(() =>
+            useSharedAssignments({
+                idToken: 'token',
+                handleTeacher401: jest.fn(),
+                loadClassrooms: jest.fn(),
+                clearError,
+                showError: jest.fn(),
+                intl: { formatMessage: (m) => m.defaultMessage },
+                setIsLoading: jest.fn(),
+            }),
+        );
+        return { ...hook, clearError };
+    };
+
+    test.each([
+        ['handleOpenShareFor', (s) => s.handleOpenShareFor({ classroomId: 'c1' })],
+        ['handleCloseShareForm', (s) => s.handleCloseShareForm()],
+        ['handleOpenPasscodeImport', (s) => s.handleOpenPasscodeImport()],
+        ['handleClosePasscodeImport', (s) => s.handleClosePasscodeImport()],
+        ['handleOpenCatalog', (s) => s.handleOpenCatalog()],
+        ['handleOpenCatalogMine', (s) => s.handleOpenCatalogMine()],
+        ['handleCloseCatalog', (s) => s.handleCloseCatalog()],
+        ['handleCatalogTabChange', (s) => s.handleCatalogTabChange('mine')],
+        ['handleCloseSharedDetail', (s) => s.handleCloseSharedDetail()],
+        ['handleOpenBroaden', (s) => s.handleOpenBroaden({ sharedId: 's1' })],
+        ['handleCloseBroaden', (s) => s.handleCloseBroaden()],
+    ])('%s clears the error', async (_name, open) => {
+        jest.spyOn(classroomAPI, 'listSharedAssignments').mockResolvedValue({ items: [] });
+        const { result, clearError } = renderWithClearError();
+        await act(async () => {
+            open(result.current);
+            await Promise.resolve();
+        });
+        expect(clearError).toHaveBeenCalled();
     });
 });
 

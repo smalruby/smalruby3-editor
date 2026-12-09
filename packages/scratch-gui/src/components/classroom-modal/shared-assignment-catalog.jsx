@@ -15,6 +15,7 @@ import isImeComposing from '../../lib/ime-composing.js';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
 import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -22,7 +23,6 @@ import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ClassroomTab from './classroom-tab.jsx';
 import ErrorDisplay from './error-display.jsx';
-import ExternalLinkIcon from './external-link-icon.jsx';
 import SharedAssignmentForm from './shared-assignment-form.jsx';
 import SuggestionBanner from './suggestion-banner.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
@@ -91,6 +91,21 @@ const messages = defineMessages({
         defaultMessage: 'Report this assignment?',
         description: 'Title of the report dialog of a shared assignment',
         id: 'gui.classroom.shared.reportTitle',
+    },
+    unlistConfirmTitle: {
+        defaultMessage: 'Withdraw "{title}"?',
+        description: 'Question of the dialog before withdrawing (unlisting) an own shared assignment (#3214)',
+        id: 'gui.classroom.shared.unlistConfirmTitle',
+    },
+    unlistDone: {
+        defaultMessage: 'Withdrew "{title}".',
+        description: 'Toast after withdrawing (unlisting) an own shared assignment (#3214)',
+        id: 'gui.classroom.shared.unlistDone',
+    },
+    republishDone: {
+        defaultMessage: 'Republished "{title}".',
+        description: 'Toast after republishing an own unlisted shared assignment (#3214)',
+        id: 'gui.classroom.shared.republishDone',
     },
 });
 
@@ -308,6 +323,63 @@ SharedReportDialog.propTypes = {
     onSend: PropTypes.func.isRequired,
 };
 
+/**
+ * 取り下げの確認（#3214）: the classroom confirm dialog (#3000). Withdrawing can be undone
+ * with［再公開する］, so the deciding button stays the blue main button, not red (R4), the
+ * same as archiving a class.
+ * @param {object} props - component props
+ * @param {boolean} props.isLoading - whether a request is in flight
+ * @param {string} props.title - the post's title
+ * @param {Function} props.onCancel - keeps the post
+ * @param {Function} props.onConfirm - withdraws the post
+ * @returns {React.ReactElement} the dialog
+ */
+const SharedUnlistDialog = ({ isLoading, title, onCancel, onConfirm }) => {
+    const intl = useIntl();
+    return (
+        <ClassroomConfirmDialog
+            cancelLabel={
+                <FormattedMessage
+                    defaultMessage="Cancel"
+                    description="Cancel button of the share form"
+                    id="gui.classroom.shared.cancel"
+                />
+            }
+            cancelTestId="shared-unlist-cancel"
+            confirmLabel={
+                <FormattedMessage
+                    defaultMessage="Withdraw (unlist)"
+                    description="Unlist the caller's own shared assignment"
+                    id="gui.classroom.shared.unlist"
+                />
+            }
+            confirmTestId="shared-unlist-confirm"
+            isLoading={isLoading}
+            testId="shared-unlist-dialog"
+            title={intl.formatMessage(messages.unlistConfirmTitle, { title })}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+        >
+            <p>
+                <FormattedMessage
+                    defaultMessage={
+                        'It will no longer appear in みんなの課題. You can bring it back anytime with "Republish".'
+                    }
+                    description="Note in the dialog before withdrawing an own shared assignment (#3214)"
+                    id="gui.classroom.shared.unlistConfirmNote"
+                />
+            </p>
+        </ClassroomConfirmDialog>
+    );
+};
+
+SharedUnlistDialog.propTypes = {
+    isLoading: PropTypes.bool,
+    title: PropTypes.string,
+    onCancel: PropTypes.func.isRequired,
+    onConfirm: PropTypes.func.isRequired,
+};
+
 const SharedAssignmentDetail = ({
     detail,
     group,
@@ -324,6 +396,7 @@ const SharedAssignmentDetail = ({
     const intl = useIntl();
     const [showUrlConfirm, setShowUrlConfirm] = useState(false);
     const [showReport, setShowReport] = useState(false);
+    const [showUnlist, setShowUnlist] = useState(false);
     // ［あとで］を押した投稿には、提案の帯をもう出さない（#3020）。
     // 別の投稿に切りかえたときに前の投稿の値が 1 回描かれないよう、押した投稿の id を持って毎回比べる。
     const [laterSharedId, setLaterSharedId] = useState(null);
@@ -345,10 +418,16 @@ const SharedAssignmentDetail = ({
         setShowReport(false);
     }, [onClearReportError]);
     const handleSendReport = useCallback((reason) => onReport(detail.sharedId, reason), [onReport, detail.sharedId]);
-    const handleUnlist = useCallback(() => onSetStatus(detail.sharedId, 'unlisted'), [onSetStatus, detail.sharedId]);
+    const handleOpenUnlist = useCallback(() => setShowUnlist(true), []);
+    const handleCloseUnlist = useCallback(() => setShowUnlist(false), []);
+    const handleUnlist = useCallback(() => {
+        setShowUnlist(false);
+        onSetStatus(detail.sharedId, 'unlisted', detail.title);
+    }, [onSetStatus, detail.sharedId, detail.title]);
+    // Republishing only puts the post back, so it does not ask (like restoring an archived class).
     const handleRepublish = useCallback(
-        () => onSetStatus(detail.sharedId, 'published'),
-        [onSetStatus, detail.sharedId],
+        () => onSetStatus(detail.sharedId, 'published', detail.title),
+        [onSetStatus, detail.sharedId, detail.title],
     );
     const credit = creditLine(detail);
     const attrs = attributeLine(intl, detail);
@@ -392,7 +471,7 @@ const SharedAssignmentDetail = ({
                         </BoardMenuItem>
                     ) : null}
                     {detail.isMine && detail.status === 'published' ? (
-                        <BoardMenuItem close={close} testId="shared-detail-unlist" onSelect={handleUnlist}>
+                        <BoardMenuItem close={close} testId="shared-detail-unlist" onSelect={handleOpenUnlist}>
                             <FormattedMessage
                                 defaultMessage="Withdraw (unlist)"
                                 description="Unlist the caller's own shared assignment"
@@ -566,6 +645,14 @@ const SharedAssignmentDetail = ({
                     onSend={handleSendReport}
                 />
             ) : null}
+            {showUnlist ? (
+                <SharedUnlistDialog
+                    isLoading={isLoading}
+                    title={detail.title}
+                    onCancel={handleCloseUnlist}
+                    onConfirm={handleUnlist}
+                />
+            ) : null}
             {/* 外のサイトへ出る確認はダイアログの形（#3000・D4）。開く先の名前を出し、［開く］で新しいタブに開く。 */}
             {showUrlConfirm && detail.supplementUrl ? (
                 <ClassroomConfirmDialog
@@ -736,6 +823,10 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
     const handleCloseBroadenToast = useCallback(() => {
         if (shared.handleDismissBroaden) shared.handleDismissBroaden();
     }, [shared]);
+    const handleCloseStatusToast = useCallback(() => {
+        if (shared.handleDismissSharedStatusChanged) shared.handleDismissSharedStatusChanged();
+    }, [shared]);
+    const statusChanged = shared.sharedStatusChanged;
 
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const busy = isLoading || shared.catalogLoading;
@@ -843,6 +934,18 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                     }
                     testId="shared-broaden-done"
                     onClose={handleCloseBroadenToast}
+                />
+            ) : null}
+            {statusChanged ? (
+                // 取り下げ・再公開の結果 (#3214). A new id replaces the toast when the same is done again.
+                <ClassroomToast
+                    key={statusChanged.id}
+                    message={intl.formatMessage(
+                        statusChanged.status === 'unlisted' ? messages.unlistDone : messages.republishDone,
+                        { title: statusChanged.title },
+                    )}
+                    testId="shared-status-done"
+                    onClose={handleCloseStatusToast}
                 />
             ) : null}
             {shared.catalogTab === 'all' ? (

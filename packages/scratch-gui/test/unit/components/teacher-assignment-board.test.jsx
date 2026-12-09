@@ -998,3 +998,174 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
         expect(handleDismissImported).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
+    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+
+    test('hiding and showing again opens the same row, with the counts already read', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = defaultProps();
+        props.classrooms = [classroom(), classroom({ classroomId: 'c2', assignmentName: '課題2' })];
+        props.onLoadAssignmentSummary = jest.fn().mockResolvedValue(summary);
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c2');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3'));
+
+        // Hiding: the container marks the memory hidden, then the screen unmounts.
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+
+        expect(byTestId('classroom-board-row-toggle-c2').getAttribute('aria-expanded')).toBe('true');
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(byTestId('classroom-board-row-counts-c2').textContent).toContain('3');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+
+    test('counts still loading when hidden are read again for the open row', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = defaultProps();
+        // The first load never lands (the board is hidden before it does); the second one does.
+        props.onLoadAssignmentSummary = jest
+            .fn()
+            .mockReturnValueOnce(new Promise(() => {}))
+            .mockResolvedValue(summary);
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('true');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+    });
+
+    test('a closed row stays closed after a hide', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('leaving the board while shown (an assignment, the class list) forgets the row', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        first.unmount();
+        expect(rowMemory.rows).toBe(null);
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('another class does not open the row kept for the first one', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const first = renderBoard({ ...props, rowMemory });
+        openRow('c1');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({
+            ...props,
+            group: { groupId: 'g2', name: '情報', year: 2026, topics: [] },
+            classrooms: [classroom({ groupId: 'g2' })],
+            initialTab: 'classwork',
+            rowMemory,
+        });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('the open-once row from the stream is not opened again by a hide and show', () => {
+        const rowMemory = { hidden: false, rows: null };
+        const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
+        const onInitialOpenUsed = jest.fn();
+        const first = renderStream({ ...props, initialTab: 'classwork', initialOpenId: 'c1', onInitialOpenUsed, rowMemory });
+        expect(onInitialOpenUsed).toHaveBeenCalledTimes(1);
+        // The teacher closes it, then hides and shows again: it stays closed.
+        openRow('c1');
+        rowMemory.hidden = true;
+        first.unmount();
+        rowMemory.hidden = false;
+        renderStream({ ...props, initialTab: 'classwork', rowMemory });
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('TeacherAssignmentBoard — the open screen and its fields are kept while hidden (#3243)', () => {
+    // Hiding: the container marks the memory hidden, then the screen unmounts.
+    const hideAndShow = (first, memory, props) => {
+        memory.hidden = true;
+        first.unmount();
+        memory.hidden = false;
+        return renderStream({ initialTab: 'classwork', ...props, screenMemory: memory });
+    };
+
+    test('the create screen comes back with the name typed in, for a lesson too', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create-lesson');
+        fireEvent.change(byTestId('classroom-board-create-name'), { target: { value: '書きかけ' } });
+        hideAndShow(first, memory, {});
+        expect(byTestId('classroom-board-create-view')).toHaveTextContent('Create a lesson assignment');
+        expect(byTestId('classroom-board-create-name').value).toBe('書きかけ');
+    });
+
+    test('the reuse screen comes back with its filter', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const props = {
+            allGroups: [
+                { groupId: 'g1', name: '技術', year: 2026 },
+                { groupId: 'g2', name: '情報', year: 2026 },
+            ],
+        };
+        const first = renderBoard({ ...props, screenMemory: memory });
+        clickCreateItem('classroom-board-reuse');
+        fireEvent.change(byTestId('classroom-board-reuse-filter'), { target: { value: 'g2' } });
+        hideAndShow(first, memory, props);
+        expect(byTestId('classroom-board-reuse-filter').value).toBe('g2');
+    });
+
+    test('the class settings inside the class come back with the fields typed in', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderStream({ onUpdateGroup: jest.fn(), screenMemory: memory });
+        fireEvent.click(byTestId('classroom-board-class-settings'));
+        fireEvent.change(byTestId('classroom-class-settings-section'), { target: { value: '2年3組' } });
+        hideAndShow(first, memory, { onUpdateGroup: jest.fn() });
+        expect(byTestId('classroom-board-settings-view')).toBeInTheDocument();
+        expect(byTestId('classroom-class-settings-section').value).toBe('2年3組');
+    });
+
+    test('leaving the board while shown, or another class, starts on the board', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create');
+        first.unmount();
+        renderBoard({ screenMemory: memory });
+        expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+
+    test('a hide in one class does not open the create screen of another class', () => {
+        const memory = { hidden: false, stores: new Map() };
+        const first = renderBoard({ screenMemory: memory });
+        clickCreateItem('classroom-board-create');
+        hideAndShow(first, memory, {
+            group: { groupId: 'g2', name: '情報', year: 2026, topics: [] },
+            classrooms: [classroom({ groupId: 'g2' })],
+        });
+        expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+});

@@ -860,7 +860,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
     'gui.classroom.shared.urlSet': 'set',
-    'gui.classroom.externalLink.newTab': '(opens in a new tab)',
+    'gui.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',
@@ -897,6 +897,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'Open',
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
+    'gui.classroom.shared.unlistConfirmTitle': 'Withdraw "{title}"?',
+    'gui.classroom.shared.unlistConfirmNote':
+        'It will no longer appear in みんなの課題. You can bring it back anytime with "Republish".',
+    'gui.classroom.shared.unlistDone': 'Withdrew "{title}".',
+    'gui.classroom.shared.republishDone': 'Republished "{title}".',
     'gui.classroom.shared.report': 'Report',
     'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
     'gui.classroom.shared.recommendedNote':

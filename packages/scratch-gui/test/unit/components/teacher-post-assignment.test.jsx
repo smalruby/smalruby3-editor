@@ -66,7 +66,7 @@ describe('TeacherPostAssignment', () => {
         const link = byTestId('classroom-view-posted-assignment');
         expect(link).toHaveAttribute('href', 'https://classroom.google.com/c/abc');
         // It opens a new tab, so it carries the external link icon (#3000).
-        expect(link.querySelector('[data-testid="classroom-external-link-icon"]')).toBeInTheDocument();
+        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
 
         fireEvent.click(byTestId('classroom-post-assignment-done'));
         expect(onBack).toHaveBeenCalled();
