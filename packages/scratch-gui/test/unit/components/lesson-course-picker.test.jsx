@@ -72,6 +72,8 @@ describe('コースの一覧（#2794）', () => {
             'kyou-kara-programmer-ruby',
             // Ruby のコース R2（算数・小学 5〜6 年生・#3048）
             'seitakakkei-wo-kakou-ruby',
+            // Ruby のコース R3（社会・小学 5〜6 年・#3049）
+            'chihou-quiz-wo-tsukurou-ruby',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));

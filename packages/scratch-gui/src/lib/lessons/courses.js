@@ -6699,6 +6699,319 @@ const ruby2Lesson3 = defineLesson({
     ],
 });
 
+// コース「ちほうクイズをつくろう（Ruby）」（R3・Ruby のコース・#3049・EPIC #2806）。ブロックのコース「ちほうクイズをつくろう」
+// （#2797）の Ruby 版。`==`（くらべる）と配列（リスト）を、R1・R2 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
+// レッスン 1 は 1 問のクイズ（ask・if answer == "…"・else）、レッスン 2 はリストに入れた問題を順に出す（push・[番号 - 1]）。
+// 答えのプログラムはブロックのコースと同じもの（REGION_WORDS の文字）で、変数とリストの名前だけを英字にする（R1 と同じ。
+// Ruby の名前を日本語で打たなくてよい）。判定はブロックのコースと同じく言った文字・答え・リストの中身で見て、
+// 「ルビータブで書きかえて動かした」を足す。Ruby の文の形は見ない
+const R3_NAMES = {
+    number: '$number',
+    prefectures: '$prefectures',
+    regions: '$regions',
+};
+// 書きかえる段・書く段の答えのプログラムの文字（locale ごと）
+const R3_WORDS = {
+    ja: {
+        wrongTohoku: 'ざんねん！ とうほく地方だよ',
+        wrongShikoku: 'ざんねん！ しこく地方だよ',
+        great: 'やったね！ せいかい！',
+        added: ['大分', 'きゅうしゅう'],
+        swapped: ['長野', 'ちゅうぶ'],
+    },
+    'ja-Hira': {
+        wrongTohoku: 'ざんねん！ とうほくちほうだよ',
+        wrongShikoku: 'ざんねん！ しこくちほうだよ',
+        great: 'やったね！ せいかい！',
+        added: ['おおいた', 'きゅうしゅう'],
+        swapped: ['ながの', 'ちゅうぶ'],
+    },
+    en: {
+        wrongTohoku: 'Sorry! It is Tohoku.',
+        wrongShikoku: 'Sorry! It is Shikoku.',
+        great: 'Great! Correct!',
+        added: ['Oita', 'Kyushu'],
+        swapped: ['Nagano', 'Chubu'],
+    },
+};
+const r3Code = (make) =>
+    Object.fromEntries(
+        Object.entries(REGION_WORDS).map(([locale, words]) => [
+            locale,
+            make({ ...words, ...R3_NAMES, ...R3_WORDS[locale] }),
+        ]),
+    );
+// 1 問のクイズ（問いの県・くらべる答え・言う文字を変えられる）
+const r3AskCode = (w, i, correct, wrong) =>
+    `when_flag_clicked do\n  ask("${regionQuestion(w, i)}")\n  if answer == "${w.quiz[i][1]}"\n` +
+    `    say("${correct}", 2)\n  else\n    say("${wrong}", 2)\n  end\nend\n`;
+// リストから順に出すクイズ（問題の並びと、くり返す回数を変えられる）
+const r3ListCode = (w, quiz = w.quiz) =>
+    `when_flag_clicked do\n${indent(regionFillLists({ ...w, quiz }) + regionListLoop(w), 1)}end\n`.replace(
+        '3.times do',
+        `${quiz.length}.times do`,
+    );
+// 正しい答えのときにほめる（「せいかい」を言う）。答えはどれでも
+const R3_ANY_ANSWER = /\S/;
+// 「せいかい」を言わない（まちがえたときの言葉）
+const R3_NOT_CORRECT_TEXT = new RegExp(`^(?![\\s\\S]*(${REGION_CORRECT_TEXT.source}))\\S`, 'i');
+// 書きかえる前の問い（鳥取県）ではない問い
+const R3_NOT_TOTTORI = /^(?![\s\S]*(鳥取|とっとり|tottori))\S/i;
+// 書きかえる前の「せいかい！」のままではない、空でない文字（前後の空白だけを足したものは書きかえていない）
+const R3_NOT_CORRECT_WORD = /^(?!\s*(せいかい！|Correct!)\s*$)\s*\S/;
+// はじめのリストに無い地方（中国・東北・四国のどれでもない）の答え
+const R3_NEW_REGION =
+    /^(?!\s*(中国|ちゅうごく|chugoku|東北|とうほく|tohoku|四国|しこく|shikoku)(地方|ちほう)?\s*$)\s*\S/i;
+const R3_FLAG = REGION_FLAG;
+
+// レッスン 1「聞いてくらべよう」: ask・answer・if answer == "…"・else（ブロックのコースの 1 と同じプログラム）
+const R3_L1_CODE = REGION_ASK;
+const R3_L1_WRITE = r3Code((w) => r3AskCode(w, 2, w.correct, w.wrongShikoku));
+const ruby3Lesson1 = defineLesson({
+    id: 'ruby3-l1',
+    challenges: [
+        {
+            id: 'ruby3-l1-read',
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby3-l1-read', 'task'),
+            setup: { code: R3_L1_CODE },
+            partQuiz: r1LineQuiz('ruby3-l1-read', [2, 3, 5]),
+            steps: withTitles('ruby3-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L1_CODE, ruby: R3_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R3_L1_CODE,
+        },
+        // 1-2 問題を変えよう: 鳥取県を宮城県に、くらべる答えを「とうほく」に（言う文字も合わせる）。判定は、鳥取県でない問いを
+        // 聞き、「ちゅうごく」でない答えに「せいかい」と言ったこと（== の右を書きかえた）
+        {
+            id: 'ruby3-l1-edit-question',
+            // 見た目 2・調べる 2 で同数なので、メインは書きかえる問い（ask）の調べる
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby3-l1-edit-question', 'task'),
+            setup: { code: R3_L1_CODE },
+            steps: withTitles('ruby3-l1-edit-question', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(2),
+                    blocks: r3Code((w) => r3AskCode(w, 1, w.correct, w.wrongTohoku)),
+                    ruby: r3Code((w) => r3AskCode(w, 1, w.correct, w.wrongTohoku)),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(3) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l1-edit-question', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    blocks: [{ opcode: 'sensing_askandwait', args: { QUESTION: R3_NOT_TOTTORI } }],
+                },
+                { type: 'said', trigger: R3_FLAG, text: REGION_CORRECT_TEXT, answer: REGION_WRONG_ANSWER },
+                { type: 'rubyEdited' },
+            ],
+            code: r3Code((w) => r3AskCode(w, 1, w.correct, w.wrongTohoku)),
+        },
+        // 1-3 ほめる言葉を変えよう: 「せいかい！」を書きかえる。判定は、正しい答えのときに「せいかい！」でない言葉を言ったこと
+        {
+            id: 'ruby3-l1-edit-say',
+            // 見た目 2・調べる 2 で同数なので、書きかえる言葉（say）の見た目の色
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('ruby3-l1-edit-say', 'task'),
+            setup: { code: R3_L1_CODE },
+            steps: withTitles('ruby3-l1-edit-say', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: r3Code((w) => r3AskCode(w, 0, w.great, w.wrong)),
+                    ruby: r3Code((w) => r3AskCode(w, 0, w.great, w.wrong)),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l1-edit-say', 2),
+            goal: [
+                { type: 'said', trigger: R3_FLAG, text: R3_NOT_CORRECT_WORD, answer: REGION_CORRECT_ANSWER },
+                { type: 'rubyEdited' },
+            ],
+            code: r3Code((w) => r3AskCode(w, 0, w.great, w.wrong)),
+        },
+        // 1-4（発展）クイズを書こう: 白紙から、香川県の 1 問のクイズを書く。判定は、もし〜なら でなければ を動かし、
+        // 正しい答えに「せいかい」と言い、まちがった答えに「せいかい」でない言葉を言ったこと
+        {
+            id: 'ruby3-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby3-l1-write', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                sensing: ['sensing_askandwait', 'sensing_answer'],
+                control: ['control_if_else'],
+                ...REGION_OPERATORS,
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('ruby3-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L1_WRITE },
+                { target: HINT_TARGETS.RUBY_EDITOR, ruby: r3Code((w) => r3AskCode(w, 2, w.correct, '＿＿')) },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby3-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    together: true,
+                    blocks: ['sensing_askandwait', 'control_if_else'],
+                },
+                { type: 'said', trigger: R3_FLAG, text: REGION_CORRECT_TEXT, answer: R3_ANY_ANSWER },
+                { type: 'said', trigger: R3_FLAG, text: R3_NOT_CORRECT_TEXT, answer: R3_ANY_ANSWER },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「リストから順に出そう」: リスト（Ruby の配列）に push で入れ、`[$number - 1]` で順に取り出して == でくらべる
+// （ブロックのコースの 3 と同じプログラム）。Ruby の配列は 0 番から数えるので `$number - 1` 番目を取り出す
+const R3_L2_CODE = r3Code((w) => r3ListCode(w));
+const R3_L2_ADDED = r3Code((w) => r3ListCode(w, [...w.quiz, w.added]));
+const R3_L2_SWAPPED = r3Code((w) => r3ListCode(w, [w.quiz[0], w.swapped, w.quiz[2]]));
+const R3_L2_WRITE = r3Code(
+    (w) =>
+        `when_flag_clicked do\n  ${w.prefectures}.clear\n` +
+        `${w.quiz.map(([name]) => `  ${w.prefectures}.push("${name}")\n`).join('')}` +
+        `  ${w.number} = 1\n  3.times do\n    say(${w.prefectures}[${w.number} - 1], 2)\n` +
+        `    ${w.number} += 1\n  end\nend\n`,
+);
+const ruby3Lesson2 = defineLesson({
+    id: 'ruby3-l2',
+    challenges: [
+        {
+            id: 'ruby3-l2-read',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-read', 'task'),
+            setup: { code: R3_L2_CODE },
+            partQuiz: r1LineQuiz('ruby3-l2-read', [3, 13, 18]),
+            steps: withTitles('ruby3-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L2_CODE, ruby: R3_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R3_L2_CODE,
+        },
+        // 2-2 問題を 1 つ増やそう: 2 つのリストに大分県・きゅうしゅうを足し、3.times を 4.times に。判定は、リストが 4 つずつで、
+        // 4 つのちがう問いを聞いたこと
+        {
+            id: 'ruby3-l2-edit-add',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-edit-add', 'task'),
+            setup: { code: R3_L2_CODE },
+            steps: withTitles('ruby3-l2-edit-add', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5), blocks: R3_L2_ADDED, ruby: R3_L2_ADDED },
+                // 「〜の下に」と置く場所を言う段には、つないだ絵を出す（hint-pictures のテスト）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(9), blocks: R3_L2_ADDED },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(11) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l2-edit-add', 2),
+            goal: [
+                { type: 'list', name: regionNames('prefectures'), length: { gte: 4 } },
+                { type: 'list', name: regionNames('regions'), length: { gte: 4 } },
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'sensing_askandwait', distinct: 'QUESTION', count: 4 }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L2_ADDED,
+        },
+        // 2-3 問題を入れかえよう: 宮城県・とうほくを、長野県・ちゅうぶに。判定は、はじめのリストに無い地方の答えに
+        // 「せいかい」と言ったこと（2 つのリストの同じ番目を書きかえた）
+        {
+            id: 'ruby3-l2-edit-item',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-edit-item', 'task'),
+            setup: { code: R3_L2_CODE },
+            steps: withTitles('ruby3-l2-edit-item', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R3_L2_SWAPPED,
+                    ruby: R3_L2_SWAPPED,
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(8) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l2-edit-item', 2),
+            goal: [
+                { type: 'said', trigger: R3_FLAG, text: REGION_CORRECT_TEXT, answer: R3_NEW_REGION },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L2_SWAPPED,
+        },
+        // 2-4（発展）リストを順に言おう: 白紙から、リストに県を 3 つ入れ、番号を 1 ずつふやして順に言う
+        {
+            id: 'ruby3-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-write', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                control: ['control_repeat'],
+                operators: ['operator_subtract'],
+                data: [
+                    'data_setvariableto',
+                    'data_changevariableby',
+                    'data_variable',
+                    'data_deletealloflist',
+                    'data_addtolist',
+                    'data_itemoflist',
+                ],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('ruby3-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r3Code(
+                        (w) =>
+                            `when_flag_clicked do\n  ${w.prefectures}.clear\n  ${w.prefectures}.push("＿＿")\n` +
+                            `  ${w.number} = 1\n  ＿＿.times do\n    say(${w.prefectures}[＿＿ - 1], 2)\n` +
+                            `    ${w.number} += 1\n  end\nend\n`,
+                    ),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby3-l2-write', 2),
+            goal: [
+                { type: 'list', name: regionNames('prefectures'), length: { gte: 3 } },
+                // リストから取り出して、ちがう県を 3 つ言った（$number をふやし忘れて同じ県ばかり言うのは通さない）
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat',
+                        { opcode: 'data_itemoflist', count: 3 },
+                        { opcode: ['looks_sayforsecs', 'looks_say'], distinct: 'MESSAGE', count: 3 },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L2_WRITE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -6822,6 +7135,19 @@ export const COURSES = [
         lessons: [ruby2Lesson1, ruby2Lesson2, ruby2Lesson3],
         // 書籍の第 5 章（Ruby で辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。ブロックのコースと同じ教材
         materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK }],
+    }),
+    defineCourse({
+        id: 'chihou-quiz-wo-tsukurou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // ブロックのコース「ちほうクイズをつくろう」（社会・小学 4 年）と R1 を終えた子（R1 の対象の小学 5 年生から）
+        audience: { grades: [5, 6], subject: SUBJECTS.SOCIAL_STUDIES },
+        // 小学生向けなのでふりがなモード
+        setup: { rubyMode: 'furigana' },
+        // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3049）
+        lessons: [ruby3Lesson1, ruby3Lesson2],
+        // 書籍の第 3 章（なぞなぞゲームと町の紹介マップ）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 
