@@ -15,12 +15,20 @@ jest.mock('../../../src/containers/modal.jsx', () => ({
     default: ({ children }) => <div data-testid="mock-modal">{children}</div>,
 }));
 
+// The ⋮ menu of the board is open while this is true.
+let mockMenuOpen = true;
+
 jest.mock('../../../src/components/classroom-modal/teacher-assignment-board.jsx', () => ({
     __esModule: true,
     default: () => (
         <div data-testid="mock-board">
             <button data-testid="row-toggle">a</button>
             <button data-testid="row-toggle">b</button>
+            {mockMenuOpen && (
+                <span data-testid="mock-menu">
+                    <button data-testid="mock-menu-item">m</button>
+                </span>
+            )}
         </div>
     ),
 }));
@@ -51,6 +59,7 @@ const backButton = () => document.querySelector('[data-testid="classroom-teacher
 
 describe('ClassroomTeacherModal — the focus after「← エディタに戻る」(#3281)', () => {
     afterEach(() => {
+        mockMenuOpen = true;
         document.body.innerHTML = '';
     });
 
@@ -68,6 +77,23 @@ describe('ClassroomTeacherModal — the focus after「← エディタに戻る�
         first.unmount();
         renderModal(focusMemoryRef);
         expect(document.activeElement).toBe(rowToggles()[1]);
+    });
+
+    test('a focused element removed before the button (a closed menu) puts the focus on the screen', () => {
+        const focusMemoryRef = { current: null };
+        const first = renderModal(focusMemoryRef);
+        const item = document.querySelector('[data-testid="mock-menu-item"]');
+        act(() => item.focus());
+        // A ⋮ menu closes on the mousedown before the click on the button.
+        act(() => item.remove());
+        act(() => backButton().focus());
+        fireEvent.click(backButton());
+        expect(focusMemoryRef.current).toEqual({ testId: 'mock-menu-item', index: 0 });
+
+        first.unmount();
+        mockMenuOpen = false;
+        renderModal(focusMemoryRef);
+        expect(document.activeElement.tagName).toBe('MAIN');
     });
 
     test('Escape still remembers the focused element', () => {

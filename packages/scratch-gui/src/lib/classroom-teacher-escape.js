@@ -116,6 +116,27 @@ const focusToRemember = (root, active, lastFocused) => {
 };
 
 /**
+ * Remember where the focus is when class management is hidden (#3220, #3281).
+ *
+ * The last focused element is kept with where it was when it took the focus
+ * (`lastFocused.memory`, from describeFocus). Pressing「← エディタに戻る」can
+ * remove that element first (a ⋮ menu closes on the mousedown): its place is
+ * then the one kept, so showing class management again puts the focus on the
+ * screen (main) when nothing is found there, the same as after Escape.
+ * @param {?Element} root - the class management screen
+ * @param {?Element} active - document.activeElement
+ * @param {?{element: Element, memory: ?{testId: string, index: number}}} lastFocused - the
+ *   last element focused in the screen other than the button, and where it was
+ * @returns {?{testId: string, index: number}} where the focus was, or null
+ */
+const rememberFocus = (root, active, lastFocused) => {
+    if (!isHideButton(active)) return describeFocus(root, active);
+    if (!lastFocused) return null;
+    const focused = focusToRemember(root, active, lastFocused.element);
+    return focused ? describeFocus(root, focused) : lastFocused.memory || null;
+};
+
+/**
  * Leave the focused field in class management before it is hidden.
  *
  * Hiding unmounts the screen without a blur, so a field that saves on blur (the
@@ -138,4 +159,5 @@ export {
     focusToRemember,
     isHideButton,
     leaveFocus,
+    rememberFocus,
 };
