@@ -70,5 +70,5 @@ python3 assignments/src/first-step/publish.py assignments 0.1.3
 - `assignments/<ID>/<版>/` に PDF と `assignment.json`（`series.json`）を置き、`assignments/<ID>/`（最新）を同じ中身にします。
   既にある版のディレクトリは上書きしません。課題の説明（タイトル・めあて・レッスン）は公開のスクリプトの中に書いてあります。
 - `--replace-unreleased`（d3・d2）: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
-- `--only=<ID>,...`（d3）: 直した課題だけ版を上げます（シリーズの ID も書けます）。
+- `--only=<ID>,...`（d3・d2）: 直した課題だけ版を上げます（シリーズの ID も書けます）。
 - 版を上げたら、`assignments/index.json` の版をそろえ、`packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
