@@ -22,6 +22,11 @@ export const ja = {
     'gui.lessons.materials.next': '次の教材',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': '新しいタブで開く',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': '『小学生から楽しむ きらきら Ruby プログラミング』',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Ruby のコースの続きを、本で学べるよ',
+    'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの標準課題（ワークシート）',
+    'gui.lessons.announcement.standard-assignments.note': '授業でそのまま使えるワークシート',
     'gui.lessons.material.kirakira-ruby-ch1.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 1 章',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学ぶことが、本の第 1 章にまとまっているよ',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '『きらきらRuby』第1章',
@@ -472,6 +477,11 @@ export const jaHira = {
     'gui.lessons.materials.next': 'つぎの きょうざい',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'あたらしい タブで ひらく',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': '『しょうがくせいから たのしむ きらきら Ruby プログラミング』',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Ruby の コースの つづきを、ほんで まなべるよ',
+    'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの ひょうじゅん かだい（ワークシート）',
+    'gui.lessons.announcement.standard-assignments.note': 'じゅぎょうで そのまま つかえる ワークシート',
     'gui.lessons.material.kirakira-ruby-ch1.title':
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 1 しょう',
     'gui.lessons.material.kirakira-ruby-ch1.note':
@@ -944,6 +954,11 @@ export const en = {
     'gui.lessons.materials.next': 'Next material',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'Open in a new tab',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': 'The book "Kirakira Ruby Programming"',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Keep learning Ruby with the book',
+    'gui.lessons.announcement.standard-assignments.title': 'Smalruby standard assignments (worksheets)',
+    'gui.lessons.announcement.standard-assignments.note': 'Worksheets you can use in class as they are',
     'gui.lessons.material.kirakira-ruby-ch1.title': 'The book "Kirakira Ruby Programming", Chapter 1',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learn in this course is in Chapter 1 of the book',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '"Kirakira Ruby", Ch. 1',

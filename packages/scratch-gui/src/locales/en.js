@@ -2018,6 +2018,8 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'Hide the lessons',
     'gui.lessonsLibrary.done': 'Done',
     'gui.lessonsLibrary.next': 'Next!',
+    'gui.lessonsLibrary.current': 'Doing now',
+    'gui.lessonsLibrary.announcements': 'News',
     'gui.lessonsLibrary.recommended': 'Recommended',
     'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',
