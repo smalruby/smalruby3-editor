@@ -10,6 +10,7 @@ import {
     rubyLessonCommandLanguage,
     rubyOpensBlock,
 } from '../../../../src/lib/command-list/ruby-commands';
+import { findChallenge } from '../../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
 
 const byId = (id) => RUBY_COMMAND_LANGUAGE.commands.find((c) => c.id === id);
@@ -75,6 +76,18 @@ describe('command-list: the Ruby commands', () => {
     test('finds a command by its reading', () => {
         expect(ids(RUBY_COMMAND_LANGUAGE, 'いう')).toEqual(['say-for-secs', 'say']);
         expect(ids(RUBY_COMMAND_LANGUAGE, 'move')).toEqual(['move']);
+    });
+
+    test('has the arithmetic and the item of a list', () => {
+        expect(byId('add').text).toBe('x + 1');
+        expect(byId('subtract').text).toBe('x - 1');
+        expect(byId('multiply').text).toBe('x * 2');
+        expect(byId('divide').text).toBe('360 / 4');
+        expect(byId('list-item').text).toBe('$list[0]');
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'けいさん')).toEqual(['add', 'subtract', 'multiply', 'divide']);
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'ひく')).toEqual(['subtract']);
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'わりざん')).toEqual(['divide']);
+        expect(ids(RUBY_COMMAND_LANGUAGE, 'ばんめ')).toEqual(['list-item']);
     });
 });
 
@@ -184,6 +197,21 @@ describe('command-list: rubyLessonCommandLanguage', () => {
         expect(rubyLessonCommandLanguage({ inLesson: true, allowedBlocks: { motion: [] } })).toBe(
             RUBY_COMMAND_LANGUAGE,
         );
+    });
+
+    test('lists the division in the writing challenges of R2', () => {
+        for (const id of ['ruby2-l2-write', 'ruby2-l3-write']) {
+            const { allowedBlocks } = findChallenge(id).challenge;
+            expect(ids(rubyLessonCommandLanguage({ inLesson: true, allowedBlocks }))).toContain('divide');
+        }
+    });
+
+    test('lists the item of a list and the subtraction in the writing challenge of R3', () => {
+        const { allowedBlocks } = findChallenge('ruby3-l2-write').challenge;
+        const listed = ids(rubyLessonCommandLanguage({ inLesson: true, allowedBlocks }));
+        expect(listed).toContain('list-item');
+        expect(listed).toContain('subtract');
+        expect(listed).not.toContain('add');
     });
 
     test('has no list when no command is of the blocks of the challenge', () => {
