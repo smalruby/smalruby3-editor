@@ -1802,6 +1802,12 @@ partner: {
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
+- **課題に参加中のメニューの「レッスン」**: 生徒がクラスに参加していて、課題にレッスンが付いている
+  （`selectStudentLesson(state)` がある）あいだは、メニューの「レッスン」（SP はドロワーの「レッスン」）も、「はじめる」と同じ
+  課題だけのレッスン表で開く（`openMenuLessonsLibrary`。チャレンジを開いていれば、その次の課題のチャレンジに「次はこれ！」）。
+  リロードでレッスンモードが終わっても、メニューの「レッスン」で課題へ戻れる。課題に参加していない・課題にレッスンが無いときは、
+  いままでどおりコース全体の表で開く。開き方の値は `menuLessonsProps`、つなぎは `mergeMenuLessonsProps`
+  （`menu-bar-hoc.jsx` と `mobile-drawer.jsx` の connect）。
 - **レッスンモードのあいだはウェルカムバルーンを出さない**（課題バーに重なるため）。ウェルカムバルーンの記録は
   変えないので、レッスンモードを抜ければ元どおり出る。判定は `menu-bar-hoc.jsx` の `isLessonMode(state)`
   （`lessonModeActive`）。
@@ -2558,11 +2564,11 @@ partner: {
 クラスの課題がチャレンジを絞っているとき、生徒が課題の外の土台のチャレンジへ行けるようにする（方針は
 [`design.md` の「じゅんびチェック」](design.md#じゅんびチェックコースの土台を確かめる)）。先生がこれを止める設定は無い（まず授業で様子を見る）。
 
-- **レッスン表**: 課題だけのレッスン表（「はじめる」「レッスンを続ける」で開いたとき）の、課題のチャレンジのあとに
+- **レッスン表**: 課題だけのレッスン表（「はじめる」「レッスンを続ける」・課題に参加中のメニューの「レッスン」で開いたとき）の、課題のチャレンジのあとに
   「おさらい（課題の外）」の区切り（点線の枠）を出す。中は、課題のコースのじゅんびチェック（いつも出す）と、そのチェックで
   いま「おすすめ」のチャレンジだけ（`assignmentReviewChallenges`。ほかのコースのチャレンジもある）。課題に入っているものは
   課題のほうに出るので外す。じゅんびチェックの無いコース（きょうからプログラマー）の課題では出さない。検索中は名前で絞る。
-  メニューの「レッスン」から開いた（コース全体の）レッスン表には出さない。
+  課題に参加していないときにメニューの「レッスン」から開いた（コース全体の）レッスン表には出さない。
 - **開く**: 区切りのカードを押すと「おさらい」として開く（`startChallenge(id, {fromReview: true})`）。課題バーの課題の帯の
   かわりに「おさらい中 — 課題の数には入らない」と［課題にもどる］を出す。
 - **課題の数に入れない**: 課題の帯・課題クリア・クラスへ送る「できた」は、課題のチャレンジだけで数える（いままでどおり）。
@@ -2896,7 +2902,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
-| `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」） |
+| `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
+| `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |
 | `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n つ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
 | `packages/scratch-gui/test/unit/lib/lessons/assignment-progress.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/components/lesson-assignment-band/` | クラスの課題の帯（レッスン表の上の 1 行の文・課題バーの小さな帯・クラスの画面の丸と数） |
