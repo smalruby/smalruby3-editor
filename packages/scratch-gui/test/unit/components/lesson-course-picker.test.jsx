@@ -7,6 +7,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
+import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import ja from '../../../src/locales/ja.js';
@@ -29,7 +30,8 @@ const rowIds = (getByTestId) =>
 describe('コースの一覧（#2794）', () => {
     test('行に教科・学年・チャレンジの数・機材を出す', () => {
         const { getByTestId } = renderField(null);
-        expect(rowIds(getByTestId)).toEqual(COURSES.map((c) => c.id));
+        // レッスン 0 だけの Ruby のコース（#3045）は、課題に選べるチャレンジが無いので出さない
+        expect(rowIds(getByTestId)).toEqual(assignableCourses(COURSES).map((c) => c.id));
         const robot = getByTestId('classroom-lesson-course-jidou-sensor-motor');
         expect(robot).toHaveTextContent('Studuino が要る');
         expect(robot).toHaveTextContent('技術');
@@ -66,11 +68,22 @@ describe('コースの一覧（#2794）', () => {
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
             'catch-game-wo-tsukurou',
+            // Ruby のコース R1（小学 5 年生〜中学 3 年生・レッスン 1〜3 が入って課題に選べる・#3046）
+            'kyou-kara-programmer-ruby',
+            // Ruby のコース R2（算数・小学 5〜6 年生・#3048）
+            'seitakakkei-wo-kakou-ruby',
+            // Ruby のコース R3（社会・小学 5〜6 年・#3049）
+            'chihou-quiz-wo-tsukurou-ruby',
+            // Ruby のコース R4（音楽・小学 5〜6 年・#3050）
+            'rizumu-wo-tsukurou-ruby',
+            // Ruby のコース R5（学級活動・小学 5〜6 年・#3051）
+            'catch-game-wo-tsukurou-ruby',
             'koshien-ni-chousen',
+            'koshien-ni-chousen-ruby',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
-        expect(rowIds(getByTestId)).toHaveLength(COURSES.length);
+        expect(rowIds(getByTestId)).toHaveLength(assignableCourses(COURSES).length);
     });
 
     test('選んだコースは上に固定し、絞り込みで外れても出す', () => {

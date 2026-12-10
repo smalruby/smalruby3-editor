@@ -1,6 +1,8 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonMaterials, { materialIcon } from '../../../src/components/lesson-materials/lesson-materials.jsx';
@@ -56,8 +58,23 @@ describe('LessonMaterials (#2795)', () => {
         expect(onOpen).toHaveBeenCalledWith('kairyudo-twoway-web');
     });
 
+    test('a link carries the external link icon of the design system, not the arrow character', () => {
+        const { getByTestId } = renderMaterials(chat);
+        const link = getByTestId('lesson-materials-link');
+        expect(link.querySelector('[data-testid="external-link-icon"]')).not.toBeNull();
+        expect(link.textContent).not.toContain('↗');
+    });
+
+    test('the book links to the page of the publisher', () => {
+        const { getByTestId } = renderMaterials(book);
+        expect(getByTestId('lesson-materials-link')).toHaveAttribute(
+            'href',
+            'https://bookplus.nikkei.com/atcl/catalog/20/P60510/',
+        );
+    });
+
     test('a material without a url has no link, and one material has no arrows', () => {
-        const { getByTestId, queryByTestId } = renderMaterials(book);
+        const { getByTestId, queryByTestId } = renderMaterials(book.map((m) => ({ ...m, url: null })));
         expect(queryByTestId('lesson-materials-link')).toBeNull();
         expect(getByTestId('lesson-materials-title')).toHaveTextContent(en[book[0].title.id]);
         expect(queryByTestId('lesson-materials-next')).toBeNull();
@@ -106,6 +123,32 @@ describe('LessonMaterials (#2795)', () => {
             expect(getByTestId('lesson-materials-title')).toHaveTextContent(ja[rhythm[0].title.id]);
             expect(getByTestId('lesson-materials-note')).toHaveTextContent(ja[rhythm[0].note.id]);
             expect(getByTestId('lesson-materials-text')).not.toHaveAttribute('title');
+        });
+
+        // 一言の最後の 1 文字だけが次の行に落ちないように、題名と一言をそれぞれ 1 つのまとまりにして、
+        // 収まらなければまとまりごと次の行へ送る（#3309。jsdom は折り返しを測れないので、形と CSS を確かめる）
+        test('the separator and the note are one group, apart from the title (#3309)', () => {
+            const catchMaterials = findCourse('catch-game-wo-tsukurou').materials;
+            const { getByTestId } = renderMaterials(catchMaterials, { locale: 'ja', messages: ja, compact: true });
+            const note = getByTestId('lesson-materials-note');
+            const shortNote = ja['gui.lessons.material.kirakira-ruby-ch4.shortNote'];
+            expect(note.textContent).toBe(`・ ${shortNote}`);
+            expect(getByTestId('lesson-materials-title').contains(note)).toBe(false);
+            // 区切りの空白はまとまりの外に置く。inline-block の頭の空白は行頭として消え、題名と「・」の間が詰まるため
+            expect(note.previousSibling.nodeType).toBe(Node.TEXT_NODE);
+            expect(note.previousSibling.textContent).toBe(' ');
+            expect(getByTestId('lesson-materials-text').textContent).toMatch(new RegExp(` ・ ${shortNote}$`));
+        });
+
+        test('in compact, the title and the note wrap as whole groups (#3309)', () => {
+            const css = fs.readFileSync(
+                path.join(__dirname, '../../../src/components/lesson-materials/lesson-materials.css'),
+                'utf8',
+            );
+            const rule = css.match(/\.compact \.title,\s*\.compact \.note\s*\{([^}]*)\}/);
+            expect(rule).not.toBeNull();
+            expect(rule[1]).toMatch(/display:\s*inline-block/);
+            expect(rule[1]).toMatch(/max-width:\s*100%/);
         });
     });
 });

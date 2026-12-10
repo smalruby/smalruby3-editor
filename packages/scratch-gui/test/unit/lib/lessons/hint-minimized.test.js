@@ -78,6 +78,57 @@ describe('minimizedHintPosition', () => {
         });
     });
 
+    // R1 の 0-4 を 844×390 の横向きのスマホで開いたとき（#3376）。ルビータブのツールバーが課題バーのすぐ下にあり、
+    // 札を課題バーの下に置くと、ヒントが指す「命令一覧」と「自動置換」のスイッチを覆って押せなかった
+    test('moves under the toolbar controls it would cover (SP, the Ruby tab)', () => {
+        const sp = { left: 56, top: 40, width: 844, height: 390 };
+        const spBar = { left: 56, top: 0, right: 844, bottom: 40 };
+        const button = { left: 502, top: 6, right: 562, bottom: 34 };
+        const wide = { width: 288, height: 30 };
+        const controls = [
+            { left: 64, top: 46, right: 100, bottom: 82 }, // ▶
+            { left: 231, top: 42, right: 325, bottom: 87 }, // 命令一覧
+            { left: 330, top: 42, right: 420, bottom: 87 }, // 自動置換
+        ];
+        const position = minimizedHintPosition({
+            bar: spBar,
+            hintButton: button,
+            stage: null,
+            chip: wide,
+            viewport: sp,
+            obstacles: controls,
+        });
+        expect(position).toEqual({ left: 274, top: 93 });
+        // どのボタンとも重ならない
+        controls.forEach((c) => {
+            const apart =
+                position.left >= c.right ||
+                position.left + wide.width <= c.left ||
+                position.top >= c.bottom ||
+                position.top + wide.height <= c.top;
+            expect(apart).toBe(true);
+        });
+    });
+
+    test('controls that the tag does not cover do not move it (PC)', () => {
+        const controls = [
+            { left: 300, top: 94, right: 400, bottom: 130 },
+            { left: 410, top: 94, right: 500, bottom: 130 },
+        ];
+        expect(minimizedHintPosition({ bar, hintButton, stage: null, chip, viewport, obstacles: controls })).toEqual({
+            left: 860,
+            top: 94,
+        });
+    });
+
+    test('stays inside the screen even when the controls push it down', () => {
+        const low = { left: 0, top: 88, width: 1300, height: 140 };
+        const controls = [{ left: 800, top: 90, right: 1100, bottom: 130 }];
+        expect(
+            minimizedHintPosition({ bar, hintButton, stage: null, chip, viewport: low, obstacles: controls }).top,
+        ).toBe(104);
+    });
+
     test('without the bar: under the top of the usable screen, at the right end', () => {
         expect(
             minimizedHintPosition({

@@ -466,8 +466,24 @@ describe('lesson courses', () => {
             wrongPlaceTip: null,
             advanced: false,
             steps: [
-                { title: null, target: 'palette', focus: null, blocks: null, spotlight: true, advanceOn: null },
-                { title: null, target: null, focus: null, blocks: 'move(10)', spotlight: false, advanceOn: null },
+                {
+                    title: null,
+                    target: 'palette',
+                    focus: null,
+                    blocks: null,
+                    ruby: null,
+                    spotlight: true,
+                    advanceOn: null,
+                },
+                {
+                    title: null,
+                    target: null,
+                    focus: null,
+                    blocks: 'move(10)',
+                    ruby: null,
+                    spotlight: false,
+                    advanceOn: null,
+                },
             ],
         });
     });
@@ -1081,6 +1097,8 @@ describe('lesson courses', () => {
                 HINT_TARGETS.KEYBOARD,
                 HINT_TARGETS.GREEN_FLAG,
                 HINT_TARGETS.PRACTICE_BOARD,
+                // Ruby のコースは、ツールバーの ▶ を指して試す（#3046）
+                HINT_TARGETS.RUBY_TOOLBAR,
             ];
             // 読んで作るチャレンジのヒントは決まった 3 ページ（どれもステージの左に出す・read-diagram.js）なので除く
             countedChallenges()
@@ -1955,8 +1973,8 @@ describe('the emphasis marks (**) in the hints', () => {
     test('the activity diagram hints describe the shapes, not pentagons or boxes', () => {
         Object.keys(LOCALES).forEach((locale) =>
             Object.entries(LOCALES[locale])
-                // 正多角形のコース（#1635）は算数の図形として正五角形を言う（アクティビティ図のヒントではない）
-                .filter(([id]) => id.startsWith('gui.lessons.challenge.') && !/\.polygon-/.test(id))
+                // 正多角形のコース（#1635）と、その Ruby 版の R2（#3048）は算数の図形として正五角形を言う（アクティビティ図のヒントではない）
+                .filter(([id]) => id.startsWith('gui.lessons.challenge.') && !/\.(polygon|ruby2)-/.test(id))
                 .forEach(([id, text]) =>
                     expect({ id, text }).toEqual({
                         id,
@@ -2548,7 +2566,9 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
             'gui.lessons.challenge.blocks-l0-click-block.step2',
         ]);
         const kinds = pages.filter((s) => s.focus).map((s) => s.focus.kind);
-        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS)));
+        // ルビータブの中のもの（行・▶・命令一覧のスイッチ）は Ruby のコースで使う
+        const rubyKinds = [HINT_FOCUS.RUBY_LINE, HINT_FOCUS.RUBY_RUN, HINT_FOCUS.RUBY_COMMAND_LIST];
+        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS).filter((k) => !rubyKinds.includes(k))));
         // ボタン 1 つの場所（タブ・旗・止める）は場所そのものを指す
         const buttons = pages.filter((s) => !s.focus).map((s) => s.target);
         expect(new Set(buttons)).toEqual(
@@ -2896,7 +2916,12 @@ describe('related materials (#2795)', () => {
     const materialsOf = (id) => findCourse(id).materials.map((m) => [m.id, m.kind, m.url]);
 
     test('the courses have their related materials', () => {
-        expect(materialsOf('kyou-kara-programmer')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('kyou-kara-programmer')).toEqual([
+            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
+        ]);
+        expect(materialsOf('kyou-kara-programmer-ruby')).toEqual([
+            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
+        ]);
         expect(materialsOf('chat-wo-tsukurou')).toEqual([
             [
                 'kairyudo-twoway-web',
@@ -2912,7 +2937,9 @@ describe('related materials (#2795)', () => {
                 'https://smalruby.app/assignments/#jhs-tech-d3-control',
             ],
         ]);
-        expect(materialsOf('catch-game-wo-tsukurou')).toEqual([['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('catch-game-wo-tsukurou')).toEqual([
+            ['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
+        ]);
     });
 
     test('every material has its title and note in en / ja / ja-Hira', () => {

@@ -127,7 +127,7 @@ describe('course "正多角形をかこう" (#1635)', () => {
     test('introduces Chapter 5 of the book as the related material (no link until the human decides it)', () => {
         const { materials } = findCourse(COURSE_ID);
         expect(materials.map((m) => [m.id, m.kind, m.url])).toEqual([
-            ['kirakira-ruby-ch5', MATERIAL_KINDS.BOOK, null],
+            ['kirakira-ruby-ch5', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
         expect(ja[materials[0].title.id]).toMatch(/第 5 章/);
         expect(ja[materials[0].note.id]).toMatch(/第 5 章/);
