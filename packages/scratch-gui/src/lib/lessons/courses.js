@@ -8202,6 +8202,419 @@ const koshienLesson11 = defineLesson({
     ],
 });
 
+// コース「スモウルビー甲子園にちょうせん（Ruby）」（#2714・#3328）。ブロックのコース「スモウルビー甲子園にちょうせん」と同じ
+// レッスン・同じチャレンジを、ルビータブで `koshien.*` を書いて進める（ブロックのコースを終えている前提）。判定はブロックのコースと
+// 同じく練習ゲームの状態で見て、ルビータブで書いた Ruby がブロックになってから動いたこと（`rubyEdited`）も見る。
+// 答えは見せず、ヒント（書く行の一部の Ruby）とアクティビティ図だけ。Ruby だけの書き方（文字列と数・`to_s` / `to_i`・0 から数える
+// 配列・`length` / `push` / `delete_at` / `each`）はヒントの文で説明する。式展開（`"#{x}"`）と `split` はスモウルビーの Ruby では
+// ブロックにできない（docs/smalruby-language-spec.ja.md の「サポートされていないRuby構文」）ので、答えには使わず、ヒントの文で
+// 「本物の Ruby では書けるが、ルビータブではエラーになる」と伝える
+const KOSHIEN_RUBY_EDITED = Object.freeze({ type: 'rubyEdited' });
+// ヒントの Ruby と、同じプログラムのブロックの絵を並べる（Ruby のコースの見せ方）。値を説明するコメントのある Ruby は、
+// コメントを外した絵を渡す
+const krRuby = (ruby, blocks = ruby) => ({ target: HINT_TARGETS.RUBY_EDITOR, ruby, blocks });
+// 練習ゲームのパネルの見方（パネルはヒントの場所に無いので、試す操作の場所でない所に出す）
+const KR_PANEL = Object.freeze({ target: HINT_TARGETS.RUBY_EDITOR });
+const KR_RUN = Object.freeze({ target: HINT_TARGETS.GREEN_FLAG });
+// アクティビティ図のあるチャレンジ（1 ページ目は課題とアクティビティ図・最後のページは緑の旗で動かす）
+const koshienRubyChallenge = ({ id, card, setup = KOSHIEN_INTRO, steps, run = KR_RUN, goal, code }) => ({
+    id,
+    card,
+    task: challengeMessage(id, 'task'),
+    setup: { ...setup, code: koshienConnect() },
+    activityDiagram: true,
+    steps: withDiagramFirst(id, [...steps, run]),
+    debug: debugTips(id, 2),
+    goal: [...goal, KOSHIEN_RUBY_EDITED],
+    code,
+});
+const KR_EXTENSIONS = Object.freeze({ category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS });
+
+// レッスン 0「始める前に」: じゅんびチェック。土台はブロックのコース「スモウルビー甲子園にちょうせん」のうち、Ruby のコースで
+// いつも使う 4 つ: 決まった道（1）・座標をつなぐ（3）・最短経路のリスト（5）・調べてゴールへ（6）
+const KR_READINESS = 'koshien-ruby-l0-readiness';
+const koshienRubyLesson0 = defineLesson({
+    id: 'koshien-ruby-l0',
+    warmup: true,
+    challenges: [
+        {
+            id: KR_READINESS,
+            card: KR_EXTENSIONS,
+            task: challengeMessage(KR_READINESS, 'task'),
+            readinessCheck: {
+                questions: [
+                    // 3:2 から 2 ターン、右へ 1 マスずつ: 5:2
+                    readinessQuestion(
+                        KR_READINESS,
+                        'koshien-l1-walk',
+                        1,
+                        koshienConnect(koshienStep('4:2') + koshienStep('5:2')),
+                    ),
+                    // 3:2 で、x に 1 を足して文字にしてつなぐ: 4:2
+                    readinessQuestion(
+                        KR_READINESS,
+                        'koshien-l3-join',
+                        1,
+                        koshienConnect(koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN)),
+                    ),
+                    // 最短経路の 1 番目は、いまいるマス: 動かない
+                    readinessQuestion(
+                        KR_READINESS,
+                        'koshien-l5-route',
+                        2,
+                        koshienLocalized((n) =>
+                            koshienConnect(
+                                `koshien.calc_route(result: $${n.route})\n${koshienMoveTurn(`$${n.route}[0]`)}`,
+                            ),
+                        ),
+                    ),
+                    // 調べる・移動するの 2 回（経路を作るのは行動に数えない）
+                    readinessQuestion(KR_READINESS, 'koshien-l6-search', 1, KOSHIEN_SEARCH_CODE),
+                ],
+            },
+            goal: [{ type: 'readinessCheck', count: 4 }],
+        },
+    ],
+});
+
+// レッスン 1「ゲームにつなごう」: `koshien.when_connect_game` の do 〜 end の中に書く・`koshien.turn_over` でターンを終える
+const koshienRubyLesson1 = defineLesson({
+    id: 'koshien-ruby-l1',
+    challenges: [
+        {
+            ...koshienRubyChallenge({
+                id: 'koshien-ruby-l1-connect',
+                card: KR_EXTENSIONS,
+                steps: [krRuby(koshienConnect()), krRuby('koshien.turn_over\n'), KR_PANEL],
+                goal: [{ type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_turnOver'] }],
+                code: koshienConnect('koshien.turn_over\n'),
+            }),
+            // 接続の do 〜 end から自分で書く
+            setup: KOSHIEN_INTRO,
+        },
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l1-walk',
+            card: KR_EXTENSIONS,
+            steps: [
+                KR_PANEL,
+                krRuby(koshienConnect(koshienStep('4:2'))),
+                krRuby(koshienStep('4:2') + koshienStep('5:2')),
+            ],
+            goal: KOSHIEN_REACHED_GOAL,
+            code: KOSHIEN_WALK_CODE,
+        }),
+    ],
+});
+
+// レッスン 2「手でゴールまで進めよう」: 空の行で分けた 1 行のスクリプトに、カーソルを置いて ▶ で 1 つずつ動かす
+const KR_BY_HAND_LINES = 'koshien.get_map_area(koshien.player)\n\nkoshien.move_to("4:2")\n\nkoshien.turn_over\n';
+const koshienRubyLesson2 = defineLesson({
+    id: 'koshien-ruby-l2',
+    challenges: [
+        {
+            id: 'koshien-ruby-l2-by-hand',
+            card: KR_EXTENSIONS,
+            task: challengeMessage('koshien-ruby-l2-by-hand', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            steps: withTitles('koshien-ruby-l2-by-hand', [
+                krRuby(koshienConnect()),
+                // 接続のプログラムの行にカーソルを置き、▶ で動かす（試す操作は最後のページだけ）
+                KR_PANEL,
+                krRuby(KR_BY_HAND_LINES),
+                R1_RUN,
+            ]),
+            debug: debugTips('koshien-ruby-l2-by-hand', 2),
+            goal: [...KOSHIEN_REACHED_GOAL, KOSHIEN_RUBY_EDITED],
+            code: KOSHIEN_BY_HAND_CODE,
+        },
+    ],
+});
+
+// レッスン 3「座標は文字列」: `"3" + "4"` と `3 + 4` のちがい・`to_s` で数を文字列にしてつなぐ・`koshien.goal[0]`（0 から数える）を
+// `to_i` で数にしてくらべる・`koshien.position` と `koshien.position_of_x`
+const KR_SPLIT_CODE = koshienConnect(
+    koshienUntil('koshien.player_x == koshien.goal[0].to_i', koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN)) +
+        koshienUntil('koshien.player_y == koshien.goal[2].to_i', koshienMoveTurn(KOSHIEN_DOWN_BY_JOIN)),
+);
+const koshienRubyLesson3 = defineLesson({
+    id: 'koshien-ruby-l3',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l3-join',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            steps: [
+                krRuby('"3" + "4"   # => "34"\n3 + 4       # => 7\n', '"3" + "4"\n3 + 4\n'),
+                krRuby(`${KOSHIEN_RIGHT_BY_JOIN}\n`),
+                krRuby(koshienConnect(`5.times do\n${indent(koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN), 1)}end\n`)),
+            ],
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_join', 'koshien_moveTo'] },
+            ],
+            code: KOSHIEN_JOIN_CODE,
+        }),
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l3-split',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            steps: [
+                krRuby(
+                    'koshien.goal[0]        # => "8"\nkoshien.goal[2]        # => "9"\n',
+                    'koshien.goal[0]\nkoshien.goal[2]\n',
+                ),
+                krRuby('koshien.goal[0].to_i   # => 8\n', 'koshien.goal[0].to_i\n'),
+                krRuby(
+                    koshienConnect(
+                        koshienUntil(
+                            'koshien.player_x == koshien.goal[0].to_i',
+                            koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN),
+                        ),
+                    ),
+                ),
+            ],
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_letter_of', 'koshien_moveTo'] },
+            ],
+            code: KR_SPLIT_CODE,
+        }),
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l3-position',
+            card: KR_EXTENSIONS,
+            steps: [
+                krRuby('koshien.position(koshien.player_x + 1, koshien.player_y)\n'),
+                krRuby('koshien.position_of_x(koshien.goal)\n'),
+                krRuby(
+                    koshienConnect(
+                        koshienUntil(
+                            'koshien.player_x == koshien.position_of_x(koshien.goal)',
+                            koshienMoveTurn('koshien.position(koshien.player_x + 1, koshien.player_y)'),
+                        ),
+                    ),
+                ),
+            ],
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_position', 'koshien_positionOf'] },
+            ],
+            code: KOSHIEN_POSITION_CODE,
+        }),
+    ],
+});
+
+// レッスン 4「変数で覚えよう」: `$` で始まる変数・`+=`・if / else
+const koshienRubyLesson4 = defineLesson({
+    id: 'koshien-ruby-l4',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l4-variable',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            steps: [
+                krRuby(koshienLocalized((n) => `$${n.goal} = koshien.goal\n`)),
+                krRuby('$x = koshien.player_x\n$y = koshien.player_y\n$x += 1\n'),
+                krRuby(koshienLocalized((n) => koshienConnect(koshienChooseNext(n)))),
+            ],
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['data_setvariableto'] },
+            ],
+            code: KOSHIEN_VARIABLE_CODE,
+        }),
+    ],
+});
+
+// レッスン 5「リストで道をたどろう」: 配列は 0 番目から数える（`[0]` が 1 番目）・`length`・`delete_at`・`push`
+const koshienRubyLesson5 = defineLesson({
+    id: 'koshien-ruby-l5',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l5-route',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            steps: [
+                krRuby(koshienLocalized((n) => koshienConnect(`koshien.calc_route(result: $${n.route})\n`))),
+                krRuby(koshienLocalized((n) => `$${n.route}[0]\n$${n.route}.length\n$${n.route}.delete_at(0)\n`)),
+                krRuby(koshienLocalized((n) => `koshien.move_to($${n.route}[0])\n`)),
+            ],
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_calcGoalRoute', 'data_itemoflist'] },
+            ],
+            code: KOSHIEN_ROUTE_CODE,
+        }),
+    ],
+});
+
+// レッスン 6「しらべてゴールへ」: `loop do` の中で毎ターン調べ、`[1]`（2 番目）へ移動する
+const koshienRubyLesson6 = defineLesson({
+    id: 'koshien-ruby-l6',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l6-search',
+            card: KR_EXTENSIONS,
+            steps: [
+                krRuby('koshien.get_map_area(koshien.player)\n'),
+                krRuby(koshienLocalized((n) => `koshien.move_to($${n.route}[1])\n`)),
+                krRuby(
+                    koshienLocalized((n) =>
+                        koshienConnect(`loop do\n  koshien.calc_route(result: $${n.route})\nend\n`),
+                    ),
+                ),
+            ],
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                {
+                    type: 'uses',
+                    trigger: KOSHIEN_CONNECT,
+                    blocks: ['koshien_getMapArea', 'koshien_calcGoalRoute', 'koshien_moveTo', 'koshien_turnOver'],
+                },
+            ],
+            code: KOSHIEN_SEARCH_CODE,
+        }),
+    ],
+});
+
+// レッスン 7〜11 は、ブロックのコースと同じマップと相手 AI（学ぶことが練習ゲームの結果に出るもの）
+const koshienRubyLesson7 = defineLesson({
+    id: 'koshien-ruby-l7',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l7-nearest',
+            card: KR_EXTENSIONS,
+            setup: koshienPractice('meadow'),
+            steps: [
+                krRuby(
+                    koshienLocalized(
+                        (n) =>
+                            `koshien.locate_objects(result: $${n.items}, sq_size: 5, cent: koshien.player, objects: "abcde")\n`,
+                    ),
+                ),
+                krRuby(koshienLocalized((n) => `${koshienDistanceOf(n)}\n`)),
+                krRuby(
+                    koshienLocalized(
+                        (n) =>
+                            `if $${n.distance} < $${n.best}\n  $${n.best} = $${n.distance}\n` +
+                            `  $${n.target} = $${n.items}[$${n.number} - 1]\nend\n`,
+                    ),
+                ),
+                krRuby(
+                    koshienLocalized((n) =>
+                        koshienConnect(
+                            `koshien.calc_route(result: $${n.route}, src: koshien.player, dst: $${n.target}, except_cells: $${n.avoid})\n`,
+                        ),
+                    ),
+                ),
+            ],
+            goal: [
+                { type: 'koshien', goal: true, itemCount: { gte: 1 } },
+                {
+                    type: 'uses',
+                    trigger: KOSHIEN_CONNECT,
+                    blocks: ['koshien_locateObjects', 'koshien_calcRoute', 'operator_mathop'],
+                },
+            ],
+            code: KOSHIEN_NEAREST_CODE,
+        }),
+    ],
+});
+
+const koshienRubyLesson8 = defineLesson({
+    id: 'koshien-ruby-l8',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l8-avoid',
+            card: KR_EXTENSIONS,
+            setup: koshienPractice('maze'),
+            steps: [
+                KR_PANEL,
+                krRuby(koshienLocalized(koshienAvoid)),
+                krRuby(
+                    koshienLocalized((n) =>
+                        koshienConnect(
+                            `koshien.calc_route(result: $${n.route}, src: koshien.player, dst: koshien.goal, except_cells: $${n.avoid})\n`,
+                        ),
+                    ),
+                ),
+            ],
+            goal: [
+                { type: 'koshien', goal: true, noPenaltyItems: true },
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_locateObjects', 'koshien_calcRoute'] },
+            ],
+            code: KOSHIEN_AVOID_CODE,
+        }),
+    ],
+});
+
+const koshienRubyLesson9 = defineLesson({
+    id: 'koshien-ruby-l9',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l9-count',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            setup: koshienPractice('vault'),
+            steps: [
+                KR_PANEL,
+                krRuby(koshienLocalized((n) => koshienConnect(koshienLoop(`$${n.turn} = 0\n`, `$${n.turn} += 1\n`)))),
+                krRuby(
+                    koshienLocalized(
+                        (n) =>
+                            `if $${n.turn} < ${KOSHIEN_ITEM_TURNS}\n` +
+                            `  koshien.locate_objects(result: $${n.items}, sq_size: 5, cent: koshien.player, objects: "abcde")\nend\n`,
+                    ),
+                ),
+            ],
+            goal: [
+                { type: 'koshien', goal: true, goalTurn: { lte: 45 }, itemCount: { gte: 2 } },
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['data_setvariableto', 'koshien_locateObjects'] },
+            ],
+            code: KOSHIEN_COUNT_CODE,
+        }),
+    ],
+});
+
+const koshienRubyLesson10 = defineLesson({
+    id: 'koshien-ruby-l10',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l10-alternate',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            setup: koshienPractice('canal', 'item'),
+            steps: [
+                KR_PANEL,
+                krRuby(koshienLocalized((n) => `$${n.turn} % 2 == 1\n`)),
+                krRuby(koshienLocalized((n) => koshienConnect(koshienAlternateScan(n)))),
+            ],
+            goal: [
+                { type: 'koshien', goal: true, itemCount: { gte: 1 } },
+                koshienUsesMod,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_getMapArea', 'koshien_locateObjects'] },
+            ],
+            code: KOSHIEN_ALTERNATE_CODE,
+        }),
+    ],
+});
+
+const koshienRubyLesson11 = defineLesson({
+    id: 'koshien-ruby-l11',
+    challenges: [
+        koshienRubyChallenge({
+            id: 'koshien-ruby-l11-final',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            setup: koshienPractice('maze', 'item'),
+            steps: [
+                KR_PANEL,
+                krRuby(koshienLocalized(koshienAvoid)),
+                krRuby(koshienLocalized((n) => koshienConnect(koshienAlternateScan(n)))),
+            ],
+            // 最後に、メニューの「AI を試す」「AI を保存」を場所の無い吹き出し（画面の真ん中）で案内する
+            run: { target: HINT_TARGETS.KEYBOARD },
+            goal: [
+                { type: 'koshien', goal: true, noPenaltyItems: true, itemCount: { gte: 2 } },
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_locateObjects', 'koshien_calcRoute'] },
+            ],
+            code: KOSHIEN_ALTERNATE_CODE,
+        }),
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -8397,6 +8810,31 @@ export const COURSES = [
         ],
         // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）
         baseChallenges: ['blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count', 'blocks-l1-message-list'],
+    }),
+    defineCourse({
+        id: 'koshien-ni-chousen-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // ブロックのコース「スモウルビー甲子園にちょうせん」を終えた子（小学 5 年生〜高校の特別授業・#3328）。本物の甲子園と
+        // 同じ Ruby で書くので、ふりがなモードにはしない（Ruby のコースの既定の Ruby モード）
+        audience: { grades: [5, 12], subject: SUBJECTS.GENERAL },
+        lessons: [
+            koshienRubyLesson0,
+            koshienRubyLesson1,
+            koshienRubyLesson2,
+            koshienRubyLesson3,
+            koshienRubyLesson4,
+            koshienRubyLesson5,
+            koshienRubyLesson6,
+            koshienRubyLesson7,
+            koshienRubyLesson8,
+            koshienRubyLesson9,
+            koshienRubyLesson10,
+            koshienRubyLesson11,
+        ],
+        // じゅんびチェックで聞く土台（ブロックのコース）: 決まった道を歩こう（1）・座標をつないで作ろう（3）・
+        // リストで道をたどろう（5）・しらべてゴールへ（6）
+        baseChallenges: ['koshien-l1-walk', 'koshien-l3-join', 'koshien-l5-route', 'koshien-l6-search'],
     }),
 ];
 

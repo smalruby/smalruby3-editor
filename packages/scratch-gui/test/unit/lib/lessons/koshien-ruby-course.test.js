@@ -1,0 +1,207 @@
+/**
+ * コース「スモウルビー甲子園にちょうせん（Ruby）」（#2714・#3328）の仕様。
+ * ブロックのコースと同じレッスン・同じ判定（練習ゲームの状態）を、ルビータブで書いて動かしたこと（`rubyEdited`）と合わせて見る。
+ */
+import { setupForChallenge } from '../../../../src/lib/lessons/challenge-setup';
+import {
+    COURSE_CATEGORIES,
+    COURSES,
+    LANGUAGES,
+    courseLessons,
+    courseReadinessCheck,
+    findChallenge,
+    findCourse,
+    localizeCode,
+    validateCourse,
+    validateReadinessCheck,
+} from '../../../../src/lib/lessons/courses';
+import {
+    createFacts,
+    evaluateGoal,
+    recordExecution,
+    recordRubyEdit,
+    startRun,
+    validateGoal,
+} from '../../../../src/lib/lessons/goal';
+import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
+import en from '../../../../src/locales/en';
+import ja from '../../../../src/locales/ja';
+import jaHira from '../../../../src/locales/ja-Hira';
+
+const COURSE_ID = 'koshien-ni-chousen-ruby';
+const course = () => findCourse(COURSE_ID);
+const blocksCourse = () => findCourse('koshien-ni-chousen');
+const challenge = (id) => findChallenge(id).challenge;
+const allChallenges = () => courseLessons(course()).flatMap((l) => l.challenges);
+const player = (state) => ({ status: 'playing', score: 0, goalTurn: null, items: {}, ...state });
+// ルビータブで書きかえてから、接続のブロックの下で opcodes が動いた facts
+const ranFromRuby = (opcodes, edited = true) => {
+    const facts = createFacts();
+    if (edited) recordRubyEdit(facts);
+    const run = startRun(facts, { trigger: { hat: 'koshien_connectGame', fields: {} }, targetId: 'stage' });
+    opcodes.forEach((opcode) => recordExecution(facts, run, opcode, {}));
+    return facts;
+};
+const usedOpcodes = (c) =>
+    c.goal
+        .filter((g) => g.type === 'uses')
+        .flatMap((g) => g.blocks.map((b) => (typeof b === 'string' ? b : b.opcode)));
+
+describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#3328)', () => {
+    test('is a ruby course in the category アプリ・ゲーム, with the same lessons as the blocks course', () => {
+        expect(COURSES).toContain(course());
+        expect(course().language).toBe(LANGUAGES.RUBY);
+        expect(course().category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
+        expect(validateCourse(course())).toEqual([]);
+        expect(course().warmupLessons.map((l) => l.id)).toEqual(['koshien-ruby-l0']);
+        const ids = (c) => courseLessons(c).flatMap((l) => l.challenges.map((ch) => ch.id));
+        expect(ids(course())).toEqual(ids(blocksCourse()).map((id) => id.replace(/^koshien-/, 'koshien-ruby-')));
+        expect(ja[course().name.id]).toBe('スモウルビー甲子園にちょうせん（Ruby）');
+    });
+
+    test('the readiness check asks about the blocks course', () => {
+        const check = courseReadinessCheck(course());
+        expect(check.id).toBe('koshien-ruby-l0-readiness');
+        expect(validateReadinessCheck(check.readinessCheck)).toEqual([]);
+        expect(check.readinessCheck.questions.map((q) => q.baseChallengeId)).toEqual(course().baseChallenges);
+        course().baseChallenges.forEach((id) => expect(findChallenge(id).course).toBe(blocksCourse()));
+        expect(check.readinessCheck.questions.map((q) => ja[q.choices[q.answer].id])).toEqual([
+            '5:2',
+            '4:2',
+            '動かない（3:2 のまま）',
+            '2 回',
+        ]);
+    });
+
+    test('every challenge opens in the Ruby tab with the practice game of the same lesson of the blocks course', () => {
+        allChallenges()
+            .filter((c) => !c.readinessCheck)
+            .forEach((c) => {
+                const blocks = challenge(c.id.replace(/^koshien-ruby-/, 'koshien-'));
+                const setup = setupForChallenge(course(), c);
+                expect({ id: c.id, tab: setup.tab, rubyMode: setup.rubyMode, koshien: setup.koshien }).toEqual({
+                    id: c.id,
+                    tab: 'ruby',
+                    rubyMode: 'ruby',
+                    koshien: blocks.setup.koshien,
+                });
+            });
+    });
+
+    test('every goal is the goal of the blocks course, plus running what was written in the Ruby tab', () => {
+        allChallenges()
+            .filter((c) => !c.readinessCheck)
+            .forEach((c) => {
+                const blocks = challenge(c.id.replace(/^koshien-ruby-/, 'koshien-'));
+                expect({ id: c.id, errors: validateGoal(c.goal) }).toEqual({ id: c.id, errors: [] });
+                expect({ id: c.id, goal: c.goal }).toEqual({
+                    id: c.id,
+                    goal: [...blocks.goal, { type: 'rubyEdited' }],
+                });
+                expect(c.steps.length).toBeGreaterThan(3);
+                expect(c.debug).toHaveLength(2);
+            });
+    });
+
+    test('a challenge is done when the program written in the Ruby tab reaches the result of the lesson', () => {
+        const done = {
+            koshien: player({ status: 'completed', goalTurn: 26, items: { a: 1, b: 1, e: 1 } }),
+        };
+        allChallenges()
+            .filter((c) => !c.readinessCheck && c.id !== 'koshien-ruby-l1-connect')
+            .forEach((c) => {
+                const opcodes = usedOpcodes(c);
+                const judge = (facts, snapshot) => evaluateGoal(c.goal, facts, snapshot).satisfied;
+                expect({ id: c.id, done: judge(ranFromRuby(opcodes), done) }).toEqual({ id: c.id, done: true });
+                // ルビータブで書きかえずに動かした・ゴールしていない
+                expect({ id: c.id, done: judge(ranFromRuby(opcodes, false), done) }).toEqual({
+                    id: c.id,
+                    done: false,
+                });
+                expect({ id: c.id, done: judge(ranFromRuby(opcodes), { koshien: player({}) }) }).toEqual({
+                    id: c.id,
+                    done: false,
+                });
+            });
+        const connect = challenge('koshien-ruby-l1-connect');
+        expect(evaluateGoal(connect.goal, ranFromRuby(['koshien_turnOver']), {}).satisfied).toBe(true);
+        expect(evaluateGoal(connect.goal, ranFromRuby(['koshien_turnOver'], false), {}).satisfied).toBe(false);
+    });
+
+    test('lesson 3 compares numbers with to_i (Ruby counts the letters from 0)', () => {
+        const code = challenge('koshien-ruby-l3-split').code;
+        expect(code).toContain('koshien.player_x == koshien.goal[0].to_i');
+        expect(code).toContain('koshien.player_y == koshien.goal[2].to_i');
+    });
+
+    test('no hint shows the whole answer (hints and the activity diagram only, #2714)', () => {
+        allChallenges()
+            .filter((c) => c.code && c.activityDiagram)
+            .forEach((c) =>
+                ['ja', 'ja-Hira', 'en'].forEach((locale) => {
+                    const answer = localizeCode(c.code, locale);
+                    c.steps
+                        .flatMap((s) => [s.ruby, s.blocks])
+                        .filter(Boolean)
+                        .forEach((code) =>
+                            expect({ id: c.id, whole: localizeCode(code, locale) === answer }).toEqual({
+                                id: c.id,
+                                whole: false,
+                            }),
+                        );
+                }),
+            );
+    });
+
+    test('the hints tell the Ruby-only ways, and that interpolation and split do not become blocks', () => {
+        const text = (id) => ja[`gui.lessons.challenge.${id}`];
+        expect(text('koshien-ruby-l3-join.step2')).toContain('"3" + "4"');
+        expect(text('koshien-ruby-l3-join.step3')).toContain('to_s');
+        expect(text('koshien-ruby-l3-split.step3')).toContain('to_i');
+        expect(text('koshien-ruby-l3-join.debug1')).toContain('"#{x}:#{y}"');
+        expect(text('koshien-ruby-l3-split.debug1')).toContain('split(":")');
+        const l5 = text('koshien-ruby-l5-route.step3');
+        ['[0]', 'length', 'delete_at', 'push'].forEach((word) => expect(l5).toContain(word));
+        expect(text('koshien-ruby-l7-nearest.step4')).toContain('each do |item|');
+    });
+
+    test('every name, task, hint and debug tip of the course has a message in en / ja / ja-Hira', () => {
+        const ids = [course().name.id, course().description.id];
+        courseLessons(course()).forEach((lesson) => {
+            ids.push(lesson.name.id);
+            lesson.challenges.forEach((c) => {
+                ids.push(c.name.id, c.task.id);
+                (c.steps || []).forEach((s) => ids.push(s.title.id));
+                (c.debug || []).forEach((d) => ids.push(d.id));
+                if (c.readinessCheck) {
+                    c.readinessCheck.questions.forEach((q) =>
+                        ids.push(q.question.id, q.explanation.id, ...q.choices.map((ch) => ch.id)),
+                    );
+                }
+            });
+        });
+        ids.forEach((id) => {
+            [ja, jaHira, en].forEach((locale) =>
+                expect({ id, text: typeof locale[id] }).toEqual({ id, text: 'string' }),
+            );
+        });
+    });
+
+    test.each(['ja', 'ja-Hira', 'en'])(
+        'the answers, the starting programs and the hint blocks convert (%s)',
+        async (locale) => {
+            const sources = allChallenges().flatMap((c) => [
+                c.code,
+                c.setup && c.setup.code,
+                ...(c.steps || []).map((s) => s.blocks),
+                // ヒントの Ruby（書く行の一部）。コメントで値を説明するもの（"3" + "4"   # => "34"）は除く
+                ...(c.steps || []).map((s) => s.ruby).filter((r) => r && !/#/.test(localizeCode(r, locale))),
+                ...(c.readinessCheck ? c.readinessCheck.questions.map((q) => q.blocks) : []),
+            ]);
+            for (const source of sources.filter(Boolean)) {
+                const { errors } = await rubyToBlocksXml(null, null, localizeCode(source, locale));
+                expect({ source, errors }).toEqual({ source, errors: [] });
+            }
+        },
+    );
+});

@@ -79,6 +79,7 @@ describe('コースの一覧（#2794）', () => {
             // Ruby のコース R5（学級活動・小学 5〜6 年・#3051）
             'catch-game-wo-tsukurou-ruby',
             'koshien-ni-chousen',
+            'koshien-ni-chousen-ruby',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));

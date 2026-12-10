@@ -81,6 +81,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | ちほうクイズをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'social-studies'}` | 社会・小学 5 年生〜 |
 | リズムをつくろう（Ruby）（言語は Ruby） | 音と図形 | `{grades: [5, 6], subject: 'music'}` | 音楽・小学 5 年生〜 |
 | キャッチゲームをつくろう（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
+| スモウルビー甲子園にちょうせん（Ruby）（言語は Ruby） | アプリ・ゲーム | `{grades: [5, 12], subject: 'general'}` | 各教科・小学 5 年生〜 |
 
 カテゴリは **きほん／音と図形／アプリ・ゲーム／ハードウェア** の 4 つで、この順に見出しを並べる（`COURSE_CATEGORY_ORDER`）。
 「小学生」のような対象ではくくらない（スモウルビーが幼いと思われないように）。小学生向けであることは、クラス管理でレッスンを
@@ -1245,6 +1246,28 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 | 9 ターンを数えよう | 1 | `koshien-l9-count` | 変数「ターン」で数え、20 ターンより前は近いアイテム、それからはゴールへ（減点アイテムはよける） | 45 ターンまでにゴール・アイテム 2 つ以上 ＋ `data_setvariableto`・`koshien_locateObjects` |
 | 10 かわりばんこに調べよう | 1 | `koshien-l10-alternate` | 奇数ターン（余り）は目指す座標のまわり、偶数ターンは自分のまわりを調べ、アイテムのリストを作り直す（取られたアイテムが消える）。「すべて」と「じぶん」のずれを見る | ゴールした・アイテム 1 つ以上 ＋ `operator_mod`・`koshien_getMapArea`・`koshien_locateObjects` |
 | 11 まとめ | 1 | `koshien-l11-final` | 減点アイテムをよけ、アイテムを取りながら最短の道でゴール。作戦（点の取り方）をくらべ、「AIを試す」「AIを保存」で本物の甲子園へ | ゴールした・減点アイテムなし・アイテム 2 つ以上 ＋ `koshien_locateObjects`・`koshien_calcRoute` |
+
+### コース「スモウルビー甲子園にちょうせん（Ruby）」のチャレンジ
+
+ブロックのコース「スモウルビー甲子園にちょうせん」と同じレッスン・同じチャレンジを、ルビータブで `koshien.*` を書いて進めるコース
+（ブロックのコースを終えている前提）。コース id は `koshien-ni-chousen-ruby`、チャレンジ id はブロックのコースの `koshien-` を
+`koshien-ruby-` にしたもの。文言は `koshien-ruby.locale.js`（ja / ja-Hira / en。`lessons.locale.js` に spread する）。
+
+- **準備**: Ruby のコースの既定どおり、ルビータブ・Ruby モードで始める（本物の甲子園と同じ Ruby で書くので、ふりがなモードにはしない）。
+  練習設定（マップ・相手 AI・ターン間隔）と最初のプログラム（接続の `koshien.when_connect_game(name: "player1") do ... end`）は
+  ブロックのコースと同じ。レッスン 1 の 1 だけは、接続の do 〜 end から書く。
+- **判定**: ブロックのコースと同じ `goal`（練習ゲームの状態と、そのレッスンで使うブロック）に、`rubyEdited`（ルビータブで書いた Ruby が
+  ブロックになってから動いた）を足したもの。手で進めるレッスン 2 は、空の行で分けた 1 行のスクリプトにカーソルを置いて、ツールバーの ▶ で動かす。
+- **じゅんびチェック**（レッスン 0）: 土台はブロックのコースの「決まった道を歩こう」「座標をつないで作ろう」「リストで道をたどろう」
+  「しらべてゴールへ」。まちがえたら、ブロックのコースのそのチャレンジをすすめる。
+- **答えは見せず、ヒントとアクティビティ図だけ**: ヒントは書く行の一部の Ruby と、同じプログラムのブロックの絵を並べる。
+  答えのプログラムを丸ごと出さない（unit テスト `koshien-ruby-course.test.js` で確かめる）。
+- **Ruby だけの書き方**をヒントで説明する:
+  - 文字列と数: `"3" + "4"` は `"34"`、`3 + 4` は `7`。数は `to_s` で文字列にしてからつなぐ。`koshien.goal[0]`（文字列の 1 文字目）は
+    `to_i` で数にしてから `koshien.player_x` とくらべる（レッスン 3 の 2 の答えは `to_i` を使う）。
+  - 配列は 0 番目から数える（ブロックの「1 番目」は `[0]`）。`length`・`delete_at`・`push`（レッスン 5）、`each do |item|`（レッスン 7）。
+  - 式展開（`"#{x}:#{y}"`）と `split(":")` は、スモウルビーの Ruby ではブロックにできない（`docs/smalruby-language-spec.ja.md` の
+    「サポートされていないRuby構文」）。答えには使わず、「本物の Ruby では書けるが、ルビータブではエラーになる」とデバッグの手がかりで伝える。
 
 ### 小学生向けのコースの標準課題（指導案）
 
@@ -3226,6 +3249,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/koshien-ruby.locale.js` | コース「スモウルビー甲子園にちょうせん（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/koshien.locale.js` | コース「スモウルビー甲子園にちょうせん」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby.locale.js` | Ruby のコース「きょうからプログラマー（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/ruby2.locale.js` | Ruby のコース「正多角形をかこう（Ruby）」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
