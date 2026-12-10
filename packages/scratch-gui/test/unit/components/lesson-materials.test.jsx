@@ -116,8 +116,13 @@ describe('LessonMaterials (#2795)', () => {
             const catchMaterials = findCourse('catch-game-wo-tsukurou').materials;
             const { getByTestId } = renderMaterials(catchMaterials, { locale: 'ja', messages: ja, compact: true });
             const note = getByTestId('lesson-materials-note');
-            expect(note.textContent).toBe(` ・ ${ja['gui.lessons.material.kirakira-ruby-ch4.shortNote']}`);
+            const shortNote = ja['gui.lessons.material.kirakira-ruby-ch4.shortNote'];
+            expect(note.textContent).toBe(`・ ${shortNote}`);
             expect(getByTestId('lesson-materials-title').contains(note)).toBe(false);
+            // 区切りの空白はまとまりの外に置く。inline-block の頭の空白は行頭として消え、題名と「・」の間が詰まるため
+            expect(note.previousSibling.nodeType).toBe(Node.TEXT_NODE);
+            expect(note.previousSibling.textContent).toBe(' ');
+            expect(getByTestId('lesson-materials-text').textContent).toMatch(new RegExp(` ・ ${shortNote}$`));
         });
 
         test('in compact, the title and the note wrap as whole groups (#3309)', () => {
