@@ -25,6 +25,7 @@ smalruby3-editor/
 │   │   │   │   ├── kick-request-confirm-dialog.jsx ← 退室依頼ダイアログ (#692)
 │   │   │   │   ├── student-seat-selector.jsx ← 生徒の席選択（番号入力・案内・参加確認・依頼中表示）
 │   │   │   │   ├── student-step-band.jsx ← 生徒の画面の上の進む順の帯（① 参加〜⑤ 提出・済み/いま/まだ）
+│   │   │   │   ├── student-class-assignments.jsx ← 生徒の「課題の一覧」（クラスの課題を選ぶ・今日の課題の帯・状態の札・凡例・移る前の確認・移る先への退室依頼）EPIC #2704
 │   │   │   │   ├── student-main-button.jsx ← 生徒の画面の主ボタン（大きい青・説明の小さい字つき・画面に 1 つ）
 │   │   │   │   ├── student-text-link.jsx ← 生徒の画面の小さな文字のリンク（主ボタン以外の操作）
 │   │   │   │   ├── student-screen-parts.css ← 上の 3 つの部品のスタイル
@@ -122,7 +123,9 @@ smalruby3-editor/
 │   │   │   ├── classroom-genai-settings.js ← クラスの生成AI・ルビティー設定の下書き・検証・PATCH 差分（純粋）#1277
 │   │   │   ├── classroom-google-share.js ← GC 共有の既定ブロック判定 + 解除導線の文言（純粋）#1184
 │   │   │   ├── classroom-evaluation/ ← sb3-analyzer（静的解析）+ evaluation-utils（総合評価/CSV）+ robot-humanize（ロボットのブロックを日本語に）+ starter-diff（スターターに足したスクリプト）+ grouping（まとまり分け・代表・少ないブロック）+ overall-grade（重み付きの総合評価）+ overall-view（総合評価の画面の表と書き出しの可否）+ grading-csv（採点の CSV の行）+ grading-ai（［基準］のタブの AI の依頼・送る観点・小手順の状態・保存する基準・同じまとまりの直しの計画・例の無い評価） + grade-distribution（課題ごとの評価の分布と目安 `GRADE_TARGETS`）+ overall-chart（総合評価のグラフの帯・点の位置・区切りの線の動かし方） + grade-consistency（全員の採点の形の署名・まとまりの間の例の引き継ぎ・同じ形で評価が違う作品の照合）+ shape-tags（作品の形の札・形ごとのまとめ）
-│   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)
+│   │   │   ├── classroom-kick-request-storage.js ← 退室依頼の localStorage 永続化 (#692)。課題を移るときの依頼は `joinCode` の代わりに `toClassroomId`
+│   │   │   ├── classroom-class-assignments.js ← 生徒の「課題の一覧」の判断（トピックごとの節・今日の課題・授業日の「月/日」・移る前に確かめるか・退室依頼の見張りの答え・classSeatId の読み書きの形。純粋）EPIC #2704
+│   │   │   ├── classroom-class-seat-ids-storage.js ← クラスごとの classSeatId（`smalruby:classroom:classSeatIds`）の localStorage 永続化 EPIC #2704
 │   │   │   ├── classroom-seat-selection.js ← 席選択の純粋ロジック（番号入力の検証・ポーリング判定・定数）
 │   │   │   ├── classroom-continue-options.js ← 続きに使える提出物の正規化・参加したあとの始め方を 1 つに決める decideStartMethod（純粋）#1201 #1202 #1793
 │   │   │   ├── classroom-student-steps.js ← 進む順の帯の状態（画面と提出状況からいまの段を決める・純粋）

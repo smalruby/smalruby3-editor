@@ -146,6 +146,9 @@ const useStudentAssignment = ({
     // button and the other ways under 「ほかの始め方」. 'lesson' opens the
     // lessons library (#1599).
     const [startMethod, setStartMethod] = useState(NO_START_METHOD);
+    // The student moved here from another assignment of the class after confirming that the
+    // open work is closed (EPIC #2704): the replace confirmation is not shown twice.
+    const overwriteConfirmedRef = useRef(false);
 
     /**
      * Download an sb3 and load it into the VM. Asks for confirmation when the
@@ -161,12 +164,16 @@ const useStudentAssignment = ({
      */
     const loadProjectFromUrl = useCallback(
         async (url, confirmMessage, source, submission = null) => {
-            if (projectChanged) {
+            // Moving to another assignment of the class already asked about the unsent work
+            // (EPIC #2704): the first load after the move does not ask again.
+            if (projectChanged && !overwriteConfirmedRef.current) {
                 // eslint-disable-next-line no-alert
                 if (!window.confirm(intl.formatMessage(confirmMessage))) {
                     return false;
                 }
             }
+            // Only the first load after the move: a later one (or a retry after a failure) asks again.
+            overwriteConfirmedRef.current = false;
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Project download failed: ${response.status}`);
@@ -234,10 +241,14 @@ const useStudentAssignment = ({
      * @param {string} sessionToken - fresh session token from the join
      * @param {string} classroomId - joined classroom ID
      * @param {boolean} withAssignment - whether the classroom carries assignment content
+     * @param {object} [joinOptions] - how the student came here
+     * @param {boolean} [joinOptions.overwriteConfirmed] - moved from another assignment of the class after
+     *   confirming that the open work is closed (EPIC #2704): the first load does not ask again
      * @returns {Promise<?string>} next phase or null
      */
     const handleJoined = useCallback(
-        async (sessionToken, classroomId, withAssignment) => {
+        async (sessionToken, classroomId, withAssignment, joinOptions = {}) => {
+            overwriteConfirmedRef.current = !!(joinOptions && joinOptions.overwriteConfirmed);
             setLoadedChoice(null);
             setStartMethod(NO_START_METHOD);
             setContinueOptions(null);

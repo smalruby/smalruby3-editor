@@ -19,6 +19,9 @@ describe('studentCurrentStep', () => {
         ['student-seat', {}, 'seat'],
         ['student-joined', {}, 'start'],
         ['student-assignment', {}, 'start'],
+        // 課題の一覧（EPIC #2704）: ③ を「課題を選ぶ」にした段がいま。提出済みの課題からでも同じ。
+        ['student-class-assignments', {}, 'start'],
+        ['student-class-assignments', { submissionStatus: 'submitted' }, 'start'],
         ['student-assignment', { assignmentReopened: true }, 'make'],
         ['student-status', {}, 'make'],
         ['student-status', { submissionStatus: 'not_submitted' }, 'make'],
