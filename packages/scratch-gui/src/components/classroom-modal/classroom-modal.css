@@ -6181,7 +6181,7 @@ $seat-tile-min: 36px;
 
 .presence-seat:hover,
 .presence-seat:focus-visible {
-    border-color: $color-primary;
+    border-color: $color-action;
 }
 
 .presence-seat-empty {
