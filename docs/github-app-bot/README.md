@@ -167,11 +167,18 @@ bin/bot-token --whoami                         # app=... / installation token ok
 鍵は開発者ごとに別の 1 本を使う（下の「ほかの開発者に鍵を渡す」）。この節の手順は、App の持ち主が自分の鍵を替えるときのもの。
 ほかの開発者の鍵を替えるときは、下の節の手順で新しい鍵を渡してから、古い鍵を消す。
 
+ふだんは、**ホストの Claude のスキル `/rotate-credentials`** で行う（`.claude/skills/rotate-credentials/SKILL.md`）。
+自分の鍵とコンテナの読むだけの PAT を同じ日に取り替え、`rotated-at` を書き、コンテナと daemon を起動しなおして確かめ、
+古い鍵と PAT を消し、admin の PAT の期限（`bin/gh-admin --whoami` の `expires`）も見て、見張りの Issue に結果を書く。
+手順の【AI】はホストの Claude が行い、【人間】は AI が案内して人間が行う。鍵と PAT の中身は読まない・会話に出さない。
+下の手順は、スキルが鍵について行うことの中身と、スキルを使わないときの手順。
+
 手順（1・2・4 はホストで人間が行う）:
 
 1. GitHub → Settings → Developer settings → GitHub Apps → `smalruby3-editor-bot` → Private keys →
    **Generate a private key**。
 2. ダウンロードした `.pem` を、ホストの `~/.config/smalruby-bot/private-key.pem` に置き、`chmod 600` にする。
+   取り替えた日を `~/.config/smalruby-bot/rotated-at` に書く（`date +%Y-%m-%d > ~/.config/smalruby-bot/rotated-at`。下の「期限の見張り」）。
 3. コンテナで、古いトークンのキャッシュを消して確かめる:
    ```bash
    rm -f ~/.cache/smalruby-bot/token.json && bin/bot-token --whoami
@@ -254,6 +261,7 @@ GitHub の鍵の一覧には、鍵の指紋（SHA256）と作った日しか出�
 | 管理者（App の持ち主） | `/bot-key-give give <login>` | 3〜7（確かめる・作る・暗号化する・渡す） |
 | 開発者 | `/bot-key-receive install <ファイル>` | 8〜11（復号する・確かめる・置く・コンテナで確かめる） |
 | 管理者 | `/bot-key-give rotate <login>` / `revoke <login>` | 下の「替える・止める」 |
+| 開発者・管理者（自分の鍵） | `/rotate-credentials` | 上の「鍵のローテーション」（App の持ち主でない開発者は、鍵を `/bot-key-give rotate` で受け取り、PAT をこのスキルで替える） |
 
 どちらのスキルも、鍵の中身を読まない・会話に出さない。鍵と暗号化したファイルはリポジトリの checkout の外にだけ置く。
 管理者は、渡すときに **Bot の鍵の指紋**も相手に伝え、開発者は復号した鍵の指紋が同じかを確かめる
