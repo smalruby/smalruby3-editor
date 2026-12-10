@@ -136,7 +136,8 @@ case "$1" in
         echo "token source: ${GH_ADMIN_TOKEN:+env GH_ADMIN_TOKEN}${GH_ADMIN_TOKEN:-${TOKEN_FILE}}"
         echo "default repo: ${REPO_DEFAULT}"
         # 期限は応答の頭から取る（値は出さない。rate_limit は上限を消費しない）。期限の無い PAT は頭が付かない。
-        expires="$(GH_TOKEN="${TOKEN}" gh api --include rate_limit 2>/dev/null \
+        # 取れなくても --whoami を止めない（set -e / pipefail で抜けないよう || true）。
+        expires="$({ GH_TOKEN="${TOKEN}" gh api --include rate_limit 2>/dev/null || true; } \
             | sed -n 's/^[Gg]ithub-[Aa]uthentication-[Tt]oken-[Ee]xpiration:[[:space:]]*//p' | tr -d '\r' | head -1)"
         echo "expires     : ${expires:-不明（期限なし、または取れない）}"
         # 権限は「何が通るか」で示す（PAT の権限一覧は API から引けないため）。

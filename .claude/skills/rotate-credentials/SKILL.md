@@ -67,9 +67,12 @@ openssl rsa -in "$NEW" -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -
 ```
 
 - 出た値を人間に見せ、1 で控えた画面の指紋（`SHA256:` の後ろ）と同じかを【人間】に確かめてもらう。**違えば止まる**。
-- 同じなら、古い鍵を `.prev` に残して置きかえる:
+- 同じなら、古い鍵を `.prev` に残して置きかえる。Bash の変数（`NEW`）は呼び出しをまたいで残らないので、
+  上で確かめたパスをもう一度書き、新しい鍵があると確かめてから古い鍵を動かす（無いまま動かすと鍵が無くなる）:
 
 ```bash
+NEW="<上で確かめたパス>"
+[ -f "$NEW" ] || { echo "新しい鍵が見つからない: $NEW"; exit 1; }
 cd ~/.config/smalruby-bot
 [ -f private-key.pem ] && mv private-key.pem private-key.pem.prev
 mv "$NEW" private-key.pem && chmod 600 private-key.pem
@@ -102,6 +105,8 @@ GH_TOKEN="$(< container-token.new)" gh api --include rate_limit 2>/dev/null | gr
 - 期限の日が今日から約 90 日後かを人間に見せる。済んだら古いものを `.prev` に残して置きかえる:
 
 ```bash
+cd ~/.config/smalruby-gh          # 作業のディレクトリも呼び出しをまたいで残らない
+[ -f container-token.new ] || { echo "container-token.new が無い"; exit 1; }
 [ -f container-token ] && mv container-token container-token.prev
 mv container-token.new container-token && chmod 600 container-token && ls -l ~/.config/smalruby-gh/
 pbcopy < /dev/null   # クリップボードを空にする
@@ -117,6 +122,8 @@ devpod list                       # workspace の名前を確かめる
 devpod stop <workspace の名前>
 bin/devpod-up-checked             # ホスト用の clone で。入るときは人間が --ssh を付けて実行する
 ```
+
+- 既定（ホスト用の clone と同じ親ディレクトリの `smalruby3-editor`）でない workspace は、`--workspace <共有の checkout>` を付ける。
 
 - `bin/devpod-up-checked` が止まったら（devcontainer.json の控えと違う・外への規則が効いていないなど）、出た理由を人間に見せて止まる。
 
@@ -144,6 +151,8 @@ env -u SSH_AUTH_SOCK devpod ssh <workspace の名前> --command \
 
 - GitHub App の Private keys で、**古い鍵を消す**（2 で控えた新しい指紋ではないほう）。ほかの開発者の鍵は消さない
   （どれが誰の鍵かは管理者の台帳で分かる。分からなければ管理者に聞く）。
+  - App の持ち主でない開発者は、古い鍵を自分では消せない。`/bot-key-give rotate` の流れで管理者が消すので、
+    6 が通ったことを管理者に伝える。
 - Fine-grained tokens で、**古い読むだけの PAT を消す**（Expiration が近いほう）。
 - 済んだら【AI】が `.prev` を消す:
 
