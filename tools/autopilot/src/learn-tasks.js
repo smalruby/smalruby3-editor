@@ -24,6 +24,9 @@ const { readResultFile } = require('./contract');
 const { sanitizeForSurface } = require('./phases');
 const L = require('./learnings');
 const T = require('./tasks');
+const C = require('./credentials');
+const credentialsIo = require('./credentials-io');
+const { HITL_LABEL } = require('./phases');
 
 const execFileP = promisify(execFile);
 
@@ -333,7 +336,16 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     let outcome = 'failed';
     let summary = null;
     log(`task ${def.id}: 実行します（${reason === 'forced' ? 'いま実行' : '予定の時刻'}）`);
+    let extra = null;
     try {
+        if (def.builtin) {
+            // 組み込みのタスクは worker を起こさずに daemon が行う（#3355）
+            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, deps);
+            outcome = r.signal;
+            summary = r.summary;
+            extra = r.record;
+            return;
+        }
         const promptRel = `tmp/autopilot-task-${def.id}.md`;
         const r = await runDetachedWorker({
             key: `task-${def.id}`, phase: 'task', skill: 'autopilot-task', cfg, log, state,
@@ -363,10 +375,69 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     } finally {
         const st = loadTaskState(root);
         st[def.id] = T.recordTaskRun(st[def.id], { def, reason, startedAt, endedAt: cfg.now(), outcome, summary });
+        if (extra) st[def.id] = { ...st[def.id], ...extra };
         saveTaskState(root, st);
         s.taskRuns.delete(def.id);
         log(`task ${def.id}: ${outcome}${summary ? ` — ${summary}` : ''}`);
     }
+}
+
+/**
+ * 組み込みのタスクを daemon の中で行う（#3355）。
+ * @returns {Promise<{signal: string, summary: string, record?: object}>} record はタスクの記録に足す値
+ */
+async function runBuiltinTask(def, cfg, prevState, log, deps = {}) {
+    if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
+    return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
+}
+
+/**
+ * 鍵と読むだけの PAT の期限を確かめ、残りが 14 日を切ったら人間待ちの Issue を出す（#3355）。
+ * 判断は credentials.js の `credentialAlertPlan`。Issue を作る・Project に入れる・🙋 を付けるのは daemon
+ * （単一ライター）。前の知らせの記録はタスクの記録（`tmp/autopilot-tasks-state.json`）の `credentialAlert` に持つ。
+ * 開発者ごとに daemon が動くので、それぞれが自分の環境の鍵と PAT だけを見る。
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
+ * @param {object} prevState このタスクの前の記録
+ * @param {function} log
+ * @param {object} [deps] テスト用（collect / io）
+ */
+async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const collect = deps.collectCredentialExpiry || credentialsIo.collectCredentialExpiry;
+    const report = await collect({ env: process.env, nowMs: cfg.now() }, { gh: deps.credentialGh || credentialsIo.projectGh });
+    const prev = (prevState && prevState.credentialAlert) || null;
+    let issueOpen = false;
+    if (prev && Number.isInteger(prev.issue)) {
+        try {
+            issueOpen = (await io.getIssueMeta(cfg.repo, prev.issue, await io.readToken())).state === 'OPEN';
+        } catch (e) {
+            // 確かめられないときは開いているとみなす（二重に Issue を作らない側に倒す）
+            issueOpen = true;
+            log(`task credential-expiry-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+    }
+    const plan = C.credentialAlertPlan(report, prev, { issueOpen, assignee: cfg.assignee });
+    let record = plan.record;
+    if (plan.action === 'create') {
+        const token = await io.botToken();
+        const number = await io.createIssue(cfg.repo, {
+            title: plan.title, body: plan.body, labels: [HITL_LABEL],
+            assignees: cfg.assignee ? [cfg.assignee] : [],
+        }, token);
+        record = { issue: number, stage: plan.stage };
+        try {
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, C.credentialAlertIntents(), token);
+        } catch (e) {
+            log(`task credential-expiry-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        log(`task credential-expiry-check: 人間待ちの Issue #${number} を作りました`);
+    } else if (plan.action === 'comment') {
+        await io.postIssueComment(cfg.repo, plan.issue, plan.comment, await io.botToken());
+        log(`task credential-expiry-check: #${plan.issue} にコメントを足しました（${plan.stage}）`);
+    }
+    const summary = C.credentialSummary(report, plan);
+    return { signal: 'done', summary, record: { credentialAlert: record } };
 }
 
 /**
@@ -472,6 +543,8 @@ module.exports = {
     tasksResponse,
     applyDueTasks,
     runTask,
+    runBuiltinTask,
+    runCredentialExpiryCheck,
     runDetachedWorker,
     runningWorkers,
     handleLearnTasksHttp,

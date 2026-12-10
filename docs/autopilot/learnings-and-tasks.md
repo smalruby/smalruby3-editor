@@ -83,6 +83,34 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 - モニターの「🗓 タスク」で、予定・次の実行・前回の結果を見て、「▶ いま実行」で予定を待たずに実行できる。
   手で実行しても定期の予定は動かない（1 回のタスクは済んだことになる）。
 
+### 組み込みのタスク（`builtin`）
+
+worker を起こさず、daemon が自分で行うタスク。定義に `prompt` の代わりに `"builtin": "<名前>"` を書く
+（知らない名前は正しくない定義になる。モニターの「＋ タスクを作る」からは作れない）。
+
+| `builtin` | すること |
+|---|---|
+| `credential-expiry` | Bot の鍵と読むだけの PAT の期限の見張り（下） |
+
+#### 鍵と読むだけの PAT の期限の見張り（`credential-expiry-check`）
+
+- `tools/autopilot/tasks.json` の `credential-expiry-check`。週 1 回（月曜 8:30 JST）・軽い。
+- worker の環境からは個人のトークン（`GH_TOKEN`）を落とす（`.claude/rules/autopilot/github-api.md`）ので、読むだけの PAT の
+  期限は worker からは確かめられない。そのため daemon が `credentials-io.js` を直接呼んで確かめる。
+- 期限の取り方（トークンや鍵の中身は読まない・出さない）:
+  - 読むだけの PAT: `gh api --include rate_limit` の応答の頭 `github-authentication-token-expiration`（`rate_limit` は上限を消費しない）。
+  - Bot の鍵: `~/.config/smalruby-bot/rotated-at`（取り替えた日）+ 90 日。無ければ `private-key.pem` の更新日時 + 90 日。
+  - admin の PAT はコンテナでは扱わない（ホストのスキルで確かめる）。
+- 残りが **14 日を切った**ものがあれば、daemon が人間待ちの Issue を作る（題名の例:
+  「chore(security): Bot の鍵を取り替える（2027-03）」）。Project #4 に入れて「人間がする作業」の形
+  （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。取り替えはホストのスキル `/rotate-credentials` で行う。
+- 開いた Issue があれば作らない。残りが **7 日・0 日を切った**ときだけ、その Issue にコメントを足す（同じ段で 2 度書かない）。
+  前の知らせ（Issue の番号と段）は `tmp/autopilot-tasks-state.json` のこのタスクの `credentialAlert` に持つ。Issue が閉じられて
+  いて、まだ 14 日を切っていれば作り直す。期限が延びたら記録を消す。
+- 開発者ごとに daemon が動き、鍵も人ごとに別なので、それぞれの daemon が自分の鍵と PAT だけを見る（本文の 1 行目の目印
+  `<!-- autopilot-credential-rotation assignee=<担当> -->` で分ける）。
+- 判断は `credentials.js` の `credentialAlertPlan`（純粋関数）。手で確かめるときは `bin/credential-expiry`（`--json` もある）。
+
 ## HTTP
 
 | メソッド・パス | すること |
@@ -103,8 +131,10 @@ Issue に結びつかない仕事（例: 毎朝の不具合報告の確認）を
 | ファイル | 役目 |
 |---|---|
 | `tools/autopilot/src/learnings.js` | 学びの判断（純粋関数）: 分野のそろえ方・分け方・PR にしてよいか・マージしてよいか |
-| `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録 |
-| `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・HTTP） |
+| `tools/autopilot/src/tasks.js` | タスクの判断（純粋関数）: cron の読み方・次の実行・選び方・記録・組み込みのタスクの名前 |
+| `tools/autopilot/src/learn-tasks.js` | 学びとタスクの I/O（置き場・worker の起動・組み込みのタスクの実行・HTTP） |
+| `tools/autopilot/src/credentials.js` | 鍵と読むだけの PAT の期限の判断（純粋関数）: 頭の読み取り・残りの日数・知らせの段・Issue の題名と本文 |
+| `tools/autopilot/src/credentials-io.js` | 期限の事実を集める I/O と `bin/credential-expiry` の本体 |
 | `tools/autopilot/src/monitor-learn-tasks.js` | モニターの「📚 学び」「🗓 タスク」の欄 |
 | `tools/autopilot/bin/autopilot-learn` | 学びを 1 件ためる CLI |
 | `tools/autopilot/prompts/autopilot-learnings.md` / `autopilot-task.md` | worker のプロンプト |

@@ -871,6 +871,23 @@ async function applyCommentPlans(repo, number, planFn, token, deps = {}) {
  * @param {number} number Issue 番号
  * @param {string} body コメント本文
  */
+/**
+ * Issue を作って番号を返す（Bot で書く・#3355）。daemon が人間待ちの Issue を出すときに使う。
+ * @param {string} repo `owner/name`
+ * @param {{title: string, body: string, labels?: string[], assignees?: string[]}} issue
+ * @param {string} token Bot のトークン
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<number>}
+ */
+async function createIssue(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const args = ['api', '--method', 'POST', `repos/${repo}/issues`, '-f', `title=${issue.title}`, '-f', `body=${issue.body}`];
+    for (const l of issue.labels || []) args.push('-f', `labels[]=${l}`);
+    for (const a of issue.assignees || []) args.push('-f', `assignees[]=${a}`);
+    const out = await ghFn(args, { token, caller: 'createIssue' });
+    return JSON.parse(out).number;
+}
+
 async function postIssueComment(repo, number, body, token) {
     await gh(['api', '--method', 'POST', `repos/${repo}/issues/${number}/comments`, '-f', `body=${body}`], { token, caller: 'postIssueComment' });
 }
@@ -1407,7 +1424,7 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

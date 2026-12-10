@@ -132,3 +132,56 @@ test('タスク: 並列の計画で枠が無ければ始めず、いま実行は
     assert.deepEqual(await LT.applyDueTasks(cfg, state, log, deps), ['a']);
     assert.deepEqual(LT.runningWorkers(state), []);
 });
+
+test('タスク: 組み込みの credential-expiry は worker を起こさず、Issue を 1 度だけ作り、段が進んだらコメントする', async () => {
+    const { root, cfg, deps, calls, setNow } = setup();
+    Object.assign(cfg, { owner: 'o', project: 4, projectId: 'P', fields: {}, assignee: 'alice' });
+    fs.mkdirSync(path.join(root, 'tools/autopilot'), { recursive: true });
+    fs.writeFileSync(path.join(root, LT.TASKS_REPO_FILE), JSON.stringify({ tasks: [
+        { id: 'credential-expiry-check', title: '期限', builtin: 'credential-expiry', schedule: { type: 'once' } },
+    ] }));
+    let days = 10;
+    const io = [];
+    deps.collectCredentialExpiry = async () => ({ credentials: [
+        { id: 'bot-key', name: 'Bot の鍵', status: 'ok', source: 'rotated-at', expiresAt: '2026-12-20', daysLeft: days },
+    ] });
+    let open = true;
+    deps.io = {
+        botToken: async () => 'bot', readToken: async () => 'read',
+        createIssue: async (repo, issue) => { io.push(['create', issue.title, issue.labels, issue.assignees]); return 77; },
+        addIssue: async (...a) => { io.push(['addIssue', a[3]]); return 'ITEM'; },
+        applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
+        postIssueComment: async (repo, n, body) => { io.push(['comment', n, body.split('\n')[0]]); },
+        getIssueMeta: async () => ({ state: open ? 'OPEN' : 'CLOSED' }),
+    };
+    const state = {};
+    await LT.applyDueTasks(cfg, state, log, deps);
+    assert.ok(!calls.some((c) => c[0] === 'runPhase'));
+    assert.deepEqual(io, [
+        ['create', 'chore(security): Bot の鍵を取り替える（2026-12）', ['🙋 HITL'], ['alice']],
+        ['addIssue', 77],
+        ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
+    ]);
+    let st = LT.loadTaskState(root)['credential-expiry-check'];
+    assert.equal(st.lastOutcome, 'done');
+    assert.deepEqual(st.credentialAlert, { issue: 77, stage: 'notice' });
+    assert.match(st.lastSummary, /人間待ちの Issue を作った/);
+
+    // 同じ段ではもう書かない・7 日を切ったら 1 度だけコメント
+    const run = async () => { await LT.runTask(LT.loadTasks(root).tasks[0], 'forced', cfg, state, log, deps); };
+    io.length = 0;
+    await run();
+    assert.deepEqual(io, []);
+    days = 5;
+    await run();
+    await run();
+    assert.deepEqual(io, [['comment', 77, 'Bot の鍵の期限まで 7 日を切りました。']]);
+    st = LT.loadTaskState(root)['credential-expiry-check'];
+    assert.deepEqual(st.credentialAlert, { issue: 77, stage: 'week' });
+    // 閉じられたら作り直す
+    open = false;
+    io.length = 0;
+    setNow(cfg.now() + 1000);
+    await run();
+    assert.equal(io[0][0], 'create');
+});
