@@ -7,7 +7,13 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS } = require('./ruby-type-check');
+const { CHECKED_OPERATORS, isNilListItem } = require('./ruby-type-check');
+
+/**
+ * No input holds nil.
+ * @type {Set<string>}
+ */
+const NO_NILS = new Set();
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -988,7 +994,7 @@ class KoshienBlocks {
     }
 
     /**
-     * While the practice game runs, check "join" and "+ - * /" the way the
+     * While the practice game runs, check "join", "+ - * /" and "< >" the way the
      * real game runs them (as Ruby), and stop the AI where Ruby would stop.
      *
      * The operator primitives are wrapped here instead of changing the
@@ -1009,7 +1015,7 @@ class KoshienBlocks {
             const original = current._koshienOriginal || current;
             const checked = (args, util) => {
                 if (this._client.isPracticeRunning()) {
-                    const message = check(args);
+                    const message = check(args, this._rubyNils.get(args) || NO_NILS);
                     if (message) {
                         this._haltOnRubyError(message);
                     }
@@ -1019,6 +1025,7 @@ class KoshienBlocks {
             checked._koshienOriginal = original;
             primitives[opcode] = checked;
         });
+        this._installListItemTracking(primitives);
         // Blocks already run keep the function they looked up: forget it
         // (the sprites' scripts and the blocks clicked in the palette).
         const containers = (this.runtime.targets || []).map((target) => target.blocks);
@@ -1028,6 +1035,85 @@ class KoshienBlocks {
                 blocks.resetCache();
             }
         });
+    }
+
+    /**
+     * Mark the inputs that get an item past the end of a list.
+     *
+     * "item (n) of [list]" gives "" past the end, as an empty item does, but
+     * the real game gives nil (`list[n - 1]`), which stops at the next "join",
+     * "+ - * /" or "< >". While the practice game runs, the input of the block
+     * the item goes into is marked in this._rubyNils (keyed by that block's
+     * arguments), so its check can tell nil from "".
+     * @param {object} primitives - the runtime's block functions.
+     */
+    _installListItemTracking(primitives) {
+        // Inputs of a block (by its arguments object) holding nil in Ruby.
+        this._rubyNils = new WeakMap();
+        const current = primitives.data_itemoflist;
+        if (typeof current !== 'function') {
+            return;
+        }
+        const original = current._koshienOriginal || current;
+        const tracked = (args, util) => {
+            const value = original(args, util);
+            if (this._client.isPracticeRunning()) {
+                this._markListItem(args, util);
+            }
+            return value;
+        };
+        tracked._koshienOriginal = original;
+        primitives.data_itemoflist = tracked;
+    }
+
+    /**
+     * Mark (or unmark) the input that "item (n) of [list]" reports to.
+     * @param {object} args - the arguments of the data_itemoflist block.
+     * @param {object} util - the block utility.
+     */
+    _markListItem(args, util) {
+        const input = this._reportedInput(args, util);
+        if (!input || !util.target || !args.LIST) {
+            return;
+        }
+        const list = util.target.lookupOrCreateList(args.LIST.id, args.LIST.name);
+        const nil = isNilListItem(args.INDEX, list.value.length);
+        let nils = this._rubyNils.get(input.parentValues);
+        if (nil) {
+            if (!nils) {
+                nils = new Set();
+                this._rubyNils.set(input.parentValues, nils);
+            }
+            nils.add(input.key);
+        } else if (nils) {
+            nils.delete(input.key);
+        }
+    }
+
+    /**
+     * Find where a reporter's value goes: the arguments object of the parent
+     * block and the input's name, from the thread's execute cache (the same
+     * objects execute() fills). null when it cannot be found.
+     * @param {object} args - the arguments of the reporter.
+     * @param {object} util - the block utility.
+     * @returns {?{parentValues: object, key: string}} - the input.
+     */
+    _reportedInput(args, util) {
+        const thread = util && util.thread;
+        if (!thread || !thread.blockContainer || typeof thread.peekStack !== 'function') {
+            return null;
+        }
+        const cache = thread.blockContainer._cache && thread.blockContainer._cache._executeCached;
+        const cached = cache && cache[thread.peekStack()];
+        const ops = cached && cached._ops;
+        if (!Array.isArray(ops)) {
+            return null;
+        }
+        const op = ops.find((o) => o._argValues === args);
+        if (!op || !op._parentValues || !op._parentKey) {
+            return null;
+        }
+        return { parentValues: op._parentValues, key: op._parentKey };
     }
 
     /**
