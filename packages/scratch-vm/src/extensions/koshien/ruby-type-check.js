@@ -23,6 +23,11 @@
  * An item past the end of a list is "" in Scratch but nil in Ruby. The value
  * alone cannot tell it from an empty item, so the caller passes the names of
  * the inputs that got such an item ("nils", see isNilListItem).
+ *
+ * null is nil in Ruby: the real game gives nil for a position not seen yet
+ * (koshien.other_player / koshien.enemy and their x / y), and the practice
+ * game gives null. nil has no + - * /, and no String or number takes nil, so
+ * any join or arithmetic with nil stops (but nil.to_s is "").
  */
 
 /**
@@ -139,6 +144,65 @@ const isNilListItem = (index, length) => {
 };
 
 /**
+ * Describe nil for a message.
+ * @type {string}
+ */
+const NIL_DESCRIPTION = 'nil（まだ見ていない座標など、値の無いもの）';
+
+/**
+ * The advice for a stop caused by nil.
+ * @type {string}
+ */
+const NIL_ADVICE = 'まだ見ていないかを確かめてから使ってください';
+
+/**
+ * Tell which error Ruby raises for `left op right` when one side is nil.
+ * @param {string} op - '+', '-', '*' or '/'.
+ * @param {*} left - the left value (the receiver).
+ * @param {string} leftKind - the RubyKind of the left value.
+ * @returns {?string} - 'NoMethodError' / 'TypeError', or null when it is
+ *   either (Ruby stops anyway).
+ */
+const nilErrorOf = (op, left, leftKind) => {
+    if (left === null || typeof left === 'boolean') {
+        // nil, true and false have no + - * /.
+        return 'NoMethodError';
+    }
+    if (leftKind === RubyKind.NUMBER) {
+        // nil can't be coerced into Integer.
+        return 'TypeError';
+    }
+    if (leftKind === RubyKind.STRING) {
+        // String has + and * (no implicit conversion of nil), but no - or /.
+        return op === '+' || op === '*' ? 'TypeError' : 'NoMethodError';
+    }
+    return null;
+};
+
+/**
+ * Describe a value with its kind, nil included.
+ * @param {*} value - the value.
+ * @param {string} kind - its RubyKind.
+ * @returns {string} - the description.
+ */
+const describeAny = (value, kind) => {
+    if (value === null) {
+        return NIL_DESCRIPTION;
+    }
+    if (kind === RubyKind.UNKNOWN) {
+        return show(value);
+    }
+    return describe(value, kind);
+};
+
+/**
+ * Tell how Ruby stops, for a message.
+ * @param {?string} error - the error, or null when it is either.
+ * @returns {string} - e.g. "TypeError で止まります".
+ */
+const stopsWith = (error) => (error ? `${error} で止まります` : 'エラーで止まります');
+
+/**
  * Check "join (STRING1) (STRING2)", written `STRING1 + STRING2` in Ruby.
  * @param {object} args - the block's arguments.
  * @param {*} args.STRING1 - the left value.
@@ -163,6 +227,14 @@ const checkJoin = (args, nils = NO_NILS) => {
     }
     const lk = rubyKindOf(left, 'text');
     const rk = rubyKindOf(right, 'text');
+    if (left === null || right === null) {
+        // "3" and nil: "3" + nil and 3 + nil are both a TypeError.
+        const error = nilErrorOf('+', left, lk === RubyKind.UNKNOWN ? RubyKind.NUMBER : lk);
+        return (
+            `つなぐ: ${describeAny(left, lk)}に${describeAny(right, rk)}はつなげません` +
+            `（本番の Ruby では ${stopsWith(error)}）。${NIL_ADVICE}`
+        );
+    }
     const mixed =
         (lk === RubyKind.STRING && rk === RubyKind.NUMBER) || (lk === RubyKind.NUMBER && rk === RubyKind.STRING);
     if (mixed) {
@@ -216,6 +288,14 @@ const checkArithmetic = (op, args, nils = NO_NILS) => {
         }`;
     }
     const rk = rubyKindOf(right, 'number');
+    if (left === null || right === null) {
+        const { mark, verb } = ARITHMETIC[op];
+        const error = nilErrorOf(op, left, lk);
+        return (
+            `${mark}: ${describeAny(left, lk)}と${describeAny(right, rk)}は${verb}` +
+            `（本番の Ruby では ${stopsWith(error)}）。${NIL_ADVICE}`
+        );
+    }
     if (lk === RubyKind.UNKNOWN || rk === RubyKind.UNKNOWN) {
         return null;
     }

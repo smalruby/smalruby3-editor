@@ -89,7 +89,6 @@ test('checkJoin: what Ruby runs is not stopped', (t) => {
     // `x.to_s` is made into "join (x) ()" with a marker: never stop it.
     t.equal(checkJoin({ STRING1: 3, STRING2: '' }), null, 'x.to_s');
     t.equal(checkJoin({ STRING1: '', STRING2: 3 }), null, 'blank text');
-    t.equal(checkJoin({ STRING1: 'x:', STRING2: null }), null, 'nil is left to its own check');
     // A variable set to 3 is 3 in Ruby: `@x + koshien.player_x` is an addition.
     t.equal(checkJoin({ STRING1: '3', STRING2: 5 }), null, 'a variable holding "3"');
     t.end();
@@ -139,8 +138,71 @@ test('checkArithmetic: text * number repeats the text in Ruby (not stopped)', (t
 
 test('checkArithmetic: unknown values are never stopped', (t) => {
     t.equal(checkArithmetic('+', { NUM1: '', NUM2: 'abc' }), null);
-    t.equal(checkArithmetic('-', { NUM1: null, NUM2: 1 }), null);
     t.equal(checkArithmetic('/', { NUM1: 'abc', NUM2: true }), null);
+    t.end();
+});
+
+// --- nil: a position not seen yet (koshien.other_player / enemy and their x / y) ---
+
+test('checkJoin: text and nil stop (TypeError)', (t) => {
+    const message = checkJoin({ STRING1: '相手は ', STRING2: null });
+    t.ok(message, 'stopped');
+    t.match(message, /つなぐ/);
+    t.match(message, /"相手は "/);
+    t.match(message, /nil/);
+    t.match(message, /まだ見ていない/);
+    t.match(message, /TypeError/);
+    t.end();
+});
+
+test('checkJoin: a number or text that looks like a number and nil stop (TypeError)', (t) => {
+    t.match(checkJoin({ STRING1: 3, STRING2: null }), /TypeError/);
+    t.match(checkJoin({ STRING1: '3', STRING2: null }), /TypeError/);
+    t.end();
+});
+
+test('checkJoin: nil on the left stops (NoMethodError)', (t) => {
+    t.match(checkJoin({ STRING1: null, STRING2: ' です' }), /NoMethodError/);
+    t.match(checkJoin({ STRING1: null, STRING2: 3 }), /NoMethodError/);
+    t.match(checkJoin({ STRING1: null, STRING2: null }), /NoMethodError/);
+    t.match(checkJoin({ STRING1: true, STRING2: null }), /NoMethodError/);
+    t.end();
+});
+
+test('checkJoin: nil with a blank side is not stopped (nil.to_s is "")', (t) => {
+    t.equal(checkJoin({ STRING1: null, STRING2: '' }), null);
+    t.equal(checkJoin({ STRING1: '', STRING2: null }), null);
+    t.end();
+});
+
+test('checkArithmetic: nil on the left stops (NoMethodError)', (t) => {
+    t.match(checkArithmetic('+', { NUM1: null, NUM2: 1 }), /NoMethodError/);
+    t.match(checkArithmetic('-', { NUM1: null, NUM2: 1 }), /NoMethodError/);
+    t.match(checkArithmetic('*', { NUM1: null, NUM2: '2' }), /NoMethodError/);
+    t.match(checkArithmetic('/', { NUM1: null, NUM2: null }), /NoMethodError/);
+    t.match(checkArithmetic('+', { NUM1: null, NUM2: '' }), /nil/);
+    t.end();
+});
+
+test('checkArithmetic: a number with nil on the right stops (TypeError)', (t) => {
+    const message = checkArithmetic('+', { NUM1: 1, NUM2: null });
+    t.match(message, /＋/);
+    t.match(message, /nil/);
+    t.match(message, /まだ見ていない/);
+    t.match(message, /TypeError/);
+    t.match(checkArithmetic('-', { NUM1: '3', NUM2: null }), /TypeError/);
+    t.end();
+});
+
+test('checkArithmetic: text with nil on the right stops', (t) => {
+    t.match(checkArithmetic('+', { NUM1: 'abc', NUM2: null }), /TypeError/);
+    t.match(checkArithmetic('*', { NUM1: 'abc', NUM2: null }), /TypeError/);
+    t.match(checkArithmetic('-', { NUM1: 'abc', NUM2: null }), /NoMethodError/);
+    t.match(checkArithmetic('/', { NUM1: 'abc', NUM2: null }), /NoMethodError/);
+    t.match(checkArithmetic('+', { NUM1: true, NUM2: null }), /NoMethodError/);
+    // A blank number field is 0 (TypeError), a blank variable "" (TypeError or
+    // NoMethodError): Ruby stops either way.
+    t.ok(checkArithmetic('-', { NUM1: '', NUM2: null }), 'a blank value and nil');
     t.end();
 });
 
@@ -249,6 +311,39 @@ const joinTextAndPlayerX = (b, parent) => {
     return 'join';
 };
 
+// join ("相手は ") (other player's position): not seen yet at the start.
+const joinTextAndOtherPlayer = (b, parent) => {
+    b.createBlock(textShadow('shS1', '相手は ', 'join'));
+    b.createBlock(textShadow('shS2', '', 'join'));
+    b.createBlock({
+        id: 'op',
+        opcode: 'koshien_targetCoordinate',
+        inputs: {},
+        fields: {
+            TARGET: { name: 'TARGET', value: 'other_player' },
+            COORDINATE: { name: 'COORDINATE', value: 'position' },
+        },
+        next: null,
+        parent: 'join',
+        shadow: false,
+        topLevel: false,
+    });
+    b.createBlock({
+        id: 'join',
+        opcode: 'operator_join',
+        inputs: {
+            STRING1: { name: 'STRING1', block: 'shS1', shadow: 'shS1' },
+            STRING2: { name: 'STRING2', block: 'op', shadow: 'shS2' },
+        },
+        fields: {},
+        next: null,
+        parent,
+        shadow: false,
+        topLevel: false,
+    });
+    return 'join';
+};
+
 // ("5") + (1): a number field holding text that looks like a number.
 const addNumberFields = (b, parent) => {
     b.createBlock(numberShadow('shN1', '5', 'add'));
@@ -346,6 +441,25 @@ test('practice game: a number field holding "5" is a number (not stopped)', asyn
     const errors = journalOf(vm).filter((e) => e.kind === 'error');
     t.same(errors, [], 'no error');
     t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});
+
+test('practice game: join (text) (other player not seen yet) stops the AI', async (t) => {
+    const vm = await makeVm();
+    buildAiTarget(vm, joinTextAndOtherPlayer, { opcode: 'koshien_setMessage' });
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const journal = journalOf(vm);
+    const errors = journal.filter((e) => e.kind === 'error');
+    t.equal(errors.length, 1, 'one error in the journal');
+    t.match(errors[0].text, /nil/);
+    t.match(errors[0].text, /TypeError/);
+    t.notOk(
+        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        'the message "相手は null" was not sent',
+    );
     t.end();
 });
 

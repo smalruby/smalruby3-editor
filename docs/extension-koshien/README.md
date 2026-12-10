@@ -173,7 +173,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | `calcRoute` | `koshien.calc_route(src:, dst:, except_cells:, result:)` | - | 任意 2 点間の最短経路。except_cells のマスは壁扱い。マスの重み: 空間/アイテム=1、水=2、未探索=4、ゴール=3、壁は不通 |
 | `setItem` | `koshien.set_dynamite(pos)` / `koshien.set_bomb(pos)` | 1 | 設置予約（ターン終了時に反映）。基点はそのターンの移動予約先（なければ現在地）から 1 マス以内。**ダイナマイト**: 空間か水に設置可、ターン終了時に上下左右の壊せる壁を空間にする。**ばくだん**: 空間のみ、盤面に減点アイテム D(-40) として置かれ、踏んだ者（自分含む）が減点。各 2 個まで、無効な設置でも 1 個消費 |
 | `locateObjects` | `koshien.locate_objects(result:, cent:, sq_size:, objects:)` | - | 自分のマップの正方形範囲から指定の値（例 `"ABCD"`）のマスを探してリストに保存 |
-| `targetCoordinate` | `koshien.player` / `koshien.goal` / `koshien.other_player` / `koshien.enemy`（`_x`/`_y` 付きも） | - | 座標を返す。自分とゴールは常に分かる。相手は**最後にマップ取得の窓に入った時点**の位置（未確認なら空）。妨害キャラは最後にマップ取得した時点の位置 |
+| `targetCoordinate` | `koshien.player` / `koshien.goal` / `koshien.other_player` / `koshien.enemy`（`_x`/`_y` 付きも） | - | 座標を返す。自分とゴールは常に分かる。相手は**最後にマップ取得の窓に入った時点**の位置。妨害キャラは最後にマップ取得した時点の位置。まだ見ていないときは本番が `nil`、練習ゲームが `null` を返す（つなぐ・計算に使うと止まる。下の「本番と同じくエラーで止める書き方」） |
 | `turnOver` | `koshien.turn_over` | - | **ターンを終了する**。移動・設置が確定し、相手 AI と妨害キャラが動き、アイテム取得・採点が行われて次のターンへ。行動回数と移動権が回復する |
 | `position` / `positionOf` | `koshien.position(x, y)` / `koshien.position_of_x(pos)` 等 | - | `"x:y"` 文字列と数値の相互変換（ゲームには影響しない） |
 | `object` | `koshien.object("goal")` 等 | - | 名前→マップ値の変換（空間=0, 壁=1, 蔵=2, ゴール=3, 水たまり=4, 壊せる壁=5, お茶="a" など） |
@@ -203,6 +203,10 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | マップの値のアイテムの文字（`"a"` など）＋ − × ÷ (数) | `koshien.map("3:4") + 1` | `TypeError` / `NoMethodError` |
 | (文字) ＜ ＞ (数)、(数) ＜ ＞ (文字) 例: マップの値 ＜ 5 | `koshien.map("3:4") < 5` | `ArgumentError` |
 | リストの範囲の外の項目を ＋ − × ÷・つなぐ・＜ ＞ に使う 例: (リストの (3) 番目) ＋ 1（項目は 2 つ） | `@list[2] + 1`（`nil + 1`） | `NoMethodError` / `TypeError` / `ArgumentError` |
+| 「(文字や数) と (まだ見ていない座標) をつなぐ」例: `相手は ` と 相手の座標 | `"相手は " + koshien.other_player` | `TypeError` |
+| 「(まだ見ていない座標) と (何か) をつなぐ」 | `koshien.enemy + " です"` | `NoMethodError` |
+| (数) ＋ − × ÷ (まだ見ていない座標) | `1 + koshien.other_player_x` | `TypeError` |
+| (まだ見ていない座標) ＋ − × ÷ (何か) | `koshien.enemy_x - 1` | `NoMethodError` |
 
 型は、Ruby の生成が出す型にそろえる。**本番で止まらない書き方は止めない**:
 
@@ -215,7 +219,8 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 - ＝ は止めない（Ruby の `"a" == 5` はエラーではなく false）。
 - リストの範囲の外は、最後の項目より後ろの番号（と、空のリストの項目）だけを nil とみなす。(0) 番目以下は Ruby では項目（`list[0]` や `list[-1]`）になり、「最後」「どれか」も扱いが違うので止めない。範囲の中の空の項目（`""`）も止めない。「(リストの範囲の外) と () をつなぐ」は Ruby の `x.to_s` なので止めない。
 - リストの範囲の外の項目は、そのまま計算などに使ったときだけ止める。いったん変数に入れてから使ったときは、練習ゲームでは見分けられないので止めない。
-- 空の値・真偽値・まだ見ていない座標（`nil`）は、ここでは止めない。
+- 空の値・真偽値は、ここでは止めない。
+- まだ見ていない座標（相手の座標・妨害キャラクターの座標と、その x 座標・y 座標）は、練習ゲームでは `null`、本番の Ruby では `nil` になる。`nil` は文字にも数にもつなげず、計算もできないので、つなぐ・＋ − × ÷ に使うと止める。ただし、片側が空の「つなぐ」は止めない（`nil.to_s` は `""`）。本番でも練習ゲームでも止まらないようにするには、まだ見ていないかを確かめてから使う。
 - 止まったあとは、エラーを含んでいた命令（例:「メッセージを (x: と x 座標をつなぐ) にする」）も、あとから押した命令も、ゲームに送らない。停止ボタンを押しても盤面とログは残る。緑の旗で新しいゲームになる。ゲームに接続していないときの振る舞いは、ふつうの Scratch と同じ。
 
 仕組み: 拡張機能が読み込まれたときに、`operator_join` / `operator_add` / `operator_subtract` / `operator_multiply` / `operator_divide` / `operator_lt` / `operator_gt` の関数を包む（upstream の `scratch3_operators.js` は変えない）。包んだ関数は、練習ゲームに接続しているあいだだけ値の型を確かめる（`ruby-type-check.js`）。`data_itemoflist` も包み、範囲の外の項目を返したときは、その値を受け取るブロックの欄に印を付ける（スレッドの実行キャッシュから、値の行き先を探す）。印の付いた欄の空の値を nil として確かめる。値の行き先は upstream の `execute.js` の内部の形（`BlockCached` の `_ops`・`_parentValues`・`_parentKey`）から読む。upstream を取りこんでこの形が変わると、印を付けられなくなり、範囲の外の項目を止めなくなる（誤って止めることはない）。`koshien_ruby_type_check.js` の、実際の Runtime で動かすテストが落ちて気づける。
