@@ -76,6 +76,8 @@ describe('コースの一覧（#2794）', () => {
             'chihou-quiz-wo-tsukurou-ruby',
             // Ruby のコース R4（音楽・小学 5〜6 年・#3050）
             'rizumu-wo-tsukurou-ruby',
+            // Ruby のコース R5（学級活動・小学 5〜6 年・#3051）
+            'catch-game-wo-tsukurou-ruby',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
