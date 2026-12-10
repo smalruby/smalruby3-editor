@@ -403,6 +403,9 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 topicPr = { number: topicPr.number, mergeable: (f && f.mergeable) || null };
             }
             const plan = topicSyncPlan({ topicPr, syncPr });
+            // 読んでいるあいだに、もう 1 つの呼び出し（tick と競合の見張り・#3341）が取り込みを始めていたら触らない
+            // （二重に始めない・running の追跡を上書きしない）
+            if (state.topicSyncs[t.epic] && state.topicSyncs[t.epic].running) continue;
             const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null,
                 // 人間に渡したことは、取り込む PR を見ているあいだ残す（同じコメントを書き直さない・#3306）
                 ...(t.handedOff ? { handedOff: true, hitlCause: t.hitlCause || null } : {}) };
@@ -412,6 +415,11 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 if (syncPr && syncPr.state === 'MERGED') {
                     log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr} は ${t.topic} へマージ済み → 追跡をやめる`);
                     if (deps.refreshTopicPr) await deps.refreshTopicPr(t.epic, t.topic);
+                }
+                // 人間が取り込む PR をマージせずに閉じたら、競合の見張りがすぐ作り直さないよう失敗と同じく覚える
+                // （始め直すのはモニターのボタン・#3341）
+                if (syncPr && syncPr.state === 'CLOSED') {
+                    state.topicSyncFailed = { ...(state.topicSyncFailed || {}), [t.epic]: (cfg.now || Date.now)() };
                 }
             } else if (plan.action === 'wait') {
                 state.topicSyncs[t.epic] = { ...keep, polled: true };

@@ -526,3 +526,34 @@ test('resolveEpicTopicConflict: モニターのボタンで始めたら、失敗
     assert.equal(started.length, 1);
     assert.equal(state.topicSyncFailed[2806], undefined);
 });
+
+test('applyEpicTopicSync: tick と競合の見張りが同時に見ても、取り込みを二重に始めない（#3341）', async () => {
+    const state = { running: new Map(), topicSyncs: {
+        2438: { topic: TOPIC, base: 'develop', topicPr: { number: 2479, mergeable: 'UNKNOWN' }, syncPr: null, polled: true },
+    } };
+    const started = [];
+    const deps = {
+        token: 'b', readToken: 'r', hasCapacity: () => true,
+        startSync: (t) => started.push(t),
+        // 読んでいるあいだに、もう 1 つの呼び出しが進む
+        getPrMergeFacts: async (repo, pr) => { await new Promise((r) => setImmediate(r)); return { number: pr, mergeable: 'CONFLICTING' }; },
+    };
+    await Promise.all([em.applyEpicTopicSync([], cfg, state, quiet, deps), em.applyEpicTopicSync([], cfg, state, quiet, deps)]);
+    assert.equal(started.length, 1);
+    assert.equal(state.topicSyncs[2438].running, true);
+});
+
+test('applyEpicTopicSync: 人間が取り込む PR を閉じたら、競合の見張りはしばらく作り直さない（#3341）', async () => {
+    const state = { running: new Map(), topicSyncs: {
+        2438: { topic: TOPIC, base: 'develop', topicPr: { number: 2479, mergeable: 'CONFLICTING' }, syncPr: 2484 },
+    } };
+    const deps = { token: 'b', readToken: 'r', getPrMergeFacts: async (repo, pr) => ({ number: pr, state: 'CLOSED' }) };
+    assert.deepEqual((await em.applyEpicTopicSync([], cfg, state, quiet, deps)).map((d) => d.action), ['none']);
+    assert.deepEqual(state.topicSyncs, {});
+    assert.equal(state.topicSyncFailed[2438], cfg.now());
+    assert.deepEqual(ep.selectTopicConflictWatch([watchItem(2438)], { now: cfg.now(), failed: state.topicSyncFailed }), []);
+    // マージされたときは覚えない
+    const merged = { running: new Map(), topicSyncs: { 2438: { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 } } };
+    await em.applyEpicTopicSync([], cfg, merged, quiet, { ...deps, getPrMergeFacts: async (repo, pr) => ({ number: pr, state: 'MERGED' }) });
+    assert.equal(merged.topicSyncFailed, undefined);
+});

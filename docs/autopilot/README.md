@@ -556,14 +556,16 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 これだけでは見られず、develop が進んで競合しても取りこみが始まらない。そこで、ボードを取り直したあと
 （`refreshBoardAndProjectTrackers`）に `applyEpicTopicConflictWatch` が次を行う（一時停止中はしない）。
 
-- 10 分ごと（`shouldWatchTopicConflicts`）に、develop 宛ての open な PR の一覧を 1 回だけ読む（`listOpenTopicPrs`）。
+- ボードを取り直したとき（`POST /refresh`・モニターを見ているあいだの定期の追従・見ていなければ 30 分ごとのアップキープ。
+  残量が少なく低い優先の処理を止めているときはしない）に、最短 10 分の間をあけて（`shouldWatchTopicConflicts`）、
+  develop 宛ての open な PR の一覧を 1 回だけ読む（`listOpenTopicPrs`）。
 - 見る EPIC（`selectTopicConflictWatch`）ごとに、その一覧から topic → develop の PR を選ぶ（`topicPrForEpic`）。
   選ぶ順は、daemon の目印（`<!-- autopilot-epic-pr epic=N -->`）→ 子の `autopilot-base:` から分かる topic →
   本文の `Refs #N` → ブランチ名の末尾の `-N`。リリース確認で待つ EPIC は子が閉じていてボードに載らないので、PR の側から探す。
 - `CONFLICTING` なら、取り込む PR（`<topic>-sync-develop`）がもうあるかを 1 回だけ読み、取り込みの対象にする
   （`topicConflictSyncTarget`）。あとは下の 1.〜6. と同じ。
-- 追跡中の EPIC は見ない。取り込みに失敗した EPIC は、失敗から 1 日は自動では始め直さない（`state.topicSyncFailed`。
-  同じ worker とコメントを繰り返さない）。モニターの「コンフリクトを解消してもらう」で始め直せば、失敗の覚えは消える。
+- 追跡中の EPIC は見ない。取り込みに失敗した EPIC と、人間が取り込む PR をマージせずに閉じた EPIC は、そこから 1 日は
+  自動では始め直さない（`state.topicSyncFailed`。同じ worker とコメントを繰り返さない・閉じた PR をすぐ作り直さない）。モニターの「コンフリクトを解消してもらう」で始め直せば、失敗の覚えは消える。
 
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
