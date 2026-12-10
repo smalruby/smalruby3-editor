@@ -252,6 +252,26 @@ describe('the rewriting challenges change only numbers to change the shape', () 
         expect(evaluate('ruby2-l3-edit-star', { edited: true, after: [pentagon] })).toBe(false);
         expect(evaluate('ruby2-l3-edit-star', { after: [star] })).toBe(false);
     });
+
+    test('3-3 makes the star big so that the cat does not hide it', () => {
+        // ネコ（およそ 96 × 101）が中央にいるので、辺が 60 の星はほとんどネコの下に隠れる
+        const c = challenge('ruby2-l3-edit-star');
+        const read = challenge('ruby2-l3-read').code;
+        expect(c.code).toMatch(/move\(150\)/);
+        expect(c.code).toMatch(/turn_left\(720 \/ \$n\)/);
+        expect(c.steps.map((s) => s.focus)).toEqual([
+            { kind: HINT_FOCUS.RUBY_LINE, line: lineOf(read, '$n = 6') },
+            { kind: HINT_FOCUS.RUBY_LINE, line: lineOf(read, 'turn_left(360 / $n)') },
+            { kind: HINT_FOCUS.RUBY_LINE, line: lineOf(read, 'move(60)') },
+            null,
+        ]);
+        expect(c.steps[3].target).toBe(HINT_TARGETS.GREEN_FLAG);
+        // 判定は辺の長さによらない（辺が 150 でも 60 のままでも、星ならできた）
+        [150, 60].forEach((steps) => {
+            const star = polygon(5, steps, 144, { before: [['data_setvariableto', { VALUE: 5 }]] });
+            expect(evaluate('ruby2-l3-edit-star', { edited: true, after: [star] })).toBe(true);
+        });
+    });
 });
 
 describe('the writing challenges write a polygon from a blank Ruby tab (advanced)', () => {

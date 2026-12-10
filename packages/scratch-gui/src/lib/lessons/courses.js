@@ -6592,10 +6592,11 @@ const ruby2Lesson2 = defineLesson({
 });
 
 // レッスン 3「変数で形を変えよう」: 角の数を変数 `$n`（すべてのスプライト用）にし、`$n.times` と `360 / $n` で使う。
-// `$n = 6` の 1 か所を変えるだけで、どの正多角形もかける。星は 720 / $n（2 周して 5 つのとがり）
+// `$n = 6` の 1 か所を変えるだけで、どの正多角形もかける。星は 720 / $n（2 周して 5 つのとがり）。
+// 星は辺を 150 にする（辺が 60 だと、中央のネコ（およそ 96 × 101）の下にほとんど隠れて、かけたことが見えない）
 const R2_L3_CODE = r2Variable(6, 60);
 const R2_L3_WRITE = r2Variable(5, 60);
-const R2_L3_STAR = r2Variable(5, 60, '720 / $n');
+const R2_L3_STAR = r2Variable(5, 150, '720 / $n');
 const ruby2Lesson3 = defineLesson({
     id: 'ruby2-l3',
     challenges: [
@@ -6645,7 +6646,8 @@ const ruby2Lesson3 = defineLesson({
             ],
             code: r2Variable(8, 60),
         },
-        // 3-3 星をかこう: `$n = 5` にして、360 を 720 に（2 周して、とがりが 5 つの星・144 度）
+        // 3-3 星をかこう: `$n = 5` にして、360 を 720 に（2 周して、とがりが 5 つの星・144 度）。
+        // ネコに隠れないよう、move(60) を move(150) にして大きくする（判定は辺の長さによらない）
         {
             id: 'ruby2-l3-edit-star',
             card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
@@ -6654,6 +6656,7 @@ const ruby2Lesson3 = defineLesson({
             steps: withTitles('ruby2-l3-edit-star', [
                 { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(4), blocks: R2_L3_STAR, ruby: R2_L3_STAR },
                 { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(7) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6) },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('ruby2-l3-edit-star', 2),
