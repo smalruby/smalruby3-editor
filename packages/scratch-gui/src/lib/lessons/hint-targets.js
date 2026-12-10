@@ -58,6 +58,9 @@ export const HINT_SIDES = Object.freeze({
 const BLOCKS = '[class*="blocks_blocks_"]';
 // スクリプトエリアに置いてあるスクリプト（いちばん上のブロックの組）
 const CODE_SCRIPTS = `${BLOCKS} .blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyBlock`;
+// ルビータブの命令一覧（components/command-list/）とツールバーの「命令一覧」のスイッチ。ルビータブを指す吹き出しは
+// これにかぶせない。命令一覧の命令を押させるページで、吹き出しが一覧やスイッチを隠して押せなかった（R1 の 0-4・#3351）
+const RUBY_COMMAND_LIST_PARTS = ['[data-testid="command-list"]', '[data-testid="ruby-toolbar-command-list"]'];
 
 // DOM の探し方。selectors は候補（最初に見えたもの。`union` なら見えたもの全部を合わせた矩形）。
 // Smalruby の部品（サイドレール・拡張機能のボタン）は data-testid で探す。upstream の部品は
@@ -168,11 +171,13 @@ const TARGET_SPECS = {
         // エディタは広いので、吹き出しはエディタの中に置く（ステージにかぶせない）
         sides: [HINT_SIDES.INSIDE],
         ring: true,
+        avoid: RUBY_COMMAND_LIST_PARTS,
     },
     [HINT_TARGETS.RUBY_TOOLBAR]: {
         selectors: ['[data-testid="ruby-toolbar"]'],
         sides: [HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
         ring: true,
+        avoid: RUBY_COMMAND_LIST_PARTS,
     },
     [HINT_TARGETS.KEYBOARD]: { selectors: [], sides: [] },
 };

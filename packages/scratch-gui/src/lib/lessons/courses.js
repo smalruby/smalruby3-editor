@@ -5816,11 +5816,9 @@ const rubyLesson0 = defineLesson({
                 motion: ['motion_movesteps', 'motion_turnright'],
             },
             steps: withTitles('ruby1-l0-command-list', [
-                {
-                    target: HINT_TARGETS.RUBY_TOOLBAR,
-                    focus: { kind: HINT_FOCUS.RUBY_COMMAND_LIST },
-                    advanceOn: { focusClicked: true },
-                },
+                // 一覧ははじめから開いている（ブラウザが覚えた開閉）。スイッチを押すと閉じてしまうので、押させずに
+                // 一覧が出ていることを見せ、「次へ」で進む（出ていないときだけ押す・#3351）
+                { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_COMMAND_LIST } },
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
                     focus: r1RubyLine(R1_MOVE_LINE),
