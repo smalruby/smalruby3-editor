@@ -160,6 +160,21 @@ describe('minimizedHintPosition', () => {
             [...toolbar, close, search].forEach((c) => expect(apart(position, c)).toBe(true));
         });
 
+        test('does not move onto the stage column right of the list', () => {
+            const stage = { left: 500, top: 40, right: 844, bottom: 390 };
+            const position = minimizedHintPosition({
+                bar: spBar,
+                hintButton: button,
+                stage,
+                chip: wide,
+                viewport: sp,
+                obstacles: [...toolbar, close, search],
+                panels: [panel],
+            });
+            expect(position.left + wide.width).toBeLessThanOrEqual(stage.left);
+            [...toolbar, close, search].forEach((c) => expect(apart(position, c)).toBe(true));
+        });
+
         test('a panel that the tag does not cover does not move it (PC)', () => {
             const side = { left: 0, top: 130, right: 280, bottom: 600 };
             expect(minimizedHintPosition({ bar, hintButton, stage: null, chip, viewport, panels: [side] })).toEqual({

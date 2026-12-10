@@ -33,8 +33,8 @@ export const shortHintHeading = (text, max = MINIMIZED_HEADING_MAX) => {
  * 札がツールバーのボタン・スイッチ（`obstacles`）を覆うときは、そのすぐ下へ下げる。SP の横向きでは課題バーの
  * すぐ下にルビータブのツールバーがあり、札がヒントの指す「命令一覧」のスイッチを覆って押せなかった（#3376）。
  * 下げた札がパネル（`panels`。開いている命令一覧）にかかるときは、パネルの右（エディタの上の端）へ横にずらす。
- * 下へ下げるだけでは、命令一覧の「◀」の次に検索の欄にかかった（#3384）。右に入らないときは下げたまま
- * （パネルの中の押す部品は `obstacles` に入れておく）。画面の外には出さない。
+ * 下へ下げるだけでは、命令一覧の「◀」の次に検索の欄にかかった（#3384）。右に入らないとき・ずらすと
+ * ステージの列にかかるときは下げたまま（パネルの中の押す部品は `obstacles` に入れておく）。画面の外には出さない。
  * @param {object} args - 引数。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.bar - 課題バーの矩形（無ければ null）。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.hintButton - バーの「ヒント」ボタンの矩形。
@@ -88,29 +88,29 @@ export const minimizedHintPosition = ({
         left = palette.right + gap;
     }
     // 覆うボタンがあれば、その下へ下げる（下げた先で別のボタンを覆えば、また下げる。ボタンの数で止まる）
-    const coveredBottom = (chipTop) =>
+    const coveredBottom = (chipLeft, chipTop) =>
         obstacles
             .filter(
                 (o) =>
                     o &&
                     o.right - o.left > 0 &&
                     o.bottom - o.top > 0 &&
-                    o.left < left + chip.width &&
-                    o.right > left &&
+                    o.left < chipLeft + chip.width &&
+                    o.right > chipLeft &&
                     o.top < chipTop + chip.height &&
                     o.bottom > chipTop,
             )
             .reduce((bottom, o) => Math.max(bottom, o.bottom), -Infinity);
-    const pushDown = (from) => {
+    const pushDown = (chipLeft, from) => {
         let next = from;
         for (let i = 0; i <= obstacles.length; i++) {
-            const bottom = coveredBottom(next);
+            const bottom = coveredBottom(chipLeft, next);
             if (bottom === -Infinity) break;
             next = bottom + gap;
         }
         return next;
     };
-    let chipTop = pushDown(top);
+    let chipTop = pushDown(left, top);
     // 札がかかるパネルがあれば、その右へずらす（右に入るときだけ）。ずらした先でも覆うボタンが無いかを見直す
     const coveredPanel = panels.find(
         (p) =>
@@ -123,8 +123,20 @@ export const minimizedHintPosition = ({
             p.bottom > chipTop,
     );
     if (coveredPanel && coveredPanel.right + gap + chip.width <= viewport.width - margin) {
-        left = coveredPanel.right + gap;
-        chipTop = pushDown(top);
+        const shiftedLeft = coveredPanel.right + gap;
+        const shiftedTop = pushDown(shiftedLeft, top);
+        // ずらした先がステージの列にかかるなら、ずらさない（ステージの操作をじゃましない）
+        const hitsStage =
+            stage &&
+            stage.right - stage.left > 0 &&
+            stage.left < shiftedLeft + chip.width &&
+            stage.right > shiftedLeft &&
+            stage.top < shiftedTop + chip.height &&
+            stage.bottom > shiftedTop;
+        if (!hitsStage) {
+            left = shiftedLeft;
+            chipTop = shiftedTop;
+        }
     }
     const maxTop = viewport.height - margin - chip.height;
     return { left, top: Math.max(0, Math.min(chipTop, maxTop)) };
