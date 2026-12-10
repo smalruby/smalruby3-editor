@@ -159,20 +159,23 @@
     letter-spacing: 0.06em;
 }
 
-/* 見出しの左の色の四角（ジャンルの色）。色の無いカテゴリでは出さない */
+/*
+    見出しの左の色の丸（ジャンルの色）。色の無いカテゴリでは出さない。上のジャンルの帯（`.category-nav-dot`）の
+    丸と形をそろえる（同じジャンルが同じ印で見えるように）
+*/
 .category-swatch {
     display: none;
     flex-shrink: 0;
     width: 0.75rem;
     height: 0.75rem;
-    border-radius: 3px;
+    border-radius: 50%;
     background-color: var(--genre-color);
 }
 
 /*
     ジャンルの色（#3286・同意したモックアップの「B: ジャンル全体に薄い地」・濃さ 12%）。ジャンルのまとまり全体に
     ジャンルの色を 12% 混ぜた地を敷き、見出しの文字と下の線もジャンルの色に寄せる。color-mix が無いブラウザでは
-    地はそのまま（見出しの四角でジャンルが分かる）。間は 2rem のまま
+    地はそのまま（見出しの丸でジャンルが分かる）。間は 2rem のまま
 */
 .category-genre {
     padding: 0.5rem 0.75rem 0.25rem;
