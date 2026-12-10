@@ -168,14 +168,19 @@ async function ghWithReadFallback(args, token, deps) {
  * gh を走らせる。すべての呼び出しを tmp/autopilot-api-ledger.jsonl に 1 行ずつ記録する（#2697）。
  * `caller` は記録の呼び出し元の名前（関数の名前）。新しい呼び出しを足すときは必ず付ける
  * （`.claude/rules/autopilot/github-api.md`）。上限に当たって Bot へ切りかえた呼び出しは `fallback` を付けて記録する（#2690）。
+ * `exactToken` を立てると、渡したトークンだけで流す（上限で Bot へ切りかえない）。
  * @param {string[]} args
- * @param {{token?:string, caller?:string}} [opts]
+ * @param {{token?:string, caller?:string, exactToken?:boolean}} [opts]
  * @returns {Promise<string>} stdout
  */
-async function gh(args, { token, caller } = {}) {
+async function gh(args, { token, caller, exactToken = false } = {}) {
+    const run = (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
+        { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) });
+    // 渡したトークンそのものの事実（期限の頭など）を読む呼び出しは、Bot へ切りかえない（#3355）。
+    // 切りかえると、読み取りのトークンの「使い切り」のあいだに Bot のトークンの頭を読んでしまう。
+    if (exactToken && token) return run(args, token, false);
     return ghWithReadFallback(args, token, {
-        run: (a, t, fallback) => apiLedgerIo.runInstrumentedGh(a, { token: t, tokenKind: tokenKindOf(t), caller, fallback },
-            { exec: execFileP, file: apiLedgerIo.ledgerPath(REPO_ROOT) }),
+        run,
         botToken,
         readTokenValue: () => knownReadToken,
         getExhaustion: () => readExhaustion,
@@ -864,6 +869,46 @@ async function applyCommentPlans(repo, number, planFn, token, deps = {}) {
 }
 
 /**
+ * Issue を作って番号を返す（Bot で書く・#3355）。daemon が人間待ちの Issue を出すときに使う。
+ * @param {string} repo `owner/name`
+ * @param {{title: string, body: string, labels?: string[], assignees?: string[]}} issue
+ * @param {string} token Bot のトークン
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<number>}
+ */
+async function createIssue(repo, issue, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const args = ['api', '--method', 'POST', `repos/${repo}/issues`, '-f', `title=${issue.title}`, '-f', `body=${issue.body}`];
+    for (const l of issue.labels || []) args.push('-f', `labels[]=${l}`);
+    for (const a of issue.assignees || []) args.push('-f', `assignees[]=${a}`);
+    const out = await ghFn(args, { token, caller: 'createIssue' });
+    return JSON.parse(out).number;
+}
+
+/**
+ * 開いた Issue のうち、ラベルと担当で絞ったものの番号・本文の 1 行目・書いた人を返す（読み取り・#3355）。
+ * daemon の記録が無いときに、前に作った人間待ちの Issue を探して二重に作らないために使う。
+ * PR は除く。本文は 1 行目（目印）だけを残す。
+ * @param {string} repo `owner/name`
+ * @param {{label: string, assignee?: string}} q
+ * @param {string} token
+ * @param {{gh?: Function}} [deps]
+ * @returns {Promise<{number: number, firstLine: string, user: object}[]>}
+ */
+async function listOpenIssuesByLabel(repo, q, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const params = ['state=open', `labels=${encodeURIComponent(q.label)}`, 'per_page=100'];
+    if (q.assignee) params.push(`assignee=${encodeURIComponent(q.assignee)}`);
+    const out = await ghFn(
+        ['api', `repos/${repo}/issues?${params.join('&')}`,
+            '--jq', '.[] | select(.pull_request | not) | {number, firstLine: ((.body // "") | split("\\n")[0]), '
+                + 'user: {login: .user.login, type: .user.type, id: .user.id}} | tojson'],
+        { token, caller: 'listOpenIssuesByLabel' },
+    );
+    return String(out || '').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+}
+
+/**
  * Issue にプレーンなコメントを投稿する（bot 名義）。
  * daemon が run 失敗で Blocked にするとき「何が起きたか・人間は何をすべきか」を残すのに使う
  * （#816。コメント無しで 🙋 だけ付くと人間が状況を把握できない）。
@@ -1393,8 +1438,36 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
     return Array.isArray(arr) && arr[0] && arr[0].number ? arr[0].number : null;
 }
 
+/**
+ * head → base の open な PR を 1 件だけ読む（`gh pr list`・1 回）。リリース確認で待つ EPIC の topic → develop の PR の
+ * 競合の見張りと、develop を取りこむ PR がもうあるかの確かめに使う（#3341）。無ければ null。
+ * @returns {Promise<{number:number, mergeable:(string|null)}|null>}
+ */
+async function findOpenPr(repo, head, base, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = await ghFn(['pr', 'list', '--repo', repo, '--head', head, '--base', base, '--state', 'open',
+        '--json', 'number,mergeable', '--limit', '1'], { token, caller: 'findOpenPr' });
+    const arr = JSON.parse(out || '[]');
+    const p = Array.isArray(arr) ? arr[0] : null;
+    return p && p.number ? { number: p.number, mergeable: p.mergeable || null } : null;
+}
+
+/**
+ * base 宛ての open な PR の一覧（`gh pr list`・1 回）。EPIC の topic → develop の PR の競合の見張りに使う（#3341）。
+ * どれが EPIC の PR かは epic-pr.js の topicPrForEpic が決める（本文の目印・`Refs #N` を見るので本文も取る）。
+ * @returns {Promise<Array<{number:number, headRefName:string, mergeable:(string|null), body:string}>>}
+ */
+async function listOpenTopicPrs(repo, base, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = await ghFn(['pr', 'list', '--repo', repo, '--base', base, '--state', 'open',
+        '--json', 'number,headRefName,mergeable,body', '--limit', '100'], { token, caller: 'listOpenTopicPrs' });
+    const arr = JSON.parse(out || '[]');
+    return (Array.isArray(arr) ? arr : []).filter((p) => p && p.number && String(p.headRefName || '').startsWith('topic/'))
+        .map((p) => ({ number: p.number, headRefName: p.headRefName, mergeable: p.mergeable || null, body: String(p.body || '') }));
+}
+
 module.exports = {
-    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr,
+    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
@@ -1407,7 +1480,7 @@ module.exports = {
     getIssueAuthorship,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

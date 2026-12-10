@@ -31,6 +31,15 @@ describe('PrismErrorTranslator', () => {
         });
     });
 
+    describe('missingEndAt', () => {
+        test('fills the line and the keyword without i18n', () => {
+            expect(translator.missingEndAt(2, 'if')).toBe(
+                'The `if` on line 2 has no `end`.' +
+                    '\nAfter the commands in it, write `end` with the same space on the left as the `if` line.',
+            );
+        });
+    });
+
     describe('missing end keyword', () => {
         test('missing end for def', () => {
             const result = translator.translate('expected an `end` to close the `def` statement');

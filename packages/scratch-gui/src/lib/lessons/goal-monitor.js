@@ -6,6 +6,8 @@
 //   - 答え:           runtime の 'ANSWER' イベント（「聞いて待つ」に入力したとき）
 //   - 基板の命令・センサーの読み: Studuino の拡張機能の 'STUDUINO_COMMAND_LOG' イベント（実機でも練習用の基板でも
 //                     同じ記録）。'STUDUINO_COMMAND_LOG_CLEAR'（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す
+//   - ルビータブの書きかえ: エディタが、書きかえた Ruby をブロックに変えたときに runtime へ出す
+//                     RUBY_EDIT_APPLIED_EVENT（emitRubyEditApplied・#3042）
 //   - 練習ゲーム:     甲子園の拡張機能の 'KOSHIEN_MOCK_STATE' イベント（練習ゲームの状態）。見張りを始めたあとに
 //                     始まったゲームの状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
@@ -18,6 +20,7 @@ import {
     recordAnswer,
     recordBoardEntry,
     recordExecution,
+    recordRubyEdit,
     recordSay,
     startRun,
 } from './goal';
@@ -26,6 +29,18 @@ import { hookOpcodeExecution, resetExecuteCaches } from './vm-execution-hook';
 // scratch-vm の scratch3_smalrubot_s1/command-log.js のイベント名（#2193）
 export const STUDUINO_COMMAND_LOG_EVENT = 'STUDUINO_COMMAND_LOG';
 export const STUDUINO_COMMAND_LOG_CLEAR_EVENT = 'STUDUINO_COMMAND_LOG_CLEAR';
+
+// ルビータブで書きかえた Ruby をブロックに変えた（エディタが出す。scratch-vm は出さない・#3042）
+export const RUBY_EDIT_APPLIED_EVENT = 'SMALRUBY_RUBY_EDIT_APPLIED';
+
+/**
+ * ルビータブで書きかえた Ruby をブロックに変えたことを runtime に知らせる（goal の `rubyEdited` が見る）。
+ * 旗・タブの切りかえ・ルビータブの実行など、書きかえた Ruby を変えたところから呼ぶ。日本語のプログラムでは呼ばない。
+ * @param {object} vm - VM。
+ */
+export const emitRubyEditApplied = (vm) => {
+    if (vm && vm.runtime && typeof vm.runtime.emit === 'function') vm.runtime.emit(RUBY_EDIT_APPLIED_EVENT);
+};
 
 // scratch-vm の extensions/koshien/index.js のイベント名（練習ゲームの状態が変わるたびに出る）
 export const KOSHIEN_MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
@@ -321,6 +336,11 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         clearBoardSensors(facts);
     };
 
+    const onRubyEdit = () => {
+        recordRubyEdit(facts);
+        dirty = true;
+    };
+
     const onKoshienState = (state) => {
         if (!state || !state.game) {
             koshienFresh = true;
@@ -342,6 +362,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         ['ANSWER', onAnswer],
         [STUDUINO_COMMAND_LOG_EVENT, onBoardEntry],
         [STUDUINO_COMMAND_LOG_CLEAR_EVENT, onBoardClear],
+        [RUBY_EDIT_APPLIED_EVENT, onRubyEdit],
         [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
         ['PROJECT_CHANGED', markDirty],
         ['EXTENSION_ADDED', markDirty],

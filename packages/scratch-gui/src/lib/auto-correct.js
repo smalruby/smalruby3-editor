@@ -35,6 +35,14 @@ const EXTRA_SYMBOL_MAP = {
     '\u2212': '-', // − minus sign
 };
 
+// The Japanese comma and period, typed with an IME in place of `,` and `.`
+// (`go_to([10、 20])`, `x。to_s`). Only in Ruby: in the Japanese tab they are
+// its punctuation (`ずつ増やしながら、繰り返す:`).
+const JAPANESE_PUNCTUATION_MAP = {
+    '\u3001': ',', // 、 ideographic comma
+    '\u3002': '.', // 。 ideographic full stop
+};
+
 // The remainder operator as the Japanese tab writes it.
 const JAPANESE_REMAINDER = '\uFF05';
 
@@ -62,6 +70,7 @@ const buildPattern = (settings) => {
         parts.push('\u201C\u201D'); // "" smart double quotes
         parts.push('\u2018\u2019'); // '' smart single quotes
         parts.push('\u2212'); // − minus sign
+        parts.push('\u3001\u3002'); // 、。 Japanese comma and period
     }
     if (settings.fullwidthSpace) {
         parts.push('\u3000'); // ideographic space
@@ -113,6 +122,11 @@ const replaceChar = (ch, settings) => {
         return EXTRA_SYMBOL_MAP[ch];
     }
 
+    // The Japanese comma and period
+    if (settings.fullwidthSymbols && JAPANESE_PUNCTUATION_MAP[ch]) {
+        return JAPANESE_PUNCTUATION_MAP[ch];
+    }
+
     return ch;
 };
 
@@ -159,6 +173,180 @@ const findInterpolationEnd = (code, index) => {
     return code.length;
 };
 
+// The characters `replaceChar` makes half-width, all of them one UTF-16 unit
+// long like what they become: `normalize` keeps the indexes of the source.
+const NORMALIZE_PATTERN = /[\uFF01-\uFF5E\u3000\u201C\u201D\u2018\u2019\u2212\u3001\u3002]/g;
+
+/**
+ * The source with every full-width character made half-width, one character
+ * for one, so a here document or a percent literal written in full-width
+ * (`＜＜～ＥＯＳ`, `％ｗ［`) is read as it will be written after the correction.
+ * @param {string} code - The source code.
+ * @returns {string} The half-width source, as long as `code`.
+ */
+const normalize = (code) => code.replace(NORMALIZE_PATTERN, (ch) => replaceChar(ch, defaultSettings));
+
+// `<<~EOS`, `<<-EOS`, `<<EOS`, and the same with the name in quotes (`<<~'EOS'`).
+const HEREDOC_OPENER = /<<([~-]?)(?:([A-Za-z_]\w*)|(['"`])([A-Za-z_]\w*)\3)/y;
+
+// The brackets that open a percent literal, and the marks that open and close one.
+const PERCENT_BRACKETS = { '(': ')', '[': ']', '{': '}', '<': '>' };
+const PERCENT_MARKS = '|!/';
+
+/**
+ * Push the region `[start, end]` of a text, split at each `#{…}` in it when
+ * it interpolates, so the code between `#{` and `}` can be made half-width.
+ * @param {Array<[number, number]>} regions - The string regions to push to.
+ * @param {string} code - The source code.
+ * @param {number} start - The index just before the text (its opening mark).
+ * @param {number} end - The index just after the text (its closing mark).
+ * @param {boolean} interpolates - Whether a `#{…}` in it is code.
+ */
+const pushTextRegions = (regions, code, start, end, interpolates) => {
+    let from = start;
+    if (interpolates) {
+        for (let j = start + 1; j < end; j++) {
+            if (code[j] === '\\') {
+                j++;
+            } else if (isInterpolationStart(code, j)) {
+                regions.push([from, j]);
+                from = Math.min(findInterpolationEnd(code, j + 2), end);
+                j = from;
+            }
+        }
+    }
+    regions.push([from, end]);
+};
+
+/**
+ * Read a here document opened at `index` (`<<~EOS`). A `<<` with a space
+ * after it (`a << b`, `class << self`) is not one, nor a bare `<<` with a
+ * lower-case name (`a<<b`).
+ * @param {string} norm - The half-width source (see `normalize`).
+ * @param {number} index - The index of the first `<`.
+ * @returns {{end: number, name: string, indented: boolean, interpolates: boolean, bare: boolean}|null}
+ *     The index just after the opener and how its body is read, or null.
+ */
+const readHeredocOpener = (norm, index) => {
+    HEREDOC_OPENER.lastIndex = index;
+    const match = HEREDOC_OPENER.exec(norm);
+    if (!match) return null;
+    const bare = match[1] === '';
+    const name = match[2] || match[4];
+    if (bare && !match[3] && !/^[A-Z_]/.test(name)) return null;
+    return {
+        end: HEREDOC_OPENER.lastIndex,
+        name,
+        indented: !bare,
+        interpolates: match[3] !== "'",
+        bare,
+    };
+};
+
+/**
+ * Push the bodies of the here documents opened on the line that ends at
+ * `newline`, one after another (`say(<<~A, <<~B)`). A body is a string from
+ * the line after its opener to its terminator, which is made half-width.
+ * While the terminator of a `<<~` or `<<-` is not written yet, its body goes
+ * on to the end of the source, so the lines being typed stay as they are;
+ * a bare `<<` with no terminator is not taken as a here document.
+ * @param {Array<[number, number]>} regions - The string regions to push to.
+ * @param {string} code - The source code.
+ * @param {string} norm - The half-width source (see `normalize`).
+ * @param {number} newline - The index of the `\n` that ends the opener's line.
+ * @param {Array<object>} heredocs - The openers read on that line.
+ * @returns {number} The index to read on from.
+ */
+const pushHeredocBodies = (regions, code, norm, newline, heredocs) => {
+    let before = newline;
+    for (const heredoc of heredocs) {
+        let terminator = -1;
+        let lineStart = before + 1;
+        while (lineStart <= norm.length) {
+            let lineEnd = norm.indexOf('\n', lineStart);
+            if (lineEnd === -1) lineEnd = norm.length;
+            const line = norm.slice(lineStart, lineEnd).replace(/\s+$/, '');
+            if ((heredoc.indented ? line.trimStart() : line) === heredoc.name) {
+                terminator = lineStart;
+                break;
+            }
+            lineStart = lineEnd + 1;
+        }
+        if (terminator === -1) {
+            if (heredoc.bare) continue;
+            pushTextRegions(regions, code, before, code.length, heredoc.interpolates);
+            return code.length;
+        }
+        pushTextRegions(regions, code, before, terminator, heredoc.interpolates);
+        before = norm.indexOf('\n', terminator);
+        if (before === -1) return code.length;
+    }
+    return before;
+};
+
+/**
+ * Whether a quote or a comment mark (a `#` that does not start `#{`) is at
+ * `index` of the half-width source.
+ * @param {string} norm - The half-width source (see `normalize`).
+ * @param {number} index - The character index.
+ * @returns {boolean} True for `"`, `'`, `` ` `` and a `#` of a comment.
+ */
+const isLineMark = (norm, index) =>
+    norm[index] === '"' ||
+    norm[index] === "'" ||
+    norm[index] === '`' ||
+    (norm[index] === '#' && norm[index + 1] !== '{');
+
+/**
+ * Read a percent literal opened at `index` (`%w[…]`, `%q(…)`, `%Q{…}`,
+ * `%W<…>`, `%q|…|`). Brackets of its kind nest in it, and it goes on to the
+ * next lines until it is closed; if it is not closed, it ends with its line.
+ * It is not closed either when a quote or a comment mark comes on a line
+ * below before its closing mark: while `％ｑ（` is being typed, the `)` of
+ * `# 1) まず、` is in a comment.
+ * A `%` after a name, a number or a closing bracket is the remainder.
+ * `%i[…]` is not read: what is in it are names, made half-width as `:ａ` is.
+ *
+ * When its opening bracket is half-width, only half-width brackets and `\`
+ * are its marks: a full-width `）` in `%q(笑）)` is text, as Ruby reads it.
+ * When it is full-width (`％ｑ（`), it is being written with an IME, and the
+ * full-width marks close it too.
+ * @param {string} code - The source code.
+ * @param {string} norm - The half-width source (see `normalize`).
+ * @param {number} index - The index of the `%`.
+ * @returns {{open: number, close: number, closed: boolean, interpolates: boolean}|null}
+ *     The indexes of its opening and closing marks (or the end of its line), or null.
+ */
+const readPercentLiteral = (code, norm, index) => {
+    const kind = norm[index + 1];
+    const opener = norm[index + 2];
+    if (!kind || !'wWqQ'.includes(kind)) return null;
+    if (!opener || !(PERCENT_BRACKETS[opener] || PERCENT_MARKS.includes(opener))) return null;
+    if (index > 0 && /[\w)\]}]/.test(norm[index - 1])) return null;
+    const closer = PERCENT_BRACKETS[opener] || opener;
+    const open = index + 2;
+    const interpolates = 'WQ'.includes(kind);
+    const marks = code[open] === opener ? code : norm;
+    const lineEnd = norm.indexOf('\n', open);
+    let depth = 0;
+    for (let j = open + 1; j < marks.length; j++) {
+        if (lineEnd !== -1 && j > lineEnd && isLineMark(norm, j)) {
+            // A quote or a comment on a line below: the closing mark found
+            // after it would be in a string or a comment (`# 1) まず、`), and
+            // what follows it there would be read as code and be changed.
+            break;
+        } else if (marks[j] === '\\') {
+            j++;
+        } else if (marks[j] === closer) {
+            if (depth === 0) return { open, close: j, closed: true, interpolates };
+            depth--;
+        } else if (closer !== opener && marks[j] === opener) {
+            depth++;
+        }
+    }
+    return { open, close: lineEnd === -1 ? norm.length : lineEnd, closed: false, interpolates };
+};
+
 /**
  * Find the string literals and the comments of the source with a simple state
  * machine. A string region is `[start, end]` (the indexes of its quotes); a
@@ -176,6 +364,11 @@ const findInterpolationEnd = (code, index) => {
  * typed, the rest of the program has one quote too many: if a string went on
  * to the next lines, the strings below would be read as code and be changed.
  * The Japanese tab reads a string so too.
+ *
+ * In Ruby, the body of a here document (`<<~EOS` … `EOS`) and what is in a
+ * percent literal (`%w[…]`, `%q(…)`) are strings too, over their lines: they
+ * have their own end marks, so they do not run on with a quote being typed
+ * (Issue #3070).
  * @param {string} code - The source code.
  * @param {object} [options] - How the source is read.
  * @param {boolean} [options.japanese] - Whether it is the Japanese tab's code.
@@ -192,11 +385,26 @@ const findRegions = (code, options = {}) => {
         if (options.japanese && ch === '\u300C') return '\u300D';
         return null;
     };
+    const ruby = !options.japanese;
+    const norm = ruby ? normalize(code) : code;
+    // The here documents opened on this line: their bodies start on the next line.
+    let heredocs = [];
     let i = 0;
     while (i < code.length) {
         const ch = code[i];
         const closers = closersOf(ch);
-        if (closers) {
+        const heredoc = ruby && norm[i] === '<' && norm[i + 1] === '<' ? readHeredocOpener(norm, i) : null;
+        const percent = ruby && !heredoc && norm[i] === '%' ? readPercentLiteral(code, norm, i) : null;
+        if (ch === '\n' && heredocs.length > 0) {
+            i = pushHeredocBodies(strings, code, norm, i, heredocs);
+            heredocs = [];
+        } else if (heredoc) {
+            heredocs.push(heredoc);
+            i = heredoc.end;
+        } else if (percent) {
+            pushTextRegions(strings, code, percent.open, percent.close, percent.interpolates);
+            i = percent.closed ? percent.close + 1 : percent.close;
+        } else if (closers) {
             // A `#{…}` in a Ruby double-quoted string is code, not text.
             const interpolates = !options.japanese && closers === DOUBLE_QUOTES;
             let start = i;
@@ -229,7 +437,8 @@ const findRegions = (code, options = {}) => {
             }
             // i is now at closing quote or end of string
             strings.push([start, i]);
-            i++; // skip closing quote (or move past end)
+            // Skip the closing quote; a `\n` is left to be read (a here document may start after it).
+            if (code[i] !== '\n') i++;
         } else if (ch === '#' || ch === '\uFF03' || (options.slashComments && isSlash(ch) && isSlash(code[i + 1]))) {
             const start = i + (ch === '#' || ch === '\uFF03' ? 1 : 2);
             i = start;
@@ -271,8 +480,9 @@ const isInString = (index, regions) => {
 /**
  * Apply fullwidth-to-halfwidth auto-correction to Ruby source code (or the
  * Japanese tab's code). What is written in a string or a comment stays as it
- * is: it is what is shown or meant, as `"こんにちは！"` (Issue #2621). So does
- * the `％` of the Japanese tab.
+ * is: it is what is shown or meant, as `"こんにちは！"` (Issue #2621). So do
+ * the `％`, `、` and `。` of the Japanese tab. In Ruby, `、` and `。` become
+ * `,` and `.` with the full-width symbols.
  * @param {string} code - The Ruby source code.
  * @param {object} settings - The auto-correct settings.
  * @param {object} [options] - How the source is read (see `findRegions`).
@@ -294,6 +504,11 @@ const autoCorrect = (code, settings, options = {}) => {
         // The Japanese tab writes the remainder as `％` (docs/smalruby-dncl-spec.ja.md),
         // so it stays as it is, not to go back and forth (Issue #2557, B17-1).
         if (options.japanese && match === JAPANESE_REMAINDER) {
+            return match;
+        }
+
+        // `、` and `。` are the Japanese tab's punctuation.
+        if (options.japanese && JAPANESE_PUNCTUATION_MAP[match]) {
             return match;
         }
 
