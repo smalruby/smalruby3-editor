@@ -169,7 +169,7 @@
 | `card` | `{category, main}` \| null | null | レッスン表のカード。`category` = 左の帯の色のなかま、`main` = そのチャレンジで覚えるメインのなかま（同じ数で並んだときの色）。どちらも `CATEGORIES` の値（`motion` / `looks` / `sound` / `events` / `control` / `sensing` / `operators` / `variables` / `lists` / `extensions`）。決め方は下の「カードの色」 |
 | `goal` | 条件[] \| null | null | できた の判定。条件の配列で、全部を満たしたら「できた」（下の「できた の判定」）。null なら判定しない |
 | `allowedBlocks` | object \| null | null | パレットに出すブロック（deck と同じ形）。項目は opcode か、初期値を持つ `{opcode, fields, inputs}`（下の「パレットのブロックの初期値」） |
-| `setup` | object \| null | null | 始めるときの準備。deck と同じ項目（`tab` / `rubyMode` / `extensions` / `rubyVersion`。`lib/lessons/apply-setup.js`）に、作品の準備（`sprites` / `code` / `spriteCodes` / `stageCode`。`lib/lessons/challenge-start.js`）を足せる。下の「レッスンモード」の **setup** |
+| `setup` | object \| null | null | 始めるときの準備。deck と同じ項目（`tab` / `rubyMode` / `extensions` / `rubyVersion`。`lib/lessons/apply-setup.js`）と甲子園の練習設定（`koshien`）に、作品の準備（`sprites` / `code` / `spriteCodes` / `stageCode`。`lib/lessons/challenge-start.js`）を足せる。下の「レッスンモード」の **setup** |
 | `steps` | ヒント[] | [] | ヒント（下の表） |
 | `code` | string \| `{ja, 'ja-Hira', en}` \| null | null | ヒントの最後の手段「プログラムを入れる」（Ruby。deck の `code` と同じ）。作品の中の名前が locale で変わるときは locale ごとに書く（下の「英語の UI でも使う（locale ごとの `code`）」） |
 | `codeTarget` | `'stage'` \| null | null | `code` を入れる相手。null はいま編集中のスプライト。`'stage'` はステージのプログラムのチャレンジ（入れる前にステージをえらぶ） |
@@ -1074,6 +1074,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
 | `sensorRead` | アーテックロボの拡張機能がセンサーの値を読んだ | `port`, `sensor`, `value` |
+| `koshien` | 甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・減点アイテムを取っていないか | `goal`, `goalTurn`, `score`, `items`, `itemCount`, `noPenaltyItems`, `finished`（`goal: true` か、`goalTurn` / `score` / `items` / `itemCount` / `finished` のどれかが要る。`noPenaltyItems` や `goal: false` だけでは、ゲームを始めたとたんに満たすため） |
 | `anyOf` | `options` のどれか 1 つを満たした。`options` は goal（条件の配列）の配列で、1 つの案の中は全部を満たす。作り方が何通りもあり、案ごとに条件の組がちがうときに使う（例: かたむけてネコを動かす） | `options`（必須） |
 
 `tab` と `partQuiz` は VM ではなく**エディタの画面の状態**を見る。見張り（`attachGoalMonitor`）に `getUi`（`{activeTab, partQuizSolved}` を
@@ -1180,6 +1181,31 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 [{ type: 'sensorRead', sensor: 'light' }]
 ```
 
+**`koshien` の項目**（甲子園の練習ゲーム。ルールとアイテムの記号は `docs/extension-koshien/README.md` の「練習ゲームのルール」）
+
+- 判定の正は**練習ゲームの状態**（拡張機能が出す `KOSHIEN_MOCK_STATE` の、自分のプレイヤーの分）。ブロックの並びは見ない
+  （答えの形を決めつけない）。手で 1 つずつ押して動かしても、プログラムで動かしても同じに判定する。
+- **見張りを始めたあとに始まったゲームだけ**を見る。チャレンジを開く前のゲームでゴールしていても「できた」にしない
+  （前のチャレンジのプログラムが動いたままだと、ゴールしたあとも「ターン終了」のたびにゴールした状態が届くため）。
+  新しいゲームは、拡張機能がゲームの無い状態（`game: null`）を出してから始まるので、それを見てから届いた状態だけを使う。
+  開いたときにゲームが無ければ、次のゲームから見る。見るのはいちばん新しい状態なので、ゲームを始め直したら新しいゲームで判定する。
+- `goal: true`: ゴールした（`false` ならゴールしていない）。`finished: true`: 自分のゲームが終わった（ゴールか、50 ターンで時間切れ）。
+- `goalTurn`（matcher）: ゴールしたターン（例: `{lte: 30}` = 30 ターン以内にゴール）。ゴールしていなければ合わない。
+- `score`（matcher）: いまのスコア。ゲームのとちゅうでも、その値になったときに満たす（最後のスコアを見るなら `finished: true` と組む）。
+- `items`: アイテムの記号 → 取った数の matcher（例: `{e: {gte: 1}}` = 草薙剣を取った）。記号は `a`〜`e`（加点）と `A`〜`D`（減点）。
+  取っていない記号は 0。両方のプレイヤーが同じターンに同じマスで取ったものも数える。
+- `itemCount`（matcher）: 加点アイテム（`a`〜`e`）を取った数の合計。
+- `noPenaltyItems: true`: 減点アイテム（`A`〜`D`。相手が置いた爆弾を踏んだものも入る）を 1 つも取っていない。これだけではゲームを
+  始めたとたんに満たすので、`goal: true` などと組む（`validateGoal` が弾く。`goal: false` だけも同じ）。
+
+```js
+// 減点アイテムを取らずに、30 ターン以内にゴールした
+[{ type: 'koshien', goalTurn: { lte: 30 }, noPenaltyItems: true }]
+
+// アイテムを 2 つ以上取って、ゲームを終えた
+[{ type: 'koshien', finished: true, itemCount: { gte: 2 } }]
+```
+
 `validateGoal(goal)` が形を確かめる（courses.js に入れる前のテスト用）。
 
 ### レッスン 1 の 11 のチャレンジの `goal`（例）
@@ -1267,6 +1293,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | 言った文字 | runtime の `SAY` イベント（`say` / `think` も。空の文字は吹き出しを消すだけなので記録しない）。言った時点の変数の値も一緒に持つ |
 | 答え | runtime の `ANSWER` イベント |
 | Studuino の命令・センサーの読み | 拡張機能の runtime のイベント `STUDUINO_COMMAND_LOG`（1 件ずつ）。`STUDUINO_COMMAND_LOG_CLEAR`（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す。この記録だけは scratch-vm の拡張機能が出す |
+| 甲子園の練習ゲームの状態 | 拡張機能の runtime のイベント `KOSHIEN_MOCK_STATE`（状態が変わるたびに全体）。見張りを始めたあとに始まったゲーム（`game: null` の状態のあとに届いたもの）のいちばん新しいものから、自分のプレイヤー（`isUser`）の `status` / `score` / `goalTurn` / `items` を `snapshot.koshien` に載せる（`readKoshienPlayer`）。`items`（取ったアイテムの記号 → 数）と `goalTurn`（ゴールしたターン）は練習ゲーム（`mock-game.js` の `snapshot()`）が出す |
 | 変数・リスト・スプライト数・コスチューム数・拡張機能 | 判定のたびに VM を読む（`takeSnapshot`）。コスチューム数は見張りを始めたときの数と比べる |
 
 注意:
@@ -1947,6 +1974,12 @@ partner: {
   | `code` | Ruby（locale ごとにも書ける） | 前の段の**答え**を、`sprites` の 1 つめ（無ければネコ）に入れておく。生徒の前の作品ではない |
   | `spriteCodes` | `{sprite, code}`[] | ほかのスプライトの前の段の答え。チャレンジの `spriteCodes` と同じ形（いなければライブラリから足す） |
   | `stageCode` | Ruby（locale ごとにも書ける） | ステージのプログラム（例: 旗でリスト「NGワード」を作り直す準備） |
+
+  甲子園のコースは、deck の項目に `koshien`（練習設定）を足せる（`apply-setup.js`）:
+
+  | 項目 | 形 | 何をするか |
+  |---|---|---|
+  | `koshien` | `{mapId, side, rival, turnInterval}`（どれも省ける） | 甲子園の練習ゲームの設定を入れる。練習設定モーダルと同じ場所（localStorage `smalruby:koshienMockConfig`・`lib/koshien-mock-config.js`）に保存し、書いた項目だけを変える（ほかはいまの設定のまま。値は `normalizeKoshienMockConfig` で正す）。`mapId` = 練習マップ（`meadow` / `canal` / `vault` / `maze`）、`side` = 自分のプレイヤー（1 / 2）、`rival` = 相手 AI（`goal` / `item` / `stop` / `random`）、`turnInterval` = ターン間隔（秒・0〜5）。甲子園の拡張機能（`koshien`）も読みこむ（`extensions` に書かなくてよい）。拡張機能は AI が接続するたびに設定を読むので、次のゲームから効く。設定は チャレンジのあとも残る（モーダルで変えたときと同じ） |
 
   入れる順はステージ → `spriteCodes` → `code`。変換は「プログラムを入れる」の `spriteCodes` と同じ（`targetCodeToBlocks` → `apply`）。
   Ruby のバージョンは `setup.rubyVersion` があればそれ、無ければいまの設定。

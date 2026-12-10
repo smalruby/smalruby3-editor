@@ -125,6 +125,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 #### ライブラリ
 
 - `packages/scratch-gui/src/lib/koshien-mock-config.js` — 練習ゲーム設定（localStorage）と `runtime.getKoshienMockConfig` の配線
+- `packages/scratch-gui/src/lib/lessons/goal.js` / `goal-monitor.js` — レッスンの「できた！」の判定で、練習ゲームの状態（`KOSHIEN_MOCK_STATE`）を見る条件 `koshien`。チャレンジの `setup.koshien` は練習設定を入れる（`lib/lessons/apply-setup.js`。`docs/lessons/README.md`）
 - `packages/scratch-gui/src/lib/libraries/extensions/koshien/` — 拡張機能登録（アイコン、descriptions）
 - `packages/scratch-gui/src/lib/ruby-generator/koshien.js` — Koshien ブロック → Ruby 変換
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/koshien*` — Ruby → Koshien ブロック変換
@@ -142,7 +143,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 ### scratch-vm
 
 - `packages/scratch-vm/src/extensions/koshien/index.js` — 拡張機能本体（ブロック定義と、練習ゲームを操作するクライアント。行動回数の抑止・ログ・状態ブロードキャスト）
-- `packages/scratch-vm/src/extensions/koshien/mock-game.js` — 練習ゲームエンジン（ターン解決・採点・妨害キャラ）
+- `packages/scratch-vm/src/extensions/koshien/mock-game.js` — 練習ゲームエンジン（ターン解決・採点・妨害キャラ）。`snapshot()` の各プレイヤーは、取ったアイテムの記号ごとの数（`items`。減点のアイテムも入る）とゴールしたターン（`goalTurn`）も持つ
 - `packages/scratch-vm/src/extensions/koshien/mock-rival.js` — 内蔵の相手 AI（ゴール優先/アイテム優先/停止/ランダム）
 - `packages/scratch-vm/src/extensions/koshien/mock-maps.js` — 同梱のオリジナル練習マップ
 - `packages/scratch-vm/src/extensions/koshien/map-utils.js` — マップ文字列・経路計算などの共有ユーティリティ
