@@ -3,13 +3,16 @@
  * 標準課題の言葉（#3413）: ［違いを見る］のレッスンを選ぶ画面と同じ書き方にする・
  * 1 件だけ作ったときの知らせに「（単元の順）」を付けない。
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { createIntl } from 'react-intl';
 import { standardLessonsText } from '../../../src/lib/classroom-standard-messages.js';
-import { COURSES, findCourse, lessonNumberOf } from '../../../src/lib/lessons/courses.js';
+import { findCourse, lessonNumberOf } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
 
+const ROOT = path.resolve(__dirname, '../../../../../assignments');
 const intlOf = (locale, messages) => createIntl({ locale, messages, onError: () => {} });
 const jaIntl = intlOf('ja', ja);
 
@@ -62,12 +65,30 @@ describe('standardLessonsText', () => {
         expect(standardLessonsText(jaIntl, null)).toBe('');
     });
 
-    test('the published standard assignments all have names', () => {
-        expect(COURSES.find((c) => c.id === 'jidou-sensor-motor')).toBeTruthy();
-        const text = standardLessonsText(jaIntl, [
-            { course: 'jidou-sensor-motor', lessons: ['ctrl-l4'], challenges: ['ctrl-l4-send'] },
-        ]);
-        expect(text).not.toMatch(/ctrl-/);
+    test('the published standard assignments all have names: no id is left', () => {
+        const versions = fs
+            .readdirSync(ROOT, { withFileTypes: true })
+            .filter((d) => d.isDirectory())
+            .flatMap((d) =>
+                fs
+                    .readdirSync(path.join(ROOT, d.name), { withFileTypes: true })
+                    .filter(
+                        (v) => v.isDirectory() && fs.existsSync(path.join(ROOT, d.name, v.name, 'assignment.json')),
+                    )
+                    .map((v) => path.join(ROOT, d.name, v.name, 'assignment.json')),
+            );
+        expect(versions.length).toBeGreaterThan(0);
+        const left = [];
+        for (const file of versions) {
+            const { lessons } = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const text = standardLessonsText(jaIntl, lessons);
+            for (const entry of lessons) {
+                for (const id of [entry.course, ...(entry.lessons || []), ...(entry.challenges || [])]) {
+                    if (text.includes(id)) left.push(`${path.relative(ROOT, file)}: ${text}`);
+                }
+            }
+        }
+        expect(left).toEqual([]);
     });
 
     test('en and ja-Hira have the narrowed challenges too', () => {

@@ -17,8 +17,12 @@ import {
     standardAssignmentsBaseUrl,
     standardFilesFor,
 } from '../../lib/classroom-standard-assignments.js';
-import { standardMessages, standardTextMessages } from '../../lib/classroom-standard-messages.js';
-import { COURSES, courseLessons, lessonNumberOf } from '../../lib/lessons/courses.js';
+import {
+    standardLessonsText,
+    standardMessages,
+    standardTextMessages,
+} from '../../lib/classroom-standard-messages.js';
+import { COURSES } from '../../lib/lessons/courses.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import StandardFileList from './standard-file-list.jsx';
@@ -31,27 +35,6 @@ const SCHOOL_MESSAGES = { es: standardMessages.schoolEs, jhs: standardMessages.s
 
 const defaultBaseUrl = () =>
     standardAssignmentsBaseUrl(typeof document === 'undefined' ? 'http://localhost/' : document.baseURI);
-
-/**
- * 「レッスン「チャットをつくろう」のレッスン 1・2」の中身。
- * @param {object} intl - react-intl
- * @param {?Array<object>} lessons - assignment.json の `lessons`
- * @returns {?string} 表示する文。レッスンが無ければ null
- */
-const lessonLine = (intl, lessons) => {
-    const entry = Array.isArray(lessons) ? lessons[0] : null;
-    if (!entry) return null;
-    const course = COURSES.find((c) => c.id === entry.course);
-    if (!course) return entry.course;
-    const numbers = (entry.lessons || [])
-        .map((id) => courseLessons(course).find((l) => l.id === id))
-        .filter(Boolean)
-        .map((l) => lessonNumberOf(course, l));
-    return intl.formatMessage(standardMessages.lessonLine, {
-        course: intl.formatMessage(course.name),
-        numbers: numbers.join('・'),
-    });
-};
 
 /**
  * 右の枠: 選んでいる課題の中身。
@@ -77,7 +60,8 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
             </p>
         );
     } else if (assignment) {
-        const lessons = lessonLine(intl, assignment.lessons);
+        // Written as on ［違いを見る］, with the narrowed challenges (#3413).
+        const lessons = standardLessonsText(intl, assignment.lessons);
         const project = assignment.submit && assignment.submit.project;
         const files = standardFilesFor(assignment, 'all');
         body = (

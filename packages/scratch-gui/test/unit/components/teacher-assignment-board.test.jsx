@@ -1267,6 +1267,35 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-standard-detail-version').querySelector('a')).toBeNull();
     });
 
+    test('the lesson is written as on［違いを見る］, with the narrowed challenges (#3413)', async () => {
+        const plain = global.fetch;
+        global.fetch = jest.fn((url) =>
+            url.endsWith('assignment.json')
+                ? plain(url)
+                      .then((r) => r.json())
+                      .then((body) => ({
+                          ok: true,
+                          json: () =>
+                              Promise.resolve({
+                                  ...body,
+                                  lessons: [
+                                      {
+                                          course: 'chat-wo-tsukurou',
+                                          lessons: ['chat-l3'],
+                                          challenges: ['chat-l3-local-message'],
+                                      },
+                                  ],
+                              }),
+                      }))
+                : plain(url),
+        );
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-detail-lesson')).toHaveTextContent(/lesson \d+ \(challenge \d+\)/));
+        expect(byTestId('classroom-standard-detail-lesson')).not.toHaveTextContent('chat-l3');
+    });
+
     test('one created: no "in the order of the unit" (#3413)', async () => {
         const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
         renderBoard({ onCreateFromStandard });
