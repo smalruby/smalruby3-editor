@@ -7631,6 +7631,8 @@ export const COURSES = [
         // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜4 は「読む → 書きかえる → 書く（発展）」の段（#3046）。
         // レッスン 4 はブロックのコースの「おいかけっこ」（#3047）
         lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3, rubyLesson4],
+        // ブロックのコースと同じ書籍の第 1 章（#3349）。リンク先は人間が決める（決まるまでリンクなし）
+        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
     }),
     defineCourse({
         id: 'seitakakkei-wo-kakou-ruby',
