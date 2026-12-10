@@ -153,18 +153,21 @@ test('タスク: 組み込みの credential-expiry は worker を起こさず、
         applyIntents: async (ctx, itemId, intents) => { io.push(['intents', itemId, intents.map((i) => `${i.field}=${i.value}`)]); },
         postIssueComment: async (repo, n, body) => { io.push(['comment', n, body.split('\n')[0]]); },
         getIssueMeta: async () => ({ state: open ? 'OPEN' : 'CLOSED' }),
+        listOpenIssuesByLabel: async () => { io.push(['list']); return listed; },
     };
+    let listed = [];
     const state = {};
     await LT.applyDueTasks(cfg, state, log, deps);
     assert.ok(!calls.some((c) => c[0] === 'runPhase'));
     assert.deepEqual(io, [
+        ['list'],
         ['create', 'chore(security): Bot の鍵を取り替える（2026-12）', ['🙋 HITL'], ['alice']],
         ['addIssue', 77],
         ['intents', 'ITEM', ['Status=Backlog', 'Kind=Issue']],
     ]);
     let st = LT.loadTaskState(root)['credential-expiry-check'];
     assert.equal(st.lastOutcome, 'done');
-    assert.deepEqual(st.credentialAlert, { issue: 77, stage: 'notice' });
+    assert.deepEqual(st.credentialAlert, { issue: 77, stage: 'notice', ids: ['bot-key'] });
     assert.match(st.lastSummary, /人間待ちの Issue を作った/);
 
     // 同じ段ではもう書かない・7 日を切ったら 1 度だけコメント
@@ -177,11 +180,23 @@ test('タスク: 組み込みの credential-expiry は worker を起こさず、
     await run();
     assert.deepEqual(io, [['comment', 77, 'Bot の鍵の期限まで 7 日を切りました。']]);
     st = LT.loadTaskState(root)['credential-expiry-check'];
-    assert.deepEqual(st.credentialAlert, { issue: 77, stage: 'week' });
+    assert.deepEqual(st.credentialAlert, { issue: 77, stage: 'week', ids: ['bot-key'] });
     // 閉じられたら作り直す
     open = false;
     io.length = 0;
     setNow(cfg.now() + 1000);
     await run();
-    assert.equal(io[0][0], 'create');
+    assert.deepEqual(io.map((x) => x[0]), ['list', 'create', 'addIssue', 'intents']);
+
+    // 記録が消えても、Bot が作った開いた Issue があれば作らない
+    const P = require('../src/phases');
+    const st2 = LT.loadTaskState(root);
+    delete st2['credential-expiry-check'].credentialAlert;
+    fs.writeFileSync(path.join(root, 'tmp/autopilot-tasks-state.json'), JSON.stringify(st2));
+    listed = [{ number: 90, firstLine: '<!-- autopilot-credential-rotation assignee=alice -->',
+        user: { login: P.getAutopilotBot().login, type: 'Bot' } }];
+    io.length = 0;
+    await run();
+    assert.deepEqual(io, [['list']]);
+    assert.deepEqual(LT.loadTaskState(root)['credential-expiry-check'].credentialAlert, { issue: 90, stage: 'week', ids: ['bot-key'] });
 });

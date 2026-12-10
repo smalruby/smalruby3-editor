@@ -82,7 +82,7 @@ test('credentialAlertPlan: 開いた Issue があれば作らず、7 日・0 日
     const w = C.credentialAlertPlan(report(6, 60), prev, { issueOpen: true });
     assert.equal(w.action, 'comment');
     assert.equal(w.issue, 42);
-    assert.deepEqual(w.record, { issue: 42, stage: 'week' });
+    assert.deepEqual(w.record, { issue: 42, stage: 'week', ids: ['bot-key'] });
     assert.match(w.comment, /7 日を切りました/);
     // 同じ段で 2 度書かない
     assert.equal(C.credentialAlertPlan(report(5, 60), w.record, { issueOpen: true }).action, 'none');
@@ -93,11 +93,45 @@ test('credentialAlertPlan: 開いた Issue があれば作らず、7 日・0 日
     // 7 日を切った状態で初めて見つけたら、作るだけ（コメントは足さない）
     const c = C.credentialAlertPlan(report(3, 60), null);
     assert.equal(c.action, 'create');
-    assert.deepEqual(c.record, { stage: 'week' });
+    assert.deepEqual(c.record, { stage: 'week', ids: ['bot-key'] });
     // 前の Issue が閉じていれば作り直す
     assert.equal(C.credentialAlertPlan(report(6, 60), prev, { issueOpen: false }).action, 'create');
     // 取り替えて期限が延びたら記録を消す
     assert.deepEqual(C.credentialAlertPlan(report(90, 60), prev, { issueOpen: true }).record, null);
+});
+
+test('credentialAlertPlan: 開いた Issue の対象でないものが 14 日を切ったら 1 度だけコメントする。取り替えで段が下がったら記録も下げる', () => {
+    // Bot の鍵で作った Issue が開いたまま、読むだけの PAT も 14 日を切った
+    const prev = { issue: 42, stage: 'notice', ids: ['bot-key'] };
+    const n = C.credentialAlertPlan(report(10, 12), prev, { issueOpen: true });
+    assert.equal(n.action, 'comment');
+    assert.match(n.comment, /^読むだけの PATの期限まで 14 日を切りました。/);
+    assert.deepEqual(n.record, { issue: 42, stage: 'notice', ids: ['bot-key', 'read-pat'] });
+    assert.equal(C.credentialAlertPlan(report(9, 11), n.record, { issueOpen: true }).action, 'none');
+    // Bot の鍵が 7 日を切って知らせたあと、取り替えた。PAT がそのあと 7 日を切ったら、もう一度知らせる
+    const weekBot = { issue: 42, stage: 'week', ids: ['bot-key', 'read-pat'] };
+    const down = C.credentialAlertPlan(report(90, 10), weekBot, { issueOpen: true });
+    assert.equal(down.action, 'none');
+    assert.deepEqual(down.record, { issue: 42, stage: 'notice', ids: ['read-pat'] });
+    const up = C.credentialAlertPlan(report(90, 6), down.record, { issueOpen: true });
+    assert.equal(up.action, 'comment');
+    assert.match(up.comment, /^読むだけの PATの期限まで 7 日を切りました。/);
+    // 古い形の記録（ids が無い）は、対象を新しいとみなさない
+    assert.equal(C.credentialAlertPlan(report(10, 12), { issue: 42, stage: 'notice' }, { issueOpen: true }).action, 'none');
+});
+
+test('pickCredentialAlertIssue: 同じ担当の目印で、Bot が作ったものだけを選ぶ', () => {
+    const P = require('../src/phases');
+    const bot = { login: P.getAutopilotBot().login, type: 'Bot' };
+    const marker = C.credentialAlertMarker('alice');
+    assert.equal(C.pickCredentialAlertIssue([
+        { number: 10, firstLine: marker, user: bot },
+        { number: 12, firstLine: marker, user: bot },
+        { number: 13, firstLine: marker, user: { login: bot.login, type: 'User' } }, // なりすまし
+        { number: 14, firstLine: C.credentialAlertMarker('bob'), user: bot }, // ほかの担当
+        { number: 15, firstLine: null, user: bot },
+    ], 'alice'), 12);
+    assert.equal(C.pickCredentialAlertIssue([], 'alice'), null);
 });
 
 test('credentialAlertPlan: 期限が分からないもの・期限の無いものは知らせない', () => {
@@ -122,6 +156,19 @@ test('collectPatFacts: トークンが無ければ問い合わせない。頭か
     const fail = async () => { throw new Error('secret-ish ghp_xxx'); };
     const r = await CIO.collectPatFacts({ env: { GH_TOKEN: 't' } }, { gh: fail });
     assert.ok(r.unknown && !r.unknown.includes('ghp_'));
+});
+
+test('projectGh: 読むだけの PAT の頭を読むので、Bot へ切りかえない（exactToken）', async () => {
+    const project = require('../src/project');
+    const orig = project.gh;
+    const seen = [];
+    project.gh = async (args, opts) => { seen.push(opts); return ''; };
+    try {
+        await CIO.projectGh(['api', '--include', 'rate_limit'], 'dummy-token');
+    } finally {
+        project.gh = orig;
+    }
+    assert.deepEqual(seen, [{ token: 'dummy-token', caller: 'credentialExpiry', exactToken: true }]);
 });
 
 test('collectBotFacts: rotated-at → 鍵のファイルの更新日時。鍵の中身は読まない', () => {

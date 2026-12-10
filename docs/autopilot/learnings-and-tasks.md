@@ -104,9 +104,11 @@ worker を起こさず、daemon が自分で行うタスク。定義に `prompt`
 - 残りが **14 日を切った**ものがあれば、daemon が人間待ちの Issue を作る（題名の例:
   「chore(security): Bot の鍵を取り替える（2027-03）」）。Project #4 に入れて「人間がする作業」の形
   （Status=Backlog・Kind=Issue・🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）にする。取り替えはホストのスキル `/rotate-credentials` で行う。
-- 開いた Issue があれば作らない。残りが **7 日・0 日を切った**ときだけ、その Issue にコメントを足す（同じ段で 2 度書かない）。
-  前の知らせ（Issue の番号と段）は `tmp/autopilot-tasks-state.json` のこのタスクの `credentialAlert` に持つ。Issue が閉じられて
-  いて、まだ 14 日を切っていれば作り直す。期限が延びたら記録を消す。
+- 開いた Issue があれば作らない。残りが **7 日・0 日を切った**とき、またはその Issue で知らせていないもう一方が 14 日を切ったときだけ、
+  その Issue にコメントを足す（同じ段・同じ対象で 2 度書かない）。
+  前の知らせ（Issue の番号・段・対象）は `tmp/autopilot-tasks-state.json` のこのタスクの `credentialAlert` に持つ。記録が無いときは、
+  同じ担当の目印で Bot が作った開いた Issue を探し、あればそれを使う（二重に作らない）。Issue が閉じられていて、まだ 14 日を
+  切っていれば作り直す。期限が延びたら記録を消す。
 - 開発者ごとに daemon が動き、鍵も人ごとに別なので、それぞれの daemon が自分の鍵と PAT だけを見る（本文の 1 行目の目印
   `<!-- autopilot-credential-rotation assignee=<担当> -->` で分ける）。
 - 判断は `credentials.js` の `credentialAlertPlan`（純粋関数）。手で確かめるときは `bin/credential-expiry`（`--json` もある）。

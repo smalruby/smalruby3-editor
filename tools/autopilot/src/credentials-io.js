@@ -86,7 +86,8 @@ async function collectCredentialExpiry(opts, deps) {
  * @returns {Promise<string>}
  */
 function projectGh(args, token) {
-    return require('./project').gh(args, { token, caller: 'credentialExpiry' });
+    // 読むだけの PAT そのものの頭を読むので、上限で Bot へ切りかえない（exactToken）
+    return require('./project').gh(args, { token, caller: 'credentialExpiry', exactToken: true });
 }
 
 /**

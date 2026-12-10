@@ -21,12 +21,11 @@ const { promisify } = require('util');
 
 const project = require('./project');
 const { readResultFile } = require('./contract');
-const { sanitizeForSurface } = require('./phases');
+const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const L = require('./learnings');
 const T = require('./tasks');
 const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
-const { HITL_LABEL } = require('./phases');
 
 const execFileP = promisify(execFile);
 
@@ -416,7 +415,23 @@ async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
             log(`task credential-expiry-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
         }
     }
-    const plan = C.credentialAlertPlan(report, prev, { issueOpen, assignee: cfg.assignee });
+    let plan = C.credentialAlertPlan(report, prev, { issueOpen, assignee: cfg.assignee });
+    if (plan.action === 'create') {
+        // 記録が消えた・前の Issue が閉じたときも、同じ担当の開いた人間待ちの Issue があれば作らない（二重にしない）
+        let found = null;
+        try {
+            found = C.pickCredentialAlertIssue(await io.listOpenIssuesByLabel(cfg.repo,
+                { label: HITL_LABEL, assignee: cfg.assignee || undefined }, await io.readToken()), cfg.assignee);
+        } catch (e) {
+            // 探せなくても知らせは止めない（週 1 回なので、逃すと次は 7 日後になる）
+            log(`task credential-expiry-check: 開いた Issue を探せませんでした（作ります）: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        if (found != null) {
+            plan = C.credentialAlertPlan(report, { issue: found, stage: plan.stage, ids: plan.record.ids },
+                { issueOpen: true, assignee: cfg.assignee });
+            log(`task credential-expiry-check: 開いた人間待ちの Issue #${found} があるので作りません`);
+        }
+    }
     let record = plan.record;
     if (plan.action === 'create') {
         const token = await io.botToken();
@@ -424,7 +439,7 @@ async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
             title: plan.title, body: plan.body, labels: [HITL_LABEL],
             assignees: cfg.assignee ? [cfg.assignee] : [],
         }, token);
-        record = { issue: number, stage: plan.stage };
+        record = { ...plan.record, issue: number };
         try {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
             await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, C.credentialAlertIntents(), token);

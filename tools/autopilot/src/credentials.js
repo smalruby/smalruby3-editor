@@ -12,6 +12,8 @@
  * I/O・時計・乱数は持ち込まない（時刻は ms epoch を引数で受ける）。
  */
 
+const { isAutopilotBot } = require('./phases');
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Bot の鍵を取り替える間隔の目安（日）。鍵の一覧の API が無いので、取り替えた日 + これを期限とする */
@@ -212,9 +214,12 @@ function renderAlertIssue(due, opts = {}) {
  * @returns {string}
  */
 function renderAlertComment(stage, due) {
+    const atStage = (below) => namesJoined(due.filter((c) => c.daysLeft < below)) || namesJoined(due);
     const head = stage === 'expired'
-        ? `${namesJoined(due.filter((c) => c.daysLeft < 1)) || namesJoined(due)}の期限が来ました（または過ぎました）。`
-        : `${namesJoined(due.filter((c) => c.daysLeft < 7)) || namesJoined(due)}の期限まで 7 日を切りました。`;
+        ? `${atStage(1)}の期限が来ました（または過ぎました）。`
+        : stage === 'week'
+            ? `${atStage(7)}の期限まで 7 日を切りました。`
+            : `${atStage(14)}の期限まで 14 日を切りました。`;
     const rows = due.map((c) => `- ${c.name}: ${c.expiresAt}（残り ${c.daysLeft} 日）`);
     return [head, '', ...rows, '', 'ホストの `/rotate-credentials` で取り替えてください。'].join('\n');
 }
@@ -223,10 +228,11 @@ function renderAlertComment(stage, due) {
  * 期限の一覧と前の知らせの記録から、すること（純粋関数）。
  *  - 残りが 14 日を切ったものが無い → none（記録は消す）
  *  - 開いた Issue が無い → create（14 日を切った時点の段で作る）
- *  - 開いた Issue があり、段が進んだ（7 日・0 日を切った）→ comment（同じ段で 2 度書かない）
- *  - それ以外 → none
+ *  - 開いた Issue があり、段が進んだ（7 日・0 日を切った）か、知らせていない対象が 14 日を切った → comment
+ *    （同じ段・同じ対象で 2 度書かない）
+ *  - それ以外 → none（記録は今の段と対象に合わせる。取り替えで段が下がったあと、もう一方が進んだら知らせるため）
  * @param {{credentials: object[]}} report
- * @param {{issue?: number, stage?: string}|null} prev 前の記録（daemon のタスクの記録に持つ）
+ * @param {{issue?: number, stage?: string, ids?: string[]}|null} prev 前の記録（daemon のタスクの記録に持つ）
  * @param {{issueOpen?: boolean, assignee?: string}} opts 前の Issue が開いているか（daemon が確かめる）
  * @returns {{action: 'none'|'create'|'comment', stage: string, due: object[], title?: string,
  *   body?: string, comment?: string, issue?: number, record: object|null}}
@@ -237,16 +243,38 @@ function credentialAlertPlan(report, prev, opts = {}) {
         .sort((a, b) => a.daysLeft - b.daysLeft);
     const stage = due.length ? stageForDays(due[0].daysLeft) : 'none';
     if (stage === 'none') return { action: 'none', stage, due, record: null };
+    const ids = due.map((c) => c.id);
     const p = prev && Number.isInteger(prev.issue) ? prev : null;
     if (!p || !opts.issueOpen) {
         const { title, body } = renderAlertIssue(due, opts);
-        return { action: 'create', stage, due, title, body, record: { stage } };
+        return { action: 'create', stage, due, title, body, record: { stage, ids } };
     }
-    if ((STAGE_RANK[stage] || 0) > (STAGE_RANK[p.stage] || 0)) {
-        return { action: 'comment', stage, due, issue: p.issue, comment: renderAlertComment(stage, due),
-            record: { issue: p.issue, stage } };
+    const record = { issue: p.issue, stage, ids };
+    // 前の記録に対象が無ければ（古い形の記録）、そのときの対象は分からないので新しい対象とはみなさない
+    const known = Array.isArray(p.ids) ? p.ids : ids;
+    const advanced = (STAGE_RANK[stage] || 0) > (STAGE_RANK[p.stage] || 0);
+    const fresh = due.filter((c) => !known.includes(c.id));
+    if (advanced || fresh.length) {
+        const stageOf = advanced ? stage : stageForDays(fresh[0].daysLeft);
+        return { action: 'comment', stage, due, issue: p.issue,
+            comment: renderAlertComment(stageOf, advanced ? due : fresh), record };
     }
-    return { action: 'none', stage, due, issue: p.issue, record: { issue: p.issue, stage: p.stage } };
+    return { action: 'none', stage, due, issue: p.issue, record };
+}
+
+/**
+ * 開いた Issue の一覧から、この担当の人間待ちの Issue（Bot が作り、本文の 1 行目が目印のもの）を選ぶ（純粋関数）。
+ * daemon の記録が無い（消えた）ときに、二重に Issue を作らないために使う。書いた人は Bot だけを信じる。
+ * @param {{number: number, firstLine?: string, user?: object}[]} issues
+ * @param {string} [assignee]
+ * @returns {number|null} いちばん新しい（番号の大きい）Issue の番号
+ */
+function pickCredentialAlertIssue(issues, assignee) {
+    const marker = credentialAlertMarker(assignee);
+    const hits = (issues || [])
+        .filter((i) => i && Number.isInteger(i.number) && String(i.firstLine || '').trim() === marker && isAutopilotBot(i.user))
+        .map((i) => i.number);
+    return hits.length ? Math.max(...hits) : null;
 }
 
 /**
@@ -284,6 +312,7 @@ module.exports = {
     renderAlertIssue,
     renderAlertComment,
     credentialAlertPlan,
+    pickCredentialAlertIssue,
     credentialAlertIntents,
     credentialSummary,
 };
