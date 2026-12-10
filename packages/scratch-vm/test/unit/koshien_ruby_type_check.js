@@ -907,3 +907,18 @@ test('practice game: @ruby:nil inside the text of the user is not a marker', asy
     t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), false, 'the Scratch "=" (null is not "")');
     t.end();
 });
+
+test('practice game: a comment changed after the "=" ran is read again (#3141)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    // The same arguments object, as execute() reuses it until the blocks change.
+    const args = { OPERAND1: null, OPERAND2: '' };
+    t.equal(runEquals(vm, target, args), true, 'with the marker: nil == nil');
+    // Changing or deleting a comment does not reset the execute cache.
+    target.comments.cEq.text = 'メモ';
+    t.equal(runEquals(vm, target, args), false, 'without the marker: the Scratch "=" (null is not "")');
+    target.comments.cEq.text = '@ruby:nil';
+    t.equal(runEquals(vm, target, args), true, 'with the marker again');
+    t.end();
+});

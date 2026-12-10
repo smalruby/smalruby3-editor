@@ -1087,7 +1087,9 @@ class KoshienBlocks {
      * game, and Scratch's "=" tells null from "": the marked block is true when
      * the left side is null (or an item past the end of a list), as Ruby is.
      * Without the marker, or after the right side was changed, it is the
-     * Scratch "=". Whether a block is marked is kept by its arguments object.
+     * Scratch "=". The id of the block is kept by its arguments object; the
+     * comment is read each time, because changing or deleting a comment
+     * does not reset the execute cache.
      * @param {object} primitives - the runtime's block functions.
      */
     _installNilComparison(primitives) {
@@ -1096,14 +1098,17 @@ class KoshienBlocks {
             return;
         }
         const original = current._koshienOriginal || current;
-        const marks = new WeakMap();
+        const ids = new WeakMap();
         const compared = (args, util) => {
-            let marked = marks.get(args);
-            if (typeof marked === 'undefined') {
-                marked = this._isNilComparison(args, util);
-                marks.set(args, marked);
+            if (args.OPERAND2 !== '') {
+                return original(args, util);
             }
-            if (marked) {
+            let id = ids.get(args);
+            if (typeof id === 'undefined') {
+                id = this._runningBlockId(args, util);
+                ids.set(args, id);
+            }
+            if (this._isNilComparison(id, util)) {
                 const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
                 return args.OPERAND1 === null || typeof args.OPERAND1 === 'undefined' || nils.has('OPERAND1');
             }
@@ -1114,18 +1119,14 @@ class KoshienBlocks {
     }
 
     /**
-     * Tell whether the "=" block running with these arguments compares with
-     * nil: `@ruby:nil` is in its comment and its right side is still the empty
-     * text the converter put there.
-     * @param {object} args - the arguments of the operator_equals block.
+     * Tell whether the "=" block compares with nil: `@ruby:nil` is in its
+     * comment and its right side is still the empty text the converter put
+     * there.
+     * @param {?string} id - the id of the operator_equals block.
      * @param {object} util - the block utility.
      * @returns {boolean} - true when it is `a == nil`.
      */
-    _isNilComparison(args, util) {
-        if (args.OPERAND2 !== '') {
-            return false;
-        }
-        const id = this._runningBlockId(args, util);
+    _isNilComparison(id, util) {
         const blocks = util && util.target && util.target.blocks;
         const block = id && blocks && blocks.getBlock(id);
         // A clone shares the blocks of its sprite but has no comments: they are on the original.
