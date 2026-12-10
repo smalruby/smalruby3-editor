@@ -18,7 +18,6 @@ const makeScratchBlocks = () => {
     const main = { id: 'main' };
     const workspace = {
         scale: 0.8,
-        cleanUp: jest.fn(),
         getTopBlocks: () => [],
         getBlocksBoundingBox: () => ({ left: 0, top: 0, right: 100, bottom: 50 }),
         translate: jest.fn(),
@@ -497,6 +496,44 @@ describe('LessonHint', () => {
         expect(scratchBlocks.workspace.setScale).toHaveBeenCalledWith(0.4);
         expect(div.style.width).toBe('216px');
         expect(div.style.height).toBe('36px');
+    });
+
+    test('stacks the scripts vertically so that they do not overlap in the read-only workspace', () => {
+        const scratchBlocks = makeScratchBlocks();
+        // domToWorkspace は x / y の無いスクリプトを同じ位置（0, 0）に置く。
+        // 読み取り専用のワークスペースでは workspace.cleanUp() が動かさない（isMovable() が false）
+        const makeBlock = (height, shape) => {
+            const block = {
+                xy: { x: 0, y: 0 },
+                getBoundingRectangle: () => ({
+                    left: block.xy.x,
+                    top: block.xy.y,
+                    right: block.xy.x + 200,
+                    bottom: block.xy.y + height,
+                }),
+                moveBy: jest.fn((dx, dy) => {
+                    block.xy = { x: block.xy.x + dx, y: block.xy.y + dy };
+                }),
+                getSvgRoot: () => ({ getAttribute: () => shape }),
+            };
+            return block;
+        };
+        const first = makeBlock(60, 'hat');
+        const second = makeBlock(40, 'hat');
+        const third = makeBlock(30, null);
+        scratchBlocks.workspace.getTopBlocks = () => [first, second, third];
+        renderHint({
+            scratchBlocks,
+            blocksXml:
+                '<xml><block type="event_whenkeypressed"></block><block type="event_whenthisspriteclicked"></block></xml>',
+            mediaPath: './static/blocks-media/default/',
+        });
+        const rects = [first, second, third].map((block) => block.getBoundingRectangle());
+        expect(rects[0].top).toBe(0);
+        // 前のスクリプトの下から始める（ハットは帽子の分も空ける）
+        expect(rects[1].top).toBeGreaterThanOrEqual(rects[0].bottom + 16);
+        expect(rects[2].top).toBeGreaterThan(rects[1].bottom);
+        rects.forEach((rect) => expect(rect.left).toBe(0));
     });
 
     test('disposes the read-only workspace when drawing fails, and still shows the text', () => {
