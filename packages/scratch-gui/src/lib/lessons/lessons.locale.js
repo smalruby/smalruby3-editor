@@ -28,6 +28,9 @@ export const ja = {
     'gui.lessons.material.worksheet-d2-chat.note': 'スモウルビーのワークシートで、チャットの作り方をふりかえろう',
     'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「計測・制御」',
     'gui.lessons.material.worksheet-d3-control.note': 'スモウルビーのワークシートで、計測と制御をふりかえろう',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'ワークシート「スモウルビー甲子園にちょうせん」',
+    'gui.lessons.material.worksheet-hs-koshien.note':
+        '命令の一覧・座標の方眼・作戦シート・練習マップを印刷して、画面の横に置こう',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'きほん',
     'gui.lessons.courseCategory.sound-and-shapes': '音と図形',
@@ -479,6 +482,9 @@ export const jaHira = {
     'gui.lessons.material.worksheet-d3-control.title': 'ワークシート「けいそく・せいぎょ」',
     'gui.lessons.material.worksheet-d3-control.note':
         'スモウルビーの ワークシートで、けいそくと せいぎょを ふりかえろう',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'ワークシート「スモウルビーこうしえんに ちょうせん」',
+    'gui.lessons.material.worksheet-hs-koshien.note':
+        'めいれいの いちらん・ざひょうの ほうがん・さくせんシート・れんしゅうマップを いんさつして、がめんの よこに おこう',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'きほん',
     'gui.lessons.courseCategory.sound-and-shapes': 'おと と ずけい',
@@ -943,6 +949,9 @@ export const en = {
     'gui.lessons.material.worksheet-d3-control.title': 'Worksheet "Measurement and Control"',
     'gui.lessons.material.worksheet-d3-control.note':
         'Look back on measurement and control with the Smalruby worksheet',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'Worksheet "Take on the Smalruby Koshien"',
+    'gui.lessons.material.worksheet-hs-koshien.note':
+        'Print the command list, coordinate grid, strategy sheet and practice maps, and keep them beside your screen',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792
     'gui.lessons.courseCategory.basics': 'Basics',
     'gui.lessons.courseCategory.sound-and-shapes': 'Sound and Shapes',

@@ -6500,6 +6500,14 @@ export const COURSES = [
             koshienLesson10,
             koshienLesson11,
         ],
+        // 高校生向け・2 時間の特別授業の標準課題（#3329）
+        materials: [
+            {
+                id: 'worksheet-hs-koshien',
+                kind: MATERIAL_KINDS.WORKSHEET,
+                url: `${ASSIGNMENTS_URL}#hs-pg-koshien-ni-chousen`,
+            },
+        ],
         // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）
         baseChallenges: ['blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count', 'blocks-l1-message-list'],
     }),
