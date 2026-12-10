@@ -45,13 +45,13 @@ export const ja = {
     'gui.lessons.lesson.koshien-l1.name': 'ゲームにつなごう',
     [`${C}koshien-l1-connect.name`]: 'ゲームにつなごう',
     [`${C}koshien-l1-connect.task`]:
-        '「プレイヤー名を (player1) にして、ゲームサーバーへ接続する」の下に「ターンを終了する」をつなぎ、緑の旗で動かそう。\n練習ゲームのパネルが開いて、ターンが 1 つ進むよ',
+        '「プレイヤー名を (player1) にして、ゲームサーバへ接続する」の下に「ターンを終了する」をつなぎ、緑の旗で動かそう。\n練習ゲームのパネルが開いて、ターンが 1 つ進むよ',
     [`${C}koshien-l1-connect.step1`]:
         '課題の説明と、アクティビティ図を理解しよう。ゲームに接続したら、ターンを 1 回終わらせるだけのプログラムだよ。',
     [`${C}koshien-l1-connect.step2`]:
         '甲子園の拡張機能は、もう入れてあるよ。自分で入れるときは、左下の「拡張機能を追加」から「スモウルビー甲子園」を選ぶよ。甲子園の AI はスプライトの中では動かないので、使うのは「甲子園」「制御」「演算」「変数」「ブロック定義」のブロックだけ。ブロックの形は、縦につなぐ形・楕円の形（値）・六角形の形（条件）の 3 つだよ。',
     [`${C}koshien-l1-connect.step3`]:
-        '「プレイヤー名を (player1) にして、ゲームサーバーへ接続する」をスクリプトエリアに置いて、その下に「ターンを終了する」をつなごう。',
+        '「プレイヤー名を (player1) にして、ゲームサーバへ接続する」をスクリプトエリアに置いて、その下に「ターンを終了する」をつなごう。',
     [`${C}koshien-l1-connect.step4`]:
         'パネルの見方を覚えよう。ログには、すべての行動とエラーが出るよ。「すべて」と「じぶん」で、ゲームの本当のようすと、自分の AI が知っていることを切りかえられるよ。マスにマウスを置くと、座標と中身が出るよ。メニューの「スモウルビー甲子園 > 練習設定」で、マップ・相手 AI・ターン間隔を変えられるよ（このチャレンジは、マップ「そうげん」・相手 AI「停止」・ターン間隔 1 秒）。',
     [`${C}koshien-l1-connect.step5`]:
@@ -249,13 +249,13 @@ export const jaHira = {
     'gui.lessons.lesson.koshien-l1.name': 'ゲームに つなごう',
     [`${C}koshien-l1-connect.name`]: 'ゲームに つなごう',
     [`${C}koshien-l1-connect.task`]:
-        '「プレイヤーめいを (player1) に して、ゲームサーバーへ せつぞくする」の したに「ターンを しゅうりょうする」を つなぎ、みどりのはたで うごかそう。\nれんしゅうゲームの パネルが ひらいて、ターンが 1 つ すすむよ',
+        '「プレイヤーめいを (player1) に して、ゲームサーバへ せつぞくする」の したに「ターンを しゅうりょうする」を つなぎ、みどりのはたで うごかそう。\nれんしゅうゲームの パネルが ひらいて、ターンが 1 つ すすむよ',
     [`${C}koshien-l1-connect.step1`]:
         'かだいの せつめいと、アクティビティずを りかいしよう。ゲームに せつぞくしたら、ターンを 1 かい おわらせるだけの プログラムだよ。',
     [`${C}koshien-l1-connect.step2`]:
         'こうしえんの かくちょうきのうは、もう いれて あるよ。じぶんで いれる ときは、ひだりしたの「かくちょうきのうを ついか」から「スモウルビーこうしえん」を えらぶよ。こうしえんの AI は スプライトの なかでは うごかないので、つかうのは「こうしえん」「せいぎょ」「えんざん」「へんすう」「ブロックていぎ」の ブロックだけ。ブロックの かたちは、たてに つなぐ かたち・だえんの かたち（あたい）・ろっかくけいの かたち（じょうけん）の 3 つだよ。',
     [`${C}koshien-l1-connect.step3`]:
-        '「プレイヤーめいを (player1) に して、ゲームサーバーへ せつぞくする」を スクリプトエリアに おいて、その したに「ターンを しゅうりょうする」を つなごう。',
+        '「プレイヤーめいを (player1) に して、ゲームサーバへ せつぞくする」を スクリプトエリアに おいて、その したに「ターンを しゅうりょうする」を つなごう。',
     [`${C}koshien-l1-connect.step4`]:
         'パネルの みかたを おぼえよう。ログには、すべての こうどうと エラーが でるよ。「すべて」と「じぶん」で、ゲームの ほんとうの ようすと、じぶんの AI が しっている ことを きりかえられるよ。マスに マウスを おくと、ざひょうと なかみが でるよ。メニューの「スモウルビーこうしえん > れんしゅうせってい」で、マップ・あいての AI・ターンの かんかくを かえられるよ（この チャレンジは、マップ「そうげん」・あいての AI「ていし」・ターンの かんかく 1 びょう）。',
     [`${C}koshien-l1-connect.step5`]:
@@ -449,30 +449,30 @@ export const en = {
     'gui.lessons.lesson.koshien-l1.name': 'Connect to the game',
     [`${C}koshien-l1-connect.name`]: 'Connect to the game',
     [`${C}koshien-l1-connect.task`]:
-        'Under "set the player name to (player1) and connect to the game server", attach "end the turn" and run it with the green flag.\nThe practice game panel opens and the turn goes up by 1',
+        'Under "connect game server with the player name (player1)", attach "turn over" and run it with the green flag.\nThe practice game panel opens and the turn goes up by 1',
     [`${C}koshien-l1-connect.step1`]:
         'Understand the task and the activity diagram. The program connects to the game and ends one turn.',
     [`${C}koshien-l1-connect.step2`]:
         'The Koshien extension is already added. To add it yourself, choose "Smalruby Koshien" from "Add Extension" at the bottom left. The Koshien AI does not run inside a sprite, so you use only the Koshien, Control, Operators, Variables and My Blocks blocks. Blocks have 3 shapes: stack blocks, round blocks (values) and hexagon blocks (conditions).',
     [`${C}koshien-l1-connect.step3`]:
-        'Put "set the player name to (player1) and connect to the game server" in the code area, and attach "end the turn" under it.',
+        'Put "connect game server with the player name (player1)" in the code area, and attach "turn over" under it.',
     [`${C}koshien-l1-connect.step4`]:
-        'Learn to read the panel. The log shows every action and error. "All" and "Mine" switch between the real game and what your AI knows. Put the mouse on a cell to see its coordinate and what is there. In the menu "Smalruby Koshien > Practice settings", you can change the map, the rival AI and the turn interval (this challenge uses the map "meadow", the rival AI "stop" and a turn interval of 1 second).',
+        'Learn to read the panel. The log shows every action and error. "All" and "My AI" switch between the real game and what your AI knows. Put the mouse on a cell to see its coordinate and what is there. In the menu "Smalruby Koshien > Practice settings", you can change the map, the rival AI and the turn interval (this challenge uses the map "meadow", the rival AI "stop" and a turn interval of 1 second).',
     [`${C}koshien-l1-connect.step5`]:
         'Click the green flag. The blocks under the connect block run, and "Turn" on the practice game panel goes from 1 to 2. Use the stop button to stop. The panel also has a green flag and a stop button.',
     [`${C}koshien-l1-connect.debug1`]:
         'If you cannot see the panel, open it from the menu "Smalruby Koshien > Practice game panel".',
     [`${C}koshien-l1-connect.debug2`]:
-        'If the turn does not go up, check that "end the turn" is attached under the connect block, and look for errors in the log of the panel.',
+        'If the turn does not go up, check that "turn over" is attached under the connect block, and look for errors in the log of the panel.',
     [`${C}koshien-l1-walk.name`]: 'Walk a fixed route',
     [`${C}koshien-l1-walk.task`]:
         'You (player1) are at 3:2 and the goal is at 8:9. Walk right to 8:2 and then down to 8:9, one cell per turn, and reach the goal.\nA coordinate is written like "x:y"',
     [`${C}koshien-l1-walk.step1`]:
-        'Understand the task and the activity diagram. Line up pairs of "move" and "end the turn" until the goal.',
+        'Understand the task and the activity diagram. Line up pairs of "move to" and "turn over" until the goal.',
     [`${C}koshien-l1-walk.step2`]:
         'Find yourself and the goal on the board of the panel. Put the mouse on a cell to see "coordinate x:y". Going right adds 1 to x, and going down adds 1 to y.',
     [`${C}koshien-l1-walk.step3`]:
-        '"move to coordinate (4:2)" books a move to the next cell. You move only when "end the turn" runs. You can move once per turn.',
+        '"move to (4:2)" books a move to the next cell. You move only when "turn over" runs. You can move once per turn.',
     [`${C}koshien-l1-walk.step4`]:
         'Duplicate the pair with a right click and change the coordinate. It is 12 cells to the goal. Check the cells on the panel as you go.',
     [`${C}koshien-l1-walk.step5`]:
@@ -480,22 +480,22 @@ export const en = {
     [`${C}koshien-l1-walk.debug1`]:
         'If the log says the coordinate cannot be moved to, put the mouse on that cell and check that it is next to you and is not a wall.',
     [`${C}koshien-l1-walk.debug2`]:
-        'If it moves too fast to follow, make the turn interval longer in the practice settings. "Expand" on the log makes a long log easier to read.',
+        'If it moves too fast to follow, make the turn interval longer in the practice settings. "🔲 Expand" on the log makes a long log easier to read.',
 
     'gui.lessons.lesson.koshien-l2.name': 'Reach the goal by hand',
     [`${C}koshien-l2-by-hand.name`]: 'Reach the goal by hand',
     [`${C}koshien-l2-by-hand.task`]:
-        'Click the command blocks one by one and take the player to the goal (8:9).\nEvery turn, click "look around → move → end the turn" in this order',
+        'Click the command blocks one by one and take the player to the goal (8:9).\nEvery turn, click "look around → move → turn over" in this order',
     [`${C}koshien-l2-by-hand.step1`]:
         'The connect block is already there. First click the green flag. Only the connect block runs, and the game waits at turn 1. Click the green flag again to start over.',
     [`${C}koshien-l2-by-hand.step2`]:
-        'Put "get the map information around coordinate (0:0)" in the code area, put "(player) (coordinate)" into (0:0), and click it. Switch to "Mine" and you can see the 5×5 cells around you.',
+        'Put "get map around (0:0)" in the code area, put "(player) of (position)" into (0:0), and click it. Switch to "My AI" and you can see the 5×5 cells around you.',
     [`${C}koshien-l2-by-hand.step3`]:
-        'Put "move to coordinate (4:2)" and click it. You do not move yet. A move is booked, and the log shows it.',
+        'Put "move to (4:2)" and click it. You do not move yet. A move is booked, and the log shows it.',
     [`${C}koshien-l2-by-hand.step4`]:
-        'Click "end the turn". The player moves and the turn goes up by 1. Change the coordinate and repeat.',
+        'Click "turn over". The player moves and the turn goes up by 1. Change the coordinate and repeat.',
     [`${C}koshien-l2-by-hand.step5`]:
-        'You can do 2 actions (look around, move) per turn, and move only once. Click a third one and see what the log says. "end the turn" gives the actions back. Reach the goal and you are done!',
+        'You can do 2 actions (look around, move) per turn, and move only once. Click a third one and see what the log says. "turn over" gives the actions back. Reach the goal and you are done!',
     [`${C}koshien-l2-by-hand.debug1`]:
         'If nothing happens when you click, click the green flag and check that the game has started on the panel.',
     [`${C}koshien-l2-by-hand.debug2`]:
@@ -504,15 +504,14 @@ export const en = {
     'gui.lessons.lesson.koshien-l3.name': 'Coordinates are text',
     [`${C}koshien-l3-join.name`]: 'Join a coordinate',
     [`${C}koshien-l3-join.task`]:
-        'Add 1 to "(player) of (x coordinate)", then join ":" and y to make the next coordinate "x:y". Go 5 cells right and 7 cells down to the goal (8:9).\nA coordinate is text, not a number',
+        'Add 1 to "(player) of (x)", then join ":" and y to make the next coordinate "x:y". Go 5 cells right and 7 cells down to the goal (8:9).\nA coordinate is text, not a number',
     [`${C}koshien-l3-join.step1`]:
         'Understand the task and the activity diagram. "Repeat 5" goes right and "repeat 7" goes down; each time you make the next coordinate and move to it.',
     [`${C}koshien-l3-join.step2`]:
-        '"(player) of (position)" is text like "3:2"; "(player) of (x coordinate)" is a number like 3. If you put a number straight into "join", the practice game stops, just like Ruby in the real game. Make the number text first with a "join" whose right side is empty, like "join (x coordinate) ( )" (.to_s in Ruby).',
+        '"(player) of (position)" is text like "3:2"; "(player) of (x)" is a number like 3. If you put a number straight into "join", the practice game stops, just like Ruby in the real game. Make the number text first with a "join" whose right side is empty, like "join (x coordinate) ( )" (.to_s in Ruby).',
     [`${C}koshien-l3-join.step3`]:
         'The cell to the right is "(x coordinate) + 1" made into text, joined with ":" and "y coordinate". From 3:2 it is "4:2".',
-    [`${C}koshien-l3-join.step4`]:
-        'Put "move to position ( )" and "end the turn" in "repeat 5". To go down, add 1 to y instead.',
+    [`${C}koshien-l3-join.step4`]: 'Put "move to ( )" and "turn over" in "repeat 5". To go down, add 1 to y instead.',
     [`${C}koshien-l3-join.step5`]:
         'Click the green flag. When you reach the goal, you are done! If it stops, read the last error in the log. "join: a number (3) and text (":") cannot be joined" means you forgot to make the number text.',
     [`${C}koshien-l3-join.debug1`]:
@@ -535,18 +534,18 @@ export const en = {
     [`${C}koshien-l3-split.debug1`]:
         'If the player keeps going right, check the letters you compare. Click a text block to see its value in a speech bubble.',
     [`${C}koshien-l3-split.debug2`]:
-        'Switch to "mine" and check that your position and the goal position match the letters you compare.',
+        'Switch to "My AI" and check that your position and the goal position match the letters you compare.',
     [`${C}koshien-l3-position.name`]: 'Use the coordinate blocks',
     [`${C}koshien-l3-position.task`]:
-        'Make a coordinate with "position (x) (y)", split it with "(position) of (x coordinate)", and go to the goal as before.\nThis works for coordinates over 10 too, without counting letters',
+        'Make a coordinate with "position (x) (y)", split it with "(position) of (x)", and go to the goal as before.\nThis works for coordinates over 10 too, without counting letters',
     [`${C}koshien-l3-position.step1`]:
         'Understand the task and the activity diagram. You do the same as the last challenge, with the coordinate blocks of Koshien.',
     [`${C}koshien-l3-position.step2`]:
         '"position ((x coordinate) + 1) (y coordinate)" makes the cell on the right. You can put numbers in as they are; no need to make them text.',
     [`${C}koshien-l3-position.step3`]:
-        '"((goal) of (position)) of (x coordinate)" gives the goal x as a number. It splits two-digit coordinates such as "12:3" correctly too.',
+        '"((goal) of (position)) of (x)" gives the goal x as a number. It splits two-digit coordinates such as "12:3" correctly too.',
     [`${C}koshien-l3-position.step4`]:
-        'Repeat until "(x coordinate) = ((goal) of (position)) of (x coordinate)" to go right. Go down the same way, comparing y.',
+        'Repeat until "(x coordinate) = ((goal) of (position)) of (x)" to go right. Go down the same way, comparing y.',
     [`${C}koshien-l3-position.step5`]: 'Click the green flag. When you reach the goal, you are done!',
     [`${C}koshien-l3-position.debug1`]:
         'Click a coordinate block to see the coordinate it makes in a speech bubble. Check it is the one you expect.',
@@ -562,9 +561,9 @@ export const en = {
     [`${C}koshien-l4-variable.step2`]:
         'Make 3 variables (goal, x, y). "set (goal) to ((goal) of (position))" remembers the goal coordinate, so you need not look it up again.',
     [`${C}koshien-l4-variable.step3`]:
-        'Remember where you are with "set (x) to ((player) of (x coordinate))" and "set (y) to ((player) of (y coordinate))". "change (x) by (1)" gives the cell on the right.',
+        'Remember where you are with "set (x) to ((player) of (x))" and "set (y) to ((player) of (y))". "change (x) by (1)" gives the cell on the right.',
     [`${C}koshien-l4-variable.step4`]:
-        '"if (x) < ((goal) of (x coordinate)) then" change x by 1, "else" change y by 1. Then "move to position (x) (y)" and "end the turn". Repeat this until "(player) of (position) = (goal)".',
+        '"if (x) < ((goal) of (x)) then" change x by 1, "else" change y by 1. Then "move to (position (x) (y))" and "turn over". Repeat this until "(player) of (position) = (goal)".',
     [`${C}koshien-l4-variable.step5`]:
         'Click the green flag. Watch x and y grow in the variable monitors on the stage. When you reach the goal, you are done!',
     [`${C}koshien-l4-variable.debug1`]:
@@ -575,15 +574,15 @@ export const en = {
     'gui.lessons.lesson.koshien-l5.name': 'Follow the route with a list',
     [`${C}koshien-l5-route.name`]: 'Follow the route with a list',
     [`${C}koshien-l5-route.task`]:
-        'Put the route to the goal in a list with "store shortest goal path to list (route)". Move to item 1 of the list and delete it, until the list is empty, to reach the goal',
+        'Put the route to the goal in a list with "store shortest goal path to list: (route)". Move to item 1 of the list and delete it, until the list is empty, to reach the goal',
     [`${C}koshien-l5-route.step1`]:
         'Understand the task and the activity diagram. Find the route only once, then follow the list from the first item.',
     [`${C}koshien-l5-route.step2`]:
-        'Make the list "route" and click "store shortest goal path to list (route)". The list monitor on the stage shows the coordinates. Item 1 (the first) is where you are; the last ("length of (route)") is the goal.',
+        'Make the list "route" and click "store shortest goal path to list: (route)". The list monitor on the stage shows the coordinates. Item 1 (the first) is where you are; the last ("length of (route)") is the goal.',
     [`${C}koshien-l5-route.step3`]:
         'Item 1 is where you are, so delete it with "delete (1) of (route)". Then item 1 is the next cell. The hint picture shows (0 + 1), which means 1.',
     [`${C}koshien-l5-route.step4`]:
-        'Repeat "move to position (item (1) of (route))", "delete (1) of (route)" and "end the turn" until "length of (route) = 0".',
+        'Repeat "move to (item (1) of (route))", "delete (1) of (route)" and "turn over" until "length of (route) = 0".',
     [`${C}koshien-l5-route.step5`]:
         'Click the green flag. The coordinates in the list monitor go away one by one. When you reach the goal, you are done!',
     [`${C}koshien-l5-route.debug1`]:
@@ -598,15 +597,15 @@ export const en = {
     [`${C}koshien-l6-search.step1`]:
         'Understand the task and the activity diagram. Inside "forever", repeat: look around, find the route, move, end the turn.',
     [`${C}koshien-l6-search.step2`]:
-        '"get map area around position ((player) of (position))" shows the 5×5 cells around you. Switch to "mine" to see the known cells grow.',
+        '"get map around ((player) of (position))" shows the 5×5 cells around you. Switch to "My AI" to see the known cells grow.',
     [`${C}koshien-l6-search.step3`]:
-        'Item 1 of the route is where you are and item 2 is the next cell. Use "move to position (item (2) of (route))". The hint picture shows item (1 + 1), which means item 2; in the block you can type 2.',
+        'Item 1 of the route is where you are and item 2 is the next cell. Use "move to (item (2) of (route))". The hint picture shows item (1 + 1), which means item 2; in the block you can type 2.',
     [`${C}koshien-l6-search.step4`]:
         'You can act at most 2 times a turn (look around, move), and move only once. Put look around, find the route, move and end the turn in "forever", one of each. Finding the route is not an action.',
     [`${C}koshien-l6-search.step5`]:
         'Click the green flag. When you reach the goal, you are done! Try adding one more "look around" and see what error the log shows.',
     [`${C}koshien-l6-search.debug1`]:
-        'If the log says you cannot act any more this turn, check that one turn does not look around or move 3 times or more. "End the turn" resets the count.',
+        'If the log says you cannot act any more this turn, check that one turn does not look around or move 3 times or more. "turn over" resets the count.',
     [`${C}koshien-l6-search.debug2`]:
-        'If the player stays on the same cell, check that "end the turn" comes after the move. A move is only a reservation until "end the turn".',
+        'If the player stays on the same cell, check that "turn over" comes after the move. A move is only a reservation until "turn over".',
 };

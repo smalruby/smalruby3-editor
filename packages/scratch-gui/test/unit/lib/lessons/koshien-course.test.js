@@ -2,6 +2,7 @@
  * コース「スモウルビー甲子園にちょうせん」（ブロック・#2714 の前半・#3326）の仕様。
  * 判定は練習ゲームの状態（`koshien` の goal）で見るので、ここでは goal の評価に練習ゲームの状態（snapshot.koshien）を渡して確かめる。
  */
+import koshienTranslations from '@smalruby/scratch-vm/src/extensions/koshien/translations.json';
 import {
     COURSE_CATEGORIES,
     COURSES,
@@ -233,6 +234,46 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
             }
         },
     );
+
+    test('the hints name the koshien blocks as the palette shows them (ja / ja-Hira)', () => {
+        // ブロックの名前は拡張機能の表示名（translations.json）にそろえる。ふりがなの文は分かち書きなので、空白をのぞいてくらべる
+        const unspaced = (text) => text.replace(/\s/g, '');
+        const courseText = (locale) =>
+            Object.keys(locale)
+                .filter((id) => /^gui\.lessons\.challenge\.koshien-/.test(id))
+                .map((id) => unspaced(locale[id]))
+                .join('\n');
+        [
+            ['ja', ja],
+            ['ja-Hira', jaHira],
+        ].forEach(([name, locale]) => {
+            const label = (opcode) => unspaced(koshienTranslations[name][`koshien.${opcode}`]);
+            const text = courseText(locale);
+            expect({ name, connect: text.includes(label('connectGame').replace('[NAME]', '(player1)')) }).toEqual({
+                name,
+                connect: true,
+            });
+            expect({ name, turnOver: text.includes(label('turnOver')) }).toEqual({ name, turnOver: true });
+            expect({ name, moveTo: text.includes(label('moveTo').replace('[POSITION]', '(4:2)')) }).toEqual({
+                name,
+                moveTo: true,
+            });
+        });
+    });
+
+    test('the English hints name the koshien blocks as the palette shows them', () => {
+        // 英語の表示名は scratch-vm の extensions/koshien/index.js の default
+        const text = Object.keys(en)
+            .filter((id) => /^gui\.lessons\.challenge\.koshien-/.test(id))
+            .map((id) => en[id])
+            .join('\n');
+        ['connect game server with the player name (player1)', '"turn over"', '"move to (4:2)"'].forEach((name) =>
+            expect({ name, used: text.includes(name) }).toEqual({ name, used: true }),
+        );
+        ['end the turn"', 'move to coordinate', 'move to position', '"Mine"'].forEach((name) =>
+            expect({ name, used: text.includes(name) }).toEqual({ name, used: false }),
+        );
+    });
 
     test('every message of the course is in en / ja / ja-Hira, and ja-Hira has no kanji', () => {
         const ids = Object.keys(ja).filter((id) =>
