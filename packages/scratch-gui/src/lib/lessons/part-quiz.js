@@ -6,6 +6,7 @@
 // クリックして答える。問いは部分の名前（文字列）の代わりに `{rubyLine, name}`（行の番号と、聞くブロックの名前の
 // message descriptor）。
 import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect, revealRubyLine } from './hint-targets';
+import { resolveCodeSprite } from './insert-sprite-code';
 import { PART_NAMES } from './part-names';
 
 /** まちがえたときに、正しい場所を光らせておく時間（ms）。 */
@@ -108,4 +109,20 @@ export const partQuizRevealRect = (question, doc, avoid = null) => {
     const rect = findRubyLineRowRect(doc, question.rubyLine);
     if (rect && !rectsOverlap(rect, avoid)) return rect;
     return revealRubyLine(doc, question.rubyLine) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
+};
+
+/**
+ * 行を聞く問いが聞いているプログラムのスプライト（チャレンジの `code` を入れたスプライト。始め方と同じ決め方・
+ * insert-sprite-code.js の resolveCodeSprite）。ほかのスプライト（ネズミ）を選んでいると、ルビータブにはそのスプライトの
+ * プログラムが出て、行の番号だけでは答え合わせできない（#3316）。
+ * @param {?object} vm - Scratch VM。
+ * @param {?object} setup - チャレンジの setup（始め方と同じく、コースの setup を合わせたもの・challenge-setup.js の
+ *   setupForChallenge。`spriteCodes` と `sprites` を見る）。
+ * @returns {?object} スプライト。setup がスプライトを決めていない（ネコだけの作品）・VM が無いときは null。
+ */
+export const partQuizAnswerSprite = (vm, setup) => {
+    if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets) || !setup) return null;
+    const spriteCodes = Array.isArray(setup.spriteCodes) ? setup.spriteCodes : [];
+    const preferred = Array.isArray(setup.sprites) && setup.sprites.length > 0 ? setup.sprites[0] : null;
+    return resolveCodeSprite(vm, spriteCodes, preferred);
 };

@@ -7,6 +7,7 @@ import {
     isPartQuizAnswer,
     isPointInRect,
     isRubyLineQuestion,
+    partQuizAnswerSprite,
     partQuizRevealRect,
     partQuizTarget,
     validatePartQuiz,
@@ -134,6 +135,29 @@ describe('part quiz', () => {
                 right: 600,
                 bottom: 160,
             });
+        });
+    });
+
+    describe('partQuizAnswerSprite: the sprite whose program the questions on lines ask about (#3316)', () => {
+        const sprite = (id, name) => ({ id, isOriginal: true, isStage: false, getName: () => name });
+        const stage = { id: 'stage', isOriginal: true, isStage: true, getName: () => 'Stage' };
+        const cat = sprite('cat', 'Sprite1');
+        const mouse = sprite('mouse', 'Mouse1');
+        const vm = { runtime: { targets: [stage, mouse, cat] } };
+
+        test('is the sprite that is not in spriteCodes (the cat), not the mouse', () => {
+            expect(partQuizAnswerSprite(vm, { spriteCodes: [{ sprite: 'Mouse1', code: 'x' }] })).toBe(cat);
+        });
+
+        test('is the first of setup.sprites when the challenge replaces the cat', () => {
+            expect(partQuizAnswerSprite(vm, { sprites: ['Mouse1'] })).toBe(mouse);
+        });
+
+        test('is null when the setup does not name the sprite, or without a VM', () => {
+            expect(partQuizAnswerSprite(vm, {})).toBeNull();
+            expect(partQuizAnswerSprite(vm, null)).toBeNull();
+            expect(partQuizAnswerSprite(null, { sprites: ['Mouse1'] })).toBeNull();
+            expect(partQuizAnswerSprite({ id: 'vm' }, { sprites: ['Mouse1'] })).toBeNull();
         });
     });
 });
