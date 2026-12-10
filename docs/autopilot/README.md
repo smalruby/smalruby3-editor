@@ -552,6 +552,19 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 競合していたら develop を topic に取り込む（判断は `epic-pr.js` の `topicSyncPlan`、I/O は `epic-merge.js` の
 `applyEpicTopicSync` / `runTopicSync`）。
 
+子のマージが起きない EPIC（子が全部済んで**リリース確認**（Release Check）で待つもの・**EPIC Decomposed** のもの）は、
+これだけでは見られず、develop が進んで競合しても取りこみが始まらない。そこで、ボードを取り直したあと
+（`refreshBoardAndProjectTrackers`）に `applyEpicTopicConflictWatch` が次を行う（一時停止中はしない）。
+
+- 10 分ごと（`shouldWatchTopicConflicts`）に、develop 宛ての open な PR の一覧を 1 回だけ読む（`listOpenTopicPrs`）。
+- 見る EPIC（`selectTopicConflictWatch`）ごとに、その一覧から topic → develop の PR を選ぶ（`topicPrForEpic`）。
+  選ぶ順は、daemon の目印（`<!-- autopilot-epic-pr epic=N -->`）→ 子の `autopilot-base:` から分かる topic →
+  本文の `Refs #N` → ブランチ名の末尾の `-N`。リリース確認で待つ EPIC は子が閉じていてボードに載らないので、PR の側から探す。
+- `CONFLICTING` なら、取り込む PR（`<topic>-sync-develop`）がもうあるかを 1 回だけ読み、取り込みの対象にする
+  （`topicConflictSyncTarget`）。あとは下の 1.〜6. と同じ。
+- 追跡中の EPIC は見ない。取り込みに失敗した EPIC は、失敗から 1 日は自動では始め直さない（`state.topicSyncFailed`。
+  同じ worker とコメントを繰り返さない）。モニターの「コンフリクトを解消してもらう」で始め直せば、失敗の覚えは消える。
+
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
@@ -570,7 +583,7 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
 
 read は、子を topic にマージしたときに読む `getEpicPrFacts`（もとからある 1 回）に相乗りし、追加は取り込み中の
-PR の数だけ（`getPrMergeFacts`）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
+PR の数だけ（`getPrMergeFacts`）と、子のマージが起きない EPIC の見張りの 10 分ごとの一覧 1 回（見る EPIC が無ければ読まない）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
 起動時の `bootEpicTopicPrs` で見つけ直す。
 
 ### リリース確認（分解済み EPIC の最後の確認）
