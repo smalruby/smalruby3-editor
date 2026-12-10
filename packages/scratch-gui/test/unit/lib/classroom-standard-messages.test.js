@@ -104,19 +104,21 @@ describe('gui.classroom.board.standardCreated', () => {
 
     test('one: no "in the order of the unit"', () => {
         expect(created('ja', ja, 1)).toBe(
-            '✓ 1 件の課題を作成しました。授業日と参加コードは、それぞれの課題の画面で決めます。',
+            '✓ 1 件の課題を作成しました。授業日は今日にしてあります。授業日と参加コードは、それぞれの課題の画面で直せます。',
         );
         expect(created('ja-Hira', jaHira, 1)).not.toContain('じゅん');
+        expect(created('ja-Hira', jaHira, 1)).toContain('じゅぎょうびは きょうに してあります。');
         expect(created('en', en, 1)).toBe(
-            '✓ Created 1 assignment. Set the lesson date and share the join code on each assignment.',
+            '✓ Created 1 assignment. The lesson date is set to today. You can change the lesson date and the join code on each assignment.',
         );
     });
 
     test('two or more: in the order of the unit', () => {
         expect(created('ja', ja, 3)).toBe(
-            '✓ 3 件の課題を作成しました（単元の順）。授業日と参加コードは、それぞれの課題の画面で決めます。',
+            '✓ 3 件の課題を作成しました（単元の順）。授業日は今日にしてあります。授業日と参加コードは、それぞれの課題の画面で直せます。',
         );
         expect(created('ja-Hira', jaHira, 3)).toContain('3 こ の かだいを つくりました（たんげんの じゅん）');
         expect(created('en', en, 3)).toContain('Created 3 assignments (in the order of the unit).');
+        expect(created('en', en, 3)).toContain('The lesson date is set to today.');
     });
 });

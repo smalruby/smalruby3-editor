@@ -1785,7 +1785,7 @@ const TeacherAssignmentBoard = ({
                         <FormattedMessage
                             defaultMessage={
                                 '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. ' +
-                                'Set the lesson date and share the join code on each assignment.'
+                                'The lesson date is set to today. You can change the lesson date and the join code on each assignment.'
                             }
                             description="Success alert after creating assignments from the standard assignments (#3036)"
                             id="gui.classroom.board.standardCreated"
