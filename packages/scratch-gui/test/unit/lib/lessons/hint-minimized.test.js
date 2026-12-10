@@ -110,6 +110,65 @@ describe('minimizedHintPosition', () => {
         });
     });
 
+    // R1 の 0-4 を 844×390 の横向きで開き、命令一覧も開いているとき（#3384）。ツールバーの下へ下げた札が、
+    // 命令一覧の見出しの「◀」を覆っていた。命令一覧の右（エディタの上の端）へ横にずらす
+    describe('with the command list open (SP, #3384)', () => {
+        const sp = { left: 56, top: 40, width: 844, height: 390 };
+        const spBar = { left: 56, top: 0, right: 844, bottom: 40 };
+        const button = { left: 502, top: 6, right: 562, bottom: 34 };
+        const wide = { width: 288, height: 30 };
+        const toolbar = [
+            { left: 64, top: 46, right: 100, bottom: 82 }, // ▶
+            { left: 231, top: 42, right: 325, bottom: 87 }, // 命令一覧
+            { left: 330, top: 42, right: 420, bottom: 87 }, // 自動置換
+        ];
+        const close = { left: 284, top: 93, right: 328, bottom: 137 }; // ◀
+        const search = { left: 64, top: 146, right: 328, bottom: 190 }; // 検索の欄
+        const panel = { left: 56, top: 88, right: 337, bottom: 390 };
+        const apart = (position, c) =>
+            position.left >= c.right ||
+            position.left + wide.width <= c.left ||
+            position.top >= c.bottom ||
+            position.top + wide.height <= c.top;
+
+        test('moves to the right of the command list, keeping the ◀, the search box and the switches free', () => {
+            const position = minimizedHintPosition({
+                bar: spBar,
+                hintButton: button,
+                stage: null,
+                chip: wide,
+                viewport: sp,
+                obstacles: [...toolbar, close, search],
+                panels: [panel],
+            });
+            expect(position).toEqual({ left: 343, top: 93 });
+            [...toolbar, close, search].forEach((c) => expect(apart(position, c)).toBe(true));
+        });
+
+        test('moves under the ◀ and the search box when it does not fit right of the list', () => {
+            const narrow = { ...sp, width: 600 };
+            const position = minimizedHintPosition({
+                bar: spBar,
+                hintButton: button,
+                stage: null,
+                chip: wide,
+                viewport: narrow,
+                obstacles: [...toolbar, close, search],
+                panels: [panel],
+            });
+            expect(position.top).toBe(196);
+            [...toolbar, close, search].forEach((c) => expect(apart(position, c)).toBe(true));
+        });
+
+        test('a panel that the tag does not cover does not move it (PC)', () => {
+            const side = { left: 0, top: 130, right: 280, bottom: 600 };
+            expect(minimizedHintPosition({ bar, hintButton, stage: null, chip, viewport, panels: [side] })).toEqual({
+                left: 860,
+                top: 94,
+            });
+        });
+    });
+
     test('controls that the tag does not cover do not move it (PC)', () => {
         const controls = [
             { left: 300, top: 94, right: 400, bottom: 130 },
