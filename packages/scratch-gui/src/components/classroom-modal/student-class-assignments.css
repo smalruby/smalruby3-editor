@@ -1,0 +1,223 @@
+@import '../../css/smalruby-tokens.css';
+
+/* 生徒の「課題の一覧」（EPIC #2704・docs/classroom/ui-ux.md の「クラスの課題を選ぶ」）。
+   帯・今日の課題の帯・凡例は 1300x600 でスクロールせずに見え、一覧の枠の中だけスクロールする。 */
+
+.screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.notice {
+    margin-bottom: 0.35rem;
+    color: #3a4560;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.error {
+    margin-bottom: 0.35rem;
+    color: #b3261e;
+    font-size: 0.8rem;
+}
+
+.today {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #c9d7f5;
+    border-radius: 10px;
+    background-color: #f1f5fd;
+}
+
+.today-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.5rem;
+    min-width: 0;
+}
+
+.today-label {
+    flex-basis: 100%;
+    color: #555f7c;
+    font-size: 0.72rem;
+}
+
+.today-name {
+    overflow: hidden;
+    color: $color-text;
+    font-weight: $font-weight-bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.today-button {
+    flex: none;
+    width: auto;
+    padding: 0.5rem 1rem;
+    font-size: 0.95rem;
+}
+
+.today-current {
+    flex: none;
+    color: #555f7c;
+    font-size: 0.8rem;
+}
+
+.list {
+    max-height: 15rem;
+    overflow-y: auto;
+    border: 1px solid #dfe3ec;
+    border-radius: 10px;
+    background-color: $color-surface;
+}
+
+.section + .section {
+    border-top: 1px solid #eef0f5;
+}
+
+/* トピックの見出しはクラス管理の見出しと同じ青の文字 */
+.topic {
+    margin: 0;
+    padding: 0.35rem 0.75rem 0.1rem;
+    color: $color-action;
+    font-size: 0.8rem;
+    font-weight: $font-weight-bold;
+}
+
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.4rem 0.75rem;
+    border: none;
+    border-left: 3px solid transparent;
+    background: none;
+    color: $color-text;
+    font-family: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.row:hover:not(:disabled) {
+    background-color: #f7f8fb;
+}
+
+.row:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: -2px;
+}
+
+/* いま開いている課題の行は左に青の線 */
+.row[data-current='true'] {
+    border-left-color: $color-action;
+    background-color: #f1f5fd;
+    cursor: default;
+}
+
+.pin {
+    flex: none;
+}
+
+.row-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row-date {
+    flex: none;
+    color: #555f7c;
+    font-size: 0.75rem;
+}
+
+/* 状態の札: まだ = 灰色の枠、取り組み中 = 青、提出済み = 緑、返却 = だいだい（文字も入れる） */
+.status-badge {
+    flex: none;
+    padding: 0.05rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.status-badge[data-status='todo'] {
+    border-color: #b0b5c6;
+    color: #555f7c;
+}
+
+.status-badge[data-status='inProgress'] {
+    background-color: $color-action;
+    color: $color-surface;
+}
+
+.status-badge[data-status='submitted'] {
+    background-color: #e2f4ea;
+    color: #17663f;
+}
+
+.status-badge[data-status='returned'] {
+    background-color: #fdebd3;
+    color: #8a4b00;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin-top: 0.4rem;
+    color: #555f7c;
+    font-size: 0.75rem;
+}
+
+.confirm {
+    margin-top: 0.6rem;
+    padding: 0.75rem;
+    border: 1px solid #dfe3ec;
+    border-radius: 10px;
+    background-color: #f7f8fb;
+}
+
+.confirm-title {
+    margin: 0 0 0.4rem;
+    color: $color-text;
+    font-size: 1rem;
+}
+
+.confirm-body {
+    margin: 0 0 0.6rem;
+    color: #3a4560;
+    font-size: 0.9rem;
+}
+
+.confirm-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+.confirm-main {
+    width: auto;
+}

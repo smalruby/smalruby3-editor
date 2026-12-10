@@ -6,13 +6,25 @@ import ClassroomModalComponent from '../components/classroom-modal/classroom-mod
 import analytics from '../lib/analytics';
 import classroomAPI from '../lib/classroom-api.js';
 import {
+    evaluateSwitchKickPoll,
+    isClassAssignmentsAvailable,
+    switchConfirmNeeded,
+    todayAssignmentOf,
+} from '../lib/classroom-class-assignments.js';
+import { clearClassSeatId, loadClassSeatId, saveClassSeatId } from '../lib/classroom-class-seat-ids-storage.js';
+import {
     loadPendingKickRequest,
     savePendingKickRequest,
     clearPendingKickRequest,
 } from '../lib/classroom-kick-request-storage.js';
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
 import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
-import { evaluateKickRequestPoll, lastSeatKeyFor, withSeatFreed } from '../lib/classroom-seat-selection.js';
+import {
+    KICK_REQUEST_POLL_INTERVAL_MS,
+    evaluateKickRequestPoll,
+    lastSeatKeyFor,
+    withSeatFreed,
+} from '../lib/classroom-seat-selection.js';
 import {
     CLASSROOM_STUDENT_EVENTS as GA,
     joinCodeResult,
@@ -231,7 +243,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // Once submitted, polling watches the seat grid and clears the pending
     // state when the teacher acts (approve or reject + TTL).
     const [kickRequestDialogSeat, setKickRequestDialogSeat] = useState(null);
-    const [kickRequestPending, setKickRequestPending] = useState(() => loadPendingKickRequest());
+    const [kickRequestPending, setKickRequestPending] = useState(() => {
+        const pending = loadPendingKickRequest();
+        return pending && pending.joinCode ? pending : null;
+    });
     const [kickRequestError, setKickRequestError] = useState(null);
     // Set when polling detects that a previously-pending request has
     // disappeared from the server's activeKickRequestIds *and* the target
@@ -286,8 +301,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // The class (group) from the lookup lets the seat screen recall
             // the number this PC joined the same class with (#1796).
             const seatKey = lastSeatKeyFor(data);
-            if (options && options.forgetSeat) clearLastSeat(seatKey, options.forgetSeat);
+            if (options && options.forgetSeat) {
+                clearLastSeat(seatKey, options.forgetSeat);
+                // The freed seat was not this student's: do not hand its class seat mark on (EPIC #2704).
+                clearClassSeatId(data.groupId, options.forgetSeat);
+            }
             setPendingClassroomInfo({
+                groupId: data.groupId || null,
                 className: data.className || '',
                 assignmentName: data.assignmentName || '',
                 expiresAt: data.expiresAt || null,
@@ -308,7 +328,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // Reopened while a request for this class is pending: the
             // answer may already be in this lookup.
             const pending = loadPendingKickRequest();
-            if (pending && pending.joinCode === joinCode) {
+            if (pending && pending.joinCode && pending.joinCode === joinCode) {
                 applyKickRequestOutcome(evaluateKickRequestPoll(pending, data), data, pending);
             }
         },
@@ -421,6 +441,273 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         onResult: handlePollResult,
     });
 
+    // --- Class assignments (EPIC #2704, docs/classroom/ui-ux.md 「クラスの課題を選ぶ」) ---
+
+    // GET /classrooms/{id}/class-assignments (read when the list opens, never periodically).
+    const [classAssignments, setClassAssignments] = useState(null);
+    // The 1-line notice 「今日の課題は「〜」です ［開く］」 on the joined / welcome back screens.
+    const [todayNotice, setTodayNotice] = useState(null);
+    // Where 「もどる」 of the list goes.
+    const [classAssignmentsBackPhase, setClassAssignmentsBackPhase] = useState('student-status');
+    const [classAssignmentsNotice, setClassAssignmentsNotice] = useState(null);
+    const [switchConfirm, setSwitchConfirm] = useState(null);
+    const [switchKickDialog, setSwitchKickDialog] = useState(null);
+    const [switchKickError, setSwitchKickError] = useState(null);
+    const [switchKickPending, setSwitchKickPending] = useState(() => {
+        const pending = loadPendingKickRequest();
+        return pending && pending.toClassroomId ? pending : null;
+    });
+    // 「提出してから移る」: the assignment to move to once the submission is done.
+    const switchAfterSubmitRef = useRef(null);
+
+    // Show 「今日の課題は「〜」です」 when the joined assignment is not today's one. Best-effort:
+    // the notice is extra, so a failure shows nothing. `pinnedId`: the verify-session value; when
+    // given, the notice is shown only for a teacher's pin (a date-based guess is not news then).
+    const refreshTodayNotice = useCallback(async (token, classroomId, pinnedId) => {
+        try {
+            const data = await classroomAPI.listClassAssignments(token, classroomId);
+            if (token !== sessionTokenRef.current) return;
+            setClassAssignments(data);
+            const today = isClassAssignmentsAvailable(data) ? todayAssignmentOf(data, Date.now()) : null;
+            const show =
+                today &&
+                today.assignment.classroomId !== classroomId &&
+                (pinnedId === null || pinnedId === today.assignment.classroomId);
+            setTodayNotice(show ? today.assignment : null);
+        } catch {
+            setTodayNotice(null);
+        }
+    }, []);
+
+    const loadClassAssignments = useCallback(async () => {
+        const token = classroomState.sessionToken;
+        if (!token || !classroomState.classroomId) return;
+        setIsLoading(true);
+        try {
+            const data = await classroomAPI.listClassAssignments(token, classroomState.classroomId);
+            if (token !== sessionTokenRef.current) return;
+            setClassAssignments(data);
+        } catch (err) {
+            if (token !== sessionTokenRef.current) return;
+            showError(translateError(intl, err));
+        } finally {
+            setIsLoading(false);
+        }
+    }, [classroomState.sessionToken, classroomState.classroomId, intl, showError]);
+
+    const handleOpenClassAssignments = useCallback(() => {
+        clearError();
+        setClassAssignmentsNotice(null);
+        setSwitchConfirm(null);
+        setClassAssignmentsBackPhase(phase === 'student-joined' ? 'student-joined' : 'student-status');
+        setPhase('student-class-assignments');
+        loadClassAssignments();
+    }, [clearError, loadClassAssignments, phase]);
+
+    const handleBackFromClassAssignments = useCallback(() => {
+        clearError();
+        setPhase(classAssignmentsBackPhase);
+    }, [clearError, classAssignmentsBackPhase]);
+
+    // Move to another assignment of the class with the same seat (POST /classrooms/{id}/switch).
+    const switchTo = useCallback(
+        async (to) => {
+            const { sessionToken, classroomId, groupId, seatNumber } = classroomState;
+            if (!sessionToken || !classroomId || !to) return;
+            clearError();
+            setClassAssignmentsNotice(null);
+            setIsLoading(true);
+            let switched = false;
+            try {
+                const data = await classroomAPI.switchClassroom(sessionToken, classroomId, to.classroomId);
+                switched = true;
+                saveClassSeatId(groupId, data.seatNumber, data.classSeatId);
+                dispatch(
+                    setClassroomSession({
+                        role: 'student',
+                        classroomId: data.classroomId,
+                        className: data.className,
+                        classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                        groupId,
+                        assignmentName: data.assignmentName || null,
+                        // The student never learns the join code of the assignment moved to.
+                        joinCode: null,
+                        seatNumber: data.seatNumber,
+                        memberId: data.memberId,
+                        sessionToken: data.sessionToken,
+                        joinedAt: new Date().toISOString(),
+                        rubyteeEnabled: !!(data.rubytee && data.rubytee.enabled === true),
+                    }),
+                );
+                dispatch(setStudentGenai(data.genai));
+                if (data.assignmentName) dispatch(setProjectTitle(data.assignmentName));
+                setJoinedInfo({
+                    className: data.className,
+                    classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                    assignmentName: data.assignmentName || null,
+                    seatNumber: data.seatNumber,
+                    previousComment: data.previousComment || null,
+                });
+                setSwitchConfirm(null);
+                setTodayNotice(null);
+                setAssignmentReopened(false);
+                const nextPhase = await studentAssignment.handleJoined(
+                    data.sessionToken,
+                    data.classroomId,
+                    !!data.hasAssignment,
+                );
+                setPhase(nextPhase || 'student-joined');
+            } catch (err) {
+                if (switched) {
+                    showError(translateError(intl, err));
+                } else if (err.status === 409) {
+                    setSwitchConfirm(null);
+                    setSwitchKickError(null);
+                    setSwitchKickDialog({ seatNumber: (err.body && err.body.seatNumber) || seatNumber, to });
+                } else if (err.status === 400) {
+                    setSwitchConfirm(null);
+                    setClassAssignmentsNotice(
+                        intl.formatMessage(
+                            {
+                                defaultMessage: 'This assignment has no seat No.{seat}. Please tell your teacher.',
+                                description:
+                                    'Notice when the assignment to move to has fewer seats than the student’s seat number',
+                                id: 'gui.classroom.classAssignments.noSeat',
+                            },
+                            { seat: String(seatNumber).padStart(2, '0') },
+                        ),
+                    );
+                } else {
+                    setSwitchConfirm(null);
+                    showError(translateError(intl, err));
+                }
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [classroomState, clearError, dispatch, intl, showError, studentAssignment],
+    );
+
+    // A row, today's main button or the notice's 「開く」: ask first when the work has unsent changes.
+    const handleSelectClassAssignment = useCallback(
+        (to) => {
+            if (!to || to.classroomId === classroomState.classroomId) return;
+            if (switchConfirmNeeded({ projectChanged })) {
+                setSwitchConfirm({ to, fromName: classroomState.assignmentName || '' });
+                if (phase !== 'student-class-assignments') {
+                    setClassAssignmentsBackPhase(phase === 'student-joined' ? 'student-joined' : 'student-status');
+                    setPhase('student-class-assignments');
+                }
+                return;
+            }
+            switchTo(to);
+        },
+        [classroomState.classroomId, classroomState.assignmentName, projectChanged, phase, switchTo],
+    );
+
+    const handleCancelSwitch = useCallback(() => setSwitchConfirm(null), []);
+    const handleSwitchWithoutSubmit = useCallback(() => {
+        if (switchConfirm) switchTo(switchConfirm.to);
+    }, [switchConfirm, switchTo]);
+
+    // Defined after `submit` is available (see below): 「提出してから移る」.
+    const startSubmitRef = useRef(null);
+    const handleSubmitThenSwitch = useCallback(() => {
+        if (!switchConfirm) return;
+        switchAfterSubmitRef.current = switchConfirm.to;
+        setSwitchConfirm(null);
+        if (startSubmitRef.current) startSubmitRef.current();
+    }, [switchConfirm]);
+
+    // Seat taken on the assignment to move to: ask the teacher to free it (switch/kick-request).
+    const handleCancelSwitchKick = useCallback(() => {
+        setSwitchKickDialog(null);
+        setSwitchKickError(null);
+    }, []);
+    const handleConfirmSwitchKick = useCallback(
+        async (reason) => {
+            const { sessionToken, classroomId } = classroomState;
+            if (!switchKickDialog || !sessionToken || !classroomId) return;
+            setSwitchKickError(null);
+            setIsLoading(true);
+            try {
+                const { to } = switchKickDialog;
+                const result = await classroomAPI.createSwitchKickRequest(
+                    sessionToken,
+                    classroomId,
+                    to.classroomId,
+                    reason,
+                );
+                const record = {
+                    requestId: result.requestId,
+                    toClassroomId: to.classroomId,
+                    toName: to.name || '',
+                    seatNumber: switchKickDialog.seatNumber,
+                    reason: reason || null,
+                    createdAt: new Date().toISOString(),
+                };
+                savePendingKickRequest(record);
+                setSwitchKickPending(record);
+                setSwitchKickDialog(null);
+            } catch (err) {
+                setSwitchKickError(translateError(intl, err));
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [classroomState, switchKickDialog, intl],
+    );
+
+    // Watch the request every 5 seconds while it is alive and the tab is visible. The student
+    // stays joined to the current assignment meanwhile (no "only before joining" condition).
+    const switchToRef = useRef(switchTo);
+    switchToRef.current = switchTo;
+    useEffect(() => {
+        const pending = switchKickPending;
+        const { sessionToken, classroomId } = classroomState;
+        if (!pending || !sessionToken || !classroomId) return undefined; // eslint-disable-line no-undefined
+        let stopped = false;
+        const poll = async () => {
+            if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+            let result;
+            try {
+                result = await classroomAPI.getSwitchKickRequest(
+                    sessionToken,
+                    classroomId,
+                    pending.requestId,
+                    pending.toClassroomId,
+                );
+            } catch {
+                return;
+            }
+            if (stopped) return;
+            const outcome = evaluateSwitchKickPoll(result);
+            if (outcome === 'waiting' || !outcome) return;
+            clearPendingKickRequest();
+            setSwitchKickPending(null);
+            if (outcome === 'approved') {
+                switchToRef.current({ classroomId: pending.toClassroomId, name: pending.toName });
+            } else {
+                setClassAssignmentsNotice(
+                    intl.formatMessage(
+                        {
+                            defaultMessage: 'Your request for seat {seat} was not accepted.',
+                            description:
+                                'Notice when the kick request for the assignment to move to was rejected or expired',
+                            id: 'gui.classroom.classAssignments.kickRejected',
+                        },
+                        { seat: String(pending.seatNumber).padStart(2, '0') },
+                    ),
+                );
+            }
+        };
+        const timer = setInterval(poll, KICK_REQUEST_POLL_INTERVAL_MS);
+        return () => {
+            stopped = true;
+            clearInterval(timer);
+        };
+    }, [switchKickPending, classroomState.sessionToken, classroomState.classroomId, intl]);
+
     // --- Confirm join ---
 
     // `via`: 'grid' when the student pressed 「参加する」, 'kick_approved' when the seat freed by
@@ -440,8 +727,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 });
             let joined = false;
             try {
-                const data = await classroomAPI.joinClassroom(pendingJoinCode, seatNumber);
+                const groupId = (pendingClassroomInfo && pendingClassroomInfo.groupId) || null;
+                const data = await classroomAPI.joinClassroom(
+                    pendingJoinCode,
+                    seatNumber,
+                    null,
+                    loadClassSeatId(groupId, seatNumber),
+                );
                 joined = true;
+                saveClassSeatId(groupId, data.seatNumber, data.classSeatId);
                 seatSelect('ok');
                 dispatch(
                     setClassroomSession({
@@ -449,6 +743,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                         classroomId: data.classroomId,
                         className: data.className,
                         classYear: typeof data.classYear === 'number' ? data.classYear : null,
+                        groupId,
                         assignmentName: data.assignmentName || null,
                         joinCode: pendingJoinCode,
                         seatNumber: data.seatNumber,
@@ -501,6 +796,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     !!data.hasAssignment,
                 );
                 setPhase(nextPhase || 'student-joined');
+                if (groupId) refreshTodayNotice(data.sessionToken, data.classroomId, null);
             } catch (err) {
                 // Only the join itself: once joined, later failures are not the seat's.
                 if (!joined) seatSelect(err.status === 409 ? 'taken' : 'error');
@@ -524,6 +820,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             joinErrorTitle,
             studentAssignment,
             track,
+            refreshTodayNotice,
         ],
     );
 
@@ -596,6 +893,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             await Promise.all([studentAssignment.refreshContinueOptions(), studentAssignment.refreshLesson()]);
             if (token !== sessionTokenRef.current) return;
             setStatusCheckedSeq((n) => n + 1);
+            // The teacher's 「今日の課題」 (EPIC #2704): a 1-line notice when it is another assignment.
+            if (result.todayAssignmentId && result.todayAssignmentId !== classroomState.classroomId) {
+                refreshTodayNotice(token, classroomState.classroomId, result.todayAssignmentId);
+            } else {
+                setTodayNotice(null);
+            }
             // The lesson progress row is built from the device's lesson records
             // (#1599); take in what another tab wrote. Opening this screen is also
             // a moment to send the progress to the class (#1600): catches up what
@@ -647,6 +950,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         handleJoinWithCode,
         studentAssignment,
         track,
+        classroomState.classroomId,
+        refreshTodayNotice,
     ]);
 
     useEffect(() => {
@@ -677,6 +982,20 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         submit,
         track,
     ]);
+
+    // 「提出してから移る」(EPIC #2704): open the submit confirmation, and move once it is done.
+    // Cancelling the submission closes the modal, which drops the move as well.
+    startSubmitRef.current = submit.handleStartSubmit;
+    useEffect(() => {
+        if (!switchAfterSubmitRef.current) return;
+        if (phase === 'student-submit-done') {
+            const to = switchAfterSubmitRef.current;
+            switchAfterSubmitRef.current = null;
+            switchTo(to);
+        } else if (phase !== 'student-submit-confirm') {
+            switchAfterSubmitRef.current = null;
+        }
+    }, [phase, switchTo]);
 
     // --- Leave classroom ---
 
@@ -722,6 +1041,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 }
             }
             dispatch(clearClassroomSession());
+            clearClassSeatId(classroomState.groupId, seatNumber);
             showSeatSelection(joinCode, withSeatFreed(data, seatNumber), { forgetSeat: seatNumber });
         };
         switchingSeatRef.current = true;
@@ -745,7 +1065,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             // A kick request is still pending (the student closed the modal
             // while waiting): go straight back to that class's seat screen.
             const pending = loadPendingKickRequest();
-            if (pending && !classroomState.sessionToken) {
+            if (pending && pending.joinCode && !classroomState.sessionToken) {
                 handleJoinWithCode(pending.joinCode);
             }
             return;
@@ -837,7 +1157,22 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             assignment={studentAssignment.assignment}
             assignmentReopened={assignmentReopened}
             assignmentPageIndex={studentAssignment.assignmentPageIndex}
+            classAssignments={classAssignments}
+            classAssignmentsNotice={classAssignmentsNotice}
             classroomState={classroomState}
+            switchConfirm={switchConfirm}
+            switchKickDialog={switchKickDialog}
+            switchKickError={switchKickError}
+            switchKickPending={switchKickPending}
+            todayNotice={todayNotice}
+            onBackFromClassAssignments={handleBackFromClassAssignments}
+            onCancelSwitch={handleCancelSwitch}
+            onCancelSwitchKick={handleCancelSwitchKick}
+            onConfirmSwitchKick={handleConfirmSwitchKick}
+            onOpenClassAssignments={handleOpenClassAssignments}
+            onSelectClassAssignment={handleSelectClassAssignment}
+            onSubmitThenSwitch={handleSubmitThenSwitch}
+            onSwitchWithoutSubmit={handleSwitchWithoutSubmit}
             continueOptions={studentAssignment.continueOptions}
             error={error}
             hasAssignment={studentAssignment.hasAssignment}

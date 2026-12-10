@@ -89,3 +89,17 @@ describe('classroom-kick-request-storage', () => {
         expect(window.localStorage.getItem(KICK_REQUEST_STORAGE_KEY)).toBeNull();
     });
 });
+
+describe('kick request to the assignment to move to (EPIC #2704)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('keeps toClassroomId instead of joinCode', () => {
+        const {
+            loadPendingKickRequest: load,
+            savePendingKickRequest: save,
+        } = require('../../../src/lib/classroom-kick-request-storage.js');
+        save({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
+        expect(load()).toMatchObject({ requestId: 'r1', toClassroomId: 'c2', toName: 'めいろ', seatNumber: 3 });
+        expect(load().joinCode).toBeUndefined();
+    });
+});

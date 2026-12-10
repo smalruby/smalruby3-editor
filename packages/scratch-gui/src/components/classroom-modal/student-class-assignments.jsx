@@ -1,0 +1,410 @@
+import PropTypes from 'prop-types';
+import React, { useCallback } from 'react';
+import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
+import {
+    classAssignmentSections,
+    lessonDateLabel,
+    todayAssignmentOf,
+} from '../../lib/classroom-class-assignments.js';
+import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
+import styles from './student-class-assignments.css';
+import partStyles from './student-screen-parts.css';
+import StudentTextLink from './student-text-link.jsx';
+
+const messages = defineMessages({
+    todo: {
+        defaultMessage: 'Not yet',
+        description: 'Status badge of an assignment in the student class assignment list: not started',
+        id: 'gui.classroom.classAssignments.status.todo',
+    },
+    inProgress: {
+        defaultMessage: 'Working',
+        description: 'Status badge of an assignment in the student class assignment list: joined, not submitted',
+        id: 'gui.classroom.classAssignments.status.inProgress',
+    },
+    submitted: {
+        defaultMessage: 'Submitted',
+        description: 'Status badge of an assignment in the student class assignment list: submitted',
+        id: 'gui.classroom.classAssignments.status.submitted',
+    },
+    returned: {
+        defaultMessage: 'Returned',
+        description: 'Status badge of an assignment in the student class assignment list: returned by the teacher',
+        id: 'gui.classroom.classAssignments.status.returned',
+    },
+    noTopic: {
+        defaultMessage: 'No topic',
+        description: 'Heading of the assignments without a topic in the student class assignment list',
+        id: 'gui.classroom.classAssignments.noTopic',
+    },
+});
+
+const STATUS_KEYS = ['todo', 'inProgress', 'submitted', 'returned'];
+
+/**
+ * 状態の札（色だけで伝えないよう文字を入れる）。
+ * @param {object} props - component props
+ * @param {string} props.status - todo / inProgress / submitted / returned
+ * @returns {React.ReactElement} the badge
+ */
+const StatusBadge = ({ status }) => {
+    const intl = useIntl();
+    const key = STATUS_KEYS.includes(status) ? status : 'todo';
+    return (
+        <span className={styles.statusBadge} data-status={key} data-testid="class-assignment-status">
+            {intl.formatMessage(messages[key])}
+        </span>
+    );
+};
+
+StatusBadge.propTypes = { status: PropTypes.string };
+
+/**
+ * 生徒の「課題の一覧」（クラスの課題を選ぶ・EPIC #2704）。同じクラス（学級）の課題を、トピックごとに授業日の
+ * 古い順で並べ、行を押すとその課題へ移る。先生が決めた「今日の課題」を一覧の上に出す（強制で切りかえない）。
+ * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
+ * @param {object} props - component props
+ * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
+ * @param {?string} props.currentClassroomId - いま開いている課題
+ * @param {?string} props.error - エラーの文
+ * @param {boolean} props.isLoading - 問い合わせ中
+ * @param {?React.ReactNode} props.notice - 1 行のお知らせ
+ * @param {number} props.now - いまの時刻（ms epoch）
+ * @param {?number} props.seatNumber - 出席番号
+ * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName}
+ * @param {?object} props.switchKickDialog - 移る先の退室依頼のダイアログ {seatNumber}
+ * @param {?string} props.switchKickError - 退室依頼の送信のエラー
+ * @param {?object} props.switchKickPending - 送った退室依頼 {seatNumber, toName}
+ * @param {Function} props.onBack - もどる
+ * @param {Function} props.onCancelSwitch - 確認で［やめる］
+ * @param {Function} props.onCancelSwitchKick - 退室依頼をやめる
+ * @param {Function} props.onConfirmSwitchKick - 退室依頼を送る (reason)
+ * @param {Function} props.onSelect - 課題を選ぶ (assignment)
+ * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
+ * @param {Function} props.onSwitchWithoutSubmit - 確認で［提出しないで移る］
+ * @returns {React.ReactElement} the screen
+ */
+const StudentClassAssignments = ({
+    classAssignments,
+    currentClassroomId,
+    error = null,
+    isLoading = false,
+    notice = null,
+    now,
+    seatNumber,
+    switchConfirm = null,
+    switchKickDialog = null,
+    switchKickError = null,
+    switchKickPending = null,
+    onBack,
+    onCancelSwitch,
+    onCancelSwitchKick,
+    onConfirmSwitchKick,
+    onSelect,
+    onSubmitThenSwitch,
+    onSwitchWithoutSubmit,
+}) => {
+    const sections = classAssignmentSections(classAssignments);
+    const today = todayAssignmentOf(classAssignments, now);
+    const seatLabel = String(seatNumber || '').padStart(2, '0');
+    const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
+
+    if (switchKickDialog) {
+        return (
+            <KickRequestConfirmDialog
+                error={switchKickError}
+                isLoading={isLoading}
+                seatNumber={switchKickDialog.seatNumber}
+                onCancel={onCancelSwitchKick}
+                onConfirm={onConfirmSwitchKick}
+            />
+        );
+    }
+
+    if (switchConfirm) {
+        return (
+            <div className={styles.confirm} data-testid="class-assignment-switch-confirm" role="alertdialog">
+                <h3 className={styles.confirmTitle}>
+                    <FormattedMessage
+                        defaultMessage="Move to “{name}”?"
+                        description="Question of the confirmation before moving to another assignment of the class"
+                        id="gui.classroom.classAssignments.confirm.title"
+                        values={{ name: switchConfirm.to.name || '' }}
+                    />
+                </h3>
+                <p className={styles.confirmBody}>
+                    <FormattedMessage
+                        defaultMessage="You have not submitted your work for “{name}”. If you move, your current work will be closed."
+                        description="Explanation of the confirmation before moving to another assignment of the class"
+                        id="gui.classroom.classAssignments.confirm.body"
+                        values={{ name: switchConfirm.fromName || '' }}
+                    />
+                </p>
+                <div className={styles.confirmButtons}>
+                    <StudentTextLink
+                        dataTestId="class-assignment-switch-cancel"
+                        disabled={isLoading}
+                        onClick={onCancelSwitch}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Cancel"
+                            description="Cancel the move to another assignment"
+                            id="gui.classroom.classAssignments.confirm.cancel"
+                        />
+                    </StudentTextLink>
+                    <StudentTextLink
+                        dataTestId="class-assignment-switch-without-submit"
+                        disabled={isLoading}
+                        onClick={onSwitchWithoutSubmit}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Move without submitting"
+                            description="Move to another assignment without submitting the current work"
+                            id="gui.classroom.classAssignments.confirm.withoutSubmit"
+                        />
+                    </StudentTextLink>
+                    <button
+                        autoFocus
+                        className={`${partStyles.mainButton} ${styles.confirmMain}`}
+                        data-testid="class-assignment-submit-then-switch"
+                        disabled={isLoading}
+                        type="button"
+                        onClick={onSubmitThenSwitch}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Submit, then move"
+                            description="Main button: submit the current work and then move to another assignment"
+                            id="gui.classroom.classAssignments.confirm.submitThenSwitch"
+                        />
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className={styles.screen} data-testid="student-class-assignments">
+            <div className={partStyles.welcomeInfo}>
+                <span className={partStyles.welcomeInfoText}>{classAssignments?.className || ''}</span>
+                <span className={partStyles.welcomeInfoSeparator}>・</span>
+                <span className={partStyles.welcomeInfoFixed}>
+                    <FormattedMessage
+                        defaultMessage="Seat No.{seat}"
+                        description="Seat number on the student class assignment list"
+                        id="gui.classroom.classAssignments.seat"
+                        values={{ seat: seatLabel }}
+                    />
+                </span>
+            </div>
+            {notice && (
+                <div className={styles.notice} data-testid="class-assignments-notice" role="status">
+                    {notice}
+                </div>
+            )}
+            {switchKickPending && (
+                <div className={styles.notice} data-testid="class-assignments-kick-pending" role="status">
+                    <FormattedMessage
+                        defaultMessage="Asked the teacher to free seat {seat} of “{name}”. You can keep working while you wait."
+                        description="One-line notice while the kick request for the assignment to move to is pending"
+                        id="gui.classroom.classAssignments.kickPending"
+                        values={{
+                            seat: String(switchKickPending.seatNumber).padStart(2, '0'),
+                            name: switchKickPending.toName || '',
+                        }}
+                    />
+                </div>
+            )}
+            {error && (
+                <div className={styles.error} data-testid="class-assignments-error" role="alert">
+                    {error}
+                </div>
+            )}
+            {today && (
+                <div className={styles.today} data-testid="class-assignments-today">
+                    <div className={styles.todayText}>
+                        <span className={styles.todayLabel}>
+                            {today.pinned ? (
+                                <FormattedMessage
+                                    defaultMessage="Today's assignment set by the teacher"
+                                    description="Small label of the band of today's assignment pinned by the teacher"
+                                    id="gui.classroom.classAssignments.todayPinned"
+                                />
+                            ) : (
+                                <FormattedMessage
+                                    defaultMessage="Today's assignment"
+                                    description="Small label of the band of today's assignment decided by the lesson date"
+                                    id="gui.classroom.classAssignments.today"
+                                />
+                            )}
+                        </span>
+                        <span className={styles.todayName}>{today.assignment.name}</span>
+                        <StatusBadge status={today.assignment.status} />
+                    </div>
+                    {today.assignment.classroomId === currentClassroomId ? (
+                        <span className={styles.todayCurrent} data-testid="class-assignments-today-current">
+                            <FormattedMessage
+                                defaultMessage="You are working on it now"
+                                description="Shown instead of the main button when the current assignment is today's"
+                                id="gui.classroom.classAssignments.todayCurrent"
+                            />
+                        </span>
+                    ) : (
+                        <button
+                            className={`${partStyles.mainButton} ${styles.todayButton}`}
+                            data-testid="class-assignments-today-open"
+                            disabled={isLoading}
+                            type="button"
+                            onClick={handleSelectToday}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Work on this assignment"
+                                description="Main button: move to today's assignment"
+                                id="gui.classroom.classAssignments.todayOpen"
+                            />
+                        </button>
+                    )}
+                </div>
+            )}
+            <div className={styles.list} data-testid="class-assignments-list">
+                {sections.map((section) => (
+                    <section className={styles.section} key={section.topic || ''}>
+                        {section.topic && <h3 className={styles.topic}>{section.topic}</h3>}
+                        <ul className={styles.rows}>
+                            {section.assignments.map((item) => (
+                                <ClassAssignmentRow
+                                    current={item.classroomId === currentClassroomId}
+                                    disabled={isLoading}
+                                    item={item}
+                                    key={item.classroomId}
+                                    pinned={
+                                        !!classAssignments.todayAssignmentId &&
+                                        item.classroomId === classAssignments.todayAssignmentId
+                                    }
+                                    onSelect={onSelect}
+                                />
+                            ))}
+                        </ul>
+                    </section>
+                ))}
+            </div>
+            <div className={styles.legend} data-testid="class-assignments-legend">
+                <FormattedMessage
+                    defaultMessage="Your status:"
+                    description="Label of the legend of the status badges in the student class assignment list"
+                    id="gui.classroom.classAssignments.legend"
+                />
+                {STATUS_KEYS.map((key) => (
+                    <StatusBadge key={key} status={key} />
+                ))}
+                <span>
+                    <FormattedMessage
+                        defaultMessage="📌 = today's assignment set by the teacher"
+                        description="Legend of the pin mark in the student class assignment list"
+                        id="gui.classroom.classAssignments.legendPin"
+                    />
+                </span>
+            </div>
+            <div className={partStyles.welcomeLinks}>
+                <StudentTextLink dataTestId="class-assignments-back" disabled={isLoading} onClick={onBack}>
+                    <FormattedMessage
+                        defaultMessage="Back"
+                        description="Link back from the student class assignment list"
+                        id="gui.classroom.classAssignments.back"
+                    />
+                </StudentTextLink>
+            </div>
+        </div>
+    );
+};
+
+/**
+ * 一覧の 1 行。押すとその課題へ移る（いま開いている課題は押せない）。
+ * @param {object} props - component props
+ * @param {boolean} props.current - いま開いている課題
+ * @param {boolean} props.disabled - 押せない
+ * @param {object} props.item - 課題
+ * @param {boolean} props.pinned - 先生が決めた今日の課題
+ * @param {Function} props.onSelect - 押したとき (item)
+ * @returns {React.ReactElement} the row
+ */
+const ClassAssignmentRow = ({ current, disabled, item, pinned, onSelect }) => {
+    const handleClick = useCallback(() => onSelect(item), [item, onSelect]);
+    const date = lessonDateLabel(item.sortDate);
+    return (
+        <li>
+            <button
+                aria-current={current ? 'true' : null}
+                className={styles.row}
+                data-current={String(current)}
+                data-testid={`class-assignment-row-${item.classroomId}`}
+                disabled={disabled || current}
+                type="button"
+                onClick={handleClick}
+            >
+                {pinned && (
+                    <span aria-hidden="true" className={styles.pin}>
+                        📌
+                    </span>
+                )}
+                <span className={styles.rowName}>{item.name}</span>
+                {date && (
+                    <span className={styles.rowDate}>
+                        <FormattedMessage
+                            defaultMessage="Lesson date {date}"
+                            description="Lesson date of a row in the student class assignment list (e.g. 10/27)"
+                            id="gui.classroom.classAssignments.lessonDate"
+                            values={{ date }}
+                        />
+                    </span>
+                )}
+                <StatusBadge status={item.status} />
+            </button>
+        </li>
+    );
+};
+
+ClassAssignmentRow.propTypes = {
+    current: PropTypes.bool,
+    disabled: PropTypes.bool,
+    item: PropTypes.shape({
+        classroomId: PropTypes.string.isRequired,
+        name: PropTypes.string,
+        sortDate: PropTypes.string,
+        status: PropTypes.string,
+    }).isRequired,
+    pinned: PropTypes.bool,
+    onSelect: PropTypes.func.isRequired,
+};
+
+StudentClassAssignments.propTypes = {
+    // GET /classrooms/{id}/class-assignments の応答
+    classAssignments: PropTypes.shape({
+        className: PropTypes.string,
+        todayAssignmentId: PropTypes.string,
+        topics: PropTypes.arrayOf(PropTypes.string),
+        assignments: PropTypes.arrayOf(PropTypes.object),
+    }),
+    currentClassroomId: PropTypes.string,
+    error: PropTypes.string,
+    isLoading: PropTypes.bool,
+    // 1 行のお知らせ（移る先に番号の席が無い・退室依頼が受理されなかった）
+    notice: PropTypes.node,
+    now: PropTypes.number.isRequired,
+    seatNumber: PropTypes.number,
+    // 移る前の確認: {to, fromName}
+    switchConfirm: PropTypes.shape({ to: PropTypes.object, fromName: PropTypes.string }),
+    // 移る先の番号が使用中のときの退室依頼ダイアログ: {seatNumber}
+    switchKickDialog: PropTypes.shape({ seatNumber: PropTypes.number }),
+    switchKickError: PropTypes.string,
+    // 送った退室依頼: {seatNumber, toName}
+    switchKickPending: PropTypes.shape({ seatNumber: PropTypes.number, toName: PropTypes.string }),
+    onBack: PropTypes.func.isRequired,
+    onCancelSwitch: PropTypes.func.isRequired,
+    onCancelSwitchKick: PropTypes.func.isRequired,
+    onConfirmSwitchKick: PropTypes.func.isRequired,
+    onSelect: PropTypes.func.isRequired,
+    onSubmitThenSwitch: PropTypes.func.isRequired,
+    onSwitchWithoutSubmit: PropTypes.func.isRequired,
+};
+
+export default StudentClassAssignments;

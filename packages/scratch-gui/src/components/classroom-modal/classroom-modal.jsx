@@ -1,18 +1,21 @@
 import PropTypes from 'prop-types';
 import React from 'react';
-import { defineMessages, useIntl } from 'react-intl';
+import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
 import Box from '../box/box.jsx';
 import styles from './classroom-modal.css';
 import StudentAssignmentPanel from './student-assignment-panel.jsx';
+import StudentClassAssignments from './student-class-assignments.jsx';
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
+import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
 import StudentStepBand from './student-step-band.jsx';
 import StudentSubmitConfirm from './student-submit-confirm.jsx';
 import StudentSubmitDone from './student-submit-done.jsx';
+import StudentTextLink from './student-text-link.jsx';
 
 const messages = defineMessages({
     title: {
@@ -82,8 +85,26 @@ const ClassroomModal = ({
     isSubmitting = false,
     submitStatusChecking = false,
     statusCheckedSeq = 0,
+    classAssignments = null,
+    classAssignmentsNotice = null,
+    switchConfirm = null,
+    switchKickDialog = null,
+    switchKickError = null,
+    switchKickPending = null,
+    todayNotice = null,
+    onBackFromClassAssignments,
+    onCancelSwitch,
+    onCancelSwitchKick,
+    onConfirmSwitchKick,
+    onOpenClassAssignments,
+    onSelectClassAssignment,
+    onSubmitThenSwitch,
+    onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
+    // クラスの課題を選ぶ (EPIC #2704): only for an assignment in a class.
+    const inClass = !!(classroomState && classroomState.groupId && onOpenClassAssignments);
+    const showClassLinks = inClass && (phase === 'student-status' || phase === 'student-joined');
 
     return (
         <Modal
@@ -104,6 +125,53 @@ const ClassroomModal = ({
                     phase={phase}
                     submissionStatus={classroomState?.submissionStatus ?? null}
                 />
+                {/* 今日の課題のお知らせ（1 行・EPIC #2704） */}
+                {showClassLinks && todayNotice && (
+                    <div className={partStyles.startNotice} data-testid="classroom-today-notice" role="status">
+                        <FormattedMessage
+                            defaultMessage="Today's assignment is “{name}”."
+                            description="One-line notice when the joined assignment is not today's assignment of the class"
+                            id="gui.classroom.classAssignments.todayNotice"
+                            values={{ name: todayNotice.name || '' }}
+                        />{' '}
+                        <StudentTextLink
+                            dataTestId="classroom-today-notice-open"
+                            disabled={isLoading}
+                            onClick={() => onSelectClassAssignment(todayNotice)} // eslint-disable-line react/jsx-no-bind
+                        >
+                            <FormattedMessage
+                                defaultMessage="Open"
+                                description="Link of the today's assignment notice: move to it"
+                                id="gui.classroom.classAssignments.todayNoticeOpen"
+                            />
+                        </StudentTextLink>
+                    </div>
+                )}
+
+                {/* Phase: student-class-assignments (EPIC #2704) */}
+                {phase === 'student-class-assignments' && (
+                    <StudentClassAssignments
+                        classAssignments={classAssignments}
+                        currentClassroomId={classroomState?.classroomId || null}
+                        error={error}
+                        isLoading={isLoading}
+                        notice={classAssignmentsNotice}
+                        now={Date.now()}
+                        seatNumber={classroomState?.seatNumber || null}
+                        switchConfirm={switchConfirm}
+                        switchKickDialog={switchKickDialog}
+                        switchKickError={switchKickError}
+                        switchKickPending={switchKickPending}
+                        onBack={onBackFromClassAssignments}
+                        onCancelSwitch={onCancelSwitch}
+                        onCancelSwitchKick={onCancelSwitchKick}
+                        onConfirmSwitchKick={onConfirmSwitchKick}
+                        onSelect={onSelectClassAssignment}
+                        onSubmitThenSwitch={onSubmitThenSwitch}
+                        onSwitchWithoutSubmit={onSwitchWithoutSubmit}
+                    />
+                )}
+
                 {/* Phase: student-join */}
                 {phase === 'student-join' && (
                     <StudentJoinForm
@@ -216,6 +284,23 @@ const ClassroomModal = ({
                     />
                 )}
 
+                {/* 「課題の一覧」の小さなリンク（EPIC #2704） */}
+                {showClassLinks && (
+                    <div className={partStyles.welcomeLinks}>
+                        <StudentTextLink
+                            dataTestId="classroom-open-class-assignments"
+                            disabled={isLoading}
+                            onClick={onOpenClassAssignments}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Assignment list"
+                                description="Link to the list of the class's assignments on the student screens"
+                                id="gui.classroom.classAssignments.open"
+                            />
+                        </StudentTextLink>
+                    </div>
+                )}
+
                 {/* Phase: student-submit-confirm */}
                 {phase === 'student-submit-confirm' && (
                     <StudentSubmitConfirm
@@ -242,6 +327,22 @@ const ClassroomModal = ({
 };
 
 ClassroomModal.propTypes = {
+    // クラスの課題を選ぶ (EPIC #2704)
+    classAssignments: PropTypes.object,
+    classAssignmentsNotice: PropTypes.node,
+    switchConfirm: PropTypes.object,
+    switchKickDialog: PropTypes.object,
+    switchKickError: PropTypes.string,
+    switchKickPending: PropTypes.object,
+    todayNotice: PropTypes.shape({ classroomId: PropTypes.string, name: PropTypes.string }),
+    onBackFromClassAssignments: PropTypes.func,
+    onCancelSwitch: PropTypes.func,
+    onCancelSwitchKick: PropTypes.func,
+    onConfirmSwitchKick: PropTypes.func,
+    onOpenClassAssignments: PropTypes.func,
+    onSelectClassAssignment: PropTypes.func,
+    onSubmitThenSwitch: PropTypes.func,
+    onSwitchWithoutSubmit: PropTypes.func,
     // the submission is being sent (#1795): only then does the confirmation read 「提出中...」
     isSubmitting: PropTypes.bool,
     // the submission status is being checked (verify-session) while the confirmation is open (#1795)

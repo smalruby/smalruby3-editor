@@ -1,0 +1,197 @@
+/* eslint-env jest */
+/**
+ * クラスの課題を選ぶ（EPIC #2704）: 一覧を開く・移る・番号が使用中・席が無い・移る前の確認。
+ * 見た目のコンポーネントはスタブにして、container が渡す props と API の呼び方だけを見る。
+ */
+import { act, render } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import { Provider } from 'react-redux';
+import configureStore from 'redux-mock-store';
+import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
+import { clearPendingKickRequest, loadPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
+
+const mockApi = {
+    verifySession: jest.fn(),
+    listClassAssignments: jest.fn(),
+    switchClassroom: jest.fn(),
+    createSwitchKickRequest: jest.fn(),
+    getSwitchKickRequest: jest.fn(),
+};
+jest.mock('../../../src/lib/classroom-api.js', () => ({
+    __esModule: true,
+    default: new Proxy(
+        {},
+        {
+            get:
+                (_t, name) =>
+                (...args) =>
+                    mockApi[name] ? mockApi[name](...args) : Promise.resolve({}),
+        },
+    ),
+}));
+
+let mockProps = null;
+jest.mock('../../../src/components/classroom-modal/classroom-modal.jsx', () => ({
+    __esModule: true,
+    default: (props) => {
+        mockProps = props;
+        return null;
+    },
+}));
+jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
+    __esModule: true,
+    default: (Component) => Component,
+}));
+jest.mock('../../../src/lib/url-params.js', () => ({
+    getUrlParams: () => ({}),
+    clearClasscode: () => {},
+}));
+jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: () => {} } }));
+jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
+jest.mock('../../../src/containers/use-kick-request-polling.js', () => ({ __esModule: true, default: () => {} }));
+const mockStartSubmit = jest.fn();
+jest.mock('../../../src/containers/use-student-submit.js', () => ({
+    __esModule: true,
+    default: () => ({ handleStartSubmit: mockStartSubmit }),
+}));
+jest.mock('../../../src/containers/use-student-assignment.js', () => ({
+    __esModule: true,
+    default: () => ({
+        handleJoined: () => Promise.resolve('student-joined'),
+        refreshLesson: () => Promise.resolve(),
+        refreshContinueOptions: () => Promise.resolve(),
+        setHasAssignment: () => {},
+    }),
+}));
+
+const mockStore = configureStore();
+
+const session = {
+    role: 'student',
+    classroomId: 'a1',
+    groupId: 'g1',
+    className: '6年1組',
+    assignmentName: 'はじめに',
+    joinCode: 'ABC123',
+    seatNumber: 3,
+    memberId: 'seat-03',
+    sessionToken: 'tok1',
+};
+
+const renderModal = ({ projectChanged = false } = {}) => {
+    const store = mockStore({
+        scratchGui: {
+            classroom: session,
+            vm: null,
+            projectTitle: '',
+            projectChanged,
+            lessonMode: { progress: {} },
+        },
+    });
+    render(
+        <Provider store={store}>
+            <IntlProvider locale="en">
+                <ClassroomModal />
+            </IntlProvider>
+        </Provider>,
+    );
+    return store;
+};
+
+const list = {
+    groupId: 'g1',
+    className: '6年1組',
+    topics: [],
+    todayAssignmentId: 'a2',
+    assignments: [
+        { classroomId: 'a1', name: 'はじめに', topic: null, sortDate: '2026-10-20', status: 'inProgress' },
+        { classroomId: 'a2', name: 'めいろ', topic: null, sortDate: '2026-10-27', status: 'todo' },
+    ],
+};
+
+const target = list.assignments[1];
+
+describe('ClassroomModal class assignments (EPIC #2704)', () => {
+    beforeEach(() => {
+        mockProps = null;
+        Object.values(mockApi).forEach((fn) => fn.mockReset());
+        mockStartSubmit.mockReset();
+        mockApi.verifySession.mockResolvedValue({ valid: true, todayAssignmentId: null });
+        mockApi.listClassAssignments.mockResolvedValue(list);
+        window.localStorage.clear();
+        clearPendingKickRequest();
+    });
+
+    test('opens the list and reads it with the session', async () => {
+        renderModal();
+        await act(async () => {
+            await mockProps.onOpenClassAssignments();
+        });
+        expect(mockProps.phase).toBe('student-class-assignments');
+        expect(mockApi.listClassAssignments).toHaveBeenCalledWith('tok1', 'a1');
+        expect(mockProps.classAssignments).toEqual(list);
+    });
+
+    test('moves with the same seat and keeps the class, without a join code', async () => {
+        mockApi.switchClassroom.mockResolvedValue({
+            classroomId: 'a2',
+            className: '6年1組',
+            assignmentName: 'めいろ',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok2',
+            classSeatId: 'mark',
+        });
+        const store = renderModal();
+        await act(async () => {
+            await mockProps.onSelectClassAssignment(target);
+        });
+        expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+        const action = store.getActions().find((a) => a.type === 'scratch-gui/classroom/SET_SESSION');
+        expect(action).toMatchObject({ classroomId: 'a2', groupId: 'g1', joinCode: null, sessionToken: 'tok2' });
+        expect(mockProps.phase).toBe('student-joined');
+        expect(JSON.parse(window.localStorage.getItem('smalruby:classroom:classSeatIds'))).toEqual({
+            'group:g1': { seatNumber: 3, classSeatId: 'mark' },
+        });
+    });
+
+    test('asks before moving when the work changed, and submit-then-move opens the submission', async () => {
+        renderModal({ projectChanged: true });
+        act(() => mockProps.onSelectClassAssignment(target));
+        expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+        expect(mockProps.switchConfirm).toEqual({ to: target, fromName: 'はじめに' });
+        act(() => mockProps.onSubmitThenSwitch());
+        expect(mockStartSubmit).toHaveBeenCalled();
+        expect(mockProps.switchConfirm).toBeNull();
+    });
+
+    test('a taken seat opens the kick request and keeps it with the assignment to move to', async () => {
+        const conflict = Object.assign(new Error('taken'), {
+            status: 409,
+            body: { reason: 'seat-taken', seatNumber: 3 },
+        });
+        mockApi.switchClassroom.mockRejectedValue(conflict);
+        mockApi.createSwitchKickRequest.mockResolvedValue({ requestId: 'r1' });
+        renderModal();
+        await act(async () => {
+            await mockProps.onSelectClassAssignment(target);
+        });
+        expect(mockProps.switchKickDialog).toEqual({ seatNumber: 3, to: target });
+        await act(async () => {
+            await mockProps.onConfirmSwitchKick('わたしの番号です');
+        });
+        expect(mockApi.createSwitchKickRequest).toHaveBeenCalledWith('tok1', 'a1', 'a2', 'わたしの番号です');
+        expect(loadPendingKickRequest()).toMatchObject({ requestId: 'r1', toClassroomId: 'a2', seatNumber: 3 });
+        expect(mockProps.switchKickPending).toMatchObject({ toName: 'めいろ' });
+    });
+
+    test('no seat for the number on the assignment to move to: stays with a notice', async () => {
+        mockApi.switchClassroom.mockRejectedValue(Object.assign(new Error('bad'), { status: 400 }));
+        renderModal();
+        await act(async () => {
+            await mockProps.onSelectClassAssignment(target);
+        });
+        expect(mockProps.classAssignmentsNotice).toMatch(/03/);
+    });
+});

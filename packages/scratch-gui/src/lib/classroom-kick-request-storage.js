@@ -36,7 +36,8 @@ const loadPendingKickRequest = () => {
         }
         return null;
     }
-    if (!data || !data.requestId || !data.joinCode || !data.seatNumber || !data.createdAt) {
+    // A request for the assignment to move to (EPIC #2704) carries toClassroomId instead of joinCode.
+    if (!data || !data.requestId || !(data.joinCode || data.toClassroomId) || !data.seatNumber || !data.createdAt) {
         return null;
     }
     const age = Date.now() - new Date(data.createdAt).getTime();
@@ -54,10 +55,12 @@ const loadPendingKickRequest = () => {
 
 const savePendingKickRequest = (request) => {
     if (!hasLocalStorage()) return;
-    if (!request || !request.requestId || !request.joinCode || !request.seatNumber) return;
+    if (!request || !request.requestId || !(request.joinCode || request.toClassroomId) || !request.seatNumber) return;
     const payload = {
         requestId: request.requestId,
-        joinCode: request.joinCode,
+        ...(request.joinCode
+            ? { joinCode: request.joinCode }
+            : { toClassroomId: request.toClassroomId, toName: request.toName || null }),
         seatNumber: request.seatNumber,
         reason: request.reason || null,
         createdAt: request.createdAt || new Date().toISOString(),
