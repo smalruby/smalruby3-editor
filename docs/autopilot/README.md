@@ -995,6 +995,13 @@ sub-issue（本文に `autopilot-base: topic/...`）は、topic へのマージ�
 develop へのマージ（EPIC の draft PR）はこれまでどおり人間。判断は `src/epic-flow.js`（純粋関数）、
 daemon 側の実行は `src/epic-merge.js`。
 
+- **EPIC の子はいつも topic 宛て**: decompose は sub-issue を作る前に `tools/autopilot/bin/epic-topic ensure <EPIC>` で
+  topic を決め（EPIC の本文の topic を継ぐ → 子の本文の topic → リモートの `topic/<scope>-<EPIC>` → 無ければ develop から作る。
+  判断は `release-check.js` の `decomposeTopicPlan`）、🧱 infra と 🚀 after-release 以外のすべての子の本文に
+  `autopilot-base: <topic>` を書く。作ったあとは `epic-topic check <EPIC>`（`childrenMissingTopicBase`）で確かめる。
+  EPIC の本文に `autopilot-base:` が無いと子が develop 宛てになり、人間が sub-issue ごとに develop へのマージを頼まれていたため。
+  セッションの AI・人間が EPIC の子を手で作ったときも、`epic-topic check` で確かめられる。
+
 - **途中の 🙋 は 3 つだけ**: ① 3 案以上に分かれる判断 ② 直しを 3 回しても Must が残る ③ エラーで続けられない
   （認証・使用量・壊れた環境）。それ以外は worker が結果ファイルの `decisions` に書いて先へ進む
   （契約は `autonomous-contract.md` §2.6）。checkpoint も 🙋 を付けずに続きを再開する。

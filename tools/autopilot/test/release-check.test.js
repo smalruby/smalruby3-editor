@@ -408,3 +408,35 @@ test('selectPrFeedback: 本文のある APPROVED のレビュー（「LGTM」な
     // 権限が分からないときの待ちにも入れない（Approve でマージを待たせない）
     assert.deepEqual(rc.unknownPrFeedbackAuthors({ reviews, permissions: {} }).map((f) => f.ref), ['review-7102']);
 });
+
+test('decomposeTopicPlan: EPIC の本文の topic を継ぎ、無ければ releaseTopicPlan と同じ', () => {
+    const title = 'feat(lessons): 甲子園のコース';
+    // 親の topic を継ぐ子の EPIC
+    assert.deepEqual(rc.decomposeTopicPlan({ epic: 3139, title, epicBody: 'autopilot-base: topic/koshien-3138\n本文' }),
+        { action: 'inherit', topic: 'topic/koshien-3138', from: null });
+    // develop・別案のブランチは継がない
+    assert.equal(rc.decomposeTopicPlan({ epic: 2714, title, epicBody: 'autopilot-base: develop' }).action, 'create');
+    assert.equal(rc.decomposeTopicPlan({ epic: 2714, title, epicBody: 'autopilot-base: topic/a-1-alt-2' }).action, 'create');
+    // 本文に無い → 作る（名前は topic/<scope>-<EPIC>）
+    assert.deepEqual(rc.decomposeTopicPlan({ epic: 2714, title, epicBody: '本文だけ', existingBodies: [], remoteBranches: [] }),
+        { action: 'create', topic: 'topic/lessons-2714', from: 'develop' });
+    // 子の本文にある・リモートにある → 使う
+    assert.equal(rc.decomposeTopicPlan({ epic: 2714, title, epicBody: '', existingBodies: ['autopilot-base: topic/lessons-2714'] }).action, 'existing');
+    assert.equal(rc.decomposeTopicPlan({ epic: 2714, title, epicBody: '', remoteBranches: ['topic/lessons-2714'] }).action, 'remote');
+});
+
+test('childrenMissingTopicBase: topic 宛てでない開いた子を返す（infra・after-release・閉じた子は除く）', () => {
+    const topic = 'topic/lessons-2714';
+    const children = [
+        { number: 1, body: `autopilot-base: ${topic}\n本文`, labels: [] },
+        { number: 2, body: '本文だけ', labels: [] },
+        { number: 3, body: 'autopilot-base: develop', labels: [{ name: 'feature' }] },
+        { number: 4, body: '本文', labels: ['🧱 infra'] },
+        { number: 5, body: '本文', labels: [{ name: '🚀 after-release' }] },
+        { number: 6, body: '本文', labels: [], state: 'CLOSED' },
+        { number: 7, body: 'autopilot-base: topic/other-1', labels: [] },
+        { number: 8, body: '- `autopilot-base: topic/lessons-2714`', labels: [] },
+    ];
+    assert.deepEqual(rc.childrenMissingTopicBase({ topic, children }), [2, 3, 7, 8]);
+    assert.deepEqual(rc.childrenMissingTopicBase({ topic, children: [] }), []);
+});
