@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, injectIntl, FormattedMessage } from 'react-intl';
 import intlShape from '../../lib/intlShape.js';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './bug-report-consent.css';
 
 const messages = defineMessages({
@@ -111,6 +112,7 @@ const BugReportConsent = ({ onAccept, onCancel, intl }) => (
                 <FormattedMessage {...messages.guardianNote} />{' '}
                 <a href="/privacy-policy.html" target="_blank" rel="noopener noreferrer">
                     {intl.formatMessage(messages.privacyLink)}
+                    <ExternalLinkIcon />
                 </a>
             </p>
 

@@ -286,7 +286,7 @@
 | 追加 | 中身 | ファイル | マーカー |
 |---|---|---|---|
 | Ruby タブ | 4 つめのタブ。タブの並びを `.tab-list-container` で包む | `gui.jsx`・`gui.css` | `Ruby tab list container`（`gui.css`） |
-| タブの右のリンク | プライバシーポリシー・フィードバック・不具合の報告（`.legal-links`・`.privacy-link`・`.feedback-link`: 0.65rem・`$text-primary-transparent`、ホバーで `$text-primary` と下線） | `gui.jsx`・`gui.css` | `legal links`（`gui.css`。不具合の報告のリンクは `bug report modal`、iPad の縦向きで消す規則は `iPad portrait legal links cleanup`） |
+| タブの右のリンク | プライバシーポリシー・フィードバック・不具合の報告（`.legal-links`・`.privacy-link`・`.feedback-link`: 0.65rem・`$text-primary-transparent`、ホバーで `$text-primary` と下線）。新しいタブで開くプライバシーポリシー・フィードバックには外部リンクのアイコン（[`components/buttons.md`](components/buttons.md) の「外部リンクのアイコン」）を付ける | `gui.jsx`・`gui.css` | `legal links`（`gui.css`。不具合の報告のリンクは `bug report modal`、iPad の縦向きで消す規則は `iPad portrait legal links cleanup`） |
 | 「中」のステージ | 0.75 倍（360 × 270）の大きさを足し、既定にする。大きさのボタンが 3 つになる | `layout-constants.js`・`screen-utils.js`・`stage-header.jsx`・`containers/stage-header.jsx`・`reducers/stage-size.js` | `middle stage size` |
 | 「中」のときの詰めた並び | スプライトの情報を 2 段に詰める（`.compact`）。ステージの欄の見出しを出さない（`.no-header`） | `sprite-info.css`・`stage-selector.css` ほか | `compact middle sprite info`・`middle stage selector without header` |
 | パレットの ◀ のボタン | ブロックのパレットを閉じる・開く | `containers/blocks.jsx` ほか | `palette-toggle initial render` ほか |

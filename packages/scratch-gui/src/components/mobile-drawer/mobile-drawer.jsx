@@ -12,6 +12,11 @@ import TurboMode from '../../containers/turbo-mode.jsx';
 import { isBugReportConfigured } from '../../lib/bug-report-api.js';
 import { isClassroomConfigured } from '../../lib/classroom-api';
 import intlShape from '../../lib/intlShape';
+import {
+    menuLessonsProps,
+    mergeMenuLessonsProps,
+    openMenuLessonsLibrary,
+} from '../../lib/lessons/open-lessons-library.js';
 import { isRubyV2Comment } from '../../lib/ruby-markers.js';
 import SBFileUploaderHOC from '../../lib/sb-file-uploader-hoc.jsx';
 import { DISPLAY_MODE_DESKTOP } from '../../lib/settings/display-mode/index.js';
@@ -24,15 +29,9 @@ import { openClassroomModal, openTeacherModal } from '../../reducers/classroom.j
 import { setConnectionModalExtensionId } from '../../reducers/connection-modal.js';
 import { selectLocale } from '../../reducers/locales.js';
 import { openMeshV2StatusPopup } from '../../reducers/mesh-v2.js';
-import {
-    openConnectionModal,
-    openLessonsLibrary,
-    openUrlLoaderModal,
-    openWelcomeModal,
-} from '../../reducers/modals.js';
+import { openConnectionModal, openUrlLoaderModal, openWelcomeModal } from '../../reducers/modals.js';
 import { requestNewProject } from '../../reducers/project-state.js';
 import { setRubyVersion } from '../../reducers/settings.js';
-import { markTutorialSeen } from '../../reducers/tutorial-onboarding.js';
 import ClassroomMenuSubmitButton from '../classroom-modal/classroom-menu-submit-button.jsx';
 import closeIcon from './icon--close.svg';
 import styles from './mobile-drawer.css';
@@ -849,6 +848,8 @@ const mapStateToProps = (state) => ({
     activeRubyVersion: state.scratchGui.settings.rubyVersion,
     isGoogleDriveFile: Boolean(state.scratchGui.googleDriveFile?.id),
     vm: state.scratchGui.vm,
+    // 課題（レッスン付き）に参加中は、「レッスン」で課題だけの表を開く（#3311）
+    ...menuLessonsProps(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({
@@ -867,10 +868,7 @@ const mapDispatchToProps = (dispatch) => ({
     onOpenMeshStatus: () => dispatch(openMeshV2StatusPopup()),
     onStartSelectingUrlLoad: () => dispatch(openUrlLoaderModal()),
     onOpenWelcomeModal: () => dispatch(openWelcomeModal()),
-    onOpenLessonsLibrary: () => {
-        dispatch(markTutorialSeen());
-        dispatch(openLessonsLibrary());
-    },
+    onOpenLessonsLibrary: (target) => openMenuLessonsLibrary(dispatch, target),
     onReportBug: () => dispatch(openBugReportModal()),
 });
 
@@ -879,7 +877,7 @@ const MobileDrawer = compose(
     SBFileUploaderHOC,
     GoogleDriveLoaderHOC,
     GoogleDriveSaverHOC,
-    connect(mapStateToProps, mapDispatchToProps),
+    connect(mapStateToProps, mapDispatchToProps, mergeMenuLessonsProps),
 )(MobileDrawerComponent);
 
 export default MobileDrawer;

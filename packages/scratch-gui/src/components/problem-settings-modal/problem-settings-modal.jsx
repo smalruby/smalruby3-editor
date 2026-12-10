@@ -7,6 +7,7 @@ import { dnclSettingsSentences } from '../../lib/dncl/dncl-settings';
 import { FEEDBACK_KIND_REQUEST, feedbackFormUrl } from '../../lib/feedback-form';
 import intlShape from '../../lib/intlShape.js';
 import Box from '../box/box.jsx';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './problem-settings-modal.css';
 
 const messages = defineMessages({
@@ -167,6 +168,7 @@ const ProblemSettingsModal = ({ intl, currentPatternId, onDecide, onRequestClose
                     onClick={handleRequest}
                 >
                     {intl.formatMessage(messages.request)}
+                    <ExternalLinkIcon />
                 </a>
                 <div className={styles.buttonRow}>
                     <button

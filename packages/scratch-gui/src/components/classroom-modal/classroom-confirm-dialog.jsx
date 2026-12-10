@@ -18,9 +18,9 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useEffect, useId, useRef, useState } from 'react';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import { BUTTON_VARIANT_STYLE_KEYS } from './classroom-button.jsx';
 import styles from './classroom-modal.css';
-import ExternalLinkIcon from './external-link-icon.jsx';
 
 /**
  * The confirmation dialog of the classroom screens.

@@ -832,15 +832,6 @@ $teacher-screen-padding-top: $space-small;
     }
 }
 
-/* 外部リンクのアイコン（external-link-icon.jsx・#3000）: 文字の大きさにそろえ、色は文字の色を引き継ぐ。 */
-.external-link-icon {
-    flex-shrink: 0;
-    width: 1em;
-    height: 1em;
-    margin-left: 0.25em;
-    vertical-align: -0.125em;
-}
-
 /* 読み上げだけに出す文字（「（新しいタブで開きます）」など）。 */
 .visually-hidden {
     position: absolute;

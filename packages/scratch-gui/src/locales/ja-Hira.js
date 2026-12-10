@@ -460,6 +460,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'セッションがむこうになりました。もういちどさんかしてください。',
     'gui.classroom.sessionExpiredBanner': 'セッションがむこうになりました。',
     'gui.classroom.alert.rejoin': 'さんかしなおす',
+    'gui.classroom.teacherSessionExpiredBanner': 'ログインがきれました。',
+    'gui.classroom.alert.relogin': 'ログインしなおす',
     'gui.classroom.error.networkUnreachable':
         'サーバーにせつぞくできませんでした。ネットワークやファイアウォールのせっていで {host}（HTTPS / 443）へのつうしんがきょかされているかごかくにんください。',
     'gui.classroom.error.googleTokenExpired':
@@ -928,7 +930,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'しょぞく',
     'gui.classroom.shared.noneValue': 'なし',
     'gui.classroom.shared.urlSet': 'あり',
-    'gui.classroom.externalLink.newTab': '（あたらしいタブでひらきます）',
+    'gui.externalLink.newTab': '（あたらしいタブでひらきます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': 'きょうゆうする',
     'gui.classroom.shared.published': '「みんなのかだい」にこうかいしました: {title}（© {author} / CC BY 4.0）',
@@ -1005,6 +1007,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'ひらく',
     'gui.classroom.shared.unlist': 'とりさげる',
     'gui.classroom.shared.republish': 'さいこうかいする',
+    'gui.classroom.shared.unlistConfirmTitle': '「{title}」を とりさげますか？',
+    'gui.classroom.shared.unlistConfirmNote':
+        'みんなのかだいに でなくなります。［さいこうかいする］で いつでも もどせます。',
+    'gui.classroom.shared.unlistDone': '「{title}」を とりさげました',
+    'gui.classroom.shared.republishDone': '「{title}」を さいこうかいしました',
     'gui.classroom.shared.report': 'つうほう',
     'gui.classroom.shared.reportPlaceholder': 'れい: ないようがきょういくにてきさないがぞうをふくんでいる',
     'gui.classroom.shared.reportSubmit': 'つうほうをおくる',
