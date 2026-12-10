@@ -709,6 +709,17 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
+- **2 回目からのペルソナの問い**（#3418）: 人間は 2 回目のリリース確認を、ペルソナ（`docs/personas/README.md` の技術の先生と
+  中 2 の生徒）の目で、機能性・安全性・操作性の 3 つで見ると決めた（1 回目は今のまま、主に機能性）。
+  - round が 2 以上の観点のコメントでは、worker が観点 Rn ごとに `- 問い（先生・操作性・分かる）: …` の行を 2〜4 つ書く。
+    問いは `release-check.js` の `PERSONA_QUESTIONS`（docs/personas の「3 つの観点」の表と同じ 10 個。表を直したらここも直す）から
+    選び、行は `personaQuestionLines` で作る。書く前に `missingPersonaQuestions` で、問いの無い観点が残っていないかを確かめる。
+  - ページ（データの `personaRound`・`aspects`、観点の `questions`）は、観点ごとに問いを並べ、機能性・安全性・操作性のそれぞれを
+    「OK / NG / 当てはまらない」で判定させる。観点の OK / NG は判定から決まる（どれかが NG なら NG、全部に答えて NG が無ければ OK）。
+  - 答えの `results[]` に任意の `aspects`（`{function, safety, usability}` の値が `ok` / `ng` / `na`）が入る。
+    `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
+    `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
+    直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
