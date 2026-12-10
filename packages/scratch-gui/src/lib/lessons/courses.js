@@ -5877,7 +5877,7 @@ const r1Code = (make) => ({ ja: make(R1_WORDS.ja), 'ja-Hira': make(R1_WORDS.ja),
 // 決まった文字（どの locale のものも）のままではない、空でない文字（「書きかえて動かした」の判定）
 const r1Changed = (...keys) => {
     const words = keys.flatMap((key) => [R1_WORDS.ja[key], R1_WORDS.en[key]]);
-    return new RegExp(`^(?!(${words.map((w) => w.replace(/[?!]/g, '\\$&')).join('|')})$)\\S`);
+    return new RegExp(`^(?!(${anyOf(words)})$)\\S`);
 };
 // 行を聞く問い（行の番号と、聞くブロックの名前 `quiz1`〜）
 const r1LineQuiz = (challengeId, lines) => ({
