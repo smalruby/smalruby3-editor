@@ -34,13 +34,17 @@ const COMMAND_KINDS = ['value', 'statement'];
  * @param {string} language.id - Its id (`ja`, `ruby`).
  * @param {string} language.indentUnit - One level of indent.
  * @param {function(string): boolean} language.opensBlock - Whether a line opens a block, so the next line is one level deeper.
- * @param {Array<object>} language.commands - The commands: `{id, name, category, kind, text, reading}`.
+ * @param {Array<object>} language.commands - The commands: `{id, name, category, kind, text, reading}`,
+ *     and `opcodes` (the blocks a command is) when a lesson narrows the list by its palette.
+ * @param {Array<{id: string, color: string}>} [language.categories] - Its categories in order, when they
+ *     are not COMMAND_CATEGORIES (the Ruby tab has the categories of the block palette).
  * @returns {object} The language.
  */
 const defineCommandLanguage = (language) => {
+    const categories = language.categories || COMMAND_CATEGORIES;
     const seen = new Set();
     for (const command of language.commands) {
-        if (!COMMAND_CATEGORIES.some((c) => c.id === command.category)) {
+        if (!categories.some((c) => c.id === command.category)) {
             throw new Error(`command-list: unknown category ${command.category} of ${command.id}`);
         }
         if (!COMMAND_KINDS.includes(command.kind)) {
@@ -51,7 +55,28 @@ const defineCommandLanguage = (language) => {
     }
     return Object.freeze({
         ...language,
+        categories: Object.freeze(categories.map((c) => Object.freeze({ ...c }))),
         commands: Object.freeze(language.commands.map((c) => Object.freeze({ ...c }))),
+    });
+};
+
+/**
+ * The language with only the commands of some blocks, as a lesson narrows the
+ * block palette to the blocks of a challenge (its `allowedBlocks`). A command
+ * stays when one of its `opcodes` is allowed; a command without opcodes goes.
+ * @param {object} language - The language.
+ * @param {?Array<string>} allowedOpcodes - The opcodes allowed, or null when nothing is narrowed.
+ * @returns {object} The language, the same one when nothing is narrowed.
+ */
+const narrowCommandLanguage = (language, allowedOpcodes) => {
+    if (!allowedOpcodes) return language;
+    const allowed = new Set(allowedOpcodes);
+    return Object.freeze({
+        ...language,
+        narrowed: true,
+        commands: Object.freeze(
+            language.commands.filter((c) => (c.opcodes || []).some((opcode) => allowed.has(opcode))),
+        ),
     });
 };
 
@@ -85,10 +110,12 @@ const filterCommands = (language, query) => {
         const haystack = normalizeForSearch(`${command.name}\n${command.text}\n${command.reading}`);
         return words.every((word) => haystack.includes(word));
     };
-    return COMMAND_CATEGORIES.map((category) => ({
-        category,
-        commands: language.commands.filter((c) => c.category === category.id && matches(c)),
-    })).filter((group) => group.commands.length > 0);
+    return (language.categories || COMMAND_CATEGORIES)
+        .map((category) => ({
+            category,
+            commands: language.commands.filter((c) => c.category === category.id && matches(c)),
+        }))
+        .filter((group) => group.commands.length > 0);
 };
 
 /**
@@ -207,5 +234,6 @@ export {
     filterCommands,
     findNextBlank,
     insertCommand,
+    narrowCommandLanguage,
     normalizeForSearch,
 };
