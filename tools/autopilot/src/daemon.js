@@ -141,8 +141,9 @@ const learnTasks = require('./learn-tasks');
 const { resolveRunOutcome, isEpicFlowBase, markAutoMergeContexts } = require('./epic-flow');
 const {
     applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
-    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict,
+    topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
+const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
 const currentStatusJob = require('./current-status-job');
@@ -3137,6 +3138,20 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     await releaseCheckHttp.applyReleaseMergedEpics(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // リリース確認で待つ EPIC（と子を進めている途中の EPIC）の topic → develop の PR が develop と競合したら、
+    // develop を topic に取りこむ。子のマージが起きないので、tick の取りこみの確かめには入らない（#3341）。
+    // 取りこみは worker を起こすので、一時停止中は始めない
+    if (!state.paused) {
+        const boardItems = state.board ? state.board.items : [];
+        const directives = state.directives instanceof Map ? state.directives : null;
+        const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
+        await applyEpicTopicConflictWatch(boardItems, cfg, state, log, {
+            defaultBase: DEFAULT_BASE_BRANCH,
+            topicOf: (epic) => epicTopicBranch(epic, boardItems, baseOf),
+            applyTopicSync: (targets) => applyEpicTopicSync(targets, cfg, state, log, topicSyncDeps(cfg, state, log, boardItems)),
+            ...(deps.topicConflict || {}),
+        }).catch((e) => log(`epic topic conflict watch failed: ${e.message}`));
+    }
 }
 
 /**

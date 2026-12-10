@@ -1,0 +1,129 @@
+/**
+ * クラスの課題を選ぶ（EPIC #2704・#2987）の判断。
+ *
+ * 生徒が 1 つの課題に参加したあと、同じクラス（学級）のほかの課題を一覧から選んで移る。
+ * 設計の正は docs/classroom/architecture.md の「クラスの課題を選ぶ」。
+ *
+ * I/O は handler.ts に置き、ここは判断だけを持つ。
+ */
+
+import { latestCommittedSubmission } from './submission-lib';
+
+/** 生徒の一覧に出す、自分の状態。 */
+export type ClassAssignmentStatus = 'todo' | 'inProgress' | 'submitted' | 'returned';
+
+/** ［いまの様子］で「いま開いている」とみなす時間（ミリ秒）。 */
+export const PRESENCE_WINDOW_MS = 60 * 60 * 1000;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * `classSeatId`（同じ生徒が同じクラスの課題を移ったことを結ぶ印）の形が正しいか。
+ * @param value - GUI が送ってきた値
+ * @returns UUID の形の文字列なら true
+ */
+export function isValidClassSeatId(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
+/**
+ * 1 つの課題での、自分の状態。席番号は匿名なので、同じ席番号の記録を「自分の」として読む。
+ * 1. 確定した提出が返却されている → returned
+ * 2. 確定した提出がある → submitted
+ * 3. 同じ classSeatId の参加の行がある（kick の tombstone を除く） → inProgress
+ * 4. どれも無い → todo
+ * @param args - 判断の材料
+ * @param args.submissions - その課題の同じ席番号の提出（GSI で読んだもの）
+ * @param args.membership - その課題の同じ席番号の参加の行（無ければ undefined）
+ * @param args.classSeatId - 自分の classSeatId（無ければ undefined）
+ * @returns 自分の状態
+ */
+export function classAssignmentStatus(args: {
+  submissions: Record<string, unknown>[] | null | undefined;
+  membership: Record<string, unknown> | null | undefined;
+  classSeatId: string | null | undefined;
+}): ClassAssignmentStatus {
+  const latest = latestCommittedSubmission(args.submissions);
+  if (latest) {
+    return latest.status === 'returned' ? 'returned' : 'submitted';
+  }
+  const m = args.membership;
+  if (m && m.kicked !== true && args.classSeatId && m.classSeatId === args.classSeatId) {
+    return 'inProgress';
+  }
+  return 'todo';
+}
+
+/**
+ * 生徒の一覧の並び。トピックなしが先頭、トピックはクラスの `topics` の順
+ * （`topics` に無いトピックは最後）、トピックの中は授業日（`sortDate`）の古い順。
+ * 標準課題から作った単元を上から順に進めるため。
+ * @param rows - 課題（`topic` / `sortDate` / `classroomId` を持つ）
+ * @param topics - クラスのトピックの順
+ * @returns 並べた新しい配列
+ */
+export function sortClassAssignments<T extends { classroomId?: unknown; topic?: unknown; sortDate?: unknown }>(
+  rows: T[],
+  topics: string[],
+): T[] {
+  const rank = (topic: unknown): number => {
+    if (typeof topic !== 'string' || topic === '') return -1;
+    const i = topics.indexOf(topic);
+    return i === -1 ? topics.length : i;
+  };
+  return [...rows].sort((a, b) => {
+    const ra = rank(a.topic);
+    const rb = rank(b.topic);
+    if (ra !== rb) return ra - rb;
+    const da = String(a.sortDate || '');
+    const db = String(b.sortDate || '');
+    if (da !== db) return da < db ? -1 : 1;
+    const ia = String(a.classroomId || '');
+    const ib = String(b.classroomId || '');
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  });
+}
+
+/**
+ * クラスの「今日の課題」。アーカイブ・別のクラスへの移動・TTL で消えた課題は、
+ * 書き直さずに読むときに無いものとして扱う。
+ * @param group - クラスの項目
+ * @param activeAssignmentIds - そのクラスのアクティブな課題の classroomId
+ * @returns 有効な todayAssignmentId。無ければ null
+ */
+export function resolveTodayAssignmentId(
+  group: Record<string, unknown> | null | undefined,
+  activeAssignmentIds: string[],
+): string | null {
+  const id = group && group.todayAssignmentId;
+  if (typeof id !== 'string' || !id) return null;
+  return activeAssignmentIds.includes(id) ? id : null;
+}
+
+/**
+ * ［いまの様子］: 参加の行を席番号ごとにまとめ、1 時間以内でいちばん新しい課題を返す。
+ * ニックネームは返さない（出席番号だけ）。
+ * @param rows - クラスの課題の参加の行（classroomId / memberId / lastActiveAt / kicked）
+ * @param nowMs - いまの時刻（ミリ秒）
+ * @returns 席番号の順の `{seatNumber, classroomId, lastActiveAt}`
+ */
+export function latestPresenceBySeat(
+  rows: Record<string, unknown>[],
+  nowMs: number,
+): { seatNumber: number; classroomId: string; lastActiveAt: string }[] {
+  const bySeat = new Map<number, { seatNumber: number; classroomId: string; lastActiveAt: string }>();
+  for (const row of rows) {
+    if (row.kicked === true) continue;
+    const m = /^seat-(\d+)$/.exec(String(row.memberId || ''));
+    if (!m) continue;
+    const lastActiveAt = typeof row.lastActiveAt === 'string' ? row.lastActiveAt : '';
+    const at = Date.parse(lastActiveAt);
+    if (isNaN(at) || nowMs - at > PRESENCE_WINDOW_MS) continue;
+    const seatNumber = parseInt(m[1], 10);
+    const prev = bySeat.get(seatNumber);
+    if (!prev || Date.parse(prev.lastActiveAt) < at) {
+      bySeat.set(seatNumber, { seatNumber, classroomId: String(row.classroomId), lastActiveAt });
+    }
+  }
+  return [...bySeat.values()].sort((a, b) => a.seatNumber - b.seatNumber);
+}

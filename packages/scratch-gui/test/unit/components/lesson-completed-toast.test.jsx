@@ -1,6 +1,8 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonCompletedToast from '../../../src/components/lesson-completed-toast/lesson-completed-toast.jsx';
@@ -544,5 +546,35 @@ describe('LessonCompletedToast: required and advanced challenges (#2793)', () =>
             });
             expect(getByTestId('lesson-materials')).toBeInTheDocument();
         });
+    });
+});
+
+// 見出しを語の途中（「ぜんぶでき / た！」）で折り返さない（#3309）。日本語の見出しは語のまとまりを空白で区切り、
+// CSS の `word-break: keep-all` で空白の所だけで折り返す（jsdom は折り返しを測れないので、文言と CSS を確かめる）
+describe('LessonCompletedToast: the title wraps only between word groups (#3309)', () => {
+    test('the title keeps the word groups together', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\n\.title\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/word-break:\s*keep-all/);
+        // 1 つのまとまりが枠より長いときだけ、はみ出さないように語の途中でも折り返す
+        expect(rule[1]).toMatch(/overflow-wrap:\s*anywhere/);
+    });
+
+    test.each([
+        ['ja', ja],
+        ['ja-Hira', jaHira],
+    ])('the %s titles put a space before "ぜんぶできた！"', (locale, messages) => {
+        const { getByTestId } = renderToast(
+            { action: 'otherLessons', challenges: allDone, challengeId: 'd', lessonNumber: 1 },
+            { locale, messages },
+        );
+        expect(getByTestId('lesson-completed-toast-title').textContent).toMatch(/ ぜんぶできた！$/);
+        for (const id of ['gui.lessons.completed.lessonTitle', 'gui.lessons.completed.lessonTitleAdvanced']) {
+            expect(messages[id]).toMatch(/ ぜんぶできた！$/);
+        }
     });
 });

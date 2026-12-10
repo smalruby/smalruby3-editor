@@ -978,6 +978,36 @@ export class ClassroomStack extends cdk.Stack {
       integration,
     });
 
+    // クラスの課題を選ぶ (#2987): 先生の［いまの様子］（座席ごとに開いている課題）。
+    this.api.addRoutes({
+      path: '/classroom-groups/{groupId}/presence',
+      methods: [apigatewayv2.HttpMethod.GET],
+      integration,
+    });
+
+    // クラスの課題を選ぶ (#2987): 生徒（session token）が同じクラスの課題の一覧を見て、
+    // 同じ席番号で移る。移る先の席が使用中なら、退室依頼を出して見張る。
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/class-assignments',
+      methods: [apigatewayv2.HttpMethod.GET],
+      integration,
+    });
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/switch',
+      methods: [apigatewayv2.HttpMethod.POST],
+      integration,
+    });
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/switch/kick-request',
+      methods: [apigatewayv2.HttpMethod.POST],
+      integration,
+    });
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/switch/kick-request/{requestId}',
+      methods: [apigatewayv2.HttpMethod.GET],
+      integration,
+    });
+
     // Duplicate a lesson (classroom) into the same or another group.
     this.api.addRoutes({
       path: '/classrooms/{classroomId}/duplicate',
