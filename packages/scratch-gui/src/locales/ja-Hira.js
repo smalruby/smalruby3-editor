@@ -1149,7 +1149,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / さんか {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count} こ の かだいを つくりました（たんげんの じゅん）。じゅぎょうびと さんかコードは、それぞれの かだいの がめんで きめます。',
+        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。じゅぎょうびと さんかコードは、それぞれの かだいの がめんで きめます。',
     'gui.classroom.board.standardMark': '📘 {number} じかんめ',
     'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
     'gui.classroom.standard.audienceStudent': 'せいとにも みせる',
@@ -1168,6 +1168,7 @@ export default {
     'gui.classroom.standard.kindRubric': 'ひょうかきじゅん',
     'gui.classroom.standard.kindScript': 'じゅぎょうの だいほん',
     'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
     'gui.classroom.standard.lessonLine': '「{course}」の レッスン {numbers}',
     'gui.classroom.standard.listLabel': 'たんげんと じかん（チェックで まとめて つくる）',
     'gui.classroom.standard.loadFailed':

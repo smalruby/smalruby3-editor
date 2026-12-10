@@ -336,11 +336,11 @@ const lessonsText = (lessons) =>
         })
         .join(' / ');
 
-// 違いを見る部分と、その文にするしかた（課題の内容に入るもの）。
+// 違いを見る部分と、その文にするしかた（課題の内容に入るもの）。レッスンは画面が名前の文にする。
 const DIFF_FIELDS = [
     ['title', (a) => String(a.title || '')],
     ['goal', (a) => String(a.goal || '')],
-    ['lessons', (a) => lessonsText(a.lessons)],
+    ['lessons', (a, { lessonsText: text = lessonsText } = {}) => text(a.lessons)],
     ['project', (a) => String((a.submit && a.submit.project) || '')],
     ['starter', (a) => String(a.starter || '')],
     [
@@ -356,12 +356,17 @@ const DIFF_FIELDS = [
  * 2 つの版の assignment.json の違い（［違いを見る］）。
  * @param {object} before - いまの版
  * @param {object} after - 新しい版
+ * @param {object} [options] - options
+ * @param {function(?Array<object>): string} [options.lessonsText] - `lessons` を文にする
+ *     （画面は standardLessonsText でレッスンの名前にする。無ければ id のまま）
  * @returns {Array<{key: string, before: string, after: string}>} 変わった部分（変わっていなければ空）
  */
-export const standardAssignmentDiff = (before, after) =>
-    DIFF_FIELDS.map(([key, text]) => ({ key, before: text(before || {}), after: text(after || {}) })).filter(
-        (d) => d.before !== d.after,
-    );
+export const standardAssignmentDiff = (before, after, options = {}) =>
+    DIFF_FIELDS.map(([key, text]) => ({
+        key,
+        before: text(before || {}, options),
+        after: text(after || {}, options),
+    })).filter((d) => d.before !== d.after);
 
 /**
  * ［新しい版の内容にする］: ページ 1 の文を新しい版の文にする。ページ 1 の画像とほかのページは残す

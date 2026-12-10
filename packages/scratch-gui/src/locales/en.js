@@ -1035,7 +1035,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'Cleared {cleared} / Joined {joined}',
     'gui.classroom.board.lessonMark': 'Lesson',
     'gui.classroom.board.standardCreated':
-        '✓ Created {count, plural, one {# assignment} other {# assignments}} (in the order of the unit). Set the lesson date and share the join code on each assignment.',
+        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. Set the lesson date and share the join code on each assignment.',
     'gui.classroom.board.standardMark': '📘 Hour {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',
@@ -1054,6 +1054,7 @@ export default {
     'gui.classroom.standard.kindRubric': 'Rubric',
     'gui.classroom.standard.kindScript': 'Script of the lesson',
     'gui.classroom.standard.kindWorksheet': 'Worksheet',
+    'gui.classroom.standard.lessonChallenges': '{lesson} (challenge {numbers})',
     'gui.classroom.standard.lessonLine': '"{course}" lesson {numbers}',
     'gui.classroom.standard.listLabel': 'Units and hours (check to create several)',
     'gui.classroom.standard.loadFailed': 'Could not load the standard assignments. Check the network and try again.',

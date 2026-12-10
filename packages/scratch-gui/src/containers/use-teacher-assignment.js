@@ -48,7 +48,7 @@ import {
     standardAssignmentContent,
     standardAssignmentDiff,
 } from '../lib/classroom-standard-assignments.js';
-import { standardTextMessages } from '../lib/classroom-standard-messages.js';
+import { standardLessonsText, standardTextMessages } from '../lib/classroom-standard-messages.js';
 import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useStandardSource from './use-standard-source.js';
@@ -350,13 +350,19 @@ const useTeacherAssignment = ({
             const next = await loadStandardVersion(version);
             setStandardDiff((d) =>
                 d && d.version === version
-                    ? { status: 'ready', version, items: standardAssignmentDiff(current, next) }
+                    ? {
+                          status: 'ready',
+                          version,
+                          items: standardAssignmentDiff(current, next, {
+                              lessonsText: (lessons) => standardLessonsText(intl, lessons),
+                          }),
+                      }
                     : d,
             );
         } catch {
             setStandardDiff((d) => (d && d.version === version ? { status: 'failed', version, items: [] } : d));
         }
-    }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion]);
+    }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion, intl]);
 
     /**
      * ［新しい版の内容にする］: page 1, the lesson, the starter (when the new version has one)

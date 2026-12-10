@@ -1113,7 +1113,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / 参加 {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count} 件の課題を作成しました（単元の順）。授業日と参加コードは、それぞれの課題の画面で決めます。',
+        '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。授業日と参加コードは、それぞれの課題の画面で決めます。',
     'gui.classroom.board.standardMark': '📘 {number} 時間め',
     'gui.classroom.board.standardTopicMark': '📘 標準課題から',
     'gui.classroom.standard.audienceStudent': '生徒にも見せる',
@@ -1132,6 +1132,7 @@ export default {
     'gui.classroom.standard.kindRubric': '評価規準',
     'gui.classroom.standard.kindScript': '授業の台本',
     'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
     'gui.classroom.standard.lessonLine': '「{course}」のレッスン {numbers}',
     'gui.classroom.standard.listLabel': '単元と時間（チェックでまとめて作成）',
     'gui.classroom.standard.loadFailed':
