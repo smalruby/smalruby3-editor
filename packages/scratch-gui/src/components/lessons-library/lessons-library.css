@@ -116,6 +116,9 @@
 }
 
 .content {
+    /* 中の position:absolute の要素（外部リンクの読み上げ用の文字など）を、ここを基準に置く。
+       無いとモーダル全体が基準になり、下にはみ出してモーダル全体にもスクロールが出る */
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: auto;
