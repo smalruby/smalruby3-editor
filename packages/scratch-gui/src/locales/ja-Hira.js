@@ -1149,7 +1149,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / さんか {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。じゅぎょうびは きょうに してあります。じゅぎょうびと さんかコードは、それぞれの かだいの がめんで なおせます。',
+        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。じゅぎょうびは きょうに してあります（かだいの ぎょうの ⋮ で なおせます）。さんかコードは、それぞれの かだいの がめんに でます。',
     'gui.classroom.board.standardMark': '📘 {number} じかんめ',
     'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
     'gui.classroom.standard.audienceStudent': 'せいとにも みせる',
