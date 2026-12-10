@@ -368,19 +368,24 @@ const LessonMode = ({
     // 行を聞く問い（Ruby のコースの「読む」段）は、チャレンジの `code` を入れたスプライト（ネコ）のプログラムの行を聞く。
     // ほかのスプライト（ネズミ）を選んでいると、ルビータブにそのプログラムが出て、行の番号だけでは答え合わせできない。
     // 問いのあいだはクイズの受け皿でスプライトを選び直せないので、答えのスプライトを編集中にもどす（#3316）
-    const partQuizChallenge = partQuiz ? current.challenge : null;
+    // 答えのスプライトは始め方と同じ setup（コースの setup を合わせたもの・setupForChallenge）で決める。
+    // ほかのチャレンジを準備しているあいだ（pendingChallengeId）は、作品が差しかわる途中なので切りかえない（準備の
+    // 最後に、始め方が code を入れたスプライトを編集中にする）
     const asksRubyLine = Boolean(
         partQuiz &&
         partQuizSolved < partQuiz.questions.length &&
         isRubyLineQuestion(partQuiz.questions[partQuizSolved]),
     );
-    const answerSprite = asksRubyLine ? partQuizAnswerSprite(vm, partQuizChallenge) : null;
+    const answerSprite = asksRubyLine
+        ? partQuizAnswerSprite(vm, setupForChallenge(current.course, current.challenge))
+        : null;
     const answerSpriteId = answerSprite ? answerSprite.id : null;
     const editingAnswerSprite = !answerSpriteId || editingTargetId === answerSpriteId;
+    const preparingChallenge = Boolean(pendingChallengeId);
     useEffect(() => {
-        if (editingAnswerSprite || !vm || typeof vm.setEditingTarget !== 'function') return;
+        if (editingAnswerSprite || preparingChallenge || !vm || typeof vm.setEditingTarget !== 'function') return;
         vm.setEditingTarget(answerSpriteId);
-    }, [answerSpriteId, editingAnswerSprite, vm]);
+    }, [answerSpriteId, editingAnswerSprite, preparingChallenge, vm]);
 
     // 「先にじゅんびチェックをする？」（#2299）: じゅんびチェックのあるコースのレッスン 1 の最初のチャレンジを、はじめて
     // 開いたときに 1 回だけ聞く（lib/lessons/readiness.js の readinessOffer）。聞いたらすぐ覚える（閉じずにページを

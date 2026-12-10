@@ -116,12 +116,12 @@ export const partQuizRevealRect = (question, doc, avoid = null) => {
  * insert-sprite-code.js の resolveCodeSprite）。ほかのスプライト（ネズミ）を選んでいると、ルビータブにはそのスプライトの
  * プログラムが出て、行の番号だけでは答え合わせできない（#3316）。
  * @param {?object} vm - Scratch VM。
- * @param {object} challenge - チャレンジ（`setup.spriteCodes` と `setup.sprites` を見る）。
- * @returns {?object} スプライト。チャレンジがスプライトを決めていない（ネコだけの作品）・VM が無いときは null。
+ * @param {?object} setup - チャレンジの setup（始め方と同じく、コースの setup を合わせたもの・challenge-setup.js の
+ *   setupForChallenge。`spriteCodes` と `sprites` を見る）。
+ * @returns {?object} スプライト。setup がスプライトを決めていない（ネコだけの作品）・VM が無いときは null。
  */
-export const partQuizAnswerSprite = (vm, challenge) => {
-    if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets) || !challenge) return null;
-    const setup = challenge.setup || {};
+export const partQuizAnswerSprite = (vm, setup) => {
+    if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets) || !setup) return null;
     const spriteCodes = Array.isArray(setup.spriteCodes) ? setup.spriteCodes : [];
     const preferred = Array.isArray(setup.sprites) && setup.sprites.length > 0 ? setup.sprites[0] : null;
     return resolveCodeSprite(vm, spriteCodes, preferred);

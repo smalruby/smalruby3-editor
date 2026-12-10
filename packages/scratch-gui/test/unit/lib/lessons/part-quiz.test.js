@@ -146,20 +146,18 @@ describe('part quiz', () => {
         const vm = { runtime: { targets: [stage, mouse, cat] } };
 
         test('is the sprite that is not in spriteCodes (the cat), not the mouse', () => {
-            const challenge = { setup: { spriteCodes: [{ sprite: 'Mouse1', code: 'x' }] } };
-            expect(partQuizAnswerSprite(vm, challenge)).toBe(cat);
+            expect(partQuizAnswerSprite(vm, { spriteCodes: [{ sprite: 'Mouse1', code: 'x' }] })).toBe(cat);
         });
 
         test('is the first of setup.sprites when the challenge replaces the cat', () => {
-            const challenge = { setup: { sprites: ['Mouse1'] } };
-            expect(partQuizAnswerSprite(vm, challenge)).toBe(mouse);
+            expect(partQuizAnswerSprite(vm, { sprites: ['Mouse1'] })).toBe(mouse);
         });
 
-        test('is null when the challenge does not name the sprite, or without a VM', () => {
-            expect(partQuizAnswerSprite(vm, { setup: {} })).toBeNull();
+        test('is null when the setup does not name the sprite, or without a VM', () => {
             expect(partQuizAnswerSprite(vm, {})).toBeNull();
-            expect(partQuizAnswerSprite(null, { setup: { sprites: ['Mouse1'] } })).toBeNull();
-            expect(partQuizAnswerSprite({ id: 'vm' }, { setup: { sprites: ['Mouse1'] } })).toBeNull();
+            expect(partQuizAnswerSprite(vm, null)).toBeNull();
+            expect(partQuizAnswerSprite(null, { sprites: ['Mouse1'] })).toBeNull();
+            expect(partQuizAnswerSprite({ id: 'vm' }, { sprites: ['Mouse1'] })).toBeNull();
         });
     });
 });

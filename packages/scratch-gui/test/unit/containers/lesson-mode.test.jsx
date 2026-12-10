@@ -314,6 +314,12 @@ describe('LessonMode container', () => {
             expect(onMissPartQuiz).not.toHaveBeenCalled();
         });
 
+        test('does not change the sprite while another challenge is being prepared', () => {
+            const vm = makeVm('mouse');
+            renderLessonMode(quizProps(vm, 'mouse', { pendingChallengeId: 'ruby1-l4-edit-speed' }));
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+        });
+
         test('does not change the sprite after all the questions are answered', () => {
             const vm = makeVm('mouse');
             renderLessonMode(quizProps(vm, 'mouse', { partQuizSolved: 3 }));
