@@ -35,7 +35,14 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
         expect(course().category).toBe(COURSE_CATEGORIES.APPS_AND_GAMES);
         expect(validateCourse(course())).toEqual([]);
         expect(course().warmupLessons.map((l) => l.id)).toEqual(['koshien-l0']);
-        expect(course().lessons.map((l) => l.id)).toEqual(['koshien-l1', 'koshien-l2']);
+        expect(course().lessons.map((l) => l.id)).toEqual([
+            'koshien-l1',
+            'koshien-l2',
+            'koshien-l3',
+            'koshien-l4',
+            'koshien-l5',
+            'koshien-l6',
+        ]);
         expect(ja[course().name.id]).toBe('スモウルビー甲子園にちょうせん');
     });
 
@@ -110,6 +117,72 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
         expect(challenge('koshien-l2-by-hand').setup.code).toBe(
             'koshien.when_connect_game(name: "player1") do\nend\n',
         );
+    });
+
+    test('lessons 3 to 6 are done when the player reaches the goal with the blocks of the lesson', () => {
+        const cases = {
+            'koshien-l3-join': ['operator_join', 'koshien_moveTo'],
+            'koshien-l3-split': ['operator_letter_of', 'koshien_moveTo'],
+            'koshien-l3-position': ['koshien_position', 'koshien_positionOf'],
+            'koshien-l4-variable': ['data_setvariableto', 'data_changevariableby'],
+            'koshien-l5-route': ['koshien_calcGoalRoute', 'data_itemoflist'],
+            'koshien-l6-search': [
+                'koshien_getMapArea',
+                'koshien_calcGoalRoute',
+                'koshien_moveTo',
+                'koshien_turnOver',
+            ],
+        };
+        Object.entries(cases).forEach(([id, opcodes]) => {
+            const reached = { koshien: player({ status: 'completed', goalTurn: 13 }) };
+            const facts = createFacts();
+            expect({ id, done: evaluateGoal(challenge(id).goal, facts, reached).satisfied }).toEqual({
+                id,
+                done: false,
+            });
+            const run = startRun(facts, { trigger: { hat: 'koshien_connectGame', fields: {} }, targetId: 'stage' });
+            opcodes.forEach((opcode) => recordExecution(facts, run, opcode, {}));
+            expect({ id, done: evaluateGoal(challenge(id).goal, facts, {}).satisfied }).toEqual({ id, done: false });
+            expect({ id, done: evaluateGoal(challenge(id).goal, facts, reached).satisfied }).toEqual({
+                id,
+                done: true,
+            });
+        });
+    });
+
+    test('the answers of lesson 3 make every number text before joining it (Ruby stops on a number in "join")', () => {
+        ['koshien-l3-join', 'koshien-l3-split'].forEach((id) => {
+            const code = challenge(id).code;
+            expect(code).not.toMatch(/koshien\.player_[xy] \+ ":"|":" \+ koshien\.player_[xy](?!\.to_s)/);
+            expect(code).toMatch(/\.to_s \+ ":" \+ /);
+        });
+    });
+
+    test('the search answer moves to the 2nd cell of the route (the 1st is where the player is)', () => {
+        // Ruby の [1] は 2 番目。ブロックの絵では「(1 + 1) 番目」と描かれるので、ヒントの文で補う
+        ['ja', 'ja-Hira', 'en'].forEach((locale) =>
+            expect(localizeCode(challenge('koshien-l6-search').code, locale)).toMatch(
+                /koshien\.move_to\(\$\S+\[1\]\)/,
+            ),
+        );
+        expect(ja['gui.lessons.challenge.koshien-l6-search.step3']).toContain('(1 + 1) 番目');
+    });
+
+    test('every name, task, hint and debug tip of the course has a message in en / ja / ja-Hira', () => {
+        const ids = [course().name.id, course().description.id];
+        courseLessons(course()).forEach((lesson) => {
+            ids.push(lesson.name.id);
+            lesson.challenges.forEach((c) => {
+                ids.push(c.name.id, c.task.id);
+                (c.steps || []).forEach((s) => ids.push(s.title.id));
+                (c.debug || []).forEach((d) => ids.push(d.id));
+            });
+        });
+        ids.forEach((id) => {
+            [ja, jaHira, en].forEach((locale) =>
+                expect({ id, text: typeof locale[id] }).toEqual({ id, text: 'string' }),
+            );
+        });
     });
 
     test.each(['ja', 'ja-Hira', 'en'])(

@@ -5861,6 +5861,260 @@ const koshienLesson2 = defineLesson({
     ],
 });
 
+// レッスン 3〜6 の答えの部品。座標は「x:y」の文字列で、`koshien.player_x` などは数。数を「つなぐ」に直に入れると、本番の
+// Ruby と同じく練習ゲームも止まるので、数は「(x) と ( ) をつなぐ」（Ruby の `x.to_s`）で文字にしてからつなぐ
+const koshienMoveTurn = (position) => `koshien.move_to(${position})\nkoshien.turn_over\n`;
+const KOSHIEN_RIGHT_BY_JOIN = '(koshien.player_x + 1).to_s + ":" + koshien.player_y.to_s';
+const KOSHIEN_DOWN_BY_JOIN = 'koshien.player_x.to_s + ":" + (koshien.player_y + 1).to_s';
+// 3-1: 5 マス右（8:2）へ、そこから 7 マス下（8:9）へ
+const KOSHIEN_JOIN_CODE = koshienConnect(
+    `5.times do\n${indent(koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN), 1)}end\n` +
+        `7.times do\n${indent(koshienMoveTurn(KOSHIEN_DOWN_BY_JOIN), 1)}end\n`,
+);
+// 3-2: ゴールの座標「8:9」の 1 番目の文字が x、3 番目の文字が y（1 けたの座標のとき）
+const koshienUntil = (condition, body) => `until ${condition}\n${indent(body, 1)}end\n`;
+const KOSHIEN_SPLIT_CODE = koshienConnect(
+    koshienUntil('koshien.player_x.to_s == koshien.goal[0]', koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN)) +
+        koshienUntil('koshien.player_y.to_s == koshien.goal[2]', koshienMoveTurn(KOSHIEN_DOWN_BY_JOIN)),
+);
+// 3-3: 「座標 (x) (y)」と「(座標) の (x座標)」なら、2 けたの座標でも文字を数えずに作れる・分けられる
+const KOSHIEN_POSITION_CODE = koshienConnect(
+    koshienUntil(
+        'koshien.player_x == koshien.position_of_x(koshien.goal)',
+        koshienMoveTurn('koshien.position(koshien.player_x + 1, koshien.player_y)'),
+    ) +
+        koshienUntil(
+            'koshien.player_y == koshien.position_of_y(koshien.goal)',
+            koshienMoveTurn('koshien.position(koshien.player_x, koshien.player_y + 1)'),
+        ),
+);
+// 変数・リストの名前（locale ごと）
+const KOSHIEN_NAMES = {
+    ja: { goal: 'ゴール', route: '最短経路' },
+    'ja-Hira': { goal: 'ゴール', route: 'さいたんけいろ' },
+    en: { goal: 'goal', route: 'route' },
+};
+const koshienLocalized = (make) =>
+    Object.fromEntries(Object.entries(KOSHIEN_NAMES).map(([locale, names]) => [locale, make(names)]));
+// 4-1: ゴールを変数に覚え、x がゴールより小さいあいだは右へ、それからは下へ 1 マスずつ
+const koshienVariableBody = (n) =>
+    `$x = koshien.player_x\n$y = koshien.player_y\n` +
+    `if $x < koshien.position_of_x($${n.goal})\n  $x += 1\nelse\n  $y += 1\nend\n${koshienMoveTurn(
+        'koshien.position($x, $y)',
+    )}`;
+const KOSHIEN_VARIABLE_CODE = koshienLocalized((n) =>
+    koshienConnect(
+        `$${n.goal} = koshien.goal\n${koshienUntil(`koshien.player == $${n.goal}`, koshienVariableBody(n))}`,
+    ),
+);
+// 5-1: ゴールまでの最短経路をリストに入れ、1 番目（いまいるマス）を消してから、1 番目へ移動して消す、をくり返す
+const KOSHIEN_ROUTE_CODE = koshienLocalized((n) =>
+    koshienConnect(
+        `koshien.calc_route(result: $${n.route})\n$${n.route}.delete_at(0)\n${koshienUntil(
+            `$${n.route}.length == 0`,
+            `koshien.move_to($${n.route}[0])\n$${n.route}.delete_at(0)\nkoshien.turn_over\n`,
+        )}`,
+    ),
+);
+// 6-1: 毎ターン、まわりを調べて最短経路を作り直し、2 番目（となりのマス）へ移動する（行動は 2 回・移動は 1 回）
+const koshienSearchBody = (n) =>
+    `koshien.get_map_area(koshien.player)\nkoshien.calc_route(result: $${n.route})\n${koshienMoveTurn(
+        `$${n.route}[1]`,
+    )}`;
+const KOSHIEN_SEARCH_CODE = koshienLocalized((n) =>
+    koshienConnect(`loop do\n${indent(koshienSearchBody(n), 1)}end\n`),
+);
+
+// レッスン 3「座標は文字列」: 座標「x:y」を、文字列のブロック（つなぐ・何番目の文字・長さ・含む）で作る・分ける。数と文字列の
+// ちがい（数を直につなぐと止まる）。そのあと「座標 (x) (y)」「(座標) の (x座標)」で同じことをする
+const koshienLesson3 = defineLesson({
+    id: 'koshien-l3',
+    challenges: [
+        // 1 座標をつないで作ろう: いまの x に 1 を足して文字にし、「:」と y をつないで、となりの座標を作る
+        {
+            id: 'koshien-l3-join',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l3-join', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l3-join', [
+                { target: HINT_TARGETS.PALETTE, blocks: 'koshien.player_x.to_s + ":" + koshien.player_y.to_s\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: `${KOSHIEN_RIGHT_BY_JOIN}\n` },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienConnect(`5.times do\n${indent(koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN), 1)}end\n`),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l3-join', 2),
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_join', 'koshien_moveTo'] },
+            ],
+            code: KOSHIEN_JOIN_CODE,
+        },
+        // 2 座標を分けよう: ゴールの座標の 1 番目の文字（x）と 3 番目の文字（y）まで進む
+        {
+            id: 'koshien-l3-split',
+            card: { category: CATEGORIES.OPERATORS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l3-split', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l3-split', [
+                { target: HINT_TARGETS.PALETTE, blocks: 'koshien.goal[0]\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'koshien.player_x.to_s == koshien.goal[0]\n' },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienConnect(
+                        koshienUntil(
+                            'koshien.player_x.to_s == koshien.goal[0]',
+                            koshienMoveTurn(KOSHIEN_RIGHT_BY_JOIN),
+                        ),
+                    ),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l3-split', 2),
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_letter_of', 'koshien_moveTo'] },
+            ],
+            code: KOSHIEN_SPLIT_CODE,
+        },
+        // 3 座標のブロックを使おう: 「座標 (x) (y)」で作り、「(座標) の (x座標)」で分ける
+        {
+            id: 'koshien-l3-position',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l3-position', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l3-position', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: 'koshien.position(koshien.player_x + 1, koshien.player_y)\n',
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: 'koshien.position_of_x(koshien.goal)\n' },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienConnect(
+                        koshienUntil(
+                            'koshien.player_x == koshien.position_of_x(koshien.goal)',
+                            koshienMoveTurn('koshien.position(koshien.player_x + 1, koshien.player_y)'),
+                        ),
+                    ),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l3-position', 2),
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_position', 'koshien_positionOf'] },
+            ],
+            code: KOSHIEN_POSITION_CODE,
+        },
+    ],
+});
+
+// レッスン 4「変数で覚えよう」: ゴールの座標と、次に行くマスの x・y を変数に覚え、となりの座標を計算して 1 マスずつ進む
+const koshienLesson4 = defineLesson({
+    id: 'koshien-l4',
+    challenges: [
+        {
+            id: 'koshien-l4-variable',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l4-variable', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l4-variable', [
+                { target: HINT_TARGETS.PALETTE, blocks: koshienLocalized((n) => `$${n.goal} = koshien.goal\n`) },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: '$x = koshien.player_x\n$y = koshien.player_y\n$x += 1\n',
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) =>
+                        koshienConnect(
+                            `$${n.goal} = koshien.goal\n${koshienUntil(`koshien.player == $${n.goal}`, koshienVariableBody(n))}`,
+                        ),
+                    ),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l4-variable', 2),
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['data_setvariableto', 'data_changevariableby'] },
+            ],
+            code: KOSHIEN_VARIABLE_CODE,
+        },
+    ],
+});
+
+// レッスン 5「リストで道をたどろう」: 「ゴールまでの最短経路をリスト (最短経路) に保存する」で道をリストに入れ、何番目・長さ・
+// 最初（1 番目）と最後（長さ 番目 = ゴール）を確かめながら、1 番目を消して進む
+const koshienLesson5 = defineLesson({
+    id: 'koshien-l5',
+    challenges: [
+        {
+            id: 'koshien-l5-route',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('koshien-l5-route', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l5-route', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: koshienLocalized((n) => koshienConnect(`koshien.calc_route(result: $${n.route})\n`)),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: koshienLocalized((n) => `$${n.route}.delete_at(0)\n`) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: KOSHIEN_ROUTE_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l5-route', 2),
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_calcGoalRoute', 'data_itemoflist'] },
+            ],
+            code: KOSHIEN_ROUTE_CODE,
+        },
+    ],
+});
+
+// レッスン 6「しらべてゴールへ」: 毎ターン、まわりを調べて（行動 1）、最短経路を作り直し、2 番目へ移動する（行動 2・移動は 1 回）。
+// 行動の回数と、移動の予約と「ターンを終了する」の関係を、ログのエラーで確かめる
+const koshienLesson6 = defineLesson({
+    id: 'koshien-l6',
+    challenges: [
+        {
+            id: 'koshien-l6-search',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l6-search', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l6-search', [
+                { target: HINT_TARGETS.PALETTE, blocks: 'koshien.get_map_area(koshien.player)\n' },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) => `koshien.move_to($${n.route}[1])\n`),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: KOSHIEN_SEARCH_CODE },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l6-search', 2),
+            goal: [
+                ...KOSHIEN_REACHED_GOAL,
+                {
+                    type: 'uses',
+                    trigger: KOSHIEN_CONNECT,
+                    blocks: ['koshien_getMapArea', 'koshien_calcGoalRoute', 'koshien_moveTo', 'koshien_turnOver'],
+                },
+            ],
+            code: KOSHIEN_SEARCH_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -5967,7 +6221,15 @@ export const COURSES = [
         // 公式のマニュアルを小学生でも進められるように（小学 5 年生〜高校の特別授業・#2714）
         audience: { grades: [5, 12], subject: SUBJECTS.GENERAL },
         // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない）
-        lessons: [koshienLesson0, koshienLesson1, koshienLesson2],
+        lessons: [
+            koshienLesson0,
+            koshienLesson1,
+            koshienLesson2,
+            koshienLesson3,
+            koshienLesson4,
+            koshienLesson5,
+            koshienLesson6,
+        ],
         // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）
         baseChallenges: ['blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count', 'blocks-l1-message-list'],
     }),

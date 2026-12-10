@@ -66,6 +66,7 @@
 | チャットをつくろう | アプリ・ゲーム | `{grades: [8, 8], subject: 'technology'}` | 技術・中学 2 年生 |
 | ちほうクイズをつくろう | アプリ・ゲーム | `{grades: [4, 4], subject: 'social-studies'}` | 社会・小学 4 年生 |
 | キャッチゲームをつくろう | アプリ・ゲーム | `{grades: [5, 6], subject: 'class-activities'}` | 学級活動・小学 5 年生〜 |
+| スモウルビー甲子園にちょうせん | アプリ・ゲーム | `{grades: [5, 12], subject: 'general'}` | 各教科・小学 5 年生〜 |
 | 自動でセンサーとモーターでうごかそう | ハードウェア | `{grades: [9, 9], subject: 'technology'}` | 技術・中学 3 年生 |
 | マイクロビットで万歩計をつくろう | ハードウェア | `{grades: [6, 6], subject: 'science'}` | 理科・小学 6 年生 |
 
@@ -111,6 +112,7 @@
 早く終わった子が取り組むもの。チャレンジの `advanced: true` が発展で、書いていなければ必須（いまのコース
 「きょうからプログラマー」「チャットをつくろう」「自動でセンサーとモーターでうごかそう」は印が無いので、全部が必須のまま）。
 「リズムをつくろう」「正多角形をかこう」「ちほうクイズをつくろう」「マイクロビットで万歩計をつくろう」「キャッチゲームをつくろう」は 1〜3 が必須、4〜5 が発展。
+「スモウルビー甲子園にちょうせん」は、公式のマニュアルの流れに合わせたレッスン 1〜6 の 8 チャレンジで、印が無いので全部が必須。
 これはレッスンのデータの既定で、クラス管理の課題では先生が変えられる（先生が ★ にしたチャレンジは、レッスン表で ★ を出し ☆ を出さない）。
 クラス管理の課題でコースを選ぶと、全部のチャレンジがこの既定の印つきで入る（発展は「☆ 発展（S）」、ほかは「★ 必須（A）」。
 `defaultLessonDraft`・`lib/classroom-lesson-settings.js`）。［＋ 作成 ▾］→「レッスン」で
@@ -985,6 +987,42 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 このあと書籍の第 4 章で、タマを撃って、次々に現れる敵をやっつけるシューティングゲームを作れる（関連する教材 `kirakira-ruby-ch4`
 の一言。文言は `catch.locale.js`）。
 指導案は `assignments/src/es-lesson-plan/class5-catch-game.html`（下の節）。
+
+### コース「スモウルビー甲子園にちょうせん」のチャレンジ
+
+スモウルビー甲子園の AI を、ブロックで作るコース（小学 5 年生〜高校の特別授業・カテゴリはアプリ・ゲーム）。公式のマニュアルの
+流れ（決まった道を歩く → 調べてゴールへ）を、甲子園の練習ゲーム（シミュレーター。`docs/extension-koshien/README.md`）で
+1 ターンずつ確かめながら進める。コース id は `koshien-ni-chousen`、文言は `koshien.locale.js`（ja / ja-Hira / en。
+`lessons.locale.js` に spread する）。ブロックの名前は、公式のマニュアルと同じ表示名（「座標 (0:0) に移動する」「ターンを終了する」など）にそろえる。
+
+- **準備**: どのチャレンジも `setup.koshien` で練習設定を入れる（マップ「そうげん」`meadow`・自分は player1・相手 AI は「停止」・
+  ターン間隔 1 秒）。player1 は 3:2 から始まり、ゴールは 8:9（決まった道 3:2 → 8:2 → 8:9 は 12 歩で、壁が無い）。
+  レッスン 1 の 2 から、接続のブロック「プレイヤー名を (player1) にして、ゲームサーバーへ接続する」だけを置いて始める（`setup.code`）。
+- **判定**: 練習ゲームの状態（`koshien` の `goal: true`）で見る。手で押して動かしても、プログラムで動かしても同じ。レッスン 3〜6 は、
+  そのレッスンで覚えるブロックを接続のブロックの下で使ったこと（`uses`）も見る。
+- **答えは見せず、ヒントだけ**: 課題とアクティビティ図（`activityDiagram`）を見せ、ヒントは使うブロックの知識を書く。
+  どのチャレンジにも、練習ゲームのパネルでのデバッグのしかた（ログ・「すべて」と「じぶん」・マスのツールチップ）を `debug` に入れる。
+  ほかのコースと同じく、最後の手段で答えのプログラムを入れられる（`code`。アクティビティ図を描くのにも使う）。
+- **パレットはしぼらない**（`allowedBlocks` なし）。甲子園の AI はスプライトの中では動かないので、使うのは「甲子園」「制御」「演算」
+  「変数」「ブロック定義」のブロックだけ、とヒントで伝える。
+- **数と文字列**: 座標は「x:y」の文字列、「(プレイヤー) の (x座標)」は数。数を「つなぐ」に直に入れると、本番の Ruby と同じく
+  練習ゲームも止まる（`ruby-type-check.js`）。数は「(x) と ( )」（Ruby の `x.to_s`）で文字にしてからつなぐ。
+- **リストの添字**: Ruby の `$最短経路[1]` はブロックの絵で「(1 + 1) 番目」、`delete_at(0)` は「(0 + 1) 番目」と描かれる
+  （変換が Ruby の形を保つため）。ヒントの文で「2 番目のこと。ブロックでは 2 と入れてよい」と補う。
+- 変数・リストの名前は ja「ゴール」「最短経路」・ja-Hira「ゴール」「さいたんけいろ」・en `goal` / `route`（`x` / `y` は共通）。
+
+| レッスン | # | id | 課題 | 判定（`goal`） |
+|---|---|---|---|---|
+| 0 始める前に | - | `koshien-l0-readiness` | じゅんびチェック（4 問）: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）。コースの数に入れない（`warmup`） | `readinessCheck` の 4 問 |
+| 1 ゲームにつなごう | 1 | `koshien-l1-connect` | 接続のブロックの下に「ターンを終了する」をつなぎ、緑の旗で動かす。拡張機能・ブロックの 3 つの形・パネルの見方（ログ・ターン・緑の旗と停止・「すべて」と「じぶん」・マスのツールチップ・練習設定） | 接続のブロックの実行で `koshien_turnOver` |
+| | 2 | `koshien-l1-walk` | 決まった道を歩こう: 3:2 から右へ 8:2、下へ 8:9 まで、1 ターンに 1 マスずつ | ゴールした |
+| 2 手でゴールまで進めよう | 1 | `koshien-l2-by-hand` | 命令のブロックを 1 つずつ押して、調べる → 移動する → ターンを終了する の順でゴールまで進める。1 ターンの行動の回数（2 回・移動は 1 回）をログで確かめる | ゴールした |
+| 3 座標は文字列 | 1 | `koshien-l3-join` | 座標をつないで作ろう: x に 1 を足して文字にし、「:」と y をつないで、右へ 5 マス・下へ 7 マス | ゴールした ＋ `operator_join`・`koshien_moveTo` |
+| | 2 | `koshien-l3-split` | 座標を分けよう: ゴールの座標の 1 番目の文字（x）・3 番目の文字（y）になるまで進む（1 けたの座標のとき） | ゴールした ＋ `operator_letter_of`・`koshien_moveTo` |
+| | 3 | `koshien-l3-position` | 座標のブロックを使おう: 「座標 (x) (y)」で作り、「(座標) の (x座標)」で分ける | ゴールした ＋ `koshien_position`・`koshien_positionOf` |
+| 4 変数で覚えよう | 1 | `koshien-l4-variable` | ゴールの座標と次のマスの x・y を変数に覚え、x がゴールの x より小さいあいだは右へ、それからは下へ | ゴールした ＋ `data_setvariableto`・`data_changevariableby` |
+| 5 リストで道をたどろう | 1 | `koshien-l5-route` | 「ゴールまでの最短経路をリスト (最短経路) に保存する」で道をリストに入れ、1 番目（いまいるマス）を消してから、1 番目へ移動して消す、をリストが空になるまで | ゴールした ＋ `koshien_calcGoalRoute`・`data_itemoflist` |
+| 6 しらべてゴールへ | 1 | `koshien-l6-search` | 毎ターン、まわりを調べて最短経路を作り直し、2 番目（となりのマス）へ移動する。行動 2 回・移動 1 回と、移動の予約と「ターンを終了する」の関係をログのエラーで確かめる | ゴールした ＋ `koshien_getMapArea`・`koshien_calcGoalRoute`・`koshien_moveTo`・`koshien_turnOver` |
 
 ### 小学生向けのコースの標準課題（指導案）
 
@@ -2867,6 +2905,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/microbit.locale.js` | コース「マイクロビットで万歩計をつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/region.locale.js` | コース「ちほうクイズをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/catch.locale.js` | コース「キャッチゲームをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
+| `packages/scratch-gui/src/lib/lessons/koshien.locale.js` | コース「スモウルビー甲子園にちょうせん」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/images/turn-angle.svg` | 「正三角形をかこう」の課題の絵（内側の角 60 度と、ネコが回る角度 120 度） |
 | `packages/scratch-gui/src/lib/lessons/readiness.js` | じゅんびチェックの記録（`smalruby:lessonReadiness`）と、結果・「おすすめ」・「先にじゅんびチェックをする？」の決め方（純粋関数） |
 | `packages/scratch-gui/src/components/lesson-readiness-check/` | じゅんびチェックの問いのパネル（`lesson-readiness-check.jsx`）と「先にじゅんびチェックをする？」（`lesson-readiness-offer.jsx`） |
