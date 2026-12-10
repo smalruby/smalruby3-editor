@@ -31,6 +31,9 @@ for (const m of MODES) {
     const p = await b.newPage({ viewport: { width: 1000, height: 1400 }, deviceScaleFactor: 1.5 });
     await p.goto(`file://${DIR}/worksheet.html`, { waitUntil: 'load' });
     await p.waitForTimeout(2500);
+    // mock-maps.js が読めないと、練習マップが白紙の方眼のままになる
+    const maps = await p.evaluate(() => (window.KOSHIEN_MAPS || []).length);
+    if (!maps) throw new Error('practice maps were not loaded from mock-maps.js');
     // 先生用は body.teacher（答えが赤字で出て、ふりかえり枠が指導メモに入れ替わる）
     await p.evaluate((t) => document.body.classList.toggle('teacher', t), m.teacher);
     await p.waitForTimeout(500);

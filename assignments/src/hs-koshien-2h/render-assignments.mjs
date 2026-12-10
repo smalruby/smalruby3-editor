@@ -64,12 +64,22 @@ assertPublic(DIR);
 
 const HTML = `${DIR}/worksheet.html`;
 
+// 練習マップ（そうげん・すいろ・くら・めいろ）がすべて読めたか
+const MAP_IDS = ['meadow', 'canal', 'vault', 'maze'];
+const assertMapsLoaded = async (page) => {
+    const ids = await page.evaluate(() => (window.KOSHIEN_MAPS || []).map((m) => m.id));
+    const missing = MAP_IDS.filter((id) => !ids.includes(id));
+    if (missing.length) throw new Error(`practice maps not loaded from mock-maps.js: ${missing.join(', ')}`);
+};
+
 const b = await chromium.launch({ headless: true, channel: 'chromium', args: ['--no-sandbox', '--disable-gpu', '--disable-web-security', '--allow-file-access-from-files'] });
 try {
     for (const teacher of [false, true]) {
         const p = await b.newPage({ viewport: { width: 1000, height: 1400 } });
         await p.goto(`file://${HTML}`, { waitUntil: 'load' });
         await p.waitForTimeout(2000);
+        // mock-maps.js が読めないと、練習マップが白紙の方眼のまま PDF になる。ここで止める
+        await assertMapsLoaded(p);
         await p.evaluate((t) => document.body.classList.toggle('teacher', t), teacher);
         await p.waitForTimeout(300);
         await downscaleImages(p);

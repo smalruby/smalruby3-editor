@@ -949,7 +949,7 @@ export const en = {
     'gui.lessons.material.worksheet-d3-control.title': 'Worksheet "Measurement and Control"',
     'gui.lessons.material.worksheet-d3-control.note':
         'Look back on measurement and control with the Smalruby worksheet',
-    'gui.lessons.material.worksheet-hs-koshien.title': 'Worksheet "Take on the Smalruby Koshien"',
+    'gui.lessons.material.worksheet-hs-koshien.title': 'Worksheet "Take on Smalruby Koshien"',
     'gui.lessons.material.worksheet-hs-koshien.note':
         'Print the command list, coordinate grid, strategy sheet and practice maps, and keep them beside your screen',
     // コースのカテゴリ（レッスン表の見出し）と、コース名の横の対象の印（教科・学年）。#2792

@@ -163,14 +163,16 @@ body.teacher .pick{ color:#d32f2f; font-weight:700; border:1.2pt solid #d32f2f; 
 .ex-diagram{ display:none; }
 body.teacher .ex-diagram{ display:flex; flex-direction:column; align-items:center; gap:1.4mm;
   position:absolute; inset:9mm 4mm 9mm; color:#d32f2f; font-size:7.6pt; line-height:1.25; }
+/* 記入例は図の枠（はじめ ● と おわり ◉ のあいだ）に収める。間をつめないと最後の箱が枠の外にはみ出す */
+body.teacher .ex-diagram{ gap:.5mm; }
 .ex-diagram .act{ border:1.1pt solid #d32f2f; border-radius:2.2mm; padding:.5mm 2.2mm; background:#fff; text-align:center; }
 .ex-diagram .dec{ border:1.1pt solid #d32f2f; padding:.5mm 2.2mm; transform:skewX(-14deg); background:#fff5f5; }
 .ex-diagram .dec span{ display:inline-block; transform:skewX(14deg); }
 .ex-diagram .row{ display:flex; gap:6mm; }
-.ex-diagram .ar{ line-height:1; }
+.ex-diagram .ar{ line-height:.75; }
 body.teacher .diagram .cap{ display:none; }
 body.teacher .record td{ height:5mm; }
-body.teacher .diagram{ height:62mm; }
+body.teacher .diagram{ height:63mm; }
 body.teacher .rules div{ height:5mm; }
 
 /* ---------- フッタ ---------- */
@@ -228,7 +230,7 @@ document.getElementById('tg').addEventListener('change', function(){
 
   <div class="sheet-inner">
     <p class="lead">画面の横に置いて、困ったら見る紙です。甲子園の AI は、<b>1 ターンずつ「調べる → 動く → ターンを終了する」をくり返す</b>プログラムです。
-      練習ゲーム（シミュレーター）は本番と同じルールで動き、ちがうのは 1 ターンの制限時間（20 秒）が無いことだけです。</p>
+      練習ゲーム（シミュレーター）は本番と同じルールで動き、ちがうのは 1 ターンの制限時間が無いことだけです。</p>
 
     <h2 class="sec">1. 操作のしかた</h2>
     <table class="cmd">
@@ -241,7 +243,7 @@ document.getElementById('tg').addEventListener('change', function(){
       <tr><td class="blk">マスの値を確かめる</td><td>盤面のマスにマウスを置くと、座標・マップの値・アイテム・相手がいるかが出る。「じぶん」ではプログラムから見える値そのもの</td></tr>
       <tr><td class="blk">ログを大きく見る</td><td>「ログ」の右の「拡大」。エラーは赤い行で、どの命令で何がいけないかが出る</td></tr>
       <tr><td class="blk">マップ・相手を変える</td><td>メニューの「スモウルビー甲子園 > 練習設定」: 練習マップ（そうげん・すいろ・くら・めいろ）・自分のプレイヤー・相手 AI（ゴール優先・アイテム優先・停止・ランダム）・ターン間隔（0〜5 秒）</td></tr>
-      <tr><td class="blk">本物の甲子園に出す</td><td>メニューの「AI を試す」で本物のゲーム画面で動かす。「AI を保存」で <code>.rb</code> に保存し、甲子園でプレイヤーの AI に選ぶ（<code>.sb3</code> は作業の続き用）</td></tr>
+      <tr><td class="blk">本物の甲子園に出す</td><td>メニューの「AI試す」で本物のゲーム画面で動かす。「AI保存」で <code>.rb</code> に保存し、甲子園でプレイヤーの AI に選ぶ（<code>.sb3</code> は作業の続き用）</td></tr>
     </table>
 
     <h2 class="sec">2. 命令の一覧（ブロックと Ruby）</h2>
@@ -372,7 +374,7 @@ document.getElementById('tg').addEventListener('change', function(){
         <tr><td class="c minus">C</td><td>トラバサミ</td><td class="c minus">−30</td></tr>
         <tr><td class="c minus">D</td><td>爆弾</td><td class="c minus">−40</td></tr>
         <tr><td colspan="2">妨害キャラにぶつかる</td><td class="c minus">−10</td></tr>
-        <tr><td colspan="3" class="note">ゴールから出て、41 ターン目からは追いかけてくる</td></tr>
+        <tr><td colspan="3" class="note">ゴールから出て近くのプレイヤーを追う。41 ターン目からはどこまでも追う</td></tr>
       </table>
     </div>
     <p class="note" style="margin:.6mm 0 0">1 ターンに行動 2 回（調べる・移動）、移動は 1 回。水たまりに入ると、次の移動 1 回はぬけ出すだけ。
@@ -388,7 +390,7 @@ document.getElementById('tg').addEventListener('change', function(){
         例Ｃ（減点を避ける）：めいろでは減点アイテムが道をふさぐ。見つけた A〜D を「通らない座標」に入れ、少し遠回りでも必ずゴールする（−70 点を防ぐ）。</span></div>
       <div class="rules"><div></div><div></div></div>
       <div class="q" style="margin-top:1mm">③ 何ターン目になったら、ほかのことをやめてゴールへ向かう？ そのターン数をどう決めた？</div>
-      <div class="ex"><span class="ans s">例：40 ターン目。41 ターン目から妨害キャラが追いかけてくるのと、ゴールまでの最短経路の長さ（リストの長さ − 1）が 10 歩でも 50 ターンに間に合うから。</span></div>
+      <div class="ex"><span class="ans s">例：40 ターン目。41 ターン目から妨害キャラがマップ全体で追いかけてくるのと、ゴールまでの最短経路の長さ（リストの長さ − 1）が 10 歩でも 50 ターンに間に合うから。</span></div>
       <div class="rules"><div></div></div>
     </div>
 
@@ -470,7 +472,7 @@ document.getElementById('tg').addEventListener('change', function(){
       <b>指導メモ（マップ集・時間配分）</b>
       <ul>
         <li><b>1 時間目（50 分）</b>：導入とチートシート 5 分 → レッスン 1・2（つなぐ・手でゴール）15 分 → レッスン 3〜5（座標の文字列・変数・リスト）20 分 → レッスン 6（しらべてゴールへ）10 分。</li>
-        <li><b>2 時間目（50 分）</b>：作戦シート 10 分 → レッスン 7〜11 を作戦に合わせて 30 分 → 練習ゲームで対戦と記録 10 分。早い人は「AI を保存」で <code>.rb</code> にし、「AI を試す」で本物の画面でも動かす。</li>
+        <li><b>2 時間目（50 分）</b>：作戦シート 10 分 → レッスン 7〜11 を作戦に合わせて 30 分 → 練習ゲームで対戦と記録 10 分。早い人は「AI保存」で <code>.rb</code> にし、「AI試す」で本物の画面でも動かす。</li>
         <li><b>つまずきやすいところ</b>：① 移動は予約なので、「ターンを終了する」を忘れると動かない（ログで「ターン」がふえない）。② 1 ターンに調べる 2 回 ＋ 移動で 3 回になると、行動の回数のエラー。③ 座標は文字列なので、<code>"3:2"</code> に 1 は足せない（つなぐ・position を使う）。④ リストの 1 番目は今いる座標なので、進むのは 2 番目（Ruby は <code>[1]</code>）。</li>
         <li><b>パネルでのデバッグ</b>：思ったとおりに動かないときは、ターン間隔を 3〜5 秒にして目で追う → ログの赤い行を読む → 「じぶん」に切りかえてマスにマウスを置き、プログラムから見える値を確かめる（取られたアイテムが残って見えるのは、調べ直していないから）。</li>
       </ul>
