@@ -173,7 +173,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 | `calcRoute` | `koshien.calc_route(src:, dst:, except_cells:, result:)` | - | 任意 2 点間の最短経路。except_cells のマスは壁扱い。マスの重み: 空間/アイテム=1、水=2、未探索=4、ゴール=3、壁は不通 |
 | `setItem` | `koshien.set_dynamite(pos)` / `koshien.set_bomb(pos)` | 1 | 設置予約（ターン終了時に反映）。基点はそのターンの移動予約先（なければ現在地）から 1 マス以内。**ダイナマイト**: 空間か水に設置可、ターン終了時に上下左右の壊せる壁を空間にする。**ばくだん**: 空間のみ、盤面に減点アイテム D(-40) として置かれ、踏んだ者（自分含む）が減点。各 2 個まで、無効な設置でも 1 個消費 |
 | `locateObjects` | `koshien.locate_objects(result:, cent:, sq_size:, objects:)` | - | 自分のマップの正方形範囲から指定の値（例 `"ABCD"`）のマスを探してリストに保存 |
-| `targetCoordinate` | `koshien.player` / `koshien.goal` / `koshien.other_player` / `koshien.enemy`（`_x`/`_y` 付きも） | - | 座標を返す。自分とゴールは常に分かる。相手は**最後にマップ取得の窓に入った時点**の位置。妨害キャラは最後にマップ取得した時点の位置。まだ見ていないときは本番が `nil`、練習ゲームが `null` を返す（つなぐ・計算に使うと止まる。下の「本番と同じくエラーで止める書き方」） |
+| `targetCoordinate` | `koshien.player` / `koshien.goal` / `koshien.other_player` / `koshien.enemy`（`_x`/`_y` 付きも） | - | 座標を返す。自分とゴールは常に分かる。相手は**最後にマップ取得の窓に入った時点**の位置。妨害キャラは最後にマップ取得した時点の位置。まだ見ていないときは本番が `nil`、練習ゲームが `null` を返す（つなぐ・計算に使うと止まる。下の「本番と同じくエラーで止める書き方」）。まだ見ていないかは Ruby で `koshien.other_player == nil`、日本語で `相手の座標() == 不定` と確かめる（「(…) = ()」に `@ruby:nil` の付いたブロックになり、練習ゲームでも同じに動く）。`== ""` では確かめられない |
 | `turnOver` | `koshien.turn_over` | - | **ターンを終了する**。移動・設置が確定し、相手 AI と妨害キャラが動き、アイテム取得・採点が行われて次のターンへ。行動回数と移動権が回復する |
 | `position` / `positionOf` | `koshien.position(x, y)` / `koshien.position_of_x(pos)` 等 | - | `"x:y"` 文字列と数値の相互変換（ゲームには影響しない） |
 | `object` | `koshien.object("goal")` 等 | - | 名前→マップ値の変換（空間=0, 壁=1, 蔵=2, ゴール=3, 水たまり=4, 壊せる壁=5, お茶="a" など） |
