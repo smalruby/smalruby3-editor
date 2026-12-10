@@ -58,6 +58,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
+| `ruby-toolbar` | div | ツールバー全体（レッスンのヒントが指す場所 `ruby-toolbar`） |
 | `ruby-toolbar-execute` | button | 実行/停止ボタン |
 | `ruby-toolbar-step` | button | 「⤼ 1 行ずつ」（実行の右。ルビータブのみ。何も動いていなければカーソルの行のスクリプトを始めて最初の行で止める） |
 | `ruby-toolbar-continue` | button | 「⏵ つづける」（「1 行ずつ」で止まっているあいだだけ出る） |
@@ -80,6 +81,9 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-stop-on-violation` | div | 「違反で停止」のスイッチ（ルビータブ・幅 1095px 以下だけ見える。`role="switch"`・`aria-checked`） |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
+
+エディタ（Monaco）の包みは `ruby-editor`（div。`containers/ruby-tab.jsx`。レッスンのヒントが指す場所 `ruby-editor`。
+ルビータブと日本語タブの両方にある）。
 
 ### タブ (`gui.jsx`)
 

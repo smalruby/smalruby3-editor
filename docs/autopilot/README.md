@@ -552,6 +552,21 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 競合していたら develop を topic に取り込む（判断は `epic-pr.js` の `topicSyncPlan`、I/O は `epic-merge.js` の
 `applyEpicTopicSync` / `runTopicSync`）。
 
+子のマージが起きない EPIC（子が全部済んで**リリース確認**（Release Check）で待つもの・**EPIC Decomposed** のもの）は、
+これだけでは見られず、develop が進んで競合しても取りこみが始まらない。そこで、ボードを取り直したあと
+（`refreshBoardAndProjectTrackers`）に `applyEpicTopicConflictWatch` が次を行う（一時停止中はしない）。
+
+- ボードを取り直したとき（`POST /refresh`・モニターを見ているあいだの定期の追従・見ていなければ 30 分ごとのアップキープ。
+  残量が少なく低い優先の処理を止めているときはしない）に、最短 10 分の間をあけて（`shouldWatchTopicConflicts`）、
+  develop 宛ての open な PR の一覧を 1 回だけ読む（`listOpenTopicPrs`）。
+- 見る EPIC（`selectTopicConflictWatch`）ごとに、その一覧から topic → develop の PR を選ぶ（`topicPrForEpic`）。
+  選ぶ順は、daemon の目印（`<!-- autopilot-epic-pr epic=N -->`）→ 子の `autopilot-base:` から分かる topic →
+  本文の `Refs #N` → ブランチ名の末尾の `-N`。リリース確認で待つ EPIC は子が閉じていてボードに載らないので、PR の側から探す。
+- `CONFLICTING` なら、取り込む PR（`<topic>-sync-develop`）がもうあるかを 1 回だけ読み、取り込みの対象にする
+  （`topicConflictSyncTarget`）。あとは下の 1.〜6. と同じ。
+- 追跡中の EPIC は見ない。取り込みに失敗した EPIC と、人間が取り込む PR をマージせずに閉じた EPIC は、そこから 1 日は
+  自動では始め直さない（`state.topicSyncFailed`。同じ worker とコメントを繰り返さない・閉じた PR をすぐ作り直さない）。モニターの「コンフリクトを解消してもらう」で始め直せば、失敗の覚えは消える。
+
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
@@ -570,7 +585,7 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
    EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
 
 read は、子を topic にマージしたときに読む `getEpicPrFacts`（もとからある 1 回）に相乗りし、追加は取り込み中の
-PR の数だけ（`getPrMergeFacts`）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
+PR の数だけ（`getPrMergeFacts`）と、子のマージが起きない EPIC の見張りの 10 分ごとの一覧 1 回（見る EPIC が無ければ読まない）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
 起動時の `bootEpicTopicPrs` で見つけ直す。
 
 ### リリース確認（分解済み EPIC の最後の確認）
@@ -694,6 +709,17 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
+- **2 回目からのペルソナの問い**（#3418）: 人間は 2 回目のリリース確認を、ペルソナ（`docs/personas/README.md` の技術の先生と
+  中 2 の生徒）の目で、機能性・安全性・操作性の 3 つで見ると決めた（1 回目は今のまま、主に機能性）。
+  - round が 2 以上の観点のコメントでは、worker が観点 Rn ごとに `- 問い（先生・操作性・分かる）: …` の行を 2〜4 つ書く。
+    問いは `release-check.js` の `PERSONA_QUESTIONS`（docs/personas の「3 つの観点」の表と同じ 10 個。表を直したらここも直す）から
+    選び、行は `personaQuestionLines` で作る。書く前に `missingPersonaQuestions` で、問いの無い観点が残っていないかを確かめる。
+  - ページ（データの `personaRound`・`aspects`、観点の `questions`）は、観点ごとに問いを並べ、機能性・安全性・操作性のそれぞれを
+    「OK / NG / 当てはまらない」で判定させる。観点の OK / NG は判定から決まる（どれかが NG なら NG、全部に答えて NG が無ければ OK）。
+  - 答えの `results[]` に任意の `aspects`（`{function, safety, usability}` の値が `ok` / `ng` / `na`）が入る。
+    `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
+    `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
+    直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで

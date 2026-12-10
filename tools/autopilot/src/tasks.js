@@ -28,6 +28,13 @@ const CRON_SEARCH_LIMIT_MS = 400 * 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
 /**
+ * daemon が worker を起こさずに自分で行う組み込みのタスク（`builtin`）。
+ * `credential-expiry`: 鍵と読むだけの PAT の期限の見張り（#3355）。worker の環境からは個人のトークンを
+ * 落とす（#2908）ので、読むだけの PAT の期限は daemon でしか確かめられない。
+ */
+const BUILTIN_TASKS = Object.freeze(['credential-expiry']);
+
+/**
  * タイムゾーンの表記（`+09:00` / `-05:30` / `Z`）を分に直す（純粋関数）。読めなければ null。
  * @param {string} tz
  * @returns {number|null}
@@ -137,7 +144,7 @@ function toMs(t) {
 
 /**
  * タスクの定義を検証する（純粋関数）。
- * @param {object} def { id, title, prompt?, promptFile?, schedule: {type, at?, cron?, tz?}, enabled? }
+ * @param {object} def { id, title, prompt?, promptFile?, builtin?, schedule: {type, at?, cron?, tz?}, enabled? }
  * @returns {{ok: boolean, errors: string[]}}
  */
 function validateTask(def) {
@@ -147,7 +154,11 @@ function validateTask(def) {
     if (typeof def.title !== 'string' || !def.title.trim()) errors.push('title must be a non-empty string');
     const hasPrompt = typeof def.prompt === 'string' && def.prompt.trim();
     const hasFile = typeof def.promptFile === 'string' && def.promptFile.trim();
-    if (!hasPrompt && !hasFile) errors.push('prompt or promptFile is required');
+    if (def.builtin != null) {
+        if (!BUILTIN_TASKS.includes(def.builtin)) errors.push(`builtin must be one of ${BUILTIN_TASKS.join('|')}`);
+    } else if (!hasPrompt && !hasFile) {
+        errors.push('prompt or promptFile is required');
+    }
     if (hasFile && (def.promptFile.startsWith('/') || def.promptFile.split('/').includes('..'))) {
         errors.push('promptFile must be a repo-relative path');
     }
@@ -359,6 +370,7 @@ function taskWeight(def) {
 }
 
 module.exports = {
+    BUILTIN_TASKS,
     taskWeight,
     DEFAULT_TASK_TZ,
     TASK_ID_RE,
