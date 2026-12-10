@@ -20,6 +20,9 @@ import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-l
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
+import isImeComposing from '../../lib/ime-composing.js';
+import { useHideStore, useKeptState } from '../../lib/kept-state.js';
+import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -33,6 +36,7 @@ import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 /**
  * Heading of a topic section. Named topics have a ⋮ menu to rename (inline)
@@ -62,12 +66,10 @@ const TopicHeading = ({ topic, isLoading, onRename, onRemove }) => {
     }, [name, topic, onRename]);
     const handleKeyDown = useCallback(
         (e) => {
-            // Enter commits and Escape cancels an IME conversion; neither must
-            // end the inline edit. React's SyntheticKeyboardEvent omits
-            // isComposing, so read the native event (keyCode 229 as fallback).
-            if ((e.nativeEvent && e.nativeEvent.isComposing) || e.keyCode === 229) return;
+            // The Enter that commits an IME conversion must not end the inline edit.
+            // Escape hides the whole class management (#3220), the edit with it.
+            if (isImeComposing(e)) return;
             if (e.key === 'Enter') handleCommit();
-            if (e.key === 'Escape') setEditing(false);
         },
         [handleCommit],
     );
@@ -171,6 +173,7 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
+    // Escape hides the whole class management with this dialog (#3220).
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -370,7 +373,18 @@ const AssignmentRow = ({
         () => onSelectClassroom(classroom.classroomId),
         [onSelectClassroom, classroom.classroomId],
     );
-    const handleToggle = useCallback(() => onToggle(classroom), [onToggle, classroom]);
+    // 行を人が開いたら、行の見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const handleToggle = useCallback(
+        (e) => {
+            if (!isOpen) {
+                const row = e.currentTarget.closest('li');
+                reveal(e.currentTarget, row);
+            }
+            onToggle(classroom);
+        },
+        [onToggle, classroom, isOpen, reveal],
+    );
     const handleShare = useCallback(() => onShare(classroom), [onShare, classroom]);
     const handleDownload = useCallback(() => onDownloadAssignment(classroom), [onDownloadAssignment, classroom]);
     const handleTopicChange = useCallback(
@@ -1049,6 +1063,8 @@ const TeacherAssignmentBoard = ({
     onUpdateAssignmentMeta,
     onUpdateGroup,
     onUpdateGroupTopics,
+    rowMemory,
+    screenMemory,
     shared,
 }) => {
     const intl = useIntl();
@@ -1063,16 +1079,19 @@ const TeacherAssignmentBoard = ({
         [onTabChange],
     );
     const [showTopicDialog, setShowTopicDialog] = useState(false);
-    const [showInlineCreate, setShowInlineCreate] = useState(false);
+    // The open screen (create, reuse, settings) and what was typed in it come back after a
+    // hide of class management, which unmounts the board (#3243). Another class starts anew.
+    const keptScreen = useHideStore(screenMemory, `board:${group.groupId}`);
+    const [showInlineCreate, setShowInlineCreate] = useKeptState(keptScreen, 'showInlineCreate', false);
     // 「レッスン」(#1780) uses the same create screen; the new assignment then
     // opens with the first lesson chosen.
-    const [createLesson, setCreateLesson] = useState(false);
-    const [newAssignmentName, setNewAssignmentName] = useState('');
-    const [showReuse, setShowReuse] = useState(false);
-    const [reuseFilterGroupId, setReuseFilterGroupId] = useState('');
+    const [createLesson, setCreateLesson] = useKeptState(keptScreen, 'createLesson', false);
+    const [newAssignmentName, setNewAssignmentName] = useKeptState(keptScreen, 'newAssignmentName', '');
+    const [showReuse, setShowReuse] = useKeptState(keptScreen, 'showReuse', false);
+    const [reuseFilterGroupId, setReuseFilterGroupId] = useKeptState(keptScreen, 'reuseFilterGroupId', '');
     const [showArchived, setShowArchived] = useState(false);
     // ［⚙ クラスの設定］ at the right of the tabs opens the settings inside the class.
-    const [showSettings, setShowSettings] = useState(false);
+    const [showSettings, setShowSettings] = useKeptState(keptScreen, 'showSettings', false);
     const topics = Array.isArray(group.topics) ? group.topics : [];
     const sections = buildAssignmentSections(classrooms, topics);
     // Archived assignments of this class (issue #1051), newest first. Shown
@@ -1232,10 +1251,29 @@ const TeacherAssignmentBoard = ({
     // Accordion (B7): one open row at a time. Its counts and description are
     // loaded when it opens (not with the list) and kept for this board.
     // The ✕ of the assignment detail comes back with that assignment's row open (#2089).
-    const [openId, setOpenId] = useState(
-        initialOpenId && classrooms.some((c) => c.classroomId === initialOpenId) ? initialOpenId : null,
+    // Hiding class management (Esc,「← エディタに戻る」) unmounts the board, so the open row
+    // and the counts already read are also kept in the container's `rowMemory` and read back
+    // when it is shown again (#3254). Only for a hide: leaving the board while it is shown (an
+    // assignment, the class list) forgets them, and so does another class.
+    const kept = rowMemory && rowMemory.rows && rowMemory.rows.groupId === group.groupId ? rowMemory.rows : null;
+    const hasRow = (id) => !!id && classrooms.some((c) => c.classroomId === id);
+    const [openId, setOpenId] = useState(() => {
+        if (hasRow(initialOpenId)) return initialOpenId;
+        return kept && hasRow(kept.openId) ? kept.openId : null;
+    });
+    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    const [summaries, setSummaries] = useState(() =>
+        kept ? Object.fromEntries(Object.entries(kept.summaries).filter(([, v]) => !v.loading)) : {},
     );
-    const [summaries, setSummaries] = useState({});
+    useEffect(() => {
+        if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
+    }, [rowMemory, group.groupId, openId, summaries]);
+    useEffect(
+        () => () => {
+            if (rowMemory && !rowMemory.hidden) rowMemory.rows = null;
+        },
+        [rowMemory],
+    );
     const summariesRef = useRef(summaries);
     summariesRef.current = summaries;
     // Load a row's summary once (the opened row and the stream card share it), but retry
@@ -1315,6 +1353,13 @@ const TeacherAssignmentBoard = ({
         if (onInitialOpenUsed) onInitialOpenUsed();
         // Mount only: the row is opened once, not again when the props change.
     }, []);
+    // Once on mount: the row kept open through a hide (#3254) whose counts were still loading
+    // then (dropped above) is read again; counts already read are used as they are.
+    useEffect(() => {
+        const classroom = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (classroom) ensureSummary(classroom);
+        // Mount only, like the open-once row above.
+    }, []);
     const handleRenameTopic = useCallback(
         (name, to) => onUpdateGroupTopics(group.groupId, { action: 'rename', name, to }),
         [onUpdateGroupTopics, group.groupId],
@@ -1370,6 +1415,17 @@ const TeacherAssignmentBoard = ({
     const handleOpenImported = useCallback(() => {
         if (lastImportedId) onSelectClassroom(lastImportedId);
     }, [onSelectClassroom, lastImportedId]);
+    const handleDismissImported = shared && shared.handleDismissImported;
+    const handleCloseImportToast = useCallback(() => {
+        if (handleDismissImported) handleDismissImported();
+    }, [handleDismissImported]);
+    // After an import the board goes back to［授業］, where the imported assignment is
+    // listed (docs/classroom/ui-ux.md 「取り込んだあと」・#3011).
+    const lastImported = shared ? shared.lastImported : null;
+    useEffect(() => {
+        if (lastImported) setTab('classwork');
+        // Only when a new import arrives, not when setTab changes.
+    }, [lastImported]);
     const handleBoardHome = useCallback(() => {
         resetSubViewForms();
         setShowInlineCreate(false);
@@ -1413,6 +1469,7 @@ const TeacherAssignmentBoard = ({
                         isLoading={isLoading || archiving}
                         onCancel={handleCloseSettings}
                         onUpdateGroup={handleUpdateGroupInClass}
+                        screenMemory={screenMemory}
                     />
                 </TeacherSubView>
             </TeacherScreen>
@@ -1647,32 +1704,44 @@ const TeacherAssignmentBoard = ({
             ) : null}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
             {shared && shared.lastImported ? (
-                // A13: the success alert of the design system, with a link to the imported assignment.
-                <div className={styles.sharedAlertSuccess} data-testid="shared-import-success" role="status">
-                    <span className={styles.sharedAlertText}>
+                // A13: the result of the import is a toast at the bottom left (#3011), with
+                // a button that opens the imported assignment. A new import replaces it.
+                <ClassroomToast
+                    action={
+                        shared.lastImported.classroomId
+                            ? {
+                                  label: (
+                                      <FormattedMessage
+                                          defaultMessage="Open the assignment"
+                                          description="Link in the import success alert that opens the imported assignment"
+                                          id="gui.classroom.shared.importedOpen"
+                                      />
+                                  ),
+                                  onClick: handleOpenImported,
+                                  testId: 'shared-import-open',
+                              }
+                            : null
+                    }
+                    key={`import-${shared.lastImported.classroomId || shared.lastImported.assignmentName}`}
+                    message={
                         <FormattedMessage
                             defaultMessage={'Imported "{name}" into this class. A new join code was issued.'}
                             description="Confirmation after importing a shared assignment"
                             id="gui.classroom.shared.imported"
                             values={{ name: shared.lastImported.assignmentName }}
                         />
-                    </span>
-                    {shared.lastImported.classroomId ? (
-                        <ClassroomButton dataTestId="shared-import-open" variant="text" onClick={handleOpenImported}>
-                            <FormattedMessage
-                                defaultMessage="Open the assignment"
-                                description="Link in the import success alert that opens the imported assignment"
-                                id="gui.classroom.shared.importedOpen"
-                            />
-                        </ClassroomButton>
-                    ) : null}
-                </div>
+                    }
+                    testId="shared-import-success"
+                    onClose={handleCloseImportToast}
+                />
             ) : null}
             {shared && shared.shareTarget ? (
                 <TeacherShareStep
                     classroom={shared.shareTarget}
+                    draft={shared.shareDraft}
                     isLoading={isLoading}
                     lastShared={shared.lastShared}
+                    previousProfile={shared.ownAuthorProfile}
                     onCancel={shared.handleCloseShareForm}
                     onShare={shared.handleShareAssignment}
                 />
@@ -1685,6 +1754,7 @@ const TeacherAssignmentBoard = ({
                     onCancel={shared.handleClosePasscodeImport}
                     onImport={shared.handleImportByPasscode}
                     onLookup={shared.handleLookupPasscode}
+                    screenMemory={screenMemory}
                 />
             ) : shared && shared.showCatalog ? (
                 <SharedAssignmentCatalog group={group} isLoading={isLoading} shared={shared} />
@@ -1988,6 +2058,13 @@ TeacherAssignmentBoard.propTypes = {
     onShowClassList: PropTypes.func.isRequired,
     /** ［採点］のタブ。このクラスの採点の画面を開く。 */
     onShowGrading: PropTypes.func,
+    /**
+     * The open row and the counts read, kept by the container while class management is
+     * hidden (#3254): `hidden` is set by the container before the screen unmounts.
+     */
+    rowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
+    /** Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`). */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
     onTabChange: PropTypes.func,

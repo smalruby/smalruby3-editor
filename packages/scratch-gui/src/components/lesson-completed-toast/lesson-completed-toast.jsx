@@ -5,6 +5,7 @@ import { defineMessages, injectIntl } from 'react-intl';
 import intlShape from '../../lib/intlShape.js';
 import { COMPLETED_ACTIONS } from '../../lib/lessons/lesson-progress.js';
 import { messages as bandMessages } from '../lesson-assignment-band/lesson-assignment-band.jsx';
+import LessonMaterials from '../lesson-materials/lesson-materials.jsx';
 import LessonCompletedQuiz from './lesson-completed-quiz.jsx';
 import styles from './lesson-completed-toast.css';
 
@@ -44,6 +45,27 @@ const messages = defineMessages({
         description:
             'Second line of the completed toast when a lesson needs only some of its challenges (the themes to ' +
             'choose from) and that many are done. {name} is the lesson name, {count} the number done',
+    },
+    lessonTitleAdvanced: {
+        id: 'gui.lessons.completed.lessonTitleAdvanced',
+        defaultMessage: 'Lesson {number}: advanced ones done too!',
+        description:
+            'Title of the completed toast when the required challenges of the lesson and its advanced (optional) ' +
+            'challenges are all done',
+    },
+    advancedInvite: {
+        id: 'gui.lessons.completed.advancedInvite',
+        defaultMessage: '☆ You can also try the {count} advanced challenges.',
+        description:
+            'Line on the completed toast when the required challenges of the lesson are done and some advanced ' +
+            '(optional, marked ☆) challenges are left. {count} is the number of advanced challenges not done',
+    },
+    advancedDone: {
+        id: 'gui.lessons.completed.advancedDone',
+        defaultMessage: '☆ You did the {count} advanced challenges too. Amazing!',
+        description:
+            'Line on the completed toast when the advanced (optional, marked ☆) challenges of the lesson are done ' +
+            'too. {count} is the number of advanced challenges',
     },
     courseDetail: {
         id: 'gui.lessons.completed.courseDetail',
@@ -159,6 +181,9 @@ const BUTTON_MESSAGES = {
  *   - otherLessons: レッスンのチャレンジが全部できた。「レッスン n ぜんぶできた！」＋レッスン名の行（オレンジ・🏆）
  *   - library: 全部できて、後ろに残っているレッスンが無い。2 行目はコース名の行（コースが全部できたとき。
  *     前のレッスンを飛ばしているときはレッスン名の行）（オレンジ・🏆）
+ * 発展のチャレンジ（`advanced`・#2793）はレッスンの ✓ に数えない（「あと n つ」も必須だけ）。必須が全部できたら
+ * レッスンの場面にし、発展が残っていれば「☆ 発展の n つにも挑戦できます」、発展もできたらタイトルを「発展まで
+ * ぜんぶできた！」にして「☆ 発展の n つもできました。すごい！」を出す（課題クリアのときは出さない）。
  * チャレンジの名前は出さない（課題バーに出ている）。「もう少し見る」は閉じるだけ。
  * レッスンを飛ばせるとき（`skipLesson`。「どこでしょう？」を 1 回もまちがえずに全部答えた・lesson-progress.js の
  * lessonSkipOffer）は、「できた！」の場面だけ、そのことを書いた行と「レッスン n へ進む」を足し、主ボタンを
@@ -170,7 +195,8 @@ const BUTTON_MESSAGES = {
  * @param {?string} props.assignmentName - 課題の名前。
  * @param {?Function} props.onSubmitAssignment - 作品も提出する課題の「課題を提出する」。
  * @param {string} props.challengeId - できたチャレンジ id（`data-challenge-id`。テストが見る）。
- * @param {Array<{id: string, completed: boolean}>} props.challenges - レッスンのチャレンジ（並び順）。
+ * @param {Array<{id: string, completed: boolean, advanced: boolean}>} props.challenges - レッスンのチャレンジ
+ *   （並び順。`advanced` は発展）。
  * @param {boolean} props.courseCompleted - コースのチャレンジが全部できたか（library の 2 行目を決める）。
  * @param {object} props.courseName - コース名（message descriptor）。
  * @param {number} props.lessonNumber - コースの中のレッスンの番号。
@@ -186,6 +212,9 @@ const BUTTON_MESSAGES = {
  * @param {?Function} props.onOpenRecommended - 「おすすめ」のチャレンジを開く（チャレンジ id を渡す）。
  * @param {?{left: number, maxWidth: number}} props.placement - 置く場所（練習用の基板のパネルを避けるとき・#2672）。
  *   無ければ CSS の既定の場所（画面の上の真ん中）。
+ * @param {Array<object>} props.materials - コースの関連する教材（#2795）。レッスンの必須が全部できたとき（課題クリアも）
+ *   だけ 1 行のカルーセルで出す。
+ * @param {?Function} props.onOpenMaterial - 関連する教材のリンクを押したとき（教材の id を渡す。GA の計測）。
  * @param {object} props.intl - react-intl。
  * @returns {React.ReactElement} toast。
  */
@@ -210,6 +239,8 @@ const LessonCompletedToast = ({
     readiness = null,
     onOpenRecommended = null,
     placement = null,
+    materials = [],
+    onOpenMaterial = null,
     intl,
 }) => {
     const handleOpenRecommended = useCallback(
@@ -222,7 +253,17 @@ const LessonCompletedToast = ({
     const lessonDone = assignmentCleared || action !== COMPLETED_ACTIONS.NEXT;
     const dots = assignmentCleared ? assignmentChallenges : challenges;
     const total = dots.length;
-    const remaining = challenges.filter((c) => !c.completed).length;
+    // 「あと n つ」と「全部できた」は必須だけで数える（印の無いレッスンは全部が必須）
+    const required = challenges.filter((c) => !c.advanced);
+    const remaining = required.filter((c) => !c.completed).length;
+    const advanced = challenges.filter((c) => c.advanced);
+    const advancedRemaining = advanced.filter((c) => !c.completed).length;
+    // 発展の行は、レッスンの場面（必須が全部できた）でだけ出す。課題クリアは先生の決めた課題の話なので出さない
+    const showAdvanced = lessonDone && !assignmentCleared && advanced.length > 0;
+    const advancedAllDone = showAdvanced && advancedRemaining === 0;
+    // タイトルの「発展まで ぜんぶできた！」は必須も全部できたときだけ（テーマを選ぶレッスンで必須が残っていれば
+    // 「クリア！」のまま。発展の行は「もできました」）
+    const titleAdvanced = advancedAllDone && remaining === 0;
     // 「できた！」の場面（レッスンの途中・課題クリアでない）でだけ、レッスンを飛ばす道を出す
     const skip = !lessonDone && skipLesson && onSkipLesson && onNextChallenge ? skipLesson : null;
     let detail = null;
@@ -234,15 +275,24 @@ const LessonCompletedToast = ({
         else detail = intl.formatMessage(messages.assignmentDetailNoName);
     } else if (action === COMPLETED_ACTIONS.LIBRARY && courseCompleted && courseName) {
         detail = intl.formatMessage(messages.courseDetail, { course: intl.formatMessage(courseName) });
-    } else if (lessonDone && lessonName && remaining > 0) {
-        // テーマを選ぶレッスン（checkCount がチャレンジの数より少ない）: できた数だけ書く（「全部」と言わない）
+    } else if (lessonDone && lessonName && (remaining > 0 || advancedRemaining > 0)) {
+        // テーマを選ぶレッスン（checkCount が必須の数より少ない）と、発展が残っているレッスン: できた数だけ書く
+        // （「全部」と言わない）
         detail = intl.formatMessage(messages.lessonDetailSome, {
             name: intl.formatMessage(lessonName),
-            count: total - remaining,
+            count: required.length - remaining,
         });
     } else if (lessonDone && lessonName) {
-        detail = intl.formatMessage(messages.lessonDetail, { name: intl.formatMessage(lessonName), count: total });
+        detail = intl.formatMessage(messages.lessonDetail, {
+            name: intl.formatMessage(lessonName),
+            count: required.length,
+        });
     }
+    let titleMessage = messages.title;
+    if (titleAdvanced) titleMessage = messages.lessonTitleAdvanced;
+    // テーマを選ぶレッスン・発展が残っているレッスンは「ぜんぶ」と言わない
+    else if (lessonDone)
+        titleMessage = remaining > 0 || advancedRemaining > 0 ? messages.lessonTitleSome : messages.lessonTitle;
     return (
         <div
             className={classNames(styles.toast, {
@@ -265,13 +315,7 @@ const LessonCompletedToast = ({
                 <div className={styles.title} data-testid="lesson-completed-toast-title">
                     {assignmentCleared
                         ? intl.formatMessage(messages.assignmentTitle)
-                        : lessonDone
-                          ? intl.formatMessage(
-                                // テーマを選ぶレッスンで残りがあるときは「ぜんぶ」と言わない
-                                remaining > 0 ? messages.lessonTitleSome : messages.lessonTitle,
-                                { number: lessonNumber },
-                            )
-                          : intl.formatMessage(messages.title)}
+                        : intl.formatMessage(titleMessage, { number: lessonNumber })}
                 </div>
                 <div className={styles.progress}>
                     {total > 0 && (
@@ -281,12 +325,14 @@ const LessonCompletedToast = ({
                                     key={c.id}
                                     className={classNames(styles.dot, {
                                         [styles.dotRequired]: c.required,
+                                        [styles.dotAdvanced]: c.advanced && !c.required,
                                         [styles.dotCompleted]: c.completed,
                                         [styles.dotCurrent]: c.id === challengeId,
                                     })}
                                     data-testid="lesson-completed-toast-dot"
                                     data-completed={c.completed ? 'true' : 'false'}
                                     data-current={c.id === challengeId ? 'true' : 'false'}
+                                    data-advanced={c.advanced ? 'true' : 'false'}
                                 >
                                     {c.required ? '★' : null}
                                 </span>
@@ -305,6 +351,17 @@ const LessonCompletedToast = ({
                               </span>
                           )}
                 </div>
+                {showAdvanced && (
+                    <div
+                        className={styles.advancedLine}
+                        data-testid="lesson-completed-toast-advanced"
+                        data-all-done={advancedAllDone ? 'true' : 'false'}
+                    >
+                        {advancedAllDone
+                            ? intl.formatMessage(messages.advancedDone, { count: advanced.length })
+                            : intl.formatMessage(messages.advancedInvite, { count: advancedRemaining })}
+                    </div>
+                )}
                 {/* ふりかえりのクイズ（#1639）: どの場面（できた！／レッスン n ぜんぶできた！／課題クリア！）でも出す。
                     答えなくてもボタンで先へ進める。チャレンジが変わったら選んだものを消す（key） */}
                 {quiz && <LessonCompletedQuiz key={challengeId} quiz={quiz} />}
@@ -365,6 +422,15 @@ const LessonCompletedToast = ({
                             </>
                         )}
                     </div>
+                )}
+                {/* 関連する教材（#2795）: レッスンの必須が全部できたとき（課題クリアも）だけ。チャレンジの途中には出さない */}
+                {lessonDone && materials.length > 0 && (
+                    <LessonMaterials
+                        className={styles.materials}
+                        materials={materials}
+                        onOpen={onOpenMaterial}
+                        compact
+                    />
                 )}
                 {skip && (
                     <div className={styles.skipDetail} data-testid="lesson-completed-toast-skip-detail">
@@ -437,11 +503,13 @@ LessonCompletedToast.propTypes = {
     // 作品も提出する課題の「課題を提出する」。課題クリアのときだけ主ボタンにする
     onSubmitAssignment: PropTypes.func,
     challengeId: PropTypes.string,
-    // レッスンのチャレンジ（丸の数と塗り。いまできた `challengeId` は強調）
+    // レッスンのチャレンジ（丸の数と塗り。いまできた `challengeId` は強調。`advanced` は発展で、点線の丸・
+    // 「あと n つ」と「全部できた」に数えない）
     challenges: PropTypes.arrayOf(
         PropTypes.shape({
             id: PropTypes.string.isRequired,
             completed: PropTypes.bool.isRequired,
+            advanced: PropTypes.bool,
         }),
     ),
     // コースのチャレンジが全部できたか。library のとき、true なら「これで全部です」、false ならレッスン名の行
@@ -481,6 +549,9 @@ LessonCompletedToast.propTypes = {
             }),
         ).isRequired,
     }),
+    // 関連する教材（courses.js の defineCourse の materials・#2795）
+    materials: PropTypes.arrayOf(PropTypes.object),
+    onOpenMaterial: PropTypes.func,
     // ふりかえりのクイズ（courses.js の challengeQuiz の形）。無ければ出さない
     quiz: PropTypes.shape({
         question: PropTypes.object.isRequired,

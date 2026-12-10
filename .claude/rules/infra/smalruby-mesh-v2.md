@@ -95,15 +95,16 @@ AppSync JavaScript resolvers (`js/resolvers/`, `js/functions/`) handle most oper
   （handler の fieldName case 分岐。エラーは rescue せず AppSync に伝播させる方針）。
 - カスタムドメインの ACM 証明書は **us-east-1** に発行する（AppSync の要件。HTTP API
   プロジェクトのリージョン内 `acm.Certificate` と異なる）。
-- 証明書の検証のゾーンは、作ったときの `api.smalruby.app` のまま変えない（ID は `cdk.context.json` の控え）。
-  変えると新しい証明書になり、AppSync の DomainName は証明書の ARN を変えられないので置き換えになって落ちる
-  （`docs/hosting/README.md` の段 12）。`cdk.context.json` の `api.smalruby.app` の控えを消さない。
+- prod・stg の証明書は **CDK の外で持ち、ARN で読みこむ**（`lib/mesh-v2-stack.ts` の `EXISTING_CERTIFICATE_ARNS`）。
+  証明書の ARN が変わると、AppSync の DomainName は置き換えになり、同じ名前なので作り直せずに落ちる。
+  ACM の自動更新は ARN を変えないので、この一覧はそのままでよい。更新の検証は `smalruby.app` のゾーンの検証 CNAME で通る
+  （`docs/hosting/README.md` の段 12）。一覧に無いドメイン（新しい stage）は、スタックが `smalruby.app` のゾーンで検証する証明書を作る。
 - CDK の Jest は `test/`（mesh-v2 のテスト）と `lambda/tests/`（`infra/shared` のコピー）の 2 か所にある。
   `lib/cors-origins.ts` は共有のコピーとして置かれるだけで、mesh-v2 は使っていない。
   `lambda/` は Ruby の Lambda の資産でもあるので、`lambda/tests` は資産から外している
   （`LAMBDA_ASSET_EXCLUDE`。入れると共有のテストを直すたびにメッシュの Lambda が出し直される。`test/lambda-asset.test.ts` が固定）。
-  ⚠️ `ci-infra.yml` に mesh-v2 の `npm test`（Jest）のジョブは無い（CI は build と `APPSYNC_CUSTOM_DOMAIN=false` の synth だけ）。
-  CDK を変えたら、手元で `npx jest` を流す。
+  CI は `ci-infra.yml` の `[mesh-v2] Unit Tests` で `npm test`（Jest）を流す。synth は `APPSYNC_CUSTOM_DOMAIN=false` なので、
+  カスタムドメインの道は Jest のテストで確かめる。
 
 ## TDD Workflow
 

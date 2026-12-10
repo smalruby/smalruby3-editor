@@ -22,6 +22,14 @@ const NOTICE_KIND = Object.freeze({
     INFO: 'info',
 });
 
+/** 「大きすぎる」のうち、一覧で何が多すぎるかを分けて知らせるもの（構文木の生成のエラーの `detail`）。 */
+const SPECIFIC_TOO_LARGE = Object.freeze([
+    'too_many_variables',
+    'too_many_functions',
+    'too_many_arguments',
+    'too_deep_calls',
+]);
+
 /**
  * 書きこみのモーダルに出す、ブロックを指す知らせの一覧（#2353・S7・S17）。押すとそのブロックへ移る。
  * 並びは、止めた理由（旗が 2 つ以上を先に。使われる旗・使われない旗の順）→ 警告。
@@ -47,8 +55,9 @@ const writeNotices = (result) => {
     unusedFlags.forEach((e) => stop('unused_flag', e));
     errors
         .filter((e) => e.reason !== STUDUINO_IR_ERRORS.TOO_MANY_FLAGS)
-        // 変数の数の上限（S1）は、本文の「変数が多すぎます」にそろえて変数の話にする（#3089）
-        .forEach((e) => stop(e.detail === 'too_many_variables' ? 'too_many_variables' : e.reason, e));
+        // 変数の数の上限（S1）は、本文の「変数が多すぎます」にそろえて変数の話にする（#3089）。
+        // ブロック定義の上限（#3162）も、何が多すぎるかを分けて知らせる
+        .forEach((e) => stop(SPECIFIC_TOO_LARGE.includes(e.detail) ? e.detail : e.reason, e));
     (result.warnings || []).forEach((w) =>
         push({
             kind: NOTICE_KIND.WARNING,

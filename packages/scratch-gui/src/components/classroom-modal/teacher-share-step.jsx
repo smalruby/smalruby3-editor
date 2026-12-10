@@ -9,22 +9,28 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { useKeptState } from '../../lib/kept-state.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import SharedAssignmentForm from './shared-assignment-form.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
 
-const TeacherShareStep = ({ classroom, isLoading, lastShared, onShare, onCancel }) => {
+const TeacherShareStep = ({ classroom, draft, isLoading, lastShared, previousProfile, onShare, onCancel }) => {
     const intl = useIntl();
     const backLabel = intl.formatMessage(closeRowMessages.backToAssignments);
-    const [mode, setMode] = useState('limited');
-    const [title, setTitle] = useState(classroom.assignmentName || classroom.className || '');
+    // The choice and the values live through a hide of class management (#3235).
+    const [mode, setMode] = useKeptState(draft, 'mode', 'limited');
+    const [title, setTitle] = useKeptState(
+        draft,
+        'limitedTitle',
+        classroom.assignmentName || classroom.className || '',
+    );
     const [copied, setCopied] = useState(false);
 
-    const handleTitleChange = useCallback((e) => setTitle(e.target.value), []);
-    const handleModeLimited = useCallback(() => setMode('limited'), []);
-    const handleModePublic = useCallback(() => setMode('public'), []);
+    const handleTitleChange = useCallback((e) => setTitle(e.target.value), [setTitle]);
+    const handleModeLimited = useCallback(() => setMode('limited'), [setMode]);
+    const handleModePublic = useCallback(() => setMode('public'), [setMode]);
     const handleShareLimited = useCallback(() => {
         if (!title.trim()) return;
         onShare({ classroomId: classroom.classroomId, title: title.trim(), visibility: 'limited' });
@@ -233,7 +239,9 @@ const TeacherShareStep = ({ classroom, isLoading, lastShared, onShare, onCancel 
                 </>
             ) : (
                 <SharedAssignmentForm
+                    draft={draft}
                     isLoading={isLoading}
+                    previousProfile={previousProfile}
                     selectedClassroom={classroom}
                     onCancel={onCancel}
                     onShare={onShare}
@@ -249,6 +257,8 @@ TeacherShareStep.propTypes = {
         assignmentName: PropTypes.string,
         className: PropTypes.string,
     }).isRequired,
+    /** The draft store kept by the container (#3235): the values live through a hide. */
+    draft: PropTypes.instanceOf(Map),
     isLoading: PropTypes.bool,
     lastShared: PropTypes.shape({
         title: PropTypes.string,
@@ -256,6 +266,11 @@ TeacherShareStep.propTypes = {
     }),
     onCancel: PropTypes.func.isRequired,
     onShare: PropTypes.func.isRequired,
+    /** 自分の過去の投稿の表示名・所属（#3013）。全体公開のフォームの初期値。 */
+    previousProfile: PropTypes.shape({
+        authorAffiliation: PropTypes.string,
+        authorName: PropTypes.string,
+    }),
 };
 
 export default TeacherShareStep;

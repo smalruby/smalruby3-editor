@@ -118,4 +118,19 @@ describe('StuduinoWriteModal (#2869・P3)', () => {
         expect(within(stepOf('write')).getByTestId('studuino-write-step-number')).toHaveTextContent('✓');
         expect(within(stepOf('write')).getByTestId('studuino-write-message')).toHaveTextContent('Done!');
     });
+
+    test.each([
+        ['recursive_call', 'calls itself'],
+        ['too_many_functions', 'more than 32 block definitions'],
+        ['too_many_arguments', 'more than 8 inputs'],
+        ['too_deep_calls', 'up to 8 levels'],
+    ])('the notice of block definitions: %s (#3210)', (reason, text) => {
+        renderModal({
+            step: STEP.CHECK_FAILED,
+            blocks: [{ blockId: 'b', targetId: 't', reason }],
+            notices: [{ kind: 'stop', reason, blockId: 'b', targetId: 't' }],
+            onShowNotice: jest.fn(),
+        });
+        expect(screen.getByTestId('studuino-write-notice-0')).toHaveTextContent(text);
+    });
 });

@@ -7,7 +7,7 @@ process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join
 const {
     applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, populateAssigneeDirectives,
-    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits,
+    applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits, collectStaleWaits,
     applyDecomposeSubIssueSetup,
     updateClaudeUsage, boardResponse, statusResponse,
     checkForUpdate, startUpdateChecks,
@@ -1179,6 +1179,28 @@ test('applyAfterWaitLabels: 着手の候補と 🙋 の item に同じ Issue が
         token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
     });
     assert.strictEqual(calls.length, 1);
+});
+
+test('collectStaleWaits: 候補にも 🙋 の依存待ちにも入らない item の ⏳ を外す（#2972）', async () => {
+    const W = '⏳ waiting';
+    const session = { issue: 1, status: 'In Progress', aiStatus: '', labels: [W] }; // 人間がセッションで始めた
+    const review = { issue: 2, status: 'Review', hitlLabel: true, labels: [W] };
+    const candidate = { issue: 3, status: 'Sprint Backlog', labels: [W] };
+    const hitlWait = { issue: 4, status: 'Backlog', hitlLabel: true, labels: [W] };
+    const waitingByIssue = new Map([[3, true], [4, true]]);
+    const afterWaits = new Map([[1, [99]], [3, [99]], [4, [99]]]);
+    const stale = collectStaleWaits([session, review, candidate, hitlWait], [candidate, hitlWait],
+        { running: new Set() }, waitingByIssue, afterWaits);
+    assert.deepStrictEqual(stale.map((it) => it.issue), [1, 2]);
+    // 候補・🙋 の依存待ちの判定はそのまま
+    assert.deepStrictEqual([...waitingByIssue], [[3, true], [4, true], [1, false], [2, false]]);
+    // 古い依存はモニターに出さない
+    assert.deepStrictEqual([...afterWaits.keys()], [3, 4]);
+    const calls = [];
+    await applyAfterWaitLabels([candidate, hitlWait, ...stale], waitingByIssue, makeCfg(), () => {}, {
+        token: 't', editLabels: (repo, number, type, diff) => calls.push({ number, ...diff }),
+    });
+    assert.deepStrictEqual(calls, [{ number: 1, remove: [W] }, { number: 2, remove: [W] }]);
 });
 
 // === 俯瞰ボード: refreshBoard / recordHistory ===

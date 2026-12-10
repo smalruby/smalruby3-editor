@@ -60,9 +60,12 @@ test('getState: 割り当てたポートだけを、ポートの表の順に、�
 
 test('部品の命令: 値は範囲に収め、割り当てていないポート・別の部品は何もしない', (t) => {
     const { board, port } = setup();
+    // 速さは %（通常のブロックと同じ）。100 を超えたら 100
     board.dcMotorSpeed('M1', 300.4);
     board.dcMotorDirection('M1', 'normal');
-    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 255 });
+    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'normal', speed: 100 });
+    board.dcMotorSpeed('M1', 49.6);
+    t.equal(port('M1').speed, 50);
     board.dcMotorStop('M1', 'brake');
     t.equal(port('M1').direction, 'brake');
     board.servo('D9', 200);
@@ -130,6 +133,31 @@ test('stopAll: LED・ブザーを消し DC モーターを止める（サーボ�
     t.end();
 });
 
+test('作品を読みこむ（PROJECT_LOADED）と、サーボの角度がはじめにもどる（ほかの部品・旗は変えない）', (t) => {
+    const { runtime, board, port } = setup();
+    board.servo('D9', 30);
+    board.servo('D10', 150);
+    board.setInput('A6', 500);
+    runtime.emit('PROJECT_START');
+    t.equal(port('D9').degree, 30, '旗ではサーボの角度は残す');
+    runtime.emitted.length = 0;
+    runtime.emit('PROJECT_LOADED');
+    t.equal(port('D9').degree, 90);
+    t.equal(port('D10').degree, 90);
+    t.equal(port('A6').value, 500, 'センサーの値は変えない');
+    t.ok(
+        runtime.emitted.some(({ name }) => name === StuduinoModePracticeBoard.STATE_EVENT),
+        '変わった状態を送る',
+    );
+    runtime.emitted.length = 0;
+    runtime.emit('PROJECT_LOADED');
+    t.notOk(
+        runtime.emitted.some(({ name }) => name === StuduinoModePracticeBoard.STATE_EVENT),
+        '変わらなければ送らない',
+    );
+    t.end();
+});
+
 test('予約: 積み重ねて、動かすと全部いっしょに動いて空になる・旗で空にする', (t) => {
     const { runtime, board, port } = setup();
     const ext = { studuinoPractice: board };
@@ -175,5 +203,15 @@ test('M 秒で動かす: 予約が無ければ何もしない・0 秒ならす�
     PRACTICE_HANDLERS.studuinoServoReserve(ext, { PORT: 'D9', ANGLE: 20 });
     PRACTICE_HANDLERS.studuinoServoMoveReservedIn(ext, { SECS: 0 }, util);
     t.equal(port('D9').degree, 20);
+    t.end();
+});
+
+test('DC モーターの既定の速さは 50%: 速さを決めずに向きだけを決めると 50% で回る（#3173）', (t) => {
+    const { DEFAULT_DC_MOTOR_SPEED } = require('../../src/extensions/scratch3_smalrubot_s1/dc-motor-speed');
+    t.equal(DEFAULT_DC_MOTOR_SPEED, 50);
+    const { board, port } = setup();
+    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'stop', speed: 50 });
+    board.dcMotorDirection('M1', 'reverse');
+    t.same(port('M1'), { port: 'M1', part: 'dc_motor', direction: 'reverse', speed: 50 });
     t.end();
 });

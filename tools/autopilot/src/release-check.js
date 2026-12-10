@@ -7,8 +7,8 @@
  * 🙋 で人間に渡す → 人間がプレビューで確かめ、モニターの「確認の結果を書く」で送る（daemon が
  * `<!-- autopilot-release-review round=N -->` を Bot で書き、🙋 を外す）→ release-check が結果を受け、
  * NG ごとに sub-issue を作る（`<!-- autopilot-release-result round=N -->`）。NG から作った sub-issue が
- * 全部済むと、次の round のリリース確認になる。全部 OK のあとの develop へのマージは人間が決める（モニターの
- * 「develop へマージする」か GitHub。判断は release-merge.js・#2544）。
+ * 全部済むと、次の round のリリース確認になる。全部 OK のあとの develop へのマージは人間が GitHub で Approve して行う
+ * （モニターの「GitHub で Approve してマージする」は確かめてから PR を開くだけ。判断は release-merge.js・#2544・#3259）。
  *
  * どちらの段（観点をまとめる / 結果を受ける）かは、トラッカーの目印付きコメントだけで決める
  * （{@link releaseCheckMode}。時刻や daemon の状態ファイルを使わない・I5）。
@@ -23,8 +23,8 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch,
+    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    permissionOf, parseBaseBranch, toMs,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 
@@ -63,8 +63,8 @@ function releaseCheckMarker(round) { return `<!-- autopilot-release-check round=
 /** @param {number} round @returns {string} */
 function releaseReviewMarker(round) { return `<!-- autopilot-release-review round=${round} -->`; }
 /**
- * 結果を受けたことの目印。全部 OK のときは、モニターから develop へマージするための印（#2544）を足す:
- * `allOk=1`・topic → develop の PR の番号・そのときの topic の head の SHA（確かめた中身と同じものだけをマージする）。
+ * 結果を受けたことの目印。全部 OK のときは、モニターで確かめて PR を開くための印（#2544・#3259）を足す:
+ * `allOk=1`・topic → develop の PR の番号・そのときの topic の head の SHA（確かめた中身と同じものだけを人間にマージしてもらう）。
  * @param {number} round
  * @param {{allOk?:boolean, pr?:number, head?:string}} [opts]
  * @returns {string}
@@ -239,6 +239,36 @@ function releaseCheckMode(comments, opts = {}) {
     else if (result >= check) round = check + 1;
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
     return { mode: 'collect', round };
+}
+
+/** 確認ページの答えが無いのに渡されたときにトラッカーへ書く文（#3267）。 */
+const RELEASE_PAGE_UNANSWERED_TEXT = '確認ページの答えがまだありません。答えを送ってから、もう一度渡してください';
+
+/**
+ * 確認ページの答えを送る前に「AI に渡す」が押されたかを決める（純粋関数・#3267）。
+ * 観点のコメント（round R）が既にあり、その round の結果も PR のまだ受けていないレビューも無く（{@link releaseCheckMode} が
+ * 同じ round の collect）、確認ページの答えが送られていない（`release-page-answer.js` の action が `none`）とき。
+ * このとき worker は観点をまとめ直さず、{@link RELEASE_PAGE_UNANSWERED_TEXT} をトラッカーに書いて 🙋 を戻す。
+ * 確認ページの無い EPIC（pageAction が null）は対象外（モニターのダイアログの「まとめ直す」で観点を作り直す）。
+ *
+ * 観点のコメントを書いた（直した）あとに EPIC の子が足されていれば対象外（観点が古いので、これまでどおりまとめ直す）。
+ * PR のレビューだけを受けた段（`prOnly`）は結果の目印を書かないので、直しの子が済んで戻ってきても同じ round の collect に
+ * なる。このときページの答えは無いのが普通で、ここで止めると新しい観点をまとめられずに行き止まりになる。
+ * @param {Array<{body:string, created_at?:string, updated_at?:string}>} comments トラッカーのコメント
+ * @param {{pendingPrFeedback?:number, pageAction?:(string|null), subs?:Array<{created_at?:string}>}} [opts]
+ *   pageAction は release-page-answer.js の action、subs は EPIC の sub-issue（`issues/<N>/sub_issues` の応答）
+ * @returns {{unanswered:boolean, round:number}}
+ */
+function releasePageUnanswered(comments, opts = {}) {
+    const checks = roundsOf(comments, CHECK_RE);
+    const check = maxRound(checks);
+    const mode = releaseCheckMode(comments, { pendingPrFeedback: opts.pendingPrFeedback || 0 });
+    const checkedAt = checks.filter((x) => x.round === check)
+        .reduce((a, x) => Math.max(a, toMs(x.comment.created_at), toMs(x.comment.updated_at)), 0);
+    const kidsAfterCheck = (opts.subs || []).some((s) => s && toMs(s.created_at) > checkedAt);
+    const unanswered = check > 0 && opts.pageAction === 'none' && mode.mode === 'collect' && mode.round === check
+        && !kidsAfterCheck;
+    return { unanswered, round: check };
 }
 
 /**
@@ -560,6 +590,47 @@ function releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base = 
     return { action: 'create', topic, from: base };
 }
 
+/**
+ * decompose が EPIC の子を集める topic ブランチ（純粋関数）。EPIC の子は**いつも** topic 宛てにする
+ * （人間の確認を EPIC ごとに 1 回にまとめる・`.claude/rules/topic-branches.md`）。
+ * 以前は EPIC の本文に `autopilot-base:` があるときだけ子へ書き写し、無ければ worker の判断まかせだったので、
+ * 子が develop 宛てになり、人間が sub-issue ごとに develop へのマージを頼まれた EPIC があった。
+ * - `inherit`: EPIC の本文の行頭に `autopilot-base: topic/...` がある（親の EPIC の topic を継ぐ子の EPIC）。そのまま使う。
+ * - それ以外は {@link releaseTopicPlan} と同じ（`existing` = 子の本文にある・`remote` = リモートにある・`create` = develop から作る）。
+ * @param {{epic:number, title?:string, epicBody?:string, existingBodies?:string[], remoteBranches?:string[], base?:string}} p
+ * @returns {{action:'inherit'|'existing'|'remote'|'create', topic:string, from:(string|null)}}
+ */
+function decomposeTopicPlan({ epic, title, epicBody, existingBodies, remoteBranches, base = 'develop' }) {
+    const own = parseBaseBranch(String(epicBody || ''));
+    if (typeof own === 'string' && /^topic\//.test(own) && !ALT_BRANCH_RE.test(own)) {
+        return { action: 'inherit', topic: own, from: null };
+    }
+    return releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base });
+}
+
+/** ラベルの配列（名前の文字列か `{name}`）を名前の配列にする */
+function labelNames(labels) {
+    return (Array.isArray(labels) ? labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean);
+}
+
+/**
+ * EPIC の子のうち、topic 宛てになっていないもの（純粋関数）。decompose が sub-issue を作ったあとの確かめに使う。
+ * 🧱 infra（develop へ先に出す）と 🚀 after-release（develop に出してからする作業）の子は develop 宛てが正しいので数えない。
+ * 閉じた子も数えない（もう直せない）。sub-issue を持つ子（分解済みの子の EPIC）も数えない（その子が topic 宛てなら足りる）。
+ * @param {{topic:string, children:Array<{number:number, body?:string, labels?:Array, state?:string, subIssues?:number}>}} p
+ * @returns {number[]} 本文の行頭の `autopilot-base:` が `topic` でない子の番号
+ */
+function childrenMissingTopicBase({ topic, children }) {
+    const out = [];
+    for (const c of children || []) {
+        if (!c || /^closed$/i.test(String(c.state || '')) || Number(c.subIssues) > 0) continue;
+        const names = labelNames(c.labels);
+        if (names.includes(INFRA_LABEL) || names.includes(AFTER_RELEASE_LABEL)) continue;
+        if (parseBaseBranch(String(c.body || '')) !== topic) out.push(c.number);
+    }
+    return out;
+}
+
 /** 人間のもの（bot でない・user がある）か。PR の REST はいつも user を返す */
 function isHuman(user) { return Boolean(user) && !isBotish(user); }
 
@@ -632,7 +703,9 @@ function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled 
         });
     };
     for (const r of reviews || []) {
-        if (!r || r.state === 'PENDING' || r.state === 'DISMISSED') continue;
+        // 承認（APPROVED）は本文があっても（「LGTM」など）直してほしいことではない。数えると、人間が Approve した
+        // とたんにリリース確認の round がやり直しになり、マージの前で止まる（#3259）
+        if (!r || r.state === 'PENDING' || r.state === 'DISMISSED' || r.state === 'APPROVED') continue;
         push('review', r, { state: r.state || null });
     }
     for (const c of reviewComments || []) {
@@ -644,6 +717,8 @@ function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled 
 
 module.exports = {
     releasePreviewLine,
+    RELEASE_PAGE_UNANSWERED_TEXT,
+    releasePageUnanswered,
     AFTER_RELEASE_LABEL,
     MAX_RELEASE_NOTE,
     MAX_RELEASE_COMMENT,
@@ -670,6 +745,8 @@ module.exports = {
     planReleaseResult,
     releaseTopicBranchName,
     releaseTopicPlan,
+    decomposeTopicPlan,
+    childrenMissingTopicBase,
     handledPrFeedbackRefs,
     selectPrFeedback,
     unknownPrFeedbackAuthors,

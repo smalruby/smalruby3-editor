@@ -106,7 +106,7 @@ sequenceDiagram
 | 認証方式 | Google ID Token (JWT) または Microsoft ID Token (JWT) |
 | 有効期限 | 1時間（Google / Microsoft 共通）。stg は `ID_TOKEN_MAX_AGE_SECONDS` で短縮可 |
 | サイレント再認証 | Google: `auto_select: true`（FedCM 10分制限あり）、Microsoft: `acquireTokenSilent({ forceRefresh: true })` |
-| 再認証失敗時 | Alert バナー「セッションが無効になりました。」+ 「参加しなおす」ボタン |
+| 再認証失敗時 | Alert バナー「ログインが切れました。」+ 「ログインしなおす」ボタン（先生のログイン画面に戻る）。生徒向けの「参加しなおす」は出さない |
 | 自動リフレッシュ | 30秒ごとにメンバー情報を更新（`refreshMembersOnly`、詳細パネルの状態は保持） |
 
 ### Google サインイン UI の置き場所
@@ -136,7 +136,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | 項目 | 内容 |
 |------|------|
 | 認証方式 | Session Token (UUID)、DynamoDB に保存 |
-| 有効期限 | 90日（stg は 1日）。verify-session ごとに TTL を延長 |
+| 有効期限 | 365日（stg は 1日）。verify-session ごとに TTL を延長 |
 | セッション期限切れ時 | Alert バナー + 「参加しなおす」ボタンで参加コード入力画面に戻る |
 
 ## AWS サービス
@@ -155,7 +155,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | **DynamoDB** | `SharedAssignmentReports-{stage}` | みんなの課題の通報（TTL 90日） |
 | **DynamoDB** | `ClassroomNotifications-{stage}` | お知らせ（EPIC #1111。TTL は書き手の admin スタックが付与・既定 180 日） |
 | **S3** | `smalruby-shared-assignments-{stage}` | 共有課題のスナップショット（lifecycle なし = 永続・prod RETAIN） |
-| **S3** | `smalruby-classroom-submissions-{stage}` | 提出ファイル (.sb3, サムネイル, スクリーンショット) + `ddb-archive/` スナップショット。lifecycle = `ARCHIVE_RETENTION_DAYS`（既定 365 日） |
+| **S3** | `smalruby-classroom-submissions-{stage}` | 提出ファイル (.sb3, サムネイル, スクリーンショット) + `ddb-archive/` スナップショット。lifecycle = `ARCHIVE_RETENTION_DAYS`（既定 455 日） |
 | **Route53** | A レコード | カスタムドメイン |
 | **ACM** | SSL 証明書 | HTTPS |
 | **CloudWatch Logs** | `/aws/lambda/ClassroomHandler-{stage}` / `/aws/lambda/ClassroomArchiver-{stage}` | ログ (stg: 1週間, prod: 1ヶ月) |
@@ -655,8 +655,8 @@ erDiagram
 
 クラス（学級・Group）は**先生側の管理概念**で、1 つのクラスが年間の複数の課題（Classrooms レコード = 1 授業）を束ねる。生徒には見えない（生徒のモデル = 課題ごとの参加コード + 匿名席番号は不変）。
 
-- クラスは生徒の作品を持たないため、90日ではなく**長期 TTL（既定400日 ≈ 年度 + バッファ、`GROUP_TTL_DAYS`）**
-- クラスのアーカイブは表示上の整理。課題データ自体は 90 日 TTL で自然消滅する
+- クラスは生徒の作品を持たないため、課題より長い**長期 TTL（既定400日 ≈ 年度 + バッファ、`GROUP_TTL_DAYS`）**
+- クラスのアーカイブは表示上の整理。課題データ自体は 365 日 TTL で自然消滅する
 - **前回コメント再掲**: クラスに属する課題に生徒が join すると、同じクラスの直近の授業（最大3回分遡る）で同じ席に返却されたコメントが `previousComment` として join レスポンスに載る（連休明けの個別リキャップ用）。前回授業の列挙は `groupId` 起点なので、前回を共同管理者が作っていても拾える
 - **前回の提出物から続ける**（Issue #1201）: 同じ席番号の対応を使い、`GET /classrooms/{id}/continuable-submissions` が前回の課題での同じ席の提出物（と、この課題で自分が出した提出物）のダウンロード URL を返す。生徒が自分の提出物を取れる経路はこれだけ（先生の `GET /submissions` とは別）
 - **⚠️ プライバシーの前提（席番号は匿名）**: 生徒は課題ごとに匿名の席番号で参加するだけで、本人を識別する情報は持たない。そのため「前回その席に座っていた生徒」と「今回その席に座った生徒」が同じ人だとはシステムは確かめられない。**同じクラスの次の課題で同じ席番号を選んだ別の生徒も、前回の提出物を読み込める**。これは前回コメント再掲（`previousComment`）と同じ範囲のリスクで、席番号を毎回同じにする運用（出席番号を使う）を前提にしている。別のクラスの課題・別の席の提出物は取れない
@@ -747,11 +747,11 @@ smalruby-classroom-submissions-{stage}/
 
 | 項目 | 有効期間 (prod) | 有効期間 (stg) |
 |------|----------------|---------------|
-| 課題（`Classrooms`） | 90日 | 1日 |
+| 課題（`Classrooms`） | 365日（作った日から。年度のあいだ持つ） | 1日 |
 | メンバー | 課題と同じ | 課題と同じ |
 | 提出 | 課題と同じ | 課題と同じ |
 | レッスンの進み具合 | 課題の ttl を写す | 同左 |
-| S3 ファイル | `ARCHIVE_RETENTION_DAYS`（365日。ライフサイクルルール） | 同（stg は 30日） |
+| S3 ファイル | `ARCHIVE_RETENTION_DAYS`（455日。ライフサイクルルール） | 同（stg は 30日） |
 
 ユーザーがアクセスできるのは **メタデータ（DynamoDB）が生きている TTL 期間内のみ**（presigned URL はメタデータからのみ発行される）。TTL 後〜`ARCHIVE_RETENTION_DAYS` の間は運用者のみが復元に使える（下記）。
 
@@ -769,7 +769,7 @@ smalruby-classroom-submissions-{stage}/
   - `eval-quota#` プレフィックスのカウンタ行と、Memberships の `kicked#` 区画（kick marker）はスキップ
   - 課題の採点（`grading#<classroomId>`）は `ddb-archive/classrooms/grading#<classroomId>.json` に退避される
 - イベントソースは REMOVE のみのフィルタ + `bisectBatchOnError` + 有限リトライ（不正レコード 1 件で shard が詰まらない設計。S3 書き込み失敗のみ throw して再試行）
-- S3 lifecycle は `ARCHIVE_RETENTION_DAYS`（既定 365 日、`CLASSROOM_TTL_DAYS` 以上必須 — スタックがガード）
+- S3 lifecycle は `ARCHIVE_RETENTION_DAYS`（既定 455 日、`CLASSROOM_TTL_DAYS` 以上必須 — スタックがガード）
 - 復元手順は `docs/classroom/operations.md`（運用者向け）
 
 ## CORS

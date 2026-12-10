@@ -87,14 +87,41 @@ describe('findStuduinoUnusableBlocks', () => {
 });
 
 describe('findNormalModeUnusableBlocks', () => {
-    test('Studuino モードの部品のブロックだけを数える', () => {
+    // 部品のブロック（ポートは影のメニューのブロックに入る）
+    // ポートのメニューは acceptReporters: false なので、ポートはブロックのフィールドに入る（パレットから置いた形）
+    const addPart = (ws, opcode, port) =>
+        ws.add(`smalrubotS1_${opcode}`, { fields: { PORT: { name: 'PORT', value: port } }, topLevel: true });
+
+    test('通常モードの決まったポートにある部品のブロックは数えない', () => {
         const ws = makeBlocks();
-        const part = ws.add('smalrubotS1_studuinoLed', { topLevel: true });
+        addPart(ws, 'studuinoDcMotorSpeed', 'M1');
+        addPart(ws, 'studuinoLed', 'A0');
+        addPart(ws, 'studuinoServo', 'D10');
+        addPart(ws, 'studuinoLightSensor', 'A6');
+        // ポートを持たない「予約したサーボモーターを動かす」は、通常モードにもサーボモーター（D10）があるので数えない
+        ws.add('smalrubotS1_studuinoServoMoveReserved', { topLevel: true });
         ws.add('smalrubotS1_setMotorSpeed', { topLevel: true });
         ws.add('looks_say', { topLevel: true });
-        expect(findNormalModeUnusableBlocks(stage(ws.blocks))).toEqual([
-            { targetId: 'stage', blockId: part, reason: 'studuino_only_block' },
+        expect(findNormalModeUnusableBlocks(stage(ws.blocks))).toEqual([]);
+    });
+
+    test('決まったポートに無い部品・ちがうポートの部品のブロックを数える', () => {
+        const ws = makeBlocks();
+        const led = addPart(ws, 'studuinoLed', 'A3');
+        const buzzer = addPart(ws, 'studuinoBuzzerOn', 'A0');
+        const servo = addPart(ws, 'studuinoServo', 'D9');
+        const button = ws.add('smalrubotS1_studuinoButtonPressed', { topLevel: true });
+        expect(findNormalModeUnusableBlocks(stage(ws.blocks)).map((b) => b.blockId)).toEqual([
+            led,
+            buzzer,
+            servo,
+            button,
         ]);
+        expect(findNormalModeUnusableBlocks(stage(ws.blocks))[0]).toEqual({
+            targetId: 'stage',
+            blockId: led,
+            reason: 'studuino_only_block',
+        });
     });
 });
 
@@ -114,9 +141,9 @@ describe('checkModeSwitch', () => {
         expect(checkModeSwitch(stage(loose.blocks), SETTINGS, true)).toEqual({ allowed: true, blocks: [] });
     });
 
-    test('Studuino → 通常は、部品のブロックがあると止める', () => {
+    test('Studuino → 通常は、決まったポートに無い部品のブロックがあると止める', () => {
         const ws = makeBlocks();
-        ws.add('smalrubotS1_studuinoLightSensor', { topLevel: true });
+        ws.add('smalrubotS1_studuinoTemperatureSensor', { topLevel: true });
         expect(checkModeSwitch(stage(ws.blocks), SETTINGS, false).allowed).toBe(false);
         const ws2 = makeBlocks();
         ws2.add('looks_say', { topLevel: true });
@@ -161,5 +188,18 @@ describe('switchModeIfAllowed（#3094）', () => {
         expect(result.allowed).toBe(false);
         expect(result.blocks).toHaveLength(1);
         expect(modeOf(vm)).toBe('studuino');
+    });
+
+    test('影のメニューのブロックに入ったポートも読む', () => {
+        const ws = makeBlocks();
+        const shadow = ws.add('smalrubotS1_menu_studuinoLedPorts', {
+            fields: { studuinoLedPorts: { name: 'studuinoLedPorts', value: 'A3' } },
+            shadow: true,
+        });
+        const led = ws.add('smalrubotS1_studuinoLed', {
+            inputs: { PORT: { block: shadow, shadow } },
+            topLevel: true,
+        });
+        expect(findNormalModeUnusableBlocks(stage(ws.blocks)).map((b) => b.blockId)).toEqual([led]);
     });
 });
