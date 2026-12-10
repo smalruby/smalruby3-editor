@@ -5897,11 +5897,9 @@ const KOSHIEN_NAMES = {
 const koshienLocalized = (make) =>
     Object.fromEntries(Object.entries(KOSHIEN_NAMES).map(([locale, names]) => [locale, make(names)]));
 // 4-1: ゴールを変数に覚え、x がゴールより小さいあいだは右へ、それからは下へ 1 マスずつ
+const koshienChooseNext = (n) => `if $x < koshien.position_of_x($${n.goal})\n  $x += 1\nelse\n  $y += 1\nend\n`;
 const koshienVariableBody = (n) =>
-    `$x = koshien.player_x\n$y = koshien.player_y\n` +
-    `if $x < koshien.position_of_x($${n.goal})\n  $x += 1\nelse\n  $y += 1\nend\n${koshienMoveTurn(
-        'koshien.position($x, $y)',
-    )}`;
+    `$x = koshien.player_x\n$y = koshien.player_y\n${koshienChooseNext(n)}${koshienMoveTurn('koshien.position($x, $y)')}`;
 const KOSHIEN_VARIABLE_CODE = koshienLocalized((n) =>
     koshienConnect(
         `$${n.goal} = koshien.goal\n${koshienUntil(`koshien.player == $${n.goal}`, koshienVariableBody(n))}`,
@@ -6031,20 +6029,18 @@ const koshienLesson4 = defineLesson({
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: '$x = koshien.player_x\n$y = koshien.player_y\n$x += 1\n',
                 },
+                // 答えは見せない（#2714）: 接続のブロックの下に、右か下かを選ぶ「もし〜なら・でなければ」の部分だけを描く
                 {
                     target: HINT_TARGETS.CODE_AREA,
-                    blocks: koshienLocalized((n) =>
-                        koshienConnect(
-                            `$${n.goal} = koshien.goal\n${koshienUntil(`koshien.player == $${n.goal}`, koshienVariableBody(n))}`,
-                        ),
-                    ),
+                    blocks: koshienLocalized((n) => koshienConnect(koshienChooseNext(n))),
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('koshien-l4-variable', 2),
             goal: [
                 ...KOSHIEN_REACHED_GOAL,
-                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['data_setvariableto', 'data_changevariableby'] },
+                // 「ずつ変える」は決めつけない（「(x) を ((x) + 1) にする」でもよい・答えの形を決めつけない #2714）
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['data_setvariableto'] },
             ],
             code: KOSHIEN_VARIABLE_CODE,
         },
@@ -6068,7 +6064,11 @@ const koshienLesson5 = defineLesson({
                     blocks: koshienLocalized((n) => koshienConnect(`koshien.calc_route(result: $${n.route})\n`)),
                 },
                 { target: HINT_TARGETS.CODE_AREA, blocks: koshienLocalized((n) => `$${n.route}.delete_at(0)\n`) },
-                { target: HINT_TARGETS.CODE_AREA, blocks: KOSHIEN_ROUTE_CODE },
+                // 答えは見せない（#2714）: くり返しの中の最初のブロック（1 番目へ移動する）だけを描く
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) => `koshien.move_to($${n.route}[0])\n`),
+                },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('koshien-l5-route', 2),
@@ -6098,7 +6098,11 @@ const koshienLesson6 = defineLesson({
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: koshienLocalized((n) => `koshien.move_to($${n.route}[1])\n`),
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: KOSHIEN_SEARCH_CODE },
+                // 答えは見せない（#2714）: 接続のブロックの下に、経路を作るブロック（行動に数えない）だけを描く
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) => koshienConnect(`koshien.calc_route(result: $${n.route})\n`)),
+                },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('koshien-l6-search', 2),

@@ -124,7 +124,7 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
             'koshien-l3-join': ['operator_join', 'koshien_moveTo'],
             'koshien-l3-split': ['operator_letter_of', 'koshien_moveTo'],
             'koshien-l3-position': ['koshien_position', 'koshien_positionOf'],
-            'koshien-l4-variable': ['data_setvariableto', 'data_changevariableby'],
+            'koshien-l4-variable': ['data_setvariableto'],
             'koshien-l5-route': ['koshien_calcGoalRoute', 'data_itemoflist'],
             'koshien-l6-search': [
                 'koshien_getMapArea',
@@ -148,6 +148,39 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
                 done: true,
             });
         });
+    });
+
+    test('no hint shows the whole answer (the course shows hints and the activity diagram only, #2714)', () => {
+        // 1 の「ゲームにつなごう」は、課題の文が答え（接続のブロックの下に「ターンを終了する」）そのものなので除く
+        allChallenges()
+            .filter((c) => c.code && c.id !== 'koshien-l1-connect')
+            .forEach((c) =>
+                ['ja', 'ja-Hira', 'en'].forEach((locale) => {
+                    const answer = localizeCode(c.code, locale);
+                    c.steps
+                        .filter((s) => s.blocks)
+                        .forEach((s, i) =>
+                            expect({ id: c.id, step: i, whole: localizeCode(s.blocks, locale) === answer }).toEqual({
+                                id: c.id,
+                                step: i,
+                                whole: false,
+                            }),
+                        );
+                }),
+            );
+    });
+
+    test('lesson 4 does not insist on "change by" (setting x to x + 1 is also fine)', () => {
+        const run = (opcodes) => {
+            const facts = createFacts();
+            const r = startRun(facts, { trigger: { hat: 'koshien_connectGame', fields: {} }, targetId: 'stage' });
+            opcodes.forEach((opcode) => recordExecution(facts, r, opcode, {}));
+            return evaluateGoal(challenge('koshien-l4-variable').goal, facts, {
+                koshien: player({ status: 'completed', goalTurn: 13 }),
+            }).satisfied;
+        };
+        expect(run(['data_setvariableto', 'operator_add'])).toBe(true);
+        expect(run(['koshien_moveTo'])).toBe(false);
     });
 
     test('the answers of lesson 3 make every number text before joining it (Ruby stops on a number in "join")', () => {
