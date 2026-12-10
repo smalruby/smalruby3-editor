@@ -46,7 +46,7 @@ HOURS = [
         'title': '2 時間目 作戦を立てて対戦しよう',
         'goal': (
             '作戦シートで点数の取り方を比べて作戦を決め、アイテム・減点・ターンの数を考えた AI に育て（レッスン 7〜11）、'
-            '練習ゲームで対戦する。「AI保存」で .rb にして提出する。'
+            '練習ゲームで対戦する。「AIを保存」で .rb にして提出する。'
         ),
         'worksheetPages': [2, 3],
         'lessons': [{'course': COURSE, 'lessons': [f'koshien-l{n}' for n in range(7, 12)]}],
