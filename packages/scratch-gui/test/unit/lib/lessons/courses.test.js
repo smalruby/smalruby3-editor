@@ -2917,6 +2917,7 @@ describe('related materials (#2795)', () => {
 
     test('the courses have their related materials', () => {
         expect(materialsOf('kyou-kara-programmer')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('kyou-kara-programmer-ruby')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
         expect(materialsOf('chat-wo-tsukurou')).toEqual([
             [
                 'kairyudo-twoway-web',
