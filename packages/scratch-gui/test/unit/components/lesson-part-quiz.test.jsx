@@ -146,6 +146,26 @@ describe('LessonPartQuiz (#2134)', () => {
             expect(onSolve).toHaveBeenCalledWith(0);
         });
 
+        test('does not judge a click on a line while another sprite is in the editor (#3316)', () => {
+            const onSolve = jest.fn();
+            const onMiss = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve, onMiss, editingAnswerSprite: false });
+            // 行 2 を押しても、行 1 を押しても答えにしない（ほかのスプライトのプログラムの行なので）
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 130 });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(onSolve).not.toHaveBeenCalled();
+            expect(onMiss).not.toHaveBeenCalled();
+            expect(q('lesson-part-quiz-reveal')).toBeNull();
+            expect(q('lesson-part-quiz-feedback')).toBeNull();
+        });
+
+        test('still judges a part of the screen while another sprite is in the editor', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: ['taskBar'], onSolve, editingAnswerSprite: false });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 200, clientY: 20 });
+            expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
         test('a click on another line lights the row of the right line', () => {
             const onSolve = jest.fn();
             renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });

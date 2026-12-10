@@ -272,6 +272,55 @@ describe('LessonMode container', () => {
         expect(onMissPartQuiz).toHaveBeenCalledWith('blocks-l0-where');
     });
 
+    describe('questions on lines while another sprite is in the editor (#3316)', () => {
+        const sprite = (id, name) => ({ id, isOriginal: true, isStage: false, getName: () => name });
+        const makeVm = (editing) => {
+            const cat = sprite('cat', 'Sprite1');
+            const mouse = sprite('mouse', 'Mouse1');
+            const vm = {
+                runtime: { targets: [mouse, cat] },
+                editingTarget: editing === 'mouse' ? mouse : cat,
+                setEditingTarget: jest.fn(),
+            };
+            return vm;
+        };
+        const quizProps = (vm, editingTargetId, extra = {}) => ({
+            ...baseProps(),
+            current: findChallenge('ruby1-l4-read'),
+            hint: { visible: false, index: 0, count: 1, step: {} },
+            onSolvePartQuiz: jest.fn(),
+            editingTargetId,
+            vm,
+            ...extra,
+        });
+
+        test('puts the cat (the sprite of the program asked about) back in the editor', () => {
+            const vm = makeVm('mouse');
+            renderLessonMode(quizProps(vm, 'mouse'));
+            expect(vm.setEditingTarget).toHaveBeenCalledWith('cat');
+        });
+
+        test('does not change the sprite in the editor when the cat is in it', () => {
+            const vm = makeVm('cat');
+            renderLessonMode(quizProps(vm, 'cat'));
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+        });
+
+        test('does not count a click on a line of the mouse as an answer', () => {
+            const vm = makeVm('mouse');
+            const onMissPartQuiz = jest.fn();
+            const { getByTestId } = renderLessonMode(quizProps(vm, 'mouse', { onMissPartQuiz }));
+            fireEvent.pointerDown(getByTestId('lesson-part-quiz-catcher'), { clientX: 5, clientY: 5 });
+            expect(onMissPartQuiz).not.toHaveBeenCalled();
+        });
+
+        test('does not change the sprite after all the questions are answered', () => {
+            const vm = makeVm('mouse');
+            renderLessonMode(quizProps(vm, 'mouse', { partQuizSolved: 3 }));
+            expect(vm.setEditingTarget).not.toHaveBeenCalled();
+        });
+    });
+
     test('hint button shows the hint, and hides it when it is visible', () => {
         const props = {
             ...baseProps(),

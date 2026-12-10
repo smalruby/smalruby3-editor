@@ -129,7 +129,7 @@ const partNameMessages = defineMessages({
     },
 });
 
-const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
+const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss = null, onSolve }) => {
     const intl = useIntl();
     const [feedback, setFeedback] = useState(null);
     const [reveal, setReveal] = useState(null);
@@ -168,6 +168,9 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
             event.preventDefault();
             event.stopPropagation();
             if (label === null) return;
+            // ほかのスプライト（ネズミ）のプログラムがルビータブに出ているあいだは、行を答え合わせしない（行の番号が
+            // 同じでも、聞いているプログラムの行ではない・#3316）。lesson-mode が答えのスプライトにもどすまでの間だけ
+            if (isRubyLineQuestion(label) && !editingAnswerSprite) return;
             if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
             setReveal(null);
             if (isPartQuizAnswer(label, { x: event.clientX, y: event.clientY }, document)) {
@@ -187,7 +190,7 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
                 revealTimerRef.current = setTimeout(() => setReveal(null), PART_QUIZ_REVEAL_MS);
             }
         },
-        [label, onMiss, onSolve, solved],
+        [editingAnswerSprite, label, onMiss, onSolve, solved],
     );
     // 行を聞く問いのあいだは、ホイールでルビータブのエディタをスクロールする（受け皿が上に重なっているため）
     const handleWheel = useCallback((event) => {
@@ -278,6 +281,9 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
 };
 
 LessonPartQuiz.propTypes = {
+    // 行を聞く問いが聞いているプログラムのスプライト（lib/lessons/part-quiz.js の partQuizAnswerSprite）を編集中か。
+    // false のあいだは、行を押しても答え合わせしない（#3316）
+    editingAnswerSprite: PropTypes.bool,
     // 問いの部分の名前（lib/lessons/part-names.js の PART_NAMES の label）か、ルビータブの行を聞く問い
     // （`{rubyLine, name}`。name は聞くブロックの名前の message descriptor・#3046）。並び順に聞く
     questions: PropTypes.arrayOf(
