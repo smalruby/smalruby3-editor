@@ -180,6 +180,19 @@ bin/bot-token --whoami                         # app=... / installation token ok
 
 > `bin/bot-token` が読むのは `private-key.pem` だけ。AWS Secrets Manager から読む経路は消した。
 
+### 期限の見張り
+
+- autopilot の定期タスク `credential-expiry-check`（週 1 回・月曜 8:30 JST）が、Bot の鍵と読むだけの PAT の期限を見張る。
+  残りが 14 日を切ると、daemon が人間待ちの Issue（🙋 HITL・担当は `AUTOPILOT_ASSIGNEE`）を作り、7 日・0 日を切ったときに
+  コメントを足す。取り替えはホストのスキル `/rotate-credentials` で行う。しくみは `docs/autopilot/learnings-and-tasks.md` の
+  「鍵と読むだけの PAT の期限の見張り」。
+- Bot の鍵には期限が無く、鍵の一覧の API も無いので、**取り替えた日**から数える。取り替えたら、ホストの
+  `~/.config/smalruby-bot/rotated-at` に日付（`YYYY-MM-DD` の 1 行）を書く（ホストのスキルが書く。コンテナには読むだけで渡る）。
+  無いときは `private-key.pem` の更新日時で代わりにする。期限は取り替えた日 + 90 日。
+- 読むだけの PAT は、API の応答の頭 `github-authentication-token-expiration` から期限を取る。
+- 手で確かめるときは、コンテナで `bin/credential-expiry`（`--json` もある）。出すのは対象・期限の日・残りの日数だけで、
+  トークンや鍵の中身は読まない・出さない。admin の PAT はコンテナでは扱わない。
+
 ### `bin/bot-git` の仕組み
 
 共有設定を変えず、その 1 回の git 実行にだけ `-c` で Bot を注入する:
