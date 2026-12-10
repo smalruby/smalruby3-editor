@@ -77,7 +77,10 @@ const rangeOf = (model, start, end) => {
  * closed (`say("a"、2)` → `say("a",2))`. Issue #3361). For the same reason, a
  * full-width closing mark typed just before the same mark (`say("a"）` with
  * the `)` the editor closed after the cursor) is typed again half-width, and
- * the editor types over its own `)` as it does when `)` is typed.
+ * the editor types over its own `)` as it does when `)` is typed. This is done
+ * only when the change put just that one mark (typed, or put by the IME), not
+ * when it was pasted with other text: the `）` of a pasted `（1）` closes the
+ * pasted `（`, and is put as it is (`foo(（1）)` → `foo((1))`).
  *
  * Nothing is put when the text has changed again in the meantime: that change
  * is auto-corrected by itself.
@@ -86,8 +89,10 @@ const rangeOf = (model, start, end) => {
  * @param {string} corrected - The auto-corrected text.
  * @param {function(string): string} correct - Auto-corrects a text (for the part before the cursor).
  * @param {Function} beforeApply - Called just before the text is put (the change it makes is not corrected again).
+ * @param {Array<{text: string, rangeOffset: number}>} [changes] - The changes of the model content
+ *     that made `value` (`IModelContentChangedEvent.changes`).
  */
-const applyAutoCorrection = (editor, value, corrected, correct, beforeApply) => {
+const applyAutoCorrection = (editor, value, corrected, correct, beforeApply, changes = []) => {
     queueMicrotask(() => {
         const model = editor.getModel();
         if (!model || model.getValue() !== value) return;
@@ -96,9 +101,13 @@ const applyAutoCorrection = (editor, value, corrected, correct, beforeApply) => 
         const parts = changedParts(value, corrected);
         if (parts.length === 0) return;
 
-        // A closing mark typed full-width just before the same mark.
+        // A closing mark typed full-width just before the same mark: the
+        // change put just that one character, just before the cursor.
         const last = parts[parts.length - 1];
         const retype =
+            changes.length === 1 &&
+            changes[0].text.length === 1 &&
+            changes[0].rangeOffset + 1 === cursor &&
             last[0] === cursor - 1 &&
             last[1] === cursor &&
             last[2].length === 1 &&

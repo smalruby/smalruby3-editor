@@ -700,7 +700,7 @@ const RubyTab = (props) => {
     }, []);
 
     const handleEditorChange = useCallback(
-        (value) => {
+        (value, event) => {
             // Skip change events triggered by mode switch (Ruby↔DNCL) to
             // prevent a Redux dispatch that causes a re-render race where
             // the dnclMode state hasn't committed yet.
@@ -724,6 +724,7 @@ const RubyTab = (props) => {
                         () => {
                             isAutoCorrectUpdateRef.current = true;
                         },
+                        event ? event.changes : [],
                     );
                     return;
                 }

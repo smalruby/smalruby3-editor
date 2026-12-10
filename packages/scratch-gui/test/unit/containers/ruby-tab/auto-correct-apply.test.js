@@ -100,7 +100,7 @@ describe('applyAutoCorrection', () => {
         // `say("a"）` with the `)` the editor closed after the cursor.
         const value = 'say("a"）)';
         const editor = makeEditor(value, 8);
-        applyAutoCorrection(editor, value, correct(value), correct, jest.fn());
+        applyAutoCorrection(editor, value, correct(value), correct, jest.fn(), [{ text: '）', rangeOffset: 7 }]);
         await Promise.resolve();
         expect(editor.executeEdits).toHaveBeenCalledWith('auto-correct', [{ range: range(7, 8), text: '' }]);
         expect(editor.model.getValue()).toBe('say("a")');
@@ -111,7 +111,7 @@ describe('applyAutoCorrection', () => {
     test('types `］` again before `]`, with the other parts replaced', async () => {
         const value = 'a、 [1］]';
         const editor = makeEditor(value, 6);
-        applyAutoCorrection(editor, value, correct(value), correct, jest.fn());
+        applyAutoCorrection(editor, value, correct(value), correct, jest.fn(), [{ text: '］', rangeOffset: 5 }]);
         await Promise.resolve();
         expect(editor.executeEdits).toHaveBeenCalledWith('auto-correct', [
             { range: range(1, 2), text: ',' },
@@ -119,6 +119,26 @@ describe('applyAutoCorrection', () => {
         ]);
         expect(editor.getCursor()).toBe(5);
         expect(editor.trigger).toHaveBeenCalledWith('keyboard', 'type', { text: ']' });
+    });
+
+    test('puts a pasted `）` as it is before the same mark, as it closes the pasted `（`', async () => {
+        // `（1）` pasted into `foo()`, before the `)` the editor closed.
+        const value = 'foo(（1）)';
+        const editor = makeEditor(value, 7);
+        applyAutoCorrection(editor, value, correct(value), correct, jest.fn(), [{ text: '（1）', rangeOffset: 4 }]);
+        await Promise.resolve();
+        expect(editor.trigger).not.toHaveBeenCalled();
+        expect(editor.model.getValue()).toBe('foo((1))');
+        expect(editor.getCursor()).toBe(7);
+    });
+
+    test('puts a `）` as it is when the change did not put it just before the cursor', async () => {
+        const value = 'say("a"）)';
+        const editor = makeEditor(value, 8);
+        applyAutoCorrection(editor, value, correct(value), correct, jest.fn(), [{ text: 'b', rangeOffset: 0 }]);
+        await Promise.resolve();
+        expect(editor.trigger).not.toHaveBeenCalled();
+        expect(editor.model.getValue()).toBe('say("a"))');
     });
 });
 
