@@ -5705,6 +5705,162 @@ const catchLesson1 = defineLesson({
     ],
 });
 
+// コース「スモウルビー甲子園にちょうせん」（ブロック・#2714 の前半・#3326）。公式のマニュアルの流れ（決まった道を歩く →
+// 調べてゴールへ）に合わせ、甲子園の練習ゲーム（シミュレーター）で 1 ターンずつ確かめながら進める。判定は練習ゲームの状態
+// （`koshien` の goal）で見て、ブロックの並びは決めつけない。チャレンジの準備で練習設定（マップ・相手 AI・ターン間隔）を入れる。
+// 練習マップ「そうげん」の player1 は 3:2 から始まり、ゴールは 8:9（最短 12 歩。docs/extension-koshien/README.md の「練習マップ」）
+const KOSHIEN_PLAYER = 'player1';
+const KOSHIEN_CONNECT = Object.freeze({ hat: 'koshien_connectGame' });
+// 入門: そうげん・自分は player1・相手 AI は止めておく（自分の動きだけを見る）・ターン間隔は 1 秒（目で追える）
+const KOSHIEN_INTRO = Object.freeze({ koshien: { mapId: 'meadow', side: 1, rival: 'stop', turnInterval: 1 } });
+const koshienConnect = (body = '') =>
+    `koshien.when_connect_game(name: "${KOSHIEN_PLAYER}") do\n${indent(body, 1)}end\n`;
+// そうげんの決まった道: 3:2 から右へ 8:2 まで、そこから下へ 8:9（ゴール）まで。どこも壁が無い
+const KOSHIEN_MEADOW_ROUTE = Object.freeze([
+    '4:2',
+    '5:2',
+    '6:2',
+    '7:2',
+    '8:2',
+    '8:3',
+    '8:4',
+    '8:5',
+    '8:6',
+    '8:7',
+    '8:8',
+    '8:9',
+]);
+const koshienStep = (position) => `koshien.move_to("${position}")\nkoshien.turn_over\n`;
+const KOSHIEN_WALK_CODE = koshienConnect(KOSHIEN_MEADOW_ROUTE.map(koshienStep).join(''));
+const KOSHIEN_BY_HAND_CODE = koshienConnect(
+    KOSHIEN_MEADOW_ROUTE.map((position) => `koshien.get_map_area(koshien.player)\n${koshienStep(position)}`).join(''),
+);
+const KOSHIEN_REACHED_GOAL = Object.freeze([{ type: 'koshien', goal: true }]);
+
+// レッスン 0「始める前に」: じゅんびチェック。土台（コースの `baseChallenges`）は「きょうからプログラマー」のうち、甲子園の
+// プログラムでいつも使う 4 つ: くり返し（1-4）・もし（2-1）・変数（3-1）・リスト（3-4）。コースの数には入れない（`warmup`）
+const KOSHIEN_READINESS = 'koshien-l0-readiness';
+const KOSHIEN_LIST_QUESTION = {
+    ja: 'when_flag_clicked do\n  $トーク.clear\n  $トーク.push("こんにちは")\n  $トーク.push("やあ")\n  say($トーク.length)\nend\n',
+    'ja-Hira':
+        'when_flag_clicked do\n  $トーク.clear\n  $トーク.push("こんにちは")\n  $トーク.push("やあ")\n  say($トーク.length)\nend\n',
+    en: 'when_flag_clicked do\n  $talk.clear\n  $talk.push("Hello")\n  $talk.push("Hi")\n  say($talk.length)\nend\n',
+};
+const koshienLesson0 = defineLesson({
+    id: 'koshien-l0',
+    warmup: true,
+    challenges: [
+        {
+            id: KOSHIEN_READINESS,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage(KOSHIEN_READINESS, 'task'),
+            readinessCheck: {
+                questions: [
+                    // くり返そう（1-4）: 「3 回繰り返す」の中で背景を 2 回かえるので、6 回かわる
+                    readinessQuestion(
+                        KOSHIEN_READINESS,
+                        'blocks-l1-repeat',
+                        1,
+                        'when_key_pressed("1") do\n  3.times do\n    switch_backdrop("Canyon")\n    sleep(1)\n' +
+                            '    switch_backdrop("Arctic")\n    sleep(1)\n  end\nend\n',
+                    ),
+                    // もし〜なら（2-1）: さわっているときは「もし」の中を言う
+                    readinessQuestion(KOSHIEN_READINESS, 'blocks-l1-if', 2, {
+                        ja:
+                            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
+                            '    else\n      say("さわってみて")\n    end\n  end\nend\n',
+                        'ja-Hira':
+                            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
+                            '    else\n      say("さわってみて")\n    end\n  end\nend\n',
+                        en:
+                            'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("That tickles!")\n' +
+                            '    else\n      say("Touch me")\n    end\n  end\nend\n',
+                    }),
+                    // 数えよう（3-1・変数）: 旗で 0 にもどし、押すたびに 1 ずつふやして言う
+                    readinessQuestion(KOSHIEN_READINESS, 'blocks-l1-count', 0, {
+                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
+                        'ja-Hira':
+                            'when_flag_clicked do\n  $かいすう = 0\nend\n\nwhen_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
+                        en: 'when_flag_clicked do\n  $count = 0\nend\n\nwhen_clicked do\n  $count += 1\n  say($count)\nend\n',
+                    }),
+                    // メッセージをためよう（3-4・リスト）: 空にしてから 2 つ足すので、長さは 2
+                    readinessQuestion(KOSHIEN_READINESS, 'blocks-l1-message-list', 0, KOSHIEN_LIST_QUESTION),
+                ],
+            },
+            goal: [{ type: 'readinessCheck', count: 4 }],
+        },
+    ],
+});
+
+// レッスン 1「ゲームにつなごう」: 拡張機能・使うブロックの種類と形・接続のブロック・ターンの終わり方と、練習ゲームのパネル
+// （ログ・ターン・緑の旗と停止・「すべて」と「じぶん」・マスのツールチップ・練習設定）の見方。決まった道を歩いてゴールする
+const koshienLesson1 = defineLesson({
+    id: 'koshien-l1',
+    challenges: [
+        // 1 ゲームにつなごう: 接続のブロックの下で「ターンを終了する」を 1 回動かす
+        {
+            id: 'koshien-l1-connect',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l1-connect', 'task'),
+            setup: KOSHIEN_INTRO,
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l1-connect', [
+                { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: koshienConnect('koshien.turn_over\n') },
+                // 練習ゲームのパネルの見方（パネルはヒントの場所に無いので、試す操作の場所でない所に出す）
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l1-connect', 2),
+            goal: [{ type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_turnOver'] }],
+            code: koshienConnect('koshien.turn_over\n'),
+        },
+        // 2 決まった道を歩こう: 3:2 から 8:9 のゴールまで、1 ターンに 1 マスずつ（移動の予約 → ターンを終了する）
+        {
+            id: 'koshien-l1-walk',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l1-walk', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l1-walk', [
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: koshienConnect(koshienStep('4:2')) },
+                { target: HINT_TARGETS.CODE_AREA, blocks: koshienConnect(koshienStep('4:2') + koshienStep('5:2')) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l1-walk', 2),
+            goal: KOSHIEN_REACHED_GOAL,
+            code: KOSHIEN_WALK_CODE,
+        },
+    ],
+});
+
+// レッスン 2「手でゴールまで進めよう」: 命令のブロックを 1 つずつ押して（クリックで実行）ゴールまで進める。調べる → 移動の
+// 予約 → ターンを終了する（確定）の順と、1 ターンの行動の回数（2 回・移動は 1 回）をログで確かめる
+// （判定は練習ゲームの状態なので、手で動かしてもプログラムで動かしても同じ）
+const koshienLesson2 = defineLesson({
+    id: 'koshien-l2',
+    challenges: [
+        {
+            id: 'koshien-l2-by-hand',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l2-by-hand', 'task'),
+            setup: { ...KOSHIEN_INTRO, code: koshienConnect() },
+            steps: withTitles('koshien-l2-by-hand', [
+                { target: HINT_TARGETS.CODE_AREA, blocks: koshienConnect(), spotlight: true },
+                { target: HINT_TARGETS.PALETTE, blocks: 'koshien.get_map_area(koshien.player)\n' },
+                { target: HINT_TARGETS.CODE_AREA, blocks: 'koshien.move_to("4:2")\n' },
+                { target: HINT_TARGETS.CODE_AREA, blocks: 'koshien.turn_over\n' },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('koshien-l2-by-hand', 2),
+            goal: KOSHIEN_REACHED_GOAL,
+            // 手で押した順をプログラムにしたもの（最後の手段。次のレッスンから、この手順をプログラムにしていく）
+            code: KOSHIEN_BY_HAND_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -5803,6 +5959,17 @@ export const COURSES = [
         lessons: [catchLesson1],
         // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンク先は人間が決める（決まるまでリンクなし）
         materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
+    }),
+    defineCourse({
+        id: 'koshien-ni-chousen',
+        language: LANGUAGES.BLOCKS,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // 公式のマニュアルを小学生でも進められるように（小学 5 年生〜高校の特別授業・#2714）
+        audience: { grades: [5, 12], subject: SUBJECTS.GENERAL },
+        // レッスン 0（じゅんびチェック）は warmup（コースの数に入れない）
+        lessons: [koshienLesson0, koshienLesson1, koshienLesson2],
+        // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）
+        baseChallenges: ['blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count', 'blocks-l1-message-list'],
     }),
 ];
 

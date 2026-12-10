@@ -5,6 +5,7 @@
 import { en as catchEn, ja as catchJa, jaHira as catchJaHira } from './catch.locale';
 import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale';
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
+import { en as koshienEn, ja as koshienJa, jaHira as koshienJaHira } from './koshien.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
@@ -453,6 +454,7 @@ export const ja = {
     ...rhythmJa,
     ...regionJa,
     ...catchJa,
+    ...koshienJa,
 };
 
 export const jaHira = {
@@ -920,6 +922,7 @@ export const jaHira = {
     ...rhythmJaHira,
     ...regionJaHira,
     ...catchJaHira,
+    ...koshienJaHira,
 };
 
 export const en = {
@@ -1374,4 +1377,5 @@ export const en = {
     ...rhythmEn,
     ...regionEn,
     ...catchEn,
+    ...koshienEn,
 };
