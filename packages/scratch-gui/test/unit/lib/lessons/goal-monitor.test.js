@@ -643,7 +643,7 @@ describe('練習ゲームの状態（甲子園）', () => {
         });
     });
 
-    test('見張りを始めてから届いた状態で判定する（前のゲームの状態は見ない）', () => {
+    test('見張りを始めたあとに始まったゲームで判定する（前のゲームの状態は見ない）', () => {
         const runtime = makeRuntime([makeTarget({ id: 'stage', isStage: true })]);
         const vm = { runtime, extensionManager: { isExtensionLoaded: () => true } };
         // 見張りを始める前に、もうゴールしたゲームがあった
@@ -653,6 +653,13 @@ describe('練習ゲームの状態（甲子園）', () => {
         runtime.emit('BEFORE_STEP');
         expect(onSatisfied).not.toHaveBeenCalled();
 
+        // 前のゲームのプログラムが動いたままで、「ターン終了」のたびにゴールした状態が届く
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState({ status: 'completed', goalTurn: 5 }, { turn: 9 }));
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+
+        // 緑の旗などで新しいゲームが始まる（拡張機能はまず game の無い状態を出す）
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, { connected: false, game: null });
         runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState());
         runtime.emit('BEFORE_STEP');
         expect(onSatisfied).not.toHaveBeenCalled();
@@ -661,6 +668,17 @@ describe('練習ゲームの状態（甲子園）', () => {
         runtime.emit('BEFORE_STEP');
         expect(onSatisfied).toHaveBeenCalledTimes(1);
         expect(runtime.listenerCount(KOSHIEN_MOCK_STATE_EVENT)).toBe(0);
+        detach();
+    });
+
+    test('見張りを始めたときにゲームが無ければ、次に届くゲームで判定する', () => {
+        const runtime = makeRuntime([makeTarget({ id: 'stage', isStage: true })]);
+        const vm = { runtime, extensionManager: { isExtensionLoaded: () => true } };
+        const onSatisfied = jest.fn();
+        const detach = attachGoalMonitor(vm, [{ type: 'koshien', goal: true }], onSatisfied);
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState({ status: 'completed', goalTurn: 4 }));
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
         detach();
     });
 

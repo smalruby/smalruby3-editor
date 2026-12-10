@@ -98,7 +98,11 @@ export const applySetup = async (setup, dispatch, vm) => {
     // the challenge's practice map / rival / turn interval apply from the next game on.
     // Items the setup leaves out keep the current settings.
     const koshien = setup.koshien && typeof setup.koshien === 'object' ? setup.koshien : null;
-    if (koshien) saveKoshienMockConfig({ ...loadKoshienMockConfig(), ...koshien });
+    if (koshien) {
+        // undefined の項目は「書いていない」と同じに扱う（いまの設定を既定値で上書きしない）
+        const given = Object.fromEntries(Object.entries(koshien).filter(([, value]) => typeof value !== 'undefined'));
+        saveKoshienMockConfig({ ...loadKoshienMockConfig(), ...given });
+    }
 
     // 4. Extensions (await sequentially so any UI shown afterwards sees them
     // all loaded). A koshien setup also loads the koshien extension.

@@ -825,9 +825,12 @@ const validateKoshien = (condition, at) => {
             });
         }
     }
-    // noPenaltyItems だけでは、ゲームを始めたとたんに満たしてしまう
-    if (['goal', 'goalTurn', 'score', 'items', 'itemCount', 'finished'].every((name) => isUnset(condition[name]))) {
-        errors.push(`${at}: koshien needs goal, goalTurn, score, items, itemCount or finished`);
+    // noPenaltyItems や goal: false だけでは、ゲームを始めたとたんに満たしてしまう
+    if (
+        (isUnset(condition.goal) || condition.goal === false) &&
+        ['goalTurn', 'score', 'items', 'itemCount', 'finished'].every((name) => isUnset(condition[name]))
+    ) {
+        errors.push(`${at}: koshien needs goal: true, goalTurn, score, items, itemCount or finished`);
     }
     return errors;
 };

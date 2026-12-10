@@ -1074,7 +1074,7 @@ Studuino の部品に置きかえた（超音波センサー → 赤外線セン
 | `readinessCheck` | じゅんびチェックの問いに `count` 問答えて進んだ（正しかったかは見ない。エディタの画面の状態） | `count` |
 | `boardCommand` | アーテックロボの拡張機能が基板に出した命令（実機でも練習用の基板でも同じ記録） | `kind`（必須。`led` / `motor` / `servo` / `servoCalibration`。配列も可）, `port`, `value`, `speed`, `whenSensor` |
 | `sensorRead` | アーテックロボの拡張機能がセンサーの値を読んだ | `port`, `sensor`, `value` |
-| `koshien` | 甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・減点アイテムを取っていないか | `goal`, `goalTurn`, `score`, `items`, `itemCount`, `noPenaltyItems`, `finished`（`noPenaltyItems` のほかに 1 つは要る） |
+| `koshien` | 甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・減点アイテムを取っていないか | `goal`, `goalTurn`, `score`, `items`, `itemCount`, `noPenaltyItems`, `finished`（`goal: true` か、`goalTurn` / `score` / `items` / `itemCount` / `finished` のどれかが要る。`noPenaltyItems` や `goal: false` だけでは、ゲームを始めたとたんに満たすため） |
 | `anyOf` | `options` のどれか 1 つを満たした。`options` は goal（条件の配列）の配列で、1 つの案の中は全部を満たす。作り方が何通りもあり、案ごとに条件の組がちがうときに使う（例: かたむけてネコを動かす） | `options`（必須） |
 
 `tab` と `partQuiz` は VM ではなく**エディタの画面の状態**を見る。見張り（`attachGoalMonitor`）に `getUi`（`{activeTab, partQuizSolved}` を
@@ -1185,8 +1185,10 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 
 - 判定の正は**練習ゲームの状態**（拡張機能が出す `KOSHIEN_MOCK_STATE` の、自分のプレイヤーの分）。ブロックの並びは見ない
   （答えの形を決めつけない）。手で 1 つずつ押して動かしても、プログラムで動かしても同じに判定する。
-- **見張りを始めてから届いた状態だけ**を見る。チャレンジを開く前のゲームでゴールしていても「できた」にしない。
-  見るのはいちばん新しい状態なので、ゲームを始め直したら新しいゲームで判定する。
+- **見張りを始めたあとに始まったゲームだけ**を見る。チャレンジを開く前のゲームでゴールしていても「できた」にしない
+  （前のチャレンジのプログラムが動いたままだと、ゴールしたあとも「ターン終了」のたびにゴールした状態が届くため）。
+  新しいゲームは、拡張機能がゲームの無い状態（`game: null`）を出してから始まるので、それを見てから届いた状態だけを使う。
+  開いたときにゲームが無ければ、次のゲームから見る。見るのはいちばん新しい状態なので、ゲームを始め直したら新しいゲームで判定する。
 - `goal: true`: ゴールした（`false` ならゴールしていない）。`finished: true`: 自分のゲームが終わった（ゴールか、50 ターンで時間切れ）。
 - `goalTurn`（matcher）: ゴールしたターン（例: `{lte: 30}` = 30 ターン以内にゴール）。ゴールしていなければ合わない。
 - `score`（matcher）: いまのスコア。ゲームのとちゅうでも、その値になったときに満たす（最後のスコアを見るなら `finished: true` と組む）。
@@ -1194,7 +1196,7 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
   取っていない記号は 0。両方のプレイヤーが同じターンに同じマスで取ったものも数える。
 - `itemCount`（matcher）: 加点アイテム（`a`〜`e`）を取った数の合計。
 - `noPenaltyItems: true`: 減点アイテム（`A`〜`D`。相手が置いた爆弾を踏んだものも入る）を 1 つも取っていない。これだけではゲームを
-  始めたとたんに満たすので、`goal` などと組む（`validateGoal` が弾く）。
+  始めたとたんに満たすので、`goal: true` などと組む（`validateGoal` が弾く。`goal: false` だけも同じ）。
 
 ```js
 // 減点アイテムを取らずに、30 ターン以内にゴールした
@@ -1291,7 +1293,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | 言った文字 | runtime の `SAY` イベント（`say` / `think` も。空の文字は吹き出しを消すだけなので記録しない）。言った時点の変数の値も一緒に持つ |
 | 答え | runtime の `ANSWER` イベント |
 | Studuino の命令・センサーの読み | 拡張機能の runtime のイベント `STUDUINO_COMMAND_LOG`（1 件ずつ）。`STUDUINO_COMMAND_LOG_CLEAR`（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す。この記録だけは scratch-vm の拡張機能が出す |
-| 甲子園の練習ゲームの状態 | 拡張機能の runtime のイベント `KOSHIEN_MOCK_STATE`（状態が変わるたびに全体）。見張りを始めてから届いたいちばん新しいものから、自分のプレイヤー（`isUser`）の `status` / `score` / `goalTurn` / `items` を `snapshot.koshien` に載せる（`readKoshienPlayer`）。`items`（取ったアイテムの記号 → 数）と `goalTurn`（ゴールしたターン）は練習ゲーム（`mock-game.js` の `snapshot()`）が出す |
+| 甲子園の練習ゲームの状態 | 拡張機能の runtime のイベント `KOSHIEN_MOCK_STATE`（状態が変わるたびに全体）。見張りを始めたあとに始まったゲーム（`game: null` の状態のあとに届いたもの）のいちばん新しいものから、自分のプレイヤー（`isUser`）の `status` / `score` / `goalTurn` / `items` を `snapshot.koshien` に載せる（`readKoshienPlayer`）。`items`（取ったアイテムの記号 → 数）と `goalTurn`（ゴールしたターン）は練習ゲーム（`mock-game.js` の `snapshot()`）が出す |
 | 変数・リスト・スプライト数・コスチューム数・拡張機能 | 判定のたびに VM を読む（`takeSnapshot`）。コスチューム数は見張りを始めたときの数と比べる |
 
 注意:

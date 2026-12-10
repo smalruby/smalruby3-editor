@@ -1542,11 +1542,15 @@ describe('koshien（練習ゲームの状態）', () => {
             ]),
         ).toEqual([]);
         expect(validateGoal([{ type: 'koshien' }])).toEqual([
-            'goal[0]: koshien needs goal, goalTurn, score, items, itemCount or finished',
+            'goal[0]: koshien needs goal: true, goalTurn, score, items, itemCount or finished',
         ]);
         expect(validateGoal([{ type: 'koshien', noPenaltyItems: true }])).toEqual([
-            'goal[0]: koshien needs goal, goalTurn, score, items, itemCount or finished',
+            'goal[0]: koshien needs goal: true, goalTurn, score, items, itemCount or finished',
         ]);
+        expect(validateGoal([{ type: 'koshien', goal: false, noPenaltyItems: true }])).toEqual([
+            'goal[0]: koshien needs goal: true, goalTurn, score, items, itemCount or finished',
+        ]);
+        expect(validateGoal([{ type: 'koshien', goal: false, finished: true }])).toEqual([]);
         expect(validateGoal([{ type: 'koshien', goal: 'yes' }])).toEqual([
             'goal[0]: koshien.goal must be true or false',
         ]);

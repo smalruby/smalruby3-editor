@@ -6,8 +6,8 @@
 //   - 答え:           runtime の 'ANSWER' イベント（「聞いて待つ」に入力したとき）
 //   - 基板の命令・センサーの読み: Studuino の拡張機能の 'STUDUINO_COMMAND_LOG' イベント（実機でも練習用の基板でも
 //                     同じ記録）。'STUDUINO_COMMAND_LOG_CLEAR'（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す
-//   - 練習ゲーム:     甲子園の拡張機能の 'KOSHIEN_MOCK_STATE' イベント（練習ゲームの状態）。見張りを始めてから届いた
-//                     状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
+//   - 練習ゲーム:     甲子園の拡張機能の 'KOSHIEN_MOCK_STATE' イベント（練習ゲームの状態）。見張りを始めたあとに
+//                     始まったゲームの状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
 //                     （いまのタブ・クイズの答え。attachGoalMonitor の getUi・#2134）
 // 判定は、何か記録があったあとの次の step（runtime の 'BEFORE_STEP'）で 1 回だけ行う。
@@ -96,7 +96,7 @@ const variablesOf = (target) => Object.values(target.variables || {});
  * @param {object} baselineCostumes - 見張りを始めたときの takeCostumeCounts。
  * @param {object} [baselinePositions] - 見張りを始めたときの takePositions。
  * @param {object} [ui] - エディタの画面の状態（`{activeTab, partQuizSolved, readinessAnswered}`）。
- * @param {?object} [koshienState] - 見張りを始めてから届いた、いちばん新しい練習ゲームの状態（無ければ null）。
+ * @param {?object} [koshienState] - 見張りを始めたあとに始まったゲームの、いちばん新しい練習ゲームの状態（無ければ null）。
  * @returns {object} snapshot。
  */
 export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = {}, koshienState = null) => {
@@ -260,8 +260,12 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     // 最後にブロックを動かした run。「言う」「聞いて待つ」は、見張りが呼ばれたすぐあとに同じブロックの中で
     // 'SAY' を出すので、言ったスクリプトはこの run（said の trigger 用）
     let lastRun = null;
-    // 見張りを始めてから届いた、いちばん新しい練習ゲームの状態
+    // 見張りを始めてから始まったゲームの、いちばん新しい練習ゲームの状態
     let koshienState = null;
+    // 見張りを始めたあとに新しいゲームが始まったか。新しいゲームは、拡張機能の reset（game が null の状態）を
+    // 出してから始まる。それまでに届いた状態は前のゲームのもの（ゴールしたあとも、動いたままのプログラムが
+    // 「ターン終了」を呼ぶたびにゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
+    let koshienFresh = !(runtime.koshienMockState && runtime.koshienMockState.game);
 
     const runFor = (thread) => {
         let run = runs.get(thread);
@@ -318,7 +322,14 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     };
 
     const onKoshienState = (state) => {
-        koshienState = state || null;
+        if (!state || !state.game) {
+            koshienFresh = true;
+            koshienState = null;
+        } else if (koshienFresh) {
+            koshienState = state;
+        } else {
+            return;
+        }
         dirty = true;
     };
 

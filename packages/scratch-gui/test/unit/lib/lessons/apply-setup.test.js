@@ -240,7 +240,7 @@ describe('applySetup', () => {
                 KOSHIEN_KEY,
                 JSON.stringify({ mapId: 'canal', side: 2, rival: 'item', turnInterval: 1 }),
             );
-            await applySetup({ koshien: { mapId: 'meadow' } }, makeDispatch(), makeVM());
+            await applySetup({ koshien: { mapId: 'meadow', rival: undefined } }, makeDispatch(), makeVM());
             expect(saved()).toEqual({ mapId: 'meadow', side: 2, rival: 'item', turnInterval: 1 });
         });
 
