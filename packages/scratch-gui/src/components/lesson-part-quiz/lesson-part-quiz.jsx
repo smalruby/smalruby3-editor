@@ -16,6 +16,7 @@ import {
     PART_QUIZ_REVEAL_MS,
     isPartQuizAnswer,
     isRubyLineQuestion,
+    partQuizPanelPlace,
     partQuizRevealRect,
 } from '../../lib/lessons/part-quiz';
 import styles from './lesson-part-quiz.css';
@@ -148,13 +149,21 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
     );
 
     // 問いはコードエリアの下のほう（真ん中）に出す。パレット・タブ・旗・スプライトリストを隠さないため。
-    // 行を聞く問いは、ルビータブのエディタの下のほう。見つからないときは CSS の既定（画面の下の真ん中）
+    // 行を聞く問いは、右の列（スプライトの一覧）の下に出す。エディタの下に出すと札が行を覆い、答えの行が見えない
+    // （#3352。クイズのあいだはスプライトの一覧を使わない）。右の列が無い・狭いとき（スマホの画面など）はエディタの
+    // 下のほう。見つからないときは CSS の既定（画面の下の真ん中）
     const [place, setPlace] = useState(null);
     useEffect(() => {
         const update = () => {
-            const rect = findHintTargetRect(asksLine ? HINT_TARGETS.RUBY_EDITOR : HINT_TARGETS.CODE_AREA, document);
             setPlace(
-                rect ? { left: (rect.left + rect.right) / 2, bottom: window.innerHeight - rect.bottom + 16 } : null,
+                partQuizPanelPlace({
+                    side: asksLine ? findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document) : null,
+                    fallback: findHintTargetRect(
+                        asksLine ? HINT_TARGETS.RUBY_EDITOR : HINT_TARGETS.CODE_AREA,
+                        document,
+                    ),
+                    viewportHeight: window.innerHeight,
+                }),
             );
         };
         update();
@@ -212,7 +221,7 @@ const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss 
             data-testid="lesson-part-quiz-panel"
             role="status"
             aria-live="polite"
-            style={place ? { left: place.left, bottom: place.bottom } : null}
+            style={place ? { left: place.left, bottom: place.bottom, maxWidth: place.maxWidth } : null}
         >
             <div className={styles.title} data-testid="lesson-part-quiz-title">
                 {intl.formatMessage(asksLine ? messages.lineTitle : messages.title, {

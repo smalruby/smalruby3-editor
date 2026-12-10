@@ -126,3 +126,30 @@ export const partQuizAnswerSprite = (vm, setup) => {
     const preferred = Array.isArray(setup.sprites) && setup.sprites.length > 0 ? setup.sprites[0] : null;
     return resolveCodeSprite(vm, spriteCodes, preferred);
 };
+
+/** 問いの札の、置き場の端からの間（px）。 */
+const PANEL_MARGIN = 16;
+/** 右の列に問いの札を置くのに要る幅（px）。これより狭ければ（スマホの画面など）、右の列に置かない。 */
+const PANEL_MIN_SIDE_WIDTH = 200;
+
+/**
+ * 問いの札の置き場（画面の座標）。`side`（右の列の矩形）が十分に広ければ、その下の真ん中に、列の幅に収めて置く。
+ * 何行目でしょう？の問いでは、エディタの下に置くと札が行を覆い、答えの行が見えなくなるため（#3352）。
+ * 右の列が無い・狭いときは `fallback`（コードエリアかエディタ）の下の真ん中に置く。
+ * @param {object} args - 引数。
+ * @param {?{left: number, right: number, bottom: number}} args.side - 右の列（スプライトの一覧）の矩形。
+ * @param {?{left: number, right: number, bottom: number}} args.fallback - 右の列に置けないときの置き場の矩形。
+ * @param {number} args.viewportHeight - 画面の高さ（`bottom` を求めるため）。
+ * @returns {?{left: number, bottom: number, maxWidth?: number}} 札の真ん中の x・画面の下からの位置・最大の幅。
+ *   置き場が無ければ null（CSS の既定の、画面の下の真ん中）。
+ */
+export const partQuizPanelPlace = ({ side, fallback, viewportHeight }) => {
+    const place = (rect) => ({
+        left: (rect.left + rect.right) / 2,
+        bottom: viewportHeight - rect.bottom + PANEL_MARGIN,
+    });
+    if (side && side.right - side.left >= PANEL_MIN_SIDE_WIDTH) {
+        return { ...place(side), maxWidth: side.right - side.left - PANEL_MARGIN };
+    }
+    return fallback ? place(fallback) : null;
+};

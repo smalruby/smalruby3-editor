@@ -196,6 +196,29 @@ describe('LessonPartQuiz (#2134)', () => {
             expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px', height: '20px' });
         });
 
+        test('puts the panel under the sprite pane, not on the lines of the editor (#3352)', () => {
+            const pane = document.createElement('div');
+            pane.className = 'sprite-selector_sprite-selector_x';
+            pane.getBoundingClientRect = () => ({
+                left: 620,
+                top: 300,
+                right: 1000,
+                bottom: 560,
+                width: 380,
+                height: 260,
+            });
+            document.body.appendChild(pane);
+            window.innerHeight = 600;
+            renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '810px', bottom: '56px', maxWidth: '364px' });
+        });
+
+        test('puts the panel at the bottom of the editor without the sprite pane', () => {
+            window.innerHeight = 600;
+            renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '300px', bottom: '116px' });
+        });
+
         test('a miss shows the right line in the middle when the question panel hides it', () => {
             renderQuiz({ questions: [{ rubyLine: 18, name }] });
             // 問いの札がエディタの下のほう（420〜500）を隠している。18 行目（440〜460）は見えない
