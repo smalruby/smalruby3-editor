@@ -2367,6 +2367,8 @@ partner: {
   （`lib/lessons/blocks-xml.js`。scratch-vm の `Blocks#toXML` と同じ形）にして、吹き出しの中の
   **scratch-blocks の読み取り専用ワークスペース**（`lesson-hint-blocks.jsx`。`inject` に `readOnly: true`、
   エディタより大きい 0.8 倍。吹き出しの幅より広いかたまりは、右が切れないように幅に合わせて縮める）に描く。
+  スクリプトが 2 つ以上あるときは、XML の順に左をそろえて縦に並べる（読み取り専用では Blockly の `cleanUp()` が
+  ブロックを動かさないので、自前で並べる。2 つ目からのハットは帽子の分も空ける）。
   スクリーンショットは使わない。言語・色のモードはエディタと同じ
   （Blocks コンテナが Redux に置いた ScratchBlocks を使う）。inject は main workspace を差し替えるので、
   描いたあとにエディタのワークスペースを `setMainWorkspace` で戻す。変換した XML は Ruby ごとに覚える。
