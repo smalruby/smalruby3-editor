@@ -682,6 +682,21 @@ class MockClient extends KoshienClient {
 }
 
 /**
+ * The `@ruby:*` markers of a comment, read as the GUI reads them
+ * (scratch-gui `src/lib/ruby-markers.js`): the lines that start with
+ * `@ruby:` hold the markers, joined with `,` or spaces.
+ * @param {?string} text - the comment text.
+ * @returns {Array<string>} - the markers.
+ */
+const rubyMarkersOf = (text) =>
+    [].concat(
+        ...String(text || '')
+            .split('\n')
+            .filter((line) => line.startsWith('@ruby:'))
+            .map((line) => line.split(/,(?=@ruby:)|\s+(?=@ruby:)/)),
+    );
+
+/**
  * Scratch 3.0 blocks to make Smalruby Koshien AI.
  */
 class KoshienBlocks {
@@ -994,7 +1009,9 @@ class KoshienBlocks {
      * The operator primitives are wrapped here instead of changing the
      * upstream operators: outside the practice game the wrapper only calls
      * the original. A second instance on the same runtime re-wraps the
-     * original, so only one check runs.
+     * original, so only one check runs. ("=" with `@ruby:nil` is `a == nil`
+     * also outside the practice game: it is what the block means, see
+     * _installNilComparison.)
      */
     _installRubyTypeChecks() {
         const primitives = this.runtime && this.runtime._primitives;
@@ -1111,13 +1128,11 @@ class KoshienBlocks {
         const id = this._runningBlockId(args, util);
         const blocks = util && util.target && util.target.blocks;
         const block = id && blocks && blocks.getBlock(id);
-        const comment = block && block.comment && util.target.comments[block.comment];
-        if (
-            !comment ||
-            !String(comment.text)
-                .split(/,(?=@ruby:)|\n/)
-                .includes('@ruby:nil')
-        ) {
+        // A clone shares the blocks of its sprite but has no comments: they are on the original.
+        const sprite = util && util.target && util.target.sprite;
+        const owner = (sprite && sprite.clones && sprite.clones.find((c) => c.isOriginal)) || util.target;
+        const comment = block && block.comment && owner.comments && owner.comments[block.comment];
+        if (!comment || !rubyMarkersOf(comment.text).includes('@ruby:nil')) {
             return false;
         }
         const input = block.inputs && block.inputs.OPERAND2;

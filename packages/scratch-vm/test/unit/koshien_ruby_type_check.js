@@ -870,3 +870,40 @@ test('practice game: the marker is not used when the right side is not empty', a
     t.equal(await runMessageOf(equalsNil('player', { right: 'x' })), 'メッセージ「false」');
     t.end();
 });
+
+// Run operator_equals the way execute() does for the "=" block `eq` of a
+// script whose top is `hat`, on the given target.
+const runEquals = (vm, target, args) => {
+    const thread = {
+        blockContainer: { _cache: { _executeCached: { hat: { _ops: [{ id: 'eq', _argValues: args }] } } } },
+        peekStack: () => 'hat',
+    };
+    return vm.runtime._primitives.operator_equals(args, { target, thread });
+};
+
+test('practice game: a clone reads @ruby:nil from the comment of its original', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    const clone = target.makeClone();
+    t.ok(clone, 'a clone was made');
+    t.same(clone.comments, {}, 'the clone has no comments of its own');
+    t.equal(runEquals(vm, clone, { OPERAND1: null, OPERAND2: '' }), true, 'nil == nil in the clone');
+    t.end();
+});
+
+test('practice game: @ruby:nil after the comment of the user is read', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', 'メモ @ruby:nil\n@ruby:operator:!=:1 @ruby:nil', 0, 0, 200, 200, false);
+    t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), true, 'the marker line is read');
+    t.end();
+});
+
+test('practice game: @ruby:nil inside the text of the user is not a marker', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', 'メモ @ruby:nil', 0, 0, 200, 200, false);
+    t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), false, 'the Scratch "=" (null is not "")');
+    t.end();
+});

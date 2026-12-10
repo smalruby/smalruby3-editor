@@ -66,13 +66,12 @@ export default function (Generator) {
     /**
      * The right side of "=" with `@ruby:nil` (issue #3141): `nil` while it is still empty, as the
      * converter made it from `a == nil`. When the user changed it, it is written as it is.
-     * @param {?string} comment - The marker text of the "=" block.
+     * @param {object} block - The "=" block.
      * @param {string} code - The Ruby of the right side.
      * @returns {string} `nil` or the code.
      */
-    const nilOr = function (comment, code) {
-        const marked = !!comment && comment.split(/,(?=@ruby:)/).includes('@ruby:nil');
-        return marked && code === Generator.quote_('') ? 'nil' : code;
+    const nilOr = function (block, code) {
+        return code === Generator.quote_('') && Generator.hasRubyMarker(block, '@ruby:nil') ? 'nil' : code;
     };
     // === Smalruby: End of nil comparison ===
 
@@ -117,7 +116,7 @@ export default function (Generator) {
                 const operand2 = Generator.valueToCode(block, 'OPERAND2', order) || 0;
                 Generator.notEqualsCallCache_[index] = {
                     lhs: Generator.nosToCode(operand1),
-                    rhs: nilOr(comment, Generator.nosToCode(operand2)),
+                    rhs: nilOr(block, Generator.nosToCode(operand2)),
                 };
                 return [`@ruby:operator:!=:${index}`, order];
             } else if (methodName === '>=') {
@@ -130,7 +129,7 @@ export default function (Generator) {
         const order = Generator.ORDER_EQUALS;
         const operand1 = Generator.valueToCode(block, 'OPERAND1', order) || 0;
         const operand2 = Generator.valueToCode(block, 'OPERAND2', order) || 0;
-        return [`${Generator.nosToCode(operand1)} == ${nilOr(comment, Generator.nosToCode(operand2))}`, order];
+        return [`${Generator.nosToCode(operand1)} == ${nilOr(block, Generator.nosToCode(operand2))}`, order];
     };
 
     /**
@@ -335,9 +334,7 @@ export default function (Generator) {
             let methodName = null;
             let index = null;
             for (const part of commentParts) {
-                if (part === '@ruby:nil') {
-                    continue;
-                } else if (part.startsWith('@ruby:method:empty?:')) {
+                if (part.startsWith('@ruby:method:empty?:')) {
                     methodName = 'empty?';
                     index = part.substring(20);
                 }

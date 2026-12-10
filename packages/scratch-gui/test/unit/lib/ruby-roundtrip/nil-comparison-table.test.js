@@ -31,6 +31,12 @@ defineBlockRubyTable('Comparing with nil ⇔ Ruby (#3141)', [
         ruby: '@b = nil == @a',
         only: 'toBlocks',
     },
+    // The user's comment comes before the marker; the generator still finds it.
+    {
+        blocks: 'data_setvariableto(VARIABLE = @b, VALUE: operator_equals(OPERAND1: @a, OPERAND2: "") #"メモ\\n@ruby:nil")',
+        ruby: '# メモ\n@b = @a == nil',
+        only: 'toRuby',
+    },
     // The right side changed in the blocks: the marker is not used.
     {
         blocks: 'data_setvariableto(VARIABLE = @b, VALUE: operator_equals(OPERAND1: @a, OPERAND2: "x") #"@ruby:nil")',
