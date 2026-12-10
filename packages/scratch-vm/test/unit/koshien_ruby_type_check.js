@@ -659,3 +659,26 @@ test('outside the practice game, an item past the end is "" as in Scratch', asyn
     t.same(journalOf(vm), [], 'nothing journaled');
     t.end();
 });
+
+test('practice game: once the list is long enough, the same block is not stopped any more', async (t) => {
+    // The mark is kept on the block's arguments, which the runtime reuses:
+    // reading an item in range must take the mark off again.
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, addListItem('3'));
+    withList(target, [5, 6]);
+
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.equal(journalOf(vm).filter((e) => e.kind === 'error').length, 1, 'stopped once');
+
+    target.lookupOrCreateList(LIST_ID, 'items').value = [5, 6, 7];
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    t.same(
+        journalOf(vm).filter((e) => e.kind === 'error'),
+        [],
+        'no error in the new game',
+    );
+    t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
+    t.end();
+});

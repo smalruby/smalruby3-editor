@@ -105,6 +105,12 @@ const describe = (value, kind) => `${kind === RubyKind.STRING ? '文字' : '数'
 const NIL_ITEM = 'リストの範囲の外の項目（Ruby では nil）';
 
 /**
+ * What to do about an item past the end of a list, said after each message.
+ * @type {string}
+ */
+const NIL_ITEM_HINT = 'リストの長さを確かめてから項目を取り出してください';
+
+/**
  * Tell whether "item (index) of [list]" is nil in the generated Ruby, where it
  * is `list[index - 1]`.
  *
@@ -151,10 +157,7 @@ const checkJoin = (args, nils = NO_NILS) => {
         // nil.to_s is "": only nil joined to something else stops.
         if ((leftNil && right !== '') || (rightNil && left !== '')) {
             const error = leftNil ? 'NoMethodError' : 'TypeError';
-            return (
-                `つなぐ: ${NIL_ITEM}はつなげません（本番の Ruby では ${error} で止まります）。` +
-                'リストの長さを確かめてから項目を取り出してください'
-            );
+            return `つなぐ: ${NIL_ITEM}はつなげません（本番の Ruby では ${error} で止まります）。${NIL_ITEM_HINT}`;
         }
         return null;
     }
@@ -208,10 +211,9 @@ const checkArithmetic = (op, args, nils = NO_NILS) => {
         } else if (lk === RubyKind.UNKNOWN && (op === '-' || op === '/')) {
             error = 'TypeError か NoMethodError';
         }
-        return (
-            `${ARITHMETIC[op].mark}: ${NIL_ITEM}は計算に使えません（本番の Ruby では ${error} で止まります）。` +
-            'リストの長さを確かめてから項目を取り出してください'
-        );
+        return `${ARITHMETIC[op].mark}: ${NIL_ITEM}は計算に使えません（本番の Ruby では ${error} で止まります）。${
+            NIL_ITEM_HINT
+        }`;
     }
     const rk = rubyKindOf(right, 'number');
     if (lk === RubyKind.UNKNOWN || rk === RubyKind.UNKNOWN) {
@@ -268,10 +270,7 @@ const checkCompare = (op, args, nils = NO_NILS) => {
     const mark = COMPARISON[op];
     if (nils.has('OPERAND1') || nils.has('OPERAND2')) {
         const error = nils.has('OPERAND1') ? 'NoMethodError' : 'ArgumentError';
-        return (
-            `${mark}: ${NIL_ITEM}は比べられません（本番の Ruby では ${error} で止まります）。` +
-            'リストの長さを確かめてから項目を取り出してください'
-        );
+        return `${mark}: ${NIL_ITEM}は比べられません（本番の Ruby では ${error} で止まります）。${NIL_ITEM_HINT}`;
     }
     const left = args.OPERAND1;
     const right = args.OPERAND2;
@@ -312,4 +311,5 @@ module.exports = {
     checkCompare,
     isNilListItem,
     CHECKED_OPERATORS,
+    NO_NILS,
 };

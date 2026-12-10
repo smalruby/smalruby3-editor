@@ -7,13 +7,7 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
-const { CHECKED_OPERATORS, isNilListItem } = require('./ruby-type-check');
-
-/**
- * No input holds nil.
- * @type {Set<string>}
- */
-const NO_NILS = new Set();
+const { CHECKED_OPERATORS, NO_NILS, isNilListItem } = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
