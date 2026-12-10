@@ -653,7 +653,7 @@ erDiagram
 - `rubytee` も `genai` と同じく部分更新（`enabled` だけ送ると保存済みの `confirmed` は残る）。
 - 生徒向け（lookup / join / verify-session）は課題が属するクラスの設定から `confirmed`（`genai` / `rubytee` とも）を除いて返す。
 
-クラス（学級・Group）は**先生側の管理概念**で、1 つのクラスが年間の複数の課題（Classrooms レコード = 1 授業）を束ねる。生徒には見えない（生徒のモデル = 課題ごとの参加コード + 匿名席番号は不変）。
+クラス（学級・Group）は**先生側の管理概念**で、1 つのクラスが年間の複数の課題（Classrooms レコード = 1 授業）を束ねる。生徒のモデル（課題ごとの参加コード + 匿名席番号）は不変。生徒にクラスのほかの課題を見せて移れるようにする設計は、下の「クラスの課題を選ぶ」。
 
 - クラスは生徒の作品を持たないため、課題より長い**長期 TTL（既定400日 ≈ 年度 + バッファ、`GROUP_TTL_DAYS`）**
 - クラスのアーカイブは表示上の整理。課題データ自体は 365 日 TTL で自然消滅する
@@ -673,6 +673,68 @@ erDiagram
 - **トピック**（`PATCH /classroom-groups/{groupId}/topics`、body `{action: add|remove|rename, name, to?}`）: クラスの `topics` 配列を管理。**rename / remove はクラス内の課題の `topic` へ一括追従**（rename は付け替え、remove は解除）。追従は `groupId` で課題を引くので、共同管理者が作った課題（`teacherSub` がクラスのオーナーと異なる）も取り残さない。課題の作成・更新で新しいトピック名を使うとクラスの一覧へ自動追加される
 - **AI 評価の日次上限**: 先生ごとに `EVAL_DAILY_LIMIT`（既定 200 呼び出し/日。35 人のクラスの全員の採点 1 回 ≈ 4 呼び出しなので、クラスが 4〜6 つの先生が採点・コメント・基準づくりを何度かやり直しても足りる）を DynamoDB のアトミックカウンタ（`Classrooms` テーブルの予約キー `eval-quota#<teacherSub>#<日付>`、TTL 2 日）で永続的に強制。インスタンス内メモリの時間窓（`EVAL_RATE_LIMIT_*`）は高速な一次ゲートとして併用
 - **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・意味なし・生徒非表示・自由変更可）で、課題管理画面はトピックごと・sortDate 降順に表示する
+
+#### クラスの課題を選ぶ（設計・EPIC #2704）
+
+> **設計（まだ実装していない）。** 生徒が 1 つの課題に参加したあと、同じクラス（学級）のほかの課題を一覧から選んで移れるようにする。
+> 画面は [ui-ux.md の「クラスの課題を選ぶ」](ui-ux.md#クラスの課題を選ぶ設計epic-2704)。人間と同意した動くモックアップは
+> Issue #2986 に URL がある。infra の変更は、下の**後方互換な追加だけ**にする（削除・改名・必須化・応答の形の変更はしない）。
+
+これまでの「クラスは先生側の管理概念で、生徒には見えない」は、この設計で次のように変わる。
+
+- 生徒は、参加した課題が属する**クラスのアクティブな課題の名前・トピック・授業日（`sortDate`）・自分の状態**を見られる。
+  参加コード・ほかの席の情報・先生の情報は見せない。クラスに属さない（v1 の）課題では、一覧は出さない（いまのまま）。
+- **課題ごとの参加コードと、課題ごとの `ClassroomMemberships` の行はそのまま**（データの形を変えない）。クラスの参加コードは作らない。
+
+##### 決めたこと
+
+| 決めること | 決まり |
+|---|---|
+| クラスへの入り方 | 課題の参加コードで入る（いまのまま）。入った課題の `groupId` から、同じクラスのほかの課題も見せる |
+| 出席番号 | **クラスで 1 つ**。最初に参加した課題で選んだ番号で、ほかの課題にも自動で入る（選び直さない）。移る先で番号が使用中なら 409 で、GUI はいまの退室依頼の流れに入る |
+| 一覧の中身と並び | 課題名・トピック・授業日・自分の状態（まだ / 取り組み中 / 提出済み / 返却）。トピックはクラスの `topics` の順（トピックなしは先頭）、トピックの中は**授業日の古い順**（標準課題から作った単元を上から順に進めるため） |
+| 今日の課題 | 先生が決める（`todayAssignmentId`）。生徒の画面は**一覧の上に出すだけ**で、強制で切りかえない |
+| 課題を移るとき | 未提出の作りかけがあれば GUI が確かめる（画面の決まり）。サーバーは移る前の課題の行・提出に触らない |
+| 先生の画面 | ［いまの様子］のタブで、座席ごとに「いま開いている課題」を見せる（`lastActiveAt` が 1 時間以内の課題。出席番号だけ） |
+| 個人の情報 | 増やさない（出席番号とニックネームだけ） |
+
+##### データの追加（どれも任意の項目）
+
+| テーブル | 項目 | 中身 |
+|---|---|---|
+| `ClassroomGroups` | `todayAssignmentId` | 先生が決めた「今日の課題」の `classroomId`。無い・`null` なら決めていない |
+| `ClassroomMemberships` | `classSeatId` | 同じ生徒が同じクラスの課題を移ったことを結ぶ、ランダムな ID（UUID）。参加（`POST /classrooms/join`）で作り（GUI が送ってきたらそれを使う。下）、移る（下の `switch`）ときに移った先の行へ写す。本人を識別する情報ではない（ブラウザに残す印） |
+
+- `classSeatId` の無い既存の行は「移ってきた生徒の行ではない」として扱う（下の `switch` で 409 になる側）。
+- 参加コードで入り直すたびに新しい `classSeatId` を作ると、前の週に入った課題へ戻るときに、自分の前の行と `classSeatId` が合わず 409 になる。
+  そこで GUI は、クラスごとの `classSeatId` をこの PC に残し（`smalruby:classroom:classSeatIds`。`docs/classroom/ui-ux.md` の「localStorage 永続化」）、
+  同じクラスの課題に**前回と同じ出席番号**で参加するときだけ `join` に送る（番号がちがえば送らない。共用の PC で前に使った別の生徒の印を渡さないため）。
+  PC の localStorage が消えていれば新しい印になり、前の課題へ戻るときは 409 → いまの退室依頼の流れになる（いまの参加コードでの入り直しと同じ）。
+- `todayAssignmentId` の課題がアーカイブされた・別のクラスへ移った・TTL で消えたときは、読むときに無いものとして扱う（書き直さない）。
+  そのときは、いまの「いまの課題」の決め方（授業日が今日・いちばん近い）に戻る。
+
+##### API の追加
+
+| Method | Path | 認証 | 説明 |
+|---|---|---|---|
+| `PATCH` | `/classroom-groups/{groupId}` | 先生 ID Token | 任意の `todayAssignmentId`（文字列か `null`）を受け付ける。文字列はそのクラスのアクティブな課題の `classroomId` でなければ 400。`null` で外す。送らなければ変えない。クラスの所有者と共同管理者が変えられる。`GET /classroom-groups` の各要素にも `todayAssignmentId`（無ければ `null`）を含める |
+| `GET` | `/classrooms/{id}/class-assignments` | Session Token | 同じクラスのアクティブな課題の一覧。`{groupId, className, topics, todayAssignmentId, assignments: [{classroomId, name, topic, sortDate, status}]}`。`status` は自分の席番号での状態 `todo` / `inProgress` / `submitted` / `returned`。**参加コード・メンバー・提出の中身は返さない**。パスの課題とセッションの課題が違えば 401、課題が非 active なら 404、クラスに属さない課題は `{groupId: null, assignments: []}` |
+| `POST` | `/classrooms/join` | 不要 | 任意の `classSeatId`（UUID の形の文字列）を受け付ける。参加コードの課題がクラスに属し、形が正しければ、新しく作らずにその値を行に書く（形がちがう・クラスに属さない課題なら無視して新しく作る）。席の取り合いの条件はいまのまま（`classSeatId` で使用中の席を取れるようにはしない）。応答に `classSeatId` を足す |
+| `POST` | `/classrooms/{id}/switch` | Session Token | body `{toClassroomId}`。同じクラスのアクティブな課題へ、**同じ席番号・ニックネーム**で参加し、新しい `sessionToken` と、`POST /classrooms/join` と同じ形の応答を返す（`previousComment` などもふくむ）。移った先の席の行が無い・kick の tombstone・同じ `classSeatId` の行なら参加させる（同じ `classSeatId` の行は使い直し、`lastActiveAt` と token を新しくする）。ほかの生徒が座っている（`classSeatId` が違う・無い）なら 409 `{reason: 'seat-taken', seatNumber}`（GUI は退室依頼の流れへ）。席番号は移る先の座席数（`seatCountFor`）で `join` と同じく確かめ、超えていれば 400。別のクラスの課題・非 active・存在しない課題は 404、パスの課題とセッションの課題が違えば 401。移る前の課題の行・提出は変えない（戻ってきたときに `classSeatId` で使い直す） |
+| `POST` | `/classrooms/{id}/switch/kick-request` | Session Token | body `{toClassroomId, reason?}`。`switch` が 409 のとき、移る先の課題の同じ席番号を空けてもらう依頼を先生に送る（中身は `POST /classrooms/lookup/kick-request` と同じ記録を作り、`{requestId}` を返す）。生徒は移る先の参加コードを知らないので、参加コードの代わりにセッションと `toClassroomId` で課題を決める。承認・却下は下の `switch/kick-request/{requestId}` で見張る（いまの見張りは参加コードの `lookup` を使うので、参加コードを知らない移る先には使えない）。承認されたら `switch` をもう一度呼ぶ。別のクラスの課題・非 active は 404 |
+| `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 移る先への退室依頼の見張り。`{seatFree, requestActive}` を返す（`seatFree` は移る先の同じ席番号に、kick の tombstone を除く行が無い。`requestActive` はその依頼がまだ `ClassroomKickRequests` にある）。いまの `lookup` の `takenSeats` と `activeKickRequestIds` から GUI が読むのと同じ判断を、移る先の課題 1 つの同じ席番号だけについて返す（ほかの席・依頼の一覧は返さない）。`seatFree` なら承認、`requestActive` が false で席が空いていなければ却下か期限切れ。別のクラスの課題・非 active は 404、パスの課題とセッションの課題が違えば 401 |
+| `GET` | `/classroom-groups/{groupId}/presence` | 先生 ID Token | ［いまの様子］のため。クラスのアクティブな課題のメンバーのうち `lastActiveAt` が 1 時間以内のものを席番号ごとにまとめ、いちばん新しいものを返す: `{seats: [{seatNumber, classroomId, lastActiveAt}]}`。**ニックネームは返さない**。クラスの所有者と共同管理者だけ。30 秒ごとに読まれるので、読むのはアクティブな課題のうち**直近に触れた 50 件まで**（`GET /kick-requests/pending` と同じ上限）を、課題ごとに `ClassroomMemberships` をキー Query する（Scan しない・インデックスを足さない） |
+| `POST` | `/classrooms/verify-session` | Session Token | 応答に任意の `todayAssignmentId` を足す（課題が属するクラスの値。読むときに無効なら `null`）。生徒の画面に「今日の課題」のお知らせを出すため。**問い合わせの回数は増やさない**（いまの verify-session の時に届く） |
+
+- `status` の決め方（席番号は匿名なので、ほかの課題の同じ席番号の記録を「自分の」として読む。前回の提出物から続ける・前回コメント再掲と同じ範囲の前提。下の「プライバシーの前提」）:
+  1. その課題の同じ席番号の提出（`uploading` を除く。確定した提出だけ）があり、返却されている → `returned`
+  2. 提出がある → `submitted`
+  3. 同じ `classSeatId` の参加の行がある（kick の tombstone を除く） → `inProgress`
+  4. どれも無い → `todo`
+- 列挙はほかのクラス単位の処理と同じく `groupId` 起点で、`queryAll` で最後のページまで辿る。
+- 移ったあとも、移る前の課題の行の `lastActiveAt` は残るので、その課題のメンバータブ・状況のパネルでは最長 1 時間「着席中」のままになる（着席の判定は目安で正確さは求めない前提のまま。行は変えない）。いまどの課題にいるかは［いまの様子］（上の `presence`。席ごとにいちばん新しい課題）で見る。
+- `switch` の席の取り合いは、`join` と同じ条件付き書きこみ（`attribute_not_exists(memberId) OR kicked = :true OR classSeatId = :csid`）で行う。
+- 課題ごとの座席数・kick・退室依頼・提出のデータの形は変えない。退室依頼の記録（`ClassroomKickRequests`）の形も変えない。移る先への依頼は上の `switch/kick-request` で作る（参加コードを生徒に渡さないため）。
 
 ### AI 評価支援（evaluate）
 
