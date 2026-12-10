@@ -144,3 +144,34 @@ test('テンプレートの verdictFromAspects は normalizeReleaseReviewBody �
         assert.equal(n.ok, true);
     }
 });
+
+test('テンプレートの aspectsComplete: 3 つ全部に答えるまでは畳まない（先に NG を押しても残りを判定できる）', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const vm = require('node:vm');
+    const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'release-check', 'template.html'), 'utf8');
+    const lines = tpl.split('\n');
+    const start = lines.findIndex((l) => l.startsWith('function aspectsComplete('));
+    assert.ok(start >= 0, 'テンプレートに aspectsComplete がある');
+    const end = lines.findIndex((l, i) => i > start && l === '}');
+    const ctx = { DATA: { aspects: rc.PERSONA_ASPECTS } };
+    vm.runInNewContext(`${lines.slice(start, end + 1).join('\n')}\nthis.f = aspectsComplete;`, ctx);
+    assert.equal(ctx.f({ function: 'ng' }), false, 'NG を 1 つ押しただけでは畳まない');
+    assert.equal(ctx.f({ function: 'ng', safety: 'na', usability: 'ok' }), true);
+    assert.ok(/aspectsComplete\(next\)\) open\.delete\(p\.id\); else open\.add\(p\.id\)/.test(tpl), 'setAspect が aspectsComplete で畳むかを決める');
+});
+
+test('PERSONA_QUESTIONS は docs/personas/README.md の「3 つの観点」の表と同じ文（出典の [n] を除く）', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const md = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'personas', 'README.md'), 'utf8');
+    const sec = md.split(/^## 3 つの観点\s*$/m)[1].split(/^## /m)[0];
+    const rows = sec.split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(観点|---)/.test(l));
+    const strip = (s) => s.replace(/\s*\[\d+\]/g, '').trim();
+    const fromDocs = [];
+    for (const row of rows) {
+        const [label, teacher, student] = row.split('|').slice(1, 4).map(strip);
+        fromDocs.push([label, 'teacher', teacher], [label, 'student', student]);
+    }
+    assert.deepEqual(rc.PERSONA_QUESTIONS.map((q) => [q.label, q.who, q.text]), fromDocs);
+});

@@ -304,6 +304,7 @@ function renderPoint(p) {
   }
   if (dl.childNodes.length) c.append(dl);
   if (p.rest) c.append(el('div', 'rest', p.rest));
+  renderQuestions(p, c);
   if (personaRound()) return renderPersonaPoint(p, a, c);
   const set = (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { verdict: a.verdict === v ? null : v }); open.delete(p.id); scheduleSave(); render(); };
   const seg = el('div', 'seg');
@@ -320,22 +321,28 @@ function verdictFromAspects(as) {
   if (vals.includes('ng')) return 'ng';
   return vals.every(Boolean) ? 'ok' : null;
 }
-function renderPersonaPoint(p, a, c) {
+// 3 つの観点の全部に答えたか。答えきるまでは、先に NG を押してもカードを畳まない（残りの観点とメモを続けて書ける）
+function aspectsComplete(as) {
+  return DATA.aspects.every((x) => Boolean(as[x.key]));
+}
+// ペルソナの問い。1 回目のページに問いの行があっても消えないよう、どの round でも出す（判定は 2 回目からだけ）
+function renderQuestions(p, c) {
   const qs = Array.isArray(p.questions) ? p.questions : [];
-  if (qs.length) {
-    c.append(el('p', 'small muted', 'ペルソナの問い（docs/personas の 3 つの観点から）'));
-    const ul = el('ul', 'qs');
-    for (const q of qs) {
-      const li = el('li'); li.append(el('span', 'who', (q.who === 'teacher' ? '先生' : '生徒') + '・' + (q.label || '')), document.createTextNode(' ' + (q.text || '')));
-      ul.append(li);
-    }
-    c.append(ul);
+  if (!qs.length) return;
+  c.append(el('p', 'small muted', 'ペルソナの問い（docs/personas の 3 つの観点から）'));
+  const ul = el('ul', 'qs');
+  for (const q of qs) {
+    const li = el('li'); li.append(el('span', 'who', (q.who === 'teacher' ? '先生' : '生徒') + '・' + (q.label || '')), document.createTextNode(' ' + (q.text || '')));
+    ul.append(li);
   }
+  c.append(ul);
+}
+function renderPersonaPoint(p, a, c) {
   const as = a.aspects || {};
   const setAspect = (k, v) => {
     const next = Object.assign({}, as); if (next[k] === v) delete next[k]; else next[k] = v;
     ans.results[p.id] = Object.assign({}, ans.results[p.id], { aspects: next, verdict: verdictFromAspects(next) });
-    if (ans.results[p.id].verdict) open.delete(p.id);
+    if (aspectsComplete(next)) open.delete(p.id); else open.add(p.id);
     scheduleSave(); render();
   };
   for (const x of DATA.aspects) {
