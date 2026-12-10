@@ -8,6 +8,7 @@ import {
     isPointInRect,
     isRubyLineQuestion,
     partQuizAnswerSprite,
+    partQuizPanelPlace,
     partQuizRevealRect,
     partQuizTarget,
     validatePartQuiz,
@@ -158,6 +159,39 @@ describe('part quiz', () => {
             expect(partQuizAnswerSprite(vm, null)).toBeNull();
             expect(partQuizAnswerSprite(null, { sprites: ['Mouse1'] })).toBeNull();
             expect(partQuizAnswerSprite({ id: 'vm' }, { sprites: ['Mouse1'] })).toBeNull();
+        });
+    });
+
+    // 何行目でしょう？の問いの札は、エディタの行を覆わないように右の列（スプライトの一覧）の下に置く（#3352）
+    describe('partQuizPanelPlace (#3352)', () => {
+        const editor = { left: 0, top: 100, right: 900, bottom: 600 };
+        const side = { left: 920, top: 380, right: 1290, bottom: 600 };
+
+        test('puts the panel at the bottom of the side column, as wide as the column at most', () => {
+            expect(partQuizPanelPlace({ side, fallback: editor, viewportHeight: 600 })).toEqual({
+                left: 1105,
+                bottom: 16,
+                maxWidth: 354,
+            });
+        });
+
+        test('puts it at the bottom of the fallback (the editor) without the side column', () => {
+            expect(partQuizPanelPlace({ side: null, fallback: editor, viewportHeight: 600 })).toEqual({
+                left: 450,
+                bottom: 16,
+            });
+        });
+
+        test('does not use a side column that is too narrow for the panel', () => {
+            const narrow = { left: 1150, top: 380, right: 1290, bottom: 600 };
+            expect(partQuizPanelPlace({ side: narrow, fallback: editor, viewportHeight: 600 })).toEqual({
+                left: 450,
+                bottom: 16,
+            });
+        });
+
+        test('is null without any place (the CSS puts it at the bottom of the screen)', () => {
+            expect(partQuizPanelPlace({ side: null, fallback: null, viewportHeight: 600 })).toBeNull();
         });
     });
 });
