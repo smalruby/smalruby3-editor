@@ -21,6 +21,9 @@
 //             いたセンサーの値も見る（「暗いときに LED をオンにした」。配列なら、どれか 1 つに合えばよい）。
 //             実機でも練習用の基板でも同じ記録（#2193）
 //   sensorRead  拡張機能（Studuino）がセンサーの値を読んだ（どのセンサーか・いくつだったか）
+//   koshien   甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・
+//             減点アイテムを取っていないか（snapshot.koshien。見張りを始めてから届いた状態だけ）。手で 1 つずつ押して動かしても、
+//             プログラムで動かしても同じに判定する
 //   anyOf     `options`（goal の配列）のどれか 1 つを満たした（作り方が何通りもあるとき。例: 「ずっと」＋「もし」でも、
 //             傾いたときのハットでもよい・#2852）
 //
@@ -41,8 +44,14 @@ export const CONDITION_TYPES = Object.freeze([
     'readinessCheck',
     'boardCommand',
     'sensorRead',
+    'koshien',
     'anyOf',
 ]);
+
+/** `koshien` の `items` の記号（練習ゲームのマップの記号。a〜e が加点、A〜D が減点のアイテム）。 */
+export const KOSHIEN_GOOD_ITEMS = Object.freeze(['a', 'b', 'c', 'd', 'e']);
+export const KOSHIEN_PENALTY_ITEMS = Object.freeze(['A', 'B', 'C', 'D']);
+const KOSHIEN_ITEMS = [...KOSHIEN_GOOD_ITEMS, ...KOSHIEN_PENALTY_ITEMS];
 
 /** `boardCommand` の `kind`（scratch-vm の scratch3_smalrubot_s1/command-log.js の記録の種類）。 */
 export const BOARD_COMMAND_KINDS = Object.freeze(['led', 'motor', 'servo', 'servoCalibration']);
@@ -637,6 +646,35 @@ const evaluateBoardCommand = (condition, facts) =>
 const evaluateSensorRead = (condition, facts) =>
     ((facts && facts.sensorReads) || []).some((read) => sensorMatches(condition, read.port, read));
 
+// 甲子園の練習ゲーム。判定の正は練習ゲームの状態（ブロックの並びは見ない）。状態がまだ無ければ合わない
+const itemCountOf = (items, mark) => Number((items || {})[mark]) || 0;
+
+const evaluateKoshien = (condition, snapshot) => {
+    const player = snapshot.koshien;
+    if (!player) return false;
+    const completed = player.status === 'completed';
+    if (!isUnset(condition.goal) && completed !== condition.goal) return false;
+    if (!isUnset(condition.finished) && (player.status !== 'playing') !== condition.finished) return false;
+    if (!isUnset(condition.goalTurn) && !(completed && matchValue(condition.goalTurn, player.goalTurn))) return false;
+    if (!isUnset(condition.score) && !matchValue(condition.score, player.score)) return false;
+    if (
+        !isUnset(condition.items) &&
+        !Object.entries(condition.items).every(([mark, matcher]) =>
+            matchValue(matcher, itemCountOf(player.items, mark)),
+        )
+    ) {
+        return false;
+    }
+    if (!isUnset(condition.itemCount)) {
+        const count = KOSHIEN_GOOD_ITEMS.reduce((sum, mark) => sum + itemCountOf(player.items, mark), 0);
+        if (!matchValue(condition.itemCount, count)) return false;
+    }
+    if (condition.noPenaltyItems && KOSHIEN_PENALTY_ITEMS.some((mark) => itemCountOf(player.items, mark) > 0)) {
+        return false;
+    }
+    return true;
+};
+
 const uiOf = (snapshot) => snapshot.ui || {};
 
 const evaluateTab = (condition, snapshot) => uiOf(snapshot).activeTab === condition.tab;
@@ -682,6 +720,8 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateBoardCommand(condition, facts);
         case 'sensorRead':
             return evaluateSensorRead(condition, facts);
+        case 'koshien':
+            return evaluateKoshien(condition, snapshot);
         case 'anyOf':
             return condition.options.some((option) => evaluateGoal(option, facts, snapshot).satisfied);
         default:
@@ -759,6 +799,36 @@ const validateSensorSpec = (spec, at) => {
         errors.push(`${at}: sensor must be a sensor name or an array of names`);
     }
     if (!isMatcher(spec.value)) errors.push(`${at}: value must be a matcher`);
+    return errors;
+};
+
+const validateKoshien = (condition, at) => {
+    const errors = [];
+    ['goal', 'finished', 'noPenaltyItems'].forEach((name) => {
+        if (!isUnset(condition[name]) && typeof condition[name] !== 'boolean') {
+            errors.push(`${at}: koshien.${name} must be true or false`);
+        }
+    });
+    ['goalTurn', 'score', 'itemCount'].forEach((name) => {
+        if (!isMatcher(condition[name])) errors.push(`${at}: koshien.${name} must be a matcher`);
+    });
+    if (!isUnset(condition.items)) {
+        if (typeof condition.items !== 'object' || Array.isArray(condition.items)) {
+            errors.push(`${at}: koshien.items must be an object of item marks to matchers`);
+        } else {
+            Object.entries(condition.items).forEach(([mark, matcher]) => {
+                if (!KOSHIEN_ITEMS.includes(mark)) {
+                    errors.push(`${at}: koshien.items.${mark}: item must be one of ${KOSHIEN_ITEMS.join(', ')}`);
+                } else if (!isMatcher(matcher)) {
+                    errors.push(`${at}: koshien.items.${mark}: invalid matcher`);
+                }
+            });
+        }
+    }
+    // noPenaltyItems だけでは、ゲームを始めたとたんに満たしてしまう
+    if (['goal', 'goalTurn', 'score', 'items', 'itemCount', 'finished'].every((name) => isUnset(condition[name]))) {
+        errors.push(`${at}: koshien needs goal, goalTurn, score, items, itemCount or finished`);
+    }
     return errors;
 };
 
@@ -953,6 +1023,9 @@ const validateConditions = (goal, path) => {
             }
             case 'sensorRead':
                 errors.push(...validateSensorSpec(condition, at));
+                break;
+            case 'koshien':
+                errors.push(...validateKoshien(condition, at));
                 break;
             case 'anyOf':
                 if (!Array.isArray(condition.options) || condition.options.length === 0) {

@@ -6,6 +6,8 @@
 //   - 答え:           runtime の 'ANSWER' イベント（「聞いて待つ」に入力したとき）
 //   - 基板の命令・センサーの読み: Studuino の拡張機能の 'STUDUINO_COMMAND_LOG' イベント（実機でも練習用の基板でも
 //                     同じ記録）。'STUDUINO_COMMAND_LOG_CLEAR'（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す
+//   - 練習ゲーム:     甲子園の拡張機能の 'KOSHIEN_MOCK_STATE' イベント（練習ゲームの状態）。見張りを始めてから届いた
+//                     状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
 //                     （いまのタブ・クイズの答え。attachGoalMonitor の getUi・#2134）
 // 判定は、何か記録があったあとの次の step（runtime の 'BEFORE_STEP'）で 1 回だけ行う。
@@ -24,6 +26,29 @@ import { hookOpcodeExecution, resetExecuteCaches } from './vm-execution-hook';
 // scratch-vm の scratch3_smalrubot_s1/command-log.js のイベント名（#2193）
 export const STUDUINO_COMMAND_LOG_EVENT = 'STUDUINO_COMMAND_LOG';
 export const STUDUINO_COMMAND_LOG_CLEAR_EVENT = 'STUDUINO_COMMAND_LOG_CLEAR';
+
+// scratch-vm の extensions/koshien/index.js のイベント名（練習ゲームの状態が変わるたびに出る）
+export const KOSHIEN_MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
+
+/**
+ * 練習ゲームの状態（`runtime.koshienMockState` と同じ形）から、自分のプレイヤーの分を取り出す。
+ * @param {?object} state - 練習ゲームの状態。
+ * @returns {?object} `{status, score, goalTurn, items, turn, over}`。ゲームがまだ無ければ null。
+ */
+export const readKoshienPlayer = (state) => {
+    const game = state && state.game;
+    if (!game || !Array.isArray(game.pawns)) return null;
+    const pawn = game.pawns.find((one) => one && one.isUser);
+    if (!pawn) return null;
+    return {
+        status: pawn.status,
+        score: pawn.score,
+        goalTurn: typeof pawn.goalTurn === 'number' ? pawn.goalTurn : null,
+        items: { ...(pawn.items || {}) },
+        turn: game.turn,
+        over: Boolean(game.over),
+    };
+};
 
 const originalTargets = (runtime) => (runtime.targets || []).filter((target) => target.isOriginal !== false);
 
@@ -71,9 +96,10 @@ const variablesOf = (target) => Object.values(target.variables || {});
  * @param {object} baselineCostumes - 見張りを始めたときの takeCostumeCounts。
  * @param {object} [baselinePositions] - 見張りを始めたときの takePositions。
  * @param {object} [ui] - エディタの画面の状態（`{activeTab, partQuizSolved, readinessAnswered}`）。
+ * @param {?object} [koshienState] - 見張りを始めてから届いた、いちばん新しい練習ゲームの状態（無ければ null）。
  * @returns {object} snapshot。
  */
-export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = {}) => {
+export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = {}, koshienState = null) => {
     const runtime = vm.runtime;
     const targets = originalTargets(runtime);
     const variables = [];
@@ -95,6 +121,7 @@ export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = 
         positions: takePositions(runtime),
         baselinePositions,
         ui,
+        koshien: readKoshienPlayer(koshienState),
         variables,
         isExtensionLoaded: (id) =>
             Boolean(extensionManager && typeof extensionManager.isExtensionLoaded === 'function') &&
@@ -233,6 +260,8 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     // 最後にブロックを動かした run。「言う」「聞いて待つ」は、見張りが呼ばれたすぐあとに同じブロックの中で
     // 'SAY' を出すので、言ったスクリプトはこの run（said の trigger 用）
     let lastRun = null;
+    // 見張りを始めてから届いた、いちばん新しい練習ゲームの状態
+    let koshienState = null;
 
     const runFor = (thread) => {
         let run = runs.get(thread);
@@ -288,6 +317,11 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         clearBoardSensors(facts);
     };
 
+    const onKoshienState = (state) => {
+        koshienState = state || null;
+        dirty = true;
+    };
+
     const unhook = hookOpcodeExecution(runtime, onExecute);
     resetExecuteCaches(runtime);
 
@@ -297,6 +331,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         ['ANSWER', onAnswer],
         [STUDUINO_COMMAND_LOG_EVENT, onBoardEntry],
         [STUDUINO_COMMAND_LOG_CLEAR_EVENT, onBoardClear],
+        [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
         ['PROJECT_CHANGED', markDirty],
         ['EXTENSION_ADDED', markDirty],
         ['targetWasCreated', markDirty],
@@ -315,7 +350,11 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         if (detached || !dirty) return;
         dirty = false;
         const ui = getUi ? getUi() || {} : {};
-        if (!evaluateGoal(goal, facts, takeSnapshot(vm, baselineCostumes, baselinePositions, ui)).satisfied) return;
+        if (
+            !evaluateGoal(goal, facts, takeSnapshot(vm, baselineCostumes, baselinePositions, ui, koshienState))
+                .satisfied
+        )
+            return;
         detach();
         onSatisfied();
     };

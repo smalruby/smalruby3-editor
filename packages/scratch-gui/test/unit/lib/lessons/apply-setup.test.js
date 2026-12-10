@@ -219,4 +219,42 @@ describe('applySetup', () => {
         const dispatch = makeDispatch();
         await expect(applySetup({ extensions: ['pen'] }, dispatch, undefined)).resolves.toBeUndefined();
     });
+
+    describe('koshien（練習設定）', () => {
+        const KOSHIEN_KEY = 'smalruby:koshienMockConfig';
+        const saved = () => JSON.parse(window.localStorage.getItem(KOSHIEN_KEY));
+
+        test('練習設定を保存し、甲子園の拡張機能を読み込む', async () => {
+            const vm = makeVM();
+            await applySetup(
+                { koshien: { mapId: 'maze', side: 2, rival: 'stop', turnInterval: 0 } },
+                makeDispatch(),
+                vm,
+            );
+            expect(saved()).toEqual({ mapId: 'maze', side: 2, rival: 'stop', turnInterval: 0 });
+            expect(vm.extensionManager.loadExtensionURL).toHaveBeenCalledWith('koshien');
+        });
+
+        test('書いていない項目は、いまの設定のまま', async () => {
+            window.localStorage.setItem(
+                KOSHIEN_KEY,
+                JSON.stringify({ mapId: 'canal', side: 2, rival: 'item', turnInterval: 1 }),
+            );
+            await applySetup({ koshien: { mapId: 'meadow' } }, makeDispatch(), makeVM());
+            expect(saved()).toEqual({ mapId: 'meadow', side: 2, rival: 'item', turnInterval: 1 });
+        });
+
+        test('extensions に koshien があっても、2 回は読み込まない', async () => {
+            const vm = makeVM();
+            await applySetup({ extensions: ['koshien'], koshien: { mapId: 'vault' } }, makeDispatch(), vm);
+            expect(vm.extensionManager.loadExtensionURL).toHaveBeenCalledTimes(1);
+        });
+
+        test('koshien が無ければ練習設定を変えない', async () => {
+            const vm = makeVM();
+            await applySetup({ extensions: ['pen'] }, makeDispatch(), vm);
+            expect(window.localStorage.getItem(KOSHIEN_KEY)).toBeNull();
+            expect(vm.extensionManager.loadExtensionURL).not.toHaveBeenCalledWith('koshien');
+        });
+    });
 });

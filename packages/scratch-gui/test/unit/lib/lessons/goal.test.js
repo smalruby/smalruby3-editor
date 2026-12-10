@@ -809,7 +809,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, anyOf',
+            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, koshien, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
@@ -1459,5 +1459,105 @@ describe('anyOf and a trigger with hat fields or a list of triggers (#2852)', ()
         expect(
             validateGoal([{ type: 'said', text: 'a', trigger: [{ hat: 'h', fields: { DIRECTION: 'LEFT' } }] }]),
         ).toEqual([]);
+    });
+});
+
+describe('koshien（練習ゲームの状態）', () => {
+    const koshien = (overrides = {}) =>
+        snapshot({
+            koshien: {
+                status: 'playing',
+                score: 0,
+                goalTurn: null,
+                items: {},
+                turn: 1,
+                over: false,
+                ...overrides,
+            },
+        });
+
+    test('goal: true は、自分のプレイヤーがゴールしたら満たす', () => {
+        const goal = [{ type: 'koshien', goal: true }];
+        expect(satisfied(goal, createFacts(), snapshot())).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien())).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'timeup' }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 12 }))).toBe(true);
+    });
+
+    test('goalTurn は、ゴールしたターンを見る（ゴールしていなければ合わない）', () => {
+        const goal = [{ type: 'koshien', goalTurn: { lte: 20 } }];
+        expect(satisfied(goal, createFacts(), koshien({ turn: 5 }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 21 }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 20 }))).toBe(true);
+    });
+
+    test('score は、いまのスコアを見る', () => {
+        const goal = [{ type: 'koshien', score: { gte: 30 } }];
+        expect(satisfied(goal, createFacts(), koshien({ score: 29 }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ score: 30 }))).toBe(true);
+    });
+
+    test('items は、記号ごとに取った数を見る（取っていない記号は 0）', () => {
+        const goal = [{ type: 'koshien', items: { a: { gte: 1 }, e: 1 } }];
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 2 } }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 2, e: 1 } }))).toBe(true);
+        expect(satisfied([{ type: 'koshien', items: { D: 0 } }], createFacts(), koshien())).toBe(true);
+    });
+
+    test('itemCount は、加点アイテム（a〜e）の数の合計を見る', () => {
+        const goal = [{ type: 'koshien', itemCount: { gte: 3 } }];
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 1, b: 1, A: 5 } }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 1, b: 1, c: 1 } }))).toBe(true);
+    });
+
+    test('noPenaltyItems は、減点アイテム（A〜D）を 1 つも取っていない', () => {
+        const goal = [{ type: 'koshien', goal: true, noPenaltyItems: true }];
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 9, items: { a: 1 } }))).toBe(
+            true,
+        );
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 9, items: { B: 1 } }))).toBe(
+            false,
+        );
+    });
+
+    test('finished は、自分のプレイヤーのゲームが終わった（ゴールか 50 ターン）', () => {
+        const goal = [{ type: 'koshien', finished: true, score: { gte: 0 } }];
+        expect(satisfied(goal, createFacts(), koshien())).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'timeup', score: 10 }))).toBe(true);
+    });
+
+    test('validateGoal は koshien の形を確かめる', () => {
+        expect(
+            validateGoal([
+                {
+                    type: 'koshien',
+                    goal: true,
+                    goalTurn: { lte: 30 },
+                    score: { gte: 50 },
+                    items: { a: 1, D: 0 },
+                    itemCount: { gte: 2 },
+                    noPenaltyItems: true,
+                    finished: true,
+                },
+            ]),
+        ).toEqual([]);
+        expect(validateGoal([{ type: 'koshien' }])).toEqual([
+            'goal[0]: koshien needs goal, goalTurn, score, items, itemCount or finished',
+        ]);
+        expect(validateGoal([{ type: 'koshien', noPenaltyItems: true }])).toEqual([
+            'goal[0]: koshien needs goal, goalTurn, score, items, itemCount or finished',
+        ]);
+        expect(validateGoal([{ type: 'koshien', goal: 'yes' }])).toEqual([
+            'goal[0]: koshien.goal must be true or false',
+        ]);
+        expect(validateGoal([{ type: 'koshien', score: { between: 1 } }])).toEqual([
+            'goal[0]: koshien.score must be a matcher',
+        ]);
+        expect(validateGoal([{ type: 'koshien', items: { z: 1 } }])).toEqual([
+            'goal[0]: koshien.items.z: item must be one of a, b, c, d, e, A, B, C, D',
+        ]);
+        expect(validateGoal([{ type: 'koshien', items: [] }])).toEqual([
+            'goal[0]: koshien.items must be an object of item marks to matchers',
+        ]);
     });
 });
