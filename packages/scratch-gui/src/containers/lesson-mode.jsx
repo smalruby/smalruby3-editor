@@ -33,6 +33,7 @@ import {
 } from '../lib/lessons/lesson-role';
 import { openAssignmentLessonsLibrary } from '../lib/lessons/open-lessons-library';
 import { challengeOpenContext, readinessOffer, reviewReturnTarget } from '../lib/lessons/readiness';
+import { startNeedsReplaceConfirm } from '../lib/lessons/replace-confirm';
 import { challengeForRole } from '../lib/lessons/role-swap';
 import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
@@ -135,6 +136,11 @@ const LessonMode = ({
     //    作品ができる前に別のチャレンジに変わっても二度は頼まない（できた作品で
     //    そのチャレンジを開く）。ref は pendingChallengeId が無くなるときに消す
     const startedForRef = useRef(null);
+    // 最後にチャレンジを開いたときのステージの target（#3350）。いまのステージがこれと同じなら、いまの作品は
+    // レッスンのチャレンジのために作った作品なので、次のチャレンジへ移るときに置きかえの確認を出さない。
+    // 「レッスンをおえる」で消す（そのあとはレッスンの外の作品として扱う）
+    const lessonStageRef = useRef(null);
+    const openedChallengeId = current ? current.challenge.id : null;
     useEffect(() => {
         if (pendingChallengeId === null) {
             startedForRef.current = null;
@@ -150,8 +156,14 @@ const LessonMode = ({
             return;
         }
         startedForRef.current = pendingChallengeId;
+        const needsConfirm = startNeedsReplaceConfirm({
+            projectChanged,
+            lessonStage: lessonStageRef.current,
+            stage: vm && vm.runtime && vm.runtime.getTargetForStage ? vm.runtime.getTargetForStage() : null,
+            restartsCurrent: openedChallengeId === pendingChallengeId,
+        });
         // eslint-disable-next-line no-alert
-        if (projectChanged && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
+        if (needsConfirm && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
             onCancelStart();
             return;
         }
@@ -166,7 +178,9 @@ const LessonMode = ({
         projectChanged,
         intl,
         dnclMode,
+        openedChallengeId,
         studuinoMode,
+        vm,
         onCancelStart,
         onExitDnclMode,
         onOpenStuduinoLessonGuard,
@@ -244,7 +258,10 @@ const LessonMode = ({
             })
             .then(() => {
                 // 途中で取り消された・別のチャレンジに変わったときは開かない
-                if (pendingRef.current === challengeId) onOpenChallenge(challengeId, roleInfo);
+                if (pendingRef.current !== challengeId) return;
+                // この作品はレッスンの作品（次のチャレンジへ移るときに置きかえの確認を出さない・#3350）
+                lessonStageRef.current = stageOf();
+                onOpenChallenge(challengeId, roleInfo);
             });
     }, [isAnyCreatingNewState, isShowingWithoutId, pendingChallengeId, dispatch, onOpenChallenge, vm]);
 
@@ -424,6 +441,8 @@ const LessonMode = ({
 
     const handleEnd = useCallback(() => {
         sendLessonEvent(LESSON_EVENTS.LESSON_END, current, { fromAssignment, teacherLoggedIn });
+        // レッスンをおえたあとの作品は、レッスンの外の作品として扱う（チャレンジを始めるときに確認する・#3350）
+        lessonStageRef.current = null;
         onEndLesson();
     }, [current, fromAssignment, onEndLesson, teacherLoggedIn]);
 
