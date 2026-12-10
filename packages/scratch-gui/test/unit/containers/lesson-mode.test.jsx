@@ -636,6 +636,12 @@ describe('LessonMode container', () => {
             expect(window.confirm).not.toHaveBeenCalled();
         });
 
+        test('asks when choosing the same challenge again after "try another challenge" closed the lesson', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
         test('asks when another project replaced the one of the lesson', async () => {
             const { rerender, opened, vm } = await openFirst();
             vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });

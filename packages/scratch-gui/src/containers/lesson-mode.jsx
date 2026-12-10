@@ -136,10 +136,11 @@ const LessonMode = ({
     //    作品ができる前に別のチャレンジに変わっても二度は頼まない（できた作品で
     //    そのチャレンジを開く）。ref は pendingChallengeId が無くなるときに消す
     const startedForRef = useRef(null);
-    // 最後にチャレンジを開いたときのステージの target（#3350）。いまのステージがこれと同じなら、いまの作品は
-    // レッスンのチャレンジのために作った作品なので、次のチャレンジへ移るときに置きかえの確認を出さない。
-    // 「レッスンをおえる」で消す（そのあとはレッスンの外の作品として扱う）
-    const lessonStageRef = useRef(null);
+    // 最後にチャレンジを開いたときのステージの target とチャレンジ（#3350）。いまのステージがこれと同じなら、いまの
+    // 作品はレッスンのチャレンジのために作った作品なので、次のチャレンジへ移るときに置きかえの確認を出さない。
+    // チャレンジは、「ほかのチャレンジへ」などでレッスンを閉じたあとに同じチャレンジを選びなおしたとき、始めなおしとして
+    // 確認するのに使う（取り組み中のプログラムが消えるため）。「レッスンをおえる」で消す（そのあとはレッスンの外の作品として扱う）
+    const lessonProjectRef = useRef(null);
     const openedChallengeId = current ? current.challenge.id : null;
     useEffect(() => {
         if (pendingChallengeId === null) {
@@ -156,11 +157,14 @@ const LessonMode = ({
             return;
         }
         startedForRef.current = pendingChallengeId;
+        const lessonProject = lessonProjectRef.current;
         const needsConfirm = startNeedsReplaceConfirm({
             projectChanged,
-            lessonStage: lessonStageRef.current,
+            lessonStage: lessonProject ? lessonProject.stage : null,
             stage: vm && vm.runtime && vm.runtime.getTargetForStage ? vm.runtime.getTargetForStage() : null,
-            restartsCurrent: openedChallengeId === pendingChallengeId,
+            restartsCurrent:
+                openedChallengeId === pendingChallengeId ||
+                Boolean(lessonProject && lessonProject.challengeId === pendingChallengeId),
         });
         // eslint-disable-next-line no-alert
         if (needsConfirm && !window.confirm(intl.formatMessage(sharedMessages.replaceProjectWarning))) {
@@ -259,8 +263,10 @@ const LessonMode = ({
             .then(() => {
                 // 途中で取り消された・別のチャレンジに変わったときは開かない
                 if (pendingRef.current !== challengeId) return;
-                // この作品はレッスンの作品（次のチャレンジへ移るときに置きかえの確認を出さない・#3350）
-                lessonStageRef.current = stageOf();
+                // この作品はレッスンの作品（次のチャレンジへ移るときに置きかえの確認を出さない・#3350）。準備のあいだに
+                // ほかの作品に差しかわったときは、その作品をレッスンの作品として覚えない
+                const stage = stageOf();
+                lessonProjectRef.current = stage === startStage ? { stage, challengeId } : null;
                 onOpenChallenge(challengeId, roleInfo);
             });
     }, [isAnyCreatingNewState, isShowingWithoutId, pendingChallengeId, dispatch, onOpenChallenge, vm]);
@@ -442,7 +448,7 @@ const LessonMode = ({
     const handleEnd = useCallback(() => {
         sendLessonEvent(LESSON_EVENTS.LESSON_END, current, { fromAssignment, teacherLoggedIn });
         // レッスンをおえたあとの作品は、レッスンの外の作品として扱う（チャレンジを始めるときに確認する・#3350）
-        lessonStageRef.current = null;
+        lessonProjectRef.current = null;
         onEndLesson();
     }, [current, fromAssignment, onEndLesson, teacherLoggedIn]);
 
