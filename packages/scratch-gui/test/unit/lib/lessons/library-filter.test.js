@@ -86,9 +86,12 @@ describe('filterCourseStatuses', () => {
 
 describe('libraryLanguages', () => {
     test('shows only languages that have a course, in the fixed order', () => {
-        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS]);
+        // Ruby のコース「きょうからプログラマー（Ruby）」（#3045）があるので、ブロックと Ruby
+        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+        const blocksOnly = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
+        expect(libraryLanguages(blocksOnly)).toEqual([LANGUAGES.BLOCKS]);
         const ruby = makeCourse('r', [], LANGUAGES.RUBY);
-        expect(libraryLanguages([ruby, ...COURSES])).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+        expect(libraryLanguages([ruby, ...blocksOnly])).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
     });
 });
 
@@ -197,7 +200,9 @@ describe('groupStatusesByCategory (#2792)', () => {
     });
 
     test('the real courses: きほん, 音と図形, アプリ・ゲーム, ハードウェア, from the lower grades (#3286)', () => {
-        const statuses = filterCourseStatuses(sortCoursesByCategory(COURSES), emptyProgress(), '', nameOf);
+        // レッスン表は言語のボタンで選んだ言語のコースだけを並べる（ここはブロックのコース）
+        const blocks = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
+        const statuses = filterCourseStatuses(sortCoursesByCategory(blocks), emptyProgress(), '', nameOf);
         expect(ids(groupStatusesByCategory(statuses))).toEqual([
             { category: 'basics', courses: ['kyou-kara-programmer'] },
             { category: 'sound-and-shapes', courses: ['rizumu-wo-tsukurou', 'seitakakkei-wo-kakou'] },

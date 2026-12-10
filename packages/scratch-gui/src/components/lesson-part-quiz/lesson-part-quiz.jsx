@@ -4,12 +4,21 @@
 // 押せる。まちがえたら「ちがうよ。もう一度」と出し、正しい場所を数秒光らせる。全部答えたら受け皿を外す。
 // 判定（クリックした点が部分の中か）は lib/lessons/part-quiz.js、正しく答えた数は Redux（lesson-mode の
 // partQuizSolved）に持ち、goal の `partQuiz` が「できた」を決める。document.body への portal で出す。
+// Ruby のコースの「読む」段（#3046）では、同じ形で「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
+// クリックして答える（行の当たり判定は hint-targets.js の findRubyLineAtPoint）。受け皿がホイールを受けるので、その分を
+// エディタのスクロールに渡す（下のほうの行・問いの札に隠れた行も見られるように）。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
-import { HINT_TARGETS, findHintTargetRect } from '../../lib/lessons/hint-targets';
-import { PART_QUIZ_REVEAL_MS, isPartQuizAnswer, partQuizTarget } from '../../lib/lessons/part-quiz';
+import { HINT_TARGETS, findHintTargetRect, scrollRubyEditorBy } from '../../lib/lessons/hint-targets';
+import {
+    PART_QUIZ_REVEAL_MS,
+    isPartQuizAnswer,
+    isRubyLineQuestion,
+    partQuizPanelPlace,
+    partQuizRevealRect,
+} from '../../lib/lessons/part-quiz';
 import styles from './lesson-part-quiz.css';
 
 const messages = defineMessages({
@@ -32,6 +41,16 @@ const messages = defineMessages({
         id: 'gui.lessonPartQuiz.wrong',
         description: 'Shown when the student clicked another part (the right part glows)',
         defaultMessage: 'Not there. Look at the glowing part and try again.',
+    },
+    lineTitle: {
+        id: 'gui.lessonPartQuiz.lineTitle',
+        description: 'Title of the quiz that asks which line of the Ruby tab a block is in, with the question number',
+        defaultMessage: 'Which line? {number} / {count}',
+    },
+    lineQuestion: {
+        id: 'gui.lessonPartQuiz.lineQuestion',
+        description: 'Question of the quiz: asks to click the line of the Ruby editor that is the named block',
+        defaultMessage: 'Which line is "{name}"? Click the line in the Ruby tab.',
     },
     done: {
         id: 'gui.lessonPartQuiz.done',
@@ -111,13 +130,16 @@ const partNameMessages = defineMessages({
     },
 });
 
-const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
+const LessonPartQuiz = ({ editingAnswerSprite = true, questions, solved, onMiss = null, onSolve }) => {
     const intl = useIntl();
     const [feedback, setFeedback] = useState(null);
     const [reveal, setReveal] = useState(null);
     const revealTimerRef = useRef(null);
+    const panelRef = useRef(null);
     const finished = solved >= questions.length;
     const label = finished ? null : questions[solved];
+    // ルビータブの行を聞く問い（Ruby のコースの「読む」段・#3046）
+    const asksLine = isRubyLineQuestion(label) || (finished && questions.some(isRubyLineQuestion));
 
     useEffect(
         () => () => {
@@ -127,19 +149,27 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
     );
 
     // 問いはコードエリアの下のほう（真ん中）に出す。パレット・タブ・旗・スプライトリストを隠さないため。
-    // コードエリアが見つからないときは CSS の既定（画面の下の真ん中）
+    // 行を聞く問いは、右の列（スプライトの一覧）の下に出す。エディタの下に出すと札が行を覆い、答えの行が見えない
+    // （#3352。クイズのあいだはスプライトの一覧を使わない）。右の列が無い・狭いとき（スマホの画面など）はエディタの
+    // 下のほう。見つからないときは CSS の既定（画面の下の真ん中）
     const [place, setPlace] = useState(null);
     useEffect(() => {
         const update = () => {
-            const rect = findHintTargetRect(HINT_TARGETS.CODE_AREA, document);
             setPlace(
-                rect ? { left: (rect.left + rect.right) / 2, bottom: window.innerHeight - rect.bottom + 16 } : null,
+                partQuizPanelPlace({
+                    side: asksLine ? findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document) : null,
+                    fallback: findHintTargetRect(
+                        asksLine ? HINT_TARGETS.RUBY_EDITOR : HINT_TARGETS.CODE_AREA,
+                        document,
+                    ),
+                    viewportHeight: window.innerHeight,
+                }),
             );
         };
         update();
         window.addEventListener('resize', update);
         return () => window.removeEventListener('resize', update);
-    }, []);
+    }, [asksLine]);
 
     const handlePointerDown = useCallback(
         (event) => {
@@ -147,6 +177,9 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
             event.preventDefault();
             event.stopPropagation();
             if (label === null) return;
+            // ほかのスプライト（ネズミ）のプログラムがルビータブに出ているあいだは、行を答え合わせしない（行の番号が
+            // 同じでも、聞いているプログラムの行ではない・#3316）。lesson-mode が答えのスプライトにもどすまでの間だけ
+            if (isRubyLineQuestion(label) && !editingAnswerSprite) return;
             if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
             setReveal(null);
             if (isPartQuizAnswer(label, { x: event.clientX, y: event.clientY }, document)) {
@@ -156,14 +189,24 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
             }
             setFeedback('wrong');
             if (onMiss) onMiss(solved);
-            const rect = findHintTargetRect(partQuizTarget(label), document);
+            const rect = partQuizRevealRect(
+                label,
+                document,
+                panelRef.current ? panelRef.current.getBoundingClientRect() : null,
+            );
             if (rect) {
                 setReveal(rect);
                 revealTimerRef.current = setTimeout(() => setReveal(null), PART_QUIZ_REVEAL_MS);
             }
         },
-        [label, onMiss, onSolve, solved],
+        [editingAnswerSprite, label, onMiss, onSolve, solved],
     );
+    // 行を聞く問いのあいだは、ホイールでルビータブのエディタをスクロールする（受け皿が上に重なっているため）
+    const handleWheel = useCallback((event) => {
+        // deltaMode: 0 = px、1 = 行、2 = ページ
+        const unit = [1, 16, window.innerHeight][event.deltaMode] || 1;
+        scrollRubyEditorBy(document, event.deltaY * unit);
+    }, []);
     // クリック・右クリックのメニューも下の部品へ届けない
     const swallow = useCallback((event) => {
         event.preventDefault();
@@ -174,13 +217,14 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
     const panel = (
         <div
             className={styles.panel}
+            ref={panelRef}
             data-testid="lesson-part-quiz-panel"
             role="status"
             aria-live="polite"
-            style={place ? { left: place.left, bottom: place.bottom } : null}
+            style={place ? { left: place.left, bottom: place.bottom, maxWidth: place.maxWidth } : null}
         >
             <div className={styles.title} data-testid="lesson-part-quiz-title">
-                {intl.formatMessage(messages.title, {
+                {intl.formatMessage(asksLine ? messages.lineTitle : messages.title, {
                     number: Math.min(solved + 1, questions.length),
                     count: questions.length,
                 })}
@@ -190,8 +234,17 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
                     {intl.formatMessage(messages.done, { count: questions.length })}
                 </div>
             ) : (
-                <div className={styles.question} data-testid="lesson-part-quiz-question" data-part={label}>
-                    {intl.formatMessage(messages.question, { name: intl.formatMessage(partNameMessages[label]) })}
+                <div
+                    className={styles.question}
+                    data-testid="lesson-part-quiz-question"
+                    data-part={isRubyLineQuestion(label) ? null : label}
+                    data-ruby-line={isRubyLineQuestion(label) ? label.rubyLine : null}
+                >
+                    {isRubyLineQuestion(label)
+                        ? intl.formatMessage(messages.lineQuestion, { name: intl.formatMessage(label.name) })
+                        : intl.formatMessage(messages.question, {
+                              name: intl.formatMessage(partNameMessages[label]),
+                          })}
                 </div>
             )}
             {feedback && !finished ? (
@@ -212,6 +265,7 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
                     className={styles.catcher}
                     data-testid="lesson-part-quiz-catcher"
                     onPointerDown={handlePointerDown}
+                    onWheel={asksLine ? handleWheel : null}
                     onMouseDown={swallow}
                     onClick={swallow}
                     onContextMenu={swallow}
@@ -236,8 +290,20 @@ const LessonPartQuiz = ({ questions, solved, onMiss = null, onSolve }) => {
 };
 
 LessonPartQuiz.propTypes = {
-    // 問いの部分の名前（lib/lessons/part-names.js の PART_NAMES の label）。並び順に聞く
-    questions: PropTypes.arrayOf(PropTypes.string).isRequired,
+    // 行を聞く問いが聞いているプログラムのスプライト（lib/lessons/part-quiz.js の partQuizAnswerSprite）を編集中か。
+    // false のあいだは、行を押しても答え合わせしない（#3316）
+    editingAnswerSprite: PropTypes.bool,
+    // 問いの部分の名前（lib/lessons/part-names.js の PART_NAMES の label）か、ルビータブの行を聞く問い
+    // （`{rubyLine, name}`。name は聞くブロックの名前の message descriptor・#3046）。並び順に聞く
+    questions: PropTypes.arrayOf(
+        PropTypes.oneOfType([
+            PropTypes.string,
+            PropTypes.shape({
+                rubyLine: PropTypes.number.isRequired,
+                name: PropTypes.shape({ id: PropTypes.string.isRequired }).isRequired,
+            }),
+        ]),
+    ).isRequired,
     // 正しく答えた数（いまの問いの番号）
     solved: PropTypes.number.isRequired,
     // `index` 番めの問いでまちがえた（1 回もまちがえずに全部答えたかを見る・lesson-progress.js の lessonSkipOffer）

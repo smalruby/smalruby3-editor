@@ -1,5 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (the parse stage, docs/ruby-editor/converter-stages.md) ===
+import { findMissingEnd } from './missing-end-finder';
 import { parentIndexOf } from './node-walk';
+import { isMissingEndError } from './prism-error-translator';
 import { unwrapWithoutScreenRefreshDefs } from './screen-refresh-defs';
 
 /**
@@ -27,7 +29,22 @@ const ParseStage = {
     _parse(prism, code) {
         const parseResult = prism.parse(code);
         if (parseResult.errors.length > 0) {
+            // prism puts a missing `end` on the outermost `do`. Find the opener whose `end` is
+            // missing from the indent, and say it on its line once, in place of prism's errors.
+            const missingEnd = parseResult.errors.some((e) => isMissingEndError(e.message))
+                ? findMissingEnd(code)
+                : null;
+            if (missingEnd) {
+                this._context.errors.push(
+                    this._toErrorAnnotation(
+                        missingEnd.line,
+                        missingEnd.column,
+                        this._prismErrorTranslator.missingEndAt(missingEnd.line, missingEnd.keyword),
+                    ),
+                );
+            }
             parseResult.errors.forEach((e) => {
+                if (missingEnd && isMissingEndError(e.message)) return;
                 const translatedMessage = this._prismErrorTranslator.translate(e.message);
                 // Prism error locations have startOffset (byte-based) but not startLine/startColumn.
                 // Compute line/column from the byte offset using our byte→char mapping.

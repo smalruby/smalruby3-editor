@@ -74,6 +74,9 @@
   "overrides": {
     "autoprefixer": "10.6.2",
     "postcss-import": "17.0.1",
-    "postcss-simple-vars": "7.0.1"
+    "postcss-simple-vars": "7.0.1",
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    }
   }
 }

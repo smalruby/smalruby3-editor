@@ -56,6 +56,15 @@ export const filterCourses = (courses, { audience, category }) =>
     courses.filter((course) => matchesAudience(course, audience) && (!category || course.category === category));
 
 /**
+ * The courses a teacher can give in a class: those with a challenge counted in the course. Lesson 0
+ * (`warmupLessons`) is not given in a class, so a course with lesson 0 only (a new course whose lessons
+ * come later, like the Ruby course R1 for now・#3045) has nothing to choose and is not listed.
+ * @param {Array<object>} courses - courses
+ * @returns {Array<object>} the courses with a counted challenge
+ */
+export const assignableCourses = (courses) => courses.filter((course) => courseChallengeCounts(course).total > 0);
+
+/**
  * The rows of the list: the chosen course stays on top even when the chips
  * would hide it, so the teacher always sees what is chosen.
  * @param {Array<object>} courses - courses

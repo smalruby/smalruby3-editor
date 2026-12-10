@@ -21,7 +21,7 @@ import messages, { CATEGORY_MESSAGES } from './messages';
  */
 const keepEditorFocus = (event) => event.preventDefault();
 
-const CommandRow = ({ command, kindLabel, onInsert }) => {
+const CommandRow = ({ command, kindLabel, showName, onInsert }) => {
     const handleClick = useCallback(() => onInsert(command), [command, onInsert]);
     return (
         <button
@@ -32,7 +32,14 @@ const CommandRow = ({ command, kindLabel, onInsert }) => {
             onMouseDown={keepEditorFocus}
             onClick={handleClick}
         >
-            <span className={styles.commandText}>{commandShownLines(command.text).join('\n')}</span>
+            <span className={styles.commandText}>
+                {showName && (
+                    <span className={styles.commandName} data-testid="command-list-command-name">
+                        {command.name}
+                    </span>
+                )}
+                {commandShownLines(command.text).join('\n')}
+            </span>
             <span className={styles.kind}>{kindLabel}</span>
         </button>
     );
@@ -41,13 +48,15 @@ const CommandRow = ({ command, kindLabel, onInsert }) => {
 CommandRow.propTypes = {
     command: PropTypes.shape({
         id: PropTypes.string.isRequired,
+        name: PropTypes.string,
         text: PropTypes.string.isRequired,
     }).isRequired,
     kindLabel: PropTypes.string.isRequired,
+    showName: PropTypes.bool,
     onInsert: PropTypes.func.isRequired,
 };
 
-const CommandList = ({ language, overlay, onInsert, onClose }) => {
+const CommandList = ({ language, overlay, showNames, note, onInsert, onClose }) => {
     const intl = useIntl();
     const [query, setQuery] = useState('');
     const groups = useMemo(() => filterCommands(language, query), [language, query]);
@@ -107,11 +116,17 @@ const CommandList = ({ language, overlay, onInsert, onClose }) => {
                                 kindLabel={intl.formatMessage(
                                     command.kind === 'statement' ? messages.statement : messages.value,
                                 )}
+                                showName={!!showNames}
                                 onInsert={onInsert}
                             />
                         ))}
                     </section>
                 ))}
+                {note && (
+                    <p className={styles.note} data-testid="command-list-note">
+                        {note}
+                    </p>
+                )}
             </div>
         </aside>
     );
@@ -122,6 +137,10 @@ CommandList.propTypes = {
         commands: PropTypes.arrayOf(PropTypes.object).isRequired,
     }).isRequired,
     overlay: PropTypes.bool,
+    // Show the name of each command above it (the furigana mode of the Ruby tab)
+    showNames: PropTypes.bool,
+    // A word under the commands (a lesson tells it shows only the commands of the challenge)
+    note: PropTypes.string,
     onInsert: PropTypes.func.isRequired,
     onClose: PropTypes.func,
 };

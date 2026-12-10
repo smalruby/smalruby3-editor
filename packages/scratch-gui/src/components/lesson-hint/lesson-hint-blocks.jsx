@@ -11,6 +11,30 @@ const HINT_BLOCKS_SCALE = 0.8;
 const PADDING = 8;
 // ハットブロックの帽子は原点より上に描かれる（lib/backpack/block-to-image.js と同じ補正）
 const HAT_PADDING = 16;
+// スクリプトとスクリプトのあいだ（ワークスペースの単位）
+const SCRIPT_GAP = 24;
+
+const isHatBlock = (block) => {
+    const root = block.getSvgRoot && block.getSvgRoot();
+    return !!root && root.getAttribute('data-shapes') === 'hat';
+};
+
+/**
+ * スクリプトを XML の順に、左をそろえて縦に並べる。
+ * workspace.cleanUp() は読み取り専用のワークスペースでは使えない（Blockly は isMovable() が
+ * false のブロックを動かさないため、x / y の無いスクリプトが全部 (0, 0) に重なったままになる）。
+ * @param {object} workspace - ブロックを読み込んだワークスペース。
+ */
+const stackTopBlocks = (workspace) => {
+    let y = 0;
+    workspace.getTopBlocks(false).forEach((block, index) => {
+        const rect = block.getBoundingRectangle();
+        // ハットの帽子は矩形より上に描かれるので、2 つ目からはその分も空ける
+        const top = y + (index > 0 && isHatBlock(block) ? HAT_PADDING : 0);
+        block.moveBy(-rect.left, top - rect.top);
+        y = top + (rect.bottom - rect.top) + SCRIPT_GAP;
+    });
+};
 
 /**
  * 読み取り専用ワークスペースにブロックを描き、中身の大きさに合わせて div を広げる。
@@ -48,14 +72,13 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
             const dom = scratchBlocks.utils.xml.textToDom(xml);
             scratchBlocks.Xml.domToWorkspace(dom, workspace);
             // スクリプトが複数あるときは縦に並べる
-            workspace.cleanUp();
+            stackTopBlocks(workspace);
         } finally {
             scratchBlocks.Events.enable();
         }
-        const hasHat = workspace.getTopBlocks(false).some((block) => {
-            const root = block.getSvgRoot && block.getSvgRoot();
-            return root && root.getAttribute('data-shapes') === 'hat';
-        });
+        // 上に帽子がはみ出すのは、いちばん上のスクリプトだけ（2 つ目からは stackTopBlocks が空けた）
+        const [firstBlock] = workspace.getTopBlocks(false);
+        const hasHat = !!firstBlock && isHatBlock(firstBlock);
         const box = workspace.getBlocksBoundingBox();
         const fit = () => {
             const scale = workspace.scale;

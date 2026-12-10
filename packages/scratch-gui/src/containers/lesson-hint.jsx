@@ -11,7 +11,8 @@
 // 入れずに吹き出しの中にわけを出す（入れると Ruby タブに切りかわってエラーになり、ブロックの
 // コースの子どもには何が起きたかわかりにくいため）。`spriteCodes` も同じく、入れる前に全部を確かめる
 // （ペンギンにだけ入って、ネコの分で止まる、という半端な状態にしない）。
-// `code` / `spriteCodes` / ヒントの `blocks` は locale ごとに持てる（作品の中の名前が locale で変わる。
+// Ruby のコースでは、ヒントの `ruby`（ブロックの絵と並べる Ruby の文）も渡す。
+// `code` / `spriteCodes` / ヒントの `blocks` / `ruby` は locale ごとに持てる（作品の中の名前が locale で変わる。
 // courses.js の localizeCode）。いまの locale のものを使い、「プログラムを入れる」では、それが作品に
 // 合わない（日本語の作品を英語の UI で開いた等）ときは、ほかの locale のものを試す。
 import PropTypes from 'prop-types';
@@ -245,6 +246,7 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
+            ruby={step ? localizeCode(step.ruby, intl.locale) : null}
             scratchBlocks={scratchBlocks}
             spotlight={hint.spotlight}
             target={step ? step.target : null}
