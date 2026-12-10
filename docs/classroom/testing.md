@@ -494,11 +494,12 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-class-restore-{groupId}` | button | アーカイブ済みクラスカードの「元に戻す」 |
 | `classroom-board` | div | 課題管理ボード（クラス内のメイン領域） |
 | `classroom-class-tabs` | div (tablist) | クラスの中のタブの行（クラスの画面と採点の画面の両方に出る） |
-| `classroom-board-tab-stream` / `classroom-board-tab-classwork` / `classroom-board-tab-grading` | button (tab) | クラスの中の［ストリーム］［授業］［採点］タブ（`aria-selected`。最初は［ストリーム］。採点の画面では［採点］が選ばれる。採点の画面からほかのタブへ移るときは離れる確認を通る） |
+| `classroom-board-tab-stream` / `classroom-board-tab-classwork` / `classroom-board-tab-now` / `classroom-board-tab-grading` | button (tab) | クラスの中の［ストリーム］［授業］［いまの様子］［採点］タブ（`aria-selected`。最初は［ストリーム］。採点の画面では［採点］が選ばれる。採点の画面からほかのタブへ移るときは離れる確認を通る） |
 | `classroom-board-class-settings` | button | タブの行の右端の［⚙ クラスの設定］（ストリーム・授業のとき） |
 | `classroom-board-settings-view` | div | クラスの中で開いたクラスの設定の画面（中のフォームは `classroom-class-settings-{groupId}`） |
 | `classroom-board-stream-band` | div | ［ストリーム］の上のクラスの色の帯（クラス名・年度・セクション・人数） |
 | `classroom-board-current` | section | ストリームの左の「いまの課題」カード（授業日が今日の課題、無ければ授業日がいちばん近い課題） |
+| `classroom-board-current-title` | h3 | カードの見出し。📌 で決めた課題なら「今日の課題」、決めていなければ「いまの課題」 |
 | `classroom-board-current-name` | button | いまの課題の名前（押すと課題詳細へ） |
 | `classroom-board-current-date` | span | いまの課題の「授業日」（ラベル付き） |
 | `classroom-board-current-code` | span | いまの課題の参加コード（大きく） |
@@ -534,6 +535,15 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-row-tags-{classroomId}` | span | 行の数の札のまとまり（出す札が無い行には無い） |
 | `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。行を開いたか、いまの課題カードで数を読み込んだ課題だけ |
 | `classroom-board-row-tag-unreturned-{classroomId}` | span | 「返却していない N」（課題の一覧の `unreturnedCount` が 1 以上の課題） |
+| `classroom-board-row-tag-now-{classroomId}` | span | 「いま N 人」（青。その課題をいま開いている席の数。1 人以上のときだけ） |
+| `classroom-board-pin-{classroomId}` | button | 行の左の 📌（`aria-pressed`。押すと今日の課題にする・もう一度押すと外す。決めた行は「今日」が付く） |
+| `classroom-board-pin-toast` | div | 📌 のあとのトースト「今日の課題を「〜」にしました」/「今日の課題を外しました」 |
+| `classroom-board-legend` | p | ［授業］の一覧の下の凡例（📌 と「いま N 人」の意味） |
+| `classroom-board-now` | div | ［いまの様子］のタブの中身 |
+| `classroom-board-now-grid` | ul | 座席の格子（この枠の中だけスクロール） |
+| `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
+| `classroom-board-now-legend` / `classroom-board-now-legend-{classroomId}` | ul / li | 凡例（課題名と人数・「— = 開いていない」） |
+| `classroom-board-now-loading` / `classroom-board-now-failed` | p | 読み込み中・読めなかったときの 1 行 |
 | `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の小さな赤い印（⚠ +「保存期限: 日付」。保存期限 7 日以内のときだけ） |
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |

@@ -149,6 +149,29 @@ const useTeacherGroups = ({
     );
 
     /**
+     * Where the students of a class are now (［いまの様子］・「いま N 人」・#2989). A failure stays
+     * on the tab (null) instead of the screen-wide error: it is a glance, read again every 30 s.
+     * @param {string} groupId - the class
+     * @returns {Promise<?Array<object>>} the seats (`{seatNumber, classroomId, lastActiveAt}`), or null
+     */
+    const loadGroupPresence = useCallback(
+        async (groupId) => {
+            const read = async (token) => {
+                const data = await classroomAPI.getGroupPresence(token, groupId);
+                return Array.isArray(data && data.seats) ? data.seats : [];
+            };
+            try {
+                return await read(idToken);
+            } catch (err) {
+                if (err.status !== 401) return null;
+                const newToken = await handleTeacher401();
+                return newToken ? read(newToken).catch(() => null) : null;
+            }
+        },
+        [idToken, handleTeacher401],
+    );
+
+    /**
      * Manage the class's topics. The server cascades rename/remove to the
      * assignments; mirror that deterministically in local state instead of
      * refetching the whole list.
@@ -410,6 +433,7 @@ const useTeacherGroups = ({
         handleReuseAssignment,
         handleCreateClassFromCourse,
         handleUpdateGroup,
+        loadGroupPresence,
     };
 };
 

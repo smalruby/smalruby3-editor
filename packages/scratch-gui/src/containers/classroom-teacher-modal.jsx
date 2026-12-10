@@ -549,6 +549,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onUpdateGroupTopics: teacher.handleUpdateGroupTopics,
         onUpdateAssignmentMeta: teacher.handleUpdateAssignmentMeta,
         onLoadAssignmentSummary: teacher.loadAssignmentSummary,
+        onLoadGroupPresence: teacher.loadGroupPresence,
         onCreateAssignmentInClass: teacher.handleCreateAssignmentInClass,
         onDetailTabChange: teacher.setDetailTab,
         detailTab: teacher.detailTab,

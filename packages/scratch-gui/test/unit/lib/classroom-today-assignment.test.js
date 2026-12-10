@@ -1,0 +1,133 @@
+/* eslint-env jest */
+import {
+    PRESENCE_COLOR_COUNT,
+    nowCountsByAssignment,
+    pinnedTodayAssignment,
+    presenceGrid,
+    presenceLegend,
+    streamTodayAssignment,
+} from '../../../src/lib/classroom-today-assignment.js';
+
+const c = (id, over = {}) => ({
+    classroomId: id,
+    assignmentName: `課題${id}`,
+    groupId: 'g1',
+    status: 'active',
+    sortDate: '2026-12-01',
+    ...over,
+});
+
+describe('pinnedTodayAssignment', () => {
+    test('returns the pinned active assignment of the class', () => {
+        const classrooms = [c('a'), c('b')];
+        expect(pinnedTodayAssignment({ groupId: 'g1', todayAssignmentId: 'b' }, classrooms)).toBe(classrooms[1]);
+    });
+
+    test('returns null when nothing is pinned', () => {
+        expect(pinnedTodayAssignment({ groupId: 'g1', todayAssignmentId: null }, [c('a')])).toBeNull();
+        expect(pinnedTodayAssignment({ groupId: 'g1' }, [c('a')])).toBeNull();
+        expect(pinnedTodayAssignment(null, [c('a')])).toBeNull();
+    });
+
+    test('treats an archived, moved or missing assignment as not pinned', () => {
+        const group = { groupId: 'g1', todayAssignmentId: 'a' };
+        expect(pinnedTodayAssignment(group, [c('a', { status: 'archived' })])).toBeNull();
+        expect(pinnedTodayAssignment(group, [c('a', { groupId: 'g2' })])).toBeNull();
+        expect(pinnedTodayAssignment(group, [c('b')])).toBeNull();
+    });
+});
+
+describe('streamTodayAssignment', () => {
+    const now = Date.parse('2026-12-10T03:00:00Z');
+
+    test('the pinned assignment comes first, marked as pinned', () => {
+        const classrooms = [c('a', { sortDate: '2026-12-10' }), c('b', { sortDate: '2026-11-01' })];
+        const result = streamTodayAssignment({ groupId: 'g1', todayAssignmentId: 'b' }, classrooms, now);
+        expect(result.classroom.classroomId).toBe('b');
+        expect(result.pinned).toBe(true);
+        expect(result.date).toBe('2026-11-01');
+    });
+
+    test('without a pin, it falls back to the current assignment (not pinned)', () => {
+        const classrooms = [c('a', { sortDate: '2026-12-10' }), c('b', { sortDate: '2026-11-01' })];
+        const result = streamTodayAssignment({ groupId: 'g1' }, classrooms, now);
+        expect(result.classroom.classroomId).toBe('a');
+        expect(result.pinned).toBe(false);
+    });
+
+    test('returns null when the class has no assignment', () => {
+        expect(streamTodayAssignment({ groupId: 'g1' }, [], now)).toBeNull();
+    });
+});
+
+describe('nowCountsByAssignment', () => {
+    test('counts each seat once, in the assignment it opened last', () => {
+        const seats = [
+            { seatNumber: 1, classroomId: 'a', lastActiveAt: '2026-12-10T03:00:00Z' },
+            { seatNumber: 2, classroomId: 'a', lastActiveAt: '2026-12-10T03:00:00Z' },
+            { seatNumber: 3, classroomId: 'b', lastActiveAt: '2026-12-10T03:00:00Z' },
+        ];
+        expect(nowCountsByAssignment(seats)).toEqual({ a: 2, b: 1 });
+    });
+
+    test('is empty without seats', () => {
+        expect(nowCountsByAssignment(null)).toEqual({});
+        expect(nowCountsByAssignment([])).toEqual({});
+    });
+});
+
+describe('presenceGrid', () => {
+    const classrooms = [c('a'), c('b')];
+
+    test('lists every seat of the class, with the assignment open there', () => {
+        const grid = presenceGrid([{ seatNumber: 2, classroomId: 'b' }], classrooms, 3);
+        expect(grid).toEqual([
+            { seatNumber: 1, classroom: null },
+            { seatNumber: 2, classroom: classrooms[1] },
+            { seatNumber: 3, classroom: null },
+        ]);
+    });
+
+    test('also shows a seat beyond the student count and ignores unknown assignments', () => {
+        const grid = presenceGrid(
+            [
+                { seatNumber: 4, classroomId: 'a' },
+                { seatNumber: 1, classroomId: 'zzz' },
+            ],
+            classrooms,
+            2,
+        );
+        expect(grid.map((s) => s.seatNumber)).toEqual([1, 2, 4]);
+        expect(grid[0].classroom).toBeNull();
+        expect(grid[2].classroom).toBe(classrooms[0]);
+    });
+
+    test('without a student count, shows only the seats that were read', () => {
+        const grid = presenceGrid([{ seatNumber: 5, classroomId: 'a' }], classrooms, null);
+        expect(grid).toEqual([{ seatNumber: 5, classroom: classrooms[0] }]);
+    });
+});
+
+describe('presenceLegend', () => {
+    test('one entry per open assignment in the board order, with a stable color', () => {
+        const classrooms = [c('a'), c('b'), c('c')];
+        const legend = presenceLegend(
+            [
+                { seatNumber: 1, classroomId: 'c' },
+                { seatNumber: 2, classroomId: 'a' },
+                { seatNumber: 3, classroomId: 'c' },
+            ],
+            classrooms,
+        );
+        expect(legend).toEqual([
+            { classroom: classrooms[0], count: 1, colorIndex: 0 },
+            { classroom: classrooms[2], count: 2, colorIndex: 2 },
+        ]);
+    });
+
+    test('the color index wraps around the palette', () => {
+        const classrooms = Array.from({ length: PRESENCE_COLOR_COUNT + 1 }, (_, i) => c(`x${i}`));
+        const legend = presenceLegend([{ seatNumber: 1, classroomId: `x${PRESENCE_COLOR_COUNT}` }], classrooms);
+        expect(legend[0].colorIndex).toBe(0);
+    });
+});
