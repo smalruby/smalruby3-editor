@@ -309,7 +309,7 @@ const TargetApplier = {
                 );
             });
 
-            // `class Studuino` sets the port settings of Studuino mode (#2218)
+            // `studuino do ... end` sets the port settings of Studuino mode (#2218, #3155)
             this._applyStuduinoSettings();
 
             // Apply classInfo attributes to the target using VM setter methods

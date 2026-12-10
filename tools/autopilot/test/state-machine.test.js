@@ -484,3 +484,20 @@ test('#5 Backlog EPIC: the monitor decompose exit works with and without 🙋', 
         assert.equal(phaseForItem(moved), 'decompose', `hitl=${hitlLabel}`);
     }
 });
+
+// #5（Backlog・Discussing 以外）の Issue（Kind=EPIC 以外）は、モニターの「AI に始めてもらう」（H）で Sprint Backlog へ
+// 動かせる（#3167）。🙋 なし（triage が「いまは進めない」と置いたもの）はそのまま、🙋 付き（人間の作業）は人間の確かめが
+// あるときだけ。動かした先（#7）では、ふつうの実装の流れ（implement）が拾う
+test('#5 Backlog Issue: the monitor start exit moves it to Sprint Backlog (human work needs confirmation)', () => {
+    const { planDelegate, HITL_LABEL } = require('../src/phases');
+    for (const hitlLabel of [false, true]) {
+        const item = { issue: 1, status: 'Backlog', aiStatus: null, kind: 'Issue', hitlLabel, labels: hitlLabel ? [HITL_LABEL] : [] };
+        if (hitlLabel) assert.equal(planDelegate(item).code, 'human-work');
+        const p = planDelegate(item, { confirmHumanWork: hitlLabel });
+        assert.equal(p.ok, true, `hitl=${hitlLabel}`);
+        assert.equal(p.action, 'start');
+        const moved = applyIntentsToItem({ ...item, hitlLabel: false, labels: [] }, p.intents);
+        assert.equal(moved.status, 'Sprint Backlog');
+        assert.equal(phaseForItem(moved), 'implement', `hitl=${hitlLabel}`);
+    }
+});

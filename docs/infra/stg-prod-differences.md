@@ -43,7 +43,7 @@
 | smalruby-api / bug-report / classroom / rubytee-relay | `CORS_ALLOWED_ORIGINS` | `https://smalruby.app`, `https://smalruby.jp`, `http://localhost:8601`（bug-report は `:8602` も）。これに加えて、非 prod ではコードが `https://preview.smalruby.app` を足す | `https://smalruby.app`, `https://smalruby.jp` |
 | smalruby-admin | `CORS_ALLOWED_ORIGINS`（未設定 → コードの既定） | `https://smalruby.app` + localhost | `https://smalruby.app` |
 | smalruby-bug-report | `RESOLVED_TTL_DAYS` | 1 | 30 |
-| smalruby-classroom | `CLASSROOM_TTL_DAYS` | 1 | 90 |
+| smalruby-classroom | `CLASSROOM_TTL_DAYS` | 1 | 365 |
 | smalruby-classroom | `MAX_STUDENT_COUNT` | 50 | 100 |
 | smalruby-classroom | `SESSION_ACTIVE_TTL_SECONDS` | 300 | 3600 |
 | smalruby-classroom | `PRESIGNED_URL_UPLOAD_EXPIRY` / `DOWNLOAD_EXPIRY` | 300 / 600 | 900 / 300 |

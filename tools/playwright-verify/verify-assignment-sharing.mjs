@@ -144,10 +144,25 @@ try {
     const credit = await page.textContent(tid('shared-detail-credit'));
     assert(/© E2E検証太郎（島根県 検証中学校） \/ CC BY 4\.0/.test(credit || ''), `detail shows the credit line ("${credit}")`);
 
-    // Supplement URL sits behind the external-domain confirmation (D4).
+    // Supplement URL sits behind the external-domain confirmation dialog (D4・#3000).
     await page.click(tid('shared-detail-url'));
     const urlConfirm = await page.textContent(tid('shared-detail-url-confirm'));
     assert((urlConfirm || '').includes('docs.google.com'), 'external link confirmation names the domain');
+    assert(
+        (await page.getAttribute(tid('shared-detail-url-confirm'), 'role')) === 'dialog',
+        'the supplement confirmation is a dialog',
+    );
+    assert(
+        await page.evaluate(() => document.activeElement?.dataset?.testid === 'shared-detail-url-open'),
+        'Open has the focus when the dialog opens',
+    );
+    await sleep(400); // let the opening motion finish before the screenshot
+    await shot('detail-url-confirm');
+    // Escape closes only the dialog; the detail stays.
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(tid('shared-detail-url-confirm'), { state: 'detached', timeout: 5000 });
+    assert(await page.isVisible(tid('shared-catalog-detail')), 'Escape closes only the dialog');
+    await page.click(tid('shared-detail-url'));
     await page.click(tid('shared-detail-url-cancel'));
     await shot('detail');
 

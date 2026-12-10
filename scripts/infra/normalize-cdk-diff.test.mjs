@@ -42,3 +42,27 @@ test('a different change gives a different text', () => {
 test('returns an empty string when there is no Stack line', () => {
     assert.equal(normalizeCdkDiff('start: Building\nerror: something failed\n'), '');
 });
+
+const apiKeyDiff = epoch => `Stack MeshV2Stack (aws://123456789012/ap-northeast-1)
+Resources
+[-] AWS::Route53::RecordSet ApiAliasRecord ApiAliasRecordBCE933A3 destroy
+[~] AWS::AppSync::ApiKey MeshV2Api/DefaultApiKey MeshV2ApiDefaultApiKey8F5AB9AD
+ └─ [~] Expires
+     ├─ [-] 1827991998
+     └─ [+] ${epoch}
+✨  Number of stacks with differences: 1
+`;
+
+test('the new Expires value of an API key is masked (it follows the synth time)', () => {
+    assert.equal(
+        normalizeCdkDiff(apiKeyDiff('1828111798')),
+        normalizeCdkDiff(apiKeyDiff('1828111975')),
+    );
+    assert.match(normalizeCdkDiff(apiKeyDiff('1828111798')), /└─ \[\+\] <expires>\n/);
+    assert.match(normalizeCdkDiff(apiKeyDiff('1828111798')), /├─ \[-\] 1827991998\n/);
+});
+
+test('numbers outside an Expires property are not masked', () => {
+    const other = apiKeyDiff('1828111798').replace('[~] Expires', '[~] Ttl');
+    assert.match(normalizeCdkDiff(other), /└─ \[\+\] 1828111798\n/);
+});

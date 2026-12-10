@@ -24,6 +24,9 @@ import Watermark from '../../containers/watermark.jsx';
 
 import Backpack from '../../containers/backpack.jsx';
 import ExtensionsButton from '../extension-button/extension-button.jsx';
+// === Smalruby: Start of external link icon ===
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
+// === Smalruby: End of external link icon ===
 // === Smalruby: Start of DNCL mode notice ===
 import DnclModeNotice from '../dncl-mode-notice/dncl-mode-notice.jsx';
 // === Smalruby: End of DNCL mode notice ===
@@ -914,6 +917,7 @@ const GUIComponent = props => {
                                                 description="Link to privacy policy"
                                                 id="gui.smalruby3.gui.privacyPolicy"
                                             />
+                                            <ExternalLinkIcon />
                                         </a>
                                         <span className={styles.linkSeparator}>{'|'}</span>
                                         <a
@@ -928,6 +932,7 @@ const GUIComponent = props => {
                                                 description="Link to send feedback"
                                                 id="gui.smalruby3.gui.feedback"
                                             />
+                                            <ExternalLinkIcon />
                                         </a>
                                         {/* === Smalruby: Start of bug report modal === */}
                                         {isBugReportConfigured() ? (
@@ -984,17 +989,13 @@ const GUIComponent = props => {
                                         <GenaiConcierge vm={vm} />
                                         {/* === Smalruby: End of genai concierge === */}
                                     </Box>
-                                    {/* === Smalruby: Start of DNCL extension button === */}
                                     <ExtensionsButton
                                         intl={intl}
-                                        dnclMode={dnclMode}
                                         onExtensionButtonClick={onExtensionButtonClick}
-                                        onRequestExitDnclMode={onRequestExitDnclMode}
                                         // === Smalruby: Start of studuino mode extension button ===
                                         studuinoMode={studuinoMode}
                                         // === Smalruby: End of studuino mode extension button ===
                                     />
-                                    {/* === Smalruby: End of DNCL extension button === */}
                                     <Box className={styles.watermark}>
                                         <Watermark />
                                     </Box>

@@ -276,15 +276,76 @@ const JA_COMMANDS = [
 ];
 
 /**
+ * A koshien command of the list (docs/dncl/koshien.md, 「命令の一覧」).
+ * @param {string} id - The id, after `koshien-`.
+ * @param {string} kind - `value` or `statement`.
+ * @param {string} text - The written form.
+ * @param {string} reading - The reading in hiragana.
+ * @returns {object} The command.
+ */
+const koshienCommand = (id, kind, text, reading) => ({
+    id: `koshien-${id}`,
+    name: text.replace(/^.+ = /, '').replace(/\(.*$/, ''),
+    category: 'koshien',
+    kind,
+    text,
+    reading: `こうしえん ${reading}`,
+});
+
+/**
+ * The commands of the koshien extension, which the Japanese mode writes (#2716). A command that
+ * puts its result into a list is written as an assignment to the list.
+ */
+const KOSHIEN_COMMANDS = [
+    koshienCommand('connect-game', 'statement', 'ゲームに接続する("player1")', 'げーむに せつぞく'),
+    koshienCommand('get-map-area', 'statement', 'マップ情報を取得する(□)', 'まっぷじょうほう しゅとく'),
+    koshienCommand('map', 'value', 'マップ情報(□)', 'まっぷじょうほう'),
+    koshienCommand('map-all', 'value', 'すべてのマップ情報()', 'すべての まっぷじょうほう'),
+    koshienCommand('map-from', 'value', '保存したマップ情報(□, □)', 'ほぞんした まっぷじょうほう'),
+    koshienCommand('move-to', 'statement', '移動する(□)', 'いどう'),
+    koshienCommand('calc-goal-route', 'statement', '経路 = ゴールまでの最短経路()', 'けいろ ごーる さいたんけいろ'),
+    koshienCommand('calc-route', 'statement', '経路 = 最短経路(□, □, □)', 'けいろ さいたんけいろ'),
+    koshienCommand('set-dynamite', 'statement', 'ダイナマイトを置く(□)', 'だいなまいと おく'),
+    koshienCommand('set-bomb', 'statement', '爆弾を置く(□)', 'ばくだん おく'),
+    koshienCommand(
+        'locate-objects',
+        'statement',
+        'アイテムの一覧 = 範囲内の地形・アイテム(□, □, □)',
+        'はんいない ちけい あいてむ いちらん さがす',
+    ),
+    koshienCommand('player', 'value', '自分の座標()', 'じぶん ざひょう ぷれいやー'),
+    koshienCommand('goal', 'value', 'ゴールの座標()', 'ごーる ざひょう'),
+    koshienCommand('other-player', 'value', '相手の座標()', 'あいて ざひょう'),
+    koshienCommand('enemy', 'value', '妨害キャラクターの座標()', 'ぼうがい きゃらくたー ざひょう'),
+    koshienCommand('turn-over', 'statement', 'ターンを終了する()', 'たーん しゅうりょう'),
+    koshienCommand('set-message', 'statement', 'メッセージを出す(□)', 'めっせーじ だす'),
+    koshienCommand('position', 'value', '座標(□, □)', 'ざひょう つくる'),
+    koshienCommand('position-of-x', 'value', 'X座標(□)', 'えっくす ざひょう'),
+    koshienCommand('position-of-y', 'value', 'Y座標(□)', 'わい ざひょう'),
+    koshienCommand('object', 'value', '地形・アイテム(□)', 'ちけい あいてむ'),
+];
+
+/**
  * The Japanese tab: the inside of a block is 4 spaces deeper, and a line that
  * ends with a colon (`もし … ならば:`, also a full-width one, and before a
  * `# comment`) opens a block.
+ * @param {object} [extensions] - The extensions the Japanese mode writes that are loaded.
+ * @param {boolean} [extensions.koshien] - Whether the koshien extension is loaded: its commands
+ *     are listed only then, as the palette shows its blocks only then.
+ * @returns {object} The language.
  */
-const JA_COMMAND_LANGUAGE = defineCommandLanguage({
-    id: 'ja',
-    indentUnit: '    ',
-    opensBlock: (line) => /[:：]$/.test(codeOfLine(line)),
-    commands: JA_COMMANDS,
-});
+const japaneseCommandLanguage = ({ koshien = false } = {}) =>
+    defineCommandLanguage({
+        id: 'ja',
+        indentUnit: '    ',
+        opensBlock: (line) => /[:：]$/.test(codeOfLine(line)),
+        commands: koshien ? [...JA_COMMANDS, ...KOSHIEN_COMMANDS] : JA_COMMANDS,
+    });
 
-export { JA_COMMAND_LANGUAGE, snippetToCommandText };
+/** The Japanese tab without an extension. */
+const JA_COMMAND_LANGUAGE = japaneseCommandLanguage();
+
+/** The Japanese tab with the koshien extension. */
+const JA_KOSHIEN_COMMAND_LANGUAGE = japaneseCommandLanguage({ koshien: true });
+
+export { JA_COMMAND_LANGUAGE, JA_KOSHIEN_COMMAND_LANGUAGE, japaneseCommandLanguage, snippetToCommandText };

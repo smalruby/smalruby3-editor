@@ -109,8 +109,7 @@ await page.waitForTimeout(2000);
 
 const catalog = page.locator('[data-testid="shared-catalog"]');
 check('jump opens みんなの課題', await catalog.isVisible().catch(() => false));
-const mineTabClass = await page.locator('[data-testid="shared-catalog-tab-mine"]').getAttribute('class');
-check('mine tab active', /active/i.test(mineTabClass || ''));
+check('mine tab active', (await page.locator('[data-testid="shared-catalog-tab-mine"]').getAttribute('aria-selected')) === 'true');
 
 // 2. バッジ。
 check('limited badge on card', await page.locator('[data-testid="shared-card-limited-badge"]').isVisible().catch(() => false));
@@ -120,10 +119,36 @@ await page.screenshot({ path: resolve(REPO_ROOT, 'tmp', 'shared-recommendation-m
 // 3. 詳細 → 全体公開フォーム。
 await page.locator('[data-testid="shared-catalog-open-s1"]').click();
 await page.waitForTimeout(1000);
-check('recommended note on detail', await page.locator('[data-testid="shared-detail-recommended-note"]').isVisible().catch(() => false));
-// 「みんなの課題に公開」is the first item of the detail's ⋮ (#2789).
+const note = page.locator('[data-testid="shared-detail-recommended-note"]');
+check('recommended note on detail', await note.isVisible().catch(() => false));
+// #3020: 推薦の帯は青の提案の帯（済んだ知らせの緑ではない）で、帯の中に操作がある。
+check('note is a suggestion banner', (await note.getAttribute('data-kind')) === 'suggestion');
+const noteBorder = await note.evaluate((el) => getComputedStyle(el).borderTopColor);
+check('note is blue ($color-suggestion)', noteBorder === 'rgb(77, 151, 255)', noteBorder);
+await page.screenshot({ path: resolve(REPO_ROOT, 'tmp', 'shared-recommendation-detail.png') });
+await page.setViewportSize({ width: 800, height: 600 });
+await page.waitForTimeout(300);
+await note.screenshot({ path: resolve(REPO_ROOT, 'tmp', 'shared-recommendation-detail-narrow.png') });
+await page.setViewportSize({ width: 1280, height: 800 });
+// ［あとで］で消え、開き直しても出ない。⋮ の項目は残る。
+await page.locator('[data-testid="shared-detail-recommended-note-later"]').click();
+check('later hides the note', !(await note.isVisible().catch(() => false)));
+await page.locator('[data-testid="shared-detail-close"]').click();
+await page.waitForTimeout(500);
+await page.locator('[data-testid="shared-catalog-open-s1"]').click();
+await page.waitForTimeout(1000);
+check('note stays hidden after reopening', !(await note.isVisible().catch(() => false)));
+// 帯の［みんなの課題に公開する］は ⋮ の項目と同じ動き。帯を戻して押す。
+await page.evaluate(() => window.localStorage.removeItem('smalruby:classroom:sharedRecommendLater'));
+await page.locator('[data-testid="shared-detail-close"]').click();
+await page.waitForTimeout(500);
+await page.locator('[data-testid="shared-catalog-open-s1"]').click();
+await page.waitForTimeout(1000);
 await page.locator('[data-testid="shared-detail-more-menu"]').click();
-await page.locator('[data-testid="shared-detail-broaden"]').click();
+check('⋮ still has 「みんなの課題に公開」', await page.locator('[data-testid="shared-detail-broaden"]').isVisible().catch(() => false));
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+await page.locator('[data-testid="shared-detail-recommended-note-action"]').click();
 await page.waitForTimeout(500);
 check('broaden form prefilled', (await page.locator('[data-testid="shared-form-title"]').inputValue()) === 'ねこあつめ入門');
 check('submit disabled before consent', await page.locator('[data-testid="shared-form-submit"]').isDisabled());

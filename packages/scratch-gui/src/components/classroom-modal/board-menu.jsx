@@ -4,12 +4,15 @@
  * does not import from the board).
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import styles from './classroom-modal.css';
+import useDismissMenu from './use-dismiss-menu.js';
 
 /**
  * A small dropdown: a toggle button and a list shown under it. Closes on an
- * outside click, on Escape, and after an item runs (items call `close`).
+ * outside click and after an item runs (items call `close`). Escape hides the
+ * whole class management with the list (#3220).
+ * Running an item also puts the focus back on the toggle (#3018).
  * @param {object} props - component props
  * @param {Function} props.children - (close) => menu items
  * @param {string} props.buttonClassName - class of the toggle button
@@ -23,23 +26,16 @@ import styles from './classroom-modal.css';
 const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled, label, testId }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
-    const close = useCallback(() => setOpen(false), []);
+    const buttonRef = useRef(null);
+    // An item's button goes away with the list, so the focus moves to the toggle (WAI-ARIA menu
+    // button): a dialog the item opens then remembers ⋮ as its opener and gives the focus back to it
+    // on close. An item that moves the focus itself wins, since it runs after `close` (#3018).
+    const close = useCallback(() => {
+        setOpen(false);
+        if (buttonRef.current) buttonRef.current.focus();
+    }, []);
     const handleToggle = useCallback(() => setOpen((v) => !v), []);
-    useEffect(() => {
-        if (!open) return () => {};
-        const handleDown = (e) => {
-            if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-        };
-        const handleKey = (e) => {
-            if (e.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('mousedown', handleDown);
-        document.addEventListener('keydown', handleKey);
-        return () => {
-            document.removeEventListener('mousedown', handleDown);
-            document.removeEventListener('keydown', handleKey);
-        };
-    }, [open]);
+    useDismissMenu(open, setOpen, ref);
     return (
         <div className={styles.boardMenu} ref={ref}>
             <button
@@ -49,6 +45,7 @@ const BoardMenu = ({ alignRight, ariaLabel, buttonClassName, children, disabled,
                 className={buttonClassName}
                 data-testid={testId}
                 disabled={disabled}
+                ref={buttonRef}
                 type="button"
                 onClick={handleToggle}
             >
@@ -78,7 +75,7 @@ BoardMenu.propTypes = {
 };
 
 /**
- * One item of a BoardMenu: runs the action and closes the menu.
+ * One item of a BoardMenu: closes the menu (the focus goes to the toggle) and runs the action.
  * @param {object} props - component props
  * @param {React.ReactNode} props.children - item label
  * @param {Function} props.close - closes the menu

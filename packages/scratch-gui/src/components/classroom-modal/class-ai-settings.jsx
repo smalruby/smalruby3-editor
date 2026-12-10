@@ -6,7 +6,7 @@
  * the other fields.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import {
     displayGenaiUrl,
@@ -14,7 +14,9 @@ import {
     draftWithService,
     validateGenaiUrl,
 } from '../../lib/classroom-genai-settings.js';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './class-ai-settings.css';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 // The condition lines follow each service's terms (checked for #1277; sources
 // are listed in the PR). Claude is not offered: its terms are 18+.
@@ -150,7 +152,16 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
     const handleConfirm = useCallback((e) => update({ confirmed: e.target.checked }), [update]);
     const handleUrl = useCallback((e) => update({ url: e.target.value }), [update]);
     const handleOpenUrl = useCallback(() => setUrlOpen(true), []);
-    const handleToggleConditions = useCallback(() => setConditionsOpen((open) => !open), []);
+    // 条件を人が開いたら、見出しを枠の上へ寄せる（#3014）。
+    const reveal = useRevealOnExpand();
+    const conditionsRef = useRef(null);
+    const handleToggleConditions = useCallback(
+        (e) => {
+            if (!conditionsOpen) reveal(e.currentTarget, () => conditionsRef.current);
+            setConditionsOpen((open) => !open);
+        },
+        [conditionsOpen, reveal],
+    );
     const handleRubytee = useCallback((e) => onChange(draftWithRubytee(draft, e.target.checked)), [draft, onChange]);
     const handleRubyteeConfirm = useCallback((e) => update({ rubyteeConfirmed: e.target.checked }), [update]);
 
@@ -159,8 +170,10 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
     // "Other" has no default URL; a broken URL must stay visible to be fixed.
     const showUrlInput = Boolean(selected) && (draft.service === 'other' || urlOpen || urlError !== null);
     // Next to the URL: what is wrong with it, or a link to try it. Never both, so they share the spot.
+    // 読み上げ向けに、誤りのある URL の欄からエラーの文を指す（aria-describedby・#3015）。
+    const urlErrorId = useId();
     const urlAside = urlError ? (
-        <span className={styles.urlError} data-testid="classroom-class-ai-url-error">
+        <span className={styles.urlError} data-testid="classroom-class-ai-url-error" id={urlErrorId}>
             {intl.formatMessage(URL_ERRORS[urlError])}
         </span>
     ) : (
@@ -172,10 +185,11 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
             target="_blank"
         >
             <FormattedMessage
-                defaultMessage="Try (new tab)"
-                description="Link that opens the generative AI page in a new tab"
+                defaultMessage="Try"
+                description="Link that opens the generative AI page in a new tab (the external link icon follows)"
                 id="gui.classroom.classAi.try"
             />
+            <ExternalLinkIcon />
         </a>
     );
 
@@ -281,6 +295,8 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                     />
                                     <span className={styles.urlRow}>
                                         <input
+                                            aria-describedby={urlError ? urlErrorId : null}
+                                            aria-invalid={urlError ? true : null}
                                             className={styles.urlInput}
                                             data-testid="classroom-class-ai-url"
                                             disabled={isLoading}
@@ -370,7 +386,11 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                 </button>
                             </p>
                             {conditionsOpen ? (
-                                <ul className={styles.conditions} data-testid="classroom-class-ai-rubytee-conditions">
+                                <ul
+                                    className={styles.conditions}
+                                    data-testid="classroom-class-ai-rubytee-conditions"
+                                    ref={conditionsRef}
+                                >
                                     {RUBYTEE_CONDITIONS.map((c) => (
                                         <li key={c.key}>{intl.formatMessage(c.message)}</li>
                                     ))}
@@ -407,6 +427,7 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                             description="Link to Smalruby's terms of service, next to the Rubytee confirmation"
                                             id="gui.classroom.classAi.rubyteeTerms"
                                         />
+                                        <ExternalLinkIcon />
                                     </a>
                                     {' / '}
                                     <a
@@ -420,6 +441,7 @@ const ClassAiSettings = ({ changed, draft, isLoading, onChange, rubyteeUnconfirm
                                             description="Link to Smalruby's privacy policy, next to the Rubytee confirmation"
                                             id="gui.classroom.classAi.rubyteePrivacy"
                                         />
+                                        <ExternalLinkIcon />
                                     </a>
                                 </span>
                             </div>

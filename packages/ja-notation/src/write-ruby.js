@@ -119,6 +119,33 @@ const TEXT = {
     },
 
     /**
+     * The arguments of a call. Keyword arguments (a KeywordHashNode) are
+     * written only last: anywhere else they are not Ruby (`f(a: 1, b)`), and
+     * `expression` does not write them.
+     * @param {Array<object>} args - The arguments.
+     * @yields {object} The writings of its parts (./run.js).
+     * @returns {string} The Ruby, without the parentheses.
+     */
+    *argumentList(args) {
+        const last = args.length - 1;
+        const texts = yield each(args, (arg, i) =>
+            arg.type === 'KeywordHashNode' && i === last ? this.keywordList(arg) : this.expression(arg),
+        );
+        return texts.join(', ');
+    },
+
+    /**
+     * Keyword arguments (`result: x, size: 2`), the last argument of a call.
+     * @param {object} node - The KeywordHashNode.
+     * @yields {object} The writings of its values (./run.js).
+     * @returns {string} The Ruby.
+     */
+    *keywordList(node) {
+        const values = yield each(node.elements, (pair) => this.expression(pair.value));
+        return node.elements.map((pair, i) => `${pair.key}: ${values[i]}`).join(', ');
+    },
+
+    /**
      * A call: an operator, an index, a method or a function.
      * @param {object} node - The CallNode.
      * @yields {object} The writings of its parts (./run.js).
@@ -127,8 +154,7 @@ const TEXT = {
     *callNode(node) {
         const { receiver, name } = node;
         const args = node.arguments;
-        if (receiver === null)
-            return args === null ? name : `${name}(${(yield each(args, (x) => this.expression(x))).join(', ')})`;
+        if (receiver === null) return args === null ? name : `${name}(${yield this.argumentList(args)})`;
         if (name === '-@' || name === '+@') {
             const sign = name[0];
             // `-5` is a number to Ruby, and `-5.abs` is `(-5).abs`: only a variable
@@ -147,7 +173,7 @@ const TEXT = {
         if (name === '[]=') return `${target}[${yield this.expression(args[0])}] = ${yield this.expression(args[1])}`;
         return args === null || args.length === 0
             ? `${target}.${name}`
-            : `${target}.${name}(${(yield each(args, (x) => this.expression(x))).join(', ')})`;
+            : `${target}.${name}(${yield this.argumentList(args)})`;
     },
 
     /**

@@ -1,4 +1,7 @@
-import { getStuduinoSettings } from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
+import {
+    getActiveStuduinoSettings,
+    getStuduinoSettings,
+} from '@smalruby/scratch-vm/src/extensions/scratch3_smalrubot_s1/studuino-settings';
 import {
     FALLBACK_PORTS,
     MENU_FORM,
@@ -6,9 +9,12 @@ import {
     PART_CALLS,
     STUDUINO_OPCODES,
     STUDUINO_RECEIVER,
-    partMethodName,
-    studuinoClassCode,
+    partCallCode,
+    studuinoDeclarationCode,
 } from '../studuino-ruby/studuino-ruby';
+
+// A choice of a menu is written as a symbol (`:left`, #3156); a value that is not a plain name stays a string.
+const SYMBOL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * Define Ruby code generator for Studuino (Smalrubot S1) Blocks.
@@ -17,15 +23,18 @@ import {
  * @returns {RubyGenerator} same as param.
  */
 export default function (Generator) {
+    const choice = (block, field, defaultValue) => {
+        const value = String(Generator.getFieldValue(block, field, Generator.ORDER_NONE) || defaultValue);
+        return SYMBOL_NAME.test(value) ? `:${value}` : Generator.quote_(value);
+    };
+
     Generator.smalrubotS1_action = function (block) {
-        const action = Generator.quote_(Generator.getFieldValue(block, 'ACTION', Generator.ORDER_NONE) || 'forward');
-        return `studuino.action(${action})\n`;
+        return `studuino.action(${choice(block, 'ACTION', 'forward')})\n`;
     };
 
     Generator.smalrubotS1_actionAndStopAfter = function (block) {
-        const action = Generator.quote_(Generator.getFieldValue(block, 'ACTION', Generator.ORDER_NONE) || 'forward');
         const secs = Generator.valueToCode(block, 'SECS', Generator.ORDER_NONE) || 1;
-        return `studuino.action(${action}, ${secs})\n`;
+        return `studuino.action(${choice(block, 'ACTION', 'forward')}, ${secs})\n`;
     };
 
     Generator.smalrubotS1_bendArm = function (block) {
@@ -35,46 +44,34 @@ export default function (Generator) {
     };
 
     Generator.smalrubotS1_getSensorValue = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return [`studuino.sensor_value(${position})`, Generator.ORDER_ATOMIC];
+        return [`studuino.sensor_value(${choice(block, 'POSITION', 'left')})`, Generator.ORDER_ATOMIC];
     };
 
     Generator.smalrubotS1_turnLedOn = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return `studuino.led(${position}, true)\n`;
+        return `studuino.turn_led_on(${choice(block, 'POSITION', 'left')})\n`;
     };
 
     Generator.smalrubotS1_turnLedOff = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return `studuino.led(${position}, false)\n`;
+        return `studuino.turn_led_off(${choice(block, 'POSITION', 'left')})\n`;
     };
 
     Generator.smalrubotS1_getMotorSpeed = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
-        return [`studuino.get_motor_speed(${position})`, Generator.ORDER_ATOMIC];
+        return [`studuino.motor_speed(${choice(block, 'POSITION', 'left')})`, Generator.ORDER_ATOMIC];
     };
 
     Generator.smalrubotS1_setMotorSpeed = function (block) {
-        const position = Generator.quote_(Generator.getFieldValue(block, 'POSITION', Generator.ORDER_NONE) || 'left');
         const speed = Generator.valueToCode(block, 'SPEED', Generator.ORDER_NONE) || 1;
-        return `studuino.set_motor_speed(${position}, ${speed})\n`;
+        return `studuino.set_motor_speed(${choice(block, 'POSITION', 'left')}, ${speed})\n`;
     };
 
     Generator.smalrubotS1_controlMotor = function (block) {
-        const motor = Generator.quote_(Generator.getFieldValue(block, 'MOTOR', Generator.ORDER_NONE) || 'M1');
-        const direction = Generator.quote_(
-            Generator.getFieldValue(block, 'DIRECTION', Generator.ORDER_NONE) || 'normal',
-        );
-        return `studuino.dc_motor(${motor}, ${direction})\n`;
+        return `studuino.control_motor(${choice(block, 'MOTOR', 'M1')}, ${choice(block, 'DIRECTION', 'normal')})\n`;
     };
 
     Generator.smalrubotS1_controlMotorAndStopAfter = function (block) {
-        const motor = Generator.quote_(Generator.getFieldValue(block, 'MOTOR', Generator.ORDER_NONE) || 'M1');
-        const direction = Generator.quote_(
-            Generator.getFieldValue(block, 'DIRECTION', Generator.ORDER_NONE) || 'normal',
-        );
         const secs = Generator.valueToCode(block, 'SECS', Generator.ORDER_NONE) || 0.5;
-        return `studuino.dc_motor(${motor}, ${direction}, ${secs})\n`;
+        const motor = choice(block, 'MOTOR', 'M1');
+        return `studuino.control_motor(${motor}, ${choice(block, 'DIRECTION', 'normal')}, ${secs})\n`;
     };
 
     Generator.smalrubotS1_setArmCalibration = function (block) {
@@ -82,7 +79,7 @@ export default function (Generator) {
         return `studuino.arm_calibration = ${degree}\n`;
     };
 
-    // === Studuino mode (#2218): the part blocks and `class Studuino` ===
+    // === Studuino mode (#2218): the part blocks and `studuino do ... end` ===
 
     /**
      * The value of a menu argument (`PORT`, `DIRECTION`, ...). It is read from the field of the
@@ -107,7 +104,19 @@ export default function (Generator) {
         return typeof port === 'string' && port !== '' ? port : FALLBACK_PORTS[kind];
     };
 
-    const partCode = (kind, port) => `${STUDUINO_RECEIVER}.${partMethodName(kind, port)}`;
+    /**
+     * The ports of the parts that the current target sees (the port settings in Studuino mode, the
+     * fixed ports in normal mode), or null when the target has no runtime.
+     * @returns {?object} Port name → part.
+     */
+    const activePorts = () => {
+        const target = Generator.currentTarget;
+        if (!target || !target.runtime) return null;
+        return getActiveStuduinoSettings(target.runtime).ports;
+    };
+
+    // `studuino.light_sensor` (only one light sensor) / `studuino.led(:A0)` (two or more LEDs) (#3155)
+    const partCode = (kind, port) => partCallCode(kind, port, activePorts());
 
     const callsByOpcode = new Map();
     PART_CALLS.forEach((call) => {
@@ -151,17 +160,17 @@ export default function (Generator) {
     };
 
     /**
-     * `class Studuino ... end` of the Stage in Studuino mode (#2218), or '' (other targets, normal
+     * `studuino do ... end` of the Stage in Studuino mode (#3155), or '' (other targets, normal
      * mode). The port settings are in `runtime.extensionStorage`, not in the blocks, so they are
      * written here from the settings.
-     * @returns {string} The Ruby code of the class.
+     * @returns {string} The Ruby code of the declaration.
      */
-    Generator.studuinoClass_ = function () {
+    Generator.studuinoDeclaration_ = function () {
         const target = this.currentTarget;
         if (!target || !target.isStage || !target.runtime) return '';
         const settings = getStuduinoSettings(target.runtime);
         if (settings.mode !== 'studuino') return '';
-        return studuinoClassCode(settings, Generator.INDENT);
+        return studuinoDeclarationCode(settings, Generator.INDENT);
     };
 
     return Generator;

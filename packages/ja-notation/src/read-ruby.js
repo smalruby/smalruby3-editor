@@ -15,6 +15,7 @@
 // The lines of the JaAST are the lines of the Ruby. The settings are read from
 // the comments at the top (./settings.js), and what they change is changed
 // back on the tree: with indexes from 1, `@A[i - 1]` is read as `A[i]`.
+import { jaParameterName } from './parameter-name.js';
 import { callOf, childrenOf, field, hasFlag, SourceIndex, statementsOf, typeOf, unwrap } from './prism-reader.js';
 import { each, run } from './run.js';
 import { indexToJa, readSettings } from './settings.js';
@@ -71,7 +72,14 @@ class RubyReader {
     constructor(result, source, options) {
         this.index = new SourceIndex(source);
         this.options = options;
+        // The Ruby names of the parameters of the function being read (null outside one).
+        this.params = null;
         this.calls = options.calls || {};
+        this.keywordCalls = options.keywordCalls || {};
+        this.blockCalls = options.blockCalls || {};
+        // The statement being read: a table may read a call as an assignment only when the
+        // call is the statement itself.
+        this.statementNode = null;
         this.passthrough = options.passthrough || new Set();
         this.errors = [];
         // Where each error is (character index), to tell whether a RubyCode has one in it.
@@ -317,12 +325,19 @@ class RubyReader {
      * @param {Array<object>} nodes - The prism statements.
      * @param {?{from: number, to: number}} range - The lines the body has (null
      *   when the statements are only read for their errors).
+     * @param {boolean} [top] - Whether they are the statements of the program (not inside
+     *   another statement), where a call with a block may be read open (`openBlockCall`).
      * @yields {object} The readings of its parts (./run.js).
      * @returns {Array<object>} The JaAST statements.
      */
-    *statements(nodes, range) {
+    *statements(nodes, range, top = false) {
         const out = [];
         for (let i = 0; i < nodes.length; i++) {
+            const open = top ? yield this.openBlockCall(nodes[i]) : null;
+            if (open) {
+                out.push(...open);
+                continue;
+            }
             const pair =
                 (yield this.countingLoop(nodes[i], nodes[i + 1])) || (yield this.input(nodes[i], nodes[i + 1]));
             if (pair) {
@@ -408,7 +423,13 @@ class RubyReader {
         if (call && call.block) return yield this.blockCall(call);
         const append = yield this.append(node, call);
         if (append) return append;
+        const outer = this.statementNode;
+        this.statementNode = node;
         const expression = yield this.expression(node);
+        this.statementNode = outer;
+        if (expression.type === 'Assign') {
+            return this.at(node, { type: 'Assign', target: expression.target, value: expression.value });
+        }
         if (expression.type === 'RubyCode') return this.at(node, { ...expression, type: 'RubyCode' });
         return this.at(node, { type: 'ExpressionStatement', expression });
     }
@@ -434,6 +455,45 @@ class RubyReader {
     }
 
     /**
+     * A call with a block of the program (not inside another statement) that the caller's
+     * table reads (`options.blockCalls`): the call alone, and the statements of its block
+     * below it at the same level. Its `end` has no line in the Japanese (a comment on it goes to
+     * the line of the call). The call keeps the line of its `end` (`closeLine`), so the caller
+     * can tell the statements of the block from the ones after it.
+     * @param {object} node - The statement.
+     * @yields {object} The readings of its parts (./run.js).
+     * @returns {?Array<object>} The statements, or null when it is not one.
+     */
+    *openBlockCall(node) {
+        const call = callOf(node);
+        if (!call || !call.block || typeOf(call.block) !== 'BlockNode') return null;
+        if (field(call.block, 'parameters') !== null) return null;
+        const table = this.blockCalls[call.name];
+        const body = field(call.block, 'body');
+        if (!table || (body !== null && typeOf(body) !== 'StatementsNode')) return null;
+        const positional = call.keywordArgs ? call.keywordArgs.args : call.args;
+        if (!positional) return null;
+        const keywords = call.keywordArgs ? call.keywordArgs.keywords : {};
+        const read = table({ ...call, args: positional, keywords }, this.helpers());
+        if (!read) return null;
+        const line = this.lineOf(node);
+        const closeLine = this.endLineOf(node);
+        const where = { line, column: this.index.place(this.span(node).start).column };
+        const statement = this.at(
+            node,
+            { type: 'ExpressionStatement', expression: { ...read, ...where } },
+            { endLine: line },
+        );
+        statement.closeLine = closeLine;
+        // The comment on its `end` (`end # c`) goes to the line of the call too, as the `end` has
+        // no line in the Japanese: otherwise it would be a line of its own in the block.
+        const comment = [this.takeComments(line, line), this.takeComments(closeLine)].filter(Boolean).join(' ');
+        if (comment) statement.comment = comment;
+        const inside = yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 });
+        return [statement, ...inside];
+    }
+
+    /**
      * A statement with no Japanese form.
      * @param {object} node - The node.
      * @yields {object} The readings of its parts (./run.js).
@@ -444,6 +504,16 @@ class RubyReader {
     }
 
     /**
+     * The Japanese name of a local variable: a parameter of the function being
+     * read in capitals is written in Ruby with `_` before it (./parameter-name.js).
+     * @param {string} name - The Ruby name.
+     * @returns {string} The Japanese name.
+     */
+    localName(name) {
+        return this.params && this.params.has(name) ? jaParameterName(name) : name;
+    }
+
+    /**
      * The target of a variable write, or null when the variable has no Japanese name.
      * @param {object} node - The write (or target) node.
      * @returns {?object} The Name.
@@ -451,7 +521,8 @@ class RubyReader {
     target(node) {
         const type = typeOf(node);
         const name = field(node, 'name');
-        if (type.startsWith('Local')) return { type: 'Name', name, line: this.lineOf(node), column: 0 };
+        if (type.startsWith('Local'))
+            return { type: 'Name', name: this.localName(name), line: this.lineOf(node), column: 0 };
         // With no table, a name in capitals is a constant (`A = 3`, as `buildRuby` writes it).
         if (type.startsWith('Constant') && !this.options.variable) {
             return { type: 'Name', name, line: this.lineOf(node), column: 0 };
@@ -678,11 +749,15 @@ class RubyReader {
         const line = this.lineOf(node);
         const closeLine = this.lineOf(end);
         const comment = this.takeComments(line);
+        const outer = this.params;
+        this.params = new Set(params);
+        const statements = yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 });
+        this.params = outer;
         const statement = {
             type: 'FunctionDef',
             name: field(node, 'name'),
-            params,
-            body: yield this.statements(statementsOf(body), { from: line + 1, to: closeLine - 1 }),
+            params: params.map(jaParameterName),
+            body: statements,
             line,
             column: 0,
             endLine: closeLine,
@@ -1056,6 +1131,7 @@ class RubyReader {
             this.helperSet = {
                 expression: (node) => run(this.expression(node)),
                 call: (name, args) => ({ type: 'Call', name, args, line: 0, column: 0 }),
+                assign: (target, value) => ({ type: 'Assign', target, value, line: 0, column: 0 }),
                 callOf,
                 typeOf,
                 unwrap,
@@ -1108,7 +1184,7 @@ class RubyReader {
                 return name ? { type: 'Name', name, ...where } : yield this.raw(node);
             }
             case 'LocalVariableReadNode':
-                return { type: 'Name', name: field(node, 'name'), ...where };
+                return { type: 'Name', name: this.localName(field(node, 'name')), ...where };
             case 'GlobalVariableReadNode':
                 this.failStageVariable(node);
                 return yield this.raw(node);
@@ -1253,6 +1329,14 @@ class RubyReader {
     *callExpression(node, where) {
         const call = callOf(node);
         const { name, receiver, args } = call;
+        if (!call.block && call.keywordArgs) {
+            // Only the tables made for keyword arguments see them: a table of
+            // positional arguments would leave the keywords out of the Japanese.
+            const table = this.keywordCalls[name];
+            const read = table ? table({ ...call, ...call.keywordArgs }, this.helpers()) : null;
+            // An assignment is a statement: only the call that is the statement itself is one.
+            if (read && (read.type !== 'Assign' || node === this.statementNode)) return { ...read, ...where };
+        }
         if (call.block || !args) {
             if (!this.isKnownCall(call)) this.failCall(call);
             return yield this.raw(node);
@@ -1284,7 +1368,9 @@ class RubyReader {
         const read = table ? table(call, this.helpers()) : null;
         if (read) return { ...read, ...where };
         if (!receiver && this.functions.has(name)) {
-            if (call.isVariableCall) return { type: 'Name', name, ...where };
+            // A function the program defines is called with `()` in the Japanese, also when the
+            // Ruby calls it without (`f`, as the blocks write a custom block with no argument),
+            // so it is not read as a variable.
             return { type: 'Call', name, args: yield each(args, (arg) => this.expression(arg)), ...where };
         }
         if (!receiver && this.passthrough.has(name)) {
@@ -1308,7 +1394,7 @@ class RubyReader {
         });
         const lineCount = this.index.lineCount;
         const body = run(
-            this.statements(statementsOf(field(result.value, 'statements')), { from: 1, to: lineCount }),
+            this.statements(statementsOf(field(result.value, 'statements')), { from: 1, to: lineCount }, true),
         );
         // A comment no statement took (one at the end of a line of an expression
         // over lines) is kept on its own line rather than lost.
@@ -1411,6 +1497,19 @@ const nameCounters = (program, counterLoops, reservedNames = []) => {
  *   Japanese of a call (`puts(x)` → `表示する(x)`), or null when it is not one.
  *   `call` is `{name, receiver, args, hasParens, node}` (prism nodes); the
  *   helpers read them (`expression`, `call`, `callOf`, `typeOf`, `unwrap`, `text`).
+ * @param {object} [options.keywordCalls] - `{method: (call, helpers) => ?JaAST}`: the
+ *   Japanese of a call that ends with keyword arguments (`record(result: x)` →
+ *   `記録する(x)`), or null when it is not one. `call` is as for `calls`, with
+ *   `args` the arguments before the keywords and `keywords` `{keyword: node}`.
+ *   A call with keyword arguments is read only here (`calls` is not asked). The reading of a
+ *   call that is a statement by itself may be an assignment (`helpers.assign(target, value)`:
+ *   `collect(a, into: x)` → `x = 集める(a)`); in an expression, such a reading is not taken.
+ * @param {object} [options.blockCalls] - `{method: (call, helpers) => ?JaAST}`: a call with
+ *   a block with no parameter (`start(name: x) do ... end`), a statement of the program (not
+ *   inside another), that the Japanese writes as the call alone (`始める(x)`) with the
+ *   statements of the block below it, at the same level. `call` is as for `keywordCalls`
+ *   (`keywords` is `{}` when there is none). The statement of the call has the line of the
+ *   `end` as `closeLine`.
  * @param {object} [options.input] - The inputs: `isQuestion(call, helpers)` and
  *   `kindOf(valueNode, helpers)` read a question with the assignment of its answer
  *   on the next line (`ask("")` / `x = answer`), `kindOfAlone(valueNode, helpers)`

@@ -230,12 +230,12 @@
 | 部分・状態 | 値 | トークン | 理由 |
 |---|---|---|---|
 | 右の列の幅 | ステージの幅（小 240・中 360・大 480・狭い画面の大 408）にステージの左右の枠（1px ずつ）を足したもの。コンソールを出しても隠しても同じ幅で、旗・止める・`>_` と札が動かない。大きさのボタンの見た目はそのまま、意味を「右の列の幅」に読みかえる | `getStageDimensions` | 新しい部品を足さない。エディタの列の決め方を変えない |
-| コンソール（`.console.in-column`） | 右の列の高さいっぱい（上の段と札を除く）・上に `$space` あける・角丸 `$radius-medium`。地は暗い色のまま（ステージに重ねるときと同じ） | `$space`・`$radius-medium` | 端末らしさ。ライト・ダークのどちらでも同じに見える。日本語タブの緑はエディタの帯だけに使う（色の意味を増やさない） |
+| コンソール（`.console.in-column`） | 右の列の高さいっぱい（上の段と札を除く）・角丸 `$radius-medium`。上の端は左のスクリプトエリアの上の端（タブの下の端）と同じ高さ（縦の短い画面ではタブの列が 2.25rem に低くなるので、コンソールや基板を出しているあいだはステージの見出しも 2.25rem に縮める。ボタン（2rem + 2px）は見出しに収まり、下の欄に隠れない）。地は暗い色のまま（ステージに重ねるときと同じ） | `$radius-medium` | 端末らしさ。ライト・ダークのどちらでも同じに見える。日本語タブの緑はエディタの帯だけに使う（色の意味を増やさない）。左右の欄の上の端がそろうと、すき間が目立たない |
 | ［ステージにもどる］ | 右の列に出すときは出さない（ステージに重ねる全画面・プレーヤーだけ） | | `>_` と札があるので重ねない |
 | `>_` のボタン | 止めるの右。緑の旗・止めると同じ 2rem の四角・角丸 0.25rem・ホバーの地 `$looks-light-transparent`。出しているあいだは「押した」の地 `$looks-transparent`。ツールチップは「コンソールを隠す / コンソールを出す」。隠しているあいだに出た行の数を札で出す | `$radius-small`・`$looks-light-transparent`・`$looks-transparent` | 旗・止めると並ぶ操作として同じ形にする。日本語タブのあいだいつも出すので、閉じて開き直せなくなることが無い |
 | `>_` で隠したとき | 右の列の幅のステージを見せる。日本語タブ以外では、いつものステージと一覧に戻る | | キャラクターを動かすプログラムを日本語で試したい人の逃げ道 |
 | 入力を待つとき | 日本語タブでは、隠していてもコンソールを出す。ほかのタブでは、隠していればステージの質問の欄で答える（コンソールを出していれば、コンソールで答える） | | 答えられないまま止まるのを防ぐ。ほかのタブの「聞いて待つ」はキャラクターを動かすプログラムに多く、ステージを隠すと動きが見えなくなる |
-| 下の札（`.strip`） | 地 `$ui-white`・枠 `1px solid $ui-black-transparent`・角丸 `$radius-medium`・余白 0.375rem 0.625rem・上下に `$space`・文字 `$font-size-small`。名前は太字、「スプライトと背景を見る」は文字リンクの青（`$motion-tertiary`）と下線 | `$color-surface`・`$color-border`・`$color-action`・`$radius-medium`・`$font-size-small` | 白い欄の形（下の「独自の画面で使う形」）。新しい色は足さない。上流の `$motion-primary` は白に 2.9:1 で小さい文字には薄い |
+| 下の札（`.strip`） | 左の下の「バックパック」の見出し（`backpack.css` の `.backpack-header`）と同じ形: 地 `$ui-white`・枠 `1px solid $ui-black-transparent`・上の左右の角丸 `$space`・余白 0.25rem 0.625rem・上に 0.5rem・下はあけず窓の下の端に付ける・文字 0.85rem。名前は太字、「スプライトと背景を見る」は文字リンクの青（`$color-action`）と下線 | `$color-action` | 左右の下の帯が同じ高さ・同じ形で並び、札が浮いて見えない。新しい色は足さない。上流の `$motion-primary` は白に 2.9:1 で小さい文字には薄い |
 | 札を押したとき | コンソールを出していれば、コンソールを隠してステージと一覧を見せる。日本語タブでコンソールを隠しているときは、その場で一覧を開き（ステージの下）、もう一度押すと閉じる（「スプライトと背景を隠す」）。コンソールを出し直すと一覧は閉じる | | コンソールと一覧を同時に出さない。選んだスプライトの日本語に切りかわり、札の名前も変わる |
 | タブを移ったとき | コード・コスチューム・音のタブへ移っても、出し入れの状態はそのまま（出していれば、そのタブでもコンソールだけ）。ルビータブを開くと、いつものステージと一覧に戻る（`>_` で出せば、ルビータブでもコンソールだけ） | | 人が隠したもの・出したものを勝手に変えない |
 | スマホ（MobileGui） | 札は出さない（MobileSpritePanel が同じ役割）。`>_` は再生の画面（全画面）でだけ出す。右の列のほかの形はここでは扱わない（別に決める） | | 編集中の右の列は幅 0 で、画面の外に描かれていた |
@@ -251,7 +251,7 @@
 | 部分・状態 | 値 | トークン | 理由 |
 |---|---|---|---|
 | 右の列の幅 | 列の幅いっぱい。少なくともステージの幅（小 240・中 360・大 480）にステージの左右の枠を足したもの（コンソールと同じ） | `getStageDimensions`（最小の幅） | 基板を出しても隠しても、旗・止める・書きこみのボタンが動かない。小さいステージでは列がステージより広いので、ステージの幅にすると右に空きができる |
-| 基板（`.column-panel`） | 右の列の高さいっぱい（上に `$space`・札を除く）。白い欄の形: 地 `$color-surface`・枠 `1px solid $color-border`・角丸 `$radius-medium`。本文だけがスクロールする | `$color-surface`・`$color-border`・`$radius-medium` | 「独自の画面で使う形」の白い欄。部品が多くても見出しと下の一言が見える |
+| 基板（`.column-panel`） | 右の列の高さいっぱい（札を除く）。上の端は左のスクリプトエリアの上の端と同じ高さ（コンソールと同じ）。白い欄の形: 地 `$color-surface`・枠 `1px solid $color-border`・角丸 `$radius-medium`。本文だけがスクロールする | `$color-surface`・`$color-border`・`$radius-medium` | 「独自の画面で使う形」の白い欄。部品が多くても見出しと下の一言が見える |
 | 見出し | 「練習用の基板」（0.8125rem 太字）と、その下に「旗を押すと、この基板で試せます」（`$font-size-small`・`$color-text-muted`）。地は薄い緑 `$color-success-background`、下に枠の線 | `$color-success-background` | Studuino モードの札・書きこみのボタンと同じ緑の系統。緑の地に白い文字は小さい文字に薄いので、薄い緑の地に本文の色 |
 | 並べ方 | 1 列。センサー（入力）の段の下に、仕事を行う部分（出力）の段。どのステージの大きさでも同じ | | 人間の答え（「1 列がよい」）。小さいステージでも同じ形で、目の動きが上から下の 1 本 |
 | 下の一言 | 「Studuino に書きこむと、本物の基板で動きます。」（`$font-size-small`・`$color-text-muted`・上に枠の線） | | 試すことと書きこむことの違いを、基板の上で伝える |
@@ -286,7 +286,7 @@
 | 追加 | 中身 | ファイル | マーカー |
 |---|---|---|---|
 | Ruby タブ | 4 つめのタブ。タブの並びを `.tab-list-container` で包む | `gui.jsx`・`gui.css` | `Ruby tab list container`（`gui.css`） |
-| タブの右のリンク | プライバシーポリシー・フィードバック・不具合の報告（`.legal-links`・`.privacy-link`・`.feedback-link`: 0.65rem・`$text-primary-transparent`、ホバーで `$text-primary` と下線） | `gui.jsx`・`gui.css` | `legal links`（`gui.css`。不具合の報告のリンクは `bug report modal`、iPad の縦向きで消す規則は `iPad portrait legal links cleanup`） |
+| タブの右のリンク | プライバシーポリシー・フィードバック・不具合の報告（`.legal-links`・`.privacy-link`・`.feedback-link`: 0.65rem・`$text-primary-transparent`、ホバーで `$text-primary` と下線）。新しいタブで開くプライバシーポリシー・フィードバックには外部リンクのアイコン（[`components/buttons.md`](components/buttons.md) の「外部リンクのアイコン」）を付ける | `gui.jsx`・`gui.css` | `legal links`（`gui.css`。不具合の報告のリンクは `bug report modal`、iPad の縦向きで消す規則は `iPad portrait legal links cleanup`） |
 | 「中」のステージ | 0.75 倍（360 × 270）の大きさを足し、既定にする。大きさのボタンが 3 つになる | `layout-constants.js`・`screen-utils.js`・`stage-header.jsx`・`containers/stage-header.jsx`・`reducers/stage-size.js` | `middle stage size` |
 | 「中」のときの詰めた並び | スプライトの情報を 2 段に詰める（`.compact`）。ステージの欄の見出しを出さない（`.no-header`） | `sprite-info.css`・`stage-selector.css` ほか | `compact middle sprite info`・`middle stage selector without header` |
 | パレットの ◀ のボタン | ブロックのパレットを閉じる・開く | `containers/blocks.jsx` ほか | `palette-toggle initial render` ほか |

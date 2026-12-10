@@ -49,4 +49,26 @@ const japaneseScriptsToStart = (blocks, runtime) =>
         );
     });
 
-export { japaneseGreenFlagRun, japaneseScriptsToRun, japaneseScriptsToStart };
+// The opcode of the koshien connect HAT, the one hat the Japanese can write (docs/dncl/koshien.md).
+const KOSHIEN_CONNECT_GAME = 'koshien_connectGame';
+
+/**
+ * Whether the koshien game must be started over after the Japanese run of the green flag made
+ * the blocks again. The green flag started the connect HAT before that, and making the blocks
+ * again retires its thread; the client is still connected, so the HAT alone would not run again.
+ * @param {object} blocks - The blocks container of the editing target.
+ * @param {object} runtime - The VM runtime.
+ * @returns {boolean} Whether a connect HAT has no running thread.
+ */
+const koshienGameToRestart = (blocks, runtime) =>
+    blocks
+        .getScripts()
+        .some(
+            (topBlockId) =>
+                blocks.getOpcode(blocks.getBlock(topBlockId)) === KOSHIEN_CONNECT_GAME &&
+                !runtime.threads.some(
+                    (thread) => thread.topBlock === topBlockId && thread.status !== THREAD_STATUS_DONE,
+                ),
+        );
+
+export { japaneseGreenFlagRun, japaneseScriptsToRun, japaneseScriptsToStart, koshienGameToRestart };

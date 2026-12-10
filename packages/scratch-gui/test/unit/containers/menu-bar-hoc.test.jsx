@@ -210,5 +210,45 @@ describe('Menu Bar HOC', () => {
             expect(props).not.toHaveProperty('showLessonsTooltip');
         });
     });
+    // Issue #3311: while in a classroom assignment with a lesson, the Lessons
+    // button opens only the assignment's challenges (also after a reload).
+    describe('lessons button in a classroom assignment', () => {
+        const clickLessons = classroom => {
+            const PropsProbe = jest.fn(() => null);
+            const WrappedComponent = MenuBarHOC(PropsProbe);
+            const lessonStore = mockStore({
+                scratchGui: {
+                    projectChanged: false,
+                    tutorialOnboarding: tutorialOnboardingInitialState,
+                    lessonMode: lessonModeInitialState,
+                    classroom
+                }
+            });
+            render(<WrappedComponent store={lessonStore} />);
+            const props = PropsProbe.mock.calls[PropsProbe.mock.calls.length - 1][0];
+            expect(props).not.toHaveProperty('lessonsAssignmentOnly');
+            expect(props).not.toHaveProperty('lessonsChallengeId');
+            props.onOpenLessonsLibrary({type: 'click'});
+            return lessonStore.getActions().map(action => action.type);
+        };
+
+        test('opens only the assignment challenges', () => {
+            const types = clickLessons({
+                role: 'student',
+                sessionToken: 'dummy-session',
+                studentLesson: {courseId: 'kyou-kara-programmer', challengeIds: ['l1-c1']}
+            });
+            expect(types).toContain('scratch-gui/lesson-mode/SET_LIBRARY_ASSIGNMENT_ONLY');
+            expect(types).toContain('scratch-gui/modals/OPEN_MODAL');
+        });
+
+        test('opens the whole course outside an assignment with a lesson', () => {
+            const types = clickLessons(null);
+            expect(types).toEqual([
+                'scratch-gui/tutorial-onboarding/MARK_TUTORIAL_SEEN',
+                'scratch-gui/modals/OPEN_MODAL'
+            ]);
+        });
+    });
     // === Smalruby: End of lessons button ===
 });

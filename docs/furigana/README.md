@@ -74,6 +74,9 @@ Ruby タブの **ruby-toolbar** 内にある「ふりがな」モード切替ボ
   - `'false'` 以外（未設定含む）→ ON
   - `'false'` のみ OFF
   - 日本語以外のロケールでは無視される
+  - レッスンの setup（`rubyMode: 'furigana'` / `'ruby'`。`lib/lessons/apply-setup.js`）も書きかえる。ルビータブはずっと
+    出たままで、このキーを読むのは作られたときだけなので、setup は `smalruby:furiganaSetting` のイベント（detail は
+    `{ enabled }`）も出し、出ているルビータブがそれに従う
 - **URL パラメータ**: `?rubyMode=furigana` または `?rubyMode=rubi` で強制 ON。`?rubyMode=ruby` で強制 OFF（`?rubyMode=dncl` は日本語タブ。ふりがなの設定は変えず、日本語タブでは描かない）。`src/lib/url-params.js` で解析
 
 ## 実装のポイント / ハマりどころ

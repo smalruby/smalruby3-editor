@@ -88,6 +88,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'The program is too large around here.',
     'gui.studuinoWrite.notice.tooManyVariables': 'With this variable, there are more than {limit} variables.',
     'gui.studuinoWrite.notice.unsupportedBlock': 'This block can not be used in the Studuino mode.',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'Here a block definition calls itself. Studuino can not use a block definition that calls itself.',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'With this block, there are more than {limit} block definitions.',
+    'gui.studuinoWrite.notice.tooManyArguments': 'This block definition has more than {limit} inputs.',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'Block definitions call each other too deeply from here. Studuino can go up to {limit} levels.',
     'gui.studuinoWrite.notice.label.stop': 'Fix',
     'gui.studuinoWrite.notice.label.warning': 'Note',
     'gui.studuinoWrite.notice.label.info': 'Used',
@@ -170,6 +176,7 @@ export default {
     'gui.classroom.title': 'Classroom',
     'gui.menuBar.classroom': 'Classroom',
     'gui.classroomTeacherMenu.label': 'Class Management',
+    'gui.classroomTeacherMenu.resume': 'Back to class management',
     'gui.classroomTeacherMenu.currentAssignment': 'Open current assignment',
     'gui.classroomTeacherMenu.classList': 'Open class list',
     'gui.classroomTeacherMenu.notifications': 'Notifications',
@@ -426,6 +433,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'Your session has expired. Please rejoin the classroom.',
     'gui.classroom.sessionExpiredBanner': 'Session expired.',
     'gui.classroom.alert.rejoin': 'Rejoin',
+    'gui.classroom.teacherSessionExpiredBanner': 'Your login has expired.',
+    'gui.classroom.alert.relogin': 'Log in again',
     'gui.classroom.error.networkUnreachable':
         'Could not connect to the server. Please check that your network or firewall allows access to {host} (HTTPS / port 443).',
     'gui.classroom.error.generic': 'An unexpected error occurred. Please try again.',
@@ -608,7 +617,7 @@ export default {
     'gui.classroom.classAi.confirm': 'This class meets the conditions (required)',
     'gui.classroom.classAi.urlChange': 'Change the page students open (now {url})',
     'gui.classroom.classAi.urlLabel': 'Page students open',
-    'gui.classroom.classAi.try': 'Try (new tab)',
+    'gui.classroom.classAi.try': 'Try',
     'gui.classroom.classAi.urlError.required': 'Enter the URL.',
     'gui.classroom.classAi.urlError.https': 'Enter a URL that starts with https://.',
     'gui.classroom.classAi.urlError.adultOnly': "This service is only for ages 18 and up, so it can't be used.",
@@ -816,8 +825,7 @@ export default {
     'gui.classroom.shared.levelHigh': 'High school',
     'gui.classroom.shared.levelOther': 'Other',
     'gui.classroom.shared.formHint':
-        'The assignment pages and starter project are published as a snapshot. ' +
-        'Submissions and student data are never shared.',
+        'Only the assignment pages and starter are published. Submissions and student data are never shared.',
     'gui.classroom.shared.titlePlaceholder': 'e.g. Cat collector for beginners',
     'gui.classroom.shared.summaryPlaceholder': 'e.g. A first game-making lesson',
     'gui.classroom.shared.subjectPlaceholder': 'e.g. Integrated studies',
@@ -844,15 +852,15 @@ export default {
     'gui.classroom.shared.optional': '(optional)',
     'gui.classroom.shared.advanced': 'Advanced settings',
     'gui.classroom.shared.advancedSummary':
-        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Display name: {author}',
+        'Lessons: {lessons} · Tags: {tags} · Supplement: {url} · Affiliation: {affiliation}',
     'gui.classroom.shared.lessonCountLabel': 'Lessons',
     'gui.classroom.shared.tagsLabel': 'Tags (comma separated, up to 5)',
     'gui.classroom.shared.urlLabel': 'Supplement URL (https only)',
     'gui.classroom.shared.authorNameLabel': 'Display name (shown as the author credit)',
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
-    'gui.classroom.shared.authorMissing': 'please enter',
     'gui.classroom.shared.urlSet': 'set',
+    'gui.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',
@@ -876,17 +884,30 @@ export default {
     'gui.classroom.shared.unlistedBadge': 'Unlisted',
     'gui.classroom.shared.gradesBadge': 'Grade {grades}',
     'gui.classroom.shared.cardMeta': 'by {author} — imported {count} times',
+    'gui.classroom.shared.cardMetaNoAuthor': 'imported {count} times',
     'gui.classroom.shared.reportTitle': 'Report this assignment?',
     'gui.classroom.shared.reportReasonLabel': 'Reason for the report',
+    'gui.classroom.shared.reportReasonHint': '(required, up to 200 characters)',
     'gui.classroom.shared.importedOpen': 'Open the assignment',
+    'gui.classroom.toast.close': 'Close',
     'gui.classroom.shared.hasStarter': 'Includes a starter project — importing loads it for your class.',
     'gui.classroom.shared.urlButton': 'Supplement material (lesson plan etc.)',
-    'gui.classroom.shared.urlConfirm': 'Opens an external site ({domain}). Its content is managed by the author.',
+    'gui.classroom.shared.urlConfirmNote': 'The linked content is managed by the author.',
+    'gui.classroom.shared.urlConfirmTitle': 'Open an external site?',
     'gui.classroom.shared.urlOpen': 'Open',
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
+    'gui.classroom.shared.unlistConfirmTitle': 'Withdraw "{title}"?',
+    'gui.classroom.shared.unlistConfirmNote':
+        'It will no longer appear in みんなの課題. You can bring it back anytime with "Republish".',
+    'gui.classroom.shared.unlistDone': 'Withdrew "{title}".',
+    'gui.classroom.shared.republishDone': 'Republished "{title}".',
     'gui.classroom.shared.report': 'Report',
-    'gui.classroom.shared.reportPlaceholder': 'Why are you reporting this? (required)',
+    'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
+    'gui.classroom.shared.recommendedNote':
+        'Publish it to みんなの課題 and teachers across the country can use it in their lessons.',
+    'gui.classroom.shared.recommendedLater': 'Later',
+    'gui.classroom.shared.reportPlaceholder': 'e.g. It contains images that are not suitable for school',
     'gui.classroom.shared.reportSubmit': 'Send report',
     'gui.classroom.shared.reportSent': 'Thank you. The report has been sent to the operators.',
     'gui.classroom.shared.import': 'Import into this class',
@@ -957,16 +978,30 @@ export default {
     'gui.classroom.lessonSettings.sentenceAll': 'All {total}',
     'gui.classroom.lessonSettings.sentenceCount': '{target} of {total}',
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence} (including {required} ★)',
-    'gui.classroom.lessonSettings.requiredMark': 'Make required',
     'gui.classroom.lessonSettings.requiredMarkLabel': 'Make {challenge} required',
     'gui.classroom.lessonSettings.countLabel': 'Number of challenges to complete',
     'gui.classroom.lessonSettings.missingChallenges':
         '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'This course is not in this version of Smalruby. The setting is kept as it is; choose another course to change it.',
+    'gui.classroom.lessonSettings.requiredOn': 'Required (A)',
+    'gui.classroom.lessonSettings.advancedOn': 'Advanced (S)',
+    'gui.classroom.lessonProgress.legendAdvanced': '☆ Advanced',
+    'gui.classroom.lessonCourses.audience': 'Grades',
+    'gui.classroom.lessonCourses.category': 'Category',
+    'gui.classroom.lessonCourses.all': 'All',
+    'gui.classroom.lessonCourses.elementaryMiddle': 'Grades 3–4',
+    'gui.classroom.lessonCourses.elementaryUpper': 'Grades 5–6',
+    'gui.classroom.lessonCourses.juniorHigh': 'Junior high',
+    'gui.classroom.lessonCourses.challenges': '{total} challenges',
+    'gui.classroom.lessonCourses.challengesAdvanced':
+        '{total} challenges ({required} required · {advanced} advanced)',
+    'gui.classroom.lessonCourses.equipment.microbit': 'Needs a micro:bit',
+    'gui.classroom.lessonCourses.equipment.studuino': 'Needs a Studuino',
+    'gui.classroom.lessonCourses.empty': 'No course matches. Choose "All" to see every course.',
     'gui.classroom.lessonSettings.course': 'Course',
     'gui.classroom.lessonSettings.challengesHint':
-        "Check a lesson to add all its challenges, then remove the ones you don't need. Students see only the chosen challenges, in the lesson order.",
+        "Choosing a course adds all its challenges with the lesson's marks: ★ required (A) and ☆ advanced (S). Uncheck the ones you don't need and press a mark to switch it. Students see only the chosen challenges, in the lesson order.",
     'gui.classroom.lessonSettings.completion': 'Completion condition',
     'gui.classroom.lessonSettings.completionCount': '{count} (including the required ones)',
     'gui.classroom.lessonSettings.sentencePreview': 'Students see: {sentence}',
@@ -1234,12 +1269,12 @@ export default {
         '"{ METHOD }" cannot be used directly on a hash literal.\nPut the hash in a variable first (e.g. @h), then use @h.{ METHOD }.',
     'gui.smalruby3.rubyToBlocksConverter.wrongInstructionInClass':
         '"{ SOURCE }" cannot be placed directly inside a class definition. Use it inside an event block (e.g. when_flag_clicked) or a method definition (def).',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassOnlyInStage':
-        'class Studuino (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassDuplicated':
-        'class Studuino can be written only once.\nPut all the parts in one class Studuino.',
-    'gui.smalruby3.rubyToBlocksConverter.studuinoClassNotAtTop':
-        'class Studuino must be written at the top of the Stage script, not inside another class or block.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationOnlyInStage':
+        'studuino do ... end (the port settings of Studuino) can only be written in the Stage.\nMove it to the top of the Stage script.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationDuplicated':
+        'studuino do ... end can be written only once.\nPut all the parts in one studuino do ... end.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoDeclarationNotAtTop':
+        'studuino do ... end must be written at the top of the Stage script, not inside a class, a method or a block.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoWrongDeclaration':
         '"{ SOURCE }" is not a declaration of a part.\nWrite a part and its port (e.g. light_sensor :A6).',
     'gui.smalruby3.rubyToBlocksConverter.studuinoUnknownPart':
@@ -1255,9 +1290,23 @@ export default {
     'gui.smalruby3.rubyToBlocksConverter.studuinoBadCalibration':
         'The calibration of { PART } must be an integer from { MIN } to { MAX }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotDeclared':
-        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in class Studuino, or set the port in the port settings.',
+        '"{ SOURCE }": { PART } is not connected to port { PORT }.\nWrite { DECLARATION } in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPartNotConnected':
+        '"{ SOURCE }": no { PART } is connected.\nWrite { RUBY_PART } and its port in studuino do ... end, or set the port in the port settings.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartPorts':
+        '"{ SOURCE }": in "Run while connected" (normal mode), { PART } is connected only to { PORTS }.\nWrite it like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoNormalPartUnavailable':
+        '"{ SOURCE }": { PART } cannot be used in "Run while connected" (normal mode).\nTo use it, change to "Write and run" (Studuino mode).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNeeded':
+        '"{ SOURCE }": { PART } is connected to { PORTS }.\nWrite the port, like { EXAMPLE }.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoPortNotSymbol':
+        '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
-        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in class Studuino (e.g. studuino.dc_motor_m1.forward).',
+        '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\nIn Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '"{ SOURCE }": a string is given to an argument of "{ NAME }".\nIn Studuino mode, give only numbers and true / false to the arguments of a block definition.',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1371,7 +1420,7 @@ export default {
     'smalrubotS1.studuino.part.temperatureSensor': 'temperature sensor',
     'smalrubotS1.studuino.part.touchSensor': 'touch sensor',
     'smalrubotS1.studuino.part.pushSwitch': 'button',
-    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED]',
+    'smalrubotS1.studuino.dcMotorSpeed': 'set [PORT] speed to [SPEED] (%)',
     'smalrubotS1.studuino.dcMotorDirection': 'turn [PORT] [DIRECTION]',
     'smalrubotS1.studuino.dcMotorStop': 'stop [PORT] with [MODE]',
     'smalrubotS1.studuino.servo': 'set [PORT] to [ANGLE] degrees',
@@ -1537,8 +1586,10 @@ export default {
     'gui.bugReportConsent.pointLogin': 'You sign in with Google or Microsoft so we can tell you when it is fixed.',
     'gui.bugReportConsent.pointNoPersonalInfo':
         'Do not write personal information (name, address, etc.) in the description.',
+    'gui.bugReportConsent.pointPublished':
+        'A short summary of your description (without personal information) may be made public as a record of our development work.',
     'gui.bugReportConsent.guardianNote':
-        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers, and deleted after the bug is resolved.',
+        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers. The problem may be described in public development records without anything that identifies you. Reports are deleted 30 days after they are resolved, and attachments 180 days after they are sent.',
     'gui.bugReportConsent.privacyLink': 'Privacy Policy',
     'gui.bugReportConsent.cancel': 'Not now',
     'gui.bugReportConsent.accept': 'OK',
@@ -1883,11 +1934,10 @@ export default {
     'gui.studuinoPracticeBoard.openDevice': 'Studuino: real board',
     'gui.studuinoPracticeBoard.sensorsHeading': 'Sensors',
     'gui.studuinoPracticeBoard.outputsHeading': 'Parts that do work',
-    'gui.studuinoPracticeBoard.sensorA6': 'light sensor (A6)',
-    'gui.studuinoPracticeBoard.sensorA4': 'infrared sensor (photoreflector) (A4)',
-    'gui.studuinoPracticeBoard.sensorA5': 'infrared sensor (photoreflector) (A5)',
-    'gui.studuinoPracticeBoard.sensorA7': 'sound sensor (A7)',
-    'gui.studuinoPracticeBoard.sensorA2': 'touch sensor (A2)',
+    'gui.studuinoPracticeBoard.sensorLight': 'light sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorInfrared': 'infrared sensor (photoreflector) ({port})',
+    'gui.studuinoPracticeBoard.sensorSound': 'sound sensor ({port})',
+    'gui.studuinoPracticeBoard.sensorTouch': 'touch sensor ({port})',
     'gui.studuinoPracticeBoard.touchPress': 'Press',
     'gui.studuinoPracticeBoard.touchPressed': 'pressed',
     'gui.studuinoPracticeBoard.touchReleased': 'not pressed',
@@ -1910,8 +1960,8 @@ export default {
     'gui.studuinoModePracticeBoard.press': 'Press',
     'gui.studuinoModePracticeBoard.on': 'on',
     'gui.studuinoModePracticeBoard.off': 'off',
-    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}',
-    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}',
+    'gui.studuinoModePracticeBoard.motorNormal': 'forward, speed {speed}%',
+    'gui.studuinoModePracticeBoard.motorReverse': 'backward, speed {speed}%',
     'gui.studuinoModePracticeBoard.motorStop': 'stopped',
     'gui.studuinoModePracticeBoard.servoDegree': '{degree}°',
     'gui.studuinoModePracticeBoard.servoReserved': '{degree}° (reserved {reserved}°)',
@@ -1934,8 +1984,8 @@ export default {
     'gui.lessonHint.checkAnswer': 'See the correct program',
     'gui.lessonHint.checkAnswerConfirm':
         'Replace your program with the correct program? The program you made will be deleted.',
-    'gui.lessonHint.checkAnswerYes': 'Yes',
-    'gui.lessonHint.checkAnswerNo': 'No',
+    'gui.lessonHint.checkAnswerReplace': 'Use the correct program',
+    'gui.lessonHint.checkAnswerCancel': 'Cancel',
     'gui.lessonHint.finish': 'Finish',
     'gui.lessonHint.dragLabel': 'Drag to move',
     'gui.lessonHint.insertCodeError': 'The program cannot be inserted yet. Do the earlier hints first.',
@@ -1948,6 +1998,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'This is the answer. Compare it with your program. Your program stays as it is.',
     'gui.menuBar.lessons': 'Lessons',
+    'gui.lessonsLibrary.categoryNav': 'Genres',
     'gui.lessonsLibrary.title': 'Choose a Lesson',
     'gui.lessonsLibrary.search': 'Search',
     'gui.lessonsLibrary.noMatch': 'No challenges match "{query}"',
@@ -1964,6 +2015,7 @@ export default {
     'gui.lessonsLibrary.done': 'Done',
     'gui.lessonsLibrary.next': 'Next!',
     'gui.lessonsLibrary.recommended': 'Recommended',
+    'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',
     'gui.classroom.studentStatus.lessonProgress': 'Progress',
     'gui.classroom.studentStatus.continueLesson': 'Continue the lesson',
@@ -1986,7 +2038,7 @@ export default {
     'gui.welcomeTooltip.label': 'Welcome to Smalruby',
     'gui.aria.clearButton': 'Clear',
     'gui.extensionButton.dnclExtensionConfirm':
-        'While you write in the Japanese tab, extensions and some blocks are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
+        'While you write in the Japanese tab, the extensions other than the console and Smalruby Koshien, and some blocks, are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     'gui.dnclModeNotice.message': 'Writing in the Japanese tab: blocks are restricted.',
     'gui.dnclModeNotice.exitButton': 'Use all blocks',
     'gui.dnclCodeTabProblem.headingOne': 'There is a block that cannot be written in Japanese',
@@ -2532,4 +2584,5 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.koshien': 'Smalruby Koshien',
 };

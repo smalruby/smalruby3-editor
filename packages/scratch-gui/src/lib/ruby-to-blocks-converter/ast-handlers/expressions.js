@@ -99,6 +99,9 @@ const ExpressionHandlers = {
     },
 
     visitCallNode(node) {
+        // `studuino do ... end` holds the port settings of Studuino mode, not blocks (#3155)
+        const studuinoResult = this._visitStuduinoDeclaration(node);
+        if (studuinoResult) return studuinoResult;
         this._rejectVisibilityModifier(node);
         // A block argument (`@a.each(&:x)`, `3.times(&blk)`, `when_flag_clicked(&blk)`) has no place in the
         // blocks: the call became its block with an empty body and the argument was dropped (P17, issue #1913).

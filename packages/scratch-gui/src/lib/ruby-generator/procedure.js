@@ -13,16 +13,19 @@ const isWarp = (customBlock) => {
 
 /**
  * Convert the name of an argument of a custom block to the name of the parameter in Ruby: snake_case,
- * lowercase (`hitCount` → `hit_count`).
+ * lowercase (`hitCount` → `hit_count`). A name that starts with `_` and a capital letter keeps its case:
+ * it is how the Japanese mode writes a parameter in capitals (`関数 goukei(Data):` is `def goukei(_Data)`,
+ * ja-notation), and it comes back (issue #2663).
  * @param {string} name - The name (already escaped by `escapeVariableName`).
  * @returns {string} The name of the parameter.
  */
 const toSnakeCaseLowercase = function (name) {
+    // Replace any sequence of characters that are neither letters, digits nor underscores
+    // with underscore. Letters include non-ASCII ones such as Japanese (issue #2611).
+    const escaped = name.replace(/[^\p{L}\p{N}_]+/gu, '_');
+    if (/^_[A-Z]/.test(escaped)) return escaped;
     return (
-        name
-            // Replace any sequence of characters that are neither letters, digits nor underscores
-            // with underscore. Letters include non-ASCII ones such as Japanese (issue #2611).
-            .replace(/[^\p{L}\p{N}_]+/gu, '_')
+        escaped
             // Convert camelCase to snake_case: insert underscore before uppercase letters
             .replace(/([a-z])([A-Z])/g, '$1_$2')
             // Convert to lowercase

@@ -44,7 +44,7 @@ function logLinesNear(lines, atMs, o) {
 
 /**
  * 口の名前（`POST /answer` など）。
- * @param {string} action 操作の名前（`answer`・`release-check/merge`）
+ * @param {string} action 操作の名前（`answer`・`release-check/merge-check`）
  * @returns {string}
  */
 function failureEndpoint(action) {
@@ -143,7 +143,13 @@ function failureRequestText(f, ctx) {
     lines.push('');
     lines.push('調べるところ:');
     lines.push('- `tools/autopilot/src/daemon.js` の ' + endpoint + ' の口');
-    lines.push('- `tmp/autopilot-daemon.log` の同じ時刻の前後');
+    if (f.local) {
+        // daemon に届いていないのでログに行は無い。ログの前後ではなく、daemon が動いているかを確かめさせる（#3030）
+        lines.push('- daemon が動いているか: モニターと同じポート（既定 8787）で `GET /status.json` が返るか');
+        lines.push('- daemon のプロセス: PID ファイル（`$TMPDIR/autopilot-daemon.pid`。通常 `/tmp/autopilot-daemon.pid`）の PID が生きているか');
+    } else {
+        lines.push('- `tmp/autopilot-daemon.log` の同じ時刻の前後');
+    }
     lines.push('');
     lines.push('`.claude/rules/autopilot/` に従って直し、必要なら Issue を作ってください。');
     // 埋め込む関数なので FAILURE_REQUEST_MAX_CHARS を参照できない。値を変えるときは定数と対で直す
