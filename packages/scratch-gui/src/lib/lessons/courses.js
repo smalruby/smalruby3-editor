@@ -7251,6 +7251,278 @@ const ruby4Lesson2 = defineLesson({
     ],
 });
 
+// コース「キャッチゲームをつくろう（Ruby）」（R5・Ruby のコース・#3051・EPIC #2806）。ブロックのコース「キャッチゲームを
+// つくろう」（#2798）の Ruby 版。イベント（旗・矢印キー・`until`・`if touching?`）とクローン（`create_clone`・
+// `when_start_as_a_clone`・`delete_this_clone`）を、R1〜R4 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
+// レッスン 1 はリンゴを落としてボウルでキャッチする（ブロックのコースの 3 と同じプログラム）、レッスン 2 はクローンで
+// たくさん落とす（ブロックのコースの 5）。どのチャレンジもネコを Apple と Bowl に置きかえて始め、ボウルの矢印キーの
+// プログラム（ブロックのコースの 1 の答え）を入れておく（レッスン 1 の書く段だけは、ボウルのそのプログラムを白紙から書く）。
+// 得点の変数は英字の `$score`（R1・R3 と同じ。Ruby の名前を日本語で打たなくてよい）。判定はブロックのコースと同じく
+// 動いた結果（落ちる速さ・言った文字・クローンの数・得点のふやし方）で見て、「ルビータブで書きかえて動かした」を足す
+const R5_FLAG = CATCH_FLAG;
+// ルビータブは「〜ずつ変える」の負の数を `self.y -= 5` と書く（`self.y += -5` ではない）。読む段は行で聞き、書きかえる段は
+// その行の数を書きかえるので、ルビータブに出る形と同じにする
+const r5Ruby = (code) => code.replace(/\+= -(\d)/g, '-= $1');
+const R5_BOWL_CODE = r5Ruby(CATCH_BOWL_CODE);
+const R5_SPRITE_CODES = [{ sprite: CATCH_BOWL, code: R5_BOWL_CODE }];
+const R5_START = Object.freeze({ sprites: [CATCH_APPLE, CATCH_BOWL], spriteCodes: R5_SPRITE_CODES });
+const r5Map = (code, change) =>
+    Object.fromEntries(Object.entries(code).map(([locale, c]) => [locale, change(c, locale)]));
+
+// レッスン 1「リンゴを落としてキャッチしよう」: until touching?・self.y +=・if touching?("Bowl")・say
+const R5_L1_CODE = r5Map(CATCH_L3_CODE, r5Ruby);
+const R5_L1_SETUP = { ...R5_START, code: R5_L1_CODE };
+const R5_L1_FAST = r5Map(R5_L1_CODE, (code) => code.replace('self.y -= 5', 'self.y -= 10'));
+// キャッチしたときに言う言葉を「やったね！」に（ja と ja-Hira は同じひらがな）
+const R5_YAY = { ja: 'やったね！', 'ja-Hira': 'やったね！', en: 'Yay!' };
+const R5_L1_YAY = r5Map(R5_L1_CODE, (code, locale) => code.replace(CATCH_WORDS[locale].say, R5_YAY[locale]));
+// 書きかえる前の「キャッチ！」のままではない、空でない文字（前後の空白だけを足したものは書きかえていない）
+const R5_NOT_CAUGHT = /^(?!\s*(キャッチ！|Caught!)\s*$)\s*\S/;
+const R5_L1_WRITE = `${CATCH_BOWL_RIGHT}\nwhen_key_pressed("left arrow") do\n  self.x -= 10\nend\n`;
+const ruby5Lesson1 = defineLesson({
+    id: 'ruby5-l1',
+    challenges: [
+        // 1-1 読む: 「端に触れたまで繰り返す」「y座標を -5 ずつ変える」「もし Bowl に触れたなら」
+        {
+            id: 'ruby5-l1-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l1-read', 'task'),
+            setup: R5_L1_SETUP,
+            partQuiz: r1LineQuiz('ruby5-l1-read', [4, 5, 6]),
+            steps: withTitles('ruby5-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L1_CODE, ruby: R5_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby5-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R5_L1_CODE,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 1-2 落ちる速さを変えよう: self.y -= 5 を -= 10 に。判定は、旗で「〜まで繰り返す」の中で 5 でない数だけ下へ動いた
+        {
+            id: 'ruby5-l1-edit-speed',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby5-l1-edit-speed', 'task'),
+            setup: R5_L1_SETUP,
+            steps: withTitles('ruby5-l1-edit-speed', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5), blocks: R5_L1_FAST, ruby: R5_L1_FAST },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby5-l1-edit-speed', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R5_FLAG,
+                    together: true,
+                    blocks: ['control_repeat_until', { opcode: 'motion_changeyby', args: { DY: { lt: 0, ne: -5 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L1_FAST,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 1-3 キャッチしたときの言葉を変えよう: say("キャッチ！", 1) の文字を変える。判定は、ボウルに触れて、
+        // 「キャッチ！」でない言葉を言った
+        {
+            id: 'ruby5-l1-edit-say',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby5-l1-edit-say', 'task'),
+            setup: R5_L1_SETUP,
+            steps: withTitles('ruby5-l1-edit-say', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(7), blocks: R5_L1_YAY, ruby: R5_L1_YAY },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l1-edit-say', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R5_FLAG,
+                    together: true,
+                    blocks: [
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: CATCH_BOWL } },
+                        { opcode: 'looks_sayforsecs', args: { MESSAGE: R5_NOT_CAUGHT } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L1_YAY,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 1-4（発展）ボウルを動かそう: 白紙のボウルに、右と左の矢印キーで x 座標を変えるプログラムを書く。
+        // リンゴは 1-1 のプログラムで落ちてくる（spriteCodes）
+        {
+            id: 'ruby5-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby5-l1-write', 'task'),
+            setup: { sprites: [CATCH_BOWL, CATCH_APPLE], spriteCodes: [{ sprite: CATCH_APPLE, code: R5_L1_CODE }] },
+            allowedBlocks: {
+                event: [{ opcode: 'event_whenkeypressed', fields: { KEY_OPTION: 'right arrow' } }],
+                motion: [{ opcode: 'motion_changexby', inputs: { DX: 10 } }],
+            },
+            steps: withTitles('ruby5-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L1_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby:
+                        'when_key_pressed("right arrow") do\n  self.x += ＿＿\nend\n\n' +
+                        'when_key_pressed("＿＿") do\n  self.x += ＿＿\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby5-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'right arrow' },
+                    blocks: [{ opcode: 'motion_changexby', args: { DX: { gt: 0 } } }],
+                },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'left arrow' },
+                    blocks: [{ opcode: 'motion_changexby', args: { DX: { lt: 0 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L1_WRITE,
+            spriteCodes: [{ sprite: CATCH_APPLE, code: R5_L1_CODE }],
+        },
+    ],
+});
+
+// レッスン 2「クローンでたくさん落とそう」: create_clone・when_start_as_a_clone・delete_this_clone（ブロックのコースの 5 と
+// 同じプログラム。得点の変数だけ英字の $score）
+const R5_WORDS = { score: 'score' };
+const R5_L2_CODE = r5Ruby(`${catchCloneMaker(R5_WORDS)}\n${catchCloneFall(R5_WORDS)}`);
+const R5_L2_SETUP = { ...R5_START, code: R5_L2_CODE };
+const R5_L2_FAST = R5_L2_CODE.replace('sleep(1)', 'sleep(0.5)');
+const R5_L2_TEN = R5_L2_CODE.replace('$score += 1', '$score += 10');
+// 3 つのクローンを 1 秒ごとに作り、クローンはどこかの x の上から落ちて、端で消える
+const R5_L2_WRITE = r5Ruby(
+    'when_flag_clicked do\n  hide\n  3.times do\n    create_clone("_myself_")\n    sleep(1)\n  end\nend\n\n' +
+        `when_start_as_a_clone do\n  go_to([rand(-200..200), 140])\n  show\n${catchIndent(catchFall())}  delete_this_clone\nend\n`,
+);
+const ruby5Lesson2 = defineLesson({
+    id: 'ruby5-l2',
+    challenges: [
+        // 2-1 読む: 「自分自身のクローンを作る」「クローンされたとき」「このクローンを削除する」
+        {
+            id: 'ruby5-l2-read',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l2-read', 'task'),
+            setup: R5_L2_SETUP,
+            partQuiz: r1LineQuiz('ruby5-l2-read', [5, 10, 21]),
+            steps: withTitles('ruby5-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L2_CODE, ruby: R5_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R5_L2_CODE,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 2-2 クローンを作る間を変えよう: sleep(1) を sleep(0.5) に。判定は、旗でクローンを作り、1 秒でない間を待った
+        {
+            id: 'ruby5-l2-edit-wait',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l2-edit-wait', 'task'),
+            setup: R5_L2_SETUP,
+            steps: withTitles('ruby5-l2-edit-wait', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6), blocks: R5_L2_FAST, ruby: R5_L2_FAST },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l2-edit-wait', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R5_FLAG,
+                    together: true,
+                    blocks: ['control_create_clone_of', { opcode: 'control_wait', args: { DURATION: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L2_FAST,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 2-3 得点のふやし方を変えよう: $score += 1 を += 10 に。判定は、クローンがボウルに触れて、1 でない数だけ得点をふやした
+        {
+            id: 'ruby5-l2-edit-score',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby5-l2-edit-score', 'task'),
+            setup: R5_L2_SETUP,
+            steps: withTitles('ruby5-l2-edit-score', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(16), blocks: R5_L2_TEN, ruby: R5_L2_TEN },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l2-edit-score', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'control_start_as_clone' },
+                    blocks: [{ opcode: 'data_changevariableby', args: { VALUE: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L2_TEN,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 2-4（発展）クローンを書こう: 白紙のリンゴに、3 つのクローンを作り、クローンが落ちて端で消えるプログラムを書く
+        {
+            id: 'ruby5-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l2-write', 'task'),
+            setup: R5_START,
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: [
+                    { opcode: 'control_repeat', inputs: { TIMES: 3 } },
+                    'control_create_clone_of',
+                    { opcode: 'control_wait', inputs: { DURATION: 1 } },
+                    'control_start_as_clone',
+                    'control_repeat_until',
+                    'control_delete_this_clone',
+                ],
+                motion: [
+                    { opcode: 'motion_gotoxy', inputs: { X: 0, Y: 140 } },
+                    { opcode: 'motion_changeyby', inputs: { DY: -5 } },
+                ],
+                looks: ['looks_show', 'looks_hide'],
+                sensing: [{ opcode: 'sensing_touchingobject', inputs: { TOUCHINGOBJECTMENU: '_edge_' } }],
+                operator: [{ opcode: 'operator_random', inputs: { FROM: -200, TO: 200 } }],
+            },
+            steps: withTitles('ruby5-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: R5_L2_WRITE.replace('3.times', '＿＿.times')
+                        .replace('create_clone("_myself_")', '＿＿("_myself_")')
+                        .replace('when_start_as_a_clone', '＿＿')
+                        .replace('delete_this_clone', '＿＿'),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby5-l2-write', 2),
+            goal: [
+                { type: 'uses', trigger: R5_FLAG, blocks: [{ opcode: 'control_create_clone_of', count: 3 }] },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'control_start_as_clone' },
+                    together: true,
+                    blocks: [catchFallingY, 'control_delete_this_clone'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L2_WRITE,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -7400,6 +7672,19 @@ export const COURSES = [
         lessons: [ruby4Lesson1, ruby4Lesson2],
         // 書籍の第 2 章（電子オルガン）。ブロックのコースと同じ教材
         materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
+    }),
+    defineCourse({
+        id: 'catch-game-wo-tsukurou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // ブロックのコース「キャッチゲームをつくろう」（学級活動・総合・小学 5 年）と R1 を終えた子
+        audience: { grades: [5, 6], subject: SUBJECTS.CLASS_ACTIVITIES },
+        // 小学生向けなのでふりがなモード
+        setup: { rubyMode: 'furigana' },
+        // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3051）
+        lessons: [ruby5Lesson1, ruby5Lesson2],
+        // 書籍の第 4 章（シューティングゲーム）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
     }),
 ];
 
