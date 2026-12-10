@@ -168,6 +168,15 @@ jobs:
       - name: List failed scratch-gui Unit Tests
         if: failure() && steps.unit-tests.outcome == 'failure'
         run: node scripts/jest-failures-annotation.mjs packages/scratch-gui/jest-results.json
+      # Keep the per-file times (startTime / endTime of each test file), so a slow shard can be
+      # explained and SLOW_TESTS in packages/scratch-gui/test/jest-sequencer.js can be updated.
+      - name: Store scratch-gui Unit Test Results
+        if: always() && steps.unit-tests.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jest-results-unit-gui-shard-${{ matrix.shard }}
+          path: packages/scratch-gui/jest-results.json
+          retention-days: 14
 
   integration-test-vm:
     runs-on: ubuntu-26.04

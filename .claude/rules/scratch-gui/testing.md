@@ -51,6 +51,8 @@ docker compose run --rm app bash -c "cd /app/packages/scratch-gui && npm run tes
 - CI の unit-test-gui は 4 つのジョブ（shard）に分かれる。分け方と順番は `test/jest-sequencer.js` が、CI で測った時間（`SLOW_TESTS`）で決める。
 - 5 秒を超える unit テストのファイルを足した・遅くしたら、`SLOW_TESTS` にその秒数を足す（CI の unit-test-gui のログで `(N s)` の付いたファイル）。
   載せないと 1 秒とみなされ、重いファイルが 1 つの shard に固まって、そのジョブだけが遅くなる（`challenge-goals-*` は載っていなくても 30 秒とみなす）。
+- 各ファイルの正確な時間は、CI の成果物 `jest-results-unit-gui-shard-<N>`（jest の `jest-results.json`。各ファイルの `startTime`・`endTime`）にある。
+  ログの時刻は GitHub がまとめて書き出した時刻なので、時間を測るのには使わない。
 - 理由は `docs/adr/0006-order-and-shard-gui-unit-tests-by-known-time.ja.md`。
 
 ## Testing Philosophy for Ruby ↔ Blocks Conversion
