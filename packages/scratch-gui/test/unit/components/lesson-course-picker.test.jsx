@@ -66,6 +66,7 @@ describe('コースの一覧（#2794）', () => {
             'seitakakkei-wo-kakou',
             'manpokei-wo-tsukurou',
             'catch-game-wo-tsukurou',
+            'koshien-ni-chousen',
         ]);
 
         fireEvent.click(getByTestId('classroom-lesson-course-audience-all'));
