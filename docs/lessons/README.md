@@ -2048,6 +2048,29 @@ partner: {
   （詳しくは [`docs/welcome/README.md`](../welcome/README.md)）。
 
   ![次のチャレンジで開いたレッスン表（1300×600）](screenshots/0305-lessons-library-next-1300x600.png)
+- **チャレンジの途中で開き直す（いまやっている）**: レッスンモードでチャレンジを開いているあいだ
+  （`lessonMode.challengeId`）にメニューの「レッスン」で開くと、`currentChallengeFocus(challengeId)`（`lesson-progress.js`）で
+  そのチャレンジの言語・コース・レッスンを決め、**その言語で開き、そのコースとレッスンを開く**（`initialFoldState` の
+  `focusLessonId` に、いまのレッスンを渡す）。カードは**紫の 3px の枠＋外側に紫の薄い 3px の輪＋右下の紫の札「いまやっている」**
+  （`data-current="true"`・`lessons-library-challenge-current`。「次はこれ！」と同じ作りで色だけ紫）。開いたときは、カードを
+  **表のスクロールする領域の上から 1/3** に合わせ（`library-fold.js` の `currentCardScrollTop`。いちばん上や下で届かないときは
+  届くところまで）、紫の輪が 2 回広がる短い強調を付ける（`data-pulse`。`prefers-reduced-motion` のときは付けない）。
+  - 「次のチャレンジ」・ウェルカム・課題の「はじめる」など、ほかの開き方があるときは、そちらの言語・レッスン・スクロールが先。
+    印はいつも付ける（課題だけの表でも、いまのカードが出ていれば付く）。
+  - 「次はこれ！」と「いまやっている」が同じカードになるときは、「いまやっている」だけを出す。
+  - レッスンの外（チャレンジを開いていない）は、これまでどおりの開き方・スクロール。
+  - 値と理由は `design.md` の「いまやっているチャレンジ」。
+- **いちばん下の余白**: 表のいちばん下に、表（スクロールする領域）の高さの半分の余白を置く
+  （`lessons-library-bottom-space`。CSS の `height: 50%`）。いちばん下のチャレンジも、上から 1/3 あたりまで上げられる。
+- **お知らせ（いちばん下のカード）**: 余白の上に「お知らせ」の領域を置き、書籍・ワークシート・応援してくださる企業からの
+  メッセージなどを小さなカードで並べる（`components/lessons-library/lessons-library-announcements.jsx`。幅 180px を目安に
+  折り返す）。カードは画像（書影・サイトのスクリーンショット・ロゴ。無ければ種類のアイコン）・題・一言・だれから（任意）・
+  リンク（新しいタブで開く。`ExternalLinkIcon`）。中身は `lib/lessons/announcements.js` の `ANNOUNCEMENTS`
+  （`defineAnnouncement({id, kind, url, image})`）で、文言は `lessons.locale.js` の `gui.lessons.announcement.<id>.title` /
+  `.note` / `.from`（`.from` は任意）。種類は教材の `MATERIAL_KINDS` に `message`（企業などからのメッセージ・💬）を足した
+  `ANNOUNCEMENT_KINDS`。いまは書籍『小学生から楽しむ きらきら Ruby プログラミング』と標準課題（ワークシート）の 2 つ。
+  企業のメッセージは、データに 1 つ足して文言を入れるだけで出る。クラスの課題のチャレンジだけのレッスン表では出さない
+  （課題に集中できるように）。
 - **はじめての人向けの吹き出しは出さない**: 「レッスン」ボタンの下に吹き出しで誘うことはしない（どの端末でも）。
   レッスンに入る道は、メニューの「レッスン」（SP はドロワーの「レッスン」）と、段 2 のクラス管理との統合
   （課題にレッスンを紐付けたときだけ、クラスに参加して「はじめる」を選ぶとそのコースを開く）にする。
@@ -2166,6 +2189,11 @@ partner: {
 | `lessons-library-card-band` | span | カードの左の色の帯（`data-category` = なかま） |
 | `lessons-library-challenge-done` | span | カードの右上の ✓ |
 | `lessons-library-challenge-next` | span | 「次はこれ！」 |
+| `lessons-library-challenge-current` | span | 「いまやっている」（カードにも `data-current`。開いたときの強調は `data-pulse`） |
+| `lessons-library-content` | div | 表のスクロールする領域 |
+| `lessons-library-bottom-space` | div | いちばん下の余白（表の高さの半分） |
+| `lessons-library-announcements` | section | いちばん下の「お知らせ」（課題だけの表では出さない） |
+| `lessons-library-announcement` | li | お知らせのカード 1 つ（`data-announcement-id`・`data-kind`）。画像が無いときは `lessons-library-announcement-icon` |
 | `lessons-library-challenge-required` | span | カードの右の ★（クラスの課題で先生が必須にしたチャレンジ・課題に参加しているときだけ）。カードにも `data-required` |
 | `lessons-library-challenge-advanced` | span | カードの右上の ☆（発展のチャレンジ・`aria-label`「発展」）。カードにも `data-advanced`（点線の枠）。先生が ★ にしたときは出さない |
 | `lesson-assignment-band` | div | クラスの課題の帯（課題に参加しているときだけ。`data-cleared`） |
@@ -3203,10 +3231,13 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/containers/lesson-mode.jsx` | チャレンジを開く流れ（新しい作品 → setup → レッスンモード）と課題バーのマウント。`gui.jsx` のエディタ列の先頭に常時マウント |
 | `packages/scratch-gui/src/components/lesson-task-bar/` | 課題バー（1 行・40px） |
 | `packages/scratch-gui/src/components/lessons-library/` | レッスン表（モーダル） |
+| `packages/scratch-gui/src/components/lessons-library/lessons-library-announcements.jsx` | レッスン表のいちばん下の「お知らせ」のカード |
+| `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`） |
+| `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
 | `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
-| `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |
+| `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
 | `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |

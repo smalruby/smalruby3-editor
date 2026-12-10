@@ -2332,6 +2332,8 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'レッスンをしまう',
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': '次はこれ！',
+    'gui.lessonsLibrary.current': 'いまやっている',
+    'gui.lessonsLibrary.announcements': 'お知らせ',
     'gui.lessonsLibrary.recommended': 'おすすめ',
     'gui.lessonsLibrary.advanced': '発展',
     'gui.lessonsLibrary.required': '必須',
