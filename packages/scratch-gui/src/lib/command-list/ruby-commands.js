@@ -189,6 +189,16 @@ const RUBY_COMMANDS = [
     ]),
     command('current-year', 'sensing', 'value', 'Time.now.year', '今の年', 'いま とし じかん', ['sensing_current']),
     // Operators
+    command('add', 'operators', 'value', 'x + 1', 'x に 1 を足す', 'たす たしざん けいさん', ['operator_add']),
+    command('subtract', 'operators', 'value', 'x - 1', 'x から 1 を引く', 'ひく ひきざん けいさん', [
+        'operator_subtract',
+    ]),
+    command('multiply', 'operators', 'value', 'x * 2', 'x に 2 を掛ける', 'かける かけざん けいさん', [
+        'operator_multiply',
+    ]),
+    command('divide', 'operators', 'value', '360 / 4', '360 を 4 で割る', 'わる わりざん けいさん', [
+        'operator_divide',
+    ]),
     command('greater', 'operators', 'value', 'x > 50', '〜より大きい', 'おおきい くらべる', ['operator_gt']),
     command('less', 'operators', 'value', 'x < 50', '〜より小さい', 'ちいさい くらべる', ['operator_lt']),
     command('equal', 'operators', 'value', 'x == 50', '〜と等しい', 'ひとしい おなじ くらべる', ['operator_equals']),
@@ -214,6 +224,9 @@ const RUBY_COMMANDS = [
     // Lists
     command('list-push', 'lists', 'statement', '$list.push("りんご")', 'リストに追加する', 'りすと ついか', [
         'data_addtolist',
+    ]),
+    command('list-item', 'lists', 'value', '$list[0]', 'リストの 1 番目', 'りすと ばんめ なんばんめ', [
+        'data_itemoflist',
     ]),
     command('list-clear', 'lists', 'statement', '$list.clear', 'リストのすべてを削除する', 'りすと さくじょ', [
         'data_deletealloflist',
