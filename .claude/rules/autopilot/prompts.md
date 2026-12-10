@@ -149,12 +149,9 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
   main へ **symlink** する（#1001）。npm install（=prepare の DL 生成）を走らせないため、
   これが無いと webpack dev server が `Module not found: microbit-*-hex-url` で起動しない。
   `--full` は npm install で実ファイルが生成されるため対象外。
-- 軽量モードは **husky の生成物 `.husky/_`**（gitignored・`npm install` = prepare の
-  `husky install` が生成）も main へ **symlink** する（#1137）。`core.hooksPath=.husky` は
-  共有設定なので `.husky/commit-msg` は worktree でも起動し、これが無いと
-  `cannot open .husky/_/husky.sh` で **すべての commit が失敗**する。特に daemon の base 追従
-  （`git merge origin/<base>`）は merge コミット作成段階で落ち、競合ゼロなのに
-  `base-follow-conflict` として Blocked になっていた（#957）。`--full` は対象外。
+- コミットのフックは **`.githooks/`**（node だけで動く。husky も node_modules も要らない）。worktree を作るとき、
+  共有の `core.hooksPath` が `.githooks` でなければ合わせる（`ensure_hooks_path`・#3073）。以前の `.husky/_` の
+  symlink（#1137）は要らない。
 - 軽量モードの **`infra/<project>/node_modules`** は、main の入っている版
   （`node_modules/.package-lock.json`）が worktree の `package-lock.json` と同じときだけ main へ
   **symlink** し、違う・main に無いときは lock の sha256 でキーにした共有の置き場
@@ -173,8 +170,8 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
   ブランチが追跡しているときは触らない。追跡されたファイルが merge で来ると、無視している symlink は上書きされる。
 - 既存 PR ブランチでの作業（review / address-review）は `--pr <number>`（daemon の
   `ensureWorktree` が使う経路）。
-- worktree 内では node_modules（`infra/*/node_modules`・`packages/node_modules` を含む）/ prepare 生成物 / `.husky/_` / `bin/bot-gh` symlink の
-  誤ステージ防止を `git-common-dir` の `info/exclude` で担保している（Issue #801 / #1001 / #1137 / #1454 / #2534 / #2610）。
+- worktree 内では node_modules（`infra/*/node_modules`・`packages/node_modules` を含む）/ prepare 生成物 / `bin/bot-gh` symlink の
+  誤ステージ防止を `git-common-dir` の `info/exclude` で担保している（Issue #801 / #1001 / #1454 / #2534 / #2610）。
   この保険を外さない。
 
 ## infra のデプロイは worker が行わない

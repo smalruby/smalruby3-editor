@@ -34,10 +34,11 @@ deb.debian.org
 security.debian.org
 
 # --- 製品がランタイムで取りに行く先（コンテナの中のブラウザでの確認に要る）
-# cdn.jsdelivr.net は顔認識の拡張（@mediapipe/face_detection）、accounts / apis.google.com は Google のログイン。
+# cdn.jsdelivr.net は顔認識の拡張（@mediapipe/face_detection）、accounts / apis / www.google.com は Google のログインと画面の部品。
 cdn.jsdelivr.net
 accounts.google.com
 apis.google.com
+www.google.com
 
 # --- npm install（scripts/prepare.mjs）が取りに行く先
 downloads.scratch.mit.edu
@@ -63,3 +64,5 @@ stg.rubytee.api.smalruby.app
 stg.classroom.api.smalruby.app
 stg.bug-report.api.smalruby.app
 stg.admin.api.smalruby.app
+# stg の「みんなの課題」の S3。classroom の stack のバケット 1 つだけ（書くには stg の API の署名付き URL が要る）。
+smalruby-shared-assignments-stg.s3.ap-northeast-1.amazonaws.com

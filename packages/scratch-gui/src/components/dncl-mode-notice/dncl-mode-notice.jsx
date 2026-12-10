@@ -20,7 +20,7 @@ const messages = defineMessages({
         id: 'gui.extensionButton.dnclExtensionConfirm',
         description: 'Confirm dialog when switching out of DNCL mode',
         defaultMessage:
-            'While you write in the Japanese tab, extensions and some blocks are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
+            'While you write in the Japanese tab, the extensions other than the console and Smalruby Koshien, and some blocks, are not available.\nUse all blocks and extensions?\n(They are restricted again when you go back to the Japanese tab.)',
     },
 });
 

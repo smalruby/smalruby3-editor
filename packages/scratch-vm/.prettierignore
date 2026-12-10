@@ -99,6 +99,7 @@ test/unit/*
 !test/unit/koshien_map_utils.js
 !test/unit/koshien_green_flag_hats.js
 !test/unit/koshien_mock_game.js
+!test/unit/koshien_ruby_type_check.js
 !test/unit/extension_mesh_v2_delta_repro.js
 !test/unit/extension_mesh_v2_delta.js
 !test/unit/extension_mesh_v2_domain.js
@@ -112,6 +113,10 @@ test/unit/*
 !test/unit/extension_mesh_v2_stage_reload.js
 !test/unit/extension_mesh_v2_status_snapshot.js
 !test/unit/extension_smalrubot_s1.js
+!test/unit/studuino_settings.js
+!test/unit/studuino_normal_layout.js
+!test/unit/studuino_blocks.js
+!test/unit/studuino_mode_practice.js
 !test/unit/extension_translate_proxy.js
 !test/unit/extension_text2speech_proxy.js
 !test/unit/util_cors-proxy-url.js

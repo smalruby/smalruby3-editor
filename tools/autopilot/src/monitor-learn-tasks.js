@@ -46,10 +46,12 @@ const LEARN_TASKS_SCRIPT = `
 function ltEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function ltTime(ms) { if (ms == null) return '—'; const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 let ltLearnAction = null;
+let ltLearnPr = null;
 async function ltRefresh() {
   try {
     const l = await fetch('/learnings').then((r) => r.json());
     ltLearnAction = l.action && l.action.action;
+    ltLearnPr = l.pr && l.pr.number ? Number(l.pr.number) : null;
     document.getElementById('lt-learn-count').textContent = '(' + l.count + ')';
     document.getElementById('lt-learn-reason').textContent = (l.plan && l.plan.reason) || '';
     const btn = document.getElementById('lt-learn-btn');
@@ -88,11 +90,24 @@ async function ltOpenLog(id) {
 document.getElementById('lt-learn-btn').onclick = async (ev) => {
   const msg = document.getElementById('lt-learn-msg');
   msg.textContent = '';
-  const op = ltLearnAction === 'merge' ? 'learnings/merge' : 'learnings/pr';
-  await runOp({ op, key: 'learnings', btn: ev.currentTarget,
-    // マージの断り（{merged:false, error}）は 200 で返るので、トーストを失敗の形にして欄にも残す
-    ok: (r) => { const why = r.error || r.reason; if (why) { msg.textContent = why; toast('学びの PR をマージできませんでした: ' + why, true); return null; } return op === 'learnings/merge' ? '学びの PR をマージしました' : '学びの PR を作り始めました'; },
-    err: (m) => { msg.textContent = m; return (op === 'learnings/merge' ? '学びの PR をマージできませんでした: ' : '学びの PR を作れませんでした: ') + m; } });
+  // 学びの PR は develop 宛て。develop は人間の Approve が必須なので、Bot はマージしない（#3259）。
+  // 押したその場で PR を開き（ポップアップの止めに当たらないよう、待つ前に開く）、daemon に CI と、マージされたかを確かめてもらう
+  // 断り（{error}）は 200 で返り、daemon は失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
+  if (ltLearnAction === 'merge') {
+    if (ltLearnPr) window.open(repoUrl + '/pull/' + ltLearnPr, '_blank', 'noopener');
+    await runOp({ op: 'learnings/check', key: 'learnings', btn: ev.currentTarget,
+      ok: (r) => {
+        if (r.error) { msg.textContent = r.error; toast('学びの PR を確かめられませんでした: ' + r.error, true, { list: false }); return null; }
+        msg.textContent = r.reason || '';
+        return r.merged ? (r.reason || '学びの PR はマージされました') : null;
+      },
+      err: (m) => { msg.textContent = m; return '学びの PR を確かめられませんでした: ' + m; } });
+    ltRefresh();
+    return;
+  }
+  await runOp({ op: 'learnings/pr', key: 'learnings', btn: ev.currentTarget,
+    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの PR を作れませんでした: ' + r.error, true, { list: false }); return null; } return '学びの PR を作り始めました'; },
+    err: (m) => { msg.textContent = m; return '学びの PR を作れませんでした: ' + m; } });
   ltRefresh();
 };
 document.getElementById('lt-task-form').onsubmit = async (ev) => {

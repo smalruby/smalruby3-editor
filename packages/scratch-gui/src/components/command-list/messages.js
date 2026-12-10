@@ -61,6 +61,11 @@ const messages = defineMessages({
         defaultMessage: 'Display and input',
         description: 'Category of the commands that display and take an input',
     },
+    categoryKoshien: {
+        id: 'gui.commandList.category.koshien',
+        defaultMessage: 'Smalruby Koshien',
+        description: 'Category of the commands of the Smalruby Koshien extension',
+    },
 });
 
 /** The message of each category of COMMAND_CATEGORIES. */
@@ -71,6 +76,7 @@ const CATEGORY_MESSAGES = {
     lists: messages.categoryLists,
     functions: messages.categoryFunctions,
     console: messages.categoryConsole,
+    koshien: messages.categoryKoshien,
 };
 
 export { CATEGORY_MESSAGES };

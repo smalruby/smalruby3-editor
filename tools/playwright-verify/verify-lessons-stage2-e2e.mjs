@@ -47,6 +47,13 @@ const record = (step, ok, detail = '') => {
     console.log(`${ok ? 'PASS' : 'FAIL'} ${step}${detail ? ` — ${String(detail).replace(/\s+/g, ' ').slice(0, 300)}` : ''}`);
 };
 const tid = (id) => `[data-testid="${id}"]`;
+// #2794: choosing a course adds every challenge with the default marks; the
+// steps below build the choice from none, so uncheck every lesson first.
+const chooseCourseFromNone = async (p, courseId) => {
+    await p.locator(tid(`classroom-lesson-course-${courseId}`)).click();
+    await p.waitForTimeout(200);
+    for (const box of await p.$$('[data-testid^="classroom-lesson-lesson-"]')) if (await box.isChecked()) await box.click();
+};
 
 const browser = await chromium.launch({ headless: HEADLESS });
 const pages = {};
@@ -169,7 +176,7 @@ const configureLesson = async (teacher, { keep, required, count, submitWork, nam
     await teacher.waitForSelector(tid('classroom-lesson-settings'), { timeout: 15000 });
     await sleep(500);
     await teacher.locator(tid('classroom-lesson-toggle')).click();
-    await teacher.selectOption(tid('classroom-lesson-course'), COURSE);
+    await chooseCourseFromNone(teacher, COURSE);
     await sleep(200);
     await teacher.locator(tid(`classroom-lesson-lesson-${LESSON1}`)).click();
     const all = await teacher.$$eval('[data-testid^="classroom-lesson-challenge-"]', (els) =>

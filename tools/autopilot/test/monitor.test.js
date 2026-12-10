@@ -42,7 +42,7 @@ test('MONITOR_HTML wires the daemon control endpoints', () => {
 test('MONITOR_HTML exposes a "poll now" (即時 tick) control', () => {
     assert.match(MONITOR_HTML, /id="ticknow"/);
     // tick は後ろで続けてもらう（受け付けたら返る・#2874）
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', background: true/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', menu: 'global', background: true/);
 });
 
 test('MONITOR_HTML: 並べ方 D — 左に「作業机」、右に Issues、実行履歴とタスクは横の欄（#2404）', () => {
@@ -83,13 +83,14 @@ test('MONITOR_HTML: 上の 1 行 — 更新・tick・現在地を作るは ⋯ �
     assert.match(MONITOR_HTML, /getElementById\('resume'\)\.hidden = !d\.paused/);
     // 名前の付いた小さな札（worker・Claude・API）で 1 行に収める（#2935）
     assert.match(MONITOR_HTML, /<span class="svcname">Claude<\/span>/);
-    assert.match(MONITOR_HTML, /<span class="svcname">API<\/span>/);
+    // 札の名前は「残API」（何の数か分かるように・#3076）
+    assert.match(MONITOR_HTML, /<span class="svcname">残API<\/span>/);
     assert.match(MONITOR_HTML, /<span class="svcname">worker<\/span>/);
     // [hidden] は .ibtn の display より強くする（一時停止と再開が両方出ない）
     assert.match(MONITOR_HTML, /\[hidden\] \{ display: none !important; \}/);
 });
 
-test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォーカスを戻して「頼みました」を出す（#2525）', () => {
+test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォーカスを戻す（#2525）', () => {
     // まとめてクリックを受ける所で、#globalmenu の中の button / a（更新・tick・現在地を作る・現在地を開く）なら閉じる
     assert.match(MONITOR_HTML, /if \(inMenu && inMenu\.id === 'globalmenu'\) \{\s*if \(t\.disabled\) return;\s*closeMenus\(\);\s*document\.getElementById\('globalmenubtn'\)\.focus\(\{ preventScroll: true \}\);\s*return;/);
     // 行の ⋯（data-mi）は従来どおり先に処理する（上の ⋯ の分岐より前）
@@ -98,12 +99,15 @@ test('MONITOR_HTML: 上の ⋯ の項目を選ぶとすぐ閉じ、⋯ へフォ
     assert.ok(iMi > -1 && iMi < iGlobal);
     // ⋯ のボタン自身の開け閉めは、閉じる分岐より前
     assert.ok(MONITOR_HTML.indexOf("if (t.id === 'globalmenubtn')") < iGlobal);
-    // tick は受け付けたら「受け付けました」、済んだら結果（#2874）。読み直しは押した直後に「頼みました」を出してから送る
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', background: true, accepted: 'tick を受け付けました'/);
-    assert.match(MONITOR_HTML, /toast\('GitHub からの読み直しを頼みました'\);\s*await runOp\(\{ op: 'refresh'/);
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status', ok: \(\) => '現在地を作り始めました'/);
-    // ⋯ の項目にはボタンを渡さない（押した項目をその場で押せなくすると ⋯ が閉じない）。印はメニューが閉じてから付ける
-    assert.match(MONITOR_HTML, /else setTimeout\(applyBusy, 0\);/);
+    // tick は受け付けたら「受け付けました」、済んだら結果（#2874）
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'tick', menu: 'global', background: true, accepted: 'tick を受け付けました'/);
+    // 読み直しは通信の前にトーストを出さず、終わったときの 1 つだけ（#3028・design-system の 11 節）
+    assert.doesNotMatch(MONITOR_HTML, /読み直しを頼みました/);
+    assert.match(MONITOR_HTML, /getElementById\('refreshboard'\)\.onclick = async \(\) => \{\s*await runOp\(\{ op: 'refresh', menu: 'global',/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'current-status', menu: 'global', ok: \(\) => '現在地を作り始めました'/);
+    // ⋯ の項目には押した項目のボタンを渡さない（押した項目をその場で押せなくすると ⋯ が閉じない）。
+    // かわりに ⋯ のボタンを回し（#3025）、項目の印はメニューが閉じてから付ける
+    assert.match(MONITOR_HTML, /if \(!o\.btn\) setTimeout\(applyBusy, 0\);/);
 });
 
 test('MONITOR_HTML: usage の更新からの経過は札のツールチップに出し、据え置き中が分かる（#883 / #2935）', () => {
@@ -492,7 +496,7 @@ test('MONITOR_HTML: 色は :root の --ap-* トークンで持ち、CSS に 16 �
 
 test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答える（/answer）・数字キー（#2404）', () => {
     // 「AI に任せる」は人間待ちの行から POST /delegate。失敗は toast に出す
-    assert.match(MONITOR_HTML, /runOp\(\{ op: 'delegate', issue, btn, key: key \|\| null, background: true, body: \{ issue \}/);
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'delegate', issue, btn, key: key \|\| null, background: true, body: Object\.assign\(\{ issue \}, extra \|\| \{\}\)/);
     assert.match(MONITOR_HTML, /err: \(m\) => '#' \+ issue \+ ' を任せられませんでした: ' \+ m/);
     // 質問: 推奨で進める / 選んだ答えで進める / メモだけ保存 は POST /answer
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'answer', issue, btn, background: proceed, body: \{ issue, answers, proceed \}/);
@@ -505,6 +509,16 @@ test('MONITOR_HTML: 作業机の操作 — AI に任せる（/delegate）・答�
     // 「AI に任せる」の虹色の輪は動きを減らす設定で止める
     assert.match(MONITOR_HTML, /@property --go-angle/);
     assert.match(MONITOR_HTML, /@media \(prefers-reduced-motion: reduce\) \{ \.go, \.pulse \{ animation: none; \} \}/);
+});
+
+test('MONITOR_HTML: 作業机の行の 2 つ目のボタン（答えを AI に渡す）は /delegate へ送る（#3267）', () => {
+    // 主ボタンの右に枠だけのボタン（ibtn）。押すと既存の data-act="delegate"（delegateIssue）で 🙋 を外す
+    assert.match(MONITOR_HTML, /w\.secondary && w\.secondary\.act === 'delegate'/);
+    assert.match(MONITOR_HTML, /'<button type="button" class="ibtn" data-act="delegate" data-issue="' \+ w\.issue \+ '" data-op-key="delegate:' \+ w\.issue \+ '" data-testid="inbox-secondary"'/);
+    assert.match(MONITOR_HTML, /'<span class="acts-r">' \+ btn \+ sec \+ moreBtn\(w\.issue\)/);
+    assert.match(MONITOR_HTML, /if \(act === 'delegate'\) \{ delegateIssue\(issue, t\); return; \}/);
+    // ⋯ の項目も残す
+    assert.ok(MONITOR_HTML.includes("label: '✨ 確認ページの答えを AI に渡す'"));
 });
 
 test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を選び /release-check/review へ送る（#2430）', () => {
@@ -691,7 +705,7 @@ test('MONITOR_HTML: 作業机の行は 2 行。1 行目は種類の札と題名�
     assert.ok(meta > 0, 'fy-meta の 2 行目は番号のリンクから始まる');
     const metaEnd = MONITOR_HTML.indexOf("'</span></div>'", meta);
     const metaSrc = MONITOR_HTML.slice(meta, metaEnd);
-    for (const part of ['gprio', 'parentChip', "'<span class=\"acts-r\">' + btn + moreBtn(w.issue)"]) {
+    for (const part of ['gprio', 'parentChip', "'<span class=\"acts-r\">' + btn + sec + moreBtn(w.issue)"]) {
         assert.ok(metaSrc.includes(part), part);
     }
     // 題名は 1 行目の幅いっぱい（行を 3 列の grid にしない）
@@ -718,4 +732,17 @@ test('MONITOR_HTML: ⋯ の「API の使い方」で /api-usage の集計を表�
     // GitHub に触らない口を読む・表は api-ledger.js の関数を埋め込む（二重定義しない）
     assert.ok(MONITOR_HTML.includes("fetch('/api-usage'"));
     assert.ok(MONITOR_HTML.includes('function renderApiUsageHtml'));
+});
+
+// Backlog の Issue を「AI に始めてもらう」（Sprint Backlog へ・#3167）
+test('MONITOR_HTML: 行の ⋯ の「AI に始めてもらう」と、作業机のたたんだ「AI に始めてもらえる（Backlog）」', () => {
+    assert.ok(MONITOR_HTML.includes('✨ AI に始めてもらう（Sprint Backlog へ）'));
+    assert.ok(MONITOR_HTML.includes('data-testid="inbox-backlog-start"'));
+    assert.ok(MONITOR_HTML.includes('.a-start'));
+    // 人間の作業（🙋 付き）は、作業机の行で確かめてから confirmHumanWork を付けて送る（ブラウザの confirm は使わない）
+    assert.ok(MONITOR_HTML.includes('data-testid="inbox-handover-confirm"'));
+    assert.match(MONITOR_HTML, /act === 'fy-handover'\) \{ fyHandOver = null; delegateIssue\(issue, t, opKey\('delegate', issue\), \{ confirmHumanWork: true \}\)/);
+    assert.doesNotMatch(MONITOR_HTML, /\bconfirm\(/);
+    // 探す欄で行が隠れているときは、探す欄を空にするよう伝える
+    assert.ok(MONITOR_HTML.includes('探す欄を空にしてから、もう一度押してください'));
 });

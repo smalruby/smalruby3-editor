@@ -6,7 +6,9 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 
 ## topic へのマージ（AI が行う）
 
-- sub-issue の PR は topic 宛てに作る。**topic へのマージは AI が行う**（人間の承認を待たない）。
+- sub-issue の PR は topic 宛てに作る。sub-issue の本文の行頭に `autopilot-base: <topic>` を書く（🧱 infra と 🚀 after-release は除く）。
+  topic は `tools/autopilot/bin/epic-topic ensure <EPIC>` で決め（無ければ develop から作る）、作ったら
+  `tools/autopilot/bin/epic-topic check <EPIC>` で確かめる。書き忘れると develop 宛ての PR になり、人間が 1 つずつマージすることになる。**topic へのマージは AI が行う**（人間の承認を待たない）。
   時間帯の決まり（develop へのマージの時間）も topic には当てはまらない。
 - マージの前に、AI がインラインでレビューする（正確性・方針の docs への準拠・テストと docs・`.claude/rules` の準拠）。
 - **レビューの指摘への対応は、AI の推奨を採用する。** 採用したものは、人間への報告は要らない。
@@ -31,6 +33,7 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 
 ## 例外
 
-- `.claude/` と `docs/` だけを変える PR は、CI が通れば AI が develop にマージしてよい（時間帯の決まりもない）。
+- `.claude/` と `docs/` だけを変える PR は、時間帯の決まりがない。develop は人間の Approve が必須なので、CI が通ったら
+  AI は人間に GitHub で Approve してマージするよう頼む（Bot はマージしない・`.claude/rules/merge-and-release.md`）。
   ただし EPIC の docs は topic に入れる（上）。
 - 小さな直し（EPIC に属さない不具合の修正など）は、これまでどおり develop 宛ての PR にする。
