@@ -30,7 +30,8 @@ function ghJson(args) {
 /** EPIC の sub-issue（番号・本文・ラベル・状態） */
 function subIssues(repo, epic) {
     const pages = ghJson(['api', '--paginate', '--slurp', `repos/${repo}/issues/${epic}/sub_issues?per_page=100`]);
-    return pages.flat().map((s) => ({ number: s.number, body: s.body || '', labels: s.labels || [], state: s.state }));
+    return pages.flat().map((s) => ({ number: s.number, body: s.body || '', labels: s.labels || [], state: s.state,
+        subIssues: (s.sub_issues_summary && s.sub_issues_summary.total) || 0 }));
 }
 
 /** リモートの topic/* ブランチ */

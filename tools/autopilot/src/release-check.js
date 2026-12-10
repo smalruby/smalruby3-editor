@@ -616,14 +616,14 @@ function labelNames(labels) {
 /**
  * EPIC の子のうち、topic 宛てになっていないもの（純粋関数）。decompose が sub-issue を作ったあとの確かめに使う。
  * 🧱 infra（develop へ先に出す）と 🚀 after-release（develop に出してからする作業）の子は develop 宛てが正しいので数えない。
- * 閉じた子も数えない（もう直せない）。
- * @param {{topic:string, children:Array<{number:number, body?:string, labels?:Array, state?:string}>}} p
+ * 閉じた子も数えない（もう直せない）。sub-issue を持つ子（分解済みの子の EPIC）も数えない（その子が topic 宛てなら足りる）。
+ * @param {{topic:string, children:Array<{number:number, body?:string, labels?:Array, state?:string, subIssues?:number}>}} p
  * @returns {number[]} 本文の行頭の `autopilot-base:` が `topic` でない子の番号
  */
 function childrenMissingTopicBase({ topic, children }) {
     const out = [];
     for (const c of children || []) {
-        if (!c || /^closed$/i.test(String(c.state || ''))) continue;
+        if (!c || /^closed$/i.test(String(c.state || '')) || Number(c.subIssues) > 0) continue;
         const names = labelNames(c.labels);
         if (names.includes(INFRA_LABEL) || names.includes(AFTER_RELEASE_LABEL)) continue;
         if (parseBaseBranch(String(c.body || '')) !== topic) out.push(c.number);

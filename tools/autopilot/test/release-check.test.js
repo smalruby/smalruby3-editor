@@ -436,6 +436,7 @@ test('childrenMissingTopicBase: topic 宛てでない開いた子を返す（inf
         { number: 6, body: '本文', labels: [], state: 'CLOSED' },
         { number: 7, body: 'autopilot-base: topic/other-1', labels: [] },
         { number: 8, body: '- `autopilot-base: topic/lessons-2714`', labels: [] },
+        { number: 9, body: '分解済みの子の EPIC', labels: [], subIssues: 3 },
     ];
     assert.deepEqual(rc.childrenMissingTopicBase({ topic, children }), [2, 3, 7, 8]);
     assert.deepEqual(rc.childrenMissingTopicBase({ topic, children: [] }), []);
