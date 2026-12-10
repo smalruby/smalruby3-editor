@@ -48,14 +48,14 @@ const DEFAULT_WEIGHT = 1;
  * @param {object} test - A jest test.
  * @returns {string} The relative path.
  */
-const relativePath = test => path.relative(test.context.config.rootDir, test.path).split(path.sep).join('/');
+const relativePath = (test) => path.relative(test.context.config.rootDir, test.path).split(path.sep).join('/');
 
 /**
  * The expected seconds of a test file on CI.
  * @param {object} test - A jest test.
  * @returns {number} The weight.
  */
-const weightOf = test => {
+const weightOf = (test) => {
     const rel = relativePath(test);
     if (Object.prototype.hasOwnProperty.call(SLOW_TESTS, rel)) return SLOW_TESTS[rel];
     if (LESSON_GOALS_PATTERN.test(rel)) return LESSON_GOALS_WEIGHT;
@@ -87,7 +87,7 @@ class SmalrubySequencer extends Sequencer {
     shard(tests, { shardIndex, shardCount }) {
         const loads = new Array(shardCount).fill(0);
         const shards = loads.map(() => []);
-        [...tests].sort(heavierFirst).forEach(test => {
+        [...tests].sort(heavierFirst).forEach((test) => {
             let target = 0;
             for (let i = 1; i < shardCount; i++) {
                 if (loads[i] < loads[target]) target = i;

@@ -6,9 +6,9 @@ const ROOT = path.resolve(__dirname, '../..');
 // One context for all the tests, as jest gives; no perf cache, so the default order is by file size.
 const CONTEXT = { config: { rootDir: ROOT, cache: false }, hasteFS: { getSize: () => 0 } };
 
-const makeTest = rel => ({ path: path.join(ROOT, rel), context: CONTEXT });
+const makeTest = (rel) => ({ path: path.join(ROOT, rel), context: CONTEXT });
 
-const relOf = test => path.relative(ROOT, test.path).split(path.sep).join('/');
+const relOf = (test) => path.relative(ROOT, test.path).split(path.sep).join('/');
 
 const FAST = Array.from({ length: 40 }, (_, i) => `test/unit/lib/fast-${String(i).padStart(2, '0')}.test.js`);
 const TESTS = [...Object.keys(SLOW_TESTS), 'test/unit/lib/lessons/challenge-goals-new.test.js', ...FAST].map(
@@ -42,11 +42,11 @@ describe('jest-sequencer', () => {
 
     test('the heaviest files go to different shards and the loads are close', () => {
         const shardCount = 4;
-        const shards = [1, 2, 3, 4].map(shardIndex => sequencer.shard(TESTS, { shardIndex, shardCount }));
+        const shards = [1, 2, 3, 4].map((shardIndex) => sequencer.shard(TESTS, { shardIndex, shardCount }));
         const heaviest = [...TESTS].sort((a, b) => weightOf(b) - weightOf(a)).slice(0, shardCount);
-        const shardOf = test => shards.findIndex(shard => shard.includes(test));
+        const shardOf = (test) => shards.findIndex((shard) => shard.includes(test));
         expect(new Set(heaviest.map(shardOf)).size).toBe(shardCount);
-        const loads = shards.map(shard => shard.reduce((sum, test) => sum + weightOf(test), 0));
+        const loads = shards.map((shard) => shard.reduce((sum, test) => sum + weightOf(test), 0));
         expect(Math.max(...loads) - Math.min(...loads)).toBeLessThanOrEqual(Math.max(...Object.values(SLOW_TESTS)));
     });
 
