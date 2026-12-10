@@ -29,6 +29,9 @@ const LESSON_EVENTS = {
     ACTIVITY_DIAGRAM_OPEN: 'activity_diagram_open',
     // レッスン表・「できた！」の関連する教材のリンクを押した（#2795）。label は教材の id、course_id はそのコース
     MATERIAL_OPEN: 'material_open',
+    // `?lesson=<コース>/<レッスン>/<チャレンジ>` の URL で開いた（#2059）。label は URL の解け方
+    // （lesson-url.js の LESSON_URL_STATUS）、course_id などは開いたもの（見つからなければ undefined）
+    URL_OPEN: 'url_open',
 };
 
 // activity_diagram_open の label: 図にしたスクリプトがスプライトのものかステージのものか（決めた値だけ）
@@ -343,6 +346,7 @@ const resetSharedLessonAnalytics = () => {
 };
 
 export {
+    EMPTY_PARAMS as LESSON_EVENT_EMPTY_PARAMS,
     ACTIVITY_DIAGRAM_TARGETS,
     activityDiagramEvent,
     sendActivityDiagramEvent,

@@ -298,6 +298,7 @@ src/containers/*
 !src/containers/studuino-write-modal.jsx
 !src/containers/lesson-analytics.jsx
 !src/containers/lesson-progress-sync.jsx
+!src/containers/lesson-url-opener.jsx
 !src/containers/lesson-goal-watcher.jsx
 !src/containers/block-activity-diagram.jsx
 !src/containers/lesson-mode.jsx
@@ -794,6 +795,7 @@ test/unit/containers/*
 !test/unit/containers/stage-runtime-warning-badges.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
+!test/unit/containers/lesson-url-opener.test.jsx
 !test/unit/containers/lesson-goal-watcher.test.jsx
 !test/unit/containers/block-activity-diagram.test.jsx
 !test/unit/containers/ruby-tab/**
