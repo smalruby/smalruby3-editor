@@ -506,3 +506,30 @@ describe('ClassroomAPI class assignments (EPIC #2704)', () => {
         expect(options.method).toBe('GET');
     });
 });
+
+describe('ClassroomAPI.getGroupPresence (#2989)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: jest.fn().mockResolvedValue({ seats: [{ seatNumber: 3, classroomId: 'c1' }] }),
+        });
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('GETs the presence of the class with the teacher token', async () => {
+        const data = await classroomAPI.getGroupPresence('id-token', 'g1');
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classroom-groups/g1/presence');
+        expect(opts.method).toBe('GET');
+        expect(opts.headers.Authorization).toBe('Bearer id-token');
+        expect(data).toEqual({ seats: [{ seatNumber: 3, classroomId: 'c1' }] });
+    });
+});

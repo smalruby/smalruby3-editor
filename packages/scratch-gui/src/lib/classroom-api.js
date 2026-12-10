@@ -591,11 +591,22 @@ class ClassroomAPI {
      * Update a group (rename / change year / archive / unarchive).
      * @param {string} idToken - Teacher ID token
      * @param {string} groupId - Group ID
-     * @param {object} updates - {name?, year?, status?}
+     * @param {object} updates - {name?, year?, status?, todayAssignmentId?}
      * @returns {Promise<object>} Updated group
      */
     async updateGroup(idToken, groupId, updates) {
         return this._request('PATCH', `/classroom-groups/${groupId}`, updates, idToken);
+    }
+
+    /**
+     * Where the students of a class are now (［いまの様子］・#2989): per seat number, the
+     * assignment opened last within an hour. No nicknames.
+     * @param {string} idToken - Teacher ID token
+     * @param {string} groupId - Group ID
+     * @returns {Promise<object>} {seats: [{seatNumber, classroomId, lastActiveAt}]}
+     */
+    async getGroupPresence(idToken, groupId) {
+        return this._request('GET', `/classroom-groups/${groupId}/presence`, null, idToken);
     }
 
     /**
