@@ -128,6 +128,15 @@ jobs:
         github.ref == 'refs/heads/master' ||
         github.ref == 'refs/heads/main'
       ))
+    strategy:
+      # Let every shard finish, so one failing shard does not hide the failures of the others.
+      fail-fast: false
+      matrix:
+        # The jest --shard total below is strategy.job-total, which equals the shard count only
+        # while `shard` is the only matrix axis. Adding another axis would skip tests silently.
+        # The split is made by packages/scratch-gui/test/jest-sequencer.js (by known test time,
+        # not by the hash of the path), so the heavy lesson tests are spread over the shards.
+        shard: [1, 2, 3, 4]
     env:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
@@ -151,6 +160,7 @@ jobs:
           JEST_JUNIT_OUTPUT_DIR: test-results
         run: >-
           npm run test:unit --workspace=packages/scratch-gui --
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --reporters=default --reporters=github-actions --reporters=jest-junit
           --json --outputFile=jest-results.json
       # GitHub keeps 10 error annotations per step and none for a test file that fails to run,

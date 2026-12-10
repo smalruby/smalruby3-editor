@@ -46,6 +46,13 @@ docker compose run --rm app bash -c "cd /app/packages/scratch-gui && npm run tes
 - **CI**: push 時に全テスト（unit + integration）が自動実行される。全体のリグレッション検出は CI に任せる。
 - **ローカルで全テストスイートやディレクトリ全体を流さない**（全体の結果がないと先へ進めないときだけ例外。理由を PR 本文か報告に書く）。正準は `CLAUDE.md` の「ローカルで流すテストの範囲（必ず守る）」。
 
+## 遅い unit テストを足したら（CI の分け方）
+
+- CI の unit-test-gui は 4 つのジョブ（shard）に分かれる。分け方と順番は `test/jest-sequencer.js` が、CI で測った時間（`SLOW_TESTS`）で決める。
+- 5 秒を超える unit テストのファイルを足した・遅くしたら、`SLOW_TESTS` にその秒数を足す（CI の unit-test-gui のログで `(N s)` の付いたファイル）。
+  載せないと 1 秒とみなされ、重いファイルが 1 つの shard に固まって、そのジョブだけが遅くなる（`challenge-goals-*` は載っていなくても 30 秒とみなす）。
+- 理由は `docs/adr/0006-order-and-shard-gui-unit-tests-by-known-time.ja.md`。
+
 ## Testing Philosophy for Ruby ↔ Blocks Conversion
 
 ### General Policy
