@@ -68,7 +68,7 @@
     "twgl.js": "4.24.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.0",
+    "@babel/core": "7.29.6",
     "@babel/polyfill": "7.12.1",
     "@babel/preset-env": "7.29.2",
     "@smalruby/scratch-vm": "13.7.2",
@@ -90,7 +90,7 @@
     "typedoc": "0.28.18",
     "webpack": "5.106.2",
     "webpack-cli": "5.1.4",
-    "webpack-dev-server": "5.2.3"
+    "webpack-dev-server": "6.2.1"
   },
   "peerDependencies": {
     "scratch-render-fonts": "1.0.252"
