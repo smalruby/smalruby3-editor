@@ -54,16 +54,183 @@ ruby-toolbar 上部のセグメントで切替：
 | ボタン | 機能 |
 |---|---|
 | 実行/停止 (`ruby-toolbar-execute`) | 緑旗を発火・停止 |
+| 1 行ずつ (`ruby-toolbar-step`) | 実行の右。作品を 1 行（1 ブロック）だけ進めて止める（ルビータブだけ）。下の「1 行ずつ動かす」 |
+| つづける (`ruby-toolbar-continue`) | 「1 行ずつ」で止まっているあいだだけ、その右に出る。止めたところからふつうに動かす |
 | 元に戻す/やり直す | Monaco の undo/redo |
 | 検索 | Monaco の find |
 | キーボード (`ruby-toolbar-keyboard`) | ソフトウェアキーボードの表示/非表示（タッチデバイスのみ表示）。Monaco 組み込みの iPad キーボードウィジェットは zoom ボタンと重なるため CSS で非表示にしており、その代替 |
 | 自動置換 (`ruby-toolbar-auto-correct`) | 自動置換のオン/オフを切りかえるスイッチ（`role="switch"`・`aria-checked`。つまみとラベル「自動置換」。形はデザインシステムの「スイッチ」）。全角の数字・英字・記号・空白を半角にする。文字列（`"…"` `'…'`。日本語タブでは `「…」` も）とコメント（`#` の後ろ。日本語タブでは設定で `//` をコメントにしたときの `//` の後ろも）の中は変えない（`puts("こんにちは！")` の `！` は全角のまま。囲みの `＂` `“` と `＃` は半角になる）。ただし `"…"` の中の `#{…}` は式なので半角にする（`"#{ｘ ＋ １}"` は `"#{x + 1}"`）。文字列はその行の終わりまでと読む（打っている途中の閉じていない引用符で、下の行の文字列が変わらないように）。設定で変えられるのは、半角にする文字の種類だけ |
-| その他メニュー (`ruby-toolbar-more-menu`) | Ruby スクリプト保存、クラス挿入、プレビュー、自動置換設定 |
+| 違反で停止 (`ruby-toolbar-stop-on-violation`) | 止めるモードのオン/オフを切りかえるスイッチ（自動置換と同じ形。ルビータブだけ）。画面の幅が 1095px 以下（iPad の横など）では、ツールバーに出さず、その他メニューの中の同じスイッチ（`ruby-toolbar-menu-stop-on-violation`）にする。下の「違反で止めるモード」 |
+| その他メニュー (`ruby-toolbar-more-menu`) | Ruby スクリプト保存、クラス挿入、プレビュー、自動置換設定（幅 1095px 以下では「違反で停止」のスイッチも） |
 | スプライト切替 | エディタ対象スプライトの prev/next |
 
 **タッチデバイス（iPad）での表示**（検索ボタンの右にキーボードトグルボタン）：
 
 ![iPad のキーボードトグルボタン](screenshots/0104-keyboard-toggle-ipad-1180x820.png)
+
+### 実行時の警告
+
+ルビータブで実行すると、黙って結果がずれる操作（`7 / 0`・`@list[5]`・`"2面".to_i`・`rand(0)` など）を、
+エディタの下の欄（`ruby-runtime-warnings`）とエディタの波線で知らせる。仕組みの土台は日本語モードの
+実行時の警告（[`../dncl/README.md`](../dncl/README.md) の「実行時の警告」「実行時の境界チェック（VM 側）」）と同じで、
+文は Ruby の書き方（添字は 0 から・「Ruby では〜」の一言つき）にする。
+Ruby v1 で書いているときは、生成器と同じく配列を `list("$list")` の形で書き、配列の添字を 1 から数える
+（文字列の添字は v1 でも 0 から）。見た目の決まりは
+[`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md)。
+
+![実行時の警告の欄（2 つのスプライトの警告と波線）](screenshots/0105-runtime-warnings-1280x800.png)
+
+- **知らせるもの**: 日本語モードと同じ C1〜C8 に加えて、黙って何もしない操作（C9・C10）も知らせる。
+  - C9: クローンの上限（300 個）を超えて作ろうとした（`create_clone("_myself_")`・`clone`）。
+  - C10: 無い名前を指した。コスチューム・背景・音・スプライトが無い（`switch_costume("ない名前")`・`play("x")`・
+    `go_to("x")`・`touching?("x")` など）か、メッセージを受け取るスクリプトが無い（`broadcast("x")`。メッシュを読み込んだ作品では、ほかのコンピューターが受け取ることがあるので知らせない）。
+  - 文の例: `switch_costume("ない名前"): コスチューム "ない名前" はありません。何もせずに続けます。`・
+    `create_clone("_myself_"): クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。`
+- **入れる時**: ルビータブの実行ボタン、またはルビータブを開いているときの緑の旗。ハット（`when_flag_clicked` など）・
+  メッセージ・クローンで動くスクリプトも、そのあいだは全部見張る。
+- **切る時**: 次の実行をほかのタブ（コード・コスチューム・日本語タブなど）で始めたとき、ルビータブを離れたとき、
+  日本語モードに入ったとき。ほかの作品を読み込んだときも切り、欄も消す（次の実行でまた出る）。
+  ほかのタブやブロックだけの作品は、いまの Scratch と同じ動き（チェックしない）。
+- **見る場所**: エディタの下の欄。1 回目の実行から出て、実行のたびに空にする（警告が無いときは「警告はありません」）。
+  同じスプライト・同じ行・同じ警告は 1 行にまとめ、回数（`×N`）を数える。行の頭はスプライトの札と「N 行」。
+- **ほかのスプライト・ステージ・クローン**: 警告の行にスプライトの名前（ステージは「ステージ」）の札を付ける。
+  いま選んでいないスプライトの札は青。札か「N 行」を押すと、そのスプライトに切りかえ、その行へ移って 1.2 秒だけ光らせる（行の分からない警告は「N 行」が無く、札はスプライトに切りかえるだけ）。
+  クローンの違反は元のスプライトの行に寄せる。
+- **行の求め方**: 実行ボタンで変換したスプライトは、その変換の `getLineForBlockId`（実行でブロックから Ruby を
+  書き直したとき（`7 / 0` → `7 / 0.0` など）は、下のほかのスプライトと同じ求め方）。ほかのスプライト（と緑の旗）は、
+  そのスプライトのブロックから Ruby を作り直して変換し（反映はしない）、ブロックの形で組にして行を求める
+  （`ruby-runtime-warning-lines.js` の `pairBlocks`）。書きかえたあとの行は、同じコードの一番近い行へ追う（`relocateRubyLine`）。
+- **波線**: エディタに出ているスプライトの警告の行に Monaco の marker（Warning）。書きかえるか、次の実行で消える。
+- **そのときの値**: 警告の行の「▸ そのときの値」（`ruby-runtime-warning-values`）を押すと、その行の下に開く
+  （`ruby-runtime-warning-details`。もう一度押すと「▾ 値を隠す」で閉じる）。中身は次の 2 つ。
+  - **そのときの値**: 違反したブロック（とその中の式）が読んだ変数・リスト・メソッドの引数の名前と値。
+    名前は Ruby の書き方（`@a`・`$a`・引数は `hit_count`）、値も Ruby の書き方（文字列は `"…"`、リストは `[1, "a"]`）。
+  - **呼び出し元（上が内側）**: いちばん内側のメソッドの `def` の行、それを呼んだ行、…、スクリプトのハットの行。
+    行のコードと行の番号を並べる。
+  - 値は、まとめた行のうち**最初の 1 回**のもの。VM（`runtime-checks/snapshot.js`）は、違反のイベントの
+    `event.snapshot()` が呼ばれたときだけ値を集めるので、違反の無い実行も、同じブロックの 2 回目からの違反も重くならない。
+  - 写しの大きさの上限: 値は 8 個まで、リストは先頭の 10 個まで（`[1, 2, …]（15 個）`）、文字列は 40 文字まで（後ろに `…`）。
+    呼び出しは内側の 10 個まで（自分を呼ぶメソッドが深く入っても一覧が伸びない）。外側を省いたときは、
+    ハットの行の上に「… ほかに N 回の呼び出し」を挟む。
+  - 読んだ変数も、呼び出し元の行も分からないときは、ボタンを出さない。
+
+![実行時の警告の「そのときの値」（0 で割った行の下に、引数の値と呼び出し元の行を開く）](screenshots/0107-runtime-warning-values-1280x800.png)
+
+### ステージの上の印
+
+警告の欄を見ていなくても、どのスプライトで起きたかに気づけるように、警告が出たスプライトの右上に
+「⚠ 回数」の小さな札（`stage-runtime-warning-badge`）を出す。スプライトの一覧の項目（左上）にも同じ札を付け、
+ステージの警告はステージの項目にだけ付ける。
+
+- **回数**: 警告の欄の行の回数を、スプライトごとに足したもの。99 を超えたら「99+」。
+- **出る時・消える時**: 警告の欄と同じ。欄に行が出たら出て、次の実行（欄が空になる）・日本語モードに入る・ほかの作品を読み込むと消える。
+- **描き方**: ステージの描画（scratch-render）には混ぜず、ステージの上の重ね（GUI の層）に置く。札があるあいだだけ、
+  毎フレーム `renderer.getBounds` でスプライトの右上を求めて追いかける。ステージの端では、札がステージの外へ出ないように寄せる。
+- **クローン**: クローンの回数は元のスプライトの札に足し、札は 1 つだけ。元のスプライトが隠れているときは、
+  見えている最初のクローンの上に出す（元を隠してクローンだけを動かすゲームが多いため）。全部隠れているときは、ステージの上には出さない（一覧の札は残る）。
+- **押す**: ステージの上の札を押すと、ルビータブに移り、そのスプライトの最初の警告の行へ移る（欄の行を押したときと同じ）。
+  全画面では札は知らせるだけで、押せない。一覧の札は押すものではない（項目を押すとスプライトに切りかわる）。
+- **状態**: 回数は `state.scratchGui.rubyRuntimeWarningBadges.counts`（ターゲットの ID → 回数）。ルビータブが欄の行から作る。
+  札を押したときは `focus`（ターゲットの ID と通し番号）を書き、ルビータブがそれを見て行へ移る。
+
+![ステージの上の印（警告が出たスプライトの右上と、スプライトの一覧の項目の左上に「⚠ 回数」の札）](screenshots/0108-runtime-warning-badges-1280x800.png)
+
+### 今、動いている行
+
+ルビータブで実行しているあいだ（実行ボタンとルビータブの緑の旗。警告のチェックを入れる実行と同じ）、
+エディタに出ているスプライトの、いま動いているブロックの行を光らせる。行の地を淡い黄色（`$color-line-running`）にし、
+行番号の左に 3px の帯（`$color-line-running-bar`）と太字の行番号を付ける（[`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md) の「動いている行と 1 行ずつ」）。
+
+- **どの行か**: スレッドごとに、いま止まっているブロック（`thread.peekStack()`）の行。`sleep(1)` で待っていれば `sleep` の行、
+  `forever do` が次のフレームを待っていれば `forever do` の行。式の中の値のブロックは、それを入れているブロックの行。
+  スクリプトがいくつも動いていれば、その数だけ光る。イベントを待っているだけのハット（`when_clicked` など）は光らせない。
+- **ほかのスプライト・クローン**: エディタに出ているスプライトの行だけを光らせる。クローンは元のスプライトの行で光る。
+  スプライトを切りかえると、前のスプライトの光は消え、エディタが新しいスプライトのルビーを出してから、その行で光る（行はブロックから求める。警告の行と同じ `lineResolverFromBlocks`）。
+- **速さ・ちらつき**: VM の 1 フレームに 1 回（`BEFORE_STEP`）だけスレッドを見て、光らせる行が変わったときだけ Monaco の装飾を付けかえる。
+  行は、そのスレッドが先へ進んでも 150ms（`HOLD_MS`）は光ったまま残すので、速く回るループでもちらつかない。
+  エディタの行は、書きかえたときだけ読み直す。エディタはスクロールさせない（書いている人の見ている所を動かさない）。
+- **紫のスクリプト全体の地**: ルビーでは実行ボタンで動かしたスクリプト全体を紫にしていたが、動いている行に置きかえた。
+  日本語モードの紫（全部の行）はそのまま。
+- **切りかえ**: 付けない（いつも光らせる）。光らせるだけで作品の動きは変わらず、ツールバーにスイッチを増やさない。
+- ほかのタブで動かしたとき・日本語モードでは光らせない。ほかのタブへ移る・日本語モードに入る・作品を読みこむと消える。
+
+### 1 行ずつ動かす
+
+ツールバーの実行の右の「⤼ 1 行ずつ」で、作品を 1 行ずつ進める（[`../design-system/components/runtime-warnings.md`](../design-system/components/runtime-warnings.md) の「動いている行と 1 行ずつ」）。
+止まっている行は、上の「今、動いている行」と同じ淡い黄色で光る。
+
+- **何も動いていないとき**: 実行ボタンと同じく、カーソルの行のスクリプトを始め、最初の行（ハットの次のブロック）で止める。
+- **動いているとき・止まっているとき**: 1 行進めて止める。止まっているあいだだけ、右に「⏵ つづける」が出る。押すとふつうに動く。
+  止めるのは、実行ボタン（■）・ステージの停止・緑の旗（作品を始め直す）。スクリプトが全部終わったときも、1 行ずつは解ける。
+- **何を「1 行」とするか**: エディタに出ているスプライトのスクリプト 1 本（**追うスクリプト**）が、次のブロックへ進むまで。
+  Ruby では、命令のブロック 1 つが 1 行になる（式の中の値のブロックは、それを入れているブロックの行）。
+  - `sleep(1)` のように待つブロックは、待ち終わって次の行へ進むまで動かす（1 回押せば次の行）。
+  - `loop do` の中の最後の行のあとは、`loop do` の行で止まる。`if` は条件を見て、進む先の行で止まる。
+    中身の無いループ（`loop do end` など）は、1 回まわるごとに 1 行とする。
+  - 追うスクリプトは、動いているあいだは同じものを追い続ける。終わったら、次に押したときに選び直す。
+    メッセージを受け取り直すなどで始め直されたときは、その 1 行はそこで終わり、次は始め直した同じスクリプトを追う。
+- **ほかのスクリプト・スプライト・クローン**: 追うスクリプトが次の行へ進むあいだは、ほかのスクリプトもふつうに動き、
+  追うスクリプトが次の行に着いたところで、全部いっしょに止まる（ほかのスクリプトは、そのとき動こうとしていたブロックの前で止まる）。
+  ほかを止めたままにしないのは、メッセージ・`wait_until` などでほかのスクリプトを待つ行が、いつまでも進まなくなるため。
+  - 追うのは、エディタに出ているスプライトのスクリプト（クローンのスクリプトは元のスプライトのものとして数える）。
+    そのスプライトのスクリプトが動いていなければ、ほかのスプライトのスクリプトを追う（そのときは、エディタの行は光らない）。
+  - 変数の表示（モニター）は、止まっているあいだも新しい値を出す。
+- **止まっているあいだの時間**: `sleep` の時間とタイマーは止まらない。止まっているあいだに待つ時間を過ぎた `sleep` は、
+  次に動いたときにすぐ終わる。
+- ほかのタブ・日本語タブへ移ると、1 行ずつは解け、作品はふつうに動く（ほかのタブは Scratch と同じ動き）。日本語タブには出さない。
+- **仕組み**: VM の部品 `StepRun`（`packages/scratch-vm/src/smalruby/step-run/`）。VM のシーケンサー（upstream の
+  `engine/sequencer.js`）がスレッドの各ブロックを動かす前に、`StepRun.beforeBlock` に聞く（Smalruby のマーカー `step run`。
+  [`../maintenance/smalruby-markers-vm.md`](../maintenance/smalruby-markers-vm.md)）。止めるときは、ブロックを動かさずにそのフレームを譲る。
+  1 行ずつを使っていないあいだは何もしないので、作品の速さは変わらない。GUI 側は `ruby-step-run.js`。
+
+### 違反で止めるモード
+
+上の学年・Ruby に慣れた人向けに、警告を出して続けるのではなく、Ruby のように違反したところで作品を止める。
+ツールバーのスイッチ「違反で停止」で切りかえる（既定はオフ = 警告を出して続ける）。
+
+![違反で止めるモード（0 で割った行の下に例外の名前と行を挟む）](screenshots/0106-runtime-stop-1280x800.png)
+
+- **止めるもの**: 警告の欄に出るもの全部（C1〜C10）。欄に出ない違反（ハッシュのリストなど、文の無いもの）では止めない
+  （理由を言わずに止まらないように）。違反したブロックはいつもどおりの空の値で動き終わり、その後ろ（そのブロックを
+  入れているブロックや次のブロック）は動かない。
+- **止め方**: 最初の違反で、緑の旗の停止と同じく、ほかのスクリプトとクローンも全部止める（VM の `runtime.stopAll()`）。
+  もう一度、実行ボタンか緑の旗で動かせる。実行中にスイッチを切りかえても、その実行から効く。
+- **出し方**: 止まった行の下（Monaco の view zone・`ruby-runtime-stop`）に、例外の名前（太字）・Ruby のメッセージ・
+  （スプライト・行）・スモウルビーの文を挟む。止まった行がいま選んでいないスプライトなら、そのスプライトに切りかえてから挟む。
+  ほかのスプライトを開くと消え、戻すとまた出る。書きかえるか、次の実行で消える。止まったあとに、キーを押すなどで動いた
+  スクリプトがまた違反して止まったら、その行の下に挟みなおす（同じ行がまた止まったときは、そのまま）。警告の欄の行の頭にも例外の名前を出す
+  （`ruby-runtime-warning-exception`。行の分からない警告もここで分かる）。
+- **例外の名前**（`rubyExceptionOf`）: 同じ間違いを Ruby で書いたときの例外。Ruby では止まらないものは、`raise "…"` と同じ
+  `RuntimeError` にする。
+
+  | チェック | 例外の名前 | Ruby のメッセージ |
+  |---|---|---|
+  | C1 添字が範囲の外 | `IndexError` | `index 5 outside of array bounds: -3...3`（文字列は `index 5 out of string`） |
+  | C2 添字が整数でない | 配列の添字が文字列なら `TypeError`、ほかは `RuntimeError` | `no implicit conversion of String into Integer` |
+  | C3 0 で割る | `ZeroDivisionError` | `divided by 0` |
+  | C4 計算に数でない文字列 | `TypeError` | — |
+  | C5 数でない文字列を整数に | `RuntimeError`（Ruby の `.to_i` は止まらない）。`.floor` は `NoMethodError` | `.floor` は `undefined method 'floor' for an instance of String` |
+  | C6 負の数の平方根 | `Math::DomainError` | `Numerical argument is out of domain - "sqrt"` |
+  | C7 `rand(n)` の n が 1 より小さい | `RuntimeError`（Ruby の `rand(n)` は止まらない） | — |
+  | C8〜C10 | `RuntimeError` | — |
+
+### 一度も代入していない変数・リスト
+
+書いている途中に、一度も代入していない `@a` / `$a`（変数・リスト）を読んでいる所に波線（Monaco の marker・Warning）を出す。
+名前の打ちまちがい（`@score` のつもりの `@sccore`）は止まらずに動き、変換で新しい変数ができて 0（リストは空）として読まれるため。
+最後のキーから 0.5 秒あとに調べる。文は `@sccore: @sccore には一度も代入していません。名前をまちがえていませんか。…`。
+
+- **実行時ではなくエディタで調べる理由**: VM から見ると、打ちまちがいでできた変数もふつうの変数と同じで、
+  「ほかのスクリプトが代入する前に読んだ」ものと区別できない。値は前の実行から残るので、実行のたびに結果も変わる。
+  コードを見れば「どこでも代入していない」が分かり、実行する前に気づける。
+- **代入に数えるもの**: `@a = 1`・`@a += 1`・`@a ||= 1`・多重代入・リストやハッシュをその場で変えるメソッド
+  （`push`・`<<`・`[]=`・`insert`・`delete_at`・`clear` など）・`attr_accessor :a`・`self.a = 1`・
+  拡張機能が結果を入れるリスト（`koshien.calc_route(result: $route)`・`koshien.locate_objects(result: $items, …)`）。
+- **知らせないもの**: すでに値を持っている変数（前の実行・ステージのスライダーで入った値。0・空の文字・空のリストは値と見ない）、
+  ほかのスプライトのブロックが代入するステージの変数（`$a`）、メッシュを読み込んだ作品のステージの変数（ほかのコンピューターが代入する）。
+  書きかけで読めないコードでは何も出さない。
+- 日本語モードでは調べない（日本語タブには `@` / `$` が無い）。
+- 実行時の警告の欄（まとめ・行へ移る）には載せない。行へは Monaco の「次の問題へ」（F8）で移れる。
 
 ## 主要ファイル
 
@@ -98,7 +265,7 @@ Scratch に無い Ruby の考え方（ローカル変数・戻り値・ハッシ
 | `packages/scratch-gui/src/containers/ruby-tab/snippets-completer.js` | コード補完エンジン |
 | `packages/scratch-gui/src/containers/ruby-tab/*-snippets.json` | 拡張機能ごとのスニペット定義（motion, looks, sound, koshien, microbit-more など）|
 | `packages/scratch-gui/src/containers/ruby-tab/quick-fix-provider.js` | エラー時の Quick Fix |
-| `packages/scratch-gui/src/containers/ruby-tab/execution-highlighter.js` | 実行中の行ハイライト |
+| `packages/scratch-gui/src/containers/ruby-tab/execution-highlighter.js` | 日本語モードで実行したときの、全部の行の紫の地 |
 | `packages/scratch-gui/src/containers/ruby-tab/visual-report-bubble.js` | ブロックの実行結果をエディタにバブル表示 |
 | `packages/scratch-gui/src/lib/monaco-i18n-helper.js` | Monaco 本体 (`min/vs`) の読み込み先の解決と、日本語 NLS の読み込み |
 
@@ -162,16 +329,32 @@ opaque origin (`blob:null`) なので、`file://` で開いたページでは新
 | `packages/scratch-gui/src/lib/ruby-screenshot.js` | Ruby コードの画像化 |
 | `packages/scratch-gui/src/lib/touch-device.js` | タッチデバイス判定（キーボードトグルボタンの表示条件）|
 | `packages/scratch-gui/src/containers/ruby-downloader.jsx` | Ruby スクリプトの .rb ダウンロード |
+| `packages/scratch-gui/src/containers/ruby-tab/ruby-runtime-warnings.js` | 実行時の警告（チェックを入れる・切る、行にまとめる、波線、行へ移る） |
+| `packages/scratch-gui/src/containers/ruby-tab/ruby-running-lines.js` | ルビータブで実行しているあいだ、いま動いている行を光らせる |
+| `packages/scratch-gui/src/containers/ruby-tab/ruby-step-run.js` | 「1 行ずつ」「つづける」（VM の `StepRun` に、どのスクリプトを追うかを渡す） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-details.js` | 実行時の警告の「そのときの値」（VM の写しを Ruby の名前・値・呼び出し元の行にする） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-lines.js` | 実行時の警告の行の求め方（ブロックの組・行の追い方・クローンの元） |
+| `packages/scratch-gui/src/lib/ruby-runtime-warnings.js` | 実行時の警告の文（Ruby の書き方）と、止めるモードの例外の名前（`rubyExceptionOf`） |
+| `packages/scratch-gui/src/components/ruby-runtime-warnings/` | エディタの下の警告の欄 |
+| `packages/scratch-gui/src/lib/ruby-runtime-warning-badges.js` | ステージの上の印（回数の数え方・札の位置・クローンのときに札を置くターゲット） |
+| `packages/scratch-gui/src/components/runtime-warning-badge/` | 「⚠ 回数」の札 |
+| `packages/scratch-gui/src/containers/stage-runtime-warning-badges.jsx` | ステージの上に札を重ね、スプライトを追いかける |
+| `packages/scratch-gui/src/lib/ruby-unassigned-variables.js` | 一度も代入していない変数・リストを読んだ所を探す（エディタの波線） |
 
 #### 状態管理
 
 - `packages/scratch-gui/src/reducers/ruby-code.js` — Ruby コード state
+- `packages/scratch-gui/src/reducers/ruby-runtime-warning-badges.js` — ステージの上の印の回数と、札を押したときの行へ移る頼み
 - `packages/scratch-gui/src/reducers/editor-tab.js` — `RUBY_TAB_INDEX` の管理
 - `packages/scratch-gui/src/reducers/settings.js` — `rubyVersion` (1 / 2)
 
 ### scratch-vm
 
 Ruby ↔ Blocks 変換は scratch-gui 側で完結する（VM 側の変更なし）。ただし Ruby 実行時は scratch-vm のブロック実行エンジンが使われる。
+
+| ファイル | 役割 |
+|---|---|
+| `packages/scratch-vm/src/smalruby/step-run/index.js` | 「1 行ずつ」の止める・1 行進める・つづける（`StepRun`）。`engine/sequencer.js` のマーカー `step run` から呼ばれる |
 
 ### infra
 
@@ -223,6 +406,7 @@ v1 コード自動検出 (`v1-detection.js`) があり、v1 構文を含むプ�
 | `smalruby:dnclMode` | DNCL モードオン/オフ |
 | `smalruby:autoCorrectEnabled` | 自動置換オン/オフ |
 | `smalruby:autoCorrectSettings` | 自動置換のルール詳細 |
+| `smalruby:rubyStopOnViolation` | 違反で停止のオン/オフ（無ければオフ）。作品ではなくブラウザに覚える（使う人の好みで、作品を渡した相手には効かない） |
 | `smalruby:rubyFontSize` | フォントサイズ |
 | `smalruby:rubyVersion` | Ruby バージョン |
 

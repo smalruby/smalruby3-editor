@@ -157,6 +157,16 @@ describe('Lesson goal monitor', () => {
             10000,
             'the completed toast did not appear',
         );
+        // The toast fades in from opacity 0, which WebDriver counts as not displayed.
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    `const el = document.querySelector('[data-testid="lesson-completed-toast"]');` +
+                        "return Boolean(el) && getComputedStyle(el).opacity === '1';",
+                ),
+            10000,
+            'the completed toast did not finish fading in',
+        );
         expect(await toast.isDisplayed()).toBe(true);
         expect(await toast.getAttribute('data-challenge-id')).toBe('blocks-l1-key-sound');
         // チャレンジの名前は出さない（課題バーに出ている）

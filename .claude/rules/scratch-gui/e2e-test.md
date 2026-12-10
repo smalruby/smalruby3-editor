@@ -59,11 +59,14 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `ruby-toolbar-execute` | button | 実行/停止ボタン |
+| `ruby-toolbar-step` | button | 「⤼ 1 行ずつ」（実行の右。ルビータブのみ。何も動いていなければカーソルの行のスクリプトを始めて最初の行で止める） |
+| `ruby-toolbar-continue` | button | 「⏵ つづける」（「1 行ずつ」で止まっているあいだだけ出る） |
 | `ruby-toolbar-undo` | button | 元に戻す |
 | `ruby-toolbar-redo` | button | やり直す |
 | `ruby-toolbar-search` | button | 検索 |
 | `ruby-toolbar-keyboard` | button | ソフトウェアキーボード表示/非表示トグル（タッチデバイスのみレンダリング） |
 | `ruby-toolbar-auto-correct` | button | 自動置換のスイッチ（ルビータブ・日本語タブ。`role="switch"`・`aria-checked`） |
+| `ruby-toolbar-stop-on-violation` | button | 「違反で停止」のスイッチ（ルビータブのみ。`role="switch"`・`aria-checked`。幅 1095px 以下では隠し、下の `ruby-toolbar-menu-stop-on-violation` を出す） |
 | `ruby-toolbar-mode-furigana` | button | ふりがなモード |
 | `ruby-toolbar-mode-ruby` | button | Rubyモード |
 | `ruby-toolbar-command-list` | button | 命令一覧を出す・しまうスイッチ「命令一覧」（日本語タブのみ。`role="switch"`・`aria-checked`。ブラウザが覚える） |
@@ -74,6 +77,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | `ruby-toolbar-menu-preview` | div | プレビュー（日本語タブでは「ルビーに直したものを確認」） |
 | `ruby-toolbar-menu-download-japanese` | div | 日本語のプログラムを保存（.txt）。日本語タブのときだけ |
 | `ruby-toolbar-menu-auto-correct-settings` | div | 自動置換設定 |
+| `ruby-toolbar-menu-stop-on-violation` | div | 「違反で停止」のスイッチ（ルビータブ・幅 1095px 以下だけ見える。`role="switch"`・`aria-checked`） |
 
 日本語モードは、ルビータブのボタンではなく**日本語タブ**（`gui-tab-japanese`）で開く（URL は `?tab=japanese`）。ルビータブのツールバーは、ふりがな・Ruby の 2 つ。
 

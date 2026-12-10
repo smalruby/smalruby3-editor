@@ -76,6 +76,16 @@ $color-error-strong: #a1121b;
 /* 白い文字を載せるオレンジの塗り（退室依頼の［承認］）。上流の $error-primary（#FF8C1A）は
    白に 2.3:1 で読めないので、同じ色相の濃いほう（#B35900・白に 4.8:1） */
 $color-attention-action: #b35900;
+/* 実行時の警告から行へ移ったとき、1.2 秒だけ光らせる行の地（docs/design-system/components/runtime-warnings.md） */
+$color-line-flash: #ffe28a;
+/* ルビータブで実行しているあいだ、いま動いている行の地と、行番号の左の帯（本文の文字は地に 5.9:1。
+   docs/design-system/components/runtime-warnings.md の「動いている行と 1 行ずつ」） */
+$color-line-running: #fff6b8;
+$color-line-running-bar: #e6b800;
+/* 違反で止めたとき、エディタの行の下に挟む帯の左の線・例外の名前と、その地（文字は地に 5.7:1。
+   docs/design-system/components/runtime-warnings.md の「違反で止めるモード」） */
+$color-runtime-stop: #b3261e;
+$color-runtime-stop-background: #fdecea;
 /* クラス管理の確認のダイアログ（classroom-modal/classroom-confirm-dialog.jsx・#3000）の後ろのおおい。
    画面を暗くしすぎない灰色の青（Google Classroom の確認と同じ組み立て） */
 $color-dialog-backdrop: hsla(215, 30%, 20%, 0.35);
@@ -204,6 +214,9 @@ $z-index-toast: 600;
 $duration-toast-enter: 0.2s;
 /* 指で押す所の最小の大きさ 44px（スマホ・狭い幅の引き出しの行とボタン。WCAG 2.5.5） */
 $size-touch-target: 2.75rem;
+/* ルビータブの実行時の警告の欄の高さの下限と上限（120px / 230px。runtime-warnings.md） */
+$size-runtime-panel-min: 7.5rem;
+$size-runtime-panel-max: 14.375rem;
 
 /* ---- 文字 ---- */
 

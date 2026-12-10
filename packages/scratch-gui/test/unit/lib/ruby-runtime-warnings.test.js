@@ -1,0 +1,654 @@
+/* eslint-env jest */
+// The runtime warnings of the Ruby mode, told with Ruby expressions (EPIC #2859).
+import { createIntl } from 'react-intl';
+import {
+    describeRubyViolation,
+    rubyExceptionOf,
+    rubyRuntimeWarningText,
+    rubyToI,
+    rubyVariableName,
+} from '../../../src/lib/ruby-runtime-warnings';
+import en from '../../../src/locales/en';
+import ja from '../../../src/locales/ja';
+import jaHira from '../../../src/locales/ja-Hira';
+
+const intlOf = (locale, messages) => createIntl({ locale, messages });
+const enIntl = intlOf('en', en);
+const jaIntl = intlOf('ja', ja);
+const jaHiraIntl = intlOf('ja-Hira', jaHira);
+
+// A block container like the one of a VM target.
+const blocksOf = (blocks) => ({ getBlock: (id) => blocks[id] });
+
+const stage = {
+    isStage: true,
+    variables: {
+        g1: { id: 'g1', name: 'scores', type: 'list' },
+    },
+    comments: {},
+};
+
+// `@word[@i + 1]`, `"abc"[i]` and a local variable `s` (`_s_1_` with its marker).
+const sprite = {
+    isStage: false,
+    variables: {
+        v1: { id: 'v1', name: 'word', type: '' },
+        v2: { id: 'v2', name: '_s_1_', type: '' },
+        l1: { id: 'l1', name: 'items', type: 'list' },
+        l2: { id: 'l2', name: 'a b', type: 'list' },
+    },
+    comments: {
+        c1: { text: '@ruby:array:index' },
+        c2: { text: '@ruby:lvar:s:1' },
+        c3: { text: '@ruby:hash:get:sym' },
+        c4: { text: 'the user comment\n@ruby:lvar:h:1,@ruby:hash:set:sym' },
+    },
+    blocks: blocksOf({
+        letter: {
+            id: 'letter',
+            opcode: 'operator_letter_of',
+            parent: null,
+            inputs: { STRING: { block: 'var' }, LETTER: { block: 'plus' } },
+        },
+        var: {
+            id: 'var',
+            opcode: 'data_variable',
+            parent: 'letter',
+            fields: { VARIABLE: { id: 'v1', value: 'word' } },
+        },
+        plus: { id: 'plus', opcode: 'operator_add', parent: 'letter', comment: 'c1' },
+        letter2: {
+            id: 'letter2',
+            opcode: 'operator_letter_of',
+            parent: null,
+            inputs: { STRING: { block: 'literal' } },
+        },
+        literal: { id: 'literal', opcode: 'text', parent: 'letter2', fields: { TEXT: { value: 'abc' } } },
+        letter3: {
+            id: 'letter3',
+            opcode: 'operator_letter_of',
+            parent: null,
+            inputs: { STRING: { block: 'local' } },
+        },
+        local: {
+            id: 'local',
+            opcode: 'data_variable',
+            parent: 'letter3',
+            fields: { VARIABLE: { id: 'v2', value: '_s_1_' } },
+        },
+        letter4: {
+            id: 'letter4',
+            opcode: 'operator_letter_of',
+            parent: null,
+            inputs: { STRING: { block: 'quoted' } },
+        },
+        quoted: { id: 'quoted', opcode: 'text', parent: 'letter4', fields: { TEXT: { value: 'say "hi"' } } },
+        item: {
+            id: 'item',
+            opcode: 'data_itemoflist',
+            parent: null,
+            fields: { LIST: { id: 'l1', value: 'items' } },
+            inputs: { INDEX: { block: 'plus2' } },
+        },
+        plus2: { id: 'plus2', opcode: 'operator_add', parent: 'item', comment: 'c1' },
+        // `@h[:x]` and `h[:x] = 1`: the lists of a hash.
+        hashGet: {
+            id: 'hashGet',
+            opcode: 'data_itemoflist',
+            parent: null,
+            comment: 'c3',
+            fields: { LIST: { id: 'l3', value: '_hash_h_values_' } },
+        },
+        hashSet: {
+            id: 'hashSet',
+            opcode: 'data_deleteoflist',
+            parent: null,
+            comment: 'c4',
+            fields: { LIST: { id: 'l4', value: '__hash_h_values__1_' } },
+        },
+    }),
+};
+
+const targets = { target: sprite, stage };
+
+const listEvent = (operation, index, length, name = 'items') => ({
+    checkId: 'C1',
+    message: 'indexOutOfRange',
+    opcode: 'data_itemoflist',
+    blockId: 'item',
+    values: { kind: 'list', operation, index, length, name },
+});
+
+const text = (event, intl = enIntl) => rubyRuntimeWarningText(describeRubyViolation(event, targets), intl);
+
+describe('rubyVariableName', () => {
+    test('writes a variable or a list as the Ruby tab does', () => {
+        expect(rubyVariableName(targets, { id: 'v1', type: '' })).toBe('@word');
+        expect(rubyVariableName(targets, { name: 'items', type: 'list' })).toBe('@items');
+        expect(rubyVariableName(targets, { name: 'scores', type: 'list' })).toBe('$scores');
+        expect(rubyVariableName(targets, { name: 'a b', type: 'list' })).toBe('@a_b');
+        expect(rubyVariableName(targets, { id: 'v2', type: '' })).toBe('s');
+    });
+});
+
+describe('describeRubyViolation (C1)', () => {
+    test('counts the index from 0 and tells that Ruby gives nil', () => {
+        expect(text(listEvent('read', 6, 3))).toBe(
+            '@items[5]: the index 5 is out of range. @items has 3 items, so the index goes from 0 to 2. ' +
+                'It goes on with an empty value. In Ruby, it is nil.',
+        );
+        expect(text(listEvent('read', 6, 3), jaIntl)).toBe(
+            '@items[5]: 添字 5 は範囲の外です。@items は要素が 3 個なので、添字は 0 から 2 までです。' +
+                '空の値として続けます。Ruby では nil になります。',
+        );
+    });
+
+    test('tells that Ruby counts a negative index from the end', () => {
+        expect(text(listEvent('read', 0, 3))).toBe(
+            '@items[-1]: the index -1 is out of range. @items has 3 items, so the index goes from 0 to 2. ' +
+                'It goes on with an empty value. In Ruby, a negative index counts from the end ' +
+                '(@items[-1] is the last item), but Smalruby does not count from the end.',
+        );
+        expect(text(listEvent('read', 0, 3), jaIntl)).toContain(
+            'Ruby では負の添字は後ろから数えます（@items[-1] は最後の要素）が、スモウルビーでは後ろから数えません。',
+        );
+    });
+
+    test('tells that Ruby makes the array longer when it replaces or inserts out of range', () => {
+        expect(text(listEvent('replace', 6, 3))).toMatch(
+            /It goes on without doing anything\. In Ruby, the array grows/,
+        );
+        expect(text(listEvent('insert', 6, 3))).toMatch(/goes from 0 to 3\./);
+        expect(text(listEvent('delete', 6, 3))).toMatch(/without doing anything\.$/);
+    });
+
+    test('writes a list of the stage with $', () => {
+        expect(text(listEvent('read', 4, 2, 'scores'))).toMatch(/^\$scores\[3\]: /);
+    });
+
+    test('writes the string of a "letter of" block as the program does', () => {
+        const event = (blockId, index) => ({
+            checkId: 'C1',
+            message: 'indexOutOfRange',
+            blockId,
+            values: { kind: 'string', operation: 'read', index, length: 3 },
+        });
+        expect(text(event('letter', 6))).toBe(
+            '@word[5]: the index 5 is out of range. @word has 3 characters, so the index goes from 0 to 2. ' +
+                'It goes on with an empty character. In Ruby, it is nil.',
+        );
+        expect(text(event('letter2', 0))).toMatch(/^"abc"\[-1\]: .*\("abc"\[-1\] is the last character\)/);
+        expect(text(event('letter3', 4))).toMatch(/^s\[3\]: /);
+        // The text is written as the Ruby tab writes it, with its quotes escaped.
+        expect(text(event('letter4', 9))).toMatch(/^"say \\"hi\\""\[8\]: /);
+        expect(text(event('unknown', 4))).toMatch(/^the string\[3\]: /);
+    });
+
+    test('leaves a decimal index below 0 to C2, as Ruby does not count it from the end', () => {
+        expect(text(listEvent('read', 0.5, 3))).toMatch(/It goes on with an empty value\.$/);
+    });
+
+    test('says no index can be used for an empty array', () => {
+        expect(text(listEvent('read', 1, 0))).toMatch(/@items has 0 items, so no index can be used\./);
+    });
+});
+
+describe('describeRubyViolation (C2)', () => {
+    const event = (index, used, kind = 'list') => ({
+        checkId: 'C2',
+        message: 'indexNotInteger',
+        blockId: kind === 'list' ? 'item' : 'letter2',
+        values: { kind, operation: 'read', index, used, name: 'items' },
+    });
+
+    test('tells an index that is not an integer, counted from 0', () => {
+        expect(text(event(2.5, 2))).toBe(
+            '@items[1.5]: the index 1.5 is not an integer. It goes on with the index 1, rounded down.',
+        );
+    });
+
+    test('tells that Ruby stops when the index of an array is a string', () => {
+        expect(text(event('x', 0))).toBe(
+            '@items["x"]: the index "x" is not a number. It is read as 0, and it goes on with the index -1. ' +
+                'In Ruby, it stops with a TypeError.',
+        );
+        // `"abc"["x"]` is a search in Ruby, not an error.
+        expect(text(event('x', 0, 'string'))).not.toMatch(/TypeError/);
+    });
+
+    test('tells that Ruby rounds a decimal index below 0 toward 0', () => {
+        expect(text(event(0.5, 0))).toBe(
+            '@items[-0.5]: the index -0.5 is not an integer. It goes on with the index -1, rounded down. ' +
+                'In Ruby, a decimal index is rounded toward 0, so it is @items[0].',
+        );
+        expect(text(event(-0.5, -1), jaIntl)).toBe(
+            '@items[-1.5]: 添字 -1.5 は整数ではありません。小数点より下を切り捨てて、添字 -2 として続けます。' +
+                'Ruby では小数の添字は 0 のほうへ切り捨てるので、@items[-1] になります。',
+        );
+        // Above 0, Ruby rounds down as well.
+        expect(text(event(2.5, 2))).not.toMatch(/In Ruby/);
+    });
+
+    test('tells a text index the "+ 1" block got as the index of the array (from C4)', () => {
+        const described = describeRubyViolation(
+            {
+                checkId: 'C4',
+                message: 'textInCalculation',
+                blockId: 'plus2',
+                values: { operation: 'add', left: 'x', right: 1, notNumber: ['left'], result: '1' },
+            },
+            targets,
+        );
+        expect(described.checkId).toBe('C2');
+        expect(rubyRuntimeWarningText(described, enIntl)).toMatch(/^@items\["x"\]: the index "x" is not a number/);
+    });
+});
+
+describe('describeRubyViolation (Ruby v1)', () => {
+    const v1 = { ...targets, version: '1' };
+    const v1Text = (event, intl = enIntl) => rubyRuntimeWarningText(describeRubyViolation(event, v1), intl);
+
+    test('counts the index of an array from 1 and writes it as list("@items")', () => {
+        expect(v1Text(listEvent('read', 6, 3))).toBe(
+            'list("@items")[6]: the index 6 is out of range. list("@items") has 3 items, ' +
+                'so the index goes from 1 to 3. It goes on with an empty value. In Ruby, it is nil.',
+        );
+        expect(v1Text(listEvent('read', 6, 3), jaIntl)).toBe(
+            'list("@items")[6]: 添字 6 は範囲の外です。list("@items") は要素が 3 個なので、添字は 1 から 3 までです。' +
+                '空の値として続けます。Ruby では nil になります。',
+        );
+        expect(v1Text(listEvent('read', 6, 3), jaHiraIntl)).toMatch(/そえじは 1 から 3 までです。/);
+        expect(v1Text(listEvent('insert', 6, 3))).toMatch(/goes from 1 to 4\./);
+    });
+
+    test('writes a list of the stage as list("$scores")', () => {
+        expect(v1Text(listEvent('read', 4, 2, 'scores'))).toMatch(/^list\("\$scores"\)\[4\]: /);
+    });
+
+    test('tells a negative index of an array from 1, with the note of Ruby', () => {
+        expect(v1Text(listEvent('read', 0, 3))).toMatch(/^list\("@items"\)\[0\]: .* In Ruby, it is nil\.$/);
+        expect(v1Text(listEvent('read', -1, 3))).toMatch(/\(list\("@items"\)\[-1\] is the last item\)/);
+    });
+
+    test('tells an index of an array that is not an integer, counted from 1', () => {
+        const event = {
+            checkId: 'C2',
+            message: 'indexNotInteger',
+            blockId: 'item',
+            values: { kind: 'list', operation: 'read', index: 2.5, used: 2, name: 'items' },
+        };
+        expect(v1Text(event)).toBe(
+            'list("@items")[2.5]: the index 2.5 is not an integer. It goes on with the index 2, rounded down.',
+        );
+    });
+
+    test('writes the array of the limit of items as list("@items")', () => {
+        const event = {
+            checkId: 'C8',
+            message: 'listLimit',
+            blockId: 'item',
+            values: { operation: 'add', length: 200000, limit: 200000, name: 'items' },
+        };
+        expect(v1Text(event)).toMatch(/^list\("@items"\): /);
+    });
+
+    test('keeps the index of a string from 0, as the "letter of" block of v1 writes "abc"[i]', () => {
+        const event = {
+            checkId: 'C1',
+            message: 'indexOutOfRange',
+            blockId: 'letter',
+            values: { kind: 'string', operation: 'read', index: 6, length: 3 },
+        };
+        expect(v1Text(event)).toMatch(/^@word\[5\]: .*goes from 0 to 2\./);
+    });
+
+    test('writes v2 when no version is given', () => {
+        expect(text(listEvent('read', 6, 3))).toMatch(/^@items\[5\]: /);
+        expect(
+            rubyRuntimeWarningText(
+                describeRubyViolation(listEvent('read', 6, 3), { ...targets, version: '2' }),
+                enIntl,
+            ),
+        ).toMatch(/^@items\[5\]: /);
+    });
+});
+
+describe('describeRubyViolation (C8)', () => {
+    test('tells the limit of an array and that Ruby has none', () => {
+        const event = {
+            checkId: 'C8',
+            message: 'listLimit',
+            blockId: 'add',
+            values: { operation: 'add', length: 200000, limit: 200000, name: 'items' },
+        };
+        expect(text(event)).toBe(
+            '@items: an array can have up to 200000 items. @items already has 200000 items, ' +
+                'so it goes on without adding. In Ruby, an array has no such limit.',
+        );
+    });
+});
+
+describe('describeRubyViolation (C3, C4)', () => {
+    test('writes a division by 0 in Ruby and tells ZeroDivisionError', () => {
+        const event = (operation, result) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation, left: '7', right: 0, result },
+        });
+        expect(text(event('divide', 'Infinity'))).toBe(
+            '7 / 0: it cannot divide by 0. It goes on with Infinity as the result. ' +
+                'In Ruby, / of an integer by 0 stops with ZeroDivisionError.',
+        );
+        expect(text(event('mod', 'NaN'), jaIntl)).toBe(
+            '7 % 0: 0 で割った余りは求められません。結果を NaN として続けます。' +
+                'Ruby では、整数を 0 で割った余り（%）と ZeroDivisionError で止まります。',
+        );
+    });
+
+    test('adds no note when Ruby divides a decimal by 0 as well', () => {
+        const event = (left, right) => ({
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation: 'divide', left, right, result: 'Infinity' },
+        });
+        // `7.5 / 0` and `7 / 0.0` are Infinity in Ruby too.
+        expect(text(event('7.5', 0))).toBe('7.5 / 0: it cannot divide by 0. It goes on with Infinity as the result.');
+        expect(text(event(7, '0.0'))).not.toMatch(/In Ruby/);
+        expect(text(event(7, '0'))).toMatch(/ZeroDivisionError/);
+    });
+
+    test('tells a calculation with a string and how to make it a number in Ruby', () => {
+        const event = {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            blockId: 'minus',
+            values: { operation: 'subtract', left: 'abc', right: '1', notNumber: ['left'], result: '-1' },
+        };
+        expect(text(event)).toBe(
+            '"abc" - 1: "abc" is not a number. It goes on, calculating with 0. ' +
+                'In Ruby, a string is not read as a number: make it a number with .to_i or .to_f before calculating.',
+        );
+    });
+});
+
+describe('describeRubyViolation (C5)', () => {
+    const event = (source, value) => ({
+        checkId: 'C5',
+        message: 'textToInteger',
+        blockId: 'floor',
+        values: { source, value, result: '0' },
+    });
+
+    test('tells that .to_i of Ruby reads the digits at the start', () => {
+        expect(text(event('to_i', '12abc'))).toBe(
+            '"12abc".to_i: "12abc" is not a number. It goes on with 0. ' +
+                'In Ruby, it reads the digits at the start and gives 12.',
+        );
+        expect(text(event('to_i', '12abc'), jaIntl)).toBe(
+            '"12abc".to_i: "12abc" は数ではありません。0 として続けます。Ruby では先頭の数字を読んで 12 になります。',
+        );
+    });
+
+    test('adds nothing when Ruby gives 0 as well', () => {
+        expect(text(event('to_i', 'abc'))).toBe('"abc".to_i: "abc" is not a number. It goes on with 0.');
+        expect(text(event('input', 'abc'))).toBe(
+            'console.gets.to_i: the answer "abc" cannot be read as an integer. It goes on with 0.',
+        );
+    });
+
+    test('tells that a string of Ruby has no floor', () => {
+        expect(text(event('floor', 'abc'))).toBe(
+            '"abc".floor: "abc" is not a number. It goes on with 0. ' +
+                'In Ruby, a string has no floor, and it stops with NoMethodError.',
+        );
+    });
+});
+
+describe('rubyToI', () => {
+    test('reads the digits at the start as Ruby does', () => {
+        expect(rubyToI('12abc')).toBe(12);
+        expect(rubyToI(' -3x')).toBe(-3);
+        expect(rubyToI('1_000')).toBe(1000);
+        expect(rubyToI('abc')).toBe(0);
+        expect(rubyToI('')).toBe(0);
+    });
+});
+
+describe('describeRubyViolation (C6, C7)', () => {
+    test('writes Math.sqrt and tells Math::DomainError', () => {
+        const event = {
+            checkId: 'C6',
+            message: 'sqrtOfNegative',
+            blockId: 'sqrt',
+            values: { value: -4, result: 'NaN' },
+        };
+        expect(text(event)).toBe(
+            'Math.sqrt(-4): the square root of the negative number -4 cannot be found. It goes on with NaN. ' +
+                'In Ruby, it stops with Math::DomainError.',
+        );
+    });
+
+    test('writes rand(n) and tells what Ruby gives', () => {
+        const event = (n, to) => ({ checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n, to } });
+        expect(text(event(0, -1))).toBe(
+            'rand(0): in Smalruby, the n of rand(n) must be 1 or more. As n is 0, it goes on picking a random number ' +
+                'from 0 to -1. In Ruby, rand(0) gives a decimal from 0 up to 1.',
+        );
+        expect(text(event(-5, -6))).toMatch(/In Ruby, rand\(-5\) picks an integer from 0 to 4\.$/);
+        expect(text(event(0.3, -0.7), jaIntl)).toMatch(/Ruby では rand\(0\.3\) は 0 以上 1 未満の小数になります。$/);
+    });
+});
+
+describe('the clone limit and a name that is not there (C9, C10)', () => {
+    const nameEvent = (opcode, kind, name, result) => ({
+        checkId: 'C10',
+        message: 'nameNotFound',
+        opcode,
+        blockId: 'b',
+        values: typeof result === 'undefined' ? { kind, name } : { kind, name, result },
+    });
+
+    test('C9 tells the clone limit', () => {
+        const event = {
+            checkId: 'C9',
+            message: 'cloneLimit',
+            opcode: 'control_create_clone_of',
+            blockId: 'b',
+            values: { name: '_myself_', limit: 300 },
+        };
+        expect(text(event)).toBe(
+            'create_clone("_myself_"): there can be up to 300 clones, and there are already 300. ' +
+                'It goes on without making a clone.',
+        );
+        expect(text({ ...event, values: { name: 'Cat', limit: 300 } }, jaIntl)).toBe(
+            'create_clone("Cat"): クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。',
+        );
+        expect(text(event, jaHiraIntl)).toMatch(/クローンは 300 こまでです。/);
+    });
+
+    test('C9 writes clone when the block was made from clone', () => {
+        const withMarker = {
+            ...sprite,
+            comments: { ...sprite.comments, cm: { text: '@ruby:method:clone' } },
+            blocks: blocksOf({ cl: { id: 'cl', opcode: 'control_create_clone_of', comment: 'cm' } }),
+        };
+        const event = {
+            checkId: 'C9',
+            message: 'cloneLimit',
+            opcode: 'control_create_clone_of',
+            blockId: 'cl',
+            values: { name: '_myself_', limit: 300 },
+        };
+        const described = describeRubyViolation(event, { target: withMarker, stage });
+        expect(rubyRuntimeWarningText(described, enIntl)).toMatch(/^clone: there can be up to 300 clones/);
+    });
+
+    test('C10 tells a costume, a backdrop, a sound and a sprite that are not there', () => {
+        expect(text(nameEvent('looks_switchcostumeto', 'costume', 'ない名前'))).toBe(
+            'switch_costume("ない名前"): there is no costume "ない名前". It goes on without doing anything.',
+        );
+        expect(text(nameEvent('looks_switchcostumeto', 'costume', 'ない名前'), jaIntl)).toBe(
+            'switch_costume("ない名前"): コスチューム "ない名前" はありません。何もせずに続けます。',
+        );
+        expect(text(nameEvent('looks_switchbackdroptoandwait', 'backdrop', 'b9'), jaIntl)).toBe(
+            'switch_backdrop_and_wait("b9"): 背景 "b9" はありません。何もせずに続けます。',
+        );
+        expect(text(nameEvent('sound_playuntildone', 'sound', 'bark'), jaHiraIntl)).toBe(
+            'play_until_done("bark"): おと "bark" は ありません。なにも せずに つづけます。',
+        );
+        expect(text(nameEvent('motion_glideto', 'sprite', 'Dog'))).toBe(
+            'glide("Dog", secs: …): there is no sprite "Dog". It goes on without doing anything.',
+        );
+        expect(text(nameEvent('sensing_touchingobject', 'sprite', 'Dog', false), jaIntl)).toBe(
+            'touching?("Dog"): スプライト "Dog" はありません。false として続けます。',
+        );
+        expect(text(nameEvent('sensing_distanceto', 'sprite', 'Dog', 10000))).toBe(
+            'distance("Dog"): there is no sprite "Dog". It goes on with 10000.',
+        );
+        expect(text(nameEvent('sensing_of', 'sprite', 'Dog', 0))).toMatch(/^sprite\("Dog"\): there is no sprite/);
+    });
+
+    test('C10 tells a message that no script receives', () => {
+        expect(text(nameEvent('event_broadcast', 'message', 'start'))).toBe(
+            'broadcast("start"): no script receives the message "start". It goes on without doing anything.',
+        );
+        expect(text(nameEvent('event_broadcastandwait', 'message', 'start'), jaIntl)).toBe(
+            'broadcast_and_wait("start"): メッセージ "start" を受け取るスクリプトがありません。何もせずに続けます。',
+        );
+    });
+});
+
+describe('describeRubyViolation', () => {
+    test('gives null for a check without words', () => {
+        expect(describeRubyViolation({ checkId: 'C9', message: 'unknown', values: {} })).toBeNull();
+        expect(describeRubyViolation(null)).toBeNull();
+    });
+
+    test('gives null for the lists of a hash, where a key not in it is the index 0', () => {
+        // `@h[:x]` is nil in Ruby, and `h[:x] = 1` adds the key: neither is a mistake.
+        const read = { ...listEvent('read', 0, 2, '_hash_h_values_'), blockId: 'hashGet' };
+        const set = { ...listEvent('delete', 0, 2, '__hash_h_values__1_'), blockId: 'hashSet' };
+        expect(describeRubyViolation(read, targets)).toBeNull();
+        expect(describeRubyViolation(set, targets)).toBeNull();
+        expect(describeRubyViolation(listEvent('read', 0, 2), targets)).not.toBeNull();
+    });
+
+    test('quotes a text as Ruby does', () => {
+        const event = {
+            checkId: 'C5',
+            message: 'textToInteger',
+            blockId: 'floor',
+            values: { source: 'to_i', value: 'say "hi"', result: '0' },
+        };
+        expect(text(event)).toBe('"say \\"hi\\"".to_i: "say \\"hi\\"" is not a number. It goes on with 0.');
+    });
+
+    test('has the words in ja-Hira', () => {
+        expect(text(listEvent('read', 6, 3), jaHiraIntl)).toBe(
+            '@items[5]: そえじ 5 は はんいの そとです。@items は ようそが 3 こなので、そえじは 0 から 2 までです。' +
+                'からの あたいとして つづけます。Ruby では nil に なります。',
+        );
+    });
+
+    test('has the same keys in en, ja and ja-Hira', () => {
+        const keys = (messages) => Object.keys(messages).filter((key) => key.startsWith('gui.rubyRuntimeWarning.'));
+        expect(keys(ja).sort()).toEqual(keys(en).sort());
+        expect(keys(jaHira).sort()).toEqual(keys(en).sort());
+        expect(keys(en)).toHaveLength(24);
+    });
+});
+
+describe('rubyExceptionOf (the stop mode)', () => {
+    const exceptionOf = (event) => rubyExceptionOf(describeRubyViolation(event, { target: sprite, stage }));
+
+    test('an index out of range is IndexError, with the bounds as Ruby writes them', () => {
+        expect(exceptionOf(listEvent('read', 6, 3))).toEqual({
+            name: 'IndexError',
+            message: 'index 5 outside of array bounds: -3...3',
+        });
+        expect(
+            exceptionOf({
+                checkId: 'C1',
+                message: 'indexOutOfRange',
+                blockId: 'letter',
+                values: { kind: 'string', operation: 'read', index: 9, length: 3 },
+            }),
+        ).toEqual({ name: 'IndexError', message: 'index 8 out of string' });
+    });
+
+    test('a string index of an array is TypeError, a decimal index RuntimeError', () => {
+        const event = (index, used) => ({
+            checkId: 'C2',
+            message: 'indexNotInteger',
+            blockId: 'item',
+            values: { kind: 'list', operation: 'read', index, used, name: 'items' },
+        });
+        expect(exceptionOf(event('x', 0))).toEqual({
+            name: 'TypeError',
+            message: 'no implicit conversion of String into Integer',
+        });
+        expect(exceptionOf(event(2.5, 2))).toEqual({ name: 'RuntimeError', message: null });
+    });
+
+    test('a division by 0 is ZeroDivisionError', () => {
+        const event = {
+            checkId: 'C3',
+            message: 'divisionByZero',
+            blockId: 'div',
+            values: { operation: 'divide', left: 7, right: 0, result: 'Infinity' },
+        };
+        expect(exceptionOf(event)).toEqual({ name: 'ZeroDivisionError', message: 'divided by 0' });
+    });
+
+    test('a calculation with a string is TypeError', () => {
+        const event = {
+            checkId: 'C4',
+            message: 'textInCalculation',
+            blockId: 'minus',
+            values: { operation: 'subtract', left: 'abc', right: '1', notNumber: ['left'], result: '-1' },
+        };
+        expect(exceptionOf(event)).toEqual({ name: 'TypeError', message: null });
+    });
+
+    test('a string made an integer is RuntimeError (to_i does not stop), and floor of a string NoMethodError', () => {
+        const event = (source, value) => ({
+            checkId: 'C5',
+            message: 'textToInteger',
+            blockId: 'floor',
+            values: { source, value, result: '0' },
+        });
+        expect(exceptionOf(event('to_i', 'abc'))).toEqual({ name: 'RuntimeError', message: null });
+        expect(exceptionOf(event('floor', 'abc'))).toEqual({
+            name: 'NoMethodError',
+            message: "undefined method 'floor' for an instance of String",
+        });
+    });
+
+    test('the square root of a negative number is Math::DomainError, rand(0) RuntimeError (rand does not stop)', () => {
+        expect(
+            exceptionOf({
+                checkId: 'C6',
+                message: 'sqrtOfNegative',
+                blockId: 'sqrt',
+                values: { value: -4, result: 'NaN' },
+            }),
+        ).toEqual({ name: 'Math::DomainError', message: 'Numerical argument is out of domain - "sqrt"' });
+        expect(
+            exceptionOf({ checkId: 'C7', message: 'randomBelowOne', blockId: 'rand', values: { n: 0, to: -1 } }),
+        ).toEqual({ name: 'RuntimeError', message: null });
+    });
+
+    test('what Ruby does not stop at is RuntimeError, as raise "..." is', () => {
+        expect(
+            exceptionOf({
+                checkId: 'C10',
+                message: 'nameNotFound',
+                opcode: 'looks_switchcostumeto',
+                blockId: 'b',
+                values: { kind: 'costume', name: 'x' },
+            }),
+        ).toEqual({ name: 'RuntimeError', message: null });
+    });
+});

@@ -72,6 +72,43 @@
     height: 20px;
 }
 
+/* The buttons of the step run: "⤼ 1 行ずつ" and "⏵ つづける" (Issue #2922). The same 32px as the
+   icon buttons, with the words, as the switches of the toolbar. */
+.stepButton {
+    height: 2rem; /* 32px */
+    padding: 0 0.375rem;
+    border: none;
+    background-color: transparent;
+    color: $text-primary;
+    cursor: pointer;
+    border-radius: $form-radius;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.2s;
+}
+
+.stepButton:hover:not(:disabled) {
+    background-color: hsla(0, 0%, 0%, 0.05);
+}
+
+.stepButton:active:not(:disabled) {
+    background-color: hsla(0, 0%, 0%, 0.1);
+}
+
+.stepButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.stepGlyph {
+    font-size: 1rem;
+    line-height: 1;
+}
+
 .buttonGroup {
     display: flex;
 }
@@ -402,11 +439,13 @@
         background-color 0.2s;
 }
 
+.stopOnViolationMenuItem[aria-checked='true'] .switchTrack,
 .switch[aria-checked='true'] .switchTrack {
     background-color: $looks-secondary;
     border-color: $looks-secondary;
 }
 
+.stopOnViolationMenuItem[aria-checked='true'] .switchThumb,
 .switch[aria-checked='true'] .switchThumb {
     background-color: $ui-white;
     transform: translateX(12px);
@@ -417,6 +456,7 @@
     right: 2px;
 }
 
+[dir='rtl'] .stopOnViolationMenuItem[aria-checked='true'] .switchThumb,
 [dir='rtl'] .switch[aria-checked='true'] .switchThumb {
     transform: translateX(-12px);
 }
@@ -437,5 +477,24 @@
     .commandListSwitch {
         height: auto;
         min-height: $size-touch-target;
+    }
+}
+
+/*
+ * 違反で停止のスイッチ（Issue #2918）: 幅 $full-size 以下（iPad の横など）では、ツールバーに出すと
+ * エディタの列が広がってステージの列を画面の外へ押し出す（#602 と同じ形）。そこでは、ペイントエディターが
+ * 狭い幅でボタンを「その他」にまとめるのと同じく、その他のメニューの中に同じスイッチを出す。
+ */
+.stopOnViolationMenuItem {
+    display: none;
+}
+
+@media only screen and (max-width: $full-size) {
+    .stopOnViolationPart {
+        display: none;
+    }
+
+    .stopOnViolationMenuItem {
+        display: flex;
     }
 }

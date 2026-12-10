@@ -551,3 +551,38 @@ describe('relocateLine', () => {
         expect(relocateLine(null, before, before)).toBeNull();
     });
 });
+
+describe('the clone limit and a name that is not there (C9, C10)', () => {
+    // The Japanese mode cannot write these blocks, but the other sprites of a project can
+    // have them: the words do not write the block in Japanese.
+    test('tells them without writing the block', () => {
+        const clone = describeViolation({
+            checkId: 'C9',
+            message: 'cloneLimit',
+            blockId: 'b',
+            values: { name: 'Cat', limit: 300 },
+        });
+        expect(runtimeWarningText(clone, jaIntl)).toBe(
+            'クローンは 300 個までです。もう 300 個あるので、クローンを作らずに続けます。',
+        );
+        const name = describeViolation({
+            checkId: 'C10',
+            message: 'nameNotFound',
+            blockId: 'b',
+            values: { kind: 'sprite', name: 'Dog', result: false },
+        });
+        expect(runtimeWarningText(name, jaIntl)).toBe('スプライト "Dog" はありません。false として続けます。');
+        const message = describeViolation({
+            checkId: 'C10',
+            message: 'nameNotFound',
+            blockId: 'b',
+            values: { kind: 'message', name: 'start' },
+        });
+        expect(runtimeWarningText(message, intlOf('en', en))).toBe(
+            'No script receives the message "start". It goes on without doing anything.',
+        );
+        expect(runtimeWarningText(message, intlOf('ja-Hira', jaHira))).toBe(
+            'メッセージ "start" を うけとる スクリプトが ありません。なにも せずに つづけます。',
+        );
+    });
+});

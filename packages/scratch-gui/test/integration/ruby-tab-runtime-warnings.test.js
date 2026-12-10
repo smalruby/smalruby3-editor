@@ -1,0 +1,293 @@
+/**
+ * Integration tests for the runtime warnings of the Ruby tab (Issue #2915): a run started on the
+ * Ruby tab tells the blocks that silently give a wrong result on the panel under the editor and
+ * with wavy lines; a run started on the other tabs runs as Scratch runs it.
+ */
+import path from 'path';
+import RubyHelper from '../helpers/ruby-helper';
+import SeleniumHelper from '../helpers/selenium-helper';
+
+const seleniumHelper = new SeleniumHelper();
+const { clickText, getDriver, loadUri } = seleniumHelper;
+const rubyHelper = new RubyHelper(seleniumHelper);
+const { fillInRubyProgram } = rubyHelper;
+
+const uri = path.resolve(__dirname, '../../build/index.html');
+
+const PROGRAM = ['when_flag_clicked do', '  say(7 / 0)', 'end', ''].join('\n');
+
+const METHOD_PROGRAM = [
+    'def ratio(hits, shots)',
+    '  say(hits / shots)',
+    'end',
+    '',
+    'when_flag_clicked do',
+    '  @shots = 0',
+    '  ratio(1, @shots)',
+    'end',
+    '',
+].join('\n');
+
+// Loops for ever when it goes on, so a run that stops shows that the stop mode stopped it.
+const STOP_PROGRAM = ['when_flag_clicked do', '  forever do', '    say(7 / 0)', '  end', 'end', ''].join('\n');
+
+const stopText = (d) =>
+    d.executeScript(
+        'const zone = document.querySelector(\'[data-testid="ruby-runtime-stop"]\');' +
+            'return zone ? zone.textContent : null;',
+    );
+
+const warningException = (d) =>
+    d.executeScript(
+        'const name = document.querySelector(\'[data-testid="ruby-runtime-warning-exception"]\');' +
+            'return name ? name.textContent : null;',
+    );
+
+const stopSwitchChecked = (d) =>
+    d.executeScript(
+        'return document.querySelector(\'[data-testid="ruby-toolbar-stop-on-violation"]\').getAttribute("aria-checked");',
+    );
+
+const clickByTestId = (d, testId) => d.executeScript(`document.querySelector('[data-testid="${testId}"]').click()`);
+
+const warningRows = (d) =>
+    d.executeScript(
+        'return [...document.querySelectorAll(\'[data-testid="ruby-runtime-warning-row"]\')]' +
+            '.map((row) => ({sprite: row.dataset.sprite, line: row.dataset.line}));',
+    );
+
+const waitForRows = (d, count) =>
+    d.wait(async () => (await warningRows(d)).length === count, 10000, `The panel did not show ${count} rows`);
+
+const runtimeMarkerLines = (d) =>
+    d.executeScript(
+        'const model = window.monacoEditor.getModel();' +
+            "return window.monaco.editor.getModelMarkers({resource: model.uri, owner: 'smalruby-ruby-runtime-warning'})" +
+            '.map((marker) => marker.startLineNumber);',
+    );
+
+const badges = (d) =>
+    d.executeScript(
+        'return [...document.querySelectorAll(\'[data-testid="stage-runtime-warning-badge"]\')]' +
+            ".map((badge) => ({text: badge.textContent, button: badge.tagName === 'BUTTON'}));",
+    );
+
+const editingTargetName = (d) => d.executeScript('return window.smalruby.vm.editingTarget.getName();');
+
+const openRubyTab = async (d) => {
+    await clickByTestId(d, 'gui-tab-ruby');
+    await d.wait(() => d.executeScript('return Boolean(window.monacoEditor && window.smalruby);'), 10000);
+};
+
+let driver;
+
+describe('Runtime warnings of the Ruby tab (Issue #2915)', () => {
+    beforeAll(async () => {
+        driver = await getDriver();
+    });
+
+    afterAll(async () => {
+        await driver.quit();
+    });
+
+    test('the run button tells the warning on its line with a wavy line', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+
+        await waitForRows(driver, 1);
+        const [row] = await warningRows(driver);
+        expect(row.line).toBe('2');
+        // Running writes the Ruby again from the blocks (`7 / 0.0`): the line is still found.
+        await driver.wait(
+            async () => (await runtimeMarkerLines(driver)).includes(2),
+            10000,
+            'The wavy line was not put on line 2',
+        );
+    });
+
+    test('the stage and the sprite list show a badge on the sprite warned about (Issue #2920)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+
+        // One badge over the stage (a button) and one on the item of the sprite in the list.
+        await driver.wait(
+            async () => (await badges(driver)).length === 2,
+            10000,
+            'The badges were not shown on the stage and in the sprite list',
+        );
+        const shown = await badges(driver);
+        expect(shown.map((badge) => badge.text)).toEqual(['⚠ 1', '⚠ 1']);
+        expect(shown.filter((badge) => badge.button)).toHaveLength(1);
+
+        // Pressing the badge on the stage goes back to the sprite from the stage.
+        await driver.executeScript(
+            'window.smalruby.vm.setEditingTarget(window.smalruby.vm.runtime.getTargetForStage().id);',
+        );
+        await driver.wait(async () => (await editingTargetName(driver)) === 'Stage', 10000);
+        await driver.executeScript(
+            'document.querySelector(\'button[data-testid="stage-runtime-warning-badge"]\').click();',
+        );
+        await driver.wait(
+            async () => (await editingTargetName(driver)) === 'Sprite1',
+            10000,
+            'Pressing the badge did not go to the sprite',
+        );
+
+        // A new run empties the panel and takes the badges away.
+        await fillInRubyProgram(['when_flag_clicked do', '  say(7 / 1)', 'end', ''].join('\n'));
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            async () => (await badges(driver)).length === 0,
+            10000,
+            'The badges stayed after a run without warnings',
+        );
+    });
+
+    test('a row opens the values at that time and the methods it was called from (Issue #2919)', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(METHOD_PROGRAM);
+        // The run button runs the script the cursor is in: the script that calls the method.
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 6, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+
+        await waitForRows(driver, 1);
+        await clickByTestId(driver, 'ruby-runtime-warning-values');
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return Boolean(document.querySelector(\'[data-testid="ruby-runtime-warning-details"]\'));',
+                ),
+            10000,
+            'The values did not open',
+        );
+        const details = await driver.executeScript(
+            'const details = document.querySelector(\'[data-testid="ruby-runtime-warning-details"]\');' +
+                "return {values: [...details.querySelectorAll('td')].map((cell) => cell.textContent)," +
+                "callers: [...details.querySelectorAll('li')].map((li) => li.textContent)};",
+        );
+        expect(details.values).toEqual(['hits', '1', 'shots', '0']);
+        expect(details.callers).toHaveLength(3);
+        expect(details.callers[0]).toMatch(/^def ratio\(hits, shots\)/);
+        expect(details.callers[1]).toMatch(/^ratio\(1, @shots\)/);
+        expect(details.callers[2]).toMatch(/^when_flag_clicked do/);
+    });
+
+    test('the green flag on the Ruby tab tells the warnings of every sprite', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        // The run button makes the Ruby into blocks.
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 2, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await waitForRows(driver, 1);
+        await driver.wait(
+            () => driver.executeScript('return window.smalruby.vm.editingTarget.blocks.getScripts().length === 1;'),
+            10000,
+            'The Ruby was not made into blocks',
+        );
+        const firstName = await editingTargetName(driver);
+        // A second sprite with the same program, then back to the first.
+        await driver.executeScript(
+            'const vm = window.smalruby.vm; const first = vm.editingTarget.id;' +
+                'return vm.duplicateSprite(first).then(() => vm.setEditingTarget(first));',
+        );
+        await driver.wait(async () => (await editingTargetName(driver)) === firstName, 10000);
+
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await waitForRows(driver, 2);
+        const rows = await warningRows(driver);
+        const other = rows.find((row) => row.sprite !== firstName);
+        expect(other).toBeDefined();
+        expect(other.line).toBe('2');
+
+        // Pressing the tag of the other sprite selects it.
+        await driver.executeScript(
+            `document.querySelector('[data-testid="ruby-runtime-warning-row"][data-sprite="${other.sprite}"] [data-testid="ruby-runtime-warning-sprite"]').click();`,
+        );
+        await driver.wait(
+            async () => (await editingTargetName(driver)) === other.sprite,
+            10000,
+            'The other sprite was not selected',
+        );
+    });
+
+    test('the green flag on the code tab runs without the checks', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(PROGRAM);
+        await clickText('Code', '*[@role="tab"]');
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await driver.sleep(1000);
+        await openRubyTab(driver);
+
+        expect(
+            await driver.executeScript('return document.querySelector(\'[data-testid="ruby-runtime-warnings"]\');'),
+        ).toBe(null);
+    });
+
+    // Last: the switch is kept in the browser.
+    test('the switch 違反で停止 stops every script at the violation and shows the exception under its line', async () => {
+        await loadUri(`${uri}?tab=ruby&ruby_version=2`);
+        await fillInRubyProgram(STOP_PROGRAM);
+        await driver.wait(
+            () => driver.executeScript('return Boolean(window.smalruby && window.smalruby.vm.editingTarget);'),
+            10000,
+        );
+        // The browser keeps the switch: a retry of this test (jest.retryTimes) finds it on already, and
+        // pressing it again turned it off. Press it only when it is off. The window (1024px) is narrow, so
+        // the switch is in the more menu, not on the toolbar.
+        if ((await stopSwitchChecked(driver)) !== 'true') {
+            await clickByTestId(driver, 'ruby-toolbar-more-menu');
+            await driver.wait(
+                () =>
+                    driver.executeScript(
+                        'const item = document.querySelector(\'[data-testid="ruby-toolbar-menu-stop-on-violation"]\');' +
+                            'return Boolean(item && item.offsetParent);',
+                    ),
+                5000,
+                'The switch 違反で停止 is not shown in the more menu',
+            );
+            await clickByTestId(driver, 'ruby-toolbar-menu-stop-on-violation');
+        }
+        await driver.wait(
+            async () => (await stopSwitchChecked(driver)) === 'true',
+            10000,
+            'The switch 違反で停止 was not turned on',
+        );
+
+        await driver.executeScript('window.monacoEditor.setPosition({lineNumber: 1, column: 1});');
+        await clickByTestId(driver, 'ruby-toolbar-execute');
+        await driver.wait(
+            () =>
+                driver.executeScript(
+                    'return Boolean(document.querySelector(\'[data-testid="ruby-runtime-stop"]\'));',
+                ),
+            10000,
+            'The exception was not shown under the line',
+        );
+        expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
+        expect(await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')).toBe(0);
+        // The panel shows the rows a moment after the zone (FLUSH_MS and a render of React).
+        await driver.wait(
+            async () => (await warningException(driver)) !== null,
+            10000,
+            'The panel did not show the exception',
+        );
+        expect(await warningException(driver)).toBe('ZeroDivisionError');
+
+        // It can run again, and stops there again.
+        await driver.executeScript('window.smalruby.vm.greenFlag();');
+        await driver.wait(
+            async () =>
+                (await driver.executeScript('return window.smalruby.vm.runtime.threads.length;')) === 0 &&
+                (await stopText(driver)) !== null,
+            10000,
+            'The green flag did not stop at the violation again',
+        );
+        expect(await stopText(driver)).toMatch(/^ZeroDivisionError/);
+    });
+});
