@@ -799,6 +799,16 @@ describe('required and advanced challenges (#2793)', () => {
         'chihou-quiz-wo-tsukurou',
         'manpokei-wo-tsukurou',
         'catch-game-wo-tsukurou',
+        // Ruby のコース R1 の「0 から書く」段（小学生は発展・#3046）
+        'kyou-kara-programmer-ruby',
+        // Ruby のコース R2 の「0 から書く」段（#3048）
+        'seitakakkei-wo-kakou-ruby',
+        // Ruby のコース R3 の「0 から書く」段（#3049）
+        'chihou-quiz-wo-tsukurou-ruby',
+        // Ruby のコース R4 の「0 から書く」段（#3050）
+        'rizumu-wo-tsukurou-ruby',
+        // Ruby のコース R5 の「0 から書く」段（#3051）
+        'catch-game-wo-tsukurou-ruby',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {

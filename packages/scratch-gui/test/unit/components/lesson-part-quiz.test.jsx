@@ -97,4 +97,140 @@ describe('LessonPartQuiz (#2134)', () => {
         expect(q('lesson-part-quiz-done')).toHaveTextContent('2 問ぜんぶ せいかい！');
         expect(q('lesson-part-quiz-catcher')).toBeNull();
     });
+
+    describe('questions on the lines of the Ruby tab (#3046)', () => {
+        const name = { id: 'gui.lessons.challenge.x.quiz1', defaultMessage: '10 歩動かす' };
+        let scrollTop = 0;
+        beforeEach(() => {
+            const wrapper = addPart('ruby-editor', { left: 0, top: 100, right: 600, bottom: 500 });
+            const node = document.createElement('div');
+            node.getBoundingClientRect = wrapper.getBoundingClientRect;
+            wrapper.appendChild(node);
+            scrollTop = 0;
+            window.monaco = {
+                editor: {
+                    getEditors: () => [
+                        {
+                            getDomNode: () => node,
+                            getModel: () => ({ getLineCount: () => 30 }),
+                            // エディタの高さは 400px（20 行ぶん）。はみ出す行は見えない
+                            getScrolledVisiblePosition: ({ lineNumber }) => ({
+                                top: (lineNumber - 1) * 20 - scrollTop,
+                                left: 60,
+                                height: 20,
+                            }),
+                            getScrollTop: () => scrollTop,
+                            setScrollTop: (value) => {
+                                scrollTop = value;
+                            },
+                            // 行を真ん中（上から 200px）に出す
+                            revealLineInCenter: (line) => {
+                                scrollTop = Math.max(0, (line - 1) * 20 - 190);
+                            },
+                        },
+                    ],
+                },
+            };
+        });
+        afterEach(() => {
+            delete window.monaco;
+        });
+
+        test('asks which line the block is in, and a click on the row answers it', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }, 'taskBar'], onSolve });
+            expect(q('lesson-part-quiz-title')).toHaveTextContent('何行目でしょう？ 1 / 2');
+            expect(q('lesson-part-quiz-question')).toHaveTextContent('「10 歩動かす」は何行目？');
+            expect(q('lesson-part-quiz-question')).toHaveAttribute('data-ruby-line', '2');
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 130 });
+            expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
+        test('does not judge a click on a line while another sprite is in the editor (#3316)', () => {
+            const onSolve = jest.fn();
+            const onMiss = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve, onMiss, editingAnswerSprite: false });
+            // 行 2 を押しても、行 1 を押しても答えにしない（ほかのスプライトのプログラムの行なので）
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 130 });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(onSolve).not.toHaveBeenCalled();
+            expect(onMiss).not.toHaveBeenCalled();
+            expect(q('lesson-part-quiz-reveal')).toBeNull();
+            expect(q('lesson-part-quiz-feedback')).toBeNull();
+        });
+
+        test('still judges a part of the screen while another sprite is in the editor', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: ['taskBar'], onSolve, editingAnswerSprite: false });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 200, clientY: 20 });
+            expect(onSolve).toHaveBeenCalledWith(0);
+        });
+
+        test('a click on another line lights the row of the right line', () => {
+            const onSolve = jest.fn();
+            renderQuiz({ questions: [{ rubyLine: 2, name }], onSolve });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(onSolve).not.toHaveBeenCalled();
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ left: '0px', top: '120px', height: '20px' });
+        });
+
+        test('the wheel on the catcher scrolls the Ruby editor while it asks a line', () => {
+            renderQuiz({ questions: [{ rubyLine: 25, name }] });
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: 120, deltaMode: 0 });
+            expect(scrollTop).toBe(120);
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: -3, deltaMode: 1 });
+            expect(scrollTop).toBe(72);
+        });
+
+        test('the wheel does not scroll the editor while it asks a part of the screen', () => {
+            renderQuiz();
+            fireEvent.wheel(q('lesson-part-quiz-catcher'), { deltaY: 120, deltaMode: 0 });
+            expect(scrollTop).toBe(0);
+        });
+
+        test('a miss shows the right line in the middle of the editor when it is out of the editor', () => {
+            renderQuiz({ questions: [{ rubyLine: 25, name }] });
+            // 25 行目は 400px の外（見えない）。まちがえたら真ん中に出してから光らせる
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(scrollTop).toBe(290);
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px', height: '20px' });
+        });
+
+        test('puts the panel under the sprite pane, not on the lines of the editor (#3352)', () => {
+            const pane = document.createElement('div');
+            pane.className = 'sprite-selector_sprite-selector_x';
+            pane.getBoundingClientRect = () => ({
+                left: 620,
+                top: 300,
+                right: 1000,
+                bottom: 560,
+                width: 380,
+                height: 260,
+            });
+            document.body.appendChild(pane);
+            window.innerHeight = 600;
+            renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '810px', bottom: '56px', maxWidth: '364px' });
+        });
+
+        test('puts the panel at the bottom of the editor without the sprite pane', () => {
+            window.innerHeight = 600;
+            renderQuiz({ questions: [{ rubyLine: 2, name }] });
+            expect(q('lesson-part-quiz-panel')).toHaveStyle({ left: '300px', bottom: '116px' });
+        });
+
+        test('a miss shows the right line in the middle when the question panel hides it', () => {
+            renderQuiz({ questions: [{ rubyLine: 18, name }] });
+            // 問いの札がエディタの下のほう（420〜500）を隠している。18 行目（440〜460）は見えない
+            q('lesson-part-quiz-panel').getBoundingClientRect = () => ({
+                left: 100,
+                top: 420,
+                right: 500,
+                bottom: 500,
+            });
+            fireEvent.pointerDown(q('lesson-part-quiz-catcher'), { clientX: 300, clientY: 105 });
+            expect(scrollTop).toBe(150);
+            expect(q('lesson-part-quiz-reveal')).toHaveStyle({ top: '290px' });
+        });
+    });
 });
