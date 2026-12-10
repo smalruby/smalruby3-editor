@@ -191,6 +191,8 @@ describe('PATCH /classroom-groups/{groupId} の todayAssignmentId', () => {
     expect((await patch({ todayAssignmentId: 'c4' })).status).toBe(400);
     expect((await patch({ todayAssignmentId: 'nope' })).status).toBe(400);
     expect((await patch({ todayAssignmentId: 3 })).status).toBe(400);
+    tables.Classrooms.find(c => c.classroomId === 'c2')!.ttl = Math.floor(Date.now() / 1000) - 10;
+    expect((await patch({ todayAssignmentId: 'c2' })).status).toBe(400);
   });
 
   test('GET /classroom-groups の各要素に todayAssignmentId（無ければ null）', async () => {
@@ -223,6 +225,14 @@ describe('GET /classrooms/{id}/class-assignments', () => {
       { classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', status: 'todo' },
     ]);
     expect(JSON.stringify(res.body)).not.toContain('abc23');
+  });
+
+  test('TTL が切れてまだ消えていない課題は出さず、今日の課題にもしない', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'c3')!.ttl = Math.floor(Date.now() / 1000) - 10;
+    tables.ClassroomGroups[0].todayAssignmentId = 'c3';
+    const res = await list();
+    expect(res.body.assignments.map((a: Row) => a.classroomId)).toEqual(['c1', 'c2']);
+    expect(res.body.todayAssignmentId).toBeNull();
   });
 
   test('ほかの生徒が同じ番号で座っている課題は todo', async () => {
@@ -348,6 +358,21 @@ describe('POST /classrooms/{id}/switch', () => {
   test('パスとセッションの課題が違えば 401', async () => {
     tables.ClassroomMemberships.push(member('c3', 9, { classSeatId: CSID }));
     expect((await sw('c2', 'tok-c3-9')).status).toBe(401);
+  });
+
+  test('GSI の遅れで読んだ行がもう別の生徒のものなら 401（その生徒の印で移らない）', async () => {
+    // 席を立ったあと、同じ席に別の生徒（印 OTHER_CSID）が座った。GSI にはまだ前のトークンが残る。
+    tables.ClassroomMemberships = [
+      member('c1', 5, { classSeatId: OTHER_CSID, sessionToken: 'tok-new', displayName: 'はなこ' }),
+      member('c1', 5, { classSeatId: CSID, sessionToken: 'tok-stale' }),
+    ];
+    expect((await sw('c2', 'tok-stale')).status).toBe(401);
+    expect(findRow('ClassroomMemberships', { classroomId: 'c2', memberId: 'seat-05' })).toBeUndefined();
+  });
+
+  test('TTL が切れてまだ消えていない課題へは移れない（404）', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'c2')!.ttl = Math.floor(Date.now() / 1000) - 10;
+    expect((await sw('c2')).status).toBe(404);
   });
 
   test('classSeatId の無い自分の行（デプロイ前の参加）なら作って両方に書く', async () => {

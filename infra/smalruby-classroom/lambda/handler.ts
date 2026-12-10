@@ -3553,10 +3553,11 @@ async function readTodayAssignmentId(group: Record<string, unknown> | undefined)
     const result = await docClient.send(new GetCommand({
       TableName: CLASSROOMS_TABLE,
       Key: { classroomId: id },
-      ProjectionExpression: 'groupId, #st',
-      ExpressionAttributeNames: { '#st': 'status' },
+      ProjectionExpression: 'groupId, #st, #ttl',
+      ExpressionAttributeNames: { '#st': 'status', '#ttl': 'ttl' },
     }));
-    const valid = result.Item && result.Item.status === 'active' && result.Item.groupId === group!.groupId;
+    const valid = isLiveAssignment(result.Item, Math.floor(Date.now() / 1000))
+      && result.Item!.groupId === group!.groupId;
     return valid ? id : null;
   } catch (err) {
     console.error('todayAssignmentId lookup failed (ignored):', err);
@@ -3568,6 +3569,28 @@ async function readTodayAssignmentId(group: Record<string, unknown> | undefined)
 // 生徒が 1 つの課題に参加したあと、同じクラス（学級）のほかの課題を一覧から選んで移る。
 // 課題ごとの参加コード・ClassroomMemberships の行・座席・退室依頼・提出の形は変えない。
 // 設計の正は docs/classroom/architecture.md の「クラスの課題を選ぶ」。
+
+/**
+ * 生徒に見せる・移れる課題か。アクティブで、TTL が切れていない（DynamoDB は TTL の切れた行を
+ * すぐには消さないので、消えるまでのあいだも無いものとして扱う。前回の提出物から続けると同じ）。
+ * @param item - 課題
+ * @param nowSec - いまの時刻（秒）
+ * @returns 生きている課題なら true
+ */
+function isLiveAssignment(item: Record<string, unknown> | undefined, nowSec: number): boolean {
+  return !!item && item.status === 'active' && !isTtlExpired(item, nowSec);
+}
+
+/**
+ * セッションの行（`verifySessionToken` は結果整合の GSI を読むので、行がもう別の生徒・kick の
+ * tombstone になっていることがある）が、いまもこのセッションのものか。
+ * @param row - ClassroomMemberships の行
+ * @param sessionToken - 生徒のセッション
+ * @returns このセッションの、kick されていない行なら true
+ */
+function isOwnLiveSeatRow(row: Record<string, unknown> | undefined, sessionToken: string): boolean {
+  return !!row && row.sessionToken === sessionToken && row.kicked !== true;
+}
 
 /** セッションの memberId から席番号を読む（席の形でなければ 401）。 */
 function sessionSeatNumber(memberId: string): number {
@@ -3614,7 +3637,8 @@ async function loadSwitchTarget(
     Key: { classroomId: toClassroomId },
   }));
   const target = result.Item;
-  if (!target || target.status !== 'active' || typeof from.groupId !== 'string' || !from.groupId
+  if (!target || !isLiveAssignment(target, Math.floor(Date.now() / 1000))
+    || typeof from.groupId !== 'string' || !from.groupId
     || target.groupId !== from.groupId) {
     throw new NotFoundError('Assignment not found in this class');
   }
@@ -3625,7 +3649,8 @@ async function handleListClassAssignments(
   sessionToken: string, classroomId: string,
 ): Promise<APIGatewayProxyStructuredResultV2> {
   const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
-  if (classroom.status !== 'active') {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!isLiveAssignment(classroom, nowSec)) {
     throw new NotFoundError('This classroom is no longer active');
   }
   const group = await getOwningGroup(classroom);
@@ -3641,10 +3666,13 @@ async function handleListClassAssignments(
     TableName: MEMBERSHIPS_TABLE,
     Key: { classroomId, memberId: session.memberId },
   }));
-  const classSeatId = own.Item && typeof own.Item.classSeatId === 'string' ? own.Item.classSeatId : undefined;
+  // GSI の遅れで別の生徒の行を読んだときは、その生徒の印を使わない。
+  const classSeatId = isOwnLiveSeatRow(own.Item, sessionToken) && typeof own.Item!.classSeatId === 'string'
+    ? own.Item!.classSeatId
+    : undefined;
   const topics = Array.isArray(group.topics) ? (group.topics as string[]) : [];
   const active = (await listAssignmentsInGroups([group.groupId as string]))
-    .filter(item => item.status === 'active');
+    .filter(item => isLiveAssignment(item, nowSec));
 
   const rows = await Promise.all(active.map(async (item) => {
     const id = item.classroomId as string;
@@ -3696,7 +3724,9 @@ async function handleSwitchClassroom(
     TableName: MEMBERSHIPS_TABLE,
     Key: { classroomId, memberId },
   }));
-  if (!own.Item) {
+  // verifySessionToken は結果整合の GSI を読む。席を立った・kick されたあとに別の生徒が座った行を
+  // 自分の行として読むと、その生徒の印とニックネームで移ってしまうので、行のトークンを確かめる。
+  if (!own.Item || !isOwnLiveSeatRow(own.Item, sessionToken)) {
     throw new AuthError('Invalid or expired session token');
   }
   let classSeatId = isValidClassSeatId(own.Item.classSeatId) ? own.Item.classSeatId : undefined;
@@ -3840,8 +3870,9 @@ async function handleGetGroupPresence(
 ): Promise<APIGatewayProxyStructuredResultV2> {
   await getManageableGroup(identity, groupId);
   // 30 秒ごとに読まれるので、直近に触れた課題 50 件まで（GET /kick-requests/pending と同じ上限）。
+  const nowSec = Math.floor(Date.now() / 1000);
   const assignments = (await listAssignmentsInGroups([groupId]))
-    .filter(item => item.status === 'active')
+    .filter(item => isLiveAssignment(item, nowSec))
     .sort((a, b) => (assignmentRecency(a) < assignmentRecency(b) ? 1 : -1))
     .slice(0, PENDING_KICK_MAX_ASSIGNMENTS);
   const rows = (await Promise.all(assignments.map(item => queryAll({
@@ -4429,7 +4460,7 @@ async function validateTodayAssignmentId(value: unknown, groupId: string): Promi
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId: value },
   }));
-  if (!result.Item || result.Item.groupId !== groupId || result.Item.status !== 'active') {
+  if (!isLiveAssignment(result.Item, Math.floor(Date.now() / 1000)) || result.Item!.groupId !== groupId) {
     throw new ValidationError('todayAssignmentId must be an active assignment of this class');
   }
   return value;
