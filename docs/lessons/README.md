@@ -1083,7 +1083,7 @@ Ruby のコース R2（言語は Ruby・EPIC #2806）。ブロックのコース
 | 2-4 ☆ | `ruby2-l2-write` | 正十角形を書こう: 白紙に、角度を `360 / 10` で書く | `pen_penDown`・`control_repeat`・回す 36 度 × 10 ＋ `rubyEdited` |
 | 3-1 | `ruby2-l3-read` | Rubyを読もう（変数）: `$n = 6`・`$n.times`・`turn_left(360 / $n)` を読み、「n を 6 にする」「n 回繰り返す」「左に（360 ÷ n）度回す」が何行目かを答える | `partQuiz`（`count: 3`） |
 | 3-2 | `ruby2-l3-edit-n` | 変数だけを変えよう: `$n = 6` の 6 だけをほかの数に | 1 回の実行の中で、6 でない `data_setvariableto`・`control_repeat`・60 度でない回す ＋ `rubyEdited` |
-| 3-3 | `ruby2-l3-edit-star` | 星をかこう: `$n = 5` にして、`360 / $n` を `720 / $n` に（2 周して 5 つのとがり） | `control_repeat`・回す 144 度 × 5 ＋ `rubyEdited` |
+| 3-3 | `ruby2-l3-edit-star` | 星をかこう: `$n = 5` にして、`360 / $n` を `720 / $n` に（2 周して 5 つのとがり）。`move(60)` を `move(150)` にして大きくする（辺が 60 だと中央のネコに隠れる。判定は辺の長さによらない） | `control_repeat`・回す 144 度 × 5 ＋ `rubyEdited` |
 | 3-4 ☆ | `ruby2-l3-write` | 変数で正五角形を書こう: 白紙に `$n = 5`・`$n.times`・`360 / $n` を書く | 1 回の実行の中で `pen_penDown`・`data_setvariableto`・`control_repeat`・回す 72 度 × 5 ＋ `rubyEdited` |
 
 ☆ は発展。書く段のヒントは R1 と同じ 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、命令一覧は書く段で使う命令だけ

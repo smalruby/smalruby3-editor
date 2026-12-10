@@ -119,11 +119,12 @@ export const ja = {
 
     [`${C}ruby2-l3-edit-star.name`]: '星をかこう',
     [`${C}ruby2-l3-edit-star.task`]:
-        '$n = 6を $n = 5に、360 / $nを 720 / $nに書きかえて、緑の旗でとがりが 5 つの星をかこう',
+        '$n = 6を $n = 5に、360 / $nを 720 / $nに、move(60)を move(150)に書きかえて、緑の旗でとがりが 5 つの星をかこう',
     [`${C}ruby2-l3-edit-star.step1`]: '$n = 6の 6 を 5 に書きかえよう。',
     [`${C}ruby2-l3-edit-star.step2`]:
         'turn_left(360 / $n)の 360 を 720 に書きかえよう。2 周しながら、とがりを 5 つかくよ。',
-    [`${C}ruby2-l3-edit-star.step3`]: '緑の旗を押して、星がかけたか見よう。',
+    [`${C}ruby2-l3-edit-star.step3`]: 'move(60)の 60 を 150 に書きかえよう。星が大きくなって、ネコに隠れなくなるよ。',
+    [`${C}ruby2-l3-edit-star.step4`]: '緑の旗を押して、星がかけたか見よう。',
     [`${C}ruby2-l3-edit-star.debug1`]: '720 ÷ 5 = 144 度ずつ回るよ。正五角形（72 度）の 2 倍だね。',
     [`${C}ruby2-l3-edit-star.debug2`]: '$ は消さずに、数だけを書きかえよう。',
 
@@ -255,11 +256,13 @@ export const jaHira = {
 
     [`${C}ruby2-l3-edit-star.name`]: 'ほしを かこう',
     [`${C}ruby2-l3-edit-star.task`]:
-        '$n = 6 を $n = 5 に、360 / $n を 720 / $n に かきかえて、みどりのはたで とがりが 5 つの ほしを かこう',
+        '$n = 6 を $n = 5 に、360 / $n を 720 / $n に、move(60) を move(150) に かきかえて、みどりのはたで とがりが 5 つの ほしを かこう',
     [`${C}ruby2-l3-edit-star.step1`]: '$n = 6 の 6 を 5 に かきかえよう。',
     [`${C}ruby2-l3-edit-star.step2`]:
         'turn_left(360 / $n) の 360 を 720 に かきかえよう。2 しゅう しながら、とがりを 5 つ かくよ。',
-    [`${C}ruby2-l3-edit-star.step3`]: 'みどりのはたを おして、ほしが かけたか みよう。',
+    [`${C}ruby2-l3-edit-star.step3`]:
+        'move(60) の 60 を 150 に かきかえよう。ほしが おおきく なって、ネコに かくれなく なるよ。',
+    [`${C}ruby2-l3-edit-star.step4`]: 'みどりのはたを おして、ほしが かけたか みよう。',
     [`${C}ruby2-l3-edit-star.debug1`]: '720 ÷ 5 = 144 どずつ まわるよ。せいごかくけい（72 ど）の 2 ばいだね。',
     [`${C}ruby2-l3-edit-star.debug2`]: '$ は けさずに、かずだけを かきかえよう。',
 
@@ -392,11 +395,13 @@ export const en = {
 
     [`${C}ruby2-l3-edit-star.name`]: 'Draw a Star',
     [`${C}ruby2-l3-edit-star.task`]:
-        'Change $n = 6 to $n = 5 and 360 / $n to 720 / $n, and draw a star with 5 points with the green flag',
+        'Change $n = 6 to $n = 5, 360 / $n to 720 / $n and move(60) to move(150), and draw a star with 5 points with the green flag',
     [`${C}ruby2-l3-edit-star.step1`]: 'Change the 6 of $n = 6 to 5.',
     [`${C}ruby2-l3-edit-star.step2`]:
         'Change the 360 of turn_left(360 / $n) to 720. It goes around twice and draws 5 points.',
-    [`${C}ruby2-l3-edit-star.step3`]: 'Click the green flag and see if it draws a star.',
+    [`${C}ruby2-l3-edit-star.step3`]:
+        'Change the 60 of move(60) to 150. The star gets bigger and the cat does not hide it.',
+    [`${C}ruby2-l3-edit-star.step4`]: 'Click the green flag and see if it draws a star.',
     [`${C}ruby2-l3-edit-star.debug1`]:
         'It turns 720 ÷ 5 = 144 degrees each time. That is twice the turn of a regular pentagon (72 degrees).',
     [`${C}ruby2-l3-edit-star.debug2`]: 'Keep the $ and change only the number.',
