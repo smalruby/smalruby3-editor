@@ -7262,7 +7262,7 @@ const ruby4Lesson2 = defineLesson({
 const R5_FLAG = CATCH_FLAG;
 // ルビータブは「〜ずつ変える」の負の数を `self.y -= 5` と書く（`self.y += -5` ではない）。読む段は行で聞き、書きかえる段は
 // その行の数を書きかえるので、ルビータブに出る形と同じにする
-const r5Ruby = (code) => code.replace(/\+= -(\d)/g, '-= $1');
+const r5Ruby = (code) => code.replace(/\+= -(\d+)/g, '-= $1');
 const R5_BOWL_CODE = r5Ruby(CATCH_BOWL_CODE);
 const R5_SPRITE_CODES = [{ sprite: CATCH_BOWL, code: R5_BOWL_CODE }];
 const R5_START = Object.freeze({ sprites: [CATCH_APPLE, CATCH_BOWL], spriteCodes: R5_SPRITE_CODES });
@@ -7369,7 +7369,7 @@ const ruby5Lesson1 = defineLesson({
                     target: HINT_TARGETS.RUBY_EDITOR,
                     ruby:
                         'when_key_pressed("right arrow") do\n  self.x += ＿＿\nend\n\n' +
-                        'when_key_pressed("＿＿") do\n  self.x += ＿＿\nend\n',
+                        'when_key_pressed("＿＿") do\n  self.x -= ＿＿\nend\n',
                 },
                 R1_RUN,
             ]),

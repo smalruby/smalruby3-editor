@@ -30,7 +30,7 @@ export const ja = {
         '光っている行の 5 が、1 回にリンゴが下がる数だよ。10 に書きかえよう。-= は消さないよ。',
     [`${C}ruby5-l1-edit-speed.step2`]: '緑の旗を押して、リンゴが速く落ちるか見てみよう。',
     [`${C}ruby5-l1-edit-speed.debug1`]: '-= は「へらす」、+= は「ふやす」だよ。+= にすると、リンゴが上へ動くよ。',
-    [`${C}ruby5-l1-edit-speed.debug2`]: '速すぎてキャッチできないときは、-7 などの数もためそう。',
+    [`${C}ruby5-l1-edit-speed.debug2`]: '速すぎてキャッチできないときは、7 などの数もためそう。',
 
     [`${C}ruby5-l1-edit-say.name`]: 'キャッチしたときの言葉を変えよう',
     [`${C}ruby5-l1-edit-say.task`]:
@@ -71,7 +71,7 @@ export const ja = {
     [`${C}ruby5-l2-edit-wait.step1`]:
         'sleep(1) は「1 秒待つ」だよ。クローンを作ったあと、次を作るまで待つ時間だね。0.5 に書きかえよう。',
     [`${C}ruby5-l2-edit-wait.step2`]: '緑の旗を押して、リンゴがたくさん落ちてくるか見てみよう。',
-    [`${C}ruby5-l2-edit-wait.debug1`]: '0.5 は 1 秒の半分だよ。0 にすると、リンゴがつながって落ちてくるよ。',
+    [`${C}ruby5-l2-edit-wait.debug1`]: '0.5 は 1 秒の半分だよ。0 にすると、リンゴが雨のように次々と落ちてくるよ。',
     [`${C}ruby5-l2-edit-wait.debug2`]: '( と ) は消さずに、数だけを書きかえよう。',
 
     [`${C}ruby5-l2-edit-score.name`]: '得点のふやし方を変えよう',
@@ -124,7 +124,7 @@ export const jaHira = {
     [`${C}ruby5-l1-edit-speed.step2`]: 'みどりのはたを おして、リンゴが はやく おちるか みて みよう。',
     [`${C}ruby5-l1-edit-speed.debug1`]:
         '-= は「へらす」、+= は「ふやす」だよ。+= に すると、リンゴが うえへ うごくよ。',
-    [`${C}ruby5-l1-edit-speed.debug2`]: 'はやすぎて キャッチ できない ときは、-7 などの かずも ためそう。',
+    [`${C}ruby5-l1-edit-speed.debug2`]: 'はやすぎて キャッチ できない ときは、7 などの かずも ためそう。',
 
     [`${C}ruby5-l1-edit-say.name`]: 'キャッチした ときの ことばを かえよう',
     [`${C}ruby5-l1-edit-say.task`]:
@@ -170,7 +170,7 @@ export const jaHira = {
         'sleep(1) は「1 びょう まつ」だよ。クローンを つくった あと、つぎを つくるまで まつ じかんだね。0.5 に かきかえよう。',
     [`${C}ruby5-l2-edit-wait.step2`]: 'みどりのはたを おして、リンゴが たくさん おちて くるか みて みよう。',
     [`${C}ruby5-l2-edit-wait.debug1`]:
-        '0.5 は 1 びょうの はんぶんだよ。0 に すると、リンゴが つながって おちて くるよ。',
+        '0.5 は 1 びょうの はんぶんだよ。0 に すると、リンゴが あめのように つぎつぎと おちて くるよ。',
     [`${C}ruby5-l2-edit-wait.debug2`]: '( と ) は けさずに、かずだけを かきかえよう。',
 
     [`${C}ruby5-l2-edit-score.name`]: 'とくてんの ふやしかたを かえよう',
@@ -226,7 +226,7 @@ export const en = {
         'The 5 of the highlighted line is how much the apple goes down each time. Change it to 10. Keep -=.',
     [`${C}ruby5-l1-edit-speed.step2`]: 'Click the green flag and see if the apple falls faster.',
     [`${C}ruby5-l1-edit-speed.debug1`]: '-= takes away and += adds. With +=, the apple moves up.',
-    [`${C}ruby5-l1-edit-speed.debug2`]: 'If it is too fast to catch, try other numbers like -7.',
+    [`${C}ruby5-l1-edit-speed.debug2`]: 'If it is too fast to catch, try other numbers like 7.',
 
     [`${C}ruby5-l1-edit-say.name`]: 'Change the Word of a Catch',
     [`${C}ruby5-l1-edit-say.task`]:
@@ -268,7 +268,7 @@ export const en = {
     [`${C}ruby5-l2-edit-wait.step1`]:
         'sleep(1) is "wait 1 seconds". It is the time to wait before making the next clone. Change it to 0.5.',
     [`${C}ruby5-l2-edit-wait.step2`]: 'Click the green flag and see if more apples fall.',
-    [`${C}ruby5-l2-edit-wait.debug1`]: '0.5 is half a second. With 0, the apples fall in a line.',
+    [`${C}ruby5-l2-edit-wait.debug1`]: '0.5 is half a second. With 0, the apples fall like rain.',
     [`${C}ruby5-l2-edit-wait.debug2`]: 'Keep ( and ). Change only the number.',
 
     [`${C}ruby5-l2-edit-score.name`]: 'Change the Points of a Catch',

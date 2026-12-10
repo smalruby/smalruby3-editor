@@ -274,6 +274,12 @@ describe('the writing challenges write the catch game from a blank Ruby tab (adv
             expect(c.steps).toHaveLength(3);
             expect(c.steps[0]).toEqual(expect.objectContaining({ blocks: c.code, ruby: null }));
             expect(localizeCode(c.steps[1].ruby, 'ja')).toMatch(/＿＿/);
+            // 穴あきの Ruby は、穴を埋めると答えになる（穴の外の += / -= が答えと違うと、埋めても答えにならない）
+            const holes = localizeCode(c.steps[1].ruby, 'ja')
+                .split('＿＿')
+                .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+                .join('[^\\n]+?');
+            expect(localizeCode(c.code, 'ja')).toMatch(new RegExp(`^${holes}$`));
             expect(c.steps[2].focus).toEqual({ kind: HINT_FOCUS.RUBY_RUN });
         });
     });
