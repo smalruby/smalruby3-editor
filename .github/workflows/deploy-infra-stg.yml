@@ -170,13 +170,13 @@ jobs:
           printf '%s\n' "${STG_DOTENV}" > "infra/${PROJECT}/.env.stg"
           ln -sf .env.stg "infra/${PROJECT}/.env"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: infra/${{ matrix.project }}/.node-version
           cache: npm
           cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -305,13 +305,13 @@ jobs:
           printf '%s\n' "${PROD_DOTENV}" > "infra/${PROJECT}/.env.prod"
           ln -sf .env.prod "infra/${PROJECT}/.env"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: infra/${{ matrix.project }}/.node-version
           cache: npm
           cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -395,13 +395,13 @@ jobs:
           printf '%s\n' "${PROD_DOTENV}" > "infra/${PROJECT}/.env.prod"
           ln -sf .env.prod "infra/${PROJECT}/.env"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: infra/${{ matrix.project }}/.node-version
           cache: npm
           cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -468,13 +468,13 @@ jobs:
           printf '%s\n' "${PROD_DOTENV}" > "infra/${PROJECT}/.env.prod"
           ln -sf .env.prod "infra/${PROJECT}/.env"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: infra/${{ matrix.project }}/.node-version
           cache: npm
           cache-dependency-path: infra/${{ matrix.project }}/package-lock.json
 
-      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
