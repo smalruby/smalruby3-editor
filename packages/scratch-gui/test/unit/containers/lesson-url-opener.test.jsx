@@ -40,4 +40,27 @@ describe('LessonUrlOpener container', () => {
         );
         expect(onOpenLessonUrl).toHaveBeenCalledWith('kyou-kara-programmer', { teacherLoggedIn: true });
     });
+
+    test('treats a teacher login kept on this browser as a teacher (it comes back after the start)', () => {
+        const onOpenLessonUrl = jest.fn();
+        render(
+            <LessonUrlOpener
+                lessonParam="kyou-kara-programmer"
+                teacherLoginStored={() => true}
+                onOpenLessonUrl={onOpenLessonUrl}
+            />,
+        );
+        expect(onOpenLessonUrl).toHaveBeenCalledWith('kyou-kara-programmer', { teacherLoggedIn: true });
+    });
+
+    test('reads the teacher login kept in localStorage', () => {
+        window.localStorage.setItem('smalruby:classroomTeacher', JSON.stringify({ provider: 'google' }));
+        try {
+            const onOpenLessonUrl = jest.fn();
+            render(<LessonUrlOpener lessonParam="kyou-kara-programmer" onOpenLessonUrl={onOpenLessonUrl} />);
+            expect(onOpenLessonUrl).toHaveBeenCalledWith('kyou-kara-programmer', { teacherLoggedIn: true });
+        } finally {
+            window.localStorage.clear();
+        }
+    });
 });
