@@ -40,7 +40,11 @@ const setup = (overrides = {}) => {
         handleTeacher401: jest.fn(),
         clearError: jest.fn(),
         showError: jest.fn(),
-        intl: { formatMessage: (m) => m.defaultMessage },
+        // Fills the values in, so that the lessons written by their names still differ (#3413).
+        intl: {
+            formatMessage: (m, values = {}) =>
+                String(m.defaultMessage).replace(/\{(\w+)\}/g, (all, key) => (key in values ? values[key] : all)),
+        },
         setIsLoading: jest.fn(),
         phase: 'teacher-class-detail',
         setPhase: jest.fn(),

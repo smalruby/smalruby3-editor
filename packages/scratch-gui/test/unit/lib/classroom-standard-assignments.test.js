@@ -406,6 +406,13 @@ describe('standardAssignmentDiff', () => {
             { key: 'files', before: 'worksheet.pdf', after: 'worksheet.pdf, worksheet-teacher.pdf' },
         ]);
     });
+    test('the screen writes the lessons by their names (#3413)', () => {
+        const after = { ...before, version: '0.1.1', lessons: [{ course: 'c', lessons: ['l2'] }] };
+        const lessonsText = (lessons) => `named ${lessons[0].lessons.join('+')}`;
+        expect(standardAssignmentDiff(before, after, { lessonsText })).toEqual([
+            { key: 'lessons', before: 'named l1', after: 'named l2' },
+        ]);
+    });
     test('the published versions of the first standard assignment differ in their lessons', () => {
         const v0 = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.0/assignment.json');
         const v2 = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.2/assignment.json');

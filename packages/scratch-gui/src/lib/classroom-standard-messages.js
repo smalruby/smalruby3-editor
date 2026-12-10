@@ -3,6 +3,7 @@
  * ［新しい版の内容にする］で同じものを使うので、部品とフックの両方から読めるようにここに置く。
  */
 import { defineMessages } from 'react-intl';
+import { COURSES, courseLessons, lessonNumberOf } from './lessons/courses.js';
 
 export const standardMessages = defineMessages({
     title: {
@@ -65,6 +66,17 @@ export const standardMessages = defineMessages({
         description: 'Kind of a material of a standard assignment: the script of the lesson for the teacher',
         id: 'gui.classroom.standard.kindScript',
     },
+    lessonLine: {
+        defaultMessage: '"{course}" lesson {numbers}',
+        description: 'The lessons of a standard assignment: the course and the lesson numbers',
+        id: 'gui.classroom.standard.lessonLine',
+    },
+    lessonChallenges: {
+        defaultMessage: '{lesson} (challenge {numbers})',
+        description:
+            'The lessons of a standard assignment: a lesson whose challenges are narrowed, and the challenge numbers',
+        id: 'gui.classroom.standard.lessonChallenges',
+    },
 });
 
 /**
@@ -82,3 +94,55 @@ export const standardTextMessages = (intl) => ({
         script: intl.formatMessage(standardMessages.kindScript),
     },
 });
+
+/**
+ * 標準課題の `lessons` の 1 つのコースを、選ぶ画面の「レッスン」と同じ書き方にする
+ * （「「チャットをつくろう」のレッスン 3」）。チャレンジを絞っているレッスンには、そのレッスンの中の
+ * チャレンジの番号を付ける（「レッスン 3（チャレンジ 1）」）。名前が引けないものだけ id のまま出す。
+ * @param {object} intl - react-intl
+ * @param {object} entry - `lessons` の 1 つ（`course`・`lessons`・`challenges`）
+ * @param {Array<object>} courses - コース（`lib/lessons/courses.js` の COURSES）
+ * @returns {string} 表示する文
+ */
+const lessonEntryText = (intl, entry, courses) => {
+    const lessonIds = entry.lessons || [];
+    const challengeIds = entry.challenges || [];
+    const course = courses.find((c) => c.id === entry.course);
+    if (!course) return `${entry.course}: ${[...lessonIds, ...challengeIds].join(', ')}`;
+    const picked = new Set(challengeIds);
+    const known = new Set();
+    const parts = [];
+    // コースの中の順に並べる。チャレンジだけを挙げたレッスンも出す（standardLessonSetting と同じ）。
+    for (const lesson of courseLessons(course)) {
+        const ids = lesson.challenges.map((c) => c.id);
+        const narrowed = ids.filter((id) => picked.has(id));
+        narrowed.forEach((id) => known.add(id));
+        if (lessonIds.includes(lesson.id)) known.add(lesson.id);
+        if (narrowed.length === 0 && !lessonIds.includes(lesson.id)) continue;
+        const number = String(lessonNumberOf(course, lesson));
+        if (narrowed.length === 0 || narrowed.length === ids.length) {
+            parts.push(number);
+        } else {
+            const numbers = narrowed.map((id) => ids.indexOf(id) + 1).join('・');
+            parts.push(intl.formatMessage(standardMessages.lessonChallenges, { lesson: number, numbers }));
+        }
+    }
+    const unknown = [...lessonIds, ...challengeIds].filter((id) => !known.has(id));
+    return intl.formatMessage(standardMessages.lessonLine, {
+        course: intl.formatMessage(course.name),
+        numbers: [...parts, ...unknown].join('・'),
+    });
+};
+
+/**
+ * 標準課題の `lessons` を、選ぶ画面の「レッスン」と同じ書き方の文にする（［違いを見る］・#3413）。
+ * @param {object} intl - react-intl
+ * @param {?Array<object>} lessons - assignment.json の `lessons`
+ * @param {Array<object>} [courses] - コース（テスト用）
+ * @returns {string} 表示する文。レッスンが無ければ空
+ */
+export const standardLessonsText = (intl, lessons, courses = COURSES) =>
+    (Array.isArray(lessons) ? lessons : [])
+        .filter((entry) => entry && entry.course)
+        .map((entry) => lessonEntryText(intl, entry, courses))
+        .join(' / ');

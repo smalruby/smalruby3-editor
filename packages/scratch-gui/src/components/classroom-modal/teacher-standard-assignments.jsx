@@ -47,14 +47,10 @@ const lessonLine = (intl, lessons) => {
         .map((id) => courseLessons(course).find((l) => l.id === id))
         .filter(Boolean)
         .map((l) => lessonNumberOf(course, l));
-    return intl.formatMessage(
-        {
-            defaultMessage: '"{course}" lesson {numbers}',
-            description: 'The lessons of a standard assignment: the course and the lesson numbers',
-            id: 'gui.classroom.standard.lessonLine',
-        },
-        { course: intl.formatMessage(course.name), numbers: numbers.join('・') },
-    );
+    return intl.formatMessage(standardMessages.lessonLine, {
+        course: intl.formatMessage(course.name),
+        numbers: numbers.join('・'),
+    });
 };
 
 /**
@@ -84,7 +80,6 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
         const lessons = lessonLine(intl, assignment.lessons);
         const project = assignment.submit && assignment.submit.project;
         const files = standardFilesFor(assignment, 'all');
-        const pinned = `${baseUrl}${assignment.id}/${assignment.version}/`;
         body = (
             <React.Fragment>
                 <dl className={styles.standardFacts}>
@@ -174,11 +169,8 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
                         values={{
                             id: <code>{assignment.id}</code>,
                             version: <code>{assignment.version}</code>,
-                            link: (
-                                <a href={pinned} rel="noopener noreferrer" target="_blank">
-                                    {`/assignments/${assignment.id}/${assignment.version}/`}
-                                </a>
-                            ),
+                            // The version folder has no index page (opening it is AccessDenied): text, not a link.
+                            link: <code>{`/assignments/${assignment.id}/${assignment.version}/`}</code>,
                         }}
                     />
                 </p>

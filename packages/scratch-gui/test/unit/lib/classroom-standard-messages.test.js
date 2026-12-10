@@ -1,0 +1,101 @@
+/* eslint-env jest */
+/**
+ * 標準課題の言葉（#3413）: ［違いを見る］のレッスンを選ぶ画面と同じ書き方にする・
+ * 1 件だけ作ったときの知らせに「（単元の順）」を付けない。
+ */
+import { createIntl } from 'react-intl';
+import { standardLessonsText } from '../../../src/lib/classroom-standard-messages.js';
+import { COURSES, findCourse, lessonNumberOf } from '../../../src/lib/lessons/courses.js';
+import en from '../../../src/locales/en.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
+
+const intlOf = (locale, messages) => createIntl({ locale, messages, onError: () => {} });
+const jaIntl = intlOf('ja', ja);
+
+describe('standardLessonsText', () => {
+    const chat = findCourse('chat-wo-tsukurou');
+    const chatName = jaIntl.formatMessage(chat.name);
+    const l3 = chat.lessons.find((l) => l.id === 'chat-l3');
+    const l3Number = lessonNumberOf(chat, l3);
+
+    test('the lessons by the name of the course and their numbers, as on the screen that picks', () => {
+        const l2 = chat.lessons.find((l) => l.id === 'chat-l2');
+        expect(standardLessonsText(jaIntl, [{ course: 'chat-wo-tsukurou', lessons: ['chat-l3', 'chat-l2'] }])).toBe(
+            `「${chatName}」のレッスン ${lessonNumberOf(chat, l2)}・${l3Number}`,
+        );
+    });
+
+    test('narrowed challenges: the numbers of the challenges in the lesson, not their ids', () => {
+        const ids = l3.challenges.map((c) => c.id);
+        expect(ids.length).toBeGreaterThan(1);
+        const text = standardLessonsText(jaIntl, [
+            { course: 'chat-wo-tsukurou', lessons: ['chat-l3'], challenges: ['chat-l3-local-message'] },
+        ]);
+        expect(text).toBe(
+            `「${chatName}」のレッスン ${l3Number}（チャレンジ ${ids.indexOf('chat-l3-local-message') + 1}）`,
+        );
+        expect(text).not.toContain('chat-l3');
+    });
+
+    test('every challenge of the lesson picked: just the lesson', () => {
+        expect(
+            standardLessonsText(jaIntl, [
+                { course: 'chat-wo-tsukurou', lessons: ['chat-l3'], challenges: l3.challenges.map((c) => c.id) },
+            ]),
+        ).toBe(`「${chatName}」のレッスン ${l3Number}`);
+    });
+
+    test('a challenge whose lesson is not listed still shows its lesson', () => {
+        expect(
+            standardLessonsText(jaIntl, [{ course: 'chat-wo-tsukurou', challenges: ['chat-l3-local-message'] }]),
+        ).toMatch(new RegExp(`^「${chatName}」のレッスン ${l3Number}（チャレンジ \\d+）$`));
+    });
+
+    test('ids only when the name cannot be found', () => {
+        expect(
+            standardLessonsText(jaIntl, [{ course: 'no-such-course', lessons: ['x-l1'], challenges: ['x-c'] }]),
+        ).toBe('no-such-course: x-l1, x-c');
+        expect(standardLessonsText(jaIntl, [{ course: 'chat-wo-tsukurou', lessons: ['chat-l3', 'no-such'] }])).toBe(
+            `「${chatName}」のレッスン ${l3Number}・no-such`,
+        );
+        expect(standardLessonsText(jaIntl, null)).toBe('');
+    });
+
+    test('the published standard assignments all have names', () => {
+        expect(COURSES.find((c) => c.id === 'jidou-sensor-motor')).toBeTruthy();
+        const text = standardLessonsText(jaIntl, [
+            { course: 'jidou-sensor-motor', lessons: ['ctrl-l4'], challenges: ['ctrl-l4-send'] },
+        ]);
+        expect(text).not.toMatch(/ctrl-/);
+    });
+
+    test('en and ja-Hira have the narrowed challenges too', () => {
+        const lessons = [{ course: 'chat-wo-tsukurou', lessons: ['chat-l3'], challenges: ['chat-l3-local-message'] }];
+        expect(standardLessonsText(intlOf('en', en), lessons)).toMatch(/lesson \d+ \(challenge \d+\)$/);
+        expect(standardLessonsText(intlOf('ja-Hira', jaHira), lessons)).toMatch(/レッスン \d+（チャレンジ \d+）$/);
+    });
+});
+
+describe('gui.classroom.board.standardCreated', () => {
+    const created = (locale, messages, count) =>
+        intlOf(locale, messages).formatMessage({ id: 'gui.classroom.board.standardCreated' }, { count });
+
+    test('one: no "in the order of the unit"', () => {
+        expect(created('ja', ja, 1)).toBe(
+            '✓ 1 件の課題を作成しました。授業日と参加コードは、それぞれの課題の画面で決めます。',
+        );
+        expect(created('ja-Hira', jaHira, 1)).not.toContain('じゅん');
+        expect(created('en', en, 1)).toBe(
+            '✓ Created 1 assignment. Set the lesson date and share the join code on each assignment.',
+        );
+    });
+
+    test('two or more: in the order of the unit', () => {
+        expect(created('ja', ja, 3)).toBe(
+            '✓ 3 件の課題を作成しました（単元の順）。授業日と参加コードは、それぞれの課題の画面で決めます。',
+        );
+        expect(created('ja-Hira', jaHira, 3)).toContain('3 こ の かだいを つくりました（たんげんの じゅん）');
+        expect(created('en', en, 3)).toContain('Created 3 assignments (in the order of the unit).');
+    });
+});

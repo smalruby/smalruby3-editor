@@ -1251,7 +1251,34 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(creations.map((c) => c.topic)).toEqual(['チャットを作ろう', 'チャットを作ろう']);
         expect(creations[0].pages[0].text).not.toContain('worksheet-teacher.pdf');
         await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 2 assignments (in the order of the unit)');
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
+    });
+
+    test('the kept version is text, not a link: the version folder has no index page (#3413)', async () => {
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() =>
+            expect(byTestId('classroom-standard-detail-version')).toHaveTextContent(
+                '/assignments/jhs-tech-d2-chat-01-intro/0.1.1/',
+            ),
+        );
+        expect(byTestId('classroom-standard-detail-version').querySelector('a')).toBeNull();
+    });
+
+    test('one created: no "in the order of the unit" (#3413)', async () => {
+        const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
+        renderBoard({ onCreateFromStandard });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toHaveTextContent('めあての文'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-standard-create'));
+        });
+        await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 1 assignment.');
+        expect(byTestId('classroom-standard-success')).not.toHaveTextContent('order of the unit');
     });
 
     test('rows and topic headings of assignments from the standard assignments carry the marks', () => {
