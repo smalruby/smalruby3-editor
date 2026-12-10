@@ -1438,8 +1438,36 @@ async function findMergedTopicPr(repo, topic, base, token, deps = {}) {
     return Array.isArray(arr) && arr[0] && arr[0].number ? arr[0].number : null;
 }
 
+/**
+ * head → base の open な PR を 1 件だけ読む（`gh pr list`・1 回）。リリース確認で待つ EPIC の topic → develop の PR の
+ * 競合の見張りと、develop を取りこむ PR がもうあるかの確かめに使う（#3341）。無ければ null。
+ * @returns {Promise<{number:number, mergeable:(string|null)}|null>}
+ */
+async function findOpenPr(repo, head, base, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = await ghFn(['pr', 'list', '--repo', repo, '--head', head, '--base', base, '--state', 'open',
+        '--json', 'number,mergeable', '--limit', '1'], { token, caller: 'findOpenPr' });
+    const arr = JSON.parse(out || '[]');
+    const p = Array.isArray(arr) ? arr[0] : null;
+    return p && p.number ? { number: p.number, mergeable: p.mergeable || null } : null;
+}
+
+/**
+ * base 宛ての open な PR の一覧（`gh pr list`・1 回）。EPIC の topic → develop の PR の競合の見張りに使う（#3341）。
+ * どれが EPIC の PR かは epic-pr.js の topicPrForEpic が決める（本文の目印・`Refs #N` を見るので本文も取る）。
+ * @returns {Promise<Array<{number:number, headRefName:string, mergeable:(string|null), body:string}>>}
+ */
+async function listOpenTopicPrs(repo, base, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const out = await ghFn(['pr', 'list', '--repo', repo, '--base', base, '--state', 'open',
+        '--json', 'number,headRefName,mergeable,body', '--limit', '100'], { token, caller: 'listOpenTopicPrs' });
+    const arr = JSON.parse(out || '[]');
+    return (Array.isArray(arr) ? arr : []).filter((p) => p && p.number && String(p.headRefName || '').startsWith('topic/'))
+        .map((p) => ({ number: p.number, headRefName: p.headRefName, mergeable: p.mergeable || null, body: String(p.body || '') }));
+}
+
 module.exports = {
-    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr,
+    getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, tokenKindOf, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
