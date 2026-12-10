@@ -796,3 +796,129 @@ test('practice game: once the list is long enough, the same block is not stopped
     t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
     t.end();
 });
+
+// --- comparing with nil (#3141) ---
+
+// <(position of TARGET) = ("")>, with `@ruby:nil` on the "=" block when `marked`
+// (the converter makes it from `koshien.other_player == nil`, `相手の座標() == 不定`).
+const equalsNil =
+    (target, { marked = true, right = '' } = {}) =>
+    (b, parent) => {
+        b.createBlock(textShadow('shE1', '', 'eq'));
+        b.createBlock(textShadow('shE2', right, 'eq'));
+        b.createBlock({
+            id: 'pos',
+            opcode: 'koshien_targetCoordinate',
+            inputs: {},
+            fields: {
+                TARGET: { name: 'TARGET', value: target },
+                COORDINATE: { name: 'COORDINATE', value: 'position' },
+            },
+            next: null,
+            parent: 'eq',
+            shadow: false,
+            topLevel: false,
+        });
+        b.createBlock({
+            id: 'eq',
+            opcode: 'operator_equals',
+            inputs: {
+                OPERAND1: { name: 'OPERAND1', block: 'pos', shadow: 'shE1' },
+                OPERAND2: { name: 'OPERAND2', block: 'shE2', shadow: 'shE2' },
+            },
+            fields: {},
+            next: null,
+            parent,
+            shadow: false,
+            topLevel: false,
+            comment: marked ? 'cEq' : undefined,
+        });
+        return 'eq';
+    };
+
+const runMessageOf = async (makeValue, { marked = true } = {}) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, makeValue, { opcode: 'koshien_setMessage' });
+    if (marked) {
+        target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    }
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    const message = journalOf(vm).find((e) => e.kind === 'action' && /メッセージ/.test(e.text));
+    return message && message.text;
+};
+
+test('practice game: (other player) = () with @ruby:nil is true while it is not seen yet', async (t) => {
+    t.equal(await runMessageOf(equalsNil('other_player')), 'メッセージ「true」', 'nil == nil');
+    t.end();
+});
+
+test('practice game: (player) = () with @ruby:nil is false (a position is not nil)', async (t) => {
+    t.equal(await runMessageOf(equalsNil('player')), 'メッセージ「false」', '"0:0" == nil');
+    t.end();
+});
+
+test('practice game: (other player) = () without the marker is "" as in Scratch (nil == "" is false)', async (t) => {
+    t.equal(
+        await runMessageOf(equalsNil('other_player', { marked: false }), { marked: false }),
+        'メッセージ「false」',
+    );
+    t.end();
+});
+
+test('practice game: the marker is not used when the right side is not empty', async (t) => {
+    t.equal(await runMessageOf(equalsNil('player', { right: 'x' })), 'メッセージ「false」');
+    t.end();
+});
+
+// Run operator_equals the way execute() does for the "=" block `eq` of a
+// script whose top is `hat`, on the given target.
+const runEquals = (vm, target, args) => {
+    const thread = {
+        blockContainer: { _cache: { _executeCached: { hat: { _ops: [{ id: 'eq', _argValues: args }] } } } },
+        peekStack: () => 'hat',
+    };
+    return vm.runtime._primitives.operator_equals(args, { target, thread });
+};
+
+test('practice game: a clone reads @ruby:nil from the comment of its original', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    const clone = target.makeClone();
+    t.ok(clone, 'a clone was made');
+    t.same(clone.comments, {}, 'the clone has no comments of its own');
+    t.equal(runEquals(vm, clone, { OPERAND1: null, OPERAND2: '' }), true, 'nil == nil in the clone');
+    t.end();
+});
+
+test('practice game: @ruby:nil after the comment of the user is read', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', 'メモ @ruby:nil\n@ruby:operator:!=:1 @ruby:nil', 0, 0, 200, 200, false);
+    t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), true, 'the marker line is read');
+    t.end();
+});
+
+test('practice game: @ruby:nil inside the text of the user is not a marker', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', 'メモ @ruby:nil', 0, 0, 200, 200, false);
+    t.equal(runEquals(vm, target, { OPERAND1: null, OPERAND2: '' }), false, 'the Scratch "=" (null is not "")');
+    t.end();
+});
+
+test('practice game: a comment changed after the "=" ran is read again (#3141)', async (t) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, equalsNil('other_player'), { opcode: 'koshien_setMessage' });
+    target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    // The same arguments object, as execute() reuses it until the blocks change.
+    const args = { OPERAND1: null, OPERAND2: '' };
+    t.equal(runEquals(vm, target, args), true, 'with the marker: nil == nil');
+    // Changing or deleting a comment does not reset the execute cache.
+    target.comments.cEq.text = 'メモ';
+    t.equal(runEquals(vm, target, args), false, 'without the marker: the Scratch "=" (null is not "")');
+    target.comments.cEq.text = '@ruby:nil';
+    t.equal(runEquals(vm, target, args), true, 'with the marker again');
+    t.end();
+});
