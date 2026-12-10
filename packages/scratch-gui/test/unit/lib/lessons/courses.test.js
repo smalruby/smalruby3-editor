@@ -2916,8 +2916,12 @@ describe('related materials (#2795)', () => {
     const materialsOf = (id) => findCourse(id).materials.map((m) => [m.id, m.kind, m.url]);
 
     test('the courses have their related materials', () => {
-        expect(materialsOf('kyou-kara-programmer')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
-        expect(materialsOf('kyou-kara-programmer-ruby')).toEqual([['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('kyou-kara-programmer')).toEqual([
+            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
+        ]);
+        expect(materialsOf('kyou-kara-programmer-ruby')).toEqual([
+            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
+        ]);
         expect(materialsOf('chat-wo-tsukurou')).toEqual([
             [
                 'kairyudo-twoway-web',
@@ -2933,7 +2937,9 @@ describe('related materials (#2795)', () => {
                 'https://smalruby.app/assignments/#jhs-tech-d3-control',
             ],
         ]);
-        expect(materialsOf('catch-game-wo-tsukurou')).toEqual([['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, null]]);
+        expect(materialsOf('catch-game-wo-tsukurou')).toEqual([
+            ['kirakira-ruby-ch4', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
+        ]);
     });
 
     test('every material has its title and note in en / ja / ja-Hira', () => {

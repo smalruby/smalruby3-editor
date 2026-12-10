@@ -80,6 +80,9 @@ export const MATERIAL_KINDS = Object.freeze({
 // スモウルビーの標準課題（ワークシート）の一覧のページ（assignments/index.html）。シリーズの位置へは `#<シリーズの id>` で飛ぶ
 export const ASSIGNMENTS_URL = 'https://smalruby.app/assignments/';
 
+// 書籍『小学生から楽しむ きらきら Ruby プログラミング』を出版社（日経 BP）が公式に紹介しているページ。どの章もここへ飛ぶ
+export const KIRAKIRA_RUBY_URL = 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/';
+
 // 対象の学年は、小 1 = 1 〜 中 3 = 9 〜 高 3 = 12 の通しの数
 const GRADE_MIN = 1;
 const GRADE_MAX = 12;
@@ -7534,7 +7537,7 @@ export const COURSES = [
         // レッスン 0 は warmup（コースの数に入れない・レッスン表では最初に出す）
         lessons: [blocksLesson0, blocksLesson1, blocksLesson2, blocksLesson3],
         // 書籍の第 1 章（内容はこのコースで網羅している）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'chat-wo-tsukurou',
@@ -7579,7 +7582,7 @@ export const COURSES = [
         audience: { grades: [3, 3], subject: SUBJECTS.MUSIC },
         lessons: [rhythmLesson1],
         // 書籍の第 2 章（このあと、けんばんのスプライトで電子オルガンを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'seitakakkei-wo-kakou',
@@ -7590,7 +7593,7 @@ export const COURSES = [
         lessons: [polygonLesson1],
         // 書籍の第 5 章（このあと、辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。
         // 書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'manpokei-wo-tsukurou',
@@ -7600,7 +7603,7 @@ export const COURSES = [
         audience: { grades: [6, 6], subject: SUBJECTS.SCIENCE },
         lessons: [mbitLesson1],
         // 書籍の第 6 章（このあと、だるまさんが転んだを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou',
@@ -7611,7 +7614,7 @@ export const COURSES = [
         audience: { grades: [4, 4], subject: SUBJECTS.SOCIAL_STUDIES },
         lessons: [regionLesson1],
         // 書籍の第 3 章（このあと、なぞなぞゲームと町の紹介マップを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'catch-game-wo-tsukurou',
@@ -7621,7 +7624,7 @@ export const COURSES = [
         audience: { grades: [5, 6], subject: SUBJECTS.CLASS_ACTIVITIES },
         lessons: [catchLesson1],
         // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'kyou-kara-programmer-ruby',
@@ -7635,7 +7638,7 @@ export const COURSES = [
         // レッスン 4 はブロックのコースの「おいかけっこ」（#3047）
         lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3, rubyLesson4],
         // ブロックのコースと同じ書籍の第 1 章（#3349）。リンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'seitakakkei-wo-kakou-ruby',
@@ -7648,7 +7651,7 @@ export const COURSES = [
         // レッスン 1〜3 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3048）
         lessons: [ruby2Lesson1, ruby2Lesson2, ruby2Lesson3],
         // 書籍の第 5 章（Ruby で辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。ブロックのコースと同じ教材
-        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou-ruby',
@@ -7661,7 +7664,7 @@ export const COURSES = [
         // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3049）
         lessons: [ruby3Lesson1, ruby3Lesson2],
         // 書籍の第 3 章（なぞなぞゲームと町の紹介マップ）。ブロックのコースと同じ教材
-        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'rizumu-wo-tsukurou-ruby',
@@ -7674,7 +7677,7 @@ export const COURSES = [
         // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3050）
         lessons: [ruby4Lesson1, ruby4Lesson2],
         // 書籍の第 2 章（電子オルガン）。ブロックのコースと同じ教材
-        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'catch-game-wo-tsukurou-ruby',
@@ -7687,7 +7690,7 @@ export const COURSES = [
         // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3051）
         lessons: [ruby5Lesson1, ruby5Lesson2],
         // 書籍の第 4 章（シューティングゲーム）。ブロックのコースと同じ教材
-        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
 ];
 
