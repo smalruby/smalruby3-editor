@@ -2087,11 +2087,11 @@ partner: {
 - **「できた！」の画面では「…」で切らない**。幅が狭い（1300×780 で約 460px）ので、`LessonMaterials` の `compact` の形で
   **短い題名**（`gui.lessons.material.<id>.shortTitle`。例「『きらきらRuby』第2章」）と**短い一言**（`.shortNote`。例
   「電子オルガンを作れるよ」）を出し、収まらなければ 2 行に折り返す。元の長い題名と一言は、マウスを乗せると出る（`title`）。
-  ただし `url` のある教材の題名（リンク）の上では、リンクの「新しいタブで開く」が出る（いま短い文言を持つ書籍の章は `url` が無い）。
+  ただし `url` のある教材の題名（リンク）の上では、リンクの「新しいタブで開く」が出る（書籍の章も `url` を持つので、題名の上では「新しいタブで開く」、一言の上では元の長い題名と一言が出る）。
   短い文言は任意で、無い教材（いまはワークシートと教科書会社のページ）は長い文言のまま折り返す。`defineCourse` は ja にキーが
   あるときだけ `shortTitle` / `shortNote` を作る（無ければ `null`）。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は短い文言を持つ。
-- `url` のある教材は題名がリンク（↗）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
-  （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。
+- `url` のある教材は題名がリンク（外部リンクのアイコン `ExternalLinkIcon`）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
+  （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は、出版社（日経 BP）が書籍を公式に紹介しているページ（`KIRAKIRA_RUBY_URL`）へ飛ぶ。
 - 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値。トークンは
   [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
 - 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、

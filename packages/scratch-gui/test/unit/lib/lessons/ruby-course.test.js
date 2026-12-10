@@ -88,7 +88,7 @@ describe('Ruby course R1 "きょうからプログラマー（Ruby）" (#3045)',
 
     test('has the chapter 1 of the book as the related material, like the blocks course (#3349)', () => {
         expect(course.materials.map((m) => [m.id, m.kind, m.url])).toEqual([
-            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null],
+            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/'],
         ]);
         expect(course.materials).toEqual(findCourse('kyou-kara-programmer').materials);
     });

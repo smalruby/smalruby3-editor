@@ -56,8 +56,23 @@ describe('LessonMaterials (#2795)', () => {
         expect(onOpen).toHaveBeenCalledWith('kairyudo-twoway-web');
     });
 
+    test('a link carries the external link icon of the design system, not the arrow character', () => {
+        const { getByTestId } = renderMaterials(chat);
+        const link = getByTestId('lesson-materials-link');
+        expect(link.querySelector('[data-testid="external-link-icon"]')).not.toBeNull();
+        expect(link.textContent).not.toContain('↗');
+    });
+
+    test('the book links to the page of the publisher', () => {
+        const { getByTestId } = renderMaterials(book);
+        expect(getByTestId('lesson-materials-link')).toHaveAttribute(
+            'href',
+            'https://bookplus.nikkei.com/atcl/catalog/20/P60510/',
+        );
+    });
+
     test('a material without a url has no link, and one material has no arrows', () => {
-        const { getByTestId, queryByTestId } = renderMaterials(book);
+        const { getByTestId, queryByTestId } = renderMaterials(book.map((m) => ({ ...m, url: null })));
         expect(queryByTestId('lesson-materials-link')).toBeNull();
         expect(getByTestId('lesson-materials-title')).toHaveTextContent(en[book[0].title.id]);
         expect(queryByTestId('lesson-materials-next')).toBeNull();
