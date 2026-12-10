@@ -17,7 +17,7 @@
  * I/O・時計を持ち込まない（時刻は引数で受ける）。
  */
 
-const { releaseCheckView } = require('./release-check');
+const { releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS } = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
 
@@ -25,7 +25,8 @@ const { isArtifactUrl, embedTemplateData } = require('./current-status');
 const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 
 /** テンプレートのデータの形の版。形を変えたら上げ、テンプレートの JS と合わせる。 */
-const RELEASE_PAGE_SCHEMA = 3;
+// 4: 2 回目からの観点のペルソナの問い（points[].questions）と、観点ごとに判定する 3 つの観点（personaRound・aspects）を足した（#3418）
+const RELEASE_PAGE_SCHEMA = 4;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -69,14 +70,17 @@ function releaseMonitorUrl(port, epic) {
 }
 
 /**
- * 観点の本文から「開く / する / OK / 出どころ」を取り出す。ほかの行は `rest` に残す。
+ * 観点の本文から「開く / する / OK / 出どころ」とペルソナの問い（#3418）を取り出す。ほかの行は `rest` に残す。
  * @param {string} body
- * @returns {{open:string, do:string, ok:string, source:string, rest:string}}
+ * @returns {{open:string, do:string, ok:string, source:string, rest:string,
+ *   questions:Array<{who:string, aspect:string, label:string, text:string}>}}
  */
 function splitPointBody(body) {
-    const out = { open: '', do: '', ok: '', source: '', rest: '' };
+    const out = { open: '', do: '', ok: '', source: '', rest: '', questions: [] };
     const rest = [];
     for (const line of String(body || '').split('\n')) {
+        const q = parsePersonaQuestions(line);
+        if (q.length) { out.questions.push(q[0]); continue; }
         const hit = POINT_FIELDS.find(([, ja]) => new RegExp(`^\\s*[-*]\\s*${ja}\\s*[:：]\\s*`).test(line));
         if (hit) out[hit[0]] = line.replace(new RegExp(`^\\s*[-*]\\s*${hit[1]}\\s*[:：]\\s*`), '').trim();
         else rest.push(line);
@@ -139,6 +143,8 @@ function draftReleasePageData(p) {
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
     const asked = decisionIdsInPoints(points);
+    // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
+    const personaRound = isPersonaRound(round);
     for (const d of decisions) d.tier = decisionTier(d, asked);
     return {
         schema: RELEASE_PAGE_SCHEMA,
@@ -154,6 +160,8 @@ function draftReleasePageData(p) {
         monitorUrl: isMonitorUrl(p.monitorUrl) ? p.monitorUrl : null,
         checkUrl: check && check.id != null && trackerUrl ? `${trackerUrl}#issuecomment-${check.id}` : trackerUrl,
         answerDoc: round ? answerDocPath(round) : null,
+        personaRound,
+        aspects: personaRound ? PERSONA_ASPECTS.map((a) => ({ ...a })) : null,
         points,
         decisions,
     };
