@@ -31,12 +31,19 @@ describe('TeacherAvatarMenu (#1111 レビュー)', () => {
         expect(screen.queryByTestId('classroom-avatar-popup')).not.toBeInTheDocument();
     });
 
-    test('Escape closes the popup', () => {
-        renderMenu();
+    test('Escape is left to class management, which hides with the popup (#3220)', () => {
+        const onModalKeyDown = jest.fn();
+        render(
+            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            <div onKeyDown={onModalKeyDown}>
+                <IntlProvider locale="en">
+                    <TeacherAvatarMenu email="kouji.takao@example.com" onLogout={jest.fn()} />
+                </IntlProvider>
+            </div>,
+        );
         fireEvent.click(screen.getByTestId('classroom-avatar-button'));
-        expect(screen.getByTestId('classroom-avatar-popup')).toBeInTheDocument();
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(screen.queryByTestId('classroom-avatar-popup')).not.toBeInTheDocument();
+        fireEvent.keyDown(screen.getByTestId('classroom-teacher-logout'), { key: 'Escape', keyCode: 27 });
+        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
     });
 
     test('falls back to ? with no email', () => {

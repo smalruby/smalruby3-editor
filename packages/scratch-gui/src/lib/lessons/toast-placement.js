@@ -6,7 +6,14 @@
 //   - 左が狭すぎて toast が入らないときも前のまま（読めない幅に縮めない）。
 
 // 避けるもの: 練習用の基板のパネル（ひらいた・たたんだ）
-export const AVOID_SELECTOR = '[data-testid="studuino-practice-board"], [data-testid="studuino-practice-board-open"]';
+export const AVOID_SELECTOR = [
+    'studuino-practice-board',
+    'studuino-practice-board-open',
+    // Studuino モードの練習用の基板（右の列。たたむ・ひらくボタンは無い・#3103）
+    'studuino-mode-practice-board',
+]
+    .map((id) => `[data-testid="${id}"]`)
+    .join(', ');
 // toast の最大の幅（lesson-completed-toast.css の max-width: min(92vw, 560px) と同じ）
 const MAX_WIDTH = 560;
 const MAX_WIDTH_RATIO = 0.92;

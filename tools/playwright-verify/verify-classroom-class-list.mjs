@@ -277,7 +277,7 @@ try {
         };
     });
     record('archive confirmation from ⋮', dlg.open && dlg.focus === 'classroom-class-archive-cancel' && dlg.bottom <= VIEWPORT.height, JSON.stringify(dlg));
-    await shot('archive-dialog', '0230-class-card-archive-confirm.png');
+    await shot('archive-dialog', '0235-class-card-archive-confirm.png');
     await page.keyboard.press('Escape');
 
     // long

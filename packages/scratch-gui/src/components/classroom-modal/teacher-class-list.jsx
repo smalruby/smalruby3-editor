@@ -20,6 +20,7 @@ import {
     isRubyteeUnconfirmed,
     missingAiConfirmation,
 } from '../../lib/classroom-genai-settings.js';
+import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassAiSettings from './class-ai-settings.jsx';
 import ClassAiStudentPreview from './class-ai-student-preview.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -194,17 +195,20 @@ ClassFields.propTypes = {
 };
 
 // Inline settings editor shown in place of a card (recommended UX: no nested modal).
-export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup }) => {
+export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, screenMemory }) => {
     const intl = useIntl();
-    const [name, setName] = useState(group.name);
-    const [year, setYear] = useState(String(group.year));
-    const [section, setSection] = useState(group.section || '');
-    const [studentCount, setStudentCount] = useState(
+    // The fields live through a hide of class management (#3243): the screen unmounts then.
+    // The confirmations below close at a hide, like the other confirmations.
+    const kept = useHideStore(screenMemory, `class-settings:${group.groupId}`);
+    const [name, setName] = useKeptState(kept, 'name', group.name);
+    const [year, setYear] = useKeptState(kept, 'year', String(group.year));
+    const [section, setSection] = useKeptState(kept, 'section', group.section || '');
+    const [studentCount, setStudentCount] = useKeptState(kept, 'studentCount', () =>
         typeof group.studentCount === 'number' ? String(group.studentCount) : '',
     );
-    const [coTeachers, setCoTeachers] = useState(group.coTeacherEmails || []);
-    const [newCoTeacher, setNewCoTeacher] = useState('');
-    const [aiDraft, setAiDraft] = useState(() => draftFromGroup(group));
+    const [coTeachers, setCoTeachers] = useKeptState(kept, 'coTeachers', group.coTeacherEmails || []);
+    const [newCoTeacher, setNewCoTeacher] = useKeptState(kept, 'newCoTeacher', '');
+    const [aiDraft, setAiDraft] = useKeptState(kept, 'aiDraft', () => draftFromGroup(group));
     // Archiving asks for confirmation (issue #1051: an accidental one-click
     // archive was the original support inquiry). Unarchiving stays immediate.
     const [confirmingArchive, setConfirmingArchive] = useState(false);
@@ -518,6 +522,8 @@ ClassSettingsForm.propTypes = {
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
     onUpdateGroup: PropTypes.func.isRequired,
+    /** Kept by the container while class management is hidden (#3243, `useHideStore`). */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 /**
@@ -546,15 +552,6 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
     const handleSectionChange = useCallback((e) => setSection(e.target.value), []);
     const handleStudentCountChange = useCallback((e) => setStudentCount(e.target.value), []);
-    const handleKeyDown = useCallback(
-        (e) => {
-            if (e.key === 'Escape') {
-                e.stopPropagation();
-                onCancel();
-            }
-        },
-        [onCancel],
-    );
 
     const canSubmit = name.trim().length > 0 && parseInt(studentCount, 10) > 0 && parseInt(year, 10) >= 2000;
     const handleSubmit = useCallback(
@@ -579,7 +576,6 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
                 className={styles.createClassDialog}
                 data-testid="classroom-class-create-dialog"
                 role="dialog"
-                onKeyDown={handleKeyDown}
                 onSubmit={handleSubmit}
             >
                 <h3 className={styles.createClassTitle} id="classroom-class-create-title">
@@ -647,10 +643,13 @@ const TeacherClassList = ({
     onShowEvaluation,
     onShowGoogleCourses,
     onUpdateGroup,
+    screenMemory,
 }) => {
     const intl = useIntl();
     const [showCreateForm, setShowCreateForm] = useState(false);
-    const [settingsGroupId, setSettingsGroupId] = useState(null);
+    // The open settings of a class come back after a hide of class management (#3243).
+    const kept = useHideStore(screenMemory, 'class-list');
+    const [settingsGroupId, setSettingsGroupId] = useKeptState(kept, 'settingsGroupId', null);
     const [showArchived, setShowArchived] = useState(false);
     const [archivingGroupId, setArchivingGroupId] = useState(null);
     // 次の授業日の「今日」は一覧を開いたときの日付で決める。
@@ -763,6 +762,7 @@ const TeacherClassList = ({
                         isLoading={isLoading}
                         onCancel={handleCloseSettings}
                         onUpdateGroup={onUpdateGroup}
+                        screenMemory={screenMemory}
                     />
                 </TeacherSubView>
             </TeacherScreen>
@@ -980,6 +980,8 @@ TeacherClassList.propTypes = {
     onShowEvaluation: PropTypes.func,
     onShowGoogleCourses: PropTypes.func,
     onUpdateGroup: PropTypes.func.isRequired,
+    /** Kept by the container while class management is hidden (#3243, `useHideStore`). */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 export default TeacherClassList;

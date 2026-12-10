@@ -8,6 +8,7 @@ import {
     clearTeacherSelection,
     closeTeacherModal,
     openTeacherKickList,
+    openTeacherModal,
     openTeacherPanel,
     requestTeacherNavigation,
     setTeacherLastSelection,
@@ -45,6 +46,10 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
     const lastSelection = useSelector((state) => state.scratchGui.classroom.teacherLastSelection);
     const kickRequestCount = useSelector((state) => (state.scratchGui.classroom.teacherKickRequests || []).length);
     const hasUnsavedWork = useSelector((state) => !!state.scratchGui.classroom.teacherHasUnsavedWork);
+    // Escape hid class management (#3220): offer the way back to the same screen.
+    const canResume = useSelector(
+        (state) => !!state.scratchGui.classroom.teacherModalOpened && !state.scratchGui.classroom.teacherModalVisible,
+    );
     const [open, setOpen] = useState(false);
 
     useEffect(() => {
@@ -90,6 +95,11 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
     const handleSelect = useCallback(
         (id) => {
             setOpen(false);
+            if (id === 'resume') {
+                // The hidden screen as it was: no jump (ClassroomTeacherModal puts the focus back).
+                dispatch(openTeacherModal());
+                return;
+            }
             if (id === 'kick-requests') {
                 // Pending kick requests open as a list at the bottom (#1200),
                 // without opening the class management modal.
@@ -130,6 +140,7 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
                 lastClassroomId: lastSelection && lastSelection.classroomId,
                 unreadCount,
                 kickRequestCount,
+                canResume,
             })}
             menuClassName={menuClassName}
             open={open}

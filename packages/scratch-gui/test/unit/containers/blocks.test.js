@@ -63,3 +63,26 @@ describe('Blocks container onWorkspaceUpdate', () => {
         expect(instance.ScratchBlocks.Events.enable).toHaveBeenCalled();
     });
 });
+
+// === Smalruby: Start of studuino mode palette ===
+describe('Blocks container getDynamicCategoryAllowedIds (#2801)', () => {
+    const {DNCL_ALLOWED_BLOCKS} = jest.requireActual('../../../src/lib/dncl/dncl-block-filter');
+    const {STUDUINO_ALLOWED_BLOCKS} = jest.requireActual('../../../src/lib/studuino-mode');
+    const allowedIds = props => Blocks.prototype.getDynamicCategoryAllowedIds.call({
+        props,
+        getTutorialAllowedBlockIds: Blocks.prototype.getTutorialAllowedBlockIds
+    });
+
+    test('the Studuino mode has priority over the Japanese mode', () => {
+        expect(allowedIds({studuinoMode: true, dnclMode: true})).toEqual(STUDUINO_ALLOWED_BLOCKS);
+    });
+
+    test('the Japanese mode narrows the flyouts when the Studuino mode is off', () => {
+        expect(allowedIds({studuinoMode: false, dnclMode: true})).toBe(DNCL_ALLOWED_BLOCKS);
+    });
+
+    test('no narrowing without a mode or a lesson', () => {
+        expect(allowedIds({studuinoMode: false, dnclMode: false})).toBeNull();
+    });
+});
+// === Smalruby: End of studuino mode palette ===

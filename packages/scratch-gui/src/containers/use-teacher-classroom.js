@@ -177,6 +177,14 @@ const useTeacherClassroom = ({
         handleTeacher401: auth.handleTeacher401,
     });
 
+    // Hiding class management closes the panel (cancelled, #3220): Escape,
+    // 「← エディタに戻る」and opening a work all hide it. The panel's state lives
+    // here, not in the screen, so it would still be open when shown again (#3231).
+    const { handleCloseNotifications } = notifications;
+    useEffect(() => {
+        if (!visible) handleCloseNotifications();
+    }, [visible, handleCloseNotifications]);
+
     // --- Composed handlers ---
 
     const handleTeacherLogout = useCallback(() => {
@@ -380,6 +388,8 @@ const useTeacherClassroom = ({
             unreadCount: notifications.unreadCount,
             isOpen: notifications.isOpen,
             handleToggleNotifications: notifications.handleToggleNotifications,
+            // Hiding class management closes the panel (#3220, #3231).
+            handleCloseNotifications: notifications.handleCloseNotifications,
             handleMarkAllRead: notifications.handleMarkAllRead,
             handleOpenLink: handleOpenNotificationLink,
             handleShowAll: handleShowAllNotifications,

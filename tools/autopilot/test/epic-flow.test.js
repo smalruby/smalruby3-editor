@@ -408,6 +408,9 @@ test('fixResetRound / fixResetPlan / roundSinceReset: 人間の解除で直し�
     assert.equal(ef.fixResetRound([...four, reset]), 4);
     assert.deepEqual(ef.fixResetPlan([...four, reset]), { action: 'skip' });
     assert.deepEqual(ef.fixResetPlan([...four, reset, findings(5)]), { action: 'post', round: 5 });
+    // 目印は autopilot の Bot が書いたものだけ（人間・ほかの書き手が写した印・書き手の無い形は数えない・#2900）
+    const copied = { body: ef.renderFixResetComment(4), user: { login: 'takaokouji', type: 'User' } };
+    assert.equal(ef.fixResetRound([...four, copied, { body: ef.renderFixResetComment(4) }]), 0);
     // 印の round が 1 回目。直せる回数は最初と同じ 3 回（round 4 相当で止める）
     assert.equal(ef.roundSinceReset(4, 4), 1);
     assert.equal(ef.roundSinceReset(5, 4), 2);
@@ -441,7 +444,7 @@ test('applyEpicHumanReleases: 解除で数え直しの印を書き、二度は�
     const deps = {
         token: 'b', readToken: 'r',
         listIssueComments: async (repo, n) => comments[n] || [],
-        postIssueComment: async (repo, n, body) => { posted.push(n); (comments[n] = comments[n] || []).push({ body }); },
+        postIssueComment: async (repo, n, body) => { posted.push(n); (comments[n] = comments[n] || []).push({ body, user: BOT }); },
     };
     await em.applyEpicHumanReleases(items, contexts, cfg, quiet, deps);
     assert.deepEqual(posted, [21]);
@@ -473,7 +476,7 @@ test('applyEpicAutoMerge: 人間の解除のあとは、直しの回数が尽き
         getPrMergeFacts: async (repo, pr) => byPr[pr],
         mergePr: async () => { throw new Error('マージしてはいけない'); },
         listIssueComments: async (repo, n) => comments[n] || [],
-        postIssueComment: async (repo, n, body) => comments[n].push({ body }),
+        postIssueComment: async (repo, n, body) => comments[n].push({ body, user: BOT }),
         listPrReviews: async () => [{ id: 1, state: 'CHANGES_REQUESTED', user: { login: 'h', type: 'User' } }],
         resolvePermissions: async () => ({ h: 'write' }),
         applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
@@ -512,4 +515,122 @@ test('applyEpicAutoMerge: CI が落ちたまま直しが上限 → CI の check 
     assert.equal(posted.length, 1);
     assert.match(posted[0].body, /CI が落ちたままです（`integration-test-gui \(2\)`）。レビューの指摘は残っていません/);
     assert.doesNotMatch(posted[0].body, /Must が 1 件/);
+});
+
+// #2725: 🙋 を Issue と PR の両方から外した解除は、Review + 🙋 なし（自動マージ待ち）と見分けがつかない。
+// 直しの回数が尽きたときだけ timeline の「🙋 を外した」を読み、人間が外していれば数え直す
+const at = (s) => `2026-12-01T${s}:00Z`;
+const findingsAt = (round, time) => ({ body: renderReviewFindingsComment({ round, findings: [] }), user: BOT, createdAt: at(time) });
+
+test('normalizeHitlUnlabels: 🙋 を外した人と時刻を取り出す（書きこみの権限がある人だけ人間）', () => {
+    const { normalizeHitlUnlabels, HITL_LABEL } = require('../src/phases');
+    const node = { timelineItems: { nodes: [
+        { __typename: 'UnlabeledEvent', createdAt: at('10:00'), label: { name: HITL_LABEL }, actor: { __typename: 'User', login: 'h' } },
+        { __typename: 'UnlabeledEvent', createdAt: at('10:05'), label: { name: HITL_LABEL }, actor: { __typename: 'Bot', login: 'smalruby3-editor-bot' } },
+        { __typename: 'UnlabeledEvent', createdAt: at('10:06'), label: { name: '🤖 autopilot' }, actor: { __typename: 'User', login: 'h' } },
+        { __typename: 'UnlabeledEvent', createdAt: at('10:07'), label: { name: HITL_LABEL }, actor: { __typename: 'User', login: 'outsider' } },
+        null,
+    ] } };
+    assert.deepEqual(normalizeHitlUnlabels(node, { h: 'write' }).map((e) => [e.at, e.human]), [
+        [Date.parse(at('10:00')), true], [Date.parse(at('10:05')), false], [Date.parse(at('10:07')), false],
+    ]);
+    assert.deepEqual(normalizeHitlUnlabels(null), []);
+});
+
+test('fixResetRoundFromUnlabels: 最後の数え直しの印より後に人間が外していれば、そのときの round', () => {
+    const comments = [findingsAt(1, '09:00'), findingsAt(2, '10:00'), findingsAt(3, '11:00'), findingsAt(4, '12:00')];
+    const human = (time) => ({ at: Date.parse(at(time)), human: true });
+    // round 4 のあとに外した → round 4 で数え直す
+    assert.equal(ef.fixResetRoundFromUnlabels(comments, [human('12:30')]), 4);
+    // round 2 のあとに外した → round 2 で数え直す（そのあとの直しは数える）
+    assert.equal(ef.fixResetRoundFromUnlabels(comments, [human('10:30')]), 2);
+    // 人間ではない（Bot が外した）・外していない・review の前に外した
+    assert.equal(ef.fixResetRoundFromUnlabels(comments, [{ at: Date.parse(at('12:30')), human: false }]), 0);
+    assert.equal(ef.fixResetRoundFromUnlabels(comments, []), 0);
+    assert.equal(ef.fixResetRoundFromUnlabels(comments, [human('08:00')]), 0);
+    // 数え直しの印より前に外したものは使い済み
+    const reset = { body: ef.renderFixResetComment(4), user: BOT, createdAt: at('12:40') };
+    assert.equal(ef.fixResetRoundFromUnlabels([...comments, reset], [human('12:30')]), 0);
+    // 印のあとにもう一度外した（round は印と同じ）→ 印を書いても数え直しにならないので 0
+    assert.equal(ef.fixResetRoundFromUnlabels([...comments, reset], [human('12:50')]), 0);
+    // 印のあとに review が進み、また外した → 新しい round
+    assert.equal(ef.fixResetRoundFromUnlabels([...comments, reset, findingsAt(5, '13:00')], [human('13:30')]), 5);
+    // Bot でない書き手が写した印は、印の時刻にも使わない（#2900）
+    const copiedReset = { body: ef.renderFixResetComment(4), user: { login: 'takaokouji', type: 'User' }, createdAt: at('12:40') };
+    assert.equal(ef.fixResetRoundFromUnlabels([...comments, copiedReset], [human('12:30')]), 4);
+    // 時刻の無いコメント（古い形）は印の時刻に使わない・round にも数えない
+    assert.equal(ef.fixResetRoundFromUnlabels([{ body: ef.renderFixResetComment(1), user: BOT }, ...comments], [human('12:30')]), 4);
+});
+
+test('applyEpicAutoMerge: 🙋 を両方の面から外した解除も、直しの回数が尽きていれば timeline を読んで数え直す (#2725)', async () => {
+    const four = [findingsAt(1, '09:00'), findingsAt(2, '10:00'), findingsAt(3, '11:00'), findingsAt(4, '12:00')];
+    const items = [
+        { issue: 1, itemId: 'I1', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+        { issue: 2, itemId: 'I2', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+        { issue: 3, itemId: 'I3', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] },
+    ];
+    const contexts = ef.markAutoMergeContexts({
+        1: { pr: 41, prBase: 'topic/x', hitlSignals: { issueLabel: false, prLabel: false } },
+        2: { pr: 42, prBase: 'topic/x', hitlSignals: { issueLabel: false, prLabel: false } },
+        3: { pr: 43, prBase: 'topic/x', hitlSignals: { issueLabel: false, prLabel: false } },
+    });
+    const failing = facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }] });
+    const comments = { 41: [...four], 42: [...four], 43: [findingsAt(1, '09:00')] };
+    const unlabels = {
+        1: { issue: [{ at: Date.parse(at('12:30')), human: true }], pr: [{ at: Date.parse(at('12:31')), human: true }] },
+        2: { issue: [{ at: Date.parse(at('12:30')), human: false }], pr: [] },
+    };
+    const asked = [];
+    const posted = [];
+    const intentsBy = {};
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async () => failing,
+        mergePr: async () => { throw new Error('マージしない'); },
+        listIssueComments: async (repo, n) => comments[n] || [],
+        postIssueComment: async (repo, n, body) => { posted.push({ n, body }); (comments[n] = comments[n] || []).push({ body, user: BOT }); },
+        getHitlUnlabels: async (repo, t) => { asked.push(t.issue); return unlabels[t.issue] || { issue: [], pr: [] }; },
+        listPrReviews: async () => [],
+        resolvePermissions: async () => ({}),
+        applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
+        syncFaces: async () => {},
+        getParentIssueNumber: async () => null,
+    };
+    await em.applyEpicHumanReleases(items, contexts, cfg, quiet, deps);
+    assert.deepEqual(posted, [], '両方の面を外した形は、ふだんの解除の検出では印を書かない');
+    const done = await em.applyEpicAutoMerge(items, contexts, cfg, { running: new Map() }, quiet, deps);
+    // 直しの回数が尽きていないもの（#3）は timeline を読まない（API の予算）
+    assert.deepEqual(asked, [1, 2]);
+    assert.deepEqual(done.map((d) => d.action), ['fix', 'escalate', 'fix']);
+    assert.deepEqual(intentsBy.I1, { Status: 'In Progress', 'AI Status': 'Addressing Comments' });
+    assert.deepEqual(intentsBy.I2, { Status: 'Blocked', 'AI Status': null });
+    assert.equal(posted.filter((p) => p.n === 41).length, 1);
+    assert.equal(ef.fixResetRound(comments[41]), 4);
+    assert.equal(posted.filter((p) => p.n === 42 && p.body.includes(ef.FIX_RESET_MARKER)).length, 0);
+});
+
+test('applyEpicAutoMerge: timeline が読めなければ従来どおり止める (#2725)', async () => {
+    const four = [findingsAt(1, '09:00'), findingsAt(2, '10:00'), findingsAt(3, '11:00'), findingsAt(4, '12:00')];
+    const items = [{ issue: 1, itemId: 'I1', status: 'Review', hitlLabel: false, kind: 'Issue', labels: [] }];
+    const contexts = ef.markAutoMergeContexts({ 1: { pr: 41, prBase: 'topic/x' } });
+    const failing = facts({ statusCheckRollup: [{ __typename: 'CheckRun', name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' }] });
+    const intentsBy = {};
+    const lines = [];
+    const deps = {
+        token: 'b', readToken: 'r',
+        getPrMergeFacts: async () => failing,
+        mergePr: async () => { throw new Error('マージしない'); },
+        listIssueComments: async () => [...four],
+        postIssueComment: async () => {},
+        getHitlUnlabels: async () => { throw new Error('boom'); },
+        listPrReviews: async () => [],
+        resolvePermissions: async () => ({}),
+        applyIntents: async (ctx, itemId, intents) => { intentsBy[itemId] = fields(intents); return []; },
+        syncFaces: async () => {},
+        getParentIssueNumber: async () => null,
+    };
+    const done = await em.applyEpicAutoMerge(items, contexts, cfg, { running: new Map() }, (l) => lines.push(l), deps);
+    assert.deepEqual(done.map((d) => d.action), ['escalate']);
+    assert.deepEqual(intentsBy.I1, { Status: 'Blocked', 'AI Status': null });
+    assert.ok(lines.some((l) => /🙋 を外した記録の読み取りに失敗/.test(l)));
 });

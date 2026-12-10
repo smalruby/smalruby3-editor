@@ -42,9 +42,16 @@ const LATER = '2026-11-11T00:00:00.000Z';
 
 const course = findCourse('kyou-kara-programmer');
 const [lesson1, lesson2, lesson3] = course.lessons;
-// コースの中の通し番号（1〜11）でチャレンジ id を引く（Issue の仕様の番号）
-const ALL_CHALLENGES = course.lessons.flatMap((lesson) => lesson.challenges);
-const challengeId = (n) => ALL_CHALLENGES[n - 1].id;
+// コースの中の通し番号（1〜11）でチャレンジ id を引く（Issue の仕様の番号）。あとから足した「おいかけよう」（レッスン 2 の
+// 1 個め）と「つかまえよう」（レッスン 3 の 3 個め）は通し番号を持たないので、id（CHASE / CATCH）で書く（#2805）
+const CHASE = 'blocks-l2-chase';
+const CATCH = 'blocks-l3-catch';
+const NUMBERED_CHALLENGES = course.lessons
+    .flatMap((lesson) => lesson.challenges)
+    .filter((c) => c.id !== CHASE && c.id !== CATCH);
+const challengeId = (n) => (typeof n === 'string' ? n : NUMBERED_CHALLENGES[n - 1].id);
+// コースの全部のチャレンジ（レッスンの中の並び）
+const EVERY = [1, 2, 3, 4, CHASE, 5, 6, 7, 8, 9, CATCH, 10, 11];
 
 const completeAll = (numbers) =>
     numbers.reduce((progress, n) => markChallengeCompleted(progress, challengeId(n), NOW), emptyProgress());
@@ -112,6 +119,32 @@ describe('lesson progress', () => {
             expect(mergeProgress(mine, other)).toBe(mine);
             expect(mergeProgress(mine, emptyProgress())).toBe(mine);
         });
+
+        // 別のタブで記録を消したあと、こちらの写しに残った古い記録を戻さない（#2980）
+        test('drops records in the copy that are older than when the other side cleared them', () => {
+            let mine = markChallengeCompleted(emptyProgress(), 'blocks-l1-quiz', NOW);
+            mine = markChallengeCompleted(mine, 'blocks-l1-count', '2026-11-12T00:00:00.000Z');
+            const cleared = { ...emptyProgress(), clearedAt: LATER };
+            const merged = mergeProgress(mine, cleared);
+            expect(Object.keys(merged.challenges)).toEqual(['blocks-l1-count']);
+            expect(merged.clearedAt).toBe(LATER);
+            // 消したあとに別のタブが足した記録は残す
+            const other = markChallengeCompleted(cleared, 'blocks-l1-broadcast', '2026-11-13T00:00:00.000Z');
+            expect(Object.keys(mergeProgress(mine, other).challenges).sort()).toEqual([
+                'blocks-l1-broadcast',
+                'blocks-l1-count',
+            ]);
+        });
+
+        test('keeps the copy when it already knows the same or a newer clear', () => {
+            const mine = { ...markChallengeCompleted(emptyProgress(), 'blocks-l1-quiz', LATER), clearedAt: NOW };
+            expect(mergeProgress(mine, { ...emptyProgress(), clearedAt: NOW })).toBe(mine);
+            // 相手が古い（消す前の）記録でも、こちらの消した日時は残す
+            const old = markChallengeCompleted(emptyProgress(), 'blocks-l1-count', '2026-11-01T00:00:00.000Z');
+            const merged = mergeProgress(mine, old);
+            expect(merged.clearedAt).toBe(NOW);
+            expect(Object.keys(merged.challenges)).toEqual(['blocks-l1-quiz']);
+        });
     });
 
     describe('lessonProgress', () => {
@@ -121,17 +154,23 @@ describe('lesson progress', () => {
                 total: 4,
                 checkCount: 4,
                 allCompleted: false,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
             });
             expect(lessonProgress(lesson1, completeAll([1, 3, 5]))).toEqual({
                 completedCount: 2,
                 total: 4,
                 checkCount: 4,
                 allCompleted: false,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
             });
         });
 
         test('is all completed when every challenge of the lesson is done', () => {
-            expect(lessonProgress(lesson2, completeAll([5, 6, 7])).allCompleted).toBe(true);
+            expect(lessonProgress(lesson2, completeAll([CHASE, 5, 6, 7])).allCompleted).toBe(true);
             expect(lessonProgress(lesson3, completeAll([5, 6, 7])).allCompleted).toBe(false);
         });
 
@@ -157,6 +196,9 @@ describe('lesson progress', () => {
                 total: 3,
                 checkCount: 1,
                 allCompleted: true,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
             });
             // 書いていなければ全部
             expect(defineLesson({ id: 'all', challenges: [{ id: 'x' }, { id: 'y' }] }).checkCount).toBe(2);
@@ -179,27 +221,28 @@ describe('lesson progress', () => {
     describe('courseProgress', () => {
         test('gives the course total and each lesson with its challenges', () => {
             const status = courseProgress(course, completeAll([1, 2, 3, 4, 8]));
-            expect(status).toEqual(expect.objectContaining({ completedCount: 5, total: 11, allCompleted: false }));
+            expect(status).toEqual(expect.objectContaining({ completedCount: 5, total: 13, allCompleted: false }));
             expect(
                 status.lessons.map((l) => [l.lesson.id, l.number, l.completedCount, l.total, l.allCompleted]),
             ).toEqual([
                 // レッスン 0 は最初に出すが、コースの数（completedCount / total）には入れない（#2134）
                 ['blocks-l0', 0, 0, 8, false],
                 ['blocks-l1', 1, 4, 4, true],
-                ['blocks-l2', 2, 0, 3, false],
-                ['blocks-l3', 3, 1, 4, false],
+                ['blocks-l2', 2, 0, 4, false],
+                ['blocks-l3', 3, 1, 5, false],
             ]);
             expect(status.lessons[3].challenges.map((c) => [c.challenge.id, c.completed])).toEqual([
                 ['blocks-l1-count', true],
                 ['blocks-l1-broadcast', false],
+                ['blocks-l3-catch', false],
                 ['blocks-l1-speak', false],
                 ['blocks-l1-message-list', false],
             ]);
         });
 
         test('the course is all completed only when every challenge of the course is done', () => {
-            expect(courseProgress(course, completeAll([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).allCompleted).toBe(false);
-            expect(courseProgress(course, completeAll([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).allCompleted).toBe(true);
+            expect(courseProgress(course, completeAll(EVERY.slice(0, -1))).allCompleted).toBe(false);
+            expect(courseProgress(course, completeAll(EVERY)).allCompleted).toBe(true);
         });
 
         // コースの数（バー）は、レッスンごとに checkCount までを数え、✓ はレッスンが全部 ✓ のとき（#1645）
@@ -243,6 +286,9 @@ describe('lesson progress', () => {
                 completedCount: 0,
                 total: 0,
                 allCompleted: false,
+                advancedCompletedCount: 0,
+                advancedTotal: 0,
+                allAdvancedCompleted: false,
                 lessons: [],
             });
         });
@@ -262,8 +308,8 @@ describe('lesson progress', () => {
             expect(courseProgress(course, progress).lessons.map((l) => [l.completedCount, l.total])).toEqual([
                 [0, 8],
                 [4, 4],
-                [1, 3],
-                [2, 4],
+                [1, 4],
+                [2, 5],
             ]);
             expect(completedAction(challengeId(4), progress)).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
         });
@@ -322,6 +368,14 @@ describe('lesson progress', () => {
             saveProgress(progress, storage);
             expect(JSON.parse(storage.data[LESSON_PROGRESS_STORAGE_KEY]).version).toBe(1);
             expect(loadProgress(storage)).toEqual(progress);
+        });
+
+        test('keeps when the records were cleared', () => {
+            const storage = makeStorage();
+            saveProgress({ ...emptyProgress(), clearedAt: NOW }, storage);
+            expect(loadProgress(storage)).toEqual({ ...emptyProgress(), clearedAt: NOW });
+            storage.data[LESSON_PROGRESS_STORAGE_KEY] = '{"challenges":{},"clearedAt":3}';
+            expect(loadProgress(storage)).toEqual(emptyProgress());
         });
 
         test('loads empty progress when nothing is stored', () => {
@@ -388,23 +442,21 @@ describe('completedAction', () => {
         expect(completedAction(challengeId(4), done(1, 2, 3, 4))).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
         // Not only on the last challenge in the order
         expect(completedAction(challengeId(2), done(1, 2, 3, 4))).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
-        expect(completedAction(challengeId(7), done(5, 6, 7))).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
+        expect(completedAction(challengeId(7), done(CHASE, 5, 6, 7))).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
     });
 
     test('is "library" when every challenge of the last lesson is done', () => {
-        expect(completedAction(challengeId(11), done(8, 9, 10, 11))).toBe(COMPLETED_ACTIONS.LIBRARY);
-        expect(completedAction(challengeId(9), done(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11))).toBe(
-            COMPLETED_ACTIONS.LIBRARY,
-        );
+        expect(completedAction(challengeId(11), done(8, 9, CATCH, 10, 11))).toBe(COMPLETED_ACTIONS.LIBRARY);
+        expect(completedAction(challengeId(9), done(...EVERY))).toBe(COMPLETED_ACTIONS.LIBRARY);
     });
 
     test('skips a next lesson that is already all done', () => {
         // Lesson 2 is all done already: "other lessons" goes on to lesson 3
-        expect(completedAction(challengeId(4), done(1, 2, 3, 4, 5, 6, 7))).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
-        // Lessons 2 and 3 are all done already: nothing is left after lesson 1
-        expect(completedAction(challengeId(1), done(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11))).toBe(
-            COMPLETED_ACTIONS.LIBRARY,
+        expect(completedAction(challengeId(4), done(1, 2, 3, 4, CHASE, 5, 6, 7))).toBe(
+            COMPLETED_ACTIONS.OTHER_LESSONS,
         );
+        // Lessons 2 and 3 are all done already: nothing is left after lesson 1
+        expect(completedAction(challengeId(1), done(...EVERY))).toBe(COMPLETED_ACTIONS.LIBRARY);
     });
 
     test('is "otherLessons" with a test course too', () => {
@@ -431,7 +483,7 @@ describe('lessonsLibraryFocus', () => {
     });
 
     test('skips challenges that are already done', () => {
-        expect(lessonsLibraryFocus(challengeId(8), done(8, 9)).nextChallengeId).toBe(challengeId(10));
+        expect(lessonsLibraryFocus(challengeId(8), done(8, 9, CATCH)).nextChallengeId).toBe(challengeId(10));
     });
 
     test('wraps around to the first challenges not done yet in the lesson', () => {
@@ -439,34 +491,34 @@ describe('lessonsLibraryFocus', () => {
     });
 
     test('when lesson 1 is all done, moves to the first challenge not done of lesson 2', () => {
-        expect(lessonsLibraryFocus(challengeId(4), done(1, 2, 3, 4, 5))).toEqual({
+        expect(lessonsLibraryFocus(challengeId(4), done(1, 2, 3, 4, CHASE))).toEqual({
             language: 'blocks',
             courseId: 'kyou-kara-programmer',
             lessonId: 'blocks-l2',
-            nextChallengeId: challengeId(6),
+            nextChallengeId: challengeId(5),
         });
     });
 
     test('when lesson 2 is all done, moves to lesson 3', () => {
-        expect(lessonsLibraryFocus(challengeId(7), done(5, 6, 7))).toEqual(
+        expect(lessonsLibraryFocus(challengeId(7), done(CHASE, 5, 6, 7))).toEqual(
             expect.objectContaining({ lessonId: 'blocks-l3', nextChallengeId: challengeId(8) }),
         );
     });
 
     test('skips a next lesson that is already all done', () => {
-        expect(lessonsLibraryFocus(challengeId(4), done(1, 2, 3, 4, 5, 6, 7, 9))).toEqual(
+        expect(lessonsLibraryFocus(challengeId(4), done(1, 2, 3, 4, CHASE, 5, 6, 7, 9))).toEqual(
             expect.objectContaining({ lessonId: 'blocks-l3', nextChallengeId: challengeId(8) }),
         );
     });
 
     test('when the whole course is done, stays in the lesson without a mark', () => {
-        const focus = lessonsLibraryFocus(challengeId(2), done(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11));
+        const focus = lessonsLibraryFocus(challengeId(2), done(...EVERY));
         expect(focus.lessonId).toBe('blocks-l1');
         expect(focus.nextChallengeId).toBeNull();
     });
 
     test('on the last lesson all done, stays there without a mark', () => {
-        const focus = lessonsLibraryFocus(challengeId(11), done(8, 9, 10, 11));
+        const focus = lessonsLibraryFocus(challengeId(11), done(8, 9, CATCH, 10, 11));
         expect(focus.lessonId).toBe('blocks-l3');
         expect(focus.nextChallengeId).toBeNull();
     });
@@ -535,7 +587,7 @@ describe('startLessonsFocus (welcome 「レッスンを始める」 #1888)', () 
         expect(completedAction(lesson0.challenges[7].id, progress)).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
         // コースの数（11）には入らない
         expect(courseProgress(course, progress)).toEqual(
-            expect.objectContaining({ completedCount: 0, total: 11, allCompleted: false }),
+            expect.objectContaining({ completedCount: 0, total: 13, allCompleted: false }),
         );
     });
 
@@ -560,13 +612,13 @@ describe('startLessonsFocus (welcome 「レッスンを始める」 #1888)', () 
 
     test('moves to the next lesson when the lesson of the latest one is all done', () => {
         expect(startLessonsFocus(doneInOrder(1, 2, 3, 4))).toEqual(
-            expect.objectContaining({ lessonId: 'blocks-l2', nextChallengeId: challengeId(5) }),
+            expect.objectContaining({ lessonId: 'blocks-l2', nextChallengeId: CHASE }),
         );
     });
 
     test('when the later lessons are done but an earlier one is not, still marks a challenge not done', () => {
         // まだできていない、いちばん前のチャレンジ（レッスン 0 が先頭）
-        expect(startLessonsFocus(doneInOrder(8, 9, 10, 11))).toEqual(
+        expect(startLessonsFocus(doneInOrder(8, 9, CATCH, 10, 11))).toEqual(
             expect.objectContaining({ lessonId: 'blocks-l0', nextChallengeId: 'blocks-l0-where' }),
         );
     });
@@ -574,7 +626,7 @@ describe('startLessonsFocus (welcome 「レッスンを始める」 #1888)', () 
     test('when the latest one is the last of another lesson, wraps around in that lesson', () => {
         // レッスン 1 は途中（1 だけ）。いちばん最近できたのはレッスン 2 の最後（7）
         expect(startLessonsFocus(doneInOrder(1, 7))).toEqual(
-            expect.objectContaining({ lessonId: 'blocks-l2', nextChallengeId: challengeId(5) }),
+            expect.objectContaining({ lessonId: 'blocks-l2', nextChallengeId: CHASE }),
         );
     });
 
@@ -598,7 +650,7 @@ describe('startLessonsFocus (welcome 「レッスンを始める」 #1888)', () 
 
     test('when the first course is done, opens like the menu (null) and does not lead to the other courses', () => {
         // 授業で使う中 2 のコース（チャットをつくろう）へは自動で案内しない（#1641）
-        expect(startLessonsFocus(completeAll([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]))).toBeNull();
+        expect(startLessonsFocus(completeAll(EVERY))).toBeNull();
     });
 
     test('when everything is done, opens like the menu (null)', () => {
@@ -697,5 +749,138 @@ describe('lessonSkipOffer (「どこでしょう？」を 1 回もまちがえ�
                 courses,
             ),
         ).toBeNull();
+    });
+});
+
+// 必須と発展（#2793）: 新しいコースは 1 コース 5 チャレンジで、3 つが必須・2 つが発展（`advanced: true`）。
+// レッスン・コースの ✓（「できた！」）は必須だけで決め、発展は別に数える。印の無いいまのコースは全部が必須
+describe('required and advanced challenges (#2793)', () => {
+    const FIVE = [
+        { id: 'r1' },
+        { id: 'r2' },
+        { id: 'r3' },
+        { id: 'a1', advanced: true },
+        { id: 'a2', advanced: true },
+    ];
+    const elementaryCourses = () => [
+        defineCourse({
+            id: 'e',
+            language: 'blocks',
+            lessons: [
+                defineLesson({ id: 'e1', challenges: FIVE }),
+                defineLesson({ id: 'e2', challenges: [{ id: 'n1' }, { id: 'n2', advanced: true }] }),
+            ],
+        }),
+    ];
+    const done = (...ids) => {
+        const progress = emptyProgress();
+        ids.forEach((id) => {
+            progress.challenges[id] = { completedAt: NOW, courseId: 'e', lessonId: 'x' };
+        });
+        return progress;
+    };
+    const [e1] = elementaryCourses()[0].lessons;
+
+    test('a challenge is required unless it is marked advanced', () => {
+        expect(e1.challenges.map((c) => c.advanced)).toEqual([false, false, false, true, true]);
+        expect(lesson1.challenges.every((c) => c.advanced === false)).toBe(true);
+    });
+
+    test('checkCount is the number of required challenges', () => {
+        expect(e1.checkCount).toBe(3);
+        // 書いた checkCount も必須の数を超えない
+        expect(defineLesson({ id: 'x', checkCount: 5, challenges: FIVE }).checkCount).toBe(3);
+    });
+
+    // 発展のあるコースは、必須と発展に分けた新しいコース（EPIC #2773）だけ
+    const COURSES_WITH_ADVANCED = [
+        'seitakakkei-wo-kakou',
+        'rizumu-wo-tsukurou',
+        'chihou-quiz-wo-tsukurou',
+        'manpokei-wo-tsukurou',
+        'catch-game-wo-tsukurou',
+    ];
+
+    test('only the new courses have advanced challenges (the others stay all required)', () => {
+        COURSES.forEach((c) =>
+            [...c.warmupLessons, ...c.lessons].forEach((lesson) => {
+                const status = lessonProgress(lesson, emptyProgress());
+                expect(status.advancedTotal).toBe(lesson.challenges.filter((ch) => ch.advanced).length);
+                if (!COURSES_WITH_ADVANCED.includes(c.id)) expect(status.advancedTotal).toBe(0);
+            }),
+        );
+        const [region] = findCourse('chihou-quiz-wo-tsukurou').lessons;
+        expect(lessonProgress(region, emptyProgress()).advancedTotal).toBeGreaterThan(0);
+        const [polygon] = findCourse('seitakakkei-wo-kakou').lessons;
+        expect(lessonProgress(polygon, emptyProgress()).advancedTotal).toBeGreaterThan(0);
+        const [catchGame] = findCourse('catch-game-wo-tsukurou').lessons;
+        expect(lessonProgress(catchGame, emptyProgress()).advancedTotal).toBeGreaterThan(0);
+        expect(lessonProgress(lesson1, emptyProgress())).toEqual(
+            expect.objectContaining({ advancedCompletedCount: 0, advancedTotal: 0, allAdvancedCompleted: false }),
+        );
+    });
+
+    test('the lesson is all completed when only the required ones are done', () => {
+        expect(lessonProgress(e1, done('r1', 'r2', 'a1', 'a2')).allCompleted).toBe(false);
+        expect(lessonProgress(e1, done('r1', 'r2', 'r3'))).toEqual({
+            completedCount: 3,
+            total: 5,
+            checkCount: 3,
+            allCompleted: true,
+            advancedCompletedCount: 0,
+            advancedTotal: 2,
+            allAdvancedCompleted: false,
+        });
+    });
+
+    test('counts the advanced ones apart, and knows when they are all done too', () => {
+        const status = lessonProgress(e1, done('r1', 'r2', 'r3', 'a1', 'a2'));
+        expect(status).toEqual(
+            expect.objectContaining({
+                completedCount: 3,
+                allCompleted: true,
+                advancedCompletedCount: 2,
+                allAdvancedCompleted: true,
+            }),
+        );
+        // 発展だけできても、必須が残っていれば「発展もできた」にしない
+        expect(lessonProgress(e1, done('r1', 'a1', 'a2')).allAdvancedCompleted).toBe(false);
+    });
+
+    test('the course counts only the required ones in the bar and the check', () => {
+        const [course0] = elementaryCourses();
+        expect(courseProgress(course0, done('r1', 'r2', 'a1'))).toEqual(
+            expect.objectContaining({ completedCount: 2, total: 4, allCompleted: false }),
+        );
+        const required = courseProgress(course0, done('r1', 'r2', 'r3', 'n1'));
+        expect(required).toEqual(
+            expect.objectContaining({
+                completedCount: 4,
+                total: 4,
+                allCompleted: true,
+                advancedCompletedCount: 0,
+                advancedTotal: 3,
+                allAdvancedCompleted: false,
+            }),
+        );
+        const all = courseProgress(course0, done('r1', 'r2', 'r3', 'a1', 'a2', 'n1', 'n2'));
+        expect(all).toEqual(expect.objectContaining({ allCompleted: true, allAdvancedCompleted: true }));
+    });
+
+    test('「できた！」 moves on once the required ones are done, even with advanced ones left', () => {
+        const courses = elementaryCourses();
+        expect(completedAction('r2', done('r1', 'r2'), courses)).toBe(COMPLETED_ACTIONS.NEXT);
+        expect(completedAction('r3', done('r1', 'r2', 'r3'), courses)).toBe(COMPLETED_ACTIONS.OTHER_LESSONS);
+        expect(completedAction('n1', done('r1', 'r2', 'r3', 'n1'), courses)).toBe(COMPLETED_ACTIONS.LIBRARY);
+    });
+
+    test('「次のチャレンジ」 marks a required one before an advanced one', () => {
+        const courses = elementaryCourses();
+        // r2 が残っている: 並びで次の a1（発展）より先に、残っている必須（先頭にもどって r2）
+        expect(lessonsLibraryFocus('r3', done('r1', 'r3'), courses).nextChallengeId).toBe('r2');
+        // 必須が全部できて後ろのレッスンも全部できた: 残っている発展に印
+        expect(lessonsLibraryFocus('n1', done('r1', 'r2', 'r3', 'n1'), courses)).toEqual(
+            expect.objectContaining({ lessonId: 'e2', nextChallengeId: 'n2' }),
+        );
     });
 });

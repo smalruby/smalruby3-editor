@@ -50,4 +50,17 @@ describe('measureToastPlacement', () => {
             window.innerWidth = width;
         }
     });
+
+    test('measures the practice board panel of the Studuino mode (#2801)', () => {
+        document.body.innerHTML = '<div data-testid="studuino-mode-practice-board"></div>';
+        const panel = document.querySelector(AVOID_SELECTOR);
+        panel.getBoundingClientRect = () => ({ left: 600, right: 804, top: 100, bottom: 400 });
+        const width = window.innerWidth;
+        window.innerWidth = 1300;
+        try {
+            expect(measureToastPlacement()).toEqual(toastPlacement(1300, 600));
+        } finally {
+            window.innerWidth = width;
+        }
+    });
 });

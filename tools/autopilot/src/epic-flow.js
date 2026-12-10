@@ -17,6 +17,7 @@
 
 const {
     applyResult, hitlDesireFromResult, isTrackerItem, isCheckpointResult, isGateReleased, nextReviewFindingsRound,
+    isAutopilotMarkerComment,
 } = require('./phases');
 
 /** EPIC の流れの base の接頭辞。topic へのマージは daemon、develop へは人間 */
@@ -568,13 +569,16 @@ function selectHumanReleases(items, contexts = {}) {
 
 /**
  * PR の会話コメントから、いちばん新しい数え直しの印の round を読む（純粋関数）。無ければ 0。
- * @param {Array<{body?: string}>} comments
+ * 印は autopilot の Bot が書いたものだけを数える（{@link isAutopilotMarkerComment}）。
+ * @param {Array<{body?: string, user?: object}>} comments
  * @returns {number}
  */
 function fixResetRound(comments) {
     let max = 0;
     for (const c of comments || []) {
-        const m = FIX_RESET_ROUND_RE.exec((c && c.body) || '');
+        // 目印は autopilot の Bot が書いたものだけを信じる（#2900）
+        if (!isAutopilotMarkerComment(c)) continue;
+        const m = FIX_RESET_ROUND_RE.exec(c.body || '');
         if (m && Number(m[1]) > max) max = Number(m[1]);
     }
     return max;
@@ -601,6 +605,32 @@ function fixResetPlan(comments) {
     const round = nextReviewFindingsRound(comments) - 1;
     if (round < 1 || fixResetRound(comments) >= round) return { action: 'skip' };
     return { action: 'post', round };
+}
+
+/**
+ * 🙋 を Issue と PR の両方から外した人間の解除を、timeline から見つけて数え直しの round を返す（純粋関数・#2725）。
+ * Review + 🙋 なしは自動マージ待ちのふだんの形なので、{@link isHumanRelease} では見分けられない。
+ * いちばん新しい数え直しの印より後に人間が 🙋 を外していれば、そのとき（外した時刻まで）の review の round を返す。
+ * 外したあとに進んだ直しは数えたままになり、外した時点で印を書いたのと同じ数え方になる。
+ * 時刻（`createdAt`）の無いコメントは、印の時刻にも round にも使わない。
+ * @param {Array<{body?:string, createdAt?:string}>} comments PR の会話コメント（信用する書き手のもの）
+ * @param {Array<{at:number, human:boolean}>} unlabels Issue と PR の「🙋 を外した」（phases.js の normalizeHitlUnlabels）
+ * @returns {number} 数え直しの印に書く round。数え直さないときは 0
+ */
+function fixResetRoundFromUnlabels(comments, unlabels) {
+    const timed = (comments || []).filter((c) => c && Number.isFinite(Date.parse(c.createdAt || '')));
+    let markerAt = -Infinity;
+    for (const c of timed) {
+        if (isAutopilotMarkerComment(c) && FIX_RESET_ROUND_RE.test(c.body || '')) markerAt = Math.max(markerAt, Date.parse(c.createdAt));
+    }
+    let releasedAt = -Infinity;
+    for (const e of unlabels || []) {
+        if (e && e.human && Number.isFinite(e.at) && e.at > markerAt && e.at > releasedAt) releasedAt = e.at;
+    }
+    if (!Number.isFinite(releasedAt)) return 0;
+    const round = nextReviewFindingsRound(timed.filter((c) => Date.parse(c.createdAt) <= releasedAt)) - 1;
+    if (round < 1 || round <= fixResetRound(comments)) return 0;
+    return round;
 }
 
 /**
@@ -640,5 +670,5 @@ module.exports = {
     normalizeDecision, decisionsFromResult, daemonDecision, decisionKey, mergeDecisionEntries,
     parseEpicDecisionsData, findEpicDecisionsComment, renderEpicDecisionsComment, nextEpicDecisionsBody,
     mustExhaustedBody, failedCheckNames, fixExhaustedEscalation, ciStateFromRollup, autoMergePlan, selectAutoMergeCandidates, markAutoMergeContexts,
-    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset,
+    isHumanRelease, selectHumanReleases, fixResetRound, renderFixResetComment, fixResetPlan, roundSinceReset, fixResetRoundFromUnlabels,
 };

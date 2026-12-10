@@ -880,8 +880,9 @@ function isBotUser(user) {
 }
 
 /**
- * autopilot の Bot の login（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
+ * autopilot の Bot の login の既定（#2900）。目印つきのコメントは、この Bot が書いたものだけを読む。
  * REST は `<slug>[bot]`、GraphQL の author は `<slug>` なので、比べるときは `[bot]` を外す。
+ * 実際に比べる値は {@link getAutopilotBot}（env `AUTOPILOT_BOT_LOGIN`・daemon が Bot の設定から決め直す・#2911）。
  */
 const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
 
@@ -890,6 +891,124 @@ const AUTOPILOT_BOT_LOGIN = 'smalruby3-editor-bot[bot]';
  * 同じ名前の User（`smalruby3-editor-bot`）を取った外部の人が Bot になりすませるので、id が分かるときは id でも固定する（#2900）。
  */
 const AUTOPILOT_BOT_ID = 297607354;
+
+/** GitHub App の slug の形（英数字とハイフン。先頭は英数字・#2911） */
+const BOT_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,99}$/;
+
+/**
+ * Bot の login を `<slug>[bot]` の形にそろえる（純粋関数・#2911）。slug だけでも `<slug>[bot]` でもよい。
+ * おかしな形（空・空白・スラッシュ・`[bot]` だけ）は null。
+ * @param {*} login
+ * @returns {string|null}
+ */
+function normalizeBotLogin(login) {
+    if (typeof login !== 'string') return null;
+    const slug = login.trim().replace(/\[bot\]$/i, '');
+    return BOT_SLUG_RE.test(slug) ? `${slug}[bot]` : null;
+}
+
+/** Bot の数値の id を正の整数にそろえる。違えば null */
+function normalizeBotId(id) {
+    if (id == null || id === '') return null;
+    const s = String(id).trim();
+    if (!/^[1-9][0-9]{0,15}$/.test(s)) return null;
+    return Number(s);
+}
+
+/**
+ * env から目印を信じる Bot を決める（純粋関数・#2911）。`AUTOPILOT_BOT_LOGIN`（slug か `<slug>[bot]`）と
+ * `AUTOPILOT_BOT_ID`（数値）を読む。login が無い・おかしければ既定の Bot。既定と違う Bot で id が無ければ、
+ * 既定の id を使わず null（id では比べない）。daemon は worker の env にこの 2 つを入れて渡す（{@link autopilotBotEnv}）。
+ * @param {object} [env]
+ * @returns {{login:string, id:(number|null)}}
+ */
+function botIdentityFromEnv(env) {
+    const e = env || {};
+    const login = normalizeBotLogin(e.AUTOPILOT_BOT_LOGIN);
+    if (!login) return { login: AUTOPILOT_BOT_LOGIN, id: AUTOPILOT_BOT_ID };
+    const id = normalizeBotId(e.AUTOPILOT_BOT_ID);
+    if (id != null) return { login, id };
+    return { login, id: loginKey(login) === loginKey(AUTOPILOT_BOT_LOGIN) ? AUTOPILOT_BOT_ID : null };
+}
+
+/**
+ * `bin/bot-token --bot-email` の出力（`<slug>[bot]\t<id>+<slug>[bot]@users.noreply.github.com`）から
+ * Bot の login と id を取る（純粋関数・#2911）。email の slug が名前と違うときは id を信じない。読めなければ null。
+ * @param {*} stdout
+ * @returns {{login:string, id:(number|null)}|null}
+ */
+function parseBotEmailOutput(stdout) {
+    if (typeof stdout !== 'string') return null;
+    const parts = stdout.trim().split(/\s+/);
+    const login = normalizeBotLogin(parts[0] || '');
+    if (!login || parts.length > 2) return null;
+    const m = /^([0-9]+)\+([^@]+)@/.exec(parts[1] || '');
+    const id = m && loginKey(m[2]) === loginKey(login) ? normalizeBotId(m[1]) : null;
+    return { login, id };
+}
+
+/**
+ * いま信じている Bot と、Bot の設定（`bin/bot-token --bot-email`）の Bot が食い違うときの daemon のログの 1 行
+ * （純粋関数・#2911）。食い違いが無ければ null。設定側に id が無いだけなら食い違いとしない。
+ * @param {{login:string, id:(number|null)}} configured
+ * @param {{login:string, id:(number|null)}} actual
+ * @returns {string|null}
+ */
+function botIdentityMismatchLine(configured, actual) {
+    if (!configured || !actual) return null;
+    const sameLogin = loginKey(configured.login) === loginKey(actual.login);
+    const sameId = configured.id == null || actual.id == null || configured.id === actual.id;
+    if (sameLogin && sameId) return null;
+    const show = (b) => `${b.login}${b.id != null ? ` (id ${b.id})` : ''}`;
+    return `bot: 目印を信じる Bot の設定 ${show(configured)} が Bot の設定（bin/bot-token --bot-email）の ` +
+        `${show(actual)} と違う — Bot の設定のほうを使う`;
+}
+
+/**
+ * daemon が起動のときに決め直す Bot（純粋関数・#2911）。Bot の設定（`bin/bot-token --bot-email`）の値を使うが、
+ * login が同じで設定側に id が無いときは、いまの id を残す（id での比べを黙って外さない）。
+ * @param {{login:string, id:(number|null)}} current
+ * @param {{login:string, id:(number|null)}} actual
+ * @returns {{login:string, id:(number|null)}}
+ */
+function chooseAutopilotBot(current, actual) {
+    if (actual.id == null && current && loginKey(current.login) === loginKey(actual.login)) {
+        return { login: actual.login, id: current.id };
+    }
+    return actual;
+}
+
+/**
+ * 目印を信じる Bot（#2911）。読み込んだときに env（`AUTOPILOT_BOT_LOGIN` / `AUTOPILOT_BOT_ID`）から決め、
+ * daemon は起動のときに Bot の設定から決め直す（{@link setAutopilotBot}）。worker の道具
+ * （`bin/author-permissions`・プロンプトの `node -e`）は、daemon が渡した env で同じ値になる。
+ * 判定の関数（{@link isAutopilotBot}）がここを読む 1 か所だけの設定。
+ */
+let autopilotBot = botIdentityFromEnv(process.env);
+
+/**
+ * 目印を信じる Bot を決める（#2911）。daemon の起動時に 1 回だけ呼ぶ。おかしな login は受けない（投げる）。
+ * @param {{login:string, id?:(number|null)}} identity
+ */
+function setAutopilotBot(identity) {
+    const login = normalizeBotLogin(identity && identity.login);
+    if (!login) throw new Error('setAutopilotBot: Bot の login の形が違う');
+    autopilotBot = { login, id: normalizeBotId(identity.id) };
+}
+
+/** いま目印を信じる Bot（#2911） */
+function getAutopilotBot() {
+    return { ...autopilotBot };
+}
+
+/**
+ * worker に渡す env（#2911）。`bin/author-permissions` とプロンプトの `node -e` が、daemon と同じ Bot を信じるように。
+ * @param {{login:string, id:(number|null)}} [identity] 既定はいまの Bot
+ * @returns {{AUTOPILOT_BOT_LOGIN:string, AUTOPILOT_BOT_ID:string}}
+ */
+function autopilotBotEnv(identity = autopilotBot) {
+    return { AUTOPILOT_BOT_LOGIN: identity.login, AUTOPILOT_BOT_ID: identity.id != null ? String(identity.id) : '' };
+}
 
 /**
  * このリポジトリの CI（GitHub Actions）の login（#2900）。ブランチのプレビューの URL のコメントを書く。
@@ -944,12 +1063,12 @@ function isBotAccount(user, login, id = null) {
 /**
  * 書いた人が autopilot の Bot か（純粋関数・#2900）。REST の `{login, type, id}` と GraphQL の
  * `{login, __typename, databaseId}` のどちらも受ける。種類が Bot であることが必須（同じ名前の User は Bot ではない）。
- * 書いた人が無いときは Bot とみなさない（信用しない側）。
+ * 書いた人が無いときは Bot とみなさない（信用しない側）。比べる Bot は {@link getAutopilotBot}（#2911）。
  * @param {{login?:string, type?:string, __typename?:string, id?:*, databaseId?:*}|null|undefined} user
  * @returns {boolean}
  */
 function isAutopilotBot(user) {
-    return isBotAccount(user, AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID);
+    return isBotAccount(user, autopilotBot.login, autopilotBot.id);
 }
 
 /**
@@ -1946,6 +2065,24 @@ function selectHitlAfterWaitItems(items, opts = {}) {
 }
 
 /**
+ * ⏳ waiting が残っているのに、付け外しを判定する側（着手の候補 {@link selectActionable} と
+ * 🙋 の依存待ち {@link selectHitlAfterWaitItems}）のどちらにも入らない item を選ぶ（純粋関数・#2972）。
+ * 人間が ⏳ の item をほかの Status（セッションで始めた In Progress・そのあとの Review など）へ動かすと、
+ * どちらの側も見なくなり、依存が閉じても ⏳ が外れずに残る。依存を待つ Status ではもう無いので、外してよい。
+ * 実行中（worker が着手した時点で外れている）・🧭 トラッカー・担当外は触らない。
+ * 一時停止中は tick が先に返るので、ここに来ない（まとめて外れることはない）。
+ * @param {object[]} items Project items
+ * @param {object} [opts] { running: Set<number>, assignee: string, handled: Set<number>（候補と 🙋 の依存待ちの番号） }
+ * @returns {object[]}
+ */
+function selectStaleWaitingItems(items, opts = {}) {
+    const running = opts.running || new Set();
+    const handled = opts.handled || new Set();
+    return (items || []).filter((it) => it && Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL)
+        && !handled.has(it.issue) && !hasTrackingLabel(it) && !running.has(it.issue) && ownsItem(it, opts.assignee));
+}
+
+/**
  * 実装前に質問を出して 🙋 で止まるフェーズの AI Status（#1315）。triage の提案 HITL は
  * In Progress/Triaging のまま、understand の質問 HITL は Blocked/Understanding になる（#1310）。
  */
@@ -2522,6 +2659,9 @@ function normalizeBoardEnrichment(node) {
             // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
             // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
             mergeable: n.mergeable || null,
+            // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
+            branch: n.headRefName || null,
+            base: n.baseRefName || null,
         })),
     };
 }
@@ -3786,6 +3926,15 @@ function isAuthError(err) {
 }
 
 /**
+ * rate_limit の閾値（設定で上書きできる）。{@link rateLimitPlan} とモニターの「残API」の窓（#3076）が同じ値を使う。
+ * @param {{skip?:number, warn?:number}|null|undefined} thresholds
+ * @returns {{skip:number, warn:number}}
+ */
+function rateThresholdsOf(thresholds) {
+    return { skip: 200, warn: 500, ...(thresholds || {}) };
+}
+
+/**
  * rate_limit の残量から実行計画を立てる（純粋関数）。
  * 入力はトークン別の残量（例 { bot: {core:{remaining,limit}, graphql:{...}}, read: {...} }）。
  * 最小残量が閾値を割ったら**低優先処理（PR 面投影・俯瞰ボード更新）をスキップ**して
@@ -3795,7 +3944,7 @@ function isAuthError(err) {
  * @returns {{minRemaining: number|null, minAt: string|null, warn: boolean, skipLowPriority: boolean}}
  */
 function rateLimitPlan(limitsByToken, thresholds = {}) {
-    const t = { skip: 200, warn: 500, ...thresholds };
+    const t = rateThresholdsOf(thresholds);
     let minRemaining = null;
     let minAt = null;
     for (const [tokenName, resources] of Object.entries(limitsByToken || {})) {
@@ -4683,10 +4832,11 @@ function normalizeQuestionsRegistration(body) {
  * @param {object|null} entry 置き場の 1 件
  * @param {object} reg {@link normalizeQuestionsRegistration} の結果
  * @param {{running:boolean}} opts
- * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string}}
+ * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string, notNow?:boolean}}
  */
 function planQuestionsRegistration(entry, reg, opts = {}) {
-    if (opts.running) return { ok: false, status: 409, error: 'worker is running' };
+    // worker が走っているあいだは待てば通る「いまはできない」の断り（失敗の一覧に載せない・#3026）
+    if (opts.running) return { ok: false, status: 409, error: 'worker is running', notNow: true };
     if (entry && entry.round === reg.round
         && JSON.stringify(entry.questions) === JSON.stringify(reg.questions)) {
         return { ok: true, status: 200, action: 'keep' };
@@ -4885,7 +5035,8 @@ function normalizeDelegateBody(body) {
     if (!body || typeof body !== 'object') return { ok: false, error: 'body must be an object' };
     const issue = typeof body.issue === 'string' && /^\d+$/.test(body.issue) ? Number(body.issue) : body.issue;
     if (!Number.isInteger(issue) || issue <= 0) return { ok: false, error: 'issue (positive integer) required' };
-    return { ok: true, issue };
+    // 人間の作業（🙋 付きの Backlog の Issue）を AI に渡すと確かめたか（#3167）。true のときだけ
+    return { ok: true, issue, confirmHumanWork: body.confirmHumanWork === true };
 }
 
 /**
@@ -4964,6 +5115,25 @@ function normalizeHitlTimeline(node, permissions) {
     return { hitl: labels.includes(HITL_LABEL), events: events.filter((e) => Number.isFinite(e.at)) };
 }
 
+/**
+ * Issue / PR の timeline から「🙋 を外した」を取り出す（純粋関数・#2725）。人間かどうかは
+ * {@link normalizeHitlTimeline} と同じく、actor の `__typename` が User で、書きこみの権限がある人（{@link isTrustedAuthor}）。
+ * autopilot の Bot・ほかの bot が外したものは人間の解除にしない。
+ * @param {object|null} node issue(number:N) / pullRequest(number:N) の `{ timelineItems{nodes} }`（UnlabeledEvent）
+ * @param {Object<string,string>|Map<string,string>} [permissions] actor の login → 権限
+ * @returns {Array<{at:number, human:boolean}>}
+ */
+function normalizeHitlUnlabels(node, permissions) {
+    const out = [];
+    for (const n of (node && node.timelineItems && node.timelineItems.nodes) || []) {
+        if (!n || n.__typename !== 'UnlabeledEvent' || !n.label || n.label.name !== HITL_LABEL) continue;
+        const at = toMs(n.createdAt);
+        if (!at) continue;
+        out.push({ at, human: Boolean(n.actor && n.actor.__typename === 'User' && isTrustedAuthor(n.actor, permissions)) });
+    }
+    return out;
+}
+
 /** 人間が答えたと見るレビューの状態（下書き PENDING と DISMISSED は答えにしない・#2719） */
 const ANSWER_REVIEW_STATES = new Set(['CHANGES_REQUESTED', 'COMMENTED', 'APPROVED']);
 
@@ -5007,19 +5177,21 @@ function hitlAnsweredAfter(activity) {
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
- * - 人間がする作業（Backlog・Kind=Issue。Discussing でない）→ 受けない（AI がしてよいかは人間が決める）
+ * - Backlog の Issue（Kind=EPIC 以外。Discussing でない）→ Status を Sprint Backlog にして 🙋 を外す（start・#3167）。
+ *   🙋 が無いもの（triage が「いまは進めない」と置いたもの）は 🙋 が無くても受ける。🙋 の付いたもの（人間がする作業）は、
+ *   人間が「AI に渡す」と確かめたとき（`opts.confirmHumanWork`）だけ受け、ほかは断る（409 `human-work`）
  * - それ以外 → 🙋 を外すだけ。ただし外しても autopilot が進める段が無い（`phaseForItem` が null）なら受けない
  *   （例: セッションの作業の In Progress・AI Status 空）。外したのに何も起きない、を作らない（I3 と同じ考え）
  *
  * @param {object|null} item Project の item { issue, status, aiStatus, kind, hitlLabel, labels }
- * @param {object} [opts] { running:boolean, openQuestions:boolean, pr:boolean }
- * @returns {{ok:boolean, status:number, code?:string, error?:string, action?:'release'|'decompose',
+ * @param {object} [opts] { running:boolean, openQuestions:boolean, pr:boolean, confirmHumanWork:boolean }
+ * @returns {{ok:boolean, status:number, code?:string, error?:string, action?:'release'|'decompose'|'start',
  *   intents?:Array<{field:string, value:(string|null)}>, nextPhase?:string}}
  */
 function planDelegate(item, opts = {}) {
     const no = (status, code, error) => ({ ok: false, status, code, error });
     if (!item) return no(404, 'unknown-item', 'not a board item');
-    if (!itemHasHitl(item) && !isBacklogEpic(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
+    if (!itemHasHitl(item) && !isBacklogEpic(item) && !isBacklogIssue(item)) return no(409, 'not-human-wait', 'no 🙋 HITL label');
     if (opts.running) return no(409, 'running', 'worker is running');
     if (opts.openQuestions) return no(409, 'open-questions', 'has questions to answer: use POST /answer');
     const status = item.status || 'New Item';
@@ -5034,12 +5206,14 @@ function planDelegate(item, opts = {}) {
     let action = 'release';
     let intents = [];
     if (status === 'Backlog' && item.aiStatus !== 'Discussing') {
-        if (item.kind !== 'EPIC') return no(409, 'human-work', 'Backlog Issue is human work: move it to Sprint Backlog to hand it over');
-        action = 'decompose';
+        if (item.kind !== 'EPIC' && itemHasHitl(item) && !opts.confirmHumanWork) {
+            return no(409, 'human-work', 'Backlog Issue with 🙋 is human work: confirm to hand it over to AI');
+        }
+        action = item.kind === 'EPIC' ? 'decompose' : 'start';
         intents = [{ field: 'Status', value: 'Sprint Backlog' }];
     }
     const projected = {
-        ...item, status: action === 'decompose' ? 'Sprint Backlog' : status, hitlLabel: false, hitl: false,
+        ...item, status: action === 'release' ? status : 'Sprint Backlog', hitlLabel: false, hitl: false,
     };
     const nextPhase = phaseForItem(projected, { monitorReleased: true, pr: Boolean(opts.pr) });
     if (!nextPhase) return no(409, 'no-ai-phase', 'autopilot has nothing to do after releasing 🙋');
@@ -5054,7 +5228,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
-    'human-work': '人間がする作業（Backlog の Issue）です。AI に任せるなら、GitHub で Status を Sprint Backlog に動かしてください',
+    'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
     'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
     'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
     'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
@@ -5080,6 +5254,16 @@ function delegateRefusalMessage(code) {
  */
 function isBacklogEpic(item) {
     return Boolean(item) && item.status === 'Backlog' && item.kind === 'EPIC' && item.aiStatus !== 'Discussing';
+}
+
+/**
+ * Backlog の Issue（Kind=EPIC 以外・Discussing でない）か（純粋関数・#3167）。モニターの「AI に始めてもらう」で
+ * Sprint Backlog へ動かせる（{@link planDelegate} の start）。🙋 の付いたものは人間がする作業で、人間の確かめが要る。
+ * @param {object|null} item board item
+ * @returns {boolean}
+ */
+function isBacklogIssue(item) {
+    return Boolean(item) && item.status === 'Backlog' && item.kind !== 'EPIC' && item.aiStatus !== 'Discussing';
 }
 
 /**
@@ -5150,6 +5334,7 @@ module.exports = {
     normalizeDelegateBody,
     itemHasHitl,
     isBacklogEpic,
+    isBacklogIssue,
     planDelegate,
     DELEGATE_REFUSAL_MESSAGES,
     delegateRefusalMessage,
@@ -5205,6 +5390,14 @@ module.exports = {
     isMonitorInstructionComment,
     AUTOPILOT_BOT_LOGIN,
     AUTOPILOT_BOT_ID,
+    normalizeBotLogin,
+    botIdentityFromEnv,
+    parseBotEmailOutput,
+    botIdentityMismatchLine,
+    chooseAutopilotBot,
+    setAutopilotBot,
+    getAutopilotBot,
+    autopilotBotEnv,
     CI_BOT_LOGIN,
     TRUSTED_PERMISSIONS,
     AUTOPILOT_MARKER_PREFIX,
@@ -5302,6 +5495,7 @@ module.exports = {
     hasTrackingLabel,
     waitingLabelAction,
     selectHitlAfterWaitItems,
+    selectStaleWaitingItems,
     STICKY_MARKER,
     LEGACY_STICKY_MARKERS,
     STICKY_MARKERS,
@@ -5311,6 +5505,7 @@ module.exports = {
     selectMarkedComments,
     stickyUpsertPlan,
     rateLimitPlan,
+    rateThresholdsOf,
     isRateLimitError, bootRateLimitWait, restoredHumanPause, humanPauseFileAction,
     READ_EXHAUSTION_DEFAULT_MS, rateLimitResetFromError, readExhaustionFromError, isReadExhausted,
     shouldRetryReadWithBot, withReadExhaustion, clockHm, readFallbackNotice, rateLimitSurfaceMessage,
@@ -5340,7 +5535,7 @@ module.exports = {
     selectBoardItems,
     normalizeBoardEnrichment,
     selectHitlActivityTargets,
-    normalizeHitlTimeline,
+    normalizeHitlTimeline, normalizeHitlUnlabels,
     hitlAnsweredAfter,
     BOARD_WATCH_TTL_MS,
     BOARD_UPKEEP_MS,

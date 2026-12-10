@@ -34,6 +34,9 @@ import { COURSES } from '../../../src/lib/lessons/courses.js';
 const ROOT = path.resolve(__dirname, '../../../../../assignments');
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const INDEX = readJson('index.json');
+// 標準課題の版は直すたびに上がるので、テストに版を書かずに index.json から取る。
+const CHAT_SERIES = INDEX.series.find((one) => one.id === 'jhs-tech-d2-chat');
+const INTRO_VERSION = CHAT_SERIES.assignments.find((one) => one.id === 'jhs-tech-d2-chat-01-intro').version;
 const BASE = 'https://smalruby.app/assignments/';
 const MESSAGES = {
     goal: 'めあて',
@@ -187,7 +190,7 @@ describe('files', () => {
 
     test('the URL of a file keeps the version', () => {
         expect(standardFileUrl(BASE, a, 'worksheet.pdf')).toBe(
-            `${BASE}jhs-tech-d2-chat-01-intro/0.1.1/worksheet.pdf`,
+            `${BASE}jhs-tech-d2-chat-01-intro/${a.version}/worksheet.pdf`,
         );
     });
 });
@@ -201,7 +204,7 @@ describe('standardPageText', () => {
             `*めあて*: ${a.goal}`,
             '作品の名前: 【01_れんしゅう】',
             '資料:',
-            `・ワークシート ${BASE}jhs-tech-d2-chat-01-intro/0.1.1/worksheet.pdf`,
+            `・ワークシート ${BASE}jhs-tech-d2-chat-01-intro/${a.version}/worksheet.pdf`,
         ]);
         // 先生用の資料は生徒にも返る課題の内容に入れない。
         expect(text).not.toContain('worksheet-teacher.pdf');
@@ -239,7 +242,7 @@ describe('standardAssignmentContent', () => {
     test('a starter of the standard assignment is the starter of the assignment', () => {
         const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), starter: 'starter.sb3' };
         const content = standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES });
-        expect(content.starterUrl).toBe(`${BASE}jhs-tech-d2-chat-01-intro/0.1.1/starter.sb3`);
+        expect(content.starterUrl).toBe(`${BASE}jhs-tech-d2-chat-01-intro/${a.version}/starter.sb3`);
     });
 
     test('a long title is cut to the 50 characters of an assignment name', () => {
@@ -293,7 +296,7 @@ describe('buildStandardCreations', () => {
             fetchFn,
             now,
         });
-        expect(fetchFn).toHaveBeenCalledWith(`${BASE}jhs-tech-d2-chat/0.1.1/series.json`);
+        expect(fetchFn).toHaveBeenCalledWith(`${BASE}jhs-tech-d2-chat/${CHAT_SERIES.version}/series.json`);
         expect(list.map((c) => c.standardSource.id)).toEqual(ids.slice().reverse());
         expect(list.map((c) => c.topic)).toEqual([INDEX.series[1].title, INDEX.series[1].title]);
         expect(list.map((c) => c.number)).toEqual([1, 2]);
@@ -349,10 +352,10 @@ describe('compareStandardVersions', () => {
 describe('newerStandardVersion', () => {
     const source = { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.0' };
     test('the version of index.json when it is newer than the kept one', () => {
-        expect(newerStandardVersion(source, INDEX)).toBe('0.1.1');
+        expect(newerStandardVersion(source, INDEX)).toBe(INTRO_VERSION);
     });
     test('null when the kept version is the latest, or newer', () => {
-        expect(newerStandardVersion({ ...source, version: '0.1.1' }, INDEX)).toBeNull();
+        expect(newerStandardVersion({ ...source, version: INTRO_VERSION }, INDEX)).toBeNull();
         expect(newerStandardVersion({ ...source, version: '0.2.0' }, INDEX)).toBeNull();
     });
     test('null without a standard source, without index.json, or for an id index.json does not have', () => {
