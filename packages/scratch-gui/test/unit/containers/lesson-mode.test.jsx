@@ -595,6 +595,74 @@ describe('LessonMode container', () => {
         expect(isCurrent()).toBe(false);
     });
 
+    describe('moving on to the next challenge inside the lesson (#3350)', () => {
+        const NEXT_ID = 'blocks-l1-repeat';
+        const hint = { visible: false, index: 0, count: 0, step: null };
+        // チャレンジを開いて（ステージ stageA）、そのチャレンジのレッスンモードにいる状態にする
+        const openFirst = async () => {
+            const stageA = { id: 'a' };
+            const vm = { id: 'vm', runtime: { getTargetForStage: jest.fn(() => stageA) } };
+            const props = startedProps({ vm });
+            const utils = renderLessonMode(props);
+            finishCreating(utils.rerender, props);
+            await flush();
+            await flush();
+            expect(props.onOpenChallenge).toHaveBeenCalledWith(CHALLENGE_ID, null);
+            const opened = {
+                ...props,
+                current: findChallenge(CHALLENGE_ID),
+                hint,
+                pendingChallengeId: null,
+                isAnyCreatingNewState: false,
+                isShowingProject: true,
+                isShowingWithoutId: true,
+            };
+            utils.rerender(opened);
+            window.confirm.mockClear();
+            props.onRequestNewProject.mockClear();
+            return { ...utils, opened, vm };
+        };
+
+        test('does not ask when the changed project is the one of the previous challenge', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).not.toHaveBeenCalled();
+            expect(opened.onRequestNewProject).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not ask after "try another challenge" closed the lesson', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).not.toHaveBeenCalled();
+        });
+
+        test('asks when choosing the same challenge again after "try another challenge" closed the lesson', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
+        test('asks when another project replaced the one of the lesson', async () => {
+            const { rerender, opened, vm } = await openFirst();
+            vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
+        test('asks after "End lesson" (the project is outside the lesson from then on)', async () => {
+            const { rerender, opened, getByTestId } = await openFirst();
+            fireEvent.click(getByTestId('lesson-task-bar-end'));
+            rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+
+        test('asks when starting the same challenge again (e.g. changing the role)', async () => {
+            const { rerender, opened } = await openFirst();
+            rerender({ ...opened, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+        });
+    });
+
     test('does not open the challenge when it was cancelled during the setup', async () => {
         let resolveSetup;
         applySetup.mockImplementationOnce(() => new Promise((resolve) => (resolveSetup = resolve)));
