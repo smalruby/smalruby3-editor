@@ -947,4 +947,31 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         expect(preferredSides(HINT_TARGETS.RUBY_EDITOR)).toContain(HINT_SIDES.INSIDE);
         expect(preferredSides(HINT_TARGETS.RUBY_TOOLBAR)[0]).toBe(HINT_SIDES.BOTTOM);
     });
+
+    test('a balloon in the Ruby tab does not cover the command list and its switch (#3351)', () => {
+        // 一覧が閉じているときは、スイッチだけをよける
+        const switchRect = rect(300, 85, 360, 115);
+        expect(findHintAvoidRects(document, HINT_TARGETS.RUBY_EDITOR)).toEqual([switchRect]);
+        addEl('', rect(0, 120, 240, 560), { 'data-testid': 'command-list' });
+        const avoid = [rect(0, 120, 240, 560), switchRect];
+        expect(findHintAvoidRects(document, HINT_TARGETS.RUBY_EDITOR)).toEqual(avoid);
+        expect(findHintAvoidRects(document, HINT_TARGETS.RUBY_TOOLBAR)).toEqual(avoid);
+        // ブロックのコースの場所では、命令一覧（日本語タブ）をよけない
+        expect(findHintAvoidRects(document, HINT_TARGETS.PALETTE)).toEqual([]);
+    });
+
+    test('the balloon under the line of the editor moves to the right of the command list (1300x600, #3351)', () => {
+        // R1 0-4 のヒント 2: move(10) の行の下に出す吹き出し（500px）が、左の命令一覧にかぶらない
+        const avoid = [rect(1, 165, 241, 566), rect(175, 125, 300, 157)];
+        const p = computeHintPlacement({
+            target: rect(327, 186, 417, 210),
+            balloon: { width: 500, height: 345 },
+            viewport: { width: 1300, height: 600 },
+            sides: [HINT_SIDES.BOTTOM, HINT_SIDES.TOP, HINT_SIDES.RIGHT],
+            avoid,
+        });
+        expect(p.side).toBe(HINT_SIDES.BOTTOM);
+        expect(p.left).toBeGreaterThanOrEqual(241);
+        expect(p.top).toBeGreaterThanOrEqual(210);
+    });
 });
