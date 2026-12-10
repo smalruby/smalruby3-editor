@@ -355,7 +355,9 @@ const ChallengeCard = ({
                 {recommended ? (
                     <span
                         className={classNames(styles.recommendedMark, {
-                            [styles.recommendedMarkWithNext]: next || current,
+                            [styles.recommendedMarkWithNext]: next,
+                            // 「いまやっている」は「次はこれ！」より長いので、もっと左に寄せる（#3386）
+                            [styles.recommendedMarkWithCurrent]: current,
                         })}
                         data-testid="lessons-library-challenge-recommended"
                     >
@@ -868,6 +870,9 @@ CategoryNav.propTypes = {
 
 const NO_REVIEW_CHALLENGES = [];
 
+// 「いまやっている」の強調の長さ（lessons-library.css の .card-pulse: 0.35 秒待って 1.2 秒を 2 回）・#3386
+const PULSE_DURATION_MS = 2750;
+
 const LessonsLibrary = ({
     announcements = ANNOUNCEMENTS,
     assignmentBand = null,
@@ -1017,6 +1022,12 @@ const LessonsLibrary = ({
     // モーダル（react-modal）は中身をあとから描くので、カードの側（ChallengeCard の effect）から呼ぶ
     const [pulse, setPulse] = useState(true);
     const handlePulseEnd = useCallback(() => setPulse(false), []);
+    // 強調は開いたときだけ。カードが開いたときに描かれていない（言語やレッスンを切りかえてからはじめて出る）・途中で
+    // 描き直されたときに、あとから光らないよう、強調の長さ（0.35 秒待って 1.2 秒を 2 回）が過ぎたら終える
+    useEffect(() => {
+        const timer = setTimeout(handlePulseEnd, PULSE_DURATION_MS);
+        return () => clearTimeout(timer);
+    }, [handlePulseEnd]);
     const placedRef = useRef(false);
     const handleCurrentMount = useCallback(
         (card) => {

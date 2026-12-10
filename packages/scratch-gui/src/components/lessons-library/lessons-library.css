@@ -592,6 +592,11 @@
     right: 4.75rem;
 }
 
+/* 「いまやっている」（ふりがなの「いま やっている」も）の札の左に並べる（#3386） */
+.recommended-mark-with-current {
+    right: 6.5rem;
+}
+
 /* 印が名前にかからないよう下をあける */
 .card-recommended {
     padding-bottom: 1.125rem;
@@ -778,9 +783,8 @@
 
 /*
     表のいちばん下の余白（#3386）: 表（スクロールする領域）の高さの半分。いちばん下のチャレンジも、上から 1/3 あたりまで
-    上げられる。.content は縦の flex で高さが決まるので、% が効く
+    上げられる。.content は縦の flex の子で高さが決まるので、% が効く
 */
 .bottom-space {
-    flex-shrink: 0;
     height: 50%;
 }

@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -774,6 +774,26 @@ describe('LessonsLibrary: the challenge being done (#3386)', () => {
         expect(card).toHaveAttribute('data-current', 'true');
         expect(card).toHaveAttribute('data-next', 'false');
         expect(card.querySelector('[data-testid="lessons-library-challenge-next"]')).toBeNull();
+    });
+
+    test('ends the short pulse after its length even if the animation never ends', () => {
+        jest.useFakeTimers();
+        try {
+            const { getByTestId } = renderLibrary({
+                initialLanguage: LANGUAGES.RUBY,
+                currentChallengeId: CURRENT_ID,
+            });
+            const card = getByTestId(`lessons-library-challenge-${CURRENT_ID}`);
+            expect(card).toHaveAttribute('data-pulse', 'true');
+            act(() => {
+                jest.advanceTimersByTime(3000);
+            });
+            // 強調は開いたときだけ（言語やレッスンを切りかえてからカードが出ても、あとから光らない）
+            expect(card).toHaveAttribute('data-pulse', 'false');
+            expect(card).toHaveAttribute('data-current', 'true');
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test('scrolls so that the card is at one third from the top of the list', () => {
