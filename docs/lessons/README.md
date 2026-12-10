@@ -1031,7 +1031,7 @@ Ruby のコース R1（言語は Ruby・EPIC #2806）。ブロックのコース
 | 0-1 | `ruby1-l0-open` | ルビータブをひらこう: コードタブの「旗が押されたとき・10 歩動かす」で始め、ルビータブで同じプログラムが Ruby の文（`move(10)`）になっているのを見比べ、ルビータブのまま緑の旗で動かす | 旗のスクリプトで `motion_movesteps` が動いた ＋ `tab`（`ruby`） |
 | 0-2 | `ruby1-l0-run` | ▶ で動かそう: ツールバーの ▶（カーソルのある行のスクリプトを動かす）でネコを動かす | `trigger: {click: 'any'}`（▶ でも旗でも）で `motion_movesteps`・`motion_turnright` が動いた ＋ `tab`（`ruby`） |
 | 0-3 | `ruby1-l0-edit` | 数を書きかえよう: `turn_right(15)` の 15 をほかの数に書きかえて動かす | 15 でない `motion_turnright` が動いた ＋ `rubyEdited` |
-| 0-4 | `ruby1-l0-command-list` | 命令一覧から入れよう: ツールバーの「命令一覧」から「右に 15 度回す」を選んで `move(10)` の下に入れて動かす。パレット（命令一覧）は旗・歩動かす・度回すだけ | `motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
+| 0-4 | `ruby1-l0-command-list` | 命令一覧から入れよう: ツールバーの「命令一覧」から「右に 15 度回す」を選んで `move(10)` の下に入れて動かす。パレット（命令一覧）は旗・歩動かす・度回すだけ。一覧ははじめから開いている（ブラウザが覚えた開閉）ので、ヒント 1 はスイッチを押させず（押すと閉じる）、一覧が出ていることを見せて「進める」で進む。出ていないときだけスイッチを押す | `motion_movesteps`・`motion_turnright` が動いた ＋ `rubyEdited` |
 | 1-1 | `ruby1-l1-read` | Rubyを読もう（キーとクリック）: `when_key_pressed("right arrow")`（`move(10)`）と `when_clicked`（`say("こんにちは！", 2)`）を読み、「10 歩動かす」「このスプライトが押されたとき」「「こんにちは！」と 2 秒言う」が何行目かを答える | `partQuiz`（`count: 3`） |
 | 1-2 | `ruby1-l1-edit-say` | 言うことを書きかえよう: `say` の「こんにちは！」を自分の言葉にして、ネコを押す | ネコを押したときに「こんにちは！」でない `looks_sayforsecs` が動いた ＋ `rubyEdited` |
 | 1-3 | `ruby1-l1-edit-key` | キーを書きかえよう: `"right arrow"` を `"space"` にして、そのキーで動かす | 右向き矢印キーでないキーで `motion_movesteps` が動いた ＋ `rubyEdited` |
@@ -2188,6 +2188,15 @@ partner: {
   「保存しますか」の確認（取りやめると `cancelStartChallenge`）→ 新しい作品（Google Drive のファイルとの
   結び付きも切る）→ 作品ができたらチャレンジの setup を適用 → `openChallenge(id)`。
   この流れは `containers/lesson-mode.jsx` が進める（作成中 → 表示中の遷移で「できた」を検出する）。
+  - **レッスンの作品からは確認しない**: ▶ や旗で動かしただけでも作品は「変更あり」になるので、レッスンの中で
+    次のチャレンジへ移るたびに確認が出ていた。いまの作品が、最後に開いたチャレンジのために作った作品なら、
+    確認を出さない（「次のチャレンジ」「ほかのチャレンジへ」のあとにレッスン表から選ぶとき）。判定は
+    `lib/lessons/replace-confirm.js` の `startNeedsReplaceConfirm`。「レッスンの作品か」は、チャレンジを開いたときの
+    ステージの target がいまもそのままかで決める（作品を読みこむ・新しくすると target が作り直される）。
+  - 次のときは、これまでどおり確認する: レッスンの外で作っていた作品・あとから読みこんだ作品、「レッスンをおえる」の
+    あとの作品（レッスンの外の作品として扱う）、いま開いているチャレンジの始めなおし（役を変えた・同じチャレンジを
+    選んだ。「ほかのチャレンジへ」などでレッスンを閉じたあとに、最後に開いたチャレンジを選びなおしたときも含む。
+    取り組み中のプログラムが消えるため）。
 - **setup**: `lib/lessons/challenge-setup.js` の `setupForChallenge(course, challenge)` が
   `lib/lessons/apply-setup.js` の `applySetup` に渡す形を作る（レッスンだけが使う）。コースの言語から既定（ブロック = コードタブ、Ruby = Ruby タブ・Ruby
   モード、DNCL = Ruby タブ・DNCL モード）を決め、チャレンジの `setup` で上書きする。
@@ -2421,7 +2430,9 @@ partner: {
   Monaco が数える）。見えていない行・プログラムに無い行はエディタを指す。ルビータブの場所は、スポットライトの代わりに
   **黄色の輪**（`outline` 3px・`#FFD500`。`hintRing`）で指し、周りを暗くしない。読む段では、指した行の前後の行と吹き出しの
   ブロックを見比べながら読むため（`design.md` の「Ruby のコース」）。輪は `spotlight` に関係なく、場所が見えていれば出す。
-  エディタを指す吹き出しはエディタの中に、ツールバーを指す吹き出しはその下に置く。
+  エディタを指す吹き出しはエディタの中に、ツールバーを指す吹き出しはその下に置く。ルビータブを指す吹き出しは、命令一覧
+  （`command-list`）と「命令一覧」のスイッチにかぶせない（よける部品。命令一覧の命令を押させるページで、1300×600 では
+  500px の吹き出しが一覧を隠した）。
 - **自分で次へ進む（`autoAdvanceHints` のレッスンの `advanceOn`）**: `lib/lessons/use-hint-auto-advance.js` が、ページを
   出したときのエディタの様子（`takeHintObservation`: いまのスプライトのブロック・つながり・入れた値・絵の番号・背景・
   スプライトの数・タブ）を覚え、300ms ごとに今の様子と比べる。「ページを出したときにはできていなかったことが、
@@ -3192,6 +3203,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ） |
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
+| `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |
 | `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |
 | `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n つ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
 | `packages/scratch-gui/test/unit/lib/lessons/assignment-progress.test.js` | 上の unit テスト |

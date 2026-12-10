@@ -40,7 +40,7 @@ export const ja = {
     [`${C}ruby1-l0-command-list.task`]:
         'ツールバーの「命令一覧」から「右に 15 度回す」（turn_right(15)）を選んで、move(10)の下に入れて動かそう',
     [`${C}ruby1-l0-command-list.step1`]:
-        'ツールバーの「命令一覧」のスイッチを押そう。エディタの左に、このチャレンジで使う命令の一覧が出るよ。',
+        'エディタの左に出ているのが「命令一覧」だよ。このチャレンジで使う命令が並んでいるね。ツールバーの「命令一覧」のスイッチで、出したりしまったりできるよ。一覧が出ていないときだけ、スイッチを押そう。',
     [`${C}ruby1-l0-command-list.step2`]:
         'move(10)の行の終わりを押してカーソルを置き、Enterキーで新しい行を作ろう。それから命令一覧の「右に 15 度回す」（turn_right(15)）を押すと、その行に入るよ。',
     [`${C}ruby1-l0-command-list.step3`]: 'ツールバーの ▶ か緑の旗を押して、ネコが動いて回るか見よう。',
@@ -253,7 +253,7 @@ export const jaHira = {
     [`${C}ruby1-l0-command-list.task`]:
         'ツールバーの「めいれいいちらん」から「みぎに 15 ど まわす」（turn_right(15)）を えらんで、move(10)の したに いれて うごかそう',
     [`${C}ruby1-l0-command-list.step1`]:
-        'ツールバーの「めいれいいちらん」の スイッチを おそう。エディタの ひだりに、この チャレンジで つかう めいれいの いちらんが でるよ。',
+        'エディタの ひだりに でているのが「めいれいいちらん」だよ。この チャレンジで つかう めいれいが ならんでいるね。ツールバーの「めいれいいちらん」の スイッチで、だしたり しまったり できるよ。いちらんが でていない ときだけ、スイッチを おそう。',
     [`${C}ruby1-l0-command-list.step2`]:
         'move(10)の ぎょうの おわりを おして カーソルを おき、Enter キーで あたらしい ぎょうを つくろう。それから めいれいいちらんの「みぎに 15 ど まわす」（turn_right(15)）を おすと、その ぎょうに はいるよ。',
     [`${C}ruby1-l0-command-list.step3`]: 'ツールバーの ▶ か みどりのはたを おして、ネコが うごいて まわるか みよう。',
@@ -481,7 +481,7 @@ export const en = {
     [`${C}ruby1-l0-command-list.task`]:
         'Choose turn_right(15) in "Command list" on the toolbar, put it under move(10) and run it',
     [`${C}ruby1-l0-command-list.step1`]:
-        'Click the "Command list" switch on the toolbar. The commands of this challenge are listed at the left of the editor.',
+        'The "Command list" is at the left of the editor. It lists the commands of this challenge. The "Command list" switch on the toolbar shows and hides it. Click the switch only if the list is not shown.',
     [`${C}ruby1-l0-command-list.step2`]:
         'Click the end of the line move(10) to put the cursor there, and press Enter to make a new line. Then click turn_right(15) in the list to put it there.',
     [`${C}ruby1-l0-command-list.step3`]:

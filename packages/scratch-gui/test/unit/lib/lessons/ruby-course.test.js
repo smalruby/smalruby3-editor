@@ -232,9 +232,11 @@ describe('lesson 0 "ルビータブをたんけんしよう" (#3045)', () => {
             expect.objectContaining({
                 target: HINT_TARGETS.RUBY_TOOLBAR,
                 focus: { kind: HINT_FOCUS.RUBY_COMMAND_LIST },
-                advanceOn: { focusClicked: true },
             }),
         );
+        // 一覧ははじめから開いている（ブラウザが覚えた開閉）。スイッチを押すと閉じてしまうので、押したことで次の
+        // ページへ進めない（#3351）
+        expect(c.steps[0].advanceOn).toBeFalsy();
         expect(c.steps[1].focus).toEqual({ kind: HINT_FOCUS.RUBY_LINE, line: 2 });
         expect(c.code).toBe('when_flag_clicked do\n  move(10)\n  turn_right(15)\nend\n');
         expect(evaluate('ruby1-l0-command-list', { edited: true, after: [[FLAG, [MOVE, turn(15)]]] })).toBe(true);
