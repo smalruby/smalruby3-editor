@@ -125,6 +125,7 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 #### ライブラリ
 
 - `packages/scratch-gui/src/lib/koshien-mock-config.js` — 練習ゲーム設定（localStorage）と `runtime.getKoshienMockConfig` の配線
+- `packages/scratch-gui/src/lib/lessons/goal.js` / `goal-monitor.js` — レッスンの「できた！」の判定で、練習ゲームの状態（`KOSHIEN_MOCK_STATE`）を見る条件 `koshien`。チャレンジの `setup.koshien` は練習設定を入れる（`lib/lessons/apply-setup.js`。`docs/lessons/README.md`）
 - `packages/scratch-gui/src/lib/libraries/extensions/koshien/` — 拡張機能登録（アイコン、descriptions）
 - `packages/scratch-gui/src/lib/ruby-generator/koshien.js` — Koshien ブロック → Ruby 変換
 - `packages/scratch-gui/src/lib/ruby-to-blocks-converter/koshien*` — Ruby → Koshien ブロック変換
@@ -142,10 +143,11 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 ### scratch-vm
 
 - `packages/scratch-vm/src/extensions/koshien/index.js` — 拡張機能本体（ブロック定義と、練習ゲームを操作するクライアント。行動回数の抑止・ログ・状態ブロードキャスト）
-- `packages/scratch-vm/src/extensions/koshien/mock-game.js` — 練習ゲームエンジン（ターン解決・採点・妨害キャラ）
+- `packages/scratch-vm/src/extensions/koshien/mock-game.js` — 練習ゲームエンジン（ターン解決・採点・妨害キャラ）。`snapshot()` の各プレイヤーは、取ったアイテムの記号ごとの数（`items`。減点のアイテムも入る）とゴールしたターン（`goalTurn`）も持つ
 - `packages/scratch-vm/src/extensions/koshien/mock-rival.js` — 内蔵の相手 AI（ゴール優先/アイテム優先/停止/ランダム）
 - `packages/scratch-vm/src/extensions/koshien/mock-maps.js` — 同梱のオリジナル練習マップ
 - `packages/scratch-vm/src/extensions/koshien/map-utils.js` — マップ文字列・経路計算などの共有ユーティリティ
+- `packages/scratch-vm/src/extensions/koshien/ruby-type-check.js` — 練習ゲームで、本番の Ruby と同じくエラーで止める書き方の判定（つなぐ・＋ − × ÷）
 
 ### infra
 
@@ -186,6 +188,29 @@ AI ソースは base64 化してビューアの `?player1=data:<base64>` クエ�
 - 移動 5 ターンごとに歩行ボーナス +3
 - **妨害キャラクター**: ゴールから出現。近く（周囲 3 マス）のプレイヤーを追いかける（2 マス手前で止まる）。41 ターン目からは怒ってマップ全体を追跡。接触すると -10。草薙剣を取ったプレイヤーは接触で +30（撃退。復活しない）
 - **本番との違いは 1 つだけ**: 1 ターンの制限時間（壁時計タイムアウト）を再現しない。考えながら 1 命令ずつ実行できる
+
+### 本番と同じくエラーで止める書き方
+
+本番のゲームは、ブロックを Ruby に変えて（「AIを試す」「AIを保存」と同じ `ruby-generator`）動かす。Scratch は文字と数を自動で変えるが、Ruby は変えないので、練習ゲームでは動いても本番では止まる書き方がある。練習ゲームでも、ゲームに接続しているあいだは次の書き方で AI を止め、ログに赤い行（どの命令で何がいけないか）と「エラーでAIを止めました」を出す。
+
+| 書き方 | 本番の Ruby | 本番のエラー |
+|---|---|---|
+| 「(文字) と (数) をつなぐ」例: `x:` と プレイヤーの x 座標 | `"x:" + koshien.player_x` | `TypeError` |
+| 「(数) と (文字) をつなぐ」 | `koshien.player_x + ":"` | `TypeError` |
+| (文字) ＋ (数)、(数) ＋ (文字) | `"abc" + 1` | `TypeError` |
+| (文字) − (何か)、(文字) ÷ (何か) | `"abc" - 1` | `NoMethodError` |
+| (数) − ÷ × (文字)、(文字) × (文字) | `1 - "abc"` | `TypeError` |
+
+型は、Ruby の生成が出す型にそろえる。**本番で止まらない書き方は止めない**:
+
+- 数の欄（＋ − × ÷）や、数に見える文字を入れた変数は、Ruby では数になるので止めない（`"5"` ＋ 1 は 6）。
+- 「つなぐ」の数に見える文字は止めない。欄に書いた `3` は Ruby で文字（`"3"`）だが、`3` を入れた変数は数（`@x = 3`）になり、練習ゲームでは見分けられないため。
+- 片側が空の「つなぐ」は止めない（ルビーの `x.to_s` は「(x) と () をつなぐ」になる）。数と数の「つなぐ」は Ruby では足し算になり、止まらない。
+- 文字 ＋ 文字（つなぐ）と 文字 × 数（くり返す）は Ruby でも動くので止めない。
+- 空の値・真偽値・まだ見ていない座標（`nil`）は、ここでは止めない。
+- 止まったあとは、エラーを含んでいた命令（例:「メッセージを (x: と x 座標をつなぐ) にする」）も、あとから押した命令も、ゲームに送らない。停止ボタンを押しても盤面とログは残る。緑の旗で新しいゲームになる。ゲームに接続していないときの振る舞いは、ふつうの Scratch と同じ。
+
+仕組み: 拡張機能が読み込まれたときに、`operator_join` / `operator_add` / `operator_subtract` / `operator_multiply` / `operator_divide` の関数を包む（upstream の `scratch3_operators.js` は変えない）。包んだ関数は、練習ゲームに接続しているあいだだけ値の型を確かめる（`ruby-type-check.js`）。
 
 ## 練習マップ
 
@@ -249,7 +274,7 @@ end
 
 ## テスト
 
-- VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）
+- VM 単体テスト: `packages/scratch-vm/test/unit/extension_koshien.js`（ブロック/クライアント）、`koshien_mock_game.js`（ゲームエンジン）、`koshien_map_utils.js`（ユーティリティ）、`koshien_green_flag_hats.js`（緑の旗 → 接続HAT起動を実 Runtime で検証）、`koshien_ruby_type_check.js`（本番と同じくエラーで止める書き方）
 - GUI 単体テスト: `packages/scratch-gui/test/unit/lib/koshien-mock-config.test.js`、`test/unit/components/koshien-settings-modal.test.jsx`、`test/unit/components/koshien-mock-panel.test.jsx`、`test/unit/reducers/koshien-mock-panel-reducer.test.js`
 - 日本語モード: `packages/scratch-gui/test/unit/lib/dncl/dncl-koshien-*.test.js`（`dncl-koshien-practice-game.test.js` は `docs/dncl/koshien.md` の例の AI が練習ゲームでゴールすることを確かめる）
 

@@ -357,9 +357,9 @@ const alerts = [
         closeButton: true,
         content: (
             <FormattedMessage
-                defaultMessage="Session expired."
-                description="Alert when classroom session expires"
-                id="gui.classroom.sessionExpiredBanner"
+                defaultMessage="Your login has expired."
+                description="Alert when the teacher's classroom login expires"
+                id="gui.classroom.teacherSessionExpiredBanner"
             />
         ),
         level: AlertLevels.WARN,

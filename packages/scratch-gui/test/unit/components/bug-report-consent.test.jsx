@@ -45,4 +45,11 @@ describe('BugReportConsent', () => {
         fireEvent.click(getByTestId('bug-report-consent-cancel'));
         expect(onCancel).toHaveBeenCalledTimes(1);
     });
+
+    test('the privacy policy link opens in a new tab with the external link icon', () => {
+        const { getByRole } = renderConsent({ onAccept: jest.fn(), onCancel: jest.fn() });
+        const link = getByRole('link', { name: /privacy/i });
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
+    });
 });

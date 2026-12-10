@@ -433,6 +433,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'Your session has expired. Please rejoin the classroom.',
     'gui.classroom.sessionExpiredBanner': 'Session expired.',
     'gui.classroom.alert.rejoin': 'Rejoin',
+    'gui.classroom.teacherSessionExpiredBanner': 'Your login has expired.',
+    'gui.classroom.alert.relogin': 'Log in again',
     'gui.classroom.error.networkUnreachable':
         'Could not connect to the server. Please check that your network or firewall allows access to {host} (HTTPS / port 443).',
     'gui.classroom.error.generic': 'An unexpected error occurred. Please try again.',
@@ -858,7 +860,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
     'gui.classroom.shared.urlSet': 'set',
-    'gui.classroom.externalLink.newTab': '(opens in a new tab)',
+    'gui.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',
@@ -895,6 +897,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'Open',
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
+    'gui.classroom.shared.unlistConfirmTitle': 'Withdraw "{title}"?',
+    'gui.classroom.shared.unlistConfirmNote':
+        'It will no longer appear in みんなの課題. You can bring it back anytime with "Republish".',
+    'gui.classroom.shared.unlistDone': 'Withdrew "{title}".',
+    'gui.classroom.shared.republishDone': 'Republished "{title}".',
     'gui.classroom.shared.report': 'Report',
     'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
     'gui.classroom.shared.recommendedNote':

@@ -23,7 +23,7 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
     permissionOf, parseBaseBranch, toMs,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
@@ -590,6 +590,47 @@ function releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base = 
     return { action: 'create', topic, from: base };
 }
 
+/**
+ * decompose が EPIC の子を集める topic ブランチ（純粋関数）。EPIC の子は**いつも** topic 宛てにする
+ * （人間の確認を EPIC ごとに 1 回にまとめる・`.claude/rules/topic-branches.md`）。
+ * 以前は EPIC の本文に `autopilot-base:` があるときだけ子へ書き写し、無ければ worker の判断まかせだったので、
+ * 子が develop 宛てになり、人間が sub-issue ごとに develop へのマージを頼まれた EPIC があった。
+ * - `inherit`: EPIC の本文の行頭に `autopilot-base: topic/...` がある（親の EPIC の topic を継ぐ子の EPIC）。そのまま使う。
+ * - それ以外は {@link releaseTopicPlan} と同じ（`existing` = 子の本文にある・`remote` = リモートにある・`create` = develop から作る）。
+ * @param {{epic:number, title?:string, epicBody?:string, existingBodies?:string[], remoteBranches?:string[], base?:string}} p
+ * @returns {{action:'inherit'|'existing'|'remote'|'create', topic:string, from:(string|null)}}
+ */
+function decomposeTopicPlan({ epic, title, epicBody, existingBodies, remoteBranches, base = 'develop' }) {
+    const own = parseBaseBranch(String(epicBody || ''));
+    if (typeof own === 'string' && /^topic\//.test(own) && !ALT_BRANCH_RE.test(own)) {
+        return { action: 'inherit', topic: own, from: null };
+    }
+    return releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base });
+}
+
+/** ラベルの配列（名前の文字列か `{name}`）を名前の配列にする */
+function labelNames(labels) {
+    return (Array.isArray(labels) ? labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean);
+}
+
+/**
+ * EPIC の子のうち、topic 宛てになっていないもの（純粋関数）。decompose が sub-issue を作ったあとの確かめに使う。
+ * 🧱 infra（develop へ先に出す）と 🚀 after-release（develop に出してからする作業）の子は develop 宛てが正しいので数えない。
+ * 閉じた子も数えない（もう直せない）。sub-issue を持つ子（分解済みの子の EPIC）も数えない（その子が topic 宛てなら足りる）。
+ * @param {{topic:string, children:Array<{number:number, body?:string, labels?:Array, state?:string, subIssues?:number}>}} p
+ * @returns {number[]} 本文の行頭の `autopilot-base:` が `topic` でない子の番号
+ */
+function childrenMissingTopicBase({ topic, children }) {
+    const out = [];
+    for (const c of children || []) {
+        if (!c || /^closed$/i.test(String(c.state || '')) || Number(c.subIssues) > 0) continue;
+        const names = labelNames(c.labels);
+        if (names.includes(INFRA_LABEL) || names.includes(AFTER_RELEASE_LABEL)) continue;
+        if (parseBaseBranch(String(c.body || '')) !== topic) out.push(c.number);
+    }
+    return out;
+}
+
 /** 人間のもの（bot でない・user がある）か。PR の REST はいつも user を返す */
 function isHuman(user) { return Boolean(user) && !isBotish(user); }
 
@@ -704,6 +745,8 @@ module.exports = {
     planReleaseResult,
     releaseTopicBranchName,
     releaseTopicPlan,
+    decomposeTopicPlan,
+    childrenMissingTopicBase,
     handledPrFeedbackRefs,
     selectPrFeedback,
     unknownPrFeedbackAuthors,

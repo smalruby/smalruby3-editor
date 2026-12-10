@@ -7,6 +7,7 @@ const mapUtils = require('./map-utils');
 const { MockGame, ACT_LIMIT } = require('./mock-game');
 const { findMockMap } = require('./mock-maps');
 const { playRivalTurn } = require('./mock-rival');
+const { CHECKED_OPERATORS } = require('./ruby-type-check');
 
 /**
  * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
@@ -194,6 +195,26 @@ class KoshienClient {
     targetCoordinate() {
         return null;
     }
+
+    /**
+     * @returns {boolean} - true while a practice game runs, so the blocks
+     *   are checked the way the real game (Ruby) runs them.
+     */
+    isPracticeRunning() {
+        return false;
+    }
+
+    /**
+     * @returns {boolean} - true after the AI was stopped by an error.
+     */
+    isHalted() {
+        return false;
+    }
+
+    /**
+     * Stop the AI with an error, as the real game does.
+     */
+    haltWithError() {}
 }
 
 /**
@@ -238,7 +259,35 @@ class MockClient extends KoshienClient {
         this._sent = 0;
         this._stepped = false;
         this._finished = false;
+        this._halted = false;
         this._journal = [];
+        this._emitState();
+    }
+
+    /**
+     * @returns {boolean} - true while the game runs and the AI was not stopped.
+     */
+    isPracticeRunning() {
+        return Boolean(this._session) && !this._halted;
+    }
+
+    /**
+     * @returns {boolean} - true after the AI was stopped by an error.
+     */
+    isHalted() {
+        return this._halted;
+    }
+
+    /**
+     * Journal an error the real game (Ruby) stops at, and mark the AI stopped.
+     * The game is kept as it is so the student can read the board and the
+     * journal; the next green flag starts a new game.
+     * @param {string} message - what went wrong and where.
+     */
+    haltWithError(message) {
+        this._journalPush('error', message);
+        this._journalPush('event', 'エラーでAIを止めました（本番のゲームでも、ここで止まります）');
+        this._halted = true;
         this._emitState();
     }
 
@@ -344,6 +393,11 @@ class MockClient extends KoshienClient {
      * @returns {boolean} - true when connected.
      */
     _requireSession(label) {
+        if (this._halted) {
+            // The AI was stopped by an error: like the real game, the block
+            // that held the error (and any block clicked later) sends nothing.
+            return false;
+        }
         if (this._session) {
             return true;
         }
@@ -919,13 +973,83 @@ class KoshienBlocks {
         // (connect_game also resets, see MockClient.connect.)
         // The green flag also fires the connect-game hat: the AI script under
         // "connect to game server" runs from the start, like a real match.
+        // After the AI was stopped by an error, stop keeps the game and the
+        // journal so the student can read what went wrong.
         this._resetMockWorld = this._resetMockWorld.bind(this);
         this._handleProjectStart = this._handleProjectStart.bind(this);
+        this._handleProjectStop = this._handleProjectStop.bind(this);
         if (this.runtime && typeof this.runtime.on === 'function') {
             this.runtime.on('PROJECT_START', this._handleProjectStart);
             this.runtime.on(RESTART_GAME_EVENT, this._handleProjectStart);
-            this.runtime.on('PROJECT_STOP_ALL', this._resetMockWorld);
+            this.runtime.on('PROJECT_STOP_ALL', this._handleProjectStop);
         }
+
+        this._installRubyTypeChecks();
+    }
+
+    /**
+     * While the practice game runs, check "join" and "+ - * /" the way the
+     * real game runs them (as Ruby), and stop the AI where Ruby would stop.
+     *
+     * The operator primitives are wrapped here instead of changing the
+     * upstream operators: outside the practice game the wrapper only calls
+     * the original. A second instance on the same runtime re-wraps the
+     * original, so only one check runs.
+     */
+    _installRubyTypeChecks() {
+        const primitives = this.runtime && this.runtime._primitives;
+        if (!primitives) {
+            return;
+        }
+        CHECKED_OPERATORS.forEach(({ opcode, check }) => {
+            const current = primitives[opcode];
+            if (typeof current !== 'function') {
+                return;
+            }
+            const original = current._koshienOriginal || current;
+            const checked = (args, util) => {
+                if (this._client.isPracticeRunning()) {
+                    const message = check(args);
+                    if (message) {
+                        this._haltOnRubyError(message);
+                    }
+                }
+                return original(args, util);
+            };
+            checked._koshienOriginal = original;
+            primitives[opcode] = checked;
+        });
+        // Blocks already run keep the function they looked up: forget it
+        // (the sprites' scripts and the blocks clicked in the palette).
+        const containers = (this.runtime.targets || []).map((target) => target.blocks);
+        containers.push(this.runtime.flyoutBlocks);
+        containers.forEach((blocks) => {
+            if (blocks && typeof blocks.resetCache === 'function') {
+                blocks.resetCache();
+            }
+        });
+    }
+
+    /**
+     * Journal the error and stop every script, as the real game stops the AI.
+     * @param {string} message - what went wrong and where.
+     */
+    _haltOnRubyError(message) {
+        this._client.haltWithError(message);
+        log.info(`koshien: stopped the AI: ${message}`);
+        if (typeof this.runtime.stopAll === 'function') {
+            this.runtime.stopAll();
+        }
+    }
+
+    /**
+     * Stop: start over cleanly, unless the AI was just stopped by an error.
+     */
+    _handleProjectStop() {
+        if (this._client && typeof this._client.isHalted === 'function' && this._client.isHalted()) {
+            return;
+        }
+        this._resetMockWorld();
     }
 
     /**

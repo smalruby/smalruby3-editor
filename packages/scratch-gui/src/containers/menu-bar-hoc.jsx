@@ -4,13 +4,15 @@ import bindAll from 'lodash.bindall';
 import React from 'react';
 
 // === Smalruby: Start of help menu ===
-// openLessonsLibrary belongs to the lessons button below (one import line
-// because eslint forbids importing the same module twice).
-import {openLessonsLibrary, openTipsLibrary} from '../reducers/modals';
+import {openTipsLibrary} from '../reducers/modals';
 // === Smalruby: End of help menu ===
 // === Smalruby: Start of lessons button ===
-import {markTutorialSeen} from '../reducers/tutorial-onboarding';
 import {isLessonMode} from '../reducers/lesson-mode';
+import {
+    menuLessonsProps,
+    mergeMenuLessonsProps,
+    openMenuLessonsLibrary
+} from '../lib/lessons/open-lessons-library';
 // === Smalruby: End of lessons button ===
 
 const MenuBarHOC = function (WrappedComponent) {
@@ -65,7 +67,10 @@ const MenuBarHOC = function (WrappedComponent) {
         // task bar, so it stays hidden (#1498). Its state is kept and it comes
         // back after leaving. There is no first-time balloon under the Lessons
         // button (#1512).
-        lessonModeActive: isLessonMode(state)
+        lessonModeActive: isLessonMode(state),
+        // While in a classroom assignment with a lesson, the Lessons button
+        // opens only the assignment's challenges (#3311).
+        ...menuLessonsProps(state)
         // === Smalruby: End of lessons button ===
     });
     // === Smalruby: Start of help menu ===
@@ -73,17 +78,15 @@ const MenuBarHOC = function (WrappedComponent) {
     const mapDispatchToProps = dispatch => ({
         onOpenTipsLibrary: () => dispatch(openTipsLibrary()),
         // === Smalruby: Start of lessons button ===
-        onOpenLessonsLibrary: () => {
-            dispatch(markTutorialSeen());
-            dispatch(openLessonsLibrary());
-        }
+        onOpenLessonsLibrary: target => openMenuLessonsLibrary(dispatch, target)
         // === Smalruby: End of lessons button ===
     });
     // === Smalruby: End of help menu ===
     // Allow incoming props to override redux-provided props. Used to mock in tests.
-    const mergeProps = (stateProps, dispatchProps, ownProps) => Object.assign(
-        {}, stateProps, dispatchProps, ownProps
-    );
+    // === Smalruby: Start of lessons button ===
+    // mergeMenuLessonsProps binds the Lessons button to the assignment state (#3311).
+    const mergeProps = mergeMenuLessonsProps;
+    // === Smalruby: End of lessons button ===
     return connect(
         mapStateToProps,
         mapDispatchToProps,

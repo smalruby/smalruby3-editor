@@ -446,6 +446,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'セッションが無効になりました。もう一度参加してください。',
     'gui.classroom.sessionExpiredBanner': 'セッションが無効になりました。',
     'gui.classroom.alert.rejoin': '参加しなおす',
+    'gui.classroom.teacherSessionExpiredBanner': 'ログインが切れました。',
+    'gui.classroom.alert.relogin': 'ログインしなおす',
     'gui.classroom.error.networkUnreachable':
         'サーバーに接続できませんでした。ネットワークやファイアウォールの設定で {host}（HTTPS / 443）への通信が許可されているかご確認ください。',
     'gui.classroom.error.googleTokenExpired':
@@ -900,7 +902,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': '所属',
     'gui.classroom.shared.noneValue': 'なし',
     'gui.classroom.shared.urlSet': 'あり',
-    'gui.classroom.externalLink.newTab': '（新しいタブで開きます）',
+    'gui.externalLink.newTab': '（新しいタブで開きます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': '共有する',
     'gui.classroom.shared.published': '「みんなの課題」に公開しました: {title}（© {author} / CC BY 4.0）',
@@ -974,6 +976,10 @@ export default {
     'gui.classroom.shared.urlOpen': '開く',
     'gui.classroom.shared.unlist': '取り下げる',
     'gui.classroom.shared.republish': '再公開する',
+    'gui.classroom.shared.unlistConfirmTitle': '「{title}」を取り下げますか？',
+    'gui.classroom.shared.unlistConfirmNote': 'みんなの課題に出なくなります。［再公開する］でいつでも戻せます。',
+    'gui.classroom.shared.unlistDone': '「{title}」を取り下げました',
+    'gui.classroom.shared.republishDone': '「{title}」を再公開しました',
     'gui.classroom.shared.report': '通報',
     'gui.classroom.shared.reportPlaceholder': '例: 内容が教育に適さない画像を含んでいる',
     'gui.classroom.shared.reportSubmit': '通報を送る',
