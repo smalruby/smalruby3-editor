@@ -5817,7 +5817,7 @@ const rubyLesson0 = defineLesson({
             },
             steps: withTitles('ruby1-l0-command-list', [
                 // 一覧ははじめから開いている（ブラウザが覚えた開閉）。スイッチを押すと閉じてしまうので、押させずに
-                // 一覧が出ていることを見せ、「次へ」で進む（出ていないときだけ押す・#3351）
+                // 一覧が出ていることを見せ、「進める」で進む（出ていないときだけ押す・#3351）
                 { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_COMMAND_LIST } },
                 {
                     target: HINT_TARGETS.RUBY_EDITOR,
