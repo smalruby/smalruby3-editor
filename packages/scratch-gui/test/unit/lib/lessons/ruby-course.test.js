@@ -7,6 +7,7 @@ import {
     COURSE_CATEGORIES,
     COURSES,
     LANGUAGES,
+    MATERIAL_KINDS,
     SUBJECTS,
     courseLessons,
     localizeCode,
@@ -83,6 +84,13 @@ describe('Ruby course R1 "きょうからプログラマー（Ruby）" (#3045)',
         // ブロックのコースのあとに置く（レッスン表の言語の帯は、コースのある言語のボタンだけを出す）
         expect(COURSES.indexOf(course)).toBeGreaterThan(COURSES.indexOf(findCourse('kyou-kara-programmer')));
         expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+    });
+
+    test('has the chapter 1 of the book as the related material, like the blocks course (#3349)', () => {
+        expect(course.materials.map((m) => [m.id, m.kind, m.url])).toEqual([
+            ['kirakira-ruby-ch1', MATERIAL_KINDS.BOOK, null],
+        ]);
+        expect(course.materials).toEqual(findCourse('kyou-kara-programmer').materials);
     });
 
     test('opens the Ruby tab in furigana mode with the commands of Ruby version 2', () => {
