@@ -21,9 +21,11 @@ const { promisify } = require('util');
 
 const project = require('./project');
 const { readResultFile } = require('./contract');
-const { sanitizeForSurface } = require('./phases');
+const { sanitizeForSurface, HITL_LABEL } = require('./phases');
 const L = require('./learnings');
 const T = require('./tasks');
+const C = require('./credentials');
+const credentialsIo = require('./credentials-io');
 
 const execFileP = promisify(execFile);
 
@@ -110,7 +112,7 @@ function learningsResponse(cfg, state) {
     const s = lt(state);
     const plan = L.learningsPrPlan(entries, { nowMs: cfg.now(), pr, threshold: cfg.learningsThreshold });
     const action = L.learningsAction({
-        plan, pr, creating: s.learningsBusy === 'create', merging: s.learningsBusy === 'merge',
+        plan, pr, creating: s.learningsBusy === 'create', merging: s.learningsBusy === 'check',
     });
     return {
         count: entries.length,
@@ -169,7 +171,7 @@ async function runDetachedWorker(p, deps) {
  */
 async function startLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
-    if (s.learningsBusy) return { started: false, error: 'busy' };
+    if (s.learningsBusy) return { started: false, error: 'busy', notNow: true }; // もう作っている（#3026）
     const root = rootOf(cfg);
     const entries = listLearnings(root);
     const pr = readPrRecord(root);
@@ -209,37 +211,42 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
 }
 
 /**
- * 学びの PR を、CI が通っていればマージする（モニターのボタン・`POST /learnings/merge`）。
- * PR が閉じられていたら記録だけ消す（学びは残る＝次に PR にし直せる）。
+ * 学びの PR を確かめる（モニターのボタン・`POST /learnings/check`・#3259）。develop は人間の Approve が必須なので、
+ * Bot はマージしない。モニターが PR を開き、人間が GitHub で Approve してマージする。
+ * - マージされていたら、PR に入れた学びと記録を消す（学びの worktree も片づける）
+ * - 閉じられていたら記録だけ消す（学びは残る＝次に PR にし直せる）
+ * - 開いていれば、マージしてよいか（CI・変えたファイル）を返す。読むだけで何も書かない
  */
-async function mergeLearningsPr(cfg, state, log, deps = {}) {
+async function checkLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
-    if (s.learningsBusy) return { merged: false, error: 'busy' };
+    if (s.learningsBusy) return { merged: false, error: 'busy', notNow: true };
     const root = rootOf(cfg);
     const rec = readPrRecord(root);
     if (!rec || !rec.number) return { merged: false, error: '学びの PR はありません' };
-    s.learningsBusy = 'merge';
+    const url = `https://github.com/${cfg.repo}/pull/${rec.number}`;
+    s.learningsBusy = 'check';
     try {
         const p = deps.project || project;
         const info = await p.getPrMergeStatus(cfg.repo, rec.number, await p.readToken());
         if (info.merged || info.state === 'closed') {
             if (info.merged) removeLearnings(root, rec.ids);
             fs.rmSync(prRecordPath(root), { force: true });
-            return { merged: Boolean(info.merged), cleared: true, reason: info.merged ? 'もうマージされていました' : 'PR は閉じられていました' };
+            if (info.merged && rec.key) {
+                log(`learnings: PR #${rec.number} は develop にマージされました。学びを片づけます`);
+                const exec = deps.execFileP || execFileP;
+                exec(path.join(root, 'bin', 'autopilot-worktree'), ['remove', rec.key, '--delete-branch'], { cwd: root })
+                    .catch(() => { /* 片付けの失敗は致命ではない */ });
+            }
+            return {
+                merged: Boolean(info.merged), cleared: true, pr: rec.number, url,
+                reason: info.merged ? `PR #${rec.number} はマージされました。学びを片づけました` : `PR #${rec.number} は閉じられていました（学びは残します）`,
+            };
         }
         const verdict = L.canMergeLearningsPr({ ...info, checks: L.summarizeChecks(info.checkRuns) });
-        if (!verdict.ok) return { merged: false, reason: verdict.reason };
-        // head ブランチはリポジトリの設定で自動で消える（#2385 の mergePr と同じ前提）
-        await p.mergePr(cfg.repo, rec.number, await p.botToken());
-        removeLearnings(root, rec.ids);
-        fs.rmSync(prRecordPath(root), { force: true });
-        log(`learnings: PR #${rec.number} を develop にマージしました`);
-        if (rec.key) {
-            const exec = deps.execFileP || execFileP;
-            exec(path.join(root, 'bin', 'autopilot-worktree'), ['remove', rec.key, '--delete-branch'], { cwd: root })
-                .catch(() => { /* 片付けの失敗は致命ではない */ });
-        }
-        return { merged: true, pr: rec.number };
+        return {
+            merged: false, ready: verdict.ok, pr: rec.number, url,
+            reason: verdict.ok ? `${verdict.reason}。GitHub で Approve してマージしてください` : verdict.reason,
+        };
     } catch (e) {
         const msg = sanitizeForSurface(e.message || String(e), 300);
         s.lastLearningsError = msg;
@@ -328,7 +335,16 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     let outcome = 'failed';
     let summary = null;
     log(`task ${def.id}: 実行します（${reason === 'forced' ? 'いま実行' : '予定の時刻'}）`);
+    let extra = null;
     try {
+        if (def.builtin) {
+            // 組み込みのタスクは worker を起こさずに daemon が行う（#3355）
+            const r = await runBuiltinTask(def, cfg, loadTaskState(root)[def.id], log, deps);
+            outcome = r.signal;
+            summary = r.summary;
+            extra = r.record;
+            return;
+        }
         const promptRel = `tmp/autopilot-task-${def.id}.md`;
         const r = await runDetachedWorker({
             key: `task-${def.id}`, phase: 'task', skill: 'autopilot-task', cfg, log, state,
@@ -358,10 +374,85 @@ async function runTask(def, reason, cfg, state, log, deps = {}) {
     } finally {
         const st = loadTaskState(root);
         st[def.id] = T.recordTaskRun(st[def.id], { def, reason, startedAt, endedAt: cfg.now(), outcome, summary });
+        if (extra) st[def.id] = { ...st[def.id], ...extra };
         saveTaskState(root, st);
         s.taskRuns.delete(def.id);
         log(`task ${def.id}: ${outcome}${summary ? ` — ${summary}` : ''}`);
     }
+}
+
+/**
+ * 組み込みのタスクを daemon の中で行う（#3355）。
+ * @returns {Promise<{signal: string, summary: string, record?: object}>} record はタスクの記録に足す値
+ */
+async function runBuiltinTask(def, cfg, prevState, log, deps = {}) {
+    if (def.builtin === 'credential-expiry') return runCredentialExpiryCheck(cfg, prevState, log, deps);
+    return { signal: 'error', summary: `unknown builtin: ${def.builtin}` };
+}
+
+/**
+ * 鍵と読むだけの PAT の期限を確かめ、残りが 14 日を切ったら人間待ちの Issue を出す（#3355）。
+ * 判断は credentials.js の `credentialAlertPlan`。Issue を作る・Project に入れる・🙋 を付けるのは daemon
+ * （単一ライター）。前の知らせの記録はタスクの記録（`tmp/autopilot-tasks-state.json`）の `credentialAlert` に持つ。
+ * 開発者ごとに daemon が動くので、それぞれが自分の環境の鍵と PAT だけを見る。
+ * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now }
+ * @param {object} prevState このタスクの前の記録
+ * @param {function} log
+ * @param {object} [deps] テスト用（collect / io）
+ */
+async function runCredentialExpiryCheck(cfg, prevState, log, deps = {}) {
+    const io = { ...project, ...(deps.io || {}) };
+    const collect = deps.collectCredentialExpiry || credentialsIo.collectCredentialExpiry;
+    const report = await collect({ env: process.env, nowMs: cfg.now() }, { gh: deps.credentialGh || credentialsIo.projectGh });
+    const prev = (prevState && prevState.credentialAlert) || null;
+    let issueOpen = false;
+    if (prev && Number.isInteger(prev.issue)) {
+        try {
+            issueOpen = (await io.getIssueMeta(cfg.repo, prev.issue, await io.readToken())).state === 'OPEN';
+        } catch (e) {
+            // 確かめられないときは開いているとみなす（二重に Issue を作らない側に倒す）
+            issueOpen = true;
+            log(`task credential-expiry-check: #${prev.issue} の状態を確かめられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+    }
+    let plan = C.credentialAlertPlan(report, prev, { issueOpen, assignee: cfg.assignee });
+    if (plan.action === 'create') {
+        // 記録が消えた・前の Issue が閉じたときも、同じ担当の開いた人間待ちの Issue があれば作らない（二重にしない）
+        let found = null;
+        try {
+            found = C.pickCredentialAlertIssue(await io.listOpenIssuesByLabel(cfg.repo,
+                { label: HITL_LABEL, assignee: cfg.assignee || undefined }, await io.readToken()), cfg.assignee);
+        } catch (e) {
+            // 探せなくても知らせは止めない（週 1 回なので、逃すと次は 7 日後になる）
+            log(`task credential-expiry-check: 開いた Issue を探せませんでした（作ります）: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        if (found != null) {
+            plan = C.credentialAlertPlan(report, { issue: found, stage: plan.stage, ids: plan.record.ids },
+                { issueOpen: true, assignee: cfg.assignee });
+            log(`task credential-expiry-check: 開いた人間待ちの Issue #${found} があるので作りません`);
+        }
+    }
+    let record = plan.record;
+    if (plan.action === 'create') {
+        const token = await io.botToken();
+        const number = await io.createIssue(cfg.repo, {
+            title: plan.title, body: plan.body, labels: [HITL_LABEL],
+            assignees: cfg.assignee ? [cfg.assignee] : [],
+        }, token);
+        record = { ...plan.record, issue: number };
+        try {
+            const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
+            await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, C.credentialAlertIntents(), token);
+        } catch (e) {
+            log(`task credential-expiry-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
+        }
+        log(`task credential-expiry-check: 人間待ちの Issue #${number} を作りました`);
+    } else if (plan.action === 'comment') {
+        await io.postIssueComment(cfg.repo, plan.issue, plan.comment, await io.botToken());
+        log(`task credential-expiry-check: #${plan.issue} にコメントを足しました（${plan.stage}）`);
+    }
+    const summary = C.credentialSummary(report, plan);
+    return { signal: 'done', summary, record: { credentialAlert: record } };
 }
 
 /**
@@ -414,8 +505,8 @@ function handleLearnTasksHttp(req, res, url, ctx) {
             .then((r) => send(r.started ? 200 : 409, r)).catch(fail);
         return true;
     }
-    if (req.method === 'POST' && p === '/learnings/merge') {
-        mergeLearningsPr(cfg, state, log, deps).then((r) => send(200, r)).catch(fail);
+    if (req.method === 'POST' && p === '/learnings/check') {
+        checkLearningsPr(cfg, state, log, deps).then((r) => send(200, r)).catch(fail);
         return true;
     }
     if (req.method === 'GET' && p === '/tasks') { send(200, tasksResponse(cfg, state)); return true; }
@@ -460,13 +551,15 @@ module.exports = {
     readPrRecord,
     learningsResponse,
     startLearningsPr,
-    mergeLearningsPr,
+    checkLearningsPr,
     loadTasks,
     addLocalTask,
     loadTaskState,
     tasksResponse,
     applyDueTasks,
     runTask,
+    runBuiltinTask,
+    runCredentialExpiryCheck,
     runDetachedWorker,
     runningWorkers,
     handleLearnTasksHttp,

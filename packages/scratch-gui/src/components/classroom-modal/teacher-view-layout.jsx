@@ -78,6 +78,7 @@ export const TeacherSubView = ({
     children,
     className,
     closeLabel,
+    closeTestId,
     error,
     errorTitle,
     footer,
@@ -95,7 +96,13 @@ export const TeacherSubView = ({
     return (
         <Container className={className || styles.panelInnerView} data-testid={testId} {...submitProps}>
             {onClose ? (
-                <TeacherCloseRow closeLabel={closeLabel} title={title} unsaved={unsaved} onClose={onClose}>
+                <TeacherCloseRow
+                    closeLabel={closeLabel}
+                    closeTestId={closeTestId}
+                    title={title}
+                    unsaved={unsaved}
+                    onClose={onClose}
+                >
                     {titleEnd}
                 </TeacherCloseRow>
             ) : title ? (
@@ -117,6 +124,8 @@ TeacherSubView.propTypes = {
     className: PropTypes.string,
     /** ✕ の名前（行き先。「課題一覧に戻る」など）。`onClose` と対で渡す。 */
     closeLabel: PropTypes.string,
+    /** ✕ の data-testid（既存の名前を残したいときだけ）。 */
+    closeTestId: PropTypes.string,
     error: PropTypes.string,
     errorTitle: PropTypes.string,
     /** セカンダリ左・プライマリ右で並べるボタン行。 */

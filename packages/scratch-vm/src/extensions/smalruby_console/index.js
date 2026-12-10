@@ -1,0 +1,201 @@
+const ArgumentType = require('../../extension-support/argument-type');
+const BlockType = require('../../extension-support/block-type');
+const Cast = require('../../util/cast');
+let formatMessage = require('format-message');
+const translations = require('./translations.json');
+const blockIconURI = require('./console-icon-uri');
+
+/**
+ * The event the console emits for each line it shows (`runtime.emit(PRINT_EVENT, text)`).
+ * The GUI keeps the lines and draws the console (it is not in the VM, so the
+ * lines are not saved with the project).
+ * @type {string}
+ */
+const PRINT_EVENT = 'SMALRUBY_CONSOLE_PRINT';
+
+/**
+ * The full-width characters the IME types for a number, and their half-width ones
+ * (`ー` and `−` (U+2212) are the minus the IME often types for `-`; U+3000 is the space).
+ * @type {RegExp}
+ */
+const FULL_WIDTH_NUMBER_CHARS = /[０-９＋－．ー\u2212\u3000]/g;
+
+/**
+ * Turn the full-width characters of a number into the half-width ones.
+ * @param {string} text - The text.
+ * @returns {string} The text with the half-width characters.
+ */
+const toHalfWidth = (text) =>
+    text.replace(FULL_WIDTH_NUMBER_CHARS, (c) => {
+        if (c === 'ー' || c === '\u2212') return '-';
+        if (c === '\u3000') return ' ';
+        return String.fromCharCode(c.charCodeAt(0) - 0xfee0);
+    });
+
+// The digits at the start of a text (after spaces and a sign), as Ruby's `String#to_i` reads them.
+const INTEGER_AT_START = /^\s*([+-]?\d+(?:_\d+)*)/;
+
+/**
+ * Read a text as an integer as Ruby's `String#to_i`: the digits at the start (after
+ * spaces and a sign), 0 when there are none. Full-width digits and signs are read as
+ * the half-width ones: the students often type numbers with the IME on, and the
+ * Japanese mode takes both widths when it reads (docs/dncl/policy.md).
+ * @param {string} text - The text.
+ * @returns {number} The integer.
+ */
+const toInteger = (text) => {
+    const match = INTEGER_AT_START.exec(toHalfWidth(Cast.toString(text)));
+    if (!match) return 0;
+    const n = Number(match[1].replace(/_/g, ''));
+    return n === 0 ? 0 : n;
+};
+
+/**
+ * Whether `toInteger` finds digits at the start of a text (it gives 0 when there are none).
+ * @param {string} text - The text.
+ * @returns {boolean} True when the text starts with an integer.
+ */
+const hasInteger = (text) => INTEGER_AT_START.test(toHalfWidth(Cast.toString(text)));
+
+const setupTranslations = () => {
+    const localeSetup = formatMessage.setup();
+    if (localeSetup && localeSetup.translations[localeSetup.locale]) {
+        Object.assign(localeSetup.translations[localeSetup.locale], translations[localeSetup.locale]);
+    }
+};
+
+/**
+ * The console: `表示する` (print a line) and `入力する` (take an answer) of the
+ * Japanese mode (docs/dncl/design.md, chapter 5). The only extension the
+ * Japanese mode adds: the rest of a Japanese program is the usual blocks.
+ *
+ * The input is the question of the sensing blocks (`聞いて待つ`) with no words,
+ * so the questions of both wait in the one queue, and the GUI answers them in
+ * the console while it is shown (on the stage otherwise).
+ */
+class SmalrubyConsoleBlocks {
+    static get EXTENSION_ID() {
+        return 'smalrubyConsole';
+    }
+
+    static get PRINT_EVENT() {
+        return PRINT_EVENT;
+    }
+
+    /**
+     * Read a text as an integer as Ruby's `String#to_i` (full-width digits too).
+     * @param {string} text - The text.
+     * @returns {number} The integer.
+     */
+    static toInteger(text) {
+        return toInteger(text);
+    }
+
+    /**
+     * Whether `toInteger` finds digits at the start of a text (`"abc"` has none: 0).
+     * @param {string} text - The text.
+     * @returns {boolean} True when the text starts with an integer.
+     */
+    static hasInteger(text) {
+        return hasInteger(text);
+    }
+
+    constructor(runtime) {
+        this.runtime = runtime;
+        if (runtime && runtime.formatMessage) formatMessage = runtime.formatMessage;
+        setupTranslations();
+    }
+
+    getInfo() {
+        setupTranslations();
+        return {
+            id: SmalrubyConsoleBlocks.EXTENSION_ID,
+            name: formatMessage({
+                id: 'smalrubyConsole.categoryName',
+                default: 'Console',
+                description: 'Label for the console extension category',
+            }),
+            color1: '#5C6B73',
+            color2: '#4D5A61',
+            color3: '#3F4A50',
+            blockIconURI,
+            blocks: [
+                {
+                    opcode: 'print',
+                    blockType: BlockType.COMMAND,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.print',
+                        default: 'print [TEXT]',
+                        description: 'show a line in the console',
+                    }),
+                    arguments: {
+                        TEXT: {
+                            type: ArgumentType.STRING,
+                            defaultValue: formatMessage({
+                                id: 'smalrubyConsole.print.defaultText',
+                                default: 'Hello!',
+                                description: 'the default text of the print block',
+                            }),
+                        },
+                    },
+                },
+                {
+                    opcode: 'input',
+                    blockType: BlockType.REPORTER,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.input',
+                        default: 'input',
+                        description: 'wait for an answer in the console and report it',
+                    }),
+                    disableMonitor: true,
+                },
+                {
+                    opcode: 'inputInteger',
+                    blockType: BlockType.REPORTER,
+                    text: formatMessage({
+                        id: 'smalrubyConsole.inputInteger',
+                        default: 'input an integer',
+                        description: 'wait for an answer in the console and report it as an integer',
+                    }),
+                    disableMonitor: true,
+                },
+            ],
+            translationMap: translations,
+        };
+    }
+
+    /**
+     * Show a line in the console.
+     * @param {object} args - The arguments (`TEXT`).
+     */
+    print(args) {
+        this.runtime.emit(PRINT_EVENT, Cast.toString(args.TEXT));
+    }
+
+    /**
+     * Wait for an answer and report it. The question is the one of `聞いて待つ`
+     * with no words (`sensing_askandwait`), so its answer is also `答え`.
+     * @param {object} args - The arguments (none).
+     * @param {object} util - The block utility.
+     * @returns {Promise<string>} The answer.
+     */
+    input(args, util) {
+        const ask = this.runtime._primitives.sensing_askandwait;
+        const answer = this.runtime._primitives.sensing_answer;
+        if (!ask || !answer) return '';
+        return Promise.resolve(ask({ QUESTION: '' }, util)).then(() => Cast.toString(answer()));
+    }
+
+    /**
+     * Wait for an answer and report it as an integer (`【整数を入力】`, Ruby's
+     * `console.gets.to_i`). The answer (`答え`) stays as typed.
+     * @param {object} args - The arguments (none).
+     * @param {object} util - The block utility.
+     * @returns {Promise<number>} The integer.
+     */
+    inputInteger(args, util) {
+        return Promise.resolve(this.input(args, util)).then(toInteger);
+    }
+}
+
+module.exports = SmalrubyConsoleBlocks;

@@ -216,7 +216,10 @@ test('normalizeDelegateBody: positive integer issue only', () => {
     assert.equal(normalizeDelegateBody({ issue: 0 }).ok, false);
     assert.equal(normalizeDelegateBody({ issue: 1.5 }).ok, false);
     assert.equal(normalizeDelegateBody({ issue: 'abc' }).ok, false);
-    assert.deepEqual(normalizeDelegateBody({ issue: '12' }), { ok: true, issue: 12 });
+    assert.deepEqual(normalizeDelegateBody({ issue: '12' }), { ok: true, issue: 12, confirmHumanWork: false });
+    // 人間の作業を AI に渡す確かめ（#3167）は true のときだけ
+    assert.equal(normalizeDelegateBody({ issue: 12, confirmHumanWork: true }).confirmHumanWork, true);
+    assert.equal(normalizeDelegateBody({ issue: 12, confirmHumanWork: 'yes' }).confirmHumanWork, false);
 });
 
 test('planDelegate: per item kind', () => {
@@ -288,6 +291,47 @@ test('delegateOnce: releases 🙋 (Issue and PR), remembers it, then asks for a 
     assert.equal((await delegateOnce(ctx, { issue: 9 }, delegateIo([]))).status, 409);
 });
 
+test('delegateOnce: 「いまはできない」の断り（worker が走っている・処理中）にだけ notNow を付ける（#3026）', async () => {
+    const state = { running: new Map([[9, {}]]), board: { items: [wait()] } };
+    const ctx = { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => 5 };
+    const running = await delegateOnce(ctx, { issue: 9 }, delegateIo([]));
+    assert.equal(running.status, 409);
+    assert.equal(running.body.code, 'running');
+    assert.equal(running.body.notNow, true);
+    // 処理中の二度押し（in-flight）
+    state.running = new Map();
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const slow = { ...delegateIo([]), editLabels: () => gate };
+    const first = delegateOnce(ctx, { issue: 9 }, slow);
+    await new Promise((r) => setImmediate(r));
+    const dup = await delegateOnce(ctx, { issue: 9 }, delegateIo([]));
+    assert.equal(dup.body.code, 'in-flight');
+    assert.equal(dup.body.notNow, true);
+    release();
+    await first;
+    // 直す必要のある断り（🙋 が無い）には付けない
+    const nohitl = await delegateOnce({ ...ctx, state: { running: new Map(), board: { items: [wait({ hitlLabel: false, labels: [] })] } } }, { issue: 9 }, delegateIo([]));
+    assert.equal(nohitl.body.code, 'not-human-wait');
+    assert.equal(nohitl.body.notNow, undefined);
+});
+
+test('answerOnce / proceedMonitorAnswer: 処理中の二度押しと worker が走っている断りに notNow を付ける（#3026）', async () => {
+    const store = createAnswerStore({ now: () => 0 });
+    store.setQuestions(7, { phase: 'triage', round: 1, questions: [QUESTIONS[0]] });
+    let release;
+    const ctx = { store, now: () => 9, onProceed: () => new Promise((r) => { release = () => r({ status: 200, body: {} }); }) };
+    const first = answerOnce(ctx, { issue: 7, answers: [{ q: 'q1', key: 'a' }], proceed: true });
+    const dup = await answerOnce(ctx, { issue: 7, answers: [{ q: 'q1', key: 'a' }], proceed: true });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.body.notNow, true);
+    release();
+    await first;
+    const r = await proceedMonitorAnswer(7, store.get(7), {}, { cfg: { repo: 'o/r' }, state: { running: new Map([[7, {}]]) }, log: () => {} });
+    assert.equal(r.status, 409);
+    assert.equal(r.body.notNow, true);
+});
+
 test('delegateOnce: Backlog EPIC moves to Sprint Backlog before releasing 🙋', async () => {
     const calls = [];
     const state = { running: new Map(), board: { items: [wait({ status: 'Backlog', kind: 'EPIC' })] } };
@@ -313,6 +357,60 @@ test('delegateOnce: rejects bad input, unknown items, open questions; failures k
     assert.ok(!r.body.error.includes('ghp_abcdefghijklmnopqrstuvwxyz0123'));
     assert.equal(epic.monitorReleases, undefined);
     assert.equal(epic.board.items[0].hitlLabel, true);
+});
+
+// 答えたあとの Backlog の EPIC（🙋 が外れている）も「分解を始めてもらう」を受ける（#2862）
+test('planDelegate / humanWaitRows: Backlog EPIC without 🙋 is still delegatable (decompose)', () => {
+    const answered = wait({ status: 'Backlog', kind: 'EPIC', hitlLabel: false, labels: [] });
+    const p = planDelegate(answered);
+    assert.deepEqual([p.ok, p.action, p.intents, p.nextPhase], [true, 'decompose', [{ field: 'Status', value: 'Sprint Backlog' }], 'decompose']);
+    // 🧭 が付いていると Sprint Backlog に動かしても進まないので受けない
+    assert.equal(planDelegate({ ...answered, labels: ['🧭 tracking'] }).code, 'tracker');
+    // 相談中・Backlog の Issue（人間の作業）・ほかの Status は、これまでどおり 🙋 が要る
+    assert.equal(planDelegate({ ...answered, aiStatus: 'Discussing' }).code, 'not-human-wait');
+    // Backlog の Kind=Issue（🙋 なし）は「AI に始めてもらう」で受ける（#3167）
+    assert.equal(planDelegate({ ...answered, kind: 'Issue' }).action, 'start');
+    assert.equal(planDelegate({ ...answered, status: 'Sprint Backlog' }).code, 'not-human-wait');
+    assert.equal(planDelegate(answered, { running: true }).code, 'running');
+    assert.equal(planDelegate(answered, { openQuestions: true }).code, 'open-questions');
+    // 作業机に出る（人間の番）
+    const rows = humanWaitRows([answered, { ...answered, issue: 10, aiStatus: 'Discussing' }]);
+    assert.deepEqual(rows.map((r) => [r.issue, r.delegate.ok, r.delegate.action]), [[9, true, 'decompose']]);
+});
+
+test('delegateOnce: answered Backlog EPIC moves to Sprint Backlog (no 🙋 to remove)', async () => {
+    const calls = [];
+    const state = { running: new Map(), board: { items: [wait({ status: 'Backlog', kind: 'EPIC', hitlLabel: false, labels: [] })] } };
+    const io = { ...delegateIo(calls, { pr: null }), getIssueLabels: async () => [] };
+    const r = await delegateOnce({ cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now: () => 1 }, { issue: 9 }, io);
+    assert.deepEqual(r.body, { ok: true, issue: 9, action: 'decompose', nextPhase: 'decompose' });
+    assert.deepEqual(calls, [['intents', 'PVTI_9', [{ field: 'Status', value: 'Sprint Backlog' }]]]);
+    assert.equal(state.board.items[0].status, 'Sprint Backlog');
+});
+
+test('delegateOnce: a refusal leaves one log line and a Japanese message for the toast', async () => {
+    const lines = [];
+    const state = { running: new Map(), board: { items: [wait({ hitlLabel: false, labels: [] })] } };
+    const r = await delegateOnce({ cfg: { repo: 'o/r' }, state, log: (l) => lines.push(l), now: () => 1 }, { issue: 9 }, delegateIo([]));
+    assert.equal(r.status, 409);
+    assert.equal(r.body.code, 'not-human-wait');
+    assert.match(r.body.message, /🙋 が付いていないので任せられません.*モニターを更新/);
+    assert.deepEqual(lines, ['#9: delegate refused (not-human-wait): no 🙋 HITL label']);
+    // 指示の段が違う・Project に無い も同じく残す
+    const lines2 = [];
+    const ctx2 = { cfg: { repo: 'o/r' }, state: { running: new Map(), board: { items: [wait()] } }, log: (l) => lines2.push(l), now: () => 1 };
+    assert.equal((await delegateOnce(ctx2, { issue: 9, instruction: 'x' }, delegateIo([]))).body.code, 'no-instruction-phase');
+    assert.equal((await delegateOnce(ctx2, { issue: 99 }, delegateIo([]))).body.code, 'unknown-item');
+    assert.deepEqual(lines2.map((l) => l.match(/refused \(([^)]+)\)/)[1]), ['no-instruction-phase', 'unknown-item']);
+});
+
+test('delegateRefusalMessage: every planDelegate code has a Japanese message', () => {
+    const { delegateRefusalMessage, DELEGATE_REFUSAL_MESSAGES } = require('../src/phases');
+    for (const code of ['unknown-item', 'not-human-wait', 'running', 'open-questions', 'resting', 'tracker', 'human-work', 'no-ai-phase']) {
+        assert.ok(DELEGATE_REFUSAL_MESSAGES[code], code);
+    }
+    assert.match(delegateRefusalMessage('weird'), /weird/);
+    assert.match(delegateRefusalMessage(null), /理由不明/);
 });
 
 // 俯瞰ボード（GET /board）の item は 🙋 を `hitl` で持つ（listItems の `hitlLabel` ではない）。どちらでも読む（#2404）
@@ -347,10 +445,13 @@ test('renderMonitorInstructionComment: marker, who, text; monitorInstructionText
     assert.equal(monitorInstructionText('no marker'), '');
 });
 
-test('isMonitorInstructionComment: only marked comments by the Bot (user-less comments go by the marker)', () => {
+test('isMonitorInstructionComment: only marked comments by the autopilot Bot (#2900: not user-less, not other bots)', () => {
     assert.equal(isMonitorInstructionComment(instr(1, 'a')), true);
     assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: HUMAN })), false); // 人間が目印を写しても指示にしない
-    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), true);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'outsider', type: 'User' } })), false);
+    assert.equal(isMonitorInstructionComment(instr(1, 'a', { user: { login: 'other-app[bot]', type: 'Bot' } })), false);
+    // 書いた人の無い形は目印だけで信じない（daemon の listIssueComments は書いた人を残す）
+    assert.equal(isMonitorInstructionComment({ id: 1, body: renderMonitorInstructionComment({ text: 'a' }) }), false);
     assert.equal(isMonitorInstructionComment({ id: 2, body: 'FYI1 を直して', user: HUMAN }), false);
     assert.equal(isMonitorInstructionComment(null), false);
 });
@@ -359,15 +460,15 @@ test('addressReviewMarker: handled-instructions round-trips and keeps the old fo
     assert.equal(addressReviewMarker([12]), '<!-- autopilot-address-review handled-reviews=12 -->');
     const m = addressReviewMarker([12], [300, '301', 300, 0]);
     assert.equal(m, '<!-- autopilot-address-review handled-reviews=12 handled-instructions=300,301 -->');
-    const comments = [{ body: `${m}\n対応` }, { body: addressReviewMarker([], [302]) }];
+    const comments = [{ body: `${m}\n対応`, user: BOT }, { body: addressReviewMarker([], [302]), user: BOT }];
     assert.deepEqual([...handledReviewIds(comments)], [12]);
     assert.deepEqual([...handledInstructionIds(comments)], [300, 301, 302]);
-    assert.deepEqual([...handledInstructionIds([{ body: addressReviewMarker([5]) }])], []);
+    assert.deepEqual([...handledInstructionIds([{ body: addressReviewMarker([5]), user: BOT }])], []);
     // 以前の正規表現が受けていた、ID の一覧の空白・`-->` の前の空白なしも受ける
     const spaced = [
-        { body: '<!-- autopilot-address-review handled-reviews=1, 2 -->' },
-        { body: '<!-- autopilot-address-review handled-reviews=3-->' },
-        { body: '<!-- autopilot-address-review handled-reviews=4 handled-instructions=7, 8 -->' },
+        { body: '<!-- autopilot-address-review handled-reviews=1, 2 -->', user: BOT },
+        { body: '<!-- autopilot-address-review handled-reviews=3-->', user: BOT },
+        { body: '<!-- autopilot-address-review handled-reviews=4 handled-instructions=7, 8 -->', user: BOT },
     ];
     assert.deepEqual([...handledReviewIds(spaced)], [1, 2, 3, 4]);
     assert.deepEqual([...handledInstructionIds(spaced)], [7, 8]);
@@ -393,7 +494,7 @@ test('normalizeDelegateInstruction / planMonitorInstructionPost', () => {
     assert.equal(normalizeDelegateInstruction({ instruction: 'x'.repeat(4001) }).ok, false);
     assert.deepEqual(normalizeDelegateInstruction({ instruction: ' a\r\nb ' }), { ok: true, instruction: 'a\nb' });
     assert.deepEqual(planMonitorInstructionPost([instr(5, 'a')], 'a'), { action: 'skip', existingId: 5 });
-    assert.deepEqual(planMonitorInstructionPost([instr(5, 'a'), { body: addressReviewMarker([], [5]) }], 'a'), { action: 'post' });
+    assert.deepEqual(planMonitorInstructionPost([instr(5, 'a'), { body: addressReviewMarker([], [5]), user: BOT }], 'a'), { action: 'post' });
     assert.deepEqual(planMonitorInstructionPost([], 'a'), { action: 'post' });
 });
 
@@ -402,7 +503,7 @@ test('openPrNumber / reviewFindingsView: latest round with its own counts', () =
     assert.equal(openPrNumber([{ number: 1, state: 'CLOSED' }]), null);
     const r1 = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 'a' }] });
     const r2 = renderReviewFindingsComment({ round: 2, findings: [{ category: 'FYI', text: 'b' }, { category: 'FYI', text: 'c' }], start: { M: 2 } });
-    const v = reviewFindingsView([{ id: 1, body: r1 }, { id: 2, body: r2 }, instr(3, 'FYI1 を直して')]);
+    const v = reviewFindingsView([{ id: 1, body: r1, user: BOT }, { id: 2, body: r2, user: BOT }, instr(3, 'FYI1 を直して')]);
     assert.equal(v.findings.round, 2);
     assert.equal(v.findings.id, 2);
     assert.deepEqual(v.findings.counts, { Must: 0, Question: 0, FYI: 2 });
@@ -464,7 +565,7 @@ test('findingsOnce: reads PR comments once (read token) and returns the latest f
     const calls = [];
     const body = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 'x' }] });
     const state = { board: { items: [reviewItem()] } };
-    const r = await findingsOnce({ cfg: { repo: 'o/r' }, state }, '9', fixIo(calls, { comments: [{ id: 4, body }] }));
+    const r = await findingsOnce({ cfg: { repo: 'o/r' }, state }, '9', fixIo(calls, { comments: [{ id: 4, body, user: BOT }] }));
     assert.equal(r.status, 200);
     assert.equal(r.body.pr, 90);
     assert.equal(r.body.findings.round, 1);
@@ -498,4 +599,76 @@ test('handleDelegateHttp: GET /delegate/findings only; other paths are not handl
     await r2.done;
     assert.equal(r2.code, 405);
     assert.equal(handleDelegateHttp({ method: 'GET' }, res(), new URL('http://x/board'), ctx), false);
+});
+
+test('delegateOnce: 上限で失敗したら、コマンド行を入れずに戻る時刻を返す（#2690）', async () => {
+    const until = Date.parse('2026-12-01T22:01:00+09:00');
+    const state = { running: new Map(), board: { items: [wait()] } };
+    const ctx = { cfg: { repo: 'o/r' }, state, log: () => {}, now: () => until - 60_000 };
+    const io = {
+        ...delegateIo([]),
+        getIssueLabels: async () => {
+            const e = new Error('Command failed: gh api graphql -f query=... closedByPullRequestsReferences');
+            e.stderr = 'gh: API rate limit already exceeded for user ID 52317.';
+            e.readFallbackTried = true;
+            throw e;
+        },
+        readExhaustion: () => ({ since: until - 120_000, until }),
+    };
+    const r = await delegateOnce(ctx, { issue: 9 }, io);
+    assert.equal(r.status, 502);
+    assert.equal(r.body.error, 'GitHub の読み取りの上限に達しました（22:01 に戻ります）。Bot のトークンで流し直しても通りませんでした');
+    assert.doesNotMatch(r.body.error, /gh api|closedByPullRequestsReferences/);
+    assert.equal(state.board.items[0].hitlLabel, true);
+});
+
+// ---- Backlog の Issue を「AI に始めてもらう」（Sprint Backlog へ・#3167）
+test('planDelegate: Backlog Issue without 🙋 moves to Sprint Backlog (start)', () => {
+    const it = wait({ status: 'Backlog', hitlLabel: false, labels: [] });
+    const p = planDelegate(it);
+    assert.deepEqual([p.ok, p.action, p.intents, p.nextPhase], [true, 'start', [{ field: 'Status', value: 'Sprint Backlog' }], 'implement']);
+    // Kind が空（triage の前のまま）でも EPIC でなければ同じ
+    assert.equal(planDelegate({ ...it, kind: null }).action, 'start');
+    // 相談中は discuss の番なので 🙋 が要る・ほかの断りはこれまでどおり
+    assert.equal(planDelegate({ ...it, aiStatus: 'Discussing' }).code, 'not-human-wait');
+    assert.equal(planDelegate(it, { running: true }).code, 'running');
+    assert.equal(planDelegate(it, { openQuestions: true }).code, 'open-questions');
+    assert.equal(planDelegate({ ...it, labels: ['🧭 tracking'] }).code, 'tracker');
+});
+
+test('planDelegate: Backlog Issue with 🙋 (human work) needs confirmHumanWork', () => {
+    const hand = wait({ status: 'Backlog' });
+    assert.equal(planDelegate(hand).code, 'human-work');
+    const p = planDelegate(hand, { confirmHumanWork: true });
+    assert.deepEqual([p.ok, p.action, p.intents, p.nextPhase], [true, 'start', [{ field: 'Status', value: 'Sprint Backlog' }], 'implement']);
+    // 確かめは人間の作業の Backlog のためだけ。ほかの断りは外さない
+    assert.equal(planDelegate(wait({ hitlLabel: false }), { confirmHumanWork: true }).code, 'not-human-wait');
+    assert.equal(planDelegate(wait({ status: 'Icebox' }), { confirmHumanWork: true }).code, 'resting');
+});
+
+test('humanWaitRows: Backlog Issue without 🙋 is not a human wait (not counted)', () => {
+    const rows = humanWaitRows([wait({ status: 'Backlog', hitlLabel: false, labels: [] }), wait({ issue: 2, status: 'Backlog' })]);
+    assert.deepEqual(rows.map((r) => [r.issue, r.delegate.code]), [[2, 'human-work']]);
+});
+
+test('delegateOnce: Backlog Issue moves to Sprint Backlog; human work only with confirmHumanWork', async () => {
+    const ctx = (state) => ({ cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now: () => 1 });
+    const calls = [];
+    const plain = { running: new Map(), board: { items: [wait({ status: 'Backlog', hitlLabel: false, labels: [] })] } };
+    const r = await delegateOnce(ctx(plain), { issue: 9 }, { ...delegateIo(calls, { pr: null }), getIssueLabels: async () => [] });
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.body.action, r.body.nextPhase], ['start', 'implement']);
+    assert.deepEqual(calls, [['intents', 'PVTI_9', [{ field: 'Status', value: 'Sprint Backlog' }]]]);
+    assert.equal(plain.board.items[0].status, 'Sprint Backlog');
+
+    const hand = () => ({ running: new Map(), board: { items: [wait({ status: 'Backlog' })] } });
+    const refused = await delegateOnce(ctx(hand()), { issue: 9 }, delegateIo([]));
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, 'human-work');
+    const calls2 = [];
+    const confirmed = hand();
+    const ok = await delegateOnce(ctx(confirmed), { issue: 9, confirmHumanWork: true }, delegateIo(calls2, { pr: null }));
+    assert.equal(ok.body.action, 'start');
+    assert.deepEqual(calls2, [['intents', 'PVTI_9', [{ field: 'Status', value: 'Sprint Backlog' }]], ['labels', 9, 'issue', [HITL_LABEL]]]);
+    assert.deepEqual([confirmed.board.items[0].status, confirmed.board.items[0].hitlLabel], ['Sprint Backlog', false]);
 });

@@ -145,7 +145,7 @@ describe('Smalruby Lessons', () => {
         await driver.sleep(1000);
 
         const position = await findByXpath(byTestId('lesson-task-bar-position'));
-        expect(await position.getText()).toBe('2 of 4');
+        expect(await position.getText()).toBe('2 of 5');
         expect(await textExists('Events', scope.blocksTab)).toBe(true);
         expect(await textExists('Looks', scope.blocksTab)).toBe(true);
         expect(await textExists('Motion', scope.blocksTab)).toBe(false);
@@ -164,7 +164,7 @@ describe('Smalruby Lessons', () => {
         await driver.sleep(1000);
 
         const position = await findByXpath(byTestId('lesson-task-bar-position'));
-        expect(await position.getText()).toBe('1 of 4');
+        expect(await position.getText()).toBe('1 of 5');
         expect(await textExists('Variables', scope.blocksTab)).toBe(true);
         expect(await textExists('Make a Variable', scope.blocksTab)).toBe(true);
         // リストのブロックは allowedBlocks に無いので「リストを作る」は出ない

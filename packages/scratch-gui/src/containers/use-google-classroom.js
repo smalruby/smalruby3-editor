@@ -258,9 +258,11 @@ const useGoogleClassroom = ({
         ],
     );
 
+    // A new screen does not keep the error of the assignment detail (#3239).
     const handleShowPostAssignment = useCallback(() => {
+        clearError();
         setPhase('teacher-post-assignment');
-    }, [setPhase]);
+    }, [clearError, setPhase]);
 
     const handleBackToDetail = useCallback(() => {
         clearError();

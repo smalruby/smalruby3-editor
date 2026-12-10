@@ -34,6 +34,29 @@ const parseInitializeParts = function (text) {
 };
 
 /**
+ * Whether a top-level section of code goes inside the class: a hat (`when_flag_clicked do`,
+ * `self.when(...)`, `pen.when_x do`) or the definition of a method. The comment lines above it are
+ * skipped: the comment of the block is written before its first line, and a section starting with
+ * it was put outside the class as comments, the `def` too (issue #2731).
+ * @param {string} section - A section of code (separated by blank lines).
+ * @returns {boolean} True if it goes inside the class.
+ */
+export const isClassMemberSection = function (section) {
+    const firstCodeLine = section.split('\n').find((line) => {
+        const trimmed = line.trim();
+        return trimmed.length > 0 && !trimmed.startsWith('#');
+    });
+    if (!firstCodeLine) return false;
+    const trimmed = firstCodeLine.trim();
+    return (
+        /^self\.when\(/.test(trimmed) ||
+        /^when_/.test(trimmed) ||
+        /^\w+\.when[\s_(]/.test(trimmed) ||
+        /^(?:without_screen_refresh )?def /.test(trimmed)
+    );
+};
+
+/**
  * Register class wrapping and set_xxx generation methods on the RubyGenerator.
  * Handles: _wrapWithClass, _isValidClassName, _generateSetXxx, _generateStageSetXxx.
  * @param {object} Generator - The RubyGenerator instance.
@@ -211,14 +234,8 @@ export default function (Generator) {
             const insideSections = [];
             const outsideSections = [];
             for (const section of sections) {
-                const trimmed = section.trim();
-                if (trimmed.length === 0) continue;
-                if (
-                    /^self\.when\(/.test(trimmed) ||
-                    /^when_/.test(trimmed) ||
-                    /^\w+\.when[\s_(]/.test(trimmed) ||
-                    /^(?:without_screen_refresh )?def /.test(trimmed)
-                ) {
+                if (section.trim().length === 0) continue;
+                if (isClassMemberSection(section)) {
                     insideSections.push(section);
                 } else {
                     outsideSections.push(section);

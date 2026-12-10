@@ -558,6 +558,43 @@ describe('Non-hat code in file output', () => {
         expect(result).toMatch(/^# move\(10\)$/m);
         expect(result).toMatch(/^# turn_right\(15\)$/m);
     });
+
+    test.each([
+        ['def', '# c\ndef foo\n  move(10)\nend\n', '  def foo'],
+        ['def of 2 comment lines', '# a\n# b\ndef foo\n  move(10)\nend\n', '  def foo'],
+        [
+            'without_screen_refresh def',
+            '# c\nwithout_screen_refresh def foo\n  move(10)\nend\n',
+            '  without_screen_refresh def foo',
+        ],
+        ['when_ hat', '# c\nwhen_flag_clicked do\n  move(10)\nend\n', '  when_flag_clicked do'],
+        ['extension hat', '# c\npen.when_x do\n  move(10)\nend\n', '  pen.when_x do'],
+        ['self.when hat', '# c\nself.when(:flag_clicked) do\n  move(10)\nend\n', '  self.when(:flag_clicked) do'],
+    ])('a comment above a %s keeps it as code inside the class (issue #2731)', (_name, code, line) => {
+        const { target } = makeMockTarget('Sprite1', 1, {
+            sprite: { name: 'Sprite1', costumes: [], sounds: [] },
+        });
+        setupGenerator('2', target);
+
+        const result = RubyGenerator.finish(code, { withSpriteNew: true });
+
+        expect(result).toContain(`  ${code.split('\n')[0]}\n`);
+        expect(result).toContain(`${line}\n`);
+        expect(result).toContain('    move(10)\n');
+        expect(result).not.toMatch(/^# /m);
+    });
+
+    test('a comment above non-hat code stays outside the class as comments (issue #2731)', () => {
+        const { target } = makeMockTarget('Sprite1', 1, {
+            sprite: { name: 'Sprite1', costumes: [], sounds: [] },
+        });
+        setupGenerator('2', target);
+
+        const result = RubyGenerator.finish('# c\nmove(10)\n', { withSpriteNew: true });
+
+        expect(result).toMatch(/^# # c$/m);
+        expect(result).toMatch(/^# move\(10\)$/m);
+    });
 });
 
 // ============================================================

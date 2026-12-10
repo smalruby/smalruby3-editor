@@ -1,6 +1,8 @@
 # 本番 smalruby.app の配信（GitHub Pages → S3 + CloudFront）
 
-> **🆕 Smalruby 独自** — 本番のエディタ（`https://smalruby.app/`）をどこから、どう配信するか。いまの GitHub Pages から、AWS の S3 + CloudFront へ移す計画と手順。
+> **🆕 Smalruby 独自** — 本番のエディタ（`https://smalruby.app/`）をどこから、どう配信するか。GitHub Pages から AWS の S3 + CloudFront へ移した計画と手順。
+>
+> **いまの状態**: 段 11 まで済んだ。本番は S3 + CloudFront だけから配信し、CI は GitHub Pages へ出さない。`smalruby/smalruby.app` の Pages は無効にした（リポジトリ・組織の Verified domain・`_github-pages-challenge-smalruby` の TXT は残す）。
 
 この文書は「移す前の構成」「移した後の構成」「切り替えと戻し方」「キャッシュと PWA」「費用」「人間がやる作業」をまとめた設計書。進め方の単位（sub-issue）は親 Issue #1931 にある。配信基盤の CDK の細かい作りは [`docs/infra/smalruby-web-hosting.md`](../infra/smalruby-web-hosting.md)。
 
@@ -49,7 +51,7 @@
 | DNS | Route 53 の `smalruby.app` のゾーン（`infra/smalruby-web-hosting` の prod ステージ・`RETAIN`）。お名前.com のネームサーバーの設定を Route 53 の 4 本に変える |
 | 配信 | S3 + CloudFront（`infra/smalruby-web-hosting` の prod ステージ）。CI がビルドを S3 に置く |
 | 証明書 | ACM（us-east-1）。Route 53 のゾーンで DNS 検証する |
-| `api.` / `preview.` | 切り替えが落ち着いたあと、それぞれのゾーンを `smalruby.app` のゾーンへまとめ、委任とゾーンを消す（費用を戻す） |
+| `api.` / `preview.` | `smalruby.app` のゾーンへまとめ、委任と子のゾーンを消した（段 12）。レコードは全部 `smalruby.app` のゾーンにある |
 
 prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hosting-stack.ts` の `createSiteDelivery()` にある。最初は独自ドメインも DNS も付けず、CloudFront の既定のドメイン（`*.cloudfront.net`）でしか見えない形で作った。段 7 で `smalruby.app` の証明書と代替ドメインを付けるが、apex の A が GitHub Pages を向いている間は利用者のリクエストが CloudFront に来ないので、いまの本番には何も起きない。
 
@@ -73,8 +75,9 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 | もの | どうするか |
 |---|---|
 | `index.html` やハッシュ付きのアセット | CI が `dist` をそのまま S3 に置く（GitHub Pages と同じ中身） |
-| `/admin/`（管理 SPA） | CI が `admin/` に置く。本体の `--delete` で消えないよう、本体の同期では `admin/` を除く |
+| `/admin/`（管理 SPA） | CI が `admin/` に置く。本体の片付け（下の「前のビルドのファイルを残す」）で消えないよう、本体の片付けでは `admin/` を除く |
 | `/.well-known/microsoft-identity-association.json` | `packages/scratch-gui/legal/.well-known/` からビルドに入る。ドットで始まるディレクトリも同期の対象にする（Microsoft のパブリッシャー検証に要る） |
+| `/privacy-policy.html`・`/privacy-policy-en.html`・`/privacy-policy-kids.html`・`/terms-of-service.html`（法的な文書） | `packages/scratch-gui/legal/` からビルドに入る。プライバシーポリシーは日本語が正文で、英語版（参考訳）と子ども向けのやさしい説明（ひらがな）を並べて置く。保存期間などを変えたら 3 つとも直す |
 | `/auth-redirect.html`（Microsoft ログインの戻り先） | ビルドに入っている。オリジンが同じなので Microsoft / Google の設定は変えない |
 | `/about.html` などの静的ページ | ビルドに入っている。拡張子付きの URL はそのまま返す。`/about` のように拡張子を省いた URL は開けない（`/about/` へ 301 したあと 404 ページになる。下の「拡張子の無い URL」） |
 | `/404.html`（存在しないファイルのページ） | ビルドに入っている（`packages/scratch-gui/pages/404.html`）。CloudFront のエラー応答が中身に使う（下の「存在しないファイル」） |
@@ -90,14 +93,17 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 | `/`、`/admin/` のように末尾が `/` | `.../index.html` |
 | `/x.js`、`/about.html` のように最後の部分に拡張子がある | そのまま |
 | `/admin`、`/about`、`/assignments/LICENSE` のように最後の部分に拡張子が無い | `/<path>/` へ 301（クエリ文字列は保つ） |
+| `/ja.html`（前の配信の日本語の入口。ルートのものだけ） | `/` へ 301（クエリ文字列は保つ） |
 
 `/admin` → `/admin/` は管理 SPA のために要る（相対パスでアセットを読むので、`/` 無しのままだと 1 階層上を見てしまう）。一方、`/about` は `/about/` → `/about/index.html` を探して 404 ページになる。**拡張子の無いページの URL は使えない**ので、サイト内のリンクは `about.html` のように `.html` 付きで書く（GitHub Pages は `/about` に `about.html` を返していたが、CloudFront Functions からは S3 にファイルがあるかを問い合わせられず、そうするには `index.html` を持つディレクトリの一覧を関数に持つ必要があるため、持たないことにした）。`/assignments/LICENSE` のような拡張子の無いファイルも URL では開けない（サイトからはリンクしていない）。
+
+`/ja.html` は、前の配信のころの URL を学校の端末のブックマークなどで使い続けていて 404 になっていたので `/` へ転送する（前の配信で言語の入口はこれだけで、`en.html` などは無かった）。Location は同じホストの `/` にする。
 
 規則はプレビュー（`preview.smalruby.app/<slug>/`）と同じなので、関数のコードは同じファイル（`lib/functions/preview-viewer-request.js`）を使う。関数のリソースは本番とプレビューで別にする（定額プランの配信には、ほかの配信に付いている CloudFront Functions を付けられない）。
 
 ### 存在しないファイル
 
-存在しないファイルは S3 が 403 を返す（OAC では一覧を見せないため。GitHub Pages は GitHub の 404 ページを返す）。これを 404 にするため、ビルドに 404 ページ `404.html` を入れてある（`packages/scratch-gui/pages/404.html`。ほかのページと同じく `pages/` からトップレベルにコピーされ、CI がハッシュ無しの規則で `Cache-Control: max-age=0, s-maxage=60` を付けて S3 に置く）。CDK からは置かない（CI の同期は `--delete` なので、ビルドに無いものは消える）。配信には CloudFront のカスタムエラー応答で、オリジンの 403 / 404 を応答コード 404・ページ `/404.html` にする。エラー応答のページが 403 にならないよう、**404 ページが本番に出てから（`https://smalruby.app/404.html` が 200 になってから）エラー応答を足す**。404 ページはどの階層の URL（`/a/b/c` など）にも返るので、中のアセットとリンクは `/` から始まる絶対パスで書く（相対パスにしない）。検索に載らないよう `noindex` を付けている。SPA は `/` の `index.html` だけでパスのルーティングを持たず、管理 SPA はハッシュのルーティングなので、403 を 404 に変えても壊れない。
+存在しないファイルは S3 が 403 を返す（OAC では一覧を見せないため。GitHub Pages は GitHub の 404 ページを返す）。これを 404 にするため、ビルドに 404 ページ `404.html` を入れてある（`packages/scratch-gui/pages/404.html`。ほかのページと同じく `pages/` からトップレベルにコピーされ、CI がハッシュ無しの規則で `Cache-Control: max-age=0, s-maxage=60` を付けて S3 に置く）。CDK からは置かない（CI の片付けで、ビルドに無いハッシュの無いファイルは消える）。配信には CloudFront のカスタムエラー応答で、オリジンの 403 / 404 を応答コード 404・ページ `/404.html` にする。エラー応答のページが 403 にならないよう、**404 ページが本番に出てから（`https://smalruby.app/404.html` が 200 になってから）エラー応答を足す**。404 ページはどの階層の URL（`/a/b/c` など）にも返るので、中のアセットとリンクは `/` から始まる絶対パスで書く（相対パスにしない）。検索に載らないよう `noindex` を付けている。SPA は `/` の `index.html` だけでパスのルーティングを持たず、管理 SPA はハッシュのルーティングなので、403 を 404 に変えても壊れない。
 
 ## 進める順番
 
@@ -118,7 +124,74 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 | 11 | 2 週間ほど様子を見てから GitHub Pages を止める | 人間 | なし |
 | 12 | 🧱 `api.` と `preview.` のゾーンを `smalruby.app` にまとめる（さらに分けて進める） | AI + 人間 | 慎重に 1 スタックずつ |
 
-🧱 は infra の変更（後方互換・develop 宛て・PR は `Refs`）。develop へマージすると `Deploy Infra` が stg → prod に出す（`.claude/rules/infra/development.md`）。**削除・置き換えを含む差分は自動では出ず、人間が手元から出す**。9 はレコードの値を変える更新（置き換えではない）なので、マージした時点で prod に出る。そのため 9 の PR は人間が夜間にマージする。
+🧱 は infra の変更（後方互換・develop 宛て・PR は `Refs`）。develop へマージすると `Deploy Infra` が stg → prod に出す（`.claude/rules/infra/development.md`）。**削除・置き換えを含む差分は自動では出ず、人間が承認つきの手動起動で出す**（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。9 はレコードの値を変える更新（置き換えではない）なので、マージした時点で prod に出る。そのため 9 の PR は人間が夜間にマージする。
+
+### 段 12 のゾーンのまとめ方（二重に書く）
+
+`api.smalruby.app` の下の API（rubytee-relay・classroom・bug-report・admin・mesh-v2 など）は、まず**子のゾーンと親のゾーンの両方に**同じレコードを書く。
+
+1. 各スタックが、子のゾーンの ALIAS に加えて、親のゾーン `smalruby.app` にも同じ名前の ALIAS と、証明書の検証 CNAME を書く（共有の部品。いまは `infra/shared/zone-records.ts`）。親に `api.smalruby.app` の委任の NS があるあいだは、親に置いた `x.api.smalruby.app` のレコードは応答されない（委任が勝つ）ので、見えない変更になる。
+2. 検証 CNAME も写すのは、子のゾーンをやめて証明書を親で検証し直すとき、同じ値で通るようにするため。CloudFormation は検証レコードの名前と値を返さないので、ACM の DescribeCertificate をカスタムリソースで読んで書く。mesh-v2（AppSync）の証明書は us-east-1 にあるので、そのリージョンで読む（部品の `certificateRegion`）。
+3. 全部のスタックがそろったら、委任の NS を消して親のレコードに応答を引き継ぎ、子のゾーンを消す（削除を含むので別の段・人間が承認つきの手動起動で出す）。
+4. 委任を消したあと、API 系のスタック（rubytee-relay・classroom・bug-report・admin・mesh-v2・smalruby-api）を `smalruby.app` のゾーンだけにする（下の「スタックを `smalruby.app` のゾーンだけにする」）。そのあとで子のゾーンを消す。
+
+#### スタックを `smalruby.app` のゾーンだけにする
+
+- ドメイン名の土台は `API_BASE_DOMAIN`（既定 `api.smalruby.app`）、レコードを書くゾーンは `ROUTE53_ZONE_NAME`（既定 `smalruby.app`）。ドメイン名とゾーン名を別に決める。古い `ROUTE53_PARENT_ZONE_NAME` / `ROUTE53_EXTRA_ZONE_NAME` はもう読まない（`.env.<stage>` に残っていても害は無い。消してよい）。studuino-hex は smalruby-api のドメインに mapping を足すだけなので、`API_BASE_DOMAIN` だけを読む。
+- 1 で親に書いた ALIAS と検証 CNAME を**本線にする**。コンストラクトの id を `ExtraZoneRecords` のまま残し、論理 ID を引き継ぐ。id を変えると、CloudFormation が同じ名前のレコードを新しく作ろうとして「already exists」で落ちる。検証 CNAME を消すと、証明書の更新が通らなくなる。
+- 証明書は `smalruby.app` のゾーンで検証し直す。検証の `HostedZoneId` が変わるので**証明書は置き換え**になる。新しい証明書の検証 CNAME は、同じドメインなので名前も値も前と同じで、親のゾーンにもうある（ACM は UPSERT する）。カスタムドメイン（`AWS::ApiGatewayV2::DomainName`）は、証明書の ARN の更新だけで済む（置き換えにならない）。
+- **mesh-v2 だけは証明書を変えない**。AppSync の `AWS::AppSync::DomainName` は証明書の ARN を変えると置き換えになり、同じ名前なので作り直せずに落ちる。そのため prod・stg の証明書（us-east-1）は CDK の外で持ち、スタックは ARN で読みこむ（`lib/mesh-v2-stack.ts` の `EXISTING_CERTIFICATE_ARNS`）。更新の検証は、1 で親に書いた検証 CNAME で通る。
+  - 作ったときのカスタムリソース（`DnsValidatedCertificate`）は、子のゾーンの ID を持っていたので外した。外す前に RemovalPolicy RETAIN を出し、カスタムリソースを消しても証明書が消えないようにしてから、ARN で読みこむ形に替えた（2 回のデプロイ。AppSync には触れないので、メッシュは止まらない）。
+  - 新しい stage のドメインは、スタックが `smalruby.app` のゾーンで検証する証明書を作る。
+- 子のゾーンの ALIAS（`ApiAliasRecord`）は消える。委任はもう無いので、応答には影響しない。
+
+**`cdk diff` に出るもの**（スタックごと。これ以外が出たら止める）:
+
+- `[-] AWS::Route53::RecordSet ApiAliasRecord`（子のゾーンの ALIAS の削除）
+- `AWS::CertificateManager::Certificate ApiCertificate` の置き換え（mesh-v2 には出ない）
+- `AWS::ApiGatewayV2::DomainName` の証明書 ARN の更新（mesh-v2 には出ない。`AWS::AppSync::DomainName` が出たら止める）
+- `Custom::AWS`（`CertificateValidationLookup`）の更新（読む証明書の ARN が変わる。mesh-v2 には出ない）
+- `ExtraZoneRecords` の `ApiAliasRecord` と `CertificateValidationRecord` は**変わらない**こと
+
+**出し方**（削除・置き換えを含むので `Deploy Infra` は prod で止まる。人間が承認つきの手動起動で出す）:
+
+1. stg は develop へのマージで `Deploy Infra` が出す（stg は削除・置き換えでも止まらない）。出たら、各スタックのカスタムドメインに `curl -sI` して応答があること、`aws acm list-certificates` で新しい証明書が `ISSUED` で `InUse` なことを確かめる。
+2. prod は **21:00〜翌 7:00** に、**1 スタックずつ** `Deploy Infra` を手で起動する（`projects=<1 つ>`・`allow_risky_prod=true`）。要約の `cdk diff` が上の差分だけなことを確かめてから Environment `prod-risky` を承認する（`docs/infra-deploy/README.md` の「削除・置き換えを人間の承認で出す」）。mesh-v2 を含むので、平日の日中は develop へマージしない。
+3. 1 スタック出すたびに、そのカスタムドメインが応答すること（mesh-v2 は `dig graphql.api.smalruby.app A +short` と、エディタでメッシュにつながること）を確かめてから次へ進む。
+4. 古い証明書は、置き換えの最後の片付けで消える。API Gateway が古い証明書を手放す前だと「in use」で消せないことがある。片付けの失敗ではスタックは戻らず `UPDATE_COMPLETE` になるので、少し待ってから `aws acm list-certificates` で `InUse` でない古い証明書を確かめ、ACM から手で消す。
+5. smalruby-api の prod（`api.smalruby.app`）は import しているので、CDK はレコードも証明書も持たない。差分は出ない。
+6. 新しく立てるスタック（新しい stage）では、ACM が先に検証 CNAME を作るので、`ROUTE53_MANAGE_VALIDATION_RECORD=false` にする（スタックで持とうとすると「already exists」で落ちる）。
+
+#### `api.smalruby.app` そのもの（smalruby-api の prod）
+
+smalruby-api は stg（`stg.api.smalruby.app`）だけを上の 1 のとおり親にも書く。prod の `api.smalruby.app` は親に書かない。
+
+- `api.smalruby.app` は委任の名前そのもの。親の `smalruby.app` のゾーンに同じ名前の NS（委任）があるあいだは、同じ名前の A を作れない（Route 53 が NS と並べることを拒む）。
+- prod のカスタムドメイン・証明書・子のゾーンの A は CDK の外にある（スタックは import しているだけ・`.claude/rules/infra/smalruby-api.md`）。
+- 親の `api` の A（ALIAS）も、これまでどおり **CDK の外**で持つ。CDK に持たせると、委任を消す段の自動デプロイの順番（NS を消してから A を作る）に縛られ、そのあいだ `api.smalruby.app` が引けなくなる。
+
+そのため、**委任を消す段**で次を人間が行う（3 の段の手順に入れる）。
+
+1. 先に、子のゾーンにある prod の証明書の検証 CNAME（`_<…>.api.smalruby.app`。CDK の外で作ったもの）を親のゾーンへ写す。委任の下の名前なので、委任があるあいだも作れる（見えない変更）。`zone-merge-check.mjs` が写し漏れを出す。
+2. 親のゾーンで、**1 つの変更バッチ**（`aws route53 change-resource-record-sets`）として「`api.smalruby.app` の NS を DELETE」と「`api.smalruby.app` の A（ALIAS。向き先は子のゾーンの A と同じ API Gateway のリージョンのドメイン。`.env.prod` の `IMPORTED_REGIONAL_DOMAIN_NAME` / `IMPORTED_REGIONAL_HOSTED_ZONE_ID`）を CREATE」を出す。変更バッチは全部が通るか全部が通らないかなので、A の無い時間ができない。
+3. `dig @<smalruby.app の NS> api.smalruby.app A` で ALIAS の IP が返ること、`curl -sI https://api.smalruby.app/mesh-domain` が 200 を返すことを確かめる。
+
+`preview.smalruby.app` も同じ流れにする。2 の変更バッチを `preview.smalruby.app` の NS の DELETE と A / AAAA（ALIAS。向き先は子のゾーンの頂点の A / AAAA と同じ CloudFront）の CREATE で出し、3 は `dig @<smalruby.app の NS> preview.smalruby.app A` と、プレビューの URL が開くことで確かめる（証明書の検証 CNAME は #2879 で親に置いてある）。委任の NS は CDK で `RemovalPolicy.RETAIN` にしてあるので、手で消したあとで `SITE_DELEGATIONS` から外しても、CloudFormation は管理から外すだけで消しに行かない（`docs/infra/smalruby-web-hosting.md`）。
+
+`zone-merge-check.mjs` は子の頂点の A（`api.smalruby.app` の A、`preview.smalruby.app` の A / AAAA）も親と比べる。そのため、**委任の NS を消す前**の 1 回目は、`api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` の 3 件が必ず出る（親では NS と並べられないため）。1 回目はこの 3 件だけが出ることを確かめてから 2 の変更バッチを出し、**子のゾーンを消す前**の 2 回目は、何も出ずに終了コード 0 になることを確かめる。
+
+#### `preview.smalruby.app` の子のゾーンをやめる段（#2883）
+
+web-hosting の stg のスタックから子のゾーン `PreviewHostedZone` を外し、プレビューの証明書を親のゾーンで検証し直す。
+
+`Deploy Infra` が削除・置き換えで止まるのは prod だけで、**stg は止まらない**。この変更は stg のスタックだけを変える（prod のテンプレートは変わらない）ので、develop へのマージ（または PR の `deploy-stg` ラベル）でそのまま stg に出る。そのため 1 と 2 は**マージの前**（`deploy-stg` ラベルを付ける前）に人間が行う。
+
+1. **マージの前に** `zone-merge-check.mjs` の 2 回目を走らせ、何も出ないことを確かめる。出したあとは、子のゾーンの中の A / AAAA を CloudFormation が消すので、照合が意味を持たなくなる。
+2. **マージの前に** ホスト用の clone で PR のブランチを取り、`cdk diff --context stage=stg` で、消えるのが `PreviewHostedZone`（RETAIN なので管理から外れるだけ）と子のゾーンの中の `PreviewAliasA` / `PreviewAliasAAAA` だけであること、`PreviewCertificate` のカスタムリソースの `HostedZoneId` が `smalruby.app` のゾーンに変わることを確かめる。マージすると `Deploy Infra` が stg に出す。証明書は新しく発行され、配信の証明書が差し替わり、古い証明書は消える。
+3. 出たら、`curl -sI https://preview.smalruby.app/develop/` が 200 を返し、証明書が新しいもの（`openssl s_client -connect preview.smalruby.app:443 -servername preview.smalruby.app` の発行日）になったことを確かめる。
+4. 残ったゾーン `preview.smalruby.app` は、NS / SOA 以外のレコードを消してからゾーンを消す（Route 53 のコンソールか `aws route53 delete-hosted-zone`）。
+
+`preview.smalruby.app` の A / AAAA は、これからも **CDK の外**に置く（`docs/infra/smalruby-web-hosting.md` の「DNS」）。
 
 ## DNS の切り替え（段 6）
 
@@ -131,7 +204,7 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
   - `smalruby.app` CAA ×6（amazon.com / amazonaws.com / amazontrust.com / awstrust.com / letsencrypt.org / issuewild `;`）
   - `api.smalruby.app` NS ×4、`preview.smalruby.app` NS ×4（委任をそのまま写す）
   - `everdiary.smalruby.app` A は使っていないので写さない（人間が確かめ、お名前.com からも消した）
-- 段 3 のスクリプトで、両方のネームサーバーの応答が一致している（照合はホストか GitHub Actions で行う。コンテナの firewall は任意の DNS サーバーへの問い合わせを止めている）。
+- 段 3 のスクリプトで、両方のネームサーバーの応答が一致している（照合はホストか GitHub Actions で行う。コンテナからは任意の DNS サーバーへ問い合わせられない）。
 - DNSSEC は無効のまま（有効なら先に外す）。
 
 ### 手順
@@ -167,21 +240,81 @@ prod ステージのリソースは、`infra/smalruby-web-hosting/lib/web-hostin
 
 - **急ぐとき**: Route 53 のコンソールで apex の A を GitHub Pages の 4 つの IP に戻し、AAAA を消す（TTL 300 なので数分で効く）。落ち着いたら段 9 の PR を revert して、CDK とコンソールの差をなくす。
 - **急がないとき**: 段 9 の PR を revert してマージする（`Deploy Infra` が prod に出す）。
-- GitHub Pages は段 11 まで止めないので、戻せばそのまま配信が続く。GitHub Pages の証明書は DNS が GitHub を向いている間しか更新されない（有効期限は 90 日）ので、戻すなら 2 か月以内に決める。
+- 段 11 で GitHub Pages を止めたので、DNS を戻すだけでは配信が戻らない。戻すには、`smalruby/smalruby.app` の Pages を有効にし、`build-and-deploy` に GitHub Pages への配置を足し直す必要がある。
 
 ### 戻れなくなる点
 
 お名前.com のゾーンには ALIAS が書けないので、apex は GitHub Pages を向いたまま残る。段 11 で GitHub Pages を止めたあとは、ネームサーバーをお名前.com に戻すと本番が見えなくなる。GitHub Pages を止めるのは、Route 53 と CloudFront で十分に動いたと分かってからにする。
 
+## `api.` と `preview.` のゾーンをまとめる（段 12）
+
+`api.smalruby.app` と `preview.smalruby.app` のレコードを `smalruby.app` のゾーンに作り直したあと、委任の NS と子のゾーンを消す。消す前に、子のゾーンのレコードが全部親のゾーンにあることを `scripts/hosting/zone-merge-check.mjs` で確かめる（CDK の外で手で作ったレコードも拾う）。
+
+```bash
+# 何も出ずに終了コード 0 なら、子のレコードは全部親にある
+node scripts/hosting/zone-merge-check.mjs --parent smalruby.app \
+  --child api.smalruby.app --child preview.smalruby.app --profile admin
+```
+
+- 走らせるのは、**委任の NS を消す前**と、**子のゾーンを消す前**の 2 回。どちらも、何も出ずに終了コード 0 になってから消す。ただし委任の NS を消す前の 1 回目は、子の頂点の `api.smalruby.app` の A と `preview.smalruby.app` の A / AAAA の `MISSING` だけは出てよい（親では委任の NS と並べられず、NS の削除と同じ変更バッチで作るため。段 12 の「`api.smalruby.app` そのもの」）。
+- 読むだけ（`aws route53 list-hosted-zones-by-name` と `list-resource-record-sets`）。ホストで走らせる（`aws sso login` が要る。コンテナでは AWS にログインしない）。
+- 比べ方・出力・終了コードは [`verify-scripts.md`](verify-scripts.md) の「ゾーンをまとめる前の照合」。
+
 ## キャッシュ
+
+本番（`build-and-deploy`）とブランチのプレビュー（`preview-deploy`）は、どちらも **`scripts/cache-policy.mjs`** でビルドを分けて置く（判定はこのファイルの 1 か所だけ。テストは `scripts/cache-policy.test.mjs`）。
 
 | ファイル | `Cache-Control` | 理由 |
 |---|---|---|
-| ファイル名にハッシュが付いたもの（`/\.[0-9a-f]{8,}\./`） | `public, max-age=31536000, immutable` | 中身が変わると名前が変わる |
-| それ以外（`index.html`、`service-worker.js`、`version.json`、`auth-redirect.*`、`.well-known/*`、`admin/index.html` など） | `max-age=0, s-maxage=60` | ブラウザは毎回確かめ直し、CloudFront には 60 秒だけ置く |
+| ファイル名にハッシュが付いたもの（`/\.[0-9a-f]{8,}\./`。`gui.<hash>.js`、`static/assets/*.<hash>.*` など） | `public, max-age=31536000, immutable` | 中身が変わると名前が変わる |
+| monaco（`static/monaco/<版>/**`） | `public, max-age=31536000, immutable` | ディレクトリに monaco-editor の版が入る（`webpack.config.js` の `MONACO_VS_DEST`）。版を上げるとパスが変わる |
+| Smalruby のコスチューム（`static/smalruby-assets/<md5>.<拡張子>`） | `public, max-age=31536000, immutable` | 名前がコスチュームの `assetId`（`md5ext`）。`assetId` は Scratch の CDN にある同じ絵の md5 で、手元のファイルの md5 と違うものもある。**絵を変えるときは、ファイルを置きかえずに新しい `assetId`（名前）にする**（同じ名前のまま中身を変えると、ブラウザに 1 年残る） |
+| ブロックのアイコン（`static/blocks-media/**`） | `public, max-age=86400, stale-while-revalidate=604800` | scratch-blocks のファイルで、名前に版もハッシュも無く、scratch-blocks を上げると同じ名前のまま中身が変わりうる。1 日は確かめ直さず、そのあと 7 日は古いものを見せながら裏で確かめる |
+| それ以外（`index.html`、`service-worker.js`、`version.json`、`auth-redirect.*`、`.well-known/*`、`admin/index.html` など） | `max-age=0, s-maxage=60` | ブラウザは毎回確かめ直し、CloudFront には 60 秒だけ置く。デプロイがすぐ届く |
+
+- 長くキャッシュするのは、**中身が変わるとパスも変わるもの**だけ。名前の変わらない入口のファイルは毎回確かめ直す。
+- ブロックのアイコンをビルドでハッシュ付きの名前にしなかったのは、scratch-blocks と upstream の GUI のファイルが名前で参照しているため（変えると upstream のファイルの変更が増える）。アイコンは古くても動きが壊れないので、短めの長さで十分とした。
+- 304（ブラウザのキャッシュの確かめ直し）も CloudFront のリクエストに数える。定額プランの上限（月 1,000 万リクエスト）に先に近づくのはリクエスト数なので、確かめ直しの多い monaco・smalruby-assets・blocks-media を上のように長くした（授業の時間の 304 は全体の約半分だった）。
+- `.wasm` / `.mjs` / `.hex` は、上の長さのまま `Content-Type` を明示して置き直す。
 
 - CloudFront のキャッシュポリシーは AWS 管理の `CachingOptimized`（`Cache-Control` があれば従う・最長 1 年。クエリ文字列・ヘッダ・Cookie はキーに含めない）。定額プランはカスタムのキャッシュポリシーを使えないため。**`Cache-Control` が無いオブジェクトはエッジに 1 日残る**（プレビューの 60 秒と違う）ので、CI は上の表のとおり全ファイルに `Cache-Control` を付けて置く。
 - CI は置いたあとに `/*` を invalidation する（1 回 1 パスとして数えるので、月 1,000 パスの無料枠に十分収まる）。
+
+### 前のビルドのファイルを残す
+
+デプロイの前から開いていたタブ、ホーム画面に置いた iPad、キャッシュに残った古い `index.html` は、**前のビルドの名前で**
+部品（chunk・manifest・画像など）を後から読みに来る。新しいビルドに無いファイルをデプロイですぐ消すと、これが 404 になり、
+授業の途中で機能を初めて開いたときに動かない（平日のデプロイは授業の時間に重なる）。そのため CI は、置いたあとの片付けで
+次のように消す（`scripts/prune-old-assets.mjs`。本番の本体・管理 SPA・プレビューで同じ決まり）:
+
+| ファイル | 新しいビルドに無いとき |
+|---|---|
+| 新しいビルドにあるもの | 消さない（いま置いたもの） |
+| 名前にハッシュがあるもの（`/\.[0-9a-f]{8,}\./`。キャッシュの決まりと同じ）、版付きの Monaco（`static/monaco/<版>/vs/...`） | **最後に置いてから 14 日**を過ぎたら消す。それまでは残す |
+| それ以外（`index.html`・ハッシュの無い名前） | すぐ消す（これまでどおり） |
+
+- 14 日にしたのは、iPad のホーム画面や開きっぱなしのタブが前のビルドを読みに来るのは長くても数日で、授業の週をまたいでも
+  足りる長さだから。ハッシュ付きのファイルは中身が変わると名前が変わるので、残しても新しいビルドと混ざらない。
+- 「最後に置いてから」は S3 のオブジェクトの更新日時（`LastModified`）で数える。新しいビルドにもあるファイルは毎回置き直すので、
+  使っているあいだは日付が進む。
+- ただし、**いま置きかえたビルド（直前のビルド）のファイルは、日数に関係なく次のデプロイまで残す**。長い休みのあいだ
+  デプロイが無く、直前のデプロイから 14 日を過ぎていても、休み明けのデプロイで前のビルドがすぐ消えないようにするため。
+  直前のビルドは、新しいビルドに無いハッシュ付きのファイルのうち、いちばん新しい更新日時から 1 時間以内のもの
+  （1 回のデプロイは数分で置き終わる）。
+- 片付けは `aws s3api list-objects-v2` で一覧を取り、スクリプトが消すものを決め、`aws s3api delete-objects` で消す
+  （`aws s3 sync --delete` は日付を見られないので使わない）。デプロイのロールの権限は `sync --delete` のときと同じ（一覧と削除）。
+- 版の入らない前の Monaco のパス（`/static/monaco/vs/loader.js` など。Monaco を版付きのパスに移す前のビルド）は、
+  もう S3 に無く、置き直すには前の Monaco を別に持つ必要があるので、扱わない（4 日で 183 件。版付きに移ってからのビルドが
+  広まれば減る）。
+- テストは `scripts/prune-old-assets.test.mjs`（CI の事前圧縮の段で一緒に流す）。
+
+### 決まった場所のアイコン
+
+ブラウザと iPadOS は HTML と関係なく `/favicon.ico` と `/apple-touch-icon*.png` を取りに来るので、ビルドの直下に置く
+（`webpack.config.js` のコピー。新しく描かず、既存の `static/favicon.ico` と `static/pwa-icon.png` を使う）:
+`favicon.ico`・`apple-touch-icon.png`・`apple-touch-icon-precomposed.png`・`apple-touch-icon-152x152.png`・
+`apple-touch-icon-152x152-precomposed.png`。HTML の `<link rel="apple-touch-icon">` は PWA の manifest のプラグインが入れる
+（180×180）。名前にハッシュが無いので `max-age=0, s-maxage=60` で置かれる。
 
 ### 事前圧縮した gui の JS
 
@@ -197,7 +330,7 @@ CloudFront は **1,000〜10,000,000 バイトのファイルしか自動で圧�
 - 圧縮は `scripts/precompress-assets.mjs`（node の `zlib` だけ。依存なし）。解いて元と同じになることを確かめてから書く。テストは `scripts/precompress-assets.test.mjs`（CI の同じ段で流す）。
 - 対象は**トップレベルの `gui.js` / `gui.<hash>.js` だけ**。ほかのファイルは 10 MB 未満で CloudFront が圧縮するので、手間（br q11 は 25 MB で約 30 秒）をかけない。ほかに 10,000,000 バイトを超えるファイル（`.map` を除く。ソースマップは DevTools しか読まない）が出てきたら、CI が `::warning::` を出す。そのときは対象に足すか、ビルドで分ける。
 - `aws s3 sync` は拡張子からヘッダを推測するので、`.br` / `.gz` は `aws s3 cp` でヘッダを明示して置く。置く順番は「ハッシュ付きのファイル → `.br` / `.gz` → `index.html` などハッシュの無いもの」。
-- 圧縮版はビルドの出力（本番は `dist`、プレビューは `build`）の中に作る。本番では GitHub Pages へ出したあとに作るので、GitHub Pages には載らない。最後の `--delete --size-only` は、出力にある圧縮版を消さず（大きさが同じなので置き直しもしない）、古い gui の圧縮版は消す。
+- 圧縮版はビルドの出力（本番は `dist`、プレビューは `build`）の中に作る。本番では GitHub Pages へ出したあとに作るので、GitHub Pages には載らない。最後の片付けは、出力にある圧縮版を消さず、古い gui の圧縮版は古い `gui.<hash>.js` と同じく 14 日残してから消す（下の「前のビルドのファイルを残す」）。
 - 圧縮版を `Accept-Encoding` に応じて返すのは viewer-request の CloudFront Function（URI を `.br` / `.gz` に書きかえる）。オリジンの応答に `Content-Encoding` があれば CloudFront は圧縮し直さないので、置いたものがそのまま返る。
 
 #### URI の書きかえと `Vary`
@@ -282,7 +415,7 @@ curl -s --resolve smalruby.app:443:$IP -H 'Accept-Encoding: identity' "https://s
 
 | 項目 | 見込み | 根拠 |
 |---|---|---|
-| Route 53 のゾーン | 月 0.5 → 一時的に 1.5 → 最後に 0.5 | いまは `api` と `preview` の 2 つ（月 1.0）。段 2 で 3 つになり、段 12 で 1 つにまとまる。ALIAS への問い合わせは無料 |
+| Route 53 のゾーン | 月 0.5 | `smalruby.app` の 1 つだけ。移す前は `api` と `preview` の 2 つ（月 1.0）で、段 2 で 3 つ（月 1.5）になり、段 12 で子のゾーン 2 つを `smalruby.app` へまとめて消した。ALIAS への問い合わせは無料 |
 | ACM の証明書 | 0 | パブリック証明書は無料 |
 | S3 の保存 | 月 0.1 未満 | ビルドは 1 版あたり 100〜200 MB。古い版を 30 日残しても数 GB |
 | CloudFront のデータ転送 | 月 0〜230 | 毎月 1 TB までは無料。1 日の利用者 3,000 人が平均 10〜30 MB を読むと月 1〜3 TB。1 TB を超えた分は 1 GB あたり約 0.114 |
@@ -320,5 +453,6 @@ curl -s --resolve smalruby.app:443:$IP -H 'Accept-Encoding: identity' "https://s
 | `infra/smalruby-web-hosting/test/web-hosting.test.ts` | スタックのテスト |
 | `.github/workflows/ci-cd.yml`（`build-and-deploy`） | 本番のビルドと配置 |
 | `scripts/precompress-assets.mjs` | gui の JS の `.br` / `.gz` を作る（「事前圧縮した gui の JS」）。テストは `scripts/precompress-assets.test.mjs` |
+| `scripts/prune-old-assets.mjs` | デプロイの片付けで消すものを決める（「前のビルドのファイルを残す」）。テストは `scripts/prune-old-assets.test.mjs` |
 | `docs/infra/smalruby-web-hosting.md` | 配信基盤の CDK の詳細と運用 |
 | `docs/security/github-pages-subdomain-takeover.md` | GitHub Pages のサブドメイン乗っ取り対策（検証用 TXT は残す） |

@@ -1,3 +1,17 @@
+---
+paths:
+  - "packages/scratch-vm/src/extensions/scratch3_mesh_v2/**"
+  - "packages/scratch-vm/test/**/*mesh*"
+  - "packages/scratch-vm/test/**/*mesh*/**"
+  - "packages/scratch-gui/src/**/*mesh*"
+  - "packages/scratch-gui/src/**/*mesh*/**"
+  - "packages/scratch-gui/test/**/*mesh*"
+  - "infra/smalruby-mesh-v2/**"
+  - "docs/mesh-v2/**"
+  - "docs/extension-mesh-v2/**"
+  - "tools/playwright-verify/*mesh*"
+---
+
 # Mesh v2 Extension
 
 Smalruby の mesh 拡張は、複数の Smalruby インスタンス間で **broadcast event** と **global variable** をリアルタイム共有する機能。AWS AppSync (GraphQL) をバックエンドに使う。

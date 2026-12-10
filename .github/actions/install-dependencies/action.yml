@@ -3,7 +3,26 @@ description: Install NPM dependencies after installing any missing system librar
 runs:
   using: composite
   steps:
-    - shell: bash
+    # When the main workflow calls many workspace workflows, we can reuse this cache for all of them.
+    # Since this is caching the node_modules directory, DO NOT add partial-match restore keys!
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: restore-node-modules-cache
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          packages/*/src/generated
+          packages/scratch-gui/static/microbit
+          packages/scratch-gui/static/microbitMore
+        key: ${{ runner.os }}-npm-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+    # The -dev libraries are only for building canvas during `npm ci`. When the node_modules cache
+    # hits, npm ci does not run, so skip the detection and apt entirely (13-106 s per job).
+    # canvas is not in package-lock.json (it is only a devDependency of scratch-paint and an optional
+    # peer of jsdom), so no native module needs the runtime shared libraries either. Chrome for the
+    # integration tests uses the runtime pango/cairo libraries that the runner image already ships.
+    - if: steps.restore-node-modules-cache.outputs.cache-hit != 'true'
+      name: Install missing system libraries
+      shell: bash
       run: |
         echo "Using pkg-config $(pkg-config --version)"
         # These dependencies are from scratch-paint -> paper.js -> canvas
@@ -23,18 +42,6 @@ runs:
         else
           echo "No missing libraries"
         fi
-    # When the main workflow calls many workspace workflows, we can reuse this cache for all of them.
-    # Since this is caching the node_modules directory, DO NOT add partial-match restore keys!
-    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      id: restore-node-modules-cache
-      with:
-        path: |
-          node_modules
-          packages/*/node_modules
-          packages/*/src/generated
-          packages/scratch-gui/static/microbit
-          packages/scratch-gui/static/microbitMore
-        key: ${{ runner.os }}-npm-${{ hashFiles('.nvmrc', 'package-lock.json') }}
     - if: steps.restore-node-modules-cache.outputs.cache-hit != 'true'
       name: Install NPM dependencies
       shell: bash

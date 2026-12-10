@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 
-import { buildMcpArgs, resolveChromiumExecutable } from './playwright-mcp.mjs';
+import { buildMcpArgs, proxyFromEnv, resolveChromiumExecutable } from './playwright-mcp.mjs';
 
 test('buildMcpArgs: chromiumPath があれば --executable-path を付ける', () => {
     const args = buildMcpArgs({ chromiumPath: '/browsers/chrome' });
@@ -72,4 +72,25 @@ test('resolveChromiumExecutable: executablePath 自体が throw しても null',
         },
     });
     assert.strictEqual(resolveChromiumExecutable(loadPlaywright), null);
+});
+
+test('buildMcpArgs: proxy があれば --proxy-server と --proxy-bypass を付ける（devcontainer の出口はプロキシだけ）', () => {
+    const args = buildMcpArgs({
+        chromiumPath: null,
+        proxy: { server: 'http://proxy:3128', bypass: 'localhost,127.0.0.1' },
+        extraArgs: ['--foo'],
+    });
+    assert.deepEqual(args.slice(-5), ['--proxy-server', 'http://proxy:3128', '--proxy-bypass', 'localhost,127.0.0.1', '--foo']);
+});
+
+test('proxyFromEnv: HTTPS_PROXY / https_proxy と NO_PROXY を読み、無ければ null', () => {
+    assert.equal(proxyFromEnv({}), null);
+    assert.deepEqual(proxyFromEnv({ HTTPS_PROXY: 'http://proxy:3128', NO_PROXY: 'localhost' }), {
+        server: 'http://proxy:3128',
+        bypass: 'localhost',
+    });
+    assert.deepEqual(proxyFromEnv({ https_proxy: 'http://proxy:3128' }), {
+        server: 'http://proxy:3128',
+        bypass: 'localhost,127.0.0.1',
+    });
 });

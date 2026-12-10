@@ -1,3 +1,18 @@
+---
+paths:
+  - "packages/scratch-gui/src/**/*dncl*"
+  - "packages/scratch-gui/src/**/*dncl*/**"
+  - "packages/scratch-gui/src/**/*japanese*"
+  - "packages/scratch-gui/src/**/*japanese*/**"
+  - "packages/scratch-gui/src/components/problem-settings-modal/**"
+  - "packages/scratch-gui/test/**/*dncl*"
+  - "packages/scratch-gui/test/**/*dncl*/**"
+  - "packages/scratch-gui/test/**/*japanese*"
+  - "packages/ja-notation/**"
+  - "docs/dncl/**"
+  - "docs/smalruby-dncl-spec*"
+---
+
 # 日本語モード（DNCL モード）の方針
 
 `packages/scratch-gui/src/lib/dncl/`、`src/containers/ruby-tab/dncl-*.js`、`src/lib/genai-dncl-prompt.js`、
@@ -11,6 +26,15 @@
   受験者が DNCL を知っている前提の問題は出ない。
 - 呼び方: 共通テスト用プログラム表記に合わせた書き方は**標準の形**（旧「DNCLv2」。今後はこう呼ばない）。
   `を実行する` / `を繰り返す` で閉じ、`かつ` / `または` を使ういまの書き方は**DNCL 風の形**（旧「Smalruby DNCL」）。
+- 日本語モードを使うのは**高校ではじめてプログラミングを学ぶ人**。**誤りが出ない作り**にし、出てよい誤りは
+  **打ちまちがい**（つづり・かっこ・字下げ・全角と半角）くらいにする（正準は `docs/dncl/policy.md` の「誤りの出ない作り」）。
+  - 日本語で書けないブロック（見た目・動き・音・「聞いて待つ」と「答え」など）は、日本語モードのパレットに出さない。
+  - 1 つの言葉に 1 つの意味（`表示する` はコンソールだけ、`【外部からの入力】` はコンソールの入力だけ）。
+  - 人が作ったブロックを、日本語にするために黙って別のブロックに置きかえない。
+  - 実装とレビューでは、これに反するものを **Must** として扱う。新しい命令・ブロックを足すときは先に確かめる。
+- **書くのはスモウルビーが支える。** 命令を覚えなくても書けるように、命令は一覧から選んで入れられ、入れた結果が
+  誤ったプログラムになりにくい形（値はカーソルの位置、文は正しい字下げの行）で入る。意味が 1 つに決まる打ちまちがい
+  （座標の区切りなど）は受け付けて、書き出すときにそろえる（正準は `docs/dncl/policy.md` の「書くのはスモウルビーが支える」）。
 - 日本語モードは**プログラムを読む力をつけるための機能**。支える読み方は、公式に多い問われ方の順に、
   ①行番号と罫線を残したまま読めて動かせる、②行番号で行を指せる、③トレース、④実行回数、⑤空欄・行の差し込みを試せる。
 - 「例題」は**公式の資料だけ**（例示・サンプル・試作・本試験・追試験）。非公式は、公式に無い記法の候補探しと、

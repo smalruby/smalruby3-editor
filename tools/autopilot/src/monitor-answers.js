@@ -19,8 +19,9 @@ const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL,
-    normalizeDelegateBody, planDelegate, normalizeDelegateInstruction, planMonitorInstructionPost,
+    normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
+    normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage,
 } = require('./phases');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
@@ -33,7 +34,22 @@ function defaultIo() {
         applyCommentPlans: project.applyCommentPlans, getIssueLabels: project.getIssueLabels,
         findPrForIssue: project.findPrForIssue, editLabels: project.editLabels, applyIntents: project.applyIntents,
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
+        readExhaustion: project.getReadExhaustion,
     };
+}
+
+/**
+ * ボタンの口の失敗を人間に返す文（#2690）。上限のエラーは gh のコマンド行を出さず、何が起きたかと
+ * いつ戻るかにする（{@link rateLimitSurfaceMessage}）。ほかは従来どおり伏せて出す。
+ * @param {Error} e
+ * @param {object} ctx { now }
+ * @param {object} io { readExhaustion }
+ * @returns {string}
+ */
+function surfaceError(e, ctx, io) {
+    const nowMs = ((ctx && ctx.now) || Date.now)();
+    const exhaustion = io && typeof io.readExhaustion === 'function' ? io.readExhaustion() : null;
+    return rateLimitSurfaceMessage(e, { exhaustion, nowMs }) || sanitizeForSurface(e.message);
 }
 
 /** body の上限（メモ 2000 字 × 質問 10 問 + 余裕） */
@@ -133,6 +149,12 @@ function readJsonPost(req, res, run) {
 const inFlight = new Set();
 
 /**
+ * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る）の code（#3026）。
+ * 応答に `notNow: true` を付け、失敗の一覧に載せない（monitor-actions.js の `isNotNowRefusal`）。
+ */
+const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight']);
+
+/**
  * 答えを 1 回受ける（HTTP を外したところ。テストはここを呼ぶ）。
  * @param {object} ctx { store, now, onProceed }
  * @param {object} body
@@ -148,7 +170,7 @@ async function answerOnce(ctx, body) {
         ctx.store.saveDrafts(n.issue, plan.drafts);
         return { status: 200, body: { issue: n.issue, saved: true, proceed: false, answered: plan.records.length, total: entry.questions.length } };
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding' } };
+    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', notNow: true } }; // 処理中の二度押し（#3026）
     inFlight.add(n.issue);
     try {
         const r = await ctx.onProceed(n.issue, entry, plan);
@@ -158,6 +180,66 @@ async function answerOnce(ctx, body) {
     } finally {
         inFlight.delete(n.issue);
     }
+}
+
+/**
+ * 質問のまとめコメントを Issue に書く（同じ質問なら書かない・round は前の質問のコメントから続ける）。
+ * worker の結果（{@link recordHitlQuestions}）と `bin/autopilot-ask`（ask.js・#2565）が同じ道を通る。
+ * 失敗は throw（呼ぶ側が扱いを決める）。
+ * @param {string} repo
+ * @param {number} issue
+ * @param {object[]} questions 検証済みの questions
+ * @param {object} opts { phase, reason }
+ * @param {object} io { applyCommentPlans, readToken }
+ * @param {string} token Bot のトークン（書き込み）
+ * @returns {Promise<{action:'post'|'skip', round:number, body:string}>}
+ */
+async function writeQuestionsComment(repo, issue, questions, opts, io, token) {
+    let plan = null;
+    await io.applyCommentPlans(repo, issue, (comments) => {
+        plan = planMonitorQuestionsComment(comments, issue, questions, opts);
+        return plan.action === 'post' ? [{ ...plan, keepId: null, deleteIds: [] }] : [];
+    }, token, { readToken: await io.readToken() });
+    return plan;
+}
+
+/**
+ * `bin/autopilot-ask` が Issue に書いた質問を置き場に載せる（`POST /questions` の中身・#2565）。
+ * GitHub には触らない（コメントは道具が先に書いてある）。同じ round の同じ質問は置き直さない
+ * （人間のメモを消さない）。
+ * @param {object} ctx { store, state, log }
+ * @param {object} body `{issue, round, questions, phase?, reason?, replace?}`
+ * @returns {{status:number, body:object}}
+ */
+function registerQuestionsOnce(ctx, body) {
+    const reg = normalizeQuestionsRegistration(body);
+    if (!reg.ok) return { status: 400, body: { error: reg.error } };
+    const { store, state, log } = ctx;
+    const plan = planQuestionsRegistration(store.get(reg.issue), reg, {
+        running: Boolean(state && state.running && state.running.has(reg.issue)),
+    });
+    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue, ...(plan.notNow ? { notNow: true } : {}) } };
+    if (plan.action === 'set') {
+        store.setQuestions(reg.issue, {
+            phase: reg.phase, round: reg.round, reason: sanitizeForSurface(reg.reason || ''), questions: reg.questions,
+        });
+        if (log) log(`#${reg.issue}: monitor questions registered (round ${reg.round}, ${reg.questions.length} questions)`);
+    }
+    return { status: 200, body: { issue: reg.issue, round: reg.round, action: plan.action } };
+}
+
+/**
+ * daemon の HTTP に `POST /questions` を足す（#2565）。扱ったら true を返す。
+ * 合言葉と Host / Origin の確かめは、ここを呼ぶ前の startHttp の守りが行う。
+ * @param {object} req
+ * @param {object} res
+ * @param {URL} url
+ * @param {object} ctx { store, state, log }
+ * @returns {boolean}
+ */
+function handleQuestionsHttp(req, res, url, ctx) {
+    if (!ctx || !ctx.store || url.pathname !== '/questions') return false;
+    return readJsonPost(req, res, async (body) => registerQuestionsOnce(ctx, body));
 }
 
 /**
@@ -177,10 +259,7 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
     const opts = { phase: result.phase, reason: result.reason };
     let plan = null;
     try {
-        await io.applyCommentPlans(ctx.cfg.repo, issue, (comments) => {
-            plan = planMonitorQuestionsComment(comments, issue, result.questions, opts);
-            return plan.action === 'post' ? [{ ...plan, keepId: null, deleteIds: [] }] : [];
-        }, await io.botToken(), { readToken: await io.readToken() });
+        plan = await writeQuestionsComment(ctx.cfg.repo, issue, result.questions, opts, io, await io.botToken());
     } catch (e) {
         ctx.log(`#${issue}: monitor questions comment failed: ${sanitizeForSurface(e.message)}`);
     }
@@ -205,7 +284,7 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
  */
 async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
     const { cfg, state, log } = ctx;
-    if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue } };
+    if (state.running && state.running.has(issue)) return { status: 409, body: { error: 'worker is running', issue, notNow: true } };
     const io = { ...defaultIo(), ...deps };
     const token = await io.botToken();
     const readToken = await io.readToken();
@@ -215,7 +294,7 @@ async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
             (comments) => planMonitorAnswerComments(comments, issue, entry, plan.records), token, { readToken });
         written = done.filter((p) => p.action !== 'skip').length;
     } catch (e) {
-        const msg = sanitizeForSurface(e.message);
+        const msg = surfaceError(e, ctx, io);
         log(`#${issue}: monitor answer failed: ${msg}`);
         return { status: 502, body: { error: msg } };
     }
@@ -256,7 +335,7 @@ async function releaseHumanGate(issue, ctx, deps = {}, opts = {}) {
         const pr = await io.findPrForIssue(cfg.repo, issue, readToken);
         if (pr && (pr.labels || []).includes(HITL_LABEL)) await io.editLabels(cfg.repo, pr.number, 'pr', { remove: [HITL_LABEL] }, token);
     } catch (e) {
-        return { ok: false, error: sanitizeForSurface(e.message) };
+        return { ok: false, error: surfaceError(e, ctx, io) };
     }
     if (!state.monitorReleases) state.monitorReleases = {};
     state.monitorReleases[issue] = (ctx.now || Date.now)();
@@ -298,16 +377,24 @@ async function prNumberFor(item, issue, cfg, io) {
  * コメントとして Bot で PR に残す（address-review が `selectMonitorInstructions` で読む）。先に書くので、
  * 🙋 を外すのに失敗しても押し直せば続きから進む（同じ文はもう一度書かない・{@link planMonitorInstructionPost}）。
  * @param {object} ctx { cfg, state, log, now, afterRelease() }
- * @param {object} body `{issue, instruction?}`
+ * @param {object} body `{issue, instruction?, confirmHumanWork?}`（confirmHumanWork: 人間の作業の Backlog を AI に渡すと確かめた・#3167）
  * @param {object} [deps] I/O の差し替え
  * @returns {Promise<{status:number, body:object}>}
  */
 async function delegateOnce(ctx, body, deps = {}) {
     const n = normalizeDelegateBody(body);
     if (!n.ok) return { status: 400, body: { error: n.error } };
-    const ins = normalizeDelegateInstruction(body);
-    if (!ins.ok) return { status: 400, body: { error: ins.error, code: 'bad-instruction', issue: n.issue } };
     const { state, log, cfg } = ctx;
+    // 断ったときは daemon のログに 1 行残し、トーストには何をすればよいかを日本語で返す（#2862）
+    const refuse = (status, code, error) => {
+        log(`#${n.issue}: delegate refused (${code}): ${error}`);
+        const body = { error, code, issue: n.issue, message: delegateRefusalMessage(code) };
+        // worker が走っている・処理中の二度押しは「いまはできない」の断り（失敗の一覧に載せない・#3026）
+        if (DELEGATE_NOT_NOW_CODES.has(code)) body.notNow = true;
+        return { status, body };
+    };
+    const ins = normalizeDelegateInstruction(body);
+    if (!ins.ok) return refuse(400, 'bad-instruction', ins.error);
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, n.issue);
     const q = state.answerStore ? state.answerStore.get(n.issue) : null;
@@ -315,19 +402,20 @@ async function delegateOnce(ctx, body, deps = {}) {
         running: Boolean(state.running && state.running.has(n.issue)),
         openQuestions: Boolean(q && q.status === 'open'),
         pr: Boolean(item && item.prs && item.prs.length),
+        confirmHumanWork: n.confirmHumanWork,
     });
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error, code: plan.code, issue: n.issue } };
+    if (!plan.ok) return refuse(plan.status, plan.code, plan.error);
     if (ins.instruction && plan.nextPhase !== 'address-review') {
-        return { status: 409, body: { error: 'instructions are only for address-review', code: 'no-instruction-phase', issue: n.issue } };
+        return refuse(409, 'no-instruction-phase', 'instructions are only for address-review');
     }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', code: 'in-flight', issue: n.issue } };
+    if (inFlight.has(n.issue)) return refuse(409, 'in-flight', 'already proceeding');
     inFlight.add(n.issue);
     try {
         let instruction = null;
         if (ins.instruction) {
             try {
                 const pr = await prNumberFor(item, n.issue, cfg, io);
-                if (!pr) return { status: 409, body: { error: 'no open PR', code: 'no-pr', issue: n.issue } };
+                if (!pr) return refuse(409, 'no-pr', 'no open PR');
                 const comments = await io.listIssueComments(cfg.repo, pr, await io.readToken());
                 const post = planMonitorInstructionPost(comments, ins.instruction);
                 if (post.action === 'post') {
@@ -336,7 +424,7 @@ async function delegateOnce(ctx, body, deps = {}) {
                 }
                 instruction = { pr, action: post.action };
             } catch (e) {
-                const error = sanitizeForSurface(e.message);
+                const error = surfaceError(e, ctx, io);
                 log(`#${n.issue}: delegate instruction failed: ${error}`);
                 return { status: 502, body: { error, issue: n.issue } };
             }
@@ -378,7 +466,7 @@ async function findingsOnce(ctx, issueRaw, deps = {}) {
         const view = reviewFindingsView(await io.listIssueComments(cfg.repo, pr, await io.readToken()));
         return { status: 200, body: { issue: n.issue, pr, ...view } };
     } catch (e) {
-        return { status: 502, body: { error: sanitizeForSurface(e.message), issue: n.issue } };
+        return { status: 502, body: { error: surfaceError(e, ctx, io), issue: n.issue } };
     }
 }
 
@@ -429,5 +517,6 @@ function deliverMonitorAnswers(issue, cwd, state, deps = {}) {
 }
 
 module.exports = {
+    writeQuestionsComment, registerQuestionsOnce, handleQuestionsHttp,
     releaseHumanGate, delegateOnce, findingsOnce, handleDelegateHttp,
     recordHitlQuestions, proceedMonitorAnswer, deliverMonitorAnswers, createAnswerStore, handleAnswerHttp, answerOnce, MAX_BODY_BYTES };

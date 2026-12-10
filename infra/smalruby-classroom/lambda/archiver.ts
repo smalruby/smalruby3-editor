@@ -1,13 +1,13 @@
 /**
  * DynamoDB delete-snapshot archiver (issue #1053 / EPIC #1049 D7).
  *
- * The classroom tables are TTL-swept (90 days) with PITR disabled, so an
+ * The classroom tables are TTL-swept (365 days) with PITR disabled, so an
  * expired classroom used to leave no trace — and no way to honor a
  * "please restore it anyway" support request. This Lambda listens to the
  * tables' streams and, for every REMOVE (TTL sweep or explicit delete),
  * writes the deleted item as JSON into the submissions bucket under
  * `ddb-archive/…`. The bucket's lifecycle keeps everything for
- * ARCHIVE_RETENTION_DAYS (default 365), giving operators a one-year window
+ * ARCHIVE_RETENTION_DAYS (default 455), giving operators about 90 days after expiry
  * to rehydrate a classroom with bin/restore-classroom (issue #1054).
  *
  * Layout (values are UUIDs / seat-NN, sanitized defensively):

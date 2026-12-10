@@ -143,6 +143,16 @@ export default function (Generator) {
             // A local hash: its lists have the local's transformed name, not the `_hash_` one.
             return /_hash_.+_(?:keys|values)_/.test(listName) ? lvarMatch[1] : null;
         }
+        if (!comment) {
+            // A saved project keeps the list read of `h.keys` as a primitive, which loses its
+            // `@ruby:lvar`: the lists of a local hash `h` are `__hash_h_keys__<N>_` (issue #2592).
+            const localMatch = String(Generator.getFieldValue(block, 'LIST')).match(
+                /^__hash_(.+)_(?:keys|values)__(\d+)_$/,
+            );
+            if (localMatch && Generator.hasLocalVariableComment(localMatch[1], localMatch[2])) {
+                return localMatch[1];
+            }
+        }
         return hash;
     };
 
@@ -429,9 +439,23 @@ export default function (Generator) {
             const symbolName = comment.slice('@ruby:symbol:'.length);
             return [`:${symbolName}`, Generator.ORDER_ATOMIC];
         }
+        const code = Generator.listIndexCode(block);
+        if (!isV2()) return [code, Generator.ORDER_FUNCTION_CALL];
+        // The block counts from 1 and gives 0 when the item is not there; Ruby's `index` counts
+        // from 0 and gives nil. `|| -1` and `+ 1` give the value of the block (issue #2125).
+        return [`(${code} || -1) + 1`, Generator.ORDER_ADDITIVE];
+    };
+
+    /**
+     * Ruby's `index` call of "item # of (x) in list", counting from 0 like Ruby. The blocks made
+     * from `@a.index(x)` ("(item # of x) - 1" with `@ruby:array:index`) are written with it.
+     * @param {object} block - The data_itemnumoflist block.
+     * @returns {string} The code, such as `@a.index("x")`.
+     */
+    Generator.listIndexCode = function (block) {
         const item = Generator.valueToCode(block, 'ITEM', Generator.ORDER_NONE) || '0';
         const list = getListName(block);
-        return [`${renderList(list)}.index(${Generator.nosToCode(item)})`, Generator.ORDER_FUNCTION_CALL];
+        return `${renderList(list)}.index(${Generator.nosToCode(item)})`;
     };
 
     Generator.data_lengthoflist = function (block) {

@@ -65,16 +65,34 @@ stg が 1 つでも失敗したら prod には進まない。
 リソースの削除や置き換えは、いま動いている prod の画面や、古い画面を開いたままの生徒、
 保存済みのデータを壊しうる。infra-first の運用では「削除・改名は GUI が移行したあとに別の
 Issue で（Contract）」なので、自動デプロイでは出さない。止まったら人間が差分を読み、
-問題が無ければ手元から出す（`.claude/rules/infra/development.md` の手順どおり `.env` symlink を
-切り替える）。
-
-```bash
-cd infra/<project>
-rm .env && ln -s .env.prod .env
-AWS_PROFILE=smalruby npx cdk deploy --context stage=prod
-```
+問題が無ければ、下の「削除・置き換えを人間の承認で出す」で出す。
 
 出したら、残っている 🧱 infra の Issue は人間が閉じる。
+
+### 削除・置き換えを人間の承認で出す（手動起動）
+
+prod の `.env` の正は Environment `prod` の Secrets で、手元には置かない。そのため、止まった変更も
+`Deploy Infra` から出す。**人間が** 1 プロジェクトずつ手で起動する（Bot は `workflow_dispatch` ができない）。
+
+```bash
+gh workflow run 'Deploy Infra' --repo smalruby/smalruby3-editor --ref develop \
+  -f projects=<project> -f allow_risky_prod=true
+```
+
+1. stg に出す（Environment `stg-infra` の承認。stg はもう最新なら差分は無い）。
+2. `[<project>] prod diff（削除・置き換えを含む）` が prod の `cdk diff` をジョブの要約に出す。**出さない。**
+3. `prod に削除・置き換えを出す承認` が Environment `prod-risky` で止まる。人間は 2. の要約を読み、
+   想定した差分だけなら承認する（違えば Reject）。
+4. `[<project>] deploy prod（削除・置き換えを含む）` が、もう一度 `cdk diff` を取って 2. と同じかを確かめ
+   （`scripts/infra/normalize-cdk-diff.mjs` で進み具合の行を除いて比べる）、同じときだけ `cdk deploy` する。
+   承認のあいだに prod やコードが変わっていたら、出さずに止まる（もう一度起動して読み直す）。
+
+- `allow_risky_prod` のときは `projects` に 1 つだけ指定する（2 つ以上だと選定で止まる）。差分を 1 つずつ読むため。
+- 1 つ出すごとに、そのプロジェクトのドメインが応答することを確かめてから次を起動する。
+- develop へのマージ（push）の動きは変わらない（削除・置き換えがあれば止まる）。
+- `prod-risky` は承認のためだけの Environment で、AWS のロールも Secrets も持たない。AWS に触れるのは、
+  これまでと同じ Environment `prod` を通るジョブだけ（ロールの信頼条件を変えなくてよい）。
+- 手元から出す（ホスト用の clone で `.env.prod` を置いて `cdk deploy`）のは、workflow が使えないときの予備にする。
 
 ## 初期セットアップ（人間の作業・1 回だけ）
 
@@ -106,7 +124,7 @@ AssumeRole できるデプロイ用ロールを作る。信頼ポリシーは**�
 ### 2. stg の env を Secrets に登録
 
 `.env.stg` は gitignored なので CI からは見えない。**プロジェクトごとに**、`.env.stg` の中身を
-そのまま Secrets に入れる。
+そのまま **Environment `stg-infra` の Secrets** に入れる（repo の Secrets には入れない。下の 3.）。
 
 | Secret 名 | 中身 |
 |---|---|
@@ -124,13 +142,17 @@ AssumeRole できるデプロイ用ロールを作る。信頼ポリシーは**�
 
 prod 用は **Environment `prod` の Secrets** に入れる（下の 4.）。repo Secrets には入れない。
 
-### 3. GitHub Environment `stg`
+### 3. GitHub Environment `stg-infra`
 
-**Settings → Environments → New environment** で `stg` を作る（**ブラウザで行う**）。
+**Settings → Environments → New environment** で `stg-infra` を作る（**ブラウザで行う**）。
+**Required reviewers に人間（メンテナー）を入れる**。stg のデプロイは PR のブランチのコードを AWS のデプロイの
+ロールで動かすので、autopilot の worker（Bot）が `deploy-stg` のラベルを付けても、人間が Actions の画面で承認するまで動かない
+（autopilot の脅威の洗い出しの T11。worker が操られたときに、自分のコードを AWS の権限で動かせないようにする）。
 
-workflow は `environment: stg` を使い、**AWS 側の信頼条件も
-`sub = repo:smalruby/smalruby3-editor:environment:stg` に依存している**（この Environment を
-通るジョブ以外は AssumeRole できない）。Environment があるとデプロイ履歴が GitHub 上に残り、
+workflow の stg のデプロイのジョブは `environment: stg-infra` を使い、**AWS 側の信頼条件も
+`sub = repo:smalruby/smalruby3-editor:environment:stg-infra` に依存している**（この Environment を
+通るジョブ以外は AssumeRole できない）。`AWS_DEPLOY_ROLE_ARN` もこの Environment の Variables に置く。
+プレビューのデプロイ（`ci-cd.yml` の `preview-deploy`）は、承認を挟まない別の Environment `stg` を使う。Environment があるとデプロイ履歴が GitHub 上に残り、
 必要なら保護ルール（対象ブランチの制限・レビュー必須）も足せる。
 
 > **API では作らない。** `PUT /repos/{owner}/{repo}/environments/{name}` は
@@ -179,6 +201,16 @@ workflow は `environment: stg` を使い、**AWS 側の信頼条件も
 
 未設定のまま develop に infra の変更が入ると、prod のジョブが「何を登録すべきか」を示して
 失敗し、マージした PR にその旨をコメントする（stg は出る）。
+
+### 5. GitHub Environment `prod-risky`（削除・置き換えの承認）
+
+「削除・置き換えを人間の承認で出す」の承認だけに使う。
+
+1. **Settings → Environments → New environment** で `prod-risky` を作る（ブラウザで行う。理由は 3. と同じ）。
+2. **Required reviewers に人間（メンテナー）を入れる**。「Prevent self-review」は付けない
+   （起動するのも承認するのも同じ人間なので、付けると承認できない）。
+3. **Deployment branches** を **`develop` だけ**に制限する。
+4. Variables・Secrets は入れない。AWS の信頼条件にも足さない（このジョブは AWS に触れない）。
 
 ## 関連
 

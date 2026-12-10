@@ -46,6 +46,18 @@ test('normalizeBoardEnrichment は PR の mergeable を持ち回る', () => {
     assert.equal(out.prs[1].mergeable, null);
 });
 
+test('normalizeBoardEnrichment は PR の head / base のブランチを持ち回る（#3179）', () => {
+    const out = normalizeBoardEnrichment({
+        state: 'OPEN',
+        closedByPullRequestsReferences: { nodes: [
+            { number: 1, state: 'OPEN', isDraft: true, headRefName: 'topic/x-9', baseRefName: 'develop' },
+            { number: 2, state: 'MERGED', isDraft: false },
+        ] },
+    });
+    assert.deepEqual([out.prs[0].branch, out.prs[0].base], ['topic/x-9', 'develop']);
+    assert.deepEqual([out.prs[1].branch, out.prs[1].base], [null, null]);
+});
+
 test('prConflictState: OPEN の PR だけを見て conflict / unknown / clean / null を返す', () => {
     assert.equal(prConflictState([]), null);
     assert.equal(prConflictState([{ state: 'MERGED', mergeable: 'CONFLICTING' }]), null);
@@ -73,7 +85,8 @@ test('canResolveConflict はブラウザに埋め込める（自己完結）', (
     const fn = new Function(`${String(canResolveConflict)}; return canResolveConflict;`)();
     assert.equal(fn({ issue: 1, status: 'Blocked', prs: [{ state: 'OPEN', mergeable: 'CONFLICTING' }] }, []), true);
     assert.match(MONITOR_HTML, /function canResolveConflict/);
-    assert.match(MONITOR_HTML, /\/resolve-conflict\?issue=/);
+    // POST /resolve-conflict?issue=N はモニターの操作の部品（runOp）が query から組み立てる（#2874）
+    assert.match(MONITOR_HTML, /runOp\(\{ op: 'resolve-conflict', issue, btn, query: \{ issue \}/);
 });
 
 test('resolveConflictFailureBody はファイルと理由を載せ、🙋 を外す案内をする', () => {

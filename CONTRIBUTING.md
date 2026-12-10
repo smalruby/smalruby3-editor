@@ -28,7 +28,8 @@ For a complete architectural overview, see [`docs/architecture-overview.md`](doc
 
 - **Docker** (recommended for all development)
 - Git with submodule support
-- (Optional) Node.js 22.x for host-only commands like husky hooks
+- Node.js 22.x on the host if you commit from the host: the git hooks in `.githooks/` (`core.hooksPath=.githooks`)
+  run with node only (no `npm install` needed) and stop the commit when node is missing
 
 ### One-time setup
 

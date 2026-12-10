@@ -63,7 +63,11 @@ const reducer = function (state, action) {
             return Object.assign({}, state, {
                 modified: false,
                 target: action.target,
-                code: RubyGenerator.targetToCode(action.target, { version: action.version }),
+                // The caller may give the Ruby it has just generated for the target (issue #1731, D59).
+                code:
+                    typeof action.code === 'string'
+                        ? action.code
+                        : RubyGenerator.targetToCode(action.target, { version: action.version }),
                 errors: [],
                 markers: [],
             });
@@ -97,11 +101,12 @@ const updateRubyCode = function (code) {
     };
 };
 
-const updateRubyCodeTarget = function (target, version) {
+const updateRubyCodeTarget = function (target, version, code) {
     return {
         type: UPDATE_RUBYCODE_TARGET,
         target: target,
         version: version,
+        code: code,
     };
 };
 

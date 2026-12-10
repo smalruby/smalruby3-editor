@@ -122,8 +122,9 @@ try {
     await page.click(tid('classroom-board-shared-catalog'));
     await page.waitForSelector(tid('shared-catalog'), { timeout: 20000 });
     await page.selectOption(tid('shared-catalog-filter-level'), 'junior-high');
+    // A choice filters at once; the tag filters on Enter (#2789).
     await page.fill(tid('shared-catalog-filter-tag'), 'E2E');
-    await page.click(tid('shared-catalog-filter-apply'));
+    await page.press(tid('shared-catalog-filter-tag'), 'Enter');
     await sleep(1500);
 
     const card = await page.waitForSelector(
@@ -143,10 +144,25 @@ try {
     const credit = await page.textContent(tid('shared-detail-credit'));
     assert(/© E2E検証太郎（島根県 検証中学校） \/ CC BY 4\.0/.test(credit || ''), `detail shows the credit line ("${credit}")`);
 
-    // Supplement URL sits behind the external-domain confirmation (D4).
+    // Supplement URL sits behind the external-domain confirmation dialog (D4・#3000).
     await page.click(tid('shared-detail-url'));
     const urlConfirm = await page.textContent(tid('shared-detail-url-confirm'));
     assert((urlConfirm || '').includes('docs.google.com'), 'external link confirmation names the domain');
+    assert(
+        (await page.getAttribute(tid('shared-detail-url-confirm'), 'role')) === 'dialog',
+        'the supplement confirmation is a dialog',
+    );
+    assert(
+        await page.evaluate(() => document.activeElement?.dataset?.testid === 'shared-detail-url-open'),
+        'Open has the focus when the dialog opens',
+    );
+    await sleep(400); // let the opening motion finish before the screenshot
+    await shot('detail-url-confirm');
+    // Escape closes only the dialog; the detail stays.
+    await page.keyboard.press('Escape');
+    await page.waitForSelector(tid('shared-detail-url-confirm'), { state: 'detached', timeout: 5000 });
+    assert(await page.isVisible(tid('shared-catalog-detail')), 'Escape closes only the dialog');
+    await page.click(tid('shared-detail-url'));
     await page.click(tid('shared-detail-url-cancel'));
     await shot('detail');
 
@@ -175,7 +191,9 @@ try {
         return buttons.find((b) => b.textContent.includes(title)) || null;
     }, SHARED_TITLE);
     await mineButton.asElement().click();
-    await page.waitForSelector(tid('shared-detail-unlist'), { timeout: 20000 });
+    // Withdraw / republish live in the ⋮ of the detail (#2789).
+    await page.waitForSelector(tid('shared-detail-more-menu'), { timeout: 20000 });
+    await page.click(tid('shared-detail-more-menu'));
     await page.click(tid('shared-detail-unlist'));
     await sleep(1500);
 
@@ -184,7 +202,9 @@ try {
         return buttons.find((b) => b.textContent.includes(title)) || null;
     }, SHARED_TITLE);
     await unlistedCard.asElement().click();
-    await page.waitForSelector(tid('shared-detail-republish'), { timeout: 20000 });
+    // Withdraw / republish live in the ⋮ of the detail (#2789).
+    await page.waitForSelector(tid('shared-detail-more-menu'), { timeout: 20000 });
+    await page.click(tid('shared-detail-more-menu'));
     await page.click(tid('shared-detail-republish'));
     await sleep(1500);
     assert(true, 'unlist -> republish round-trip completed');
@@ -195,7 +215,9 @@ try {
         return buttons.find((b) => b.textContent.includes(title)) || null;
     }, SHARED_TITLE);
     await cleanupCard.asElement().click();
-    await page.waitForSelector(tid('shared-detail-unlist'), { timeout: 20000 });
+    // Withdraw / republish live in the ⋮ of the detail (#2789).
+    await page.waitForSelector(tid('shared-detail-more-menu'), { timeout: 20000 });
+    await page.click(tid('shared-detail-more-menu'));
     await page.click(tid('shared-detail-unlist'));
     await sleep(1000);
     log('cleanup: E2E item unlisted');

@@ -21,7 +21,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { PHASE_BY_COMMAND, applyResult } = require('./phases');
+const { PHASE_BY_COMMAND, applyResult, containerGuard, CONTAINER_GUARD_EXIT_CODE } = require('./phases');
 const { loadSettings, buildClaudeCommand } = require('./settings');
 const { readResultFile } = require('./contract');
 const { runPhase } = require('./runner');
@@ -150,27 +150,52 @@ function parseDaemonArgs(argv) {
     return o;
 }
 
-async function main(argv) {
+/**
+ * devcontainer の外なら理由を出して非ゼロを返す（#2923）。中なら 0。
+ * @param {object} deps dockerenvExists / env / stderr（テストで差し替える）
+ * @returns {number}
+ */
+function checkContainer(deps) {
+    const g = containerGuard({ dockerenvExists: deps.dockerenvExists(), env: deps.env });
+    if (g.inside) return 0;
+    deps.stderr(`autopilot: ${g.reason}\n`);
+    return CONTAINER_GUARD_EXIT_CODE;
+}
+
+async function main(argv, overrides = {}) {
+    const deps = {
+        dockerenvExists: () => fs.existsSync('/.dockerenv'),
+        env: process.env,
+        stderr: (s) => process.stderr.write(s),
+        startDaemon: (opts) => require('./daemon').main(opts),
+        ...overrides,
+    };
     const command = argv[0];
     if (!command || command === '--help' || command === '-h') {
         process.stdout.write(
             'usage:\n' +
             '  autopilot <phase> <issue> [options]   run a single phase for one issue\n' +
             '  autopilot daemon [options]            run the resident daemon\n' +
+            '  autopilot container-check             exit 0 inside the devcontainer, non-zero outside\n' +
             `  phases: ${Object.keys(PHASE_BY_COMMAND).join(', ')}\n` +
             '  phase options:  --owner --project --repo --command --worktree --no-worktree --dry-run --no-apply\n' +
             '  daemon options: --owner --project --repo --concurrency --interval(sec) --port --once --assignee <login>\n');
         return 0;
     }
+    if (command === 'container-check') return checkContainer(deps);
     if (command === 'daemon') {
-        const daemon = require('./daemon');
-        await daemon.main(parseDaemonArgs(argv.slice(1)));
+        const code = checkContainer(deps);
+        if (code !== 0) return code;
+        await deps.startDaemon(parseDaemonArgs(argv.slice(1)));
         return 0;
     }
     if (!PHASE_BY_COMMAND[command]) {
         process.stderr.write(`unknown command: ${command}\n`);
         return 2;
     }
+    // 1 フェーズだけの実行も worker（claude）を起動するので、同じくコンテナの外では止める。
+    const guard = checkContainer(deps);
+    if (guard !== 0) return guard;
     const opts = parseArgs(argv.slice(1));
     return runTriageLike(command, opts);
 }

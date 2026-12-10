@@ -63,11 +63,14 @@
     background-color: $ui-white-transparent;
 }
 
-/* 本文は不透明（後ろのコードエリアが透けないように。modals.md と同じ理由） */
+/*
+    本文は不透明（後ろのコードエリアが透けないように。modals.md と同じ理由）。
+    間隔は詰める（DC モーターの印を大きくしても、1300×600 でパネルの下端がカメラのボタンにかからないように）
+*/
 .body {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.125rem;
     padding: 0.125rem 0.375rem 0.375rem;
     background-color: $color-surface;
 }
@@ -102,10 +105,10 @@
     min-width: 0;
 }
 
+/* 名前は切らずに折り返す。小さいステージの右の列は細く、「赤外線センサー（フォトリフレクタ） (A4)」を
+   「…」で切ると、どのポートか（A4 と A5）が見分けられなくなる */
 .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     line-height: 1.15;
 }
 
@@ -160,16 +163,28 @@
     outline: 2px solid $extensions-primary;
 }
 
+/*
+    押しているあいだは、色を濃くして押しこまれた形（内側の影）にする。押しているかはこの見た目と aria-pressed で伝え、
+    状態の文は出さない（文の幅が変わってパネルの行が動くため・#3102）。枠の太さ・余白は変えず、ボタンの大きさを保つ。
+    地は濃い緑（$extensions-tertiary）。淡い緑（$extensions-primary）に白い文字は約 2.4:1 で読みにくい（濃い緑は約 4.1:1。
+    #3103 で同意したモックアップの形）
+*/
 .touch-down {
-    background-color: $extensions-primary;
+    background-color: $extensions-tertiary;
     color: $ui-white;
+    box-shadow: inset 0 0.125rem 0.25rem $ui-black-transparent;
 }
 
+/*
+    状態の文が長くて部品名と 1 行に入りきらないときは、状態を部品名の下の行（右寄せ）に回す。
+    折り返さないと部品名が押し縮められ、文字が重なって読めない（ひらがなの「ぎゃくてん・はやさ 255」など・#3091）
+*/
 .output-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.375rem;
+    column-gap: 0.375rem;
     min-width: 0;
     line-height: 1.3;
 }
@@ -183,31 +198,34 @@
 }
 
 .state {
+    margin-left: auto;
     font-variant-numeric: tabular-nums;
     font-weight: bold;
     white-space: nowrap;
 }
 
-.lamp {
-    display: inline-block;
-    width: 0.625rem;
-    height: 0.625rem;
-    border: 1px solid $color-border;
-    border-radius: 50%;
-    background-color: $color-disabled;
+/* センサーの名前の前の部品の絵（入出力の設定と同じ線の絵・#3083） */
+.sensor-icon {
+    flex-shrink: 0;
+    margin-right: 0.25rem;
+    vertical-align: -0.1875rem;
+    color: $color-text-muted;
 }
 
-.lamp-on {
-    border-color: $color-warning;
-    background-color: $color-warning;
-    box-shadow: 0 0 0.25rem $color-warning;
+/* LED・ブザーの印（入出力の設定と同じ線の絵）。消えている・鳴っていないあいだは淡い色 */
+.output-icon {
+    flex-shrink: 0;
+    color: $color-text-muted;
 }
 
-.symbol {
-    display: inline-block;
-    width: 0.875rem;
-    text-align: center;
-    font-weight: bold;
+/* 点いている LED は注意の橙（前の丸い印と同じ色） */
+.led-icon-on {
+    color: $color-warning;
+}
+
+/* DC モーターの印。停止・正転・逆転がひと目で分かる大きさにする */
+.motor-icon {
+    flex-shrink: 0;
 }
 
 .motor-normal {
@@ -220,6 +238,11 @@
 
 .motor-stop {
     color: $color-text-muted;
+}
+
+/* 鳴っているブザーは正転と同じ色にする */
+.buzzer-icon-on {
+    color: $color-success;
 }
 
 .needle {
@@ -254,4 +277,79 @@
 .open[data-mode='device'] {
     border-color: $color-action;
     color: $color-action;
+}
+
+/*
+    Studuino モードの練習用の基板（#3103）。右の列の高さいっぱいに、ステージとスプライトの一覧の代わりに出す
+    （docs/design-system/code-tab.md「Studuino モードの右の列」）。白い欄の形（地・枠・角丸）で、見出しは薄い緑。
+    部品が多いと高くなるので、本文だけがスクロールする。
+*/
+.column-panel {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    min-height: 0;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background-color: $color-surface;
+    color: $color-text;
+    font-size: $font-size-small;
+    overflow: hidden;
+}
+
+.column-header {
+    flex-shrink: 0;
+    padding: 0.375rem 0.625rem;
+    border-bottom: 1px solid $color-border;
+    background-color: $color-success-background;
+}
+
+.column-title {
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: bold;
+    line-height: 1.3;
+}
+
+.column-lead {
+    margin: 0;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+    line-height: 1.3;
+}
+
+.column-body {
+    flex-grow: 1;
+    min-height: 0;
+    gap: 0.375rem;
+    padding: 0.5rem 0.625rem;
+    overflow-y: auto;
+    font-size: $font-size-small;
+}
+
+.column-body .group {
+    padding: 0.25rem 0.5rem;
+}
+
+.column-body .heading,
+.column-body .note,
+.column-body .touch {
+    font-size: $font-size-small;
+}
+
+.column-body .sensor,
+.column-body .touch-row,
+.column-body .output-row {
+    min-height: 1.75rem;
+    padding: 0.125rem 0;
+}
+
+.column-footer {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0.25rem 0.625rem;
+    border-top: 1px solid $color-border;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+    line-height: 1.3;
 }

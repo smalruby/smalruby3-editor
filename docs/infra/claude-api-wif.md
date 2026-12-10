@@ -43,7 +43,7 @@ relay の受け口（`RubyteeRelayHandler`）は Claude を呼ばない（Ruby �
 AWS コンソールの **IAM → Account settings → Outbound web identity federation** を有効にする。CLI でも同じことができる:
 
 ```bash
-export AWS_PROFILE=smalruby AWS_REGION=ap-northeast-1
+export AWS_PROFILE=admin AWS_REGION=ap-northeast-1
 aws iam enable-outbound-web-identity-federation
 aws iam get-outbound-web-identity-federation-info   # JwtVendingEnabled が true か / IssuerIdentifier を控える
 ```

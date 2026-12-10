@@ -1,0 +1,140 @@
+@import '../../css/colors.css';
+@import '../../css/smalruby-tokens.css';
+
+/*
+    関連する教材の 1 行のカルーセル（#2795）。同意したモックアップ（相談のページの `.promo`）の値:
+    高さ 36px・薄い青の地・角丸 8px・字 0.8rem。左に「関連する教材」の札、真ん中に 1 つ（アイコン・題名・一言）、
+    右に ◀ 点 ▶。長い一言は 1 行に収めて省く（…）。
+    幅の狭い「できた！」の画面（.compact）は短い文言を出し、省かずに折り返す（#3292）。折り返すときは題名と一言のまとまりごと（#3309）。
+*/
+$materials-ink: hsla(206, 54%, 40%, 1); /* #2F6F9F（モックアップの --promo。白地で約 5.6:1・下の地の上で約 4.7:1） */
+$materials-bg: hsla(205, 56%, 93%, 1); /* #E5F0F8（モックアップの --promo-soft） */
+$materials-dot: hsla(253, 41%, 89%, 1); /* #DDD8EC（モックアップの --line） */
+
+.materials {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background-color: $materials-bg;
+    color: $text-primary;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-align: left;
+}
+
+.label {
+    flex-shrink: 0;
+    color: $materials-ink;
+    font-size: 0.72rem;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.item {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.icon {
+    flex-shrink: 0;
+    font-size: 1rem;
+}
+
+.text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.title {
+    font-weight: bold;
+}
+
+.link {
+    color: $materials-ink;
+    text-decoration: underline;
+}
+
+.link:focus-visible,
+.arrow:focus-visible {
+    outline: 2px solid $materials-ink;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.note {
+    color: $color-text-muted;
+}
+
+.nav {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.arrow {
+    position: relative;
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    color: $materials-ink;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* 見た目は 1 行（36px）のまま、押せる所だけを 44×44px に広げる（iPad で押しやすく。.claude/rules/scratch-gui/mobile-ui.md）。
+   ◀ と ▶ の真ん中どうしは点をはさんで 44px より離れているので、押せる所は重ならない */
+.arrow::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+}
+
+.dots {
+    display: flex;
+    gap: 3px;
+}
+
+.dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: $materials-dot;
+}
+
+.dot-current {
+    background-color: $materials-ink;
+}
+
+/* 「できた！」の画面（#3292）: 短い題名と短い一言を「…」で切らず、収まらなければ 2 行に折り返す */
+.compact .text {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* 題名と一言（「・」から後ろ）を、それぞれ 1 つのまとまりにする。2 つが 1 行に収まらなければ、一言をまとまりごと
+   次の行へ送る。一言の最後の 1 文字（「…作れる / よ」）だけが次の行に落ちない（#3309）。
+   まとまりが 1 行より長いときは、max-width で枠に収め、その中で折り返す。
+   間の空白はまとまりの外（JSX）に置く。まとまりの頭の空白は行頭として消えるため */
+.compact .title,
+.compact .note {
+    display: inline-block;
+    max-width: 100%;
+}

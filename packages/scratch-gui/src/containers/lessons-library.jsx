@@ -11,6 +11,8 @@
 //     先生が必須にしたチャレンジに ★ を付ける。「はじめる」「レッスンを続ける」で開いたとき
 //     （lessonMode.libraryAssignmentOnly）は、課題のコースの課題のチャレンジだけを出し、次にやる課題の
 //     チャレンジに「次はこれ！」。メニューの「レッスン」から開いたときはコース全体＋課題の帯
+//   - チャレンジの途中でメニューの「レッスン」から開き直したとき（lessonMode.challengeId・#3386）は、そのチャレンジの
+//     言語で開き、そのコースとレッスンを開いて「いまやっている」の印を付ける（ほかの開き方があればそちらが先。印はいつも付ける）
 //   - 課題だけで開いたときは、課題のチャレンジのあとに「おさらい（課題の外）」（課題のコースのじゅんびチェックと、そのおすすめ
 //     だけ・#2300）。そこから開いたチャレンジは「おさらい」（課題の数に入らない）
 import PropTypes from 'prop-types';
@@ -25,7 +27,8 @@ import {
     isAssignmentChallenge,
 } from '../lib/lessons/assignment-progress';
 import { COURSES, findCourse } from '../lib/lessons/courses';
-import { lessonsLibraryFocus, startLessonsFocus } from '../lib/lessons/lesson-progress';
+import { sendMaterialOpenEvent } from '../lib/lessons/lesson-analytics';
+import { currentChallengeFocus, lessonsLibraryFocus, startLessonsFocus } from '../lib/lessons/lesson-progress';
 import { assignmentReviewChallenges, challengeOpenContext, recommendedChallengeIds } from '../lib/lessons/readiness';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../reducers/lesson-mode';
@@ -35,6 +38,7 @@ const LessonsLibrary = ({
     assignmentName = null,
     assignmentOnly = false,
     colorMode,
+    currentChallengeId = null,
     focusChallengeId = null,
     lesson = null,
     onReloadProgress,
@@ -45,6 +49,7 @@ const LessonsLibrary = ({
     readiness = null,
     startFocus = false,
     submitted = false,
+    teacherLoggedIn = false,
     visible,
 }) => {
     useEffect(() => {
@@ -59,6 +64,9 @@ const LessonsLibrary = ({
         if (focusChallengeId !== null) return lessonsLibraryFocus(focusChallengeId, progress);
         return startFocus ? startLessonsFocus(progress) : null;
     }, [restricted, lesson, focusChallengeId, startFocus, progress]);
+    // いまやっているチャレンジ（#3386）。ほかの開き方（focus）が無いときは、その言語で開く
+    const current = useMemo(() => currentChallengeFocus(currentChallengeId), [currentChallengeId]);
+    const initialLanguage = (focus && focus.language) || (current && current.language) || null;
     const status = useMemo(() => assignmentProgress(lesson, progress), [lesson, progress]);
     const courses = useMemo(() => (restricted ? [assignmentCourse] : COURSES), [restricted, assignmentCourse]);
     // じゅんびチェックで「おすすめ」になったチャレンジ（カードに「おすすめ」の印・#2299）
@@ -84,6 +92,12 @@ const LessonsLibrary = ({
         [lesson, onRequestClose, onStartChallenge, restricted],
     );
 
+    // 関連する教材のリンクを押した（#2795）。リンクは新しいタブで開くので、レッスン表は閉じない
+    const handleOpenMaterial = useCallback(
+        (courseId, materialId) => sendMaterialOpenEvent(findCourse(courseId), materialId, { teacherLoggedIn }),
+        [teacherLoggedIn],
+    );
+
     const handleSubmitAssignment = useCallback(() => {
         onRequestClose();
         onSubmitAssignment();
@@ -107,13 +121,15 @@ const LessonsLibrary = ({
             assignmentChallengeIds={restricted ? lesson.challengeIds : null}
             colorMode={colorMode}
             courses={courses}
+            currentChallengeId={current ? current.challengeId : null}
             progress={progress}
             recommendedChallengeIds={recommendedIds}
             requiredChallengeIds={lesson ? lesson.requiredChallengeIds : []}
             reviewChallenges={reviewChallenges}
-            {...(focus ? { initialLanguage: focus.language } : {})}
+            {...(initialLanguage ? { initialLanguage } : {})}
             focusLessonId={focus ? focus.lessonId : null}
             nextChallengeId={focus ? focus.nextChallengeId : null}
+            onOpenMaterial={handleOpenMaterial}
             onRequestClose={onRequestClose}
             onSelectChallenge={handleSelectChallenge}
         />
@@ -127,6 +143,8 @@ LessonsLibrary.propTypes = {
     assignmentOnly: PropTypes.bool,
     // 色のモード。カードの帯をブロックと同じ色にする
     colorMode: PropTypes.string.isRequired,
+    // いまやっているチャレンジ id（レッスンの外では null・#3386）
+    currentChallengeId: PropTypes.string,
     // 「次のチャレンジ」で開いたときの、いまのチャレンジ id（null ならふつうに開く）
     focusChallengeId: PropTypes.string,
     // 参加している課題のレッスンの設定（assignment-progress.js の normalizeAssignmentLesson）。無ければ null
@@ -148,6 +166,8 @@ LessonsLibrary.propTypes = {
     startFocus: PropTypes.bool,
     // 作品をもう提出したか（帯の提出の案内はクラスの画面と同じく、はじめて提出するまで）
     submitted: PropTypes.bool,
+    // 先生がクラス管理にログイン中か（そのときは GA に送らない）
+    teacherLoggedIn: PropTypes.bool,
     visible: PropTypes.bool.isRequired,
 };
 
@@ -157,10 +177,12 @@ const mapStateToProps = (state) => ({
     lesson: selectStudentLesson(state),
     submitted: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.submissionStatus),
     colorMode: state.scratchGui.settings.colorMode,
+    currentChallengeId: state.scratchGui.lessonMode.challengeId || null,
     focusChallengeId: state.scratchGui.lessonMode.libraryFocusChallengeId,
     progress: state.scratchGui.lessonMode.progress,
     readiness: state.scratchGui.lessonMode.readiness || null,
     startFocus: Boolean(state.scratchGui.lessonMode.libraryStartFocus),
+    teacherLoggedIn: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.teacherLoggedIn),
     visible: state.scratchGui.modals.lessonsLibrary,
 });
 

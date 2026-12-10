@@ -8,6 +8,14 @@
   サブエージェントにも同じことを伝える。
 - なぜ: 同じ checkout で動くほかのセッションや人間の作業ツリーが、知らないうちに別のブランチに乗ってしまう。
 
+## worktree は `.autopilot-worktrees/` に作る（`.claude/worktrees/` に作らない）
+
+- セッションの worktree は `.autopilot-worktrees/<名前>` に作る（`git worktree add .autopilot-worktrees/<名前> -b <branch> origin/develop`）。
+- サブエージェントに `isolation: "worktree"` を付けない。`EnterWorktree` も使わない。どちらも `.claude/worktrees/` に worktree を作る。
+- なぜ: `.claude/worktrees/` の中の古い checkout には、古い `.claude/rules` と docs が残る。grep が古い決まりに当たって、AI がまちがえる。
+  また、片づけの目が届かず、何百 MB の checkout が残り続ける。
+- 終わった worktree は `git worktree remove` で消し、取り込み済みのブランチも消す。
+
 ## 確認中に infra の不具合を見つけたら
 
 - プレビューや stg での確認（DoD）の途中で `infra/**` の不具合を見つけたら、報告だけで止めない。
@@ -34,4 +42,16 @@
 - upstream の Scratch を定期的に取り込むので、upstream のファイルとぶつかりやすい直しは、あとの手間を大きくする。
 - 同じ使い心地にできる道がいくつかあるときは、**upstream のファイルの変更が少ない道**を選ぶ。
 - upstream のファイルに大きく手を入れる前に、Smalruby マーカーで囲んだ独立の部品に切り出せないかを考える。
-- やむを得ず大きく変えるときは、理由を ADR に残す（マーカーの決まりは `.claude/rules/code-style.md`）。
+- マーカーの決まりは `.claude/rules/code-style.md`。
+
+## upstream からの方針変更は、必ず ADR に残す
+
+- upstream にあるしくみ・ファイル・依存・設定を **替える・外す・使わなくする・振る舞いを変える**変更は、大きさによらず、
+  **同じ PR に ADR（`docs/adr/NNNN-<名前>.ja.md`）を入れる**。人間に言われなくても、AI（セッション・autopilot の worker）が書く。
+  - 例: ビルド・テスト・lint・コミットのフック・CI・依存の扱いを upstream と変える。upstream のしくみを眠らせて Smalruby のしくみに置きかえる。
+  - 要らないもの: マーカーで囲んで Smalruby の機能を足すだけの変更（upstream の方針は変えていない）。
+- upstream のファイルかは `git cat-file -e <lastMerge.upstreamCommit>:<path>` で確かめる（commit は `.upstream-merge-history.json`）。
+- ADR の頭に `- Upstream:` の行を書き、変える upstream のファイルを並べる。upstream を取りこむときは、この行の付いた ADR を
+  「意図した乖離」として読む（`.claude/skills/upstream-merge/phase2-conflicts.md`）。
+- 書き方は `docs/adr/README.md` と `docs/adr/template.ja.md`。
+- なぜ: 理由が残っていないと、upstream を取りこむ人（AI を含む）が、乖離を取りこみ漏れと思って元に戻してしまう。

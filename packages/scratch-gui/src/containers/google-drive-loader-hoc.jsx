@@ -8,6 +8,8 @@ import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import { loadProjectWithChecks } from '../lib/project-loader-utils';
+import { enterStuduinoGuard } from '../lib/studuino-lesson-guard';
+import { askStuduinoLoad, confirmStuduinoProjectLoad } from '../lib/studuino-load-guard';
 import { setGoogleDriveFile } from '../reducers/google-drive-file';
 import { closeFileMenu } from '../reducers/menus';
 import { openLoadingProject, closeLoadingProject } from '../reducers/modals';
@@ -56,6 +58,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 'handlePickerCallback',
                 'handleFinishedLoadingUpload',
                 'getProjectTitleFromFilename',
+                'loadDownloadedProject',
             ]);
         }
 
@@ -128,6 +131,9 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 // File selected - show loading modal immediately (before download)
                 const { fileName } = result;
 
+                // 読みこまないこともある（#3111）ので、もとの題名を覚えておく
+                this.titleBeforeSelect = this.props.projectTitle;
+
                 // Update project title
                 const projectTitle = this.getProjectTitleFromFilename(fileName);
                 this.props.onSetProjectTitle(projectTitle);
@@ -144,28 +150,65 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 // Convert ArrayBuffer to Uint8Array
                 const content = new Uint8Array(fileData);
 
-                // Load the project
-                loadProjectWithChecks(this.props.vm, this.props.intl, content)
-                    .then(() => {
-                        // Store Google Drive file metadata for direct save functionality
-                        this.props.onSetGoogleDriveFile(fileId, fileName, null);
-                        // Mark project as unchanged after loading from Google Drive
-                        this.props.onSetProjectUnchanged();
-                        this.props.onLoadingFinished(this.props.loadingState, true);
+                // 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品なら、読みこむ前に聞く（#3111）。
+                // コースの外なら、これまでどおりすぐ読みこむ
+                const courseId = this.props.studuinoLessonCourseId;
+                if (!courseId) {
+                    this.loadDownloadedProject(fileId, fileName, content);
+                    return;
+                }
+                confirmStuduinoProjectLoad({
+                    courseId,
+                    readProjectData: () => content,
+                    ask: (guard) => {
+                        // 読みこみ中の画面はダイアログを覆うので、聞くあいだは閉じる
                         this.props.onCloseLoadingProject();
-                    })
-                    .catch((error) => {
-                        console.error('[GoogleDriveLoader] Project load failed:', {
-                            error: error,
-                            errorType: typeof error,
-                            errorMessage: error && error.message,
-                            errorStack: error && error.stack,
+                        return this.props.onAskStuduinoLoad(guard).then((load) => {
+                            if (load) this.props.onLoadingStarted();
+                            return load;
                         });
-                        log.error('Failed to load project from Google Drive:', error);
-                        this.props.onCloseLoadingProject();
-                        alert(this.props.intl.formatMessage(messages.loadError)); // eslint-disable-line no-alert
-                    });
+                    },
+                }).then((load) => {
+                    if (load) {
+                        this.loadDownloadedProject(fileId, fileName, content);
+                        return;
+                    }
+                    // 読みこまない: 題名をもとにもどす（いまの作品とレッスンはそのまま）
+                    if (typeof this.titleBeforeSelect === 'string') {
+                        this.props.onSetProjectTitle(this.titleBeforeSelect);
+                    }
+                    this.props.onCloseLoadingProject();
+                });
             }
+        }
+
+        /**
+         * Load the downloaded project into the VM
+         * @param {string} fileId - Google Drive file id
+         * @param {string} fileName - File name
+         * @param {Uint8Array} content - Project file content
+         */
+        loadDownloadedProject(fileId, fileName, content) {
+            loadProjectWithChecks(this.props.vm, this.props.intl, content)
+                .then(() => {
+                    // Store Google Drive file metadata for direct save functionality
+                    this.props.onSetGoogleDriveFile(fileId, fileName, null);
+                    // Mark project as unchanged after loading from Google Drive
+                    this.props.onSetProjectUnchanged();
+                    this.props.onLoadingFinished(this.props.loadingState, true);
+                    this.props.onCloseLoadingProject();
+                })
+                .catch((error) => {
+                    console.error('[GoogleDriveLoader] Project load failed:', {
+                        error: error,
+                        errorType: typeof error,
+                        errorMessage: error && error.message,
+                        errorStack: error && error.stack,
+                    });
+                    log.error('Failed to load project from Google Drive:', error);
+                    this.props.onCloseLoadingProject();
+                    alert(this.props.intl.formatMessage(messages.loadError)); // eslint-disable-line no-alert
+                });
         }
 
         /**
@@ -193,9 +236,12 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 locale: _locale,
                 onCloseLoadingProject: _onCloseLoadingProject,
                 onLoadingFinished: _onLoadingFinished,
+                onAskStuduinoLoad: _onAskStuduinoLoad,
                 onLoadingStarted: _onLoadingStarted,
                 onSetProjectTitle: _onSetProjectTitle,
                 openUrlLoaderModal: _openUrlLoaderModal,
+                projectTitle: _projectTitle,
+                studuinoLessonCourseId: _studuinoLessonCourseId,
                 vm: _vm,
                 ...componentProps
             } = this.props;
@@ -216,6 +262,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
         isLoadingUpload: PropTypes.bool,
         loadingState: PropTypes.oneOf(LoadingStates),
         locale: PropTypes.string,
+        onAskStuduinoLoad: PropTypes.func,
         onCloseLoadingProject: PropTypes.func,
         onLoadingFinished: PropTypes.func,
         onLoadingStarted: PropTypes.func,
@@ -223,6 +270,9 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
         onSetProjectTitle: PropTypes.func,
         onSetProjectUnchanged: PropTypes.func,
         openUrlLoaderModal: PropTypes.func,
+        projectTitle: PropTypes.string,
+        // 開いている通常モード専用のコースの id（#3111。無ければ null）
+        studuinoLessonCourseId: PropTypes.string,
         vm: PropTypes.shape({
             loadProject: PropTypes.func,
             hasMeshV1Project: PropTypes.func,
@@ -233,11 +283,15 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
         isLoadingUpload: getIsLoadingUpload(state.scratchGui.projectState.loadingState),
         loadingState: state.scratchGui.projectState.loadingState,
         locale: state.locales.locale,
+        projectTitle: state.scratchGui.projectTitle,
+        // lessonMode をそのまま渡さず文字列にする（レッスンが変わるたびに描き直さない）
+        studuinoLessonCourseId: (enterStuduinoGuard(state.scratchGui.lessonMode) || {}).courseId || null,
         vm: state.scratchGui.vm,
     });
 
     const mapDispatchToProps = (dispatch) => ({
         closeFileMenu: () => dispatch(closeFileMenu()),
+        onAskStuduinoLoad: (guard) => askStuduinoLoad(dispatch, guard),
         onCloseLoadingProject: () => dispatch(closeLoadingProject()),
         onLoadingFinished: (loadingState, success) => {
             dispatch(onLoadedProject(loadingState, false, success));

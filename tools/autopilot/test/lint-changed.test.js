@@ -124,22 +124,43 @@ test('eslintMaxWarnings: パッケージの lint の eslint に合わせ、lint 
     assert.deepEqual(render[0].args, ['npx', 'eslint', '--no-warn-ignored', 'src/a.js']);
 });
 
-test('rootCommands: 秘密の検査はいつも・hosting のテストは対象を変えたときだけ', () => {
+test('rootCommands: 秘密の検査と rules の paths の検査はいつも・hosting のテストは対象を変えたときだけ', () => {
     assert.deepEqual(
         lc.rootCommands(['docs/x.md']).map(c => c.args),
-        [['npm', 'run', 'lint:secrets']],
+        [
+            ['npm', 'run', 'lint:secrets'],
+            ['npm', 'run', 'lint:rules'],
+        ],
     );
     assert.deepEqual(
         lc.rootCommands(['scripts/hosting/dns-compare.mjs']).map(c => c.args),
         [
             ['npm', 'run', 'lint:secrets'],
+            ['npm', 'run', 'lint:rules'],
             ['npm', 'run', 'test:hosting-scripts'],
         ],
     );
     assert.equal(
         lc.rootCommands(['scripts/precompress-assets.mjs']).length,
-        2,
+        3,
     );
+});
+
+test('rootCommands: コミットのフックまわりを変えたときだけ、そのテストを node --test で直接流す', () => {
+    const hooks = ['node', '--test', 'scripts/check-commit-msg.test.mjs', 'scripts/githooks.test.mjs'];
+    for (const f of [
+        '.githooks/pre-commit',
+        '.husky/pre-commit',
+        'commitlint.config.js',
+        'scripts/check-commit-msg.mjs',
+        'scripts/check-commit-msg.test.mjs',
+        'scripts/githooks.test.mjs',
+    ]) {
+        assert.deepEqual(lc.rootCommands([f]).map(c => c.args).at(-1), hooks, f);
+    }
+    for (const f of ['scripts/check-dev-bypass-token.mjs', 'packages/scratch-gui/commitlint.config.js']) {
+        assert.equal(lc.rootCommands([f]).length, 2, f);
+    }
 });
 
 test('planCommands: 変えたファイルが無ければ空', () => {
@@ -158,7 +179,7 @@ test('planCommands: scratch-gui のファイルだけなら scratch-vm の lint 
     );
     assert.deepEqual(
         cmds.map(c => c.cwd),
-        ['.', 'packages/scratch-gui', 'packages/scratch-gui'],
+        ['.', '.', 'packages/scratch-gui', 'packages/scratch-gui'],
     );
 });
 
@@ -197,7 +218,7 @@ test('main: 失敗したコマンドがあれば 1 を返し、失敗したも�
         log: s => out.push(s),
     };
     assert.equal(lc.main([], deps), 1);
-    assert.equal(ran.length, 3);
+    assert.equal(ran.length, 4);
     assert.ok(out.some(s => s.includes('failed') && s.includes('eslint')));
 });
 

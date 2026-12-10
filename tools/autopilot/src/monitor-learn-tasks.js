@@ -46,10 +46,12 @@ const LEARN_TASKS_SCRIPT = `
 function ltEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function ltTime(ms) { if (ms == null) return '—'; const d = new Date(ms); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
 let ltLearnAction = null;
+let ltLearnPr = null;
 async function ltRefresh() {
   try {
     const l = await fetch('/learnings').then((r) => r.json());
     ltLearnAction = l.action && l.action.action;
+    ltLearnPr = l.pr && l.pr.number ? Number(l.pr.number) : null;
     document.getElementById('lt-learn-count').textContent = '(' + l.count + ')';
     document.getElementById('lt-learn-reason').textContent = (l.plan && l.plan.reason) || '';
     const btn = document.getElementById('lt-learn-btn');
@@ -67,14 +69,16 @@ async function ltRefresh() {
       + '<td>' + ltEsc(r.schedule) + (r.enabled ? '' : ' ⏸') + '</td>'
       + '<td>' + (r.running ? '▶ 実行中 <a href="#" onclick="ltOpenLog(\\'' + ltEsc(r.id) + '\\');return false">log</a>' : r.queued ? '⏳ 待ち' : ltTime(r.nextRunAt)) + '</td>'
       + '<td title="' + ltEsc(r.lastSummary || '') + '">' + (r.lastOutcome ? ltEsc(r.lastOutcome) + ' ' + ltTime(r.lastRunAt) : '—') + '</td>'
-      + '<td><button data-testid="task-run-now" onclick="ltRunNow(\\'' + ltEsc(r.id) + '\\')"' + (r.running || r.queued ? ' disabled' : '') + '>▶ いま実行</button></td></tr>').join('')
+      + '<td><button data-testid="task-run-now" onclick="ltRunNow(\\'' + ltEsc(r.id) + '\\', this)"' + (r.running || r.queued ? ' disabled' : '') + '>▶ いま実行</button></td></tr>').join('')
       || '<tr><td colspan="5" class="muted">（タスクはありません）</td></tr>';
     document.getElementById('lt-task-msg').textContent = (t.invalid || []).length
       ? '正しくない定義: ' + t.invalid.map((x) => x.id + '（' + x.errors.join('; ') + '）').join(' / ') : '';
   } catch (e) { /* daemon が落ちているときはボードの側で表示する */ }
 }
-async function ltRunNow(id) {
-  await fetch('/tasks/run?id=' + encodeURIComponent(id), { method: 'POST' }).catch(() => {});
+// 操作はモニターの部品（runOp・monitor.js）を通す: 押した直後に回る印、済んだらトースト（#2874）
+async function ltRunNow(id, btn) {
+  await runOp({ op: 'tasks/run', key: 'tasks/run:' + id, btn, query: { id },
+    ok: () => 'タスク ' + id + ' を始めました', err: (m) => 'タスク ' + id + ' を始められませんでした: ' + m });
   ltRefresh();
 }
 async function ltOpenLog(id) {
@@ -83,22 +87,39 @@ async function ltOpenLog(id) {
   document.getElementById('mlog').textContent = t;
   document.getElementById('modal').classList.add('open');
 }
-document.getElementById('lt-learn-btn').onclick = async () => {
+document.getElementById('lt-learn-btn').onclick = async (ev) => {
   const msg = document.getElementById('lt-learn-msg');
   msg.textContent = '';
-  const path = ltLearnAction === 'merge' ? '/learnings/merge' : '/learnings/pr';
-  const r = await fetch(path, { method: 'POST' }).then((x) => x.json()).catch((e) => ({ error: String(e) }));
-  if (r.error || r.reason) msg.textContent = r.error || r.reason;
+  // 学びの PR は develop 宛て。develop は人間の Approve が必須なので、Bot はマージしない（#3259）。
+  // 押したその場で PR を開き（ポップアップの止めに当たらないよう、待つ前に開く）、daemon に CI と、マージされたかを確かめてもらう
+  // 断り（{error}）は 200 で返り、daemon は失敗に数えず一覧に載らないので、「一覧で見る」を付けない（design-system.md 11 節・#3202）
+  if (ltLearnAction === 'merge') {
+    if (ltLearnPr) window.open(repoUrl + '/pull/' + ltLearnPr, '_blank', 'noopener');
+    await runOp({ op: 'learnings/check', key: 'learnings', btn: ev.currentTarget,
+      ok: (r) => {
+        if (r.error) { msg.textContent = r.error; toast('学びの PR を確かめられませんでした: ' + r.error, true, { list: false }); return null; }
+        msg.textContent = r.reason || '';
+        return r.merged ? (r.reason || '学びの PR はマージされました') : null;
+      },
+      err: (m) => { msg.textContent = m; return '学びの PR を確かめられませんでした: ' + m; } });
+    ltRefresh();
+    return;
+  }
+  await runOp({ op: 'learnings/pr', key: 'learnings', btn: ev.currentTarget,
+    ok: (r) => { if (r.error) { msg.textContent = r.error; toast('学びの PR を作れませんでした: ' + r.error, true, { list: false }); return null; } return '学びの PR を作り始めました'; },
+    err: (m) => { msg.textContent = m; return '学びの PR を作れませんでした: ' + m; } });
   ltRefresh();
 };
 document.getElementById('lt-task-form').onsubmit = async (ev) => {
   ev.preventDefault();
   const f = ev.target.elements;
   const body = { title: f.title.value, prompt: f.prompt.value, at: f.at.value || undefined, cron: f.cron.value || undefined };
-  const r = await fetch('/tasks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    .then((x) => x.json()).catch((e) => ({ error: String(e) }));
-  document.getElementById('lt-task-msg').textContent = r.error || '';
-  if (!r.error) ev.target.reset();
+  const form = ev.target;
+  document.getElementById('lt-task-msg').textContent = '';
+  await runOp({ op: 'tasks', btn: form.querySelector('button[type=submit]'), body,
+    ok: () => 'タスク「' + body.title + '」を作りました',
+    err: (m) => { document.getElementById('lt-task-msg').textContent = m; return 'タスクを作れませんでした: ' + m; },
+    onOk: () => form.reset() });
   ltRefresh();
 };
 ltRefresh(); setInterval(ltRefresh, 5000);

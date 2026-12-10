@@ -22,11 +22,17 @@ const uri = `${path.resolve(__dirname, '../../build/index.html')}?no_beforeunloa
 
 // レッスン 1（うごかしてみよう）・レッスン 3（おぼえて つたえよう）のチャレンジ
 const LESSON1 = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
-const LESSON3 = ['blocks-l1-count', 'blocks-l1-broadcast', 'blocks-l1-speak', 'blocks-l1-message-list'];
+const LESSON3 = [
+    'blocks-l1-count',
+    'blocks-l1-broadcast',
+    'blocks-l3-catch',
+    'blocks-l1-speak',
+    'blocks-l1-message-list',
+];
 const [FIRST, SECOND] = LESSON1;
 const LAST = LESSON1[LESSON1.length - 1];
 // レッスン 2 の最初
-const LESSON2_FIRST = 'blocks-l1-if';
+const LESSON2_FIRST = 'blocks-l2-chase';
 
 let driver;
 
@@ -47,11 +53,26 @@ const waitForLessonGoalHook = () =>
         'window.smalruby.lessonGoal did not become available',
     );
 
+// The toast fades in (#2672). WebDriver reads the text of a transparent element as "",
+// so wait until the fade is over before reading the toast.
+const waitForToastShown = async () => {
+    await waitForTestId('lesson-completed-toast');
+    await driver.wait(
+        () =>
+            driver.executeScript(
+                `const el = document.querySelector('${byTestId('lesson-completed-toast')}');` +
+                    "return Boolean(el) && getComputedStyle(el).opacity === '1';",
+            ),
+        10000,
+        'the toast did not finish fading in',
+    );
+};
+
 // Open and complete a challenge through the debug hook, then wait for the toast.
 const completeChallenge = async (challengeId) => {
     await driver.executeScript(`window.smalruby.lessonGoal.openChallenge(arguments[0]);`, challengeId);
     await driver.executeScript(`window.smalruby.lessonGoal.markCompleted(arguments[0]);`, challengeId);
-    await waitForTestId('lesson-completed-toast');
+    await waitForToastShown();
 };
 
 describe('Lessons: "Next challenge" on the completed toast', () => {
@@ -149,7 +170,7 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
             await driver.executeScript(`window.smalruby.lessonGoal.markCompleted(arguments[0]);`, id);
         }
         await driver.executeScript(`window.smalruby.lessonGoal.markCompleted(arguments[0]);`, openId);
-        await waitForTestId('lesson-completed-toast');
+        await waitForToastShown();
     };
 
     test('when every challenge of lesson 1 is done, points to the other lessons and opens lesson 2', async () => {
@@ -181,7 +202,7 @@ describe('Lessons: "Next challenge" on the completed toast', () => {
 
         // レッスン 1・2 はまだなので「これで全部です」とは言わず、レッスン名の行にする（ボタンはレッスン表へ）
         const detail = await waitForTestId('lesson-completed-toast-detail');
-        expect(await detail.getText()).toBe('You finished all 4 challenges of "Remember and Tell".');
+        expect(await detail.getText()).toBe(`You finished all ${LESSON3.length} challenges of "Remember and Tell".`);
         expect(await (await driver.findElement({ css: byTestId('lesson-completed-toast-title') })).getText()).toBe(
             'Lesson 3 complete!',
         );

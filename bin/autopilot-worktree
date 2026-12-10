@@ -15,13 +15,18 @@
 #     scratch-blocks 等 local 依存の解決用）。
 #   - `.env.*` は `bin/sync-worktree-env` で**コピー**（symlink にしない:
 #     誤書き込みで main の秘密を壊さないため。`.claude/rules/env-file.md`）。
-#   - `.husky/_` も main へ symlink。commit-msg フック（共有 `core.hooksPath`）が
-#     source する husky.sh は npm install の生成物なので、無いと commit / merge が
-#     まるごと失敗する（Issue #1137）。
+#   - 共有の `core.hooksPath` を `.githooks` にそろえる（値が違うときだけ書く）。フックは node だけで
+#     動くので、npm install をしない worktree でもコミットの検査が通る（Issue #3073）。
 #   - `infra/<project>/node_modules` は、main の入っている版が worktree の lock と
 #     同じときだけ main へ symlink し、違えば lock でキーにした共有の置き場
 #     （`<WT_ROOT>/.infra-node-modules/`）で 1 回だけ `npm ci` してそこへ symlink する
 #     （Issue #1454 / #1456）。
+#   - Bot 名義のコマンドのうちブランチにまだ無いもの（`bin/bot-gh`）を main へ symlink。
+#     プロンプトは daemon の checkout（main）のものを使うので、develop を取り込んでいない
+#     topic ブランチの worktree でも同じコマンドが動くようにする（Issue #2534）。
+#   - ブランチにだけある新しいワークスペースのパッケージ（main の `node_modules` にリンクが
+#     無いもの）は、worktree の `packages/node_modules/<name>` に相対 symlink を張る。
+#     共有の node_modules を汚さずに `@smalruby/<new-pkg>` を解決させる（Issue #2610）。
 #
 # 制約（lightweight モードの前提）:
 #   - **単一パッケージのソース編集**を想定。`@smalruby/<pkg>` は main checkout に
@@ -197,6 +202,17 @@ exclude_node_modules() {
         echo "excluded: node_modules symlinks via ${exclude}"
     fi
 
+    # ブランチにだけある新しいワークスペースのパッケージのリンク置き場も同様（Issue #2610）。
+    # 上の `node_modules` でも無視されるが、置き場をはっきりさせるために明示する。
+    local newpkg_marker="# autopilot: ignore worktree-local workspace package links (Issue #2610)"
+    if ! grep -qxF "${newpkg_marker}" "${exclude}" 2>/dev/null; then
+        {
+            echo "${newpkg_marker}"
+            echo "packages/node_modules"
+        } >> "${exclude}"
+        echo "excluded: worktree-local workspace package links via ${exclude}"
+    fi
+
     # scratch-gui の prepare 生成物 symlink も同様に保険で無視する（Issue #1001）。
     # これらは packages/scratch-gui/.gitignore が末尾スラッシュ（`src/generated/` 等）で
     # 無視するが、末尾スラッシュはディレクトリのみに一致し symlink には効かない（#801 と同型）。
@@ -212,18 +228,6 @@ exclude_node_modules() {
         echo "excluded: scratch-gui prepare artifact symlinks via ${exclude}"
     fi
 
-    # husky の生成物 symlink も同様（Issue #1137）。husky は `.husky/_/.gitignore`（中身は `*`）
-    # で自分自身を無視するが、git は **symlink を辿ってその .gitignore を読まない**ため、
-    # `.husky/_` symlink は未追跡として現れてしまう（#801 / #1001 と同型の抜け）。
-    local husky_marker="# autopilot: ignore shared husky helper symlink (Issue #1137)"
-    if ! grep -qxF "${husky_marker}" "${exclude}" 2>/dev/null; then
-        {
-            echo "${husky_marker}"
-            echo ".husky/_"
-        } >> "${exclude}"
-        echo "excluded: husky helper symlink via ${exclude}"
-    fi
-
     # infra/<project>/node_modules の symlink も同様（Issue #1454）。infra 各プロジェクトの
     # .gitignore は `node_modules/`（末尾スラッシュ）で、symlink には効かない（#801 と同型）。
     local infra_marker="# autopilot: ignore shared infra node_modules symlinks (Issue #1454)"
@@ -233,6 +237,17 @@ exclude_node_modules() {
             echo "infra/*/node_modules"
         } >> "${exclude}"
         echo "excluded: infra node_modules symlinks via ${exclude}"
+    fi
+
+    # Bot 名義のコマンドの symlink も同様（Issue #2534）。追跡されていないファイルなので無視させる。
+    # 無視しているので、develop を取り込んで追跡されたファイルが来たときは merge が上書きする。
+    local bot_marker="# autopilot: ignore bot helper symlinks missing on the branch (Issue #2534)"
+    if ! grep -qxF "${bot_marker}" "${exclude}" 2>/dev/null; then
+        {
+            echo "${bot_marker}"
+            echo "bin/bot-gh"
+        } >> "${exclude}"
+        echo "excluded: bot helper symlinks via ${exclude}"
     fi
 }
 
@@ -279,35 +294,75 @@ link_prepare_artifacts() {
     done
 }
 
-# husky の生成物 `.husky/_` を main へ symlink（冪等）。
-# 理由（Issue #1137）: `core.hooksPath=.husky` は共有設定なので `.husky/commit-msg` は
-# worktree でも起動するが、フックが source する `.husky/_/husky.sh` は gitignored な
-# npm install（=prepare の `husky install`）の生成物で、軽量 worktree には存在しない。
-# その結果すべての commit が
-#   .husky/commit-msg: 2: .: cannot open .husky/_/husky.sh: No such file
-# で失敗する。特に daemon の base 追従（`git merge origin/<base>`）は **merge コミットの
-# 作成段階**で落ちるため、コンフリクトが 1 件も無いのに `base-follow-conflict` として
-# Blocked になっていた（#957）。main の生成物を共有すればフックがそのまま通る。
-# --full モードは npm install が実ファイルを生成するため対象外（軽量モードのみ）。
-link_husky_helpers() {
+# コミットのフックの置き場 `core.hooksPath` を `.githooks` にそろえる（冪等・Issue #3073）。
+# 共有の設定（main と全 worktree）なので、値が違うときだけ書く。--full の npm install（prepare の
+# `husky install`）は `.husky` に戻すことがあるので、作り終えたあとに呼ぶ。
+ensure_hooks_path() {
     local wt="$1"
-    local src="${MAIN_CHECKOUT}/.husky/_"
-    local dst="${wt}/.husky/_"
-    # main 側にも無いときは黙って諦めない。ここで沈黙すると worktree の commit が
-    # 冒頭の cryptic なエラーで落ち、daemon には base-follow-conflict にしか見えない。
-    if [[ ! -d "${src}" ]]; then
-        echo "warn: main checkout has no .husky/_ (run 'npm install' in main); commits in the worktree will fail" >&2
-        return 0
-    fi
-    # 解決できない symlink（main 側が作り直された等）は張り直す。放置すると
-    # 「存在するのでスキップ」で commit が壊れたままになる。
-    if [[ -L "${dst}" && ! -e "${dst}" ]]; then
-        rm -f "${dst}"
-    fi
-    if [[ -e "${dst}" || -L "${dst}" ]]; then return 0; fi
-    mkdir -p "$(dirname "${dst}")"
-    ln -s "${src}" "${dst}"
-    echo "linked: .husky/_ -> main"
+    local current
+    current=$(git -C "${wt}" config --get core.hooksPath || true)
+    if [[ "${current}" == ".githooks" ]]; then return 0; fi
+    git -C "${wt}" config core.hooksPath .githooks
+    echo "set: core.hooksPath=.githooks (was: ${current:-<unset>})"
+}
+
+# ブランチにだけある新しいワークスペースのパッケージを、worktree の中で解決できるようにする（Issue #2610）。
+# 理由: 軽量モードは root の node_modules を main へ symlink する。npm workspaces のリンク
+# `node_modules/@smalruby/<pkg>` は main で npm install したパッケージにしか無いので、ブランチで
+# 足したパッケージ（例: topic ブランチの `packages/ja-notation` = `@smalruby/ja-notation`）を
+# import するテストや webpack が `Cannot find module` で落ちる。
+# 共有の node_modules（named volume）に書くとほかの worktree や人間の main を汚すので、
+# worktree の中の `packages/node_modules/<name>` に相対 symlink を張る。Node・jest・webpack は
+# `packages/<pkg>/...` から上へたどるときに `packages/node_modules` を見るので、これで解決できる。
+# そのパッケージ自身の依存（例: @ruby/prism）は、さらに上の root の node_modules（main）から解決される。
+# main に同じ名前のリンクがあるパッケージは触らない（従来どおり main に解決される）。
+# --full は npm install が本物のリンクを作るので対象外（軽量モードのみ）。
+link_new_workspace_packages() {
+    local wt="$1" pkgjson pkgdir pkg name dst rel
+    for pkgjson in "${wt}"/packages/*/package.json; do
+        [[ -f "${pkgjson}" ]] || continue
+        pkgdir=$(dirname "${pkgjson}")
+        pkg=$(basename "${pkgdir}")
+        name=$(node -e 'try { const n = require(process.argv[1]).name; if (typeof n === "string") process.stdout.write(n); } catch (e) {}' "${pkgjson}" 2>/dev/null || true)
+        [[ -n "${name}" ]] || continue
+        # 名前に変なものが入っていたら張らない（パスの外へ出さない）
+        [[ "${name}" =~ ^(@[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+$ ]] || continue
+        # main にリンクがある（-e は symlink の先も確かめる）ものは対象外
+        [[ -e "${MAIN_CHECKOUT}/node_modules/${name}" ]] && continue
+        dst="${wt}/packages/node_modules/${name}"
+        # scope 付きは 1 段深いので、packages/ へ戻る段数が変わる
+        if [[ "${name}" == @*/* ]]; then rel="../../${pkg}"; else rel="../${pkg}"; fi
+        # 解決できない symlink（パッケージを消した・名前を変えた等）は張り直す
+        if [[ -L "${dst}" && ! -e "${dst}" ]]; then
+            rm -f "${dst}"
+        fi
+        if [[ -e "${dst}" || -L "${dst}" ]]; then continue; fi
+        mkdir -p "$(dirname "${dst}")"
+        ln -s "${rel}" "${dst}"
+        echo "linked: packages/node_modules/${name} -> ${rel}"
+    done
+}
+
+# Bot 名義のコマンドのうち、ブランチにまだ無いものを main へ symlink する（Issue #2534）。
+# daemon の起動時のプロンプト（main の checkout のもの）は `bin/bot-gh` を使うが、develop を
+# 取り込んでいない topic ブランチ（EPIC の sub-issue の base）の worktree には無く、worker の
+# gh がすべて `No such file` で失敗する。ブランチが追跡しているときは触らない。
+# symlink の bin/bot-gh は自分の置き場（worktree の bin/）の bot-token を呼ぶ。
+BOT_HELPERS=(bot-gh)
+link_bot_helpers() {
+    local wt="$1" name src dst
+    for name in "${BOT_HELPERS[@]}"; do
+        src="${MAIN_CHECKOUT}/bin/${name}"
+        dst="${wt}/bin/${name}"
+        [[ -e "${src}" && "${src}" != "${dst}" ]] || continue
+        if [[ -L "${dst}" && ! -e "${dst}" ]]; then
+            rm -f "${dst}"
+        fi
+        if [[ -e "${dst}" || -L "${dst}" ]]; then continue; fi
+        mkdir -p "$(dirname "${dst}")"
+        ln -s "${src}" "${dst}"
+        echo "linked: bin/${name} -> main"
+    done
 }
 
 # infra の依存を worktree 間で共有する置き場（Issue #1456）。
@@ -591,11 +646,17 @@ cmd_create() {
         link_package_node_modules "${wt}"
         # scratch-gui の prepare 生成物（microbit hex 等）も main へ symlink（#1001）
         link_prepare_artifacts "${wt}"
-        # husky の生成物（commit-msg フックが source する husky.sh）も main へ symlink（#1137）
-        link_husky_helpers "${wt}"
         # infra の依存は worktree の lock に合わせる（一致すれば symlink・違えば npm ci。#1454）
         link_infra_node_modules "${wt}"
+        # ブランチにだけある新しいワークスペースのパッケージを worktree の中でリンク（#2610）
+        link_new_workspace_packages "${wt}"
     fi
+
+    # ブランチにまだ無い Bot 名義のコマンドを main へ symlink（--full でも同じ。#2534）
+    link_bot_helpers "${wt}"
+
+    # コミットのフックは .githooks/（node だけで動く。--full でも同じ。#3073）
+    ensure_hooks_path "${wt}"
 
     # symlink した node_modules / prepare 生成物を確実に無視させる保険（base が古くても効く）
     exclude_node_modules "${wt}"

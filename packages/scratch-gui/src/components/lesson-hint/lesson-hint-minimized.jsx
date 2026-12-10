@@ -37,6 +37,11 @@ const toRect = (el) => {
 // ステージの列（旗・止める・ステージの大きさのボタンを含む）。upstream の部品なので CSS Modules のクラス名で探す
 const STAGE_COLUMN = '[class*="gui_stage-and-target-wrapper_"]';
 
+// 札で覆わない部品。ルビータブ（日本語タブも同じツールバー）のボタン・スイッチ。SP の横向きでは課題バーのすぐ下に
+// ツールバーがあり、札がヒントの指す「命令一覧」のスイッチを覆って押せなかった（R1 の 0-4・#3376）。
+// 隠れているタブのボタンは大きさが 0 なので toRect が外す
+const TOOLBAR_CONTROLS = '[data-testid="ruby-toolbar"] button';
+
 const LessonHintMinimized = ({ count, index, lastResort = false, nudge = false, onRestore, title = null }) => {
     const intl = useIntl();
     // 見出しは吹き出しの見出しと同じ文言の最初の文（最後の手段のページは「うまく動かないときは」）
@@ -54,6 +59,7 @@ const LessonHintMinimized = ({ count, index, lastResort = false, nudge = false, 
             hintButton: toRect(document.querySelector('[data-testid="lesson-task-bar-hint"]')),
             stage: toRect(document.querySelector(STAGE_COLUMN)),
             palette: findHintTargetRect(HINT_TARGETS.PALETTE, document),
+            obstacles: Array.from(document.querySelectorAll(TOOLBAR_CONTROLS)).map(toRect).filter(Boolean),
             chip: { width: size.width, height: size.height },
             viewport: hintViewport(document, window),
         });

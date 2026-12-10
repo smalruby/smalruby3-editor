@@ -12,9 +12,14 @@ import {
     findHintFocusElement,
     findHintFocusRect,
     findHintTargetRect,
+    findRubyLineAtPoint,
+    findRubyLineRowRect,
     focusSides,
+    hintRing,
     hintViewport,
     preferredSides,
+    revealRubyLine,
+    scrollRubyEditorBy,
     stageBoundsToRect,
 } from '../../../../src/lib/lessons/hint-targets';
 
@@ -175,6 +180,23 @@ describe('findHintTargetRect', () => {
         addEl('', rect(746, 132, 922, 331), { 'data-testid': 'lesson-practice-partner' });
         expect(findHintTargetRect(HINT_TARGETS.PRACTICE_PARTNER, document)).toEqual(rect(746, 132, 922, 331));
         expect(findHintAvoidRects(document)).toEqual([rect(746, 132, 922, 331)]);
+    });
+
+    test('the practice board panel of ArtecRobo (or its open button) is found and is avoided (#2170)', () => {
+        addEl('', rect(1100, 540, 1180, 570), { 'data-testid': 'studuino-practice-board-open' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(1100, 540, 1180, 570));
+        expect(findHintAvoidRects(document)).toEqual([]);
+        addEl('', rect(560, 132, 740, 420), { 'data-testid': 'studuino-practice-board' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(560, 132, 740, 420));
+        expect(findHintAvoidRects(document)).toEqual([rect(560, 132, 740, 420)]);
+    });
+
+    test('the practice board of the Studuino mode is found and is avoided (#2801, #3103)', () => {
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toBeNull();
+        expect(findHintAvoidRects(document)).toEqual([]);
+        addEl('', rect(930, 132, 1300, 560), { 'data-testid': 'studuino-mode-practice-board' });
+        expect(findHintTargetRect(HINT_TARGETS.PRACTICE_BOARD, document)).toEqual(rect(930, 132, 1300, 560));
+        expect(findHintAvoidRects(document)).toEqual([rect(930, 132, 1300, 560)]);
     });
 
     test('the list of costumes or sounds is avoided, so the balloon does not hide the 2nd costume (#2146)', () => {
@@ -392,15 +414,22 @@ describe('hint targets: CSS Modules class names of upstream components', () => {
         'action-menu_main-button_': ['action-menu/action-menu.css', 'main-button'],
     };
 
-    // タブは並び順（nth-child）で探す。ルビータブ（Smalruby が足したタブ）が 4 つめのままかを見張る（#2142）
-    test('the tabs are Code, Costumes, Sounds and Ruby in this order in gui.jsx', () => {
+    // タブは並び順（nth-child）で探す。ルビータブ（Smalruby が足したタブ）が 4 つめのままかを見張る（#2142）。
+    // 日本語タブ（docs/dncl/design.md 1 章）はルビータブの後ろの 5 つめ
+    test('the tabs are Code, Costumes, Sounds, Ruby and Japanese in this order in gui.jsx', () => {
         const gui = fs.readFileSync(path.join(srcDir, 'components/gui/gui.jsx'), 'utf8');
-        const ids = ['gui.gui.codeTab', 'gui.gui.costumesTab', 'gui.gui.soundsTab', 'gui.smalruby3.gui.rubyTab'];
+        const ids = [
+            'gui.gui.codeTab',
+            'gui.gui.costumesTab',
+            'gui.gui.soundsTab',
+            'gui.smalruby3.gui.rubyTab',
+            'gui.smalruby3.gui.japaneseTab',
+        ];
         const at = ids.map((id) => gui.indexOf(`id="${id}"`));
         at.forEach((i) => expect(i).toBeGreaterThan(0));
         expect([...at].sort((x, y) => x - y)).toEqual(at);
         const tabList = gui.slice(gui.indexOf('<TabList'), gui.indexOf('</TabList>'));
-        expect(tabList.match(/<Tab\b/g)).toHaveLength(4);
+        expect(tabList.match(/<Tab\b/g)).toHaveLength(5);
     });
 
     test('every class prefix used by the selectors is listed here', () => {
@@ -751,5 +780,198 @@ describe('hint targets: the SP side rail is above the balloon', () => {
         expect(clampHintPosition({ left: 0, top: 100 }, balloon, viewport).left).toBe(64);
         // 場所の無いヒントは、レールの右の範囲の真ん中
         expect(computeHintPlacement({ target: null, balloon, viewport }).left).toBeCloseTo(56 + (375 - 56 - 256) / 2);
+    });
+});
+
+describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', () => {
+    // Monaco のエディタの代わり。行の位置は getScrolledVisiblePosition（エディタの左上からの位置）で返す
+    const fakeEditor = (domNode, lines, { scrollTop = 0, height = 400 } = {}) => ({
+        getDomNode: () => domNode,
+        getModel: () => ({
+            getLineCount: () => lines.length,
+            getLineFirstNonWhitespaceColumn: (n) => {
+                const m = lines[n - 1].match(/^\s*/)[0].length;
+                return lines[n - 1].trim() === '' ? 0 : m + 1;
+            },
+            getLineMaxColumn: (n) => lines[n - 1].length + 1,
+        }),
+        getScrolledVisiblePosition: ({ lineNumber, column }) => {
+            const top = (lineNumber - 1) * 20 - scrollTop;
+            if (top < 0 || top >= height) return null;
+            return { top, left: 60 + (column - 1) * 8, height: 20 };
+        },
+    });
+
+    beforeEach(() => {
+        document.body.innerHTML = `
+            <div data-testid="ruby-toolbar" id="toolbar">
+                <button data-testid="ruby-toolbar-execute" id="run"></button>
+                <button data-testid="ruby-toolbar-command-list" id="list"></button>
+            </div>
+            <div data-testid="ruby-editor" id="editor"><div class="monaco-editor" id="monaco"></div></div>`;
+        setRect('#toolbar', rect(0, 80, 900, 120));
+        setRect('#run', rect(10, 85, 40, 115));
+        setRect('#list', rect(300, 85, 360, 115));
+        setRect('#editor', rect(0, 120, 900, 560));
+        setRect('#monaco', rect(0, 120, 900, 560));
+    });
+
+    afterEach(() => {
+        delete window.monaco;
+    });
+
+    test('the editor and the toolbar are found by their data-testid', () => {
+        expect(findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, document)).toEqual(rect(0, 120, 900, 560));
+        expect(findHintTargetRect(HINT_TARGETS.RUBY_TOOLBAR, document)).toEqual(rect(0, 80, 900, 120));
+    });
+
+    test('the run button (▶) and the switch of the list of the commands', () => {
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_RUN }, document)).toEqual(rect(10, 85, 40, 115));
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_COMMAND_LIST }, document)).toEqual(rect(300, 85, 360, 115));
+    });
+
+    test('a line of the editor is the part with the text (from its first letter to its end)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        window.monaco = { editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines)] } };
+        // 2 行目: 字下げの 2 文字のあとから（列 3）、行の終わり（10 文字のあと・列 11）まで
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 2 }, document)).toEqual(
+            rect(60 + 2 * 8, 120 + 20, 60 + 10 * 8, 120 + 40),
+        );
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 1 }, document)).toEqual(
+            rect(60, 120, 60 + 20 * 8, 140),
+        );
+    });
+
+    test('a line out of the program, out of view or without the editor is null (the balloon points at the editor)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 1 }, document)).toBeNull();
+        window.monaco = {
+            editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines, { scrollTop: 30 })] },
+        };
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 1 }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 4 }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 0 }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: '2' }, document)).toBeNull();
+        // ルビータブの外のエディタ（ほかの部品の Monaco）は使わない
+        const outside = document.createElement('div');
+        document.body.appendChild(outside);
+        window.monaco = { editor: { getEditors: () => [fakeEditor(outside, lines)] } };
+        expect(findHintFocusRect({ kind: HINT_FOCUS.RUBY_LINE, line: 2 }, document)).toBeNull();
+    });
+
+    test('a point on the editor finds its line (anywhere on the row), and the row of a line (#3046)', () => {
+        const lines = ['when_flag_clicked do', '  move(10)', 'end'];
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBeNull();
+        window.monaco = { editor: { getEditors: () => [fakeEditor(document.getElementById('monaco'), lines)] } };
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBe(1);
+        // 行の文の外（行番号・行の終わりのうしろ）でも、その行
+        expect(findRubyLineAtPoint(document, { x: 5, y: 145 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 800, y: 175 })).toBe(3);
+        // プログラムの下の空き・エディタの外は行ではない
+        expect(findRubyLineAtPoint(document, { x: 100, y: 300 })).toBeNull();
+        expect(findRubyLineAtPoint(document, { x: 950, y: 125 })).toBeNull();
+        expect(findRubyLineAtPoint(document, { x: 100, y: 100 })).toBeNull();
+        expect(findRubyLineRowRect(document, 2)).toEqual(rect(0, 140, 900, 160));
+        expect(findRubyLineRowRect(document, 4)).toBeNull();
+        expect(findRubyLineRowRect(document, 0)).toBeNull();
+    });
+
+    test('the furigana above a line (a view zone) belongs to the line, and the editor scrolls (#3046)', () => {
+        // ふりがなモード: 2 行目と 3 行目の上に 12px の帯（ViewZone）がある。行の top は帯のぶん下がる
+        const zones = { 2: 12, 3: 12 };
+        let scrollTop = 0;
+        const revealed = [];
+        const editor = {
+            getDomNode: () => document.getElementById('monaco'),
+            getModel: () => ({ getLineCount: () => 3 }),
+            getScrolledVisiblePosition: ({ lineNumber }) => {
+                let top = -scrollTop;
+                for (let l = 1; l < lineNumber; l++) top += 20 + (zones[l + 1] || 0);
+                return { top, left: 60, height: 20 };
+            },
+            getScrollTop: () => scrollTop,
+            setScrollTop: (value) => {
+                scrollTop = value;
+            },
+            revealLineInCenter: (line, scrollType) => revealed.push([line, scrollType]),
+        };
+        window.monaco = { editor: { getEditors: () => [editor] } };
+        // 1 行目 120〜140、2 行目の帯 140〜152・行 152〜172、3 行目の帯 172〜184・行 184〜204
+        expect(findRubyLineAtPoint(document, { x: 100, y: 125 })).toBe(1);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 145 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 160 })).toBe(2);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 175 })).toBe(3);
+        expect(findRubyLineRowRect(document, 2)).toEqual(rect(0, 140, 900, 172));
+        // スクロール: 受け皿が受けたホイールをエディタに渡す。上の端より上には行かない
+        expect(scrollRubyEditorBy(document, 30)).toBe(true);
+        expect(scrollTop).toBe(30);
+        expect(scrollRubyEditorBy(document, -100)).toBe(true);
+        expect(scrollTop).toBe(0);
+        expect(scrollRubyEditorBy(document, 0)).toBe(false);
+        // 行をエディタの真ん中に出す（すぐに動かす = ScrollType.Immediate）。無い行は動かさない
+        expect(revealRubyLine(document, 3)).toBe(true);
+        expect(revealRubyLine(document, 4)).toBe(false);
+        expect(revealed).toEqual([[3, 1]]);
+        delete window.monaco;
+        expect(scrollRubyEditorBy(document, 30)).toBe(false);
+        expect(revealRubyLine(document, 1)).toBe(false);
+    });
+
+    test('a line cut at the edge of the editor is answered by its visible part, but is not lit (#3046)', () => {
+        // エディタは 120〜560。10px スクロールして、23 行目（550〜570）が下の端で切れている
+        const lines = Array.from({ length: 30 }, (_, i) => `move(${i})`);
+        window.monaco = {
+            editor: {
+                getEditors: () => [
+                    fakeEditor(document.getElementById('monaco'), lines, { scrollTop: 10, height: 440 }),
+                ],
+            },
+        };
+        expect(findRubyLineAtPoint(document, { x: 100, y: 545 })).toBe(22);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 555 })).toBe(23);
+        expect(findRubyLineAtPoint(document, { x: 100, y: 565 })).toBeNull();
+        // 光らせるのは行ぜんたいが見えているときだけ（切れていれば、クイズはその行をエディタの真ん中に出してから光らせる）
+        expect(findRubyLineRowRect(document, 22)).toEqual(rect(0, 530, 900, 550));
+        expect(findRubyLineRowRect(document, 23)).toBeNull();
+    });
+
+    test('the Ruby tab is pointed at with a ring, the other places are not', () => {
+        expect(hintRing(HINT_TARGETS.RUBY_EDITOR)).toBe(true);
+        expect(hintRing(HINT_TARGETS.RUBY_TOOLBAR)).toBe(true);
+        expect(hintRing(HINT_TARGETS.PALETTE)).toBe(false);
+        expect(hintRing(null)).toBe(false);
+        expect(hintRing('unknown')).toBe(false);
+    });
+
+    test('the balloon pointing at the editor stays inside it, and at the toolbar below it', () => {
+        expect(preferredSides(HINT_TARGETS.RUBY_EDITOR)).toContain(HINT_SIDES.INSIDE);
+        expect(preferredSides(HINT_TARGETS.RUBY_TOOLBAR)[0]).toBe(HINT_SIDES.BOTTOM);
+    });
+
+    test('a balloon in the Ruby tab does not cover the command list and its switch (#3351)', () => {
+        // 一覧が閉じているときは、スイッチだけをよける
+        const switchRect = rect(300, 85, 360, 115);
+        expect(findHintAvoidRects(document, HINT_TARGETS.RUBY_EDITOR)).toEqual([switchRect]);
+        addEl('', rect(0, 120, 240, 560), { 'data-testid': 'command-list' });
+        const avoid = [rect(0, 120, 240, 560), switchRect];
+        expect(findHintAvoidRects(document, HINT_TARGETS.RUBY_EDITOR)).toEqual(avoid);
+        expect(findHintAvoidRects(document, HINT_TARGETS.RUBY_TOOLBAR)).toEqual(avoid);
+        // ブロックのコースの場所では、命令一覧（日本語タブ）をよけない
+        expect(findHintAvoidRects(document, HINT_TARGETS.PALETTE)).toEqual([]);
+    });
+
+    test('the balloon under the line of the editor moves to the right of the command list (1300x600, #3351)', () => {
+        // R1 0-4 のヒント 2: move(10) の行の下に出す吹き出し（500px）が、左の命令一覧にかぶらない
+        const avoid = [rect(1, 165, 241, 566), rect(175, 125, 300, 157)];
+        const p = computeHintPlacement({
+            target: rect(327, 186, 417, 210),
+            balloon: { width: 500, height: 345 },
+            viewport: { width: 1300, height: 600 },
+            sides: [HINT_SIDES.BOTTOM, HINT_SIDES.TOP, HINT_SIDES.RIGHT],
+            avoid,
+        });
+        expect(p.side).toBe(HINT_SIDES.BOTTOM);
+        expect(p.left).toBeGreaterThanOrEqual(241);
+        expect(p.top).toBeGreaterThanOrEqual(210);
     });
 });

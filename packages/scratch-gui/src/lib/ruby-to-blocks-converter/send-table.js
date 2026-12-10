@@ -146,9 +146,16 @@ const colorArg = (input, defaultValue) => ({ kind: 'color', input, defaultValue 
  * @param {object} [options] - Options.
  * @param {?Function} [options.normalize] - Makes the value of the field from the string
  *     (`'color'` → `'COLOR'`); the choices are of the made values.
+ * @param {boolean} [options.symbol] - Also takes a symbol (`:left`), whose name is the value.
  * @returns {object} The argument of a row.
  */
-const fieldArg = (field, choices = null, { normalize = null } = {}) => ({ kind: 'field', field, choices, normalize });
+const fieldArg = (field, choices = null, { normalize = null, symbol = false } = {}) => ({
+    kind: 'field',
+    field,
+    choices,
+    normalize,
+    symbol,
+});
 
 /**
  * The value of a field argument: the string, normalized if the row says so.
@@ -204,7 +211,10 @@ const acceptsArg = (converter, spec, arg) => {
         case 'color':
             return converter._isColorOrBlock(arg);
         case 'field':
-            return converter._isString(arg) && (!spec.choices || spec.choices.indexOf(fieldValueOf(spec, arg)) >= 0);
+            return (
+                (converter._isString(arg) || (spec.symbol && converter._isPrimitive(arg) && arg.type === 'sym')) &&
+                (!spec.choices || spec.choices.indexOf(fieldValueOf(spec, arg)) >= 0)
+            );
         default:
             throw new Error(`unknown kind of argument: ${spec.kind}`);
     }

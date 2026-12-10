@@ -33,6 +33,26 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     --accent: $motion-primary;
     --accent-ink: $motion-primary;
     --accent-on: $ui-white;
+    /* ふわっと出す（#2672）。急に出ると作業に割り込まれた感じがするため、少し上からフェードで入れる */
+    animation: toast-fade-in 0.45s ease-out;
+}
+
+@keyframes toast-fade-in {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -0.5rem);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+/* 動きを減らす設定の人には、動かさずにすぐ出す */
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        animation: none;
+    }
 }
 
 /* いっとき隠す（hidden 属性。.toast の display: flex が UA の display: none より強いので書く） */
@@ -75,6 +95,9 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     font-weight: bold;
     line-height: 1.2;
     color: var(--accent-ink);
+    /* 日本語の見出しは、語のまとまりを区切る空白の所だけで折り返す（「ぜんぶでき / た！」にしない・#3309）。
+       1 つのまとまりが枠より長いときだけ、はみ出さないように語の途中でも折り返す */
+    word-break: keep-all;
     overflow-wrap: anywhere;
 }
 
@@ -175,6 +198,20 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     color: var(--accent-on);
 }
 
+/* 発展のチャレンジ（#2793）: 点線の丸 */
+.dot-advanced {
+    border-style: dashed;
+}
+
+/* 必須が全部できたときの「☆ 発展の n つにも挑戦できます」／「☆ 発展の n つもできました。すごい！」 */
+.advanced-line {
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--accent-ink);
+    overflow-wrap: anywhere;
+}
+
 /* じゅんびチェックの結果（「じゅんび OK！」か「おすすめ」のチャレンジ） */
 .readiness {
     margin-top: 10px;
@@ -234,4 +271,10 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 
 .recommended-where {
     font-size: 12px;
+}
+
+/* 関連する教材（#2795）: ボタンの上に置く。トーストの幅は狭いので短い文言で出し、省かずに折り返す（compact・#3292） */
+.materials {
+    margin-top: 10px;
+    max-width: 100%;
 }
