@@ -126,8 +126,10 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
                             {shownTitle}
                         </span>
                     )}
+                    {/* 区切りの空白は一言のまとまりの外に置く。compact で一言を inline-block にしたとき、
+                        まとまりの頭の空白は行頭として消えるので、題名と「・」の間が詰まる（#3309） */}{' '}
                     <span className={styles.note} data-testid="lesson-materials-note">
-                        {` ・ ${shownNote}`}
+                        {`・ ${shownNote}`}
                     </span>
                 </span>
             </div>

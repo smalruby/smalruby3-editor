@@ -79,6 +79,49 @@ test('refreshBoardAndProjectTrackers: ボードを取り直せなかった（別
     assert.equal(state.board.items[0].aiStatus, 'EPIC Decomposed');
 });
 
+test('refreshBoardAndProjectTrackers: リリース確認で待つ EPIC の topic → develop の PR が競合したら取りこむ（#3341）', async () => {
+    const state = { running: new Map() };
+    const synced = [];
+    await refreshBoardAndProjectTrackers({ ...cfg, owner: 'o', project: 4, now: () => 0, statusOrder: [] }, state, () => {}, {
+        token: 't',
+        noTickAfterEntry: true,
+        listItems: () => [
+            { issue: 10, itemId: 'PVTI_10', status: 'In Progress', aiStatus: 'Release Check', kind: 'EPIC', title: 'e', labels: [TRACKING_LABEL], assignees: ['takaokouji'] },
+        ],
+        getBoardEnrichment: () => ({ 10: { subIssues: { total: 1, completed: 1, percent: 100 }, prs: [] } }),
+        listHeadPrs: () => [],
+        upsertMarkedComment: () => {},
+        releaseCheck: { botToken: async () => 't', applyIntents: async () => {} },
+        releaseMerged: { readToken: async () => 'r', findMergedTopicPr: async () => null },
+        topicConflict: {
+            readToken: 'r',
+            listOpenTopicPrs: async () => [{ number: 20, headRefName: 'topic/x-10', mergeable: 'CONFLICTING', body: 'Refs #10' }],
+            findOpenPr: async () => null,
+            applyTopicSync: async (targets) => { synced.push(...targets); return []; },
+        },
+    });
+    assert.deepEqual(synced, [{ epic: 10, topic: 'topic/x-10', base: 'develop', topicPr: { number: 20, mergeable: 'CONFLICTING' }, syncPr: null }]);
+});
+
+test('refreshBoardAndProjectTrackers: 一時停止中は競合の取りこみを始めない（#3341）', async () => {
+    const state = { running: new Map(), paused: true };
+    let read = false;
+    await refreshBoardAndProjectTrackers({ ...cfg, owner: 'o', project: 4, now: () => 0, statusOrder: [] }, state, () => {}, {
+        token: 't',
+        noTickAfterEntry: true,
+        listItems: () => [
+            { issue: 10, itemId: 'PVTI_10', status: 'In Progress', aiStatus: 'Release Check', kind: 'EPIC', title: 'e', labels: [TRACKING_LABEL], assignees: ['takaokouji'] },
+        ],
+        getBoardEnrichment: () => ({ 10: { subIssues: { total: 1, completed: 1, percent: 100 }, prs: [] } }),
+        listHeadPrs: () => [],
+        upsertMarkedComment: () => {},
+        releaseCheck: { botToken: async () => 't', applyIntents: async () => {} },
+        releaseMerged: { readToken: async () => 'r', findMergedTopicPr: async () => null },
+        topicConflict: { readToken: 'r', listOpenTopicPrs: async () => { read = true; return []; } },
+    });
+    assert.equal(read, false);
+});
+
 test('rememberPreview: http(s) の URL だけを覚える（javascript: などをリンクにしない）', () => {
     const state = { board: { items: [trackerItem()] } };
     rememberPreview(state, 10, 'javascript:alert(1)');
