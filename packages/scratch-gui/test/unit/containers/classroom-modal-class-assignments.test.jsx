@@ -9,7 +9,11 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
-import { clearPendingKickRequest, loadPendingKickRequest } from '../../../src/lib/classroom-kick-request-storage.js';
+import {
+    clearPendingKickRequest,
+    loadPendingKickRequest,
+    savePendingKickRequest,
+} from '../../../src/lib/classroom-kick-request-storage.js';
 
 const mockApi = {
     verifySession: jest.fn(),
@@ -55,10 +59,11 @@ jest.mock('../../../src/containers/use-student-submit.js', () => ({
     __esModule: true,
     default: () => ({ handleStartSubmit: mockStartSubmit }),
 }));
+const mockHandleJoined = jest.fn();
 jest.mock('../../../src/containers/use-student-assignment.js', () => ({
     __esModule: true,
     default: () => ({
-        handleJoined: () => Promise.resolve('student-joined'),
+        handleJoined: (...args) => mockHandleJoined(...args),
         refreshLesson: () => Promise.resolve(),
         refreshContinueOptions: () => Promise.resolve(),
         setHasAssignment: () => {},
@@ -79,10 +84,10 @@ const session = {
     sessionToken: 'tok1',
 };
 
-const renderModal = ({ projectChanged = false } = {}) => {
+const renderModal = ({ projectChanged = false, classroom = session } = {}) => {
     const store = mockStore({
         scratchGui: {
-            classroom: session,
+            classroom,
             vm: null,
             projectTitle: '',
             projectChanged,
@@ -117,6 +122,8 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         mockProps = null;
         Object.values(mockApi).forEach((fn) => fn.mockReset());
         mockStartSubmit.mockReset();
+        mockHandleJoined.mockReset();
+        mockHandleJoined.mockResolvedValue('student-joined');
         mockApi.verifySession.mockResolvedValue({ valid: true, todayAssignmentId: null });
         mockApi.listClassAssignments.mockResolvedValue(list);
         window.localStorage.clear();
@@ -164,6 +171,55 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         act(() => mockProps.onSubmitThenSwitch());
         expect(mockStartSubmit).toHaveBeenCalled();
         expect(mockProps.switchConfirm).toBeNull();
+    });
+
+    const moved = {
+        classroomId: 'a2',
+        className: '6年1組',
+        assignmentName: 'めいろ',
+        seatNumber: 3,
+        memberId: 'seat-03',
+        sessionToken: 'tok2',
+    };
+
+    test('moving without submitting does not ask about replacing the work again', async () => {
+        mockApi.switchClassroom.mockResolvedValue(moved);
+        renderModal({ projectChanged: true });
+        act(() => mockProps.onSelectClassAssignment(target));
+        await act(async () => {
+            await mockProps.onSwitchWithoutSubmit();
+        });
+        expect(mockHandleJoined).toHaveBeenCalledWith('tok2', 'a2', false, { overwriteConfirmed: true });
+    });
+
+    test('moving without the confirmation keeps the replace confirmation', async () => {
+        mockApi.switchClassroom.mockResolvedValue(moved);
+        renderModal();
+        await act(async () => {
+            await mockProps.onSelectClassAssignment(target);
+        });
+        expect(mockHandleJoined).toHaveBeenCalledWith('tok2', 'a2', false, { overwriteConfirmed: false });
+    });
+
+    test('moving to the assignment of a pending kick request drops the request', async () => {
+        savePendingKickRequest({ requestId: 'r1', toClassroomId: 'a2', toName: 'めいろ', seatNumber: 3 });
+        mockApi.switchClassroom.mockResolvedValue(moved);
+        renderModal();
+        expect(mockProps.switchKickPending).toMatchObject({ requestId: 'r1' });
+        await act(async () => {
+            await mockProps.onSelectClassAssignment(target);
+        });
+        expect(loadPendingKickRequest()).toBeNull();
+        expect(mockProps.switchKickPending).toBeNull();
+    });
+
+    test('without a session the request to move is dropped (not watched by a later session)', async () => {
+        savePendingKickRequest({ requestId: 'r1', toClassroomId: 'a2', toName: 'めいろ', seatNumber: 3 });
+        await act(async () => {
+            renderModal({ classroom: { ...session, sessionToken: null, classroomId: null } });
+        });
+        expect(loadPendingKickRequest()).toBeNull();
+        expect(mockProps.switchKickPending).toBeNull();
     });
 
     test('a taken seat opens the kick request and keeps it with the assignment to move to', async () => {

@@ -510,8 +510,10 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     }, [clearError, classAssignmentsBackPhase]);
 
     // Move to another assignment of the class with the same seat (POST /classrooms/{id}/switch).
+    // `confirmed`: the student already agreed that the open work is closed (the confirmation
+    // before moving), so the start screen does not ask about replacing it again.
     const switchTo = useCallback(
-        async (to) => {
+        async (to, { confirmed = false } = {}) => {
             const { sessionToken, classroomId, groupId, seatNumber } = classroomState;
             if (!sessionToken || !classroomId || !to) return;
             clearError();
@@ -522,6 +524,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 const data = await classroomAPI.switchClassroom(sessionToken, classroomId, to.classroomId);
                 switched = true;
                 saveClassSeatId(groupId, data.seatNumber, data.classSeatId);
+                // A kick request for this very assignment is answered by the move itself.
+                const storedKick = loadPendingKickRequest();
+                if (storedKick && storedKick.toClassroomId === data.classroomId) clearPendingKickRequest();
+                setSwitchKickPending((pending) =>
+                    pending && pending.toClassroomId === data.classroomId ? null : pending,
+                );
                 dispatch(
                     setClassroomSession({
                         role: 'student',
@@ -555,6 +563,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     data.sessionToken,
                     data.classroomId,
                     !!data.hasAssignment,
+                    { overwriteConfirmed: confirmed },
                 );
                 setPhase(nextPhase || 'student-joined');
             } catch (err) {
@@ -607,7 +616,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     const handleCancelSwitch = useCallback(() => setSwitchConfirm(null), []);
     const handleSwitchWithoutSubmit = useCallback(() => {
-        if (switchConfirm) switchTo(switchConfirm.to);
+        if (switchConfirm) switchTo(switchConfirm.to, { confirmed: true });
     }, [switchConfirm, switchTo]);
 
     // Defined after `submit` is available (see below): 「提出してから移る」.
@@ -657,6 +666,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         },
         [classroomState, switchKickDialog, intl],
     );
+
+    // Without a session (left the class, kicked, expired) the request to move cannot be followed:
+    // drop it, so that a later session does not keep watching it.
+    useEffect(() => {
+        if (classroomState.sessionToken) return;
+        const stored = loadPendingKickRequest();
+        if (stored && stored.toClassroomId) clearPendingKickRequest();
+        setSwitchKickPending(null);
+    }, [classroomState.sessionToken]);
 
     // Watch the request every 5 seconds while it is alive and the tab is visible. The student
     // stays joined to the current assignment meanwhile (no "only before joining" condition).
@@ -991,7 +1009,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (phase === 'student-submit-done') {
             const to = switchAfterSubmitRef.current;
             switchAfterSubmitRef.current = null;
-            switchTo(to);
+            switchTo(to, { confirmed: true });
         } else if (phase !== 'student-submit-confirm') {
             switchAfterSubmitRef.current = null;
         }
@@ -1041,7 +1059,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 }
             }
             dispatch(clearClassroomSession());
-            clearClassSeatId(classroomState.groupId, seatNumber);
             showSeatSelection(joinCode, withSeatFreed(data, seatNumber), { forgetSeat: seatNumber });
         };
         switchingSeatRef.current = true;

@@ -20,7 +20,7 @@
 
 .error {
     margin-bottom: 0.35rem;
-    color: #b3261e;
+    color: $color-error;
     font-size: 0.8rem;
 }
 
