@@ -5868,9 +5868,39 @@ const KOSHIEN_POSITION_CODE = koshienConnect(
 );
 // 変数・リストの名前（locale ごと）
 const KOSHIEN_NAMES = {
-    ja: { goal: 'ゴール', route: '最短経路' },
-    'ja-Hira': { goal: 'ゴール', route: 'さいたんけいろ' },
-    en: { goal: 'goal', route: 'route' },
+    ja: {
+        goal: 'ゴール',
+        route: '最短経路',
+        items: 'アイテム',
+        avoid: '通らない座標',
+        target: '目指す座標',
+        best: '一番近い距離',
+        distance: '距離',
+        number: '番号',
+        turn: 'ターン',
+    },
+    'ja-Hira': {
+        goal: 'ゴール',
+        route: 'さいたんけいろ',
+        items: 'アイテム',
+        avoid: 'とおらないざひょう',
+        target: 'めざすざひょう',
+        best: 'いちばんちかいきょり',
+        distance: 'きょり',
+        number: 'ばんごう',
+        turn: 'ターン',
+    },
+    en: {
+        goal: 'goal',
+        route: 'route',
+        items: 'items',
+        avoid: 'avoid',
+        target: 'target',
+        best: 'best',
+        distance: 'distance',
+        number: 'number',
+        turn: 'turn',
+    },
 };
 const koshienLocalized = (make) =>
     Object.fromEntries(Object.entries(KOSHIEN_NAMES).map(([locale, names]) => [locale, make(names)]));
@@ -6097,6 +6127,259 @@ const koshienLesson6 = defineLesson({
     ],
 });
 
+// レッスン 7〜11 の練習設定（#3327）。マップと相手 AI は、そのレッスンで学ぶことが練習ゲームの結果に出るものを選ぶ
+// （test/unit/lib/lessons/koshien-course.test.js で、答えと同じ動きを練習ゲームで動かして確かめている）。
+// 7 そうげん: 近いアイテムを取ると、取らないとき（レッスン 6 の作り）より点が多い
+// 8 めいろ: ゴールまでの最短経路の上に減点アイテム（B）がある
+// 9 くら: アイテムを取り続けると 49 ターン目にやっとゴール（時間切れの 1 つ手前）。ターンを数えて切りかえる
+// 10 すいろ・相手 AI「アイテム優先」: 相手がアイテムを取るので、自分のマップにアイテムが残って見える。水たまりもある
+// 11 めいろ・相手 AI「アイテム優先」: まとめ
+const koshienPractice = (mapId, rival = 'stop') =>
+    Object.freeze({ koshien: { mapId, side: 1, rival, turnInterval: 1 } });
+const KOSHIEN_ITEM_TURNS = 20;
+// アイテムの座標のリストを 1 番目から順に見て、x の差と y の差（絶対値）の和が一番小さいものを「目指す座標」にする
+const koshienDistanceOf = (n) =>
+    `(koshien.position_of_x($${n.items}[$${n.number} - 1]) - koshien.player_x).abs + ` +
+    `(koshien.position_of_y($${n.items}[$${n.number} - 1]) - koshien.player_y).abs`;
+const koshienNearestItem = (n) =>
+    `koshien.locate_objects(result: $${n.items}, sq_size: 5, cent: koshien.player, objects: "abcde")\n` +
+    `$${n.best} = 100\n$${n.number} = 1\n$${n.items}.length.times do\n` +
+    `  $${n.distance} = ${koshienDistanceOf(n)}\n` +
+    `  if $${n.distance} < $${n.best}\n    $${n.best} = $${n.distance}\n` +
+    `    $${n.target} = $${n.items}[$${n.number} - 1]\n  end\n  $${n.number} += 1\nend\n`;
+const koshienRouteTo = (n) =>
+    `koshien.calc_route(result: $${n.route}, src: koshien.player, dst: $${n.target}, except_cells: $${n.avoid})\n${koshienMoveTurn(
+        `$${n.route}[1]`,
+    )}`;
+// 減点アイテム（ABCD）を、自分のマップ全体（中心 8:8・範囲 17）から「通らない座標」に集める
+const koshienAvoid = (n) =>
+    `koshien.locate_objects(result: $${n.avoid}, sq_size: 17, cent: "8:8", objects: "ABCD")\n`;
+const koshienLoop = (before, body) => `${before}loop do\n${indent(body, 1)}end\n`;
+// 7-1: 毎ターン、まわりを調べて近いアイテムを探し、あればそこへ、なければゴールへ（通らない座標はまだ空）
+const koshienNearestBody = (n) =>
+    `koshien.get_map_area(koshien.player)\n$${n.target} = koshien.goal\n${koshienNearestItem(n)}${koshienRouteTo(n)}`;
+const KOSHIEN_NEAREST_CODE = koshienLocalized((n) =>
+    koshienConnect(koshienLoop(`$${n.avoid}.clear\n`, koshienNearestBody(n))),
+);
+// 8-1: 毎ターン、まわりを調べて減点アイテムを「通らない座標」に集め、それを通らない最短経路でゴールへ
+const koshienAvoidBody = (n) =>
+    `koshien.get_map_area(koshien.player)\n${koshienAvoid(n)}$${n.target} = koshien.goal\n${koshienRouteTo(n)}`;
+const KOSHIEN_AVOID_CODE = koshienLocalized((n) => koshienConnect(koshienLoop('', koshienAvoidBody(n))));
+// 9-1: ターンを数え、決めたターン（20）より前は近いアイテム、それからはゴールへ（減点アイテムはよける）
+const koshienPlanBody = (n) =>
+    `${koshienAvoid(n)}$${n.target} = koshien.goal\n` +
+    `if $${n.turn} < ${KOSHIEN_ITEM_TURNS}\n${indent(koshienNearestItem(n), 1)}end\n${koshienRouteTo(n)}`;
+const koshienCountBody = (n) => `$${n.turn} += 1\nkoshien.get_map_area(koshien.player)\n${koshienPlanBody(n)}`;
+const KOSHIEN_COUNT_CODE = koshienLocalized((n) =>
+    koshienConnect(koshienLoop(`$${n.turn} = 0\n`, koshienCountBody(n))),
+);
+// 10-1: 奇数ターンは目指す座標（アイテムが残っているか）、偶数ターンは自分のまわりを調べる。調べ直したあとに
+// リストを作り直すので、相手に取られたアイテムはリストから消える
+const koshienAlternateScan = (n) =>
+    `if $${n.turn} % 2 == 1\n  koshien.get_map_area($${n.target})\nelse\n  koshien.get_map_area(koshien.player)\nend\n`;
+const koshienAlternateBody = (n) => `$${n.turn} += 1\n${koshienAlternateScan(n)}${koshienPlanBody(n)}`;
+const KOSHIEN_ALTERNATE_CODE = koshienLocalized((n) =>
+    koshienConnect(koshienLoop(`$${n.turn} = 0\n$${n.target} = koshien.goal\n`, koshienAlternateBody(n))),
+);
+const koshienUsesMod = Object.freeze({ type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['operator_mod'] });
+
+// レッスン 7「近いアイテムを取りながら」: 見つけたアイテムの座標のリストを順に見て、x・y の差（絶対値）から一番近いものを
+// 選ぶ（文字列の座標 → 数）。行き先が決まったら「最短経路 (始点・終点・通らない座標)」で、その座標までの道を作る
+const koshienLesson7 = defineLesson({
+    id: 'koshien-l7',
+    challenges: [
+        {
+            id: 'koshien-l7-nearest',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l7-nearest', 'task'),
+            setup: { ...koshienPractice('meadow'), code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l7-nearest', [
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: koshienLocalized(
+                        (n) =>
+                            `koshien.locate_objects(result: $${n.items}, sq_size: 5, cent: koshien.player, objects: "abcde")\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: koshienLocalized((n) => `${koshienDistanceOf(n)}\n`) },
+                // 答えは見せない（#2714）: 一番近いかをくらべる「もし」の部分だけを描く
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized(
+                        (n) =>
+                            `if $${n.distance} < $${n.best}\n  $${n.best} = $${n.distance}\n` +
+                            `  $${n.target} = $${n.items}[$${n.number} - 1]\nend\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) =>
+                        koshienConnect(
+                            `koshien.calc_route(result: $${n.route}, src: koshien.player, dst: $${n.target}, except_cells: $${n.avoid})\n`,
+                        ),
+                    ),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l7-nearest', 2),
+            goal: [
+                { type: 'koshien', goal: true, itemCount: { gte: 1 } },
+                {
+                    type: 'uses',
+                    trigger: KOSHIEN_CONNECT,
+                    blocks: ['koshien_locateObjects', 'koshien_calcRoute', 'operator_mathop'],
+                },
+            ],
+            code: KOSHIEN_NEAREST_CODE,
+        },
+    ],
+});
+
+// レッスン 8「減点アイテムをよけよう」: 減点アイテムの座標をリスト「通らない座標」に集め、それを通らない最短経路でゴールへ。
+// めいろでは、ゴールまでの最短経路の上に減点アイテムがある
+const koshienLesson8 = defineLesson({
+    id: 'koshien-l8',
+    challenges: [
+        {
+            id: 'koshien-l8-avoid',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l8-avoid', 'task'),
+            setup: { ...koshienPractice('maze'), code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l8-avoid', [
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.PALETTE, blocks: koshienLocalized(koshienAvoid) },
+                // 答えは見せない（#2714）: 経路を作るブロックだけを描く
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) =>
+                        koshienConnect(
+                            `koshien.calc_route(result: $${n.route}, src: koshien.player, dst: koshien.goal, except_cells: $${n.avoid})\n`,
+                        ),
+                    ),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l8-avoid', 2),
+            goal: [
+                { type: 'koshien', goal: true, noPenaltyItems: true },
+                {
+                    type: 'uses',
+                    trigger: KOSHIEN_CONNECT,
+                    blocks: ['koshien_locateObjects', 'koshien_calcRoute'],
+                },
+            ],
+            code: KOSHIEN_AVOID_CODE,
+        },
+    ],
+});
+
+// レッスン 9「ターンを数えよう」: 変数「ターン」でターンを数え、決めたターンまではアイテム、それからはゴールへ。
+// くらでは、アイテムを取り続けると 49 ターン目にやっとゴールする（50 ターンでゴールできないと -70 点）
+const koshienLesson9 = defineLesson({
+    id: 'koshien-l9',
+    challenges: [
+        {
+            id: 'koshien-l9-count',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l9-count', 'task'),
+            setup: { ...koshienPractice('vault'), code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l9-count', [
+                { target: HINT_TARGETS.CODE_AREA },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) =>
+                        koshienConnect(koshienLoop(`$${n.turn} = 0\n`, `$${n.turn} += 1\n`)),
+                    ),
+                },
+                // 答えは見せない（#2714）: 「もし」の条件と、中の最初のブロックだけを描く
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized(
+                        (n) =>
+                            `if $${n.turn} < ${KOSHIEN_ITEM_TURNS}\n` +
+                            `  koshien.locate_objects(result: $${n.items}, sq_size: 5, cent: koshien.player, objects: "abcde")\nend\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l9-count', 2),
+            goal: [
+                // アイテムを 2 つ以上取って、45 ターンまでにゴール（取り続けると 49 ターン、取らないと 1 つだけ）
+                { type: 'koshien', goal: true, goalTurn: { lte: 45 }, itemCount: { gte: 2 } },
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['data_setvariableto', 'koshien_locateObjects'] },
+            ],
+            code: KOSHIEN_COUNT_CODE,
+        },
+    ],
+});
+
+// レッスン 10「かわりばんこに調べよう」: 奇数ターンは目指すアイテムのまわり、偶数ターンは自分のまわりを調べる（余り）。
+// 自分のマップは調べたときの値なので、相手に取られたアイテムが残って見える（「すべて」と「じぶん」のずれ）。調べ直して
+// リストを作り直すと、取られたアイテムはリストから消える
+const koshienLesson10 = defineLesson({
+    id: 'koshien-l10',
+    challenges: [
+        {
+            id: 'koshien-l10-alternate',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l10-alternate', 'task'),
+            setup: { ...koshienPractice('canal', 'item'), code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l10-alternate', [
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.PALETTE, blocks: koshienLocalized((n) => `$${n.turn} % 2 == 1\n`) },
+                // 答えは見せない（#2714）: 調べる場所を選ぶ「もし〜なら・でなければ」だけを描く
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) => koshienConnect(koshienAlternateScan(n))),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('koshien-l10-alternate', 2),
+            goal: [
+                { type: 'koshien', goal: true, itemCount: { gte: 1 } },
+                koshienUsesMod,
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_getMapArea', 'koshien_locateObjects'] },
+            ],
+            code: KOSHIEN_ALTERNATE_CODE,
+        },
+    ],
+});
+
+// レッスン 11「まとめ」: 減点アイテムを避け、アイテムを取りながら、最短の道でゴール。決めるターンやアイテムを探す範囲を
+// 変えて点をくらべる（攻略の考え方）。「AI を試す」「AI を保存」（.rb）で、本物の甲子園へ
+const koshienLesson11 = defineLesson({
+    id: 'koshien-l11',
+    challenges: [
+        {
+            id: 'koshien-l11-final',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('koshien-l11-final', 'task'),
+            setup: { ...koshienPractice('maze', 'item'), code: koshienConnect() },
+            activityDiagram: true,
+            steps: withDiagramFirst('koshien-l11-final', [
+                { target: HINT_TARGETS.CODE_AREA },
+                { target: HINT_TARGETS.PALETTE, blocks: koshienLocalized(koshienAvoid) },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: koshienLocalized((n) => koshienConnect(koshienAlternateScan(n))),
+                },
+                // メニューの「AI を試す」「AI を保存」は場所の無い吹き出し（画面の真ん中）で案内する
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('koshien-l11-final', 2),
+            goal: [
+                { type: 'koshien', goal: true, noPenaltyItems: true, itemCount: { gte: 2 } },
+                { type: 'uses', trigger: KOSHIEN_CONNECT, blocks: ['koshien_locateObjects', 'koshien_calcRoute'] },
+            ],
+            code: KOSHIEN_ALTERNATE_CODE,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -6211,6 +6494,11 @@ export const COURSES = [
             koshienLesson4,
             koshienLesson5,
             koshienLesson6,
+            koshienLesson7,
+            koshienLesson8,
+            koshienLesson9,
+            koshienLesson10,
+            koshienLesson11,
         ],
         // じゅんびチェックで聞く土台: くり返そう（1-4）・もし〜なら（2-1）・数えよう（3-1）・メッセージをためよう（3-4）
         baseChallenges: ['blocks-l1-repeat', 'blocks-l1-if', 'blocks-l1-count', 'blocks-l1-message-list'],

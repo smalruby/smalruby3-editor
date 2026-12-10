@@ -210,6 +210,107 @@ export const ja = {
         'ログに「このターンではもう行動できません」が出たら、1 ターンの中に調べる・移動するが 3 つ以上ないかを確かめよう。「ターンを終了する」で回数がもどるよ。',
     [`${C}koshien-l6-search.debug2`]:
         'ずっと同じマスにいるときは、移動の予約のあとに「ターンを終了する」があるかを見よう。予約は「ターンを終了する」で、はじめて動くよ。',
+    // レッスン 7「近いアイテムを取りながら」
+    'gui.lessons.lesson.koshien-l7.name': '近いアイテムを取りながら',
+    [`${C}koshien-l7-nearest.name`]: '近いアイテムを取りながら',
+    [`${C}koshien-l7-nearest.task`]:
+        '毎ターン、まわりを調べて、見つけた加点アイテムの中で一番近いものへ進もう。アイテムが見つからないときはゴールへ。アイテムを 1 つ以上取ってゴールしよう。\n近さは「x の差」と「y の差」の大きさを足して比べるよ',
+    [`${C}koshien-l7-nearest.step1`]:
+        '課題の説明と、アクティビティ図を理解しよう。毎ターン、調べる → アイテムを探してリストに入れる → 一番近いものを選ぶ → そこまでの道を作って 1 マス進む → ターンを終了する、をくり返すよ。',
+    [`${C}koshien-l7-nearest.step2`]:
+        'リスト「アイテム」を作り、「範囲内の地形・アイテム (中心 座標 ((プレイヤー) の (座標))、範囲 (5)、地形・アイテム (abcde)) をリスト (アイテム) に保存する」を使おう。a〜e が加点のアイテムだよ。押すと、自分のマップで見つかったアイテムの座標がリストのモニターにならぶよ。',
+    [`${C}koshien-l7-nearest.step3`]:
+        'アイテムまでの近さ（距離）は、「((アイテム) の (番号) 番目) の (x座標)」から自分の x を引いた数の絶対値と、y の差の絶対値を足したもの。座標は文字列なので、「の (x座標)」で数にしてから引くよ。ヒントの絵では (番号 - 1 + 1) 番目と出ることがあるけど、番号 番目のことだよ。',
+    [`${C}koshien-l7-nearest.step4`]:
+        '変数「一番近い距離」を 100 に、「目指す座標」をゴールの座標にしてから、「(アイテム) の長さ」回くり返して、番号を 1 ずつ増やしながら 1 つずつ見よう。「距離」が「一番近い距離」より小さければ、両方を書きかえるよ。',
+    [`${C}koshien-l7-nearest.step5`]:
+        'リスト「通らない座標」を作って、ずっとの前で空にしておこう（次のレッスンで使うよ）。「最短経路 (始点 座標 ((プレイヤー) の (座標)) 終点 座標 (目指す座標) 、通らない座標 リスト (通らない座標)) をリスト (最短経路) に保存する」で道を作り、その 2 番目へ移動しよう。',
+    [`${C}koshien-l7-nearest.step6`]:
+        '緑の旗で動かそう。ゴールしたら「できた！」。パネルのスコアと、レッスン 6 のプログラムのスコアを比べてみよう。',
+    [`${C}koshien-l7-nearest.debug1`]:
+        'アイテムの方へ行かないときは、変数のモニターで「目指す座標」と「一番近い距離」を見よう。「一番近い距離」を 100 にするブロックが、くり返しの前にあるかを確かめよう。',
+    [`${C}koshien-l7-nearest.debug2`]:
+        'ログに「移動できない座標です」が出たら、「最短経路」のリストのモニターを見よう。1 番目はいまいるマス、2 番目がとなりのマスだよ。終点にリストの中身でなく番号を入れていないかも確かめよう。',
+
+    // レッスン 8「減点アイテムをよけよう」
+    'gui.lessons.lesson.koshien-l8.name': '減点アイテムをよけよう',
+    [`${C}koshien-l8-avoid.name`]: '減点アイテムをよけよう',
+    [`${C}koshien-l8-avoid.task`]:
+        'マップ「めいろ」では、ゴールまでの最短の道に減点アイテムがあるよ。見つけた減点アイテムの座標をリスト「通らない座標」に集め、そこを通らない最短の道でゴールしよう。\n減点アイテムを 1 つも取らずにゴールすると「できた！」',
+    [`${C}koshien-l8-avoid.step1`]:
+        '課題の説明と、アクティビティ図を理解しよう。毎ターン、調べる → 減点アイテムをリストに集める → それを通らない道を作る → 1 マス進む → ターンを終了する、をくり返すよ。',
+    [`${C}koshien-l8-avoid.step2`]:
+        'まず、レッスン 6 のプログラム（調べてゴールへ）を「めいろ」で動かしてみよう。パネルの「すべて」で、通った道に減点アイテム（A〜D）があるかを見よう。ログに、取ったアイテムと点が出るよ。',
+    [`${C}koshien-l8-avoid.step3`]:
+        '「範囲内の地形・アイテム (中心 座標 (8:8)、範囲 (17)、地形・アイテム (ABCD)) をリスト (通らない座標) に保存する」で、自分のマップ全体から減点アイテムの座標を集めよう。中心 8:8・範囲 17 で、17×17 のマップ全部になるよ。',
+    [`${C}koshien-l8-avoid.step4`]:
+        '「最短経路 (始点 座標 ((プレイヤー) の (座標)) 終点 座標 ((ゴール) の (座標)) 、通らない座標 リスト (通らない座標)) をリスト (最短経路) に保存する」で、減点アイテムのマスを壁と同じにして道を作ろう。その 2 番目へ移動して、ターンを終了するよ。',
+    [`${C}koshien-l8-avoid.step5`]:
+        '緑の旗で動かそう。減点アイテムをよけてゴールしたら「できた！」。「通らない座標」のリストのモニターに、見つけた減点アイテムがふえていくのも見よう。',
+    [`${C}koshien-l8-avoid.debug1`]:
+        '減点アイテムを取ってしまったら、「通らない座標」のリストに、その座標が入っていたかを見よう。まだ調べていないマスのアイテムは、自分のマップに無いので集められないよ。調べるのが、道を作るより先かを確かめよう。',
+    [`${C}koshien-l8-avoid.debug2`]:
+        '止まって動かないときは、「最短経路」のリストが 1 つしかないかを見よう。通れる道が無いと、リストはいまいるマスだけになるよ。「通らない座標」に、ゴールや自分のマスが入っていないかを確かめよう。',
+
+    // レッスン 9「ターンを数えよう」
+    'gui.lessons.lesson.koshien-l9.name': 'ターンを数えよう',
+    [`${C}koshien-l9-count.name`]: 'ターンを数えよう',
+    [`${C}koshien-l9-count.task`]:
+        '変数「ターン」でターンを数え、20 ターンより前は近いアイテム、20 ターンからはゴールを目指そう。減点アイテムはよけるよ。\nマップ「くら」で、アイテムを 2 つ以上取って、45 ターンまでにゴールすると「できた！」',
+    [`${C}koshien-l9-count.step1`]:
+        '課題の説明と、アクティビティ図を理解しよう。レッスン 7 と 8 のプログラムを合わせ、「もし」で、アイテムを探すかどうかをターンの数で決めるよ。',
+    [`${C}koshien-l9-count.step2`]:
+        'まず、レッスン 7 のプログラムを「くら」で動かしてみよう。アイテムを取り続けると、ゴールが 49 ターン目になるよ。50 ターンでゴールできないと -70 点。ゴールの点も 10 ターンごとに 10 点へるよ。',
+    [`${C}koshien-l9-count.step3`]:
+        '変数「ターン」を作り、ずっとの前で「(ターン) を (0) にする」、ずっとの中の最初で「(ターン) を (1) ずつ変える」にしよう。変数のモニターの数と、パネルの「ターン」が合うかを見よう。',
+    [`${C}koshien-l9-count.step4`]:
+        '「目指す座標」をまずゴールにして、「もし (ターン) < (20) なら」の中でだけ、近いアイテムを探して「目指す座標」を書きかえよう。減点アイテムを集めて、道を作るのはレッスン 8 と同じ。',
+    [`${C}koshien-l9-count.step5`]:
+        '緑の旗で動かそう。45 ターンまでにゴールしたら「できた！」。20 を 15 や 30 にかえて、スコアがどうかわるかも比べてみよう。',
+    [`${C}koshien-l9-count.debug1`]:
+        '20 ターンをすぎてもアイテムの方へ行くときは、「目指す座標」をゴールにするブロックが「もし」の前にあるかを確かめよう。変数のモニターで「ターン」と「目指す座標」を見よう。',
+    [`${C}koshien-l9-count.debug2`]:
+        '「ターン」が 1 ずつふえないときは、「1 ずつ変える」がずっとの中にあるか、「0 にする」がずっとの外にあるかを見よう。',
+
+    // レッスン 10「かわりばんこに調べよう」
+    'gui.lessons.lesson.koshien-l10.name': 'かわりばんこに調べよう',
+    [`${C}koshien-l10-alternate.name`]: 'かわりばんこに調べよう',
+    [`${C}koshien-l10-alternate.task`]:
+        '相手 AI が「アイテム優先」になって、アイテムを取りに来るよ。奇数ターンは目指す座標のまわり（アイテムがまだあるか）、偶数ターンは自分のまわりを調べよう。アイテムを 1 つ以上取ってゴールすると「できた！」\nマップは「すいろ」。水たまりもあるよ',
+    [`${C}koshien-l10-alternate.step1`]:
+        '課題の説明と、アクティビティ図を理解しよう。レッスン 9 のプログラムの「調べる」を、ターンが奇数か偶数かで、調べる場所をかえる「もし〜なら・でなければ」にするよ。',
+    [`${C}koshien-l10-alternate.step2`]:
+        'パネルの「すべて」と「じぶん」を切りかえて見比べよう。自分のマップは、調べたときの中身のまま。相手が取ったアイテムが、「じぶん」ではまだ残って見えることがあるよ。調べ直すと、本当のようすになるよ。',
+    [`${C}koshien-l10-alternate.step3`]:
+        '「((ターン) を (2) で割った余り) = (1)」なら奇数のターンだよ。余りのブロックを押して、1 と 0 がかわりばんこに出るかを確かめよう。',
+    [`${C}koshien-l10-alternate.step4`]:
+        '奇数ターンは「座標 (目指す座標) 付近のマップ情報を取得する」、偶数ターンは自分のまわりを調べよう。「目指す座標」は、ずっとの前でゴールの座標にしておこう。調べたあとにアイテムのリストを作り直すので、取られたアイテムはリストから消えるよ。',
+    [`${C}koshien-l10-alternate.step5`]:
+        '緑の旗で動かそう。ゴールしたら「できた！」。水たまりに入ると、次の移動はぬけ出すだけで終わるよ。ログで確かめよう。',
+    [`${C}koshien-l10-alternate.debug1`]:
+        'もうアイテムが無い場所へ向かい続けるときは、「じぶん」でその場所を見よう。アイテムが残って見えるなら、調べ直していないよ。奇数ターンに「目指す座標」のまわりを調べているかを、ログの「マップ取得」の座標で見よう。',
+    [`${C}koshien-l10-alternate.debug2`]:
+        '同じ場所で 2 ターン止まるときは、水たまりかもしれないよ。マスにマウスを置いて確かめよう。ずっと止まるなら、ログのエラーを読もう。',
+
+    // レッスン 11「まとめ」
+    'gui.lessons.lesson.koshien-l11.name': 'まとめ',
+    [`${C}koshien-l11-final.name`]: '甲子園の AI を仕上げよう',
+    [`${C}koshien-l11-final.task`]:
+        'マップ「めいろ」・相手 AI「アイテム優先」で、減点アイテムをよけ、アイテムを取りながら、最短の道でゴールしよう。減点アイテムを取らずに、アイテムを 2 つ以上取ってゴールすると「できた！」\nできたら「AIを保存」で、本物の甲子園に出られるよ',
+    [`${C}koshien-l11-final.step1`]:
+        '課題の説明と、アクティビティ図を理解しよう。これまでのレッスンで作ったものを、全部合わせた AI だよ。',
+    [`${C}koshien-l11-final.step2`]:
+        '作戦を考えよう。早くゴールするとゴールの点が多い（10 ターンごとに 10 点へる）。遠くの高い点のアイテム（e は 60 点）と、近くの低い点のアイテムのどちらがよいかは、かかるターンで比べるよ。5 マス歩くごとにも 3 点もらえるよ。',
+    [`${C}koshien-l11-final.step3`]:
+        '減点アイテムを集めて「通らない座標」にするのはレッスン 8 と同じ。アイテムを探す範囲（5）や、アイテムをやめるターン（20）をかえて、スコアを比べよう。',
+    [`${C}koshien-l11-final.step4`]:
+        '調べる場所をかわりばんこにするのはレッスン 10 と同じ。相手 AI を「ゴール優先」や「ランダム」にかえても、ゴールできるかを試そう。',
+    [`${C}koshien-l11-final.step5`]:
+        'できたら、メニューの「スモウルビー甲子園」の「AIを試す」で、本物のゲームの画面で動かそう。「AIを保存」で .rb のファイルにすると、本物の甲子園に出せるよ。',
+    [`${C}koshien-l11-final.debug1`]:
+        'うまくいかないときは、1 ターンずつ見よう。練習設定でターン間隔を長くして、ログの「マップ取得」「移動」と、変数とリストのモニターを、パネルの盤面と見比べよう。',
+    [`${C}koshien-l11-final.debug2`]:
+        '「AIを試す」で動かないときは、緑の旗の練習ゲームでも止まらないかを先に確かめよう。ログに「エラーでAIを止めました」が出たら、その前のエラーを読もう。本物のゲームでも、そこで止まるよ。',
 };
 
 export const jaHira = {
@@ -409,6 +510,102 @@ export const jaHira = {
         'ログに「この ターンでは もう こうどうできません」が でたら、1 ターンの なかに しらべる・いどうするが 3 つ いじょう ないかを たしかめよう。「ターンを しゅうりょうする」で かいすうが もどるよ。',
     [`${C}koshien-l6-search.debug2`]:
         'ずっと おなじ マスに いる ときは、いどうの よやくの あとに「ターンを しゅうりょうする」が あるかを みよう。よやくは「ターンを しゅうりょうする」で、はじめて うごくよ。',
+    'gui.lessons.lesson.koshien-l7.name': 'ちかい アイテムを とりながら',
+    [`${C}koshien-l7-nearest.name`]: 'ちかい アイテムを とりながら',
+    [`${C}koshien-l7-nearest.task`]:
+        'まいターン、まわりを しらべて、みつけた かてんの アイテムの なかで いちばん ちかい ものへ すすもう。アイテムが みつからない ときは ゴールへ。アイテムを 1 つ いじょう とって ゴールしよう。\nちかさは「x の さ」と「y の さ」の おおきさを たして くらべるよ',
+    [`${C}koshien-l7-nearest.step1`]:
+        'かだいの せつめいと、アクティビティずを りかいしよう。まいターン、しらべる → アイテムを さがして リストに いれる → いちばん ちかい ものを えらぶ → そこまでの みちを つくって 1 マス すすむ → ターンを しゅうりょうする、を くりかえすよ。',
+    [`${C}koshien-l7-nearest.step2`]:
+        'リスト「アイテム」を つくり、「はんいないの ちけい・アイテム (ちゅうしん ざひょう ((プレイヤー) の (ざひょう))、はんい (5)、ちけい・アイテム (abcde)) を リスト (アイテム) に ほぞんする」を つかおう。a〜e が かてんの アイテムだよ。おすと、じぶんの マップで みつかった アイテムの ざひょうが リストの モニターに ならぶよ。',
+    [`${C}koshien-l7-nearest.step3`]:
+        'アイテムまでの ちかさ（きょり）は、「((アイテム) の (ばんごう) ばんめ) の (xざひょう)」から じぶんの x を ひいた かずの ぜったいちと、y の さの ぜったいちを たした もの。ざひょうは もじれつなので、「の (xざひょう)」で かずに してから ひくよ。ヒントの えでは (ばんごう - 1 + 1) ばんめと でる ことが あるけど、ばんごう ばんめの ことだよ。',
+    [`${C}koshien-l7-nearest.step4`]:
+        'へんすう「いちばんちかいきょり」を 100 に、「めざすざひょう」を ゴールの ざひょうに してから、「(アイテム) の ながさ」かい くりかえして、ばんごうを 1 ずつ ふやしながら 1 つずつ みよう。「きょり」が「いちばんちかいきょり」より ちいさければ、りょうほうを かきかえるよ。',
+    [`${C}koshien-l7-nearest.step5`]:
+        'リスト「とおらないざひょう」を つくって、ずっとの まえで からに しておこう（つぎの レッスンで つかうよ）。「さいたんけいろ (してん ざひょう ((プレイヤー) の (ざひょう)) しゅうてん ざひょう (めざすざひょう) 、とおらないざひょう リスト (とおらないざひょう)) を リスト (さいたんけいろ) に ほぞんする」で みちを つくり、その 2 ばんめへ いどうしよう。',
+    [`${C}koshien-l7-nearest.step6`]:
+        'みどりのはたで うごかそう。ゴールしたら「できた！」。パネルの スコアと、レッスン 6 の プログラムの スコアを くらべて みよう。',
+    [`${C}koshien-l7-nearest.debug1`]:
+        'アイテムの ほうへ いかない ときは、へんすうの モニターで「めざすざひょう」と「いちばんちかいきょり」を みよう。「いちばんちかいきょり」を 100 に する ブロックが、くりかえしの まえに あるかを たしかめよう。',
+    [`${C}koshien-l7-nearest.debug2`]:
+        'ログに「いどうできない ざひょうです」が でたら、「さいたんけいろ」の リストの モニターを みよう。1 ばんめは いま いる マス、2 ばんめが となりの マスだよ。しゅうてんに リストの なかみで なく ばんごうを いれて いないかも たしかめよう。',
+
+    'gui.lessons.lesson.koshien-l8.name': 'げんてん アイテムを よけよう',
+    [`${C}koshien-l8-avoid.name`]: 'げんてん アイテムを よけよう',
+    [`${C}koshien-l8-avoid.task`]:
+        'マップ「めいろ」では、ゴールまでの さいたんの みちに げんてん アイテムが あるよ。みつけた げんてん アイテムの ざひょうを リスト「とおらないざひょう」に あつめ、そこを とおらない さいたんの みちで ゴールしよう。\nげんてん アイテムを 1 つも とらずに ゴールすると「できた！」',
+    [`${C}koshien-l8-avoid.step1`]:
+        'かだいの せつめいと、アクティビティずを りかいしよう。まいターン、しらべる → げんてん アイテムを リストに あつめる → それを とおらない みちを つくる → 1 マス すすむ → ターンを しゅうりょうする、を くりかえすよ。',
+    [`${C}koshien-l8-avoid.step2`]:
+        'まず、レッスン 6 の プログラム（しらべて ゴールへ）を「めいろ」で うごかして みよう。パネルの「すべて」で、とおった みちに げんてん アイテム（A〜D）が あるかを みよう。ログに、とった アイテムと てんが でるよ。',
+    [`${C}koshien-l8-avoid.step3`]:
+        '「はんいないの ちけい・アイテム (ちゅうしん ざひょう (8:8)、はんい (17)、ちけい・アイテム (ABCD)) を リスト (とおらないざひょう) に ほぞんする」で、じぶんの マップ ぜんたいから げんてん アイテムの ざひょうを あつめよう。ちゅうしん 8:8・はんい 17 で、17×17 の マップ ぜんぶに なるよ。',
+    [`${C}koshien-l8-avoid.step4`]:
+        '「さいたんけいろ (してん ざひょう ((プレイヤー) の (ざひょう)) しゅうてん ざひょう ((ゴール) の (ざひょう)) 、とおらないざひょう リスト (とおらないざひょう)) を リスト (さいたんけいろ) に ほぞんする」で、げんてん アイテムの マスを かべと おなじに して みちを つくろう。その 2 ばんめへ いどうして、ターンを しゅうりょうするよ。',
+    [`${C}koshien-l8-avoid.step5`]:
+        'みどりのはたで うごかそう。げんてん アイテムを よけて ゴールしたら「できた！」。「とおらないざひょう」の リストの モニターに、みつけた げんてん アイテムが ふえて いくのも みよう。',
+    [`${C}koshien-l8-avoid.debug1`]:
+        'げんてん アイテムを とって しまったら、「とおらないざひょう」の リストに、その ざひょうが はいって いたかを みよう。まだ しらべて いない マスの アイテムは、じぶんの マップに ないので あつめられないよ。しらべるのが、みちを つくるより さきかを たしかめよう。',
+    [`${C}koshien-l8-avoid.debug2`]:
+        'とまって うごかない ときは、「さいたんけいろ」の リストが 1 つしか ないかを みよう。とおれる みちが ないと、リストは いま いる マスだけに なるよ。「とおらないざひょう」に、ゴールや じぶんの マスが はいって いないかを たしかめよう。',
+
+    'gui.lessons.lesson.koshien-l9.name': 'ターンを かぞえよう',
+    [`${C}koshien-l9-count.name`]: 'ターンを かぞえよう',
+    [`${C}koshien-l9-count.task`]:
+        'へんすう「ターン」で ターンを かぞえ、20 ターンより まえは ちかい アイテム、20 ターンからは ゴールを めざそう。げんてん アイテムは よけるよ。\nマップ「くら」で、アイテムを 2 つ いじょう とって、45 ターンまでに ゴールすると「できた！」',
+    [`${C}koshien-l9-count.step1`]:
+        'かだいの せつめいと、アクティビティずを りかいしよう。レッスン 7 と 8 の プログラムを あわせ、「もし」で、アイテムを さがすか どうかを ターンの かずで きめるよ。',
+    [`${C}koshien-l9-count.step2`]:
+        'まず、レッスン 7 の プログラムを「くら」で うごかして みよう。アイテムを とりつづけると、ゴールが 49 ターンめに なるよ。50 ターンで ゴールできないと -70 てん。ゴールの てんも 10 ターンごとに 10 てん へるよ。',
+    [`${C}koshien-l9-count.step3`]:
+        'へんすう「ターン」を つくり、ずっとの まえで「(ターン) を (0) に する」、ずっとの なかの さいしょで「(ターン) を (1) ずつ かえる」に しよう。へんすうの モニターの かずと、パネルの「ターン」が あうかを みよう。',
+    [`${C}koshien-l9-count.step4`]:
+        '「めざすざひょう」を まず ゴールに して、「もし (ターン) < (20) なら」の なかで だけ、ちかい アイテムを さがして「めざすざひょう」を かきかえよう。げんてん アイテムを あつめて、みちを つくるのは レッスン 8 と おなじ。',
+    [`${C}koshien-l9-count.step5`]:
+        'みどりのはたで うごかそう。45 ターンまでに ゴールしたら「できた！」。20 を 15 や 30 に かえて、スコアが どう かわるかも くらべて みよう。',
+    [`${C}koshien-l9-count.debug1`]:
+        '20 ターンを すぎても アイテムの ほうへ いく ときは、「めざすざひょう」を ゴールに する ブロックが「もし」の まえに あるかを たしかめよう。へんすうの モニターで「ターン」と「めざすざひょう」を みよう。',
+    [`${C}koshien-l9-count.debug2`]:
+        '「ターン」が 1 ずつ ふえない ときは、「1 ずつ かえる」が ずっとの なかに あるか、「0 に する」が ずっとの そとに あるかを みよう。',
+
+    'gui.lessons.lesson.koshien-l10.name': 'かわりばんこに しらべよう',
+    [`${C}koshien-l10-alternate.name`]: 'かわりばんこに しらべよう',
+    [`${C}koshien-l10-alternate.task`]:
+        'あいて AI が「アイテムゆうせん」に なって、アイテムを とりに くるよ。きすうターンは めざすざひょうの まわり（アイテムが まだ あるか）、ぐうすうターンは じぶんの まわりを しらべよう。アイテムを 1 つ いじょう とって ゴールすると「できた！」\nマップは「すいろ」。みずたまりも あるよ',
+    [`${C}koshien-l10-alternate.step1`]:
+        'かだいの せつめいと、アクティビティずを りかいしよう。レッスン 9 の プログラムの「しらべる」を、ターンが きすうか ぐうすうかで、しらべる ばしょを かえる「もし〜なら・でなければ」に するよ。',
+    [`${C}koshien-l10-alternate.step2`]:
+        'パネルの「すべて」と「じぶん」を きりかえて みくらべよう。じぶんの マップは、しらべた ときの なかみの まま。あいてが とった アイテムが、「じぶん」では まだ のこって みえる ことが あるよ。しらべなおすと、ほんとうの ようすに なるよ。',
+    [`${C}koshien-l10-alternate.step3`]:
+        '「((ターン) を (2) で わった あまり) = (1)」なら きすうの ターンだよ。あまりの ブロックを おして、1 と 0 が かわりばんこに でるかを たしかめよう。',
+    [`${C}koshien-l10-alternate.step4`]:
+        'きすうターンは「ざひょう (めざすざひょう) ふきんの マップじょうほうを しゅとくする」、ぐうすうターンは じぶんの まわりを しらべよう。「めざすざひょう」は、ずっとの まえで ゴールの ざひょうに して おこう。しらべた あとに アイテムの リストを つくりなおすので、とられた アイテムは リストから きえるよ。',
+    [`${C}koshien-l10-alternate.step5`]:
+        'みどりのはたで うごかそう。ゴールしたら「できた！」。みずたまりに はいると、つぎの いどうは ぬけだすだけで おわるよ。ログで たしかめよう。',
+    [`${C}koshien-l10-alternate.debug1`]:
+        'もう アイテムが ない ばしょへ むかいつづける ときは、「じぶん」で その ばしょを みよう。アイテムが のこって みえるなら、しらべなおして いないよ。きすうターンに「めざすざひょう」の まわりを しらべて いるかを、ログの「マップしゅとく」の ざひょうで みよう。',
+    [`${C}koshien-l10-alternate.debug2`]:
+        'おなじ ばしょで 2 ターン とまる ときは、みずたまりかも しれないよ。マスに マウスを おいて たしかめよう。ずっと とまるなら、ログの エラーを よもう。',
+
+    'gui.lessons.lesson.koshien-l11.name': 'まとめ',
+    [`${C}koshien-l11-final.name`]: 'こうしえんの AI を しあげよう',
+    [`${C}koshien-l11-final.task`]:
+        'マップ「めいろ」・あいて AI「アイテムゆうせん」で、げんてん アイテムを よけ、アイテムを とりながら、さいたんの みちで ゴールしよう。げんてん アイテムを とらずに、アイテムを 2 つ いじょう とって ゴールすると「できた！」\nできたら「AIをほぞん」で、ほんものの こうしえんに でられるよ',
+    [`${C}koshien-l11-final.step1`]:
+        'かだいの せつめいと、アクティビティずを りかいしよう。これまでの レッスンで つくった ものを、ぜんぶ あわせた AI だよ。',
+    [`${C}koshien-l11-final.step2`]:
+        'さくせんを かんがえよう。はやく ゴールすると ゴールの てんが おおい（10 ターンごとに 10 てん へる）。とおくの たかい てんの アイテム（e は 60 てん）と、ちかくの ひくい てんの アイテムの どちらが よいかは、かかる ターンで くらべるよ。5 マス あるく ごとにも 3 てん もらえるよ。',
+    [`${C}koshien-l11-final.step3`]:
+        'げんてん アイテムを あつめて「とおらないざひょう」に するのは レッスン 8 と おなじ。アイテムを さがす はんい（5）や、アイテムを やめる ターン（20）を かえて、スコアを くらべよう。',
+    [`${C}koshien-l11-final.step4`]:
+        'しらべる ばしょを かわりばんこに するのは レッスン 10 と おなじ。あいて AI を「ゴールゆうせん」や「ランダム」に かえても、ゴールできるかを ためそう。',
+    [`${C}koshien-l11-final.step5`]:
+        'できたら、メニューの「スモウルビーこうしえん」の「AIをためす」で、ほんものの ゲームの がめんで うごかそう。「AIをほぞん」で .rb の ファイルに すると、ほんものの こうしえんに だせるよ。',
+    [`${C}koshien-l11-final.debug1`]:
+        'うまく いかない ときは、1 ターンずつ みよう。れんしゅうせっていで ターンかんかくを ながく して、ログの「マップしゅとく」「いどう」と、へんすうと リストの モニターを、パネルの ばんめんと みくらべよう。',
+    [`${C}koshien-l11-final.debug2`]:
+        '「AIをためす」で うごかない ときは、みどりのはたの れんしゅうゲームでも とまらないかを さきに たしかめよう。ログに「エラーで AI を とめました」が でたら、その まえの エラーを よもう。ほんものの ゲームでも、そこで とまるよ。',
 };
 
 export const en = {
@@ -608,4 +805,100 @@ export const en = {
         'If the log says you cannot act any more this turn, check that one turn does not look around or move 3 times or more. "turn over" resets the count.',
     [`${C}koshien-l6-search.debug2`]:
         'If the player stays on the same cell, check that "turn over" comes after the move. A move is only a reservation until "turn over".',
+    'gui.lessons.lesson.koshien-l7.name': 'Pick up near items',
+    [`${C}koshien-l7-nearest.name`]: 'Pick up near items',
+    [`${C}koshien-l7-nearest.task`]:
+        'Each turn, look around and head for the nearest bonus item you found. When you find none, head for the goal. Pick up at least 1 item and reach the goal.\nCompare how near they are by adding the sizes of the x and y differences',
+    [`${C}koshien-l7-nearest.step1`]:
+        'Understand the task and the activity diagram. Each turn: look around, put the items you find in a list, choose the nearest, find the route there and move 1 cell, end the turn.',
+    [`${C}koshien-l7-nearest.step2`]:
+        'Make the list "items" and use "store terrain and items within range (center ((player) of (position)) range (5) terrain/items (abcde)) to list: (items)". a to e are the bonus items. Click it to see the coordinates of the items in your map in the list monitor.',
+    [`${C}koshien-l7-nearest.step3`]:
+        'The distance to an item is the abs of "(item (number) of (items)) of (x)" minus your x, plus the abs of the y difference. A coordinate is text, so turn it into a number with "of (x)" before subtracting. The hint picture may show item (number - 1 + 1), which means item number.',
+    [`${C}koshien-l7-nearest.step4`]:
+        'Set the variable "best" to 100 and "target" to the goal, then repeat "length of (items)" times, looking at the items one by one as number grows by 1. If "distance" is less than "best", set both.',
+    [`${C}koshien-l7-nearest.step5`]:
+        'Make the list "avoid" and empty it before "forever" (you use it in the next lesson). Find the route with "store shortest path (begin ((player) of (position)) end x: (target) except list: (avoid)) to list: (route)" and move to its item 2.',
+    [`${C}koshien-l7-nearest.step6`]:
+        'Click the green flag. When you reach the goal, you are done! Compare the score in the panel with the score of your lesson 6 program.',
+    [`${C}koshien-l7-nearest.debug1`]:
+        'If the player does not head for an item, watch "target" and "best" in the variable monitors. Check that setting "best" to 100 comes before the repeat.',
+    [`${C}koshien-l7-nearest.debug2`]:
+        'If the log says the position cannot be moved to, look at the "route" list monitor. Item 1 is where you are and item 2 is the next cell. Also check that the end is an item of the list, not the number.',
+
+    'gui.lessons.lesson.koshien-l8.name': 'Avoid the penalty items',
+    [`${C}koshien-l8-avoid.name`]: 'Avoid the penalty items',
+    [`${C}koshien-l8-avoid.task`]:
+        'On the map "maze", a penalty item lies on the shortest way to the goal. Collect the coordinates of the penalty items you find in the list "avoid", and reach the goal by the shortest way that does not pass them.\nYou are done when you reach the goal without picking up any penalty item',
+    [`${C}koshien-l8-avoid.step1`]:
+        'Understand the task and the activity diagram. Each turn: look around, collect the penalty items in a list, find a route that avoids them, move 1 cell, end the turn.',
+    [`${C}koshien-l8-avoid.step2`]:
+        'First run your lesson 6 program (look around to the goal) on "maze". In "All" of the panel, see whether a penalty item (A to D) lies on the way. The log shows the items you picked up and the points.',
+    [`${C}koshien-l8-avoid.step3`]:
+        'Collect the penalty items of your whole map with "store terrain and items within range (center (8:8) range (17) terrain/items (ABCD)) to list: (avoid)". Center 8:8 and range 17 cover the whole 17×17 map.',
+    [`${C}koshien-l8-avoid.step4`]:
+        'Find the route with "store shortest path (begin ((player) of (position)) end x: ((goal) of (position)) except list: (avoid)) to list: (route)". The penalty item cells count as walls. Move to item 2 and end the turn.',
+    [`${C}koshien-l8-avoid.step5`]:
+        'Click the green flag. When you reach the goal avoiding the penalty items, you are done! Watch the penalty items you find grow in the "avoid" list monitor.',
+    [`${C}koshien-l8-avoid.debug1`]:
+        'If you picked up a penalty item, check whether its coordinate was in the "avoid" list. Items in cells you have not looked at are not in your map, so they cannot be collected. Check that you look around before finding the route.',
+    [`${C}koshien-l8-avoid.debug2`]:
+        'If the player stops, see whether the "route" list has only 1 item. When there is no way, the list holds only the cell you are on. Check that "avoid" does not hold the goal or your own cell.',
+
+    'gui.lessons.lesson.koshien-l9.name': 'Count the turns',
+    [`${C}koshien-l9-count.name`]: 'Count the turns',
+    [`${C}koshien-l9-count.task`]:
+        'Count the turns with the variable "turn". Before turn 20, head for near items; from turn 20, head for the goal. Avoid the penalty items.\nOn the map "vault", you are done when you pick up 2 items or more and reach the goal by turn 45',
+    [`${C}koshien-l9-count.step1`]:
+        'Understand the task and the activity diagram. Put your lesson 7 and 8 programs together, and use "if" to decide by the turn whether to look for items.',
+    [`${C}koshien-l9-count.step2`]:
+        'First run your lesson 7 program on "vault". If you keep picking up items, you reach the goal only on turn 49. If you cannot reach the goal in 50 turns, you lose 70 points. The goal points also go down by 10 every 10 turns.',
+    [`${C}koshien-l9-count.step3`]:
+        'Make the variable "turn". Before "forever", "set (turn) to (0)"; first inside "forever", "change (turn) by (1)". Check that the variable monitor matches the turn in the panel.',
+    [`${C}koshien-l9-count.step4`]:
+        'First set "target" to the goal, and look for near items and set "target" only inside "if (turn) < (20) then". Collecting the penalty items and finding the route are the same as in lesson 8.',
+    [`${C}koshien-l9-count.step5`]:
+        'Click the green flag. When you reach the goal by turn 45, you are done! Try 15 or 30 instead of 20 and compare the scores.',
+    [`${C}koshien-l9-count.debug1`]:
+        'If the player still heads for items after turn 20, check that the block that sets "target" to the goal comes before "if". Watch "turn" and "target" in the variable monitors.',
+    [`${C}koshien-l9-count.debug2`]:
+        'If "turn" does not grow by 1, check that "change by 1" is inside "forever" and "set to 0" is outside it.',
+
+    'gui.lessons.lesson.koshien-l10.name': 'Take turns looking around',
+    [`${C}koshien-l10-alternate.name`]: 'Take turns looking around',
+    [`${C}koshien-l10-alternate.task`]:
+        'The rival AI is now "Hunts for items". On odd turns look around your target (is the item still there?), and on even turns look around yourself. You are done when you pick up at least 1 item and reach the goal.\nThe map is "canal". It has water too',
+    [`${C}koshien-l10-alternate.step1`]:
+        'Understand the task and the activity diagram. Change the "look around" of your lesson 9 program into an "if then else" that chooses where to look by whether the turn is odd or even.',
+    [`${C}koshien-l10-alternate.step2`]:
+        'Switch between "All" and "My AI" in the panel and compare them. Your map keeps what you saw when you looked. An item the rival picked up may still be shown in "My AI". Looking again shows the real state.',
+    [`${C}koshien-l10-alternate.step3`]:
+        'When "((turn) mod (2)) = (1)", the turn is odd. Click the mod block and check that 1 and 0 take turns.',
+    [`${C}koshien-l10-alternate.step4`]:
+        'On odd turns "get map around (target)", and on even turns look around yourself. Set "target" to the goal before "forever". You make the item list again after looking, so the items taken are gone from the list.',
+    [`${C}koshien-l10-alternate.step5`]:
+        'Click the green flag. When you reach the goal, you are done! After you step into water, your next move only gets you out. Check it in the log.',
+    [`${C}koshien-l10-alternate.debug1`]:
+        'If the player keeps going to a place with no item left, look at that place in "My AI". If the item still shows, you have not looked again. Check in the log that on odd turns you get the map around "target".',
+    [`${C}koshien-l10-alternate.debug2`]:
+        'If the player stays on the same cell for 2 turns, it may be water. Point at the cell to check. If it never moves, read the error in the log.',
+
+    'gui.lessons.lesson.koshien-l11.name': 'Wrap-up',
+    [`${C}koshien-l11-final.name`]: 'Finish your Koshien AI',
+    [`${C}koshien-l11-final.task`]:
+        'On the map "maze" with the rival AI "Hunts for items", avoid the penalty items, pick up items and reach the goal by the shortest way. You are done when you pick up 2 items or more and no penalty item and reach the goal.\nThen "Save AI" lets you enter the real Koshien',
+    [`${C}koshien-l11-final.step1`]:
+        'Understand the task and the activity diagram. This AI puts together everything you made in the lessons.',
+    [`${C}koshien-l11-final.step2`]:
+        'Think of a plan. Reaching the goal early gives more goal points (10 fewer every 10 turns). Whether a far item with high points (e is 60) or a near one with low points is better depends on the turns it takes. Every 5 cells you walk give 3 points too.',
+    [`${C}koshien-l11-final.step3`]:
+        'Collecting the penalty items in "avoid" is the same as in lesson 8. Change the range to look for items (5) and the turn to stop looking for items (20), and compare the scores.',
+    [`${C}koshien-l11-final.step4`]:
+        'Taking turns where to look is the same as in lesson 10. Change the rival AI to "Heads for the goal" or "Moves randomly" and see if you still reach the goal.',
+    [`${C}koshien-l11-final.step5`]:
+        'When it works, run it in the real game screen with "Test AI" in the "Smalruby Koshien" menu. "Save AI" makes it an .rb file you can enter in the real Koshien.',
+    [`${C}koshien-l11-final.debug1`]:
+        'When it does not work, watch one turn at a time. Make the turn interval longer in the practice settings, and compare the map and move entries in the log and the variable and list monitors with the board in the panel.',
+    [`${C}koshien-l11-final.debug2`]:
+        'If "Test AI" does not work, first check that the practice game with the green flag does not stop. If the log says the AI was stopped by an error, read the error before it. The real game stops there too.',
 };

@@ -1,7 +1,16 @@
 /**
- * コース「スモウルビー甲子園にちょうせん」（ブロック・#2714 の前半・#3326）の仕様。
+ * コース「スモウルビー甲子園にちょうせん」（ブロック・#2714・#3326・#3327）の仕様。
  * 判定は練習ゲームの状態（`koshien` の goal）で見るので、ここでは goal の評価に練習ゲームの状態（snapshot.koshien）を渡して確かめる。
  */
+import {
+    calcRoute,
+    formatPosition,
+    locateObjects,
+    parsePosition,
+} from '@smalruby/scratch-vm/src/extensions/koshien/map-utils';
+import { MockGame } from '@smalruby/scratch-vm/src/extensions/koshien/mock-game';
+import { findMockMap } from '@smalruby/scratch-vm/src/extensions/koshien/mock-maps';
+import { playRivalTurn } from '@smalruby/scratch-vm/src/extensions/koshien/mock-rival';
 import koshienTranslations from '@smalruby/scratch-vm/src/extensions/koshien/translations.json';
 import {
     COURSE_CATEGORIES,
@@ -43,6 +52,11 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
             'koshien-l4',
             'koshien-l5',
             'koshien-l6',
+            'koshien-l7',
+            'koshien-l8',
+            'koshien-l9',
+            'koshien-l10',
+            'koshien-l11',
         ]);
         expect(ja[course().name.id]).toBe('スモウルビー甲子園にちょうせん');
     });
@@ -61,15 +75,24 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
         ]);
     });
 
-    test('every challenge starts the practice game on the meadow, as player1, with the rival stopped', () => {
+    test('every challenge starts the practice game as player1, with the map and the rival of its lesson (#3327)', () => {
+        // 1〜6 はそうげん・相手 AI は停止。7〜11 は、学ぶことが結果に出るマップと相手 AI
+        const expected = {
+            'koshien-l7-nearest': ['meadow', 'stop'],
+            'koshien-l8-avoid': ['maze', 'stop'],
+            'koshien-l9-count': ['vault', 'stop'],
+            'koshien-l10-alternate': ['canal', 'item'],
+            'koshien-l11-final': ['maze', 'item'],
+        };
         allChallenges()
             .filter((c) => !c.readinessCheck)
-            .forEach((c) =>
+            .forEach((c) => {
+                const [mapId, rival] = expected[c.id] || ['meadow', 'stop'];
                 expect({ id: c.id, koshien: c.setup.koshien }).toEqual({
                     id: c.id,
-                    koshien: { mapId: 'meadow', side: 1, rival: 'stop', turnInterval: 1 },
-                }),
-            );
+                    koshien: { mapId, side: 1, rival, turnInterval: 1 },
+                });
+            });
     });
 
     test('every goal is valid and every challenge has hints and debug tips', () => {
@@ -149,6 +172,120 @@ describe('course "スモウルビー甲子園にちょうせん" (#3326)', () =>
                 done: true,
             });
         });
+    });
+
+    test('lessons 7 to 11 are done by the result in the practice game, with the blocks of the lesson (#3327)', () => {
+        const cases = {
+            'koshien-l7-nearest': {
+                done: { status: 'completed', goalTurn: 16, items: { a: 1, b: 1 } },
+                notDone: [{ status: 'completed', goalTurn: 12 }],
+                opcodes: ['koshien_locateObjects', 'koshien_calcRoute', 'operator_mathop'],
+            },
+            'koshien-l8-avoid': {
+                done: { status: 'completed', goalTurn: 24, items: { e: 1, c: 1 } },
+                notDone: [{ status: 'completed', goalTurn: 28, items: { e: 1, B: 1, c: 1 } }],
+                opcodes: ['koshien_locateObjects', 'koshien_calcRoute'],
+            },
+            'koshien-l9-count': {
+                done: { status: 'completed', goalTurn: 43, items: { b: 1, e: 1 } },
+                notDone: [
+                    { status: 'completed', goalTurn: 49, items: { b: 1, e: 1, c: 1 } },
+                    { status: 'completed', goalTurn: 41, items: { e: 1 } },
+                ],
+                opcodes: ['data_setvariableto', 'koshien_locateObjects'],
+            },
+            'koshien-l10-alternate': {
+                done: { status: 'completed', goalTurn: 27, items: { a: 1, b: 1 } },
+                notDone: [{ status: 'completed', goalTurn: 23 }],
+                opcodes: ['operator_mod', 'koshien_getMapArea', 'koshien_locateObjects'],
+            },
+            'koshien-l11-final': {
+                done: { status: 'completed', goalTurn: 26, items: { e: 1, c: 1 } },
+                notDone: [
+                    { status: 'completed', goalTurn: 28, items: { e: 1, B: 1, c: 1 } },
+                    { status: 'completed', goalTurn: 24, items: { e: 1 } },
+                ],
+                opcodes: ['koshien_locateObjects', 'koshien_calcRoute'],
+            },
+        };
+        Object.entries(cases).forEach(([id, { done, notDone, opcodes }]) => {
+            const facts = createFacts();
+            const run = startRun(facts, { trigger: { hat: 'koshien_connectGame', fields: {} }, targetId: 'stage' });
+            opcodes.forEach((opcode) => recordExecution(facts, run, opcode, {}));
+            const judge = (state) => evaluateGoal(challenge(id).goal, facts, { koshien: player(state) }).satisfied;
+            expect({ id, done: judge(done) }).toEqual({ id, done: true });
+            notDone.forEach((state) => expect({ id, state, done: judge(state) }).toEqual({ id, state, done: false }));
+            expect({
+                id,
+                done: evaluateGoal(challenge(id).goal, createFacts(), { koshien: player(done) }).satisfied,
+            }).toEqual({
+                id,
+                done: false,
+            });
+        });
+    });
+
+    test('the maps of lessons 7 to 11 show what each lesson teaches, when played the way of the answers (#3327)', () => {
+        // 答えのプログラムと同じ動きを、練習ゲーム（scratch-vm の mock-game）で動かす。マップを変えたらここで分かる
+        const near = (me, cells) =>
+            cells.reduce(
+                (best, cell) => {
+                    const p = parsePosition(cell);
+                    const d = Math.abs(p.x - me.x) + Math.abs(p.y - me.y);
+                    return d < best.d ? { d, cell } : best;
+                },
+                { d: 100, cell: null },
+            ).cell;
+        const play = (mapId, rival, { items, avoid, turns, alternate }) => {
+            const game = new MockGame({ map: findMockMap(mapId), userSide: 1 });
+            game.join(2, 'rival');
+            let info = game.join(1, 'player1').info;
+            let target = null;
+            while (info.status === 'playing' && !game.over) {
+                const turn = game.turn;
+                const goal = formatPosition(info.goal[0], info.goal[1]);
+                const me = { x: info.x, y: info.y, at: formatPosition(info.x, info.y), map: info.map };
+                const look = parsePosition(alternate && turn % 2 === 1 ? target || goal : me.at);
+                const scanned = game.scan(1, look.x, look.y);
+                if (!scanned.error) me.map = scanned.map;
+                const except = avoid ? locateObjects(me.map, '8:8', 17, 'ABCD') : [];
+                target = goal;
+                if (items && (!turns || turn < 20))
+                    target = near(me, locateObjects(me.map, me.at, 5, 'abcde')) || goal;
+                const next = parsePosition(calcRoute(me.map, me.at, target, except)[1]);
+                game.step(1, next.x, next.y);
+                playRivalTurn(game, 2, rival);
+                info = game.finishTurn(1).info;
+            }
+            const { status, goalTurn, items: taken } = game.snapshot().pawns[0];
+            return { status, goalTurn, items: taken };
+        };
+        const search = {};
+        const nearest = { items: true };
+        const count = { items: true, avoid: true, turns: true };
+        const alternate = { ...count, alternate: true };
+        // 練習ゲームの結果の条件（`koshien`）だけを見る（使ったブロックの条件は上のテストで見ている）
+        const judge = (id, state) =>
+            evaluateGoal(
+                challenge(id).goal.filter((c) => c.type === 'koshien'),
+                createFacts(),
+                { koshien: player(state) },
+            ).satisfied;
+        // 7 そうげん: レッスン 6 の作りではアイテムを取らない。近いアイテムを取ると取れる
+        expect(judge('koshien-l7-nearest', play('meadow', 'stop', search))).toBe(false);
+        expect(judge('koshien-l7-nearest', play('meadow', 'stop', nearest))).toBe(true);
+        // 8 めいろ: レッスン 6 の作りでは減点アイテムを踏む。よけると踏まない
+        expect(play('maze', 'stop', search).items.B).toBe(1);
+        expect(judge('koshien-l8-avoid', play('maze', 'stop', search))).toBe(false);
+        expect(judge('koshien-l8-avoid', play('maze', 'stop', { avoid: true }))).toBe(true);
+        // 9 くら: アイテムを取り続けると 49 ターン。ターンを数えて切りかえると 45 ターンまでに 2 つ取ってゴール
+        expect(play('vault', 'stop', nearest).goalTurn).toBe(49);
+        expect(judge('koshien-l9-count', play('vault', 'stop', nearest))).toBe(false);
+        expect(judge('koshien-l9-count', play('vault', 'stop', count))).toBe(true);
+        // 10 すいろ・アイテム優先、11 めいろ・アイテム優先
+        expect(judge('koshien-l10-alternate', play('canal', 'item', alternate))).toBe(true);
+        expect(judge('koshien-l11-final', play('maze', 'item', search))).toBe(false);
+        expect(judge('koshien-l11-final', play('maze', 'item', alternate))).toBe(true);
     });
 
     test('no hint shows the whole answer (the course shows hints and the activity diagram only, #2714)', () => {
