@@ -1019,10 +1019,13 @@ class KoshienBlocks {
             checked._koshienOriginal = original;
             primitives[opcode] = checked;
         });
-        // Blocks already run keep the function they looked up: forget it.
-        (this.runtime.targets || []).forEach((target) => {
-            if (target.blocks && typeof target.blocks.resetCache === 'function') {
-                target.blocks.resetCache();
+        // Blocks already run keep the function they looked up: forget it
+        // (the sprites' scripts and the blocks clicked in the palette).
+        const containers = (this.runtime.targets || []).map((target) => target.blocks);
+        containers.push(this.runtime.flyoutBlocks);
+        containers.forEach((blocks) => {
+            if (blocks && typeof blocks.resetCache === 'function') {
+                blocks.resetCache();
             }
         });
     }
