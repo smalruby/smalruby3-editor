@@ -44,6 +44,8 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
             'アイテムの一覧 = 範囲内の地形・アイテム(自分の座標(), 5, "ab")',
         ],
         ['@a = koshien.other_player', 'a = 相手の座標()'],
+        ['@a = koshien.other_player == nil', 'a = 相手の座標() == 不定'],
+        ['@a = koshien.enemy != nil', 'a = 妨害キャラクターの座標() != 不定'],
         ['@a = koshien.enemy', 'a = 妨害キャラクターの座標()'],
         ['koshien.turn_over', 'ターンを終了する()'],
         ['koshien.set_message("hello")', 'メッセージを出す("hello")'],
@@ -261,6 +263,18 @@ describe('Japanese → blocks → Japanese with the koshien blocks (#2733)', () 
                     経路 = ゴールまでの最短経路()
                 移動する(経路[1])
                 ターンを終了する()
+        `);
+    });
+
+    test('a position not seen yet is 不定 (nil), and stays so through the blocks (#3141)', async () => {
+        await expectSame(dedent`
+            ゲームに接続する("player1")
+            相手 = 相手の座標()
+            もし 相手 == 不定 ならば:
+                マップ情報を取得する(自分の座標())
+            もし 妨害キャラクターの座標() != 不定 ならば:
+                メッセージを出す("妨害キャラクターは " + 妨害キャラクターの座標())
+            ターンを終了する()
         `);
     });
 

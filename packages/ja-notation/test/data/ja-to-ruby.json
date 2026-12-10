@@ -547,6 +547,13 @@
             "ja": "関数 探す(a):\n    返す a\n探す(1)\nx = 集める(1)\n関数 集める(a):\n    返す a",
             "ruby": "def 探す(a)\n  return a\nend\n探す(1)\nx = 集める(1)\ndef 集める(a)\n  return a\nend",
             "jaLines": [1, 2, 2, 3, 4, 5, 6, 6]
+        },
+        {
+            "title": "不定 is nil, a value not decided yet (#3141)",
+            "table": "none",
+            "ja": "もし a == 不定 ならば:\n    a = 1\nb = a != 不定",
+            "ruby": "if a == nil\n  a = 1\nend\nb = a != nil",
+            "jaLines": [1, 2, 2, 3]
         }
     ]
 }

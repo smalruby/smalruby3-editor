@@ -1020,6 +1020,7 @@ class KoshienBlocks {
             primitives[opcode] = checked;
         });
         this._installListItemTracking(primitives);
+        this._installNilComparison(primitives);
         // Blocks already run keep the function they looked up: forget it
         // (the sprites' scripts and the blocks clicked in the palette).
         const containers = (this.runtime.targets || []).map((target) => target.blocks);
@@ -1061,6 +1062,102 @@ class KoshienBlocks {
     }
 
     /**
+     * Run "(a) = ()" made from Ruby's `a == nil` as `a == nil` (issue #3141).
+     *
+     * There is no block for nil, so the converter makes `a == nil` an empty
+     * right side with `@ruby:nil` on the "=" block (the Japanese mode writes
+     * `相手 == 不定`). A position not seen yet is null here and nil in the real
+     * game, and Scratch's "=" tells null from "": the marked block is true when
+     * the left side is null (or an item past the end of a list), as Ruby is.
+     * Without the marker, or after the right side was changed, it is the
+     * Scratch "=". Whether a block is marked is kept by its arguments object.
+     * @param {object} primitives - the runtime's block functions.
+     */
+    _installNilComparison(primitives) {
+        const current = primitives.operator_equals;
+        if (typeof current !== 'function') {
+            return;
+        }
+        const original = current._koshienOriginal || current;
+        const marks = new WeakMap();
+        const compared = (args, util) => {
+            let marked = marks.get(args);
+            if (typeof marked === 'undefined') {
+                marked = this._isNilComparison(args, util);
+                marks.set(args, marked);
+            }
+            if (marked) {
+                const nils = (this._rubyNils && this._rubyNils.get(args)) || NO_NILS;
+                return args.OPERAND1 === null || typeof args.OPERAND1 === 'undefined' || nils.has('OPERAND1');
+            }
+            return original(args, util);
+        };
+        compared._koshienOriginal = original;
+        primitives.operator_equals = compared;
+    }
+
+    /**
+     * Tell whether the "=" block running with these arguments compares with
+     * nil: `@ruby:nil` is in its comment and its right side is still the empty
+     * text the converter put there.
+     * @param {object} args - the arguments of the operator_equals block.
+     * @param {object} util - the block utility.
+     * @returns {boolean} - true when it is `a == nil`.
+     */
+    _isNilComparison(args, util) {
+        if (args.OPERAND2 !== '') {
+            return false;
+        }
+        const id = this._runningBlockId(args, util);
+        const blocks = util && util.target && util.target.blocks;
+        const block = id && blocks && blocks.getBlock(id);
+        const comment = block && block.comment && util.target.comments[block.comment];
+        if (
+            !comment ||
+            !String(comment.text)
+                .split(/,(?=@ruby:)|\n/)
+                .includes('@ruby:nil')
+        ) {
+            return false;
+        }
+        const input = block.inputs && block.inputs.OPERAND2;
+        const right = input && blocks.getBlock(input.block);
+        return !!right && right.opcode === 'text' && right.fields.TEXT.value === '';
+    }
+
+    /**
+     * Find the id of the block running with these arguments, from the
+     * thread's execute cache (the same objects execute() fills).
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     * @returns {?string} - the block id, or null when it cannot be found.
+     */
+    _runningBlockId(args, util) {
+        const op = this._cachedOpOf(args, util);
+        return op && op.id ? op.id : null;
+    }
+
+    /**
+     * Find the cached op of a block by its arguments object.
+     * @param {object} args - the arguments of the block.
+     * @param {object} util - the block utility.
+     * @returns {?object} - the op, or null when it cannot be found.
+     */
+    _cachedOpOf(args, util) {
+        const thread = util && util.thread;
+        if (!thread || !thread.blockContainer || typeof thread.peekStack !== 'function') {
+            return null;
+        }
+        const cache = thread.blockContainer._cache && thread.blockContainer._cache._executeCached;
+        const cached = cache && cache[thread.peekStack()];
+        const ops = cached && cached._ops;
+        if (!Array.isArray(ops)) {
+            return null;
+        }
+        return ops.find((o) => o._argValues === args) || null;
+    }
+
+    /**
      * Mark (or unmark) the input that "item (n) of [list]" reports to.
      * @param {object} args - the arguments of the data_itemoflist block.
      * @param {object} util - the block utility.
@@ -1093,17 +1190,7 @@ class KoshienBlocks {
      * @returns {?{parentValues: object, key: string}} - the input.
      */
     _reportedInput(args, util) {
-        const thread = util && util.thread;
-        if (!thread || !thread.blockContainer || typeof thread.peekStack !== 'function') {
-            return null;
-        }
-        const cache = thread.blockContainer._cache && thread.blockContainer._cache._executeCached;
-        const cached = cache && cache[thread.peekStack()];
-        const ops = cached && cached._ops;
-        if (!Array.isArray(ops)) {
-            return null;
-        }
-        const op = ops.find((o) => o._argValues === args);
+        const op = this._cachedOpOf(args, util);
         if (!op || !op._parentValues || !op._parentKey) {
             return null;
         }

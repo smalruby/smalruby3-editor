@@ -796,3 +796,77 @@ test('practice game: once the list is long enough, the same block is not stopped
     t.equal(vm.runtime.koshienMockState.game.turn, 2, 'the turn went on');
     t.end();
 });
+
+// --- comparing with nil (#3141) ---
+
+// <(position of TARGET) = ("")>, with `@ruby:nil` on the "=" block when `marked`
+// (the converter makes it from `koshien.other_player == nil`, `相手の座標() == 不定`).
+const equalsNil =
+    (target, { marked = true, right = '' } = {}) =>
+    (b, parent) => {
+        b.createBlock(textShadow('shE1', '', 'eq'));
+        b.createBlock(textShadow('shE2', right, 'eq'));
+        b.createBlock({
+            id: 'pos',
+            opcode: 'koshien_targetCoordinate',
+            inputs: {},
+            fields: {
+                TARGET: { name: 'TARGET', value: target },
+                COORDINATE: { name: 'COORDINATE', value: 'position' },
+            },
+            next: null,
+            parent: 'eq',
+            shadow: false,
+            topLevel: false,
+        });
+        b.createBlock({
+            id: 'eq',
+            opcode: 'operator_equals',
+            inputs: {
+                OPERAND1: { name: 'OPERAND1', block: 'pos', shadow: 'shE1' },
+                OPERAND2: { name: 'OPERAND2', block: 'shE2', shadow: 'shE2' },
+            },
+            fields: {},
+            next: null,
+            parent,
+            shadow: false,
+            topLevel: false,
+            comment: marked ? 'cEq' : undefined,
+        });
+        return 'eq';
+    };
+
+const runMessageOf = async (makeValue, { marked = true } = {}) => {
+    const vm = await makeVm();
+    const target = buildAiTarget(vm, makeValue, { opcode: 'koshien_setMessage' });
+    if (marked) {
+        target.createComment('cEq', 'eq', '@ruby:nil', 0, 0, 200, 200, false);
+    }
+    vm.runtime.greenFlag();
+    await drainThreads(vm);
+    const message = journalOf(vm).find((e) => e.kind === 'action' && /メッセージ/.test(e.text));
+    return message && message.text;
+};
+
+test('practice game: (other player) = () with @ruby:nil is true while it is not seen yet', async (t) => {
+    t.equal(await runMessageOf(equalsNil('other_player')), 'メッセージ「true」', 'nil == nil');
+    t.end();
+});
+
+test('practice game: (player) = () with @ruby:nil is false (a position is not nil)', async (t) => {
+    t.equal(await runMessageOf(equalsNil('player')), 'メッセージ「false」', '"0:0" == nil');
+    t.end();
+});
+
+test('practice game: (other player) = () without the marker is "" as in Scratch (nil == "" is false)', async (t) => {
+    t.equal(
+        await runMessageOf(equalsNil('other_player', { marked: false }), { marked: false }),
+        'メッセージ「false」',
+    );
+    t.end();
+});
+
+test('practice game: the marker is not used when the right side is not empty', async (t) => {
+    t.equal(await runMessageOf(equalsNil('player', { right: 'x' })), 'メッセージ「false」');
+    t.end();
+});
