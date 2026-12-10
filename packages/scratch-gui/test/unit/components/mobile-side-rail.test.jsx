@@ -1,6 +1,6 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { MobileSideRailComponent } from '../../../src/components/mobile-side-rail/mobile-side-rail.jsx';
@@ -173,5 +173,52 @@ describe('MobileSideRail — 日本語タブ', () => {
         const { getByTestId } = renderWithIntl({ japaneseTabAvailable: true, activeTabIndex: JAPANESE_TAB_INDEX });
         expect(getByTestId('mobile-side-rail-japanese')).toHaveAttribute('data-active', 'true');
         expect(getByTestId('mobile-side-rail-ruby')).toHaveAttribute('data-active', 'false');
+    });
+    describe('▶ で書きかえた Ruby をブロックに変えてから動かす (#3375)', () => {
+        const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+        test('変換して当てたあとに、全画面にして動かす', async () => {
+            const order = [];
+            const apply = jest.fn(() => {
+                order.push('apply');
+                return Promise.resolve();
+            });
+            const targetCodeToBlocks = jest.fn(() => Promise.resolve({ result: true, apply }));
+            const { getByTestId, props } = renderWithIntl({ targetCodeToBlocks });
+            props.onSetFullScreen.mockImplementation(() => order.push('fullScreen'));
+            props.vm.greenFlag.mockImplementation(() => order.push('greenFlag'));
+            fireEvent.click(getByTestId('mobile-side-rail-play'));
+            await flush();
+            expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
+            expect(order).toEqual(['apply', 'fullScreen', 'greenFlag']);
+            expect(props.vm.start).toHaveBeenCalledTimes(1);
+        });
+
+        test('Ruby にまちがいがあれば、全画面にせず古いブロックも動かさない', async () => {
+            const apply = jest.fn(() => Promise.resolve());
+            const targetCodeToBlocks = jest.fn(() => Promise.resolve({ result: false, apply }));
+            const { getByTestId, props } = renderWithIntl({ targetCodeToBlocks, spriteTabActive: true });
+            fireEvent.click(getByTestId('mobile-side-rail-play'));
+            await flush();
+            expect(apply).not.toHaveBeenCalled();
+            expect(props.onSetFullScreen).not.toHaveBeenCalled();
+            expect(props.vm.start).not.toHaveBeenCalled();
+            expect(props.vm.greenFlag).not.toHaveBeenCalled();
+            // まちがいを見せるルビー（日本語）タブを出すため、スプライトタブを閉じる
+            expect(props.onSpriteTabActiveChange).toHaveBeenCalledWith(false);
+        });
+
+        test('⏹ では変換しない', async () => {
+            const targetCodeToBlocks = jest.fn(() => Promise.resolve({ result: true, apply: jest.fn() }));
+            const { getByTestId, props } = renderWithIntl({
+                targetCodeToBlocks,
+                isFullScreen: true,
+                isStarted: true,
+            });
+            fireEvent.click(getByTestId('mobile-side-rail-play'));
+            await flush();
+            expect(targetCodeToBlocks).not.toHaveBeenCalled();
+            expect(props.vm.stopAll).toHaveBeenCalledTimes(1);
+        });
     });
 });
