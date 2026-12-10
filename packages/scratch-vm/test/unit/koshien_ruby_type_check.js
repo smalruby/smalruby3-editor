@@ -3,9 +3,9 @@
  * joining text and a number, and adding text to a number.
  *
  * The types are the ones the Ruby the "try the AI" / "save the AI" buttons
- * make (ruby-generator): a text field of "join" is a String, a number field of
- * "+ - * /" is a number even when it holds text that looks like a number. The
- * check must never stop what the real game runs fine.
+ * make (ruby-generator): text is a String, a number field of "+ - * /" is a
+ * number even when it holds text that looks like a number. The check must never
+ * stop what the real game runs fine.
  */
 const test = require('tap').test;
 const VirtualMachine = require('../../src/virtual-machine');
@@ -21,10 +21,17 @@ test('rubyKindOf: a number is a Ruby number', (t) => {
     t.end();
 });
 
-test('rubyKindOf: any text in a text slot (join) is a Ruby String', (t) => {
+test('rubyKindOf: text in a text slot (join) is a Ruby String', (t) => {
     t.equal(rubyKindOf('x:', 'text'), 'string');
-    // The text field of "join" is always quoted, even when it looks like a number.
-    t.equal(rubyKindOf('3', 'text'), 'string');
+    t.equal(rubyKindOf('3:4', 'text'), 'string');
+    t.end();
+});
+
+test('rubyKindOf: text that looks like a number in a text slot is unknown', (t) => {
+    // Typed in the field it is quoted ("3"), but a variable set to 3 is written
+    // `@x = 3` (nosToCode): the value alone cannot tell them apart.
+    t.equal(rubyKindOf('3', 'text'), 'unknown');
+    t.equal(rubyKindOf(' -2.5 ', 'text'), 'unknown');
     t.end();
 });
 
@@ -76,6 +83,8 @@ test('checkJoin: what Ruby runs is not stopped', (t) => {
     t.equal(checkJoin({ STRING1: 3, STRING2: '' }), null, 'x.to_s');
     t.equal(checkJoin({ STRING1: '', STRING2: 3 }), null, 'blank text');
     t.equal(checkJoin({ STRING1: 'x:', STRING2: null }), null, 'nil is left to its own check');
+    // A variable set to 3 is 3 in Ruby: `@x + koshien.player_x` is an addition.
+    t.equal(checkJoin({ STRING1: '3', STRING2: 5 }), null, 'a variable holding "3"');
     t.end();
 });
 
@@ -154,7 +163,7 @@ const numberShadow = (id, value, parent) => ({
 
 // [connect-game "player1"] -> [say (VALUE)] -> [turn over]
 // where VALUE is the reporter `makeValue` builds into the blocks.
-const buildAiTarget = (vm, makeValue, { withHat = true } = {}) => {
+const buildAiTarget = (vm, makeValue, { withHat = true, opcode = 'looks_say' } = {}) => {
     const b = new Blocks(vm.runtime);
     if (withHat) {
         b.createBlock(textShadow('shName', 'player1', 'hat'));
@@ -175,7 +184,7 @@ const buildAiTarget = (vm, makeValue, { withHat = true } = {}) => {
     b.createBlock(textShadow('shSay', '', 'say'));
     b.createBlock({
         id: 'say',
-        opcode: 'looks_say',
+        opcode,
         inputs: { MESSAGE: { name: 'MESSAGE', block: valueId, shadow: 'shSay' } },
         fields: {},
         next: 'turn',
@@ -289,6 +298,34 @@ test('practice game: join (text) (player x) stops the AI and keeps the error in 
         'the blocks after the error did not run',
     );
     t.equal(vm.runtime.koshienMockState.game.turn, 1, 'the turn did not advance');
+    t.end();
+});
+
+test('practice game: the command holding the error does not run either', async (t) => {
+    // message (join ("x:") (player x)): the real game stops before the message is sent.
+    const vm = await makeVm();
+    buildAiTarget(vm, joinTextAndPlayerX, { opcode: 'koshien_setMessage' });
+
+    vm.runtime.greenFlag();
+    t.equal(await drainThreads(vm), 0, 'every thread stopped');
+
+    const journal = journalOf(vm);
+    t.ok(
+        journal.some((e) => e.kind === 'error' && /つなぐ/.test(e.text)),
+        'stopped at the join',
+    );
+    t.notOk(
+        journal.some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        'the message was not sent',
+    );
+    t.match(journal[journal.length - 1].text, /エラーでAIを止めました/, 'nothing after the stop');
+
+    // A block clicked after the stop is not sent either, until the next game.
+    vm.runtime._primitives.koshien_setMessage({ MESSAGE: 'hello' });
+    t.notOk(
+        journalOf(vm).some((e) => e.kind === 'action' && /メッセージ/.test(e.text)),
+        'still nothing sent',
+    );
     t.end();
 });
 

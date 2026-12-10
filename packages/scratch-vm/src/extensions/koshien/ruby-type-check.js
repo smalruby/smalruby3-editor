@@ -8,10 +8,13 @@
  * checks tell, from the values Scratch has, what Ruby would do.
  *
  * The type of a value is the one the generated Ruby gives it:
- * - a text field of "join" is always quoted, so it is a String;
+ * - text that does not look like a number is a String;
  * - a number field of "+ - * /" is written as a number (math_number), and a
  *   variable set to text that looks like a number is written as a number
- *   (nosToCode), so text that looks like a number in a number slot is a number.
+ *   (nosToCode), so text that looks like a number in a number slot is a number;
+ * - in a text slot of "join", text that looks like a number is a String when
+ *   it is typed in the field (quoted) but a number when it comes from such a
+ *   variable. The value alone cannot tell them apart, so it is "unknown".
  * When a value can be either in Ruby, it is "unknown" and never stopped: the
  * practice game must not stop what the real game runs fine.
  */
@@ -48,14 +51,16 @@ const rubyKindOf = (value, slot) => {
         // checks of their own.
         return RubyKind.UNKNOWN;
     }
+    const looksLikeNumber = value.trim() !== '' && !isNaN(Number(value));
     if (slot === 'text') {
-        return RubyKind.STRING;
+        // "3" typed in the field is "3", but a variable set to 3 is 3 in Ruby.
+        return looksLikeNumber ? RubyKind.UNKNOWN : RubyKind.STRING;
     }
     if (NUMBER_FIELD_ZERO.test(value)) {
         // A blank number field is written 0, a blank variable "": either.
         return RubyKind.UNKNOWN;
     }
-    return isNaN(Number(value)) ? RubyKind.STRING : RubyKind.NUMBER;
+    return looksLikeNumber ? RubyKind.NUMBER : RubyKind.STRING;
 };
 
 /**

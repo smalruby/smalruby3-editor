@@ -393,6 +393,11 @@ class MockClient extends KoshienClient {
      * @returns {boolean} - true when connected.
      */
     _requireSession(label) {
+        if (this._halted) {
+            // The AI was stopped by an error: like the real game, the block
+            // that held the error (and any block clicked later) sends nothing.
+            return false;
+        }
         if (this._session) {
             return true;
         }
