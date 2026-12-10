@@ -8832,6 +8832,14 @@ export const COURSES = [
             koshienRubyLesson10,
             koshienRubyLesson11,
         ],
+        // ブロックのコースと同じ教材（ワークシートに Ruby の命令の一覧もある）
+        materials: [
+            {
+                id: 'worksheet-hs-koshien',
+                kind: MATERIAL_KINDS.WORKSHEET,
+                url: `${ASSIGNMENTS_URL}#hs-pg-koshien-ni-chousen`,
+            },
+        ],
         // じゅんびチェックで聞く土台（ブロックのコース）: 決まった道を歩こう（1）・座標をつないで作ろう（3）・
         // リストで道をたどろう（5）・しらべてゴールへ（6）
         baseChallenges: ['koshien-l1-walk', 'koshien-l3-join', 'koshien-l5-route', 'koshien-l6-search'],

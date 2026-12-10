@@ -59,6 +59,12 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(ja[course().name.id]).toBe('スモウルビー甲子園にちょうせん（Ruby）');
     });
 
+    test('has the same related materials as the blocks course (the worksheet)', () => {
+        const materialsOf = (c) => c.materials.map((m) => [m.id, m.kind, m.url]);
+        expect(materialsOf(course())).toEqual(materialsOf(blocksCourse()));
+        expect(materialsOf(course())).toHaveLength(1);
+    });
+
     test('the readiness check asks about the blocks course', () => {
         const check = courseReadinessCheck(course());
         expect(check.id).toBe('koshien-ruby-l0-readiness');
@@ -160,6 +166,8 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(text('koshien-ruby-l3-split.step3')).toContain('to_i');
         expect(text('koshien-ruby-l3-join.debug1')).toContain('"#{x}:#{y}"');
         expect(text('koshien-ruby-l3-split.debug1')).toContain('split(":")');
+        // ルビータブの練習ゲームは "8" == 8 を同じとみなす（Scratch のくらべ方）ので、to_i が要るのは本物の甲子園の Ruby
+        expect(text('koshien-ruby-l3-split.debug2')).toContain('本物の甲子園');
         const l5 = text('koshien-ruby-l5-route.step3');
         ['[0]', 'length', 'delete_at', 'push'].forEach((word) => expect(l5).toContain(word));
         expect(text('koshien-ruby-l7-nearest.step4')).toContain('each do |item|');

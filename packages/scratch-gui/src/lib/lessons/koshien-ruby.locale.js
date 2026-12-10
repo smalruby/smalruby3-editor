@@ -125,7 +125,7 @@ export const ja = {
     [`${C}koshien-ruby-l3-split.debug1`]:
         '本物の Ruby では "8:9".split(":") で分けられるけど、ルビータブではブロックにできずエラーになるよ。[0] と to_i を使おう。',
     [`${C}koshien-ruby-l3-split.debug2`]:
-        'ゴールを通りすぎて止まらないときは、くらべる両方が数かを確かめよう。to_i を忘れると、ずっと同じにならないよ。',
+        'くらべる両方が数かを確かめよう。ルビータブの練習ゲームでは to_i が無くても進むことがあるけど、本物の甲子園（「AIを試す」「AIを保存」）の Ruby では "8" と 8 が同じにならず、ゴールを通りすぎて止まらないよ。',
     [`${C}koshien-ruby-l3-position.name`]: '座標の命令を使おう',
     [`${C}koshien-ruby-l3-position.task`]:
         'koshien.position(x, y) で座標を作り、koshien.position_of_x(座標) で x を取り出そう。2 けたの座標でも、文字を数えずに使えるよ。これでゴールしよう',
@@ -413,7 +413,7 @@ export const jaHira = {
     [`${C}koshien-ruby-l3-split.debug1`]:
         'ほんものの Ruby では "8:9".split(":") で わけられるけど、ルビータブでは ブロックに できず エラーに なるよ。[0] と to_i を つかおう。',
     [`${C}koshien-ruby-l3-split.debug2`]:
-        'ゴールを とおりすぎて とまらない ときは、くらべる りょうほうが かずかを たしかめよう。to_i を わすれると、ずっと おなじに ならないよ。',
+        'くらべる りょうほうが かずかを たしかめよう。ルビータブの れんしゅうゲームでは to_i が なくても すすむ ことが あるけど、ほんものの こうしえん（「AIをためす」「AIをほぞん」）の Ruby では "8" と 8 が おなじに ならず、ゴールを とおりすぎて とまらないよ。',
     [`${C}koshien-ruby-l3-position.name`]: 'ざひょうの めいれいを つかおう',
     [`${C}koshien-ruby-l3-position.task`]:
         'koshien.position(x, y) で ざひょうを つくり、koshien.position_of_x(ざひょう) で x を とりだそう。2 けたの ざひょうでも、もじを かぞえずに つかえるよ。これで ゴールしよう',
@@ -695,7 +695,7 @@ export const en = {
     [`${C}koshien-ruby-l3-split.debug1`]:
         'Real Ruby can split with "8:9".split(":"), but the Ruby tab cannot make it blocks and shows an error. Use [0] and to_i.',
     [`${C}koshien-ruby-l3-split.debug2`]:
-        'If you pass the goal and do not stop, check that both sides are numbers. Without to_i they are never the same.',
+        'Check that both sides are numbers. The practice game in the Ruby tab may go on without to_i, but in the Ruby of the real Koshien ("Try AI" and "Save AI") "8" and 8 are never the same, and you pass the goal and do not stop.',
     [`${C}koshien-ruby-l3-position.name`]: 'Use the position commands',
     [`${C}koshien-ruby-l3-position.task`]:
         'Make a position with koshien.position(x, y) and take x out with koshien.position_of_x(position). They work with 2-digit positions too, without counting letters. Reach the goal with them',
