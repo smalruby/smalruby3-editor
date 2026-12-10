@@ -225,11 +225,11 @@ const RUBY_COMMANDS = [
     command('list-push', 'lists', 'statement', '$list.push("りんご")', 'リストに追加する', 'りすと ついか', [
         'data_addtolist',
     ]),
-    command('list-item', 'lists', 'value', '$list[0]', 'リストの 1 番目', 'りすと ばんめ なんばんめ', [
-        'data_itemoflist',
-    ]),
     command('list-clear', 'lists', 'statement', '$list.clear', 'リストのすべてを削除する', 'りすと さくじょ', [
         'data_deletealloflist',
+    ]),
+    command('list-item', 'lists', 'value', '$list[0]', 'リストの 1 番目', 'りすと ばんめ なんばんめ', [
+        'data_itemoflist',
     ]),
     command(
         'list-include',
