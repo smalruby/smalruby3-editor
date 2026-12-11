@@ -5,6 +5,7 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
@@ -158,6 +159,8 @@ describe('standard assignments (assignments/)', () => {
             const entries = fs.readdirSync(path.join(ROOT, u.name));
             const allowed = [
                 'unit.json',
+                // 生徒向けの単元の入口（最新だけに置く。版のフォルダには置かない）
+                'index.html',
                 ...new Set(u.files.map((f) => f.file.split('/')[0])),
                 // 先生向けの単元のページ（teacher/index.html）
                 'teacher',
@@ -188,10 +191,12 @@ describe('standard assignments (assignments/)', () => {
             expect(u.version).toBe(newest);
             const latestDir = path.join(ROOT, u.name);
             const fixedDir = path.join(latestDir, `v${newest}`);
-            // 先生向けのページは目録から作るもので、版の中身ではない
-            const latestFiles = listFiles(latestDir, (name) => VERSION_DIR_RE.test(name)).filter(
-                (f) => f !== TEACHER_PAGE,
-            );
+            // 先生向けのページは目録から作るもので、版の中身ではない。
+            // 単元の入口（index.html）は最新だけに置くページなので、版と比べない
+            const latestFiles = listFiles(
+                latestDir,
+                (name) => VERSION_DIR_RE.test(name) || name === 'index.html',
+            ).filter((f) => f !== TEACHER_PAGE);
             expect(latestFiles).toEqual(listFiles(fixedDir));
             expect(exists(u.name, `v${newest}`, TEACHER_PAGE)).toBe(false);
             latestFiles.forEach((f) => {
@@ -439,6 +444,107 @@ describe('standard assignments (assignments/)', () => {
             expect(m.url).toMatch(new RegExp(`^${ASSIGNMENTS_URL}[a-z0-9-]+/$`));
             const unitName = m.url.slice(ASSIGNMENTS_URL.length, -1);
             expect(units.map((u) => u.name)).toContain(unitName);
+        });
+    });
+
+    describe('the student entrance of each unit (<unit>/index.html)', () => {
+        const page = (name) => fs.readFileSync(path.join(ROOT, name, 'index.html'), 'utf8');
+        // ページの中の a の href を、単元のフォルダから見たパスで並べる
+        const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
+        const hrefs = (html) => [...parse(html).querySelectorAll('a[href]')].map((a) => a.getAttribute('href'));
+        // テストの jsdom の document にページを入れ、URL の # を付けてページのスクリプトを動かす
+        const open = (name, hash = '') => {
+            const doc = parse(page(name));
+            window.history.replaceState(null, '', `/assignments/${name}/${hash}`);
+            document.head.innerHTML = '';
+            document.body.innerHTML = doc.body.innerHTML;
+            doc.querySelectorAll('script').forEach((script) => {
+                // eslint-disable-next-line no-new-func
+                new Function(script.textContent)();
+            });
+            return window;
+        };
+
+        test('is made from the catalog (run node assignments/src/unit-page.mjs assignments)', () => {
+            index.units.forEach((u) => {
+                expect({ unit: u.name, same: page(u.name) === renderUnitPage(u) }).toEqual({
+                    unit: u.name,
+                    same: true,
+                });
+            });
+        });
+
+        test('links every student file of the unit and nothing for teachers or other units', () => {
+            index.units.forEach((u) => {
+                const links = hrefs(page(u.name));
+                const studentFiles = u.times.flatMap((t) =>
+                    t.files.filter((f) => f.audience === 'student').map((f) => `${t.name}/${f.file}`),
+                );
+                studentFiles.forEach((f) =>
+                    expect({ unit: u.name, links }).toEqual({ unit: u.name, links: expect.arrayContaining([f]) }),
+                );
+                links
+                    .filter((href) => href !== '../../')
+                    .forEach((href) => {
+                        // 生徒用の資料だけ（先生用・ほかの単元・先生向けの入口へは行かない）
+                        expect({ unit: u.name, href, ok: studentFiles.includes(href) }).toEqual({
+                            unit: u.name,
+                            href,
+                            ok: true,
+                        });
+                    });
+                expect(page(u.name)).not.toContain('teacher/');
+            });
+        });
+
+        test('shows every time as a row that opens its student file', () => {
+            const w = open('chat');
+            const rows = [...w.document.querySelectorAll('[data-time]')];
+            expect(rows.map((r) => r.getAttribute('data-time'))).toEqual(units.find((u) => u.name === 'chat').times);
+            expect(rows.map((r) => r.querySelector('.number').textContent)).toEqual(
+                [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `第 ${n} 時`),
+            );
+            expect(rows[2].querySelector('a').getAttribute('href')).toBe('message/student/worksheet.pdf');
+            expect(rows.every((r) => !r.hidden)).toBe(true);
+            expect(w.document.getElementById('today').hidden).toBe(true);
+        });
+
+        test('counts the hours of an assignment of 2 hours or more', () => {
+            const w = open('sensor-control');
+            const last = [...w.document.querySelectorAll('[data-time]')].pop();
+            expect(last.querySelector('.number').textContent).toBe('第 6〜10 時');
+        });
+
+        test('#<time> shows the time as today with the button to open its worksheet', () => {
+            const w = open('chat', '#message');
+            const today = w.document.getElementById('today');
+            expect(today.hidden).toBe(false);
+            expect(today.querySelector('.today-title').textContent).toBe('第 3 時 メッセージで 2 人がやりとりする');
+            const button = today.querySelector('a.primary');
+            expect(button.getAttribute('href')).toBe('message/student/worksheet.pdf');
+            expect(button.textContent).toBe('ワークシートを開く');
+            // 今日の時間は「ほかの時間」の列から外す
+            const rows = [...w.document.querySelectorAll('[data-time]')];
+            expect(rows.filter((r) => !r.hidden).map((r) => r.getAttribute('data-time'))).not.toContain('message');
+            expect(rows.filter((r) => !r.hidden)).toHaveLength(7);
+            expect(w.document.getElementById('others-label').hidden).toBe(false);
+            // 右に 1 ページ目の見本
+            expect(w.document.getElementById('preview').hidden).toBe(false);
+            expect(w.document.querySelector('#preview object').getAttribute('data')).toBe(
+                'message/student/worksheet.pdf#page=1&view=FitH',
+            );
+        });
+
+        test('an unknown #<time> shows the list only', () => {
+            const w = open('chat', '#%3Cimg%20src%3Dx%3E');
+            expect(w.document.getElementById('today').hidden).toBe(true);
+            expect([...w.document.querySelectorAll('[data-time]')].every((r) => !r.hidden)).toBe(true);
+            expect(w.document.querySelector('img')).toBeNull();
+        });
+
+        test('the map of the first step opens with its own label', () => {
+            const w = open('kyou-kara-programmer', '#first-step');
+            expect(w.document.querySelector('#today a.primary').textContent).toBe('スモウルビーの地図を開く');
         });
     });
 

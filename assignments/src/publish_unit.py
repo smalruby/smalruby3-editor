@@ -17,6 +17,7 @@
 - v<版>/ が既にあれば上書きしない。--replace-unreleased のときだけ、まだ develop に無い版を置き直す。
 - 最新（<単元>/ の v<版>/ 以外）は、置いた版と同じ中身に置きかえる。
 - 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
+- 生徒向けの単元の入口（<単元>/index.html。最新だけに置く）を、目録から作り直す（unit-page.mjs）。
 - 最後に、先生向けのページ（入口・学校の種類・<単元>/teacher/）を目録から作り直す（pages/build.mjs）。
 """
 import json, os, re, shutil, subprocess
@@ -179,6 +180,12 @@ def replace_latest(unit_dir, fixed):
     shutil.copytree(fixed, unit_dir, dirs_exist_ok=True)
 
 
+def write_unit_pages(dest_root):
+    """目録から、生徒向けの単元の入口（<単元>/index.html）を作り直す。"""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'unit-page.mjs')
+    subprocess.run(['node', script, dest_root], check=True)
+
+
 def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
     if not VERSION_RE.match(version):
         raise SystemExit(f'version must be x.y.z: {version}')
@@ -196,6 +203,7 @@ def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
         build(fixed, unit, version, out_dir)
     replace_latest(unit_dir, fixed)
     update_index(dest_root, unit, version)
+    write_unit_pages(dest_root)
     build_pages()
     print('done')
 
