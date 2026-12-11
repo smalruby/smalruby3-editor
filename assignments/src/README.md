@@ -44,6 +44,15 @@ node assignments/src/check-public.mjs
 - PDF は `node assignments/src/es-lesson-plan/render.mjs`（ファイル名を渡すとそれだけ）で `es-lesson-plan/out/` にできます。
   公開（`assignments/<単元>/` に置く）は、コースができてレッスンの ID が決まってから、そのコースの Issue で行います。それまでは目録の `upcoming`（準備中）に載せます。
 
+## 生徒向けの単元の入口
+
+`assignments/<単元>/index.html`（`/assignments/<単元>/`）は、[`unit-page.mjs`](unit-page.mjs) が目録（`assignments/index.json`）から作ります。
+手で直さず、スクリプトを直して作り直します（単元の公開スクリプトは自分で作り直します）。
+
+```bash
+node assignments/src/unit-page.mjs assignments
+```
+
 ## 直し方
 
 1. 原本の HTML を直す。画像は各単元の `images/`、ルビーのコードは `ruby/`。
