@@ -291,6 +291,39 @@ export const standardMarkNumbers = (classrooms, index) => {
 };
 
 /**
+ * このクラスで、標準課題のどの時間から課題を作ったか（#3432）。`standardSource.id` を目録で引き
+ * （`moved` もたどる）、目録の時間の id ごとに数える。目録に無い id は数えない。
+ * 数えるのは渡した課題（授業の一覧に見えている課題。アーカイブしたものは渡さない）。
+ * @param {?Array<object>} classrooms - 課題（`standardSource`）
+ * @param {?object} index - index.json
+ * @returns {{[timeId: string]: number}} 時間の id → 作った数
+ */
+export const standardCreatedCounts = (classrooms, index) => {
+    const counts = {};
+    for (const classroom of classrooms || []) {
+        const source = classroom && classroom.standardSource;
+        const found = source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
+        if (!found) continue;
+        counts[found.time.id] = (counts[found.time.id] || 0) + 1;
+    }
+    return counts;
+};
+
+/**
+ * 単元の見出しのチェックで選ぶ時間（#3432）。作成済みの時間は外す。単元の時間が全部作成済みなら、
+ * 全部を選ぶ（押しても何も起きない、を避ける）。外した時間は、先生がチェックを入れればもう 1 つ作れる。
+ * @param {?object} unit - index.json の単元
+ * @param {?object} counts - standardCreatedCounts の結果
+ * @returns {{pick: Array<string>, skipped: Array<string>}} 選ぶ時間の id と、外した時間の id
+ */
+export const standardUnitPick = (unit, counts) => {
+    const ids = standardTimesOf(unit).map((t) => t.id);
+    const fresh = ids.filter((id) => !(counts && counts[id]));
+    if (fresh.length === 0) return { pick: ids, skipped: [] };
+    return { pick: fresh, skipped: ids.filter((id) => !fresh.includes(id)) };
+};
+
+/**
  * トピックの見出しに「📘 標準課題から」を付けるか: 名前のあるトピックで、課題が全部標準課題から作ったもの。
  * @param {{topic: ?string, classrooms: Array<object>}} section - buildAssignmentSections の 1 つ
  * @returns {boolean} 付ける

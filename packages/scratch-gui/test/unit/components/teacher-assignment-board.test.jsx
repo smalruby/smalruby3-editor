@@ -1260,6 +1260,29 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
     });
 
+    test('a created hour is marked and left out of the unit, and the alert says so (#3432)', async () => {
+        const onCreateFromStandard = jest.fn(() => Promise.resolve(1));
+        renderBoard({
+            onCreateFromStandard,
+            classrooms: [classroom({ standardSource: { id: 'chat-intro', version: '0.1.1' } })],
+        });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-created-chat-intro')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-created-chat-input-output')).not.toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+        expect(byTestId('classroom-standard-create')).toHaveTextContent('Create 1');
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-standard-create'));
+        });
+        await waitFor(() => expect(onCreateFromStandard).toHaveBeenCalled());
+        expect(onCreateFromStandard.mock.calls[0][1].map((c) => c.standardSource.id)).toEqual(['chat-input-output']);
+        await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-success')).toHaveTextContent(
+            'Created 1 assignment. 1 already created was not created again.',
+        );
+    });
+
     test('the kept version is only the version: no id, no folder, no link (#3413, #3433)', async () => {
         renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
         openCreateMenu();

@@ -1152,7 +1152,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / さんか {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。じゅぎょうびは きょうに してあります（かだいの ぎょうの ⋮ で なおせます）。さんかコードは、それぞれの かだいの がめんに でます。',
+        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。{skipped, plural, =0 {} other {つくってある # こは つくっていません。}}じゅぎょうびは きょうに してあります（かだいの ぎょうの ⋮ で なおせます）。さんかコードは、それぞれの かだいの がめんに でます。',
     'gui.classroom.board.standardMark': '📘 だい {number} じ',
     'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
     'gui.classroom.standard.audienceStudent': 'せいとにも みせる',
@@ -1190,9 +1190,14 @@ export default {
     'gui.classroom.standard.schoolLabel': 'がっこうの しゅるい',
     'gui.classroom.standard.seriesVersion': 'はん {version}',
     'gui.classroom.standard.starterLabel': 'スターター',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ つくってある} other {✓ つくってある #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ この クラスで つくってあります。} other {✓ この クラスで つくってあります（# こ）。}}［つくる］と、もう 1 つ できます。',
     'gui.classroom.standard.summaryChecked':
-        '{count} こ えらんでいます。2 こ いじょうは たんげんの なまえの トピックに いれます。',
+        '{count} こ えらんでいます{skipped, plural, =0 {} other {（つくってある # こは はずしました）}}。2 こ いじょうは たんげんの なまえの トピックに いれます。',
     'gui.classroom.standard.summaryOne': 'みている 1 つを つくります。',
+    'gui.classroom.standard.summaryOneCreated':
+        'みている 1 つを つくります（つくってあるので、もう 1 つ できます）。',
     'gui.classroom.standard.title': 'ひょうじゅんかだいから つくる',
     'gui.classroom.board.rowLessonCleared': 'かだいクリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（じどう）',

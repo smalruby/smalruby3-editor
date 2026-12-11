@@ -5,6 +5,8 @@
  * 右に選んでいる課題の中身（めあて・時間・レッスン・提出する作品の名前の例・スターター・資料・残す版）。
  * 下に［キャンセル］と主ボタン［作成］／［N 件を作成］を 1 つ（R2）。
  * 同意したモックアップ: https://claude.ai/artifact/NUw2ZVRVz7QVQkLowwedRm （版 2）。
+ * このクラスで作成済みの時間には「✓ 作成済み」の札を付け、単元の見出しのチェックでは作成済みの時間を外す（#3432）。
+ * 同意したモックアップ: https://claude.ai/artifact/4H4tgZ53SB5L6aP6mFeB2g （印は緑の札・単元の見出しに数を出さない）。
  */
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,8 +18,10 @@ import {
     filterUnitsBySchool,
     initialStandardSchool,
     standardAssignmentsBaseUrl,
+    standardCreatedCounts,
     standardFilesFor,
     standardTimesOf,
+    standardUnitPick,
 } from '../../lib/classroom-standard-assignments.js';
 import {
     standardLessonsText,
@@ -36,6 +40,29 @@ export { standardMessages, standardTextMessages };
 
 const SCHOOL_MESSAGES = { es: standardMessages.schoolEs, jhs: standardMessages.schoolJhs };
 
+/**
+ * 作成済みの時間の札（#3432）。済んだ知らせの緑（$color-success*）。2 つ以上なら数も出す。
+ * @param {object} props - component props
+ * @param {number} props.count - このクラスで作った数
+ * @param {string} props.itemId - 時間の id
+ * @returns {React.ReactElement} 札
+ */
+const CreatedTag = ({ count, itemId }) => (
+    <span className={styles.standardCreated} data-testid={`classroom-standard-created-${itemId}`}>
+        <FormattedMessage
+            defaultMessage="{count, plural, =1 {✓ Created} other {✓ Created #}}"
+            description="Tag on a standard assignment hour already created in this class (#3432)"
+            id="gui.classroom.standard.created"
+            values={{ count }}
+        />
+    </span>
+);
+
+CreatedTag.propTypes = {
+    count: PropTypes.number.isRequired,
+    itemId: PropTypes.string.isRequired,
+};
+
 const defaultBaseUrl = () =>
     standardAssignmentsBaseUrl(typeof document === 'undefined' ? 'http://localhost/' : document.baseURI);
 
@@ -44,12 +71,13 @@ const defaultBaseUrl = () =>
  * @param {object} props - component props
  * @param {?object} props.assignment - assignment.json（読んでいる間は null）
  * @param {string} props.baseUrl - standardAssignmentsBaseUrl
+ * @param {number} props.createdCount - このクラスで作った数（#3432）
  * @param {boolean} props.failed - 読めなかった
  * @param {object} props.item - index.json の時間
  * @param {object} props.series - index.json の単元
  * @returns {React.ReactElement} 中身
  */
-const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
+const StandardDetail = ({ assignment, baseUrl, createdCount, failed, item, series }) => {
     const intl = useIntl();
     let body;
     if (failed) {
@@ -180,6 +208,19 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
                 />
             </span>
             <h4 className={styles.standardDetailTitle}>{item.title}</h4>
+            {createdCount > 0 ? (
+                <p className={styles.standardCreatedInfo} data-testid="classroom-standard-detail-created">
+                    <FormattedMessage
+                        defaultMessage={
+                            '{count, plural, =1 {✓ Already created in this class.} ' +
+                            'other {✓ Already created in this class (#).}} Creating it again makes another one.'
+                        }
+                        description="Detail of a standard assignment hour already created in this class (#3432)"
+                        id="gui.classroom.standard.detailCreated"
+                        values={{ count: createdCount }}
+                    />
+                </p>
+            ) : null}
             {body}
         </section>
     );
@@ -188,6 +229,7 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
 StandardDetail.propTypes = {
     assignment: PropTypes.object,
     baseUrl: PropTypes.string.isRequired,
+    createdCount: PropTypes.number,
     failed: PropTypes.bool,
     item: PropTypes.object.isRequired,
     series: PropTypes.object.isRequired,
@@ -229,7 +271,7 @@ SeriesCheckbox.propTypes = {
     seriesId: PropTypes.string.isRequired,
 };
 
-const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onCreate }) => {
+const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
     const intl = useIntl();
     const base = useMemo(() => baseUrl || defaultBaseUrl(), [baseUrl]);
     const doFetch = fetchFn || ((url) => fetch(url));
@@ -238,6 +280,8 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
     const [school, setSchool] = useState('all');
     const [currentId, setCurrentId] = useState(null);
     const [checked, setChecked] = useState([]);
+    // 単元の見出しのチェックで外した作成済みの時間（#3432。件数の文と作ったあとの知らせに出す）。
+    const [skipped, setSkipped] = useState([]);
     const [details, setDetails] = useState({});
     const [preparing, setPreparing] = useState(false);
     const [prepareFailed, setPrepareFailed] = useState(false);
@@ -262,6 +306,7 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
     }, [base]);
 
     const seriesList = filterUnitsBySchool(index, school);
+    const createdCounts = useMemo(() => standardCreatedCounts(classrooms, index), [classrooms, index]);
     const findItem = (id) => {
         for (const series of filterUnitsBySchool(index, 'all')) {
             const item = standardTimesOf(series).find((t) => t.id === id);
@@ -291,6 +336,7 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                 filterUnitsBySchool(index, next).flatMap((u) => standardTimesOf(u).map((t) => t.id)),
             );
             setChecked((prev) => prev.filter((id) => visible.has(id)));
+            setSkipped((prev) => prev.filter((id) => visible.has(id)));
             setCurrentId((prev) => {
                 if (prev && visible.has(prev)) return prev;
                 const first = filterUnitsBySchool(index, next).find((u) => standardTimesOf(u).length > 0);
@@ -318,16 +364,21 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
             if (!series) return;
             const ids = standardTimesOf(series).map((t) => t.id);
             const on = e.target.checked;
-            setChecked((prev) =>
-                on ? [...prev.filter((x) => !ids.includes(x)), ...ids] : prev.filter((x) => !ids.includes(x)),
-            );
+            // 作成済みの時間は外して選ぶ（#3432）。外さないと、名前に「(2)」が付いた同じ時間の課題が増える。
+            const { pick, skipped: left } = standardUnitPick(series, createdCounts);
+            const rest = (prev) => prev.filter((x) => !ids.includes(x));
+            setChecked((prev) => (on ? [...rest(prev), ...pick] : rest(prev)));
+            setSkipped((prev) => (on ? [...rest(prev), ...left] : rest(prev)));
         },
-        [index],
+        [index, createdCounts],
     );
     // チェックの欄を押しても、その行を右の枠に出す（行の押下に伝えない）。
     const stopPropagation = useCallback((e) => e.stopPropagation(), []);
 
     const targetIds = checked.length > 0 ? checked : current ? [current.item.id] : [];
+    // 外したあと、先生がチェックを入れ直したものは数えない。
+    const skippedCount = skipped.filter((id) => !checked.includes(id)).length;
+    const currentCreated = current ? createdCounts[current.item.id] || 0 : 0;
     const handleSubmit = useCallback(
         async (e) => {
             e.preventDefault();
@@ -350,9 +401,9 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                 return;
             }
             setPreparing(false);
-            onCreate(creations);
+            onCreate(creations, { skipped: checked.length > 0 ? skippedCount : 0 });
         },
-        [index, targetIds, preparing, isLoading, base, intl, onCreate],
+        [index, targetIds, checked, skippedCount, preparing, isLoading, base, intl, onCreate],
     );
 
     const busy = isLoading || preparing;
@@ -370,10 +421,20 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                 <span className={styles.standardMuted} data-testid="classroom-standard-summary">
                     {count > 0 ? (
                         <FormattedMessage
-                            defaultMessage="{count} chosen. Several go into the topic named after their unit."
-                            description="Footer of the standard assignments: how many are checked (bulk create)"
+                            defaultMessage={
+                                '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} ' +
+                                'other { (# already created were left out)}}. ' +
+                                'Several go into the topic named after their unit.'
+                            }
+                            description="Footer of the standard assignments: how many are checked, and how many already created hours the unit check left out (#3432)"
                             id="gui.classroom.standard.summaryChecked"
-                            values={{ count }}
+                            values={{ count, skipped: skippedCount }}
+                        />
+                    ) : currentCreated > 0 ? (
+                        <FormattedMessage
+                            defaultMessage="Creates the one you are looking at (already created; this makes another one)."
+                            description="Footer of the standard assignments: nothing checked, the shown one is already created in this class (#3432)"
+                            id="gui.classroom.standard.summaryOneCreated"
                         />
                     ) : (
                         <FormattedMessage
@@ -481,7 +542,9 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                         ) : null}
                         {seriesList.map((series) => {
                             const ids = standardTimesOf(series).map((t) => t.id);
-                            const all = ids.length > 0 && ids.every((id) => checked.includes(id));
+                            // 見出しのチェックで選ぶもの（作成済みを外したもの）が全部選ばれていれば ✓（#3432）。
+                            const { pick } = standardUnitPick(series, createdCounts);
+                            const all = pick.length > 0 && pick.every((id) => checked.includes(id));
                             const some = ids.some((id) => checked.includes(id));
                             return (
                                 <div
@@ -538,6 +601,9 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                                             />
                                             <span className={styles.standardItemNumber}>{`${item.number}.`}</span>
                                             <span className={styles.standardItemTitle}>{item.title}</span>
+                                            {createdCounts[item.id] ? (
+                                                <CreatedTag count={createdCounts[item.id]} itemId={item.id} />
+                                            ) : null}
                                         </div>
                                     ))}
                                 </div>
@@ -549,6 +615,7 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                     <StandardDetail
                         assignment={detail && detail.data ? detail.data : null}
                         baseUrl={base}
+                        createdCount={currentCreated}
                         failed={!!(detail && detail.failed)}
                         item={current.item}
                         series={current.series}
@@ -564,11 +631,13 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
 TeacherStandardAssignments.propTypes = {
     /** 標準課題の置き場（既定は同じオリジンの `assignments/`）。テスト用。 */
     baseUrl: PropTypes.string,
+    /** このクラスの課題（授業の一覧に見えているもの）。作成済みの時間に印を付ける（#3432）。 */
+    classrooms: PropTypes.arrayOf(PropTypes.object),
     /** fetch（テスト用）。 */
     fetchFn: PropTypes.func,
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
-    /** (creations) => void。buildStandardCreations の結果。 */
+    /** (creations, {skipped}) => void。buildStandardCreations の結果と、見出しのチェックで外した作成済みの数。 */
     onCreate: PropTypes.func.isRequired,
 };
 

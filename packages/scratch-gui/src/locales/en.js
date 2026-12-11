@@ -1038,7 +1038,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'Cleared {cleared} / Joined {joined}',
     'gui.classroom.board.lessonMark': 'Lesson',
     'gui.classroom.board.standardCreated':
-        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. The lesson date is set to today (change it from the ⋮ on the assignment row). The join code is shown on each assignment.',
+        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is set to today (change it from the ⋮ on the assignment row). The join code is shown on each assignment.',
     'gui.classroom.board.standardMark': '📘 Session {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',
@@ -1075,8 +1075,14 @@ export default {
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',
     'gui.classroom.standard.starterLabel': 'Starter',
-    'gui.classroom.standard.summaryChecked': '{count} chosen. Several go into the topic named after their unit.',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ Created} other {✓ Created #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ Already created in this class.} other {✓ Already created in this class (#).}} Creating it again makes another one.',
+    'gui.classroom.standard.summaryChecked':
+        '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} other { (# already created were left out)}}. Several go into the topic named after their unit.',
     'gui.classroom.standard.summaryOne': 'Creates the one you are looking at.',
+    'gui.classroom.standard.summaryOneCreated':
+        'Creates the one you are looking at (already created; this makes another one).',
     'gui.classroom.standard.title': 'Create from a standard assignment',
     'gui.classroom.board.rowLessonCleared': 'Cleared {cleared}',
     'gui.classroom.evaluation.lessonHead': 'Lesson (auto)',
