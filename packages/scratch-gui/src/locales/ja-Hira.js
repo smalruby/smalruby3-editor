@@ -1364,6 +1364,12 @@ export default {
     'gui.classroom.assignmentEditor.standardShowDiff': 'ちがいを みる',
     'gui.classroom.assignmentEditor.standardHideDiff': 'ちがいを とじる',
     'gui.classroom.assignmentEditor.standardApply': 'あたらしい はんの ないようにする',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'ページ 1 の ぶんと レッスンを、はん {version} の ないように おきかえますか？',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'ページ 1 の がぞうと ほかの ページは のこります。あたらしい はんに スターターが あれば、スターターも おきかえます。［かだいをほぞん］を おすまでは ほぞんされません。',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': 'おきかえる',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'キャンセル',
     'gui.classroom.assignmentEditor.standardDiffLoading': 'あたらしい はんを よみこんでいます…',
     'gui.classroom.assignmentEditor.standardDiffFailed':
         'あたらしい はんを よみこめませんでした。しばらくしてから ためしてください。',

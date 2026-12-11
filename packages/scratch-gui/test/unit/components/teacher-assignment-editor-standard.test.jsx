@@ -75,8 +75,30 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         expect(notice).toHaveTextContent('A new version 0.1.2 of the standard assignment "First step" is out.');
         fireEvent.click(screen.getByTestId('classroom-standard-diff-toggle'));
         expect(standard.onToggleDiff).toHaveBeenCalledTimes(1);
+    });
+
+    test('"Use the new version" asks first; "Replace" puts the new version in (#3427)', () => {
+        const standard = standardOf();
+        renderEditor(standard);
         fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        expect(standard.onApplyNewVersion).not.toHaveBeenCalled();
+        const dialog = screen.getByTestId('classroom-standard-apply-confirm');
+        expect(dialog).toHaveAttribute('role', 'dialog');
+        expect(dialog).toHaveTextContent('Replace the text of page 1 and the lesson with version 0.1.2?');
+        expect(dialog).toHaveTextContent('The image of page 1 and the other pages stay.');
+        expect(screen.getByTestId('classroom-standard-apply-ok')).toHaveFocus();
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
         expect(standard.onApplyNewVersion).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('classroom-standard-apply-confirm')).toBeNull();
+    });
+
+    test('"Cancel" in the dialog changes nothing (#3427)', () => {
+        const standard = standardOf();
+        renderEditor(standard);
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-cancel'));
+        expect(screen.queryByTestId('classroom-standard-apply-confirm')).toBeNull();
+        expect(standard.onApplyNewVersion).not.toHaveBeenCalled();
     });
 
     test('the kept version could not be read: the notice has no "See the differences"', () => {

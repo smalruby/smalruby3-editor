@@ -1247,6 +1247,12 @@ export default {
     'gui.classroom.assignmentEditor.standardShowDiff': 'See the differences',
     'gui.classroom.assignmentEditor.standardHideDiff': 'Hide the differences',
     'gui.classroom.assignmentEditor.standardApply': 'Use the new version',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'Replace the text of page 1 and the lesson with version {version}?',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'The image of page 1 and the other pages stay. When the new version has a starter, the starter is replaced too. Nothing is saved until you press [Save Assignment].',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': 'Replace',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'Cancel',
     'gui.classroom.assignmentEditor.standardDiffLoading': 'Loading the new version…',
     'gui.classroom.assignmentEditor.standardDiffFailed': 'Could not load the new version. Try again later.',
     'gui.classroom.assignmentEditor.standardDiffNone':

@@ -183,6 +183,9 @@ try {
     await page.keyboard.press('Escape');
 
     await page.locator(tid('classroom-standard-apply')).click();
+    // #3427: asked first in a dialog;［置きかえる］puts the new version in.
+    await page.waitForSelector(tid('classroom-standard-apply-confirm'), { timeout: 5000 });
+    await page.locator(tid('classroom-standard-apply-ok')).click();
     await page.waitForSelector(tid('classroom-standard-applied'), { timeout: 20000 });
     await page.waitForTimeout(500);
     m = await measure();
