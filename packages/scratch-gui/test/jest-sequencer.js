@@ -9,8 +9,9 @@
  *
  * This sequencer gives each file a weight (the seconds it took on CI, or a guess), runs the
  * heaviest files first and splits the files into shards of about the same total weight.
- * Update SLOW_TESTS when a test file takes more than about 5 seconds on CI (the start and end time of
- * each file are in the jest-results-unit-gui-shard-<N> artifacts of unit-test-gui).
+ * Update SLOW_TESTS when a unit test file takes more than about 5 seconds on CI, or an integration
+ * test file more than about 20 seconds (the start and end time of each file are in the
+ * jest-results-unit-gui-shard-<N> / jest-results-integration-gui-shard-<N> artifacts).
  */
 const path = require('path');
 const Sequencer = require('@jest/test-sequencer').default;
@@ -30,13 +31,56 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/util/project-saver-hoc.test.jsx': 38,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
+    // Integration tests (Selenium), measured with 4 workers per shard.
+    'test/integration/sprites.test.js': 126,
+    'test/integration/blocks.test.js': 124,
+    'test/integration/smalruby-lesson1-clear.test.js': 94,
+    'test/integration/sounds.test.js': 92,
+    'test/integration/costumes.test.js': 86,
+    'test/integration/dncl-code-tab-script-order.test.js': 81,
+    'test/integration/dncl-mode-validation.test.js': 80,
+    'test/integration/menu-bar.test.js': 66,
+    'test/integration/ruby-module.test.js': 59,
+    'test/integration/smalruby-lesson1-challenges-1-4.test.js': 48,
+    'test/integration/smalruby-lesson1-challenges-9-11.test.js': 47,
+    'test/integration/sb-file-uploader-hoc.test.js': 46,
+    'test/integration/studuino-mode.test.js': 41,
+    'test/integration/studuino-lesson-guard.test.js': 40,
+    'test/integration/block-palette.test.js': 39,
+    'test/integration/smalruby-lesson1-challenges-5-8.test.js': 39,
+    'test/integration/block-display-modal.test.js': 38,
+    'test/integration/backdrops.test.js': 37,
+    'test/integration/smalruby-lessons-hint.test.js': 37,
+    'test/integration/ruby-tab.test.js': 36,
+    'test/integration/smalruby-lessons-library.test.js': 36,
+    'test/integration/ruby-tab-completion-and-indent.test.js': 34,
+    'test/integration/lesson-goal.test.js': 33,
+    'test/integration/v1-detection-prompt.test.js': 33,
+    'test/integration/smalruby-help-menu.test.js': 32,
+    'test/integration/smalruby-lessons.test.js': 32,
+    'test/integration/project-state.test.js': 31,
+    'test/integration/smalruby-lesson0.test.js': 30,
+    'test/integration/localization.test.js': 29,
+    'test/integration/studuino-japanese-mode.test.js': 29,
+    'test/integration/backpack.test.js': 25,
+    'test/integration/dncl-keep-error-text.test.js': 25,
+    'test/integration/smalruby-lessons-en.test.js': 25,
+    'test/integration/smalruby-lessons-next-challenge.test.js': 25,
+    'test/integration/smalruby-lesson-task-bar-layout.test.js': 24,
+    'test/integration/ruby-editor-actions.test.js': 23,
+    'test/integration/dncl-problem-form.test.js': 21,
+    'test/integration/dncl-typing-indent.test.js': 21,
+    'test/integration/smalrubot-s1-connection-flow.test.js': 20,
 };
 
 // A new lesson goal test that is not in SLOW_TESTS yet: these run the VM for every locale and are slow.
 const LESSON_GOALS_PATTERN = /^test\/unit\/lib\/lessons\/challenge-goals-/;
 const LESSON_GOALS_WEIGHT = 30;
-// Most files take under a second.
+// Most unit test files take under a second.
 const DEFAULT_WEIGHT = 1;
+// An integration test file opens the GUI in a browser: the ones not in SLOW_TESTS take about 5 to 20 seconds.
+const INTEGRATION_PATTERN = /^test\/integration\//;
+const INTEGRATION_WEIGHT = 10;
 
 /**
  * The path of a test file relative to its project root, with `/` as the separator.
@@ -54,6 +98,7 @@ const weightOf = (test) => {
     const rel = relativePath(test);
     if (Object.prototype.hasOwnProperty.call(SLOW_TESTS, rel)) return SLOW_TESTS[rel];
     if (LESSON_GOALS_PATTERN.test(rel)) return LESSON_GOALS_WEIGHT;
+    if (INTEGRATION_PATTERN.test(rel)) return INTEGRATION_WEIGHT;
     return DEFAULT_WEIGHT;
 };
 

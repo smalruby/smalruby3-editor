@@ -266,7 +266,7 @@ jobs:
       matrix:
         # The jest --shard total below is strategy.job-total, which equals the shard count only
         # while `shard` is the only matrix axis. Adding another axis would skip tests silently.
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       NODE_OPTIONS: --max-old-space-size=4000
     steps:
