@@ -416,7 +416,7 @@ describe('standard assignments (assignments/)', () => {
         test('shows every time as a row that opens its student file', () => {
             const w = open('chat');
             const rows = [...w.document.querySelectorAll('[data-time]')];
-            expect(rows.map((r) => r.getAttribute('data-time'))).toEqual(units[1].times);
+            expect(rows.map((r) => r.getAttribute('data-time'))).toEqual(units.find((u) => u.name === 'chat').times);
             expect(rows.map((r) => r.querySelector('.number').textContent)).toEqual(
                 [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `第 ${n} 時`),
             );

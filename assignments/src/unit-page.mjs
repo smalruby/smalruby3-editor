@@ -8,28 +8,28 @@
 // - URL に `#<時間>`（例: /assignments/chat/#message）が付いていたら、その時間を「今日」として上に出す。
 // - 見た目はエディタ本体のデザインシステム（docs/design-system/）の部品と値で作る。
 // 決まりの正は docs/standard-assignments/README.md の「生徒向けの単元の入口」。
-import fs from "fs";
-import path from "path";
+import fs from 'fs';
+import path from 'path';
 
 const escapeHtml = (value) =>
     String(value).replace(
         /[&<>"']/g,
         (c) =>
             ({
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;",
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
             })[c],
     );
 
 // 今日の時間の主ボタンの文言（資料の種類ごと）
 const OPEN_LABELS = {
-    worksheet: "ワークシートを開く",
-    map: "スモウルビーの地図を開く",
+    worksheet: 'ワークシートを開く',
+    map: 'スモウルビーの地図を開く',
 };
-const DEFAULT_OPEN_LABEL = "資料を開く";
+const DEFAULT_OPEN_LABEL = '資料を開く';
 
 /**
  * 時間の番号の札（「第 3 時」・2 時間以上なら「第 6〜10 時」）を、時間の hours を足して作る。
@@ -37,8 +37,7 @@ const DEFAULT_OPEN_LABEL = "資料を開く";
  * @param {number} hours - その時間の時間数。
  * @returns {string} 札。
  */
-const numberLabel = (first, hours) =>
-    hours > 1 ? `第 ${first}〜${first + hours - 1} 時` : `第 ${first} 時`;
+const numberLabel = (first, hours) => (hours > 1 ? `第 ${first}〜${first + hours - 1} 時` : `第 ${first} 時`);
 
 const STYLE = `
         /* エディタ本体のデザインシステム（docs/design-system/）の値 */
@@ -188,15 +187,13 @@ const SCRIPT = `
  * @returns {string} HTML。
  */
 const renderTime = (time, first) => {
-    const file = time.files.find((f) => f.audience === "student");
-    const label = file
-        ? OPEN_LABELS[file.kind] || DEFAULT_OPEN_LABEL
-        : DEFAULT_OPEN_LABEL;
+    const file = time.files.find((f) => f.audience === 'student');
+    const label = file ? OPEN_LABELS[file.kind] || DEFAULT_OPEN_LABEL : DEFAULT_OPEN_LABEL;
     const inner = [
         `<span class="number">${numberLabel(first, time.hours)}</span>`,
         `<span class="title">${escapeHtml(time.title)}</span>`,
-        file ? '<span class="open" aria-hidden="true">開く</span>' : "",
-    ].join("");
+        file ? '<span class="open" aria-hidden="true">開く</span>' : '',
+    ].join('');
     const body = file
         ? `<a class="row" href="${escapeHtml(`${time.name}/${file.file}`)}">${inner}</a>`
         : `<div class="row">${inner}</div>`;
@@ -246,7 +243,7 @@ export const renderUnitPage = (unit) => {
             <div>
                 <p class="others-label" id="others-label" hidden>ほかの時間</p>
                 <ol class="hours">
-${rows.join("\n")}
+${rows.join('\n')}
                 </ol>
             </div>
             <div class="preview" id="preview" hidden>
@@ -267,23 +264,19 @@ ${rows.join("\n")}
  * @returns {Array<string>} 書いたファイル。
  */
 export const writeUnitPages = (root) => {
-    const index = JSON.parse(
-        fs.readFileSync(path.join(root, "index.json"), "utf8"),
-    );
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'index.json'), 'utf8'));
     return index.units.map((unit) => {
-        const file = path.join(root, unit.name, "index.html");
+        const file = path.join(root, unit.name, 'index.html');
         fs.writeFileSync(file, renderUnitPage(unit));
         return file;
     });
 };
 
 // コマンドとして動かしたときだけ書く（テストは renderUnitPage だけを読む。import.meta は jest の変換で使えない）
-if (process.argv[1] && path.basename(process.argv[1]) === "unit-page.mjs") {
+if (process.argv[1] && path.basename(process.argv[1]) === 'unit-page.mjs') {
     const root = process.argv[2];
     if (!root) {
-        console.error(
-            "usage: node assignments/src/unit-page.mjs <assignments dir>",
-        );
+        console.error('usage: node assignments/src/unit-page.mjs <assignments dir>');
         process.exit(1);
     }
     writeUnitPages(root).forEach((file) => console.log(`wrote ${file}`));
