@@ -14,7 +14,8 @@
  * place of the standard assignments), a list item 「・<kind> <URL>」 whose URL is a student file of a
  * standard assignment with a fixed version (`<linkBase><unit>/v<x.y.z>/<time>/student/<file>`) or the
  * students' entrance of its unit (`<linkBase><unit>/#<time>`) becomes a link piece (#3426, #3442).
- * Teacher files (`teacher/`) never become links: the student's screen shows `student/` only. Other URLs (what teachers or shared posts wrote) stay text. The result is plain
+ * Teacher files (`teacher/`) never become links: the student's screen shows `student/` only.
+ * Other URLs (what teachers or shared posts wrote) stay text. The result is plain
  * data that a React component renders as elements (never as HTML), and it is
  * made at display time only, so the stored text stays as the teacher wrote it
  * and old assignments get the formatting too.
