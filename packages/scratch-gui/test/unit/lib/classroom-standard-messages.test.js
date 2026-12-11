@@ -99,8 +99,9 @@ describe('standardLessonsText', () => {
 });
 
 describe('gui.classroom.board.standardCreated', () => {
-    const created = (locale, messages, count) =>
-        intlOf(locale, messages).formatMessage({ id: 'gui.classroom.board.standardCreated' }, { count });
+    // 板はいつも skipped（作成済みで外した数）も渡す（#3432）。
+    const created = (locale, messages, count, skipped = 0) =>
+        intlOf(locale, messages).formatMessage({ id: 'gui.classroom.board.standardCreated' }, { count, skipped });
 
     test('one: no "in the order of the unit"', () => {
         expect(created('ja', ja, 1)).toBe(
@@ -124,6 +125,16 @@ describe('gui.classroom.board.standardCreated', () => {
         expect(created('en', en, 3)).toContain(
             'The lesson date is set to today (change it from the ⋮ on the assignment row).',
         );
+    });
+
+    test('the already created times left out: how many were not created (#3432)', () => {
+        expect(created('ja', ja, 3, 1)).toBe(
+            '✓ 3 件の課題を作成しました（単元の順）。作成済みの 1 件は作っていません。授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+        );
+        expect(created('ja-Hira', jaHira, 3, 2)).toContain('つくってある 2 こは つくっていません。');
+        expect(created('en', en, 3, 1)).toContain('1 already created was not created again.');
+        expect(created('en', en, 3, 2)).toContain('2 already created were not created again.');
+        expect(created('ja', ja, 3, 0)).not.toContain('作成済み');
     });
 });
 
