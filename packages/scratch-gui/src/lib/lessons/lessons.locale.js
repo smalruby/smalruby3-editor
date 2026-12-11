@@ -9,6 +9,11 @@ import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
 import { en as rhythmEn, ja as rhythmJa, jaHira as rhythmJaHira } from './rhythm.locale';
+import { en as ruby2En, ja as ruby2Ja, jaHira as ruby2JaHira } from './ruby2.locale';
+import { en as ruby3En, ja as ruby3Ja, jaHira as ruby3JaHira } from './ruby3.locale';
+import { en as ruby4En, ja as ruby4Ja, jaHira as ruby4JaHira } from './ruby4.locale';
+import { en as ruby5En, ja as ruby5Ja, jaHira as ruby5JaHira } from './ruby5.locale';
+import { en as rubyEn, ja as rubyJa, jaHira as rubyJaHira } from './ruby.locale';
 
 export const ja = {
     // 関連する教材（レッスン表と「できた！」の 1 行のカルーセル）。#2795
@@ -17,6 +22,11 @@ export const ja = {
     'gui.lessons.materials.next': '次の教材',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': '新しいタブで開く',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': '『小学生から楽しむ きらきら Ruby プログラミング』',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Ruby のコースの続きを、本で学べるよ',
+    'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの標準課題（ワークシート）',
+    'gui.lessons.announcement.standard-assignments.note': '授業でそのまま使えるワークシート',
     'gui.lessons.material.kirakira-ruby-ch1.title': '『小学生から楽しむ きらきら Ruby プログラミング』第 1 章',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'このコースで学ぶことが、本の第 1 章にまとまっているよ',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '『きらきらRuby』第1章',
@@ -453,6 +463,11 @@ export const ja = {
     ...rhythmJa,
     ...regionJa,
     ...catchJa,
+    ...rubyJa,
+    ...ruby2Ja,
+    ...ruby3Ja,
+    ...ruby4Ja,
+    ...ruby5Ja,
 };
 
 export const jaHira = {
@@ -462,6 +477,11 @@ export const jaHira = {
     'gui.lessons.materials.next': 'つぎの きょうざい',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'あたらしい タブで ひらく',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': '『しょうがくせいから たのしむ きらきら Ruby プログラミング』',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Ruby の コースの つづきを、ほんで まなべるよ',
+    'gui.lessons.announcement.standard-assignments.title': 'スモウルビーの ひょうじゅん かだい（ワークシート）',
+    'gui.lessons.announcement.standard-assignments.note': 'じゅぎょうで そのまま つかえる ワークシート',
     'gui.lessons.material.kirakira-ruby-ch1.title':
         '『しょうがくせいから たのしむ きらきら Ruby プログラミング』だい 1 しょう',
     'gui.lessons.material.kirakira-ruby-ch1.note':
@@ -920,6 +940,11 @@ export const jaHira = {
     ...rhythmJaHira,
     ...regionJaHira,
     ...catchJaHira,
+    ...rubyJaHira,
+    ...ruby2JaHira,
+    ...ruby3JaHira,
+    ...ruby4JaHira,
+    ...ruby5JaHira,
 };
 
 export const en = {
@@ -929,6 +954,11 @@ export const en = {
     'gui.lessons.materials.next': 'Next material',
     'gui.lessons.materials.count': '{index} / {total}',
     'gui.lessons.materials.openLink': 'Open in a new tab',
+    // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
+    'gui.lessons.announcement.kirakira-ruby.title': 'The book "Kirakira Ruby Programming"',
+    'gui.lessons.announcement.kirakira-ruby.note': 'Keep learning Ruby with the book',
+    'gui.lessons.announcement.standard-assignments.title': 'Smalruby standard assignments (worksheets)',
+    'gui.lessons.announcement.standard-assignments.note': 'Worksheets you can use in class as they are',
     'gui.lessons.material.kirakira-ruby-ch1.title': 'The book "Kirakira Ruby Programming", Chapter 1',
     'gui.lessons.material.kirakira-ruby-ch1.note': 'What you learn in this course is in Chapter 1 of the book',
     'gui.lessons.material.kirakira-ruby-ch1.shortTitle': '"Kirakira Ruby", Ch. 1',
@@ -1374,4 +1404,9 @@ export const en = {
     ...rhythmEn,
     ...regionEn,
     ...catchEn,
+    ...rubyEn,
+    ...ruby2En,
+    ...ruby3En,
+    ...ruby4En,
+    ...ruby5En,
 };

@@ -9,6 +9,7 @@ smalruby3-editor/
 │   ├── lambda/handler.ts              ← Lambda ハンドラー (全 API ロジック)
 │   ├── lambda/anthropic-client.ts     ← AI 評価の Claude client (WIF。relay と同じ内容)
 │   ├── lambda/standard-source-lib.ts  ← 作るもとにした標準課題 (standardSource) の検証
+│   ├── lambda/class-assignments-lib.ts ← クラスの課題を選ぶ: 自分の状態・並び・今日の課題・［いまの様子］の判断
 │   ├── lambda/tests/
 │   │   └── handler.integration.test.ts ← 結合テスト
 │   ├── .env.stg / .env.prod           ← ステージ別環境変数
@@ -202,6 +203,11 @@ CDK スタック定義。以下のリソースを作成:
 | `handleListNotifications()` | お知らせ一覧 + 未読数 (EPIC #1111) |
 | `handleMarkNotificationsRead()` | お知らせ既読化 (ids 省略で全既読) |
 | `handleCreateGroup()` / `handleListGroups()` / `handleUpdateGroup()` | 組（グループ）の作成・一覧・更新/アーカイブ |
+| `handleListClassAssignments()` | 生徒: 同じクラスのアクティブな課題の一覧と自分の状態（`class-assignments-lib.ts` で判断） |
+| `handleSwitchClassroom()` | 生徒: 同じクラスの別の課題へ、同じ席番号・ニックネームで移る（`classSeatId` が同じ行は使い直す。ほかの生徒の席は 409） |
+| `handleCreateSwitchKickRequest()` / `handleGetSwitchKickRequest()` | 生徒: 移る先の席を空けてもらう依頼と、その見張り（`seatFree` / `requestActive`） |
+| `handleGetGroupPresence()` | 先生: ［いまの様子］の、席番号ごとに開いている課題 |
+| `buildJoinedResponse()` | 参加（join）と移る（switch）の共通の応答 |
 | `handleDuplicateClassroom()` | 課題の複製（課題コンテンツの S3 オブジェクトコピー含む。採点は `gradingForDuplicate()` で基準だけをコピー） |
 | `handleGetGrading()` / `handleSetGrading()` | 課題の採点の読み書き（予約キー `grading#<classroomId>` の項目。PUT は送ったキーだけを SET）#2422 |
 | `validateGradingUpdate()` / `mergeGrading()` / `gradingOf()` / `gradingByteSize()` / `gradingForDuplicate()` | 採点の検証（大きさの上限）・送ったキーの重ね合わせ・読み出し・全体の大きさ・再利用でコピーする部分 #2422 |

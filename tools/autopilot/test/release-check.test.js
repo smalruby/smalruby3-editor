@@ -162,7 +162,7 @@ test('planReleaseResult: NG ごとに sub-issue（作ってあれば作らない
         `${rc.releaseNgMarker({ epic: 10, round: 2, point: 'R3' })}\n本文`,
         rc.releaseNgMarker({ epic: 10, round: 1, point: 'R2' }), // 前の round のものは別
     ] });
-    assert.deepEqual(plan.create, [{ point: 'R2', title: '例題を動かせる', note: '出力が出ない', marker: '<!-- autopilot-release-ng epic=10 round=2 point=R2 -->' }]);
+    assert.deepEqual(plan.create, [{ point: 'R2', title: '例題を動かせる', note: '出力が出ない', ngAspects: [], marker: '<!-- autopilot-release-ng epic=10 round=2 point=R2 -->' }]);
     assert.deepEqual(plan.existing, ['R3']);
     assert.equal(plan.allOk, false);
     const allOk = rc.planReleaseResult({ epic: 10, round: 2, review: { results: [{ id: 'R1', verdict: 'ok' }], comment: '' } });

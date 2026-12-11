@@ -80,6 +80,9 @@ export const MATERIAL_KINDS = Object.freeze({
 // スモウルビーの標準課題（ワークシート）の一覧のページ（assignments/index.html）。シリーズの位置へは `#<シリーズの id>` で飛ぶ
 export const ASSIGNMENTS_URL = 'https://smalruby.app/assignments/';
 
+// 書籍『小学生から楽しむ きらきら Ruby プログラミング』を出版社（日経 BP）が公式に紹介しているページ。どの章もここへ飛ぶ
+export const KIRAKIRA_RUBY_URL = 'https://bookplus.nikkei.com/atcl/catalog/20/P60510/';
+
 // 対象の学年は、小 1 = 1 〜 中 3 = 9 〜 高 3 = 12 の通しの数
 const GRADE_MIN = 1;
 const GRADE_MAX = 12;
@@ -230,7 +233,8 @@ export const defineChallenge = (def) =>
         advanced: false,
         ...def,
         // ヒント。title = 文言、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
-        // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック、
+        // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック（Ruby）、
+        // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、
         // advanceOn = できたら自分で次のページへ進む操作（`autoAdvanceHints` のレッスンだけ・hint-advance.js）
         steps: (def.steps || []).map((step) => ({
@@ -238,6 +242,7 @@ export const defineChallenge = (def) =>
             target: null,
             focus: null,
             blocks: null,
+            ruby: null,
             spotlight: false,
             advanceOn: null,
             ...step,
@@ -304,6 +309,8 @@ export const defineLesson = ({
  * @param {Array<{id: string, kind: string, url: ?string}>} [def.materials] - 関連する教材（#2795）。題名と一言は
  *   `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は `.shortTitle` / `.shortNote`
  *   （任意・#3292）。`url` が無ければリンクなしで出す。
+ * @param {object} [def.setup] - コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`。言語の既定を
+ *   上書きし、チャレンジの setup に上書きされる）。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・#3045）。
  * @returns {object} コース。
  */
 export const defineCourse = ({
@@ -314,9 +321,12 @@ export const defineCourse = ({
     category = null,
     audience = null,
     materials = [],
+    setup = null,
 }) => ({
     id,
     language,
+    // コースのどのチャレンジにも当てる setup（challenge-setup.js）。無ければ null（言語の既定のまま）
+    setup: setup ? { ...setup } : null,
     // カテゴリ（`COURSE_CATEGORIES`）。レッスン表の見出し。無ければ null（見出しの無い最後のまとまりに出す）
     category,
     // 対象: {grades: [はじめ, おわり], subject}（学年は通しの数・教科は `SUBJECTS`）。コース名の横の印と、
@@ -996,11 +1006,11 @@ const catchCode = (make) =>
     Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
 const CATCH_CAT_LOOP = (said) =>
     `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n    say("${said}")\n  end\nend\n`;
-const CATCH_CODE = catchCode(
-    (said) =>
-        `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
-        `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`,
-);
+// ネコのプログラム（旗で、ずっとネズミへ向けて動き、ふれたら言う）。Ruby のコース R1 のレッスン 4 も同じものを使う
+const catchCatCode = (said) =>
+    `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
+    `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`;
+const CATCH_CODE = catchCode(catchCatCode);
 
 const blocksLesson2 = defineLesson({
     id: 'blocks-l2',
@@ -5705,6 +5715,1818 @@ const catchLesson1 = defineLesson({
     ],
 });
 
+// コース「きょうからプログラマー（Ruby）」（R1・Ruby のコース・EPIC #2806）。ブロックのコース「きょうからプログラマー」を
+// 終えた子（小学 5 年生〜）が、同じプログラムを Ruby（version 2）で読み・書きかえ・書く。ルビータブで始め、小学生向けなので
+// ふりがなモードを既定にする（コースの setup）。レッスン 0「ルビータブをたんけんしよう」（#3045）は、ルビータブ・Ruby の
+// エディタ・ツールバー（▶・命令一覧）を、1 ページで 1 つの操作を指すヒント（ブロックの絵と Ruby を並べる）で案内する。
+// コースの数には入れない（`warmup`）。判定は結果で見る（ルビータブで動いた・書きかえて動いた）
+const R1_FLAG_MOVE = 'when_flag_clicked do\n  move(10)\nend\n';
+const R1_FLAG_MOVE_TURN = 'when_flag_clicked do\n  move(10)\n  turn_right(15)\nend\n';
+const R1_FLAG_MOVE_TURN_CHANGED = 'when_flag_clicked do\n  move(10)\n  turn_right(90)\nend\n';
+const R1_MOVE_LINE = 2;
+const R1_TURN_LINE = 3;
+const r1RubyLine = (line) => ({ kind: HINT_FOCUS.RUBY_LINE, line });
+
+const rubyLesson0 = defineLesson({
+    id: 'ruby1-l0',
+    warmup: true,
+    // 1 ページで 1 つの操作を指し、できたら自分で次のページへ進む（ブロックのコースのレッスン 0 と同じ）
+    autoAdvanceHints: true,
+    challenges: [
+        // 0-1 ルビータブをひらこう（ルビータブ・エディタ・ふりがな）: コードタブのブロックで始め、ルビータブで同じプログラムが
+        // Ruby の文で書かれているのを見比べ、ルビータブのまま緑の旗で動かした
+        {
+            id: 'ruby1-l0-open',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-open', 'task'),
+            // ブロックと見比べるので、コードタブで始める（コースの既定はルビータブ）
+            setup: { tab: 'code', code: R1_FLAG_MOVE },
+            steps: withTitles('ruby1-l0-open', [
+                { target: HINT_TARGETS.RUBY_TAB, spotlight: true, advanceOn: { tab: 'ruby' } },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(R1_MOVE_LINE),
+                    blocks: R1_FLAG_MOVE,
+                    ruby: R1_FLAG_MOVE,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l0-open', 1),
+            goal: [
+                { type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['motion_movesteps'] },
+                { type: 'tab', tab: 'ruby' },
+            ],
+            code: R1_FLAG_MOVE,
+        },
+        // 0-2 ▶ で動かそう（ツールバーの ▶）: ▶ はカーソルのある行のスクリプトを押して動かす（`click: 'any'`）。旗で動かしても
+        // 同じに数える
+        {
+            id: 'ruby1-l0-run',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-run', 'task'),
+            setup: { code: R1_FLAG_MOVE_TURN },
+            steps: withTitles('ruby1-l0-run', [
+                {
+                    target: HINT_TARGETS.RUBY_TOOLBAR,
+                    focus: { kind: HINT_FOCUS.RUBY_RUN },
+                    advanceOn: { focusClicked: true },
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l0-run', 1),
+            goal: [
+                { type: 'uses', trigger: { click: 'any' }, blocks: ['motion_movesteps', 'motion_turnright'] },
+                { type: 'tab', tab: 'ruby' },
+            ],
+            code: R1_FLAG_MOVE_TURN,
+        },
+        // 0-3 数を書きかえよう（エディタで書きかえる）: turn_right(15) の 15 を書きかえて動かした（ルビータブで書きかえた
+        // Ruby がブロックになってから動いた。数はいくつでもよい）
+        {
+            id: 'ruby1-l0-edit',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-edit', 'task'),
+            setup: { code: R1_FLAG_MOVE_TURN },
+            steps: withTitles('ruby1-l0-edit', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(R1_TURN_LINE),
+                    blocks: 'turn_right(15)\n',
+                    ruby: 'turn_right(15)\n',
+                },
+                { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } },
+            ]),
+            debug: debugTips('ruby1-l0-edit', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { click: 'any' },
+                    blocks: [{ opcode: 'motion_turnright', args: { DEGREES: { ne: 15 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_FLAG_MOVE_TURN_CHANGED,
+        },
+        // 0-4 命令一覧から入れよう（ツールバーの「命令一覧」）: 命令一覧は、このチャレンジで使う命令だけを出す
+        // （allowedBlocks・#3041）。move(10) の下に turn_right を入れて動かした
+        {
+            id: 'ruby1-l0-command-list',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l0-command-list', 'task'),
+            setup: { code: R1_FLAG_MOVE },
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                motion: ['motion_movesteps', 'motion_turnright'],
+            },
+            steps: withTitles('ruby1-l0-command-list', [
+                // 一覧ははじめから開いている（ブラウザが覚えた開閉）。スイッチを押すと閉じてしまうので、押させずに
+                // 一覧が出ていることを見せ、「進める」で進む（出ていないときだけ押す・#3351）
+                { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_COMMAND_LIST } },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(R1_MOVE_LINE),
+                    blocks: R1_FLAG_MOVE_TURN,
+                    ruby: R1_FLAG_MOVE_TURN,
+                },
+                { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } },
+            ]),
+            debug: debugTips('ruby1-l0-command-list', 2),
+            goal: [
+                { type: 'uses', trigger: { click: 'any' }, blocks: ['motion_movesteps', 'motion_turnright'] },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_FLAG_MOVE_TURN,
+        },
+    ],
+});
+
+// レッスン 1〜3（#3046）: ブロックのコース「きょうからプログラマー」の命令を、1 つのレッスンで「読む → 書きかえる → 書く」の
+// 段で Ruby にする。読む: 答えのプログラムが入った状態で始め、「「10 歩動かす」は何行目？」にエディタの行を押して答える
+// （partQuiz の行の問い・動きでは判定できないので問いで「できた」にする）。書きかえる: 同じプログラムの数・文字・▼ に当たる
+// ところを書きかえて動かす（rubyEdited）。書く: 白紙のルビータブで書く。小学生向けのコースなので発展（advanced・#2806 の
+// 人間の答え split）。ヒントは 3 段（ブロックの絵 → 穴あきの Ruby → ▶ で動かす）で、最後の手段は「正解のプログラムを確認する」。
+// 作品の中の文字は locale で変える（ja と ja-Hira は同じひらがなの文字・en は英語）
+const R1_WORDS = {
+    ja: {
+        hello: 'こんにちは！',
+        touched: 'さわった！',
+        notYet: 'まだだよ',
+        ask: 'なにをはなす？',
+        name: 'なまえは？',
+        // 書きかえる段の答えのプログラムの、書きかえたあとの文字
+        hey: 'やあ！',
+        tickles: 'くすぐったい！',
+        food: 'すきなたべものは？',
+        caught: 'つかまえた！',
+        yay: 'やったね！',
+    },
+    en: {
+        hello: 'Hello!',
+        touched: 'Touched!',
+        notYet: 'Not yet',
+        ask: 'What do you say?',
+        name: 'What is your name?',
+        hey: 'Hey!',
+        tickles: 'That tickles!',
+        food: 'What food do you like?',
+        caught: 'Caught you!',
+        yay: 'Yay!',
+    },
+};
+const r1Code = (make) => ({ ja: make(R1_WORDS.ja), 'ja-Hira': make(R1_WORDS.ja), en: make(R1_WORDS.en) });
+// 決まった文字（どの locale のものも）のままではない、空でない文字（「書きかえて動かした」の判定）
+const r1Changed = (...keys) => {
+    const words = keys.flatMap((key) => [R1_WORDS.ja[key], R1_WORDS.en[key]]);
+    return new RegExp(`^(?!(${anyOf(words)})$)\\S`);
+};
+// 行を聞く問い（行の番号と、聞くブロックの名前 `quiz1`〜）
+const r1LineQuiz = (challengeId, lines) => ({
+    questions: lines.map((line, i) => ({ rubyLine: line, name: challengeMessage(challengeId, `quiz${i + 1}`) })),
+});
+// レッスンのプログラムの 1 つのスクリプト（書きかえる段のヒントの絵。帽子のブロックから描く）
+const R1_L1_CLICK = r1Code((w) => `when_clicked do\n  say("${w.hello}", 2)\nend\n`);
+const R1_L2_FLAG = 'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n';
+const R1_L2_CLICK = r1Code(
+    (w) =>
+        `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.touched}")\n    else\n` +
+        `      say("${w.notYet}")\n    end\n  end\nend\n`,
+);
+const R1_L3_CLICK = r1Code(
+    (w) => `when_clicked do\n  ask("${w.ask}")\n  $talk.push(answer)\n  $count += 1\n  broadcast("message1")\nend\n`,
+);
+const R1_RUN = { target: HINT_TARGETS.RUBY_TOOLBAR, focus: { kind: HINT_FOCUS.RUBY_RUN } };
+
+// レッスン 1「キーとクリックで動かそう」: when_key_pressed・when_clicked・move・say（と、書く段の when_flag_clicked）
+const R1_L1_CODE = r1Code(
+    (w) => `when_key_pressed("right arrow") do\n  move(10)\nend\n\nwhen_clicked do\n  say("${w.hello}", 2)\nend\n`,
+);
+const R1_L1_WRITE = r1Code((w) => `when_flag_clicked do\n  move(10)\n  say("${w.hello}", 2)\nend\n`);
+const rubyLesson1 = defineLesson({
+    id: 'ruby1-l1',
+    challenges: [
+        {
+            id: 'ruby1-l1-read',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('ruby1-l1-read', 'task'),
+            setup: { code: R1_L1_CODE },
+            partQuiz: r1LineQuiz('ruby1-l1-read', [2, 5, 6]),
+            steps: withTitles('ruby1-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L1_CODE, ruby: R1_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L1_CODE,
+        },
+        {
+            id: 'ruby1-l1-edit-say',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('ruby1-l1-edit-say', 'task'),
+            setup: { code: R1_L1_CODE },
+            steps: withTitles('ruby1-l1-edit-say', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(6),
+                    blocks: R1_L1_CLICK,
+                    ruby: R1_L1_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l1-edit-say', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: 'looks_sayforsecs', args: { MESSAGE: r1Changed('hello') } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    `when_key_pressed("right arrow") do\n  move(10)\nend\n\nwhen_clicked do\n  say("${w.hey}", 2)\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l1-edit-key',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('ruby1-l1-edit-key', 'task'),
+            setup: { code: R1_L1_CODE },
+            steps: withTitles('ruby1-l1-edit-key', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(1),
+                    // 書きかえたあとの形（スペースキー）を描く
+                    blocks: 'when_key_pressed("space") do\n  move(10)\nend\n',
+                    ruby: 'when_key_pressed("space") do\n  move(10)\nend\n',
+                },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l1-edit-key', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', fields: { KEY_OPTION: { ne: 'right arrow' } } },
+                    blocks: ['motion_movesteps'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    `when_key_pressed("space") do\n  move(10)\nend\n\nwhen_clicked do\n  say("${w.hello}", 2)\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.EVENTS },
+            task: challengeMessage('ruby1-l1-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                motion: ['motion_movesteps'],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('ruby1-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L1_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  move(＿＿)\n  say("＿＿", 2)\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['motion_movesteps', { opcode: ['looks_sayforsecs', 'looks_say'] }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「くり返しと、もし」: N.times・loop・if / else・touching?
+const R1_L2_CODE = r1Code(
+    (w) =>
+        'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n\n' +
+        `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.touched}")\n    else\n` +
+        `      say("${w.notYet}")\n    end\n  end\nend\n`,
+);
+const R1_L2_WRITE = 'when_flag_clicked do\n  10.times do\n    move(10)\n    turn_right(36)\n  end\nend\n';
+const rubyLesson2 = defineLesson({
+    id: 'ruby1-l2',
+    challenges: [
+        {
+            id: 'ruby1-l2-read',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby1-l2-read', 'task'),
+            setup: { code: R1_L2_CODE },
+            partQuiz: r1LineQuiz('ruby1-l2-read', [2, 9, 12]),
+            steps: withTitles('ruby1-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L2_CODE, ruby: R1_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L2_CODE,
+        },
+        {
+            id: 'ruby1-l2-edit-times',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l2-edit-times', 'task'),
+            setup: { code: R1_L2_CODE },
+            steps: withTitles('ruby1-l2-edit-times', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(2),
+                    blocks: R1_L2_FLAG,
+                    ruby: R1_L2_FLAG,
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(4) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l2-edit-times', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['control_repeat', { opcode: 'motion_turnright', args: { DEGREES: { ne: 90 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  3.times do\n    move(100)\n    turn_right(120)\n  end\nend\n\n' +
+                    `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.touched}")\n    else\n` +
+                    `      say("${w.notYet}")\n    end\n  end\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l2-edit-if',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby1-l2-edit-if', 'task'),
+            setup: { code: R1_L2_CODE },
+            steps: withTitles('ruby1-l2-edit-if', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(11),
+                    blocks: R1_L2_CLICK,
+                    ruby: R1_L2_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l2-edit-if', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [
+                        'sensing_touchingobject',
+                        {
+                            opcode: 'looks_say',
+                            args: { MESSAGE: r1Changed('touched', 'notYet') },
+                        },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  4.times do\n    move(100)\n    turn_right(90)\n  end\nend\n\n' +
+                    `when_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("${w.tickles}")\n    else\n` +
+                    `      say("${w.notYet}")\n    end\n  end\nend\n`,
+            ),
+        },
+        {
+            id: 'ruby1-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby1-l2-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                motion: ['motion_movesteps', 'motion_turnright'],
+                control: ['control_repeat'],
+            },
+            steps: withTitles('ruby1-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  ＿＿.times do\n    move(10)\n    turn_right(＿＿)\n  end\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l2-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['control_repeat', 'motion_movesteps', 'motion_turnright'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_L2_WRITE,
+        },
+    ],
+});
+
+// レッスン 3「聞いて、覚えて、合図しよう」: ask / answer・$変数・リスト・broadcast / when_receive。変数とリストは
+// 「すべてのスプライト用」（`$`）。名前は locale で変えない（Ruby の名前は英字で書く・命令一覧の `$score`・`$list` と同じ）
+const R1_L3_CODE = r1Code(
+    (w) =>
+        'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
+        `when_clicked do\n  ask("${w.ask}")\n  $talk.push(answer)\n  $count += 1\n  broadcast("message1")\nend\n\n` +
+        'when_receive("message1") do\n  say(answer, 2)\nend\n',
+);
+const R1_L3_WRITE = r1Code(
+    (w) => `when_flag_clicked do\n  ask("${w.name}")\n  $name = answer\n  say($name, 2)\nend\n`,
+);
+const rubyLesson3 = defineLesson({
+    id: 'ruby1-l3',
+    challenges: [
+        {
+            id: 'ruby1-l3-read',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby1-l3-read', 'task'),
+            setup: { code: R1_L3_CODE },
+            partQuiz: r1LineQuiz('ruby1-l3-read', [7, 8, 13]),
+            steps: withTitles('ruby1-l3-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L3_CODE, ruby: R1_L3_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(10) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby1-l3-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L3_CODE,
+        },
+        {
+            id: 'ruby1-l3-edit-ask',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby1-l3-edit-ask', 'task'),
+            setup: { code: R1_L3_CODE },
+            steps: withTitles('ruby1-l3-edit-ask', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(7),
+                    blocks: R1_L3_CLICK,
+                    ruby: R1_L3_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l3-edit-ask', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: 'sensing_askandwait', args: { QUESTION: r1Changed('ask') } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
+                    `when_clicked do\n  ask("${w.food}")\n  $talk.push(answer)\n  $count += 1\n` +
+                    '  broadcast("message1")\nend\n\nwhen_receive("message1") do\n  say(answer, 2)\nend\n',
+            ),
+        },
+        {
+            id: 'ruby1-l3-edit-count',
+            card: { category: CATEGORIES.EVENTS, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby1-l3-edit-count', 'task'),
+            setup: { code: R1_L3_CODE },
+            steps: withTitles('ruby1-l3-edit-count', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(9),
+                    blocks: R1_L3_CLICK,
+                    ruby: R1_L3_CLICK,
+                },
+                { target: HINT_TARGETS.STAGE, focus: L0_CAT },
+            ]),
+            debug: debugTips('ruby1-l3-edit-count', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: 'data_changevariableby', args: { VALUE: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code(
+                (w) =>
+                    'when_flag_clicked do\n  $count = 0\n  $talk.clear\nend\n\n' +
+                    `when_clicked do\n  ask("${w.ask}")\n  $talk.push(answer)\n  $count += 10\n` +
+                    '  broadcast("message1")\nend\n\nwhen_receive("message1") do\n  say(answer, 2)\nend\n',
+            ),
+        },
+        {
+            id: 'ruby1-l3-write',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby1-l3-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                looks: ['looks_sayforsecs'],
+                sensing: ['sensing_askandwait', 'sensing_answer'],
+                data: ['data_setvariableto', 'data_variable'],
+            },
+            steps: withTitles('ruby1-l3-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L3_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  ask("＿＿")\n  $name = ＿＿\n  say(＿＿, 2)\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l3-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: ['sensing_askandwait', 'data_setvariableto'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R1_L3_WRITE,
+        },
+    ],
+});
+
+// レッスン 4「おいかけっこ」（#3047）: ブロックのコースの「おいかけよう」「つかまえよう」（#2805・書籍の第 1 章の「ネコが
+// マウスを追いかけ、つかまえる」）の Ruby。読む・書きかえる段は「つかまえよう」の答え（ネコがネズミを追いかけ、ふれたら言う。
+// ネズミはマウスのポインターへ行く）で始め、書く段は「おいかけよう」（ネコがマウスのポインターを追いかける）を白紙から書く。
+// ネズミのプログラムは spriteCodes で入れる（いなければライブラリから足す）。ルビータブに出るのはネコのプログラム
+// （ブロックのコースの「つかまえよう」と同じ catchCatCode）
+const R1_L4_CODE = r1Code((w) => catchCatCode(w.caught));
+const R1_L4_MOUSE = [{ sprite: CATCH_MOUSE, code: CATCH_MOUSE_CODE }];
+const R1_L4_SETUP = { code: R1_L4_CODE, spriteCodes: R1_L4_MOUSE };
+// 書きかえる段の判定のきっかけ: 旗で、ネコがネズミ（マウスのポインターではない）へ向いた
+const R1_L4_POINT_MOUSE = { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } };
+const rubyLesson4 = defineLesson({
+    id: 'ruby1-l4',
+    challenges: [
+        {
+            id: 'ruby1-l4-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-read', 'task'),
+            setup: R1_L4_SETUP,
+            partQuiz: r1LineQuiz('ruby1-l4-read', [3, 5, 6]),
+            steps: withTitles('ruby1-l4-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R1_L4_CODE, ruby: R1_L4_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l4-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R1_L4_CODE,
+            spriteCodes: R1_L4_MOUSE,
+        },
+        {
+            id: 'ruby1-l4-edit-speed',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-edit-speed', 'task'),
+            setup: R1_L4_SETUP,
+            steps: withTitles('ruby1-l4-edit-speed', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R1_L4_CODE,
+                    ruby: R1_L4_CODE,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l4-edit-speed', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [R1_L4_POINT_MOUSE, { opcode: 'motion_movesteps', args: { STEPS: { ne: 10 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code((w) => catchCatCode(w.caught).replace('move(10)', 'move(5)')),
+            spriteCodes: R1_L4_MOUSE,
+        },
+        {
+            id: 'ruby1-l4-edit-say',
+            // 答えはブロックのコースの「つかまえよう」と同じ形（動きと制御が 3 つずつ）なので、色も同じ動き
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-edit-say', 'task'),
+            setup: R1_L4_SETUP,
+            steps: withTitles('ruby1-l4-edit-say', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(6),
+                    blocks: R1_L4_CODE,
+                    ruby: R1_L4_CODE,
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby1-l4-edit-say', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [
+                        R1_L4_POINT_MOUSE,
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+                        { opcode: 'looks_say', args: { MESSAGE: r1Changed('caught') } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r1Code((w) => catchCatCode(w.yay)),
+            spriteCodes: R1_L4_MOUSE,
+        },
+        {
+            id: 'ruby1-l4-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby1-l4-write', 'task'),
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: ['control_forever'],
+                motion: ['motion_pointtowards', 'motion_movesteps'],
+            },
+            steps: withTitles('ruby1-l4-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: CHASE_CODE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: 'when_flag_clicked do\n  ＿＿ do\n    point_towards("_mouse_")\n    move(＿＿)\n  end\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby1-l4-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenflagclicked' },
+                    blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: CHASE_CODE,
+        },
+    ],
+});
+
+// コース「正多角形をかこう（Ruby）」（R2・Ruby のコース・#3048・EPIC #2806）。ブロックのコース「正多角形をかこう」（#1635）の
+// Ruby 版。`pen.down`・`N.times`・`360 / n`・変数を、R1 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
+// 書きかえる段は**数だけを書きかえて図形を変える**（Ruby では数を変えるだけで形が変わる）。レッスン 1 は回る角度を直接書き、
+// レッスン 2 は角度を 360 / 角の数 で計算し、レッスン 3 は角の数を変数 `$n` にして、1 か所を変えるだけで図形を変える。
+// ペンはコースの setup で読み込む。答えのプログラムはブロックのコースと同じく左に回す（形がステージの真ん中から上にかける）。
+// 判定はブロックのコースと同じく回る角度と回数で見て（右に回しても通す）、「ルビータブで書きかえて動かした」を足す。
+
+// 旗 → 全部消す → ペンを下ろす のあとに body（2 つ下げた行）をつなげる。ルビータブに出る形と同じにするため、
+// polygonCode と違って、body の最後の改行のあと（空の行）は字下げしない（最後の end の前に空白を残さない）
+const r2Code = (body) => `${POLYGON_PEN}${body.replace(/^(?=.)/gm, '  ')}end\n`;
+const R2_TIMES_TURN = (times, steps, degrees) => r2Code(polygonRepeat(times, steps, degrees));
+// 角の数を変数 `$n` にした正多角形（turn は回る角度の式）
+const r2Variable = (n, steps, turn = '360 / $n') =>
+    r2Code(`$n = ${n}\n$n.times do\n  move(${steps})\n  turn_left(${turn})\nend\n`);
+// 白紙から書く段の命令一覧（ペン・くり返す・歩動かす・回す）
+const R2_WRITE_BLOCKS = {
+    ...POLYGON_EVENT,
+    ...POLYGON_PEN_BLOCKS,
+    ...POLYGON_REPEAT,
+    motion: ['motion_movesteps', 'motion_turnleft', 'motion_turnright'],
+};
+const R2_SET_N = 'data_setvariableto';
+
+// レッスン 1「くり返しで正多角形をかこう」: pen.clear・pen.down・N.times・move・turn_left（角度は直接書く）
+const R2_L1_CODE = R2_TIMES_TURN(4, 100, 90);
+const R2_L1_WRITE = R2_TIMES_TURN(3, 100, 120);
+const ruby2Lesson1 = defineLesson({
+    id: 'ruby2-l1',
+    challenges: [
+        {
+            id: 'ruby2-l1-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-read', 'task'),
+            setup: { code: R2_L1_CODE },
+            partQuiz: r1LineQuiz('ruby2-l1-read', [3, 4, 6]),
+            steps: withTitles('ruby2-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L1_CODE, ruby: R2_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R2_L1_CODE,
+        },
+        // 1-2 正六角形にしよう: 4.times → 6.times、90 → 60
+        {
+            id: 'ruby2-l1-edit-hexagon',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-edit-hexagon', 'task'),
+            setup: { code: R2_L1_CODE },
+            steps: withTitles('ruby2-l1-edit-hexagon', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R2_TIMES_TURN(6, 100, 60),
+                    ruby: R2_TIMES_TURN(6, 100, 60),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l1-edit-hexagon', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(6, 60)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(6, 100, 60),
+        },
+        // 1-3 大きさを変えよう: move(100) の数（1 辺の長さ）を書きかえる
+        {
+            id: 'ruby2-l1-edit-size',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-edit-size', 'task'),
+            setup: { code: R2_L1_CODE },
+            steps: withTitles('ruby2-l1-edit-size', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(5),
+                    blocks: R2_TIMES_TURN(4, 50, 90),
+                    ruby: R2_TIMES_TURN(4, 50, 90),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l1-edit-size', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['control_repeat', { opcode: 'motion_movesteps', args: { STEPS: { ne: 100 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(4, 50, 90),
+        },
+        // 1-4（発展）正三角形を書こう: 白紙から（回るのは 180 − 60 = 120 度。ブロックのコースの 1 と同じ）
+        {
+            id: 'ruby2-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l1-write', 'task'),
+            allowedBlocks: R2_WRITE_BLOCKS,
+            steps: withTitles('ruby2-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L1_WRITE },
+                { target: HINT_TARGETS.RUBY_EDITOR, ruby: R2_TIMES_TURN('＿＿', 100, '＿＿') },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby2-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['pen_penDown', 'control_repeat', polygonTurns(3, 120)],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「角度を計算しよう」: 回る角度を 360 / 角の数 で書く（1 周 360 度を角の数で分ける）。式の形は見ない
+// （45 と直接書いても通す）。360 を割り切れる角の数だけを使う（Ruby の整数の割り算で迷わないように）
+const R2_L2_CODE = R2_TIMES_TURN(6, 60, '360 / 6');
+const R2_L2_WRITE = R2_TIMES_TURN(10, 40, '360 / 10');
+const ruby2Lesson2 = defineLesson({
+    id: 'ruby2-l2',
+    challenges: [
+        {
+            id: 'ruby2-l2-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-read', 'task'),
+            setup: { code: R2_L2_CODE },
+            partQuiz: r1LineQuiz('ruby2-l2-read', [2, 4, 6]),
+            steps: withTitles('ruby2-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L2_CODE, ruby: R2_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R2_L2_CODE,
+        },
+        // 2-2 正八角形にしよう: 6 を 8 に（2 か所）
+        {
+            id: 'ruby2-l2-edit-octagon',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-edit-octagon', 'task'),
+            setup: { code: R2_L2_CODE },
+            steps: withTitles('ruby2-l2-edit-octagon', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R2_TIMES_TURN(8, 60, '360 / 8'),
+                    ruby: R2_TIMES_TURN(8, 60, '360 / 8'),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l2-edit-octagon', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(8, 45)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(8, 60, '360 / 8'),
+        },
+        // 2-3 円に近づけよう: 角の数を 36 にして、1 辺を短く（move(10)）。ブロックのコースの 5 と同じ正三十六角形
+        {
+            id: 'ruby2-l2-edit-circle',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-edit-circle', 'task'),
+            setup: { code: R2_L2_CODE },
+            steps: withTitles('ruby2-l2-edit-circle', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R2_TIMES_TURN(36, 10, '360 / 36'),
+                    ruby: R2_TIMES_TURN(36, 10, '360 / 36'),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l2-edit-circle', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(36, 10)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_TIMES_TURN(36, 10, '360 / 36'),
+        },
+        // 2-4（発展）正十角形を書こう: 白紙から、角度を 360 / 10 で
+        {
+            id: 'ruby2-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby2-l2-write', 'task'),
+            allowedBlocks: { ...R2_WRITE_BLOCKS, operators: ['operator_divide'] },
+            steps: withTitles('ruby2-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L2_WRITE },
+                { target: HINT_TARGETS.RUBY_EDITOR, ruby: R2_TIMES_TURN('＿＿', 40, '360 / ＿＿') },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby2-l2-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    blocks: ['pen_penDown', 'control_repeat', polygonTurns(10, 36)],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L2_WRITE,
+        },
+    ],
+});
+
+// レッスン 3「変数で形を変えよう」: 角の数を変数 `$n`（すべてのスプライト用）にし、`$n.times` と `360 / $n` で使う。
+// `$n = 6` の 1 か所を変えるだけで、どの正多角形もかける。星は 720 / $n（2 周して 5 つのとがり）。
+// 星は辺を 150 にする（辺が 60 だと、中央のネコ（およそ 96 × 101）の下にほとんど隠れて、かけたことが見えない）
+const R2_L3_CODE = r2Variable(6, 60);
+const R2_L3_WRITE = r2Variable(5, 60);
+const R2_L3_STAR = r2Variable(5, 150, '720 / $n');
+const ruby2Lesson3 = defineLesson({
+    id: 'ruby2-l3',
+    challenges: [
+        {
+            id: 'ruby2-l3-read',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-read', 'task'),
+            setup: { code: R2_L3_CODE },
+            partQuiz: r1LineQuiz('ruby2-l3-read', [4, 5, 7]),
+            steps: withTitles('ruby2-l3-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L3_CODE, ruby: R2_L3_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l3-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R2_L3_CODE,
+        },
+        // 3-2 変数だけを変えよう: `$n = 6` の 6 をほかの数に（回る角度も 360 / $n で変わる）
+        {
+            id: 'ruby2-l3-edit-n',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-edit-n', 'task'),
+            setup: { code: R2_L3_CODE },
+            steps: withTitles('ruby2-l3-edit-n', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: r2Variable(8, 60),
+                    ruby: r2Variable(8, 60),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l3-edit-n', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    together: true,
+                    blocks: [
+                        { opcode: R2_SET_N, args: { VALUE: { ne: 6 } } },
+                        'control_repeat',
+                        { opcode: POLYGON_TURNS, args: { DEGREES: { ne: 60 } } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r2Variable(8, 60),
+        },
+        // 3-3 星をかこう: `$n = 5` にして、360 を 720 に（2 周して、とがりが 5 つの星・144 度）。
+        // ネコに隠れないよう、move(60) を move(150) にして大きくする（判定は辺の長さによらない）
+        {
+            id: 'ruby2-l3-edit-star',
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-edit-star', 'task'),
+            setup: { code: R2_L3_CODE },
+            steps: withTitles('ruby2-l3-edit-star', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(4), blocks: R2_L3_STAR, ruby: R2_L3_STAR },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(7) },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby2-l3-edit-star', 2),
+            goal: [
+                { type: 'uses', trigger: POLYGON_FLAG, blocks: ['control_repeat', polygonTurns(5, 144)] },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L3_STAR,
+        },
+        // 3-4（発展）変数で正五角形を書こう: 白紙から、`$n = 5` と `$n.times`・`360 / $n`
+        {
+            id: 'ruby2-l3-write',
+            advanced: true,
+            card: { category: CATEGORIES.VARIABLES, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby2-l3-write', 'task'),
+            allowedBlocks: {
+                ...R2_WRITE_BLOCKS,
+                operators: ['operator_divide'],
+                data: [R2_SET_N, 'data_variable'],
+            },
+            steps: withTitles('ruby2-l3-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R2_L3_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r2Code('$n = ＿＿\n＿＿.times do\n  move(60)\n  turn_left(360 / ＿＿)\nend\n'),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby2-l3-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: POLYGON_FLAG,
+                    together: true,
+                    blocks: ['pen_penDown', R2_SET_N, 'control_repeat', polygonTurns(5, 72)],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R2_L3_WRITE,
+        },
+    ],
+});
+
+// コース「ちほうクイズをつくろう（Ruby）」（R3・Ruby のコース・#3049・EPIC #2806）。ブロックのコース「ちほうクイズをつくろう」
+// （#2797）の Ruby 版。`==`（くらべる）と配列（リスト）を、R1・R2 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
+// レッスン 1 は 1 問のクイズ（ask・if answer == "…"・else）、レッスン 2 はリストに入れた問題を順に出す（push・[番号 - 1]）。
+// 答えのプログラムはブロックのコースと同じもの（REGION_WORDS の文字）で、変数とリストの名前だけを英字にする（R1 と同じ。
+// Ruby の名前を日本語で打たなくてよい）。判定はブロックのコースと同じく言った文字・答え・リストの中身で見て、
+// 「ルビータブで書きかえて動かした」を足す。Ruby の文の形は見ない
+const R3_NAMES = {
+    number: '$number',
+    prefectures: '$prefectures',
+    regions: '$regions',
+};
+// 書きかえる段・書く段の答えのプログラムの文字（locale ごと）
+const R3_WORDS = {
+    ja: {
+        wrongTohoku: 'ざんねん！ とうほく地方だよ',
+        wrongShikoku: 'ざんねん！ しこく地方だよ',
+        great: 'やったね！ せいかい！',
+        added: ['大分', 'きゅうしゅう'],
+        swapped: ['長野', 'ちゅうぶ'],
+    },
+    'ja-Hira': {
+        wrongTohoku: 'ざんねん！ とうほくちほうだよ',
+        wrongShikoku: 'ざんねん！ しこくちほうだよ',
+        great: 'やったね！ せいかい！',
+        added: ['おおいた', 'きゅうしゅう'],
+        swapped: ['ながの', 'ちゅうぶ'],
+    },
+    en: {
+        wrongTohoku: 'Sorry! It is Tohoku.',
+        wrongShikoku: 'Sorry! It is Shikoku.',
+        great: 'Great! Correct!',
+        added: ['Oita', 'Kyushu'],
+        swapped: ['Nagano', 'Chubu'],
+    },
+};
+const r3Code = (make) =>
+    Object.fromEntries(
+        Object.entries(REGION_WORDS).map(([locale, words]) => [
+            locale,
+            make({ ...words, ...R3_NAMES, ...R3_WORDS[locale] }),
+        ]),
+    );
+// 1 問のクイズ（問いの県・くらべる答え・言う文字を変えられる）
+const r3AskCode = (w, i, correct, wrong) =>
+    `when_flag_clicked do\n  ask("${regionQuestion(w, i)}")\n  if answer == "${w.quiz[i][1]}"\n` +
+    `    say("${correct}", 2)\n  else\n    say("${wrong}", 2)\n  end\nend\n`;
+// リストから順に出すクイズ（問題の並びと、くり返す回数を変えられる）
+const r3ListCode = (w, quiz = w.quiz) =>
+    `when_flag_clicked do\n${indent(regionFillLists({ ...w, quiz }) + regionListLoop(w), 1)}end\n`.replace(
+        '3.times do',
+        `${quiz.length}.times do`,
+    );
+// 正しい答えのときにほめる（「せいかい」を言う）。答えはどれでも
+const R3_ANY_ANSWER = /\S/;
+// 「せいかい」を言わない（まちがえたときの言葉）
+const R3_NOT_CORRECT_TEXT = new RegExp(`^(?![\\s\\S]*(${REGION_CORRECT_TEXT.source}))\\S`, 'i');
+// 書きかえる前の問い（鳥取県）ではない問い
+const R3_NOT_TOTTORI = /^(?![\s\S]*(鳥取|とっとり|tottori))\S/i;
+// 書きかえる前の「せいかい！」のままではない、空でない文字（前後の空白だけを足したものは書きかえていない）
+const R3_NOT_CORRECT_WORD = /^(?!\s*(せいかい！|Correct!)\s*$)\s*\S/;
+// はじめのリストに無い地方（中国・東北・四国のどれでもない）の答え
+const R3_NEW_REGION =
+    /^(?!\s*(中国|ちゅうごく|chugoku|東北|とうほく|tohoku|四国|しこく|shikoku)(地方|ちほう)?\s*$)\s*\S/i;
+const R3_FLAG = REGION_FLAG;
+
+// レッスン 1「聞いてくらべよう」: ask・answer・if answer == "…"・else（ブロックのコースの 1 と同じプログラム）
+const R3_L1_CODE = REGION_ASK;
+const R3_L1_WRITE = r3Code((w) => r3AskCode(w, 2, w.correct, w.wrongShikoku));
+const ruby3Lesson1 = defineLesson({
+    id: 'ruby3-l1',
+    challenges: [
+        {
+            id: 'ruby3-l1-read',
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby3-l1-read', 'task'),
+            setup: { code: R3_L1_CODE },
+            partQuiz: r1LineQuiz('ruby3-l1-read', [2, 3, 5]),
+            steps: withTitles('ruby3-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L1_CODE, ruby: R3_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R3_L1_CODE,
+        },
+        // 1-2 問題を変えよう: 鳥取県を宮城県に、くらべる答えを「とうほく」に（言う文字も合わせる）。判定は、鳥取県でない問いを
+        // 聞き、「ちゅうごく」でない答えに「せいかい」と言ったこと（== の右を書きかえた）
+        {
+            id: 'ruby3-l1-edit-question',
+            // 見た目 2・調べる 2 で同数なので、メインは書きかえる問い（ask）の調べる
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby3-l1-edit-question', 'task'),
+            setup: { code: R3_L1_CODE },
+            steps: withTitles('ruby3-l1-edit-question', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(2),
+                    blocks: r3Code((w) => r3AskCode(w, 1, w.correct, w.wrongTohoku)),
+                    ruby: r3Code((w) => r3AskCode(w, 1, w.correct, w.wrongTohoku)),
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(3) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l1-edit-question', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    blocks: [{ opcode: 'sensing_askandwait', args: { QUESTION: R3_NOT_TOTTORI } }],
+                },
+                { type: 'said', trigger: R3_FLAG, text: REGION_CORRECT_TEXT, answer: REGION_WRONG_ANSWER },
+                { type: 'rubyEdited' },
+            ],
+            code: r3Code((w) => r3AskCode(w, 1, w.correct, w.wrongTohoku)),
+        },
+        // 1-3 ほめる言葉を変えよう: 「せいかい！」を書きかえる。判定は、正しい答えのときに「せいかい！」でない言葉を言ったこと
+        {
+            id: 'ruby3-l1-edit-say',
+            // 見た目 2・調べる 2 で同数なので、書きかえる言葉（say）の見た目の色
+            card: { category: CATEGORIES.LOOKS, main: CATEGORIES.LOOKS },
+            task: challengeMessage('ruby3-l1-edit-say', 'task'),
+            setup: { code: R3_L1_CODE },
+            steps: withTitles('ruby3-l1-edit-say', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: r3Code((w) => r3AskCode(w, 0, w.great, w.wrong)),
+                    ruby: r3Code((w) => r3AskCode(w, 0, w.great, w.wrong)),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l1-edit-say', 2),
+            goal: [
+                { type: 'said', trigger: R3_FLAG, text: R3_NOT_CORRECT_WORD, answer: REGION_CORRECT_ANSWER },
+                { type: 'rubyEdited' },
+            ],
+            code: r3Code((w) => r3AskCode(w, 0, w.great, w.wrong)),
+        },
+        // 1-4（発展）クイズを書こう: 白紙から、香川県の 1 問のクイズを書く。判定は、もし〜なら でなければ を動かし、
+        // 正しい答えに「せいかい」と言い、まちがった答えに「せいかい」でない言葉を言ったこと
+        {
+            id: 'ruby3-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby3-l1-write', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                sensing: ['sensing_askandwait', 'sensing_answer'],
+                control: ['control_if_else'],
+                ...REGION_OPERATORS,
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('ruby3-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L1_WRITE },
+                { target: HINT_TARGETS.RUBY_EDITOR, ruby: r3Code((w) => r3AskCode(w, 2, w.correct, '＿＿')) },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby3-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    together: true,
+                    blocks: ['sensing_askandwait', 'control_if_else'],
+                },
+                { type: 'said', trigger: R3_FLAG, text: REGION_CORRECT_TEXT, answer: R3_ANY_ANSWER },
+                { type: 'said', trigger: R3_FLAG, text: R3_NOT_CORRECT_TEXT, answer: R3_ANY_ANSWER },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「リストから順に出そう」: リスト（Ruby の配列）に push で入れ、`[$number - 1]` で順に取り出して == でくらべる
+// （ブロックのコースの 3 と同じプログラム）。Ruby の配列は 0 番から数えるので `$number - 1` 番目を取り出す
+const R3_L2_CODE = r3Code((w) => r3ListCode(w));
+const R3_L2_ADDED = r3Code((w) => r3ListCode(w, [...w.quiz, w.added]));
+const R3_L2_SWAPPED = r3Code((w) => r3ListCode(w, [w.quiz[0], w.swapped, w.quiz[2]]));
+const R3_L2_WRITE = r3Code(
+    (w) =>
+        `when_flag_clicked do\n  ${w.prefectures}.clear\n` +
+        `${w.quiz.map(([name]) => `  ${w.prefectures}.push("${name}")\n`).join('')}` +
+        `  ${w.number} = 1\n  3.times do\n    say(${w.prefectures}[${w.number} - 1], 2)\n` +
+        `    ${w.number} += 1\n  end\nend\n`,
+);
+const ruby3Lesson2 = defineLesson({
+    id: 'ruby3-l2',
+    challenges: [
+        {
+            id: 'ruby3-l2-read',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-read', 'task'),
+            setup: { code: R3_L2_CODE },
+            partQuiz: r1LineQuiz('ruby3-l2-read', [3, 13, 18]),
+            steps: withTitles('ruby3-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L2_CODE, ruby: R3_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R3_L2_CODE,
+        },
+        // 2-2 問題を 1 つ増やそう: 2 つのリストに大分県・きゅうしゅうを足し、3.times を 4.times に。判定は、リストが 4 つずつで、
+        // 4 つのちがう問いを聞いたこと
+        {
+            id: 'ruby3-l2-edit-add',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-edit-add', 'task'),
+            setup: { code: R3_L2_CODE },
+            steps: withTitles('ruby3-l2-edit-add', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5), blocks: R3_L2_ADDED, ruby: R3_L2_ADDED },
+                // 「〜の下に」と置く場所を言う段には、つないだ絵を出す（hint-pictures のテスト）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(9), blocks: R3_L2_ADDED },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(11) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l2-edit-add', 2),
+            goal: [
+                { type: 'list', name: regionNames('prefectures'), length: { gte: 4 } },
+                { type: 'list', name: regionNames('regions'), length: { gte: 4 } },
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'sensing_askandwait', distinct: 'QUESTION', count: 4 }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L2_ADDED,
+        },
+        // 2-3 問題を入れかえよう: 宮城県・とうほくを、長野県・ちゅうぶに。判定は、はじめのリストに無い地方の答えに
+        // 「せいかい」と言ったこと（2 つのリストの同じ番目を書きかえた）
+        {
+            id: 'ruby3-l2-edit-item',
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-edit-item', 'task'),
+            setup: { code: R3_L2_CODE },
+            steps: withTitles('ruby3-l2-edit-item', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(4),
+                    blocks: R3_L2_SWAPPED,
+                    ruby: R3_L2_SWAPPED,
+                },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(8) },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby3-l2-edit-item', 2),
+            goal: [
+                { type: 'said', trigger: R3_FLAG, text: REGION_CORRECT_TEXT, answer: R3_NEW_REGION },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L2_SWAPPED,
+        },
+        // 2-4（発展）リストを順に言おう: 白紙から、リストに県を 3 つ入れ、番号を 1 ずつふやして順に言う
+        {
+            id: 'ruby3-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.LISTS, main: CATEGORIES.LISTS },
+            task: challengeMessage('ruby3-l2-write', 'task'),
+            allowedBlocks: {
+                ...REGION_EVENT,
+                control: ['control_repeat'],
+                operators: ['operator_subtract'],
+                data: [
+                    'data_setvariableto',
+                    'data_changevariableby',
+                    'data_variable',
+                    'data_deletealloflist',
+                    'data_addtolist',
+                    'data_itemoflist',
+                ],
+                looks: ['looks_sayforsecs'],
+            },
+            steps: withTitles('ruby3-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R3_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r3Code(
+                        (w) =>
+                            `when_flag_clicked do\n  ${w.prefectures}.clear\n  ${w.prefectures}.push("＿＿")\n` +
+                            `  ${w.number} = 1\n  ＿＿.times do\n    say(${w.prefectures}[＿＿ - 1], 2)\n` +
+                            `    ${w.number} += 1\n  end\nend\n`,
+                    ),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby3-l2-write', 2),
+            goal: [
+                { type: 'list', name: regionNames('prefectures'), length: { gte: 3 } },
+                // リストから取り出して、ちがう県を 3 つ言った（$number をふやし忘れて同じ県ばかり言うのは通さない）
+                {
+                    type: 'uses',
+                    trigger: R3_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat',
+                        { opcode: 'data_itemoflist', count: 3 },
+                        { opcode: ['looks_sayforsecs', 'looks_say'], distinct: 'MESSAGE', count: 3 },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R3_L2_WRITE,
+        },
+    ],
+});
+
+// コース「リズムをつくろう（Ruby）」（R4・Ruby のコース・#3050・EPIC #2806）。ブロックのコース「リズムをつくろう」（#2796）の
+// Ruby 版。音楽の命令（music.play_drum・music.rest・music.instrument・music.play_note）とくり返しを、R1〜R3 と同じ
+// 「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。レッスン 1 はドラムと休みを N.times でくり返すリズム（ブロックのコースの 2）、
+// レッスン 2 は楽器をえらび、キーで音符を鳴らすメロディ（ブロックのコースの 5）。音楽はコースの setup で読み込む。
+// 拍はブロックのコースと同じ Scratch の数え方（4 分音符 = 1 拍）。判定はブロックのコースと同じく鳴らしたドラム・音符と
+// 拍の数で見て、「ルビータブで書きかえて動かした」を足す。Ruby の文の形は見ない
+const R4_FLAG = RHYTHM_FLAG;
+// ルビータブに出る形と同じにするため、rhythmScript / rhythmRepeat と違って、body の最後の改行のあと（空の行）は字下げしない
+// （r2Code と同じ。最後の end の前に空白を残さない）
+const r4Indent = (body) => body.replace(/^(?=.)/gm, '  ');
+const r4Script = (body) => `when_flag_clicked do\n${r4Indent(body)}end\n`;
+const r4Repeat = (times, body) => `${times}.times do\n${r4Indent(body)}end\n`;
+// ドラムの命令一覧（ドラムと休む）・くり返す
+const R4_DRUM_BLOCKS = { ...RHYTHM_EVENT, ...RHYTHM_REPEAT, ...RHYTHM_DRUMS };
+// 「タン・タン・タン・ウン」の 1 つ目のドラムだけを drum にしたもの（times 回くり返す）
+const r4Measures = (times, drum = RHYTHM_SNARE) =>
+    r4Script(r4Repeat(times, rhythmDrum(drum, 1) + rhythmDrum(RHYTHM_SNARE, 1).repeat(2) + rhythmRest(1)));
+// キーで音符を鳴らすスクリプト（ルビータブに出る形と同じく、スクリプトのあいだは空の行）
+const r4KeyScripts = (notes) => RHYTHM_KEYS.map(([key], i) => rhythmKeyScript(key, notes[i])).join('\n');
+const r4Melody = (instrument, notes = RHYTHM_KEYS.map(([, n]) => n)) =>
+    `when_flag_clicked do\n  music.instrument = ${instrument}\nend\n\n${r4KeyScripts(notes)}`;
+
+// レッスン 1「くり返しでリズムをつくろう」: music.play_drum・music.rest・N.times（ブロックのコースの 2 と同じプログラム）
+const R4_L1_CODE = r4Measures(4);
+// 「ドン・タン」（バスドラムとスネアドラムを 1 拍ずつ）を 8 回
+const R4_L1_WRITE = r4Script(r4Repeat(8, rhythmDrum(RHYTHM_BASS, 1) + rhythmDrum(RHYTHM_SNARE, 1)));
+const ruby4Lesson1 = defineLesson({
+    id: 'ruby4-l1',
+    challenges: [
+        // 1-1 読む: 「4 回繰り返す」「1 拍休む」と、くり返しのおわりの end（同じ文の行がほかに無いものだけを聞く）
+        {
+            id: 'ruby4-l1-read',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l1-read', 'task'),
+            setup: { code: R4_L1_CODE },
+            partQuiz: r1LineQuiz('ruby4-l1-read', [2, 6, 7]),
+            steps: withTitles('ruby4-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L1_CODE, ruby: R4_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby4-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R4_L1_CODE,
+        },
+        // 1-2 ドラムの音を変えよう: 1 つ目の drum: 1（スネアドラム）を drum: 2（バスドラム）に。判定は、スネアドラムでない
+        // ドラムを鳴らしたこと（どのドラムでもよい）
+        {
+            id: 'ruby4-l1-edit-drum',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l1-edit-drum', 'task'),
+            setup: { code: R4_L1_CODE },
+            steps: withTitles('ruby4-l1-edit-drum', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(3),
+                    blocks: r4Measures(4, RHYTHM_BASS),
+                    ruby: r4Measures(4, RHYTHM_BASS),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby4-l1-edit-drum', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    blocks: [{ opcode: 'music_playDrumForBeats', args: { DRUM: { ne: RHYTHM_SNARE } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r4Measures(4, RHYTHM_BASS),
+        },
+        // 1-3 くり返す回数を変えよう: 4.times を 8.times に（8 小節）。判定は、4 回でないくり返しでドラムを鳴らしたこと
+        {
+            id: 'ruby4-l1-edit-times',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l1-edit-times', 'task'),
+            setup: { code: R4_L1_CODE },
+            steps: withTitles('ruby4-l1-edit-times', [
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    focus: r1RubyLine(2),
+                    blocks: r4Measures(8),
+                    ruby: r4Measures(8),
+                },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby4-l1-edit-times', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    together: true,
+                    blocks: [{ opcode: 'control_repeat', args: { TIMES: { ne: 4 } } }, 'music_playDrumForBeats'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: r4Measures(8),
+        },
+        // 1-4（発展）「ドン・タン」を書こう: 白紙から、バスドラムとスネアドラムを交互に 8 回くり返す
+        {
+            id: 'ruby4-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l1-write', 'task'),
+            allowedBlocks: R4_DRUM_BLOCKS,
+            steps: withTitles('ruby4-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L1_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r4Script(r4Repeat('＿＿', 'music.play_drum(drum: ＿＿, beats: 1)\n'.repeat(2))),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby4-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    together: true,
+                    blocks: [
+                        'control_repeat',
+                        { opcode: 'music_playDrumForBeats', args: { DRUM: RHYTHM_BASS } },
+                        { opcode: 'music_playDrumForBeats', args: { DRUM: RHYTHM_SNARE } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L1_WRITE,
+        },
+    ],
+});
+
+// レッスン 2「キーでメロディを鳴らそう」: music.instrument・when_key_pressed・music.play_note（ブロックのコースの 5 と同じ
+// プログラム。楽器はピアノ（1）から始める）
+const R4_L2_CODE = r4Melody(1);
+const R4_L2_ORGAN = r4Melody(3);
+// 3 のキーをミ（64）からソ（67）に
+const R4_L2_SOL = r4Melody(1, [60, 62, 67]);
+// 「ドレミ」（0.5 拍・0.5 拍・1 拍）を 2 回くり返すメロディ
+const r4Note = (n, beats) => `music.play_note(note: ${n}, beats: ${beats})\n`;
+const R4_L2_WRITE = r4Script(r4Repeat(2, r4Note(60, 0.5) + r4Note(62, 0.5) + r4Note(64, 1)));
+const ruby4Lesson2 = defineLesson({
+    id: 'ruby4-l2',
+    challenges: [
+        {
+            id: 'ruby4-l2-read',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l2-read', 'task'),
+            setup: { code: R4_L2_CODE },
+            partQuiz: r1LineQuiz('ruby4-l2-read', [2, 5, 10]),
+            steps: withTitles('ruby4-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L2_CODE, ruby: R4_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('ruby4-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R4_L2_CODE,
+        },
+        // 2-2 楽器を変えよう: music.instrument = 1（ピアノ）を 3（オルガン）などに。判定は、ピアノでない楽器にしたこと
+        {
+            id: 'ruby4-l2-edit-instrument',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l2-edit-instrument', 'task'),
+            setup: { code: R4_L2_CODE },
+            steps: withTitles('ruby4-l2-edit-instrument', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(2), blocks: R4_L2_ORGAN, ruby: R4_L2_ORGAN },
+                // 旗で楽器を決めてから、キーで鳴らす（試すヒントは最後の 1 つだけ）
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('ruby4-l2-edit-instrument', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    blocks: [{ opcode: 'music_setInstrument', args: { INSTRUMENT: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L2_ORGAN,
+        },
+        // 2-3 音を変えよう: 3 のキーのミ（64）をソ（67）に。判定は、3 のキーでミでない音符を鳴らしたこと（どの音でもよい）
+        {
+            id: 'ruby4-l2-edit-note',
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.EXTENSIONS },
+            task: challengeMessage('ruby4-l2-edit-note', 'task'),
+            setup: { code: R4_L2_CODE },
+            steps: withTitles('ruby4-l2-edit-note', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(14), blocks: R4_L2_SOL, ruby: R4_L2_SOL },
+                { target: HINT_TARGETS.KEYBOARD },
+            ]),
+            debug: debugTips('ruby4-l2-edit-note', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: '3' },
+                    blocks: [{ opcode: 'music_playNoteForBeats', args: { NOTE: { ne: 64 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L2_SOL,
+        },
+        // 2-4（発展）メロディをくり返そう: 白紙から、旗で「ドレミ」を 2 回くり返す。判定は、くり返しの中で 3 つのちがう音符を
+        // 鳴らしたこと
+        {
+            id: 'ruby4-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.EXTENSIONS, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby4-l2-write', 'task'),
+            allowedBlocks: {
+                ...RHYTHM_EVENT,
+                ...RHYTHM_REPEAT,
+                music: [{ opcode: 'music_playNoteForBeats', inputs: { NOTE: 60, BEATS: 1 } }],
+            },
+            steps: withTitles('ruby4-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R4_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: r4Script(r4Repeat(2, r4Note(60, 0.5) + r4Note('＿＿', 0.5) + r4Note('＿＿', 1))),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby4-l2-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R4_FLAG,
+                    together: true,
+                    blocks: ['control_repeat', { opcode: 'music_playNoteForBeats', distinct: 'NOTE', count: 3 }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R4_L2_WRITE,
+        },
+    ],
+});
+
+// コース「キャッチゲームをつくろう（Ruby）」（R5・Ruby のコース・#3051・EPIC #2806）。ブロックのコース「キャッチゲームを
+// つくろう」（#2798）の Ruby 版。イベント（旗・矢印キー・`until`・`if touching?`）とクローン（`create_clone`・
+// `when_start_as_a_clone`・`delete_this_clone`）を、R1〜R4 と同じ「読む → 書きかえる ×2 → 書く（発展）」の段で学ぶ。
+// レッスン 1 はリンゴを落としてボウルでキャッチする（ブロックのコースの 3 と同じプログラム）、レッスン 2 はクローンで
+// たくさん落とす（ブロックのコースの 5）。どのチャレンジもネコを Apple と Bowl に置きかえて始め、ボウルの矢印キーの
+// プログラム（ブロックのコースの 1 の答え）を入れておく（レッスン 1 の書く段だけは、ボウルのそのプログラムを白紙から書く）。
+// 得点の変数は英字の `$score`（R1・R3 と同じ。Ruby の名前を日本語で打たなくてよい）。判定はブロックのコースと同じく
+// 動いた結果（落ちる速さ・言った文字・クローンの数・得点のふやし方）で見て、「ルビータブで書きかえて動かした」を足す
+const R5_FLAG = CATCH_FLAG;
+// ルビータブは「〜ずつ変える」の負の数を `self.y -= 5` と書く（`self.y += -5` ではない）。読む段は行で聞き、書きかえる段は
+// その行の数を書きかえるので、ルビータブに出る形と同じにする
+const r5Ruby = (code) => code.replace(/\+= -(\d+)/g, '-= $1');
+const R5_BOWL_CODE = r5Ruby(CATCH_BOWL_CODE);
+const R5_SPRITE_CODES = [{ sprite: CATCH_BOWL, code: R5_BOWL_CODE }];
+const R5_START = Object.freeze({ sprites: [CATCH_APPLE, CATCH_BOWL], spriteCodes: R5_SPRITE_CODES });
+const r5Map = (code, change) =>
+    Object.fromEntries(Object.entries(code).map(([locale, c]) => [locale, change(c, locale)]));
+
+// レッスン 1「リンゴを落としてキャッチしよう」: until touching?・self.y +=・if touching?("Bowl")・say
+const R5_L1_CODE = r5Map(CATCH_L3_CODE, r5Ruby);
+const R5_L1_SETUP = { ...R5_START, code: R5_L1_CODE };
+const R5_L1_FAST = r5Map(R5_L1_CODE, (code) => code.replace('self.y -= 5', 'self.y -= 10'));
+// キャッチしたときに言う言葉を「やったね！」に（ja と ja-Hira は同じひらがな）
+const R5_YAY = { ja: 'やったね！', 'ja-Hira': 'やったね！', en: 'Yay!' };
+const R5_L1_YAY = r5Map(R5_L1_CODE, (code, locale) => code.replace(CATCH_WORDS[locale].say, R5_YAY[locale]));
+// 書きかえる前の「キャッチ！」のままではない、空でない文字（前後の空白だけを足したものは書きかえていない）
+const R5_NOT_CAUGHT = /^(?!\s*(キャッチ！|Caught!)\s*$)\s*\S/;
+const R5_L1_WRITE = `${CATCH_BOWL_RIGHT}\nwhen_key_pressed("left arrow") do\n  self.x -= 10\nend\n`;
+const ruby5Lesson1 = defineLesson({
+    id: 'ruby5-l1',
+    challenges: [
+        // 1-1 読む: 「端に触れたまで繰り返す」「y座標を -5 ずつ変える」「もし Bowl に触れたなら」
+        {
+            id: 'ruby5-l1-read',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l1-read', 'task'),
+            setup: R5_L1_SETUP,
+            partQuiz: r1LineQuiz('ruby5-l1-read', [4, 5, 6]),
+            steps: withTitles('ruby5-l1-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L1_CODE, ruby: R5_L1_CODE },
+                // 答え方を指す行は、問いに出ない行（1 行目）にする（問いの答えを指さない）
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                // 読めたら、動かして確かめる（判定には入れない）
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby5-l1-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R5_L1_CODE,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 1-2 落ちる速さを変えよう: self.y -= 5 を -= 10 に。判定は、旗で「〜まで繰り返す」の中で 5 でない数だけ下へ動いた
+        {
+            id: 'ruby5-l1-edit-speed',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby5-l1-edit-speed', 'task'),
+            setup: R5_L1_SETUP,
+            steps: withTitles('ruby5-l1-edit-speed', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(5), blocks: R5_L1_FAST, ruby: R5_L1_FAST },
+                { target: HINT_TARGETS.GREEN_FLAG },
+            ]),
+            debug: debugTips('ruby5-l1-edit-speed', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R5_FLAG,
+                    together: true,
+                    blocks: ['control_repeat_until', { opcode: 'motion_changeyby', args: { DY: { lt: 0, ne: -5 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L1_FAST,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 1-3 キャッチしたときの言葉を変えよう: say("キャッチ！", 1) の文字を変える。判定は、ボウルに触れて、
+        // 「キャッチ！」でない言葉を言った
+        {
+            id: 'ruby5-l1-edit-say',
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.SENSING },
+            task: challengeMessage('ruby5-l1-edit-say', 'task'),
+            setup: R5_L1_SETUP,
+            steps: withTitles('ruby5-l1-edit-say', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(7), blocks: R5_L1_YAY, ruby: R5_L1_YAY },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l1-edit-say', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R5_FLAG,
+                    together: true,
+                    blocks: [
+                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: CATCH_BOWL } },
+                        { opcode: 'looks_sayforsecs', args: { MESSAGE: R5_NOT_CAUGHT } },
+                    ],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L1_YAY,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 1-4（発展）ボウルを動かそう: 白紙のボウルに、右と左の矢印キーで x 座標を変えるプログラムを書く。
+        // リンゴは 1-1 のプログラムで落ちてくる（spriteCodes）
+        {
+            id: 'ruby5-l1-write',
+            advanced: true,
+            card: { category: CATEGORIES.MOTION, main: CATEGORIES.MOTION },
+            task: challengeMessage('ruby5-l1-write', 'task'),
+            setup: { sprites: [CATCH_BOWL, CATCH_APPLE], spriteCodes: [{ sprite: CATCH_APPLE, code: R5_L1_CODE }] },
+            allowedBlocks: {
+                event: [{ opcode: 'event_whenkeypressed', fields: { KEY_OPTION: 'right arrow' } }],
+                motion: [{ opcode: 'motion_changexby', inputs: { DX: 10 } }],
+            },
+            steps: withTitles('ruby5-l1-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L1_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby:
+                        'when_key_pressed("right arrow") do\n  self.x += ＿＿\nend\n\n' +
+                        'when_key_pressed("＿＿") do\n  self.x -= ＿＿\nend\n',
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby5-l1-write', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'right arrow' },
+                    blocks: [{ opcode: 'motion_changexby', args: { DX: { gt: 0 } } }],
+                },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenkeypressed', key: 'left arrow' },
+                    blocks: [{ opcode: 'motion_changexby', args: { DX: { lt: 0 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L1_WRITE,
+            spriteCodes: [{ sprite: CATCH_APPLE, code: R5_L1_CODE }],
+        },
+    ],
+});
+
+// レッスン 2「クローンでたくさん落とそう」: create_clone・when_start_as_a_clone・delete_this_clone（ブロックのコースの 5 と
+// 同じプログラム。得点の変数だけ英字の $score）
+const R5_WORDS = { score: 'score' };
+const R5_L2_CODE = r5Ruby(`${catchCloneMaker(R5_WORDS)}\n${catchCloneFall(R5_WORDS)}`);
+const R5_L2_SETUP = { ...R5_START, code: R5_L2_CODE };
+const R5_L2_FAST = R5_L2_CODE.replace('sleep(1)', 'sleep(0.5)');
+const R5_L2_TEN = R5_L2_CODE.replace('$score += 1', '$score += 10');
+// 3 つのクローンを 1 秒ごとに作り、クローンはどこかの x の上から落ちて、端で消える
+const R5_L2_WRITE = r5Ruby(
+    'when_flag_clicked do\n  hide\n  3.times do\n    create_clone("_myself_")\n    sleep(1)\n  end\nend\n\n' +
+        `when_start_as_a_clone do\n  go_to([rand(-200..200), 140])\n  show\n${catchIndent(catchFall())}  delete_this_clone\nend\n`,
+);
+const ruby5Lesson2 = defineLesson({
+    id: 'ruby5-l2',
+    challenges: [
+        // 2-1 読む: 「自分自身のクローンを作る」「クローンされたとき」「このクローンを削除する」
+        {
+            id: 'ruby5-l2-read',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l2-read', 'task'),
+            setup: R5_L2_SETUP,
+            partQuiz: r1LineQuiz('ruby5-l2-read', [5, 10, 21]),
+            steps: withTitles('ruby5-l2-read', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L2_CODE, ruby: R5_L2_CODE },
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(1) },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l2-read', 1),
+            goal: [{ type: 'partQuiz', count: 3 }],
+            code: R5_L2_CODE,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 2-2 クローンを作る間を変えよう: sleep(1) を sleep(0.5) に。判定は、旗でクローンを作り、1 秒でない間を待った
+        {
+            id: 'ruby5-l2-edit-wait',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l2-edit-wait', 'task'),
+            setup: R5_L2_SETUP,
+            steps: withTitles('ruby5-l2-edit-wait', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(6), blocks: R5_L2_FAST, ruby: R5_L2_FAST },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l2-edit-wait', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: R5_FLAG,
+                    together: true,
+                    blocks: ['control_create_clone_of', { opcode: 'control_wait', args: { DURATION: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L2_FAST,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 2-3 得点のふやし方を変えよう: $score += 1 を += 10 に。判定は、クローンがボウルに触れて、1 でない数だけ得点をふやした
+        {
+            id: 'ruby5-l2-edit-score',
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.VARIABLES },
+            task: challengeMessage('ruby5-l2-edit-score', 'task'),
+            setup: R5_L2_SETUP,
+            steps: withTitles('ruby5-l2-edit-score', [
+                { target: HINT_TARGETS.RUBY_EDITOR, focus: r1RubyLine(16), blocks: R5_L2_TEN, ruby: R5_L2_TEN },
+                { target: HINT_TARGETS.STAGE },
+            ]),
+            debug: debugTips('ruby5-l2-edit-score', 2),
+            goal: [
+                {
+                    type: 'uses',
+                    trigger: { hat: 'control_start_as_clone' },
+                    blocks: [{ opcode: 'data_changevariableby', args: { VALUE: { ne: 1 } } }],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L2_TEN,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+        // 2-4（発展）クローンを書こう: 白紙のリンゴに、3 つのクローンを作り、クローンが落ちて端で消えるプログラムを書く
+        {
+            id: 'ruby5-l2-write',
+            advanced: true,
+            card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
+            task: challengeMessage('ruby5-l2-write', 'task'),
+            setup: R5_START,
+            allowedBlocks: {
+                event: ['event_whenflagclicked'],
+                control: [
+                    { opcode: 'control_repeat', inputs: { TIMES: 3 } },
+                    'control_create_clone_of',
+                    { opcode: 'control_wait', inputs: { DURATION: 1 } },
+                    'control_start_as_clone',
+                    'control_repeat_until',
+                    'control_delete_this_clone',
+                ],
+                motion: [
+                    { opcode: 'motion_gotoxy', inputs: { X: 0, Y: 140 } },
+                    { opcode: 'motion_changeyby', inputs: { DY: -5 } },
+                ],
+                looks: ['looks_show', 'looks_hide'],
+                sensing: [{ opcode: 'sensing_touchingobject', inputs: { TOUCHINGOBJECTMENU: '_edge_' } }],
+                operator: [{ opcode: 'operator_random', inputs: { FROM: -200, TO: 200 } }],
+            },
+            steps: withTitles('ruby5-l2-write', [
+                { target: HINT_TARGETS.RUBY_EDITOR, blocks: R5_L2_WRITE },
+                {
+                    target: HINT_TARGETS.RUBY_EDITOR,
+                    ruby: R5_L2_WRITE.replace('3.times', '＿＿.times')
+                        .replace('create_clone("_myself_")', '＿＿("_myself_")')
+                        .replace('when_start_as_a_clone', '＿＿')
+                        .replace('delete_this_clone', '＿＿'),
+                },
+                R1_RUN,
+            ]),
+            debug: debugTips('ruby5-l2-write', 2),
+            goal: [
+                { type: 'uses', trigger: R5_FLAG, blocks: [{ opcode: 'control_create_clone_of', count: 3 }] },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'control_start_as_clone' },
+                    together: true,
+                    blocks: [catchFallingY, 'control_delete_this_clone'],
+                },
+                { type: 'rubyEdited' },
+            ],
+            code: R5_L2_WRITE,
+            spriteCodes: R5_SPRITE_CODES,
+        },
+    ],
+});
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -5714,8 +7536,8 @@ export const COURSES = [
         audience: { grades: [3, 9], subject: SUBJECTS.GENERAL },
         // レッスン 0 は warmup（コースの数に入れない・レッスン表では最初に出す）
         lessons: [blocksLesson0, blocksLesson1, blocksLesson2, blocksLesson3],
-        // 書籍の第 1 章（内容はこのコースで網羅している）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK }],
+        // 書籍の第 1 章（内容はこのコースで網羅している）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
+        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'chat-wo-tsukurou',
@@ -5759,8 +7581,8 @@ export const COURSES = [
         // 書籍の第 2 章の入口（音楽・小学 3 年・#2796）
         audience: { grades: [3, 3], subject: SUBJECTS.MUSIC },
         lessons: [rhythmLesson1],
-        // 書籍の第 2 章（このあと、けんばんのスプライトで電子オルガンを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK }],
+        // 書籍の第 2 章（このあと、けんばんのスプライトで電子オルガンを作る）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'seitakakkei-wo-kakou',
@@ -5770,8 +7592,7 @@ export const COURSES = [
         audience: { grades: [5, 5], subject: SUBJECTS.MATH },
         lessons: [polygonLesson1],
         // 書籍の第 5 章（このあと、辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。
-        // 書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK }],
+        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'manpokei-wo-tsukurou',
@@ -5780,8 +7601,8 @@ export const COURSES = [
         // 書籍の第 6 章の入口（理科・小学 6 年・#2799）
         audience: { grades: [6, 6], subject: SUBJECTS.SCIENCE },
         lessons: [mbitLesson1],
-        // 書籍の第 6 章（このあと、だるまさんが転んだを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK }],
+        // 書籍の第 6 章（このあと、だるまさんが転んだを作る）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
+        materials: [{ id: 'kirakira-ruby-ch6', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'chihou-quiz-wo-tsukurou',
@@ -5791,8 +7612,8 @@ export const COURSES = [
         // 聞いて答えよう・クイズと重なるが、前提にしない（やっていない子も始められる）
         audience: { grades: [4, 4], subject: SUBJECTS.SOCIAL_STUDIES },
         lessons: [regionLesson1],
-        // 書籍の第 3 章（このあと、なぞなぞゲームと町の紹介マップを作る）。書籍のリンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK }],
+        // 書籍の第 3 章（このあと、なぞなぞゲームと町の紹介マップを作る）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
     defineCourse({
         id: 'catch-game-wo-tsukurou',
@@ -5801,8 +7622,74 @@ export const COURSES = [
         // 書籍の第 4 章の入口（学級活動・総合・小学 5 年生〜・#2798）
         audience: { grades: [5, 6], subject: SUBJECTS.CLASS_ACTIVITIES },
         lessons: [catchLesson1],
-        // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンク先は人間が決める（決まるまでリンクなし）
-        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK }],
+        // 書籍の第 4 章（このあとシューティングゲームを作れる）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'kyou-kara-programmer-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.BASICS,
+        // ブロックのコース「きょうからプログラマー」を終えた、小学 5 年生から（#2806 の人間の答え・e5）。中学生も使う
+        audience: { grades: [5, 9], subject: SUBJECTS.GENERAL },
+        // 小学生向けなので、Ruby の各行の上に日本語の読みを出すふりがなモードを既定にする（#2806 の人間の答え・furigana）
+        setup: { rubyMode: 'furigana' },
+        // レッスン 0 は warmup（コースの数に入れない）。レッスン 1〜4 は「読む → 書きかえる → 書く（発展）」の段（#3046）。
+        // レッスン 4 はブロックのコースの「おいかけっこ」（#3047）
+        lessons: [rubyLesson0, rubyLesson1, rubyLesson2, rubyLesson3, rubyLesson4],
+        // ブロックのコースと同じ書籍の第 1 章（#3349）。リンクは出版社の紹介ページ（KIRAKIRA_RUBY_URL）
+        materials: [{ id: 'kirakira-ruby-ch1', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'seitakakkei-wo-kakou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        // ブロックのコース「正多角形をかこう」（算数・小学 5 年）と R1 を終えた子。算数の正多角形と円なので小学生まで
+        audience: { grades: [5, 6], subject: SUBJECTS.MATH },
+        // 小学生向けなのでふりがなモード。どのチャレンジもペンでかくので、ペンを読み込む
+        setup: { rubyMode: 'furigana', extensions: ['pen'] },
+        // レッスン 1〜3 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3048）
+        lessons: [ruby2Lesson1, ruby2Lesson2, ruby2Lesson3],
+        // 書籍の第 5 章（Ruby で辺の数を変数にして正多角形をかき分け、幾何学模様をかく）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch5', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'chihou-quiz-wo-tsukurou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // ブロックのコース「ちほうクイズをつくろう」（社会・小学 4 年）と R1 を終えた子（R1 の対象の小学 5 年生から）
+        audience: { grades: [5, 6], subject: SUBJECTS.SOCIAL_STUDIES },
+        // 小学生向けなのでふりがなモード
+        setup: { rubyMode: 'furigana' },
+        // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3049）
+        lessons: [ruby3Lesson1, ruby3Lesson2],
+        // 書籍の第 3 章（なぞなぞゲームと町の紹介マップ）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch3', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'rizumu-wo-tsukurou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.SOUND_AND_SHAPES,
+        // ブロックのコース「リズムをつくろう」（音楽・小学 3 年）と R1 を終えた子（R1 の対象の小学 5 年生から）
+        audience: { grades: [5, 6], subject: SUBJECTS.MUSIC },
+        // 小学生向けなのでふりがなモード。どのチャレンジも音楽の命令を使うので、音楽を読み込む
+        setup: { rubyMode: 'furigana', extensions: ['music'] },
+        // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3050）
+        lessons: [ruby4Lesson1, ruby4Lesson2],
+        // 書籍の第 2 章（電子オルガン）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch2', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
+    }),
+    defineCourse({
+        id: 'catch-game-wo-tsukurou-ruby',
+        language: LANGUAGES.RUBY,
+        category: COURSE_CATEGORIES.APPS_AND_GAMES,
+        // ブロックのコース「キャッチゲームをつくろう」（学級活動・総合・小学 5 年）と R1 を終えた子
+        audience: { grades: [5, 6], subject: SUBJECTS.CLASS_ACTIVITIES },
+        // 小学生向けなのでふりがなモード
+        setup: { rubyMode: 'furigana' },
+        // レッスン 1〜2 は「読む → 書きかえる ×2 → 書く（発展）」の段（#3051）
+        lessons: [ruby5Lesson1, ruby5Lesson2],
+        // 書籍の第 4 章（シューティングゲーム）。ブロックのコースと同じ教材
+        materials: [{ id: 'kirakira-ruby-ch4', kind: MATERIAL_KINDS.BOOK, url: KIRAKIRA_RUBY_URL }],
     }),
 ];
 

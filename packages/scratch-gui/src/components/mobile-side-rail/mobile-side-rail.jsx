@@ -1,9 +1,11 @@
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { isJapaneseLocale } from '../../lib/locale-utils.js';
+import { startMobileRun } from '../../lib/mobile-run.js';
+import RubyToBlocksConverterHOC from '../../lib/ruby-to-blocks-converter-hoc.jsx';
 import {
     activateTab,
     BLOCKS_TAB_INDEX,
@@ -55,6 +57,8 @@ const SPRITE_KEY = 'sprite';
  * @param {Function} props.onSpriteTabActiveChange - スプライトタブ active 切替
  * @param {boolean} props.backpackOpen - バックパックパネルが開いているか (親管理)
  * @param {Function} props.onToggleBackpack - バックパックパネル開閉切替 (親管理)
+ * @param {?Function} [props.targetCodeToBlocks] - 書きかえた Ruby（日本語）をブロックに変える（HOC から）。
+ *   ▶ は PC の旗と同じく、動かす前にこれで変える (#3375)
  * @param {boolean} [props.japaneseTabAvailable] - 日本語タブを出すか（日本語の表示のときだけ）
  * @param {boolean} [props.japaneseTabLocked] - 日本語タブを押せなくするか（日本語を使わないレッスン・Studuino モード）
  * @param {boolean} [props.submitReminderDue] - 「提出しよう」の吹き出しを出す時か (#1835)。
@@ -76,21 +80,29 @@ const MobileSideRailComponent = ({
     onSpriteTabActiveChange,
     backpackOpen,
     onToggleBackpack,
+    targetCodeToBlocks = null,
 }) => {
+    const intl = useIntl();
     const handlePlayClick = useCallback(
         (e) => {
+            const target = e?.currentTarget;
+            if (target) target.blur();
             if (isFullScreen) {
                 vm.stopAll();
                 onSetFullScreen(false);
-            } else {
-                onSetFullScreen(true);
-                if (!isStarted) vm.start();
-                vm.greenFlag();
+                return;
             }
-            const target = e?.currentTarget;
-            if (target) target.blur();
+            startMobileRun({ intl, isStarted, onSetFullScreen, targetCodeToBlocks, vm })
+                .then((ran) => {
+                    // The HOC shows the error on the Ruby (Japanese) tab: close the sprite tab over it.
+                    if (!ran) onSpriteTabActiveChange(false);
+                })
+                .catch((error) => {
+                    // eslint-disable-next-line no-console
+                    console.error('[MobileSideRail] run error:', error);
+                });
         },
-        [vm, isFullScreen, isStarted, onSetFullScreen],
+        [vm, intl, isFullScreen, isStarted, onSetFullScreen, onSpriteTabActiveChange, targetCodeToBlocks],
     );
 
     const handleMenuClick = useCallback(
@@ -307,6 +319,7 @@ MobileSideRailComponent.propTypes = {
     submitReminderDue: PropTypes.bool,
     japaneseTabAvailable: PropTypes.bool,
     japaneseTabLocked: PropTypes.bool,
+    targetCodeToBlocks: PropTypes.func,
 };
 
 const mapStateToProps = (state) => ({
@@ -325,7 +338,9 @@ const mapDispatchToProps = (dispatch) => ({
     onActivateTab: (tabIndex) => dispatch(activateTab(tabIndex)),
 });
 
-const MobileSideRail = connect(mapStateToProps, mapDispatchToProps)(MobileSideRailComponent);
+const MobileSideRail = RubyToBlocksConverterHOC(
+    connect(mapStateToProps, mapDispatchToProps)(MobileSideRailComponent),
+);
 
 export default MobileSideRail;
 export { MobileSideRailComponent, SPRITE_KEY };

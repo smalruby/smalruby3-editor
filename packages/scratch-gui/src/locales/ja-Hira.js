@@ -1825,6 +1825,8 @@ export default {
         '`|` がたりません。\n`|` をついかしてブロックのひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseParams':
         '`)` がたりません。\n`)` をついかしてひきすうのていぎをとじてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードがおわるべきばしょに、へんすうやメソッドがあります。\n`end` のふそくや、よぶんなめいれいがないかかくにんしてください。',
     'gui.smalruby3.prismError.invalidBreak':
@@ -2351,6 +2353,9 @@ export default {
     'gui.lessonPartQuiz.question': '「{name}」は どこ？ クリックしよう',
     'gui.lessonPartQuiz.correct': 'せいかい！',
     'gui.lessonPartQuiz.wrong': 'ちがうよ。ひかっている ところを みて、もう いちど',
+    'gui.lessonPartQuiz.lineTitle': 'なんぎょうめでしょう？ {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion':
+        '「{name}」は なんぎょうめ？ ルビータブの エディタで、その ぎょうを クリックしよう',
     'gui.lessonPartQuiz.done': '{count} もん ぜんぶ せいかい！',
     'gui.lessonPartQuiz.part.taskBar': 'かだいバー',
     'gui.lessonPartQuiz.part.hint': 'ヒント',
@@ -2472,6 +2477,8 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'レッスンを しまう',
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': 'つぎはこれ！',
+    'gui.lessonsLibrary.current': 'いま やっている',
+    'gui.lessonsLibrary.announcements': 'おしらせ',
     'gui.lessonsLibrary.recommended': 'おすすめ',
     'gui.lessonsLibrary.advanced': 'はってん',
     'gui.lessonsLibrary.required': 'ひっす',
@@ -3024,5 +3031,11 @@ export default {
     'gui.commandList.category.lists': 'はいれつ',
     'gui.commandList.category.functions': 'かんすう',
     'gui.commandList.category.console': 'ひょうじとにゅうりょく',
+    'gui.commandList.category.motion': 'うごき',
+    'gui.commandList.category.looks': 'みため',
+    'gui.commandList.category.sound': 'おと',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': 'しらべる',
+    'gui.commandList.lessonNote': 'このチャレンジでつかうめいれいだけをだしています。',
     'gui.commandList.category.koshien': 'スモウルビーこうしえん',
 };
