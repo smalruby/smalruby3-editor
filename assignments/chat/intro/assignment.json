@@ -1,0 +1,54 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-intro",
+    "unit": "chat",
+    "name": "intro",
+    "version": "1.0.0",
+    "number": 1,
+    "title": "双方向性のあるコンテンツとスモウルビー",
+    "goal": "単元の見通しをもち、双方向性のあるコンテンツの言葉と、スモウルビーの画面を知る。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        0,
+        1,
+        2
+    ],
+    "lessons": [
+        {
+            "course": "kyou-kara-programmer",
+            "lessons": [
+                "blocks-l1",
+                "blocks-l2",
+                "blocks-l3"
+            ]
+        }
+    ],
+    "submit": {
+        "project": "01_れんしゅう",
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student"
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher"
+        }
+    ]
+}

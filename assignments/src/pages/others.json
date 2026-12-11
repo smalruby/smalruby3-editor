@@ -1,0 +1,80 @@
+{
+    "checkedAt": "2026年4月",
+    "summary": "スモウルビーは1つの道具で、ブロックから文字のプログラム・共通テストの表記まで続けられます。ネットワークと計測・制御も同じ画面で扱えます。",
+    "columns": [
+        { "key": "blocks", "label": "ブロック" },
+        { "key": "text", "label": "文字のプログラム" },
+        { "key": "japanese", "label": "日本語で書く" },
+        { "key": "exam", "label": "共通テストの表記" },
+        { "key": "network", "label": "ネットワーク・双方向" },
+        { "key": "control", "label": "計測・制御" }
+    ],
+    "rows": [
+        {
+            "name": "スモウルビー",
+            "self": true,
+            "targets": ["es", "jhs", "hs"],
+            "cells": {
+                "blocks": "",
+                "text": "Ruby",
+                "japanese": "ふりがな・日本語の表記",
+                "exam": "DNCL",
+                "network": "メッシュ",
+                "control": "micro:bit・アーテックロボ・AkaDako"
+            },
+            "sources": []
+        },
+        {
+            "name": "Scratch",
+            "targets": ["es", "jhs"],
+            "cells": { "blocks": "", "control": "拡張機能" },
+            "sources": ["https://scratch.mit.edu/"]
+        },
+        {
+            "name": "プログル（みんなのコード）",
+            "targets": ["es", "jhs", "hs"],
+            "cells": { "blocks": "小学校", "text": "Python。高校", "network": "チャット。中学校", "control": "micro:bit。小学校の理科" },
+            "sources": [
+                "https://code.or.jp/",
+                "https://proguru.jp/",
+                "https://middle.proguru.jp/",
+                "https://high.proguru.jp/"
+            ]
+        },
+        {
+            "name": "ドリトル",
+            "targets": ["es", "jhs", "hs"],
+            "cells": { "text": "ドリトル", "japanese": "", "exam": "どんくり", "network": "ネットワーク通信", "control": "外部機器" },
+            "sources": ["https://dolittle.eplang.jp/"]
+        },
+        {
+            "name": "なでしこ",
+            "targets": ["hs"],
+            "cells": { "text": "なでしこ", "japanese": "" },
+            "sources": ["https://nadesi.com/"]
+        },
+        {
+            "name": "ピクトグラミング",
+            "targets": ["es", "jhs", "hs"],
+            "cells": {
+                "blocks": "Pictoch",
+                "text": "Python・JavaScript・Ruby",
+                "japanese": "日本語・ひらがなの命令",
+                "exam": "PICTO"
+            },
+            "sources": ["https://pictogramming.org/"]
+        },
+        {
+            "name": "ビスケット",
+            "targets": ["es"],
+            "cells": { "blocks": "絵で組む「メガネ」" },
+            "sources": ["https://www.viscuit.com/"]
+        },
+        {
+            "name": "AkaDako",
+            "targets": ["es", "jhs"],
+            "cells": { "control": "センサー。Scratch・スモウルビーから使う" },
+            "sources": ["https://akadako.com/"]
+        }
+    ]
+}
