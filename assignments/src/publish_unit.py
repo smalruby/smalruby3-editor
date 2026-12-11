@@ -17,10 +17,12 @@
 - v<版>/ が既にあれば上書きしない。--replace-unreleased のときだけ、まだ develop に無い版を置き直す。
 - 最新（<単元>/ の v<版>/ 以外）は、置いた版と同じ中身に置きかえる。
 - 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
+  時間ごとに、中身が最後に変わった単元の版（contentVersion）を書く。前の版と中身（assignment.json の版を除いたものと
+  資料のファイル）が同じ時間は、前の contentVersion を引きつぐ（クラス管理が「新しい版」の知らせを出すかに使う）。
 - 生徒向けの単元の入口（<単元>/index.html。最新だけに置く）を、目録から作り直す（unit-page.mjs）。
 - 最後に、先生向けのページ（入口・学校の種類・<単元>/teacher/）を目録から作り直す（pages/build.mjs）。
 """
-import json, os, re, shutil, subprocess
+import hashlib, json, os, re, shutil, subprocess
 
 SCHEMA_VERSION = 2
 LICENSE = 'CC0-1.0'
@@ -117,8 +119,48 @@ def assignment_meta(unit, time, number, version):
     return meta
 
 
-def index_entry(unit, version):
+def time_digest(time_dir):
+    """時間の中身のハッシュ。assignment.json は版（version）を除いて比べる。無ければ None。"""
+    if not os.path.isdir(time_dir):
+        return None
+    digest = hashlib.sha256()
+    for root, _dirs, files in sorted(os.walk(time_dir)):
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, time_dir).replace(os.sep, '/')
+            if rel == 'assignment.json':
+                meta = read_json(path, {})
+                meta.pop('version', None)
+                data = json.dumps(meta, ensure_ascii=False, sort_keys=True).encode('utf-8')
+            else:
+                with open(path, 'rb') as f:
+                    data = f.read()
+            digest.update(rel.encode('utf-8') + b'\0' + hashlib.sha256(data).digest())
+    return digest.hexdigest()
+
+
+def content_versions(unit_dir, unit, version, previous):
+    """時間の名前 → 中身が最後に変わった単元の版。previous は目録の前の項目（無ければ None）。"""
+    result = {}
+    old_times = {t['name']: t for t in (previous or {}).get('times', [])}
+    old_version = (previous or {}).get('version')
+    for t in unit['times']:
+        name = t['name']
+        old = old_times.get(name)
+        same = (
+            old is not None
+            and old_version
+            and old_version != version
+            and time_digest(os.path.join(unit_dir, f'v{old_version}', name))
+            == time_digest(os.path.join(unit_dir, f'v{version}', name))
+        )
+        result[name] = old.get('contentVersion', old_version) if same else version
+    return result
+
+
+def index_entry(unit, version, content=None):
     meta = unit_meta(unit, version)
+    content = content or {}
     return {
         'name': meta['name'],
         'version': version,
@@ -138,6 +180,7 @@ def index_entry(unit, version):
                 'title': t['title'],
                 'hours': t.get('hours', 1),
                 'files': t['files'],
+                'contentVersion': content.get(t['name'], version),
             }
             for n, t in enumerate(unit['times'], start=1)
         ],
@@ -147,8 +190,10 @@ def index_entry(unit, version):
 def update_index(dest_root, unit, version):
     path = os.path.join(dest_root, 'index.json')
     index = read_json(path, {})
+    previous = next((u for u in index.get('units', []) if u['name'] == unit['name']), None)
+    content = content_versions(os.path.join(dest_root, unit['name']), unit, version, previous)
     units = [u for u in index.get('units', []) if u['name'] != unit['name']]
-    units.append(index_entry(unit, version))
+    units.append(index_entry(unit, version, content))
     units.sort(key=lambda u: (SCHOOL_TYPES.index(u['schoolType']), u['order']))
     write_json(path, {
         'schemaVersion': SCHEMA_VERSION,

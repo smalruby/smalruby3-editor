@@ -12,18 +12,20 @@ import { STANDARD_SCHOOL_STORAGE_KEY } from '../../../src/lib/classroom-standard
 
 const BASE = 'http://localhost/assignments/';
 const INDEX = {
-    series: [
+    units: [
         {
-            id: 'es-pg-a',
+            name: 'es-a',
+            version: '1.0.0',
             title: 'Elementary',
             schoolType: 'es',
-            assignments: [{ id: 'es-pg-a-01', version: '0.1.0', title: 'ES one' }],
+            times: [{ id: 'es-a-one', name: 'one', number: 1, title: 'ES one' }],
         },
         {
-            id: 'jhs-tech-b',
+            name: 'jhs-b',
+            version: '1.0.0',
             title: 'Junior high',
             schoolType: 'jhs',
-            assignments: [{ id: 'jhs-tech-b-01', version: '0.1.0', title: 'JHS one' }],
+            times: [{ id: 'jhs-b-one', name: 'one', number: 1, title: 'JHS one' }],
         },
     ],
 };
@@ -73,5 +75,55 @@ describe('TeacherStandardAssignments — the school type chosen last time (#3431
         await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
         fireEvent.change(schoolSelect(), { target: { value: 'es' } });
         expect(window.localStorage.getItem(STANDARD_SCHOOL_STORAGE_KEY)).toBe('es');
+    });
+});
+
+describe('TeacherStandardAssignments — the new catalog (#3442)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    test('reads assignment.json of the fixed version: <unit>/v<version>/<time>/', async () => {
+        const spy = jest.fn(fetchFn);
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments baseUrl={BASE} fetchFn={spy} onCancel={jest.fn()} onCreate={jest.fn()} />
+            </IntlProvider>,
+        );
+        await waitFor(() => expect(spy).toHaveBeenCalledWith(`${BASE}es-a/v1.0.0/one/assignment.json`));
+    });
+
+    test('a teacher-only material says it is public, only not shown to students', async () => {
+        const detail = {
+            id: 'es-a-one',
+            unit: 'es-a',
+            name: 'one',
+            version: '1.0.0',
+            title: 'ES one',
+            files: [
+                { file: 'student/map.pdf', kind: 'map', audience: 'student' },
+                { file: 'teacher/script.pdf', kind: 'script', audience: 'teacher' },
+            ],
+        };
+        const fetchDetail = (url) =>
+            Promise.resolve({ ok: true, json: () => Promise.resolve(url.endsWith('index.json') ? INDEX : detail) });
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    fetchFn={fetchDetail}
+                    onCancel={jest.fn()}
+                    onCreate={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-detail-files')).toBeInTheDocument());
+        const links = screen.getByTestId('classroom-standard-detail-files').querySelectorAll('a');
+        expect([...links].map((a) => a.getAttribute('href'))).toEqual([
+            `${BASE}es-a/v1.0.0/one/student/map.pdf`,
+            `${BASE}es-a/v1.0.0/one/teacher/script.pdf`,
+        ]);
+        expect(screen.getAllByTestId('classroom-standard-teacher-note')).toHaveLength(1);
+        expect(screen.getByTestId('classroom-standard-teacher-note')).toHaveTextContent(
+            "Not shown on the students' screen, but a public material",
+        );
     });
 });

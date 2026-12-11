@@ -14,12 +14,14 @@ import TeacherAssignmentEditor from '../../../src/components/classroom-modal/tea
 
 const BASE = 'http://localhost/assignments/';
 const ASSIGNMENT = {
-    id: 'es-pg-kyou-kara-programmer-01-first-step',
+    id: 'kyou-kara-programmer-first-step',
+    unit: 'kyou-kara-programmer',
+    name: 'first-step',
     version: '0.1.0',
     title: 'First step',
     files: [
-        { file: 'map.pdf', kind: 'map', audience: 'student' },
-        { file: 'script.pdf', kind: 'script', audience: 'teacher' },
+        { file: 'student/map.pdf', kind: 'map', audience: 'student' },
+        { file: 'teacher/script.pdf', kind: 'script', audience: 'teacher' },
     ],
 };
 
@@ -145,9 +147,16 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         expect(items).toHaveLength(2);
         expect(items[0]).toHaveTextContent('Shown to students');
         expect(items[1]).toHaveTextContent('Teacher only');
+        // 先生用の資料も公開の資料（生徒の画面に出さないだけ）であることを添える（#3442）。
+        expect(items[1]).toHaveTextContent("Not shown on the students' screen, but a public material");
+        expect(items[0]).not.toHaveTextContent('public material');
+        expect(within(items[0]).getByRole('link')).toHaveAttribute(
+            'href',
+            `${BASE}kyou-kara-programmer/v0.1.0/first-step/student/map.pdf`,
+        );
         expect(within(items[1]).getByRole('link')).toHaveAttribute(
             'href',
-            `${BASE}${ASSIGNMENT.id}/0.1.0/script.pdf`,
+            `${BASE}kyou-kara-programmer/v0.1.0/first-step/teacher/script.pdf`,
         );
     });
 

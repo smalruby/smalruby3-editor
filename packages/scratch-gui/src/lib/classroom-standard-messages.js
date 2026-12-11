@@ -67,6 +67,18 @@ export const standardMessages = defineMessages({
         description: 'Kind of a material of a standard assignment: the script of the lesson for the teacher',
         id: 'gui.classroom.standard.kindScript',
     },
+    kindUnitPage: {
+        defaultMessage: 'Page of the unit',
+        description:
+            "A line of the materials of a standard assignment: the students' entrance page of the unit, opened at this time (#3442)",
+        id: 'gui.classroom.standard.kindUnitPage',
+    },
+    audienceTeacherNote: {
+        defaultMessage: "Not shown on the students' screen, but a public material",
+        description:
+            'Note next to the tag of a teacher-only material of a standard assignment: it is public (CC0), only not shown to students (#3442)',
+        id: 'gui.classroom.standard.audienceTeacherNote',
+    },
     lessonLine: {
         defaultMessage: '"{course}" lesson {numbers}',
         description: 'The lessons of a standard assignment: the course and the lesson numbers',
@@ -96,6 +108,7 @@ export const standardTextMessages = (intl) => {
         goal: format(standardMessages.goal),
         project: format(standardMessages.project),
         materials: format(standardMessages.materials),
+        unitPage: format(standardMessages.kindUnitPage),
         kinds: {
             worksheet: format(standardMessages.kindWorksheet),
             rubric: format(standardMessages.kindRubric),

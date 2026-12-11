@@ -41,7 +41,7 @@ describe('AssignmentPageText', () => {
 });
 
 describe('AssignmentPageText standard material links (#3426)', () => {
-    const href = 'http://localhost/assignments/jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf';
+    const href = 'http://localhost/assignments/chat/v1.0.0/message/student/worksheet.pdf';
     const textWithUrl = `題\n資料:\n・ワークシート ${href}`;
 
     test('with standardLinks the material line is a link that opens in a new tab, without the URL text', () => {
@@ -66,7 +66,7 @@ describe('AssignmentPageText standard material links (#3426)', () => {
     });
 
     test('a URL of another site stays text', () => {
-        const other = '題\n・ワークシート https://example.com/assignments/x-01-a/0.1.2/worksheet.pdf';
+        const other = '題\n・ワークシート https://example.com/assignments/chat/v1.0.0/message/student/worksheet.pdf';
         const { container } = render(
             <IntlProvider locale="ja">
                 <AssignmentPageText dataTestId="t" standardLinks text={other} />
