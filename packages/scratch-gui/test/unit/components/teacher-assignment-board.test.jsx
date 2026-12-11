@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherAssignmentBoard from '../../../src/components/classroom-modal/teacher-assignment-board.jsx';
+import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -1172,40 +1173,42 @@ describe('TeacherAssignmentBoard — the open screen and its fields are kept whi
 
 describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     const INDEX = {
-        series: [
+        units: [
             {
-                id: 'jhs-tech-d2-chat',
+                name: 'chat',
                 version: '0.1.1',
                 title: 'チャットを作ろう',
                 schoolType: 'jhs',
-                assignments: [
-                    { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.1', number: 1, title: '1 時間め' },
-                    { id: 'jhs-tech-d2-chat-02-input-output', version: '0.1.1', number: 2, title: '2 時間め' },
+                times: [
+                    { id: 'chat-intro', name: 'intro', number: 1, title: '1 時間め' },
+                    { id: 'chat-input-output', name: 'input-output', number: 2, title: '2 時間め' },
                 ],
             },
         ],
     };
-    const ASSIGNMENT = (id, title) => ({
-        id,
+    const ASSIGNMENT = (time) => ({
+        id: time.id,
+        unit: 'chat',
+        name: time.name,
         version: '0.1.1',
-        title,
+        title: time.title,
         goal: 'めあての文',
         hours: 1,
         starter: null,
         submit: { project: '01_れんしゅう' },
         files: [
-            { file: 'worksheet.pdf', kind: 'worksheet', audience: 'student' },
-            { file: 'worksheet-teacher.pdf', kind: 'worksheet', audience: 'teacher' },
+            { file: 'student/worksheet.pdf', kind: 'worksheet', audience: 'student' },
+            { file: 'teacher/worksheet.pdf', kind: 'worksheet', audience: 'teacher' },
         ],
     });
     beforeEach(() => {
+        resetStandardIndexCache();
         global.fetch = jest.fn((url) => {
             let body = {};
             if (url.endsWith('index.json')) body = INDEX;
-            else if (url.endsWith('series.json')) body = { assignments: INDEX.series[0].assignments.map((a) => a.id) };
             else {
-                const item = INDEX.series[0].assignments.find((a) => url.includes(`/${a.id}/`));
-                body = ASSIGNMENT(item.id, item.title);
+                const time = INDEX.units[0].times.find((t) => url.endsWith(`/chat/v0.1.1/${t.name}/assignment.json`));
+                body = ASSIGNMENT(time);
             }
             return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
         });
@@ -1236,7 +1239,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-standard-detail-files')).toHaveTextContent('Teacher only');
         expect(byTestId('classroom-standard-create')).toHaveTextContent('Create');
 
-        fireEvent.click(byTestId('classroom-standard-series-check-jhs-tech-d2-chat'));
+        fireEvent.click(byTestId('classroom-standard-series-check-chat'));
         expect(byTestId('classroom-standard-create')).toHaveTextContent('Create 2');
         await act(async () => {
             fireEvent.click(byTestId('classroom-standard-create'));
@@ -1244,12 +1247,14 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         await waitFor(() => expect(onCreateFromStandard).toHaveBeenCalled());
         const [group, creations] = onCreateFromStandard.mock.calls[0];
         expect(group.groupId).toBe('g1');
-        expect(creations.map((c) => c.standardSource.id)).toEqual([
-            'jhs-tech-d2-chat-01-intro',
-            'jhs-tech-d2-chat-02-input-output',
+        expect(creations.map((c) => c.standardSource)).toEqual([
+            { id: 'chat-intro', version: '0.1.1' },
+            { id: 'chat-input-output', version: '0.1.1' },
         ]);
         expect(creations.map((c) => c.topic)).toEqual(['チャットを作ろう', 'チャットを作ろう']);
-        expect(creations[0].pages[0].text).not.toContain('worksheet-teacher.pdf');
+        expect(creations[0].pages[0].text).toContain('/assignments/chat/v0.1.1/intro/student/worksheet.pdf');
+        expect(creations[0].pages[0].text).toContain('/assignments/chat/#intro');
+        expect(creations[0].pages[0].text).not.toContain('teacher/');
         await waitFor(() => expect(byTestId('classroom-standard-success')).toBeInTheDocument());
         expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 2 assignments (in the order of the unit)');
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
@@ -1265,7 +1270,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
             ),
         );
         const version = byTestId('classroom-standard-detail-version');
-        expect(version).not.toHaveTextContent('jhs-tech-d2-chat-01-intro');
+        expect(version).not.toHaveTextContent('chat-intro');
         expect(version).not.toHaveTextContent('/assignments/');
         expect(version.querySelector('a')).toBeNull();
     });
@@ -1320,30 +1325,34 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-standard-success')).not.toHaveTextContent('order of the unit');
     });
 
-    test('rows and topic headings of assignments from the standard assignments carry the marks', () => {
-        const std = (id, n) =>
+    test('rows and topic headings of assignments from the standard assignments carry the marks', async () => {
+        const std = (id, timeId) =>
             classroom({
                 classroomId: id,
                 topic: 'チャットを作ろう',
-                standardSource: { id: `jhs-tech-d2-chat-0${n}-x`, version: '0.1.1' },
+                standardSource: { id: timeId, version: '0.1.1' },
             });
         renderBoard({
-            classrooms: [std('s1', 1), std('s2', 2), classroom()],
+            classrooms: [std('s1', 'chat-intro'), std('s2', 'chat-input-output'), classroom()],
             group: { groupId: 'g1', name: '技術', year: 2026, topics: ['チャットを作ろう'] },
         });
-        expect(byTestId('classroom-board-standard-mark-s2')).toHaveTextContent('Session 2');
+        // 番号は目録（index.json）で引く（#3442）。
+        await waitFor(() => expect(byTestId('classroom-board-standard-mark-s2')).toHaveTextContent('Session 2'));
+        expect(byTestId('classroom-board-standard-mark-s1')).toHaveTextContent('Session 1');
         expect(byTestId('classroom-board-standard-mark-c1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-section-standard-チャットを作ろう')).toBeInTheDocument();
         expect(byTestId('classroom-board-section-standard-none')).not.toBeInTheDocument();
     });
 
-    test('only one session of a series: no mark on the row (#3424)', () => {
+    test('only one session of a unit: no mark on the row (#3424)', async () => {
         const std = (id) =>
             classroom({
                 classroomId: id,
-                standardSource: { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.1' },
+                standardSource: { id: 'chat-intro', version: '0.1.1' },
             });
         renderBoard({ classrooms: [std('s1'), std('s2')] });
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+        await act(async () => {});
         expect(byTestId('classroom-board-standard-mark-s1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-standard-mark-s2')).not.toBeInTheDocument();
     });

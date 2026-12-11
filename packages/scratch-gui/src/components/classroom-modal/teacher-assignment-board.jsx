@@ -13,6 +13,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
@@ -1166,7 +1167,9 @@ const TeacherAssignmentBoard = ({
     const [showSettings, setShowSettings] = useKeptState(keptScreen, 'showSettings', false);
     const topics = Array.isArray(group.topics) ? group.topics : [];
     const sections = buildAssignmentSections(classrooms, topics);
-    const standardMarks = standardMarkNumbers(classrooms);
+    // 「📘 第 N 時」は、課題の standardSource の id を目録で引いて決める（標準課題の課題があるときだけ読む）。
+    const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
+    const standardMarks = standardMarkNumbers(classrooms, standardIndex);
     // Archived assignments of this class (issue #1051), newest first. Shown
     // in a collapsed section so an accidental archive is always recoverable.
     const archivedRows = (archivedClassrooms || [])

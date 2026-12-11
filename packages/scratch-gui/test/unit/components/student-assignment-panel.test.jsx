@@ -304,7 +304,7 @@ describe('StudentAssignmentPanel', () => {
 
 describe('StudentAssignmentPanel standard material links (#3426)', () => {
     test('the material line of a standard assignment is a link, without the URL text', () => {
-        const href = 'http://localhost/assignments/jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf';
+        const href = 'http://localhost/assignments/chat/v1.0.0/message/student/worksheet.pdf';
         const { getByTestId } = renderPanel({
             assignment: { pages: [{ text: `題\n資料:\n・ワークシート ${href}`, imageUrl: null }], starterUrl: null },
         });

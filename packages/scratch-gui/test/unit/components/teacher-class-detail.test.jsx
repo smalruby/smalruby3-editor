@@ -806,7 +806,7 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
     });
 
     test('#3426: プレビューも生徒の画面と同じく、標準課題の資料の行をリンクにして URL の文字を出さない', () => {
-        const href = 'http://localhost/assignments/jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf';
+        const href = 'http://localhost/assignments/chat/v1.0.0/message/student/worksheet.pdf';
         renderDescription({ editorPages: [{ text: `題\n資料:\n・ワークシート ${href}` }] });
         const link = byTestId('classroom-assignment-text-link');
         expect(link).toHaveAttribute('href', href);

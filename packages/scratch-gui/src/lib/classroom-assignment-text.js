@@ -11,9 +11,11 @@
  *   - `【…】` is a coloured label
  *   - a blank line breaks paragraphs
  * Everything else is literal text: no HTML, and no links except one case: with `linkBase` (the
- * place of the standard assignments), a list item 「・<kind> <URL>」 whose URL is a file of a
- * standard assignment with a fixed version (`<linkBase><id>/<x.y.z>/<file>`) becomes a link
- * piece (#3426). Other URLs (what teachers or shared posts wrote) stay text. The result is plain
+ * place of the standard assignments), a list item 「・<kind> <URL>」 whose URL is a student file of a
+ * standard assignment with a fixed version (`<linkBase><unit>/v<x.y.z>/<time>/student/<file>`) or the
+ * students' entrance of its unit (`<linkBase><unit>/#<time>`) becomes a link piece (#3426, #3442).
+ * Teacher files (`teacher/`) never become links: the student's screen shows `student/` only.
+ * Other URLs (what teachers or shared posts wrote) stay text. The result is plain
  * data that a React component renders as elements (never as HTML), and it is
  * made at display time only, so the stored text stays as the teacher wrote it
  * and old assignments get the formatting too.
@@ -31,8 +33,12 @@ const BULLET_RE = /^\s*(?:・|- )\s*(.*)$/;
 
 // 「<kind> <URL>」: the kind, one space, then the URL as the last word.
 const MATERIAL_ITEM_RE = /^(\S(?:.*\S)?)\s+(\S+)$/;
-// After linkBase: `<id>/<x.y.z>/<file>`. The file is one name (no folder, no `..`, no query).
-const MATERIAL_PATH_RE = /^[a-z0-9][a-z0-9-]*\/\d+\.\d+\.\d+\/([A-Za-z0-9][A-Za-z0-9_-]*(?:\.([A-Za-z0-9]+))?)$/;
+// After linkBase: `<unit>/v<x.y.z>/<time>/student/<file>`. The file is one name (no folder, no `..`, no
+// query), and only in `student/`.
+const MATERIAL_PATH_RE =
+    /^[a-z0-9][a-z0-9-]*\/v\d+\.\d+\.\d+\/[a-z0-9][a-z0-9-]*\/student\/([A-Za-z0-9][A-Za-z0-9_-]*(?:\.([A-Za-z0-9]+))?)$/;
+// After linkBase: `<unit>/#<time>` (the students' entrance of the unit, with the time as today).
+const UNIT_ENTRY_RE = /^[a-z0-9][a-z0-9-]*\/#[a-z0-9][a-z0-9-]*$/;
 
 /**
  * A material of a standard assignment written on page 1 (`standardPageText`): 「<kind> <URL>」.
@@ -44,7 +50,9 @@ export const standardMaterialLink = (itemText, linkBase) => {
     if (!linkBase) return null;
     const match = MATERIAL_ITEM_RE.exec(String(itemText || '').trim());
     if (!match || !match[2].startsWith(linkBase)) return null;
-    const file = MATERIAL_PATH_RE.exec(match[2].slice(linkBase.length));
+    const rest = match[2].slice(linkBase.length);
+    if (UNIT_ENTRY_RE.test(rest)) return { type: 'link', text: match[1], href: match[2], fileType: null };
+    const file = MATERIAL_PATH_RE.exec(rest);
     if (!file) return null;
     return { type: 'link', text: match[1], href: match[2], fileType: file[2] ? file[2].toUpperCase() : null };
 };

@@ -13,10 +13,11 @@ import {
     buildStandardCreations,
     fetchStandardAssignment,
     fetchStandardIndex,
-    filterSeriesBySchool,
+    filterUnitsBySchool,
     initialStandardSchool,
     standardAssignmentsBaseUrl,
     standardFilesFor,
+    standardTimesOf,
 } from '../../lib/classroom-standard-assignments.js';
 import {
     standardLessonsText,
@@ -44,8 +45,8 @@ const defaultBaseUrl = () =>
  * @param {?object} props.assignment - assignment.json（読んでいる間は null）
  * @param {string} props.baseUrl - standardAssignmentsBaseUrl
  * @param {boolean} props.failed - 読めなかった
- * @param {object} props.item - index.json の課題
- * @param {object} props.series - index.json のシリーズ
+ * @param {object} props.item - index.json の時間
+ * @param {object} props.series - index.json の単元
  * @returns {React.ReactElement} 中身
  */
 const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
@@ -198,7 +199,7 @@ StandardDetail.propTypes = {
  * @param {boolean} props.checked - 全部選んでいる
  * @param {boolean} props.mixed - 一部だけ選んでいる
  * @param {Function} props.onChange - change handler
- * @param {string} props.seriesId - シリーズの ID
+ * @param {string} props.seriesId - 単元の名前
  * @param {string} props.label - accessible name
  * @returns {React.ReactElement} チェックボックス
  */
@@ -250,8 +251,8 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                 // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。
                 const startSchool = initialStandardSchool(json, loadStandardSchool());
                 setSchool(startSchool);
-                const first = filterSeriesBySchool(json, startSchool).find((s) => (s.assignments || []).length > 0);
-                if (first) setCurrentId(first.assignments[0].id);
+                const first = filterUnitsBySchool(json, startSchool).find((u) => standardTimesOf(u).length > 0);
+                if (first) setCurrentId(standardTimesOf(first)[0].id);
             })
             .catch(() => alive && setIndexFailed(true));
         return () => {
@@ -260,10 +261,10 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
         // Once per open.
     }, [base]);
 
-    const seriesList = filterSeriesBySchool(index, school);
+    const seriesList = filterUnitsBySchool(index, school);
     const findItem = (id) => {
-        for (const series of filterSeriesBySchool(index, 'all')) {
-            const item = (series.assignments || []).find((a) => a.id === id);
+        for (const series of filterUnitsBySchool(index, 'all')) {
+            const item = standardTimesOf(series).find((t) => t.id === id);
             if (item) return { series, item };
         }
         return null;
@@ -273,9 +274,9 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
     // 右の枠の中身は、選んだときに読む（1 度読んだものは覚えておく）。
     useEffect(() => {
         if (!current || details[current.item.id]) return;
-        const { item } = current;
+        const { item, series } = current;
         setDetails((prev) => ({ ...prev, [item.id]: { loading: true } }));
-        fetchStandardAssignment(base, item.id, item.version, doFetch)
+        fetchStandardAssignment(base, { unit: series.name, name: item.name, version: series.version }, doFetch)
             .then((json) => setDetails((prev) => ({ ...prev, [item.id]: { data: json } })))
             .catch(() => setDetails((prev) => ({ ...prev, [item.id]: { failed: true } })));
     }, [currentId, index]);
@@ -287,13 +288,13 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
             setSchool(next);
             saveStandardSchool(next);
             const visible = new Set(
-                filterSeriesBySchool(index, next).flatMap((s) => (s.assignments || []).map((a) => a.id)),
+                filterUnitsBySchool(index, next).flatMap((u) => standardTimesOf(u).map((t) => t.id)),
             );
             setChecked((prev) => prev.filter((id) => visible.has(id)));
             setCurrentId((prev) => {
                 if (prev && visible.has(prev)) return prev;
-                const first = filterSeriesBySchool(index, next).find((s) => (s.assignments || []).length > 0);
-                return first ? first.assignments[0].id : null;
+                const first = filterUnitsBySchool(index, next).find((u) => standardTimesOf(u).length > 0);
+                return first ? standardTimesOf(first)[0].id : null;
             });
         },
         [index],
@@ -313,9 +314,9 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
     }, []);
     const handleSeriesCheck = useCallback(
         (e) => {
-            const series = filterSeriesBySchool(index, 'all').find((s) => s.id === e.target.dataset.seriesId);
+            const series = filterUnitsBySchool(index, 'all').find((u) => u.name === e.target.dataset.seriesId);
             if (!series) return;
-            const ids = (series.assignments || []).map((a) => a.id);
+            const ids = standardTimesOf(series).map((t) => t.id);
             const on = e.target.checked;
             setChecked((prev) =>
                 on ? [...prev.filter((x) => !ids.includes(x)), ...ids] : prev.filter((x) => !ids.includes(x)),
@@ -479,21 +480,21 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                             </p>
                         ) : null}
                         {seriesList.map((series) => {
-                            const ids = (series.assignments || []).map((a) => a.id);
+                            const ids = standardTimesOf(series).map((t) => t.id);
                             const all = ids.length > 0 && ids.every((id) => checked.includes(id));
                             const some = ids.some((id) => checked.includes(id));
                             return (
                                 <div
-                                    key={series.id}
+                                    key={series.name}
                                     className={styles.standardSeries}
-                                    data-testid={`classroom-standard-series-${series.id}`}
+                                    data-testid={`classroom-standard-series-${series.name}`}
                                 >
                                     <div className={styles.standardSeriesHeader}>
                                         <SeriesCheckbox
                                             checked={all}
                                             label={series.title}
                                             mixed={some && !all}
-                                            seriesId={series.id}
+                                            seriesId={series.name}
                                             onChange={handleSeriesCheck}
                                         />
                                         <span className={styles.standardSeriesTitle}>{series.title}</span>
@@ -510,7 +511,7 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
                                             />
                                         </span>
                                     </div>
-                                    {(series.assignments || []).map((item) => (
+                                    {standardTimesOf(series).map((item) => (
                                         <div
                                             key={item.id}
                                             aria-pressed={item.id === currentId}

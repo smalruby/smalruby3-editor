@@ -203,14 +203,20 @@ describe('plainAssignmentLine', () => {
     });
 });
 
-describe('standard material links (#3426)', () => {
+describe('standard material links (#3426, #3442)', () => {
     const BASE = 'https://smalruby.app/assignments/';
-    const URL_W = `${BASE}jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf`;
+    const URL_W = `${BASE}chat/v1.0.0/message/student/worksheet.pdf`;
+    const URL_UNIT = `${BASE}chat/#message`;
     const link = (t, href, fileType = 'PDF') => ({ type: 'link', text: t, href, fileType });
 
     test('a list item「・<kind> <url of the standard assignments>」becomes a link', () => {
         const parsed = parseAssignmentText(`題\n資料:\n・ワークシート ${URL_W}`, { linkBase: BASE });
         expect(parsed.blocks[1].items[0].pieces).toEqual([link('ワークシート', URL_W)]);
+    });
+
+    test("the students' entrance of the unit becomes a link without a file type", () => {
+        const parsed = parseAssignmentText(`題\n・単元のページ ${URL_UNIT}`, { linkBase: BASE });
+        expect(parsed.blocks[0].items[0].pieces).toEqual([link('単元のページ', URL_UNIT, null)]);
     });
 
     test('without linkBase the URL stays text', () => {
@@ -219,9 +225,18 @@ describe('standard material links (#3426)', () => {
     });
 
     test.each([
-        ['another site', 'ワークシート https://example.com/assignments/x-01-a/0.1.2/worksheet.pdf'],
-        ['no fixed version', `ワークシート ${BASE}x-01-a/latest/worksheet.pdf`],
-        ['a deeper path', `ワークシート ${BASE}x-01-a/0.1.2/a/../worksheet.pdf`],
+        ['another site', 'ワークシート https://example.com/assignments/chat/v1.0.0/message/student/worksheet.pdf'],
+        ['no fixed version', `ワークシート ${BASE}chat/message/student/worksheet.pdf`],
+        ['a deeper path', `ワークシート ${BASE}chat/v1.0.0/message/student/a/../worksheet.pdf`],
+        [
+            "a teacher file (the student's screen shows student/ only)",
+            `記入例 ${BASE}chat/v1.0.0/message/teacher/worksheet.pdf`,
+        ],
+        [
+            'the former form <id>/<x.y.z>/<file>',
+            `ワークシート ${BASE}jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf`,
+        ],
+        ['the unit page of another place', `単元 ${BASE}chat/teacher/#message`],
         ['only the URL', URL_W],
         ['words after the URL', `ワークシート ${URL_W} を見る`],
         ['a query', `ワークシート ${URL_W}?a=1`],
@@ -236,7 +251,7 @@ describe('standard material links (#3426)', () => {
     });
 
     test('a file without an extension has no file type', () => {
-        const href = `${BASE}x-01-a/1.0.0/notes`;
+        const href = `${BASE}chat/v1.0.0/message/student/notes`;
         const parsed = parseAssignmentText(`題\n・メモ ${href}`, { linkBase: BASE });
         expect(parsed.blocks[0].items[0].pieces).toEqual([link('メモ', href, null)]);
     });

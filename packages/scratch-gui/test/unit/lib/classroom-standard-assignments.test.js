@@ -11,8 +11,8 @@ import {
     compareStandardVersions,
     fetchStandardAssignment,
     fetchStandardIndex,
-    fetchStandardSeries,
-    filterSeriesBySchool,
+    filterUnitsBySchool,
+    findStandardTime,
     initialStandardSchool,
     isStandardTopicSection,
     newerStandardVersion,
@@ -28,7 +28,9 @@ import {
     standardMarkNumbers,
     standardPageText,
     standardTeacherFiles,
+    standardTimeBaseUrl,
     standardTopicName,
+    standardUnitEntryUrl,
 } from '../../../src/lib/classroom-standard-assignments.js';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
 
@@ -36,13 +38,14 @@ const ROOT = path.resolve(__dirname, '../../../../../assignments');
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
 const INDEX = readJson('index.json');
 // 標準課題の版は直すたびに上がるので、テストに版を書かずに index.json から取る。
-const CHAT_SERIES = INDEX.series.find((one) => one.id === 'jhs-tech-d2-chat');
-const INTRO_VERSION = CHAT_SERIES.assignments.find((one) => one.id === 'jhs-tech-d2-chat-01-intro').version;
+const CHAT_UNIT = INDEX.units.find((one) => one.name === 'chat');
+const CHAT_VERSION = CHAT_UNIT.version;
 const BASE = 'https://smalruby.app/assignments/';
 const MESSAGES = {
     goal: 'めあて',
     project: '作品の名前',
     materials: '資料',
+    unitPage: '単元のページ',
     kinds: { worksheet: 'ワークシート', rubric: '評価規準', map: 'スモウルビーの地図', script: '台本' },
 };
 
@@ -64,12 +67,13 @@ describe('fetching', () => {
         expect(fetchFn).toHaveBeenCalledWith(`${BASE}index.json`);
     });
 
-    test('reads assignment.json and series.json of the fixed version', async () => {
+    test('reads assignment.json of the fixed version: <unit>/v<version>/<time>/', async () => {
         const fetchFn = okFetch({});
-        await fetchStandardAssignment(BASE, 'jhs-tech-d2-chat-01-intro', '0.1.1', fetchFn);
-        expect(fetchFn).toHaveBeenLastCalledWith(`${BASE}jhs-tech-d2-chat-01-intro/0.1.1/assignment.json`);
-        await fetchStandardSeries(BASE, 'jhs-tech-d2-chat', '0.1.1', fetchFn);
-        expect(fetchFn).toHaveBeenLastCalledWith(`${BASE}jhs-tech-d2-chat/0.1.1/series.json`);
+        await fetchStandardAssignment(BASE, { unit: 'chat', name: 'intro', version: '1.0.0' }, fetchFn);
+        expect(fetchFn).toHaveBeenLastCalledWith(`${BASE}chat/v1.0.0/intro/assignment.json`);
+        expect(standardTimeBaseUrl(BASE, { unit: 'chat', name: 'intro', version: '1.2.3' })).toBe(
+            `${BASE}chat/v1.2.3/intro/`,
+        );
     });
 
     test('rejects when the file is missing', async () => {
@@ -78,13 +82,48 @@ describe('fetching', () => {
     });
 });
 
-describe('filterSeriesBySchool', () => {
+describe('filterUnitsBySchool', () => {
     test('all, or only one school type', () => {
-        expect(filterSeriesBySchool(INDEX, 'all')).toHaveLength(INDEX.series.length);
-        const es = filterSeriesBySchool(INDEX, 'es');
+        expect(filterUnitsBySchool(INDEX, 'all')).toHaveLength(INDEX.units.length);
+        const es = filterUnitsBySchool(INDEX, 'es');
         expect(es.length).toBeGreaterThan(0);
-        expect(es.every((s) => s.schoolType === 'es')).toBe(true);
-        expect(filterSeriesBySchool(null, 'all')).toEqual([]);
+        expect(es.every((u) => u.schoolType === 'es')).toBe(true);
+        expect(filterUnitsBySchool(null, 'all')).toEqual([]);
+    });
+});
+
+describe('findStandardTime', () => {
+    test('the unit and the time of an id <unit>-<time> (a unit name has hyphens too)', () => {
+        const found = findStandardTime(INDEX, 'sensor-control-auto-light');
+        expect(found.unit.name).toBe('sensor-control');
+        expect(found.time.name).toBe('auto-light');
+        expect(findStandardTime(INDEX, 'chat-message').time.number).toBe(3);
+    });
+
+    test('follows moved: a time id, or a unit name', () => {
+        const index = {
+            ...INDEX,
+            moved: [
+                { kind: 'time', from: 'chat-hello', to: 'chat-intro' },
+                { kind: 'unit', from: 'talk', to: 'chat' },
+            ],
+        };
+        expect(findStandardTime(index, 'chat-hello').time.id).toBe('chat-intro');
+        expect(findStandardTime(index, 'talk-message').time.id).toBe('chat-message');
+        expect(findStandardTime(index, 'talk-hello').time.id).toBe('chat-intro');
+    });
+
+    test('null for an unknown id (an old id of the former catalog), or a loop of moved', () => {
+        expect(findStandardTime(INDEX, 'jhs-tech-d2-chat-01-intro')).toBeNull();
+        expect(findStandardTime(null, 'chat-intro')).toBeNull();
+        const loop = {
+            units: [],
+            moved: [
+                { kind: 'time', from: 'a-x', to: 'a-y' },
+                { kind: 'time', from: 'a-y', to: 'a-x' },
+            ],
+        };
+        expect(findStandardTime(loop, 'a-x')).toBeNull();
     });
 });
 
@@ -97,16 +136,16 @@ describe('initialStandardSchool', () => {
 
     test('back to all when the remembered type is not in the catalog', () => {
         expect(initialStandardSchool(INDEX, 'hs')).toBe('all');
-        expect(initialStandardSchool({ series: [{ id: 'x', schoolType: 'es' }] }, 'jhs')).toBe('all');
+        expect(initialStandardSchool({ units: [{ name: 'x', schoolType: 'es' }] }, 'jhs')).toBe('all');
         expect(initialStandardSchool(INDEX, null)).toBe('all');
         expect(initialStandardSchool(null, 'jhs')).toBe('all');
     });
 
     test('back to all when the remembered type has no assignments', () => {
         const index = {
-            series: [
-                { id: 'x', schoolType: 'jhs', assignments: [] },
-                { id: 'y', schoolType: 'es' },
+            units: [
+                { name: 'x', schoolType: 'jhs', times: [] },
+                { name: 'y', schoolType: 'es' },
             ],
         };
         expect(initialStandardSchool(index, 'jhs')).toBe('all');
@@ -115,30 +154,18 @@ describe('initialStandardSchool', () => {
 });
 
 describe('orderStandardSelection', () => {
-    test('series order of index.json, whatever order they were checked in', () => {
-        const ids = [
-            'jhs-tech-d2-chat-03-message',
-            'es-pg-kyou-kara-programmer-01-first-step',
-            'jhs-tech-d2-chat-01-intro',
-        ];
-        const ordered = orderStandardSelection(INDEX, ids);
-        expect(ordered.map((x) => x.item.id)).toEqual([
-            'es-pg-kyou-kara-programmer-01-first-step',
-            'jhs-tech-d2-chat-01-intro',
-            'jhs-tech-d2-chat-03-message',
+    test('unit order of index.json and time order of the unit, whatever order they were checked in', () => {
+        const ordered = orderStandardSelection(INDEX, [
+            'chat-message',
+            'kyou-kara-programmer-first-step',
+            'chat-intro',
         ]);
-        expect(ordered[1].series.id).toBe('jhs-tech-d2-chat');
-    });
-
-    test('the assignments order of series.json wins when it is given', () => {
-        const ids = ['jhs-tech-d2-chat-01-intro', 'jhs-tech-d2-chat-02-input-output'];
-        const seriesById = {
-            'jhs-tech-d2-chat': { assignments: ['jhs-tech-d2-chat-02-input-output', 'jhs-tech-d2-chat-01-intro'] },
-        };
-        expect(orderStandardSelection(INDEX, ids, seriesById).map((x) => x.item.id)).toEqual([
-            'jhs-tech-d2-chat-02-input-output',
-            'jhs-tech-d2-chat-01-intro',
+        expect(ordered.map((x) => x.time.id)).toEqual([
+            'kyou-kara-programmer-first-step',
+            'chat-intro',
+            'chat-message',
         ]);
+        expect(ordered[1].unit.name).toBe('chat');
     });
 
     test('unknown ids are dropped', () => {
@@ -194,9 +221,9 @@ describe('standardLessonSetting', () => {
     });
 
     test('every lessons of the published standard assignments become a lesson setting', () => {
-        for (const series of INDEX.series) {
-            for (const item of series.assignments) {
-                const a = readJson(`${item.id}/assignment.json`);
+        for (const unit of INDEX.units) {
+            for (const time of unit.times) {
+                const a = readJson(`${unit.name}/${time.name}/assignment.json`);
                 if (!a.lessons || a.lessons.length === 0) continue;
                 const lesson = standardLessonSetting(a.lessons, { submitProject: !!a.submit.project }, COURSES);
                 expect(lesson).not.toBeNull();
@@ -207,38 +234,46 @@ describe('standardLessonSetting', () => {
 });
 
 describe('files', () => {
-    const a = readJson('jhs-tech-d2-chat-01-intro/assignment.json');
+    const a = readJson('chat/intro/assignment.json');
 
     test('the student files only, or every file', () => {
-        expect(standardFilesFor(a, 'student').map((f) => f.file)).toEqual(['worksheet.pdf']);
-        expect(standardFilesFor(a, 'all').map((f) => f.file)).toEqual(['worksheet.pdf', 'worksheet-teacher.pdf']);
+        expect(standardFilesFor(a, 'student').map((f) => f.file)).toEqual(['student/worksheet.pdf']);
+        expect(standardFilesFor(a, 'all').map((f) => f.file)).toEqual([
+            'student/worksheet.pdf',
+            'teacher/worksheet.pdf',
+        ]);
         expect(standardFilesFor({}, 'all')).toEqual([]);
     });
 
-    test('the URL of a file keeps the version', () => {
-        expect(standardFileUrl(BASE, a, 'worksheet.pdf')).toBe(
-            `${BASE}jhs-tech-d2-chat-01-intro/${a.version}/worksheet.pdf`,
+    test('the URL of a file keeps the version: <unit>/v<version>/<time>/<file>', () => {
+        expect(standardFileUrl(BASE, a, 'student/worksheet.pdf')).toBe(
+            `${BASE}chat/v${a.version}/intro/student/worksheet.pdf`,
         );
+    });
+
+    test("the students' entrance of the unit opens the time as today", () => {
+        expect(standardUnitEntryUrl(BASE, a)).toBe(`${BASE}chat/#intro`);
     });
 });
 
 describe('standardPageText', () => {
-    test('title, goal, the name of the work and the student materials', () => {
-        const a = readJson('jhs-tech-d2-chat-01-intro/assignment.json');
+    test('title, goal, the name of the work, the student materials and the entrance of the unit', () => {
+        const a = readJson('chat/intro/assignment.json');
         const text = standardPageText(a, { baseUrl: BASE, messages: MESSAGES });
         expect(text.split('\n')).toEqual([
-            '双方向性のあるコンテンツとスモウルビー',
+            a.title,
             `*めあて*: ${a.goal}`,
-            '作品の名前: 【01_れんしゅう】',
+            `作品の名前: 【${a.submit.project}】`,
             '資料:',
-            `・ワークシート ${BASE}jhs-tech-d2-chat-01-intro/${a.version}/worksheet.pdf`,
+            `・ワークシート ${BASE}chat/v${a.version}/intro/student/worksheet.pdf`,
+            `・単元のページ ${BASE}chat/#intro`,
         ]);
         // 先生用の資料は生徒にも返る課題の内容に入れない。
-        expect(text).not.toContain('worksheet-teacher.pdf');
+        expect(text).not.toContain('teacher/');
     });
 
     test('no line for the work when nothing is submitted', () => {
-        const a = readJson('es-pg-kyou-kara-programmer-01-first-step/assignment.json');
+        const a = readJson('kyou-kara-programmer/first-step/assignment.json');
         const text = standardPageText(a, { baseUrl: BASE, messages: MESSAGES });
         expect(text).not.toContain('作品の名前');
         expect(text).toContain('・スモウルビーの地図 ');
@@ -246,17 +281,18 @@ describe('standardPageText', () => {
     });
 
     test('fits the 500 characters of a page by shortening the goal', () => {
-        const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), goal: 'あ'.repeat(600) };
+        const a = { ...readJson('chat/intro/assignment.json'), goal: 'あ'.repeat(600) };
         const text = standardPageText(a, { baseUrl: BASE, messages: MESSAGES });
         expect(text.length).toBeLessThanOrEqual(500);
         expect(text).toContain('…');
         expect(text).toContain('worksheet.pdf');
+        expect(text).toContain(`${BASE}chat/#intro`);
     });
 });
 
 describe('standardAssignmentContent', () => {
     test('name, one page, the lesson and where it came from', () => {
-        const a = readJson('jhs-tech-d2-chat-02-input-output/assignment.json');
+        const a = readJson('chat/input-output/assignment.json');
         const content = standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES });
         expect(content.assignmentName).toBe(a.title);
         expect(content.pages).toHaveLength(1);
@@ -267,13 +303,13 @@ describe('standardAssignmentContent', () => {
     });
 
     test('a starter of the standard assignment is the starter of the assignment', () => {
-        const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), starter: 'starter.sb3' };
+        const a = { ...readJson('chat/intro/assignment.json'), starter: 'student/starter.sb3' };
         const content = standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES });
-        expect(content.starterUrl).toBe(`${BASE}jhs-tech-d2-chat-01-intro/${a.version}/starter.sb3`);
+        expect(content.starterUrl).toBe(`${BASE}chat/v${a.version}/intro/student/starter.sb3`);
     });
 
     test('a long title is cut to the 50 characters of an assignment name', () => {
-        const a = { ...readJson('jhs-tech-d2-chat-01-intro/assignment.json'), title: 'あ'.repeat(60) };
+        const a = { ...readJson('chat/intro/assignment.json'), title: 'あ'.repeat(60) };
         expect(
             standardAssignmentContent(a, { baseUrl: BASE, messages: MESSAGES, courses: COURSES }).assignmentName,
         ).toHaveLength(50);
@@ -287,50 +323,49 @@ describe('topics and marks', () => {
     });
 
     describe('which rows carry the mark (#3424)', () => {
-        const std = (classroomId, id) => ({ classroomId, standardSource: { id, version: '0.1.1' } });
+        const std = (classroomId, id) => ({ classroomId, standardSource: { id, version: '1.0.0' } });
+        const marks = (classrooms) => standardMarkNumbers(classrooms, INDEX);
 
-        test('one assignment of a series: no mark', () => {
-            expect(standardMarkNumbers([std('a', 'es-pg-kyou-kara-programmer-01-first-step')])).toEqual({});
+        test('one assignment of a unit: no mark', () => {
+            expect(marks([std('a', 'kyou-kara-programmer-first-step')])).toEqual({});
         });
 
-        test('only the same number of a series: no mark', () => {
-            expect(
-                standardMarkNumbers([
-                    std('a', 'jhs-tech-d2-chat-01-intro'),
-                    std('b', 'jhs-tech-d2-chat-01-intro'),
-                    { classroomId: 'c' },
-                ]),
-            ).toEqual({});
+        test('only the same time of a unit: no mark', () => {
+            expect(marks([std('a', 'chat-intro'), std('b', 'chat-intro'), { classroomId: 'c' }])).toEqual({});
         });
 
-        test('two numbers or more of a series: the marks of that series', () => {
+        test('two times or more of a unit: the numbers of the catalog', () => {
             expect(
-                standardMarkNumbers([
-                    std('a', 'jhs-tech-d2-chat-01-intro'),
-                    std('b', 'jhs-tech-d2-chat-02-input-output'),
-                    std('c', 'jhs-tech-d2-chat-02-input-output'),
+                marks([
+                    std('a', 'chat-intro'),
+                    std('b', 'chat-input-output'),
+                    std('c', 'chat-input-output'),
                     { classroomId: 'd', standardSource: null },
                 ]),
             ).toEqual({ a: 1, b: 2, c: 2 });
         });
 
-        test('two series mixed: only the series with two numbers or more', () => {
+        test('two units mixed: only the unit with two times or more', () => {
             expect(
-                standardMarkNumbers([
-                    std('a', 'es-pg-kyou-kara-programmer-01-first-step'),
-                    std('b', 'jhs-tech-d2-chat-01-intro'),
-                    std('c', 'jhs-tech-d2-chat-03-message'),
+                marks([
+                    std('a', 'kyou-kara-programmer-first-step'),
+                    std('b', 'chat-intro'),
+                    std('c', 'chat-message'),
                     std('d', 'weird'),
                 ]),
             ).toEqual({ b: 1, c: 3 });
         });
 
-        test('the number is the leftmost two digits of the ID', () => {
-            expect(standardMarkNumbers([std('a', 's-01-step-02-x'), std('b', 's-02-y')])).toEqual({ a: 1, b: 2 });
+        test('a unit name with hyphens is one unit', () => {
+            expect(marks([std('a', 'sensor-control-intro'), std('b', 'sensor-control-auto-light')])).toEqual({
+                a: 1,
+                b: 3,
+            });
         });
 
-        test('no assignments', () => {
-            expect(standardMarkNumbers(null)).toEqual({});
+        test('no marks without the catalog, or without assignments', () => {
+            expect(standardMarkNumbers([std('a', 'chat-intro'), std('b', 'chat-message')], null)).toEqual({});
+            expect(standardMarkNumbers(null, INDEX)).toEqual({});
         });
     });
 
@@ -346,12 +381,12 @@ describe('topics and marks', () => {
 describe('buildStandardCreations', () => {
     const fileFetch = () =>
         jest.fn((url) => {
-            const rel = url.slice(BASE.length).replace(/\/\d+\.\d+\.\d+\//, '/');
+            const rel = url.slice(BASE.length).replace(/\/v\d+\.\d+\.\d+\//, '/');
             return Promise.resolve({ ok: true, json: () => Promise.resolve(readJson(rel)) });
         });
 
-    test('a whole series: the series order, the series topic, the first one on top', async () => {
-        const ids = ['jhs-tech-d2-chat-02-input-output', 'jhs-tech-d2-chat-01-intro'];
+    test('a whole unit: the unit order, the unit topic, the first one on top', async () => {
+        const ids = ['chat-input-output', 'chat-intro'];
         const fetchFn = fileFetch();
         const now = Date.parse('2026-12-07T03:00:00.000Z');
         const list = await buildStandardCreations({
@@ -363,9 +398,12 @@ describe('buildStandardCreations', () => {
             fetchFn,
             now,
         });
-        expect(fetchFn).toHaveBeenCalledWith(`${BASE}jhs-tech-d2-chat/${CHAT_SERIES.version}/series.json`);
-        expect(list.map((c) => c.standardSource.id)).toEqual(ids.slice().reverse());
-        expect(list.map((c) => c.topic)).toEqual([INDEX.series[1].title, INDEX.series[1].title]);
+        expect(fetchFn).toHaveBeenCalledWith(`${BASE}chat/v${CHAT_VERSION}/intro/assignment.json`);
+        expect(list.map((c) => c.standardSource)).toEqual([
+            { id: 'chat-intro', version: CHAT_VERSION },
+            { id: 'chat-input-output', version: CHAT_VERSION },
+        ]);
+        expect(list.map((c) => c.topic)).toEqual([CHAT_UNIT.title, CHAT_UNIT.title]);
         expect(list.map((c) => c.number)).toEqual([1, 2]);
         // 一覧は新しい順なので、1 時間めの授業日をいちばん新しくする。
         expect(list[0].sortDate > list[1].sortDate).toBe(true);
@@ -374,7 +412,7 @@ describe('buildStandardCreations', () => {
     test('one assignment goes without a topic', async () => {
         const list = await buildStandardCreations({
             index: INDEX,
-            ids: ['jhs-tech-d2-chat-01-intro'],
+            ids: ['chat-intro'],
             baseUrl: BASE,
             messages: MESSAGES,
             courses: COURSES,
@@ -385,17 +423,11 @@ describe('buildStandardCreations', () => {
     });
 
     test('fails when an assignment.json cannot be read', async () => {
-        const fetchFn = jest.fn((url) =>
-            Promise.resolve(
-                url.endsWith('assignment.json')
-                    ? { ok: false, status: 404 }
-                    : { ok: true, json: () => Promise.resolve({}) },
-            ),
-        );
+        const fetchFn = jest.fn(() => Promise.resolve({ ok: false, status: 404 }));
         await expect(
             buildStandardCreations({
                 index: INDEX,
-                ids: ['jhs-tech-d2-chat-01-intro'],
+                ids: ['chat-intro'],
                 baseUrl: BASE,
                 messages: MESSAGES,
                 courses: COURSES,
@@ -417,25 +449,46 @@ describe('compareStandardVersions', () => {
 });
 
 describe('newerStandardVersion', () => {
-    const source = { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.0' };
-    test('the version of index.json when it is newer than the kept one', () => {
-        expect(newerStandardVersion(source, INDEX)).toBe(INTRO_VERSION);
+    // 単元の版が 1.2.0 まで上がった目録: intro は 1.1.0 で変わり、message は 1.0.0 のまま変わっていない。
+    const index = {
+        units: [
+            {
+                name: 'chat',
+                version: '1.2.0',
+                times: [
+                    { id: 'chat-intro', name: 'intro', number: 1, contentVersion: '1.1.0' },
+                    { id: 'chat-message', name: 'message', number: 3, contentVersion: '1.0.0' },
+                    { id: 'chat-mesh', name: 'mesh', number: 4 },
+                ],
+            },
+        ],
+        moved: [],
+    };
+    test('the version of the unit when the content of the time changed after the kept version', () => {
+        expect(newerStandardVersion({ id: 'chat-intro', version: '1.0.0' }, index)).toBe('1.2.0');
     });
-    test('null when the kept version is the latest, or newer', () => {
-        expect(newerStandardVersion({ ...source, version: INTRO_VERSION }, INDEX)).toBeNull();
-        expect(newerStandardVersion({ ...source, version: '0.2.0' }, INDEX)).toBeNull();
+    test('null when the unit version went up but the time did not change (#3442)', () => {
+        expect(newerStandardVersion({ id: 'chat-message', version: '1.0.0' }, index)).toBeNull();
+        expect(newerStandardVersion({ id: 'chat-intro', version: '1.1.0' }, index)).toBeNull();
+    });
+    test('without contentVersion, the version of the unit decides', () => {
+        expect(newerStandardVersion({ id: 'chat-mesh', version: '1.0.0' }, index)).toBe('1.2.0');
+        expect(newerStandardVersion({ id: 'chat-mesh', version: '1.2.0' }, index)).toBeNull();
+    });
+    test('the published catalog has nothing newer than its own versions', () => {
+        expect(newerStandardVersion({ id: 'chat-intro', version: CHAT_VERSION }, INDEX)).toBeNull();
     });
     test('null without a standard source, without index.json, or for an id index.json does not have', () => {
-        expect(newerStandardVersion(null, INDEX)).toBeNull();
-        expect(newerStandardVersion(source, null)).toBeNull();
-        expect(newerStandardVersion({ id: 'gone', version: '0.0.1' }, INDEX)).toBeNull();
+        expect(newerStandardVersion(null, index)).toBeNull();
+        expect(newerStandardVersion({ id: 'chat-intro', version: '1.0.0' }, null)).toBeNull();
+        expect(newerStandardVersion({ id: 'jhs-tech-d2-chat-01-intro', version: '0.1.0' }, INDEX)).toBeNull();
     });
 });
 
 describe('standardTeacherFiles', () => {
     test('only the materials that are not shown to students', () => {
-        const a = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.2/assignment.json');
-        expect(standardTeacherFiles(a).map((f) => f.file)).toEqual(['script.pdf']);
+        const a = readJson('kyou-kara-programmer/first-step/assignment.json');
+        expect(standardTeacherFiles(a).map((f) => f.file)).toEqual(['teacher/script.pdf']);
         expect(standardTeacherFiles(null)).toEqual([]);
     });
 });
@@ -479,11 +532,6 @@ describe('standardAssignmentDiff', () => {
         expect(standardAssignmentDiff(before, after, { lessonsText })).toEqual([
             { key: 'lessons', before: 'named l1', after: 'named l2' },
         ]);
-    });
-    test('the published versions of the first standard assignment differ in their lessons', () => {
-        const v0 = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.0/assignment.json');
-        const v2 = readJson('es-pg-kyou-kara-programmer-01-first-step/0.1.2/assignment.json');
-        expect(standardAssignmentDiff(v0, v2).map((d) => d.key)).toContain('lessons');
     });
 });
 

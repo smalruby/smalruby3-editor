@@ -512,12 +512,13 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-view` | form | 「標準課題から作成」のサブ画面 |
 | `classroom-standard-school` | select | 学校の種類の絞り込み |
 | `classroom-standard-list` | div | 単元と時間の一覧（この枠だけスクロール） |
-| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行） |
+| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行）。`seriesId` は単元の名前（`chat` など） |
 | `classroom-standard-series-check-{seriesId}` | checkbox | 単元をまとめて選ぶ（一部だけ選ぶと indeterminate） |
-| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す |
+| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す。`assignmentId` は時間の id（`chat-message` など） |
 | `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |
 | `classroom-standard-detail` | section | 右の中身 |
 | `classroom-standard-detail-goal` / `-lesson` / `-files` / `-version` | dd / ul / p | 中身のめあて・レッスン・資料（「先生だけ」「生徒にも見せる」の札）・残す版 |
+| `classroom-standard-teacher-note` | span | 資料の「先生だけ」の札の横の「生徒の画面には出しませんが、公開の資料です」（#3442。「標準課題から作成」と課題の［説明］の資料の一覧） |
 | `classroom-standard-summary` | span | 下の行の説明（何件を作るか） |
 | `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］ |
 | `classroom-standard-error` | p | 標準課題を読み込めなかった |

@@ -1,5 +1,6 @@
 /**
  * 標準課題の資料の一覧（#3036・#3037）。資料ごとに「先生だけ」「生徒にも見せる」の札を付ける。
+ * 先生用の資料（`teacher/`）は生徒の画面に出さないが公開（CC0）の資料なので、札の横にそう書く（#3442）。
  * 「標準課題から作成」の右の枠と、作った課題の［説明］のタブで使う。
  */
 import PropTypes from 'prop-types';
@@ -39,13 +40,21 @@ const StandardFileList = ({ assignment, baseUrl, files, testId }) => {
                             />
                         </span>
                     ) : (
-                        <span className={styles.standardAudienceTeacher}>
-                            <FormattedMessage
-                                defaultMessage="Teacher only"
-                                description="Tag of a material that only the teacher sees"
-                                id="gui.classroom.standard.audienceTeacher"
-                            />
-                        </span>
+                        <>
+                            <span className={styles.standardAudienceTeacher}>
+                                <FormattedMessage
+                                    defaultMessage="Teacher only"
+                                    description="Tag of a material that only the teacher sees"
+                                    id="gui.classroom.standard.audienceTeacher"
+                                />
+                            </span>
+                            <span
+                                className={styles.standardAudienceNote}
+                                data-testid="classroom-standard-teacher-note"
+                            >
+                                <FormattedMessage {...standardMessages.audienceTeacherNote} />
+                            </span>
+                        </>
                     )}
                 </li>
             ))}
@@ -54,7 +63,11 @@ const StandardFileList = ({ assignment, baseUrl, files, testId }) => {
 };
 
 StandardFileList.propTypes = {
-    assignment: PropTypes.shape({ id: PropTypes.string, version: PropTypes.string }).isRequired,
+    assignment: PropTypes.shape({
+        unit: PropTypes.string,
+        name: PropTypes.string,
+        version: PropTypes.string,
+    }).isRequired,
     baseUrl: PropTypes.string.isRequired,
     files: PropTypes.arrayOf(PropTypes.shape({ file: PropTypes.string, kind: PropTypes.string })).isRequired,
     testId: PropTypes.string,
