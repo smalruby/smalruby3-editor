@@ -101,6 +101,17 @@ describe('initialStandardSchool', () => {
         expect(initialStandardSchool(INDEX, null)).toBe('all');
         expect(initialStandardSchool(null, 'jhs')).toBe('all');
     });
+
+    test('back to all when the remembered type has no assignments', () => {
+        const index = {
+            series: [
+                { id: 'x', schoolType: 'jhs', assignments: [] },
+                { id: 'y', schoolType: 'es' },
+            ],
+        };
+        expect(initialStandardSchool(index, 'jhs')).toBe('all');
+        expect(initialStandardSchool(index, 'es')).toBe('all');
+    });
 });
 
 describe('orderStandardSelection', () => {
