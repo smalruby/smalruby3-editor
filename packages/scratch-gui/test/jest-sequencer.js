@@ -18,12 +18,13 @@ const Sequencer = require('@jest/test-sequencer').default;
 
 // Seconds on CI (ubuntu, 3 workers, FORCE_COLOR=0), measured in December 2026. Paths are relative to packages/scratch-gui.
 const SLOW_TESTS = {
-    'test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js': 193,
     'test/unit/lib/lessons/challenge-goals-l5-partner-shimaraby.test.js': 168,
     'test/unit/lib/lessons/challenge-goals-l5-partner-shimacat.test.js': 147,
     'test/unit/lib/lessons/challenge-goals-chat-l1-l4.test.js': 145,
     'test/unit/lib/lessons/challenge-goals-chat-l5.test.js': 135,
     'test/unit/lib/lessons/challenge-goals-per-locale-region.test.js': 107,
+    // Estimated: it ran the region / rhythm / catch / mbit / polygon operations again (193 s) until #3451.
+    'test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js': 100,
     'test/unit/lib/lessons/challenge-goals-per-locale-blocks.test.js': 88,
     'test/unit/lib/lessons/challenge-goals-per-locale-catch.test.js': 75,
     'test/unit/lib/lessons/challenge-goals-shimacat-role.test.js': 68,
