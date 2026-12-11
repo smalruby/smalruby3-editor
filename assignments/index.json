@@ -1,120 +1,406 @@
 {
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "license": "CC0-1.0",
-    "series": [
+    "units": [
         {
-            "id": "es-pg-kyou-kara-programmer",
-            "version": "0.1.2",
+            "name": "kyou-kara-programmer",
+            "version": "1.0.0",
             "title": "きょうからプログラマー（小学校）",
             "schoolType": "es",
-            "assignments": [
+            "grade": 4,
+            "subject": "教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）",
+            "curriculum": [
                 {
-                    "id": "es-pg-kyou-kara-programmer-01-first-step",
-                    "version": "0.1.2",
+                    "edition": "2017",
+                    "item": "総則 第3の1(3)イ",
+                    "title": "プログラミングを体験しながら、論理的思考力を身に付けるための学習活動"
+                }
+            ],
+            "order": 1,
+            "hours": 1,
+            "files": [],
+            "times": [
+                {
+                    "id": "kyou-kara-programmer-first-step",
+                    "name": "first-step",
                     "number": 1,
-                    "title": "はじめの一歩（スモウルビーの地図と最初の 5 分）"
+                    "title": "はじめの一歩（スモウルビーの地図と最初の 5 分）",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/map.pdf",
+                            "kind": "map",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/script.pdf",
+                            "kind": "script",
+                            "audience": "teacher"
+                        }
+                    ]
                 }
             ]
         },
         {
-            "id": "jhs-tech-d2-chat",
-            "version": "0.1.3",
+            "name": "chat",
+            "version": "1.0.0",
             "title": "双方向性のあるコンテンツ（チャットを作ろう）",
             "schoolType": "jhs",
-            "assignments": [
+            "grade": 2,
+            "subject": "技術・家庭科〈技術分野〉",
+            "curriculum": [
                 {
-                    "id": "jhs-tech-d2-chat-01-intro",
-                    "version": "0.1.2",
+                    "edition": "2017",
+                    "item": "D(2)",
+                    "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+                }
+            ],
+            "order": 1,
+            "hours": 8,
+            "files": [
+                {
+                    "file": "teacher/rubric.pdf",
+                    "kind": "rubric",
+                    "audience": "teacher"
+                }
+            ],
+            "times": [
+                {
+                    "id": "chat-intro",
+                    "name": "intro",
                     "number": 1,
-                    "title": "双方向性のあるコンテンツとスモウルビー"
+                    "title": "双方向性のあるコンテンツとスモウルビー",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-02-input-output",
-                    "version": "0.1.2",
+                    "id": "chat-input-output",
+                    "name": "input-output",
                     "number": 2,
-                    "title": "使用者の働きかけと応答"
+                    "title": "使用者の働きかけと応答",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-03-message",
-                    "version": "0.1.2",
+                    "id": "chat-message",
+                    "name": "message",
                     "number": 3,
-                    "title": "メッセージで 2 人がやりとりする"
+                    "title": "メッセージで 2 人がやりとりする",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-04-mesh",
-                    "version": "0.1.2",
+                    "id": "chat-mesh",
+                    "name": "mesh",
                     "number": 4,
-                    "title": "ネットワークを利用したプログラム（メッシュ）"
+                    "title": "ネットワークを利用したプログラム（メッシュ）",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-05-find-problems",
-                    "version": "0.1.2",
+                    "id": "chat-find-problems",
+                    "name": "find-problems",
                     "number": 5,
-                    "title": "チャットを便利・快適・安全にする"
+                    "title": "チャットを便利・快適・安全にする",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-06-design",
-                    "version": "0.1.2",
+                    "id": "chat-design",
+                    "name": "design",
                     "number": 6,
-                    "title": "便利・快適・安全なチャットを設計しよう"
+                    "title": "便利・快適・安全なチャットを設計しよう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-07-build-debug",
-                    "version": "0.1.2",
+                    "id": "chat-build-debug",
+                    "name": "build-debug",
                     "number": 7,
-                    "title": "チャットを作ろう（制作とデバッグ）"
+                    "title": "チャットを作ろう（制作とデバッグ）",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d2-chat-08-evaluate-improve",
-                    "version": "0.1.2",
+                    "id": "chat-evaluate-improve",
+                    "name": "evaluate-improve",
                     "number": 8,
-                    "title": "評価・改善とまとめ"
+                    "title": "評価・改善とまとめ",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 }
             ]
         },
         {
-            "id": "jhs-tech-d3-control",
-            "version": "0.1.1",
+            "name": "sensor-control",
+            "version": "1.0.0",
             "title": "計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）",
             "schoolType": "jhs",
-            "assignments": [
+            "grade": 3,
+            "subject": "技術・家庭科〈技術分野〉",
+            "curriculum": [
                 {
-                    "id": "jhs-tech-d3-control-01-intro",
-                    "version": "0.1.0",
+                    "edition": "2017",
+                    "item": "D(3)",
+                    "title": "計測・制御のプログラミングによる問題解決"
+                }
+            ],
+            "order": 2,
+            "hours": 10,
+            "files": [
+                {
+                    "file": "teacher/rubric.pdf",
+                    "kind": "rubric",
+                    "audience": "teacher"
+                }
+            ],
+            "times": [
+                {
+                    "id": "sensor-control-intro",
+                    "name": "intro",
                     "number": 1,
-                    "title": "計測・制御システムとスモウルビー"
+                    "title": "計測・制御システムとスモウルビー",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d3-control-02-sensor-led",
-                    "version": "0.1.1",
+                    "id": "sensor-control-sensor-led",
+                    "name": "sensor-led",
                     "number": 2,
-                    "title": "機器をつなぎ、センサーと LED をためそう"
+                    "title": "機器をつなぎ、センサーと LED をためそう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d3-control-03-auto-light",
-                    "version": "0.1.0",
+                    "id": "sensor-control-auto-light",
+                    "name": "auto-light",
                     "number": 3,
-                    "title": "自動点灯 LED ライトを作ろう"
+                    "title": "自動点灯 LED ライトを作ろう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d3-control-04-motor",
-                    "version": "0.1.0",
+                    "id": "sensor-control-motor",
+                    "name": "motor",
                     "number": 4,
-                    "title": "モーターでスイッチを動かそう"
+                    "title": "モーターでスイッチを動かそう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d3-control-05-iot",
-                    "version": "0.1.0",
+                    "id": "sensor-control-iot",
+                    "name": "iot",
                     "number": 5,
-                    "title": "はなれた場所から計測・制御しよう（IoT）"
+                    "title": "はなれた場所から計測・制御しよう（IoT）",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 },
                 {
-                    "id": "jhs-tech-d3-control-06-problem-solving",
-                    "version": "0.1.0",
+                    "id": "sensor-control-problem-solving",
+                    "name": "problem-solving",
                     "number": 6,
-                    "title": "問題を解決する計測・制御システムを作ろう"
+                    "title": "問題を解決する計測・制御システムを作ろう",
+                    "hours": 5,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student"
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher"
+                        }
+                    ]
                 }
             ]
         }
-    ]
+    ],
+    "upcoming": [
+        {
+            "title": "リズムをつくろう",
+            "schoolType": "es",
+            "grade": 3,
+            "subject": "音楽",
+            "curriculum": [],
+            "order": 2
+        },
+        {
+            "title": "都道府県の様子",
+            "schoolType": "es",
+            "grade": 4,
+            "subject": "社会",
+            "curriculum": [],
+            "order": 3
+        },
+        {
+            "title": "正多角形と円",
+            "schoolType": "es",
+            "grade": 5,
+            "subject": "算数",
+            "curriculum": [],
+            "order": 4
+        },
+        {
+            "title": "キャッチゲームをつくろう",
+            "schoolType": "es",
+            "grade": 5,
+            "subject": "学級活動・総合的な学習の時間",
+            "curriculum": [],
+            "order": 5
+        },
+        {
+            "title": "電気の利用",
+            "schoolType": "es",
+            "grade": 6,
+            "subject": "理科",
+            "curriculum": [],
+            "order": 6
+        }
+    ],
+    "moved": []
 }
