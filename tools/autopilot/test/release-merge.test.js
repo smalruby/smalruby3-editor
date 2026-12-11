@@ -10,6 +10,7 @@ const rm = require('../src/release-merge');
 const { developMergeWindow, humanAction, forYouModel } = require('../src/human-action');
 const {
     releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, releaseMergeOf, handleReleaseCheckHttp,
+    rememberEpicTopicPr, loadEpicTopicPrs, epicTopicPrsPath,
 } = require('../src/release-check-http');
 const { TRACKING_LABEL, HITL_LABEL } = require('../src/phases');
 
@@ -346,6 +347,55 @@ test('applyReleaseMergedEpics: 人間が GitHub で topic → develop の PR を
     const byCand = mergeDeps({ getEpicMergeFacts: async () => prFacts({ state: 'MERGED' }) });
     assert.deepEqual(await applyReleaseMergedEpics([epicItem({ itemId: 'X' })], cfg,
         { releaseMerges: { 2438: { pr: 2479, head: HEAD } } }, () => {}, byCand.deps), [2438]);
+});
+
+test('applyReleaseMergedEpics: 子が全部閉じた EPIC でも、daemon が作った topic PR を覚えていれば、確認ページを通さないマージに気づいて閉じる（#3449）', async () => {
+    // 子はボードに無く（全部閉じた）、全部 OK の材料も無い。覚えているのは daemon が作った draft PR だけ
+    const tracker = epicItem({ itemId: 'PVTI_T' });
+    const state = { board: { items: [tracker] }, directives: new Map(), epicTopicPrs: { 2438: { pr: 2479, topic: 'topic/x' } } };
+    const asked = [];
+    const written = [];
+    const { deps, calls } = mergeDeps({
+        findMergedTopicPr: async () => { asked.push('topic'); return null; },
+        getEpicMergeFacts: async (repo, pr) => { asked.push(pr); return prFacts({ state: 'MERGED' }); },
+        writeFileSync: (file, body) => written.push(JSON.parse(body)),
+    });
+    assert.deepEqual(await applyReleaseMergedEpics(state.board.items, cfg, state, () => {}, deps), [2438]);
+    assert.deepEqual(asked, [2479], '覚えた PR の状態だけを読む');
+    assert.deepEqual(calls.map((x) => x[0]), ['labels', 'close', 'intents']);
+    assert.deepEqual(state.epicTopicPrs, {}, '閉じたら覚えた PR を忘れる');
+    assert.deepEqual(written.at(-1), {});
+    // まだ open の PR なら閉じない
+    const open = mergeDeps({ getEpicMergeFacts: async () => prFacts() });
+    const st2 = { board: { items: [epicItem({ itemId: 'Y' })] }, epicTopicPrs: { 2438: { pr: 2479, topic: 'topic/x' } } };
+    assert.deepEqual(await applyReleaseMergedEpics(st2.board.items, cfg, st2, () => {}, open.deps), []);
+    assert.deepEqual(open.calls, []);
+    assert.deepEqual(st2.epicTopicPrs, { 2438: { pr: 2479, topic: 'topic/x' } });
+});
+
+test('rememberEpicTopicPr / loadEpicTopicPrs: EPIC ごとに topic → develop の PR を状態ファイルへ覚える（#3449）', () => {
+    const files = {};
+    const io = {
+        env: { AUTOPILOT_STATE_DIR: '/s' },
+        writeFileSync: (f, b) => { files[f] = b; }, mkdirSync: () => {},
+        readFileSync: (f) => { if (!(f in files)) throw new Error('ENOENT'); return files[f]; },
+    };
+    const state = {};
+    assert.equal(rememberEpicTopicPr(state, 2438, 2479, 'topic/x', () => {}, io), true);
+    assert.deepEqual(state.epicTopicPrs, { 2438: { pr: 2479, topic: 'topic/x' } });
+    assert.deepEqual(loadEpicTopicPrs(io), { 2438: { pr: 2479, topic: 'topic/x' } });
+    assert.equal(epicTopicPrsPath(io.env), '/s/epic-topic-prs.json');
+    // 同じなら書かない
+    delete files['/s/epic-topic-prs.json'];
+    assert.equal(rememberEpicTopicPr(state, 2438, 2479, 'topic/x', () => {}, io), false);
+    assert.deepEqual(files, {});
+    // PR が替わったら上書き（閉じて作り直した）
+    assert.equal(rememberEpicTopicPr(state, 2438, 2500, 'topic/x', () => {}, io), true);
+    assert.deepEqual(state.epicTopicPrs[2438], { pr: 2500, topic: 'topic/x' });
+    // 番号が無い・壊れたファイルは無視
+    assert.equal(rememberEpicTopicPr(state, 2438, null, 'topic/x', () => {}, io), false);
+    files['/s/epic-topic-prs.json'] = '[1]';
+    assert.deepEqual(loadEpicTopicPrs(io), {});
 });
 
 test('selectMergedReleaseEpics / epicTopicBranch', () => {

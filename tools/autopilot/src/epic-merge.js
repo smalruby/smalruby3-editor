@@ -310,6 +310,8 @@ async function applyEpicTopicPrs(targets, cfg, log, deps = {}) {
             const plan = epicPrPlan(facts, { base, statuses: deps.statuses });
             // 競合の確かめ（applyEpicTopicSync）へ、読んだ事実をそのまま渡す（read を増やさない）
             if (deps.onFacts) deps.onFacts({ epic, topic: t.base, base, facts, plan });
+            // PR の番号を知らせる（daemon が EPIC ごとに覚え、子が全部閉じたあとでもマージに気づけるように・#3449）
+            if (deps.onTopicPr && plan.pr) deps.onTopicPr({ epic, topic: t.base, pr: plan.pr });
             if (plan.action === 'skip') {
                 done.push({ epic, action: 'skip', pr: plan.pr || null });
                 continue;
@@ -319,6 +321,7 @@ async function applyEpicTopicPrs(targets, cfg, log, deps = {}) {
             if (plan.action === 'create') {
                 pr = await create(cfg.repo, { head: t.base, base, title: plan.title, body: plan.body }, botTok);
                 log(`EPIC #${epic}: ${t.base} → ${base} の draft PR #${pr} を作りました`);
+                if (deps.onTopicPr && pr) deps.onTopicPr({ epic, topic: t.base, pr });
             } else if (plan.action === 'update') {
                 await update(cfg.repo, pr, plan.body, botTok);
                 log(`EPIC #${epic}: PR #${pr} の本文を直しました（${plan.reason}）`);
