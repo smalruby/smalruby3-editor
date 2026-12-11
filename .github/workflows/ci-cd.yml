@@ -158,6 +158,12 @@ jobs:
         id: unit-tests
         env:
           JEST_JUNIT_OUTPUT_DIR: test-results
+          # Jest prints a code frame under each console.warn / console.error. With colors on, the
+          # frame highlights the whole source file, and for a warning from the scratch-vm dist
+          # (about 19 MB) that takes about a second in the jest parent process. Hundreds of such
+          # warnings ("Translation for ... is missing") blocked the parent, and so every worker,
+          # for minutes. Without colors the frame takes a few milliseconds.
+          FORCE_COLOR: '0'
         run: >-
           npm run test:unit --workspace=packages/scratch-gui --
           --shard=${{ matrix.shard }}/${{ strategy.job-total }}
