@@ -503,6 +503,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-stream-item-{type}-{classroomId}` | button | ストリームの 1 行。`{type}` は `created`（作成）/ `archived`（アーカイブ）/ `expiring`（残り 7 日以内の自動削除の予定。ほかの行と同じ灰色・赤い警告は `classroom-board-retention-card`）。押すと［授業］でその課題へ |
 | `classroom-board-stream-date-{type}-{classroomId}` | span | ストリームの行の右端の日付とラベル（「作成日」／「アーカイブした日」）。`expiring` の行には無い（日付は文中） |
 | `classroom-board-stream-empty` | p | ストリームが空のときの案内 |
+| `classroom-board-stream-empty-standard` | div | ストリームが空のときの標準課題への案内（文とボタン） |
+| `classroom-board-stream-empty-standard-open` | button | ［📘 標準課題から作る］（［授業］に移って標準課題の画面を開く） |
 | `classroom-board-create-menu` | button | ［＋ 作成 ▾］（主ボタン）。開いた一覧は `classroom-board-create-menu-list`（`role="menu"`） |
 | `classroom-board-create` | button (menuitem) | 作成メニューの「課題」（課題の作成画面へ） |
 | `classroom-board-create-lesson` | button (menuitem) | 作成メニューの「レッスン」（「課題」のすぐ下。同じ作成画面へ。作ると説明タブでレッスン欄が開き、最初のコースの最初のレッスンが選ばれる） |
@@ -535,6 +537,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
 | `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
 | `classroom-board-empty` | p | ボードの空メッセージ |
+| `classroom-board-empty-standard` | div | ［授業］が空のときの標準課題への案内（文とボタン） |
+| `classroom-board-empty-standard-open` | button | ［📘 標準課題から作る］（標準課題の画面を開く） |
 | `classroom-board-section-{topic}` | div | トピックセクション（未設定は `-none`） |
 | `classroom-board-section-title-{topic}` | h3 | セクションの見出し（未設定は `-none` =「トピックなし」） |
 | `classroom-topic-menu-{topic}` | button | トピック見出しの ⋮ |

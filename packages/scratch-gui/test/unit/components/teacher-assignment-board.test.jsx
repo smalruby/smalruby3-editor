@@ -1347,4 +1347,41 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-board-standard-mark-s1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-standard-mark-s2')).not.toBeInTheDocument();
     });
+
+    describe('the empty board leads to the standard assignments (#3430)', () => {
+        test('［授業］: the hint and the secondary button sit under the empty text', () => {
+            renderBoard({ classrooms: [], onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-empty')).toBeInTheDocument();
+            expect(byTestId('classroom-board-empty-standard')).toHaveTextContent(
+                'You can create a whole unit of assignments at once from the standard assignments.',
+            );
+            expect(byTestId('classroom-board-empty-standard-open')).toHaveTextContent(
+                'Create from standard assignments',
+            );
+            fireEvent.click(byTestId('classroom-board-empty-standard-open'));
+            expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+        });
+
+        test('［ストリーム］: in the empty list; it opens the screen of［授業］', () => {
+            renderStream({ classrooms: [], onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
+            // 「いまの課題」 keeps only its own text (the human chose the list, #3430).
+            expect(byTestId('classroom-board-current')).not.toHaveTextContent('standard assignments');
+            fireEvent.click(byTestId('classroom-board-stream-empty-standard-open'));
+            expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+            fireEvent.click(byTestId('classroom-standard-cancel'));
+            expect(byTestId('classroom-board-list')).toBeInTheDocument();
+            expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
+        });
+
+        test('no button when the board cannot create from them', () => {
+            renderBoard({ classrooms: [] });
+            expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();
+        });
+
+        test('no button when there are assignments', () => {
+            renderBoard({ onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();
+        });
+    });
 });

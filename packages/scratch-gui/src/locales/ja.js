@@ -622,6 +622,8 @@ export default {
     'gui.classroom.board.openAssignment': '課題を開く',
     'gui.classroom.board.addTopic': '追加',
     'gui.classroom.board.empty': 'まだ課題がありません。［＋ 作成］→「課題」から追加しましょう。',
+    'gui.classroom.board.emptyStandardHint': '📘 標準課題から、単元ぶんの課題をまとめて作れます。',
+    'gui.classroom.board.emptyStandardButton': '📘 標準課題から作る',
     'gui.classroom.classList.logout': 'ログアウト',
     'gui.classroom.classList.importGc': 'Google Classroom からインポート',
     'gui.classroom.classList.ungroupedHint':

@@ -644,6 +644,9 @@ export default {
     'gui.classroom.board.openAssignment': 'かだいをひらく',
     'gui.classroom.board.addTopic': 'ついか',
     'gui.classroom.board.empty': 'まだかだいがありません。［＋ さくせい］→「かだい」からついかしましょう。',
+    'gui.classroom.board.emptyStandardHint':
+        '📘 ひょうじゅんかだいから、たんげんぶんの かだいを まとめて つくれます。',
+    'gui.classroom.board.emptyStandardButton': '📘 ひょうじゅんかだいから つくる',
     'gui.classroom.classList.logout': 'ログアウト',
     'gui.classroom.classList.importGc': 'Google Classroom からインポート',
     'gui.classroom.classList.ungroupedHint':

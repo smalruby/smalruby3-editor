@@ -841,6 +841,39 @@ StreamItem.propTypes = {
 };
 
 /**
+ * The way to the standard assignments under an empty text (#3430): a class with no assignment
+ * says that a whole unit can be made at once, with a secondary button (R2: the primary one stays
+ * ［＋ 作成 ▾］). The same screen as［＋ 作成 ▾］→「📘 標準課題」 opens.
+ * @param {object} props - component props
+ * @param {string} props.testId - data-testid of the block; the button gets `${testId}-open`
+ * @param {Function} props.onOpen - opens the standard assignments
+ * @returns {React.ReactElement} the hint and the button
+ */
+const EmptyStandardHint = ({ testId, onOpen }) => (
+    <div className={styles.boardEmptyStandard} data-testid={testId}>
+        <p className={styles.boardEmptyStandardText}>
+            <FormattedMessage
+                defaultMessage="📘 You can create a whole unit of assignments at once from the standard assignments."
+                description="Hint under the empty text of a class with no assignment: the standard assignments (#3430)"
+                id="gui.classroom.board.emptyStandardHint"
+            />
+        </p>
+        <ClassroomButton dataTestId={`${testId}-open`} variant="secondary" onClick={onOpen}>
+            <FormattedMessage
+                defaultMessage="📘 Create from standard assignments"
+                description="Button under the empty text of a class: opens the standard assignments (#3430)"
+                id="gui.classroom.board.emptyStandardButton"
+            />
+        </ClassroomButton>
+    </div>
+);
+
+EmptyStandardHint.propTypes = {
+    testId: PropTypes.string.isRequired,
+    onOpen: PropTypes.func.isRequired,
+};
+
+/**
  * The「いまの課題」card of the stream (#1960・Q8): the assignment of today's lesson, or of
  * the nearest lesson date (`currentAssignmentFor`). Its join code is large, so the teacher
  * can read it out or put it on the projector with［⛶ 全画面で映す］(the assignment's［⛶ 映す］
@@ -1220,6 +1253,12 @@ const TeacherAssignmentBoard = ({
         setStandardCreated(0);
         setShowStandard(true);
     }, [resetSubViewForms]);
+    // From the empty stream (#3430): the standard assignments are a screen of［授業］, so closing
+    // it comes back to［授業］, where the created assignments are listed.
+    const handleOpenStandardFromStream = useCallback(() => {
+        setTab('classwork');
+        handleOpenStandard();
+    }, [setTab, handleOpenStandard]);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
         async (creations) => {
@@ -1760,13 +1799,21 @@ const TeacherAssignmentBoard = ({
                             the class has many entries. */}
                         <div className={styles.boardList} data-testid="classroom-board-stream">
                             {streamEvents.length === 0 ? (
-                                <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
-                                    <FormattedMessage
-                                        defaultMessage="Nothing here yet. Assignments you create are listed here."
-                                        description="Empty state of the stream tab of a class"
-                                        id="gui.classroom.board.streamEmpty"
-                                    />
-                                </p>
+                                <div className={styles.boardEmptyBox}>
+                                    <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
+                                        <FormattedMessage
+                                            defaultMessage="Nothing here yet. Assignments you create are listed here."
+                                            description="Empty state of the stream tab of a class"
+                                            id="gui.classroom.board.streamEmpty"
+                                        />
+                                    </p>
+                                    {onCreateFromStandard ? (
+                                        <EmptyStandardHint
+                                            testId="classroom-board-stream-empty-standard"
+                                            onOpen={handleOpenStandardFromStream}
+                                        />
+                                    ) : null}
+                                </div>
                             ) : (
                                 <ul className={styles.streamItems}>
                                     {streamEvents.map((event) => (
@@ -2019,13 +2066,23 @@ const TeacherAssignmentBoard = ({
                 // assignments); the tabs and［＋ 作成 ▾］stay visible above it.
                 <div className={styles.boardList} data-testid="classroom-board-list">
                     {sections.length === 0 ? (
-                        <p className={styles.boardEmpty} data-testid="classroom-board-empty">
-                            <FormattedMessage
-                                defaultMessage={'No assignments yet. Choose "+ Create" → "Assignment" to add one.'}
-                                description="Empty state of the assignment board"
-                                id="gui.classroom.board.empty"
-                            />
-                        </p>
+                        <div className={styles.boardEmptyBox}>
+                            <p className={styles.boardEmpty} data-testid="classroom-board-empty">
+                                <FormattedMessage
+                                    defaultMessage={
+                                        'No assignments yet. Choose "+ Create" → "Assignment" to add one.'
+                                    }
+                                    description="Empty state of the assignment board"
+                                    id="gui.classroom.board.empty"
+                                />
+                            </p>
+                            {onCreateFromStandard ? (
+                                <EmptyStandardHint
+                                    testId="classroom-board-empty-standard"
+                                    onOpen={handleOpenStandard}
+                                />
+                            ) : null}
+                        </div>
                     ) : null}
                     {sections.map((section) => (
                         <div
