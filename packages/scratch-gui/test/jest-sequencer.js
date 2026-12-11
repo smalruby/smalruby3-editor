@@ -9,32 +9,27 @@
  *
  * This sequencer gives each file a weight (the seconds it took on CI, or a guess), runs the
  * heaviest files first and splits the files into shards of about the same total weight.
- * Update SLOW_TESTS when a test file takes more than about 5 seconds on CI
- * (jest prints "(N s)" after such a file in the log of unit-test-gui).
+ * Update SLOW_TESTS when a test file takes more than about 5 seconds on CI (the start and end time of
+ * each file are in the jest-results-unit-gui-shard-<N> artifacts of unit-test-gui).
  */
 const path = require('path');
 const Sequencer = require('@jest/test-sequencer').default;
 
-// Seconds on CI (ubuntu, 3 workers), measured in December 2026. Paths are relative to packages/scratch-gui.
+// Seconds on CI (ubuntu, 3 workers, FORCE_COLOR=0), measured in December 2026. Paths are relative to packages/scratch-gui.
 const SLOW_TESTS = {
-    'test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js': 157,
-    'test/unit/lib/lessons/challenge-goals-chat-l1-l4.test.js': 131,
-    'test/unit/lib/lessons/challenge-goals-l5-partner-shimaraby.test.js': 107,
-    'test/unit/lib/lessons/challenge-goals-l5-partner-shimacat.test.js': 107,
-    'test/unit/lib/lessons/challenge-goals-chat-l5.test.js': 107,
-    'test/unit/lib/lessons/challenge-goals-per-locale-region.test.js': 69,
-    'test/unit/lib/lessons/challenge-goals-per-locale-blocks.test.js': 43,
-    'test/unit/util/project-saver-hoc.test.jsx': 36,
-    'test/unit/lib/lessons/challenge-goals-shimacat-role.test.js': 29,
-    'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 20,
-    'test/unit/lib/lessons/courses.test.js': 18,
-    'test/unit/lib/ruby-to-blocks-converter/class.test.js': 16,
-    'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 13,
-    'test/unit/lib/lessons/hint-pictures.test.js': 12,
-    'test/unit/lib/lessons/challenge-goals-per-locale-catch.test.js': 12,
-    'test/unit/lib/ruby-generator/file-output-patterns.test.js': 10,
-    'test/unit/components/genai-answer-steps-words.test.jsx': 7,
-    'test/unit/lib/lessons/challenge-goals-per-locale-microbit.test.js': 6,
+    'test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js': 193,
+    'test/unit/lib/lessons/challenge-goals-l5-partner-shimaraby.test.js': 168,
+    'test/unit/lib/lessons/challenge-goals-l5-partner-shimacat.test.js': 147,
+    'test/unit/lib/lessons/challenge-goals-chat-l1-l4.test.js': 145,
+    'test/unit/lib/lessons/challenge-goals-chat-l5.test.js': 135,
+    'test/unit/lib/lessons/challenge-goals-per-locale-region.test.js': 107,
+    'test/unit/lib/lessons/challenge-goals-per-locale-blocks.test.js': 88,
+    'test/unit/lib/lessons/challenge-goals-per-locale-catch.test.js': 75,
+    'test/unit/lib/lessons/challenge-goals-shimacat-role.test.js': 68,
+    'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
+    'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
+    'test/unit/util/project-saver-hoc.test.jsx': 38,
+    'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
 };
 
 // A new lesson goal test that is not in SLOW_TESTS yet: these run the VM for every locale and are slow.

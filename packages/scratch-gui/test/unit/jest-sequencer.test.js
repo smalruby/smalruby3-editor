@@ -19,7 +19,7 @@ describe('jest-sequencer', () => {
     const sequencer = new SmalrubySequencer({ contexts: [] });
 
     test('weights: measured, new lesson goal tests, and the rest', () => {
-        expect(weightOf(makeTest('test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js'))).toBe(157);
+        expect(weightOf(makeTest('test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js'))).toBe(193);
         expect(weightOf(makeTest('test/unit/lib/lessons/challenge-goals-new.test.js'))).toBe(30);
         expect(weightOf(makeTest('test/unit/lib/fast-00.test.js'))).toBe(1);
     });
