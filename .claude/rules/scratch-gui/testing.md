@@ -46,12 +46,12 @@ docker compose run --rm app bash -c "cd /app/packages/scratch-gui && npm run tes
 - **CI**: push 時に全テスト（unit + integration）が自動実行される。全体のリグレッション検出は CI に任せる。
 - **ローカルで全テストスイートやディレクトリ全体を流さない**（全体の結果がないと先へ進めないときだけ例外。理由を PR 本文か報告に書く）。正準は `CLAUDE.md` の「ローカルで流すテストの範囲（必ず守る）」。
 
-## 遅い unit テストを足したら（CI の分け方）
+## 遅いテストを足したら（CI の分け方）
 
-- CI の unit-test-gui は 4 つのジョブ（shard）に分かれる。分け方と順番は `test/jest-sequencer.js` が、CI で測った時間（`SLOW_TESTS`）で決める。
-- 5 秒を超える unit テストのファイルを足した・遅くしたら、`SLOW_TESTS` にその秒数を足す（測り方は次の項）。
-  載せないと 1 秒とみなされ、重いファイルが 1 つの shard に固まって、そのジョブだけが遅くなる（`challenge-goals-*` は載っていなくても 30 秒とみなす）。
-- 各ファイルの正確な時間は、CI の成果物 `jest-results-unit-gui-shard-<N>`（jest の `jest-results.json`。各ファイルの `startTime`・`endTime`）にある。
+- CI の unit-test-gui と integration-test-gui は、それぞれ 4 つのジョブ（shard）に分かれる。分け方と順番は `test/jest-sequencer.js` が、CI で測った時間（`SLOW_TESTS`）で決める。
+- 5 秒を超える unit テストのファイル、20 秒を超える integration テストのファイルを足した・遅くしたら、`SLOW_TESTS` にその秒数を足す（測り方は次の項）。
+  載せないと 1 秒とみなされ、重いファイルが 1 つの shard に固まって、そのジョブだけが遅くなる（`challenge-goals-*` は載っていなくても 30 秒、integration テストは 10 秒とみなす）。
+- 各ファイルの正確な時間は、CI の成果物 `jest-results-unit-gui-shard-<N>`・`jest-results-integration-gui-shard-<N>`（jest の `jest-results.json`。各ファイルの `startTime`・`endTime`）にある。
   ログの時刻は GitHub がまとめて書き出した時刻なので、時間を測るのには使わない。
 - 理由は `docs/adr/0006-order-and-shard-gui-unit-tests-by-known-time.ja.md`。
 
