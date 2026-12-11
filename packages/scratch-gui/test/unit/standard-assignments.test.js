@@ -1,6 +1,7 @@
 // 標準課題（リポジトリの assignments/）の決まりごとを確かめる。
-// assignments/ は smalruby.app/assignments/ に公開され、課題テンプレートが JSON を読むので、
-// 形が崩れたり、最新（<id>/）と固定の版（<id>/<版>/）の中身がずれたりしないようにする。
+// assignments/ は smalruby.app/assignments/ に公開され、クラス管理が目録（index.json）を読むので、
+// 形が崩れたり、最新（<単元>/）と固定の版（<単元>/v<版>/）の中身がずれたり、URL の決まりが破れたりしないようにする。
+// 決まりの正は docs/standard-assignments/README.md。
 import fs from 'fs';
 import path from 'path';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
@@ -8,21 +9,37 @@ import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../s
 const ROOT = path.resolve(__dirname, '../../../../assignments');
 const readJson = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
 const exists = (...p) => fs.existsSync(path.join(ROOT, ...p));
-const sameBytes = (a, b) => fs.readFileSync(path.join(ROOT, ...a)).equals(fs.readFileSync(path.join(ROOT, ...b)));
 
+const SCHEMA_VERSION = 2;
 const VERSION_RE = /^\d+\.\d+\.\d+$/;
-const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const SCHOOL_TYPES = ['es', 'jhs', 'hs'];
+// 単元・時間に使えない名前: 版のフォルダ（v で始まり数字が続く）・student/teacher・index・原本の src・学校の種類のページ
+const RESERVED = ['student', 'teacher', 'index', 'src', ...SCHOOL_TYPES];
+const VERSION_DIR_RE = /^v\d/;
+const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
 
 const index = readJson('index.json');
-const seriesList = index.series.map((s) => readJson(s.id, 'series.json'));
-const assignmentIds = seriesList.flatMap((s) => s.assignments);
-const assignments = assignmentIds.map((id) => readJson(id, 'assignment.json'));
+const units = index.units.map((u) => readJson(u.name, 'unit.json'));
+const times = units.flatMap((u) => u.times.map((name) => readJson(u.name, name, 'assignment.json')));
 
-const versionDirs = (id) =>
+// ディレクトリの中のファイルを、相対パスで並べる（skip に当たる名前のディレクトリは見ない）
+const listFiles = (dir, skip = () => false, prefix = '') =>
     fs
-        .readdirSync(path.join(ROOT, id), { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name);
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((d) => !skip(d.name))
+        .flatMap((d) =>
+            d.isDirectory()
+                ? listFiles(path.join(dir, d.name), () => false, `${prefix}${d.name}/`)
+                : [`${prefix}${d.name}`],
+        )
+        .sort();
+
+const versionDirs = (unitName) =>
+    fs
+        .readdirSync(path.join(ROOT, unitName), { withFileTypes: true })
+        .filter((d) => d.isDirectory() && VERSION_DIR_RE.test(d.name))
+        .map((d) => d.name.slice(1));
 
 const compareVersions = (a, b) => {
     const pa = a.split('.').map(Number);
@@ -33,128 +50,273 @@ const compareVersions = (a, b) => {
     return 0;
 };
 
-// 最新（<id>/）が一番新しい版と同じ中身であること
-const expectLatestMatchesNewestVersion = (id, metaName, meta) => {
-    const versions = versionDirs(id);
-    expect(versions.length).toBeGreaterThan(0);
-    versions.forEach((v) => expect(v).toMatch(VERSION_RE));
-    const newest = [...versions].sort(compareVersions).pop();
-    expect(meta.version).toBe(newest);
-    expect(sameBytes([id, metaName], [id, newest, metaName])).toBe(true);
-    meta.files.forEach((f) => {
-        expect(exists(id, newest, f.file)).toBe(true);
-        expect(sameBytes([id, f.file], [id, newest, f.file])).toBe(true);
-    });
-    // 固定の版の説明は、その版の番号を持つ
-    versions.forEach((v) => {
-        const metaFile = readJson(id, v, metaName);
-        expect(metaFile.id).toBe(id);
-        expect(metaFile.version).toBe(v);
+const expectUsableName = (name) => {
+    expect({ name, ok: NAME_RE.test(name) }).toEqual({ name, ok: true });
+    expect({ name, reserved: RESERVED.includes(name) || VERSION_DIR_RE.test(name) }).toEqual({
+        name,
+        reserved: false,
     });
 };
 
+const expectFile = (f) => {
+    expect(KINDS).toContain(f.kind);
+    expect(['student', 'teacher']).toContain(f.audience);
+    // 生徒の画面には student/ だけを出す。資料は聞き手のフォルダに置く
+    expect(f.file.startsWith(`${f.audience}/`)).toBe(true);
+};
+
 describe('standard assignments (assignments/)', () => {
-    test('index.json lists every series with its assignments', () => {
-        expect(index.schemaVersion).toBe(1);
+    test('index.json has the schema version, the units, the upcoming units and the moved names', () => {
+        expect(index.schemaVersion).toBe(SCHEMA_VERSION);
         expect(index.license).toBe('CC0-1.0');
-        expect(index.series.length).toBeGreaterThan(0);
-        index.series.forEach((entry, i) => {
-            const series = seriesList[i];
-            expect(entry.version).toBe(series.version);
-            expect(entry.title).toBe(series.title);
-            expect(entry.assignments.map((a) => a.id)).toEqual(series.assignments);
-            entry.assignments.forEach((a) => {
-                const meta = readJson(a.id, 'assignment.json');
-                expect(a.version).toBe(meta.version);
-                expect(a.number).toBe(meta.number);
-                expect(a.title).toBe(meta.title);
+        expect(index.units.length).toBeGreaterThan(0);
+        expect(Array.isArray(index.upcoming)).toBe(true);
+        expect(Array.isArray(index.moved)).toBe(true);
+    });
+
+    test('index.json lists every unit and time as in unit.json and assignment.json', () => {
+        index.units.forEach((entry, i) => {
+            const unit = units[i];
+            [
+                'name',
+                'version',
+                'title',
+                'schoolType',
+                'grade',
+                'subject',
+                'curriculum',
+                'order',
+                'hours',
+                'files',
+            ].forEach((key) =>
+                expect({ unit: unit.name, key, value: entry[key] }).toEqual({
+                    unit: unit.name,
+                    key,
+                    value: unit[key],
+                }),
+            );
+            expect(entry.times.map((t) => t.name)).toEqual(unit.times);
+            entry.times.forEach((t) => {
+                const meta = readJson(unit.name, t.name, 'assignment.json');
+                expect(t).toEqual({
+                    id: meta.id,
+                    name: meta.name,
+                    number: meta.number,
+                    title: meta.title,
+                    hours: meta.hours,
+                    files: meta.files,
+                });
             });
         });
     });
 
-    test('ids are unique, lowercase and start with the series id', () => {
-        const all = [...seriesList.map((s) => s.id), ...assignmentIds];
-        expect(new Set(all).size).toBe(all.length);
-        all.forEach((id) => expect(id).toMatch(ID_RE));
-        seriesList.forEach((s) => s.assignments.forEach((id) => expect(id.startsWith(`${s.id}-`)).toBe(true)));
+    test('units are ordered by school type and then by order', () => {
+        const keys = index.units.map((u) => [SCHOOL_TYPES.indexOf(u.schoolType), u.order]);
+        const sorted = [...keys].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        expect(keys).toEqual(sorted);
     });
 
-    test('each series: latest equals the newest fixed version', () => {
-        seriesList.forEach((s) => {
-            expect(s.schemaVersion).toBe(1);
-            expect(s.license).toBe('CC0-1.0');
-            expectLatestMatchesNewestVersion(s.id, 'series.json', s);
+    test('unit and time names can be used in URLs', () => {
+        units.forEach((u) => {
+            expectUsableName(u.name);
+            u.times.forEach(expectUsableName);
         });
     });
 
-    test('each assignment: required fields, whole hours, no starter yet', () => {
-        assignments.forEach((a, i) => {
-            expect(a.schemaVersion).toBe(1);
-            expect(a.id).toBe(assignmentIds[i]);
-            expect(a.version).toMatch(VERSION_RE);
-            expect(a.license).toBe('CC0-1.0');
-            // ふつうは 1 時間 = 1 課題。問題解決のように何時間も同じものを作る課題だけ、2 時間以上にする（#2360）
-            expect({ id: a.id, hours: Number.isInteger(a.hours) && a.hours >= 1 }).toEqual({ id: a.id, hours: true });
-            expect(a.starter).toBeNull();
-            expect(typeof a.title).toBe('string');
-            expect(typeof a.goal).toBe('string');
-            expect(seriesList.some((s) => s.id === a.series && s.assignments.includes(a.id))).toBe(true);
+    test('time ids are <unit>-<time> and unique', () => {
+        times.forEach((t) => {
+            expect(t.id).toBe(`${t.unit}-${t.name}`);
+            // infra の standardSource の id の決まり（英小文字・数字・ハイフン）
+            expect(t.id).toMatch(NAME_RE);
+        });
+        const ids = times.map((t) => t.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(new Set(units.map((u) => u.name)).size).toBe(units.length);
+    });
+
+    test('a name used once is not used for another thing (moved)', () => {
+        const unitNames = units.map((u) => u.name);
+        const ids = times.map((t) => t.id);
+        index.moved.forEach((m) => {
+            expect(['unit', 'time']).toContain(m.kind);
+            const current = m.kind === 'unit' ? unitNames : ids;
+            // 移った先は、いまある名前。移る前の名前は、もう使わない
+            expect(current).toContain(m.to);
+            expect(current).not.toContain(m.from);
+        });
+        const froms = index.moved.map((m) => `${m.kind}:${m.from}`);
+        expect(new Set(froms).size).toBe(froms.length);
+    });
+
+    test('the unit directory holds only the unit, its times and version folders', () => {
+        units.forEach((u) => {
+            const entries = fs.readdirSync(path.join(ROOT, u.name));
+            const allowed = [
+                'unit.json',
+                ...new Set(u.files.map((f) => f.file.split('/')[0])),
+                ...u.times,
+                ...versionDirs(u.name).map((v) => `v${v}`),
+            ];
+            entries.forEach((e) =>
+                expect({ unit: u.name, entry: e, ok: allowed.includes(e) }).toEqual({
+                    unit: u.name,
+                    entry: e,
+                    ok: true,
+                }),
+            );
+        });
+        // assignments/ の直下は、目録・ページ・原本・単元だけ
+        const top = fs
+            .readdirSync(ROOT)
+            .filter((e) => !['index.html', 'index.json', 'LICENSE', 'README.md', 'src'].includes(e));
+        expect(top.sort()).toEqual(units.map((u) => u.name).sort());
+    });
+
+    test('each unit: latest has the same contents as the newest version folder', () => {
+        units.forEach((u) => {
+            const versions = versionDirs(u.name);
+            expect(versions.length).toBeGreaterThan(0);
+            versions.forEach((v) => expect(v).toMatch(VERSION_RE));
+            const newest = [...versions].sort(compareVersions).pop();
+            expect(u.version).toBe(newest);
+            const latestDir = path.join(ROOT, u.name);
+            const fixedDir = path.join(latestDir, `v${newest}`);
+            const latestFiles = listFiles(latestDir, (name) => VERSION_DIR_RE.test(name));
+            expect(latestFiles).toEqual(listFiles(fixedDir));
+            latestFiles.forEach((f) => {
+                const same = fs.readFileSync(path.join(latestDir, f)).equals(fs.readFileSync(path.join(fixedDir, f)));
+                expect({ unit: u.name, file: f, same }).toEqual({ unit: u.name, file: f, same: true });
+            });
+            // 固定の版の説明は、その版の番号を持つ
+            versions.forEach((v) => {
+                expect(readJson(u.name, `v${v}`, 'unit.json').version).toBe(v);
+                readJson(u.name, `v${v}`, 'unit.json').times.forEach((name) => {
+                    expect(readJson(u.name, `v${v}`, name, 'assignment.json').version).toBe(v);
+                });
+            });
         });
     });
 
-    // 2 時間以上の課題は、時間ごとの流れ（`schedule`。1 時間に 1 つ）を持つ。ワークシートのページは、流れのページを順に
-    // 合わせたもの。1 時間の課題には `schedule` を書かない（#2360）
+    test('each unit: required fields', () => {
+        units.forEach((u) => {
+            expect(u.schemaVersion).toBe(SCHEMA_VERSION);
+            expect(u.license).toBe('CC0-1.0');
+            expect(SCHOOL_TYPES).toContain(u.schoolType);
+            expect(Number.isInteger(u.grade)).toBe(true);
+            expect(Number.isInteger(u.order)).toBe(true);
+            expect(typeof u.title).toBe('string');
+            expect(typeof u.description).toBe('string');
+            u.files.forEach((f) => {
+                expectFile(f);
+                expect(exists(u.name, f.file)).toBe(true);
+            });
+        });
+    });
+
+    test('curriculum is a list of the course of study items with their edition', () => {
+        [...units, ...index.upcoming].forEach((m) => {
+            expect(Array.isArray(m.curriculum)).toBe(true);
+            m.curriculum.forEach((c) => {
+                expect(c.edition).toMatch(/^\d{4}$/);
+                expect(typeof c.item).toBe('string');
+                expect(typeof c.title).toBe('string');
+            });
+        });
+        units.forEach((u) => expect(u.curriculum.length).toBeGreaterThan(0));
+    });
+
+    test('upcoming units have a title, school type, grade and subject but no URL', () => {
+        index.upcoming.forEach((m) => {
+            expect(typeof m.title).toBe('string');
+            expect(SCHOOL_TYPES).toContain(m.schoolType);
+            expect(Number.isInteger(m.grade)).toBe(true);
+            expect(typeof m.subject).toBe('string');
+            expect(Number.isInteger(m.order)).toBe(true);
+            expect(m.name).toBeUndefined();
+        });
+    });
+
+    test('each time: required fields, whole hours, no starter yet, same unit fields', () => {
+        times.forEach((t) => {
+            const unit = units.find((u) => u.name === t.unit);
+            expect(t.schemaVersion).toBe(SCHEMA_VERSION);
+            expect(t.version).toBe(unit.version);
+            expect(t.license).toBe('CC0-1.0');
+            ['schoolType', 'grade', 'subject', 'curriculum'].forEach((key) => expect(t[key]).toEqual(unit[key]));
+            // ふつうは 1 時間 = 1 課題。問題解決のように何時間も同じものを作る課題だけ、2 時間以上にする
+            expect({ id: t.id, hours: Number.isInteger(t.hours) && t.hours >= 1 }).toEqual({ id: t.id, hours: true });
+            expect(t.starter).toBeNull();
+            expect(typeof t.title).toBe('string');
+            expect(typeof t.goal).toBe('string');
+            expect(t.number).toBe(unit.times.indexOf(t.name) + 1);
+            t.files.forEach((f) => {
+                expectFile(f);
+                expect(exists(t.unit, t.name, f.file)).toBe(true);
+            });
+        });
+    });
+
+    // 2 時間以上の課題は、時間ごとの流れ（`schedule`。1 時間に 1 つ）を持つ。1 時間の課題には `schedule` を書かない
     test('an assignment of 2 hours or more has the flow of each hour', () => {
-        assignments.forEach((a) => {
-            if (a.hours === 1) {
-                expect({ id: a.id, schedule: a.schedule }).toEqual({ id: a.id, schedule: undefined });
+        times.forEach((t) => {
+            if (t.hours === 1) {
+                expect({ id: t.id, schedule: t.schedule }).toEqual({ id: t.id, schedule: undefined });
                 return;
             }
-            expect({ id: a.id, length: a.schedule.length }).toEqual({ id: a.id, length: a.hours });
-            a.schedule.forEach((step) => {
+            expect({ id: t.id, length: t.schedule.length }).toEqual({ id: t.id, length: t.hours });
+            t.schedule.forEach((step) => {
                 expect(typeof step.title).toBe('string');
                 expect(typeof step.goal).toBe('string');
                 expect(step.worksheetPages.length).toBeGreaterThan(0);
             });
-            expect([...new Set(a.schedule.flatMap((step) => step.worksheetPages))]).toEqual(a.worksheetPages);
+            expect([...new Set(t.schedule.flatMap((step) => step.worksheetPages))]).toEqual(t.worksheetPages);
         });
     });
 
-    test('a series takes as many hours as its assignments', () => {
-        seriesList
-            .filter((s) => s.hours !== undefined)
-            .forEach((s) => {
-                const sum = s.assignments.reduce((total, id) => total + readJson(id, 'assignment.json').hours, 0);
-                expect({ id: s.id, hours: sum }).toEqual({ id: s.id, hours: s.hours });
-            });
-    });
-
-    // 計測・制御の後半（ワークシート 8〜12 ページ: 課題発見 → 設計 → 制作とデバッグ → 発表 → 改修）は 1 つの課題（#2360）
-    test('the control unit does its problem solving in one assignment of 5 hours', () => {
-        const series = readJson('jhs-tech-d3-control', 'series.json');
-        expect(series.hours).toBe(10);
-        expect(series.assignments).toHaveLength(6);
-        const a = readJson('jhs-tech-d3-control-06-problem-solving', 'assignment.json');
-        expect(a.number).toBe(6);
-        expect(a.hours).toBe(5);
-        expect(a.worksheetPages).toEqual([8, 9, 10, 11, 12]);
-        expect(a.schedule.map((step) => step.worksheetPages)).toEqual([[8], [9], [10], [10], [11, 12]]);
-        expect(a.submit).toEqual({ project: '06_◯◯システム', worksheet: true });
-    });
-
-    test('each assignment: latest equals the newest fixed version', () => {
-        assignments.forEach((a) => expectLatestMatchesNewestVersion(a.id, 'assignment.json', a));
-    });
-
-    test('each assignment numbers follow the series order', () => {
-        seriesList.forEach((s) => {
-            s.assignments.forEach((id, i) => expect(readJson(id, 'assignment.json').number).toBe(i + 1));
+    test('a unit takes as many hours as its times', () => {
+        units.forEach((u) => {
+            const sum = u.times.reduce((total, name) => total + readJson(u.name, name, 'assignment.json').hours, 0);
+            expect({ unit: u.name, hours: sum }).toEqual({ unit: u.name, hours: u.hours });
         });
+    });
+
+    // 計測・制御の後半（ワークシート 8〜12 ページ）は 1 つの課題
+    test('the sensor control unit does its problem solving in one assignment of 5 hours', () => {
+        const unit = readJson('sensor-control', 'unit.json');
+        expect(unit.hours).toBe(10);
+        expect(unit.times).toEqual(['intro', 'sensor-led', 'auto-light', 'motor', 'iot', 'problem-solving']);
+        const t = readJson('sensor-control', 'problem-solving', 'assignment.json');
+        expect(t.id).toBe('sensor-control-problem-solving');
+        expect(t.number).toBe(6);
+        expect(t.hours).toBe(5);
+        expect(t.worksheetPages).toEqual([8, 9, 10, 11, 12]);
+        expect(t.schedule.map((step) => step.worksheetPages)).toEqual([[8], [9], [10], [10], [11, 12]]);
+        expect(t.submit).toEqual({ project: '06_◯◯システム', worksheet: true });
+    });
+
+    test('the units and times decided for the first version', () => {
+        expect(units.map((u) => [u.name, u.times])).toEqual([
+            ['kyou-kara-programmer', ['first-step']],
+            [
+                'chat',
+                [
+                    'intro',
+                    'input-output',
+                    'message',
+                    'mesh',
+                    'find-problems',
+                    'design',
+                    'build-debug',
+                    'evaluate-improve',
+                ],
+            ],
+            ['sensor-control', ['intro', 'sensor-led', 'auto-light', 'motor', 'iot', 'problem-solving']],
+        ]);
     });
 
     test('lessons referenced by an assignment exist in the lesson courses', () => {
-        assignments.forEach((a) => {
-            a.lessons.forEach((ref) => {
+        times.forEach((t) => {
+            t.lessons.forEach((ref) => {
                 const course = COURSES.find((c) => c.id === ref.course);
                 expect(course).toBeDefined();
                 (ref.lessons || []).forEach((lessonId) => {
@@ -169,59 +331,34 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
-    test('the catalog page links every assignment and its files', () => {
+    test('the catalog page links every file with the new URLs', () => {
         const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-        seriesList.forEach((s) => {
-            s.files.forEach((f) => expect(html).toContain(`href="${s.id}/${f.file}"`));
+        units.forEach((u) => {
+            expect(html).toContain(`id="${u.name}"`);
+            u.files.forEach((f) => expect(html).toContain(`href="${u.name}/${f.file}"`));
         });
-        assignments.forEach((a) => {
-            a.files.forEach((f) => expect(html).toContain(`href="${a.id}/${f.file}"`));
+        times.forEach((t) => {
+            t.files.forEach((f) => expect(html).toContain(`href="${t.unit}/${t.name}/${f.file}"`));
         });
+        // 先生用の資料は、生徒の画面には出さないが公開の資料であることを書く
+        expect(html).toContain('生徒の画面には出しませんが、公開の資料です');
     });
 
-    test('the worksheets of the lesson courses link to a series section of the catalog page (#2795)', () => {
-        const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    test('the worksheets of the lesson courses link to the unit URL', () => {
         const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
         expect(worksheets.length).toBeGreaterThan(0);
         worksheets.forEach((m) => {
-            expect(m.url.startsWith(`${ASSIGNMENTS_URL}#`)).toBe(true);
-            const seriesId = m.url.slice(ASSIGNMENTS_URL.length + 1);
-            expect(seriesList.map((s) => s.id)).toContain(seriesId);
-            expect(html).toContain(`id="${seriesId}"`);
+            expect(m.url).toMatch(new RegExp(`^${ASSIGNMENTS_URL}[a-z0-9-]+/$`));
+            const unitName = m.url.slice(ASSIGNMENTS_URL.length, -1);
+            expect(units.map((u) => u.name)).toContain(unitName);
         });
-    });
-
-    test('files have a known kind and audience', () => {
-        const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
-        [...seriesList, ...assignments].forEach((m) => {
-            m.files.forEach((f) => {
-                expect(KINDS).toContain(f.kind);
-                expect(['student', 'teacher']).toContain(f.audience);
-            });
-        });
-    });
-
-    test('ids start with the school type', () => {
-        [...seriesList, ...assignments].forEach((m) => {
-            expect(['es', 'jhs']).toContain(m.schoolType);
-            expect(m.id.startsWith(`${m.schoolType}-`)).toBe(true);
-        });
-    });
-
-    test('the first step has the editor map and the teacher script', () => {
-        const firstStep = readJson('es-pg-kyou-kara-programmer-01-first-step', 'assignment.json');
-        expect(firstStep.files).toEqual([
-            { file: 'map.pdf', kind: 'map', audience: 'student' },
-            { file: 'script.pdf', kind: 'script', audience: 'teacher' },
-        ]);
-        expect(firstStep.lessons).toEqual([{ course: 'kyou-kara-programmer', lessons: ['blocks-l0', 'blocks-l1'] }]);
     });
 
     test('files stay small enough to ship with the editor', () => {
         const LIMIT = 3 * 1024 * 1024;
-        [...seriesList, ...assignments].forEach((m) => {
-            m.files.forEach((f) => {
-                expect(fs.statSync(path.join(ROOT, m.id, f.file)).size).toBeLessThan(LIMIT);
+        units.forEach((u) => {
+            listFiles(path.join(ROOT, u.name)).forEach((f) => {
+                expect(fs.statSync(path.join(ROOT, u.name, f)).size).toBeLessThan(LIMIT);
             });
         });
     });
