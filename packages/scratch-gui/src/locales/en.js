@@ -1035,7 +1035,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'Cleared {cleared} / Joined {joined}',
     'gui.classroom.board.lessonMark': 'Lesson',
     'gui.classroom.board.standardCreated':
-        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. Set the lesson date and share the join code on each assignment.',
+        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. The lesson date is set to today (change it from the ⋮ on the assignment row). The join code is shown on each assignment.',
     'gui.classroom.board.standardMark': '📘 Session {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',
