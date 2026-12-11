@@ -84,6 +84,8 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         expect(standard.onApplyNewVersion).not.toHaveBeenCalled();
         const dialog = screen.getByTestId('classroom-standard-apply-confirm');
         expect(dialog).toHaveAttribute('role', 'dialog');
+        // Not inside the notice's live region (role="status"): it is not read out as a status.
+        expect(screen.getByTestId('classroom-standard-new-version')).not.toContainElement(dialog);
         expect(dialog).toHaveTextContent('Replace the text of page 1 and the lesson with version 0.1.2?');
         expect(dialog).toHaveTextContent('The image of page 1 and the other pages stay.');
         expect(screen.getByTestId('classroom-standard-apply-ok')).toHaveFocus();
