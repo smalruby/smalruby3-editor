@@ -390,6 +390,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-assignment-view-page` | div | 現在の課題ページ |
 | `classroom-assignment-view-text` | div | ページ本文（先生の文を見出し・マーカー・箇条書き・ラベルで出したもの） |
 | `classroom-assignment-text-heading` | p | ページ本文の 1 行目の見出し（先生の画面のプレビュー・みんなの課題の詳細でも同じ） |
+| `classroom-assignment-text-link` | a | 標準課題の資料の行のリンク（「ワークシート（PDF）」。新しいタブで開く。生徒の課題パネルと先生のプレビューだけ） |
 | `classroom-assignment-view-image` | img | ページ画像 |
 | `classroom-assignment-prev-page` / `classroom-assignment-next-page` | button | ページ送り |
 | `classroom-assignment-page-indicator` | span | ページ位置（`1 / 3`） |

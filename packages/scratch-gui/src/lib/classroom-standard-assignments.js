@@ -155,7 +155,8 @@ const truncate = (text, length) => (text.length > length ? `${text.slice(0, Math
 
 /**
  * 課題のページ 1 の文: 題・`*めあて*`・作品の名前・生徒用の資料（URL）。
- * ページの文はリンクにならないので、資料は URL をそのまま書く。500 文字に収まらなければめあてを縮める。
+ * 資料は「・<種類> <版を固定した URL>」の行で書く。生徒の画面と先生のプレビューは、この行を押せるリンクにして出す
+ * （`classroom-assignment-text.js` の standardMaterialLink）。500 文字に収まらなければめあてを縮める。
  * @param {object} assignment - assignment.json
  * @param {object} options - options
  * @param {string} options.baseUrl - standardAssignmentsBaseUrl
