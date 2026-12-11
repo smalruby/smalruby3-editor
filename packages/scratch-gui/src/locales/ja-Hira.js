@@ -1164,7 +1164,7 @@ export default {
         'ひょうじゅんかだいは、スモウルビーが よういした じゅぎょう 1 じかんぶんずつの かだいです。つくったあと じゆうに なおせます。',
     'gui.classroom.standard.hours': '{hours} じかん',
     'gui.classroom.standard.hoursLabel': 'じかん',
-    'gui.classroom.standard.keptVersion': 'つくった かだいに のこす: {id} の はん {version}（{link}）',
+    'gui.classroom.standard.keptVersion': 'ひょうじゅんかだいの はん {version}',
     'gui.classroom.standard.kindMap': 'スモウルビーの ちず',
     'gui.classroom.standard.kindRubric': 'ひょうかきじゅん',
     'gui.classroom.standard.kindScript': 'じゅぎょうの だいほん',

@@ -1128,7 +1128,7 @@ export default {
         '標準課題は、スモウルビーが用意した授業 1 時間ぶんずつの課題です。作ったあと自由に直せます。',
     'gui.classroom.standard.hours': '{hours} 時間',
     'gui.classroom.standard.hoursLabel': '時間',
-    'gui.classroom.standard.keptVersion': '作った課題に残す: {id} の版 {version}（{link}）',
+    'gui.classroom.standard.keptVersion': '標準課題の版 {version}',
     'gui.classroom.standard.kindMap': 'スモウルビーの地図',
     'gui.classroom.standard.kindRubric': '評価規準',
     'gui.classroom.standard.kindScript': '授業の台本',

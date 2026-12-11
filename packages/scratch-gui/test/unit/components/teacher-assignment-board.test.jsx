@@ -1255,16 +1255,26 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
     });
 
-    test('the kept version is text, not a link: the version folder has no index page (#3413)', async () => {
+    test('the kept version is only the version: no id, no folder, no link (#3413, #3433)', async () => {
         renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
         openCreateMenu();
         fireEvent.click(byTestId('classroom-board-create-standard'));
         await waitFor(() =>
             expect(byTestId('classroom-standard-detail-version')).toHaveTextContent(
-                '/assignments/jhs-tech-d2-chat-01-intro/0.1.1/',
+                'Standard assignment version 0.1.1',
             ),
         );
-        expect(byTestId('classroom-standard-detail-version').querySelector('a')).toBeNull();
+        const version = byTestId('classroom-standard-detail-version');
+        expect(version).not.toHaveTextContent('jhs-tech-d2-chat-01-intro');
+        expect(version).not.toHaveTextContent('/assignments/');
+        expect(version.querySelector('a')).toBeNull();
+    });
+
+    test('the detail heading writes "Session" as the row mark does (#3433)', async () => {
+        renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve(1)) });
+        openCreateMenu();
+        fireEvent.click(byTestId('classroom-board-create-standard'));
+        await waitFor(() => expect(byTestId('classroom-standard-detail')).toHaveTextContent('· Session 1'));
     });
 
     test('the lesson is written as on［違いを見る］, with the narrowed challenges (#3413)', async () => {
