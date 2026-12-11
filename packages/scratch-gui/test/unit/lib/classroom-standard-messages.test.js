@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createIntl } from 'react-intl';
-import { standardLessonsText } from '../../../src/lib/classroom-standard-messages.js';
+import { standardLessonsText, standardTextMessages } from '../../../src/lib/classroom-standard-messages.js';
 import { findCourse, lessonNumberOf } from '../../../src/lib/lessons/courses.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
@@ -124,5 +124,20 @@ describe('gui.classroom.board.standardCreated', () => {
         expect(created('en', en, 3)).toContain(
             'The lesson date is set to today (change it from the ⋮ on the assignment row).',
         );
+    });
+});
+
+describe('standardTextMessages (#3426)', () => {
+    test('a teacher in hiragana writes the page words in kanji (the words of assignment.json are kanji)', () => {
+        const words = standardTextMessages(intlOf('ja-Hira', jaHira));
+        expect(words.project).toBe(ja['gui.classroom.standard.project']);
+        expect(words.materials).toBe(ja['gui.classroom.standard.materials']);
+        expect(words.goal).toBe(ja['gui.classroom.standard.goal']);
+        expect(words.kinds.map).toBe(ja['gui.classroom.standard.kindMap']);
+    });
+
+    test('a teacher in kanji and in English keeps the language of the screen', () => {
+        expect(standardTextMessages(intlOf('ja', ja)).materials).toBe(ja['gui.classroom.standard.materials']);
+        expect(standardTextMessages(intlOf('en', en)).materials).toBe(en['gui.classroom.standard.materials']);
     });
 });

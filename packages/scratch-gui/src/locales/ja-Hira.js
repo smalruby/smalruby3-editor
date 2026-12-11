@@ -1158,6 +1158,7 @@ export default {
     'gui.classroom.standard.crumb': 'ひょうじゅんかだい',
     'gui.classroom.standard.detailFailed': 'この ひょうじゅんかだいを よみこめませんでした。',
     'gui.classroom.standard.detailOf': '{series}・だい {number} じ',
+    'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
     'gui.classroom.standard.goal': 'めあて',
     'gui.classroom.standard.hint':
         'ひょうじゅんかだいは、スモウルビーが よういした じゅぎょう 1 じかんぶんずつの かだいです。つくったあと じゆうに なおせます。',

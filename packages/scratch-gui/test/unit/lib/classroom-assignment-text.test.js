@@ -202,3 +202,42 @@ describe('plainAssignmentLine', () => {
         expect(plainAssignmentLine('2 * 3')).toBe('2 * 3');
     });
 });
+
+describe('standard material links (#3426)', () => {
+    const BASE = 'https://smalruby.app/assignments/';
+    const URL_W = `${BASE}jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf`;
+    const link = (t, href, fileType = 'PDF') => ({ type: 'link', text: t, href, fileType });
+
+    test('a list item「・<kind> <url of the standard assignments>」becomes a link', () => {
+        const parsed = parseAssignmentText(`題\n資料:\n・ワークシート ${URL_W}`, { linkBase: BASE });
+        expect(parsed.blocks[1].items[0].pieces).toEqual([link('ワークシート', URL_W)]);
+    });
+
+    test('without linkBase the URL stays text', () => {
+        const parsed = parseAssignmentText(`題\n・ワークシート ${URL_W}`);
+        expect(parsed.blocks[0].items[0].pieces).toEqual([text(`ワークシート ${URL_W}`)]);
+    });
+
+    test.each([
+        ['another site', 'ワークシート https://example.com/assignments/x-01-a/0.1.2/worksheet.pdf'],
+        ['no fixed version', `ワークシート ${BASE}x-01-a/latest/worksheet.pdf`],
+        ['a deeper path', `ワークシート ${BASE}x-01-a/0.1.2/a/../worksheet.pdf`],
+        ['only the URL', URL_W],
+        ['words after the URL', `ワークシート ${URL_W} を見る`],
+        ['a query', `ワークシート ${URL_W}?a=1`],
+    ])('%s stays text', (_name, line) => {
+        const parsed = parseAssignmentText(`題\n・${line}`, { linkBase: BASE });
+        expect(parsed.blocks[0].items[0].pieces).toEqual([text(line)]);
+    });
+
+    test('a URL in a paragraph is not a link', () => {
+        const parsed = parseAssignmentText(`題\nワークシート ${URL_W}`, { linkBase: BASE });
+        expect(parsed.blocks[0].lines[0]).toEqual([text(`ワークシート ${URL_W}`)]);
+    });
+
+    test('a file without an extension has no file type', () => {
+        const href = `${BASE}x-01-a/1.0.0/notes`;
+        const parsed = parseAssignmentText(`題\n・メモ ${href}`, { linkBase: BASE });
+        expect(parsed.blocks[0].items[0].pieces).toEqual([link('メモ', href, null)]);
+    });
+});

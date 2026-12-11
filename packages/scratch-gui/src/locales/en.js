@@ -1044,6 +1044,7 @@ export default {
     'gui.classroom.standard.crumb': 'Standard assignments',
     'gui.classroom.standard.detailFailed': 'Could not load this standard assignment.',
     'gui.classroom.standard.detailOf': '{series} · session {number}',
+    'gui.classroom.assignmentText.materialLink': '{name} ({type})',
     'gui.classroom.standard.goal': 'Goal',
     'gui.classroom.standard.hint':
         'Standard assignments are lessons of one class hour each, made by Smalruby. You can change the assignments after creating them.',

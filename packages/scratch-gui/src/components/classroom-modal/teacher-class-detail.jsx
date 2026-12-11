@@ -1269,6 +1269,7 @@ const TeacherClassDetail = ({
                                             <AssignmentPageText
                                                 className={styles.assignmentPreviewText}
                                                 dataTestId="classroom-description-preview-text"
+                                                standardLinks
                                                 text={page ? page.text : ''}
                                             />
                                         </div>

@@ -10,7 +10,10 @@
  *   - lines starting with `1.` (any number and `.`), `・` or `- ` are list items
  *   - `【…】` is a coloured label
  *   - a blank line breaks paragraphs
- * Everything else is literal text: no links, no HTML. The result is plain
+ * Everything else is literal text: no HTML, and no links except one case: with `linkBase` (the
+ * place of the standard assignments), a list item 「・<kind> <URL>」 whose URL is a file of a
+ * standard assignment with a fixed version (`<linkBase><id>/<x.y.z>/<file>`) becomes a link
+ * piece (#3426). Other URLs (what teachers or shared posts wrote) stay text. The result is plain
  * data that a React component renders as elements (never as HTML), and it is
  * made at display time only, so the stored text stays as the teacher wrote it
  * and old assignments get the formatting too.
@@ -25,6 +28,26 @@ export const HEADING_MAX_LENGTH = 40;
 const INLINE_RE = /(\*{1,2})(?![\s*])([^*\n]*?[^*\s])\1|【([^【】\n]+)】/g;
 const ORDERED_RE = /^\s*([0-9０-９]+)[.．](?![0-9０-９])\s*(.*)$/;
 const BULLET_RE = /^\s*(?:・|- )\s*(.*)$/;
+
+// 「<kind> <URL>」: the kind, one space, then the URL as the last word.
+const MATERIAL_ITEM_RE = /^(\S(?:.*\S)?)\s+(\S+)$/;
+// After linkBase: `<id>/<x.y.z>/<file>`. The file is one name (no folder, no `..`, no query).
+const MATERIAL_PATH_RE = /^[a-z0-9][a-z0-9-]*\/\d+\.\d+\.\d+\/([A-Za-z0-9][A-Za-z0-9_-]*(?:\.([A-Za-z0-9]+))?)$/;
+
+/**
+ * A material of a standard assignment written on page 1 (`standardPageText`): 「<kind> <URL>」.
+ * @param {string} itemText - the text of a list item (without 「・」)
+ * @param {?string} linkBase - the place of the standard assignments (ends with `/`)
+ * @returns {?{type: 'link', text: string, href: string, fileType: ?string}} the link piece, or null
+ */
+export const standardMaterialLink = (itemText, linkBase) => {
+    if (!linkBase) return null;
+    const match = MATERIAL_ITEM_RE.exec(String(itemText || '').trim());
+    if (!match || !match[2].startsWith(linkBase)) return null;
+    const file = MATERIAL_PATH_RE.exec(match[2].slice(linkBase.length));
+    if (!file) return null;
+    return { type: 'link', text: match[1], href: match[2], fileType: file[2] ? file[2].toUpperCase() : null };
+};
 
 const toHalfWidthDigits = (s) => s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 
@@ -64,11 +87,14 @@ const listItemOf = (line) => {
 /**
  * Parses a page's text into a heading and blocks (paragraphs and lists).
  * @param {?string} text - the page text as stored
+ * @param {object} [options] - options
+ * @param {?string} [options.linkBase] - the place of the standard assignments: list items that
+ *   point to its files become link pieces (standardMaterialLink). Without it nothing is a link.
  * @returns {{heading: ?Array<object>, blocks: Array<object>}} the heading's pieces (null when there is
  *   none) and the blocks: `{type: 'paragraph', lines: Array<Array<piece>>}` or
  *   `{type: 'list', ordered: boolean, items: Array<{number: ?number, pieces: Array<piece>}>}`
  */
-export const parseAssignmentText = (text) => {
+export const parseAssignmentText = (text, { linkBase = null } = {}) => {
     const lines = String(text || '')
         .replace(/\r\n?/g, '\n')
         .split('\n');
@@ -97,7 +123,8 @@ export const parseAssignmentText = (text) => {
                 current = { type: 'list', ordered: item.ordered, items: [] };
                 blocks.push(current);
             }
-            current.items.push({ number: item.number, pieces: parseInline(item.text) });
+            const link = item.ordered ? null : standardMaterialLink(item.text, linkBase);
+            current.items.push({ number: item.number, pieces: link ? [link] : parseInline(item.text) });
             continue;
         }
         if (!current || current.type !== 'paragraph') {
