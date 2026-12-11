@@ -1645,6 +1645,16 @@ async function resolveInline(item, p) {
 }
 
 /**
+ * applyEpicTopicPrs が知らせた topic → develop の PR を、EPIC ごとに覚える関数を返す（#3449）。
+ * @param {object} state
+ * @param {function} log
+ * @returns {function({epic:number, topic:string, pr:number}): void}
+ */
+function rememberTopicPrOf(state, log) {
+    return ({ epic, topic, pr }) => releaseCheckHttp.rememberEpicTopicPr(state, epic, pr, topic, log);
+}
+
+/**
  * develop を topic に取り込む（#2485）ときの I/O のつなぎ。判断は epic-pr.js の topicSyncPlan、
  * 実行は epic-merge.js の applyEpicTopicSync / runTopicSync。
  * @param {object[]} items tick の item（本文を直すときの Status）
@@ -1664,7 +1674,7 @@ function topicSyncDeps(cfg, state, log, items) {
         }),
         // 取り込んだら、topic → develop の PR の本文（プレビューの状態）を直す
         refreshTopicPr: (epic, topic) => applyEpicTopicPrs([{ epic, base: topic }], cfg, log, {
-            defaultBase: DEFAULT_BASE_BRANCH, statuses,
+            defaultBase: DEFAULT_BASE_BRANCH, statuses, onTopicPr: rememberTopicPrOf(state, log),
         }),
     };
 }
@@ -2661,6 +2671,7 @@ async function tickInScope(cfg, state, log) {
         defaultBase: DEFAULT_BASE_BRANCH,
         statuses: Object.fromEntries(items.map((it) => [it.issue, it.status])),
         onFacts: (f) => syncTargets.push(topicSyncTarget(f)),
+        onTopicPr: rememberTopicPrOf(state, log),
     }).catch((e) => log(`epic topic PR error: ${e.message}`));
     // topic → develop の PR が develop と競合していたら、develop を topic に取り込む（#2485）
     await applyEpicTopicSync(syncTargets, cfg, state, log, topicSyncDeps(cfg, state, log, items))
@@ -3846,6 +3857,8 @@ async function main(opts = {}) {
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
     state.releasePages = releaseCheckHttp.loadReleasePages();
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
+    // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
+    state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。
@@ -3908,7 +3921,9 @@ async function main(opts = {}) {
     // 人間の一時停止中は GitHub に書かない（次の topic へのマージか、再開後の起動でそろう）
     if (!state.paused) {
         const bootSync = [];
-        bootEpicTopicPrs(cfg, log, { defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)) })
+        bootEpicTopicPrs(cfg, log, {
+            defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)), onTopicPr: rememberTopicPrOf(state, log),
+        })
             // 起動時に競合を見つけたものは、取り込みの追跡に載せる（次の tick で取り込む・#2485）
             .then(() => applyEpicTopicSync(bootSync, cfg, state, log, topicSyncDeps(cfg, state, log, [])))
             .catch((e) => log(`epic topic PR (boot) error: ${e.message}`));

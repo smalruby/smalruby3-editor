@@ -678,7 +678,13 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
      topic（子の `autopilot-base:` のキャッシュ）→ develop の merged な PR を 1 回探し、あれば `finishEpicMerge` で
      EPIC を Status=Close・AI Status 空にし、🙋 を外して Issue を閉じる（`applyReleaseMergedEpics` / `selectMergedReleaseEpics`）。
-     覚えた PR（全部 OK の材料・下の「EPIC を閉じる」の材料）があればその PR の状態を見る（1 件につき 1 回の read）。
+     覚えた PR があればその PR の状態を見る（1 件につき 1 回の read）。覚えた PR の出どころは次の 3 つ:
+     - 全部 OK の材料（release-check の worker の結果。確認ページを使ったときだけある）
+     - 下の「EPIC を閉じる」の材料
+     - daemon が作った・直した topic → develop の PR（`applyEpicTopicPrs` が知らせた番号を EPIC ごとに
+       `~/.config/autopilot/epic-topic-prs.json` に覚える。EPIC を閉じたら忘れる）。子が全部閉じると子がボードから外れて
+       topic の名前を数えられなくなるので、確認ページを使わずに人間が PR をマージしたときは、これで気づく。
+       topic の名前を数えられるときは名前から探す（人間が PR を作り直してマージしても見落とさない）ので、これは使わない
    - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
      次のボードの更新で取り直す（閉じたあとに Project だけ失敗したら closed-reconcile がそろえる）。
    - **予備の口「EPIC を閉じる」**: topic → develop の PR は merged なのに、Release Check でない EPIC が開いたまま
