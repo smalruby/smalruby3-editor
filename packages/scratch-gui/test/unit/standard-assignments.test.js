@@ -203,7 +203,7 @@ describe('standard assignments (assignments/)', () => {
 
     test('ids start with the school type', () => {
         [...seriesList, ...assignments].forEach((m) => {
-            expect(['es', 'jhs']).toContain(m.schoolType);
+            expect(['es', 'jhs', 'hs']).toContain(m.schoolType);
             expect(m.id.startsWith(`${m.schoolType}-`)).toBe(true);
         });
     });
@@ -215,6 +215,42 @@ describe('standard assignments (assignments/)', () => {
             { file: 'script.pdf', kind: 'script', audience: 'teacher' },
         ]);
         expect(firstStep.lessons).toEqual([{ course: 'kyou-kara-programmer', lessons: ['blocks-l0', 'blocks-l1'] }]);
+    });
+
+    // 高校生向け・2 時間の甲子園の特別授業（#3329）。1 時間 = 1 課題で、ワークシートは 3〜6 ページの「便利な道具」
+    test('the koshien special class for high school takes 2 hours with 3 to 6 worksheet pages', () => {
+        const series = readJson('hs-pg-koshien-ni-chousen', 'series.json');
+        expect(series.schoolType).toBe('hs');
+        expect(series.hours).toBe(2);
+        expect(series.assignments).toEqual([
+            'hs-pg-koshien-ni-chousen-01-search-goal',
+            'hs-pg-koshien-ni-chousen-02-strategy',
+        ]);
+        const [first, second] = series.assignments.map((id) => readJson(id, 'assignment.json'));
+        expect(first.lessons).toEqual([
+            {
+                course: 'koshien-ni-chousen',
+                lessons: ['koshien-l1', 'koshien-l2', 'koshien-l3', 'koshien-l4', 'koshien-l5', 'koshien-l6'],
+            },
+        ]);
+        expect(second.lessons).toEqual([
+            {
+                course: 'koshien-ni-chousen',
+                lessons: ['koshien-l7', 'koshien-l8', 'koshien-l9', 'koshien-l10', 'koshien-l11'],
+            },
+        ]);
+        const pages = [...first.worksheetPages, ...second.worksheetPages];
+        expect(new Set(pages).size).toBe(pages.length);
+        expect(pages.length).toBeGreaterThanOrEqual(3);
+        expect(pages.length).toBeLessThanOrEqual(6);
+        // 2 時間目に作戦シートを提出し、作品は「AI を保存」の .rb
+        expect(second.submit.worksheet).toBe(true);
+        expect(second.submit.project.endsWith('.rb')).toBe(true);
+    });
+
+    test('the koshien course links to the worksheet of the special class', () => {
+        const course = COURSES.find((c) => c.id === 'koshien-ni-chousen');
+        expect(course.materials.map((m) => m.url)).toContain(`${ASSIGNMENTS_URL}#hs-pg-koshien-ni-chousen`);
     });
 
     test('files stay small enough to ship with the editor', () => {

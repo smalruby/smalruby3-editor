@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>スモウルビー甲子園にちょうせん 高校 2 時間の特別授業 ワークシート（案）</title>
+<style>
+/* ============================================================
+   高校生向け・2 時間の特別授業「スモウルビー甲子園にちょうせん」ワークシート（案）
+   穴埋めではなく、授業の PC（1300×600）の画面と一緒に手もとで見る「便利な道具」。
+   0 チートシート / 1 座標の方眼 / 2 作戦シート / 3 練習マップ集（A4 縦 4 ページ）
+   紙面の型は中学校のワークシート（d2・d3）にそろえる:
+   ページ全体を枠で囲む / 左上に単元名のチップ / 記名欄 / フッタに CC0
+   ============================================================ */
+@page { size: A4 portrait; margin: 0; }
+
+:root{
+  --ink:#1a1a1a; --line:#333; --thin:#888;
+  --hl:#fff59d;      /* 強調 = 黄 */
+  --ask:#e8f4fb;     /* 考える枠 */
+  --teach:#eef7ee;   /* 教員用メモ */
+  --koshien:#2e5e8c; /* 甲子園の色（見出し） */
+  --plus:#2e7d32; --minus:#c62828;
+  --water:#9fd3f0; --wall:#5b5b5b; --bwall:#b07a47; --goal:#f4c430;
+}
+
+*{ box-sizing:border-box; }
+html{ background:#e9e9ec; }
+body{
+  margin:0; color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.4pt; line-height:1.38;
+}
+
+/* ---------- 1 枚のワークシート ---------- */
+.sheet{
+  position:relative;
+  width:210mm; min-height:297mm;
+  margin:8mm auto; padding:7mm 7mm 14mm;
+  background:#fff; border:1px solid #bbb;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);
+  page-break-after:always; break-after:page;
+}
+.sheet::before{
+  content:""; position:absolute; inset:4mm; border:1.2pt solid var(--line);
+  pointer-events:none;
+}
+.sheet > *{ position:relative; }
+.sheet-inner{ padding:2mm 3mm 0; }
+
+/* ---------- ヘッダ ---------- */
+.banner{
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:8.4pt; font-weight:700; letter-spacing:.02em; line-height:1.1;
+  padding:.6mm 2mm 0;
+}
+/* 単元名のチップ。ほかの単元のワークシートと一緒に印刷しても、左上でひと目で分かるようにする */
+.banner .unit{
+  background:var(--koshien); color:#fff;
+  padding:.4mm 2.4mm; border-radius:1mm;
+  font-size:8.8pt; letter-spacing:.06em;
+}
+.head{ display:flex; align-items:flex-end; gap:3mm; margin:1mm 0 0; }
+.num{
+  flex:0 0 auto; width:9.5mm; height:9.5mm; border:1.6pt solid var(--line);
+  border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:13pt; font-weight:700; line-height:1;
+}
+.title{ flex:1 1 auto; font-size:13.5pt; font-weight:700; letter-spacing:.01em;
+  border-bottom:2.2pt solid var(--line); padding-bottom:.5mm; }
+.hour{ font-size:9pt; font-weight:400; margin-left:2mm; white-space:nowrap; }
+.name-line{ text-align:right; font-size:10pt; margin:1.5mm 0 1.2mm; line-height:1; }
+.name-line span{ display:inline-block; border-bottom:1pt solid var(--line);
+  min-width:12mm; height:7mm; margin:0 1mm; vertical-align:bottom; }
+.name-line .nm{ min-width:40mm; }
+.name-line .cd{ min-width:36mm; }
+
+/* ---------- 見出し・表 ---------- */
+h2.sec{ font-size:10.4pt; margin:2.2mm 0 1mm; font-weight:700; color:var(--koshien); }
+.lead{ margin:0 0 1.2mm; }
+.note{ font-size:8.2pt; color:#444; }
+table{ border-collapse:collapse; width:100%; }
+th,td{ border:1pt solid var(--line); padding:.7mm 1.4mm; vertical-align:top; }
+th{ background:#e6eef6; font-size:8.6pt; text-align:center; }
+td.c{ text-align:center; }
+code, .rb{ font-family:"SFMono-Regular",Menlo,Consolas,monospace; font-size:8pt; }
+.cmd{ table-layout:fixed; }
+.cmd td{ font-size:8pt; line-height:1.25; padding:.45mm 1.2mm; }
+.cmd td.blk{ font-weight:700; }
+.cmd td.rb{ overflow-wrap:anywhere; font-size:7.6pt; }
+.plus{ color:var(--plus); font-weight:700; }
+.minus{ color:var(--minus); font-weight:700; }
+
+/* 覚えておくことの箱 */
+.keep{ border:1.2pt solid #4d9fd0; border-radius:2.5mm; background:var(--ask);
+  padding:1.2mm 2.5mm; margin:1.2mm 0 0; }
+.keep ul{ margin:0; padding-left:4.5mm; }
+.keep li{ margin:.3mm 0; }
+
+/* 2 段組み */
+.cols{ display:flex; gap:3mm; }
+.cols > *{ flex:1 1 0; min-width:0; }
+
+/* ---------- 座標の方眼・練習マップ ---------- */
+.grid{ border-collapse:collapse; table-layout:fixed; margin:0 auto; width:auto; }
+.grid td, .grid th{ border:.6pt solid #777; padding:0; text-align:center; vertical-align:middle;
+  font-size:6.6pt; line-height:1; font-weight:700; }
+.grid th{ background:#fff; border:0; color:#333; font-weight:400; font-size:6.4pt; }
+.grid td.w1, .grid td.w2{ background:var(--wall); }
+.grid td.w3{ background:var(--goal); }
+.grid td.w4{ background:var(--water); }
+.grid td.w5{ background:#d9b48c; color:#6d4520; font-weight:400; }
+/* 壊せる壁は模様にしない（斜線の模様は PDF を数倍に大きくする）。白黒で印刷しても分かるよう × を書く */
+.grid td.ip{ color:var(--plus); }
+.grid td.im{ color:var(--minus); }
+.grid td.st{ outline:1.6pt solid #1565c0; outline-offset:-1.6pt; color:#1565c0; }
+.grid td.route{ }
+body.teacher .grid td.route{ background:#ffd6d6; }
+.grid.big td{ width:5.2mm; height:5.2mm; }
+.grid.big th{ width:4mm; height:4mm; }
+.grid.small td{ width:4.4mm; height:4.4mm; font-size:5.6pt; }
+.grid.small th{ width:3.2mm; height:3.2mm; font-size:5.2pt; }
+.map-box{ border:1pt solid var(--line); padding:1mm 1.4mm 1.2mm; }
+.map-box h3{ margin:0 0 .6mm; font-size:9.6pt; }
+.map-box .meta{ font-size:7.6pt; color:#333; margin:0 0 .8mm; line-height:1.3; }
+.maps{ display:grid; grid-template-columns:1fr 1fr; gap:2.2mm; }
+.legend{ display:flex; flex-wrap:wrap; gap:.6mm 3mm; font-size:7.8pt; margin:.8mm 0; align-items:center; }
+.legend i{ display:inline-block; width:3.4mm; height:3.4mm; border:.6pt solid #777; vertical-align:-0.6mm; margin-right:.6mm; }
+
+/* ---------- 作戦シート ---------- */
+.score td, .score th{ font-size:8.2pt; padding:.5mm 1.2mm; line-height:1.25; }
+.ask{ border:1.2pt solid #4d9fd0; border-radius:2.5mm; background:var(--ask);
+  padding:1.2mm 2.5mm; margin:1.2mm 0 1.4mm; }
+.ask .q{ font-weight:700; }
+.rules{ margin:.6mm 0 0; }
+.rules div{ border-bottom:1pt dotted var(--thin); height:7.6mm; }
+.ask .rules div{ border-bottom:1pt dotted #7ab; }
+.choices span{ margin-right:4mm; white-space:nowrap; }
+.diagram{ border:1pt solid var(--line); height:82mm; position:relative; background:#fff; }
+.diagram .start, .diagram .end{ position:absolute; left:50%; transform:translateX(-50%);
+  width:5mm; height:5mm; border-radius:50%; background:#222; }
+.diagram .start{ top:2.5mm; }
+.diagram .end{ bottom:2.5mm; background:#fff; border:1.4pt solid #222; box-shadow:inset 0 0 0 1.1mm #222; }
+.diagram .cap{ position:absolute; left:2mm; top:1.5mm; font-size:7.6pt; color:#555; }
+.record td{ height:8mm; }
+
+/* ---------- 先生用 ---------- */
+.teacher-note{
+  background:var(--teach); border:1pt dashed #4c8c4a; border-left:3pt solid #4c8c4a;
+  padding:1.1mm 2.2mm; margin:1.2mm 0 0; font-size:7.6pt; line-height:1.32;
+}
+.teacher-note b{ color:#2f6b2d; }
+.teacher-note ul{ margin:.2mm 0; padding-left:4mm; }
+.teacher-note{ display:none; }
+body.teacher .teacher-note{ display:block; }
+.ans{ display:none; }
+body.teacher .ans{ display:inline; color:#d32f2f; font-weight:700; }
+body.teacher .ans.s{ font-size:7.6pt; line-height:1.35; font-weight:600; }
+.ex{ margin:0; }
+body.teacher .ex{ margin:.4mm 0 .6mm; line-height:1.35; }
+body.teacher .ex + .rules{ display:none; }
+body.teacher .pick{ color:#d32f2f; font-weight:700; border:1.2pt solid #d32f2f; border-radius:3mm; padding:0 1mm; }
+/* 先生用のアクティビティ図の記入例（赤） */
+.ex-diagram{ display:none; }
+body.teacher .ex-diagram{ display:flex; flex-direction:column; align-items:center; gap:1.4mm;
+  position:absolute; inset:9mm 4mm 9mm; color:#d32f2f; font-size:7.6pt; line-height:1.25; }
+/* 記入例は図の枠（はじめ ● と おわり ◉ のあいだ）に収める。間をつめないと最後の箱が枠の外にはみ出す */
+body.teacher .ex-diagram{ gap:.5mm; }
+.ex-diagram .act{ border:1.1pt solid #d32f2f; border-radius:2.2mm; padding:.5mm 2.2mm; background:#fff; text-align:center; }
+.ex-diagram .dec{ border:1.1pt solid #d32f2f; padding:.5mm 2.2mm; transform:skewX(-14deg); background:#fff5f5; }
+.ex-diagram .dec span{ display:inline-block; transform:skewX(14deg); }
+.ex-diagram .row{ display:flex; gap:6mm; }
+.ex-diagram .ar{ line-height:.75; }
+body.teacher .diagram .cap{ display:none; }
+body.teacher .record td{ height:5mm; }
+body.teacher .diagram{ height:63mm; }
+body.teacher .rules div{ height:5mm; }
+
+/* ---------- フッタ ---------- */
+.foot{
+  position:absolute; left:8mm; right:8mm; bottom:5.5mm;
+  text-align:center; font-size:7.3pt; line-height:1.35; color:#333;
+}
+
+/* ---------- 画面操作（印刷しない） ---------- */
+.toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  background:#22303c; color:#fff; padding:6px 12px; font-size:13px;
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+}
+.toolbar label{ cursor:pointer; }
+.toolbar .sp{ flex:1 1 auto; }
+.toolbar a{ color:#8ecbff; }
+body{ padding-top:38px; }
+@media print{ .toolbar{ display:none; } body{ padding-top:0; }
+  html{ background:#fff; }
+  .sheet{ margin:0; border:0; box-shadow:none; width:auto; min-height:auto; }
+}
+</style>
+<!-- 練習マップは練習ゲームのデータ（mock-maps.js）をそのまま読む（写さない）。CommonJS なので module を用意しておく -->
+<script>var module = { exports: {} };</script>
+<script src="../../../packages/scratch-vm/src/extensions/koshien/mock-maps.js"></script>
+<script>window.KOSHIEN_MAPS = module.exports.MOCK_MAPS;</script>
+</head>
+<body>
+
+<div class="toolbar">
+  <b>スモウルビー甲子園にちょうせん（高校 2 時間）ワークシート（案）</b>
+  <label><input type="checkbox" id="tg"> <b>先生用</b>（記入例・指導メモを表示）</label>
+  <span class="sp"></span>
+  <span>A4 縦・全 4 ページ／印刷は「背景のグラフィック」を ON。<b>チェックを外した状態が生徒用</b></span>
+  <a href="#" onclick="window.print();return false;">印刷</a>
+</div>
+<script>
+document.getElementById('tg').addEventListener('change', function(){
+  document.body.classList.toggle('teacher', this.checked);
+});
+</script>
+
+
+<!-- ===================================================================
+     0 ページ: チートシート（操作のしかた・命令の一覧）
+     =================================================================== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">甲子園</span>スモウルビー・オン・高校　特別授業</div>
+  <div class="head">
+    <div class="num">1</div>
+    <div class="title">チートシート（操作と命令の一覧）<span class="hour">（1・2 時間目）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead">画面の横に置いて、困ったら見る紙です。甲子園の AI は、<b>1 ターンずつ「調べる → 動く → ターンを終了する」をくり返す</b>プログラムです。
+      練習ゲーム（シミュレーター）は本番と同じルールで動き、ちがうのは 1 ターンの制限時間が無いことだけです。</p>
+
+    <h2 class="sec">1. 操作のしかた</h2>
+    <table class="cmd">
+      <tr><th style="width:34mm">したいこと</th><th>操作</th></tr>
+      <tr><td class="blk">甲子園のブロックを出す</td><td>左下の「拡張機能を追加」→「スモウルビー甲子園」。使うのは「甲子園」「制御」「演算」「変数」「ブロック定義」だけ（動き・見た目は使わない）</td></tr>
+      <tr><td class="blk">始める・止める</td><td><b>緑の旗</b>で練習ゲームが始めに戻り、接続のブロックの下が動く。<b>停止</b>で止まる（パネルにも同じボタンがある）</td></tr>
+      <tr><td class="blk">1 命令だけ試す</td><td>ブロックをクリックすると、そのブロックだけ動く。考えながら 1 つずつ進められる</td></tr>
+      <tr><td class="blk">練習ゲームのパネル</td><td>盤面・ターン・スコア・残りの行動の回数と、<b>すべての行動とエラーのログ</b>。閉じたらメニューの「スモウルビー甲子園 > 練習ゲームパネル」</td></tr>
+      <tr><td class="blk">「すべて」と「じぶん」</td><td>「すべて」はゲームの本当のようす。「じぶん」は自分の AI が知っていることだけ（最後に調べたときの値のまま）。見比べると「調べていないからずれている」が分かる</td></tr>
+      <tr><td class="blk">マスの値を確かめる</td><td>盤面のマスにマウスを置くと、座標・マップの値・アイテム・相手がいるかが出る。「じぶん」ではプログラムから見える値そのもの</td></tr>
+      <tr><td class="blk">ログを大きく見る</td><td>「ログ」の右の「拡大」。エラーは赤い行で、どの命令で何がいけないかが出る</td></tr>
+      <tr><td class="blk">マップ・相手を変える</td><td>メニューの「スモウルビー甲子園 > 練習設定」: 練習マップ（そうげん・すいろ・くら・めいろ）・自分のプレイヤー・相手 AI（ゴール優先・アイテム優先・停止・ランダム）・ターン間隔（0〜5 秒）</td></tr>
+      <tr><td class="blk">本物の甲子園に出す</td><td>メニューの「AIを試す」で本物のゲーム画面で動かす。「AIを保存」で <code>.rb</code> に保存し、甲子園でプレイヤーの AI に選ぶ（<code>.sb3</code> は作業の続き用）</td></tr>
+    </table>
+
+    <h2 class="sec">2. 命令の一覧（ブロックと Ruby）</h2>
+    <table class="cmd">
+      <tr><th style="width:68mm">ブロック</th><th style="width:72mm">Ruby</th><th>ひとこと</th></tr>
+      <tr><td class="blk">プレイヤー名を (player1) にして、ゲームサーバへ接続する</td><td class="rb">koshien.when_connect_game(name: "player1") do … end</td><td>ここから AI が動く</td></tr>
+      <tr><td class="blk">座標 (0:0) 付近のマップ情報を取得する</td><td class="rb">koshien.get_map_area("0:0")</td><td>まわり 5×5 を調べる。<b>行動 1</b></td></tr>
+      <tr><td class="blk">座標 (0:0) に移動する</td><td class="rb">koshien.move_to("0:0")</td><td>となり 1 マスへの<b>予約</b>。<b>行動 1・移動 1</b></td></tr>
+      <tr><td class="blk">ターンを終了する</td><td class="rb">koshien.turn_over</td><td>移動が確定し、次のターンへ</td></tr>
+      <tr><td class="blk">座標 (0:0) のマップ情報</td><td class="rb">koshien.map("0:0")</td><td>調べた時点の値（未探索は -1）</td></tr>
+      <tr><td class="blk">ゴールまでの最短経路をリスト (経路) に保存する</td><td class="rb">koshien.calc_route(result: $経路)</td><td>1 番目は今いる座標</td></tr>
+      <tr><td class="blk">最短経路 (始点 座標 … 終点 座標 … 、通らない座標 リスト …) をリスト (…) に保存する</td><td class="rb">koshien.calc_route(result:, src:, dst:, except_cells:)</td><td>通らない座標をよける</td></tr>
+      <tr><td class="blk">範囲内の地形・アイテム (中心 座標 … 、範囲 5 、地形・アイテム abcde) をリスト (…) に保存する</td><td class="rb">koshien.locate_objects(result:, cent:, sq_size: 5, objects: "abcde")</td><td>近くのアイテムの座標を集める</td></tr>
+      <tr><td class="blk">(プレイヤー / ゴール / 対戦キャラクター) の (座標)</td><td class="rb">koshien.player / koshien.goal / koshien.other_player</td><td><code>_x</code>・<code>_y</code> で数だけ</td></tr>
+      <tr><td class="blk">座標 (3) (4)</td><td class="rb">koshien.position(3, 4)</td><td>数 → <code>"3:4"</code></td></tr>
+      <tr><td class="blk">(3:4) の (x座標)</td><td class="rb">koshien.position_of_x("3:4")</td><td><code>"3:4"</code> → 数 3</td></tr>
+      <tr><td class="blk">メッセージ (hello)</td><td class="rb">koshien.set_message("hello")</td><td>確かめるときに使う</td></tr>
+    </table>
+
+    <div class="keep">
+      <b>覚えておくこと</b>
+      <ul>
+        <li><b>1 ターンに行動は 2 回まで、移動は 1 回まで</b>（失敗した行動も回数を使う）。移動は予約で、「ターンを終了する」で確定する。</li>
+        <li><b>座標は <code>"x:y"</code> の文字列</b>。<code>"3" + "4"</code> は <code>"34"</code>、<code>3 + 4</code> は <code>7</code>。Ruby では <code>"#{x}:#{y}"</code>・<code>split(":")</code>・<code>to_i</code> で変える。</li>
+        <li><b>リストは 1 番目から、Ruby の配列は 0 番目から</b>数える。最短経路の「次の 1 歩」は、リストでは 2 番目、Ruby では <code>[1]</code>。</li>
+      </ul>
+    </div>
+
+    <div class="teacher-note">
+      <b>指導メモ（チートシート）</b>：授業の PC（1300×600）では、パネルとスクリプトエリアを同時に大きく見られない。この紙を画面の横に置かせ、
+      <b>操作は紙、画面は盤面とログ</b>に使わせる。1 時間目のはじめに「緑の旗・停止・パネル・ログ・すべて／じぶん」を一緒に確かめる（5 分）。
+      エラーが出たら、先に<b>ログの赤い行</b>を読ませる（命令の名前と理由が出る）。「移動できない座標です」は、斜め・2 マス先・壁のどれか。
+    </div>
+  </div>
+
+  <div class="foot">
+    高校 特別授業「スモウルビー甲子園にちょうせん」ワークシート<b>（案）</b>　スモウルビー・オン・高校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     1 ページ: 座標の方眼（そうげん と 白紙）
+     =================================================================== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">甲子園</span>スモウルビー・オン・高校　特別授業</div>
+  <div class="head">
+    <div class="num">2</div>
+    <div class="title">座標の方眼<span class="hour">（1・2 時間目）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead">マップは 17×17 で、座標は <code>"X:Y"</code>（X は右へ、Y は下へ 0〜16）。端の 1 列は壁で通れません。
+      上は練習マップ「<b>そうげん</b>」（1 時間目に使う）。下の白紙には、調べた地形・考えた経路・アイテムの座標を書き込みます。</p>
+    <div class="legend" id="legend0"></div>
+
+    <div class="cols" style="align-items:flex-start">
+      <div>
+        <div class="map-box">
+          <h3>そうげん <span class="note" id="meadow-meta"></span></h3>
+          <div id="map-meadow"></div>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="sec" style="margin-top:2.4mm">白紙の方眼（調べたこと・経路を書き込もう）</h2>
+    <div class="map-box" style="position:relative">
+      <div id="map-blank"></div>
+      <p class="ex" style="margin-top:.6mm"><span class="ans s">例：レッスン 6 で毎ターン調べた 5×5 を鉛筆でぬり、calc_route の経路を矢印で書く。リストの 1 番目（今いる座標）に ○、2 番目（次の 1 歩）に ◎。</span></p>
+    </div>
+
+    <div class="teacher-note">
+      <b>指導メモ（方眼）</b>：先生用では、そうげんの <b>player1（3:2）からゴール（8:9）までの 12 歩の道</b>（レッスン 1・2 の決まった道）を赤くぬってある。
+      <ul>
+        <li><b>つまずきやすい</b>：X と Y の向き（Y は下へふえる）。<code>"8:9"</code> は「右へ 8、下へ 9」。方眼に指をあてて数えさせる。</li>
+        <li>レッスン 3（座標は文字列）で、<code>"3:2"</code> の右どなりが <code>"4:2"</code> になることを、方眼と「つなぐ」ブロックで行き来させる。</li>
+        <li>「じぶん」に切りかえ、白紙に<b>自分の AI が知っているマス</b>だけを書き写させると、get_map_area が 5×5 しか調べないことが分かる。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    高校 特別授業「スモウルビー甲子園にちょうせん」ワークシート<b>（案）</b>　スモウルビー・オン・高校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     2 ページ: 作戦シート（提出）
+     =================================================================== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">甲子園</span>スモウルビー・オン・高校　特別授業</div>
+  <div class="head">
+    <div class="num">3</div>
+    <div class="title">作戦シート<span class="hour">（2 時間目・提出）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <h2 class="sec" style="margin-top:0">1. ルールと点数の早見表</h2>
+    <div class="cols">
+      <table class="score">
+        <tr><th colspan="2">ゴールの点（50 ターンまで）</th></tr>
+        <tr><td>1〜10 ターン</td><td class="c">100</td></tr>
+        <tr><td>11〜20 ターン</td><td class="c">90</td></tr>
+        <tr><td>21〜30 ターン</td><td class="c">80</td></tr>
+        <tr><td>31〜40 ターン</td><td class="c">70</td></tr>
+        <tr><td>41〜50 ターン</td><td class="c">60</td></tr>
+        <tr><td><b>ゴールしない</b></td><td class="c minus">−70</td></tr>
+        <tr><td>5 マス歩くごと</td><td class="c plus">+3</td></tr>
+      </table>
+      <table class="score">
+        <tr><th colspan="3">アイテム（踏むと取る）</th></tr>
+        <tr><td class="c plus">a</td><td>お茶</td><td class="c plus">+10</td></tr>
+        <tr><td class="c plus">b</td><td>和菓子</td><td class="c plus">+20</td></tr>
+        <tr><td class="c plus">c</td><td>丁銀</td><td class="c plus">+30</td></tr>
+        <tr><td class="c plus">d</td><td>シロイルカ</td><td class="c plus">+40</td></tr>
+        <tr><td class="c plus">e</td><td>草薙剣</td><td class="c plus">+60</td></tr>
+        <tr><td colspan="3" class="note">同じターンに同じマスで取ると半分ずつ</td></tr>
+      </table>
+      <table class="score">
+        <tr><th colspan="3">減点アイテム・妨害</th></tr>
+        <tr><td class="c minus">A</td><td>毒キノコ</td><td class="c minus">−10</td></tr>
+        <tr><td class="c minus">B</td><td>蛇</td><td class="c minus">−20</td></tr>
+        <tr><td class="c minus">C</td><td>トラバサミ</td><td class="c minus">−30</td></tr>
+        <tr><td class="c minus">D</td><td>爆弾</td><td class="c minus">−40</td></tr>
+        <tr><td colspan="2">妨害キャラにぶつかる</td><td class="c minus">−10</td></tr>
+        <tr><td colspan="3" class="note">ゴールから出て近くのプレイヤーを追う。41 ターン目からはどこまでも追う</td></tr>
+      </table>
+    </div>
+    <p class="note" style="margin:.6mm 0 0">1 ターンに行動 2 回（調べる・移動）、移動は 1 回。水たまりに入ると、次の移動 1 回はぬけ出すだけ。
+      調べる（get_map_area）はまわり 5×5。マップは最初は分からない（未探索）。</p>
+
+    <h2 class="sec">2. どんな作戦にする？</h2>
+    <div class="ask">
+      <div class="q">① いちばんねらう点はどれ？（○をつける）</div>
+      <div class="choices"><span class="pick">早くゴールする</span><span>近くの低い点のアイテム</span><span>遠くの高い点のアイテム</span><span>減点をとにかく避ける</span></div>
+      <div class="q" style="margin-top:1mm">② その作戦にした理由（早見表の点数で比べよう）</div>
+      <div class="ex"><span class="ans s">例Ａ（早くゴール）：10 ターン以内なら 100 点。アイテムを取りに行って 11 ターン目になると 10 点へるので、30 点以上のアイテムが近くにあるときだけ取る。<br>
+        例Ｂ（アイテム）：ゴールの点は 10 ターンおくれても 10 点しかへらない。5 マス以内に加点アイテムがあれば取りに行き、30 ターン目からはゴールへ向かう。<br>
+        例Ｃ（減点を避ける）：めいろでは減点アイテムが道をふさぐ。見つけた A〜D を「通らない座標」に入れ、少し遠回りでも必ずゴールする（−70 点を防ぐ）。</span></div>
+      <div class="rules"><div></div><div></div></div>
+      <div class="q" style="margin-top:1mm">③ 何ターン目になったら、ほかのことをやめてゴールへ向かう？ そのターン数をどう決めた？</div>
+      <div class="ex"><span class="ans s">例：40 ターン目。41 ターン目から妨害キャラがマップ全体で追いかけてくるのと、ゴールまでの最短経路の長さ（リストの長さ − 1）が 10 歩でも 50 ターンに間に合うから。</span></div>
+      <div class="rules"><div></div></div>
+    </div>
+
+    <h2 class="sec">3. 作戦をアクティビティ図にしよう</h2>
+    <div class="diagram">
+      <span class="cap">はじめ（●）から、1 ターンにすること（調べる → 決める → 移動 → ターンを終了する）をくり返す流れを書こう</span>
+      <div class="start"></div>
+      <div class="ex-diagram">
+        <div class="act">ゲームに接続する（player1）</div><div class="ar">↓</div>
+        <div class="act">自分のまわりのマップ情報を取得する</div><div class="ar">↓</div>
+        <div class="act">近くの加点アイテムをリスト「アイテム」に、減点アイテムをリスト「通らない座標」に集める</div><div class="ar">↓</div>
+        <div class="dec"><span>ターン ＜ 40 で、「アイテム」の長さ ＞ 0 ？</span></div>
+        <div class="row"><div class="act">はい：いちばん近いアイテムまで、<br>「通らない座標」を通らない最短経路</div><div class="act">いいえ：ゴールまで、<br>「通らない座標」を通らない最短経路</div></div><div class="ar">↓</div>
+        <div class="act">経路の 2 番目に移動する → ターンを終了する → ターンを 1 ふやす（くり返す）</div>
+      </div>
+      <div class="end"></div>
+    </div>
+
+    <h2 class="sec">4. 練習ゲームで対戦した記録</h2>
+    <table class="record">
+      <tr><th style="width:22mm">マップ</th><th style="width:24mm">相手 AI</th><th style="width:22mm">ゴールした<br>ターン</th><th style="width:16mm">点数</th><th>気づいたこと・直したこと</th></tr>
+      <tr><td><span class="ans s">めいろ</span></td><td><span class="ans s">アイテム優先</span></td><td class="c"><span class="ans s">24</span></td><td class="c"><span class="ans s">121</span></td><td><span class="ans s">相手に d を先に取られた。1 ターンおきに相手の近くも調べて、取られたアイテムをリストから消すようにした。</span></td></tr>
+      <tr><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td></td><td></td><td></td><td></td><td></td></tr>
+    </table>
+
+    <div class="teacher-note">
+      <b>指導メモ（作戦シート）</b>：2 時間目のはじめ 10 分で ①〜③ と図を書かせ、残りでレッスン 7〜11 を<b>自分の作戦に合わせて</b>進めさせる（全部でなくてよい）。
+      最後の 10 分は、練習設定で相手 AI を「アイテム優先」にして対戦し、4 に記録させる。ブロックと Ruby のどちらで書いてもよい。
+      ② は早見表の数で理由を書けていればよい（Ａ・Ｂ・Ｃ のどれでも正解）。
+    </div>
+  </div>
+
+  <div class="foot">
+    高校 特別授業「スモウルビー甲子園にちょうせん」ワークシート<b>（案）</b>　スモウルビー・オン・高校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===================================================================
+     3 ページ: 練習マップ集（すいろ・くら・めいろ）
+     =================================================================== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">甲子園</span>スモウルビー・オン・高校　特別授業</div>
+  <div class="head">
+    <div class="num">4</div>
+    <div class="title">練習マップ集<span class="hour">（2 時間目）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead">練習ゲームの練習マップ（スモウルビーのオリジナル）です。マップは練習設定で選びます。
+      本番のマップは最初は分からないので、<b>どのマップでもゴールできる</b>プログラムにしよう。</p>
+    <div class="legend" id="legend1"></div>
+    <div class="maps">
+      <div class="map-box"><h3>すいろ <span class="note" id="canal-meta"></span></h3><div id="map-canal"></div>
+        <p class="meta">水路が走る。水たまり（水色）に入ると、次の移動 1 回はぬけ出すだけ。レッスン 10 で使う。</p></div>
+      <div class="map-box"><h3>くら <span class="note" id="vault-meta"></span></h3><div id="map-vault"></div>
+        <p class="meta">ゴールが壊せる壁の蔵の中（すき間がある）。レッスン 9 で使う。</p></div>
+      <div class="map-box"><h3>めいろ <span class="note" id="maze-meta"></span></h3><div id="map-maze"></div>
+        <p class="meta">通路が入り組む。経路の計算とこまめな調べが要る。レッスン 8・11 で使う。</p></div>
+      <div class="map-box">
+        <h3>マップの使い分け</h3>
+        <table class="score">
+          <tr><th>レッスン</th><th>マップ</th><th>相手 AI</th></tr>
+          <tr><td>1〜7</td><td>そうげん</td><td>停止</td></tr>
+          <tr><td>8 減点アイテムをよけよう</td><td>めいろ</td><td>停止</td></tr>
+          <tr><td>9 ターンを数えよう</td><td>くら</td><td>停止</td></tr>
+          <tr><td>10 かわりばんこに調べよう</td><td>すいろ</td><td>アイテム優先</td></tr>
+          <tr><td>11 まとめ</td><td>めいろ</td><td>アイテム優先</td></tr>
+        </table>
+        <p class="meta" style="margin-top:1mm">チャレンジを始めると、マップと相手 AI は自動で入る。対戦では練習設定で変えて、別のマップでも試そう。</p>
+        <p class="ex"><span class="ans s">例：めいろでゴールできたら、すいろ・くらでも試す。水たまりで 1 ターン止まるので、すいろでは calc_route が水を避けるか（重み 2）をログで確かめる。</span></p>
+      </div>
+    </div>
+
+    <div class="teacher-note">
+      <b>指導メモ（マップ集・時間配分）</b>
+      <ul>
+        <li><b>1 時間目（50 分）</b>：導入とチートシート 5 分 → レッスン 1・2（つなぐ・手でゴール）15 分 → レッスン 3〜5（座標の文字列・変数・リスト）20 分 → レッスン 6（しらべてゴールへ）10 分。</li>
+        <li><b>2 時間目（50 分）</b>：作戦シート 10 分 → レッスン 7〜11 を作戦に合わせて 30 分 → 練習ゲームで対戦と記録 10 分。早い人は「AIを保存」で <code>.rb</code> にし、「AIを試す」で本物の画面でも動かす。</li>
+        <li><b>つまずきやすいところ</b>：① 移動は予約なので、「ターンを終了する」を忘れると動かない（ログで「ターン」がふえない）。② 1 ターンに調べる 2 回 ＋ 移動で 3 回になると、行動の回数のエラー。③ 座標は文字列なので、<code>"3:2"</code> に 1 は足せない（つなぐ・position を使う）。④ リストの 1 番目は今いる座標なので、進むのは 2 番目（Ruby は <code>[1]</code>）。</li>
+        <li><b>パネルでのデバッグ</b>：思ったとおりに動かないときは、ターン間隔を 3〜5 秒にして目で追う → ログの赤い行を読む → 「じぶん」に切りかえてマスにマウスを置き、プログラムから見える値を確かめる（取られたアイテムが残って見えるのは、調べ直していないから）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    高校 特別授業「スモウルビー甲子園にちょうせん」ワークシート<b>（案）</b>　スモウルビー・オン・高校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+<script>
+// 練習マップを方眼に描く。rows[y][x]（X は右へ、Y は下へ）。0 空間・1/2 壁・3 ゴール・4 水たまり・5 壊せる壁・a〜e 加点・A〜D 減点
+(function(){
+  var MAPS = window.KOSHIEN_MAPS || [];
+  // レッスン 1・2 の決まった道（そうげん・player1）。先生用で赤くぬる
+  var ROUTE = ['3:2','4:2','5:2','6:2','7:2','8:2','8:3','8:4','8:5','8:6','8:7','8:8','8:9'];
+  var find = function(id){ for (var i = 0; i < MAPS.length; i++) if (MAPS[i].id === id) return MAPS[i]; return null; };
+  var draw = function(el, map, size, route){
+    var t = document.createElement('table');
+    t.className = 'grid ' + size;
+    var head = '<tr><th></th>';
+    for (var x = 0; x < 17; x++) head += '<th>' + x + '</th>';
+    t.innerHTML = head + '</tr>';
+    for (var y = 0; y < 17; y++) {
+      var tr = document.createElement('tr');
+      var h = '<th>' + y + '</th>';
+      for (var x2 = 0; x2 < 17; x2++) {
+        var cls = [], txt = '';
+        if (map) {
+          var c = map.rows[y][x2];
+          if (/[0-5]/.test(c)) { if (c !== '0') cls.push('w' + c); if (c === '3') txt = 'G'; if (c === '5') txt = '×'; }
+          else if (/[a-e]/.test(c)) { cls.push('ip'); txt = c; }
+          else { cls.push('im'); txt = c; }
+          map.starts.forEach(function(s, i){ if (s[0] === x2 && s[1] === y) { cls.push('st'); txt = 'P' + (i + 1); } });
+          if (route && route.indexOf(x2 + ':' + y) >= 0) cls.push('route');
+        }
+        h += '<td class="' + cls.join(' ') + '">' + txt + '</td>';
+      }
+      tr.innerHTML = h;
+      t.appendChild(tr);
+    }
+    el.appendChild(t);
+  };
+  var meta = function(id){
+    var m = find(id), el = document.getElementById(id + '-meta');
+    if (!m || !el) return;
+    var g = null;
+    m.rows.forEach(function(r, y){ var x = r.indexOf('3'); if (x >= 0) g = x + ':' + y; });
+    el.textContent = '（P1 ' + m.starts[0].join(':') + '・P2 ' + m.starts[1].join(':') + '・ゴール ' + g + '）';
+  };
+  draw(document.getElementById('map-meadow'), find('meadow'), 'big', ROUTE);
+  draw(document.getElementById('map-blank'), null, 'big');
+  ['canal', 'vault', 'maze'].forEach(function(id){ draw(document.getElementById('map-' + id), find(id), 'small'); });
+  ['meadow', 'canal', 'vault', 'maze'].forEach(meta);
+  var legend = '<span><i style="background:var(--wall)"></i>壁</span>' +
+    '<span><i style="background:#d9b48c;font-style:normal;font-size:6pt;line-height:3.4mm;text-align:center;color:#6d4520">×</i>壊せる壁</span>' +
+    '<span><i style="background:var(--water)"></i>水たまり</span>' +
+    '<span><i style="background:var(--goal)"></i>G ゴール</span>' +
+    '<span><i style="outline:1.6pt solid #1565c0;outline-offset:-1.6pt"></i>P1・P2 はじめの位置</span>' +
+    '<span class="plus">a〜e 加点</span><span class="minus">A〜D 減点</span>';
+  document.getElementById('legend0').innerHTML = legend;
+  document.getElementById('legend1').innerHTML = legend;
+})();
+</script>
+</body>
+</html>

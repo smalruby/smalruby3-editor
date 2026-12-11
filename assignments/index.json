@@ -115,6 +115,26 @@
                     "title": "問題を解決する計測・制御システムを作ろう"
                 }
             ]
+        },
+        {
+            "id": "hs-pg-koshien-ni-chousen",
+            "version": "0.1.0",
+            "title": "スモウルビー甲子園にちょうせん（高校 2 時間の特別授業）",
+            "schoolType": "hs",
+            "assignments": [
+                {
+                    "id": "hs-pg-koshien-ni-chousen-01-search-goal",
+                    "version": "0.1.0",
+                    "number": 1,
+                    "title": "1 時間目 調べてゴールへ進む AI を作ろう"
+                },
+                {
+                    "id": "hs-pg-koshien-ni-chousen-02-strategy",
+                    "version": "0.1.0",
+                    "number": 2,
+                    "title": "2 時間目 作戦を立てて対戦しよう"
+                }
+            ]
         }
     ]
 }

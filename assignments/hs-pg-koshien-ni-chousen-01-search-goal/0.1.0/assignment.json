@@ -1,0 +1,49 @@
+{
+    "schemaVersion": 1,
+    "id": "hs-pg-koshien-ni-chousen-01-search-goal",
+    "version": "0.1.0",
+    "series": "hs-pg-koshien-ni-chousen",
+    "number": 1,
+    "title": "1 時間目 調べてゴールへ進む AI を作ろう",
+    "goal": "練習ゲームのパネルで 1 ターンずつ確かめながら、座標の文字列・変数・リストを使い、毎ターン調べてゴールまで最短の道で進む AI を作る（レッスン 1〜6）。",
+    "schoolType": "hs",
+    "subject": "特別授業（プログラミング）",
+    "curriculum": "スモウルビー甲子園にちょうせん",
+    "grade": 1,
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        0,
+        1
+    ],
+    "lessons": [
+        {
+            "course": "koshien-ni-chousen",
+            "lessons": [
+                "koshien-l1",
+                "koshien-l2",
+                "koshien-l3",
+                "koshien-l4",
+                "koshien-l5",
+                "koshien-l6"
+            ]
+        }
+    ],
+    "submit": {
+        "project": "01_しらべてゴールへ",
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student"
+        },
+        {
+            "file": "worksheet-teacher.pdf",
+            "kind": "worksheet",
+            "audience": "teacher"
+        }
+    ]
+}
