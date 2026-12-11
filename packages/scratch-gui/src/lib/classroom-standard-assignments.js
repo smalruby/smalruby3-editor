@@ -70,6 +70,18 @@ export const filterSeriesBySchool = (index, schoolType) => {
 };
 
 /**
+ * 「学校の種類」の絞り込みをどれで始めるか（#3431）。前に選んだ種類の課題が目録（index.json）に
+ * あればそれ、無い（覚えていない・目録から消えた・課題の無いシリーズしか無い）なら「すべて」。
+ * @param {?object} index - index.json
+ * @param {?string} saved - 前に選んだ学校の種類
+ * @returns {string} 'all' か、目録に課題がある学校の種類
+ */
+export const initialStandardSchool = (index, saved) => {
+    if (!saved || saved === 'all') return 'all';
+    return filterSeriesBySchool(index, saved).some((s) => (s.assignments || []).length > 0) ? saved : 'all';
+};
+
+/**
  * 選んだ課題を、作る順（シリーズは index.json の順、シリーズの中は series.json の `assignments` の順。
  * series.json が無ければ index.json の順）に並べる。
  * @param {?object} index - index.json

@@ -348,6 +348,7 @@ src/lib/*
 !src/lib/classroom-lesson-settings.js
 !src/lib/classroom-standard-assignments.js
 !src/lib/classroom-standard-messages.js
+!src/lib/classroom-standard-school-storage.js
 !src/lib/classroom-course-picker.js
 !src/lib/classroom-lesson-progress.js
 !src/lib/classroom-lesson-summary.js
@@ -825,6 +826,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-standard.test.js
 !test/unit/containers/use-teacher-assignment-standard.test.js
 !test/unit/components/teacher-assignment-editor-standard.test.jsx
+!test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-evaluation-leave.test.js
@@ -912,6 +914,7 @@ test/unit/lib/*
 !test/unit/lib/classroom-lesson-settings.test.js
 !test/unit/lib/classroom-standard-assignments.test.js
 !test/unit/lib/classroom-standard-messages.test.js
+!test/unit/lib/classroom-standard-school-storage.test.js
 !test/unit/lib/classroom-course-picker.test.js
 !test/unit/lib/classroom-lesson-progress.test.js
 !test/unit/lib/classroom-lesson-summary.test.js
