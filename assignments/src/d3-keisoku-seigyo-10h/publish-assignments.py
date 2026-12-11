@@ -108,20 +108,17 @@ TIMES = [
             {
                 'title': '問題を見つけて課題を決めよう',
                 'goal': '身のまわりの問題を見つけ、前半で学んだ技術で解決できる課題に決める。',
-                'files': FILES,
-        'worksheetPages': [8],
+                'worksheetPages': [8],
             },
             {
                 'title': 'システムを構想しよう',
                 'goal': '制作工程表を作り、作るものを入力・処理・出力とアクティビティ図で設計する。',
-                'files': FILES,
-        'worksheetPages': [9],
+                'worksheetPages': [9],
             },
             {
                 'title': '作ろう（制作とデバッグ 1）',
                 'goal': '制作工程表のとおりに作り、思ったとおりに動かないところを見つけて直す（デバッグ）。次の時間にやることを書く。',
-                'files': FILES,
-        'worksheetPages': [10],
+                'worksheetPages': [10],
             },
             {
                 'title': '作ろう（制作とデバッグ 2・発表の準備）',
@@ -129,14 +126,12 @@ TIMES = [
                     '制作とデバッグを続けてシステムを仕上げ（とちゅうでもよい）、'
                     'できたところ・できなかったところを記録して、発表の準備をする。'
                 ),
-                'files': FILES,
-        'worksheetPages': [10],
+                'worksheetPages': [10],
             },
             {
                 'title': '発表・評価・改善とまとめ',
                 'goal': '作ったシステムを動かして見せ、おたがいに評価し、評価をもとに改善して、単元をふりかえる。',
-                'files': FILES,
-        'worksheetPages': [11, 12],
+                'worksheetPages': [11, 12],
             },
         ],
         'lessons': BUILD_LESSONS,

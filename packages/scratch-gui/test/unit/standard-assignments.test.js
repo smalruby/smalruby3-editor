@@ -265,6 +265,11 @@ describe('standard assignments (assignments/)', () => {
             }
             expect({ id: t.id, length: t.schedule.length }).toEqual({ id: t.id, length: t.hours });
             t.schedule.forEach((step) => {
+                // 時間ごとの流れは title・goal・worksheetPages だけ（資料は課題の files に書く）
+                expect({ id: t.id, keys: Object.keys(step).sort() }).toEqual({
+                    id: t.id,
+                    keys: ['goal', 'title', 'worksheetPages'],
+                });
                 expect(typeof step.title).toBe('string');
                 expect(typeof step.goal).toBe('string');
                 expect(step.worksheetPages.length).toBeGreaterThan(0);
