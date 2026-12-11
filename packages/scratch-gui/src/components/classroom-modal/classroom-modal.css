@@ -3257,6 +3257,13 @@ $seat-tile-min: 36px;
     line-height: 1.6;
 }
 
+/* A material of a standard assignment (「・ワークシート（PDF）」, #3426): opens in a new tab. */
+.assignment-text-link {
+    color: $color-action;
+    font-weight: $font-weight-bold;
+    text-decoration: underline;
+}
+
 /* The 「ゴール」 card of a lesson assignment (StudentAssignmentGoal), above the start buttons. */
 .assignment-goal {
     display: flex;

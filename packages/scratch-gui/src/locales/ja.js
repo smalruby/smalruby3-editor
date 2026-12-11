@@ -1122,6 +1122,7 @@ export default {
     'gui.classroom.standard.crumb': '標準課題',
     'gui.classroom.standard.detailFailed': 'この標準課題を読み込めませんでした。',
     'gui.classroom.standard.detailOf': '{series}・第 {number} 時',
+    'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
     'gui.classroom.standard.goal': 'めあて',
     'gui.classroom.standard.hint':
         '標準課題は、スモウルビーが用意した授業 1 時間ぶんずつの課題です。作ったあと自由に直せます。',

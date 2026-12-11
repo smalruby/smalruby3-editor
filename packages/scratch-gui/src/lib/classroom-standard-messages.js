@@ -3,6 +3,7 @@
  * ［新しい版の内容にする］で同じものを使うので、部品とフックの両方から読めるようにここに置く。
  */
 import { defineMessages } from 'react-intl';
+import jaMessages from '../locales/ja.js';
 import { COURSES, courseLessons, lessonNumberOf } from './lessons/courses.js';
 
 export const standardMessages = defineMessages({
@@ -80,20 +81,29 @@ export const standardMessages = defineMessages({
 });
 
 /**
+ * 課題のページに書く言葉。ページの中身（題・めあて）は assignment.json の漢字の文なので、先生の表示が
+ * ひらがな（`ja-Hira`）でも、見出しは漢字の文（`ja`）で書いて中身とそろえる（#3426）。
+ * ほかの言語（English など）は先生の表示の言語のまま。
  * @param {object} intl - react-intl
  * @returns {object} standardPageText の messages（課題のページに書く言葉）
  */
-export const standardTextMessages = (intl) => ({
-    goal: intl.formatMessage(standardMessages.goal),
-    project: intl.formatMessage(standardMessages.project),
-    materials: intl.formatMessage(standardMessages.materials),
-    kinds: {
-        worksheet: intl.formatMessage(standardMessages.kindWorksheet),
-        rubric: intl.formatMessage(standardMessages.kindRubric),
-        map: intl.formatMessage(standardMessages.kindMap),
-        script: intl.formatMessage(standardMessages.kindScript),
-    },
-});
+export const standardTextMessages = (intl) => {
+    const format =
+        intl.locale === 'ja-Hira'
+            ? (descriptor) => jaMessages[descriptor.id] || intl.formatMessage(descriptor)
+            : (descriptor) => intl.formatMessage(descriptor);
+    return {
+        goal: format(standardMessages.goal),
+        project: format(standardMessages.project),
+        materials: format(standardMessages.materials),
+        kinds: {
+            worksheet: format(standardMessages.kindWorksheet),
+            rubric: format(standardMessages.kindRubric),
+            map: format(standardMessages.kindMap),
+            script: format(standardMessages.kindScript),
+        },
+    };
+};
 
 /**
  * 標準課題の `lessons` の 1 つのコースを、選ぶ画面の「レッスン」と同じ書き方にする
