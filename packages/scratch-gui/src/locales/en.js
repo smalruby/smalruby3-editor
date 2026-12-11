@@ -586,6 +586,9 @@ export default {
     'gui.classroom.board.openAssignment': 'Open assignment',
     'gui.classroom.board.addTopic': 'Add',
     'gui.classroom.board.empty': 'No assignments yet. Choose "+ Create" → "Assignment" to add one.',
+    'gui.classroom.board.emptyStandardHint':
+        '📘 You can create a whole unit of assignments at once from the standard assignments.',
+    'gui.classroom.board.emptyStandardButton': '📘 Create from standard assignments',
     'gui.classroom.classList.logout': 'Logout',
     'gui.classroom.classList.importGc': 'Import from Google Classroom',
     'gui.classroom.classList.ungroupedHint':

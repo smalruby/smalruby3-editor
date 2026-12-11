@@ -5005,6 +5005,20 @@ $seat-tile-min: 36px;
     margin: 1.5rem 0;
 }
 
+/* 課題が無いときの空の文と、標準課題への道（#3430・同意したモックアップ: 文の下に副ボタン） */
+.board-empty-box {
+    margin: 1.5rem 0;
+}
+
+.board-empty-box > .board-empty {
+    margin: 0 0 0.375rem;
+}
+
+.board-empty-standard-text {
+    margin: 0 0 0.5rem;
+    color: hsla(225, 15%, 40%, 0.85);
+}
+
 .board-section {
     margin-bottom: 1rem;
 }
