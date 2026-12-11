@@ -1036,14 +1036,14 @@ export default {
     'gui.classroom.board.lessonMark': 'Lesson',
     'gui.classroom.board.standardCreated':
         '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. Set the lesson date and share the join code on each assignment.',
-    'gui.classroom.board.standardMark': '📘 Hour {number}',
+    'gui.classroom.board.standardMark': '📘 Session {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',
     'gui.classroom.standard.audienceTeacher': 'Teacher only',
     'gui.classroom.standard.createCount': 'Create {count}',
     'gui.classroom.standard.crumb': 'Standard assignments',
     'gui.classroom.standard.detailFailed': 'Could not load this standard assignment.',
-    'gui.classroom.standard.detailOf': '{series} · hour {number}',
+    'gui.classroom.standard.detailOf': '{series} · session {number}',
     'gui.classroom.standard.goal': 'Goal',
     'gui.classroom.standard.hint':
         'Standard assignments are lessons of one class hour each, made by Smalruby. You can change the assignments after creating them.',

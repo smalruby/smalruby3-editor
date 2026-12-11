@@ -1114,14 +1114,14 @@ export default {
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
         '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。授業日と参加コードは、それぞれの課題の画面で決めます。',
-    'gui.classroom.board.standardMark': '📘 {number} 時間め',
+    'gui.classroom.board.standardMark': '📘 第 {number} 時',
     'gui.classroom.board.standardTopicMark': '📘 標準課題から',
     'gui.classroom.standard.audienceStudent': '生徒にも見せる',
     'gui.classroom.standard.audienceTeacher': '先生だけ',
     'gui.classroom.standard.createCount': '{count} 件を作成',
     'gui.classroom.standard.crumb': '標準課題',
     'gui.classroom.standard.detailFailed': 'この標準課題を読み込めませんでした。',
-    'gui.classroom.standard.detailOf': '{series}・{number} 時間め',
+    'gui.classroom.standard.detailOf': '{series}・第 {number} 時',
     'gui.classroom.standard.goal': 'めあて',
     'gui.classroom.standard.hint':
         '標準課題は、スモウルビーが用意した授業 1 時間ぶんずつの課題です。作ったあと自由に直せます。',

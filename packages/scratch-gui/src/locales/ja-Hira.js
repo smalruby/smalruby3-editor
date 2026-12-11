@@ -1150,14 +1150,14 @@ export default {
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
         '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。じゅぎょうびと さんかコードは、それぞれの かだいの がめんで きめます。',
-    'gui.classroom.board.standardMark': '📘 {number} じかんめ',
+    'gui.classroom.board.standardMark': '📘 だい {number} じ',
     'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
     'gui.classroom.standard.audienceStudent': 'せいとにも みせる',
     'gui.classroom.standard.audienceTeacher': 'せんせいだけ',
     'gui.classroom.standard.createCount': '{count} こを つくる',
     'gui.classroom.standard.crumb': 'ひょうじゅんかだい',
     'gui.classroom.standard.detailFailed': 'この ひょうじゅんかだいを よみこめませんでした。',
-    'gui.classroom.standard.detailOf': '{series}・{number} じかんめ',
+    'gui.classroom.standard.detailOf': '{series}・だい {number} じ',
     'gui.classroom.standard.goal': 'めあて',
     'gui.classroom.standard.hint':
         'ひょうじゅんかだいは、スモウルビーが よういした じゅぎょう 1 じかんぶんずつの かだいです。つくったあと じゆうに なおせます。',

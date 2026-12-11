@@ -779,7 +779,7 @@ const useTeacherAssignment = ({
                 setSelectedClassroom((c) => (c && c.classroomId === classroomId ? { ...c, hasLesson } : c));
             }
 
-            // The board shows「📘 N 時間め」from the classroom's standardSource.
+            // The board shows「📘 第 N 時」from the classroom's standardSource.
             if (standardChanged) {
                 const { classroomId } = selectedClassroom;
                 const apply = (c) => (c && c.classroomId === classroomId ? { ...c, standardSource } : c);

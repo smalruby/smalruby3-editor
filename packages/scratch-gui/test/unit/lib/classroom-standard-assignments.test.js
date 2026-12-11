@@ -24,6 +24,7 @@ import {
     standardFileUrl,
     standardFilesFor,
     standardLessonSetting,
+    standardMarkNumbers,
     standardNumberOf,
     standardPageText,
     standardTeacherFiles,
@@ -265,6 +266,50 @@ describe('topics and marks', () => {
         expect(standardNumberOf({ id: 'jhs-tech-d2-chat-03-message', version: '0.1.1' }, null)).toBe(3);
         expect(standardNumberOf(null, INDEX)).toBeNull();
         expect(standardNumberOf({ id: 'weird', version: '1.0.0' }, null)).toBeNull();
+    });
+
+    describe('which rows carry the mark (#3424)', () => {
+        const std = (classroomId, id) => ({ classroomId, standardSource: { id, version: '0.1.1' } });
+
+        test('one assignment of a series: no mark', () => {
+            expect(standardMarkNumbers([std('a', 'es-pg-kyou-kara-programmer-01-first-step')])).toEqual({});
+        });
+
+        test('only the same number of a series: no mark', () => {
+            expect(
+                standardMarkNumbers([
+                    std('a', 'jhs-tech-d2-chat-01-intro'),
+                    std('b', 'jhs-tech-d2-chat-01-intro'),
+                    { classroomId: 'c' },
+                ]),
+            ).toEqual({});
+        });
+
+        test('two numbers or more of a series: the marks of that series', () => {
+            expect(
+                standardMarkNumbers([
+                    std('a', 'jhs-tech-d2-chat-01-intro'),
+                    std('b', 'jhs-tech-d2-chat-02-input-output'),
+                    std('c', 'jhs-tech-d2-chat-02-input-output'),
+                    { classroomId: 'd', standardSource: null },
+                ]),
+            ).toEqual({ a: 1, b: 2, c: 2 });
+        });
+
+        test('two series mixed: only the series with two numbers or more', () => {
+            expect(
+                standardMarkNumbers([
+                    std('a', 'es-pg-kyou-kara-programmer-01-first-step'),
+                    std('b', 'jhs-tech-d2-chat-01-intro'),
+                    std('c', 'jhs-tech-d2-chat-03-message'),
+                    std('d', 'weird'),
+                ]),
+            ).toEqual({ b: 1, c: 3 });
+        });
+
+        test('no assignments', () => {
+            expect(standardMarkNumbers(null)).toEqual({});
+        });
     });
 
     test('a topic section is from the standard assignments when all of its assignments are', () => {
