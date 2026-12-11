@@ -2099,8 +2099,9 @@ $seat-tile-min: 36px;
 .detail-layout {
     display: flex;
     flex-direction: column;
-    /* Fill the modal body so only the lists (seats, pages) scroll inside
-       their own frames — the page itself does not (R6・#1303). */
+    /* Fill the modal body so only the seats scroll inside their own frame, and on
+       the description tab only the area under the ✕ row (#3434) — the page itself
+       does not (R6・#1303). */
     flex: 1 1 auto;
     min-height: 0;
     box-sizing: border-box;
@@ -2145,6 +2146,34 @@ $seat-tile-min: 36px;
     padding-left: 1rem;
 }
 
+/* ［説明］（#3434）: ページの欄・右の列・プレビューの本文がそれぞれスクロールすると、
+   1300×600 で枠が入れ子になり、先生はどこを回せば下が見えるのか迷う。そこで
+   「✕ ＋ 課題名」の行（［課題を保存］がある）より下をスクロールする枠 1 本にし、
+   中の列は中身の高さのまま並べる。［課題を保存］は枠の外なので、いつも見える（R6）。 */
+.detail-two-pane-layout.detail-single-scroll {
+    overflow-y: auto;
+    align-items: flex-start;
+}
+
+/* 列は中身の高さ。短いときは枠の高さまで伸ばす（レッスン欄・詳しい設定を重ねて出す余白と、右の列の線）。 */
+.detail-single-scroll > .detail-left-pane,
+.detail-single-scroll > .detail-right-pane {
+    min-height: 100%;
+    box-sizing: border-box;
+    overflow-y: visible;
+}
+
+.detail-single-scroll .assignment-editor-pages,
+.detail-single-scroll .assignment-preview-body {
+    overflow-y: visible;
+}
+
+/* プレビューは上に留めず、高さも限らない（留めると、長いページの下が枠の終わりまで見えない）。 */
+.detail-single-scroll .assignment-preview {
+    position: static;
+    max-height: none;
+}
+
 /* Below the 960px modal (iPad portrait) the 380px pane on the right would
    leave the seats about 280px: the tiles shrink to about 24px and their
    content overlaps (#1941). Put the detail under the seats instead; the two
@@ -2169,6 +2198,17 @@ $seat-tile-min: 36px;
         border-top: 1px solid #e0e0e0;
         padding-left: 0;
         padding-top: 1rem;
+    }
+
+    /* ［説明］は縦に並べた 2 つの列を、中身の高さのまま 1 本の枠でスクロールする（#3434）。 */
+    .detail-two-pane-layout.detail-single-scroll {
+        align-items: stretch;
+    }
+
+    .detail-single-scroll > .detail-left-pane,
+    .detail-single-scroll > .detail-right-pane {
+        flex: 0 0 auto;
+        min-height: 0;
     }
 }
 
@@ -2517,7 +2557,8 @@ $seat-tile-min: 36px;
     min-height: 0;
 }
 
-/* ページは先生が数を決める一覧なので、この枠の中だけスクロールする（R6 の例外）。 */
+/* ページは先生が数を決める一覧なので、収まらないことがある。［説明］では枠を 1 本にまとめるので
+   （.detail-single-scroll・#3434）、ここは中でスクロールしない。 */
 .assignment-editor-pages {
     flex: 1 1 auto;
     min-width: 0;

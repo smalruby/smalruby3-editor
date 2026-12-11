@@ -730,7 +730,14 @@ const TeacherClassDetail = ({
                     </button>
                 ) : null}
             </TeacherCloseRow>
-            <div className={styles.detailTwoPaneLayout}>
+            {/* ［説明］: the area under the ✕ row is the one frame that scrolls (#3434). */}
+            <div
+                className={classNames(
+                    styles.detailTwoPaneLayout,
+                    activeTab === 'description' && assignmentEditor && styles.detailSingleScroll,
+                )}
+                data-testid="classroom-detail-two-pane"
+            >
                 {/* Left pane */}
                 <div className={styles.detailLeftPane}>
                     {/* 保存期限（#1303 D1・R4）: ふだんは灰色の小さな 1 行。
