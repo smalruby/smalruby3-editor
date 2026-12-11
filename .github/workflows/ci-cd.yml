@@ -487,6 +487,10 @@ jobs:
           BUCKET: ${{ vars.SITE_BUCKET_NAME }}
         run: |
           set -euo pipefail
+          # The build has many small files (static/, chunks/), so the upload waits on requests
+          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
+          # which keeps LastModified fresh for prune-old-assets.mjs.
+          aws configure set default.s3.max_concurrent_requests 50
           # prune <src dir> <key prefix> <prune-old-assets options...>
           # Remove what the new build no longer has, but keep the files of older builds whose
           # names change with each build (hash / Monaco version) for 14 days, since tabs opened
@@ -738,14 +742,15 @@ jobs:
           role-to-assume: ${{ vars.PREVIEW_DEPLOY_ROLE_ARN }}
           aws-region: ap-northeast-1
       # Same as production (#2198, #2199): build/gui.js.br / .gz for the CloudFront Function
-      # (#2200). After postbuild.mjs, which edits gui.js.
+      # (#2200). After postbuild.mjs, which edits gui.js. brotli quality 9 instead of 11: about 3 s
+      # instead of 30 s, and about 10 % larger, which is fine for a preview.
       - name: Pre-compress the gui JS (brotli / gzip)
         if: steps.check.outputs.enabled == 'true'
         run: |
           set -euo pipefail
           node --test scripts/precompress-assets.test.mjs scripts/cache-policy.test.mjs \
             scripts/prune-old-assets.test.mjs
-          node scripts/precompress-assets.mjs packages/scratch-gui/build
+          node scripts/precompress-assets.mjs --brotli-quality 9 packages/scratch-gui/build
       - name: Upload to s3://<bucket>/<slug>/
         if: steps.check.outputs.enabled == 'true'
         env:
@@ -753,6 +758,10 @@ jobs:
           SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -euo pipefail
+          # The build has many small files (static/, chunks/), so the upload waits on requests
+          # more than on bandwidth: send more at once than the default 10. Every file is still uploaded,
+          # which keeps LastModified fresh for prune-old-assets.mjs.
+          aws configure set default.s3.max_concurrent_requests 50
           build=packages/scratch-gui/build
           dest="s3://${BUCKET}/${SLUG}/"
           # Split the build by cache lifetime with the same rules as production
