@@ -1321,9 +1321,20 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
             classrooms: [std('s1', 1), std('s2', 2), classroom()],
             group: { groupId: 'g1', name: '技術', year: 2026, topics: ['チャットを作ろう'] },
         });
-        expect(byTestId('classroom-board-standard-mark-s2')).toHaveTextContent('Hour 2');
+        expect(byTestId('classroom-board-standard-mark-s2')).toHaveTextContent('Session 2');
         expect(byTestId('classroom-board-standard-mark-c1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-section-standard-チャットを作ろう')).toBeInTheDocument();
         expect(byTestId('classroom-board-section-standard-none')).not.toBeInTheDocument();
+    });
+
+    test('only one session of a series: no mark on the row (#3424)', () => {
+        const std = (id) =>
+            classroom({
+                classroomId: id,
+                standardSource: { id: 'jhs-tech-d2-chat-01-intro', version: '0.1.1' },
+            });
+        renderBoard({ classrooms: [std('s1'), std('s2')] });
+        expect(byTestId('classroom-board-standard-mark-s1')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-standard-mark-s2')).not.toBeInTheDocument();
     });
 });

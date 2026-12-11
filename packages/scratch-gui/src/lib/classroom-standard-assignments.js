@@ -117,7 +117,7 @@ export const standardLessonSetting = (lessons, { submitProject } = {}, courses =
     for (const lesson of course.lessons) {
         const ids = lesson.challenges.map((c) => c.id);
         const narrowed = ids.filter((id) => picked.has(id));
-        // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 3 時間めはメッシュの前まで）。
+        // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 第 3 時はメッシュの前まで）。
         if (narrowed.length > 0) challengeIds.push(...narrowed);
         else if (lessonIds.has(lesson.id)) challengeIds.push(...ids);
     }
@@ -210,20 +210,35 @@ export const standardAssignmentContent = (assignment, { baseUrl, messages, cours
 export const standardTopicName = (series) => String(series.title || series.id).slice(0, MAX_TOPIC_NAME_LENGTH);
 
 /**
- * 課題の行の「📘 N 時間め」の N。index.json があればその `number`、無ければ ID の番号の部分
- * （`<シリーズ>-<番号>-<内容>`）から。
- * @param {?object} standardSource - 課題の `standardSource`
- * @param {?object} index - index.json
- * @returns {?number} 番号
+ * 標準課題の ID（`<シリーズ>-<番号 2 桁>-<内容>`）: 1 がシリーズ、2 が番号。内容に `-NN-` が
+ * あっても、いちばん左の番号を読む。
  */
-export const standardNumberOf = (standardSource, index) => {
-    if (!standardSource || typeof standardSource.id !== 'string') return null;
-    for (const series of filterSeriesBySchool(index, 'all')) {
-        const item = (series.assignments || []).find((a) => a.id === standardSource.id);
-        if (item && Number.isInteger(item.number)) return item.number;
+const STANDARD_ID_PATTERN = /^(.+?)-(\d{2})-[a-z][a-z0-9-]*$/;
+
+/**
+ * 課題の行に「📘 第 N 時」の札を付けるもの（#3424）。同じクラスの中で、同じ単元（ID の
+ * `<シリーズ>-<番号>-<内容>` のシリーズ）から作った課題の番号が 2 種類以上あるときだけ、その単元の
+ * 課題に付ける。1 時間だけの単元や、同じ時間の課題だけなら、続く時間が無いので付けない。
+ * 数えるのは一覧に見えている課題（アーカイブしたものは渡さない）。
+ * @param {?Array<object>} classrooms - 課題（`classroomId` と `standardSource`）
+ * @returns {{[classroomId: string]: number}} 札を付ける課題の classroomId → 番号
+ */
+export const standardMarkNumbers = (classrooms) => {
+    const bySeries = new Map();
+    for (const classroom of classrooms || []) {
+        const source = classroom && classroom.standardSource;
+        const match = source && typeof source.id === 'string' && STANDARD_ID_PATTERN.exec(source.id);
+        if (!match) continue;
+        const rows = bySeries.get(match[1]) || [];
+        rows.push({ classroomId: classroom.classroomId, number: Number(match[2]) });
+        bySeries.set(match[1], rows);
     }
-    const match = /-(\d{2})-[a-z][a-z0-9-]*$/.exec(standardSource.id);
-    return match ? Number(match[1]) : null;
+    const marks = {};
+    for (const rows of bySeries.values()) {
+        if (new Set(rows.map((row) => row.number)).size < 2) continue;
+        for (const row of rows) marks[row.classroomId] = row.number;
+    }
+    return marks;
 };
 
 /**

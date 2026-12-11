@@ -175,8 +175,8 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
         <section className={styles.standardDetail} data-testid="classroom-standard-detail">
             <span className={styles.standardMuted}>
                 <FormattedMessage
-                    defaultMessage="{series} · hour {number}"
-                    description="Which series (unit) and which hour the chosen standard assignment is"
+                    defaultMessage="{series} · session {number}"
+                    description="Which series (unit) and which session the chosen standard assignment is (#3424)"
                     id="gui.classroom.standard.detailOf"
                     values={{ series: series.title, number: item.number }}
                 />

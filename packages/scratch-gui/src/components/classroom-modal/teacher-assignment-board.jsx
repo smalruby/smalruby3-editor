@@ -19,7 +19,7 @@ import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
-import { isStandardTopicSection, standardNumberOf } from '../../lib/classroom-standard-assignments.js';
+import { isStandardTopicSection, standardMarkNumbers } from '../../lib/classroom-standard-assignments.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
@@ -383,6 +383,7 @@ const AssignmentRow = ({
     onUpdateAssignmentMeta,
     onDownloadAssignment,
     onShare,
+    standardNumber,
 }) => {
     const intl = useIntl();
     const handleOpen = useCallback(
@@ -421,7 +422,6 @@ const AssignmentRow = ({
     );
 
     const id = classroom.classroomId;
-    const standardNumber = standardNumberOf(classroom.standardSource, null);
     // The lesson date in the user's time zone: a lesson stored as local midnight would be the
     // day before in UTC, so the first 10 characters of the ISO time are not used (#1960).
     const dateValue = lessonDateKey(classroom) || '';
@@ -455,15 +455,16 @@ const AssignmentRow = ({
                             />
                         </span>
                     ) : null}
-                    {/* 標準課題から作った課題の印 (#3036): 何時間めか（R5: 文字のラベル）。 */}
+                    {/* 標準課題から作った課題の印 (#3036): 単元の第何時か（R5: 文字のラベル）。
+                        単元の時間が 2 種類以上あるときだけ（#3424・standardMarkNumbers）。 */}
                     {standardNumber ? (
                         <span
                             className={styles.boardRowStandardMark}
                             data-testid={`classroom-board-standard-mark-${id}`}
                         >
                             <FormattedMessage
-                                defaultMessage="📘 Hour {number}"
-                                description="Per-row label on an assignment created from a standard assignment: which hour of the unit (#3036)"
+                                defaultMessage="📘 Session {number}"
+                                description="Per-row label on an assignment created from a standard assignment: which session of the unit (#3036, #3424)"
                                 id="gui.classroom.board.standardMark"
                                 values={{ number: standardNumber }}
                             />
@@ -735,6 +736,7 @@ AssignmentRow.propTypes = {
     onShare: PropTypes.func,
     onToggle: PropTypes.func.isRequired,
     onUpdateAssignmentMeta: PropTypes.func.isRequired,
+    standardNumber: PropTypes.number,
     summary: PropTypes.shape({
         data: PropTypes.shape({
             capacity: PropTypes.number,
@@ -1129,6 +1131,7 @@ const TeacherAssignmentBoard = ({
     const [showSettings, setShowSettings] = useKeptState(keptScreen, 'showSettings', false);
     const topics = Array.isArray(group.topics) ? group.topics : [];
     const sections = buildAssignmentSections(classrooms, topics);
+    const standardMarks = standardMarkNumbers(classrooms);
     // Archived assignments of this class (issue #1051), newest first. Shown
     // in a collapsed section so an accidental archive is always recoverable.
     const archivedRows = (archivedClassrooms || [])
@@ -2053,6 +2056,7 @@ const TeacherAssignmentBoard = ({
                                         onShare={shared ? shared.handleOpenShareFor : null}
                                         onToggle={handleToggleRow}
                                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
+                                        standardNumber={standardMarks[classroom.classroomId]}
                                     />
                                 ))}
                             </ul>
