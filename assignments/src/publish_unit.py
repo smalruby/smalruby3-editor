@@ -17,8 +17,8 @@
 - v<版>/ が既にあれば上書きしない。--replace-unreleased のときだけ、まだ develop に無い版を置き直す。
 - 最新（<単元>/ の v<版>/ 以外）は、置いた版と同じ中身に置きかえる。
 - 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
-  時間ごとに、中身が最後に変わった単元の版（contentVersion）を書く。前の版と中身（assignment.json の版を除いたものと
-  資料のファイル）が同じ時間は、前の contentVersion を引きつぐ（クラス管理が「新しい版」の知らせを出すかに使う）。
+  時間ごとに、中身が最後に変わった単元の版（contentVersion）を書く。版のフォルダを古いほうへたどり、中身（assignment.json の
+  版を除いたものと資料のファイル）が同じあいだの最も古い版にする（クラス管理が「新しい版」の知らせを出すかに使う）。
 - 生徒向けの単元の入口（<単元>/index.html。最新だけに置く）を、目録から作り直す（unit-page.mjs）。
 - 最後に、先生向けのページ（入口・学校の種類・<単元>/teacher/）を目録から作り直す（pages/build.mjs）。
 """
@@ -139,22 +139,31 @@ def time_digest(time_dir):
     return digest.hexdigest()
 
 
-def content_versions(unit_dir, unit, version, previous):
-    """時間の名前 → 中身が最後に変わった単元の版。previous は目録の前の項目（無ければ None）。"""
+def version_key(version):
+    return tuple(int(x) for x in version.split('.'))
+
+
+def content_versions(unit_dir, unit, version):
+    """時間の名前 → 中身が最後に変わった単元の版。
+
+    置いてある版のフォルダ（v<版>/）を、この版から古いほうへたどり、中身が同じあいだの最も古い版にする。
+    目録の前の項目ではなく版のフォルダで比べるので、同じ版を置き直しても（--replace-unreleased・再実行）変わらない。
+    """
+    older = sorted(
+        (n[1:] for n in (os.listdir(unit_dir) if os.path.isdir(unit_dir) else [])
+         if n.startswith('v') and VERSION_RE.match(n[1:]) and version_key(n[1:]) < version_key(version)),
+        key=version_key, reverse=True,
+    )
     result = {}
-    old_times = {t['name']: t for t in (previous or {}).get('times', [])}
-    old_version = (previous or {}).get('version')
     for t in unit['times']:
         name = t['name']
-        old = old_times.get(name)
-        same = (
-            old is not None
-            and old_version
-            and old_version != version
-            and time_digest(os.path.join(unit_dir, f'v{old_version}', name))
-            == time_digest(os.path.join(unit_dir, f'v{version}', name))
-        )
-        result[name] = old.get('contentVersion', old_version) if same else version
+        current = time_digest(os.path.join(unit_dir, f'v{version}', name))
+        content = version
+        for old in older:
+            if current is None or time_digest(os.path.join(unit_dir, f'v{old}', name)) != current:
+                break
+            content = old
+        result[name] = content
     return result
 
 
@@ -190,8 +199,7 @@ def index_entry(unit, version, content=None):
 def update_index(dest_root, unit, version):
     path = os.path.join(dest_root, 'index.json')
     index = read_json(path, {})
-    previous = next((u for u in index.get('units', []) if u['name'] == unit['name']), None)
-    content = content_versions(os.path.join(dest_root, unit['name']), unit, version, previous)
+    content = content_versions(os.path.join(dest_root, unit['name']), unit, version)
     units = [u for u in index.get('units', []) if u['name'] != unit['name']]
     units.append(index_entry(unit, version, content))
     units.sort(key=lambda u: (SCHOOL_TYPES.index(u['schoolType']), u['order']))

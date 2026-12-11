@@ -142,6 +142,24 @@ describe('useTeacherAssignment — the standard assignment it comes from (#3037)
         expect(hook.result.current.standard.newerVersion).toBeNull();
     });
 
+    test('the kept version cannot be read: the notice still shows the new version', async () => {
+        global.fetch = jest.fn((url) =>
+            url.endsWith(`/chat/v${OLD}/intro/assignment.json`)
+                ? Promise.resolve({ ok: false, status: 404 })
+                : okFetch(url),
+        );
+        mockGetAssignment.mockResolvedValue({
+            assignment: { pages: [{ text: 'p' }] },
+            standardSource: { id: ID, version: OLD },
+        });
+        const { hook } = setup();
+        await settle();
+        await settle();
+        expect(hook.result.current.standard.status).toBe('failed');
+        expect(hook.result.current.standard.assignment).toBeNull();
+        expect(hook.result.current.standard.newerVersion).toBe(NEW);
+    });
+
     test('an id that is not in the catalog (made with the former catalog) cannot be read', async () => {
         mockGetAssignment.mockResolvedValue({
             assignment: { pages: [{ text: 'p' }] },

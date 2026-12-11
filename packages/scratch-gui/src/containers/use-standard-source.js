@@ -88,7 +88,8 @@ const useStandardSource = (standardSource, { baseUrl, fetchFn } = {}) => {
                     key,
                     status: assignment ? 'ready' : 'failed',
                     assignment,
-                    newerVersion: assignment ? newerStandardVersion(source, index) : null,
+                    // 残した版が読めなくても、目録で引ければ新しい版は知らせる（［違いを見る］だけ出さない）。
+                    newerVersion: ref ? newerStandardVersion(source, index) : null,
                     ref,
                 });
             });
