@@ -400,6 +400,34 @@
             "subject": "理科",
             "curriculum": [],
             "order": 6
+        },
+        {
+            "title": "アルゴリズムとプログラミング（日本語の表記とRuby）",
+            "schoolType": "hs",
+            "grade": 1,
+            "subject": "情報I",
+            "curriculum": [
+                {
+                    "edition": "2018",
+                    "item": "情報I (3)",
+                    "title": "コンピュータとプログラミング"
+                }
+            ],
+            "order": 1
+        },
+        {
+            "title": "ネットワークとデータ（メッシュ）",
+            "schoolType": "hs",
+            "grade": 1,
+            "subject": "情報I",
+            "curriculum": [
+                {
+                    "edition": "2018",
+                    "item": "情報I (4)",
+                    "title": "情報通信ネットワークとデータの活用"
+                }
+            ],
+            "order": 2
         }
     ],
     "moved": []

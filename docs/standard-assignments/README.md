@@ -24,10 +24,12 @@
 ## URL の骨組み
 
 ```
-/assignments/                          先生向けの入口（いまは一覧のページ）
+/assignments/                          先生向けの入口（紹介のページ）
+/assignments/es/ jhs/ hs/              学校の種類のページ（先生向け）
 /assignments/index.json                目録（機械向け）
 /assignments/<単元>/                   最新の単元（index.html は生徒向けの単元の入口）
   unit.json
+  teacher/index.html                   単元のページ（先生向け。版のフォルダには入れない）
   teacher/rubric.pdf                   単元の先生用
   <時間>/
     assignment.json
@@ -56,7 +58,7 @@
 ### 生徒用と先生用
 
 - 生徒の画面と生徒向けの入口には、`student/` だけを出す。
-- 先生用（`teacher/`。記入例・台本・評価規準とルーブリック）は、生徒の画面には出しませんが、公開の資料です（CC0）。一覧のページの札にもそう書く。
+- 先生用（`teacher/`。記入例・台本・評価規準とルーブリック）は、生徒の画面には出しませんが、公開の資料です（CC0）。先生向けのページの知らせにも「先生用の資料も公開の資料です。生徒の入口には出しません。」と書く。
 
 ## 決まりごと
 
@@ -73,6 +75,40 @@
 
 同じ PDF が最新と版の 2 か所にあるが、Git は同じ中身を 1 つとして持つので、リポジトリの大きさは増えない。
 
+## 先生向けの入口（紹介のページ）
+
+先生向けのページは、講習会で映せる紹介のページ（LP）も兼ねる。学校の種類から入り、スモウルビーで何を学べ、学習指導要領のどこに当たり、
+ほかの教材と比べてどこが重なるかを見せる。同意したモックアップは EPIC #3441 の構成の相談のページの「先生」の 5 画面（比べ方は表）。
+
+| ページ                         | 中身                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/assignments/`                | 題「標準課題」と説明、学校の種類の大きなカード 3 つ（単元の数・準備中の数）、「スモウルビーでできること」の 1 行                                                                                                               |
+| `/assignments/<学校の種類>/`   | 説明と学習指導要領（告示の年と教科）、単元のカード（学年・教科・時間数・説明・学習指導要領の項目。下に［単元のページ］［生徒に配るURL］）、準備中の単元の 1 行（リンクなし）、ほかの教材との比べの表                           |
+| `/assignments/<単元>/teacher/` | 単元の名前・学年・教科・学習指導要領・時間数・版、主ボタン「＋ クラス管理でこの単元を課題にする」（エディタを開く）、下線のタブ［時間ごとの資料］［評価規準］［生徒に配る］（生徒の入口の URL と QR コード）、版を固定した URL |
+
+画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)。
+
+- **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
+  見出しと並び（学校の種類・学年・学習指導要領・単元・準備中）は `index.json`・`unit.json`・`assignment.json` から作るので、目録を足せば一覧も増える。
+  単元の公開スクリプト（`publish_unit.py`）は、最後にこれを流す。テストは `--check` で、ページが目録とずれていないかを確かめる。
+- **学校の種類の説明**は `assignments/src/pages/site.json`（名前・帯の色・説明・学習指導要領の告示と教科・「スモウルビーでできること」）。
+- **ほかの教材との比べ**は `assignments/src/pages/others.json`。表を直すときは、このファイルだけを直す。
+    - 列（`columns`）と、教材ごとの行（`rows`）。行は `name`・`targets`（対象の学校の種類）・`cells`（列の `key` → 中身）・`sources`（公式サイト）。
+    - `cells` に `key` があれば●を付ける（中身が空でなければ●の下に小さく書く）。無い欄は空にする。
+    - 書き方の決まり: 名前は文字だけ（ロゴ・画面の写しを使わない）。●は「その教材が扱っている（出典がある）」印で、空の欄は「調べた範囲では見つからなかった」もの（扱わないとは書かない。表の下にそう書く）。各教材の公式サイトの言い方に合わせ、良し悪しは書かない。教科書の出版社の名前は書かない（`.claude/rules/education-content.md`）。表の下に調べた時点（`checkedAt`）と公式サイトへのリンクを置く。
+    - 学校の種類のページには、`targets` にその学校の種類がある行だけを出す。
+    - 中身はリリース確認で人間がもう一度確かめる。
+- **見た目**: 先生の画面は、クラス管理のデザインシステムで作る（`docs/classroom/ui-ux.md` と `docs/design-system/components/buttons.md` の「クラス管理のボタン」）。新しい形は作らない。
+    - ヘッダーは紫（#855CD6）・高さ 50px。左に「← スモウルビーに戻る」・縦の区切り線・パンくず（今のページを太字）。
+    - 文字は本文 14px・ラベル 12px・見出し 17 / 22px。ボタンは高さ 36px・角丸 4px・太字 14px。主ボタン（青 #3373CC・枠 #2F6ABC）は 1 画面に 1 つ。副ボタンは白・枠・青の文字。新しいタブで開くリンクには外部リンクのアイコン（`external-link-icon` と同じ形。「↗」は使わない）。
+    - カードはクラスのカードの形（枠 1px・角丸 0.5rem・上に高さ 4rem の色の帯・下に文字のボタン）。学校の種類の色は 小学校 = pen #0A8562、中学校 = motion #3373CC、高校 = looks #774DCB。単元のカードは学校の種類の色の帯。
+    - タブは下線のタブ（選んだタブは #3373CC と 3px の線）。URL の `#times`・`#rubric`・`#share` で開くタブを選べる（スクリプトが無いときは全部を出す）。
+    - 知らせは確認の知らせの色（地 #FEF3E5・文字 #7A4D1F）。赤は使わない。
+    - プロジェクター（1280×720）と授業 PC（1300×600）で読め、スマホの幅（390px）で横にはみ出さないこと。
+- **QR コード**は、ページを作るときに `assignments/src/pages/qrcode.mjs`（依存なし。バイトモード・誤り訂正 M・版 1〜10）でインラインの SVG にする。外のサービスは使わない。
+- **リンクは相対パス**で書く（ブランチのプレビュー `preview.smalruby.app/<slug>/assignments/` でもたどれるように）。生徒に配る URL と QR コードは本番の URL（`site.json` の `baseUrl`）。
+- 主ボタン「＋ クラス管理でこの単元を課題にする」は、いまはエディタを開くだけ（設定の「クラス管理」から課題を作る）。単元を選んだ状態で開く道は、クラス管理の側（EPIC #2086）で足す。
+
 ## 目録の形（schemaVersion 2）
 
 クラス管理（EPIC #2086 の側）と先生・生徒の入口のページは、この形を読む。形を変えたら `schemaVersion` を上げる。
@@ -84,7 +120,7 @@
 | `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                         |
 | `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                   |
 | `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`）。値は `unit.json`・`assignment.json` と同じ |
-| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。先生向けの入口が学校の種類ごとに出す                                                                                                                               |
+| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校は資料ができるまで全部ここに書く                                                                                              |
 | `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                             |
 
 URL の引き方: 時間の id から、`units[].times[]` を探して単元の `name`・`version` と時間の `name` を得る。資料の URL は
@@ -172,8 +208,8 @@ node assignments/src/unit-page.mjs assignments
 
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
-3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足し、`index.html` にもリンクを足す。単元の `<section>` には、単元の名前を `id` に付ける。生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作る。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・一覧のページから全部の資料にリンクしているか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
+3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
 
 ## 主要ファイル
 
@@ -183,6 +219,10 @@ node assignments/src/unit-page.mjs assignments
 | `assignments/index.json`                                      | 目録                                      |
 | `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない） |
 | `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方      |
+| `assignments/src/pages/build.mjs`                             | 先生向けのページを目録から作る            |
+| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること              |
+| `assignments/src/pages/others.json`                           | ほかの教材との比べの表                    |
+| `assignments/src/pages/qrcode.mjs`                            | 生徒に配る URL の QR コード（SVG）        |
 | `assignments/src/unit-page.mjs`                               | 生徒向けの単元の入口を目録から作る        |
 | `assignments/<単元>/index.html`                               | 生徒向けの単元の入口（作ったもの）        |
 | `packages/scratch-gui/webpack.config.js`                      | `assignments/` のコピー                   |

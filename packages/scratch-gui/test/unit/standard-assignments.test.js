@@ -2,6 +2,7 @@
 // assignments/ は smalruby.app/assignments/ に公開され、クラス管理が目録（index.json）を読むので、
 // 形が崩れたり、最新（<単元>/）と固定の版（<単元>/v<版>/）の中身がずれたり、URL の決まりが破れたりしないようにする。
 // 決まりの正は docs/standard-assignments/README.md。
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { renderUnitPage } from '../../../../assignments/src/unit-page.mjs';
@@ -19,6 +20,10 @@ const SCHOOL_TYPES = ['es', 'jhs', 'hs'];
 const RESERVED = ['student', 'teacher', 'index', 'src', ...SCHOOL_TYPES];
 const VERSION_DIR_RE = /^v\d/;
 const KINDS = ['worksheet', 'rubric', 'map', 'script', 'lesson-plan'];
+// 先生向けのページ（assignments/src/pages/build.mjs が目録から作る）。版のフォルダには入れない
+const TEACHER_PAGE = 'teacher/index.html';
+const readPage = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 
 const index = readJson('index.json');
 const units = index.units.map((u) => readJson(u.name, 'unit.json'));
@@ -157,6 +162,8 @@ describe('standard assignments (assignments/)', () => {
                 // 生徒向けの単元の入口（最新だけに置く。版のフォルダには置かない）
                 'index.html',
                 ...new Set(u.files.map((f) => f.file.split('/')[0])),
+                // 先生向けの単元のページ（teacher/index.html）
+                'teacher',
                 ...u.times,
                 ...versionDirs(u.name).map((v) => `v${v}`),
             ];
@@ -168,10 +175,10 @@ describe('standard assignments (assignments/)', () => {
                 }),
             );
         });
-        // assignments/ の直下は、目録・ページ・原本・単元だけ
+        // assignments/ の直下は、目録・ページ・原本・学校の種類のページ・単元だけ
         const top = fs
             .readdirSync(ROOT)
-            .filter((e) => !['index.html', 'index.json', 'LICENSE', 'README.md', 'src'].includes(e));
+            .filter((e) => !['index.html', 'index.json', 'LICENSE', 'README.md', 'src', ...SCHOOL_TYPES].includes(e));
         expect(top.sort()).toEqual(units.map((u) => u.name).sort());
     });
 
@@ -184,9 +191,14 @@ describe('standard assignments (assignments/)', () => {
             expect(u.version).toBe(newest);
             const latestDir = path.join(ROOT, u.name);
             const fixedDir = path.join(latestDir, `v${newest}`);
+            // 先生向けのページは目録から作るもので、版の中身ではない。
             // 単元の入口（index.html）は最新だけに置くページなので、版と比べない
-            const latestFiles = listFiles(latestDir, (name) => VERSION_DIR_RE.test(name) || name === 'index.html');
+            const latestFiles = listFiles(
+                latestDir,
+                (name) => VERSION_DIR_RE.test(name) || name === 'index.html',
+            ).filter((f) => f !== TEACHER_PAGE);
             expect(latestFiles).toEqual(listFiles(fixedDir));
+            expect(exists(u.name, `v${newest}`, TEACHER_PAGE)).toBe(false);
             latestFiles.forEach((f) => {
                 const same = fs.readFileSync(path.join(latestDir, f)).equals(fs.readFileSync(path.join(fixedDir, f)));
                 expect({ unit: u.name, file: f, same }).toEqual({ unit: u.name, file: f, same: true });
@@ -340,17 +352,89 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
-    test('the catalog page links every file with the new URLs', () => {
-        const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-        units.forEach((u) => {
-            expect(html).toContain(`id="${u.name}"`);
-            u.files.forEach((f) => expect(html).toContain(`href="${u.name}/${f.file}"`));
+    describe('pages for teachers (assignments/src/pages/build.mjs)', () => {
+        const SCHOOL_NAMES = { es: '小学校', jhs: '中学校', hs: '高校' };
+
+        test('the pages on disk are built from the catalog', () => {
+            // 目録を直したら node assignments/src/pages/build.mjs で作り直す
+            expect(() =>
+                execFileSync('node', [path.join(ROOT, 'src/pages/build.mjs'), '--check'], { stdio: 'pipe' }),
+            ).not.toThrow();
         });
-        times.forEach((t) => {
-            t.files.forEach((f) => expect(html).toContain(`href="${t.unit}/${t.name}/${f.file}"`));
+
+        test('the entrance links each school type and tells what Smalruby can do', () => {
+            const html = readPage('index.html');
+            SCHOOL_TYPES.forEach((type) => {
+                expect(hrefs(html)).toContain(`${type}/`);
+                expect(html).toContain(`data-school="${type}"`);
+            });
+            expect(html).toContain('スモウルビーでできること');
+            // 入口は紹介のページ。資料の PDF へは学校の種類と単元のページから進む
+            expect(hrefs(html).filter((h) => h.endsWith('.pdf'))).toEqual([]);
         });
-        // 先生用の資料は、生徒の画面には出さないが公開の資料であることを書く
-        expect(html).toContain('生徒の画面には出しませんが、公開の資料です');
+
+        test('each school type page lists its units, its upcoming units and the other materials', () => {
+            SCHOOL_TYPES.forEach((type) => {
+                const html = readPage(type, 'index.html');
+                expect(html).toContain(`<h1>${SCHOOL_NAMES[type]}</h1>`);
+                const own = index.units.filter((u) => u.schoolType === type);
+                own.forEach((u) => {
+                    expect(html).toContain(`data-unit="${u.name}"`);
+                    expect(hrefs(html)).toContain(`../${u.name}/teacher/`);
+                    expect(hrefs(html)).toContain(`../${u.name}/teacher/#share`);
+                    u.curriculum.forEach((c) => expect(html).toContain(c.item));
+                });
+                // ほかの学校の種類の単元は出さない
+                index.units
+                    .filter((u) => u.schoolType !== type)
+                    .forEach((u) => expect(html).not.toContain(`data-unit="${u.name}"`));
+                index.upcoming.filter((u) => u.schoolType === type).forEach((u) => expect(html).toContain(u.title));
+                expect(html).toContain('ほかの教材との比べ');
+                expect(html).toContain('調べた時点');
+            });
+        });
+
+        test('the high school page shows the two upcoming units of 情報I', () => {
+            const hs = index.upcoming.filter((u) => u.schoolType === 'hs');
+            expect(hs.map((u) => u.curriculum.map((c) => c.item))).toEqual([['情報I (3)'], ['情報I (4)']]);
+            expect(index.units.filter((u) => u.schoolType === 'hs')).toEqual([]);
+        });
+
+        test('the comparison shows only the materials for the school type', () => {
+            // 小学校だけの教材（ビスケット）は中学校・高校に出さない。高校だけの教材（なでしこ）は小学校に出さない
+            expect(readPage('es', 'index.html')).toContain('ビスケット');
+            expect(readPage('jhs', 'index.html')).not.toContain('ビスケット');
+            expect(readPage('hs', 'index.html')).toContain('なでしこ');
+            expect(readPage('es', 'index.html')).not.toContain('なでしこ');
+            // 教材の名前は文字だけ（ロゴ・画面の写しを使わない）
+            SCHOOL_TYPES.forEach((type) => expect(readPage(type, 'index.html')).not.toMatch(/<img/));
+        });
+
+        test('each unit page links every file of the unit and the student entrance', () => {
+            units.forEach((u) => {
+                const html = readPage(u.name, TEACHER_PAGE);
+                const links = hrefs(html);
+                u.files.forEach((f) => expect(links).toContain(`../${f.file}`));
+                times
+                    .filter((t) => t.unit === u.name)
+                    .forEach((t) =>
+                        t.files.forEach((f) => {
+                            expect(links).toContain(`../${t.name}/${f.file}`);
+                            expect(fs.existsSync(path.join(ROOT, u.name, t.name, f.file))).toBe(true);
+                        }),
+                    );
+                // 生徒の入口（/assignments/<単元>/）と、その URL の QR コード
+                expect(html).toMatch(/<a href="\.\.\/" data-student-entrance>/);
+                expect(html).toContain(`https://smalruby.app/assignments/${u.name}/`);
+                expect(html).toContain(`aria-label="https://smalruby.app/assignments/${u.name}/ のQRコード"`);
+                // 版を固定した URL と、先生用の資料が公開の資料であること
+                expect(html).toContain(`/assignments/${u.name}/v${u.version}/`);
+                expect(html).toContain('先生用の資料も公開の資料です。生徒の入口には出しません。');
+                ['時間ごとの資料', '評価規準', '生徒に配る'].forEach((tab) => expect(html).toContain(`>${tab}</a>`));
+                // 主ボタンは 1 画面に 1 つ
+                expect(html.match(/class="btn primary"/g)).toHaveLength(1);
+            });
+        });
     });
 
     test('the worksheets of the lesson courses link to the unit URL', () => {
