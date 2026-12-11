@@ -540,6 +540,7 @@ test/*
 !test/helpers/
 !test/integration/
 !test/unit/
+!test/jest-sequencer.js
 
 # Level 2: test/__mocks__/*
 test/__mocks__/*
@@ -629,6 +630,7 @@ test/unit/*
 !test/unit/make-toolbox-xml-exact-match.test.js
 !test/unit/make-toolbox-xml-hex.test.js
 !test/unit/only-blocks-initialization.test.js
+!test/unit/jest-sequencer.test.js
 !test/unit/setup.js
 !test/unit/standard-assignments.test.js
 
