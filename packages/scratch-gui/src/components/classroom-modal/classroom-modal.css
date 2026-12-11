@@ -7447,7 +7447,7 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
-/* 課題の行の「📘 N 時間め」とトピックの見出しの「📘 標準課題から」（R5: 文字のラベル）。 */
+/* 課題の行の「📘 第 N 時」とトピックの見出しの「📘 標準課題から」（R5: 文字のラベル）。 */
 .board-row-standard-mark {
     flex: none;
     margin-left: 0.4rem;

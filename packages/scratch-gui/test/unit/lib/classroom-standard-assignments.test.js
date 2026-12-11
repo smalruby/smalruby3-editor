@@ -25,7 +25,6 @@ import {
     standardFilesFor,
     standardLessonSetting,
     standardMarkNumbers,
-    standardNumberOf,
     standardPageText,
     standardTeacherFiles,
     standardTopicName,
@@ -260,14 +259,6 @@ describe('topics and marks', () => {
         expect(standardTopicName({ title: 'あ'.repeat(60) })).toHaveLength(MAX_TOPIC_NAME_LENGTH);
     });
 
-    test('the number of the standard assignment of an assignment', () => {
-        expect(standardNumberOf({ id: 'jhs-tech-d2-chat-03-message', version: '0.1.1' }, INDEX)).toBe(3);
-        // index.json がまだ無いときは ID の番号の部分から。
-        expect(standardNumberOf({ id: 'jhs-tech-d2-chat-03-message', version: '0.1.1' }, null)).toBe(3);
-        expect(standardNumberOf(null, INDEX)).toBeNull();
-        expect(standardNumberOf({ id: 'weird', version: '1.0.0' }, null)).toBeNull();
-    });
-
     describe('which rows carry the mark (#3424)', () => {
         const std = (classroomId, id) => ({ classroomId, standardSource: { id, version: '0.1.1' } });
 
@@ -305,6 +296,10 @@ describe('topics and marks', () => {
                     std('d', 'weird'),
                 ]),
             ).toEqual({ b: 1, c: 3 });
+        });
+
+        test('the number is the leftmost two digits of the ID', () => {
+            expect(standardMarkNumbers([std('a', 's-01-step-02-x'), std('b', 's-02-y')])).toEqual({ a: 1, b: 2 });
         });
 
         test('no assignments', () => {

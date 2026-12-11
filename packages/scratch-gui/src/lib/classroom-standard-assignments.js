@@ -117,7 +117,7 @@ export const standardLessonSetting = (lessons, { submitProject } = {}, courses =
     for (const lesson of course.lessons) {
         const ids = lesson.challenges.map((c) => c.id);
         const narrowed = ids.filter((id) => picked.has(id));
-        // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 3 時間めはメッシュの前まで）。
+        // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 第 3 時はメッシュの前まで）。
         if (narrowed.length > 0) challengeIds.push(...narrowed);
         else if (lessonIds.has(lesson.id)) challengeIds.push(...ids);
     }
@@ -209,25 +209,11 @@ export const standardAssignmentContent = (assignment, { baseUrl, messages, cours
  */
 export const standardTopicName = (series) => String(series.title || series.id).slice(0, MAX_TOPIC_NAME_LENGTH);
 
-/** 標準課題の ID（`<シリーズ>-<番号 2 桁>-<内容>`）: 1 がシリーズ、2 が番号。 */
-const STANDARD_ID_PATTERN = /^(.+)-(\d{2})-[a-z][a-z0-9-]*$/;
-
 /**
- * 課題の行の「📘 第 N 時」の N。index.json があればその `number`、無ければ ID の番号の部分
- * （`<シリーズ>-<番号>-<内容>`）から。
- * @param {?object} standardSource - 課題の `standardSource`
- * @param {?object} index - index.json
- * @returns {?number} 番号
+ * 標準課題の ID（`<シリーズ>-<番号 2 桁>-<内容>`）: 1 がシリーズ、2 が番号。内容に `-NN-` が
+ * あっても、いちばん左の番号を読む。
  */
-export const standardNumberOf = (standardSource, index) => {
-    if (!standardSource || typeof standardSource.id !== 'string') return null;
-    for (const series of filterSeriesBySchool(index, 'all')) {
-        const item = (series.assignments || []).find((a) => a.id === standardSource.id);
-        if (item && Number.isInteger(item.number)) return item.number;
-    }
-    const match = STANDARD_ID_PATTERN.exec(standardSource.id);
-    return match ? Number(match[2]) : null;
-};
+const STANDARD_ID_PATTERN = /^(.+?)-(\d{2})-[a-z][a-z0-9-]*$/;
 
 /**
  * 課題の行に「📘 第 N 時」の札を付けるもの（#3424）。同じクラスの中で、同じ単元（ID の
