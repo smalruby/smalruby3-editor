@@ -26,7 +26,7 @@
 ```
 /assignments/                          先生向けの入口（いまは一覧のページ）
 /assignments/index.json                目録（機械向け）
-/assignments/<単元>/                   最新の単元
+/assignments/<単元>/                   最新の単元（index.html は生徒向けの単元の入口）
   unit.json
   teacher/rubric.pdf                   単元の先生用
   <時間>/
@@ -134,14 +134,46 @@ id が見つからないときは `moved` をたどる。
 - ビルドで `assignments/` をそのまま `build/assignments/`（本番は `dist/assignments/`）へコピーする
   （`packages/scratch-gui/webpack.config.js` の CopyWebpackPlugin。マーカー `standard assignments`）。`README.md` と原本の `src/` はコピーしない。
 - ブランチのプレビュー（`preview.smalruby.app/<slug>/assignments/`）でも見られる。
-- 単元の URL（`/assignments/chat/` など）のページは、生徒向けの単元の入口（#3439）で作る。レッスンの「関連する教材」は単元の URL を開く。
+- 単元の URL（`/assignments/chat/` など）は、生徒向けの単元の入口（下）。レッスンの「関連する教材」は単元の URL を開く。
+
+## 生徒向けの単元の入口
+
+`/assignments/<単元>/`（`assignments/<単元>/index.html`）は、生徒が**今日の授業のワークシートをなるべく早く見つけて開く**ためのページ。
+ほかの単元や今日の授業と関係ないものは見せない。
+
+| URL                          | 画面                                                                                                                                                                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/assignments/chat/`         | 単元の時間の列。行（第 N 時と題）のどこを押しても、その時間の生徒用の資料（`<時間>/student/worksheet.pdf`）が 1 回で開く（[見本](screenshots/0301-student-unit-entrance.png)）                                                                                        |
+| `/assignments/chat/#message` | `#<時間>` の時間を「今日」として上に大きく出し、主ボタン「ワークシートを開く」を置く。下の左に「ほかの時間」（今日を除いた列）、右にワークシートの 1 ページ目の見本（[見本](screenshots/0302-student-today.png)・[スマホ](screenshots/0303-student-today-phone.png)） |
+
+- ページには**生徒用の資料（`student/`）だけ**を出す。先生用の資料・ほかの単元・先生向けの入口（`/assignments/`）へはリンクしない（メニューバーの「Smalruby」はエディタへ戻るリンク）。
+- `#<時間>` は、その単元の時間の名前と同じときだけ使う。知らない名前なら、時間の列だけを出す。
+- 時間の番号は時間数を足して数える（問題解決の 5 時間の課題は「第 6〜10 時」）。
+- 今日の主ボタンの文言は資料の種類で変える（`worksheet` = 「ワークシートを開く」、`map` = 「スモウルビーの地図を開く」）。
+- 見本は PDF をページに埋めこんで出す（`<object>`。1 ページ目）。スマホの幅（700px 未満）では出さない。
+- 生徒の端末（1300×600）で、8 時間の単元の時間がスクロールせずに全部見える。スマホの幅（390px）で横にはみ出さない。
+
+**見た目はエディタ本体のデザインシステム（[`docs/design-system/`](../design-system/)）で作る**。新しい形は作らない。
+
+- 上に紫のメニューバー（`$looks-secondary`・高さ 48px。「Smalruby」・「標準課題」・単元の名前）。地は `$ui-primary`、文字は `$text-primary`。
+- 時間の一つひとつは、ライブラリーの項目の形（[`components/cards.md`](../design-system/components/cards.md)。白・枠 `2px solid $ui-black-transparent`・角丸 8px・ホバーで枠が紫）。右端に副ボタン「開く」。
+- 今日の時間は、選んだ項目の形（紫の枠と `0 0 0 4px $looks-transparent` の輪）。主ボタンはダイアログの主ボタンの形（地 `$looks-secondary`・白い文字・余白 `0.75rem 1rem`・角丸 0.25rem・太さ 600）。
+- 文字は基本 1rem、見出し 1.5rem。
+
+ページは目録から作る（手で書かない）。目録を変えたら作り直す（単元の公開スクリプトは、目録を書いたあとに自分で作り直す）:
+
+```bash
+node assignments/src/unit-page.mjs assignments
+```
+
+入口のページは最新（`<単元>/`）だけに置き、版のフォルダ（`v<版>/`）には置かない。
 
 ## 課題を足す・直す
 
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
-3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足し、`index.html` にもリンクを足す。単元の `<section>` には、単元の名前を `id` に付ける。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・一覧のページから全部の資料にリンクしているか・レッスンの教材が単元の URL を指すか）。
+3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足し、`index.html` にもリンクを足す。単元の `<section>` には、単元の名前を `id` に付ける。生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作る。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・一覧のページから全部の資料にリンクしているか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか）。
 
 ## 主要ファイル
 
@@ -151,6 +183,8 @@ id が見つからないときは `moved` をたどる。
 | `assignments/index.json`                                      | 目録                                      |
 | `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない） |
 | `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方      |
+| `assignments/src/unit-page.mjs`                               | 生徒向けの単元の入口を目録から作る        |
+| `assignments/<単元>/index.html`                               | 生徒向けの単元の入口（作ったもの）        |
 | `packages/scratch-gui/webpack.config.js`                      | `assignments/` のコピー                   |
 | `packages/scratch-gui/src/lib/lessons/courses.js`             | レッスンの「関連する教材」（単元の URL）  |
 | `packages/scratch-gui/test/unit/standard-assignments.test.js` | 決まりごとのテスト                        |
