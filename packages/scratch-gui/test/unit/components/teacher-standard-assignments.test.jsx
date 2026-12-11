@@ -205,6 +205,23 @@ describe('TeacherStandardAssignments — the times already created in this class
         expect(screen.getByTestId('classroom-standard-summary')).not.toHaveTextContent('left out');
     });
 
+    test('does not count the left out time while no time of the unit is checked', async () => {
+        const onCreate = jest.fn();
+        renderWith(made, onCreate);
+        await waitFor(() => expect(seriesCheck()).toBeInTheDocument());
+        fireEvent.click(seriesCheck());
+        fireEvent.click(itemCheck('chat-io'));
+        fireEvent.click(itemCheck('chat-message'));
+        expect(screen.getByTestId('classroom-standard-summary')).not.toHaveTextContent('left out');
+        fireEvent.click(itemCheck('chat-io'));
+        expect(screen.getByTestId('classroom-standard-summary')).toHaveTextContent(
+            '1 chosen (1 already created was left out).',
+        );
+        fireEvent.click(screen.getByTestId('classroom-standard-create'));
+        await waitFor(() => expect(onCreate).toHaveBeenCalled());
+        expect(onCreate.mock.calls[0][1]).toEqual({ skipped: 1 });
+    });
+
     test('checking a unit whose times are all created checks every time', async () => {
         renderWith([
             ...made,

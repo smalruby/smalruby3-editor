@@ -376,8 +376,13 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const stopPropagation = useCallback((e) => e.stopPropagation(), []);
 
     const targetIds = checked.length > 0 ? checked : current ? [current.item.id] : [];
-    // 外したあと、先生がチェックを入れ直したものは数えない。
-    const skippedCount = skipped.filter((id) => !checked.includes(id)).length;
+    // 外したあと、先生がチェックを入れ直したものは数えない。その単元のチェックを全部外したときも数えない
+    // （ほかの単元だけを選んでいるのに「作成済みの K 件は外しました」と出さない）。
+    const skippedCount = skipped.filter((id) => {
+        if (checked.includes(id)) return false;
+        const found = findItem(id);
+        return !!found && standardTimesOf(found.series).some((t) => checked.includes(t.id));
+    }).length;
     const currentCreated = current ? createdCounts[current.item.id] || 0 : 0;
     const handleSubmit = useCallback(
         async (e) => {
