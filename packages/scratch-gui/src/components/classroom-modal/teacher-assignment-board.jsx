@@ -1161,6 +1161,8 @@ const TeacherAssignmentBoard = ({
     // ［＋ 作成 ▾］→「📘 標準課題」(#3036) と、作ったあとの成功の知らせ（作った数）。
     const [showStandard, setShowStandard] = useState(false);
     const [standardCreated, setStandardCreated] = useState(0);
+    // 単元の見出しのチェックで外した作成済みの時間の数（#3432。作ったあとの知らせに出す）。
+    const [standardSkipped, setStandardSkipped] = useState(0);
     const [reuseFilterGroupId, setReuseFilterGroupId] = useKeptState(keptScreen, 'reuseFilterGroupId', '');
     const [showArchived, setShowArchived] = useState(false);
     // ［⚙ クラスの設定］ at the right of the tabs opens the settings inside the class.
@@ -1266,12 +1268,13 @@ const TeacherAssignmentBoard = ({
     }, [setTab, handleOpenStandard]);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
-        async (creations) => {
+        async (creations, { skipped = 0 } = {}) => {
             const made = await onCreateFromStandard(group, creations);
             // 作れたものがあれば授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
             if (made > 0) {
                 setShowStandard(false);
                 setStandardCreated(made);
+                setStandardSkipped(skipped);
                 setTab('classwork');
             }
         },
@@ -1841,12 +1844,14 @@ const TeacherAssignmentBoard = ({
                         <FormattedMessage
                             defaultMessage={
                                 '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. ' +
+                                '{skipped, plural, =0 {} =1 {1 already created was not created again. } ' +
+                                'other {# already created were not created again. }}' +
                                 'The lesson date is set to today (change it from the ⋮ on the assignment row). ' +
                                 'The join code is shown on each assignment.'
                             }
-                            description="Success alert after creating assignments from the standard assignments (#3036)"
+                            description="Success alert after creating assignments from the standard assignments (#3036), with the already created hours left out (#3432)"
                             id="gui.classroom.board.standardCreated"
-                            values={{ count: standardCreated }}
+                            values={{ count: standardCreated, skipped: standardSkipped }}
                         />
                     </span>
                 </div>
@@ -1908,6 +1913,7 @@ const TeacherAssignmentBoard = ({
                 <SharedAssignmentCatalog group={group} isLoading={isLoading} shared={shared} />
             ) : showStandard ? (
                 <TeacherStandardAssignments
+                    classrooms={classrooms}
                     isLoading={isLoading}
                     onCancel={handleCloseStandard}
                     onCreate={handleCreateFromStandard}

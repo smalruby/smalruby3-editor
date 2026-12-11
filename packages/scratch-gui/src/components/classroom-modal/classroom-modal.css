@@ -7370,7 +7370,8 @@ $seat-tile-min: 36px;
 .standard-item,
 .standard-item-current {
     display: grid;
-    grid-template-columns: auto auto 1fr;
+    /* 4 つ目の列は「✓ 作成済み」の札（#3432。無い行は空）。 */
+    grid-template-columns: auto auto 1fr auto;
     gap: 0.5rem;
     align-items: center;
     padding: 0.4rem 0.75rem;
@@ -7392,6 +7393,29 @@ $seat-tile-min: 36px;
 
 .standard-item-title {
     min-width: 0;
+}
+
+/* このクラスで作成済みの時間の札（#3432）。緑は済んだ知らせの色（$color-success*）。 */
+.standard-created {
+    padding: 0 0.375rem;
+    border: 1px solid $color-success;
+    border-radius: $radius-small;
+    background: $color-success-background;
+    color: $color-text;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+}
+
+/* 右の枠の「このクラスで作成済みです」の知らせ（#3432）。 */
+.standard-created-info {
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid $color-success;
+    border-radius: $radius-small;
+    background: $color-success-background;
+    color: $color-text;
+    font-size: $font-size-small;
 }
 
 .standard-detail {

@@ -1115,7 +1115,7 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / 参加 {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+        '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。{skipped, plural, =0 {} other {作成済みの # 件は作っていません。}}授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
     'gui.classroom.board.standardMark': '📘 第 {number} 時',
     'gui.classroom.board.standardTopicMark': '📘 標準課題から',
     'gui.classroom.standard.audienceStudent': '生徒にも見せる',
@@ -1153,8 +1153,13 @@ export default {
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
     'gui.classroom.standard.starterLabel': 'スターター',
-    'gui.classroom.standard.summaryChecked': '{count} 件を選んでいます。2 件以上は単元の名前のトピックに入れます。',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ 作成済み} other {✓ 作成済み #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ このクラスで作成済みです。} other {✓ このクラスで作成済みです（# 件）。}}［作成］すると、もう 1 つできます。',
+    'gui.classroom.standard.summaryChecked':
+        '{count} 件を選んでいます{skipped, plural, =0 {} other {（作成済みの # 件は外しました）}}。2 件以上は単元の名前のトピックに入れます。',
     'gui.classroom.standard.summaryOne': '見ている 1 つを作成します。',
+    'gui.classroom.standard.summaryOneCreated': '見ている 1 つを作成します（作成済みなので、もう 1 つできます）。',
     'gui.classroom.standard.title': '標準課題から作成',
     'gui.classroom.board.rowLessonCleared': '課題クリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（自動）',
