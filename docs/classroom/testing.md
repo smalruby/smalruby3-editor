@@ -523,6 +523,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
 | `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
 | `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |
+| `classroom-standard-apply-confirm` / `classroom-standard-apply-ok` / `classroom-standard-apply-cancel` | div / button / button | ［新しい版の内容にする］の確認のダイアログと、その［置きかえる］／［キャンセル］（#3427） |
 | `classroom-standard-diff` / `classroom-standard-diff-{key}` | dl / dd | 違いの一覧と、その 1 つ（`key` は `title` / `goal` / `lessons` / `project` / `starter` / `files`） |
 | `classroom-standard-diff-none` | p | 課題に入る部分に違いが無い |
 | `classroom-standard-applied` | p | ［新しい版の内容にする］のあと、保存するまでの一言 |

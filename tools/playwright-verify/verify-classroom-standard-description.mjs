@@ -180,9 +180,29 @@ try {
     m = await measure();
     record('advanced settings: the id and version', r6ok(m) && setting.includes(ID) && setting.includes(OLD), `${r6(m)} ${setting}`);
     await shot('description-advanced', '0271-detail-standard-advanced.png');
-    await page.keyboard.press('Escape');
+    // Closed with its toggle: Escape hides the whole class management (#3220).
+    await page.locator(tid('classroom-assignment-advanced-toggle')).click();
 
+    // #3427: asked first in a dialog;［キャンセル］changes nothing,［置きかえる］puts the new version in.
     await page.locator(tid('classroom-standard-apply')).click();
+    await page.waitForSelector(tid('classroom-standard-apply-confirm'), { timeout: 5000 });
+    await page.waitForTimeout(500); // the dialog's opening animation
+    const question = await text('classroom-standard-apply-confirm');
+    const focused = await page.evaluate(() => document.activeElement && document.activeElement.dataset.testid);
+    await shot('description-apply-confirm', '0273-detail-standard-apply-confirm.png');
+    await page.locator(tid('classroom-standard-apply-cancel')).click();
+    await page.waitForSelector(tid('classroom-standard-apply-confirm'), { state: 'detached', timeout: 5000 });
+    record(
+        'use the new version: asked first;［キャンセル］changes nothing',
+        focused === 'classroom-standard-apply-ok' &&
+            put.length === 0 &&
+            !!(await page.$(tid('classroom-standard-new-version'))) &&
+            !(await page.$(tid('classroom-standard-applied'))),
+        `dialog=${question} focus=${focused} PUT=${put.length}`,
+    );
+    await page.locator(tid('classroom-standard-apply')).click();
+    await page.waitForSelector(tid('classroom-standard-apply-confirm'), { timeout: 5000 });
+    await page.locator(tid('classroom-standard-apply-ok')).click();
     await page.waitForSelector(tid('classroom-standard-applied'), { timeout: 20000 });
     await page.waitForTimeout(500);
     m = await measure();

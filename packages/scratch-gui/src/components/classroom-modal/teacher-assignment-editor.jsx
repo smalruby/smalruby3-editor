@@ -22,6 +22,7 @@ import { effectiveScoring, lessonChanges } from '../../lib/classroom-lesson-sett
 import { sameStandardSource, standardFilesFor } from '../../lib/classroom-standard-assignments.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
+import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import LessonScoringField, { lessonScoringMessages } from './lesson-scoring-field.jsx';
@@ -110,6 +111,30 @@ const messages = defineMessages({
         description:
             'Assignment editor: button that puts the content of the new version of the standard assignment in the editor (not saved yet)',
         id: 'gui.classroom.assignmentEditor.standardApply',
+    },
+    standardApplyConfirmTitle: {
+        defaultMessage: 'Replace the text of page 1 and the lesson with version {version}?',
+        description:
+            'Assignment editor: question of the dialog before the new version of the standard assignment replaces page 1 and the lesson (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmTitle',
+    },
+    standardApplyConfirmNote: {
+        defaultMessage:
+            'The image of page 1 and the other pages stay. When the new version has a starter, the starter is replaced too. Nothing is saved until you press [Save Assignment].',
+        description:
+            'Assignment editor: what happens, in the dialog before the new version of the standard assignment is put in (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmNote',
+    },
+    standardApplyConfirmOk: {
+        defaultMessage: 'Replace',
+        description:
+            'Assignment editor: button of the dialog that puts the new version of the standard assignment in (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmOk',
+    },
+    standardApplyConfirmCancel: {
+        defaultMessage: 'Cancel',
+        description: 'Assignment editor: button of the dialog that keeps the assignment as it is (#3427)',
+        id: 'gui.classroom.assignmentEditor.standardApplyConfirmCancel',
     },
     standardDiffLoading: {
         defaultMessage: 'Loading the new version…',
@@ -209,6 +234,7 @@ const STANDARD_DIFF_LABELS = {
 /**
  * 標準課題の新しい版の知らせ（#3037）: お知らせの色で、［違いを見る］［新しい版の内容にする］を付ける。
  * 作った課題は自動では変えず、先生が押したときだけ編集中の内容に入れる（保存は［課題を保存］）。
+ * 先生が直したページ 1 の文やレッスンを上書きするので、入れる前にいつも確認のダイアログを出す（#3427）。
  * @param {object} props - component props
  * @param {boolean} props.disabled - 保存中
  * @param {object} props.standard - useTeacherAssignment の standard
@@ -216,67 +242,96 @@ const STANDARD_DIFF_LABELS = {
  */
 const StandardVersionNotice = ({ disabled, standard }) => {
     const intl = useIntl();
-    const { diff, onToggleDiff: handleToggleDiff, onApplyNewVersion: handleApplyNewVersion } = standard;
+    const { diff, onToggleDiff: handleToggleDiff, onApplyNewVersion } = standard;
     const empty = intl.formatMessage(messages.standardDiffEmpty);
+    // Always asked (not only when the teacher changed page 1 or the lesson): a dialog that
+    // shows up only sometimes is harder to understand (#3427).
+    const [confirming, setConfirming] = useState(false);
+    const handleAskApply = useCallback(() => setConfirming(true), []);
+    const handleCancelApply = useCallback(() => setConfirming(false), []);
+    const handleConfirmApply = useCallback(() => {
+        setConfirming(false);
+        onApplyNewVersion();
+    }, [onApplyNewVersion]);
     return (
-        <div className={styles.standardNotice} data-testid="classroom-standard-new-version" role="status">
-            <div className={styles.standardNoticeRow}>
-                <span className={styles.standardNoticeText}>
-                    {'📘 '}
-                    {intl.formatMessage(messages.standardNewVersion, {
-                        title: standard.assignment ? standard.assignment.title : standard.source.id,
-                        version: standard.newerVersion,
-                    })}
-                </span>
-                {/* The differences need the kept version too: no button when it could not be read. */}
-                {standard.assignment && (
+        <React.Fragment>
+            <div className={styles.standardNotice} data-testid="classroom-standard-new-version" role="status">
+                <div className={styles.standardNoticeRow}>
+                    <span className={styles.standardNoticeText}>
+                        {'📘 '}
+                        {intl.formatMessage(messages.standardNewVersion, {
+                            title: standard.assignment ? standard.assignment.title : standard.source.id,
+                            version: standard.newerVersion,
+                        })}
+                    </span>
+                    {/* The differences need the kept version too: no button when it could not be read. */}
+                    {standard.assignment && (
+                        <button
+                            aria-expanded={!!diff}
+                            className={styles.standardNoticeButton}
+                            data-testid="classroom-standard-diff-toggle"
+                            disabled={disabled}
+                            type="button"
+                            onClick={handleToggleDiff}
+                        >
+                            {intl.formatMessage(diff ? messages.standardHideDiff : messages.standardShowDiff)}
+                        </button>
+                    )}
                     <button
-                        aria-expanded={!!diff}
                         className={styles.standardNoticeButton}
-                        data-testid="classroom-standard-diff-toggle"
+                        data-testid="classroom-standard-apply"
                         disabled={disabled}
                         type="button"
-                        onClick={handleToggleDiff}
+                        onClick={handleAskApply}
                     >
-                        {intl.formatMessage(diff ? messages.standardHideDiff : messages.standardShowDiff)}
+                        {intl.formatMessage(messages.standardApply)}
                     </button>
+                </div>
+                {diff && diff.status === 'loading' && (
+                    <p className={styles.standardNoticeDetail}>{intl.formatMessage(messages.standardDiffLoading)}</p>
                 )}
-                <button
-                    className={styles.standardNoticeButton}
-                    data-testid="classroom-standard-apply"
-                    disabled={disabled}
-                    type="button"
-                    onClick={handleApplyNewVersion}
-                >
-                    {intl.formatMessage(messages.standardApply)}
-                </button>
+                {diff && diff.status === 'failed' && (
+                    <p className={styles.standardNoticeDetail}>{intl.formatMessage(messages.standardDiffFailed)}</p>
+                )}
+                {diff && diff.status === 'ready' && diff.items.length === 0 && (
+                    <p className={styles.standardNoticeDetail} data-testid="classroom-standard-diff-none">
+                        {intl.formatMessage(messages.standardDiffNone)}
+                    </p>
+                )}
+                {diff && diff.status === 'ready' && diff.items.length > 0 && (
+                    <dl className={styles.standardDiff} data-testid="classroom-standard-diff">
+                        {diff.items.map((item) => (
+                            <React.Fragment key={item.key}>
+                                <dt>{intl.formatMessage(STANDARD_DIFF_LABELS[item.key])}</dt>
+                                <dd data-testid={`classroom-standard-diff-${item.key}`}>
+                                    <del>{item.before || empty}</del>
+                                    {' → '}
+                                    <ins>{item.after || empty}</ins>
+                                </dd>
+                            </React.Fragment>
+                        ))}
+                    </dl>
+                )}
             </div>
-            {diff && diff.status === 'loading' && (
-                <p className={styles.standardNoticeDetail}>{intl.formatMessage(messages.standardDiffLoading)}</p>
+            {/* Outside the notice: the notice is a live region (role="status"), and the dialog
+                is a modal of its own, so it is not read out again as a status (#3427). */}
+            {confirming && (
+                <ClassroomConfirmDialog
+                    cancelLabel={intl.formatMessage(messages.standardApplyConfirmCancel)}
+                    cancelTestId="classroom-standard-apply-cancel"
+                    confirmLabel={intl.formatMessage(messages.standardApplyConfirmOk)}
+                    confirmTestId="classroom-standard-apply-ok"
+                    testId="classroom-standard-apply-confirm"
+                    title={intl.formatMessage(messages.standardApplyConfirmTitle, {
+                        version: standard.newerVersion,
+                    })}
+                    onCancel={handleCancelApply}
+                    onConfirm={handleConfirmApply}
+                >
+                    <p>{intl.formatMessage(messages.standardApplyConfirmNote)}</p>
+                </ClassroomConfirmDialog>
             )}
-            {diff && diff.status === 'failed' && (
-                <p className={styles.standardNoticeDetail}>{intl.formatMessage(messages.standardDiffFailed)}</p>
-            )}
-            {diff && diff.status === 'ready' && diff.items.length === 0 && (
-                <p className={styles.standardNoticeDetail} data-testid="classroom-standard-diff-none">
-                    {intl.formatMessage(messages.standardDiffNone)}
-                </p>
-            )}
-            {diff && diff.status === 'ready' && diff.items.length > 0 && (
-                <dl className={styles.standardDiff} data-testid="classroom-standard-diff">
-                    {diff.items.map((item) => (
-                        <React.Fragment key={item.key}>
-                            <dt>{intl.formatMessage(STANDARD_DIFF_LABELS[item.key])}</dt>
-                            <dd data-testid={`classroom-standard-diff-${item.key}`}>
-                                <del>{item.before || empty}</del>
-                                {' → '}
-                                <ins>{item.after || empty}</ins>
-                            </dd>
-                        </React.Fragment>
-                    ))}
-                </dl>
-            )}
-        </div>
+        </React.Fragment>
     );
 };
 

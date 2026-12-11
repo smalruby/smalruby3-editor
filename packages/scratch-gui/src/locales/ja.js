@@ -1324,6 +1324,12 @@ export default {
     'gui.classroom.assignmentEditor.standardShowDiff': '違いを見る',
     'gui.classroom.assignmentEditor.standardHideDiff': '違いを閉じる',
     'gui.classroom.assignmentEditor.standardApply': '新しい版の内容にする',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'ページ 1 の文とレッスンを、版 {version} の内容に置きかえますか？',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'ページ 1 の画像とほかのページは残ります。新しい版にスターターがあれば、スターターも置きかえます。［課題を保存］を押すまでは保存されません。',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': '置きかえる',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'キャンセル',
     'gui.classroom.assignmentEditor.standardDiffLoading': '新しい版を読みこんでいます…',
     'gui.classroom.assignmentEditor.standardDiffFailed':
         '新しい版を読みこめませんでした。しばらくしてから試してください。',
