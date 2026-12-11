@@ -143,7 +143,16 @@ try {
     const state = await page.evaluate(() => {
         const btn = document.querySelector('[data-testid="classroom-standard-create"]');
         const se = document.scrollingElement;
+        // R6: the modal's main and the sub view do not scroll; the list and the detail are frames of their own.
+        const main = document.querySelector('[data-testid="classroom-teacher-modal"] main');
+        const view = document.querySelector('[data-testid="classroom-standard-view"]');
+        const list = document.querySelector('[data-testid="classroom-standard-list"]');
+        const detail = document.querySelector('[data-testid="classroom-standard-detail"]');
+        const sc = (el) => (el ? `${el.scrollHeight}/${el.clientHeight}` : '-');
         return {
+            mainOk: main ? main.scrollHeight <= main.clientHeight : false,
+            viewOk: view ? view.scrollHeight <= view.clientHeight : false,
+            frames: `main=${sc(main)} view=${sc(view)} list=${sc(list)} detail=${sc(detail)}`,
             intro: document.querySelector('[data-testid="classroom-standard-item-check-chat-intro"]').checked,
             checked: document.querySelectorAll('[data-testid^="classroom-standard-item-check-chat-"]:checked').length,
             series: document.querySelector('[data-testid="classroom-standard-series-check-chat"]').checked,
@@ -164,7 +173,11 @@ try {
         !state.intro && state.checked === 7 && state.series && state.label.includes('7'),
         `intro=${state.intro} checked=${state.checked} series=${state.series} label=${state.label} summary=${await text('classroom-standard-summary')}`,
     );
-    record('R6: the main button is in the window, the tag fits its row', state.bottom <= VIEWPORT.height && state.pageOk && state.tagFits, `bottom=${state.bottom}/${VIEWPORT.height} page=${state.pageOk ? 'no scroll' : 'SCROLLS'} tagFits=${state.tagFits}`);
+    record(
+        'R6: the main button is in the window, main and the view do not scroll, the tag fits its row',
+        state.bottom <= VIEWPORT.height && state.pageOk && state.mainOk && state.viewOk && state.tagFits,
+        `bottom=${state.bottom}/${VIEWPORT.height} page=${state.pageOk ? 'no scroll' : 'SCROLLS'} ${state.frames} tagFits=${state.tagFits}`,
+    );
     await shot('unit-checked', '0276-board-standard-created-mark.png');
 
     await page.locator(tid('classroom-standard-create')).click();
