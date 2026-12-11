@@ -147,15 +147,10 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
                 </dl>
                 <p className={styles.standardMuted} data-testid="classroom-standard-detail-version">
                     <FormattedMessage
-                        defaultMessage="Kept on the assignment: {id} version {version} ({link})"
-                        description="Which standard assignment and version the created assignment keeps"
+                        defaultMessage="Standard assignment version {version}"
+                        description="Which version of the standard assignment the created assignment keeps (#3433: no id, no folder)"
                         id="gui.classroom.standard.keptVersion"
-                        values={{
-                            id: <code>{assignment.id}</code>,
-                            version: <code>{assignment.version}</code>,
-                            // The version folder has no index page (opening it is AccessDenied): text, not a link.
-                            link: <code>{`/assignments/${assignment.id}/${assignment.version}/`}</code>,
-                        }}
+                        values={{ version: <code>{assignment.version}</code> }}
                     />
                 </p>
             </React.Fragment>
@@ -175,7 +170,7 @@ const StandardDetail = ({ assignment, baseUrl, failed, item, series }) => {
         <section className={styles.standardDetail} data-testid="classroom-standard-detail">
             <span className={styles.standardMuted}>
                 <FormattedMessage
-                    defaultMessage="{series} · session {number}"
+                    defaultMessage="{series} · Session {number}"
                     description="Which series (unit) and which session the chosen standard assignment is (#3424)"
                     id="gui.classroom.standard.detailOf"
                     values={{ series: series.title, number: item.number }}
