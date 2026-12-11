@@ -371,6 +371,20 @@ test('applyReleaseMergedEpics: 子が全部閉じた EPIC でも、daemon が作
     assert.deepEqual(await applyReleaseMergedEpics(st2.board.items, cfg, st2, () => {}, open.deps), []);
     assert.deepEqual(open.calls, []);
     assert.deepEqual(st2.epicTopicPrs, { 2438: { pr: 2479, topic: 'topic/x' } });
+    // topic の名前を数えられるときは topic から探す（人間が PR を作り直してマージしても見落とさない）
+    const kid = { issue: 2440, parent: { number: 2438 }, status: 'Close' };
+    const st3 = {
+        board: { items: [epicItem({ itemId: 'Z' }), kid] },
+        directives: new Map([[2440, { base: 'topic/x', after: [] }]]),
+        epicTopicPrs: { 2438: { pr: 2479, topic: 'topic/x' } },
+    };
+    const looked = [];
+    const byTopic = mergeDeps({
+        findMergedTopicPr: async (repo, topic) => { looked.push(topic); return 2501; },
+        getEpicMergeFacts: async (repo, pr) => { looked.push(pr); return prFacts(); },
+    });
+    assert.deepEqual(await applyReleaseMergedEpics(st3.board.items, cfg, st3, () => {}, byTopic.deps), [2438]);
+    assert.deepEqual(looked, ['topic/x'], '覚えた PR より topic の名前を先に使う');
 });
 
 test('rememberEpicTopicPr / loadEpicTopicPrs: EPIC ごとに topic → develop の PR を状態ファイルへ覚える（#3449）', () => {

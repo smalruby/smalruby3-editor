@@ -388,15 +388,22 @@ async function applyReleaseMergedEpics(boardItems, cfg, state, log, deps = {}) {
     const io = { ...defaultIo(), ...deps };
     const directives = state && state.directives instanceof Map ? state.directives : null;
     const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
-    // 覚えた PR: 「EPIC を閉じる」の材料・全部 OK の材料・daemon が作った/直した topic → develop の PR（#3449。
-    // 子が全部閉じると topic の名前を数えられず、確認ページを通さずにマージされると全部 OK の材料も無いため）
+    // 覚えた PR: 「EPIC を閉じる」の材料・全部 OK の材料
     const known = (n) => {
-        const x = (state.epicCloseOffers && state.epicCloseOffers[n]) || (state.releaseMerges && state.releaseMerges[n])
-            || (state.epicTopicPrs && state.epicTopicPrs[n]);
+        const x = (state.epicCloseOffers && state.epicCloseOffers[n]) || (state.releaseMerges && state.releaseMerges[n]);
         return x && x.pr ? x.pr : null;
     };
-    const lookups = trackers.map((t) => ({ t, pr: known(t.issue), topic: epicTopicBranch(t.issue, boardItems, baseOf) }))
-        .filter((x) => x.pr || x.topic);
+    // daemon が作った/直した topic → develop の PR は、topic の名前を数えられないときだけ使う（#3449。子が全部閉じると
+    // 名前を数えられず、確認ページを通さずにマージされると全部 OK の材料も無い）。名前が分かるときは topic から探し、
+    // 人間が PR を作り直してマージした場合も見落とさない
+    const remembered = (n) => {
+        const x = state.epicTopicPrs && state.epicTopicPrs[n];
+        return x && x.pr ? x.pr : null;
+    };
+    const lookups = trackers.map((t) => {
+        const topic = epicTopicBranch(t.issue, boardItems, baseOf);
+        return { t, pr: known(t.issue) || (topic ? null : remembered(t.issue)), topic };
+    }).filter((x) => x.pr || x.topic);
     if (!lookups.length) return [];
     const readTok = await io.readToken();
     const merged = {};
