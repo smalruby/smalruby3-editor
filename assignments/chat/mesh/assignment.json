@@ -1,0 +1,55 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-mesh",
+    "unit": "chat",
+    "name": "mesh",
+    "version": "1.0.0",
+    "number": 4,
+    "title": "ネットワークを利用したプログラム（メッシュ）",
+    "goal": "メッシュ拡張機能を使って、別のコンピューターと文字をやりとりする。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        5
+    ],
+    "lessons": [
+        {
+            "course": "chat-wo-tsukurou",
+            "lessons": [
+                "chat-l3",
+                "chat-l4"
+            ],
+            "challenges": [
+                "chat-l3-mesh-signal",
+                "chat-l3-mesh-variable"
+            ]
+        }
+    ],
+    "submit": {
+        "project": "04_チャット基本",
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student"
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher"
+        }
+    ]
+}

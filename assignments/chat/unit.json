@@ -1,0 +1,37 @@
+{
+    "schemaVersion": 2,
+    "name": "chat",
+    "version": "1.0.0",
+    "title": "双方向性のあるコンテンツ（チャットを作ろう）",
+    "description": "中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "order": 1,
+    "hours": 8,
+    "license": "CC0-1.0",
+    "times": [
+        "intro",
+        "input-output",
+        "message",
+        "mesh",
+        "find-problems",
+        "design",
+        "build-debug",
+        "evaluate-improve"
+    ],
+    "files": [
+        {
+            "file": "teacher/rubric.pdf",
+            "kind": "rubric",
+            "audience": "teacher"
+        }
+    ]
+}

@@ -1,12 +1,12 @@
 /**
  * worksheet.html から「スモウルビー標準課題」用の時間ごとの PDF を作る。
  *
- *   out/assignments/<課題 id>/worksheet.pdf          … 生徒用（その時間のページだけ）
- *   out/assignments/<課題 id>/worksheet-teacher.pdf  … 先生用（答え・指導メモ入り）
- *   out/assignments/jhs-tech-d2-chat-rubric.pdf      … 評価規準・ルーブリック（rubric.html から）
+ *   out/assignments/chat/<時間>/student/worksheet.pdf  … 生徒用（その時間のページだけ）
+ *   out/assignments/chat/<時間>/teacher/worksheet.pdf  … 先生用（答え・指導メモ入り）
+ *   out/assignments/chat/teacher/rubric.pdf            … 評価規準・ルーブリック（rubric.html から）
  *
- * 出力先の out/ は git に入れない。できた PDF は publish-assignments.py で
- * `assignments/<id>/` と `assignments/<id>/<version>/` へ置く。
+ * out/assignments/ の下は、公開の置き場（assignments/<単元>/）と同じ形にする。出力先の out/ は git に入れない。
+ * できた PDF は publish-assignments.py で `assignments/<単元>/v<版>/` と `assignments/<単元>/`（最新）へ置く。
  *
  * 紙面の画像は高解像度（deviceScaleFactor 6〜12）で撮ってあり、そのまま PDF にすると大きいので、
  * 印刷に要る解像度（紙面での大きさ × SCALE）まで縮めてから PDF にする。原本の HTML と画像は変えない。
@@ -21,18 +21,19 @@ import { fileURLToPath } from 'url';
 import { assertPublic } from '../check-public.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const OUT = `${DIR}/out/assignments`;
+const UNIT = 'chat';
+const OUT = `${DIR}/out/assignments/${UNIT}`;
 
 // 時間 → ワークシートのページ（0〜11 の通し番号）
 const HOURS = [
-    { id: 'jhs-tech-d2-chat-01-intro', pages: [0, 1, 2] },
-    { id: 'jhs-tech-d2-chat-02-input-output', pages: [3] },
-    { id: 'jhs-tech-d2-chat-03-message', pages: [4] },
-    { id: 'jhs-tech-d2-chat-04-mesh', pages: [5] },
-    { id: 'jhs-tech-d2-chat-05-find-problems', pages: [6] },
-    { id: 'jhs-tech-d2-chat-06-design', pages: [7] },
-    { id: 'jhs-tech-d2-chat-07-build-debug', pages: [8] },
-    { id: 'jhs-tech-d2-chat-08-evaluate-improve', pages: [9, 10, 11] },
+    { name: 'intro', pages: [0, 1, 2] },
+    { name: 'input-output', pages: [3] },
+    { name: 'message', pages: [4] },
+    { name: 'mesh', pages: [5] },
+    { name: 'find-problems', pages: [6] },
+    { name: 'design', pages: [7] },
+    { name: 'build-debug', pages: [8] },
+    { name: 'evaluate-improve', pages: [9, 10, 11] },
 ];
 
 // 紙面上の大きさ（CSS px）に対して何倍の画素を残すか。3 ≒ 288dpi
@@ -82,7 +83,8 @@ try {
         const n = await p.locator('.sheet').count();
         if (n !== 12) throw new Error(`expected 12 sheets, got ${n}`);
         for (const h of HOURS) {
-            fs.mkdirSync(`${OUT}/${h.id}`, { recursive: true });
+            const dir = `${OUT}/${h.name}/${teacher ? 'teacher' : 'student'}`;
+            fs.mkdirSync(dir, { recursive: true });
             await p.evaluate((pages) => {
                 document.querySelectorAll('.sheet').forEach((s, i) => {
                     s.style.display = pages.includes(i) ? '' : 'none';
@@ -90,7 +92,7 @@ try {
                     s.style.pageBreakAfter = i === pages[pages.length - 1] ? 'auto' : '';
                 });
             }, h.pages);
-            const file = `${OUT}/${h.id}/${teacher ? 'worksheet-teacher' : 'worksheet'}.pdf`;
+            const file = `${dir}/worksheet.pdf`;
             await p.pdf({ path: file, format: 'A4', printBackground: true });
             console.log(`${file}  ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
         }
@@ -102,7 +104,8 @@ try {
     if (fs.existsSync(rubric)) {
         const p = await b.newPage();
         await p.goto(`file://${rubric}`, { waitUntil: 'load' });
-        const file = `${OUT}/jhs-tech-d2-chat-rubric.pdf`;
+        fs.mkdirSync(`${OUT}/teacher`, { recursive: true });
+        const file = `${OUT}/teacher/rubric.pdf`;
         await p.pdf({ path: file, format: 'A4', printBackground: true, preferCSSPageSize: true });
         console.log(`${file}  ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
         await p.close();

@@ -1,0 +1,222 @@
+# -*- coding: utf-8 -*-
+"""単元の公開スクリプト（*/publish*.py）が共有する、assignments/ への置き方。
+
+置き場の形（docs/standard-assignments/README.md）:
+
+    assignments/index.json                      目録（全単元）
+    assignments/<単元>/                          最新
+      unit.json
+      teacher/rubric.pdf                        単元の資料（files にあるもの）
+      <時間>/
+        assignment.json
+        student/worksheet.pdf  teacher/worksheet.pdf
+    assignments/<単元>/v<版>/...                 版を固定（中身は最新と同じ形。変えない・消さない）
+
+- 版は単元で 1 つ。1 時間だけ直しても単元の版を上げる。
+- 描画スクリプトは out/assignments/<単元>/ に同じ形で PDF を作る。ここではそれを写し、JSON を書く。
+- v<版>/ が既にあれば上書きしない。--replace-unreleased のときだけ、まだ develop に無い版を置き直す。
+- 最新（<単元>/ の v<版>/ 以外）は、置いた版と同じ中身に置きかえる。
+- 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
+- 生徒向けの単元の入口（<単元>/index.html。最新だけに置く）を、目録から作り直す（unit-page.mjs）。
+- 最後に、先生向けのページ（入口・学校の種類・<単元>/teacher/）を目録から作り直す（pages/build.mjs）。
+"""
+import json, os, re, shutil, subprocess
+
+SCHEMA_VERSION = 2
+LICENSE = 'CC0-1.0'
+RELEASED_REF = 'origin/develop'
+SCHOOL_TYPES = ['es', 'jhs', 'hs']
+VERSION_RE = re.compile(r'^\d+\.\d+\.\d+$')
+NAME_RE = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
+# 単元・時間に使えない名前（URL の決まり。packages/scratch-gui/test/unit/standard-assignments.test.js と同じ）
+RESERVED = {'student', 'teacher', 'index', 'src', *SCHOOL_TYPES}
+VERSION_DIR_RE = re.compile(r'^v\d')
+
+
+def check_name(name):
+    if not NAME_RE.match(name) or name in RESERVED or VERSION_DIR_RE.match(name):
+        raise SystemExit(f'cannot use the name: {name}')
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=4)
+        f.write('\n')
+
+
+def read_json(path, default):
+    if not os.path.exists(path):
+        return default
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def is_released(path):
+    """その版のディレクトリが公開済み（RELEASED_REF にある）か。確かめられないときは公開済みとみなす。"""
+    try:
+        top = subprocess.run(['git', '-C', path, 'rev-parse', '--show-toplevel'],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        rel = os.path.relpath(os.path.realpath(path), os.path.realpath(top))
+        out = subprocess.run(['git', '-C', top, 'ls-tree', '-d', RELEASED_REF, '--', rel],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        return bool(out)
+    except (subprocess.CalledProcessError, OSError):
+        return True
+
+
+def copy(src, dest):
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copyfile(src, dest)
+
+
+def unit_meta(unit, version):
+    return {
+        'schemaVersion': SCHEMA_VERSION,
+        'name': unit['name'],
+        'version': version,
+        'title': unit['title'],
+        'description': unit['description'],
+        'schoolType': unit['schoolType'],
+        'grade': unit['grade'],
+        'subject': unit['subject'],
+        'curriculum': unit['curriculum'],
+        'order': unit['order'],
+        'hours': sum(t.get('hours', 1) for t in unit['times']),
+        'license': LICENSE,
+        'times': [t['name'] for t in unit['times']],
+        'files': unit['files'],
+    }
+
+
+def assignment_meta(unit, time, number, version):
+    meta = {
+        'schemaVersion': SCHEMA_VERSION,
+        'id': f"{unit['name']}-{time['name']}",
+        'unit': unit['name'],
+        'name': time['name'],
+        'version': version,
+        'number': number,
+        'title': time['title'],
+        'goal': time['goal'],
+        'schoolType': unit['schoolType'],
+        'grade': unit['grade'],
+        'subject': unit['subject'],
+        'curriculum': unit['curriculum'],
+        'hours': time.get('hours', 1),
+    }
+    if 'schedule' in time:
+        meta['schedule'] = time['schedule']
+    meta['starter'] = None
+    meta['license'] = LICENSE
+    if 'worksheetPages' in time:
+        meta['worksheetPages'] = time['worksheetPages']
+    meta['lessons'] = time['lessons']
+    meta['submit'] = time['submit']
+    meta['files'] = time['files']
+    return meta
+
+
+def index_entry(unit, version):
+    meta = unit_meta(unit, version)
+    return {
+        'name': meta['name'],
+        'version': version,
+        'title': meta['title'],
+        'schoolType': meta['schoolType'],
+        'grade': meta['grade'],
+        'subject': meta['subject'],
+        'curriculum': meta['curriculum'],
+        'order': meta['order'],
+        'hours': meta['hours'],
+        'files': meta['files'],
+        'times': [
+            {
+                'id': f"{unit['name']}-{t['name']}",
+                'name': t['name'],
+                'number': n,
+                'title': t['title'],
+                'hours': t.get('hours', 1),
+                'files': t['files'],
+            }
+            for n, t in enumerate(unit['times'], start=1)
+        ],
+    }
+
+
+def update_index(dest_root, unit, version):
+    path = os.path.join(dest_root, 'index.json')
+    index = read_json(path, {})
+    units = [u for u in index.get('units', []) if u['name'] != unit['name']]
+    units.append(index_entry(unit, version))
+    units.sort(key=lambda u: (SCHOOL_TYPES.index(u['schoolType']), u['order']))
+    write_json(path, {
+        'schemaVersion': SCHEMA_VERSION,
+        'license': LICENSE,
+        'units': units,
+        'upcoming': index.get('upcoming', []),
+        'moved': index.get('moved', []),
+    })
+
+
+def build(fixed, unit, version, out_dir):
+    """v<版>/ を作る。"""
+    for f in unit['files']:
+        copy(os.path.join(out_dir, f['file']), os.path.join(fixed, f['file']))
+    write_json(os.path.join(fixed, 'unit.json'), unit_meta(unit, version))
+    for n, t in enumerate(unit['times'], start=1):
+        for f in t['files']:
+            copy(os.path.join(out_dir, t['name'], f['file']), os.path.join(fixed, t['name'], f['file']))
+        write_json(os.path.join(fixed, t['name'], 'assignment.json'), assignment_meta(unit, t, n, version))
+
+
+def replace_latest(unit_dir, fixed):
+    """<単元>/ の v<版>/ 以外を、置いた版と同じ中身にする。"""
+    for name in os.listdir(unit_dir):
+        if VERSION_DIR_RE.match(name):
+            continue
+        p = os.path.join(unit_dir, name)
+        shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    shutil.copytree(fixed, unit_dir, dirs_exist_ok=True)
+
+
+def write_unit_pages(dest_root):
+    """目録から、生徒向けの単元の入口（<単元>/index.html）を作り直す。"""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'unit-page.mjs')
+    subprocess.run(['node', script, dest_root], check=True)
+
+
+def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
+    if not VERSION_RE.match(version):
+        raise SystemExit(f'version must be x.y.z: {version}')
+    check_name(unit['name'])
+    for t in unit['times']:
+        check_name(t['name'])
+    unit_dir = os.path.join(dest_root, unit['name'])
+    fixed = os.path.join(unit_dir, f'v{version}')
+    if os.path.exists(fixed) and replace_unreleased and not is_released(fixed):
+        print(f'replace (not released yet): {fixed}')
+        shutil.rmtree(fixed)
+    if os.path.exists(fixed):
+        print(f'skip (fixed version exists): {fixed}')
+    else:
+        build(fixed, unit, version, out_dir)
+    replace_latest(unit_dir, fixed)
+    update_index(dest_root, unit, version)
+    write_unit_pages(dest_root)
+    build_pages()
+    print('done')
+
+
+def build_pages():
+    """先生向けのページを目録から作り直す（最新の <単元>/ を置きかえると teacher/index.html も消えるため）。"""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pages', 'build.mjs')
+    subprocess.run(['node', script], check=True)
+
+
+def main(unit, out_dir, argv):
+    """python3 <publish>.py assignments <版> [--replace-unreleased]"""
+    args = [a for a in argv if not a.startswith('--')]
+    if len(args) != 2:
+        raise SystemExit('usage: publish.py <assignments dir> <version> [--replace-unreleased]')
+    publish(args[0], unit, args[1], out_dir, replace_unreleased='--replace-unreleased' in argv)

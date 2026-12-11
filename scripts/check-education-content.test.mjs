@@ -31,7 +31,7 @@ test('the classroom grading feature and other files pass', () => {
             'packages/scratch-gui/src/lib/classroom-evaluation/grading-ai.js',
             'packages/scratch-gui/test/unit/lib/classroom-evaluation/grading-csv.test.js',
             'docs/classroom/ai-evaluation-guide.md',
-            'assignments/jhs-tech-d3-control-01-intro/worksheet.pdf',
+            'assignments/sensor-control/intro/student/worksheet.pdf',
             'docs/examples/README.md',
             'example.md',
         ]),
