@@ -14,6 +14,7 @@ import {
     fetchStandardAssignment,
     fetchStandardIndex,
     filterSeriesBySchool,
+    initialStandardSchool,
     standardAssignmentsBaseUrl,
     standardFilesFor,
 } from '../../lib/classroom-standard-assignments.js';
@@ -22,6 +23,7 @@ import {
     standardMessages,
     standardTextMessages,
 } from '../../lib/classroom-standard-messages.js';
+import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
 import { COURSES } from '../../lib/lessons/courses.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -250,7 +252,10 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
             .then((json) => {
                 if (!alive) return;
                 setIndex(json);
-                const first = filterSeriesBySchool(json, 'all').find((s) => (s.assignments || []).length > 0);
+                // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。
+                const startSchool = initialStandardSchool(json, loadStandardSchool());
+                setSchool(startSchool);
+                const first = filterSeriesBySchool(json, startSchool).find((s) => (s.assignments || []).length > 0);
                 if (first) setCurrentId(first.assignments[0].id);
             })
             .catch(() => alive && setIndexFailed(true));
@@ -285,6 +290,7 @@ const TeacherStandardAssignments = ({ baseUrl, fetchFn, isLoading, onCancel, onC
         (e) => {
             const next = e.target.value;
             setSchool(next);
+            saveStandardSchool(next);
             const visible = new Set(
                 filterSeriesBySchool(index, next).flatMap((s) => (s.assignments || []).map((a) => a.id)),
             );

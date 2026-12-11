@@ -13,6 +13,7 @@ import {
     fetchStandardIndex,
     fetchStandardSeries,
     filterSeriesBySchool,
+    initialStandardSchool,
     isStandardTopicSection,
     newerStandardVersion,
     orderStandardSelection,
@@ -84,6 +85,21 @@ describe('filterSeriesBySchool', () => {
         expect(es.length).toBeGreaterThan(0);
         expect(es.every((s) => s.schoolType === 'es')).toBe(true);
         expect(filterSeriesBySchool(null, 'all')).toEqual([]);
+    });
+});
+
+describe('initialStandardSchool', () => {
+    test('starts with the school type chosen last time (#3431)', () => {
+        expect(initialStandardSchool(INDEX, 'jhs')).toBe('jhs');
+        expect(initialStandardSchool(INDEX, 'es')).toBe('es');
+        expect(initialStandardSchool(INDEX, 'all')).toBe('all');
+    });
+
+    test('back to all when the remembered type is not in the catalog', () => {
+        expect(initialStandardSchool(INDEX, 'hs')).toBe('all');
+        expect(initialStandardSchool({ series: [{ id: 'x', schoolType: 'es' }] }, 'jhs')).toBe('all');
+        expect(initialStandardSchool(INDEX, null)).toBe('all');
+        expect(initialStandardSchool(null, 'jhs')).toBe('all');
     });
 });
 

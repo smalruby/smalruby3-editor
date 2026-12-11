@@ -114,7 +114,8 @@ smalruby3-editor/
 │   │   │   ├── classroom-assignment-goal.js ← ゴールのカードの数（N・★ M・レッスン。課題の帯と同じ数え方・純粋）
 │   │   │   ├── classroom-read-wait.js ← 参加した直後に始めるボタンを待たせる秒（文字数で 2〜5 秒・純粋）
 │   │   │   ├── classroom-lesson-settings.js ← 課題のレッスンの設定の純粋ロジック（下書き ↔ API の lesson・完了の条件・採点の点）
-│   │   │   ├── classroom-standard-assignments.js ← 標準課題（assignments/）を読み、選んだものを単元の順に並べ、課題の内容（ページ・レッスン・standardSource）に変える純粋ロジック（#3036）。版の比較・違い・先生用の資料の取り出し・［新しい版の内容にする］のページ（#3037）。課題の行の「📘 第 N 時」の札を付ける課題の判断（`standardMarkNumbers`・#3424）
+│   │   │   ├── classroom-standard-assignments.js ← 標準課題（assignments/）を読み、選んだものを単元の順に並べ、課題の内容（ページ・レッスン・standardSource）に変える純粋ロジック（#3036）。版の比較・違い・先生用の資料の取り出し・［新しい版の内容にする］のページ（#3037）。課題の行の「📘 第 N 時」の札を付ける課題の判断（`standardMarkNumbers`・#3424）。「学校の種類」をどれで始めるか（`initialStandardSchool`・#3431）
+│   │   │   ├── classroom-standard-school-storage.js ← 標準課題の「学校の種類」で前に選んだものを localStorage に読み書きする（#3431）
 │   │   │   ├── classroom-standard-messages.js ← 標準課題の言葉（課題のページに書く言葉。作るときと［新しい版の内容にする］で共有）
 │   │   │   ├── classroom-course-picker.js ← コースの一覧の純粋ロジック（対象・カテゴリの絞り込み・チャレンジの数・機材）
 │   │   │   ├── classroom-lesson-progress.js ← 先生の進み具合の純粋ロジック（座席の色・表の記号・できた人・並べ方・CSV）
