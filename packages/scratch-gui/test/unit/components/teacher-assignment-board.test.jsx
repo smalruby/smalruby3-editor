@@ -1374,6 +1374,21 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
             expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
         });
 
+        test('［授業］: a class with only topics has no assignment either', () => {
+            renderBoard({
+                group: { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] },
+                classrooms: [],
+                onCreateFromStandard: jest.fn(),
+            });
+            expect(byTestId('classroom-board-section-第1回')).toBeInTheDocument();
+            expect(byTestId('classroom-board-empty-standard')).toBeInTheDocument();
+        });
+
+        test('the button is disabled while a request runs, as［＋ 作成 ▾］', () => {
+            renderBoard({ classrooms: [], isLoading: true, onCreateFromStandard: jest.fn() });
+            expect(byTestId('classroom-board-empty-standard-open')).toBeDisabled();
+        });
+
         test('no button when the board cannot create from them', () => {
             renderBoard({ classrooms: [] });
             expect(byTestId('classroom-board-empty-standard')).not.toBeInTheDocument();

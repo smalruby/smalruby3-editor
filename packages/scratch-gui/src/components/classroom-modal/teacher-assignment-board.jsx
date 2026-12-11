@@ -846,11 +846,12 @@ StreamItem.propTypes = {
  * ［＋ 作成 ▾］). The same screen as［＋ 作成 ▾］→「📘 標準課題」 opens.
  * @param {object} props - component props
  * @param {string} props.testId - data-testid of the block; the button gets `${testId}-open`
+ * @param {boolean} props.isLoading - disable while a request runs (as［＋ 作成 ▾］)
  * @param {Function} props.onOpen - opens the standard assignments
  * @returns {React.ReactElement} the hint and the button
  */
-const EmptyStandardHint = ({ testId, onOpen }) => (
-    <div className={styles.boardEmptyStandard} data-testid={testId}>
+const EmptyStandardHint = ({ testId, isLoading, onOpen }) => (
+    <div data-testid={testId}>
         <p className={styles.boardEmptyStandardText}>
             <FormattedMessage
                 defaultMessage="📘 You can create a whole unit of assignments at once from the standard assignments."
@@ -858,7 +859,7 @@ const EmptyStandardHint = ({ testId, onOpen }) => (
                 id="gui.classroom.board.emptyStandardHint"
             />
         </p>
-        <ClassroomButton dataTestId={`${testId}-open`} variant="secondary" onClick={onOpen}>
+        <ClassroomButton dataTestId={`${testId}-open`} disabled={isLoading} variant="secondary" onClick={onOpen}>
             <FormattedMessage
                 defaultMessage="📘 Create from standard assignments"
                 description="Button under the empty text of a class: opens the standard assignments (#3430)"
@@ -870,6 +871,7 @@ const EmptyStandardHint = ({ testId, onOpen }) => (
 
 EmptyStandardHint.propTypes = {
     testId: PropTypes.string.isRequired,
+    isLoading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
 };
 
@@ -1809,6 +1811,7 @@ const TeacherAssignmentBoard = ({
                                     </p>
                                     {onCreateFromStandard ? (
                                         <EmptyStandardHint
+                                            isLoading={isLoading}
                                             testId="classroom-board-stream-empty-standard"
                                             onOpen={handleOpenStandardFromStream}
                                         />
@@ -2065,7 +2068,9 @@ const TeacherAssignmentBoard = ({
                 // R6: only this list frame scrolls (its length follows the number of
                 // assignments); the tabs and［＋ 作成 ▾］stay visible above it.
                 <div className={styles.boardList} data-testid="classroom-board-list">
-                    {sections.length === 0 ? (
+                    {/* No assignment yet (#3430): a class with only topics has empty topic sections,
+                        and is still empty. */}
+                    {classrooms.length === 0 ? (
                         <div className={styles.boardEmptyBox}>
                             <p className={styles.boardEmpty} data-testid="classroom-board-empty">
                                 <FormattedMessage
@@ -2078,6 +2083,7 @@ const TeacherAssignmentBoard = ({
                             </p>
                             {onCreateFromStandard ? (
                                 <EmptyStandardHint
+                                    isLoading={isLoading}
                                     testId="classroom-board-empty-standard"
                                     onOpen={handleOpenStandard}
                                 />
