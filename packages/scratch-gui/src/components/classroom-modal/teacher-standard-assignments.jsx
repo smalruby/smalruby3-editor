@@ -365,9 +365,12 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             const ids = standardTimesOf(series).map((t) => t.id);
             const on = e.target.checked;
             // 作成済みの時間は外して選ぶ（#3432）。外さないと、名前に「(2)」が付いた同じ時間の課題が増える。
+            // 先生がもうチェックしている作成済みの時間は、先生が選んだものなので外さない。
             const { pick, skipped: left } = standardUnitPick(series, createdCounts);
             const rest = (prev) => prev.filter((x) => !ids.includes(x));
-            setChecked((prev) => (on ? [...rest(prev), ...pick] : rest(prev)));
+            setChecked((prev) =>
+                on ? [...rest(prev), ...ids.filter((id) => pick.includes(id) || prev.includes(id))] : rest(prev),
+            );
             setSkipped((prev) => (on ? [...rest(prev), ...left] : rest(prev)));
         },
         [index, createdCounts],
