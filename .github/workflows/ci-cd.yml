@@ -384,6 +384,20 @@ jobs:
           EOF
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
+      # scratch-svg-renderer / scratch-render / scratch-vm: restored from the dist cache when none of
+      # their inputs changed (the key hashes NODE_ENV and the values scratch-vm bakes in, so it is
+      # not the cache of the test jobs or of the preview). Their typedoc (playground/) is not built:
+      # nothing deploys it.
+      - name: Build dependency packages
+        env:
+          NODE_ENV: production
+          MESH_GRAPHQL_ENDPOINT: ${{ secrets.MESH_GRAPHQL_ENDPOINT }}
+          MESH_API_KEY: ${{ secrets.MESH_API_KEY }}
+          MESH_AWS_REGION: ${{ secrets.MESH_AWS_REGION }}
+          MESH_DATA_UPDATE_INTERVAL_MS: ${{ vars.MESH_DATA_UPDATE_INTERVAL_MS }}
+          MESH_EVENT_BATCH_INTERVAL_MS: ${{ vars.MESH_EVENT_BATCH_INTERVAL_MS }}
+          SCRATCH_API_PROXY_ENDPOINT: ${{ vars.SCRATCH_API_PROXY_ENDPOINT }}
+        uses: ./.github/actions/build-dependency-packages
       - name: Run Build
         env:
           NODE_ENV: production
@@ -410,7 +424,12 @@ jobs:
           # Settings > Secrets and variables > Actions > Variables.
           ADMIN_API_ENDPOINT: ${{ vars.ADMIN_API_ENDPOINT }}
           ADMIN_GOOGLE_CLIENT_ID: ${{ vars.ADMIN_GOOGLE_CLIENT_ID }}
-        run: npm run build
+        # `npm run build` of the other workspaces, in the order of package.json (the dependency
+        # packages above are left out).
+        run: >-
+          npm run build $(node -p "require('./package.json').workspaces
+          .filter(w => !['packages/scratch-svg-renderer', 'packages/scratch-render', 'packages/scratch-vm'].includes(w))
+          .map(w => '--workspace=' + w).join(' ')")
       - name: Generate version.json
         run: |
           echo '{"commitId":"${{ github.sha }}"}' > packages/scratch-gui/build/version.json
