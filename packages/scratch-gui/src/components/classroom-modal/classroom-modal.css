@@ -2151,15 +2151,17 @@ $seat-tile-min: 36px;
    「✕ ＋ 課題名」の行（［課題を保存］がある）より下をスクロールする枠 1 本にし、
    中の列は中身の高さのまま並べる。［課題を保存］は枠の外なので、いつも見える（R6）。 */
 .detail-two-pane-layout.detail-single-scroll {
+    /* grid の行を「高いほうの列の中身の高さ（短いときは枠の高さ）」にし、両方の列をその高さにする。
+       flex の行は枠の高さまでしか伸びず、スクロールした先で右の列の線が途中で切れる。 */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(max-content, 1fr);
     overflow-y: auto;
-    align-items: flex-start;
 }
 
-/* 列は中身の高さ。短いときは枠の高さまで伸ばす（レッスン欄・詳しい設定を重ねて出す余白と、右の列の線）。 */
+/* 列は中で区切らない（スクロールは枠 1 本）。 */
 .detail-single-scroll > .detail-left-pane,
 .detail-single-scroll > .detail-right-pane {
-    min-height: 100%;
-    box-sizing: border-box;
     overflow-y: visible;
 }
 
@@ -2202,13 +2204,9 @@ $seat-tile-min: 36px;
 
     /* ［説明］は縦に並べた 2 つの列を、中身の高さのまま 1 本の枠でスクロールする（#3434）。 */
     .detail-two-pane-layout.detail-single-scroll {
-        align-items: stretch;
-    }
-
-    .detail-single-scroll > .detail-left-pane,
-    .detail-single-scroll > .detail-right-pane {
-        flex: 0 0 auto;
-        min-height: 0;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        grid-auto-rows: max-content;
     }
 }
 
