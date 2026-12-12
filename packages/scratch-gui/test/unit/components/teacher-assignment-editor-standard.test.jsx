@@ -7,7 +7,7 @@
  * - 「詳しい設定」に、標準課題の id と版を出す。
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherAssignmentEditor from '../../../src/components/classroom-modal/teacher-assignment-editor.jsx';
@@ -99,10 +99,33 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
     test('"Cancel" in the dialog changes nothing (#3427)', () => {
         const standard = standardOf();
         renderEditor(standard);
+        // A real click focuses the button; fireEvent.click does not.
+        screen.getByTestId('classroom-standard-apply').focus();
         fireEvent.click(screen.getByTestId('classroom-standard-apply'));
         fireEvent.click(screen.getByTestId('classroom-standard-apply-cancel'));
         expect(screen.queryByTestId('classroom-standard-apply-confirm')).toBeNull();
         expect(standard.onApplyNewVersion).not.toHaveBeenCalled();
+        // Back on the button that opened the dialog.
+        expect(screen.getByTestId('classroom-standard-apply')).toHaveFocus();
+    });
+
+    test('after "Replace" the focus moves to the text of page 1 (#3475)', async () => {
+        const standard = standardOf({ onApplyNewVersion: jest.fn(() => Promise.resolve(true)) });
+        renderEditor(standard);
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
+        await waitFor(() => expect(screen.getByTestId('classroom-assignment-page-text-0')).toHaveFocus());
+    });
+
+    test('the new version could not be put in: the focus stays on the button (#3475)', async () => {
+        const standard = standardOf({ onApplyNewVersion: jest.fn(() => Promise.resolve(false)) });
+        renderEditor(standard);
+        screen.getByTestId('classroom-standard-apply').focus();
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
+        await act(() => Promise.resolve());
+        expect(standard.onApplyNewVersion).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('classroom-standard-apply')).toHaveFocus();
     });
 
     test('the kept version could not be read: the notice has no "See the differences"', () => {

@@ -213,9 +213,11 @@ describe('useTeacherAssignment — the standard assignment it comes from (#3037)
         const { deps, hook } = setup();
         await settle();
         await settle();
+        let applied;
         await act(async () => {
-            await hook.result.current.standard.onApplyNewVersion();
+            applied = await hook.result.current.standard.onApplyNewVersion();
         });
+        expect(applied).toBe(true);
         await settle();
         const current = hook.result.current;
         expect(mockSetAssignment).not.toHaveBeenCalled();
@@ -296,9 +298,11 @@ describe('useTeacherAssignment — the standard assignment it comes from (#3037)
         const { deps, hook } = setup();
         await settle();
         await settle();
+        let applied;
         await act(async () => {
-            await hook.result.current.standard.onApplyNewVersion();
+            applied = await hook.result.current.standard.onApplyNewVersion();
         });
+        expect(applied).toBe(false);
         expect(deps.showError).toHaveBeenCalledTimes(1);
         expect(hook.result.current.editorPages[0].text).toBe('old');
         expect(hook.result.current.starterMode).toBe('none');
@@ -314,9 +318,11 @@ describe('useTeacherAssignment — the standard assignment it comes from (#3037)
         await settle();
         await settle();
         global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 500 }));
+        let applied;
         await act(async () => {
-            await hook.result.current.standard.onApplyNewVersion();
+            applied = await hook.result.current.standard.onApplyNewVersion();
         });
+        expect(applied).toBe(false);
         expect(deps.showError).toHaveBeenCalledTimes(1);
         expect(hook.result.current.editorPages[0].text).toBe('old');
         expect(hook.result.current.standard.source.version).toBe(OLD);
