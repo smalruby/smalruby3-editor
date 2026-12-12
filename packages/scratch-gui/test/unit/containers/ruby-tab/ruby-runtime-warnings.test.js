@@ -401,6 +401,35 @@ describe('RubyRuntimeWarnings', () => {
             expect(editor.revealLineInCenter).toHaveBeenCalledWith(3);
         });
 
+        test('the words of the row it stopped at say it stopped there, not how it goes on', async () => {
+            const { changes, divideByZero, editor, monaco, warnings } = setup({ stopOnViolation: true });
+            warnings.startRun();
+            divideByZero('cat', true);
+            await settle();
+            await settle();
+            jest.advanceTimersByTime(FLUSH_MS);
+            const stopped =
+                '7 / 0: it cannot divide by 0. It stopped here. ' +
+                'In Ruby, / of an integer by 0 stops with ZeroDivisionError.';
+            // The list of the warnings, the exception under the line and the marker of the line (Issue #2945).
+            expect(changes[changes.length - 1][0].text).toBe(stopped);
+            const node = zonesOf(editor)[0].domNode;
+            expect(node.querySelector('.ruby-runtime-stop-text').textContent).toBe(stopped);
+            expect(node.textContent).not.toContain('It goes on');
+            const calls = monaco.editor.setModelMarkers.mock.calls;
+            expect(calls[calls.length - 1][2].map((marker) => marker.message)).toEqual([stopped]);
+        });
+
+        test('a row that goes on keeps the words of how it goes on', async () => {
+            const { changes, divideByZero, warnings } = setup();
+            warnings.startRun();
+            divideByZero('cat');
+            await settle();
+            await settle();
+            jest.advanceTimersByTime(FLUSH_MS);
+            expect(changes[changes.length - 1][0].text).toMatch(/It goes on with Infinity as the result\./);
+        });
+
         test('stopping in another sprite selects it and puts the exception under its line', async () => {
             const { editor, randomBelowOne, selectTarget, warnings } = setup({ stopOnViolation: true });
             warnings.startRun();

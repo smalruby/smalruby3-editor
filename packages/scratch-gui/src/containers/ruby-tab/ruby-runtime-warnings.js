@@ -440,7 +440,8 @@ class RubyRuntimeWarnings {
                 const line = lines.lineOf(event.blockId);
                 const key = `${target.id}:${runtimeWarningKey({ checkId: described.checkId, line, blockId: event.blockId })}`;
                 if (!this._rows.has(key)) {
-                    const text = rubyRuntimeWarningText(described, this.getIntl());
+                    const intl = this.getIntl();
+                    const text = rubyRuntimeWarningText(described, intl);
                     this._rows.set(key, {
                         key,
                         targetId: target.id,
@@ -451,6 +452,8 @@ class RubyRuntimeWarnings {
                         text,
                         expression: expressionOf(described, text),
                         exception: rubyExceptionOf(described),
+                        // The words when the stop mode stops at it: it stopped there, not how it goes on.
+                        stoppedText: rubyRuntimeWarningText(described, intl, { stopped: true }),
                         stopped: false,
                         count: 0,
                         details: runtimeWarningDetails(waiting.snapshot, {
@@ -484,8 +487,11 @@ class RubyRuntimeWarnings {
         // exception takes the place of the last, as Ruby shows the exception of the last run.
         if (!row || (this._stop && this._stop.key === key)) return;
         row.stopped = true;
+        // The list, the exception under the line and the marker all say it stopped there (Issue #2945).
+        row.text = row.stoppedText;
         this._stop = { key };
         this._changed();
+        if (this.vm.editingTarget && this.vm.editingTarget.id === row.targetId) this.showMarkers();
         if (!this.vm.runtime.getTargetById(row.targetId)) return;
         if (!this.vm.editingTarget || this.vm.editingTarget.id !== row.targetId) this.selectTarget(row.targetId);
         if (!row.line) return;
