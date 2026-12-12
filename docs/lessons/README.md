@@ -110,7 +110,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `checkCount` | number | レッスンの ✓（「全部できた」）に要る、**必須のチャレンジ**のできた数。**書いていなければ必須のチャレンジの数**（全部。発展は数えない）。書いても必須の数を超えない。テーマを選んでやるレッスン（「チャットをつくろう」のレッスン 5）だけ `1` |
 
 `checkCount` を書いたレッスンは、その数だけできれば ✓ がつく。まだ残りのチャレンジがあるときの「できた！」は、
-見出しを「レッスン n クリア！」、2 行目を「「レッスン名」は n つできました。このレッスンはこれでクリア」にする（「ぜんぶ」とは言わない）。
+見出しを「レッスン n クリア！」、2 行目を「「レッスン名」は n こできました。このレッスンはこれでクリア」にする（「ぜんぶ」とは言わない）。
 コースの ✓ はチャレンジのあるレッスンが全部 ✓ のとき（チャレンジが 0 のレッスンは外す）、レッスン表のコースの進み具合（数とバー）は
 レッスンごとに `checkCount` までを数える（バーがいっぱいになるのと ✓ をそろえる）。
 
@@ -132,7 +132,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | どこ | 必須 | 発展 |
 |---|---|---|
 | レッスン・コースの ✓、レッスン表の「n / m」とバー | 数える | 数えない |
-| 「できた！」の「このレッスンは、あと n つ」 | 数える | 数えない |
+| 「できた！」の「このレッスンは、あと n こ」 | 数える | 数えない |
 | 「できた！」の場面（`completedAction`） | 全部できたらレッスンの場面（次のレッスンへ／レッスン表へ） | 残っていても先へ進める |
 | 「次はこれ！」（`lessonsLibraryFocus`） | 残っていれば先に選ぶ | 必須が全部できたら選ぶ |
 | レッスン表のカード | ふつう | 右上に **☆**・**点線の枠**（`data-advanced="true"`・「次はこれ！」やホバーでも点線のまま） |
@@ -1552,9 +1552,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `lesson-completed-toast-title` | div | 「できた！」／「レッスン n ぜんぶできた！」／「レッスン n クリア！」／「レッスン n 発展まで ぜんぶできた！」 |
 | `lesson-completed-toast-dots` | span | レッスンの中のできた数の丸 |
 | `lesson-completed-toast-dot` | span | 丸 1 つ（`data-completed` = できたか、`data-current` = いまできたものか、`data-advanced` = 発展か（点線の丸）） |
-| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n つ」（レッスンの途中だけ。必須だけを数える） |
-| `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n つにも挑戦できます」、`true` なら「☆ 発展の n つもできました。すごい！」 |
-| `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n つ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
+| `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n こ」（レッスンの途中だけ。必須だけを数える） |
+| `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n こにも挑戦できます」、`true` なら「☆ 発展の n こもできました。すごい！」 |
+| `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n こ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
 | `lesson-completed-toast-next` | button | 「次のチャレンジへ」／「次のレッスンへ」／「レッスン表へ」。`data-action` が `next` / `otherLessons` / `library`（`COMPLETED_ACTIONS`） |
 | `lesson-completed-toast-close` | button | 「もう少し見る」（閉じるだけ） |
 | `lesson-completed-toast-submit` | button | 「課題を提出する」（クラスの課題がはじめて課題クリアになり、作品も提出する課題のときだけ。主ボタン） |
@@ -1581,9 +1581,9 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 
 | 場面（`completedAction`） | タイトル | 2 行目 | ボタン | 色・アイコン |
 |---|---|---|---|---|
-| `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n つ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
-| `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n つ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
-| `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n つ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
+| `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n こ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
+| `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n こ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
+| `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n こ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
 
 見出しは、語のまとまりを区切る空白の所だけで折り返す（`word-break: keep-all`。「ぜんぶでき / た！」にしない）。
 日本語の見出しの文言は、まとまりを空白で区切って書く（例「レッスン {number} はってんまで ぜんぶできた！」）。
@@ -1593,8 +1593,8 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 
 | 発展 | タイトル | 2 行目 | 3 行目（`lesson-completed-toast-advanced`） |
 |---|---|---|---|
-| 残っている | レッスン n クリア！（「ぜんぶ」と言わない） | 「「レッスン名」は 3 つできました。このレッスンはこれでクリア」（コースが全部できたときは「これで全部です」） | ☆ 発展の n つにも挑戦できます |
-| 全部できた | レッスン n 発展まで ぜんぶできた！ | 「「レッスン名」の 3 つ、全部できました」（同上） | ☆ 発展の n つもできました。すごい！ |
+| 残っている | レッスン n クリア！（「ぜんぶ」と言わない） | 「「レッスン名」は 3 こできました。このレッスンはこれでクリア」（コースが全部できたときは「これで全部です」） | ☆ 発展の n こにも挑戦できます |
+| 全部できた | レッスン n 発展まで ぜんぶできた！ | 「「レッスン名」の 3 こ、全部できました」（同上） | ☆ 発展の n こもできました。すごい！ |
 
 丸はレッスンのチャレンジの並び順で、できたもの = 塗り、いまできたもの = 塗り＋外側の輪。数（レッスン番号・
 レッスン名・コース名・できたかどうか）は `containers/lesson-goal-watcher.jsx` が `findChallenge` と記録
@@ -3020,7 +3020,7 @@ partner: {
 | `screenshots/0308-lessons-library-categories-1300x600.png` | カテゴリの見出し（きほん・音と図形・アプリ・ゲーム・ハードウェア）とジャンルの色の地、コース名の横の教科・学年の印（コースはたたんである）。上の段はジャンルへのリンク |
 | `screenshots/0310-lessons-library-genre-nav-1300x600.png` | ジャンルのリンクで「ハードウェア」を押したところ。ハードウェアの見出しまでスクロールし、リンクに白い地と緑の輪の印が付く。万歩計（小 6）が先 |
 | `screenshots/0311-lessons-library-800x600.png` | 800×600 の狭い窓。チャレンジのカードが 3 列に折り返し、はみ出さない |
-| `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n つ」・次のチャレンジへ・もう少し見る） |
+| `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
 | `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・次のレッスンへ） |
 | `screenshots/0104-completed-toast-quiz-1300x600.png` | ふりかえりのクイズのある「できた！」（選ぶ前）。撮影のため、チャレンジ 3 に見本のクイズを足して撮った（いまのコースのチャレンジはクイズを持たない） |
@@ -3301,11 +3301,11 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/open-lessons-library.js` | レッスン表をいまのレッスンを見せて開く（`openLessonsLibraryAt`。「次のチャレンジ」が使う）・クラスの課題のチャレンジだけで開く（`openAssignmentLessonsLibrary`。「はじめる」「レッスンを続ける」）・メニューとドロワーの「レッスン」の開き方（`openMenuLessonsLibrary` / `menuLessonsProps` / `mergeMenuLessonsProps`。課題に参加中は課題だけ） |
 | `packages/scratch-gui/src/lib/lessons/replace-confirm.js` | チャレンジを始めるときに作品を置きかえる確認を出すか（`startNeedsReplaceConfirm`。レッスンの作品からは出さない） |
 | `packages/scratch-gui/test/unit/lib/lessons/open-lessons-library.test.js` | 上のメニューの「レッスン」の開き方の unit テスト（課題に参加中・リロードのあと・参加していない・レッスンの無い課題・先生） |
-| `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n つ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
+| `packages/scratch-gui/src/lib/lessons/assignment-progress.js` | クラスの課題のレッスンの数え方（設定をそろえる・条件の数・あと n こ・課題クリア・メニューバーの印・はじめての課題クリア・レッスン表を課題のチャレンジに絞る・次にやる課題のチャレンジ・クラスへ送る分の記録）の純粋関数 |
 | `packages/scratch-gui/test/unit/lib/lessons/assignment-progress.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/components/lesson-assignment-band/` | クラスの課題の帯（レッスン表の上の 1 行の文・課題バーの小さな帯・クラスの画面の丸と数） |
 | `packages/scratch-gui/src/components/classroom-modal/classroom-menu-status.jsx` | メニューバーの課題の横の印（提出状態、レッスンの課題では ○ / 2/4 / ✓） |
-| `packages/scratch-gui/test/integration/smalruby-lessons-next-challenge.test.js` | 「できた！」の「次のチャレンジ」→ レッスン表のいまのレッスン・「次はこれ！」→ 選ぶと開く。3 つの場面のタイトル・丸・「あと n つ」・2 行目・ボタンの文言（Selenium） |
+| `packages/scratch-gui/test/integration/smalruby-lessons-next-challenge.test.js` | 「できた！」の「次のチャレンジ」→ レッスン表のいまのレッスン・「次はこれ！」→ 選ぶと開く。3 つの場面のタイトル・丸・「あと n こ」・2 行目・ボタンの文言（Selenium） |
 | `packages/scratch-gui/src/containers/lessons-library.jsx` | レッスン表のコンテナ（開くたびに記録を取り込む・チャレンジを押したら `startChallenge` + 閉じる）。`gui.jsx` に常時マウント（Smalruby マーカー `lessons library`） |
 | `packages/scratch-gui/src/reducers/modals.js` | `lessonsLibrary` モーダルの開閉（Smalruby マーカー `lessons library`） |
 | `packages/scratch-gui/src/components/mobile-drawer/mobile-drawer.jsx` | SP のドロワーの「レッスン」 |

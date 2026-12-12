@@ -223,7 +223,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-joined-seat-number` | span | 出席番号（0埋め2桁） |
 | `classroom-joined-assignment` | div | 課題名（課題名がある場合のみ） |
 | `classroom-joined-lesson-notice` | div | レッスンの課題のゴールのカードの入れ物（レッスンの課題のときだけ） |
-| `classroom-joined-goal` | section | ゴールのカード（「チャレンジを N つクリア（★ M つはかならず）」・レッスン・提出）。中の `classroom-joined-goal-count` / `-lessons` / `-next` は課題パネルの `classroom-assignment-goal-*` と同じ |
+| `classroom-joined-goal` | section | ゴールのカード（「チャレンジを N こクリア（★ M こはかならず）」・レッスン・提出）。中の `classroom-joined-goal-count` / `-lessons` / `-next` は課題パネルの `classroom-assignment-goal-*` と同じ |
 
 ### 生徒: ステータス（おかえりなさい）
 
@@ -363,7 +363,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-challenge-{challengeId}` | input (checkbox) | チャレンジ |
 | `classroom-lesson-required-{challengeId}` | button | 必須と発展の印。「★ 必須（A）」（`aria-pressed="true"`）/「☆ 発展（S）」。押すと切りかわる（名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
 | `classroom-lesson-completion-all` / `-count` | input (radio) | 完了の条件「全部」/「n こ（必須をふくむ）」 |
-| `classroom-lesson-completion-count-value` | input (number) | 「n つ」の n（必須の数（最低 1）〜選んだ数。名前は「完了の条件の数」。打っている途中は直さず、欄を出る・Enter のときに範囲へ収める） |
+| `classroom-lesson-completion-count-value` | input (number) | 「n こ」の n（必須の数（最低 1）〜選んだ数。名前は「完了の条件の数」。打っている途中は直さず、欄を出る・Enter のときに範囲へ収める） |
 | `classroom-lesson-sentence` | span | 生徒に出る文（「6 こ のうち 4 こ（★ 2 こをふくむ）」） |
 | `classroom-lesson-submit-no` / `-yes` | input (radio) | 「提出しない（レッスンだけ）」（既定）/「最後に作品も提出する」 |
 | `classroom-lesson-dropped-notice` | p | 保存したチャレンジを外したときの注意（送られた進み具合は残るが数えない） |
@@ -399,7 +399,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-assignment-close` | button | 主ボタン「とじる」（「課題を見る」から開き直したときの最後のページ。始め方は出さない） |
 | `classroom-assignment-lesson-notice` | div | レッスンの課題のゴールのカードの入れ物（最後のページ。開き直したときも出す） |
 | `classroom-assignment-goal` | section | ゴールのカード |
-| `classroom-assignment-goal-count` | p | 「チャレンジを N つクリア（★ M つはかならず）」（★ が 0 なら括弧は出さない） |
+| `classroom-assignment-goal-count` | p | 「チャレンジを N こクリア（★ M こはかならず）」（★ が 0 なら括弧は出さない） |
 | `classroom-assignment-goal-lessons` | p | 「レッスン: レッスン 1「…」、レッスン 2「…」」（課題のチャレンジがあるレッスン） |
 | `classroom-assignment-goal-next` | p | 作品も提出する課題は「そのあと、自分のプログラムをつくって提出しよう」、提出しない課題は「クリアしたら課題クリア！」 |
 

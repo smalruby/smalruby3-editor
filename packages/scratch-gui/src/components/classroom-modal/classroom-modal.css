@@ -308,7 +308,7 @@ $teacher-screen-padding-top: $space-small;
     text-align: right;
 }
 
-/* レッスンの課題の「進み具合」（#1599）: 丸・できた数・あと n つを 1 行に（丸は 1 行に収める） */
+/* レッスンの課題の「進み具合」（#1599）: 丸・できた数・あと n こを 1 行に（丸は 1 行に収める） */
 .lesson-progress-value {
     display: inline-flex;
     flex-wrap: wrap;
