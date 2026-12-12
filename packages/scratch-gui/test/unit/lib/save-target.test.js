@@ -1,0 +1,469 @@
+import VM from '@smalruby/scratch-vm';
+import EventEmitter from 'events';
+import { combineReducers, createStore } from 'redux';
+import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
+import { attachSaveTarget, detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
+import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
+import { LoadingState } from '../../../src/reducers/project-state';
+import saveTargetReducer from '../../../src/reducers/save-target';
+
+const SET_LOADING_STATE = 'test/SET_LOADING_STATE';
+const projectStateReducer = (state = { loadingState: LoadingState.SHOWING_WITHOUT_ID }, action) =>
+    action.type === SET_LOADING_STATE ? { loadingState: action.loadingState } : state;
+
+const makeStore = () =>
+    createStore(
+        combineReducers({
+            scratchGui: combineReducers({
+                googleDriveFile: googleDriveFileReducer,
+                projectState: projectStateReducer,
+                saveTarget: saveTargetReducer,
+            }),
+        }),
+    );
+
+/**
+ * VM のまね。loadProject は本物と同じく、Promise の中で runtime の PROJECT_LOADED を出す。
+ * @returns {object} VM のまね。
+ */
+const makeVm = () => {
+    const vm = new EventEmitter();
+    vm.runtime = new EventEmitter();
+    vm.loadProject = jest.fn(() =>
+        Promise.resolve().then(() => {
+            vm.runtime.emit('PROJECT_LOADED');
+        }),
+    );
+    vm.toJSON = jest.fn(() => '{"targets":["previous"]}');
+    vm.hasMeshV1Project = jest.fn(() => Promise.resolve(false));
+    return vm;
+};
+
+/**
+ * FileSystemFileHandle のまね。書いた中身を contents に残す。
+ * @param {object} [options] - writes に待ちを入れるなど。
+ * @returns {object} handle のまね。
+ */
+const makeHandle = (options = {}) => {
+    const handle = {
+        name: options.name || 'a.sb3',
+        contents: [],
+        aborted: 0,
+        createWritable: jest.fn(async () => {
+            if (options.beforeCreate) await options.beforeCreate();
+            let buffered = null;
+            return {
+                write: async (data) => {
+                    if (options.beforeWrite) await options.beforeWrite();
+                    buffered = data;
+                },
+                close: async () => {
+                    handle.contents.push(buffered);
+                },
+                abort: async () => {
+                    handle.aborted += 1;
+                },
+            };
+        }),
+    };
+    return handle;
+};
+
+const saveTargetOf = (store) => store.getState().scratchGui.saveTarget;
+
+/**
+ * 外から解ける Promise。
+ * @returns {{promise: Promise, resolve: Function}} 待ちと解き方。
+ */
+const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => {
+        resolve = r;
+    });
+    return { promise, resolve };
+};
+
+describe('save target', () => {
+    let vm;
+    let store;
+    let controller;
+
+    /**
+     * ファイル A につながった状態にする（名乗って読み込み、つなぐ）。
+     * @param {object} [handle] - handle。
+     * @returns {Promise<object>} handle。
+     */
+    const connectA = async (handle = makeHandle()) => {
+        const ticket = controller.claimLoad();
+        await vm.loadProject('A');
+        expect(controller.connectLoadedComputerFile(ticket, handle, handle.name)).toBe(true);
+        return handle;
+    };
+
+    beforeEach(() => {
+        vm = makeVm();
+        store = makeStore();
+        controller = attachSaveTarget(vm, store);
+    });
+
+    afterEach(() => {
+        detachSaveTarget(vm);
+    });
+
+    test('attach registers the controller for the vm, detach removes it', () => {
+        expect(getSaveTargetController(vm)).toBe(controller);
+        detachSaveTarget(vm);
+        expect(getSaveTargetController(vm)).toBeNull();
+        expect(vm.runtime.listenerCount('PROJECT_LOADED')).toBe(0);
+        expect(vm.listenerCount('PROJECT_CHANGED')).toBe(0);
+    });
+
+    test('re-attaching (desktop <-> mobile GUI remount) keeps the same controller and its file', async () => {
+        const handle = await connectA();
+        detachSaveTarget(vm);
+        expect(attachSaveTarget(vm, store)).toBe(controller);
+        expect(vm.runtime.listenerCount('PROJECT_LOADED')).toBe(1);
+        await controller.save({ getContent: () => 'v1' });
+        expect(handle.contents).toEqual(['v1']);
+    });
+
+    test('attaching twice does not listen twice', () => {
+        attachSaveTarget(vm, store);
+        expect(vm.runtime.listenerCount('PROJECT_LOADED')).toBe(1);
+        expect(vm.listenerCount('PROJECT_CHANGED')).toBe(1);
+    });
+
+    test('attaching with another store makes a new controller', () => {
+        const other = attachSaveTarget(vm, makeStore());
+        expect(other).not.toBe(controller);
+        expect(vm.runtime.listenerCount('PROJECT_LOADED')).toBe(1);
+    });
+
+    test('a claimed load connects to the file it loaded', async () => {
+        await connectA();
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'a.sb3', generation: 1 });
+    });
+
+    test('A1/A2: a new project (unclaimed PROJECT_LOADED) disconnects the file', async () => {
+        const handle = await connectA();
+        await vm.loadProject('new');
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'none', name: null, generation: 2 });
+        const result = await controller.save({ getContent: () => 'new' });
+        expect(result).toMatchObject({ written: false, reason: 'no-target' });
+        expect(handle.contents).toEqual([]);
+    });
+
+    test('A2: a new project also disconnects Google Drive (mobile drawer New does not clear it itself)', async () => {
+        store.dispatch(setGoogleDriveFile('id1', 'drive.sb3', null));
+        expect(saveTargetOf(store).kind).toBe('googleDrive');
+        await vm.loadProject('new');
+        expect(store.getState().scratchGui.googleDriveFile.isGoogleDriveFile).toBe(false);
+        expect(saveTargetOf(store).kind).toBe('none');
+    });
+
+    test('A3: cancelling New (no load) keeps the file', async () => {
+        await connectA();
+        const before = saveTargetOf(store);
+        // 確かめでキャンセルすると読み込みは起きない
+        expect(saveTargetOf(store)).toBe(before);
+        expect(saveTargetOf(store).kind).toBe('computer');
+    });
+
+    test.each([
+        ['A13', 'Scratch / URL / #id'],
+        ['A14', 'lesson start / switch / end'],
+        ['A15', 'Studuino mode switch'],
+        ['A16', 'teacher opens a submission'],
+        ['A17', 'student opens an assignment'],
+        ['A18', 'page reload (fresh start)'],
+    ])('%s: unclaimed load (%s) leaves the target none', async () => {
+        const handle = await connectA();
+        await vm.loadProject('other');
+        expect(saveTargetOf(store).kind).toBe('none');
+        await controller.save({ getContent: () => 'other' });
+        expect(handle.contents).toEqual([]);
+    });
+
+    test('A18: a fresh page starts with none', () => {
+        const fresh = makeStore();
+        expect(saveTargetOf(fresh).kind).toBe('none');
+    });
+
+    test('A19: a new path calling the real VM loadProject directly leaves the target none', async () => {
+        // jsdom には performance.mark / measure が無い（VM の読み込みが呼ぶ）
+        const { mark, measure } = performance;
+        performance.mark = performance.mark || (() => {});
+        performance.measure = performance.measure || (() => {});
+        const realVm = new VM();
+        const realStore = makeStore();
+        const real = attachSaveTarget(realVm, realStore);
+        try {
+            const handle = makeHandle();
+            real.connectSavedComputerFile(handle, 'a.sb3');
+            expect(saveTargetOf(realStore).kind).toBe('computer');
+            await realVm.loadProject(
+                JSON.stringify({
+                    targets: [
+                        {
+                            isStage: true,
+                            name: 'Stage',
+                            variables: {},
+                            lists: {},
+                            broadcasts: {},
+                            blocks: {},
+                            comments: {},
+                            currentCostume: 0,
+                            costumes: [
+                                {
+                                    name: 'backdrop1',
+                                    assetId: 'cd21514d0531fdffb22204e0ec5ed84a',
+                                    md5ext: 'cd21514d0531fdffb22204e0ec5ed84a.svg',
+                                    dataFormat: 'svg',
+                                    rotationCenterX: 240,
+                                    rotationCenterY: 180,
+                                },
+                            ],
+                            sounds: [],
+                            volume: 100,
+                        },
+                    ],
+                    monitors: [],
+                    extensions: [],
+                    meta: { semver: '3.0.0' },
+                }),
+            );
+            expect(saveTargetOf(realStore)).toMatchObject({ kind: 'none', generation: 1 });
+        } finally {
+            detachSaveTarget(realVm);
+            realVm.quit();
+            performance.mark = mark;
+            performance.measure = measure;
+        }
+    });
+
+    test('a claim is lost when another claimed load starts before it connects', async () => {
+        const first = controller.claimLoad();
+        const firstLoad = vm.loadProject('A');
+        const second = controller.claimLoad();
+        const secondLoad = vm.loadProject('B');
+        await Promise.all([firstLoad, secondLoad]);
+        expect(controller.connectLoadedComputerFile(first, makeHandle(), 'a.sb3')).toBe(false);
+        // 2 つめの札は、札のあとの最初の PROJECT_LOADED（A の分）を自分のものにしたので、B の分で世代がずれている
+        expect(controller.connectLoadedComputerFile(second, makeHandle(), 'b.sb3')).toBe(false);
+        expect(saveTargetOf(store).kind).toBe('none');
+    });
+
+    test('a claim is lost when an unclaimed load (New) finishes after it', async () => {
+        const ticket = controller.claimLoad();
+        await vm.loadProject('A');
+        await vm.loadProject('new');
+        expect(controller.connectLoadedComputerFile(ticket, makeHandle(), 'a.sb3')).toBe(false);
+        expect(saveTargetOf(store).kind).toBe('none');
+    });
+
+    test('a claim without any PROJECT_LOADED does not connect', () => {
+        const ticket = controller.claimLoad();
+        expect(controller.connectLoadedComputerFile(ticket, makeHandle(), 'a.sb3')).toBe(false);
+    });
+
+    test('connecting to a computer file disconnects Google Drive', () => {
+        store.dispatch(setGoogleDriveFile('id1', 'drive.sb3', null));
+        controller.connectSavedComputerFile(makeHandle(), 'c.sb3');
+        expect(store.getState().scratchGui.googleDriveFile.isGoogleDriveFile).toBe(false);
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'c.sb3' });
+    });
+
+    test('connecting Google Drive stops writing to the computer file', async () => {
+        const handle = await connectA();
+        store.dispatch(setGoogleDriveFile('id1', 'drive.sb3', null));
+        const result = await controller.save({ getContent: () => 'x' });
+        expect(result.written).toBe(false);
+        expect(handle.contents).toEqual([]);
+    });
+
+    test('save writes the content and clears the changes', async () => {
+        const handle = await connectA();
+        vm.emit('PROJECT_CHANGED');
+        expect(saveTargetOf(store).dirtyCount).toBe(1);
+        const result = await controller.save({ getContent: () => 'v1' });
+        expect(result).toEqual({ written: true, clean: true });
+        expect(handle.contents).toEqual(['v1']);
+        expect(saveTargetOf(store)).toMatchObject({ status: 'idle', dirtyCount: 0 });
+    });
+
+    test('B1: a save decided before New/load (old generation) is dropped', async () => {
+        const handle = await connectA();
+        const generationAtTimerStart = saveTargetOf(store).generation;
+        // 自動保存の待ちの途中で、別のファイルを名乗って開いてつなぐ
+        const ticket = controller.claimLoad();
+        await vm.loadProject('B');
+        const handleB = makeHandle({ name: 'b.sb3' });
+        controller.connectLoadedComputerFile(ticket, handleB, 'b.sb3');
+        const result = await controller.save({ getContent: () => 'B', generation: generationAtTimerStart });
+        expect(result).toMatchObject({ written: false, reason: 'stale' });
+        expect(handle.contents).toEqual([]);
+        expect(handleB.contents).toEqual([]);
+    });
+
+    test('B2: New while writing to A: A gets only the old content and the new project is not connected', async () => {
+        const gate = deferred();
+        const handle = await connectA(makeHandle({ beforeWrite: () => gate.promise }));
+        const saving = controller.save({ getContent: () => 'old' });
+        await new Promise((r) => setTimeout(r, 0));
+        await vm.loadProject('new');
+        gate.resolve();
+        const result = await saving;
+        expect(result.written).toBe(true);
+        expect(handle.contents).toEqual(['old']);
+        expect(saveTargetOf(store)).toMatchObject({ kind: 'none', status: 'idle', dirtyCount: 0 });
+    });
+
+    test('B2: New before the file is opened for writing: nothing is written', async () => {
+        const gate = deferred();
+        const handle = await connectA(makeHandle({ beforeCreate: () => gate.promise }));
+        const saving = controller.save({ getContent: () => 'old' });
+        await new Promise((r) => setTimeout(r, 0));
+        await vm.loadProject('new');
+        gate.resolve();
+        expect(await saving).toMatchObject({ written: false, reason: 'stale' });
+        expect(handle.contents).toEqual([]);
+        expect(handle.aborted).toBe(1);
+    });
+
+    test('B3: an edit while writing keeps the project dirty', async () => {
+        const gate = deferred();
+        const handle = await connectA(makeHandle({ beforeWrite: () => gate.promise }));
+        vm.emit('PROJECT_CHANGED');
+        const saving = controller.save({ getContent: () => 'v1' });
+        await new Promise((r) => setTimeout(r, 0));
+        vm.emit('PROJECT_CHANGED');
+        gate.resolve();
+        expect(await saving).toEqual({ written: true, clean: false });
+        expect(handle.contents).toEqual(['v1']);
+        expect(saveTargetOf(store).dirtyCount).toBe(1);
+        // 次の保存で入る
+        expect(await controller.save({ getContent: () => 'v2' })).toEqual({ written: true, clean: true });
+        expect(saveTargetOf(store).dirtyCount).toBe(0);
+    });
+
+    test('writes run one at a time and only the last queued one is written', async () => {
+        const gate = deferred();
+        let active = 0;
+        let maxActive = 0;
+        const handle = await connectA(
+            makeHandle({
+                beforeWrite: async () => {
+                    active += 1;
+                    maxActive = Math.max(maxActive, active);
+                    await gate.promise;
+                    active -= 1;
+                },
+            }),
+        );
+        const first = controller.save({ getContent: () => 'v1' });
+        const second = controller.save({ getContent: () => 'v2' });
+        const third = controller.save({ getContent: () => 'v3' });
+        expect(second).toBe(third);
+        gate.resolve();
+        await Promise.all([first, second, third]);
+        expect(handle.contents).toEqual(['v1', 'v3']);
+        expect(maxActive).toBe(1);
+    });
+
+    test('a save that comes right after a write ends joins the queue instead of jumping ahead', async () => {
+        const gate = deferred();
+        const handle = await connectA(makeHandle({ beforeWrite: () => gate.promise }));
+        const first = controller.save({ getContent: () => 'v1' });
+        let late = null;
+        // 1 本目が終わった直後（列の 2 本目が始まる前）に来た保存
+        first.then(() => {
+            late = controller.save({ getContent: () => 'v3' });
+        });
+        const second = controller.save({ getContent: () => 'v2' });
+        gate.resolve();
+        await first;
+        await Promise.all([second, late]);
+        expect(late).toBe(second);
+        expect(handle.contents).toEqual(['v1', 'v3']);
+    });
+
+    test('B7: does not save while a project is loading', async () => {
+        const handle = await connectA();
+        store.dispatch({ type: SET_LOADING_STATE, loadingState: LoadingState.LOADING_VM_FILE_UPLOAD });
+        expect(await controller.save({ getContent: () => 'x' })).toMatchObject({
+            written: false,
+            reason: 'loading',
+        });
+        expect(handle.contents).toEqual([]);
+    });
+
+    test('B7: changes while loading are not counted', async () => {
+        await connectA();
+        store.dispatch({ type: SET_LOADING_STATE, loadingState: LoadingState.LOADING_VM_FILE_UPLOAD });
+        vm.emit('PROJECT_CHANGED');
+        expect(saveTargetOf(store).dirtyCount).toBe(0);
+    });
+
+    test('a failed write sets the error status and keeps the changes', async () => {
+        const handle = await connectA();
+        handle.createWritable.mockImplementationOnce(() => Promise.reject(new Error('denied')));
+        vm.emit('PROJECT_CHANGED');
+        const result = await controller.save({ getContent: () => 'x' });
+        expect(result).toMatchObject({ written: false, reason: 'error' });
+        expect(saveTargetOf(store)).toMatchObject({ status: 'error', dirtyCount: 1, kind: 'computer' });
+    });
+
+    test('disconnect goes back to none', async () => {
+        await connectA();
+        controller.disconnect();
+        expect(saveTargetOf(store).kind).toBe('none');
+    });
+
+    describe('a failed load restores the previous project and its target', () => {
+        const intl = { formatMessage: (m) => (m && m.defaultMessage) || '' };
+
+        test('computer file is restored with its changes', async () => {
+            const handle = await connectA();
+            vm.emit('PROJECT_CHANGED');
+            vm.loadProject
+                .mockImplementationOnce(() => Promise.reject(new Error('broken')))
+                .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
+            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toMatchObject({
+                name: 'ProjectLoadError',
+            });
+            expect(saveTargetOf(store)).toMatchObject({ kind: 'computer', name: 'a.sb3', dirtyCount: 1 });
+            await controller.save({ getContent: () => 'A2' });
+            expect(handle.contents).toEqual(['A2']);
+        });
+
+        test('Google Drive file is restored', async () => {
+            store.dispatch(setGoogleDriveFile('id1', 'drive.sb3', 'folder'));
+            vm.loadProject
+                .mockImplementationOnce(() => Promise.reject(new Error('broken')))
+                .mockImplementationOnce(() => Promise.resolve().then(() => vm.runtime.emit('PROJECT_LOADED')));
+            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toBeTruthy();
+            expect(store.getState().scratchGui.googleDriveFile).toMatchObject({
+                fileId: 'id1',
+                fileName: 'drive.sb3',
+                folderId: 'folder',
+                isGoogleDriveFile: true,
+            });
+            expect(saveTargetOf(store).kind).toBe('googleDrive');
+        });
+
+        test('the target is dropped when the previous project could not be reloaded', async () => {
+            const handle = await connectA();
+            store.dispatch(setGoogleDriveFile('id1', 'drive.sb3', null));
+            controller.connectSavedComputerFile(handle, 'a.sb3');
+            vm.loadProject
+                .mockImplementationOnce(() => Promise.reject(new Error('broken')))
+                .mockImplementationOnce(() => Promise.reject(new Error('restore failed')));
+            await expect(loadProjectWithChecks(vm, intl, 'broken')).rejects.toBeTruthy();
+            // 画面の作品が A の中身と同じとは言えないので、A に書かない
+            expect(saveTargetOf(store).kind).toBe('none');
+            expect(store.getState().scratchGui.googleDriveFile.isGoogleDriveFile).toBe(false);
+            await controller.save({ getContent: () => 'empty' });
+            expect(handle.contents).toEqual([]);
+        });
+    });
+});

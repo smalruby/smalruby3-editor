@@ -1,0 +1,328 @@
+// 保存先（save target）のコントローラー（#3388・#3510）。
+//   - VM 1 つにつき 1 つ。ファイルのつながり（FileSystemFileHandle）・世代・読み込みの番号札・変更の数・書きこみの列を持つ。
+//     handle は直列化できないので redux に入れない。redux（reducers/save-target.js）には写しだけを置く。
+//   - VM の PROJECT_LOADED のたびに保存先を外し（Google ドライブのつながりも外す）、世代を 1 つ進める。
+//     つなぐのは、読み込みを始めた側が前もって名乗った（claimLoad）ときだけ。名乗らない読み込みは none のまま（安全側）。
+//   - 書きこみは 1 本ずつ。始めたときと世代が違えば書かない。保存中に編集されたら「変更あり」を残す。
+//   - 決まりの正は docs/computer-file/README.md の「保存先（save target）の決まり」と「受け入れのパターン」。
+import { clearGoogleDriveFile, setGoogleDriveFile } from '../reducers/google-drive-file';
+import { getIsShowingProject } from '../reducers/project-state';
+import {
+    connectComputerSaveTarget,
+    disconnectSaveTarget,
+    getSaveTarget,
+    SAVE_STATUS_ERROR,
+    SAVE_STATUS_IDLE,
+    SAVE_STATUS_SAVING,
+    SAVE_TARGET_COMPUTER,
+    SAVE_TARGET_GOOGLE_DRIVE,
+    saveTargetProjectLoaded,
+    setSaveTargetDirtyCount,
+    setSaveTargetStatus,
+} from '../reducers/save-target';
+
+const controllers = new WeakMap();
+
+/**
+ * 書かなかった・書いたの結果。
+ * @typedef {object} SaveResult
+ * @property {boolean} written - ファイルに書いたか。
+ * @property {boolean} [clean] - 書き終えたとき、保存中の編集が無かったか。
+ * @property {string} [reason] - 書かなかった理由（no-target / stale / loading / error）。
+ * @property {Error} [error] - 失敗したときのエラー。
+ */
+
+class SaveTargetController {
+    /**
+     * @param {object} vm - VM。
+     * @param {object} store - redux の store（dispatch と getState）。
+     */
+    constructor(vm, store) {
+        this.vm = vm;
+        this.store = store;
+        this.attached = false;
+        this.dispatch = store.dispatch;
+        this.getState = store.getState;
+        this.generation = getSaveTarget(this.getState()).generation;
+        this.handle = null;
+        this.latestTicket = null;
+        this.ticketSeq = 0;
+        // 変更の数は増えるだけ。書き終えた時点の数を savedChangeCount に覚え、差を「変更あり」の数にする
+        this.changeCount = 0;
+        this.savedChangeCount = 0;
+        this.writing = null;
+        this.queued = null;
+        this.queuedPromise = null;
+        this.handleProjectLoaded = this.handleProjectLoaded.bind(this);
+        this.handleProjectChanged = this.handleProjectChanged.bind(this);
+    }
+
+    attach() {
+        if (this.attached) return;
+        this.attached = true;
+        if (this.vm.runtime) this.vm.runtime.on('PROJECT_LOADED', this.handleProjectLoaded);
+        if (typeof this.vm.on === 'function') this.vm.on('PROJECT_CHANGED', this.handleProjectChanged);
+    }
+
+    detach() {
+        if (!this.attached) return;
+        this.attached = false;
+        if (this.vm.runtime) this.vm.runtime.removeListener('PROJECT_LOADED', this.handleProjectLoaded);
+        if (typeof this.vm.removeListener === 'function') {
+            this.vm.removeListener('PROJECT_CHANGED', this.handleProjectChanged);
+        }
+    }
+
+    /**
+     * 作品が差しかわった。保存先を外し、世代を進める。
+     */
+    handleProjectLoaded() {
+        this.generation += 1;
+        this.handle = null;
+        this.changeCount = 0;
+        this.savedChangeCount = 0;
+        // 名乗った読み込みは、名乗ったあとに出た最初の PROJECT_LOADED の世代を自分のものにする
+        const ticket = this.latestTicket;
+        if (ticket && ticket.loadedGeneration === null) ticket.loadedGeneration = this.generation;
+        const googleDriveFile = this.getState().scratchGui.googleDriveFile;
+        if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
+        this.dispatch(saveTargetProjectLoaded(this.generation));
+    }
+
+    /**
+     * 作品が変わった（VM の PROJECT_CHANGED）。作品を見せているときだけ数える（読み込みの途中の変化は数えない）。
+     */
+    handleProjectChanged() {
+        const projectState = this.getState().scratchGui.projectState;
+        if (projectState && !getIsShowingProject(projectState.loadingState)) return;
+        this.changeCount += 1;
+        this.dispatch(setSaveTargetDirtyCount(this.dirtyCount()));
+    }
+
+    /**
+     * まだ書いていない変更の数。
+     * @returns {number} 変更の数。
+     */
+    dirtyCount() {
+        return this.changeCount - this.savedChangeCount;
+    }
+
+    /**
+     * 作品を読み込む前に「この読み込みはこのファイルのもの」と名乗る（番号札を取る）。
+     * @returns {object} 番号札。読み込みが終わったら connectLoadedComputerFile に渡す。
+     */
+    claimLoad() {
+        this.ticketSeq += 1;
+        const ticket = { id: this.ticketSeq, loadedGeneration: null };
+        this.latestTicket = ticket;
+        return ticket;
+    }
+
+    /**
+     * 名乗った読み込みが終わったら、読み込んだファイルにつなぐ。
+     * 番号札のあとに出た最初の PROJECT_LOADED がいまの作品で、ほかの読み込みが始まっていないときだけつなぐ。
+     * @param {object} ticket - claimLoad の番号札。
+     * @param {object} handle - FileSystemFileHandle。
+     * @param {string} name - ファイルの名前。
+     * @returns {boolean} つないだか。
+     */
+    connectLoadedComputerFile(ticket, handle, name) {
+        if (!ticket || ticket !== this.latestTicket) return false;
+        this.latestTicket = null;
+        if (ticket.loadedGeneration === null || ticket.loadedGeneration !== this.generation) return false;
+        this.setComputerFile(handle, name);
+        return true;
+    }
+
+    /**
+     * いまの作品をファイルにつなぐ（「コンピューターに保存する」で保存したとき。作品は差しかわらない）。
+     * @param {object} handle - FileSystemFileHandle。
+     * @param {string} name - ファイルの名前。
+     */
+    connectSavedComputerFile(handle, name) {
+        this.setComputerFile(handle, name);
+    }
+
+    setComputerFile(handle, name) {
+        // 2 つに同時につながらない
+        const googleDriveFile = this.getState().scratchGui.googleDriveFile;
+        if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
+        this.handle = handle;
+        this.dispatch(connectComputerSaveTarget(name, this.dirtyCount()));
+    }
+
+    /**
+     * パソコンのファイルとのつながりを外す。
+     */
+    disconnect() {
+        this.handle = null;
+        if (getSaveTarget(this.getState()).kind === SAVE_TARGET_COMPUTER) this.dispatch(disconnectSaveTarget());
+    }
+
+    /**
+     * パソコンのファイルも Google ドライブも外す（作品の中身が確かでなくなったとき）。
+     */
+    disconnectAll() {
+        this.latestTicket = null;
+        this.disconnect();
+        const googleDriveFile = this.getState().scratchGui.googleDriveFile;
+        if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
+    }
+
+    /**
+     * いまの保存先を覚える（読み込みに失敗して前の作品に戻すとき用）。
+     * @returns {object} 覚えたもの。
+     */
+    snapshot() {
+        const target = getSaveTarget(this.getState());
+        const googleDriveFile = this.getState().scratchGui.googleDriveFile;
+        return {
+            kind: target.kind,
+            name: target.name,
+            handle: this.handle,
+            googleDriveFile: googleDriveFile && googleDriveFile.isGoogleDriveFile ? { ...googleDriveFile } : null,
+            dirtyCount: this.dirtyCount(),
+        };
+    }
+
+    /**
+     * 覚えた保存先に戻す（前の作品を読み直したあとに呼ぶ）。
+     * @param {object} snap - snapshot の戻り値。
+     */
+    restore(snap) {
+        if (!snap) return;
+        this.latestTicket = null;
+        this.changeCount = snap.dirtyCount;
+        this.savedChangeCount = 0;
+        if (snap.kind === SAVE_TARGET_COMPUTER && snap.handle) {
+            this.setComputerFile(snap.handle, snap.name);
+        } else if (snap.kind === SAVE_TARGET_GOOGLE_DRIVE && snap.googleDriveFile) {
+            const f = snap.googleDriveFile;
+            this.handle = null;
+            this.dispatch(setGoogleDriveFile(f.fileId, f.fileName, f.folderId));
+        }
+        this.dispatch(setSaveTargetDirtyCount(this.dirtyCount()));
+    }
+
+    /**
+     * つながっているパソコンのファイルに上書きする。書きこみは 1 本ずつで、途中に来たものは最後の 1 回だけ書く。
+     * @param {object} options - 保存のしかた。
+     * @param {Function} options.getContent - 書く中身（Blob など）を返す。Promise でもよい。
+     * @param {number} [options.generation] - 保存を決めたときの世代（自動保存の待ちを始めたときなど）。違えば書かない。
+     * @returns {Promise<SaveResult>} 結果。
+     */
+    save(options) {
+        // 書き終えてから列の次が始まるまでのすき間に来たものも、列に入れる（列を追い越して先に書かない）
+        if (this.writing || this.queuedPromise) {
+            this.queued = options;
+            if (!this.queuedPromise) {
+                const runQueued = () => {
+                    const next = this.queued;
+                    this.queued = null;
+                    this.queuedPromise = null;
+                    return this.save(next);
+                };
+                this.queuedPromise = this.writing.then(runQueued, runQueued);
+            }
+            return this.queuedPromise;
+        }
+        const run = this.write(options);
+        this.writing = run.finally(() => {
+            this.writing = null;
+        });
+        return this.writing;
+    }
+
+    async write({ getContent, generation }) {
+        const gen = this.generation;
+        if (typeof generation === 'number' && generation !== gen) return { written: false, reason: 'stale' };
+        const state = this.getState();
+        if (getSaveTarget(state).kind !== SAVE_TARGET_COMPUTER || !this.handle) {
+            return { written: false, reason: 'no-target' };
+        }
+        const projectState = state.scratchGui.projectState;
+        if (projectState && !getIsShowingProject(projectState.loadingState))
+            return { written: false, reason: 'loading' };
+        const handle = this.handle;
+        const startChangeCount = this.changeCount;
+        this.dispatch(setSaveTargetStatus(SAVE_STATUS_SAVING));
+        let writable = null;
+        try {
+            const content = await getContent();
+            if (this.generation !== gen) return { written: false, reason: 'stale' };
+            writable = await handle.createWritable();
+            if (this.generation !== gen) {
+                await abortWritable(writable);
+                return { written: false, reason: 'stale' };
+            }
+            await writable.write(content);
+            await writable.close();
+        } catch (error) {
+            if (writable) await abortWritable(writable);
+            if (this.generation === gen) this.dispatch(setSaveTargetStatus(SAVE_STATUS_ERROR));
+            return { written: false, reason: 'error', error };
+        }
+        // 書いているあいだに作品が差しかわった: 前の作品の中身で前のファイルに書き終えただけ。いまの state にはさわらない
+        if (this.generation !== gen) return { written: true, clean: false, reason: 'stale' };
+        this.savedChangeCount = startChangeCount;
+        const clean = this.dirtyCount() === 0;
+        this.dispatch(setSaveTargetDirtyCount(this.dirtyCount()));
+        this.dispatch(setSaveTargetStatus(SAVE_STATUS_IDLE));
+        return { written: true, clean };
+    }
+}
+
+/**
+ * 書きかけを捨てる（できるときだけ）。
+ * @param {object} writable - FileSystemWritableFileStream。
+ * @returns {Promise} 捨て終わり。
+ */
+const abortWritable = async (writable) => {
+    try {
+        if (writable && typeof writable.abort === 'function') await writable.abort();
+    } catch (_e) {
+        // 捨てるのに失敗しても、元のエラー・結果を返す
+    }
+};
+
+/**
+ * VM に保存先のコントローラーをつける（gui に 1 つ。SaveTargetSync が呼ぶ）。
+ * PC とスマホの表示の切りかえで GUI が付け直されても、同じ VM と store なら同じコントローラーを使い続ける
+ * （ファイルのつながりを失って、redux だけが computer のまま残らないように）。
+ * @param {object} vm - VM。
+ * @param {object} store - redux の store（dispatch と getState）。
+ * @returns {SaveTargetController} コントローラー。
+ */
+const attachSaveTarget = (vm, store) => {
+    const existing = controllers.get(vm);
+    if (existing && existing.store === store) {
+        existing.attach();
+        return existing;
+    }
+    if (existing) existing.detach();
+    const controller = new SaveTargetController(vm, store);
+    controller.attach();
+    controllers.set(vm, controller);
+    return controller;
+};
+
+/**
+ * VM のイベントを聞くのをやめる（つながりは覚えておき、また attach したら続ける）。
+ * @param {object} vm - VM。
+ */
+const detachSaveTarget = (vm) => {
+    const controller = vm && controllers.get(vm);
+    if (controller) controller.detach();
+};
+
+/**
+ * VM の保存先のコントローラー。つけていなければ null。
+ * @param {object} vm - VM。
+ * @returns {?SaveTargetController} コントローラー。
+ */
+const getSaveTargetController = (vm) => {
+    const controller = vm && controllers.get(vm);
+    return controller && controller.attached ? controller : null;
+};
+
+export { attachSaveTarget, detachSaveTarget, getSaveTargetController, SaveTargetController };
