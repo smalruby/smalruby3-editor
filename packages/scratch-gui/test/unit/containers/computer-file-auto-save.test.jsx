@@ -18,7 +18,12 @@ jest.mock('../../../src/lib/ruby-to-blocks-converter', () => ({
     targetCodeToBlocks: jest.fn(),
 }));
 
+jest.mock('../../../src/lib/module-sync', () => ({
+    syncModules: jest.fn(async () => {}),
+}));
+
 const { targetCodeToBlocks } = require('../../../src/lib/ruby-to-blocks-converter');
+const { syncModules } = require('../../../src/lib/module-sync');
 
 const SET_RUBY = 'test/SET_RUBY';
 const target = { id: 'sprite1', isStage: false };
@@ -82,6 +87,7 @@ describe('ComputerFileAutoSave', () => {
     beforeEach(() => {
         jest.useFakeTimers();
         targetCodeToBlocks.mockReset();
+        syncModules.mockClear();
         window.alert = jest.fn();
         vm = makeVm();
         store = makeStore(vm);
@@ -126,6 +132,31 @@ describe('ComputerFileAutoSave', () => {
         expect(targetCodeToBlocks).toHaveBeenCalledTimes(1);
         expect(targetCodeToBlocks.mock.calls[0][2]).toBe('move(10)');
         expect(apply).toHaveBeenCalledTimes(1);
+        expect(handle.contents).toEqual(['sb3']);
+    });
+
+    test('F1: modules edited in the Ruby tab are synced to the other sprites, as leaving the tab does', async () => {
+        const apply = jest.fn(async () => {});
+        targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply });
+        act(() => {
+            store.dispatch({ type: SET_RUBY, code: 'module M\nend' });
+        });
+        await waitDelay();
+        expect(syncModules).toHaveBeenCalledTimes(1);
+        expect(syncModules.mock.calls[0][0]).toBe(vm);
+        expect(syncModules.mock.calls[0][1]).toBe(target);
+        expect(syncModules.mock.calls[0][3]).toBe('2');
+        expect(apply.mock.invocationCallOrder[0]).toBeLessThan(syncModules.mock.invocationCallOrder[0]);
+        expect(handle.contents).toEqual(['sb3']);
+    });
+
+    test('F1: a change of the blocks only does not sync modules', async () => {
+        targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply: jest.fn(async () => {}) });
+        act(() => {
+            vm.emit('PROJECT_CHANGED');
+        });
+        await waitDelay();
+        expect(syncModules).not.toHaveBeenCalled();
         expect(handle.contents).toEqual(['sb3']);
     });
 
