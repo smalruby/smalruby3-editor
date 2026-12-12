@@ -1657,6 +1657,8 @@ export default {
         '「{ SOURCE }」はブロックにできません。例外処理（rescue / else / ensure）に当たるブロックがないためです。\nrescue / else / ensure とそのあとの命令を消して、うまくいったときに動かす命令だけを書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.beginLoopBodyNeverEnds':
         '「{ SOURCE }」はブロックにできません。begin と end の間の命令が、あとに何も続けられない命令（loop do ... end・return・stop など）で終わっていて、条件が確かめられることがないためです。\nbegin ... end と end のあとの条件を消して、命令だけを書いてください。',
+    'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
+        '「{NAME}」の{INDEX}番目の引数には、ほかの呼び出しで配列を渡しています。\nここでも、配列を入れた変数を渡してください。',
     'gui.smalruby3.rubyToBlocksConverter.invalidMyBlockArgumentType':
         'ブロック定義「{NAME}」の引数#{INDEX}の型がまちがっています。\n数値、文字列、またはブーリアンの値を使ってください。',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
@@ -2991,4 +2993,6 @@ export default {
     'gui.commandList.category.sensing': '調べる',
     'gui.commandList.lessonNote': 'このチャレンジで使う命令だけを出しています。',
     'gui.commandList.category.koshien': 'スモウルビー甲子園',
+    'gui.commandList.category.music': '音楽',
+    'gui.commandList.category.pen': 'ペン',
 };

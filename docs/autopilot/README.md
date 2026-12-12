@@ -1430,11 +1430,18 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
     「次の動き」「時刻」「人間待ち」も選べる（ブラウザに覚える）。文の `#番号` は別のタブで開くリンク。
   - **動いている行**（#3263）: worker が動いている sub-issue の行（と EPIC に属さない Issue の行）は、淡い AI の地を塗り、
     左端の帯を青緑の線にし、その上を細い光が左から右へゆっくり流れる（`monitor-inbox.js` の `boardRowRunning`）。
-    EPIC の行は「いま」の点の脈だけ。worker が終わると元の見た目に戻る。動きを減らす設定では光を流さず、地と線だけ
+    EPIC の行は「いま」の点の脈だけ。ただし、処理中の sub-issue が画面に出ていない（EPIC を閉じている・絞り込みで隠れている）ときは、
+    EPIC の行にも同じ地・線・光を掛ける（`boardEpicRunning`・#3531）。開くと EPIC の行は点だけに戻り、子の行が光る。
+    「EPIC に属さない」のまとまりの行も同じ。
+    worker が終わると元の見た目に戻る。動きを減らす設定では光を流さず、地と線だけ
     （決まりは `design-system.md` の 3 節と 8 節）。
     人間待ちの一言は、人間が答えるところ（`waitUrl`。Spike の質問・分解案のコメントなど）を別のタブで開くリンク。
     依存の番号は `GET /board` の item の `waitingOn`（tick が `autopilot-after` から知ったまだ済んでいない Issue。⏳ の行だけ。
     追加の API は使わない）。
+
+    ![閉じた EPIC の行（処理中の子が見えないので行全体が光る）](screenshots/monitor-board-epic-closed-light.png)
+    ![EPIC を開いたところ（EPIC の行は点だけ。処理中の子の行が光る）](screenshots/monitor-board-epic-open-dark.png)
+
   - **⋯**: いつも右端に固定し、左に地の色のぼかしを付ける。
   - 欄が約 440px より狭いときは、「いま」を題名の下の 2 行目に回す（行の高さ 30px → 44px）。
 - **💤 あとでやる**（#1190）: Issues はふだん `💤 later` の Issue を隠し、チップ「💤 あとで N」で見る。
@@ -1476,10 +1483,11 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 | 動いている worker | EPIC と子のうち実行中のもの |
 | 決定待ち | `state.epicDecisions[<EPIC>]`（数・`{count}`・`{items}`）。EPIC の決定待ちのまとめコメント（`<!-- autopilot-epic-decisions count=N -->`）を書く daemon が載せる。コメントの本文から数えるときは `countEpicDecisions` |
 | 次の確認の見込み | `implement` のとき「残りの sub-issue × これまでの 1 件の時間 ÷ 並列の数」（並列は残りを超えない。1 件の時間は実行履歴を Issue ごとに足した平均。測れないときは 60 分）。`topic-review` は「いま確認できます」 |
-| 優先度 | Project の `Priority`（P0〜P3）。EPIC に無ければ子の中でいちばん高いもの |
+| 優先度 | 実際に効く優先度（item の `effectivePriority`。作業を始める順と同じで、自分の `Priority`（P0〜P3）か親から継いだ値）。EPIC の行にあればそれ、無ければ子の中でいちばん高いもの。行の左端の帯も同じ値 |
 
 並びは 優先度 → 段 → 番号。優先度の無い EPIC は作業を始める順番と同じく既定の P2 の位置に置く。同じ優先度では EPIC のまとまりが上、「EPIC に属さない · Pn」がその下
 （例: P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC）。Issues の並びが AI の作業の順番とずれないようにするため。
+親がボードに無い（閉じた）子だけのまとまりも、子が継いだ優先度の位置に並ぶ。まとまりの中の子も、実際に効く優先度 → 番号の順に並ぶ。
 ⋯ で優先度を変えた Issue は、次の再描画でその優先度のまとまりへ移る。親の EPIC は enrichment の GraphQL に `parent{number title}` を足して取る
 （追加の問い合わせは無い）。
 
@@ -2109,7 +2117,7 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 `POST /stop?issue=N` は **止めるだけ**の操作。止めた Issue は、人間が再開するまで autopilot が起動しない。
 
 1. daemon が止めた印（`state.stopRequests`）を付け、worker のセッションを消す。割り込みの resolve-conflict の
-   worker には印を付けない（読む run が無いため。resolve-conflict を止める扱いは #3506）。
+   worker には、この印ではなく別の印（`state.conflictStops`）を付ける（下の「resolve-conflict を止めたとき」）。
 2. runner は印を見て、「結果なしでプロセスが死んだ」とみなした restart（`launch (attempt 2)`）をせずに終える。
    起動の前（restart を含む）にも印を確かめる。
 3. dispatch が `Blocked` + 🙋 にし、「人間が止めた」と Issue にコメントする（AI Status はそのまま）。
@@ -2120,6 +2128,13 @@ Addressing Comments / Running DoD）なのに worker が生存していない it
 次のフェーズへ受け渡した item を stalled の復帰が拾わず、🙋 も無いまま止まる・`stopRequestsAfterRun`）。
 Blocked にする書き込みが失敗して In Progress のまま残ったときは、印が残るので stalled の復帰も起動しない。
 印は daemon のメモリにだけあり、daemon を再起動すると消える（そのときは stalled の復帰の対象に戻る）。
+
+**resolve-conflict を止めたとき（#3506）**: 着手時の解消・モニターの「解消」・topic の取り込みで動いている
+resolve-conflict の worker を止めると、`runConflictResolver` が印（`state.conflictStops`）を見て restart せずに終わり、
+merge を中断（`git merge --abort`）して元に戻す。そのあとは解消できなかったときと同じく、「人間が止めた」と理由を残して
+人間へ渡す（着手時の解消は Blocked + 🙋、「解消」ボタンは Status を変えずに 🙋、topic の取り込みは EPIC にコメント）。
+印を dispatch の `state.stopRequests` と分けるのは、解消のあとに実作業系の AI Status に戻った item の stalled の復帰を
+止め続けないため。印は呼び出し側の終わり（finally）で必ず捨てる。
 
 #### 監視（Web モニタ）
 

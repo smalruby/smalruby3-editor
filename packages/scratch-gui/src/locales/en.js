@@ -1343,6 +1343,8 @@ export default {
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
     'gui.smalruby3.prismError.missingEndAt':
         'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
+    'gui.smalruby3.rubyToBlocksConverter.listArgumentNotArray':
+        'Argument #{INDEX} of "{NAME}" gets an array in another call.\nPass a variable that holds an array here too.',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
@@ -2626,6 +2628,8 @@ export default {
     'gui.commandList.category.sensing': 'Sensing',
     'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
     'gui.commandList.category.koshien': 'Smalruby Koshien',
+    'gui.commandList.category.music': 'Music',
+    'gui.commandList.category.pen': 'Pen',
     'gui.googleAuthError.adminPolicy':
         'Your school (or organization) does not allow Smalruby to use this Google account. Please ask the administrator to allow Smalruby.',
     'gui.googleAuthError.popupBlocked':

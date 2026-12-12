@@ -277,8 +277,10 @@ function workerCommand(cfg, phase, cwd) {
  * あれば push する。daemon は worker の申告だけを信じず、merge が完了して base を取り込み、
  * PR があればリモートも同じ commit になっていることを git で確かめる。解消できなければ
  * merge を中断して元に戻す（呼び出し側が人間へ渡す）。
- * @param {object} p { issue, cwd, baseBranch, baseRef, files, pr, cfg, log, deps }
- * @returns {Promise<{ok: boolean, summary?: string, reason?: string}>}
+ * 人間が `POST /stop` で止めたら（`p.shouldStop` が true・#3506）、restart せずに merge を中断し、
+ * `stopped: true` を付けて返す（呼び出し側が「人間が止めた」と理由を残して人間へ渡す）。
+ * @param {object} p { issue, cwd, baseBranch, baseRef, files, pr, cfg, log, deps, shouldStop }
+ * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function runConflictResolver(p) {
     const { issue, cwd, baseBranch, baseRef, files, pr, cfg, log } = p;
@@ -313,9 +315,12 @@ async function runConflictResolver(p) {
     const res = await run({
         session: `autopilot-${phase}-${issue}`, cwd, env, command, promptDir, skill: meta.skill, issue,
         resultFile, log, watchdog: cfg.watchdog,
+        // 人間が POST /stop で止めたら、restart せずに終える（#3506）
+        shouldStop: p.shouldStop,
     });
     if (!res.ok) {
         await abort();
+        if (res.action === 'stopped') return { ok: false, stopped: true, reason: CONFLICT_STOPPED_REASON };
         return { ok: false, reason: `worker が失敗・停止しました（${res.reason}）` };
     }
     const parsed = (deps.readResultFile || readResultFile)(resultFile);
@@ -351,6 +356,29 @@ async function runConflictResolver(p) {
         return { ok: false, reason: problem };
     }
     return { ok: true, summary };
+}
+
+const CONFLICT_STOPPED_REASON = '人間が止めました（POST /stop）。merge を中断して元に戻しました';
+
+/**
+ * resolve-conflict の worker を人間が止めたかを見る関数を返す（#3506）。印は dispatch の
+ * `state.stopRequests` と分けた `state.conflictStops`（POST /stop が付ける）。dispatch の印のまま残すと、
+ * 解消のあとに実作業系の AI Status に戻った item の stalled の復帰を止め続けるため。
+ * @param {object} state
+ * @param {number} issue
+ * @returns {function(): boolean}
+ */
+function conflictStopProbe(state, issue) {
+    return () => state.conflictStops instanceof Set && state.conflictStops.has(issue);
+}
+
+/**
+ * resolve-conflict の印を捨てる（#3506）。呼び出し側の終わり（finally）で必ず呼ぶ。
+ * @param {object} state
+ * @param {number} issue
+ */
+function forgetConflictStop(state, issue) {
+    if (state.conflictStops instanceof Set) state.conflictStops.delete(issue);
 }
 
 // In Progress + AI 作業中のまま run が無くなってから Blocked にするまでの猶予（#816）。
@@ -1555,7 +1583,8 @@ async function dispatchInScope(item, cfg, state, log) {
                     cwd, baseBranch, follow, pr, cfg, state, log, setAi: (v) => mark('AI Status', v),
                 });
                 if (!resolved.ok) {
-                    record('base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
+                    // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
+                    record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
                     const body = follow.files && follow.files.length
                         ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason))
                         : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''));
@@ -1723,22 +1752,31 @@ async function dispatchInScope(item, cfg, state, log) {
 
 /**
  * 着手時の base 追従がコンフリクトしたとき、本来のフェーズの前に resolve-conflict の worker を
- * 走らせる（#1348）。実行中の表示（モニタの phase と AI Status）を解消中に切り替える。
- * @returns {Promise<{ok: boolean, summary?: string, reason?: string}>}
+ * 走らせる（#1348）。実行中の表示（モニタの phase・セッション・AI Status）を解消中に切り替える。
+ * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
  */
 async function resolveInline(item, p) {
     const { cwd, baseBranch, follow, pr, cfg, state, log, setAi } = p;
     const running = state.running.get(item.issue);
     const prevPhase = running && running.phase;
-    if (running) running.phase = 'resolve-conflict';
+    const prevSession = running && running.session;
+    // 解消中は phase とセッションの名前も resolve-conflict のものにする。POST /stop が実際の worker の
+    // セッションを消し、モニターの画面も解消中の worker を映すように（#3506）
+    if (running) {
+        running.phase = 'resolve-conflict';
+        running.session = `autopilot-resolve-conflict-${item.issue}`;
+    }
     await setAi(PHASE_BY_COMMAND['resolve-conflict'].aiStatus);
     patchBoardCache(state, item.issue, [{ field: 'AI Status', value: PHASE_BY_COMMAND['resolve-conflict'].aiStatus }]);
     try {
         return await (p.runConflictResolver || runConflictResolver)({
             issue: item.issue, cwd, baseBranch, baseRef: follow.baseRef, files: follow.files, pr, cfg, log,
+            shouldStop: conflictStopProbe(state, item.issue),
         });
     } finally {
         if (running && prevPhase) running.phase = prevPhase;
+        if (running && prevSession) running.session = prevSession;
+        forgetConflictStop(state, item.issue);
     }
 }
 
@@ -1852,13 +1890,15 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         await setAi(PHASE_BY_COMMAND[phase].aiStatus);
         const r = await io.runConflictResolver({
             issue: item.issue, cwd, baseBranch, baseRef: follow.baseRef, files: follow.files, pr, cfg, log,
+            shouldStop: conflictStopProbe(state, item.issue),
         });
         if (r.ok) {
             record('done', r.summary || 'コンフリクトを解消して push');
             patchMergeable('MERGEABLE');
             return;
         }
-        record('hitl', r.reason);
+        // 人間が止めたときも、理由を書いて 🙋 で人間へ渡す（Status は変えない・#3506）
+        record(r.stopped ? 'stopped' : 'hitl', r.reason);
         try {
             await io.postIssueComment(cfg.repo, item.issue,
                 resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(r.reason || '')),
@@ -1872,6 +1912,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         record('exception', e.message);
     } finally {
         if (aiChanged) await setAi(prevAi);
+        forgetConflictStop(state, item.issue);
         state.running.delete(item.issue);
         forgetDirectives(state, [item.issue]);
         io.stopLeftovers({ issues: [item.issue], runningIssues: [...state.running.keys()] }, log);
@@ -3763,8 +3804,13 @@ function startHttp(cfg, state, log, hooks = {}) {
             // Blocked + 🙋 にする。印のあるあいだは stalled の復帰も起動し直さない（pruneStopRequests）。
             // running は dispatch の finally が消す（ここで消すと、Blocked にする前の tick が拾いうる）
             // 印を読むのは dispatch の run だけ。割り込みの resolve-conflict（Status を動かさない）には付けない。
-            // 付けると読む run が無く、解消のあとに実作業系の AI Status へ戻った item の stalled の復帰を止め続ける
-            if (r.phase !== 'resolve-conflict') {
+            // 付けると読む run が無く、解消のあとに実作業系の AI Status へ戻った item の stalled の復帰を止め続ける。
+            // resolve-conflict には別の印（state.conflictStops）を付け、runConflictResolver が読み、
+            // 呼び出し側の finally が必ず捨てる（#3506）
+            if (r.phase === 'resolve-conflict') {
+                if (!(state.conflictStops instanceof Set)) state.conflictStops = new Set();
+                state.conflictStops.add(issue);
+            } else {
                 if (!(state.stopRequests instanceof Set)) state.stopRequests = new Set();
                 state.stopRequests.add(issue);
             }

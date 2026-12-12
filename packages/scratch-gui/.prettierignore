@@ -424,6 +424,7 @@ src/lib/*
 !src/lib/microsoft-auth.js
 !src/lib/microbit-more-update.js
 !src/lib/mobile-run.js
+!src/lib/run-green-flag.js
 !src/lib/teacher-auth.js
 !src/lib/module-sync.js
 !src/lib/monaco-i18n-helper.js
@@ -859,6 +860,7 @@ test/unit/containers/*
 !test/unit/containers/stage-header.test.jsx
 !test/unit/containers/mesh-status-popup.test.jsx
 !test/unit/containers/mesh-practice-partner.test.jsx
+!test/unit/containers/koshien-mock-panel.test.jsx
 
 # Level 3: test/unit/helpers/* — Smalruby-only (whole directory via `/**`)
 
@@ -1042,6 +1044,7 @@ test/unit/lib/*
 !test/unit/lib/tutorial-from-url-analytics.test.js
 !test/unit/lib/tutorial-url-analytics.test.js
 !test/unit/lib/mobile-run.test.js
+!test/unit/lib/run-green-flag.test.js
 !test/unit/lib/help-menu.test.js
 !test/unit/lib/update-notification.test.js
 
