@@ -1,4 +1,5 @@
 {
+  "language": "japanese",
   "permissions": {
     "allow": [
       "Bash(date:*)",
@@ -20,6 +21,26 @@
           {
             "type": "command",
             "command": "echo '会話の要約から再開しました。人間への文章（途中経過・報告・質問・ツールの説明）は、要約が英語でも、いつも漢字かな交じりの日本語で書く。行為者は「AI」と「人間」で書く。正は .claude/rules/communication.md。'"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '要約は、見出しも本文も漢字かな交じりの日本語で書く（コード・コマンド・ファイル名・Issue の題名は元のまま）。要約のあとも、人間への文章（途中経過・ツールの説明・報告）は日本語で書くことを、要約の頭に書く。'"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo '人間への文章は、ツールを呼ぶあいだの短い途中経過・Bash の description・最後のまとめまで、漢字かな交じりの日本語で書く。直前の自分の文が英語でも、それに合わせない。'"
           }
         ]
       }

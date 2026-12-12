@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -41,6 +42,16 @@ const renderDetail = (props) =>
     render(
         <IntlProvider locale="en">
             <TeacherClassDetail {...defaultProps()} {...props} />
+        </IntlProvider>,
+    );
+
+// Inside the teacher's class management, where Escape closes the innermost open part (#3484).
+const renderDetailInTeacher = (props) =>
+    render(
+        <IntlProvider locale="en">
+            <TeacherEscapeScope>
+                <TeacherClassDetail {...defaultProps()} {...props} />
+            </TeacherEscapeScope>
         </IntlProvider>,
     );
 
@@ -760,11 +771,12 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         );
     });
 
-    test('E2: 開いた詳しい設定は Escape を扱わない（クラス管理ごと隠す・#3220）', () => {
-        renderDescription();
+    test('E2: 開いた詳しい設定は、クラス管理の中では Esc で閉じ、フォーカスを開いたボタンへ戻す（#3484）', () => {
+        renderDetailInTeacher({ assignmentEditor: editor(), detailEntry: { tab: 'description', seq: 1 } });
         openAdvanced();
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(byTestId('classroom-assignment-advanced-panel')).toBeInTheDocument();
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-assignment-advanced-panel')).not.toBeInTheDocument();
+        expect(byTestId('classroom-assignment-advanced-toggle')).toHaveFocus();
     });
 
     test('E2: 保存した値と同じなら「保存していません」も色も出さない', () => {
@@ -1041,12 +1053,18 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         expect(screen.textContent).not.toContain('えおか');
     });
 
-    test('［閉じる］goes back to the assignment; Esc is left to class management (#3220)', () => {
+    test('Esc closes the projector screen only, and the focus goes back to［⛶ 映す］(#3484)', () => {
+        renderDetailInTeacher();
+        act(() => byTestId('classroom-detail-project').focus());
+        fireEvent.click(byTestId('classroom-detail-project'));
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-projection')).toBeNull();
+        expect(byTestId('classroom-detail-project')).toHaveFocus();
+    });
+
+    test('［閉じる］goes back to the assignment', () => {
         renderDetail();
         fireEvent.click(byTestId('classroom-detail-project'));
-        // Esc hides the whole class management (use-escape-to-hide.js), not only the projector screen.
-        fireEvent.keyDown(document, { key: 'Escape' });
-        expect(byTestId('classroom-projection')).not.toBeNull();
         fireEvent.click(byTestId('classroom-projection-close'));
         expect(byTestId('classroom-projection')).toBeNull();
         fireEvent.click(byTestId('classroom-detail-expand-code'));

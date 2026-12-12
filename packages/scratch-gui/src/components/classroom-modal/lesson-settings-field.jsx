@@ -28,6 +28,7 @@ import styles from './classroom-modal.css';
 import LessonCoursePicker from './lesson-course-picker.jsx';
 import LessonNumberInput from './lesson-number-input.jsx';
 import PanelCloseButton from './panel-close-button.jsx';
+import useEscapeLayer from './use-escape-layer.js';
 
 export const lessonMessages = defineMessages({
     title: {
@@ -190,7 +191,8 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
         return () => window.removeEventListener('resize', place);
     }, [open]);
     // Same as「詳しい設定」: a click outside closes the floating panel.
-    // Escape hides the whole class management with it (#3220).
+    // Escape closes it the same as ✕ (#3484).
+    useEscapeLayer(open, handleClose);
     useEffect(() => {
         if (!open) return () => {};
         const handleDown = (e) => {

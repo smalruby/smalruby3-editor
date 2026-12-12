@@ -101,6 +101,28 @@ describe('sortClassAssignments', () => {
     ];
     expect(sortClassAssignments(rows, []).map(r => r.classroomId)).toEqual(['c1', 'c2']);
   });
+
+  test('授業日が未定の課題はトピックの中のいちばん下、未定どうしは sortDate（作った時刻）の順（#3481）', () => {
+    const rows = [
+      { classroomId: 'u2', topic: 'A', sortDate: '2026-12-01T02:00:00.000Z', lessonDateUndecided: true },
+      { classroomId: 'a2', topic: 'A', sortDate: '2027-01-10' },
+      { classroomId: 'u1', topic: 'A', sortDate: '2026-12-01T01:00:00.000Z', lessonDateUndecided: true },
+      { classroomId: 'a1', topic: 'A', sortDate: '2026-11-01' },
+      { classroomId: 'b1', topic: 'B', sortDate: '2026-10-01' },
+      { classroomId: 'n1', topic: null, sortDate: '2026-12-31', lessonDateUndecided: true },
+      { classroomId: 'n2', topic: null, sortDate: '2027-02-01' },
+    ];
+    const sorted = sortClassAssignments(rows, ['A', 'B']).map(r => r.classroomId);
+    expect(sorted).toEqual(['n2', 'n1', 'a1', 'a2', 'u1', 'u2', 'b1']);
+  });
+
+  test('lessonDateUndecided が false の課題は今までどおりの並び', () => {
+    const rows = [
+      { classroomId: 'c2', topic: 'A', sortDate: '2026-12-02', lessonDateUndecided: false },
+      { classroomId: 'c1', topic: 'A', sortDate: '2026-12-01' },
+    ];
+    expect(sortClassAssignments(rows, ['A']).map(r => r.classroomId)).toEqual(['c1', 'c2']);
+  });
 });
 
 describe('resolveTodayAssignmentId', () => {

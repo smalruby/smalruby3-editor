@@ -19,9 +19,14 @@ describe('jest-sequencer', () => {
     const sequencer = new SmalrubySequencer({ contexts: [] });
 
     test('weights: measured, new lesson goal tests, and the rest', () => {
-        expect(weightOf(makeTest('test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js'))).toBe(193);
+        expect(weightOf(makeTest('test/unit/lib/lessons/challenge-goals-per-locale-chat.test.js'))).toBe(100);
         expect(weightOf(makeTest('test/unit/lib/lessons/challenge-goals-new.test.js'))).toBe(30);
         expect(weightOf(makeTest('test/unit/lib/fast-00.test.js'))).toBe(1);
+    });
+
+    test('weights of integration tests: measured, and the rest', () => {
+        expect(weightOf(makeTest('test/integration/sprites.test.js'))).toBe(126);
+        expect(weightOf(makeTest('test/integration/new-integration.test.js'))).toBe(10);
     });
 
     test('every test goes to exactly one shard', () => {

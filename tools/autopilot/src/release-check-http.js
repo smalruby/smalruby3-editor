@@ -218,6 +218,7 @@ async function finishEpicMerge(ctx, item, io, token, pr) {
     }
     // PR はもうマージ済みなので「GitHub で Approve してマージする」の材料は消す
     forgetReleaseMerge(state, item.issue, io);
+    if (closed) forgetEpicTopicPr(state, item.issue, io);
     if (closed) setEpicCloseOffer(state, item, null);
     else if (pr) setEpicCloseOffer(state, item, { pr });
     for (const f of failed) log(`#${item.issue}: EPIC close after merge: ${f}`);
@@ -387,12 +388,22 @@ async function applyReleaseMergedEpics(boardItems, cfg, state, log, deps = {}) {
     const io = { ...defaultIo(), ...deps };
     const directives = state && state.directives instanceof Map ? state.directives : null;
     const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
+    // 覚えた PR: 「EPIC を閉じる」の材料・全部 OK の材料
     const known = (n) => {
         const x = (state.epicCloseOffers && state.epicCloseOffers[n]) || (state.releaseMerges && state.releaseMerges[n]);
         return x && x.pr ? x.pr : null;
     };
-    const lookups = trackers.map((t) => ({ t, pr: known(t.issue), topic: epicTopicBranch(t.issue, boardItems, baseOf) }))
-        .filter((x) => x.pr || x.topic);
+    // daemon が作った/直した topic → develop の PR は、topic の名前を数えられないときだけ使う（#3449。子が全部閉じると
+    // 名前を数えられず、確認ページを通さずにマージされると全部 OK の材料も無い）。名前が分かるときは topic から探し、
+    // 人間が PR を作り直してマージした場合も見落とさない
+    const remembered = (n) => {
+        const x = state.epicTopicPrs && state.epicTopicPrs[n];
+        return x && x.pr ? x.pr : null;
+    };
+    const lookups = trackers.map((t) => {
+        const topic = epicTopicBranch(t.issue, boardItems, baseOf);
+        return { t, pr: known(t.issue) || (topic ? null : remembered(t.issue)), topic };
+    }).filter((x) => x.pr || x.topic);
     if (!lookups.length) return [];
     const readTok = await io.readToken();
     const merged = {};
@@ -473,6 +484,57 @@ function forgetReleaseMerge(state, issue, deps = {}) {
     const it = boardItem(state, issue);
     if (it) it.releaseMerge = null;
     try { saveReleaseMerges(state.releaseMerges, deps); } catch { /* 次の結果で上書きされる */ }
+}
+
+/** daemon が作った・直した topic → develop の PR の状態ファイル（EPIC ごと・#3449） */
+function epicTopicPrsPath(env) { return path.join(stateDir(env), 'epic-topic-prs.json'); }
+
+/**
+ * 覚えた topic → develop の PR を読む。無い・壊れているときは空。
+ * @param {object} [deps] { env, readFileSync }
+ * @returns {object} `{ "<epic>": {pr, topic} }`
+ */
+function loadEpicTopicPrs(deps = {}) {
+    try {
+        const v = JSON.parse((deps.readFileSync || fs.readFileSync)(epicTopicPrsPath(deps.env), 'utf8'));
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch {
+        return {};
+    }
+}
+
+function saveEpicTopicPrs(prs, deps = {}) {
+    const file = epicTopicPrsPath(deps.env);
+    (deps.mkdirSync || fs.mkdirSync)(path.dirname(file), { recursive: true });
+    (deps.writeFileSync || fs.writeFileSync)(file, JSON.stringify(prs, null, 2));
+}
+
+/**
+ * daemon が作った・直した topic → develop の PR を EPIC ごとに覚える（#3449）。子が全部閉じて topic の名前を数えられなく
+ * なっても、{@link applyReleaseMergedEpics} がこの PR の merged を見て EPIC を閉じられる。同じなら書かない。
+ * @param {object} state
+ * @param {number} epic
+ * @param {number} pr
+ * @param {string} topic
+ * @param {function} [log]
+ * @param {object} [deps] { env, writeFileSync, mkdirSync }
+ * @returns {boolean} 変わったか
+ */
+function rememberEpicTopicPr(state, epic, pr, topic, log = () => {}, deps = {}) {
+    if (!state || !epic || !pr) return false;
+    const cur = state.epicTopicPrs && state.epicTopicPrs[epic];
+    if (cur && cur.pr === pr && cur.topic === (topic || null)) return false;
+    state.epicTopicPrs = { ...(state.epicTopicPrs || {}), [epic]: { pr, topic: topic || null } };
+    try { saveEpicTopicPrs(state.epicTopicPrs, deps); } catch (e) { log(`#${epic}: topic PR save failed: ${e.message}`); }
+    return true;
+}
+
+/** 覚えた topic → develop の PR を忘れる（EPIC を閉じたあと） */
+function forgetEpicTopicPr(state, epic, deps = {}) {
+    if (!state.epicTopicPrs || !state.epicTopicPrs[epic]) return;
+    state.epicTopicPrs = { ...state.epicTopicPrs };
+    delete state.epicTopicPrs[epic];
+    try { saveEpicTopicPrs(state.epicTopicPrs, deps); } catch { /* 次に覚えるときに上書きされる */ }
 }
 
 /**
@@ -637,5 +699,6 @@ module.exports = {
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
+    epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
     saveReleaseMerges, rememberReleaseMerge, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

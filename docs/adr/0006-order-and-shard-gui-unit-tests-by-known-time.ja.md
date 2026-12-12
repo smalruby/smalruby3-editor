@@ -4,7 +4,7 @@
 - Status: accepted
 - Deciders: takaokouji
 - Date: 2026-12-11
-- Upstream: `packages/scratch-gui/package.json`（`test:unit` の script に `--testSequencer` を足す）
+- Upstream: `packages/scratch-gui/package.json`（`test:unit` と `test:integration` の script に `--testSequencer` を足す）
 
 Sorry, this is written in Japanese.
 
@@ -36,8 +36,10 @@ Smalruby のレッスンの判定のテスト（`test/unit/lib/lessons/challenge
 
 * `--shard` の既定はパスのハッシュで分けるので、重いファイルが 1 つの shard に固まることがある。C は重みの合計がそろうように分ける（重い順に、いちばん軽い shard へ入れる）。
 * B はキャッシュが外れたとき（キーが変わったとき・初めてのブランチ）に効かない。C は記録が無くても毎回同じに分かれる。
-* sequencer の指定は `test:unit` の script だけに入れ、`jest` の設定（integration にも効く）には入れない。integration は既定の `--shard` のまま。
-* 今後の課題: `SLOW_TESTS` は手で直す。CI の unit-test-gui のログで 5 秒を超えたファイル（`(N s)` の付いたもの）を足す。
+* sequencer の指定は `test:unit` と `test:integration` の script に入れる（`jest` の設定には入れない）。
+  integration も既定の `--shard` では重いファイルが 1 つの shard に固まった（3 つの shard で 241 秒・147 秒・150 秒）ので、同じ sequencer で分ける（smalruby/smalruby3-editor#3408）。
+  integration のファイルは、載っていなければ 10 秒とみなす。
+* 今後の課題: `SLOW_TESTS` は手で直す。CI の成果物 `jest-results-unit-gui-shard-<N>`・`jest-results-integration-gui-shard-<N>` の時間で、unit は 5 秒、integration は 20 秒を超えたファイルを足す。
   まだ載っていない `challenge-goals-*` は 30 秒とみなす。
 
 ## 各選択肢の良い点と悪い点

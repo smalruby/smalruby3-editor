@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# bin/host-test — ホスト用の clone で、関係するユニットテストと lint を docker で流す。
+#
+# 使うとき: workflow のファイルを含む PR を、人間がホスト用の clone で push する前に確かめたいとき。
+# コンテナ（devpod）を信用できないとき（乗っ取りを疑ったとき）にも、ホストだけで確かめられる。
+#
+# 守ること（.claude/rules/host-handoff.md の T14）:
+#   - 共有の checkout（devpod のコンテナにマウントしているもの）とコンテナの中では止まる。
+#   - ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、
+#     まだ追っていない新しいファイル。.git・.env・gitignore したものは入れない）を tar で写して、
+#     コンテナとは別の volume（smalruby3-editor-host_work）に置く。テストのコードや依存が何をしても、
+#     ホスト用の clone の .git/hooks などは書きかえられない。
+#   - devpod のコンテナ・docker compose（プロジェクト smalruby3-editor）・bin/dx の volume を使わない。
+#     node_modules と npm のキャッシュも、この道具だけの volume に置く。
+#   - 外への通信は npm ci（と scratch-gui の prepare の取得）だけ。テストと lint は --network none で流す。
+#
+# 使い方（ホスト用の clone か、その worktree の中で）:
+#   bin/host-test gui <テストのファイル…>   # scratch-gui の jest（--runInBand）
+#   bin/host-test vm  <テストのファイル…>   # scratch-vm の tap（--disable-coverage）
+#   bin/host-test lint <ファイル…>          # そのファイルのパッケージで eslint と prettier --check
+#   bin/host-test build                     # workspace の dist/ を作り直す（vm・render などを変えたあと）
+#   bin/host-test reset                     # volume を消して、次の実行で初めから作る
+# ファイルは repo の root からのパスで書く（例: packages/scratch-gui/test/unit/lib/foo.test.js）。
+# gui・vm は、パッケージの中のパス（test/unit/lib/foo.test.js）でもよい。
+# ディレクトリは渡さない（CLAUDE.md の「ローカルで流すテストの範囲」。全体は CI が流す）。
+#
+# 初回と package-lock.json が変わったときは、npm ci と、テストに要る workspace の build:dev
+# （task-herder・scratch-svg-renderer・scratch-render・scratch-vm。scratch-gui の webpack は流さない）を先に流す。
+# ホストの docker で数分かかる。
+set -euo pipefail
+
+IMAGE="${HOST_TEST_IMAGE:-smalruby3-editor-host-test:latest}"
+PREFIX="smalruby3-editor-host"
+WORK_VOLUME="${PREFIX}_work"
+NPM_VOLUME="${PREFIX}_npm"
+BUILD_WORKSPACES=(packages/task-herder packages/scratch-svg-renderer packages/scratch-render packages/scratch-vm)
+
+fail() {
+    echo "host-test: $*" >&2
+    exit 1
+}
+
+usage() {
+    sed -n '/^# 使い方/,/^# ディレクトリ/p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+}
+
+# ----- どこで動いているかを確かめる -----
+if [[ -f /.dockerenv || -n "${DEVPOD:-}" || -n "${REMOTE_CONTAINERS:-}" ]]; then
+    fail "コンテナの中では動かさない（ホスト用の clone で動かす）"
+fi
+command -v docker >/dev/null || fail "docker が無い"
+# repo の root は git を呼ばずに探す（共有の checkout なら、その .git/config をまだ読まない）。
+ROOT=$(pwd -P)
+while [[ ! -e "${ROOT}/.git" ]]; do
+    [[ "${ROOT}" != "/" ]] || fail "git のリポジトリの中で動かす"
+    ROOT=$(dirname "${ROOT}")
+done
+ROOT_REAL="${ROOT}"
+# 確かめのあとに呼ぶ git も、その repo の fsmonitor と hooks を使わない。
+safe_git() {
+    git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C "${ROOT}" "$@"
+}
+
+# 共有の checkout かどうかは、目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、
+# 目印を置かれうる）。docker のコンテナのマウントと devpod の workspace の置き場を見る。
+overlaps() {
+    # $1 と $2 のどちらかが、もう一方と同じか、その中にあるとき 0。
+    [[ "$1" == "$2" || "$1" == "$2"/* || "$2" == "$1"/* ]]
+}
+while IFS= read -r src; do
+    [[ -n "${src}" ]] || continue
+    src="${src#/host_mnt}"
+    if overlaps "${src}" "${ROOT_REAL}"; then
+        fail "このディレクトリ（またはその一部）は docker のコンテナにマウントされている: ${src}
+  共有の checkout では動かさない。ホスト用の clone で動かす。"
+    fi
+done < <(ids=$(docker ps -aq); [[ -z "${ids}" ]] || docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}}{{println}}{{end}}{{end}}' ${ids} 2>/dev/null)
+if command -v devpod >/dev/null; then
+    while IFS= read -r src; do
+        [[ -n "${src}" ]] || continue
+        src_real=$(cd "${src}" 2>/dev/null && pwd -P || echo "${src}")
+        if overlaps "${src_real}" "${ROOT_REAL}"; then
+            fail "このディレクトリは devpod の workspace の置き場: ${src}
+  共有の checkout では動かさない。ホスト用の clone で動かす。"
+        fi
+    done < <(devpod list --output json 2>/dev/null | node -e '
+        let s = ""; process.stdin.on("data", d => { s += d; }).on("end", () => {
+            try { for (const w of JSON.parse(s) || []) { const f = w?.source?.localFolder; if (f) console.log(f); } }
+            catch { /* devpod が答えないときは、docker のマウントの確かめだけにする */ }
+        });')
+fi
+
+[[ $# -ge 1 ]] || usage
+MODE="$1"
+shift
+
+if [[ "${MODE}" == "reset" ]]; then
+    docker volume rm "${WORK_VOLUME}" "${NPM_VOLUME}" >/dev/null 2>&1 || true
+    echo "host-test: volume ${WORK_VOLUME} と ${NPM_VOLUME} を消した"
+    exit 0
+fi
+
+case "${MODE}" in
+    gui | vm | lint) [[ $# -ge 1 ]] || usage ;;
+    build) ;;
+    *) usage ;;
+esac
+
+# ----- イメージ（リポジトリの Dockerfile の base。ホスト用の clone のものから作る） -----
+# base の段は COPY をしないので、Dockerfile だけを渡して作る（作業ツリーを build の context にしない）。
+if ! docker image inspect "${IMAGE}" >/dev/null 2>&1 || [[ -n "${HOST_TEST_REBUILD:-}" ]]; then
+    echo "host-test: イメージ ${IMAGE} を作る（初回は数分かかる）"
+    docker build -q --target base -t "${IMAGE}" -f - "$(mktemp -d)" < "${ROOT}/Dockerfile" >/dev/null \
+        || fail "イメージを作れなかった"
+fi
+
+run_in() {
+    # run_in <network> <コマンド…>: 写した作業ツリー（/work）の中でコマンドを流す。
+    local network="$1"
+    shift
+    docker run --rm -i \
+        --network "${network}" \
+        -v "${WORK_VOLUME}:/work" \
+        -v "${NPM_VOLUME}:/root/.npm" \
+        -w /work \
+        -e HUSKY=0 \
+        -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+        -e CI=true \
+        --shm-size=2gb \
+        --entrypoint "" \
+        "${IMAGE}" "$@"
+}
+
+# ----- 作業ツリーを volume に写す -----
+# git が追うファイルと、まだ追っていない新しいファイル（.gitignore に合うものは除く）。
+# 消したファイル・submodule（ディレクトリ）は入れない。前回に写して今回は無いファイルは消す。
+LIST=$(mktemp)
+trap 'rm -f "${LIST}"' EXIT
+(
+    cd "${ROOT}"
+    safe_git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
+        if [[ -L "${f}" || -f "${f}" ]]; then printf '%s\0' "${f}"; fi
+    done
+) > "${LIST}"
+(cd "${ROOT}" && COPYFILE_DISABLE=1 tar --no-xattrs --null -T "${LIST}" -cf -) \
+    | run_in none bash -c '
+        set -euo pipefail
+        mkdir -p .host-test
+        tar -xf - --no-same-owner
+        ' || fail "作業ツリーを volume に写せなかった"
+tr '\0' '\n' < "${LIST}" | sort | run_in none bash -c '
+    set -euo pipefail
+    cat > .host-test/files.new
+    if [[ -f .host-test/files ]]; then
+        comm -23 .host-test/files .host-test/files.new | while IFS= read -r f; do rm -f -- "${f}"; done
+    fi
+    mv .host-test/files.new .host-test/files
+'
+
+# ----- 依存（初回と package-lock.json が変わったとき） -----
+LOCK_SHA=$(shasum -a 256 "${ROOT}/package-lock.json" | cut -d' ' -f1)
+build_dist() {
+    local args=()
+    for w in "${BUILD_WORKSPACES[@]}"; do args+=(-w "${w}"); done
+    echo "host-test: workspace の dist/ を作る（${BUILD_WORKSPACES[*]}）"
+    run_in none npm run build:dev --if-present "${args[@]}" >/dev/null || fail "build:dev が失敗した"
+}
+if [[ "$(run_in none cat .host-test/lock.sha 2>/dev/null || true)" != "${LOCK_SHA}" ]]; then
+    echo "host-test: npm ci を流す（package-lock.json が初めて・変わった。数分かかる）"
+    run_in bridge npm ci --no-audit --no-fund >/dev/null || fail "npm ci が失敗した"
+    build_dist
+    echo "${LOCK_SHA}" | run_in none tee .host-test/lock.sha >/dev/null
+fi
+
+# ----- 流す -----
+in_package() {
+    # in_package <パッケージのディレクトリ> <ファイル>: パッケージの中のパスにする。
+    local pkg="$1" f="$2"
+    f="${f#./}"
+    f="${f#"${pkg}/"}"
+    [[ -f "${ROOT}/${pkg}/${f}" ]] || fail "ファイルが無い: ${pkg}/${f}（ディレクトリは渡さない）"
+    printf '%s' "${f}"
+}
+
+case "${MODE}" in
+    build)
+        build_dist
+        ;;
+    gui)
+        files=()
+        for f in "$@"; do files+=("$(in_package packages/scratch-gui "${f}")"); done
+        run_in none bash -c 'cd packages/scratch-gui && exec npx jest --runInBand "$@"' _ "${files[@]}"
+        ;;
+    vm)
+        files=()
+        for f in "$@"; do files+=("$(in_package packages/scratch-vm "${f}")"); done
+        run_in none bash -c 'cd packages/scratch-vm && exec npm exec tap -- "$@" --disable-coverage' _ "${files[@]}"
+        ;;
+    lint)
+        # ファイルをパッケージ（packages/<name>/・infra/<name>/・tools/autopilot/）ごとに分け、そのディレクトリで流す。
+        # 秘密の検査など root の検査（lint:secrets・lint:rules）は node だけで動くので、ホストで直接流せる。
+        # macOS の bash 3.2 には連想配列が無いので、「パッケージ<TAB>ファイル」の行を作ってパッケージごとに流す。
+        status=0
+        pairs=""
+        for f in "$@"; do
+            f="${f#./}"
+            [[ -f "${ROOT}/${f}" ]] || fail "ファイルが無い: ${f}（repo の root からのパスで書く）"
+            case "${f}" in
+                packages/*/* | infra/*/*) pkg=$(cut -d/ -f1-2 <<< "${f}") ;;
+                tools/autopilot/*) pkg=tools/autopilot ;;
+                *) pkg=. ;;
+            esac
+            rel="${f}"
+            [[ "${pkg}" == "." ]] || rel="${f#"${pkg}/"}"
+            pairs+="${pkg}"$'\t'"${rel}"$'\n'
+        done
+        for pkg in $(printf '%s' "${pairs}" | cut -f1 | sort -u); do
+            echo "host-test: lint ${pkg}"
+            printf '%s' "${pairs}" | awk -F'\t' -v p="${pkg}" '$1 == p { print $2 }' | run_in none bash -c '
+                set -uo pipefail
+                cd "$1"
+                mapfile -t files
+                rc=0
+                if ls eslint.config.* >/dev/null 2>&1; then
+                    js=()
+                    for f in "${files[@]}"; do case "${f}" in *.js|*.jsx|*.mjs|*.cjs|*.ts|*.tsx) js+=("${f}") ;; esac; done
+                    if [[ ${#js[@]} -gt 0 ]]; then npx eslint --max-warnings 0 --no-warn-ignored "${js[@]}" || rc=1; fi
+                fi
+                if [[ -f .prettierignore || -f .prettierrc || -f prettier.config.mjs ]]; then
+                    npx prettier --check --ignore-unknown "${files[@]}" || rc=1
+                fi
+                exit "${rc}"
+                ' _ "${pkg}" || status=1
+        done
+        exit "${status}"
+        ;;
+esac
