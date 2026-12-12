@@ -3,8 +3,21 @@
  * 採点の表の列の並び (#3541): 授業日が決まった課題は新しい順に左から、授業日が未定の課題は
  * いちばん右（目録が読めないときは作った順）。
  */
+import fs from 'fs';
+import path from 'path';
 import { act, renderHook } from '@testing-library/react';
 import useTeacherEvaluation from '../../../src/containers/use-teacher-evaluation.js';
+import { useStandardIndex } from '../../../src/containers/use-standard-source.js';
+
+const mockIndex = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../../../../../assignments/index.json'), 'utf8'),
+);
+
+// 目録（index.json）は fetch せず、リポジトリのものを返す。
+jest.mock('../../../src/containers/use-standard-source.js', () => ({
+    __esModule: true,
+    useStandardIndex: jest.fn((enabled) => (enabled ? mockIndex : null)),
+}));
 
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
@@ -44,6 +57,24 @@ describe('useTeacherEvaluation: 採点の表の列', () => {
             { classroomId: 'other', groupId: 'g2', sortDate: '2026-12-30T00:00:00Z' },
         ];
         expect(await columnsOf(classrooms)).toEqual(['future', 'past', 'u1', 'u8']);
+    });
+
+    test('標準課題から作った未定の課題は、目録の第何時の順に並ぶ', async () => {
+        const std = (classroomId, id, sortDate) => ({
+            classroomId,
+            groupId: 'g1',
+            sortDate,
+            lessonDateUndecided: true,
+            standardSource: { id, version: '1.0.0' },
+        });
+        const classrooms = [
+            // 第 2 時を先に作っても、第 1 時が左に来る。
+            std('second', 'chat-input-output', '2026-12-21T00:00:01Z'),
+            std('first', 'kyou-kara-programmer-first-step', '2026-12-21T00:00:02Z'),
+            { classroomId: 'past', groupId: 'g1', sortDate: '2026-12-13T00:00:00Z' },
+        ];
+        expect(await columnsOf(classrooms)).toEqual(['past', 'first', 'second']);
+        expect(useStandardIndex).toHaveBeenCalledWith(true);
     });
 
     test('未定の課題が無いクラスは新しい順のまま', async () => {
