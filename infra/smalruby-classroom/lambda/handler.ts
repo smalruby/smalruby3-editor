@@ -64,6 +64,7 @@ import {
   classAssignmentStatus,
   isValidClassSeatId,
   latestPresenceBySeat,
+  lessonDateUndecidedOf,
   resolveTodayAssignmentId,
   sortClassAssignments,
 } from './class-assignments-lib';
@@ -861,6 +862,8 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
     await ensureGroupTopic(groupId, group, topic);
   }
   const sortDate = body.sortDate !== undefined ? validateSortDate(body.sortDate) : undefined;
+  // 授業日が未定 (#3481)。sortDate は並べる鍵として作成時刻のまま入れる。
+  const lessonDateUndecided = validateLessonDateUndecided(body.lessonDateUndecided) === true;
   const meshGroupLimit = validateMeshGroupLimit(body.meshGroupLimit) ?? DEFAULT_MESH_GROUP_LIMIT;
   // 作るもとにした標準課題 (#3035)。任意: 送られなければ（null も）保存しない。
   const standardSource = validateStandardSource(body.standardSource) ?? null;
@@ -928,6 +931,7 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
       groupId,
       topic,
       sortDate: sortDate || now,
+      ...(lessonDateUndecided ? { lessonDateUndecided: true } : {}),
       meshGroupLimit,
       ...(standardSource ? { standardSource } : {}),
       // 返却していない提出の数 (#1972)。新しい課題は 0 から数える。
@@ -941,7 +945,7 @@ async function handleCreateClassroom(identity: TeacherIdentity, body: Record<str
 
   return {
     statusCode: 201,
-    body: JSON.stringify({ classroomId, className, assignmentName, joinCode, studentCount, googleClassroomCourseId: googleClassroomCourseId || null, groupId: groupId || null, topic: topic || null, sortDate: sortDate || now, meshGroupLimit, standardSource, status: 'active', createdAt: now, expiresAt }),
+    body: JSON.stringify({ classroomId, className, assignmentName, joinCode, studentCount, googleClassroomCourseId: googleClassroomCourseId || null, groupId: groupId || null, topic: topic || null, sortDate: sortDate || now, lessonDateUndecided, meshGroupLimit, standardSource, status: 'active', createdAt: now, expiresAt }),
   };
 }
 
@@ -1193,6 +1197,7 @@ function mapClassroomSummary(item: Record<string, unknown>, identity: TeacherIde
     groupId: item.groupId || null,
     topic: item.topic || null,
     sortDate: item.sortDate || item.createdAt || null,
+    lessonDateUndecided: lessonDateUndecidedOf(item),
     hasAssignment: hasAssignmentContent(item),
     hasLesson: lessonSettingOf(item) !== null,
     meshGroupLimit: meshGroupLimitOf(item),
@@ -1389,6 +1394,7 @@ async function handleGetClassroom(identity: TeacherIdentity, classroomId: string
       groupId: result.Item.groupId || null,
       topic: result.Item.topic || null,
       sortDate: result.Item.sortDate || result.Item.createdAt || null,
+      lessonDateUndecided: lessonDateUndecidedOf(result.Item),
       hasAssignment: hasAssignmentContent(result.Item),
       hasLesson: lessonSettingOf(result.Item) !== null,
       meshGroupLimit: meshGroupLimitOf(result.Item),
@@ -1563,6 +1569,14 @@ async function handleUpdateClassroom(identity: TeacherIdentity, classroomId: str
   if (body.sortDate !== undefined) {
     updates.sortDate = validateSortDate(body.sortDate);
   }
+  // 授業日が未定 (#3481): true で付ける。授業日（sortDate）を送るか false で外す。
+  // 両方を送ったときは true を優先する（同じ属性を SET と REMOVE に重ねない）。
+  const lessonDateUndecided = validateLessonDateUndecided(body.lessonDateUndecided);
+  if (lessonDateUndecided === true) {
+    updates.lessonDateUndecided = true;
+  } else if (lessonDateUndecided === false || updates.sortDate !== undefined) {
+    removes.push('lessonDateUndecided');
+  }
   const meshGroupLimit = validateMeshGroupLimit(body.meshGroupLimit);
   if (meshGroupLimit !== undefined) {
     updates.meshGroupLimit = meshGroupLimit;
@@ -1600,6 +1614,7 @@ async function handleUpdateClassroom(identity: TeacherIdentity, classroomId: str
       joinCode: result.Attributes?.joinCode,
       studentCount: result.Attributes?.studentCount,
       meshGroupLimit: meshGroupLimitOf(result.Attributes),
+      lessonDateUndecided: lessonDateUndecidedOf(result.Attributes),
       status: result.Attributes?.status,
       archivedAt: archivedAtOf(result.Attributes),
     }),
@@ -3695,6 +3710,7 @@ async function handleListClassAssignments(
       name: item.assignmentName || null,
       topic: item.topic || null,
       sortDate: item.sortDate || item.createdAt || null,
+      lessonDateUndecided: lessonDateUndecidedOf(item),
       status,
     };
   }));
@@ -3949,6 +3965,19 @@ export function validateSortDate(value: unknown): string {
     throw new ValidationError('sortDate must be an ISO 8601 date string');
   }
   return new Date(value).toISOString();
+}
+
+/**
+ * 授業日が未定（`lessonDateUndecided`, #3481）の入力。任意の boolean。
+ * @param value - 送られた値
+ * @returns 送られなければ（null も）undefined、それ以外はその boolean
+ */
+export function validateLessonDateUndecided(value: unknown): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'boolean') {
+    throw new ValidationError('lessonDateUndecided must be a boolean');
+  }
+  return value;
 }
 
 /**
@@ -4917,6 +4946,8 @@ async function handleDuplicateClassroom(
       groupId: groupId || null,
       topic: topic || null,
       sortDate: now,
+      // 複製・取り込みした課題は今日の授業日 (#3481)。未定は写さない。
+      lessonDateUndecided: false,
       hasAssignment: !!assignment,
       hasLesson: lessonSettingOf(source) !== null,
       meshGroupLimit: meshGroupLimitOf(source),
@@ -7390,6 +7421,8 @@ async function importSharedItem(
       studentCount,
       groupId,
       sortDate: now,
+      // 複製・取り込みした課題は今日の授業日 (#3481)。未定は写さない。
+      lessonDateUndecided: false,
       hasAssignment: !!assignment,
       hasLesson: lessonSettingOf(item) !== null,
       meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
