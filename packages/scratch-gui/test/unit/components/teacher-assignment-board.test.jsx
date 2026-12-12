@@ -109,9 +109,9 @@ describe('TeacherAssignmentBoard — archived assignments section (issue #1051)'
             ],
         });
         fireEvent.click(byTestId('classroom-board-archived-toggle'));
-        const rows = Array.from(
-            document.querySelectorAll('[data-testid^="classroom-board-archived-row-"]'),
-        ).map((el) => el.getAttribute('data-testid'));
+        const rows = Array.from(document.querySelectorAll('[data-testid^="classroom-board-archived-row-"]')).map(
+            (el) => el.getAttribute('data-testid'),
+        );
         expect(rows).toEqual(['classroom-board-archived-row-new', 'classroom-board-archived-row-old']);
     });
 });
@@ -232,10 +232,9 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         });
         openRow('c1');
         fireEvent.click(byTestId('classroom-board-download-c1'));
-        expect(onDownloadClassAll).toHaveBeenCalledWith(
-            expect.objectContaining({ groupId: 'g1' }),
-            [expect.objectContaining({ classroomId: 'c1' })],
-        );
+        expect(onDownloadClassAll).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'g1' }), [
+            expect.objectContaining({ classroomId: 'c1' }),
+        ]);
     });
 
     test('never shows a deadline for assignments without one', () => {
@@ -427,9 +426,7 @@ describe('TeacherAssignmentBoard — Stream / Classwork tabs (#1301, B5)', () =>
         renderStream({ onUpdateGroup: jest.fn() });
         fireEvent.click(byTestId('classroom-board-class-settings'));
         expect(byTestId('classroom-board-settings-view')).toBeInTheDocument();
-        expect(byTestId('classroom-breadcrumbs').textContent).toBe(
-            'Class Management›技術 2026年度›Class settings',
-        );
+        expect(byTestId('classroom-breadcrumbs').textContent).toBe('Class Management›技術 2026年度›Class settings');
         fireEvent.click(byTestId('classroom-class-settings-cancel'));
         expect(byTestId('classroom-board-settings-view')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-tab-stream')).toBeInTheDocument();
@@ -516,8 +513,18 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
     test('lists created / archived / expiring entries with the assignment names', () => {
         renderStream({
             classrooms: [
-                classroom({ classroomId: 'a', assignmentName: '新しい課題', createdAt: '2026-10-20T00:00:00.000Z', expiresAt: far() }),
-                classroom({ classroomId: 'b', assignmentName: 'もうすぐ消える', createdAt: '2026-09-01T00:00:00.000Z', expiresAt: soon() }),
+                classroom({
+                    classroomId: 'a',
+                    assignmentName: '新しい課題',
+                    createdAt: '2026-10-20T00:00:00.000Z',
+                    expiresAt: far(),
+                }),
+                classroom({
+                    classroomId: 'b',
+                    assignmentName: 'もうすぐ消える',
+                    createdAt: '2026-09-01T00:00:00.000Z',
+                    expiresAt: soon(),
+                }),
             ],
             archivedClassrooms: [
                 classroom({
@@ -835,14 +842,24 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(band.style.backgroundColor).not.toBe('');
     });
 
-    test('the current assignment is today\'s lesson, with its join code and counts', async () => {
+    test("the current assignment is today's lesson, with its join code and counts", async () => {
         const onLoadAssignmentSummary = jest.fn().mockResolvedValue(summary);
         const props = defaultProps();
         renderStream({
             onLoadAssignmentSummary,
             classrooms: [
-                classroom({ classroomId: 'past', assignmentName: '前の課題', joinCode: 'zzz999', sortDate: localNoon(-1) }),
-                classroom({ classroomId: 'today', assignmentName: 'ねこを動かそう', joinCode: 'ABC234', sortDate: localNoon(0) }),
+                classroom({
+                    classroomId: 'past',
+                    assignmentName: '前の課題',
+                    joinCode: 'zzz999',
+                    sortDate: localNoon(-1),
+                }),
+                classroom({
+                    classroomId: 'today',
+                    assignmentName: 'ねこを動かそう',
+                    joinCode: 'ABC234',
+                    sortDate: localNoon(0),
+                }),
             ],
             onSelectClassroom: props.onSelectClassroom,
         });
@@ -878,7 +895,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
 
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
-            classrooms: [classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() })],
+            classrooms: [
+                classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() }),
+            ],
         });
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'false');
         expect(byTestId('classroom-board-retention-card-none')).toBeInTheDocument();
@@ -886,7 +905,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         unmount();
 
         renderStream({
-            classrooms: [classroom({ assignmentName: 'もうすぐ', expiresAt: new Date(Date.now() + 3 * DAY).toISOString() })],
+            classrooms: [
+                classroom({ assignmentName: 'もうすぐ', expiresAt: new Date(Date.now() + 3 * DAY).toISOString() }),
+            ],
         });
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'true');
         expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
@@ -897,7 +918,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
 
 describe('TeacherAssignmentBoard — count tags on the rows (#1960)', () => {
     test('a closed row shows only the not-returned count from the list', () => {
-        renderBoard({ classrooms: [classroom({ unreturnedCount: 3 }), classroom({ classroomId: 'c2', unreturnedCount: 0 })] });
+        renderBoard({
+            classrooms: [classroom({ unreturnedCount: 3 }), classroom({ classroomId: 'c2', unreturnedCount: 0 })],
+        });
         expect(byTestId('classroom-board-row-tag-unreturned-c1').textContent).toContain('3');
         expect(byTestId('classroom-board-row-tag-joined-c1')).not.toBeInTheDocument();
         expect(byTestId('classroom-board-row-tags-c2')).not.toBeInTheDocument();
@@ -1122,7 +1145,13 @@ describe('TeacherAssignmentBoard — the open row is kept while class management
         const rowMemory = { hidden: false, rows: null };
         const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
         const onInitialOpenUsed = jest.fn();
-        const first = renderStream({ ...props, initialTab: 'classwork', initialOpenId: 'c1', onInitialOpenUsed, rowMemory });
+        const first = renderStream({
+            ...props,
+            initialTab: 'classwork',
+            initialOpenId: 'c1',
+            onInitialOpenUsed,
+            rowMemory,
+        });
         expect(onInitialOpenUsed).toHaveBeenCalledTimes(1);
         // The teacher closes it, then hides and shows again: it stays closed.
         openRow('c1');
@@ -1197,5 +1226,127 @@ describe('TeacherAssignmentBoard — the open screen and its fields are kept whi
             classrooms: [classroom({ groupId: 'g2' })],
         });
         expect(byTestId('classroom-board-create-view')).toBeNull();
+    });
+});
+
+describe("TeacherAssignmentBoard — today's assignment and［いまの様子］(#2989)", () => {
+    const twoAssignments = () => [
+        classroom({ classroomId: 'c1', assignmentName: '課題1', sortDate: '2026-12-01' }),
+        classroom({ classroomId: 'c2', assignmentName: '課題2', sortDate: '2026-12-08' }),
+    ];
+
+    test("📌 on a row makes it today's assignment and tells it in a toast", async () => {
+        const onUpdateGroup = jest.fn().mockResolvedValue(true);
+        renderBoard({ classrooms: twoAssignments(), onUpdateGroup });
+        const pin = byTestId('classroom-board-pin-c2');
+        expect(pin).toHaveAttribute('aria-pressed', 'false');
+        await act(async () => {
+            fireEvent.click(pin);
+        });
+        expect(onUpdateGroup).toHaveBeenCalledWith('g1', { todayAssignmentId: 'c2' });
+        expect(byTestId('classroom-board-pin-toast').textContent).toContain('課題2');
+        expect(byTestId('classroom-board-legend').textContent).toContain('📌');
+    });
+
+    test("📌 on today's assignment unsets it", async () => {
+        const onUpdateGroup = jest.fn().mockResolvedValue(true);
+        renderBoard({
+            classrooms: twoAssignments(),
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
+            onUpdateGroup,
+        });
+        const pin = byTestId('classroom-board-pin-c1');
+        expect(pin).toHaveAttribute('aria-pressed', 'true');
+        expect(pin.textContent).toContain('Today');
+        await act(async () => {
+            fireEvent.click(pin);
+        });
+        expect(onUpdateGroup).toHaveBeenCalledWith('g1', { todayAssignmentId: null });
+    });
+
+    test('no toast when saving failed', async () => {
+        const onUpdateGroup = jest.fn().mockResolvedValue(false);
+        renderBoard({ classrooms: twoAssignments(), onUpdateGroup });
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-board-pin-c1'));
+        });
+        expect(byTestId('classroom-board-pin-toast')).not.toBeInTheDocument();
+    });
+
+    test('without onUpdateGroup there is no 📌', () => {
+        renderBoard({ classrooms: twoAssignments() });
+        expect(byTestId('classroom-board-pin-c1')).not.toBeInTheDocument();
+    });
+
+    test('the stream card shows the pinned assignment as「今日の課題」', () => {
+        renderStream({
+            classrooms: twoAssignments(),
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
+            onUpdateGroup: jest.fn(),
+        });
+        expect(byTestId('classroom-board-current-title').textContent).toBe("Today's assignment");
+        expect(byTestId('classroom-board-current-name').textContent).toBe('課題1');
+    });
+
+    test('without a pin the stream card keeps「いまの課題」', () => {
+        renderStream({ classrooms: twoAssignments() });
+        expect(byTestId('classroom-board-current-title').textContent).toBe('Current assignment');
+    });
+
+    test('［授業］shows「いま N 人」from the presence', async () => {
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([
+            { seatNumber: 1, classroomId: 'c2' },
+            { seatNumber: 2, classroomId: 'c2' },
+        ]);
+        renderBoard({ classrooms: twoAssignments(), onLoadGroupPresence });
+        await waitFor(() => expect(byTestId('classroom-board-row-tag-now-c2').textContent).toBe('Now 2'));
+        expect(byTestId('classroom-board-row-tag-now-c1')).not.toBeInTheDocument();
+        expect(onLoadGroupPresence).toHaveBeenCalledWith('g1');
+    });
+
+    test('［いまの様子］lists the seats with the open assignment and opens a seat', async () => {
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c1' }]);
+        const onSelectClassroom = jest.fn();
+        renderStream({
+            classrooms: twoAssignments(),
+            group: { groupId: 'g1', name: '技術', year: 2026, topics: [], studentCount: 3 },
+            onLoadGroupPresence,
+            onSelectClassroom,
+        });
+        fireEvent.click(byTestId('classroom-board-tab-now'));
+        await waitFor(() => expect(byTestId('classroom-board-now-grid')).toBeInTheDocument());
+        expect(byTestId('classroom-board-now-seat-1').textContent).toContain('—');
+        expect(byTestId('classroom-board-now-seat-2').textContent).toContain('課題1');
+        expect(byTestId('classroom-board-now-seat-3')).toBeInTheDocument();
+        expect(byTestId('classroom-board-now-legend-c1').textContent).toContain('(1)');
+        fireEvent.click(byTestId('classroom-board-now-seat-2'));
+        expect(onSelectClassroom).toHaveBeenCalledWith('c1', { seatNumber: 2 });
+    });
+
+    test('［いまの様子］reads again every 30 seconds while open', async () => {
+        jest.useFakeTimers();
+        try {
+            const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
+            renderStream({ classrooms: twoAssignments(), onLoadGroupPresence, initialTab: 'now' });
+            await act(async () => {});
+            expect(onLoadGroupPresence).toHaveBeenCalledTimes(1);
+            await act(async () => {
+                jest.advanceTimersByTime(30 * 1000);
+            });
+            expect(onLoadGroupPresence).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('a failed read says so on the tab', async () => {
+        const onLoadGroupPresence = jest.fn().mockResolvedValue(null);
+        renderStream({ classrooms: twoAssignments(), onLoadGroupPresence, initialTab: 'now' });
+        await waitFor(() => expect(byTestId('classroom-board-now-failed')).toBeInTheDocument());
+    });
+
+    test('without onLoadGroupPresence there is no［いまの様子］tab', () => {
+        renderStream({ classrooms: twoAssignments() });
+        expect(byTestId('classroom-board-tab-now')).not.toBeInTheDocument();
     });
 });

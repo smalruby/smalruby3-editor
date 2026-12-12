@@ -6107,6 +6107,196 @@ $seat-tile-min: 36px;
     color: $color-seat-returned-text;
 }
 
+/* 「いま N 人」（#2989）: その課題をいま開いている生徒。青。 */
+.board-row-tag-now {
+    padding: 0.0625rem 0.5rem;
+    border-radius: 999px;
+    background: $color-action;
+    color: $color-surface;
+    font-size: 0.75rem;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+}
+
+/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗り「今日」を付ける。 */
+.board-row-pin,
+.board-row-pin-on {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid hsla(0, 0%, 0%, 0.12);
+    border-radius: 0.4rem;
+    background: white;
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.board-row-pin {
+    filter: grayscale(1);
+    opacity: 0.55;
+}
+
+.board-row-pin:hover,
+.board-row-pin:focus-visible {
+    filter: none;
+    opacity: 1;
+    border-color: $color-action;
+}
+
+.board-row-pin-on {
+    border-color: $color-action;
+    background: $color-seat-joined;
+    color: $color-seat-joined-text;
+    font-weight: $font-weight-bold;
+}
+
+.board-row-pin-label {
+    white-space: nowrap;
+}
+
+/* ［授業］の一覧の下の凡例（R5）。 */
+.board-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0.5rem 0 0;
+    color: hsla(225, 15%, 40%, 1);
+    font-size: 0.75rem;
+}
+
+/* ［いまの様子］のタブ（#2989）。座席の格子の枠だけスクロールし、凡例はいつも見える（R6 の例外）。 */
+.presence-screen {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.presence-lead,
+.presence-notice {
+    margin: 0;
+    color: hsla(225, 15%, 40%, 1);
+    font-size: 0.8rem;
+}
+
+.presence-grid-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.presence-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.presence-seat,
+.presence-seat-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid hsla(0, 0%, 0%, 0.12);
+    border-radius: 0.4rem;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+.presence-seat {
+    cursor: pointer;
+}
+
+.presence-seat:hover,
+.presence-seat:focus-visible {
+    border-color: $color-action;
+}
+
+.presence-seat-empty {
+    background: white;
+    color: hsla(225, 15%, 55%, 1);
+}
+
+.presence-seat-number {
+    font-size: 0.7rem;
+    font-weight: $font-weight-bold;
+}
+
+.presence-seat-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+}
+
+.presence-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.75rem;
+    color: hsla(225, 15%, 30%, 1);
+}
+
+.presence-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.presence-swatch {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 1px solid hsla(0, 0%, 0%, 0.2);
+    border-radius: 0.2rem;
+}
+
+/* 課題ごとの色（［授業］の並びの順に 6 色をくり返す）。文字は濃い色で、色だけに頼らない（R5）。 */
+.presence-color-0 {
+    background: #dce8fb;
+    color: #1f3f7a;
+}
+
+.presence-color-1 {
+    background: #e2f4ea;
+    color: #17663f;
+}
+
+.presence-color-2 {
+    background: #fdebd3;
+    color: #8a4b00;
+}
+
+.presence-color-3 {
+    background: #efe6fb;
+    color: #4b2a8a;
+}
+
+.presence-color-4 {
+    background: #fbe3ec;
+    color: #8a1f4b;
+}
+
+.presence-color-5 {
+    background: #e0f4f6;
+    color: #0f5e66;
+}
+
 /* ［＋ 作成 ▾］のメニューの各項目のアイコン（#1960）。 */
 .board-menu-icon {
     display: inline-block;

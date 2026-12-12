@@ -455,3 +455,81 @@ describe('ClassroomAPI.setLessonScoring (#1787)', () => {
         expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ scoring: null });
     });
 });
+
+describe('ClassroomAPI class assignments (EPIC #2704)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: jest.fn().mockResolvedValue({}) });
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    const lastCall = () => {
+        const [url, options] = global.fetch.mock.calls[global.fetch.mock.calls.length - 1];
+        return { url, options, body: options.body ? JSON.parse(options.body) : null };
+    };
+
+    test('joinClassroom sends the class seat mark only when given', async () => {
+        await classroomAPI.joinClassroom('abc123', 3, null, 'mark');
+        expect(lastCall().body).toEqual({ joinCode: 'abc123', seatNumber: 3, classSeatId: 'mark' });
+        await classroomAPI.joinClassroom('abc123', 3);
+        expect(lastCall().body).toEqual({ joinCode: 'abc123', seatNumber: 3 });
+    });
+
+    test('listClassAssignments reads the list with the session', async () => {
+        await classroomAPI.listClassAssignments('tok', 'c1');
+        const { url, options } = lastCall();
+        expect(url).toMatch(/\/classrooms\/c1\/class-assignments$/);
+        expect(options.method).toBe('GET');
+        expect(options.headers.Authorization).toBe('Bearer tok');
+    });
+
+    test('switchClassroom posts the target', async () => {
+        await classroomAPI.switchClassroom('tok', 'c1', 'c2');
+        const { url, body } = lastCall();
+        expect(url).toMatch(/\/classrooms\/c1\/switch$/);
+        expect(body).toEqual({ toClassroomId: 'c2' });
+    });
+
+    test('createSwitchKickRequest posts the target and the reason', async () => {
+        await classroomAPI.createSwitchKickRequest('tok', 'c1', 'c2', 'わたしの番号です');
+        const { url, body } = lastCall();
+        expect(url).toMatch(/\/classrooms\/c1\/switch\/kick-request$/);
+        expect(body).toEqual({ toClassroomId: 'c2', reason: 'わたしの番号です' });
+    });
+
+    test('getSwitchKickRequest watches the request on the target', async () => {
+        await classroomAPI.getSwitchKickRequest('tok', 'c1', 'r1', 'c2');
+        const { url, options } = lastCall();
+        expect(url).toMatch(/\/classrooms\/c1\/switch\/kick-request\/r1\?toClassroomId=c2$/);
+        expect(options.method).toBe('GET');
+    });
+});
+
+describe('ClassroomAPI.getGroupPresence (#2989)', () => {
+    let classroomAPI;
+
+    beforeEach(() => {
+        jest.resetModules();
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: jest.fn().mockResolvedValue({ seats: [{ seatNumber: 3, classroomId: 'c1' }] }),
+        });
+        classroomAPI = require('../../../src/lib/classroom-api.js').default;
+    });
+
+    afterEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('GETs the presence of the class with the teacher token', async () => {
+        const data = await classroomAPI.getGroupPresence('id-token', 'g1');
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/classroom-groups/g1/presence');
+        expect(opts.method).toBe('GET');
+        expect(opts.headers.Authorization).toBe('Bearer id-token');
+        expect(data).toEqual({ seats: [{ seatNumber: 3, classroomId: 'c1' }] });
+    });
+});

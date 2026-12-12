@@ -12,14 +12,19 @@
  */
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
+import { lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
+import {
+    nowCountsByAssignment,
+    pinnedTodayAssignment,
+    streamTodayAssignment,
+} from '../../lib/classroom-today-assignment.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
@@ -34,6 +39,7 @@ import { ClassSettingsForm } from './teacher-class-list.jsx';
 import TeacherClassTabs, { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
+import TeacherPresenceTab, { PRESENCE_REFRESH_MS } from './teacher-presence-tab.jsx';
 import TeacherShareStep from './teacher-share-step.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
 import useEscapeLayer from './use-escape-layer.js';
@@ -285,11 +291,25 @@ const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
  * @param {object} props - component props
  * @param {object} props.classroom - the assignment
  * @param {?object} props.data - the loaded summary (`{joined, capacity, submitted, lessonCleared}`)
+ * @param {number} [props.nowCount] - students who have it open now (［いまの様子］・#2989)
  * @returns {?React.ReactElement} the tags, or null when there is nothing to show
  */
-const RowCountTags = ({ classroom, data }) => {
+const RowCountTags = ({ classroom, data, nowCount }) => {
     const id = classroom.classroomId;
     const tags = [];
+    // 「いま N 人」（#2989）: ［いまの様子］と同じ読み込みで、この課題をいま開いている席の数。
+    if (nowCount > 0) {
+        tags.push(
+            <span key="now" className={styles.boardRowTagNow} data-testid={`classroom-board-row-tag-now-${id}`}>
+                <FormattedMessage
+                    defaultMessage="Now {count}"
+                    description="Count tag on an assignment row: students who have the assignment open now (within an hour)"
+                    id="gui.classroom.board.tagNow"
+                    values={{ count: nowCount }}
+                />
+            </span>,
+        );
+    }
     if (data) {
         tags.push(
             <span
@@ -371,18 +391,61 @@ RowCountTags.propTypes = {
         lessonCleared: PropTypes.number,
         submitted: PropTypes.number,
     }),
+    nowCount: PropTypes.number,
 };
+
+// 📌（今日の課題・#2989）の言葉。行のボタン・凡例・トーストで使う。
+const pinMessages = defineMessages({
+    pin: {
+        defaultMessage: "Make it today's assignment",
+        description: "Accessible name of the 📌 button on an assignment row that makes it today's assignment",
+        id: 'gui.classroom.board.pin',
+    },
+    unpin: {
+        defaultMessage: "Stop making it today's assignment",
+        description: "Accessible name of the 📌 button on today's assignment row (pressing it again unsets it)",
+        id: 'gui.classroom.board.unpin',
+    },
+    today: {
+        defaultMessage: 'Today',
+        description: "Label next to the 📌 of today's assignment on its row",
+        id: 'gui.classroom.board.pinToday',
+    },
+    legendPin: {
+        defaultMessage: "📌 = today's assignment (press to set, press again to unset)",
+        description: 'Legend under the assignment list of the classwork tab: what the 📌 button means',
+        id: 'gui.classroom.board.legendPin',
+    },
+    legendNow: {
+        defaultMessage: 'Now N = students who have the assignment open (within an hour)',
+        description: 'Legend under the assignment list of the classwork tab: what the "Now N" tag means',
+        id: 'gui.classroom.board.legendNow',
+    },
+    pinned: {
+        defaultMessage: 'Today\'s assignment is now "{name}"',
+        description: "Toast after the teacher made an assignment today's assignment with the 📌 button",
+        id: 'gui.classroom.board.pinnedToast',
+    },
+    unpinned: {
+        defaultMessage: "Today's assignment is no longer set",
+        description: "Toast after the teacher unset today's assignment with the 📌 button",
+        id: 'gui.classroom.board.unpinnedToast',
+    },
+});
 
 const AssignmentRow = ({
     classroom,
     topics,
     isLoading,
     isOpen,
+    isToday,
+    nowCount,
     downloadProgress,
     downloadingId,
     summary,
     onSelectClassroom,
     onToggle,
+    onTogglePin,
     onUpdateAssignmentMeta,
     onDownloadAssignment,
     onShare,
@@ -405,6 +468,7 @@ const AssignmentRow = ({
         [onToggle, classroom, isOpen, reveal],
     );
     const handleShare = useCallback(() => onShare(classroom), [onShare, classroom]);
+    const handlePin = useCallback(() => onTogglePin(classroom), [onTogglePin, classroom]);
     const handleDownload = useCallback(() => onDownloadAssignment(classroom), [onDownloadAssignment, classroom]);
     const handleTopicChange = useCallback(
         (e) => {
@@ -439,6 +503,26 @@ const AssignmentRow = ({
             data-testid={`classroom-board-row-${id}`}
         >
             <div className={styles.boardRowControls}>
+                {/* 今日の課題（#2989）: 押すと決める、もう一度押すと外す。凡例は一覧の下（R5）。 */}
+                {onTogglePin ? (
+                    <button
+                        aria-label={intl.formatMessage(isToday ? pinMessages.unpin : pinMessages.pin)}
+                        aria-pressed={!!isToday}
+                        className={isToday ? styles.boardRowPinOn : styles.boardRowPin}
+                        data-testid={`classroom-board-pin-${id}`}
+                        disabled={isLoading}
+                        title={intl.formatMessage(isToday ? pinMessages.unpin : pinMessages.pin)}
+                        type="button"
+                        onClick={handlePin}
+                    >
+                        <span aria-hidden="true">{'📌'}</span>
+                        {isToday ? (
+                            <span className={styles.boardRowPinLabel}>
+                                <FormattedMessage {...pinMessages.today} />
+                            </span>
+                        ) : null}
+                    </button>
+                ) : null}
                 <button
                     aria-expanded={isOpen}
                     className={styles.boardRowMain}
@@ -473,7 +557,7 @@ const AssignmentRow = ({
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
                     <span className={styles.boardRowTrailing}>
-                        <RowCountTags classroom={classroom} data={loaded ? summary.data : null} />
+                        <RowCountTags classroom={classroom} data={loaded ? summary.data : null} nowCount={nowCount} />
                         {urgent ? (
                             // R5: the mark carries a visible label, not only a tooltip.
                             <span
@@ -718,10 +802,16 @@ AssignmentRow.propTypes = {
     downloadProgress: PropTypes.shape({ current: PropTypes.number, total: PropTypes.number }),
     isLoading: PropTypes.bool,
     isOpen: PropTypes.bool,
+    /** 先生が 📌 で決めた今日の課題か（#2989）。 */
+    isToday: PropTypes.bool,
+    /** いまこの課題を開いている生徒の数（［いまの様子］と同じ読み込み）。 */
+    nowCount: PropTypes.number,
     onDownloadAssignment: PropTypes.func.isRequired,
     onSelectClassroom: PropTypes.func.isRequired,
     onShare: PropTypes.func,
     onToggle: PropTypes.func.isRequired,
+    /** 📌 を押したとき。渡さなければ 📌 を出さない。 */
+    onTogglePin: PropTypes.func,
     onUpdateAssignmentMeta: PropTypes.func.isRequired,
     summary: PropTypes.shape({
         data: PropTypes.shape({
@@ -827,7 +917,8 @@ StreamItem.propTypes = {
 };
 
 /**
- * The「いまの課題」card of the stream (#1960・Q8): the assignment of today's lesson, or of
+ * The「いまの課題」card of the stream (#1960・Q8): the assignment the teacher set as today's
+ * with 📌 (titled「今日の課題」, #2989), otherwise the assignment of today's lesson, or of
  * the nearest lesson date (`currentAssignmentFor`). Its join code is large, so the teacher
  * can read it out or put it on the projector with［⛶ 全画面で映す］(the assignment's［⛶ 映す］
  * screen: join code, seats and counts). Joined / submitted come from the same summary as the opened row.
@@ -843,13 +934,22 @@ const CurrentAssignmentCard = ({ current, onOpen, onShowFullscreen, summary }) =
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
     const handleFullscreen = useCallback(() => onShowFullscreen(classroom), [onShowFullscreen, classroom]);
+    // 📌 で決めた課題なら「今日の課題」、決めていなければ「いまの課題」（#2989）。
     const title = (
-        <h3 className={styles.streamCardTitle}>
-            <FormattedMessage
-                defaultMessage="Current assignment"
-                description="Title of the stream card with the assignment of today's (or the nearest) lesson"
-                id="gui.classroom.board.currentTitle"
-            />
+        <h3 className={styles.streamCardTitle} data-testid="classroom-board-current-title">
+            {current && current.pinned ? (
+                <FormattedMessage
+                    defaultMessage="Today's assignment"
+                    description="Title of the stream card when the teacher set today's assignment with 📌"
+                    id="gui.classroom.board.todayTitle"
+                />
+            ) : (
+                <FormattedMessage
+                    defaultMessage="Current assignment"
+                    description="Title of the stream card with the assignment of today's (or the nearest) lesson"
+                    id="gui.classroom.board.currentTitle"
+                />
+            )}
         </h3>
     );
     if (!classroom) {
@@ -921,7 +1021,7 @@ const CurrentAssignmentCard = ({ current, onOpen, onShowFullscreen, summary }) =
                             id="gui.classroom.board.lessonDateLabel"
                         />
                     </span>
-                    {formatDateKey(intl, current.date)}
+                    {current.date ? formatDateKey(intl, current.date) : '-'}
                 </span>
             </div>
             <span className={styles.boardRowMetaLabel}>
@@ -957,7 +1057,11 @@ const CurrentAssignmentCard = ({ current, onOpen, onShowFullscreen, summary }) =
 };
 
 CurrentAssignmentCard.propTypes = {
-    current: PropTypes.shape({ classroom: PropTypes.object.isRequired, date: PropTypes.string.isRequired }),
+    current: PropTypes.shape({
+        classroom: PropTypes.object.isRequired,
+        date: PropTypes.string.isRequired,
+        pinned: PropTypes.bool,
+    }),
     onOpen: PropTypes.func.isRequired,
     onShowFullscreen: PropTypes.func,
     summary: PropTypes.object,
@@ -1072,6 +1176,7 @@ const TeacherAssignmentBoard = ({
     onCreateAssignmentInClass,
     onDownloadClassAll,
     onLoadAssignmentSummary,
+    onLoadGroupPresence,
     onRestoreClassroom,
     onReuseAssignment,
     onSelectClassroom,
@@ -1322,7 +1427,7 @@ const TeacherAssignmentBoard = ({
     // row, an archived one in the expanded archived section (its［復元］).
     const streamEvents = tab === 'stream' ? buildStreamEvents(classrooms, archivedClassrooms) : [];
     // The stream's left column (#1960): the current assignment and the deadlines.
-    const current = tab === 'stream' ? currentAssignmentFor(classrooms, Date.now()) : null;
+    const current = tab === 'stream' ? streamTodayAssignment(group, classrooms, Date.now()) : null;
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
@@ -1387,6 +1492,63 @@ const TeacherAssignmentBoard = ({
         (name) => onUpdateGroupTopics(group.groupId, { action: 'remove', name }),
         [onUpdateGroupTopics, group.groupId],
     );
+
+    // ［いまの様子］と［授業］の「いま N 人」（#2989）: どちらかのタブを開いたときに読み、
+    // ［いまの様子］を開いている間（タブが見えている間）は 30 秒ごとに読み直す。
+    // 読めなかったときは前に読んだ値を残す（［いまの様子］は読めなかったことを 1 行で出す）。
+    const [presence, setPresence] = useState({ seats: null, failed: false });
+    const presenceTab = onLoadGroupPresence && (tab === 'now' || tab === 'classwork') ? tab : null;
+    useEffect(() => {
+        let cancelled = false;
+        let timer = null;
+        const read = () => {
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            Promise.resolve(onLoadGroupPresence(group.groupId))
+                .then((seats) => {
+                    if (cancelled) return;
+                    setPresence((prev) => (seats ? { seats, failed: false } : { seats: prev.seats, failed: true }));
+                })
+                .catch(() => {
+                    if (!cancelled) setPresence((prev) => ({ seats: prev.seats, failed: true }));
+                });
+        };
+        if (presenceTab) {
+            read();
+            if (presenceTab === 'now') timer = setInterval(read, PRESENCE_REFRESH_MS);
+        }
+        return () => {
+            cancelled = true;
+            if (timer) clearInterval(timer);
+        };
+    }, [presenceTab, onLoadGroupPresence, group.groupId]);
+    const nowCounts = nowCountsByAssignment(presence.seats);
+    const handleOpenSeat = useCallback(
+        (classroomId, seatNumber) => onSelectClassroom(classroomId, { seatNumber }),
+        [onSelectClassroom],
+    );
+
+    // 📌 で今日の課題を決める・外す（#2989）。取り消せる操作なので確かめず、保存できたらトーストで知らせる。
+    const pinned = pinnedTodayAssignment(group, classrooms);
+    const pinnedId = pinned ? pinned.classroomId : null;
+    const [pinToast, setPinToast] = useState(null);
+    const handleTogglePin = useCallback(
+        async (classroom) => {
+            const unpin = pinnedId === classroom.classroomId;
+            const saved = await onUpdateGroup(group.groupId, {
+                todayAssignmentId: unpin ? null : classroom.classroomId,
+            });
+            if (!saved) return;
+            setPinToast(
+                unpin
+                    ? intl.formatMessage(pinMessages.unpinned)
+                    : intl.formatMessage(pinMessages.pinned, {
+                          name: classroom.assignmentName || classroom.className,
+                      }),
+            );
+        },
+        [onUpdateGroup, group.groupId, pinnedId, intl],
+    );
+    const handleClosePinToast = useCallback(() => setPinToast(null), []);
 
     // 画面遷移サブビュー（#1108）: 作成/再利用/共有/合言葉/カタログ。開いている間は
     // 上部アクションバーを隠し、パンくずに現在地を出す。「課題一覧」で元に戻る。
@@ -1511,6 +1673,7 @@ const TeacherAssignmentBoard = ({
                     <TeacherClassTabs
                         selected={tab}
                         showGrading={!!onShowGrading}
+                        showNow={!!onLoadGroupPresence}
                         onOpenSettings={onUpdateGroup ? handleOpenSettings : null}
                         onSelect={handleSelectTab}
                     />
@@ -1722,6 +1885,9 @@ const TeacherAssignmentBoard = ({
                 <TopicAddDialog isLoading={isLoading} onAdd={handleAddTopic} onCancel={handleCloseTopicDialog} />
             ) : null}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
+            {pinToast ? (
+                <ClassroomToast message={pinToast} testId="classroom-board-pin-toast" onClose={handleClosePinToast} />
+            ) : null}
             {shared && shared.lastImported ? (
                 // A13: the result of the import is a toast at the bottom left (#3011), with
                 // a button that opens the imported assignment. A new import replaces it.
@@ -1932,7 +2098,15 @@ const TeacherAssignmentBoard = ({
                         ))}
                     </ul>
                 </TeacherSubView>
-            ) : tab === 'stream' ? null : (
+            ) : tab === 'stream' ? null : tab === 'now' ? (
+                <TeacherPresenceTab
+                    classrooms={classrooms}
+                    failed={presence.failed}
+                    seats={presence.seats}
+                    studentCount={group.studentCount}
+                    onOpenSeat={handleOpenSeat}
+                />
+            ) : (
                 // R6: only this list frame scrolls (its length follows the number of
                 // assignments); the tabs and［＋ 作成 ▾］stay visible above it.
                 <div className={styles.boardList} data-testid="classroom-board-list">
@@ -1966,18 +2140,36 @@ const TeacherAssignmentBoard = ({
                                         downloadProgress={downloadProgress}
                                         isLoading={isLoading}
                                         isOpen={openId === classroom.classroomId}
+                                        isToday={pinnedId === classroom.classroomId}
+                                        nowCount={nowCounts[classroom.classroomId] || 0}
                                         summary={summaries[classroom.classroomId]}
                                         topics={topics}
                                         onDownloadAssignment={handleDownloadAssignment}
                                         onSelectClassroom={onSelectClassroom}
                                         onShare={shared ? shared.handleOpenShareFor : null}
                                         onToggle={handleToggleRow}
+                                        onTogglePin={onUpdateGroup ? handleTogglePin : null}
                                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                                     />
                                 ))}
                             </ul>
                         </div>
                     ))}
+                    {sections.length > 0 && (onUpdateGroup || onLoadGroupPresence) ? (
+                        // R5: 📌 と「いま N 人」の意味を一覧の下に書く（#2989）。
+                        <p className={styles.boardLegend} data-testid="classroom-board-legend">
+                            {onUpdateGroup ? (
+                                <span>
+                                    <FormattedMessage {...pinMessages.legendPin} />
+                                </span>
+                            ) : null}
+                            {onLoadGroupPresence ? (
+                                <span>
+                                    <FormattedMessage {...pinMessages.legendNow} />
+                                </span>
+                            ) : null}
+                        </p>
+                    ) : null}
                     {archivedRows.length > 0 ? (
                         <div className={styles.boardSection} data-testid="classroom-board-archived-section">
                             <button
@@ -2066,11 +2258,16 @@ TeacherAssignmentBoard.propTypes = {
     group: PropTypes.object.isRequired,
     /** The assignment row to open when the board mounts (back from its detail with ✕). */
     initialOpenId: PropTypes.string,
-    initialTab: PropTypes.oneOf(['stream', 'classwork']),
+    initialTab: PropTypes.oneOf(['stream', 'classwork', 'now']),
     isLoading: PropTypes.bool,
     onCreateAssignmentInClass: PropTypes.func.isRequired,
     onDownloadClassAll: PropTypes.func,
     onLoadAssignmentSummary: PropTypes.func,
+    /**
+     * ［いまの様子］と「いま N 人」の読み込み（#2989）: `(groupId) => Promise<?Array>`（席の一覧。
+     * 読めなければ null）。渡さなければ［いまの様子］のタブを出さない。
+     */
+    onLoadGroupPresence: PropTypes.func,
     onRestoreClassroom: PropTypes.func,
     onReuseAssignment: PropTypes.func.isRequired,
     onSelectClassroom: PropTypes.func.isRequired,
@@ -2088,7 +2285,7 @@ TeacherAssignmentBoard.propTypes = {
     onInitialOpenUsed: PropTypes.func,
     onTabChange: PropTypes.func,
     onUpdateAssignmentMeta: PropTypes.func.isRequired,
-    /** ［⚙ クラスの設定］で保存する。渡さなければボタンを出さない。 */
+    /** ［⚙ クラスの設定］と 📌（今日の課題）で保存する。渡さなければどちらも出さない。 */
     onUpdateGroup: PropTypes.func,
     onUpdateGroupTopics: PropTypes.func.isRequired,
     shared: PropTypes.object,

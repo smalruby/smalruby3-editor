@@ -405,6 +405,7 @@ const useTeacherClassroom = ({
         handleCreateAssignmentInClass,
         handleReuseAssignment: groups.handleReuseAssignment,
         handleUpdateGroup: groups.handleUpdateGroup,
+        loadGroupPresence: groups.loadGroupPresence,
 
         // Google Classroom
         googleCourses: google.googleCourses,

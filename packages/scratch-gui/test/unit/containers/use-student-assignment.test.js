@@ -700,3 +700,48 @@ describe('useStudentAssignment — コースの途中の Studuino モードの�
         expect(mockLoadProject).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('useStudentAssignment — クラスの課題を移ったあと (EPIC #2704)', () => {
+    beforeEach(() => {
+        mockGetAssignment.mockReset();
+        mockGetContinuable.mockReset();
+        mockLoadProject.mockReset();
+        mockProjectChanged = true;
+        mockGetAssignment.mockResolvedValue({ assignment: ASSIGNMENT });
+        mockGetContinuable.mockResolvedValue({ current: null, previous: null });
+        global.fetch = jest.fn(async (url) => ({ ok: true, arrayBuffer: async () => `data:${url}` }));
+        window.confirm = jest.fn(() => true);
+    });
+
+    afterEach(() => {
+        mockProjectChanged = false;
+    });
+
+    test('移る前の確認で済ませたので、移った先の最初の読み込みでは上書きの確認を 2 度出さない', async () => {
+        const { hook } = setup();
+        await act(async () => {
+            await hook.result.current.handleJoined('st', 'c-now', true, { overwriteConfirmed: true });
+        });
+        await act(async () => {
+            await hook.result.current.handleChooseStarter();
+        });
+        expect(window.confirm).not.toHaveBeenCalled();
+        expect(mockLoadProject).toHaveBeenCalledTimes(1);
+        // 一度読み込んだら、そのあとの読み込みはいまどおり確かめる
+        await act(async () => {
+            await hook.result.current.handleChooseStarter();
+        });
+        expect(window.confirm).toHaveBeenCalledTimes(1);
+    });
+
+    test('ふつうに参加したときは、作品を変えていれば上書きの前に確かめる', async () => {
+        const { hook } = setup();
+        await act(async () => {
+            await hook.result.current.handleJoined('st', 'c-now', true);
+        });
+        await act(async () => {
+            await hook.result.current.handleChooseStarter();
+        });
+        expect(window.confirm).toHaveBeenCalledTimes(1);
+    });
+});

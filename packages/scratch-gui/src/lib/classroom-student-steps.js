@@ -16,6 +16,8 @@ const PHASE_STEP = {
     'student-seat': 'seat',
     'student-joined': 'start',
     'student-assignment': 'start',
+    // 課題の一覧（EPIC #2704）: ③ の札の文字を「課題を選ぶ」にする（StudentStepBand）。
+    'student-class-assignments': 'start',
     'student-status': 'make',
     'student-submit-confirm': 'submit',
     // 提出できました (#1795): 全部すんだ。

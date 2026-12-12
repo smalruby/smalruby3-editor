@@ -246,14 +246,71 @@ class ClassroomAPI {
      * @param {string} joinCode - 6-digit join code
      * @param {number} seatNumber - Selected seat number
      * @param {string} [nickname] - Optional nickname
-     * @returns {Promise<object>} Session data including sessionToken
+     * @param {string} [classSeatId] - The class seat mark this PC kept for the same class and
+     *     seat number (EPIC #2704), so the student can return to an earlier assignment of the class
+     * @returns {Promise<object>} Session data including sessionToken (and classSeatId in a class)
      */
-    async joinClassroom(joinCode, seatNumber, nickname) {
+    async joinClassroom(joinCode, seatNumber, nickname, classSeatId) {
         return this._request('POST', '/classrooms/join', {
             joinCode,
             seatNumber,
             ...(nickname ? { nickname } : {}),
+            ...(classSeatId ? { classSeatId } : {}),
         });
+    }
+
+    /**
+     * The active assignments of the class the joined assignment belongs to (EPIC #2704).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @returns {Promise<object>} {groupId, className, topics, todayAssignmentId,
+     *     assignments: [{classroomId, name, topic, sortDate, status}]}
+     */
+    async listClassAssignments(sessionToken, classroomId) {
+        return this._request('GET', `/classrooms/${classroomId}/class-assignments`, null, sessionToken);
+    }
+
+    /**
+     * Move to another assignment of the same class with the same seat (EPIC #2704).
+     * 409 `{reason: 'seat-taken'}` when someone else sits there.
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} toClassroomId - The assignment to move to
+     * @returns {Promise<object>} The same body as joinClassroom
+     */
+    async switchClassroom(sessionToken, classroomId, toClassroomId) {
+        return this._request('POST', `/classrooms/${classroomId}/switch`, { toClassroomId }, sessionToken);
+    }
+
+    /**
+     * Ask the teacher to free this seat number on the assignment to move to (EPIC #2704).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} toClassroomId - The assignment to move to
+     * @param {string} [reason] - Optional short message to the teacher
+     * @returns {Promise<object>} {requestId, classroomId, seatNumber}
+     */
+    async createSwitchKickRequest(sessionToken, classroomId, toClassroomId, reason) {
+        const body = { toClassroomId };
+        if (reason) body.reason = reason;
+        return this._request('POST', `/classrooms/${classroomId}/switch/kick-request`, body, sessionToken);
+    }
+
+    /**
+     * Watch a kick request sent with createSwitchKickRequest (EPIC #2704).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} requestId - The request
+     * @param {string} toClassroomId - The assignment to move to
+     * @returns {Promise<object>} {seatFree, requestActive}
+     */
+    async getSwitchKickRequest(sessionToken, classroomId, requestId, toClassroomId) {
+        return this._request(
+            'GET',
+            `/classrooms/${classroomId}/switch/kick-request/${requestId}?toClassroomId=${encodeURIComponent(toClassroomId)}`,
+            null,
+            sessionToken,
+        );
     }
 
     /**
@@ -534,11 +591,22 @@ class ClassroomAPI {
      * Update a group (rename / change year / archive / unarchive).
      * @param {string} idToken - Teacher ID token
      * @param {string} groupId - Group ID
-     * @param {object} updates - {name?, year?, status?}
+     * @param {object} updates - {name?, year?, status?, todayAssignmentId?}
      * @returns {Promise<object>} Updated group
      */
     async updateGroup(idToken, groupId, updates) {
         return this._request('PATCH', `/classroom-groups/${groupId}`, updates, idToken);
+    }
+
+    /**
+     * Where the students of a class are now (［いまの様子］・#2989): per seat number, the
+     * assignment opened last within an hour. No nicknames.
+     * @param {string} idToken - Teacher ID token
+     * @param {string} groupId - Group ID
+     * @returns {Promise<object>} {seats: [{seatNumber, classroomId, lastActiveAt}]}
+     */
+    async getGroupPresence(idToken, groupId) {
+        return this._request('GET', `/classroom-groups/${groupId}/presence`, null, idToken);
     }
 
     /**
