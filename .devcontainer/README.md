@@ -429,6 +429,43 @@ devpod のサービスを起動しない）でトンネルを張り、切れた�
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
 （→ memory `reference_host_playwright_mcp.md`）も参照。
 
+## ホストでテストを流す（`bin/host-test`）
+
+workflow のファイルを含む PR を、人間がホスト用の clone で push する前に確かめたいとき、また、コンテナを信用できないとき
+（乗っ取りを疑ったとき）は、**ホスト用の clone の中で** `bin/host-test` を使う。ホストの docker で、関係するテストを 1 ファイルずつ流す。
+
+```bash
+# ホスト用の clone（かその worktree）で
+bin/host-test gui test/unit/lib/<名前>.test.js     # scratch-gui の jest（--runInBand）
+bin/host-test vm  test/unit/<名前>.js              # scratch-vm の tap（--disable-coverage）
+bin/host-test lint packages/scratch-gui/src/lib/<名前>.js   # そのファイルのパッケージで eslint と prettier --check
+bin/host-test build                               # vm・render などを変えたあと、workspace の dist/ を作り直す
+bin/host-test reset                               # volume を消して初めから作る
+```
+
+- ディレクトリは渡さない。全体は CI が流す（CLAUDE.md の「ローカルで流すテストの範囲」）。
+- 初回と `package-lock.json` が変わったときは、先に `npm ci` と、テストに要る workspace の `build:dev`
+  （task-herder・scratch-svg-renderer・scratch-render・scratch-vm。scratch-gui の webpack は流さない）が走る。数分かかる。
+- root の検査（`npm run lint:secrets`・`npm run lint:rules`）は node だけで動くので、ホスト用の clone で直接流してよい。
+
+### 守っていること
+
+| 守ること | しくみ |
+|---|---|
+| 共有の checkout では動かさない（T14） | 起動したディレクトリが docker のコンテナのマウント元か、devpod の workspace の置き場なら止まる。目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、目印を置かれうる）。repo の root は git を呼ばずに探し、確かめるまで git を呼ばない。そのあとの git も `core.fsmonitor` と hooks を使わない |
+| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD`・`REMOTE_CONTAINERS` があれば止まる |
+| テストからホスト用の clone を書きかえられない | ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、まだ追っていない新しいファイル）を tar で写して、volume `smalruby3-editor-host_work` に置く。`.git`・`.env`・gitignore したものは写さない |
+| コンテナと node_modules を共有しない | node_modules と npm のキャッシュは `smalruby3-editor-host_work`・`smalruby3-editor-host_npm` に置く。devpod のコンテナと `docker compose`（`smalruby3-editor_smalruby3-editor_*`）の volume は使わない |
+| 外への通信を最小にする | 外へ出るのは `npm ci`（と scratch-gui の prepare の取得）だけ。テストと lint は `--network none` で流す |
+| イメージ | ホスト用の clone の `Dockerfile` の `base` の段から `smalruby3-editor-host-test` を作る（Dockerfile だけを渡し、作業ツリーを build の context にしない）。作り直すときは `HOST_TEST_REBUILD=1` |
+
+### `bin/dx`・`bin/setup-worktree` との違い
+
+`bin/dx` と `bin/setup-worktree` は、作業ツリーをそのままマウントし、`docker compose`（プロジェクト `smalruby3-editor`）と
+**同じ named volume** の node_modules を使う。その volume は devpod のコンテナとも共有しているので、コンテナの worker が書いた
+node_modules を、ホストのファイルを書けるコンテナの中で動かすことになる（`.git/hooks` などを書きかえてホストへ抜ける道）。
+**ホスト用の clone では `bin/dx`・`bin/setup-worktree`・`docker compose run` を使わず、`bin/host-test` を使う。**
+
 ## tmux
 
 ### 設定の構成
