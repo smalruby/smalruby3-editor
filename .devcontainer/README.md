@@ -242,7 +242,7 @@ app ──(internal: true)── proxy ──(egress)── 外
 
 | 誰に効かせるか | どこに書くか | 反映のしかた |
 |---|---|---|
-| 全員 | `proxy/allowlist.txt`（共通の一覧。プロキシのイメージに焼き込む） | PR にして develop に入れ、ホスト用の clone を更新してから `devpod stop` → `bin/devpod-up-checked`（イメージを作り直す） |
+| 全員 | `proxy/allowlist.txt`（共通の一覧。プロキシのイメージに焼き込む） | PR にして develop に入れ、ホスト用の clone を更新してから `devpod stop` → `bin/devpod-up-checked`（下の「プロキシのイメージの作り直し」） |
 | 自分だけ | ホストの `~/.config/smalruby-devcontainer/proxy/allowlist.local`（共有の checkout には置かない） | `devpod stop` → `bin/devpod-up-checked` |
 
 - どちらも、1 行に 1 つの名前をそのまま書く（`#` から行末はコメント）。ワイルドカード・先頭の `.`・IP・CIDR・ポート・URL は書けない。
@@ -252,6 +252,19 @@ app ──(internal: true)── proxy ──(egress)── 外
   `bin/devpod-up-checked` が起動の前にプロキシと同じ検査をホストで流し、誤りがあれば止まる
   （検査を通らない一覧では、プロキシは起動しない。外へは出られないまま）。
 - 何を足すかは、下の拒否のログで決める。足すのは使う名前だけにする（広げるほど、止めないものが増える）。
+
+#### プロキシのイメージの作り直し
+
+- devpod は、止めた workspace を起こすとき compose の build をせず `docker compose up -d` だけを流す。compose はイメージが
+  あれば作り直さないので、`devpod stop` → `devpod up` だけでは、共通の一覧を変えても**古いイメージの一覧のまま**動く。
+- そこで `bin/devpod-up-checked` が、確かめのあと `devpod up` の前に、ホスト用の clone の origin/develop の
+  `.devcontainer/proxy` から、compose が使う名前（`<プロジェクト>-proxy`）でイメージを作る（`docker build`）。
+  イメージが変わると、devpod の `up -d` がプロキシのコンテナだけを入れかえる。
+- **プロキシを手で作り直すときも、ホスト用の clone の `compose.yml` で `docker compose` を動かさない。**
+  compose のプロジェクトはコンテナを作ったファイルを覚え、devpod は次の起動でそれを使うので、`app` の `..`
+  （共有の checkout）がホスト用の clone として `/app` にマウントされてしまう。手で作り直すなら、同じ `docker build -t <プロジェクト>-proxy`
+  をしてから `bin/devpod-up-checked` で起動し直す。`bin/devcontainer-verify-egress` は、プロキシの一覧が共有の checkout の
+  `allowlist.txt` と同じかと、プロキシが `app` と同じ compose のファイルで作られたかを確かめる。
 
 ### 拒否のログを見る
 
@@ -310,6 +323,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 | どこで | 確かめること |
 |---|---|
 | ホスト（`docker inspect`） | 共有の checkout を `/app` にマウントした compose の `app` と、同じプロジェクトの `proxy` が動いている。`app` が `privileged` でなく、`NET_ADMIN`・`NET_RAW` を足しておらず、つながるネットワークがすべて `internal` |
+| ホスト（`docker exec`・`docker inspect`） | `proxy` の中の許可の一覧が、共有の checkout の `proxy/allowlist.txt` と同じ。`proxy` が `app` と同じ compose のファイルで作られた |
 | `app` の中（`docker exec`） | `iptables -F` が権限の誤り（`Operation not permitted` / `Permission denied`）で失敗する |
 | | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
 | | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
@@ -374,17 +388,23 @@ claude mcp list                                         # playwright が ✓ con
 ### ホストで headful に見たい場合 (opt-in・committed 設定は変えない)
 
 headful はホスト固有なので committed `.mcp.json` には入れない。ホストで
-**HTTP server mode の Playwright MCP** を起動し、コンテナ側は **local scope** で
-上書きする（local が project scope より優先されるので `.mcp.json` は変更不要）:
+**HTTP server mode の Playwright MCP** を起動し、コンテナの Claude は **local scope** の
+`playwright-host`（`http://localhost:8931/mcp`）で使う。名前は committed `.mcp.json` の headless の
+`playwright` とぶつけない（ツールは `mcp__playwright-host__*`）。
+
+local scope の登録はコンテナの中の `~/.claude.json` に入り、作り直すと消える。そのため
+**`post-create.sh` がコンテナを作るたびに自動で登録する**（すでにあれば何もしない。`claude` が無い・失敗しても
+post-create は止めずに理由を出す）。人間がするのは、使うときにホストでスクリプトを起動することだけ:
 
 ```bash
 # ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
 # （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
 #   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
-# コンテナ側で一度だけ local scope を張る:
-claude mcp add --scope local --transport http playwright http://localhost:8931/mcp
-# /mcp で Reconnect
+# コンテナ側: 登録は post-create.sh が済ませている。claude mcp list に playwright-host が出る。
+# 出ないとき（古いコンテナ・登録の失敗）だけ、手で張る:
+#   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
+# Claude の /mcp で playwright-host を Reconnect
 ```
 
 **人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
@@ -401,13 +421,50 @@ devpod のサービスを起動しない）でトンネルを張り、切れた�
   `curl -s -m 5 localhost:8931/mcp` は `connection refused`（終了コード 7）で失敗する。
 - ホストへの別の道（`host.docker.internal`・`app` のネットワークのゲートウェイの 8931 番）に届かないことは、
   起動のたびに `bin/devcontainer-verify-egress` が確かめる（届けば NG で止まる。下記「起動のあとの確認」）。
-- スクリプトを止めたまま、local scope の `playwright` を残していると、Claude Code の `/mcp` で接続できない表示になる
-  （届かないのが正しい）。使い終わったら `claude mcp remove --scope local playwright` で消してよい。
+- スクリプトを止めているあいだ、Claude Code の `/mcp` では `playwright-host` が接続できない表示になる
+  （届かないのが正しい。登録は残してよい）。
 
 `--allowed-hosts` はポート込みカンマ区切り 1 引数・`--output-dir` は共有の checkout の `tmp/` など、
 ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
 ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
 （→ memory `reference_host_playwright_mcp.md`）も参照。
+
+## ホストでテストを流す（`bin/host-test`）
+
+workflow のファイルを含む PR を、人間がホスト用の clone で push する前に確かめたいとき、また、コンテナを信用できないとき
+（乗っ取りを疑ったとき）は、**ホスト用の clone の中で** `bin/host-test` を使う。ホストの docker で、関係するテストを 1 ファイルずつ流す。
+
+```bash
+# ホスト用の clone（かその worktree）で
+bin/host-test gui test/unit/lib/<名前>.test.js     # scratch-gui の jest（--runInBand）
+bin/host-test vm  test/unit/<名前>.js              # scratch-vm の tap（--disable-coverage）
+bin/host-test lint packages/scratch-gui/src/lib/<名前>.js   # そのファイルのパッケージで eslint と prettier --check
+bin/host-test build                               # vm・render などを変えたあと、workspace の dist/ を作り直す
+bin/host-test reset                               # volume を消して初めから作る
+```
+
+- ディレクトリは渡さない。全体は CI が流す（CLAUDE.md の「ローカルで流すテストの範囲」）。
+- 初回と `package-lock.json` が変わったときは、先に `npm ci` と、テストに要る workspace の `build:dev`
+  （task-herder・scratch-svg-renderer・scratch-render・scratch-vm。scratch-gui の webpack は流さない）が走る。数分かかる。
+- root の検査（`npm run lint:secrets`・`npm run lint:rules`）は node だけで動くので、ホスト用の clone で直接流してよい。
+
+### 守っていること
+
+| 守ること | しくみ |
+|---|---|
+| 共有の checkout では動かさない（T14） | 起動したディレクトリが docker のコンテナのマウント元か、devpod の workspace の置き場なら止まる。目印のファイルでは見分けない（共有の checkout はコンテナの中の root が書けるので、目印を置かれうる）。repo の root は git を呼ばずに探し、確かめるまで git を呼ばない。そのあとの git も `core.fsmonitor` と hooks を使わない |
+| コンテナの中では動かさない | `/.dockerenv`・`DEVPOD`・`REMOTE_CONTAINERS` があれば止まる |
+| テストからホスト用の clone を書きかえられない | ホスト用の clone をコンテナにマウントしない。作業ツリーのファイル（git が追うものと、まだ追っていない新しいファイル）を tar で写して、volume `smalruby3-editor-host_work` に置く。`.git`・`.env`・gitignore したものは写さない |
+| コンテナと node_modules を共有しない | node_modules と npm のキャッシュは `smalruby3-editor-host_work`・`smalruby3-editor-host_npm` に置く。devpod のコンテナと `docker compose`（`smalruby3-editor_smalruby3-editor_*`）の volume は使わない |
+| 外への通信を最小にする | 外へ出るのは `npm ci`（と scratch-gui の prepare の取得）だけ。テストと lint は `--network none` で流す |
+| イメージ | ホスト用の clone の `Dockerfile` の `base` の段から `smalruby3-editor-host-test` を作る（Dockerfile だけを渡し、作業ツリーを build の context にしない）。作り直すときは `HOST_TEST_REBUILD=1` |
+
+### `bin/dx`・`bin/setup-worktree` との違い
+
+`bin/dx` と `bin/setup-worktree` は、作業ツリーをそのままマウントし、`docker compose`（プロジェクト `smalruby3-editor`）と
+**同じ named volume** の node_modules を使う。その volume は devpod のコンテナとも共有しているので、コンテナの worker が書いた
+node_modules を、ホストのファイルを書けるコンテナの中で動かすことになる（`.git/hooks` などを書きかえてホストへ抜ける道）。
+**ホスト用の clone では `bin/dx`・`bin/setup-worktree`・`docker compose run` を使わず、`bin/host-test` を使う。**
 
 ## tmux
 

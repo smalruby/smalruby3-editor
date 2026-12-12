@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherAssignmentBoard from '../../../src/components/classroom-modal/teacher-assignment-board.jsx';
+import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -645,21 +646,22 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
         expect(byTestId('classroom-topic-add-input').value).toBe('');
     });
 
-    test('Escape in the add-topic dialog is left to class management, which hides with it (#3220)', () => {
+    test('Escape in the add-topic dialog is Cancel, and the focus goes back to［＋ 作成 ▾］(#3484)', () => {
         const props = defaultProps();
-        const onModalKeyDown = jest.fn();
         render(
-            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-            <div onKeyDown={onModalKeyDown}>
-                <IntlProvider locale="en">
+            <IntlProvider locale="en">
+                <TeacherEscapeScope>
                     <TeacherAssignmentBoard {...props} initialTab="classwork" />
-                </IntlProvider>
-            </div>,
+                </TeacherEscapeScope>
+            </IntlProvider>,
         );
         clickCreateItem('classroom-board-create-topic');
-        fireEvent.keyDown(byTestId('classroom-topic-add-input'), { key: 'Escape', keyCode: 27 });
-        expect(onModalKeyDown).toHaveBeenCalledTimes(1);
+        fireEvent.change(byTestId('classroom-topic-add-input'), { target: { value: '書きかけ' } });
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
         expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+        expect(byTestId('classroom-board')).toBeInTheDocument();
     });
 });
 
@@ -696,6 +698,34 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
         fireEvent.click(byTestId('classroom-topic-remove-第1回'));
         expect(props.onUpdateGroupTopics).toHaveBeenCalledWith('g1', { action: 'remove', name: '第1回' });
     });
+    test('Escape drops the rename and puts the focus back on the heading ⋮ (#3484)', () => {
+        const props = defaultProps();
+        props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };
+        render(
+            <IntlProvider locale="en">
+                <TeacherEscapeScope>
+                    <TeacherAssignmentBoard {...props} initialTab="classwork" />
+                </TeacherEscapeScope>
+            </IntlProvider>,
+        );
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        // Escape with the ⋮ menu open closes the menu only.
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-topic-menu-第1回-list')).toBeNull();
+        expect(document.activeElement).toBe(byTestId('classroom-topic-menu-第1回'));
+
+        fireEvent.click(byTestId('classroom-topic-menu-第1回'));
+        fireEvent.click(byTestId('classroom-topic-rename-第1回'));
+        const input = byTestId('classroom-topic-rename-input-第1回');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: '第一回' } });
+        pressEscape(fireEvent);
+        expect(byTestId('classroom-topic-rename-input-第1回')).toBeNull();
+        expect(byTestId('classroom-board-section-title-第1回').textContent).toBe('第1回');
+        expect(props.onUpdateGroupTopics).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(byTestId('classroom-topic-menu-第1回'));
+    });
+
     test('the Enter that commits an IME conversion does not end the rename', () => {
         const props = defaultProps();
         props.group = { groupId: 'g1', name: '技術', year: 2026, topics: ['第1回'] };

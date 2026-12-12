@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
+import { alertGoogleAuthError } from '../lib/google-auth-error';
 import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
@@ -104,6 +105,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             // Don't show loading modal yet - wait until user selects a file
             googleDriveAPI.showPicker(this.handlePickerCallback, this.props.locale, title).catch((error) => {
                 log.error('Failed to show Google Picker:', error);
+                if (alertGoogleAuthError(this.props.intl, error)) return;
                 alert(this.props.intl.formatMessage(messages.authError)); // eslint-disable-line no-alert
             });
         }

@@ -32,7 +32,7 @@ argument-hint: "give <GitHub login> | rotate <GitHub login> | revoke <GitHub log
 ## 0. 前提を確かめる【AI】
 
 ```bash
-if [ -f /.dockerenv ] || [ -n "$DEVPOD" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
+if [ -f /.dockerenv ] || [ -n "$DEVPOD_COMPOSE_PROJECT_NAME" ]; then echo "コンテナの中です。ここでは動かしません"; exit 1; fi
 for c in age ssh-keygen openssl curl; do command -v "$c" >/dev/null || echo "無い: $c"; done
 WORK=$(mktemp -d) && chmod 700 "$WORK" && echo "$WORK"
 ```

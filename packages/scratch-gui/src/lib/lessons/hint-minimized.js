@@ -30,12 +30,20 @@ export const shortHintHeading = (text, max = MINIMIZED_HEADING_MAX) => {
  * 札を置く場所（viewport 座標の左上）。課題バーのすぐ下で、バーの「ヒント」ボタンの下に右をそろえる。
  * ステージの列（旗・止める・ステージの大きさのボタン）が下にあるときは、その左（コードエリアの右上）へずらし、
  * ステージの操作をじゃましない。そこがパレットにかかるとき（SP の狭い画面）は、パレットの右へずらす。
- * 画面の外には出さない。
+ * 札がツールバーのボタン・スイッチ（`obstacles`）を覆うときは、そのすぐ下へ下げる。SP の横向きでは課題バーの
+ * すぐ下にルビータブのツールバーがあり、札がヒントの指す「命令一覧」のスイッチを覆って押せなかった（#3376）。
+ * 下げた札がパネル（`panels`。開いている命令一覧）にかかるときは、パネルの右（エディタの上の端）へ横にずらす。
+ * 下へ下げるだけでは、命令一覧の「◀」の次に検索の欄にかかった（#3384）。右に入らないとき・ずらすと
+ * ステージの列にかかるときは下げたまま（パネルの中の押す部品は `obstacles` に入れておく）。画面の外には出さない。
  * @param {object} args - 引数。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.bar - 課題バーの矩形（無ければ null）。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.hintButton - バーの「ヒント」ボタンの矩形。
  * @param {?{left: number, top: number, right: number, bottom: number}} args.stage - ステージの列の矩形（見えなければ null）。
  * @param {?{left: number, top: number, right: number, bottom: number}} [args.palette] - パレットの矩形（見えなければ null）。
+ * @param {Array<{left: number, top: number, right: number, bottom: number}>} [args.obstacles] - 札で覆わない
+ *   部品の矩形（ツールバーのボタン・スイッチ、命令一覧の「◀」・検索の欄）。
+ * @param {Array<{left: number, top: number, right: number, bottom: number}>} [args.panels] - 札がかかるなら
+ *   右へよけるパネルの矩形（開いている命令一覧）。
  * @param {{width: number, height: number}} args.chip - 札の大きさ。
  * @param {{left: number, top: number, width: number, height: number}} args.viewport - 使える画面（hintViewport）。
  * @param {number} [args.gap] - バー・ステージの列から空ける幅（px）。
@@ -47,6 +55,8 @@ export const minimizedHintPosition = ({
     hintButton,
     stage,
     palette = null,
+    obstacles = [],
+    panels = [],
     chip,
     viewport,
     gap = 6,
@@ -77,6 +87,57 @@ export const minimizedHintPosition = ({
     if (overlapsPalette && palette.right + gap <= (overlapsStage ? right : viewport.width - margin) - chip.width) {
         left = palette.right + gap;
     }
+    // 覆うボタンがあれば、その下へ下げる（下げた先で別のボタンを覆えば、また下げる。ボタンの数で止まる）
+    const coveredBottom = (chipLeft, chipTop) =>
+        obstacles
+            .filter(
+                (o) =>
+                    o &&
+                    o.right - o.left > 0 &&
+                    o.bottom - o.top > 0 &&
+                    o.left < chipLeft + chip.width &&
+                    o.right > chipLeft &&
+                    o.top < chipTop + chip.height &&
+                    o.bottom > chipTop,
+            )
+            .reduce((bottom, o) => Math.max(bottom, o.bottom), -Infinity);
+    const pushDown = (chipLeft, from) => {
+        let next = from;
+        for (let i = 0; i <= obstacles.length; i++) {
+            const bottom = coveredBottom(chipLeft, next);
+            if (bottom === -Infinity) break;
+            next = bottom + gap;
+        }
+        return next;
+    };
+    let chipTop = pushDown(left, top);
+    // 札がかかるパネルがあれば、その右へずらす（右に入るときだけ）。ずらした先でも覆うボタンが無いかを見直す
+    const coveredPanel = panels.find(
+        (p) =>
+            p &&
+            p.right - p.left > 0 &&
+            p.bottom - p.top > 0 &&
+            p.left < left + chip.width &&
+            p.right > left &&
+            p.top < chipTop + chip.height &&
+            p.bottom > chipTop,
+    );
+    if (coveredPanel && coveredPanel.right + gap + chip.width <= viewport.width - margin) {
+        const shiftedLeft = coveredPanel.right + gap;
+        const shiftedTop = pushDown(shiftedLeft, top);
+        // ずらした先がステージの列にかかるなら、ずらさない（ステージの操作をじゃましない）
+        const hitsStage =
+            stage &&
+            stage.right - stage.left > 0 &&
+            stage.left < shiftedLeft + chip.width &&
+            stage.right > shiftedLeft &&
+            stage.top < shiftedTop + chip.height &&
+            stage.bottom > shiftedTop;
+        if (!hitsStage) {
+            left = shiftedLeft;
+            chipTop = shiftedTop;
+        }
+    }
     const maxTop = viewport.height - margin - chip.height;
-    return { left, top: Math.max(0, Math.min(top, maxTop)) };
+    return { left, top: Math.max(0, Math.min(chipTop, maxTop)) };
 };

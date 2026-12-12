@@ -46,6 +46,7 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 
 - `packages/scratch-gui/src/lib/google-drive-api.js` — Drive API クライアント
 - `packages/scratch-gui/src/lib/google-script-loader.js` — Google API JS の動的ロード
+- `packages/scratch-gui/src/lib/google-auth-error.js` — Google のログインのエラーの見分けと知らせの文
 - `packages/scratch-gui/src/lib/google-classroom-auth.js` — Google アカウント認証（Classroom 機能と共有）
 
 #### Redux 状態管理
@@ -74,11 +75,44 @@ Smalruby のプロジェクト (.sb3 / Ruby スクリプト) を **ユーザー�
 必要な GCP API:
 - Google Drive API
 - Google Picker API
-- Generative Language API（Rubytee 旧実装で使用、現在は不要）
 
 ### OAuth スコープ
 
 - `https://www.googleapis.com/auth/drive.file` — Smalruby が作成・開いたファイルのみアクセス可能
+
+求めるスコープは `drive.file` だけ。Classroom の連携（`google-classroom-auth.js`）は、別のトークンで Classroom のスコープを求める。
+
+### ログインのしかた（Google Identity Services）
+
+- `google.accounts.oauth2.initTokenClient` に **`include_granted_scopes: false`** を渡す（ドライブ・Classroom の両方）。
+  既定の `true` では、そのアカウントが以前スモウルビーに許可したスコープも一緒に求める。
+- **`error_callback`** を渡す。ポップアップを閉じた（`popup_closed`）・開けなかった（`popup_failed_to_open`）ときに、
+  待ったまま止まらずにエラーにする。
+- Picker には **`setAppId`** でプロジェクト番号（OAuth のクライアント ID の頭の数字）を渡す。`drive.file` では、
+  スモウルビー以外で作った .sb3 やフォルダを Picker で選んだときに、読み書きできるようにするため。
+
+### ログインのエラーの知らせ
+
+Google のエラーの種類で、知らせ（alert）の文を変える（`src/lib/google-auth-error.js`）。
+
+| Google のエラー | 知らせ |
+|---|---|
+| `admin_policy_enforced` | 学校の管理者に、スモウルビーを許可してもらうよう伝える |
+| `access_denied`（許可しなかった）・`popup_closed`（閉じた） | 何も出さずに戻す |
+| `popup_failed_to_open` | ブラウザでポップアップを許可してから、もう一度ためすよう伝える |
+| そのほか（`invalid_request` など） | Google アカウントの「サードパーティ製のアプリとサービス」（https://myaccount.google.com/connections ）で Smalruby へのアクセスを外してから、もう一度ためすよう伝える |
+
+### ログインが invalid_request で止まる
+
+- 症状: 「Google ドライブにコピーを保存」などを押すと、Google の画面に「アクセスをブロック: 認証エラーです」
+  （エラー 400: `invalid_request`）と出る。文は `This request contains scopes that cannot be requested together :
+  [https://www.googleapis.com/auth/drive.file, https://www.googleapis.com/auth/generative-language.peruserquota]`。
+- 原因: 以前、ドライブのログインで `generative-language.peruserquota` も求めていた時期があり、そのときに許可した
+  アカウントには許可が残っている。`include_granted_scopes` が `true`（既定）だと、その許可も一緒に求めるが、
+  `drive.file` とは一緒に求められないので Google が止める。学校の管理者の設定や GCP の設定は原因ではない。
+- 対策: `include_granted_scopes: false` にして、いま要るスコープだけを求める。
+- 利用者の回避: https://myaccount.google.com/connections で Smalruby へのアクセスを外すと、許可の画面が出て使えるようになる。
+  ほかの `invalid_request` の知らせも、この回避を案内する。
 
 ### Redux state
 

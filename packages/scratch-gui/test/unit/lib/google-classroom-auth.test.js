@@ -134,6 +134,61 @@ describe('requestClassroomAccessToken', () => {
     });
 });
 
+describe('requestClassroomAccessToken (token client options)', () => {
+    let config;
+    let client;
+    let request;
+
+    beforeEach(() => {
+        jest.resetModules();
+        process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+        config = null;
+        request = jest.fn();
+        window.google = {
+            accounts: {
+                oauth2: {
+                    initTokenClient: (c) => {
+                        config = c;
+                        client = { ...c, requestAccessToken: (options) => request(options) };
+                        return client;
+                    },
+                    hasGrantedAllScopes: () => true,
+                },
+            },
+        };
+    });
+
+    afterEach(() => {
+        delete window.google;
+    });
+
+    test('does not ask Google for the scopes granted to Smalruby before', async () => {
+        // A scope granted earlier (generative-language.peruserquota) cannot be
+        // requested together with the ones asked now; Google then stops the
+        // sign-in with invalid_request (#3456).
+        request.mockImplementation(() => config.error_callback({ type: 'popup_closed' }));
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        await expect(requestClassroomAccessToken()).rejects.toThrow();
+        expect(config.include_granted_scopes).toBe(false);
+    });
+
+    test('rejects with the GIS error type when the popup is closed or blocked', async () => {
+        request.mockImplementation(() => config.error_callback({ type: 'popup_failed_to_open' }));
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        await expect(requestClassroomAccessToken()).rejects.toMatchObject({
+            googleAuthError: 'popup_failed_to_open',
+        });
+    });
+
+    test('marks the Google error code on a failed token response', async () => {
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        request.mockImplementation(() => client.callback({ error: 'admin_policy_enforced' }));
+        await expect(requestClassroomAccessToken()).rejects.toMatchObject({
+            googleAuthError: 'admin_policy_enforced',
+        });
+    });
+});
+
 describe('CLASSROOM_SCOPES', () => {
     test('includes the coursework.students scope', () => {
         jest.resetModules();

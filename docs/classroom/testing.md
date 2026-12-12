@@ -155,7 +155,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 
 | data-testid | 要素 | 説明 |
 |------------|------|------|
-| `classroom-projection` | div[role=dialog] | 映す画面の全体。［閉じる］で閉じる（Esc はクラス管理ごと隠す） |
+| `classroom-projection` | div[role=dialog] | 映す画面の全体。［閉じる］・Esc で閉じる |
 | `classroom-projection-title` | span | 「クラス名 › 課題名」 |
 | `classroom-projection-close` | button | ［閉じる］（開いたときにフォーカスがある） |
 | `classroom-projection-code` | span | 参加コード（大きく） |
@@ -835,7 +835,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-teacher-menu-caret` | img | ボタンの ▾ |
 | `classroom-teacher-menu-label` | span | ボタンのラベル（「クラス管理」） |
 | `classroom-teacher-menu-badge` | span | 未読お知らせがあるときの「!」バッジ |
-| `classroom-teacher-menu-resume` | span | 「クラス管理に戻る」（Esc などで隠したクラス管理があるときのみ・先頭） |
+| `classroom-teacher-menu-resume` | span | 「クラス管理に戻る」（「← エディタに戻る」などで隠したクラス管理があるときのみ・先頭） |
 | `classroom-teacher-menu-current-assignment` | span | 「いまの課題を開く」（最後に開いた課題があるときのみ） |
 | `classroom-teacher-menu-class-list` | span | 「クラス一覧を開く」 |
 | `classroom-teacher-menu-notifications` | span | 「お知らせ」 |

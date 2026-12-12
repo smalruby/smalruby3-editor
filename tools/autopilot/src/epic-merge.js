@@ -16,6 +16,8 @@
  *   （人間が作った PR なら進み具合のコメントを書く・#2473）。起動時は {@link bootEpicTopicPrs}
  * - {@link applyEpicTopicSync}: topic → develop の PR が develop と競合していたら、develop を topic に取り込む
  *   PR を作り（{@link runTopicSync}）、CI のあと topic にマージする（#2485）
+ * - {@link applyEpicTopicConflictWatch}: 子のマージが起きない EPIC（リリース確認で待つ・EPIC Decomposed）の
+ *   topic → develop の PR を間をあけて読み、競合していたら {@link applyEpicTopicSync} に渡す（#3341）
  */
 
 const project = require('./project');
@@ -29,7 +31,7 @@ const { countEpicDecisions } = require('./epic-summary');
 const {
     EPIC_PR_STATUS_MARKER, epicPrPlan, topicMergeTargets, topicSyncBranch, renderTopicSyncBody, topicSyncPlan,
     topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
-    epicConflictSyncTarget, isEpicBoardItem,
+    epicConflictSyncTarget, isEpicBoardItem, shouldWatchTopicConflicts, selectTopicConflictWatch, topicPrForEpic, topicConflictSyncTarget,
 } = require('./epic-pr');
 
 /**
@@ -308,6 +310,8 @@ async function applyEpicTopicPrs(targets, cfg, log, deps = {}) {
             const plan = epicPrPlan(facts, { base, statuses: deps.statuses });
             // 競合の確かめ（applyEpicTopicSync）へ、読んだ事実をそのまま渡す（read を増やさない）
             if (deps.onFacts) deps.onFacts({ epic, topic: t.base, base, facts, plan });
+            // PR の番号を知らせる（daemon が EPIC ごとに覚え、子が全部閉じたあとでもマージに気づけるように・#3449）
+            if (deps.onTopicPr && plan.pr) deps.onTopicPr({ epic, topic: t.base, pr: plan.pr });
             if (plan.action === 'skip') {
                 done.push({ epic, action: 'skip', pr: plan.pr || null });
                 continue;
@@ -317,6 +321,7 @@ async function applyEpicTopicPrs(targets, cfg, log, deps = {}) {
             if (plan.action === 'create') {
                 pr = await create(cfg.repo, { head: t.base, base, title: plan.title, body: plan.body }, botTok);
                 log(`EPIC #${epic}: ${t.base} → ${base} の draft PR #${pr} を作りました`);
+                if (deps.onTopicPr && pr) deps.onTopicPr({ epic, topic: t.base, pr });
             } else if (plan.action === 'update') {
                 await update(cfg.repo, pr, plan.body, botTok);
                 log(`EPIC #${epic}: PR #${pr} の本文を直しました（${plan.reason}）`);
@@ -401,6 +406,9 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 topicPr = { number: topicPr.number, mergeable: (f && f.mergeable) || null };
             }
             const plan = topicSyncPlan({ topicPr, syncPr });
+            // 読んでいるあいだに、もう 1 つの呼び出し（tick と競合の見張り・#3341）が取り込みを始めていたら触らない
+            // （二重に始めない・running の追跡を上書きしない）
+            if (state.topicSyncs[t.epic] && state.topicSyncs[t.epic].running) continue;
             const keep = { topic: t.topic, base: t.base, topicPr, syncPr: t.syncPr || null,
                 // 人間に渡したことは、取り込む PR を見ているあいだ残す（同じコメントを書き直さない・#3306）
                 ...(t.handedOff ? { handedOff: true, hitlCause: t.hitlCause || null } : {}) };
@@ -410,6 +418,11 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                 if (syncPr && syncPr.state === 'MERGED') {
                     log(`EPIC #${t.epic}: 取り込む PR #${t.syncPr} は ${t.topic} へマージ済み → 追跡をやめる`);
                     if (deps.refreshTopicPr) await deps.refreshTopicPr(t.epic, t.topic);
+                }
+                // 人間が取り込む PR をマージせずに閉じたら、競合の見張りがすぐ作り直さないよう失敗と同じく覚える
+                // （始め直すのはモニターのボタン・#3341）
+                if (syncPr && syncPr.state === 'CLOSED') {
+                    state.topicSyncFailed = { ...(state.topicSyncFailed || {}), [t.epic]: (cfg.now || Date.now)() };
                 }
             } else if (plan.action === 'wait') {
                 state.topicSyncs[t.epic] = { ...keep, polled: true };
@@ -500,6 +513,8 @@ async function runTopicSync(t, cfg, state, log, deps = {}) {
     };
     const fail = async (reason) => {
         log(`EPIC #${t.epic}: ${t.base} の取り込みに失敗: ${sanitizeForSurface(reason)}`);
+        // 競合の見張り（applyEpicTopicConflictWatch）が同じ失敗をすぐ繰り返さないよう覚える（#3341）
+        state.topicSyncFailed = { ...(state.topicSyncFailed || {}), [t.epic]: (cfg.now || Date.now)() };
         try {
             await post(cfg.repo, t.epic, topicSyncHitlBody({ ...t, topicPr: t.topicPr ? { number: t.topicPr } : null }, reason), botTok);
         } catch (e) { log(`EPIC #${t.epic}: comment failed: ${sanitizeForSurface(e.message || '')}`); }
@@ -564,6 +579,8 @@ async function resolveEpicTopicConflict(item, cfg, state, log, deps = {}) {
     // 追跡を消し、取り込む PR が topic にマージされないまま残る
     const live = state.topicSyncs[t.epic];
     if (live && (live.running || live.syncPr)) return { ...t, already: true };
+    // 人間がボタンで始め直したので、前の失敗の覚え（#3341）は消す
+    if (state.topicSyncFailed) delete state.topicSyncFailed[t.epic];
     state.topicSyncs[t.epic] = { topic: t.topic, base: t.base, topicPr: { number: t.topicPr, mergeable: facts.mergeable || null },
         syncPr: null, running: true };
     log(`EPIC #${t.epic}: 解消ボタン → ${t.base} を ${t.topic} に取り込む（topic → ${t.base} の PR #${t.topicPr}）`);
@@ -571,7 +588,56 @@ async function resolveEpicTopicConflict(item, cfg, state, log, deps = {}) {
     return t;
 }
 
+/**
+ * 子のマージが起きない EPIC（リリース確認で待つ・EPIC Decomposed）の topic → develop の PR が develop と競合したら、
+ * develop を topic に取りこむ（#3341）。{@link applyEpicTopicSync} は子を topic にマージした直後の EPIC しか見ないので、
+ * 子が全部済んだあとに develop が進んで競合すると、CI が動かずプレビューが作られないまま止まっていた。
+ * 選ぶのは epic-pr.js の {@link selectTopicConflictWatch} / {@link topicPrForEpic}、対象にするかは
+ * {@link topicConflictSyncTarget}（純粋関数）。read は {@link shouldWatchTopicConflicts} の間隔ごとに develop 宛ての
+ * open な PR の一覧 1 回と、競合していた EPIC ごとに取りこむ PR がもうあるかの 1 回だけ（`.claude/rules/autopilot/github-api.md`）。
+ * @param {object[]} boardItems ボードの item
+ * @param {object} deps { topicOf(epic), listOpenTopicPrs, findOpenPr, applyTopicSync(targets), readToken, now, defaultBase }
+ * @returns {Promise<Array<{epic:number, action:string, reason?:string}>>} applyTopicSync の結果
+ */
+async function applyEpicTopicConflictWatch(boardItems, cfg, state, log, deps = {}) {
+    const now = (deps.now || cfg.now || Date.now)();
+    const base = deps.defaultBase || 'develop';
+    if (!shouldWatchTopicConflicts({ now, lastAt: state.topicConflictWatchAt })) return [];
+    const epics = selectTopicConflictWatch(boardItems, { now, tracked: state.topicSyncs || {}, failed: state.topicSyncFailed || {} });
+    if (!epics.length) return [];
+    state.topicConflictWatchAt = now;
+    const listOpen = deps.listOpenTopicPrs || project.listOpenTopicPrs;
+    const findOpen = deps.findOpenPr || project.findOpenPr;
+    const readTok = deps.readToken || await project.readToken();
+    let prs;
+    try {
+        prs = await listOpen(cfg.repo, base, readTok);
+    } catch (e) {
+        log(`topic → ${base} の PR の競合の確かめに失敗: ${sanitizeForSurface(e.message || '')}`);
+        return [];
+    }
+    const targets = [];
+    for (const epic of epics) {
+        try {
+            const hint = deps.topicOf ? deps.topicOf(epic) : null;
+            const topicPr = topicPrForEpic(epic, prs, hint);
+            if (!topicPr || !topicConflictSyncTarget({ epic, topic: topicPr.topic, base, topicPr })) continue;
+            const sync = await findOpen(cfg.repo, topicSyncBranch(topicPr.topic, base), topicPr.topic, readTok);
+            const t = topicConflictSyncTarget({ epic, topic: topicPr.topic, base, topicPr, syncPr: sync ? sync.number : null });
+            log(`EPIC #${epic}: topic → ${base} の PR #${topicPr.number} が ${base} と競合 → 取りこみの対象にする`
+                + (t.syncPr ? `（取りこむ PR #${t.syncPr} を見る）` : ''));
+            targets.push(t);
+        } catch (e) {
+            log(`EPIC #${epic}: topic → ${base} の PR の競合の確かめに失敗: ${sanitizeForSurface(e.message || '')}`);
+        }
+    }
+    if (!targets.length) return [];
+    const apply = deps.applyTopicSync || ((ts) => applyEpicTopicSync(ts, cfg, state, log, deps.topicSyncDeps || {}));
+    return apply(targets);
+}
+
 module.exports = {
     appendEpicDecisions, applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, resolveEpicTopicConflict, topicSyncHitlBody,
+    applyEpicTopicConflictWatch,
 };
