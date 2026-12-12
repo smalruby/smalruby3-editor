@@ -2015,8 +2015,9 @@ function epicRow(r, now) {
   const ePi = e ? prioInfo(e) : null;
   const gm = /^\s*(P[0-3])\b/i.exec(g.priority || '');
   const gp = gm ? gm[1].toUpperCase() : null;
+  // EPIC の行の優先度が未設定なら、子の値で並べていることをツールチップに書く（EPIC 自身の値と読みちがえないように）
   const pi = ePi && ePi.source !== 'default' ? ePi
-    : (gp ? { priority: gp, tip: '優先度 ' + gp } : ePi);
+    : (gp ? { priority: gp, tip: ePi ? '優先度は未設定（子の優先度 ' + gp + ' で並べています）' : '優先度 ' + gp } : ePi);
   const title = g.solo ? '<span>EPIC に属さない' + (g.priority ? ' · ' + esc(g.priority) : '') + '</span>'
     : tipTitle('span', 'b:e:' + g.key, { issue: g.epic, title: g.title, status: [e && e.status, pi && pi.tip].filter(Boolean).join(' · ') }, shortTitle(g.title));
   const links = g.solo ? '' : boardLinks(Object.assign({ issue: g.epic, url: g.url }, e || {}));
