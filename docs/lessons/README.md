@@ -2854,7 +2854,11 @@ partner: {
   チェックを「おさらい」として開く（課題に入っていれば課題から）。
   「じゅんびチェックをする」でチェックを始め、「このまま始める」で閉じる。聞いたらすぐ覚える（`markReadinessOffered`）。
 - **記録**: localStorage の `smalruby:lessonReadiness`（`lib/lessons/readiness.js`。読み書きの失敗では落ちない）。
-  本人の確認で「消す」（`clearProgress`）を選ぶと、レッスンの記録といっしょに消す。
+  本人の確認で「消す」（`clearProgress`）を選ぶと、レッスンの記録といっしょに消し、消した日時（いちばん外の `clearedAt`。
+  答えの `clearedAt` とは別）を書く。画面の記録（Redux）は localStorage の写しで、答える・「聞いた」印を付ける・チャレンジが
+  「できた」になる・レッスン表を開くときに、localStorage の最新と合わせる（`mergeReadiness`）。同じ問いは新しい答え、「聞いた」印は
+  早い日時を残し、相手の `clearedAt` がこちらより新しければ、写しのそれより前の答えと印を落とす（開いたままの別のタブが、
+  消した前の人の「おすすめ」を書き戻さないため）。
 - **クラスへ送る結果**: クラスのレッスンの課題では、進み具合といっしょに結果（`readiness: {checkedAt, missing}`）を送る
   （`readinessPayloadOf`・`lib/lessons/lesson-progress-sync.js`）。先生の「進み具合」の表に小さく出すだけで、できた数・課題クリア・
   得点・CSV には使わない（[`docs/classroom/ui-ux.md` の「先生: 「進み具合」タブ」](../classroom/ui-ux.md#先生-進み具合タブ)）。
@@ -3336,7 +3340,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 |------|------|------|
 | URL パラメータ | `lesson` | `<コース id>/<レッスン id>/<チャレンジ id>`（後ろは省いてよい）。そのチャレンジを始める・レッスン表を開く（上の「レッスンを URL で開く」） |
 | localStorage | `smalruby:lessonProgress` | チャレンジ ID → できた日時（とコース・レッスン） |
-| localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）。下の「じゅんびチェック」 |
+| localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）、記録を消した日時（`clearedAt?`）。下の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |
 | localStorage | `smalruby:lessonSpotlightSeen` | チャレンジ ID → はじめて開いた日時（ヒントのスポットライトを 2 回目から出さないため） |
