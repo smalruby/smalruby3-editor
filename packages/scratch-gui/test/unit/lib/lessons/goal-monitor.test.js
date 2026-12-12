@@ -4,7 +4,15 @@
  * `getOpcodeFunction`, targets and threads shaped like scratch-vm's.
  */
 import EventEmitter from 'events';
-import { attachGoalMonitor, takeCostumeCounts, takeSnapshot } from '../../../../src/lib/lessons/goal-monitor';
+import {
+    attachGoalMonitor,
+    emitRubyEditApplied,
+    RUBY_EDIT_APPLIED_EVENT,
+    KOSHIEN_MOCK_STATE_EVENT,
+    readKoshienPlayer,
+    takeCostumeCounts,
+    takeSnapshot,
+} from '../../../../src/lib/lessons/goal-monitor';
 import { hookOpcodeExecution, isExecutionHooked } from '../../../../src/lib/lessons/vm-execution-hook';
 
 const makeTarget = ({ id, isStage = false, blocks = {}, variables = {}, costumes = 1 }) => ({
@@ -606,5 +614,113 @@ describe('attachGoalMonitor and the Studuino command record (#2193)', () => {
         expect(onSatisfied).toHaveBeenCalledTimes(1);
         expect(runtime.listenerCount('STUDUINO_COMMAND_LOG')).toBe(0);
         detach();
+    });
+});
+
+// ルビーのコース（#3042）: ルビータブで書きかえた Ruby がブロックになったら、エディタが runtime に知らせる
+describe('attachGoalMonitor and the Ruby edited in the Ruby tab (#3042)', () => {
+    let runtime;
+    let vm;
+    let cat;
+    beforeEach(() => {
+        cat = makeTarget({ id: 'cat', blocks: { flag: { opcode: 'event_whenflagclicked', fields: {} } } });
+        vm = makeVm([makeTarget({ id: 'stage', isStage: true }), cat]);
+        runtime = vm.runtime;
+        runtime._primitives.looks_say = jest.fn();
+    });
+
+    test('a script run after the Ruby edit was applied satisfies rubyEdited', () => {
+        const onSatisfied = jest.fn();
+        const detach = attachGoalMonitor(vm, [{ type: 'rubyEdited' }], onSatisfied);
+        exec(runtime, hatThread(cat, 'flag'), 'looks_say', { MESSAGE: 'a' });
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+        emitRubyEditApplied(vm);
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+        exec(runtime, hatThread(cat, 'flag'), 'looks_say', { MESSAGE: 'a' });
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+        expect(runtime.listenerCount(RUBY_EDIT_APPLIED_EVENT)).toBe(0);
+        detach();
+    });
+
+    test('emitRubyEditApplied does nothing without a VM', () => {
+        expect(() => emitRubyEditApplied(null)).not.toThrow();
+        expect(() => emitRubyEditApplied({})).not.toThrow();
+    });
+});
+
+describe('練習ゲームの状態（甲子園）', () => {
+    const mockState = (pawn = {}, game = {}) => ({
+        connected: true,
+        side: 1,
+        game: {
+            turn: 3,
+            over: false,
+            ...game,
+            pawns: [
+                { side: 1, isUser: true, score: 0, status: 'playing', items: {}, goalTurn: null, ...pawn },
+                { side: 2, isUser: false, score: 99, status: 'completed', items: { e: 1 }, goalTurn: 2 },
+            ],
+        },
+    });
+
+    test('readKoshienPlayer は、自分のプレイヤーの状態だけを取り出す', () => {
+        expect(readKoshienPlayer(null)).toBeNull();
+        expect(readKoshienPlayer({ connected: false, game: null })).toBeNull();
+        expect(readKoshienPlayer(mockState({ score: 12, items: { a: 1 } }))).toEqual({
+            status: 'playing',
+            score: 12,
+            goalTurn: null,
+            items: { a: 1 },
+            turn: 3,
+            over: false,
+        });
+    });
+
+    test('見張りを始めたあとに始まったゲームで判定する（前のゲームの状態は見ない）', () => {
+        const runtime = makeRuntime([makeTarget({ id: 'stage', isStage: true })]);
+        const vm = { runtime, extensionManager: { isExtensionLoaded: () => true } };
+        // 見張りを始める前に、もうゴールしたゲームがあった
+        runtime.koshienMockState = mockState({ status: 'completed', goalTurn: 5 });
+        const onSatisfied = jest.fn();
+        const detach = attachGoalMonitor(vm, [{ type: 'koshien', goal: true }], onSatisfied);
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+
+        // 前のゲームのプログラムが動いたままで、「ターン終了」のたびにゴールした状態が届く
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState({ status: 'completed', goalTurn: 5 }, { turn: 9 }));
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+
+        // 緑の旗などで新しいゲームが始まる（拡張機能はまず game の無い状態を出す）
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, { connected: false, game: null });
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState());
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).not.toHaveBeenCalled();
+
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState({ status: 'completed', goalTurn: 8 }));
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+        expect(runtime.listenerCount(KOSHIEN_MOCK_STATE_EVENT)).toBe(0);
+        detach();
+    });
+
+    test('見張りを始めたときにゲームが無ければ、次に届くゲームで判定する', () => {
+        const runtime = makeRuntime([makeTarget({ id: 'stage', isStage: true })]);
+        const vm = { runtime, extensionManager: { isExtensionLoaded: () => true } };
+        const onSatisfied = jest.fn();
+        const detach = attachGoalMonitor(vm, [{ type: 'koshien', goal: true }], onSatisfied);
+        runtime.emit(KOSHIEN_MOCK_STATE_EVENT, mockState({ status: 'completed', goalTurn: 4 }));
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+        detach();
+    });
+
+    test('takeSnapshot は、渡した練習ゲームの状態を koshien に載せる', () => {
+        const vm = makeVm([makeTarget({ id: 'stage', isStage: true })]);
+        expect(takeSnapshot(vm, {}, {}, {}).koshien).toBeNull();
+        expect(takeSnapshot(vm, {}, {}, {}, mockState({ score: 7 })).koshien.score).toBe(7);
     });
 });

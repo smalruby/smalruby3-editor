@@ -74,6 +74,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムが大きすぎます。',
     'gui.studuinoWrite.notice.tooManyVariables': 'この変数で、{limit} 個をこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックは Studuino モードでは使えません。',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'ここで、ブロック定義が自分を呼んでいます。Studuino では、自分を呼ぶブロック定義は使えません。',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'このブロックで、ブロック定義が {limit} 個をこえました。',
+    'gui.studuinoWrite.notice.tooManyArguments': 'このブロック定義は、引数が {limit} 個より多いです。',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'ここから、ブロック定義がブロック定義を呼ぶ段が深すぎます。Studuino では {limit} 段までです。',
     'gui.studuinoWrite.notice.label.stop': '直す',
     'gui.studuinoWrite.notice.label.warning': '注意',
     'gui.studuinoWrite.notice.label.info': '動く',
@@ -440,6 +446,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'セッションが無効になりました。もう一度参加してください。',
     'gui.classroom.sessionExpiredBanner': 'セッションが無効になりました。',
     'gui.classroom.alert.rejoin': '参加しなおす',
+    'gui.classroom.teacherSessionExpiredBanner': 'ログインが切れました。',
+    'gui.classroom.alert.relogin': 'ログインしなおす',
     'gui.classroom.error.networkUnreachable':
         'サーバーに接続できませんでした。ネットワークやファイアウォールの設定で {host}（HTTPS / 443）への通信が許可されているかご確認ください。',
     'gui.classroom.error.googleTokenExpired':
@@ -614,6 +622,8 @@ export default {
     'gui.classroom.board.openAssignment': '課題を開く',
     'gui.classroom.board.addTopic': '追加',
     'gui.classroom.board.empty': 'まだ課題がありません。［＋ 作成］→「課題」から追加しましょう。',
+    'gui.classroom.board.emptyStandardHint': '📘 標準課題から、単元ぶんの課題をまとめて作れます。',
+    'gui.classroom.board.emptyStandardButton': '📘 標準課題から作る',
     'gui.classroom.classList.logout': 'ログアウト',
     'gui.classroom.classList.importGc': 'Google Classroom からインポート',
     'gui.classroom.classList.ungroupedHint':
@@ -894,7 +904,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': '所属',
     'gui.classroom.shared.noneValue': 'なし',
     'gui.classroom.shared.urlSet': 'あり',
-    'gui.classroom.externalLink.newTab': '（新しいタブで開きます）',
+    'gui.externalLink.newTab': '（新しいタブで開きます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': '共有する',
     'gui.classroom.shared.published': '「みんなの課題」に公開しました: {title}（© {author} / CC BY 4.0）',
@@ -968,6 +978,10 @@ export default {
     'gui.classroom.shared.urlOpen': '開く',
     'gui.classroom.shared.unlist': '取り下げる',
     'gui.classroom.shared.republish': '再公開する',
+    'gui.classroom.shared.unlistConfirmTitle': '「{title}」を取り下げますか？',
+    'gui.classroom.shared.unlistConfirmNote': 'みんなの課題に出なくなります。［再公開する］でいつでも戻せます。',
+    'gui.classroom.shared.unlistDone': '「{title}」を取り下げました',
+    'gui.classroom.shared.republishDone': '「{title}」を再公開しました',
     'gui.classroom.shared.report': '通報',
     'gui.classroom.shared.reportPlaceholder': '例: 内容が教育に適さない画像を含んでいる',
     'gui.classroom.shared.reportSubmit': '通報を送る',
@@ -1045,16 +1059,29 @@ export default {
     'gui.classroom.lessonSettings.sentenceAll': '{total} つ全部',
     'gui.classroom.lessonSettings.sentenceCount': '{total} つのうち {target} つ',
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} つをふくむ）',
-    'gui.classroom.lessonSettings.requiredMark': '必須にする',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} を必須にする',
     'gui.classroom.lessonSettings.countLabel': '完了の条件の数',
     'gui.classroom.lessonSettings.missingChallenges':
         '保存したチャレンジのうち {count} 個は、このスモウルビーにはありません。数えずに、保存すると設定から外れます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'このコースは、このスモウルビーにはありません。設定はそのまま残ります。変えるときは別のコースを選んでください。',
+    'gui.classroom.lessonSettings.requiredOn': '必須（A）',
+    'gui.classroom.lessonSettings.advancedOn': '発展（S）',
+    'gui.classroom.lessonProgress.legendAdvanced': '☆ 発展',
+    'gui.classroom.lessonCourses.audience': '対象',
+    'gui.classroom.lessonCourses.category': 'カテゴリ',
+    'gui.classroom.lessonCourses.all': 'すべて',
+    'gui.classroom.lessonCourses.elementaryMiddle': '小 3〜4',
+    'gui.classroom.lessonCourses.elementaryUpper': '小 5〜6',
+    'gui.classroom.lessonCourses.juniorHigh': '中学',
+    'gui.classroom.lessonCourses.challenges': '{total} チャレンジ',
+    'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（必須 {required}・発展 {advanced}）',
+    'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit が要る',
+    'gui.classroom.lessonCourses.equipment.studuino': 'Studuino が要る',
+    'gui.classroom.lessonCourses.empty': '合うコースがありません。「すべて」を選ぶと全部のコースが出ます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':
-        'レッスンにチェックすると、中のチャレンジが全部入ります。要らないものは外してください。生徒には選んだチャレンジだけが、レッスンの順に出ます。',
+        'コースを選ぶと、全部のチャレンジが、レッスンの既定の印（★ 必須（A）・☆ 発展（S））つきで入ります。要らないものはチェックを外し、印は押すと切りかわります。生徒には選んだチャレンジだけが、レッスンの順に出ます。',
     'gui.classroom.lessonSettings.completion': '完了の条件',
     'gui.classroom.lessonSettings.completionCount': '{count} つ（必須をふくむ）',
     'gui.classroom.lessonSettings.sentencePreview': '生徒に出る文: {sentence}',
@@ -1088,25 +1115,30 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / 参加 {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count} 件の課題を作成しました（単元の順）。授業日と参加コードは、それぞれの課題の画面で決めます。',
-    'gui.classroom.board.standardMark': '📘 {number} 時間め',
+        '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。{skipped, plural, =0 {} other {作成済みの # 件は作っていません。}}授業日は今日にしてあります（課題の行の ⋮ で直せます）。参加コードは、それぞれの課題の画面に出ます。',
+    'gui.classroom.board.standardMark': '📘 第 {number} 時',
     'gui.classroom.board.standardTopicMark': '📘 標準課題から',
     'gui.classroom.standard.audienceStudent': '生徒にも見せる',
     'gui.classroom.standard.audienceTeacher': '先生だけ',
+    'gui.classroom.standard.audienceTeacherNote': '生徒の画面には出しませんが、公開の資料です',
     'gui.classroom.standard.createCount': '{count} 件を作成',
     'gui.classroom.standard.crumb': '標準課題',
     'gui.classroom.standard.detailFailed': 'この標準課題を読み込めませんでした。',
-    'gui.classroom.standard.detailOf': '{series}・{number} 時間め',
+    'gui.classroom.standard.detailOf': '{series}・第 {number} 時',
+    'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
     'gui.classroom.standard.goal': 'めあて',
     'gui.classroom.standard.hint':
         '標準課題は、スモウルビーが用意した授業 1 時間ぶんずつの課題です。作ったあと自由に直せます。',
     'gui.classroom.standard.hours': '{hours} 時間',
     'gui.classroom.standard.hoursLabel': '時間',
-    'gui.classroom.standard.keptVersion': '作った課題に残す: {id} の版 {version}（{link}）',
+    'gui.classroom.standard.keptVersion': '標準課題の版 {version}',
     'gui.classroom.standard.kindMap': 'スモウルビーの地図',
     'gui.classroom.standard.kindRubric': '評価規準',
     'gui.classroom.standard.kindScript': '授業の台本',
+    'gui.classroom.standard.kindUnitPage': '単元のページ',
     'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.kindWorksheetTeacher': 'ワークシート（記入例）',
+    'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
     'gui.classroom.standard.lessonLine': '「{course}」のレッスン {numbers}',
     'gui.classroom.standard.listLabel': '単元と時間（チェックでまとめて作成）',
     'gui.classroom.standard.loadFailed':
@@ -1122,8 +1154,16 @@ export default {
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
     'gui.classroom.standard.starterLabel': 'スターター',
-    'gui.classroom.standard.summaryChecked': '{count} 件を選んでいます。2 件以上は単元の名前のトピックに入れます。',
-    'gui.classroom.standard.summaryOne': '見ている 1 つを作成します。',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ 作成済み} other {✓ 作成済み #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ このクラスで作成済みです。} other {✓ このクラスで作成済みです（# 件）。}}チェックして［作成］すると、もう 1 つできます。',
+    'gui.classroom.standard.summaryChecked':
+        '{count} 件を選んでいます{skipped, plural, =0 {} other {（作成済みの # 件は外しました）}}。2 件以上は単元の名前のトピックに入れます。',
+    'gui.classroom.standard.summaryNone': '作成する時間にチェックを入れてください。',
+    'gui.classroom.standard.createdConfirmTitle': '作成済みの課題をもう 1 つ作成しますか？',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {選んだ課題は} other {選んだ {count} 件のうち {created} 件は}}、このクラスで作成済みです（{titles}）。作成すると、同じ課題がもう 1 つできます。',
+    'gui.classroom.standard.createdConfirmCreate': '作成する',
     'gui.classroom.standard.title': '標準課題から作成',
     'gui.classroom.board.rowLessonCleared': '課題クリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（自動）',
@@ -1298,6 +1338,12 @@ export default {
     'gui.classroom.assignmentEditor.standardShowDiff': '違いを見る',
     'gui.classroom.assignmentEditor.standardHideDiff': '違いを閉じる',
     'gui.classroom.assignmentEditor.standardApply': '新しい版の内容にする',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'ページ 1 の文とレッスンを、版 {version} の内容に置きかえますか？',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'ページ 1 の画像とほかのページは残ります。新しい版にスターターがあれば、スターターも置きかえます。［課題を保存］を押すまでは保存されません。',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': '置きかえる',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'キャンセル',
     'gui.classroom.assignmentEditor.standardDiffLoading': '新しい版を読みこんでいます…',
     'gui.classroom.assignmentEditor.standardDiffFailed':
         '新しい版を読みこめませんでした。しばらくしてから試してください。',
@@ -1694,6 +1740,10 @@ export default {
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルで書いてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないで動かすときのブロックなので、Studuino モードでは使えません。\nstuduino do ... end で宣言した部品を使ってください（例: studuino.dc_motor(:M1).forward）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '「{ SOURCE }」: 「{ NAME }」が自分を呼んでいます（ほかのブロック定義を通して呼ぶときも同じです）。\nStuduino モードでは、ブロック定義から自分を呼ぶことはできません（基板のメモリが足りなくなるため）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '「{ SOURCE }」: 「{ NAME }」の引数に文字が入っています。\nStuduino モードでは、ブロック定義の引数には数か、真偽（true / false）だけを入れてください。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` が足りません。\n`)` を追加して引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` が足りません。\n`]` を追加して配列を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` が足りません。\n`}` を追加してハッシュを閉じてください。',
@@ -1731,6 +1781,8 @@ export default {
     'gui.smalruby3.prismError.expectedBlockParamPipe':
         '`|` が足りません。\n`|` を追加してブロックの引数を閉じてください。',
     'gui.smalruby3.prismError.expectedCloseParams': '`)` が足りません。\n`)` を追加して引数の定義を閉じてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } 行目の `{ KEYWORD }` に合う `end` がありません。\n中の命令の後に、`{ KEYWORD }` の行と同じだけ左をあけて `end` を書きましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードが終わるべき場所に、変数やメソッドがあります。\n`end` の不足や、余分な命令がないか確認してください。',
     'gui.smalruby3.prismError.invalidBreak':
@@ -1922,8 +1974,10 @@ export default {
     'gui.bugReportConsent.pointShared': '送った作品を見られるのは、あなたと開発者だけです。',
     'gui.bugReportConsent.pointLogin': '直ったときにお知らせできるように、GoogleまたはMicrosoftでログインします。',
     'gui.bugReportConsent.pointNoPersonalInfo': '説明には個人情報（名前・住所など）を書かないでください。',
+    'gui.bugReportConsent.pointPublished':
+        '説明の要点（個人情報をのぞいたもの）を、開発の記録として公開することがあります。',
     'gui.bugReportConsent.guardianNote':
-        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。対応が終わったあとに削除されます。',
+        '保護者の方へ：送られた作品・サムネイル・スクリーンショット・説明・アカウントのメールアドレスは安全に保管され、スモウルビーの開発者のみが扱います。不具合の内容は、個人がわからない形で公開の開発の記録に書くことがあります。報告は解決してから30日で、添付は送ってから180日で削除されます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',
     'gui.bugReportConsent.cancel': 'いまはやめる',
     'gui.bugReportConsent.accept': 'OK',
@@ -2244,6 +2298,8 @@ export default {
     'gui.lessonPartQuiz.question': '「{name}」はどこ？ クリックしよう',
     'gui.lessonPartQuiz.correct': 'せいかい！',
     'gui.lessonPartQuiz.wrong': 'ちがうよ。光っているところを見て、もう一度',
+    'gui.lessonPartQuiz.lineTitle': '何行目でしょう？ {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion': '「{name}」は何行目？ ルビータブのエディタで、その行をクリックしよう',
     'gui.lessonPartQuiz.done': '{count} 問ぜんぶ せいかい！',
     'gui.lessonPartQuiz.part.taskBar': '課題バー',
     'gui.lessonPartQuiz.part.hint': 'ヒント',
@@ -2346,6 +2402,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'これが答えのプログラムだよ。自分のプログラムと見くらべよう。あなたのプログラムはそのままだよ。',
     'gui.menuBar.lessons': 'レッスン',
+    'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンを選ぶ',
     'gui.lessonsLibrary.search': '検索',
     'gui.lessonsLibrary.noMatch': '「{query}」に合うチャレンジはありません',
@@ -2361,7 +2418,10 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'レッスンをしまう',
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': '次はこれ！',
+    'gui.lessonsLibrary.current': 'いまやっている',
+    'gui.lessonsLibrary.announcements': 'お知らせ',
     'gui.lessonsLibrary.recommended': 'おすすめ',
+    'gui.lessonsLibrary.advanced': '発展',
     'gui.lessonsLibrary.required': '必須',
     'gui.classroom.studentStatus.lessonProgress': '進み具合',
     'gui.classroom.studentStatus.continueLesson': 'レッスンを続ける',
@@ -2911,5 +2971,11 @@ export default {
     'gui.commandList.category.lists': '配列',
     'gui.commandList.category.functions': '関数',
     'gui.commandList.category.console': '表示と入力',
+    'gui.commandList.category.motion': '動き',
+    'gui.commandList.category.looks': '見た目',
+    'gui.commandList.category.sound': '音',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': '調べる',
+    'gui.commandList.lessonNote': 'このチャレンジで使う命令だけを出しています。',
     'gui.commandList.category.koshien': 'スモウルビー甲子園',
 };

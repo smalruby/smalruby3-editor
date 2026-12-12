@@ -70,7 +70,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
 
-人間は確認ページで答えを送ったあと、モニターの「確認ページの答えを AI に渡す」（またはトラッカーの 🙋 を外す）で
+人間は確認ページで答えを送ったあと、モニターの行の「答えを AI に渡す」（⋯ の「確認ページの答えを AI に渡す」・トラッカーの 🙋 を外す・
+スキル `release-check` ではセッションの AI が `POST /delegate`）で
 このフェーズを起こす。ページの答えはページの保存先（artifact の db）にあり、**読めるのは Claude の ArtifactData だけ**
 （daemon は読めない）。上の node の出力で段を決める前に、次を行う:
 
@@ -81,10 +82,31 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 3. `node "$AUTOPILOT_RELEASE_PAGE_ANSWER" --issue "$N" --answer "tmp/release-page-answer-$N.json"` を流す。
    送った答え（`status: "submitted"`・その round）なら、モニターの結果と同じ目印
    `<!-- autopilot-release-review round=R -->` のコメントを Bot で書く（同じ round の結果が既にあれば書かない・`action:"skip"`）。
-   `action:"none"` は下書きのまま（まだ送っていない）。そのまま下の段（同じ round の観点をまとめ直す・同じ URL を更新するので
-   db の下書きは残る）へ進み、トラッカーの観点のコメントの末尾と結果の `summary` に「確認ページの答えはまだ送られていない
-   （下書きのまま）」と 1 行書く（人間が「答えを送る」を押し忘れたと分かるように）。形が悪くて断られたら（`ok:false`）、理由をトラッカーにコメントして、
-   観点のコメントとページはそのままで 🙋 で人間に返す（`hitl:true`・`nextAiStatus:"Release Check"`）。
+   `action:"none"` は答えが無い（下書きのまま・まだ送っていない）。**答えを送る前に「答えを AI に渡す」が押された**かを
+   `releasePageUnanswered`（`release-check.js`・#3267）で決める:
+
+   ```bash
+   node -e '
+   const fs = require("fs");
+   const rc = require("./tools/autopilot/src/release-check");
+   const n = process.argv[1];
+   const comments = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${n}.json`, "utf8"));
+   const pr = JSON.parse(fs.readFileSync(`tmp/release-check-pr-feedback-${n}.json`, "utf8"));
+   const subs = JSON.parse(fs.readFileSync(`tmp/release-check-subs-${n}.json`, "utf8"));
+   console.log(JSON.stringify({ ...rc.releasePageUnanswered(comments, { pageAction: "none", pendingPrFeedback: pr.length, subs }),
+     text: rc.RELEASE_PAGE_UNANSWERED_TEXT }));
+   ' "$N"
+   ```
+
+   - `unanswered:true` なら、**観点をまとめ直さない・ページも観点のコメントも変えない**。トラッカーに `text`（「確認ページの答えが
+     まだありません。答えを送ってから、もう一度渡してください」）を Bot でコメントし、🙋 で人間に返す
+     （「1. 観点をまとめる」の 6. と同じ形の `signal:"done"`・`hitl:true`・`nextAiStatus:"Release Check"`。`artifactUrl` は
+     `$AUTOPILOT_ARTIFACT_URL`、`round` は R、`summary` にも同じ文）。ここで終える。
+   - `unanswered:false`（PR のまだ受けていないレビューがある・観点がまだ無い・観点を書いたあとに子が足された（PR のレビューだけを
+     受けた直しが済んで戻ってきた）など）は、下の段へ進み、トラッカーの観点のコメントの
+     末尾と結果の `summary` に「確認ページの答えはまだ送られていない（下書きのまま）」と 1 行書く（人間が「答えを送る」を押し忘れたと分かるように）。
+
+   形が悪くて断られたら（`ok:false`）、理由をトラッカーにコメントして、観点のコメントとページはそのままで 🙋 で人間に返す（`hitl:true`・`nextAiStatus:"Release Check"`）。
 4. `action` が `post` か `skip`（送った答えを受けた）なら、**AI が受け取ったことをページに知らせる**（#2687）。
    **ArtifactData** の `update` で、2. で読んだのと同じ文書（`collection: "answers"`・`doc_id: "round-R"`）に
    `{"receivedAt": "<いまの ISO の時刻>"}` だけを足す。`if_version` は 2. で読んだときの version。`status` などほかの
@@ -148,9 +170,27 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - OK: <どうなれば OK か>
    - 出どころ: <#sub-issue の DoD / EPIC の決定 / 見送った指摘 など>
 
+   - 問い（先生・操作性・分かる）: <round が 2 以上のときだけ。下の「ペルソナの問い」>
+   - 問い（生徒・安全性）: <…>
+
    ### R2. ...
    ```
 
+   - **round が 2 以上なら、観点ごとにペルソナの問いを 2〜4 つ付ける**（#3418。1 回目は付けない）。先に
+     `docs/personas/README.md`（先生・生徒・3 つの観点）を読み、その観点で効く問いを `release-check.js` の
+     `PERSONA_QUESTIONS` の key から選ぶ（機能性・安全性・操作性の分かる / 慣れる / 見つける × 先生 / 生徒。全部は並べない）。
+     行は手で書かずに `personaQuestionLines` で作り、`- 出どころ:` の下に置く:
+
+     ```bash
+     node -e 'const rc = require("./tools/autopilot/src/release-check");
+     const r = rc.personaQuestionLines(process.argv.slice(1)); if (!r.ok) { console.error(r.error); process.exit(1); }
+     console.log(r.lines.join("\n"));' understand-teacher safety-student
+     # → - 問い（先生・操作性・分かる）: 説明を読まずに、…
+     #   - 問い（生徒・安全性）: 作品の名前や自由な入力欄に、…
+     ```
+
+     書く前に `missingPersonaQuestions(parseReleaseCheckPoints(<本文>), N)` が `[]` になることを確かめる（問いの無い観点を残さない）。
+     確認ページは 2 回目から、観点ごとに問いを並べ、人間が機能性・安全性・操作性の 3 つで判定する（どれかが NG なら NG）。
    - 観点は「どこを開いて何をすると、どうなれば OK か」が分かる形にする。数は 5〜15 くらいにまとめる
      （同じ画面の確認は 1 つに）。人間の判断が要るもの（見送った指摘など）は観点の中で選択肢を書く。
    - **冪等**: 同じ round の観点のコメントがあれば、新しく書かずに PATCH する
@@ -235,6 +275,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - 直しは**同じ EPIC の sub-issue**にする（フォローアップの EPIC を別に作らない）。
 3. **NG ごとに sub-issue を作る**（`plan.create`。`plan.existing` は作ってあるので作らない）:
    - 題: `fix(<scope>): <観点の題> を直す`（commitlint の形・小文字始まり）
+   - 2 回目からの答えでは、`ngAspects`（NG になった観点: 機能性・安全性・操作性）を本文に書き、その観点の問い
+     （観点のコメントの `- 問い（…）:` の行）を添える。直しの worker が、どの目で NG になったかを読めるようにする。
    - 本文の行頭に `autopilot-base: <topic ブランチ>`（2. の `TOPIC`）、1 行目か末尾に `marker`（`<!-- autopilot-release-ng ... -->`）、
      観点の内容・人間のメモ・確かめ方（DoD）を書く。
    - EPIC の sub-issue にする（`bin/bot-gh api repos/$REPO/issues/<epic>/sub_issues -F sub_issue_id=<id>`）、担当は EPIC と同じ、

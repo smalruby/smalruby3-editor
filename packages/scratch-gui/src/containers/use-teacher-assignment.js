@@ -48,7 +48,7 @@ import {
     standardAssignmentContent,
     standardAssignmentDiff,
 } from '../lib/classroom-standard-assignments.js';
-import { standardTextMessages } from '../lib/classroom-standard-messages.js';
+import { standardLessonsText, standardTextMessages } from '../lib/classroom-standard-messages.js';
 import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useStandardSource from './use-standard-source.js';
@@ -350,22 +350,30 @@ const useTeacherAssignment = ({
             const next = await loadStandardVersion(version);
             setStandardDiff((d) =>
                 d && d.version === version
-                    ? { status: 'ready', version, items: standardAssignmentDiff(current, next) }
+                    ? {
+                          status: 'ready',
+                          version,
+                          items: standardAssignmentDiff(current, next, {
+                              lessonsText: (lessons) => standardLessonsText(intl, lessons),
+                          }),
+                      }
                     : d,
             );
         } catch {
             setStandardDiff((d) => (d && d.version === version ? { status: 'failed', version, items: [] } : d));
         }
-    }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion]);
+    }, [standardDiff, standardNewerVersion, standardInfo.assignment, loadStandardVersion, intl]);
 
     /**
      * ［新しい版の内容にする］: page 1, the lesson, the starter (when the new version has one)
      * and the kept version become those of the new version in the editor. Nothing is saved:
      * the teacher reads it and saves with［課題を保存］. A version without a starter leaves
      * the editor's starter as it is (the teacher may have put it in).
+     * @returns {Promise<boolean>} true once the new version is in the editor (the editor then
+     *     moves the focus to page 1's text, #3475), false when nothing changed
      */
     const handleApplyStandardVersion = useCallback(async () => {
-        if (!standardNewerVersion) return;
+        if (!standardNewerVersion) return false;
         const version = standardNewerVersion;
         try {
             const next = await loadStandardVersion(version);
@@ -394,8 +402,10 @@ const useTeacherAssignment = ({
             setStandardSource(content.standardSource);
             setStandardApplied({ version, starter: !!starterFile });
             setStandardDiff(null);
+            return true;
         } catch {
             showError(intl.formatMessage(messages.standardLoadFailed));
+            return false;
         }
     }, [standardNewerVersion, loadStandardVersion, standardInfo.baseUrl, intl, showError, dropStarterDescribeRun]);
 
@@ -773,7 +783,7 @@ const useTeacherAssignment = ({
                 setSelectedClassroom((c) => (c && c.classroomId === classroomId ? { ...c, hasLesson } : c));
             }
 
-            // The board shows「📘 N 時間め」from the classroom's standardSource.
+            // The board shows「📘 第 N 時」from the classroom's standardSource.
             if (standardChanged) {
                 const { classroomId } = selectedClassroom;
                 const apply = (c) => (c && c.classroomId === classroomId ? { ...c, standardSource } : c);

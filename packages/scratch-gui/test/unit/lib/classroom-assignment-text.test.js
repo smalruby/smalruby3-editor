@@ -202,3 +202,120 @@ describe('plainAssignmentLine', () => {
         expect(plainAssignmentLine('2 * 3')).toBe('2 * 3');
     });
 });
+
+describe('standard material links (#3426, #3442)', () => {
+    const BASE = 'https://smalruby.app/assignments/';
+    const URL_W = `${BASE}chat/v1.0.0/message/student/worksheet.pdf`;
+    const URL_UNIT = `${BASE}chat/#message`;
+    const link = (t, href, fileType = 'PDF') => ({ type: 'link', text: t, href, fileType });
+
+    test('a list item「・<kind> <url of the standard assignments>」becomes a link', () => {
+        const parsed = parseAssignmentText(`題\n資料:\n・ワークシート ${URL_W}`, { linkBase: BASE });
+        expect(parsed.blocks[1].items[0].pieces).toEqual([link('ワークシート', URL_W)]);
+    });
+
+    test("the students' entrance of the unit becomes a link without a file type", () => {
+        const parsed = parseAssignmentText(`題\n・単元のページ ${URL_UNIT}`, { linkBase: BASE });
+        expect(parsed.blocks[0].items[0].pieces).toEqual([link('単元のページ', URL_UNIT, null)]);
+    });
+
+    test('without linkBase the URL stays text', () => {
+        const parsed = parseAssignmentText(`題\n・ワークシート ${URL_W}`);
+        expect(parsed.blocks[0].items[0].pieces).toEqual([text(`ワークシート ${URL_W}`)]);
+    });
+
+    test.each([
+        ['another site', 'ワークシート https://example.com/assignments/chat/v1.0.0/message/student/worksheet.pdf'],
+        ['no fixed version', `ワークシート ${BASE}chat/message/student/worksheet.pdf`],
+        ['a deeper path', `ワークシート ${BASE}chat/v1.0.0/message/student/a/../worksheet.pdf`],
+        [
+            "a teacher file (the student's screen shows student/ only)",
+            `記入例 ${BASE}chat/v1.0.0/message/teacher/worksheet.pdf`,
+        ],
+        [
+            'the former form <id>/<x.y.z>/<file>',
+            `ワークシート ${BASE}jhs-tech-d2-chat-03-message/0.1.2/worksheet.pdf`,
+        ],
+        ['the unit page of another place', `単元 ${BASE}chat/teacher/#message`],
+        ['only the URL', URL_W],
+        ['words after the URL', `ワークシート ${URL_W} を見る`],
+        ['a query', `ワークシート ${URL_W}?a=1`],
+    ])('%s stays text', (_name, line) => {
+        const parsed = parseAssignmentText(`題\n・${line}`, { linkBase: BASE });
+        expect(parsed.blocks[0].items[0].pieces).toEqual([text(line)]);
+    });
+
+    test('a URL in a paragraph is not a link', () => {
+        const parsed = parseAssignmentText(`題\nワークシート ${URL_W}`, { linkBase: BASE });
+        expect(parsed.blocks[0].lines[0]).toEqual([text(`ワークシート ${URL_W}`)]);
+    });
+
+    describe('the places of production and the branch previews (#3474)', () => {
+        const PROD = 'https://smalruby.app/assignments/';
+        const PREVIEW = 'https://preview.smalruby.app/topic-standard-assignments-2086-1a2b3c4d/assignments/';
+        const pathW = 'chat/v1.0.0/message/student/worksheet.pdf';
+
+        test.each([
+            ['a production URL on a preview', PREVIEW, `${PROD}${pathW}`],
+            ['a preview URL on production', PROD, `${PREVIEW}${pathW}`],
+            ['a URL of another preview', PREVIEW, `https://preview.smalruby.app/develop/assignments/${pathW}`],
+            ['a production URL on the dev server', 'http://localhost:8601/assignments/', `${PROD}${pathW}`],
+        ])('%s becomes a link', (_name, base, href) => {
+            const parsed = parseAssignmentText(
+                `題
+・ワークシート ${href}`,
+                { linkBase: base },
+            );
+            expect(parsed.blocks[0].items[0].pieces).toEqual([link('ワークシート', href)]);
+        });
+
+        test('the unit entrance of production becomes a link on a preview', () => {
+            const href = `${PROD}chat/#message`;
+            const parsed = parseAssignmentText(
+                `題
+・単元のページ ${href}`,
+                { linkBase: PREVIEW },
+            );
+            expect(parsed.blocks[0].items[0].pieces).toEqual([link('単元のページ', href, null)]);
+        });
+
+        test.each([
+            ['http (not https)', `http://smalruby.app/assignments/${pathW}`],
+            ['another host of smalruby.app', `https://evil.smalruby.app/assignments/${pathW}`],
+            ['a look-alike host', `https://smalruby.app.example.com/assignments/${pathW}`],
+            ['a port', `https://smalruby.app:8443/assignments/${pathW}`],
+            ['a user part', `https://a@smalruby.app/assignments/${pathW}`],
+            ['production without /assignments/', `https://smalruby.app/${pathW}`],
+            ['a preview without a slug', `https://preview.smalruby.app/assignments/${pathW}`],
+            ['a preview with two folders', `https://preview.smalruby.app/a/b/assignments/${pathW}`],
+            ['a preview slug with an upper case', `https://preview.smalruby.app/Develop/assignments/${pathW}`],
+            ['a preview slug starting with -', `https://preview.smalruby.app/-a/assignments/${pathW}`],
+            ['a preview slug ending with -', `https://preview.smalruby.app/a-/assignments/${pathW}`],
+            [
+                'a teacher file of production',
+                `https://smalruby.app/assignments/chat/v1.0.0/message/teacher/worksheet.pdf`,
+            ],
+        ])('%s stays text', (_name, href) => {
+            const line = `ワークシート ${href}`;
+            const parsed = parseAssignmentText(
+                `題
+・${line}`,
+                { linkBase: PREVIEW },
+            );
+            expect(parsed.blocks[0].items[0].pieces).toEqual([text(line)]);
+        });
+
+        test('without linkBase a production URL stays text (only the student panel and preview link)', () => {
+            const line = `ワークシート ${PROD}${pathW}`;
+            const parsed = parseAssignmentText(`題
+・${line}`);
+            expect(parsed.blocks[0].items[0].pieces).toEqual([text(line)]);
+        });
+    });
+
+    test('a file without an extension has no file type', () => {
+        const href = `${BASE}chat/v1.0.0/message/student/notes`;
+        const parsed = parseAssignmentText(`題\n・メモ ${href}`, { linkBase: BASE });
+        expect(parsed.blocks[0].items[0].pieces).toEqual([link('メモ', href, null)]);
+    });
+});

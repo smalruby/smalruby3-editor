@@ -88,6 +88,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'The program is too large around here.',
     'gui.studuinoWrite.notice.tooManyVariables': 'With this variable, there are more than {limit} variables.',
     'gui.studuinoWrite.notice.unsupportedBlock': 'This block can not be used in the Studuino mode.',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'Here a block definition calls itself. Studuino can not use a block definition that calls itself.',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'With this block, there are more than {limit} block definitions.',
+    'gui.studuinoWrite.notice.tooManyArguments': 'This block definition has more than {limit} inputs.',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'Block definitions call each other too deeply from here. Studuino can go up to {limit} levels.',
     'gui.studuinoWrite.notice.label.stop': 'Fix',
     'gui.studuinoWrite.notice.label.warning': 'Note',
     'gui.studuinoWrite.notice.label.info': 'Used',
@@ -427,6 +433,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'Your session has expired. Please rejoin the classroom.',
     'gui.classroom.sessionExpiredBanner': 'Session expired.',
     'gui.classroom.alert.rejoin': 'Rejoin',
+    'gui.classroom.teacherSessionExpiredBanner': 'Your login has expired.',
+    'gui.classroom.alert.relogin': 'Log in again',
     'gui.classroom.error.networkUnreachable':
         'Could not connect to the server. Please check that your network or firewall allows access to {host} (HTTPS / port 443).',
     'gui.classroom.error.generic': 'An unexpected error occurred. Please try again.',
@@ -578,6 +586,9 @@ export default {
     'gui.classroom.board.openAssignment': 'Open assignment',
     'gui.classroom.board.addTopic': 'Add',
     'gui.classroom.board.empty': 'No assignments yet. Choose "+ Create" → "Assignment" to add one.',
+    'gui.classroom.board.emptyStandardHint':
+        '📘 You can create a whole unit of assignments at once from the standard assignments.',
+    'gui.classroom.board.emptyStandardButton': '📘 Create from standard assignments',
     'gui.classroom.classList.logout': 'Logout',
     'gui.classroom.classList.importGc': 'Import from Google Classroom',
     'gui.classroom.classList.ungroupedHint':
@@ -852,7 +863,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'Affiliation',
     'gui.classroom.shared.noneValue': 'none',
     'gui.classroom.shared.urlSet': 'set',
-    'gui.classroom.externalLink.newTab': '(opens in a new tab)',
+    'gui.externalLink.newTab': '(opens in a new tab)',
     'gui.classroom.shared.cancel': 'Cancel',
     'gui.classroom.shared.submit': 'Share',
     'gui.classroom.shared.published': 'Published to みんなの課題: "{title}" (© {author} / CC BY 4.0)',
@@ -889,6 +900,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'Open',
     'gui.classroom.shared.unlist': 'Withdraw (unlist)',
     'gui.classroom.shared.republish': 'Republish',
+    'gui.classroom.shared.unlistConfirmTitle': 'Withdraw "{title}"?',
+    'gui.classroom.shared.unlistConfirmNote':
+        'It will no longer appear in みんなの課題. You can bring it back anytime with "Republish".',
+    'gui.classroom.shared.unlistDone': 'Withdrew "{title}".',
+    'gui.classroom.shared.republishDone': 'Republished "{title}".',
     'gui.classroom.shared.report': 'Report',
     'gui.classroom.shared.recommendedHeading': 'The operators recommended this assignment',
     'gui.classroom.shared.recommendedNote':
@@ -965,16 +981,30 @@ export default {
     'gui.classroom.lessonSettings.sentenceAll': 'All {total}',
     'gui.classroom.lessonSettings.sentenceCount': '{target} of {total}',
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence} (including {required} ★)',
-    'gui.classroom.lessonSettings.requiredMark': 'Make required',
     'gui.classroom.lessonSettings.requiredMarkLabel': 'Make {challenge} required',
     'gui.classroom.lessonSettings.countLabel': 'Number of challenges to complete',
     'gui.classroom.lessonSettings.missingChallenges':
         '{count} saved challenges are not in this version of Smalruby. They are not counted and are removed when you save.',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'This course is not in this version of Smalruby. The setting is kept as it is; choose another course to change it.',
+    'gui.classroom.lessonSettings.requiredOn': 'Required (A)',
+    'gui.classroom.lessonSettings.advancedOn': 'Advanced (S)',
+    'gui.classroom.lessonProgress.legendAdvanced': '☆ Advanced',
+    'gui.classroom.lessonCourses.audience': 'Grades',
+    'gui.classroom.lessonCourses.category': 'Category',
+    'gui.classroom.lessonCourses.all': 'All',
+    'gui.classroom.lessonCourses.elementaryMiddle': 'Grades 3–4',
+    'gui.classroom.lessonCourses.elementaryUpper': 'Grades 5–6',
+    'gui.classroom.lessonCourses.juniorHigh': 'Junior high',
+    'gui.classroom.lessonCourses.challenges': '{total} challenges',
+    'gui.classroom.lessonCourses.challengesAdvanced':
+        '{total} challenges ({required} required · {advanced} advanced)',
+    'gui.classroom.lessonCourses.equipment.microbit': 'Needs a micro:bit',
+    'gui.classroom.lessonCourses.equipment.studuino': 'Needs a Studuino',
+    'gui.classroom.lessonCourses.empty': 'No course matches. Choose "All" to see every course.',
     'gui.classroom.lessonSettings.course': 'Course',
     'gui.classroom.lessonSettings.challengesHint':
-        "Check a lesson to add all its challenges, then remove the ones you don't need. Students see only the chosen challenges, in the lesson order.",
+        "Choosing a course adds all its challenges with the lesson's marks: ★ required (A) and ☆ advanced (S). Uncheck the ones you don't need and press a mark to switch it. Students see only the chosen challenges, in the lesson order.",
     'gui.classroom.lessonSettings.completion': 'Completion condition',
     'gui.classroom.lessonSettings.completionCount': '{count} (including the required ones)',
     'gui.classroom.lessonSettings.sentencePreview': 'Students see: {sentence}',
@@ -1008,25 +1038,30 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'Cleared {cleared} / Joined {joined}',
     'gui.classroom.board.lessonMark': 'Lesson',
     'gui.classroom.board.standardCreated':
-        '✓ Created {count, plural, one {# assignment} other {# assignments}} (in the order of the unit). Set the lesson date and share the join code on each assignment.',
-    'gui.classroom.board.standardMark': '📘 Hour {number}',
+        '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is set to today (change it from the ⋮ on the assignment row). The join code is shown on each assignment.',
+    'gui.classroom.board.standardMark': '📘 Session {number}',
     'gui.classroom.board.standardTopicMark': '📘 From the standard assignments',
     'gui.classroom.standard.audienceStudent': 'Shown to students',
     'gui.classroom.standard.audienceTeacher': 'Teacher only',
+    'gui.classroom.standard.audienceTeacherNote': "Not shown on the students' screen, but a public material",
     'gui.classroom.standard.createCount': 'Create {count}',
     'gui.classroom.standard.crumb': 'Standard assignments',
     'gui.classroom.standard.detailFailed': 'Could not load this standard assignment.',
-    'gui.classroom.standard.detailOf': '{series} · hour {number}',
+    'gui.classroom.standard.detailOf': '{series} · Session {number}',
+    'gui.classroom.assignmentText.materialLink': '{name} ({type})',
     'gui.classroom.standard.goal': 'Goal',
     'gui.classroom.standard.hint':
         'Standard assignments are lessons of one class hour each, made by Smalruby. You can change the assignments after creating them.',
     'gui.classroom.standard.hours': '{hours} h',
     'gui.classroom.standard.hoursLabel': 'Hours',
-    'gui.classroom.standard.keptVersion': 'Kept on the assignment: {id} version {version} ({link})',
+    'gui.classroom.standard.keptVersion': 'Standard assignment version {version}',
     'gui.classroom.standard.kindMap': 'Map of Smalruby',
     'gui.classroom.standard.kindRubric': 'Rubric',
     'gui.classroom.standard.kindScript': 'Script of the lesson',
+    'gui.classroom.standard.kindUnitPage': 'Page of the unit',
     'gui.classroom.standard.kindWorksheet': 'Worksheet',
+    'gui.classroom.standard.kindWorksheetTeacher': 'Worksheet (sample answers)',
+    'gui.classroom.standard.lessonChallenges': '{lesson} (challenge {numbers})',
     'gui.classroom.standard.lessonLine': '"{course}" lesson {numbers}',
     'gui.classroom.standard.listLabel': 'Units and hours (check to create several)',
     'gui.classroom.standard.loadFailed': 'Could not load the standard assignments. Check the network and try again.',
@@ -1041,8 +1076,16 @@ export default {
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',
     'gui.classroom.standard.starterLabel': 'Starter',
-    'gui.classroom.standard.summaryChecked': '{count} chosen. Several go into the topic named after their unit.',
-    'gui.classroom.standard.summaryOne': 'Creates the one you are looking at.',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ Created} other {✓ Created #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ Already created in this class.} other {✓ Already created in this class (#).}} Check it and create to make another one.',
+    'gui.classroom.standard.summaryChecked':
+        '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} other { (# already created were left out)}}. Several go into the topic named after their unit.',
+    'gui.classroom.standard.summaryNone': 'Check the hours to create.',
+    'gui.classroom.standard.createdConfirmTitle': 'Create another one of an assignment already created?',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {The chosen one is} other {{created} of the {count} chosen are}} already created in this class ({titles}). Creating makes another one of the same assignment.',
+    'gui.classroom.standard.createdConfirmCreate': 'Create',
     'gui.classroom.standard.title': 'Create from a standard assignment',
     'gui.classroom.board.rowLessonCleared': 'Cleared {cleared}',
     'gui.classroom.evaluation.lessonHead': 'Lesson (auto)',
@@ -1219,6 +1262,12 @@ export default {
     'gui.classroom.assignmentEditor.standardShowDiff': 'See the differences',
     'gui.classroom.assignmentEditor.standardHideDiff': 'Hide the differences',
     'gui.classroom.assignmentEditor.standardApply': 'Use the new version',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'Replace the text of page 1 and the lesson with version {version}?',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'The image of page 1 and the other pages stay. When the new version has a starter, the starter is replaced too. Nothing is saved until you press [Save Assignment].',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': 'Replace',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'Cancel',
     'gui.classroom.assignmentEditor.standardDiffLoading': 'Loading the new version…',
     'gui.classroom.assignmentEditor.standardDiffFailed': 'Could not load the new version. Try again later.',
     'gui.classroom.assignmentEditor.standardDiffNone':
@@ -1284,6 +1333,8 @@ export default {
         'The information we collect includes language selection, blocks usage, and some events like saving, loading, and uploading a project. We DO NOT collect any personal information.',
     'gui.telemetryOptIn.buttonTextNo': 'No, thanks',
     'gui.extensionLibrary.showAllExtensions': 'Show all extensions',
+    'gui.smalruby3.prismError.missingEndAt':
+        'The `{ KEYWORD }` on line { LINE } has no `end`.\nAfter the commands in it, write `end` with the same space on the left as the `{ KEYWORD }` line.',
     'gui.smalruby3.rubyToBlocksConverter.cannotChangeArgument':
         '"{NAME}" is an argument, so it cannot be changed.\nCopy it to another variable and change that one (e.g. x = {NAME}).',
     'gui.smalruby3.rubyToBlocksConverter.couldNotConvertPrimitive':
@@ -1340,6 +1391,10 @@ export default {
         '"{ SOURCE }": write the port as a symbol, like { EXAMPLE }.',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '"{ SOURCE }" is a block for running while connected, so it cannot be used in Studuino mode.\nUse the parts declared in studuino do ... end (e.g. studuino.dc_motor(:M1).forward).',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\nIn Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '"{ SOURCE }": a string is given to an argument of "{ NAME }".\nIn Studuino mode, give only numbers and true / false to the arguments of a block definition.',
     'gui.smalruby3.rubyToBlocksConverter.includeNotStatementBlocks':
         '"{ SOURCE }" is not a command, so it cannot be written here.\nWrite a command (e.g. move(10)) instead, or delete this line.',
     'gui.smalruby3.rubyToBlocksConverter.eventInsideBlock':
@@ -1619,8 +1674,10 @@ export default {
     'gui.bugReportConsent.pointLogin': 'You sign in with Google or Microsoft so we can tell you when it is fixed.',
     'gui.bugReportConsent.pointNoPersonalInfo':
         'Do not write personal information (name, address, etc.) in the description.',
+    'gui.bugReportConsent.pointPublished':
+        'A short summary of your description (without personal information) may be made public as a record of our development work.',
     'gui.bugReportConsent.guardianNote':
-        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers, and deleted after the bug is resolved.',
+        'For parents/guardians: the project, thumbnail, screenshots, description and account email are stored securely, handled only by the Smalruby developers. The problem may be described in public development records without anything that identifies you. Reports are deleted 30 days after they are resolved, and attachments 180 days after they are sent.',
     'gui.bugReportConsent.privacyLink': 'Privacy Policy',
     'gui.bugReportConsent.cancel': 'Not now',
     'gui.bugReportConsent.accept': 'OK',
@@ -1925,6 +1982,8 @@ export default {
     'gui.lessonPartQuiz.question': 'Where is the "{name}"? Click it.',
     'gui.lessonPartQuiz.correct': 'Correct!',
     'gui.lessonPartQuiz.wrong': 'Not there. Look at the glowing part and try again.',
+    'gui.lessonPartQuiz.lineTitle': 'Which line? {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion': 'Which line is "{name}"? Click the line in the Ruby tab.',
     'gui.lessonPartQuiz.done': 'All {count} correct!',
     'gui.lessonPartQuiz.part.taskBar': 'Task bar',
     'gui.lessonPartQuiz.part.hint': 'Hint',
@@ -2029,6 +2088,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'This is the answer. Compare it with your program. Your program stays as it is.',
     'gui.menuBar.lessons': 'Lessons',
+    'gui.lessonsLibrary.categoryNav': 'Genres',
     'gui.lessonsLibrary.title': 'Choose a Lesson',
     'gui.lessonsLibrary.search': 'Search',
     'gui.lessonsLibrary.noMatch': 'No challenges match "{query}"',
@@ -2044,7 +2104,10 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'Hide the lessons',
     'gui.lessonsLibrary.done': 'Done',
     'gui.lessonsLibrary.next': 'Next!',
+    'gui.lessonsLibrary.current': 'Doing now',
+    'gui.lessonsLibrary.announcements': 'News',
     'gui.lessonsLibrary.recommended': 'Recommended',
+    'gui.lessonsLibrary.advanced': 'Advanced',
     'gui.lessonsLibrary.required': 'Required',
     'gui.classroom.studentStatus.lessonProgress': 'Progress',
     'gui.classroom.studentStatus.continueLesson': 'Continue the lesson',
@@ -2548,5 +2611,11 @@ export default {
     'gui.commandList.category.lists': 'Arrays',
     'gui.commandList.category.functions': 'Functions',
     'gui.commandList.category.console': 'Display and input',
+    'gui.commandList.category.motion': 'Motion',
+    'gui.commandList.category.looks': 'Looks',
+    'gui.commandList.category.sound': 'Sound',
+    'gui.commandList.category.events': 'Events',
+    'gui.commandList.category.sensing': 'Sensing',
+    'gui.commandList.lessonNote': 'Only the commands of this challenge are shown.',
     'gui.commandList.category.koshien': 'Smalruby Koshien',
 };

@@ -399,7 +399,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         teacher.groupsLoaded,
     ]);
 
-    // Handle relogin request from Alert "参加しなおす" button
+    // Handle relogin request from the teacher Alert "ログインしなおす" button
     useEffect(() => {
         if (classroomState.reloginRequested) {
             dispatch(clearClassroomSession());
@@ -420,6 +420,12 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const focusMemoryRef = useRef(null);
     // The class's tab, kept while the screen is hidden (#3232).
     const boardTabMemoryRef = useRef(null);
+    // The open row of［授業］and the counts read, kept while the screen is hidden (#3254).
+    // `hidden` is set below before the screen unmounts, so the board keeps them only for a hide.
+    const boardRowMemory = useRef({ hidden: false, rows: null }).current;
+    // Which screen of a class was open (its settings, the create screen) and what was typed in
+    // it, kept while the screen is hidden (#3243, `useHideStore`). `hidden` is set below too.
+    const screenMemory = useRef({ hidden: false, stores: new Map() }).current;
     const teacherForCloseRef = useRef(teacher);
     teacherForCloseRef.current = teacher;
     const handleClose = useCallback(() => {
@@ -564,11 +570,15 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         shared: teacher.shared,
         notificationsCenter: guardedNotificationsCenter,
     };
+    boardRowMemory.hidden = !visible;
+    screenMemory.hidden = !visible;
     if (!visible) return null;
     return (
         <ClassroomTeacherModalComponent
             containerProps={teacherContainerProps}
+            boardRowMemory={boardRowMemory}
             boardTabMemoryRef={boardTabMemoryRef}
+            screenMemory={screenMemory}
             focusMemoryRef={focusMemoryRef}
             navPending={!!classroomState.teacherNavTarget}
             onClose={handleClose}

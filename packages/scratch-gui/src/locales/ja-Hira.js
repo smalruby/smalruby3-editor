@@ -77,6 +77,12 @@ export default {
     'gui.studuinoWrite.notice.tooLarge': 'このあたりで、プログラムがおおきすぎます。',
     'gui.studuinoWrite.notice.tooManyVariables': 'このへんすうで、{limit} こをこえました。',
     'gui.studuinoWrite.notice.unsupportedBlock': 'このブロックはスタディーノモードではつかえません。',
+    'gui.studuinoWrite.notice.recursiveCall':
+        'ここで、ブロックていぎがじぶんをよんでいます。スタディーノでは、じぶんをよぶブロックていぎはつかえません。',
+    'gui.studuinoWrite.notice.tooManyFunctions': 'このブロックで、ブロックていぎが {limit} こをこえました。',
+    'gui.studuinoWrite.notice.tooManyArguments': 'このブロックていぎは、ひきすうが {limit} こよりおおいです。',
+    'gui.studuinoWrite.notice.tooDeepCalls':
+        'ここから、ブロックていぎがブロックていぎをよぶだんがふかすぎます。スタディーノでは {limit} だんまでです。',
     'gui.studuinoWrite.notice.label.stop': 'なおす',
     'gui.studuinoWrite.notice.label.warning': 'ちゅうい',
     'gui.studuinoWrite.notice.label.info': 'うごく',
@@ -454,6 +460,8 @@ export default {
     'gui.classroom.error.sessionExpired': 'セッションがむこうになりました。もういちどさんかしてください。',
     'gui.classroom.sessionExpiredBanner': 'セッションがむこうになりました。',
     'gui.classroom.alert.rejoin': 'さんかしなおす',
+    'gui.classroom.teacherSessionExpiredBanner': 'ログインがきれました。',
+    'gui.classroom.alert.relogin': 'ログインしなおす',
     'gui.classroom.error.networkUnreachable':
         'サーバーにせつぞくできませんでした。ネットワークやファイアウォールのせっていで {host}（HTTPS / 443）へのつうしんがきょかされているかごかくにんください。',
     'gui.classroom.error.googleTokenExpired':
@@ -636,6 +644,9 @@ export default {
     'gui.classroom.board.openAssignment': 'かだいをひらく',
     'gui.classroom.board.addTopic': 'ついか',
     'gui.classroom.board.empty': 'まだかだいがありません。［＋ さくせい］→「かだい」からついかしましょう。',
+    'gui.classroom.board.emptyStandardHint':
+        '📘 ひょうじゅんかだいから、たんげんぶんの かだいを まとめて つくれます。',
+    'gui.classroom.board.emptyStandardButton': '📘 ひょうじゅんかだいから つくる',
     'gui.classroom.classList.logout': 'ログアウト',
     'gui.classroom.classList.importGc': 'Google Classroom からインポート',
     'gui.classroom.classList.ungroupedHint':
@@ -922,7 +933,7 @@ export default {
     'gui.classroom.shared.affiliationLabel': 'しょぞく',
     'gui.classroom.shared.noneValue': 'なし',
     'gui.classroom.shared.urlSet': 'あり',
-    'gui.classroom.externalLink.newTab': '（あたらしいタブでひらきます）',
+    'gui.externalLink.newTab': '（あたらしいタブでひらきます）',
     'gui.classroom.shared.cancel': 'キャンセル',
     'gui.classroom.shared.submit': 'きょうゆうする',
     'gui.classroom.shared.published': '「みんなのかだい」にこうかいしました: {title}（© {author} / CC BY 4.0）',
@@ -999,6 +1010,11 @@ export default {
     'gui.classroom.shared.urlOpen': 'ひらく',
     'gui.classroom.shared.unlist': 'とりさげる',
     'gui.classroom.shared.republish': 'さいこうかいする',
+    'gui.classroom.shared.unlistConfirmTitle': '「{title}」を とりさげますか？',
+    'gui.classroom.shared.unlistConfirmNote':
+        'みんなのかだいに でなくなります。［さいこうかいする］で いつでも もどせます。',
+    'gui.classroom.shared.unlistDone': '「{title}」を とりさげました',
+    'gui.classroom.shared.republishDone': '「{title}」を さいこうかいしました',
     'gui.classroom.shared.report': 'つうほう',
     'gui.classroom.shared.reportPlaceholder': 'れい: ないようがきょういくにてきさないがぞうをふくんでいる',
     'gui.classroom.shared.reportSubmit': 'つうほうをおくる',
@@ -1080,16 +1096,29 @@ export default {
     'gui.classroom.lessonSettings.sentenceAll': '{total} つぜんぶ',
     'gui.classroom.lessonSettings.sentenceCount': '{total} つのうち {target} つ',
     'gui.classroom.lessonSettings.sentenceRequired': '{sentence}（★ {required} つをふくむ）',
-    'gui.classroom.lessonSettings.requiredMark': 'ひっすにする',
     'gui.classroom.lessonSettings.requiredMarkLabel': '{challenge} をひっすにする',
     'gui.classroom.lessonSettings.countLabel': 'かんりょうのじょうけんのかず',
     'gui.classroom.lessonSettings.missingChallenges':
         'ほぞんしたチャレンジのうち {count} こは、このスモウルビーにはありません。かぞえずに、ほぞんするとせっていからはずれます。',
     'gui.classroom.lessonSettings.unknownCourseWarning':
         'このコースは、このスモウルビーにはありません。せっていはそのままのこります。かえるときはべつのコースをえらんでください。',
+    'gui.classroom.lessonSettings.requiredOn': 'ひっす（A）',
+    'gui.classroom.lessonSettings.advancedOn': 'はってん（S）',
+    'gui.classroom.lessonProgress.legendAdvanced': '☆ はってん',
+    'gui.classroom.lessonCourses.audience': 'たいしょう',
+    'gui.classroom.lessonCourses.category': 'カテゴリ',
+    'gui.classroom.lessonCourses.all': 'すべて',
+    'gui.classroom.lessonCourses.elementaryMiddle': 'しょう 3〜4',
+    'gui.classroom.lessonCourses.elementaryUpper': 'しょう 5〜6',
+    'gui.classroom.lessonCourses.juniorHigh': 'ちゅうがく',
+    'gui.classroom.lessonCourses.challenges': '{total} チャレンジ',
+    'gui.classroom.lessonCourses.challengesAdvanced': '{total} チャレンジ（ひっす {required}・はってん {advanced}）',
+    'gui.classroom.lessonCourses.equipment.microbit': 'micro:bit がいる',
+    'gui.classroom.lessonCourses.equipment.studuino': 'Studuino がいる',
+    'gui.classroom.lessonCourses.empty': 'あうコースがありません。「すべて」をえらぶとぜんぶのコースがでます。',
     'gui.classroom.lessonSettings.course': 'コース',
     'gui.classroom.lessonSettings.challengesHint':
-        'レッスンにチェックすると、なかのチャレンジがぜんぶはいります。いらないものははずしてください。せいとにはえらんだチャレンジだけが、レッスンのじゅんにでます。',
+        'コースをえらぶと、ぜんぶのチャレンジが、レッスンのきていのしるし（★ ひっす（A）・☆ はってん（S））つきではいります。いらないものはチェックをはずし、しるしはおすときりかわります。せいとにはえらんだチャレンジだけが、レッスンのじゅんにでます。',
     'gui.classroom.lessonSettings.completion': 'かんりょうのじょうけん',
     'gui.classroom.lessonSettings.completionCount': '{count} つ（ひっすをふくむ）',
     'gui.classroom.lessonSettings.sentencePreview': 'せいとにでるぶん: {sentence}',
@@ -1123,25 +1152,30 @@ export default {
     'gui.classroom.lessonSeat.clearedSummary': 'クリア {cleared} / さんか {joined}',
     'gui.classroom.board.lessonMark': 'レッスン',
     'gui.classroom.board.standardCreated':
-        '✓ {count} こ の かだいを つくりました（たんげんの じゅん）。じゅぎょうびと さんかコードは、それぞれの かだいの がめんで きめます。',
-    'gui.classroom.board.standardMark': '📘 {number} じかんめ',
+        '✓ {count, plural, =1 {1 こ の かだいを つくりました} other {# こ の かだいを つくりました（たんげんの じゅん）}}。{skipped, plural, =0 {} other {つくってある # こは つくっていません。}}じゅぎょうびは きょうに してあります（かだいの ぎょうの ⋮ で なおせます）。さんかコードは、それぞれの かだいの がめんに でます。',
+    'gui.classroom.board.standardMark': '📘 だい {number} じ',
     'gui.classroom.board.standardTopicMark': '📘 ひょうじゅんかだいから',
     'gui.classroom.standard.audienceStudent': 'せいとにも みせる',
     'gui.classroom.standard.audienceTeacher': 'せんせいだけ',
+    'gui.classroom.standard.audienceTeacherNote': 'せいとの がめんには だしませんが、こうかいの しりょうです',
     'gui.classroom.standard.createCount': '{count} こを つくる',
     'gui.classroom.standard.crumb': 'ひょうじゅんかだい',
     'gui.classroom.standard.detailFailed': 'この ひょうじゅんかだいを よみこめませんでした。',
-    'gui.classroom.standard.detailOf': '{series}・{number} じかんめ',
+    'gui.classroom.standard.detailOf': '{series}・だい {number} じ',
+    'gui.classroom.assignmentText.materialLink': '{name}（{type}）',
     'gui.classroom.standard.goal': 'めあて',
     'gui.classroom.standard.hint':
         'ひょうじゅんかだいは、スモウルビーが よういした じゅぎょう 1 じかんぶんずつの かだいです。つくったあと じゆうに なおせます。',
     'gui.classroom.standard.hours': '{hours} じかん',
     'gui.classroom.standard.hoursLabel': 'じかん',
-    'gui.classroom.standard.keptVersion': 'つくった かだいに のこす: {id} の はん {version}（{link}）',
+    'gui.classroom.standard.keptVersion': 'ひょうじゅんかだいの はん {version}',
     'gui.classroom.standard.kindMap': 'スモウルビーの ちず',
     'gui.classroom.standard.kindRubric': 'ひょうかきじゅん',
     'gui.classroom.standard.kindScript': 'じゅぎょうの だいほん',
+    'gui.classroom.standard.kindUnitPage': 'たんげんの ページ',
     'gui.classroom.standard.kindWorksheet': 'ワークシート',
+    'gui.classroom.standard.kindWorksheetTeacher': 'ワークシート（きにゅうれい）',
+    'gui.classroom.standard.lessonChallenges': '{lesson}（チャレンジ {numbers}）',
     'gui.classroom.standard.lessonLine': '「{course}」の レッスン {numbers}',
     'gui.classroom.standard.listLabel': 'たんげんと じかん（チェックで まとめて つくる）',
     'gui.classroom.standard.loadFailed':
@@ -1157,9 +1191,16 @@ export default {
     'gui.classroom.standard.schoolLabel': 'がっこうの しゅるい',
     'gui.classroom.standard.seriesVersion': 'はん {version}',
     'gui.classroom.standard.starterLabel': 'スターター',
+    'gui.classroom.standard.created': '{count, plural, =1 {✓ つくってある} other {✓ つくってある #}}',
+    'gui.classroom.standard.detailCreated':
+        '{count, plural, =1 {✓ この クラスで つくってあります。} other {✓ この クラスで つくってあります（# こ）。}}チェックして［つくる］と、もう 1 つ できます。',
     'gui.classroom.standard.summaryChecked':
-        '{count} こ えらんでいます。2 こ いじょうは たんげんの なまえの トピックに いれます。',
-    'gui.classroom.standard.summaryOne': 'みている 1 つを つくります。',
+        '{count} こ えらんでいます{skipped, plural, =0 {} other {（つくってある # こは はずしました）}}。2 こ いじょうは たんげんの なまえの トピックに いれます。',
+    'gui.classroom.standard.summaryNone': 'つくる じかんに チェックを いれてください。',
+    'gui.classroom.standard.createdConfirmTitle': 'つくってある かだいを もう 1 つ つくりますか？',
+    'gui.classroom.standard.createdConfirmBody':
+        '{count, plural, =1 {えらんだ かだいは} other {えらんだ {count} こ のうち {created} こは}}、この クラスで つくってあります（{titles}）。つくると、おなじ かだいが もう 1 つ できます。',
+    'gui.classroom.standard.createdConfirmCreate': 'つくる',
     'gui.classroom.standard.title': 'ひょうじゅんかだいから つくる',
     'gui.classroom.board.rowLessonCleared': 'かだいクリア {cleared}',
     'gui.classroom.evaluation.lessonHead': 'レッスン（じどう）',
@@ -1337,6 +1378,12 @@ export default {
     'gui.classroom.assignmentEditor.standardShowDiff': 'ちがいを みる',
     'gui.classroom.assignmentEditor.standardHideDiff': 'ちがいを とじる',
     'gui.classroom.assignmentEditor.standardApply': 'あたらしい はんの ないようにする',
+    'gui.classroom.assignmentEditor.standardApplyConfirmTitle':
+        'ページ 1 の ぶんと レッスンを、はん {version} の ないように おきかえますか？',
+    'gui.classroom.assignmentEditor.standardApplyConfirmNote':
+        'ページ 1 の がぞうと ほかの ページは のこります。あたらしい はんに スターターが あれば、スターターも おきかえます。［かだいをほぞん］を おすまでは ほぞんされません。',
+    'gui.classroom.assignmentEditor.standardApplyConfirmOk': 'おきかえる',
+    'gui.classroom.assignmentEditor.standardApplyConfirmCancel': 'キャンセル',
     'gui.classroom.assignmentEditor.standardDiffLoading': 'あたらしい はんを よみこんでいます…',
     'gui.classroom.assignmentEditor.standardDiffFailed':
         'あたらしい はんを よみこめませんでした。しばらくしてから ためしてください。',
@@ -1743,6 +1790,10 @@ export default {
         '「{ SOURCE }」: ポートは { EXAMPLE } のようにシンボルでかいてください。',
     'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall':
         '「{ SOURCE }」はつないでうごかすときのブロックなので、スタディーノモードではつかえません。\nstuduino do ... end でせんげんしたぶひんをつかってください（れい: studuino.dc_motor(:M1).forward）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall':
+        '「{ SOURCE }」: 「{ NAME }」がじぶんをよんでいます（ほかのブロックていぎをとおしてよぶときもおなじです）。\nスタディーノモードでは、ブロックていぎからじぶんをよぶことはできません（きばんのメモリがたりなくなるため）。',
+    'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument':
+        '「{ SOURCE }」: 「{ NAME }」のひきすうにもじがはいっています。\nスタディーノモードでは、ブロックていぎのひきすうにはかずか、しんぎ（true / false）だけをいれてください。',
     'gui.smalruby3.prismError.expectedCloseArgs': '`)` がたりません。\n`)` をついかしてひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseArray': '`]` がたりません。\n`]` をついかしてはいれつをとじてください。',
     'gui.smalruby3.prismError.expectedCloseHash': '`}` がたりません。\n`}` をついかしてハッシュをとじてください。',
@@ -1784,6 +1835,8 @@ export default {
         '`|` がたりません。\n`|` をついかしてブロックのひきすうをとじてください。',
     'gui.smalruby3.prismError.expectedCloseParams':
         '`)` がたりません。\n`)` をついかしてひきすうのていぎをとじてください。',
+    'gui.smalruby3.prismError.missingEndAt':
+        '{ LINE } ぎょうめの `{ KEYWORD }` にあう `end` がありません。\nなかのめいれいのあとに、`{ KEYWORD }` のぎょうとおなじだけひだりをあけて `end` をかきましょう。',
     'gui.smalruby3.prismError.unexpectedLocalVariableOrMethod':
         'コードがおわるべきばしょに、へんすうやメソッドがあります。\n`end` のふそくや、よぶんなめいれいがないかかくにんしてください。',
     'gui.smalruby3.prismError.invalidBreak':
@@ -1982,8 +2035,10 @@ export default {
     'gui.bugReportConsent.pointLogin': 'なおったときにおしらせできるように、GoogleまたはMicrosoftでログインします。',
     'gui.bugReportConsent.pointNoPersonalInfo':
         'せつめいにはこじんじょうほう（なまえ・じゅうしょなど）をかかないでください。',
+    'gui.bugReportConsent.pointPublished':
+        'せつめいのようてん（こじんじょうほうをのぞいたもの）を、かいはつのきろくとしてこうかいすることがあります。',
     'gui.bugReportConsent.guardianNote':
-        'ほごしゃのかたへ：おくられたさくひん・サムネイル・スクリーンショット・せつめい・アカウントのメールアドレスはあんぜんにほかんされ、スモウルビーのかいはつしゃのみがあつかいます。たいおうがおわったあとにさくじょされます。',
+        'ほごしゃのかたへ：おくられたさくひん・サムネイル・スクリーンショット・せつめい・アカウントのメールアドレスはあんぜんにほかんされ、スモウルビーのかいはつしゃのみがあつかいます。ふぐあいのないようは、こじんがわからないかたちで、こうかいのかいはつのきろくにかくことがあります。ほうこくはかいけつしてから30にちで、てんぷはおくってから180にちでさくじょされます。',
     'gui.bugReportConsent.privacyLink': 'プライバシーポリシー',
     'gui.bugReportConsent.cancel': 'いまはやめる',
     'gui.bugReportConsent.accept': 'OK',
@@ -2308,6 +2363,9 @@ export default {
     'gui.lessonPartQuiz.question': '「{name}」は どこ？ クリックしよう',
     'gui.lessonPartQuiz.correct': 'せいかい！',
     'gui.lessonPartQuiz.wrong': 'ちがうよ。ひかっている ところを みて、もう いちど',
+    'gui.lessonPartQuiz.lineTitle': 'なんぎょうめでしょう？ {number} / {count}',
+    'gui.lessonPartQuiz.lineQuestion':
+        '「{name}」は なんぎょうめ？ ルビータブの エディタで、その ぎょうを クリックしよう',
     'gui.lessonPartQuiz.done': '{count} もん ぜんぶ せいかい！',
     'gui.lessonPartQuiz.part.taskBar': 'かだいバー',
     'gui.lessonPartQuiz.part.hint': 'ヒント',
@@ -2413,6 +2471,7 @@ export default {
     'gui.lessonHint.readDiagram.answer':
         'これがこたえのプログラムだよ。じぶんのプログラムとみくらべよう。あなたのプログラムはそのままだよ。',
     'gui.menuBar.lessons': 'レッスン',
+    'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンをえらぶ',
     'gui.lessonsLibrary.search': 'けんさく',
     'gui.lessonsLibrary.noMatch': '「{query}」にあうチャレンジはありません',
@@ -2428,7 +2487,10 @@ export default {
     'gui.lessonsLibrary.closeCourse': 'レッスンを しまう',
     'gui.lessonsLibrary.done': 'できた',
     'gui.lessonsLibrary.next': 'つぎはこれ！',
+    'gui.lessonsLibrary.current': 'いま やっている',
+    'gui.lessonsLibrary.announcements': 'おしらせ',
     'gui.lessonsLibrary.recommended': 'おすすめ',
+    'gui.lessonsLibrary.advanced': 'はってん',
     'gui.lessonsLibrary.required': 'ひっす',
     'gui.classroom.studentStatus.lessonProgress': 'すすみぐあい',
     'gui.classroom.studentStatus.continueLesson': 'レッスンを つづける',
@@ -2979,5 +3041,11 @@ export default {
     'gui.commandList.category.lists': 'はいれつ',
     'gui.commandList.category.functions': 'かんすう',
     'gui.commandList.category.console': 'ひょうじとにゅうりょく',
+    'gui.commandList.category.motion': 'うごき',
+    'gui.commandList.category.looks': 'みため',
+    'gui.commandList.category.sound': 'おと',
+    'gui.commandList.category.events': 'イベント',
+    'gui.commandList.category.sensing': 'しらべる',
+    'gui.commandList.lessonNote': 'このチャレンジでつかうめいれいだけをだしています。',
     'gui.commandList.category.koshien': 'スモウルビーこうしえん',
 };

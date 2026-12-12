@@ -102,6 +102,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-seat-stuck-{seat}` | span[role=img] | タイルの「!」（同じチャレンジに 10 分以上・最後の送信から 35 分未満のときだけ） |
 | `classroom-lesson-progress` | div | 「進み具合」タブの中身 |
 | `classroom-lesson-progress-legend` | div | 記号の凡例（✓・前・▶・!・・・★） |
+| `classroom-lesson-progress-legend-advanced` | span | 凡例の「☆ 発展」（必須のある課題に、必須でないチャレンジがあるときだけ） |
 | `classroom-lesson-progress-sort` | select | 並べ方（`seat` / `progress` / `stuck`） |
 | `classroom-lesson-progress-frame` | div | 表の枠（この枠の中だけスクロールする。見出しと席の列は固定） |
 | `classroom-lesson-progress-head-{challengeId}` | th | チャレンジの見出し（縦書き・`title` に全文） |
@@ -347,11 +348,18 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-lesson-close` | button | 開いたレッスン欄の右上の ✕（`aria-label`「閉じる」。閉じたら開閉ボタンにフォーカスを戻す） |
 | `classroom-lesson-description-question` | div | 「ページの説明をレッスンの説明で上書きしますか？」（レッスン欄を閉じたとき、変えたレッスンの説明文と 1 ページめが違うときだけ） |
 | `classroom-lesson-description-yes` / `-no` | button | 上の［はい］（1 ページめの文を説明文にする）/［いいえ］（そのまま） |
-| `classroom-lesson-course` | select | コース（`""` = レッスンを使わない / コース id） |
+| `classroom-lesson-course` | div | コースの選び方（絞り込みのチップとコースの一覧） |
+| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学」（`aria-pressed`。学年の範囲が重なるコースを出す） |
+| `classroom-lesson-course-category-{all\|basics\|sound-and-shapes\|apps-and-games\|hardware}` | button | カテゴリのチップ（`aria-pressed`） |
+| `classroom-lesson-course-none` | button | 「レッスンを使わない」（`aria-pressed` = レッスンを選んでいない） |
+| `classroom-lesson-course-list` | div | コースの一覧の枠（この枠の中だけスクロールする。選んだコースはいつも先頭） |
+| `classroom-lesson-course-{courseId}` | button | コースの行（`value` = コース id・`aria-pressed` = 選んでいる。教科・学年・チャレンジの数・機材を出す） |
+| `classroom-lesson-course-unknown` | div | このスモウルビーに無いコースを選んでいるときの先頭の行（「見つからないコース」） |
+| `classroom-lesson-course-empty` | p | 絞り込みに合うコースが無いときの文 |
 | `classroom-lesson-challenges` | div | レッスンとチャレンジの一覧の枠（この枠の中だけスクロールする） |
 | `classroom-lesson-lesson-{lessonId}` | input (checkbox) | レッスン（チェックで中のチャレンジが全部入る。一部だけなら indeterminate） |
 | `classroom-lesson-challenge-{challengeId}` | input (checkbox) | チャレンジ |
-| `classroom-lesson-required-{challengeId}` | button | ★「必須にする」（`aria-pressed`。名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
+| `classroom-lesson-required-{challengeId}` | button | 必須と発展の印。「★ 必須（A）」（`aria-pressed="true"`）/「☆ 発展（S）」。押すと切りかわる（名前は「1-2 …を必須にする」。選んだチャレンジだけ押せる） |
 | `classroom-lesson-completion-all` / `-count` | input (radio) | 完了の条件「全部」/「n つ（必須をふくむ）」 |
 | `classroom-lesson-completion-count-value` | input (number) | 「n つ」の n（必須の数（最低 1）〜選んだ数。名前は「完了の条件の数」。打っている途中は直さず、欄を出る・Enter のときに範囲へ収める） |
 | `classroom-lesson-sentence` | span | 生徒に出る文（「6 つのうち 4 つ（★ 2 つをふくむ）」） |
@@ -382,6 +390,7 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-assignment-view-page` | div | 現在の課題ページ |
 | `classroom-assignment-view-text` | div | ページ本文（先生の文を見出し・マーカー・箇条書き・ラベルで出したもの） |
 | `classroom-assignment-text-heading` | p | ページ本文の 1 行目の見出し（先生の画面のプレビュー・みんなの課題の詳細でも同じ） |
+| `classroom-assignment-text-link` | a | 標準課題の資料の行のリンク（「ワークシート（PDF）」。新しいタブで開く。生徒の課題パネルと先生のプレビューだけ） |
 | `classroom-assignment-view-image` | img | ページ画像 |
 | `classroom-assignment-prev-page` / `classroom-assignment-next-page` | button | ページ送り |
 | `classroom-assignment-page-indicator` | span | ページ位置（`1 / 3`） |
@@ -494,6 +503,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-stream-item-{type}-{classroomId}` | button | ストリームの 1 行。`{type}` は `created`（作成）/ `archived`（アーカイブ）/ `expiring`（残り 7 日以内の自動削除の予定。ほかの行と同じ灰色・赤い警告は `classroom-board-retention-card`）。押すと［授業］でその課題へ |
 | `classroom-board-stream-date-{type}-{classroomId}` | span | ストリームの行の右端の日付とラベル（「作成日」／「アーカイブした日」）。`expiring` の行には無い（日付は文中） |
 | `classroom-board-stream-empty` | p | ストリームが空のときの案内 |
+| `classroom-board-stream-empty-standard` | div | ストリームが空のときの標準課題への案内（文とボタン） |
+| `classroom-board-stream-empty-standard-open` | button | ［📘 標準課題から作る］（［授業］に移って標準課題の画面を開く） |
 | `classroom-board-create-menu` | button | ［＋ 作成 ▾］（主ボタン）。開いた一覧は `classroom-board-create-menu-list`（`role="menu"`） |
 | `classroom-board-create` | button (menuitem) | 作成メニューの「課題」（課題の作成画面へ） |
 | `classroom-board-create-lesson` | button (menuitem) | 作成メニューの「レッスン」（「課題」のすぐ下。同じ作成画面へ。作ると説明タブでレッスン欄が開き、最初のコースの最初のレッスンが選ばれる） |
@@ -501,20 +512,26 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-standard-view` | form | 「標準課題から作成」のサブ画面 |
 | `classroom-standard-school` | select | 学校の種類の絞り込み |
 | `classroom-standard-list` | div | 単元と時間の一覧（この枠だけスクロール） |
-| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行） |
+| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行）。`seriesId` は単元の名前（`chat` など） |
 | `classroom-standard-series-check-{seriesId}` | checkbox | 単元をまとめて選ぶ（一部だけ選ぶと indeterminate） |
-| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す |
+| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す。`assignmentId` は時間の id（`chat-message` など） |
 | `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |
+| `classroom-standard-created-{assignmentId}` | span | 時間の行の「✓ 作成済み」の札（このクラスで作った時間だけ。2 つ以上なら数も出す。#3432） |
 | `classroom-standard-detail` | section | 右の中身 |
+| `classroom-standard-detail-created` | p | 右の中身の「✓ このクラスで作成済みです。チェックして［作成］すると、もう 1 つできます。」（作成済みの時間を見ているときだけ。#3432） |
 | `classroom-standard-detail-goal` / `-lesson` / `-files` / `-version` | dd / ul / p | 中身のめあて・レッスン・資料（「先生だけ」「生徒にも見せる」の札）・残す版 |
-| `classroom-standard-summary` | span | 下の行の説明（何件を作るか） |
-| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］ |
+| `classroom-standard-teacher-note` | span | 資料の「先生だけ」の札の横の「生徒の画面には出しませんが、公開の資料です」（#3442。「標準課題から作成」と課題の［説明］の資料の一覧） |
+| `classroom-standard-summary` | span | 下の行の説明（何件を作るか。チェックが無ければチェックを促す文） |
+| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］（チェックが無ければ押せない・#3467） |
+| `classroom-standard-created-confirm` | div (dialog) | チェックした中に作成済みの時間があるときの確認のダイアログ「作成済みの課題をもう 1 つ作成しますか？」（#3467） |
+| `classroom-standard-created-confirm-cancel` / `classroom-standard-created-confirm-create` | button | 確認のダイアログの［キャンセル］（作らずに戻る）／［作成する］ |
 | `classroom-standard-error` | p | 標準課題を読み込めなかった |
 | `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
-| `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 N 時間め」（標準課題から作った課題だけ） |
+| `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
 | `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
 | `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
 | `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |
+| `classroom-standard-apply-confirm` / `classroom-standard-apply-ok` / `classroom-standard-apply-cancel` | div / button / button | ［新しい版の内容にする］の確認のダイアログと、その［置きかえる］／［キャンセル］（#3427） |
 | `classroom-standard-diff` / `classroom-standard-diff-{key}` | dl / dd | 違いの一覧と、その 1 つ（`key` は `title` / `goal` / `lessons` / `project` / `starter` / `files`） |
 | `classroom-standard-diff-none` | p | 課題に入る部分に違いが無い |
 | `classroom-standard-applied` | p | ［新しい版の内容にする］のあと、保存するまでの一言 |
@@ -525,6 +542,8 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
 | `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
 | `classroom-board-empty` | p | ボードの空メッセージ |
+| `classroom-board-empty-standard` | div | ［授業］が空のときの標準課題への案内（文とボタン） |
+| `classroom-board-empty-standard-open` | button | ［📘 標準課題から作る］（標準課題の画面を開く） |
 | `classroom-board-section-{topic}` | div | トピックセクション（未設定は `-none`） |
 | `classroom-board-section-title-{topic}` | h3 | セクションの見出し（未設定は `-none` =「トピックなし」） |
 | `classroom-topic-menu-{topic}` | button | トピック見出しの ⋮ |
@@ -600,13 +619,16 @@ Playwright MCP および Selenium integration tests で使用する `data-testid
 | `shared-detail-url` | button | 補足資料（テキストボタン＋外部リンクのアイコン。押すと確認のダイアログを出す） |
 | `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。［キャンセル］でダイアログだけ閉じる） |
 | `shared-detail-url-open` / `shared-detail-url-cancel` | a/button | そのダイアログの［開く］（外部リンクのアイコン付き・rel=noopener・新しいタブ・開いたときにフォーカス。押すとダイアログも閉じる）/［キャンセル］ |
-| `classroom-external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
+| `external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
 | `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
 | `shared-detail-report` | button (menuitem) | ⋮ の「通報」（他人の投稿のみ） |
 | `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | dialog/textarea/button/button | 通報の確認のダイアログ（`ClassroomConfirmDialog`。ラベル「通報の理由」と補助の文字「（必須・200字まで）」）と［キャンセル］［通報を送る］ |
 | `shared-report-reason-hint` | span | 通報の理由のラベルの横の補助の文字（理由の欄の `aria-describedby`） |
 | `shared-report-sent` | p | 通報完了メッセージ |
-| `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる / 再公開（自分の投稿） |
+| `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる（確認のダイアログを出す）/ 再公開（確認なし）（自分の投稿） |
+| `shared-unlist-dialog` / `shared-unlist-cancel` / `shared-unlist-confirm` | div (`role="dialog"`)/button/button | 取り下げの確認のダイアログ「『{課題名}』を取り下げますか？」（`ClassroomConfirmDialog`。決める方は青の主ボタン）と［キャンセル］［取り下げる］。Esc と［キャンセル］では何もしない |
+| `shared-status-done` | div | 取り下げ・再公開の完了の知らせ「『{課題名}』を取り下げました / 再公開しました」。画面の左下のトースト（`#classroom-toast-region` の中） |
+| `shared-status-done-close` | button | 取り下げ・再公開の完了のトーストの ✕ |
 | `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
 | `shared-detail-recommended-note` | div | 自分の限定公開が推薦を受けたときの青の提案の帯（#1110・#3020。`data-kind="suggestion"`） |
 | `shared-detail-recommended-note-action` / `shared-detail-recommended-note-later` | button | 提案の帯の［みんなの課題に公開する］（⋮ の「みんなの課題に公開する」と同じ動き）/［あとで］（その投稿では帯を出さない） |

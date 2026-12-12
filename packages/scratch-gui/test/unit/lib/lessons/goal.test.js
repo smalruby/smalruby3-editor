@@ -11,6 +11,7 @@ import {
     recordAnswer,
     recordBoardEntry,
     recordExecution,
+    recordRubyEdit,
     recordSay,
     startRun,
     validateGoal,
@@ -492,6 +493,111 @@ describe('result conditions on the snapshot', () => {
         expect(satisfied(goal, facts, list(['a', 'b', 'c']))).toBe(true);
     });
 
+    describe('list wrongAnswers (#2849)', () => {
+        const goal = [
+            {
+                type: 'list',
+                name: 'にがて',
+                length: { gte: 1 },
+                wrongAnswers: { questions: ['県名', 'prefectures'], answers: ['地方', 'regions'] },
+            },
+        ];
+        const lists = (weak) =>
+            snapshot({
+                variables: [
+                    { name: '県名', type: 'list', value: ['鳥取', '宮城', '香川'], isStage: false },
+                    { name: '地方', type: 'list', value: ['中国', '東北', '四国'], isStage: false },
+                    { name: 'にがて', type: 'list', value: weak, isStage: false },
+                ],
+            });
+        const ask = (facts, question, answer) => {
+            const run = startRun(facts, { trigger: flag, targetId: 'cat' });
+            recordExecution(facts, run, 'sensing_askandwait', { QUESTION: question });
+            recordAnswer(facts, answer);
+        };
+        const quiz = (answers) => {
+            const facts = createFacts();
+            ['鳥取', '宮城', '香川'].forEach((name, i) => ask(facts, `${name}県は何地方？`, answers[i]));
+            return facts;
+        };
+
+        test('passes when the list holds only the prefectures answered wrong', () => {
+            const facts = quiz(['中国', '中国', '四国']);
+            expect(satisfied(goal, facts, lists(['宮城']))).toBe(true);
+        });
+
+        test('fails when the list also holds a prefecture answered right', () => {
+            const facts = quiz(['中国', '中国', '四国']);
+            expect(satisfied(goal, facts, lists(['鳥取', '宮城', '香川']))).toBe(false);
+            expect(satisfied(goal, facts, lists(['鳥取']))).toBe(false);
+        });
+
+        test('looks at the latest answer to each question', () => {
+            const facts = quiz(['四国', '中国', '中国']);
+            // answered all of them right next time: nothing is weak any more
+            ['鳥取', '宮城', '香川'].forEach((name, i) =>
+                ask(facts, `${name}県は何地方？`, ['中国', '東北', '四国'][i]),
+            );
+            expect(satisfied(goal, facts, lists(['鳥取', '宮城', '香川']))).toBe(false);
+        });
+
+        test('compares answers like Scratch (case does not matter)', () => {
+            const facts = createFacts();
+            const en = snapshot({
+                variables: [
+                    { name: 'prefectures', type: 'list', value: ['Tottori', 'Miyagi'], isStage: false },
+                    { name: 'regions', type: 'list', value: ['Chugoku', 'Tohoku'], isStage: false },
+                    { name: 'にがて', type: 'list', value: ['Miyagi'], isStage: false },
+                ],
+            });
+            ask(facts, 'Which region is Tottori in?', 'chugoku');
+            ask(facts, 'Which region is Miyagi in?', 'Chugoku');
+            expect(satisfied(goal, facts, en)).toBe(true);
+            const enAll = snapshot({
+                ...en,
+                variables: en.variables.map((v) =>
+                    v.name === 'にがて' ? { ...v, value: ['Tottori', 'Miyagi'] } : v,
+                ),
+            });
+            expect(satisfied(goal, facts, enAll)).toBe(false);
+        });
+
+        test('fails for an item that is not a question or was never asked', () => {
+            const facts = createFacts();
+            ask(facts, '鳥取県は何地方？', '四国');
+            expect(satisfied(goal, facts, lists(['鳥取']))).toBe(true);
+            expect(satisfied(goal, facts, lists(['鳥取', '宮城']))).toBe(false);
+            expect(satisfied(goal, facts, lists(['北海道']))).toBe(false);
+        });
+
+        test('does not take a question about a longer name for a name inside it', () => {
+            const facts = createFacts();
+            const kyoto = (weak) =>
+                snapshot({
+                    variables: [
+                        { name: '県名', type: 'list', value: ['京都', '東京都'], isStage: false },
+                        { name: '地方', type: 'list', value: ['近畿', '関東'], isStage: false },
+                        { name: 'にがて', type: 'list', value: weak, isStage: false },
+                    ],
+                });
+            ask(facts, '京都府は何地方？', '関東');
+            // the question about 東京都 contains 京都 too, and its answer 近畿 is right for 京都
+            ask(facts, '東京都は何地方？', '近畿');
+            expect(satisfied(goal, facts, kyoto(['京都']))).toBe(true);
+            expect(satisfied(goal, facts, kyoto(['京都', '東京都']))).toBe(true);
+            ask(facts, '東京都は何地方？', '関東');
+            expect(satisfied(goal, facts, kyoto(['東京都']))).toBe(false);
+            expect(satisfied(goal, facts, kyoto(['京都']))).toBe(true);
+        });
+
+        test('validateGoal checks the shape of wrongAnswers', () => {
+            expect(validateGoal(goal)).toEqual([]);
+            expect(validateGoal([{ type: 'list', name: 'a', wrongAnswers: { questions: 'q' } }])).toEqual([
+                'goal[0]: list.wrongAnswers needs questions and answers (list names)',
+            ]);
+        });
+    });
+
     test('sprites counts original sprites', () => {
         const goal = [{ type: 'sprites', min: 2 }];
         expect(satisfied(goal, createFacts(), snapshot({ spriteCount: 1 }))).toBe(false);
@@ -704,7 +810,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead',
+            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
@@ -1115,7 +1221,7 @@ describe('lesson 0 conditions: clicks, moved, currentCostume, tab, partQuiz (#21
                 { type: 'moved', min: 0 },
                 { type: 'currentCostume' },
                 { type: 'currentCostume', number: 0, changed: true },
-                { type: 'tab', tab: 'ruby' },
+                { type: 'tab', tab: 'japanese' },
                 { type: 'partQuiz' },
             ]),
         ).toEqual([
@@ -1124,7 +1230,7 @@ describe('lesson 0 conditions: clicks, moved, currentCostume, tab, partQuiz (#21
             'goal[2]: moved.min must be a positive number',
             'goal[3]: currentCostume needs number or changed',
             'goal[4]: currentCostume.number must be a positive integer',
-            'goal[5]: tab.tab must be one of code, costumes, sounds',
+            'goal[5]: tab.tab must be one of code, costumes, sounds, ruby',
             'goal[6]: partQuiz.count must be a positive integer',
         ]);
         expect(
@@ -1132,6 +1238,8 @@ describe('lesson 0 conditions: clicks, moved, currentCostume, tab, partQuiz (#21
                 { type: 'moved' },
                 { type: 'currentCostume', target: 'stage', changed: true },
                 { type: 'tab', tab: 'code' },
+                // ルビータブ（0-7 で、ブロックのプログラムの Ruby の書き方を見る・#2805）
+                { type: 'tab', tab: 'ruby' },
                 { type: 'partQuiz', count: 5 },
             ]),
         ).toEqual([]);
@@ -1245,5 +1353,263 @@ describe('boardCommand and sensorRead: the Studuino commands and sensor reads (#
         expect(validateGoal([{ type: 'boardCommand', kind: 'buzzer' }])).toHaveLength(1);
         expect(validateGoal([{ type: 'boardCommand', kind: 'led', whenSensor: 'light' }])).toHaveLength(1);
         expect(validateGoal([{ type: 'sensorRead', value: { between: 1 } }])).toHaveLength(1);
+    });
+});
+
+// ルビーのコース（#3042）: ルビータブで書きかえた Ruby をブロックに変えてから動かした
+describe('tab ruby and rubyEdited: edited in the Ruby tab and run (#3042)', () => {
+    test('tab accepts the Ruby tab', () => {
+        expect(validateGoal([{ type: 'tab', tab: 'ruby' }])).toEqual([]);
+        expect(
+            evaluateGoal([{ type: 'tab', tab: 'ruby' }], createFacts(), snapshot({ ui: { activeTab: 'ruby' } }))
+                .satisfied,
+        ).toBe(true);
+    });
+
+    test('rubyEdited needs a script run after the edited Ruby became blocks', () => {
+        const goal = [{ type: 'rubyEdited' }];
+        const facts = createFacts();
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(false);
+        // 書きかえる前に動かしたものは数えない
+        run(facts, flag, [['looks_say', { MESSAGE: 'こんにちは' }]]);
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(false);
+        // 書きかえてブロックに変えただけでは、まだ動いていない
+        recordRubyEdit(facts);
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(false);
+        run(facts, flag, [['looks_say', { MESSAGE: 'こんにちは' }]]);
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(true);
+    });
+
+    test('rubyEdited reuses the block course conditions as they are', () => {
+        const goal = [
+            { type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['looks_say'] },
+            { type: 'said', text: 'こんにちは' },
+            { type: 'rubyEdited' },
+        ];
+        expect(validateGoal(goal)).toEqual([]);
+        const facts = createFacts();
+        recordRubyEdit(facts);
+        run(facts, flag, [['looks_say', { MESSAGE: 'こんにちは' }]]);
+        recordSay(facts, { text: 'こんにちは' });
+        expect(evaluateGoal(goal, facts, snapshot()).satisfied).toBe(true);
+    });
+
+    test('the run after the edit is remembered even when old runs are dropped', () => {
+        const facts = createFacts();
+        recordRubyEdit(facts);
+        run(facts, flag, [['looks_say', { MESSAGE: 'a' }]]);
+        for (let i = 0; i < 300; i++) facts.runs.shift();
+        expect(evaluateGoal([{ type: 'rubyEdited' }], facts, snapshot()).satisfied).toBe(true);
+    });
+});
+
+describe('anyOf and a trigger with hat fields or a list of triggers (#2852)', () => {
+    const tilted = (direction) => ({ hat: 'microbitMore_whenTilted', fields: { DIRECTION: direction } });
+    const gesture = (name) => ({ hat: 'microbitMore_whenGesture', fields: { GESTURE: name } });
+    const left = [
+        { hat: 'microbitMore_whenTilted', fields: { DIRECTION: 'LEFT' } },
+        { hat: 'microbitMore_whenGesture', fields: { GESTURE: 'TILT_LEFT' } },
+    ];
+    const movesLeft = {
+        type: 'uses',
+        trigger: left,
+        blocks: [{ opcode: 'motion_changexby', args: { DX: { lt: 0 } } }],
+    };
+
+    test('trigger.fields: the hat field must match', () => {
+        const facts = createFacts();
+        run(facts, tilted('RIGHT'), [['motion_changexby', { DX: -10 }]]);
+        const goal = [{ type: 'uses', trigger: left[0], blocks: ['motion_changexby'] }];
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied(goal, facts)).toBe(true);
+    });
+
+    test('trigger.fields: a run without the field does not match', () => {
+        const facts = createFacts();
+        run(facts, { hat: 'microbitMore_whenTilted' }, [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([{ type: 'uses', trigger: left[0], blocks: ['motion_changexby'] }], facts)).toBe(false);
+    });
+
+    test('a list of triggers: any of them may start the script', () => {
+        const byGesture = createFacts();
+        run(byGesture, gesture('TILT_LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([movesLeft], byGesture)).toBe(true);
+        const byTilt = createFacts();
+        run(byTilt, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([movesLeft], byTilt)).toBe(true);
+        const other = createFacts();
+        run(other, gesture('SHAKE'), [['motion_changexby', { DX: -10 }]]);
+        run(other, flag, [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied([movesLeft], other)).toBe(false);
+    });
+
+    test('anyOf: satisfied when every condition of one option is satisfied', () => {
+        const goal = [
+            {
+                type: 'anyOf',
+                options: [
+                    [{ type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: ['control_forever'] }],
+                    [movesLeft, { type: 'sprites', min: 2 }],
+                ],
+            },
+        ];
+        const facts = createFacts();
+        run(facts, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        // 2 つめの案は、スプライトが 2 つ要る
+        expect(satisfied(goal, facts)).toBe(false);
+        expect(satisfied(goal, facts, snapshot({ spriteCount: 2 }))).toBe(true);
+        const byFlag = createFacts();
+        run(byFlag, flag, [['control_forever', {}]]);
+        expect(satisfied(goal, byFlag)).toBe(true);
+        expect(satisfied(goal, createFacts())).toBe(false);
+    });
+
+    test('anyOf is combined with the other conditions of the goal (all of them)', () => {
+        const goal = [
+            { type: 'anyOf', options: [[movesLeft]] },
+            { type: 'sprites', min: 2 },
+        ];
+        const facts = createFacts();
+        run(facts, tilted('LEFT'), [['motion_changexby', { DX: -10 }]]);
+        expect(satisfied(goal, facts)).toBe(false);
+        expect(satisfied(goal, facts, snapshot({ spriteCount: 2 }))).toBe(true);
+    });
+
+    test('validateGoal checks anyOf, trigger lists and trigger.fields', () => {
+        expect(validateGoal([{ type: 'anyOf', options: [[movesLeft], [{ type: 'sprites', min: 2 }]] }])).toEqual([]);
+        expect(validateGoal([{ type: 'anyOf', options: [] }])).toEqual([
+            'goal[0]: anyOf.options must be a non-empty array of goals',
+        ]);
+        expect(validateGoal([{ type: 'anyOf', options: [[]] }])).toEqual([
+            'goal[0].options[0]: goal must be a non-empty array of conditions',
+        ]);
+        expect(validateGoal([{ type: 'anyOf', options: [[{ type: 'sprites', min: 0 }]] }])).toEqual([
+            'goal[0].options[0][0]: sprites.min must be a positive integer',
+        ]);
+        expect(validateGoal([{ type: 'anyOf', options: [[movesLeft]], not: true }])).toEqual([
+            'goal[0]: not is only for uses',
+        ]);
+        const uses = (trigger) => [{ type: 'uses', trigger, blocks: ['motion_changexby'] }];
+        expect(validateGoal(uses([]))).toEqual([
+            'goal[0]: trigger must be an object or a non-empty array of objects',
+        ]);
+        expect(validateGoal(uses([null, { hat: 'h' }]))).toEqual(['goal[0].trigger[0]: trigger must be an object']);
+        expect(validateGoal(uses([{ target: 'x' }]))).toEqual([
+            "goal[0].trigger[0]: trigger.target must be 'stage' or 'sprite'",
+        ]);
+        expect(validateGoal(uses({ hat: 'h', fields: 'LEFT' }))).toEqual([
+            'goal[0]: trigger.fields must be an object of matchers',
+        ]);
+        expect(validateGoal(uses({ hat: 'h', fields: { DIRECTION: { between: 1 } } }))).toEqual([
+            'goal[0]: trigger.fields.DIRECTION: invalid matcher',
+        ]);
+        expect(
+            validateGoal([{ type: 'said', text: 'a', trigger: [{ hat: 'h', fields: { DIRECTION: 'LEFT' } }] }]),
+        ).toEqual([]);
+    });
+});
+
+describe('koshien（練習ゲームの状態）', () => {
+    const koshien = (overrides = {}) =>
+        snapshot({
+            koshien: {
+                status: 'playing',
+                score: 0,
+                goalTurn: null,
+                items: {},
+                turn: 1,
+                over: false,
+                ...overrides,
+            },
+        });
+
+    test('goal: true は、自分のプレイヤーがゴールしたら満たす', () => {
+        const goal = [{ type: 'koshien', goal: true }];
+        expect(satisfied(goal, createFacts(), snapshot())).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien())).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'timeup' }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 12 }))).toBe(true);
+    });
+
+    test('goalTurn は、ゴールしたターンを見る（ゴールしていなければ合わない）', () => {
+        const goal = [{ type: 'koshien', goalTurn: { lte: 20 } }];
+        expect(satisfied(goal, createFacts(), koshien({ turn: 5 }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 21 }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 20 }))).toBe(true);
+    });
+
+    test('score は、いまのスコアを見る', () => {
+        const goal = [{ type: 'koshien', score: { gte: 30 } }];
+        expect(satisfied(goal, createFacts(), koshien({ score: 29 }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ score: 30 }))).toBe(true);
+    });
+
+    test('items は、記号ごとに取った数を見る（取っていない記号は 0）', () => {
+        const goal = [{ type: 'koshien', items: { a: { gte: 1 }, e: 1 } }];
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 2 } }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 2, e: 1 } }))).toBe(true);
+        expect(satisfied([{ type: 'koshien', items: { D: 0 } }], createFacts(), koshien())).toBe(true);
+    });
+
+    test('itemCount は、加点アイテム（a〜e）の数の合計を見る', () => {
+        const goal = [{ type: 'koshien', itemCount: { gte: 3 } }];
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 1, b: 1, A: 5 } }))).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ items: { a: 1, b: 1, c: 1 } }))).toBe(true);
+    });
+
+    test('noPenaltyItems は、減点アイテム（A〜D）を 1 つも取っていない', () => {
+        const goal = [{ type: 'koshien', goal: true, noPenaltyItems: true }];
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 9, items: { a: 1 } }))).toBe(
+            true,
+        );
+        expect(satisfied(goal, createFacts(), koshien({ status: 'completed', goalTurn: 9, items: { B: 1 } }))).toBe(
+            false,
+        );
+    });
+
+    test('finished は、自分のプレイヤーのゲームが終わった（ゴールか 50 ターン）', () => {
+        const goal = [{ type: 'koshien', finished: true, score: { gte: 0 } }];
+        expect(satisfied(goal, createFacts(), koshien())).toBe(false);
+        expect(satisfied(goal, createFacts(), koshien({ status: 'timeup', score: 10 }))).toBe(true);
+    });
+
+    test('validateGoal は koshien の形を確かめる', () => {
+        expect(
+            validateGoal([
+                {
+                    type: 'koshien',
+                    goal: true,
+                    goalTurn: { lte: 30 },
+                    score: { gte: 50 },
+                    items: { a: 1, D: 0 },
+                    itemCount: { gte: 2 },
+                    noPenaltyItems: true,
+                    finished: true,
+                },
+            ]),
+        ).toEqual([]);
+        expect(validateGoal([{ type: 'koshien' }])).toEqual([
+            'goal[0]: koshien needs goal: true, goalTurn, score, items, itemCount or finished',
+        ]);
+        expect(validateGoal([{ type: 'koshien', noPenaltyItems: true }])).toEqual([
+            'goal[0]: koshien needs goal: true, goalTurn, score, items, itemCount or finished',
+        ]);
+        expect(validateGoal([{ type: 'koshien', goal: false, noPenaltyItems: true }])).toEqual([
+            'goal[0]: koshien needs goal: true, goalTurn, score, items, itemCount or finished',
+        ]);
+        expect(validateGoal([{ type: 'koshien', goal: false, finished: true }])).toEqual([]);
+        expect(validateGoal([{ type: 'koshien', goal: 'yes' }])).toEqual([
+            'goal[0]: koshien.goal must be true or false',
+        ]);
+        expect(validateGoal([{ type: 'koshien', score: { between: 1 } }])).toEqual([
+            'goal[0]: koshien.score must be a matcher',
+        ]);
+        expect(validateGoal([{ type: 'koshien', items: { z: 1 } }])).toEqual([
+            'goal[0]: koshien.items.z: item must be one of a, b, c, d, e, A, B, C, D',
+        ]);
+        expect(validateGoal([{ type: 'koshien', items: [] }])).toEqual([
+            'goal[0]: koshien.items must be an object of item marks to matchers',
+        ]);
     });
 });

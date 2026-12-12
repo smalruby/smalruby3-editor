@@ -3,8 +3,9 @@
  *
  * 標準課題はエディタと同じオリジンの `assignments/` に置かれている（ブランチのプレビューでも
  * `preview.smalruby.app/<slug>/assignments/` で読める）。ここでは
- * `index.json` / `series.json` / `assignment.json` を読み、選んだものを単元の順に並べ、
- * 課題の内容（課題の名前・ページ・レッスンの設定・`standardSource`）に変える。
+ * 目録の `index.json` と、時間ごとの `assignment.json`（版を固定した `<単元>/v<版>/<時間>/`）を読み、
+ * 選んだものを単元の順に並べ、課題の内容（課題の名前・ページ・レッスンの設定・`standardSource`）に変える。
+ * `standardSource` は `{id: "<単元>-<時間>", version: "<単元の版>"}`。URL は目録の id から引く。
  * 形は `docs/standard-assignments/README.md`、課題の API は `docs/classroom/architecture.md`。
  *
  * 先生用の資料（`audience: "teacher"`）は課題の内容に入れない。課題の内容は生徒にも返るため。
@@ -39,58 +40,98 @@ const fetchJson = async (url, fetchFn) => {
 export const fetchStandardIndex = (baseUrl, fetchFn = fetch) => fetchJson(`${baseUrl}index.json`, fetchFn);
 
 /**
+ * 時間の `assignment.json` の置き場（版を固定した URL）。`/assignments/<単元>/v<版>/<時間>/`。
+ * @param {string} baseUrl - standardAssignmentsBaseUrl
+ * @param {{unit: string, name: string, version: string}} ref - 単元の名前・時間の名前・単元の版
+ * @returns {string} 時間の置き場（`/` で終わる）
+ */
+export const standardTimeBaseUrl = (baseUrl, { unit, name, version }) => `${baseUrl}${unit}/v${version}/${name}/`;
+
+/**
  * 版を固定した assignment.json（作った課題に残す版と同じもの）。
  * @param {string} baseUrl - standardAssignmentsBaseUrl
- * @param {string} id - 課題の ID
- * @param {string} version - 版
+ * @param {{unit: string, name: string, version: string}} ref - 単元の名前・時間の名前・単元の版
  * @param {Function} [fetchFn] - fetch
  * @returns {Promise<object>} assignment.json
  */
-export const fetchStandardAssignment = (baseUrl, id, version, fetchFn = fetch) =>
-    fetchJson(`${baseUrl}${id}/${version}/assignment.json`, fetchFn);
-
-/**
- * @param {string} baseUrl - standardAssignmentsBaseUrl
- * @param {string} id - シリーズ（単元）の ID
- * @param {string} version - 版
- * @param {Function} [fetchFn] - fetch
- * @returns {Promise<object>} series.json
- */
-export const fetchStandardSeries = (baseUrl, id, version, fetchFn = fetch) =>
-    fetchJson(`${baseUrl}${id}/${version}/series.json`, fetchFn);
+export const fetchStandardAssignment = (baseUrl, ref, fetchFn = fetch) =>
+    fetchJson(`${standardTimeBaseUrl(baseUrl, ref)}assignment.json`, fetchFn);
 
 /**
  * @param {?object} index - index.json
  * @param {string} schoolType - 'all' / 'es' / 'jhs'
- * @returns {Array<object>} 学校の種類で絞ったシリーズ
+ * @returns {Array<object>} 学校の種類で絞った単元（`units`）
  */
-export const filterSeriesBySchool = (index, schoolType) => {
-    const series = index && Array.isArray(index.series) ? index.series : [];
-    return schoolType && schoolType !== 'all' ? series.filter((s) => s.schoolType === schoolType) : series;
+export const filterUnitsBySchool = (index, schoolType) => {
+    const units = index && Array.isArray(index.units) ? index.units : [];
+    return schoolType && schoolType !== 'all' ? units.filter((u) => u.schoolType === schoolType) : units;
 };
 
 /**
- * 選んだ課題を、作る順（シリーズは index.json の順、シリーズの中は series.json の `assignments` の順。
- * series.json が無ければ index.json の順）に並べる。
- * @param {?object} index - index.json
- * @param {Array<string>} ids - 選んだ課題の ID
- * @param {object} [seriesById] - シリーズの ID → series.json
- * @returns {Array<{series: object, item: object}>} 並べたもの（index.json に無い ID は捨てる）
+ * @param {?object} unit - index.json の単元
+ * @returns {Array<object>} 単元の時間（単元の順）
  */
-export const orderStandardSelection = (index, ids, seriesById = {}) => {
+export const standardTimesOf = (unit) => (unit && Array.isArray(unit.times) ? unit.times : []);
+
+/** `moved` をたどる回数の上限（輪になっていても止まるように）。 */
+const MAX_MOVED_HOPS = 8;
+
+/**
+ * 時間の id（`<単元>-<時間>`）から、目録の単元と時間を引く。見つからなければ目録の `moved`
+ * （`kind: "time"` は id、`kind: "unit"` は単元の名前の付けかえ）をたどる。
+ * @param {?object} index - index.json
+ * @param {?string} id - 時間の id
+ * @returns {?{unit: object, time: object}} 見つかったもの。無ければ null
+ */
+export const findStandardTime = (index, id) => {
+    const units = filterUnitsBySchool(index, 'all');
+    const moved = index && Array.isArray(index.moved) ? index.moved : [];
+    const lookup = (timeId) => {
+        for (const unit of units) {
+            const time = standardTimesOf(unit).find((t) => t.id === timeId);
+            if (time) return { unit, time };
+        }
+        return null;
+    };
+    let current = id;
+    for (let hop = 0; current && hop <= MAX_MOVED_HOPS; hop++) {
+        const found = lookup(current);
+        if (found) return found;
+        const from = current;
+        const timeMove = moved.find((m) => m.kind === 'time' && m.from === from);
+        const unitMove = moved.find((m) => m.kind === 'unit' && from.startsWith(`${m.from}-`));
+        if (timeMove) current = timeMove.to;
+        else if (unitMove) current = `${unitMove.to}${from.slice(unitMove.from.length)}`;
+        else current = null;
+    }
+    return null;
+};
+
+/**
+ * 「学校の種類」の絞り込みをどれで始めるか（#3431）。前に選んだ種類の課題が目録（index.json）に
+ * あればそれ、無い（覚えていない・目録から消えた・時間の無い単元しか無い）なら「すべて」。
+ * @param {?object} index - index.json
+ * @param {?string} saved - 前に選んだ学校の種類
+ * @returns {string} 'all' か、目録に課題がある学校の種類
+ */
+export const initialStandardSchool = (index, saved) => {
+    if (!saved || saved === 'all') return 'all';
+    return filterUnitsBySchool(index, saved).some((u) => standardTimesOf(u).length > 0) ? saved : 'all';
+};
+
+/**
+ * 選んだ時間を、作る順（単元は index.json の順、単元の中は時間の順）に並べる。
+ * @param {?object} index - index.json
+ * @param {Array<string>} ids - 選んだ時間の id
+ * @returns {Array<{unit: object, time: object}>} 並べたもの（index.json に無い id は捨てる）
+ */
+export const orderStandardSelection = (index, ids) => {
     const selected = new Set(ids);
     const result = [];
-    for (const series of filterSeriesBySchool(index, 'all')) {
-        const items = (series.assignments || []).filter((item) => selected.has(item.id));
-        const order = seriesById[series.id] && seriesById[series.id].assignments;
-        if (Array.isArray(order)) {
-            const rank = (item) => {
-                const i = order.indexOf(item.id);
-                return i < 0 ? order.length : i;
-            };
-            items.sort((a, b) => rank(a) - rank(b));
-        }
-        items.forEach((item) => result.push({ series, item }));
+    for (const unit of filterUnitsBySchool(index, 'all')) {
+        standardTimesOf(unit)
+            .filter((time) => selected.has(time.id))
+            .forEach((time) => result.push({ unit, time }));
     }
     return result;
 };
@@ -117,7 +158,7 @@ export const standardLessonSetting = (lessons, { submitProject } = {}, courses =
     for (const lesson of course.lessons) {
         const ids = lesson.challenges.map((c) => c.id);
         const narrowed = ids.filter((id) => picked.has(id));
-        // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 3 時間めはメッシュの前まで）。
+        // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 第 3 時はメッシュの前まで）。
         if (narrowed.length > 0) challengeIds.push(...narrowed);
         else if (lessonIds.has(lesson.id)) challengeIds.push(...ids);
     }
@@ -144,22 +185,30 @@ export const standardFilesFor = (assignment, audience) => {
 
 /**
  * @param {string} baseUrl - standardAssignmentsBaseUrl
- * @param {object} assignment - assignment.json
- * @param {string} file - ファイル名
+ * @param {object} assignment - assignment.json（`unit`・`name`・`version`）
+ * @param {string} file - 聞き手のフォルダから書いたパス（`student/worksheet.pdf`）
  * @returns {string} 版を固定した URL
  */
-export const standardFileUrl = (baseUrl, assignment, file) =>
-    `${baseUrl}${assignment.id}/${assignment.version}/${file}`;
+export const standardFileUrl = (baseUrl, assignment, file) => `${standardTimeBaseUrl(baseUrl, assignment)}${file}`;
+
+/**
+ * 生徒向けの単元の入口で、その時間を「今日」として開く URL（`/assignments/<単元>/#<時間>`）。
+ * @param {string} baseUrl - standardAssignmentsBaseUrl
+ * @param {object} assignment - assignment.json（`unit`・`name`）
+ * @returns {string} 単元の入口の URL
+ */
+export const standardUnitEntryUrl = (baseUrl, assignment) => `${baseUrl}${assignment.unit}/#${assignment.name}`;
 
 const truncate = (text, length) => (text.length > length ? `${text.slice(0, Math.max(0, length - 1))}…` : text);
 
 /**
- * 課題のページ 1 の文: 題・`*めあて*`・作品の名前・生徒用の資料（URL）。
- * ページの文はリンクにならないので、資料は URL をそのまま書く。500 文字に収まらなければめあてを縮める。
+ * 課題のページ 1 の文: 題・`*めあて*`・作品の名前・生徒用の資料（URL）と単元の入口。
+ * 資料は「・<種類> <版を固定した URL>」の行で書き、最後に「・<単元のページ> <単元の入口の URL>」を足す。生徒の画面と先生のプレビューは、この行を押せるリンクにして出す
+ * （`classroom-assignment-text.js` の standardMaterialLink）。500 文字に収まらなければめあてを縮める。
  * @param {object} assignment - assignment.json
  * @param {object} options - options
  * @param {string} options.baseUrl - standardAssignmentsBaseUrl
- * @param {object} options.messages - `{goal, project, materials, kinds: {worksheet, rubric, map, script}}`
+ * @param {object} options.messages - `{goal, project, materials, unitPage, kinds: {worksheet, rubric, map, script}}`
  * @returns {string} ページの文
  */
 export const standardPageText = (assignment, { baseUrl, messages }) => {
@@ -174,6 +223,10 @@ export const standardPageText = (assignment, { baseUrl, messages }) => {
             const label = (messages.kinds && messages.kinds[f.kind]) || f.kind;
             tail.push(`・${label} ${standardFileUrl(baseUrl, assignment, f.file)}`);
         });
+    }
+    if (assignment.unit && assignment.name && messages.unitPage) {
+        if (files.length === 0) tail.push(`${messages.materials}:`);
+        tail.push(`・${messages.unitPage} ${standardUnitEntryUrl(baseUrl, assignment)}`);
     }
     const goalPrefix = `*${messages.goal}*: `;
     const fixed = [...head, goalPrefix, ...tail].join('\n').length;
@@ -204,26 +257,70 @@ export const standardAssignmentContent = (assignment, { baseUrl, messages, cours
 });
 
 /**
- * @param {object} series - index.json のシリーズ
+ * @param {object} unit - index.json の単元
  * @returns {string} 単元をまとめて作ったときに入れるトピックの名前
  */
-export const standardTopicName = (series) => String(series.title || series.id).slice(0, MAX_TOPIC_NAME_LENGTH);
+export const standardTopicName = (unit) => String(unit.title || unit.name).slice(0, MAX_TOPIC_NAME_LENGTH);
 
 /**
- * 課題の行の「📘 N 時間め」の N。index.json があればその `number`、無ければ ID の番号の部分
- * （`<シリーズ>-<番号>-<内容>`）から。
- * @param {?object} standardSource - 課題の `standardSource`
+ * 課題の行に「📘 第 N 時」の札を付けるもの（#3424）。同じクラスの中で、同じ単元から作った課題の
+ * 番号が 2 種類以上あるときだけ、その単元の課題に付ける。1 時間だけの単元や、同じ時間の課題だけなら、
+ * 続く時間が無いので付けない。単元と番号は、`standardSource.id` を目録（index.json）で引いて決める
+ * （id の `<単元>-<時間>` は、単元の名前にもハイフンがあるので分けられない）。目録が無い・id が目録に
+ * 無いものには付けない。数えるのは一覧に見えている課題（アーカイブしたものは渡さない）。
+ * @param {?Array<object>} classrooms - 課題（`classroomId` と `standardSource`）
  * @param {?object} index - index.json
- * @returns {?number} 番号
+ * @returns {{[classroomId: string]: number}} 札を付ける課題の classroomId → 番号
  */
-export const standardNumberOf = (standardSource, index) => {
-    if (!standardSource || typeof standardSource.id !== 'string') return null;
-    for (const series of filterSeriesBySchool(index, 'all')) {
-        const item = (series.assignments || []).find((a) => a.id === standardSource.id);
-        if (item && Number.isInteger(item.number)) return item.number;
+export const standardMarkNumbers = (classrooms, index) => {
+    const byUnit = new Map();
+    for (const classroom of classrooms || []) {
+        const source = classroom && classroom.standardSource;
+        const found = source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
+        if (!found) continue;
+        const rows = byUnit.get(found.unit.name) || [];
+        rows.push({ classroomId: classroom.classroomId, number: found.time.number });
+        byUnit.set(found.unit.name, rows);
     }
-    const match = /-(\d{2})-[a-z][a-z0-9-]*$/.exec(standardSource.id);
-    return match ? Number(match[1]) : null;
+    const marks = {};
+    for (const rows of byUnit.values()) {
+        if (new Set(rows.map((row) => row.number)).size < 2) continue;
+        for (const row of rows) marks[row.classroomId] = row.number;
+    }
+    return marks;
+};
+
+/**
+ * このクラスで、標準課題のどの時間から課題を作ったか（#3432）。`standardSource.id` を目録で引き
+ * （`moved` もたどる）、目録の時間の id ごとに数える。目録に無い id は数えない。
+ * 数えるのは渡した課題（授業の一覧に見えている課題。アーカイブしたものは渡さない）。
+ * @param {?Array<object>} classrooms - 課題（`standardSource`）
+ * @param {?object} index - index.json
+ * @returns {{[timeId: string]: number}} 時間の id → 作った数
+ */
+export const standardCreatedCounts = (classrooms, index) => {
+    const counts = {};
+    for (const classroom of classrooms || []) {
+        const source = classroom && classroom.standardSource;
+        const found = source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
+        if (!found) continue;
+        counts[found.time.id] = (counts[found.time.id] || 0) + 1;
+    }
+    return counts;
+};
+
+/**
+ * 単元の見出しのチェックで選ぶ時間（#3432）。作成済みの時間は外す。単元の時間が全部作成済みなら、
+ * 全部を選ぶ（押しても何も起きない、を避ける）。外した時間は、先生がチェックを入れればもう 1 つ作れる。
+ * @param {?object} unit - index.json の単元
+ * @param {?object} counts - standardCreatedCounts の結果
+ * @returns {{pick: Array<string>, skipped: Array<string>}} 選ぶ時間の id と、外した時間の id
+ */
+export const standardUnitPick = (unit, counts) => {
+    const ids = standardTimesOf(unit).map((t) => t.id);
+    const fresh = ids.filter((id) => !(counts && counts[id]));
+    if (fresh.length === 0) return { pick: ids, skipped: [] };
+    return { pick: fresh, skipped: ids.filter((id) => !fresh.includes(id)) };
 };
 
 /**
@@ -236,21 +333,21 @@ export const isStandardTopicSection = (section) =>
 
 /**
  * まとめて作るときのトピック: 2 つ以上作るときは単元の名前、1 つだけならトピックなし。
- * @param {Array<{series: object}>} ordered - orderStandardSelection
+ * @param {Array<{unit: object}>} ordered - orderStandardSelection
  * @returns {Array<?string>} それぞれのトピック
  */
 export const standardTopicsFor = (ordered) =>
-    ordered.map(({ series }) => (ordered.length > 1 ? standardTopicName(series) : null));
+    ordered.map(({ unit }) => (ordered.length > 1 ? standardTopicName(unit) : null));
 
 /** まとめて作るとき、上から単元の順に並ぶように授業日（sortDate）を 1 秒ずつずらす（一覧は新しい順）。 */
 const SORT_DATE_STEP_MS = 1000;
 
 /**
- * 選んだ標準課題から、作る課題の一覧を作る（series.json と assignment.json を読む）。
- * series.json が読めないシリーズは index.json の順で作る。assignment.json が読めなければ失敗する。
+ * 選んだ標準課題から、作る課題の一覧を作る（時間ごとに、版を固定した assignment.json を読む）。
+ * assignment.json が読めなければ失敗する。
  * @param {object} params - params
  * @param {object} params.index - index.json
- * @param {Array<string>} params.ids - 選んだ課題の ID
+ * @param {Array<string>} params.ids - 選んだ時間の id
  * @param {string} params.baseUrl - standardAssignmentsBaseUrl
  * @param {object} params.messages - standardPageText の messages
  * @param {Array<object>} params.courses - コース
@@ -259,21 +356,11 @@ const SORT_DATE_STEP_MS = 1000;
  * @returns {Promise<Array<object>>} 作る順の課題: standardAssignmentContent に `topic` / `sortDate` / `number`
  */
 export const buildStandardCreations = async ({ index, ids, baseUrl, messages, courses, fetchFn = fetch, now }) => {
-    const first = orderStandardSelection(index, ids);
-    const seriesList = [...new Map(first.map(({ series }) => [series.id, series])).values()];
-    const seriesById = {};
-    await Promise.all(
-        seriesList.map((series) =>
-            fetchStandardSeries(baseUrl, series.id, series.version, fetchFn)
-                .then((json) => {
-                    seriesById[series.id] = json;
-                })
-                .catch(() => null),
-        ),
-    );
-    const ordered = orderStandardSelection(index, ids, seriesById);
+    const ordered = orderStandardSelection(index, ids);
     const assignments = await Promise.all(
-        ordered.map(({ item }) => fetchStandardAssignment(baseUrl, item.id, item.version, fetchFn)),
+        ordered.map(({ unit, time }) =>
+            fetchStandardAssignment(baseUrl, { unit: unit.name, name: time.name, version: unit.version }, fetchFn),
+        ),
     );
     const topics = standardTopicsFor(ordered);
     const start = typeof now === 'number' ? now : Date.now();
@@ -281,7 +368,7 @@ export const buildStandardCreations = async ({ index, ids, baseUrl, messages, co
         ...standardAssignmentContent(assignment, { baseUrl, messages, courses }),
         topic: topics[i],
         sortDate: new Date(start - i * SORT_DATE_STEP_MS).toISOString(),
-        number: ordered[i].item.number,
+        number: ordered[i].time.number,
     }));
 };
 
@@ -304,20 +391,23 @@ export const compareStandardVersions = (a, b) => {
 };
 
 /**
- * 作った課題に残した版より新しい版が index.json にあれば、その版。
+ * 作った課題に残した版より新しい版が index.json にあり、その時間の中身が変わっていれば、その版（単元の版）。
+ * 単元の版が上がっても、その時間の中身が変わっていない（目録の `contentVersion` が残した版より新しくない）
+ * ときは知らせない。`contentVersion` の無い目録では、単元の版で比べる。
  * @param {?object} standardSource - 課題の `standardSource`
  * @param {?object} index - index.json
  * @returns {?string} 新しい版。無ければ null
  */
 export const newerStandardVersion = (standardSource, index) => {
     if (!standardSource || !standardSource.id) return null;
-    for (const series of filterSeriesBySchool(index, 'all')) {
-        const item = (series.assignments || []).find((a) => a.id === standardSource.id);
-        if (item) {
-            return compareStandardVersions(item.version, standardSource.version) > 0 ? item.version : null;
-        }
-    }
-    return null;
+    const found = findStandardTime(index, standardSource.id);
+    if (!found) return null;
+    const latest = found.unit.version;
+    const changed = found.time.contentVersion || latest;
+    return compareStandardVersions(latest, standardSource.version) > 0 &&
+        compareStandardVersions(changed, standardSource.version) > 0
+        ? latest
+        : null;
 };
 
 /**
@@ -336,11 +426,11 @@ const lessonsText = (lessons) =>
         })
         .join(' / ');
 
-// 違いを見る部分と、その文にするしかた（課題の内容に入るもの）。
+// 違いを見る部分と、その文にするしかた（課題の内容に入るもの）。レッスンは画面が名前の文にする。
 const DIFF_FIELDS = [
     ['title', (a) => String(a.title || '')],
     ['goal', (a) => String(a.goal || '')],
-    ['lessons', (a) => lessonsText(a.lessons)],
+    ['lessons', (a, { lessonsText: text = lessonsText } = {}) => text(a.lessons)],
     ['project', (a) => String((a.submit && a.submit.project) || '')],
     ['starter', (a) => String(a.starter || '')],
     [
@@ -356,12 +446,17 @@ const DIFF_FIELDS = [
  * 2 つの版の assignment.json の違い（［違いを見る］）。
  * @param {object} before - いまの版
  * @param {object} after - 新しい版
+ * @param {object} [options] - options
+ * @param {function(?Array<object>): string} [options.lessonsText] - `lessons` を文にする
+ *     （画面は standardLessonsText でレッスンの名前にする。無ければ id のまま）
  * @returns {Array<{key: string, before: string, after: string}>} 変わった部分（変わっていなければ空）
  */
-export const standardAssignmentDiff = (before, after) =>
-    DIFF_FIELDS.map(([key, text]) => ({ key, before: text(before || {}), after: text(after || {}) })).filter(
-        (d) => d.before !== d.after,
-    );
+export const standardAssignmentDiff = (before, after, options = {}) =>
+    DIFF_FIELDS.map(([key, text]) => ({
+        key,
+        before: text(before || {}, options),
+        after: text(after || {}, options),
+    })).filter((d) => d.before !== d.after);
 
 /**
  * ［新しい版の内容にする］: ページ 1 の文を新しい版の文にする。ページ 1 の画像とほかのページは残す

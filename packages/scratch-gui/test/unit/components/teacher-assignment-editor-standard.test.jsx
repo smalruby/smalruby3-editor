@@ -7,19 +7,21 @@
  * - 「詳しい設定」に、標準課題の id と版を出す。
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherAssignmentEditor from '../../../src/components/classroom-modal/teacher-assignment-editor.jsx';
 
 const BASE = 'http://localhost/assignments/';
 const ASSIGNMENT = {
-    id: 'es-pg-kyou-kara-programmer-01-first-step',
+    id: 'kyou-kara-programmer-first-step',
+    unit: 'kyou-kara-programmer',
+    name: 'first-step',
     version: '0.1.0',
     title: 'First step',
     files: [
-        { file: 'map.pdf', kind: 'map', audience: 'student' },
-        { file: 'script.pdf', kind: 'script', audience: 'teacher' },
+        { file: 'student/map.pdf', kind: 'map', audience: 'student' },
+        { file: 'teacher/script.pdf', kind: 'script', audience: 'teacher' },
     ],
 };
 
@@ -75,8 +77,58 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         expect(notice).toHaveTextContent('A new version 0.1.2 of the standard assignment "First step" is out.');
         fireEvent.click(screen.getByTestId('classroom-standard-diff-toggle'));
         expect(standard.onToggleDiff).toHaveBeenCalledTimes(1);
+    });
+
+    test('"Use the new version" asks first; "Replace" puts the new version in (#3427)', () => {
+        const standard = standardOf();
+        renderEditor(standard);
         fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        expect(standard.onApplyNewVersion).not.toHaveBeenCalled();
+        const dialog = screen.getByTestId('classroom-standard-apply-confirm');
+        expect(dialog).toHaveAttribute('role', 'dialog');
+        // Not inside the notice's live region (role="status"): it is not read out as a status.
+        expect(screen.getByTestId('classroom-standard-new-version')).not.toContainElement(dialog);
+        expect(dialog).toHaveTextContent('Replace the text of page 1 and the lesson with version 0.1.2?');
+        expect(dialog).toHaveTextContent('The image of page 1 and the other pages stay.');
+        expect(screen.getByTestId('classroom-standard-apply-ok')).toHaveFocus();
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
         expect(standard.onApplyNewVersion).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId('classroom-standard-apply-confirm')).toBeNull();
+    });
+
+    test('"Cancel" in the dialog changes nothing (#3427)', () => {
+        const standard = standardOf();
+        renderEditor(standard);
+        // A real click focuses the button; fireEvent.click does not.
+        screen.getByTestId('classroom-standard-apply').focus();
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-cancel'));
+        expect(screen.queryByTestId('classroom-standard-apply-confirm')).toBeNull();
+        expect(standard.onApplyNewVersion).not.toHaveBeenCalled();
+        // Back on the button that opened the dialog.
+        expect(screen.getByTestId('classroom-standard-apply')).toHaveFocus();
+    });
+
+    test('after "Replace" the focus moves to the text of page 1 (#3475)', async () => {
+        const standard = standardOf({ onApplyNewVersion: jest.fn(() => Promise.resolve(true)) });
+        renderEditor(standard);
+        // As a real click: the dialog gives the focus back to this button when it closes, and
+        // page 1's text still has to take it after that.
+        screen.getByTestId('classroom-standard-apply').focus();
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
+        await waitFor(() => expect(screen.getByTestId('classroom-assignment-page-text-0')).toHaveFocus());
+    });
+
+    test('the new version could not be put in: the focus stays on the button (#3475)', async () => {
+        const standard = standardOf({ onApplyNewVersion: jest.fn(() => Promise.resolve(false)) });
+        renderEditor(standard);
+        screen.getByTestId('classroom-standard-apply').focus();
+        fireEvent.click(screen.getByTestId('classroom-standard-apply'));
+        fireEvent.click(screen.getByTestId('classroom-standard-apply-ok'));
+        await act(() => Promise.resolve());
+        expect(standard.onApplyNewVersion).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('classroom-standard-apply')).toHaveFocus();
     });
 
     test('the kept version could not be read: the notice has no "See the differences"', () => {
@@ -121,10 +173,30 @@ describe('TeacherAssignmentEditor — a standard assignment (#3037)', () => {
         expect(items).toHaveLength(2);
         expect(items[0]).toHaveTextContent('Shown to students');
         expect(items[1]).toHaveTextContent('Teacher only');
+        // 先生用の資料も公開の資料（生徒の画面に出さないだけ）であることを添える（#3442）。
+        expect(items[1]).toHaveTextContent("Not shown on the students' screen, but a public material");
+        expect(items[0]).not.toHaveTextContent('public material');
+        expect(within(items[0]).getByRole('link')).toHaveAttribute(
+            'href',
+            `${BASE}kyou-kara-programmer/v0.1.0/first-step/student/map.pdf`,
+        );
         expect(within(items[1]).getByRole('link')).toHaveAttribute(
             'href',
-            `${BASE}${ASSIGNMENT.id}/0.1.0/script.pdf`,
+            `${BASE}kyou-kara-programmer/v0.1.0/first-step/teacher/script.pdf`,
         );
+    });
+
+    test('the worksheet for the teacher has a name other than the one for the students (#3471)', () => {
+        const assignment = {
+            ...ASSIGNMENT,
+            files: [
+                { file: 'student/worksheet.pdf', kind: 'worksheet', audience: 'student' },
+                { file: 'teacher/worksheet.pdf', kind: 'worksheet', audience: 'teacher' },
+            ],
+        };
+        renderEditor(standardOf({ assignment }));
+        const links = within(screen.getByTestId('classroom-standard-materials-files')).getAllByRole('link');
+        expect(links.map((a) => a.textContent)).toEqual(['Worksheet', 'Worksheet (sample answers)']);
     });
 
     test('the advanced settings show the id and version', () => {

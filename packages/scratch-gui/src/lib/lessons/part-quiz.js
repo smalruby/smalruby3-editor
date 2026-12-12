@@ -2,7 +2,11 @@
 // 答える。部分の名前と場所は名前の札（「ガイド」）（part-names.js）と同じ（label = PART_NAMES の label、場所の探し方 =
 // hint-targets.js の findHintTargetRect）。ここは判定の純粋関数だけで、クリックを受けるのは
 // components/lesson-part-quiz/。
-import { findHintTargetRect } from './hint-targets';
+// Ruby のコースの「読む」段（#3046）では、同じクイズで「「10 歩動かす」は何行目？」と聞き、ルビータブのエディタの行を
+// クリックして答える。問いは部分の名前（文字列）の代わりに `{rubyLine, name}`（行の番号と、聞くブロックの名前の
+// message descriptor）。
+import { findHintTargetRect, findRubyLineAtPoint, findRubyLineRowRect, revealRubyLine } from './hint-targets';
+import { resolveCodeSprite } from './insert-sprite-code';
 import { PART_NAMES } from './part-names';
 
 /** まちがえたときに、正しい場所を光らせておく時間（ms）。 */
@@ -19,8 +23,33 @@ export const partQuizTarget = (label) => {
 };
 
 /**
+ * ルビータブの行を聞く問い（`{rubyLine, name}`）か。
+ * @param {*} question - 問い。
+ * @returns {boolean} 行を聞く問いなら true。
+ */
+export const isRubyLineQuestion = (question) =>
+    Boolean(question) && typeof question === 'object' && Object.prototype.hasOwnProperty.call(question, 'rubyLine');
+
+// 同じ問いが 2 つないかを見るためのキー
+const questionKey = (question) => (isRubyLineQuestion(question) ? `rubyLine:${question.rubyLine}` : question);
+
+const validateQuestion = (question, i) => {
+    if (!isRubyLineQuestion(question)) {
+        return partQuizTarget(question) === null ? [`partQuiz.questions[${i}]: unknown part name ${question}`] : [];
+    }
+    const errors = [];
+    if (!(Number.isInteger(question.rubyLine) && question.rubyLine >= 1)) {
+        errors.push(`partQuiz.questions[${i}]: rubyLine must be a line number (1 and up)`);
+    }
+    if (!question.name || typeof question.name !== 'object' || typeof question.name.id !== 'string') {
+        errors.push(`partQuiz.questions[${i}]: a question on a line needs the name of the block (a message)`);
+    }
+    return errors;
+};
+
+/**
  * チャレンジの `partQuiz` の形を確かめる（定義の誤りをテストで見つけるため。アプリでは投げない）。
- * @param {*} quiz - チャレンジの `partQuiz`（`{questions: [label, ...], offerLessonSkip?: boolean}`）。
+ * @param {*} quiz - チャレンジの `partQuiz`（`{questions: [label | {rubyLine, name}, ...], offerLessonSkip?: boolean}`）。
  *   `offerLessonSkip` は、1 回もまちがえずに全部答えたとき「できた！」で次のレッスンへ進めるようにするか
  *   （lesson-progress.js の lessonSkipOffer）。
  * @returns {Array<string>} 誤り（無ければ空）。
@@ -30,10 +59,10 @@ export const validatePartQuiz = (quiz) => {
         return ['partQuiz.questions must be a non-empty array of part names'];
     }
     const errors = [];
-    quiz.questions.forEach((label, i) => {
-        if (partQuizTarget(label) === null) errors.push(`partQuiz.questions[${i}]: unknown part name ${label}`);
-    });
-    if (new Set(quiz.questions).size !== quiz.questions.length) errors.push('partQuiz.questions must be unique');
+    quiz.questions.forEach((question, i) => errors.push(...validateQuestion(question, i)));
+    if (new Set(quiz.questions.map(questionKey)).size !== quiz.questions.length) {
+        errors.push('partQuiz.questions must be unique');
+    }
     if (typeof quiz.offerLessonSkip !== 'undefined' && typeof quiz.offerLessonSkip !== 'boolean') {
         errors.push('partQuiz.offerLessonSkip must be a boolean');
     }
@@ -50,13 +79,77 @@ export const isPointInRect = (point, rect) =>
     Boolean(rect) && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
 
 /**
- * クリックした場所が、問いの部分か。
- * @param {string} label - 問いの部分の名前（PART_NAMES の label）。
+ * クリックした場所が、問いの部分（行を聞く問いなら、その行）か。
+ * @param {string|{rubyLine: number}} question - 問いの部分の名前（PART_NAMES の label）か、行を聞く問い。
  * @param {{x: number, y: number}} point - クリックした点（画面の座標）。
  * @param {Document} doc - 探す document。
  * @returns {boolean} 正しければ true。部分が画面に無いときは false。
  */
-export const isPartQuizAnswer = (label, point, doc) => {
-    const target = partQuizTarget(label);
+export const isPartQuizAnswer = (question, point, doc) => {
+    if (isRubyLineQuestion(question)) return findRubyLineAtPoint(doc, point) === question.rubyLine;
+    const target = partQuizTarget(question);
     return target !== null && isPointInRect(point, findHintTargetRect(target, doc));
+};
+
+// 2 つの矩形が重なるか
+const rectsOverlap = (a, b) =>
+    Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * まちがえたときに光らせる場所（正しい部分か、正しい行ぜんたい）。行を聞く問いで、正しい行が見えていない（エディタの
+ * 外までスクロールしている）か `avoid`（問いの札）に隠れているときは、その行をエディタの真ん中に出してから求める
+ * （受け皿がタッチのスクロールを受けるので、自分でスクロールできなくても答えられるように・#3046）。
+ * @param {string|{rubyLine: number}} question - 問い。
+ * @param {Document} doc - 探す document。
+ * @param {?{left: number, top: number, right: number, bottom: number}} [avoid] - 隠れてはいけない矩形（問いの札）。
+ * @returns {?{left: number, top: number, right: number, bottom: number}} 矩形。画面に無ければ null。
+ */
+export const partQuizRevealRect = (question, doc, avoid = null) => {
+    if (!isRubyLineQuestion(question)) return findHintTargetRect(partQuizTarget(question), doc);
+    const rect = findRubyLineRowRect(doc, question.rubyLine);
+    if (rect && !rectsOverlap(rect, avoid)) return rect;
+    return revealRubyLine(doc, question.rubyLine) ? findRubyLineRowRect(doc, question.rubyLine) : rect;
+};
+
+/**
+ * 行を聞く問いが聞いているプログラムのスプライト（チャレンジの `code` を入れたスプライト。始め方と同じ決め方・
+ * insert-sprite-code.js の resolveCodeSprite）。ほかのスプライト（ネズミ）を選んでいると、ルビータブにはそのスプライトの
+ * プログラムが出て、行の番号だけでは答え合わせできない（#3316）。
+ * @param {?object} vm - Scratch VM。
+ * @param {?object} setup - チャレンジの setup（始め方と同じく、コースの setup を合わせたもの・challenge-setup.js の
+ *   setupForChallenge。`spriteCodes` と `sprites` を見る）。
+ * @returns {?object} スプライト。setup がスプライトを決めていない（ネコだけの作品）・VM が無いときは null。
+ */
+export const partQuizAnswerSprite = (vm, setup) => {
+    if (!vm || !vm.runtime || !Array.isArray(vm.runtime.targets) || !setup) return null;
+    const spriteCodes = Array.isArray(setup.spriteCodes) ? setup.spriteCodes : [];
+    const preferred = Array.isArray(setup.sprites) && setup.sprites.length > 0 ? setup.sprites[0] : null;
+    return resolveCodeSprite(vm, spriteCodes, preferred);
+};
+
+/** 問いの札の、置き場の端からの間（px）。 */
+const PANEL_MARGIN = 16;
+/** 右の列に問いの札を置くのに要る幅（px）。これより狭ければ（スマホの画面など）、右の列に置かない。 */
+const PANEL_MIN_SIDE_WIDTH = 200;
+
+/**
+ * 問いの札の置き場（画面の座標）。`side`（右の列の矩形）が十分に広ければ、その下の真ん中に、列の幅に収めて置く。
+ * 何行目でしょう？の問いでは、エディタの下に置くと札が行を覆い、答えの行が見えなくなるため（#3352）。
+ * 右の列が無い・狭いときは `fallback`（コードエリアかエディタ）の下の真ん中に置く。
+ * @param {object} args - 引数。
+ * @param {?{left: number, right: number, bottom: number}} args.side - 右の列（スプライトの一覧）の矩形。
+ * @param {?{left: number, right: number, bottom: number}} args.fallback - 右の列に置けないときの置き場の矩形。
+ * @param {number} args.viewportHeight - 画面の高さ（`bottom` を求めるため）。
+ * @returns {?{left: number, bottom: number, maxWidth?: number}} 札の真ん中の x・画面の下からの位置・最大の幅。
+ *   置き場が無ければ null（CSS の既定の、画面の下の真ん中）。
+ */
+export const partQuizPanelPlace = ({ side, fallback, viewportHeight }) => {
+    const place = (rect) => ({
+        left: (rect.left + rect.right) / 2,
+        bottom: viewportHeight - rect.bottom + PANEL_MARGIN,
+    });
+    if (side && side.right - side.left >= PANEL_MIN_SIDE_WIDTH) {
+        return { ...place(side), maxWidth: side.right - side.left - PANEL_MARGIN };
+    }
+    return fallback ? place(fallback) : null;
 };

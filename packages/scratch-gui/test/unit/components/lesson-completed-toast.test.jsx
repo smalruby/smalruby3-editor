@@ -1,6 +1,8 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonCompletedToast from '../../../src/components/lesson-completed-toast/lesson-completed-toast.jsx';
@@ -423,5 +425,156 @@ describe('LessonCompletedToast: the readiness check result', () => {
     test('keeps the default place without placement', () => {
         const { getByTestId } = renderToast();
         expect(getByTestId('lesson-completed-toast').getAttribute('style')).toBeNull();
+    });
+});
+
+// 必須と発展（#2793）: 発展（`advanced`）は「あと n つ」と「全部できた」に数えない
+describe('LessonCompletedToast: required and advanced challenges (#2793)', () => {
+    // 3 つが必須、2 つが発展
+    const five = (doneIds) =>
+        ['r1', 'r2', 'r3', 'a1', 'a2'].map((id) => ({
+            id,
+            completed: doneIds.includes(id),
+            advanced: id.startsWith('a'),
+        }));
+
+    test('counts only the required ones left while the lesson goes on, and draws the advanced dots apart', () => {
+        const { getByTestId, queryByTestId } = renderToast({ challengeId: 'r1', challenges: five(['r1']) });
+        expect(getByTestId('lesson-completed-toast-remaining')).toHaveTextContent('2 more in this lesson');
+        expect(queryByTestId('lesson-completed-toast-advanced')).not.toBeInTheDocument();
+        expect(
+            Array.from(getByTestId('lesson-completed-toast-dots').children).map((d) => d.dataset.advanced),
+        ).toEqual(['false', 'false', 'false', 'true', 'true']);
+    });
+
+    test('when only the required ones are done, clears the lesson and invites to the advanced ones', () => {
+        const { getByTestId } = renderToast({
+            action: 'otherLessons',
+            challengeId: 'r3',
+            challenges: five(['r1', 'r2', 'r3']),
+        });
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 1 cleared!');
+        expect(getByTestId('lesson-completed-toast-detail')).toHaveTextContent(
+            `You finished 3 of the challenges of "Let's Move". That is enough for this lesson.`,
+        );
+        const line = getByTestId('lesson-completed-toast-advanced');
+        expect(line).toHaveAttribute('data-all-done', 'false');
+        expect(line).toHaveTextContent('☆ You can also try the 2 advanced challenges.');
+    });
+
+    test('when the advanced ones are done too, praises it in another way', () => {
+        const { getByTestId } = renderToast({
+            action: 'library',
+            challengeId: 'a2',
+            challenges: five(['r1', 'r2', 'r3', 'a1', 'a2']),
+        });
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 1: advanced ones done too!');
+        const line = getByTestId('lesson-completed-toast-advanced');
+        expect(line).toHaveAttribute('data-all-done', 'true');
+        expect(line).toHaveTextContent('☆ You did the 2 advanced challenges too. Amazing!');
+    });
+
+    test('does not say "all done" while some required ones are left (a lesson with checkCount)', () => {
+        const { getByTestId } = renderToast({
+            action: 'otherLessons',
+            challengeId: 'a2',
+            challenges: five(['r1', 'a1', 'a2']),
+        });
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 1 cleared!');
+        expect(getByTestId('lesson-completed-toast-advanced')).toHaveAttribute('data-all-done', 'true');
+    });
+
+    test('a lesson without advanced challenges has no advanced line (the current courses)', () => {
+        const { getByTestId, queryByTestId } = renderToast({ action: 'otherLessons', challenges: allDone });
+        expect(getByTestId('lesson-completed-toast-title')).toHaveTextContent('Lesson 1 complete!');
+        expect(queryByTestId('lesson-completed-toast-advanced')).not.toBeInTheDocument();
+    });
+
+    test('uses the Japanese and the hiragana strings', () => {
+        const props = { action: 'otherLessons', challengeId: 'r3', challenges: five(['r1', 'r2', 'r3']) };
+        const { getByTestId, unmount } = renderToast(props, { locale: 'ja', messages: ja });
+        expect(getByTestId('lesson-completed-toast-advanced')).toHaveTextContent('☆ 発展の 2 つにも挑戦できます');
+        unmount();
+        const hira = renderToast(
+            { ...props, action: 'library', challenges: five(['r1', 'r2', 'r3', 'a1', 'a2']) },
+            { locale: 'ja-Hira', messages: jaHira },
+        );
+        expect(hira.getByTestId('lesson-completed-toast-title')).toHaveTextContent(
+            'レッスン 1 はってんまで ぜんぶできた！',
+        );
+        expect(hira.getByTestId('lesson-completed-toast-advanced')).toHaveTextContent(
+            '☆ はってんの 2 つも できました。すごい！',
+        );
+    });
+
+    describe('related materials (#2795)', () => {
+        const materials = [
+            {
+                id: 'worksheet-d3-control',
+                kind: 'worksheet',
+                url: 'https://smalruby.app/assignments/',
+                title: { id: 'gui.lessons.material.worksheet-d3-control.title', defaultMessage: 'x' },
+                note: { id: 'gui.lessons.material.worksheet-d3-control.note', defaultMessage: 'y' },
+            },
+        ];
+
+        test('not while the lesson goes on', () => {
+            const { queryByTestId } = renderToast({ materials });
+            expect(queryByTestId('lesson-materials')).toBeNull();
+        });
+
+        test('shown when the required ones of the lesson are done, and opening one is told', () => {
+            const onOpenMaterial = jest.fn();
+            const { getByTestId } = renderToast({
+                action: 'library',
+                challenges: allDone,
+                materials,
+                onOpenMaterial,
+            });
+            expect(getByTestId('lesson-materials')).toBeInTheDocument();
+            // 幅が狭いので短い文言の形（「…」で切らない・#3292）
+            expect(getByTestId('lesson-materials')).toHaveAttribute('data-compact', 'true');
+            fireEvent.click(getByTestId('lesson-materials-link'));
+            expect(onOpenMaterial).toHaveBeenCalledWith('worksheet-d3-control');
+        });
+
+        test('shown on the assignment cleared toast too', () => {
+            const { getByTestId } = renderToast({
+                assignmentCleared: true,
+                assignmentChallenges: allDone,
+                materials,
+            });
+            expect(getByTestId('lesson-materials')).toBeInTheDocument();
+        });
+    });
+});
+
+// 見出しを語の途中（「ぜんぶでき / た！」）で折り返さない（#3309）。日本語の見出しは語のまとまりを空白で区切り、
+// CSS の `word-break: keep-all` で空白の所だけで折り返す（jsdom は折り返しを測れないので、文言と CSS を確かめる）
+describe('LessonCompletedToast: the title wraps only between word groups (#3309)', () => {
+    test('the title keeps the word groups together', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\n\.title\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/word-break:\s*keep-all/);
+        // 1 つのまとまりが枠より長いときだけ、はみ出さないように語の途中でも折り返す
+        expect(rule[1]).toMatch(/overflow-wrap:\s*anywhere/);
+    });
+
+    test.each([
+        ['ja', ja],
+        ['ja-Hira', jaHira],
+    ])('the %s titles put a space before "ぜんぶできた！"', (locale, messages) => {
+        const { getByTestId } = renderToast(
+            { action: 'otherLessons', challenges: allDone, challengeId: 'd', lessonNumber: 1 },
+            { locale, messages },
+        );
+        expect(getByTestId('lesson-completed-toast-title').textContent).toMatch(/ ぜんぶできた！$/);
+        for (const id of ['gui.lessons.completed.lessonTitle', 'gui.lessons.completed.lessonTitleAdvanced']) {
+            expect(messages[id]).toMatch(/ ぜんぶできた！$/);
+        }
     });
 });

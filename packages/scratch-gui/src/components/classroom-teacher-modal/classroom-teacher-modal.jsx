@@ -9,7 +9,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { describeFocus, findFocusTarget, leaveFocus } from '../../lib/classroom-teacher-escape.js';
+import {
+    describeFocus,
+    findFocusTarget,
+    isHideButton,
+    leaveFocus,
+    rememberFocus,
+} from '../../lib/classroom-teacher-escape.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
@@ -63,7 +69,15 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     (groups || []).find((g) => g.status !== 'archived') ||
     null;
 
-const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryRef, navPending, onClose }) => {
+const ClassroomTeacherModal = ({
+    boardRowMemory,
+    boardTabMemoryRef,
+    containerProps,
+    focusMemoryRef,
+    navPending,
+    onClose,
+    screenMemory,
+}) => {
     const intl = useIntl();
     const {
         phase,
@@ -325,8 +339,24 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
         setRootEl(el);
     }, []);
     const [restoreFocusOnOpen] = useState(() => !navPending);
+    // 「← エディタに戻る」takes the focus before it hides the screen (#3281): keep the
+    // last element focused in the screen, so hiding with it remembers the same place
+    // as Escape does (the row's ▼ the teacher was on). Where it was is kept too, for
+    // when the element is gone by the time the button is pressed (a ⋮ menu's item).
+    const lastFocusedRef = useRef(null);
+    useEffect(() => {
+        if (!rootEl) return;
+        const handleFocusIn = (event) => {
+            if (isHideButton(event.target)) return;
+            lastFocusedRef.current = { element: event.target, memory: describeFocus(rootEl, event.target) };
+        };
+        rootEl.addEventListener('focusin', handleFocusIn);
+        return () => rootEl.removeEventListener('focusin', handleFocusIn);
+    }, [rootEl]);
     const handleHide = useCallback(() => {
-        if (focusMemoryRef) focusMemoryRef.current = describeFocus(rootRef.current, document.activeElement);
+        if (focusMemoryRef) {
+            focusMemoryRef.current = rememberFocus(rootRef.current, document.activeElement, lastFocusedRef.current);
+        }
         // A field that saves on blur keeps what was typed (as with「← エディタに戻る」).
         leaveFocus(rootRef.current, document.activeElement);
         onClose();
@@ -405,6 +435,7 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
                         onShowEvaluation={evaluation ? handleShowGradingFromList : null}
                         onShowGoogleCourses={authProvider === 'google' ? onShowGoogleCourses : null}
                         onUpdateGroup={onUpdateGroup}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -655,6 +686,8 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        rowMemory={boardRowMemory}
+                        screenMemory={screenMemory}
                     />
                 </div>
             );
@@ -746,6 +779,8 @@ const ClassroomTeacherModal = ({ boardTabMemoryRef, containerProps, focusMemoryR
 };
 
 ClassroomTeacherModal.propTypes = {
+    // The open row of［授業］and its counts, kept by the container while hidden (#3254).
+    boardRowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).
     boardTabMemoryRef: PropTypes.shape({ current: PropTypes.object }),
     containerProps: PropTypes.object.isRequired,
@@ -754,6 +789,8 @@ ClassroomTeacherModal.propTypes = {
     // Shown for a jump from the teacher menu (not「クラス管理に戻る」): no focus to put back.
     navPending: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
+    // Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`).
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };
 
 export default ClassroomTeacherModal;

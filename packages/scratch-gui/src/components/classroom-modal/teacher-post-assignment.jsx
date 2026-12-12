@@ -3,9 +3,9 @@ import React, { useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
-import ExternalLinkIcon from './external-link-icon.jsx';
 import TeacherCloseRow, { closeRowMessages } from './teacher-close-row.jsx';
 
 const TeacherPostAssignment = ({

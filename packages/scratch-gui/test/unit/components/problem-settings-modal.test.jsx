@@ -138,6 +138,13 @@ describe('ProblemSettingsModal: asking for another rule', () => {
         expect(url.searchParams.get('entry.419674590')).toContain('日本語モードの問題の約束を足してほしい');
     });
 
+    test('the request link carries the external link icon (it opens a new tab)', () => {
+        const { container } = renderModal();
+        const link = byTestId(container, 'problem-settings-modal-request');
+        expect(link.querySelector('[data-testid="external-link-icon"]')).toBeInTheDocument();
+        expect(link).toHaveTextContent('（新しいタブで開きます）');
+    });
+
     test('says no, and nothing opens', () => {
         confirmSpy.mockReturnValue(false);
         const { container } = renderModal();

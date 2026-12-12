@@ -552,15 +552,40 @@ GitHub は base と競合している PR では `pull_request` の workflow を�
 競合していたら develop を topic に取り込む（判断は `epic-pr.js` の `topicSyncPlan`、I/O は `epic-merge.js` の
 `applyEpicTopicSync` / `runTopicSync`）。
 
+子のマージが起きない EPIC（子が全部済んで**リリース確認**（Release Check）で待つもの・**EPIC Decomposed** のもの）は、
+これだけでは見られず、develop が進んで競合しても取りこみが始まらない。そこで、ボードを取り直したあと
+（`refreshBoardAndProjectTrackers`）に `applyEpicTopicConflictWatch` が次を行う（一時停止中はしない）。
+
+- ボードを取り直したとき（`POST /refresh`・モニターを見ているあいだの定期の追従・見ていなければ 30 分ごとのアップキープ。
+  残量が少なく低い優先の処理を止めているときはしない）に、最短 10 分の間をあけて（`shouldWatchTopicConflicts`）、
+  develop 宛ての open な PR の一覧を 1 回だけ読む（`listOpenTopicPrs`）。
+- 見る EPIC（`selectTopicConflictWatch`）ごとに、その一覧から topic → develop の PR を選ぶ（`topicPrForEpic`）。
+  選ぶ順は、daemon の目印（`<!-- autopilot-epic-pr epic=N -->`）→ 子の `autopilot-base:` から分かる topic →
+  本文の `Refs #N` → ブランチ名の末尾の `-N`。リリース確認で待つ EPIC は子が閉じていてボードに載らないので、PR の側から探す。
+- `CONFLICTING` なら、取り込む PR（`<topic>-sync-develop`）がもうあるかを 1 回だけ読み、取り込みの対象にする
+  （`topicConflictSyncTarget`）。あとは下の 1.〜6. と同じ。
+- 追跡中の EPIC は見ない。取り込みに失敗した EPIC と、人間が取り込む PR をマージせずに閉じた EPIC は、そこから 1 日は
+  自動では始め直さない（`state.topicSyncFailed`。同じ worker とコメントを繰り返さない・閉じた PR をすぐ作り直さない）。モニターの「コンフリクトを解消してもらう」で始め直せば、失敗の覚えは消える。
+
 1. 取り込むブランチ `<topic>-sync-develop`（`topicSyncBranch`。子の `topic/autopilot-<N>` と取り違えない形）を
    topic の先頭から作り、専用の worktree（`.autopilot-worktrees/issue-sync-<EPIC>`）で develop を **merge** する
    （rebase しない）。競合したら `autopilot-resolve-conflict` の worker に解かせる（子の PR の解消と同じ確かめ方）。
 2. push して、topic 宛ての PR（draft にしない・本文は `Refs #<EPIC>`）を作る。
 3. 次の tick から、その PR の CI を見る。通ったら daemon が topic にマージし、topic → develop の PR の本文を直す。
-4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを 1 回書いて人間に任せる。
+4. 解けない・取り込む PR の CI が落ちた・また競合したときは、EPIC の Issue に 🙋 のコメントを書いて人間に任せる。
+   コメントですべきことは理由に合わせる。CI が落ちたときは「落ちたテストを直してください。CI が通れば daemon が
+   topic にマージします」、競合したときは「競合を解いてください」。
+5. 人間に渡したあとも、取り込む PR が open のあいだは追跡を消さず（`state.topicSyncs` の `handedOff`）、毎 tick
+   PR 1 本ぶんだけ読んで見続ける。人間が直して CI が通り `MERGEABLE` になったら、3. と同じく daemon が topic にマージする。
+   人間が自分でマージ・クローズしたら追跡をやめる（覚えている topic → develop の PR の mergeable は古いことがあるので、
+   それで取り込みを始め直さない。マージしたときは topic → develop の PR の本文を直す）。
+6. コメントは同じ取り込む PR・同じ理由で 1 回だけ（`shouldPostTopicSyncHandoff`）。理由が変わった（CI を直したら
+   競合した など）ときだけもう 1 回書く。コメントには目印 `<!-- autopilot-topic-sync-handoff pr=<N> cause=<ci|conflict> -->`
+   （`topicSyncHandoffMarker`）を付け、再起動で追跡を失っても、Bot の目印があれば書き直さない（`hasTopicSyncHandoffComment`。
+   EPIC のコメントを読むのは、メモリに印が無いときの 1 回だけ）。
 
 read は、子を topic にマージしたときに読む `getEpicPrFacts`（もとからある 1 回）に相乗りし、追加は取り込み中の
-PR の数だけ（`getPrMergeFacts`）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
+PR の数だけ（`getPrMergeFacts`）と、子のマージが起きない EPIC の見張りの 10 分ごとの一覧 1 回（見る EPIC が無ければ読まない）。取り込みの追跡は daemon のメモリ（`state.topicSyncs`）に持ち、再起動したら
 起動時の `bootEpicTopicPrs` で見つけ直す。
 
 ### リリース確認（分解済み EPIC の最後の確認）
@@ -587,11 +612,16 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    人間に渡さない**（観点だけを先に出す）。
 3. **人間が確かめる**: モニターの「作業机」の行（札「🚀 リリース確認」）のボタンが **「確認ページを開く」**（別タブ）になる
    （確認ページがまだ無いときは、プレビューへのリンクと、確認の結果を書くダイアログを出す）。確認ページで観点ごとの OK / NG・
-   決定待ちごとの答え・全体のコメントを書いて「答えを送る」を押し、モニターの行の ⋯ にある
-   **「確認ページの答えを AI に渡す」**（またはトラッカーの 🙋 を外す）で AI に渡す。worker が答えを読み、
-   `<!-- autopilot-release-review round=N -->` のコメントを Bot で書いてから 4. に進む。
+   決定待ちごとの答え・全体のコメントを書いて「答えを送る」を押し、モニターの行の主ボタン「確認ページを開く」の右にある
+   **「答えを AI に渡す」**（枠だけのボタン。⋯ の「確認ページの答えを AI に渡す」・トラッカーの 🙋 を外す、でも同じ）で AI に渡す
+   （`POST /delegate`。`humanAction` の `secondary`。develop へのマージを待つ行・確認ページの無い行には出ない）。
+   worker が答えを読み、`<!-- autopilot-release-review round=N -->` のコメントを Bot で書いてから 4. に進む。
+   **答えを送る前に渡したとき**（ページの答えが下書きのまま・同じ round の結果も PR のまだ受けていないレビューも無い・
+   観点を書いたあとに子が足されていない・`releasePageUnanswered`）は、worker は観点をまとめ直さず、トラッカーに「確認ページの答えがまだありません。答えを送ってから、
+   もう一度渡してください」と書いて 🙋 を戻す。
    AI といっしょに確かめるときは、セッションで「リリース確認 #<EPIC>」と頼む（スキル `.claude/skills/release-check/SKILL.md`。
-   AI が観点を 3〜5 件ずつのまとまりにして画面を動かし、人間の判定を確認ページに書くところまで手伝う）。
+   AI が観点を 3〜5 件ずつのまとまりにして画面を動かし、人間の判定を確認ページに書く。書いたあとは**セッションの AI が daemon の
+   `POST /delegate` で AI に渡す**。daemon が動いていない・断られたときだけ、人間に行の「答えを AI に渡す」を頼む）。
    **モニターのダイアログ「確認の結果を書く」も残す**（確認ページが開けないときの予備。⋯ の「✨ 確認の結果を書く」）。
    ダイアログは観点のコメントを整形して見せ、観点ごとに **OK / NG** と
    メモ、全体のコメントを書ける（`GET /release-check?issue=N` で押したときだけトラッカーのコメントを 1 回読む）。
@@ -679,6 +709,17 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
   開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
   指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
+- **2 回目からのペルソナの問い**（#3418）: 人間は 2 回目のリリース確認を、ペルソナ（`docs/personas/README.md` の技術の先生と
+  中 2 の生徒）の目で、機能性・安全性・操作性の 3 つで見ると決めた（1 回目は今のまま、主に機能性）。
+  - round が 2 以上の観点のコメントでは、worker が観点 Rn ごとに `- 問い（先生・操作性・分かる）: …` の行を 2〜4 つ書く。
+    問いは `release-check.js` の `PERSONA_QUESTIONS`（docs/personas の「3 つの観点」の表と同じ 10 個。表を直したらここも直す）から
+    選び、行は `personaQuestionLines` で作る。書く前に `missingPersonaQuestions` で、問いの無い観点が残っていないかを確かめる。
+  - ページ（データの `personaRound`・`aspects`、観点の `questions`）は、観点ごとに問いを並べ、機能性・安全性・操作性のそれぞれを
+    「OK / NG / 当てはまらない」で判定させる。観点の OK / NG は判定から決まる（どれかが NG なら NG、全部に答えて NG が無ければ OK）。
+  - 答えの `results[]` に任意の `aspects`（`{function, safety, usability}` の値が `ok` / `ng` / `na`）が入る。
+    `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
+    `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
+    直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
 - **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る。押すまでは下書き（`status: "draft"`）で、送ると
   `status: "submitted"` になり、ページは変えられない表示になる。
 - **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
@@ -979,6 +1020,13 @@ EPIC は「作業項目」ではなく「**トラッカー**」。
 sub-issue（本文に `autopilot-base: topic/...`）は、topic へのマージまで AI のおすすめで進める。
 develop へのマージ（EPIC の draft PR）はこれまでどおり人間。判断は `src/epic-flow.js`（純粋関数）、
 daemon 側の実行は `src/epic-merge.js`。
+
+- **EPIC の子はいつも topic 宛て**: decompose は sub-issue を作る前に `tools/autopilot/bin/epic-topic ensure <EPIC>` で
+  topic を決め（EPIC の本文の topic を継ぐ → 子の本文の topic → リモートの `topic/<scope>-<EPIC>` → 無ければ develop から作る。
+  判断は `release-check.js` の `decomposeTopicPlan`）、🧱 infra と 🚀 after-release 以外のすべての子の本文に
+  `autopilot-base: <topic>` を書く。作ったあとは `epic-topic check <EPIC>`（`childrenMissingTopicBase`）で確かめる。
+  EPIC の本文に `autopilot-base:` が無いと子が develop 宛てになり、人間が sub-issue ごとに develop へのマージを頼まれていたため。
+  セッションの AI・人間が EPIC の子を手で作ったときも、`epic-topic check` で確かめられる。
 
 - **途中の 🙋 は 3 つだけ**: ① 3 案以上に分かれる判断 ② 直しを 3 回しても Must が残る ③ エラーで続けられない
   （認証・使用量・壊れた環境）。それ以外は worker が結果ファイルの `decisions` に書いて先へ進む

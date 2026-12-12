@@ -1,160 +1,81 @@
 <!DOCTYPE html>
+<!-- Built by assignments/src/pages/build.mjs from the catalog. Do not edit by hand. -->
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>スモウルビー標準課題</title>
-    <meta name="description" content="スモウルビーの標準課題。授業ごとのワークシート（生徒用・先生用）・評価規準・スモウルビーの地図などを CC0 で公開しています。">
-    <link rel="canonical" href="https://smalruby.app/assignments/">
-    <link rel="shortcut icon" href="../static/favicon.ico">
-    <style>
-        :root {
-            --ink: #1f2430;
-            --muted: #5a6070;
-            --line: #d9dce3;
-            --accent: #855cd6;
-            --bg: #f7f7fb;
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--ink);
-            font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", Meiryo, sans-serif;
-            line-height: 1.6;
-        }
-        header { background: var(--accent); color: #fff; padding: 20px 16px; }
-        header h1 { margin: 0; font-size: 1.5rem; }
-        header p { margin: 4px 0 0; }
-        main { max-width: 960px; margin: 0 auto; padding: 16px; }
-        section.series {
-            background: #fff;
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            padding: 16px;
-            margin: 16px 0;
-        }
-        h2 { margin: 0 0 4px; font-size: 1.2rem; }
-        .meta { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px; }
-        ol { padding-left: 1.4em; margin: 0; }
-        li { padding: 8px 0; border-top: 1px solid var(--line); }
-        li:first-child { border-top: 0; }
-        .title { font-weight: bold; }
-        .links a { margin-right: 12px; white-space: nowrap; }
-        .flow { font-size: 0.9rem; }
-        .id { color: var(--muted); font-size: 0.8rem; word-break: break-all; }
-        a { color: #4c3a9c; }
-        footer { color: var(--muted); font-size: 0.85rem; padding: 0 16px 24px; max-width: 960px; margin: 0 auto; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>スモウルビー標準課題</title>
+<meta name="description" content="スモウルビーの標準課題。小学校・中学校・高校の授業でそのまま使えるワークシート・記入例・評価規準を CC0 で公開しています。">
+<link rel="canonical" href="https://smalruby.app/assignments/">
+<link rel="shortcut icon" href="../static/favicon.ico">
+<style>
+:root{--text:#575E75;--action:#3373CC;--action-dark:#2F6ABC;--border:rgba(0,0,0,.15);--bg:#F9F9F9}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
+a{color:var(--action)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
+.head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
+.head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
+.head .crumb{font-size:15px}.head .crumb b{font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:24px 48px 32px}
+h1{font-size:22px;font-weight:700;margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:700;margin:24px 0 8px}
+.lbl{font-size:12px}.lead{margin:8px 0 0;max-width:52em}
+.title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px}
+.btn{display:inline-flex;align-items:center;gap:.25rem;min-height:36px;padding:0 1rem;border-radius:4px;font-weight:700;font-size:14px;white-space:nowrap;text-decoration:none}
+.btn:focus-visible,.tab:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.primary{background:var(--action);border:1px solid var(--action-dark);color:#fff}.primary:hover{background:var(--action-dark)}
+.secondary{background:#fff;border:1px solid var(--border);color:var(--action)}
+.secondary:hover,.text:hover{background:var(--bg);color:var(--action-dark)}
+.text{color:var(--action);padding:0 .625rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.875rem;margin:16px 0}
+.card{border:1px solid var(--border);border-radius:.5rem;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.band{min-height:4rem;padding:.5rem .875rem;color:#fff;display:flex;flex-direction:column;justify-content:center}
+.band b{font-size:17px;font-weight:700;line-height:1.3}.band span{font-size:12px}
+.card.big .band{min-height:5.5rem}.card.big .band b{font-size:22px}
+.card-body{padding:.6rem .875rem;flex:1}.card-body p{margin:0 0 4px}
+.card-foot{border-top:1px solid var(--border);padding:4px 6px;display:flex;flex-wrap:wrap;gap:2px}
+.card-foot .btn{min-height:32px}
+.info{border:1px solid var(--border);border-radius:.5rem;padding:10px 16px;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin:16px 0}
+.info b{font-weight:700}.info .name{color:var(--action)}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#E9F1FC;color:var(--action-dark)}
+.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:#fff}
+th{font-size:12px;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg)}
+td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.c{text-align:center}.nowrap{white-space:nowrap}.detail{display:block;font-size:12px}tr.self td{background:#F0F4FB;font-weight:700}
+td a{font-weight:700;white-space:nowrap}
+.flow{font-size:12px;margin-top:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--border);margin:16px 0}
+.tab{padding:8px 14px;font-weight:700;color:var(--text);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--action);border-color:var(--action)}
+.panel>h2:first-child{margin-top:0}
+.note{background:#FEF3E5;color:#7A4D1F;border-radius:4px;padding:8px 12px;font-size:13px;margin:16px 0}
+.share{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-start}
+.share .url{font:700 17px/1.4 Menlo,Consolas,monospace;margin:4px 0 8px}
+.qr{border:1px solid var(--border);border-radius:.5rem;padding:8px;background:#fff;line-height:0}
+code{font-family:Menlo,Consolas,monospace}
+.sources{font-size:12px;margin:6px 0 0;padding-left:1.2em}
+footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
+@media (max-width:620px){main{padding:16px}footer{padding:0 16px 16px}.head{padding:8px 12px}.head .sep{display:none}.card.big .band{min-height:4rem}}
+</style>
 </head>
 <body>
-    <header>
-        <h1>スモウルビー標準課題</h1>
-        <p>授業 1 時間 = 1 つの課題（問題解決のように同じ作品を何時間も作るものは、まとめて 1 つの課題）。ワークシートと評価規準を、そのまま印刷して使えます。</p>
-    </header>
-    <main>
-        <section class="series" data-series="es-pg-kyou-kara-programmer">
-            <h2>小学校 きょうからプログラマー</h2>
-            <p class="meta">小学 4〜6 年。スモウルビーのレッスン「きょうからプログラマー」と合わせて使います。</p>
-            <ol>
-                <li data-assignment="es-pg-kyou-kara-programmer-01-first-step">
-                    <span class="title">はじめの一歩（スモウルビーの地図と最初の 5 分）</span>
-                    <div class="links"><a href="es-pg-kyou-kara-programmer-01-first-step/map.pdf">スモウルビーの地図</a><a href="es-pg-kyou-kara-programmer-01-first-step/script.pdf">最初の 5 分の台本（先生用）</a></div>
-                    <div class="id">es-pg-kyou-kara-programmer-01-first-step</div>
-                </li>
-            </ol>
-        </section>
-        <section class="series" data-series="jhs-tech-d2-chat">
-            <h2>中学校 技術・家庭科〈技術分野〉D(2) 双方向性のあるコンテンツ（チャットを作ろう）</h2>
-            <p class="meta">8 時間（中学 2 年）。スモウルビーのレッスン「チャットをつくろう」と合わせて使います。
-                <a href="jhs-tech-d2-chat/rubric.pdf">評価規準とルーブリック（先生用・PDF）</a></p>
-            <ol>
-                <li data-assignment="jhs-tech-d2-chat-01-intro">
-                    <span class="title">第 1 時 双方向性のあるコンテンツとスモウルビー</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-01-intro/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-01-intro/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-01-intro</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-02-input-output">
-                    <span class="title">第 2 時 使用者の働きかけと応答</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-02-input-output/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-02-input-output/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-02-input-output</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-03-message">
-                    <span class="title">第 3 時 メッセージで 2 人がやりとりする</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-03-message/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-03-message/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-03-message</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-04-mesh">
-                    <span class="title">第 4 時 ネットワークを利用したプログラム（メッシュ）</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-04-mesh/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-04-mesh/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-04-mesh</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-05-find-problems">
-                    <span class="title">第 5 時 チャットを便利・快適・安全にする</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-05-find-problems/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-05-find-problems/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-05-find-problems</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-06-design">
-                    <span class="title">第 6 時 便利・快適・安全なチャットを設計しよう</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-06-design/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-06-design/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-06-design</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-07-build-debug">
-                    <span class="title">第 7 時 チャットを作ろう（制作とデバッグ）</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-07-build-debug/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-07-build-debug/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-07-build-debug</div>
-                </li>
-                <li data-assignment="jhs-tech-d2-chat-08-evaluate-improve">
-                    <span class="title">第 8 時 評価・改善とまとめ</span>
-                    <div class="links"><a href="jhs-tech-d2-chat-08-evaluate-improve/worksheet.pdf">生徒用</a><a href="jhs-tech-d2-chat-08-evaluate-improve/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d2-chat-08-evaluate-improve</div>
-                </li>
-            </ol>
-        </section>
-        <section class="series" data-series="jhs-tech-d3-control">
-            <h2>中学校 技術・家庭科〈技術分野〉D(3) 計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h2>
-            <p class="meta">10 時間（中学 3 年）。アーテックロボの Studuino 基板と、スモウルビーのレッスン「自動でセンサーとモーターでうごかそう」と合わせて使います。
-                問題解決の第 6〜10 時は、1 つの作品を作り続けるので 1 つの課題にしています。</p>
-            <ol>
-                <li data-assignment="jhs-tech-d3-control-01-intro">
-                    <span class="title">第 1 時 計測・制御システムとスモウルビー</span>
-                    <div class="links"><a href="jhs-tech-d3-control-01-intro/worksheet.pdf">生徒用</a><a href="jhs-tech-d3-control-01-intro/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d3-control-01-intro</div>
-                </li>
-                <li data-assignment="jhs-tech-d3-control-02-sensor-led">
-                    <span class="title">第 2 時 機器をつなぎ、センサーと LED をためそう</span>
-                    <div class="links"><a href="jhs-tech-d3-control-02-sensor-led/worksheet.pdf">生徒用</a><a href="jhs-tech-d3-control-02-sensor-led/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d3-control-02-sensor-led</div>
-                </li>
-                <li data-assignment="jhs-tech-d3-control-03-auto-light">
-                    <span class="title">第 3 時 自動点灯 LED ライトを作ろう</span>
-                    <div class="links"><a href="jhs-tech-d3-control-03-auto-light/worksheet.pdf">生徒用</a><a href="jhs-tech-d3-control-03-auto-light/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d3-control-03-auto-light</div>
-                </li>
-                <li data-assignment="jhs-tech-d3-control-04-motor">
-                    <span class="title">第 4 時 モーターでスイッチを動かそう</span>
-                    <div class="links"><a href="jhs-tech-d3-control-04-motor/worksheet.pdf">生徒用</a><a href="jhs-tech-d3-control-04-motor/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d3-control-04-motor</div>
-                </li>
-                <li data-assignment="jhs-tech-d3-control-05-iot">
-                    <span class="title">第 5 時 はなれた場所から計測・制御しよう（IoT）</span>
-                    <div class="links"><a href="jhs-tech-d3-control-05-iot/worksheet.pdf">生徒用</a><a href="jhs-tech-d3-control-05-iot/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d3-control-05-iot</div>
-                </li>
-                <li data-assignment="jhs-tech-d3-control-06-problem-solving">
-                    <span class="title">第 6〜10 時 問題を解決する計測・制御システムを作ろう（5 時間）</span>
-                    <div class="flow">課題発見（8 ページ）→ 設計（9 ページ）→ 制作とデバッグ（10 ページ・2 時間）→ 発表・評価（11 ページ）→ 改修とまとめ（12 ページ）</div>
-                    <div class="links"><a href="jhs-tech-d3-control-06-problem-solving/worksheet.pdf">生徒用</a><a href="jhs-tech-d3-control-06-problem-solving/worksheet-teacher.pdf">先生用</a></div>
-                    <div class="id">jhs-tech-d3-control-06-problem-solving</div>
-                </li>
-            </ol>
-        </section>
-    </main>
-    <footer>
-        <p>ここにある課題・ワークシート・評価規準・地図・台本は <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.ja">CC0 1.0（パブリックドメイン）</a>です。自由にコピー・改変・配布できます（出典の表示は不要）。</p>
-        <p>課題の説明は <a href="index.json">index.json</a> と各課題の <code>assignment.json</code> にあります。
-            各課題の URL は <code>/assignments/&lt;課題のID&gt;/</code>（最新）と <code>/assignments/&lt;課題のID&gt;/&lt;版&gt;/</code>（版を固定）です。</p>
-        <p><a href="../">スモウルビーを開く</a></p>
-    </footer>
+<header class="head"><a class="back" href="../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><b>標準課題</b></nav></header>
+<main>
+<div class="title"><h1>標準課題</h1></div>
+<p class="lead">授業でそのまま使える、プログラミングの標準課題です。1時間ずつのワークシート・記入例・評価規準を、無料（CC0）で公開しています。クラス管理で、そのまま課題として配れます。</p>
+<div class="cards">
+<div class="card big" data-school="es"><div class="band" style="background:#0A8562"><b>小学校</b><span>小学校学習指導要領（平成29年告示）</span></div><div class="card-body"><p>各教科と総合的な学習の時間の中で、ブロックで「順に・くり返し・もし」を体験します。ふりがな付きのRubyにも進めます。</p><p class="lbl">1単元・準備中 5</p></div><div class="card-foot"><a class="btn text" href="es/">小学校の単元を見る</a></div></div>
+<div class="card big" data-school="jhs"><div class="band" style="background:#3373CC"><b>中学校</b><span>中学校学習指導要領（平成29年告示）</span></div><div class="card-body"><p>技術分野のD(2)・D(3)を、教科書の流れのまま8〜10時間で学びます。ネットワーク（メッシュ）と計測・制御まで、1つの道具で扱えます。</p><p class="lbl">2単元</p></div><div class="card-foot"><a class="btn text" href="jhs/">中学校の単元を見る</a></div></div>
+<div class="card big" data-school="hs"><div class="band" style="background:#774DCB"><b>高校</b><span>高等学校学習指導要領（平成30年告示）</span></div><div class="card-body"><p>情報Iのプログラミングを、共通テストと同じ日本語の表記（DNCL）とRubyの両方で学びます。ブロックから文字のプログラムへ橋をかけます。</p><p class="lbl">準備中 2</p></div><div class="card-foot"><a class="btn text" href="hs/">高校の単元を見る</a></div></div>
+</div>
+<div class="info"><b>スモウルビーでできること</b><span><b class="name">ブロック</b> 小学校から</span><span><b class="name">Ruby</b> ふりがな付きも</span><span><b class="name">日本語の表記</b> 共通テストと同じ</span><span><b class="name">レッスン</b> チャレンジで自習</span><span><b class="name">クラス管理</b> 配って集める</span><span><b class="name">メッシュと機器</b> 通信と計測・制御</span></div>
+</main>
+<footer>標準課題の資料は CC0 1.0 で公開しています。先生用の資料も公開の資料です。生徒の入口には出しません。</footer>
 </body>
 </html>

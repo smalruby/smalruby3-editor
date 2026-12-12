@@ -13,15 +13,17 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { currentAssignmentFor, lessonDateKey } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
-import { isStandardTopicSection, standardNumberOf } from '../../lib/classroom-standard-assignments.js';
+import { isStandardTopicSection, standardMarkNumbers } from '../../lib/classroom-standard-assignments.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import isImeComposing from '../../lib/ime-composing.js';
+import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -382,6 +384,7 @@ const AssignmentRow = ({
     onUpdateAssignmentMeta,
     onDownloadAssignment,
     onShare,
+    standardNumber,
 }) => {
     const intl = useIntl();
     const handleOpen = useCallback(
@@ -420,7 +423,6 @@ const AssignmentRow = ({
     );
 
     const id = classroom.classroomId;
-    const standardNumber = standardNumberOf(classroom.standardSource, null);
     // The lesson date in the user's time zone: a lesson stored as local midnight would be the
     // day before in UTC, so the first 10 characters of the ISO time are not used (#1960).
     const dateValue = lessonDateKey(classroom) || '';
@@ -454,15 +456,16 @@ const AssignmentRow = ({
                             />
                         </span>
                     ) : null}
-                    {/* 標準課題から作った課題の印 (#3036): 何時間めか（R5: 文字のラベル）。 */}
+                    {/* 標準課題から作った課題の印 (#3036): 単元の第何時か（R5: 文字のラベル）。
+                        単元の時間が 2 種類以上あるときだけ（#3424・standardMarkNumbers）。 */}
                     {standardNumber ? (
                         <span
                             className={styles.boardRowStandardMark}
                             data-testid={`classroom-board-standard-mark-${id}`}
                         >
                             <FormattedMessage
-                                defaultMessage="📘 Hour {number}"
-                                description="Per-row label on an assignment created from a standard assignment: which hour of the unit (#3036)"
+                                defaultMessage="📘 Session {number}"
+                                description="Per-row label on an assignment created from a standard assignment: which session of the unit (#3036, #3424)"
                                 id="gui.classroom.board.standardMark"
                                 values={{ number: standardNumber }}
                             />
@@ -734,6 +737,7 @@ AssignmentRow.propTypes = {
     onShare: PropTypes.func,
     onToggle: PropTypes.func.isRequired,
     onUpdateAssignmentMeta: PropTypes.func.isRequired,
+    standardNumber: PropTypes.number,
     summary: PropTypes.shape({
         data: PropTypes.shape({
             capacity: PropTypes.number,
@@ -834,6 +838,41 @@ StreamItem.propTypes = {
         key: PropTypes.string.isRequired,
         type: PropTypes.oneOf(['created', 'archived', 'expiring']).isRequired,
     }).isRequired,
+    onOpen: PropTypes.func.isRequired,
+};
+
+/**
+ * The way to the standard assignments under an empty text (#3430): a class with no assignment
+ * says that a whole unit can be made at once, with a secondary button (R2: the primary one stays
+ * ［＋ 作成 ▾］). The same screen as［＋ 作成 ▾］→「📘 標準課題」 opens.
+ * @param {object} props - component props
+ * @param {string} props.testId - data-testid of the block; the button gets `${testId}-open`
+ * @param {boolean} props.isLoading - disable while a request runs (as［＋ 作成 ▾］)
+ * @param {Function} props.onOpen - opens the standard assignments
+ * @returns {React.ReactElement} the hint and the button
+ */
+const EmptyStandardHint = ({ testId, isLoading, onOpen }) => (
+    <div data-testid={testId}>
+        <p className={styles.boardEmptyStandardText}>
+            <FormattedMessage
+                defaultMessage="📘 You can create a whole unit of assignments at once from the standard assignments."
+                description="Hint under the empty text of a class with no assignment: the standard assignments (#3430)"
+                id="gui.classroom.board.emptyStandardHint"
+            />
+        </p>
+        <ClassroomButton dataTestId={`${testId}-open`} disabled={isLoading} variant="secondary" onClick={onOpen}>
+            <FormattedMessage
+                defaultMessage="📘 Create from standard assignments"
+                description="Button under the empty text of a class: opens the standard assignments (#3430)"
+                id="gui.classroom.board.emptyStandardButton"
+            />
+        </ClassroomButton>
+    </div>
+);
+
+EmptyStandardHint.propTypes = {
+    testId: PropTypes.string.isRequired,
+    isLoading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
 };
 
@@ -1094,6 +1133,8 @@ const TeacherAssignmentBoard = ({
     onUpdateAssignmentMeta,
     onUpdateGroup,
     onUpdateGroupTopics,
+    rowMemory,
+    screenMemory,
     shared,
 }) => {
     const intl = useIntl();
@@ -1108,21 +1149,29 @@ const TeacherAssignmentBoard = ({
         [onTabChange],
     );
     const [showTopicDialog, setShowTopicDialog] = useState(false);
-    const [showInlineCreate, setShowInlineCreate] = useState(false);
+    // The open screen (create, reuse, settings) and what was typed in it come back after a
+    // hide of class management, which unmounts the board (#3243). Another class starts anew.
+    const keptScreen = useHideStore(screenMemory, `board:${group.groupId}`);
+    const [showInlineCreate, setShowInlineCreate] = useKeptState(keptScreen, 'showInlineCreate', false);
     // 「レッスン」(#1780) uses the same create screen; the new assignment then
     // opens with the first lesson chosen.
-    const [createLesson, setCreateLesson] = useState(false);
-    const [newAssignmentName, setNewAssignmentName] = useState('');
-    const [showReuse, setShowReuse] = useState(false);
+    const [createLesson, setCreateLesson] = useKeptState(keptScreen, 'createLesson', false);
+    const [newAssignmentName, setNewAssignmentName] = useKeptState(keptScreen, 'newAssignmentName', '');
+    const [showReuse, setShowReuse] = useKeptState(keptScreen, 'showReuse', false);
     // ［＋ 作成 ▾］→「📘 標準課題」(#3036) と、作ったあとの成功の知らせ（作った数）。
     const [showStandard, setShowStandard] = useState(false);
     const [standardCreated, setStandardCreated] = useState(0);
-    const [reuseFilterGroupId, setReuseFilterGroupId] = useState('');
+    // 単元の見出しのチェックで外した作成済みの時間の数（#3432。作ったあとの知らせに出す）。
+    const [standardSkipped, setStandardSkipped] = useState(0);
+    const [reuseFilterGroupId, setReuseFilterGroupId] = useKeptState(keptScreen, 'reuseFilterGroupId', '');
     const [showArchived, setShowArchived] = useState(false);
     // ［⚙ クラスの設定］ at the right of the tabs opens the settings inside the class.
-    const [showSettings, setShowSettings] = useState(false);
+    const [showSettings, setShowSettings] = useKeptState(keptScreen, 'showSettings', false);
     const topics = Array.isArray(group.topics) ? group.topics : [];
     const sections = buildAssignmentSections(classrooms, topics);
+    // 「📘 第 N 時」は、課題の standardSource の id を目録で引いて決める（標準課題の課題があるときだけ読む）。
+    const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
+    const standardMarks = standardMarkNumbers(classrooms, standardIndex);
     // Archived assignments of this class (issue #1051), newest first. Shown
     // in a collapsed section so an accidental archive is always recoverable.
     const archivedRows = (archivedClassrooms || [])
@@ -1211,14 +1260,21 @@ const TeacherAssignmentBoard = ({
         setStandardCreated(0);
         setShowStandard(true);
     }, [resetSubViewForms]);
+    // From the empty stream (#3430): the standard assignments are a screen of［授業］, so closing
+    // it comes back to［授業］, where the created assignments are listed.
+    const handleOpenStandardFromStream = useCallback(() => {
+        setTab('classwork');
+        handleOpenStandard();
+    }, [setTab, handleOpenStandard]);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
-        async (creations) => {
+        async (creations, { skipped = 0 } = {}) => {
             const made = await onCreateFromStandard(group, creations);
             // 作れたものがあれば授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
             if (made > 0) {
                 setShowStandard(false);
                 setStandardCreated(made);
+                setStandardSkipped(skipped);
                 setTab('classwork');
             }
         },
@@ -1305,10 +1361,29 @@ const TeacherAssignmentBoard = ({
     // Accordion (B7): one open row at a time. Its counts and description are
     // loaded when it opens (not with the list) and kept for this board.
     // The ✕ of the assignment detail comes back with that assignment's row open (#2089).
-    const [openId, setOpenId] = useState(
-        initialOpenId && classrooms.some((c) => c.classroomId === initialOpenId) ? initialOpenId : null,
+    // Hiding class management (Esc,「← エディタに戻る」) unmounts the board, so the open row
+    // and the counts already read are also kept in the container's `rowMemory` and read back
+    // when it is shown again (#3254). Only for a hide: leaving the board while it is shown (an
+    // assignment, the class list) forgets them, and so does another class.
+    const kept = rowMemory && rowMemory.rows && rowMemory.rows.groupId === group.groupId ? rowMemory.rows : null;
+    const hasRow = (id) => !!id && classrooms.some((c) => c.classroomId === id);
+    const [openId, setOpenId] = useState(() => {
+        if (hasRow(initialOpenId)) return initialOpenId;
+        return kept && hasRow(kept.openId) ? kept.openId : null;
+    });
+    // A load still on its way when the board was hidden never lands here: drop it so it is read again.
+    const [summaries, setSummaries] = useState(() =>
+        kept ? Object.fromEntries(Object.entries(kept.summaries).filter(([, v]) => !v.loading)) : {},
     );
-    const [summaries, setSummaries] = useState({});
+    useEffect(() => {
+        if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
+    }, [rowMemory, group.groupId, openId, summaries]);
+    useEffect(
+        () => () => {
+            if (rowMemory && !rowMemory.hidden) rowMemory.rows = null;
+        },
+        [rowMemory],
+    );
     const summariesRef = useRef(summaries);
     summariesRef.current = summaries;
     // Load a row's summary once (the opened row and the stream card share it), but retry
@@ -1387,6 +1462,13 @@ const TeacherAssignmentBoard = ({
         }
         if (onInitialOpenUsed) onInitialOpenUsed();
         // Mount only: the row is opened once, not again when the props change.
+    }, []);
+    // Once on mount: the row kept open through a hide (#3254) whose counts were still loading
+    // then (dropped above) is read again; counts already read are used as they are.
+    useEffect(() => {
+        const classroom = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        if (classroom) ensureSummary(classroom);
+        // Mount only, like the open-once row above.
     }, []);
     const handleRenameTopic = useCallback(
         (name, to) => onUpdateGroupTopics(group.groupId, { action: 'rename', name, to }),
@@ -1501,6 +1583,7 @@ const TeacherAssignmentBoard = ({
                         isLoading={isLoading || archiving}
                         onCancel={handleCloseSettings}
                         onUpdateGroup={handleUpdateGroupInClass}
+                        screenMemory={screenMemory}
                     />
                 </TeacherSubView>
             </TeacherScreen>
@@ -1724,13 +1807,22 @@ const TeacherAssignmentBoard = ({
                             the class has many entries. */}
                         <div className={styles.boardList} data-testid="classroom-board-stream">
                             {streamEvents.length === 0 ? (
-                                <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
-                                    <FormattedMessage
-                                        defaultMessage="Nothing here yet. Assignments you create are listed here."
-                                        description="Empty state of the stream tab of a class"
-                                        id="gui.classroom.board.streamEmpty"
-                                    />
-                                </p>
+                                <div className={styles.boardEmptyBox}>
+                                    <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
+                                        <FormattedMessage
+                                            defaultMessage="Nothing here yet. Assignments you create are listed here."
+                                            description="Empty state of the stream tab of a class"
+                                            id="gui.classroom.board.streamEmpty"
+                                        />
+                                    </p>
+                                    {onCreateFromStandard ? (
+                                        <EmptyStandardHint
+                                            isLoading={isLoading}
+                                            testId="classroom-board-stream-empty-standard"
+                                            onOpen={handleOpenStandardFromStream}
+                                        />
+                                    ) : null}
+                                </div>
                             ) : (
                                 <ul className={styles.streamItems}>
                                     {streamEvents.map((event) => (
@@ -1751,12 +1843,15 @@ const TeacherAssignmentBoard = ({
                     <span className={styles.sharedAlertText}>
                         <FormattedMessage
                             defaultMessage={
-                                '✓ Created {count, plural, one {# assignment} other {# assignments}} (in the order of the unit). ' +
-                                'Set the lesson date and share the join code on each assignment.'
+                                '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. ' +
+                                '{skipped, plural, =0 {} =1 {1 already created was not created again. } ' +
+                                'other {# already created were not created again. }}' +
+                                'The lesson date is set to today (change it from the ⋮ on the assignment row). ' +
+                                'The join code is shown on each assignment.'
                             }
-                            description="Success alert after creating assignments from the standard assignments (#3036)"
+                            description="Success alert after creating assignments from the standard assignments (#3036), with the already created hours left out (#3432)"
                             id="gui.classroom.board.standardCreated"
-                            values={{ count: standardCreated }}
+                            values={{ count: standardCreated, skipped: standardSkipped }}
                         />
                     </span>
                 </div>
@@ -1812,11 +1907,13 @@ const TeacherAssignmentBoard = ({
                     onCancel={shared.handleClosePasscodeImport}
                     onImport={shared.handleImportByPasscode}
                     onLookup={shared.handleLookupPasscode}
+                    screenMemory={screenMemory}
                 />
             ) : shared && shared.showCatalog ? (
                 <SharedAssignmentCatalog group={group} isLoading={isLoading} shared={shared} />
             ) : showStandard ? (
                 <TeacherStandardAssignments
+                    classrooms={classrooms}
                     isLoading={isLoading}
                     onCancel={handleCloseStandard}
                     onCreate={handleCreateFromStandard}
@@ -1980,14 +2077,27 @@ const TeacherAssignmentBoard = ({
                 // R6: only this list frame scrolls (its length follows the number of
                 // assignments); the tabs and［＋ 作成 ▾］stay visible above it.
                 <div className={styles.boardList} data-testid="classroom-board-list">
-                    {sections.length === 0 ? (
-                        <p className={styles.boardEmpty} data-testid="classroom-board-empty">
-                            <FormattedMessage
-                                defaultMessage={'No assignments yet. Choose "+ Create" → "Assignment" to add one.'}
-                                description="Empty state of the assignment board"
-                                id="gui.classroom.board.empty"
-                            />
-                        </p>
+                    {/* No assignment yet (#3430): a class with only topics has empty topic sections,
+                        and is still empty. */}
+                    {classrooms.length === 0 ? (
+                        <div className={styles.boardEmptyBox}>
+                            <p className={styles.boardEmpty} data-testid="classroom-board-empty">
+                                <FormattedMessage
+                                    defaultMessage={
+                                        'No assignments yet. Choose "+ Create" → "Assignment" to add one.'
+                                    }
+                                    description="Empty state of the assignment board"
+                                    id="gui.classroom.board.empty"
+                                />
+                            </p>
+                            {onCreateFromStandard ? (
+                                <EmptyStandardHint
+                                    isLoading={isLoading}
+                                    testId="classroom-board-empty-standard"
+                                    onOpen={handleOpenStandard}
+                                />
+                            ) : null}
+                        </div>
                     ) : null}
                     {sections.map((section) => (
                         <div
@@ -2018,6 +2128,7 @@ const TeacherAssignmentBoard = ({
                                         onShare={shared ? shared.handleOpenShareFor : null}
                                         onToggle={handleToggleRow}
                                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
+                                        standardNumber={standardMarks[classroom.classroomId]}
                                     />
                                 ))}
                             </ul>
@@ -2124,6 +2235,13 @@ TeacherAssignmentBoard.propTypes = {
     onShowClassList: PropTypes.func.isRequired,
     /** ［採点］のタブ。このクラスの採点の画面を開く。 */
     onShowGrading: PropTypes.func,
+    /**
+     * The open row and the counts read, kept by the container while class management is
+     * hidden (#3254): `hidden` is set by the container before the screen unmounts.
+     */
+    rowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
+    /** Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`). */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
     onTabChange: PropTypes.func,

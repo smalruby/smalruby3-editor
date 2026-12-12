@@ -6,6 +6,10 @@
 //   - 答え:           runtime の 'ANSWER' イベント（「聞いて待つ」に入力したとき）
 //   - 基板の命令・センサーの読み: Studuino の拡張機能の 'STUDUINO_COMMAND_LOG' イベント（実機でも練習用の基板でも
 //                     同じ記録）。'STUDUINO_COMMAND_LOG_CLEAR'（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す
+//   - ルビータブの書きかえ: エディタが、書きかえた Ruby をブロックに変えたときに runtime へ出す
+//                     RUBY_EDIT_APPLIED_EVENT（emitRubyEditApplied・#3042）
+//   - 練習ゲーム:     甲子園の拡張機能の 'KOSHIEN_MOCK_STATE' イベント（練習ゲームの状態）。見張りを始めたあとに
+//                     始まったゲームの状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
 //                     （いまのタブ・クイズの答え。attachGoalMonitor の getUi・#2134）
 // 判定は、何か記録があったあとの次の step（runtime の 'BEFORE_STEP'）で 1 回だけ行う。
@@ -16,6 +20,7 @@ import {
     recordAnswer,
     recordBoardEntry,
     recordExecution,
+    recordRubyEdit,
     recordSay,
     startRun,
 } from './goal';
@@ -24,6 +29,41 @@ import { hookOpcodeExecution, resetExecuteCaches } from './vm-execution-hook';
 // scratch-vm の scratch3_smalrubot_s1/command-log.js のイベント名（#2193）
 export const STUDUINO_COMMAND_LOG_EVENT = 'STUDUINO_COMMAND_LOG';
 export const STUDUINO_COMMAND_LOG_CLEAR_EVENT = 'STUDUINO_COMMAND_LOG_CLEAR';
+
+// ルビータブで書きかえた Ruby をブロックに変えた（エディタが出す。scratch-vm は出さない・#3042）
+export const RUBY_EDIT_APPLIED_EVENT = 'SMALRUBY_RUBY_EDIT_APPLIED';
+
+/**
+ * ルビータブで書きかえた Ruby をブロックに変えたことを runtime に知らせる（goal の `rubyEdited` が見る）。
+ * 旗・タブの切りかえ・ルビータブの実行など、書きかえた Ruby を変えたところから呼ぶ。日本語のプログラムでは呼ばない。
+ * @param {object} vm - VM。
+ */
+export const emitRubyEditApplied = (vm) => {
+    if (vm && vm.runtime && typeof vm.runtime.emit === 'function') vm.runtime.emit(RUBY_EDIT_APPLIED_EVENT);
+};
+
+// scratch-vm の extensions/koshien/index.js のイベント名（練習ゲームの状態が変わるたびに出る）
+export const KOSHIEN_MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
+
+/**
+ * 練習ゲームの状態（`runtime.koshienMockState` と同じ形）から、自分のプレイヤーの分を取り出す。
+ * @param {?object} state - 練習ゲームの状態。
+ * @returns {?object} `{status, score, goalTurn, items, turn, over}`。ゲームがまだ無ければ null。
+ */
+export const readKoshienPlayer = (state) => {
+    const game = state && state.game;
+    if (!game || !Array.isArray(game.pawns)) return null;
+    const pawn = game.pawns.find((one) => one && one.isUser);
+    if (!pawn) return null;
+    return {
+        status: pawn.status,
+        score: pawn.score,
+        goalTurn: typeof pawn.goalTurn === 'number' ? pawn.goalTurn : null,
+        items: { ...(pawn.items || {}) },
+        turn: game.turn,
+        over: Boolean(game.over),
+    };
+};
 
 const originalTargets = (runtime) => (runtime.targets || []).filter((target) => target.isOriginal !== false);
 
@@ -71,9 +111,10 @@ const variablesOf = (target) => Object.values(target.variables || {});
  * @param {object} baselineCostumes - 見張りを始めたときの takeCostumeCounts。
  * @param {object} [baselinePositions] - 見張りを始めたときの takePositions。
  * @param {object} [ui] - エディタの画面の状態（`{activeTab, partQuizSolved, readinessAnswered}`）。
+ * @param {?object} [koshienState] - 見張りを始めたあとに始まったゲームの、いちばん新しい練習ゲームの状態（無ければ null）。
  * @returns {object} snapshot。
  */
-export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = {}) => {
+export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = {}, koshienState = null) => {
     const runtime = vm.runtime;
     const targets = originalTargets(runtime);
     const variables = [];
@@ -95,6 +136,7 @@ export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = 
         positions: takePositions(runtime),
         baselinePositions,
         ui,
+        koshien: readKoshienPlayer(koshienState),
         variables,
         isExtensionLoaded: (id) =>
             Boolean(extensionManager && typeof extensionManager.isExtensionLoaded === 'function') &&
@@ -160,6 +202,12 @@ export const describeThread = (thread, runtime) => {
 
 // メッセージを送るブロック（goal.js の BROADCAST_OPCODES と同じ）
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
+
+// 拍の数だけ待つ音楽のブロック。待つあいだ毎フレーム呼ばれるので、待ちの呼び直し（スタックのタイマーがもうある）は
+// 記録しない（「ドラムを 3 回鳴らした」を、鳴らした回数で数える・#2796）
+const MUSIC_TIMED_OPCODES = new Set(['music_playDrumForBeats', 'music_restForBeats', 'music_playNoteForBeats']);
+const isWaitingRecall = (opcode, util) =>
+    MUSIC_TIMED_OPCODES.has(opcode) && Boolean(util.stackFrame && util.stackFrame.timer);
 
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
@@ -227,6 +275,12 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     // 最後にブロックを動かした run。「言う」「聞いて待つ」は、見張りが呼ばれたすぐあとに同じブロックの中で
     // 'SAY' を出すので、言ったスクリプトはこの run（said の trigger 用）
     let lastRun = null;
+    // 見張りを始めてから始まったゲームの、いちばん新しい練習ゲームの状態
+    let koshienState = null;
+    // 見張りを始めたあとに新しいゲームが始まったか。新しいゲームは、拡張機能の reset（game が null の状態）を
+    // 出してから始まる。それまでに届いた状態は前のゲームのもの（ゴールしたあとも、動いたままのプログラムが
+    // 「ターン終了」を呼ぶたびにゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
+    let koshienFresh = !(runtime.koshienMockState && runtime.koshienMockState.game);
 
     const runFor = (thread) => {
         let run = runs.get(thread);
@@ -242,6 +296,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         // モニター（ステージの表示）のスレッドはプログラムではない
         if (!thread || thread.updateMonitor) return;
         if (BROADCAST_OPCODES.has(opcode) && !isSendingThread(thread, args)) return;
+        if (isWaitingRecall(opcode, util)) return;
         const run = runFor(thread);
         recordExecution(facts, run, opcode, copyArgs(args));
         lastRun = run;
@@ -281,6 +336,23 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         clearBoardSensors(facts);
     };
 
+    const onRubyEdit = () => {
+        recordRubyEdit(facts);
+        dirty = true;
+    };
+
+    const onKoshienState = (state) => {
+        if (!state || !state.game) {
+            koshienFresh = true;
+            koshienState = null;
+        } else if (koshienFresh) {
+            koshienState = state;
+        } else {
+            return;
+        }
+        dirty = true;
+    };
+
     const unhook = hookOpcodeExecution(runtime, onExecute);
     resetExecuteCaches(runtime);
 
@@ -290,6 +362,8 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         ['ANSWER', onAnswer],
         [STUDUINO_COMMAND_LOG_EVENT, onBoardEntry],
         [STUDUINO_COMMAND_LOG_CLEAR_EVENT, onBoardClear],
+        [RUBY_EDIT_APPLIED_EVENT, onRubyEdit],
+        [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
         ['PROJECT_CHANGED', markDirty],
         ['EXTENSION_ADDED', markDirty],
         ['targetWasCreated', markDirty],
@@ -308,7 +382,11 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         if (detached || !dirty) return;
         dirty = false;
         const ui = getUi ? getUi() || {} : {};
-        if (!evaluateGoal(goal, facts, takeSnapshot(vm, baselineCostumes, baselinePositions, ui)).satisfied) return;
+        if (
+            !evaluateGoal(goal, facts, takeSnapshot(vm, baselineCostumes, baselinePositions, ui, koshienState))
+                .satisfied
+        )
+            return;
         detach();
         onSatisfied();
     };

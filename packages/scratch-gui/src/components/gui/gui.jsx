@@ -24,6 +24,9 @@ import Watermark from '../../containers/watermark.jsx';
 
 import Backpack from '../../containers/backpack.jsx';
 import ExtensionsButton from '../extension-button/extension-button.jsx';
+// === Smalruby: Start of external link icon ===
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
+// === Smalruby: End of external link icon ===
 // === Smalruby: Start of DNCL mode notice ===
 import DnclModeNotice from '../dncl-mode-notice/dncl-mode-notice.jsx';
 // === Smalruby: End of DNCL mode notice ===
@@ -37,6 +40,7 @@ import Cards from '../../containers/cards.jsx';
 import LessonMode from '../../containers/lesson-mode.jsx';
 import LessonAnalytics from '../../containers/lesson-analytics.jsx';
 import LessonProgressSync from '../../containers/lesson-progress-sync.jsx';
+import LessonUrlOpener from '../../containers/lesson-url-opener.jsx';
 // === Smalruby: End of lesson mode ===
 // === Smalruby: Start of lessons library ===
 import LessonsLibrary from '../../containers/lessons-library.jsx';
@@ -752,6 +756,8 @@ const GUIComponent = props => {
                     <LessonAnalytics />
                     {/* クラスの課題へ進み具合を送る・本人の確認 */}
                     <LessonProgressSync />
+                    {/* ?lesson=<コース>/<レッスン>/<チャレンジ> で開く（描画しない） */}
+                    <LessonUrlOpener />
                     {/* === Smalruby: End of lesson mode === */}
                     {/* === Smalruby: Start of classroom teacher work bar === */}
                     {/* 先生がクラス管理から作品を開いている間の「戻る帯」（画面の幅いっぱい） */}
@@ -914,6 +920,7 @@ const GUIComponent = props => {
                                                 description="Link to privacy policy"
                                                 id="gui.smalruby3.gui.privacyPolicy"
                                             />
+                                            <ExternalLinkIcon />
                                         </a>
                                         <span className={styles.linkSeparator}>{'|'}</span>
                                         <a
@@ -928,6 +935,7 @@ const GUIComponent = props => {
                                                 description="Link to send feedback"
                                                 id="gui.smalruby3.gui.feedback"
                                             />
+                                            <ExternalLinkIcon />
                                         </a>
                                         {/* === Smalruby: Start of bug report modal === */}
                                         {isBugReportConfigured() ? (

@@ -69,7 +69,7 @@
     "test:integration": "cross-env JEST_JUNIT_OUTPUT_NAME=integration-tests-results.xml jest --maxWorkers=4 test[\\\\/]integration",
     "test:lint": "eslint",
     "test:playwright": "playwright test",
-    "test:unit": "cross-env JEST_JUNIT_OUTPUT_NAME=unit-tests-results.xml jest test[\\\\/]unit",
+    "test:unit": "cross-env JEST_JUNIT_OUTPUT_NAME=unit-tests-results.xml jest --testSequencer=./test/jest-sequencer.js test[\\\\/]unit",
     "test:smoke": "jest --runInBand test[\\\\/]smoke",
     "watch": "webpack --watch"
   },

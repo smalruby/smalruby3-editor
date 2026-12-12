@@ -14,8 +14,8 @@ import {
     draftWithService,
     validateGenaiUrl,
 } from '../../lib/classroom-genai-settings.js';
+import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './class-ai-settings.css';
-import ExternalLinkIcon from './external-link-icon.jsx';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
 // The condition lines follow each service's terms (checked for #1277; sources

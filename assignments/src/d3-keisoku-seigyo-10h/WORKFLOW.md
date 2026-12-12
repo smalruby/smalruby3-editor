@@ -1,4 +1,4 @@
-# ワークシートの直し方（計測・制御（jhs-tech-d3-control））
+# ワークシートの直し方（計測・制御（sensor-control））
 
 **`worksheet.html` が原本**。PDF は HTML から作る（PDF・PNG は git に入れない）。
 全体の決まり（公開してよいもの・版の上げ方）は [`../README.md`](../README.md)。
@@ -15,16 +15,18 @@ worksheet.html  ←── 原本（ここを手で直す）
 
 | 課題 | ページ |
 |---|---|
-| `jhs-tech-d3-control-01-intro`（第 1 時） | 0（見通し）・1（計測・制御システム）・2（スモウルビー復習） |
-| `jhs-tech-d3-control-02-sensor-led`（第 2 時） | 3（機器の接続）・4（センサーと LED） |
-| `jhs-tech-d3-control-03-auto-light`（第 3 時） | 5（自動点灯 LED ライト） |
-| `jhs-tech-d3-control-04-motor`（第 4 時） | 6（モーター・サーボ・トルク） |
-| `jhs-tech-d3-control-05-iot`（第 5 時） | 7（IoT・メッシュ） |
-| `jhs-tech-d3-control-06-problem-solving`（第 6〜10 時） | 8（課題設定）・9（構想）・10（制作とデバッグ）・11（発表・評価）・12（改善・まとめ） |
+| `sensor-control-intro`（第 1 時） | 0（見通し）・1（計測・制御システム）・2（スモウルビー復習） |
+| `sensor-control-sensor-led`（第 2 時） | 3（機器の接続）・4（センサーと LED） |
+| `sensor-control-auto-light`（第 3 時） | 5（自動点灯 LED ライト） |
+| `sensor-control-motor`（第 4 時） | 6（モーター・サーボ・トルク） |
+| `sensor-control-iot`（第 5 時） | 7（IoT・メッシュ） |
+| `sensor-control-problem-solving`（第 6〜10 時） | 8（課題設定）・9（構想）・10（制作とデバッグ）・11（発表・評価）・12（改善・まとめ） |
 
 - 既定は生徒用。画面上部のバーの「先生用」にチェックを入れると、空欄に答えが赤字で入り、
   ふりかえり枠が指導メモに入れ替わる（`body.teacher`）。
 - 印刷するときは A4 縦・余白なし・「背景のグラフィック」を ON。
+
+評価規準とルーブリックは `rubric.html`（シリーズの `rubric.pdf`）。
 
 ## 2. 直して確かめる
 

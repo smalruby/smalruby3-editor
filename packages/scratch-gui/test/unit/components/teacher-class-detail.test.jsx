@@ -82,9 +82,7 @@ describe('TeacherClassDetail — Google Classroom post button', () => {
         expect(document.querySelector('[data-testid="classroom-post-assignment"]')).not.toBeInTheDocument();
         // It opens a new tab, so it carries the external link icon (#3000).
         expect(
-            document.querySelector(
-                '[data-testid="classroom-view-assignment"] [data-testid="classroom-external-link-icon"]',
-            ),
+            document.querySelector('[data-testid="classroom-view-assignment"] [data-testid="external-link-icon"]'),
         ).toBeInTheDocument();
     });
 });
@@ -805,6 +803,15 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         renderDescription({ editorPages: [{ text: '', imageUrl: 'https://example.com/a.png' }] });
         expect(byTestId('classroom-description-preview-empty')).not.toBeInTheDocument();
         expect(byTestId('classroom-description-preview-body')).toBeInTheDocument();
+    });
+
+    test('#3426: プレビューも生徒の画面と同じく、標準課題の資料の行をリンクにして URL の文字を出さない', () => {
+        const href = 'http://localhost/assignments/chat/v1.0.0/message/student/worksheet.pdf';
+        renderDescription({ editorPages: [{ text: `題\n資料:\n・ワークシート ${href}` }] });
+        const link = byTestId('classroom-assignment-text-link');
+        expect(link).toHaveAttribute('href', href);
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+        expect(byTestId('classroom-description-preview-text')).not.toHaveTextContent('http');
     });
 });
 

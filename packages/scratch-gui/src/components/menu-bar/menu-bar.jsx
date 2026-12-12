@@ -196,6 +196,11 @@ import meshDisconnectedIcon from './icon--mesh-disconnected.png';
 import smalrubyLogo from './hatti.svg';
 import hattiGreeting from './hatti-greeting.png';
 import {createVersionChecker} from '../../lib/version-checker';
+import {
+    isStudentInClass,
+    nextUpdateNotification,
+    updateNotificationOnFound
+} from '../../lib/update-notification';
 // === Smalruby: End of replace Scratch logos with Smalruby logo ===
 // === Smalruby: Start of help menu ===
 import {arrangeHelpMenu, shortVersion} from '../../lib/help-menu';
@@ -408,11 +413,9 @@ class MenuBar extends React.Component {
             this.syncMeshV2Domain();
         }
         // === Smalruby: Start of version update notification ===
-        // Show pending update notification when project becomes clean (e.g. after save)
-        if (this.updatePending && prevProps.projectChanged && !this.props.projectChanged) {
-            this.updatePending = false;
-            this.setState({updateAvailable: true});
-        }
+        // Hide the notification while a student is in a class, and show a held one
+        // once the student has left the class and the project is clean (e.g. after save)
+        this.applyUpdateNotification(nextUpdateNotification(this.updateNotificationState()));
         // === Smalruby: End of version update notification ===
     }
     // === Smalruby: End of extension load tracking ===
@@ -434,13 +437,24 @@ class MenuBar extends React.Component {
         // === Smalruby: End of extension load tracking ===
     }
     // === Smalruby: Start of version update notification ===
-    handleUpdateAvailable () {
-        if (this.props.projectChanged) {
-            // Defer notification until project is saved
-            this.updatePending = true;
-        } else {
-            this.setState({updateAvailable: true});
+    updateNotificationState () {
+        return {
+            shown: this.state.updateAvailable,
+            pending: this.updatePending,
+            projectChanged: !!this.props.projectChanged,
+            studentInClass: isStudentInClass(this.props)
+        };
+    }
+    applyUpdateNotification ({shown, pending}) {
+        this.updatePending = pending;
+        if (shown !== this.state.updateAvailable) {
+            this.setState({updateAvailable: shown});
         }
+    }
+    handleUpdateAvailable () {
+        // Defer the notification until the project is saved and while a student is in
+        // a class (a reload in a lesson would lose the class screen and inputs)
+        this.applyUpdateNotification(updateNotificationOnFound(this.updateNotificationState()));
     }
     handleClickVersion () {
         // Looking at the version is a good moment to tell about a newer one (shown on the logo).

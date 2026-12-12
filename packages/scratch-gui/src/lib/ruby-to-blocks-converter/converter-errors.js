@@ -305,6 +305,20 @@ const messages = defineMessages({
         description: 'Error message of Studuino mode in Ruby (#2218)',
         id: 'gui.smalruby3.rubyToBlocksConverter.studuinoNormalModeCall',
     },
+    studuinoRecursiveCall: {
+        defaultMessage:
+            '"{ SOURCE }": "{ NAME }" calls itself (directly, or through another block definition).\n' +
+            'In Studuino mode, a block definition cannot call itself, because the memory of the board would run out.',
+        description: 'Error message of Studuino mode in Ruby: a recursive call of a block definition (#3162)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoRecursiveCall',
+    },
+    studuinoStringArgument: {
+        defaultMessage:
+            '"{ SOURCE }": a string is given to an argument of "{ NAME }".\n' +
+            'In Studuino mode, give only numbers and true / false to the arguments of a block definition.',
+        description: 'Error message of Studuino mode in Ruby: a string to an argument of a block definition (#3162)',
+        id: 'gui.smalruby3.rubyToBlocksConverter.studuinoStringArgument',
+    },
 });
 
 // from scratch-vm/src/serialization/sb3.js

@@ -143,6 +143,7 @@ const StudentAssignmentPanel = ({
                     <AssignmentPageText
                         className={styles.assignmentViewText}
                         dataTestId="classroom-assignment-view-text"
+                        standardLinks
                         text={page.text}
                     />
                 </div>

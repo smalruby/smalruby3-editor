@@ -23,10 +23,48 @@
 
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
-    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch,
+    TRACKING_LABEL, TERMINAL_STATUSES, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
+    permissionOf, parseBaseBranch, toMs,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
+
+/**
+ * リリース確認で人間が観点ごとに判定する 3 つの観点（#3418・docs/personas/README.md の「3 つの観点」）。
+ * 操作性は「分かる / 慣れる / 見つける」の 3 行を 1 つの判定にまとめる（観点ごとに 5 つ押させると多すぎる）。
+ */
+const PERSONA_ASPECTS = [
+    { key: 'function', label: '機能性' },
+    { key: 'safety', label: '安全性' },
+    { key: 'usability', label: '操作性' },
+];
+/** 観点ごとの判定の値（`na` = この観点では当てはまらない） */
+const PERSONA_VERDICTS = ['ok', 'ng', 'na'];
+/** ペルソナの問いを付ける最初の round（1 回目は AI が通しで主に機能性を見る・人間の決め 2026-12-10） */
+const PERSONA_MIN_ROUND = 2;
+/** 観点 1 つに付ける問いの数（docs/personas/README.md の「2〜4 つ」） */
+const PERSONA_MIN_QUESTIONS = 2;
+const PERSONA_MAX_QUESTIONS = 4;
+const WHO_LABELS = { teacher: '先生', student: '生徒' };
+
+/**
+ * ペルソナの問い（docs/personas/README.md の「3 つの観点」の表。表を直したら、ここも直す）。
+ * key は worker が選ぶときの名前、label は観点のコメントに書く名前。
+ */
+const PERSONA_QUESTIONS = [
+    { key: 'function-teacher', aspect: 'function', label: '機能性', who: 'teacher', text: '授業の準備と授業中にしたいことが、この機能でできるか。教科書の単元の流れに合うか。' },
+    { key: 'function-student', aspect: 'function', label: '機能性', who: 'student', text: '課題に参加して、作って、出すまでに要るものがそろっているか。' },
+    { key: 'safety-teacher', aspect: 'safety', label: '安全性', who: 'teacher', text: 'まちがって生徒の名前・成績・連絡先などを、生徒や外から見える所に書けてしまわないか。公開の範囲（自分だけ・クラス・みんな）が画面で分かるか。先生だけのものが生徒に返らないか。' },
+    { key: 'safety-student', aspect: 'safety', label: '安全性', who: 'student', text: '作品の名前や自由な入力欄に、自分や友だちの本名を書くよう誘っていないか。他人の作品や情報に届かないか。' },
+    { key: 'understand-teacher', aspect: 'usability', label: '操作性・分かる', who: 'teacher', text: '説明を読まずに、ボタンの言葉だけで何が起きるか分かるか。Windows の癖（右クリック・ダブルクリック）で迷わないか。' },
+    { key: 'understand-student', aspect: 'usability', label: '操作性・分かる', who: 'student', text: '最初の 3 分で「できた」があるか。言葉が中 2 に分かるか。入力の遅い生徒でも止まらないか。' },
+    { key: 'learn-teacher', aspect: 'usability', label: '操作性・慣れる', who: 'teacher', text: '2 回目・10 回目に、前より速くできるか。まとめて行う道（単元をまとめて作る など）に気づけるか。' },
+    { key: 'learn-student', aspect: 'usability', label: '操作性・慣れる', who: 'student', text: '2〜3 週あいても、次に何をするかが画面から分かるか。' },
+    { key: 'find-teacher', aspect: 'usability', label: '操作性・見つける', who: 'teacher', text: 'この機能があることを、どこで知るか（画面のお知らせ・研修・同僚・docs）。知ったあと、何回押せばたどり着くか。' },
+    { key: 'find-student', aspect: 'usability', label: '操作性・見つける', who: 'student', text: '先生に言われなくても、次の一歩のボタンが目に入るか。' },
+];
+
+/** 観点の本文の問いの行: `- 問い（先生・操作性・分かる）: <問い>` */
+const PERSONA_LINE_RE = /^\s*[-*]\s*問い[（(]\s*(先生|生徒)\s*・\s*([^）)]+?)\s*[）)]\s*[:：]\s*(.+?)\s*$/;
 
 /** 目印の正規表現（round を捕捉する） */
 const CHECK_RE = /<!--\s*autopilot-release-check\s+round=(\d+)\s*-->/;
@@ -241,6 +279,36 @@ function releaseCheckMode(comments, opts = {}) {
     return { mode: 'collect', round };
 }
 
+/** 確認ページの答えが無いのに渡されたときにトラッカーへ書く文（#3267）。 */
+const RELEASE_PAGE_UNANSWERED_TEXT = '確認ページの答えがまだありません。答えを送ってから、もう一度渡してください';
+
+/**
+ * 確認ページの答えを送る前に「AI に渡す」が押されたかを決める（純粋関数・#3267）。
+ * 観点のコメント（round R）が既にあり、その round の結果も PR のまだ受けていないレビューも無く（{@link releaseCheckMode} が
+ * 同じ round の collect）、確認ページの答えが送られていない（`release-page-answer.js` の action が `none`）とき。
+ * このとき worker は観点をまとめ直さず、{@link RELEASE_PAGE_UNANSWERED_TEXT} をトラッカーに書いて 🙋 を戻す。
+ * 確認ページの無い EPIC（pageAction が null）は対象外（モニターのダイアログの「まとめ直す」で観点を作り直す）。
+ *
+ * 観点のコメントを書いた（直した）あとに EPIC の子が足されていれば対象外（観点が古いので、これまでどおりまとめ直す）。
+ * PR のレビューだけを受けた段（`prOnly`）は結果の目印を書かないので、直しの子が済んで戻ってきても同じ round の collect に
+ * なる。このときページの答えは無いのが普通で、ここで止めると新しい観点をまとめられずに行き止まりになる。
+ * @param {Array<{body:string, created_at?:string, updated_at?:string}>} comments トラッカーのコメント
+ * @param {{pendingPrFeedback?:number, pageAction?:(string|null), subs?:Array<{created_at?:string}>}} [opts]
+ *   pageAction は release-page-answer.js の action、subs は EPIC の sub-issue（`issues/<N>/sub_issues` の応答）
+ * @returns {{unanswered:boolean, round:number}}
+ */
+function releasePageUnanswered(comments, opts = {}) {
+    const checks = roundsOf(comments, CHECK_RE);
+    const check = maxRound(checks);
+    const mode = releaseCheckMode(comments, { pendingPrFeedback: opts.pendingPrFeedback || 0 });
+    const checkedAt = checks.filter((x) => x.round === check)
+        .reduce((a, x) => Math.max(a, toMs(x.comment.created_at), toMs(x.comment.updated_at)), 0);
+    const kidsAfterCheck = (opts.subs || []).some((s) => s && toMs(s.created_at) > checkedAt);
+    const unanswered = check > 0 && opts.pageAction === 'none' && mode.mode === 'collect' && mode.round === check
+        && !kidsAfterCheck;
+    return { unanswered, round: check };
+}
+
 /**
  * 観点のコメントから、番号付きの確認の観点を取り出す（純粋関数）。形は `### R1. <題>` の見出しと、
  * 次の見出しまでの本文（プロンプトの書き方と対）。
@@ -262,6 +330,91 @@ function parseReleaseCheckPoints(body) {
     }
     if (cur) out.push(cur);
     return out.map((p) => ({ id: p.id, title: p.title, body: p.lines.join('\n').trim() }));
+}
+
+/**
+ * ペルソナの問いを付ける round か（純粋関数・#3418）。1 回目は付けない。
+ * @param {*} round
+ * @returns {boolean}
+ */
+function isPersonaRound(round) { return Number.isInteger(round) && round >= PERSONA_MIN_ROUND; }
+
+/**
+ * 選んだ問いを観点の本文の行にする（純粋関数・#3418）。worker は観点ごとに {@link PERSONA_QUESTIONS} の key を 2〜4 つ選んで渡す。
+ * @param {string[]} keys
+ * @returns {{ok:boolean, lines?:string[], error?:string}}
+ */
+function personaQuestionLines(keys) {
+    const list = Array.isArray(keys) ? keys : [];
+    if (list.length < PERSONA_MIN_QUESTIONS || list.length > PERSONA_MAX_QUESTIONS) {
+        return { ok: false, error: `choose ${PERSONA_MIN_QUESTIONS}-${PERSONA_MAX_QUESTIONS} questions` };
+    }
+    if (new Set(list).size !== list.length) return { ok: false, error: 'questions are duplicated' };
+    const lines = [];
+    for (const k of list) {
+        const q = PERSONA_QUESTIONS.find((x) => x.key === k);
+        if (!q) return { ok: false, error: `unknown question: ${String(k).slice(0, 40)}` };
+        lines.push(`- 問い（${WHO_LABELS[q.who]}・${q.label}）: ${q.text}`);
+    }
+    return { ok: true, lines };
+}
+
+/**
+ * 観点の本文からペルソナの問いの行を読む（純粋関数・#3418）。観点の名前が分からない行は読まない。
+ * @param {string} body
+ * @returns {Array<{who:'teacher'|'student', aspect:string, label:string, text:string}>}
+ */
+function parsePersonaQuestions(body) {
+    const out = [];
+    for (const line of String(body || '').split('\n')) {
+        const m = line.match(PERSONA_LINE_RE);
+        if (!m) continue;
+        const label = m[2].replace(/\s+/g, '');
+        const aspect = PERSONA_ASPECTS.find((a) => label === a.label || label.startsWith(`${a.label}・`));
+        if (!aspect) continue;
+        out.push({ who: m[1] === '先生' ? 'teacher' : 'student', aspect: aspect.key, label, text: m[3] });
+    }
+    return out;
+}
+
+/**
+ * round が 2 以上の観点のうち、ペルソナの問いが 2〜4 つ付いていないものの番号（純粋関数・#3418）。
+ * worker は観点のコメントを書く前にこれで確かめ、空になるまで直す。1 回目はいつも空。
+ * @param {Array<{id:string, body:string}>} points {@link parseReleaseCheckPoints} の結果
+ * @param {number} round
+ * @returns {string[]}
+ */
+function missingPersonaQuestions(points, round) {
+    if (!isPersonaRound(round)) return [];
+    return (points || []).filter((p) => {
+        const n = parsePersonaQuestions(p.body).length;
+        return n < PERSONA_MIN_QUESTIONS || n > PERSONA_MAX_QUESTIONS;
+    }).map((p) => p.id);
+}
+
+/**
+ * 観点ごとの 3 つの観点の判定を検証する（内部用）。無ければ null（今までと同じ形）。
+ * @param {*} v
+ * @param {'ok'|'ng'} verdict
+ * @returns {{value:(object|null), error?:string}}
+ */
+function normalizeAspects(v, verdict) {
+    if (v == null) return { value: null };
+    if (typeof v !== 'object' || Array.isArray(v)) return { value: null, error: 'results[].aspects must be an object' };
+    const out = {};
+    for (const [k, x] of Object.entries(v)) {
+        if (!PERSONA_ASPECTS.some((a) => a.key === k)) return { value: null, error: 'results[].aspects has an unknown key' };
+        if (!PERSONA_VERDICTS.includes(x)) return { value: null, error: `results[].aspects values must be ${PERSONA_VERDICTS.join('|')}` };
+        out[k] = x;
+    }
+    if (verdict === 'ok' && Object.values(out).includes('ng')) return { value: null, error: 'results[].verdict must be ng when an aspect is ng' };
+    return { value: Object.keys(out).length ? out : null };
+}
+
+/** NG になった観点の名前（{@link PERSONA_ASPECTS} の順） */
+function ngAspectLabels(aspects) {
+    if (!aspects || typeof aspects !== 'object') return [];
+    return PERSONA_ASPECTS.filter((a) => aspects[a.key] === 'ng').map((a) => a.label);
 }
 
 /**
@@ -314,13 +467,13 @@ function releaseCheckView(comments) {
 
 /**
  * `POST /release-check/review` の body（と確認ページの答え・#2474）を検証する（純粋関数）。
- * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?}], comment?,
+ * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}}], comment?,
  *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], source?}`。
  * 観点の結果・決定待ちの答え・全体のコメントのどれかは要る。別の案は案かメモ、コメントはメモが要る。
  * 確認ページの答えは閲覧者が書いた信用できない値なので、モニターと同じここで形を確かめてから使う。
  * @param {object} body
  * @returns {{ok:boolean, error?:string, issue?:number, round?:number,
- *   results?:Array<{id:string, verdict:'ok'|'ng', note:string}>, comment?:string,
+ *   results?:Array<{id:string, verdict:'ok'|'ng', note:string, aspects?:object}>, comment?:string,
  *   decisions?:Array<{id:string, title:string, choice:string, alternative:string, note:string}>, source?:string}}
  */
 function normalizeReleaseReviewBody(body) {
@@ -341,7 +494,10 @@ function normalizeReleaseReviewBody(body) {
         if (r.note != null && typeof r.note !== 'string') return { ok: false, error: 'results[].note must be a string' };
         const note = String(r.note || '').replace(/\r\n?/g, '\n').trim();
         if (note.length > MAX_RELEASE_NOTE) return { ok: false, error: `results[].note is too long (max ${MAX_RELEASE_NOTE})` };
-        results.push({ id: r.id, verdict: r.verdict, note });
+        // 2 回目からの確認ページは、観点ごとに 3 つの観点（機能性・安全性・操作性）でも判定する（#3418）
+        const aspects = normalizeAspects(r.aspects, r.verdict);
+        if (aspects.error) return { ok: false, error: aspects.error };
+        results.push(aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note });
     }
     if (body.comment != null && typeof body.comment !== 'string') return { ok: false, error: 'comment must be a string' };
     const comment = String(body.comment || '').replace(/\r\n?/g, '\n').trim();
@@ -417,7 +573,9 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
         '',
     ];
     for (const r of results || []) {
-        lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : '✅ OK'}`);
+        const mark = { ok: '✅', ng: '❌', na: '—' };
+        const as = r.aspects ? PERSONA_ASPECTS.filter((a) => r.aspects[a.key]).map((a) => `${a.label} ${mark[r.aspects[a.key]] || ''}`) : [];
+        lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`);
         if (r.note) for (const l of r.note.split('\n')) lines.push(`  > ${l}`);
     }
     if (ds.length) {
@@ -480,7 +638,7 @@ function planReleaseReviewPost(comments, round) {
  * （`decisions`。point は `D1` など。`made` はもうその目印の sub-issue があるか）。
  * @param {{epic:number, round:number, review:({results:object[], comment:string, decisions?:object[]}|null), points?:object[],
  *   existingBodies?:string[], prFeedback?:object[]}} p existingBodies は EPIC の sub-issue の本文
- * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, marker:string}>,
+ * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, ngAspects:string[], marker:string}>,
  *   existing:string[], comment:string, commentDone:boolean, prFeedback:object[],
  *   decisions:Array<{point:string, title:string, choice:string, alternative:string, note:string, marker:string, made:boolean}>}}
  *   commentDone は全体のコメントから作った sub-issue（point=C）があるか
@@ -499,7 +657,8 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
     for (const r of (review && review.results) || []) {
         if (r.verdict !== 'ng') continue;
         if (made.has(r.id)) { existing.push(r.id); continue; }
-        create.push({ point: r.id, title: titleOf[r.id] || r.id, note: r.note || '', marker: releaseNgMarker({ epic, round, point: r.id }) });
+        create.push({ point: r.id, title: titleOf[r.id] || r.id, note: r.note || '', ngAspects: ngAspectLabels(r.aspects),
+            marker: releaseNgMarker({ epic, round, point: r.id }) });
     }
     const comment = String((review && review.comment) || '');
     const ngCount = create.length + existing.length;
@@ -558,6 +717,47 @@ function releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base = 
     const remote = new Set((remoteBranches || []).map((r) => String(r || '').trim().replace(/^refs\/heads\//, '')));
     if (remote.has(topic)) return { action: 'remote', topic, from: null };
     return { action: 'create', topic, from: base };
+}
+
+/**
+ * decompose が EPIC の子を集める topic ブランチ（純粋関数）。EPIC の子は**いつも** topic 宛てにする
+ * （人間の確認を EPIC ごとに 1 回にまとめる・`.claude/rules/topic-branches.md`）。
+ * 以前は EPIC の本文に `autopilot-base:` があるときだけ子へ書き写し、無ければ worker の判断まかせだったので、
+ * 子が develop 宛てになり、人間が sub-issue ごとに develop へのマージを頼まれた EPIC があった。
+ * - `inherit`: EPIC の本文の行頭に `autopilot-base: topic/...` がある（親の EPIC の topic を継ぐ子の EPIC）。そのまま使う。
+ * - それ以外は {@link releaseTopicPlan} と同じ（`existing` = 子の本文にある・`remote` = リモートにある・`create` = develop から作る）。
+ * @param {{epic:number, title?:string, epicBody?:string, existingBodies?:string[], remoteBranches?:string[], base?:string}} p
+ * @returns {{action:'inherit'|'existing'|'remote'|'create', topic:string, from:(string|null)}}
+ */
+function decomposeTopicPlan({ epic, title, epicBody, existingBodies, remoteBranches, base = 'develop' }) {
+    const own = parseBaseBranch(String(epicBody || ''));
+    if (typeof own === 'string' && /^topic\//.test(own) && !ALT_BRANCH_RE.test(own)) {
+        return { action: 'inherit', topic: own, from: null };
+    }
+    return releaseTopicPlan({ epic, title, existingBodies, remoteBranches, base });
+}
+
+/** ラベルの配列（名前の文字列か `{name}`）を名前の配列にする */
+function labelNames(labels) {
+    return (Array.isArray(labels) ? labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean);
+}
+
+/**
+ * EPIC の子のうち、topic 宛てになっていないもの（純粋関数）。decompose が sub-issue を作ったあとの確かめに使う。
+ * 🧱 infra（develop へ先に出す）と 🚀 after-release（develop に出してからする作業）の子は develop 宛てが正しいので数えない。
+ * 閉じた子も数えない（もう直せない）。sub-issue を持つ子（分解済みの子の EPIC）も数えない（その子が topic 宛てなら足りる）。
+ * @param {{topic:string, children:Array<{number:number, body?:string, labels?:Array, state?:string, subIssues?:number}>}} p
+ * @returns {number[]} 本文の行頭の `autopilot-base:` が `topic` でない子の番号
+ */
+function childrenMissingTopicBase({ topic, children }) {
+    const out = [];
+    for (const c of children || []) {
+        if (!c || /^closed$/i.test(String(c.state || '')) || Number(c.subIssues) > 0) continue;
+        const names = labelNames(c.labels);
+        if (names.includes(INFRA_LABEL) || names.includes(AFTER_RELEASE_LABEL)) continue;
+        if (parseBaseBranch(String(c.body || '')) !== topic) out.push(c.number);
+    }
+    return out;
 }
 
 /** 人間のもの（bot でない・user がある）か。PR の REST はいつも user を返す */
@@ -645,7 +845,17 @@ function prFeedbackCandidates({ reviews, reviewComments, issueComments, handled 
 }
 
 module.exports = {
+    PERSONA_ASPECTS,
+    PERSONA_VERDICTS,
+    PERSONA_MIN_ROUND,
+    PERSONA_QUESTIONS,
+    isPersonaRound,
+    personaQuestionLines,
+    parsePersonaQuestions,
+    missingPersonaQuestions,
     releasePreviewLine,
+    RELEASE_PAGE_UNANSWERED_TEXT,
+    releasePageUnanswered,
     AFTER_RELEASE_LABEL,
     MAX_RELEASE_NOTE,
     MAX_RELEASE_COMMENT,
@@ -672,6 +882,8 @@ module.exports = {
     planReleaseResult,
     releaseTopicBranchName,
     releaseTopicPlan,
+    decomposeTopicPlan,
+    childrenMissingTopicBase,
     handledPrFeedbackRefs,
     selectPrFeedback,
     unknownPrFeedbackAuthors,

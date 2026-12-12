@@ -8,19 +8,26 @@
 //             きっかけに合ういちばん新しい実行でそう動いていない）
 //   said      言った（考えた）文字
 //   variable  変数の値
-//   list      リストの中身
+//   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
 //   sprites   スプライトの数
 //   costumes  コスチューム（背景）の数が始めより増えた
 //   extension 拡張機能を読み込んだ
 //   moved     スプライトの位置が、見張りを始めたときから変わった（ステージでつかんで動かした・#2134）
 //   currentCostume いまのコスチューム（背景）の番号・始めから変わったか
-//   tab       いま開いているタブ（コード・コスチューム・音）。エディタの画面の状態（snapshot.ui）
+//   tab       いま開いているタブ（コード・コスチューム・音・ルビー）。エディタの画面の状態（snapshot.ui）
 //   partQuiz  画面の部分をクリックして答えるクイズ（「どこでしょう？」）に、決めた数だけ正しく答えた（snapshot.ui）
 //   readinessCheck じゅんびチェック（#2299）の問いに、決めた数だけ答えた（正しいかは見ない・snapshot.ui）
 //   boardCommand 拡張機能（Studuino）が基板に出した命令（LED・モーター・サーボ）。`whenSensor` で、そのときに読んで
 //             いたセンサーの値も見る（「暗いときに LED をオンにした」。配列なら、どれか 1 つに合えばよい）。
 //             実機でも練習用の基板でも同じ記録（#2193）
 //   sensorRead  拡張機能（Studuino）がセンサーの値を読んだ（どのセンサーか・いくつだったか）
+//   rubyEdited  ルビータブで書きかえた Ruby をブロックに変えたあとで、スクリプトが動いた（ルビーのコース・#3042）。
+//             何が動いたかは uses / said などブロックのコースの条件で見る。Ruby の文の形は見ない
+//   koshien   甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・
+//             減点アイテムを取っていないか（snapshot.koshien。見張りを始めてから届いた状態だけ）。手で 1 つずつ押して動かしても、
+//             プログラムで動かしても同じに判定する
+//   anyOf     `options`（goal の配列）のどれか 1 つを満たした（作り方が何通りもあるとき。例: 「ずっと」＋「もし」でも、
+//             傾いたときのハットでもよい・#2852）
 //
 // プログラムの形は見ない（ブロックの並びや個数は条件にしない）。
 
@@ -39,13 +46,21 @@ export const CONDITION_TYPES = Object.freeze([
     'readinessCheck',
     'boardCommand',
     'sensorRead',
+    'rubyEdited',
+    'koshien',
+    'anyOf',
 ]);
+
+/** `koshien` の `items` の記号（練習ゲームのマップの記号。a〜e が加点、A〜D が減点のアイテム）。 */
+export const KOSHIEN_GOOD_ITEMS = Object.freeze(['a', 'b', 'c', 'd', 'e']);
+export const KOSHIEN_PENALTY_ITEMS = Object.freeze(['A', 'B', 'C', 'D']);
+const KOSHIEN_ITEMS = [...KOSHIEN_GOOD_ITEMS, ...KOSHIEN_PENALTY_ITEMS];
 
 /** `boardCommand` の `kind`（scratch-vm の scratch3_smalrubot_s1/command-log.js の記録の種類）。 */
 export const BOARD_COMMAND_KINDS = Object.freeze(['led', 'motor', 'servo', 'servoCalibration']);
 
-/** `tab` の条件のタブ（エディタのタブの並び。reducers/editor-tab.js の index と同じ順）。 */
-export const EDITOR_TABS = Object.freeze(['code', 'costumes', 'sounds']);
+/** `tab` の条件のタブ（エディタのタブの並び。reducers/editor-tab.js の index と同じ順。`ruby` は RUBY_TAB_INDEX）。 */
+export const EDITOR_TABS = Object.freeze(['code', 'costumes', 'sounds', 'ruby']);
 
 /** `uses` の `trigger.click`: コードエリア・パレットでスクリプトを押して動かしたもの（#2134）。 */
 export const CLICK_PLACES = Object.freeze(['palette', 'codeArea', 'any']);
@@ -61,6 +76,9 @@ const MAX_SENSOR_READS = 1000;
 // メッセージを送るブロック（送り主の記録用）。メッシュの「といっしょに送る」も、引数は
 // 標準の「送る」と同じ BROADCAST_OPTION（goal-monitor でメッセージ名にする）。
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
+
+// 問いを出すブロック（答えと問いの文を対にする）
+const ASK_OPCODES = new Set(['sensing_askandwait']);
 
 const isUnset = (value) => typeof value === 'undefined' || value === null;
 
@@ -131,6 +149,10 @@ export const createFacts = () => ({
     says: [],
     // 「聞いて待つ」に入力した答え
     answers: [],
+    // 答えと、そのとき聞いていた問いの文（`{question, answer}`。list の `wrongAnswers` 用・#2849）
+    answerLog: [],
+    // 最後に動いた「聞いて待つ」の問いの文（次の答えと対にする）
+    lastQuestion: null,
     // メッセージ名（大文字）→ 最後に送ったターゲット id
     lastBroadcast: {},
     // 拡張機能（Studuino）が基板に出した命令。出した時点で最後に読んでいたセンサーの値を一緒に持つ（#2193）
@@ -139,6 +161,10 @@ export const createFacts = () => ({
     sensorReads: [],
     // いまの実行（緑の旗から）で、ポートごとに最後に読んだセンサーの値（`{port: {sensor, value}}`）
     latestSensors: {},
+    // ルビータブで書きかえた Ruby をブロックに変えた回数（#3042）
+    rubyEdits: 0,
+    // ブロックに変えたあとで始まったスクリプトがあったか（run は上限で古いものから消えるので、別に覚える）
+    ranAfterRubyEdit: false,
 });
 
 const upper = (value) => String(value).toUpperCase();
@@ -171,6 +197,8 @@ export const startRun = (facts, info) => {
         const sender = facts.lastBroadcast[upper(fields.BROADCAST_OPTION)];
         run.broadcaster = isUnset(sender) ? null : sender;
     }
+    run.afterRubyEdit = facts.rubyEdits > 0;
+    if (run.afterRubyEdit) facts.ranAfterRubyEdit = true;
     facts.runs.push(run);
     if (facts.runs.length > MAX_RUNS) facts.runs.shift();
     return run;
@@ -200,6 +228,7 @@ export const recordExecution = (facts, run, opcode, args) => {
         } else if (op.argsSeen.size < MAX_ARGS_SEEN) {
             op.argsSeen.set(key, { args: { ...args }, count: 1 });
         }
+        if (ASK_OPCODES.has(opcode) && !isUnset(args.QUESTION)) facts.lastQuestion = String(args.QUESTION);
         if (BROADCAST_OPCODES.has(opcode) && !isUnset(args.BROADCAST_OPTION)) {
             facts.lastBroadcast[upper(args.BROADCAST_OPTION)] = run.targetId;
         }
@@ -231,6 +260,15 @@ export const recordSay = (facts, say) => {
 };
 
 /**
+ * ルビータブで書きかえた Ruby をブロックに変えたことを記録する（#3042）。このあとで始まったスクリプトが
+ * `rubyEdited` を満たす。
+ * @param {object} facts - facts。
+ */
+export const recordRubyEdit = (facts) => {
+    facts.rubyEdits += 1;
+};
+
+/**
  * 「聞いて待つ」に入力した答えを記録する。
  * @param {object} facts - facts。
  * @param {*} answer - 答え。
@@ -238,6 +276,9 @@ export const recordSay = (facts, say) => {
 export const recordAnswer = (facts, answer) => {
     facts.answers.push(String(answer));
     if (facts.answers.length > MAX_ANSWERS) facts.answers.shift();
+    facts.answerLog.push({ question: facts.lastQuestion, answer: String(answer) });
+    if (facts.answerLog.length > MAX_ANSWERS) facts.answerLog.shift();
+    facts.lastQuestion = null;
 };
 
 /**
@@ -297,10 +338,17 @@ const clickMatches = (click, run) => {
     return false;
 };
 
+// ハットのフィールドの条件（フィールド名 → matcher。例: `{DIRECTION: 'LEFT'}`）。そのフィールドの無いハットは合わない
+const fieldsMatch = (matchers, fields) =>
+    Object.entries(matchers).every(([name, matcher]) => !isUnset(fields[name]) && matchValue(matcher, fields[name]));
+
+// trigger は 1 つか、どれでもよい trigger の配列（「[左] に傾いたとき」と「[左に傾いた] とき」のどちらでもよい、など）
 const triggerMatches = (trigger, run) => {
+    if (Array.isArray(trigger)) return trigger.some((one) => triggerMatches(one, run));
     if (!clickMatches(trigger ? trigger.click : null, run)) return false;
     if (!trigger) return true;
     if (trigger.hat && run.trigger.hat !== trigger.hat) return false;
+    if (trigger.fields && !fieldsMatch(trigger.fields, run.trigger.fields)) return false;
     if (!isUnset(trigger.key) && !sameKey(run.trigger.fields.KEY_OPTION, trigger.key)) return false;
     if (!isUnset(trigger.message)) {
         // 名前の配列なら、どれか 1 つに合えばよい（ペアのどちらの役の名前・どの locale の名前でも通す）
@@ -483,7 +531,49 @@ const evaluateVariable = (condition, facts, snapshot) =>
                 includesVariableValue(snapshot, condition.includesVariable, variable.value)),
     );
 
-const listMatches = (condition, facts, variable) => {
+// 名前（の配列）で見つかったリストの中身。無ければ null
+const findListItems = (snapshot, name) => {
+    const found = findVariables(snapshot, name, 'list').find((v) => Array.isArray(v.value));
+    return found ? found.value : null;
+};
+
+// `wrongAnswers`: リストの項目が全部、まちがえた問題のもの（「にがて」にまちがえた県だけを入れた・#2849）。
+// 項目は問いのリスト（`questions`）の何番目かを探し、答えのリスト（`answers`）の同じ番目を正しい答えにする。
+// その項目の名前を含む問い（含む名前がいくつもあれば、いちばん長い名前のもの）への、いちばん新しい答えが正しい答えとちがえば、まちがえた問題とみなす
+// （比べ方は Scratch の「=」と同じ。問いの文に項目の名前を入れて聞くプログラムを前提にする）
+const itemsAnsweredWrong = (spec, facts, snapshot, items) => {
+    const questions = findListItems(snapshot, spec.questions);
+    const answers = findListItems(snapshot, spec.answers);
+    if (!questions || !answers) return false;
+    const names = questions.map((question) => String(question).toLowerCase());
+    // 問いの文が、問いのリストのどの項目のものか（文に含まれる名前のうち、いちばん長いもの。「京都」と「東京都」の
+    // ように、名前が別の名前に含まれるときに取りちがえない）。どれも含まなければ -1
+    const subjectOf = (text) => {
+        const lower = String(text).toLowerCase();
+        let subject = -1;
+        names.forEach((name, i) => {
+            if (name !== '' && lower.includes(name) && (subject < 0 || name.length > names[subject].length)) {
+                subject = i;
+            }
+        });
+        return subject;
+    };
+    const log = ((facts && facts.answerLog) || [])
+        .filter((entry) => !isUnset(entry.question))
+        .map((entry) => ({ subject: subjectOf(entry.question), answer: entry.answer }));
+    return items.every((item) => {
+        const index = questions.findIndex((question) => compareValues(question, item) === 0);
+        if (index < 0 || index >= answers.length) return false;
+        for (let i = log.length - 1; i >= 0; i -= 1) {
+            if (log[i].subject >= 0 && compareValues(questions[log[i].subject], item) === 0) {
+                return compareValues(log[i].answer, answers[index]) !== 0;
+            }
+        }
+        return false;
+    });
+};
+
+const listMatches = (condition, facts, variable, snapshot) => {
     if (!Array.isArray(variable.value)) return false;
     const items = variable.value;
     if (!isUnset(condition.length) && !matchValue(condition.length, items.length)) return false;
@@ -491,11 +581,16 @@ const listMatches = (condition, facts, variable) => {
         const answers = new Set(facts.answers);
         if (items.length === 0 || !items.every((item) => answers.has(String(item)))) return false;
     }
+    if (condition.wrongAnswers) {
+        if (items.length === 0 || !itemsAnsweredWrong(condition.wrongAnswers, facts, snapshot, items)) return false;
+    }
     return true;
 };
 
 const evaluateList = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, 'list').some((variable) => listMatches(condition, facts, variable));
+    findVariables(snapshot, condition.name, 'list').some((variable) =>
+        listMatches(condition, facts, variable, snapshot),
+    );
 
 const evaluateSprites = (condition, snapshot) => (snapshot.spriteCount || 0) >= (condition.min || 1);
 
@@ -569,6 +664,35 @@ const evaluateBoardCommand = (condition, facts) =>
 const evaluateSensorRead = (condition, facts) =>
     ((facts && facts.sensorReads) || []).some((read) => sensorMatches(condition, read.port, read));
 
+// 甲子園の練習ゲーム。判定の正は練習ゲームの状態（ブロックの並びは見ない）。状態がまだ無ければ合わない
+const itemCountOf = (items, mark) => Number((items || {})[mark]) || 0;
+
+const evaluateKoshien = (condition, snapshot) => {
+    const player = snapshot.koshien;
+    if (!player) return false;
+    const completed = player.status === 'completed';
+    if (!isUnset(condition.goal) && completed !== condition.goal) return false;
+    if (!isUnset(condition.finished) && (player.status !== 'playing') !== condition.finished) return false;
+    if (!isUnset(condition.goalTurn) && !(completed && matchValue(condition.goalTurn, player.goalTurn))) return false;
+    if (!isUnset(condition.score) && !matchValue(condition.score, player.score)) return false;
+    if (
+        !isUnset(condition.items) &&
+        !Object.entries(condition.items).every(([mark, matcher]) =>
+            matchValue(matcher, itemCountOf(player.items, mark)),
+        )
+    ) {
+        return false;
+    }
+    if (!isUnset(condition.itemCount)) {
+        const count = KOSHIEN_GOOD_ITEMS.reduce((sum, mark) => sum + itemCountOf(player.items, mark), 0);
+        if (!matchValue(condition.itemCount, count)) return false;
+    }
+    if (condition.noPenaltyItems && KOSHIEN_PENALTY_ITEMS.some((mark) => itemCountOf(player.items, mark) > 0)) {
+        return false;
+    }
+    return true;
+};
+
 const uiOf = (snapshot) => snapshot.ui || {};
 
 const evaluateTab = (condition, snapshot) => uiOf(snapshot).activeTab === condition.tab;
@@ -614,6 +738,12 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateBoardCommand(condition, facts);
         case 'sensorRead':
             return evaluateSensorRead(condition, facts);
+        case 'rubyEdited':
+            return Boolean(facts && facts.ranAfterRubyEdit);
+        case 'koshien':
+            return evaluateKoshien(condition, snapshot);
+        case 'anyOf':
+            return condition.options.some((option) => evaluateGoal(option, facts, snapshot).satisfied);
         default:
             return false;
     }
@@ -642,11 +772,29 @@ const isMatcher = (value) =>
             ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'includes', 'matches'].includes(key),
         ));
 
-// uses / said の `trigger` の形
+// uses / said の `trigger` の形（1 つか、どれでもよい trigger の配列）
 const validateTrigger = (trigger, at) => {
     if (isUnset(trigger)) return [];
+    if (Array.isArray(trigger)) {
+        if (trigger.length === 0) return [`${at}: trigger must be an object or a non-empty array of objects`];
+        // 配列の中の null は、判定ではどの実行にも合ってしまうので通さない
+        return trigger.flatMap((one, i) =>
+            Array.isArray(one) || isUnset(one)
+                ? [`${at}.trigger[${i}]: trigger must be an object`]
+                : validateTrigger(one, `${at}.trigger[${i}]`),
+        );
+    }
     if (typeof trigger !== 'object') return [`${at}: trigger must be an object`];
     const errors = [];
+    if (!isUnset(trigger.fields)) {
+        if (typeof trigger.fields !== 'object' || Array.isArray(trigger.fields)) {
+            errors.push(`${at}: trigger.fields must be an object of matchers`);
+        } else {
+            Object.entries(trigger.fields).forEach(([name, matcher]) => {
+                if (!isMatcher(matcher)) errors.push(`${at}: trigger.fields.${name}: invalid matcher`);
+            });
+        }
+    }
     if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
         errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
     }
@@ -674,16 +822,47 @@ const validateSensorSpec = (spec, at) => {
     return errors;
 };
 
-/**
- * goal の形を確かめる（courses.js に入れる前のテスト用）。
- * @param {*} goal - goal。
- * @returns {Array<string>} 問題の説明（空なら正しい）。
- */
-export const validateGoal = (goal) => {
+const validateKoshien = (condition, at) => {
     const errors = [];
-    if (!Array.isArray(goal) || goal.length === 0) return ['goal must be a non-empty array of conditions'];
+    ['goal', 'finished', 'noPenaltyItems'].forEach((name) => {
+        if (!isUnset(condition[name]) && typeof condition[name] !== 'boolean') {
+            errors.push(`${at}: koshien.${name} must be true or false`);
+        }
+    });
+    ['goalTurn', 'score', 'itemCount'].forEach((name) => {
+        if (!isMatcher(condition[name])) errors.push(`${at}: koshien.${name} must be a matcher`);
+    });
+    if (!isUnset(condition.items)) {
+        if (typeof condition.items !== 'object' || Array.isArray(condition.items)) {
+            errors.push(`${at}: koshien.items must be an object of item marks to matchers`);
+        } else {
+            Object.entries(condition.items).forEach(([mark, matcher]) => {
+                if (!KOSHIEN_ITEMS.includes(mark)) {
+                    errors.push(`${at}: koshien.items.${mark}: item must be one of ${KOSHIEN_ITEMS.join(', ')}`);
+                } else if (!isMatcher(matcher)) {
+                    errors.push(`${at}: koshien.items.${mark}: invalid matcher`);
+                }
+            });
+        }
+    }
+    // noPenaltyItems や goal: false だけでは、ゲームを始めたとたんに満たしてしまう
+    if (
+        (isUnset(condition.goal) || condition.goal === false) &&
+        ['goalTurn', 'score', 'items', 'itemCount', 'finished'].every((name) => isUnset(condition[name]))
+    ) {
+        errors.push(`${at}: koshien needs goal: true, goalTurn, score, items, itemCount or finished`);
+    }
+    return errors;
+};
+
+// goal（条件の配列）の形を確かめる。`path` は問題の説明の頭（いちばん外は 'goal'、anyOf の中は 'goal[0].options[1]'）
+const validateConditions = (goal, path) => {
+    const errors = [];
+    if (!Array.isArray(goal) || goal.length === 0) {
+        return [`${path === 'goal' ? '' : `${path}: `}goal must be a non-empty array of conditions`];
+    }
     goal.forEach((condition, index) => {
-        const at = `goal[${index}]`;
+        const at = `${path}[${index}]`;
         if (!condition || typeof condition !== 'object' || !CONDITION_TYPES.includes(condition.type)) {
             errors.push(`${at}: type must be one of ${CONDITION_TYPES.join(', ')}`);
             return;
@@ -787,6 +966,16 @@ export const validateGoal = (goal) => {
             case 'list':
                 if (!isVariableName(condition.name)) errors.push(`${at}: list.name is required`);
                 if (!isMatcher(condition.length)) errors.push(`${at}: list.length must be a matcher`);
+                if (
+                    !isUnset(condition.wrongAnswers) &&
+                    !(
+                        condition.wrongAnswers &&
+                        isVariableName(condition.wrongAnswers.questions) &&
+                        isVariableName(condition.wrongAnswers.answers)
+                    )
+                ) {
+                    errors.push(`${at}: list.wrongAnswers needs questions and answers (list names)`);
+                }
                 break;
             case 'sprites':
                 if (!(Number.isInteger(condition.min) && condition.min >= 1)) {
@@ -858,9 +1047,28 @@ export const validateGoal = (goal) => {
             case 'sensorRead':
                 errors.push(...validateSensorSpec(condition, at));
                 break;
+            case 'koshien':
+                errors.push(...validateKoshien(condition, at));
+                break;
+            case 'anyOf':
+                if (!Array.isArray(condition.options) || condition.options.length === 0) {
+                    errors.push(`${at}: anyOf.options must be a non-empty array of goals`);
+                    break;
+                }
+                condition.options.forEach((option, i) => {
+                    errors.push(...validateConditions(option, `${at}.options[${i}]`));
+                });
+                break;
             default:
                 break;
         }
     });
     return errors;
 };
+
+/**
+ * goal の形を確かめる（courses.js に入れる前のテスト用）。
+ * @param {*} goal - goal。
+ * @returns {Array<string>} 問題の説明（空なら正しい）。
+ */
+export const validateGoal = (goal) => validateConditions(goal, 'goal');
